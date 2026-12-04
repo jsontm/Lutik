@@ -100,6 +100,8 @@ let selectedForgeItemId: string | null = null;
 let useSafeCharm = false;
 let lastUpgradeResult: UpgradeResult | null = null;
 let lastModalRenderSig = '';
+let lastSpellBarSig = '';
+const spellSlotRefs = new Map<string, { btn: HTMLButtonElement; cd: HTMLSpanElement }>();
 
 void initNativeChrome();
 buildClassPicker();
@@ -442,47 +444,56 @@ virtualDpad.querySelectorAll<HTMLButtonElement>('.dpad-btn').forEach((btn) => {
   btn.addEventListener('pointercancel', stopStep);
 });
 
+function onInstantTap(el: HTMLElement, handler: (ev: PointerEvent) => void): void {
+  el.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    handler(ev);
+  });
+}
+
 // HUD button wiring
-btnZoom.addEventListener('click', () => {
+onInstantTap(btnZoom, () => {
   const label = renderer.cycleZoom();
   btnZoom.textContent = label;
   hapticTap(false);
 });
 
 btnSound.classList.add('active');
-btnSound.addEventListener('click', () => {
+onInstantTap(btnSound, () => {
   audio.enabled = !audio.enabled;
   btnSound.classList.toggle('active', audio.enabled);
   btnSound.textContent = audio.enabled ? 'SFX' : 'MUTE';
 });
 
-btnDpadToggle.addEventListener('click', () => {
+onInstantTap(btnDpadToggle, () => {
   const show = virtualDpad.hidden;
   virtualDpad.hidden = !show;
   btnDpadToggle.classList.toggle('active', show);
 });
 
-btnLeavePq.addEventListener('click', () => {
+onInstantTap(btnLeavePq, () => {
   network.send({ type: 'pq_leave' });
 });
 
-btnHpPot.addEventListener('click', () => {
+onInstantTap(btnHpPot, () => {
   hapticTap(false);
   network.send({ type: 'use_item', itemId: 'health_potion' });
 });
 
-btnMpPot.addEventListener('click', () => {
+onInstantTap(btnMpPot, () => {
   hapticTap(false);
   network.send({ type: 'use_item', itemId: 'mana_potion' });
 });
 
-btnLootNearby.addEventListener('click', () => {
+onInstantTap(btnLootNearby, () => {
   hapticTap(false);
   network.send({ type: 'pickup_loot' });
 });
 
 document.querySelectorAll<HTMLButtonElement>('.dock-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
+  onInstantTap(btn, () => {
+    hapticTap(false);
     const m = btn.dataset.modal as ModalId;
     if (openModal === m) {
       closeGameModal();
@@ -492,9 +503,16 @@ document.querySelectorAll<HTMLButtonElement>('.dock-btn').forEach((btn) => {
   });
 });
 
-modalClose.addEventListener('click', closeGameModal);
-modalBackdrop.addEventListener('click', (ev) => {
-  if (ev.target === modalBackdrop) closeGameModal();
+onInstantTap(modalClose, () => {
+  hapticTap(false);
+  closeGameModal();
+});
+
+modalBackdrop.addEventListener('pointerdown', (ev) => {
+  if (ev.target === modalBackdrop) {
+    ev.preventDefault();
+    closeGameModal();
+  }
 });
 
 function triggerSpell(spellId: string): void {
@@ -666,26 +684,47 @@ function updateHud(): void {
   }
 
   const now = currentSnapshot?.serverTime ?? Date.now();
-  spellSlotsContainer.innerHTML = '';
-  selfPlayer.equippedSpells.forEach((spId, idx) => {
-    const sp = SPELLS[spId];
-    if (!sp) return;
-    const readyAt = selfPlayer!.spellCooldowns[spId] ?? 0;
+  const spellSig = selfPlayer.equippedSpells.join(',');
+  if (spellSig !== lastSpellBarSig) {
+    lastSpellBarSig = spellSig;
+    spellSlotRefs.clear();
+    spellSlotsContainer.innerHTML = '';
+    selfPlayer.equippedSpells.forEach((spId, idx) => {
+      const sp = SPELLS[spId];
+      if (!sp) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'action-slot slot-spell';
+      btn.style.borderColor = `${sp.color}aa`;
+      btn.title = `${sp.name} (${sp.mpCost} MP)`;
+      btn.innerHTML = `
+        <span class="slot-key">${idx + 1}</span>
+        <span class="slot-name">${sp.name.split(' ')[0]}</span>
+        <span class="slot-cost">${sp.mpCost}mp</span>
+      `;
+      const cd = document.createElement('span');
+      cd.className = 'slot-cd-overlay';
+      cd.hidden = true;
+      btn.appendChild(cd);
+      onInstantTap(btn, () => triggerSpell(sp.id));
+      spellSlotsContainer.appendChild(btn);
+      spellSlotRefs.set(sp.id, { btn, cd });
+    });
+  }
+
+  for (const spId of selfPlayer.equippedSpells) {
+    const ref = spellSlotRefs.get(spId);
+    if (!ref) continue;
+    const readyAt = selfPlayer.spellCooldowns[spId] ?? 0;
     const remMs = Math.max(0, readyAt - now);
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `action-slot slot-spell${remMs > 0 ? ' on-cooldown' : ''}`;
-    btn.style.borderColor = `${sp.color}aa`;
-    btn.title = `${sp.name} (${sp.mpCost} MP)`;
-    btn.innerHTML = `
-      <span class="slot-key">${idx + 1}</span>
-      <span class="slot-name">${sp.name.split(' ')[0]}</span>
-      <span class="slot-cost">${sp.mpCost}mp</span>
-      ${remMs > 0 ? `<span class="slot-cd-overlay">${(remMs / 1000).toFixed(1)}</span>` : ''}
-    `;
-    btn.addEventListener('click', () => triggerSpell(sp.id));
-    spellSlotsContainer.appendChild(btn);
-  });
+    ref.btn.classList.toggle('on-cooldown', remMs > 0);
+    if (remMs > 0) {
+      ref.cd.hidden = false;
+      ref.cd.textContent = (remMs / 1000).toFixed(1);
+    } else {
+      ref.cd.hidden = true;
+    }
+  }
 }
 
 function showToast(text: string, tone: 'info' | 'success' | 'warning' | 'danger'): void {
