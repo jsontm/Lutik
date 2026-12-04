@@ -1,0 +1,702 @@
+import './style.css';
+import {
+  chebyshevDistance,
+  CLASS_DEFS,
+  CLASS_LIST,
+  SPELLS,
+  type ChatMessage,
+  type ClassId,
+  type Direction,
+  type PartyState,
+  type PlayerState,
+  type ServerMessage,
+  type UpgradeResult,
+  type ZoneMapData,
+  type ZoneSnapshot
+} from '@lutik/shared';
+import { audio } from './audio';
+import { hapticNotify, hapticTap, initNativeChrome } from './haptics';
+import { GameNetwork, shouldDefaultToLocalMode, type ConnectionMode } from './network';
+import { WorldRenderer } from './renderer';
+import { SpriteAtlas } from './sprites';
+import { getModalTitle, renderModalContent, type ModalId } from './ui/modals';
+
+const atlas = new SpriteAtlas();
+const network = new GameNetwork();
+
+// DOM references
+const authScreen = document.getElementById('auth-screen')!;
+const gameScreen = document.getElementById('game-screen')!;
+const authForm = document.getElementById('auth-form') as HTMLFormElement;
+const heroNameInput = document.getElementById('hero-name') as HTMLInputElement;
+const serverUrlInput = document.getElementById('server-url') as HTMLInputElement;
+const serverOptions = document.getElementById('server-options') as HTMLDetailsElement;
+const modeHint = document.getElementById('mode-hint')!;
+const classGrid = document.getElementById('class-grid')!;
+const enterBtn = document.getElementById('enter-realm-btn') as HTMLButtonElement;
+const authError = document.getElementById('auth-error')!;
+
+const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
+const renderer = new WorldRenderer(canvas, atlas);
+
+const hudClassBadge = document.getElementById('hud-class-badge')!;
+const hudName = document.getElementById('hud-name')!;
+const hudLevel = document.getElementById('hud-level')!;
+const hudZone = document.getElementById('hud-zone')!;
+const hudGold = document.getElementById('hud-gold')!;
+const hudSkillOffense = document.getElementById('hud-skill-offense')!;
+const hudSkillDefense = document.getElementById('hud-skill-defense')!;
+const hudPing = document.getElementById('hud-ping')!;
+const btnLeavePq = document.getElementById('btn-leave-pq') as HTMLButtonElement;
+const btnZoom = document.getElementById('btn-zoom') as HTMLButtonElement;
+const btnSound = document.getElementById('btn-sound') as HTMLButtonElement;
+const btnDpadToggle = document.getElementById('btn-dpad-toggle') as HTMLButtonElement;
+const virtualDpad = document.getElementById('virtual-dpad')!;
+
+const barHpFill = document.getElementById('bar-hp-fill')!;
+const barHpText = document.getElementById('bar-hp-text')!;
+const barMpFill = document.getElementById('bar-mp-fill')!;
+const barMpText = document.getElementById('bar-mp-text')!;
+const barXpFill = document.getElementById('bar-xp-fill')!;
+const barXpText = document.getElementById('bar-xp-text')!;
+
+const targetFrame = document.getElementById('target-frame')!;
+const targetName = document.getElementById('target-name')!;
+const targetLevel = document.getElementById('target-level')!;
+const targetHpFill = document.getElementById('target-hp-fill')!;
+const targetHpText = document.getElementById('target-hp-text')!;
+
+const pqBanner = document.getElementById('pq-banner')!;
+const pqStageTitle = document.getElementById('pq-stage-title')!;
+const pqTimer = document.getElementById('pq-timer')!;
+const pqObjective = document.getElementById('pq-objective')!;
+const pqProgressFill = document.getElementById('pq-progress-fill')!;
+const pqProgressText = document.getElementById('pq-progress-text')!;
+
+const partySidebar = document.getElementById('party-sidebar')!;
+const toastStack = document.getElementById('toast-stack')!;
+const spellSlotsContainer = document.getElementById('spell-slots')!;
+const btnHpPot = document.getElementById('btn-hp-pot') as HTMLButtonElement;
+const btnMpPot = document.getElementById('btn-mp-pot') as HTMLButtonElement;
+const btnLootNearby = document.getElementById('btn-loot-nearby') as HTMLButtonElement;
+const hpPotCount = document.getElementById('hp-pot-count')!;
+const mpPotCount = document.getElementById('mp-pot-count')!;
+
+const modalBackdrop = document.getElementById('modal-backdrop')!;
+const modalTitle = document.getElementById('modal-title')!;
+const modalBody = document.getElementById('modal-body')!;
+const modalClose = document.getElementById('modal-close')!;
+
+// App State
+let selectedClass: ClassId = 'knight';
+let selectedMode: ConnectionMode = shouldDefaultToLocalMode() ? 'local' : 'auto';
+let selfPlayer: PlayerState | null = null;
+let currentMap: ZoneMapData | null = null;
+let currentSnapshot: ZoneSnapshot | null = null;
+let currentParties: PartyState[] = [];
+const chatLog: ChatMessage[] = [];
+let openModal: ModalId | null = null;
+let selectedForgeItemId: string | null = null;
+let useSafeCharm = false;
+let lastUpgradeResult: UpgradeResult | null = null;
+let lastModalRenderSig = '';
+
+void initNativeChrome();
+buildClassPicker();
+setupModePicker();
+restoreSavedProfile();
+
+function safeGetStorage(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSetStorage(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage restriction inside private/sandboxed webviews
+  }
+}
+
+function restoreSavedProfile(): void {
+  const savedName = safeGetStorage('lutik_hero_name');
+  const savedClass = safeGetStorage('lutik_hero_class') as ClassId | null;
+  if (savedName) heroNameInput.value = savedName;
+  if (savedClass && CLASS_DEFS[savedClass]) {
+    selectedClass = savedClass;
+    syncClassCardSelection();
+  }
+}
+
+function setupModePicker(): void {
+  const buttons = document.querySelectorAll<HTMLButtonElement>('.mode-pill');
+  const syncModeUi = () => {
+    buttons.forEach((b) => {
+      const active = b.dataset.mode === selectedMode;
+      b.classList.toggle('selected', active);
+      b.setAttribute('aria-checked', String(active));
+    });
+    if (selectedMode === 'local') {
+      modeHint.textContent =
+        'Runs the full game world directly on your device with auto-save (ideal for iPad/iPhone & GitHub Pages testing).';
+    } else if (selectedMode === 'server') {
+      modeHint.textContent =
+        'Connects via WebSocket to a live multiplayer server. Enter a custom wss:// URL below if hosting remotely.';
+      serverOptions.open = true;
+    } else {
+      modeHint.textContent =
+        'Connects to a live multiplayer server when available, or seamlessly starts an offline Local Realm.';
+    }
+  };
+  buttons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedMode = btn.dataset.mode as ConnectionMode;
+      syncModeUi();
+    });
+  });
+  syncModeUi();
+}
+
+function buildClassPicker(): void {
+  classGrid.innerHTML = '';
+  for (const cls of CLASS_LIST) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `class-card${cls.id === selectedClass ? ' selected' : ''}`;
+    card.dataset.classId = cls.id;
+    card.setAttribute('role', 'radio');
+    card.setAttribute('aria-checked', String(cls.id === selectedClass));
+
+    const preview = document.createElement('canvas');
+    preview.width = 16;
+    preview.height = 16;
+    preview.className = 'class-preview-canvas';
+    const pctx = preview.getContext('2d')!;
+    pctx.imageSmoothingEnabled = false;
+    pctx.drawImage(atlas.classes.get(cls.id)!, 0, 0);
+
+    const top = document.createElement('div');
+    top.className = 'class-card-top';
+    top.appendChild(preview);
+
+    const titleWrap = document.createElement('div');
+    titleWrap.innerHTML = `
+      <div class="class-card-name">${cls.name}</div>
+      <div class="class-card-role">${cls.title}</div>
+    `;
+    top.appendChild(titleWrap);
+
+    const desc = document.createElement('div');
+    desc.className = 'class-card-desc';
+    desc.textContent = cls.description;
+
+    const stats = document.createElement('div');
+    stats.className = 'class-card-stats';
+    stats.innerHTML = `
+      <span class="stat-tag">HP ${cls.baseHp}</span>
+      <span class="stat-tag">MP ${cls.baseMp}</span>
+      <span class="stat-tag">RNG ${cls.attackRange}</span>
+    `;
+
+    card.append(top, desc, stats);
+    card.addEventListener('click', () => {
+      selectedClass = cls.id;
+      syncClassCardSelection();
+      hapticTap(false);
+    });
+    classGrid.appendChild(card);
+  }
+}
+
+function syncClassCardSelection(): void {
+  classGrid.querySelectorAll<HTMLButtonElement>('.class-card').forEach((card) => {
+    const isSel = card.dataset.classId === selectedClass;
+    card.classList.toggle('selected', isSel);
+    card.setAttribute('aria-checked', String(isSel));
+  });
+}
+
+authForm.addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const name = heroNameInput.value.trim();
+  if (name.length < 2) {
+    showAuthError('Please enter a character name (at least 2 characters).');
+    return;
+  }
+
+  safeSetStorage('lutik_hero_name', name);
+  safeSetStorage('lutik_hero_class', selectedClass);
+
+  enterBtn.disabled = true;
+  enterBtn.textContent = 'Entering Realm...';
+  authError.hidden = true;
+
+  try {
+    await network.connect({
+      mode: selectedMode,
+      wsUrl: serverUrlInput.value,
+      name,
+      classId: selectedClass
+    });
+  } catch (err) {
+    showAuthError(err instanceof Error ? err.message : 'Unable to reach Lutik server.');
+    enterBtn.disabled = false;
+    enterBtn.textContent = 'Enter Valenhold';
+  }
+});
+
+function showAuthError(msg: string): void {
+  authError.textContent = msg;
+  authError.hidden = false;
+}
+
+// Network message handling
+network.subscribe((msg: ServerMessage) => {
+  switch (msg.type) {
+    case 'welcome':
+      selfPlayer = msg.player;
+      currentMap = msg.map;
+      currentParties = msg.parties;
+      renderer.self = msg.player;
+      renderer.map = msg.map;
+      renderer.resetCamera(msg.player.x, msg.player.y);
+      authScreen.hidden = true;
+      gameScreen.hidden = false;
+      renderer.resize();
+      renderer.start();
+      updateHud();
+      showToast(
+        network.activeMode === 'local'
+          ? 'Local Realm active — tap tiles to move, monsters to fight, or NPCs in town!'
+          : 'Connected to Live Server — tap tiles to move, monsters to fight, or NPCs in town!',
+        'info'
+      );
+      break;
+
+    case 'zone_change':
+      selfPlayer = msg.player;
+      currentMap = msg.map;
+      renderer.self = msg.player;
+      renderer.map = msg.map;
+      renderer.resetCamera(msg.player.x, msg.player.y);
+      updateHud();
+      showToast(`Entered ${msg.map.name}`, 'info');
+      break;
+
+    case 'state':
+      selfPlayer = msg.self;
+      currentSnapshot = msg.snapshot;
+      currentParties = msg.parties;
+      renderer.self = msg.self;
+      renderer.snapshot = msg.snapshot;
+      updateHud();
+      refreshOpenModalIfChanged();
+      break;
+
+    case 'effects':
+      renderer.pushEffects(msg.events);
+      for (const e of msg.events) {
+        if (e.kind === 'levelup') {
+          audio.playLevelUp();
+          hapticNotify(true);
+        } else if (e.kind === 'crit') {
+          audio.playHit(true);
+          hapticTap(true);
+        } else if (e.kind === 'damage') {
+          audio.playHit(false);
+        } else if (e.kind === 'heal') {
+          audio.playHeal();
+        } else if (e.kind === 'loot') {
+          audio.playLoot();
+        }
+      }
+      break;
+
+    case 'chat':
+      chatLog.push(msg.message);
+      if (chatLog.length > 100) chatLog.shift();
+      if (openModal === 'chat') renderOpenModal(true);
+      break;
+
+    case 'upgrade_result':
+      lastUpgradeResult = msg.result;
+      audio.playUpgrade(msg.result.success);
+      hapticNotify(msg.result.success);
+      showToast(msg.result.message, msg.result.success ? 'success' : 'warning');
+      if (openModal === 'forge') renderOpenModal(true);
+      break;
+
+    case 'npc_open':
+      if (msg.npc.role === 'blacksmith') openGameModal('forge');
+      else if (msg.npc.role === 'pq_guide') openGameModal('party');
+      else if (msg.npc.role === 'merchant') openGameModal('merchant');
+      break;
+
+    case 'toast':
+      showToast(msg.text, msg.tone);
+      break;
+
+    case 'error':
+      showToast(msg.message, 'danger');
+      break;
+  }
+});
+
+// Canvas Tap / Pointer Input
+canvas.addEventListener('pointerdown', (ev) => {
+  if (openModal) return;
+  const hit = renderer.pickAtScreen(ev.clientX, ev.clientY);
+  if (!hit) return;
+  hapticTap(hit.kind === 'monster');
+
+  switch (hit.kind) {
+    case 'monster':
+      network.send({ type: 'target', monsterId: hit.monster.id });
+      break;
+    case 'npc':
+      network.send({ type: 'interact_npc', npcId: hit.npc.id });
+      break;
+    case 'obelisk':
+      network.send({ type: 'interact_obelisk', obeliskId: hit.obelisk.id });
+      break;
+    case 'portal':
+      network.send({ type: 'use_portal', portalId: hit.portal.id });
+      break;
+    case 'loot':
+      network.send({ type: 'pickup_loot', lootId: hit.loot.id });
+      break;
+    case 'tile':
+      renderer.setTapMarker(hit.x, hit.y);
+      network.send({ type: 'move_to', x: hit.x, y: hit.y });
+      break;
+  }
+});
+
+// Keyboard shortcuts for desktop & iPad Magic Keyboard
+window.addEventListener('keydown', (ev) => {
+  if (!selfPlayer) return;
+  if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT') return;
+
+  const key = ev.key.toLowerCase();
+  const dirMap: Record<string, Direction> = {
+    w: 'up',
+    arrowup: 'up',
+    s: 'down',
+    arrowdown: 'down',
+    a: 'left',
+    arrowleft: 'left',
+    d: 'right',
+    arrowright: 'right'
+  };
+
+  if (dirMap[key]) {
+    ev.preventDefault();
+    network.send({ type: 'step', dir: dirMap[key] });
+    return;
+  }
+  if (key === '1' || key === '2' || key === '3') {
+    const spId = selfPlayer.equippedSpells[Number(key) - 1];
+    if (spId) triggerSpell(spId);
+    return;
+  }
+  if (key === 'q') {
+    network.send({ type: 'use_item', itemId: 'health_potion' });
+    return;
+  }
+  if (key === 'e') {
+    network.send({ type: 'use_item', itemId: 'mana_potion' });
+    return;
+  }
+  if (key === 'f') {
+    network.send({ type: 'pickup_loot' });
+    return;
+  }
+  if (key === 'escape' && openModal) {
+    closeGameModal();
+  }
+});
+
+// Virtual D-Pad hold-to-step for thumb comfort on iPhone & iPad
+let dpadInterval: ReturnType<typeof setInterval> | null = null;
+virtualDpad.querySelectorAll<HTMLButtonElement>('.dpad-btn').forEach((btn) => {
+  const dir = btn.dataset.dir as Direction;
+  const startStep = (ev: Event) => {
+    ev.preventDefault();
+    network.send({ type: 'step', dir });
+    if (dpadInterval) clearInterval(dpadInterval);
+    dpadInterval = setInterval(() => network.send({ type: 'step', dir }), 180);
+  };
+  const stopStep = () => {
+    if (dpadInterval) {
+      clearInterval(dpadInterval);
+      dpadInterval = null;
+    }
+  };
+  btn.addEventListener('pointerdown', startStep);
+  btn.addEventListener('pointerup', stopStep);
+  btn.addEventListener('pointerleave', stopStep);
+  btn.addEventListener('pointercancel', stopStep);
+});
+
+// HUD button wiring
+btnZoom.addEventListener('click', () => {
+  const label = renderer.cycleZoom();
+  btnZoom.textContent = label;
+  hapticTap(false);
+});
+
+btnSound.classList.add('active');
+btnSound.addEventListener('click', () => {
+  audio.enabled = !audio.enabled;
+  btnSound.classList.toggle('active', audio.enabled);
+  btnSound.textContent = audio.enabled ? 'SFX' : 'MUTE';
+});
+
+btnDpadToggle.addEventListener('click', () => {
+  const show = virtualDpad.hidden;
+  virtualDpad.hidden = !show;
+  btnDpadToggle.classList.toggle('active', show);
+});
+
+btnLeavePq.addEventListener('click', () => {
+  network.send({ type: 'pq_leave' });
+});
+
+btnHpPot.addEventListener('click', () => {
+  hapticTap(false);
+  network.send({ type: 'use_item', itemId: 'health_potion' });
+});
+
+btnMpPot.addEventListener('click', () => {
+  hapticTap(false);
+  network.send({ type: 'use_item', itemId: 'mana_potion' });
+});
+
+btnLootNearby.addEventListener('click', () => {
+  hapticTap(false);
+  network.send({ type: 'pickup_loot' });
+});
+
+document.querySelectorAll<HTMLButtonElement>('.dock-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const m = btn.dataset.modal as ModalId;
+    if (openModal === m) {
+      closeGameModal();
+    } else {
+      openGameModal(m);
+    }
+  });
+});
+
+modalClose.addEventListener('click', closeGameModal);
+modalBackdrop.addEventListener('click', (ev) => {
+  if (ev.target === modalBackdrop) closeGameModal();
+});
+
+function triggerSpell(spellId: string): void {
+  audio.playSpell();
+  hapticTap(true);
+  network.send({ type: 'cast_spell', spellId });
+}
+
+function openGameModal(modal: ModalId): void {
+  openModal = modal;
+  lastModalRenderSig = '';
+  modalTitle.textContent = getModalTitle(modal);
+  modalBackdrop.hidden = false;
+  document.querySelectorAll<HTMLButtonElement>('.dock-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.modal === modal);
+  });
+  renderOpenModal(true);
+}
+
+function closeGameModal(): void {
+  openModal = null;
+  modalBackdrop.hidden = true;
+  document.querySelectorAll<HTMLButtonElement>('.dock-btn').forEach((b) => b.classList.remove('active'));
+}
+
+function refreshOpenModalIfChanged(): void {
+  if (!openModal || !selfPlayer) return;
+  if (openModal === 'chat' || openModal === 'codex') return;
+  const sig = JSON.stringify({
+    lvl: selfPlayer.level,
+    gold: selfPlayer.gold,
+    eq: selfPlayer.equipment,
+    inv: selfPlayer.inventory,
+    sp: selfPlayer.equippedSpells,
+    pty: selfPlayer.partyId,
+    parties: currentParties,
+    forgeSel: selectedForgeItemId,
+    charm: useSafeCharm,
+    res: lastUpgradeResult
+  });
+  if (sig !== lastModalRenderSig) {
+    lastModalRenderSig = sig;
+    renderOpenModal(false);
+  }
+}
+
+function renderOpenModal(force: boolean): void {
+  if (!openModal || !selfPlayer) return;
+  if (force) lastModalRenderSig = '';
+  renderModalContent(modalBody, openModal, {
+    player: selfPlayer,
+    parties: currentParties,
+    chatLog,
+    selectedForgeItemId,
+    useSafeCharm,
+    lastUpgradeResult,
+    send: (msg) => network.send(msg),
+    onSelectForgeItem: (itemId) => {
+      selectedForgeItemId = itemId;
+      lastUpgradeResult = null;
+      if (openModal !== 'forge') {
+        openGameModal('forge');
+      } else {
+        renderOpenModal(true);
+      }
+    },
+    onToggleSafeCharm: (checked) => {
+      useSafeCharm = checked;
+    },
+    onClose: closeGameModal
+  });
+}
+
+function updateHud(): void {
+  if (!selfPlayer) return;
+  const cls = CLASS_DEFS[selfPlayer.classId];
+
+  hudClassBadge.textContent = selfPlayer.classId === 'knight' ? 'K' : selfPlayer.classId === 'wizard' ? 'W' : 'R';
+  hudClassBadge.style.borderColor = cls.accentColor;
+  hudClassBadge.style.color = cls.accentColor;
+  hudName.textContent = selfPlayer.name;
+  hudLevel.textContent = `Lv.${selfPlayer.level}`;
+  hudZone.textContent = currentSnapshot?.zoneName ?? currentMap?.name ?? 'Valenhold';
+  hudGold.textContent = `${selfPlayer.gold}g`;
+
+  const hpPct = Math.max(0, Math.min(100, (selfPlayer.hp / Math.max(1, selfPlayer.maxHp)) * 100));
+  const mpPct = Math.max(0, Math.min(100, (selfPlayer.mp / Math.max(1, selfPlayer.maxMp)) * 100));
+  const xpPct = Math.max(0, Math.min(100, (selfPlayer.xp / Math.max(1, selfPlayer.xpToNext)) * 100));
+
+  barHpFill.style.width = `${hpPct}%`;
+  barHpText.textContent = `HP ${selfPlayer.hp}/${selfPlayer.maxHp}${selfPlayer.shieldHp > 0 ? ` (+${selfPlayer.shieldHp})` : ''}`;
+  barMpFill.style.width = `${mpPct}%`;
+  barMpText.textContent = `MP ${selfPlayer.mp}/${selfPlayer.maxMp}`;
+  barXpFill.style.width = `${xpPct}%`;
+  barXpText.textContent = `XP ${selfPlayer.xp}/${selfPlayer.xpToNext}`;
+
+  const offKey = cls.primarySkill;
+  const offSkill = selfPlayer.skills[offKey];
+  const defSkill = selfPlayer.skills.defense;
+  const offPct = Math.floor((offSkill.xp / Math.max(1, offSkill.xpToNext)) * 100);
+  const defPct = Math.floor((defSkill.xp / Math.max(1, defSkill.xpToNext)) * 100);
+  const offLabel = offKey === 'melee' ? 'Melee' : offKey === 'magic' ? 'Magic' : 'Distance';
+  hudSkillOffense.textContent = `${offLabel} Lv.${offSkill.level} (${offPct}%)`;
+  hudSkillDefense.textContent = `Defense Lv.${defSkill.level} (${defPct}%)`;
+  hudPing.textContent =
+    network.activeMode === 'local' ? 'Local' : network.latencyMs > 0 ? `${network.latencyMs}ms` : 'Online';
+
+  const hpQty = selfPlayer.inventory.find((i) => i.templateId === 'health_potion')?.quantity ?? 0;
+  const mpQty = selfPlayer.inventory.find((i) => i.templateId === 'mana_potion')?.quantity ?? 0;
+  hpPotCount.textContent = String(hpQty);
+  mpPotCount.textContent = String(mpQty);
+
+  const hasNearbyLoot = Boolean(
+    currentSnapshot?.loot.some((l) => chebyshevDistance(selfPlayer!.x, selfPlayer!.y, l.x, l.y) <= 2)
+  );
+  btnLootNearby.hidden = !hasNearbyLoot;
+
+  const targeted =
+    selfPlayer.targetId && currentSnapshot
+      ? currentSnapshot.monsters.find((m) => m.id === selfPlayer!.targetId)
+      : undefined;
+  if (targeted) {
+    targetFrame.hidden = false;
+    targetName.textContent = targeted.isBoss ? `♛ ${targeted.name}` : targeted.name;
+    targetLevel.textContent = `Lv.${targeted.level}`;
+    targetHpFill.style.width = `${Math.max(0, (targeted.hp / Math.max(1, targeted.maxHp)) * 100)}%`;
+    targetHpText.textContent = `${targeted.hp} / ${targeted.maxHp}`;
+  } else {
+    targetFrame.hidden = true;
+  }
+
+  const pq = currentSnapshot?.pq ?? null;
+  if (pq) {
+    pqBanner.hidden = false;
+    btnLeavePq.hidden = false;
+    pqStageTitle.textContent = `${pq.name} • ${pq.stageTitle}`;
+    pqObjective.textContent = pq.objectiveText;
+    const totalSec = Math.ceil(pq.timeLeftMs / 1000);
+    const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
+    const sec = String(totalSec % 60).padStart(2, '0');
+    pqTimer.textContent = `${min}:${sec}`;
+    pqProgressFill.style.width = `${Math.min(100, (pq.progress / Math.max(1, pq.goal)) * 100)}%`;
+    pqProgressText.textContent = `${pq.progress} / ${pq.goal}`;
+  } else {
+    pqBanner.hidden = true;
+    btnLeavePq.hidden = true;
+  }
+
+  const myParty = currentParties.find((p) => p.id === selfPlayer!.partyId);
+  if (myParty && myParty.members.length > 0) {
+    partySidebar.hidden = false;
+    partySidebar.innerHTML = myParty.members
+      .map((m) => {
+        const pct = Math.max(0, Math.min(100, (m.hp / Math.max(1, m.maxHp)) * 100));
+        return `
+          <div class="party-member-card">
+            <div class="party-member-head">
+              <span>${m.name}</span>
+              <span>Lv.${m.level}</span>
+            </div>
+            <div class="bar-wrap bar-hp" style="height:8px;">
+              <div class="bar-fill" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+      })
+      .join('');
+  } else {
+    partySidebar.hidden = true;
+  }
+
+  const now = currentSnapshot?.serverTime ?? Date.now();
+  spellSlotsContainer.innerHTML = '';
+  selfPlayer.equippedSpells.forEach((spId, idx) => {
+    const sp = SPELLS[spId];
+    if (!sp) return;
+    const readyAt = selfPlayer!.spellCooldowns[spId] ?? 0;
+    const remMs = Math.max(0, readyAt - now);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `action-slot slot-spell${remMs > 0 ? ' on-cooldown' : ''}`;
+    btn.style.borderColor = `${sp.color}aa`;
+    btn.title = `${sp.name} (${sp.mpCost} MP)`;
+    btn.innerHTML = `
+      <span class="slot-key">${idx + 1}</span>
+      <span class="slot-name">${sp.name.split(' ')[0]}</span>
+      <span class="slot-cost">${sp.mpCost}mp</span>
+      ${remMs > 0 ? `<span class="slot-cd-overlay">${(remMs / 1000).toFixed(1)}</span>` : ''}
+    `;
+    btn.addEventListener('click', () => triggerSpell(sp.id));
+    spellSlotsContainer.appendChild(btn);
+  });
+}
+
+function showToast(text: string, tone: 'info' | 'success' | 'warning' | 'danger'): void {
+  const el = document.createElement('div');
+  el.className = `toast toast-${tone}`;
+  el.textContent = text;
+  toastStack.appendChild(el);
+  while (toastStack.children.length > 4) {
+    toastStack.removeChild(toastStack.firstChild!);
+  }
+  setTimeout(() => {
+    el.remove();
+  }, 4200);
+}

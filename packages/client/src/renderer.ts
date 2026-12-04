@@ -1,0 +1,646 @@
+import {
+  RARITY_TABLE,
+  type CombatEffectEvent,
+  type GroundLoot,
+  type MonsterState,
+  type NpcState,
+  type ObeliskState,
+  type PlayerState,
+  type PortalState,
+  type ZoneMapData,
+  type ZoneSnapshot
+} from '@lutik/shared';
+import type { SpriteAtlas } from './sprites';
+
+interface VisualPos {
+  x: number;
+  y: number;
+}
+
+interface ActiveVisualEffect extends CombatEffectEvent {
+  createdAt: number;
+  durationMs: number;
+}
+
+export type TapPickResult =
+  | { kind: 'monster'; monster: MonsterState }
+  | { kind: 'npc'; npc: NpcState }
+  | { kind: 'obelisk'; obelisk: ObeliskState }
+  | { kind: 'portal'; portal: PortalState }
+  | { kind: 'loot'; loot: GroundLoot }
+  | { kind: 'tile'; x: number; y: number };
+
+const ZOOM_STEPS = [1.0, 1.25, 0.82];
+
+export class WorldRenderer {
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly smoothPos = new Map<string, VisualPos>();
+  private readonly effects: ActiveVisualEffect[] = [];
+  private camX = 0;
+  private camY = 0;
+  private camInitialized = false;
+  private tapMarker: { x: number; y: number; expiresAt: number } | null = null;
+  private rafId: number | null = null;
+  private zoomIndex = 0;
+  private tileSize = 48;
+
+  public map: ZoneMapData | null = null;
+  public self: PlayerState | null = null;
+  public snapshot: ZoneSnapshot | null = null;
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly atlas: SpriteAtlas
+  ) {
+    this.ctx = canvas.getContext('2d')!;
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+  }
+
+  private computeTileSize(viewW: number, viewH: number): number {
+    const minDim = Math.min(viewW, viewH);
+    // Crisp, balanced proportions for both iPhone portrait (390px) and iPad landscape/portrait (768–1366px)
+    let base = 44;
+    if (minDim >= 900) base = 60;
+    else if (minDim >= 700) base = 54;
+    else if (minDim >= 520) base = 48;
+    const raw = Math.round(base * ZOOM_STEPS[this.zoomIndex]);
+    return Math.max(32, Math.min(80, raw));
+  }
+
+  cycleZoom(): string {
+    const prevSize = this.tileSize;
+    this.zoomIndex = (this.zoomIndex + 1) % ZOOM_STEPS.length;
+    this.resize();
+    if (this.camInitialized && prevSize > 0) {
+      const ratio = this.tileSize / prevSize;
+      this.camX *= ratio;
+      this.camY *= ratio;
+    }
+    return `${Math.round(ZOOM_STEPS[this.zoomIndex] * 100)}%`;
+  }
+
+  resize(): void {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = this.canvas.getBoundingClientRect();
+    const w = Math.max(320, rect.width || window.innerWidth);
+    const h = Math.max(320, rect.height || window.innerHeight);
+    this.tileSize = this.computeTileSize(w, h);
+    this.canvas.width = Math.round(w * dpr);
+    this.canvas.height = Math.round(h * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  resetCamera(x: number, y: number): void {
+    this.camX = x * this.tileSize + this.tileSize / 2;
+    this.camY = y * this.tileSize + this.tileSize / 2;
+    this.camInitialized = true;
+    this.smoothPos.clear();
+  }
+
+  setTapMarker(x: number, y: number): void {
+    this.tapMarker = { x, y, expiresAt: performance.now() + 550 };
+  }
+
+  pushEffects(events: CombatEffectEvent[]): void {
+    const now = performance.now();
+    for (const ev of events) {
+      const durationMs =
+        ev.kind === 'projectile'
+          ? 240
+          : ev.kind === 'aoe'
+            ? 420
+            : ev.kind === 'levelup' || ev.kind === 'skillup'
+              ? 1350
+              : 850;
+      this.effects.push({ ...ev, createdAt: now, durationMs });
+    }
+  }
+
+  start(): void {
+    if (this.rafId !== null) return;
+    const loop = (now: number) => {
+      this.render(now);
+      this.rafId = requestAnimationFrame(loop);
+    };
+    this.rafId = requestAnimationFrame(loop);
+  }
+
+  stop(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+
+  private getInterpolated(id: string, tx: number, ty: number): VisualPos {
+    let cur = this.smoothPos.get(id);
+    if (!cur) {
+      cur = { x: tx, y: ty };
+      this.smoothPos.set(id, cur);
+      return cur;
+    }
+    const dx = tx - cur.x;
+    const dy = ty - cur.y;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+      cur.x = tx;
+      cur.y = ty;
+    } else {
+      cur.x += dx * 0.28;
+      cur.y += dy * 0.28;
+    }
+    return cur;
+  }
+
+  pickAtScreen(clientX: number, clientY: number): TapPickResult | null {
+    if (!this.map || !this.snapshot) return null;
+    const ts = this.tileSize;
+    const rect = this.canvas.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    const viewW = rect.width;
+    const viewH = rect.height;
+
+    const worldPxX = sx + (this.camX - viewW / 2);
+    const worldPxY = sy + (this.camY - viewH / 2);
+    const tileX = Math.floor(worldPxX / ts);
+    const tileY = Math.floor(worldPxY / ts);
+
+    for (const mon of this.snapshot.monsters) {
+      const vp = this.smoothPos.get(mon.id) ?? { x: mon.x, y: mon.y };
+      const cx = (vp.x + 0.5) * ts;
+      const cy = (vp.y + 0.5) * ts;
+      const hitRadius = mon.isBoss ? ts * 0.95 : ts * 0.74;
+      if (Math.hypot(worldPxX - cx, worldPxY - cy) <= hitRadius) {
+        return { kind: 'monster', monster: mon };
+      }
+    }
+
+    for (const npc of this.snapshot.npcs) {
+      const cx = (npc.x + 0.5) * ts;
+      const cy = (npc.y + 0.5) * ts;
+      if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * 0.74) {
+        return { kind: 'npc', npc };
+      }
+    }
+
+    for (const ob of this.snapshot.obelisks) {
+      const cx = (ob.x + 0.5) * ts;
+      const cy = (ob.y + 0.5) * ts;
+      if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * 0.74) {
+        return { kind: 'obelisk', obelisk: ob };
+      }
+    }
+
+    for (const portal of this.snapshot.portals) {
+      const cx = (portal.x + 0.5) * ts;
+      const cy = (portal.y + 0.5) * ts;
+      if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * 0.74) {
+        return { kind: 'portal', portal };
+      }
+    }
+
+    for (const loot of this.snapshot.loot) {
+      const cx = (loot.x + 0.5) * ts;
+      const cy = (loot.y + 0.5) * ts;
+      if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * 0.68) {
+        return { kind: 'loot', loot };
+      }
+    }
+
+    if (tileX >= 0 && tileY >= 0 && tileX < this.map.width && tileY < this.map.height) {
+      return { kind: 'tile', x: tileX, y: tileY };
+    }
+    return null;
+  }
+
+  private render(now: number): void {
+    const ctx = this.ctx;
+    const ts = this.tileSize;
+    const rect = this.canvas.getBoundingClientRect();
+    const viewW = rect.width || window.innerWidth;
+    const viewH = rect.height || window.innerHeight;
+
+    ctx.fillStyle = '#0e0c0a';
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    if (!this.map || !this.snapshot || !this.self) return;
+
+    const selfPos = this.getInterpolated(this.self.id, this.self.x, this.self.y);
+    const targetCamX = (selfPos.x + 0.5) * ts;
+    const targetCamY = (selfPos.y + 0.5) * ts;
+    if (!this.camInitialized) {
+      this.camX = targetCamX;
+      this.camY = targetCamY;
+      this.camInitialized = true;
+    } else {
+      this.camX += (targetCamX - this.camX) * 0.16;
+      this.camY += (targetCamY - this.camY) * 0.16;
+    }
+
+    const offsetX = Math.round(viewW / 2 - this.camX);
+    const offsetY = Math.round(viewH / 2 - this.camY);
+
+    ctx.save();
+    ctx.translate(offsetX, offsetY);
+    ctx.imageSmoothingEnabled = false;
+
+    const minTileX = Math.max(0, Math.floor((this.camX - viewW / 2) / ts) - 1);
+    const maxTileX = Math.min(this.map.width - 1, Math.ceil((this.camX + viewW / 2) / ts) + 1);
+    const minTileY = Math.max(0, Math.floor((this.camY - viewH / 2) / ts) - 1);
+    const maxTileY = Math.min(this.map.height - 1, Math.ceil((this.camY + viewH / 2) / ts) + 1);
+
+    for (let y = minTileY; y <= maxTileY; y++) {
+      const row = this.map.tiles[y];
+      for (let x = minTileX; x <= maxTileX; x++) {
+        const tileImg = this.atlas.tiles.get(row[x]);
+        if (tileImg) {
+          ctx.drawImage(tileImg, x * ts, y * ts, ts, ts);
+        }
+      }
+    }
+
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.12)';
+    ctx.lineWidth = 1;
+    for (let x = minTileX; x <= maxTileX + 1; x++) {
+      ctx.beginPath();
+      ctx.moveTo(x * ts, minTileY * ts);
+      ctx.lineTo(x * ts, (maxTileY + 1) * ts);
+      ctx.stroke();
+    }
+    for (let y = minTileY; y <= maxTileY + 1; y++) {
+      ctx.beginPath();
+      ctx.moveTo(minTileX * ts, y * ts);
+      ctx.lineTo((maxTileX + 1) * ts, y * ts);
+      ctx.stroke();
+    }
+
+    if (this.tapMarker && now < this.tapMarker.expiresAt) {
+      const t = 1 - (this.tapMarker.expiresAt - now) / 550;
+      const cx = (this.tapMarker.x + 0.5) * ts;
+      const cy = (this.tapMarker.y + 0.5) * ts;
+      ctx.strokeStyle = `rgba(229, 190, 106, ${1 - t})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ts * 0.16 + t * ts * 0.38, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Portals
+    for (const portal of this.snapshot.portals) {
+      const cx = (portal.x + 0.5) * ts;
+      const cy = (portal.y + 0.5) * ts;
+      const pulse = Math.sin(now / 260) * 3;
+      const grad = ctx.createRadialGradient(cx, cy, 3, cx, cy, ts * 0.46 + pulse);
+      grad.addColorStop(0, 'rgba(130, 226, 255, 0.92)');
+      grad.addColorStop(0.55, 'rgba(54, 132, 196, 0.65)');
+      grad.addColorStop(1, 'rgba(54, 132, 196, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ts * 0.46 + pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(229, 190, 106, 0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ts * 0.32 + pulse * 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      this.drawWorldLabel(ctx, portal.label, cx, cy - ts * 0.46, '#9ce2ff');
+    }
+
+    // PQ Obelisks
+    for (const ob of this.snapshot.obelisks) {
+      const img = this.atlas.objects.get(ob.activated ? 'obelisk_on' : 'obelisk_off');
+      if (img) {
+        ctx.drawImage(img, ob.x * ts, ob.y * ts - ts * 0.16, ts, ts);
+      }
+      if (!ob.activated) {
+        const pulse = 0.4 + 0.4 * Math.sin(now / 280);
+        ctx.strokeStyle = `rgba(111, 230, 255, ${pulse})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc((ob.x + 0.5) * ts, (ob.y + 0.5) * ts, ts * 0.42, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      this.drawWorldLabel(
+        ctx,
+        ob.activated ? `${ob.label} ✓` : `${ob.label} (Tap)`,
+        (ob.x + 0.5) * ts,
+        ob.y * ts - ts * 0.2,
+        ob.activated ? '#6fe6ff' : '#e5be6a'
+      );
+    }
+
+    // Boss Telegraphed AoE Slam zones
+    for (const mon of this.snapshot.monsters) {
+      if (!mon.telegraph) continue;
+      const tg = mon.telegraph;
+      const cx = (tg.x + 0.5) * ts;
+      const cy = (tg.y + 0.5) * ts;
+      const radiusPx = (tg.radius + 0.5) * ts;
+      const progress = Math.min(
+        1,
+        Math.max(0, (this.snapshot.serverTime - tg.startedAt) / Math.max(1, tg.triggersAt - tg.startedAt))
+      );
+
+      ctx.fillStyle = 'rgba(224, 68, 56, 0.22)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(255, 82, 82, 0.35)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, radiusPx * progress, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#ff6b6b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Ground Loot with Rarity Pillars
+    for (const loot of this.snapshot.loot) {
+      const cx = (loot.x + 0.5) * ts;
+      const cy = (loot.y + 0.5) * ts;
+      const color = loot.gold ? '#ffd54f' : RARITY_TABLE[loot.rarity].color;
+
+      if (loot.item && loot.rarity !== 'common') {
+        const beamH = loot.rarity === 'mythic' ? ts * 1.2 : loot.rarity === 'epic' ? ts * 0.95 : ts * 0.7;
+        const grad = ctx.createLinearGradient(cx, cy, cx, cy - beamH);
+        grad.addColorStop(0, color);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.globalAlpha = 0.45 + 0.15 * Math.sin(now / 180);
+        ctx.fillRect(cx - 5, cy - beamH, 10, beamH);
+        ctx.globalAlpha = 1;
+      }
+
+      const bob = Math.sin(now / 260 + loot.x) * 2;
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + ts * 0.2, 9, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(cx, cy + 3 + bob, loot.gold ? 6 : 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#1c150f';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      if (loot.item && loot.rarity !== 'common') {
+        this.drawWorldLabel(ctx, loot.item.name, cx, cy - 12, color);
+      }
+    }
+
+    // NPCs
+    for (const npc of this.snapshot.npcs) {
+      const x = npc.x * ts;
+      const y = npc.y * ts;
+      this.drawShadow(ctx, x + ts / 2, y + ts - 5, ts * 0.3);
+      const img = this.atlas.npcs.get(npc.sprite);
+      if (img) {
+        ctx.drawImage(img, x, y - 4, ts, ts);
+      }
+      const badge =
+        npc.role === 'blacksmith' ? '⚒ ' : npc.role === 'pq_guide' ? '★ ' : npc.role === 'healer' ? '✚ ' : '◈ ';
+      this.drawWorldLabel(ctx, `${badge}${npc.name}`, x + ts / 2, y - 8, '#f0d58c');
+    }
+
+    // Monsters
+    for (const mon of this.snapshot.monsters) {
+      const vp = this.getInterpolated(mon.id, mon.x, mon.y);
+      const px = vp.x * ts;
+      const py = vp.y * ts;
+      const scale = mon.isBoss ? 1.45 : 1;
+      const drawW = ts * scale;
+      const drawH = ts * scale;
+      const drawX = px + (ts - drawW) / 2;
+      const drawY = py + (ts - drawH) - 4;
+
+      if (this.self.targetId === mon.id) {
+        const r = (mon.isBoss ? ts * 0.58 : ts * 0.42) + Math.sin(now / 150) * 2;
+        ctx.strokeStyle = '#ff6b6b';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(px + ts / 2, py + ts - 7, r, r * 0.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      this.drawShadow(ctx, px + ts / 2, py + ts - 5, mon.isBoss ? ts * 0.45 : ts * 0.3);
+      const bob = mon.isTrainingDummy ? 0 : Math.sin(now / 240 + mon.x * 2) * 1.6;
+      const img = this.atlas.monsters.get(mon.sprite) ?? this.atlas.monsters.get('slime')!;
+      ctx.drawImage(img, drawX, drawY + bob, drawW, drawH);
+
+      const barW = mon.isBoss ? Math.round(ts * 1.3) : Math.round(ts * 0.84);
+      const barX = px + (ts - barW) / 2;
+      const barY = drawY - 7;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+      ctx.fillRect(barX - 1, barY - 1, barW + 2, 7);
+      ctx.fillStyle = mon.isBoss ? '#f59e0b' : '#d6453e';
+      ctx.fillRect(barX, barY, Math.max(0, barW * (mon.hp / Math.max(1, mon.maxHp))), 5);
+
+      this.drawWorldLabel(
+        ctx,
+        mon.isBoss ? `♛ ${mon.name}` : `${mon.name} Lv.${mon.level}`,
+        px + ts / 2,
+        barY - 5,
+        mon.isBoss ? '#ffd54f' : '#f0e6d8'
+      );
+    }
+
+    // Players
+    for (const p of this.snapshot.players) {
+      const vp = this.getInterpolated(p.id, p.x, p.y);
+      const px = vp.x * ts;
+      const py = vp.y * ts;
+      const isSelf = p.id === this.self.id;
+      const isPartyMate = Boolean(this.self.partyId && p.partyId === this.self.partyId && !isSelf);
+
+      this.drawShadow(ctx, px + ts / 2, py + ts - 5, ts * 0.3);
+
+      if (p.weaponUpgrade >= 5) {
+        const auraR = ts * 0.42 + Math.sin(now / 210) * 2;
+        ctx.strokeStyle = p.weaponUpgrade >= 8 ? 'rgba(255, 213, 79, 0.85)' : 'rgba(130, 215, 255, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(px + ts / 2, py + ts - 7, auraR, auraR * 0.45, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      if (p.shieldHp > 0) {
+        ctx.strokeStyle = 'rgba(115, 179, 255, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(px + ts / 2, py + ts / 2 - 2, ts * 0.46, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      const sprite = this.atlas.classes.get(p.classId)!;
+      const bob = Math.sin(now / 200) * 1.2;
+      ctx.save();
+      if (p.dir === 'left') {
+        ctx.translate(px + ts, py - 4 + bob);
+        ctx.scale(-1, 1);
+        ctx.drawImage(sprite, 0, 0, ts, ts);
+      } else {
+        ctx.drawImage(sprite, px, py - 4 + bob, ts, ts);
+      }
+      ctx.restore();
+
+      const barW = Math.round(ts * 0.84);
+      const barX = px + (ts - barW) / 2;
+      const barY = py - 9;
+      ctx.fillStyle = 'rgba(0,0,0,0.75)';
+      ctx.fillRect(barX - 1, barY - 1, barW + 2, 6);
+      ctx.fillStyle = isSelf ? '#58c472' : isPartyMate ? '#5ec8f2' : '#d6a24c';
+      ctx.fillRect(barX, barY, Math.max(0, barW * (p.hp / Math.max(1, p.maxHp))), 4);
+
+      const nameColor = isSelf ? '#f7e1a0' : isPartyMate ? '#82d7ff' : '#e8dfd0';
+      const upgradeSuffix = p.weaponUpgrade > 0 ? ` +${p.weaponUpgrade}` : '';
+      this.drawWorldLabel(ctx, `${p.name} [${p.level}]${upgradeSuffix}`, px + ts / 2, barY - 5, nameColor);
+    }
+
+    // Combat FX
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      const fx = this.effects[i];
+      const elapsed = now - fx.createdAt;
+      if (elapsed >= fx.durationMs) {
+        this.effects.splice(i, 1);
+        continue;
+      }
+      const t = elapsed / fx.durationMs;
+
+      if (fx.kind === 'projectile') {
+        const x = (fx.fromX + (fx.toX - fx.fromX) * t + 0.5) * ts;
+        const y = (fx.fromY + (fx.toY - fx.fromY) * t + 0.5) * ts;
+        ctx.fillStyle = fx.color;
+        ctx.beginPath();
+        ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(x, y, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (fx.kind === 'aoe') {
+        const cx = (fx.toX + 0.5) * ts;
+        const cy = (fx.toY + 0.5) * ts;
+        const maxR = ((fx.radius ?? 2) + 0.5) * ts;
+        ctx.strokeStyle = fx.color;
+        ctx.globalAlpha = 1 - t;
+        ctx.lineWidth = 4 * (1 - t) + 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, maxR * (0.25 + 0.75 * t), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        if (fx.text) {
+          this.drawFloatingText(ctx, fx.text, cx, cy - 16 - t * 28, fx.color, 1 - t, 15);
+        }
+      } else {
+        const x = (fx.toX + 0.5) * ts;
+        const y = fx.toY * ts - t * 36;
+        const fontSize = fx.kind === 'crit' || fx.kind === 'levelup' ? 17 : 14;
+        this.drawFloatingText(ctx, fx.text ?? '', x, y, fx.color, 1 - t * 0.85, fontSize);
+      }
+    }
+
+    ctx.restore();
+
+    this.renderMinimap(ctx, viewW);
+  }
+
+  private drawShadow(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number): void {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, rx * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  private drawWorldLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string): void {
+    const size = this.tileSize >= 54 ? 12 : 11;
+    ctx.font = `700 ${size}px Inter, -apple-system, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
+    ctx.fillText(text, x + 1, y + 1);
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+  }
+
+  private drawFloatingText(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    x: number,
+    y: number,
+    color: string,
+    alpha: number,
+    fontSize: number
+  ): void {
+    if (!text) return;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.font = `800 ${fontSize}px "JetBrains Mono", monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  }
+
+  private renderMinimap(ctx: CanvasRenderingContext2D, viewW: number): void {
+    if (!this.map || !this.snapshot || !this.self) return;
+    const isTablet = viewW >= 768;
+    const scale = isTablet ? 4.5 : 3.5;
+    const w = this.map.width * scale;
+    const h = this.map.height * scale;
+    const pad = isTablet ? 14 : 10;
+    const x0 = viewW - w - pad;
+    const hasSideGutter = (viewW - 680) / 2 >= w + pad + 12;
+    const y0 = hasSideGutter ? 14 : this.snapshot.pq ? 210 : 124;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 12, 10, 0.8)';
+    ctx.strokeStyle = 'rgba(184, 140, 62, 0.55)';
+    ctx.lineWidth = 1;
+    ctx.fillRect(x0 - 3, y0 - 3, w + 6, h + 6);
+    ctx.strokeRect(x0 - 3, y0 - 3, w + 6, h + 6);
+
+    for (let y = 0; y < this.map.height; y++) {
+      for (let x = 0; x < this.map.width; x++) {
+        const t = this.map.tiles[y][x];
+        ctx.fillStyle =
+          t === 'wall' || t === 'tree'
+            ? '#241e1a'
+            : t === 'water'
+              ? '#24527a'
+              : t === 'path' || t === 'stone' || t === 'bridge'
+                ? '#6c5c48'
+                : '#355436';
+        ctx.fillRect(x0 + x * scale, y0 + y * scale, scale, scale);
+      }
+    }
+
+    ctx.fillStyle = '#6fe6ff';
+    for (const p of this.snapshot.portals) {
+      ctx.fillRect(x0 + p.x * scale, y0 + p.y * scale, scale + 1, scale + 1);
+    }
+
+    for (const m of this.snapshot.monsters) {
+      ctx.fillStyle = m.isBoss ? '#ffd54f' : '#e05a4f';
+      ctx.fillRect(x0 + m.x * scale, y0 + m.y * scale, scale, scale);
+    }
+
+    for (const pl of this.snapshot.players) {
+      ctx.fillStyle = pl.id === this.self.id ? '#ffffff' : '#63d988';
+      ctx.fillRect(x0 + pl.x * scale - 0.5, y0 + pl.y * scale - 0.5, scale + 1, scale + 1);
+    }
+    ctx.restore();
+  }
+}

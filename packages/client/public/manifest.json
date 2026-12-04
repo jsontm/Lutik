@@ -1,0 +1,18 @@
+{
+  "name": "Lutik — Retro 2D MMORPG",
+  "short_name": "Lutik",
+  "description": "Retro 2D tile-based MMORPG with Mystical Knights, Wizards, Rangers, rarity loot, +10 gear forging, and MapleStory-style Party Quests.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#12100e",
+  "theme_color": "#12100e",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
