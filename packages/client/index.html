@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Lutik" />
+    <meta name="theme-color" content="#12100e" />
+    <meta
+      name="description"
+      content="Lutik — iOS-first retro 2D tile-based MMORPG featuring Mystical Knights, Wizards, Rangers, rarity loot drops, +10 gear upgrading, and instanced Party Quests."
+    />
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+    <title>Lutik — Retro 2D MMORPG</title>
+  </head>
+  <body>
+    <div id="app">
+      <!-- Title & Character Creation Screen -->
+      <main id="auth-screen" class="auth-screen">
+        <div class="auth-card">
+          <header class="auth-header">
+            <img src="./icon.svg" alt="Lutik Crest" class="auth-crest" />
+            <h1>LUTIK</h1>
+            <p class="auth-subtitle">Retro 2D Tile MMORPG • Mystical Realms &amp; Party Quests</p>
+          </header>
+
+          <form id="auth-form" class="auth-form">
+            <label class="field-label" for="hero-name">Character Name</label>
+            <input
+              id="hero-name"
+              type="text"
+              maxlength="18"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Enter hero name (saves automatically)..."
+              required
+            />
+
+            <div class="class-picker-label">Choose Your Class</div>
+            <div id="class-grid" class="class-grid" role="radiogroup" aria-label="Character Class"></div>
+
+            <div class="realm-mode-row" role="radiogroup" aria-label="Play Mode">
+              <button type="button" id="mode-auto-btn" class="mode-pill selected" data-mode="auto">
+                Auto Realm
+              </button>
+              <button type="button" id="mode-local-btn" class="mode-pill" data-mode="local">
+                Local Solo (Offline)
+              </button>
+              <button type="button" id="mode-server-btn" class="mode-pill" data-mode="server">
+                Multiplayer Server
+              </button>
+            </div>
+            <p id="mode-hint" class="mode-hint">
+              Connects to a live multiplayer server when available, or starts an instant offline Local Realm (great for iPad/GitHub Pages).
+            </p>
+
+            <details id="server-options" class="server-options">
+              <summary>Custom Multiplayer Server URL (LAN / Cloud)</summary>
+              <input
+                id="server-url"
+                type="text"
+                placeholder="Auto (same host /ws) or wss://your-lutik-server.com/ws"
+              />
+            </details>
+
+            <button id="enter-realm-btn" type="submit" class="btn-primary btn-enter">
+              Enter Valenhold
+            </button>
+            <p id="auth-error" class="auth-error" hidden></p>
+          </form>
+
+          <footer class="auth-footer">
+            <span>Tap to walk &amp; attack • Train skills in combat • Forge gear to +10 • Solo or 4-player PQs</span>
+          </footer>
+        </div>
+      </main>
+
+      <!-- Live Game Screen -->
+      <div id="game-screen" class="game-screen" hidden>
+        <canvas id="game-canvas" aria-label="Lutik Game World"></canvas>
+
+        <!-- Top HUD -->
+        <header id="hud-top" class="hud-top">
+          <div class="hud-player-strip">
+            <div class="hud-identity">
+              <span id="hud-class-badge" class="class-badge">K</span>
+              <div class="hud-name-col">
+                <div class="hud-name-row">
+                  <strong id="hud-name">Hero</strong>
+                  <span id="hud-level" class="lvl-tag">Lv.1</span>
+                </div>
+                <div id="hud-zone" class="zone-tag">Valenhold Haven</div>
+              </div>
+            </div>
+
+            <div class="hud-vitals">
+              <div class="bar-wrap bar-hp">
+                <div id="bar-hp-fill" class="bar-fill"></div>
+                <span id="bar-hp-text" class="bar-label">HP 100/100</span>
+              </div>
+              <div class="bar-wrap bar-mp">
+                <div id="bar-mp-fill" class="bar-fill"></div>
+                <span id="bar-mp-text" class="bar-label">MP 50/50</span>
+              </div>
+              <div class="bar-wrap bar-xp">
+                <div id="bar-xp-fill" class="bar-fill"></div>
+                <span id="bar-xp-text" class="bar-label">XP 0/120</span>
+              </div>
+            </div>
+
+            <div class="hud-right-meta">
+              <div id="hud-gold" class="gold-pill">85g</div>
+              <button id="btn-zoom" class="icon-mini-btn" type="button" title="Cycle Camera Zoom">100%</button>
+              <button id="btn-sound" class="icon-mini-btn" type="button" title="Toggle Sound">SFX</button>
+              <button id="btn-dpad-toggle" class="icon-mini-btn" type="button" title="Toggle D-Pad">PAD</button>
+            </div>
+          </div>
+
+          <div class="hud-skills-row">
+            <span id="hud-skill-offense" class="skill-chip">Melee Lv.1 (0%)</span>
+            <span id="hud-skill-defense" class="skill-chip">Defense Lv.1 (0%)</span>
+            <span id="hud-ping" class="skill-chip skill-chip-muted">Realm</span>
+            <button id="btn-leave-pq" class="btn-leave-pq" type="button" hidden>Leave PQ</button>
+          </div>
+
+          <!-- Active Monster Target Frame -->
+          <div id="target-frame" class="target-frame" hidden>
+            <div class="target-header">
+              <span id="target-name">Emerald Slime</span>
+              <span id="target-level">Lv.1</span>
+            </div>
+            <div class="bar-wrap bar-target">
+              <div id="target-hp-fill" class="bar-fill"></div>
+              <span id="target-hp-text" class="bar-label">75 / 75</span>
+            </div>
+          </div>
+
+          <!-- Active Party Quest Objective Banner -->
+          <div id="pq-banner" class="pq-banner" hidden>
+            <div class="pq-banner-top">
+              <strong id="pq-stage-title">Stage 1: Seal Breakers</strong>
+              <span id="pq-timer" class="pq-timer">09:59</span>
+            </div>
+            <div id="pq-objective" class="pq-objective">Defeat 5 Crypt Guardians</div>
+            <div class="bar-wrap bar-pq">
+              <div id="pq-progress-fill" class="bar-fill"></div>
+              <span id="pq-progress-text" class="bar-label">0 / 5</span>
+            </div>
+          </div>
+        </header>
+
+        <!-- Party Member Sidebar -->
+        <aside id="party-sidebar" class="party-sidebar" hidden></aside>
+
+        <!-- Toast Notifications -->
+        <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+        <!-- Bottom Mobile & Tablet Controls -->
+        <footer id="hud-bottom" class="hud-bottom">
+          <div class="action-row">
+            <!-- Optional Virtual D-Pad -->
+            <div id="virtual-dpad" class="virtual-dpad" hidden>
+              <button type="button" class="dpad-btn dpad-up" data-dir="up" aria-label="Move Up">▲</button>
+              <div class="dpad-mid">
+                <button type="button" class="dpad-btn dpad-left" data-dir="left" aria-label="Move Left">◀</button>
+                <button type="button" class="dpad-btn dpad-right" data-dir="right" aria-label="Move Right">▶</button>
+              </div>
+              <button type="button" class="dpad-btn dpad-down" data-dir="down" aria-label="Move Down">▼</button>
+            </div>
+
+            <!-- Quick Loot + Potions + 3 Equipped Spells -->
+            <div class="combat-bar">
+              <button id="btn-loot-nearby" class="action-slot slot-loot" type="button" hidden>
+                <span class="slot-key">LOOT</span>
+                <span class="slot-name">Grab</span>
+              </button>
+              <button id="btn-hp-pot" class="action-slot slot-hp" type="button" title="Crimson Potion (Q)">
+                <span class="slot-key">Q</span>
+                <span class="slot-name">HP</span>
+                <span id="hp-pot-count" class="slot-badge">0</span>
+              </button>
+              <button id="btn-mp-pot" class="action-slot slot-mp" type="button" title="Sapphire Potion (E)">
+                <span class="slot-key">E</span>
+                <span class="slot-name">MP</span>
+                <span id="mp-pot-count" class="slot-badge">0</span>
+              </button>
+              <div id="spell-slots" class="spell-slots"></div>
+            </div>
+          </div>
+
+          <!-- Compact Bottom Menu Dock -->
+          <nav class="menu-dock" aria-label="Game Menus">
+            <button type="button" class="dock-btn" data-modal="inventory" id="dock-inventory">Bag</button>
+            <button type="button" class="dock-btn" data-modal="forge" id="dock-forge">Forge</button>
+            <button type="button" class="dock-btn" data-modal="spells" id="dock-spells">Spells</button>
+            <button type="button" class="dock-btn" data-modal="party" id="dock-party">Party &amp; PQ</button>
+            <button type="button" class="dock-btn" data-modal="codex" id="dock-codex">Drops</button>
+            <button type="button" class="dock-btn" data-modal="chat" id="dock-chat">Chat</button>
+          </nav>
+        </footer>
+
+        <!-- Bottom-Sheet / Centered Tablet Modal Overlay -->
+        <section id="modal-backdrop" class="modal-backdrop" hidden>
+          <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+            <header class="modal-header">
+              <h2 id="modal-title">Menu</h2>
+              <button id="modal-close" class="modal-close" type="button" aria-label="Close">✕</button>
+            </header>
+            <div id="modal-body" class="modal-body"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

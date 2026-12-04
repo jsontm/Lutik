@@ -1,0 +1,391 @@
+export type ClassId = 'knight' | 'wizard' | 'ranger';
+
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'mythic';
+
+export type EquipSlot = 'weapon' | 'offhand' | 'armor' | 'helm' | 'boots' | 'ring';
+
+export type ItemKind = 'equipment' | 'consumable' | 'material';
+
+export type Direction = 'up' | 'down' | 'left' | 'right';
+
+export interface StatBlock {
+  attack?: number;
+  defense?: number;
+  magic?: number;
+  maxHp?: number;
+  maxMp?: number;
+  critChance?: number; // 0..100 integer percentage points
+  speed?: number; // percentage attack speed bonus
+}
+
+export interface ItemTemplate {
+  id: string;
+  name: string;
+  kind: ItemKind;
+  slot?: EquipSlot;
+  classRestriction?: ClassId;
+  minLevel: number;
+  baseStats: StatBlock;
+  icon: string;
+  description: string;
+  sellValue: number;
+  stackable?: boolean;
+  healHp?: number;
+  healMp?: number;
+}
+
+export interface ItemInstance {
+  id: string;
+  templateId: string;
+  name: string;
+  kind: ItemKind;
+  slot?: EquipSlot;
+  classRestriction?: ClassId;
+  minLevel: number;
+  rarity: Rarity;
+  upgradeLevel: number; // 0..10
+  baseStats: StatBlock;
+  bonusStats: StatBlock;
+  quantity: number;
+  icon: string;
+  description: string;
+  sellValue: number;
+}
+
+export interface SkillProgress {
+  level: number;
+  xp: number;
+  xpToNext: number;
+}
+
+export interface PlayerSkills {
+  melee: SkillProgress;
+  magic: SkillProgress;
+  distance: SkillProgress;
+  defense: SkillProgress;
+}
+
+export type EquipmentMap = Partial<Record<EquipSlot, ItemInstance>>;
+
+export interface SpellDef {
+  id: string;
+  classId: ClassId;
+  name: string;
+  unlockLevel: number;
+  mpCost: number;
+  cooldownMs: number;
+  range: number;
+  aoeRadius: number;
+  powerMultiplier: number;
+  kind: 'damage' | 'aoe' | 'heal' | 'shield' | 'taunt' | 'dash_buff';
+  description: string;
+  color: string;
+  icon: string;
+  healAmount?: number;
+  shieldAmount?: number;
+  buffDurationMs?: number;
+  critBonus?: number;
+}
+
+export interface ActiveBuff {
+  id: string;
+  name: string;
+  expiresAt: number;
+  critBonus?: number;
+  defenseBonus?: number;
+  attackBonus?: number;
+}
+
+export interface PlayerState {
+  id: string;
+  name: string;
+  classId: ClassId;
+  zoneId: string;
+  x: number;
+  y: number;
+  dir: Direction;
+  level: number;
+  xp: number;
+  xpToNext: number;
+  hp: number;
+  maxHp: number;
+  mp: number;
+  maxMp: number;
+  shieldHp: number;
+  gold: number;
+  skills: PlayerSkills;
+  equipment: EquipmentMap;
+  inventory: ItemInstance[];
+  equippedSpells: string[]; // up to 3 spell IDs
+  spellCooldowns: Record<string, number>; // spellId -> timestamp ms when ready
+  targetId: string | null;
+  partyId: string | null;
+  buffs: ActiveBuff[];
+  isAttacking: boolean;
+  lastAttackAt: number;
+}
+
+export interface PublicPlayer {
+  id: string;
+  name: string;
+  classId: ClassId;
+  x: number;
+  y: number;
+  dir: Direction;
+  level: number;
+  hp: number;
+  maxHp: number;
+  shieldHp: number;
+  partyId: string | null;
+  weaponUpgrade: number;
+  isAttacking: boolean;
+}
+
+export interface TelegraphZone {
+  x: number;
+  y: number;
+  radius: number;
+  triggersAt: number;
+  startedAt: number;
+  label: string;
+}
+
+export interface MonsterState {
+  id: string;
+  templateId: string;
+  name: string;
+  x: number;
+  y: number;
+  dir: Direction;
+  hp: number;
+  maxHp: number;
+  level: number;
+  isBoss: boolean;
+  isTrainingDummy: boolean;
+  sprite: string;
+  targetPlayerId: string | null;
+  telegraph?: TelegraphZone | null;
+}
+
+export interface GroundLoot {
+  id: string;
+  x: number;
+  y: number;
+  item?: ItemInstance;
+  gold?: number;
+  rarity: Rarity;
+  label: string;
+  expiresAt: number;
+}
+
+export interface NpcState {
+  id: string;
+  name: string;
+  role: 'blacksmith' | 'healer' | 'pq_guide' | 'merchant';
+  x: number;
+  y: number;
+  sprite: string;
+  dialogue: string;
+}
+
+export interface ObeliskState {
+  id: string;
+  x: number;
+  y: number;
+  activated: boolean;
+  label: string;
+}
+
+export interface PortalState {
+  id: string;
+  x: number;
+  y: number;
+  label: string;
+  targetZoneId: string;
+  targetX: number;
+  targetY: number;
+  locked?: boolean;
+}
+
+export interface PartyMemberSummary {
+  id: string;
+  name: string;
+  classId: ClassId;
+  level: number;
+  hp: number;
+  maxHp: number;
+  zoneId: string;
+}
+
+export interface PartyState {
+  id: string;
+  name: string;
+  leaderId: string;
+  members: PartyMemberSummary[];
+}
+
+export interface PqInstanceInfo {
+  instanceId: string;
+  pqId: string;
+  name: string;
+  stageIndex: number;
+  totalStages: number;
+  stageTitle: string;
+  objectiveText: string;
+  progress: number;
+  goal: number;
+  timeLeftMs: number;
+  completed: boolean;
+  failed: boolean;
+}
+
+export type TileType =
+  | 'grass'
+  | 'path'
+  | 'stone'
+  | 'water'
+  | 'wall'
+  | 'tree'
+  | 'floor_crypt'
+  | 'floor_sanctum'
+  | 'lava_crack'
+  | 'bridge'
+  | 'fountain';
+
+export interface ZoneMapData {
+  id: string;
+  name: string;
+  subtitle: string;
+  width: number;
+  height: number;
+  isSafeZone: boolean;
+  isInstance?: boolean;
+  spawnX: number;
+  spawnY: number;
+  tiles: TileType[][];
+  portals: PortalState[];
+  npcs: NpcState[];
+  obelisks?: ObeliskState[];
+}
+
+export interface CombatEffectEvent {
+  id: string;
+  kind: 'damage' | 'crit' | 'heal' | 'miss' | 'projectile' | 'aoe' | 'levelup' | 'skillup' | 'loot' | 'upgrade';
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  value?: number;
+  text?: string;
+  color: string;
+  radius?: number;
+  timestamp: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  channel: 'global' | 'party' | 'system' | 'combat';
+  sender: string;
+  text: string;
+  timestamp: number;
+}
+
+export interface UpgradeResult {
+  success: boolean;
+  itemId: string;
+  itemName: string;
+  oldLevel: number;
+  newLevel: number;
+  downgraded: boolean;
+  protected: boolean;
+  message: string;
+}
+
+export interface ZoneSnapshot {
+  zoneId: string;
+  zoneName: string;
+  zoneSubtitle: string;
+  isSafeZone: boolean;
+  serverTime: number;
+  players: PublicPlayer[];
+  monsters: MonsterState[];
+  loot: GroundLoot[];
+  npcs: NpcState[];
+  portals: PortalState[];
+  obelisks: ObeliskState[];
+  pq: PqInstanceInfo | null;
+}
+
+export type ClientMessage =
+  | { type: 'auth'; name: string; classId: ClassId }
+  | { type: 'move_to'; x: number; y: number }
+  | { type: 'step'; dir: Direction }
+  | { type: 'target'; monsterId: string | null }
+  | { type: 'cast_spell'; spellId: string }
+  | { type: 'use_item'; itemId: string }
+  | { type: 'equip_item'; itemId: string }
+  | { type: 'unequip_slot'; slot: EquipSlot }
+  | { type: 'sell_item'; itemId: string }
+  | { type: 'buy_item'; templateId: string }
+  | { type: 'pickup_loot'; lootId?: string }
+  | { type: 'upgrade_item'; itemId: string; useSafeCharm: boolean }
+  | { type: 'set_spells'; spellIds: string[] }
+  | { type: 'interact_npc'; npcId: string }
+  | { type: 'interact_obelisk'; obeliskId: string }
+  | { type: 'use_portal'; portalId: string }
+  | { type: 'party_create'; name?: string }
+  | { type: 'party_join'; partyId: string }
+  | { type: 'party_leave' }
+  | { type: 'pq_enter'; pqId: string }
+  | { type: 'pq_leave' }
+  | { type: 'chat'; channel: 'global' | 'party'; text: string }
+  | { type: 'ping'; clientTime: number };
+
+export type ServerMessage =
+  | {
+      type: 'welcome';
+      player: PlayerState;
+      map: ZoneMapData;
+      parties: PartyState[];
+    }
+  | {
+      type: 'zone_change';
+      map: ZoneMapData;
+      player: PlayerState;
+    }
+  | {
+      type: 'state';
+      self: PlayerState;
+      snapshot: ZoneSnapshot;
+      parties: PartyState[];
+    }
+  | {
+      type: 'effects';
+      events: CombatEffectEvent[];
+    }
+  | {
+      type: 'chat';
+      message: ChatMessage;
+    }
+  | {
+      type: 'upgrade_result';
+      result: UpgradeResult;
+    }
+  | {
+      type: 'npc_open';
+      npc: NpcState;
+    }
+  | {
+      type: 'toast';
+      text: string;
+      tone: 'info' | 'success' | 'warning' | 'danger';
+    }
+  | {
+      type: 'pong';
+      clientTime: number;
+      serverTime: number;
+    }
+  | {
+      type: 'error';
+      message: string;
+    };

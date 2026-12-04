@@ -1,0 +1,24 @@
+{
+  "name": "lutik-mmorpg",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lutik - iOS-first retro 2D tile-based MMORPG MVP with classes, skill training, rarity loot, item upgrading, and instanced Party Quests.",
+  "workspaces": [
+    "packages/shared",
+    "packages/server",
+    "packages/client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client -c yellow,cyan \"npm run dev -w @lutik/server\" \"npm run dev -w @lutik/client\"",
+    "build": "npm run build -w @lutik/shared && npm run build -w @lutik/client && npm run build -w @lutik/server",
+    "start": "npm run start -w @lutik/server",
+    "test": "vitest run",
+    "typecheck": "npm run build -w @lutik/shared && npm run typecheck -w @lutik/server && npm run typecheck -w @lutik/client",
+    "ios:sync": "npm run build -w @lutik/shared && npm run build -w @lutik/client && npm run cap:sync -w @lutik/client"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.7"
+  }
+}
