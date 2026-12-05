@@ -722,37 +722,88 @@ button {
   gap: 8px;
 }
 
-.virtual-dpad {
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  padding: 6px;
-  border-radius: 14px;
-  background: rgba(20, 16, 13, 0.75);
-  border: 1px solid var(--border-stone);
+/* Dynamic Floating Analog Stick (Brawl Stars style) */
+
+.joystick-hint {
+  position: fixed;
+  left: 24px;
+  bottom: calc(144px + var(--safe-bottom));
+  width: 58px;
+  height: 58px;
+  pointer-events: none;
+  z-index: 16;
+  opacity: 0.28;
+  transition: opacity 0.18s ease, transform 0.18s ease;
 }
 
-.dpad-mid {
-  display: flex;
-  gap: 28px;
+.joystick-hint.stick-in-use {
+  opacity: 0;
 }
 
-.dpad-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: 9px;
-  border: 1px solid var(--border-stone);
-  background: #272019;
-  color: var(--ink-ivory);
-  font-size: 0.9rem;
-  cursor: pointer;
+.joystick-hint.hint-pulse {
+  opacity: 0.72;
+  transform: scale(1.1);
 }
 
-.dpad-btn:active {
-  background: #3d3124;
-  border-color: var(--gold-bright);
+.joystick-hint-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px dashed rgba(229, 190, 106, 0.75);
+  background: rgba(18, 15, 12, 0.25);
+}
+
+.joystick-hint-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(229, 190, 106, 0.45);
+  border: 1px solid rgba(229, 190, 106, 0.8);
+}
+
+.joystick-base {
+  position: fixed;
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 30;
+  background: radial-gradient(circle, rgba(20, 16, 13, 0.32) 0%, rgba(20, 16, 13, 0.62) 75%, rgba(201, 157, 75, 0.2) 100%);
+  border: 2px solid rgba(229, 190, 106, 0.65);
+  box-shadow:
+    0 6px 24px rgba(0, 0, 0, 0.45),
+    inset 0 0 14px rgba(229, 190, 106, 0.18);
+  animation: stickPop 0.1s ease-out;
+}
+
+.joystick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 35% 30%, #f3d48c 0%, #c8963e 60%, #7d571a 100%);
+  border: 2px solid #fbe5b2;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  will-change: transform;
+}
+
+@keyframes stickPop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.82);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
 }
 
 .combat-bar {
@@ -1283,10 +1334,21 @@ button {
     font-size: 0.7rem;
   }
 
-  .dpad-btn {
-    width: 46px;
-    height: 46px;
-    font-size: 1rem;
+  .joystick-base {
+    width: 124px;
+    height: 124px;
+  }
+
+  .joystick-knob {
+    width: 54px;
+    height: 54px;
+  }
+
+  .joystick-hint {
+    left: 42px;
+    bottom: calc(156px + var(--safe-bottom));
+    width: 66px;
+    height: 66px;
   }
 
   .menu-dock {

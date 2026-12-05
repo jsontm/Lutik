@@ -16,6 +16,7 @@ import {
 } from '@lutik/shared';
 import { audio } from './audio';
 import { hapticNotify, hapticTap, initNativeChrome } from './haptics';
+import { DynamicJoystick } from './joystick';
 import { GameNetwork, shouldDefaultToLocalMode, type ConnectionMode } from './network';
 import { WorldRenderer } from './renderer';
 import { SpriteAtlas } from './sprites';
@@ -50,8 +51,9 @@ const hudPing = document.getElementById('hud-ping')!;
 const btnLeavePq = document.getElementById('btn-leave-pq') as HTMLButtonElement;
 const btnZoom = document.getElementById('btn-zoom') as HTMLButtonElement;
 const btnSound = document.getElementById('btn-sound') as HTMLButtonElement;
-const btnDpadToggle = document.getElementById('btn-dpad-toggle') as HTMLButtonElement;
-const virtualDpad = document.getElementById('virtual-dpad')!;
+const joystickBase = document.getElementById('joystick-base')!;
+const joystickKnob = document.getElementById('joystick-knob')!;
+const joystickHint = document.getElementById('joystick-hint')!;
 
 const barHpFill = document.getElementById('bar-hp-fill')!;
 const barHpText = document.getElementById('bar-hp-text')!;
@@ -273,8 +275,8 @@ network.subscribe((msg: ServerMessage) => {
       updateHud();
       showToast(
         network.activeMode === 'local'
-          ? 'Local Realm active — tap tiles to move, monsters to fight, or NPCs in town!'
-          : 'Connected to Live Server — tap tiles to move, monsters to fight, or NPCs in town!',
+          ? 'Local Realm active — drag bottom-left to walk, tap monsters & NPCs to interact!'
+          : 'Connected — drag bottom-left to walk, tap monsters & NPCs to interact!',
         'info'
       );
       break;
@@ -348,33 +350,37 @@ network.subscribe((msg: ServerMessage) => {
   }
 });
 
-// Canvas Tap / Pointer Input
-canvas.addEventListener('pointerdown', (ev) => {
-  if (openModal) return;
-  const hit = renderer.pickAtScreen(ev.clientX, ev.clientY);
-  if (!hit) return;
-  hapticTap(hit.kind === 'monster');
-
-  switch (hit.kind) {
-    case 'monster':
-      network.send({ type: 'target', monsterId: hit.monster.id });
-      break;
-    case 'npc':
-      network.send({ type: 'interact_npc', npcId: hit.npc.id });
-      break;
-    case 'obelisk':
-      network.send({ type: 'interact_obelisk', obeliskId: hit.obelisk.id });
-      break;
-    case 'portal':
-      network.send({ type: 'use_portal', portalId: hit.portal.id });
-      break;
-    case 'loot':
-      network.send({ type: 'pickup_loot', lootId: hit.loot.id });
-      break;
-    case 'tile':
-      renderer.setTapMarker(hit.x, hit.y);
-      network.send({ type: 'move_to', x: hit.x, y: hit.y });
-      break;
+// Brawl Stars-style Dynamic Analog Stick (bottom-left corner) + Tap-to-Attack / Interact anywhere
+const joystick = new DynamicJoystick({
+  canvas,
+  baseEl: joystickBase,
+  knobEl: joystickKnob,
+  hintEl: joystickHint,
+  isBlocked: () => openModal !== null || !selfPlayer,
+  pickEntity: (clientX, clientY) => renderer.pickAtScreen(clientX, clientY),
+  onStickActivate: () => hapticTap(false),
+  onMoveVec: ({ dx, dy }) => {
+    network.send({ type: 'move_vec', dx, dy });
+  },
+  onEntityTap: (hit) => {
+    hapticTap(hit.kind === 'monster');
+    switch (hit.kind) {
+      case 'monster':
+        network.send({ type: 'target', monsterId: hit.monster.id });
+        break;
+      case 'npc':
+        network.send({ type: 'interact_npc', npcId: hit.npc.id });
+        break;
+      case 'obelisk':
+        network.send({ type: 'interact_obelisk', obeliskId: hit.obelisk.id });
+        break;
+      case 'portal':
+        network.send({ type: 'use_portal', portalId: hit.portal.id });
+        break;
+      case 'loot':
+        network.send({ type: 'pickup_loot', lootId: hit.loot.id });
+        break;
+    }
   }
 });
 
@@ -422,28 +428,6 @@ window.addEventListener('keydown', (ev) => {
   }
 });
 
-// Virtual D-Pad hold-to-step for thumb comfort on iPhone & iPad
-let dpadInterval: ReturnType<typeof setInterval> | null = null;
-virtualDpad.querySelectorAll<HTMLButtonElement>('.dpad-btn').forEach((btn) => {
-  const dir = btn.dataset.dir as Direction;
-  const startStep = (ev: Event) => {
-    ev.preventDefault();
-    network.send({ type: 'step', dir });
-    if (dpadInterval) clearInterval(dpadInterval);
-    dpadInterval = setInterval(() => network.send({ type: 'step', dir }), 180);
-  };
-  const stopStep = () => {
-    if (dpadInterval) {
-      clearInterval(dpadInterval);
-      dpadInterval = null;
-    }
-  };
-  btn.addEventListener('pointerdown', startStep);
-  btn.addEventListener('pointerup', stopStep);
-  btn.addEventListener('pointerleave', stopStep);
-  btn.addEventListener('pointercancel', stopStep);
-});
-
 function onInstantTap(el: HTMLElement, handler: (ev: PointerEvent) => void): void {
   el.addEventListener('pointerdown', (ev) => {
     ev.preventDefault();
@@ -464,12 +448,6 @@ onInstantTap(btnSound, () => {
   audio.enabled = !audio.enabled;
   btnSound.classList.toggle('active', audio.enabled);
   btnSound.textContent = audio.enabled ? 'SFX' : 'MUTE';
-});
-
-onInstantTap(btnDpadToggle, () => {
-  const show = virtualDpad.hidden;
-  virtualDpad.hidden = !show;
-  btnDpadToggle.classList.toggle('active', show);
 });
 
 onInstantTap(btnLeavePq, () => {
@@ -522,6 +500,7 @@ function triggerSpell(spellId: string): void {
 }
 
 function openGameModal(modal: ModalId): void {
+  joystick.releaseStick();
   openModal = modal;
   lastModalRenderSig = '';
   modalTitle.textContent = getModalTitle(modal);

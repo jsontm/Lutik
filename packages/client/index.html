@@ -82,7 +82,7 @@
           </form>
 
           <footer class="auth-footer">
-            <span>Tap to walk &amp; attack • Train skills in combat • Forge gear to +10 • Solo or 4-player PQs</span>
+            <span>Drag bottom-left corner to move • Tap monsters &amp; NPCs • Forge gear to +10 • Solo or 4-player PQs</span>
           </footer>
         </div>
       </main>
@@ -124,7 +124,6 @@
               <div id="hud-gold" class="gold-pill">85g</div>
               <button id="btn-zoom" class="icon-mini-btn" type="button" title="Cycle Camera Zoom">100%</button>
               <button id="btn-sound" class="icon-mini-btn" type="button" title="Toggle Sound">SFX</button>
-              <button id="btn-dpad-toggle" class="icon-mini-btn" type="button" title="Toggle D-Pad">PAD</button>
             </div>
           </div>
 
@@ -164,22 +163,21 @@
         <!-- Party Member Sidebar -->
         <aside id="party-sidebar" class="party-sidebar" hidden></aside>
 
+        <!-- Subtle Bottom-Left Corner Hint + Dynamic Floating Analog Stick -->
+        <div id="joystick-hint" class="joystick-hint" aria-hidden="true">
+          <div class="joystick-hint-ring"></div>
+          <span class="joystick-hint-dot"></span>
+        </div>
+        <div id="joystick-base" class="joystick-base" hidden aria-hidden="true">
+          <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
+
         <!-- Toast Notifications -->
         <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
         <!-- Bottom Mobile & Tablet Controls -->
         <footer id="hud-bottom" class="hud-bottom">
           <div class="action-row">
-            <!-- Optional Virtual D-Pad -->
-            <div id="virtual-dpad" class="virtual-dpad" hidden>
-              <button type="button" class="dpad-btn dpad-up" data-dir="up" aria-label="Move Up">▲</button>
-              <div class="dpad-mid">
-                <button type="button" class="dpad-btn dpad-left" data-dir="left" aria-label="Move Left">◀</button>
-                <button type="button" class="dpad-btn dpad-right" data-dir="right" aria-label="Move Right">▶</button>
-              </div>
-              <button type="button" class="dpad-btn dpad-down" data-dir="down" aria-label="Move Down">▼</button>
-            </div>
-
             <!-- Quick Loot + Potions + 3 Equipped Spells -->
             <div class="combat-bar">
               <button id="btn-loot-nearby" class="action-slot slot-loot" type="button" hidden>
