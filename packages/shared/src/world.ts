@@ -121,6 +121,10 @@ interface ServerPlayer {
   lastRegenAt: number;
   lastCombatAt: number;
   pendingInteraction: PendingInteraction | null;
+  attackHeld: boolean;
+  pendingAttack: boolean;
+  pendingAttackExpiresAt: number;
+  attackPressedAt: number;
   dirtySave: boolean;
 }
 
@@ -283,6 +287,10 @@ export class GameWorld {
       lastRegenAt: Date.now(),
       lastCombatAt: 0,
       pendingInteraction: null,
+      attackHeld: false,
+      pendingAttack: false,
+      pendingAttackExpiresAt: 0,
+      attackPressedAt: 0,
       dirtySave: false
     };
     this.players.set(state.id, sp);
@@ -366,7 +374,10 @@ export class GameWorld {
         this.handleMoveStick(sp, msg.vx, msg.vy, nowMs);
         return;
       case 'target':
-        this.handleTarget(sp, msg.monsterId);
+        this.handleTarget(sp, msg.monsterId, Boolean(msg.hold), nowMs);
+        return;
+      case 'attack_release':
+        this.handleAttackRelease(sp, nowMs);
         return;
       case 'cast_spell':
         this.handleCastSpell(sp, msg.spellId, nowMs, msg.aimX, msg.aimY);
@@ -451,13 +462,20 @@ export class GameWorld {
     }
   }
 
+  private clearTarget(sp: ServerPlayer): void {
+    sp.state.targetId = null;
+    sp.state.isAttacking = false;
+    sp.attackHeld = false;
+    sp.pendingAttack = false;
+    sp.pendingAttackExpiresAt = 0;
+  }
+
   private handleMoveTo(sp: ServerPlayer, x: number, y: number): void {
     const zone = this.getZoneForPlayer(sp);
     const tx = Math.round(x);
     const ty = Math.round(y);
     sp.pendingInteraction = null;
-    sp.state.targetId = null;
-    sp.state.isAttacking = false;
+    this.clearTarget(sp);
     this.setPlayerAim(sp, tx - sp.state.x, ty - sp.state.y);
     sp.path = findPath(zone.map, sp.state.x, sp.state.y, tx, ty);
   }
@@ -477,6 +495,10 @@ export class GameWorld {
     sp.stickVx = vx * scale;
     sp.stickVy = vy * scale;
     sp.lastManualMoveAt = nowMs;
+    if (sp.path.length > 0 && !sp.attackHeld) {
+      sp.pendingAttack = false;
+      sp.pendingAttackExpiresAt = 0;
+    }
     sp.path = [];
     sp.pendingInteraction = null;
     this.setPlayerAim(sp, sp.stickVx, sp.stickVy);
@@ -494,6 +516,10 @@ export class GameWorld {
     if (dx === 0 && dy === 0) return;
 
     sp.lastManualMoveAt = nowMs;
+    if (sp.path.length > 0 && !sp.attackHeld) {
+      sp.pendingAttack = false;
+      sp.pendingAttackExpiresAt = 0;
+    }
     sp.path = [];
     sp.pendingInteraction = null;
     this.setPlayerAim(sp, dx, dy);
@@ -538,31 +564,47 @@ export class GameWorld {
     }
   }
 
-  private handleTarget(sp: ServerPlayer, monsterId: string | null): void {
+  private handleTarget(sp: ServerPlayer, monsterId: string | null, hold = false, nowMs = Date.now()): void {
     const zone = this.getZoneForPlayer(sp);
     sp.pendingInteraction = null;
     if (!monsterId) {
-      sp.state.targetId = null;
-      sp.state.isAttacking = false;
+      this.clearTarget(sp);
       return;
     }
     const mon = zone.monsters.get(monsterId);
     if (!mon || mon.hp <= 0) {
-      sp.state.targetId = null;
-      sp.state.isAttacking = false;
+      this.clearTarget(sp);
       return;
     }
     sp.state.targetId = monsterId;
-    // Turn toward newly tapped enemy so standing skillshots naturally face it
+    sp.attackHeld = hold;
+    sp.pendingAttack = true;
+    sp.pendingAttackExpiresAt = nowMs + 260;
+    sp.attackPressedAt = nowMs;
+    // Turn toward newly targeted enemy so standing skillshots naturally face it
     this.setPlayerAim(sp, mon.x - sp.state.x, mon.y - sp.state.y);
     const cls = CLASS_DEFS[sp.state.classId];
     const dist = Math.hypot(mon.x - sp.state.x, mon.y - sp.state.y);
     const stickActive = Math.hypot(sp.stickVx, sp.stickVy) >= 0.05;
-    sp.state.isAttacking = dist <= cls.attackRange;
+    sp.state.isAttacking = hold && dist <= cls.attackRange;
     if (!stickActive && dist > cls.attackRange) {
       sp.path = findPath(zone.map, sp.state.x, sp.state.y, mon.x, mon.y);
     } else {
       sp.path = [];
+    }
+  }
+
+  private handleAttackRelease(sp: ServerPlayer, nowMs = Date.now()): void {
+    sp.attackHeld = false;
+    sp.state.isAttacking = false;
+    // If the user held for more than a brief tap while walking up, cancel the approach cleanly.
+    // For quick taps (< 250ms), preserve pendingAttack so fast clicks still deliver 1 crisp basic attack.
+    if (nowMs - sp.attackPressedAt > 250) {
+      sp.pendingAttack = false;
+      sp.pendingAttackExpiresAt = 0;
+      if (sp.state.targetId && sp.path.length > 0 && !sp.pendingInteraction) {
+        sp.path = [];
+      }
     }
   }
 
@@ -1021,8 +1063,7 @@ export class GameWorld {
 
     for (const p of this.players.values()) {
       if (p.state.targetId === mon.id) {
-        p.state.targetId = null;
-        p.state.isAttacking = false;
+        this.clearTarget(p);
       }
     }
 
@@ -1149,8 +1190,7 @@ export class GameWorld {
     if (lootId) {
       const loot = zone.loot.get(lootId);
       if (!loot) return;
-      sp.state.targetId = null;
-      sp.state.isAttacking = false;
+      this.clearTarget(sp);
       if (chebyshevDistance(sp.state.x, sp.state.y, loot.x, loot.y) <= 2) {
         this.collectLoot(sp, zone, loot);
       } else {
@@ -1473,8 +1513,7 @@ export class GameWorld {
     const npc = zone.map.npcs.find((n) => n.id === npcId);
     if (!npc) return;
 
-    sp.state.targetId = null;
-    sp.state.isAttacking = false;
+    this.clearTarget(sp);
     if (chebyshevDistance(sp.state.x, sp.state.y, npc.x, npc.y) <= 2) {
       this.executeNpcInteraction(sp, npc, nowMs);
     } else {
@@ -1508,8 +1547,7 @@ export class GameWorld {
     const obelisk = zone.obelisks.find((o) => o.id === obeliskId);
     if (!obelisk || obelisk.activated) return;
 
-    sp.state.targetId = null;
-    sp.state.isAttacking = false;
+    this.clearTarget(sp);
     if (chebyshevDistance(sp.state.x, sp.state.y, obelisk.x, obelisk.y) <= 2) {
       this.executeObeliskInteraction(sp, zone, obelisk, nowMs);
     } else {
@@ -1554,8 +1592,7 @@ export class GameWorld {
     const portal = zone.map.portals.find((p) => p.id === portalId);
     if (!portal) return;
 
-    sp.state.targetId = null;
-    sp.state.isAttacking = false;
+    this.clearTarget(sp);
     if (chebyshevDistance(sp.state.x, sp.state.y, portal.x, portal.y) <= 2) {
       this.teleportPlayer(sp, portal.targetZoneId, portal.targetX, portal.targetY);
     } else {
@@ -1587,8 +1624,7 @@ export class GameWorld {
     sp.state.zoneId = targetZone.id;
     sp.state.x = x;
     sp.state.y = y;
-    sp.state.targetId = null;
-    sp.state.isAttacking = false;
+    this.clearTarget(sp);
     sp.path = [];
     sp.stickVx = 0;
     sp.stickVy = 0;
@@ -2022,15 +2058,15 @@ export class GameWorld {
       }
     }
 
-    // Auto-Attack System:
-    // - Fires automatically while targeted enemy is within class range (even while moving/strafing!)
-    // - Knight swings sword in melee range; Wizard shoots physical Fireball; Ranger fires physical Arrow
+    // Basic Attack System:
+    // - Single press/click targets the enemy and fires ONE basic attack (sword swing / fireball / arrow), then stops
+    // - Holding the Basic Attack button (ATK / Space) or holding click/touch on the enemy keeps attacking on cooldown
+    // - Players can move/strafe freely while holding attack as long as they stay within class range
     // - Projectiles travel at finite speed and can miss if the enemy moves out of the path!
     if (sp.state.targetId) {
       const mon = zone.monsters.get(sp.state.targetId);
       if (!mon || mon.hp <= 0) {
-        sp.state.targetId = null;
-        sp.state.isAttacking = false;
+        this.clearTarget(sp);
       } else {
         const cls = CLASS_DEFS[sp.state.classId];
         const stats = computePlayerStats(sp.state, nowMs);
@@ -2038,86 +2074,103 @@ export class GameWorld {
         const dy = mon.y - sp.state.y;
         const dist = Math.hypot(dx, dy);
         const inRange = dist <= cls.attackRange;
+        const maxKeepTargetDist = Math.max(cls.attackRange + 6, 12);
+
+        // Expire stale single-tap input buffer if player isn't walking an approach path
+        if (sp.pendingAttack && !sp.attackHeld && sp.path.length === 0 && nowMs > sp.pendingAttackExpiresAt) {
+          sp.pendingAttack = false;
+          sp.pendingAttackExpiresAt = 0;
+        }
 
         if (!inRange) {
-          if (sp.state.isAttacking || (sp.path.length === 0 && !stickActive)) {
-            // Left auto-attack range (or enemy moved out of range) — stop auto-attacking cleanly without auto-chasing back
-            sp.state.targetId = null;
-            sp.state.isAttacking = false;
+          sp.state.isAttacking = false;
+          if (dist > maxKeepTargetDist && !sp.attackHeld && sp.path.length === 0) {
+            this.clearTarget(sp);
+          } else if (sp.path.length === 0 && !stickActive && !sp.attackHeld) {
+            sp.pendingAttack = false;
+            sp.pendingAttackExpiresAt = 0;
           }
         } else {
-          // Arrived in range (or already in range): cancel any initial approach path and keep firing while moving freely!
+          // Arrived in range (or already in range): cancel any initial approach path
           sp.path = [];
-          sp.state.isAttacking = true;
 
-          if (!isDashing && nowMs - sp.state.lastAttackAt >= stats.attackCooldownMs) {
-            sp.state.lastAttackAt = nowMs;
-            const dirLen = Math.max(0.001, dist);
-            const tx = dx / dirLen;
-            const ty = dy / dirLen;
-            sp.state.attackAnimUntil = nowMs + 280;
-            sp.state.attackDirX = tx;
-            sp.state.attackDirY = ty;
-            if (!stickActive) {
-              this.setPlayerAim(sp, tx, ty);
-            }
+          const wantsAttack = sp.attackHeld || sp.pendingAttack;
+          if (!wantsAttack) {
+            sp.state.isAttacking = false;
+          } else {
+            sp.state.isAttacking = sp.attackHeld;
 
-            if (sp.state.classId === 'knight') {
-              // Knight short-range sword swing arc
-              this.emitEffect(zone.id, {
-                kind: 'slash',
-                fromX: sp.state.x,
-                fromY: sp.state.y,
-                toX: mon.x,
-                toY: mon.y,
-                angle: Math.atan2(ty, tx),
-                radius: cls.attackRange,
-                color: '#f5e1a4',
-                timestamp: nowMs
-              });
-              if (dist <= cls.attackRange + (mon.isBoss ? 0.45 : 0.25)) {
-                this.applyDamageToMonster(sp, zone, mon, 1, 0, '#f5efe6', nowMs, false, stickActive);
+            if (!isDashing && nowMs - sp.state.lastAttackAt >= stats.attackCooldownMs) {
+              sp.state.lastAttackAt = nowMs;
+              sp.pendingAttack = false;
+              sp.pendingAttackExpiresAt = 0;
+              const dirLen = Math.max(0.001, dist);
+              const tx = dx / dirLen;
+              const ty = dy / dirLen;
+              sp.state.attackAnimUntil = nowMs + 280;
+              sp.state.attackDirX = tx;
+              sp.state.attackDirY = ty;
+              if (!stickActive) {
+                this.setPlayerAim(sp, tx, ty);
               }
-            } else if (sp.state.classId === 'wizard') {
-              // Wizard medium-range Fireball auto-attack projectile (can miss if enemy moves!)
-              const speed = 10.5;
-              const proj = this.spawnProjectile(zone, {
-                ownerKind: 'player',
-                ownerId: sp.state.id,
-                x: sp.state.x + tx * 0.35,
-                y: sp.state.y + ty * 0.35,
-                vx: tx * speed,
-                vy: ty * speed,
-                radius: 0.46,
-                style: 'fireball',
-                color: '#ff7b2e',
-                maxRange: cls.attackRange + 1.2,
-                powerMultiplier: 1,
-                extraCrit: 0,
-                attackPower: 0,
-                pierce: false
-              });
-              this.stepSingleProjectile(zone, proj, 0.02, nowMs);
-            } else {
-              // Ranger long-range Arrow auto-attack projectile (can miss if enemy moves!)
-              const speed = 13.8;
-              const proj = this.spawnProjectile(zone, {
-                ownerKind: 'player',
-                ownerId: sp.state.id,
-                x: sp.state.x + tx * 0.35,
-                y: sp.state.y + ty * 0.35,
-                vx: tx * speed,
-                vy: ty * speed,
-                radius: 0.42,
-                style: 'arrow',
-                color: '#a8e882',
-                maxRange: cls.attackRange + 1.4,
-                powerMultiplier: 1,
-                extraCrit: 0,
-                attackPower: 0,
-                pierce: false
-              });
-              this.stepSingleProjectile(zone, proj, 0.02, nowMs);
+
+              if (sp.state.classId === 'knight') {
+                // Knight short-range sword swing arc
+                this.emitEffect(zone.id, {
+                  kind: 'slash',
+                  fromX: sp.state.x,
+                  fromY: sp.state.y,
+                  toX: mon.x,
+                  toY: mon.y,
+                  angle: Math.atan2(ty, tx),
+                  radius: cls.attackRange,
+                  color: '#f5e1a4',
+                  timestamp: nowMs
+                });
+                if (dist <= cls.attackRange + (mon.isBoss ? 0.45 : 0.25)) {
+                  this.applyDamageToMonster(sp, zone, mon, 1, 0, '#f5efe6', nowMs, false, stickActive);
+                }
+              } else if (sp.state.classId === 'wizard') {
+                // Wizard medium-range Fireball basic-attack projectile (can miss if enemy moves!)
+                const speed = 10.5;
+                const proj = this.spawnProjectile(zone, {
+                  ownerKind: 'player',
+                  ownerId: sp.state.id,
+                  x: sp.state.x + tx * 0.35,
+                  y: sp.state.y + ty * 0.35,
+                  vx: tx * speed,
+                  vy: ty * speed,
+                  radius: 0.46,
+                  style: 'fireball',
+                  color: '#ff7b2e',
+                  maxRange: cls.attackRange + 1.2,
+                  powerMultiplier: 1,
+                  extraCrit: 0,
+                  attackPower: 0,
+                  pierce: false
+                });
+                this.stepSingleProjectile(zone, proj, 0.02, nowMs);
+              } else {
+                // Ranger long-range Arrow basic-attack projectile (can miss if enemy moves!)
+                const speed = 13.8;
+                const proj = this.spawnProjectile(zone, {
+                  ownerKind: 'player',
+                  ownerId: sp.state.id,
+                  x: sp.state.x + tx * 0.35,
+                  y: sp.state.y + ty * 0.35,
+                  vx: tx * speed,
+                  vy: ty * speed,
+                  radius: 0.42,
+                  style: 'arrow',
+                  color: '#a8e882',
+                  maxRange: cls.attackRange + 1.4,
+                  powerMultiplier: 1,
+                  extraCrit: 0,
+                  attackPower: 0,
+                  pierce: false
+                });
+                this.stepSingleProjectile(zone, proj, 0.02, nowMs);
+              }
             }
           }
         }
@@ -2455,7 +2508,10 @@ export class GameWorld {
       if (mon.isTrainingDummy) {
         if (nowMs - mon.lastAttackAt >= tpl.attackCooldownMs) {
           const adjacentAttacker = zonePlayers.find(
-            (p) => p.state.targetId === mon.id && Math.hypot(p.state.x - mon.x, p.state.y - mon.y) <= 1.6
+            (p) =>
+              p.state.targetId === mon.id &&
+              (p.state.isAttacking || nowMs - p.state.lastAttackAt < 1800) &&
+              Math.hypot(p.state.x - mon.x, p.state.y - mon.y) <= 1.6
           );
           if (adjacentAttacker) {
             mon.lastAttackAt = nowMs;

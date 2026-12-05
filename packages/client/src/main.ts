@@ -627,6 +627,7 @@ async function returnToCharacterSelect(): Promise<void> {
   closeGameModal();
   setMenuDockOpen(false);
   joystick.releaseStick();
+  releaseAllAttackInputs(false);
   audio.setFloatingActive(false);
   renderer.stop();
   network.disconnect();
@@ -808,7 +809,33 @@ network.subscribe((msg: ServerMessage) => {
   }
 });
 
-// Brawl Stars-style Dynamic Analog Stick (bottom-left corner) + Tap-to-Attack / Interact anywhere
+// Tap-once vs Hold-to-Keep-Attacking state across Basic Attack button, Spacebar, and Canvas enemy press-hold
+let attackBtnPointerId: number | null = null;
+let spaceAttackHeld = false;
+let canvasMonsterHeld = false;
+let lastAutoHoldTargetId: string | null = null;
+
+function isAttackButtonHeld(): boolean {
+  return attackBtnPointerId !== null || spaceAttackHeld;
+}
+
+function isAnyAttackInputHeld(): boolean {
+  return attackBtnPointerId !== null || spaceAttackHeld || canvasMonsterHeld;
+}
+
+function releaseAllAttackInputs(notifyServer = true): void {
+  const wasHeld = isAnyAttackInputHeld();
+  attackBtnPointerId = null;
+  spaceAttackHeld = false;
+  canvasMonsterHeld = false;
+  lastAutoHoldTargetId = null;
+  btnAutoAttack.classList.remove('is-pressed');
+  if (notifyServer && wasHeld) {
+    network.send({ type: 'attack_release' });
+  }
+}
+
+// Brawl Stars-style Dynamic Analog Stick (bottom-left corner) + Click/Hold-to-Attack & Interact anywhere
 const joystick = new DynamicJoystick({
   canvas,
   baseEl: joystickBase,
@@ -823,12 +850,30 @@ const joystick = new DynamicJoystick({
   onStickNetwork: ({ vx, vy }) => {
     network.send({ type: 'move_stick', vx, vy });
   },
+  onMonsterPressStart: (monster) => {
+    hapticTap(true);
+    canvasMonsterHeld = true;
+    renderer.facePoint(monster.x, monster.y);
+    network.send({ type: 'target', monsterId: monster.id, hold: true });
+  },
+  onMonsterPressEnd: () => {
+    if (!canvasMonsterHeld) return;
+    canvasMonsterHeld = false;
+    if (!isAnyAttackInputHeld()) {
+      network.send({ type: 'attack_release' });
+    }
+  },
+  onMonsterTapOnce: (monster) => {
+    hapticTap(true);
+    renderer.facePoint(monster.x, monster.y);
+    network.send({ type: 'target', monsterId: monster.id, hold: false });
+  },
   onEntityTap: (hit) => {
     hapticTap(hit.kind === 'monster');
     switch (hit.kind) {
       case 'monster':
         renderer.facePoint(hit.monster.x, hit.monster.y);
-        network.send({ type: 'target', monsterId: hit.monster.id });
+        network.send({ type: 'target', monsterId: hit.monster.id, hold: false });
         break;
       case 'npc':
         network.send({ type: 'interact_npc', npcId: hit.npc.id });
@@ -900,7 +945,10 @@ window.addEventListener('keydown', (ev) => {
   }
   if (key === ' ') {
     ev.preventDefault();
-    triggerAutoAttack();
+    if (ev.repeat || spaceAttackHeld || openModal !== null) return;
+    spaceAttackHeld = true;
+    btnAutoAttack.classList.add('is-pressed');
+    startButtonAttack();
     return;
   }
   if (key === '1' || key === '2' || key === '3') {
@@ -938,10 +986,21 @@ window.addEventListener('keyup', (ev) => {
   if (heldMoveKeys.delete(key)) {
     syncKeyboardMoveVector();
   }
+  if (key === ' ' && spaceAttackHeld) {
+    spaceAttackHeld = false;
+    lastAutoHoldTargetId = null;
+    if (attackBtnPointerId === null) {
+      btnAutoAttack.classList.remove('is-pressed');
+    }
+    if (!isAnyAttackInputHeld()) {
+      network.send({ type: 'attack_release' });
+    }
+  }
 });
 
 window.addEventListener('blur', () => {
   audio.setFloatingActive(false);
+  releaseAllAttackInputs(true);
   if (heldMoveKeys.size > 0) {
     heldMoveKeys.clear();
     syncKeyboardMoveVector();
@@ -951,6 +1010,7 @@ window.addEventListener('blur', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     audio.setFloatingActive(false);
+    releaseAllAttackInputs(true);
   }
 });
 
@@ -1009,15 +1069,42 @@ onInstantTap(btnLootNearby, () => {
   network.send({ type: 'pickup_loot' });
 });
 
-onInstantTap(btnAutoAttack, () => {
-  triggerAutoAttack();
+btnAutoAttack.addEventListener('pointerdown', (ev) => {
+  if (!selfPlayer || openModal !== null) return;
+  if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  attackBtnPointerId = ev.pointerId;
+  btnAutoAttack.classList.add('is-pressed');
+  try {
+    btnAutoAttack.setPointerCapture(ev.pointerId);
+  } catch {
+    // Ignore synthetic events without pointer capture support
+  }
+  startButtonAttack();
 });
+
+const handleAttackBtnEnd = (ev: PointerEvent) => {
+  if (attackBtnPointerId === null || ev.pointerId !== attackBtnPointerId) return;
+  attackBtnPointerId = null;
+  lastAutoHoldTargetId = null;
+  if (!spaceAttackHeld) {
+    btnAutoAttack.classList.remove('is-pressed');
+  }
+  if (!isAnyAttackInputHeld()) {
+    network.send({ type: 'attack_release' });
+  }
+};
+window.addEventListener('pointerup', handleAttackBtnEnd);
+window.addEventListener('pointercancel', handleAttackBtnEnd);
+btnAutoAttack.addEventListener('lostpointercapture', handleAttackBtnEnd);
 
 renderer.onFacingCandidateChange = (candidate) => {
   btnAutoAttack.classList.toggle('has-target', Boolean(candidate));
+  syncHeldButtonTarget(candidate);
 };
 
-function triggerAutoAttack(): void {
+function startButtonAttack(): void {
   const candidate = renderer.getFacingCandidate();
   if (!candidate) {
     btnAutoAttack.classList.remove('no-target-pulse');
@@ -1026,9 +1113,28 @@ function triggerAutoAttack(): void {
     hapticTap(false);
     return;
   }
+  lastAutoHoldTargetId = candidate.id;
   renderer.facePoint(candidate.x, candidate.y);
-  network.send({ type: 'target', monsterId: candidate.id });
+  network.send({ type: 'target', monsterId: candidate.id, hold: true });
   hapticTap(true);
+}
+
+function syncHeldButtonTarget(candidate = renderer.getFacingCandidate()): void {
+  if (!isAttackButtonHeld() || !selfPlayer || openModal !== null) return;
+  if (!candidate) {
+    lastAutoHoldTargetId = null;
+    return;
+  }
+  const clsRange = CLASS_DEFS[selfPlayer.classId].attackRange;
+  const candidateInRange = Math.hypot(candidate.x - selfPlayer.x, candidate.y - selfPlayer.y) <= clsRange;
+  const needsNewLock =
+    !selfPlayer.targetId ||
+    (!selfPlayer.isAttacking && candidate.id !== selfPlayer.targetId && candidateInRange);
+  if (needsNewLock && lastAutoHoldTargetId !== candidate.id) {
+    lastAutoHoldTargetId = candidate.id;
+    renderer.facePoint(candidate.x, candidate.y);
+    network.send({ type: 'target', monsterId: candidate.id, hold: true });
+  }
 }
 
 document.querySelectorAll<HTMLButtonElement>('.dock-btn[data-modal]').forEach((btn) => {
@@ -1081,6 +1187,7 @@ function triggerSpell(spellId: string): void {
 
 function openGameModal(modal: ModalId): void {
   joystick.releaseStick();
+  releaseAllAttackInputs(true);
   audio.setFloatingActive(false);
   openModal = modal;
   lastModalRenderSig = '';
@@ -1201,6 +1308,7 @@ function updateHud(): void {
   }
   btnAutoAttack.classList.toggle('is-attacking', Boolean(selfPlayer.targetId && selfPlayer.isAttacking));
   btnAutoAttack.classList.toggle('has-target', Boolean(renderer.getFacingCandidate()));
+  syncHeldButtonTarget();
 
   const targeted =
     selfPlayer.targetId && currentSnapshot

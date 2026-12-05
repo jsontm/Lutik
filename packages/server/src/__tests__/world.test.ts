@@ -54,7 +54,7 @@ describe('Lutik MMORPG Core Systems', () => {
     // Move close to dummy and cast Arcane Bolt
     wizard.x = dummy!.x + 2;
     wizard.y = dummy!.y;
-    world.handleMessage(wizard.id, { type: 'target', monsterId: dummy!.id }, 1000);
+    world.handleMessage(wizard.id, { type: 'target', monsterId: dummy!.id, hold: true }, 1000);
     world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_arcane_bolt' }, 1000);
 
     expect(wizard.mp).toBeLessThan(wizard.maxMp);
@@ -139,7 +139,7 @@ describe('Lutik MMORPG Core Systems', () => {
     for (const mon of snap.monsters) {
       ranger.x = mon.x;
       ranger.y = mon.y + 1;
-      world.handleMessage(ranger.id, { type: 'target', monsterId: mon.id }, now);
+      world.handleMessage(ranger.id, { type: 'target', monsterId: mon.id, hold: true }, now);
       for (let step = 0; step < 8; step++) {
         now += 1100;
         world.tick(now);
@@ -168,7 +168,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const bagBefore = ranger.inventory.length;
     ranger.x = boss!.x;
     ranger.y = boss!.y + 2;
-    world.handleMessage(ranger.id, { type: 'target', monsterId: boss!.id }, now);
+    world.handleMessage(ranger.id, { type: 'target', monsterId: boss!.id, hold: true }, now);
     for (let step = 0; step < 30; step++) {
       now += 900;
       world.tick(now);
@@ -281,28 +281,30 @@ describe('Lutik MMORPG Core Systems', () => {
     };
     const dummy = getSnap(kMsgs)!.monsters[0]; // (6, 11)
 
-    // 1. Knight swings sword with slash FX in melee range (1.5 tiles), and stops auto-attacking upon stepping outside 1.9
+    // 1. Knight swings sword with slash FX in melee range (1.5 tiles), and stops attacking upon stepping outside 1.9
     knight.x = dummy.x + 1.5;
     knight.y = dummy.y;
-    world.handleMessage(knight.id, { type: 'target', monsterId: dummy.id }, 1000);
+    world.handleMessage(knight.id, { type: 'target', monsterId: dummy.id, hold: true }, 1000);
     world.tick(1050);
     expect(knight.attackAnimUntil).toBeGreaterThan(1050);
     const slashFx = kMsgs.some((m) => m.type === 'effects' && m.events.some((e) => e.kind === 'slash'));
     expect(slashFx).toBe(true);
 
-    // Step east past Knight's 1.9 melee range -> stops auto-attacking cleanly
+    // Step east past Knight's 1.9 melee range -> stops attacking cleanly (no further swings out of range)
+    const lastSwingAt = knight.lastAttackAt;
     world.handleMessage(knight.id, { type: 'move_stick', vx: 1, vy: 0 }, 1100);
     world.tick(1300); // moves > 0.9 tiles east -> dist > 2.4 > 1.9
     world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 1300);
-    expect(knight.targetId).toBeNull();
+    world.tick(2400);
     expect(knight.isAttacking).toBe(false);
+    expect(knight.lastAttackAt).toBe(lastSwingAt);
 
-    // 2. Wizard shoots physical Fireball projectile at medium range (4.2 tiles) AND keeps auto-attacking while strafing!
+    // 2. Wizard shoots physical Fireball projectile at medium range (4.2 tiles) AND keeps attacking while strafing and holding!
     wizard.x = dummy.x + 4.2;
     wizard.y = dummy.y;
     world.tick(2000);
-    world.handleMessage(wizard.id, { type: 'target', monsterId: dummy.id }, 2000);
-    world.handleMessage(wizard.id, { type: 'move_stick', vx: 0, vy: -1 }, 2000); // strafe north while attacking
+    world.handleMessage(wizard.id, { type: 'target', monsterId: dummy.id, hold: true }, 2000);
+    world.handleMessage(wizard.id, { type: 'move_stick', vx: 0, vy: -1 }, 2000); // strafe north while holding attack
     world.tick(2050);
     const snapW = getSnap(wMsgs)!;
     const fireball = snapW.projectiles.find((p) => p.ownerId === wizard.id && p.style === 'fireball');
@@ -312,7 +314,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(wizard.isAttacking).toBe(true);
     world.handleMessage(wizard.id, { type: 'move_stick', vx: 0, vy: 0 }, 2050);
 
-    // Tapping an NPC or untargeting cleanly stops auto-attack
+    // Tapping an NPC or untargeting cleanly stops attacking
     world.handleMessage(wizard.id, { type: 'interact_npc', npcId: 'npc_healer' }, 2100);
     expect(wizard.targetId).toBeNull();
     expect(wizard.isAttacking).toBe(false);
@@ -589,7 +591,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const northPick = findFacingTargetMonster(10, 10, 0, -1, monsters, CLASS_DEFS.wizard.attackRange);
     expect(northPick).toBeNull();
 
-    // Verify targeting the picked monster in GameWorld starts auto-attack cleanly
+    // Verify targeting the picked monster with a single press fires once and stops, while holding keeps attacking until released
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
@@ -604,10 +606,72 @@ describe('Lutik MMORPG Core Systems', () => {
     const candidate = findFacingTargetMonster(knight.x, knight.y, -1, 0, snap!.monsters, CLASS_DEFS.knight.attackRange);
     expect(candidate).toBeTruthy();
     world.tick(1000);
+
+    // 1. Single press (tap once) -> fires 1 swing, keeps target selected, does NOT keep attacking forever
     world.handleMessage(knight.id, { type: 'target', monsterId: candidate!.id }, 1000);
     world.tick(1050);
     expect(knight.targetId).toBe(candidate!.id);
-    expect(knight.isAttacking).toBe(true);
+    expect(knight.isAttacking).toBe(false);
+    expect(knight.lastAttackAt).toBe(1050);
     expect(knight.attackAnimUntil).toBeGreaterThan(1050);
+
+    // Advance past multiple attack cooldowns without holding -> must NOT swing a second time!
+    world.tick(2200);
+    world.tick(3400);
+    expect(knight.lastAttackAt).toBe(1050);
+    expect(knight.isAttacking).toBe(false);
+
+    // 2. Holding down button/click -> swings continuously on cooldown until attack_release
+    world.handleMessage(knight.id, { type: 'target', monsterId: candidate!.id, hold: true }, 4000);
+    world.tick(4050);
+    expect(knight.isAttacking).toBe(true);
+    expect(knight.lastAttackAt).toBe(4050);
+
+    world.tick(5200); // next cooldown -> fires 2nd swing automatically while held!
+    expect(knight.isAttacking).toBe(true);
+    expect(knight.lastAttackAt).toBe(5200);
+
+    // Release button -> immediately stops attacking and does not swing again
+    world.handleMessage(knight.id, { type: 'attack_release' }, 5300);
+    expect(knight.isAttacking).toBe(false);
+    expect(knight.targetId).toBe(candidate!.id);
+    world.tick(6500);
+    world.tick(7800);
+    expect(knight.lastAttackAt).toBe(5200);
+  });
+
+  it('fires exactly one arrow on a quick press-and-release tap even when released before the next server tick', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const ranger = await world.addPlayer('TapBow', 'ranger', (m) => msgs.push(m));
+
+    const getSnap = () => {
+      const st = [...msgs].reverse().find((m) => m.type === 'state');
+      return st && st.type === 'state' ? st.snapshot : null;
+    };
+    const dummy = getSnap()!.monsters[0]; // (6, 11)
+
+    ranger.x = dummy.x + 5;
+    ranger.y = dummy.y;
+    world.tick(1000);
+
+    // Simulate a fast 35ms click/tap (pointerdown -> pointerup before the next tick)
+    world.handleMessage(ranger.id, { type: 'target', monsterId: dummy.id, hold: true }, 1000);
+    world.handleMessage(ranger.id, { type: 'attack_release' }, 1035);
+
+    // Very next tick must still fire 1 arrow, then stop cleanly
+    world.tick(1060);
+    const arrow1 = getSnap()!.projectiles.find((p) => p.ownerId === ranger.id && p.style === 'arrow');
+    expect(arrow1).toBeTruthy();
+    expect(ranger.lastAttackAt).toBe(1060);
+    expect(ranger.isAttacking).toBe(false);
+    expect(ranger.targetId).toBe(dummy.id);
+
+    // Advance well past Ranger cooldown -> zero additional arrows fired without another press/hold!
+    world.tick(2000);
+    world.tick(3000);
+    expect(ranger.lastAttackAt).toBe(1060);
+    expect(ranger.isAttacking).toBe(false);
   });
 });
