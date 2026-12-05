@@ -7,7 +7,7 @@ Built with **TypeScript**, an authoritative **Node.js WebSocket server**, a **60
 ## Features in This MVP
 
 - **3 Playable Classes**
-  - **Mystical Knight** — Melee frontline tank (1-tile reach + throwing dagger fallback), high HP/Defense, shield ward & party taunt.
+  - **Knight** — Melee frontline tank (1-tile reach + throwing dagger fallback), high HP/Defense, shield ward & party taunt.
   - **Wizard** — Long-range astral caster (5-tile reach), unerring magic hits that never miss, AoE freezes & mana barrier.
   - **Ranger** — Agile marksman (4-tile reach), fast cadence, high critical strikes & arrow volley.
 - **Ultra-Simple Combat & Skill Training**

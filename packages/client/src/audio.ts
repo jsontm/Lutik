@@ -1,11 +1,22 @@
+import type { TileType } from '@lutik/shared';
+
 class RetroAudio {
   private ctx: AudioContext | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+  private floatNodes: {
+    osc1: OscillatorNode;
+    osc2: OscillatorNode;
+    lfo: OscillatorNode;
+    gain: GainNode;
+  } | null = null;
+  private floatActive = false;
   public enabled = true;
 
   private ensureContext(): AudioContext | null {
     if (!this.enabled) return null;
     if (!this.ctx && typeof window !== 'undefined') {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AudioCtx) {
         this.ctx = new AudioCtx();
       }
@@ -14,6 +25,25 @@ class RetroAudio {
       void this.ctx.resume();
     }
     return this.ctx;
+  }
+
+  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.noiseBuffer) return this.noiseBuffer;
+    const len = Math.floor(ctx.sampleRate * 0.08);
+    const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.noiseBuffer = buffer;
+    return buffer;
+  }
+
+  setEnabled(next: boolean): void {
+    this.enabled = next;
+    if (!next) {
+      this.setFloatingActive(false);
+    }
   }
 
   private beep(freq: number, duration: number, type: OscillatorType = 'square', gainVal = 0.06, slideTo?: number): void {
@@ -33,6 +63,121 @@ class RetroAudio {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + duration);
+  }
+
+  /**
+   * Subtle terrain-aware footstep SFX for grounded classes (Knight & Ranger).
+   */
+  playFootstep(tile: TileType = 'stone', stepParity = 0): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 1. Soft filtered noise scuff tailored to ground surface
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    const nGain = ctx.createGain();
+
+    if (tile === 'grass') {
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(stepParity % 2 === 0 ? 520 : 460, now);
+      nGain.gain.setValueAtTime(0.032, now);
+    } else if (tile === 'stone' || tile === 'floor_crypt' || tile === 'floor_sanctum') {
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(stepParity % 2 === 0 ? 1050 : 920, now);
+      filter.Q.setValueAtTime(1.4, now);
+      nGain.gain.setValueAtTime(0.036, now);
+    } else {
+      // Dirt path / timber bridge
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(stepParity % 2 === 0 ? 740 : 650, now);
+      nGain.gain.setValueAtTime(0.034, now);
+    }
+    nGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.055);
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.06);
+
+    // 2. Soft low boot thump alternating slightly left/right foot
+    const thump = ctx.createOscillator();
+    const tGain = ctx.createGain();
+    thump.type = 'triangle';
+    const baseFreq = stepParity % 2 === 0 ? 128 : 112;
+    thump.frequency.setValueAtTime(baseFreq, now);
+    thump.frequency.exponentialRampToValueAtTime(52, now + 0.05);
+    tGain.gain.setValueAtTime(0.028, now);
+    tGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.055);
+    thump.connect(tGain);
+    tGain.connect(ctx.destination);
+    thump.start(now);
+    thump.stop(now + 0.06);
+  }
+
+  /**
+   * Smooth ethereal arcane levitation hum/shimmer while the Wizard floats across the world.
+   */
+  setFloatingActive(active: boolean): void {
+    const shouldPlay = active && this.enabled;
+    if (shouldPlay === this.floatActive) return;
+    this.floatActive = shouldPlay;
+
+    if (shouldPlay) {
+      const ctx = this.ensureContext();
+      if (!ctx) {
+        this.floatActive = false;
+        return;
+      }
+      const now = ctx.currentTime;
+      if (!this.floatNodes) {
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(293.66, now); // D4 ethereal base
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(441.2, now); // Slightly detuned A4 harmonic shimmer
+
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(4.2, now);
+        lfoGain.gain.setValueAtTime(5.5, now);
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc2.frequency);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(680, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        lfo.start(now);
+
+        this.floatNodes = { osc1, osc2, lfo, gain };
+      }
+
+      const g = this.floatNodes.gain.gain;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(Math.max(0.0001, g.value), now);
+      g.linearRampToValueAtTime(0.024, now + 0.14);
+    } else if (this.floatNodes && this.ctx) {
+      const now = this.ctx.currentTime;
+      const g = this.floatNodes.gain.gain;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(Math.max(0.0001, g.value), now);
+      g.linearRampToValueAtTime(0.0001, now + 0.14);
+    }
   }
 
   playHit(isCrit = false): void {

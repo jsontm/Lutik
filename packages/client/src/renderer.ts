@@ -9,14 +9,36 @@ import {
   type ObeliskState,
   type PlayerState,
   type PortalState,
+  type TileType,
   type ZoneMapData,
   type ZoneSnapshot
 } from '@lutik/shared';
+import { audio } from './audio';
 import type { SpriteAtlas } from './sprites';
 
 interface VisualPos {
   x: number;
   y: number;
+}
+
+interface LocomotionTrack {
+  lastX: number;
+  lastY: number;
+  distAccum: number;
+  stepCount: number;
+  moving: boolean;
+  lastTrailAt: number;
+}
+
+interface TrailParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  color: string;
+  createdAt: number;
+  durationMs: number;
 }
 
 interface ActiveVisualEffect extends CombatEffectEvent {
@@ -37,6 +59,8 @@ const ZOOM_STEPS = [1.0, 1.25, 0.82];
 export class WorldRenderer {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly smoothPos = new Map<string, VisualPos>();
+  private readonly locomotion = new Map<string, LocomotionTrack>();
+  private readonly trails: TrailParticle[] = [];
   private readonly effects: ActiveVisualEffect[] = [];
   private camX = 0;
   private camY = 0;
@@ -110,8 +134,11 @@ export class WorldRenderer {
     this.camY = y * this.tileSize + this.tileSize / 2;
     this.camInitialized = true;
     this.smoothPos.clear();
+    this.locomotion.clear();
+    this.trails.length = 0;
     this.localStickVx = 0;
     this.localStickVy = 0;
+    audio.setFloatingActive(false);
   }
 
   setTapMarker(x: number, y: number): void {
@@ -148,6 +175,7 @@ export class WorldRenderer {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    audio.setFloatingActive(false);
   }
 
   private updateLocalPosition(id: string, authX: number, authY: number, dtSec: number): VisualPos {
@@ -521,16 +549,106 @@ export class WorldRenderer {
       );
     }
 
-    // Players
-    const localMoving = Math.hypot(this.localStickVx, this.localStickVy) >= 0.05;
+    // Render subtle footstep dust puffs & Wizard levitation sparkles beneath characters
+    for (let i = this.trails.length - 1; i >= 0; i--) {
+      const pt = this.trails[i];
+      const elapsed = now - pt.createdAt;
+      if (elapsed >= pt.durationMs) {
+        this.trails.splice(i, 1);
+        continue;
+      }
+      const t = elapsed / pt.durationMs;
+      const x = (pt.x + pt.vx * t) * ts;
+      const y = (pt.y + pt.vy * t) * ts;
+      ctx.save();
+      ctx.globalAlpha = (1 - t) * 0.72;
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(x, y, pt.size * (1 - t * 0.35), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Players: Only Wizard floats; Knight & Ranger stay grounded and walk with 2-frame boot stride!
+    const localStickMoving = Math.hypot(this.localStickVx, this.localStickVy) >= 0.05;
     for (const p of this.snapshot.players) {
       const isSelf = p.id === this.self.id;
       const vp = isSelf ? selfPos : this.getInterpolated(p.id, p.x, p.y, dtSec);
       const px = vp.x * ts;
       const py = vp.y * ts;
       const isPartyMate = Boolean(this.self.partyId && p.partyId === this.self.partyId && !isSelf);
+      const isWizard = p.classId === 'wizard';
 
-      this.drawShadow(ctx, px + ts / 2, py + ts - 5, ts * 0.3);
+      // Track distance traveled for walk stride animation, trails, and synced footstep/float SFX
+      let loco = this.locomotion.get(p.id);
+      if (!loco) {
+        loco = { lastX: vp.x, lastY: vp.y, distAccum: 0, stepCount: 0, moving: false, lastTrailAt: 0 };
+        this.locomotion.set(p.id, loco);
+      }
+      const frameDist = Math.hypot(vp.x - loco.lastX, vp.y - loco.lastY);
+      const speed = frameDist / Math.max(0.001, dtSec);
+      const isMoving = speed > 0.35 || (isSelf && localStickMoving && frameDist > 0.002);
+      loco.lastX = vp.x;
+      loco.lastY = vp.y;
+      loco.moving = isMoving;
+
+      const tileUnderfoot = this.getTileAt(vp.x + 0.5, vp.y + 0.5);
+
+      if (isMoving) {
+        loco.distAccum += frameDist;
+        if (!isWizard && loco.distAccum >= 0.78) {
+          loco.distAccum -= 0.78;
+          loco.stepCount += 1;
+          // Footstep dust puff behind Knight / Ranger heels
+          this.trails.push({
+            x: vp.x + 0.5 + (Math.random() - 0.5) * 0.2,
+            y: vp.y + 0.86,
+            vx: (Math.random() - 0.5) * 0.2,
+            vy: -0.15,
+            size: 3.2,
+            color: tileUnderfoot === 'grass' ? '#8fb376' : '#c9b79c',
+            createdAt: now,
+            durationMs: 360
+          });
+          if (isSelf) {
+            audio.playFootstep(tileUnderfoot, loco.stepCount);
+          }
+        } else if (isWizard && now - loco.lastTrailAt >= 120) {
+          loco.lastTrailAt = now;
+          // Subtle arcane sparkle trail under floating Wizard
+          this.trails.push({
+            x: vp.x + 0.5 + (Math.random() - 0.5) * 0.28,
+            y: vp.y + 0.8 + (Math.random() - 0.5) * 0.1,
+            vx: (Math.random() - 0.5) * 0.12,
+            vy: -0.25,
+            size: 2.6,
+            color: '#80e2ff',
+            createdAt: now,
+            durationMs: 460
+          });
+        }
+      } else {
+        loco.distAccum = 0;
+      }
+
+      if (isSelf) {
+        audio.setFloatingActive(isWizard && isMoving);
+      }
+
+      // Ground shadow (Wizard's shadow breathes slightly as they hover; Knight/Ranger stay firmly grounded)
+      if (isWizard) {
+        const hoverPhase = Math.sin(now / 280 + vp.x);
+        const shadowRx = ts * (0.25 - hoverPhase * 0.025);
+        this.drawShadow(ctx, px + ts / 2, py + ts - 4, shadowRx);
+        // Subtle glowing arcane levitation halo beneath Wizard
+        ctx.strokeStyle = isMoving ? 'rgba(115, 215, 255, 0.55)' : 'rgba(115, 215, 255, 0.28)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(px + ts / 2, py + ts - 5, shadowRx + 4, (shadowRx + 4) * 0.42, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        this.drawShadow(ctx, px + ts / 2, py + ts - 5, ts * 0.3);
+      }
 
       if (p.weaponUpgrade >= 5) {
         const auraR = ts * 0.42 + Math.sin(now / 210) * 2;
@@ -549,23 +667,39 @@ export class WorldRenderer {
         ctx.stroke();
       }
 
-      const sprite = this.atlas.classes.get(p.classId)!;
-      const bob =
-        isSelf && localMoving ? -Math.abs(Math.sin(now / 90)) * 3.2 : Math.sin(now / 260) * 1.0;
+      const frames = this.atlas.classFrames.get(p.classId);
+      let sprite = this.atlas.classes.get(p.classId)!;
+      if (frames) {
+        if (isWizard) {
+          // Gentle flowing robe hem while floating
+          sprite = frames[Math.floor(now / 280) % 2];
+        } else if (isMoving) {
+          // Grounded alternating left/right boot walking stride
+          sprite = frames[loco.stepCount % 2];
+        }
+      }
+
+      // Only Wizard floats; Knight & Ranger stay planted with tiny 1px grounded step rhythm
+      const verticalOffset = isWizard
+        ? -(5.5 + Math.sin(now / 280 + vp.x) * 2.6 + (isMoving ? 1.5 : 0))
+        : isMoving
+          ? -(loco.stepCount % 2 === 0 ? 1.2 : 0)
+          : 0;
+
       const facingLeft = isSelf && this.localFacing ? this.localFacing === 'left' : p.dir === 'left';
       ctx.save();
       if (facingLeft) {
-        ctx.translate(px + ts, py - 4 + bob);
+        ctx.translate(px + ts, py - 4 + verticalOffset);
         ctx.scale(-1, 1);
         ctx.drawImage(sprite, 0, 0, ts, ts);
       } else {
-        ctx.drawImage(sprite, px, py - 4 + bob, ts, ts);
+        ctx.drawImage(sprite, px, py - 4 + verticalOffset, ts, ts);
       }
       ctx.restore();
 
       const barW = Math.round(ts * 0.84);
       const barX = px + (ts - barW) / 2;
-      const barY = py - 9;
+      const barY = py - 9 + (isWizard ? -5 : 0);
       ctx.fillStyle = 'rgba(0,0,0,0.75)';
       ctx.fillRect(barX - 1, barY - 1, barW + 2, 6);
       ctx.fillStyle = isSelf ? '#58c472' : isPartyMate ? '#5ec8f2' : '#d6a24c';
@@ -622,6 +756,13 @@ export class WorldRenderer {
     ctx.restore();
 
     this.renderMinimap(ctx, viewW);
+  }
+
+  private getTileAt(x: number, y: number): TileType {
+    if (!this.map) return 'stone';
+    const ix = Math.max(0, Math.min(this.map.width - 1, Math.floor(x)));
+    const iy = Math.max(0, Math.min(this.map.height - 1, Math.floor(y)));
+    return this.map.tiles[iy]?.[ix] ?? 'stone';
   }
 
   private drawShadow(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number): void {

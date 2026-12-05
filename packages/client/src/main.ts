@@ -461,9 +461,16 @@ window.addEventListener('keyup', (ev) => {
 });
 
 window.addEventListener('blur', () => {
+  audio.setFloatingActive(false);
   if (heldMoveKeys.size > 0) {
     heldMoveKeys.clear();
     syncKeyboardMoveVector();
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    audio.setFloatingActive(false);
   }
 });
 
@@ -484,7 +491,7 @@ onInstantTap(btnZoom, () => {
 
 btnSound.classList.add('active');
 onInstantTap(btnSound, () => {
-  audio.enabled = !audio.enabled;
+  audio.setEnabled(!audio.enabled);
   btnSound.classList.toggle('active', audio.enabled);
   btnSound.textContent = audio.enabled ? 'SFX' : 'MUTE';
 });
@@ -540,6 +547,7 @@ function triggerSpell(spellId: string): void {
 
 function openGameModal(modal: ModalId): void {
   joystick.releaseStick();
+  audio.setFloatingActive(false);
   openModal = modal;
   lastModalRenderSig = '';
   modalTitle.textContent = getModalTitle(modal);

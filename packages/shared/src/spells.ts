@@ -1,7 +1,7 @@
 import type { ClassId, SpellDef } from './types.js';
 
 export const SPELLS: Record<string, SpellDef> = {
-  // Mystical Knight
+  // Knight
   knight_aegis_strike: {
     id: 'knight_aegis_strike',
     classId: 'knight',
