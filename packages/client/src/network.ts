@@ -1,68 +1,27 @@
 import {
   GameWorld,
-  MemoryCharacterStore,
-  normalizeLoadedPlayer,
   type CharacterStore,
-  type ClassId,
   type ClientMessage,
   type PlayerState,
   type ServerMessage
 } from '@lutik/shared';
 
 export type ServerMessageListener = (msg: ServerMessage) => void;
-export type ConnectionMode = 'auto' | 'local' | 'server';
 
-class BrowserLocalStore implements CharacterStore {
-  private readonly fallback = new MemoryCharacterStore();
+class SlotBackedLocalStore implements CharacterStore {
+  constructor(
+    private initialState: PlayerState,
+    private readonly onSave: (player: PlayerState) => void
+  ) {}
 
-  private storageKey(name: string): string {
-    return `lutik_local_hero_${name.toLowerCase().replace(/[^a-z0-9_-]/g, '_')}`;
-  }
-
-  async load(name: string): Promise<PlayerState | null> {
-    try {
-      const raw = window.localStorage.getItem(this.storageKey(name));
-      if (!raw) return null;
-      return normalizeLoadedPlayer(JSON.parse(raw) as PlayerState);
-    } catch {
-      return this.fallback.load(name);
-    }
+  async load(): Promise<PlayerState | null> {
+    return structuredClone(this.initialState);
   }
 
   async save(player: PlayerState): Promise<void> {
-    const snapshot: PlayerState = {
-      ...player,
-      targetId: null,
-      partyId: null,
-      buffs: [],
-      isAttacking: false
-    };
-    try {
-      window.localStorage.setItem(this.storageKey(player.name), JSON.stringify(snapshot));
-    } catch {
-      await this.fallback.save(snapshot);
-    }
+    this.initialState = structuredClone(player);
+    this.onSave(this.initialState);
   }
-}
-
-export function shouldDefaultToLocalMode(): boolean {
-  if (typeof window === 'undefined') return true;
-  const proto = window.location.protocol;
-  const host = window.location.hostname;
-  if (proto === 'file:' || proto === 'about:' || proto === 'blob:' || !host) {
-    return true;
-  }
-  if (host.endsWith('.github.io') || host === 'github.io') {
-    return true;
-  }
-  return false;
-}
-
-export function resolveDefaultWsUrl(customUrl?: string): string {
-  const trimmed = customUrl?.trim();
-  if (trimmed) return trimmed;
-  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${proto}//${window.location.host}/ws`;
 }
 
 export class GameNetwork {
@@ -72,7 +31,7 @@ export class GameNetwork {
   private listeners = new Set<ServerMessageListener>();
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   public latencyMs = 0;
-  public activeMode: 'local' | 'server' = 'local';
+  public activeMode: 'local' | 'server' = 'server';
 
   subscribe(fn: ServerMessageListener): () => void {
     this.listeners.add(fn);
@@ -83,49 +42,33 @@ export class GameNetwork {
     for (const fn of this.listeners) fn(msg);
   }
 
-  async connect(options: {
-    mode: ConnectionMode;
-    wsUrl?: string;
-    name: string;
-    classId: ClassId;
-  }): Promise<'local' | 'server'> {
+  async connectOnlineCharacter(options: {
+    wsUrl: string;
+    token: string;
+    characterId: string;
+  }): Promise<void> {
     this.disconnect();
-
-    const customWs = options.wsUrl?.trim();
-    if (options.mode === 'local' || (options.mode === 'auto' && !customWs && shouldDefaultToLocalMode())) {
-      await this.startLocalRealm(options.name, options.classId);
-      return 'local';
-    }
-
-    const url = resolveDefaultWsUrl(customWs);
-    try {
-      await this.connectWebSocket(url, options.name, options.classId);
-      return 'server';
-    } catch (err) {
-      if (options.mode === 'auto' && !customWs) {
-        // Seamless fallback to in-browser Local Realm if no WebSocket server is listening
-        await this.startLocalRealm(options.name, options.classId);
-        return 'local';
-      }
-      throw err;
-    }
+    await this.connectWebSocket(options.wsUrl, options.token, options.characterId);
   }
 
-  private async startLocalRealm(name: string, classId: ClassId): Promise<void> {
+  async connectLocalCharacter(
+    characterState: PlayerState,
+    onSave: (player: PlayerState) => void
+  ): Promise<void> {
+    this.disconnect();
     this.activeMode = 'local';
     this.latencyMs = 0;
-    const store = new BrowserLocalStore();
+    const store = new SlotBackedLocalStore(characterState, onSave);
     const world = new GameWorld(store);
     this.localWorld = world;
     world.start(33);
-    const player = await world.addPlayer(name, classId, (msg) => {
-      // Deliver asynchronously so UI transitions cleanly like network packets
+    const player = await world.addLoadedPlayer(structuredClone(characterState), (msg) => {
       queueMicrotask(() => this.emit(msg));
     });
     this.localPlayerId = player.id;
   }
 
-  private connectWebSocket(url: string, name: string, classId: ClassId): Promise<void> {
+  private connectWebSocket(url: string, token: string, characterId: string): Promise<void> {
     return new Promise((resolve, reject) => {
       const ws = new WebSocket(url);
       this.ws = ws;
@@ -138,16 +81,13 @@ export class GameNetwork {
           ws.close();
           reject(new Error(`Timed out connecting to ${url}`));
         }
-      }, 3500);
+      }, 6000);
 
       ws.addEventListener('open', () => {
-        clearTimeout(timeout);
-        settled = true;
-        this.send({ type: 'auth', name, classId });
+        this.send({ type: 'auth_token', token, characterId });
         this.pingTimer = setInterval(() => {
           this.send({ type: 'ping', clientTime: Date.now() });
         }, 5000);
-        resolve();
       });
 
       ws.addEventListener('message', (ev) => {
@@ -155,6 +95,17 @@ export class GameNetwork {
           const msg = JSON.parse(String(ev.data)) as ServerMessage;
           if (msg.type === 'pong') {
             this.latencyMs = Math.max(1, Date.now() - msg.clientTime);
+          }
+          if (!settled) {
+            if (msg.type === 'welcome') {
+              clearTimeout(timeout);
+              settled = true;
+              resolve();
+            } else if (msg.type === 'error') {
+              clearTimeout(timeout);
+              settled = true;
+              reject(new Error(msg.message));
+            }
           }
           this.emit(msg);
         } catch {
@@ -170,7 +121,7 @@ export class GameNetwork {
         }
       });
 
-      ws.addEventListener('close', () => {
+      ws.addEventListener('close', (ev) => {
         clearTimeout(timeout);
         if (this.pingTimer) {
           clearInterval(this.pingTimer);
@@ -178,7 +129,7 @@ export class GameNetwork {
         }
         if (!settled) {
           settled = true;
-          reject(new Error('Connection closed before authentication completed.'));
+          reject(new Error(ev.reason || 'Connection closed before character login completed.'));
         }
       });
     });
