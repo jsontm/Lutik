@@ -86,6 +86,7 @@ interface ServerPlayer {
   send: SendCallback;
   path: GridPoint[];
   lastMoveAt: number;
+  lastManualMoveAt: number;
   lastRegenAt: number;
   lastCombatAt: number;
   pendingInteraction: PendingInteraction | null;
@@ -212,6 +213,7 @@ export class GameWorld {
       send,
       path: [],
       lastMoveAt: 0,
+      lastManualMoveAt: 0,
       lastRegenAt: Date.now(),
       lastCombatAt: 0,
       pendingInteraction: null,
@@ -275,6 +277,9 @@ export class GameWorld {
         return;
       case 'step':
         this.handleStep(sp, msg.dir, nowMs);
+        return;
+      case 'move_vec':
+        this.handleMoveVec(sp, msg.dx, msg.dy, nowMs);
         return;
       case 'target':
         this.handleTarget(sp, msg.monsterId);
@@ -360,19 +365,60 @@ export class GameWorld {
   }
 
   private handleStep(sp: ServerPlayer, dir: Direction, nowMs: number): void {
-    if (nowMs - sp.lastMoveAt < MOVE_INTERVAL_MS * 0.7) return;
-    const zone = this.getZoneForPlayer(sp);
     const dx = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
     const dy = dir === 'up' ? -1 : dir === 'down' ? 1 : 0;
-    const nx = sp.state.x + dx;
-    const ny = sp.state.y + dy;
-    sp.state.dir = dir;
+    this.handleMoveVec(sp, dx as -1 | 0 | 1, dy as -1 | 0 | 1, nowMs);
+  }
+
+  private handleMoveVec(sp: ServerPlayer, rawDx: number, rawDy: number, nowMs: number): void {
+    const dx = rawDx < 0 ? -1 : rawDx > 0 ? 1 : 0;
+    const dy = rawDy < 0 ? -1 : rawDy > 0 ? 1 : 0;
+    if (dx === 0 && dy === 0) return;
+
+    sp.lastManualMoveAt = nowMs;
     sp.path = [];
     sp.pendingInteraction = null;
 
-    if (isTileWalkable(zone.map, nx, ny)) {
-      sp.state.x = nx;
-      sp.state.y = ny;
+    if (dx !== 0) {
+      sp.state.dir = dx < 0 ? 'left' : 'right';
+    } else {
+      sp.state.dir = dy < 0 ? 'up' : 'down';
+    }
+
+    if (nowMs - sp.lastMoveAt < MOVE_INTERVAL_MS * 0.72) return;
+
+    const zone = this.getZoneForPlayer(sp);
+    const tx = sp.state.x + dx;
+    const ty = sp.state.y + dy;
+
+    let destX: number | null = null;
+    let destY: number | null = null;
+
+    if (dx !== 0 && dy !== 0) {
+      // Diagonal step: allow if target is walkable and at least one orthogonal neighbor is open (no corner clipping)
+      const diagOpen =
+        isTileWalkable(zone.map, tx, ty) &&
+        (isTileWalkable(zone.map, tx, sp.state.y) || isTileWalkable(zone.map, sp.state.x, ty));
+      if (diagOpen) {
+        destX = tx;
+        destY = ty;
+      } else if (isTileWalkable(zone.map, tx, sp.state.y)) {
+        // Wall-slide horizontally
+        destX = tx;
+        destY = sp.state.y;
+      } else if (isTileWalkable(zone.map, sp.state.x, ty)) {
+        // Wall-slide vertically
+        destX = sp.state.x;
+        destY = ty;
+      }
+    } else if (isTileWalkable(zone.map, tx, ty)) {
+      destX = tx;
+      destY = ty;
+    }
+
+    if (destX !== null && destY !== null) {
+      sp.state.x = destX;
+      sp.state.y = destY;
       sp.lastMoveAt = nowMs;
       this.checkPortalStep(sp, zone);
       this.tryAutoPickupAdjacent(sp, zone);
@@ -1597,10 +1643,13 @@ export class GameWorld {
         const stats = computePlayerStats(sp.state, nowMs);
         const dist = chebyshevDistance(sp.state.x, sp.state.y, mon.x, mon.y);
 
-        if (dist > cls.attackRange && sp.path.length === 0) {
-          sp.path = findPath(zone.map, sp.state.x, sp.state.y, mon.x, mon.y);
-        } else if (dist <= cls.attackRange) {
-          sp.path = [];
+        const isManuallySteering = nowMs - sp.lastManualMoveAt < 600;
+        if (!isManuallySteering) {
+          if (dist > cls.attackRange && sp.path.length === 0) {
+            sp.path = findPath(zone.map, sp.state.x, sp.state.y, mon.x, mon.y);
+          } else if (dist <= cls.attackRange) {
+            sp.path = [];
+          }
         }
 
         if (nowMs - sp.state.lastAttackAt >= stats.attackCooldownMs) {

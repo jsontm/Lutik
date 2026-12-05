@@ -178,4 +178,43 @@ describe('Lutik MMORPG Core Systems', () => {
     // Guaranteed relic added to inventory!
     expect(ranger.inventory.length).toBeGreaterThan(bagBefore);
   });
+
+  it('supports 8-directional analog stick move_vec, wall sliding, and kiting without auto-chase fighting the stick', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('Brawler', 'knight', (m) => msgs.push(m));
+
+    const startX = knight.x;
+    const startY = knight.y;
+
+    // Diagonal step SE (+1, +1)
+    world.handleMessage(knight.id, { type: 'move_vec', dx: 1, dy: 1 }, 1000);
+    expect(knight.x).toBe(startX + 1);
+    expect(knight.y).toBe(startY + 1);
+
+    // Wall-slide test: place knight right below top tree wall (y=1, x=5) and steer NE (+1, -1)
+    knight.x = 5;
+    knight.y = 1;
+    world.handleMessage(knight.id, { type: 'move_vec', dx: 1, dy: -1 }, 1300);
+    // North (y=0) is blocked by trees, so should smoothly slide East to (6, 1)
+    expect(knight.x).toBe(6);
+    expect(knight.y).toBe(1);
+
+    // Kiting test: target training dummy, then pull away with analog stick — tick should NOT snap knight back!
+    const stateMsg = msgs.find((m) => m.type === 'state');
+    const dummy = stateMsg && stateMsg.type === 'state' ? stateMsg.snapshot.monsters[0] : null;
+    expect(dummy).toBeTruthy();
+
+    knight.x = dummy!.x + 1;
+    knight.y = dummy!.y;
+    world.handleMessage(knight.id, { type: 'target', monsterId: dummy!.id }, 2000);
+    // Walk away east using analog stick
+    world.handleMessage(knight.id, { type: 'move_vec', dx: 1, dy: 0 }, 2200);
+    const kitedX = knight.x;
+    expect(kitedX).toBe(dummy!.x + 2);
+    // Tick within manual-steering grace window -> should NOT auto-chase back west!
+    world.tick(2450);
+    expect(knight.x).toBe(kitedX);
+  });
 });
