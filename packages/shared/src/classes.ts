@@ -28,7 +28,7 @@ export interface ClassDefinition {
 export const CLASS_DEFS: Record<ClassId, ClassDefinition> = {
   knight: {
     id: 'knight',
-    name: 'Mystical Knight',
+    name: 'Knight',
     title: 'Aegis Vanguard',
     primarySkill: 'melee',
     description:

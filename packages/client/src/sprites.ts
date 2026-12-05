@@ -35,6 +35,7 @@ function makeTile(draw: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElem
 export class SpriteAtlas {
   public readonly tiles = new Map<TileType, HTMLCanvasElement>();
   public readonly classes = new Map<ClassId, HTMLCanvasElement>();
+  public readonly classFrames = new Map<ClassId, [HTMLCanvasElement, HTMLCanvasElement]>();
   public readonly monsters = new Map<string, HTMLCanvasElement>();
   public readonly npcs = new Map<string, HTMLCanvasElement>();
   public readonly objects = new Map<string, HTMLCanvasElement>();
@@ -222,7 +223,16 @@ export class SpriteAtlas {
   }
 
   private buildClasses(): void {
-    // Mystical Knight: Plumed helm, gilded steel armor, runeblade & shield
+    // Knight: Plumed helm, gilded steel armor, runeblade & shield
+    const knightPalette: Palette = {
+      G: '#e5b94c',
+      S: '#cfd5de',
+      K: '#1f2329',
+      B: '#516582',
+      O: '#9c6a38',
+      W: '#b3e5fc',
+      D: '#3b2e22'
+    };
     this.classes.set(
       'knight',
       bakeSprite(
@@ -244,19 +254,64 @@ export class SpriteAtlas {
           '................',
           '................'
         ],
-        {
-          G: '#e5b94c',
-          S: '#cfd5de',
-          K: '#1f2329',
-          B: '#516582',
-          O: '#9c6a38',
-          W: '#b3e5fc',
-          D: '#3b2e22'
-        }
+        knightPalette
       )
     );
+    this.classFrames.set('knight', [
+      bakeSprite(
+        [
+          '......GGGG......',
+          '.....GSSSSG.....',
+          '....SSSSSSSS....',
+          '....SSKSSKSS....',
+          '.....SSSSSS.....',
+          '....GGBBBBGG....',
+          '..OOBBBBBBBBSW..',
+          '..OOBBGGGGBBSW..',
+          '..OOBBBBBBBBSW..',
+          '...OOBBBBBBSW...',
+          '.....BBBBBB.....',
+          '....BB....BB....',
+          '...SS.....SS....',
+          '..DDD......DD...',
+          '................',
+          '................'
+        ],
+        knightPalette
+      ),
+      bakeSprite(
+        [
+          '......GGGG......',
+          '.....GSSSSG.....',
+          '....SSSSSSSS....',
+          '....SSKSSKSS....',
+          '.....SSSSSS.....',
+          '....GGBBBBGG....',
+          '..OOBBBBBBBBSW..',
+          '..OOBBGGGGBBSW..',
+          '..OOBBBBBBBBSW..',
+          '...OOBBBBBBSW...',
+          '.....BBBBBB.....',
+          '......BB.BB.....',
+          '.....SS...SS....',
+          '.....DD...DDD...',
+          '................',
+          '................'
+        ],
+        knightPalette
+      )
+    ]);
 
-    // Wizard: Starlight pointed hat, sapphire robes, crystal staff
+    // Wizard: Starlight pointed hat, flowing sapphire robes, crystal staff (floats!)
+    const wizardPalette: Palette = {
+      B: '#2f659c',
+      G: '#e8c15e',
+      F: '#f0cdb0',
+      K: '#1e1b18',
+      C: '#7de4ff',
+      W: '#8c6239',
+      L: '#4e8ec9'
+    };
     this.classes.set(
       'wizard',
       bakeSprite(
@@ -273,24 +328,70 @@ export class SpriteAtlas {
           '....BBBBBBBB.W..',
           '....BBBBBBBB.W..',
           '....BBGGBBBB.W..',
-          '.....BBBBBB..W..',
-          '.....DD..DD.....',
+          '....LBBBBBBL.W..',
+          '.....LL..LL.....',
           '................',
           '................'
         ],
-        {
-          B: '#2f659c',
-          G: '#e8c15e',
-          F: '#f0cdb0',
-          K: '#1e1b18',
-          C: '#7de4ff',
-          W: '#8c6239',
-          D: '#33271e'
-        }
+        wizardPalette
       )
     );
+    this.classFrames.set('wizard', [
+      bakeSprite(
+        [
+          '.......BB.......',
+          '......BBBB......',
+          '.....BBGBBB.....',
+          '...BBBBBBBBBB...',
+          '.....FFFFFF.....',
+          '.....FKFFKF.....',
+          '.....BBBBBB..C..',
+          '....BBBBBBBB.W..',
+          '....BBGGBBBB.W..',
+          '....BBBBBBBB.W..',
+          '....BBBBBBBB.W..',
+          '....BBGGBBBB.W..',
+          '...LBBBBBBBL.W..',
+          '....LL.LL.......',
+          '................',
+          '................'
+        ],
+        wizardPalette
+      ),
+      bakeSprite(
+        [
+          '.......BB.......',
+          '......BBBB......',
+          '.....BBGBBB.....',
+          '...BBBBBBBBBB...',
+          '.....FFFFFF.....',
+          '.....FKFFKF.....',
+          '.....BBBBBB..C..',
+          '....BBBBBBBB.W..',
+          '....BBGGBBBB.W..',
+          '....BBBBBBBB.W..',
+          '....BBBBBBBB.W..',
+          '....BBGGBBBB.W..',
+          '....LBBBBBBBLW..',
+          '.......LL.LL....',
+          '................',
+          '................'
+        ],
+        wizardPalette
+      )
+    ]);
 
     // Ranger: Forest hood, emerald cloak, recurve bow
+    const rangerPalette: Palette = {
+      G: '#3f7d4c',
+      F: '#ecc7a5',
+      K: '#1f1c19',
+      B: '#6e4f32',
+      Y: '#d9a441',
+      W: '#b88b52',
+      L: '#4a3d2f',
+      D: '#2e241b'
+    };
     this.classes.set(
       'ranger',
       bakeSprite(
@@ -312,18 +413,53 @@ export class SpriteAtlas {
           '................',
           '................'
         ],
-        {
-          G: '#3f7d4c',
-          F: '#ecc7a5',
-          K: '#1f1c19',
-          B: '#6e4f32',
-          Y: '#d9a441',
-          W: '#b88b52',
-          L: '#4a3d2f',
-          D: '#2e241b'
-        }
+        rangerPalette
       )
     );
+    this.classFrames.set('ranger', [
+      bakeSprite(
+        [
+          '.....GGGGGG.....',
+          '....GGGGGGGG....',
+          '....GGFFFFGG....',
+          '....GFKFFKFG....',
+          '.....GFFFFG.....',
+          '....GGGGGGGG.W..',
+          '...GGBBBBBBGG.W.',
+          '...GGBBYYBBGG.W.',
+          '...GGBBBBBBGG.W.',
+          '....GBBBBBBG.W..',
+          '.....BBBBBB.....',
+          '....LL....LL....',
+          '...DD.....DD....',
+          '..DDD......DD...',
+          '................',
+          '................'
+        ],
+        rangerPalette
+      ),
+      bakeSprite(
+        [
+          '.....GGGGGG.....',
+          '....GGGGGGGG....',
+          '....GGFFFFGG....',
+          '....GFKFFKFG....',
+          '.....GFFFFG.....',
+          '....GGGGGGGG.W..',
+          '...GGBBBBBBGG.W.',
+          '...GGBBYYBBGG.W.',
+          '...GGBBBBBBGG.W.',
+          '....GBBBBBBG.W..',
+          '.....BBBBBB.....',
+          '......LL.LL.....',
+          '.....DD...DD....',
+          '.....DD...DDD...',
+          '................',
+          '................'
+        ],
+        rangerPalette
+      )
+    ]);
   }
 
   private buildMonsters(): void {
