@@ -18,19 +18,9 @@ import {
 } from '@lutik/shared';
 import {
   fetchServerConfig,
-  getSavedModePreference,
   getSavedOnlineToken,
   getSavedServerUrl,
   mountGoogleSignInButton,
-  offlineCreateCharacter,
-  offlineDeleteCharacter,
-  offlineLoadCharacterState,
-  offlineLogin,
-  offlineRegister,
-  offlineResetAccount,
-  offlineRestoreSession,
-  offlineSaveCharacterState,
-  offlineSignOut,
   onlineCreateCharacter,
   onlineDeleteCharacter,
   onlineGoogleLogin,
@@ -40,11 +30,9 @@ import {
   onlineRestoreSession,
   resolveHttpBaseUrl,
   resolveWsEndpoint,
-  saveModePreference,
   saveOnlineToken,
   setSavedServerUrl,
-  type ActiveAccountSession,
-  type RealmBackendMode
+  type ActiveAccountSession
 } from './accountClient';
 import { audio } from './audio';
 import { hapticNotify, hapticTap, initNativeChrome } from './haptics';
@@ -64,7 +52,6 @@ const viewLogin = document.getElementById('view-login')!;
 const viewCharacters = document.getElementById('view-characters')!;
 const viewCreateCharacter = document.getElementById('view-create-character')!;
 
-const modeHint = document.getElementById('mode-hint')!;
 const tabSignIn = document.getElementById('tab-signin') as HTMLButtonElement;
 const tabRegister = document.getElementById('tab-register') as HTMLButtonElement;
 const loginForm = document.getElementById('login-form') as HTMLFormElement;
@@ -73,7 +60,6 @@ const accountDisplayNameInput = document.getElementById('account-display-name') 
 const accountEmailInput = document.getElementById('account-email') as HTMLInputElement;
 const accountPasswordInput = document.getElementById('account-password') as HTMLInputElement;
 const authSubmitBtn = document.getElementById('auth-submit-btn') as HTMLButtonElement;
-const googleAuthSection = document.getElementById('google-auth-section')!;
 const googleSignInSlot = document.getElementById('google-signin-slot')!;
 const googleSignInHint = document.getElementById('google-signin-hint')!;
 const serverOptions = document.getElementById('server-options') as HTMLDetailsElement;
@@ -171,7 +157,6 @@ const modalClose = document.getElementById('modal-close')!;
 // App & Account State
 let selectedClass: ClassId = 'knight';
 let authTabMode: 'signin' | 'register' = 'signin';
-let selectedBackendMode: RealmBackendMode = 'online';
 let activeSession: ActiveAccountSession | null = null;
 let pendingCreateSlotIndex = 0;
 let serverPublicConfig: ServerPublicConfig | null = null;
@@ -241,71 +226,25 @@ function showRosterNotice(msg: string): void {
   rosterNotice.hidden = false;
 }
 
-function isStaticGithubPagesHost(): boolean {
-  const host = window.location.hostname;
-  return host.endsWith('.github.io') || host === 'github.io';
-}
-
 async function bootstrapLobby(): Promise<void> {
   serverUrlInput.value = getSavedServerUrl();
+  await refreshServerConfigAndGoogleUi();
 
-  const savedMode = getSavedModePreference();
-  const hasExplicitServer = Boolean(serverUrlInput.value.trim());
-  const defaultOnline = hasExplicitServer || !isStaticGithubPagesHost();
-
-  selectedBackendMode = savedMode ?? (defaultOnline ? 'online' : 'offline_dev');
-  syncBackendModeUi();
-
-  // Probe online server config in background so Google Sign-In activates automatically when available
-  if (selectedBackendMode === 'online' || hasExplicitServer) {
-    await refreshServerConfigAndGoogleUi();
-  } else {
-    renderGoogleUnavailablePlaceholder('Switch to Online MMO Server once AWS is live to use Google Sign-In.');
-  }
-
-  // Restore saved account session straight into 5-Slot Character Select
-  if (selectedBackendMode === 'online') {
-    const token = getSavedOnlineToken();
-    if (token) {
-      try {
-        const baseUrl = resolveHttpBaseUrl(serverUrlInput.value);
-        activeSession = await onlineRestoreSession(baseUrl, token);
-        renderCharacterSelect();
-        showLobbyView('characters');
-        return;
-      } catch {
-        saveOnlineToken(null);
-      }
-    }
-  } else {
-    const restored = offlineRestoreSession();
-    if (restored) {
-      activeSession = restored;
+  // Restore saved online account session straight into 5-Slot Character Select
+  const token = getSavedOnlineToken();
+  if (token) {
+    try {
+      const baseUrl = resolveHttpBaseUrl(serverUrlInput.value);
+      activeSession = await onlineRestoreSession(baseUrl, token);
       renderCharacterSelect();
       showLobbyView('characters');
       return;
+    } catch {
+      saveOnlineToken(null);
     }
   }
 
   showLobbyView('login');
-}
-
-function syncBackendModeUi(): void {
-  document.querySelectorAll<HTMLButtonElement>('.mode-pill').forEach((btn) => {
-    const active = btn.dataset.mode === selectedBackendMode;
-    btn.classList.toggle('selected', active);
-    btn.setAttribute('aria-checked', String(active));
-  });
-
-  if (selectedBackendMode === 'online') {
-    modeHint.textContent =
-      'Connects to the live Lutik MMO server with real accounts, Google SSO, and 5 cloud-synced character slots.';
-    googleAuthSection.hidden = false;
-  } else {
-    modeHint.textContent =
-      'Temporary offline dev mode (removed once AWS is live) — still requires an email/password login and tests all 5 character slots + Account Reset locally.';
-    googleAuthSection.hidden = true;
-  }
 }
 
 function syncAuthTabUi(): void {
@@ -332,11 +271,11 @@ function renderGoogleUnavailablePlaceholder(hint: string): void {
 
 async function refreshServerConfigAndGoogleUi(): Promise<void> {
   const baseUrl = resolveHttpBaseUrl(serverUrlInput.value);
-  serverStatusLine.textContent = `Checking ${baseUrl}...`;
+  serverStatusLine.textContent = `Connecting to ${baseUrl}...`;
   try {
     const cfg = await fetchServerConfig(baseUrl);
     serverPublicConfig = cfg;
-    serverStatusLine.textContent = `Connected: ${cfg.serverName} (${cfg.onlinePlayers} online • ${cfg.storageBackend} store)`;
+    serverStatusLine.textContent = `Connected: ${cfg.serverName} (${cfg.onlinePlayers} online)`;
     const clientId = cfg.googleClientId || import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() || '';
     if (clientId) {
       googleSignInHint.hidden = true;
@@ -353,13 +292,9 @@ async function refreshServerConfigAndGoogleUi(): Promise<void> {
     }
   } catch {
     serverPublicConfig = null;
-    serverStatusLine.textContent = `No online server reachable at ${baseUrl}. Enter your AWS server URL or use Offline Dev (Temp).`;
-    if (isStaticGithubPagesHost() && !serverUrlInput.value.trim()) {
-      serverOptions.open = true;
-    }
-    renderGoogleUnavailablePlaceholder(
-      'Connect to a live Lutik server configured with GOOGLE_CLIENT_ID to sign in with Google.'
-    );
+    serverStatusLine.textContent = `Could not reach Lutik server at ${baseUrl}. Check Server URL or retry shortly.`;
+    serverOptions.open = true;
+    renderGoogleUnavailablePlaceholder('Server temporarily unreachable — retry connection to sign in with Google.');
   }
 }
 
@@ -368,7 +303,6 @@ async function handleGoogleCredential(idToken: string): Promise<void> {
   try {
     const baseUrl = resolveHttpBaseUrl(serverUrlInput.value);
     activeSession = await onlineGoogleLogin(baseUrl, idToken);
-    saveModePreference('online');
     renderCharacterSelect();
     showLobbyView('characters');
   } catch (err) {
@@ -377,18 +311,6 @@ async function handleGoogleCredential(idToken: string): Promise<void> {
 }
 
 function setupLobbyEvents(): void {
-  document.querySelectorAll<HTMLButtonElement>('.mode-pill').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      clearLobbyMessages();
-      selectedBackendMode = btn.dataset.mode as RealmBackendMode;
-      saveModePreference(selectedBackendMode);
-      syncBackendModeUi();
-      if (selectedBackendMode === 'online') {
-        void refreshServerConfigAndGoogleUi();
-      }
-    });
-  });
-
   tabSignIn.addEventListener('click', () => {
     clearLobbyMessages();
     authTabMode = 'signin';
@@ -408,9 +330,7 @@ function setupLobbyEvents(): void {
 
   serverUrlInput.addEventListener('change', () => {
     setSavedServerUrl(serverUrlInput.value);
-    if (selectedBackendMode === 'online') {
-      void refreshServerConfigAndGoogleUi();
-    }
+    void refreshServerConfigAndGoogleUi();
   });
 
   loginForm.addEventListener('submit', async (ev) => {
@@ -429,20 +349,12 @@ function setupLobbyEvents(): void {
     authSubmitBtn.textContent = authTabMode === 'register' ? 'Creating Account...' : 'Signing In...';
 
     try {
-      if (selectedBackendMode === 'online') {
-        setSavedServerUrl(serverUrlInput.value);
-        const baseUrl = resolveHttpBaseUrl(serverUrlInput.value);
-        activeSession =
-          authTabMode === 'register'
-            ? await onlineRegister(baseUrl, email, password, displayName || undefined)
-            : await onlineLogin(baseUrl, email, password);
-      } else {
-        activeSession =
-          authTabMode === 'register'
-            ? offlineRegister(email, password, displayName || undefined)
-            : offlineLogin(email, password);
-      }
-      saveModePreference(selectedBackendMode);
+      setSavedServerUrl(serverUrlInput.value);
+      const baseUrl = resolveHttpBaseUrl(serverUrlInput.value);
+      activeSession =
+        authTabMode === 'register'
+          ? await onlineRegister(baseUrl, email, password, displayName || undefined)
+          : await onlineLogin(baseUrl, email, password);
       accountPasswordInput.value = '';
       renderCharacterSelect();
       showLobbyView('characters');
@@ -456,11 +368,7 @@ function setupLobbyEvents(): void {
 
   btnSignOut.addEventListener('click', () => {
     clearLobbyMessages();
-    if (activeSession?.mode === 'online') {
-      saveOnlineToken(null);
-    } else {
-      offlineSignOut();
-    }
+    saveOnlineToken(null);
     activeSession = null;
     showLobbyView('login');
     showAuthNotice('You signed out cleanly.');
@@ -481,6 +389,12 @@ function setupLobbyEvents(): void {
     }
   });
 
+  window.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && !accountSettingsBackdrop.hidden) {
+      closeAccountSettingsModal();
+    }
+  });
+
   resetConfirmInput.addEventListener('input', () => {
     btnConfirmResetAccount.disabled = resetConfirmInput.value.trim().toUpperCase() !== 'RESET';
   });
@@ -493,21 +407,13 @@ function setupLobbyEvents(): void {
     btnConfirmResetAccount.textContent = 'Resetting Account...';
 
     try {
-      let deletedCount = 0;
-      if (activeSession.mode === 'online') {
-        const res = await onlineResetAccount(activeSession);
-        deletedCount = res.deletedCount;
-        activeSession.characters = res.characters;
-      } else {
-        const res = offlineResetAccount(activeSession.account.id);
-        deletedCount = res.deletedCount;
-        activeSession.characters = res.characters;
-      }
+      const res = await onlineResetAccount(activeSession);
+      activeSession.characters = res.characters;
       closeAccountSettingsModal();
       renderCharacterSelect();
       showRosterNotice(
-        deletedCount > 0
-          ? `Account reset complete — wiped ${deletedCount} character${deletedCount === 1 ? '' : 's'}. All ${activeSession.account.maxCharacterSlots} slots are ready!`
+        res.deletedCount > 0
+          ? `Account reset complete — wiped ${res.deletedCount} character${res.deletedCount === 1 ? '' : 's'}. All ${activeSession.account.maxCharacterSlots} slots are ready!`
           : `Account reset complete — all ${activeSession.account.maxCharacterSlots} character slots are fresh!`
       );
     } catch (err) {
@@ -541,26 +447,14 @@ function setupLobbyEvents(): void {
     createCharSubmit.textContent = 'Forging Character...';
 
     try {
-      let created: CharacterSlotSummary;
-      if (activeSession.mode === 'online') {
-        const res = await onlineCreateCharacter(activeSession, {
-          name,
-          classId: selectedClass,
-          slotIndex: pendingCreateSlotIndex
-        });
-        activeSession.characters = res.characters;
-        created = res.character;
-      } else {
-        const res = offlineCreateCharacter(activeSession.account.id, {
-          name,
-          classId: selectedClass,
-          slotIndex: pendingCreateSlotIndex
-        });
-        activeSession.characters = res.characters;
-        created = res.character;
-      }
+      const res = await onlineCreateCharacter(activeSession, {
+        name,
+        classId: selectedClass,
+        slotIndex: pendingCreateSlotIndex
+      });
+      activeSession.characters = res.characters;
       heroNameInput.value = '';
-      await enterWorldWithCharacter(created);
+      await enterWorldWithCharacter(res.character);
     } catch (err) {
       createCharError.textContent = err instanceof Error ? err.message : 'Unable to create character.';
       createCharError.hidden = false;
@@ -579,10 +473,7 @@ function openAccountSettingsModal(): void {
   settingsProviders.textContent = activeSession.account.providers
     .map((p) => (p === 'google' ? 'Google SSO' : 'Email & Password'))
     .join(' + ');
-  settingsRealmMode.textContent =
-    activeSession.mode === 'online'
-      ? `Online MMO (${serverPublicConfig?.serverName ?? activeSession.serverBaseUrl})`
-      : 'Offline Dev (Temporary Local Storage)';
+  settingsRealmMode.textContent = serverPublicConfig?.serverName ?? 'Lutik Online';
   settingsSlotsUsed.textContent = `${activeSession.characters.length} / ${activeSession.account.maxCharacterSlots}`;
   resetConfirmInput.value = '';
   btnConfirmResetAccount.disabled = true;
@@ -601,7 +492,7 @@ function renderCharacterSelect(): void {
   const maxSlots = activeSession.account.maxCharacterSlots || MAX_CHARACTER_SLOTS;
 
   lobbyAccountEmail.textContent = activeSession.account.email;
-  lobbyRealmBadge.textContent = activeSession.mode === 'online' ? 'Online MMO' : 'Offline Dev (Temp)';
+  lobbyRealmBadge.textContent = serverPublicConfig?.serverName ?? 'Online MMO';
   lobbyProviderBadge.textContent = activeSession.account.providers.includes('google') ? 'Google SSO' : 'Email';
   lobbySlotCount.textContent = `${activeSession.characters.length} / ${maxSlots} Slots`;
 
@@ -710,12 +601,8 @@ async function handleDeleteCharacter(ch: CharacterSlotSummary): Promise<void> {
 
   clearLobbyMessages();
   try {
-    if (activeSession.mode === 'online') {
-      const res = await onlineDeleteCharacter(activeSession, ch.id);
-      activeSession.characters = res.characters;
-    } else {
-      activeSession.characters = offlineDeleteCharacter(activeSession.account.id, ch.id);
-    }
+    const res = await onlineDeleteCharacter(activeSession, ch.id);
+    activeSession.characters = res.characters;
     renderCharacterSelect();
     showRosterNotice(`Deleted ${ch.name}. Slot ${ch.slotIndex + 1} is now open.`);
   } catch (err) {
@@ -726,21 +613,12 @@ async function handleDeleteCharacter(ch: CharacterSlotSummary): Promise<void> {
 async function enterWorldWithCharacter(ch: CharacterSlotSummary): Promise<void> {
   if (!activeSession) return;
   clearLobbyMessages();
-  if (activeSession.mode === 'online') {
-    const wsUrl = resolveWsEndpoint(activeSession.serverBaseUrl);
-    await network.connectOnlineCharacter({
-      wsUrl,
-      token: activeSession.token,
-      characterId: ch.id
-    });
-  } else {
-    const state = offlineLoadCharacterState(activeSession.account.id, ch.id);
-    if (!state) throw new Error('Character save data could not be loaded.');
-    const accountId = activeSession.account.id;
-    await network.connectLocalCharacter(state, (updated) => {
-      offlineSaveCharacterState(accountId, updated);
-    });
-  }
+  const wsUrl = resolveWsEndpoint(activeSession.serverBaseUrl);
+  await network.connectOnlineCharacter({
+    wsUrl,
+    token: activeSession.token,
+    characterId: ch.id
+  });
 }
 
 async function returnToCharacterSelect(): Promise<void> {
@@ -760,14 +638,10 @@ async function returnToCharacterSelect(): Promise<void> {
   authScreen.hidden = false;
 
   if (activeSession) {
-    if (activeSession.mode === 'online') {
-      try {
-        activeSession = await onlineRestoreSession(activeSession.serverBaseUrl, activeSession.token);
-      } catch {
-        // Keep last known roster if refresh fails briefly
-      }
-    } else {
-      activeSession = offlineRestoreSession() ?? activeSession;
+    try {
+      activeSession = await onlineRestoreSession(activeSession.serverBaseUrl, activeSession.token);
+    } catch {
+      // Keep last known roster if refresh fails briefly
     }
     renderCharacterSelect();
     showLobbyView('characters');
@@ -852,9 +726,7 @@ network.subscribe((msg: ServerMessage) => {
       renderer.start();
       updateHud();
       showToast(
-        network.activeMode === 'local'
-          ? 'Offline Dev Realm active — tap enemies to auto-attack, drag bottom-left to dodge!'
-          : 'Connected to Lutik Online — tap enemies to auto-attack, drag bottom-left to dodge!',
+        'Connected to Lutik Online — tap enemies to auto-attack, drag bottom-left to dodge!',
         'info'
       );
       break;
@@ -1276,8 +1148,7 @@ function updateHud(): void {
   const offLabel = offKey === 'melee' ? 'Melee' : offKey === 'magic' ? 'Magic' : 'Distance';
   hudSkillOffense.textContent = `${offLabel} Lv.${offSkill.level} (${offPct}%)`;
   hudSkillDefense.textContent = `Defense Lv.${defSkill.level} (${defPct}%)`;
-  hudPing.textContent =
-    network.activeMode === 'local' ? 'Local' : network.latencyMs > 0 ? `${network.latencyMs}ms` : 'Online';
+  hudPing.textContent = network.latencyMs > 0 ? `${network.latencyMs}ms` : 'Online';
 
   const hpQty = selfPlayer.inventory.find((i) => i.templateId === 'health_potion')?.quantity ?? 0;
   const mpQty = selfPlayer.inventory.find((i) => i.templateId === 'mana_potion')?.quantity ?? 0;

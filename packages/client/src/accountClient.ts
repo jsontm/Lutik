@@ -1,52 +1,20 @@
-import {
-  createNewPlayer,
-  generateId,
-  MAX_CHARACTER_SLOTS,
-  normalizeLoadedPlayer,
-  OVERWORLD_BLUEPRINTS,
-  type AccountProfile,
-  type AuthResponse,
-  type CharacterSlotSummary,
-  type ClassId,
-  type PlayerState,
-  type ServerPublicConfig
+import type {
+  AccountProfile,
+  AuthResponse,
+  CharacterSlotSummary,
+  ClassId,
+  ServerPublicConfig
 } from '@lutik/shared';
 
-export type RealmBackendMode = 'online' | 'offline_dev';
-
 export interface ActiveAccountSession {
-  mode: RealmBackendMode;
   token: string;
   account: AccountProfile;
   characters: CharacterSlotSummary[];
   serverBaseUrl: string;
 }
 
-interface OfflineAccountData {
-  id: string;
-  email: string;
-  displayName: string;
-  password: string;
-  createdAt: number;
-  lastLoginAt: number;
-  characters: Array<{
-    id: string;
-    slotIndex: number;
-    state: PlayerState;
-    createdAt: number;
-    updatedAt: number;
-  }>;
-}
-
-interface OfflineDbPayload {
-  accounts: OfflineAccountData[];
-}
-
 const TOKEN_STORAGE_KEY = 'lutik_auth_token_v1';
-const MODE_STORAGE_KEY = 'lutik_realm_mode_v1';
 const SERVER_URL_STORAGE_KEY = 'lutik_server_url_v1';
-const OFFLINE_DB_KEY = 'lutik_offline_accounts_v1';
-const OFFLINE_EMAIL_KEY = 'lutik_offline_active_email_v1';
 
 function safeStorageGet(key: string): string | null {
   try {
@@ -106,15 +74,6 @@ export function resolveWsEndpoint(httpBaseUrl: string): string {
   return `${proto}//${window.location.host}/ws`;
 }
 
-export function getSavedModePreference(): RealmBackendMode | null {
-  const raw = safeStorageGet(MODE_STORAGE_KEY);
-  return raw === 'online' || raw === 'offline_dev' ? raw : null;
-}
-
-export function saveModePreference(mode: RealmBackendMode): void {
-  safeStorageSet(MODE_STORAGE_KEY, mode);
-}
-
 export function getSavedOnlineToken(): string | null {
   return safeStorageGet(TOKEN_STORAGE_KEY);
 }
@@ -124,9 +83,6 @@ export function saveOnlineToken(token: string | null): void {
   else safeStorageRemove(TOKEN_STORAGE_KEY);
 }
 
-// =============================================================================
-// ONLINE SERVER REST API CLIENT
-// =============================================================================
 async function apiFetch<T>(
   baseUrl: string,
   path: string,
@@ -160,7 +116,7 @@ async function apiFetch<T>(
     return data as T;
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new Error('Server did not respond in time. Check your server URL or switch to Offline Dev mode.');
+      throw new Error('Server did not respond in time. Please try again in a moment.');
     }
     throw err;
   } finally {
@@ -169,7 +125,7 @@ async function apiFetch<T>(
 }
 
 export async function fetchServerConfig(baseUrl: string): Promise<ServerPublicConfig> {
-  return apiFetch<ServerPublicConfig>(baseUrl, '/api/config', { timeoutMs: 3200 });
+  return apiFetch<ServerPublicConfig>(baseUrl, '/api/config', { timeoutMs: 4000 });
 }
 
 export async function onlineRegister(
@@ -184,7 +140,6 @@ export async function onlineRegister(
   });
   saveOnlineToken(res.token);
   return {
-    mode: 'online',
     token: res.token,
     account: res.account,
     characters: res.characters,
@@ -203,7 +158,6 @@ export async function onlineLogin(
   });
   saveOnlineToken(res.token);
   return {
-    mode: 'online',
     token: res.token,
     account: res.account,
     characters: res.characters,
@@ -221,7 +175,6 @@ export async function onlineGoogleLogin(
   });
   saveOnlineToken(res.token);
   return {
-    mode: 'online',
     token: res.token,
     account: res.account,
     characters: res.characters,
@@ -239,7 +192,6 @@ export async function onlineRestoreSession(
     { token }
   );
   return {
-    mode: 'online',
     token,
     account: res.account,
     characters: res.characters,
@@ -276,204 +228,6 @@ export async function onlineResetAccount(
     token: session.token,
     body: { confirm: 'RESET' }
   });
-}
-
-// =============================================================================
-// TEMPORARY OFFLINE DEV ACCOUNT STORE (To be removed once AWS server is live — #17)
-// Still enforces account login (no guests!) + 5 character slots + Account Reset!
-// =============================================================================
-function readOfflineDb(): OfflineDbPayload {
-  const raw = safeStorageGet(OFFLINE_DB_KEY);
-  if (!raw) return { accounts: [] };
-  try {
-    const parsed = JSON.parse(raw) as Partial<OfflineDbPayload>;
-    return { accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [] };
-  } catch {
-    return { accounts: [] };
-  }
-}
-
-function writeOfflineDb(db: OfflineDbPayload): void {
-  safeStorageSet(OFFLINE_DB_KEY, JSON.stringify(db));
-}
-
-function offlineToSession(acc: OfflineAccountData): ActiveAccountSession {
-  const account: AccountProfile = {
-    id: acc.id,
-    email: acc.email,
-    displayName: acc.displayName,
-    providers: ['email'],
-    maxCharacterSlots: MAX_CHARACTER_SLOTS,
-    createdAt: acc.createdAt,
-    lastLoginAt: acc.lastLoginAt
-  };
-  const characters: CharacterSlotSummary[] = [...acc.characters]
-    .sort((a, b) => a.slotIndex - b.slotIndex)
-    .map((ch) => {
-      const zoneMeta = OVERWORLD_BLUEPRINTS[ch.state.zoneId];
-      return {
-        id: ch.id,
-        slotIndex: ch.slotIndex,
-        name: ch.state.name,
-        classId: ch.state.classId,
-        level: ch.state.level,
-        zoneId: ch.state.zoneId,
-        zoneName: zoneMeta?.map.name ?? 'Valenhold Haven',
-        gold: ch.state.gold,
-        weaponUpgrade: ch.state.equipment.weapon?.upgradeLevel ?? 0,
-        updatedAt: ch.updatedAt
-      };
-    });
-  return {
-    mode: 'offline_dev',
-    token: `offline:${acc.email}`,
-    account,
-    characters,
-    serverBaseUrl: ''
-  };
-}
-
-export function offlineRegister(emailRaw: string, password: string, displayName?: string): ActiveAccountSession {
-  const email = emailRaw.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Please enter a valid email address.');
-  if (password.length < 8) throw new Error('Password must be at least 8 characters.');
-  const db = readOfflineDb();
-  if (db.accounts.some((a) => a.email === email)) {
-    throw new Error('An offline dev account with this email already exists. Please sign in.');
-  }
-  const now = Date.now();
-  const acc: OfflineAccountData = {
-    id: `off_${generateId().slice(0, 10)}`,
-    email,
-    displayName: (displayName?.trim() || email.split('@')[0]).slice(0, 32),
-    password,
-    createdAt: now,
-    lastLoginAt: now,
-    characters: []
-  };
-  db.accounts.push(acc);
-  writeOfflineDb(db);
-  safeStorageSet(OFFLINE_EMAIL_KEY, email);
-  return offlineToSession(acc);
-}
-
-export function offlineLogin(emailRaw: string, password: string): ActiveAccountSession {
-  const email = emailRaw.trim().toLowerCase();
-  const db = readOfflineDb();
-  const acc = db.accounts.find((a) => a.email === email);
-  if (!acc || acc.password !== password) {
-    throw new Error('Invalid email or password.');
-  }
-  acc.lastLoginAt = Date.now();
-  writeOfflineDb(db);
-  safeStorageSet(OFFLINE_EMAIL_KEY, email);
-  return offlineToSession(acc);
-}
-
-export function offlineRestoreSession(): ActiveAccountSession | null {
-  const email = safeStorageGet(OFFLINE_EMAIL_KEY);
-  if (!email) return null;
-  const db = readOfflineDb();
-  const acc = db.accounts.find((a) => a.email === email);
-  return acc ? offlineToSession(acc) : null;
-}
-
-export function offlineSignOut(): void {
-  safeStorageRemove(OFFLINE_EMAIL_KEY);
-}
-
-export function offlineCreateCharacter(
-  accountId: string,
-  input: { name: string; classId: ClassId; slotIndex?: number }
-): { character: CharacterSlotSummary; characters: CharacterSlotSummary[] } {
-  const trimmed = input.name.trim().replace(/\s+/g, ' ');
-  if (trimmed.length < 2 || trimmed.length > 18 || !/^[a-zA-Z0-9 _-]+$/.test(trimmed)) {
-    throw new Error('Character name must be 2–18 letters, numbers, spaces, hyphens, or underscores.');
-  }
-  const db = readOfflineDb();
-  const acc = db.accounts.find((a) => a.id === accountId);
-  if (!acc) throw new Error('Account not found.');
-
-  const lower = trimmed.toLowerCase();
-  for (const a of db.accounts) {
-    if (a.characters.some((c) => c.state.name.toLowerCase() === lower)) {
-      throw new Error('That character name is already taken.');
-    }
-  }
-
-  const occupied = new Set(acc.characters.map((c) => c.slotIndex));
-  let slotIndex = input.slotIndex;
-  if (slotIndex === undefined) {
-    slotIndex = -1;
-    for (let i = 0; i < MAX_CHARACTER_SLOTS; i++) {
-      if (!occupied.has(i)) {
-        slotIndex = i;
-        break;
-      }
-    }
-  }
-  if (slotIndex < 0 || slotIndex >= MAX_CHARACTER_SLOTS || occupied.has(slotIndex)) {
-    throw new Error(`All ${MAX_CHARACTER_SLOTS} character slots are full.`);
-  }
-
-  const now = Date.now();
-  const state = createNewPlayer(trimmed, input.classId);
-  state.accountId = acc.id;
-  state.slotIndex = slotIndex;
-  acc.characters.push({
-    id: state.id,
-    slotIndex,
-    state,
-    createdAt: now,
-    updatedAt: now
-  });
-  writeOfflineDb(db);
-  const session = offlineToSession(acc);
-  const created = session.characters.find((c) => c.id === state.id)!;
-  return { character: created, characters: session.characters };
-}
-
-export function offlineLoadCharacterState(accountId: string, characterId: string): PlayerState | null {
-  const db = readOfflineDb();
-  const acc = db.accounts.find((a) => a.id === accountId);
-  const found = acc?.characters.find((c) => c.id === characterId);
-  return found ? normalizeLoadedPlayer(structuredClone(found.state)) : null;
-}
-
-export function offlineSaveCharacterState(accountId: string, player: PlayerState): void {
-  const db = readOfflineDb();
-  const acc = db.accounts.find((a) => a.id === accountId);
-  const found = acc?.characters.find((c) => c.id === player.id);
-  if (!found) return;
-  found.state = {
-    ...structuredClone(player),
-    targetId: null,
-    partyId: null,
-    buffs: [],
-    isAttacking: false,
-    spellCooldowns: {}
-  };
-  found.updatedAt = Date.now();
-  writeOfflineDb(db);
-}
-
-export function offlineDeleteCharacter(accountId: string, characterId: string): CharacterSlotSummary[] {
-  const db = readOfflineDb();
-  const acc = db.accounts.find((a) => a.id === accountId);
-  if (!acc) return [];
-  acc.characters = acc.characters.filter((c) => c.id !== characterId);
-  writeOfflineDb(db);
-  return offlineToSession(acc).characters;
-}
-
-export function offlineResetAccount(accountId: string): { deletedCount: number; characters: CharacterSlotSummary[] } {
-  const db = readOfflineDb();
-  const acc = db.accounts.find((a) => a.id === accountId);
-  if (!acc) return { deletedCount: 0, characters: [] };
-  const deletedCount = acc.characters.length;
-  acc.characters = [];
-  writeOfflineDb(db);
-  return { deletedCount, characters: [] };
 }
 
 // =============================================================================
