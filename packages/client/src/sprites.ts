@@ -227,15 +227,15 @@ export class SpriteAtlas {
     const knightPalette: Palette = {
       G: '#e5b94c',
       S: '#d6dce6',
-      s: '#8a96a8',
+      s: '#c3cad6',
       K: '#1f2329',
       B: '#4e6586',
-      b: '#32435c',
+      b: '#445976',
       O: '#a8733d',
-      o: '#6e4722',
+      o: '#966535',
       W: '#bfe8ff',
       D: '#402f21',
-      d: '#231911'
+      d: '#36271c'
     };
     const knightIdle = bakeSprite(
       [
@@ -404,17 +404,17 @@ export class SpriteAtlas {
     // Ranger: Forest hood, emerald cloak, recurve bow — boots anchored flush on bottom row 15!
     const rangerPalette: Palette = {
       G: '#3f7d4c',
-      g: '#2a5734',
+      g: '#376f43',
       F: '#ecc7a5',
       K: '#1f1c19',
       B: '#705033',
-      b: '#4d3520',
+      b: '#63462c',
       Y: '#d9a441',
       W: '#c29359',
       L: '#544637',
-      l: '#362c22',
+      l: '#4b3e30',
       D: '#3b2c1e',
-      d: '#211810'
+      d: '#322519'
     };
     const rangerIdle = bakeSprite(
       [
