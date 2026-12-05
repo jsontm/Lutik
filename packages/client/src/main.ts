@@ -174,13 +174,14 @@ function buildClassPicker(): void {
     card.setAttribute('role', 'radio');
     card.setAttribute('aria-checked', String(cls.id === selectedClass));
 
+    const sprite = atlas.classes.get(cls.id)!;
     const preview = document.createElement('canvas');
-    preview.width = 16;
-    preview.height = 16;
+    preview.width = sprite.width;
+    preview.height = sprite.height;
     preview.className = 'class-preview-canvas';
     const pctx = preview.getContext('2d')!;
     pctx.imageSmoothingEnabled = false;
-    pctx.drawImage(atlas.classes.get(cls.id)!, 0, 0);
+    pctx.drawImage(sprite, 0, 0);
 
     const top = document.createElement('div');
     top.className = 'class-card-top';
