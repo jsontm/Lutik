@@ -1,980 +1,845 @@
 import type { ClassId, TileType } from '@lutik/shared';
+import { applyPixelOutline, fillPixelEllipse, makeCanvas, px } from './pixelArt';
+import { buildSceneryAtlas, type SceneryAtlas } from './scenery';
+import { buildTileAtlas, type TileAtlas } from './tiles';
 
-type Palette = Record<string, string>;
+type WalkPose = 'idle' | 'strideL' | 'pass' | 'strideR';
 
-function bakeSprite(rows: string[], palette: Palette): HTMLCanvasElement {
-  const h = rows.length;
-  const w = rows[0].length;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d')!;
-  for (let y = 0; y < h; y++) {
-    const row = rows[y];
-    for (let x = 0; x < w; x++) {
-      const ch = row[x];
-      if (ch === '.' || ch === ' ') continue;
-      const color = palette[ch];
-      if (!color) continue;
-      ctx.fillStyle = color;
-      ctx.fillRect(x, y, 1, 1);
+/**
+ * Draws our 32x32 16-bit Knight with crisp dark warm outline, plumed steel helm,
+ * matching steel armored arms under gold pauldrons, gleaming upright broadsword,
+ * gold-rimmed crimson kite shield, grounded boots (bottom row 30-31), and subtle walk shading.
+ */
+function drawKnight32(pose: WalkPose): HTMLCanvasElement {
+  const c = makeCanvas(32, 32, (ctx) => {
+    const dip = pose === 'strideL' || pose === 'strideR' ? 1 : 0;
+    const shieldBob = pose === 'strideL' ? 1 : 0;
+    const swordBob = pose === 'strideR' ? 1 : 0;
+
+    // Subtle (~10%) trailing-leg shadow palette matching PR #9 user preference
+    const steel = '#dce3ee';
+    const steelHi = '#f5f9ff';
+    const steelMid = '#b8c4d6';
+    const steelTrail = '#c8d1df';
+    const boot = '#4a3322';
+    const bootHi = '#694a33';
+    const bootTrail = '#3f2c1d';
+
+    // === 1. LEGS & BOOTS (anchored flush on bottom rows 27..30, outline on row 31) ===
+    if (pose === 'idle') {
+      // Left greave & boot
+      px(ctx, 11, 22, steel, 4, 5);
+      px(ctx, 11, 22, steelHi, 1, 5);
+      px(ctx, 14, 22, steelMid, 1, 5);
+      px(ctx, 10, 27, boot, 5, 4);
+      px(ctx, 10, 27, bootHi, 4, 1);
+      // Right greave & boot
+      px(ctx, 17, 22, steel, 4, 5);
+      px(ctx, 17, 22, steelHi, 1, 5);
+      px(ctx, 20, 22, steelMid, 1, 5);
+      px(ctx, 17, 27, boot, 5, 4);
+      px(ctx, 17, 27, bootHi, 4, 1);
+    } else if (pose === 'pass') {
+      // Passing mid-stride: legs close together, trailing right slightly subtle-shaded
+      px(ctx, 12, 22, steel, 4, 5);
+      px(ctx, 12, 22, steelHi, 1, 5);
+      px(ctx, 16, 22, steelTrail, 4, 5);
+      px(ctx, 11, 27, boot, 5, 4);
+      px(ctx, 11, 27, bootHi, 4, 1);
+      px(ctx, 16, 27, bootTrail, 5, 4);
+    } else if (pose === 'strideL') {
+      // Left leg forward & planted firmly on row 30; right leg trails & bends up 2px
+      px(ctx, 9, 23, steel, 4, 4);
+      px(ctx, 9, 23, steelHi, 1, 4);
+      px(ctx, 8, 27, boot, 5, 4);
+      px(ctx, 8, 27, bootHi, 4, 1);
+      // Trailing right leg (subtle ~10% shadow)
+      px(ctx, 18, 23, steelTrail, 4, 3);
+      px(ctx, 18, 26, bootTrail, 5, 3);
+    } else {
+      // Stride R: right leg forward & planted firmly on row 30; left leg trails & bends up 2px
+      px(ctx, 10, 23, steelTrail, 4, 3);
+      px(ctx, 9, 26, bootTrail, 5, 3);
+      // Forward right leg
+      px(ctx, 19, 23, steel, 4, 4);
+      px(ctx, 19, 23, steelHi, 1, 4);
+      px(ctx, 19, 27, boot, 5, 4);
+      px(ctx, 19, 27, bootHi, 4, 1);
     }
-  }
-  return canvas;
+
+    // === 2. TORSO: Royal Steel-Blue Surcoat, Gold Crest, Leather Belt & Tassets ===
+    const ty = 13 + dip;
+    px(ctx, 10, ty, '#3f5b85', 12, 10);
+    px(ctx, 11, ty, '#5172a3', 9, 6); // sunlit chest highlight
+    px(ctx, 10, ty + 7, '#31486b', 12, 3); // lower skirt shade
+    // Gold collar & bold heraldic chest emblem
+    px(ctx, 13, ty, '#e8bc4f', 6, 1);
+    px(ctx, 13, ty + 3, '#f5d269', 6, 2);
+    px(ctx, 15, ty + 2, '#f5d269', 2, 4);
+    px(ctx, 13, ty + 5, '#b88627', 6, 1);
+    // Leather belt & brass buckle
+    px(ctx, 10, ty + 6, '#4d3220', 12, 2);
+    px(ctx, 14, ty + 6, '#f2ca5c', 4, 2);
+    px(ctx, 15, ty + 6, '#b88627', 2, 1);
+    // Tasset trim
+    px(ctx, 11, ty + 9, '#d6a438', 10, 1);
+
+    // === 3. MATCHING GOLD PAULDRONS & POLISHED STEEL ARMS ON BOTH SIDES ===
+    // Left pauldron + left armored steel arm
+    px(ctx, 7, ty, '#d9a434', 4, 3);
+    px(ctx, 7, ty, '#f7d972', 3, 1);
+    px(ctx, 7, ty + 2, '#9e6f1c', 4, 1);
+    px(ctx, 7, ty + 3, steel, 3, 5);
+    px(ctx, 7, ty + 3, steelHi, 1, 4);
+    px(ctx, 9, ty + 3, steelMid, 1, 5);
+
+    // Right pauldron + right armored steel arm + gauntlet gripping sword hilt
+    px(ctx, 21, ty, '#d9a434', 4, 3);
+    px(ctx, 22, ty, '#f7d972', 3, 1);
+    px(ctx, 21, ty + 2, '#9e6f1c', 4, 1);
+    px(ctx, 22, ty + 3, steel, 3, 5 + swordBob);
+    px(ctx, 22, ty + 3, steelHi, 1, 4);
+    px(ctx, 24, ty + 3, steelMid, 1, 4 + swordBob);
+    // Right steel gauntlet extending outward to wrap around the sword grip
+    px(ctx, 24, ty + 5 + swordBob, steel, 3, 3);
+    px(ctx, 24, ty + 5 + swordBob, steelHi, 2, 1);
+
+    // === 4. PLUMED STEEL GREATHELM ===
+    const hy = 3 + dip;
+    // Flowing golden helm crest plume
+    px(ctx, 12, hy, '#d9a434', 8, 3);
+    px(ctx, 13, hy - 1, '#f7d972', 6, 2);
+    px(ctx, 11, hy + 1, '#b88322', 2, 2);
+    px(ctx, 19, hy + 1, '#b88322', 2, 2);
+    // Rounded polished steel helmet dome
+    px(ctx, 10, hy + 2, steel, 12, 8);
+    px(ctx, 9, hy + 4, steel, 14, 5);
+    // Bright top-left metallic helm specular gleam
+    px(ctx, 11, hy + 2, steelHi, 6, 2);
+    px(ctx, 10, hy + 4, steelHi, 3, 3);
+    // Sculpted cheek & chin bevel shade
+    px(ctx, 20, hy + 4, steelMid, 3, 5);
+    px(ctx, 11, hy + 8, steelMid, 10, 2);
+    px(ctx, 12, hy + 9, '#a4b2c7', 8, 1);
+    // Dark recessed visor slit & crisp alert eyes
+    px(ctx, 11, hy + 5, '#2a303b', 10, 2);
+    px(ctx, 12, hy + 5, '#15181f', 2, 2);
+    px(ctx, 18, hy + 5, '#15181f', 2, 2);
+    px(ctx, 15, hy + 5, steel, 2, 2); // steel nasal bridge!
+    px(ctx, 12, hy + 5, '#596b85', 1, 1); // subtle eye glint
+    px(ctx, 18, hy + 5, '#596b85', 1, 1);
+
+    // === 5. GOLD-RIMMED CRIMSON HERALDIC KITE SHIELD (LEFT ARM) ===
+    const sy = ty + 3 + shieldBob;
+    // Gold outer rim tapering cleanly into a kite shield point
+    px(ctx, 1, sy, '#f5d269', 8, 2);
+    px(ctx, 1, sy + 2, '#e3b242', 8, 5);
+    px(ctx, 2, sy + 7, '#c99328', 6, 2);
+    px(ctx, 3, sy + 9, '#b37e1e', 4, 2);
+    px(ctx, 4, sy + 11, '#9e6b16', 2, 1);
+    // Shaded heraldic crimson field
+    px(ctx, 2, sy + 1, '#c9382e', 6, 6);
+    px(ctx, 2, sy + 1, '#e04f43', 3, 2); // upper-left shine
+    px(ctx, 3, sy + 7, '#99221d', 4, 2);
+    px(ctx, 4, sy + 9, '#7d1915', 2, 1);
+    // Embossed golden cross emblem in center of shield
+    px(ctx, 4, sy + 2, '#fae084', 2, 6);
+    px(ctx, 3, sy + 4, '#f5d269', 4, 2);
+
+    // === 6. UNMISTAKABLE UPRIGHT GLEAMING LONGSWORD (RIGHT HAND) ===
+    const wy = ty + 3 + swordBob; // Crossguard Y (~16-17)
+    // Tall double-edged steel blade rising straight up cleanly beside the helmet!
+    const tipY = Math.max(1, wy - 14);
+    px(ctx, 27, tipY, '#ffffff', 1, 2); // Razor point
+    px(ctx, 27, tipY + 2, '#ffffff', 1, wy - tipY - 2); // Bright sunlit cutting edge
+    px(ctx, 28, tipY + 1, '#dbe4f2', 1, wy - tipY - 1); // Steel center ridge
+    px(ctx, 29, tipY + 2, '#91a1b8', 1, wy - tipY - 2); // Shaded right bevel
+    // Ornate wide golden crossguard
+    px(ctx, 25, wy, '#f7d972', 6, 2);
+    px(ctx, 25, wy + 1, '#c28c25', 6, 1);
+    // Dark wrapped leather grip held by steel gauntlet
+    px(ctx, 27, wy + 2, '#4a2e1b', 2, 3);
+    px(ctx, 26, wy + 2, steelHi, 2, 2); // Gauntlet fingers gripping hilt!
+    // Gleaming gold pommel
+    px(ctx, 27, wy + 5, '#f5d269', 2, 2);
+    px(ctx, 28, wy + 6, '#b88322', 1, 1);
+  });
+
+  return applyPixelOutline(c, '#1c1511');
 }
 
-function makeTile(draw: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = 16;
-  c.height = 16;
-  const ctx = c.getContext('2d')!;
-  draw(ctx);
-  return c;
+/**
+ * Draws our 32x32 16-bit Wizard with pointed starlight hat, flowing layered sapphire robes,
+ * ornate arcane oak staff topped with a pulsing cyan starlight crystal (floats above ground!).
+ */
+function drawWizard32(frame: number): HTMLCanvasElement {
+  const c = makeCanvas(32, 32, (ctx) => {
+    const sway = frame === 1 ? 1 : 0;
+
+    // === 1. POINTED STARLIGHT HAT ===
+    px(ctx, 14 + sway, 1, '#3268ab', 5, 2);
+    px(ctx, 16 + sway, 1, '#589be0', 2, 1);
+    px(ctx, 12, 3, '#2b5b96', 8, 3);
+    px(ctx, 13, 3, '#4c8bd1', 4, 2);
+    px(ctx, 10, 6, '#234c80', 12, 3);
+    px(ctx, 11, 6, '#3b76bd', 6, 2);
+    // Golden arcane hatband & buckle
+    px(ctx, 10, 8, '#e8bc4f', 12, 2);
+    px(ctx, 14, 8, '#fff099', 4, 2);
+    px(ctx, 15, 8, '#a6741e', 2, 1);
+    // Wide sweeping hat brim
+    px(ctx, 6, 10, '#1f4473', 20, 2);
+    px(ctx, 7, 10, '#3a75bd', 16, 1);
+
+    // === 2. EXPRESSIVE SHADED FACE ===
+    px(ctx, 11, 12, '#e6b896', 10, 5);
+    px(ctx, 11, 12, '#c99773', 10, 1); // soft brim shadow
+    px(ctx, 12, 13, '#f7d4b7', 7, 3);
+    // Bright dark eyes with glint & rosy cheeks
+    px(ctx, 13, 14, '#1b1817', 2, 2);
+    px(ctx, 18, 14, '#1b1817', 2, 2);
+    px(ctx, 13, 14, '#5ec8f2', 1, 1);
+    px(ctx, 18, 14, '#5ec8f2', 1, 1);
+    // Short sage beard / collar tuft
+    px(ctx, 13, 16, '#dbe6f5', 6, 2);
+    px(ctx, 14, 17, '#ffffff', 4, 1);
+
+    // === 3. FLOWING LAYERED SAPPHIRE ROBES & ARMS ===
+    px(ctx, 9, 17, '#27548a', 14, 11);
+    px(ctx, 10, 17, '#356eb3', 10, 9);
+    px(ctx, 11, 18, '#4e8ed4', 4, 7); // sunlit robe fold
+    // Left & right flowing wizard sleeves
+    px(ctx, 6, 18, '#2b5b96', 4, 6);
+    px(ctx, 6, 18, '#4884c9', 2, 4);
+    px(ctx, 6, 23, '#e8bc4f', 4, 1);
+    px(ctx, 22, 18, '#2b5b96', 4, 5);
+    px(ctx, 22, 18, '#4884c9', 2, 3);
+    px(ctx, 22, 22, '#e8bc4f', 4, 1);
+    px(ctx, 25, 20, '#f2cca8', 2, 2); // right hand gripping staff!
+
+    // Gold vertical arcane embroidery & sash
+    px(ctx, 14, 18, '#e8bc4f', 4, 10);
+    px(ctx, 15, 18, '#fff099', 2, 9);
+    px(ctx, 10, 21, '#c99328', 12, 2);
+    px(ctx, 14, 21, '#5ec8f2', 4, 2); // sapphire belt gem
+
+    // Billowing floating robe hem (lifts off bottom rows 29-31 so Wizard visibly levitates!)
+    const hemShift = frame === 1 ? -1 : 1;
+    px(ctx, 8 + hemShift, 26, '#3c7cc7', 16, 2);
+    px(ctx, 9 + hemShift, 28, '#66aef5', 5, 1);
+    px(ctx, 17 + hemShift, 28, '#66aef5', 5, 1);
+
+    // === 4. GNARLED OAK ARCANE STAFF & GLOWING STARLIGHT CRYSTAL ===
+    px(ctx, 27, 13, '#6b4222', 2, 16);
+    px(ctx, 27, 13, '#9c673b', 1, 15);
+    // Golden cradle prongs
+    px(ctx, 25, 11, '#e8bc4f', 6, 2);
+    px(ctx, 25, 9, '#f5d269', 1, 3);
+    px(ctx, 30, 9, '#f5d269', 1, 3);
+    // Faceted glowing cyan crystal
+    const glow = frame === 1 ? '#b8f5ff' : '#7ae3ff';
+    px(ctx, 26, 7, '#2f9ed6', 4, 5);
+    px(ctx, 27, 6, glow, 2, 5);
+    px(ctx, 27, 7, '#ffffff', 1, 2);
+  });
+
+  return applyPixelOutline(c, '#161b26');
+}
+
+/**
+ * Draws our 32x32 16-bit Ranger with layered emerald hood & cloak, feathered shoulder quiver,
+ * stitched leather jerkin, curved recurve hunter's bow, grounded boots on row 30-31, and subtle walk shading.
+ */
+function drawRanger32(pose: WalkPose): HTMLCanvasElement {
+  const c = makeCanvas(32, 32, (ctx) => {
+    const dip = pose === 'strideL' || pose === 'strideR' ? 1 : 0;
+    const leg = '#594a3c';
+    const legHi = '#736150';
+    const legTrail = '#4e4135';
+    const boot = '#422e1f';
+    const bootHi = '#614530';
+    const bootTrail = '#38271a';
+
+    // === 1. LEGS & BOOTS (flush on bottom rows 27..30, outline row 31) ===
+    if (pose === 'idle') {
+      px(ctx, 11, 22, leg, 4, 5);
+      px(ctx, 11, 22, legHi, 1, 5);
+      px(ctx, 10, 27, boot, 5, 4);
+      px(ctx, 10, 27, bootHi, 4, 1);
+
+      px(ctx, 17, 22, leg, 4, 5);
+      px(ctx, 17, 22, legHi, 1, 5);
+      px(ctx, 17, 27, boot, 5, 4);
+      px(ctx, 17, 27, bootHi, 4, 1);
+    } else if (pose === 'pass') {
+      px(ctx, 12, 22, leg, 4, 5);
+      px(ctx, 12, 22, legHi, 1, 5);
+      px(ctx, 16, 22, legTrail, 4, 5);
+      px(ctx, 11, 27, boot, 5, 4);
+      px(ctx, 11, 27, bootHi, 4, 1);
+      px(ctx, 16, 27, bootTrail, 5, 4);
+    } else if (pose === 'strideL') {
+      px(ctx, 9, 23, leg, 4, 4);
+      px(ctx, 9, 23, legHi, 1, 4);
+      px(ctx, 8, 27, boot, 5, 4);
+      px(ctx, 8, 27, bootHi, 4, 1);
+      px(ctx, 18, 23, legTrail, 4, 3);
+      px(ctx, 18, 26, bootTrail, 5, 3);
+    } else {
+      px(ctx, 10, 23, legTrail, 4, 3);
+      px(ctx, 9, 26, bootTrail, 5, 3);
+      px(ctx, 19, 23, leg, 4, 4);
+      px(ctx, 19, 23, legHi, 1, 4);
+      px(ctx, 19, 27, boot, 5, 4);
+      px(ctx, 19, 27, bootHi, 4, 1);
+    }
+
+    const ty = 13 + dip;
+
+    // === 2. FEATHERED ARROW QUIVER PEEKING OVER LEFT SHOULDER ===
+    px(ctx, 6, ty - 5, '#8c5a30', 3, 7);
+    px(ctx, 5, ty - 7, '#f2ede4', 2, 3);
+    px(ctx, 8, ty - 6, '#d9534f', 2, 2);
+
+    // === 3. EMERALD CLOAK & STITCHED LEATHER JERKIN ===
+    // Flowing green forest cloak behind torso
+    px(ctx, 7, ty, '#2b6136', 18, 10);
+    px(ctx, 7, ty, '#3f874c', 4, 9);
+    px(ctx, 8, ty, '#58ad63', 2, 5);
+    px(ctx, 21, ty, '#3a7d46', 4, 9);
+    // Stitched tan leather jerkin center
+    px(ctx, 11, ty + 1, '#785031', 10, 9);
+    px(ctx, 12, ty + 1, '#946640', 6, 5);
+    // Diagonal quiver strap & golden belt clasp
+    px(ctx, 11, ty + 1, '#4a2f1a', 2, 2);
+    px(ctx, 13, ty + 3, '#4a2f1a', 2, 2);
+    px(ctx, 15, ty + 5, '#4a2f1a', 2, 2);
+    px(ctx, 11, ty + 6, '#4a2f1a', 10, 2);
+    px(ctx, 14, ty + 6, '#f0c654', 4, 2);
+    // Matching gauntleted hands
+    px(ctx, 7, ty + 6, '#6e4729', 3, 3);
+    px(ctx, 22, ty + 5, '#6e4729', 4, 3);
+    px(ctx, 24, ty + 5, '#f0c8a4', 2, 2); // hand gripping recurve bow!
+
+    // === 4. FOREST HOOD & SHADED FACE ===
+    const hy = 3 + dip;
+    // Layered peaked emerald hood
+    px(ctx, 11, hy, '#2e6638', 10, 2);
+    px(ctx, 12, hy, '#4ea157', 6, 1);
+    px(ctx, 9, hy + 2, '#3a7d46', 14, 8);
+    px(ctx, 10, hy + 2, '#54ab5e', 7, 3);
+    px(ctx, 20, hy + 3, '#26542f', 3, 6);
+    // Face tucked inside hood
+    px(ctx, 11, hy + 4, '#ecc39e', 10, 6);
+    px(ctx, 11, hy + 4, '#cfa27e', 10, 1); // hood shadow
+    px(ctx, 12, hy + 5, '#f7d5b5', 7, 4);
+    // Crisp dark eyes & warm brow
+    px(ctx, 13, hy + 6, '#1f1b18', 2, 2);
+    px(ctx, 18, hy + 6, '#1f1b18', 2, 2);
+    px(ctx, 13, hy + 6, '#ffffff', 1, 1);
+    px(ctx, 18, hy + 6, '#ffffff', 1, 1);
+    // Emerald neck scarf clasp
+    px(ctx, 10, hy + 9, '#2b6136', 12, 2);
+    px(ctx, 15, hy + 9, '#f0c654', 2, 2);
+
+    // === 5. CURVED LAMINATED RECURVE HUNTER'S BOW (RIGHT HAND) ===
+    const by = ty - 1;
+    const bowShift = pose === 'strideL' ? 1 : 0;
+    // Taut bowstring
+    px(ctx, 25 + bowShift, by + 1, '#e6dfd1', 1, 12);
+    // Upper curved bow limb
+    px(ctx, 25 + bowShift, by, '#c99352', 2, 2);
+    px(ctx, 27 + bowShift, by + 1, '#a87139', 2, 3);
+    px(ctx, 28 + bowShift, by + 4, '#8f5b2c', 2, 6);
+    px(ctx, 28 + bowShift, by + 5, '#d6a465', 1, 4); // sunlit highlight
+    // Lower curved bow limb
+    px(ctx, 27 + bowShift, by + 10, '#a87139', 2, 3);
+    px(ctx, 25 + bowShift, by + 12, '#c99352', 2, 2);
+    // Knocked steel-tipped arrow ready!
+    px(ctx, 24 + bowShift, by + 6, '#754e2b', 6, 1);
+    px(ctx, 29 + bowShift, by + 5, '#e8f0fa', 2, 3);
+  });
+
+  return applyPixelOutline(c, '#181f16');
+}
+
+function drawNpc32(role: 'blacksmith' | 'pq' | 'healer' | 'merchant'): HTMLCanvasElement {
+  const c = makeCanvas(32, 32, (ctx) => {
+    // Grounded boots on bottom row 27..30 (outline on row 31)
+    const bootCol = role === 'healer' ? '#574a3e' : '#3d2a1c';
+    px(ctx, 11, 23, '#4a433d', 4, 4);
+    px(ctx, 17, 23, '#4a433d', 4, 4);
+    px(ctx, 10, 27, bootCol, 5, 4);
+    px(ctx, 17, 27, bootCol, 5, 4);
+    px(ctx, 10, 27, '#695240', 3, 1);
+    px(ctx, 17, 27, '#695240', 3, 1);
+
+    if (role === 'blacksmith') {
+      // Crimson wool tunic & heavy soot-dark leather forge apron
+      px(ctx, 8, 14, '#a8382c', 16, 9);
+      px(ctx, 9, 14, '#cc4b3d', 5, 5);
+      px(ctx, 11, 15, '#473a32', 10, 10);
+      px(ctx, 12, 15, '#5e4e43', 6, 7);
+      px(ctx, 12, 17, '#e5b94c', 1, 1); // brass apron rivets
+      px(ctx, 19, 17, '#e5b94c', 1, 1);
+      // Muscular arms & big iron forging hammer
+      px(ctx, 6, 16, '#e0b38d', 3, 6);
+      px(ctx, 23, 16, '#e0b38d', 3, 6);
+      px(ctx, 25, 11, '#78502e', 2, 11);
+      px(ctx, 23, 9, '#7a848f', 7, 4);
+      px(ctx, 24, 9, '#b5c0cc', 5, 1);
+      // Head, thick hair & braided auburn beard
+      px(ctx, 10, 4, '#5e3920', 12, 4);
+      px(ctx, 11, 4, '#825230', 7, 2);
+      px(ctx, 11, 7, '#f0c49e', 10, 6);
+      px(ctx, 13, 9, '#1c1714', 2, 2);
+      px(ctx, 18, 9, '#1c1714', 2, 2);
+      px(ctx, 10, 11, '#6b4023', 12, 5);
+      px(ctx, 12, 12, '#8c5732', 8, 3);
+    } else if (role === 'pq') {
+      // Lyra the Gatekeeper: Cerulean mantle, gold armor trim, tall spear
+      px(ctx, 8, 14, '#296385', 16, 10);
+      px(ctx, 9, 14, '#3d83ab', 10, 6);
+      px(ctx, 9, 14, '#e8bc4f', 14, 2);
+      px(ctx, 14, 16, '#f5d269', 4, 6);
+      // Gleaming halberd / spear
+      px(ctx, 26, 4, '#6e4929', 2, 24);
+      px(ctx, 25, 2, '#dce6f2', 4, 5);
+      px(ctx, 26, 2, '#ffffff', 2, 3);
+      // Flowing rounded auburn hair, golden circlet & face
+      px(ctx, 11, 4, '#8f4024', 10, 2);
+      px(ctx, 9, 6, '#8f4024', 14, 9);
+      px(ctx, 9, 12, '#73311a', 3, 4);
+      px(ctx, 20, 12, '#73311a', 3, 4);
+      px(ctx, 11, 7, '#f5cfb0', 10, 6);
+      px(ctx, 12, 12, '#f5cfb0', 8, 2);
+      px(ctx, 10, 5, '#f5d269', 12, 2);
+      px(ctx, 15, 4, '#6fe6ff', 2, 2);
+      px(ctx, 13, 9, '#1e1b18', 2, 2);
+      px(ctx, 18, 9, '#1e1b18', 2, 2);
+    } else if (role === 'healer') {
+      // Sister Elara: Ivory & emerald vestments, healing tome
+      px(ctx, 8, 14, '#e6dfd3', 16, 12);
+      px(ctx, 10, 14, '#f7f3eb', 10, 10);
+      px(ctx, 14, 15, '#3b9c5c', 4, 10);
+      px(ctx, 12, 17, '#3b9c5c', 8, 2);
+      px(ctx, 15, 17, '#f5d269', 2, 2);
+      // Glowing emerald healing chalice / tome in right hand
+      px(ctx, 23, 17, '#3b9c5c', 5, 5);
+      px(ctx, 24, 18, '#8ff5b0', 3, 2);
+      // Rounded hooded ivory sanctuary veil & gentle face
+      px(ctx, 11, 4, '#ebe4d8', 10, 2);
+      px(ctx, 12, 4, '#ffffff', 6, 2);
+      px(ctx, 9, 6, '#ebe4d8', 14, 8);
+      px(ctx, 11, 7, '#f5d0b5', 10, 6);
+      px(ctx, 13, 9, '#241e1a', 2, 2);
+      px(ctx, 18, 9, '#241e1a', 2, 2);
+      px(ctx, 11, 13, '#58b873', 10, 1);
+    } else {
+      // Bram the Quartermaster: Wide-brimmed traveler's hat, russet vest, golden coin pouch
+      px(ctx, 8, 14, '#6b4b30', 16, 10);
+      px(ctx, 10, 14, '#8a6443', 10, 7);
+      px(ctx, 11, 18, '#3d2817', 10, 2);
+      px(ctx, 14, 18, '#f5cf5e', 4, 2);
+      // Golden coin pouch on hip
+      px(ctx, 22, 18, '#e8bc4f', 5, 5);
+      px(ctx, 23, 19, '#fff099', 2, 2);
+      // Wide-brimmed feathered merchant hat & smiling face
+      px(ctx, 10, 3, '#75512d', 12, 4);
+      px(ctx, 6, 7, '#5c3e20', 20, 2);
+      px(ctx, 7, 7, '#8f653b', 16, 1);
+      px(ctx, 21, 3, '#d9483b', 3, 4); // red hat feather!
+      px(ctx, 11, 9, '#ecc19c', 10, 5);
+      px(ctx, 13, 10, '#1f1b18', 2, 2);
+      px(ctx, 18, 10, '#1f1b18', 2, 2);
+    }
+  });
+
+  return applyPixelOutline(c, '#1c1511');
+}
+
+function buildMonsters32(): Map<string, HTMLCanvasElement> {
+  const m = new Map<string, HTMLCanvasElement>();
+
+  // Training Dummy: Straw-stuffed burlap dummy with red/white bullseye & sturdy timber stand
+  m.set(
+    'dummy',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Timber cross-base
+        px(ctx, 9, 27, '#6b4728', 14, 3);
+        px(ctx, 10, 27, '#8f6239', 10, 1);
+        px(ctx, 14, 10, '#78502e', 4, 18);
+        px(ctx, 15, 10, '#9e6d42', 1, 17);
+        // Crossbar arms with straw wisps
+        px(ctx, 5, 13, '#8a5d34', 22, 3);
+        px(ctx, 6, 13, '#b37d4b', 18, 1);
+        px(ctx, 3, 13, '#e8c45a', 2, 3);
+        px(ctx, 27, 13, '#e8c45a', 2, 3);
+        // Stuffed burlap torso & painted bullseye target
+        px(ctx, 10, 12, '#cfb891', 12, 11);
+        px(ctx, 11, 13, '#e3cfa8', 8, 8);
+        fillPixelEllipse(ctx, 16, 17, 4, 4, '#c9382e');
+        fillPixelEllipse(ctx, 16, 17, 2, 2, '#f5efe6');
+        px(ctx, 15, 16, '#c9382e', 2, 2);
+        // Burlap head sack & straw tuft
+        fillPixelEllipse(ctx, 16, 7, 5, 5, '#cfb891');
+        fillPixelEllipse(ctx, 15, 6, 3, 3, '#e8d6b3');
+        px(ctx, 14, 1, '#e8c45a', 4, 2);
+        px(ctx, 14, 7, '#3d2e22', 1, 1);
+        px(ctx, 18, 7, '#3d2e22', 1, 1);
+      }),
+      '#21160e'
+    )
+  );
+
+  // Emerald Slime: Glossy translucent jelly dome with specular gleam & inner bubbles
+  m.set(
+    'slime',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        fillPixelEllipse(ctx, 16, 22, 12, 8, '#1f6635');
+        fillPixelEllipse(ctx, 16, 20, 12, 9, '#318c48');
+        fillPixelEllipse(ctx, 15, 18, 10, 7, '#4fc463');
+        fillPixelEllipse(ctx, 13, 15, 6, 4, '#7be888');
+        // Glossy wet specular shine
+        px(ctx, 10, 13, '#d9ffe0', 4, 2);
+        px(ctx, 9, 15, '#ffffff', 2, 2);
+        // Cute expressive eyes
+        px(ctx, 12, 19, '#122416', 2, 3);
+        px(ctx, 19, 19, '#122416', 2, 3);
+        px(ctx, 12, 19, '#ffffff', 1, 1);
+        px(ctx, 19, 19, '#ffffff', 1, 1);
+        // Subtle inner bubbles
+        px(ctx, 21, 23, '#8ff29d', 2, 2);
+        px(ctx, 9, 24, '#73d982', 2, 1);
+      }),
+      '#112917'
+    )
+  );
+
+  // Briar Spider: 8 articulated dark legs, mossy-charcoal body, glowing ruby eyes
+  m.set(
+    'spider',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // 8 jointed spider legs
+        const legPairs: Array<[number, number, number]> = [
+          [7, 10, 4],
+          [11, 14, 2],
+          [16, 18, 2],
+          [21, 24, 5]
+        ];
+        for (const [y0, y1, xOut] of legPairs) {
+          px(ctx, xOut, y0, '#2e262b', 6, 2);
+          px(ctx, xOut, y0, '#4f434a', 4, 1);
+          px(ctx, xOut - 1, y0 + 2, '#241e22', 2, 3);
+          px(ctx, 26 - xOut, y0, '#2e262b', 6, 2);
+          px(ctx, 28 - xOut, y0, '#4f434a', 4, 1);
+          px(ctx, 31 - xOut, y0 + 2, '#241e22', 2, 3);
+          void y1;
+        }
+        // Bulbous abdomen & head
+        fillPixelEllipse(ctx, 16, 14, 7, 7, '#332a30');
+        fillPixelEllipse(ctx, 15, 12, 5, 5, '#4d4048');
+        px(ctx, 14, 10, '#6e5e68', 3, 2);
+        fillPixelEllipse(ctx, 16, 21, 5, 4, '#3d3238');
+        // Glowing ruby cluster eyes
+        px(ctx, 13, 21, '#ff4d4d', 2, 2);
+        px(ctx, 17, 21, '#ff4d4d', 2, 2);
+        px(ctx, 15, 20, '#ff8a80', 2, 1);
+      }),
+      '#141013'
+    )
+  );
+
+  // Goblin Scout: Pointed ears, fierce eyes, stitched leather tunic, jagged steel dagger
+  m.set(
+    'goblin',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Legs & ragged boots
+        px(ctx, 11, 23, '#528739', 3, 4);
+        px(ctx, 18, 23, '#528739', 3, 4);
+        px(ctx, 10, 27, '#473120', 4, 3);
+        px(ctx, 18, 27, '#473120', 4, 3);
+        // Patched leather armor & belt
+        px(ctx, 10, 15, '#6e492b', 12, 9);
+        px(ctx, 11, 15, '#8c603b', 7, 5);
+        px(ctx, 10, 20, '#3d2716', 12, 2);
+        px(ctx, 15, 20, '#e5b94c', 2, 2);
+        // Green arms & jagged dagger
+        px(ctx, 7, 16, '#5c9640', 3, 6);
+        px(ctx, 22, 16, '#5c9640', 3, 5);
+        px(ctx, 25, 11, '#cdd6e0', 2, 8);
+        px(ctx, 25, 11, '#ffffff', 1, 6);
+        px(ctx, 24, 18, '#6e492b', 4, 2);
+        // Pointed goblin ears & head
+        px(ctx, 5, 9, '#4c8034', 5, 3);
+        px(ctx, 22, 9, '#4c8034', 5, 3);
+        fillPixelEllipse(ctx, 16, 10, 6, 5, '#5c9640');
+        fillPixelEllipse(ctx, 15, 9, 4, 3, '#78b856');
+        px(ctx, 12, 10, '#ff5947', 2, 2);
+        px(ctx, 18, 10, '#ff5947', 2, 2);
+        px(ctx, 14, 13, '#f0e8d8', 4, 1);
+      }),
+      '#172112'
+    )
+  );
+
+  // Crypt Skeleton: Bleached skull, ribcage, tattered midnight cape, rusted sword
+  m.set(
+    'skeleton',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Tattered cape behind bones
+        px(ctx, 10, 14, '#2d2836', 12, 13);
+        // Bone legs
+        px(ctx, 12, 22, '#e3ddd1', 2, 8);
+        px(ctx, 18, 22, '#e3ddd1', 2, 8);
+        px(ctx, 11, 28, '#bfb7a8', 3, 2);
+        px(ctx, 18, 28, '#bfb7a8', 3, 2);
+        // Spine & ribcage
+        px(ctx, 15, 13, '#e3ddd1', 2, 9);
+        for (const ry of [14, 17, 20]) {
+          px(ctx, 11, ry, '#e8e2d5', 10, 2);
+          px(ctx, 12, ry, '#ffffff', 6, 1);
+        }
+        // Skeletal arms & notched sword
+        px(ctx, 8, 14, '#d9d2c5', 3, 7);
+        px(ctx, 21, 14, '#d9d2c5', 3, 7);
+        px(ctx, 25, 9, '#9aa6b5', 2, 11);
+        px(ctx, 25, 9, '#dde6f0', 1, 9);
+        px(ctx, 23, 19, '#7a5a3a', 6, 2);
+        // Bleached skull
+        fillPixelEllipse(ctx, 16, 8, 6, 5, '#e8e2d5');
+        px(ctx, 13, 4, '#ffffff', 5, 2);
+        px(ctx, 12, 8, '#1e1a18', 3, 2);
+        px(ctx, 17, 8, '#1e1a18', 3, 2);
+        px(ctx, 13, 12, '#cfc8ba', 6, 2);
+      }),
+      '#181617'
+    )
+  );
+
+  // Ember Imp: Curved horns, bat wings, blazing magma chest core
+  m.set(
+    'imp',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Bat wings
+        px(ctx, 3, 11, '#5c1a14', 8, 9);
+        px(ctx, 4, 12, '#8c281f', 6, 5);
+        px(ctx, 21, 11, '#5c1a14', 8, 9);
+        px(ctx, 22, 12, '#8c281f', 6, 5);
+        // Legs & cloven hooves
+        px(ctx, 12, 23, '#b83525', 3, 5);
+        px(ctx, 17, 23, '#b83525', 3, 5);
+        px(ctx, 11, 28, '#2e1612', 4, 2);
+        px(ctx, 17, 28, '#2e1612', 4, 2);
+        // Body & blazing ember core
+        fillPixelEllipse(ctx, 16, 19, 6, 6, '#c73a28');
+        fillPixelEllipse(ctx, 16, 19, 3, 3, '#ff982b');
+        px(ctx, 15, 18, '#ffea70', 2, 2);
+        // Head & curved obsidian horns
+        px(ctx, 9, 3, '#381915', 3, 5);
+        px(ctx, 20, 3, '#381915', 3, 5);
+        fillPixelEllipse(ctx, 16, 10, 6, 5, '#cf3e2b');
+        fillPixelEllipse(ctx, 15, 8, 4, 3, '#eb5b3f');
+        px(ctx, 12, 10, '#ffe45e', 2, 2);
+        px(ctx, 18, 10, '#ffe45e', 2, 2);
+      }),
+      '#1f0c09'
+    )
+  );
+
+  // Iron/Granite Golem: Massive mossy stone blocks & molten amber rune core
+  m.set(
+    'golem',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Heavy stone legs
+        px(ctx, 8, 22, '#57524e', 6, 8);
+        px(ctx, 18, 22, '#57524e', 6, 8);
+        px(ctx, 9, 22, '#756f6a', 3, 6);
+        px(ctx, 19, 22, '#756f6a', 3, 6);
+        // Massive boulder torso & giant fists
+        px(ctx, 6, 10, '#69625d', 20, 13);
+        px(ctx, 7, 10, '#8a827b', 14, 4);
+        px(ctx, 2, 13, '#5c5652', 5, 12);
+        px(ctx, 25, 13, '#5c5652', 5, 12);
+        px(ctx, 3, 13, '#7d7670', 3, 8);
+        px(ctx, 26, 13, '#7d7670', 3, 8);
+        // Glowing amber molten rune core
+        px(ctx, 12, 14, '#e67e22', 8, 5);
+        px(ctx, 14, 15, '#ffd447', 4, 3);
+        // Chiseled stone head & glowing eyes
+        px(ctx, 10, 3, '#736c66', 12, 8);
+        px(ctx, 11, 3, '#968f88', 8, 2);
+        px(ctx, 12, 6, '#ffaa33', 3, 2);
+        px(ctx, 17, 6, '#ffaa33', 3, 2);
+        // Ancient moss shoulder accent
+        px(ctx, 6, 10, '#467d29', 4, 2);
+        px(ctx, 22, 10, '#467d29', 4, 2);
+      }),
+      '#1a1715'
+    )
+  );
+
+  // Boss 1: Crypt Warden — Crowned heavy gilded dread-plate & crimson cape
+  m.set(
+    'boss_warden',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Flowing crimson warcape
+        px(ctx, 6, 12, '#8a1f1c', 20, 17);
+        px(ctx, 7, 13, '#b52e28', 4, 14);
+        // Heavy armored greaves
+        px(ctx, 9, 22, '#3d3942', 5, 8);
+        px(ctx, 18, 22, '#3d3942', 5, 8);
+        px(ctx, 9, 25, '#e5b94c', 5, 2);
+        px(ctx, 18, 25, '#e5b94c', 5, 2);
+        // Broad gilded dread-plate torso & horned pauldrons
+        px(ctx, 8, 12, '#36323b', 16, 11);
+        px(ctx, 10, 13, '#504a57', 10, 6);
+        px(ctx, 13, 14, '#f2ca5c', 6, 6);
+        px(ctx, 14, 15, '#c9382e', 4, 4);
+        px(ctx, 4, 11, '#e5b94c', 5, 5);
+        px(ctx, 23, 11, '#e5b94c', 5, 5);
+        // Massive boss greatsword
+        px(ctx, 27, 2, '#d6dee8', 3, 18);
+        px(ctx, 27, 2, '#ffffff', 1, 16);
+        px(ctx, 25, 19, '#f2ca5c', 6, 2);
+        // Crowned dread-helm & blazing ruby visor
+        px(ctx, 10, 2, '#f5d269', 2, 4);
+        px(ctx, 15, 1, '#f5d269', 2, 5);
+        px(ctx, 20, 2, '#f5d269', 2, 4);
+        px(ctx, 10, 4, '#e5b94c', 12, 2);
+        px(ctx, 9, 6, '#36323b', 14, 7);
+        px(ctx, 11, 8, '#ff4d4d', 3, 2);
+        px(ctx, 18, 8, '#ff4d4d', 3, 2);
+      }),
+      '#141017'
+    )
+  );
+
+  // Boss 2: Abyssal Archlich — Floating crowned lich with glowing frost-arcane aura
+  m.set(
+    'boss_lich',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Floating tattered midnight robes
+        px(ctx, 8, 13, '#1f2e42', 16, 13);
+        px(ctx, 10, 14, '#2d4563', 10, 9);
+        px(ctx, 9, 26, '#2d4563', 3, 3);
+        px(ctx, 15, 26, '#5ec8f2', 2, 4);
+        px(ctx, 20, 26, '#2d4563', 3, 3);
+        // Gilded arcane ribs & frost chest core
+        px(ctx, 12, 15, '#e8bc4f', 8, 6);
+        px(ctx, 14, 16, '#6fe6ff', 4, 4);
+        px(ctx, 15, 17, '#ffffff', 2, 2);
+        // Orbiting frost-cyan crystals
+        px(ctx, 3, 13, '#6fe6ff', 4, 5);
+        px(ctx, 4, 14, '#ffffff', 2, 2);
+        px(ctx, 25, 13, '#6fe6ff', 4, 5);
+        px(ctx, 26, 14, '#ffffff', 2, 2);
+        // Jagged gold lich crown & skull face
+        px(ctx, 9, 2, '#ffd54f', 2, 4);
+        px(ctx, 14, 1, '#ffd54f', 4, 5);
+        px(ctx, 21, 2, '#ffd54f', 2, 4);
+        px(ctx, 9, 4, '#e5b94c', 14, 2);
+        fillPixelEllipse(ctx, 16, 9, 6, 5, '#e8e2d5');
+        px(ctx, 12, 8, '#4dd2ff', 3, 2);
+        px(ctx, 17, 8, '#4dd2ff', 3, 2);
+        px(ctx, 14, 11, '#1a1a1f', 4, 2);
+      }),
+      '#0f1521'
+    )
+  );
+
+  return m;
+}
+
+function buildObjects32(): Map<string, HTMLCanvasElement> {
+  const obj = new Map<string, HTMLCanvasElement>();
+
+  const makeObelisk = (lit: boolean) =>
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Stepped stone pedestal
+        px(ctx, 6, 26, '#474340', 20, 4);
+        px(ctx, 8, 24, '#635e59', 16, 3);
+        // Tapered carved stone monolith
+        px(ctx, 10, 8, '#6e6a66', 12, 17);
+        px(ctx, 11, 5, '#7d7974', 10, 4);
+        px(ctx, 13, 3, '#96918b', 6, 3);
+        px(ctx, 15, 1, lit ? '#8ef0ff' : '#aba59e', 2, 3);
+        // Left sunlight bevel & right shadow
+        px(ctx, 10, 8, '#96918b', 3, 16);
+        px(ctx, 19, 8, '#4a4744', 3, 16);
+        // Carved runes down the center
+        const runeCol = lit ? '#6fe6ff' : '#383431';
+        const runeCore = lit ? '#ffffff' : '#292624';
+        for (const ry of [9, 14, 19]) {
+          px(ctx, 14, ry, runeCol, 4, 3);
+          px(ctx, 15, ry + 1, runeCore, 2, 1);
+        }
+        if (lit) {
+          px(ctx, 8, 24, '#e8bc4f', 16, 2);
+        }
+      }),
+      '#181615'
+    );
+
+  obj.set('obelisk_off', makeObelisk(false));
+  obj.set('obelisk_on', makeObelisk(true));
+  return obj;
 }
 
 export class SpriteAtlas {
+  public readonly tileAtlas: TileAtlas;
+  public readonly sceneryAtlas: SceneryAtlas;
   public readonly tiles = new Map<TileType, HTMLCanvasElement>();
   public readonly classes = new Map<ClassId, HTMLCanvasElement>();
   public readonly classFrames = new Map<ClassId, HTMLCanvasElement[]>();
-  public readonly monsters = new Map<string, HTMLCanvasElement>();
+  public readonly monsters: Map<string, HTMLCanvasElement>;
   public readonly npcs = new Map<string, HTMLCanvasElement>();
-  public readonly objects = new Map<string, HTMLCanvasElement>();
+  public readonly objects: Map<string, HTMLCanvasElement>;
 
   constructor() {
-    this.buildTiles();
-    this.buildClasses();
-    this.buildMonsters();
-    this.buildNpcs();
-    this.buildObjects();
-  }
+    this.tileAtlas = buildTileAtlas();
+    this.sceneryAtlas = buildSceneryAtlas();
+    for (const [tileType, variants] of this.tileAtlas.variants.entries()) {
+      this.tiles.set(tileType, variants[0]);
+    }
 
-  private buildTiles(): void {
-    this.tiles.set(
-      'grass',
-      makeTile((ctx) => {
-        ctx.fillStyle = '#365836';
-        ctx.fillRect(0, 0, 16, 16);
-        ctx.fillStyle = '#3f683e';
-        ctx.fillRect(2, 3, 2, 1);
-        ctx.fillRect(10, 6, 2, 1);
-        ctx.fillRect(5, 12, 2, 1);
-        ctx.fillStyle = '#2d4b2d';
-        ctx.fillRect(12, 12, 2, 2);
-        ctx.fillRect(1, 9, 1, 2);
-        ctx.fillStyle = '#5c8c4d';
-        ctx.fillRect(7, 2, 1, 1);
-        ctx.fillRect(13, 4, 1, 1);
-      })
-    );
-
-    this.tiles.set(
-      'path',
-      makeTile((ctx) => {
-        ctx.fillStyle = '#6f5a40';
-        ctx.fillRect(0, 0, 16, 16);
-        ctx.fillStyle = '#7e684b';
-        ctx.fillRect(2, 2, 3, 2);
-        ctx.fillRect(10, 8, 3, 2);
-        ctx.fillStyle = '#5c4932';
-        ctx.fillRect(6, 6, 2, 1);
-        ctx.fillRect(12, 13, 2, 1);
-        ctx.fillRect(3, 12, 1, 1);
-      })
-    );
-
-    this.tiles.set(
-      'stone',
-      makeTile((ctx) => {
-        ctx.fillStyle = '#4e4842';
-        ctx.fillRect(0, 0, 16, 16);
-        ctx.fillStyle = '#3a3530';
-        ctx.fillRect(0, 7, 16, 1);
-        ctx.fillRect(0, 15, 16, 1);
-        ctx.fillRect(7, 0, 1, 8);
-        ctx.fillRect(13, 8, 1, 8);
-        ctx.fillStyle = '#5d564f';
-        ctx.fillRect(1, 1, 5, 1);
-        ctx.fillRect(9, 1, 5, 1);
-        ctx.fillRect(2, 9, 9, 1);
-      })
-    );
-
-    this.tiles.set(
-      'water',
-      makeTile((ctx) => {
-        ctx.fillStyle = '#244f72';
-        ctx.fillRect(0, 0, 16, 16);
-        ctx.fillStyle = '#2f6591';
-        ctx.fillRect(2, 3, 5, 1);
-        ctx.fillRect(8, 9, 5, 1);
-        ctx.fillStyle = '#5394c4';
-        ctx.fillRect(4, 3, 2, 1);
-        ctx.fillRect(10, 13, 3, 1);
-      })
-    );
-
-    this.tiles.set(
-      'bridge',
-      makeTile((ctx) => {
-        ctx.fillStyle = '#6b4728';
-        ctx.fillRect(0, 0, 16, 16);
-        ctx.fillStyle = '#4c311a';
-        for (let x = 0; x < 16; x += 4) {
-          ctx.fillRect(x, 0, 1, 16);
-        }
-        ctx.fillStyle = '#855a35';
-        ctx.fillRect(0, 1, 16, 2);
-        ctx.fillRect(0, 13, 16, 2);
-      })
-    );
-
-    this.tiles.set(
-      'tree',
-      makeTile((ctx) => {
-        ctx.fillStyle = '#2e4c2e';
-        ctx.fillRect(0, 0, 16, 16);
-        ctx.fillStyle = '#523722';
-        ctx.fillRect(6, 11, 4, 5);
-        ctx.fillStyle = '#1f4222';
-        ctx.fillRect(2, 5, 12, 7);
-        ctx.fillStyle = '#2c5c2f';
-        ctx.fillRect(3, 2, 10, 7);
-        ctx.fillStyle = '#447a3f';
-        ctx.fillRect(5, 2, 6, 4);
-      })
-    );
-
-    this.tiles.set(
-      'wall',
-      makeTile((ctx) => {
-        ctx.fillStyle = '#2b2623';
-        ctx.fillRect(0, 0, 16, 16);
-        ctx.fillStyle = '#3f3833';
-        ctx.fillRect(1, 1, 6, 6);
-        ctx.fillRect(9, 1, 6, 6);
-        ctx.fillRect(0, 9, 3, 6);
-        ctx.fillRect(5, 9, 7, 6);
-        ctx.fillRect(14, 9, 2, 6);
-        ctx.fillStyle = '#524942';
-        ctx.fillRect(1, 1, 6, 1);
-        ctx.fillRect(9, 1, 6, 1);
-        ctx.fillRect(5, 9, 7, 1);
-      })
-    );
-
-    this.tiles.set(
-      'floor_crypt',
-      makeTile((ctx) => {
-        ctx.fillStyle = '#2a2726';
-        ctx.fillRect(0, 0, 16, 16);
-        ctx.fillStyle = '#35312f';
-        ctx.fillRect(1, 1, 6, 6);
-        ctx.fillRect(9, 9, 6, 6);
-        ctx.fillStyle = '#211e1d';
-        ctx.fillRect(0, 8, 16, 1);
-        ctx.fillRect(8, 0, 1, 16);
-      })
-    );
-
-    this.tiles.set(
-      'floor_sanctum',
-      makeTile((ctx) => {
-        ctx.fillStyle = '#222830';
-        ctx.fillRect(0, 0, 16, 16);
-        ctx.fillStyle = '#2c3540';
-        ctx.fillRect(1, 1, 14, 14);
-        ctx.fillStyle = '#3c4c5c';
-        ctx.fillRect(6, 6, 4, 4);
-        ctx.fillStyle = '#4fa3d1';
-        ctx.fillRect(7, 7, 2, 2);
-      })
-    );
-
-    this.tiles.set(
-      'lava_crack',
-      makeTile((ctx) => {
-        ctx.fillStyle = '#2a2422';
-        ctx.fillRect(0, 0, 16, 16);
-        ctx.fillStyle = '#b53f20';
-        ctx.fillRect(4, 3, 2, 6);
-        ctx.fillRect(6, 8, 5, 2);
-        ctx.fillRect(10, 10, 2, 4);
-        ctx.fillStyle = '#f2a138';
-        ctx.fillRect(5, 5, 1, 3);
-        ctx.fillRect(7, 8, 3, 1);
-      })
-    );
-
-    this.tiles.set(
-      'fountain',
-      makeTile((ctx) => {
-        ctx.fillStyle = '#4e4842';
-        ctx.fillRect(0, 0, 16, 16);
-        ctx.fillStyle = '#78716a';
-        ctx.fillRect(1, 1, 14, 14);
-        ctx.fillStyle = '#3885b8';
-        ctx.fillRect(3, 3, 10, 10);
-        ctx.fillStyle = '#8ad8ff';
-        ctx.fillRect(6, 5, 4, 5);
-        ctx.fillStyle = '#e0f7ff';
-        ctx.fillRect(7, 4, 2, 3);
-      })
-    );
-  }
-
-  private buildClasses(): void {
-    // Knight (20x20): Plumed helm, matching steel armored arms under gold pauldrons,
-    // upright gleaming longsword, and gold-rimmed crimson kite shield — boots anchored flush on bottom row 19!
-    const knightPalette: Palette = {
-      G: '#e5b94c',
-      g: '#c99935',
-      S: '#dce2ec',
-      s: '#c6cedb',
-      E: '#9aa7ba',
-      W: '#f5f9ff',
-      K: '#1f2329',
-      B: '#4e6586',
-      b: '#445976',
-      R: '#b5342e',
-      r: '#912621',
-      D: '#402f21',
-      d: '#36271c'
-    };
-    const knightIdle = bakeSprite(
-      [
-        '....................',
-        '.................W..',
-        '.......GGGGGG....WE.',
-        '......GSSSSSSG...WE.',
-        '.....SSSSSSSSSS..WE.',
-        '.....SSSKSSKSSS..WE.',
-        '.....SSSssssSSS..WE.',
-        '......SSssssSS...WE.',
-        '....GGBBBBBBBBGG.WE.',
-        '....SSBBBBBBBBSS.WE.',
-        'GGGGGSBBGGGGBBSSGGGG',
-        'GRRRGSBBBBBBBBSSSDD.',
-        'GRGRGSBBBBBBBB...gG.',
-        'GrrrG.bbbbbbbb......',
-        '.GrG..BBBBBBBB......',
-        '..G....SS..SS.......',
-        '.......SS..SS.......',
-        '.......SS..SS.......',
-        '......DDD..DDD......',
-        '......DDD..DDD......'
-      ],
-      knightPalette
-    );
-    const knightStrideL = bakeSprite(
-      [
-        '....................',
-        '....................',
-        '.................W..',
-        '.......GGGGGG....WE.',
-        '......GSSSSSSG...WE.',
-        '.....SSSSSSSSSS..WE.',
-        '.....SSSKSSKSSS..WE.',
-        '.....SSSssssSSS..WE.',
-        '......SSssssSS...WE.',
-        '....GGBBBBBBBBGG.WE.',
-        '....SSBBBBBBBBSS.WE.',
-        '....SSBBGGGGBBSSGGGG',
-        'GGGGGSBBBBBBBBSSSDD.',
-        'GRRRGSBBBBBBBB...gG.',
-        'GRGRG.bbbbbbbb......',
-        'GrrrG.BBBBBBBB......',
-        '.GrG..SS...ss.......',
-        '..G...SS...ddd......',
-        '.....DDD...ddd......',
-        '.....DDD............'
-      ],
-      knightPalette
-    );
-    const knightPass = bakeSprite(
-      [
-        '....................',
-        '.................W..',
-        '.......GGGGGG....WE.',
-        '......GSSSSSSG...WE.',
-        '.....SSSSSSSSSS..WE.',
-        '.....SSSKSSKSSS..WE.',
-        '.....SSSssssSSS..WE.',
-        '......SSssssSS...WE.',
-        '....GGBBBBBBBBGG.WE.',
-        '....SSBBBBBBBBSS.WE.',
-        'GGGGGSBBGGGGBBSSGGGG',
-        'GRRRGSBBBBBBBBSSSDD.',
-        'GRGRGSBBBBBBBB...gG.',
-        'GrrrG.bbbbbbbb......',
-        '.GrG..BBBBBBBB......',
-        '..G.....SSss........',
-        '........SSss........',
-        '........SSss........',
-        '.......DDDddd.......',
-        '.......DDDddd.......'
-      ],
-      knightPalette
-    );
-    const knightStrideR = bakeSprite(
-      [
-        '....................',
-        '....................',
-        '....................',
-        '.......GGGGGG....W..',
-        '......GSSSSSSG...WE.',
-        '.....SSSSSSSSSS..WE.',
-        '.....SSSKSSKSSS..WE.',
-        '.....SSSssssSSS..WE.',
-        '......SSssssSS...WE.',
-        '....GGBBBBBBBBGG.WE.',
-        '....SSBBBBBBBBSS.WE.',
-        'GGGGGSBBGGGGBBSS.WE.',
-        'GRRRGSBBBBBBBBSSGGGG',
-        'GRGRGSBBBBBBBBSSSDD.',
-        'GrrrG.bbbbbbbb...gG.',
-        '.GrG..BBBBBBBB......',
-        '..G....ss...SS......',
-        '......ddd...SS......',
-        '......ddd...DDD.....',
-        '............DDD.....'
-      ],
-      knightPalette
-    );
+    // Build all 3 high-detail 32x32 playable classes
+    const knightIdle = drawKnight32('idle');
+    const knightStrideL = drawKnight32('strideL');
+    const knightPass = drawKnight32('pass');
+    const knightStrideR = drawKnight32('strideR');
     this.classes.set('knight', knightIdle);
     this.classFrames.set('knight', [knightStrideL, knightPass, knightStrideR, knightPass]);
 
-    // Wizard: Starlight pointed hat, flowing sapphire robes, crystal staff (levitates above ground!)
-    const wizardPalette: Palette = {
-      B: '#2f659c',
-      G: '#e8c15e',
-      F: '#f0cdb0',
-      K: '#1e1b18',
-      C: '#7de4ff',
-      W: '#8c6239',
-      L: '#569ad6'
-    };
-    const wizardIdle = bakeSprite(
-      [
-        '.......BB.......',
-        '......BBBB......',
-        '.....BBGBBB.....',
-        '...BBBBBBBBBB...',
-        '.....FFFFFF.....',
-        '.....FKFFKF.....',
-        '.....BBBBBB..C..',
-        '....BBBBBBBB.W..',
-        '....BBGGBBBB.W..',
-        '....BBBBBBBB.W..',
-        '....BBBBBBBB.W..',
-        '....BBGGBBBB.W..',
-        '....LBBBBBBL.W..',
-        '.....LL..LL.....',
-        '................',
-        '................'
-      ],
-      wizardPalette
-    );
-    this.classes.set('wizard', wizardIdle);
-    this.classFrames.set('wizard', [
-      bakeSprite(
-        [
-          '.......BB.......',
-          '......BBBB......',
-          '.....BBGBBB.....',
-          '...BBBBBBBBBB...',
-          '.....FFFFFF.....',
-          '.....FKFFKF.....',
-          '.....BBBBBB..C..',
-          '....BBBBBBBB.W..',
-          '....BBGGBBBB.W..',
-          '....BBBBBBBB.W..',
-          '....BBBBBBBB.W..',
-          '....BBGGBBBB.W..',
-          '...LBBBBBBBL.W..',
-          '....LL.LL.......',
-          '................',
-          '................'
-        ],
-        wizardPalette
-      ),
-      bakeSprite(
-        [
-          '.......BB.......',
-          '......BBBB......',
-          '.....BBGBBB.....',
-          '...BBBBBBBBBB...',
-          '.....FFFFFF.....',
-          '.....FKFFKF.....',
-          '.....BBBBBB..C..',
-          '....BBBBBBBB.W..',
-          '....BBGGBBBB.W..',
-          '....BBBBBBBB.W..',
-          '....BBBBBBBB.W..',
-          '....BBGGBBBB.W..',
-          '....LBBBBBBBLW..',
-          '.......LL.LL....',
-          '................',
-          '................'
-        ],
-        wizardPalette
-      )
-    ]);
+    const wizardF0 = drawWizard32(0);
+    const wizardF1 = drawWizard32(1);
+    this.classes.set('wizard', wizardF0);
+    this.classFrames.set('wizard', [wizardF0, wizardF1]);
 
-    // Ranger: Forest hood, emerald cloak, recurve bow — boots anchored flush on bottom row 15!
-    const rangerPalette: Palette = {
-      G: '#3f7d4c',
-      g: '#376f43',
-      F: '#ecc7a5',
-      K: '#1f1c19',
-      B: '#705033',
-      b: '#63462c',
-      Y: '#d9a441',
-      W: '#c29359',
-      L: '#544637',
-      l: '#4b3e30',
-      D: '#3b2c1e',
-      d: '#322519'
-    };
-    const rangerIdle = bakeSprite(
-      [
-        '................',
-        '.....GGGGGG.....',
-        '....GGGGGGGG....',
-        '....GGFFFFGG....',
-        '....GFKFFKFG....',
-        '.....gFFFFg.....',
-        '....GGGGGGGG.W..',
-        '...GGBBBBBBGG.W.',
-        '...GGBBYYBBGG.W.',
-        '...GGBBBBBBGG.W.',
-        '....gbbbbbbg.W..',
-        '.....BBBBBB.....',
-        '.....LL..LL.....',
-        '.....LL..LL.....',
-        '....DDD..DDD....',
-        '....DDD..DDD....'
-      ],
-      rangerPalette
-    );
-    const rangerStrideL = bakeSprite(
-      [
-        '................',
-        '................',
-        '.....GGGGGG.....',
-        '....GGGGGGGG....',
-        '....GGFFFFGG....',
-        '....GFKFFKFG....',
-        '.....gFFFFg.....',
-        '....GGGGGGGG..W.',
-        '..GG.BBBBBBGG.W.',
-        '..GG.BBYYBBGG.W.',
-        '...g.bbbbbbg..W.',
-        '.....BBBBBB.....',
-        '....LL...ll.....',
-        '....LL...ll.....',
-        '...DDD...dd.....',
-        '...DDD..........'
-      ],
-      rangerPalette
-    );
-    const rangerPass = bakeSprite(
-      [
-        '................',
-        '.....GGGGGG.....',
-        '....GGGGGGGG....',
-        '....GGFFFFGG....',
-        '....GFKFFKFG....',
-        '.....gFFFFg.....',
-        '....GGGGGGGG.W..',
-        '...GGBBBBBBGG.W.',
-        '...GGBBYYBBGG.W.',
-        '...GGBBBBBBGG.W.',
-        '....gbbbbbbg.W..',
-        '.....BBBBBB.....',
-        '......LLll......',
-        '......LLll......',
-        '.....DDDdd......',
-        '.....DDDdd......'
-      ],
-      rangerPalette
-    );
-    const rangerStrideR = bakeSprite(
-      [
-        '................',
-        '................',
-        '.....GGGGGG.....',
-        '....GGGGGGGG....',
-        '....GGFFFFGG....',
-        '....GFKFFKFG....',
-        '.....gFFFFg.....',
-        '....GGGGGGGGW...',
-        '...GGBBBBBBGGW..',
-        '...GGBBYYBBGGW..',
-        '....gbbbbbbgW...',
-        '.....BBBBBB.....',
-        '.....ll...LL....',
-        '.....ll...LL....',
-        '.....dd...DDD...',
-        '..........DDD...'
-      ],
-      rangerPalette
-    );
+    const rangerIdle = drawRanger32('idle');
+    const rangerStrideL = drawRanger32('strideL');
+    const rangerPass = drawRanger32('pass');
+    const rangerStrideR = drawRanger32('strideR');
     this.classes.set('ranger', rangerIdle);
     this.classFrames.set('ranger', [rangerStrideL, rangerPass, rangerStrideR, rangerPass]);
-  }
 
-  private buildMonsters(): void {
-    this.monsters.set(
-      'dummy',
-      bakeSprite(
-        [
-          '......WWWW......',
-          '.....WBBBBW.....',
-          '.....WBRRBW.....',
-          '.....WBBBBW.....',
-          '......WWWW......',
-          '..WWWWWWWWWWWW..',
-          '.....WWTTWW.....',
-          '.....WTRRTW.....',
-          '.....WWTTWW.....',
-          '......WWWW......',
-          '......WWWW......',
-          '......WWWW......',
-          '....SSSSSSSS....',
-          '....SSSSSSSS....',
-          '................',
-          '................'
-        ],
-        {
-          W: '#9c7548',
-          B: '#d9c5a0',
-          R: '#c9443e',
-          T: '#785532',
-          S: '#615b54'
-        }
-      )
-    );
+    // Build 32x32 NPCs, Monsters, Bosses & Obelisks
+    this.npcs.set('npc_blacksmith', drawNpc32('blacksmith'));
+    this.npcs.set('npc_pq', drawNpc32('pq'));
+    this.npcs.set('npc_healer', drawNpc32('healer'));
+    this.npcs.set('npc_merchant', drawNpc32('merchant'));
 
-    this.monsters.set(
-      'slime',
-      bakeSprite(
-        [
-          '................',
-          '................',
-          '................',
-          '......GGGG......',
-          '....GGLLLLGG....',
-          '...GLLHLLLLGG...',
-          '..GLLHLLLLLLGG..',
-          '..GLLKLLLLKLLG..',
-          '..GLLKLLLLKLLG..',
-          '..GLLLLLLLLLLG..',
-          '..GGLLLLLLLLGG..',
-          '...GGGGGGGGGG...',
-          '....DDDDDDDD....',
-          '................',
-          '................',
-          '................'
-        ],
-        {
-          G: '#2e7d47',
-          L: '#56c26e',
-          H: '#b6f5c2',
-          K: '#142619',
-          D: '#1d4f2c'
-        }
-      )
-    );
-
-    this.monsters.set(
-      'spider',
-      bakeSprite(
-        [
-          '................',
-          '..D..........D..',
-          '...D..BBBB..D...',
-          '....DBBBBBBD....',
-          '..D.BBBBBBBB.D..',
-          '...DBBRBBRBBD...',
-          '....BBBBBBBB....',
-          '..D..BBBBBB..D..',
-          '.D..DBBBBBBD..D.',
-          '....D.BBBB.D....',
-          '...D........D...',
-          '................',
-          '................',
-          '................',
-          '................',
-          '................'
-        ],
-        {
-          B: '#382f35',
-          D: '#1e191c',
-          R: '#ef5350'
-        }
-      )
-    );
-
-    this.monsters.set(
-      'goblin',
-      bakeSprite(
-        [
-          '................',
-          '..G..GGGG..G....',
-          '...GGGGGGGG.....',
-          '....GKGKKGG.....',
-          '....GGGGGGG.....',
-          '.....BGGGB......',
-          '....BBBBBBB.S...',
-          '...GBBBBBBBGS...',
-          '...GBBYYYBBG....',
-          '....BBBBBBB.....',
-          '.....BB.BB......',
-          '.....GG.GG......',
-          '....DD...DD.....',
-          '................',
-          '................',
-          '................'
-        ],
-        {
-          G: '#639e48',
-          K: '#e04f43',
-          B: '#6b472b',
-          Y: '#d9a94e',
-          S: '#bfc8d1',
-          D: '#38271b'
-        }
-      )
-    );
-
-    this.monsters.set(
-      'skeleton',
-      bakeSprite(
-        [
-          '.....WWWWWW.....',
-          '....WWWWWWWW....',
-          '....WKWWWWKW....',
-          '....WWWWWWWW....',
-          '.....WWKKWW.....',
-          '......WWWW......',
-          '...WWWWWWWWWW.S.',
-          '...W..WKKW..W.S.',
-          '......WWWW....S.',
-          '......WKKW......',
-          '......WWWW......',
-          '.....WW..WW.....',
-          '.....WW..WW.....',
-          '....DDD..DDD....',
-          '................',
-          '................'
-        ],
-        {
-          W: '#e3ddd1',
-          K: '#262220',
-          S: '#9ea8b3',
-          D: '#70685e'
-        }
-      )
-    );
-
-    this.monsters.set(
-      'imp',
-      bakeSprite(
-        [
-          '...K........K...',
-          '...RK..YY..KR...',
-          '....RRRRRRRR....',
-          '....RYRRRRRY....',
-          '.....RRRRRR.....',
-          '..K.RRRRRRRR.K..',
-          '.KK.RROOOORR.KK.',
-          '.K..RRRRRRRR..K.',
-          '.....RRRRRR.....',
-          '.....RR..RR.....',
-          '....KK....KK....',
-          '................',
-          '................',
-          '................',
-          '................',
-          '................'
-        ],
-        {
-          R: '#c9402e',
-          O: '#f28b30',
-          Y: '#ffe066',
-          K: '#3d1914'
-        }
-      )
-    );
-
-    this.monsters.set(
-      'golem',
-      bakeSprite(
-        [
-          '....SSSSSSSS....',
-          '...SSSSSSSSSS...',
-          '...SSOOSSOOSS...',
-          '...SSSSSSSSSS...',
-          '..SSDDDDDDDDSS..',
-          '.SSDDDOOOODDDSS.',
-          '.SSDDDOOOODDDSS.',
-          '.SSDDDDDDDDDDSS.',
-          '..SSSSSSSSSSSS..',
-          '...SSSS..SSSS...',
-          '...SSSS..SSSS...',
-          '..DDDDD..DDDDD..',
-          '..DDDDD..DDDDD..',
-          '................',
-          '................',
-          '................'
-        ],
-        {
-          S: '#69625d',
-          D: '#45403c',
-          O: '#f59836'
-        }
-      )
-    );
-
-    // Boss 1: Lutik's Crypt Warden (larger crown & heavy armor silhouette)
-    this.monsters.set(
-      'boss_warden',
-      bakeSprite(
-        [
-          '....G..GG..G....',
-          '....GGGGGGGG....',
-          '...DDDDDDDDDD...',
-          '...DDRRddRRDD...',
-          '...DDDDDDDDDD...',
-          '..GGDDDDDDDDGG..',
-          '.GGDDGGGGGGDDGG.',
-          '.GDDDDGGGGDDDDG.',
-          '.GDDDDDDDDDDDDG.',
-          '..DDDDGGGGDDDD..',
-          '...DDDDDDDDDD...',
-          '...DDDD..DDDD...',
-          '...GGGG..GGGG...',
-          '..DDDDD..DDDDD..',
-          '................',
-          '................'
-        ],
-        {
-          G: '#e5b94c',
-          D: '#38343a',
-          d: '#575059',
-          R: '#ff5252'
-        }
-      )
-    );
-
-    // Boss 2: Abyssal Archlich
-    this.monsters.set(
-      'boss_lich',
-      bakeSprite(
-        [
-          '...G..GGGG..G...',
-          '....GGGGGGGG....',
-          '...WWWWWWWWWW...',
-          '...WWCCWWCCWW...',
-          '....WWKKKKWW....',
-          '..CCBBBBBBBBCC..',
-          '.CCBBGGGGGGGBCC.',
-          '.CBBBGGCCGGGBBC.',
-          '..BBBBBBBBBBBB..',
-          '...BBBBBBBBBB...',
-          '...BB..BB..BB...',
-          '....C..BB..C....',
-          '.......CC.......',
-          '................',
-          '................',
-          '................'
-        ],
-        {
-          G: '#ffd54f',
-          W: '#e8e2d5',
-          C: '#5ec8f2',
-          K: '#1a1a1f',
-          B: '#26384d'
-        }
-      )
-    );
-  }
-
-  private buildNpcs(): void {
-    this.npcs.set(
-      'npc_blacksmith',
-      bakeSprite(
-        [
-          '.....BBBBBB.....',
-          '....BFFFFFFB....',
-          '....BFKFFKFB....',
-          '....BBBBBBBB....',
-          '....RRRRRRRR....',
-          '...RDDDDDDDDR...',
-          '...RDDDDDDDDR...',
-          '...RDDDDDDDDR...',
-          '....DDDDDDDD....',
-          '.....DD..DD.....',
-          '....AAA..AAA....',
-          '...AAAAAAAAAA...',
-          '....AAAAAAAA....',
-          '................',
-          '................',
-          '................'
-        ],
-        {
-          B: '#593b25',
-          F: '#edc7a6',
-          K: '#1e1916',
-          R: '#9c3e2e',
-          D: '#3d332c',
-          A: '#6c757d'
-        }
-      )
-    );
-
-    this.npcs.set(
-      'npc_pq',
-      bakeSprite(
-        [
-          '.....GGGGGG.....',
-          '....GCCCCCCGG...',
-          '....CFFFFFFC....',
-          '....CFKFFKFC....',
-          '.....FFFFFF.....',
-          '....CCCCCCCC....',
-          '...CCGGGGGGCC...',
-          '...CCCCCCCCCC...',
-          '...CCCCCCCCCC...',
-          '....CCCCCCCC....',
-          '.....CC..CC.....',
-          '.....GG..GG.....',
-          '................',
-          '................',
-          '................',
-          '................'
-        ],
-        {
-          G: '#e5b94c',
-          C: '#336b87',
-          F: '#f0cdb0',
-          K: '#1f1c19'
-        }
-      )
-    );
-
-    this.npcs.set(
-      'npc_healer',
-      bakeSprite(
-        [
-          '.....WWWWWW.....',
-          '....WWWWWWWW....',
-          '....WFFFFFFW....',
-          '....WFKFFKFW....',
-          '.....FFFFFF.....',
-          '....WWWWWWWW....',
-          '...WWWGGGGWWW...',
-          '...WWWWGGWWWW...',
-          '...WWWWWWWWWW...',
-          '....WWWWWWWW....',
-          '.....WW..WW.....',
-          '.....GG..GG.....',
-          '................',
-          '................',
-          '................',
-          '................'
-        ],
-        {
-          W: '#ebe6dc',
-          F: '#f2cfb5',
-          K: '#1e1b18',
-          G: '#58b873'
-        }
-      )
-    );
-
-    this.npcs.set(
-      'npc_merchant',
-      bakeSprite(
-        [
-          '....GGGGGGGG....',
-          '...GGGGGGGGGG...',
-          '....FFFFFFFF....',
-          '....FKFFFFKF....',
-          '.....FFFFFF.....',
-          '....BBBBBBBB....',
-          '...BBBYYYYBBB...',
-          '...BBBBBBBBBB...',
-          '...BBBBBBBBBB...',
-          '....BBBBBBBB....',
-          '.....DD..DD.....',
-          '....DDD..DDD....',
-          '................',
-          '................',
-          '................',
-          '................'
-        ],
-        {
-          G: '#7d5a34',
-          F: '#e8c19e',
-          K: '#1f1b18',
-          B: '#5d4631',
-          Y: '#e5b94c',
-          D: '#30241a'
-        }
-      )
-    );
-  }
-
-  private buildObjects(): void {
-    this.objects.set(
-      'obelisk_off',
-      bakeSprite(
-        [
-          '.......SS.......',
-          '......SSSS......',
-          '.....SSSSSS.....',
-          '.....SSDDSS.....',
-          '.....SSDDSS.....',
-          '.....SSSSSS.....',
-          '.....SSDDSS.....',
-          '.....SSDDSS.....',
-          '.....SSSSSS.....',
-          '....SSSSSSSS....',
-          '...SSSSSSSSSS...',
-          '...DDDDDDDDDD...',
-          '................',
-          '................',
-          '................',
-          '................'
-        ],
-        { S: '#686461', D: '#3d3a38' }
-      )
-    );
-
-    this.objects.set(
-      'obelisk_on',
-      bakeSprite(
-        [
-          '.......CC.......',
-          '......CCCC......',
-          '.....CSSSSC.....',
-          '.....CSCCSC.....',
-          '.....CSCCSC.....',
-          '.....CSSSSC.....',
-          '.....CSCCSC.....',
-          '.....CSCCSC.....',
-          '.....CSSSSC.....',
-          '....SSSSSSSS....',
-          '...SSSSSSSSSS...',
-          '...GGGGGGGGGG...',
-          '................',
-          '................',
-          '................',
-          '................'
-        ],
-        { S: '#62778a', C: '#6fe6ff', G: '#e5b94c' }
-      )
-    );
+    this.monsters = buildMonsters32();
+    this.objects = buildObjects32();
   }
 }
