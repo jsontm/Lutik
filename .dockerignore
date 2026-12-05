@@ -1,0 +1,10 @@
+node_modules
+.git
+.github
+dist
+packages/*/dist
+packages/server/data
+packages/client/ios
+*.log
+.DS_Store
+infra
