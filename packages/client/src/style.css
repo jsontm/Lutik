@@ -722,9 +722,148 @@ button {
 
 .action-row {
   display: flex;
+  flex-direction: column;
   align-items: flex-end;
-  justify-content: space-between;
   gap: 8px;
+}
+
+.auto-attack-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.auto-attack-row > button {
+  pointer-events: auto;
+}
+
+.auto-attack-btn {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 2px solid rgba(201, 157, 75, 0.55);
+  background: radial-gradient(circle at 35% 30%, #382c21 0%, #1d1611 72%, #130f0c 100%);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 232, 175, 0.22);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 4px;
+  cursor: pointer;
+  color: var(--ink-ivory);
+  transition: transform 0.08s ease, border-color 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+  opacity: 0.76;
+}
+
+.auto-attack-btn:active {
+  transform: scale(0.93);
+}
+
+.auto-attack-btn.has-target {
+  opacity: 1;
+  border-color: #f5c95c;
+  background: radial-gradient(circle at 35% 28%, #543d1f 0%, #2a1d11 72%, #1a120b 100%);
+  box-shadow:
+    0 6px 22px rgba(0, 0, 0, 0.6),
+    0 0 14px rgba(245, 201, 92, 0.34),
+    inset 0 1px 0 rgba(255, 240, 195, 0.4);
+}
+
+.auto-attack-btn.is-attacking {
+  opacity: 1;
+  border-color: #ff7e5f;
+  background: radial-gradient(circle at 35% 28%, #6e2d20 0%, #361712 72%, #1f0e0b 100%);
+  box-shadow:
+    0 6px 22px rgba(0, 0, 0, 0.65),
+    0 0 16px rgba(255, 114, 76, 0.48),
+    inset 0 1px 0 rgba(255, 215, 195, 0.45);
+}
+
+.auto-attack-btn.no-target-pulse {
+  animation: autoAtkNudge 0.24s ease;
+}
+
+@keyframes autoAtkNudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  30% {
+    transform: translateX(-3px);
+  }
+  70% {
+    transform: translateX(3px);
+  }
+}
+
+.auto-attack-key {
+  position: absolute;
+  top: 5px;
+  font-family: var(--font-mono);
+  font-size: 0.5rem;
+  letter-spacing: 0.04em;
+  color: rgba(240, 232, 218, 0.55);
+}
+
+.auto-attack-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 4px;
+  color: var(--gold-bright);
+}
+
+.auto-attack-btn.is-attacking .auto-attack-icon {
+  color: #ffd5a8;
+}
+
+.auto-attack-label {
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  color: var(--ink-ivory);
+}
+
+@media (max-width: 520px) {
+  .auto-attack-btn {
+    width: 58px;
+    height: 58px;
+  }
+
+  .auto-attack-key {
+    display: none;
+  }
+
+  .auto-attack-icon {
+    margin-top: 0;
+  }
+}
+
+@media (max-height: 500px) {
+  .auto-attack-btn {
+    width: 48px;
+    height: 48px;
+  }
+
+  .auto-attack-key {
+    display: none;
+  }
+
+  .auto-attack-icon {
+    width: 20px;
+    height: 20px;
+    margin-top: 0;
+  }
 }
 
 /* Dynamic Floating Analog Stick (Brawl Stars style) */

@@ -146,6 +146,8 @@ const menuDock = document.getElementById('menu-dock')!;
 const btnHpPot = document.getElementById('btn-hp-pot') as HTMLButtonElement;
 const btnMpPot = document.getElementById('btn-mp-pot') as HTMLButtonElement;
 const btnLootNearby = document.getElementById('btn-loot-nearby') as HTMLButtonElement;
+const btnAutoAttack = document.getElementById('btn-auto-attack') as HTMLButtonElement;
+const autoAttackIcon = document.getElementById('auto-attack-icon')!;
 const hpPotCount = document.getElementById('hp-pot-count')!;
 const mpPotCount = document.getElementById('mp-pot-count')!;
 
@@ -896,6 +898,11 @@ window.addEventListener('keydown', (ev) => {
     }
     return;
   }
+  if (key === ' ') {
+    ev.preventDefault();
+    triggerAutoAttack();
+    return;
+  }
   if (key === '1' || key === '2' || key === '3') {
     const spId = selfPlayer.equippedSpells[Number(key) - 1];
     if (spId) triggerSpell(spId);
@@ -1001,6 +1008,28 @@ onInstantTap(btnLootNearby, () => {
   hapticTap(false);
   network.send({ type: 'pickup_loot' });
 });
+
+onInstantTap(btnAutoAttack, () => {
+  triggerAutoAttack();
+});
+
+renderer.onFacingCandidateChange = (candidate) => {
+  btnAutoAttack.classList.toggle('has-target', Boolean(candidate));
+};
+
+function triggerAutoAttack(): void {
+  const candidate = renderer.getFacingCandidate();
+  if (!candidate) {
+    btnAutoAttack.classList.remove('no-target-pulse');
+    void btnAutoAttack.offsetWidth;
+    btnAutoAttack.classList.add('no-target-pulse');
+    hapticTap(false);
+    return;
+  }
+  renderer.facePoint(candidate.x, candidate.y);
+  network.send({ type: 'target', monsterId: candidate.id });
+  hapticTap(true);
+}
 
 document.querySelectorAll<HTMLButtonElement>('.dock-btn[data-modal]').forEach((btn) => {
   onInstantTap(btn, () => {
@@ -1159,6 +1188,19 @@ function updateHud(): void {
     currentSnapshot?.loot.some((l) => chebyshevDistance(selfPlayer!.x, selfPlayer!.y, l.x, l.y) <= 2)
   );
   btnLootNearby.hidden = !hasNearbyLoot;
+
+  if (autoAttackIcon.dataset.classId !== selfPlayer.classId) {
+    autoAttackIcon.dataset.classId = selfPlayer.classId;
+    if (selfPlayer.classId === 'knight') {
+      autoAttackIcon.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/></svg>`;
+    } else if (selfPlayer.classId === 'wizard') {
+      autoAttackIcon.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12.5 2.2c.6 2.8-.6 4.7-2 6.3-1.4 1.6-2.4 3.1-2.4 5.1 0 2.5 1.8 4.4 4.1 4.4 2.5 0 4.5-2 4.5-4.7 0-2-.9-3.9-2.2-5.4.1 1.6-.6 2.8-1.8 3.4.9-2.4.6-5.9-.2-9.1z"/><circle cx="12.2" cy="14.2" r="2.2" fill="#fff3c4"/></svg>`;
+    } else {
+      autoAttackIcon.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5"/><path d="M13 5h6v6"/><path d="M4.5 9.5A9 9 0 0 1 14.5 19.5"/><path d="M5 19l2-6 4 4-6 2z" fill="currentColor"/></svg>`;
+    }
+  }
+  btnAutoAttack.classList.toggle('is-attacking', Boolean(selfPlayer.targetId && selfPlayer.isAttacking));
+  btnAutoAttack.classList.toggle('has-target', Boolean(renderer.getFacingCandidate()));
 
   const targeted =
     selfPlayer.targetId && currentSnapshot

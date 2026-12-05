@@ -182,3 +182,55 @@ export function grantCharacterXp(player: PlayerState, amount: number): { leveled
 export function chebyshevDistance(ax: number, ay: number, bx: number, by: number): number {
   return Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 }
+
+export interface FacingCandidateTarget {
+  id: string;
+  x: number;
+  y: number;
+  hp: number;
+}
+
+/**
+ * Selects the closest live monster within the player's forward facing cone.
+ * Used both to display the live targeting chevron over the enemy's head and
+ * to lock onto that enemy when the Auto-Attack button (or Spacebar) is pressed.
+ */
+export function findFacingTargetMonster<T extends FacingCandidateTarget>(
+  px: number,
+  py: number,
+  aimX: number,
+  aimY: number,
+  monsters: readonly T[],
+  attackRange: number
+): T | null {
+  const aimMag = Math.hypot(aimX, aimY);
+  const fx = aimMag >= 0.05 ? aimX / aimMag : 1;
+  const fy = aimMag >= 0.05 ? aimY / aimMag : 0;
+
+  const maxDetectRange = Math.max(attackRange + 3.5, 6.5);
+  const minFacingDot = 0.35; // ~±69.5° generous forward arc
+  const pointBlankRadius = 0.85; // always allow enemies practically overlapping the player
+
+  let best: T | null = null;
+  let bestDist = Infinity;
+  let bestDot = -2;
+
+  for (const mon of monsters) {
+    if (mon.hp <= 0) continue;
+    const dx = mon.x - px;
+    const dy = mon.y - py;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxDetectRange) continue;
+
+    const dot = dist > 0.001 ? (dx / dist) * fx + (dy / dist) * fy : 1;
+    if (dist > pointBlankRadius && dot < minFacingDot) continue;
+
+    if (!best || dist < bestDist - 0.15 || (Math.abs(dist - bestDist) <= 0.15 && dot > bestDot)) {
+      best = mon;
+      bestDist = dist;
+      bestDot = dot;
+    }
+  }
+
+  return best;
+}
