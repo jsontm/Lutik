@@ -4,6 +4,8 @@ import { createItemInstance } from './items.js';
 import { OVERWORLD_BLUEPRINTS } from './maps.js';
 import type { ClassId, EquipmentMap, PlayerState } from './types.js';
 
+export const MAX_CHARACTER_SLOTS = 5;
+
 export interface CharacterStore {
   load(name: string): Promise<PlayerState | null>;
   save(player: PlayerState): Promise<void>;

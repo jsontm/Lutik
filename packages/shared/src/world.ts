@@ -242,6 +242,31 @@ export class GameWorld {
       await this.store.save(state);
     }
 
+    return this.attachPlayerSession(state, send, isReturning);
+  }
+
+  async addLoadedPlayer(
+    state: PlayerState,
+    send: SendCallback,
+    options?: { isReturning?: boolean }
+  ): Promise<PlayerState> {
+    for (const existing of Array.from(this.players.values())) {
+      const sameAccount =
+        Boolean(state.accountId) &&
+        Boolean(existing.state.accountId) &&
+        existing.state.accountId === state.accountId;
+      const sameId = existing.state.id === state.id;
+      const sameName = existing.state.name.toLowerCase() === state.name.toLowerCase();
+      if (sameAccount || sameId || sameName) {
+        existing.send({ type: 'error', message: 'Your account signed in from another session.' });
+        await this.removePlayer(existing.state.id);
+      }
+    }
+
+    return this.attachPlayerSession(state, send, options?.isReturning ?? true);
+  }
+
+  private attachPlayerSession(state: PlayerState, send: SendCallback, isReturning: boolean): PlayerState {
     const sp: ServerPlayer = {
       state,
       send,
@@ -286,11 +311,26 @@ export class GameWorld {
     return state;
   }
 
-  async removePlayer(playerId: string): Promise<void> {
+  async disconnectAccount(
+    accountId: string,
+    reason: string,
+    options?: { skipSave?: boolean }
+  ): Promise<void> {
+    for (const existing of Array.from(this.players.values())) {
+      if (existing.state.accountId === accountId) {
+        existing.send({ type: 'error', message: reason });
+        await this.removePlayer(existing.state.id, options);
+      }
+    }
+  }
+
+  async removePlayer(playerId: string, options?: { skipSave?: boolean }): Promise<void> {
     const sp = this.players.get(playerId);
     if (!sp) return;
     this.leavePartyInternal(sp);
-    await this.store.save(sp.state);
+    if (!options?.skipSave) {
+      await this.store.save(sp.state);
+    }
     this.players.delete(playerId);
     this.broadcastChat({
       id: generateId(),
@@ -384,6 +424,7 @@ export class GameWorld {
         this.handleChat(sp, msg.channel, msg.text, nowMs);
         return;
       case 'auth':
+      case 'auth_token':
         return;
     }
   }

@@ -10,10 +10,12 @@
   },
   "dependencies": {
     "@lutik/shared": "*",
+    "pg": "^8.23.1",
     "ws": "^8.18.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",
+    "@types/pg": "^8.23.1",
     "@types/ws": "^8.5.14",
     "tsx": "^4.19.2"
   }

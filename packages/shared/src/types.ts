@@ -144,6 +144,8 @@ export interface ActiveBuff {
 
 export interface PlayerState {
   id: string;
+  accountId?: string;
+  slotIndex?: number;
   name: string;
   classId: ClassId;
   zoneId: string;
@@ -392,8 +394,48 @@ export interface ZoneSnapshot {
   pq: PqInstanceInfo | null;
 }
 
+export type AuthProvider = 'email' | 'google';
+
+export interface AccountProfile {
+  id: string;
+  email: string;
+  displayName: string;
+  providers: AuthProvider[];
+  maxCharacterSlots: number;
+  createdAt: number;
+  lastLoginAt: number;
+}
+
+export interface CharacterSlotSummary {
+  id: string;
+  slotIndex: number;
+  name: string;
+  classId: ClassId;
+  level: number;
+  zoneId: string;
+  zoneName: string;
+  gold: number;
+  weaponUpgrade: number;
+  updatedAt: number;
+}
+
+export interface AuthResponse {
+  token: string;
+  account: AccountProfile;
+  characters: CharacterSlotSummary[];
+}
+
+export interface ServerPublicConfig {
+  serverName: string;
+  googleClientId: string | null;
+  maxCharacterSlots: number;
+  onlinePlayers: number;
+  storageBackend: 'postgres' | 'file' | 'memory';
+}
+
 export type ClientMessage =
   | { type: 'auth'; name: string; classId: ClassId }
+  | { type: 'auth_token'; token: string; characterId: string }
   | { type: 'move_to'; x: number; y: number }
   | { type: 'step'; dir: Direction }
   | { type: 'move_vec'; dx: -1 | 0 | 1; dy: -1 | 0 | 1 }
