@@ -35,7 +35,7 @@ function makeTile(draw: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElem
 export class SpriteAtlas {
   public readonly tiles = new Map<TileType, HTMLCanvasElement>();
   public readonly classes = new Map<ClassId, HTMLCanvasElement>();
-  public readonly classFrames = new Map<ClassId, [HTMLCanvasElement, HTMLCanvasElement]>();
+  public readonly classFrames = new Map<ClassId, HTMLCanvasElement[]>();
   public readonly monsters = new Map<string, HTMLCanvasElement>();
   public readonly npcs = new Map<string, HTMLCanvasElement>();
   public readonly objects = new Map<string, HTMLCanvasElement>();
@@ -223,86 +223,108 @@ export class SpriteAtlas {
   }
 
   private buildClasses(): void {
-    // Knight: Plumed helm, gilded steel armor, runeblade & shield
+    // Knight: Plumed helm, gilded steel armor, runeblade & shield — boots anchored flush on bottom row 15!
     const knightPalette: Palette = {
       G: '#e5b94c',
-      S: '#cfd5de',
+      S: '#d6dce6',
+      s: '#8a96a8',
       K: '#1f2329',
-      B: '#516582',
-      O: '#9c6a38',
-      W: '#b3e5fc',
-      D: '#3b2e22'
+      B: '#4e6586',
+      b: '#32435c',
+      O: '#a8733d',
+      o: '#6e4722',
+      W: '#bfe8ff',
+      D: '#402f21',
+      d: '#231911'
     };
-    this.classes.set(
-      'knight',
-      bakeSprite(
-        [
-          '......GGGG......',
-          '.....GSSSSG.....',
-          '....SSSSSSSS....',
-          '....SSKSSKSS....',
-          '.....SSSSSS.....',
-          '....GGBBBBGG....',
-          '..OOBBBBBBBBSW..',
-          '..OOBBGGGGBBSW..',
-          '..OOBBBBBBBBSW..',
-          '...OOBBBBBBSW...',
-          '.....BBBBBB.....',
-          '.....BB..BB.....',
-          '.....SS..SS.....',
-          '....DDD..DDD....',
-          '................',
-          '................'
-        ],
-        knightPalette
-      )
+    const knightIdle = bakeSprite(
+      [
+        '................',
+        '......GGGG......',
+        '.....GSSSSG.....',
+        '....SSSSSSSS....',
+        '....SSKSSKSS....',
+        '.....SssssS.....',
+        '....GGBBBBGG....',
+        '..oOBBBBBBBBSW..',
+        '..oOBBGGGGBBSW..',
+        '..oOBBBBBBBBSW..',
+        '...oObbbbbbSW...',
+        '.....BBBBBB.....',
+        '.....SS..SS.....',
+        '.....SS..SS.....',
+        '....DDD..DDD....',
+        '....DDD..DDD....'
+      ],
+      knightPalette
     );
-    this.classFrames.set('knight', [
-      bakeSprite(
-        [
-          '......GGGG......',
-          '.....GSSSSG.....',
-          '....SSSSSSSS....',
-          '....SSKSSKSS....',
-          '.....SSSSSS.....',
-          '....GGBBBBGG....',
-          '..OOBBBBBBBBSW..',
-          '..OOBBGGGGBBSW..',
-          '..OOBBBBBBBBSW..',
-          '...OOBBBBBBSW...',
-          '.....BBBBBB.....',
-          '....BB....BB....',
-          '...SS.....SS....',
-          '..DDD......DD...',
-          '................',
-          '................'
-        ],
-        knightPalette
-      ),
-      bakeSprite(
-        [
-          '......GGGG......',
-          '.....GSSSSG.....',
-          '....SSSSSSSS....',
-          '....SSKSSKSS....',
-          '.....SSSSSS.....',
-          '....GGBBBBGG....',
-          '..OOBBBBBBBBSW..',
-          '..OOBBGGGGBBSW..',
-          '..OOBBBBBBBBSW..',
-          '...OOBBBBBBSW...',
-          '.....BBBBBB.....',
-          '......BB.BB.....',
-          '.....SS...SS....',
-          '.....DD...DDD...',
-          '................',
-          '................'
-        ],
-        knightPalette
-      )
-    ]);
+    const knightStrideL = bakeSprite(
+      [
+        '................',
+        '................',
+        '......GGGG......',
+        '.....GSSSSG.....',
+        '....SSSSSSSS....',
+        '....SSKSSKSS....',
+        '.....SssssS.....',
+        '....GGBBBBGG....',
+        '.oO.BBBBBBBB.SW.',
+        '.oO.BBGGGGBB.SW.',
+        '.oO.BBBBBBBB.SW.',
+        '..oO.bbbbbb..W..',
+        '.....BBBBBB.....',
+        '....SS...ss.....',
+        '...DDD...dd.....',
+        '...DDD..........'
+      ],
+      knightPalette
+    );
+    const knightPass = bakeSprite(
+      [
+        '................',
+        '......GGGG......',
+        '.....GSSSSG.....',
+        '....SSSSSSSS....',
+        '....SSKSSKSS....',
+        '.....SssssS.....',
+        '....GGBBBBGG....',
+        '..oOBBBBBBBBSW..',
+        '..oOBBGGGGBBSW..',
+        '..oOBBBBBBBBSW..',
+        '...oObbbbbbSW...',
+        '.....BBBBBB.....',
+        '......SSss......',
+        '......SSss......',
+        '.....DDDdd......',
+        '.....DDDdd......'
+      ],
+      knightPalette
+    );
+    const knightStrideR = bakeSprite(
+      [
+        '................',
+        '................',
+        '......GGGG......',
+        '.....GSSSSG.....',
+        '....SSSSSSSS....',
+        '....SSKSSKSS....',
+        '.....SssssS.....',
+        '....GGBBBBGG....',
+        '...oOBBBBBBBBSW.',
+        '...oOBBGGGGBBSW.',
+        '...oOBBBBBBBBSW.',
+        '....oObbbbbbSW..',
+        '.....BBBBBB.....',
+        '.....ss...SS....',
+        '.....dd...DDD...',
+        '..........DDD...'
+      ],
+      knightPalette
+    );
+    this.classes.set('knight', knightIdle);
+    this.classFrames.set('knight', [knightStrideL, knightPass, knightStrideR, knightPass]);
 
-    // Wizard: Starlight pointed hat, flowing sapphire robes, crystal staff (floats!)
+    // Wizard: Starlight pointed hat, flowing sapphire robes, crystal staff (levitates above ground!)
     const wizardPalette: Palette = {
       B: '#2f659c',
       G: '#e8c15e',
@@ -310,32 +332,30 @@ export class SpriteAtlas {
       K: '#1e1b18',
       C: '#7de4ff',
       W: '#8c6239',
-      L: '#4e8ec9'
+      L: '#569ad6'
     };
-    this.classes.set(
-      'wizard',
-      bakeSprite(
-        [
-          '.......BB.......',
-          '......BBBB......',
-          '.....BBGBBB.....',
-          '...BBBBBBBBBB...',
-          '.....FFFFFF.....',
-          '.....FKFFKF.....',
-          '.....BBBBBB..C..',
-          '....BBBBBBBB.W..',
-          '....BBGGBBBB.W..',
-          '....BBBBBBBB.W..',
-          '....BBBBBBBB.W..',
-          '....BBGGBBBB.W..',
-          '....LBBBBBBL.W..',
-          '.....LL..LL.....',
-          '................',
-          '................'
-        ],
-        wizardPalette
-      )
+    const wizardIdle = bakeSprite(
+      [
+        '.......BB.......',
+        '......BBBB......',
+        '.....BBGBBB.....',
+        '...BBBBBBBBBB...',
+        '.....FFFFFF.....',
+        '.....FKFFKF.....',
+        '.....BBBBBB..C..',
+        '....BBBBBBBB.W..',
+        '....BBGGBBBB.W..',
+        '....BBBBBBBB.W..',
+        '....BBBBBBBB.W..',
+        '....BBGGBBBB.W..',
+        '....LBBBBBBL.W..',
+        '.....LL..LL.....',
+        '................',
+        '................'
+      ],
+      wizardPalette
     );
+    this.classes.set('wizard', wizardIdle);
     this.classFrames.set('wizard', [
       bakeSprite(
         [
@@ -381,85 +401,107 @@ export class SpriteAtlas {
       )
     ]);
 
-    // Ranger: Forest hood, emerald cloak, recurve bow
+    // Ranger: Forest hood, emerald cloak, recurve bow — boots anchored flush on bottom row 15!
     const rangerPalette: Palette = {
       G: '#3f7d4c',
+      g: '#2a5734',
       F: '#ecc7a5',
       K: '#1f1c19',
-      B: '#6e4f32',
+      B: '#705033',
+      b: '#4d3520',
       Y: '#d9a441',
-      W: '#b88b52',
-      L: '#4a3d2f',
-      D: '#2e241b'
+      W: '#c29359',
+      L: '#544637',
+      l: '#362c22',
+      D: '#3b2c1e',
+      d: '#211810'
     };
-    this.classes.set(
-      'ranger',
-      bakeSprite(
-        [
-          '.....GGGGGG.....',
-          '....GGGGGGGG....',
-          '....GGFFFFGG....',
-          '....GFKFFKFG....',
-          '.....GFFFFG.....',
-          '....GGGGGGGG.W..',
-          '...GGBBBBBBGG.W.',
-          '...GGBBYYBBGG.W.',
-          '...GGBBBBBBGG.W.',
-          '....GBBBBBBG.W..',
-          '.....BBBBBB.....',
-          '.....LL..LL.....',
-          '.....DD..DD.....',
-          '....DDD..DDD....',
-          '................',
-          '................'
-        ],
-        rangerPalette
-      )
+    const rangerIdle = bakeSprite(
+      [
+        '................',
+        '.....GGGGGG.....',
+        '....GGGGGGGG....',
+        '....GGFFFFGG....',
+        '....GFKFFKFG....',
+        '.....gFFFFg.....',
+        '....GGGGGGGG.W..',
+        '...GGBBBBBBGG.W.',
+        '...GGBBYYBBGG.W.',
+        '...GGBBBBBBGG.W.',
+        '....gbbbbbbg.W..',
+        '.....BBBBBB.....',
+        '.....LL..LL.....',
+        '.....LL..LL.....',
+        '....DDD..DDD....',
+        '....DDD..DDD....'
+      ],
+      rangerPalette
     );
-    this.classFrames.set('ranger', [
-      bakeSprite(
-        [
-          '.....GGGGGG.....',
-          '....GGGGGGGG....',
-          '....GGFFFFGG....',
-          '....GFKFFKFG....',
-          '.....GFFFFG.....',
-          '....GGGGGGGG.W..',
-          '...GGBBBBBBGG.W.',
-          '...GGBBYYBBGG.W.',
-          '...GGBBBBBBGG.W.',
-          '....GBBBBBBG.W..',
-          '.....BBBBBB.....',
-          '....LL....LL....',
-          '...DD.....DD....',
-          '..DDD......DD...',
-          '................',
-          '................'
-        ],
-        rangerPalette
-      ),
-      bakeSprite(
-        [
-          '.....GGGGGG.....',
-          '....GGGGGGGG....',
-          '....GGFFFFGG....',
-          '....GFKFFKFG....',
-          '.....GFFFFG.....',
-          '....GGGGGGGG.W..',
-          '...GGBBBBBBGG.W.',
-          '...GGBBYYBBGG.W.',
-          '...GGBBBBBBGG.W.',
-          '....GBBBBBBG.W..',
-          '.....BBBBBB.....',
-          '......LL.LL.....',
-          '.....DD...DD....',
-          '.....DD...DDD...',
-          '................',
-          '................'
-        ],
-        rangerPalette
-      )
-    ]);
+    const rangerStrideL = bakeSprite(
+      [
+        '................',
+        '................',
+        '.....GGGGGG.....',
+        '....GGGGGGGG....',
+        '....GGFFFFGG....',
+        '....GFKFFKFG....',
+        '.....gFFFFg.....',
+        '....GGGGGGGG..W.',
+        '..GG.BBBBBBGG.W.',
+        '..GG.BBYYBBGG.W.',
+        '...g.bbbbbbg..W.',
+        '.....BBBBBB.....',
+        '....LL...ll.....',
+        '....LL...ll.....',
+        '...DDD...dd.....',
+        '...DDD..........'
+      ],
+      rangerPalette
+    );
+    const rangerPass = bakeSprite(
+      [
+        '................',
+        '.....GGGGGG.....',
+        '....GGGGGGGG....',
+        '....GGFFFFGG....',
+        '....GFKFFKFG....',
+        '.....gFFFFg.....',
+        '....GGGGGGGG.W..',
+        '...GGBBBBBBGG.W.',
+        '...GGBBYYBBGG.W.',
+        '...GGBBBBBBGG.W.',
+        '....gbbbbbbg.W..',
+        '.....BBBBBB.....',
+        '......LLll......',
+        '......LLll......',
+        '.....DDDdd......',
+        '.....DDDdd......'
+      ],
+      rangerPalette
+    );
+    const rangerStrideR = bakeSprite(
+      [
+        '................',
+        '................',
+        '.....GGGGGG.....',
+        '....GGGGGGGG....',
+        '....GGFFFFGG....',
+        '....GFKFFKFG....',
+        '.....gFFFFg.....',
+        '....GGGGGGGGW...',
+        '...GGBBBBBBGGW..',
+        '...GGBBYYBBGGW..',
+        '....gbbbbbbgW...',
+        '.....BBBBBB.....',
+        '.....ll...LL....',
+        '.....ll...LL....',
+        '.....dd...DDD...',
+        '..........DDD...'
+      ],
+      rangerPalette
+    );
+    this.classes.set('ranger', rangerIdle);
+    this.classFrames.set('ranger', [rangerStrideL, rangerPass, rangerStrideR, rangerPass]);
   }
 
   private buildMonsters(): void {
