@@ -1,0 +1,86 @@
+name: Deploy Lutik Server to AWS ECS
+
+on:
+  workflow_dispatch:
+    inputs:
+      desired_count:
+        description: 'Number of ECS Fargate tasks to run'
+        required: false
+        default: '1'
+  push:
+    branches: [main]
+    paths:
+      - 'Dockerfile'
+      - 'packages/shared/**'
+      - 'packages/server/**'
+      - 'package-lock.json'
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: aws-ecs-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Skips cleanly until AWS_DEPLOY_ROLE_ARN is configured in GitHub Repo Variables
+    if: ${{ vars.AWS_DEPLOY_ROLE_ARN != '' }}
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      ECR_REPOSITORY: ${{ vars.AWS_ECR_REPOSITORY || 'lutik-mmo-server' }}
+      ECS_CLUSTER: ${{ vars.AWS_ECS_CLUSTER || 'lutik-mmo-cluster' }}
+      ECS_SERVICE: ${{ vars.AWS_ECS_SERVICE || 'lutik-mmo-service' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, tag, and push Lutik server image to Amazon ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build -t "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" -t "$ECR_REGISTRY/$ECR_REPOSITORY:latest" .
+          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:latest"
+
+      - name: Deploy new image to Amazon ECS Fargate
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+          DESIRED_COUNT: ${{ github.event.inputs.desired_count || '1' }}
+        run: |
+          CURRENT_TD=$(aws ecs describe-services \
+            --cluster "$ECS_CLUSTER" \
+            --services "$ECS_SERVICE" \
+            --query 'services[0].taskDefinition' \
+            --output text)
+
+          aws ecs describe-task-definition --task-definition "$CURRENT_TD" --query 'taskDefinition' > td.json
+
+          jq --arg IMG "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" '
+            .containerDefinitions[0].image = $IMG
+            | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)
+          ' td.json > new-td.json
+
+          NEW_TD_ARN=$(aws ecs register-task-definition --cli-input-json file://new-td.json --query 'taskDefinition.taskDefinitionArn' --output text)
+
+          aws ecs update-service \
+            --cluster "$ECS_CLUSTER" \
+            --service "$ECS_SERVICE" \
+            --task-definition "$NEW_TD_ARN" \
+            --desired-count "$DESIRED_COUNT" \
+            --force-new-deployment
+
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
