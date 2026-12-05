@@ -493,18 +493,18 @@ export class WorldRenderer {
       }
     }
 
-    // NPCs
+    // NPCs (grounded flush onto their shadow)
     for (const npc of this.snapshot.npcs) {
       const x = npc.x * ts;
       const y = npc.y * ts;
-      this.drawShadow(ctx, x + ts / 2, y + ts - 5, ts * 0.3);
+      this.drawShadow(ctx, x + ts / 2, y + ts - 2, ts * 0.28);
       const img = this.atlas.npcs.get(npc.sprite);
       if (img) {
-        ctx.drawImage(img, x, y - 4, ts, ts);
+        ctx.drawImage(img, x, y + Math.round(ts * 0.16), ts, ts);
       }
       const badge =
         npc.role === 'blacksmith' ? '⚒ ' : npc.role === 'pq_guide' ? '★ ' : npc.role === 'healer' ? '✚ ' : '◈ ';
-      this.drawWorldLabel(ctx, `${badge}${npc.name}`, x + ts / 2, y - 8, '#f0d58c');
+      this.drawWorldLabel(ctx, `${badge}${npc.name}`, x + ts / 2, y + Math.round(ts * 0.1) - 4, '#f0d58c');
     }
 
     // Monsters
@@ -569,7 +569,7 @@ export class WorldRenderer {
       ctx.restore();
     }
 
-    // Players: Only Wizard floats; Knight & Ranger stay grounded and walk with 2-frame boot stride!
+    // Players: Only Wizard floats; Knight & Ranger plant their boots flush on the ground with a 4-frame walk cycle!
     const localStickMoving = Math.hypot(this.localStickVx, this.localStickVy) >= 0.05;
     for (const p of this.snapshot.players) {
       const isSelf = p.id === this.self.id;
@@ -579,7 +579,7 @@ export class WorldRenderer {
       const isPartyMate = Boolean(this.self.partyId && p.partyId === this.self.partyId && !isSelf);
       const isWizard = p.classId === 'wizard';
 
-      // Track distance traveled for walk stride animation, trails, and synced footstep/float SFX
+      // Track distance traveled for 4-phase walk stride animation, trails, and synced footstep/float SFX
       let loco = this.locomotion.get(p.id);
       if (!loco) {
         loco = { lastX: vp.x, lastY: vp.y, distAccum: 0, stepCount: 0, moving: false, lastTrailAt: 0 };
@@ -593,32 +593,36 @@ export class WorldRenderer {
       loco.moving = isMoving;
 
       const tileUnderfoot = this.getTileAt(vp.x + 0.5, vp.y + 0.5);
+      let walkFrameIdx = 0;
 
       if (isMoving) {
+        const prevPhase = Math.floor(loco.distAccum * 2.9);
         loco.distAccum += frameDist;
-        if (!isWizard && loco.distAccum >= 0.78) {
-          loco.distAccum -= 0.78;
+        const nextPhase = Math.floor(loco.distAccum * 2.9);
+        walkFrameIdx = nextPhase % 4;
+
+        if (!isWizard && nextPhase > prevPhase && nextPhase % 2 === 0) {
           loco.stepCount += 1;
-          // Footstep dust puff behind Knight / Ranger heels
+          // Footstep dust puff right behind Knight / Ranger boots at ground level
           this.trails.push({
-            x: vp.x + 0.5 + (Math.random() - 0.5) * 0.2,
-            y: vp.y + 0.86,
-            vx: (Math.random() - 0.5) * 0.2,
-            vy: -0.15,
-            size: 3.2,
+            x: vp.x + 0.5 + (Math.random() - 0.5) * 0.18,
+            y: vp.y + 0.96,
+            vx: (Math.random() - 0.5) * 0.18,
+            vy: -0.1,
+            size: 2.8,
             color: tileUnderfoot === 'grass' ? '#8fb376' : '#c9b79c',
             createdAt: now,
-            durationMs: 360
+            durationMs: 320
           });
           if (isSelf) {
             audio.playFootstep(tileUnderfoot, loco.stepCount);
           }
-        } else if (isWizard && now - loco.lastTrailAt >= 120) {
+        } else if (isWizard && now - loco.lastTrailAt >= 115) {
           loco.lastTrailAt = now;
           // Subtle arcane sparkle trail under floating Wizard
           this.trails.push({
             x: vp.x + 0.5 + (Math.random() - 0.5) * 0.28,
-            y: vp.y + 0.8 + (Math.random() - 0.5) * 0.1,
+            y: vp.y + 0.85 + (Math.random() - 0.5) * 0.1,
             vx: (Math.random() - 0.5) * 0.12,
             vy: -0.25,
             size: 2.6,
@@ -635,19 +639,18 @@ export class WorldRenderer {
         audio.setFloatingActive(isWizard && isMoving);
       }
 
-      // Ground shadow (Wizard's shadow breathes slightly as they hover; Knight/Ranger stay firmly grounded)
+      // Ground shadow: Knight/Ranger soles sit directly ON the shadow; Wizard hovers clearly ABOVE its glowing shadow
       if (isWizard) {
         const hoverPhase = Math.sin(now / 280 + vp.x);
-        const shadowRx = ts * (0.25 - hoverPhase * 0.025);
-        this.drawShadow(ctx, px + ts / 2, py + ts - 4, shadowRx);
-        // Subtle glowing arcane levitation halo beneath Wizard
-        ctx.strokeStyle = isMoving ? 'rgba(115, 215, 255, 0.55)' : 'rgba(115, 215, 255, 0.28)';
+        const shadowRx = ts * (0.24 - hoverPhase * 0.025);
+        this.drawShadow(ctx, px + ts / 2, py + ts - 2, shadowRx);
+        ctx.strokeStyle = isMoving ? 'rgba(115, 215, 255, 0.58)' : 'rgba(115, 215, 255, 0.3)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.ellipse(px + ts / 2, py + ts - 5, shadowRx + 4, (shadowRx + 4) * 0.42, 0, 0, Math.PI * 2);
+        ctx.ellipse(px + ts / 2, py + ts - 2, shadowRx + 4, (shadowRx + 4) * 0.4, 0, 0, Math.PI * 2);
         ctx.stroke();
       } else {
-        this.drawShadow(ctx, px + ts / 2, py + ts - 5, ts * 0.3);
+        this.drawShadow(ctx, px + ts / 2, py + ts - 2, ts * 0.28);
       }
 
       if (p.weaponUpgrade >= 5) {
@@ -655,7 +658,7 @@ export class WorldRenderer {
         ctx.strokeStyle = p.weaponUpgrade >= 8 ? 'rgba(255, 213, 79, 0.85)' : 'rgba(130, 215, 255, 0.65)';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.ellipse(px + ts / 2, py + ts - 7, auraR, auraR * 0.45, 0, 0, Math.PI * 2);
+        ctx.ellipse(px + ts / 2, py + ts - 2, auraR, auraR * 0.42, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
 
@@ -663,43 +666,40 @@ export class WorldRenderer {
         ctx.strokeStyle = 'rgba(115, 179, 255, 0.85)';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(px + ts / 2, py + ts / 2 - 2, ts * 0.46, 0, Math.PI * 2);
+        ctx.arc(px + ts / 2, py + ts / 2 - (isWizard ? 5 : 0), ts * 0.46, 0, Math.PI * 2);
         ctx.stroke();
       }
 
       const frames = this.atlas.classFrames.get(p.classId);
       let sprite = this.atlas.classes.get(p.classId)!;
-      if (frames) {
+      if (frames && frames.length > 0) {
         if (isWizard) {
-          // Gentle flowing robe hem while floating
-          sprite = frames[Math.floor(now / 280) % 2];
+          sprite = frames[Math.floor(now / 280) % frames.length];
         } else if (isMoving) {
-          // Grounded alternating left/right boot walking stride
-          sprite = frames[loco.stepCount % 2];
+          sprite = frames[walkFrameIdx % frames.length];
         }
       }
 
-      // Only Wizard floats; Knight & Ranger stay planted with tiny 1px grounded step rhythm
-      const verticalOffset = isWizard
-        ? -(5.5 + Math.sin(now / 280 + vp.x) * 2.6 + (isMoving ? 1.5 : 0))
-        : isMoving
-          ? -(loco.stepCount % 2 === 0 ? 1.2 : 0)
-          : 0;
+      // Grounded classes draw flush at py (boots on row 15 touch the shadow at py + ts - 2 with ZERO air gap!)
+      // Only Wizard lifts smoothly above the ground!
+      const drawY = isWizard
+        ? py - 8 - Math.sin(now / 280 + vp.x) * 2.6 - (isMoving ? 1.8 : 0)
+        : py;
 
       const facingLeft = isSelf && this.localFacing ? this.localFacing === 'left' : p.dir === 'left';
       ctx.save();
       if (facingLeft) {
-        ctx.translate(px + ts, py - 4 + verticalOffset);
+        ctx.translate(px + ts, drawY);
         ctx.scale(-1, 1);
         ctx.drawImage(sprite, 0, 0, ts, ts);
       } else {
-        ctx.drawImage(sprite, px, py - 4 + verticalOffset, ts, ts);
+        ctx.drawImage(sprite, px, drawY, ts, ts);
       }
       ctx.restore();
 
       const barW = Math.round(ts * 0.84);
       const barX = px + (ts - barW) / 2;
-      const barY = py - 9 + (isWizard ? -5 : 0);
+      const barY = (isWizard ? py - 14 : py - 6);
       ctx.fillStyle = 'rgba(0,0,0,0.75)';
       ctx.fillRect(barX - 1, barY - 1, barW + 2, 6);
       ctx.fillStyle = isSelf ? '#58c472' : isPartyMate ? '#5ec8f2' : '#d6a24c';

@@ -1392,6 +1392,16 @@ button {
     padding: 6px 8px;
   }
 
+  .hud-identity {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .hud-right-meta {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
   .hud-name-row strong {
     max-width: 110px;
   }
@@ -1401,6 +1411,7 @@ button {
   }
 
   .hud-vitals {
+    grid-row: 2;
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: 1fr 1fr 0.85fr;
