@@ -178,11 +178,23 @@
         <!-- Bottom Mobile & Tablet Controls -->
         <footer id="hud-bottom" class="hud-bottom">
           <div class="action-row">
-            <!-- Quick Loot + Potions + 3 Equipped Spells -->
+            <!-- Quick Loot + Menu Toggle + Potions + 3 Equipped Spells -->
             <div class="combat-bar">
               <button id="btn-loot-nearby" class="action-slot slot-loot" type="button" hidden>
                 <span class="slot-key">LOOT</span>
                 <span class="slot-name">Grab</span>
+              </button>
+              <button
+                id="btn-menu-toggle"
+                class="action-slot slot-menu"
+                type="button"
+                title="Toggle Game Menu (M)"
+                aria-controls="menu-dock"
+                aria-expanded="false"
+              >
+                <span class="slot-key">M</span>
+                <span id="menu-toggle-icon" class="slot-icon" aria-hidden="true">☰</span>
+                <span class="slot-name">Menu</span>
               </button>
               <button id="btn-hp-pot" class="action-slot slot-hp" type="button" title="Crimson Potion (Q)">
                 <span class="slot-key">Q</span>
@@ -198,8 +210,8 @@
             </div>
           </div>
 
-          <!-- Compact Bottom Menu Dock -->
-          <nav class="menu-dock" aria-label="Game Menus">
+          <!-- Compact Collapsible Bottom Menu Dock (toggled by Menu button) -->
+          <nav id="menu-dock" class="menu-dock" aria-label="Game Menus" hidden>
             <button type="button" class="dock-btn" data-modal="inventory" id="dock-inventory">Bag</button>
             <button type="button" class="dock-btn" data-modal="forge" id="dock-forge">Forge</button>
             <button type="button" class="dock-btn" data-modal="spells" id="dock-spells">Spells</button>

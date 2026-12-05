@@ -77,6 +77,9 @@ const pqProgressText = document.getElementById('pq-progress-text')!;
 const partySidebar = document.getElementById('party-sidebar')!;
 const toastStack = document.getElementById('toast-stack')!;
 const spellSlotsContainer = document.getElementById('spell-slots')!;
+const btnMenuToggle = document.getElementById('btn-menu-toggle') as HTMLButtonElement;
+const menuToggleIcon = document.getElementById('menu-toggle-icon')!;
+const menuDock = document.getElementById('menu-dock')!;
 const btnHpPot = document.getElementById('btn-hp-pot') as HTMLButtonElement;
 const btnMpPot = document.getElementById('btn-mp-pot') as HTMLButtonElement;
 const btnLootNearby = document.getElementById('btn-loot-nearby') as HTMLButtonElement;
@@ -97,6 +100,7 @@ let currentSnapshot: ZoneSnapshot | null = null;
 let currentParties: PartyState[] = [];
 const chatLog: ChatMessage[] = [];
 let openModal: ModalId | null = null;
+let isMenuDockOpen = false;
 let selectedForgeItemId: string | null = null;
 let useSafeCharm = false;
 let lastUpgradeResult: UpgradeResult | null = null;
@@ -449,8 +453,16 @@ window.addEventListener('keydown', (ev) => {
     network.send({ type: 'pickup_loot' });
     return;
   }
-  if (key === 'escape' && openModal) {
-    closeGameModal();
+  if (key === 'm') {
+    setMenuDockOpen(!isMenuDockOpen);
+    return;
+  }
+  if (key === 'escape') {
+    if (openModal) {
+      closeGameModal();
+    } else if (isMenuDockOpen) {
+      setMenuDockOpen(false);
+    }
   }
 });
 
@@ -474,6 +486,15 @@ document.addEventListener('visibilitychange', () => {
     audio.setFloatingActive(false);
   }
 });
+
+function setMenuDockOpen(open: boolean): void {
+  isMenuDockOpen = open;
+  menuDock.hidden = !open;
+  btnMenuToggle.classList.toggle('active', open);
+  btnMenuToggle.setAttribute('aria-expanded', String(open));
+  menuToggleIcon.textContent = open ? '✕' : '☰';
+  gameScreen.classList.toggle('menu-open', open);
+}
 
 function onInstantTap(el: HTMLElement, handler: (ev: PointerEvent) => void): void {
   el.addEventListener('pointerdown', (ev) => {
@@ -499,6 +520,11 @@ onInstantTap(btnSound, () => {
 
 onInstantTap(btnLeavePq, () => {
   network.send({ type: 'pq_leave' });
+});
+
+onInstantTap(btnMenuToggle, () => {
+  hapticTap(false);
+  setMenuDockOpen(!isMenuDockOpen);
 });
 
 onInstantTap(btnHpPot, () => {
