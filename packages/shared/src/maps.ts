@@ -13,9 +13,103 @@ export interface ZoneBlueprint {
 
 const SOLID_TILES = new Set<TileType>(['water', 'wall', 'tree', 'fountain']);
 
+export const PLAYER_SPEED_TILES_PER_SEC = 5.6;
+const PLAYER_HALF_BOX = 0.28;
+
 export function isTileWalkable(map: ZoneMapData, x: number, y: number): boolean {
-  if (x < 0 || y < 0 || x >= map.width || y >= map.height) return false;
-  return !SOLID_TILES.has(map.tiles[y][x]);
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  if (ix < 0 || iy < 0 || ix >= map.width || iy >= map.height) return false;
+  return !SOLID_TILES.has(map.tiles[iy][ix]);
+}
+
+/**
+ * Checks whether a player sprite anchored at tile-origin (x, y) (center at x+0.5, y+0.5)
+ * with hitbox half-size PLAYER_HALF_BOX fits cleanly without intersecting any solid tile.
+ */
+export function isBoxWalkable(map: ZoneMapData, x: number, y: number): boolean {
+  const cx = x + 0.5;
+  const cy = y + 0.5;
+  const minX = cx - PLAYER_HALF_BOX;
+  const maxX = cx + PLAYER_HALF_BOX;
+  const minY = cy - PLAYER_HALF_BOX;
+  const maxY = cy + PLAYER_HALF_BOX;
+  return (
+    isTileWalkable(map, minX, minY) &&
+    isTileWalkable(map, maxX, minY) &&
+    isTileWalkable(map, minX, maxY) &&
+    isTileWalkable(map, maxX, maxY)
+  );
+}
+
+/**
+ * Smooth 360-degree continuous movement with independent X/Y wall-sliding and subtle corner rounding.
+ * Shared identically by GameWorld (authoritative) and WorldRenderer (60/120 FPS client prediction).
+ */
+export function moveContinuous(
+  map: ZoneMapData,
+  x: number,
+  y: number,
+  vx: number,
+  vy: number,
+  dtSec: number,
+  speed = PLAYER_SPEED_TILES_PER_SEC
+): { x: number; y: number } {
+  const mag = Math.hypot(vx, vy);
+  if (mag < 0.001 || dtSec <= 0) return { x, y };
+
+  const clampedMag = Math.min(1, mag);
+  const nx = (vx / mag) * clampedMag;
+  const ny = (vy / mag) * clampedMag;
+  const stepDist = speed * dtSec;
+
+  // Sub-step large deltas so we never tunnel through thin walls on lag spikes
+  const steps = Math.max(1, Math.ceil(stepDist / 0.22));
+  const subDx = (nx * stepDist) / steps;
+  const subDy = (ny * stepDist) / steps;
+
+  let curX = x;
+  let curY = y;
+
+  for (let i = 0; i < steps; i++) {
+    // 1. Resolve X axis independently (enables seamless wall-sliding along N/S walls)
+    if (subDx !== 0) {
+      const candX = curX + subDx;
+      if (isBoxWalkable(map, candX, curY)) {
+        curX = candX;
+      } else if (Math.abs(subDy) < 0.001) {
+        // Gentle corner-nudge when grazing a doorway edge horizontally
+        const nudge = Math.min(0.12, Math.abs(subDx) * 0.9);
+        if (isBoxWalkable(map, candX, curY + nudge)) {
+          curY += nudge;
+          curX = candX;
+        } else if (isBoxWalkable(map, candX, curY - nudge)) {
+          curY -= nudge;
+          curX = candX;
+        }
+      }
+    }
+
+    // 2. Resolve Y axis independently (enables seamless wall-sliding along E/W walls)
+    if (subDy !== 0) {
+      const candY = curY + subDy;
+      if (isBoxWalkable(map, curX, candY)) {
+        curY = candY;
+      } else if (Math.abs(subDx) < 0.001) {
+        // Gentle corner-nudge when grazing a doorway edge vertically
+        const nudge = Math.min(0.12, Math.abs(subDy) * 0.9);
+        if (isBoxWalkable(map, curX + nudge, candY)) {
+          curX += nudge;
+          curY = candY;
+        } else if (isBoxWalkable(map, curX - nudge, candY)) {
+          curX -= nudge;
+          curY = candY;
+        }
+      }
+    }
+  }
+
+  return { x: curX, y: curY };
 }
 
 function makeGrid(width: number, height: number, fill: TileType, border: TileType): TileType[][] {

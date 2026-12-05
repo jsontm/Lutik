@@ -117,7 +117,7 @@ export class GameNetwork {
     const store = new BrowserLocalStore();
     const world = new GameWorld(store);
     this.localWorld = world;
-    world.start(100);
+    world.start(33);
     const player = await world.addPlayer(name, classId, (msg) => {
       // Deliver asynchronously so UI transitions cleanly like network packets
       queueMicrotask(() => this.emit(msg));

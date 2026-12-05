@@ -19,13 +19,18 @@ const DIRS: GridPoint[] = [
  */
 export function findPath(
   map: ZoneMapData,
-  startX: number,
-  startY: number,
-  goalX: number,
-  goalY: number,
+  rawStartX: number,
+  rawStartY: number,
+  rawGoalX: number,
+  rawGoalY: number,
   maxExplored = 350
 ): GridPoint[] {
+  const startX = Math.round(rawStartX);
+  const startY = Math.round(rawStartY);
+  const goalX = Math.round(rawGoalX);
+  const goalY = Math.round(rawGoalY);
   if (startX === goalX && startY === goalY) return [];
+  if (startX < 0 || startY < 0 || startX >= map.width || startY >= map.height) return [];
   if (goalX < 0 || goalY < 0 || goalX >= map.width || goalY >= map.height) return [];
 
   const key = (x: number, y: number) => y * map.width + x;

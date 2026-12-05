@@ -217,4 +217,45 @@ describe('Lutik MMORPG Core Systems', () => {
     world.tick(2450);
     expect(knight.x).toBe(kitedX);
   });
+
+  it('glides smoothly with continuous 360-degree move_stick, slides along walls, and enters portals cleanly', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const ranger = await world.addPlayer('Glide', 'ranger', (m) => msgs.push(m));
+
+    // Start at open cobblestone square (11, 10) and push diagonally at ~30 deg SE
+    const startX = ranger.x;
+    const startY = ranger.y;
+    world.tick(1000);
+    world.handleMessage(ranger.id, { type: 'move_stick', vx: 0.866, vy: 0.5 }, 1000);
+    world.tick(1050); // 50ms tick
+    world.tick(1100); // 100ms elapsed total (~0.56 tiles traveled continuously)
+
+    expect(ranger.x).toBeGreaterThan(startX + 0.3);
+    expect(ranger.y).toBeGreaterThan(startY + 0.15);
+    // Verify continuous sub-tile precision (not snapped to integer!)
+    expect(Number.isInteger(ranger.x)).toBe(false);
+
+    // Stop stick -> halts immediately
+    world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, 1100);
+    const stoppedX = ranger.x;
+    world.tick(1150);
+    expect(ranger.x).toBeCloseTo(stoppedX, 5);
+
+    // Smooth wall-sliding against north tree border (y=1.0 -> try pushing NE)
+    ranger.x = 5;
+    ranger.y = 1.05;
+    world.handleMessage(ranger.id, { type: 'move_stick', vx: 0.7, vy: -0.7 }, 1200);
+    world.tick(1350);
+    expect(ranger.x).toBeGreaterThan(5.3);
+    expect(ranger.y).toBeGreaterThanOrEqual(0.75); // Never clips into solid y=0 tree row
+
+    // Walking smoothly into East portal (22, 8) transitions to Whispering Meadows!
+    ranger.x = 21.1;
+    ranger.y = 8;
+    world.handleMessage(ranger.id, { type: 'move_stick', vx: 1, vy: 0 }, 2000);
+    world.tick(2150);
+    expect(ranger.zoneId).toBe('meadows');
+  });
 });

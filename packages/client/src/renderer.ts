@@ -1,4 +1,6 @@
 import {
+  moveContinuous,
+  PLAYER_SPEED_TILES_PER_SEC,
   RARITY_TABLE,
   type CombatEffectEvent,
   type GroundLoot,
@@ -41,8 +43,12 @@ export class WorldRenderer {
   private camInitialized = false;
   private tapMarker: { x: number; y: number; expiresAt: number } | null = null;
   private rafId: number | null = null;
+  private lastFrameTime = 0;
   private zoomIndex = 0;
   private tileSize = 48;
+  private localStickVx = 0;
+  private localStickVy = 0;
+  private localFacing: 'left' | 'right' | null = null;
 
   public map: ZoneMapData | null = null;
   public self: PlayerState | null = null;
@@ -55,6 +61,14 @@ export class WorldRenderer {
     this.ctx = canvas.getContext('2d')!;
     this.resize();
     window.addEventListener('resize', () => this.resize());
+  }
+
+  setLocalStick(vx: number, vy: number): void {
+    this.localStickVx = vx;
+    this.localStickVy = vy;
+    if (Math.abs(vx) >= 0.08) {
+      this.localFacing = vx < 0 ? 'left' : 'right';
+    }
   }
 
   private computeTileSize(viewW: number, viewH: number): number {
@@ -96,6 +110,8 @@ export class WorldRenderer {
     this.camY = y * this.tileSize + this.tileSize / 2;
     this.camInitialized = true;
     this.smoothPos.clear();
+    this.localStickVx = 0;
+    this.localStickVy = 0;
   }
 
   setTapMarker(x: number, y: number): void {
@@ -119,6 +135,7 @@ export class WorldRenderer {
 
   start(): void {
     if (this.rafId !== null) return;
+    this.lastFrameTime = performance.now();
     const loop = (now: number) => {
       this.render(now);
       this.rafId = requestAnimationFrame(loop);
@@ -133,7 +150,51 @@ export class WorldRenderer {
     }
   }
 
-  private getInterpolated(id: string, tx: number, ty: number): VisualPos {
+  private updateLocalPosition(id: string, authX: number, authY: number, dtSec: number): VisualPos {
+    let cur = this.smoothPos.get(id);
+    if (!cur) {
+      cur = { x: authX, y: authY };
+      this.smoothPos.set(id, cur);
+      return cur;
+    }
+
+    const drift = Math.hypot(authX - cur.x, authY - cur.y);
+    if (drift > 3.2) {
+      // Snap cleanly on teleport / zone transition
+      cur.x = authX;
+      cur.y = authY;
+      return cur;
+    }
+
+    const stickMag = Math.hypot(this.localStickVx, this.localStickVy);
+    if (stickMag >= 0.05 && this.map) {
+      // 60/120 FPS client-side prediction using exact same shared collision physics
+      const next = moveContinuous(
+        this.map,
+        cur.x,
+        cur.y,
+        this.localStickVx,
+        this.localStickVy,
+        dtSec,
+        PLAYER_SPEED_TILES_PER_SEC
+      );
+      cur.x = next.x;
+      cur.y = next.y;
+      // Gentle reconciliation toward authoritative state so there is never visible rubber-banding
+      const pull = 1 - Math.exp(-5.5 * dtSec);
+      cur.x += (authX - cur.x) * pull;
+      cur.y += (authY - cur.y) * pull;
+    } else {
+      // Smooth glide to resting/auto-pathed authoritative position
+      const blend = 1 - Math.exp(-18 * dtSec);
+      cur.x += (authX - cur.x) * blend;
+      cur.y += (authY - cur.y) * blend;
+    }
+
+    return cur;
+  }
+
+  private getInterpolated(id: string, tx: number, ty: number, dtSec: number): VisualPos {
     let cur = this.smoothPos.get(id);
     if (!cur) {
       cur = { x: tx, y: ty };
@@ -146,8 +207,9 @@ export class WorldRenderer {
       cur.x = tx;
       cur.y = ty;
     } else {
-      cur.x += dx * 0.28;
-      cur.y += dy * 0.28;
+      const blend = 1 - Math.exp(-14 * dtSec);
+      cur.x += dx * blend;
+      cur.y += dy * blend;
     }
     return cur;
   }
@@ -215,6 +277,11 @@ export class WorldRenderer {
   }
 
   private render(now: number): void {
+    const dtSec = this.lastFrameTime
+      ? Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000))
+      : 1 / 60;
+    this.lastFrameTime = now;
+
     const ctx = this.ctx;
     const ts = this.tileSize;
     const rect = this.canvas.getBoundingClientRect();
@@ -226,7 +293,7 @@ export class WorldRenderer {
 
     if (!this.map || !this.snapshot || !this.self) return;
 
-    const selfPos = this.getInterpolated(this.self.id, this.self.x, this.self.y);
+    const selfPos = this.updateLocalPosition(this.self.id, this.self.x, this.self.y, dtSec);
     const targetCamX = (selfPos.x + 0.5) * ts;
     const targetCamY = (selfPos.y + 0.5) * ts;
     if (!this.camInitialized) {
@@ -234,12 +301,13 @@ export class WorldRenderer {
       this.camY = targetCamY;
       this.camInitialized = true;
     } else {
-      this.camX += (targetCamX - this.camX) * 0.16;
-      this.camY += (targetCamY - this.camY) * 0.16;
+      const camBlend = 1 - Math.exp(-12 * dtSec);
+      this.camX += (targetCamX - this.camX) * camBlend;
+      this.camY += (targetCamY - this.camY) * camBlend;
     }
 
-    const offsetX = Math.round(viewW / 2 - this.camX);
-    const offsetY = Math.round(viewH / 2 - this.camY);
+    const offsetX = viewW / 2 - this.camX;
+    const offsetY = viewH / 2 - this.camY;
 
     ctx.save();
     ctx.translate(offsetX, offsetY);
@@ -255,7 +323,7 @@ export class WorldRenderer {
       for (let x = minTileX; x <= maxTileX; x++) {
         const tileImg = this.atlas.tiles.get(row[x]);
         if (tileImg) {
-          ctx.drawImage(tileImg, x * ts, y * ts, ts, ts);
+          ctx.drawImage(tileImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
         }
       }
     }
@@ -413,7 +481,7 @@ export class WorldRenderer {
 
     // Monsters
     for (const mon of this.snapshot.monsters) {
-      const vp = this.getInterpolated(mon.id, mon.x, mon.y);
+      const vp = this.getInterpolated(mon.id, mon.x, mon.y, dtSec);
       const px = vp.x * ts;
       const py = vp.y * ts;
       const scale = mon.isBoss ? 1.45 : 1;
@@ -454,11 +522,12 @@ export class WorldRenderer {
     }
 
     // Players
+    const localMoving = Math.hypot(this.localStickVx, this.localStickVy) >= 0.05;
     for (const p of this.snapshot.players) {
-      const vp = this.getInterpolated(p.id, p.x, p.y);
+      const isSelf = p.id === this.self.id;
+      const vp = isSelf ? selfPos : this.getInterpolated(p.id, p.x, p.y, dtSec);
       const px = vp.x * ts;
       const py = vp.y * ts;
-      const isSelf = p.id === this.self.id;
       const isPartyMate = Boolean(this.self.partyId && p.partyId === this.self.partyId && !isSelf);
 
       this.drawShadow(ctx, px + ts / 2, py + ts - 5, ts * 0.3);
@@ -481,9 +550,11 @@ export class WorldRenderer {
       }
 
       const sprite = this.atlas.classes.get(p.classId)!;
-      const bob = Math.sin(now / 200) * 1.2;
+      const bob =
+        isSelf && localMoving ? -Math.abs(Math.sin(now / 90)) * 3.2 : Math.sin(now / 260) * 1.0;
+      const facingLeft = isSelf && this.localFacing ? this.localFacing === 'left' : p.dir === 'left';
       ctx.save();
-      if (p.dir === 'left') {
+      if (facingLeft) {
         ctx.translate(px + ts, py - 4 + bob);
         ctx.scale(-1, 1);
         ctx.drawImage(sprite, 0, 0, ts, ts);

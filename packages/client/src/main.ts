@@ -6,7 +6,6 @@ import {
   SPELLS,
   type ChatMessage,
   type ClassId,
-  type Direction,
   type PartyState,
   type PlayerState,
   type ServerMessage,
@@ -359,8 +358,11 @@ const joystick = new DynamicJoystick({
   isBlocked: () => openModal !== null || !selfPlayer,
   pickEntity: (clientX, clientY) => renderer.pickAtScreen(clientX, clientY),
   onStickActivate: () => hapticTap(false),
-  onMoveVec: ({ dx, dy }) => {
-    network.send({ type: 'move_vec', dx, dy });
+  onStickInput: ({ vx, vy }) => {
+    renderer.setLocalStick(vx, vy);
+  },
+  onStickNetwork: ({ vx, vy }) => {
+    network.send({ type: 'move_stick', vx, vy });
   },
   onEntityTap: (hit) => {
     hapticTap(hit.kind === 'monster');
@@ -384,26 +386,49 @@ const joystick = new DynamicJoystick({
   }
 });
 
-// Keyboard shortcuts for desktop & iPad Magic Keyboard
+// Smooth continuous WASD / Arrow keyboard movement + spell/potion hotkeys for desktop & iPad Magic Keyboard
+const heldMoveKeys = new Set<string>();
+const MOVE_KEY_MAP: Record<string, { dx: number; dy: number }> = {
+  w: { dx: 0, dy: -1 },
+  arrowup: { dx: 0, dy: -1 },
+  s: { dx: 0, dy: 1 },
+  arrowdown: { dx: 0, dy: 1 },
+  a: { dx: -1, dy: 0 },
+  arrowleft: { dx: -1, dy: 0 },
+  d: { dx: 1, dy: 0 },
+  arrowright: { dx: 1, dy: 0 }
+};
+
+function syncKeyboardMoveVector(): void {
+  let vx = 0;
+  let vy = 0;
+  for (const k of heldMoveKeys) {
+    const v = MOVE_KEY_MAP[k];
+    if (v) {
+      vx += v.dx;
+      vy += v.dy;
+    }
+  }
+  const mag = Math.hypot(vx, vy);
+  if (mag > 0) {
+    vx /= mag;
+    vy /= mag;
+  }
+  renderer.setLocalStick(vx, vy);
+  network.send({ type: 'move_stick', vx, vy });
+}
+
 window.addEventListener('keydown', (ev) => {
   if (!selfPlayer) return;
   if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT') return;
 
   const key = ev.key.toLowerCase();
-  const dirMap: Record<string, Direction> = {
-    w: 'up',
-    arrowup: 'up',
-    s: 'down',
-    arrowdown: 'down',
-    a: 'left',
-    arrowleft: 'left',
-    d: 'right',
-    arrowright: 'right'
-  };
-
-  if (dirMap[key]) {
+  if (MOVE_KEY_MAP[key]) {
     ev.preventDefault();
-    network.send({ type: 'step', dir: dirMap[key] });
+    if (!heldMoveKeys.has(key)) {
+      heldMoveKeys.add(key);
+      syncKeyboardMoveVector();
+    }
     return;
   }
   if (key === '1' || key === '2' || key === '3') {
@@ -425,6 +450,20 @@ window.addEventListener('keydown', (ev) => {
   }
   if (key === 'escape' && openModal) {
     closeGameModal();
+  }
+});
+
+window.addEventListener('keyup', (ev) => {
+  const key = ev.key.toLowerCase();
+  if (heldMoveKeys.delete(key)) {
+    syncKeyboardMoveVector();
+  }
+});
+
+window.addEventListener('blur', () => {
+  if (heldMoveKeys.size > 0) {
+    heldMoveKeys.clear();
+    syncKeyboardMoveVector();
   }
 });
 

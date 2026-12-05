@@ -321,6 +321,7 @@ export type ClientMessage =
   | { type: 'move_to'; x: number; y: number }
   | { type: 'step'; dir: Direction }
   | { type: 'move_vec'; dx: -1 | 0 | 1; dy: -1 | 0 | 1 }
+  | { type: 'move_stick'; vx: number; vy: number }
   | { type: 'target'; monsterId: string | null }
   | { type: 'cast_spell'; spellId: string }
   | { type: 'use_item'; itemId: string }
