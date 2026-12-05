@@ -143,20 +143,46 @@ function buildValenhold(): ZoneBlueprint {
   const h = 18;
   const tiles = makeGrid(w, h, 'grass', 'tree');
 
-  // Cobblestone town square
-  paintRect(tiles, 4, 4, 19, 13, 'stone');
-  // Crossroad paths
-  paintRect(tiles, 11, 1, 12, 16, 'path');
+  // Organic winding dirt village roads & cottage front yards
+  paintRect(tiles, 11, 4, 12, 16, 'path');
   paintRect(tiles, 1, 8, 22, 9, 'path');
+  // Forge yard (Orin)
+  paintRect(tiles, 6, 5, 8, 7, 'path');
+  paintRect(tiles, 8, 7, 10, 8, 'path');
+  // Sanctuary yard (Sister Elara)
+  paintRect(tiles, 14, 6, 16, 8, 'path');
+  // Training ground yard & south-east shop yard (Bram)
+  paintRect(tiles, 6, 10, 9, 12, 'path');
+  paintRect(tiles, 12, 13, 17, 14, 'path');
+
+  // Cozy cobblestone courtyard framing the central healing fountain
+  paintRect(tiles, 10, 7, 13, 9, 'stone');
+
+  // Four medieval village cottage footprints (rendered as thatched & crimson-shingle cottages by the client)
+  // 1. Orin's Forge (crimson roof + stone chimney + sword sign)
+  paintRect(tiles, 6, 3, 8, 4, 'wall');
+  // 2. Valenhold Guild Hall (golden thatched roof + round attic window)
+  paintRect(tiles, 10, 2, 12, 3, 'wall');
+  // 3. Sanctuary Apothecary (crimson roof + healing sign)
+  paintRect(tiles, 14, 4, 16, 5, 'wall');
+  // 4. Bram's Provisioner Shop (golden thatched roof + potion sign)
+  paintRect(tiles, 15, 11, 17, 12, 'wall');
+
   // Central healing fountain
   tiles[8][11] = 'fountain';
   tiles[8][12] = 'fountain';
 
   // Scenic pond in SW corner
   paintRect(tiles, 2, 13, 5, 15, 'water');
-  // Decorative trees
-  tiles[2][4] = 'tree';
+
+  // Lush grove trees framing the village edges
+  tiles[2][2] = 'tree';
+  tiles[3][2] = 'tree';
+  tiles[5][2] = 'tree';
   tiles[2][19] = 'tree';
+  tiles[3][20] = 'tree';
+  tiles[6][20] = 'tree';
+  tiles[14][20] = 'tree';
   tiles[15][19] = 'tree';
   tiles[15][20] = 'tree';
 
@@ -208,7 +234,7 @@ function buildValenhold(): ZoneBlueprint {
           name: 'Bram the Quartermaster',
           role: 'merchant',
           x: 16,
-          y: 11,
+          y: 13,
           sprite: 'npc_merchant',
           dialogue: 'Potions, Starlight Stones, and Warding Charms—stock up before hunting!'
         }

@@ -189,8 +189,8 @@ button {
 }
 
 .class-preview-canvas {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   image-rendering: pixelated;
   background: #14110e;
   border-radius: 8px;
