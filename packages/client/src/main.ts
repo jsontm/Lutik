@@ -299,8 +299,7 @@ network.subscribe((msg: ServerMessage) => {
       selfPlayer = msg.self;
       currentSnapshot = msg.snapshot;
       currentParties = msg.parties;
-      renderer.self = msg.self;
-      renderer.snapshot = msg.snapshot;
+      renderer.setSnapshot(msg.self, msg.snapshot);
       updateHud();
       refreshOpenModalIfChanged();
       break;
@@ -316,6 +315,13 @@ network.subscribe((msg: ServerMessage) => {
           hapticTap(true);
         } else if (e.kind === 'damage') {
           audio.playHit(false);
+        } else if (e.kind === 'block') {
+          audio.playShieldBlock();
+          hapticTap(false);
+        } else if (e.kind === 'dodge') {
+          audio.playDodgeRoll();
+        } else if (e.kind === 'blink') {
+          audio.playBlink();
         } else if (e.kind === 'heal') {
           audio.playHeal();
         } else if (e.kind === 'loot') {
@@ -373,6 +379,7 @@ const joystick = new DynamicJoystick({
     hapticTap(hit.kind === 'monster');
     switch (hit.kind) {
       case 'monster':
+        renderer.facePoint(hit.monster.x, hit.monster.y);
         network.send({ type: 'target', monsterId: hit.monster.id });
         break;
       case 'npc':
@@ -388,6 +395,13 @@ const joystick = new DynamicJoystick({
         network.send({ type: 'pickup_loot', lootId: hit.loot.id });
         break;
     }
+  },
+  onGroundTap: () => {
+    if (selfPlayer?.targetId) {
+      network.send({ type: 'target', monsterId: null });
+      return true;
+    }
+    return false;
   }
 });
 
@@ -567,9 +581,19 @@ modalBackdrop.addEventListener('pointerdown', (ev) => {
 });
 
 function triggerSpell(spellId: string): void {
-  audio.playSpell();
+  const spell = SPELLS[spellId];
+  if (spell?.kind === 'block') {
+    audio.playShieldBlock();
+  } else if (spell?.kind === 'blink') {
+    audio.playBlink();
+  } else if (spell?.kind === 'dodge_roll') {
+    audio.playDodgeRoll();
+  } else {
+    audio.playSpell();
+  }
   hapticTap(true);
-  network.send({ type: 'cast_spell', spellId });
+  const { aimX, aimY } = renderer.getAimVector();
+  network.send({ type: 'cast_spell', spellId, aimX, aimY });
 }
 
 function openGameModal(modal: ModalId): void {
@@ -736,6 +760,24 @@ function updateHud(): void {
     partySidebar.hidden = true;
   }
 
+  const SPELL_SHORT_LABELS: Record<string, string> = {
+    knight_shield_block: 'Block',
+    knight_aegis_strike: 'Aegis',
+    knight_sanctuary_mend: 'Mend',
+    knight_radiant_cleave: 'Cleave',
+    knight_mystic_taunt: 'Taunt',
+    wizard_arcane_bolt: 'Bolt',
+    wizard_blink: 'Blink',
+    wizard_frost_nova: 'Frost',
+    wizard_mana_barrier: 'Shield',
+    wizard_starfall: 'Meteor',
+    ranger_piercing_shot: 'Pierce',
+    ranger_dodge_roll: 'Roll',
+    ranger_volley: 'Volley',
+    ranger_natures_mend: 'Mend',
+    ranger_hawk_eye: 'Focus'
+  };
+
   const now = currentSnapshot?.serverTime ?? Date.now();
   const spellSig = selfPlayer.equippedSpells.join(',');
   if (spellSig !== lastSpellBarSig) {
@@ -745,6 +787,7 @@ function updateHud(): void {
     selfPlayer.equippedSpells.forEach((spId, idx) => {
       const sp = SPELLS[spId];
       if (!sp) return;
+      const shortName = SPELL_SHORT_LABELS[sp.id] ?? sp.name.split(' ')[0];
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'action-slot slot-spell';
@@ -752,7 +795,7 @@ function updateHud(): void {
       btn.title = `${sp.name} (${sp.mpCost} MP)`;
       btn.innerHTML = `
         <span class="slot-key">${idx + 1}</span>
-        <span class="slot-name">${sp.name.split(' ')[0]}</span>
+        <span class="slot-name">${shortName}</span>
         <span class="slot-cost">${sp.mpCost}mp</span>
       `;
       const cd = document.createElement('span');

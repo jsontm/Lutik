@@ -1,10 +1,22 @@
-import type { Rarity } from './types.js';
+import type { ProjectileStyle, Rarity } from './types.js';
 
 export interface LootDropEntry {
   templateId: string;
   chance: number; // 0..1 probability on kill
   minRarity?: Rarity;
   luckBoost?: number;
+}
+
+export interface EnemyProjectileSpec {
+  style: ProjectileStyle;
+  color: string;
+  speed: number; // tiles per second (fair & dodgeable like RotMG!)
+  range: number; // max travel distance in tiles
+  radius: number; // hitbox radius in tiles
+  count: number; // number of projectiles per volley
+  spreadDeg: number; // total angular spread for fans
+  radial?: boolean; // fires a full 360-degree ring
+  altRadialCount?: number; // bosses alternate aimed fan + radial bullet ring!
 }
 
 export interface MonsterTemplate {
@@ -15,6 +27,7 @@ export interface MonsterTemplate {
   attack: number;
   defense: number;
   attackRange: number;
+  preferredRange?: number; // ranged skirmishers keep comfortable spacing
   attackCooldownMs: number;
   moveIntervalMs: number;
   aggroRange: number;
@@ -25,6 +38,7 @@ export interface MonsterTemplate {
   isBoss: boolean;
   isTrainingDummy?: boolean;
   sprite: string;
+  projectile?: EnemyProjectileSpec;
   drops: LootDropEntry[];
   zoneTags: string[];
 }
@@ -37,7 +51,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     maxHp: 500,
     attack: 4,
     defense: 2,
-    attackRange: 1,
+    attackRange: 1.4,
     attackCooldownMs: 1800,
     moveIntervalMs: 999999,
     aggroRange: 0,
@@ -58,16 +72,25 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     maxHp: 75,
     attack: 9,
     defense: 3,
-    attackRange: 1,
-    attackCooldownMs: 1450,
-    moveIntervalMs: 900,
-    aggroRange: 3,
+    attackRange: 4.5,
+    attackCooldownMs: 1750,
+    moveIntervalMs: 920,
+    aggroRange: 5,
     xpReward: 28,
     goldMin: 8,
     goldMax: 16,
     respawnMs: 7000,
     isBoss: false,
     sprite: 'slime',
+    projectile: {
+      style: 'slime',
+      color: '#6dff78',
+      speed: 4.2,
+      range: 5.5,
+      radius: 0.34,
+      count: 1,
+      spreadDeg: 0
+    },
     drops: [
       { templateId: 'health_potion', chance: 0.28 },
       { templateId: 'starlight_stone', chance: 0.22 },
@@ -84,16 +107,25 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     maxHp: 115,
     attack: 14,
     defense: 5,
-    attackRange: 1,
-    attackCooldownMs: 1250,
-    moveIntervalMs: 750,
-    aggroRange: 4,
+    attackRange: 5.2,
+    attackCooldownMs: 1550,
+    moveIntervalMs: 780,
+    aggroRange: 6,
     xpReward: 44,
     goldMin: 12,
     goldMax: 24,
     respawnMs: 8000,
     isBoss: false,
     sprite: 'spider',
+    projectile: {
+      style: 'venom',
+      color: '#d470ff',
+      speed: 5.0,
+      range: 6.0,
+      radius: 0.32,
+      count: 2,
+      spreadDeg: 20
+    },
     drops: [
       { templateId: 'mana_potion', chance: 0.28 },
       { templateId: 'starlight_stone', chance: 0.28 },
@@ -111,16 +143,26 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     maxHp: 155,
     attack: 18,
     defense: 7,
-    attackRange: 3,
-    attackCooldownMs: 1350,
+    attackRange: 6.0,
+    preferredRange: 4.0,
+    attackCooldownMs: 1400,
     moveIntervalMs: 720,
-    aggroRange: 5,
+    aggroRange: 6.5,
     xpReward: 68,
     goldMin: 20,
     goldMax: 38,
     respawnMs: 9000,
     isBoss: false,
     sprite: 'goblin',
+    projectile: {
+      style: 'dagger',
+      color: '#ff964f',
+      speed: 6.2,
+      range: 7.0,
+      radius: 0.32,
+      count: 1,
+      spreadDeg: 0
+    },
     drops: [
       { templateId: 'starlight_stone', chance: 0.35 },
       { templateId: 'valen_greatsword', chance: 0.12, luckBoost: 0.2 },
@@ -137,16 +179,25 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     maxHp: 230,
     attack: 25,
     defense: 11,
-    attackRange: 1,
-    attackCooldownMs: 1200,
-    moveIntervalMs: 700,
-    aggroRange: 5,
+    attackRange: 5.8,
+    attackCooldownMs: 1450,
+    moveIntervalMs: 720,
+    aggroRange: 6.5,
     xpReward: 105,
     goldMin: 32,
     goldMax: 58,
     respawnMs: 9500,
     isBoss: false,
     sprite: 'skeleton',
+    projectile: {
+      style: 'bone',
+      color: '#f2e8d5',
+      speed: 5.8,
+      range: 6.8,
+      radius: 0.32,
+      count: 2,
+      spreadDeg: 16
+    },
     drops: [
       { templateId: 'starlight_stone', chance: 0.42 },
       { templateId: 'safe_charm', chance: 0.08 },
@@ -161,18 +212,28 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     name: 'Ember Imp',
     level: 6,
     maxHp: 270,
-    attack: 30,
+    attack: 28,
     defense: 12,
-    attackRange: 4,
-    attackCooldownMs: 1300,
+    attackRange: 6.5,
+    preferredRange: 4.5,
+    attackCooldownMs: 1500,
     moveIntervalMs: 680,
-    aggroRange: 5,
+    aggroRange: 7,
     xpReward: 132,
     goldMin: 40,
     goldMax: 72,
     respawnMs: 10000,
     isBoss: false,
     sprite: 'imp',
+    projectile: {
+      style: 'fireball',
+      color: '#ff642e',
+      speed: 5.3,
+      range: 7.4,
+      radius: 0.35,
+      count: 3,
+      spreadDeg: 36
+    },
     drops: [
       { templateId: 'mana_potion', chance: 0.35 },
       { templateId: 'starlight_stone', chance: 0.48 },
@@ -187,18 +248,28 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     name: 'Ashen Golem',
     level: 7,
     maxHp: 420,
-    attack: 36,
+    attack: 34,
     defense: 18,
-    attackRange: 1,
-    attackCooldownMs: 1500,
-    moveIntervalMs: 880,
-    aggroRange: 5,
+    attackRange: 4.6,
+    attackCooldownMs: 1850,
+    moveIntervalMs: 900,
+    aggroRange: 6,
     xpReward: 185,
     goldMin: 55,
     goldMax: 95,
     respawnMs: 12000,
     isBoss: false,
     sprite: 'golem',
+    projectile: {
+      style: 'orb',
+      color: '#ffaa33',
+      speed: 3.7,
+      range: 5.4,
+      radius: 0.38,
+      count: 8,
+      spreadDeg: 360,
+      radial: true
+    },
     drops: [
       { templateId: 'starlight_stone', chance: 0.6 },
       { templateId: 'safe_charm', chance: 0.14 },
@@ -214,18 +285,28 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     name: "Lutik's Crypt Warden",
     level: 5,
     maxHp: 680,
-    attack: 32,
+    attack: 30,
     defense: 14,
-    attackRange: 2,
-    attackCooldownMs: 1350,
-    moveIntervalMs: 740,
-    aggroRange: 8,
+    attackRange: 6.5,
+    attackCooldownMs: 1450,
+    moveIntervalMs: 760,
+    aggroRange: 9,
     xpReward: 380,
     goldMin: 150,
     goldMax: 240,
     respawnMs: 0,
     isBoss: true,
     sprite: 'boss_warden',
+    projectile: {
+      style: 'orb',
+      color: '#ff4757',
+      speed: 5.4,
+      range: 8.4,
+      radius: 0.38,
+      count: 5,
+      spreadDeg: 52,
+      altRadialCount: 10
+    },
     drops: [
       { templateId: 'starlight_stone', chance: 1.0 },
       { templateId: 'safe_charm', chance: 0.65 },
@@ -241,18 +322,28 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     name: 'Abyssal Archlich',
     level: 8,
     maxHp: 1150,
-    attack: 44,
+    attack: 42,
     defense: 19,
-    attackRange: 4,
-    attackCooldownMs: 1300,
-    moveIntervalMs: 720,
-    aggroRange: 9,
+    attackRange: 7.5,
+    attackCooldownMs: 1400,
+    moveIntervalMs: 740,
+    aggroRange: 10,
     xpReward: 720,
     goldMin: 280,
     goldMax: 420,
     respawnMs: 0,
     isBoss: true,
     sprite: 'boss_lich',
+    projectile: {
+      style: 'bolt',
+      color: '#5ec8f2',
+      speed: 6.0,
+      range: 9.0,
+      radius: 0.38,
+      count: 5,
+      spreadDeg: 56,
+      altRadialCount: 12
+    },
     drops: [
       { templateId: 'starlight_stone', chance: 1.0 },
       { templateId: 'safe_charm', chance: 0.9 },

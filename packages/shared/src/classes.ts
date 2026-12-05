@@ -32,24 +32,24 @@ export const CLASS_DEFS: Record<ClassId, ClassDefinition> = {
     title: 'Aegis Vanguard',
     primarySkill: 'melee',
     description:
-      'Armored frontline stalwart wielding rune-etched blades and shields. High HP, strong Defense scaling, and party taunt.',
+      'Armored melee fighter with short-range sword swings, Shield Block against enemy projectiles, and aimed shockwaves.',
     baseHp: 135,
     baseMp: 45,
     hpPerLevel: 24,
     mpPerLevel: 6,
-    baseAttack: 14,
+    baseAttack: 15,
     baseDefense: 12,
     baseMagic: 6,
     baseCrit: 8,
-    attackRange: 1,
-    fallbackRangedRange: 3,
-    attackCooldownMs: 950,
+    attackRange: 1.9,
+    fallbackRangedRange: 1.9,
+    attackCooldownMs: 820,
     neverMisses: false,
-    accentColor: '#d99b43',
+    accentColor: '#f2c15a',
     starterWeaponId: 'iron_runeblade',
     starterOffhandId: 'oak_buckler',
     starterArmorId: 'squire_hauberk',
-    starterSpells: ['knight_aegis_strike', 'knight_sanctuary_mend', 'knight_radiant_cleave']
+    starterSpells: ['knight_shield_block', 'knight_aegis_strike', 'knight_sanctuary_mend']
   },
   wizard: {
     id: 'wizard',
@@ -57,7 +57,7 @@ export const CLASS_DEFS: Record<ClassId, ClassDefinition> = {
     title: 'Astral Arcanist',
     primarySkill: 'magic',
     description:
-      'Long-range spellcaster whose astral bolts never miss. Excels at AoE dungeon clears and mana-barrier sustain.',
+      'Mid-range spellcaster slinging blazing fireballs, aimed arcane lances, and short-range Arcane Blink teleports.',
     baseHp: 85,
     baseMp: 110,
     hpPerLevel: 12,
@@ -66,14 +66,14 @@ export const CLASS_DEFS: Record<ClassId, ClassDefinition> = {
     baseDefense: 6,
     baseMagic: 18,
     baseCrit: 10,
-    attackRange: 5,
-    fallbackRangedRange: 5,
-    attackCooldownMs: 1050,
+    attackRange: 5.2,
+    fallbackRangedRange: 5.2,
+    attackCooldownMs: 920,
     neverMisses: true,
-    accentColor: '#4fa3d1',
+    accentColor: '#ff8a3d',
     starterWeaponId: 'apprentice_staff',
     starterArmorId: 'initiate_robe',
-    starterSpells: ['wizard_arcane_bolt', 'wizard_frost_nova', 'wizard_mana_barrier']
+    starterSpells: ['wizard_arcane_bolt', 'wizard_blink', 'wizard_frost_nova']
   },
   ranger: {
     id: 'ranger',
@@ -81,7 +81,7 @@ export const CLASS_DEFS: Record<ClassId, ClassDefinition> = {
     title: 'Verdant Marksman',
     primarySkill: 'distance',
     description:
-      'Swift bowman with high critical strikes, rapid fire cadence, and kiting mobility for bosses and open fields.',
+      'Long-range bowman with rapid arrows, evasive Dodge Roll i-frames, and aimed piercing volleys.',
     baseHp: 105,
     baseMp: 70,
     hpPerLevel: 17,
@@ -90,14 +90,14 @@ export const CLASS_DEFS: Record<ClassId, ClassDefinition> = {
     baseDefense: 8,
     baseMagic: 7,
     baseCrit: 18,
-    attackRange: 4,
-    fallbackRangedRange: 4,
-    attackCooldownMs: 780,
+    attackRange: 7.2,
+    fallbackRangedRange: 7.2,
+    attackCooldownMs: 740,
     neverMisses: false,
-    accentColor: '#5cb874',
+    accentColor: '#7be08a',
     starterWeaponId: 'ashwood_bow',
     starterArmorId: 'scout_jerkin',
-    starterSpells: ['ranger_piercing_shot', 'ranger_volley', 'ranger_natures_mend']
+    starterSpells: ['ranger_piercing_shot', 'ranger_dodge_roll', 'ranger_volley']
   }
 };
 

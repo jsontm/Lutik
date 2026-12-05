@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CLASS_DEFS,
   computePlayerStats,
   createItemInstance,
   GameWorld,
@@ -257,5 +258,313 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 1, vy: 0 }, 2000);
     world.tick(2150);
     expect(ranger.zoneId).toBe('meadows');
+  });
+
+  it('enforces distinct class auto-attack ranges (Knight < Wizard < Ranger), move-while-auto-attacking, and clean stop on leaving range or tapping away', async () => {
+    expect(CLASS_DEFS.knight.attackRange).toBeLessThan(CLASS_DEFS.wizard.attackRange);
+    expect(CLASS_DEFS.wizard.attackRange).toBeLessThan(CLASS_DEFS.ranger.attackRange);
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const kMsgs: ServerMessage[] = [];
+    const wMsgs: ServerMessage[] = [];
+    const rMsgs: ServerMessage[] = [];
+
+    const knight = await world.addPlayer('SirK', 'knight', (m) => kMsgs.push(m));
+    const wizard = await world.addPlayer('ArchW', 'wizard', (m) => wMsgs.push(m));
+    const ranger = await world.addPlayer('LongR', 'ranger', (m) => rMsgs.push(m));
+
+    const getSnap = (arr: ServerMessage[]) => {
+      const st = [...arr].reverse().find((m) => m.type === 'state');
+      return st && st.type === 'state' ? st.snapshot : null;
+    };
+    const dummy = getSnap(kMsgs)!.monsters[0]; // (6, 11)
+
+    // 1. Knight swings sword with slash FX in melee range (1.5 tiles), and stops auto-attacking upon stepping outside 1.9
+    knight.x = dummy.x + 1.5;
+    knight.y = dummy.y;
+    world.handleMessage(knight.id, { type: 'target', monsterId: dummy.id }, 1000);
+    world.tick(1050);
+    expect(knight.attackAnimUntil).toBeGreaterThan(1050);
+    const slashFx = kMsgs.some((m) => m.type === 'effects' && m.events.some((e) => e.kind === 'slash'));
+    expect(slashFx).toBe(true);
+
+    // Step east past Knight's 1.9 melee range -> stops auto-attacking cleanly
+    world.handleMessage(knight.id, { type: 'move_stick', vx: 1, vy: 0 }, 1100);
+    world.tick(1300); // moves > 0.9 tiles east -> dist > 2.4 > 1.9
+    world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 1300);
+    expect(knight.targetId).toBeNull();
+    expect(knight.isAttacking).toBe(false);
+
+    // 2. Wizard shoots physical Fireball projectile at medium range (4.2 tiles) AND keeps auto-attacking while strafing!
+    wizard.x = dummy.x + 4.2;
+    wizard.y = dummy.y;
+    world.tick(2000);
+    world.handleMessage(wizard.id, { type: 'target', monsterId: dummy.id }, 2000);
+    world.handleMessage(wizard.id, { type: 'move_stick', vx: 0, vy: -1 }, 2000); // strafe north while attacking
+    world.tick(2050);
+    const snapW = getSnap(wMsgs)!;
+    const fireball = snapW.projectiles.find((p) => p.ownerId === wizard.id && p.style === 'fireball');
+    expect(fireball).toBeTruthy();
+    expect(wizard.y).toBeLessThan(dummy.y); // actively moved while firing!
+    expect(wizard.targetId).toBe(dummy.id);
+    expect(wizard.isAttacking).toBe(true);
+    world.handleMessage(wizard.id, { type: 'move_stick', vx: 0, vy: 0 }, 2050);
+
+    // Tapping an NPC or untargeting cleanly stops auto-attack
+    world.handleMessage(wizard.id, { type: 'interact_npc', npcId: 'npc_healer' }, 2100);
+    expect(wizard.targetId).toBeNull();
+    expect(wizard.isAttacking).toBe(false);
+
+    // 3. Ranger shoots physical Arrow projectile at long range (6.5 tiles — beyond Wizard's 5.2 range!)
+    ranger.x = dummy.x + 6.5;
+    ranger.y = dummy.y;
+    world.tick(3000);
+    world.handleMessage(ranger.id, { type: 'target', monsterId: dummy.id }, 3000);
+    world.tick(3050);
+    const snapR = getSnap(rMsgs)!;
+    const arrow = snapR.projectiles.find((p) => p.ownerId === ranger.id && p.style === 'arrow');
+    expect(arrow).toBeTruthy();
+  });
+
+  it('requires aimed attack abilities to face the enemy and allows auto-attack projectiles to miss moving foes', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const wizard = await world.addPlayer('AimMage', 'wizard', (m) => msgs.push(m));
+    const ranger = await world.addPlayer('AimBow', 'ranger', () => {});
+
+    const getSnap = () => {
+      const st = [...msgs].reverse().find((m) => m.type === 'state');
+      return st && st.type === 'state' ? st.snapshot : null;
+    };
+    const dummy = getSnap()!.monsters[0]; // (6, 11)
+
+    // Place Wizard 3 tiles EAST of dummy, face AWAY (East: aimX = 1, aimY = 0) and cast Arcane Bolt
+    wizard.x = dummy.x + 3;
+    wizard.y = dummy.y;
+    const dummyHpStart = dummy.hp;
+    world.tick(1000);
+    world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_arcane_bolt', aimX: 1, aimY: 0 }, 1000);
+    for (let t = 1050; t <= 1600; t += 50) {
+      world.tick(t);
+    }
+    // Bolt flew East away from dummy -> dummy took ZERO damage!
+    expect(getSnap()!.monsters[0].hp).toBe(dummyHpStart);
+
+    // Now face WEST toward the dummy (aimX = -1, aimY = 0) and cast Arcane Bolt -> connects!
+    world.tick(4000);
+    world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_arcane_bolt', aimX: -1, aimY: 0 }, 4000);
+    for (let t = 4050; t <= 4600; t += 50) {
+      world.tick(t);
+    }
+    expect(getSnap()!.monsters[0].hp).toBeLessThan(dummyHpStart);
+
+    // Ranger Arrow Volley fires a 5-arrow aimed fan spread in facing direction
+    ranger.x = dummy.x + 6;
+    ranger.y = dummy.y;
+    world.tick(5000);
+    world.handleMessage(ranger.id, { type: 'cast_spell', spellId: 'ranger_volley', aimX: -1, aimY: 0 }, 5000);
+    world.tick(5050);
+    const volleyArrows = getSnap()!.projectiles.filter((p) => p.ownerId === ranger.id && p.style === 'arrow');
+    expect(volleyArrows.length).toBe(5);
+    // All arrows travel westward (vx < 0) in a fan spread
+    expect(volleyArrows.every((p) => p.vx < 0)).toBe(true);
+    const vySet = new Set(volleyArrows.map((p) => Number(p.vy.toFixed(2))));
+    expect(vySet.size).toBe(5);
+
+    // Auto-attack fireball projectile misses if target moves out of flight path!
+    // Enter Whispering Meadows and target an Emerald Slime from 4.8 tiles away
+    world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 6000);
+    wizard.x = 22;
+    wizard.y = 8;
+    world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 6050);
+    expect(wizard.zoneId).toBe('meadows');
+    world.tick(6100);
+    const meadowsSnap = getSnap()!;
+    const slime = meadowsSnap.monsters.find((m) => m.templateId === 'emerald_slime')!;
+    expect(slime).toBeTruthy();
+
+    // Stand 4.6 tiles west of slime so auto-attack spawns a fireball heading east
+    wizard.x = Math.max(2, slime.x - 4.6);
+    wizard.y = slime.y;
+    const slimeHpBefore = slime.hp;
+    world.handleMessage(wizard.id, { type: 'target', monsterId: slime.id }, 6200);
+    world.tick(6250);
+    // Stop auto-attack immediately after first fireball spawns
+    world.handleMessage(wizard.id, { type: 'target', monsterId: null }, 6260);
+    // Move the internal slime monster 3 tiles south out of the fireball's path!
+    const internalZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { y: number; hp: number }> }> }).zones.get('meadows')!;
+    const internalSlime = internalZone.monsters.get(slime.id)!;
+    internalSlime.y += 3;
+    // Advance until fireball expires at maxRange -> slime dodged it cleanly (0 damage)!
+    for (let t = 6300; t <= 7200; t += 50) {
+      world.tick(t);
+    }
+    expect(internalSlime.hp).toBe(slimeHpBefore);
+  });
+
+  it('supports Knight Shield Block, Ranger Dodge Roll (dash + i-frames), and Wizard Arcane Blink (wall-safe teleport)', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const kMsgs: ServerMessage[] = [];
+    const rMsgs: ServerMessage[] = [];
+    const wMsgs: ServerMessage[] = [];
+
+    const knight = await world.addPlayer('TankK', 'knight', (m) => kMsgs.push(m));
+    const ranger = await world.addPlayer('RollR', 'ranger', (m) => rMsgs.push(m));
+    const wizard = await world.addPlayer('BlinkW', 'wizard', (m) => wMsgs.push(m));
+
+    // Teleport all three to Whispering Meadows
+    for (const p of [knight, ranger, wizard]) {
+      p.x = 22;
+      p.y = 8;
+      world.handleMessage(p.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    }
+    expect(knight.zoneId).toBe('meadows');
+
+    // 1. Wizard Arcane Blink: teleports ~3.8 tiles along facing direction on open road
+    wizard.x = 4;
+    wizard.y = 9;
+    world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_blink', aimX: 1, aimY: 0 }, 1100);
+    expect(wizard.x).toBeGreaterThan(7.4);
+    expect(wizard.invulnUntil).toBeGreaterThan(1100);
+    // Blinking straight into north tree border (y=0) stops safely without clipping into wall!
+    wizard.x = 4;
+    wizard.y = 1.6;
+    wizard.spellCooldowns['wizard_blink'] = 0;
+    wizard.mp = wizard.maxMp;
+    world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_blink', aimX: 0, aimY: -1 }, 1200);
+    expect(wizard.y).toBeGreaterThanOrEqual(0.75);
+
+    // 2. Ranger Dodge Roll: dashes smoothly ~3 tiles continuously with i-frames and phases through enemy projectile!
+    ranger.x = 5;
+    ranger.y = 9;
+    const rangerHpBefore = ranger.hp;
+    world.handleMessage(ranger.id, { type: 'cast_spell', spellId: 'ranger_dodge_roll', aimX: 1, aimY: 0 }, 2000);
+    expect(ranger.invulnUntil).toBeGreaterThan(2000);
+    // Spawn an enemy projectile right onto the Ranger's path during i-frames
+    const meadowsZone = (world as unknown as {
+      zones: Map<string, { projectiles: Map<string, Record<string, unknown>> }>;
+    }).zones.get('meadows')!;
+    meadowsZone.projectiles.set('test_dodge_shot', {
+      id: 'test_dodge_shot',
+      ownerKind: 'monster',
+      ownerId: 'm_test',
+      x: 6.2,
+      y: 9,
+      startX: 6.2,
+      startY: 9,
+      vx: -6,
+      vy: 0,
+      radius: 0.4,
+      style: 'slime',
+      color: '#5ee370',
+      maxRange: 8,
+      traveled: 0,
+      powerMultiplier: 1,
+      extraCrit: 0,
+      attackPower: 25,
+      pierce: false,
+      hitIds: new Set()
+    });
+    for (let t = 2040; t <= 2280; t += 40) {
+      world.tick(t);
+    }
+    expect(ranger.x).toBeGreaterThan(7.4);
+    expect(ranger.hp).toBe(rangerHpBefore); // 0 damage thanks to Dodge Roll i-frames!
+    const dodgeFx = rMsgs.some((m) => m.type === 'effects' && m.events.some((e) => e.kind === 'dodge' && e.text === 'DODGED!'));
+    expect(dodgeFx).toBe(true);
+
+    // 3. Knight Shield Block: intercepts and destroys enemy projectile with BLOCKED! and 0 HP loss!
+    knight.x = 12;
+    knight.y = 10;
+    const knightHpBefore = knight.hp;
+    world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_shield_block' }, 3000);
+    expect(knight.blockUntil).toBeGreaterThan(3000);
+    meadowsZone.projectiles.set('test_block_shot', {
+      id: 'test_block_shot',
+      ownerKind: 'monster',
+      ownerId: 'm_test',
+      x: 13.5,
+      y: 10,
+      startX: 13.5,
+      startY: 10,
+      vx: -8,
+      vy: 0,
+      radius: 0.35,
+      style: 'dagger',
+      color: '#f5b041',
+      maxRange: 8,
+      traveled: 0,
+      powerMultiplier: 1,
+      extraCrit: 0,
+      attackPower: 30,
+      pierce: false,
+      hitIds: new Set()
+    });
+    for (let t = 3040; t <= 3320; t += 40) {
+      world.tick(t);
+    }
+    expect(knight.hp).toBe(knightHpBefore);
+    expect(meadowsZone.projectiles.has('test_block_shot')).toBe(false);
+    const blockFx = kMsgs.some((m) => m.type === 'effects' && m.events.some((e) => e.kind === 'block' && e.text === 'BLOCKED!'));
+    expect(blockFx).toBe(true);
+  });
+
+  it('fires RotMG-style dodgeable enemy projectiles in Whispering Meadows that can be sidestepped or hit the player', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const ranger = await world.addPlayer('Dodger', 'ranger', (m) => msgs.push(m));
+
+    const getSnap = () => {
+      const st = [...msgs].reverse().find((m) => m.type === 'state');
+      return st && st.type === 'state' ? st.snapshot : null;
+    };
+
+    // Enter Whispering Meadows
+    ranger.x = 22;
+    ranger.y = 8;
+    world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    world.tick(1050);
+
+    const spider = getSnap()!.monsters.find((m) => m.templateId === 'briar_spider')!;
+    expect(spider).toBeTruthy();
+
+    // Stand 3.8 tiles west of Briar Spider so it fires a 2-shot venom V-spread
+    ranger.x = spider.x - 3.8;
+    ranger.y = spider.y;
+    const hpStart = ranger.hp;
+    let enemyProjectilesSeen = 0;
+    for (let t = 1100; t <= 3200; t += 50) {
+      world.tick(t);
+      const enemyShots = getSnap()!.projectiles.filter((p) => p.ownerKind === 'monster');
+      if (enemyShots.length > 0) {
+        enemyProjectilesSeen = Math.max(enemyProjectilesSeen, enemyShots.length);
+        // Immediately sidestep sharply north using analog stick to dodge the volley!
+        world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: -1 }, t);
+        break;
+      }
+    }
+    expect(enemyProjectilesSeen).toBeGreaterThanOrEqual(2); // Briar Spider fires 2-shot venom V-spread
+
+    // Keep sidestepping out of the line of fire while shots pass harmlessly by
+    for (let t = 3250; t <= 4000; t += 50) {
+      world.tick(t);
+    }
+    world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, 4000);
+    expect(ranger.hp).toBe(hpStart); // Completely dodged!
+
+    // Now stand still in front of an Emerald Slime and verify un-dodged enemy projectiles DO deal damage!
+    const slime = getSnap()!.monsters.find((m) => m.templateId === 'emerald_slime')!;
+    expect(slime).toBeTruthy();
+    ranger.x = slime.x - 2.6;
+    ranger.y = slime.y;
+    for (let t = 4050; t <= 8200; t += 50) {
+      world.tick(t);
+      if (ranger.hp < hpStart) break;
+    }
+    expect(ranger.hp).toBeLessThan(hpStart);
   });
 });

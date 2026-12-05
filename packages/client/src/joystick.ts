@@ -15,6 +15,7 @@ export interface DynamicJoystickOptions {
   onStickInput: (vec: StickVector) => void;
   onStickNetwork: (vec: StickVector) => void;
   onEntityTap: (hit: Exclude<TapPickResult, { kind: 'tile' }>) => void;
+  onGroundTap?: () => boolean;
   onStickActivate?: () => void;
 }
 
@@ -75,6 +76,8 @@ export class DynamicJoystick {
       if (this.activePointerId !== null) {
         if (isEntity) {
           this.opts.onEntityTap(hit);
+        } else if (!inCorner) {
+          this.opts.onGroundTap?.();
         }
         return;
       }
@@ -106,7 +109,10 @@ export class DynamicJoystick {
       if (isEntity) {
         this.opts.onEntityTap(hit);
       } else {
-        this.pulseHint();
+        const handled = this.opts.onGroundTap?.() ?? false;
+        if (!handled) {
+          this.pulseHint();
+        }
       }
     });
 

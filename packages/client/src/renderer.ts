@@ -1,4 +1,5 @@
 import {
+  CLASS_DEFS,
   moveContinuous,
   PLAYER_SPEED_TILES_PER_SEC,
   RARITY_TABLE,
@@ -9,6 +10,7 @@ import {
   type ObeliskState,
   type PlayerState,
   type PortalState,
+  type ProjectileState,
   type TileType,
   type ZoneMapData,
   type ZoneSnapshot
@@ -71,10 +73,14 @@ export class WorldRenderer {
   private tapMarker: { x: number; y: number; expiresAt: number } | null = null;
   private rafId: number | null = null;
   private lastFrameTime = 0;
+  private snapshotReceivedAt = 0;
+  private lastSelfAttackAt = -1;
   private zoomIndex = 0;
   private tileSize = 48;
   private localStickVx = 0;
   private localStickVy = 0;
+  private localAimX = 1;
+  private localAimY = 0;
   private localFacing: 'left' | 'right' | null = null;
 
   public map: ZoneMapData | null = null;
@@ -90,12 +96,62 @@ export class WorldRenderer {
     window.addEventListener('resize', () => this.resize());
   }
 
+  setSnapshot(self: PlayerState, snapshot: ZoneSnapshot): void {
+    // Trigger synced auto-attack SFX whenever our character fires a new auto-attack
+    if (this.lastSelfAttackAt >= 0 && self.lastAttackAt > this.lastSelfAttackAt) {
+      if (self.classId === 'knight') audio.playSwordSwing();
+      else if (self.classId === 'wizard') audio.playFireballShot();
+      else audio.playBowShot();
+    }
+    this.lastSelfAttackAt = self.lastAttackAt;
+
+    // Keep local aim in sync when not actively holding stick
+    if (Math.hypot(this.localStickVx, this.localStickVy) < 0.05 && Math.hypot(self.aimX, self.aimY) >= 0.05) {
+      this.localAimX = self.aimX;
+      this.localAimY = self.aimY;
+      if (Math.abs(self.aimX) >= 0.15) {
+        this.localFacing = self.aimX < 0 ? 'left' : 'right';
+      }
+    }
+
+    this.self = self;
+    this.snapshot = snapshot;
+    this.snapshotReceivedAt = performance.now();
+  }
+
   setLocalStick(vx: number, vy: number): void {
     this.localStickVx = vx;
     this.localStickVy = vy;
-    if (Math.abs(vx) >= 0.08) {
-      this.localFacing = vx < 0 ? 'left' : 'right';
+    const mag = Math.hypot(vx, vy);
+    if (mag >= 0.08) {
+      this.localAimX = vx / mag;
+      this.localAimY = vy / mag;
+      if (Math.abs(vx) >= 0.08) {
+        this.localFacing = vx < 0 ? 'left' : 'right';
+      }
     }
+  }
+
+  facePoint(worldX: number, worldY: number): void {
+    if (!this.self) return;
+    const pos = this.smoothPos.get(this.self.id) ?? { x: this.self.x, y: this.self.y };
+    const dx = worldX - pos.x;
+    const dy = worldY - pos.y;
+    const mag = Math.hypot(dx, dy);
+    if (mag < 0.05) return;
+    this.localAimX = dx / mag;
+    this.localAimY = dy / mag;
+    if (Math.abs(this.localAimX) >= 0.12) {
+      this.localFacing = this.localAimX < 0 ? 'left' : 'right';
+    }
+  }
+
+  getAimVector(): { aimX: number; aimY: number } {
+    const mag = Math.hypot(this.localAimX, this.localAimY);
+    if (mag >= 0.05) {
+      return { aimX: this.localAimX / mag, aimY: this.localAimY / mag };
+    }
+    return { aimX: 1, aimY: 0 };
   }
 
   private computeTileSize(viewW: number, viewH: number): number {
@@ -152,13 +208,19 @@ export class WorldRenderer {
     const now = performance.now();
     for (const ev of events) {
       const durationMs =
-        ev.kind === 'projectile'
-          ? 240
-          : ev.kind === 'aoe'
-            ? 420
-            : ev.kind === 'levelup' || ev.kind === 'skillup'
-              ? 1350
-              : 850;
+        ev.kind === 'slash'
+          ? 220
+          : ev.kind === 'projectile'
+            ? 240
+            : ev.kind === 'blink'
+              ? 360
+              : ev.kind === 'aoe'
+                ? 420
+                : ev.kind === 'block' || ev.kind === 'dodge'
+                  ? 650
+                  : ev.kind === 'levelup' || ev.kind === 'skillup'
+                    ? 1350
+                    : 850;
       this.effects.push({ ...ev, createdAt: now, durationMs });
     }
   }
@@ -190,8 +252,8 @@ export class WorldRenderer {
     }
 
     const drift = Math.hypot(authX - cur.x, authY - cur.y);
-    if (drift > 3.2) {
-      // Snap cleanly on teleport / zone transition
+    if (drift > 1.8) {
+      // Snap cleanly on Wizard Arcane Blink / teleport / zone transition
       cur.x = authX;
       cur.y = authY;
       return cur;
@@ -828,9 +890,18 @@ export class WorldRenderer {
         audio.setFloatingActive(isWizard && isMoving);
       }
 
+      const serverNow = this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
+      const isAttackAnim = serverNow < p.attackAnimUntil;
+      const isBlocking = serverNow < p.blockUntil;
+      const isInvuln = serverNow < p.invulnUntil;
+
       const frames = this.atlas.classFrames.get(p.classId);
       let sprite = this.atlas.classes.get(p.classId)!;
-      if (frames && frames.length > 0) {
+      if (isAttackAnim) {
+        sprite = this.atlas.classAttackFrames.get(p.classId) ?? sprite;
+      } else if (isBlocking && p.classId === 'knight') {
+        sprite = this.atlas.knightBlockSprite;
+      } else if (frames && frames.length > 0) {
         if (isWizard) {
           sprite = frames[Math.floor(now / 280) % frames.length];
         } else if (isMoving) {
@@ -841,11 +912,34 @@ export class WorldRenderer {
       const drawY = isWizard
         ? py - 8 - Math.sin(now / 280 + vp.x) * 2.6 - (isMoving ? 1.8 : 0)
         : py;
-      const facingLeft = isSelf && this.localFacing ? this.localFacing === 'left' : p.dir === 'left';
+
+      // During an auto-attack swing/shot, orient sprite horizontally toward the target even while circle-strafing!
+      let facingLeft = isSelf && this.localFacing ? this.localFacing === 'left' : p.dir === 'left';
+      if (isAttackAnim && Math.abs(p.attackDirX) >= 0.12) {
+        facingLeft = p.attackDirX < 0;
+      }
+
+      const aimX = isSelf ? this.localAimX : p.aimX;
+      const aimY = isSelf ? this.localAimY : p.aimY;
 
       yItems.push({
         sortY: (vp.y + 0.99) * ts,
         draw: () => {
+          // Subtle auto-attack range circle around self when targeting an enemy (shows Knight vs Wizard vs Ranger range!)
+          if (isSelf && this.self?.targetId) {
+            const clsRange = CLASS_DEFS[p.classId].attackRange * ts;
+            ctx.save();
+            ctx.strokeStyle = p.isAttacking
+              ? 'rgba(130, 232, 152, 0.34)'
+              : 'rgba(235, 190, 102, 0.28)';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([6, 6]);
+            ctx.beginPath();
+            ctx.arc(px + ts / 2, py + ts / 2, clsRange, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
           if (isWizard) {
             const hoverPhase = Math.sin(now / 280 + vp.x);
             const shadowRx = ts * (0.24 - hoverPhase * 0.025);
@@ -857,6 +951,29 @@ export class WorldRenderer {
             ctx.stroke();
           } else {
             this.drawShadow(ctx, px + ts / 2, py + ts - 2, ts * 0.28);
+          }
+
+          // Crisp directional aim chevron around self so aimed skillshots, Blink & Dodge Roll are effortless to aim!
+          if (isSelf && Math.hypot(aimX, aimY) >= 0.05) {
+            const ang = Math.atan2(aimY, aimX);
+            const distFromCenter = ts * 0.54;
+            const cx = px + ts / 2 + Math.cos(ang) * distFromCenter;
+            const cy = py + ts * 0.58 + Math.sin(ang) * distFromCenter;
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(ang);
+            ctx.fillStyle = 'rgba(247, 218, 128, 0.85)';
+            ctx.strokeStyle = 'rgba(24, 18, 12, 0.85)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(6, 0);
+            ctx.lineTo(-4, -4.5);
+            ctx.lineTo(-2, 0);
+            ctx.lineTo(-4, 4.5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
           }
 
           if (p.weaponUpgrade >= 5) {
@@ -877,6 +994,9 @@ export class WorldRenderer {
           }
 
           ctx.save();
+          if (isInvuln) {
+            ctx.globalAlpha = 0.62 + 0.2 * Math.sin(now / 35);
+          }
           if (facingLeft) {
             ctx.translate(px + ts, drawY);
             ctx.scale(-1, 1);
@@ -885,6 +1005,36 @@ export class WorldRenderer {
             ctx.drawImage(sprite, px, drawY, ts, ts);
           }
           ctx.restore();
+
+          // Knight Shield Block gleaming golden-blue guard barrier!
+          if (isBlocking) {
+            const pulse = 0.72 + 0.24 * Math.sin(now / 70);
+            ctx.save();
+            ctx.strokeStyle = `rgba(118, 200, 255, ${pulse})`;
+            ctx.fillStyle = 'rgba(107, 184, 255, 0.16)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(px + ts / 2, py + ts / 2, ts * 0.52, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.strokeStyle = `rgba(247, 215, 114, ${pulse})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(px + ts / 2, py + ts / 2, ts * 0.44, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Dodge Roll / Arcane Blink i-frame glow ring
+          if (isInvuln) {
+            ctx.save();
+            ctx.strokeStyle = isWizard ? 'rgba(128, 229, 255, 0.85)' : 'rgba(110, 231, 183, 0.85)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(px + ts / 2, py + ts / 2, ts * 0.44, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
         }
       });
 
@@ -903,16 +1053,26 @@ export class WorldRenderer {
       });
     }
 
-    // Draw all standing world objects & entities in crisp 2.5D depth order, then UI nameplates/HP bars on top
+    // Draw all standing world objects & entities in crisp 2.5D depth order
     yItems.sort((a, b) => a.sortY - b.sortY);
     for (const item of yItems) {
       item.draw();
     }
+
+    // 4. Live World Projectiles (smoothly extrapolated at 60/120fps for crisp RotMG-style bullet dodging!)
+    const projExtraSec = Math.min(0.06, Math.max(0, (now - this.snapshotReceivedAt) / 1000));
+    if (this.snapshot.projectiles && this.snapshot.projectiles.length > 0) {
+      for (const proj of this.snapshot.projectiles) {
+        this.drawProjectile(ctx, proj, ts, projExtraSec, now);
+      }
+    }
+
+    // Floating UI nameplates & HP bars on top
     for (const drawLabel of labelDraws) {
       drawLabel();
     }
 
-    // Combat FX
+    // 5. Combat FX (Sword Slashes, Blink Portals, Block Sparks, Dodge Bursts, AoEs & Floating Damage)
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const fx = this.effects[i];
       const elapsed = now - fx.createdAt;
@@ -922,7 +1082,65 @@ export class WorldRenderer {
       }
       const t = elapsed / fx.durationMs;
 
-      if (fx.kind === 'projectile') {
+      if (fx.kind === 'slash') {
+        const cx = (fx.fromX + 0.5) * ts;
+        const cy = (fx.fromY + 0.5) * ts;
+        const baseAng = fx.angle ?? Math.atan2(fx.toY - fx.fromY, fx.toX - fx.fromX);
+        const arcR = (fx.radius ?? 1.6) * ts * 0.62;
+        const sweepStart = baseAng - 1.05 + t * 0.5;
+        const sweepEnd = baseAng + 0.85 + t * 0.25;
+        ctx.save();
+        ctx.globalAlpha = (1 - t) * 0.95;
+        ctx.strokeStyle = fx.color;
+        ctx.lineWidth = Math.max(3, 8 * (1 - t));
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(cx, cy, arcR, sweepStart, sweepEnd);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1.5, 3.2 * (1 - t));
+        ctx.beginPath();
+        ctx.arc(cx, cy, arcR * 0.96, sweepStart + 0.12, sweepEnd - 0.08);
+        ctx.stroke();
+        ctx.restore();
+      } else if (fx.kind === 'blink') {
+        const fx0 = (fx.fromX + 0.5) * ts;
+        const fy0 = (fx.fromY + 0.5) * ts;
+        const tx0 = (fx.toX + 0.5) * ts;
+        const ty0 = (fx.toY + 0.5) * ts;
+        ctx.save();
+        ctx.globalAlpha = (1 - t) * 0.85;
+        ctx.strokeStyle = fx.color;
+        ctx.lineWidth = 2.5 * (1 - t) + 1;
+        ctx.beginPath();
+        ctx.moveTo(fx0, fy0);
+        ctx.lineTo(tx0, ty0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(fx0, fy0, ts * (0.2 + t * 0.5), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(tx0, ty0, ts * (0.55 - t * 0.25), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        if (fx.text) {
+          this.drawFloatingText(ctx, fx.text, tx0, ty0 - 16 - t * 22, fx.color, 1 - t, 14);
+        }
+      } else if (fx.kind === 'block' || fx.kind === 'dodge') {
+        const cx = (fx.toX + 0.5) * ts;
+        const cy = (fx.toY + 0.5) * ts;
+        ctx.save();
+        ctx.globalAlpha = (1 - t) * 0.85;
+        ctx.strokeStyle = fx.color;
+        ctx.lineWidth = 3 * (1 - t) + 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, ts * (0.28 + t * 0.42), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        if (fx.text) {
+          this.drawFloatingText(ctx, fx.text, cx, cy - 14 - t * 28, fx.color, 1 - t * 0.85, 14);
+        }
+      } else if (fx.kind === 'projectile') {
         const x = (fx.fromX + (fx.toX - fx.fromX) * t + 0.5) * ts;
         const y = (fx.fromY + (fx.toY - fx.fromY) * t + 0.5) * ts;
         ctx.fillStyle = fx.color;
@@ -958,6 +1176,159 @@ export class WorldRenderer {
     ctx.restore();
 
     this.renderMinimap(ctx, viewW);
+  }
+
+  private drawProjectile(
+    ctx: CanvasRenderingContext2D,
+    proj: ProjectileState,
+    ts: number,
+    extraSec: number,
+    now: number
+  ): void {
+    const px = (proj.x + proj.vx * extraSec + 0.5) * ts;
+    const py = (proj.y + proj.vy * extraSec + 0.5) * ts;
+    const ang = Math.atan2(proj.vy, proj.vx);
+    const scale = ts / 48;
+
+    ctx.save();
+    ctx.translate(px, py);
+
+    if (proj.style === 'arrow') {
+      ctx.rotate(ang);
+      // Dark outline + wooden shaft + gleaming steel broadhead + feathered fletching
+      ctx.fillStyle = '#1b140e';
+      ctx.fillRect(-11 * scale, -2.2 * scale, 20 * scale, 4.4 * scale);
+      ctx.fillStyle = '#a8713a';
+      ctx.fillRect(-10 * scale, -1.2 * scale, 16 * scale, 2.4 * scale);
+      // Fletching feathers
+      ctx.fillStyle = proj.color;
+      ctx.fillRect(-11 * scale, -3.5 * scale, 5 * scale, 2 * scale);
+      ctx.fillRect(-11 * scale, 1.5 * scale, 5 * scale, 2 * scale);
+      // Sharp steel arrowhead
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(11 * scale, 0);
+      ctx.lineTo(5 * scale, -4 * scale);
+      ctx.lineTo(6.5 * scale, 0);
+      ctx.lineTo(5 * scale, 4 * scale);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#1b140e';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    } else if (proj.style === 'fireball') {
+      ctx.rotate(ang);
+      const flick = Math.sin(now / 45 + px) * 1.4 * scale;
+      // Fiery outer flame trail
+      ctx.fillStyle = '#26110a';
+      ctx.beginPath();
+      ctx.ellipse(-2 * scale, 0, 10.5 * scale, 6.8 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#d9411e';
+      ctx.beginPath();
+      ctx.ellipse(-2.5 * scale, 0, 9.2 * scale + flick * 0.4, 5.5 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff922b';
+      ctx.beginPath();
+      ctx.ellipse(0.5 * scale, 0, 6.2 * scale, 4.2 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff3a6';
+      ctx.beginPath();
+      ctx.arc(2.5 * scale, 0, 3 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (proj.style === 'wave') {
+      ctx.rotate(ang);
+      // Knight's sweeping golden sword shockwave crescent!
+      ctx.strokeStyle = '#1f150c';
+      ctx.lineWidth = 7 * scale;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(-4 * scale, 0, 13 * scale, -0.85, 0.85);
+      ctx.stroke();
+      ctx.strokeStyle = proj.color;
+      ctx.lineWidth = 4.5 * scale;
+      ctx.beginPath();
+      ctx.arc(-4 * scale, 0, 13 * scale, -0.85, 0.85);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8 * scale;
+      ctx.beginPath();
+      ctx.arc(-3 * scale, 0, 13 * scale, -0.65, 0.65);
+      ctx.stroke();
+    } else if (proj.style === 'bolt') {
+      ctx.rotate(ang);
+      // Glowing starlight lance / Archlich frost lance
+      ctx.fillStyle = '#121d2b';
+      ctx.beginPath();
+      ctx.moveTo(12 * scale, 0);
+      ctx.lineTo(-9 * scale, -5 * scale);
+      ctx.lineTo(-5 * scale, 0);
+      ctx.lineTo(-9 * scale, 5 * scale);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = proj.color;
+      ctx.beginPath();
+      ctx.moveTo(10 * scale, 0);
+      ctx.lineTo(-7 * scale, -3.6 * scale);
+      ctx.lineTo(-4 * scale, 0);
+      ctx.lineTo(-7 * scale, 3.6 * scale);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-3 * scale, -1.2 * scale, 10 * scale, 2.4 * scale);
+    } else if (proj.style === 'frost_orb') {
+      ctx.rotate(now / 120);
+      ctx.fillStyle = '#14263b';
+      ctx.beginPath();
+      ctx.arc(0, 0, 8.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = proj.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.6 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-5 * scale, -1.2 * scale, 10 * scale, 2.4 * scale);
+      ctx.fillRect(-1.2 * scale, -5 * scale, 2.4 * scale, 10 * scale);
+    } else if (proj.style === 'dagger' || proj.style === 'bone') {
+      ctx.rotate(ang + (proj.style === 'dagger' ? now / 60 : 0));
+      ctx.fillStyle = '#1c1512';
+      ctx.fillRect(-8 * scale, -3 * scale, 16 * scale, 6 * scale);
+      ctx.fillStyle = proj.style === 'bone' ? '#f5efe0' : '#dce4ee';
+      ctx.fillRect(-7 * scale, -1.8 * scale, 14 * scale, 3.6 * scale);
+      ctx.fillStyle = proj.color;
+      ctx.fillRect(-7 * scale, -2.2 * scale, 4 * scale, 4.4 * scale);
+    } else if (proj.style === 'venom') {
+      ctx.rotate(ang);
+      ctx.fillStyle = '#200f29';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 8 * scale, 4.8 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = proj.color;
+      ctx.beginPath();
+      ctx.ellipse(0.5 * scale, 0, 6.5 * scale, 3.5 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f8d6ff';
+      ctx.beginPath();
+      ctx.arc(2.5 * scale, -0.5 * scale, 1.8 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Slime glob / RotMG crimson & molten boss orbs — super crisp dark-outlined high-contrast bullets!
+      const r = Math.max(5.5, proj.radius * ts * 0.42);
+      ctx.fillStyle = '#191112';
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = proj.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-r * 0.25, -r * 0.25, r * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
   }
 
   private getTileAt(x: number, y: number): TileType {

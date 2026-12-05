@@ -31,11 +31,33 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
     parsed.x = town.spawnX;
     parsed.y = town.spawnY;
   }
+  const cls = CLASS_DEFS[parsed.classId] ?? CLASS_DEFS.knight;
   parsed.targetId = null;
   parsed.partyId = null;
   parsed.isAttacking = false;
   parsed.buffs = [];
   parsed.spellCooldowns = {};
+  parsed.aimX = Number.isFinite(parsed.aimX) ? parsed.aimX : 1;
+  parsed.aimY = Number.isFinite(parsed.aimY) ? parsed.aimY : 0;
+  parsed.attackAnimUntil = 0;
+  parsed.attackDirX = parsed.aimX;
+  parsed.attackDirY = parsed.aimY;
+  parsed.blockUntil = 0;
+  parsed.invulnUntil = 0;
+
+  // Ensure existing starter characters receive their class's new Level-1 defensive/mobility ability
+  const signatureSpell =
+    cls.id === 'knight'
+      ? 'knight_shield_block'
+      : cls.id === 'wizard'
+        ? 'wizard_blink'
+        : 'ranger_dodge_roll';
+  if (!Array.isArray(parsed.equippedSpells) || parsed.equippedSpells.length === 0) {
+    parsed.equippedSpells = [...cls.starterSpells];
+  } else if (parsed.level <= 2 && !parsed.equippedSpells.includes(signatureSpell)) {
+    parsed.equippedSpells = [...cls.starterSpells];
+  }
+
   const derived = computePlayerStats(parsed);
   parsed.maxHp = derived.maxHp;
   parsed.maxMp = derived.maxMp;
@@ -70,7 +92,9 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     zoneId: 'valenhold',
     x: town.spawnX,
     y: town.spawnY,
-    dir: 'down',
+    dir: 'right',
+    aimX: 1,
+    aimY: 0,
     level: 1,
     xp: 0,
     xpToNext: xpForNextLevel(1),
@@ -94,7 +118,12 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     partyId: null,
     buffs: [],
     isAttacking: false,
-    lastAttackAt: 0
+    lastAttackAt: 0,
+    attackAnimUntil: 0,
+    attackDirX: 1,
+    attackDirY: 0,
+    blockUntil: 0,
+    invulnUntil: 0
   };
 
   const derived = computePlayerStats(player);

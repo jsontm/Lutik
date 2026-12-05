@@ -17,6 +17,7 @@ import {
 } from './items.js';
 import {
   createPqMapTemplate,
+  isBoxWalkable,
   isTileWalkable,
   moveContinuous,
   OVERWORLD_BLUEPRINTS,
@@ -42,6 +43,7 @@ import type {
   PartyState,
   PlayerState,
   PqInstanceInfo,
+  ProjectileState,
   PublicPlayer,
   ServerMessage,
   UpgradeResult,
@@ -57,7 +59,22 @@ interface ServerMonster extends MonsterState {
   lastMoveAt: number;
   lastAttackAt: number;
   lastTelegraphAt: number;
+  volleyCount: number;
   respawnAt: number | null;
+}
+
+interface ServerProjectile extends ProjectileState {
+  startX: number;
+  startY: number;
+  maxRange: number;
+  traveled: number;
+  powerMultiplier: number;
+  extraCrit: number;
+  attackPower: number;
+  pierce: boolean;
+  hitIds: Set<string>;
+  explodeAoeRadius?: number;
+  explodeColor?: string;
 }
 
 interface PqRuntime {
@@ -77,6 +94,7 @@ interface ZoneRuntime {
   id: string;
   map: ZoneMapData;
   monsters: Map<string, ServerMonster>;
+  projectiles: Map<string, ServerProjectile>;
   loot: Map<string, GroundLoot>;
   obelisks: ObeliskState[];
   pq: PqRuntime | null;
@@ -93,6 +111,10 @@ interface ServerPlayer {
   path: GridPoint[];
   stickVx: number;
   stickVy: number;
+  dashVx: number;
+  dashVy: number;
+  dashSpeed: number;
+  dashUntil: number;
   lastMoveAt: number;
   lastManualMoveAt: number;
   lastTeleportAt: number;
@@ -129,6 +151,7 @@ export class GameWorld {
         id: zoneId,
         map: structuredClone(bp.map),
         monsters: new Map(),
+        projectiles: new Map(),
         loot: new Map(),
         obelisks: structuredClone(bp.map.obelisks ?? []),
         pq: null
@@ -164,6 +187,7 @@ export class GameWorld {
       lastMoveAt: 0,
       lastAttackAt: 0,
       lastTelegraphAt: 0,
+      volleyCount: 0,
       respawnAt: null
     };
     zone.monsters.set(id, mon);
@@ -224,6 +248,10 @@ export class GameWorld {
       path: [],
       stickVx: 0,
       stickVy: 0,
+      dashVx: 0,
+      dashVy: 0,
+      dashSpeed: 0,
+      dashUntil: 0,
       lastMoveAt: 0,
       lastManualMoveAt: 0,
       lastTeleportAt: 0,
@@ -301,7 +329,7 @@ export class GameWorld {
         this.handleTarget(sp, msg.monsterId);
         return;
       case 'cast_spell':
-        this.handleCastSpell(sp, msg.spellId, nowMs);
+        this.handleCastSpell(sp, msg.spellId, nowMs, msg.aimX, msg.aimY);
         return;
       case 'use_item':
         this.handleUseItem(sp, msg.itemId, nowMs);
@@ -370,6 +398,18 @@ export class GameWorld {
     this.pendingZoneEffects.set(zoneId, arr);
   }
 
+  private setPlayerAim(sp: ServerPlayer, dx: number, dy: number): void {
+    const mag = Math.hypot(dx, dy);
+    if (mag < 0.01) return;
+    sp.state.aimX = dx / mag;
+    sp.state.aimY = dy / mag;
+    if (Math.abs(sp.state.aimX) >= Math.abs(sp.state.aimY)) {
+      sp.state.dir = sp.state.aimX < 0 ? 'left' : 'right';
+    } else {
+      sp.state.dir = sp.state.aimY < 0 ? 'up' : 'down';
+    }
+  }
+
   private handleMoveTo(sp: ServerPlayer, x: number, y: number): void {
     const zone = this.getZoneForPlayer(sp);
     const tx = Math.round(x);
@@ -377,6 +417,7 @@ export class GameWorld {
     sp.pendingInteraction = null;
     sp.state.targetId = null;
     sp.state.isAttacking = false;
+    this.setPlayerAim(sp, tx - sp.state.x, ty - sp.state.y);
     sp.path = findPath(zone.map, sp.state.x, sp.state.y, tx, ty);
   }
 
@@ -397,12 +438,7 @@ export class GameWorld {
     sp.lastManualMoveAt = nowMs;
     sp.path = [];
     sp.pendingInteraction = null;
-
-    if (Math.abs(sp.stickVx) >= Math.abs(sp.stickVy)) {
-      sp.state.dir = sp.stickVx < 0 ? 'left' : 'right';
-    } else {
-      sp.state.dir = sp.stickVy < 0 ? 'up' : 'down';
-    }
+    this.setPlayerAim(sp, sp.stickVx, sp.stickVy);
   }
 
   private handleStep(sp: ServerPlayer, dir: Direction, nowMs: number): void {
@@ -419,12 +455,7 @@ export class GameWorld {
     sp.lastManualMoveAt = nowMs;
     sp.path = [];
     sp.pendingInteraction = null;
-
-    if (dx !== 0) {
-      sp.state.dir = dx < 0 ? 'left' : 'right';
-    } else {
-      sp.state.dir = dy < 0 ? 'up' : 'down';
-    }
+    this.setPlayerAim(sp, dx, dy);
 
     if (nowMs - sp.lastMoveAt < MOVE_INTERVAL_MS * 0.72) return;
 
@@ -481,16 +512,71 @@ export class GameWorld {
       return;
     }
     sp.state.targetId = monsterId;
-    sp.state.isAttacking = true;
+    // Turn toward newly tapped enemy so standing skillshots naturally face it
+    this.setPlayerAim(sp, mon.x - sp.state.x, mon.y - sp.state.y);
     const cls = CLASS_DEFS[sp.state.classId];
-    if (chebyshevDistance(sp.state.x, sp.state.y, mon.x, mon.y) > cls.attackRange) {
+    const dist = Math.hypot(mon.x - sp.state.x, mon.y - sp.state.y);
+    const stickActive = Math.hypot(sp.stickVx, sp.stickVy) >= 0.05;
+    sp.state.isAttacking = dist <= cls.attackRange;
+    if (!stickActive && dist > cls.attackRange) {
       sp.path = findPath(zone.map, sp.state.x, sp.state.y, mon.x, mon.y);
     } else {
       sp.path = [];
     }
   }
 
-  private handleCastSpell(sp: ServerPlayer, spellId: string, nowMs: number): void {
+  private spawnProjectile(
+    zone: ZoneRuntime,
+    cfg: Omit<ServerProjectile, 'id' | 'startX' | 'startY' | 'traveled' | 'hitIds'>
+  ): ServerProjectile {
+    const id = `prj_${generateId().slice(0, 8)}`;
+    const proj: ServerProjectile = {
+      ...cfg,
+      id,
+      startX: cfg.x,
+      startY: cfg.y,
+      traveled: 0,
+      hitIds: new Set()
+    };
+    zone.projectiles.set(id, proj);
+    return proj;
+  }
+
+  private isProjectileWallBlocked(map: ZoneMapData, x: number, y: number): boolean {
+    const ix = Math.floor(x + 0.5);
+    const iy = Math.floor(y + 0.5);
+    if (ix < 0 || iy < 0 || ix >= map.width || iy >= map.height) return true;
+    const t = map.tiles[iy][ix];
+    return t === 'wall' || t === 'tree';
+  }
+
+  private grantPrimarySkillXp(sp: ServerPlayer, zone: ZoneRuntime, amount: number, nowMs: number): void {
+    const primarySkillKey = CLASS_DEFS[sp.state.classId].primarySkill;
+    const leveledSkill = grantSkillXp(sp.state.skills[primarySkillKey], amount);
+    sp.dirtySave = true;
+    if (leveledSkill) {
+      const label = `${primarySkillKey.toUpperCase()} Lv.${sp.state.skills[primarySkillKey].level}!`;
+      this.emitEffect(zone.id, {
+        kind: 'skillup',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: label,
+        color: '#88e3ff',
+        timestamp: nowMs
+      });
+      sp.send({ type: 'toast', text: `Skill Up: ${label}`, tone: 'success' });
+    }
+  }
+
+  private handleCastSpell(
+    sp: ServerPlayer,
+    spellId: string,
+    nowMs: number,
+    explicitAimX?: number,
+    explicitAimY?: number
+  ): void {
     const spell = SPELLS[spellId];
     if (!spell) return;
     if (spell.classId !== sp.state.classId) {
@@ -515,6 +601,114 @@ export class GameWorld {
 
     const zone = this.getZoneForPlayer(sp);
 
+    // Optional fresh 360-degree aim direction from client
+    if (
+      typeof explicitAimX === 'number' &&
+      typeof explicitAimY === 'number' &&
+      Number.isFinite(explicitAimX) &&
+      Number.isFinite(explicitAimY) &&
+      Math.hypot(explicitAimX, explicitAimY) >= 0.1
+    ) {
+      this.setPlayerAim(sp, explicitAimX, explicitAimY);
+    }
+
+    const aimMag = Math.hypot(sp.state.aimX, sp.state.aimY);
+    const aimX = aimMag >= 0.05 ? sp.state.aimX / aimMag : 1;
+    const aimY = aimMag >= 0.05 ? sp.state.aimY / aimMag : 0;
+
+    // 1. Knight Shield Block
+    if (spell.kind === 'block') {
+      sp.state.mp -= spell.mpCost;
+      sp.state.spellCooldowns[spellId] = nowMs + spell.cooldownMs;
+      const duration = spell.blockDurationMs ?? 1800;
+      sp.state.blockUntil = Math.max(sp.state.blockUntil, nowMs + duration);
+      if (spell.shieldAmount) {
+        const stats = computePlayerStats(sp.state, nowMs);
+        sp.state.shieldHp = Math.max(sp.state.shieldHp, spell.shieldAmount + Math.round(stats.defense * 0.6));
+      }
+      this.emitEffect(zone.id, {
+        kind: 'block',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: 'GUARD!',
+        color: spell.color,
+        timestamp: nowMs
+      });
+      return;
+    }
+
+    // 2. Wizard Arcane Blink (instant short-range directional teleport with i-frames)
+    if (spell.kind === 'blink') {
+      sp.state.mp -= spell.mpCost;
+      sp.state.spellCooldowns[spellId] = nowMs + spell.cooldownMs;
+      const maxDist = spell.dashDistance ?? 3.8;
+      const startX = sp.state.x;
+      const startY = sp.state.y;
+      let bestX = startX;
+      let bestY = startY;
+      // Step along facing ray so Wizard can blink across thin water/hazards but never land inside solid walls!
+      const samples = 20;
+      for (let i = 1; i <= samples; i++) {
+        const d = (maxDist * i) / samples;
+        const cx = startX + aimX * d;
+        const cy = startY + aimY * d;
+        const ix = Math.floor(cx + 0.5);
+        const iy = Math.floor(cy + 0.5);
+        if (ix < 0 || iy < 0 || ix >= zone.map.width || iy >= zone.map.height) break;
+        const tile = zone.map.tiles[iy][ix];
+        if (tile === 'wall' || tile === 'tree') break;
+        if (isBoxWalkable(zone.map, cx, cy)) {
+          bestX = cx;
+          bestY = cy;
+        }
+      }
+      sp.state.x = bestX;
+      sp.state.y = bestY;
+      sp.path = [];
+      sp.state.invulnUntil = Math.max(sp.state.invulnUntil, nowMs + (spell.invulnDurationMs ?? 360));
+      this.emitEffect(zone.id, {
+        kind: 'blink',
+        fromX: startX,
+        fromY: startY,
+        toX: bestX,
+        toY: bestY,
+        text: 'BLINK!',
+        color: spell.color,
+        timestamp: nowMs
+      });
+      this.tryAutoPickupAdjacent(sp, zone);
+      this.checkPortalStep(sp, zone, nowMs);
+      return;
+    }
+
+    // 3. Ranger Dodge Roll (fast continuous directional dash with i-frames through bullets!)
+    if (spell.kind === 'dodge_roll') {
+      sp.state.mp -= spell.mpCost;
+      sp.state.spellCooldowns[spellId] = nowMs + spell.cooldownMs;
+      const dist = spell.dashDistance ?? 3.2;
+      const dashDurationMs = 240;
+      sp.dashVx = aimX;
+      sp.dashVy = aimY;
+      sp.dashSpeed = dist / (dashDurationMs / 1000);
+      sp.dashUntil = nowMs + dashDurationMs;
+      sp.path = [];
+      sp.state.invulnUntil = Math.max(sp.state.invulnUntil, nowMs + (spell.invulnDurationMs ?? 450));
+      this.emitEffect(zone.id, {
+        kind: 'dodge',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: sp.state.x + aimX * 1.4,
+        toY: sp.state.y + aimY * 1.4,
+        text: 'ROLL!',
+        color: spell.color,
+        timestamp: nowMs
+      });
+      return;
+    }
+
+    // 4. Self heals, shields, and combat buffs
     if (spell.kind === 'heal' || spell.kind === 'shield' || spell.kind === 'dash_buff') {
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + spell.cooldownMs;
@@ -583,53 +777,112 @@ export class GameWorld {
       });
       for (const mon of zone.monsters.values()) {
         if (mon.hp <= 0 || mon.isTrainingDummy) continue;
-        if (chebyshevDistance(sp.state.x, sp.state.y, mon.x, mon.y) <= spell.aoeRadius) {
+        if (Math.hypot(mon.x - sp.state.x, mon.y - sp.state.y) <= spell.aoeRadius) {
           mon.targetPlayerId = sp.state.id;
-          this.applyDamageToMonster(sp, zone, mon, spell.powerMultiplier, spell.critBonus ?? 0, spell.color, nowMs);
+          this.applyDamageToMonster(sp, zone, mon, spell.powerMultiplier, spell.critBonus ?? 0, spell.color, nowMs, false, true);
         }
       }
       return;
     }
 
-    let target = sp.state.targetId ? zone.monsters.get(sp.state.targetId) : undefined;
-    if (!target || target.hp <= 0) {
-      let bestDist = Infinity;
-      for (const mon of zone.monsters.values()) {
-        if (mon.hp <= 0) continue;
-        const d = chebyshevDistance(sp.state.x, sp.state.y, mon.x, mon.y);
-        if (d <= spell.range && d < bestDist) {
-          bestDist = d;
-          target = mon;
-        }
-      }
-    }
-
-    if (!target || target.hp <= 0) {
-      sp.send({ type: 'toast', text: 'Tap a monster in range to cast.', tone: 'info' });
-      return;
-    }
-
-    const dist = chebyshevDistance(sp.state.x, sp.state.y, target.x, target.y);
-    if (dist > spell.range) {
-      sp.state.targetId = target.id;
-      sp.state.isAttacking = true;
-      sp.path = findPath(zone.map, sp.state.x, sp.state.y, target.x, target.y);
-      sp.send({ type: 'toast', text: 'Moving into spell range...', tone: 'info' });
-      return;
-    }
-
-    sp.state.targetId = target.id;
+    // 5. Aimed Directional Skillshots, Fan Volleys & Forward AoE Abilities!
+    // Must be aimed where the character is facing — projectiles must physically connect to deal damage!
     sp.state.mp -= spell.mpCost;
     sp.state.spellCooldowns[spellId] = nowMs + spell.cooldownMs;
     sp.lastCombatAt = nowMs;
-
+    sp.state.attackAnimUntil = nowMs + 280;
+    sp.state.attackDirX = aimX;
+    sp.state.attackDirY = aimY;
     if (spell.shieldAmount) {
       sp.state.shieldHp = Math.max(sp.state.shieldHp, spell.shieldAmount);
     }
+    this.grantPrimarySkillXp(sp, zone, 2, nowMs);
 
-    if (spell.kind === 'aoe') {
-      const centerX = spell.range <= 1 ? sp.state.x : target.x;
-      const centerY = spell.range <= 1 ? sp.state.y : target.y;
+    if (spell.kind === 'skillshot' || spell.kind === 'damage') {
+      const speed = spell.projectileSpeed ?? 13.5;
+      const proj = this.spawnProjectile(zone, {
+        ownerKind: 'player',
+        ownerId: sp.state.id,
+        x: sp.state.x + aimX * 0.35,
+        y: sp.state.y + aimY * 0.35,
+        vx: aimX * speed,
+        vy: aimY * speed,
+        radius: spell.projectileRadius ?? 0.5,
+        style: spell.projectileStyle ?? 'bolt',
+        color: spell.color,
+        maxRange: Math.max(2.5, spell.range),
+        powerMultiplier: spell.powerMultiplier,
+        extraCrit: spell.critBonus ?? 0,
+        attackPower: 0,
+        pierce: Boolean(spell.pierce),
+        explodeAoeRadius: spell.aoeRadius > 0 ? spell.aoeRadius : undefined,
+        explodeColor: spell.aoeRadius > 0 ? spell.color : undefined
+      });
+      if (spell.projectileStyle === 'wave') {
+        this.emitEffect(zone.id, {
+          kind: 'slash',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x + aimX * 1.4,
+          toY: sp.state.y + aimY * 1.4,
+          angle: Math.atan2(aimY, aimX),
+          radius: 1.5,
+          color: spell.color,
+          timestamp: nowMs
+        });
+      }
+      // Step 1 instant tick-fraction so close-range shots feel ultra-snappy
+      this.stepSingleProjectile(zone, proj, 0.025, nowMs);
+      return;
+    }
+
+    if (spell.kind === 'fan_shot') {
+      const count = spell.fanCount ?? 5;
+      const spreadRad = ((spell.fanSpreadDeg ?? 44) * Math.PI) / 180;
+      const baseAngle = Math.atan2(aimY, aimX);
+      const speed = spell.projectileSpeed ?? 14;
+      for (let i = 0; i < count; i++) {
+        const frac = count === 1 ? 0 : i / (count - 1) - 0.5;
+        const ang = baseAngle + frac * spreadRad;
+        const dx = Math.cos(ang);
+        const dy = Math.sin(ang);
+        this.spawnProjectile(zone, {
+          ownerKind: 'player',
+          ownerId: sp.state.id,
+          x: sp.state.x + dx * 0.35,
+          y: sp.state.y + dy * 0.35,
+          vx: dx * speed,
+          vy: dy * speed,
+          radius: spell.projectileRadius ?? 0.42,
+          style: spell.projectileStyle ?? 'arrow',
+          color: spell.color,
+          maxRange: Math.max(3, spell.range),
+          powerMultiplier: spell.powerMultiplier,
+          extraCrit: spell.critBonus ?? 0,
+          attackPower: 0,
+          pierce: false
+        });
+      }
+      return;
+    }
+
+    if (spell.kind === 'aimed_aoe' || spell.kind === 'aoe') {
+      const castDist = spell.range <= 2.6 ? 1.1 : Math.min(3.5, spell.range);
+      const centerX = sp.state.x + aimX * castDist;
+      const centerY = sp.state.y + aimY * castDist;
+      if (spell.range <= 2.6) {
+        this.emitEffect(zone.id, {
+          kind: 'slash',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: centerX,
+          toY: centerY,
+          angle: Math.atan2(aimY, aimX),
+          radius: spell.aoeRadius,
+          color: spell.color,
+          timestamp: nowMs
+        });
+      }
       this.emitEffect(zone.id, {
         kind: 'aoe',
         fromX: sp.state.x,
@@ -642,21 +895,10 @@ export class GameWorld {
       });
       for (const mon of zone.monsters.values()) {
         if (mon.hp <= 0) continue;
-        if (chebyshevDistance(centerX, centerY, mon.x, mon.y) <= spell.aoeRadius) {
-          this.applyDamageToMonster(sp, zone, mon, spell.powerMultiplier, spell.critBonus ?? 0, spell.color, nowMs);
+        if (Math.hypot(mon.x - centerX, mon.y - centerY) <= spell.aoeRadius + (mon.isBoss ? 0.5 : 0.25)) {
+          this.applyDamageToMonster(sp, zone, mon, spell.powerMultiplier, spell.critBonus ?? 0, spell.color, nowMs, false, true);
         }
       }
-    } else {
-      this.emitEffect(zone.id, {
-        kind: 'projectile',
-        fromX: sp.state.x,
-        fromY: sp.state.y,
-        toX: target.x,
-        toY: target.y,
-        color: spell.color,
-        timestamp: nowMs
-      });
-      this.applyDamageToMonster(sp, zone, target, spell.powerMultiplier, spell.critBonus ?? 0, spell.color, nowMs);
     }
   }
 
@@ -668,7 +910,8 @@ export class GameWorld {
     extraCrit: number,
     color: string,
     nowMs: number,
-    isFallbackRanged = false
+    isFallbackRanged = false,
+    keepPlayerDir = false
   ): void {
     if (mon.hp <= 0) return;
     const tpl = MONSTER_TEMPLATES[mon.templateId];
@@ -681,7 +924,9 @@ export class GameWorld {
     });
 
     sp.lastCombatAt = nowMs;
-    sp.state.dir = this.directionToward(sp.state.x, sp.state.y, mon.x, mon.y);
+    if (!keepPlayerDir) {
+      sp.state.dir = this.directionToward(sp.state.x, sp.state.y, mon.x, mon.y);
+    }
 
     if (roll.missed) {
       this.emitEffect(zone.id, {
@@ -714,25 +959,8 @@ export class GameWorld {
       timestamp: nowMs
     });
 
-    const primarySkillKey = CLASS_DEFS[sp.state.classId].primarySkill;
     const skillXpGain = mon.isTrainingDummy ? 6 : Math.max(5, Math.round(4 + mon.level * 1.5));
-    const leveledSkill = grantSkillXp(sp.state.skills[primarySkillKey], skillXpGain);
-    sp.dirtySave = true;
-
-    if (leveledSkill) {
-      const label = `${primarySkillKey.toUpperCase()} Lv.${sp.state.skills[primarySkillKey].level}!`;
-      this.emitEffect(zone.id, {
-        kind: 'skillup',
-        fromX: sp.state.x,
-        fromY: sp.state.y,
-        toX: sp.state.x,
-        toY: sp.state.y,
-        text: label,
-        color: '#88e3ff',
-        timestamp: nowMs
-      });
-      sp.send({ type: 'toast', text: `Skill Up: ${label}`, tone: 'success' });
-    }
+    this.grantPrimarySkillXp(sp, zone, skillXpGain, nowMs);
 
     if (mon.hp <= 0) {
       this.handleMonsterDeath(sp, zone, mon, nowMs);
@@ -880,6 +1108,8 @@ export class GameWorld {
     if (lootId) {
       const loot = zone.loot.get(lootId);
       if (!loot) return;
+      sp.state.targetId = null;
+      sp.state.isAttacking = false;
       if (chebyshevDistance(sp.state.x, sp.state.y, loot.x, loot.y) <= 2) {
         this.collectLoot(sp, zone, loot);
       } else {
@@ -1202,6 +1432,8 @@ export class GameWorld {
     const npc = zone.map.npcs.find((n) => n.id === npcId);
     if (!npc) return;
 
+    sp.state.targetId = null;
+    sp.state.isAttacking = false;
     if (chebyshevDistance(sp.state.x, sp.state.y, npc.x, npc.y) <= 2) {
       this.executeNpcInteraction(sp, npc, nowMs);
     } else {
@@ -1235,6 +1467,8 @@ export class GameWorld {
     const obelisk = zone.obelisks.find((o) => o.id === obeliskId);
     if (!obelisk || obelisk.activated) return;
 
+    sp.state.targetId = null;
+    sp.state.isAttacking = false;
     if (chebyshevDistance(sp.state.x, sp.state.y, obelisk.x, obelisk.y) <= 2) {
       this.executeObeliskInteraction(sp, zone, obelisk, nowMs);
     } else {
@@ -1279,6 +1513,8 @@ export class GameWorld {
     const portal = zone.map.portals.find((p) => p.id === portalId);
     if (!portal) return;
 
+    sp.state.targetId = null;
+    sp.state.isAttacking = false;
     if (chebyshevDistance(sp.state.x, sp.state.y, portal.x, portal.y) <= 2) {
       this.teleportPlayer(sp, portal.targetZoneId, portal.targetX, portal.targetY);
     } else {
@@ -1315,6 +1551,7 @@ export class GameWorld {
     sp.path = [];
     sp.stickVx = 0;
     sp.stickVy = 0;
+    sp.dashUntil = 0;
     sp.lastTeleportAt = nowMs;
     sp.pendingInteraction = null;
     sp.dirtySave = true;
@@ -1406,6 +1643,7 @@ export class GameWorld {
       id: instanceId,
       map: bp.map,
       monsters: new Map(),
+      projectiles: new Map(),
       loot: new Map(),
       obelisks: structuredClone(bp.map.obelisks ?? []),
       pq: {
@@ -1609,10 +1847,9 @@ export class GameWorld {
   }
 
   tick(nowMs = Date.now()): void {
-    const dtSec =
-      this.lastTickMs === 0
-        ? 0.05
-        : Math.min(0.25, Math.max(0.005, (nowMs - this.lastTickMs) / 1000));
+    const rawDtSec = this.lastTickMs === 0 ? 0.05 : Math.max(0.005, (nowMs - this.lastTickMs) / 1000);
+    const dtSec = Math.min(0.25, rawDtSec);
+    const projDtSec = Math.min(1.2, rawDtSec);
     this.lastTickMs = nowMs;
 
     for (const sp of this.players.values()) {
@@ -1621,7 +1858,7 @@ export class GameWorld {
     }
 
     for (const zone of Array.from(this.zones.values())) {
-      this.tickZone(zone, nowMs);
+      this.tickZone(zone, nowMs, projDtSec);
     }
 
     const parties = this.listParties();
@@ -1641,7 +1878,25 @@ export class GameWorld {
     }
 
     const stickActive = Math.hypot(sp.stickVx, sp.stickVy) >= 0.05;
-    if (stickActive) {
+    const isDashing = nowMs < sp.dashUntil && sp.dashSpeed > 0;
+
+    if (isDashing) {
+      // Smooth Ranger Dodge Roll dash with continuous wall-sliding
+      const moved = moveContinuous(
+        zone.map,
+        sp.state.x,
+        sp.state.y,
+        sp.dashVx,
+        sp.dashVy,
+        dtSec,
+        sp.dashSpeed
+      );
+      sp.state.x = moved.x;
+      sp.state.y = moved.y;
+      sp.lastMoveAt = nowMs;
+      this.tryAutoPickupAdjacent(sp, zone);
+      this.checkPortalStep(sp, zone, nowMs);
+    } else if (stickActive) {
       const moved = moveContinuous(
         zone.map,
         sp.state.x,
@@ -1671,7 +1926,7 @@ export class GameWorld {
           sp.path.shift();
           continue;
         }
-        sp.state.dir = this.directionToward(sp.state.x, sp.state.y, next.x, next.y);
+        this.setPlayerAim(sp, dx, dy);
         if (dist <= remaining) {
           sp.state.x = next.x;
           sp.state.y = next.y;
@@ -1726,6 +1981,10 @@ export class GameWorld {
       }
     }
 
+    // Auto-Attack System:
+    // - Fires automatically while targeted enemy is within class range (even while moving/strafing!)
+    // - Knight swings sword in melee range; Wizard shoots physical Fireball; Ranger fires physical Arrow
+    // - Projectiles travel at finite speed and can miss if the enemy moves out of the path!
     if (sp.state.targetId) {
       const mon = zone.monsters.get(sp.state.targetId);
       if (!mon || mon.hp <= 0) {
@@ -1734,45 +1993,91 @@ export class GameWorld {
       } else {
         const cls = CLASS_DEFS[sp.state.classId];
         const stats = computePlayerStats(sp.state, nowMs);
-        const dist = chebyshevDistance(sp.state.x, sp.state.y, mon.x, mon.y);
+        const dx = mon.x - sp.state.x;
+        const dy = mon.y - sp.state.y;
+        const dist = Math.hypot(dx, dy);
+        const inRange = dist <= cls.attackRange;
 
-        const isManuallySteering = stickActive || nowMs - sp.lastManualMoveAt < 650;
-        if (!isManuallySteering) {
-          if (dist > cls.attackRange && sp.path.length === 0) {
-            sp.path = findPath(zone.map, sp.state.x, sp.state.y, mon.x, mon.y);
-          } else if (dist <= cls.attackRange) {
-            sp.path = [];
+        if (!inRange) {
+          if (sp.state.isAttacking || (sp.path.length === 0 && !stickActive)) {
+            // Left auto-attack range (or enemy moved out of range) — stop auto-attacking cleanly without auto-chasing back
+            sp.state.targetId = null;
+            sp.state.isAttacking = false;
           }
-        }
+        } else {
+          // Arrived in range (or already in range): cancel any initial approach path and keep firing while moving freely!
+          sp.path = [];
+          sp.state.isAttacking = true;
 
-        if (nowMs - sp.state.lastAttackAt >= stats.attackCooldownMs) {
-          if (dist <= cls.attackRange) {
+          if (!isDashing && nowMs - sp.state.lastAttackAt >= stats.attackCooldownMs) {
             sp.state.lastAttackAt = nowMs;
-            sp.state.isAttacking = true;
-            if (cls.attackRange > 1) {
+            const dirLen = Math.max(0.001, dist);
+            const tx = dx / dirLen;
+            const ty = dy / dirLen;
+            sp.state.attackAnimUntil = nowMs + 280;
+            sp.state.attackDirX = tx;
+            sp.state.attackDirY = ty;
+            if (!stickActive) {
+              this.setPlayerAim(sp, tx, ty);
+            }
+
+            if (sp.state.classId === 'knight') {
+              // Knight short-range sword swing arc
               this.emitEffect(zone.id, {
-                kind: 'projectile',
+                kind: 'slash',
                 fromX: sp.state.x,
                 fromY: sp.state.y,
                 toX: mon.x,
                 toY: mon.y,
-                color: cls.accentColor,
+                angle: Math.atan2(ty, tx),
+                radius: cls.attackRange,
+                color: '#f5e1a4',
                 timestamp: nowMs
               });
+              if (dist <= cls.attackRange + (mon.isBoss ? 0.45 : 0.25)) {
+                this.applyDamageToMonster(sp, zone, mon, 1, 0, '#f5efe6', nowMs, false, stickActive);
+              }
+            } else if (sp.state.classId === 'wizard') {
+              // Wizard medium-range Fireball auto-attack projectile (can miss if enemy moves!)
+              const speed = 10.5;
+              const proj = this.spawnProjectile(zone, {
+                ownerKind: 'player',
+                ownerId: sp.state.id,
+                x: sp.state.x + tx * 0.35,
+                y: sp.state.y + ty * 0.35,
+                vx: tx * speed,
+                vy: ty * speed,
+                radius: 0.46,
+                style: 'fireball',
+                color: '#ff7b2e',
+                maxRange: cls.attackRange + 1.2,
+                powerMultiplier: 1,
+                extraCrit: 0,
+                attackPower: 0,
+                pierce: false
+              });
+              this.stepSingleProjectile(zone, proj, 0.02, nowMs);
+            } else {
+              // Ranger long-range Arrow auto-attack projectile (can miss if enemy moves!)
+              const speed = 13.8;
+              const proj = this.spawnProjectile(zone, {
+                ownerKind: 'player',
+                ownerId: sp.state.id,
+                x: sp.state.x + tx * 0.35,
+                y: sp.state.y + ty * 0.35,
+                vx: tx * speed,
+                vy: ty * speed,
+                radius: 0.42,
+                style: 'arrow',
+                color: '#a8e882',
+                maxRange: cls.attackRange + 1.4,
+                powerMultiplier: 1,
+                extraCrit: 0,
+                attackPower: 0,
+                pierce: false
+              });
+              this.stepSingleProjectile(zone, proj, 0.02, nowMs);
             }
-            this.applyDamageToMonster(sp, zone, mon, 1, 0, '#f5efe6', nowMs, false);
-          } else if (dist <= cls.fallbackRangedRange) {
-            sp.state.lastAttackAt = nowMs;
-            this.emitEffect(zone.id, {
-              kind: 'projectile',
-              fromX: sp.state.x,
-              fromY: sp.state.y,
-              toX: mon.x,
-              toY: mon.y,
-              color: '#d4c9b8',
-              timestamp: nowMs
-            });
-            this.applyDamageToMonster(sp, zone, mon, 1, 0, '#d4c9b8', nowMs, true);
           }
         }
       }
@@ -1791,11 +2096,251 @@ export class GameWorld {
     }
   }
 
-  private tickZone(zone: ZoneRuntime, nowMs: number): void {
+  private stepSingleProjectile(
+    zone: ZoneRuntime,
+    proj: ServerProjectile,
+    stepSec: number,
+    nowMs: number,
+    zonePlayers?: ServerPlayer[]
+  ): boolean {
+    const moveX = proj.vx * stepSec;
+    const moveY = proj.vy * stepSec;
+    proj.x += moveX;
+    proj.y += moveY;
+    proj.traveled += Math.hypot(moveX, moveY);
+
+    if (proj.traveled >= proj.maxRange || this.isProjectileWallBlocked(zone.map, proj.x, proj.y)) {
+      if (proj.ownerKind === 'player' && proj.explodeAoeRadius) {
+        this.detonatePlayerProjectileAoe(zone, proj, nowMs);
+      }
+      zone.projectiles.delete(proj.id);
+      return false;
+    }
+
+    if (proj.ownerKind === 'player') {
+      const ownerSp = this.players.get(proj.ownerId);
+      if (!ownerSp || ownerSp.state.zoneId !== zone.id) {
+        zone.projectiles.delete(proj.id);
+        return false;
+      }
+      for (const mon of zone.monsters.values()) {
+        if (mon.hp <= 0 || proj.hitIds.has(mon.id)) continue;
+        const hitDist = proj.radius + (mon.isBoss ? 0.68 : 0.48);
+        if (Math.hypot(proj.x - mon.x, proj.y - mon.y) <= hitDist) {
+          proj.hitIds.add(mon.id);
+          if (proj.explodeAoeRadius) {
+            this.detonatePlayerProjectileAoe(zone, proj, nowMs);
+            zone.projectiles.delete(proj.id);
+            return false;
+          }
+          this.applyDamageToMonster(
+            ownerSp,
+            zone,
+            mon,
+            proj.powerMultiplier,
+            proj.extraCrit,
+            proj.color,
+            nowMs,
+            false,
+            true
+          );
+          if (!proj.pierce) {
+            zone.projectiles.delete(proj.id);
+            return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    // Enemy projectile -> check collision against live players in this zone
+    const targets = zonePlayers ?? Array.from(this.players.values()).filter((p) => p.state.zoneId === zone.id);
+    const sourceMon = zone.monsters.get(proj.ownerId);
+    for (const sp of targets) {
+      if (proj.hitIds.has(sp.state.id)) continue;
+      if (Math.hypot(proj.x - sp.state.x, proj.y - sp.state.y) <= proj.radius + 0.34) {
+        // Invulnerability frames (Ranger Dodge Roll / Wizard Arcane Blink) let bullets pass harmlessly through!
+        if (nowMs < sp.state.invulnUntil) {
+          proj.hitIds.add(sp.state.id);
+          this.emitEffect(zone.id, {
+            kind: 'dodge',
+            fromX: proj.x,
+            fromY: proj.y,
+            toX: sp.state.x,
+            toY: sp.state.y,
+            text: 'DODGED!',
+            color: '#6ee7b7',
+            timestamp: nowMs
+          });
+          continue;
+        }
+        // Knight Shield Block completely intercepts and destroys incoming enemy projectiles!
+        if (nowMs < sp.state.blockUntil) {
+          this.emitEffect(zone.id, {
+            kind: 'block',
+            fromX: proj.x,
+            fromY: proj.y,
+            toX: sp.state.x,
+            toY: sp.state.y,
+            text: 'BLOCKED!',
+            color: '#6bb8ff',
+            timestamp: nowMs
+          });
+          grantSkillXp(sp.state.skills.defense, 6);
+          sp.dirtySave = true;
+          zone.projectiles.delete(proj.id);
+          return false;
+        }
+        // Direct hit!
+        this.applyMonsterHitToPlayer(
+          sourceMon ?? {
+            id: proj.ownerId,
+            templateId: 'emerald_slime',
+            name: 'Monster',
+            x: proj.x,
+            y: proj.y,
+            homeX: proj.x,
+            homeY: proj.y,
+            dir: 'down',
+            hp: 1,
+            maxHp: 1,
+            level: 1,
+            isBoss: false,
+            isTrainingDummy: false,
+            sprite: 'slime',
+            targetPlayerId: null,
+            telegraph: null,
+            lastMoveAt: 0,
+            lastAttackAt: 0,
+            lastTelegraphAt: 0,
+            volleyCount: 0,
+            respawnAt: null
+          },
+          proj.attackPower,
+          sp,
+          zone,
+          nowMs,
+          true
+        );
+        zone.projectiles.delete(proj.id);
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private detonatePlayerProjectileAoe(zone: ZoneRuntime, proj: ServerProjectile, nowMs: number): void {
+    const ownerSp = this.players.get(proj.ownerId);
+    if (!ownerSp || !proj.explodeAoeRadius) return;
+    const radius = proj.explodeAoeRadius;
+    const color = proj.explodeColor ?? proj.color;
+    this.emitEffect(zone.id, {
+      kind: 'aoe',
+      fromX: proj.x,
+      fromY: proj.y,
+      toX: proj.x,
+      toY: proj.y,
+      radius,
+      color,
+      timestamp: nowMs
+    });
+    for (const mon of zone.monsters.values()) {
+      if (mon.hp <= 0) continue;
+      if (Math.hypot(mon.x - proj.x, mon.y - proj.y) <= radius + (mon.isBoss ? 0.5 : 0.25)) {
+        this.applyDamageToMonster(ownerSp, zone, mon, proj.powerMultiplier, proj.extraCrit, color, nowMs, false, true);
+      }
+    }
+  }
+
+  private tickProjectiles(zone: ZoneRuntime, zonePlayers: ServerPlayer[], nowMs: number, projDtSec: number): void {
+    if (zone.projectiles.size === 0) return;
+    const steps = Math.max(1, Math.ceil(projDtSec / 0.04));
+    const subDt = projDtSec / steps;
+    for (const proj of Array.from(zone.projectiles.values())) {
+      for (let i = 0; i < steps; i++) {
+        if (!zone.projectiles.has(proj.id)) break;
+        const alive = this.stepSingleProjectile(zone, proj, subDt, nowMs, zonePlayers);
+        if (!alive) break;
+      }
+    }
+  }
+
+  private fireMonsterProjectileVolley(
+    zone: ZoneRuntime,
+    mon: ServerMonster,
+    targetSp: ServerPlayer,
+    nowMs: number
+  ): void {
+    const tpl = MONSTER_TEMPLATES[mon.templateId];
+    const spec = tpl?.projectile;
+    if (!tpl || !spec) return;
+
+    const baseAngle = Math.atan2(targetSp.state.y - mon.y, targetSp.state.x - mon.x);
+    mon.volleyCount += 1;
+
+    const useRadialRing = Boolean(spec.radial) || (Boolean(spec.altRadialCount) && mon.volleyCount % 2 === 0);
+    if (useRadialRing) {
+      const count = spec.altRadialCount && !spec.radial ? spec.altRadialCount : spec.count;
+      const phaseOffset = (mon.volleyCount * 0.28) % (Math.PI * 2);
+      for (let i = 0; i < count; i++) {
+        const ang = phaseOffset + (i * Math.PI * 2) / count;
+        const dx = Math.cos(ang);
+        const dy = Math.sin(ang);
+        this.spawnProjectile(zone, {
+          ownerKind: 'monster',
+          ownerId: mon.id,
+          x: mon.x + dx * 0.35,
+          y: mon.y + dy * 0.35,
+          vx: dx * spec.speed,
+          vy: dy * spec.speed,
+          radius: spec.radius,
+          style: spec.style,
+          color: spec.color,
+          maxRange: spec.range,
+          powerMultiplier: 1,
+          extraCrit: 0,
+          attackPower: tpl.attack,
+          pierce: false
+        });
+      }
+      return;
+    }
+
+    const count = Math.max(1, spec.count);
+    const spreadRad = (spec.spreadDeg * Math.PI) / 180;
+    for (let i = 0; i < count; i++) {
+      const frac = count === 1 ? 0 : i / (count - 1) - 0.5;
+      const ang = baseAngle + frac * spreadRad;
+      const dx = Math.cos(ang);
+      const dy = Math.sin(ang);
+      this.spawnProjectile(zone, {
+        ownerKind: 'monster',
+        ownerId: mon.id,
+        x: mon.x + dx * 0.35,
+        y: mon.y + dy * 0.35,
+        vx: dx * spec.speed,
+        vy: dy * spec.speed,
+        radius: spec.radius,
+        style: spec.style,
+        color: spec.color,
+        maxRange: spec.range,
+        powerMultiplier: 1,
+        extraCrit: 0,
+        attackPower: tpl.attack,
+        pierce: false
+      });
+    }
+    void nowMs;
+  }
+
+  private tickZone(zone: ZoneRuntime, nowMs: number, projDtSec: number): void {
     const zonePlayers: ServerPlayer[] = [];
     for (const sp of this.players.values()) {
       if (sp.state.zoneId === zone.id) zonePlayers.push(sp);
     }
+
+    // Advance all live player & enemy projectiles with sub-step collision detection
+    this.tickProjectiles(zone, zonePlayers, nowMs, projDtSec);
 
     for (const [id, loot] of zone.loot.entries()) {
       if (loot.expiresAt <= nowMs) {
@@ -1835,6 +2380,7 @@ export class GameWorld {
           mon.respawnAt = null;
           mon.targetPlayerId = null;
           mon.telegraph = null;
+          mon.volleyCount = 0;
         }
         continue;
       }
@@ -1854,7 +2400,7 @@ export class GameWorld {
           timestamp: nowMs
         });
         for (const sp of zonePlayers) {
-          if (chebyshevDistance(sp.state.x, sp.state.y, tg.x, tg.y) <= tg.radius) {
+          if (Math.hypot(sp.state.x - tg.x, sp.state.y - tg.y) <= tg.radius + 0.3) {
             this.applyMonsterHitToPlayer(mon, Math.round(tpl.attack * 1.55), sp, zone, nowMs);
           }
         }
@@ -1868,7 +2414,7 @@ export class GameWorld {
       if (mon.isTrainingDummy) {
         if (nowMs - mon.lastAttackAt >= tpl.attackCooldownMs) {
           const adjacentAttacker = zonePlayers.find(
-            (p) => p.state.targetId === mon.id && chebyshevDistance(p.state.x, p.state.y, mon.x, mon.y) <= 1
+            (p) => p.state.targetId === mon.id && Math.hypot(p.state.x - mon.x, p.state.y - mon.y) <= 1.6
           );
           if (adjacentAttacker) {
             mon.lastAttackAt = nowMs;
@@ -1879,12 +2425,12 @@ export class GameWorld {
       }
 
       let targetSp = mon.targetPlayerId ? zonePlayers.find((p) => p.state.id === mon.targetPlayerId) : undefined;
-      if (!targetSp || chebyshevDistance(mon.x, mon.y, targetSp.state.x, targetSp.state.y) > tpl.aggroRange + 4) {
+      if (!targetSp || Math.hypot(mon.x - targetSp.state.x, mon.y - targetSp.state.y) > tpl.aggroRange + 4.5) {
         mon.targetPlayerId = null;
         targetSp = undefined;
         let closestDist = tpl.aggroRange + 1;
         for (const p of zonePlayers) {
-          const d = chebyshevDistance(mon.x, mon.y, p.state.x, p.state.y);
+          const d = Math.hypot(mon.x - p.state.x, mon.y - p.state.y);
           if (d <= tpl.aggroRange && d < closestDist) {
             closestDist = d;
             targetSp = p;
@@ -1908,9 +2454,9 @@ export class GameWorld {
         continue;
       }
 
-      const dist = chebyshevDistance(mon.x, mon.y, targetSp.state.x, targetSp.state.y);
+      const dist = Math.hypot(mon.x - targetSp.state.x, mon.y - targetSp.state.y);
 
-      if (mon.isBoss && !mon.telegraph && nowMs - mon.lastTelegraphAt >= 6800 && dist <= 5) {
+      if (mon.isBoss && !mon.telegraph && nowMs - mon.lastTelegraphAt >= 6800 && dist <= 6.5) {
         mon.lastTelegraphAt = nowMs;
         mon.telegraph = {
           x: targetSp.state.x,
@@ -1922,9 +2468,10 @@ export class GameWorld {
         };
       }
 
-      if (dist > tpl.attackRange && nowMs - mon.lastMoveAt >= tpl.moveIntervalMs) {
+      const approachLimit = tpl.preferredRange ?? Math.min(tpl.attackRange, 2.2);
+      if (dist > approachLimit && nowMs - mon.lastMoveAt >= tpl.moveIntervalMs) {
         const path = findPath(zone.map, mon.x, mon.y, targetSp.state.x, targetSp.state.y, 120);
-        if (path.length > 0 && !(path[0].x === targetSp.state.x && path[0].y === targetSp.state.y)) {
+        if (path.length > 0 && Math.hypot(path[0].x - targetSp.state.x, path[0].y - targetSp.state.y) > 0.7) {
           mon.dir = this.directionToward(mon.x, mon.y, path[0].x, path[0].y);
           mon.x = path[0].x;
           mon.y = path[0].y;
@@ -1935,18 +2482,12 @@ export class GameWorld {
       if (dist <= tpl.attackRange && nowMs - mon.lastAttackAt >= tpl.attackCooldownMs) {
         mon.lastAttackAt = nowMs;
         mon.dir = this.directionToward(mon.x, mon.y, targetSp.state.x, targetSp.state.y);
-        if (tpl.attackRange > 1) {
-          this.emitEffect(zone.id, {
-            kind: 'projectile',
-            fromX: mon.x,
-            fromY: mon.y,
-            toX: targetSp.state.x,
-            toY: targetSp.state.y,
-            color: '#ef5350',
-            timestamp: nowMs
-          });
+        if (tpl.projectile) {
+          // Realm of the Mad God–style dodgeable enemy projectile volley!
+          this.fireMonsterProjectileVolley(zone, mon, targetSp, nowMs);
+        } else {
+          this.applyMonsterHitToPlayer(mon, tpl.attack, targetSp, zone, nowMs);
         }
-        this.applyMonsterHitToPlayer(mon, tpl.attack, targetSp, zone, nowMs);
       }
     }
   }
@@ -1956,11 +2497,33 @@ export class GameWorld {
     attackPower: number,
     sp: ServerPlayer,
     zone: ZoneRuntime,
-    nowMs: number
+    nowMs: number,
+    fromProjectile = false
   ): void {
+    // Dodge Roll / Arcane Blink invulnerability frames
+    if (nowMs < sp.state.invulnUntil) {
+      this.emitEffect(zone.id, {
+        kind: 'dodge',
+        fromX: mon.x,
+        fromY: mon.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: 'DODGED!',
+        color: '#6ee7b7',
+        timestamp: nowMs
+      });
+      return;
+    }
+
     const stats = computePlayerStats(sp.state, nowMs);
     let dmg = rollMonsterDamage(attackPower, stats.defense, this.rng);
     sp.lastCombatAt = nowMs;
+
+    const isBlocking = nowMs < sp.state.blockUntil;
+    if (isBlocking && !fromProjectile) {
+      // Knight Shield Block mitigates 75% of melee & AoE slam hits
+      dmg = Math.max(0, Math.round(dmg * 0.25));
+    }
 
     if (sp.state.shieldHp > 0) {
       const absorbed = Math.min(sp.state.shieldHp, dmg);
@@ -1973,14 +2536,14 @@ export class GameWorld {
     }
 
     this.emitEffect(zone.id, {
-      kind: 'damage',
+      kind: isBlocking ? 'block' : 'damage',
       fromX: mon.x,
       fromY: mon.y,
       toX: sp.state.x,
       toY: sp.state.y,
       value: dmg,
-      text: dmg > 0 ? `-${dmg}` : 'WARDED',
-      color: dmg > 0 ? '#ff7066' : '#73b3ff',
+      text: isBlocking ? (dmg > 0 ? `BLOCK -${dmg}` : 'BLOCKED!') : dmg > 0 ? `-${dmg}` : 'WARDED',
+      color: isBlocking ? '#6bb8ff' : dmg > 0 ? '#ff7066' : '#73b3ff',
       timestamp: nowMs
     });
 
@@ -2006,6 +2569,8 @@ export class GameWorld {
       sp.state.hp = sp.state.maxHp;
       sp.state.mp = sp.state.maxMp;
       sp.state.shieldHp = 0;
+      sp.state.blockUntil = 0;
+      sp.state.invulnUntil = 0;
       const town = OVERWORLD_BLUEPRINTS.valenhold.map;
       this.teleportPlayer(sp, 'valenhold', town.spawnX, town.spawnY);
       sp.send({
@@ -2027,13 +2592,20 @@ export class GameWorld {
         x: sp.state.x,
         y: sp.state.y,
         dir: sp.state.dir,
+        aimX: sp.state.aimX,
+        aimY: sp.state.aimY,
         level: sp.state.level,
         hp: sp.state.hp,
         maxHp: sp.state.maxHp,
         shieldHp: sp.state.shieldHp,
         partyId: sp.state.partyId,
         weaponUpgrade: sp.state.equipment.weapon?.upgradeLevel ?? 0,
-        isAttacking: sp.state.isAttacking
+        isAttacking: sp.state.isAttacking,
+        attackAnimUntil: sp.state.attackAnimUntil,
+        attackDirX: sp.state.attackDirX,
+        attackDirY: sp.state.attackDirY,
+        blockUntil: sp.state.blockUntil,
+        invulnUntil: sp.state.invulnUntil
       });
     }
 
@@ -2055,6 +2627,22 @@ export class GameWorld {
         sprite: mon.sprite,
         targetPlayerId: mon.targetPlayerId,
         telegraph: mon.telegraph
+      });
+    }
+
+    const projectiles: ProjectileState[] = [];
+    for (const prj of zone.projectiles.values()) {
+      projectiles.push({
+        id: prj.id,
+        ownerKind: prj.ownerKind,
+        ownerId: prj.ownerId,
+        x: prj.x,
+        y: prj.y,
+        vx: prj.vx,
+        vy: prj.vy,
+        radius: prj.radius,
+        style: prj.style,
+        color: prj.color
       });
     }
 
@@ -2087,6 +2675,7 @@ export class GameWorld {
       serverTime: nowMs,
       players,
       monsters,
+      projectiles,
       loot: Array.from(zone.loot.values()),
       npcs: zone.map.npcs,
       portals: zone.map.portals,

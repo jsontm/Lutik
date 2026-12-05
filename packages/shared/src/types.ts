@@ -67,6 +67,31 @@ export interface PlayerSkills {
 
 export type EquipmentMap = Partial<Record<EquipSlot, ItemInstance>>;
 
+export type ProjectileStyle =
+  | 'arrow'
+  | 'fireball'
+  | 'bolt'
+  | 'wave'
+  | 'frost_orb'
+  | 'slime'
+  | 'venom'
+  | 'dagger'
+  | 'bone'
+  | 'orb';
+
+export interface ProjectileState {
+  id: string;
+  ownerKind: 'player' | 'monster';
+  ownerId: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  style: ProjectileStyle;
+  color: string;
+}
+
 export interface SpellDef {
   id: string;
   classId: ClassId;
@@ -77,7 +102,19 @@ export interface SpellDef {
   range: number;
   aoeRadius: number;
   powerMultiplier: number;
-  kind: 'damage' | 'aoe' | 'heal' | 'shield' | 'taunt' | 'dash_buff';
+  kind:
+    | 'damage'
+    | 'aoe'
+    | 'heal'
+    | 'shield'
+    | 'taunt'
+    | 'dash_buff'
+    | 'skillshot'
+    | 'aimed_aoe'
+    | 'fan_shot'
+    | 'block'
+    | 'blink'
+    | 'dodge_roll';
   description: string;
   color: string;
   icon: string;
@@ -85,6 +122,15 @@ export interface SpellDef {
   shieldAmount?: number;
   buffDurationMs?: number;
   critBonus?: number;
+  projectileStyle?: ProjectileStyle;
+  projectileSpeed?: number;
+  projectileRadius?: number;
+  pierce?: boolean;
+  fanCount?: number;
+  fanSpreadDeg?: number;
+  dashDistance?: number;
+  invulnDurationMs?: number;
+  blockDurationMs?: number;
 }
 
 export interface ActiveBuff {
@@ -104,6 +150,8 @@ export interface PlayerState {
   x: number;
   y: number;
   dir: Direction;
+  aimX: number;
+  aimY: number;
   level: number;
   xp: number;
   xpToNext: number;
@@ -123,6 +171,11 @@ export interface PlayerState {
   buffs: ActiveBuff[];
   isAttacking: boolean;
   lastAttackAt: number;
+  attackAnimUntil: number;
+  attackDirX: number;
+  attackDirY: number;
+  blockUntil: number;
+  invulnUntil: number;
 }
 
 export interface PublicPlayer {
@@ -132,6 +185,8 @@ export interface PublicPlayer {
   x: number;
   y: number;
   dir: Direction;
+  aimX: number;
+  aimY: number;
   level: number;
   hp: number;
   maxHp: number;
@@ -139,6 +194,11 @@ export interface PublicPlayer {
   partyId: string | null;
   weaponUpgrade: number;
   isAttacking: boolean;
+  attackAnimUntil: number;
+  attackDirX: number;
+  attackDirY: number;
+  blockUntil: number;
+  invulnUntil: number;
 }
 
 export interface TelegraphZone {
@@ -270,7 +330,21 @@ export interface ZoneMapData {
 
 export interface CombatEffectEvent {
   id: string;
-  kind: 'damage' | 'crit' | 'heal' | 'miss' | 'projectile' | 'aoe' | 'levelup' | 'skillup' | 'loot' | 'upgrade';
+  kind:
+    | 'damage'
+    | 'crit'
+    | 'heal'
+    | 'miss'
+    | 'projectile'
+    | 'slash'
+    | 'block'
+    | 'dodge'
+    | 'blink'
+    | 'aoe'
+    | 'levelup'
+    | 'skillup'
+    | 'loot'
+    | 'upgrade';
   fromX: number;
   fromY: number;
   toX: number;
@@ -279,6 +353,7 @@ export interface CombatEffectEvent {
   text?: string;
   color: string;
   radius?: number;
+  angle?: number;
   timestamp: number;
 }
 
@@ -309,6 +384,7 @@ export interface ZoneSnapshot {
   serverTime: number;
   players: PublicPlayer[];
   monsters: MonsterState[];
+  projectiles: ProjectileState[];
   loot: GroundLoot[];
   npcs: NpcState[];
   portals: PortalState[];
@@ -323,7 +399,7 @@ export type ClientMessage =
   | { type: 'move_vec'; dx: -1 | 0 | 1; dy: -1 | 0 | 1 }
   | { type: 'move_stick'; vx: number; vy: number }
   | { type: 'target'; monsterId: string | null }
-  | { type: 'cast_spell'; spellId: string }
+  | { type: 'cast_spell'; spellId: string; aimX?: number; aimY?: number }
   | { type: 'use_item'; itemId: string }
   | { type: 'equip_item'; itemId: string }
   | { type: 'unequip_slot'; slot: EquipSlot }
