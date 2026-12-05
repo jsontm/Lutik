@@ -27,64 +27,218 @@
   </head>
   <body>
     <div id="app">
-      <!-- Title & Character Creation Screen -->
+      <!-- Account Login & 5-Slot Character Select Screen -->
       <main id="auth-screen" class="auth-screen">
-        <div class="auth-card">
+        <div class="auth-card auth-card-wide">
           <header class="auth-header">
             <img src="./icon.svg" alt="Lutik Crest" class="auth-crest" />
             <h1>LUTIK</h1>
-            <p class="auth-subtitle">Retro 2D Tile MMORPG • Mystical Realms &amp; Party Quests</p>
+            <p id="auth-subtitle" class="auth-subtitle">Retro 2D Action MMORPG • Sign In to Enter Valenhold</p>
           </header>
 
-          <form id="auth-form" class="auth-form">
-            <label class="field-label" for="hero-name">Character Name</label>
-            <input
-              id="hero-name"
-              type="text"
-              maxlength="18"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="Enter hero name (saves automatically)..."
-              required
-            />
-
-            <div class="class-picker-label">Choose Your Class</div>
-            <div id="class-grid" class="class-grid" role="radiogroup" aria-label="Character Class"></div>
-
-            <div class="realm-mode-row" role="radiogroup" aria-label="Play Mode">
-              <button type="button" id="mode-auto-btn" class="mode-pill selected" data-mode="auto">
-                Auto Realm
+          <!-- VIEW 1: Account Sign In / Create Account (No Guest Accounts) -->
+          <section id="view-login" class="lobby-view">
+            <div class="realm-mode-row" role="radiogroup" aria-label="Realm Backend">
+              <button type="button" id="mode-online-btn" class="mode-pill selected" data-mode="online">
+                Online MMO Server
               </button>
-              <button type="button" id="mode-local-btn" class="mode-pill" data-mode="local">
-                Local Solo (Offline)
-              </button>
-              <button type="button" id="mode-server-btn" class="mode-pill" data-mode="server">
-                Multiplayer Server
+              <button type="button" id="mode-offline-btn" class="mode-pill" data-mode="offline_dev">
+                Offline Dev (Temp)
               </button>
             </div>
             <p id="mode-hint" class="mode-hint">
-              Connects to a live multiplayer server when available, or starts an instant offline Local Realm (great for iPad/GitHub Pages).
+              Sign in with your Lutik account to sync your 5 character slots across devices.
             </p>
 
+            <div class="auth-tab-row" role="tablist" aria-label="Authentication Mode">
+              <button type="button" id="tab-signin" class="auth-tab active" role="tab" aria-selected="true">
+                Sign In
+              </button>
+              <button type="button" id="tab-register" class="auth-tab" role="tab" aria-selected="false">
+                Create Account
+              </button>
+            </div>
+
+            <form id="login-form" class="auth-form">
+              <div id="display-name-group" class="field-group" hidden>
+                <label class="field-label" for="account-display-name">Account Display Name (Optional)</label>
+                <input
+                  id="account-display-name"
+                  type="text"
+                  maxlength="32"
+                  autocomplete="nickname"
+                  placeholder="How your account appears in lobby"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="account-email">Email</label>
+                <input
+                  id="account-email"
+                  type="email"
+                  maxlength="120"
+                  autocomplete="email"
+                  placeholder="hero@example.com"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="account-password">Password</label>
+                <input
+                  id="account-password"
+                  type="password"
+                  minlength="8"
+                  maxlength="128"
+                  autocomplete="current-password"
+                  placeholder="At least 8 characters"
+                  required
+                />
+              </div>
+
+              <button id="auth-submit-btn" type="submit" class="btn-primary btn-enter">
+                Sign In
+              </button>
+            </form>
+
+            <!-- Google Single Sign-In -->
+            <div id="google-auth-section" class="google-auth-section">
+              <div class="auth-divider"><span>or continue with</span></div>
+              <div id="google-signin-slot" class="google-signin-slot"></div>
+              <p id="google-signin-hint" class="google-signin-hint" hidden>
+                Google Sign-In activates automatically once <code>GOOGLE_CLIENT_ID</code> is set on the server.
+              </p>
+            </div>
+
             <details id="server-options" class="server-options">
-              <summary>Custom Multiplayer Server URL (LAN / Cloud)</summary>
-              <input
-                id="server-url"
-                type="text"
-                placeholder="Auto (same host /ws) or wss://your-lutik-server.com/ws"
-              />
+              <summary>Online Server URL (AWS / Custom)</summary>
+              <div class="server-url-row">
+                <input
+                  id="server-url"
+                  type="text"
+                  placeholder="https://play.lutik.app (or leave blank for current host)"
+                />
+                <button type="button" id="btn-test-server" class="btn-secondary">Check</button>
+              </div>
+              <p id="server-status-line" class="server-status-line"></p>
             </details>
 
-            <button id="enter-realm-btn" type="submit" class="btn-primary btn-enter">
-              Enter Valenhold
-            </button>
             <p id="auth-error" class="auth-error" hidden></p>
-          </form>
+            <p id="auth-notice" class="auth-notice" hidden></p>
+          </section>
+
+          <!-- VIEW 2: 5-Slot Character Select -->
+          <section id="view-characters" class="lobby-view" hidden>
+            <div class="account-bar">
+              <div class="account-bar-info">
+                <strong id="lobby-account-email">hero@example.com</strong>
+                <div class="account-bar-badges">
+                  <span id="lobby-realm-badge" class="stat-tag">Online MMO</span>
+                  <span id="lobby-provider-badge" class="stat-tag">Email</span>
+                  <span id="lobby-slot-count" class="stat-tag">0 / 5 Slots</span>
+                </div>
+              </div>
+              <div class="account-bar-actions">
+                <button type="button" id="btn-account-settings" class="btn-secondary" title="Account Settings & Reset">
+                  ⚙ Settings
+                </button>
+                <button type="button" id="btn-sign-out" class="btn-secondary">Sign Out</button>
+              </div>
+            </div>
+
+            <div id="character-slots-grid" class="character-slots-grid" aria-label="5 Character Slots"></div>
+
+            <p id="roster-error" class="auth-error" hidden></p>
+            <p id="roster-notice" class="auth-notice" hidden></p>
+          </section>
+
+          <!-- VIEW 3: Create New Hero in Selected Slot -->
+          <section id="view-create-character" class="lobby-view" hidden>
+            <div class="create-header-row">
+              <button type="button" id="btn-back-to-roster" class="btn-secondary">← Back to Roster</button>
+              <span id="create-slot-label" class="field-label">New Character • Slot 1</span>
+            </div>
+
+            <form id="create-char-form" class="auth-form">
+              <div class="field-group">
+                <label class="field-label" for="hero-name">Character Name</label>
+                <input
+                  id="hero-name"
+                  type="text"
+                  minlength="2"
+                  maxlength="18"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="Unique hero name (2–18 chars)..."
+                  required
+                />
+              </div>
+
+              <div class="class-picker-label">Choose Your Class</div>
+              <div id="class-grid" class="class-grid" role="radiogroup" aria-label="Character Class"></div>
+
+              <button id="create-char-submit" type="submit" class="btn-primary btn-enter">
+                Create Character &amp; Enter Valenhold
+              </button>
+              <p id="create-char-error" class="auth-error" hidden></p>
+            </form>
+          </section>
 
           <footer class="auth-footer">
-            <span>Drag bottom-left corner to move • Tap monsters &amp; NPCs • Forge gear to +10 • Solo or 4-player PQs</span>
+            <span>5 Character Slots per Account • Action Combat &amp; Dodging • Forge to +10 • Party Quests</span>
           </footer>
         </div>
+
+        <!-- Account Settings & Testing Reset Modal (during Character Selection) -->
+        <section id="account-settings-backdrop" class="modal-backdrop" hidden>
+          <div class="modal-sheet settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+            <header class="modal-header">
+              <h2 id="settings-modal-title">Account Settings</h2>
+              <button id="settings-modal-close" class="modal-close" type="button" aria-label="Close">Close ✕</button>
+            </header>
+            <div class="modal-body">
+              <div class="settings-summary-card">
+                <div class="settings-row">
+                  <span>Account</span>
+                  <strong id="settings-email">—</strong>
+                </div>
+                <div class="settings-row">
+                  <span>Sign-In Method</span>
+                  <strong id="settings-providers">—</strong>
+                </div>
+                <div class="settings-row">
+                  <span>Realm Mode</span>
+                  <strong id="settings-realm-mode">—</strong>
+                </div>
+                <div class="settings-row">
+                  <span>Characters Used</span>
+                  <strong id="settings-slots-used">0 / 5</strong>
+                </div>
+              </div>
+
+              <div class="danger-zone-card">
+                <h3>Reset Account (Testing)</h3>
+                <p>
+                  Permanently deletes <strong>all characters, levels, gold, and gear</strong> on this account so you can restart testing cleanly with 5 fresh slots. Your login credentials remain active.
+                </p>
+                <label class="field-label" for="reset-confirm-input">Type RESET to confirm</label>
+                <input
+                  id="reset-confirm-input"
+                  type="text"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="Type RESET"
+                />
+                <div class="danger-zone-actions">
+                  <button type="button" id="btn-confirm-reset-account" class="btn-danger" disabled>
+                    Reset Account &amp; Wipe All Characters
+                  </button>
+                </div>
+                <p id="settings-error" class="auth-error" hidden></p>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
       <!-- Live Game Screen -->
@@ -218,6 +372,7 @@
             <button type="button" class="dock-btn" data-modal="party" id="dock-party">Party &amp; PQ</button>
             <button type="button" class="dock-btn" data-modal="codex" id="dock-codex">Drops</button>
             <button type="button" class="dock-btn" data-modal="chat" id="dock-chat">Chat</button>
+            <button type="button" class="dock-btn dock-btn-heroes" id="dock-switch-char">Heroes</button>
           </nav>
         </footer>
 

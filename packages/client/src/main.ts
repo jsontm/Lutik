@@ -3,20 +3,53 @@ import {
   chebyshevDistance,
   CLASS_DEFS,
   CLASS_LIST,
+  MAX_CHARACTER_SLOTS,
   SPELLS,
+  type CharacterSlotSummary,
   type ChatMessage,
   type ClassId,
   type PartyState,
   type PlayerState,
   type ServerMessage,
+  type ServerPublicConfig,
   type UpgradeResult,
   type ZoneMapData,
   type ZoneSnapshot
 } from '@lutik/shared';
+import {
+  fetchServerConfig,
+  getSavedModePreference,
+  getSavedOnlineToken,
+  getSavedServerUrl,
+  mountGoogleSignInButton,
+  offlineCreateCharacter,
+  offlineDeleteCharacter,
+  offlineLoadCharacterState,
+  offlineLogin,
+  offlineRegister,
+  offlineResetAccount,
+  offlineRestoreSession,
+  offlineSaveCharacterState,
+  offlineSignOut,
+  onlineCreateCharacter,
+  onlineDeleteCharacter,
+  onlineGoogleLogin,
+  onlineLogin,
+  onlineRegister,
+  onlineResetAccount,
+  onlineRestoreSession,
+  resolveHttpBaseUrl,
+  resolveWsEndpoint,
+  saveModePreference,
+  saveOnlineToken,
+  setSavedServerUrl,
+  type ActiveAccountSession,
+  type RealmBackendMode
+} from './accountClient';
 import { audio } from './audio';
 import { hapticNotify, hapticTap, initNativeChrome } from './haptics';
 import { DynamicJoystick } from './joystick';
-import { GameNetwork, shouldDefaultToLocalMode, type ConnectionMode } from './network';
+import { GameNetwork } from './network';
 import { WorldRenderer } from './renderer';
 import { SpriteAtlas } from './sprites';
 import { getModalTitle, renderModalContent, type ModalId } from './ui/modals';
@@ -24,18 +57,62 @@ import { getModalTitle, renderModalContent, type ModalId } from './ui/modals';
 const atlas = new SpriteAtlas();
 const network = new GameNetwork();
 
-// DOM references
+// Lobby / Account / Character Select DOM references
 const authScreen = document.getElementById('auth-screen')!;
-const gameScreen = document.getElementById('game-screen')!;
-const authForm = document.getElementById('auth-form') as HTMLFormElement;
-const heroNameInput = document.getElementById('hero-name') as HTMLInputElement;
-const serverUrlInput = document.getElementById('server-url') as HTMLInputElement;
-const serverOptions = document.getElementById('server-options') as HTMLDetailsElement;
-const modeHint = document.getElementById('mode-hint')!;
-const classGrid = document.getElementById('class-grid')!;
-const enterBtn = document.getElementById('enter-realm-btn') as HTMLButtonElement;
-const authError = document.getElementById('auth-error')!;
+const authSubtitle = document.getElementById('auth-subtitle')!;
+const viewLogin = document.getElementById('view-login')!;
+const viewCharacters = document.getElementById('view-characters')!;
+const viewCreateCharacter = document.getElementById('view-create-character')!;
 
+const modeHint = document.getElementById('mode-hint')!;
+const tabSignIn = document.getElementById('tab-signin') as HTMLButtonElement;
+const tabRegister = document.getElementById('tab-register') as HTMLButtonElement;
+const loginForm = document.getElementById('login-form') as HTMLFormElement;
+const displayNameGroup = document.getElementById('display-name-group')!;
+const accountDisplayNameInput = document.getElementById('account-display-name') as HTMLInputElement;
+const accountEmailInput = document.getElementById('account-email') as HTMLInputElement;
+const accountPasswordInput = document.getElementById('account-password') as HTMLInputElement;
+const authSubmitBtn = document.getElementById('auth-submit-btn') as HTMLButtonElement;
+const googleAuthSection = document.getElementById('google-auth-section')!;
+const googleSignInSlot = document.getElementById('google-signin-slot')!;
+const googleSignInHint = document.getElementById('google-signin-hint')!;
+const serverOptions = document.getElementById('server-options') as HTMLDetailsElement;
+const serverUrlInput = document.getElementById('server-url') as HTMLInputElement;
+const btnTestServer = document.getElementById('btn-test-server') as HTMLButtonElement;
+const serverStatusLine = document.getElementById('server-status-line')!;
+const authError = document.getElementById('auth-error')!;
+const authNotice = document.getElementById('auth-notice')!;
+
+const lobbyAccountEmail = document.getElementById('lobby-account-email')!;
+const lobbyRealmBadge = document.getElementById('lobby-realm-badge')!;
+const lobbyProviderBadge = document.getElementById('lobby-provider-badge')!;
+const lobbySlotCount = document.getElementById('lobby-slot-count')!;
+const btnAccountSettings = document.getElementById('btn-account-settings') as HTMLButtonElement;
+const btnSignOut = document.getElementById('btn-sign-out') as HTMLButtonElement;
+const characterSlotsGrid = document.getElementById('character-slots-grid')!;
+const rosterError = document.getElementById('roster-error')!;
+const rosterNotice = document.getElementById('roster-notice')!;
+
+const btnBackToRoster = document.getElementById('btn-back-to-roster') as HTMLButtonElement;
+const createSlotLabel = document.getElementById('create-slot-label')!;
+const createCharForm = document.getElementById('create-char-form') as HTMLFormElement;
+const heroNameInput = document.getElementById('hero-name') as HTMLInputElement;
+const classGrid = document.getElementById('class-grid')!;
+const createCharSubmit = document.getElementById('create-char-submit') as HTMLButtonElement;
+const createCharError = document.getElementById('create-char-error')!;
+
+const accountSettingsBackdrop = document.getElementById('account-settings-backdrop')!;
+const settingsModalClose = document.getElementById('settings-modal-close') as HTMLButtonElement;
+const settingsEmail = document.getElementById('settings-email')!;
+const settingsProviders = document.getElementById('settings-providers')!;
+const settingsRealmMode = document.getElementById('settings-realm-mode')!;
+const settingsSlotsUsed = document.getElementById('settings-slots-used')!;
+const resetConfirmInput = document.getElementById('reset-confirm-input') as HTMLInputElement;
+const btnConfirmResetAccount = document.getElementById('btn-confirm-reset-account') as HTMLButtonElement;
+const settingsError = document.getElementById('settings-error')!;
+
+// Live Game DOM references
+const gameScreen = document.getElementById('game-screen')!;
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const renderer = new WorldRenderer(canvas, atlas);
 
@@ -91,9 +168,14 @@ const modalTitle = document.getElementById('modal-title')!;
 const modalBody = document.getElementById('modal-body')!;
 const modalClose = document.getElementById('modal-close')!;
 
-// App State
+// App & Account State
 let selectedClass: ClassId = 'knight';
-let selectedMode: ConnectionMode = shouldDefaultToLocalMode() ? 'local' : 'auto';
+let authTabMode: 'signin' | 'register' = 'signin';
+let selectedBackendMode: RealmBackendMode = 'online';
+let activeSession: ActiveAccountSession | null = null;
+let pendingCreateSlotIndex = 0;
+let serverPublicConfig: ServerPublicConfig | null = null;
+
 let selfPlayer: PlayerState | null = null;
 let currentMap: ZoneMapData | null = null;
 let currentSnapshot: ZoneSnapshot | null = null;
@@ -110,62 +192,588 @@ const spellSlotRefs = new Map<string, { btn: HTMLButtonElement; cd: HTMLSpanElem
 
 void initNativeChrome();
 buildClassPicker();
-setupModePicker();
-restoreSavedProfile();
+setupLobbyEvents();
+void bootstrapLobby();
 
-function safeGetStorage(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
+function showLobbyView(view: 'login' | 'characters' | 'create'): void {
+  viewLogin.hidden = view !== 'login';
+  viewCharacters.hidden = view !== 'characters';
+  viewCreateCharacter.hidden = view !== 'create';
+  if (view === 'login') {
+    authSubtitle.textContent = 'Retro 2D Action MMORPG • Sign In to Enter Valenhold';
+  } else if (view === 'characters') {
+    authSubtitle.textContent = 'Select a Hero or Create a New Character (5 Slots per Account)';
+  } else {
+    authSubtitle.textContent = 'Forge a New Hero for Your Account Roster';
   }
 }
 
-function safeSetStorage(key: string, value: string): void {
-  try {
-    window.localStorage.setItem(key, value);
-  } catch {
-    // Ignore storage restriction inside private/sandboxed webviews
-  }
+function clearLobbyMessages(): void {
+  authError.hidden = true;
+  authNotice.hidden = true;
+  rosterError.hidden = true;
+  rosterNotice.hidden = true;
+  createCharError.hidden = true;
+  settingsError.hidden = true;
 }
 
-function restoreSavedProfile(): void {
-  const savedName = safeGetStorage('lutik_hero_name');
-  const savedClass = safeGetStorage('lutik_hero_class') as ClassId | null;
-  if (savedName) heroNameInput.value = savedName;
-  if (savedClass && CLASS_DEFS[savedClass]) {
-    selectedClass = savedClass;
-    syncClassCardSelection();
-  }
+function showAuthError(msg: string): void {
+  authNotice.hidden = true;
+  authError.textContent = msg;
+  authError.hidden = false;
 }
 
-function setupModePicker(): void {
-  const buttons = document.querySelectorAll<HTMLButtonElement>('.mode-pill');
-  const syncModeUi = () => {
-    buttons.forEach((b) => {
-      const active = b.dataset.mode === selectedMode;
-      b.classList.toggle('selected', active);
-      b.setAttribute('aria-checked', String(active));
-    });
-    if (selectedMode === 'local') {
-      modeHint.textContent =
-        'Runs the full game world directly on your device with auto-save (ideal for iPad/iPhone & GitHub Pages testing).';
-    } else if (selectedMode === 'server') {
-      modeHint.textContent =
-        'Connects via WebSocket to a live multiplayer server. Enter a custom wss:// URL below if hosting remotely.';
-      serverOptions.open = true;
-    } else {
-      modeHint.textContent =
-        'Connects to a live multiplayer server when available, or seamlessly starts an offline Local Realm.';
+function showAuthNotice(msg: string): void {
+  authError.hidden = true;
+  authNotice.textContent = msg;
+  authNotice.hidden = false;
+}
+
+function showRosterError(msg: string): void {
+  rosterNotice.hidden = true;
+  rosterError.textContent = msg;
+  rosterError.hidden = false;
+}
+
+function showRosterNotice(msg: string): void {
+  rosterError.hidden = true;
+  rosterNotice.textContent = msg;
+  rosterNotice.hidden = false;
+}
+
+function isStaticGithubPagesHost(): boolean {
+  const host = window.location.hostname;
+  return host.endsWith('.github.io') || host === 'github.io';
+}
+
+async function bootstrapLobby(): Promise<void> {
+  serverUrlInput.value = getSavedServerUrl();
+
+  const savedMode = getSavedModePreference();
+  const hasExplicitServer = Boolean(serverUrlInput.value.trim());
+  const defaultOnline = hasExplicitServer || !isStaticGithubPagesHost();
+
+  selectedBackendMode = savedMode ?? (defaultOnline ? 'online' : 'offline_dev');
+  syncBackendModeUi();
+
+  // Probe online server config in background so Google Sign-In activates automatically when available
+  if (selectedBackendMode === 'online' || hasExplicitServer) {
+    await refreshServerConfigAndGoogleUi();
+  } else {
+    renderGoogleUnavailablePlaceholder('Switch to Online MMO Server once AWS is live to use Google Sign-In.');
+  }
+
+  // Restore saved account session straight into 5-Slot Character Select
+  if (selectedBackendMode === 'online') {
+    const token = getSavedOnlineToken();
+    if (token) {
+      try {
+        const baseUrl = resolveHttpBaseUrl(serverUrlInput.value);
+        activeSession = await onlineRestoreSession(baseUrl, token);
+        renderCharacterSelect();
+        showLobbyView('characters');
+        return;
+      } catch {
+        saveOnlineToken(null);
+      }
     }
-  };
-  buttons.forEach((btn) => {
+  } else {
+    const restored = offlineRestoreSession();
+    if (restored) {
+      activeSession = restored;
+      renderCharacterSelect();
+      showLobbyView('characters');
+      return;
+    }
+  }
+
+  showLobbyView('login');
+}
+
+function syncBackendModeUi(): void {
+  document.querySelectorAll<HTMLButtonElement>('.mode-pill').forEach((btn) => {
+    const active = btn.dataset.mode === selectedBackendMode;
+    btn.classList.toggle('selected', active);
+    btn.setAttribute('aria-checked', String(active));
+  });
+
+  if (selectedBackendMode === 'online') {
+    modeHint.textContent =
+      'Connects to the live Lutik MMO server with real accounts, Google SSO, and 5 cloud-synced character slots.';
+    googleAuthSection.hidden = false;
+  } else {
+    modeHint.textContent =
+      'Temporary offline dev mode (removed once AWS is live) — still requires an email/password login and tests all 5 character slots + Account Reset locally.';
+    googleAuthSection.hidden = true;
+  }
+}
+
+function syncAuthTabUi(): void {
+  const isRegister = authTabMode === 'register';
+  tabSignIn.classList.toggle('active', !isRegister);
+  tabSignIn.setAttribute('aria-selected', String(!isRegister));
+  tabRegister.classList.toggle('active', isRegister);
+  tabRegister.setAttribute('aria-selected', String(isRegister));
+  displayNameGroup.hidden = !isRegister;
+  accountPasswordInput.autocomplete = isRegister ? 'new-password' : 'current-password';
+  authSubmitBtn.textContent = isRegister ? 'Create Account' : 'Sign In';
+}
+
+function renderGoogleUnavailablePlaceholder(hint: string): void {
+  googleSignInSlot.innerHTML = `
+    <button type="button" class="btn-google-fallback" disabled>
+      <span>G</span>
+      <span>Continue with Google</span>
+    </button>
+  `;
+  googleSignInHint.textContent = hint;
+  googleSignInHint.hidden = false;
+}
+
+async function refreshServerConfigAndGoogleUi(): Promise<void> {
+  const baseUrl = resolveHttpBaseUrl(serverUrlInput.value);
+  serverStatusLine.textContent = `Checking ${baseUrl}...`;
+  try {
+    const cfg = await fetchServerConfig(baseUrl);
+    serverPublicConfig = cfg;
+    serverStatusLine.textContent = `Connected: ${cfg.serverName} (${cfg.onlinePlayers} online • ${cfg.storageBackend} store)`;
+    const clientId = cfg.googleClientId || import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() || '';
+    if (clientId) {
+      googleSignInHint.hidden = true;
+      const mounted = await mountGoogleSignInButton(googleSignInSlot, clientId, (idToken) => {
+        void handleGoogleCredential(idToken);
+      });
+      if (!mounted) {
+        renderGoogleUnavailablePlaceholder('Could not load Google Sign-In script in this browser.');
+      }
+    } else {
+      renderGoogleUnavailablePlaceholder(
+        'Server online! Set GOOGLE_CLIENT_ID on the server to activate one-tap Google Sign-In.'
+      );
+    }
+  } catch {
+    serverPublicConfig = null;
+    serverStatusLine.textContent = `No online server reachable at ${baseUrl}. Enter your AWS server URL or use Offline Dev (Temp).`;
+    if (isStaticGithubPagesHost() && !serverUrlInput.value.trim()) {
+      serverOptions.open = true;
+    }
+    renderGoogleUnavailablePlaceholder(
+      'Connect to a live Lutik server configured with GOOGLE_CLIENT_ID to sign in with Google.'
+    );
+  }
+}
+
+async function handleGoogleCredential(idToken: string): Promise<void> {
+  clearLobbyMessages();
+  try {
+    const baseUrl = resolveHttpBaseUrl(serverUrlInput.value);
+    activeSession = await onlineGoogleLogin(baseUrl, idToken);
+    saveModePreference('online');
+    renderCharacterSelect();
+    showLobbyView('characters');
+  } catch (err) {
+    showAuthError(err instanceof Error ? err.message : 'Google Sign-In failed.');
+  }
+}
+
+function setupLobbyEvents(): void {
+  document.querySelectorAll<HTMLButtonElement>('.mode-pill').forEach((btn) => {
     btn.addEventListener('click', () => {
-      selectedMode = btn.dataset.mode as ConnectionMode;
-      syncModeUi();
+      clearLobbyMessages();
+      selectedBackendMode = btn.dataset.mode as RealmBackendMode;
+      saveModePreference(selectedBackendMode);
+      syncBackendModeUi();
+      if (selectedBackendMode === 'online') {
+        void refreshServerConfigAndGoogleUi();
+      }
     });
   });
-  syncModeUi();
+
+  tabSignIn.addEventListener('click', () => {
+    clearLobbyMessages();
+    authTabMode = 'signin';
+    syncAuthTabUi();
+  });
+
+  tabRegister.addEventListener('click', () => {
+    clearLobbyMessages();
+    authTabMode = 'register';
+    syncAuthTabUi();
+  });
+
+  btnTestServer.addEventListener('click', () => {
+    setSavedServerUrl(serverUrlInput.value);
+    void refreshServerConfigAndGoogleUi();
+  });
+
+  serverUrlInput.addEventListener('change', () => {
+    setSavedServerUrl(serverUrlInput.value);
+    if (selectedBackendMode === 'online') {
+      void refreshServerConfigAndGoogleUi();
+    }
+  });
+
+  loginForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    clearLobbyMessages();
+    const email = accountEmailInput.value.trim();
+    const password = accountPasswordInput.value;
+    const displayName = accountDisplayNameInput.value.trim();
+
+    if (!email || !password) {
+      showAuthError('Please enter both your email and password.');
+      return;
+    }
+
+    authSubmitBtn.disabled = true;
+    authSubmitBtn.textContent = authTabMode === 'register' ? 'Creating Account...' : 'Signing In...';
+
+    try {
+      if (selectedBackendMode === 'online') {
+        setSavedServerUrl(serverUrlInput.value);
+        const baseUrl = resolveHttpBaseUrl(serverUrlInput.value);
+        activeSession =
+          authTabMode === 'register'
+            ? await onlineRegister(baseUrl, email, password, displayName || undefined)
+            : await onlineLogin(baseUrl, email, password);
+      } else {
+        activeSession =
+          authTabMode === 'register'
+            ? offlineRegister(email, password, displayName || undefined)
+            : offlineLogin(email, password);
+      }
+      saveModePreference(selectedBackendMode);
+      accountPasswordInput.value = '';
+      renderCharacterSelect();
+      showLobbyView('characters');
+    } catch (err) {
+      showAuthError(err instanceof Error ? err.message : 'Authentication failed.');
+    } finally {
+      authSubmitBtn.disabled = false;
+      syncAuthTabUi();
+    }
+  });
+
+  btnSignOut.addEventListener('click', () => {
+    clearLobbyMessages();
+    if (activeSession?.mode === 'online') {
+      saveOnlineToken(null);
+    } else {
+      offlineSignOut();
+    }
+    activeSession = null;
+    showLobbyView('login');
+    showAuthNotice('You signed out cleanly.');
+  });
+
+  btnAccountSettings.addEventListener('click', () => {
+    openAccountSettingsModal();
+  });
+
+  settingsModalClose.addEventListener('click', () => {
+    closeAccountSettingsModal();
+  });
+
+  accountSettingsBackdrop.addEventListener('pointerdown', (ev) => {
+    if (ev.target === accountSettingsBackdrop) {
+      ev.preventDefault();
+      closeAccountSettingsModal();
+    }
+  });
+
+  resetConfirmInput.addEventListener('input', () => {
+    btnConfirmResetAccount.disabled = resetConfirmInput.value.trim().toUpperCase() !== 'RESET';
+  });
+
+  btnConfirmResetAccount.addEventListener('click', async () => {
+    if (!activeSession) return;
+    if (resetConfirmInput.value.trim().toUpperCase() !== 'RESET') return;
+    settingsError.hidden = true;
+    btnConfirmResetAccount.disabled = true;
+    btnConfirmResetAccount.textContent = 'Resetting Account...';
+
+    try {
+      let deletedCount = 0;
+      if (activeSession.mode === 'online') {
+        const res = await onlineResetAccount(activeSession);
+        deletedCount = res.deletedCount;
+        activeSession.characters = res.characters;
+      } else {
+        const res = offlineResetAccount(activeSession.account.id);
+        deletedCount = res.deletedCount;
+        activeSession.characters = res.characters;
+      }
+      closeAccountSettingsModal();
+      renderCharacterSelect();
+      showRosterNotice(
+        deletedCount > 0
+          ? `Account reset complete — wiped ${deletedCount} character${deletedCount === 1 ? '' : 's'}. All ${activeSession.account.maxCharacterSlots} slots are ready!`
+          : `Account reset complete — all ${activeSession.account.maxCharacterSlots} character slots are fresh!`
+      );
+    } catch (err) {
+      settingsError.textContent = err instanceof Error ? err.message : 'Failed to reset account.';
+      settingsError.hidden = false;
+    } finally {
+      btnConfirmResetAccount.textContent = 'Reset Account & Wipe All Characters';
+      btnConfirmResetAccount.disabled = resetConfirmInput.value.trim().toUpperCase() !== 'RESET';
+    }
+  });
+
+  btnBackToRoster.addEventListener('click', () => {
+    clearLobbyMessages();
+    renderCharacterSelect();
+    showLobbyView('characters');
+  });
+
+  createCharForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (!activeSession) return;
+    createCharError.hidden = true;
+
+    const name = heroNameInput.value.trim();
+    if (name.length < 2) {
+      createCharError.textContent = 'Please enter a character name (2–18 characters).';
+      createCharError.hidden = false;
+      return;
+    }
+
+    createCharSubmit.disabled = true;
+    createCharSubmit.textContent = 'Forging Character...';
+
+    try {
+      let created: CharacterSlotSummary;
+      if (activeSession.mode === 'online') {
+        const res = await onlineCreateCharacter(activeSession, {
+          name,
+          classId: selectedClass,
+          slotIndex: pendingCreateSlotIndex
+        });
+        activeSession.characters = res.characters;
+        created = res.character;
+      } else {
+        const res = offlineCreateCharacter(activeSession.account.id, {
+          name,
+          classId: selectedClass,
+          slotIndex: pendingCreateSlotIndex
+        });
+        activeSession.characters = res.characters;
+        created = res.character;
+      }
+      heroNameInput.value = '';
+      await enterWorldWithCharacter(created);
+    } catch (err) {
+      createCharError.textContent = err instanceof Error ? err.message : 'Unable to create character.';
+      createCharError.hidden = false;
+    } finally {
+      createCharSubmit.disabled = false;
+      createCharSubmit.textContent = 'Create Character & Enter Valenhold';
+    }
+  });
+
+  syncAuthTabUi();
+}
+
+function openAccountSettingsModal(): void {
+  if (!activeSession) return;
+  settingsEmail.textContent = activeSession.account.email;
+  settingsProviders.textContent = activeSession.account.providers
+    .map((p) => (p === 'google' ? 'Google SSO' : 'Email & Password'))
+    .join(' + ');
+  settingsRealmMode.textContent =
+    activeSession.mode === 'online'
+      ? `Online MMO (${serverPublicConfig?.serverName ?? activeSession.serverBaseUrl})`
+      : 'Offline Dev (Temporary Local Storage)';
+  settingsSlotsUsed.textContent = `${activeSession.characters.length} / ${activeSession.account.maxCharacterSlots}`;
+  resetConfirmInput.value = '';
+  btnConfirmResetAccount.disabled = true;
+  settingsError.hidden = true;
+  accountSettingsBackdrop.hidden = false;
+}
+
+function closeAccountSettingsModal(): void {
+  accountSettingsBackdrop.hidden = true;
+  resetConfirmInput.value = '';
+  btnConfirmResetAccount.disabled = true;
+}
+
+function renderCharacterSelect(): void {
+  if (!activeSession) return;
+  const maxSlots = activeSession.account.maxCharacterSlots || MAX_CHARACTER_SLOTS;
+
+  lobbyAccountEmail.textContent = activeSession.account.email;
+  lobbyRealmBadge.textContent = activeSession.mode === 'online' ? 'Online MMO' : 'Offline Dev (Temp)';
+  lobbyProviderBadge.textContent = activeSession.account.providers.includes('google') ? 'Google SSO' : 'Email';
+  lobbySlotCount.textContent = `${activeSession.characters.length} / ${maxSlots} Slots`;
+
+  const bySlot = new Map<number, CharacterSlotSummary>();
+  for (const ch of activeSession.characters) {
+    bySlot.set(ch.slotIndex, ch);
+  }
+
+  characterSlotsGrid.innerHTML = '';
+  for (let slot = 0; slot < maxSlots; slot++) {
+    const ch = bySlot.get(slot);
+    const card = document.createElement('div');
+    card.className = `char-slot-card${ch ? '' : ' char-slot-empty'}`;
+    card.dataset.slotIndex = String(slot);
+
+    if (ch) {
+      const cls = CLASS_DEFS[ch.classId] ?? CLASS_DEFS.knight;
+      const sprite = atlas.classes.get(cls.id)!;
+      const preview = document.createElement('canvas');
+      preview.width = sprite.width;
+      preview.height = sprite.height;
+      preview.className = 'class-preview-canvas';
+      const pctx = preview.getContext('2d')!;
+      pctx.imageSmoothingEnabled = false;
+      pctx.drawImage(sprite, 0, 0);
+
+      const left = document.createElement('div');
+      left.className = 'char-slot-left';
+
+      const slotBadge = document.createElement('span');
+      slotBadge.className = 'char-slot-num';
+      slotBadge.textContent = `#${slot + 1}`;
+
+      const meta = document.createElement('div');
+      meta.className = 'char-slot-meta';
+      const upg = ch.weaponUpgrade > 0 ? ` • +${ch.weaponUpgrade}` : '';
+      meta.innerHTML = `
+        <div class="char-slot-name">${ch.name}</div>
+        <div class="char-slot-sub">Lv.${ch.level} ${cls.name}${upg} • ${ch.zoneName} • ${ch.gold}g</div>
+      `;
+
+      left.append(slotBadge, preview, meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'char-slot-actions';
+
+      const playBtn = document.createElement('button');
+      playBtn.type = 'button';
+      playBtn.className = 'btn-primary btn-play-slot';
+      playBtn.textContent = 'Enter Realm';
+      playBtn.addEventListener('click', () => {
+        playBtn.disabled = true;
+        playBtn.textContent = 'Entering...';
+        void enterWorldWithCharacter(ch).catch((err) => {
+          showRosterError(err instanceof Error ? err.message : 'Unable to enter realm.');
+          playBtn.disabled = false;
+          playBtn.textContent = 'Enter Realm';
+        });
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn-danger btn-delete-slot';
+      delBtn.title = `Delete ${ch.name}`;
+      delBtn.textContent = '✕';
+      delBtn.addEventListener('click', () => {
+        void handleDeleteCharacter(ch);
+      });
+
+      actions.append(playBtn, delBtn);
+      card.append(left, actions);
+    } else {
+      const left = document.createElement('div');
+      left.className = 'char-slot-left';
+      left.innerHTML = `
+        <span class="char-slot-num">#${slot + 1}</span>
+        <div class="char-slot-meta">
+          <div class="char-slot-sub">Empty Character Slot</div>
+        </div>
+      `;
+
+      const createBtn = document.createElement('button');
+      createBtn.type = 'button';
+      createBtn.className = 'btn-secondary';
+      createBtn.textContent = '+ Create Hero';
+      createBtn.addEventListener('click', () => {
+        clearLobbyMessages();
+        pendingCreateSlotIndex = slot;
+        createSlotLabel.textContent = `New Character • Slot ${slot + 1} of ${maxSlots}`;
+        heroNameInput.value = '';
+        showLobbyView('create');
+        heroNameInput.focus();
+      });
+
+      card.append(left, createBtn);
+    }
+
+    characterSlotsGrid.appendChild(card);
+  }
+}
+
+async function handleDeleteCharacter(ch: CharacterSlotSummary): Promise<void> {
+  if (!activeSession) return;
+  const confirmed = window.confirm(`Delete ${ch.name} (Lv.${ch.level} ${CLASS_DEFS[ch.classId].name}) permanently?`);
+  if (!confirmed) return;
+
+  clearLobbyMessages();
+  try {
+    if (activeSession.mode === 'online') {
+      const res = await onlineDeleteCharacter(activeSession, ch.id);
+      activeSession.characters = res.characters;
+    } else {
+      activeSession.characters = offlineDeleteCharacter(activeSession.account.id, ch.id);
+    }
+    renderCharacterSelect();
+    showRosterNotice(`Deleted ${ch.name}. Slot ${ch.slotIndex + 1} is now open.`);
+  } catch (err) {
+    showRosterError(err instanceof Error ? err.message : 'Failed to delete character.');
+  }
+}
+
+async function enterWorldWithCharacter(ch: CharacterSlotSummary): Promise<void> {
+  if (!activeSession) return;
+  clearLobbyMessages();
+  if (activeSession.mode === 'online') {
+    const wsUrl = resolveWsEndpoint(activeSession.serverBaseUrl);
+    await network.connectOnlineCharacter({
+      wsUrl,
+      token: activeSession.token,
+      characterId: ch.id
+    });
+  } else {
+    const state = offlineLoadCharacterState(activeSession.account.id, ch.id);
+    if (!state) throw new Error('Character save data could not be loaded.');
+    const accountId = activeSession.account.id;
+    await network.connectLocalCharacter(state, (updated) => {
+      offlineSaveCharacterState(accountId, updated);
+    });
+  }
+}
+
+async function returnToCharacterSelect(): Promise<void> {
+  closeGameModal();
+  setMenuDockOpen(false);
+  joystick.releaseStick();
+  audio.setFloatingActive(false);
+  renderer.stop();
+  network.disconnect();
+
+  selfPlayer = null;
+  currentMap = null;
+  currentSnapshot = null;
+  lastSpellBarSig = '';
+
+  gameScreen.hidden = true;
+  authScreen.hidden = false;
+
+  if (activeSession) {
+    if (activeSession.mode === 'online') {
+      try {
+        activeSession = await onlineRestoreSession(activeSession.serverBaseUrl, activeSession.token);
+      } catch {
+        // Keep last known roster if refresh fails briefly
+      }
+    } else {
+      activeSession = offlineRestoreSession() ?? activeSession;
+    }
+    renderCharacterSelect();
+    showLobbyView('characters');
+  } else {
+    showLobbyView('login');
+  }
 }
 
 function buildClassPicker(): void {
@@ -228,40 +836,6 @@ function syncClassCardSelection(): void {
   });
 }
 
-authForm.addEventListener('submit', async (ev) => {
-  ev.preventDefault();
-  const name = heroNameInput.value.trim();
-  if (name.length < 2) {
-    showAuthError('Please enter a character name (at least 2 characters).');
-    return;
-  }
-
-  safeSetStorage('lutik_hero_name', name);
-  safeSetStorage('lutik_hero_class', selectedClass);
-
-  enterBtn.disabled = true;
-  enterBtn.textContent = 'Entering Realm...';
-  authError.hidden = true;
-
-  try {
-    await network.connect({
-      mode: selectedMode,
-      wsUrl: serverUrlInput.value,
-      name,
-      classId: selectedClass
-    });
-  } catch (err) {
-    showAuthError(err instanceof Error ? err.message : 'Unable to reach Lutik server.');
-    enterBtn.disabled = false;
-    enterBtn.textContent = 'Enter Valenhold';
-  }
-});
-
-function showAuthError(msg: string): void {
-  authError.textContent = msg;
-  authError.hidden = false;
-}
-
 // Network message handling
 network.subscribe((msg: ServerMessage) => {
   switch (msg.type) {
@@ -279,8 +853,8 @@ network.subscribe((msg: ServerMessage) => {
       updateHud();
       showToast(
         network.activeMode === 'local'
-          ? 'Local Realm active — drag bottom-left to walk, tap monsters & NPCs to interact!'
-          : 'Connected — drag bottom-left to walk, tap monsters & NPCs to interact!',
+          ? 'Offline Dev Realm active — tap enemies to auto-attack, drag bottom-left to dodge!'
+          : 'Connected to Lutik Online — tap enemies to auto-attack, drag bottom-left to dodge!',
         'info'
       );
       break;
@@ -556,7 +1130,7 @@ onInstantTap(btnLootNearby, () => {
   network.send({ type: 'pickup_loot' });
 });
 
-document.querySelectorAll<HTMLButtonElement>('.dock-btn').forEach((btn) => {
+document.querySelectorAll<HTMLButtonElement>('.dock-btn[data-modal]').forEach((btn) => {
   onInstantTap(btn, () => {
     hapticTap(false);
     const m = btn.dataset.modal as ModalId;
@@ -567,6 +1141,14 @@ document.querySelectorAll<HTMLButtonElement>('.dock-btn').forEach((btn) => {
     }
   });
 });
+
+const dockSwitchChar = document.getElementById('dock-switch-char');
+if (dockSwitchChar) {
+  onInstantTap(dockSwitchChar, () => {
+    hapticTap(false);
+    void returnToCharacterSelect();
+  });
+}
 
 onInstantTap(modalClose, () => {
   hapticTap(false);
