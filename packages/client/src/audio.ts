@@ -180,6 +180,68 @@ class RetroAudio {
     }
   }
 
+  playSwordSwing(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1600, now);
+    filter.frequency.exponentialRampToValueAtTime(520, now + 0.08);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.055, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.09);
+    this.beep(360, 0.07, 'triangle', 0.04, 180);
+  }
+
+  playBowShot(): void {
+    this.beep(620, 0.055, 'triangle', 0.055, 290);
+    setTimeout(() => this.beep(920, 0.04, 'sine', 0.03, 1280), 20);
+  }
+
+  playFireballShot(): void {
+    this.beep(280, 0.11, 'sawtooth', 0.045, 110);
+    setTimeout(() => this.beep(480, 0.08, 'triangle', 0.035, 240), 25);
+  }
+
+  playShieldBlock(): void {
+    this.beep(780, 0.09, 'square', 0.055, 520);
+    setTimeout(() => this.beep(1120, 0.11, 'triangle', 0.05, 860), 30);
+  }
+
+  playDodgeRoll(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(900, now);
+    filter.frequency.exponentialRampToValueAtTime(260, now + 0.09);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.1);
+    this.beep(240, 0.08, 'sine', 0.04, 420);
+  }
+
+  playBlink(): void {
+    this.beep(580, 0.09, 'sine', 0.06, 1240);
+    setTimeout(() => this.beep(980, 0.1, 'triangle', 0.05, 1480), 40);
+  }
+
   playHit(isCrit = false): void {
     if (isCrit) {
       this.beep(520, 0.08, 'sawtooth', 0.07, 780);

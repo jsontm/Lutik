@@ -796,12 +796,251 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
   return obj;
 }
 
+/**
+ * 32x32 Knight Auto-Attack Frame: Forward lunge swinging gleaming broadsword horizontally forward!
+ */
+function drawKnightAttack32(): HTMLCanvasElement {
+  const c = makeCanvas(32, 32, (ctx) => {
+    const steel = '#dce3ee';
+    const steelHi = '#f5f9ff';
+    const steelMid = '#b8c4d6';
+    const boot = '#4a3322';
+    const bootHi = '#694a33';
+
+    // Wide athletic lunge stance anchored flush on bottom row 30-31
+    px(ctx, 8, 23, steel, 4, 4);
+    px(ctx, 7, 27, boot, 5, 4);
+    px(ctx, 7, 27, bootHi, 4, 1);
+    px(ctx, 18, 22, steel, 4, 5);
+    px(ctx, 18, 22, steelHi, 1, 5);
+    px(ctx, 18, 27, boot, 5, 4);
+    px(ctx, 18, 27, bootHi, 4, 1);
+
+    // Leaning royal-blue gilded surcoat
+    px(ctx, 10, 14, '#3f5b85', 12, 9);
+    px(ctx, 11, 14, '#5172a3', 9, 5);
+    px(ctx, 13, 17, '#f5d269', 6, 2);
+    px(ctx, 10, 20, '#4d3220', 12, 2);
+    px(ctx, 14, 20, '#f2ca5c', 4, 2);
+
+    // Gold pauldrons + matching steel arms (right arm lunging straight forward!)
+    px(ctx, 7, 14, '#d9a434', 4, 3);
+    px(ctx, 7, 14, '#f7d972', 3, 1);
+    px(ctx, 7, 17, steel, 3, 4);
+    px(ctx, 20, 14, '#d9a434', 4, 3);
+    px(ctx, 21, 14, '#f7d972', 3, 1);
+    px(ctx, 21, 16, steel, 5, 3);
+    px(ctx, 21, 16, steelHi, 4, 1);
+
+    // Plumed helm leaning slightly forward
+    px(ctx, 12, 4, '#d9a434', 8, 3);
+    px(ctx, 13, 3, '#f7d972', 6, 2);
+    px(ctx, 10, 6, steel, 12, 8);
+    px(ctx, 9, 8, steel, 14, 5);
+    px(ctx, 11, 6, steelHi, 6, 2);
+    px(ctx, 20, 8, steelMid, 3, 5);
+    px(ctx, 11, 12, steelMid, 10, 2);
+    px(ctx, 11, 9, '#2a303b', 10, 2);
+    px(ctx, 13, 9, '#15181f', 2, 2);
+    px(ctx, 19, 9, '#15181f', 2, 2);
+    px(ctx, 16, 9, steel, 2, 2);
+
+    // Kite shield braced tightly on left flank
+    px(ctx, 1, 16, '#f5d269', 7, 2);
+    px(ctx, 1, 18, '#e3b242', 7, 5);
+    px(ctx, 2, 23, '#c99328', 5, 2);
+    px(ctx, 3, 25, '#b37e1e', 3, 2);
+    px(ctx, 2, 17, '#c9382e', 5, 6);
+    px(ctx, 4, 18, '#fae084', 1, 5);
+    px(ctx, 3, 20, '#f5d269', 3, 1);
+
+    // Broadsword swept horizontally forward with crisp motion slash!
+    px(ctx, 24, 15, '#4a2e1b', 2, 4);
+    px(ctx, 25, 14, '#f7d972', 2, 7);
+    px(ctx, 27, 15, '#ffffff', 5, 2);
+    px(ctx, 27, 17, '#dbe4f2', 4, 2);
+    px(ctx, 27, 19, '#91a1b8', 3, 1);
+    // Gleaming curved slash gleam right above the swinging blade
+    px(ctx, 26, 12, '#fff5b8', 4, 1);
+    px(ctx, 29, 13, '#ffffff', 2, 2);
+  });
+  return applyPixelOutline(c, '#1c1511');
+}
+
+/**
+ * 32x32 Knight Shield Block Pose: Kite shield hoisted squarely across the front in defensive guard!
+ */
+function drawKnightBlock32(): HTMLCanvasElement {
+  const c = makeCanvas(32, 32, (ctx) => {
+    const steel = '#dce3ee';
+    const steelHi = '#f5f9ff';
+    const steelMid = '#b8c4d6';
+    const boot = '#4a3322';
+    const bootHi = '#694a33';
+
+    // Braced grounded stance
+    px(ctx, 10, 23, steel, 4, 4);
+    px(ctx, 9, 27, boot, 5, 4);
+    px(ctx, 9, 27, bootHi, 4, 1);
+    px(ctx, 18, 23, steel, 4, 4);
+    px(ctx, 18, 27, boot, 5, 4);
+    px(ctx, 18, 27, bootHi, 4, 1);
+
+    // Braced armor & helm peeking cleanly over the raised kite shield
+    px(ctx, 10, 14, '#3f5b85', 12, 9);
+    px(ctx, 7, 14, '#d9a434', 4, 3);
+    px(ctx, 21, 14, '#d9a434', 4, 3);
+    px(ctx, 22, 17, steel, 3, 5);
+    // Sword held ready behind guard
+    px(ctx, 26, 4, '#ffffff', 1, 13);
+    px(ctx, 27, 5, '#dbe4f2', 1, 12);
+    px(ctx, 24, 16, '#f7d972', 5, 2);
+    px(ctx, 26, 18, '#4a2e1b', 2, 3);
+
+    // Helm tucked down slightly behind shield rim
+    px(ctx, 12, 4, '#d9a434', 8, 3);
+    px(ctx, 13, 3, '#f7d972', 6, 2);
+    px(ctx, 10, 6, steel, 12, 8);
+    px(ctx, 9, 8, steel, 14, 5);
+    px(ctx, 11, 6, steelHi, 6, 2);
+    px(ctx, 20, 8, steelMid, 3, 5);
+    px(ctx, 11, 9, '#2a303b', 10, 2);
+    px(ctx, 12, 9, '#15181f', 2, 2);
+    px(ctx, 18, 9, '#15181f', 2, 2);
+    px(ctx, 15, 9, steel, 2, 2);
+
+    // Prominent raised Gold-Rimmed Crimson Kite Shield front & center!
+    px(ctx, 10, 13, '#f7d972', 12, 2);
+    px(ctx, 10, 15, '#e3b242', 12, 7);
+    px(ctx, 11, 22, '#c99328', 10, 2);
+    px(ctx, 13, 24, '#b37e1e', 6, 2);
+    px(ctx, 15, 26, '#9e6b16', 2, 2);
+    px(ctx, 12, 15, '#c9382e', 8, 7);
+    px(ctx, 12, 15, '#e65447', 4, 3);
+    px(ctx, 13, 22, '#99221d', 6, 2);
+    px(ctx, 15, 16, '#fff099', 2, 7);
+    px(ctx, 13, 18, '#f5d269', 6, 2);
+  });
+  return applyPixelOutline(c, '#1c1511');
+}
+
+/**
+ * 32x32 Wizard Auto-Attack Frame: Thrusting oak staff forward with blazing Fireball burst!
+ */
+function drawWizardAttack32(): HTMLCanvasElement {
+  const c = makeCanvas(32, 32, (ctx) => {
+    // Pointed starlight hat leaning forward
+    px(ctx, 13, 1, '#3268ab', 5, 2);
+    px(ctx, 11, 3, '#2b5b96', 8, 3);
+    px(ctx, 9, 6, '#234c80', 12, 3);
+    px(ctx, 9, 8, '#e8bc4f', 12, 2);
+    px(ctx, 13, 8, '#fff099', 4, 2);
+    px(ctx, 5, 10, '#1f4473', 20, 2);
+    px(ctx, 6, 10, '#3a75bd', 16, 1);
+
+    // Face with fiery glow glint in eyes
+    px(ctx, 10, 12, '#e6b896', 10, 5);
+    px(ctx, 11, 13, '#f7d4b7', 7, 3);
+    px(ctx, 12, 14, '#1b1817', 2, 2);
+    px(ctx, 17, 14, '#1b1817', 2, 2);
+    px(ctx, 12, 14, '#ffae42', 1, 1);
+    px(ctx, 17, 14, '#ffae42', 1, 1);
+    px(ctx, 12, 16, '#dbe6f5', 6, 2);
+
+    // Billowing sapphire robes + right arm extended casting!
+    px(ctx, 8, 17, '#27548a', 14, 11);
+    px(ctx, 9, 17, '#356eb3', 10, 9);
+    px(ctx, 13, 18, '#e8bc4f', 4, 10);
+    px(ctx, 5, 18, '#2b5b96', 4, 6);
+    px(ctx, 21, 17, '#356eb3', 5, 4);
+    px(ctx, 21, 20, '#e8bc4f', 5, 1);
+    px(ctx, 25, 18, '#f2cca8', 2, 2);
+    px(ctx, 7, 26, '#3c7cc7', 16, 2);
+    px(ctx, 8, 28, '#66aef5', 5, 1);
+    px(ctx, 16, 28, '#66aef5', 5, 1);
+
+    // Staff angled slightly forward with blazing Fireball erupting from the tip!
+    px(ctx, 26, 15, '#6b4222', 2, 13);
+    px(ctx, 26, 15, '#9c673b', 1, 12);
+    px(ctx, 24, 13, '#e8bc4f', 6, 2);
+    // Blazing orange-gold-white fireball flare at staff tip
+    fillPixelEllipse(ctx, 27, 9, 4, 4, '#d9411e');
+    fillPixelEllipse(ctx, 27, 9, 3, 3, '#ff8524');
+    px(ctx, 26, 8, '#ffe66d', 3, 3);
+    px(ctx, 27, 8, '#ffffff', 2, 2);
+  });
+  return applyPixelOutline(c, '#161b26');
+}
+
+/**
+ * 32x32 Ranger Auto-Attack Frame: Full-draw recurve bow release firing an arrow forward!
+ */
+function drawRangerAttack32(): HTMLCanvasElement {
+  const c = makeCanvas(32, 32, (ctx) => {
+    const leg = '#594a3c';
+    const legHi = '#736150';
+    const boot = '#422e1f';
+    const bootHi = '#614530';
+
+    // Planted archer shooting stance flush on row 30-31
+    px(ctx, 9, 23, leg, 4, 4);
+    px(ctx, 8, 27, boot, 5, 4);
+    px(ctx, 8, 27, bootHi, 4, 1);
+    px(ctx, 18, 22, leg, 4, 5);
+    px(ctx, 18, 22, legHi, 1, 5);
+    px(ctx, 18, 27, boot, 5, 4);
+    px(ctx, 18, 27, bootHi, 4, 1);
+
+    // Quiver & emerald cloak swept slightly back
+    px(ctx, 5, 8, '#8c5a30', 3, 7);
+    px(ctx, 4, 6, '#f2ede4', 2, 3);
+    px(ctx, 6, 14, '#2b6136', 17, 9);
+    px(ctx, 6, 14, '#3f874c', 4, 8);
+    px(ctx, 10, 15, '#785031', 10, 8);
+    px(ctx, 11, 15, '#946640', 6, 5);
+    px(ctx, 10, 20, '#4a2f1a', 10, 2);
+    px(ctx, 13, 20, '#f0c654', 4, 2);
+
+    // Hooded head focused forward
+    px(ctx, 10, 4, '#2e6638', 10, 2);
+    px(ctx, 8, 6, '#3a7d46', 14, 8);
+    px(ctx, 9, 6, '#54ab5e', 7, 3);
+    px(ctx, 10, 8, '#ecc39e', 10, 6);
+    px(ctx, 11, 9, '#f7d5b5', 7, 4);
+    px(ctx, 13, 10, '#1f1b18', 2, 2);
+    px(ctx, 18, 10, '#1f1b18', 2, 2);
+    px(ctx, 9, 13, '#2b6136', 12, 2);
+    px(ctx, 14, 13, '#f0c654', 2, 2);
+
+    // Both arms in firing position: front arm extending recurve bow, draw hand pulling string!
+    px(ctx, 20, 16, '#3f874c', 6, 3);
+    px(ctx, 25, 16, '#f0c8a4', 2, 3);
+    // Drawn bowstring angled back cleanly
+    px(ctx, 24, 12, '#e6dfd1', 1, 4);
+    px(ctx, 23, 16, '#e6dfd1', 1, 3);
+    px(ctx, 24, 19, '#e6dfd1', 1, 4);
+    // Extended curved recurve bow
+    px(ctx, 25, 11, '#c99352', 2, 2);
+    px(ctx, 27, 12, '#a87139', 2, 3);
+    px(ctx, 28, 15, '#8f5b2c', 2, 5);
+    px(ctx, 28, 16, '#d6a465', 1, 3);
+    px(ctx, 27, 20, '#a87139', 2, 3);
+    px(ctx, 25, 22, '#c99352', 2, 2);
+    // Arrow launching off the bow!
+    px(ctx, 23, 17, '#a8e882', 8, 1);
+    px(ctx, 29, 16, '#ffffff', 3, 3);
+  });
+  return applyPixelOutline(c, '#181f16');
+}
+
 export class SpriteAtlas {
   public readonly tileAtlas: TileAtlas;
   public readonly sceneryAtlas: SceneryAtlas;
   public readonly tiles = new Map<TileType, HTMLCanvasElement>();
   public readonly classes = new Map<ClassId, HTMLCanvasElement>();
   public readonly classFrames = new Map<ClassId, HTMLCanvasElement[]>();
+  public readonly classAttackFrames = new Map<ClassId, HTMLCanvasElement>();
+  public readonly knightBlockSprite: HTMLCanvasElement;
   public readonly monsters: Map<string, HTMLCanvasElement>;
   public readonly npcs = new Map<string, HTMLCanvasElement>();
   public readonly objects: Map<string, HTMLCanvasElement>;
@@ -813,18 +1052,21 @@ export class SpriteAtlas {
       this.tiles.set(tileType, variants[0]);
     }
 
-    // Build all 3 high-detail 32x32 playable classes
+    // Build all 3 high-detail 32x32 playable classes + auto-attack poses + Knight block pose
     const knightIdle = drawKnight32('idle');
     const knightStrideL = drawKnight32('strideL');
     const knightPass = drawKnight32('pass');
     const knightStrideR = drawKnight32('strideR');
     this.classes.set('knight', knightIdle);
     this.classFrames.set('knight', [knightStrideL, knightPass, knightStrideR, knightPass]);
+    this.classAttackFrames.set('knight', drawKnightAttack32());
+    this.knightBlockSprite = drawKnightBlock32();
 
     const wizardF0 = drawWizard32(0);
     const wizardF1 = drawWizard32(1);
     this.classes.set('wizard', wizardF0);
     this.classFrames.set('wizard', [wizardF0, wizardF1]);
+    this.classAttackFrames.set('wizard', drawWizardAttack32());
 
     const rangerIdle = drawRanger32('idle');
     const rangerStrideL = drawRanger32('strideL');
@@ -832,6 +1074,7 @@ export class SpriteAtlas {
     const rangerStrideR = drawRanger32('strideR');
     this.classes.set('ranger', rangerIdle);
     this.classFrames.set('ranger', [rangerStrideL, rangerPass, rangerStrideR, rangerPass]);
+    this.classAttackFrames.set('ranger', drawRangerAttack32());
 
     // Build 32x32 NPCs, Monsters, Bosses & Obelisks
     this.npcs.set('npc_blacksmith', drawNpc32('blacksmith'));

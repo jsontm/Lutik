@@ -339,7 +339,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
 
   container.innerHTML = `
     <p style="margin:0; font-size:0.8rem; color:var(--ink-muted);">
-      Equip up to <strong>3 active spells</strong> on your thumb combat bar (Mirage Realms style). Cast them with taps or keys <strong>1 / 2 / 3</strong>.
+      Equip up to <strong>3 active abilities</strong> on your thumb bar. Attack skills fire in the direction you face — use <strong>1 / 2 / 3</strong> or tap to aim, block, blink, or dodge!
     </p>
     <div style="display:flex; flex-direction:column; gap:8px;">${cards}</div>
   `;
