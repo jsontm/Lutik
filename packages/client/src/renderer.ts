@@ -1,5 +1,6 @@
 import {
   CLASS_DEFS,
+  findFacingTargetMonster,
   moveContinuous,
   PLAYER_SPEED_TILES_PER_SEC,
   RARITY_TABLE,
@@ -82,10 +83,12 @@ export class WorldRenderer {
   private localAimX = 1;
   private localAimY = 0;
   private localFacing: 'left' | 'right' | null = null;
+  private facingCandidateId: string | null = null;
 
   public map: ZoneMapData | null = null;
   public self: PlayerState | null = null;
   public snapshot: ZoneSnapshot | null = null;
+  public onFacingCandidateChange?: (monster: MonsterState | null) => void;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -152,6 +155,14 @@ export class WorldRenderer {
       return { aimX: this.localAimX / mag, aimY: this.localAimY / mag };
     }
     return { aimX: 1, aimY: 0 };
+  }
+
+  getFacingCandidate(): MonsterState | null {
+    if (!this.self || !this.snapshot) return null;
+    const pos = this.smoothPos.get(this.self.id) ?? { x: this.self.x, y: this.self.y };
+    const { aimX, aimY } = this.getAimVector();
+    const cls = CLASS_DEFS[this.self.classId];
+    return findFacingTargetMonster(pos.x, pos.y, aimX, aimY, this.snapshot.monsters, cls.attackRange);
   }
 
   private computeTileSize(viewW: number, viewH: number): number {
@@ -774,6 +785,23 @@ export class WorldRenderer {
       });
     }
 
+    // Determine closest live enemy in the player's current facing cone for the targeting chevron & Auto-Attack button
+    const selfAim = this.getAimVector();
+    const selfClassRange = CLASS_DEFS[this.self.classId].attackRange;
+    const facingCandidate = findFacingTargetMonster(
+      selfPos.x,
+      selfPos.y,
+      selfAim.aimX,
+      selfAim.aimY,
+      this.snapshot.monsters,
+      selfClassRange
+    );
+    const nextCandidateId = facingCandidate?.id ?? null;
+    if (nextCandidateId !== this.facingCandidateId) {
+      this.facingCandidateId = nextCandidateId;
+      this.onFacingCandidateChange?.(facingCandidate);
+    }
+
     // Monsters
     for (const mon of this.snapshot.monsters) {
       const vp = this.getInterpolated(mon.id, mon.x, mon.y, dtSec);
@@ -785,6 +813,8 @@ export class WorldRenderer {
       const drawX = px + (ts - drawW) / 2;
       const drawY = py + (ts - drawH);
       const isTargeted = this.self.targetId === mon.id;
+      const isFacingCandidate = facingCandidate?.id === mon.id;
+      const inClassRange = Math.hypot(vp.x - selfPos.x, vp.y - selfPos.y) <= selfClassRange;
       const bob = mon.isTrainingDummy ? 0 : Math.sin(now / 240 + mon.x * 2) * 1.4;
       const img = this.atlas.monsters.get(mon.sprite) ?? this.atlas.monsters.get('slime')!;
 
@@ -819,6 +849,33 @@ export class WorldRenderer {
           barY - 5,
           mon.isBoss ? '#ffd54f' : '#f0e6d8'
         );
+
+        // Bobbing targeting chevron above the closest enemy the player is facing (Auto-Attack button target)
+        if (isFacingCandidate) {
+          const chevX = px + ts / 2;
+          const chevY = barY - 28 + Math.sin(now / 170) * 2.2;
+          const chevFill = isTargeted ? '#ff6842' : inClassRange ? '#ffe066' : '#f5e2a0';
+          ctx.save();
+          ctx.translate(chevX, chevY);
+          ctx.beginPath();
+          ctx.moveTo(0, 7);
+          ctx.lineTo(-9, -2.5);
+          ctx.lineTo(-5.2, -5.2);
+          ctx.lineTo(0, -0.2);
+          ctx.lineTo(5.2, -5.2);
+          ctx.lineTo(9, -2.5);
+          ctx.closePath();
+          ctx.shadowColor = isTargeted ? 'rgba(255, 92, 56, 0.7)' : 'rgba(255, 213, 79, 0.65)';
+          ctx.shadowBlur = 7;
+          ctx.strokeStyle = '#140f0a';
+          ctx.lineWidth = 3.6;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = chevFill;
+          ctx.fill();
+          ctx.restore();
+        }
       });
     }
 

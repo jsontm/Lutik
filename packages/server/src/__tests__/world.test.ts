@@ -3,6 +3,7 @@ import {
   CLASS_DEFS,
   computePlayerStats,
   createItemInstance,
+  findFacingTargetMonster,
   GameWorld,
   getEffectiveItemStats,
   MemoryCharacterStore,
@@ -566,5 +567,47 @@ describe('Lutik MMORPG Core Systems', () => {
       if (ranger.hp < hpStart) break;
     }
     expect(ranger.hp).toBeLessThan(hpStart);
+  });
+
+  it('selects the closest live enemy in the player facing cone for the Auto-Attack button chevron', async () => {
+    const monsters = [
+      { id: 'behind_close', x: 8, y: 10, hp: 100 }, // 2 tiles WEST (behind when facing East)
+      { id: 'front_far', x: 15, y: 10, hp: 100 }, // 5 tiles EAST
+      { id: 'front_close', x: 13, y: 10.5, hp: 100 }, // ~3.04 tiles EAST
+      { id: 'front_dead', x: 11, y: 10, hp: 0 } // dead monster closer in front (ignored)
+    ];
+
+    // Facing East (1, 0): should ignore closer monster behind and dead monster, pick front_close!
+    const eastPick = findFacingTargetMonster(10, 10, 1, 0, monsters, CLASS_DEFS.wizard.attackRange);
+    expect(eastPick?.id).toBe('front_close');
+
+    // Turning West (-1, 0): should immediately switch chevron to behind_close!
+    const westPick = findFacingTargetMonster(10, 10, -1, 0, monsters, CLASS_DEFS.wizard.attackRange);
+    expect(westPick?.id).toBe('behind_close');
+
+    // Facing North (0, -1) where no enemies exist -> returns null
+    const northPick = findFacingTargetMonster(10, 10, 0, -1, monsters, CLASS_DEFS.wizard.attackRange);
+    expect(northPick).toBeNull();
+
+    // Verify targeting the picked monster in GameWorld starts auto-attack cleanly
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('ButtonK', 'knight', (m) => msgs.push(m));
+    const st = msgs.find((m) => m.type === 'state');
+    const snap = st && st.type === 'state' ? st.snapshot : null;
+    expect(snap).toBeTruthy();
+
+    // Stand east of Valenhold Training Golem #1 (6, 11) and face west toward it
+    knight.x = 7.4;
+    knight.y = 11;
+    const candidate = findFacingTargetMonster(knight.x, knight.y, -1, 0, snap!.monsters, CLASS_DEFS.knight.attackRange);
+    expect(candidate).toBeTruthy();
+    world.tick(1000);
+    world.handleMessage(knight.id, { type: 'target', monsterId: candidate!.id }, 1000);
+    world.tick(1050);
+    expect(knight.targetId).toBe(candidate!.id);
+    expect(knight.isAttacking).toBe(true);
+    expect(knight.attackAnimUntil).toBeGreaterThan(1050);
   });
 });

@@ -320,12 +320,27 @@
         <!-- Bottom Mobile & Tablet Controls -->
         <footer id="hud-bottom" class="hud-bottom">
           <div class="action-row">
-            <!-- Quick Loot + Menu Toggle + Potions + 3 Equipped Spells -->
-            <div class="combat-bar">
+            <!-- Prominent Bottom-Right Auto-Attack Button + Quick Loot -->
+            <div class="auto-attack-row">
               <button id="btn-loot-nearby" class="action-slot slot-loot" type="button" hidden>
                 <span class="slot-key">LOOT</span>
                 <span class="slot-name">Grab</span>
               </button>
+              <button
+                id="btn-auto-attack"
+                class="auto-attack-btn"
+                type="button"
+                title="Auto-Attack Closest Facing Enemy (Space)"
+                aria-label="Auto-Attack Closest Facing Enemy"
+              >
+                <span class="auto-attack-key">SPC</span>
+                <span id="auto-attack-icon" class="auto-attack-icon" aria-hidden="true"></span>
+                <span class="auto-attack-label">ATK</span>
+              </button>
+            </div>
+
+            <!-- Menu Toggle + Potions + 3 Equipped Spells -->
+            <div class="combat-bar">
               <button
                 id="btn-menu-toggle"
                 class="action-slot slot-menu"
