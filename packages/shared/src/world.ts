@@ -15,7 +15,13 @@ import {
   RARITY_TABLE,
   rollRarity
 } from './items.js';
-import { createPqMapTemplate, isTileWalkable, OVERWORLD_BLUEPRINTS } from './maps.js';
+import {
+  createPqMapTemplate,
+  isTileWalkable,
+  moveContinuous,
+  OVERWORLD_BLUEPRINTS,
+  PLAYER_SPEED_TILES_PER_SEC
+} from './maps.js';
 import { MONSTER_TEMPLATES } from './monsters.js';
 import { findPath, type GridPoint } from './pathfinding.js';
 import { createNewPlayer, generateId, sanitizeName, type CharacterStore } from './playerFactory.js';
@@ -85,8 +91,11 @@ interface ServerPlayer {
   state: PlayerState;
   send: SendCallback;
   path: GridPoint[];
+  stickVx: number;
+  stickVy: number;
   lastMoveAt: number;
   lastManualMoveAt: number;
+  lastTeleportAt: number;
   lastRegenAt: number;
   lastCombatAt: number;
   pendingInteraction: PendingInteraction | null;
@@ -104,6 +113,7 @@ export class GameWorld {
   private readonly pendingZoneEffects = new Map<string, CombatEffectEvent[]>();
   private tickHandle: ReturnType<typeof setInterval> | null = null;
   private saveHandle: ReturnType<typeof setInterval> | null = null;
+  private lastTickMs = 0;
   private readonly startedAt = Date.now();
 
   constructor(
@@ -212,8 +222,11 @@ export class GameWorld {
       state,
       send,
       path: [],
+      stickVx: 0,
+      stickVy: 0,
       lastMoveAt: 0,
       lastManualMoveAt: 0,
+      lastTeleportAt: 0,
       lastRegenAt: Date.now(),
       lastCombatAt: 0,
       pendingInteraction: null,
@@ -280,6 +293,9 @@ export class GameWorld {
         return;
       case 'move_vec':
         this.handleMoveVec(sp, msg.dx, msg.dy, nowMs);
+        return;
+      case 'move_stick':
+        this.handleMoveStick(sp, msg.vx, msg.vy, nowMs);
         return;
       case 'target':
         this.handleTarget(sp, msg.monsterId);
@@ -362,6 +378,31 @@ export class GameWorld {
     sp.state.targetId = null;
     sp.state.isAttacking = false;
     sp.path = findPath(zone.map, sp.state.x, sp.state.y, tx, ty);
+  }
+
+  private handleMoveStick(sp: ServerPlayer, rawVx: number, rawVy: number, nowMs: number): void {
+    const vx = Number.isFinite(rawVx) ? Math.max(-1, Math.min(1, rawVx)) : 0;
+    const vy = Number.isFinite(rawVy) ? Math.max(-1, Math.min(1, rawVy)) : 0;
+    const mag = Math.hypot(vx, vy);
+
+    if (mag < 0.05) {
+      sp.stickVx = 0;
+      sp.stickVy = 0;
+      return;
+    }
+
+    const scale = mag > 1 ? 1 / mag : 1;
+    sp.stickVx = vx * scale;
+    sp.stickVy = vy * scale;
+    sp.lastManualMoveAt = nowMs;
+    sp.path = [];
+    sp.pendingInteraction = null;
+
+    if (Math.abs(sp.stickVx) >= Math.abs(sp.stickVy)) {
+      sp.state.dir = sp.stickVx < 0 ? 'left' : 'right';
+    } else {
+      sp.state.dir = sp.stickVy < 0 ? 'up' : 'down';
+    }
   }
 
   private handleStep(sp: ServerPlayer, dir: Direction, nowMs: number): void {
@@ -1246,14 +1287,23 @@ export class GameWorld {
     }
   }
 
-  private checkPortalStep(sp: ServerPlayer, zone: ZoneRuntime): void {
-    const portal = zone.map.portals.find((p) => p.x === sp.state.x && p.y === sp.state.y);
-    if (portal && !portal.locked) {
-      this.teleportPlayer(sp, portal.targetZoneId, portal.targetX, portal.targetY);
+  private checkPortalStep(sp: ServerPlayer, zone: ZoneRuntime, nowMs = Date.now()): void {
+    if (nowMs - sp.lastTeleportAt < 750) return;
+    const portal = zone.map.portals.find(
+      (p) => !p.locked && Math.hypot(p.x - sp.state.x, p.y - sp.state.y) <= 0.58
+    );
+    if (portal) {
+      this.teleportPlayer(sp, portal.targetZoneId, portal.targetX, portal.targetY, nowMs);
     }
   }
 
-  private teleportPlayer(sp: ServerPlayer, targetZoneId: string, x: number, y: number): void {
+  private teleportPlayer(
+    sp: ServerPlayer,
+    targetZoneId: string,
+    x: number,
+    y: number,
+    nowMs = Date.now()
+  ): void {
     const targetZone = this.zones.get(targetZoneId);
     if (!targetZone) return;
 
@@ -1263,6 +1313,9 @@ export class GameWorld {
     sp.state.targetId = null;
     sp.state.isAttacking = false;
     sp.path = [];
+    sp.stickVx = 0;
+    sp.stickVy = 0;
+    sp.lastTeleportAt = nowMs;
     sp.pendingInteraction = null;
     sp.dirtySave = true;
 
@@ -1271,7 +1324,7 @@ export class GameWorld {
       map: targetZone.map,
       player: structuredClone(sp.state)
     });
-    this.sendZoneSnapshotToPlayer(sp, Date.now());
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
   private handlePartyCreate(sp: ServerPlayer, rawName?: string): void {
@@ -1556,9 +1609,15 @@ export class GameWorld {
   }
 
   tick(nowMs = Date.now()): void {
+    const dtSec =
+      this.lastTickMs === 0
+        ? 0.05
+        : Math.min(0.25, Math.max(0.005, (nowMs - this.lastTickMs) / 1000));
+    this.lastTickMs = nowMs;
+
     for (const sp of this.players.values()) {
       const zone = this.getZoneForPlayer(sp);
-      this.tickPlayer(sp, zone, nowMs);
+      this.tickPlayer(sp, zone, nowMs, dtSec);
     }
 
     for (const zone of Array.from(this.zones.values())) {
@@ -1576,24 +1635,58 @@ export class GameWorld {
     this.pendingZoneEffects.clear();
   }
 
-  private tickPlayer(sp: ServerPlayer, zone: ZoneRuntime, nowMs: number): void {
+  private tickPlayer(sp: ServerPlayer, zone: ZoneRuntime, nowMs: number, dtSec: number): void {
     if (sp.state.buffs.length > 0) {
       sp.state.buffs = sp.state.buffs.filter((b) => b.expiresAt > nowMs);
     }
 
-    if (sp.path.length > 0 && nowMs - sp.lastMoveAt >= MOVE_INTERVAL_MS) {
-      const next = sp.path.shift()!;
-      if (isTileWalkable(zone.map, next.x, next.y)) {
-        sp.state.dir = this.directionToward(sp.state.x, sp.state.y, next.x, next.y);
-        sp.state.x = next.x;
-        sp.state.y = next.y;
-        sp.lastMoveAt = nowMs;
-        this.tryAutoPickupAdjacent(sp, zone);
-        if (sp.path.length === 0) {
-          this.checkPortalStep(sp, zone);
+    const stickActive = Math.hypot(sp.stickVx, sp.stickVy) >= 0.05;
+    if (stickActive) {
+      const moved = moveContinuous(
+        zone.map,
+        sp.state.x,
+        sp.state.y,
+        sp.stickVx,
+        sp.stickVy,
+        dtSec,
+        PLAYER_SPEED_TILES_PER_SEC
+      );
+      sp.state.x = moved.x;
+      sp.state.y = moved.y;
+      sp.lastMoveAt = nowMs;
+      sp.lastManualMoveAt = nowMs;
+      this.tryAutoPickupAdjacent(sp, zone);
+      this.checkPortalStep(sp, zone, nowMs);
+    } else if (sp.path.length > 0) {
+      // Smooth continuous path following (for tapping distant monsters/NPCs/portals)
+      let remaining = PLAYER_SPEED_TILES_PER_SEC * dtSec;
+      while (remaining > 0 && sp.path.length > 0) {
+        const next = sp.path[0];
+        const dx = next.x - sp.state.x;
+        const dy = next.y - sp.state.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= 0.02) {
+          sp.state.x = next.x;
+          sp.state.y = next.y;
+          sp.path.shift();
+          continue;
         }
-      } else {
-        sp.path = [];
+        sp.state.dir = this.directionToward(sp.state.x, sp.state.y, next.x, next.y);
+        if (dist <= remaining) {
+          sp.state.x = next.x;
+          sp.state.y = next.y;
+          remaining -= dist;
+          sp.path.shift();
+        } else {
+          sp.state.x += (dx / dist) * remaining;
+          sp.state.y += (dy / dist) * remaining;
+          remaining = 0;
+        }
+      }
+      sp.lastMoveAt = nowMs;
+      this.tryAutoPickupAdjacent(sp, zone);
+      if (sp.path.length === 0) {
+        this.checkPortalStep(sp, zone, nowMs);
       }
     }
 
@@ -1618,7 +1711,7 @@ export class GameWorld {
         if (portal && chebyshevDistance(sp.state.x, sp.state.y, portal.x, portal.y) <= 2) {
           sp.pendingInteraction = null;
           sp.path = [];
-          this.teleportPlayer(sp, portal.targetZoneId, portal.targetX, portal.targetY);
+          this.teleportPlayer(sp, portal.targetZoneId, portal.targetX, portal.targetY, nowMs);
           return;
         }
       } else if (pi.kind === 'loot') {
@@ -1643,7 +1736,7 @@ export class GameWorld {
         const stats = computePlayerStats(sp.state, nowMs);
         const dist = chebyshevDistance(sp.state.x, sp.state.y, mon.x, mon.y);
 
-        const isManuallySteering = nowMs - sp.lastManualMoveAt < 600;
+        const isManuallySteering = stickActive || nowMs - sp.lastManualMoveAt < 650;
         if (!isManuallySteering) {
           if (dist > cls.attackRange && sp.path.length === 0) {
             sp.path = findPath(zone.map, sp.state.x, sp.state.y, mon.x, mon.y);

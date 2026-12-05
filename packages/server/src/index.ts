@@ -25,7 +25,7 @@ const MIME_TYPES: Record<string, string> = {
 export function createLutikServer(options?: { port?: number; saveDir?: string }) {
   const store = new FileCharacterStore(options?.saveDir ?? SAVE_DIR);
   const world = new GameWorld(store);
-  world.start(100);
+  world.start(50);
 
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const urlPath = (req.url ?? '/').split('?')[0];

@@ -1,8 +1,8 @@
 import type { TapPickResult } from './renderer';
 
-export interface MoveVector {
-  dx: -1 | 0 | 1;
-  dy: -1 | 0 | 1;
+export interface StickVector {
+  vx: number;
+  vy: number;
 }
 
 export interface DynamicJoystickOptions {
@@ -12,30 +12,31 @@ export interface DynamicJoystickOptions {
   hintEl: HTMLElement;
   isBlocked: () => boolean;
   pickEntity: (clientX: number, clientY: number) => TapPickResult | null;
-  onMoveVec: (vec: MoveVector) => void;
+  onStickInput: (vec: StickVector) => void;
+  onStickNetwork: (vec: StickVector) => void;
   onEntityTap: (hit: Exclude<TapPickResult, { kind: 'tile' }>) => void;
   onStickActivate?: () => void;
 }
 
-const DEADZONE_PX = 10;
-const DRAG_PROMOTE_PX = 14;
-const STEP_EMIT_MS = 135;
+const DEADZONE_PX = 8;
+const DRAG_PROMOTE_PX = 13;
+const NETWORK_THROTTLE_MS = 32;
 
 /**
- * Brawl Stars-style dynamic floating analog joystick:
- * - Activates when touching inside the bottom-left corner zone.
- * - Anchors directly where the user first touches (dynamically appearing there).
- * - Multi-touch safe (tracks a single pointerId so the right thumb can tap monsters/spells freely).
- * - Prioritizes tapping NPCs/monsters/portals/obelisks/loot if the user taps without dragging.
+ * Brawl Stars-style dynamic floating 360-degree analog joystick:
+ * - Activates anywhere in the bottom-left corner movement zone.
+ * - Anchors right where the user first touches and dynamically appears there.
+ * - Outputs smooth continuous 360-degree velocity vectors (vx, vy) with proportional speed.
+ * - Multi-touch safe (tracks a single pointerId so the right thumb can tap monsters/NPCs/spells freely).
  */
 export class DynamicJoystick {
   private activePointerId: number | null = null;
   private isStickVisible = false;
   private anchorX = 0;
   private anchorY = 0;
-  private currentVec: MoveVector = { dx: 0, dy: 0 };
-  private emitTimer: ReturnType<typeof setInterval> | null = null;
-  private lastEmitAt = 0;
+  private lastSentVx = 0;
+  private lastSentVy = 0;
+  private lastNetSentAt = 0;
   private pendingEntityTap: {
     pointerId: number;
     startX: number;
@@ -65,14 +66,12 @@ export class DynamicJoystick {
 
     canvas.addEventListener('pointerdown', (ev) => {
       if (this.opts.isBlocked()) return;
-      // Ignore secondary mouse buttons
       if (ev.pointerType === 'mouse' && ev.button !== 0) return;
 
       const hit = this.opts.pickEntity(ev.clientX, ev.clientY);
       const isEntity = hit !== null && hit.kind !== 'tile';
       const inCorner = this.isInCornerZone(ev.clientX, ev.clientY);
 
-      // If another finger already owns the joystick, allow second thumb to tap entities freely!
       if (this.activePointerId !== null) {
         if (isEntity) {
           this.opts.onEntityTap(hit);
@@ -82,7 +81,6 @@ export class DynamicJoystick {
 
       if (inCorner) {
         if (isEntity) {
-          // Wait briefly to see if this is a quick tap on an NPC/monster or a drag to walk
           this.pendingEntityTap = {
             pointerId: ev.pointerId,
             startX: ev.clientX,
@@ -95,7 +93,6 @@ export class DynamicJoystick {
             // Ignore synthetic events without pointer capture support
           }
         } else {
-          // Empty ground in corner zone -> immediately anchor & show dynamic analog stick!
           this.activateStick(ev.pointerId, ev.clientX, ev.clientY);
           try {
             canvas.setPointerCapture(ev.pointerId);
@@ -106,7 +103,6 @@ export class DynamicJoystick {
         return;
       }
 
-      // Outside bottom-left movement corner: tap entities to auto-attack or interact
       if (isEntity) {
         this.opts.onEntityTap(hit);
       } else {
@@ -158,7 +154,6 @@ export class DynamicJoystick {
     this.isStickVisible = true;
     this.anchorX = Math.max(pad, Math.min(window.innerWidth - pad, clientX));
     this.anchorY = Math.max(pad, Math.min(window.innerHeight - pad, clientY));
-    this.currentVec = { dx: 0, dy: 0 };
 
     const { baseEl, knobEl, hintEl } = this.opts;
     baseEl.style.left = `${this.anchorX}px`;
@@ -169,7 +164,6 @@ export class DynamicJoystick {
     hintEl.classList.add('stick-in-use');
 
     this.opts.onStickActivate?.();
-    this.startEmitLoop();
   }
 
   private updateStick(clientX: number, clientY: number): void {
@@ -185,64 +179,49 @@ export class DynamicJoystick {
 
     this.opts.knobEl.style.transform = `translate(calc(-50% + ${visualX.toFixed(1)}px), calc(-50% + ${visualY.toFixed(1)}px))`;
 
-    if (dist < DEADZONE_PX) {
-      this.currentVec = { dx: 0, dy: 0 };
-      return;
+    let vx = 0;
+    let vy = 0;
+    if (dist > DEADZONE_PX) {
+      // Smooth proportional speed curve from deadzone edge -> full tilt
+      const normMag = Math.min(1, (dist - DEADZONE_PX) / Math.max(1, maxR - DEADZONE_PX));
+      // Slight ease-out so gentle thumb movement is responsive right away
+      const speedRatio = 0.35 + 0.65 * normMag;
+      vx = Math.cos(angle) * speedRatio;
+      vy = Math.sin(angle) * speedRatio;
     }
 
-    // Quantize 360° analog angle cleanly into 8 directions (45° sectors)
-    const sector = Math.round(angle / (Math.PI / 4));
-    const normalized = ((sector % 8) + 8) % 8;
-    const table: MoveVector[] = [
-      { dx: 1, dy: 0 }, // 0: East
-      { dx: 1, dy: 1 }, // 1: South-East
-      { dx: 0, dy: 1 }, // 2: South
-      { dx: -1, dy: 1 }, // 3: South-West
-      { dx: -1, dy: 0 }, // 4: West
-      { dx: -1, dy: -1 }, // 5: North-West
-      { dx: 0, dy: -1 }, // 6: North
-      { dx: 1, dy: -1 } // 7: North-East
-    ];
-    const nextVec = table[normalized];
-    const changed = nextVec.dx !== this.currentVec.dx || nextVec.dy !== this.currentVec.dy;
-    this.currentVec = nextVec;
+    // Immediate zero-latency update for 60/120 FPS client-side prediction
+    this.opts.onStickInput({ vx, vy });
 
-    // Immediate step when entering movement or changing direction so responsiveness feels instant
+    // Throttled authoritative sync
     const now = performance.now();
-    if (changed && now - this.lastEmitAt >= 90) {
-      this.emitNow();
+    const delta = Math.hypot(vx - this.lastSentVx, vy - this.lastSentVy);
+    const stopped = vx === 0 && vy === 0 && (this.lastSentVx !== 0 || this.lastSentVy !== 0);
+    if (stopped || (delta >= 0.04 && now - this.lastNetSentAt >= NETWORK_THROTTLE_MS)) {
+      this.lastSentVx = vx;
+      this.lastSentVy = vy;
+      this.lastNetSentAt = now;
+      this.opts.onStickNetwork({ vx, vy });
     }
-  }
-
-  private startEmitLoop(): void {
-    if (this.emitTimer) clearInterval(this.emitTimer);
-    this.emitTimer = setInterval(() => {
-      if (!this.isStickVisible) return;
-      if (this.currentVec.dx !== 0 || this.currentVec.dy !== 0) {
-        this.emitNow();
-      }
-    }, STEP_EMIT_MS);
-  }
-
-  private emitNow(): void {
-    if (this.currentVec.dx === 0 && this.currentVec.dy === 0) return;
-    this.lastEmitAt = performance.now();
-    this.opts.onMoveVec(this.currentVec);
   }
 
   public releaseStick(): void {
+    const wasMoving = this.isStickVisible || this.lastSentVx !== 0 || this.lastSentVy !== 0;
     this.activePointerId = null;
     this.isStickVisible = false;
     this.pendingEntityTap = null;
-    this.currentVec = { dx: 0, dy: 0 };
-    if (this.emitTimer) {
-      clearInterval(this.emitTimer);
-      this.emitTimer = null;
-    }
+    this.lastSentVx = 0;
+    this.lastSentVy = 0;
+
     this.opts.baseEl.classList.remove('active');
     this.opts.baseEl.hidden = true;
     this.opts.knobEl.style.transform = 'translate(-50%, -50%)';
     this.opts.hintEl.classList.remove('stick-in-use');
+
+    if (wasMoving) {
+      this.opts.onStickInput({ vx: 0, vy: 0 });
+      this.opts.onStickNetwork({ vx: 0, vy: 0 });
+    }
   }
 
   private pulseHint(): void {
