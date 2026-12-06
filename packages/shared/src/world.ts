@@ -129,7 +129,7 @@ interface ServerPlayer {
 }
 
 const MAX_INVENTORY_SIZE = 32;
-const MOVE_INTERVAL_MS = 180;
+const MOVE_INTERVAL_MS = 360;
 const LOOT_TTL_MS = 90_000;
 
 export class GameWorld {
