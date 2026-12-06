@@ -2,10 +2,50 @@ import type { ClientMessage, ServerMessage } from '@lutik/shared';
 
 export type ServerMessageListener = (msg: ServerMessage) => void;
 
+export type NetworkStatus = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
+
+export interface NetworkStatusDetail {
+  attempt: number;
+  reason?: string;
+  fatal?: boolean;
+  code?: number;
+}
+
+export type NetworkStatusListener = (status: NetworkStatus, detail: NetworkStatusDetail) => void;
+
+interface OnlineSessionCredentials {
+  wsUrl: string;
+  token: string;
+  characterId: string;
+}
+
+const PING_INTERVAL_MS = 5000;
+const WATCHDOG_INTERVAL_MS = 1500;
+const STALE_PROBE_MS = 3200;
+const STALE_RECONNECT_MS = 5200;
+const WAKE_PROBE_TIMEOUT_MS = 1800;
+const CONNECT_TIMEOUT_MS = 6500;
+
+// Non-recoverable close codes: do not auto-reconnect in a loop
+const FATAL_CLOSE_CODES = new Set([4401, 4403, 4409]);
+
 export class GameNetwork {
   private ws: WebSocket | null = null;
   private listeners = new Set<ServerMessageListener>();
+  private statusListeners = new Set<NetworkStatusListener>();
   private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private watchdogTimer: ReturnType<typeof setInterval> | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private probeTimeout: ReturnType<typeof setTimeout> | null = null;
+  private session: OnlineSessionCredentials | null = null;
+  private manualDisconnect = false;
+  private hasConnectedOnce = false;
+  private reconnectAttempt = 0;
+  private lastMessageAt = 0;
+  private lastProbeAt = 0;
+  private lifecycleBound = false;
+
+  public status: NetworkStatus = 'disconnected';
   public latencyMs = 0;
 
   subscribe(fn: ServerMessageListener): () => void {
@@ -13,57 +53,210 @@ export class GameNetwork {
     return () => this.listeners.delete(fn);
   }
 
+  subscribeStatus(fn: NetworkStatusListener): () => void {
+    this.statusListeners.add(fn);
+    return () => this.statusListeners.delete(fn);
+  }
+
   private emit(msg: ServerMessage): void {
     for (const fn of this.listeners) fn(msg);
   }
 
-  async connectOnlineCharacter(options: {
-    wsUrl: string;
-    token: string;
-    characterId: string;
-  }): Promise<void> {
-    this.disconnect();
-    await this.connectWebSocket(options.wsUrl, options.token, options.characterId);
+  private setStatus(status: NetworkStatus, detail: Partial<NetworkStatusDetail> = {}): void {
+    this.status = status;
+    const fullDetail: NetworkStatusDetail = {
+      attempt: detail.attempt ?? this.reconnectAttempt,
+      reason: detail.reason,
+      fatal: detail.fatal,
+      code: detail.code
+    };
+    for (const fn of this.statusListeners) fn(status, fullDetail);
   }
 
-  private connectWebSocket(url: string, token: string, characterId: string): Promise<void> {
+  private ensureLifecycleListeners(): void {
+    if (this.lifecycleBound || typeof window === 'undefined') return;
+    this.lifecycleBound = true;
+
+    const handleResume = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        this.clearProbeTimeout();
+        return;
+      }
+      this.checkConnectionNow('resume');
+    };
+
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('pageshow', () => this.checkConnectionNow('pageshow'));
+    window.addEventListener('focus', () => this.checkConnectionNow('focus'));
+    window.addEventListener('online', () => {
+      if (!this.session || this.manualDisconnect) return;
+      this.reconnectAttempt = 0;
+      this.checkConnectionNow('online');
+    });
+    window.addEventListener('offline', () => {
+      if (!this.session || this.manualDisconnect || !this.hasConnectedOnce) return;
+      this.forceReconnect('Waiting for network…');
+    });
+  }
+
+  async connectOnlineCharacter(options: OnlineSessionCredentials): Promise<void> {
+    this.disconnect();
+    this.ensureLifecycleListeners();
+    this.session = { ...options };
+    this.manualDisconnect = false;
+    this.hasConnectedOnce = false;
+    this.reconnectAttempt = 0;
+    this.setStatus('connecting', { attempt: 0 });
+
+    try {
+      await this.openSocket(options, false);
+    } catch (err) {
+      this.session = null;
+      this.setStatus('disconnected', {
+        reason: err instanceof Error ? err.message : 'Failed to connect.'
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Checks whether the current socket is alive (e.g., when returning from iOS PWA backgrounding
+   * or desktop tab sleep). If the socket is dead or fails to respond to a quick probe ping,
+   * automatically tears down the zombie connection and reconnects seamlessly.
+   */
+  public checkConnectionNow(trigger: 'resume' | 'pageshow' | 'focus' | 'online' | 'manual' = 'manual'): void {
+    if (!this.session || this.manualDisconnect || !this.hasConnectedOnce) return;
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      if (this.status !== 'reconnecting') {
+        this.forceReconnect('Waiting for network…');
+      }
+      return;
+    }
+
+    // Already waiting to reconnect -> retry immediately on wake/online/manual retry
+    if (this.status === 'reconnecting') {
+      if (!this.ws || this.ws.readyState !== WebSocket.CONNECTING) {
+        this.clearReconnectTimer();
+        this.attemptReconnectNow();
+      }
+      return;
+    }
+
+    // Socket already closed or missing -> reconnect right away
+    if (!this.ws || this.ws.readyState === WebSocket.CLOSED || this.ws.readyState === WebSocket.CLOSING) {
+      this.forceReconnect('Connection lost after backgrounding.');
+      return;
+    }
+
+    if (this.ws.readyState === WebSocket.CONNECTING) {
+      return;
+    }
+
+    // Socket still reports OPEN — send an immediate wake-up probe to catch iOS/mobile zombie sockets
+    const now = Date.now();
+    // Avoid overlapping probes on rapid focus+visibilitychange bursts
+    if (trigger !== 'manual' && this.probeTimeout !== null && now - this.lastProbeAt < 500) {
+      return;
+    }
+
+    this.lastProbeAt = now;
+    try {
+      this.ws.send(JSON.stringify({ type: 'ping', clientTime: now }));
+    } catch {
+      this.forceReconnect('Socket unresponsive after resume.');
+      return;
+    }
+
+    this.clearProbeTimeout();
+    const probeSentAt = now;
+    this.probeTimeout = setTimeout(() => {
+      this.probeTimeout = null;
+      if (!this.session || this.manualDisconnect) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (this.lastMessageAt < probeSentAt) {
+        this.forceReconnect('Server heartbeat timed out.');
+      }
+    }, WAKE_PROBE_TIMEOUT_MS);
+  }
+
+  public retryNow(): void {
+    if (!this.session || this.manualDisconnect) return;
+    this.reconnectAttempt = 0;
+    if (this.status === 'reconnecting') {
+      this.clearReconnectTimer();
+      this.attemptReconnectNow();
+    } else {
+      this.checkConnectionNow('manual');
+    }
+  }
+
+  private openSocket(creds: OnlineSessionCredentials, isReconnect: boolean): Promise<void> {
+    this.clearActiveTimers();
+    this.closeCurrentSocketQuietly();
+
     return new Promise((resolve, reject) => {
-      const ws = new WebSocket(url);
+      let ws: WebSocket;
+      try {
+        ws = new WebSocket(creds.wsUrl);
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error(`Could not open WebSocket to ${creds.wsUrl}`));
+        return;
+      }
+
       this.ws = ws;
       let settled = false;
 
-      const timeout = setTimeout(() => {
+      const connectTimeout = setTimeout(() => {
+        if (this.ws !== ws) return;
         if (!settled) {
           settled = true;
-          ws.close();
-          reject(new Error(`Timed out connecting to ${url}`));
+          this.ws = null;
+          try {
+            ws.close();
+          } catch {
+            // Ignore close errors on stalled socket
+          }
+          reject(new Error(`Timed out connecting to ${creds.wsUrl}`));
         }
-      }, 6000);
+      }, CONNECT_TIMEOUT_MS);
 
       ws.addEventListener('open', () => {
-        this.send({ type: 'auth_token', token, characterId });
-        this.pingTimer = setInterval(() => {
-          this.send({ type: 'ping', clientTime: Date.now() });
-        }, 5000);
+        if (this.ws !== ws) return;
+        this.lastMessageAt = Date.now();
+        this.send({ type: 'auth_token', token: creds.token, characterId: creds.characterId });
       });
 
       ws.addEventListener('message', (ev) => {
+        if (this.ws !== ws) return;
+        this.lastMessageAt = Date.now();
+        this.clearProbeTimeout();
+
         try {
           const msg = JSON.parse(String(ev.data)) as ServerMessage;
           if (msg.type === 'pong') {
             this.latencyMs = Math.max(1, Date.now() - msg.clientTime);
           }
+
           if (!settled) {
             if (msg.type === 'welcome') {
-              clearTimeout(timeout);
+              clearTimeout(connectTimeout);
               settled = true;
+              this.hasConnectedOnce = true;
+              this.reconnectAttempt = 0;
+              this.startHeartbeatTimers(ws);
+              this.setStatus('connected', {
+                attempt: 0,
+                reason: isReconnect ? 'reconnected' : 'connected'
+              });
               resolve();
             } else if (msg.type === 'error') {
-              clearTimeout(timeout);
+              clearTimeout(connectTimeout);
               settled = true;
               reject(new Error(msg.message));
             }
           }
+
           this.emit(msg);
         } catch {
           // Ignore malformed packet
@@ -71,41 +264,195 @@ export class GameNetwork {
       });
 
       ws.addEventListener('error', () => {
-        clearTimeout(timeout);
+        if (this.ws !== ws) return;
+        clearTimeout(connectTimeout);
         if (!settled) {
           settled = true;
-          reject(new Error(`Could not connect to server at ${url}`));
+          reject(new Error(`Could not connect to server at ${creds.wsUrl}`));
         }
       });
 
       ws.addEventListener('close', (ev) => {
-        clearTimeout(timeout);
-        if (this.pingTimer) {
-          clearInterval(this.pingTimer);
-          this.pingTimer = null;
-        }
+        if (this.ws !== ws) return;
+        clearTimeout(connectTimeout);
+        this.clearActiveTimers();
+        this.ws = null;
+
         if (!settled) {
           settled = true;
+          if (FATAL_CLOSE_CODES.has(ev.code)) {
+            this.session = null;
+            this.setStatus('disconnected', {
+              fatal: true,
+              code: ev.code,
+              reason: ev.reason || 'Session ended.'
+            });
+          }
           reject(new Error(ev.reason || 'Connection closed before character login completed.'));
+          return;
         }
+
+        if (this.manualDisconnect || !this.session) {
+          this.setStatus('disconnected');
+          return;
+        }
+
+        if (FATAL_CLOSE_CODES.has(ev.code)) {
+          this.session = null;
+          this.setStatus('disconnected', {
+            fatal: true,
+            code: ev.code,
+            reason:
+              ev.code === 4409
+                ? 'Your character signed in from another window or device.'
+                : ev.reason || 'Your session expired. Please sign in again.'
+          });
+          return;
+        }
+
+        this.scheduleReconnect(ev.reason || 'Connection lost.');
       });
     });
   }
 
-  send(msg: ClientMessage): void {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify(msg));
+  private startHeartbeatTimers(ws: WebSocket): void {
+    this.clearActiveTimers();
+
+    // Send an immediate ping so latency badge populates right away
+    this.send({ type: 'ping', clientTime: Date.now() });
+
+    this.pingTimer = setInterval(() => {
+      if (this.ws !== ws || ws.readyState !== WebSocket.OPEN) return;
+      this.send({ type: 'ping', clientTime: Date.now() });
+    }, PING_INTERVAL_MS);
+
+    this.watchdogTimer = setInterval(() => {
+      if (this.ws !== ws || !this.session || this.manualDisconnect) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+
+      if (ws.readyState !== WebSocket.OPEN) {
+        this.forceReconnect('Connection closed.');
+        return;
+      }
+
+      const silentMs = Date.now() - this.lastMessageAt;
+      if (silentMs >= STALE_RECONNECT_MS) {
+        this.forceReconnect('Connection timed out.');
+      } else if (silentMs >= STALE_PROBE_MS && Date.now() - this.lastProbeAt >= 2000) {
+        this.lastProbeAt = Date.now();
+        try {
+          ws.send(JSON.stringify({ type: 'ping', clientTime: this.lastProbeAt }));
+        } catch {
+          this.forceReconnect('Socket write failed.');
+        }
+      }
+    }, WATCHDOG_INTERVAL_MS);
+  }
+
+  private forceReconnect(reason: string): void {
+    if (!this.session || this.manualDisconnect || !this.hasConnectedOnce) return;
+    this.clearActiveTimers();
+    this.closeCurrentSocketQuietly();
+    this.scheduleReconnect(reason);
+  }
+
+  private scheduleReconnect(reason: string): void {
+    if (!this.session || this.manualDisconnect) return;
+    this.clearReconnectTimer();
+
+    const attempt = this.reconnectAttempt + 1;
+    this.reconnectAttempt = attempt;
+    this.setStatus('reconnecting', { attempt, reason });
+
+    // Pause retry timers while tab/PWA is hidden; visibilitychange/pageshow will retry immediately on resume
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      return;
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return;
+    }
+
+    const delayMs = attempt === 1 ? 300 : Math.min(5000, Math.round(600 * Math.pow(1.6, attempt - 2)));
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      this.attemptReconnectNow();
+    }, delayMs);
+  }
+
+  private attemptReconnectNow(): void {
+    if (!this.session || this.manualDisconnect) return;
+    if (this.ws && this.ws.readyState === WebSocket.CONNECTING) return;
+
+    const creds = this.session;
+    this.setStatus('reconnecting', { attempt: Math.max(1, this.reconnectAttempt), reason: 'Reconnecting…' });
+
+    void this.openSocket(creds, true).catch(() => {
+      // Only reschedule if session wasn't cleared by manual disconnect or a fatal auth code (4401/4403/4409)
+      if (this.session && !this.manualDisconnect && this.status !== 'connected') {
+        this.scheduleReconnect('Retrying connection…');
+      }
+    });
+  }
+
+  private closeCurrentSocketQuietly(): void {
+    if (!this.ws) return;
+    const old = this.ws;
+    this.ws = null;
+    try {
+      old.close();
+    } catch {
+      // Ignore already-closed sockets
     }
   }
 
-  disconnect(): void {
+  private clearProbeTimeout(): void {
+    if (this.probeTimeout) {
+      clearTimeout(this.probeTimeout);
+      this.probeTimeout = null;
+    }
+  }
+
+  private clearReconnectTimer(): void {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+  }
+
+  private clearActiveTimers(): void {
     if (this.pingTimer) {
       clearInterval(this.pingTimer);
       this.pingTimer = null;
     }
-    if (this.ws) {
-      this.ws.close();
-      this.ws = null;
+    if (this.watchdogTimer) {
+      clearInterval(this.watchdogTimer);
+      this.watchdogTimer = null;
     }
+    this.clearProbeTimeout();
+  }
+
+  send(msg: ClientMessage): void {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      try {
+        this.ws.send(JSON.stringify(msg));
+      } catch {
+        if (this.session && !this.manualDisconnect && this.hasConnectedOnce) {
+          this.forceReconnect('Connection interrupted.');
+        }
+      }
+    }
+  }
+
+  disconnect(): void {
+    this.manualDisconnect = true;
+    this.session = null;
+    this.hasConnectedOnce = false;
+    this.reconnectAttempt = 0;
+    this.latencyMs = 0;
+    this.clearReconnectTimer();
+    this.clearActiveTimers();
+    this.closeCurrentSocketQuietly();
+    this.setStatus('disconnected');
   }
 }
