@@ -633,9 +633,10 @@ function renderCodex(container: HTMLElement): void {
           return `${tpl?.name ?? d.templateId} ${Math.round(d.chance * 100)}%${minR}`;
         })
         .join(', ');
+      const roleBadge = m.combatRole ? ` • ${esc(m.combatRole)}` : '';
       return `
         <tr>
-          <td><strong>${esc(m.name)}</strong>${m.isBoss ? ' ♛' : ''}<br/><span style="color:var(--ink-muted)">Lv.${m.level} • ${m.xpReward} XP</span></td>
+          <td><strong>${esc(m.name)}</strong>${m.isBoss ? ' ♛' : ''}<br/><span style="color:var(--ink-muted)">Lv.${m.level} • ${m.xpReward} XP${roleBadge}</span></td>
           <td>${drops}</td>
         </tr>`;
     })

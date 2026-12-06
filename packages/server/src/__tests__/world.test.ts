@@ -1007,4 +1007,200 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_blink', aimX: -1, aimY: 0 }, 1450);
     expect(wizard.x).toBeLessThan(xBeforeBlink - 3.0);
   });
+
+  it('supports diverse monster attack archetypes: Wild Boar telegraphed charges, Briar Spider web balls, pure melee stalkers, and Golem Seismic Slams', async () => {
+    // 1. Verify diverse template roles (not every monster shoots projectiles!)
+    expect(MONSTER_TEMPLATES.wild_boar.projectile).toBeUndefined();
+    expect(MONSTER_TEMPLATES.wild_boar.charge).toBeTruthy();
+    expect(MONSTER_TEMPLATES.timber_wolf.projectile).toBeUndefined();
+    expect(MONSTER_TEMPLATES.crypt_skeleton.projectile).toBeUndefined();
+    expect(MONSTER_TEMPLATES.iron_golem.projectile).toBeUndefined();
+    expect(MONSTER_TEMPLATES.iron_golem.slam?.label).toBe('Seismic Slam');
+    expect(MONSTER_TEMPLATES.briar_spider.projectile?.style).toBe('web');
+    expect(MONSTER_TEMPLATES.emerald_slime.projectile?.style).toBe('slime');
+    expect(MONSTER_TEMPLATES.bone_archer.projectile?.style).toBe('bone');
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('BoarTester', 'knight', (m) => msgs.push(m));
+    knight.hp = 400;
+    knight.maxHp = 400;
+
+    const getSnap = () => {
+      const st = [...msgs].reverse().find((m) => m.type === 'state');
+      return st && st.type === 'state' ? st.snapshot : null;
+    };
+
+    // Enter Whispering Meadows
+    knight.x = 22;
+    knight.y = 8;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    world.tick(1050);
+
+    // 2. Wild Boar: winds up a telegraphed charge lane, rushes straight down it, and gores a stationary player without firing projectiles!
+    const boar = getSnap()!.monsters.find((m) => m.templateId === 'wild_boar')!;
+    expect(boar).toBeTruthy();
+    const boarStartX = boar.x;
+    knight.x = boar.x - 3.4;
+    knight.y = boar.y;
+    const hpBeforeCharge = knight.hp;
+
+    let sawWindup = false;
+    let sawCharging = false;
+    let boarProjectiles = 0;
+    for (let t = 1100; t <= 3200; t += 50) {
+      world.tick(t);
+      const snap = getSnap()!;
+      const curBoar = snap.monsters.find((m) => m.id === boar.id)!;
+      if (curBoar.chargeState === 'windup') {
+        sawWindup = true;
+        expect(curBoar.chargeEndX).toBeLessThan(boarStartX - 1.0);
+      }
+      if (curBoar.chargeState === 'charging') {
+        sawCharging = true;
+      }
+      boarProjectiles += snap.projectiles.filter((p) => p.ownerId === boar.id).length;
+    }
+    expect(sawWindup).toBe(true);
+    expect(sawCharging).toBe(true);
+    expect(boarProjectiles).toBe(0);
+    expect(knight.hp).toBeLessThan(hpBeforeCharge); // Trampled by charging Wild Boar!
+    const boarAfterCharge = getSnap()!.monsters.find((m) => m.id === boar.id)!;
+    expect(boarAfterCharge.x).toBeLessThan(boarStartX - 2.0); // Boar physically charged westward!
+
+    // 2b. Second Wild Boar: sidestepping out of its telegraphed lane during windup completely dodges the charge!
+    const dodgeWorld = new GameWorld(new MemoryCharacterStore(), () => 0.5);
+    const dodgeMsgs: ServerMessage[] = [];
+    const dodger = await dodgeWorld.addPlayer('BoarDodger', 'ranger', (m) => dodgeMsgs.push(m));
+    dodger.x = 22;
+    dodger.y = 8;
+    dodgeWorld.handleMessage(dodger.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    dodgeWorld.tick(1050);
+
+    const dodgeZone = (dodgeWorld as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; x: number; y: number }> }> }).zones.get('meadows')!;
+    const soloBoar = Array.from(dodgeZone.monsters.values()).find((m) => m.templateId === 'wild_boar')!;
+    for (const m of Array.from(dodgeZone.monsters.values())) {
+      if (m.id !== soloBoar.id) dodgeZone.monsters.delete(m.id);
+    }
+    const soloBoarStartX = soloBoar.x;
+    dodger.x = soloBoar.x - 3.2;
+    dodger.y = soloBoar.y;
+    const hpBeforeDodge = dodger.hp;
+    let dodgedStarted = false;
+    let sawSoloCharge = false;
+    for (let t = 1100; t <= 2800; t += 50) {
+      dodgeWorld.tick(t);
+      const st = [...dodgeMsgs].reverse().find((m) => m.type === 'state');
+      const cur = st && st.type === 'state' ? st.snapshot.monsters.find((m) => m.id === soloBoar.id) : undefined;
+      if (cur?.chargeState === 'windup' && !dodgedStarted) {
+        dodgedStarted = true;
+        // Sidestep straight north out of the Wild Boar's locked charge corridor!
+        dodgeWorld.handleMessage(dodger.id, { type: 'move_stick', vx: 0, vy: -1 }, t);
+      }
+      if (cur?.chargeState === 'charging') {
+        sawSoloCharge = true;
+      }
+    }
+    dodgeWorld.handleMessage(dodger.id, { type: 'move_stick', vx: 0, vy: 0 }, 2800);
+    expect(dodgedStarted).toBe(true);
+    expect(sawSoloCharge).toBe(true);
+    expect(soloBoar.x).toBeLessThan(soloBoarStartX - 2.0);
+    expect(dodger.hp).toBe(hpBeforeDodge); // Completely sidestepped the Wild Boar charge!
+
+    // 3. Briar Spider shoots themed 'web' balls and sets ranged attack animation fields
+    const spider = getSnap()!.monsters.find((m) => m.templateId === 'briar_spider')!;
+    expect(spider).toBeTruthy();
+    knight.x = spider.x - 3.5;
+    knight.y = spider.y;
+    let sawWebProjectile = false;
+    let sawSpiderRangedAnim = false;
+    for (let t = 5000; t <= 7200; t += 50) {
+      world.tick(t);
+      const snap = getSnap()!;
+      if (snap.projectiles.some((p) => p.ownerId === spider.id && p.style === 'web')) {
+        sawWebProjectile = true;
+      }
+      const curSpider = snap.monsters.find((m) => m.id === spider.id)!;
+      if (curSpider.attackStyle === 'ranged' && (curSpider.attackAnimUntil ?? 0) > t) {
+        sawSpiderRangedAnim = true;
+      }
+      if (sawWebProjectile && sawSpiderRangedAnim) break;
+    }
+    expect(sawWebProjectile).toBe(true);
+    expect(sawSpiderRangedAnim).toBe(true);
+
+    // 4. Timber Wolf attacks purely in melee with slash VFX and lunge animation (zero projectiles!)
+    const wolf = getSnap()!.monsters.find((m) => m.templateId === 'timber_wolf')!;
+    expect(wolf).toBeTruthy();
+    knight.x = wolf.x - 1.1;
+    knight.y = wolf.y;
+    const hpBeforeWolf = knight.hp;
+    let sawWolfMeleeAnim = false;
+    let sawWolfSlashFx = false;
+    let wolfProjectiles = 0;
+    const fxBeforeWolf = msgs.length;
+    for (let t = 7300; t <= 9200; t += 50) {
+      world.tick(t);
+      const snap = getSnap()!;
+      const curWolf = snap.monsters.find((m) => m.id === wolf.id)!;
+      if (curWolf.attackStyle === 'melee' && (curWolf.attackAnimUntil ?? 0) > t) {
+        sawWolfMeleeAnim = true;
+      }
+      wolfProjectiles += snap.projectiles.filter((p) => p.ownerId === wolf.id).length;
+    }
+    sawWolfSlashFx = msgs
+      .slice(fxBeforeWolf)
+      .some((m) => m.type === 'effects' && m.events.some((e) => e.kind === 'slash'));
+    expect(wolfProjectiles).toBe(0);
+    expect(sawWolfMeleeAnim).toBe(true);
+    expect(sawWolfSlashFx).toBe(true);
+    expect(knight.hp).toBeLessThan(hpBeforeWolf);
+
+    // 5. Enter Ashen Ruins: Ashen Golem triggers telegraphed Seismic Slam (zero projectiles!) & Bone Archer shoots cursed bone arrows
+    knight.x = 26;
+    knight.y = 9;
+    knight.hp = 400;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_meadows_ruins' }, 9300);
+    world.tick(9350);
+
+    const golem = getSnap()!.monsters.find((m) => m.templateId === 'iron_golem')!;
+    expect(golem).toBeTruthy();
+    knight.x = golem.x;
+    knight.y = golem.y - 2.0;
+    const hpBeforeSlam = knight.hp;
+    let sawGolemTelegraph = false;
+    let sawGolemSlamAnim = false;
+    let golemProjectiles = 0;
+    for (let t = 9400; t <= 11600; t += 50) {
+      world.tick(t);
+      const snap = getSnap()!;
+      const curGolem = snap.monsters.find((m) => m.id === golem.id)!;
+      if (curGolem.telegraph?.label === 'Seismic Slam') {
+        sawGolemTelegraph = true;
+      }
+      if (curGolem.attackStyle === 'slam' && (curGolem.attackAnimUntil ?? 0) > t) {
+        sawGolemSlamAnim = true;
+      }
+      golemProjectiles += snap.projectiles.filter((p) => p.ownerId === golem.id).length;
+    }
+    expect(golemProjectiles).toBe(0);
+    expect(sawGolemTelegraph).toBe(true);
+    expect(sawGolemSlamAnim).toBe(true);
+    expect(knight.hp).toBeLessThan(hpBeforeSlam);
+
+    const archer = getSnap()!.monsters.find((m) => m.templateId === 'bone_archer')!;
+    expect(archer).toBeTruthy();
+    knight.x = archer.x - 3.6;
+    knight.y = archer.y;
+    let sawBoneArrow = false;
+    for (let t = 11700; t <= 13800; t += 50) {
+      world.tick(t);
+      if (getSnap()!.projectiles.some((p) => p.ownerId === archer.id && p.style === 'bone')) {
+        sawBoneArrow = true;
+        break;
+      }
+    }
+    expect(sawBoneArrow).toBe(true);
+  });
 });

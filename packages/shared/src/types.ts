@@ -74,10 +74,13 @@ export type ProjectileStyle =
   | 'wave'
   | 'frost_orb'
   | 'slime'
+  | 'web'
   | 'venom'
   | 'dagger'
   | 'bone'
   | 'orb';
+
+export type MonsterAttackKind = 'melee' | 'ranged' | 'charge' | 'slam';
 
 export interface ProjectileState {
   id: string;
@@ -229,6 +232,17 @@ export interface MonsterState {
   sprite: string;
   targetPlayerId: string | null;
   telegraph?: TelegraphZone | null;
+  attackAnimUntil?: number;
+  attackDirX?: number;
+  attackDirY?: number;
+  attackStyle?: MonsterAttackKind;
+  chargeState?: 'windup' | 'charging' | null;
+  chargeStartX?: number;
+  chargeStartY?: number;
+  chargeEndX?: number;
+  chargeEndY?: number;
+  chargeStartedAt?: number;
+  chargeWindupUntil?: number;
 }
 
 export interface GroundLoot {

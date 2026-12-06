@@ -19,6 +19,28 @@ export interface EnemyProjectileSpec {
   altRadialCount?: number; // bosses alternate aimed fan + radial bullet ring!
 }
 
+export interface EnemyChargeSpec {
+  minRange: number; // minimum distance to start a charge (tiles)
+  maxRange: number; // maximum distance to start a charge (tiles)
+  windupMs: number; // ground-lane telegraph duration before charging
+  speed: number; // rush speed in tiles per second
+  distance: number; // max rush distance in tiles
+  cooldownMs: number; // cooldown between charges
+  damageMult: number; // damage multiplier when trampling a player
+  label?: string; // floating combat callout when launch begins
+}
+
+export interface EnemySlamSpec {
+  range: number; // trigger distance from target (tiles)
+  radius: number; // circular AoE blast radius (tiles)
+  windupMs: number; // ground telegraph fill duration (ms)
+  cooldownMs: number; // cooldown between slams (ms)
+  damageMult: number; // damage multiplier on impact
+  label: string; // telegraph/impact name
+  color?: string; // shockwave tint
+  anchorOnSelf?: boolean; // true = slams around itself (Golem), false = targets player ground (Boss)
+}
+
 export interface MonsterTemplate {
   id: string;
   name: string;
@@ -38,7 +60,11 @@ export interface MonsterTemplate {
   isBoss: boolean;
   isTrainingDummy?: boolean;
   sprite: string;
+  combatRole?: string;
+  meleeColor?: string;
   projectile?: EnemyProjectileSpec;
+  charge?: EnemyChargeSpec;
+  slam?: EnemySlamSpec;
   drops: LootDropEntry[];
   zoneTags: string[];
 }
@@ -62,6 +88,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     isBoss: false,
     isTrainingDummy: true,
     sprite: 'dummy',
+    combatRole: 'Training Dummy',
+    meleeColor: '#d9c6a3',
     drops: [{ templateId: 'health_potion', chance: 0.25 }],
     zoneTags: ['valenhold']
   },
@@ -82,6 +110,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     respawnMs: 14000,
     isBoss: false,
     sprite: 'slime',
+    combatRole: 'Acid Slime Spitter',
     projectile: {
       style: 'slime',
       color: '#6dff78',
@@ -97,6 +126,45 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'iron_coif', chance: 0.14 },
       { templateId: 'strider_boots', chance: 0.14 },
       { templateId: 'oak_buckler', chance: 0.1 }
+    ],
+    zoneTags: ['meadows']
+  },
+  wild_boar: {
+    id: 'wild_boar',
+    name: 'Wild Boar',
+    level: 2,
+    maxHp: 130,
+    attack: 14,
+    defense: 6,
+    attackRange: 1.55,
+    attackCooldownMs: 1550,
+    moveIntervalMs: 1480,
+    aggroRange: 5.8,
+    xpReward: 48,
+    goldMin: 12,
+    goldMax: 24,
+    respawnMs: 16000,
+    isBoss: false,
+    sprite: 'boar',
+    combatRole: 'Tusk Charger',
+    meleeColor: '#f5d7a1',
+    charge: {
+      minRange: 1.7,
+      maxRange: 5.5,
+      windupMs: 750,
+      speed: 7.8,
+      distance: 5.2,
+      cooldownMs: 4200,
+      damageMult: 1.45,
+      label: 'CHARGE!'
+    },
+    drops: [
+      { templateId: 'health_potion', chance: 0.3 },
+      { templateId: 'starlight_stone', chance: 0.26 },
+      { templateId: 'oak_buckler', chance: 0.14 },
+      { templateId: 'iron_coif', chance: 0.14 },
+      { templateId: 'strider_boots', chance: 0.12 },
+      { templateId: 'iron_runeblade', chance: 0.1 }
     ],
     zoneTags: ['meadows']
   },
@@ -117,12 +185,13 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     respawnMs: 16000,
     isBoss: false,
     sprite: 'spider',
+    combatRole: 'Silk Web Shooter',
     projectile: {
-      style: 'venom',
-      color: '#d470ff',
+      style: 'web',
+      color: '#edf2ff',
       speed: 3.3,
       range: 6.0,
-      radius: 0.32,
+      radius: 0.34,
       count: 2,
       spreadDeg: 20
     },
@@ -133,6 +202,34 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'apprentice_staff', chance: 0.12 },
       { templateId: 'iron_runeblade', chance: 0.12 },
       { templateId: 'signet_of_lutik', chance: 0.08, minRarity: 'uncommon' }
+    ],
+    zoneTags: ['meadows']
+  },
+  timber_wolf: {
+    id: 'timber_wolf',
+    name: 'Timber Wolf',
+    level: 3,
+    maxHp: 135,
+    attack: 17,
+    defense: 5,
+    attackRange: 1.55,
+    attackCooldownMs: 1250,
+    moveIntervalMs: 1180,
+    aggroRange: 6.0,
+    xpReward: 60,
+    goldMin: 16,
+    goldMax: 32,
+    respawnMs: 17000,
+    isBoss: false,
+    sprite: 'wolf',
+    combatRole: 'Melee Stalker',
+    meleeColor: '#e2ebf5',
+    drops: [
+      { templateId: 'health_potion', chance: 0.26 },
+      { templateId: 'starlight_stone', chance: 0.3 },
+      { templateId: 'strider_boots', chance: 0.16 },
+      { templateId: 'ashwood_bow', chance: 0.12 },
+      { templateId: 'signet_of_lutik', chance: 0.09, minRarity: 'uncommon' }
     ],
     zoneTags: ['meadows']
   },
@@ -154,6 +251,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     respawnMs: 18000,
     isBoss: false,
     sprite: 'goblin',
+    combatRole: 'Dagger Skirmisher',
     projectile: {
       style: 'dagger',
       color: '#ff964f',
@@ -179,8 +277,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     maxHp: 230,
     attack: 25,
     defense: 11,
-    attackRange: 5.8,
-    attackCooldownMs: 1450,
+    attackRange: 1.7,
+    attackCooldownMs: 1350,
     moveIntervalMs: 1440,
     aggroRange: 6.5,
     xpReward: 105,
@@ -189,15 +287,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     respawnMs: 19000,
     isBoss: false,
     sprite: 'skeleton',
-    projectile: {
-      style: 'bone',
-      color: '#f2e8d5',
-      speed: 3.8,
-      range: 6.8,
-      radius: 0.32,
-      count: 2,
-      spreadDeg: 16
-    },
+    combatRole: 'Melee Swordsman',
+    meleeColor: '#dce6f2',
     drops: [
       { templateId: 'starlight_stone', chance: 0.42 },
       { templateId: 'safe_charm', chance: 0.08 },
@@ -206,6 +297,43 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'crown_of_embers', chance: 0.11, minRarity: 'uncommon', luckBoost: 0.3 }
     ],
     zoneTags: ['ruins', 'pq_crypt']
+  },
+  bone_archer: {
+    id: 'bone_archer',
+    name: 'Bone Archer',
+    level: 5,
+    maxHp: 195,
+    attack: 23,
+    defense: 9,
+    attackRange: 6.4,
+    preferredRange: 4.4,
+    attackCooldownMs: 1500,
+    moveIntervalMs: 1500,
+    aggroRange: 6.8,
+    xpReward: 112,
+    goldMin: 34,
+    goldMax: 60,
+    respawnMs: 19000,
+    isBoss: false,
+    sprite: 'skeleton_archer',
+    combatRole: 'Bone Arrow Sniper',
+    projectile: {
+      style: 'bone',
+      color: '#c49bff',
+      speed: 4.1,
+      range: 7.2,
+      radius: 0.32,
+      count: 2,
+      spreadDeg: 14
+    },
+    drops: [
+      { templateId: 'mana_potion', chance: 0.3 },
+      { templateId: 'starlight_stone', chance: 0.44 },
+      { templateId: 'windrunner_longbow', chance: 0.14, minRarity: 'uncommon', luckBoost: 0.3 },
+      { templateId: 'safe_charm', chance: 0.08 },
+      { templateId: 'crown_of_embers', chance: 0.1, minRarity: 'uncommon', luckBoost: 0.3 }
+    ],
+    zoneTags: ['ruins']
   },
   ember_imp: {
     id: 'ember_imp',
@@ -225,6 +353,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     respawnMs: 20000,
     isBoss: false,
     sprite: 'imp',
+    combatRole: 'Cinder Fireballer',
     projectile: {
       style: 'fireball',
       color: '#ff642e',
@@ -250,7 +379,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     maxHp: 420,
     attack: 34,
     defense: 18,
-    attackRange: 4.6,
+    attackRange: 1.85,
     attackCooldownMs: 1850,
     moveIntervalMs: 1800,
     aggroRange: 6,
@@ -260,15 +389,17 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     respawnMs: 24000,
     isBoss: false,
     sprite: 'golem',
-    projectile: {
-      style: 'orb',
-      color: '#ffaa33',
-      speed: 2.5,
-      range: 5.4,
-      radius: 0.38,
-      count: 8,
-      spreadDeg: 360,
-      radial: true
+    combatRole: 'Seismic Slammer',
+    meleeColor: '#ffaa33',
+    slam: {
+      range: 3.4,
+      radius: 2.1,
+      windupMs: 1350,
+      cooldownMs: 5200,
+      damageMult: 1.5,
+      label: 'Seismic Slam',
+      color: '#ff9436',
+      anchorOnSelf: true
     },
     drops: [
       { templateId: 'starlight_stone', chance: 0.6 },
@@ -297,6 +428,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     respawnMs: 0,
     isBoss: true,
     sprite: 'boss_warden',
+    combatRole: 'Boss • Dread Orbs & Slam',
+    meleeColor: '#ff5252',
     projectile: {
       style: 'orb',
       color: '#ff4757',
@@ -306,6 +439,16 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       count: 5,
       spreadDeg: 52,
       altRadialCount: 10
+    },
+    slam: {
+      range: 6.5,
+      radius: 2.0,
+      windupMs: 1650,
+      cooldownMs: 6800,
+      damageMult: 1.55,
+      label: 'Abyssal Slam',
+      color: '#ef5350',
+      anchorOnSelf: false
     },
     drops: [
       { templateId: 'starlight_stone', chance: 1.0 },
@@ -334,6 +477,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     respawnMs: 0,
     isBoss: true,
     sprite: 'boss_lich',
+    combatRole: 'Boss • Frost Lances & Nova',
     projectile: {
       style: 'bolt',
       color: '#5ec8f2',
@@ -343,6 +487,16 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       count: 5,
       spreadDeg: 56,
       altRadialCount: 12
+    },
+    slam: {
+      range: 7.0,
+      radius: 2.2,
+      windupMs: 1650,
+      cooldownMs: 6800,
+      damageMult: 1.55,
+      label: 'Frost Cataclysm',
+      color: '#5ec8f2',
+      anchorOnSelf: false
     },
     drops: [
       { templateId: 'starlight_stone', chance: 1.0 },

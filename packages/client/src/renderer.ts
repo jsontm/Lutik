@@ -681,33 +681,112 @@ export class WorldRenderer {
       this.drawWorldLabel(ctx, portal.label, cx, cy - ts * 0.46, '#9ce2ff');
     }
 
-    // Boss Telegraphed AoE Slam zones
+    // Monster Telegraphed AoE Slam zones & Directional Charge Lanes (Wild Boar, Ashen Golem, Bosses)
+    const groundServerNow = this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
     for (const mon of this.snapshot.monsters) {
-      if (!mon.telegraph) continue;
-      const tg = mon.telegraph;
-      const cx = (tg.x + 0.5) * ts;
-      const cy = (tg.y + 0.5) * ts;
-      const radiusPx = (tg.radius + 0.5) * ts;
-      const progress = Math.min(
-        1,
-        Math.max(0, (this.snapshot.serverTime - tg.startedAt) / Math.max(1, tg.triggersAt - tg.startedAt))
-      );
+      if (mon.telegraph) {
+        const tg = mon.telegraph;
+        const cx = (tg.x + 0.5) * ts;
+        const cy = (tg.y + 0.5) * ts;
+        const radiusPx = (tg.radius + 0.5) * ts;
+        const progress = Math.min(
+          1,
+          Math.max(0, (groundServerNow - tg.startedAt) / Math.max(1, tg.triggersAt - tg.startedAt))
+        );
 
-      ctx.fillStyle = 'rgba(224, 68, 56, 0.22)';
-      ctx.beginPath();
-      ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
-      ctx.fill();
+        ctx.fillStyle = 'rgba(224, 68, 56, 0.22)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
+        ctx.fill();
 
-      ctx.fillStyle = 'rgba(255, 82, 82, 0.35)';
-      ctx.beginPath();
-      ctx.arc(cx, cy, radiusPx * progress, 0, Math.PI * 2);
-      ctx.fill();
+        ctx.fillStyle = 'rgba(255, 102, 66, 0.36)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, radiusPx * progress, 0, Math.PI * 2);
+        ctx.fill();
 
-      ctx.strokeStyle = '#ff6b6b';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
-      ctx.stroke();
+        ctx.strokeStyle = '#ff6b6b';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
+        ctx.stroke();
+
+        if (tg.label) {
+          this.drawWorldLabel(ctx, `⚠ ${tg.label}`, cx, cy - radiusPx * 0.55, '#ffd08a');
+        }
+      }
+
+      if (
+        (mon.chargeState === 'windup' || mon.chargeState === 'charging') &&
+        mon.chargeStartX !== undefined &&
+        mon.chargeStartY !== undefined &&
+        mon.chargeEndX !== undefined &&
+        mon.chargeEndY !== undefined
+      ) {
+        const sx = (mon.chargeStartX + 0.5) * ts;
+        const sy = (mon.chargeStartY + 0.5) * ts;
+        const ex = (mon.chargeEndX + 0.5) * ts;
+        const ey = (mon.chargeEndY + 0.5) * ts;
+        const laneLen = Math.hypot(ex - sx, ey - sy);
+        if (laneLen > 6) {
+          const ang = Math.atan2(ey - sy, ex - sx);
+          const halfW = ts * 0.44;
+          const isWindup = mon.chargeState === 'windup';
+          const windupStart = mon.chargeStartedAt ?? groundServerNow;
+          const windupEnd = mon.chargeWindupUntil ?? groundServerNow + 1;
+          const progress = isWindup
+            ? Math.min(1, Math.max(0, (groundServerNow - windupStart) / Math.max(1, windupEnd - windupStart)))
+            : 1;
+
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(ang);
+
+          // Corridor danger footprint
+          ctx.fillStyle = isWindup ? 'rgba(220, 56, 38, 0.22)' : 'rgba(255, 126, 52, 0.16)';
+          ctx.beginPath();
+          ctx.roundRect(0, -halfW, laneLen, halfW * 2, halfW * 0.35);
+          ctx.fill();
+
+          // Sweeping fill bar during charge windup so player can time their dodge!
+          if (isWindup) {
+            const fillGrad = ctx.createLinearGradient(0, 0, Math.max(8, laneLen * progress), 0);
+            fillGrad.addColorStop(0, 'rgba(255, 92, 48, 0.48)');
+            fillGrad.addColorStop(1, 'rgba(255, 194, 72, 0.56)');
+            ctx.fillStyle = fillGrad;
+            ctx.beginPath();
+            ctx.roundRect(0, -halfW + 2, Math.max(4, laneLen * progress), (halfW - 2) * 2, halfW * 0.28);
+            ctx.fill();
+          }
+
+          // Pulsing directional guide chevrons down the charge corridor
+          const chevCount = Math.max(2, Math.floor(laneLen / (ts * 0.85)));
+          const chevPhase = ((now / 190) % 1) * (laneLen / chevCount);
+          ctx.strokeStyle = isWindup ? 'rgba(255, 232, 138, 0.88)' : 'rgba(255, 210, 120, 0.5)';
+          ctx.lineWidth = 2.4;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          for (let i = 0; i < chevCount; i++) {
+            const cxPos = i * (laneLen / chevCount) + chevPhase;
+            if (cxPos < ts * 0.25 || cxPos > laneLen - ts * 0.2) continue;
+            ctx.beginPath();
+            ctx.moveTo(cxPos - 7, -halfW * 0.48);
+            ctx.lineTo(cxPos + 4, 0);
+            ctx.lineTo(cxPos - 7, halfW * 0.48);
+            ctx.stroke();
+          }
+
+          // Corridor border rails + end cap
+          ctx.strokeStyle = isWindup ? 'rgba(255, 108, 72, 0.92)' : 'rgba(255, 152, 74, 0.55)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([7, 5]);
+          ctx.beginPath();
+          ctx.roundRect(0, -halfW, laneLen, halfW * 2, halfW * 0.35);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.restore();
+        }
+      }
     }
 
     // Ground Loot with Rarity Pillars
@@ -911,9 +990,12 @@ export class WorldRenderer {
       this.onFacingCandidateChange?.(facingCandidate);
     }
 
-    // Monsters
+    // Monsters (with expressive attack poses, directional facing, charge dust/speed lines & themed muzzle bursts!)
+    const monsterServerNow = this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
     for (const mon of this.snapshot.monsters) {
-      const vp = this.getInterpolated(mon.id, mon.x, mon.y, dtSec);
+      const isCharging = mon.chargeState === 'charging';
+      const isChargeWindup = mon.chargeState === 'windup';
+      const vp = this.getInterpolated(mon.id, mon.x, mon.y, isCharging ? dtSec * 2.4 : dtSec);
       const px = vp.x * ts;
       const py = vp.y * ts;
       const scale = mon.isBoss ? 1.45 : 1;
@@ -925,8 +1007,128 @@ export class WorldRenderer {
       const isActivelyAttacking = isTargeted && this.self.isAttacking;
       const isFacingCandidate = facingCandidate?.id === mon.id;
       const inClassRange = Math.hypot(vp.x - selfPos.x, vp.y - selfPos.y) <= selfClassRange;
-      const bob = mon.isTrainingDummy ? 0 : Math.sin(now / 240 + mon.x * 2) * 1.4;
-      const img = this.atlas.monsters.get(mon.sprite) ?? this.atlas.monsters.get('slime')!;
+
+      const attackAnimUntil = mon.attackAnimUntil ?? 0;
+      const isAttackAnim = monsterServerNow < attackAnimUntil;
+      const attackStyle = mon.attackStyle;
+      const atkDx = mon.attackDirX ?? (mon.dir === 'left' ? -1 : mon.dir === 'right' ? 1 : 0);
+      const atkDy = mon.attackDirY ?? (mon.dir === 'up' ? -1 : mon.dir === 'down' ? 1 : 0);
+
+      // Horizontal sprite flip so monsters visibly face left/right toward their prey!
+      const faceLeft =
+        isCharging || isChargeWindup || isAttackAnim
+          ? atkDx < -0.12
+          : mon.dir === 'left';
+
+      // Choose expressive attack/charge/slam pose sprite when available
+      let spriteKey = mon.sprite;
+      if (mon.sprite === 'boar' && isCharging) {
+        spriteKey = 'boar_charge';
+      } else if (mon.sprite === 'wolf' && isAttackAnim && attackStyle === 'melee') {
+        spriteKey = 'wolf_attack';
+      } else if (mon.sprite === 'skeleton' && isAttackAnim && attackStyle === 'melee') {
+        spriteKey = 'skeleton_attack';
+      } else if (
+        mon.sprite === 'golem' &&
+        (Boolean(mon.telegraph) || (isAttackAnim && attackStyle === 'slam'))
+      ) {
+        spriteKey = 'golem_slam';
+      }
+      const img = this.atlas.monsters.get(spriteKey) ?? this.atlas.monsters.get(mon.sprite) ?? this.atlas.monsters.get('slime')!;
+
+      // Compute dynamic animation offset, squash-and-stretch & tilt
+      let offsetX = 0;
+      let offsetY = mon.isTrainingDummy ? 0 : Math.sin(now / 240 + mon.x * 2) * 1.4;
+      let scaleX = 1;
+      let scaleY = 1;
+      let tiltRad = 0;
+      let muzzleAlpha = 0;
+
+      if (isChargeWindup) {
+        // Tense crouch + rapid snorting shake + kicking hoof dust!
+        const windupProgress = Math.min(
+          1,
+          Math.max(
+            0,
+            (monsterServerNow - (mon.chargeStartedAt ?? monsterServerNow)) /
+              Math.max(1, (mon.chargeWindupUntil ?? monsterServerNow + 1) - (mon.chargeStartedAt ?? monsterServerNow))
+          )
+        );
+        offsetX = Math.sin(now * 0.075) * (1.8 + windupProgress * 1.4);
+        offsetY = 2.2;
+        scaleX = 1.08 + windupProgress * 0.06;
+        scaleY = 0.92 - windupProgress * 0.06;
+        if (Math.random() < 0.25) {
+          this.trails.push({
+            x: vp.x + 0.5 - atkDx * 0.35 + (Math.random() - 0.5) * 0.25,
+            y: vp.y + 0.85,
+            vx: -atkDx * 0.45 + (Math.random() - 0.5) * 0.25,
+            vy: -0.35,
+            size: 3.4,
+            color: 'rgba(214, 184, 134, 0.8)',
+            createdAt: now,
+            durationMs: 360
+          });
+        }
+      } else if (isCharging) {
+        // Low galloping charge + heavy dust cloud trail!
+        offsetY = Math.abs(Math.sin(now * 0.045)) * -3.5;
+        scaleX = 1.15;
+        scaleY = 0.89;
+        tiltRad = faceLeft ? -0.11 : 0.11;
+        if (Math.random() < 0.65) {
+          this.trails.push({
+            x: vp.x + 0.5 - atkDx * 0.35 + (Math.random() - 0.5) * 0.2,
+            y: vp.y + 0.86,
+            vx: -atkDx * 0.55 + (Math.random() - 0.5) * 0.3,
+            vy: -0.4,
+            size: 4.4,
+            color: 'rgba(218, 188, 140, 0.85)',
+            createdAt: now,
+            durationMs: 420
+          });
+        }
+      } else if (mon.telegraph) {
+        // Seismic / Abyssal Slam windup heave!
+        const slamProg = Math.min(
+          1,
+          Math.max(0, (monsterServerNow - mon.telegraph.startedAt) / Math.max(1, mon.telegraph.triggersAt - mon.telegraph.startedAt))
+        );
+        offsetX = Math.sin(now * 0.06) * (1.2 + slamProg * 1.3);
+        offsetY = -slamProg * 7.5;
+        scaleX = 1 - slamProg * 0.06;
+        scaleY = 1 + slamProg * 0.1;
+      } else if (isAttackAnim && attackStyle === 'melee') {
+        // Snappy forward lunge strike!
+        const rem = Math.max(0, attackAnimUntil - monsterServerNow);
+        const t = Math.min(1, Math.max(0, 1 - rem / 320));
+        const punch = Math.sin(t * Math.PI);
+        offsetX = atkDx * punch * 9.5;
+        offsetY = atkDy * punch * 6.5 - punch * 2.5;
+        scaleX = 1 + punch * 0.14;
+        scaleY = 1 - punch * 0.08;
+        tiltRad = (faceLeft ? -0.18 : 0.18) * punch;
+      } else if (isAttackAnim && attackStyle === 'ranged') {
+        // Puff-up & cast recoil + themed muzzle flash!
+        const rem = Math.max(0, attackAnimUntil - monsterServerNow);
+        const t = Math.min(1, Math.max(0, 1 - rem / 280));
+        const recoil = Math.sin(t * Math.PI);
+        offsetX = -atkDx * recoil * 3.2;
+        offsetY = -atkDy * recoil * 2.0;
+        scaleX = 1 + recoil * 0.15;
+        scaleY = 1 - recoil * 0.12;
+        if (t < 0.62) {
+          muzzleAlpha = 1 - t / 0.62;
+        }
+      } else if (isAttackAnim && attackStyle === 'slam') {
+        // Heavy ground-crash squash!
+        const rem = Math.max(0, attackAnimUntil - monsterServerNow);
+        const t = Math.min(1, Math.max(0, 1 - rem / 340));
+        const crash = Math.sin(t * Math.PI);
+        offsetY = crash * 3.5;
+        scaleX = 1 + crash * 0.22;
+        scaleY = 1 - crash * 0.2;
+      }
 
       yItems.push({
         sortY: (vp.y + 0.98) * ts,
@@ -939,8 +1141,92 @@ export class WorldRenderer {
             ctx.ellipse(px + ts / 2, py + ts - 3, r, r * 0.5, 0, 0, Math.PI * 2);
             ctx.stroke();
           }
-          this.drawShadow(ctx, px + ts / 2, py + ts - 2, mon.isBoss ? ts * 0.45 : ts * 0.3);
-          ctx.drawImage(img, drawX, drawY + bob, drawW, drawH);
+          this.drawShadow(
+            ctx,
+            px + ts / 2 + offsetX * 0.6,
+            py + ts - 2,
+            (mon.isBoss ? ts * 0.45 : ts * 0.3) * scaleX
+          );
+
+          // Speed lines trailing behind a charging boar!
+          if (isCharging) {
+            const cx = px + ts / 2;
+            const cy = py + ts * 0.55;
+            const ang = Math.atan2(atkDy, atkDx);
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(ang);
+            ctx.strokeStyle = 'rgba(255, 224, 150, 0.72)';
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            for (const ly of [-11, -3, 6, 12]) {
+              const jitter = ((now * 0.08 + Math.abs(ly) * 5) % 10) - 5;
+              ctx.beginPath();
+              ctx.moveTo(-ts * 0.35 + jitter, ly);
+              ctx.lineTo(-ts * 0.82 + jitter, ly);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+
+          // Draw monster sprite anchored at bottom-center with flip, squash-stretch & lunge!
+          const anchorX = drawX + drawW / 2 + offsetX;
+          const anchorY = drawY + drawH + offsetY;
+          ctx.save();
+          ctx.translate(anchorX, anchorY);
+          if (tiltRad !== 0) ctx.rotate(tiltRad);
+          ctx.scale(faceLeft ? -scaleX : scaleX, scaleY);
+          ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+          ctx.restore();
+
+          // Themed muzzle cast burst for ranged shooters (Spider silk pop, Slime acid splash, Imp ember flare, etc.)
+          if (muzzleAlpha > 0.05) {
+            const mx = px + ts / 2 + atkDx * ts * 0.46;
+            const my = py + ts * 0.54 + atkDy * ts * 0.42;
+            ctx.save();
+            ctx.globalAlpha = muzzleAlpha * 0.92;
+            ctx.translate(mx, my);
+            if (mon.sprite === 'spider') {
+              // Crisp white radial silk web puff!
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 1.6;
+              const r = ts * (0.14 + (1 - muzzleAlpha) * 0.14);
+              for (let s = 0; s < 6; s++) {
+                const a = (s * Math.PI) / 3;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+                ctx.stroke();
+              }
+              ctx.fillStyle = 'rgba(235, 242, 255, 0.78)';
+              ctx.beginPath();
+              ctx.arc(0, 0, r * 0.52, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              const burstColor =
+                mon.sprite === 'slime'
+                  ? '#7dff87'
+                  : mon.sprite === 'imp'
+                    ? '#ff7a2e'
+                    : mon.sprite === 'skeleton_archer'
+                      ? '#c47dff'
+                      : mon.sprite === 'boss_lich'
+                        ? '#6fe6ff'
+                        : mon.sprite === 'boss_warden'
+                          ? '#ff4d5a'
+                          : '#ffd480';
+              const r = ts * (0.12 + (1 - muzzleAlpha) * 0.15);
+              ctx.fillStyle = burstColor;
+              ctx.beginPath();
+              ctx.arc(0, 0, r, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath();
+              ctx.arc(0, 0, r * 0.45, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
         }
       });
 
@@ -960,10 +1246,25 @@ export class WorldRenderer {
           mon.isBoss ? '#ffd54f' : '#f0e6d8'
         );
 
+        // Pulsing red-gold "!" telegraph badge above charging/winding-up monsters!
+        if (isChargeWindup) {
+          const warnX = px + ts / 2;
+          const warnY = barY - 26 + Math.sin(now / 70) * 2;
+          ctx.save();
+          ctx.font = 'bold 16px "Cinzel", Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = '#1a0a06';
+          ctx.lineWidth = 4;
+          ctx.strokeText('! CHARGE !', warnX, warnY);
+          ctx.fillStyle = '#ff9d3b';
+          ctx.fillText('! CHARGE !', warnX, warnY);
+          ctx.restore();
+        }
+
         // Bobbing targeting chevron above the closest enemy the player is facing (Basic Attack button target)
         if (isFacingCandidate) {
           const chevX = px + ts / 2;
-          const chevY = barY - 28 + Math.sin(now / 170) * 2.2;
+          const chevY = barY - (isChargeWindup ? 44 : 28) + Math.sin(now / 170) * 2.2;
           const chevFill = isActivelyAttacking ? '#ff6842' : inClassRange ? '#ffe066' : '#f5e2a0';
           ctx.save();
           ctx.translate(chevX, chevY);
@@ -1808,6 +2109,12 @@ export class WorldRenderer {
     } else if (proj.style === 'fireball') {
       ctx.rotate(ang);
       const flick = Math.sin(now / 45 + px) * 1.4 * scale;
+      // Dancing ember sparks trailing behind the magma core
+      ctx.fillStyle = '#ffb347';
+      ctx.beginPath();
+      ctx.arc(-11 * scale, Math.sin(now / 55 + py) * 3.5 * scale, 1.8 * scale, 0, Math.PI * 2);
+      ctx.arc(-8.5 * scale, -Math.cos(now / 50 + px) * 3.2 * scale, 1.4 * scale, 0, Math.PI * 2);
+      ctx.fill();
       // Fiery outer flame trail
       ctx.fillStyle = '#26110a';
       ctx.beginPath();
@@ -1824,6 +2131,99 @@ export class WorldRenderer {
       ctx.fillStyle = '#fff3a6';
       ctx.beginPath();
       ctx.arc(2.5 * scale, 0, 3 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (proj.style === 'web') {
+      // Briar Spider's tangled Silk Web Ball with wispy trailing silk threads & crisscrossing spiderweb spokes!
+      ctx.save();
+      ctx.rotate(ang);
+      // Fluttering sticky silk strands trailing behind flight vector
+      ctx.strokeStyle = 'rgba(230, 238, 255, 0.78)';
+      ctx.lineWidth = 1.4 * scale;
+      ctx.lineCap = 'round';
+      for (const offsetY of [-3.4, 0, 3.4]) {
+        const wave = Math.sin(now / 75 + offsetY) * 2.2 * scale;
+        ctx.beginPath();
+        ctx.moveTo(-4 * scale, offsetY * scale);
+        ctx.quadraticCurveTo(-9.5 * scale, (offsetY + wave * 0.5) * scale, -14 * scale, (offsetY * 0.7 - wave * 0.4) * scale);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Spinning tangled web sphere
+      const r = 8.4 * scale;
+      ctx.rotate(now / 145);
+      // Dark crisp outline for instant contrast on grass & stone
+      ctx.fillStyle = '#1f1c2b';
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 1.6 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      // Soft translucent pale-lavender silk orb body
+      ctx.fillStyle = '#dce4f7';
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f5f8ff';
+      ctx.beginPath();
+      ctx.arc(-1.2 * scale, -1.2 * scale, r * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+      // Crisscrossing spiderweb spokes & concentric silk rings
+      ctx.strokeStyle = '#7582a3';
+      ctx.lineWidth = 1.15 * scale;
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.46, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2);
+      ctx.stroke();
+      // Bright silk core glint
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-2 * scale, -2 * scale, 2.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (proj.style === 'slime') {
+      // Emerald Slime's bubbling acid-green Slime Glob teardrop with wobbling droplets!
+      ctx.rotate(ang);
+      const wob = Math.sin(now / 65 + px) * 0.9 * scale;
+      // Trailing slime droplets
+      ctx.fillStyle = '#143819';
+      ctx.beginPath();
+      ctx.arc(-10.5 * scale, wob, 3.1 * scale, 0, Math.PI * 2);
+      ctx.arc(-14.5 * scale, -wob * 0.8, 2.1 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#58e867';
+      ctx.beginPath();
+      ctx.arc(-10.5 * scale, wob, 1.9 * scale, 0, Math.PI * 2);
+      ctx.arc(-14.5 * scale, -wob * 0.8, 1.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      // Teardrop glob body with crisp dark-green outline
+      ctx.fillStyle = '#113316';
+      ctx.beginPath();
+      ctx.moveTo(-9.5 * scale, 0);
+      ctx.quadraticCurveTo(-2 * scale, -8.2 * scale, 6.5 * scale, -4.6 * scale);
+      ctx.arc(4.2 * scale, 0, 5.8 * scale, -0.9, 0.9);
+      ctx.quadraticCurveTo(-2 * scale, 8.2 * scale, -9.5 * scale, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#2eb844';
+      ctx.beginPath();
+      ctx.ellipse(0.5 * scale, 0, 7.2 * scale, 5.2 * scale + wob * 0.35, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = proj.color;
+      ctx.beginPath();
+      ctx.ellipse(1.5 * scale, -0.5 * scale, 5.2 * scale, 3.7 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Glossy acid-bubble highlight
+      ctx.fillStyle = '#ebffed';
+      ctx.beginPath();
+      ctx.arc(3 * scale, -1.8 * scale, 1.9 * scale, 0, Math.PI * 2);
       ctx.fill();
     } else if (proj.style === 'wave') {
       ctx.rotate(ang);
@@ -1878,14 +2278,68 @@ export class WorldRenderer {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(-5 * scale, -1.2 * scale, 10 * scale, 2.4 * scale);
       ctx.fillRect(-1.2 * scale, -5 * scale, 2.4 * scale, 10 * scale);
-    } else if (proj.style === 'dagger' || proj.style === 'bone') {
-      ctx.rotate(ang + (proj.style === 'dagger' ? now / 60 : 0));
+    } else if (proj.style === 'dagger') {
+      // Goblin Raider's whirling steel Throwing Dagger with leather hilt, gold guard & spin glint!
+      ctx.rotate(ang + now / 48);
+      ctx.strokeStyle = 'rgba(255, 224, 166, 0.45)';
+      ctx.lineWidth = 1.6 * scale;
+      ctx.beginPath();
+      ctx.arc(0, 0, 9.2 * scale, 0.4, 2.1);
+      ctx.stroke();
+      // Dark outline silhouette
       ctx.fillStyle = '#1c1512';
-      ctx.fillRect(-8 * scale, -3 * scale, 16 * scale, 6 * scale);
-      ctx.fillStyle = proj.style === 'bone' ? '#f5efe0' : '#dce4ee';
-      ctx.fillRect(-7 * scale, -1.8 * scale, 14 * scale, 3.6 * scale);
+      ctx.beginPath();
+      ctx.moveTo(11 * scale, 0);
+      ctx.lineTo(1 * scale, -3.8 * scale);
+      ctx.lineTo(-9 * scale, -2.5 * scale);
+      ctx.lineTo(-9 * scale, 2.5 * scale);
+      ctx.lineTo(1 * scale, 3.8 * scale);
+      ctx.closePath();
+      ctx.fill();
+      // Gleaming tapered steel blade
+      ctx.fillStyle = '#cfd9e6';
+      ctx.beginPath();
+      ctx.moveTo(9.5 * scale, 0);
+      ctx.lineTo(-1 * scale, -2.5 * scale);
+      ctx.lineTo(-1 * scale, 2.5 * scale);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(9.2 * scale, 0);
+      ctx.lineTo(0, -1.8 * scale);
+      ctx.lineTo(0, 0);
+      ctx.closePath();
+      ctx.fill();
+      // Golden crossguard & leather-wrapped handle
+      ctx.fillStyle = '#e8b84b';
+      ctx.fillRect(-2.8 * scale, -3.6 * scale, 2.2 * scale, 7.2 * scale);
+      ctx.fillStyle = '#6e4124';
+      ctx.fillRect(-8 * scale, -1.5 * scale, 5.2 * scale, 3 * scale);
+    } else if (proj.style === 'bone') {
+      // Bone Archer's Cursed Bone Arrow: bleached ivory shaft, jagged bone broadhead & glowing violet fletching!
+      ctx.rotate(ang);
+      ctx.fillStyle = '#1a1224';
+      ctx.fillRect(-11.5 * scale, -2.4 * scale, 21 * scale, 4.8 * scale);
+      // Bleached bone shaft
+      ctx.fillStyle = '#efe7d6';
+      ctx.fillRect(-10 * scale, -1.3 * scale, 16.5 * scale, 2.6 * scale);
+      // Glowing necrotic violet fletching
       ctx.fillStyle = proj.color;
-      ctx.fillRect(-7 * scale, -2.2 * scale, 4 * scale, 4.4 * scale);
+      ctx.fillRect(-11.5 * scale, -3.8 * scale, 5.5 * scale, 2.2 * scale);
+      ctx.fillRect(-11.5 * scale, 1.6 * scale, 5.5 * scale, 2.2 * scale);
+      // Jagged ivory bone tip
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(11.5 * scale, 0);
+      ctx.lineTo(4.5 * scale, -4.2 * scale);
+      ctx.lineTo(6.2 * scale, 0);
+      ctx.lineTo(4.5 * scale, 4.2 * scale);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#1a1224';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
     } else if (proj.style === 'venom') {
       ctx.rotate(ang);
       ctx.fillStyle = '#200f29';
@@ -1901,8 +2355,8 @@ export class WorldRenderer {
       ctx.arc(2.5 * scale, -0.5 * scale, 1.8 * scale, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // Slime glob / RotMG crimson & molten boss orbs — super crisp dark-outlined high-contrast bullets!
-      const r = Math.max(5.5, proj.radius * ts * 0.42);
+      // Runic crimson / molten boss orbs — super crisp dark-outlined high-contrast bullets with rotating inner rune ring!
+      const r = Math.max(5.8, proj.radius * ts * 0.42);
       ctx.fillStyle = '#191112';
       ctx.beginPath();
       ctx.arc(0, 0, r + 1.8, 0, Math.PI * 2);
@@ -1911,9 +2365,18 @@ export class WorldRenderer {
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.save();
+      ctx.rotate(now / 110);
+      ctx.strokeStyle = 'rgba(255, 224, 130, 0.72)';
+      ctx.lineWidth = 1.3;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(-r * 0.25, -r * 0.25, r * 0.4, 0, Math.PI * 2);
+      ctx.arc(-r * 0.22, -r * 0.22, r * 0.36, 0, Math.PI * 2);
       ctx.fill();
     }
 

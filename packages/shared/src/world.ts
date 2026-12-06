@@ -69,6 +69,11 @@ interface ServerMonster extends MonsterState {
   lastMoveAt: number;
   lastAttackAt: number;
   lastTelegraphAt: number;
+  lastChargeAt: number;
+  chargeVx: number;
+  chargeVy: number;
+  chargeEndAt: number;
+  chargeHitIds: Set<string>;
   volleyCount: number;
   respawnAt: number | null;
 }
@@ -202,9 +207,19 @@ export class GameWorld {
       sprite: tpl.sprite,
       targetPlayerId: null,
       telegraph: null,
+      attackAnimUntil: 0,
+      attackDirX: 1,
+      attackDirY: 0,
+      attackStyle: undefined,
+      chargeState: null,
       lastMoveAt: 0,
       lastAttackAt: 0,
       lastTelegraphAt: 0,
+      lastChargeAt: 0,
+      chargeVx: 0,
+      chargeVy: 0,
+      chargeEndAt: 0,
+      chargeHitIds: new Set<string>(),
       volleyCount: 0,
       respawnAt: null
     };
@@ -1185,10 +1200,50 @@ export class GameWorld {
     }
   }
 
+  private resetMonsterCombatState(mon: ServerMonster): void {
+    mon.telegraph = null;
+    mon.attackAnimUntil = 0;
+    mon.attackStyle = undefined;
+    mon.chargeState = null;
+    mon.chargeStartX = undefined;
+    mon.chargeStartY = undefined;
+    mon.chargeEndX = undefined;
+    mon.chargeEndY = undefined;
+    mon.chargeStartedAt = undefined;
+    mon.chargeWindupUntil = undefined;
+    mon.chargeVx = 0;
+    mon.chargeVy = 0;
+    mon.chargeEndAt = 0;
+    mon.chargeHitIds.clear();
+  }
+
+  private computeChargeEnd(
+    map: ZoneMapData,
+    startX: number,
+    startY: number,
+    vx: number,
+    vy: number,
+    maxDistance: number
+  ): { x: number; y: number; dist: number } {
+    const step = 0.2;
+    let curX = startX;
+    let curY = startY;
+    let traveled = 0;
+    while (traveled + step <= maxDistance) {
+      const nextX = curX + vx * step;
+      const nextY = curY + vy * step;
+      if (!isBoxWalkable(map, nextX, nextY)) break;
+      curX = nextX;
+      curY = nextY;
+      traveled += step;
+    }
+    return { x: curX, y: curY, dist: traveled };
+  }
+
   private handleMonsterDeath(killer: ServerPlayer, zone: ZoneRuntime, mon: ServerMonster, nowMs: number): void {
     const tpl = MONSTER_TEMPLATES[mon.templateId];
     mon.targetPlayerId = null;
-    mon.telegraph = null;
+    this.resetMonsterCombatState(mon);
 
     if (tpl.respawnMs > 0 && !zone.pq) {
       mon.respawnAt = nowMs + tpl.respawnMs;
@@ -2543,6 +2598,11 @@ export class GameWorld {
             lastMoveAt: 0,
             lastAttackAt: 0,
             lastTelegraphAt: 0,
+            lastChargeAt: 0,
+            chargeVx: 0,
+            chargeVy: 0,
+            chargeEndAt: 0,
+            chargeHitIds: new Set<string>(),
             volleyCount: 0,
             respawnAt: null
           },
@@ -2709,7 +2769,7 @@ export class GameWorld {
           mon.y = mon.homeY;
           mon.respawnAt = null;
           mon.targetPlayerId = null;
-          mon.telegraph = null;
+          this.resetMonsterCombatState(mon);
           mon.volleyCount = 0;
         }
         continue;
@@ -2717,7 +2777,10 @@ export class GameWorld {
 
       if (mon.telegraph && nowMs >= mon.telegraph.triggersAt) {
         const tg = mon.telegraph;
+        const slamSpec = tpl.slam;
         mon.telegraph = null;
+        mon.attackAnimUntil = nowMs + 340;
+        mon.attackStyle = 'slam';
         this.emitEffect(zone.id, {
           kind: 'aoe',
           fromX: tg.x,
@@ -2725,19 +2788,23 @@ export class GameWorld {
           toX: tg.x,
           toY: tg.y,
           radius: tg.radius,
-          text: 'SLAM!',
-          color: '#ef5350',
+          text: slamSpec ? `${slamSpec.label.toUpperCase()}!` : 'SLAM!',
+          color: slamSpec?.color ?? '#ef5350',
           timestamp: nowMs
         });
+        const slamDamage = Math.round(tpl.attack * (slamSpec?.damageMult ?? 1.55));
         for (const sp of zonePlayers) {
           if (Math.hypot(sp.state.x - tg.x, sp.state.y - tg.y) <= tg.radius + 0.3) {
-            this.applyMonsterHitToPlayer(mon, Math.round(tpl.attack * 1.55), sp, zone, nowMs);
+            this.applyMonsterHitToPlayer(mon, slamDamage, sp, zone, nowMs);
           }
         }
       }
 
       if (zonePlayers.length === 0) {
         mon.targetPlayerId = null;
+        if (mon.chargeState || mon.telegraph) {
+          this.resetMonsterCombatState(mon);
+        }
         continue;
       }
 
@@ -2751,10 +2818,121 @@ export class GameWorld {
           );
           if (adjacentAttacker) {
             mon.lastAttackAt = nowMs;
+            const dx = adjacentAttacker.state.x - mon.x;
+            const dy = adjacentAttacker.state.y - mon.y;
+            const len = Math.max(0.001, Math.hypot(dx, dy));
+            mon.dir = this.directionToward(mon.x, mon.y, adjacentAttacker.state.x, adjacentAttacker.state.y);
+            mon.attackDirX = dx / len;
+            mon.attackDirY = dy / len;
+            mon.attackStyle = 'melee';
+            mon.attackAnimUntil = nowMs + 280;
+            this.emitEffect(zone.id, {
+              kind: 'slash',
+              fromX: mon.x,
+              fromY: mon.y,
+              toX: adjacentAttacker.state.x,
+              toY: adjacentAttacker.state.y,
+              angle: Math.atan2(dy, dx),
+              radius: 1.25,
+              color: tpl.meleeColor ?? '#d9c6a3',
+              timestamp: nowMs
+            });
             this.applyMonsterHitToPlayer(mon, tpl.attack, adjacentAttacker, zone, nowMs);
           }
         }
         continue;
+      }
+
+      // Active Charge Windup & High-Speed Charge Rush (e.g. Wild Boar!)
+      if (mon.chargeState === 'windup') {
+        const chargeSpec = tpl.charge;
+        if (!chargeSpec) {
+          mon.chargeState = null;
+        } else if (nowMs >= (mon.chargeWindupUntil ?? 0)) {
+          mon.chargeState = 'charging';
+          const laneDist = Math.hypot((mon.chargeEndX ?? mon.x) - mon.x, (mon.chargeEndY ?? mon.y) - mon.y);
+          const durationMs = Math.max(180, (laneDist / Math.max(1, chargeSpec.speed)) * 1000);
+          mon.chargeEndAt = nowMs + durationMs;
+          mon.attackAnimUntil = mon.chargeEndAt + 120;
+          mon.attackStyle = 'charge';
+          this.emitEffect(zone.id, {
+            kind: 'aoe',
+            fromX: mon.x,
+            fromY: mon.y,
+            toX: mon.x,
+            toY: mon.y,
+            radius: 0.65,
+            text: chargeSpec.label ?? 'CHARGE!',
+            color: '#ff9640',
+            timestamp: nowMs
+          });
+        }
+        continue;
+      }
+
+      if (mon.chargeState === 'charging') {
+        const chargeSpec = tpl.charge;
+        if (!chargeSpec) {
+          mon.chargeState = null;
+        } else {
+          const stepTotal = chargeSpec.speed * Math.max(0.01, projDtSec);
+          const subSteps = Math.max(1, Math.ceil(stepTotal / 0.2));
+          const subDist = stepTotal / subSteps;
+          let hitWall = false;
+          for (let i = 0; i < subSteps; i++) {
+            const nextX = mon.x + mon.chargeVx * subDist;
+            const nextY = mon.y + mon.chargeVy * subDist;
+            if (!isBoxWalkable(zone.map, nextX, nextY)) {
+              hitWall = true;
+              break;
+            }
+            mon.x = nextX;
+            mon.y = nextY;
+
+            // Check tusk-gore impact against players along the charge path
+            for (const sp of zonePlayers) {
+              if (mon.chargeHitIds.has(sp.state.id)) continue;
+              if (Math.hypot(sp.state.x - mon.x, sp.state.y - mon.y) <= 0.72) {
+                mon.chargeHitIds.add(sp.state.id);
+                this.emitEffect(zone.id, {
+                  kind: 'slash',
+                  fromX: mon.x,
+                  fromY: mon.y,
+                  toX: sp.state.x,
+                  toY: sp.state.y,
+                  angle: Math.atan2(mon.chargeVy, mon.chargeVx),
+                  radius: 1.35,
+                  color: tpl.meleeColor ?? '#ffb86b',
+                  timestamp: nowMs
+                });
+                this.applyMonsterHitToPlayer(
+                  mon,
+                  Math.round(tpl.attack * chargeSpec.damageMult),
+                  sp,
+                  zone,
+                  nowMs
+                );
+              }
+            }
+          }
+
+          const remDot =
+            ((mon.chargeEndX ?? mon.x) - mon.x) * mon.chargeVx +
+            ((mon.chargeEndY ?? mon.y) - mon.y) * mon.chargeVy;
+          if (hitWall || remDot <= 0.05 || nowMs >= mon.chargeEndAt) {
+            mon.chargeState = null;
+            mon.chargeStartX = undefined;
+            mon.chargeStartY = undefined;
+            mon.chargeEndX = undefined;
+            mon.chargeEndY = undefined;
+            mon.chargeStartedAt = undefined;
+            mon.chargeWindupUntil = undefined;
+            mon.chargeHitIds.clear();
+            mon.lastMoveAt = nowMs;
+            mon.lastAttackAt = nowMs - Math.floor(tpl.attackCooldownMs * 0.4);
+          }
+          continue;
+        }
       }
 
       let targetSp = mon.targetPlayerId ? zonePlayers.find((p) => p.state.id === mon.targetPlayerId) : undefined;
@@ -2775,12 +2953,17 @@ export class GameWorld {
       }
 
       if (!targetSp) {
-        if ((mon.x !== mon.homeX || mon.y !== mon.homeY) && nowMs - mon.lastMoveAt >= tpl.moveIntervalMs * 1.6) {
+        const homeDist = Math.hypot(mon.x - mon.homeX, mon.y - mon.homeY);
+        if (homeDist > 0.08 && nowMs - mon.lastMoveAt >= tpl.moveIntervalMs * 1.6) {
           const back = findPath(zone.map, mon.x, mon.y, mon.homeX, mon.homeY, 80);
           if (back.length > 0) {
             mon.dir = this.directionToward(mon.x, mon.y, back[0].x, back[0].y);
             mon.x = back[0].x;
             mon.y = back[0].y;
+            mon.lastMoveAt = nowMs;
+          } else if (homeDist <= 1.1) {
+            mon.x = mon.homeX;
+            mon.y = mon.homeY;
             mon.lastMoveAt = nowMs;
           }
         }
@@ -2789,22 +2972,70 @@ export class GameWorld {
 
       const dist = Math.hypot(mon.x - targetSp.state.x, mon.y - targetSp.state.y);
 
-      if (mon.isBoss && !mon.telegraph && nowMs - mon.lastTelegraphAt >= 6800 && dist <= 6.5) {
+      // Telegraphed Charge Attack initiation (e.g. Wild Boar!)
+      if (
+        tpl.charge &&
+        !mon.telegraph &&
+        dist >= tpl.charge.minRange &&
+        dist <= tpl.charge.maxRange &&
+        (mon.lastChargeAt === 0 || nowMs - mon.lastChargeAt >= tpl.charge.cooldownMs)
+      ) {
+        const dx = targetSp.state.x - mon.x;
+        const dy = targetSp.state.y - mon.y;
+        const len = Math.max(0.001, Math.hypot(dx, dy));
+        const vx = dx / len;
+        const vy = dy / len;
+        const lane = this.computeChargeEnd(zone.map, mon.x, mon.y, vx, vy, tpl.charge.distance);
+        if (lane.dist >= 1.1) {
+          mon.dir = this.directionToward(0, 0, vx, vy);
+          mon.attackDirX = vx;
+          mon.attackDirY = vy;
+          mon.attackStyle = 'charge';
+          mon.chargeState = 'windup';
+          mon.chargeStartX = mon.x;
+          mon.chargeStartY = mon.y;
+          mon.chargeEndX = lane.x;
+          mon.chargeEndY = lane.y;
+          mon.chargeVx = vx;
+          mon.chargeVy = vy;
+          mon.chargeStartedAt = nowMs;
+          mon.chargeWindupUntil = nowMs + tpl.charge.windupMs;
+          mon.lastChargeAt = nowMs;
+          mon.chargeHitIds.clear();
+          continue;
+        }
+      }
+
+      // Telegraphed Ground Slam initiation (Ashen Golem Seismic Slam & Boss Abyssal/Frost Slams!)
+      if (
+        tpl.slam &&
+        !mon.telegraph &&
+        dist <= tpl.slam.range &&
+        (mon.lastTelegraphAt === 0 || nowMs - mon.lastTelegraphAt >= tpl.slam.cooldownMs)
+      ) {
         mon.lastTelegraphAt = nowMs;
+        mon.dir = this.directionToward(mon.x, mon.y, targetSp.state.x, targetSp.state.y);
+        const anchorSelf = Boolean(tpl.slam.anchorOnSelf);
         mon.telegraph = {
-          x: targetSp.state.x,
-          y: targetSp.state.y,
-          radius: 2,
+          x: anchorSelf ? mon.x : targetSp.state.x,
+          y: anchorSelf ? mon.y : targetSp.state.y,
+          radius: tpl.slam.radius,
           startedAt: nowMs,
-          triggersAt: nowMs + 1650,
-          label: 'Abyssal Slam'
+          triggersAt: nowMs + tpl.slam.windupMs,
+          label: tpl.slam.label
         };
       }
 
+      // Self-anchored slammers (Ashen Golem) plant their feet while winding up a slam
+      if (mon.telegraph && tpl.slam?.anchorOnSelf) {
+        continue;
+      }
+
       const approachLimit = tpl.preferredRange ?? Math.min(tpl.attackRange, 2.2);
+      const minStepClearance = tpl.projectile ? 0.7 : 0.45;
       if (dist > approachLimit && nowMs - mon.lastMoveAt >= tpl.moveIntervalMs) {
         const path = findPath(zone.map, mon.x, mon.y, targetSp.state.x, targetSp.state.y, 120);
-        if (path.length > 0 && Math.hypot(path[0].x - targetSp.state.x, path[0].y - targetSp.state.y) > 0.7) {
+        if (path.length > 0 && Math.hypot(path[0].x - targetSp.state.x, path[0].y - targetSp.state.y) > minStepClearance) {
           mon.dir = this.directionToward(mon.x, mon.y, path[0].x, path[0].y);
           mon.x = path[0].x;
           mon.y = path[0].y;
@@ -2814,11 +3045,32 @@ export class GameWorld {
 
       if (dist <= tpl.attackRange && nowMs - mon.lastAttackAt >= tpl.attackCooldownMs) {
         mon.lastAttackAt = nowMs;
+        const dx = targetSp.state.x - mon.x;
+        const dy = targetSp.state.y - mon.y;
+        const len = Math.max(0.001, Math.hypot(dx, dy));
         mon.dir = this.directionToward(mon.x, mon.y, targetSp.state.x, targetSp.state.y);
+        mon.attackDirX = dx / len;
+        mon.attackDirY = dy / len;
         if (tpl.projectile) {
-          // Realm of the Mad God–style dodgeable enemy projectile volley!
+          // Themed dodgeable enemy projectile volley!
+          mon.attackStyle = 'ranged';
+          mon.attackAnimUntil = nowMs + 280;
           this.fireMonsterProjectileVolley(zone, mon, targetSp, nowMs);
         } else {
+          // Pure melee strike with lunge animation & directional slash arc!
+          mon.attackStyle = 'melee';
+          mon.attackAnimUntil = nowMs + 320;
+          this.emitEffect(zone.id, {
+            kind: 'slash',
+            fromX: mon.x,
+            fromY: mon.y,
+            toX: targetSp.state.x,
+            toY: targetSp.state.y,
+            angle: Math.atan2(dy, dx),
+            radius: Math.max(1.2, tpl.attackRange * 0.85),
+            color: tpl.meleeColor ?? '#f2e8d5',
+            timestamp: nowMs
+          });
           this.applyMonsterHitToPlayer(mon, tpl.attack, targetSp, zone, nowMs);
         }
       }
@@ -2959,7 +3211,18 @@ export class GameWorld {
         isTrainingDummy: mon.isTrainingDummy,
         sprite: mon.sprite,
         targetPlayerId: mon.targetPlayerId,
-        telegraph: mon.telegraph
+        telegraph: mon.telegraph,
+        attackAnimUntil: mon.attackAnimUntil,
+        attackDirX: mon.attackDirX,
+        attackDirY: mon.attackDirY,
+        attackStyle: mon.attackStyle,
+        chargeState: mon.chargeState,
+        chargeStartX: mon.chargeStartX,
+        chargeStartY: mon.chargeStartY,
+        chargeEndX: mon.chargeEndX,
+        chargeEndY: mon.chargeEndY,
+        chargeStartedAt: mon.chargeStartedAt,
+        chargeWindupUntil: mon.chargeWindupUntil
       });
     }
 
