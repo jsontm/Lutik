@@ -40,6 +40,13 @@ import { DynamicJoystick } from './joystick';
 import { GameNetwork } from './network';
 import { WorldRenderer } from './renderer';
 import { SpriteAtlas } from './sprites';
+import {
+  getAbilityVisual,
+  getClassBasicAttackIcon,
+  getPlayerActionBars,
+  getPotionQuantity,
+  SVG_ICONS
+} from './ui/abilityVisuals';
 import { getModalTitle, renderModalContent, type ModalId } from './ui/modals';
 
 const atlas = new SpriteAtlas();
@@ -149,6 +156,8 @@ const menuDock = document.getElementById('menu-dock')!;
 const btnHpPot = document.getElementById('btn-hp-pot') as HTMLButtonElement;
 const btnMpPot = document.getElementById('btn-mp-pot') as HTMLButtonElement;
 const btnLootNearby = document.getElementById('btn-loot-nearby') as HTMLButtonElement;
+const btnBarSwap = document.getElementById('btn-bar-swap') as HTMLButtonElement;
+const barSwapCount = document.getElementById('bar-swap-count')!;
 const btnAutoAttack = document.getElementById('btn-auto-attack') as HTMLButtonElement;
 const autoAttackIcon = document.getElementById('auto-attack-icon')!;
 const hpPotCount = document.getElementById('hp-pot-count')!;
@@ -174,11 +183,19 @@ const chatLog: ChatMessage[] = [];
 let openModal: ModalId | null = null;
 let isMenuDockOpen = false;
 let selectedForgeItemId: string | null = null;
+let selectedActionBarIdx = 0;
+let selectedActionSlotIdx = 0;
 let useSafeCharm = false;
 let lastUpgradeResult: UpgradeResult | null = null;
 let lastModalRenderSig = '';
 let lastSpellBarSig = '';
-const spellSlotRefs = new Map<string, { btn: HTMLButtonElement; cd: HTMLSpanElement }>();
+let lastRenderedBarIdx = -1;
+const spellSlotRefs: Array<{
+  entryId: string;
+  btn: HTMLButtonElement;
+  cd: HTMLSpanElement;
+  costBadge: HTMLSpanElement | null;
+}> = [];
 
 void initNativeChrome();
 buildClassPicker();
@@ -642,6 +659,9 @@ async function returnToCharacterSelect(): Promise<void> {
   currentMap = null;
   currentSnapshot = null;
   lastSpellBarSig = '';
+  lastRenderedBarIdx = -1;
+  selectedActionBarIdx = 0;
+  selectedActionSlotIdx = 0;
 
   gameScreen.hidden = true;
   authScreen.hidden = false;
@@ -1016,8 +1036,18 @@ window.addEventListener('keydown', (ev) => {
     return;
   }
   if (key === '1' || key === '2' || key === '3') {
-    const spId = selfPlayer.equippedSpells[Number(key) - 1];
-    if (spId) triggerSpell(spId);
+    if (openModal !== null) return;
+    const bars = getPlayerActionBars(selfPlayer);
+    const activeIdx = Math.max(0, Math.min(bars.length - 1, selfPlayer.activeActionBar ?? 0));
+    const entryId = bars[activeIdx]?.[Number(key) - 1] ?? '';
+    if (entryId) triggerActionEntry(entryId);
+    return;
+  }
+  if (key === 'tab') {
+    ev.preventDefault();
+    if (!ev.repeat && openModal === null) {
+      cycleActionBar();
+    }
     return;
   }
   if (key === 'q') {
@@ -1138,6 +1168,11 @@ onInstantTap(btnLootNearby, () => {
   network.send({ type: 'pickup_loot' });
 });
 
+onInstantTap(btnBarSwap, () => {
+  if (openModal !== null) return;
+  cycleActionBar();
+});
+
 btnAutoAttack.addEventListener('pointerdown', (ev) => {
   if (!selfPlayer || openModal !== null) return;
   if (ev.pointerType === 'mouse' && ev.button !== 0) return;
@@ -1210,9 +1245,14 @@ document.querySelectorAll<HTMLButtonElement>('.dock-btn[data-modal]').forEach((b
   onInstantTap(btn, () => {
     hapticTap(false);
     const m = btn.dataset.modal as ModalId;
+    setMenuDockOpen(false);
     if (openModal === m) {
       closeGameModal();
     } else {
+      if (m === 'spells' && selfPlayer) {
+        const bars = getPlayerActionBars(selfPlayer);
+        selectedActionBarIdx = Math.max(0, Math.min(bars.length - 1, selfPlayer.activeActionBar ?? 0));
+      }
       openGameModal(m);
     }
   });
@@ -1222,6 +1262,7 @@ const dockSwitchChar = document.getElementById('dock-switch-char');
 if (dockSwitchChar) {
   onInstantTap(dockSwitchChar, () => {
     hapticTap(false);
+    setMenuDockOpen(false);
     void returnToCharacterSelect();
   });
 }
@@ -1237,6 +1278,35 @@ modalBackdrop.addEventListener('pointerdown', (ev) => {
     closeGameModal();
   }
 });
+
+function cycleActionBar(): void {
+  if (!selfPlayer) return;
+  const bars = getPlayerActionBars(selfPlayer);
+  if (bars.length <= 1) return;
+  const cur = Math.max(0, Math.min(bars.length - 1, selfPlayer.activeActionBar ?? 0));
+  const next = (cur + 1) % bars.length;
+  hapticTap(false);
+  selfPlayer.activeActionBar = next;
+  updateHud();
+  network.send({ type: 'set_active_action_bar', index: next });
+}
+
+function triggerActionEntry(entryId: string): void {
+  if (!entryId) return;
+  if (entryId === 'item:health_potion') {
+    hapticTap(false);
+    network.send({ type: 'use_item', itemId: 'health_potion' });
+    return;
+  }
+  if (entryId === 'item:mana_potion') {
+    hapticTap(false);
+    network.send({ type: 'use_item', itemId: 'mana_potion' });
+    return;
+  }
+  if (SPELLS[entryId]) {
+    triggerSpell(entryId);
+  }
+}
 
 function triggerSpell(spellId: string): void {
   const spell = SPELLS[spellId];
@@ -1283,6 +1353,10 @@ function refreshOpenModalIfChanged(): void {
     eq: selfPlayer.equipment,
     inv: selfPlayer.inventory,
     sp: selfPlayer.equippedSpells,
+    bars: selfPlayer.actionBars,
+    actBar: selfPlayer.activeActionBar,
+    selBar: selectedActionBarIdx,
+    selSlot: selectedActionSlotIdx,
     pty: selfPlayer.partyId,
     parties: currentParties,
     forgeSel: selectedForgeItemId,
@@ -1303,6 +1377,8 @@ function renderOpenModal(force: boolean): void {
     parties: currentParties,
     chatLog,
     selectedForgeItemId,
+    selectedActionBarIdx,
+    selectedActionSlotIdx,
     useSafeCharm,
     lastUpgradeResult,
     send: (msg) => network.send(msg),
@@ -1314,6 +1390,11 @@ function renderOpenModal(force: boolean): void {
       } else {
         renderOpenModal(true);
       }
+    },
+    onSelectActionSlot: (barIdx, slotIdx) => {
+      selectedActionBarIdx = barIdx;
+      selectedActionSlotIdx = slotIdx;
+      renderOpenModal(true);
     },
     onToggleSafeCharm: (checked) => {
       useSafeCharm = checked;
@@ -1360,10 +1441,12 @@ function updateHud(): void {
         ? `${network.latencyMs}ms`
         : 'Online';
 
-  const hpQty = selfPlayer.inventory.find((i) => i.templateId === 'health_potion')?.quantity ?? 0;
-  const mpQty = selfPlayer.inventory.find((i) => i.templateId === 'mana_potion')?.quantity ?? 0;
+  const hpQty = getPotionQuantity(selfPlayer, 'health_potion');
+  const mpQty = getPotionQuantity(selfPlayer, 'mana_potion');
   hpPotCount.textContent = String(hpQty);
   mpPotCount.textContent = String(mpQty);
+  btnHpPot.classList.toggle('empty-flask', hpQty <= 0);
+  btnMpPot.classList.toggle('empty-flask', mpQty <= 0);
 
   const hasNearbyLoot = Boolean(
     currentSnapshot?.loot.some((l) => chebyshevDistance(selfPlayer!.x, selfPlayer!.y, l.x, l.y) <= 2)
@@ -1372,13 +1455,7 @@ function updateHud(): void {
 
   if (autoAttackIcon.dataset.classId !== selfPlayer.classId) {
     autoAttackIcon.dataset.classId = selfPlayer.classId;
-    if (selfPlayer.classId === 'knight') {
-      autoAttackIcon.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/></svg>`;
-    } else if (selfPlayer.classId === 'wizard') {
-      autoAttackIcon.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12.5 2.2c.6 2.8-.6 4.7-2 6.3-1.4 1.6-2.4 3.1-2.4 5.1 0 2.5 1.8 4.4 4.1 4.4 2.5 0 4.5-2 4.5-4.7 0-2-.9-3.9-2.2-5.4.1 1.6-.6 2.8-1.8 3.4.9-2.4.6-5.9-.2-9.1z"/><circle cx="12.2" cy="14.2" r="2.2" fill="#fff3c4"/></svg>`;
-    } else {
-      autoAttackIcon.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5"/><path d="M13 5h6v6"/><path d="M4.5 9.5A9 9 0 0 1 14.5 19.5"/><path d="M5 19l2-6 4 4-6 2z" fill="currentColor"/></svg>`;
-    }
+    autoAttackIcon.innerHTML = getClassBasicAttackIcon(selfPlayer.classId);
   }
   btnAutoAttack.classList.toggle('is-attacking', Boolean(selfPlayer.targetId && selfPlayer.isAttacking));
   btnAutoAttack.classList.toggle('has-target', Boolean(renderer.getFacingCandidate()));
@@ -1437,58 +1514,104 @@ function updateHud(): void {
     partySidebar.hidden = true;
   }
 
-  const SPELL_SHORT_LABELS: Record<string, string> = {
-    knight_shield_block: 'Block',
-    knight_aegis_strike: 'Aegis',
-    knight_sanctuary_mend: 'Mend',
-    knight_radiant_cleave: 'Cleave',
-    knight_mystic_taunt: 'Taunt',
-    wizard_arcane_bolt: 'Bolt',
-    wizard_blink: 'Blink',
-    wizard_frost_nova: 'Frost',
-    wizard_mana_barrier: 'Shield',
-    wizard_starfall: 'Meteor',
-    ranger_piercing_shot: 'Pierce',
-    ranger_dodge_roll: 'Roll',
-    ranger_volley: 'Volley',
-    ranger_natures_mend: 'Mend',
-    ranger_hawk_eye: 'Focus'
-  };
+  const bars = getPlayerActionBars(selfPlayer);
+  const activeBarIdx = Math.max(0, Math.min(bars.length - 1, selfPlayer.activeActionBar ?? 0));
+  const activeBar = bars[activeBarIdx] ?? ['', '', ''];
+
+  btnBarSwap.hidden = bars.length <= 1;
+  barSwapCount.textContent = `${activeBarIdx + 1}/${bars.length}`;
 
   const now = currentSnapshot?.serverTime ?? Date.now();
-  const spellSig = selfPlayer.equippedSpells.join(',');
+  const spellSig = `${activeBarIdx}|${activeBar.join(',')}`;
   if (spellSig !== lastSpellBarSig) {
+    const didBarChange = lastRenderedBarIdx !== -1 && lastRenderedBarIdx !== activeBarIdx;
     lastSpellBarSig = spellSig;
-    spellSlotRefs.clear();
+    lastRenderedBarIdx = activeBarIdx;
+    spellSlotRefs.length = 0;
     spellSlotsContainer.innerHTML = '';
-    selfPlayer.equippedSpells.forEach((spId, idx) => {
-      const sp = SPELLS[spId];
-      if (!sp) return;
-      const shortName = SPELL_SHORT_LABELS[sp.id] ?? sp.name.split(' ')[0];
+
+    for (let idx = 0; idx < 3; idx++) {
+      const entryId = activeBar[idx] ?? '';
+      const vis = getAbilityVisual(entryId);
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'action-slot slot-spell';
-      btn.style.borderColor = `${sp.color}aa`;
-      btn.title = `${sp.name} (${sp.mpCost} MP)`;
-      btn.innerHTML = `
-        <span class="slot-key">${idx + 1}</span>
-        <span class="slot-name">${shortName}</span>
-        <span class="slot-cost">${sp.mpCost}mp</span>
-      `;
+      btn.className = `radial-ability-btn radial-slot-${idx}${didBarChange ? ' bar-swap-pop' : ''}`;
+      btn.dataset.slotIndex = String(idx);
+
+      let costBadge: HTMLSpanElement | null = null;
       const cd = document.createElement('span');
       cd.className = 'slot-cd-overlay';
       cd.hidden = true;
-      btn.appendChild(cd);
-      onInstantTap(btn, () => triggerSpell(sp.id));
+
+      if (vis) {
+        btn.style.background = `radial-gradient(circle at 30% 25%, ${vis.bg2} 0%, ${vis.bg} 82%)`;
+        btn.style.borderColor = vis.rim;
+        btn.style.color = vis.fg;
+        btn.style.boxShadow = `0 6px 16px rgba(0, 0, 0, 0.58), 0 0 12px ${vis.rim}44, inset 0 2px 3px rgba(255, 255, 255, 0.28)`;
+
+        const sp = SPELLS[entryId];
+        if (vis.isPotion && vis.itemId) {
+          const qty = getPotionQuantity(selfPlayer, vis.itemId);
+          btn.title = `${vis.name} (×${qty})`;
+          btn.innerHTML = `
+            <span class="radial-key-hint">${idx + 1}</span>
+            <span class="radial-ability-icon">${vis.iconSvg}</span>
+            <span class="radial-ability-name">${vis.short}</span>
+          `;
+          costBadge = document.createElement('span');
+          costBadge.className = 'radial-cost-badge potion-qty';
+          costBadge.textContent = `×${qty}`;
+          btn.appendChild(costBadge);
+        } else if (sp) {
+          btn.title = `${sp.name} (${sp.mpCost} MP)`;
+          btn.innerHTML = `
+            <span class="radial-key-hint">${idx + 1}</span>
+            <span class="radial-ability-icon">${vis.iconSvg}</span>
+            <span class="radial-ability-name">${vis.short}</span>
+          `;
+          costBadge = document.createElement('span');
+          costBadge.className = 'radial-cost-badge';
+          costBadge.textContent = `${sp.mpCost}mp`;
+          btn.appendChild(costBadge);
+        }
+
+        btn.appendChild(cd);
+        onInstantTap(btn, () => triggerActionEntry(entryId));
+      } else {
+        btn.classList.add('radial-empty');
+        btn.title = `Action Bar ${activeBarIdx + 1} · Slot ${idx + 1} (Tap to Bind)`;
+        btn.innerHTML = `
+          <span class="radial-key-hint">${idx + 1}</span>
+          <span class="radial-ability-icon">${SVG_ICONS.plus}</span>
+          <span class="radial-ability-name">Bind</span>
+        `;
+        btn.appendChild(cd);
+        const capturedBar = activeBarIdx;
+        const capturedSlot = idx;
+        onInstantTap(btn, () => {
+          hapticTap(false);
+          selectedActionBarIdx = capturedBar;
+          selectedActionSlotIdx = capturedSlot;
+          openGameModal('spells');
+        });
+      }
+
       spellSlotsContainer.appendChild(btn);
-      spellSlotRefs.set(sp.id, { btn, cd });
-    });
+      spellSlotRefs.push({ entryId, btn, cd, costBadge });
+    }
   }
 
-  for (const spId of selfPlayer.equippedSpells) {
-    const ref = spellSlotRefs.get(spId);
-    if (!ref) continue;
-    const readyAt = selfPlayer.spellCooldowns[spId] ?? 0;
+  for (const ref of spellSlotRefs) {
+    if (!ref.entryId) continue;
+    if (ref.entryId === 'item:health_potion' || ref.entryId === 'item:mana_potion') {
+      const itemId = ref.entryId === 'item:health_potion' ? 'health_potion' : 'mana_potion';
+      const qty = getPotionQuantity(selfPlayer, itemId);
+      if (ref.costBadge) ref.costBadge.textContent = `×${qty}`;
+      ref.btn.classList.toggle('on-cooldown', qty <= 0);
+      ref.cd.hidden = true;
+      continue;
+    }
+    const readyAt = selfPlayer.spellCooldowns[ref.entryId] ?? 0;
     const remMs = Math.max(0, readyAt - now);
     ref.btn.classList.toggle('on-cooldown', remMs > 0);
     if (remMs > 0) {
