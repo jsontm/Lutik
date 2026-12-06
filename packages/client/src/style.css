@@ -830,7 +830,7 @@ button {
   -webkit-user-select: none;
 }
 
-/* Crimson Red Brawl Stars Basic Attack Orb */
+/* Crimson Red Brawl Stars Basic Attack Orb & Analog Aim Stick */
 
 .auto-attack-btn {
   position: absolute;
@@ -846,23 +846,23 @@ button {
     0 0 0 3px rgba(127, 29, 29, 0.52),
     inset 0 2px 3px rgba(255, 228, 230, 0.45);
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 4px;
+  padding: 0;
+  overflow: visible;
   cursor: pointer;
   color: #fff5f5;
-  transition: transform 0.08s ease, border-color 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+  touch-action: none;
+  transition: transform 0.08s ease, border-color 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease, background 0.14s ease;
 }
 
-.auto-attack-btn:active,
-.auto-attack-btn.is-pressed {
+.auto-attack-btn:active:not(.is-aiming),
+.auto-attack-btn.is-pressed:not(.is-aiming) {
   transform: scale(0.92);
   filter: brightness(1.1);
 }
 
-.auto-attack-btn.has-target {
+.auto-attack-btn.has-target:not(.is-aiming) {
   border-color: #fde68a;
   background: radial-gradient(circle at 32% 26%, #ff7866 0%, #e11d2e 54%, #88131d 100%);
   box-shadow:
@@ -872,8 +872,8 @@ button {
     inset 0 2px 4px rgba(255, 245, 210, 0.55);
 }
 
-.auto-attack-btn.is-attacking,
-.auto-attack-btn.is-pressed.has-target {
+.auto-attack-btn.is-attacking:not(.is-aiming),
+.auto-attack-btn.is-pressed.has-target:not(.is-aiming) {
   border-color: #fef08a;
   background: radial-gradient(circle at 32% 26%, #ff8a5b 0%, #ef233c 52%, #8a111a 100%);
   box-shadow:
@@ -881,6 +881,80 @@ button {
     0 0 22px rgba(255, 110, 74, 0.68),
     0 0 0 3px rgba(254, 240, 138, 0.45),
     inset 0 2px 5px rgba(255, 245, 220, 0.65);
+}
+
+.auto-attack-btn.is-aiming {
+  border-color: rgba(253, 211, 77, 0.68);
+  background: radial-gradient(circle, rgba(127, 29, 29, 0.34) 0%, rgba(28, 12, 12, 0.74) 82%);
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.55),
+    inset 0 0 16px rgba(255, 107, 107, 0.25);
+  transform: none;
+  z-index: 4;
+}
+
+.attack-stick-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 114px;
+  height: 114px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0.76);
+  border: 2px dashed rgba(253, 211, 77, 0.76);
+  background: radial-gradient(circle, rgba(239, 68, 68, 0.14) 0%, rgba(127, 29, 29, 0.26) 72%, rgba(20, 10, 10, 0.38) 100%);
+  box-shadow:
+    0 0 20px rgba(239, 68, 68, 0.3),
+    inset 0 0 14px rgba(253, 211, 77, 0.14);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auto-attack-btn.is-aiming .attack-stick-ring {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.attack-stick-knob {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px;
+  pointer-events: none;
+  will-change: transform;
+  transition: width 0.1s ease, height 0.1s ease, background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.auto-attack-btn.is-aiming .attack-stick-knob {
+  width: 54px;
+  height: 54px;
+  border: 2.5px solid #fef08a;
+  background: radial-gradient(circle at 32% 26%, #ff8a5b 0%, #ef233c 55%, #88131d 100%);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.72),
+    0 0 16px rgba(255, 110, 74, 0.7),
+    inset 0 2px 4px rgba(255, 245, 220, 0.6);
+}
+
+.auto-attack-btn.is-aiming .auto-attack-key {
+  opacity: 0;
+}
+
+.auto-attack-btn.is-aiming .auto-attack-icon {
+  margin-top: 0;
+  width: 22px;
+  height: 22px;
+}
+
+.auto-attack-btn.is-aiming .auto-attack-label {
+  font-size: 0.54rem;
 }
 
 .auto-attack-btn.no-target-pulse {
@@ -909,6 +983,7 @@ button {
   letter-spacing: 0.04em;
   color: rgba(255, 240, 240, 0.72);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+  transition: opacity 0.1s ease;
 }
 
 .auto-attack-icon {
@@ -2174,6 +2249,16 @@ button {
     height: 70px;
   }
 
+  .attack-stick-ring {
+    width: 96px;
+    height: 96px;
+  }
+
+  .auto-attack-btn.is-aiming .attack-stick-knob {
+    width: 48px;
+    height: 48px;
+  }
+
   .auto-attack-key,
   .radial-key-hint,
   .flask-key,
@@ -2312,6 +2397,16 @@ button {
     bottom: 12px;
     width: 62px;
     height: 62px;
+  }
+
+  .attack-stick-ring {
+    width: 86px;
+    height: 86px;
+  }
+
+  .auto-attack-btn.is-aiming .attack-stick-knob {
+    width: 44px;
+    height: 44px;
   }
 
   .auto-attack-key,

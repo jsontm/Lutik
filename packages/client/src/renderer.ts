@@ -91,6 +91,9 @@ export class WorldRenderer {
   private localStickVy = 0;
   private localAimX = 1;
   private localAimY = 0;
+  private attackAimActive = false;
+  private attackAimX = 1;
+  private attackAimY = 0;
   private localFacing: 'left' | 'right' | null = null;
   private facingCandidateId: string | null = null;
 
@@ -118,8 +121,12 @@ export class WorldRenderer {
     }
     this.lastSelfAttackAt = self.lastAttackAt;
 
-    // Keep local aim in sync when not actively holding stick
-    if (Math.hypot(this.localStickVx, this.localStickVy) < 0.05 && Math.hypot(self.aimX, self.aimY) >= 0.05) {
+    // Keep local aim in sync when not actively holding movement or attack aim stick
+    if (
+      !this.attackAimActive &&
+      Math.hypot(this.localStickVx, this.localStickVy) < 0.05 &&
+      Math.hypot(self.aimX, self.aimY) >= 0.05
+    ) {
       this.localAimX = self.aimX;
       this.localAimY = self.aimY;
       if (Math.abs(self.aimX) >= 0.15) {
@@ -136,7 +143,7 @@ export class WorldRenderer {
     this.localStickVx = vx;
     this.localStickVy = vy;
     const mag = Math.hypot(vx, vy);
-    if (mag >= 0.08) {
+    if (mag >= 0.08 && !this.attackAimActive) {
       this.localAimX = vx / mag;
       this.localAimY = vy / mag;
       if (Math.abs(vx) >= 0.08) {
@@ -145,8 +152,38 @@ export class WorldRenderer {
     }
   }
 
+  setAttackAim(aimX: number, aimY: number): void {
+    const mag = Math.hypot(aimX, aimY);
+    if (mag < 0.05) return;
+    this.attackAimActive = true;
+    this.attackAimX = aimX / mag;
+    this.attackAimY = aimY / mag;
+    this.localAimX = this.attackAimX;
+    this.localAimY = this.attackAimY;
+    if (Math.abs(this.attackAimX) >= 0.12) {
+      this.localFacing = this.attackAimX < 0 ? 'left' : 'right';
+    }
+  }
+
+  clearAttackAim(): void {
+    if (!this.attackAimActive) return;
+    this.attackAimActive = false;
+    const mag = Math.hypot(this.localStickVx, this.localStickVy);
+    if (mag >= 0.08) {
+      this.localAimX = this.localStickVx / mag;
+      this.localAimY = this.localStickVy / mag;
+      if (Math.abs(this.localStickVx) >= 0.08) {
+        this.localFacing = this.localStickVx < 0 ? 'left' : 'right';
+      }
+    }
+  }
+
+  isAttackAimActive(): boolean {
+    return this.attackAimActive;
+  }
+
   facePoint(worldX: number, worldY: number): void {
-    if (!this.self) return;
+    if (!this.self || this.attackAimActive) return;
     const pos = this.smoothPos.get(this.self.id) ?? { x: this.self.x, y: this.self.y };
     const dx = worldX - pos.x;
     const dy = worldY - pos.y;
@@ -160,6 +197,9 @@ export class WorldRenderer {
   }
 
   getAimVector(): { aimX: number; aimY: number } {
+    if (this.attackAimActive) {
+      return { aimX: this.attackAimX, aimY: this.attackAimY };
+    }
     const mag = Math.hypot(this.localAimX, this.localAimY);
     if (mag >= 0.05) {
       return { aimX: this.localAimX / mag, aimY: this.localAimY / mag };
@@ -218,6 +258,7 @@ export class WorldRenderer {
     this.trails.length = 0;
     this.localStickVx = 0;
     this.localStickVy = 0;
+    this.attackAimActive = false;
     audio.setFloatingActive(false);
   }
 
@@ -999,30 +1040,103 @@ export class WorldRenderer {
         ? py - 8 - Math.sin(now / 280 + vp.x) * 2.6 - (isMoving ? 1.8 : 0)
         : py;
 
-      // During an auto-attack swing/shot, orient sprite horizontally toward the target even while circle-strafing!
+      // During an auto-attack swing/shot or active right-stick aim, orient sprite horizontally toward aim even while kiting!
+      const isManualAiming = isSelf && this.attackAimActive;
       let facingLeft = isSelf && this.localFacing ? this.localFacing === 'left' : p.dir === 'left';
-      if (isAttackAnim && Math.abs(p.attackDirX) >= 0.12) {
+      if (isManualAiming && Math.abs(this.attackAimX) >= 0.12) {
+        facingLeft = this.attackAimX < 0;
+      } else if (isAttackAnim && Math.abs(p.attackDirX) >= 0.12) {
         facingLeft = p.attackDirX < 0;
       }
 
-      const aimX = isSelf ? this.localAimX : p.aimX;
-      const aimY = isSelf ? this.localAimY : p.aimY;
+      const aimX = isSelf ? (this.attackAimActive ? this.attackAimX : this.localAimX) : p.aimX;
+      const aimY = isSelf ? (this.attackAimActive ? this.attackAimY : this.localAimY) : p.aimY;
 
       yItems.push({
         sortY: (vp.y + 0.99) * ts,
         draw: () => {
-          // Subtle auto-attack range circle around self when targeting an enemy (shows Knight vs Wizard vs Ranger range!)
-          if (isSelf && this.self?.targetId) {
+          // Subtle auto-attack range circle around self when targeting an enemy or actively aiming with right stick
+          if (isSelf && (this.self?.targetId || isManualAiming)) {
             const clsRange = CLASS_DEFS[p.classId].attackRange * ts;
             ctx.save();
-            ctx.strokeStyle = p.isAttacking
-              ? 'rgba(130, 232, 152, 0.34)'
-              : 'rgba(235, 190, 102, 0.28)';
+            ctx.strokeStyle = isManualAiming
+              ? 'rgba(255, 118, 92, 0.34)'
+              : p.isAttacking
+                ? 'rgba(130, 232, 152, 0.34)'
+                : 'rgba(235, 190, 102, 0.28)';
             ctx.lineWidth = 1.5;
             ctx.setLineDash([6, 6]);
             ctx.beginPath();
             ctx.arc(px + ts / 2, py + ts / 2, clsRange, 0, Math.PI * 2);
             ctx.stroke();
+            ctx.restore();
+          }
+
+          // Brawl Stars-style decoupled 360-degree analog aim indicator (melee cone for Knight, aim beam for Wizard/Ranger)
+          if (isManualAiming && Math.hypot(aimX, aimY) >= 0.05) {
+            const originX = px + ts / 2;
+            const originY = py + ts * 0.56;
+            const ang = Math.atan2(aimY, aimX);
+            const clsRange = CLASS_DEFS[p.classId].attackRange * ts;
+
+            ctx.save();
+            ctx.translate(originX, originY);
+            ctx.rotate(ang);
+
+            if (p.classId === 'knight') {
+              // Knight melee cleave sector arc (~±45 deg)
+              const halfCone = 0.78;
+              const grad = ctx.createRadialGradient(0, 0, ts * 0.25, 0, 0, clsRange);
+              grad.addColorStop(0, 'rgba(255, 110, 82, 0.32)');
+              grad.addColorStop(0.75, 'rgba(253, 211, 77, 0.22)');
+              grad.addColorStop(1, 'rgba(253, 211, 77, 0.06)');
+              ctx.fillStyle = grad;
+              ctx.beginPath();
+              ctx.moveTo(0, 0);
+              ctx.arc(0, 0, clsRange, -halfCone, halfCone);
+              ctx.closePath();
+              ctx.fill();
+
+              ctx.strokeStyle = 'rgba(254, 240, 138, 0.82)';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(0, 0, clsRange, -halfCone, halfCone);
+              ctx.stroke();
+            } else {
+              // Wizard / Ranger directional aim corridor + range reticle
+              const halfNear = ts * 0.16;
+              const halfFar = ts * 0.28;
+              const grad = ctx.createLinearGradient(ts * 0.3, 0, clsRange, 0);
+              grad.addColorStop(0, 'rgba(255, 115, 86, 0.36)');
+              grad.addColorStop(0.72, 'rgba(253, 211, 77, 0.22)');
+              grad.addColorStop(1, 'rgba(253, 211, 77, 0.05)');
+              ctx.fillStyle = grad;
+              ctx.beginPath();
+              ctx.moveTo(ts * 0.3, -halfNear);
+              ctx.lineTo(clsRange, -halfFar);
+              ctx.lineTo(clsRange, halfFar);
+              ctx.lineTo(ts * 0.3, halfNear);
+              ctx.closePath();
+              ctx.fill();
+
+              ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
+              ctx.lineWidth = 1.8;
+              ctx.setLineDash([7, 5]);
+              ctx.beginPath();
+              ctx.moveTo(ts * 0.36, 0);
+              ctx.lineTo(clsRange, 0);
+              ctx.stroke();
+              ctx.setLineDash([]);
+
+              // Crisp glowing range crosshair ring at aim tip
+              ctx.strokeStyle = 'rgba(254, 240, 138, 0.92)';
+              ctx.fillStyle = 'rgba(255, 92, 74, 0.26)';
+              ctx.lineWidth = 1.8;
+              ctx.beginPath();
+              ctx.arc(clsRange, 0, ts * 0.2, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            }
             ctx.restore();
           }
 
@@ -1048,14 +1162,14 @@ export class WorldRenderer {
             ctx.save();
             ctx.translate(cx, cy);
             ctx.rotate(ang);
-            ctx.fillStyle = 'rgba(247, 218, 128, 0.85)';
-            ctx.strokeStyle = 'rgba(24, 18, 12, 0.85)';
+            ctx.fillStyle = isManualAiming ? '#ff7866' : 'rgba(247, 218, 128, 0.85)';
+            ctx.strokeStyle = isManualAiming ? '#fef08a' : 'rgba(24, 18, 12, 0.85)';
             ctx.lineWidth = 1.4;
             ctx.beginPath();
-            ctx.moveTo(6, 0);
-            ctx.lineTo(-4, -4.5);
+            ctx.moveTo(isManualAiming ? 8 : 6, 0);
+            ctx.lineTo(-4, isManualAiming ? -5.5 : -4.5);
             ctx.lineTo(-2, 0);
-            ctx.lineTo(-4, 4.5);
+            ctx.lineTo(-4, isManualAiming ? 5.5 : 4.5);
             ctx.closePath();
             ctx.fill();
             ctx.stroke();

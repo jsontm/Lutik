@@ -159,6 +159,7 @@ const btnLootNearby = document.getElementById('btn-loot-nearby') as HTMLButtonEl
 const btnBarSwap = document.getElementById('btn-bar-swap') as HTMLButtonElement;
 const barSwapCount = document.getElementById('bar-swap-count')!;
 const btnAutoAttack = document.getElementById('btn-auto-attack') as HTMLButtonElement;
+const attackStickKnob = document.getElementById('attack-stick-knob')!;
 const autoAttackIcon = document.getElementById('auto-attack-icon')!;
 const hpPotCount = document.getElementById('hp-pot-count')!;
 const mpPotCount = document.getElementById('mp-pot-count')!;
@@ -893,8 +894,14 @@ network.subscribe((msg: ServerMessage) => {
   }
 });
 
-// Tap-once vs Hold-to-Keep-Attacking state across Basic Attack button, Spacebar, and Canvas enemy press-hold
+// Tap-once vs Hold-to-Keep-Attacking & Right-Stick Analog Attack Aim state
 let attackBtnPointerId: number | null = null;
+let attackStickOriginX = 0;
+let attackStickOriginY = 0;
+let attackAimActive = false;
+let lastAttackAimNetAt = 0;
+let lastSentAttackAimX = 0;
+let lastSentAttackAimY = 0;
 let spaceAttackHeld = false;
 let canvasMonsterHeld = false;
 let lastAutoHoldTargetId: string | null = null;
@@ -907,13 +914,21 @@ function isAnyAttackInputHeld(): boolean {
   return attackBtnPointerId !== null || spaceAttackHeld || canvasMonsterHeld;
 }
 
+function resetAttackStickVisual(): void {
+  attackAimActive = false;
+  btnAutoAttack.classList.remove('is-aiming');
+  attackStickKnob.style.transform = '';
+  renderer.clearAttackAim();
+}
+
 function releaseAllAttackInputs(notifyServer = true): void {
-  const wasHeld = isAnyAttackInputHeld();
+  const wasHeld = isAnyAttackInputHeld() || attackAimActive;
   attackBtnPointerId = null;
   spaceAttackHeld = false;
   canvasMonsterHeld = false;
   lastAutoHoldTargetId = null;
   btnAutoAttack.classList.remove('is-pressed');
+  resetAttackStickVisual();
   if (notifyServer && wasHeld) {
     network.send({ type: 'attack_release' });
   }
@@ -1173,12 +1188,23 @@ onInstantTap(btnBarSwap, () => {
   cycleActionBar();
 });
 
+const ATTACK_STICK_DEADZONE_PX = 11;
+const ATTACK_AIM_NET_THROTTLE_MS = 32;
+
+function getAttackStickMaxRadius(): number {
+  return window.innerWidth >= 768 ? 38 : 32;
+}
+
 btnAutoAttack.addEventListener('pointerdown', (ev) => {
   if (!selfPlayer || openModal !== null) return;
   if (ev.pointerType === 'mouse' && ev.button !== 0) return;
   ev.preventDefault();
   ev.stopPropagation();
   attackBtnPointerId = ev.pointerId;
+  attackStickOriginX = ev.clientX;
+  attackStickOriginY = ev.clientY;
+  attackAimActive = false;
+  lastAttackAimNetAt = 0;
   btnAutoAttack.classList.add('is-pressed');
   try {
     btnAutoAttack.setPointerCapture(ev.pointerId);
@@ -1188,10 +1214,51 @@ btnAutoAttack.addEventListener('pointerdown', (ev) => {
   startButtonAttack();
 });
 
+const handleAttackBtnMove = (ev: PointerEvent) => {
+  if (attackBtnPointerId === null || ev.pointerId !== attackBtnPointerId) return;
+  if (!selfPlayer || openModal !== null) return;
+
+  const dx = ev.clientX - attackStickOriginX;
+  const dy = ev.clientY - attackStickOriginY;
+  const dist = Math.hypot(dx, dy);
+
+  if (!attackAimActive) {
+    if (dist < ATTACK_STICK_DEADZONE_PX) return;
+    attackAimActive = true;
+    lastAutoHoldTargetId = null;
+    btnAutoAttack.classList.remove('no-target-pulse');
+    btnAutoAttack.classList.add('is-aiming');
+    hapticTap(false);
+  }
+
+  const maxR = getAttackStickMaxRadius();
+  const clamped = Math.min(dist, maxR);
+  const kx = dist > 0.001 ? (dx / dist) * clamped : 0;
+  const ky = dist > 0.001 ? (dy / dist) * clamped : 0;
+  attackStickKnob.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px)`;
+
+  if (dist >= 8) {
+    const nx = dx / dist;
+    const ny = dy / dist;
+    renderer.setAttackAim(nx, ny);
+
+    const now = performance.now();
+    const angleDelta = Math.hypot(nx - lastSentAttackAimX, ny - lastSentAttackAimY);
+    if (lastAttackAimNetAt === 0 || now - lastAttackAimNetAt >= ATTACK_AIM_NET_THROTTLE_MS || angleDelta >= 0.08) {
+      lastAttackAimNetAt = now;
+      lastSentAttackAimX = nx;
+      lastSentAttackAimY = ny;
+      network.send({ type: 'attack_aim', aimX: nx, aimY: ny, active: true });
+    }
+  }
+};
+window.addEventListener('pointermove', handleAttackBtnMove);
+
 const handleAttackBtnEnd = (ev: PointerEvent) => {
   if (attackBtnPointerId === null || ev.pointerId !== attackBtnPointerId) return;
   attackBtnPointerId = null;
   lastAutoHoldTargetId = null;
+  resetAttackStickVisual();
   if (!spaceAttackHeld) {
     btnAutoAttack.classList.remove('is-pressed');
   }
@@ -1224,7 +1291,7 @@ function startButtonAttack(): void {
 }
 
 function syncHeldButtonTarget(candidate = renderer.getFacingCandidate()): void {
-  if (!isAttackButtonHeld() || !selfPlayer || openModal !== null) return;
+  if (!isAttackButtonHeld() || attackAimActive || !selfPlayer || openModal !== null) return;
   if (!candidate) {
     lastAutoHoldTargetId = null;
     return;

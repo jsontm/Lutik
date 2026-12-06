@@ -819,4 +819,76 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_mana_barrier' }, 25000);
     expect(wizard.spellCooldowns['wizard_mana_barrier']).toBeGreaterThan(25000);
   });
+
+  it('decouples attack aim from movement direction when aiming the ATK analog stick (ranged kiting & melee cleave)', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const rMsgs: ServerMessage[] = [];
+    const kMsgs: ServerMessage[] = [];
+
+    const ranger = await world.addPlayer('KiteRanger', 'ranger', (m) => rMsgs.push(m));
+    const knight = await world.addPlayer('StrafeKnight', 'knight', (m) => kMsgs.push(m));
+
+    const getSnap = (msgs: ServerMessage[]) => {
+      const st = [...msgs].reverse().find((m) => m.type === 'state');
+      return st && st.type === 'state' ? st.snapshot : null;
+    };
+
+    world.tick(1000);
+    const dummy = getSnap(rMsgs)!.monsters[0];
+    expect(dummy).toBeTruthy();
+
+    // 1. Ranger stands 4.0 tiles EAST of Training Golem, kites further EAST with move_stick while aiming WEST with attack_aim!
+    ranger.x = dummy.x + 4.0;
+    ranger.y = dummy.y;
+    const startX = ranger.x;
+    const dummyHpBefore = dummy.hp;
+
+    world.handleMessage(ranger.id, { type: 'attack_aim', aimX: -1, aimY: 0, active: true }, 1050);
+    world.handleMessage(ranger.id, { type: 'move_stick', vx: 1, vy: 0 }, 1050);
+
+    let firedWestArrow = false;
+    for (let t = 1100; t <= 1650; t += 50) {
+      world.tick(t);
+      const snap = getSnap(rMsgs)!;
+      if (snap.projectiles.some((p) => p.ownerKind === 'player' && p.ownerId === ranger.id && p.vx < 0)) {
+        firedWestArrow = true;
+      }
+    }
+
+    // Hero moved EAST while attack aim stayed locked WEST and arrows damaged the golem behind them!
+    expect(ranger.x).toBeGreaterThan(startX + 0.8);
+    expect(ranger.aimX).toBeCloseTo(-1, 2);
+    expect(ranger.aimY).toBeCloseTo(0, 2);
+    expect(firedWestArrow).toBe(true);
+    const dummyAfterRanger = getSnap(rMsgs)!.monsters.find((m) => m.id === dummy.id)!;
+    expect(dummyAfterRanger.hp).toBeLessThan(dummyHpBefore);
+    expect(ranger.targetId).toBe(dummy.id);
+
+    // Releasing ATK stops attacking and immediately resyncs aim back to active movement stick (+1, 0)
+    world.handleMessage(ranger.id, { type: 'attack_release' }, 1700);
+    expect(ranger.isAttacking).toBe(false);
+    expect(ranger.aimX).toBeCloseTo(1, 2);
+    world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, 1750);
+
+    // 2. Knight stands EAST of Training Golem, strafes NORTH with move_stick while aiming sword swings WEST!
+    knight.x = dummy.x + 1.4;
+    knight.y = dummy.y;
+    const knightStartY = knight.y;
+    const dummyHpBeforeKnight = dummyAfterRanger.hp;
+
+    world.handleMessage(knight.id, { type: 'attack_aim', aimX: -1, aimY: 0, active: true }, 2000);
+    world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: -1 }, 2000);
+    for (let t = 2050; t <= 2250; t += 50) {
+      world.tick(t);
+    }
+
+    expect(knight.y).toBeLessThan(knightStartY - 0.2);
+    expect(knight.aimX).toBeCloseTo(-1, 2);
+    expect(knight.attackDirX).toBeCloseTo(-1, 2);
+    const dummyAfterKnight = getSnap(kMsgs)!.monsters.find((m) => m.id === dummy.id)!;
+    expect(dummyAfterKnight.hp).toBeLessThan(dummyHpBeforeKnight);
+    world.handleMessage(knight.id, { type: 'attack_release' }, 2300);
+    world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 2300);
+  });
 });
