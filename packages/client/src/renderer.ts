@@ -1,6 +1,7 @@
 import {
   CLASS_DEFS,
   findFacingTargetMonster,
+  isBoxWalkable,
   moveContinuous,
   PLAYER_SPEED_TILES_PER_SEC,
   RARITY_TABLE,
@@ -233,6 +234,14 @@ export class WorldRenderer {
     return { aimX: 1, aimY: 0 };
   }
 
+  getMoveVector(): { aimX: number; aimY: number } {
+    const stickMag = Math.hypot(this.localStickVx, this.localStickVy);
+    if (stickMag >= 0.08) {
+      return { aimX: this.localStickVx / stickMag, aimY: this.localStickVy / stickMag };
+    }
+    return this.getAimVector();
+  }
+
   getFacingCandidate(): MonsterState | null {
     if (!this.self || !this.snapshot) return null;
     const pos = this.smoothPos.get(this.self.id) ?? { x: this.self.x, y: this.self.y };
@@ -366,7 +375,10 @@ export class WorldRenderer {
     }
 
     const stickMag = Math.hypot(this.localStickVx, this.localStickVy);
-    if (this.connected && stickMag >= 0.05 && this.map) {
+    const isInDodgeOrBlink = Boolean(
+      this.self && this.snapshot && this.snapshot.serverTime < this.self.invulnUntil
+    );
+    if (this.connected && stickMag >= 0.05 && this.map && !isInDodgeOrBlink) {
       // 60/120 FPS client-side prediction using exact same shared collision physics
       const next = moveContinuous(
         this.map,
@@ -384,8 +396,9 @@ export class WorldRenderer {
       cur.x += (authX - cur.x) * pull;
       cur.y += (authY - cur.y) * pull;
     } else {
-      // Smooth glide to resting/auto-pathed authoritative position
-      const blend = 1 - Math.exp(-18 * dtSec);
+      // Smooth glide to resting/auto-pathed/dashing authoritative position
+      const blendRate = isInDodgeOrBlink ? 24 : 18;
+      const blend = 1 - Math.exp(-blendRate * dtSec);
       cur.x += (authX - cur.x) * blend;
       cur.y += (authY - cur.y) * blend;
     }
@@ -1142,7 +1155,147 @@ export class WorldRenderer {
               ctx.translate(originX, originY);
               ctx.rotate(ang);
 
-              if (spell.kind === 'fan_shot') {
+              if (spell.kind === 'blink') {
+                // Wall-safe Arcane Blink teleport destination preview matching server raymarch!
+                const maxDist = spell.dashDistance ?? spell.range ?? 3.8;
+                let landingTiles = maxDist;
+                if (this.map) {
+                  let bestDist = 0;
+                  const samples = 20;
+                  for (let i = 1; i <= samples; i++) {
+                    const d = (maxDist * i) / samples;
+                    const cx = vp.x + activeSpellPreview.aimX * d;
+                    const cy = vp.y + activeSpellPreview.aimY * d;
+                    const ix = Math.floor(cx + 0.5);
+                    const iy = Math.floor(cy + 0.5);
+                    if (ix < 0 || iy < 0 || ix >= this.map.width || iy >= this.map.height) break;
+                    const tile = this.map.tiles[iy][ix];
+                    if (tile === 'wall' || tile === 'tree') break;
+                    if (isBoxWalkable(this.map, cx, cy)) {
+                      bestDist = d;
+                    }
+                  }
+                  landingTiles = bestDist;
+                }
+                const landingPx = landingTiles * ts;
+
+                // Glowing teleport ray
+                ctx.strokeStyle = strokeBright;
+                ctx.lineWidth = 2;
+                ctx.setLineDash([6, 6]);
+                ctx.beginPath();
+                ctx.moveTo(ts * 0.34, 0);
+                ctx.lineTo(Math.max(ts * 0.34, landingPx), 0);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Concentric arcane portal landing ring
+                const portalR = ts * 0.42;
+                const innerR = ts * 0.22 + Math.sin(now / 140) * 2;
+                const grad = ctx.createRadialGradient(landingPx, 0, innerR * 0.3, landingPx, 0, portalR);
+                grad.addColorStop(0, fillStrong);
+                grad.addColorStop(0.75, fillSoft);
+                grad.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(landingPx, 0, portalR, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = strokeBright;
+                ctx.lineWidth = 2.2;
+                ctx.beginPath();
+                ctx.arc(landingPx, 0, portalR, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.lineWidth = 1.4;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.arc(landingPx, 0, innerR, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Center teleport star dot
+                ctx.fillStyle = strokeBright;
+                ctx.beginPath();
+                ctx.arc(landingPx, 0, 4, 0, Math.PI * 2);
+                ctx.fill();
+              } else if (spell.kind === 'dodge_roll') {
+                // Ranger Dodge Roll directional dash path with motion speed chevrons + landing ring!
+                const dashTiles = spell.dashDistance ?? spell.range ?? 3.2;
+                let endDx = activeSpellPreview.aimX * dashTiles;
+                let endDy = activeSpellPreview.aimY * dashTiles;
+                if (this.map) {
+                  let simX = vp.x;
+                  let simY = vp.y;
+                  const steps = 8;
+                  const stepSec = 0.24 / steps;
+                  const speed = dashTiles / 0.24;
+                  for (let i = 0; i < steps; i++) {
+                    const next = moveContinuous(
+                      this.map,
+                      simX,
+                      simY,
+                      activeSpellPreview.aimX,
+                      activeSpellPreview.aimY,
+                      stepSec,
+                      speed
+                    );
+                    simX = next.x;
+                    simY = next.y;
+                  }
+                  endDx = simX - vp.x;
+                  endDy = simY - vp.y;
+                }
+                const dashPx = Math.max(ts * 0.45, Math.hypot(endDx, endDy) * ts);
+                const halfLane = ts * 0.22;
+
+                // Soft glowing dash lane
+                const grad = ctx.createLinearGradient(ts * 0.25, 0, dashPx, 0);
+                grad.addColorStop(0, fillSoft);
+                grad.addColorStop(0.7, fillStrong);
+                grad.addColorStop(1, fillSoft);
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.moveTo(ts * 0.25, -halfLane);
+                ctx.lineTo(dashPx, -halfLane);
+                ctx.lineTo(dashPx, halfLane);
+                ctx.lineTo(ts * 0.25, halfLane);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = strokeBright;
+                ctx.lineWidth = 1.8;
+                ctx.setLineDash([7, 5]);
+                ctx.beginPath();
+                ctx.moveTo(ts * 0.3, 0);
+                ctx.lineTo(dashPx, 0);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // 3 crisp forward speed chevrons along the roll path
+                ctx.strokeStyle = strokeBright;
+                ctx.lineWidth = 2.2;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                for (let i = 1; i <= 3; i++) {
+                  const cx = ts * 0.25 + ((dashPx - ts * 0.45) * i) / 3.4;
+                  ctx.beginPath();
+                  ctx.moveTo(cx - 5, -6);
+                  ctx.lineTo(cx + 3, 0);
+                  ctx.lineTo(cx - 5, 6);
+                  ctx.stroke();
+                }
+
+                // Crisp emerald landing ring
+                const landR = ts * 0.34;
+                ctx.fillStyle = fillSoft;
+                ctx.strokeStyle = strokeBright;
+                ctx.lineWidth = 2.1;
+                ctx.beginPath();
+                ctx.arc(dashPx, 0, landR, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+              } else if (spell.kind === 'fan_shot') {
                 // Multi-arrow fan spread (e.g. Ranger Arrow Volley — 5 rays across fanSpreadDeg)
                 const rangePx = Math.max(3, spell.range) * ts;
                 const count = spell.fanCount ?? 5;
