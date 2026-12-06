@@ -25,7 +25,17 @@ import {
 } from './maps.js';
 import { MONSTER_TEMPLATES } from './monsters.js';
 import { findPath, type GridPoint } from './pathfinding.js';
-import { createNewPlayer, generateId, sanitizeName, type CharacterStore } from './playerFactory.js';
+import {
+  createNewPlayer,
+  generateId,
+  isSpellBoundOnAnyBar,
+  isValidActionBarSlot,
+  MAX_ACTION_BARS,
+  normalizeActionBars,
+  sanitizeName,
+  syncEquippedFromActiveBar,
+  type CharacterStore
+} from './playerFactory.js';
 import { PQ_DEFINITIONS, type PqDefinition } from './pq.js';
 import { SPELLS } from './spells.js';
 import type {
@@ -316,6 +326,7 @@ export class GameWorld {
     isReturning: boolean,
     onDisplaced?: () => void
   ): PlayerState {
+    normalizeActionBars(state);
     const sp: ServerPlayer = {
       state,
       send,
@@ -458,6 +469,12 @@ export class GameWorld {
         return;
       case 'set_spells':
         this.handleSetSpells(sp, msg.spellIds);
+        return;
+      case 'set_action_bars':
+        this.handleSetActionBars(sp, msg.actionBars, msg.activeActionBar);
+        return;
+      case 'set_active_action_bar':
+        this.handleSetActiveActionBar(sp, msg.index);
         return;
       case 'interact_npc':
         this.handleInteractNpc(sp, msg.npcId, nowMs);
@@ -723,8 +740,8 @@ export class GameWorld {
       sp.send({ type: 'toast', text: `Unlocks at Level ${spell.unlockLevel}.`, tone: 'warning' });
       return;
     }
-    if (!sp.state.equippedSpells.includes(spellId)) {
-      sp.send({ type: 'toast', text: 'Equip this spell in your Spellbook first.', tone: 'warning' });
+    if (!isSpellBoundOnAnyBar(sp.state, spellId)) {
+      sp.send({ type: 'toast', text: 'Bind this ability to an Action Bar first.', tone: 'warning' });
       return;
     }
 
@@ -1556,9 +1573,44 @@ export class GameWorld {
       .slice(0, 3);
 
     if (valid.length === 0) return;
-    sp.state.equippedSpells = valid;
+    const bars = normalizeActionBars(sp.state);
+    const activeIdx = sp.state.activeActionBar ?? 0;
+    bars[activeIdx] = [valid[0] ?? '', valid[1] ?? '', valid[2] ?? ''];
+    syncEquippedFromActiveBar(sp.state);
     sp.dirtySave = true;
-    sp.send({ type: 'toast', text: 'Updated your 3-spell combat bar.', tone: 'success' });
+    sp.send({ type: 'toast', text: 'Updated your combat action bar.', tone: 'success' });
+  }
+
+  private handleSetActionBars(sp: ServerPlayer, rawBars: string[][], activeIndex?: number): void {
+    if (!Array.isArray(rawBars) || rawBars.length === 0) return;
+
+    const sanitized = rawBars.slice(0, MAX_ACTION_BARS).map((bar) => {
+      const arr = Array.isArray(bar) ? bar : [];
+      return [0, 1, 2].map((slotIdx) => {
+        const entry = arr[slotIdx];
+        return isValidActionBarSlot(entry, sp.state.classId, sp.state.level) ? entry : '';
+      });
+    });
+
+    sp.state.actionBars = sanitized;
+    const targetIdx =
+      typeof activeIndex === 'number' && Number.isFinite(activeIndex)
+        ? Math.floor(activeIndex)
+        : sp.state.activeActionBar ?? 0;
+    sp.state.activeActionBar = Math.max(0, Math.min(sanitized.length - 1, targetIdx));
+    syncEquippedFromActiveBar(sp.state);
+    sp.dirtySave = true;
+    this.sendZoneSnapshotToPlayer(sp, Date.now());
+  }
+
+  private handleSetActiveActionBar(sp: ServerPlayer, index: number): void {
+    const bars = normalizeActionBars(sp.state);
+    if (!Number.isFinite(index)) return;
+    const nextIdx = ((Math.floor(index) % bars.length) + bars.length) % bars.length;
+    sp.state.activeActionBar = nextIdx;
+    syncEquippedFromActiveBar(sp.state);
+    sp.dirtySave = true;
+    this.sendZoneSnapshotToPlayer(sp, Date.now());
   }
 
   private handleInteractNpc(sp: ServerPlayer, npcId: string, nowMs: number): void {

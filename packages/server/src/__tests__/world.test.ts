@@ -770,4 +770,53 @@ describe('Lutik MMORPG Core Systems', () => {
       expect(aliceParty.message.text).toBe('Ready for crypt!');
     }
   });
+
+  it('supports customizable multi-bar Action Bars (default 2, optional potions, bar swap, and casting across bars)', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+
+    const wizard = await world.addPlayer('BarMage', 'wizard', (m) => msgs.push(m));
+    // Default 2 bars: Bar 1 has the 3 level-1 starter spells, Bar 2 starts empty ready to customize
+    expect(wizard.actionBars?.length).toBe(2);
+    expect(wizard.activeActionBar).toBe(0);
+    expect(wizard.actionBars?.[0]).toEqual(['wizard_arcane_bolt', 'wizard_blink', 'wizard_frost_nova']);
+    expect(wizard.actionBars?.[1]).toEqual(['', '', '']);
+
+    // Level up to unlock Mana Barrier (Lv.2) and configure 3 Action Bars including optional potion binds + invalid/locked spell filtering
+    wizard.level = 2;
+    world.handleMessage(
+      wizard.id,
+      {
+        type: 'set_action_bars',
+        actionBars: [
+          ['wizard_arcane_bolt', 'wizard_blink', 'wizard_frost_nova'],
+          ['wizard_mana_barrier', 'item:health_potion', 'item:mana_potion'],
+          ['wizard_starfall', 'knight_shield_block', 'wizard_arcane_bolt'] // starfall is Lv.4 (locked), knight_shield_block is wrong class!
+        ],
+        activeActionBar: 1
+      },
+      1000
+    );
+
+    expect(wizard.actionBars?.length).toBe(3);
+    expect(wizard.activeActionBar).toBe(1);
+    expect(wizard.actionBars?.[1]).toEqual(['wizard_mana_barrier', 'item:health_potion', 'item:mana_potion']);
+    // Locked Lv.4 spell and Knight spell must be stripped cleanly to ''
+    expect(wizard.actionBars?.[2]).toEqual(['', '', 'wizard_arcane_bolt']);
+
+    // Casting Mana Barrier (bound on Bar 2) succeeds and grants shieldHp
+    const shieldBefore = wizard.shieldHp;
+    world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_mana_barrier' }, 1100);
+    expect(wizard.shieldHp).toBeGreaterThan(shieldBefore);
+
+    // Toggling active bar with set_active_action_bar updates activeActionBar and syncs equippedSpells
+    world.handleMessage(wizard.id, { type: 'set_active_action_bar', index: 0 }, 1200);
+    expect(wizard.activeActionBar).toBe(0);
+    expect(wizard.equippedSpells).toEqual(['wizard_arcane_bolt', 'wizard_blink', 'wizard_frost_nova']);
+
+    // Casting a spell on Bar 2 still works even when Bar 1 is active
+    world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_mana_barrier' }, 25000);
+    expect(wizard.spellCooldowns['wizard_mana_barrier']).toBeGreaterThan(25000);
+  });
 });

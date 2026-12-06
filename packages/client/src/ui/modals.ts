@@ -5,12 +5,14 @@ import {
   getSpellsForClass,
   getUpgradeTier,
   ITEM_TEMPLATES,
+  MAX_ACTION_BARS,
   MAX_UPGRADE_LEVEL,
   MERCHANT_STOCK,
   MONSTER_TEMPLATES,
   PQ_LIST,
   RARITY_ORDER,
   RARITY_TABLE,
+  SPELLS,
   type ChatMessage,
   type ClientMessage,
   type EquipSlot,
@@ -20,6 +22,13 @@ import {
   type StatBlock,
   type UpgradeResult
 } from '@lutik/shared';
+import {
+  getAbilityVisual,
+  getPlayerActionBars,
+  getPotionQuantity,
+  POTION_VISUALS,
+  SVG_ICONS
+} from './abilityVisuals';
 
 export type ModalId = 'inventory' | 'forge' | 'spells' | 'party' | 'codex' | 'chat' | 'merchant';
 
@@ -28,10 +37,13 @@ export interface ModalContext {
   parties: PartyState[];
   chatLog: ChatMessage[];
   selectedForgeItemId: string | null;
+  selectedActionBarIdx: number;
+  selectedActionSlotIdx: number;
   useSafeCharm: boolean;
   lastUpgradeResult: UpgradeResult | null;
   send: (msg: ClientMessage) => void;
   onSelectForgeItem: (itemId: string) => void;
+  onSelectActionSlot: (barIdx: number, slotIdx: number) => void;
   onToggleSafeCharm: (checked: boolean) => void;
   onClose: () => void;
 }
@@ -65,7 +77,7 @@ export function getModalTitle(modal: ModalId): string {
     case 'forge':
       return 'Blacksmith Forge (+0 to +10)';
     case 'spells':
-      return 'Spellbook (Equip 3)';
+      return 'Action Bars & Abilities';
     case 'party':
       return 'Parties & Dungeon PQs';
     case 'codex':
@@ -312,51 +324,202 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
 function renderSpells(container: HTMLElement, ctx: ModalContext): void {
   const { player } = ctx;
   const classSpells = getSpellsForClass(player.classId);
+  const bars = getPlayerActionBars(player);
+  const activeBarIdx = Math.max(0, Math.min(bars.length - 1, player.activeActionBar ?? 0));
+  const selBar = Math.max(0, Math.min(bars.length - 1, ctx.selectedActionBarIdx));
+  const selSlot = Math.max(0, Math.min(2, ctx.selectedActionSlotIdx));
+  const currentEntry = bars[selBar]?.[selSlot] ?? '';
 
-  const cards = classSpells
-    .map((sp) => {
-      const unlocked = player.level >= sp.unlockLevel;
-      const equipped = player.equippedSpells.includes(sp.id);
+  const barsHtml = bars
+    .map((bar, bIdx) => {
+      const isActive = bIdx === activeBarIdx;
+      const slotsHtml = [0, 1, 2]
+        .map((sIdx) => {
+          const entryId = bar[sIdx] ?? '';
+          const vis = getAbilityVisual(entryId);
+          const isSelected = bIdx === selBar && sIdx === selSlot;
+          const sp = entryId && SPELLS[entryId] ? SPELLS[entryId] : null;
+          const subLabel = vis
+            ? vis.isPotion && vis.itemId
+              ? `×${getPotionQuantity(player, vis.itemId)}`
+              : sp
+                ? `${sp.mpCost}mp`
+                : ''
+            : 'Tap to bind';
+
+          const orbHtml = vis
+            ? `<span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>`
+            : `<span class="ab-editor-orb ab-editor-orb-empty">${SVG_ICONS.plus}</span>`;
+
+          return `
+            <button
+              type="button"
+              class="ab-editor-slot${isSelected ? ' selected' : ''}"
+              data-select-slot="${bIdx}:${sIdx}"
+            >
+              ${orbHtml}
+              <span class="ab-editor-slot-meta">
+                <span class="ab-editor-slot-num">Slot ${sIdx + 1}</span>
+                <strong class="ab-editor-slot-name">${vis ? esc(vis.short) : 'Empty'}</strong>
+                <span class="ab-editor-slot-sub">${esc(subLabel)}</span>
+              </span>
+            </button>
+          `;
+        })
+        .join('');
+
       return `
-        <div class="item-card" style="border-color: ${equipped ? 'var(--gold-bright)' : 'var(--border-stone)'}">
-          <div class="item-card-top">
-            <span class="item-name" style="color:${sp.color}">${esc(sp.name)}</span>
-            <span class="item-rarity-pill">${unlocked ? `${sp.mpCost} MP • ${(sp.cooldownMs / 1000).toFixed(1)}s` : `Unlocks Lv.${sp.unlockLevel}`}</span>
-          </div>
-          <div class="item-stats-line">${esc(sp.description)}</div>
-          <div class="item-actions">
+        <div class="ab-bar-card${isActive ? ' active-bar' : ''}">
+          <div class="ab-bar-header">
+            <div class="ab-bar-title-group">
+              <strong>Action Bar ${bIdx + 1}</strong>
+              ${
+                isActive
+                  ? '<span class="ab-active-pill">Active on HUD</span>'
+                  : `<button type="button" class="ab-mini-btn" data-activate-bar="${bIdx}">Use Bar</button>`
+              }
+            </div>
             ${
-              unlocked
-                ? `<button type="button" class="btn-secondary" data-toggle-spell="${sp.id}">
-                    ${equipped ? 'Equipped on Bar (Remove)' : 'Equip to Action Bar'}
-                  </button>`
+              bars.length > 1
+                ? `<button type="button" class="ab-remove-btn" data-remove-bar="${bIdx}">Remove</button>`
                 : ''
             }
           </div>
-        </div>`;
+          <div class="ab-bar-slots">${slotsHtml}</div>
+        </div>
+      `;
+    })
+    .join('');
+
+  const spellPaletteHtml = classSpells
+    .map((sp) => {
+      const unlocked = player.level >= sp.unlockLevel;
+      const vis = getAbilityVisual(sp.id)!;
+      const isBoundHere = currentEntry === sp.id;
+      const boundElsewhere = !isBoundHere && bars.some((b) => b.includes(sp.id));
+      const badgeText = !unlocked
+        ? `Unlocks Lv.${sp.unlockLevel}`
+        : isBoundHere
+          ? 'Bound Here'
+          : boundElsewhere
+            ? 'Bound'
+            : `${sp.mpCost} MP • ${(sp.cooldownMs / 1000).toFixed(1)}s`;
+
+      return `
+        <button
+          type="button"
+          class="ab-palette-card${isBoundHere ? ' bound-here' : ''}${unlocked ? '' : ' locked'}"
+          data-bind-entry="${sp.id}"
+          ${unlocked ? '' : 'disabled'}
+        >
+          <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
+          <span class="ab-palette-body">
+            <span class="ab-palette-top">
+              <strong style="color:${unlocked ? vis.rim : 'var(--ink-muted)'}">${esc(sp.name)}</strong>
+              <span class="item-rarity-pill">${esc(badgeText)}</span>
+            </span>
+            <span class="ab-palette-desc">${esc(sp.description)}</span>
+          </span>
+        </button>
+      `;
+    })
+    .join('');
+
+  const potionCardsHtml = Object.values(POTION_VISUALS)
+    .map((pot) => {
+      const qty = pot.itemId ? getPotionQuantity(player, pot.itemId) : 0;
+      const isBoundHere = currentEntry === pot.id;
+      return `
+        <button
+          type="button"
+          class="ab-palette-card ab-palette-compact${isBoundHere ? ' bound-here' : ''}"
+          data-bind-entry="${pot.id}"
+        >
+          <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${pot.bg2}, ${pot.bg} 82%); border-color:${pot.rim}; color:${pot.fg};">${pot.iconSvg}</span>
+          <span class="ab-palette-body">
+            <span class="ab-palette-top">
+              <strong style="color:${pot.rim}">${esc(pot.name)}</strong>
+              <span class="item-rarity-pill">×${qty}</span>
+            </span>
+            <span class="ab-palette-desc">${pot.itemId === 'health_potion' ? 'Optional slot bind (also on right side flasks)' : 'Optional slot bind (also on right side flasks)'}</span>
+          </span>
+        </button>
+      `;
     })
     .join('');
 
   container.innerHTML = `
-    <p style="margin:0; font-size:0.8rem; color:var(--ink-muted);">
-      Equip up to <strong>3 active abilities</strong> on your thumb bar. Attack skills fire in the direction you face — use <strong>1 / 2 / 3</strong> or tap to aim, block, blink, or dodge!
-    </p>
-    <div style="display:flex; flex-direction:column; gap:8px;">${cards}</div>
+    <div class="ab-editor-intro">
+      <p>
+        Create as many <strong>3-slot Action Bars</strong> as you need (default 2) and tap the <strong>Swap</strong> button on the combat HUD to toggle between them.
+      </p>
+      <button
+        type="button"
+        id="btn-add-action-bar"
+        class="btn-secondary ab-add-bar-btn"
+        ${bars.length >= MAX_ACTION_BARS ? 'disabled' : ''}
+      >
+        + Add Action Bar (${bars.length}/${MAX_ACTION_BARS})
+      </button>
+    </div>
+
+    <div class="ab-bars-list">${barsHtml}</div>
+
+    <div class="ab-palette-section">
+      <div class="ab-palette-header">
+        <h3 class="section-heading">Bind to Action Bar ${selBar + 1} · Slot ${selSlot + 1}</h3>
+        ${
+          currentEntry
+            ? '<button type="button" class="ab-remove-btn" data-bind-entry="">Clear Slot</button>'
+            : ''
+        }
+      </div>
+      <div class="ab-palette-list">${spellPaletteHtml}</div>
+      <h3 class="section-heading" style="margin-top:10px;">Consumables (Optional Action Bar Bind)</h3>
+      <div class="ab-palette-grid">${potionCardsHtml}</div>
+    </div>
   `;
 
-  container.querySelectorAll<HTMLButtonElement>('[data-toggle-spell]').forEach((btn) => {
+  container.querySelectorAll<HTMLButtonElement>('[data-select-slot]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const id = btn.dataset.toggleSpell!;
-      const current = [...player.equippedSpells];
-      const idx = current.indexOf(id);
-      if (idx >= 0) {
-        if (current.length <= 1) return;
-        current.splice(idx, 1);
-      } else {
-        if (current.length >= 3) current.shift();
-        current.push(id);
-      }
-      ctx.send({ type: 'set_spells', spellIds: current });
+      const [b, s] = btn.dataset.selectSlot!.split(':').map(Number);
+      ctx.onSelectActionSlot(b, s);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-activate-bar]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.activateBar!);
+      ctx.onSelectActionSlot(idx, 0);
+      ctx.send({ type: 'set_active_action_bar', index: idx });
+    });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-add-action-bar')?.addEventListener('click', () => {
+    if (bars.length >= MAX_ACTION_BARS) return;
+    const nextBars = [...bars.map((b) => [...b]), ['', '', '']];
+    const newBarIdx = nextBars.length - 1;
+    ctx.onSelectActionSlot(newBarIdx, 0);
+    ctx.send({ type: 'set_action_bars', actionBars: nextBars, activeActionBar: newBarIdx });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-remove-bar]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (bars.length <= 1) return;
+      const rmIdx = Number(btn.dataset.removeBar!);
+      const nextBars = bars.map((b) => [...b]).filter((_, idx) => idx !== rmIdx);
+      const nextActive = Math.min(activeBarIdx, nextBars.length - 1);
+      ctx.onSelectActionSlot(Math.min(selBar, nextBars.length - 1), selSlot);
+      ctx.send({ type: 'set_action_bars', actionBars: nextBars, activeActionBar: nextActive });
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-bind-entry]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const entryId = btn.dataset.bindEntry ?? '';
+      const nextBars = bars.map((b) => [...b]);
+      nextBars[selBar][selSlot] = entryId;
+      ctx.send({ type: 'set_action_bars', actionBars: nextBars, activeActionBar: selBar });
     });
   });
 }

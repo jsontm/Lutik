@@ -2,9 +2,87 @@ import { CLASS_DEFS } from './classes.js';
 import { computePlayerStats, createInitialSkill, xpForNextLevel } from './combat.js';
 import { createItemInstance } from './items.js';
 import { OVERWORLD_BLUEPRINTS } from './maps.js';
+import { getSpellsForClass, SPELLS } from './spells.js';
 import type { ClassId, EquipmentMap, PlayerState } from './types.js';
 
 export const MAX_CHARACTER_SLOTS = 5;
+export const MAX_ACTION_BARS = 8;
+export const ACTION_BAR_SLOTS = 3;
+export const DEFAULT_ACTION_BAR_COUNT = 2;
+
+export const BINDABLE_ACTION_ITEMS = new Set(['item:health_potion', 'item:mana_potion']);
+
+export function isValidActionBarSlot(
+  entry: unknown,
+  classId: ClassId,
+  level: number
+): entry is string {
+  if (typeof entry !== 'string') return false;
+  if (entry === '') return true;
+  if (BINDABLE_ACTION_ITEMS.has(entry)) return true;
+  const spell = SPELLS[entry];
+  return Boolean(spell && spell.classId === classId && level >= spell.unlockLevel);
+}
+
+export function getDefaultActionBars(classId: ClassId, level: number, fallbackEquipped?: string[]): string[][] {
+  const cls = CLASS_DEFS[classId] ?? CLASS_DEFS.knight;
+  const bar1Seed =
+    Array.isArray(fallbackEquipped) && fallbackEquipped.length > 0 ? fallbackEquipped : cls.starterSpells;
+  const bar1 = [0, 1, 2].map((i) => {
+    const id = bar1Seed[i] ?? '';
+    return isValidActionBarSlot(id, cls.id, level) ? id : '';
+  });
+  // Bar 2 starts with any additional unlocked class spells (for Lv.2+ characters), leaving remaining slots ready to bind
+  const extraUnlocked = getSpellsForClass(cls.id)
+    .filter((sp) => level >= sp.unlockLevel && !bar1.includes(sp.id))
+    .map((sp) => sp.id);
+  const bar2 = [extraUnlocked[0] ?? '', extraUnlocked[1] ?? '', extraUnlocked[2] ?? ''];
+  return [bar1, bar2];
+}
+
+export function syncEquippedFromActiveBar(player: PlayerState): void {
+  const bars = player.actionBars;
+  if (!bars || bars.length === 0) return;
+  const idx = Math.max(0, Math.min(bars.length - 1, Math.floor(player.activeActionBar ?? 0)));
+  player.activeActionBar = idx;
+  const activeSpells = bars[idx].filter((entry) => Boolean(entry && SPELLS[entry]));
+  if (activeSpells.length > 0) {
+    player.equippedSpells = activeSpells;
+  } else {
+    const anyBarSpells = bars.flat().filter((entry, i, arr) => Boolean(entry && SPELLS[entry] && arr.indexOf(entry) === i));
+    player.equippedSpells = anyBarSpells.slice(0, 3);
+  }
+}
+
+export function normalizeActionBars(player: PlayerState): string[][] {
+  const cls = CLASS_DEFS[player.classId] ?? CLASS_DEFS.knight;
+  if (!Array.isArray(player.actionBars) || player.actionBars.length === 0) {
+    player.actionBars = getDefaultActionBars(cls.id, player.level, player.equippedSpells);
+    player.activeActionBar = 0;
+  } else {
+    const cleaned = player.actionBars.slice(0, MAX_ACTION_BARS).map((bar) => {
+      const arr = Array.isArray(bar) ? bar : [];
+      return [0, 1, 2].map((slotIdx) => {
+        const val = arr[slotIdx];
+        return isValidActionBarSlot(val, cls.id, player.level) ? val : '';
+      });
+    });
+    player.actionBars = cleaned.length > 0 ? cleaned : getDefaultActionBars(cls.id, player.level, player.equippedSpells);
+    player.activeActionBar = Math.max(
+      0,
+      Math.min(player.actionBars.length - 1, Math.floor(Number(player.activeActionBar ?? 0) || 0))
+    );
+  }
+  syncEquippedFromActiveBar(player);
+  return player.actionBars;
+}
+
+export function isSpellBoundOnAnyBar(player: PlayerState, spellId: string): boolean {
+  if (Array.isArray(player.actionBars) && player.actionBars.length > 0) {
+    if (player.actionBars.some((bar) => bar.includes(spellId))) return true;
+  }
+  return player.equippedSpells.includes(spellId);
+}
 
 export interface CharacterStore {
   load(name: string): Promise<PlayerState | null>;
@@ -60,6 +138,8 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
     parsed.equippedSpells = [...cls.starterSpells];
   }
 
+  normalizeActionBars(parsed);
+
   const derived = computePlayerStats(parsed);
   parsed.maxHp = derived.maxHp;
   parsed.maxMp = derived.maxMp;
@@ -86,6 +166,8 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     createItemInstance('starlight_stone', { id: generateId(), quantity: 3 }),
     createItemInstance('safe_charm', { id: generateId(), quantity: 1 })
   ];
+
+  const defaultBars = getDefaultActionBars(cls.id, 1, cls.starterSpells);
 
   const player: PlayerState = {
     id: generateId(),
@@ -115,6 +197,8 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     equipment,
     inventory,
     equippedSpells: [...cls.starterSpells],
+    actionBars: defaultBars,
+    activeActionBar: 0,
     spellCooldowns: {},
     targetId: null,
     partyId: null,

@@ -166,7 +166,9 @@ export interface PlayerState {
   skills: PlayerSkills;
   equipment: EquipmentMap;
   inventory: ItemInstance[];
-  equippedSpells: string[]; // up to 3 spell IDs
+  equippedSpells: string[]; // active bar spell IDs (synced with actionBars[activeActionBar])
+  actionBars?: string[][]; // configurable 3-slot action bars (default 2; slots hold spell ID, 'item:health_potion', 'item:mana_potion', or '')
+  activeActionBar?: number; // 0-based active index into actionBars
   spellCooldowns: Record<string, number>; // spellId -> timestamp ms when ready
   targetId: string | null;
   partyId: string | null;
@@ -452,6 +454,8 @@ export type ClientMessage =
   | { type: 'pickup_loot'; lootId?: string }
   | { type: 'upgrade_item'; itemId: string; useSafeCharm: boolean }
   | { type: 'set_spells'; spellIds: string[] }
+  | { type: 'set_action_bars'; actionBars: string[][]; activeActionBar?: number }
+  | { type: 'set_active_action_bar'; index: number }
   | { type: 'interact_npc'; npcId: string }
   | { type: 'interact_obelisk'; obeliskId: string }
   | { type: 'use_portal'; portalId: string }
