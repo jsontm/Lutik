@@ -4,6 +4,7 @@ import {
   moveContinuous,
   PLAYER_SPEED_TILES_PER_SEC,
   RARITY_TABLE,
+  type ChatMessage,
   type CombatEffectEvent,
   type GroundLoot,
   type MonsterState,
@@ -52,6 +53,13 @@ interface ActiveVisualEffect extends CombatEffectEvent {
   durationMs: number;
 }
 
+interface ActiveChatBubble {
+  text: string;
+  channel: 'global' | 'party';
+  createdAt: number;
+  durationMs: number;
+}
+
 export type TapPickResult =
   | { kind: 'monster'; monster: MonsterState }
   | { kind: 'npc'; npc: NpcState }
@@ -68,6 +76,7 @@ export class WorldRenderer {
   private readonly locomotion = new Map<string, LocomotionTrack>();
   private readonly trails: TrailParticle[] = [];
   private readonly effects: ActiveVisualEffect[] = [];
+  private readonly chatBubbles = new Map<string, ActiveChatBubble>();
   private camX = 0;
   private camY = 0;
   private camInitialized = false;
@@ -236,6 +245,22 @@ export class WorldRenderer {
     }
   }
 
+  pushChatBubble(msg: ChatMessage): void {
+    if (msg.channel !== 'global' && msg.channel !== 'party') return;
+    const text = msg.text.trim();
+    if (!text) return;
+
+    const matchedId =
+      msg.senderId ?? this.snapshot?.players.find((p) => p.name === msg.sender)?.id ?? msg.sender;
+    const durationMs = Math.min(7500, 5200 + text.length * 22);
+    this.chatBubbles.set(matchedId, {
+      text,
+      channel: msg.channel,
+      createdAt: performance.now(),
+      durationMs
+    });
+  }
+
   start(): void {
     if (this.rafId !== null) return;
     this.lastFrameTime = performance.now();
@@ -251,6 +276,7 @@ export class WorldRenderer {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    this.chatBubbles.clear();
     audio.setFloatingActive(false);
   }
 
@@ -665,6 +691,7 @@ export class WorldRenderer {
     }
     const yItems: DepthDrawItem[] = [];
     const labelDraws: Array<() => void> = [];
+    const bubbleDraws: Array<() => void> = [];
 
     // Tall 32x40 lush trees with gnarled roots
     for (let y = minTileY; y <= maxTileY; y++) {
@@ -1096,10 +1123,10 @@ export class WorldRenderer {
         }
       });
 
+      const barY = isWizard ? py - 14 : py - 6;
       labelDraws.push(() => {
         const barW = Math.round(ts * 0.84);
         const barX = px + (ts - barW) / 2;
-        const barY = isWizard ? py - 14 : py - 6;
         ctx.fillStyle = 'rgba(0,0,0,0.78)';
         ctx.fillRect(barX - 1, barY - 1, barW + 2, 6);
         ctx.fillStyle = isSelf ? '#58c472' : isPartyMate ? '#5ec8f2' : '#d6a24c';
@@ -1109,6 +1136,30 @@ export class WorldRenderer {
         const upgradeSuffix = p.weaponUpgrade > 0 ? ` +${p.weaponUpgrade}` : '';
         this.drawWorldLabel(ctx, `${p.name} [${p.level}]${upgradeSuffix}`, px + ts / 2, barY - 5, nameColor);
       });
+
+      const bubbleKey = this.chatBubbles.has(p.id) ? p.id : this.chatBubbles.has(p.name) ? p.name : null;
+      if (bubbleKey) {
+        const bubble = this.chatBubbles.get(bubbleKey)!;
+        const elapsed = now - bubble.createdAt;
+        if (elapsed >= bubble.durationMs) {
+          this.chatBubbles.delete(bubbleKey);
+        } else {
+          const anchorX = px + ts / 2;
+          const anchorY = barY - 22;
+          bubbleDraws.push(() => {
+            this.drawChatBubble(ctx, bubble, anchorX, anchorY, now);
+          });
+        }
+      }
+    }
+
+    // Prune any expired bubbles from speakers who left the zone
+    if (this.chatBubbles.size > 0) {
+      for (const [key, bubble] of this.chatBubbles.entries()) {
+        if (now - bubble.createdAt >= bubble.durationMs) {
+          this.chatBubbles.delete(key);
+        }
+      }
     }
 
     // Draw all standing world objects & entities in crisp 2.5D depth order
@@ -1128,6 +1179,11 @@ export class WorldRenderer {
     // Floating UI nameplates & HP bars on top
     for (const drawLabel of labelDraws) {
       drawLabel();
+    }
+
+    // Floating overhead player chat speech bubbles above nameplates
+    for (const drawBubble of bubbleDraws) {
+      drawBubble();
     }
 
     // 5. Combat FX (Sword Slashes, Blink Portals, Block Sparks, Dodge Bursts, AoEs & Floating Damage)
@@ -1412,6 +1468,149 @@ export class WorldRenderer {
     ctx.fillText(text, x + 1, y + 1);
     ctx.fillStyle = color;
     ctx.fillText(text, x, y);
+  }
+
+  private wrapChatText(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    maxWidth: number,
+    maxLines = 3
+  ): string[] {
+    const words = text.split(/\s+/).filter(Boolean);
+    const lines: string[] = [];
+    let current = '';
+
+    const pushLine = (line: string) => {
+      if (line) lines.push(line);
+    };
+
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        current = candidate;
+        continue;
+      }
+      if (current) {
+        pushLine(current);
+        current = '';
+      }
+      if (ctx.measureText(word).width <= maxWidth) {
+        current = word;
+      } else {
+        // Hard-break ultra-long unspaced tokens so they never overflow the bubble
+        let chunk = '';
+        for (const ch of word) {
+          if (ctx.measureText(chunk + ch).width > maxWidth && chunk) {
+            pushLine(chunk);
+            chunk = ch;
+          } else {
+            chunk += ch;
+          }
+        }
+        current = chunk;
+      }
+    }
+    pushLine(current);
+
+    if (lines.length <= maxLines) return lines;
+    const clipped = lines.slice(0, maxLines);
+    let last = clipped[maxLines - 1];
+    while (last.length > 1 && ctx.measureText(`${last}…`).width > maxWidth) {
+      last = last.slice(0, -1).trimEnd();
+    }
+    clipped[maxLines - 1] = `${last}…`;
+    return clipped;
+  }
+
+  private drawChatBubble(
+    ctx: CanvasRenderingContext2D,
+    bubble: ActiveChatBubble,
+    x: number,
+    y: number,
+    now: number
+  ): void {
+    const elapsed = Math.max(0, now - bubble.createdAt);
+    const remaining = Math.max(0, bubble.durationMs - elapsed);
+    if (remaining <= 0) return;
+
+    const popT = Math.min(1, elapsed / 160);
+    const popEase = 1 - Math.pow(1 - popT, 3);
+    const fadeT = Math.min(1, remaining / 700);
+    const alpha = Math.min(popEase, fadeT);
+    const scale = 0.88 + 0.12 * popEase;
+    const yOffset = (1 - popEase) * 5 - (1 - fadeT) * 7;
+
+    const fontSize = this.tileSize >= 54 ? 12 : 11;
+    const lineH = fontSize + 4;
+    const maxTextW = 166;
+    const padX = 9;
+    const padY = 6;
+    const tailH = 6;
+    const halfTail = 5;
+    const r = 7;
+
+    ctx.save();
+    ctx.font = `600 ${fontSize}px Inter, -apple-system, sans-serif`;
+    const lines = this.wrapChatText(ctx, bubble.text, maxTextW, 3);
+    if (lines.length === 0) {
+      ctx.restore();
+      return;
+    }
+
+    let textW = 0;
+    for (const line of lines) {
+      textW = Math.max(textW, ctx.measureText(line).width);
+    }
+    const boxW = Math.max(38, Math.ceil(textW) + padX * 2);
+    const boxH = lines.length * lineH + padY * 2 - 2;
+    const left = -boxW / 2;
+    const right = boxW / 2;
+    const boxBottom = -tailH;
+    const top = boxBottom - boxH;
+    const clampedHalfTail = Math.min(halfTail, boxW / 2 - r - 2);
+
+    ctx.globalAlpha = alpha;
+    ctx.translate(Math.round(x), Math.round(y + yOffset));
+    ctx.scale(scale, scale);
+
+    // Single seamless speech-bubble outline (rounded box + downward pointer tail)
+    ctx.beginPath();
+    ctx.moveTo(left + r, top);
+    ctx.lineTo(right - r, top);
+    ctx.quadraticCurveTo(right, top, right, top + r);
+    ctx.lineTo(right, boxBottom - r);
+    ctx.quadraticCurveTo(right, boxBottom, right - r, boxBottom);
+    ctx.lineTo(clampedHalfTail, boxBottom);
+    ctx.lineTo(0, 0);
+    ctx.lineTo(-clampedHalfTail, boxBottom);
+    ctx.lineTo(left + r, boxBottom);
+    ctx.quadraticCurveTo(left, boxBottom, left, boxBottom - r);
+    ctx.lineTo(left, top + r);
+    ctx.quadraticCurveTo(left, top, left + r, top);
+    ctx.closePath();
+
+    const isParty = bubble.channel === 'party';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.52)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 2;
+    ctx.fillStyle = isParty ? 'rgba(14, 27, 44, 0.93)' : 'rgba(22, 17, 13, 0.92)';
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.strokeStyle = isParty ? 'rgba(118, 206, 255, 0.92)' : 'rgba(235, 198, 118, 0.88)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = isParty ? '#e5f5ff' : '#fdf6e3';
+    for (let i = 0; i < lines.length; i++) {
+      const lineY = top + padY + lineH * (i + 0.5) - 1;
+      ctx.fillText(lines[i], 0, lineY);
+    }
+
+    ctx.restore();
   }
 
   private drawFloatingText(
