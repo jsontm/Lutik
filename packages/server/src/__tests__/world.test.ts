@@ -738,4 +738,36 @@ describe('Lutik MMORPG Core Systems', () => {
     world.tick(killedAt + 6100);
     expect(getSnap()!.monsters.some((m) => m.id === dummy.id)).toBe(true);
   });
+
+  it('includes senderId on player global and party chat messages for overhead speech bubbles', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const p1Msgs: ServerMessage[] = [];
+    const p2Msgs: ServerMessage[] = [];
+
+    const alice = await world.addPlayer('Alice', 'wizard', (m) => p1Msgs.push(m));
+    const bob = await world.addPlayer('Bob', 'knight', (m) => p2Msgs.push(m));
+
+    // Global chat reaches both players with Alice's exact senderId
+    world.handleMessage(alice.id, { type: 'chat', channel: 'global', text: 'Meet at the fountain!' }, 1000);
+    const bobGlobal = [...p2Msgs].reverse().find((m) => m.type === 'chat' && m.message.channel === 'global');
+    expect(bobGlobal && bobGlobal.type === 'chat').toBe(true);
+    if (bobGlobal && bobGlobal.type === 'chat') {
+      expect(bobGlobal.message.sender).toBe('Alice');
+      expect(bobGlobal.message.senderId).toBe(alice.id);
+      expect(bobGlobal.message.text).toBe('Meet at the fountain!');
+    }
+
+    // Party chat reaches party members with Bob's exact senderId
+    world.handleMessage(alice.id, { type: 'party_create', name: 'Chatters' }, 1100);
+    world.handleMessage(bob.id, { type: 'party_join', partyId: alice.partyId! }, 1150);
+    world.handleMessage(bob.id, { type: 'chat', channel: 'party', text: 'Ready for crypt!' }, 1200);
+    const aliceParty = [...p1Msgs].reverse().find((m) => m.type === 'chat' && m.message.channel === 'party');
+    expect(aliceParty && aliceParty.type === 'chat').toBe(true);
+    if (aliceParty && aliceParty.type === 'chat') {
+      expect(aliceParty.message.sender).toBe('Bob');
+      expect(aliceParty.message.senderId).toBe(bob.id);
+      expect(aliceParty.message.text).toBe('Ready for crypt!');
+    }
+  });
 });

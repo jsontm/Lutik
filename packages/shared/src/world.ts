@@ -1852,6 +1852,7 @@ export class GameWorld {
       id: generateId(),
       channel,
       sender: sp.state.name,
+      senderId: sp.state.id,
       text,
       timestamp: nowMs
     };

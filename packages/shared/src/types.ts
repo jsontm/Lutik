@@ -363,6 +363,7 @@ export interface ChatMessage {
   id: string;
   channel: 'global' | 'party' | 'system' | 'combat';
   sender: string;
+  senderId?: string;
   text: string;
   timestamp: number;
 }

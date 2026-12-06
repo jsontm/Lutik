@@ -782,6 +782,7 @@ network.subscribe((msg: ServerMessage) => {
     case 'chat':
       chatLog.push(msg.message);
       if (chatLog.length > 100) chatLog.shift();
+      renderer.pushChatBubble(msg.message);
       if (openModal === 'chat') renderOpenModal(true);
       break;
 
