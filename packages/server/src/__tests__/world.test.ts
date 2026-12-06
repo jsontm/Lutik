@@ -7,6 +7,8 @@ import {
   GameWorld,
   getEffectiveItemStats,
   MemoryCharacterStore,
+  MONSTER_TEMPLATES,
+  PLAYER_SPEED_TILES_PER_SEC,
   rollRarity,
   type ServerMessage
 } from '@lutik/shared';
@@ -231,8 +233,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const startY = ranger.y;
     world.tick(1000);
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 0.866, vy: 0.5 }, 1000);
-    world.tick(1050); // 50ms tick
-    world.tick(1100); // 100ms elapsed total (~0.56 tiles traveled continuously)
+    world.tick(1100); // 100ms tick
+    world.tick(1200); // 200ms elapsed total (~0.56 tiles traveled continuously at 2.8 tiles/sec)
 
     expect(ranger.x).toBeGreaterThan(startX + 0.3);
     expect(ranger.y).toBeGreaterThan(startY + 0.15);
@@ -240,16 +242,16 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(Number.isInteger(ranger.x)).toBe(false);
 
     // Stop stick -> halts immediately
-    world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, 1100);
+    world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, 1200);
     const stoppedX = ranger.x;
-    world.tick(1150);
+    world.tick(1250);
     expect(ranger.x).toBeCloseTo(stoppedX, 5);
 
     // Smooth wall-sliding against north tree border (y=1.0 -> try pushing NE)
     ranger.x = 5;
     ranger.y = 1.05;
-    world.handleMessage(ranger.id, { type: 'move_stick', vx: 0.7, vy: -0.7 }, 1200);
-    world.tick(1350);
+    world.handleMessage(ranger.id, { type: 'move_stick', vx: 0.7, vy: -0.7 }, 1300);
+    world.tick(1550);
     expect(ranger.x).toBeGreaterThan(5.3);
     expect(ranger.y).toBeGreaterThanOrEqual(0.75); // Never clips into solid y=0 tree row
 
@@ -257,7 +259,7 @@ describe('Lutik MMORPG Core Systems', () => {
     ranger.x = 21.1;
     ranger.y = 8;
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 1, vy: 0 }, 2000);
-    world.tick(2150);
+    world.tick(2200);
     expect(ranger.zoneId).toBe('meadows');
   });
 
@@ -540,11 +542,13 @@ describe('Lutik MMORPG Core Systems', () => {
     ranger.y = spider.y;
     const hpStart = ranger.hp;
     let enemyProjectilesSeen = 0;
+    let firedAt = 1100;
     for (let t = 1100; t <= 3200; t += 50) {
       world.tick(t);
       const enemyShots = getSnap()!.projectiles.filter((p) => p.ownerKind === 'monster');
       if (enemyShots.length > 0) {
         enemyProjectilesSeen = Math.max(enemyProjectilesSeen, enemyShots.length);
+        firedAt = t;
         // Immediately sidestep sharply north using analog stick to dodge the volley!
         world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: -1 }, t);
         break;
@@ -553,10 +557,10 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(enemyProjectilesSeen).toBeGreaterThanOrEqual(2); // Briar Spider fires 2-shot venom V-spread
 
     // Keep sidestepping out of the line of fire while shots pass harmlessly by
-    for (let t = 3250; t <= 4000; t += 50) {
+    for (let t = firedAt + 50; t <= firedAt + 1400; t += 50) {
       world.tick(t);
     }
-    world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, 4000);
+    world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, firedAt + 1400);
     expect(ranger.hp).toBe(hpStart); // Completely dodged!
 
     // Now stand still in front of an Emerald Slime and verify un-dodged enemy projectiles DO deal damage!
@@ -673,5 +677,65 @@ describe('Lutik MMORPG Core Systems', () => {
     world.tick(3000);
     expect(ranger.lastAttackAt).toBe(1060);
     expect(ranger.isAttacking).toBe(false);
+  });
+
+  it('uses halved player/enemy movement speeds and doubled enemy respawn durations', async () => {
+    expect(PLAYER_SPEED_TILES_PER_SEC).toBeCloseTo(2.8, 5);
+    expect(MONSTER_TEMPLATES.training_dummy.respawnMs).toBe(6000);
+    expect(MONSTER_TEMPLATES.emerald_slime.moveIntervalMs).toBe(1840);
+    expect(MONSTER_TEMPLATES.emerald_slime.respawnMs).toBe(14000);
+    expect(MONSTER_TEMPLATES.briar_spider.moveIntervalMs).toBe(1560);
+    expect(MONSTER_TEMPLATES.briar_spider.respawnMs).toBe(16000);
+    expect(MONSTER_TEMPLATES.goblin_scout.moveIntervalMs).toBe(1440);
+    expect(MONSTER_TEMPLATES.goblin_scout.respawnMs).toBe(18000);
+    expect(MONSTER_TEMPLATES.iron_golem.moveIntervalMs).toBe(1800);
+    expect(MONSTER_TEMPLATES.iron_golem.respawnMs).toBe(24000);
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('PacedK', 'knight', (m) => msgs.push(m));
+
+    const getSnap = () => {
+      const st = [...msgs].reverse().find((m) => m.type === 'state');
+      return st && st.type === 'state' ? st.snapshot : null;
+    };
+
+    // 1. Player moves ~1.4 tiles in 500ms at 2.8 tiles/sec
+    knight.x = 10;
+    knight.y = 10;
+    world.tick(1000);
+    world.handleMessage(knight.id, { type: 'move_stick', vx: 1, vy: 0 }, 1000);
+    for (let t = 1100; t <= 1500; t += 100) {
+      world.tick(t);
+    }
+    world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 1500);
+    expect(knight.x - 10).toBeCloseTo(1.4, 1);
+
+    // 2. Enemy respawn takes 2x as long (Training Golem = 6000ms instead of 3000ms)
+    const dummy = getSnap()!.monsters[0];
+    knight.x = dummy.x + 1;
+    knight.y = dummy.y;
+    knight.level = 30;
+    knight.skills.melee.level = 60;
+    world.handleMessage(knight.id, { type: 'target', monsterId: dummy.id, hold: true }, 2000);
+    let killedAt = 0;
+    for (let t = 2050; t <= 9000; t += 100) {
+      world.tick(t);
+      const stillAlive = getSnap()!.monsters.some((m) => m.id === dummy.id);
+      if (!stillAlive) {
+        killedAt = t;
+        break;
+      }
+    }
+    expect(killedAt).toBeGreaterThan(0);
+
+    // At +4000ms (past the old 3000ms respawn timer), Training Golem must STILL be respawning
+    world.tick(killedAt + 4000);
+    expect(getSnap()!.monsters.some((m) => m.id === dummy.id)).toBe(false);
+
+    // At +6100ms (past the doubled 6000ms respawn timer), Training Golem respawns!
+    world.tick(killedAt + 6100);
+    expect(getSnap()!.monsters.some((m) => m.id === dummy.id)).toBe(true);
   });
 });

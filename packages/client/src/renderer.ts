@@ -898,7 +898,7 @@ export class WorldRenderer {
       }
       const frameDist = Math.hypot(vp.x - loco.lastX, vp.y - loco.lastY);
       const speed = frameDist / Math.max(0.001, dtSec);
-      const isMoving = speed > 0.35 || (isSelf && localStickMoving && frameDist > 0.002);
+      const isMoving = speed > 0.2 || (isSelf && localStickMoving && frameDist > 0.002);
       loco.lastX = vp.x;
       loco.lastY = vp.y;
       loco.moving = isMoving;

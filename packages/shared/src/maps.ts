@@ -13,7 +13,7 @@ export interface ZoneBlueprint {
 
 const SOLID_TILES = new Set<TileType>(['water', 'wall', 'tree', 'fountain']);
 
-export const PLAYER_SPEED_TILES_PER_SEC = 5.6;
+export const PLAYER_SPEED_TILES_PER_SEC = 2.8;
 const PLAYER_HALF_BOX = 0.28;
 
 export function isTileWalkable(map: ZoneMapData, x: number, y: number): boolean {
