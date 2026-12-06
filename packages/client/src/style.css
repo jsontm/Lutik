@@ -1036,8 +1036,137 @@ button {
   transition: transform 0.08s ease, opacity 0.14s ease, filter 0.14s ease;
 }
 
-.radial-ability-btn:active {
+.radial-ability-btn.aimable-ability {
+  touch-action: none;
+  padding: 0;
+}
+
+.radial-ability-btn:active:not(.is-aiming) {
   transform: scale(0.91);
+}
+
+.radial-ability-btn.is-holding:not(.is-aiming) {
+  transform: scale(0.94);
+  filter: brightness(1.12);
+}
+
+.radial-ability-btn.is-aiming {
+  background: radial-gradient(circle, rgba(22, 18, 15, 0.45) 0%, rgba(12, 10, 8, 0.8) 85%) !important;
+  border-color: var(--spell-rim, #fde68a) !important;
+  box-shadow:
+    0 5px 18px rgba(0, 0, 0, 0.62),
+    inset 0 0 14px rgba(255, 255, 255, 0.12) !important;
+  transform: none;
+  z-index: 6;
+}
+
+.radial-ability-btn.is-aiming.is-canceling {
+  border-color: #ff6b6b !important;
+  box-shadow:
+    0 5px 18px rgba(0, 0, 0, 0.65),
+    0 0 16px rgba(255, 92, 92, 0.5) !important;
+}
+
+.ability-stick-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0.72);
+  border: 2px dashed var(--spell-rim, #fde68a);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.06) 0%, rgba(14, 11, 9, 0.36) 80%);
+  box-shadow: 0 0 18px rgba(0, 0, 0, 0.48);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.12s ease;
+}
+
+.radial-ability-btn.is-aiming .ability-stick-ring {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.radial-ability-btn.is-aiming.is-canceling .ability-stick-ring {
+  border-color: #ff6b6b;
+  background: radial-gradient(circle, rgba(239, 68, 68, 0.22) 0%, rgba(69, 10, 10, 0.42) 85%);
+}
+
+.ability-stick-knob {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 3px;
+  pointer-events: none;
+  will-change: transform;
+  transition: width 0.1s ease, height 0.1s ease, background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.radial-ability-btn.is-aiming .ability-stick-knob {
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--spell-rim, #fef08a);
+  background: radial-gradient(circle at 30% 25%, var(--spell-bg2, #3b82f6) 0%, var(--spell-bg, #1e3a8a) 82%);
+  box-shadow:
+    0 5px 15px rgba(0, 0, 0, 0.7),
+    0 0 14px rgba(255, 255, 255, 0.25),
+    inset 0 1px 3px rgba(255, 255, 255, 0.35);
+}
+
+.radial-ability-btn.is-aiming.is-canceling .ability-stick-knob {
+  border-color: #fca5a5;
+  background: radial-gradient(circle at 30% 25%, #ef4444 0%, #7f1d1d 85%);
+}
+
+.radial-ability-btn.is-aiming .radial-key-hint,
+.radial-ability-btn.is-aiming .radial-cost-badge {
+  opacity: 0;
+}
+
+.radial-ability-btn.is-aiming .radial-ability-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.radial-ability-btn.is-aiming .radial-ability-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.radial-ability-btn.is-aiming .radial-ability-name {
+  font-size: 0.48rem;
+  max-width: 38px;
+}
+
+.ability-cancel-tag {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(153, 27, 27, 0.94);
+  border: 1px solid #fca5a5;
+  color: #fff1f2;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.1s ease;
+}
+
+.radial-ability-btn.is-aiming.is-canceling .ability-cancel-tag {
+  opacity: 1;
 }
 
 .radial-ability-btn.on-cooldown {
@@ -2277,6 +2406,16 @@ button {
     height: 54px;
   }
 
+  .ability-stick-ring {
+    width: 84px;
+    height: 84px;
+  }
+
+  .radial-ability-btn.is-aiming .ability-stick-knob {
+    width: 40px;
+    height: 40px;
+  }
+
   .radial-slot-0 {
     right: 100px;
     bottom: 20px;
@@ -2428,6 +2567,16 @@ button {
   .radial-ability-btn {
     width: 48px;
     height: 48px;
+  }
+
+  .ability-stick-ring {
+    width: 76px;
+    height: 76px;
+  }
+
+  .radial-ability-btn.is-aiming .ability-stick-knob {
+    width: 36px;
+    height: 36px;
   }
 
   .radial-slot-0 {
