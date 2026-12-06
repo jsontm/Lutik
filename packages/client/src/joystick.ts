@@ -1,3 +1,4 @@
+import type { MonsterState } from '@lutik/shared';
 import type { TapPickResult } from './renderer';
 
 export interface StickVector {
@@ -15,12 +16,16 @@ export interface DynamicJoystickOptions {
   onStickInput: (vec: StickVector) => void;
   onStickNetwork: (vec: StickVector) => void;
   onEntityTap: (hit: Exclude<TapPickResult, { kind: 'tile' }>) => void;
+  onMonsterPressStart?: (monster: MonsterState) => void;
+  onMonsterPressEnd?: () => void;
+  onMonsterTapOnce?: (monster: MonsterState) => void;
   onGroundTap?: () => boolean;
   onStickActivate?: () => void;
 }
 
 const DEADZONE_PX = 8;
 const DRAG_PROMOTE_PX = 13;
+const CORNER_MONSTER_HOLD_MS = 180;
 const NETWORK_THROTTLE_MS = 32;
 
 /**
@@ -28,10 +33,12 @@ const NETWORK_THROTTLE_MS = 32;
  * - Activates anywhere in the bottom-left corner movement zone.
  * - Anchors right where the user first touches and dynamically appears there.
  * - Outputs smooth continuous 360-degree velocity vectors (vx, vy) with proportional speed.
- * - Multi-touch safe (tracks a single pointerId so the right thumb can tap monsters/NPCs/spells freely).
+ * - Multi-touch safe (tracks joystick pointer and monster-hold pointer independently so the
+ *   right thumb can tap/hold monsters/NPCs/spells while the left thumb steers).
  */
 export class DynamicJoystick {
   private activePointerId: number | null = null;
+  private monsterHoldPointerId: number | null = null;
   private isStickVisible = false;
   private anchorX = 0;
   private anchorY = 0;
@@ -44,10 +51,33 @@ export class DynamicJoystick {
     startY: number;
     hit: Exclude<TapPickResult, { kind: 'tile' }>;
   } | null = null;
+  private cornerMonsterHoldTimer: ReturnType<typeof setTimeout> | null = null;
   private hintPulseTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly opts: DynamicJoystickOptions) {
     this.bindEvents();
+  }
+
+  private clearCornerMonsterTimer(): void {
+    if (this.cornerMonsterHoldTimer) {
+      clearTimeout(this.cornerMonsterHoldTimer);
+      this.cornerMonsterHoldTimer = null;
+    }
+  }
+
+  private startMonsterHold(pointerId: number, monster: MonsterState): void {
+    this.monsterHoldPointerId = pointerId;
+    if (this.opts.onMonsterPressStart) {
+      this.opts.onMonsterPressStart(monster);
+    } else {
+      this.opts.onEntityTap({ kind: 'monster', monster });
+    }
+  }
+
+  private endMonsterHold(): void {
+    if (this.monsterHoldPointerId === null) return;
+    this.monsterHoldPointerId = null;
+    this.opts.onMonsterPressEnd?.();
   }
 
   private getMaxRadius(): number {
@@ -75,21 +105,43 @@ export class DynamicJoystick {
 
       if (this.activePointerId !== null) {
         if (isEntity) {
-          this.opts.onEntityTap(hit);
+          if (hit.kind === 'monster') {
+            this.startMonsterHold(ev.pointerId, hit.monster);
+          } else {
+            this.opts.onEntityTap(hit);
+          }
         } else if (!inCorner) {
           this.opts.onGroundTap?.();
         }
         return;
       }
 
+      // Mouse clicks on monsters anywhere on screen immediately engage press-and-hold attack
+      if (hit?.kind === 'monster' && ev.pointerType === 'mouse') {
+        this.startMonsterHold(ev.pointerId, hit.monster);
+        return;
+      }
+
       if (inCorner) {
         if (isEntity) {
+          this.clearCornerMonsterTimer();
           this.pendingEntityTap = {
             pointerId: ev.pointerId,
             startX: ev.clientX,
             startY: ev.clientY,
             hit
           };
+          if (hit.kind === 'monster') {
+            const monster = hit.monster;
+            const pid = ev.pointerId;
+            this.cornerMonsterHoldTimer = setTimeout(() => {
+              this.cornerMonsterHoldTimer = null;
+              if (this.pendingEntityTap && this.pendingEntityTap.pointerId === pid) {
+                this.pendingEntityTap = null;
+                this.startMonsterHold(pid, monster);
+              }
+            }, CORNER_MONSTER_HOLD_MS);
+          }
           try {
             canvas.setPointerCapture(ev.pointerId);
           } catch {
@@ -107,7 +159,11 @@ export class DynamicJoystick {
       }
 
       if (isEntity) {
-        this.opts.onEntityTap(hit);
+        if (hit.kind === 'monster') {
+          this.startMonsterHold(ev.pointerId, hit.monster);
+        } else {
+          this.opts.onEntityTap(hit);
+        }
       } else {
         const handled = this.opts.onGroundTap?.() ?? false;
         if (!handled) {
@@ -123,6 +179,7 @@ export class DynamicJoystick {
           ev.clientY - this.pendingEntityTap.startY
         );
         if (dist >= DRAG_PROMOTE_PX) {
+          this.clearCornerMonsterTimer();
           const { startX, startY, pointerId } = this.pendingEntityTap;
           this.pendingEntityTap = null;
           this.activateStick(pointerId, startX, startY);
@@ -137,10 +194,19 @@ export class DynamicJoystick {
     });
 
     const handleEnd = (ev: PointerEvent) => {
+      if (this.monsterHoldPointerId === ev.pointerId) {
+        this.endMonsterHold();
+      }
+
       if (this.pendingEntityTap && ev.pointerId === this.pendingEntityTap.pointerId) {
+        this.clearCornerMonsterTimer();
         const hit = this.pendingEntityTap.hit;
         this.pendingEntityTap = null;
-        this.opts.onEntityTap(hit);
+        if (hit.kind === 'monster' && this.opts.onMonsterTapOnce) {
+          this.opts.onMonsterTapOnce(hit.monster);
+        } else {
+          this.opts.onEntityTap(hit);
+        }
         return;
       }
 
@@ -149,9 +215,13 @@ export class DynamicJoystick {
       }
     };
 
-    canvas.addEventListener('pointerup', handleEnd);
-    canvas.addEventListener('pointercancel', handleEnd);
-    window.addEventListener('blur', () => this.releaseStick());
+    window.addEventListener('pointerup', handleEnd);
+    window.addEventListener('pointercancel', handleEnd);
+    window.addEventListener('blur', () => {
+      this.clearCornerMonsterTimer();
+      this.endMonsterHold();
+      this.releaseStick();
+    });
   }
 
   private activateStick(pointerId: number, clientX: number, clientY: number): void {

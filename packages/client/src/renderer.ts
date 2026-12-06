@@ -813,6 +813,7 @@ export class WorldRenderer {
       const drawX = px + (ts - drawW) / 2;
       const drawY = py + (ts - drawH);
       const isTargeted = this.self.targetId === mon.id;
+      const isActivelyAttacking = isTargeted && this.self.isAttacking;
       const isFacingCandidate = facingCandidate?.id === mon.id;
       const inClassRange = Math.hypot(vp.x - selfPos.x, vp.y - selfPos.y) <= selfClassRange;
       const bob = mon.isTrainingDummy ? 0 : Math.sin(now / 240 + mon.x * 2) * 1.4;
@@ -850,11 +851,11 @@ export class WorldRenderer {
           mon.isBoss ? '#ffd54f' : '#f0e6d8'
         );
 
-        // Bobbing targeting chevron above the closest enemy the player is facing (Auto-Attack button target)
+        // Bobbing targeting chevron above the closest enemy the player is facing (Basic Attack button target)
         if (isFacingCandidate) {
           const chevX = px + ts / 2;
           const chevY = barY - 28 + Math.sin(now / 170) * 2.2;
-          const chevFill = isTargeted ? '#ff6842' : inClassRange ? '#ffe066' : '#f5e2a0';
+          const chevFill = isActivelyAttacking ? '#ff6842' : inClassRange ? '#ffe066' : '#f5e2a0';
           ctx.save();
           ctx.translate(chevX, chevY);
           ctx.beginPath();
@@ -865,7 +866,7 @@ export class WorldRenderer {
           ctx.lineTo(5.2, -5.2);
           ctx.lineTo(9, -2.5);
           ctx.closePath();
-          ctx.shadowColor = isTargeted ? 'rgba(255, 92, 56, 0.7)' : 'rgba(255, 213, 79, 0.65)';
+          ctx.shadowColor = isActivelyAttacking ? 'rgba(255, 92, 56, 0.7)' : 'rgba(255, 213, 79, 0.65)';
           ctx.shadowBlur = 7;
           ctx.strokeStyle = '#140f0a';
           ctx.lineWidth = 3.6;

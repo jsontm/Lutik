@@ -761,7 +761,8 @@ button {
   opacity: 0.76;
 }
 
-.auto-attack-btn:active {
+.auto-attack-btn:active,
+.auto-attack-btn.is-pressed {
   transform: scale(0.93);
 }
 
@@ -775,7 +776,8 @@ button {
     inset 0 1px 0 rgba(255, 240, 195, 0.4);
 }
 
-.auto-attack-btn.is-attacking {
+.auto-attack-btn.is-attacking,
+.auto-attack-btn.is-pressed.has-target {
   opacity: 1;
   border-color: #ff7e5f;
   background: radial-gradient(circle at 35% 28%, #6e2d20 0%, #361712 72%, #1f0e0b 100%);

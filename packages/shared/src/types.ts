@@ -440,7 +440,8 @@ export type ClientMessage =
   | { type: 'step'; dir: Direction }
   | { type: 'move_vec'; dx: -1 | 0 | 1; dy: -1 | 0 | 1 }
   | { type: 'move_stick'; vx: number; vy: number }
-  | { type: 'target'; monsterId: string | null }
+  | { type: 'target'; monsterId: string | null; hold?: boolean }
+  | { type: 'attack_release' }
   | { type: 'cast_spell'; spellId: string; aimX?: number; aimY?: number }
   | { type: 'use_item'; itemId: string }
   | { type: 'equip_item'; itemId: string }
