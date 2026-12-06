@@ -327,15 +327,17 @@ function buildMeadows(): ZoneBlueprint {
     },
     spawns: [
       { templateId: 'emerald_slime', x: 6, y: 6 },
-      { templateId: 'emerald_slime', x: 9, y: 7 },
       { templateId: 'emerald_slime', x: 8, y: 13 },
       { templateId: 'emerald_slime', x: 11, y: 15 },
+      { templateId: 'wild_boar', x: 10, y: 12 },
+      { templateId: 'wild_boar', x: 21, y: 10 },
       { templateId: 'briar_spider', x: 13, y: 5 },
       { templateId: 'briar_spider', x: 14, y: 14 },
       { templateId: 'briar_spider', x: 20, y: 6 },
-      { templateId: 'goblin_scout', x: 22, y: 12 },
-      { templateId: 'goblin_scout', x: 24, y: 7 },
-      { templateId: 'goblin_scout', x: 23, y: 15 }
+      { templateId: 'timber_wolf', x: 15, y: 16 },
+      { templateId: 'timber_wolf', x: 22, y: 4 },
+      { templateId: 'goblin_scout', x: 22, y: 13 },
+      { templateId: 'goblin_scout', x: 24, y: 7 }
     ]
   };
 }
@@ -396,10 +398,10 @@ function buildRuins(): ZoneBlueprint {
     spawns: [
       { templateId: 'crypt_skeleton', x: 6, y: 7 },
       { templateId: 'crypt_skeleton', x: 8, y: 13 },
-      { templateId: 'crypt_skeleton', x: 16, y: 6 },
+      { templateId: 'bone_archer', x: 16, y: 6 },
+      { templateId: 'bone_archer', x: 16, y: 15 },
       { templateId: 'ember_imp', x: 18, y: 13 },
       { templateId: 'ember_imp', x: 21, y: 7 },
-      { templateId: 'ember_imp', x: 15, y: 16 },
       { templateId: 'iron_golem', x: 21, y: 14 },
       { templateId: 'iron_golem', x: 12, y: 16 }
     ]

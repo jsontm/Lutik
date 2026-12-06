@@ -757,6 +757,278 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     )
   );
 
+  // Wild Boar (facing right): Muscular russet hide, bristled dorsal mane, curved ivory tusks, fierce eyes
+  m.set(
+    'boar',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Curled little tail on left rump
+        px(ctx, 3, 15, '#472417', 2, 2);
+        px(ctx, 2, 13, '#5c3120', 2, 2);
+        // Sturdy trotting legs & obsidian hooves
+        px(ctx, 7, 22, '#472417', 3, 5);
+        px(ctx, 7, 27, '#241712', 3, 3);
+        px(ctx, 11, 23, '#3b1d12', 3, 4);
+        px(ctx, 11, 27, '#241712', 3, 3);
+        px(ctx, 19, 22, '#472417', 3, 5);
+        px(ctx, 19, 27, '#241712', 3, 3);
+        px(ctx, 22, 23, '#3b1d12', 3, 4);
+        px(ctx, 22, 27, '#241712', 3, 3);
+        // Barrel-chested boar body
+        fillPixelEllipse(ctx, 14, 18, 9, 6, '#5c3120');
+        fillPixelEllipse(ctx, 15, 16, 7, 4, '#7a442d');
+        px(ctx, 10, 14, '#96583c', 8, 2);
+        // Bristling dark spine mane along arched back
+        px(ctx, 9, 10, '#361c12', 11, 3);
+        px(ctx, 11, 9, '#4a2618', 7, 2);
+        px(ctx, 13, 8, '#2b150d', 3, 1);
+        // Heavy boar head & pointed ear
+        px(ctx, 18, 10, '#4a2618', 3, 3);
+        px(ctx, 19, 11, '#8c5345', 1, 2);
+        fillPixelEllipse(ctx, 22, 17, 5, 5, '#6b3a26');
+        fillPixelEllipse(ctx, 23, 16, 3, 3, '#854b33');
+        // Snout & nostrils
+        px(ctx, 26, 17, '#a86452', 4, 4);
+        px(ctx, 27, 17, '#c47d6a', 2, 2);
+        px(ctx, 28, 18, '#381a14', 1, 2);
+        // Fierce glowing crimson-amber eye & furrowed brow
+        px(ctx, 21, 14, '#2b150d', 4, 1);
+        px(ctx, 22, 15, '#ff4f38', 2, 2);
+        px(ctx, 23, 15, '#ffe066', 1, 1);
+        // Gleaming curved ivory tusks jutting upward from jaw!
+        px(ctx, 24, 20, '#d9ccb4', 3, 2);
+        px(ctx, 26, 18, '#fff8e6', 2, 3);
+        px(ctx, 27, 15, '#ffffff', 2, 3);
+        px(ctx, 28, 14, '#fff8e6', 1, 2);
+      }),
+      '#1a0f0a'
+    )
+  );
+
+  // Wild Boar Charge Pose: Head lowered low, tusks aimed straight ahead, splayed galloping hooves!
+  m.set(
+    'boar_charge',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Streaming tail & splayed galloping legs
+        px(ctx, 1, 14, '#472417', 3, 2);
+        px(ctx, 4, 22, '#3b1d12', 4, 4);
+        px(ctx, 2, 26, '#241712', 4, 3);
+        px(ctx, 9, 23, '#472417', 3, 4);
+        px(ctx, 8, 27, '#241712', 3, 3);
+        px(ctx, 20, 22, '#472417', 4, 4);
+        px(ctx, 22, 26, '#241712', 4, 3);
+        // Lunging horizontal muscular torso
+        fillPixelEllipse(ctx, 13, 18, 9, 5, '#5c3120');
+        fillPixelEllipse(ctx, 14, 16, 7, 4, '#7a442d');
+        px(ctx, 7, 12, '#361c12', 12, 3);
+        px(ctx, 10, 11, '#4a2618', 7, 2);
+        // Lowered battering-ram head
+        px(ctx, 18, 13, '#4a2618', 3, 2);
+        fillPixelEllipse(ctx, 22, 19, 5, 4, '#6b3a26');
+        px(ctx, 25, 19, '#b56d59', 4, 4);
+        // Blazing enraged eye
+        px(ctx, 21, 17, '#ff3b30', 3, 2);
+        px(ctx, 23, 17, '#fff3a1', 1, 1);
+        // Tusks thrust forward like spears!
+        px(ctx, 25, 21, '#d9ccb4', 3, 2);
+        px(ctx, 27, 19, '#fff8e6', 4, 2);
+        px(ctx, 29, 17, '#ffffff', 2, 2);
+      }),
+      '#1a0f0a'
+    )
+  );
+
+  // Timber Wolf (facing right): Sleek silver-ash coat, pointed ears, bushy tail, glowing amber eyes
+  m.set(
+    'wolf',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Bushy swept tail
+        px(ctx, 2, 15, '#565e6b', 6, 3);
+        px(ctx, 3, 14, '#737d8c', 5, 2);
+        px(ctx, 2, 16, '#cfd7e3', 2, 2);
+        // Athletic legs & dark paws
+        px(ctx, 8, 21, '#565e6b', 3, 6);
+        px(ctx, 8, 27, '#2d333d', 3, 3);
+        px(ctx, 12, 22, '#434a54', 3, 5);
+        px(ctx, 12, 27, '#2d333d', 3, 3);
+        px(ctx, 18, 21, '#565e6b', 3, 6);
+        px(ctx, 18, 27, '#2d333d', 3, 3);
+        px(ctx, 21, 22, '#434a54', 3, 5);
+        px(ctx, 21, 27, '#2d333d', 3, 3);
+        // Lean grey body & cream chest ruff
+        fillPixelEllipse(ctx, 14, 18, 8, 5, '#646e7d');
+        fillPixelEllipse(ctx, 14, 16, 7, 3, '#838fa1');
+        px(ctx, 10, 21, '#cfd7e3', 9, 2);
+        px(ctx, 18, 15, '#d8dfe8', 5, 5);
+        // Pointed wolf ears & sharp head
+        px(ctx, 18, 6, '#565e6b', 2, 5);
+        px(ctx, 21, 7, '#646e7d', 2, 4);
+        px(ctx, 19, 8, '#a88c8c', 1, 2);
+        fillPixelEllipse(ctx, 22, 13, 5, 4, '#737d8c');
+        px(ctx, 20, 10, '#9aa5b5', 5, 2);
+        // Snout, black nose & gleaming white fangs
+        px(ctx, 25, 13, '#8c97a8', 5, 3);
+        px(ctx, 28, 13, '#1e2229', 2, 2);
+        px(ctx, 25, 16, '#ffffff', 4, 1);
+        px(ctx, 26, 17, '#ffffff', 1, 1);
+        px(ctx, 28, 17, '#ffffff', 1, 1);
+        // Fierce amber predator eye
+        px(ctx, 22, 11, '#ffbe3b', 2, 2);
+        px(ctx, 23, 11, '#fff6c2', 1, 1);
+      }),
+      '#151820'
+    )
+  );
+
+  // Timber Wolf Lunge Bite Pose: Stretched leaping body with jaws snapped open wide!
+  m.set(
+    'wolf_attack',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Streaming tail & outstretched leaping paws
+        px(ctx, 1, 16, '#565e6b', 6, 3);
+        px(ctx, 1, 17, '#cfd7e3', 2, 2);
+        px(ctx, 4, 23, '#434a54', 5, 3);
+        px(ctx, 2, 25, '#2d333d', 3, 3);
+        px(ctx, 21, 21, '#646e7d', 6, 3);
+        px(ctx, 25, 23, '#2d333d', 4, 3);
+        // Lunging torso
+        fillPixelEllipse(ctx, 13, 18, 8, 4, '#646e7d');
+        fillPixelEllipse(ctx, 14, 16, 7, 3, '#838fa1');
+        px(ctx, 16, 16, '#d8dfe8', 5, 4);
+        // Laid-back ears & snapping open jaws!
+        px(ctx, 17, 9, '#565e6b', 4, 2);
+        fillPixelEllipse(ctx, 22, 14, 5, 4, '#737d8c');
+        px(ctx, 25, 11, '#9aa5b5', 5, 3);
+        px(ctx, 28, 11, '#1e2229', 2, 2);
+        px(ctx, 25, 16, '#737d8c', 5, 2);
+        px(ctx, 25, 14, '#7d1e2b', 4, 2);
+        px(ctx, 26, 13, '#ffffff', 1, 2);
+        px(ctx, 28, 13, '#ffffff', 1, 2);
+        px(ctx, 27, 16, '#ffffff', 2, 1);
+        // Glowing amber eye
+        px(ctx, 22, 12, '#ffbe3b', 2, 2);
+        px(ctx, 23, 12, '#ffffff', 1, 1);
+      }),
+      '#151820'
+    )
+  );
+
+  // Crypt Skeleton Sword Slash Pose: Notched bone-iron sword swept horizontally forward!
+  m.set(
+    'skeleton_attack',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 8, 14, '#2d2836', 12, 13);
+        px(ctx, 10, 22, '#e3ddd1', 2, 8);
+        px(ctx, 18, 22, '#e3ddd1', 2, 8);
+        px(ctx, 9, 28, '#bfb7a8', 3, 2);
+        px(ctx, 18, 28, '#bfb7a8', 3, 2);
+        px(ctx, 14, 13, '#e3ddd1', 2, 9);
+        for (const ry of [14, 17, 20]) {
+          px(ctx, 10, ry, '#e8e2d5', 10, 2);
+          px(ctx, 11, ry, '#ffffff', 6, 1);
+        }
+        // Lunging skeletal arm + horizontally extended sword + slash glint!
+        px(ctx, 7, 15, '#d9d2c5', 3, 6);
+        px(ctx, 20, 15, '#e8e2d5', 5, 3);
+        px(ctx, 23, 13, '#7a5a3a', 2, 7);
+        px(ctx, 25, 15, '#ffffff', 6, 2);
+        px(ctx, 25, 17, '#b8c4d4', 5, 2);
+        px(ctx, 24, 12, '#e8f1ff', 5, 1);
+        // Bleached skull leaning forward
+        fillPixelEllipse(ctx, 16, 8, 6, 5, '#e8e2d5');
+        px(ctx, 13, 4, '#ffffff', 5, 2);
+        px(ctx, 13, 8, '#1e1a18', 3, 2);
+        px(ctx, 18, 8, '#ff5947', 2, 2);
+        px(ctx, 13, 12, '#cfc8ba', 6, 2);
+      }),
+      '#181617'
+    )
+  );
+
+  // Bone Archer (facing right): Hooded amethyst cowl over bleached skull, quiver & drawn bone longbow!
+  m.set(
+    'skeleton_archer',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Quiver of violet-fletched bone arrows on back
+        px(ctx, 6, 9, '#5e4028', 3, 8);
+        px(ctx, 5, 7, '#c47dff', 2, 3);
+        px(ctx, 7, 6, '#e0b3ff', 2, 3);
+        // Tattered amethyst ranger cloak
+        px(ctx, 9, 13, '#3b2257', 12, 14);
+        px(ctx, 10, 14, '#593482', 6, 11);
+        // Bony legs
+        px(ctx, 11, 22, '#e3ddd1', 2, 8);
+        px(ctx, 17, 22, '#e3ddd1', 2, 8);
+        px(ctx, 10, 28, '#bfb7a8', 3, 2);
+        px(ctx, 17, 28, '#bfb7a8', 3, 2);
+        // Exposed ribcage beneath cloak
+        for (const ry of [15, 18, 20]) {
+          px(ctx, 12, ry, '#e8e2d5', 7, 2);
+          px(ctx, 13, ry, '#ffffff', 4, 1);
+        }
+        // Hooded amethyst cowl framing skull with glowing violet eyes
+        px(ctx, 10, 3, '#4a2d6b', 11, 3);
+        px(ctx, 9, 5, '#5e3887', 13, 8);
+        px(ctx, 11, 4, '#7d4eb0', 6, 2);
+        fillPixelEllipse(ctx, 16, 9, 4, 4, '#e8e2d5');
+        px(ctx, 14, 8, '#c47dff', 2, 2);
+        px(ctx, 18, 8, '#c47dff', 2, 2);
+        px(ctx, 18, 8, '#ffffff', 1, 1);
+        // Skeletal bow arm & curved ivory bone longbow with cursed arrow nocked!
+        px(ctx, 19, 16, '#e3ddd1', 6, 2);
+        px(ctx, 24, 9, '#d9cfc0', 2, 3);
+        px(ctx, 26, 11, '#efe8d8', 2, 4);
+        px(ctx, 27, 15, '#ffffff', 2, 5);
+        px(ctx, 26, 20, '#efe8d8', 2, 4);
+        px(ctx, 24, 23, '#d9cfc0', 2, 3);
+        // Bowstring & glowing violet-tipped bone arrow
+        px(ctx, 23, 11, '#cfc8d9', 1, 12);
+        px(ctx, 21, 17, '#f2ead8', 9, 1);
+        px(ctx, 28, 16, '#c47dff', 3, 3);
+        px(ctx, 30, 17, '#ffffff', 1, 1);
+      }),
+      '#16101f'
+    )
+  );
+
+  // Ashen Golem Seismic Slam Pose: Both massive boulder fists raised high overhead glowing molten orange!
+  m.set(
+    'golem_slam',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Planted heavy legs
+        px(ctx, 8, 22, '#57524e', 6, 8);
+        px(ctx, 18, 22, '#57524e', 6, 8);
+        px(ctx, 9, 22, '#756f6a', 3, 6);
+        px(ctx, 19, 22, '#756f6a', 3, 6);
+        // Massive torso with blazing magma cracks
+        px(ctx, 6, 11, '#69625d', 20, 12);
+        px(ctx, 7, 11, '#8a827b', 14, 4);
+        px(ctx, 11, 14, '#ff6d1f', 10, 6);
+        px(ctx, 13, 15, '#ffe066', 6, 4);
+        px(ctx, 15, 16, '#ffffff', 2, 2);
+        // Both huge boulder fists hoisted overhead ready to smash!
+        px(ctx, 1, 3, '#5c5652', 7, 11);
+        px(ctx, 2, 3, '#8a827b', 4, 7);
+        px(ctx, 3, 5, '#ffaa33', 3, 3);
+        px(ctx, 24, 3, '#5c5652', 7, 11);
+        px(ctx, 25, 3, '#8a827b', 4, 7);
+        px(ctx, 26, 5, '#ffaa33', 3, 3);
+        // Head glowing bright molten gold
+        px(ctx, 10, 4, '#736c66', 12, 8);
+        px(ctx, 11, 4, '#968f88', 8, 2);
+        px(ctx, 12, 7, '#ffe066', 3, 2);
+        px(ctx, 17, 7, '#ffe066', 3, 2);
+      }),
+      '#1a1715'
+    )
+  );
+
   return m;
 }
 
