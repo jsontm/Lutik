@@ -274,3 +274,18 @@ export const SPELLS: Record<string, SpellDef> = {
 export function getSpellsForClass(classId: ClassId): SpellDef[] {
   return Object.values(SPELLS).filter((s) => s.classId === classId);
 }
+
+/**
+ * Returns true for offensive directional abilities (skillshots, fan volleys, aimed AoEs)
+ * that use Brawl Stars-style drag-to-aim and fire on release rather than instant cast.
+ */
+export function isAimableAttackSpell(spell: SpellDef | undefined | null): boolean {
+  if (!spell) return false;
+  return (
+    spell.kind === 'skillshot' ||
+    spell.kind === 'fan_shot' ||
+    spell.kind === 'aimed_aoe' ||
+    spell.kind === 'damage' ||
+    spell.kind === 'aoe'
+  );
+}

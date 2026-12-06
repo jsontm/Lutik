@@ -811,20 +811,28 @@ export class GameWorld {
 
     const zone = this.getZoneForPlayer(sp);
 
-    // Optional fresh 360-degree aim direction from client
-    if (
+    // Optional fresh 360-degree aim direction from client (e.g. ability drag-and-release aim stick)
+    const hasExplicitAim =
       typeof explicitAimX === 'number' &&
       typeof explicitAimY === 'number' &&
       Number.isFinite(explicitAimX) &&
       Number.isFinite(explicitAimY) &&
-      Math.hypot(explicitAimX, explicitAimY) >= 0.1
-    ) {
-      this.setPlayerAim(sp, explicitAimX, explicitAimY);
-    }
+      Math.hypot(explicitAimX, explicitAimY) >= 0.1;
 
-    const aimMag = Math.hypot(sp.state.aimX, sp.state.aimY);
-    const aimX = aimMag >= 0.05 ? sp.state.aimX / aimMag : 1;
-    const aimY = aimMag >= 0.05 ? sp.state.aimY / aimMag : 0;
+    let aimX: number;
+    let aimY: number;
+    if (hasExplicitAim) {
+      const explicitMag = Math.hypot(explicitAimX!, explicitAimY!);
+      aimX = explicitAimX! / explicitMag;
+      aimY = explicitAimY! / explicitMag;
+      if (!sp.manualAimActive) {
+        this.setPlayerAim(sp, aimX, aimY);
+      }
+    } else {
+      const aimMag = Math.hypot(sp.state.aimX, sp.state.aimY);
+      aimX = aimMag >= 0.05 ? sp.state.aimX / aimMag : 1;
+      aimY = aimMag >= 0.05 ? sp.state.aimY / aimMag : 0;
+    }
 
     // 1. Knight Shield Block
     if (spell.kind === 'block') {

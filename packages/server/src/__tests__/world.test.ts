@@ -6,10 +6,12 @@ import {
   findFacingTargetMonster,
   GameWorld,
   getEffectiveItemStats,
+  isAimableAttackSpell,
   MemoryCharacterStore,
   MONSTER_TEMPLATES,
   PLAYER_SPEED_TILES_PER_SEC,
   rollRarity,
+  SPELLS,
   type ServerMessage
 } from '@lutik/shared';
 
@@ -890,5 +892,72 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(dummyAfterKnight.hp).toBeLessThan(dummyHpBeforeKnight);
     world.handleMessage(knight.id, { type: 'attack_release' }, 2300);
     world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 2300);
+  });
+
+  it('classifies offensive attack abilities as drag-aimable and fires them along explicit aim vectors even while moving opposite', async () => {
+    // 1. All 7 offensive directional spells are drag-aimable; all 8 defensive/heal/buff/mobility spells stay instant
+    const aimableIds = [
+      'knight_aegis_strike',
+      'knight_radiant_cleave',
+      'wizard_arcane_bolt',
+      'wizard_frost_nova',
+      'wizard_starfall',
+      'ranger_piercing_shot',
+      'ranger_volley'
+    ];
+    const instantIds = [
+      'knight_shield_block',
+      'knight_sanctuary_mend',
+      'knight_mystic_taunt',
+      'wizard_blink',
+      'wizard_mana_barrier',
+      'ranger_dodge_roll',
+      'ranger_natures_mend',
+      'ranger_shadowstep'
+    ];
+    for (const id of aimableIds) {
+      expect(isAimableAttackSpell(SPELLS[id])).toBe(true);
+    }
+    for (const id of instantIds) {
+      expect(isAimableAttackSpell(SPELLS[id])).toBe(false);
+    }
+
+    // 2. Wizard walks EAST while releasing an aimed Frost Orb WEST -> hits Training Golem behind them!
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const wMsgs: ServerMessage[] = [];
+    const wizard = await world.addPlayer('AimWizard', 'wizard', (m) => wMsgs.push(m));
+
+    const getSnap = () => {
+      const st = [...wMsgs].reverse().find((m) => m.type === 'state');
+      return st && st.type === 'state' ? st.snapshot : null;
+    };
+
+    world.tick(1000);
+    const dummy = getSnap()!.monsters[0];
+    expect(dummy).toBeTruthy();
+
+    wizard.x = dummy.x + 3.6;
+    wizard.y = dummy.y;
+    const hpBefore = dummy.hp;
+
+    // Move East with left stick, then release Frost Orb aimed West (-1, 0)
+    world.handleMessage(wizard.id, { type: 'move_stick', vx: 1, vy: 0 }, 1050);
+    world.tick(1100);
+    world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_frost_nova', aimX: -1, aimY: 0 }, 1100);
+
+    let sawWestOrb = false;
+    for (let t = 1150; t <= 1700; t += 50) {
+      world.tick(t);
+      const snap = getSnap()!;
+      if (snap.projectiles.some((p) => p.ownerId === wizard.id && p.style === 'frost_orb' && p.vx < 0)) {
+        sawWestOrb = true;
+      }
+    }
+
+    expect(sawWestOrb).toBe(true);
+    expect(wizard.x).toBeGreaterThan(dummy.x + 4.5); // Kept walking East!
+    const dummyAfter = getSnap()!.monsters.find((m) => m.id === dummy.id)!;
+    expect(dummyAfter.hp).toBeLessThan(hpBefore); // West-aimed Frost Orb exploded on Training Golem behind Wizard!
   });
 });

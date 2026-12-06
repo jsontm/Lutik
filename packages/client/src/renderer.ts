@@ -4,6 +4,7 @@ import {
   moveContinuous,
   PLAYER_SPEED_TILES_PER_SEC,
   RARITY_TABLE,
+  SPELLS,
   type ChatMessage,
   type CombatEffectEvent,
   type GroundLoot,
@@ -94,6 +95,12 @@ export class WorldRenderer {
   private attackAimActive = false;
   private attackAimX = 1;
   private attackAimY = 0;
+  private spellAimPreview: {
+    spellId: string;
+    aimX: number;
+    aimY: number;
+    canceling: boolean;
+  } | null = null;
   private localFacing: 'left' | 'right' | null = null;
   private facingCandidateId: string | null = null;
 
@@ -182,6 +189,25 @@ export class WorldRenderer {
     return this.attackAimActive;
   }
 
+  setSpellAimPreview(spellId: string, aimX: number, aimY: number, canceling = false): void {
+    const mag = Math.hypot(aimX, aimY);
+    if (mag < 0.05) return;
+    this.spellAimPreview = {
+      spellId,
+      aimX: aimX / mag,
+      aimY: aimY / mag,
+      canceling
+    };
+  }
+
+  clearSpellAimPreview(): void {
+    this.spellAimPreview = null;
+  }
+
+  isSpellAimActive(): boolean {
+    return this.spellAimPreview !== null;
+  }
+
   facePoint(worldX: number, worldY: number): void {
     if (!this.self || this.attackAimActive) return;
     const pos = this.smoothPos.get(this.self.id) ?? { x: this.self.x, y: this.self.y };
@@ -259,6 +285,7 @@ export class WorldRenderer {
     this.localStickVx = 0;
     this.localStickVy = 0;
     this.attackAimActive = false;
+    this.spellAimPreview = null;
     audio.setFloatingActive(false);
   }
 
@@ -1040,30 +1067,57 @@ export class WorldRenderer {
         ? py - 8 - Math.sin(now / 280 + vp.x) * 2.6 - (isMoving ? 1.8 : 0)
         : py;
 
-      // During an auto-attack swing/shot or active right-stick aim, orient sprite horizontally toward aim even while kiting!
+      // During an auto-attack swing/shot or active right-stick / ability aim, orient sprite horizontally toward aim even while kiting!
+      const activeSpellPreview = isSelf ? this.spellAimPreview : null;
       const isManualAiming = isSelf && this.attackAimActive;
+      const isSpellAiming = activeSpellPreview !== null;
       let facingLeft = isSelf && this.localFacing ? this.localFacing === 'left' : p.dir === 'left';
-      if (isManualAiming && Math.abs(this.attackAimX) >= 0.12) {
+      if (activeSpellPreview && Math.abs(activeSpellPreview.aimX) >= 0.12) {
+        facingLeft = activeSpellPreview.aimX < 0;
+      } else if (isManualAiming && Math.abs(this.attackAimX) >= 0.12) {
         facingLeft = this.attackAimX < 0;
       } else if (isAttackAnim && Math.abs(p.attackDirX) >= 0.12) {
         facingLeft = p.attackDirX < 0;
       }
 
-      const aimX = isSelf ? (this.attackAimActive ? this.attackAimX : this.localAimX) : p.aimX;
-      const aimY = isSelf ? (this.attackAimActive ? this.attackAimY : this.localAimY) : p.aimY;
+      const aimX = isSelf
+        ? activeSpellPreview
+          ? activeSpellPreview.aimX
+          : this.attackAimActive
+            ? this.attackAimX
+            : this.localAimX
+        : p.aimX;
+      const aimY = isSelf
+        ? activeSpellPreview
+          ? activeSpellPreview.aimY
+          : this.attackAimActive
+            ? this.attackAimY
+            : this.localAimY
+        : p.aimY;
 
       yItems.push({
         sortY: (vp.y + 0.99) * ts,
         draw: () => {
-          // Subtle auto-attack range circle around self when targeting an enemy or actively aiming with right stick
-          if (isSelf && (this.self?.targetId || isManualAiming)) {
-            const clsRange = CLASS_DEFS[p.classId].attackRange * ts;
+          // Subtle range circle around self when targeting an enemy or actively aiming ATK / an attack ability
+          if (isSelf && (this.self?.targetId || isManualAiming || isSpellAiming)) {
+            const previewSpell = activeSpellPreview ? SPELLS[activeSpellPreview.spellId] : null;
+            const ringRangeTiles =
+              previewSpell && previewSpell.range > 0
+                ? previewSpell.kind === 'aimed_aoe' || previewSpell.kind === 'aoe'
+                  ? (previewSpell.range <= 2.6 ? 1.1 : Math.min(3.5, previewSpell.range)) + previewSpell.aoeRadius
+                  : previewSpell.range
+                : CLASS_DEFS[p.classId].attackRange;
+            const clsRange = ringRangeTiles * ts;
             ctx.save();
-            ctx.strokeStyle = isManualAiming
-              ? 'rgba(255, 118, 92, 0.34)'
-              : p.isAttacking
-                ? 'rgba(130, 232, 152, 0.34)'
-                : 'rgba(235, 190, 102, 0.28)';
+            ctx.strokeStyle = activeSpellPreview
+              ? activeSpellPreview.canceling
+                ? 'rgba(255, 92, 92, 0.35)'
+                : `${previewSpell?.color ?? '#f5c95c'}55`
+              : isManualAiming
+                ? 'rgba(255, 118, 92, 0.34)'
+                : p.isAttacking
+                  ? 'rgba(130, 232, 152, 0.34)'
+                  : 'rgba(235, 190, 102, 0.28)';
             ctx.lineWidth = 1.5;
             ctx.setLineDash([6, 6]);
             ctx.beginPath();
@@ -1072,8 +1126,155 @@ export class WorldRenderer {
             ctx.restore();
           }
 
-          // Brawl Stars-style decoupled 360-degree analog aim indicator (melee cone for Knight, aim beam for Wizard/Ranger)
-          if (isManualAiming && Math.hypot(aimX, aimY) >= 0.05) {
+          // Brawl Stars-style drag-to-aim ability preview reticle (matches exact server range, fan spread, or AoE radius!)
+          if (activeSpellPreview && Math.hypot(activeSpellPreview.aimX, activeSpellPreview.aimY) >= 0.05) {
+            const spell = SPELLS[activeSpellPreview.spellId];
+            if (spell) {
+              const originX = px + ts / 2;
+              const originY = py + ts * 0.56;
+              const ang = Math.atan2(activeSpellPreview.aimY, activeSpellPreview.aimX);
+              const accent = activeSpellPreview.canceling ? '#ff5c5c' : spell.color;
+              const fillStrong = activeSpellPreview.canceling ? 'rgba(255, 84, 84, 0.22)' : `${spell.color}48`;
+              const fillSoft = activeSpellPreview.canceling ? 'rgba(255, 84, 84, 0.06)' : `${spell.color}18`;
+              const strokeBright = activeSpellPreview.canceling ? 'rgba(255, 130, 130, 0.78)' : accent;
+
+              ctx.save();
+              ctx.translate(originX, originY);
+              ctx.rotate(ang);
+
+              if (spell.kind === 'fan_shot') {
+                // Multi-arrow fan spread (e.g. Ranger Arrow Volley — 5 rays across fanSpreadDeg)
+                const rangePx = Math.max(3, spell.range) * ts;
+                const count = spell.fanCount ?? 5;
+                const spreadRad = ((spell.fanSpreadDeg ?? 44) * Math.PI) / 180;
+                const halfSpread = spreadRad / 2;
+
+                const grad = ctx.createRadialGradient(0, 0, ts * 0.3, 0, 0, rangePx);
+                grad.addColorStop(0, fillStrong);
+                grad.addColorStop(0.8, fillSoft);
+                grad.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, rangePx, -halfSpread, halfSpread);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = strokeBright;
+                ctx.lineWidth = 1.6;
+                ctx.setLineDash([7, 5]);
+                for (let i = 0; i < count; i++) {
+                  const frac = count === 1 ? 0 : i / (count - 1) - 0.5;
+                  const rayAng = frac * spreadRad;
+                  ctx.beginPath();
+                  ctx.moveTo(Math.cos(rayAng) * ts * 0.35, Math.sin(rayAng) * ts * 0.35);
+                  ctx.lineTo(Math.cos(rayAng) * rangePx, Math.sin(rayAng) * rangePx);
+                  ctx.stroke();
+                }
+                ctx.setLineDash([]);
+
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, rangePx, -halfSpread, halfSpread);
+                ctx.stroke();
+              } else if (spell.kind === 'aimed_aoe' || spell.kind === 'aoe') {
+                // Aimed AoE zone (Knight Radiant Cleave / Wizard Astral Starfall) matching exact server castDist & aoeRadius!
+                const castDistPx = (spell.range <= 2.6 ? 1.1 : Math.min(3.5, spell.range)) * ts;
+                const aoePx = Math.max(1.2, spell.aoeRadius) * ts;
+
+                ctx.strokeStyle = strokeBright;
+                ctx.lineWidth = 1.8;
+                ctx.setLineDash([6, 5]);
+                ctx.beginPath();
+                ctx.moveTo(ts * 0.3, 0);
+                ctx.lineTo(castDistPx, 0);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                const grad = ctx.createRadialGradient(castDistPx, 0, aoePx * 0.15, castDistPx, 0, aoePx);
+                grad.addColorStop(0, fillStrong);
+                grad.addColorStop(0.82, fillSoft);
+                grad.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(castDistPx, 0, aoePx, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = strokeBright;
+                ctx.lineWidth = 2.2;
+                ctx.beginPath();
+                ctx.arc(castDistPx, 0, aoePx, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Center impact crosshair dot
+                ctx.fillStyle = strokeBright;
+                ctx.beginPath();
+                ctx.arc(castDistPx, 0, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+              } else {
+                // Skillshot beam corridor (Arcane Bolt, Aegis Wave, Piercing Shot, Frost Orb + splash ring)
+                const rangePx = Math.max(2.5, spell.range) * ts;
+                const halfNear = Math.max(ts * 0.16, (spell.projectileRadius ?? 0.48) * ts * 0.38);
+                const halfFar = Math.max(ts * 0.24, (spell.projectileRadius ?? 0.48) * ts * 0.56);
+
+                const grad = ctx.createLinearGradient(ts * 0.3, 0, rangePx, 0);
+                grad.addColorStop(0, fillStrong);
+                grad.addColorStop(0.8, fillSoft);
+                grad.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.moveTo(ts * 0.3, -halfNear);
+                ctx.lineTo(rangePx, -halfFar);
+                ctx.lineTo(rangePx, halfFar);
+                ctx.lineTo(ts * 0.3, halfNear);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = strokeBright;
+                ctx.lineWidth = 2;
+                ctx.setLineDash([8, 5]);
+                ctx.beginPath();
+                ctx.moveTo(ts * 0.36, 0);
+                ctx.lineTo(rangePx, 0);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                if (spell.aoeRadius > 0) {
+                  // Splash explosion blast ring at tip (e.g. Frost Orb radius 2.2!)
+                  const blastPx = spell.aoeRadius * ts;
+                  ctx.fillStyle = fillSoft;
+                  ctx.strokeStyle = strokeBright;
+                  ctx.lineWidth = 2;
+                  ctx.beginPath();
+                  ctx.arc(rangePx, 0, blastPx, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.stroke();
+                } else {
+                  // Crisp directional tip arrow / piercing lance head
+                  ctx.fillStyle = strokeBright;
+                  ctx.beginPath();
+                  ctx.moveTo(rangePx + 7, 0);
+                  ctx.lineTo(rangePx - 6, -6);
+                  ctx.lineTo(rangePx - 3, 0);
+                  ctx.lineTo(rangePx - 6, 6);
+                  ctx.closePath();
+                  ctx.fill();
+                  if (spell.pierce) {
+                    ctx.strokeStyle = strokeBright;
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.moveTo(rangePx - 14, -6);
+                    ctx.lineTo(rangePx - 5, 0);
+                    ctx.lineTo(rangePx - 14, 6);
+                    ctx.stroke();
+                  }
+                }
+              }
+
+              ctx.restore();
+            }
+          } else if (isManualAiming && Math.hypot(aimX, aimY) >= 0.05) {
+            // Brawl Stars-style decoupled 360-degree basic attack aim indicator (melee cone for Knight, aim beam for Wizard/Ranger)
             const originX = px + ts / 2;
             const originY = py + ts * 0.56;
             const ang = Math.atan2(aimY, aimX);
@@ -1159,17 +1360,23 @@ export class WorldRenderer {
             const distFromCenter = ts * 0.54;
             const cx = px + ts / 2 + Math.cos(ang) * distFromCenter;
             const cy = py + ts * 0.58 + Math.sin(ang) * distFromCenter;
+            const activeSpellColor = activeSpellPreview
+              ? activeSpellPreview.canceling
+                ? '#ff5c5c'
+                : (SPELLS[activeSpellPreview.spellId]?.color ?? '#f5c95c')
+              : null;
+            const isHighlightedAim = isManualAiming || isSpellAiming;
             ctx.save();
             ctx.translate(cx, cy);
             ctx.rotate(ang);
-            ctx.fillStyle = isManualAiming ? '#ff7866' : 'rgba(247, 218, 128, 0.85)';
-            ctx.strokeStyle = isManualAiming ? '#fef08a' : 'rgba(24, 18, 12, 0.85)';
+            ctx.fillStyle = activeSpellColor ?? (isManualAiming ? '#ff7866' : 'rgba(247, 218, 128, 0.85)');
+            ctx.strokeStyle = isHighlightedAim ? '#fef08a' : 'rgba(24, 18, 12, 0.85)';
             ctx.lineWidth = 1.4;
             ctx.beginPath();
-            ctx.moveTo(isManualAiming ? 8 : 6, 0);
-            ctx.lineTo(-4, isManualAiming ? -5.5 : -4.5);
+            ctx.moveTo(isHighlightedAim ? 8 : 6, 0);
+            ctx.lineTo(-4, isHighlightedAim ? -5.5 : -4.5);
             ctx.lineTo(-2, 0);
-            ctx.lineTo(-4, isManualAiming ? 5.5 : 4.5);
+            ctx.lineTo(-4, isHighlightedAim ? 5.5 : 4.5);
             ctx.closePath();
             ctx.fill();
             ctx.stroke();
