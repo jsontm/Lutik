@@ -289,3 +289,20 @@ export function isAimableAttackSpell(spell: SpellDef | undefined | null): boolea
     spell.kind === 'aoe'
   );
 }
+
+/**
+ * Returns true for directional movement/dodge abilities (Arcane Blink, Dodge Roll)
+ * that can be drag-aimed in any 360-degree direction independent of movement stick.
+ */
+export function isAimableMovementSpell(spell: SpellDef | undefined | null): boolean {
+  if (!spell) return false;
+  return spell.kind === 'blink' || spell.kind === 'dodge_roll';
+}
+
+/**
+ * Returns true for any directional ability (attack or movement/dodge) that uses
+ * drag-to-aim + release-to-cast with drag-back-to-center cancellation.
+ */
+export function isAimableSpell(spell: SpellDef | undefined | null): boolean {
+  return isAimableAttackSpell(spell) || isAimableMovementSpell(spell);
+}

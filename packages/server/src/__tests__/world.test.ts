@@ -7,6 +7,8 @@ import {
   GameWorld,
   getEffectiveItemStats,
   isAimableAttackSpell,
+  isAimableMovementSpell,
+  isAimableSpell,
   MemoryCharacterStore,
   MONSTER_TEMPLATES,
   PLAYER_SPEED_TILES_PER_SEC,
@@ -959,5 +961,50 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(wizard.x).toBeGreaterThan(dummy.x + 4.5); // Kept walking East!
     const dummyAfter = getSnap()!.monsters.find((m) => m.id === dummy.id)!;
     expect(dummyAfter.hp).toBeLessThan(hpBefore); // West-aimed Frost Orb exploded on Training Golem behind Wizard!
+  });
+
+  it('supports drag-aiming movement abilities (Dodge Roll & Arcane Blink) in directions decoupled from movement stick', async () => {
+    // Classification: Blink and Dodge Roll are aimable movement spells (included in isAimableSpell); self buffs/heals/blocks remain instant
+    expect(isAimableMovementSpell(SPELLS.wizard_blink)).toBe(true);
+    expect(isAimableMovementSpell(SPELLS.ranger_dodge_roll)).toBe(true);
+    expect(isAimableSpell(SPELLS.wizard_blink)).toBe(true);
+    expect(isAimableSpell(SPELLS.ranger_dodge_roll)).toBe(true);
+    expect(isAimableSpell(SPELLS.knight_shield_block)).toBe(false);
+    expect(isAimableSpell(SPELLS.wizard_mana_barrier)).toBe(false);
+    expect(isAimableSpell(SPELLS.ranger_natures_mend)).toBe(false);
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const rMsgs: ServerMessage[] = [];
+    const wMsgs: ServerMessage[] = [];
+
+    const ranger = await world.addPlayer('SideRoll', 'ranger', (m) => rMsgs.push(m));
+    const wizard = await world.addPlayer('BackBlink', 'wizard', (m) => wMsgs.push(m));
+
+    // 1. Ranger walks NORTH with movement stick while drag-aiming Dodge Roll EAST -> rolls East perpendicular to movement!
+    ranger.x = 10;
+    ranger.y = 10;
+    world.tick(1000);
+    world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: -1 }, 1050);
+    world.tick(1100);
+    const xBeforeRoll = ranger.x;
+    const yBeforeRoll = ranger.y;
+
+    world.handleMessage(ranger.id, { type: 'cast_spell', spellId: 'ranger_dodge_roll', aimX: 1, aimY: 0 }, 1100);
+    for (let t = 1140; t <= 1340; t += 40) {
+      world.tick(t);
+    }
+    // Rolled ~2.67+ tiles EAST while movement stick stayed NORTH!
+    expect(ranger.x).toBeGreaterThan(xBeforeRoll + 2.4);
+    expect(Math.abs(ranger.y - yBeforeRoll)).toBeLessThan(0.25);
+
+    // 2. Wizard walks EAST with movement stick while drag-aiming Arcane Blink WEST -> teleports West opposite movement!
+    wizard.x = 14;
+    wizard.y = 12;
+    world.handleMessage(wizard.id, { type: 'move_stick', vx: 1, vy: 0 }, 1400);
+    world.tick(1450);
+    const xBeforeBlink = wizard.x;
+    world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_blink', aimX: -1, aimY: 0 }, 1450);
+    expect(wizard.x).toBeLessThan(xBeforeBlink - 3.0);
   });
 });

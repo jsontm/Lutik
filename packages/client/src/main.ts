@@ -3,7 +3,8 @@ import {
   chebyshevDistance,
   CLASS_DEFS,
   CLASS_LIST,
-  isAimableAttackSpell,
+  isAimableMovementSpell,
+  isAimableSpell,
   MAX_CHARACTER_SLOTS,
   SPELLS,
   type CharacterSlotSummary,
@@ -1377,7 +1378,11 @@ function getAbilityStickMaxRadius(): number {
   return window.innerWidth >= 768 ? 32 : 28;
 }
 
-function getAbilityTapAimVector(): { aimX: number; aimY: number } {
+function getAbilityTapAimVector(spellId: string): { aimX: number; aimY: number } {
+  const sp = SPELLS[spellId];
+  if (isAimableMovementSpell(sp)) {
+    return renderer.getMoveVector();
+  }
   if (selfPlayer) {
     const candidate = renderer.getFacingCandidate();
     if (candidate) {
@@ -1413,7 +1418,7 @@ function startAbilityAim(ev: PointerEvent, spellId: string, btn: HTMLButtonEleme
     return;
   }
 
-  const initAim = getAbilityTapAimVector();
+  const initAim = getAbilityTapAimVector(spellId);
   activeAbilityAim = {
     pointerId: ev.pointerId,
     spellId,
@@ -1490,7 +1495,7 @@ window.addEventListener('pointerup', (ev) => {
     return;
   }
 
-  const finalAim = hasDraggedOut ? { aimX, aimY } : getAbilityTapAimVector();
+  const finalAim = hasDraggedOut ? { aimX, aimY } : getAbilityTapAimVector(spellId);
   triggerSpell(spellId, finalAim.aimX, finalAim.aimY);
 });
 
@@ -1526,8 +1531,8 @@ function triggerActionEntry(entryId: string): void {
   }
   if (SPELLS[entryId]) {
     const sp = SPELLS[entryId];
-    if (isAimableAttackSpell(sp)) {
-      const aim = getAbilityTapAimVector();
+    if (isAimableSpell(sp)) {
+      const aim = getAbilityTapAimVector(entryId);
       triggerSpell(entryId, aim.aimX, aim.aimY);
     } else {
       triggerSpell(entryId);
@@ -1794,7 +1799,7 @@ function updateHud(): void {
           btn.appendChild(costBadge);
           btn.appendChild(cd);
           onInstantTap(btn, () => triggerActionEntry(entryId));
-        } else if (sp && isAimableAttackSpell(sp)) {
+        } else if (sp && isAimableSpell(sp)) {
           btn.classList.add('aimable-ability');
           btn.dataset.spellId = sp.id;
           btn.style.setProperty('--spell-bg', vis.bg);
