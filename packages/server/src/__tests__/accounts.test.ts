@@ -334,4 +334,64 @@ describe('Lutik Account Authentication, 5-Slot Roster & Account Reset', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it('seamlessly hands over a live character session on reconnect without losing progress or letting the stale zombie close kick the new socket', async () => {
+    const { lutik, baseUrl, wsUrl } = await startTestServer();
+    try {
+      const reg = (await (
+        await fetch(`${baseUrl}/api/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: 'resume@lutik.gg', password: 'password123' })
+        })
+      ).json()) as AuthResponse;
+
+      const authHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${reg.token}` };
+      const createRes = await fetch(`${baseUrl}/api/account/characters`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({ name: 'ResumeHero', classId: 'wizard' })
+      });
+      const created = (await createRes.json()) as { character: { id: string } };
+      const charId = created.character.id;
+
+      // 1. First socket connects (simulates mobile session before app backgrounding)
+      const conn1 = await connectWs(wsUrl);
+      conn1.ws.send(JSON.stringify({ type: 'auth_token', token: reg.token, characterId: charId }));
+      await conn1.waitFor((m) => m.type === 'welcome');
+
+      // Mutate live in-memory state (not yet persisted to store)
+      const liveBefore = lutik.world.getPlayer(charId)!;
+      liveBefore.gold = 999;
+      liveBefore.x = 13.5;
+
+      // 2. Second socket reconnects for the SAME character BEFORE stale conn1 closes!
+      const conn2 = await connectWs(wsUrl);
+      conn2.ws.send(JSON.stringify({ type: 'auth_token', token: reg.token, characterId: charId }));
+      const welcome2 = await conn2.waitFor((m) => m.type === 'welcome');
+      expect(welcome2.type).toBe('welcome');
+      if (welcome2.type === 'welcome') {
+        expect(welcome2.player.gold).toBe(999);
+        expect(welcome2.player.x).toBeCloseTo(13.5, 4);
+      }
+
+      // Old zombie socket is cleanly closed with 4409 (superseded)
+      const conn1Closed = await conn1.closed;
+      expect(conn1Closed.code).toBe(4409);
+
+      // Give close handler a tick and confirm conn2 is STILL active and receiving live snapshots!
+      await new Promise((r) => setTimeout(r, 80));
+      expect(lutik.world.getPlayer(charId)).toBeTruthy();
+      const countBefore = conn2.messages.length;
+      conn2.ws.send(JSON.stringify({ type: 'ping', clientTime: Date.now() }));
+      const pong = await conn2.waitFor((m) => m.type === 'pong');
+      expect(pong.type).toBe('pong');
+      expect(conn2.messages.length).toBeGreaterThan(countBefore);
+
+      conn2.ws.close();
+      await conn2.closed;
+    } finally {
+      await lutik.shutdown();
+    }
+  });
 });

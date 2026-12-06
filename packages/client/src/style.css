@@ -558,6 +558,64 @@ button {
   color: var(--ink-muted);
 }
 
+.skill-chip-warn {
+  color: #ffd57a;
+  border-color: rgba(245, 178, 66, 0.75);
+  background: rgba(64, 40, 14, 0.88);
+}
+
+.reconnect-banner {
+  pointer-events: auto;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(34, 22, 12, 0.94);
+  border: 1px solid rgba(245, 178, 66, 0.78);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  color: #ffe8b3;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.reconnect-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f5b242;
+  box-shadow: 0 0 8px rgba(245, 178, 66, 0.9);
+  animation: reconnectPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes reconnectPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+
+.reconnect-retry-btn {
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(245, 198, 102, 0.75);
+  background: rgba(120, 78, 22, 0.65);
+  color: #fff3d6;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.reconnect-retry-btn:active {
+  transform: scale(0.95);
+}
+
 .btn-leave-pq {
   pointer-events: auto;
   margin-left: auto;

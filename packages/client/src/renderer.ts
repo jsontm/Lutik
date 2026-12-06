@@ -97,6 +97,7 @@ export class WorldRenderer {
   public map: ZoneMapData | null = null;
   public self: PlayerState | null = null;
   public snapshot: ZoneSnapshot | null = null;
+  public connected = true;
   public onFacingCandidateChange?: (monster: MonsterState | null) => void;
 
   constructor(
@@ -297,7 +298,7 @@ export class WorldRenderer {
     }
 
     const stickMag = Math.hypot(this.localStickVx, this.localStickVy);
-    if (stickMag >= 0.05 && this.map) {
+    if (this.connected && stickMag >= 0.05 && this.map) {
       // 60/120 FPS client-side prediction using exact same shared collision physics
       const next = moveContinuous(
         this.map,

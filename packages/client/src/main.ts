@@ -110,6 +110,9 @@ const hudGold = document.getElementById('hud-gold')!;
 const hudSkillOffense = document.getElementById('hud-skill-offense')!;
 const hudSkillDefense = document.getElementById('hud-skill-defense')!;
 const hudPing = document.getElementById('hud-ping')!;
+const reconnectBanner = document.getElementById('reconnect-banner')!;
+const reconnectStatusText = document.getElementById('reconnect-status-text')!;
+const btnReconnectNow = document.getElementById('btn-reconnect-now') as HTMLButtonElement;
 const btnLeavePq = document.getElementById('btn-leave-pq') as HTMLButtonElement;
 const btnZoom = document.getElementById('btn-zoom') as HTMLButtonElement;
 const btnSound = document.getElementById('btn-sound') as HTMLButtonElement;
@@ -629,6 +632,9 @@ async function returnToCharacterSelect(): Promise<void> {
   joystick.releaseStick();
   releaseAllAttackInputs(false);
   audio.setFloatingActive(false);
+  reconnectBanner.hidden = true;
+  hudPing.classList.remove('skill-chip-warn');
+  renderer.connected = true;
   renderer.stop();
   network.disconnect();
 
@@ -713,26 +719,83 @@ function syncClassCardSelection(): void {
   });
 }
 
+// Connection health & automatic mobile/PWA resume reconciliation
+let wasReconnecting = false;
+network.subscribeStatus((status, detail) => {
+  if (status === 'reconnecting') {
+    wasReconnecting = true;
+    renderer.connected = false;
+    joystick.releaseStick();
+    releaseAllAttackInputs(false);
+    if (heldMoveKeys.size > 0) {
+      heldMoveKeys.clear();
+      renderer.setLocalStick(0, 0);
+    }
+    reconnectBanner.hidden = false;
+    reconnectStatusText.textContent =
+      detail.reason && detail.reason.toLowerCase().includes('network')
+        ? detail.reason
+        : detail.attempt > 1
+          ? `Connection lost — Reconnecting (attempt ${detail.attempt})…`
+          : 'Connection lost — Reconnecting…';
+    hudPing.textContent = 'Reconnecting…';
+    hudPing.classList.add('skill-chip-warn');
+    return;
+  }
+
+  if (status === 'connected') {
+    renderer.connected = true;
+    reconnectBanner.hidden = true;
+    hudPing.classList.remove('skill-chip-warn');
+    hudPing.textContent = network.latencyMs > 0 ? `${network.latencyMs}ms` : 'Online';
+    if (wasReconnecting) {
+      wasReconnecting = false;
+      showToast('Reconnected to Lutik Online!', 'success');
+    }
+    return;
+  }
+
+  if (status === 'disconnected') {
+    wasReconnecting = false;
+    renderer.connected = true;
+    reconnectBanner.hidden = true;
+    hudPing.classList.remove('skill-chip-warn');
+    if (detail.fatal && !gameScreen.hidden) {
+      showToast(detail.reason || 'Disconnected from server.', 'warning');
+      if (detail.code === 4401) {
+        activeSession = null;
+        saveOnlineToken(null);
+      }
+      void returnToCharacterSelect();
+    }
+  }
+});
+
 // Network message handling
 network.subscribe((msg: ServerMessage) => {
   switch (msg.type) {
-    case 'welcome':
+    case 'welcome': {
+      const isLiveResume = !gameScreen.hidden;
       selfPlayer = msg.player;
       currentMap = msg.map;
       currentParties = msg.parties;
       renderer.self = msg.player;
       renderer.map = msg.map;
+      renderer.connected = true;
       renderer.resetCamera(msg.player.x, msg.player.y);
       authScreen.hidden = true;
       gameScreen.hidden = false;
       renderer.resize();
       renderer.start();
       updateHud();
-      showToast(
-        'Connected to Lutik Online — tap enemies to auto-attack, drag bottom-left to dodge!',
-        'info'
-      );
+      if (!isLiveResume) {
+        showToast(
+          'Connected to Lutik Online — tap/hold ATK or enemies to fight, drag bottom-left to dodge!',
+          'info'
+        );
+      }
       break;
+    }
 
     case 'zone_change':
       selfPlayer = msg.player;
@@ -1050,6 +1113,11 @@ onInstantTap(btnLeavePq, () => {
   network.send({ type: 'pq_leave' });
 });
 
+onInstantTap(btnReconnectNow, () => {
+  hapticTap(false);
+  network.retryNow();
+});
+
 onInstantTap(btnMenuToggle, () => {
   hapticTap(false);
   setMenuDockOpen(!isMenuDockOpen);
@@ -1285,7 +1353,12 @@ function updateHud(): void {
   const offLabel = offKey === 'melee' ? 'Melee' : offKey === 'magic' ? 'Magic' : 'Distance';
   hudSkillOffense.textContent = `${offLabel} Lv.${offSkill.level} (${offPct}%)`;
   hudSkillDefense.textContent = `Defense Lv.${defSkill.level} (${defPct}%)`;
-  hudPing.textContent = network.latencyMs > 0 ? `${network.latencyMs}ms` : 'Online';
+  hudPing.textContent =
+    network.status === 'reconnecting'
+      ? 'Reconnecting…'
+      : network.latencyMs > 0
+        ? `${network.latencyMs}ms`
+        : 'Online';
 
   const hpQty = selfPlayer.inventory.find((i) => i.templateId === 'health_potion')?.quantity ?? 0;
   const mpQty = selfPlayer.inventory.find((i) => i.templateId === 'mana_potion')?.quantity ?? 0;

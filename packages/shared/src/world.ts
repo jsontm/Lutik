@@ -108,6 +108,7 @@ interface PendingInteraction {
 interface ServerPlayer {
   state: PlayerState;
   send: SendCallback;
+  onDisplaced?: () => void;
   path: GridPoint[];
   stickVx: number;
   stickVy: number;
@@ -252,8 +253,10 @@ export class GameWorld {
   async addLoadedPlayer(
     state: PlayerState,
     send: SendCallback,
-    options?: { isReturning?: boolean }
+    options?: { isReturning?: boolean; onDisplaced?: () => void }
   ): Promise<PlayerState> {
+    let sameCharSession: ServerPlayer | null = null;
+
     for (const existing of Array.from(this.players.values())) {
       const sameAccount =
         Boolean(state.accountId) &&
@@ -261,19 +264,62 @@ export class GameWorld {
         existing.state.accountId === state.accountId;
       const sameId = existing.state.id === state.id;
       const sameName = existing.state.name.toLowerCase() === state.name.toLowerCase();
+
+      if (sameId && sameAccount) {
+        sameCharSession = existing;
+        continue;
+      }
+
       if (sameAccount || sameId || sameName) {
         existing.send({ type: 'error', message: 'Your account signed in from another session.' });
+        existing.onDisplaced?.();
         await this.removePlayer(existing.state.id);
       }
     }
 
-    return this.attachPlayerSession(state, send, options?.isReturning ?? true);
+    // Seamless session resume: same character reconnected before the old mobile/zombie socket closed.
+    // Preserve live in-memory position, HP/MP, loot, and party instead of rolling back to an older save!
+    if (sameCharSession) {
+      const oldDisplaced = sameCharSession.onDisplaced;
+      sameCharSession.send = send;
+      sameCharSession.onDisplaced = options?.onDisplaced;
+      sameCharSession.path = [];
+      sameCharSession.stickVx = 0;
+      sameCharSession.stickVy = 0;
+      sameCharSession.pendingInteraction = null;
+      sameCharSession.attackHeld = false;
+      sameCharSession.pendingAttack = false;
+      sameCharSession.pendingAttackExpiresAt = 0;
+      sameCharSession.state.isAttacking = false;
+
+      oldDisplaced?.();
+
+      const zone = this.zones.get(sameCharSession.state.zoneId) ?? this.zones.get('valenhold')!;
+      sameCharSession.state.zoneId = zone.id;
+
+      send({
+        type: 'welcome',
+        player: structuredClone(sameCharSession.state),
+        map: zone.map,
+        parties: this.listParties()
+      });
+      this.sendZoneSnapshotToPlayer(sameCharSession, Date.now());
+      return sameCharSession.state;
+    }
+
+    return this.attachPlayerSession(state, send, options?.isReturning ?? true, options?.onDisplaced);
   }
 
-  private attachPlayerSession(state: PlayerState, send: SendCallback, isReturning: boolean): PlayerState {
+  private attachPlayerSession(
+    state: PlayerState,
+    send: SendCallback,
+    isReturning: boolean,
+    onDisplaced?: () => void
+  ): PlayerState {
     const sp: ServerPlayer = {
       state,
       send,
+      onDisplaced,
       path: [],
       stickVx: 0,
       stickVy: 0,
@@ -327,14 +373,21 @@ export class GameWorld {
     for (const existing of Array.from(this.players.values())) {
       if (existing.state.accountId === accountId) {
         existing.send({ type: 'error', message: reason });
+        existing.onDisplaced?.();
         await this.removePlayer(existing.state.id, options);
       }
     }
   }
 
-  async removePlayer(playerId: string, options?: { skipSave?: boolean }): Promise<void> {
+  async removePlayer(
+    playerId: string,
+    options?: { skipSave?: boolean; expectedSend?: SendCallback }
+  ): Promise<void> {
     const sp = this.players.get(playerId);
     if (!sp) return;
+    if (options?.expectedSend && sp.send !== options.expectedSend) {
+      return;
+    }
     this.leavePartyInternal(sp);
     if (!options?.skipSave) {
       await this.store.save(sp.state);

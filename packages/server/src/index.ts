@@ -392,9 +392,32 @@ export function createLutikServer(options?: CreateServerOptions) {
   });
 
   const wss = new WebSocketServer({ server, path: '/ws' });
+  const wsAlive = new WeakMap<WebSocket, boolean>();
+
+  // Detect half-open / dead mobile sockets (e.g. phone sleep or lost cellular signal)
+  const heartbeatTimer = setInterval(() => {
+    for (const client of wss.clients) {
+      if (wsAlive.get(client) === false) {
+        client.terminate();
+        continue;
+      }
+      wsAlive.set(client, false);
+      try {
+        client.ping();
+      } catch {
+        client.terminate();
+      }
+    }
+  }, 20_000);
+  heartbeatTimer.unref?.();
 
   wss.on('connection', (ws: WebSocket) => {
     let boundPlayerId: string | null = null;
+    wsAlive.set(ws, true);
+
+    ws.on('pong', () => {
+      wsAlive.set(ws, true);
+    });
 
     const send = (msg: ServerMessage) => {
       if (ws.readyState === ws.OPEN) {
@@ -402,7 +425,14 @@ export function createLutikServer(options?: CreateServerOptions) {
       }
     };
 
+    const displaceSocket = () => {
+      if (ws.readyState === ws.OPEN || ws.readyState === ws.CONNECTING) {
+        ws.close(4409, 'Session replaced by a newer connection.');
+      }
+    };
+
     ws.on('message', async (raw) => {
+      wsAlive.set(ws, true);
       let msg: ClientMessage;
       try {
         msg = JSON.parse(raw.toString()) as ClientMessage;
@@ -435,12 +465,15 @@ export function createLutikServer(options?: CreateServerOptions) {
             ws.close(4403, 'Character access denied');
             return;
           }
-          if (boundPlayerId) {
-            await world.removePlayer(boundPlayerId);
+          if (boundPlayerId && boundPlayerId !== charRecord.id) {
+            await world.removePlayer(boundPlayerId, { expectedSend: send });
             boundPlayerId = null;
           }
           const isReturning = charRecord.updatedAt > charRecord.createdAt;
-          const player = await world.addLoadedPlayer(charRecord.state, send, { isReturning });
+          const player = await world.addLoadedPlayer(charRecord.state, send, {
+            isReturning,
+            onDisplaced: displaceSocket
+          });
           boundPlayerId = player.id;
         } catch (err) {
           console.error('[Lutik Server] WS auth error:', err);
@@ -462,7 +495,7 @@ export function createLutikServer(options?: CreateServerOptions) {
       if (boundPlayerId) {
         const pid = boundPlayerId;
         boundPlayerId = null;
-        void world.removePlayer(pid);
+        void world.removePlayer(pid, { expectedSend: send });
       }
     });
   });
@@ -470,6 +503,7 @@ export function createLutikServer(options?: CreateServerOptions) {
   const port = options?.port ?? PORT;
 
   async function shutdown(): Promise<void> {
+    clearInterval(heartbeatTimer);
     world.stop();
     await new Promise<void>((resolve) => {
       wss.close(() => {
