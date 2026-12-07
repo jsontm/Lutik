@@ -1,7 +1,9 @@
 import {
   CLASS_DEFS,
   findFacingTargetMonster,
+  getNpcQuestMarker,
   getPlayerMoveSpeedMultiplier,
+  hasQuestUnlock,
   isBoxWalkable,
   moveContinuous,
   PLAYER_SPEED_TILES_PER_SEC,
@@ -740,22 +742,33 @@ export class WorldRenderer {
       const cx = (portal.x + 0.5) * ts;
       const cy = (portal.y + 0.5) * ts;
       const pulse = Math.sin(now / 260) * 3;
+      const isQuestLocked =
+        Boolean(portal.requiredQuestUnlock) && !hasQuestUnlock(this.self, portal.requiredQuestUnlock!);
+
       const grad = ctx.createRadialGradient(cx, cy, 3, cx, cy, ts * 0.46 + pulse);
-      grad.addColorStop(0, 'rgba(130, 226, 255, 0.92)');
-      grad.addColorStop(0.55, 'rgba(54, 132, 196, 0.65)');
-      grad.addColorStop(1, 'rgba(54, 132, 196, 0)');
+      if (isQuestLocked || portal.locked) {
+        grad.addColorStop(0, 'rgba(248, 168, 88, 0.78)');
+        grad.addColorStop(0.55, 'rgba(180, 58, 48, 0.55)');
+        grad.addColorStop(1, 'rgba(120, 32, 28, 0)');
+      } else {
+        grad.addColorStop(0, 'rgba(130, 226, 255, 0.92)');
+        grad.addColorStop(0.55, 'rgba(54, 132, 196, 0.65)');
+        grad.addColorStop(1, 'rgba(54, 132, 196, 0)');
+      }
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(cx, cy, ts * 0.46 + pulse, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = 'rgba(229, 190, 106, 0.7)';
+      ctx.strokeStyle = isQuestLocked || portal.locked ? 'rgba(245, 178, 66, 0.85)' : 'rgba(229, 190, 106, 0.7)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(cx, cy, ts * 0.32 + pulse * 0.5, 0, Math.PI * 2);
       ctx.stroke();
 
-      this.drawWorldLabel(ctx, portal.label, cx, cy - ts * 0.46, '#9ce2ff');
+      const labelText = isQuestLocked || portal.locked ? `🔒 ${portal.label}` : portal.label;
+      const labelColor = isQuestLocked || portal.locked ? '#ffcf86' : '#9ce2ff';
+      this.drawWorldLabel(ctx, labelText, cx, cy - ts * 0.46, labelColor);
     }
 
     // Monster Telegraphed AoE Slam zones & Directional Charge Lanes (Wild Boar, Ashen Golem, Bosses)
@@ -1206,8 +1219,41 @@ export class WorldRenderer {
           }
         }
       });
+      const questMarker = getNpcQuestMarker(this.self, npc.id);
       labelDraws.push(() => {
         this.drawWorldLabel(ctx, `${badge}${npc.name}`, x + ts / 2, y - 5, '#f5de98');
+        if (questMarker) {
+          const bob = Math.sin(now / 280 + npc.x) * 3;
+          const mx = x + ts / 2;
+          const my = y - 24 + bob;
+          const symbol = questMarker === 'available' ? '!' : '?';
+          const bg =
+            questMarker === 'turnin'
+              ? '#4ade80'
+              : questMarker === 'available'
+                ? '#facc15'
+                : '#cbd5e1';
+          const border =
+            questMarker === 'turnin'
+              ? '#14532d'
+              : questMarker === 'available'
+                ? '#78350f'
+                : '#334155';
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(mx, my, 8.5, 0, Math.PI * 2);
+          ctx.fillStyle = bg;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = border;
+          ctx.stroke();
+          ctx.font = 'bold 13px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#14110d';
+          ctx.fillText(symbol, mx, my + 0.5);
+          ctx.restore();
+        }
       });
     }
 

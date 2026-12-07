@@ -4355,6 +4355,739 @@ button {
   }
 }
 
+/* ==================== OSRS QUEST SYSTEM (LIST, JOURNAL, DIALOGUE & COMPLETE SCROLL) ==================== */
+
+.quest-overview-card {
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(162, 118, 42, 0.22), rgba(20, 16, 12, 0.94));
+  border: 1px solid rgba(229, 190, 106, 0.48);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.quest-overview-title {
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  color: var(--gold-bright);
+  letter-spacing: 0.03em;
+}
+
+.quest-overview-title span {
+  font-family: var(--font-mono);
+  color: #fff6d6;
+}
+
+.quest-overview-sub {
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.quest-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quest-search-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border-stone);
+  background: #120f0c;
+  color: var(--ink-ivory);
+  font-size: 0.8rem;
+  outline: none;
+}
+
+.quest-search-input:focus {
+  border-color: var(--border-gold);
+}
+
+.quest-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quest-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-stone);
+  background: #17130f;
+  color: var(--ink-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.quest-filter-pill.active {
+  border-color: var(--border-gold);
+  background: rgba(201, 157, 75, 0.22);
+  color: var(--gold-bright);
+}
+
+.qf-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.qf-dot.dot-red {
+  background: #f87171;
+}
+
+.qf-dot.dot-yellow {
+  background: #facc15;
+}
+
+.qf-dot.dot-green {
+  background: #4ade80;
+}
+
+.quest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.quest-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border-stone);
+  border-left-width: 3px;
+  background: #17130f;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.quest-row:hover {
+  background: #211b15;
+  border-color: var(--border-gold);
+}
+
+.quest-row.status-not_started {
+  border-left-color: #f87171;
+}
+
+.quest-row.status-in_progress {
+  border-left-color: #facc15;
+  background: rgba(54, 42, 14, 0.34);
+}
+
+.quest-row.status-completed {
+  border-left-color: #4ade80;
+  background: rgba(16, 40, 24, 0.32);
+}
+
+.quest-status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.quest-status-dot.status-not_started {
+  background: #f87171;
+  box-shadow: 0 0 8px rgba(248, 113, 113, 0.6);
+}
+
+.quest-status-dot.status-in_progress {
+  background: #facc15;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.65);
+}
+
+.quest-status-dot.status-completed {
+  background: #4ade80;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.6);
+}
+
+.quest-row-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.quest-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quest-row-name {
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+/* Authentic OSRS Quest Status Colors */
+.quest-title-not_started {
+  color: #f87171;
+}
+
+.quest-title-in_progress {
+  color: #facc15;
+}
+
+.quest-title-completed {
+  color: #4ade80;
+}
+
+.quest-row-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.quest-diff-tag,
+.quest-qp-tag,
+.quest-qp-pill {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #120f0c;
+  border: 1px solid var(--border-stone);
+  color: var(--ink-muted);
+}
+
+.quest-qp-tag,
+.quest-qp-pill {
+  color: var(--gold-bright);
+  border-color: rgba(229, 190, 106, 0.45);
+}
+
+.quest-row-sub {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  line-height: 1.32;
+}
+
+.quest-row-chevron {
+  font-size: 1.1rem;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+/* Quest Journal Detail View */
+.quest-detail-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quest-detail-header {
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: #16120e;
+  border: 1px solid var(--border-stone);
+  border-left-width: 4px;
+}
+
+.quest-detail-header.status-not_started {
+  border-left-color: #f87171;
+}
+
+.quest-detail-header.status-in_progress {
+  border-left-color: #facc15;
+}
+
+.quest-detail-header.status-completed {
+  border-left-color: #4ade80;
+}
+
+.quest-detail-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quest-detail-title-row h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+}
+
+.quest-status-badge {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.quest-status-badge.status-not_started {
+  background: rgba(248, 113, 113, 0.16);
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  color: #fca5a5;
+}
+
+.quest-status-badge.status-in_progress {
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fde047;
+}
+
+.quest-status-badge.status-completed {
+  background: rgba(74, 222, 128, 0.16);
+  border: 1px solid rgba(74, 222, 128, 0.55);
+  color: #86efac;
+}
+
+.quest-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.quest-meta-line strong {
+  color: var(--ink-ivory);
+}
+
+.quest-section-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #14110e;
+  border: 1px solid var(--border-stone);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.quest-req-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quest-req-chip {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-stone);
+  background: #1b1612;
+}
+
+.quest-req-chip.met {
+  border-color: rgba(74, 222, 128, 0.5);
+  color: #9ae6b4;
+}
+
+.quest-req-chip.unmet {
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fca5a5;
+}
+
+.quest-journal-entry p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #fde8e8;
+}
+
+.quest-journal-entry .quest-journal-sub {
+  margin-top: 5px;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.quest-journal-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.78rem;
+  line-height: 1.42;
+}
+
+.quest-log-done {
+  color: #8b8274;
+}
+
+.quest-log-active {
+  list-style: none;
+  margin-left: -16px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(250, 204, 21, 0.1);
+  border: 1px solid rgba(250, 204, 21, 0.42);
+}
+
+.quest-log-active-title {
+  font-weight: 700;
+  color: #fde047;
+  font-size: 0.8rem;
+}
+
+.quest-log-active-desc {
+  margin-top: 3px;
+  font-size: 0.75rem;
+  color: var(--ink-ivory);
+}
+
+.quest-step-progress {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: #fde047;
+}
+
+.quest-step-progress-track {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.quest-step-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #eab308, #facc15);
+}
+
+.quest-complete-inline {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: rgba(74, 222, 128, 0.12);
+  border: 1px solid rgba(74, 222, 128, 0.45);
+}
+
+.quest-complete-inline strong {
+  color: #86efac;
+  font-size: 0.8rem;
+}
+
+.quest-complete-inline p {
+  margin: 4px 0 0;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: #dcfce7;
+}
+
+.quest-reward-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.76rem;
+  color: var(--ink-ivory);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.quest-reward-items-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.quest-reward-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: #1d1813;
+  border: 1px solid rgba(229, 190, 106, 0.35);
+  font-size: 0.72rem;
+  color: var(--gold-bright);
+}
+
+.quest-unlocks-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 3px;
+}
+
+.quest-unlock-pill {
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: rgba(111, 230, 255, 0.1);
+  border: 1px solid rgba(111, 230, 255, 0.4);
+  color: #bae6fd;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.quest-empty-note {
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+/* NPC Quest Dialogue Modal */
+.npc-dialogue-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.npc-dialogue-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.npc-portrait-frame {
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 45%, #34291d 0%, #16120e 85%);
+  border: 1.5px solid var(--border-gold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.npc-portrait-img {
+  width: 44px;
+  height: 44px;
+  image-rendering: pixelated;
+}
+
+.npc-dialogue-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.npc-dialogue-name {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--gold-bright);
+}
+
+.npc-quest-badge {
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fde047;
+}
+
+.npc-dialogue-bubble {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #14110d;
+  border: 1px solid rgba(201, 157, 75, 0.35);
+  color: var(--ink-ivory);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.npc-dialogue-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.btn-dialogue-choice {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border-stone);
+  background: #1d1813;
+  color: var(--ink-ivory);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.btn-dialogue-choice:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-dialogue-choice.tone-quest {
+  border-color: rgba(250, 204, 21, 0.72);
+  background: linear-gradient(180deg, rgba(94, 70, 18, 0.52) 0%, rgba(42, 31, 10, 0.8) 100%);
+  color: #fef08a;
+}
+
+.btn-dialogue-choice.tone-turnin {
+  border-color: rgba(74, 222, 128, 0.78);
+  background: linear-gradient(180deg, rgba(24, 78, 42, 0.58) 0%, rgba(14, 42, 24, 0.85) 100%);
+  color: #bbf7d0;
+}
+
+.btn-dialogue-choice.tone-primary {
+  border-color: rgba(201, 157, 75, 0.6);
+  background: #272017;
+  color: var(--gold-bright);
+}
+
+.dlg-choice-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.dlg-choice-hint {
+  font-size: 0.69rem;
+  color: var(--ink-muted);
+}
+
+/* Celebratory OSRS Quest Complete Scroll */
+.quest-complete-scroll {
+  padding: 16px 14px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(66, 51, 26, 0.55) 0%, rgba(22, 18, 13, 0.96) 100%);
+  border: 1.5px solid var(--border-gold);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.qc-banner-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #fde047;
+}
+
+.qc-quest-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: #4ade80;
+}
+
+.qc-summary {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--ink-ivory);
+  max-width: 440px;
+}
+
+.qc-qp-total {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--gold-soft);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.38);
+  border: 1px solid rgba(229, 190, 106, 0.45);
+}
+
+.qc-stat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.qc-stat-pill {
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: rgba(74, 222, 128, 0.14);
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  color: #bbf7d0;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.qc-items-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.qc-reward-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px 5px 6px;
+  border-radius: 9px;
+  background: #17130f;
+  border: 1px solid rgba(229, 190, 106, 0.5);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+
+.qc-footer-actions {
+  margin-top: 4px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+/* Quest-Locked Shop Items */
+.shop-item-locked {
+  opacity: 0.76;
+  border-style: dashed;
+}
+
+.quest-lock-note {
+  font-size: 0.69rem;
+  color: #fca5a5;
+  background: rgba(248, 113, 113, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  border-radius: 6px;
+  padding: 3px 7px;
+  margin-top: 2px;
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .shop-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 [hidden] {
   display: none !important;
 }

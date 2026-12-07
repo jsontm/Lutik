@@ -1,4 +1,5 @@
 import {
+  checkQuestRequirements,
   CLASS_DEFS,
   computePlayerStats,
   COOKING_RECIPES,
@@ -6,9 +7,16 @@ import {
   getBestToolInInventory,
   getConsumableQuantity,
   getEffectiveItemStats,
+  getPlayerQuestPoints,
+  getQuestProgress,
+  getQuestStatus,
+  getQuestUnlockLabel,
   getQuickConsumableSlots,
+  getRequiredQuestUnlockForTemplate,
   getSpellsForClass,
+  getStageProgressCounts,
   getUpgradeTier,
+  hasQuestUnlock,
   ITEM_TEMPLATES,
   MAX_ACTION_BARS,
   MAX_INVENTORY_SIZE,
@@ -16,6 +24,9 @@ import {
   MERCHANT_STOCK,
   MONSTER_TEMPLATES,
   PQ_LIST,
+  QUEST_DEFINITIONS,
+  QUEST_LIST,
+  QUEST_UNLOCK_METADATA,
   RARITY_ORDER,
   RARITY_TABLE,
   SKILLING_VENDOR_STOCK,
@@ -25,8 +36,11 @@ import {
   type ClientMessage,
   type EquipSlot,
   type ItemInstance,
+  type NpcDialoguePayload,
   type PartyState,
   type PlayerState,
+  type QuestCompleteEvent,
+  type QuestStatus,
   type Rarity,
   type StatBlock,
   type UpgradeResult
@@ -43,6 +57,9 @@ import {
 
 export type ModalId =
   | 'inventory'
+  | 'quests'
+  | 'dialogue'
+  | 'quest_complete'
   | 'forge'
   | 'spells'
   | 'skills'
@@ -54,6 +71,8 @@ export type ModalId =
   | 'merchant'
   | 'settings';
 
+export type QuestFilterMode = 'all' | QuestStatus;
+
 let paperDollPose: 'idle' | 'attack' = 'idle';
 let paperDollFlip = false;
 
@@ -64,6 +83,11 @@ export interface ModalContext {
   selectedForgeItemId: string | null;
   selectedActionBarIdx: number;
   selectedActionSlotIdx: number;
+  selectedQuestId: string | null;
+  questFilter: QuestFilterMode;
+  questSearch: string;
+  activeDialogue: NpcDialoguePayload | null;
+  questCompleteEvent: QuestCompleteEvent | null;
   useSafeCharm: boolean;
   lastUpgradeResult: UpgradeResult | null;
   cookingCampfireName: string;
@@ -71,9 +95,18 @@ export interface ModalContext {
   minimapScale: number;
   soundEnabled: boolean;
   zoomLabel: string;
+  getNpcSpriteUrl: (spriteKey: string) => string | null;
   send: (msg: ClientMessage) => void;
   onSelectForgeItem: (itemId: string) => void;
   onSelectActionSlot: (barIdx: number, slotIdx: number) => void;
+  onSelectQuest: (questId: string | null) => void;
+  onSetQuestFilter: (filter: QuestFilterMode) => void;
+  onSetQuestSearch: (query: string) => void;
+  onQuestDialogueAction: (
+    npcId: string,
+    action: 'accept_quest' | 'advance_quest' | 'open_service' | 'close',
+    questId?: string
+  ) => void;
   onToggleSafeCharm: (checked: boolean) => void;
   onToggleMinimap: (enabled: boolean) => void;
   onChangeMinimapScale: (scale: number) => void;
@@ -192,6 +225,12 @@ export function getModalTitle(modal: ModalId): string {
   switch (modal) {
     case 'inventory':
       return 'Bag & Equipment';
+    case 'quests':
+      return 'Quest List & Journal';
+    case 'dialogue':
+      return 'Conversation';
+    case 'quest_complete':
+      return 'Quest Complete!';
     case 'forge':
       return 'Blacksmith Forge (+0 to +10)';
     case 'spells':
@@ -219,6 +258,15 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
   switch (modal) {
     case 'inventory':
       renderInventory(container, ctx);
+      break;
+    case 'quests':
+      renderQuests(container, ctx);
+      break;
+    case 'dialogue':
+      renderDialogue(container, ctx);
+      break;
+    case 'quest_complete':
+      renderQuestComplete(container, ctx);
       break;
     case 'forge':
       renderForge(container, ctx);
@@ -949,8 +997,11 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
     const tpl = ITEM_TEMPLATES[offer.templateId];
     const shopRarity: Rarity =
       offer.templateId === 'safe_charm' ? 'rare' : offer.templateId === 'starlight_stone' ? 'uncommon' : 'common';
+    const reqUnlock = getRequiredQuestUnlockForTemplate(offer.templateId);
+    const isLocked = Boolean(reqUnlock && !hasQuestUnlock(player, reqUnlock));
+    const lockMeta = reqUnlock ? QUEST_UNLOCK_METADATA[reqUnlock] : null;
     return `
-      <div class="item-card item-card-with-sprite">
+      <div class="item-card item-card-with-sprite${isLocked ? ' shop-item-locked' : ''}">
         ${renderItemIconTile(offer.templateId, shopRarity, { compact: true })}
         <div class="item-card-content">
           <div class="item-card-top">
@@ -958,9 +1009,14 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
             <span class="gold-pill">${offer.price}g</span>
           </div>
           <div class="item-stats-line">${esc(tpl.description)}</div>
+          ${
+            isLocked && lockMeta
+              ? `<div class="quest-lock-note">🔒 Quest Required: <strong>${esc(lockMeta.questName)}</strong></div>`
+              : ''
+          }
           <div class="item-actions">
-            <button type="button" class="btn-secondary" data-buy="${offer.templateId}" ${player.gold < offer.price ? 'disabled' : ''}>
-              Buy (${offer.price}g)
+            <button type="button" class="btn-secondary" data-buy="${offer.templateId}" ${isLocked || player.gold < offer.price ? 'disabled' : ''}>
+              ${isLocked ? '🔒 Quest Locked' : `Buy (${offer.price}g)`}
             </button>
           </div>
         </div>
@@ -969,7 +1025,7 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
 
   container.innerHTML = `
     <div style="font-size:0.8rem; color:var(--ink-muted);">Your Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></div>
-    <div class="equip-grid">${rows}</div>
+    <div class="shop-grid">${rows}</div>
   `;
 
   container.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((btn) => {
@@ -1301,8 +1357,11 @@ function renderSkillingVendor(container: HTMLElement, ctx: ModalContext): void {
     const rarity: Rarity = tpl.defaultRarity ?? 'common';
     const r = RARITY_TABLE[rarity];
     const owned = player.inventory.some((i) => i.templateId === offer.templateId);
+    const reqUnlock = getRequiredQuestUnlockForTemplate(offer.templateId);
+    const isLocked = Boolean(reqUnlock && !hasQuestUnlock(player, reqUnlock));
+    const lockMeta = reqUnlock ? QUEST_UNLOCK_METADATA[reqUnlock] : null;
     return `
-      <div class="item-card item-card-with-sprite" style="border-color:${r.color}44">
+      <div class="item-card item-card-with-sprite${isLocked ? ' shop-item-locked' : ''}" style="border-color:${r.color}44">
         ${renderItemIconTile(offer.templateId, rarity, { compact: true })}
         <div class="item-card-content">
           <div class="item-card-top">
@@ -1310,9 +1369,20 @@ function renderSkillingVendor(container: HTMLElement, ctx: ModalContext): void {
             <span class="gold-pill">${offer.price}g</span>
           </div>
           <div class="item-stats-line">${esc(tpl.description)}</div>
+          ${
+            isLocked && lockMeta
+              ? `<div class="quest-lock-note">🔒 Complete <strong>${esc(lockMeta.questName)}</strong> to unlock</div>`
+              : ''
+          }
           <div class="item-actions">
-            <button type="button" class="btn-secondary" data-buy="${offer.templateId}" ${player.gold < offer.price ? 'disabled' : ''}>
-              ${owned ? `Owned • Buy Another (${offer.price}g)` : `Buy (${offer.price}g)`}
+            <button type="button" class="btn-secondary" data-buy="${offer.templateId}" ${isLocked || player.gold < offer.price ? 'disabled' : ''}>
+              ${
+                isLocked
+                  ? '🔒 Quest Locked'
+                  : owned
+                    ? `Owned • Buy Another (${offer.price}g)`
+                    : `Buy (${offer.price}g)`
+              }
             </button>
           </div>
         </div>
@@ -1324,10 +1394,381 @@ function renderSkillingVendor(container: HTMLElement, ctx: ModalContext): void {
       <span>Your Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></span>
       <span>Fishing Lv.${player.skills.fishing.level} • Woodcutting Lv.${player.skills.woodcutting.level}</span>
     </div>
-    <div class="equip-grid">${rows}</div>
+    <div class="shop-grid">${rows}</div>
   `;
 
   container.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'buy_item', templateId: btn.dataset.buy! }));
+  });
+}
+
+const QUEST_DIFF_LABEL: Record<string, string> = {
+  novice: 'Novice',
+  intermediate: 'Intermediate',
+  experienced: 'Experienced',
+  master: 'Master'
+};
+
+function renderQuests(container: HTMLElement, ctx: ModalContext): void {
+  const { player } = ctx;
+  const qp = getPlayerQuestPoints(player);
+  const pct = qp.totalCount > 0 ? Math.round((qp.completedCount / qp.totalCount) * 100) : 0;
+
+  // Detail View: Classic OSRS Quest Journal for a selected quest
+  if (ctx.selectedQuestId && QUEST_DEFINITIONS[ctx.selectedQuestId]) {
+    const q = QUEST_DEFINITIONS[ctx.selectedQuestId];
+    const rec = getQuestProgress(player, q.id);
+    const status = rec.status;
+    const reqCheck = checkQuestRequirements(player, q);
+    const statusLabel =
+      status === 'completed' ? 'Completed' : status === 'in_progress' ? 'In Progress' : 'Not Started';
+
+    let journalBody = '';
+    if (status === 'not_started') {
+      journalBody = `
+        <div class="quest-journal-entry quest-journal-unstarted">
+          <p>${esc(q.startHint)}</p>
+          <p class="quest-journal-sub">${esc(q.shortSummary)}</p>
+        </div>`;
+    } else {
+      const lines = q.stages
+        .map((st, idx) => {
+          if (status === 'completed' || idx < rec.stage) {
+            return `<li class="quest-log-done"><s>${esc(st.journalEntry)}</s></li>`;
+          }
+          if (idx === rec.stage) {
+            const counts = getStageProgressCounts(player, q, idx);
+            const progHtml = counts
+              ? `<div class="quest-step-progress">
+                   <div class="quest-step-progress-track">
+                     <div class="quest-step-progress-fill" style="width:${Math.round((counts.current / Math.max(1, counts.target)) * 100)}%"></div>
+                   </div>
+                   <span>${counts.current} / ${counts.target}</span>
+                 </div>`
+              : '';
+            return `
+              <li class="quest-log-active">
+                <div class="quest-log-active-title">➤ ${esc(st.objectiveLabel)}</div>
+                <div class="quest-log-active-desc">${esc(st.journalEntry)}</div>
+                ${progHtml}
+              </li>`;
+          }
+          return '';
+        })
+        .join('');
+
+      const completeBox =
+        status === 'completed'
+          ? `<div class="quest-complete-inline">
+               <strong>✓ QUEST COMPLETE!</strong>
+               <p>${esc(q.completionSummary)}</p>
+             </div>`
+          : '';
+
+      journalBody = `<ul class="quest-journal-list">${lines}</ul>${completeBox}`;
+    }
+
+    const reqHtml =
+      reqCheck.checks.length > 0
+        ? reqCheck.checks
+            .map(
+              (c) =>
+                `<span class="quest-req-chip${c.met ? ' met' : ' unmet'}">${c.met ? '✓' : '✗'} ${esc(c.label)}</span>`
+            )
+            .join('')
+        : '<span class="quest-req-chip met">✓ None — ready to begin</span>';
+
+    const rewardItemsHtml = (q.rewards.items ?? [])
+      .map((entry) => {
+        const tpl = ITEM_TEMPLATES[entry.templateId];
+        if (!tpl) return '';
+        const qty = entry.quantity ?? 1;
+        return `
+          <span class="quest-reward-item">
+            <img src="${getItemSpriteDataUrl(tpl.id)}" alt="" class="cook-ing-icon" draggable="false" />
+            ${qty > 1 ? `${qty}× ` : ''}${esc(tpl.name)}
+          </span>`;
+      })
+      .join('');
+
+    const unlocksHtml = (q.rewards.unlocks ?? [])
+      .map((u) => `<div class="quest-unlock-pill">🔓 ${esc(getQuestUnlockLabel(u))}</div>`)
+      .join('');
+
+    container.innerHTML = `
+      <div class="quest-detail-nav">
+        <button type="button" class="btn-secondary btn-xs" id="btn-quest-back">← All Quests</button>
+        <span class="quest-qp-pill">${q.questPoints} QP • ${QUEST_DIFF_LABEL[q.difficulty] ?? q.difficulty}</span>
+      </div>
+
+      <div class="quest-detail-header status-${status}">
+        <div class="quest-detail-title-row">
+          <h3 class="quest-title-${status}">${esc(q.name)}</h3>
+          <span class="quest-status-badge status-${status}">${statusLabel}</span>
+        </div>
+        <div class="quest-meta-line">
+          <span>Start NPC: <strong>${esc(q.startNpcName)}</strong></span>
+          <span>•</span>
+          <span>${esc(q.startLocationHint)}</span>
+        </div>
+      </div>
+
+      <div class="quest-section-box">
+        <div class="section-heading">Requirements</div>
+        <div class="quest-req-row">${reqHtml}</div>
+      </div>
+
+      <div class="quest-section-box">
+        <div class="section-heading">Quest Journal</div>
+        ${journalBody}
+      </div>
+
+      <div class="quest-section-box">
+        <div class="section-heading">Rewards &amp; Unlocks</div>
+        <ul class="quest-reward-list">
+          ${q.rewards.summaryLines.map((line) => `<li>${esc(line)}</li>`).join('')}
+        </ul>
+        ${rewardItemsHtml ? `<div class="quest-reward-items-row">${rewardItemsHtml}</div>` : ''}
+        ${unlocksHtml ? `<div class="quest-unlocks-col">${unlocksHtml}</div>` : ''}
+      </div>
+    `;
+
+    container.querySelector<HTMLButtonElement>('#btn-quest-back')?.addEventListener('click', () => {
+      ctx.onSelectQuest(null);
+    });
+    return;
+  }
+
+  // Quest List View (OSRS Red = Unstarted, Yellow = In Progress, Green = Completed)
+  const searchLower = ctx.questSearch.trim().toLowerCase();
+  const filtered = QUEST_LIST.filter((q) => {
+    const st = getQuestStatus(player, q.id);
+    if (ctx.questFilter !== 'all' && st !== ctx.questFilter) return false;
+    if (!searchLower) return true;
+    return (
+      q.name.toLowerCase().includes(searchLower) ||
+      q.startNpcName.toLowerCase().includes(searchLower) ||
+      q.startLocationHint.toLowerCase().includes(searchLower) ||
+      q.shortSummary.toLowerCase().includes(searchLower) ||
+      q.rewards.summaryLines.some((s) => s.toLowerCase().includes(searchLower))
+    );
+  });
+
+  const unstartedCount = QUEST_LIST.length - qp.completedCount - qp.inProgressCount;
+  const filters: Array<{ id: QuestFilterMode; label: string; dotClass?: string }> = [
+    { id: 'all', label: `All (${QUEST_LIST.length})` },
+    { id: 'not_started', label: `Unstarted (${unstartedCount})`, dotClass: 'dot-red' },
+    { id: 'in_progress', label: `In Progress (${qp.inProgressCount})`, dotClass: 'dot-yellow' },
+    { id: 'completed', label: `Completed (${qp.completedCount})`, dotClass: 'dot-green' }
+  ];
+
+  const rowsHtml =
+    filtered.length > 0
+      ? filtered
+          .map((q) => {
+            const rec = getQuestProgress(player, q.id);
+            const st = rec.status;
+            const reqCheck = checkQuestRequirements(player, q);
+            const activeStage = st === 'in_progress' ? q.stages[rec.stage] : null;
+            const counts = activeStage ? getStageProgressCounts(player, q, rec.stage) : null;
+
+            let subLine = '';
+            if (st === 'in_progress' && activeStage) {
+              const prog = counts ? ` (${counts.current}/${counts.target})` : '';
+              subLine = `➤ ${activeStage.objectiveLabel}${prog}`;
+            } else if (st === 'completed') {
+              const unlockText = (q.rewards.unlocks ?? []).map((u) => getQuestUnlockLabel(u)).join(', ');
+              subLine = unlockText ? `✓ Unlocked: ${unlockText}` : `✓ ${q.shortSummary}`;
+            } else if (!reqCheck.met) {
+              const unmet = reqCheck.checks
+                .filter((c) => !c.met)
+                .map((c) => c.label)
+                .join(', ');
+              subLine = `🔒 Requires ${unmet}`;
+            } else {
+              subLine = `Speak to ${q.startNpcName} • ${q.startLocationHint}`;
+            }
+
+            return `
+              <button type="button" class="quest-row status-${st}" data-quest-id="${q.id}">
+                <span class="quest-status-dot status-${st}" aria-hidden="true"></span>
+                <div class="quest-row-body">
+                  <div class="quest-row-top">
+                    <span class="quest-row-name quest-title-${st}">${esc(q.name)}</span>
+                    <span class="quest-row-badges">
+                      <span class="quest-diff-tag">${QUEST_DIFF_LABEL[q.difficulty] ?? q.difficulty}</span>
+                      <span class="quest-qp-tag">${q.questPoints} QP</span>
+                    </span>
+                  </div>
+                  <div class="quest-row-sub">${esc(subLine)}</div>
+                </div>
+                <span class="quest-row-chevron" aria-hidden="true">›</span>
+              </button>`;
+          })
+          .join('')
+      : `<div class="quest-empty-note">No quests match your filter.</div>`;
+
+  container.innerHTML = `
+    <div class="quest-overview-card">
+      <div class="quest-overview-top">
+        <div>
+          <strong class="quest-overview-title">Quest Points: <span>${qp.earned} / ${qp.total}</span></strong>
+          <div class="quest-overview-sub">Completed ${qp.completedCount} of ${qp.totalCount} Quests (${pct}%) • Red = Unstarted • Yellow = In Progress • Green = Complete</div>
+        </div>
+      </div>
+      <div class="skill-xp-track">
+        <div class="skill-xp-fill" style="width:${pct}%; background: linear-gradient(90deg, #facc15, #4ade80);"></div>
+      </div>
+    </div>
+
+    <div class="quest-toolbar">
+      <input
+        id="quest-search-input"
+        type="search"
+        class="quest-search-input"
+        placeholder="Search quests, NPCs, or unlocks..."
+        value="${esc(ctx.questSearch)}"
+        autocomplete="off"
+      />
+      <div class="quest-filter-row">
+        ${filters
+          .map(
+            (f) => `
+          <button type="button" class="quest-filter-pill${ctx.questFilter === f.id ? ' active' : ''}" data-quest-filter="${f.id}">
+            ${f.dotClass ? `<span class="qf-dot ${f.dotClass}"></span>` : ''}${esc(f.label)}
+          </button>`
+          )
+          .join('')}
+      </div>
+    </div>
+
+    <div class="quest-list">${rowsHtml}</div>
+  `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-quest-id]').forEach((btn) => {
+    btn.addEventListener('click', () => ctx.onSelectQuest(btn.dataset.questId!));
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-quest-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => ctx.onSetQuestFilter(btn.dataset.questFilter as QuestFilterMode));
+  });
+
+  const searchInput = container.querySelector<HTMLInputElement>('#quest-search-input');
+  searchInput?.addEventListener('input', () => {
+    ctx.onSetQuestSearch(searchInput.value);
+  });
+}
+
+function renderDialogue(container: HTMLElement, ctx: ModalContext): void {
+  const dlg = ctx.activeDialogue;
+  if (!dlg) {
+    container.innerHTML = `<div class="quest-empty-note">Conversation ended.</div>`;
+    return;
+  }
+
+  const portraitUrl = ctx.getNpcSpriteUrl(dlg.npc.sprite);
+  const choicesHtml = dlg.choices
+    .map((ch) => {
+      const cls =
+        ch.tone === 'turnin'
+          ? 'btn-dialogue-choice tone-turnin'
+          : ch.tone === 'quest'
+            ? 'btn-dialogue-choice tone-quest'
+            : ch.tone === 'primary'
+              ? 'btn-dialogue-choice tone-primary'
+              : 'btn-dialogue-choice tone-secondary';
+      return `
+        <button
+          type="button"
+          class="${cls}"
+          data-dlg-action="${ch.action}"
+          data-dlg-quest="${ch.questId ?? ''}"
+          ${ch.disabled ? 'disabled' : ''}
+        >
+          <span class="dlg-choice-label">${esc(ch.label)}</span>
+          ${ch.hint ? `<span class="dlg-choice-hint">${esc(ch.hint)}</span>` : ''}
+        </button>`;
+    })
+    .join('');
+
+  container.innerHTML = `
+    <div class="npc-dialogue-card">
+      <div class="npc-dialogue-header">
+        <div class="npc-portrait-frame">
+          ${portraitUrl ? `<img src="${portraitUrl}" alt="${esc(dlg.npc.name)}" class="npc-portrait-img" draggable="false" />` : '<span>◈</span>'}
+        </div>
+        <div class="npc-dialogue-meta">
+          <strong class="npc-dialogue-name">${esc(dlg.npc.name)}</strong>
+          ${dlg.questBadge ? `<span class="npc-quest-badge">${esc(dlg.questBadge)}</span>` : ''}
+        </div>
+      </div>
+      <div class="npc-dialogue-bubble">“${esc(dlg.greeting)}”</div>
+      <div class="npc-dialogue-choices">${choicesHtml}</div>
+    </div>
+  `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-dlg-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const action = btn.dataset.dlgAction as 'accept_quest' | 'advance_quest' | 'open_service' | 'close';
+      const questId = btn.dataset.dlgQuest || undefined;
+      ctx.onQuestDialogueAction(dlg.npc.id, action, questId);
+    });
+  });
+}
+
+function renderQuestComplete(container: HTMLElement, ctx: ModalContext): void {
+  const ev = ctx.questCompleteEvent;
+  if (!ev) {
+    container.innerHTML = `<div class="quest-empty-note">Quest completed!</div>`;
+    return;
+  }
+
+  const itemsHtml = (ev.items ?? [])
+    .map((it) => {
+      const tpl = ITEM_TEMPLATES[it.templateId];
+      const rarity: Rarity = tpl?.defaultRarity ?? 'common';
+      return `
+        <div class="qc-reward-chip">
+          ${renderItemIconTile(it.templateId, rarity, { compact: true, quantity: it.quantity > 1 ? it.quantity : undefined })}
+          <span>${it.quantity > 1 ? `${it.quantity}× ` : ''}${esc(it.name)}</span>
+        </div>`;
+    })
+    .join('');
+
+  const statPills: string[] = [`+${ev.questPoints} Quest Point${ev.questPoints === 1 ? '' : 's'}`];
+  if (ev.gold) statPills.push(`+${ev.gold} Gold`);
+  if (ev.xp) statPills.push(`+${ev.xp} Combat XP`);
+  for (const sk of ev.skillXp ?? []) {
+    const label = sk.skill.charAt(0).toUpperCase() + sk.skill.slice(1);
+    statPills.push(`+${sk.xp} ${label} XP`);
+  }
+
+  const unlocksHtml = ev.unlockLabels
+    .map((label) => `<div class="quest-unlock-pill">🔓 Unlocked: ${esc(label)}</div>`)
+    .join('');
+
+  container.innerHTML = `
+    <div class="quest-complete-scroll">
+      <div class="qc-banner-kicker">★ CONGRATULATIONS ★</div>
+      <h3 class="qc-quest-title">You have completed ${esc(ev.questName)}!</h3>
+      <p class="qc-summary">${esc(ev.completionSummary)}</p>
+
+      <div class="qc-qp-total">Total Quest Points: <strong>${ev.totalQuestPoints}</strong></div>
+
+      <div class="qc-stat-pills">
+        ${statPills.map((p) => `<span class="qc-stat-pill">${esc(p)}</span>`).join('')}
+      </div>
+
+      ${itemsHtml ? `<div class="qc-items-grid">${itemsHtml}</div>` : ''}
+      ${unlocksHtml ? `<div class="quest-unlocks-col">${unlocksHtml}</div>` : ''}
+
+      <div class="qc-footer-actions">
+        <button type="button" class="btn-primary" id="btn-qc-continue">Continue Adventure</button>
+      </div>
+    </div>
+  `;
+
+  container.querySelector<HTMLButtonElement>('#btn-qc-continue')?.addEventListener('click', () => {
+    ctx.onClose();
   });
 }
