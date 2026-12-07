@@ -1655,6 +1655,58 @@ button {
   animation: menuDockDrop 0.13s ease-out;
 }
 
+.menu-dock-phone-meta {
+  display: none;
+}
+
+.menu-dock-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.menu-dock-zone {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 190px;
+}
+
+.menu-dock-meta-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.menu-dock-meta-right .gold-pill,
+.menu-dock-meta-right .skill-chip {
+  font-size: 0.64rem;
+  padding: 2px 6px;
+}
+
+.menu-dock-meta-right .icon-mini-btn {
+  height: 24px;
+  padding: 0 6px;
+  font-size: 0.62rem;
+}
+
+.menu-dock-skills-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.menu-dock-skills-row .skill-chip {
+  font-size: 0.62rem;
+  padding: 2px 6px;
+}
+
 @keyframes menuDockDrop {
   from {
     opacity: 0;
@@ -2298,9 +2350,9 @@ button {
   color: var(--ink-muted);
 }
 
-/* ==================== IPAD & TABLET PROPORTIONS (>= 768px) ==================== */
+/* ==================== IPAD & TABLET PROPORTIONS (>= 768px & >= 520px height) ==================== */
 
-@media (min-width: 768px) {
+@media (min-width: 768px) and (min-height: 520px) {
   .auth-card {
     max-width: 680px;
     padding: 26px 26px 20px;
@@ -2414,56 +2466,210 @@ button {
   }
 }
 
-@media (min-width: 768px) and (max-width: 1180px) {
+@media (min-width: 768px) and (max-width: 1180px) and (min-height: 520px) {
   .toast-stack {
     left: 42%;
+  }
+}
+
+/* ==================== PHONE ULTRA-MINIMAL TOP HUD (OPTION B: iPhone Portrait & Landscape) ==================== */
+
+@media (max-width: 520px), (max-height: 500px) {
+  .hud-top {
+    padding: calc(4px + var(--safe-top)) calc(8px + var(--safe-right)) 0 calc(8px + var(--safe-left));
+    gap: 4px;
+  }
+
+  .hud-top-row {
+    align-items: center;
+    gap: 6px;
+  }
+
+  .hud-menu-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    font-size: 0.96rem;
+  }
+
+  /* Frameless translucent floating HP/MP + hairline XP pill */
+  .hud-player-strip {
+    flex: 0 1 auto;
+    width: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 6px;
+    border-radius: 9px;
+    background: rgba(12, 10, 8, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(4px);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34);
+  }
+
+  .hud-player-strip .class-badge,
+  .hud-player-strip .hud-name-row strong,
+  .hud-player-strip .zone-tag,
+  .hud-player-strip .hud-right-meta,
+  .hud-player-strip .bar-xp .bar-label {
+    display: none;
+  }
+
+  .hud-player-strip .hud-identity {
+    gap: 0;
+    flex-shrink: 0;
+  }
+
+  .hud-player-strip .lvl-tag {
+    font-size: 0.64rem;
+    padding: 1px 4px;
+    border-radius: 5px;
+  }
+
+  .hud-vitals {
+    min-width: 0;
+    flex: 1;
+    gap: 2px;
+  }
+
+  .hud-vitals .bar-hp {
+    height: 10px;
+    border-radius: 4px;
+  }
+
+  .hud-vitals .bar-mp {
+    height: 9px;
+    border-radius: 4px;
+  }
+
+  .hud-vitals .bar-xp {
+    height: 2.5px;
+    border-radius: 999px;
+    border: none;
+    background: rgba(0, 0, 0, 0.65);
+  }
+
+  .hud-vitals .bar-label {
+    font-size: 0.54rem;
+    letter-spacing: -0.01em;
+  }
+
+  /* Move skill/ping chips into ☰ drawer on phones while keeping Leave PQ accessible during a PQ */
+  .hud-skills-row .skill-chip {
+    display: none;
+  }
+
+  .hud-skills-row:not(:has(#btn-leave-pq:not([hidden]))) {
+    display: none;
+  }
+
+  .menu-dock-phone-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1 0 100%;
+    grid-column: 1 / -1;
+    padding-bottom: 6px;
+    margin-bottom: 2px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  /* Razor-slim 1-line Enemy Target Pill */
+  .target-frame {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: auto;
+    max-width: min(268px, 46vw);
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(20, 12, 12, 0.84);
+    border: 1px solid rgba(223, 83, 71, 0.72);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  }
+
+  .target-header {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 0;
+    font-size: 0.66rem;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .target-header #target-name {
+    max-width: 112px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #ffe8e6;
+  }
+
+  .target-header #target-level {
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    color: #fca5a5;
+    flex-shrink: 0;
+  }
+
+  .bar-target {
+    width: 82px;
+    height: 11px;
+    flex-shrink: 0;
+    border-radius: 999px;
+  }
+
+  .bar-target .bar-label {
+    font-size: 0.56rem;
+  }
+
+  .pq-banner {
+    width: min(290px, 74vw);
+    padding: 5px 8px;
+  }
+
+  .pq-banner-top {
+    font-size: 0.7rem;
+  }
+
+  .pq-objective {
+    font-size: 0.64rem;
+    margin: 1px 0 4px;
   }
 }
 
 /* ==================== NARROW IPHONE HUD (<= 520px) ==================== */
 
 @media (max-width: 520px) {
-  .hud-menu-btn {
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-    font-size: 1.05rem;
-  }
-
   .hud-player-strip {
-    grid-template-columns: 1fr auto;
-    gap: 6px 8px;
-    padding: 6px 8px;
-  }
-
-  .hud-identity {
-    grid-row: 1;
-    grid-column: 1;
-  }
-
-  .hud-right-meta {
-    grid-row: 1;
-    grid-column: 2;
-  }
-
-  .hud-name-row strong {
-    max-width: 96px;
-  }
-
-  .zone-tag {
-    max-width: 136px;
+    flex: 1;
+    max-width: 248px;
   }
 
   .hud-vitals {
-    grid-row: 2;
-    grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: 1fr 1fr 0.85fr;
-    gap: 4px;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px 4px;
   }
 
-  .bar-xp {
-    height: 13px;
+  .hud-vitals .bar-hp,
+  .hud-vitals .bar-mp {
+    height: 11px;
+  }
+
+  .hud-vitals .bar-xp {
+    grid-column: 1 / -1;
+    height: 2.5px;
+  }
+
+  .target-frame {
+    align-self: flex-start;
+    max-width: calc(100vw - 116px);
+  }
+
+  .party-sidebar {
+    top: calc(74px + var(--safe-top));
+    width: 122px;
   }
 
   .menu-dock {
@@ -2621,18 +2827,25 @@ button {
     align-items: flex-start;
   }
 
-  .hud-top {
-    padding-top: calc(4px + var(--safe-top));
-  }
-
-  .hud-menu-btn {
-    width: 38px;
-    height: 38px;
-    font-size: 1rem;
-  }
-
   .hud-player-strip {
-    padding: 5px 8px;
+    width: 158px;
+  }
+
+  .target-frame {
+    position: fixed;
+    top: calc(6px + var(--safe-top));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 21;
+  }
+
+  .party-sidebar {
+    top: calc(48px + var(--safe-top));
+    width: 122px;
+  }
+
+  .menu-dock {
+    max-width: min(390px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
   }
 
   .dock-btn {

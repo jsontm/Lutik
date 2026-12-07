@@ -217,6 +217,13 @@ const btnReconnectNow = document.getElementById('btn-reconnect-now') as HTMLButt
 const btnLeavePq = document.getElementById('btn-leave-pq') as HTMLButtonElement;
 const btnZoom = document.getElementById('btn-zoom') as HTMLButtonElement;
 const btnSound = document.getElementById('btn-sound') as HTMLButtonElement;
+const dockHeroZone = document.getElementById('dock-hero-zone')!;
+const dockGold = document.getElementById('dock-gold')!;
+const dockPing = document.getElementById('dock-ping')!;
+const dockSkillOffense = document.getElementById('dock-skill-offense')!;
+const dockSkillDefense = document.getElementById('dock-skill-defense')!;
+const dockZoom = document.getElementById('dock-zoom') as HTMLButtonElement;
+const dockSound = document.getElementById('dock-sound') as HTMLButtonElement;
 const joystickBase = document.getElementById('joystick-base')!;
 const joystickKnob = document.getElementById('joystick-knob')!;
 const joystickHint = document.getElementById('joystick-hint')!;
@@ -747,6 +754,7 @@ async function returnToCharacterSelect(): Promise<void> {
   audio.setFloatingActive(false);
   reconnectBanner.hidden = true;
   hudPing.classList.remove('skill-chip-warn');
+  dockPing.classList.remove('skill-chip-warn');
   renderer.connected = true;
   renderer.stop();
   network.disconnect();
@@ -856,14 +864,19 @@ network.subscribeStatus((status, detail) => {
           : 'Connection lost — Reconnecting…';
     hudPing.textContent = 'Reconnecting…';
     hudPing.classList.add('skill-chip-warn');
+    dockPing.textContent = 'Reconnecting…';
+    dockPing.classList.add('skill-chip-warn');
     return;
   }
 
   if (status === 'connected') {
     renderer.connected = true;
     reconnectBanner.hidden = true;
+    const pingText = network.latencyMs > 0 ? `${network.latencyMs}ms` : 'Online';
     hudPing.classList.remove('skill-chip-warn');
-    hudPing.textContent = network.latencyMs > 0 ? `${network.latencyMs}ms` : 'Online';
+    hudPing.textContent = pingText;
+    dockPing.classList.remove('skill-chip-warn');
+    dockPing.textContent = pingText;
     if (wasReconnecting) {
       wasReconnecting = false;
       showToast('Reconnected to Lutik Online!', 'success');
@@ -876,6 +889,7 @@ network.subscribeStatus((status, detail) => {
     renderer.connected = true;
     reconnectBanner.hidden = true;
     hudPing.classList.remove('skill-chip-warn');
+    dockPing.classList.remove('skill-chip-warn');
     if (detail.fatal && !gameScreen.hidden) {
       showToast(detail.reason || 'Disconnected from server.', 'warning');
       if (detail.code === 4401) {
@@ -1300,18 +1314,39 @@ function onInstantTap(el: HTMLElement, handler: (ev: PointerEvent) => void): voi
   });
 }
 
+function syncZoomLabels(label: string): void {
+  btnZoom.textContent = label;
+  dockZoom.textContent = label;
+}
+
+function syncSoundButtons(): void {
+  const label = audio.enabled ? 'SFX' : 'MUTE';
+  btnSound.classList.toggle('active', audio.enabled);
+  btnSound.textContent = label;
+  dockSound.classList.toggle('active', audio.enabled);
+  dockSound.textContent = label;
+}
+
 // HUD button wiring
 onInstantTap(btnZoom, () => {
-  const label = renderer.cycleZoom();
-  btnZoom.textContent = label;
+  syncZoomLabels(renderer.cycleZoom());
   hapticTap(false);
 });
 
-btnSound.classList.add('active');
+onInstantTap(dockZoom, () => {
+  syncZoomLabels(renderer.cycleZoom());
+  hapticTap(false);
+});
+
+syncSoundButtons();
 onInstantTap(btnSound, () => {
   audio.setEnabled(!audio.enabled);
-  btnSound.classList.toggle('active', audio.enabled);
-  btnSound.textContent = audio.enabled ? 'SFX' : 'MUTE';
+  syncSoundButtons();
+});
+
+onInstantTap(dockSound, () => {
+  audio.setEnabled(!audio.enabled);
+  syncSoundButtons();
 });
 
 onInstantTap(btnLeavePq, () => {
@@ -1785,12 +1820,10 @@ function renderOpenModal(force: boolean): void {
     },
     onToggleSound: (enabled) => {
       audio.setEnabled(enabled);
-      btnSound.classList.toggle('active', audio.enabled);
-      btnSound.textContent = audio.enabled ? 'SFX' : 'MUTE';
+      syncSoundButtons();
     },
     onCycleZoom: () => {
-      const label = renderer.cycleZoom();
-      btnZoom.textContent = label;
+      syncZoomLabels(renderer.cycleZoom());
       hapticTap(false);
       renderOpenModal(true);
     },
@@ -1802,13 +1835,17 @@ function updateHud(): void {
   if (!selfPlayer) return;
   const cls = CLASS_DEFS[selfPlayer.classId];
 
+  const zoneName = currentSnapshot?.zoneName ?? currentMap?.name ?? 'Valenhold';
+  const goldText = `${selfPlayer.gold}g`;
   hudClassBadge.textContent = selfPlayer.classId === 'knight' ? 'K' : selfPlayer.classId === 'wizard' ? 'W' : 'R';
   hudClassBadge.style.borderColor = cls.accentColor;
   hudClassBadge.style.color = cls.accentColor;
   hudName.textContent = selfPlayer.name;
   hudLevel.textContent = `Lv.${selfPlayer.level}`;
-  hudZone.textContent = currentSnapshot?.zoneName ?? currentMap?.name ?? 'Valenhold';
-  hudGold.textContent = `${selfPlayer.gold}g`;
+  hudZone.textContent = zoneName;
+  hudGold.textContent = goldText;
+  dockHeroZone.textContent = `${selfPlayer.name} • ${zoneName}`;
+  dockGold.textContent = goldText;
 
   const hpPct = Math.max(0, Math.min(100, (selfPlayer.hp / Math.max(1, selfPlayer.maxHp)) * 100));
   const mpPct = Math.max(0, Math.min(100, (selfPlayer.mp / Math.max(1, selfPlayer.maxMp)) * 100));
@@ -1827,14 +1864,20 @@ function updateHud(): void {
   const offPct = Math.floor((offSkill.xp / Math.max(1, offSkill.xpToNext)) * 100);
   const defPct = Math.floor((defSkill.xp / Math.max(1, defSkill.xpToNext)) * 100);
   const offLabel = offKey === 'melee' ? 'Melee' : offKey === 'magic' ? 'Magic' : 'Distance';
-  hudSkillOffense.textContent = `${offLabel} Lv.${offSkill.level} (${offPct}%)`;
-  hudSkillDefense.textContent = `Defense Lv.${defSkill.level} (${defPct}%)`;
-  hudPing.textContent =
+  const offText = `${offLabel} Lv.${offSkill.level} (${offPct}%)`;
+  const defText = `Defense Lv.${defSkill.level} (${defPct}%)`;
+  const pingText =
     network.status === 'reconnecting'
       ? 'Reconnecting…'
       : network.latencyMs > 0
         ? `${network.latencyMs}ms`
         : 'Online';
+  hudSkillOffense.textContent = offText;
+  hudSkillDefense.textContent = defText;
+  hudPing.textContent = pingText;
+  dockSkillOffense.textContent = offText;
+  dockSkillDefense.textContent = defText;
+  dockPing.textContent = pingText;
 
   const hpQty = getPotionQuantity(selfPlayer, 'health_potion');
   const mpQty = getPotionQuantity(selfPlayer, 'mana_potion');
