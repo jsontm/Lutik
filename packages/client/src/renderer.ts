@@ -110,6 +110,7 @@ export class WorldRenderer {
   public snapshot: ZoneSnapshot | null = null;
   public connected = true;
   public showMinimap = true;
+  public minimapScale = 1.0;
   public onFacingCandidateChange?: (monster: MonsterState | null) => void;
 
   constructor(
@@ -2581,13 +2582,17 @@ export class WorldRenderer {
     if (!this.map || !this.snapshot || !this.self) return;
     const isCompactLandscape = viewH <= 500;
     const isTablet = viewW >= 768 && !isCompactLandscape;
-    const scale = isCompactLandscape ? 2.6 : isTablet ? 4.5 : 3.5;
+    const baseScale = isCompactLandscape ? 2.6 : isTablet ? 4.5 : 3.5;
+    const userMult = Math.max(0.6, Math.min(1.8, this.minimapScale));
+    const maxScaleW = (viewW * 0.44) / Math.max(1, this.map.width);
+    const maxScaleH = (viewH * 0.42) / Math.max(1, this.map.height);
+    const scale = Math.max(1.4, Math.min(baseScale * userMult, maxScaleW, maxScaleH));
     const w = this.map.width * scale;
     const h = this.map.height * scale;
     const pad = isTablet ? 14 : 8;
     const topBarWidth = isCompactLandscape ? 770 : 680;
     const hasSideGutter = (viewW - topBarWidth) / 2 >= w + pad + 6;
-    const x0 = isCompactLandscape && !hasSideGutter ? viewW - w - 72 : viewW - w - pad;
+    const x0 = Math.max(pad, isCompactLandscape && !hasSideGutter ? viewW - w - 72 : viewW - w - pad);
     const y0 = hasSideGutter ? (isCompactLandscape ? 8 : 14) : isCompactLandscape ? 64 : this.snapshot.pq ? 210 : 124;
 
     ctx.save();
@@ -2608,23 +2613,26 @@ export class WorldRenderer {
               : t === 'path' || t === 'stone' || t === 'bridge'
                 ? '#6c5c48'
                 : '#355436';
-        ctx.fillRect(x0 + x * scale, y0 + y * scale, scale, scale);
+        ctx.fillRect(x0 + x * scale, y0 + y * scale, scale + 0.25, scale + 0.25);
       }
     }
 
+    const portalDot = Math.max(2.5, scale + 1);
     ctx.fillStyle = '#6fe6ff';
     for (const p of this.snapshot.portals) {
-      ctx.fillRect(x0 + p.x * scale, y0 + p.y * scale, scale + 1, scale + 1);
+      ctx.fillRect(x0 + p.x * scale, y0 + p.y * scale, portalDot, portalDot);
     }
 
+    const mobDot = Math.max(2.2, scale);
     for (const m of this.snapshot.monsters) {
       ctx.fillStyle = m.isBoss ? '#ffd54f' : '#e05a4f';
-      ctx.fillRect(x0 + m.x * scale, y0 + m.y * scale, scale, scale);
+      ctx.fillRect(x0 + m.x * scale, y0 + m.y * scale, mobDot, mobDot);
     }
 
+    const playerDot = Math.max(2.8, scale + 1);
     for (const pl of this.snapshot.players) {
       ctx.fillStyle = pl.id === this.self.id ? '#ffffff' : '#63d988';
-      ctx.fillRect(x0 + pl.x * scale - 0.5, y0 + pl.y * scale - 0.5, scale + 1, scale + 1);
+      ctx.fillRect(x0 + pl.x * scale - 0.5, y0 + pl.y * scale - 0.5, playerDot, playerDot);
     }
     ctx.restore();
   }

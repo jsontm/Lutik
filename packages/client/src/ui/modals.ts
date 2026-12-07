@@ -42,6 +42,7 @@ export interface ModalContext {
   useSafeCharm: boolean;
   lastUpgradeResult: UpgradeResult | null;
   showMinimap: boolean;
+  minimapScale: number;
   soundEnabled: boolean;
   zoomLabel: string;
   send: (msg: ClientMessage) => void;
@@ -49,6 +50,7 @@ export interface ModalContext {
   onSelectActionSlot: (barIdx: number, slotIdx: number) => void;
   onToggleSafeCharm: (checked: boolean) => void;
   onToggleMinimap: (enabled: boolean) => void;
+  onChangeMinimapScale: (scale: number) => void;
   onToggleSound: (enabled: boolean) => void;
   onCycleZoom: () => void;
   onClose: () => void;
@@ -738,6 +740,20 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
 }
 
 function renderSettings(container: HTMLElement, ctx: ModalContext): void {
+  const pct = Math.round(ctx.minimapScale * 100);
+  const presets = [
+    { label: 'S · 75%', scale: 0.75 },
+    { label: 'M · 100%', scale: 1.0 },
+    { label: 'L · 135%', scale: 1.35 },
+    { label: 'XL · 170%', scale: 1.7 }
+  ];
+  const presetHtml = presets
+    .map(
+      (p) =>
+        `<button type="button" class="settings-preset-btn${Math.abs(ctx.minimapScale - p.scale) < 0.03 ? ' active' : ''}" data-minimap-preset="${p.scale}" ${ctx.showMinimap ? '' : 'disabled'}>${p.label}</button>`
+    )
+    .join('');
+
   container.innerHTML = `
     <div class="settings-summary-card">
       <div class="settings-toggle-row">
@@ -749,6 +765,29 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
           <input id="modal-toggle-minimap" type="checkbox" ${ctx.showMinimap ? 'checked' : ''} />
           <span class="settings-switch-slider"></span>
         </label>
+      </div>
+      <div id="modal-minimap-size-row" class="settings-range-row${ctx.showMinimap ? '' : ' settings-row-disabled'}">
+        <div class="settings-range-head">
+          <div class="settings-toggle-info">
+            <strong>Minimap Size</strong>
+            <span class="settings-toggle-desc">Scale the minimap from compact (60%) to extra large (180%).</span>
+          </div>
+          <span id="modal-minimap-size-value" class="settings-range-value">${pct}%</span>
+        </div>
+        <input
+          id="modal-minimap-size-slider"
+          class="settings-range-slider"
+          type="range"
+          min="60"
+          max="180"
+          step="5"
+          value="${pct}"
+          aria-label="Minimap Size Percentage"
+          ${ctx.showMinimap ? '' : 'disabled'}
+        />
+        <div class="settings-size-presets" role="group" aria-label="Minimap Size Presets">
+          ${presetHtml}
+        </div>
       </div>
       <div class="settings-toggle-row">
         <div class="settings-toggle-info">
@@ -770,8 +809,45 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
     </div>
   `;
 
+  const sizeRow = container.querySelector<HTMLElement>('#modal-minimap-size-row');
+  const sizeVal = container.querySelector<HTMLElement>('#modal-minimap-size-value');
+  const sizeSlider = container.querySelector<HTMLInputElement>('#modal-minimap-size-slider');
+  const presetBtns = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-minimap-preset]'));
+
+  const syncSizeUi = (scale: number, enabled: boolean) => {
+    const nextPct = Math.round(scale * 100);
+    if (sizeVal) sizeVal.textContent = `${nextPct}%`;
+    if (sizeSlider) {
+      sizeSlider.value = String(nextPct);
+      sizeSlider.disabled = !enabled;
+    }
+    if (sizeRow) sizeRow.classList.toggle('settings-row-disabled', !enabled);
+    presetBtns.forEach((btn) => {
+      const s = Number(btn.dataset.minimapPreset);
+      btn.classList.toggle('active', Math.abs(scale - s) < 0.03);
+      btn.disabled = !enabled;
+    });
+  };
+
   container.querySelector<HTMLInputElement>('#modal-toggle-minimap')?.addEventListener('change', (ev) => {
-    ctx.onToggleMinimap((ev.currentTarget as HTMLInputElement).checked);
+    const enabled = (ev.currentTarget as HTMLInputElement).checked;
+    ctx.onToggleMinimap(enabled);
+    const curScale = sizeSlider ? Number(sizeSlider.value) / 100 : ctx.minimapScale;
+    syncSizeUi(curScale, enabled);
+  });
+
+  sizeSlider?.addEventListener('input', () => {
+    const scale = Number(sizeSlider.value) / 100;
+    ctx.onChangeMinimapScale(scale);
+    syncSizeUi(scale, true);
+  });
+
+  presetBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const scale = Number(btn.dataset.minimapPreset);
+      ctx.onChangeMinimapScale(scale);
+      syncSizeUi(scale, true);
+    });
   });
 
   container.querySelector<HTMLInputElement>('#modal-toggle-sound')?.addEventListener('change', (ev) => {

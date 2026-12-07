@@ -3065,6 +3065,82 @@ button {
   outline-offset: 2px;
 }
 
+.settings-range-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(61, 51, 41, 0.72);
+  transition: opacity 0.16s ease;
+}
+
+.settings-row-disabled {
+  opacity: 0.45;
+}
+
+.settings-range-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-range-value {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--gold-bright);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(184, 140, 62, 0.14);
+  border: 1px solid rgba(201, 157, 75, 0.42);
+  white-space: nowrap;
+}
+
+.settings-range-slider {
+  width: 100%;
+  accent-color: var(--gold-bright);
+  cursor: pointer;
+}
+
+.settings-range-slider:disabled {
+  cursor: not-allowed;
+}
+
+.settings-size-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.settings-preset-btn {
+  padding: 5px 4px;
+  border-radius: 7px;
+  border: 1px solid var(--border-stone);
+  background: var(--bg-panel-raised);
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.settings-preset-btn:hover:not(:disabled) {
+  border-color: rgba(201, 157, 75, 0.65);
+  color: var(--ink-ivory);
+}
+
+.settings-preset-btn.active {
+  background: linear-gradient(180deg, rgba(184, 140, 62, 0.34) 0%, rgba(125, 91, 32, 0.34) 100%);
+  border-color: var(--gold-bright);
+  color: #fff6d6;
+}
+
+.settings-preset-btn:disabled {
+  cursor: not-allowed;
+}
+
 .danger-zone-card {
   display: flex;
   flex-direction: column;

@@ -106,6 +106,12 @@ const resetConfirmInput = document.getElementById('reset-confirm-input') as HTML
 const btnConfirmResetAccount = document.getElementById('btn-confirm-reset-account') as HTMLButtonElement;
 const settingsError = document.getElementById('settings-error')!;
 const lobbyToggleMinimap = document.getElementById('lobby-toggle-minimap') as HTMLInputElement;
+const lobbyMinimapSizeRow = document.getElementById('lobby-minimap-size-row')!;
+const lobbyMinimapSizeValue = document.getElementById('lobby-minimap-size-value')!;
+const lobbyMinimapSizeSlider = document.getElementById('lobby-minimap-size-slider') as HTMLInputElement;
+const lobbyMinimapPresetBtns = Array.from(
+  document.querySelectorAll<HTMLButtonElement>('[data-lobby-minimap-scale]')
+);
 
 // Live Game DOM references
 const gameScreen = document.getElementById('game-screen')!;
@@ -113,6 +119,13 @@ const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const renderer = new WorldRenderer(canvas, atlas);
 
 const SHOW_MINIMAP_STORAGE_KEY = 'lutik.settings.showMinimap';
+const MINIMAP_SCALE_STORAGE_KEY = 'lutik.settings.minimapScale';
+
+function clampMinimapScale(scale: number): number {
+  if (!Number.isFinite(scale)) return 1.0;
+  return Math.round(Math.max(0.6, Math.min(1.8, scale)) * 20) / 20;
+}
+
 function readShowMinimapPref(): boolean {
   try {
     const raw = window.localStorage.getItem(SHOW_MINIMAP_STORAGE_KEY);
@@ -123,9 +136,35 @@ function readShowMinimapPref(): boolean {
   return true;
 }
 
+function readMinimapScalePref(): number {
+  try {
+    const raw = window.localStorage.getItem(MINIMAP_SCALE_STORAGE_KEY);
+    if (raw !== null) return clampMinimapScale(Number(raw));
+  } catch {
+    // ignore storage errors in restricted contexts
+  }
+  return 1.0;
+}
+
+function syncLobbyMinimapControls(): void {
+  const enabled = renderer.showMinimap;
+  const scale = renderer.minimapScale;
+  const pct = Math.round(scale * 100);
+  lobbyToggleMinimap.checked = enabled;
+  lobbyMinimapSizeValue.textContent = `${pct}%`;
+  lobbyMinimapSizeSlider.value = String(pct);
+  lobbyMinimapSizeSlider.disabled = !enabled;
+  lobbyMinimapSizeRow.classList.toggle('settings-row-disabled', !enabled);
+  lobbyMinimapPresetBtns.forEach((btn) => {
+    const s = Number(btn.dataset.lobbyMinimapScale);
+    btn.classList.toggle('active', Math.abs(scale - s) < 0.03);
+    btn.disabled = !enabled;
+  });
+}
+
 function setShowMinimapPref(enabled: boolean): void {
   renderer.showMinimap = enabled;
-  lobbyToggleMinimap.checked = enabled;
+  syncLobbyMinimapControls();
   try {
     window.localStorage.setItem(SHOW_MINIMAP_STORAGE_KEY, enabled ? 'true' : 'false');
   } catch {
@@ -133,9 +172,33 @@ function setShowMinimapPref(enabled: boolean): void {
   }
 }
 
-setShowMinimapPref(readShowMinimapPref());
+function setMinimapScalePref(scale: number): void {
+  const clamped = clampMinimapScale(scale);
+  renderer.minimapScale = clamped;
+  syncLobbyMinimapControls();
+  try {
+    window.localStorage.setItem(MINIMAP_SCALE_STORAGE_KEY, String(clamped));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+renderer.showMinimap = readShowMinimapPref();
+renderer.minimapScale = readMinimapScalePref();
+syncLobbyMinimapControls();
+
 lobbyToggleMinimap.addEventListener('change', () => {
   setShowMinimapPref(lobbyToggleMinimap.checked);
+});
+
+lobbyMinimapSizeSlider.addEventListener('input', () => {
+  setMinimapScalePref(Number(lobbyMinimapSizeSlider.value) / 100);
+});
+
+lobbyMinimapPresetBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    setMinimapScalePref(Number(btn.dataset.lobbyMinimapScale));
+  });
 });
 
 const hudClassBadge = document.getElementById('hud-class-badge')!;
@@ -527,7 +590,7 @@ function openAccountSettingsModal(): void {
     .join(' + ');
   settingsRealmMode.textContent = serverPublicConfig?.serverName ?? 'Lutik Online';
   settingsSlotsUsed.textContent = `${activeSession.characters.length} / ${activeSession.account.maxCharacterSlots}`;
-  lobbyToggleMinimap.checked = renderer.showMinimap;
+  syncLobbyMinimapControls();
   resetConfirmInput.value = '';
   btnConfirmResetAccount.disabled = true;
   settingsError.hidden = true;
@@ -1644,6 +1707,7 @@ function renderOpenModal(force: boolean): void {
     useSafeCharm,
     lastUpgradeResult,
     showMinimap: renderer.showMinimap,
+    minimapScale: renderer.minimapScale,
     soundEnabled: audio.enabled,
     zoomLabel: btnZoom.textContent || '100%',
     send: (msg) => network.send(msg),
@@ -1667,6 +1731,9 @@ function renderOpenModal(force: boolean): void {
     onToggleMinimap: (enabled) => {
       setShowMinimapPref(enabled);
       hapticTap(false);
+    },
+    onChangeMinimapScale: (scale) => {
+      setMinimapScalePref(scale);
     },
     onToggleSound: (enabled) => {
       audio.setEnabled(enabled);

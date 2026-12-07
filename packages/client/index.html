@@ -215,6 +215,31 @@
                     <span class="settings-switch-slider"></span>
                   </label>
                 </div>
+                <div id="lobby-minimap-size-row" class="settings-range-row">
+                  <div class="settings-range-head">
+                    <div class="settings-toggle-info">
+                      <strong>Minimap Size</strong>
+                      <span class="settings-toggle-desc">Scale the minimap from compact (60%) to extra large (180%).</span>
+                    </div>
+                    <span id="lobby-minimap-size-value" class="settings-range-value">100%</span>
+                  </div>
+                  <input
+                    id="lobby-minimap-size-slider"
+                    class="settings-range-slider"
+                    type="range"
+                    min="60"
+                    max="180"
+                    step="5"
+                    value="100"
+                    aria-label="Minimap Size Percentage"
+                  />
+                  <div class="settings-size-presets" role="group" aria-label="Minimap Size Presets">
+                    <button type="button" class="settings-preset-btn" data-lobby-minimap-scale="0.75">S · 75%</button>
+                    <button type="button" class="settings-preset-btn active" data-lobby-minimap-scale="1">M · 100%</button>
+                    <button type="button" class="settings-preset-btn" data-lobby-minimap-scale="1.35">L · 135%</button>
+                    <button type="button" class="settings-preset-btn" data-lobby-minimap-scale="1.7">XL · 170%</button>
+                  </div>
+                </div>
               </div>
 
               <div class="danger-zone-card">
