@@ -109,6 +109,7 @@ export class WorldRenderer {
   public self: PlayerState | null = null;
   public snapshot: ZoneSnapshot | null = null;
   public connected = true;
+  public showMinimap = true;
   public onFacingCandidateChange?: (monster: MonsterState | null) => void;
 
   constructor(
@@ -2065,7 +2066,9 @@ export class WorldRenderer {
 
     ctx.restore();
 
-    this.renderMinimap(ctx, viewW);
+    if (this.showMinimap) {
+      this.renderMinimap(ctx, viewW, viewH);
+    }
   }
 
   private drawProjectile(
@@ -2574,16 +2577,18 @@ export class WorldRenderer {
     ctx.restore();
   }
 
-  private renderMinimap(ctx: CanvasRenderingContext2D, viewW: number): void {
+  private renderMinimap(ctx: CanvasRenderingContext2D, viewW: number, viewH: number): void {
     if (!this.map || !this.snapshot || !this.self) return;
-    const isTablet = viewW >= 768;
-    const scale = isTablet ? 4.5 : 3.5;
+    const isCompactLandscape = viewH <= 500;
+    const isTablet = viewW >= 768 && !isCompactLandscape;
+    const scale = isCompactLandscape ? 2.6 : isTablet ? 4.5 : 3.5;
     const w = this.map.width * scale;
     const h = this.map.height * scale;
-    const pad = isTablet ? 14 : 10;
-    const x0 = viewW - w - pad;
-    const hasSideGutter = (viewW - 680) / 2 >= w + pad + 12;
-    const y0 = hasSideGutter ? 14 : this.snapshot.pq ? 210 : 124;
+    const pad = isTablet ? 14 : 8;
+    const topBarWidth = isCompactLandscape ? 770 : 680;
+    const hasSideGutter = (viewW - topBarWidth) / 2 >= w + pad + 6;
+    const x0 = isCompactLandscape && !hasSideGutter ? viewW - w - 72 : viewW - w - pad;
+    const y0 = hasSideGutter ? (isCompactLandscape ? 8 : 14) : isCompactLandscape ? 64 : this.snapshot.pq ? 210 : 124;
 
     ctx.save();
     ctx.fillStyle = 'rgba(15, 12, 10, 0.8)';

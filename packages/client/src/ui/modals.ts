@@ -30,7 +30,7 @@ import {
   SVG_ICONS
 } from './abilityVisuals';
 
-export type ModalId = 'inventory' | 'forge' | 'spells' | 'party' | 'codex' | 'chat' | 'merchant';
+export type ModalId = 'inventory' | 'forge' | 'spells' | 'party' | 'codex' | 'chat' | 'merchant' | 'settings';
 
 export interface ModalContext {
   player: PlayerState;
@@ -41,10 +41,16 @@ export interface ModalContext {
   selectedActionSlotIdx: number;
   useSafeCharm: boolean;
   lastUpgradeResult: UpgradeResult | null;
+  showMinimap: boolean;
+  soundEnabled: boolean;
+  zoomLabel: string;
   send: (msg: ClientMessage) => void;
   onSelectForgeItem: (itemId: string) => void;
   onSelectActionSlot: (barIdx: number, slotIdx: number) => void;
   onToggleSafeCharm: (checked: boolean) => void;
+  onToggleMinimap: (enabled: boolean) => void;
+  onToggleSound: (enabled: boolean) => void;
+  onCycleZoom: () => void;
   onClose: () => void;
 }
 
@@ -86,6 +92,8 @@ export function getModalTitle(modal: ModalId): string {
       return 'Realm & Party Chat';
     case 'merchant':
       return 'Quartermaster Shop';
+    case 'settings':
+      return 'Game Settings';
   }
 }
 
@@ -111,6 +119,9 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
       break;
     case 'merchant':
       renderMerchant(container, ctx);
+      break;
+    case 'settings':
+      renderSettings(container, ctx);
       break;
   }
 }
@@ -723,5 +734,51 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'buy_item', templateId: btn.dataset.buy! }));
+  });
+}
+
+function renderSettings(container: HTMLElement, ctx: ModalContext): void {
+  container.innerHTML = `
+    <div class="settings-summary-card">
+      <div class="settings-toggle-row">
+        <div class="settings-toggle-info">
+          <strong>Minimap Overlay</strong>
+          <span class="settings-toggle-desc">Show the top-right radar minimap with portals, allies, and nearby enemies.</span>
+        </div>
+        <label class="settings-switch" aria-label="Toggle Minimap Overlay">
+          <input id="modal-toggle-minimap" type="checkbox" ${ctx.showMinimap ? 'checked' : ''} />
+          <span class="settings-switch-slider"></span>
+        </label>
+      </div>
+      <div class="settings-toggle-row">
+        <div class="settings-toggle-info">
+          <strong>Sound Effects (SFX)</strong>
+          <span class="settings-toggle-desc">Play retro combat, spell cast, loot, and footstep audio.</span>
+        </div>
+        <label class="settings-switch" aria-label="Toggle Sound Effects">
+          <input id="modal-toggle-sound" type="checkbox" ${ctx.soundEnabled ? 'checked' : ''} />
+          <span class="settings-switch-slider"></span>
+        </label>
+      </div>
+      <div class="settings-toggle-row">
+        <div class="settings-toggle-info">
+          <strong>Camera Zoom</strong>
+          <span class="settings-toggle-desc">Adjust battlefield camera scale (100%, 125%, 82%).</span>
+        </div>
+        <button id="modal-btn-zoom" type="button" class="btn-secondary">${esc(ctx.zoomLabel)}</button>
+      </div>
+    </div>
+  `;
+
+  container.querySelector<HTMLInputElement>('#modal-toggle-minimap')?.addEventListener('change', (ev) => {
+    ctx.onToggleMinimap((ev.currentTarget as HTMLInputElement).checked);
+  });
+
+  container.querySelector<HTMLInputElement>('#modal-toggle-sound')?.addEventListener('change', (ev) => {
+    ctx.onToggleSound((ev.currentTarget as HTMLInputElement).checked);
+  });
+
+  container.querySelector<HTMLButtonElement>('#modal-btn-zoom')?.addEventListener('click', () => {
+    ctx.onCycleZoom();
   });
 }

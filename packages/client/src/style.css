@@ -23,6 +23,8 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
 }
 
 * {
@@ -808,7 +810,7 @@ button {
 
 .hud-bottom {
   position: fixed;
-  right: 0;
+  right: var(--safe-right);
   bottom: var(--safe-bottom);
   width: 0;
   height: 0;
@@ -830,14 +832,14 @@ button {
   -webkit-user-select: none;
 }
 
-/* Crimson Red Brawl Stars Basic Attack Orb & Analog Aim Stick */
+/* Crimson Red Brawl Stars Basic Attack Orb & Analog Aim Stick (Option A: elevated with full 360° drag clearance) */
 
 .auto-attack-btn {
   position: absolute;
-  right: 20px;
-  bottom: 20px;
-  width: 78px;
-  height: 78px;
+  right: 80px;
+  bottom: 144px;
+  width: 80px;
+  height: 80px;
   border-radius: 50%;
   border: 3px solid #fca5a5;
   background: radial-gradient(circle at 32% 28%, #ff6b6b 0%, #dc2626 56%, #7f1d1d 100%);
@@ -897,8 +899,8 @@ button {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 114px;
-  height: 114px;
+  width: 122px;
+  height: 122px;
   border-radius: 50%;
   transform: translate(-50%, -50%) scale(0.76);
   border: 2px dashed rgba(253, 211, 77, 0.76);
@@ -1016,8 +1018,8 @@ button {
 
 .radial-ability-btn {
   position: absolute;
-  width: 60px;
-  height: 60px;
+  width: 62px;
+  height: 62px;
   border-radius: 50%;
   border: 2.5px solid #e5be6a;
   background: radial-gradient(circle at 30% 25%, #3b2f24 0%, #1d1610 82%);
@@ -1071,8 +1073,8 @@ button {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 96px;
-  height: 96px;
+  width: 100px;
+  height: 100px;
   border-radius: 50%;
   transform: translate(-50%, -50%) scale(0.72);
   border: 2px dashed var(--spell-rim, #fde68a);
@@ -1173,19 +1175,20 @@ button {
   filter: saturate(0.55) brightness(0.84);
 }
 
+/* Option A (IMG_2260 Brawl Stars): spacious swept-left cluster below & left of elevated ATK */
 .radial-slot-0 {
-  right: 118px;
-  bottom: 24px;
+  right: 254px;
+  bottom: 34px;
 }
 
 .radial-slot-1 {
-  right: 96px;
-  bottom: 92px;
+  right: 212px;
+  bottom: 118px;
 }
 
 .radial-slot-2 {
-  right: 26px;
-  bottom: 116px;
+  right: 124px;
+  bottom: 38px;
 }
 
 .radial-ability-btn.radial-empty {
@@ -1293,12 +1296,12 @@ button {
   pointer-events: none;
 }
 
-/* Option #1 Circular Bar Swap Button */
+/* Circular Bar Swap Button (tucked cleanly outboard left of Slot 1) */
 
 .bar-swap-btn {
   position: absolute;
-  right: 190px;
-  bottom: 22px;
+  right: 336px;
+  bottom: 42px;
   width: 46px;
   height: 46px;
   border-radius: 50%;
@@ -1338,11 +1341,11 @@ button {
   color: #fff3c4;
 }
 
-/* Option #2 Separate Right-Edge HP / MP Potion Flasks */
+/* Separate Right-Edge HP / MP Potion Flasks (stacked cleanly above elevated ATK) */
 
 .side-flask-btn {
   position: absolute;
-  right: 20px;
+  right: 26px;
   width: 44px;
   height: 44px;
   border-radius: 13px;
@@ -1365,14 +1368,14 @@ button {
 }
 
 .side-flask-btn.flask-hp {
-  bottom: 192px;
+  bottom: 262px;
   background: linear-gradient(180deg, #dc2626 0%, #7f1d1d 100%);
   border-color: #fca5a5;
   color: #ffe4e6;
 }
 
 .side-flask-btn.flask-mp {
-  bottom: 246px;
+  bottom: 316px;
   background: linear-gradient(180deg, #2563eb 0%, #1e3a8a 100%);
   border-color: #93c5fd;
   color: #e0f2fe;
@@ -1414,8 +1417,8 @@ button {
 
 .loot-pill-btn {
   position: absolute;
-  right: 174px;
-  bottom: 82px;
+  right: 300px;
+  bottom: 120px;
   height: 36px;
   padding: 0 12px;
   border-radius: 999px;
@@ -1449,14 +1452,14 @@ button {
   color: var(--gold-bright);
 }
 
-/* Dynamic Floating Analog Stick (Brawl Stars style — untouched left stick) */
+/* Dynamic Floating Analog Stick (inset from edges to match IMG_2260 Brawl Stars comfort zone) */
 
 .joystick-hint {
   position: fixed;
-  left: 24px;
-  bottom: calc(28px + var(--safe-bottom));
-  width: 58px;
-  height: 58px;
+  left: calc(68px + var(--safe-left));
+  bottom: calc(56px + var(--safe-bottom));
+  width: 66px;
+  height: 66px;
   pointer-events: none;
   z-index: 16;
   opacity: 0.28;
@@ -2370,17 +2373,17 @@ button {
     font-size: 0.7rem;
   }
 
-  /* Option #1 radial spacing scaled cleanly for vertical iPhone */
+  /* Option A (IMG_2260) spacing scaled cleanly for vertical iPhone */
   .auto-attack-btn {
-    right: 14px;
-    bottom: 16px;
-    width: 70px;
-    height: 70px;
+    right: 34px;
+    bottom: 112px;
+    width: 68px;
+    height: 68px;
   }
 
   .attack-stick-ring {
-    width: 96px;
-    height: 96px;
+    width: 102px;
+    height: 102px;
   }
 
   .auto-attack-btn.is-aiming .attack-stick-knob {
@@ -2417,18 +2420,18 @@ button {
   }
 
   .radial-slot-0 {
-    right: 100px;
-    bottom: 20px;
+    right: 146px;
+    bottom: 26px;
   }
 
   .radial-slot-1 {
-    right: 80px;
-    bottom: 80px;
+    right: 128px;
+    bottom: 92px;
   }
 
   .radial-slot-2 {
-    right: 18px;
-    bottom: 102px;
+    right: 58px;
+    bottom: 28px;
   }
 
   .radial-ability-icon {
@@ -2447,44 +2450,44 @@ button {
   }
 
   .bar-swap-btn {
-    right: 164px;
-    bottom: 18px;
-    width: 42px;
-    height: 42px;
+    right: 212px;
+    bottom: 32px;
+    width: 40px;
+    height: 40px;
   }
 
   .side-flask-btn {
-    right: 14px;
-    width: 40px;
-    height: 40px;
+    right: 18px;
+    width: 38px;
+    height: 38px;
     border-radius: 11px;
   }
 
   .side-flask-btn.flask-hp {
-    bottom: 172px;
+    bottom: 202px;
   }
 
   .side-flask-btn.flask-mp {
-    bottom: 220px;
+    bottom: 248px;
   }
 
   .loot-pill-btn {
-    right: 148px;
-    bottom: 72px;
+    right: 196px;
+    bottom: 94px;
     height: 32px;
     padding: 0 10px;
     font-size: 0.68rem;
   }
 
   .joystick-hint {
-    left: 20px;
-    bottom: calc(22px + var(--safe-bottom));
-    width: 54px;
-    height: 54px;
+    left: calc(30px + var(--safe-left));
+    bottom: calc(44px + var(--safe-bottom));
+    width: 56px;
+    height: 56px;
   }
 
   .toast-stack {
-    bottom: calc(198px + var(--safe-bottom));
+    bottom: calc(210px + var(--safe-bottom));
   }
 
   .ab-editor-slot {
@@ -2531,21 +2534,22 @@ button {
     font-size: 0.72rem;
   }
 
+  /* Option A (IMG_2260 Brawl Stars) landscape iPhone spacing */
   .auto-attack-btn {
-    right: 14px;
-    bottom: 12px;
-    width: 62px;
-    height: 62px;
+    right: 62px;
+    bottom: 112px;
+    width: 66px;
+    height: 66px;
   }
 
   .attack-stick-ring {
-    width: 86px;
-    height: 86px;
+    width: 102px;
+    height: 102px;
   }
 
   .auto-attack-btn.is-aiming .attack-stick-knob {
-    width: 44px;
-    height: 44px;
+    width: 46px;
+    height: 46px;
   }
 
   .auto-attack-key,
@@ -2555,8 +2559,8 @@ button {
   }
 
   .auto-attack-icon {
-    width: 21px;
-    height: 21px;
+    width: 22px;
+    height: 22px;
     margin-top: 0;
   }
 
@@ -2565,85 +2569,91 @@ button {
   }
 
   .radial-ability-btn {
-    width: 48px;
-    height: 48px;
+    width: 52px;
+    height: 52px;
   }
 
   .ability-stick-ring {
-    width: 76px;
-    height: 76px;
+    width: 84px;
+    height: 84px;
   }
 
   .radial-ability-btn.is-aiming .ability-stick-knob {
-    width: 36px;
-    height: 36px;
-  }
-
-  .radial-slot-0 {
-    right: 90px;
-    bottom: 14px;
-  }
-
-  .radial-slot-1 {
-    right: 72px;
-    bottom: 68px;
-  }
-
-  .radial-slot-2 {
-    right: 16px;
-    bottom: 88px;
-  }
-
-  .radial-ability-icon {
-    width: 18px;
-    height: 18px;
-  }
-
-  .radial-ability-icon svg {
-    width: 17px;
-    height: 17px;
-  }
-
-  .radial-ability-name {
-    font-size: 0.5rem;
-    max-width: 42px;
-  }
-
-  .bar-swap-btn {
-    right: 148px;
-    bottom: 14px;
     width: 38px;
     height: 38px;
   }
 
+  .radial-slot-0 {
+    right: 210px;
+    bottom: 24px;
+  }
+
+  .radial-slot-1 {
+    right: 174px;
+    bottom: 88px;
+  }
+
+  .radial-slot-2 {
+    right: 100px;
+    bottom: 26px;
+  }
+
+  .radial-ability-icon {
+    width: 19px;
+    height: 19px;
+  }
+
+  .radial-ability-icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .radial-ability-name {
+    font-size: 0.5rem;
+    max-width: 44px;
+  }
+
+  .bar-swap-btn {
+    right: 278px;
+    bottom: 30px;
+    width: 40px;
+    height: 40px;
+  }
+
   .side-flask-btn {
-    right: 14px;
+    right: 24px;
     width: 38px;
     height: 38px;
     border-radius: 10px;
   }
 
   .side-flask-btn.flask-hp {
-    bottom: 148px;
+    bottom: 204px;
   }
 
   .side-flask-btn.flask-mp {
-    bottom: 192px;
+    bottom: 250px;
   }
 
   .loot-pill-btn {
-    right: 134px;
-    bottom: 60px;
+    right: 242px;
+    bottom: 92px;
     height: 30px;
     padding: 0 9px;
     font-size: 0.66rem;
   }
 
   .joystick-hint {
-    left: 18px;
-    bottom: calc(16px + var(--safe-bottom));
-    width: 50px;
-    height: 50px;
+    left: calc(58px + var(--safe-left));
+    bottom: calc(46px + var(--safe-bottom));
+    width: 58px;
+    height: 58px;
+  }
+
+  .toast-stack {
+    left: 42%;
+    width: min(250px, 46vw);
+    bottom: calc(18px + var(--safe-bottom));
   }
 }
 
@@ -2968,6 +2978,91 @@ button {
 
 .settings-row span {
   color: var(--ink-muted);
+}
+
+.settings-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 6px 0;
+}
+
+.settings-toggle-row + .settings-toggle-row {
+  border-top: 1px solid rgba(61, 51, 41, 0.72);
+  padding-top: 10px;
+}
+
+.settings-toggle-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.settings-toggle-info strong {
+  font-size: 0.85rem;
+  color: var(--ink-ivory);
+}
+
+.settings-toggle-desc {
+  font-size: 0.73rem;
+  line-height: 1.35;
+  color: var(--ink-muted);
+}
+
+.settings-switch {
+  position: relative;
+  display: inline-block;
+  width: 46px;
+  height: 26px;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.settings-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.settings-switch-slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #2b241d;
+  border: 1.5px solid var(--border-stone);
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.settings-switch-slider::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #bfb39f;
+  transform: translateY(-50%);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+}
+
+.settings-switch input:checked + .settings-switch-slider {
+  background: linear-gradient(180deg, #b88c3e 0%, #7d5b20 100%);
+  border-color: var(--gold-bright);
+}
+
+.settings-switch input:checked + .settings-switch-slider::before {
+  transform: translate(20px, -50%);
+  background: #fff9e6;
+}
+
+.settings-switch input:focus-visible + .settings-switch-slider {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
 }
 
 .danger-zone-card {

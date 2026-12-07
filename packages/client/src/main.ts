@@ -105,11 +105,38 @@ const settingsSlotsUsed = document.getElementById('settings-slots-used')!;
 const resetConfirmInput = document.getElementById('reset-confirm-input') as HTMLInputElement;
 const btnConfirmResetAccount = document.getElementById('btn-confirm-reset-account') as HTMLButtonElement;
 const settingsError = document.getElementById('settings-error')!;
+const lobbyToggleMinimap = document.getElementById('lobby-toggle-minimap') as HTMLInputElement;
 
 // Live Game DOM references
 const gameScreen = document.getElementById('game-screen')!;
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const renderer = new WorldRenderer(canvas, atlas);
+
+const SHOW_MINIMAP_STORAGE_KEY = 'lutik.settings.showMinimap';
+function readShowMinimapPref(): boolean {
+  try {
+    const raw = window.localStorage.getItem(SHOW_MINIMAP_STORAGE_KEY);
+    if (raw === 'false' || raw === '0') return false;
+  } catch {
+    // ignore storage errors in restricted contexts
+  }
+  return true;
+}
+
+function setShowMinimapPref(enabled: boolean): void {
+  renderer.showMinimap = enabled;
+  lobbyToggleMinimap.checked = enabled;
+  try {
+    window.localStorage.setItem(SHOW_MINIMAP_STORAGE_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // ignore storage errors
+  }
+}
+
+setShowMinimapPref(readShowMinimapPref());
+lobbyToggleMinimap.addEventListener('change', () => {
+  setShowMinimapPref(lobbyToggleMinimap.checked);
+});
 
 const hudClassBadge = document.getElementById('hud-class-badge')!;
 const hudName = document.getElementById('hud-name')!;
@@ -500,6 +527,7 @@ function openAccountSettingsModal(): void {
     .join(' + ');
   settingsRealmMode.textContent = serverPublicConfig?.serverName ?? 'Lutik Online';
   settingsSlotsUsed.textContent = `${activeSession.characters.length} / ${activeSession.account.maxCharacterSlots}`;
+  lobbyToggleMinimap.checked = renderer.showMinimap;
   resetConfirmInput.value = '';
   btnConfirmResetAccount.disabled = true;
   settingsError.hidden = true;
@@ -1580,7 +1608,7 @@ function closeGameModal(): void {
 
 function refreshOpenModalIfChanged(): void {
   if (!openModal || !selfPlayer) return;
-  if (openModal === 'chat' || openModal === 'codex') return;
+  if (openModal === 'chat' || openModal === 'codex' || openModal === 'settings') return;
   const sig = JSON.stringify({
     lvl: selfPlayer.level,
     gold: selfPlayer.gold,
@@ -1615,6 +1643,9 @@ function renderOpenModal(force: boolean): void {
     selectedActionSlotIdx,
     useSafeCharm,
     lastUpgradeResult,
+    showMinimap: renderer.showMinimap,
+    soundEnabled: audio.enabled,
+    zoomLabel: btnZoom.textContent || '100%',
     send: (msg) => network.send(msg),
     onSelectForgeItem: (itemId) => {
       selectedForgeItemId = itemId;
@@ -1632,6 +1663,21 @@ function renderOpenModal(force: boolean): void {
     },
     onToggleSafeCharm: (checked) => {
       useSafeCharm = checked;
+    },
+    onToggleMinimap: (enabled) => {
+      setShowMinimapPref(enabled);
+      hapticTap(false);
+    },
+    onToggleSound: (enabled) => {
+      audio.setEnabled(enabled);
+      btnSound.classList.toggle('active', audio.enabled);
+      btnSound.textContent = audio.enabled ? 'SFX' : 'MUTE';
+    },
+    onCycleZoom: () => {
+      const label = renderer.cycleZoom();
+      btnZoom.textContent = label;
+      hapticTap(false);
+      renderOpenModal(true);
     },
     onClose: closeGameModal
   });
