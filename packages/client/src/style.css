@@ -5088,7 +5088,440 @@ button {
   }
 }
 
+/* ==================== CHARACTER STATS (AP), SKILL TREES (SP) & 2ND JOB ==================== */
+.dock-btn.has-points {
+  border-color: rgba(242, 193, 90, 0.78);
+  color: #ffe28a;
+  box-shadow: 0 0 10px rgba(242, 193, 90, 0.24);
+}
+
+.item-req-line {
+  font-size: 0.7rem;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.item-req-line.met {
+  color: #7ee787;
+}
+
+.item-req-line.unmet {
+  color: #fca5a5;
+}
+
+.talents-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.talents-tab-btn {
+  flex: 1 1 110px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(201, 157, 75, 0.28);
+  background: rgba(20, 17, 25, 0.85);
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.talents-tab-btn.active {
+  border-color: rgba(242, 193, 90, 0.8);
+  background: rgba(54, 42, 26, 0.92);
+  color: #fff3d1;
+}
+
+.tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  background: rgba(192, 132, 252, 0.24);
+  border: 1px solid rgba(192, 132, 252, 0.65);
+  color: #e9d5ff;
+}
+
+.tab-badge-gold {
+  background: rgba(242, 193, 90, 0.24);
+  border-color: rgba(242, 193, 90, 0.8);
+  color: #ffe89e;
+}
+
+.talents-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.talents-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(24, 21, 31, 0.92);
+  border: 1px solid rgba(201, 157, 75, 0.3);
+}
+
+.talents-banner-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink-main);
+}
+
+.talents-banner-sub {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.talents-banner-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.talents-hint-pill {
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px dashed rgba(201, 157, 75, 0.35);
+}
+
+.ap-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ap-stat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(22, 19, 28, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ap-stat-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ap-stat-tag {
+  flex: 0 0 auto;
+  padding: 4px 7px;
+  border-radius: 7px;
+  border: 1px solid currentColor;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: rgba(14, 12, 18, 0.85);
+}
+
+.ap-stat-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ap-stat-info strong {
+  font-size: 0.8rem;
+  color: var(--ink-main);
+}
+
+.ap-stat-info span {
+  font-size: 0.67rem;
+  color: var(--ink-muted);
+}
+
+.ap-stat-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.ap-stat-val {
+  min-width: 28px;
+  text-align: right;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.derived-combat-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(20, 18, 26, 0.88);
+  border: 1px solid rgba(201, 157, 75, 0.24);
+}
+
+.derived-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.skill-tree-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.skill-branch-col {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px;
+  border-radius: 10px;
+  background: rgba(19, 17, 25, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 3px solid var(--gold-bright);
+}
+
+.skill-branch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.skill-branch-head strong {
+  display: block;
+  font-size: 0.84rem;
+}
+
+.skill-branch-head span {
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+}
+
+.branch-pts-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.67rem;
+  font-weight: 700;
+  color: #e9d5ff;
+  background: rgba(168, 85, 247, 0.2);
+  border: 1px solid rgba(168, 85, 247, 0.45);
+}
+
+.mutator-pair-label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.mutator-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.skill-node-card {
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(30, 26, 38, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.skill-node-card.is-available {
+  border-color: rgba(242, 193, 90, 0.55);
+}
+
+.skill-node-card.is-maxed {
+  border-color: rgba(126, 231, 135, 0.72);
+  background: rgba(23, 39, 29, 0.88);
+}
+
+.skill-node-card.is-rival-locked {
+  opacity: 0.5;
+  border-style: dashed;
+}
+
+.skill-node-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.skill-node-card[data-node-kind='mutator'] .skill-node-kind {
+  color: #f4b860;
+}
+
+.skill-node-card[data-node-kind='passive'] .skill-node-kind {
+  color: #7dd3fc;
+}
+
+.skill-node-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-main);
+}
+
+.skill-node-desc {
+  margin: 0;
+  font-size: 0.68rem;
+  line-height: 1.32;
+  color: var(--ink-muted);
+}
+
+.skill-node-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.rank-pips {
+  display: flex;
+  gap: 3px;
+}
+
+.rank-pip {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.rank-pip.filled {
+  background: #ffd54f;
+  border-color: #fff3b0;
+  box-shadow: 0 0 5px rgba(255, 213, 79, 0.55);
+}
+
+.skill-node-state {
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 5px;
+  letter-spacing: 0.04em;
+}
+
+.skill-node-state.state-active {
+  background: rgba(110, 231, 135, 0.2);
+  border: 1px solid rgba(110, 231, 135, 0.6);
+  color: #86efac;
+}
+
+.skill-node-state.state-locked {
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+}
+
+.subclass-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.subclass-card {
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(22, 19, 30, 0.94);
+  border: 1.5px solid rgba(201, 157, 75, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.subclass-card.is-chosen {
+  box-shadow: 0 0 18px rgba(242, 193, 90, 0.2);
+}
+
+.subclass-card-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.subclass-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1.5px solid currentColor;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: rgba(12, 10, 16, 0.9);
+  flex-shrink: 0;
+}
+
+.subclass-title {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.subclass-desc {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: #dfd8cc;
+}
+
+.subclass-perks {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.74rem;
+  color: #bde8c4;
+}
+
+.subclass-footer {
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+@media (max-width: 720px) {
+  .ap-stats-grid,
+  .skill-tree-grid,
+  .subclass-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .derived-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 [hidden] {
   display: none !important;
 }
+
 

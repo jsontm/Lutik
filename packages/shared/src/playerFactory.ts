@@ -3,6 +3,16 @@ import { computePlayerStats, createInitialSkill, xpForNextLevel } from './combat
 import { createItemInstance, ITEM_TEMPLATES } from './items.js';
 import { OVERWORLD_BLUEPRINTS } from './maps.js';
 import { getQuickConsumableSlots } from './skilling.js';
+import {
+  DEFAULT_CORE_STATS,
+  getPlayerCoreStats,
+  getTotalEarnedAp,
+  getTotalEarnedSp,
+  getTotalSpentAp,
+  getTotalSpentSp,
+  STARTING_SP,
+  SUBCLASS_DEFS
+} from './skillTree.js';
 import { getSpellsForClass, SPELLS } from './spells.js';
 import type { ClassId, EquipmentMap, PlayerState } from './types.js';
 
@@ -149,6 +159,30 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
     parsed.quests = {};
   }
 
+  // Backfill MapleStory AP Core Stats, Diablo Skill Trees & 2nd Job Advancement
+  parsed.baseStats = getPlayerCoreStats(parsed);
+  if (!parsed.skillRanks || typeof parsed.skillRanks !== 'object') {
+    parsed.skillRanks = {};
+  }
+  const expectedAp = Math.max(0, getTotalEarnedAp(parsed.level) - getTotalSpentAp(parsed));
+  parsed.unspentAp =
+    typeof parsed.unspentAp === 'number' && Number.isFinite(parsed.unspentAp)
+      ? Math.max(0, Math.floor(parsed.unspentAp))
+      : expectedAp;
+  const expectedSp = Math.max(0, getTotalEarnedSp(parsed.level) - getTotalSpentSp(parsed));
+  parsed.unspentSp =
+    typeof parsed.unspentSp === 'number' && Number.isFinite(parsed.unspentSp)
+      ? Math.max(0, Math.floor(parsed.unspentSp))
+      : expectedSp;
+  if (parsed.subClass) {
+    const subDef = SUBCLASS_DEFS[parsed.subClass];
+    if (!subDef || subDef.classId !== cls.id) {
+      parsed.subClass = null;
+    }
+  } else {
+    parsed.subClass = null;
+  }
+
   // Ensure existing starter characters receive their class's new Level-1 defensive/mobility ability
   const signatureSpell =
     cls.id === 'knight'
@@ -207,6 +241,11 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     level: 1,
     xp: 0,
     xpToNext: xpForNextLevel(1),
+    baseStats: { ...DEFAULT_CORE_STATS },
+    unspentAp: 0,
+    unspentSp: STARTING_SP,
+    skillRanks: {},
+    subClass: null,
     hp: cls.baseHp,
     maxHp: cls.baseHp,
     mp: cls.baseMp,

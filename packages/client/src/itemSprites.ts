@@ -502,6 +502,10 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawCookedFood24('moonfin');
     case 'starlight_salmon_stew':
       return drawCookedFood24('stew');
+    case 'ap_reset_scroll':
+      return drawResetScroll24('ap');
+    case 'sp_reset_scroll':
+      return drawResetScroll24('sp');
   }
 
   // Fallback by template icon category
@@ -515,6 +519,10 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawStarlightStone24();
     case 'charm':
       return drawSafeCharm24();
+    case 'scroll_ap':
+      return drawResetScroll24('ap');
+    case 'scroll_sp':
+      return drawResetScroll24('sp');
     case 'sword':
       return drawSword24('iron');
     case 'shield':
@@ -544,6 +552,38 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
     default:
       return drawStarlightStone24();
   }
+}
+
+function drawResetScroll24(variant: 'ap' | 'sp'): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    const ribbonDark = variant === 'ap' ? '#1c4d8c' : '#5b218a';
+    const ribbonMid = variant === 'ap' ? '#3b82f6' : '#a855f7';
+    const ribbonHi = variant === 'ap' ? '#93c5fd' : '#e9d5ff';
+    // Wooden scroll rollers (top & bottom)
+    px(ctx, 4, 4, '#6b3e1f', 16, 3);
+    px(ctx, 5, 4, '#a66838', 14, 1);
+    px(ctx, 4, 17, '#6b3e1f', 16, 3);
+    px(ctx, 5, 18, '#8c5328', 14, 1);
+    // Golden end caps
+    px(ctx, 3, 4, '#eab308', 2, 3);
+    px(ctx, 19, 4, '#eab308', 2, 3);
+    px(ctx, 3, 17, '#eab308', 2, 3);
+    px(ctx, 19, 17, '#eab308', 2, 3);
+    // Warm parchment body
+    px(ctx, 6, 7, '#d9c296', 12, 10);
+    px(ctx, 7, 7, '#f5e6c4', 10, 9);
+    px(ctx, 8, 8, '#fff7e0', 6, 2);
+    // Arcane rune lines
+    px(ctx, 8, 10, '#a88a5e', 8, 1);
+    px(ctx, 8, 13, '#a88a5e', 8, 1);
+    // Colored center ribbon & glowing wax crest
+    px(ctx, 6, 11, ribbonDark, 12, 2);
+    px(ctx, 7, 11, ribbonMid, 10, 1);
+    px(ctx, 10, 9, ribbonDark, 4, 6);
+    px(ctx, 11, 10, ribbonMid, 2, 4);
+    px(ctx, 11, 11, ribbonHi, 2, 2);
+  });
+  return applyPixelOutline(c, '#16110c');
 }
 
 function drawFishingPole24(variant: 'ash' | 'riverwood' | 'starlight'): HTMLCanvasElement {

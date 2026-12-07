@@ -130,6 +130,30 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     sellValue: 90,
     stackable: true
   },
+  ap_reset_scroll: {
+    id: 'ap_reset_scroll',
+    name: 'AP Reset Scroll',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'scroll_ap',
+    description: 'Resets STR, DEX, INT, and VIT to base 4 and refunds all spent Ability Points (AP).',
+    sellValue: 60,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  sp_reset_scroll: {
+    id: 'sp_reset_scroll',
+    name: 'SP Reset Scroll',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'scroll_sp',
+    description: 'Clears all Skill Tree ranks & Mutator Runes and refunds every spent Skill Point (SP).',
+    sellValue: 60,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
 
   // Knight Weapons & Shields
   iron_runeblade: {
@@ -163,6 +187,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     slot: 'weapon',
     classRestriction: 'knight',
     minLevel: 5,
+    reqStats: { str: 14 },
     baseStats: { attack: 28, defense: 6, maxHp: 38, critChance: 4 },
     icon: 'sword',
     description: 'Relic blade dropped from the Moonlit Crypt.',
@@ -225,6 +250,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     slot: 'weapon',
     classRestriction: 'wizard',
     minLevel: 5,
+    reqStats: { int: 14 },
     baseStats: { magic: 32, maxMp: 60, critChance: 6 },
     icon: 'staff',
     description: 'Pulses with ancient power from the Sunken Sanctum.',
@@ -263,6 +289,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     slot: 'weapon',
     classRestriction: 'ranger',
     minLevel: 5,
+    reqStats: { dex: 14 },
     baseStats: { attack: 29, critChance: 12, speed: 10 },
     icon: 'bow',
     description: 'Masterwork bow forged from crypt-heart yew.',
@@ -691,6 +718,8 @@ export const MERCHANT_STOCK: Array<{ templateId: string; price: number }> = [
   { templateId: 'iron_hatchet', price: 30 },
   { templateId: 'starlight_stone', price: 75 },
   { templateId: 'safe_charm', price: 260 },
+  { templateId: 'ap_reset_scroll', price: 120 },
+  { templateId: 'sp_reset_scroll', price: 120 },
   { templateId: 'iron_coif', price: 95 },
   { templateId: 'strider_boots', price: 100 }
 ];
@@ -771,6 +800,7 @@ export function createItemInstance(
     slot: tpl.slot,
     classRestriction: tpl.classRestriction,
     minLevel: tpl.minLevel,
+    reqStats: tpl.reqStats ? { ...tpl.reqStats } : undefined,
     rarity,
     upgradeLevel: options.upgradeLevel ?? 0,
     baseStats: scaledBase,
