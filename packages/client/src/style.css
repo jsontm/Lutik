@@ -1202,20 +1202,20 @@ button {
   filter: saturate(0.55) brightness(0.84);
 }
 
-/* Option A (IMG_2260 Brawl Stars): spacious swept-left cluster below & left of elevated ATK */
+/* Option 2 Semicircle: 3 abilities + 1/2 bar swap hugging the left side of elevated ATK */
 .radial-slot-0 {
-  right: 254px;
-  bottom: 34px;
+  right: 192px;
+  bottom: 186px;
 }
 
 .radial-slot-1 {
-  right: 212px;
-  bottom: 118px;
+  right: 122px;
+  bottom: 256px;
 }
 
 .radial-slot-2 {
-  right: 124px;
-  bottom: 38px;
+  right: 176px;
+  bottom: 90px;
 }
 
 .radial-ability-btn.radial-empty {
@@ -1323,12 +1323,12 @@ button {
   pointer-events: none;
 }
 
-/* Circular Bar Swap Button (tucked cleanly outboard left of Slot 1) */
+/* Circular Bar Swap Button (completes the bottom of the Option 2 semicircle around ATK) */
 
 .bar-swap-btn {
   position: absolute;
-  right: 336px;
-  bottom: 42px;
+  right: 111px;
+  bottom: 60px;
   width: 46px;
   height: 46px;
   border-radius: 50%;
@@ -1444,8 +1444,8 @@ button {
 
 .loot-pill-btn {
   position: absolute;
-  right: 300px;
-  bottom: 120px;
+  right: 268px;
+  bottom: 146px;
   height: 36px;
   padding: 0 12px;
   border-radius: 999px;
@@ -2462,18 +2462,18 @@ button {
   }
 
   .radial-slot-0 {
-    right: 146px;
-    bottom: 26px;
+    right: 126px;
+    bottom: 143px;
   }
 
   .radial-slot-1 {
-    right: 128px;
-    bottom: 92px;
+    right: 71px;
+    bottom: 202px;
   }
 
   .radial-slot-2 {
-    right: 58px;
-    bottom: 28px;
+    right: 110px;
+    bottom: 65px;
   }
 
   .radial-ability-icon {
@@ -2492,8 +2492,8 @@ button {
   }
 
   .bar-swap-btn {
-    right: 212px;
-    bottom: 32px;
+    right: 57px;
+    bottom: 41px;
     width: 40px;
     height: 40px;
   }
@@ -2514,8 +2514,8 @@ button {
   }
 
   .loot-pill-btn {
-    right: 196px;
-    bottom: 94px;
+    right: 190px;
+    bottom: 106px;
     height: 32px;
     padding: 0 10px;
     font-size: 0.68rem;
@@ -2529,7 +2529,7 @@ button {
   }
 
   .toast-stack {
-    bottom: calc(210px + var(--safe-bottom));
+    bottom: calc(268px + var(--safe-bottom));
   }
 
   .ab-editor-slot {
@@ -2626,18 +2626,18 @@ button {
   }
 
   .radial-slot-0 {
-    right: 210px;
-    bottom: 24px;
+    right: 153px;
+    bottom: 146px;
   }
 
   .radial-slot-1 {
-    right: 174px;
-    bottom: 88px;
+    right: 96px;
+    bottom: 203px;
   }
 
   .radial-slot-2 {
-    right: 100px;
-    bottom: 26px;
+    right: 140px;
+    bottom: 67px;
   }
 
   .radial-ability-icon {
@@ -2656,8 +2656,8 @@ button {
   }
 
   .bar-swap-btn {
-    right: 278px;
-    bottom: 30px;
+    right: 87px;
+    bottom: 42px;
     width: 40px;
     height: 40px;
   }
@@ -2678,8 +2678,8 @@ button {
   }
 
   .loot-pill-btn {
-    right: 242px;
-    bottom: 92px;
+    right: 222px;
+    bottom: 116px;
     height: 30px;
     padding: 0 9px;
     font-size: 0.66rem;
