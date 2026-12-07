@@ -2283,9 +2283,11 @@ function updateHud(): void {
   }
 }
 
+const MAX_VISIBLE_TOASTS = 2;
 const toastTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
 
 function showToast(text: string, tone: 'info' | 'success' | 'warning' | 'danger'): void {
+  const ttlMs = tone === 'warning' || tone === 'danger' ? 3800 : 2800;
   const dedupeKey =
     tone === 'warning' && text.startsWith('Inventory full') ? 'inventory-full' : `${tone}:${text}`;
   const existing = Array.from(toastStack.children).find(
@@ -2303,7 +2305,7 @@ function showToast(text: string, tone: 'info' | 'success' | 'warning' | 'danger'
       existing,
       setTimeout(() => {
         existing.remove();
-      }, 4500)
+      }, ttlMs)
     );
     return;
   }
@@ -2313,13 +2315,17 @@ function showToast(text: string, tone: 'info' | 'success' | 'warning' | 'danger'
   el.dataset.toastKey = dedupeKey;
   el.textContent = text;
   toastStack.appendChild(el);
-  while (toastStack.children.length > 4) {
-    toastStack.removeChild(toastStack.firstChild!);
+  while (toastStack.children.length > MAX_VISIBLE_TOASTS) {
+    const oldest = toastStack.firstChild as HTMLElement | null;
+    if (!oldest) break;
+    const oldTimer = toastTimers.get(oldest);
+    if (oldTimer) clearTimeout(oldTimer);
+    oldest.remove();
   }
   toastTimers.set(
     el,
     setTimeout(() => {
       el.remove();
-    }, 4500)
+    }, ttlMs)
   );
 }
