@@ -1,6 +1,13 @@
 import { CLASS_DEFS } from './classes.js';
 import { getEffectiveItemStats } from './items.js';
-import type { PlayerState, SkillProgress } from './types.js';
+import {
+  AP_PER_LEVEL,
+  computeTalentModifiers,
+  DEFAULT_CORE_STATS,
+  getPlayerCoreStats,
+  SP_PER_LEVEL
+} from './skillTree.js';
+import type { CoreStatAllocation, PlayerState, SkillProgress } from './types.js';
 
 export interface DerivedCombatStats {
   maxHp: number;
@@ -9,7 +16,17 @@ export interface DerivedCombatStats {
   magicPower: number;
   defense: number;
   critChance: number; // 0..85
+  critDamageMultiplier: number; // base 1.65
   attackCooldownMs: number;
+  attackRange: number;
+  cooldownMultiplier: number; // e.g. 0.85 = 15% CDR
+  shieldPowerPct: number;
+  healPowerPct: number;
+  aoeRadiusBonus: number;
+  lifeLeechOnCrit: number;
+  passiveHpRegen: number;
+  moveSpeedBonus: number;
+  coreStats: CoreStatAllocation;
   primarySkillLevel: number;
   defenseSkillLevel: number;
 }
@@ -32,6 +49,8 @@ export function createInitialSkill(): SkillProgress {
 
 export function computePlayerStats(player: PlayerState, nowMs = Date.now()): DerivedCombatStats {
   const cls = CLASS_DEFS[player.classId];
+  const core = getPlayerCoreStats(player);
+  const talents = computeTalentModifiers(player);
 
   let bonusAttack = 0;
   let bonusMagic = 0;
@@ -61,23 +80,47 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     bonusMagic += buff.magicBonus ?? 0;
   }
 
+  // MapleStory-inspired manual AP stat bonuses (scaled from points invested above base 4)
+  const strPts = Math.max(0, core.str - DEFAULT_CORE_STATS.str);
+  const dexPts = Math.max(0, core.dex - DEFAULT_CORE_STATS.dex);
+  const intPts = Math.max(0, core.int - DEFAULT_CORE_STATS.int);
+  const vitPts = Math.max(0, core.vit - DEFAULT_CORE_STATS.vit);
+
+  const apAttack = strPts * 2.2 + dexPts * (player.classId === 'ranger' ? 2.2 : 1.6);
+  const apMagic = intPts * 2.4;
+  const apDefense = strPts * 0.6 + vitPts * 1.2;
+  const apHp = strPts * 3 + vitPts * 14;
+  const apMp = intPts * 8;
+  const apCrit = dexPts * 0.7 + intPts * 0.4;
+  const apSpeed = dexPts * 0.9;
+  const apRegen = Math.floor(vitPts * 0.5);
+
   const lvlDelta = Math.max(0, player.level - 1);
   const primarySkill = player.skills[cls.primarySkill];
   const defSkill = player.skills.defense;
 
-  const maxHp = cls.baseHp + lvlDelta * cls.hpPerLevel + bonusHp;
-  const maxMp = cls.baseMp + lvlDelta * cls.mpPerLevel + bonusMp;
+  const maxHp = Math.round(cls.baseHp + lvlDelta * cls.hpPerLevel + bonusHp + apHp + talents.maxHpFlat);
+  const maxMp = Math.round(cls.baseMp + lvlDelta * cls.mpPerLevel + bonusMp + apMp + talents.maxMpFlat);
 
   // Skill training (Mirage Realms style) directly scales offense & defense
   const skillPowerBonus = (primarySkill.level - 1) * 2.6;
   const skillDefenseBonus = (defSkill.level - 1) * 2.1;
 
-  const attackPower = Math.round(cls.baseAttack + lvlDelta * 2.2 + skillPowerBonus + bonusAttack);
-  const magicPower = Math.round(cls.baseMagic + lvlDelta * 2.5 + skillPowerBonus + bonusMagic);
-  const defense = Math.round(cls.baseDefense + lvlDelta * 1.4 + skillDefenseBonus + bonusDefense);
-  const critChance = Math.min(85, Math.max(2, cls.baseCrit + bonusCrit + Math.floor(primarySkill.level / 4)));
-  const speedFactor = Math.max(0.55, 1 - bonusSpeed * 0.01);
+  const rawAttack = cls.baseAttack + lvlDelta * 2.2 + skillPowerBonus + bonusAttack + apAttack + talents.attackFlat;
+  const rawMagic = cls.baseMagic + lvlDelta * 2.5 + skillPowerBonus + bonusMagic + apMagic + talents.magicFlat;
+  const attackPower = Math.round(rawAttack * (1 + talents.attackPct));
+  const magicPower = Math.round(rawMagic * (1 + talents.magicPct));
+  const defense = Math.round(cls.baseDefense + lvlDelta * 1.4 + skillDefenseBonus + bonusDefense + apDefense + talents.defenseFlat);
+  const critChance = Math.min(
+    85,
+    Math.max(2, Math.round(cls.baseCrit + bonusCrit + apCrit + talents.critFlat + Math.floor(primarySkill.level / 4)))
+  );
+  const totalSpeedBonus = bonusSpeed + apSpeed + talents.speedFlat;
+  const speedFactor = Math.max(0.5, 1 - totalSpeedBonus * 0.01);
   const attackCooldownMs = Math.round(cls.attackCooldownMs * speedFactor);
+  const attackRange = Number((cls.attackRange + talents.attackRangeBonus).toFixed(2));
+  const critDamageMultiplier = Number((1.65 + talents.critDamageBonus).toFixed(2));
+  const cooldownMultiplier = Number((1 - talents.cooldownReduction).toFixed(2));
 
   return {
     maxHp,
@@ -86,20 +129,41 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     magicPower,
     defense,
     critChance,
+    critDamageMultiplier,
     attackCooldownMs,
+    attackRange,
+    cooldownMultiplier,
+    shieldPowerPct: talents.shieldPowerPct,
+    healPowerPct: talents.healPowerPct,
+    aoeRadiusBonus: talents.aoeRadiusBonus,
+    lifeLeechOnCrit: talents.lifeLeechOnCrit,
+    passiveHpRegen: apRegen + talents.passiveHpRegen,
+    moveSpeedBonus: talents.moveSpeedBonus,
+    coreStats: core,
     primarySkillLevel: primarySkill.level,
     defenseSkillLevel: defSkill.level
   };
 }
 
-export function getPlayerMoveSpeedMultiplier(player: Pick<PlayerState, 'buffs'>, nowMs = Date.now()): number {
+export function getPlayerMoveSpeedMultiplier(
+  player: Pick<PlayerState, 'buffs'> & Partial<Pick<PlayerState, 'classId' | 'skillRanks' | 'subClass'>>,
+  nowMs = Date.now()
+): number {
   let bonus = 0;
   for (const buff of player.buffs) {
     if (buff.expiresAt > nowMs && buff.moveSpeedBonus) {
       bonus += buff.moveSpeedBonus;
     }
   }
-  return 1 + Math.min(0.45, Math.max(0, bonus));
+  if (player.classId) {
+    const talents = computeTalentModifiers({
+      classId: player.classId,
+      skillRanks: player.skillRanks,
+      subClass: player.subClass
+    });
+    bonus += talents.moveSpeedBonus;
+  }
+  return 1 + Math.min(0.5, Math.max(0, bonus));
 }
 
 export interface DamageRollResult {
@@ -144,7 +208,7 @@ export function rollPlayerDamage(
 
   const critRate = Math.min(90, stats.critChance + (options.extraCritChance ?? 0));
   const isCrit = rng() * 100 < critRate;
-  const damage = Math.max(1, Math.round(isCrit ? raw * 1.65 : raw));
+  const damage = Math.max(1, Math.round(isCrit ? raw * stats.critDamageMultiplier : raw));
 
   return { damage, isCrit, missed: false };
 }
@@ -178,6 +242,8 @@ export function grantCharacterXp(player: PlayerState, amount: number): { leveled
     player.xp -= player.xpToNext;
     player.level += 1;
     player.xpToNext = xpForNextLevel(player.level);
+    player.unspentAp = (player.unspentAp ?? 0) + AP_PER_LEVEL;
+    player.unspentSp = (player.unspentSp ?? 0) + SP_PER_LEVEL;
     levelsGained += 1;
   }
   if (levelsGained > 0) {

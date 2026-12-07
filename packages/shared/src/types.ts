@@ -1,5 +1,11 @@
 export type ClassId = 'knight' | 'wizard' | 'ranger';
 
+export type CoreStatKey = 'str' | 'dex' | 'int' | 'vit';
+
+export type CoreStatAllocation = Record<CoreStatKey, number>;
+
+export type SubClassId = 'paladin' | 'berserker' | 'pyromancer' | 'cryomancer' | 'sniper' | 'warden';
+
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'mythic';
 
 export type EquipSlot = 'weapon' | 'offhand' | 'armor' | 'helm' | 'boots' | 'ring';
@@ -39,6 +45,7 @@ export interface ItemTemplate {
   slot?: EquipSlot;
   classRestriction?: ClassId;
   minLevel: number;
+  reqStats?: Partial<CoreStatAllocation>;
   baseStats: StatBlock;
   icon: string;
   description: string;
@@ -61,6 +68,7 @@ export interface ItemInstance {
   slot?: EquipSlot;
   classRestriction?: ClassId;
   minLevel: number;
+  reqStats?: Partial<CoreStatAllocation>;
   rarity: Rarity;
   upgradeLevel: number; // 0..10
   baseStats: StatBlock;
@@ -213,6 +221,11 @@ export interface PlayerState {
   level: number;
   xp: number;
   xpToNext: number;
+  baseStats?: CoreStatAllocation;
+  unspentAp?: number;
+  unspentSp?: number;
+  skillRanks?: Record<string, number>;
+  subClass?: SubClassId | null;
   hp: number;
   maxHp: number;
   mp: number;
@@ -248,6 +261,7 @@ export interface PublicPlayer {
   id: string;
   name: string;
   classId: ClassId;
+  subClass?: SubClassId | null;
   x: number;
   y: number;
   dir: Direction;
@@ -615,6 +629,10 @@ export type ClientMessage =
   | { type: 'set_action_bars'; actionBars: string[][]; activeActionBar?: number }
   | { type: 'set_active_action_bar'; index: number }
   | { type: 'set_quick_consumables'; slots: [string, string] }
+  | { type: 'allocate_ap'; stat: CoreStatKey; amount?: number }
+  | { type: 'auto_allocate_ap' }
+  | { type: 'allocate_sp'; nodeId: string }
+  | { type: 'choose_subclass'; subClass: SubClassId }
   | { type: 'interact_npc'; npcId: string }
   | {
       type: 'quest_dialogue_action';

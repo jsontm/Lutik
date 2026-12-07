@@ -1,20 +1,30 @@
 import {
+  canAllocateSkillNode,
+  checkItemStatRequirements,
   checkQuestRequirements,
   CLASS_DEFS,
   computePlayerStats,
   COOKING_RECIPES,
+  CORE_STAT_KEYS,
+  CORE_STAT_META,
   FISHING_SPOT_TIERS,
   getBestToolInInventory,
+  getBranchPointsSpent,
   getConsumableQuantity,
   getEffectiveItemStats,
+  getPlayerCoreStats,
   getPlayerQuestPoints,
   getQuestProgress,
   getQuestStatus,
   getQuestUnlockLabel,
   getQuickConsumableSlots,
   getRequiredQuestUnlockForTemplate,
+  getSkillBranchesForClass,
+  getSkillNodesForClass,
+  getSkillRank,
   getSpellsForClass,
   getStageProgressCounts,
+  getSubClassesForClass,
   getUpgradeTier,
   hasQuestUnlock,
   ITEM_TEMPLATES,
@@ -31,9 +41,12 @@ import {
   RARITY_TABLE,
   SKILLING_VENDOR_STOCK,
   SPELLS,
+  SUBCLASS_DEFS,
+  SUBCLASS_UNLOCK_LEVEL,
   WOODCUTTING_TREE_TIERS,
   type ChatMessage,
   type ClientMessage,
+  type CoreStatKey,
   type EquipSlot,
   type ItemInstance,
   type NpcDialoguePayload,
@@ -43,6 +56,7 @@ import {
   type QuestStatus,
   type Rarity,
   type StatBlock,
+  type SubClassId,
   type UpgradeResult
 } from '@lutik/shared';
 import { equipmentMapToAppearance, getCharacterSprite } from '../characterSprites';
@@ -57,6 +71,7 @@ import {
 
 export type ModalId =
   | 'inventory'
+  | 'talents'
   | 'quests'
   | 'dialogue'
   | 'quest_complete'
@@ -72,6 +87,7 @@ export type ModalId =
   | 'settings';
 
 export type QuestFilterMode = 'all' | QuestStatus;
+export type TalentsTabMode = 'stats' | 'tree' | 'job';
 
 let paperDollPose: 'idle' | 'attack' = 'idle';
 let paperDollFlip = false;
@@ -86,6 +102,7 @@ export interface ModalContext {
   selectedQuestId: string | null;
   questFilter: QuestFilterMode;
   questSearch: string;
+  talentsTab: TalentsTabMode;
   activeDialogue: NpcDialoguePayload | null;
   questCompleteEvent: QuestCompleteEvent | null;
   useSafeCharm: boolean;
@@ -102,6 +119,7 @@ export interface ModalContext {
   onSelectQuest: (questId: string | null) => void;
   onSetQuestFilter: (filter: QuestFilterMode) => void;
   onSetQuestSearch: (query: string) => void;
+  onSetTalentsTab: (tab: TalentsTabMode) => void;
   onQuestDialogueAction: (
     npcId: string,
     action: 'accept_quest' | 'advance_quest' | 'open_service' | 'close',
@@ -225,6 +243,8 @@ export function getModalTitle(modal: ModalId): string {
   switch (modal) {
     case 'inventory':
       return 'Bag & Equipment';
+    case 'talents':
+      return 'Character Stats, Skill Tree & 2nd Job';
     case 'quests':
       return 'Quest List & Journal';
     case 'dialogue':
@@ -258,6 +278,9 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
   switch (modal) {
     case 'inventory':
       renderInventory(container, ctx);
+      break;
+    case 'talents':
+      renderTalents(container, ctx);
       break;
     case 'quests':
       renderQuests(container, ctx);
@@ -342,6 +365,7 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
   const { player } = ctx;
   const stats = computePlayerStats(player);
   const cls = CLASS_DEFS[player.classId];
+  const subDef = player.subClass ? SUBCLASS_DEFS[player.subClass] : null;
   const [slotQ, slotE] = getQuickConsumableSlots(player);
   const tplQ = ITEM_TEMPLATES[slotQ];
   const tplE = ITEM_TEMPLATES[slotE];
@@ -363,8 +387,19 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
             const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
             const classNote = item.classRestriction ? ` (${CLASS_DEFS[item.classRestriction].name})` : '';
             const tagLabel = item.kind === 'tool' ? 'Tool' : `${r.label}${classNote}`;
-            const isBoundQ = item.kind === 'consumable' && slotQ === item.templateId;
-            const isBoundE = item.kind === 'consumable' && slotE === item.templateId;
+            const tpl = ITEM_TEMPLATES[item.templateId];
+            const isQuickBindable =
+              item.kind === 'consumable' && Boolean(tpl?.healHp || tpl?.healMp || tpl?.foodBuff);
+            const isBoundQ = isQuickBindable && slotQ === item.templateId;
+            const isBoundE = isQuickBindable && slotE === item.templateId;
+            const reqStats = item.reqStats ?? tpl?.reqStats;
+            const reqCheck = checkItemStatRequirements(player, { reqStats });
+            const reqLine =
+              item.kind === 'equipment' && reqStats
+                ? `<div class="item-req-line ${reqCheck.ok ? 'met' : 'unmet'}">Req: ${CORE_STAT_KEYS.filter((k) => (reqStats[k] ?? 0) > 0)
+                    .map((k) => `${reqStats[k]} ${CORE_STAT_META[k].label}`)
+                    .join(' • ')}${reqCheck.ok ? ' ✓' : ''}</div>`
+                : '';
             return `
               <div class="item-card item-card-with-sprite" style="border-color: ${r.color}44">
                 ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity })}
@@ -374,17 +409,18 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
                     <span class="item-rarity-pill" style="color: ${r.color}">${tagLabel}</span>
                   </div>
                   <div class="item-stats-line">${statLine}</div>
+                  ${reqLine}
                   <div class="item-actions">
                     ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary" data-equip="${item.id}">Equip</button>` : ''}
                     ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary" data-goto-forge="${item.id}">Forge</button>` : ''}
                     ${item.kind === 'consumable' ? `<button type="button" class="btn-secondary" data-use="${item.id}">Use</button>` : ''}
                     ${
-                      item.kind === 'consumable'
+                      isQuickBindable
                         ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-bind-quick="0:${item.templateId}">${isBoundQ ? 'Slot Q ✓' : 'Bind Q'}</button>`
                         : ''
                     }
                     ${
-                      item.kind === 'consumable'
+                      isQuickBindable
                         ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
                         : ''
                     }
@@ -401,7 +437,7 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
       <div class="paperdoll-stage">
         <div class="paperdoll-stage-head">
           <strong class="paperdoll-hero-name">${esc(player.name)}</strong>
-          <span class="paperdoll-hero-sub">Lv.${player.level} ${esc(cls.name)} • <span style="color:var(--gold-bright)">${player.gold}g</span></span>
+          <span class="paperdoll-hero-sub">Lv.${player.level} ${subDef ? `<span style="color:${subDef.color}; font-weight:700;">${esc(subDef.name)}</span>` : esc(cls.name)} • <span style="color:var(--gold-bright)">${player.gold}g</span></span>
         </div>
         <canvas id="paper-doll-canvas" class="paperdoll-canvas" width="128" height="128" aria-label="Character Equipment Preview"></canvas>
         <div class="paperdoll-controls">
@@ -1772,3 +1808,270 @@ function renderQuestComplete(container: HTMLElement, ctx: ModalContext): void {
     ctx.onClose();
   });
 }
+
+function renderTalents(container: HTMLElement, ctx: ModalContext): void {
+  const { player, talentsTab } = ctx;
+  const cls = CLASS_DEFS[player.classId];
+  const stats = computePlayerStats(player);
+  const core = getPlayerCoreStats(player);
+  const unspentAp = Math.max(0, Math.floor(player.unspentAp ?? 0));
+  const unspentSp = Math.max(0, Math.floor(player.unspentSp ?? 0));
+  const canAdvanceJob = player.level >= SUBCLASS_UNLOCK_LEVEL && !player.subClass;
+  const subDef = player.subClass ? SUBCLASS_DEFS[player.subClass] : null;
+  const apScroll = player.inventory.find((i) => i.templateId === 'ap_reset_scroll');
+  const spScroll = player.inventory.find((i) => i.templateId === 'sp_reset_scroll');
+
+  const tabsHtml = `
+    <div class="talents-tabs" role="tablist" aria-label="Character Progression Tabs">
+      <button type="button" role="tab" class="talents-tab-btn${talentsTab === 'stats' ? ' active' : ''}" data-talents-tab="stats" id="tab-talents-stats">
+        Stats (AP)${unspentAp > 0 ? ` <span class="tab-badge">${unspentAp}</span>` : ''}
+      </button>
+      <button type="button" role="tab" class="talents-tab-btn${talentsTab === 'tree' ? ' active' : ''}" data-talents-tab="tree" id="tab-talents-tree">
+        Skill Tree (SP)${unspentSp > 0 ? ` <span class="tab-badge">${unspentSp}</span>` : ''}
+      </button>
+      <button type="button" role="tab" class="talents-tab-btn${talentsTab === 'job' ? ' active' : ''}" data-talents-tab="job" id="tab-talents-job">
+        2nd Job${canAdvanceJob ? ' <span class="tab-badge tab-badge-gold">READY!</span>' : subDef ? ` • ${esc(subDef.badge)}` : ` (Lv.${SUBCLASS_UNLOCK_LEVEL})`}
+      </button>
+    </div>
+  `;
+
+  let bodyHtml = '';
+
+  if (talentsTab === 'stats') {
+    const statRows = CORE_STAT_KEYS.map((key) => {
+      const meta = CORE_STAT_META[key];
+      const val = core[key];
+      return `
+        <div class="ap-stat-row">
+          <div class="ap-stat-left">
+            <span class="ap-stat-tag" style="border-color:${meta.color}66; color:${meta.color}">${meta.label}</span>
+            <div class="ap-stat-info">
+              <strong>${meta.fullName}</strong>
+              <span>${meta.summary}</span>
+            </div>
+          </div>
+          <div class="ap-stat-right">
+            <strong class="ap-stat-val" style="color:${meta.color}">${val}</strong>
+            <button type="button" class="btn-secondary btn-xs" data-alloc-ap="${key}:1" ${unspentAp < 1 ? 'disabled' : ''}>+1</button>
+            <button type="button" class="btn-secondary btn-xs" data-alloc-ap="${key}:5" ${unspentAp < 5 ? 'disabled' : ''}>+5</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    bodyHtml = `
+      <div class="talents-banner">
+        <div>
+          <div class="talents-banner-title">Available Ability Points (AP): <strong style="color:var(--gold-bright)">${unspentAp}</strong></div>
+          <div class="talents-banner-sub">+5 AP every level-up • High-tier gear (Lv.5+) checks core stats</div>
+        </div>
+        <div class="talents-banner-actions">
+          <button type="button" class="btn-primary btn-xs" id="btn-auto-ap" ${unspentAp <= 0 ? 'disabled' : ''}>Auto-Assign (${unspentAp})</button>
+          ${apScroll ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-ap-reset">Use AP Reset (×${apScroll.quantity})</button>` : ''}
+        </div>
+      </div>
+
+      <div class="ap-stats-grid">${statRows}</div>
+
+      <div class="derived-combat-card">
+        <div class="section-heading" style="margin:0 0 8px 0;">Derived Combat Stats</div>
+        <div class="derived-stats-grid">
+          <div class="stat-box"><span>ATTACK</span><strong>${stats.attackPower}</strong></div>
+          <div class="stat-box"><span>MAGIC</span><strong>${stats.magicPower}</strong></div>
+          <div class="stat-box"><span>DEFENSE</span><strong>${stats.defense}</strong></div>
+          <div class="stat-box"><span>CRIT</span><strong>${stats.critChance}%</strong></div>
+          <div class="stat-box"><span>CRIT DMG</span><strong>${Math.round(stats.critDamageMultiplier * 100)}%</strong></div>
+          <div class="stat-box"><span>RANGE</span><strong>${stats.attackRange}t</strong></div>
+          <div class="stat-box"><span>CDR</span><strong>${Math.round((1 - stats.cooldownMultiplier) * 100)}%</strong></div>
+          <div class="stat-box"><span>MAX HP / MP</span><strong>${stats.maxHp} / ${stats.maxMp}</strong></div>
+        </div>
+      </div>
+    `;
+  } else if (talentsTab === 'tree') {
+    const branches = getSkillBranchesForClass(player.classId);
+    const allNodes = getSkillNodesForClass(player.classId);
+
+    const branchCols = branches
+      .map((br) => {
+        const spentInBranch = getBranchPointsSpent(player, br.id);
+        const nodes = allNodes.filter((n) => n.branchId === br.id);
+        const mastery = nodes.find((n) => n.kind === 'mastery');
+        const mutators = nodes.filter((n) => n.kind === 'mutator');
+        const passive = nodes.find((n) => n.kind === 'passive');
+
+        const renderNodeCard = (node: (typeof nodes)[number]): string => {
+          const rank = getSkillRank(player, node.id);
+          const check = canAllocateSkillNode(player, node.id);
+          const maxed = rank >= node.maxRank;
+          const lockedByRival =
+            Boolean(node.exclusiveGroup) &&
+            rank === 0 &&
+            allNodes.some(
+              (other) => other.id !== node.id && other.exclusiveGroup === node.exclusiveGroup && getSkillRank(player, other.id) > 0
+            );
+          const pips = Array.from({ length: node.maxRank }, (_, i) => `<span class="rank-pip${i < rank ? ' filled' : ''}"></span>`).join('');
+          const kindLabel = node.kind === 'mutator' ? 'MUTATOR RUNE' : node.kind === 'passive' ? 'PASSIVE' : 'MASTERY';
+          const statusClass = maxed
+            ? 'is-maxed'
+            : lockedByRival
+              ? 'is-rival-locked'
+              : check.ok
+                ? 'is-available'
+                : 'is-locked';
+
+          return `
+            <div class="skill-node-card ${statusClass}" data-node-kind="${node.kind}">
+              <div class="skill-node-top">
+                <span class="skill-node-kind">${kindLabel}</span>
+                <span class="skill-node-rank">${rank}/${node.maxRank}</span>
+              </div>
+              <div class="skill-node-name">${esc(node.name)}</div>
+              <p class="skill-node-desc">${esc(node.description)}</p>
+              <div class="skill-node-footer">
+                <div class="rank-pips">${pips}</div>
+                ${
+                  maxed
+                    ? '<span class="skill-node-state state-active">ACTIVE</span>'
+                    : lockedByRival
+                      ? '<span class="skill-node-state state-locked">EXCLUSIVE</span>'
+                      : `<button type="button" class="btn-primary btn-xs" data-alloc-sp="${node.id}" ${!check.ok ? 'disabled' : ''}>${
+                          node.kind === 'mutator' ? 'Unlock' : '+1 SP'
+                        }</button>`
+                }
+              </div>
+            </div>
+          `;
+        };
+
+        return `
+          <div class="skill-branch-col" style="border-top-color:${br.accent}">
+            <div class="skill-branch-head">
+              <div>
+                <strong style="color:${br.accent}">${esc(br.name)}</strong>
+                <span>${esc(br.subtitle)}</span>
+              </div>
+              <span class="branch-pts-pill">${spentInBranch} SP</span>
+            </div>
+            ${mastery ? renderNodeCard(mastery) : ''}
+            <div class="mutator-pair-label">Choose 1 Mutator Rune (Req 1 SP)</div>
+            <div class="mutator-pair">
+              ${mutators.map((m) => renderNodeCard(m)).join('')}
+            </div>
+            ${passive ? `<div class="mutator-pair-label">Synergy Passive (Req 2 SP)</div>${renderNodeCard(passive)}` : ''}
+          </div>
+        `;
+      })
+      .join('');
+
+    bodyHtml = `
+      <div class="talents-banner">
+        <div>
+          <div class="talents-banner-title">Skill Points (SP): <strong style="color:#c084fc">${unspentSp}</strong></div>
+          <div class="talents-banner-sub">${esc(cls.name)} Skill Tree • +1 SP per level • Mutator Runes reshape abilities!</div>
+        </div>
+        <div class="talents-banner-actions">
+          ${spScroll ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-sp-reset">Use SP Reset (×${spScroll.quantity})</button>` : '<span class="talents-hint-pill">SP Reset Scroll at Quartermaster</span>'}
+        </div>
+      </div>
+      <div class="skill-tree-grid">${branchCols}</div>
+    `;
+  } else {
+    const subs = getSubClassesForClass(player.classId);
+    const unlocked = player.level >= SUBCLASS_UNLOCK_LEVEL;
+    const jobCards = subs
+      .map((sc) => {
+        const isChosen = player.subClass === sc.id;
+        const disabled = !unlocked || Boolean(player.subClass);
+        return `
+          <div class="subclass-card${isChosen ? ' is-chosen' : ''}" style="border-color:${isChosen ? sc.color : `${sc.color}44`}">
+            <div class="subclass-card-head">
+              <span class="subclass-badge" style="border-color:${sc.color}; color:${sc.color}">${esc(sc.badge)}</span>
+              <div>
+                <h4 style="color:${sc.color}; margin:0;">${esc(sc.name)}</h4>
+                <span class="subclass-title">${esc(sc.title)}</span>
+              </div>
+              ${isChosen ? '<span class="skill-node-state state-active">ACTIVE JOB</span>' : ''}
+            </div>
+            <p class="subclass-desc">${esc(sc.description)}</p>
+            <ul class="subclass-perks">
+              ${sc.perks.map((p) => `<li>${esc(p)}</li>`).join('')}
+            </ul>
+            <div class="subclass-footer">
+              ${
+                isChosen
+                  ? '<span style="color:var(--gold-bright); font-size:0.78rem; font-weight:700;">★ 2nd Job Mastery Active</span>'
+                  : `<button type="button" class="btn-primary" data-choose-subclass="${sc.id}" ${disabled ? 'disabled' : ''}>${
+                      !unlocked
+                        ? `Unlocks at Lv.${SUBCLASS_UNLOCK_LEVEL}`
+                        : player.subClass
+                          ? 'Another Path Chosen'
+                          : `Advance to ${esc(sc.name)} (+2 SP)`
+                    }</button>`
+              }
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    bodyHtml = `
+      <div class="talents-banner">
+        <div>
+          <div class="talents-banner-title">2nd Job Advancement ${subDef ? `— <span style="color:${subDef.color}">${esc(subDef.name)}</span>` : `(Level ${player.level} / ${SUBCLASS_UNLOCK_LEVEL})`}</div>
+          <div class="talents-banner-sub">${
+            subDef
+              ? `You have mastered the path of the ${subDef.title}.`
+              : unlocked
+                ? 'Choose your permanent 2nd Job specialization below! Advancing also awards +2 Bonus SP.'
+                : `Reach Level ${SUBCLASS_UNLOCK_LEVEL} to specialize your ${cls.name} into an elite 2nd Job.`
+          }</div>
+        </div>
+      </div>
+      <div class="subclass-grid">${jobCards}</div>
+    `;
+  }
+
+  container.innerHTML = `${tabsHtml}<div class="talents-body">${bodyHtml}</div>`;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-talents-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.talentsTab as TalentsTabMode;
+      if (next) ctx.onSetTalentsTab(next);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-alloc-ap]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [stat, amtStr] = (btn.dataset.allocAp ?? '').split(':');
+      if (!stat) return;
+      ctx.send({ type: 'allocate_ap', stat: stat as CoreStatKey, amount: Number(amtStr) || 1 });
+    });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-auto-ap')?.addEventListener('click', () => {
+    ctx.send({ type: 'auto_allocate_ap' });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-use-ap-reset')?.addEventListener('click', () => {
+    if (apScroll) ctx.send({ type: 'use_item', itemId: apScroll.id });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-use-sp-reset')?.addEventListener('click', () => {
+    if (spScroll) ctx.send({ type: 'use_item', itemId: spScroll.id });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-alloc-sp]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nodeId = btn.dataset.allocSp;
+      if (nodeId) ctx.send({ type: 'allocate_sp', nodeId });
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-choose-subclass]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sc = btn.dataset.chooseSubclass as SubClassId;
+      if (sc) ctx.send({ type: 'choose_subclass', subClass: sc });
+    });
+  });
+}
+

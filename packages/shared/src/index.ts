@@ -1,5 +1,6 @@
 export * from './types.js';
 export * from './classes.js';
+export * from './skillTree.js';
 export * from './spells.js';
 export * from './items.js';
 export * from './skilling.js';

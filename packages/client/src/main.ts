@@ -12,6 +12,8 @@ import {
   MAX_CHARACTER_SLOTS,
   MAX_INVENTORY_SIZE,
   SPELLS,
+  SUBCLASS_DEFS,
+  SUBCLASS_UNLOCK_LEVEL,
   type CharacterSlotSummary,
   type ChatMessage,
   type ClassId,
@@ -61,7 +63,7 @@ import {
   getPotionQuantity,
   SVG_ICONS
 } from './ui/abilityVisuals';
-import { getModalTitle, renderModalContent, type ModalId, type QuestFilterMode } from './ui/modals';
+import { getModalTitle, renderModalContent, type ModalId, type QuestFilterMode, type TalentsTabMode } from './ui/modals';
 
 const atlas = new SpriteAtlas();
 const network = new GameNetwork();
@@ -306,6 +308,8 @@ let selectedActionSlotIdx = 0;
 let selectedQuestId: string | null = null;
 let questFilter: QuestFilterMode = 'all';
 let questSearch = '';
+let talentsTab: TalentsTabMode = 'stats';
+const dockTalentsBtn = document.getElementById('dock-talents') as HTMLButtonElement | null;
 let activeDialogue: NpcDialoguePayload | null = null;
 let questCompleteEvent: QuestCompleteEvent | null = null;
 const npcSpriteUrlCache = new Map<string, string>();
@@ -1347,6 +1351,15 @@ window.addEventListener('keydown', (ev) => {
     }
     return;
   }
+  if (key === 'k') {
+    if (openModal === 'talents') {
+      closeGameModal();
+    } else {
+      setMenuDockOpen(false);
+      openGameModal('talents');
+    }
+    return;
+  }
   if (key === 'escape') {
     if (openModal) {
       closeGameModal();
@@ -1892,6 +1905,12 @@ function refreshOpenModalIfChanged(): void {
     selQ: selectedQuestId,
     qFilt: questFilter,
     qSrch: questSearch,
+    tTab: talentsTab,
+    bs: selfPlayer.baseStats,
+    ap: selfPlayer.unspentAp,
+    spPts: selfPlayer.unspentSp,
+    sr: selfPlayer.skillRanks,
+    sc: selfPlayer.subClass,
     sk: selfPlayer.skills,
     sp: selfPlayer.equippedSpells,
     bars: selfPlayer.actionBars,
@@ -1931,6 +1950,7 @@ function renderOpenModal(force: boolean): void {
     selectedQuestId,
     questFilter,
     questSearch,
+    talentsTab,
     activeDialogue,
     questCompleteEvent,
     useSafeCharm,
@@ -1967,6 +1987,11 @@ function renderOpenModal(force: boolean): void {
     },
     onSetQuestSearch: (query) => {
       questSearch = query;
+      renderOpenModal(true);
+    },
+    onSetTalentsTab: (tab) => {
+      talentsTab = tab;
+      modalBody.scrollTop = 0;
       renderOpenModal(true);
     },
     onQuestDialogueAction: (npcId, action, questId) => {
@@ -2032,19 +2057,39 @@ function syncQuickSlotButton(btn: HTMLButtonElement, iconEl: HTMLElement, countE
 function updateHud(): void {
   if (!selfPlayer) return;
   const cls = CLASS_DEFS[selfPlayer.classId];
+  const subDef = selfPlayer.subClass ? SUBCLASS_DEFS[selfPlayer.subClass] : null;
 
   const zoneId = currentSnapshot?.zoneId ?? currentMap?.id ?? selfPlayer.zoneId;
   const zoneName = currentSnapshot?.zoneName ?? currentMap?.name ?? 'Valenhold';
   const goldText = `${selfPlayer.gold}g`;
-  hudClassBadge.textContent = selfPlayer.classId === 'knight' ? 'K' : selfPlayer.classId === 'wizard' ? 'W' : 'R';
-  hudClassBadge.style.borderColor = cls.accentColor;
-  hudClassBadge.style.color = cls.accentColor;
+  hudClassBadge.textContent = subDef
+    ? subDef.badge
+    : selfPlayer.classId === 'knight'
+      ? 'K'
+      : selfPlayer.classId === 'wizard'
+        ? 'W'
+        : 'R';
+  hudClassBadge.style.borderColor = subDef ? subDef.color : cls.accentColor;
+  hudClassBadge.style.color = subDef ? subDef.color : cls.accentColor;
+  hudClassBadge.title = subDef ? `${subDef.name} (${subDef.title})` : `${cls.name} (${cls.title})`;
   hudName.textContent = selfPlayer.name;
   hudLevel.textContent = `Lv.${selfPlayer.level}`;
   hudZone.textContent = zoneName;
   hudGold.textContent = goldText;
   dockHeroZone.textContent = `${selfPlayer.name} • ${zoneName}`;
   dockGold.textContent = goldText;
+
+  if (dockTalentsBtn) {
+    const pendingPts =
+      Math.max(0, Math.floor(selfPlayer.unspentAp ?? 0)) + Math.max(0, Math.floor(selfPlayer.unspentSp ?? 0));
+    const jobReady = selfPlayer.level >= SUBCLASS_UNLOCK_LEVEL && !selfPlayer.subClass;
+    dockTalentsBtn.textContent = jobReady
+      ? 'Talents ★'
+      : pendingPts > 0
+        ? `Talents (${pendingPts})`
+        : 'Talents';
+    dockTalentsBtn.classList.toggle('has-points', pendingPts > 0 || jobReady);
+  }
 
   const hpPct = Math.max(0, Math.min(100, (selfPlayer.hp / Math.max(1, selfPlayer.maxHp)) * 100));
   const mpPct = Math.max(0, Math.min(100, (selfPlayer.mp / Math.max(1, selfPlayer.maxMp)) * 100));

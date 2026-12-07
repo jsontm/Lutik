@@ -8,10 +8,13 @@ import {
   GameWorld,
   getEffectiveItemStats,
   getNpcQuestMarker,
+  getPlayerCoreStats,
   getPlayerMoveSpeedMultiplier,
   getPlayerQuestPoints,
   getQuestStatus,
   getQuickConsumableSlots,
+  getSkillRank,
+  grantCharacterXp,
   hasQuestUnlock,
   isAimableAttackSpell,
   isAimableMovementSpell,
@@ -25,6 +28,7 @@ import {
   QUEST_LIST,
   rollRarity,
   SPELLS,
+  SUBCLASS_DEFS,
   TOTAL_QUEST_POINTS,
   type ServerMessage
 } from '@lutik/shared';
@@ -1854,4 +1858,153 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_starlight' }, now);
     expect(hero.zoneId).toBe('starlight_cove');
   });
+
+  it('awards +5 AP & +1 SP per level, enforces reqStats on Lv.5 weapons, and supports Auto-Assign & AP Reset Scroll', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('StatKnight', 'knight', (m) => msgs.push(m));
+
+    expect(getPlayerCoreStats(knight)).toEqual({ str: 4, dex: 4, int: 4, vit: 4 });
+    expect(knight.unspentAp).toBe(0);
+    expect(knight.unspentSp).toBe(1);
+
+    // Level up from 1 -> 5 (4 level-ups => +20 AP, +4 SP => 5 total SP)
+    let safety = 0;
+    while (knight.level < 5 && safety++ < 20) {
+      grantCharacterXp(knight, knight.xpToNext);
+    }
+    expect(knight.level).toBe(5);
+    expect(knight.unspentAp).toBe(20);
+    expect(knight.unspentSp).toBe(5);
+
+    // Give Knight Lv.5 Moonlit Sovereign Blade (requires 14 STR)
+    const claymore = createItemInstance('moonlit_claymore', { id: 'test_claymore', rarity: 'rare' });
+    knight.inventory.push(claymore);
+
+    // Fails to equip with only 4 STR
+    world.handleMessage(knight.id, { type: 'equip_item', itemId: claymore.id }, 1000);
+    expect(knight.equipment.weapon?.id).not.toBe(claymore.id);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('14 STR'))).toBe(true);
+
+    // Allocate +10 STR manually (4 -> 14 STR), check ATK boost, and equip claymore
+    const atkBefore = computePlayerStats(knight).attackPower;
+    world.handleMessage(knight.id, { type: 'allocate_ap', stat: 'str', amount: 10 }, 1100);
+    expect(getPlayerCoreStats(knight).str).toBe(14);
+    expect(knight.unspentAp).toBe(10);
+    expect(computePlayerStats(knight).attackPower).toBeGreaterThan(atkBefore + 18);
+
+    world.handleMessage(knight.id, { type: 'equip_item', itemId: claymore.id }, 1200);
+    expect(knight.equipment.weapon?.id).toBe(claymore.id);
+
+    // Auto-Assign remaining 10 AP (Knight 3:2 STR:VIT ratio)
+    world.handleMessage(knight.id, { type: 'auto_allocate_ap' }, 1300);
+    expect(knight.unspentAp).toBe(0);
+    expect(getPlayerCoreStats(knight).str).toBeGreaterThan(14);
+    expect(getPlayerCoreStats(knight).vit).toBeGreaterThan(4);
+
+    // Use AP Reset Scroll -> resets core stats to 4, refunds all 20 AP, and safely unequips stat-gated claymore
+    const apScroll = createItemInstance('ap_reset_scroll', { id: 'scroll_ap_1', quantity: 1 });
+    knight.inventory.push(apScroll);
+    world.handleMessage(knight.id, { type: 'use_item', itemId: apScroll.id }, 1400);
+    expect(getPlayerCoreStats(knight)).toEqual({ str: 4, dex: 4, int: 4, vit: 4 });
+    expect(knight.unspentAp).toBe(20);
+    expect(knight.equipment.weapon).toBeUndefined();
+    expect(knight.inventory.some((i) => i.id === claymore.id)).toBe(true);
+  });
+
+  it('enforces branching Diablo Skill Tree prerequisites, exclusive Mutator Runes, live spell mutations, and SP Reset Scroll', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const ranger = await world.addPlayer('RuneArcher', 'ranger', (m) => msgs.push(m));
+    ranger.unspentSp = 5;
+
+    // Cannot pick Mutator Rune before investing 1 SP into branch mastery
+    world.handleMessage(ranger.id, { type: 'allocate_sp', nodeId: 'rg_mut_volley_seven' }, 1000);
+    expect(getSkillRank(ranger, 'rg_mut_volley_seven')).toBe(0);
+
+    // Invest 1 SP in Arrow Volley Mastery -> unlocks Tier 2 Mutator pair
+    world.handleMessage(ranger.id, { type: 'allocate_sp', nodeId: 'rg_volley_mastery' }, 1100);
+    expect(getSkillRank(ranger, 'rg_volley_mastery')).toBe(1);
+
+    // Unlock 7-Arrow Storm mutator; rival Focused Hail becomes locked out
+    world.handleMessage(ranger.id, { type: 'allocate_sp', nodeId: 'rg_mut_volley_seven' }, 1200);
+    expect(getSkillRank(ranger, 'rg_mut_volley_seven')).toBe(1);
+    world.handleMessage(ranger.id, { type: 'allocate_sp', nodeId: 'rg_mut_volley_pierce' }, 1300);
+    expect(getSkillRank(ranger, 'rg_mut_volley_pierce')).toBe(0);
+
+    // Cast Arrow Volley -> should spawn 7 arrows instead of base 5!
+    world.handleMessage(ranger.id, { type: 'cast_spell', spellId: 'ranger_volley', aimX: 1, aimY: 0 }, 1400);
+    world.tick(1420);
+    const lastState = [...msgs].reverse().find((m) => m.type === 'state');
+    expect(lastState && lastState.type === 'state').toBe(true);
+    const arrowCount =
+      lastState && lastState.type === 'state'
+        ? lastState.snapshot.projectiles.filter((p) => p.ownerId === ranger.id && p.style === 'arrow').length
+        : 0;
+    expect(arrowCount).toBe(7);
+
+    // SP Reset Scroll refunds all SP & lets Ranger switch to rival Focused Hail mutator
+    const spScroll = createItemInstance('sp_reset_scroll', { id: 'scroll_sp_1', quantity: 1 });
+    ranger.inventory.push(spScroll);
+    world.handleMessage(ranger.id, { type: 'use_item', itemId: spScroll.id }, 1500);
+    expect(getSkillRank(ranger, 'rg_mut_volley_seven')).toBe(0);
+    expect(ranger.unspentSp).toBe(1); // Lv.1 earns 1 total SP
+
+    ranger.unspentSp = 2;
+    world.handleMessage(ranger.id, { type: 'allocate_sp', nodeId: 'rg_volley_mastery' }, 1600);
+    world.handleMessage(ranger.id, { type: 'allocate_sp', nodeId: 'rg_mut_volley_pierce' }, 1700);
+    expect(getSkillRank(ranger, 'rg_mut_volley_pierce')).toBe(1);
+
+    // Also verify Knight Thorn Riposte counter-wave on projectile block
+    const knightMsgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('RiposteHero', 'knight', (m) => knightMsgs.push(m));
+    knight.unspentSp = 2;
+    world.handleMessage(knight.id, { type: 'allocate_sp', nodeId: 'kn_block_mastery' }, 2000);
+    world.handleMessage(knight.id, { type: 'allocate_sp', nodeId: 'kn_mut_block_riposte' }, 2050);
+    expect(getSkillRank(knight, 'kn_mut_block_riposte')).toBe(1);
+    world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_shield_block' }, 2100);
+    expect(knight.blockUntil).toBeGreaterThan(2100 + 1800); // Mastery adds +180ms block duration
+  });
+
+  it('unlocks 2nd Job Advancement at Level 10, awards +2 Bonus SP, and applies specialization combat perks', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const ranger = await world.addPlayer('SniperHero', 'ranger', (m) => msgs.push(m));
+
+    // Reject before Lv.10
+    world.handleMessage(ranger.id, { type: 'choose_subclass', subClass: 'sniper' }, 1000);
+    expect(ranger.subClass).toBeNull();
+
+    // Level up to 10
+    let safety = 0;
+    while (ranger.level < 10 && safety++ < 30) {
+      grantCharacterXp(ranger, ranger.xpToNext);
+    }
+    expect(ranger.level).toBe(10);
+
+    // Reject cross-class specialization (Paladin is Knight-only)
+    world.handleMessage(ranger.id, { type: 'choose_subclass', subClass: 'paladin' }, 1100);
+    expect(ranger.subClass).toBeNull();
+
+    const spBefore = ranger.unspentSp ?? 0;
+    const statsBefore = computePlayerStats(ranger);
+
+    // Advance to Sniper
+    world.handleMessage(ranger.id, { type: 'choose_subclass', subClass: 'sniper' }, 1200);
+    expect(ranger.subClass).toBe('sniper');
+    expect(ranger.unspentSp).toBe(spBefore + 2);
+
+    const statsAfter = computePlayerStats(ranger);
+    expect(statsAfter.attackRange).toBeCloseTo(statsBefore.attackRange + (SUBCLASS_DEFS.sniper.bonuses.attackRangeBonus ?? 0), 2);
+    expect(statsAfter.attackPower).toBeGreaterThan(statsBefore.attackPower);
+    expect(statsAfter.critDamageMultiplier).toBeCloseTo(1.95, 2);
+
+    // Reject duplicate specialization swap
+    world.handleMessage(ranger.id, { type: 'choose_subclass', subClass: 'warden' }, 1300);
+    expect(ranger.subClass).toBe('sniper');
+  });
 });
+
