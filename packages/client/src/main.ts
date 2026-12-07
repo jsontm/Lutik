@@ -1151,6 +1151,21 @@ function syncKeyboardMoveVector(): void {
   network.send({ type: 'move_stick', vx, vy });
 }
 
+const buttonUseTimers = new WeakMap<HTMLElement, number>();
+function flashButtonUse(el: HTMLElement | null | undefined, durationMs = 260): void {
+  if (!el) return;
+  const prev = buttonUseTimers.get(el);
+  if (prev !== undefined) {
+    window.clearTimeout(prev);
+  }
+  el.classList.add('is-using');
+  const id = window.setTimeout(() => {
+    el.classList.remove('is-using');
+    buttonUseTimers.delete(el);
+  }, durationMs);
+  buttonUseTimers.set(el, id);
+}
+
 window.addEventListener('keydown', (ev) => {
   if (!selfPlayer) return;
   if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT') return;
@@ -1174,10 +1189,14 @@ window.addEventListener('keydown', (ev) => {
   }
   if (key === '1' || key === '2' || key === '3') {
     if (openModal !== null) return;
+    const slotIdx = Number(key) - 1;
     const bars = getPlayerActionBars(selfPlayer);
     const activeIdx = Math.max(0, Math.min(bars.length - 1, selfPlayer.activeActionBar ?? 0));
-    const entryId = bars[activeIdx]?.[Number(key) - 1] ?? '';
-    if (entryId) triggerActionEntry(entryId);
+    const entryId = bars[activeIdx]?.[slotIdx] ?? '';
+    if (entryId) {
+      flashButtonUse(spellSlotRefs[slotIdx]?.btn);
+      triggerActionEntry(entryId);
+    }
     return;
   }
   if (key === 'tab') {
@@ -1188,14 +1207,17 @@ window.addEventListener('keydown', (ev) => {
     return;
   }
   if (key === 'q') {
+    flashButtonUse(btnHpPot);
     network.send({ type: 'use_item', itemId: 'health_potion' });
     return;
   }
   if (key === 'e') {
+    flashButtonUse(btnMpPot);
     network.send({ type: 'use_item', itemId: 'mana_potion' });
     return;
   }
   if (key === 'f') {
+    flashButtonUse(btnLootNearby);
     network.send({ type: 'pickup_loot' });
     return;
   }
@@ -1308,16 +1330,19 @@ onInstantTap(btnMenuToggle, () => {
 
 onInstantTap(btnHpPot, () => {
   hapticTap(false);
+  flashButtonUse(btnHpPot);
   network.send({ type: 'use_item', itemId: 'health_potion' });
 });
 
 onInstantTap(btnMpPot, () => {
   hapticTap(false);
+  flashButtonUse(btnMpPot);
   network.send({ type: 'use_item', itemId: 'mana_potion' });
 });
 
 onInstantTap(btnLootNearby, () => {
   hapticTap(false);
+  flashButtonUse(btnLootNearby);
   network.send({ type: 'pickup_loot' });
 });
 
@@ -1599,7 +1624,7 @@ window.addEventListener('pointermove', (ev) => {
 
 window.addEventListener('pointerup', (ev) => {
   if (!activeAbilityAim || ev.pointerId !== activeAbilityAim.pointerId) return;
-  const { spellId, hasDraggedOut, canceling, aimX, aimY } = activeAbilityAim;
+  const { btn, spellId, hasDraggedOut, canceling, aimX, aimY } = activeAbilityAim;
   cancelActiveAbilityAim();
 
   if (canceling || !selfPlayer || openModal !== null) {
@@ -1607,6 +1632,7 @@ window.addEventListener('pointerup', (ev) => {
     return;
   }
 
+  flashButtonUse(btn);
   const finalAim = hasDraggedOut ? { aimX, aimY } : getAbilityTapAimVector(spellId);
   triggerSpell(spellId, finalAim.aimX, finalAim.aimY);
 });
@@ -1624,6 +1650,7 @@ function cycleActionBar(): void {
   const cur = Math.max(0, Math.min(bars.length - 1, selfPlayer.activeActionBar ?? 0));
   const next = (cur + 1) % bars.length;
   hapticTap(false);
+  flashButtonUse(btnBarSwap);
   selfPlayer.activeActionBar = next;
   updateHud();
   network.send({ type: 'set_active_action_bar', index: next });
@@ -1916,6 +1943,9 @@ function updateHud(): void {
       btn.type = 'button';
       btn.className = `radial-ability-btn radial-slot-${idx}${didBarChange ? ' bar-swap-pop' : ''}`;
       btn.dataset.slotIndex = String(idx);
+      if (didBarChange) {
+        flashButtonUse(btn, 280);
+      }
 
       let costBadge: HTMLSpanElement | null = null;
       const cd = document.createElement('span');
@@ -1942,7 +1972,10 @@ function updateHud(): void {
           costBadge.textContent = `×${qty}`;
           btn.appendChild(costBadge);
           btn.appendChild(cd);
-          onInstantTap(btn, () => triggerActionEntry(entryId));
+          onInstantTap(btn, () => {
+            flashButtonUse(btn);
+            triggerActionEntry(entryId);
+          });
         } else if (sp && isAimableSpell(sp)) {
           btn.classList.add('aimable-ability');
           btn.dataset.spellId = sp.id;
@@ -1985,7 +2018,10 @@ function updateHud(): void {
           costBadge.textContent = `${sp.mpCost}mp`;
           btn.appendChild(costBadge);
           btn.appendChild(cd);
-          onInstantTap(btn, () => triggerActionEntry(entryId));
+          onInstantTap(btn, () => {
+            flashButtonUse(btn);
+            triggerActionEntry(entryId);
+          });
         }
       } else {
         btn.classList.add('radial-empty');
