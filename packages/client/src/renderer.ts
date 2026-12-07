@@ -89,6 +89,10 @@ export class WorldRenderer {
   private lastSelfAttackAt = -1;
   private zoomIndex = 0;
   private tileSize = 48;
+  private lastDpr = 1;
+  private viewW = 0;
+  private viewH = 0;
+  private orientationTimers: number[] = [];
   private localStickVx = 0;
   private localStickVy = 0;
   private localAimX = 1;
@@ -120,6 +124,13 @@ export class WorldRenderer {
     this.ctx = canvas.getContext('2d')!;
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    window.addEventListener('orientationchange', () => this.scheduleOrientationResize());
+    window.screen?.orientation?.addEventListener?.('change', () => this.scheduleOrientationResize());
+    window.visualViewport?.addEventListener('resize', () => this.resize());
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => this.resize());
+      ro.observe(this.canvas);
+    }
   }
 
   setSnapshot(self: PlayerState, snapshot: ZoneSnapshot): void {
@@ -264,26 +275,67 @@ export class WorldRenderer {
   }
 
   cycleZoom(): string {
-    const prevSize = this.tileSize;
     this.zoomIndex = (this.zoomIndex + 1) % ZOOM_STEPS.length;
-    this.resize();
-    if (this.camInitialized && prevSize > 0) {
-      const ratio = this.tileSize / prevSize;
-      this.camX *= ratio;
-      this.camY *= ratio;
-    }
+    this.resize(true);
     return `${Math.round(ZOOM_STEPS[this.zoomIndex] * 100)}%`;
   }
 
-  resize(): void {
+  private scheduleOrientationResize(): void {
+    for (const id of this.orientationTimers) {
+      window.clearTimeout(id);
+    }
+    this.orientationTimers.length = 0;
+    const settle = () => {
+      window.scrollTo(0, 0);
+      this.resize(true);
+    };
+    settle();
+    requestAnimationFrame(settle);
+    this.orientationTimers.push(window.setTimeout(settle, 180));
+    this.orientationTimers.push(window.setTimeout(settle, 420));
+  }
+
+  private syncCanvasSize(viewW: number, viewH: number, dpr: number, force = false): void {
+    const targetW = Math.max(1, Math.round(viewW * dpr));
+    const targetH = Math.max(1, Math.round(viewH * dpr));
+    const nextTileSize = this.computeTileSize(viewW, viewH);
+
+    if (
+      !force &&
+      this.canvas.width === targetW &&
+      this.canvas.height === targetH &&
+      this.lastDpr === dpr &&
+      this.tileSize === nextTileSize &&
+      Math.abs(this.viewW - viewW) < 0.5 &&
+      Math.abs(this.viewH - viewH) < 0.5
+    ) {
+      return;
+    }
+
+    const prevTileSize = this.tileSize;
+    this.tileSize = nextTileSize;
+    if (this.camInitialized && prevTileSize > 0 && nextTileSize !== prevTileSize) {
+      const ratio = nextTileSize / prevTileSize;
+      this.camX *= ratio;
+      this.camY *= ratio;
+    }
+
+    this.lastDpr = dpr;
+    this.viewW = viewW;
+    this.viewH = viewH;
+    if (force || this.canvas.width !== targetW || this.canvas.height !== targetH) {
+      this.canvas.width = targetW;
+      this.canvas.height = targetH;
+    }
+    this.ctx.setTransform(this.canvas.width / viewW, 0, 0, this.canvas.height / viewH, 0, 0);
+  }
+
+  resize(force = false): void {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = this.canvas.getBoundingClientRect();
-    const w = Math.max(320, rect.width || window.innerWidth);
-    const h = Math.max(320, rect.height || window.innerHeight);
-    this.tileSize = this.computeTileSize(w, h);
-    this.canvas.width = Math.round(w * dpr);
-    this.canvas.height = Math.round(h * dpr);
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const w = rect.width >= 1 ? rect.width : window.visualViewport?.width || window.innerWidth || 320;
+    const h = rect.height >= 1 ? rect.height : window.visualViewport?.height || window.innerHeight || 320;
+    this.syncCanvasSize(w, h, dpr, force);
   }
 
   resetCamera(x: number, y: number): void {
@@ -497,13 +549,19 @@ export class WorldRenderer {
     this.lastFrameTime = now;
 
     const ctx = this.ctx;
-    const ts = this.tileSize;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = this.canvas.getBoundingClientRect();
-    const viewW = rect.width || window.innerWidth;
-    const viewH = rect.height || window.innerHeight;
+    const viewW = rect.width >= 1 ? rect.width : window.visualViewport?.width || window.innerWidth || 320;
+    const viewH = rect.height >= 1 ? rect.height : window.visualViewport?.height || window.innerHeight || 320;
+    this.syncCanvasSize(viewW, viewH, dpr);
+    const ts = this.tileSize;
 
+    // Clear the full physical backing buffer in identity space so stale pixels from a
+    // prior orientation or resize transition can never persist or smear into the frame.
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0e0c0a';
-    ctx.fillRect(0, 0, viewW, viewH);
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.setTransform(this.canvas.width / viewW, 0, 0, this.canvas.height / viewH, 0, 0);
 
     if (!this.map || !this.snapshot || !this.self) return;
 

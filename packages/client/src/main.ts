@@ -1242,8 +1242,24 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     audio.setFloatingActive(false);
     releaseAllAttackInputs(true);
+  } else {
+    renderer.resize(true);
   }
 });
+
+window.addEventListener('pageshow', () => {
+  renderer.resize(true);
+});
+
+const handleOrientationChange = () => {
+  joystick.releaseStick();
+  releaseAllAttackInputs(true);
+  cancelActiveAbilityAim();
+  renderer.resize(true);
+};
+
+window.addEventListener('orientationchange', handleOrientationChange);
+window.screen?.orientation?.addEventListener?.('change', handleOrientationChange);
 
 function setMenuDockOpen(open: boolean): void {
   isMenuDockOpen = open;
