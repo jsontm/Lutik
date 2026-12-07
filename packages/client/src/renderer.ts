@@ -2648,10 +2648,27 @@ export class WorldRenderer {
     const w = this.map.width * scale;
     const h = this.map.height * scale;
     const pad = isTablet ? 14 : 8;
-    const topBarWidth = isCompactLandscape ? 770 : 680;
-    const hasSideGutter = (viewW - topBarWidth) / 2 >= w + pad + 6;
-    const x0 = Math.max(pad, isCompactLandscape && !hasSideGutter ? viewW - w - 72 : viewW - w - pad);
-    const y0 = hasSideGutter ? (isCompactLandscape ? 8 : 14) : isCompactLandscape ? 64 : this.snapshot.pq ? 210 : 124;
+
+    let x0: number;
+    let y0: number;
+    if (isTablet) {
+      const topBarWidth = 680;
+      const hasSideGutter = (viewW - topBarWidth) / 2 >= w + pad + 6;
+      x0 = Math.max(pad, viewW - w - pad);
+      y0 = hasSideGutter ? 14 : this.snapshot.pq ? 210 : 124;
+    } else {
+      const hudBottomEl = document.getElementById('hud-bottom');
+      const hudTopEl = document.getElementById('hud-top');
+      const safeRight = hudBottomEl ? Math.max(0, Math.round(viewW - hudBottomEl.getBoundingClientRect().right)) : 0;
+      const topPad = hudTopEl ? Math.max(0, parseFloat(getComputedStyle(hudTopEl).paddingTop) || 0) : 0;
+      const safeTop = Math.max(0, Math.round(topPad - 4));
+      x0 = Math.max(pad, viewW - w - (safeRight + pad));
+      if (isCompactLandscape) {
+        y0 = Math.max(8, safeTop + 6);
+      } else {
+        y0 = safeTop + (this.snapshot.pq ? 128 : 48);
+      }
+    }
 
     ctx.save();
     ctx.fillStyle = 'rgba(15, 12, 10, 0.8)';
