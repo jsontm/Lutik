@@ -39,6 +39,7 @@ import {
   type ActiveAccountSession
 } from './accountClient';
 import { audio } from './audio';
+import { getCharacterSprite } from './characterSprites';
 import { hapticNotify, hapticTap, initNativeChrome } from './haptics';
 import { DynamicJoystick } from './joystick';
 import { GameNetwork } from './network';
@@ -635,7 +636,7 @@ function renderCharacterSelect(): void {
 
     if (ch) {
       const cls = CLASS_DEFS[ch.classId] ?? CLASS_DEFS.knight;
-      const sprite = atlas.classes.get(cls.id)!;
+      const sprite = getCharacterSprite(cls.id, 'idle', ch.equipped);
       const preview = document.createElement('canvas');
       preview.width = sprite.width;
       preview.height = sprite.height;

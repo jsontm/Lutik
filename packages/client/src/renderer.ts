@@ -20,6 +20,8 @@ import {
   type ZoneSnapshot
 } from '@lutik/shared';
 import { audio } from './audio';
+import { equipmentMapToAppearance, getCharacterSprite, type CharacterPose } from './characterSprites';
+import { getItemSpriteCanvas } from './itemSprites';
 import { hash2d } from './pixelArt';
 import { VALENHOLD_BUILDINGS, VALENHOLD_PROPS } from './scenery';
 import type { SpriteAtlas } from './sprites';
@@ -849,39 +851,56 @@ export class WorldRenderer {
       }
     }
 
-    // Ground Loot with Rarity Pillars
+    // Ground Loot with Unique Item Pixel Sprites & Rarity Pillars
     for (const loot of this.snapshot.loot) {
       const cx = (loot.x + 0.5) * ts;
       const cy = (loot.y + 0.5) * ts;
       const color = loot.gold ? '#ffd54f' : RARITY_TABLE[loot.rarity].color;
 
       if (loot.item && loot.rarity !== 'common') {
-        const beamH = loot.rarity === 'mythic' ? ts * 1.2 : loot.rarity === 'epic' ? ts * 0.95 : ts * 0.7;
+        const beamH = loot.rarity === 'mythic' ? ts * 1.25 : loot.rarity === 'epic' ? ts * 1.0 : ts * 0.72;
         const grad = ctx.createLinearGradient(cx, cy, cx, cy - beamH);
         grad.addColorStop(0, color);
         grad.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = grad;
-        ctx.globalAlpha = 0.45 + 0.15 * Math.sin(now / 180);
+        ctx.globalAlpha = 0.42 + 0.14 * Math.sin(now / 180);
         ctx.fillRect(cx - 5, cy - beamH, 10, beamH);
         ctx.globalAlpha = 1;
       }
 
-      const bob = Math.sin(now / 260 + loot.x) * 2;
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      const bob = Math.sin(now / 260 + loot.x * 1.7 + loot.y) * 2.2;
+      // Ground shadow + subtle rarity halo ring underneath the dropped item
+      ctx.fillStyle = 'rgba(0,0,0,0.46)';
       ctx.beginPath();
-      ctx.ellipse(cx, cy + ts * 0.2, 9, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy + ts * 0.24, ts * 0.24, ts * 0.1, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(cx, cy + 3 + bob, loot.gold ? 6 : 8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#1c150f';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      if (loot.item) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = loot.rarity === 'common' ? 0.35 : 0.72 + 0.18 * Math.sin(now / 200);
+        ctx.lineWidth = loot.rarity === 'common' ? 1.2 : 1.8;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + ts * 0.22, ts * 0.25, ts * 0.11, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
-      if (loot.item && loot.rarity !== 'common') {
-        this.drawWorldLabel(ctx, loot.item.name, cx, cy - 12, color);
+      const spriteKey = loot.gold ? 'gold' : (loot.item?.templateId ?? 'starlight_stone');
+      const itemSprite = getItemSpriteCanvas(spriteKey);
+      const drawSize = Math.round(ts * (loot.gold ? 0.62 : 0.72));
+      ctx.drawImage(
+        itemSprite,
+        Math.round(cx - drawSize / 2),
+        Math.round(cy - drawSize * 0.56 + bob),
+        drawSize,
+        drawSize
+      );
+
+      if (loot.item && (loot.rarity !== 'common' || loot.item.kind === 'equipment')) {
+        this.drawWorldLabel(ctx, loot.item.name, cx, cy - drawSize * 0.58 - 4 + bob * 0.4, color);
+      } else if (loot.gold) {
+        this.drawWorldLabel(ctx, `${loot.gold}g`, cx, cy - drawSize * 0.52 - 3, '#ffd54f');
       }
     }
 
@@ -1423,19 +1442,19 @@ export class WorldRenderer {
       const isBlocking = serverNow < p.blockUntil;
       const isInvuln = serverNow < p.invulnUntil;
 
-      const frames = this.atlas.classFrames.get(p.classId);
-      let sprite = this.atlas.classes.get(p.classId)!;
+      const walkPoses: CharacterPose[] = ['strideL', 'pass', 'strideR', 'pass'];
+      let pose: CharacterPose = 'idle';
       if (isAttackAnim) {
-        sprite = this.atlas.classAttackFrames.get(p.classId) ?? sprite;
+        pose = 'attack';
       } else if (isBlocking && p.classId === 'knight') {
-        sprite = this.atlas.knightBlockSprite;
-      } else if (frames && frames.length > 0) {
-        if (isWizard) {
-          sprite = frames[Math.floor(now / 280) % frames.length];
-        } else if (isMoving) {
-          sprite = frames[walkFrameIdx % frames.length];
-        }
+        pose = 'block';
+      } else if (isWizard) {
+        pose = Math.floor(now / 280) % 2 === 0 ? 'float0' : 'float1';
+      } else if (isMoving) {
+        pose = walkPoses[walkFrameIdx % walkPoses.length];
       }
+      const equippedLook = isSelf ? equipmentMapToAppearance(this.self.equipment) : p.equipped;
+      const sprite = getCharacterSprite(p.classId, pose, equippedLook);
 
       const drawY = isWizard
         ? py - 8 - Math.sin(now / 280 + vp.x) * 2.6 - (isMoving ? 1.8 : 0)
