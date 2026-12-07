@@ -363,7 +363,7 @@ function drawRanger32(pose: WalkPose): HTMLCanvasElement {
   return applyPixelOutline(c, '#181f16');
 }
 
-function drawNpc32(role: 'blacksmith' | 'pq' | 'healer' | 'merchant' | 'angler'): HTMLCanvasElement {
+function drawNpc32(role: 'blacksmith' | 'pq' | 'healer' | 'merchant' | 'angler' | 'banker'): HTMLCanvasElement {
   const c = makeCanvas(32, 32, (ctx) => {
     // Grounded boots on bottom row 27..30 (outline on row 31)
     const bootCol = role === 'healer' ? '#574a3e' : '#3d2a1c';
@@ -458,7 +458,7 @@ function drawNpc32(role: 'blacksmith' | 'pq' | 'healer' | 'merchant' | 'angler')
       px(ctx, 18, 10, '#1f1b18', 2, 2);
       px(ctx, 11, 12, '#e8e4dc', 10, 4);
       px(ctx, 13, 13, '#ffffff', 6, 2);
-    } else {
+    } else if (role === 'merchant') {
       // Bram the Quartermaster: Wide-brimmed traveler's hat, russet vest, golden coin pouch
       px(ctx, 8, 14, '#6b4b30', 16, 10);
       px(ctx, 10, 14, '#8a6443', 10, 7);
@@ -475,6 +475,24 @@ function drawNpc32(role: 'blacksmith' | 'pq' | 'healer' | 'merchant' | 'angler')
       px(ctx, 11, 9, '#ecc19c', 10, 5);
       px(ctx, 13, 10, '#1f1b18', 2, 2);
       px(ctx, 18, 10, '#1f1b18', 2, 2);
+    } else if (role === 'banker') {
+      // Royal navy vaultkeeper frock coat with gold trim & ledger
+      px(ctx, 10, 14, '#1b355c', 12, 12);
+      px(ctx, 11, 15, '#2b4f82', 8, 9);
+      px(ctx, 15, 15, '#f2c15a', 2, 9); // gold waistcoat buttons
+      px(ctx, 10, 26, '#261d17', 5, 4);
+      px(ctx, 17, 26, '#261d17', 5, 4);
+      // Ornate golden vault key at hip & brass ledger
+      px(ctx, 22, 16, '#ffd54f', 4, 2);
+      px(ctx, 23, 18, '#e5b23a', 2, 5);
+      px(ctx, 25, 20, '#ffd54f', 2, 2);
+      // Tall dignified velvet top hat & monocle
+      px(ctx, 10, 2, '#1f2937', 12, 5);
+      px(ctx, 10, 5, '#eab308', 12, 2);
+      px(ctx, 7, 7, '#111827', 18, 2);
+      px(ctx, 11, 9, '#ecc19c', 10, 5);
+      px(ctx, 13, 10, '#1f1b18', 2, 2);
+      px(ctx, 18, 10, '#fde047', 2, 2); // gold monocle
     }
   });
 
@@ -1521,6 +1539,7 @@ export class SpriteAtlas {
     this.npcs.set('npc_healer', drawNpc32('healer'));
     this.npcs.set('npc_merchant', drawNpc32('merchant'));
     this.npcs.set('npc_angler', drawNpc32('angler'));
+    this.npcs.set('npc_banker', drawNpc32('banker'));
 
     this.monsters = buildMonsters32();
     this.objects = buildObjects32();

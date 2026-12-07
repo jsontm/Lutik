@@ -11,6 +11,7 @@ import {
   getBestToolInInventory,
   getBranchPointsSpent,
   getConsumableQuantity,
+  getDefaultScrollSlots,
   getEffectiveItemStats,
   getPlayerCoreStats,
   getPlayerQuestPoints,
@@ -29,6 +30,7 @@ import {
   hasQuestUnlock,
   ITEM_TEMPLATES,
   MAX_ACTION_BARS,
+  MAX_BANK_SIZE,
   MAX_INVENTORY_SIZE,
   MAX_UPGRADE_LEVEL,
   MERCHANT_STOCK,
@@ -39,6 +41,8 @@ import {
   QUEST_UNLOCK_METADATA,
   RARITY_ORDER,
   RARITY_TABLE,
+  SCROLL_TEMPLATE_IDS,
+  SET_BONUS_DEFS,
   SKILLING_VENDOR_STOCK,
   SPELLS,
   SUBCLASS_DEFS,
@@ -55,6 +59,7 @@ import {
   type QuestCompleteEvent,
   type QuestStatus,
   type Rarity,
+  type ScrollResult,
   type StatBlock,
   type SubClassId,
   type UpgradeResult
@@ -71,6 +76,7 @@ import {
 
 export type ModalId =
   | 'inventory'
+  | 'bank'
   | 'talents'
   | 'quests'
   | 'dialogue'
@@ -88,6 +94,7 @@ export type ModalId =
 
 export type QuestFilterMode = 'all' | QuestStatus;
 export type TalentsTabMode = 'stats' | 'tree' | 'job';
+export type BankFilterMode = 'all' | 'equipment' | 'material' | 'consumable' | 'scroll';
 
 let paperDollPose: 'idle' | 'attack' = 'idle';
 let paperDollFlip = false;
@@ -103,10 +110,12 @@ export interface ModalContext {
   questFilter: QuestFilterMode;
   questSearch: string;
   talentsTab: TalentsTabMode;
+  bankFilter: BankFilterMode;
   activeDialogue: NpcDialoguePayload | null;
   questCompleteEvent: QuestCompleteEvent | null;
   useSafeCharm: boolean;
   lastUpgradeResult: UpgradeResult | null;
+  lastScrollResult: ScrollResult | null;
   cookingCampfireName: string;
   showMinimap: boolean;
   minimapScale: number;
@@ -120,6 +129,7 @@ export interface ModalContext {
   onSetQuestFilter: (filter: QuestFilterMode) => void;
   onSetQuestSearch: (query: string) => void;
   onSetTalentsTab: (tab: TalentsTabMode) => void;
+  onSetBankFilter: (filter: BankFilterMode) => void;
   onQuestDialogueAction: (
     npcId: string,
     action: 'accept_quest' | 'advance_quest' | 'open_service' | 'close',
@@ -156,23 +166,29 @@ function formatStats(stats: StatBlock): string {
 const SLOT_LABELS: Record<EquipSlot, string> = {
   helm: 'Helm',
   armor: 'Armor',
+  gloves: 'Gloves',
   boots: 'Boots',
   weapon: 'Weapon',
   offhand: 'Offhand',
+  cape: 'Cape',
+  amulet: 'Amulet',
   ring: 'Ring'
 };
 
 const SLOT_PLACEHOLDER_ICONS: Record<EquipSlot, string> = {
   helm: 'iron_coif',
   armor: 'squire_hauberk',
+  gloves: 'leather_bracers',
   boots: 'strider_boots',
   weapon: 'iron_runeblade',
   offhand: 'oak_buckler',
+  cape: 'traveler_cloak',
+  amulet: 'bronze_talisman',
   ring: 'signet_of_lutik'
 };
 
-const LEFT_EQUIP_SLOTS: EquipSlot[] = ['helm', 'armor', 'boots'];
-const RIGHT_EQUIP_SLOTS: EquipSlot[] = ['weapon', 'offhand', 'ring'];
+const LEFT_EQUIP_SLOTS: EquipSlot[] = ['helm', 'armor', 'gloves', 'boots'];
+const RIGHT_EQUIP_SLOTS: EquipSlot[] = ['weapon', 'offhand', 'cape', 'amulet', 'ring'];
 
 function renderItemIconTile(
   templateId: string,
@@ -243,6 +259,8 @@ export function getModalTitle(modal: ModalId): string {
   switch (modal) {
     case 'inventory':
       return 'Bag & Equipment';
+    case 'bank':
+      return 'Valenhold Bank Vault (60 Slots)';
     case 'talents':
       return 'Character Stats, Skill Tree & 2nd Job';
     case 'quests':
@@ -252,7 +270,7 @@ export function getModalTitle(modal: ModalId): string {
     case 'quest_complete':
       return 'Quest Complete!';
     case 'forge':
-      return 'Blacksmith Forge (+0 to +10)';
+      return 'Blacksmith Forge (+10 & Scroll Slotting)';
     case 'spells':
       return 'Action Bars & Abilities';
     case 'skills':
@@ -278,6 +296,9 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
   switch (modal) {
     case 'inventory':
       renderInventory(container, ctx);
+      break;
+    case 'bank':
+      renderBank(container, ctx);
       break;
     case 'talents':
       renderTalents(container, ctx);
@@ -324,6 +345,19 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
   }
 }
 
+function getItemScrollBadge(item: ItemInstance): string {
+  if (item.kind !== 'equipment') return '';
+  const tpl = ITEM_TEMPLATES[item.templateId];
+  const slotsLeft =
+    typeof item.scrollSlotsRemaining === 'number'
+      ? item.scrollSlotsRemaining
+      : tpl
+        ? getDefaultScrollSlots(tpl)
+        : 5;
+  const passed = item.scrollSuccesses ?? 0;
+  return `<span class="scroll-slot-pill">Slots: ${slotsLeft}${passed > 0 ? ` • +${passed} Scrolled` : ''}</span>`;
+}
+
 function renderEquipSlotCard(player: PlayerState, slot: EquipSlot): string {
   const item = player.equipment[slot];
   if (!item) {
@@ -344,6 +378,8 @@ function renderEquipSlotCard(player: PlayerState, slot: EquipSlot): string {
   }
   const r = RARITY_TABLE[item.rarity];
   const eff = getEffectiveItemStats(item);
+  const sid = item.setId ?? ITEM_TEMPLATES[item.templateId]?.setId;
+  const setTag = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)}</span>` : '';
   return `
     <div class="equip-slot-card" data-slot="${slot}" style="border-color: ${r.color}66">
       ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, compact: true })}
@@ -353,6 +389,7 @@ function renderEquipSlotCard(player: PlayerState, slot: EquipSlot): string {
           <span class="equip-slot-tag">${SLOT_LABELS[slot]}</span>
         </div>
         <div class="item-stats-line">${formatStats(eff)}</div>
+        <div class="item-meta-pills">${getItemScrollBadge(item)}${setTag}</div>
         <div class="item-actions">
           <button type="button" class="btn-secondary btn-xs" data-unequip="${slot}">Unequip</button>
           <button type="button" class="btn-secondary btn-xs" data-goto-forge="${item.id}">Forge</button>
@@ -374,6 +411,58 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
 
   const leftSlots = LEFT_EQUIP_SLOTS.map((slot) => renderEquipSlotCard(player, slot)).join('');
   const rightSlots = RIGHT_EQUIP_SLOTS.map((slot) => renderEquipSlotCard(player, slot)).join('');
+
+  const activeSetsHtml =
+    stats.activeSets.length > 0
+      ? `
+        <div class="active-sets-card">
+          <div class="section-heading" style="margin:0 0 6px 0;">Equipment Set Bonuses</div>
+          <div class="active-sets-list">
+            ${stats.activeSets
+              .map((s) => {
+                const def = SET_BONUS_DEFS[s.id];
+                const tiers = def.tiers
+                  .map(
+                    (t) =>
+                      `<span class="set-tier-chip ${s.equippedCount >= t.pieces ? 'active' : 'inactive'}">(${t.pieces}pc) ${esc(t.label)}</span>`
+                  )
+                  .join('');
+                return `
+                  <div class="active-set-row">
+                    <strong style="color:${s.color}">${esc(s.name)} (${s.equippedCount}/${s.totalPieces})</strong>
+                    <div class="set-tier-chips">${tiers}</div>
+                  </div>`;
+              })
+              .join('')}
+          </div>
+        </div>`
+      : '';
+
+  const questPouch = player.questItems ?? [];
+  const questPouchHtml = `
+    <div class="quest-pouch-card">
+      <div class="quick-slots-head">
+        <span class="section-heading" style="margin:0;">Quest Item Pouch (${questPouch.length})</span>
+        <span class="quick-slots-hint">Keepsakes never use backpack slots</span>
+      </div>
+      ${
+        questPouch.length === 0
+          ? '<div style="font-size:0.74rem; color:var(--ink-muted);">Complete quests to earn keepsake seals stored permanently here.</div>'
+          : `<div class="quest-pouch-grid">${questPouch
+              .map(
+                (qi) => `
+                  <div class="quest-pouch-chip" title="${esc(qi.description)}">
+                    <img src="${getItemSpriteDataUrl(qi.icon)}" alt="" class="item-sprite-img quick-slot-img" draggable="false" />
+                    <div>
+                      <strong>${esc(qi.name)}</strong>
+                      <span>${esc(qi.description)}</span>
+                    </div>
+                  </div>`
+              )
+              .join('')}</div>`
+      }
+    </div>
+  `;
 
   const bagCards =
     player.inventory.length === 0
@@ -400,6 +489,9 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
                     .map((k) => `${reqStats[k]} ${CORE_STAT_META[k].label}`)
                     .join(' • ')}${reqCheck.ok ? ' ✓' : ''}</div>`
                 : '';
+            const sid = item.setId ?? tpl?.setId;
+            const setBadge = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)} Set</span>` : '';
+            const scrollBadge = getItemScrollBadge(item);
             return `
               <div class="item-card item-card-with-sprite" style="border-color: ${r.color}44">
                 ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity })}
@@ -410,6 +502,7 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
                   </div>
                   <div class="item-stats-line">${statLine}</div>
                   ${reqLine}
+                  ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
                   <div class="item-actions">
                     ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary" data-equip="${item.id}">Equip</button>` : ''}
                     ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary" data-goto-forge="${item.id}">Forge</button>` : ''}
@@ -447,6 +540,7 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
       </div>
       <div class="paperdoll-col">${rightSlots}</div>
     </div>
+    ${activeSetsHtml}
     <div>
       <div class="stats-summary">
         <div class="stat-box"><span>${player.classId === 'wizard' ? 'MAGIC' : 'ATTACK'}</span><strong>${player.classId === 'wizard' ? stats.magicPower : stats.attackPower}</strong></div>
@@ -479,6 +573,7 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
         </div>
       </div>
     </div>
+    ${questPouchHtml}
     <div>
       <h3 class="section-heading">
         Backpack (${player.inventory.length} / ${MAX_INVENTORY_SIZE})${player.inventory.length >= MAX_INVENTORY_SIZE ? ' <span style="color:var(--warning)">— FULL</span>' : ''}
@@ -550,14 +645,26 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
   const resultBanner = ctx.lastUpgradeResult
     ? `<div class="forge-result ${ctx.lastUpgradeResult.success ? 'ok' : 'fail'}">${esc(ctx.lastUpgradeResult.message)}</div>`
     : '';
+  const scrollBanner = ctx.lastScrollResult
+    ? `<div class="forge-result ${ctx.lastScrollResult.success ? 'ok' : 'fail'}">${esc(ctx.lastScrollResult.message)}</div>`
+    : '';
 
   let forgeDetail = '<p style="color:var(--ink-muted); font-size:0.84rem;">No equipment found to upgrade.</p>';
+  let scrollDetail = '';
   if (selected) {
     const r = RARITY_TABLE[selected.rarity];
     const currentStats = getEffectiveItemStats(selected);
     const nextPreview = tier
       ? getEffectiveItemStats({ ...selected, upgradeLevel: selected.upgradeLevel + 1 })
       : currentStats;
+    const itemTpl = ITEM_TEMPLATES[selected.templateId];
+    const slotsLeft =
+      typeof selected.scrollSlotsRemaining === 'number'
+        ? selected.scrollSlotsRemaining
+        : itemTpl
+          ? getDefaultScrollSlots(itemTpl)
+          : 5;
+    const scrollPassedCount = selected.scrollSuccesses ?? 0;
 
     const canAfford = tier !== null && player.gold >= tier.goldCost && stones >= tier.stoneCost;
     forgeDetail = `
@@ -573,6 +680,9 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
             </div>
             <div class="item-stats-line"><strong>Current:</strong> ${formatStats(currentStats)}</div>
             ${tier ? `<div class="item-stats-line" style="color:#8ae69a;"><strong>Next (+${tier.targetLevel}):</strong> ${formatStats(nextPreview)}</div>` : ''}
+            <div class="item-meta-pills" style="margin-top:3px;">
+              <span class="scroll-slot-pill">Scroll Slots Left: ${slotsLeft}${scrollPassedCount > 0 ? ` • Passed ×${scrollPassedCount}` : ''}</span>
+            </div>
           </div>
         </div>
         ${
@@ -587,7 +697,7 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
             tier.downgradeOnFail
               ? `<label class="forge-checkbox">
                   <input id="forge-charm-toggle" type="checkbox" ${ctx.useSafeCharm ? 'checked' : ''} ${charms < 1 ? 'disabled' : ''} />
-                  Use Warding Charm (${charms} owned) — prevents -1 downgrade on fail
+                  Use Warding Charm (${charms} owned) — prevents -1 downgrade / Dark Scroll destruction
                 </label>`
               : `<div style="font-size:0.74rem; color:#8ce09b;">Safe tier (+1 to +4): Failure will NOT downgrade this item.</div>`
           }
@@ -596,6 +706,48 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
           </button>`
             : `<div style="color:var(--gold-bright); font-weight:700;">Max Enhancement (+${MAX_UPGRADE_LEVEL}) Achieved!</div>`
         }
+      </div>`;
+
+    const scrollCards = SCROLL_TEMPLATE_IDS.map((sid) => {
+      const stpl = ITEM_TEMPLATES[sid];
+      const spec = stpl?.scrollSpec;
+      if (!stpl || !spec) return '';
+      const owned = player.inventory.find((i) => i.templateId === sid)?.quantity ?? 0;
+      const compatible = !spec.targetSlots || (selected.slot ? spec.targetSlots.includes(selected.slot) : false);
+      const canApply = compatible && slotsLeft > 0 && owned > 0;
+      const sr = RARITY_TABLE[stpl.defaultRarity ?? 'common'];
+      return `
+        <div class="scroll-apply-card${!compatible ? ' scroll-incompatible' : ''}" style="border-color:${sr.color}44;">
+          ${renderItemIconTile(stpl.id, stpl.defaultRarity ?? 'common', { quantity: owned > 0 ? owned : undefined, compact: true })}
+          <div class="scroll-apply-body">
+            <div class="item-card-top">
+              <strong style="color:${sr.color}; font-size:0.77rem;">${esc(stpl.name)}</strong>
+              <span class="item-rarity-pill">${Math.round(spec.successRate * 100)}% • ×${owned}</span>
+            </div>
+            <div class="item-stats-line">${formatStats(spec.stats)}${spec.destroyOnFailChance ? ' • ⚠ 50% Boom on fail' : ''}</div>
+            ${!compatible ? `<div style="font-size:0.67rem; color:#fca5a5;">Only for ${spec.targetSlots?.join('/')}</div>` : ''}
+          </div>
+          <button type="button" class="btn-secondary btn-xs" data-apply-scroll="${sid}" ${canApply ? '' : 'disabled'}>
+            Apply
+          </button>
+        </div>`;
+    }).join('');
+
+    scrollDetail = `
+      <div class="forge-panel scroll-slotting-panel">
+        <div class="quick-slots-head">
+          <span class="section-heading" style="margin:0;">MapleStory Scroll Slotting (${slotsLeft} Slots Remaining)</span>
+          <span class="quick-slots-hint">Buy scrolls at Quartermaster or loot bosses</span>
+        </div>
+        ${
+          charms > 0
+            ? `<label class="forge-checkbox">
+                <input id="scroll-charm-toggle" type="checkbox" ${ctx.useSafeCharm ? 'checked' : ''} />
+                Protect Dark Chaos Scrolls with Warding Charm (${charms} owned)
+              </label>`
+            : ''
+        }
+        <div class="scroll-apply-grid">${scrollCards}</div>
       </div>`;
   }
 
@@ -624,22 +776,40 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
       <span>Warding Charms: <strong style="color:#8ae69a">${charms}</strong></span>
     </div>
     ${resultBanner}
+    ${scrollBanner}
     ${forgeDetail}
+    ${scrollDetail}
     <div>
-      <h3 class="section-heading">Select Equipment to Upgrade</h3>
+      <h3 class="section-heading">Select Equipment to Enhance or Scroll</h3>
       <div class="equip-grid">${gearList}</div>
     </div>
   `;
 
   const charmCheckbox = container.querySelector<HTMLInputElement>('#forge-charm-toggle');
+  const scrollCharmCheckbox = container.querySelector<HTMLInputElement>('#scroll-charm-toggle');
   charmCheckbox?.addEventListener('change', () => ctx.onToggleSafeCharm(charmCheckbox.checked));
+  scrollCharmCheckbox?.addEventListener('change', () => ctx.onToggleSafeCharm(scrollCharmCheckbox.checked));
 
   container.querySelector('#btn-forge-upgrade')?.addEventListener('click', () => {
     if (!selected) return;
     ctx.send({
       type: 'upgrade_item',
       itemId: selected.id,
-      useSafeCharm: Boolean(charmCheckbox?.checked)
+      useSafeCharm: Boolean(charmCheckbox?.checked ?? ctx.useSafeCharm)
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-apply-scroll]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!selected) return;
+      const scrollId = btn.dataset.applyScroll;
+      if (!scrollId) return;
+      ctx.send({
+        type: 'apply_scroll',
+        itemId: selected.id,
+        scrollTemplateId: scrollId,
+        useSafeCharm: Boolean(scrollCharmCheckbox?.checked ?? ctx.useSafeCharm)
+      });
     });
   });
 
@@ -2074,4 +2244,121 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
     });
   });
 }
+
+function renderBank(container: HTMLElement, ctx: ModalContext): void {
+  const { player, bankFilter } = ctx;
+  const bankItems = player.bank ?? [];
+
+  const matchesFilter = (item: ItemInstance): boolean => {
+    if (bankFilter === 'all') return true;
+    const tpl = ITEM_TEMPLATES[item.templateId];
+    if (bankFilter === 'scroll') return Boolean(tpl?.scrollSpec || item.templateId.includes('reset_scroll'));
+    if (bankFilter === 'equipment') return item.kind === 'equipment' || item.kind === 'tool';
+    if (bankFilter === 'consumable') return item.kind === 'consumable';
+    return item.kind === 'material' && !tpl?.scrollSpec;
+  };
+
+  const filteredBank = bankItems.filter(matchesFilter);
+  const filters: Array<{ id: BankFilterMode; label: string }> = [
+    { id: 'all', label: `All (${bankItems.length})` },
+    { id: 'equipment', label: 'Gear' },
+    { id: 'material', label: 'Resources' },
+    { id: 'consumable', label: 'Food & Pots' },
+    { id: 'scroll', label: 'Scrolls' }
+  ];
+
+  const tabsHtml = filters
+    .map(
+      (f) =>
+        `<button type="button" class="talents-tab-btn${bankFilter === f.id ? ' active' : ''}" data-bank-filter="${f.id}">${f.label}</button>`
+    )
+    .join('');
+
+  const bankCards =
+    filteredBank.length === 0
+      ? '<p style="color:var(--ink-muted); font-size:0.8rem; margin:4px 0;">No items in this vault tab yet. Deposit fish, logs, scrolls, or spare gear below!</p>'
+      : filteredBank
+          .map((item) => {
+            const r = RARITY_TABLE[item.rarity];
+            const upg = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
+            const qty = item.quantity > 1 ? ` ×${item.quantity}` : '';
+            return `
+              <div class="bank-item-card" style="border-color:${r.color}44;">
+                ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
+                <div class="bank-item-info">
+                  <strong style="color:${r.color}">${esc(item.name)}${upg}${qty}</strong>
+                  <span>${item.kind === 'equipment' ? formatStats(getEffectiveItemStats(item)) : esc(item.description)}</span>
+                </div>
+                <button type="button" class="btn-secondary btn-xs" data-bank-withdraw="${item.id}">Withdraw</button>
+              </div>`;
+          })
+          .join('');
+
+  const bagCards =
+    player.inventory.length === 0
+      ? '<p style="color:var(--ink-muted); font-size:0.8rem; margin:4px 0;">Backpack is empty.</p>'
+      : player.inventory
+          .map((item) => {
+            const r = RARITY_TABLE[item.rarity];
+            const upg = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
+            const qty = item.quantity > 1 ? ` ×${item.quantity}` : '';
+            return `
+              <div class="bank-item-card" style="border-color:${r.color}44;">
+                ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
+                <div class="bank-item-info">
+                  <strong style="color:${r.color}">${esc(item.name)}${upg}${qty}</strong>
+                  <span>${item.kind === 'equipment' ? formatStats(getEffectiveItemStats(item)) : esc(item.description)}</span>
+                </div>
+                <button type="button" class="btn-primary btn-xs" data-bank-deposit="${item.id}">Deposit</button>
+              </div>`;
+          })
+          .join('');
+
+  container.innerHTML = `
+    <div class="talents-banner">
+      <div>
+        <div class="talents-banner-title">Vaultkeeper Cedric's Vault: <strong style="color:var(--gold-bright)">${bankItems.length} / ${MAX_BANK_SIZE}</strong> Stacks</div>
+        <div class="talents-banner-sub">Safely store gathering hauls, spare set pieces, and MapleStory scrolls</div>
+      </div>
+      <div class="talents-banner-actions">
+        <button type="button" class="btn-primary btn-xs" id="btn-bank-deposit-resources">Deposit All Resources</button>
+      </div>
+    </div>
+    <div class="talents-tabs">${tabsHtml}</div>
+    <div>
+      <h3 class="section-heading">Bank Vault (${filteredBank.length} shown)</h3>
+      <div class="bank-grid">${bankCards}</div>
+    </div>
+    <div>
+      <h3 class="section-heading">Your Backpack (${player.inventory.length} / ${MAX_INVENTORY_SIZE})</h3>
+      <div class="bank-grid">${bagCards}</div>
+    </div>
+  `;
+
+  container.querySelector<HTMLButtonElement>('#btn-bank-deposit-resources')?.addEventListener('click', () => {
+    ctx.send({ type: 'bank_deposit_resources' });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-bank-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const f = btn.dataset.bankFilter as BankFilterMode;
+      if (f) ctx.onSetBankFilter(f);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-bank-withdraw]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.bankWithdraw;
+      if (id) ctx.send({ type: 'bank_withdraw', itemId: id });
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-bank-deposit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.bankDeposit;
+      if (id) ctx.send({ type: 'bank_deposit', itemId: id });
+    });
+  });
+}
+
 

@@ -5520,6 +5520,171 @@ button {
   }
 }
 
+/* ==================== BANK VAULT, SCROLL SLOTTING, SET BONUSES & QUEST POUCH ==================== */
+.item-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.scroll-slot-pill,
+.set-tag-pill {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #cbd5e1;
+}
+
+.active-sets-card,
+.quest-pouch-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(20, 18, 28, 0.9);
+  border: 1px solid rgba(201, 157, 75, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.active-sets-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.active-set-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+}
+
+.set-tier-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.set-tier-chip {
+  font-size: 0.68rem;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.set-tier-chip.active {
+  background: rgba(110, 231, 135, 0.16);
+  border-color: rgba(110, 231, 135, 0.55);
+  color: #86efac;
+}
+
+.set-tier-chip.inactive {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink-muted);
+}
+
+.quest-pouch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.quest-pouch-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(28, 24, 38, 0.9);
+  border: 1px solid rgba(242, 193, 90, 0.28);
+}
+
+.quest-pouch-chip strong {
+  display: block;
+  font-size: 0.75rem;
+  color: #fde68a;
+}
+
+.quest-pouch-chip span {
+  font-size: 0.66rem;
+  color: var(--ink-muted);
+}
+
+.scroll-apply-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.scroll-apply-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(20, 17, 27, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.scroll-apply-card.scroll-incompatible {
+  opacity: 0.55;
+}
+
+.scroll-apply-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.bank-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.bank-item-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(21, 18, 28, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.bank-item-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bank-item-info strong {
+  font-size: 0.76rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bank-item-info span {
+  font-size: 0.66rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 620px) {
+  .bank-grid,
+  .quest-pouch-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 [hidden] {
   display: none !important;
 }

@@ -609,6 +609,8 @@ function getNpcServiceButtonLabel(npc: NpcState): string {
       return 'Open Party Quest Board';
     case 'healer':
       return 'Restore Full HP & MP';
+    case 'banker':
+      return 'Open Bank Vault (60 Slots)';
     default:
       return 'Continue';
   }

@@ -243,7 +243,16 @@ function buildValenhold(): ZoneBlueprint {
           x: 16,
           y: 13,
           sprite: 'npc_merchant',
-          dialogue: 'Potions, Fishing Poles, Hatchets, and Warding Charms—stock up before heading out!'
+          dialogue: 'Potions, Scrolls, Capes, Gloves, and Warding Charms—stock up before heading out!'
+        },
+        {
+          id: 'npc_banker',
+          name: 'Vaultkeeper Cedric',
+          role: 'banker',
+          x: 10,
+          y: 11,
+          sprite: 'npc_banker',
+          dialogue: 'Welcome to the Valenhold Vault! Store up to 60 stacks of gear, fish, timber, and scrolls safely.'
         }
       ],
       resourceNodes: [

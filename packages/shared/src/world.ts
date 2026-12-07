@@ -10,8 +10,10 @@ import {
 } from './combat.js';
 import {
   createItemInstance,
+  getDefaultScrollSlots,
   getUpgradeTier,
   ITEM_TEMPLATES,
+  MAX_BANK_SIZE,
   MERCHANT_STOCK,
   RARITY_TABLE,
   rollRarity
@@ -98,7 +100,9 @@ import type {
   PublicPlayer,
   QuestCompleteEvent,
   ResourceNodeState,
+  ScrollResult,
   ServerMessage,
+  StatBlock,
   SubClassId,
   UpgradeResult,
   ZoneMapData,
@@ -580,6 +584,18 @@ export class GameWorld {
         return;
       case 'upgrade_item':
         this.handleUpgradeItem(sp, msg.itemId, msg.useSafeCharm, nowMs);
+        return;
+      case 'apply_scroll':
+        this.handleApplyScroll(sp, msg.itemId, msg.scrollTemplateId, Boolean(msg.useSafeCharm), nowMs);
+        return;
+      case 'bank_deposit':
+        this.handleBankDeposit(sp, msg.itemId, msg.quantity, nowMs);
+        return;
+      case 'bank_withdraw':
+        this.handleBankWithdraw(sp, msg.itemId, msg.quantity, nowMs);
+        return;
+      case 'bank_deposit_resources':
+        this.handleBankDepositResources(sp, nowMs);
         return;
       case 'set_spells':
         this.handleSetSpells(sp, msg.spellIds);
@@ -2399,6 +2415,248 @@ export class GameWorld {
     });
   }
 
+  private removeItemAnywhere(player: PlayerState, itemId: string): boolean {
+    const idx = player.inventory.findIndex((i) => i.id === itemId);
+    if (idx !== -1) {
+      player.inventory.splice(idx, 1);
+      return true;
+    }
+    for (const [slotKey, eq] of Object.entries(player.equipment) as Array<[EquipSlot, ItemInstance | undefined]>) {
+      if (eq && eq.id === itemId) {
+        delete player.equipment[slotKey];
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private handleApplyScroll(
+    sp: ServerPlayer,
+    itemId: string,
+    scrollTemplateId: string,
+    useSafeCharm: boolean,
+    nowMs: number
+  ): void {
+    const item = this.findItemAnywhere(sp.state, itemId);
+    if (!item || item.kind !== 'equipment' || !item.slot) {
+      sp.send({ type: 'toast', text: 'Select an equipment piece to scroll.', tone: 'warning' });
+      return;
+    }
+    const scrollTpl = ITEM_TEMPLATES[scrollTemplateId];
+    const spec = scrollTpl?.scrollSpec;
+    if (!scrollTpl || !spec) {
+      sp.send({ type: 'toast', text: 'Invalid upgrade scroll.', tone: 'warning' });
+      return;
+    }
+    if (spec.targetSlots && !spec.targetSlots.includes(item.slot)) {
+      sp.send({
+        type: 'toast',
+        text: `${scrollTpl.name} cannot be used on ${item.slot} gear.`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const itemTpl = ITEM_TEMPLATES[item.templateId];
+    if (typeof item.scrollSlotsRemaining !== 'number') {
+      item.scrollSlotsRemaining = itemTpl ? getDefaultScrollSlots(itemTpl) : 5;
+    }
+    if (item.scrollSlotsRemaining <= 0) {
+      sp.send({ type: 'toast', text: `${item.name} has 0 upgrade slots remaining.`, tone: 'warning' });
+      return;
+    }
+
+    const ownedScroll = sp.state.inventory.find((i) => i.templateId === scrollTemplateId && i.quantity >= 1);
+    if (!ownedScroll) {
+      sp.send({ type: 'toast', text: `You need a ${scrollTpl.name} in your bag.`, tone: 'warning' });
+      return;
+    }
+
+    let charmUsed = false;
+    if (useSafeCharm && (spec.destroyOnFailChance ?? 0) > 0) {
+      const charm = sp.state.inventory.find((i) => i.templateId === 'safe_charm' && i.quantity >= 1);
+      if (!charm) {
+        sp.send({ type: 'toast', text: 'No Warding Charm in inventory.', tone: 'warning' });
+        return;
+      }
+      this.consumeMaterial(sp.state, 'safe_charm', 1);
+      charmUsed = true;
+    }
+
+    this.consumeMaterial(sp.state, scrollTemplateId, 1);
+    item.scrollSlotsRemaining = Math.max(0, item.scrollSlotsRemaining - 1);
+
+    const passed = this.rng() <= spec.successRate;
+    let destroyed = false;
+    let protectedFromDestroy = false;
+
+    if (passed) {
+      item.scrollSuccesses = (item.scrollSuccesses ?? 0) + 1;
+      if (!item.scrollStats) item.scrollStats = {};
+      for (const [k, v] of Object.entries(spec.stats)) {
+        if (typeof v === 'number') {
+          const key = k as keyof StatBlock;
+          item.scrollStats[key] = (item.scrollStats[key] ?? 0) + v;
+        }
+      }
+    } else if ((spec.destroyOnFailChance ?? 0) > 0) {
+      if (charmUsed) {
+        protectedFromDestroy = true;
+      } else if (this.rng() < (spec.destroyOnFailChance ?? 0)) {
+        destroyed = true;
+        this.removeItemAnywhere(sp.state, item.id);
+      }
+    }
+
+    this.recomputeVitals(sp.state, nowMs);
+    sp.dirtySave = true;
+
+    const result: ScrollResult = {
+      success: passed,
+      destroyed,
+      protected: protectedFromDestroy,
+      itemId: item.id,
+      itemName: item.name,
+      scrollName: scrollTpl.name,
+      slotsRemaining: destroyed ? 0 : item.scrollSlotsRemaining,
+      message: passed
+        ? `Scroll Passed! ${scrollTpl.name} empowered ${item.name}! (${item.scrollSlotsRemaining} slots left)`
+        : destroyed
+          ? `Dark Scroll Shattered! ${item.name} was destroyed in dark flames!`
+          : protectedFromDestroy
+            ? `Scroll Failed — Warding Charm shielded ${item.name} from destruction! (${item.scrollSlotsRemaining} slots left)`
+            : `Scroll Failed — ${item.name} absorbed the magic with no effect. (${item.scrollSlotsRemaining} slots left)`
+    };
+
+    sp.send({ type: 'scroll_result', result });
+    this.emitEffect(sp.state.zoneId, {
+      kind: passed ? 'upgrade' : destroyed ? 'warning' : 'aoe',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      radius: 1.5,
+      text: passed ? 'SCROLL PASSED!' : destroyed ? 'SHATTERED!' : 'SCROLL FAILED',
+      color: passed ? '#ffd54f' : destroyed ? '#ef4444' : '#94a3b8',
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: result.message,
+      tone: passed ? 'success' : destroyed ? 'danger' : 'warning'
+    });
+  }
+
+  private addItemToBank(player: PlayerState, incoming: ItemInstance): boolean {
+    if (!player.bank) player.bank = [];
+    const tpl = ITEM_TEMPLATES[incoming.templateId];
+    if (tpl?.stackable) {
+      const existing = player.bank.find((i) => i.templateId === incoming.templateId);
+      if (existing) {
+        existing.quantity += incoming.quantity;
+        return true;
+      }
+    }
+    if (player.bank.length >= MAX_BANK_SIZE) {
+      return false;
+    }
+    player.bank.push(incoming);
+    return true;
+  }
+
+  private handleBankDeposit(sp: ServerPlayer, itemId: string, rawQty: number | undefined, nowMs: number): void {
+    const idx = sp.state.inventory.findIndex((i) => i.id === itemId);
+    if (idx === -1) return;
+    const item = sp.state.inventory[idx];
+    const tpl = ITEM_TEMPLATES[item.templateId];
+    const qty = tpl?.stackable
+      ? Math.max(1, Math.min(item.quantity, Math.floor(Number(rawQty ?? item.quantity) || item.quantity)))
+      : 1;
+
+    if (qty < item.quantity && tpl?.stackable) {
+      const slice: ItemInstance = { ...structuredClone(item), id: generateId(), quantity: qty };
+      if (!this.addItemToBank(sp.state, slice)) {
+        sp.send({ type: 'toast', text: `Bank Vault is full (${MAX_BANK_SIZE}/${MAX_BANK_SIZE})!`, tone: 'warning' });
+        return;
+      }
+      item.quantity -= qty;
+    } else {
+      if (!this.addItemToBank(sp.state, item)) {
+        sp.send({ type: 'toast', text: `Bank Vault is full (${MAX_BANK_SIZE}/${MAX_BANK_SIZE})!`, tone: 'warning' });
+        return;
+      }
+      sp.state.inventory.splice(idx, 1);
+    }
+
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    sp.send({
+      type: 'toast',
+      text: `Deposited ${item.name}${qty > 1 ? ` ×${qty}` : ''} into Bank Vault.`,
+      tone: 'info'
+    });
+  }
+
+  private handleBankWithdraw(sp: ServerPlayer, itemId: string, rawQty: number | undefined, nowMs: number): void {
+    if (!sp.state.bank) sp.state.bank = [];
+    const idx = sp.state.bank.findIndex((i) => i.id === itemId);
+    if (idx === -1) return;
+    const item = sp.state.bank[idx];
+    const tpl = ITEM_TEMPLATES[item.templateId];
+    const qty = tpl?.stackable
+      ? Math.max(1, Math.min(item.quantity, Math.floor(Number(rawQty ?? item.quantity) || item.quantity)))
+      : 1;
+
+    if (qty < item.quantity && tpl?.stackable) {
+      const slice: ItemInstance = { ...structuredClone(item), id: generateId(), quantity: qty };
+      if (!this.addItemToInventory(sp.state, slice)) {
+        this.notifyInventoryFull(sp, item.name, nowMs, true);
+        return;
+      }
+      item.quantity -= qty;
+    } else {
+      if (!this.addItemToInventory(sp.state, item)) {
+        this.notifyInventoryFull(sp, item.name, nowMs, true);
+        return;
+      }
+      sp.state.bank.splice(idx, 1);
+    }
+
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    sp.send({
+      type: 'toast',
+      text: `Withdrew ${item.name}${qty > 1 ? ` ×${qty}` : ''} to Backpack.`,
+      tone: 'info'
+    });
+  }
+
+  private handleBankDepositResources(sp: ServerPlayer, nowMs: number): void {
+    let movedStacks = 0;
+    const remaining: ItemInstance[] = [];
+    for (const item of sp.state.inventory) {
+      if (item.kind === 'material') {
+        if (this.addItemToBank(sp.state, item)) {
+          movedStacks += 1;
+          continue;
+        }
+      }
+      remaining.push(item);
+    }
+    sp.state.inventory = remaining;
+    if (movedStacks === 0) {
+      sp.send({ type: 'toast', text: 'No gathering materials or scrolls to deposit (or Vault is full).', tone: 'info' });
+      return;
+    }
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    sp.send({
+      type: 'toast',
+      text: `Deposited ${movedStacks} resource stack${movedStacks === 1 ? '' : 's'} into Bank Vault!`,
+      tone: 'success'
+    });
+  }
+
   private handleSetSpells(sp: ServerPlayer, spellIds: string[]): void {
     const valid = spellIds
       .filter((id, idx, arr) => arr.indexOf(id) === idx)
@@ -2677,6 +2935,17 @@ export class GameWorld {
     }
 
     const unlockLabels = (rw.unlocks ?? []).map((id) => getQuestUnlockLabel(id));
+    if (!sp.state.questItems) sp.state.questItems = [];
+    const keepsakeId = `seal_${quest.id}`;
+    if (!sp.state.questItems.some((qi) => qi.id === keepsakeId)) {
+      sp.state.questItems.push({
+        id: keepsakeId,
+        name: `${quest.name} Seal`,
+        description: `Proof of completing "${quest.name}". Stored safely in your Quest Pouch.`,
+        icon: quest.category === 'exploration' ? 'starlight_pendant' : 'safe_charm',
+        quantity: 1
+      });
+    }
     const qpTotals = getPlayerQuestPoints(sp.state);
     sp.dirtySave = true;
 
@@ -3037,14 +3306,18 @@ export class GameWorld {
       return;
     }
 
-    const item = createItemInstance(session.fishTemplateId, { id: generateId(), quantity: 1, rng: this.rng });
+    const gatherStats = computePlayerStats(sp.state, nowMs);
+    const fishQty =
+      gatherStats.doubleGatherChance > 0 && this.rng() < gatherStats.doubleGatherChance ? 2 : 1;
+    const item = createItemInstance(session.fishTemplateId, { id: generateId(), quantity: fishQty, rng: this.rng });
     const added = this.addItemToInventory(sp.state, item);
     if (!added) {
       this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item, rarity: item.rarity, label: item.name }, nowMs);
       this.notifyInventoryFull(sp, item.name, nowMs, true);
     }
 
-    const xpGain = perfect ? Math.round(session.xp * 1.25) : session.xp;
+    const baseXpGain = perfect ? Math.round(session.xp * 1.25) : session.xp;
+    const xpGain = Math.round(baseXpGain * gatherStats.gatherXpMultiplier);
     this.grantLifeSkillXp(sp, zone, 'fishing', xpGain, nowMs);
     sp.dirtySave = true;
 
@@ -3054,7 +3327,7 @@ export class GameWorld {
       fromY: fy,
       toX: sp.state.x,
       toY: sp.state.y,
-      text: perfect ? `PERFECT! +${fishTpl.name}` : `+${fishTpl.name}`,
+      text: `${perfect ? 'PERFECT! ' : ''}+${fishQty > 1 ? `${fishQty}× ` : ''}${fishTpl.name}`,
       color: RARITY_TABLE[item.rarity].color,
       timestamp: nowMs
     });
@@ -3067,7 +3340,7 @@ export class GameWorld {
     });
     sp.send({
       type: 'toast',
-      text: `Caught ${fishTpl.name}! (+${xpGain} Fishing XP${perfect ? ' • Perfect!' : ''})`,
+      text: `Caught ${fishQty > 1 ? `${fishQty}× ` : ''}${fishTpl.name}! (+${xpGain} Fishing XP${perfect ? ' • Perfect!' : ''})`,
       tone: 'success'
     });
     this.dispatchQuestEvent(
@@ -3144,9 +3417,12 @@ export class GameWorld {
     // Tree felled!
     node.depletedUntil = nowMs + node.respawnMs;
     const wcLvl = sp.state.skills.woodcutting.level;
-    const bonusLogChance = (sess.axeTier - 1) * 0.22 + Math.min(0.35, (wcLvl - 1) * 0.035);
+    const gatherStats = computePlayerStats(sp.state, nowMs);
+    const bonusLogChance =
+      (sess.axeTier - 1) * 0.22 + Math.min(0.35, (wcLvl - 1) * 0.035) + gatherStats.doubleGatherChance;
     const qty = this.rng() < bonusLogChance ? 2 : 1;
-    const xpGain = sess.sweetSpotHits > 0 ? Math.round(treeDef.xp * 1.2) : treeDef.xp;
+    const baseXpGain = sess.sweetSpotHits > 0 ? Math.round(treeDef.xp * 1.2) : treeDef.xp;
+    const xpGain = Math.round(baseXpGain * gatherStats.gatherXpMultiplier);
 
     // End woodcutting for anyone chopping this felled tree
     for (const other of this.players.values()) {
@@ -3255,7 +3531,8 @@ export class GameWorld {
     });
     this.addItemToInventory(sp.state, dish);
 
-    const totalXp = recipe.xp * maxCraftable;
+    const cookStats = computePlayerStats(sp.state, nowMs);
+    const totalXp = Math.round(recipe.xp * maxCraftable * cookStats.gatherXpMultiplier);
     this.grantLifeSkillXp(sp, zone, 'cooking', totalXp, nowMs);
     sp.dirtySave = true;
 
@@ -4803,7 +5080,10 @@ export class GameWorld {
           armor: sp.state.equipment.armor?.templateId,
           helm: sp.state.equipment.helm?.templateId,
           boots: sp.state.equipment.boots?.templateId,
-          ring: sp.state.equipment.ring?.templateId
+          ring: sp.state.equipment.ring?.templateId,
+          cape: sp.state.equipment.cape?.templateId,
+          gloves: sp.state.equipment.gloves?.templateId,
+          amulet: sp.state.equipment.amulet?.templateId
         },
         isAttacking: sp.state.isAttacking,
         attackAnimUntil: sp.state.attackAnimUntil,

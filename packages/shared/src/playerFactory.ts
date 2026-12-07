@@ -1,6 +1,6 @@
 import { CLASS_DEFS } from './classes.js';
 import { computePlayerStats, createInitialSkill, xpForNextLevel } from './combat.js';
-import { createItemInstance, ITEM_TEMPLATES } from './items.js';
+import { createItemInstance, getDefaultScrollSlots, ITEM_TEMPLATES } from './items.js';
 import { OVERWORLD_BLUEPRINTS } from './maps.js';
 import { getQuickConsumableSlots } from './skilling.js';
 import {
@@ -158,6 +158,27 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   if (!parsed.quests || typeof parsed.quests !== 'object') {
     parsed.quests = {};
   }
+  if (!Array.isArray(parsed.bank)) {
+    parsed.bank = [];
+  }
+  if (!Array.isArray(parsed.questItems)) {
+    parsed.questItems = [];
+  }
+
+  // Backfill MapleStory Scroll Slots & Set IDs on existing equipment items
+  const hydrateEquipmentItem = (item: PlayerState['inventory'][number] | undefined) => {
+    if (!item || item.kind !== 'equipment') return;
+    const tpl = ITEM_TEMPLATES[item.templateId];
+    if (tpl?.setId && !item.setId) item.setId = tpl.setId;
+    if (typeof item.scrollSlotsRemaining !== 'number') {
+      item.scrollSlotsRemaining = tpl ? getDefaultScrollSlots(tpl) : 5;
+    }
+    if (typeof item.scrollSuccesses !== 'number') item.scrollSuccesses = 0;
+    if (!item.scrollStats) item.scrollStats = {};
+  };
+  for (const eq of Object.values(parsed.equipment)) hydrateEquipmentItem(eq);
+  for (const invItem of parsed.inventory) hydrateEquipmentItem(invItem);
+  for (const bankItem of parsed.bank) hydrateEquipmentItem(bankItem);
 
   // Backfill MapleStory AP Core Stats, Diablo Skill Trees & 2nd Job Advancement
   parsed.baseStats = getPlayerCoreStats(parsed);
@@ -263,6 +284,8 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     },
     equipment,
     inventory,
+    bank: [],
+    questItems: [],
     equippedSpells: [...cls.starterSpells],
     actionBars: defaultBars,
     activeActionBar: 0,

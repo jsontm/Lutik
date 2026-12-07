@@ -292,9 +292,12 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     drops: [
       { templateId: 'starlight_stone', chance: 0.42 },
       { templateId: 'safe_charm', chance: 0.08 },
+      { templateId: 'scroll_60_atk', chance: 0.14 },
+      { templateId: 'scroll_60_armor', chance: 0.14 },
       { templateId: 'aegis_kite', chance: 0.13, minRarity: 'uncommon', luckBoost: 0.3 },
       { templateId: 'warden_plate', chance: 0.11, minRarity: 'uncommon', luckBoost: 0.3 },
-      { templateId: 'crown_of_embers', chance: 0.11, minRarity: 'uncommon', luckBoost: 0.3 }
+      { templateId: 'crown_of_embers', chance: 0.11, minRarity: 'uncommon', luckBoost: 0.3 },
+      { templateId: 'crypt_gauntlets', chance: 0.1, minRarity: 'uncommon', luckBoost: 0.3 }
     ],
     zoneTags: ['ruins', 'pq_crypt']
   },
@@ -453,10 +456,14 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     drops: [
       { templateId: 'starlight_stone', chance: 1.0 },
       { templateId: 'safe_charm', chance: 0.65 },
+      { templateId: 'scroll_60_atk', chance: 0.55 },
+      { templateId: 'scroll_30_dark', chance: 0.35 },
       { templateId: 'moonlit_claymore', chance: 0.42, minRarity: 'rare', luckBoost: 0.85 },
       { templateId: 'eclipse_warbow', chance: 0.42, minRarity: 'rare', luckBoost: 0.85 },
       { templateId: 'archlich_scepter', chance: 0.42, minRarity: 'rare', luckBoost: 0.85 },
-      { templateId: 'warden_plate', chance: 0.45, minRarity: 'rare', luckBoost: 0.85 }
+      { templateId: 'warden_plate', chance: 0.45, minRarity: 'rare', luckBoost: 0.85 },
+      { templateId: 'crypt_warden_cloak', chance: 0.42, minRarity: 'rare', luckBoost: 0.85 },
+      { templateId: 'crypt_gauntlets', chance: 0.4, minRarity: 'rare', luckBoost: 0.85 }
     ],
     zoneTags: ['pq_crypt']
   },
@@ -501,10 +508,15 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     drops: [
       { templateId: 'starlight_stone', chance: 1.0 },
       { templateId: 'safe_charm', chance: 0.9 },
+      { templateId: 'scroll_30_dark', chance: 0.55 },
+      { templateId: 'scroll_10_legend', chance: 0.4 },
       { templateId: 'archlich_scepter', chance: 0.5, minRarity: 'epic', luckBoost: 1.2 },
       { templateId: 'moonlit_claymore', chance: 0.5, minRarity: 'epic', luckBoost: 1.2 },
       { templateId: 'eclipse_warbow', chance: 0.5, minRarity: 'epic', luckBoost: 1.2 },
-      { templateId: 'crown_of_embers', chance: 0.55, minRarity: 'rare', luckBoost: 1.1 }
+      { templateId: 'crown_of_embers', chance: 0.55, minRarity: 'rare', luckBoost: 1.1 },
+      { templateId: 'starlight_mantle', chance: 0.48, minRarity: 'epic', luckBoost: 1.1 },
+      { templateId: 'astral_gloves', chance: 0.48, minRarity: 'epic', luckBoost: 1.1 },
+      { templateId: 'starlight_pendant', chance: 0.48, minRarity: 'rare', luckBoost: 1.1 }
     ],
     zoneTags: ['pq_sanctum']
   }

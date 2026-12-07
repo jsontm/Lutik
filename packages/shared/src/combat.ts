@@ -1,5 +1,5 @@
 import { CLASS_DEFS } from './classes.js';
-import { getEffectiveItemStats } from './items.js';
+import { computeActiveSetBonuses, getEffectiveItemStats, type ActiveSetSummary } from './items.js';
 import {
   AP_PER_LEVEL,
   computeTalentModifiers,
@@ -26,6 +26,9 @@ export interface DerivedCombatStats {
   lifeLeechOnCrit: number;
   passiveHpRegen: number;
   moveSpeedBonus: number;
+  gatherXpMultiplier: number; // e.g. 1.20 = +20% gathering/cooking XP
+  doubleGatherChance: number; // e.g. 0.25 = +25% bonus catch/log yield
+  activeSets: ActiveSetSummary[];
   coreStats: CoreStatAllocation;
   primarySkillLevel: number;
   defenseSkillLevel: number;
@@ -51,14 +54,15 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const cls = CLASS_DEFS[player.classId];
   const core = getPlayerCoreStats(player);
   const talents = computeTalentModifiers(player);
+  const setBonus = computeActiveSetBonuses(player.equipment);
 
-  let bonusAttack = 0;
-  let bonusMagic = 0;
-  let bonusDefense = 0;
-  let bonusHp = 0;
-  let bonusMp = 0;
-  let bonusCrit = 0;
-  let bonusSpeed = 0;
+  let bonusAttack = setBonus.stats.attack ?? 0;
+  let bonusMagic = setBonus.stats.magic ?? 0;
+  let bonusDefense = setBonus.stats.defense ?? 0;
+  let bonusHp = setBonus.stats.maxHp ?? 0;
+  let bonusMp = setBonus.stats.maxMp ?? 0;
+  let bonusCrit = setBonus.stats.critChance ?? 0;
+  let bonusSpeed = setBonus.stats.speed ?? 0;
 
   for (const item of Object.values(player.equipment)) {
     if (!item) continue;
@@ -119,8 +123,9 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const speedFactor = Math.max(0.5, 1 - totalSpeedBonus * 0.01);
   const attackCooldownMs = Math.round(cls.attackCooldownMs * speedFactor);
   const attackRange = Number((cls.attackRange + talents.attackRangeBonus).toFixed(2));
-  const critDamageMultiplier = Number((1.65 + talents.critDamageBonus).toFixed(2));
-  const cooldownMultiplier = Number((1 - talents.cooldownReduction).toFixed(2));
+  const critDamageMultiplier = Number((1.65 + talents.critDamageBonus + setBonus.critDamageBonus).toFixed(2));
+  const totalCdr = Math.min(0.45, talents.cooldownReduction + setBonus.cooldownReduction);
+  const cooldownMultiplier = Number((1 - totalCdr).toFixed(2));
 
   return {
     maxHp,
@@ -133,12 +138,15 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     attackCooldownMs,
     attackRange,
     cooldownMultiplier,
-    shieldPowerPct: talents.shieldPowerPct,
+    shieldPowerPct: talents.shieldPowerPct + setBonus.shieldPowerPct,
     healPowerPct: talents.healPowerPct,
     aoeRadiusBonus: talents.aoeRadiusBonus,
     lifeLeechOnCrit: talents.lifeLeechOnCrit,
     passiveHpRegen: apRegen + talents.passiveHpRegen,
-    moveSpeedBonus: talents.moveSpeedBonus,
+    moveSpeedBonus: talents.moveSpeedBonus + setBonus.moveSpeedBonus,
+    gatherXpMultiplier: Number((1 + setBonus.gatherXpBonus).toFixed(2)),
+    doubleGatherChance: setBonus.doubleGatherChance,
+    activeSets: setBonus.sets,
     coreStats: core,
     primarySkillLevel: primarySkill.level,
     defenseSkillLevel: defSkill.level
@@ -146,7 +154,7 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
 }
 
 export function getPlayerMoveSpeedMultiplier(
-  player: Pick<PlayerState, 'buffs'> & Partial<Pick<PlayerState, 'classId' | 'skillRanks' | 'subClass'>>,
+  player: Pick<PlayerState, 'buffs'> & Partial<Pick<PlayerState, 'classId' | 'skillRanks' | 'subClass' | 'equipment'>>,
   nowMs = Date.now()
 ): number {
   let bonus = 0;
@@ -162,6 +170,9 @@ export function getPlayerMoveSpeedMultiplier(
       subClass: player.subClass
     });
     bonus += talents.moveSpeedBonus;
+  }
+  if (player.equipment) {
+    bonus += computeActiveSetBonuses(player.equipment).moveSpeedBonus;
   }
   return 1 + Math.min(0.5, Math.max(0, bonus));
 }

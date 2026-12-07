@@ -2006,5 +2006,124 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'choose_subclass', subClass: 'warden' }, 1300);
     expect(ranger.subClass).toBe('sniper');
   });
+
+  it('supports 60-slot Valenhold Bank Vault (deposit, withdraw, Deposit All Resources) and Quest Item Pouch', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('VaultHero', 'knight', (m) => msgs.push(m));
+
+    // Interact with Vaultkeeper Cedric (npc_banker at x=10, y=11) -> opens Bank Vault
+    hero.x = 10;
+    hero.y = 10;
+    world.handleMessage(hero.id, { type: 'interact_npc', npcId: 'npc_banker' }, 1000);
+    expect(msgs.some((m) => m.type === 'npc_open' && m.npc.role === 'banker')).toBe(true);
+
+    // Add raw fish, oak logs, and a spare cloak
+    const fish = createItemInstance('raw_perch', { id: 'fish_1', quantity: 5 });
+    const logs = createItemInstance('oak_log', { id: 'log_1', quantity: 4 });
+    const cloak = createItemInstance('traveler_cloak', { id: 'cloak_1', rarity: 'uncommon' });
+    hero.inventory.push(fish, logs, cloak);
+
+    // Deposit All Resources moves all materials (starlight_stone, safe_charm, fish, logs) to bank
+    world.handleMessage(hero.id, { type: 'bank_deposit_resources' }, 1100);
+    expect(hero.bank?.some((b) => b.templateId === 'raw_perch' && b.quantity === 5)).toBe(true);
+    expect(hero.bank?.some((b) => b.templateId === 'oak_log' && b.quantity === 4)).toBe(true);
+    expect(hero.inventory.some((i) => i.templateId === 'raw_perch')).toBe(false);
+    // Non-material cloak stays in backpack until explicitly deposited
+    expect(hero.inventory.some((i) => i.id === cloak.id)).toBe(true);
+
+    // Explicit deposit & withdraw of equipment item
+    world.handleMessage(hero.id, { type: 'bank_deposit', itemId: cloak.id }, 1200);
+    expect(hero.bank?.some((b) => b.id === cloak.id)).toBe(true);
+    expect(hero.inventory.some((i) => i.id === cloak.id)).toBe(false);
+
+    world.handleMessage(hero.id, { type: 'bank_withdraw', itemId: cloak.id }, 1300);
+    expect(hero.inventory.some((i) => i.id === cloak.id)).toBe(true);
+    expect(hero.bank?.some((b) => b.id === cloak.id)).toBe(false);
+  });
+
+  it('supports MapleStory Scroll Slotting (100% pass, Dark Chaos boom protection via Warding Charm, and unshielded destruction)', async () => {
+    const store = new MemoryCharacterStore();
+    // Deterministic RNG sequence: 0.1 (pass), 0.9 (fail dark scroll -> protected), 0.9 (fail dark scroll), 0.1 (<0.5 destroy!)
+    const world = new GameWorld(store, createDeterministicRng([0.1, 0.9, 0.9, 0.1]));
+    const msgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('ScrollHero', 'knight', (m) => msgs.push(m));
+
+    const weapon = knight.equipment.weapon!;
+    expect(weapon.scrollSlotsRemaining).toBe(5);
+    const atkBefore = getEffectiveItemStats(weapon).attack ?? 0;
+
+    // 1. Apply 100% Scroll for Weapon Power -> guaranteed pass (+2 ATK, slots 5 -> 4)
+    knight.inventory.push(createItemInstance('scroll_100_atk', { id: 'sc_100', quantity: 1 }));
+    world.handleMessage(knight.id, { type: 'apply_scroll', itemId: weapon.id, scrollTemplateId: 'scroll_100_atk' }, 1000);
+    expect(weapon.scrollSlotsRemaining).toBe(4);
+    expect(weapon.scrollSuccesses).toBe(1);
+    expect(getEffectiveItemStats(weapon).attack).toBe(atkBefore + 2);
+
+    // 2. Apply 30% Dark Chaos Scroll with Warding Charm -> rolls 0.9 (fail), charm prevents destruction!
+    knight.inventory.push(createItemInstance('scroll_30_dark', { id: 'sc_dark', quantity: 2 }));
+    world.handleMessage(
+      knight.id,
+      { type: 'apply_scroll', itemId: weapon.id, scrollTemplateId: 'scroll_30_dark', useSafeCharm: true },
+      1100
+    );
+    expect(knight.equipment.weapon?.id).toBe(weapon.id); // Still intact!
+    expect(weapon.scrollSlotsRemaining).toBe(3);
+    expect(msgs.some((m) => m.type === 'scroll_result' && m.result.protected && !m.result.destroyed)).toBe(true);
+
+    // 3. Apply 30% Dark Chaos Scroll WITHOUT Warding Charm -> rolls 0.9 (fail) then 0.1 (< 0.5 boom) -> shattered!
+    world.handleMessage(
+      knight.id,
+      { type: 'apply_scroll', itemId: weapon.id, scrollTemplateId: 'scroll_30_dark', useSafeCharm: false },
+      1200
+    );
+    expect(knight.equipment.weapon).toBeUndefined();
+    expect(msgs.some((m) => m.type === 'scroll_result' && m.result.destroyed)).toBe(true);
+  });
+
+  it('equips Capes, Gloves, and Amulets and activates 2-pc & 3-pc Equipment Set Bonuses (Crypt Warden & Master Gatherer)', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('SetHero', 'knight', (m) => msgs.push(m));
+    hero.level = 5;
+
+    // Equip 3-piece Master Angler & Woodsman set (Cape, Gloves, Amulet)
+    const cape = createItemInstance('angler_cape', { id: 'mg_cape' });
+    const gloves = createItemInstance('woodsman_grips', { id: 'mg_gloves' });
+    const amulet = createItemInstance('harvesters_charm', { id: 'mg_amulet' });
+    hero.inventory.push(cape, gloves, amulet);
+
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: cape.id }, 1000);
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: gloves.id }, 1050);
+    let derived = computePlayerStats(hero);
+    expect(hero.equipment.cape?.id).toBe(cape.id);
+    expect(hero.equipment.gloves?.id).toBe(gloves.id);
+    expect(derived.gatherXpMultiplier).toBeCloseTo(1.2, 2); // 2-pc +20% XP
+    expect(getPlayerMoveSpeedMultiplier(hero)).toBeCloseTo(1.06, 2); // 2-pc +6% Move Speed
+
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: amulet.id }, 1100);
+    derived = computePlayerStats(hero);
+    expect(hero.equipment.amulet?.id).toBe(amulet.id);
+    expect(derived.gatherXpMultiplier).toBeCloseTo(1.4, 2); // 3-pc +40% total XP
+    expect(derived.doubleGatherChance).toBeCloseTo(0.25, 2); // 3-pc +25% double catch/log
+
+    // Swap into 3-piece Crypt Warden set (Cuirass + Mantle + Gauntlets) -> verifies 2pc & 3pc combat bonuses
+    const plate = createItemInstance('warden_plate', { id: 'cw_plate' });
+    const cwCape = createItemInstance('crypt_warden_cloak', { id: 'cw_cape' });
+    const cwGloves = createItemInstance('crypt_gauntlets', { id: 'cw_gloves' });
+    hero.inventory.push(plate, cwCape, cwGloves);
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: plate.id }, 1200);
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: cwCape.id }, 1250);
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: cwGloves.id }, 1300);
+
+    const cwStats = computePlayerStats(hero);
+    const cwSet = cwStats.activeSets.find((s) => s.id === 'crypt_warden');
+    expect(cwSet?.equippedCount).toBe(3);
+    expect(cwSet?.unlockedTiers.length).toBe(2);
+    expect(cwStats.shieldPowerPct).toBeCloseTo(0.15, 2);
+  });
 });
+
 

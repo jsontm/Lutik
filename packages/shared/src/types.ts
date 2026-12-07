@@ -8,7 +8,18 @@ export type SubClassId = 'paladin' | 'berserker' | 'pyromancer' | 'cryomancer' |
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'mythic';
 
-export type EquipSlot = 'weapon' | 'offhand' | 'armor' | 'helm' | 'boots' | 'ring';
+export type EquipSlot =
+  | 'weapon'
+  | 'offhand'
+  | 'armor'
+  | 'helm'
+  | 'boots'
+  | 'ring'
+  | 'cape'
+  | 'gloves'
+  | 'amulet';
+
+export type SetBonusId = 'crypt_warden' | 'starlight_arcana' | 'master_gatherer';
 
 export type ItemKind = 'equipment' | 'consumable' | 'material' | 'tool';
 
@@ -24,6 +35,21 @@ export interface StatBlock {
   maxMp?: number;
   critChance?: number; // 0..100 integer percentage points
   speed?: number; // percentage attack speed bonus
+}
+
+export interface ScrollSpec {
+  successRate: number; // 0..1 (e.g. 1.0, 0.6, 0.3, 0.1)
+  stats: StatBlock;
+  targetSlots?: EquipSlot[]; // omit = works on any equipment slot
+  destroyOnFailChance?: number; // e.g. 0.5 on 30% Dark Chaos Scrolls unless protected by Warding Charm
+}
+
+export interface QuestPouchItem {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  quantity: number;
 }
 
 export interface FoodBuffSpec {
@@ -46,6 +72,9 @@ export interface ItemTemplate {
   classRestriction?: ClassId;
   minLevel: number;
   reqStats?: Partial<CoreStatAllocation>;
+  setId?: SetBonusId;
+  scrollSlots?: number; // MapleStory upgrade slots (5..7)
+  scrollSpec?: ScrollSpec;
   baseStats: StatBlock;
   icon: string;
   description: string;
@@ -69,8 +98,12 @@ export interface ItemInstance {
   classRestriction?: ClassId;
   minLevel: number;
   reqStats?: Partial<CoreStatAllocation>;
+  setId?: SetBonusId;
   rarity: Rarity;
   upgradeLevel: number; // 0..10
+  scrollSlotsRemaining?: number;
+  scrollSuccesses?: number;
+  scrollStats?: StatBlock;
   baseStats: StatBlock;
   bonusStats: StatBlock;
   quantity: number;
@@ -104,6 +137,9 @@ export interface EquippedAppearance {
   helm?: string;
   boots?: string;
   ring?: string;
+  cape?: string;
+  gloves?: string;
+  amulet?: string;
 }
 
 export type ProjectileStyle =
@@ -235,6 +271,8 @@ export interface PlayerState {
   skills: PlayerSkills;
   equipment: EquipmentMap;
   inventory: ItemInstance[];
+  bank?: ItemInstance[]; // 60-slot Valenhold Bank Vault
+  questItems?: QuestPouchItem[]; // dedicated Quest Item Pouch (never clogs backpack)
   equippedSpells: string[]; // active bar spell IDs (synced with actionBars[activeActionBar])
   actionBars?: string[][]; // configurable 3-slot action bars (default 2; slots hold spell ID, 'item:<templateId>', or '')
   activeActionBar?: number; // 0-based active index into actionBars
@@ -336,7 +374,7 @@ export interface GroundLoot {
 export interface NpcState {
   id: string;
   name: string;
-  role: 'blacksmith' | 'healer' | 'pq_guide' | 'merchant' | 'skilling_vendor';
+  role: 'blacksmith' | 'healer' | 'pq_guide' | 'merchant' | 'skilling_vendor' | 'banker';
   x: number;
   y: number;
   sprite: string;
@@ -519,6 +557,17 @@ export interface UpgradeResult {
   message: string;
 }
 
+export interface ScrollResult {
+  success: boolean;
+  destroyed: boolean;
+  protected: boolean;
+  itemId: string;
+  itemName: string;
+  scrollName: string;
+  slotsRemaining: number;
+  message: string;
+}
+
 export interface ZoneSnapshot {
   zoneId: string;
   zoneName: string;
@@ -625,6 +674,10 @@ export type ClientMessage =
   | { type: 'buy_item'; templateId: string }
   | { type: 'pickup_loot'; lootId?: string }
   | { type: 'upgrade_item'; itemId: string; useSafeCharm: boolean }
+  | { type: 'apply_scroll'; itemId: string; scrollTemplateId: string; useSafeCharm?: boolean }
+  | { type: 'bank_deposit'; itemId: string; quantity?: number }
+  | { type: 'bank_withdraw'; itemId: string; quantity?: number }
+  | { type: 'bank_deposit_resources' }
   | { type: 'set_spells'; spellIds: string[] }
   | { type: 'set_action_bars'; actionBars: string[][]; activeActionBar?: number }
   | { type: 'set_active_action_bar'; index: number }
@@ -685,6 +738,10 @@ export type ServerMessage =
   | {
       type: 'upgrade_result';
       result: UpgradeResult;
+    }
+  | {
+      type: 'scroll_result';
+      result: ScrollResult;
     }
   | {
       type: 'npc_open';

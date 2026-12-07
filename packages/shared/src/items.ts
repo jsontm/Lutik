@@ -1,4 +1,163 @@
-import type { ItemInstance, ItemTemplate, Rarity, StatBlock } from './types.js';
+import type { EquipmentMap, ItemInstance, ItemTemplate, Rarity, SetBonusId, StatBlock } from './types.js';
+
+export const MAX_BANK_SIZE = 60;
+
+export interface SetBonusTier {
+  pieces: number;
+  label: string;
+  stats: StatBlock;
+  shieldPowerPct?: number;
+  cooldownReduction?: number;
+  critDamageBonus?: number;
+  moveSpeedBonus?: number;
+  gatherXpBonus?: number; // e.g. 0.20 = +20% skilling XP
+  doubleGatherChance?: number; // e.g. 0.25 = +25% bonus catch/log chance
+}
+
+export interface SetBonusDef {
+  id: SetBonusId;
+  name: string;
+  color: string;
+  pieceIds: string[];
+  tiers: SetBonusTier[];
+}
+
+export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
+  crypt_warden: {
+    id: 'crypt_warden',
+    name: 'Crypt Warden',
+    color: '#f59e0b',
+    pieceIds: ['warden_plate', 'crown_of_embers', 'crypt_warden_cloak', 'crypt_gauntlets'],
+    tiers: [
+      { pieces: 2, label: '+12 DEF, +65 Max HP', stats: { defense: 12, maxHp: 65 } },
+      {
+        pieces: 3,
+        label: '+14 ATK, +10% Crit, +15% Shield Power',
+        stats: { attack: 14, critChance: 10 },
+        shieldPowerPct: 0.15
+      }
+    ]
+  },
+  starlight_arcana: {
+    id: 'starlight_arcana',
+    name: 'Starlight Arcana',
+    color: '#67e8f9',
+    pieceIds: ['archlich_scepter', 'starlight_mantle', 'astral_gloves', 'starlight_pendant'],
+    tiers: [
+      { pieces: 2, label: '+16 MAG, +80 Max MP', stats: { magic: 16, maxMp: 80 } },
+      {
+        pieces: 3,
+        label: '+10% Crit, -10% Cooldowns, +15% Crit Dmg',
+        stats: { critChance: 10 },
+        cooldownReduction: 0.1,
+        critDamageBonus: 0.15
+      }
+    ]
+  },
+  master_gatherer: {
+    id: 'master_gatherer',
+    name: 'Master Angler & Woodsman',
+    color: '#6ee787',
+    pieceIds: ['angler_cape', 'woodsman_grips', 'harvesters_charm'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+20% Gathering/Cooking XP, +6% Move Speed',
+        stats: {},
+        gatherXpBonus: 0.2,
+        moveSpeedBonus: 0.06
+      },
+      {
+        pieces: 3,
+        label: '+25% Double Catch/Log Chance, +20% Extra Skilling XP',
+        stats: {},
+        gatherXpBonus: 0.2,
+        doubleGatherChance: 0.25
+      }
+    ]
+  }
+};
+
+export interface ActiveSetSummary {
+  id: SetBonusId;
+  name: string;
+  color: string;
+  equippedCount: number;
+  totalPieces: number;
+  unlockedTiers: SetBonusTier[];
+}
+
+export function computeActiveSetBonuses(equipment: EquipmentMap): {
+  stats: StatBlock;
+  shieldPowerPct: number;
+  cooldownReduction: number;
+  critDamageBonus: number;
+  moveSpeedBonus: number;
+  gatherXpBonus: number;
+  doubleGatherChance: number;
+  sets: ActiveSetSummary[];
+} {
+  const counts = new Map<SetBonusId, number>();
+  for (const item of Object.values(equipment)) {
+    if (!item) continue;
+    const sid = item.setId ?? ITEM_TEMPLATES[item.templateId]?.setId;
+    if (sid) counts.set(sid, (counts.get(sid) ?? 0) + 1);
+  }
+
+  const stats: StatBlock = {};
+  let shieldPowerPct = 0;
+  let cooldownReduction = 0;
+  let critDamageBonus = 0;
+  let moveSpeedBonus = 0;
+  let gatherXpBonus = 0;
+  let doubleGatherChance = 0;
+  const sets: ActiveSetSummary[] = [];
+
+  for (const [sid, count] of counts.entries()) {
+    const def = SET_BONUS_DEFS[sid];
+    if (!def) continue;
+    const unlocked = def.tiers.filter((t) => count >= t.pieces);
+    sets.push({
+      id: sid,
+      name: def.name,
+      color: def.color,
+      equippedCount: count,
+      totalPieces: def.pieceIds.length,
+      unlockedTiers: unlocked
+    });
+    for (const tier of unlocked) {
+      for (const [k, v] of Object.entries(tier.stats)) {
+        if (typeof v === 'number') {
+          const key = k as keyof StatBlock;
+          stats[key] = (stats[key] ?? 0) + v;
+        }
+      }
+      shieldPowerPct += tier.shieldPowerPct ?? 0;
+      cooldownReduction += tier.cooldownReduction ?? 0;
+      critDamageBonus += tier.critDamageBonus ?? 0;
+      moveSpeedBonus += tier.moveSpeedBonus ?? 0;
+      gatherXpBonus += tier.gatherXpBonus ?? 0;
+      doubleGatherChance += tier.doubleGatherChance ?? 0;
+    }
+  }
+
+  return {
+    stats,
+    shieldPowerPct,
+    cooldownReduction,
+    critDamageBonus,
+    moveSpeedBonus,
+    gatherXpBonus,
+    doubleGatherChance,
+    sets
+  };
+}
+
+export function getDefaultScrollSlots(tpl: Pick<ItemTemplate, 'kind' | 'minLevel' | 'scrollSlots'>): number {
+  if (tpl.kind !== 'equipment') return 0;
+  if (typeof tpl.scrollSlots === 'number') return tpl.scrollSlots;
+  return tpl.minLevel >= 5 ? 7 : tpl.minLevel >= 4 ? 6 : 5;
+}
 
 export interface RarityMeta {
   id: Rarity;
@@ -155,6 +314,92 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     defaultRarity: 'rare'
   },
 
+  // MapleStory-inspired Equipment Upgrade Scrolls (applied in Forge Scroll Slotting)
+  scroll_100_atk: {
+    id: 'scroll_100_atk',
+    name: '100% Scroll for Weapon Power',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'scroll_100',
+    description: '100% pass rate. Permanently adds +2 ATK & +2 MAG to any weapon (uses 1 slot).',
+    sellValue: 28,
+    stackable: true,
+    defaultRarity: 'common',
+    scrollSpec: {
+      successRate: 1.0,
+      targetSlots: ['weapon'],
+      stats: { attack: 2, magic: 2 }
+    }
+  },
+  scroll_60_atk: {
+    id: 'scroll_60_atk',
+    name: '60% Scroll for Weapon Power',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'scroll_60',
+    description: '60% pass rate. Adds +5 ATK, +5 MAG & +1% Crit to a weapon (uses 1 slot even on fail).',
+    sellValue: 65,
+    stackable: true,
+    defaultRarity: 'uncommon',
+    scrollSpec: {
+      successRate: 0.6,
+      targetSlots: ['weapon'],
+      stats: { attack: 5, magic: 5, critChance: 1 }
+    }
+  },
+  scroll_10_legend: {
+    id: 'scroll_10_legend',
+    name: '10% Masterwork Legend Scroll',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'scroll_10',
+    description: '10% pass rate! Massive +12 ATK, +12 MAG, +4% Crit & +25 HP on any gear piece.',
+    sellValue: 130,
+    stackable: true,
+    defaultRarity: 'epic',
+    scrollSpec: {
+      successRate: 0.1,
+      stats: { attack: 12, magic: 12, critChance: 4, maxHp: 25 }
+    }
+  },
+  scroll_60_armor: {
+    id: 'scroll_60_armor',
+    name: '60% Scroll for Armor Fortitude',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'scroll_armor',
+    description: '60% pass rate. Adds +4 DEF & +22 Max HP to Armor, Helm, Boots, Cape, Gloves, or Offhand.',
+    sellValue: 60,
+    stackable: true,
+    defaultRarity: 'uncommon',
+    scrollSpec: {
+      successRate: 0.6,
+      targetSlots: ['armor', 'helm', 'boots', 'cape', 'gloves', 'offhand'],
+      stats: { defense: 4, maxHp: 22 }
+    }
+  },
+  scroll_30_dark: {
+    id: 'scroll_30_dark',
+    name: '30% Dark Chaos Scroll',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'scroll_dark',
+    description: '30% pass: +9 ATK, +9 MAG, +5 DEF, +3% Crit! Warning: 50% destroy risk on fail unless Warding Charm is checked.',
+    sellValue: 115,
+    stackable: true,
+    defaultRarity: 'rare',
+    scrollSpec: {
+      successRate: 0.3,
+      destroyOnFailChance: 0.5,
+      stats: { attack: 9, magic: 9, defense: 5, critChance: 3 }
+    }
+  },
+
   // Knight Weapons & Shields
   iron_runeblade: {
     id: 'iron_runeblade',
@@ -251,6 +496,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     classRestriction: 'wizard',
     minLevel: 5,
     reqStats: { int: 14 },
+    setId: 'starlight_arcana',
     baseStats: { magic: 32, maxMp: 60, critChance: 6 },
     icon: 'staff',
     description: 'Pulses with ancient power from the Sunken Sanctum.',
@@ -296,7 +542,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     sellValue: 185
   },
 
-  // Armor, Helms, Boots, Rings (Shared or Class-tuned)
+  // Armor, Helms, Boots, Rings, Capes, Gloves, Amulets (Shared or Set-tuned)
   squire_hauberk: {
     id: 'squire_hauberk',
     name: 'Squire Hauberk',
@@ -336,6 +582,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'armor',
     minLevel: 4,
+    setId: 'crypt_warden',
     baseStats: { defense: 16, maxHp: 55, magic: 6, attack: 5 },
     icon: 'armor',
     description: 'Enchanted chestguard claimed from dungeon guardians.',
@@ -358,6 +605,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'helm',
     minLevel: 4,
+    setId: 'crypt_warden',
     baseStats: { defense: 9, magic: 8, attack: 7, maxHp: 28 },
     icon: 'helm',
     description: 'Warm bronze circlet radiating subtle battle focus.',
@@ -384,6 +632,141 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'ring',
     description: 'Heirloom band prized by adventurers across the realm.',
     sellValue: 110
+  },
+
+  // Capes (rendered live behind your hero!)
+  traveler_cloak: {
+    id: 'traveler_cloak',
+    name: 'Valenhold Cloak',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 1,
+    baseStats: { defense: 4, maxHp: 16 },
+    icon: 'cape',
+    description: 'Weathered crimson travel cloak stitched in Valenhold.',
+    sellValue: 45
+  },
+  crypt_warden_cloak: {
+    id: 'crypt_warden_cloak',
+    name: 'Crypt Warden Mantle',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 4,
+    setId: 'crypt_warden',
+    baseStats: { defense: 10, attack: 6, maxHp: 35 },
+    icon: 'cape',
+    description: 'Gilded obsidian war-cloak worn by Crypt Wardens.',
+    sellValue: 145
+  },
+  starlight_mantle: {
+    id: 'starlight_mantle',
+    name: 'Starlight Arcana Cloak',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 5,
+    setId: 'starlight_arcana',
+    baseStats: { magic: 12, maxMp: 45, defense: 6, critChance: 4 },
+    icon: 'cape',
+    description: 'Luminous astral silk shimmering with constellations.',
+    sellValue: 175
+  },
+  angler_cape: {
+    id: 'angler_cape',
+    name: 'Master Gatherer Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 1,
+    setId: 'master_gatherer',
+    baseStats: { defense: 5, maxHp: 18, speed: 4 },
+    icon: 'cape',
+    description: 'Emerald-trimmed skilling cloak prized by anglers and woodsmen.',
+    sellValue: 85
+  },
+
+  // Gloves
+  leather_bracers: {
+    id: 'leather_bracers',
+    name: 'Leather Bracers',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 1,
+    baseStats: { attack: 3, magic: 3, speed: 3 },
+    icon: 'gloves',
+    description: 'Supple wristguards steadying swings and spellcasting.',
+    sellValue: 40
+  },
+  crypt_gauntlets: {
+    id: 'crypt_gauntlets',
+    name: 'Crypt Warden Gauntlets',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 4,
+    setId: 'crypt_warden',
+    baseStats: { attack: 9, defense: 8, critChance: 4 },
+    icon: 'gloves',
+    description: 'Steel-plated gauntlets forged in crypt ember.',
+    sellValue: 140
+  },
+  astral_gloves: {
+    id: 'astral_gloves',
+    name: 'Starlight Weave Gloves',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 5,
+    setId: 'starlight_arcana',
+    baseStats: { magic: 11, critChance: 5, speed: 5, maxMp: 28 },
+    icon: 'gloves',
+    description: 'Rune-embroidered silk gloves accelerating arcane weaves.',
+    sellValue: 165
+  },
+  woodsman_grips: {
+    id: 'woodsman_grips',
+    name: 'Woodsman Grips',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 1,
+    setId: 'master_gatherer',
+    baseStats: { attack: 4, defense: 4, speed: 4 },
+    icon: 'gloves',
+    description: 'Reinforced bark-leather gloves built for long gathering sessions.',
+    sellValue: 80
+  },
+
+  // Amulets
+  bronze_talisman: {
+    id: 'bronze_talisman',
+    name: 'Traveler Talisman',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 1,
+    baseStats: { maxHp: 22, maxMp: 18, defense: 3 },
+    icon: 'amulet',
+    description: 'Warm bronze pendant engraved with a Valenhold ward.',
+    sellValue: 48
+  },
+  starlight_pendant: {
+    id: 'starlight_pendant',
+    name: 'Starlight Arcana Pendant',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 4,
+    setId: 'starlight_arcana',
+    baseStats: { magic: 10, maxMp: 42, critChance: 5 },
+    icon: 'amulet',
+    description: 'Crystalline pendant housing a fragment of fallen starlight.',
+    sellValue: 155
+  },
+  harvesters_charm: {
+    id: 'harvesters_charm',
+    name: "Harvester's Amulet",
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 1,
+    setId: 'master_gatherer',
+    baseStats: { maxHp: 25, maxMp: 20, critChance: 3 },
+    icon: 'amulet',
+    description: 'Jade-leaf amulet bringing bounty to anglers, woodcutters, and chefs.',
+    sellValue: 90
   },
 
   // Gathering Tools (Fishing Poles & Woodcutting Axes)
@@ -711,6 +1094,14 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
   }
 };
 
+export const SCROLL_TEMPLATE_IDS = [
+  'scroll_100_atk',
+  'scroll_60_atk',
+  'scroll_10_legend',
+  'scroll_60_armor',
+  'scroll_30_dark'
+] as const;
+
 export const MERCHANT_STOCK: Array<{ templateId: string; price: number }> = [
   { templateId: 'health_potion', price: 25 },
   { templateId: 'mana_potion', price: 25 },
@@ -718,10 +1109,18 @@ export const MERCHANT_STOCK: Array<{ templateId: string; price: number }> = [
   { templateId: 'iron_hatchet', price: 30 },
   { templateId: 'starlight_stone', price: 75 },
   { templateId: 'safe_charm', price: 260 },
+  { templateId: 'scroll_100_atk', price: 65 },
+  { templateId: 'scroll_60_atk', price: 140 },
+  { templateId: 'scroll_60_armor', price: 130 },
+  { templateId: 'scroll_30_dark', price: 220 },
+  { templateId: 'scroll_10_legend', price: 260 },
   { templateId: 'ap_reset_scroll', price: 120 },
   { templateId: 'sp_reset_scroll', price: 120 },
   { templateId: 'iron_coif', price: 95 },
-  { templateId: 'strider_boots', price: 100 }
+  { templateId: 'strider_boots', price: 100 },
+  { templateId: 'traveler_cloak', price: 110 },
+  { templateId: 'leather_bracers', price: 95 },
+  { templateId: 'bronze_talisman', price: 115 }
 ];
 
 export function rollRarity(rng: () => number = Math.random, minRarity: Rarity = 'common', luckBoost = 0): Rarity {
@@ -801,8 +1200,12 @@ export function createItemInstance(
     classRestriction: tpl.classRestriction,
     minLevel: tpl.minLevel,
     reqStats: tpl.reqStats ? { ...tpl.reqStats } : undefined,
+    setId: tpl.setId,
     rarity,
     upgradeLevel: options.upgradeLevel ?? 0,
+    scrollSlotsRemaining: tpl.kind === 'equipment' ? getDefaultScrollSlots(tpl) : undefined,
+    scrollSuccesses: tpl.kind === 'equipment' ? 0 : undefined,
+    scrollStats: tpl.kind === 'equipment' ? {} : undefined,
     baseStats: scaledBase,
     bonusStats,
     quantity: options.quantity ?? 1,
@@ -813,8 +1216,8 @@ export function createItemInstance(
 }
 
 /**
- * Computes effective stats for an item taking its enhancement level (+0..+10) into account.
- * Each enhancement level grants +12% to base stats and +1 flat bonus to primary stats.
+ * Computes effective stats for an item taking its enhancement level (+0..+10) and MapleStory Scroll bonuses into account.
+ * Each enhancement level grants +14% to base stats and +1 flat bonus to primary stats.
  */
 export function getEffectiveItemStats(item: ItemInstance): StatBlock {
   const result: StatBlock = {};
@@ -830,6 +1233,14 @@ export function getEffectiveItemStats(item: ItemInstance): StatBlock {
     if (typeof v === 'number') {
       const key = k as keyof StatBlock;
       result[key] = (result[key] ?? 0) + v;
+    }
+  }
+  if (item.scrollStats) {
+    for (const [k, v] of Object.entries(item.scrollStats)) {
+      if (typeof v === 'number') {
+        const key = k as keyof StatBlock;
+        result[key] = (result[key] ?? 0) + v;
+      }
     }
   }
   return result;

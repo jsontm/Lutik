@@ -22,6 +22,7 @@ import {
   type PlayerState,
   type QuestCompleteEvent,
   type ResourceNodeState,
+  type ScrollResult,
   type ServerMessage,
   type ServerPublicConfig,
   type UpgradeResult,
@@ -63,7 +64,14 @@ import {
   getPotionQuantity,
   SVG_ICONS
 } from './ui/abilityVisuals';
-import { getModalTitle, renderModalContent, type ModalId, type QuestFilterMode, type TalentsTabMode } from './ui/modals';
+import {
+  getModalTitle,
+  renderModalContent,
+  type BankFilterMode,
+  type ModalId,
+  type QuestFilterMode,
+  type TalentsTabMode
+} from './ui/modals';
 
 const atlas = new SpriteAtlas();
 const network = new GameNetwork();
@@ -309,12 +317,14 @@ let selectedQuestId: string | null = null;
 let questFilter: QuestFilterMode = 'all';
 let questSearch = '';
 let talentsTab: TalentsTabMode = 'stats';
+let bankFilter: BankFilterMode = 'all';
 const dockTalentsBtn = document.getElementById('dock-talents') as HTMLButtonElement | null;
 let activeDialogue: NpcDialoguePayload | null = null;
 let questCompleteEvent: QuestCompleteEvent | null = null;
 const npcSpriteUrlCache = new Map<string, string>();
 let useSafeCharm = false;
 let lastUpgradeResult: UpgradeResult | null = null;
+let lastScrollResult: ScrollResult | null = null;
 let cookingCampfireName = 'Campfire Hearth';
 let nearestSkillNode: ResourceNodeState | null = null;
 let lastQuickSlotSig = '';
@@ -1041,11 +1051,19 @@ network.subscribe((msg: ServerMessage) => {
       if (openModal === 'forge') renderOpenModal(true);
       break;
 
+    case 'scroll_result':
+      lastScrollResult = msg.result;
+      audio.playUpgrade(msg.result.success);
+      hapticNotify(msg.result.success);
+      if (openModal === 'forge') renderOpenModal(true);
+      break;
+
     case 'npc_open':
       if (msg.npc.role === 'blacksmith') openGameModal('forge');
       else if (msg.npc.role === 'pq_guide') openGameModal('party');
       else if (msg.npc.role === 'merchant') openGameModal('merchant');
       else if (msg.npc.role === 'skilling_vendor') openGameModal('skilling_vendor');
+      else if (msg.npc.role === 'banker') openGameModal('bank');
       break;
 
     case 'npc_dialogue':
@@ -1900,12 +1918,15 @@ function refreshOpenModalIfChanged(): void {
     gold: selfPlayer.gold,
     eq: selfPlayer.equipment,
     inv: selfPlayer.inventory,
+    bnk: selfPlayer.bank,
+    qi: selfPlayer.questItems,
     qc: selfPlayer.quickConsumables,
     qu: selfPlayer.quests,
     selQ: selectedQuestId,
     qFilt: questFilter,
     qSrch: questSearch,
     tTab: talentsTab,
+    bFilt: bankFilter,
     bs: selfPlayer.baseStats,
     ap: selfPlayer.unspentAp,
     spPts: selfPlayer.unspentSp,
@@ -1921,7 +1942,8 @@ function refreshOpenModalIfChanged(): void {
     parties: currentParties,
     forgeSel: selectedForgeItemId,
     charm: useSafeCharm,
-    res: lastUpgradeResult
+    res: lastUpgradeResult,
+    sRes: lastScrollResult
   });
   if (sig !== lastModalRenderSig) {
     lastModalRenderSig = sig;
@@ -1951,10 +1973,12 @@ function renderOpenModal(force: boolean): void {
     questFilter,
     questSearch,
     talentsTab,
+    bankFilter,
     activeDialogue,
     questCompleteEvent,
     useSafeCharm,
     lastUpgradeResult,
+    lastScrollResult,
     cookingCampfireName,
     showMinimap: renderer.showMinimap,
     minimapScale: renderer.minimapScale,
@@ -1965,6 +1989,7 @@ function renderOpenModal(force: boolean): void {
     onSelectForgeItem: (itemId) => {
       selectedForgeItemId = itemId;
       lastUpgradeResult = null;
+      lastScrollResult = null;
       if (openModal !== 'forge') {
         openGameModal('forge');
       } else {
@@ -1992,6 +2017,10 @@ function renderOpenModal(force: boolean): void {
     onSetTalentsTab: (tab) => {
       talentsTab = tab;
       modalBody.scrollTop = 0;
+      renderOpenModal(true);
+    },
+    onSetBankFilter: (filter) => {
+      bankFilter = filter;
       renderOpenModal(true);
     },
     onQuestDialogueAction: (npcId, action, questId) => {

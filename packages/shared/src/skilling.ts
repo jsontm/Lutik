@@ -187,7 +187,10 @@ export const SKILLING_VENDOR_STOCK: Array<{ templateId: string; price: number }>
   { templateId: 'starlight_rod', price: 450 },
   { templateId: 'iron_hatchet', price: 30 },
   { templateId: 'steel_woodaxe', price: 180 },
-  { templateId: 'runic_lumberaxe', price: 450 }
+  { templateId: 'runic_lumberaxe', price: 450 },
+  { templateId: 'angler_cape', price: 170 },
+  { templateId: 'woodsman_grips', price: 160 },
+  { templateId: 'harvesters_charm', price: 185 }
 ];
 
 export function getBestToolInInventory(

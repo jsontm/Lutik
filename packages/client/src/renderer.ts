@@ -1209,7 +1209,9 @@ export class WorldRenderer {
               ? '✚ '
               : npc.role === 'skilling_vendor'
                 ? '🎣 '
-                : '◈ ';
+                : npc.role === 'banker'
+                  ? '🏛 '
+                  : '◈ ';
       yItems.push({
         sortY: (npc.y + 0.98) * ts,
         draw: () => {
