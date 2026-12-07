@@ -29,9 +29,11 @@ import {
   getUpgradeTier,
   hasQuestUnlock,
   ITEM_TEMPLATES,
+  LEGENDARY_ASPECTS,
   MAX_ACTION_BARS,
   MAX_BANK_SIZE,
   MAX_INVENTORY_SIZE,
+  MAX_RIFT_TIER,
   MAX_UPGRADE_LEVEL,
   MERCHANT_STOCK,
   MONSTER_TEMPLATES,
@@ -41,6 +43,7 @@ import {
   QUEST_UNLOCK_METADATA,
   RARITY_ORDER,
   RARITY_TABLE,
+  RIFT_TIERS,
   SCROLL_TEMPLATE_IDS,
   SET_BONUS_DEFS,
   SKILLING_VENDOR_STOCK,
@@ -280,7 +283,7 @@ export function getModalTitle(modal: ModalId): string {
     case 'skilling_vendor':
       return 'Angler & Woodsman Outfitter';
     case 'party':
-      return 'Parties & Dungeon PQs';
+      return 'Parties, Rifts & Dungeon PQs';
     case 'codex':
       return 'Rarity & Drop Rate Codex';
     case 'chat':
@@ -358,6 +361,20 @@ function getItemScrollBadge(item: ItemInstance): string {
   return `<span class="scroll-slot-pill">Slots: ${slotsLeft}${passed > 0 ? ` • +${passed} Scrolled` : ''}</span>`;
 }
 
+function renderLegendaryAspectCallout(item: ItemInstance, compact = false): string {
+  if (!item.legendaryAspect) return '';
+  const aspect = LEGENDARY_ASPECTS[item.legendaryAspect];
+  if (!aspect) return '';
+  if (compact) {
+    return `<div class="aspect-callout aspect-callout-sm" title="${esc(aspect.description)}"><strong>★ ${esc(aspect.name)}</strong></div>`;
+  }
+  return `
+    <div class="aspect-callout">
+      <strong>★ ${esc(aspect.name)}</strong>
+      <span>${esc(aspect.description)}</span>
+    </div>`;
+}
+
 function renderEquipSlotCard(player: PlayerState, slot: EquipSlot): string {
   const item = player.equipment[slot];
   if (!item) {
@@ -389,6 +406,7 @@ function renderEquipSlotCard(player: PlayerState, slot: EquipSlot): string {
           <span class="equip-slot-tag">${SLOT_LABELS[slot]}</span>
         </div>
         <div class="item-stats-line">${formatStats(eff)}</div>
+        ${renderLegendaryAspectCallout(item, true)}
         <div class="item-meta-pills">${getItemScrollBadge(item)}${setTag}</div>
         <div class="item-actions">
           <button type="button" class="btn-secondary btn-xs" data-unequip="${slot}">Unequip</button>
@@ -501,6 +519,7 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
                     <span class="item-rarity-pill" style="color: ${r.color}">${tagLabel}</span>
                   </div>
                   <div class="item-stats-line">${statLine}</div>
+                  ${renderLegendaryAspectCallout(item)}
                   ${reqLine}
                   ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
                   <div class="item-actions">
@@ -680,6 +699,7 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
             </div>
             <div class="item-stats-line"><strong>Current:</strong> ${formatStats(currentStats)}</div>
             ${tier ? `<div class="item-stats-line" style="color:#8ae69a;"><strong>Next (+${tier.targetLevel}):</strong> ${formatStats(nextPreview)}</div>` : ''}
+            ${renderLegendaryAspectCallout(selected)}
             <div class="item-meta-pills" style="margin-top:3px;">
               <span class="scroll-slot-pill">Scroll Slots Left: ${slotsLeft}${scrollPassedCount > 0 ? ` • Passed ×${scrollPassedCount}` : ''}</span>
             </div>
@@ -1065,6 +1085,35 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
         }
       </div>`;
 
+  const highestRift = player.highestRiftTier ?? 0;
+  const maxUnlockedTier = Math.min(MAX_RIFT_TIER, highestRift + 1);
+  const riftCards = RIFT_TIERS.map((cfg) => {
+    const locked = cfg.tier > maxUnlockedTier;
+    const cleared = cfg.tier <= highestRift;
+    const minRarityMeta = RARITY_TABLE[cfg.minRewardRarity];
+    return `
+      <div class="pq-card rift-tier-card${locked ? ' is-locked' : cleared ? ' is-cleared' : ''}">
+        <div class="pq-card-head">
+          <strong>${esc(cfg.name)}</strong>
+          <span class="item-rarity-pill" style="color:${cleared ? '#6ee787' : locked ? '#94a3b8' : '#f59e0b'}">
+            ${cleared ? 'Cleared ✓' : locked ? `Clear Tier ${cfg.tier - 1}` : `Rec. Lv.${cfg.recommendedLevel}`}
+          </span>
+        </div>
+        <div class="item-stats-line">
+          Multi-chamber dungeon • Fog-of-War Minimap • ${cfg.eliteAffixCount}-Affix Elites • Shrines • Gilded Goblin
+        </div>
+        <div class="item-stats-line" style="color:var(--gold-bright);">
+          Clear Bounty: +${cfg.rewardXp} XP • +${cfg.rewardGold}g • +${cfg.rewardStones} Stones • Scroll • Guaranteed
+          <span style="color:${minRarityMeta.color}; font-weight:700;">${minRarityMeta.label}+</span> Gear${cfg.minRewardRarity !== 'rare' ? ' (★ Aspect)' : ''}
+        </div>
+        <div class="item-actions">
+          <button type="button" class="btn-primary" style="height:36px; padding:0 14px; font-size:0.78rem;" data-enter-rift="${cfg.tier}" ${locked ? 'disabled' : ''}>
+            ${locked ? `Locked (Clear Tier ${cfg.tier - 1})` : myParty ? `Open Rift Tier ${cfg.tier} with Party` : `Enter Rift Tier ${cfg.tier}`}
+          </button>
+        </div>
+      </div>`;
+  }).join('');
+
   const pqCards = PQ_LIST.map((pq) => {
     const locked = player.level < pq.minLevel;
     return `
@@ -1091,6 +1140,13 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
       ${partySection}
     </div>
     <div>
+      <div class="quick-slots-head" style="margin-bottom:6px;">
+        <h3 class="section-heading" style="margin:0;">Procedural Diablo Rifts (Tiers 1–${MAX_RIFT_TIER})</h3>
+        <span class="item-rarity-pill" style="color:#f59e0b;">Highest Cleared: Tier ${highestRift} / ${MAX_RIFT_TIER}</span>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:9px;">${riftCards}</div>
+    </div>
+    <div>
       <h3 class="section-heading">Instanced Party Quests (MapleStory-Style)</h3>
       <div style="display:flex; flex-direction:column; gap:9px;">${pqCards}</div>
     </div>
@@ -1100,6 +1156,13 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
   container.querySelector('#btn-party-leave')?.addEventListener('click', () => ctx.send({ type: 'party_leave' }));
   container.querySelectorAll<HTMLButtonElement>('[data-join-party]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'party_join', partyId: btn.dataset.joinParty! }));
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-enter-rift]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tier = Number(btn.dataset.enterRift || 1);
+      ctx.send({ type: 'rift_enter', tier });
+      ctx.onClose();
+    });
   });
   container.querySelectorAll<HTMLButtonElement>('[data-enter-pq]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2288,6 +2351,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
                 <div class="bank-item-info">
                   <strong style="color:${r.color}">${esc(item.name)}${upg}${qty}</strong>
                   <span>${item.kind === 'equipment' ? formatStats(getEffectiveItemStats(item)) : esc(item.description)}</span>
+                  ${renderLegendaryAspectCallout(item, true)}
                 </div>
                 <button type="button" class="btn-secondary btn-xs" data-bank-withdraw="${item.id}">Withdraw</button>
               </div>`;
@@ -2308,6 +2372,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
                 <div class="bank-item-info">
                   <strong style="color:${r.color}">${esc(item.name)}${upg}${qty}</strong>
                   <span>${item.kind === 'equipment' ? formatStats(getEffectiveItemStats(item)) : esc(item.description)}</span>
+                  ${renderLegendaryAspectCallout(item, true)}
                 </div>
                 <button type="button" class="btn-primary btn-xs" data-bank-deposit="${item.id}">Deposit</button>
               </div>`;

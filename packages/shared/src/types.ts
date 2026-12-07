@@ -21,6 +21,42 @@ export type EquipSlot =
 
 export type SetBonusId = 'crypt_warden' | 'starlight_arcana' | 'master_gatherer';
 
+export type LegendaryAspectId =
+  | 'aspect_counter_wave'
+  | 'aspect_frost_wake'
+  | 'aspect_venom_crits'
+  | 'aspect_vampiric_edge'
+  | 'aspect_arcane_echo'
+  | 'aspect_swift_slayer';
+
+export type EliteAffixId = 'molten' | 'vampiric' | 'haste' | 'shielded' | 'mortar';
+
+export type ShrineKind = 'shrine_frenzy' | 'shrine_fortune' | 'shrine_aegis';
+
+export interface ShrineState {
+  id: string;
+  kind: ShrineKind;
+  name: string;
+  x: number;
+  y: number;
+  used: boolean;
+}
+
+export interface RiftInstanceInfo {
+  instanceId: string;
+  tier: number; // 1..5
+  seed: number;
+  name: string;
+  kills: number;
+  killsRequired: number;
+  bossSpawned: boolean;
+  bossDefeated: boolean;
+  roomsCount: number;
+  timeLeftMs: number;
+  completed: boolean;
+  failed: boolean;
+}
+
 export type ItemKind = 'equipment' | 'consumable' | 'material' | 'tool';
 
 export type ToolKind = 'fishing_pole' | 'axe';
@@ -99,6 +135,7 @@ export interface ItemInstance {
   minLevel: number;
   reqStats?: Partial<CoreStatAllocation>;
   setId?: SetBonusId;
+  legendaryAspect?: LegendaryAspectId;
   rarity: Rarity;
   upgradeLevel: number; // 0..10
   scrollSlotsRemaining?: number;
@@ -221,6 +258,7 @@ export interface ActiveBuff {
   magicBonus?: number;
   moveSpeedBonus?: number;
   hpRegenPerTick?: number;
+  fortuneBonus?: number; // extra drop luck & gold bonus (e.g. Fortune Shrine)
   icon?: string;
 }
 
@@ -262,6 +300,7 @@ export interface PlayerState {
   unspentSp?: number;
   skillRanks?: Record<string, number>;
   subClass?: SubClassId | null;
+  highestRiftTier?: number; // deepest procedural Diablo Rift cleared (0..5)
   hp: number;
   maxHp: number;
   mp: number;
@@ -343,6 +382,10 @@ export interface MonsterState {
   maxHp: number;
   level: number;
   isBoss: boolean;
+  isElite?: boolean;
+  affixes?: EliteAffixId[];
+  eliteShieldHp?: number;
+  isTreasureGoblin?: boolean;
   isTrainingDummy: boolean;
   sprite: string;
   targetPlayerId: string | null;
@@ -495,12 +538,15 @@ export interface ZoneMapData {
   height: number;
   isSafeZone: boolean;
   isInstance?: boolean;
+  isProceduralRift?: boolean;
+  riftTier?: number;
   spawnX: number;
   spawnY: number;
   tiles: TileType[][];
   portals: PortalState[];
   npcs: NpcState[];
   obelisks?: ObeliskState[];
+  shrines?: ShrineState[];
   resourceNodes?: ResourceNodeState[];
 }
 
@@ -581,8 +627,10 @@ export interface ZoneSnapshot {
   npcs: NpcState[];
   portals: PortalState[];
   obelisks: ObeliskState[];
+  shrines?: ShrineState[];
   resourceNodes: ResourceNodeState[];
   pq: PqInstanceInfo | null;
+  rift?: RiftInstanceInfo | null;
 }
 
 export type AuthProvider = 'email' | 'google';
@@ -694,6 +742,7 @@ export type ClientMessage =
       questId?: string;
     }
   | { type: 'interact_obelisk'; obeliskId: string }
+  | { type: 'interact_shrine'; shrineId: string }
   | { type: 'interact_node'; nodeId: string }
   | { type: 'fishing_resolve'; sessionId: string; success: boolean; perfect?: boolean }
   | { type: 'fishing_cancel' }
@@ -706,6 +755,8 @@ export type ClientMessage =
   | { type: 'party_leave' }
   | { type: 'pq_enter'; pqId: string }
   | { type: 'pq_leave' }
+  | { type: 'rift_enter'; tier: number }
+  | { type: 'rift_leave' }
   | { type: 'chat'; channel: 'global' | 'party'; text: string }
   | { type: 'ping'; clientTime: number };
 

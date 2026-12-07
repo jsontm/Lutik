@@ -203,6 +203,10 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   } else {
     parsed.subClass = null;
   }
+  parsed.highestRiftTier =
+    typeof parsed.highestRiftTier === 'number' && Number.isFinite(parsed.highestRiftTier)
+      ? Math.max(0, Math.min(5, Math.floor(parsed.highestRiftTier)))
+      : 0;
 
   // Ensure existing starter characters receive their class's new Level-1 defensive/mobility ability
   const signatureSpell =
@@ -267,6 +271,7 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     unspentSp: STARTING_SP,
     skillRanks: {},
     subClass: null,
+    highestRiftTier: 0,
     hp: cls.baseHp,
     maxHp: cls.baseHp,
     mp: cls.baseMp,

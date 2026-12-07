@@ -8,6 +8,7 @@ export * from './quests.js';
 export * from './monsters.js';
 export * from './combat.js';
 export * from './pq.js';
+export * from './dungeonGen.js';
 export * from './maps.js';
 export * from './pathfinding.js';
 export * from './playerFactory.js';

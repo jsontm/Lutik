@@ -1,5 +1,6 @@
 import {
   CLASS_DEFS,
+  ELITE_AFFIX_META,
   findFacingTargetMonster,
   getNpcQuestMarker,
   getPlayerMoveSpeedMultiplier,
@@ -19,6 +20,7 @@ import {
   type PortalState,
   type ProjectileState,
   type ResourceNodeState,
+  type ShrineState,
   type TileType,
   type ZoneMapData,
   type ZoneSnapshot
@@ -72,6 +74,7 @@ export type TapPickResult =
   | { kind: 'monster'; monster: MonsterState }
   | { kind: 'npc'; npc: NpcState }
   | { kind: 'obelisk'; obelisk: ObeliskState }
+  | { kind: 'shrine'; shrine: ShrineState }
   | { kind: 'node'; node: ResourceNodeState }
   | { kind: 'portal'; portal: PortalState }
   | { kind: 'loot'; loot: GroundLoot }
@@ -86,6 +89,8 @@ export class WorldRenderer {
   private readonly trails: TrailParticle[] = [];
   private readonly effects: ActiveVisualEffect[] = [];
   private readonly chatBubbles = new Map<string, ActiveChatBubble>();
+  private exploredRiftTiles = new Set<string>();
+  private exploredRiftZoneId = '';
   private camX = 0;
   private camY = 0;
   private camInitialized = false;
@@ -527,6 +532,15 @@ export class WorldRenderer {
       const cy = (ob.y + 0.5) * ts;
       if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * 0.74) {
         return { kind: 'obelisk', obelisk: ob };
+      }
+    }
+
+    for (const shrine of this.snapshot.shrines ?? []) {
+      if (shrine.used) continue;
+      const cx = (shrine.x + 0.5) * ts;
+      const cy = (shrine.y + 0.5) * ts;
+      if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * 0.8) {
+        return { kind: 'shrine', shrine };
       }
     }
 
@@ -1059,6 +1073,89 @@ export class WorldRenderer {
       });
     }
 
+    // Procedural Rift Dungeon Shrines (Frenzy, Fortune, Aegis)
+    for (const shrine of this.snapshot.shrines ?? []) {
+      const cx = (shrine.x + 0.5) * ts;
+      const cy = (shrine.y + 0.5) * ts;
+      const mainColor =
+        shrine.kind === 'shrine_frenzy'
+          ? '#f97316'
+          : shrine.kind === 'shrine_fortune'
+            ? '#facc15'
+            : '#38bdf8';
+      const shortName =
+        shrine.kind === 'shrine_frenzy'
+          ? 'Frenzy Shrine'
+          : shrine.kind === 'shrine_fortune'
+            ? 'Fortune Shrine'
+            : 'Aegis Shrine';
+      yItems.push({
+        sortY: (shrine.y + 0.94) * ts,
+        draw: () => {
+          ctx.save();
+          this.drawShadow(ctx, cx, (shrine.y + 0.92) * ts, ts * 0.34);
+
+          if (!shrine.used) {
+            const pulse = 0.45 + 0.35 * Math.sin(now / 260 + shrine.x);
+            // Ground radiant rune ring
+            ctx.strokeStyle = mainColor;
+            ctx.globalAlpha = pulse;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.ellipse(cx, (shrine.y + 0.86) * ts, ts * 0.44, ts * 0.22, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Vertical aura pillar glow
+            const grad = ctx.createLinearGradient(cx, cy - ts * 0.8, cx, cy + ts * 0.4);
+            grad.addColorStop(0, 'rgba(255,255,255,0)');
+            grad.addColorStop(0.5, `${mainColor}44`);
+            grad.addColorStop(1, `${mainColor}11`);
+            ctx.globalAlpha = 0.85;
+            ctx.fillStyle = grad;
+            ctx.fillRect(cx - ts * 0.22, cy - ts * 0.72, ts * 0.44, ts * 1.15);
+            ctx.globalAlpha = 1;
+          }
+
+          // Stone pedestal base & pillar
+          ctx.fillStyle = shrine.used ? '#3b3740' : '#575060';
+          ctx.fillRect(cx - ts * 0.24, cy + ts * 0.14, ts * 0.48, ts * 0.24);
+          ctx.fillStyle = shrine.used ? '#4c4752' : '#736a7e';
+          ctx.fillRect(cx - ts * 0.14, cy - ts * 0.22, ts * 0.28, ts * 0.4);
+          ctx.strokeStyle = '#18141c';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(cx - ts * 0.24, cy + ts * 0.14, ts * 0.48, ts * 0.24);
+          ctx.strokeRect(cx - ts * 0.14, cy - ts * 0.22, ts * 0.28, ts * 0.4);
+
+          // Floating crystalline shrine core
+          const bob = shrine.used ? 0 : Math.sin(now / 240 + shrine.y) * 3.5;
+          ctx.fillStyle = shrine.used ? '#475569' : mainColor;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - ts * 0.56 + bob);
+          ctx.lineTo(cx + ts * 0.14, cy - ts * 0.36 + bob);
+          ctx.lineTo(cx, cy - ts * 0.18 + bob);
+          ctx.lineTo(cx - ts * 0.14, cy - ts * 0.36 + bob);
+          ctx.closePath();
+          ctx.fill();
+          if (!shrine.used) {
+            ctx.fillStyle = 'rgba(255,255,255,0.75)';
+            ctx.beginPath();
+            ctx.arc(cx - ts * 0.03, cy - ts * 0.4 + bob, ts * 0.04, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      });
+      labelDraws.push(() => {
+        this.drawWorldLabel(
+          ctx,
+          shrine.used ? `${shortName} (Used)` : `✦ ${shortName} (Tap)`,
+          cx,
+          shrine.y * ts - ts * 0.24,
+          shrine.used ? '#94a3b8' : mainColor
+        );
+      });
+    }
+
     // Skilling Resource Nodes (Fishing Spots, Campfire Hearths, and Harvestable Timber Trees)
     const serverNowForNodes = this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
     const campfireFrame = Math.floor(now / 170) % 3;
@@ -1284,7 +1381,7 @@ export class WorldRenderer {
       const vp = this.getInterpolated(mon.id, mon.x, mon.y, isCharging ? dtSec * 2.4 : dtSec);
       const px = vp.x * ts;
       const py = vp.y * ts;
-      const scale = mon.isBoss ? 1.45 : 1;
+      const scale = mon.isBoss ? 1.45 : mon.isElite ? 1.15 : 1;
       const drawW = ts * scale;
       const drawH = ts * scale;
       const drawX = px + (ts - drawW) / 2;
@@ -1419,6 +1516,22 @@ export class WorldRenderer {
       yItems.push({
         sortY: (vp.y + 0.98) * ts,
         draw: () => {
+          // Diablo Elite Champion / Treasure Goblin ground aura rings
+          if (mon.isElite || mon.isTreasureGoblin) {
+            const auraPulse = 0.52 + 0.3 * Math.sin(now / 210 + mon.x * 2);
+            const auraColor = mon.isTreasureGoblin ? '#facc15' : mon.isBoss ? '#f59e0b' : '#fbbf24';
+            const rx = mon.isBoss ? ts * 0.68 : ts * 0.48;
+            ctx.save();
+            ctx.globalAlpha = auraPulse;
+            ctx.strokeStyle = auraColor;
+            ctx.lineWidth = mon.isBoss ? 2.8 : 2.2;
+            ctx.beginPath();
+            ctx.ellipse(px + ts / 2, py + ts - 3, rx, rx * 0.48, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = `${auraColor}24`;
+            ctx.fill();
+            ctx.restore();
+          }
           if (isTargeted) {
             const r = (mon.isBoss ? ts * 0.58 : ts * 0.42) + Math.sin(now / 150) * 2;
             ctx.strokeStyle = '#ff6b6b';
@@ -1464,6 +1577,19 @@ export class WorldRenderer {
           ctx.scale(faceLeft ? -scaleX : scaleX, scaleY);
           ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
           ctx.restore();
+
+          // Shielded Elite arcane barrier bubble
+          if ((mon.eliteShieldHp ?? 0) > 0) {
+            ctx.save();
+            ctx.strokeStyle = '#c084fc';
+            ctx.fillStyle = 'rgba(192, 132, 252, 0.14)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(px + ts / 2 + offsetX, drawY + drawH * 0.52 + offsetY, drawW * 0.52, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
 
           // Themed muzzle cast burst for ranged shooters (Spider silk pop, Slime acid splash, Imp ember flare, etc.)
           if (muzzleAlpha > 0.05) {
@@ -1517,20 +1643,42 @@ export class WorldRenderer {
       });
 
       labelDraws.push(() => {
-        const barW = mon.isBoss ? Math.round(ts * 1.3) : Math.round(ts * 0.84);
+        const barW = mon.isBoss ? Math.round(ts * 1.3) : mon.isElite ? Math.round(ts * 1.05) : Math.round(ts * 0.84);
         const barX = px + (ts - barW) / 2;
         const barY = drawY - 7;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
         ctx.fillRect(barX - 1, barY - 1, barW + 2, 7);
-        ctx.fillStyle = mon.isBoss ? '#f59e0b' : '#d6453e';
+        ctx.fillStyle = mon.isBoss ? '#f59e0b' : mon.isElite ? '#fbbf24' : mon.isTreasureGoblin ? '#facc15' : '#d6453e';
         ctx.fillRect(barX, barY, Math.max(0, barW * (mon.hp / Math.max(1, mon.maxHp))), 5);
-        this.drawWorldLabel(
-          ctx,
-          mon.isBoss ? `♛ ${mon.name}` : `${mon.name} Lv.${mon.level}`,
-          px + ts / 2,
-          barY - 5,
-          mon.isBoss ? '#ffd54f' : '#f0e6d8'
-        );
+
+        if ((mon.eliteShieldHp ?? 0) > 0) {
+          const shieldMax = Math.max(1, Math.round(mon.maxHp * 0.35));
+          const shieldPct = Math.min(1, (mon.eliteShieldHp ?? 0) / shieldMax);
+          ctx.fillStyle = '#c084fc';
+          ctx.fillRect(barX, barY - 3, Math.max(2, barW * shieldPct), 2.5);
+        }
+
+        const labelText = mon.isBoss
+          ? `♛ ${mon.name}`
+          : mon.isTreasureGoblin
+            ? `💰 ${mon.name}`
+            : mon.isElite
+              ? `★ ${mon.name} Lv.${mon.level}`
+              : `${mon.name} Lv.${mon.level}`;
+        const labelColor = mon.isBoss
+          ? '#ffd54f'
+          : mon.isTreasureGoblin
+            ? '#fde047'
+            : mon.isElite
+              ? '#fbbf24'
+              : '#f0e6d8';
+        this.drawWorldLabel(ctx, labelText, px + ts / 2, barY - 5, labelColor);
+
+        if (mon.affixes && mon.affixes.length > 0) {
+          const tags = mon.affixes.map((id) => ELITE_AFFIX_META[id]?.label ?? id.toUpperCase()).join(' • ');
+          const tagColor = ELITE_AFFIX_META[mon.affixes[0]]?.color ?? '#fb923c';
+          this.drawWorldLabel(ctx, `[${tags}]`, px + ts / 2, barY - 19, tagColor);
+        }
 
         // Pulsing red-gold "!" telegraph badge above charging/winding-up monsters!
         if (isChargeWindup) {
@@ -2957,6 +3105,29 @@ export class WorldRenderer {
 
   private renderMinimap(ctx: CanvasRenderingContext2D, viewW: number, viewH: number): void {
     if (!this.map || !this.snapshot || !this.self) return;
+    const isProceduralRift = Boolean(this.map.isProceduralRift);
+    const hasTopBanner = Boolean(this.snapshot.pq || this.snapshot.rift);
+
+    if (isProceduralRift) {
+      if (this.exploredRiftZoneId !== this.map.id) {
+        this.exploredRiftZoneId = this.map.id;
+        this.exploredRiftTiles.clear();
+      }
+      const px = Math.round(this.self.x);
+      const py = Math.round(this.self.y);
+      const revealR = 6;
+      for (let dy = -revealR; dy <= revealR; dy++) {
+        for (let dx = -revealR; dx <= revealR; dx++) {
+          if (dx * dx + dy * dy > revealR * revealR + 4) continue;
+          const tx = px + dx;
+          const ty = py + dy;
+          if (tx >= 0 && ty >= 0 && tx < this.map.width && ty < this.map.height) {
+            this.exploredRiftTiles.add(`${tx},${ty}`);
+          }
+        }
+      }
+    }
+
     const isCompactLandscape = viewH <= 500;
     const isTablet = viewW >= 768 && !isCompactLandscape;
     const baseScale = isCompactLandscape ? 2.6 : isTablet ? 4.5 : 3.5;
@@ -2974,7 +3145,7 @@ export class WorldRenderer {
       const topBarWidth = 680;
       const hasSideGutter = (viewW - topBarWidth) / 2 >= w + pad + 6;
       x0 = Math.max(pad, viewW - w - pad);
-      y0 = hasSideGutter ? 14 : this.snapshot.pq ? 210 : 124;
+      y0 = hasSideGutter ? 14 : hasTopBanner ? 210 : 124;
     } else {
       const hudBottomEl = document.getElementById('hud-bottom');
       const hudTopEl = document.getElementById('hud-top');
@@ -2985,36 +3156,60 @@ export class WorldRenderer {
       if (isCompactLandscape) {
         y0 = Math.max(8, safeTop + 6);
       } else {
-        y0 = safeTop + (this.snapshot.pq ? 128 : 48);
+        y0 = safeTop + (hasTopBanner ? 128 : 48);
       }
     }
 
     ctx.save();
-    ctx.fillStyle = 'rgba(15, 12, 10, 0.8)';
-    ctx.strokeStyle = 'rgba(184, 140, 62, 0.55)';
+    ctx.fillStyle = 'rgba(15, 12, 10, 0.86)';
+    ctx.strokeStyle = isProceduralRift ? 'rgba(245, 158, 11, 0.72)' : 'rgba(184, 140, 62, 0.55)';
     ctx.lineWidth = 1;
     ctx.fillRect(x0 - 3, y0 - 3, w + 6, h + 6);
     ctx.strokeRect(x0 - 3, y0 - 3, w + 6, h + 6);
 
     for (let y = 0; y < this.map.height; y++) {
       for (let x = 0; x < this.map.width; x++) {
+        if (isProceduralRift && !this.exploredRiftTiles.has(`${x},${y}`)) {
+          ctx.fillStyle = '#0a090d';
+          ctx.fillRect(x0 + x * scale, y0 + y * scale, scale + 0.25, scale + 0.25);
+          continue;
+        }
         const t = this.map.tiles[y][x];
         ctx.fillStyle =
           t === 'wall' || t === 'tree'
-            ? '#241e1a'
+            ? isProceduralRift
+              ? '#1e1924'
+              : '#241e1a'
             : t === 'water'
               ? '#24527a'
-              : t === 'path' || t === 'stone' || t === 'bridge'
-                ? '#6c5c48'
-                : '#355436';
+              : t === 'lava_crack'
+                ? '#c2410c'
+                : t === 'floor_crypt'
+                  ? '#5c4e48'
+                  : t === 'floor_sanctum'
+                    ? '#4d415c'
+                    : t === 'path' || t === 'stone' || t === 'bridge'
+                      ? '#6c5c48'
+                      : '#355436';
         ctx.fillRect(x0 + x * scale, y0 + y * scale, scale + 0.25, scale + 0.25);
       }
     }
 
+    const isExplored = (tx: number, ty: number) =>
+      !isProceduralRift || this.exploredRiftTiles.has(`${Math.round(tx)},${Math.round(ty)}`);
+
     const portalDot = Math.max(2.5, scale + 1);
     ctx.fillStyle = '#6fe6ff';
     for (const p of this.snapshot.portals) {
+      if (!isExplored(p.x, p.y)) continue;
       ctx.fillRect(x0 + p.x * scale, y0 + p.y * scale, portalDot, portalDot);
+    }
+
+    const shrineDot = Math.max(2.6, scale + 0.8);
+    for (const s of this.snapshot.shrines ?? []) {
+      if (s.used || !isExplored(s.x, s.y)) continue;
+      ctx.fillStyle = s.kind === 'shrine_frenzy' ? '#f97316' : s.kind === 'shrine_fortune' ? '#facc15' : '#38bdf8';
+      ctx.fillRect(x0 + s.x * scale, y0 + s.y * scale, shrineDot, shrineDot);
     }
 
     const nodeDot = Math.max(2.2, scale);
@@ -3025,8 +3220,16 @@ export class WorldRenderer {
 
     const mobDot = Math.max(2.2, scale);
     for (const m of this.snapshot.monsters) {
-      ctx.fillStyle = m.isBoss ? '#ffd54f' : '#e05a4f';
-      ctx.fillRect(x0 + m.x * scale, y0 + m.y * scale, mobDot, mobDot);
+      if (!isExplored(m.x, m.y)) continue;
+      ctx.fillStyle = m.isBoss
+        ? '#ffd54f'
+        : m.isTreasureGoblin
+          ? '#fde047'
+          : m.isElite
+            ? '#c084fc'
+            : '#e05a4f';
+      const sz = m.isBoss || m.isElite ? mobDot + 0.8 : mobDot;
+      ctx.fillRect(x0 + m.x * scale, y0 + m.y * scale, sz, sz);
     }
 
     const playerDot = Math.max(2.8, scale + 1);

@@ -5,7 +5,9 @@ import {
   computePlayerStats,
   createItemInstance,
   findFacingTargetMonster,
+  findPath,
   GameWorld,
+  generateProceduralRift,
   getEffectiveItemStats,
   getNpcQuestMarker,
   getPlayerCoreStats,
@@ -20,6 +22,7 @@ import {
   isAimableMovementSpell,
   isAimableSpell,
   ITEM_TEMPLATES,
+  LEGENDARY_ASPECTS,
   MAX_INVENTORY_SIZE,
   MemoryCharacterStore,
   MONSTER_TEMPLATES,
@@ -2124,6 +2127,221 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(cwSet?.unlockedTiers.length).toBe(2);
     expect(cwStats.shieldPowerPct).toBeCloseTo(0.15, 2);
   });
+
+  it('generates connected Procedural Rifts (Tiers 1–5) with walkable path to Boss Chamber, Shrines, Elites, and Treasure Goblin', () => {
+    for (let tier = 1; tier <= 5; tier++) {
+      const gen = generateProceduralRift(`test_rift_t${tier}`, tier, 4242 + tier * 17);
+      expect(gen.map.isProceduralRift).toBe(true);
+      expect(gen.map.riftTier).toBe(tier);
+      expect(gen.rooms.length).toBeGreaterThanOrEqual(6);
+      expect(gen.rooms.length).toBeLessThanOrEqual(8);
+      expect(gen.shrines.length).toBeGreaterThanOrEqual(2);
+      expect(gen.spawns.some((s) => s.isElite && (s.affixes?.length ?? 0) === gen.tierConfig.eliteAffixCount)).toBe(true);
+      expect(gen.spawns.some((s) => s.isTreasureGoblin && s.templateId === 'treasure_goblin')).toBe(true);
+      expect(gen.spawns.some((s) => s.isBoss)).toBe(true);
+
+      // Verify full walkable path from entrance spawn to Boss Room center!
+      const bossRoom = gen.rooms[gen.rooms.length - 1];
+      const path = findPath(gen.map, gen.map.spawnX, gen.map.spawnY, bossRoom.cx, bossRoom.cy, 600);
+      expect(path.length).toBeGreaterThan(0);
+      expect(path[path.length - 1]).toEqual({ x: bossRoom.cx, y: bossRoom.cy });
+    }
+  });
+
+  it('runs a full Procedural Rift lifecycle: Tier gate, Shrine activation, Elite shielded/molten affixes, and Rift Guardian clear unlocking Tier 2', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.42);
+    const msgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('RiftKnight', 'knight', (m) => msgs.push(m));
+    knight.level = 10;
+    knight.baseStats = { str: 40, dex: 16, int: 8, vit: 24 };
+    knight.hp = 900;
+    knight.maxHp = 900;
+
+    // 1. Tier 2 is locked before clearing Tier 1
+    world.handleMessage(knight.id, { type: 'rift_enter', tier: 2 }, 1000);
+    expect(knight.zoneId).toBe('valenhold');
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Clear Rift Tier 1'))).toBe(true);
+
+    // 2. Enter Tier 1 Procedural Rift
+    world.handleMessage(knight.id, { type: 'rift_enter', tier: 1 }, 1100);
+    expect(knight.zoneId.startsWith('rift_t1_')).toBe(true);
+    world.tick(1150);
+
+    const getLatestSnap = () => {
+      const st = [...msgs].reverse().find((m) => m.type === 'state');
+      return st && st.type === 'state' ? st.snapshot : null;
+    };
+
+    const snap1 = getLatestSnap()!;
+    expect(snap1.rift).toBeTruthy();
+    expect(snap1.rift!.tier).toBe(1);
+    expect(snap1.rift!.roomsCount).toBeGreaterThanOrEqual(6);
+    expect((snap1.shrines ?? []).length).toBeGreaterThanOrEqual(2);
+    expect(snap1.monsters.some((m) => m.isElite && (m.affixes?.length ?? 0) >= 1)).toBe(true);
+    expect(snap1.monsters.some((m) => m.isTreasureGoblin)).toBe(true);
+
+    // 3. Activate the entrance Dungeon Shrine -> grants active Shrine buff!
+    const entranceShrine = snap1.shrines![0];
+    knight.x = entranceShrine.x;
+    knight.y = entranceShrine.y;
+    world.handleMessage(knight.id, { type: 'interact_shrine', shrineId: entranceShrine.id }, 1200);
+    world.tick(1250);
+    const snapAfterShrine = getLatestSnap()!;
+    expect(snapAfterShrine.shrines!.find((s) => s.id === entranceShrine.id)?.used).toBe(true);
+    expect(knight.buffs.some((b) => b.id === entranceShrine.kind)).toBe(true);
+
+    // 4. Test Elite Shielded barrier + Molten explosion + Rift Guardian Boss defeat -> unlocks Tier 2!
+    const boss = snapAfterShrine.monsters.find((m) => m.isBoss)!;
+    expect(boss).toBeTruthy();
+
+    // Access live zone monster to verify shielded ward absorption & molten death blast deterministically
+    const liveZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; hp: number; maxHp: number; x: number; y: number; affixes?: string[]; eliteShieldHp?: number }> }> }).zones.get(knight.zoneId)!;
+    const liveBoss = liveZone.monsters.get(boss.id)!;
+    liveBoss.affixes = ['shielded', 'molten'];
+    liveBoss.eliteShieldHp = 250;
+    liveBoss.hp = 60;
+    const bossHpBefore = liveBoss.hp;
+
+    knight.x = liveBoss.x - 1;
+    knight.y = liveBoss.y;
+    // Hit boss with basic attack -> absorbed by eliteShieldHp first!
+    world.handleMessage(knight.id, { type: 'target', monsterId: liveBoss.id, hold: false }, 1400);
+    world.tick(1450);
+    expect(liveBoss.eliteShieldHp).toBeLessThan(250);
+    expect(liveBoss.hp).toBe(bossHpBefore); // Shield absorbed the blow before HP!
+
+    // Strip remaining shield and finish Rift Guardian Boss -> triggers molten blast & Rift Clear!
+    liveBoss.eliteShieldHp = 0;
+    liveBoss.hp = 5;
+    const goldBefore = knight.gold;
+    world.handleMessage(knight.id, { type: 'target', monsterId: liveBoss.id, hold: false }, 2600);
+    world.tick(2650);
+
+    expect(knight.highestRiftTier).toBe(1);
+    expect(knight.gold).toBeGreaterThan(goldBefore);
+    expect(
+      msgs.some((m) => m.type === 'effects' && m.events.some((e) => e.text === 'MOLTEN BLAST!'))
+    ).toBe(true);
+    expect(getLatestSnap()!.rift?.bossDefeated).toBe(true);
+    expect(getLatestSnap()!.rift?.completed).toBe(true);
+
+    // 5. Tier 2 is now unlocked and enterable!
+    world.handleMessage(knight.id, { type: 'rift_leave' }, 2700);
+    expect(knight.zoneId).toBe('valenhold');
+    world.handleMessage(knight.id, { type: 'rift_enter', tier: 2 }, 2800);
+    expect(knight.zoneId.startsWith('rift_t2_')).toBe(true);
+  });
+
+  it('auto-rolls Legendary Aspects on Epic/Mythic gear and triggers all 6 build-defining aspects in combat', async () => {
+    // 1. Epic & Mythic equipment automatically roll a Legendary Aspect; Common does not
+    const epicBlade = createItemInstance('moonlit_claymore', { id: 'epic_blade', rarity: 'epic', rng: () => 0.1 });
+    const mythicStaff = createItemInstance('archlich_scepter', { id: 'mythic_staff', rarity: 'mythic', rng: () => 0.5 });
+    const commonSword = createItemInstance('iron_runeblade', { id: 'common_sword', rarity: 'common', rng: () => 0.5 });
+    expect(epicBlade.legendaryAspect).toBeTruthy();
+    expect(LEGENDARY_ASPECTS[epicBlade.legendaryAspect!]).toBeTruthy();
+    expect(mythicStaff.legendaryAspect).toBeTruthy();
+    expect(commonSword.legendaryAspect).toBeUndefined();
+
+    // 2. Test Sanguine Reaver (8% leech), Venomous Precision (crit burst), Rift Momentum (slayer rush),
+    //    Rimewalker's Wake (frost nova on blink), Starlight Echo (MP/CD refund), and Aegis Retribution (counter nova)!
+    const store = new MemoryCharacterStore();
+    // Low RNG (0.05) guarantees crits & 30% Arcane Echo proc!
+    const world = new GameWorld(store, () => 0.05);
+    const wMsgs: ServerMessage[] = [];
+    const wizard = await world.addPlayer('AspectMage', 'wizard', (m) => wMsgs.push(m));
+    wizard.level = 10;
+    wizard.baseStats = { str: 8, dex: 12, int: 45, vit: 20 };
+    wizard.hp = 80;
+    wizard.maxHp = 350;
+    wizard.mp = 200;
+    wizard.maxMp = 200;
+
+    // Equip pieces carrying all 6 aspects across slots
+    wizard.equipment.weapon = createItemInstance('archlich_scepter', { id: 'a1', rarity: 'epic', legendaryAspect: 'aspect_vampiric_edge' });
+    wizard.equipment.armor = createItemInstance('warden_plate', { id: 'a2', rarity: 'epic', legendaryAspect: 'aspect_frost_wake' });
+    wizard.equipment.helm = createItemInstance('crown_of_embers', { id: 'a3', rarity: 'epic', legendaryAspect: 'aspect_venom_crits' });
+    wizard.equipment.ring = createItemInstance('signet_of_lutik', { id: 'a4', rarity: 'epic', legendaryAspect: 'aspect_arcane_echo' });
+    wizard.equipment.cape = createItemInstance('starlight_mantle', { id: 'a5', rarity: 'epic', legendaryAspect: 'aspect_swift_slayer' });
+    wizard.equipment.amulet = createItemInstance('starlight_pendant', { id: 'a6', rarity: 'epic', legendaryAspect: 'aspect_counter_wave' });
+
+    // Enter Whispering Meadow to fight real monsters
+    world.handleMessage(wizard.id, { type: 'rift_enter', tier: 1 }, 1000);
+    world.tick(1050);
+
+    const liveZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; hp: number; maxHp: number; x: number; y: number; eliteShieldHp?: number }> }> }).zones.get(wizard.zoneId)!;
+    const mobs = Array.from(liveZone.monsters.values()).filter((m) => m.hp > 0);
+    const mobA = mobs[0];
+    const mobB = mobs[1];
+    expect(mobA && mobB).toBeTruthy();
+
+    // Place mobA at landing tile of Arcane Blink (3.5 tiles east of wizard) -> triggers Frost Wake, Sanguine Reaver, & Venomous Precision!
+    mobA.x = wizard.x + 2.5;
+    mobA.y = wizard.y;
+    mobA.eliteShieldHp = 0;
+    mobA.hp = 2500;
+    mobA.maxHp = 2500;
+    mobB.x = mobA.x + 0.8;
+    mobB.y = mobA.y;
+    mobB.eliteShieldHp = 0;
+    mobB.hp = 2500;
+    mobB.maxHp = 2500;
+
+    const hpBeforeBlink = wizard.hp;
+    const mobAHpBefore = mobA.hp;
+    const mobBHpBefore = mobB.hp;
+
+    world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_blink', aimX: 1, aimY: 0 }, 1200);
+    world.tick(1250);
+    expect(mobA.hp).toBeLessThan(mobAHpBefore); // Frost Wake nova hit!
+    expect(mobB.hp).toBeLessThan(mobBHpBefore); // Frost Wake + Venom Burst hit!
+    expect(wizard.hp).toBeGreaterThan(hpBeforeBlink); // Sanguine Reaver healed 8% of damage!
+    expect(
+      wMsgs.some((m) => m.type === 'effects' && m.events.some((e) => e.text === 'FROST WAKE!'))
+    ).toBe(true);
+    expect(
+      wMsgs.some((m) => m.type === 'effects' && m.events.some((e) => e.text === 'VENOM BURST!'))
+    ).toBe(true);
+
+    // Cast offensive Arcane Bolt -> triggers Starlight Echo (refunds 50% MP + cuts 1.5s CD with rng=0.05)
+    const mpBeforeBolt = wizard.mp;
+    const boltCost = SPELLS.wizard_arcane_bolt.mpCost;
+    world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_arcane_bolt', aimX: 1, aimY: 0 }, 1500);
+    world.tick(1550);
+    expect(wizard.mp).toBeGreaterThan(mpBeforeBolt - boltCost); // Refunded 50% MP!
+    expect(
+      wMsgs.some((m) => m.type === 'effects' && m.events.some((e) => e.text?.startsWith('ECHO +')))
+    ).toBe(true);
+
+    // Trigger Aegis Retribution (aspect_counter_wave) when taking a hit while shielded!
+    wizard.shieldHp = 150;
+    mobA.x = wizard.x + 1.0;
+    mobA.y = wizard.y;
+    mobA.hp = 2000;
+    const mobAHpBeforeCounter = mobA.hp;
+    (world as unknown as { applyMonsterHitToPlayer: (...args: unknown[]) => void }).applyMonsterHitToPlayer(
+      mobA,
+      20,
+      (world as unknown as { players: Map<string, unknown> }).players.get(wizard.id),
+      liveZone,
+      2000
+    );
+    world.tick(2050);
+    expect(mobA.hp).toBeLessThan(mobAHpBeforeCounter);
+    expect(
+      wMsgs.some((m) => m.type === 'effects' && m.events.some((e) => e.text === 'AEGIS RETRIBUTION!'))
+    ).toBe(true);
+
+    // Slay mobA -> triggers Rift Momentum (Slayer Rush buff +20% speed)
+    mobA.hp = 1;
+    mobA.x = wizard.x + 1.2;
+    mobA.y = wizard.y;
+    world.handleMessage(wizard.id, { type: 'target', monsterId: mobA.id, hold: false }, 3500);
+    world.tick(3550);
+    world.tick(3600);
+    expect(wizard.buffs.some((b) => b.id === 'slayer_rush' && b.moveSpeedBonus === 0.2)).toBe(true);
+  });
 });
+
 
 

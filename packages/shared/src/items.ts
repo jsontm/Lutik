@@ -1,6 +1,65 @@
-import type { EquipmentMap, ItemInstance, ItemTemplate, Rarity, SetBonusId, StatBlock } from './types.js';
+import type { EquipmentMap, ItemInstance, ItemTemplate, LegendaryAspectId, Rarity, SetBonusId, StatBlock } from './types.js';
 
 export const MAX_BANK_SIZE = 60;
+
+export interface LegendaryAspectDef {
+  id: LegendaryAspectId;
+  name: string;
+  shortLabel: string;
+  description: string;
+}
+
+export const LEGENDARY_ASPECTS: Record<LegendaryAspectId, LegendaryAspectDef> = {
+  aspect_counter_wave: {
+    id: 'aspect_counter_wave',
+    name: 'Aspect of Aegis Retribution',
+    shortLabel: 'Aegis Retribution',
+    description: 'Blocking or taking a hit while shielded unleashes a 150% golden nova (2.2t radius, 4s CD).'
+  },
+  aspect_frost_wake: {
+    id: 'aspect_frost_wake',
+    name: "Aspect of Rimewalker's Wake",
+    shortLabel: "Rimewalker's Wake",
+    description: 'Arcane Blink and Dodge Roll shatter a 135% frost nova at your landing tile (2.3t radius).'
+  },
+  aspect_venom_crits: {
+    id: 'aspect_venom_crits',
+    name: 'Aspect of Venomous Precision',
+    shortLabel: 'Venomous Precision',
+    description: 'Critical hits trigger a 1.8t venom burst dealing +35% bonus poison damage to nearby foes.'
+  },
+  aspect_vampiric_edge: {
+    id: 'aspect_vampiric_edge',
+    name: 'Aspect of the Sanguine Reaver',
+    shortLabel: 'Sanguine Reaver',
+    description: 'Every attack and spell restores 8% of damage dealt as Health.'
+  },
+  aspect_arcane_echo: {
+    id: 'aspect_arcane_echo',
+    name: 'Aspect of Starlight Echo',
+    shortLabel: 'Starlight Echo',
+    description: 'Offensive spell casts have a 30% chance to refund 50% MP and cut 1.5s off cooldown.'
+  },
+  aspect_swift_slayer: {
+    id: 'aspect_swift_slayer',
+    name: 'Aspect of Rift Momentum',
+    shortLabel: 'Rift Momentum',
+    description: 'Slaying a monster grants Slayer Rush (+20% Move Speed and +15% ATK/MAG for 6s).'
+  }
+};
+
+export const LEGENDARY_ASPECT_IDS = Object.keys(LEGENDARY_ASPECTS) as LegendaryAspectId[];
+
+export function rollLegendaryAspect(rng: () => number = Math.random): LegendaryAspectId {
+  return LEGENDARY_ASPECT_IDS[Math.floor(rng() * LEGENDARY_ASPECT_IDS.length)] ?? 'aspect_vampiric_edge';
+}
+
+export function hasEquippedAspect(equipment: EquipmentMap, aspectId: LegendaryAspectId): boolean {
+  for (const item of Object.values(equipment)) {
+    if (item && item.legendaryAspect === aspectId) return true;
+  }
+  return false;
+}
 
 export interface SetBonusTier {
   pieces: number;
@@ -1150,6 +1209,7 @@ export function createItemInstance(
     rarity?: Rarity;
     quantity?: number;
     upgradeLevel?: number;
+    legendaryAspect?: LegendaryAspectId;
     rng?: () => number;
   }
 ): ItemInstance {
@@ -1191,6 +1251,11 @@ export function createItemInstance(
     }
   }
 
+  const legendaryAspect: LegendaryAspectId | undefined =
+    tpl.kind === 'equipment'
+      ? (options.legendaryAspect ?? (rarity === 'epic' || rarity === 'mythic' ? rollLegendaryAspect(rng) : undefined))
+      : undefined;
+
   return {
     id: options.id,
     templateId: tpl.id,
@@ -1201,6 +1266,7 @@ export function createItemInstance(
     minLevel: tpl.minLevel,
     reqStats: tpl.reqStats ? { ...tpl.reqStats } : undefined,
     setId: tpl.setId,
+    legendaryAspect,
     rarity,
     upgradeLevel: options.upgradeLevel ?? 0,
     scrollSlotsRemaining: tpl.kind === 'equipment' ? getDefaultScrollSlots(tpl) : undefined,

@@ -9,14 +9,23 @@ import {
   rollPlayerDamage
 } from './combat.js';
 import {
+  generateProceduralRift,
+  getRiftTierConfig,
+  MAX_RIFT_TIER,
+  type RiftTierConfig
+} from './dungeonGen.js';
+import {
   createItemInstance,
   getDefaultScrollSlots,
   getUpgradeTier,
+  hasEquippedAspect,
   ITEM_TEMPLATES,
+  LEGENDARY_ASPECTS,
   MAX_BANK_SIZE,
   MERCHANT_STOCK,
   RARITY_TABLE,
-  rollRarity
+  rollRarity,
+  SCROLL_TEMPLATE_IDS
 } from './items.js';
 import {
   createPqMapTemplate,
@@ -87,6 +96,7 @@ import type {
   CombatEffectEvent,
   CoreStatKey,
   Direction,
+  EliteAffixId,
   EquipSlot,
   GroundLoot,
   ItemInstance,
@@ -100,8 +110,10 @@ import type {
   PublicPlayer,
   QuestCompleteEvent,
   ResourceNodeState,
+  RiftInstanceInfo,
   ScrollResult,
   ServerMessage,
+  ShrineState,
   StatBlock,
   SubClassId,
   UpgradeResult,
@@ -118,6 +130,8 @@ interface ServerMonster extends MonsterState {
   lastAttackAt: number;
   lastTelegraphAt: number;
   lastChargeAt: number;
+  lastMortarAt: number;
+  atkScale: number;
   chargeVx: number;
   chargeVy: number;
   chargeEndAt: number;
@@ -156,6 +170,23 @@ interface PqRuntime {
   returnAt: number | null;
 }
 
+interface RiftRuntime {
+  tierConfig: RiftTierConfig;
+  instanceId: string;
+  seed: number;
+  roomsCount: number;
+  partyId: string | null;
+  ownerPlayerId: string;
+  kills: number;
+  killsRequired: number;
+  bossDefeated: boolean;
+  startedAt: number;
+  expiresAt: number;
+  completed: boolean;
+  failed: boolean;
+  returnAt: number | null;
+}
+
 interface ZoneRuntime {
   id: string;
   map: ZoneMapData;
@@ -163,12 +194,14 @@ interface ZoneRuntime {
   projectiles: Map<string, ServerProjectile>;
   loot: Map<string, GroundLoot>;
   obelisks: ObeliskState[];
+  shrines: ShrineState[];
   resourceNodes: ResourceNodeState[];
   pq: PqRuntime | null;
+  rift: RiftRuntime | null;
 }
 
 interface PendingInteraction {
-  kind: 'npc' | 'obelisk' | 'portal' | 'loot' | 'node';
+  kind: 'npc' | 'obelisk' | 'shrine' | 'portal' | 'loot' | 'node';
   id: string;
 }
 
@@ -201,6 +234,8 @@ interface ServerPlayer {
   dashVy: number;
   dashSpeed: number;
   dashUntil: number;
+  pendingFrostWake: boolean;
+  lastCounterWaveAt: number;
   lastMoveAt: number;
   lastManualMoveAt: number;
   lastTeleportAt: number;
@@ -261,8 +296,10 @@ export class GameWorld {
         projectiles: new Map(),
         loot: new Map(),
         obelisks: structuredClone(bp.map.obelisks ?? []),
+        shrines: structuredClone(bp.map.shrines ?? []),
         resourceNodes: structuredClone(bp.map.resourceNodes ?? []),
-        pq: null
+        pq: null,
+        rift: null
       };
       for (const sp of bp.spawns) {
         this.spawnMonsterInZone(runtime, sp.templateId, sp.x, sp.y);
@@ -271,24 +308,54 @@ export class GameWorld {
     }
   }
 
-  private spawnMonsterInZone(zone: ZoneRuntime, templateId: string, x: number, y: number): ServerMonster | null {
+  private spawnMonsterInZone(
+    zone: ZoneRuntime,
+    templateId: string,
+    x: number,
+    y: number,
+    opts?: {
+      isElite?: boolean;
+      affixes?: EliteAffixId[];
+      isTreasureGoblin?: boolean;
+      hpScale?: number;
+      atkScale?: number;
+    }
+  ): ServerMonster | null {
     const tpl = MONSTER_TEMPLATES[templateId];
     if (!tpl) return null;
     const id = `mon_${generateId().slice(0, 8)}`;
+    const isElite = Boolean(opts?.isElite);
+    const isTreasureGoblin = Boolean(opts?.isTreasureGoblin || templateId === 'treasure_goblin');
+    const affixes = opts?.affixes && opts.affixes.length > 0 ? [...opts.affixes] : undefined;
+    const hpScale = (opts?.hpScale ?? 1) * (isElite && !tpl.isBoss ? 1.65 : 1);
+    const atkScale = (opts?.atkScale ?? 1) * (isElite && !tpl.isBoss ? 1.25 : 1);
+    const maxHp = Math.max(10, Math.round(tpl.maxHp * hpScale));
+    const eliteShieldHp = affixes?.includes('shielded') ? Math.round(maxHp * 0.35) : undefined;
+    const displayName =
+      isElite && !tpl.isBoss
+        ? `Champion ${tpl.name}`
+        : tpl.isBoss && zone.rift
+          ? `Rift Guardian ${tpl.name}`
+          : tpl.name;
+
     const mon: ServerMonster = {
       id,
       templateId: tpl.id,
-      name: tpl.name,
+      name: displayName,
       x,
       y,
       homeX: x,
       homeY: y,
       dir: 'down',
-      hp: tpl.maxHp,
-      maxHp: tpl.maxHp,
-      level: tpl.level,
+      hp: maxHp,
+      maxHp,
+      level: tpl.level + (zone.rift ? Math.max(0, zone.rift.tierConfig.tier - 1) : 0),
       isBoss: tpl.isBoss,
       isTrainingDummy: Boolean(tpl.isTrainingDummy),
+      isElite: isElite || undefined,
+      affixes,
+      eliteShieldHp,
+      isTreasureGoblin: isTreasureGoblin || undefined,
       sprite: tpl.sprite,
       targetPlayerId: null,
       telegraph: null,
@@ -301,6 +368,8 @@ export class GameWorld {
       lastAttackAt: 0,
       lastTelegraphAt: 0,
       lastChargeAt: 0,
+      lastMortarAt: 0,
+      atkScale,
       chargeVx: 0,
       chargeVy: 0,
       chargeEndAt: 0,
@@ -445,6 +514,8 @@ export class GameWorld {
       dashVy: 0,
       dashSpeed: 0,
       dashUntil: 0,
+      pendingFrostWake: false,
+      lastCounterWaveAt: 0,
       lastMoveAt: 0,
       lastManualMoveAt: 0,
       lastTeleportAt: 0,
@@ -630,6 +701,9 @@ export class GameWorld {
       case 'interact_obelisk':
         this.handleInteractObelisk(sp, msg.obeliskId, nowMs);
         return;
+      case 'interact_shrine':
+        this.handleInteractShrine(sp, msg.shrineId, nowMs);
+        return;
       case 'interact_node':
         this.handleInteractNode(sp, msg.nodeId, nowMs);
         return;
@@ -666,6 +740,12 @@ export class GameWorld {
         return;
       case 'pq_leave':
         this.handlePqLeave(sp);
+        return;
+      case 'rift_enter':
+        this.handleRiftEnter(sp, msg.tier, nowMs);
+        return;
+      case 'rift_leave':
+        this.handleRiftLeave(sp);
         return;
       case 'chat':
         this.handleChat(sp, msg.channel, msg.text, nowMs);
@@ -1125,6 +1205,9 @@ export class GameWorld {
           magicBonus: 15
         });
       }
+      if (hasEquippedAspect(sp.state.equipment, 'aspect_frost_wake')) {
+        this.triggerFrostWake(sp, zone, bestX, bestY, nowMs);
+      }
       this.tryAutoPickupAdjacent(sp, zone, nowMs);
       this.checkPortalStep(sp, zone, nowMs);
       return;
@@ -1143,6 +1226,7 @@ export class GameWorld {
       sp.dashVy = aimY;
       sp.dashSpeed = dist / (dashDurationMs / 1000);
       sp.dashUntil = nowMs + dashDurationMs;
+      sp.pendingFrostWake = hasEquippedAspect(sp.state.equipment, 'aspect_frost_wake');
       sp.path = [];
       sp.state.invulnUntil = Math.max(
         sp.state.invulnUntil,
@@ -1294,6 +1378,22 @@ export class GameWorld {
 
     sp.state.mp -= spell.mpCost;
     sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, masteryRank, 0.04);
+    if (hasEquippedAspect(sp.state.equipment, 'aspect_arcane_echo') && this.rng() < 0.3) {
+      const refundMp = Math.max(1, Math.round(spell.mpCost * 0.5));
+      sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + refundMp);
+      sp.state.spellCooldowns[spellId] = Math.max(nowMs + 400, sp.state.spellCooldowns[spellId] - 1500);
+      this.emitEffect(zone.id, {
+        kind: 'heal',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        value: refundMp,
+        text: `ECHO +${refundMp} MP`,
+        color: '#a78bfa',
+        timestamp: nowMs
+      });
+    }
     sp.lastCombatAt = nowMs;
     sp.state.attackAnimUntil = nowMs + 280;
     sp.state.attackDirX = aimX;
@@ -1532,6 +1632,53 @@ export class GameWorld {
     }
   }
 
+  private triggerFrostWake(sp: ServerPlayer, zone: ZoneRuntime, x: number, y: number, nowMs: number): void {
+    const stats = computePlayerStats(sp.state, nowMs);
+    const radius = 2.3 + stats.aoeRadiusBonus;
+    this.emitEffect(zone.id, {
+      kind: 'aoe',
+      fromX: x,
+      fromY: y,
+      toX: x,
+      toY: y,
+      radius,
+      text: 'FROST WAKE!',
+      color: '#7dd3fc',
+      timestamp: nowMs
+    });
+    for (const mon of Array.from(zone.monsters.values())) {
+      if (mon.hp <= 0) continue;
+      if (Math.hypot(mon.x - x, mon.y - y) <= radius + (mon.isBoss ? 0.5 : 0.25)) {
+        this.applyDamageToMonster(sp, zone, mon, 1.35, 0, '#7dd3fc', nowMs, false, true);
+      }
+    }
+  }
+
+  private tryTriggerCounterWave(sp: ServerPlayer, zone: ZoneRuntime, nowMs: number): void {
+    if (!hasEquippedAspect(sp.state.equipment, 'aspect_counter_wave')) return;
+    if (sp.lastCounterWaveAt > 0 && nowMs - sp.lastCounterWaveAt < 4000) return;
+    sp.lastCounterWaveAt = nowMs;
+    const stats = computePlayerStats(sp.state, nowMs);
+    const radius = 2.2 + stats.aoeRadiusBonus;
+    this.emitEffect(zone.id, {
+      kind: 'aoe',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      radius,
+      text: 'AEGIS RETRIBUTION!',
+      color: '#fbbf24',
+      timestamp: nowMs
+    });
+    for (const mon of Array.from(zone.monsters.values())) {
+      if (mon.hp <= 0) continue;
+      if (Math.hypot(mon.x - sp.state.x, mon.y - sp.state.y) <= radius + (mon.isBoss ? 0.5 : 0.25)) {
+        this.applyDamageToMonster(sp, zone, mon, 1.5, 0, '#fbbf24', nowMs, false, true);
+      }
+    }
+  }
+
   private applyDamageToMonster(
     sp: ServerPlayer,
     zone: ZoneRuntime,
@@ -1541,7 +1688,8 @@ export class GameWorld {
     color: string,
     nowMs: number,
     isFallbackRanged = false,
-    keepPlayerDir = false
+    keepPlayerDir = false,
+    suppressAspects = false
   ): number {
     if (mon.hp <= 0) return 0;
     const tpl = MONSTER_TEMPLATES[mon.templateId];
@@ -1572,10 +1720,28 @@ export class GameWorld {
       return 0;
     }
 
-    mon.hp = Math.max(0, mon.hp - roll.damage);
+    let remainingDamage = roll.damage;
+    let shieldAbsorbed = 0;
+    if (mon.eliteShieldHp && mon.eliteShieldHp > 0) {
+      shieldAbsorbed = Math.min(mon.eliteShieldHp, remainingDamage);
+      mon.eliteShieldHp -= shieldAbsorbed;
+      remainingDamage -= shieldAbsorbed;
+    }
+
+    mon.hp = Math.max(0, mon.hp - remainingDamage);
     if (!mon.targetPlayerId && !mon.isTrainingDummy) {
       mon.targetPlayerId = sp.state.id;
     }
+
+    const hitText =
+      shieldAbsorbed > 0
+        ? remainingDamage > 0
+          ? `${remainingDamage} (-${shieldAbsorbed} Ward)`
+          : `WARD -${shieldAbsorbed}`
+        : roll.isCrit
+          ? `${roll.damage}!`
+          : `${roll.damage}`;
+    const hitColor = shieldAbsorbed > 0 && remainingDamage === 0 ? '#c084fc' : roll.isCrit ? '#ffd54f' : color;
 
     this.emitEffect(zone.id, {
       kind: roll.isCrit ? 'crit' : 'damage',
@@ -1584,8 +1750,8 @@ export class GameWorld {
       toX: mon.x,
       toY: mon.y,
       value: roll.damage,
-      text: roll.isCrit ? `${roll.damage}!` : `${roll.damage}`,
-      color: roll.isCrit ? '#ffd54f' : color,
+      text: hitText,
+      color: hitColor,
       timestamp: nowMs
     });
 
@@ -1605,6 +1771,67 @@ export class GameWorld {
           color: '#7ef0a6',
           timestamp: nowMs
         });
+      }
+    }
+
+    // Legendary Aspect: Sanguine Reaver (8% life leech on every attack and spell)
+    if (!suppressAspects && roll.damage > 0 && hasEquippedAspect(sp.state.equipment, 'aspect_vampiric_edge')) {
+      const vampHeal = Math.max(1, Math.round(roll.damage * 0.08));
+      if (sp.state.hp < sp.state.maxHp) {
+        sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + vampHeal);
+        this.emitEffect(zone.id, {
+          kind: 'heal',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          value: vampHeal,
+          text: `+${vampHeal}`,
+          color: '#f43f5e',
+          timestamp: nowMs
+        });
+      }
+    }
+
+    // Legendary Aspect: Venomous Precision (Crits unleash a 1.8t venom burst for +35% bonus poison damage)
+    if (!suppressAspects && roll.isCrit && hasEquippedAspect(sp.state.equipment, 'aspect_venom_crits')) {
+      const venomDmg = Math.max(1, Math.round(roll.damage * 0.35));
+      this.emitEffect(zone.id, {
+        kind: 'aoe',
+        fromX: mon.x,
+        fromY: mon.y,
+        toX: mon.x,
+        toY: mon.y,
+        radius: 1.8,
+        text: 'VENOM BURST!',
+        color: '#4ade80',
+        timestamp: nowMs
+      });
+      for (const other of Array.from(zone.monsters.values())) {
+        if (other.hp <= 0) continue;
+        if (Math.hypot(other.x - mon.x, other.y - mon.y) <= 1.8 + (other.isBoss ? 0.45 : 0.2)) {
+          let rem = venomDmg;
+          if (other.eliteShieldHp && other.eliteShieldHp > 0) {
+            const abs = Math.min(other.eliteShieldHp, rem);
+            other.eliteShieldHp -= abs;
+            rem -= abs;
+          }
+          other.hp = Math.max(0, other.hp - rem);
+          this.emitEffect(zone.id, {
+            kind: 'damage',
+            fromX: mon.x,
+            fromY: mon.y,
+            toX: other.x,
+            toY: other.y,
+            value: venomDmg,
+            text: `${venomDmg}`,
+            color: '#4ade80',
+            timestamp: nowMs
+          });
+          if (other.id !== mon.id && other.hp <= 0) {
+            this.handleMonsterDeath(sp, zone, other, nowMs);
+          }
+        }
       }
     }
 
@@ -1662,7 +1889,7 @@ export class GameWorld {
     mon.targetPlayerId = null;
     this.resetMonsterCombatState(mon);
 
-    if (tpl.respawnMs > 0 && !zone.pq) {
+    if (tpl.respawnMs > 0 && !zone.pq && !zone.rift) {
       mon.respawnAt = nowMs + tpl.respawnMs;
     } else {
       zone.monsters.delete(mon.id);
@@ -1674,9 +1901,56 @@ export class GameWorld {
       }
     }
 
+    // Elite Affix: Molten — explodes in flames on death
+    if (mon.affixes?.includes('molten')) {
+      this.emitEffect(zone.id, {
+        kind: 'aoe',
+        fromX: mon.x,
+        fromY: mon.y,
+        toX: mon.x,
+        toY: mon.y,
+        radius: 2.2,
+        text: 'MOLTEN BLAST!',
+        color: '#fb923c',
+        timestamp: nowMs
+      });
+      const moltenDmg = Math.round(tpl.attack * (mon.atkScale ?? 1) * 1.15);
+      for (const p of this.players.values()) {
+        if (p.state.zoneId !== zone.id) continue;
+        if (Math.hypot(p.state.x - mon.x, p.state.y - mon.y) <= 2.5) {
+          this.applyMonsterHitToPlayer(mon, moltenDmg, p, zone, nowMs);
+        }
+      }
+    }
+
+    // Legendary Aspect: Rift Momentum — slaying a foe grants Slayer Rush (+20% speed, +15% ATK/MAG for 6s)
+    if (hasEquippedAspect(killer.state.equipment, 'aspect_swift_slayer')) {
+      const kStats = computePlayerStats(killer.state, nowMs);
+      killer.state.buffs = killer.state.buffs.filter((b) => b.id !== 'slayer_rush' && b.expiresAt > nowMs);
+      killer.state.buffs.push({
+        id: 'slayer_rush',
+        name: 'Slayer Rush',
+        expiresAt: nowMs + 6000,
+        moveSpeedBonus: 0.2,
+        attackBonus: Math.max(8, Math.round(kStats.attackPower * 0.15)),
+        magicBonus: Math.max(8, Math.round(kStats.magicPower * 0.15))
+      });
+    }
+
+    const riftXpScale = zone.rift ? zone.rift.tierConfig.xpScale : 1;
+    const riftGoldScale = zone.rift ? zone.rift.tierConfig.goldScale : 1;
+    const eliteXpScale = mon.isElite && !mon.isBoss ? 2.2 : 1;
+    const eliteGoldScale = mon.isElite && !mon.isBoss ? 2.5 : 1;
+    const hasFortune = killer.state.buffs.some((b) => b.expiresAt > nowMs && (b.fortuneBonus ?? 0) > 0);
+    const fortuneGoldScale = hasFortune ? 2.0 : 1;
+    const fortuneLuckBoost = hasFortune ? 0.8 : 0;
+
     const recipients = this.getXpRecipients(killer, zone.id);
     const partyBonus = 1 + Math.max(0, recipients.length - 1) * 0.15;
-    const xpEach = Math.max(1, Math.round((tpl.xpReward * partyBonus) / recipients.length));
+    const xpEach = Math.max(
+      1,
+      Math.round((tpl.xpReward * riftXpScale * eliteXpScale * partyBonus) / recipients.length)
+    );
 
     for (const member of recipients) {
       const { leveledUp } = grantCharacterXp(member.state, xpEach);
@@ -1706,18 +1980,20 @@ export class GameWorld {
       );
     }
 
-    const goldDrop = Math.round(tpl.goldMin + this.rng() * (tpl.goldMax - tpl.goldMin));
+    const baseGold = tpl.goldMin + this.rng() * (tpl.goldMax - tpl.goldMin);
+    const goldDrop = Math.round(baseGold * riftGoldScale * eliteGoldScale * fortuneGoldScale);
     if (goldDrop > 0) {
       this.spawnGroundLoot(zone, mon.x, mon.y, { gold: goldDrop, rarity: 'common', label: `${goldDrop} Gold` }, nowMs);
     }
 
     for (const entry of tpl.drops) {
-      if (this.rng() <= entry.chance) {
+      const dropChance = Math.min(1, entry.chance * (hasFortune ? 1.35 : 1));
+      if (this.rng() <= dropChance) {
         const itemTpl = ITEM_TEMPLATES[entry.templateId];
         if (!itemTpl) continue;
         const rarity =
           itemTpl.kind === 'equipment'
-            ? rollRarity(this.rng, entry.minRarity ?? 'common', entry.luckBoost ?? 0)
+            ? rollRarity(this.rng, entry.minRarity ?? 'common', (entry.luckBoost ?? 0) + fortuneLuckBoost)
             : entry.templateId === 'safe_charm'
               ? 'rare'
               : entry.templateId === 'starlight_stone'
@@ -1742,6 +2018,60 @@ export class GameWorld {
       }
     }
 
+    // Elite Champion guaranteed bonus gear + scroll chance
+    if (mon.isElite && !mon.isBoss) {
+      const elitePool = [
+        'valen_greatsword',
+        'frostweave_spire',
+        'windrunner_longbow',
+        'warden_plate',
+        'crown_of_embers',
+        'signet_of_lutik',
+        'crypt_warden_cloak',
+        'crypt_gauntlets',
+        'starlight_mantle',
+        'astral_gloves',
+        'starlight_pendant'
+      ];
+      const bonusTpl = elitePool[Math.floor(this.rng() * elitePool.length)];
+      const minRar = zone.rift && zone.rift.tierConfig.tier >= 3 ? 'rare' : 'uncommon';
+      const rar = rollRarity(this.rng, minRar, 0.75 + fortuneLuckBoost);
+      const gear = createItemInstance(bonusTpl, { id: generateId(), rarity: rar, rng: this.rng });
+      this.spawnGroundLoot(
+        zone,
+        mon.x + 0.3,
+        mon.y,
+        { item: gear, rarity: gear.rarity, label: `[${RARITY_TABLE[gear.rarity].label}] ${gear.name}` },
+        nowMs
+      );
+      if (this.rng() < 0.55) {
+        const scrollTpl = SCROLL_TEMPLATE_IDS[Math.floor(this.rng() * SCROLL_TEMPLATE_IDS.length)] ?? 'scroll_60_atk';
+        const scroll = createItemInstance(scrollTpl, { id: generateId(), rarity: 'rare', rng: this.rng });
+        this.spawnGroundLoot(zone, mon.x - 0.3, mon.y, { item: scroll, rarity: scroll.rarity, label: scroll.name }, nowMs);
+      }
+    }
+
+    // Gilded Treasure Goblin loot pinata burst!
+    if (mon.isTreasureGoblin) {
+      for (let i = 0; i < 2; i++) {
+        const pile = Math.round((90 + this.rng() * 80) * riftGoldScale * fortuneGoldScale);
+        const ox = i === 0 ? -0.55 : 0.55;
+        this.spawnGroundLoot(zone, mon.x + ox, mon.y + 0.25, { gold: pile, rarity: 'rare', label: `${pile} Gold` }, nowMs);
+      }
+      const pinataPool = ['moonlit_claymore', 'archlich_scepter', 'eclipse_warbow', 'starlight_mantle', 'signet_of_lutik'];
+      const chosen = pinataPool[Math.floor(this.rng() * pinataPool.length)];
+      const rar = rollRarity(this.rng, 'epic', 0.9 + fortuneLuckBoost);
+      const jackpot = createItemInstance(chosen, { id: generateId(), rarity: rar, rng: this.rng });
+      this.spawnGroundLoot(
+        zone,
+        mon.x,
+        mon.y - 0.4,
+        { item: jackpot, rarity: jackpot.rarity, label: `[${RARITY_TABLE[jackpot.rarity].label}] ${jackpot.name}` },
+        nowMs
+      );
+      this.broadcastZoneToast(zone.id, `${killer.state.name} cracked open the Gilded Treasure Goblin!`, 'success');
+    }
+
     if (zone.pq && !zone.pq.completed && !zone.pq.failed) {
       const stage = zone.pq.def.stages[zone.pq.stageIndex];
       if (stage.kind === 'kill_count') {
@@ -1752,6 +2082,15 @@ export class GameWorld {
       } else if (stage.kind === 'defeat_boss' && mon.isBoss) {
         zone.pq.progress = 1;
         this.completePq(zone, nowMs);
+      }
+    }
+
+    if (zone.rift && !zone.rift.completed && !zone.rift.failed) {
+      if (mon.isBoss) {
+        zone.rift.bossDefeated = true;
+        this.completeRift(zone, nowMs);
+      } else if (!mon.isTreasureGoblin) {
+        zone.rift.kills += 1;
       }
     }
   }
@@ -3052,6 +3391,89 @@ export class GameWorld {
     }
   }
 
+  private handleInteractShrine(sp: ServerPlayer, shrineId: string, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    const shrine = zone.shrines.find((s) => s.id === shrineId);
+    if (!shrine || shrine.used) return;
+
+    this.clearTarget(sp);
+    if (chebyshevDistance(sp.state.x, sp.state.y, shrine.x, shrine.y) <= 2.3) {
+      this.executeShrineInteraction(sp, zone, shrine, nowMs);
+    } else {
+      sp.pendingInteraction = { kind: 'shrine', id: shrine.id };
+      sp.path = findPath(zone.map, sp.state.x, sp.state.y, shrine.x, shrine.y);
+    }
+  }
+
+  private executeShrineInteraction(sp: ServerPlayer, zone: ZoneRuntime, shrine: ShrineState, nowMs: number): void {
+    if (shrine.used) return;
+    shrine.used = true;
+
+    const color =
+      shrine.kind === 'shrine_frenzy'
+        ? '#f97316'
+        : shrine.kind === 'shrine_fortune'
+          ? '#facc15'
+          : '#38bdf8';
+    const banner =
+      shrine.kind === 'shrine_frenzy'
+        ? 'FRENZY SHRINE!'
+        : shrine.kind === 'shrine_fortune'
+          ? 'FORTUNE SHRINE!'
+          : 'AEGIS SHRINE!';
+
+    this.emitEffect(zone.id, {
+      kind: 'aoe',
+      fromX: shrine.x,
+      fromY: shrine.y,
+      toX: shrine.x,
+      toY: shrine.y,
+      radius: 2.8,
+      text: banner,
+      color,
+      timestamp: nowMs
+    });
+
+    for (const member of this.players.values()) {
+      if (member.state.zoneId !== zone.id) continue;
+      const stats = computePlayerStats(member.state, nowMs);
+      member.state.buffs = member.state.buffs.filter((b) => b.id !== shrine.kind && b.expiresAt > nowMs);
+      if (shrine.kind === 'shrine_frenzy') {
+        member.state.buffs.push({
+          id: 'shrine_frenzy',
+          name: 'Frenzy Shrine',
+          expiresAt: nowMs + 30_000,
+          attackBonus: Math.max(18, Math.round(stats.attackPower * 0.35)),
+          magicBonus: Math.max(18, Math.round(stats.magicPower * 0.35)),
+          critBonus: 25,
+          moveSpeedBonus: 0.2
+        });
+      } else if (shrine.kind === 'shrine_fortune') {
+        member.state.buffs.push({
+          id: 'shrine_fortune',
+          name: 'Fortune Shrine',
+          expiresAt: nowMs + 45_000,
+          critBonus: 25,
+          fortuneBonus: 1.0
+        });
+      } else {
+        member.state.hp = member.state.maxHp;
+        member.state.mp = member.state.maxMp;
+        member.state.shieldHp = Math.max(member.state.shieldHp, 180);
+        member.state.buffs.push({
+          id: 'shrine_aegis',
+          name: 'Aegis Shrine',
+          expiresAt: nowMs + 30_000,
+          defenseBonus: 20
+        });
+      }
+      member.dirtySave = true;
+    }
+
+    this.broadcastZoneToast(zone.id, `${sp.state.name} activated ${shrine.name}!`, 'success');
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
   private handleSetQuickConsumables(sp: ServerPlayer, slots: [string, string], nowMs: number): void {
     if (!Array.isArray(slots) || slots.length < 2) return;
     const s0 = typeof slots[0] === 'string' && ITEM_TEMPLATES[slots[0]]?.kind === 'consumable' ? slots[0] : 'health_potion';
@@ -3723,6 +4145,7 @@ export class GameWorld {
       projectiles: new Map(),
       loot: new Map(),
       obelisks: structuredClone(bp.map.obelisks ?? []),
+      shrines: [],
       resourceNodes: [],
       pq: {
         def,
@@ -3735,7 +4158,8 @@ export class GameWorld {
         completed: false,
         failed: false,
         returnAt: null
-      }
+      },
+      rift: null
     };
 
     for (const spawn of def.stages[0].spawns) {
@@ -3849,6 +4273,192 @@ export class GameWorld {
           tone: 'warning'
         });
       }
+
+      if (leveledUp) {
+        sp.send({ type: 'toast', text: `Level Up! Now Level ${sp.state.level}!`, tone: 'success' });
+      }
+    }
+  }
+
+  private handleRiftEnter(sp: ServerPlayer, rawTier: number, nowMs: number): void {
+    const tier = Math.max(1, Math.min(MAX_RIFT_TIER, Math.floor(rawTier || 1)));
+    const maxUnlocked = Math.min(MAX_RIFT_TIER, (sp.state.highestRiftTier ?? 0) + 1);
+    if (tier > maxUnlocked) {
+      sp.send({
+        type: 'toast',
+        text: `Clear Rift Tier ${tier - 1} first to unlock Tier ${tier}!`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const participants: ServerPlayer[] = [];
+    if (sp.state.partyId) {
+      const party = this.parties.get(sp.state.partyId);
+      if (party && party.leaderId !== sp.state.id) {
+        sp.send({ type: 'toast', text: 'Only the Party Leader can open a Procedural Rift!', tone: 'warning' });
+        return;
+      }
+      if (party) {
+        for (const m of party.members) {
+          const memberSp = this.players.get(m.id);
+          if (memberSp) participants.push(memberSp);
+        }
+      }
+    }
+    if (participants.length === 0) {
+      participants.push(sp);
+    }
+
+    const instanceId = `rift_t${tier}_${generateId().slice(0, 6)}`;
+    const seed = Math.floor(this.rng() * 899_999) + 100_000;
+    const gen = generateProceduralRift(instanceId, tier, seed);
+
+    const runtime: ZoneRuntime = {
+      id: instanceId,
+      map: gen.map,
+      monsters: new Map(),
+      projectiles: new Map(),
+      loot: new Map(),
+      obelisks: [],
+      shrines: gen.shrines,
+      resourceNodes: [],
+      pq: null,
+      rift: {
+        tierConfig: gen.tierConfig,
+        instanceId,
+        seed: gen.seed,
+        roomsCount: gen.rooms.length,
+        partyId: sp.state.partyId,
+        ownerPlayerId: sp.state.id,
+        kills: 0,
+        killsRequired: gen.killsRequired,
+        bossDefeated: false,
+        startedAt: nowMs,
+        expiresAt: nowMs + gen.tierConfig.timeLimitMs,
+        completed: false,
+        failed: false,
+        returnAt: null
+      }
+    };
+
+    for (const spawn of gen.spawns) {
+      this.spawnMonsterInZone(runtime, spawn.templateId, spawn.x, spawn.y, {
+        isElite: spawn.isElite,
+        affixes: spawn.affixes,
+        isTreasureGoblin: spawn.isTreasureGoblin,
+        hpScale: gen.tierConfig.hpScale,
+        atkScale: gen.tierConfig.atkScale
+      });
+    }
+
+    this.zones.set(instanceId, runtime);
+
+    for (let i = 0; i < participants.length; i++) {
+      const member = participants[i];
+      const offsetX = i === 0 ? 0 : i % 2 === 1 ? -1 : 1;
+      this.teleportPlayer(
+        member,
+        instanceId,
+        Math.max(2, Math.min(gen.map.width - 3, gen.map.spawnX + offsetX)),
+        gen.map.spawnY,
+        nowMs
+      );
+      member.send({
+        type: 'toast',
+        text: `Entered ${gen.tierConfig.name} (${gen.rooms.length} Chambers, Seed #${gen.seed})!`,
+        tone: 'info'
+      });
+    }
+  }
+
+  private handleRiftLeave(sp: ServerPlayer): void {
+    const zone = this.getZoneForPlayer(sp);
+    if (!zone.rift) return;
+    const town = OVERWORLD_BLUEPRINTS.valenhold.map;
+    this.teleportPlayer(sp, 'valenhold', town.spawnX, 5);
+    sp.send({ type: 'toast', text: 'Exited the Procedural Rift to Valenhold Haven.', tone: 'info' });
+  }
+
+  private completeRift(zone: ZoneRuntime, nowMs: number): void {
+    if (!zone.rift || zone.rift.completed) return;
+    zone.rift.completed = true;
+    zone.rift.returnAt = nowMs + 12_000;
+    const cfg = zone.rift.tierConfig;
+
+    const riftRelicPool = [
+      'moonlit_claymore',
+      'archlich_scepter',
+      'eclipse_warbow',
+      'warden_plate',
+      'crown_of_embers',
+      'signet_of_lutik',
+      'starlight_mantle',
+      'astral_gloves',
+      'starlight_pendant',
+      'crypt_warden_cloak',
+      'crypt_gauntlets'
+    ];
+
+    for (const sp of this.players.values()) {
+      if (sp.state.zoneId !== zone.id) continue;
+
+      const prevBest = sp.state.highestRiftTier ?? 0;
+      sp.state.highestRiftTier = Math.max(prevBest, cfg.tier);
+      const unlockedNext = cfg.tier > prevBest && cfg.tier < MAX_RIFT_TIER;
+
+      const { leveledUp } = grantCharacterXp(sp.state, cfg.rewardXp);
+      sp.state.gold += cfg.rewardGold;
+
+      const stones = createItemInstance('starlight_stone', { id: generateId(), quantity: cfg.rewardStones });
+      if (!this.addItemToInventory(sp.state, stones)) {
+        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: stones, rarity: stones.rarity, label: stones.name }, nowMs);
+      }
+
+      const scrollTpl =
+        cfg.tier >= 4
+          ? 'scroll_10_legend'
+          : cfg.tier >= 2
+            ? 'scroll_30_dark'
+            : 'scroll_60_atk';
+      const scroll = createItemInstance(scrollTpl, { id: generateId(), rarity: 'rare', rng: this.rng });
+      if (!this.addItemToInventory(sp.state, scroll)) {
+        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: scroll, rarity: scroll.rarity, label: scroll.name }, nowMs);
+      }
+
+      const classWeapon =
+        sp.state.classId === 'knight'
+          ? 'moonlit_claymore'
+          : sp.state.classId === 'wizard'
+            ? 'archlich_scepter'
+            : 'eclipse_warbow';
+      const chosenTpl = this.rng() < 0.45 ? classWeapon : riftRelicPool[Math.floor(this.rng() * riftRelicPool.length)];
+      const minRar = cfg.minRewardRarity;
+      const rar = rollRarity(this.rng, minRar, 0.8 + cfg.tier * 0.2);
+      const relic = createItemInstance(chosenTpl, { id: generateId(), rarity: rar, rng: this.rng });
+      if (!this.addItemToInventory(sp.state, relic)) {
+        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: relic, rarity: relic.rarity, label: relic.name }, nowMs);
+      }
+      sp.dirtySave = true;
+
+      this.emitEffect(zone.id, {
+        kind: 'levelup',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: `RIFT TIER ${cfg.tier} CLEAR!`,
+        color: '#f59e0b',
+        timestamp: nowMs
+      });
+
+      const aspectSuffix = relic.legendaryAspect ? ` ★ ${LEGENDARY_ASPECTS[relic.legendaryAspect].shortLabel}` : '';
+      const unlockMsg = unlockedNext ? ` Tier ${cfg.tier + 1} unlocked!` : '';
+      sp.send({
+        type: 'toast',
+        text: `Rift Clear! +${cfg.rewardXp} XP, +${cfg.rewardGold}g, ${RARITY_TABLE[rar].label} ${relic.name}${aspectSuffix}!${unlockMsg}`,
+        tone: 'success'
+      });
 
       if (leveledUp) {
         sp.send({ type: 'toast', text: `Level Up! Now Level ${sp.state.level}!`, tone: 'success' });
@@ -3987,52 +4597,58 @@ export class GameWorld {
       sp.lastMoveAt = nowMs;
       this.tryAutoPickupAdjacent(sp, zone, nowMs);
       this.checkPortalStep(sp, zone, nowMs);
-    } else if (stickActive) {
-      const moved = moveContinuous(
-        zone.map,
-        sp.state.x,
-        sp.state.y,
-        sp.stickVx,
-        sp.stickVy,
-        dtSec,
-        effectiveMoveSpeed
-      );
-      sp.state.x = moved.x;
-      sp.state.y = moved.y;
-      sp.lastMoveAt = nowMs;
-      sp.lastManualMoveAt = nowMs;
-      this.tryAutoPickupAdjacent(sp, zone, nowMs);
-      this.checkPortalStep(sp, zone, nowMs);
-    } else if (sp.path.length > 0) {
-      // Smooth continuous path following (for tapping distant monsters/NPCs/portals/nodes)
-      let remaining = effectiveMoveSpeed * dtSec;
-      while (remaining > 0 && sp.path.length > 0) {
-        const next = sp.path[0];
-        const dx = next.x - sp.state.x;
-        const dy = next.y - sp.state.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist <= 0.02) {
-          sp.state.x = next.x;
-          sp.state.y = next.y;
-          sp.path.shift();
-          continue;
-        }
-        this.setPlayerAim(sp, dx, dy);
-        if (dist <= remaining) {
-          sp.state.x = next.x;
-          sp.state.y = next.y;
-          remaining -= dist;
-          sp.path.shift();
-        } else {
-          sp.state.x += (dx / dist) * remaining;
-          sp.state.y += (dy / dist) * remaining;
-          remaining = 0;
-        }
+    } else {
+      if (sp.pendingFrostWake) {
+        sp.pendingFrostWake = false;
+        this.triggerFrostWake(sp, zone, sp.state.x, sp.state.y, nowMs);
       }
-      sp.lastMoveAt = nowMs;
-      this.tryAutoPickupAdjacent(sp, zone, nowMs);
-      if (sp.path.length === 0) {
+      if (stickActive) {
+        const moved = moveContinuous(
+          zone.map,
+          sp.state.x,
+          sp.state.y,
+          sp.stickVx,
+          sp.stickVy,
+          dtSec,
+          effectiveMoveSpeed
+        );
+        sp.state.x = moved.x;
+        sp.state.y = moved.y;
+        sp.lastMoveAt = nowMs;
+        sp.lastManualMoveAt = nowMs;
+        this.tryAutoPickupAdjacent(sp, zone, nowMs);
         this.checkPortalStep(sp, zone, nowMs);
+      } else if (sp.path.length > 0) {
+        // Smooth continuous path following (for tapping distant monsters/NPCs/portals/nodes)
+        let remaining = effectiveMoveSpeed * dtSec;
+        while (remaining > 0 && sp.path.length > 0) {
+          const next = sp.path[0];
+          const dx = next.x - sp.state.x;
+          const dy = next.y - sp.state.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist <= 0.02) {
+            sp.state.x = next.x;
+            sp.state.y = next.y;
+            sp.path.shift();
+            continue;
+          }
+          this.setPlayerAim(sp, dx, dy);
+          if (dist <= remaining) {
+            sp.state.x = next.x;
+            sp.state.y = next.y;
+            remaining -= dist;
+            sp.path.shift();
+          } else {
+            sp.state.x += (dx / dist) * remaining;
+            sp.state.y += (dy / dist) * remaining;
+            remaining = 0;
+          }
+        }
+        sp.lastMoveAt = nowMs;
+        this.tryAutoPickupAdjacent(sp, zone, nowMs);
+        if (sp.path.length === 0) {
+          this.checkPortalStep(sp, zone, nowMs);
+        }
       }
     }
 
@@ -4051,6 +4667,15 @@ export class GameWorld {
           sp.pendingInteraction = null;
           sp.path = [];
           this.executeObeliskInteraction(sp, zone, ob, nowMs);
+        }
+      } else if (pi.kind === 'shrine') {
+        const shrine = zone.shrines.find((s) => s.id === pi.id);
+        if (!shrine || shrine.used) {
+          sp.pendingInteraction = null;
+        } else if (chebyshevDistance(sp.state.x, sp.state.y, shrine.x, shrine.y) <= 2.3) {
+          sp.pendingInteraction = null;
+          sp.path = [];
+          this.executeShrineInteraction(sp, zone, shrine, nowMs);
         }
       } else if (pi.kind === 'node') {
         const node = zone.resourceNodes.find((n) => n.id === pi.id);
@@ -4451,6 +5076,7 @@ export class GameWorld {
             });
             this.stepSingleProjectile(zone, riposteProj, 0.025, nowMs);
           }
+          this.tryTriggerCounterWave(sp, zone, nowMs);
           grantSkillXp(sp.state.skills.defense, 6);
           sp.dirtySave = true;
           zone.projectiles.delete(proj.id);
@@ -4479,6 +5105,8 @@ export class GameWorld {
             lastAttackAt: 0,
             lastTelegraphAt: 0,
             lastChargeAt: 0,
+            lastMortarAt: 0,
+            atkScale: 1,
             chargeVx: 0,
             chargeVy: 0,
             chargeEndAt: 0,
@@ -4545,6 +5173,7 @@ export class GameWorld {
     const spec = tpl?.projectile;
     if (!tpl || !spec) return;
 
+    const scaledAtk = Math.round(tpl.attack * (mon.atkScale ?? 1));
     const baseAngle = Math.atan2(targetSp.state.y - mon.y, targetSp.state.x - mon.x);
     mon.volleyCount += 1;
 
@@ -4569,7 +5198,7 @@ export class GameWorld {
           maxRange: spec.range,
           powerMultiplier: 1,
           extraCrit: 0,
-          attackPower: tpl.attack,
+          attackPower: scaledAtk,
           pierce: false
         });
       }
@@ -4596,7 +5225,7 @@ export class GameWorld {
         maxRange: spec.range,
         powerMultiplier: 1,
         extraCrit: 0,
-        attackPower: tpl.attack,
+        attackPower: scaledAtk,
         pierce: false
       });
     }
@@ -4646,6 +5275,26 @@ export class GameWorld {
       }
     }
 
+    if (zone.rift) {
+      if (!zone.rift.completed && !zone.rift.failed && nowMs >= zone.rift.expiresAt) {
+        zone.rift.failed = true;
+        zone.rift.returnAt = nowMs + 4000;
+        this.broadcastZoneToast(zone.id, 'Rift collapsed! Returning to Valenhold...', 'danger');
+      }
+      if (zone.rift.returnAt && nowMs >= zone.rift.returnAt) {
+        const town = OVERWORLD_BLUEPRINTS.valenhold.map;
+        for (const sp of zonePlayers) {
+          this.teleportPlayer(sp, 'valenhold', town.spawnX, 5);
+        }
+        this.zones.delete(zone.id);
+        return;
+      }
+      if (zonePlayers.length === 0 && nowMs - zone.rift.startedAt > 20_000) {
+        this.zones.delete(zone.id);
+        return;
+      }
+    }
+
     for (const mon of zone.monsters.values()) {
       const tpl = MONSTER_TEMPLATES[mon.templateId];
       if (!tpl) continue;
@@ -4663,8 +5312,14 @@ export class GameWorld {
         continue;
       }
 
+      const hasteFactor = mon.affixes?.includes('haste') ? 0.68 : 1;
+      const effMoveInterval = Math.max(220, Math.round(tpl.moveIntervalMs * hasteFactor));
+      const effAtkCooldown = Math.max(450, Math.round(tpl.attackCooldownMs * hasteFactor));
+      const scaledBaseAtk = Math.round(tpl.attack * (mon.atkScale ?? 1));
+
       if (mon.telegraph && nowMs >= mon.telegraph.triggersAt) {
         const tg = mon.telegraph;
+        const isMortar = tg.label === 'Mortar Strike';
         const slamSpec = tpl.slam;
         mon.telegraph = null;
         mon.attackAnimUntil = nowMs + 340;
@@ -4676,11 +5331,11 @@ export class GameWorld {
           toX: tg.x,
           toY: tg.y,
           radius: tg.radius,
-          text: slamSpec ? `${slamSpec.label.toUpperCase()}!` : 'SLAM!',
-          color: slamSpec?.color ?? '#ef5350',
+          text: isMortar ? 'MORTAR!' : slamSpec ? `${slamSpec.label.toUpperCase()}!` : 'SLAM!',
+          color: isMortar ? '#facc15' : (slamSpec?.color ?? '#ef5350'),
           timestamp: nowMs
         });
-        const slamDamage = Math.round(tpl.attack * (slamSpec?.damageMult ?? 1.55));
+        const slamDamage = Math.round(scaledBaseAtk * (isMortar ? 1.35 : (slamSpec?.damageMult ?? 1.55)));
         for (const sp of zonePlayers) {
           if (Math.hypot(sp.state.x - tg.x, sp.state.y - tg.y) <= tg.radius + 0.3) {
             this.applyMonsterHitToPlayer(mon, slamDamage, sp, zone, nowMs);
@@ -4692,6 +5347,52 @@ export class GameWorld {
         mon.targetPlayerId = null;
         if (mon.chargeState || mon.telegraph) {
           this.resetMonsterCombatState(mon);
+        }
+        continue;
+      }
+
+      // Gilded Treasure Goblin AI: flees away from nearby players instead of fighting!
+      if (mon.isTreasureGoblin) {
+        let nearest: ServerPlayer | null = null;
+        let nearestDist = tpl.aggroRange + 1;
+        for (const p of zonePlayers) {
+          const d = Math.hypot(mon.x - p.state.x, mon.y - p.state.y);
+          if (d < nearestDist) {
+            nearestDist = d;
+            nearest = p;
+          }
+        }
+        if (nearest && nearestDist <= tpl.aggroRange && nowMs - mon.lastMoveAt >= effMoveInterval) {
+          const dirs: Array<[number, number]> = [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+            [1, 1],
+            [1, -1],
+            [-1, 1],
+            [-1, -1]
+          ];
+          let bestX = mon.x;
+          let bestY = mon.y;
+          let bestScore = nearestDist;
+          for (const [dx, dy] of dirs) {
+            const nx = Math.round(mon.x) + dx;
+            const ny = Math.round(mon.y) + dy;
+            if (!isTileWalkable(zone.map, nx, ny)) continue;
+            const d = Math.hypot(nx - nearest.state.x, ny - nearest.state.y);
+            if (d > bestScore) {
+              bestScore = d;
+              bestX = nx;
+              bestY = ny;
+            }
+          }
+          if (bestX !== mon.x || bestY !== mon.y) {
+            mon.dir = this.directionToward(mon.x, mon.y, bestX, bestY);
+            mon.x = bestX;
+            mon.y = bestY;
+            mon.lastMoveAt = nowMs;
+          }
         }
         continue;
       }
@@ -4795,7 +5496,7 @@ export class GameWorld {
                 });
                 this.applyMonsterHitToPlayer(
                   mon,
-                  Math.round(tpl.attack * chargeSpec.damageMult),
+                  Math.round(scaledBaseAtk * chargeSpec.damageMult),
                   sp,
                   zone,
                   nowMs
@@ -4817,7 +5518,7 @@ export class GameWorld {
             mon.chargeWindupUntil = undefined;
             mon.chargeHitIds.clear();
             mon.lastMoveAt = nowMs;
-            mon.lastAttackAt = nowMs - Math.floor(tpl.attackCooldownMs * 0.4);
+            mon.lastAttackAt = nowMs - Math.floor(effAtkCooldown * 0.4);
           }
           continue;
         }
@@ -4842,7 +5543,7 @@ export class GameWorld {
 
       if (!targetSp) {
         const homeDist = Math.hypot(mon.x - mon.homeX, mon.y - mon.homeY);
-        if (homeDist > 0.08 && nowMs - mon.lastMoveAt >= tpl.moveIntervalMs * 1.6) {
+        if (homeDist > 0.08 && nowMs - mon.lastMoveAt >= effMoveInterval * 1.6) {
           const back = findPath(zone.map, mon.x, mon.y, mon.homeX, mon.homeY, 80);
           if (back.length > 0) {
             mon.dir = this.directionToward(mon.x, mon.y, back[0].x, back[0].y);
@@ -4859,6 +5560,25 @@ export class GameWorld {
       }
 
       const dist = Math.hypot(mon.x - targetSp.state.x, mon.y - targetSp.state.y);
+
+      // Elite Affix: Mortar — lobs fiery telegraphed bombardment at ranged players
+      if (
+        mon.affixes?.includes('mortar') &&
+        !mon.telegraph &&
+        dist >= 2.5 &&
+        dist <= 8.0 &&
+        (mon.lastMortarAt === 0 || nowMs - mon.lastMortarAt >= 4800)
+      ) {
+        mon.lastMortarAt = nowMs;
+        mon.telegraph = {
+          x: targetSp.state.x,
+          y: targetSp.state.y,
+          radius: 1.7,
+          startedAt: nowMs,
+          triggersAt: nowMs + 1150,
+          label: 'Mortar Strike'
+        };
+      }
 
       // Telegraphed Charge Attack initiation (e.g. Wild Boar!)
       if (
@@ -4921,7 +5641,7 @@ export class GameWorld {
 
       const approachLimit = tpl.preferredRange ?? Math.min(tpl.attackRange, 2.2);
       const minStepClearance = tpl.projectile ? 0.7 : 0.45;
-      if (dist > approachLimit && nowMs - mon.lastMoveAt >= tpl.moveIntervalMs) {
+      if (dist > approachLimit && nowMs - mon.lastMoveAt >= effMoveInterval) {
         const path = findPath(zone.map, mon.x, mon.y, targetSp.state.x, targetSp.state.y, 120);
         if (path.length > 0 && Math.hypot(path[0].x - targetSp.state.x, path[0].y - targetSp.state.y) > minStepClearance) {
           mon.dir = this.directionToward(mon.x, mon.y, path[0].x, path[0].y);
@@ -4931,7 +5651,7 @@ export class GameWorld {
         }
       }
 
-      if (dist <= tpl.attackRange && nowMs - mon.lastAttackAt >= tpl.attackCooldownMs) {
+      if (dist <= tpl.attackRange && nowMs - mon.lastAttackAt >= effAtkCooldown) {
         mon.lastAttackAt = nowMs;
         const dx = targetSp.state.x - mon.x;
         const dy = targetSp.state.y - mon.y;
@@ -4959,7 +5679,7 @@ export class GameWorld {
             color: tpl.meleeColor ?? '#f2e8d5',
             timestamp: nowMs
           });
-          this.applyMonsterHitToPlayer(mon, tpl.attack, targetSp, zone, nowMs);
+          this.applyMonsterHitToPlayer(mon, scaledBaseAtk, targetSp, zone, nowMs);
         }
       }
     }
@@ -4993,6 +5713,7 @@ export class GameWorld {
     sp.lastCombatAt = nowMs;
 
     const isBlocking = nowMs < sp.state.blockUntil;
+    const hadShield = sp.state.shieldHp > 0;
     if (isBlocking && !fromProjectile) {
       // Knight Shield Block mitigates 75% of melee & AoE slam hits
       dmg = Math.max(0, Math.round(dmg * 0.25));
@@ -5006,6 +5727,22 @@ export class GameWorld {
 
     if (dmg > 0) {
       sp.state.hp = Math.max(0, sp.state.hp - dmg);
+      // Elite Affix: Vampiric — heals monster for 25% of damage dealt
+      if (mon.hp > 0 && mon.affixes?.includes('vampiric')) {
+        const vampHeal = Math.max(1, Math.round(dmg * 0.25));
+        mon.hp = Math.min(mon.maxHp, mon.hp + vampHeal);
+        this.emitEffect(zone.id, {
+          kind: 'heal',
+          fromX: mon.x,
+          fromY: mon.y,
+          toX: mon.x,
+          toY: mon.y,
+          value: vampHeal,
+          text: `+${vampHeal}`,
+          color: '#f43f5e',
+          timestamp: nowMs
+        });
+      }
     }
 
     this.emitEffect(zone.id, {
@@ -5019,6 +5756,10 @@ export class GameWorld {
       color: isBlocking ? '#6bb8ff' : dmg > 0 ? '#ff7066' : '#73b3ff',
       timestamp: nowMs
     });
+
+    if (isBlocking || hadShield) {
+      this.tryTriggerCounterWave(sp, zone, nowMs);
+    }
 
     const defXp = mon.isTrainingDummy ? 5 : Math.max(4, Math.round(3 + mon.level * 1.4));
     const defLeveled = grantSkillXp(sp.state.skills.defense, defXp);
@@ -5112,6 +5853,10 @@ export class GameWorld {
         level: mon.level,
         isBoss: mon.isBoss,
         isTrainingDummy: mon.isTrainingDummy,
+        isElite: mon.isElite,
+        affixes: mon.affixes,
+        eliteShieldHp: mon.eliteShieldHp,
+        isTreasureGoblin: mon.isTreasureGoblin,
         sprite: mon.sprite,
         targetPlayerId: mon.targetPlayerId,
         telegraph: mon.telegraph,
@@ -5166,6 +5911,24 @@ export class GameWorld {
       };
     }
 
+    let rift: RiftInstanceInfo | null = null;
+    if (zone.rift) {
+      rift = {
+        instanceId: zone.rift.instanceId,
+        tier: zone.rift.tierConfig.tier,
+        seed: zone.rift.seed,
+        name: zone.rift.tierConfig.name,
+        kills: zone.rift.kills,
+        killsRequired: zone.rift.killsRequired,
+        bossSpawned: true,
+        bossDefeated: zone.rift.bossDefeated,
+        roomsCount: zone.rift.roomsCount,
+        timeLeftMs: Math.max(0, zone.rift.expiresAt - nowMs),
+        completed: zone.rift.completed,
+        failed: zone.rift.failed
+      };
+    }
+
     return {
       zoneId: zone.id,
       zoneName: zone.map.name,
@@ -5179,8 +5942,10 @@ export class GameWorld {
       npcs: zone.map.npcs,
       portals: zone.map.portals,
       obelisks: zone.obelisks,
+      shrines: zone.shrines,
       resourceNodes: zone.resourceNodes,
-      pq
+      pq,
+      rift
     };
   }
 

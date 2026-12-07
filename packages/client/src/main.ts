@@ -1216,6 +1216,9 @@ const joystick = new DynamicJoystick({
       case 'obelisk':
         network.send({ type: 'interact_obelisk', obeliskId: hit.obelisk.id });
         break;
+      case 'shrine':
+        network.send({ type: 'interact_shrine', shrineId: hit.shrine.id });
+        break;
       case 'node':
         network.send({ type: 'interact_node', nodeId: hit.node.id });
         break;
@@ -1496,7 +1499,11 @@ onInstantTap(dockSound, () => {
 });
 
 onInstantTap(btnLeavePq, () => {
-  network.send({ type: 'pq_leave' });
+  if (currentSnapshot?.rift) {
+    network.send({ type: 'rift_leave' });
+  } else {
+    network.send({ type: 'pq_leave' });
+  }
 });
 
 onInstantTap(btnReconnectNow, () => {
@@ -2259,18 +2266,33 @@ function updateHud(): void {
       : undefined;
   if (targeted) {
     targetFrame.hidden = false;
-    targetName.textContent = targeted.isBoss ? `♛ ${targeted.name}` : targeted.name;
+    const affixNote =
+      targeted.affixes && targeted.affixes.length > 0
+        ? ` [${targeted.affixes.map((a) => a.toUpperCase()).join('•')}]`
+        : '';
+    targetName.textContent = targeted.isBoss
+      ? `♛ ${targeted.name}${affixNote}`
+      : targeted.isTreasureGoblin
+        ? `💰 ${targeted.name}`
+        : targeted.isElite
+          ? `★ ${targeted.name}${affixNote}`
+          : targeted.name;
     targetLevel.textContent = `Lv.${targeted.level}`;
     targetHpFill.style.width = `${Math.max(0, (targeted.hp / Math.max(1, targeted.maxHp)) * 100)}%`;
-    targetHpText.textContent = `${targeted.hp} / ${targeted.maxHp}`;
+    targetHpText.textContent =
+      (targeted.eliteShieldHp ?? 0) > 0
+        ? `${targeted.hp}/${targeted.maxHp} (+${targeted.eliteShieldHp} Ward)`
+        : `${targeted.hp} / ${targeted.maxHp}`;
   } else {
     targetFrame.hidden = true;
   }
 
   const pq = currentSnapshot?.pq ?? null;
+  const rift = currentSnapshot?.rift ?? null;
   if (pq) {
     pqBanner.hidden = false;
     btnLeavePq.hidden = false;
+    btnLeavePq.textContent = 'Leave PQ';
     pqStageTitle.textContent = `${pq.name} • ${pq.stageTitle}`;
     pqObjective.textContent = pq.objectiveText;
     const totalSec = Math.ceil(pq.timeLeftMs / 1000);
@@ -2279,6 +2301,25 @@ function updateHud(): void {
     pqTimer.textContent = `${min}:${sec}`;
     pqProgressFill.style.width = `${Math.min(100, (pq.progress / Math.max(1, pq.goal)) * 100)}%`;
     pqProgressText.textContent = `${pq.progress} / ${pq.goal}`;
+  } else if (rift) {
+    pqBanner.hidden = false;
+    btnLeavePq.hidden = false;
+    btnLeavePq.textContent = 'Leave Rift';
+    pqStageTitle.textContent = `${rift.name} • ${rift.roomsCount} Chambers`;
+    pqObjective.textContent = rift.completed
+      ? 'Rift Guardian Slain! Collect loot — returning to Valenhold soon...'
+      : `Slay the Rift Guardian in the final chamber (Seed #${rift.seed})`;
+    const totalSec = Math.ceil(rift.timeLeftMs / 1000);
+    const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
+    const sec = String(totalSec % 60).padStart(2, '0');
+    pqTimer.textContent = `${min}:${sec}`;
+    const pct = rift.bossDefeated
+      ? 100
+      : Math.min(95, (rift.kills / Math.max(1, rift.killsRequired)) * 100);
+    pqProgressFill.style.width = `${pct}%`;
+    pqProgressText.textContent = rift.bossDefeated
+      ? 'Guardian Slain ✓'
+      : `Kills ${rift.kills}/${rift.killsRequired} • Boss Alive`;
   } else {
     pqBanner.hidden = true;
     btnLeavePq.hidden = true;
