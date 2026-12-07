@@ -144,6 +144,11 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   // Normalize flexible Q / E quick consumable bindings
   parsed.quickConsumables = getQuickConsumableSlots(parsed);
 
+  // Backfill compact OSRS quest progress record map for existing saved heroes
+  if (!parsed.quests || typeof parsed.quests !== 'object') {
+    parsed.quests = {};
+  }
+
   // Ensure existing starter characters receive their class's new Level-1 defensive/mobility ability
   const signatureSpell =
     cls.id === 'knight'
@@ -179,11 +184,10 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     equipment.offhand = createItemInstance(cls.starterOffhandId, { id: generateId(), rarity: 'common' });
   }
 
+  // First Fishing Pole & Woodcutting Axe are earned through quests ("Line & Lure" & "The Woodsman's Edge")
   const inventory = [
     createItemInstance('health_potion', { id: generateId(), quantity: 4 }),
     createItemInstance('mana_potion', { id: generateId(), quantity: 4 }),
-    createItemInstance('wooden_fishing_pole', { id: generateId(), quantity: 1 }),
-    createItemInstance('iron_hatchet', { id: generateId(), quantity: 1 }),
     createItemInstance('starlight_stone', { id: generateId(), quantity: 3 }),
     createItemInstance('safe_charm', { id: generateId(), quantity: 1 })
   ];
@@ -224,6 +228,7 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     actionBars: defaultBars,
     activeActionBar: 0,
     quickConsumables: ['health_potion', 'mana_potion'],
+    quests: {},
     spellCooldowns: {},
     targetId: null,
     partyId: null,

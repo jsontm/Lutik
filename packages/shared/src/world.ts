@@ -39,6 +39,21 @@ import {
 } from './playerFactory.js';
 import { PQ_DEFINITIONS, type PqDefinition } from './pq.js';
 import {
+  applyQuestEvent,
+  buildNpcDialogue,
+  checkQuestRequirements,
+  getPlayerQuestPoints,
+  getQuestProgress,
+  getQuestStatus,
+  getQuestUnlockLabel,
+  getRequiredQuestUnlockForTemplate,
+  hasQuestUnlock,
+  QUEST_DEFINITIONS,
+  QUEST_UNLOCK_METADATA,
+  type QuestDefinition,
+  type QuestWorldEvent
+} from './quests.js';
+import {
   COOKING_RECIPES,
   FISHING_SPOT_TIERS,
   getBestToolInInventory,
@@ -64,6 +79,7 @@ import type {
   PqInstanceInfo,
   ProjectileState,
   PublicPlayer,
+  QuestCompleteEvent,
   ResourceNodeState,
   ServerMessage,
   UpgradeResult,
@@ -176,6 +192,7 @@ interface ServerPlayer {
   manualAimX: number;
   manualAimY: number;
   lastInventoryFullNoticeAt: number;
+  lastLockedPortalNoticeAt: number;
   dirtySave: boolean;
 }
 
@@ -419,6 +436,7 @@ export class GameWorld {
       manualAimX: 0,
       manualAimY: 0,
       lastInventoryFullNoticeAt: 0,
+      lastLockedPortalNoticeAt: 0,
       dirtySave: false
     };
     this.players.set(state.id, sp);
@@ -557,6 +575,9 @@ export class GameWorld {
       case 'interact_npc':
         this.handleInteractNpc(sp, msg.npcId, nowMs);
         return;
+      case 'quest_dialogue_action':
+        this.handleQuestDialogueAction(sp, msg.npcId, msg.action, msg.questId, nowMs);
+        return;
       case 'interact_obelisk':
         this.handleInteractObelisk(sp, msg.obeliskId, nowMs);
         return;
@@ -579,7 +600,7 @@ export class GameWorld {
         this.handleCookRecipe(sp, msg.recipeId, msg.count ?? 1, nowMs);
         return;
       case 'use_portal':
-        this.handleUsePortal(sp, msg.portalId);
+        this.handleUsePortal(sp, msg.portalId, nowMs);
         return;
       case 'party_create':
         this.handlePartyCreate(sp, msg.name);
@@ -1371,6 +1392,12 @@ export class GameWorld {
           tone: 'success'
         });
       }
+      this.dispatchQuestEvent(
+        member,
+        zone,
+        { kind: 'monster_kill', monsterTemplateId: mon.templateId, zoneId: zone.id },
+        nowMs
+      );
     }
 
     const goldDrop = Math.round(tpl.goldMin + this.rng() * (tpl.goldMax - tpl.goldMin));
@@ -1745,6 +1772,15 @@ export class GameWorld {
       MERCHANT_STOCK.find((m) => m.templateId === templateId) ??
       SKILLING_VENDOR_STOCK.find((m) => m.templateId === templateId);
     if (!offer) return;
+    const reqUnlock = getRequiredQuestUnlockForTemplate(templateId);
+    if (reqUnlock && !hasQuestUnlock(sp.state, reqUnlock)) {
+      const meta = QUEST_UNLOCK_METADATA[reqUnlock];
+      const msg = meta
+        ? `Locked! Complete "${meta.questName}" to purchase this tool (${meta.startHint})`
+        : 'Locked! Complete the required quest to purchase this item.';
+      sp.send({ type: 'toast', text: msg, tone: 'warning' });
+      return;
+    }
     if (sp.state.gold < offer.price) {
       sp.send({ type: 'toast', text: `Need ${offer.price}g to purchase.`, tone: 'warning' });
       return;
@@ -1918,6 +1954,15 @@ export class GameWorld {
   }
 
   private executeNpcInteraction(sp: ServerPlayer, npc: NpcState, nowMs: number): void {
+    const dialogue = buildNpcDialogue(sp.state, npc);
+    if (dialogue) {
+      sp.send({ type: 'npc_dialogue', payload: dialogue });
+      return;
+    }
+    this.executeNpcService(sp, npc, nowMs);
+  }
+
+  private executeNpcService(sp: ServerPlayer, npc: NpcState, nowMs: number): void {
     if (npc.role === 'healer') {
       sp.state.hp = sp.state.maxHp;
       sp.state.mp = sp.state.maxMp;
@@ -1935,6 +1980,252 @@ export class GameWorld {
       return;
     }
     sp.send({ type: 'npc_open', npc });
+  }
+
+  private handleQuestDialogueAction(
+    sp: ServerPlayer,
+    npcId: string,
+    action: 'accept_quest' | 'advance_quest' | 'open_service',
+    questId: string | undefined,
+    nowMs: number
+  ): void {
+    const zone = this.getZoneForPlayer(sp);
+    const npc = zone.map.npcs.find((n) => n.id === npcId);
+    if (!npc) return;
+    if (chebyshevDistance(sp.state.x, sp.state.y, npc.x, npc.y) > 3) {
+      sp.send({ type: 'toast', text: `Move closer to ${npc.name} to continue talking.`, tone: 'warning' });
+      return;
+    }
+
+    if (action === 'open_service') {
+      this.executeNpcService(sp, npc, nowMs);
+      return;
+    }
+
+    if (!questId) return;
+    const quest = QUEST_DEFINITIONS[questId];
+    if (!quest) return;
+    if (!sp.state.quests) sp.state.quests = {};
+
+    if (action === 'accept_quest') {
+      if (quest.startNpcId !== npc.id) return;
+      if (getQuestStatus(sp.state, quest.id) !== 'not_started') return;
+      const reqCheck = checkQuestRequirements(sp.state, quest);
+      if (!reqCheck.met) {
+        const unmet = reqCheck.checks
+          .filter((c) => !c.met)
+          .map((c) => c.label)
+          .join(', ');
+        sp.send({ type: 'toast', text: `Requirements not met: ${unmet}.`, tone: 'warning' });
+        return;
+      }
+
+      sp.state.quests[quest.id] = {
+        status: 'in_progress',
+        stage: 0,
+        counters: {},
+        startedAt: nowMs
+      };
+      sp.dirtySave = true;
+
+      this.emitEffect(zone.id, {
+        kind: 'skillup',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: 'QUEST STARTED!',
+        color: '#f6d365',
+        timestamp: nowMs
+      });
+      sp.send({
+        type: 'toast',
+        text: `Quest Started: ${quest.name} — ${quest.stages[0]?.objectiveLabel ?? quest.acceptDialogue.acceptedReply}`,
+        tone: 'info'
+      });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+
+    if (action === 'advance_quest') {
+      const rec = getQuestProgress(sp.state, quest.id);
+      if (rec.status !== 'in_progress') return;
+      const stage = quest.stages[rec.stage];
+      if (!stage) return;
+
+      const obj = stage.objective;
+      if (obj.kind === 'talk_npc') {
+        if (obj.npcId !== npc.id) return;
+        if (rec.stage + 1 >= quest.stages.length) {
+          this.completeQuest(sp, zone, quest, nowMs);
+        } else {
+          rec.stage += 1;
+          sp.state.quests[quest.id] = rec;
+          sp.dirtySave = true;
+          const nextStage = quest.stages[rec.stage];
+          sp.send({ type: 'toast', text: `${npc.name}: ${obj.npcReply}`, tone: 'info' });
+          sp.send({
+            type: 'toast',
+            text: `Quest Updated (${quest.name}): ${nextStage.objectiveLabel}`,
+            tone: 'success'
+          });
+          this.sendZoneSnapshotToPlayer(sp, nowMs);
+        }
+        return;
+      }
+
+      if (obj.kind === 'deliver_item') {
+        if (obj.npcId !== npc.id) return;
+        const owned = sp.state.inventory.reduce(
+          (sum, item) => (item.templateId === obj.itemTemplateId ? sum + item.quantity : sum),
+          0
+        );
+        if (owned < obj.count) {
+          sp.send({ type: 'toast', text: obj.missingHint, tone: 'warning' });
+          return;
+        }
+        if (obj.consume !== false) {
+          this.consumeMaterial(sp.state, obj.itemTemplateId, obj.count);
+        }
+        if (rec.stage + 1 >= quest.stages.length) {
+          this.completeQuest(sp, zone, quest, nowMs);
+        } else {
+          rec.stage += 1;
+          sp.state.quests[quest.id] = rec;
+          sp.dirtySave = true;
+          const nextStage = quest.stages[rec.stage];
+          sp.send({ type: 'toast', text: `${npc.name}: ${obj.npcReply}`, tone: 'info' });
+          sp.send({
+            type: 'toast',
+            text: `Quest Updated (${quest.name}): ${nextStage.objectiveLabel}`,
+            tone: 'success'
+          });
+          this.sendZoneSnapshotToPlayer(sp, nowMs);
+        }
+      }
+    }
+  }
+
+  private completeQuest(sp: ServerPlayer, zone: ZoneRuntime, quest: QuestDefinition, nowMs: number): void {
+    if (!sp.state.quests) sp.state.quests = {};
+    const prev = sp.state.quests[quest.id];
+    sp.state.quests[quest.id] = {
+      status: 'completed',
+      stage: quest.stages.length,
+      counters: prev?.counters,
+      startedAt: prev?.startedAt ?? nowMs,
+      completedAt: nowMs
+    };
+
+    const rw = quest.rewards;
+    if (rw.gold && rw.gold > 0) {
+      sp.state.gold += rw.gold;
+    }
+    if (rw.xp && rw.xp > 0) {
+      const { leveledUp } = grantCharacterXp(sp.state, rw.xp);
+      if (leveledUp) {
+        this.emitEffect(zone.id, {
+          kind: 'levelup',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          text: `LEVEL ${sp.state.level}!`,
+          color: '#ffd54f',
+          timestamp: nowMs
+        });
+      }
+    }
+
+    const grantedSkillXp: Array<{ skill: string; xp: number }> = [];
+    if (rw.skillXp) {
+      for (const [skillKey, xpVal] of Object.entries(rw.skillXp) as Array<[keyof PlayerState['skills'], number]>) {
+        if (!xpVal || xpVal <= 0) continue;
+        if (skillKey === 'fishing' || skillKey === 'woodcutting' || skillKey === 'cooking') {
+          this.grantLifeSkillXp(sp, zone, skillKey, xpVal, nowMs);
+        } else {
+          grantSkillXp(sp.state.skills[skillKey], xpVal);
+        }
+        grantedSkillXp.push({ skill: skillKey, xp: xpVal });
+      }
+    }
+
+    const grantedItems: Array<{ templateId: string; name: string; quantity: number }> = [];
+    if (rw.items) {
+      for (const entry of rw.items) {
+        const qty = entry.quantity ?? 1;
+        const tpl = ITEM_TEMPLATES[entry.templateId];
+        if (!tpl) continue;
+        const inst = createItemInstance(entry.templateId, { id: generateId(), quantity: qty, rng: this.rng });
+        const added = this.addItemToInventory(sp.state, inst);
+        if (!added) {
+          this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: inst, rarity: inst.rarity, label: inst.name }, nowMs);
+          this.notifyInventoryFull(sp, inst.name, nowMs, true);
+        }
+        grantedItems.push({ templateId: tpl.id, name: tpl.name, quantity: qty });
+      }
+    }
+
+    const unlockLabels = (rw.unlocks ?? []).map((id) => getQuestUnlockLabel(id));
+    const qpTotals = getPlayerQuestPoints(sp.state);
+    sp.dirtySave = true;
+
+    this.emitEffect(zone.id, {
+      kind: 'levelup',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: 'QUEST COMPLETE!',
+      color: '#6ee787',
+      timestamp: nowMs
+    });
+
+    const event: QuestCompleteEvent = {
+      questId: quest.id,
+      questName: quest.name,
+      difficulty: quest.difficulty,
+      questPoints: quest.questPoints,
+      totalQuestPoints: qpTotals.earned,
+      gold: rw.gold,
+      xp: rw.xp,
+      items: grantedItems,
+      skillXp: grantedSkillXp,
+      unlockLabels,
+      completionSummary: quest.completionSummary
+    };
+
+    sp.send({ type: 'quest_complete', event });
+    sp.send({
+      type: 'toast',
+      text: `Quest Complete: ${quest.name}! (+${quest.questPoints} QP)`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private dispatchQuestEvent(
+    sp: ServerPlayer,
+    zone: ZoneRuntime,
+    event: QuestWorldEvent,
+    nowMs: number
+  ): void {
+    const res = applyQuestEvent(sp.state, event);
+    if (!res.changed) return;
+    sp.dirtySave = true;
+    for (const toast of res.toasts) {
+      sp.send({ type: 'toast', text: toast.text, tone: toast.tone });
+    }
+    this.emitEffect(zone.id, {
+      kind: 'skillup',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: 'QUEST PROGRESS',
+      color: '#f6d365',
+      timestamp: nowMs
+    });
   }
 
   private handleInteractObelisk(sp: ServerPlayer, obeliskId: string, nowMs: number): void {
@@ -2078,9 +2369,12 @@ export class GameWorld {
       }
       const pole = getBestToolInInventory(sp.state.inventory, 'fishing_pole', fishingLvl);
       if (!pole) {
+        const unlocked = hasQuestUnlock(sp.state, 'fishing_poles');
         sp.send({
           type: 'toast',
-          text: 'You need a Fishing Pole in your Bag! Buy one from Old Barnaby or Bram (30g).',
+          text: unlocked
+            ? 'You need a Fishing Pole in your Bag! Buy one from Old Barnaby or Bram (30g).'
+            : 'You need a Fishing Pole! Speak to Old Barnaby at Mirrorlake Shores to start "Line & Lure".',
           tone: 'warning'
         });
         return;
@@ -2151,9 +2445,12 @@ export class GameWorld {
       }
       const axe = getBestToolInInventory(sp.state.inventory, 'axe', wcLvl);
       if (!axe) {
+        const unlocked = hasQuestUnlock(sp.state, 'woodcutting_axes');
         sp.send({
           type: 'toast',
-          text: 'You need a Woodcutting Axe in your Bag! Buy an Iron Hatchet from Forester Rowan or Bram (30g).',
+          text: unlocked
+            ? 'You need a Woodcutting Axe in your Bag! Buy an Iron Hatchet from Forester Rowan or Bram (30g).'
+            : 'You need a Woodcutting Axe! Speak to Forester Rowan in Whisperwood Grove to start "The Woodsman\'s Edge".',
           tone: 'warning'
         });
         return;
@@ -2263,6 +2560,12 @@ export class GameWorld {
       text: `Caught ${fishTpl.name}! (+${xpGain} Fishing XP${perfect ? ' • Perfect!' : ''})`,
       tone: 'success'
     });
+    this.dispatchQuestEvent(
+      sp,
+      zone,
+      { kind: 'fish_caught', fishTemplateId: session.fishTemplateId, zoneId: zone.id },
+      nowMs
+    );
   }
 
   private handleWoodcutSweetSpot(sp: ServerPlayer, nodeId: string, nowMs: number): void {
@@ -2367,6 +2670,12 @@ export class GameWorld {
       text: `Chopped ${treeDef.name}: +${qty} ${logItem.name} (+${xpGain} Woodcutting XP)!`,
       tone: 'success'
     });
+    this.dispatchQuestEvent(
+      sp,
+      zone,
+      { kind: 'tree_chopped', logTemplateId: treeDef.logTemplateId, zoneId: zone.id },
+      nowMs
+    );
   }
 
   private handleCookRecipe(sp: ServerPlayer, recipeId: string, rawCount: number, nowMs: number): void {
@@ -2455,18 +2764,46 @@ export class GameWorld {
       text: `Cooked ${maxCraftable}× ${outTpl.name}! (+${totalXp} Cooking XP) — Bind it to Q or E in your Bag!`,
       tone: 'success'
     });
+    for (let i = 0; i < maxCraftable; i++) {
+      this.dispatchQuestEvent(
+        sp,
+        zone,
+        { kind: 'recipe_cooked', recipeId: recipe.id, outputTemplateId: recipe.outputTemplateId },
+        nowMs
+      );
+    }
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
-  private handleUsePortal(sp: ServerPlayer, portalId: string): void {
+  private checkPortalAccess(sp: ServerPlayer, portal: ZoneMapData['portals'][number], nowMs: number, isManual: boolean): boolean {
+    if (portal.locked) return false;
+    if (portal.requiredQuestUnlock && !hasQuestUnlock(sp.state, portal.requiredQuestUnlock)) {
+      const cooldown = isManual ? 350 : 3000;
+      if (sp.lastLockedPortalNoticeAt === 0 || nowMs - sp.lastLockedPortalNoticeAt >= cooldown) {
+        sp.lastLockedPortalNoticeAt = nowMs;
+        const meta = QUEST_UNLOCK_METADATA[portal.requiredQuestUnlock];
+        const hint =
+          portal.lockedHint ??
+          (meta ? `Sealed! Complete "${meta.questName}" to enter (${meta.startHint})` : 'This portal is sealed by a quest.');
+        sp.send({ type: 'toast', text: hint, tone: 'warning' });
+      }
+      return false;
+    }
+    return true;
+  }
+
+  private handleUsePortal(sp: ServerPlayer, portalId: string, nowMs = Date.now()): void {
     const zone = this.getZoneForPlayer(sp);
     const portal = zone.map.portals.find((p) => p.id === portalId);
     if (!portal) return;
 
     this.clearTarget(sp);
     this.cancelActiveSkilling(sp, true);
+    if (!this.checkPortalAccess(sp, portal, nowMs, true)) {
+      return;
+    }
     if (chebyshevDistance(sp.state.x, sp.state.y, portal.x, portal.y) <= 2) {
-      this.teleportPlayer(sp, portal.targetZoneId, portal.targetX, portal.targetY);
+      this.teleportPlayer(sp, portal.targetZoneId, portal.targetX, portal.targetY, nowMs);
     } else {
       sp.pendingInteraction = { kind: 'portal', id: portal.id };
       sp.path = findPath(zone.map, sp.state.x, sp.state.y, portal.x, portal.y);
@@ -2478,7 +2815,7 @@ export class GameWorld {
     const portal = zone.map.portals.find(
       (p) => !p.locked && Math.hypot(p.x - sp.state.x, p.y - sp.state.y) <= 0.58
     );
-    if (portal) {
+    if (portal && this.checkPortalAccess(sp, portal, nowMs, false)) {
       this.teleportPlayer(sp, portal.targetZoneId, portal.targetX, portal.targetY, nowMs);
     }
   }
@@ -2506,6 +2843,8 @@ export class GameWorld {
     sp.lastTeleportAt = nowMs;
     sp.pendingInteraction = null;
     sp.dirtySave = true;
+
+    this.dispatchQuestEvent(sp, targetZone, { kind: 'zone_entered', zoneId: targetZone.id }, nowMs);
 
     sp.send({
       type: 'zone_change',
@@ -2941,7 +3280,9 @@ export class GameWorld {
         if (portal && chebyshevDistance(sp.state.x, sp.state.y, portal.x, portal.y) <= 2) {
           sp.pendingInteraction = null;
           sp.path = [];
-          this.teleportPlayer(sp, portal.targetZoneId, portal.targetX, portal.targetY, nowMs);
+          if (this.checkPortalAccess(sp, portal, nowMs, true)) {
+            this.teleportPlayer(sp, portal.targetZoneId, portal.targetX, portal.targetY, nowMs);
+          }
           return;
         }
       } else if (pi.kind === 'loot') {

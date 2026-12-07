@@ -686,6 +686,17 @@ function buildMirrorlake(): ZoneBlueprint {
           targetZoneId: 'whisperwood',
           targetX: 2,
           targetY: 10
+        },
+        {
+          id: 'portal_mirrorlake_starlight',
+          x: 10,
+          y: 12,
+          label: 'Starlight Cove (Quest Zone)',
+          targetZoneId: 'starlight_cove',
+          targetX: 11,
+          targetY: 13,
+          requiredQuestUnlock: 'zone_starlight_cove',
+          lockedHint: 'Complete "Lantern of Starlight Cove" (Sister Elara in Valenhold) to awaken this crossing!'
         }
       ]
     },
@@ -917,10 +928,180 @@ function buildWhisperwood(): ZoneBlueprint {
   };
 }
 
+function buildStarlightCove(): ZoneBlueprint {
+  const w = 24;
+  const h = 16;
+  const tiles = makeGrid(w, h, 'water', 'water');
+
+  // Lush central crescent island surrounded by moonlit waters
+  paintRect(tiles, 4, 3, 19, 12, 'grass');
+  // Trim outer island corners for organic cove silhouette
+  tiles[3][4] = 'water';
+  tiles[3][5] = 'water';
+  tiles[3][18] = 'water';
+  tiles[3][19] = 'water';
+  tiles[12][4] = 'water';
+  tiles[12][19] = 'water';
+
+  // Cobblestone Starlight Shrine & warm dirt boardwalks
+  paintRect(tiles, 10, 6, 13, 8, 'stone');
+  paintRect(tiles, 11, 8, 12, 13, 'path');
+  paintRect(tiles, 6, 7, 17, 7, 'path');
+
+  // Arrival South Pier + West & East Deep-Water Fishing Piers
+  paintRect(tiles, 11, 13, 12, 14, 'bridge');
+  paintRect(tiles, 2, 7, 4, 7, 'bridge');
+  paintRect(tiles, 19, 7, 21, 7, 'bridge');
+  paintRect(tiles, 11, 2, 12, 3, 'bridge');
+
+  // Ornamental sanctuary trees
+  tiles[4][6] = 'tree';
+  tiles[4][17] = 'tree';
+  tiles[11][6] = 'tree';
+  tiles[11][17] = 'tree';
+
+  return {
+    map: {
+      id: 'starlight_cove',
+      name: 'Starlight Cove',
+      subtitle: 'Quest-Unlocked Sanctuary • Deep Waters & Ancient Elderwoods',
+      width: w,
+      height: h,
+      isSafeZone: true,
+      spawnX: 11,
+      spawnY: 13,
+      tiles,
+      npcs: [],
+      resourceNodes: [
+        // High-tier Deep Dropoff & Cove fishing spots
+        {
+          id: 'fish_cove_west',
+          kind: 'fishing_spot',
+          tierId: 'deep_fish',
+          name: 'Starlight Deep (Lv.5)',
+          x: 2,
+          y: 6,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'fish_cove_north',
+          kind: 'fishing_spot',
+          tierId: 'deep_fish',
+          name: 'Starlight Deep (Lv.5)',
+          x: 11,
+          y: 1,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'fish_cove_east',
+          kind: 'fishing_spot',
+          tierId: 'cove_fish',
+          name: 'Moonlit Reef (Lv.3)',
+          x: 21,
+          y: 6,
+          reqLevel: 3,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        // Rare timber groves (Weeping Willow & Ancient Elderwood)
+        {
+          id: 'tree_cove_willow_1',
+          kind: 'tree',
+          tierId: 'willow_tree',
+          name: 'Weeping Willow (Lv.5)',
+          x: 7,
+          y: 5,
+          reqLevel: 5,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 22_000
+        },
+        {
+          id: 'tree_cove_willow_2',
+          kind: 'tree',
+          tierId: 'willow_tree',
+          name: 'Weeping Willow (Lv.5)',
+          x: 16,
+          y: 5,
+          reqLevel: 5,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 22_000
+        },
+        {
+          id: 'tree_cove_elder_1',
+          kind: 'tree',
+          tierId: 'elderwood_tree',
+          name: 'Ancient Elderwood (Lv.7)',
+          x: 7,
+          y: 9,
+          reqLevel: 7,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 26_000
+        },
+        {
+          id: 'tree_cove_elder_2',
+          kind: 'tree',
+          tierId: 'elderwood_tree',
+          name: 'Ancient Elderwood (Lv.7)',
+          x: 16,
+          y: 9,
+          reqLevel: 7,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 26_000
+        },
+        // Sanctuary Starlight Hearth
+        {
+          id: 'campfire_starlight_cove',
+          kind: 'campfire',
+          tierId: 'campfire',
+          name: 'Starlight Sanctuary Hearth',
+          x: 11,
+          y: 6,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_starlight_mirrorlake',
+          x: 11,
+          y: 14,
+          label: 'Return to Mirrorlake Shores',
+          targetZoneId: 'mirrorlake',
+          targetX: 9,
+          targetY: 13
+        }
+      ]
+    },
+    spawns: []
+  };
+}
+
 export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = {
   valenhold: buildValenhold(),
   mirrorlake: buildMirrorlake(),
   whisperwood: buildWhisperwood(),
+  starlight_cove: buildStarlightCove(),
   meadows: buildMeadows(),
   ruins: buildRuins()
 };

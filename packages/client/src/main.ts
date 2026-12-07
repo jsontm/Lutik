@@ -15,8 +15,10 @@ import {
   type CharacterSlotSummary,
   type ChatMessage,
   type ClassId,
+  type NpcDialoguePayload,
   type PartyState,
   type PlayerState,
+  type QuestCompleteEvent,
   type ResourceNodeState,
   type ServerMessage,
   type ServerPublicConfig,
@@ -59,7 +61,7 @@ import {
   getPotionQuantity,
   SVG_ICONS
 } from './ui/abilityVisuals';
-import { getModalTitle, renderModalContent, type ModalId } from './ui/modals';
+import { getModalTitle, renderModalContent, type ModalId, type QuestFilterMode } from './ui/modals';
 
 const atlas = new SpriteAtlas();
 const network = new GameNetwork();
@@ -301,6 +303,12 @@ let isMenuDockOpen = false;
 let selectedForgeItemId: string | null = null;
 let selectedActionBarIdx = 0;
 let selectedActionSlotIdx = 0;
+let selectedQuestId: string | null = null;
+let questFilter: QuestFilterMode = 'all';
+let questSearch = '';
+let activeDialogue: NpcDialoguePayload | null = null;
+let questCompleteEvent: QuestCompleteEvent | null = null;
+const npcSpriteUrlCache = new Map<string, string>();
 let useSafeCharm = false;
 let lastUpgradeResult: UpgradeResult | null = null;
 let cookingCampfireName = 'Campfire Hearth';
@@ -310,6 +318,16 @@ let lastBuffSig = '';
 let lastModalRenderSig = '';
 let lastSpellBarSig = '';
 let lastRenderedBarIdx = -1;
+
+function getNpcSpriteUrl(spriteKey: string): string | null {
+  const cached = npcSpriteUrlCache.get(spriteKey);
+  if (cached) return cached;
+  const canvas = atlas.npcs.get(spriteKey);
+  if (!canvas) return null;
+  const url = canvas.toDataURL();
+  npcSpriteUrlCache.set(spriteKey, url);
+  return url;
+}
 const spellSlotRefs: Array<{
   entryId: string;
   btn: HTMLButtonElement;
@@ -1026,6 +1044,18 @@ network.subscribe((msg: ServerMessage) => {
       else if (msg.npc.role === 'skilling_vendor') openGameModal('skilling_vendor');
       break;
 
+    case 'npc_dialogue':
+      activeDialogue = msg.payload;
+      openGameModal('dialogue');
+      break;
+
+    case 'quest_complete':
+      questCompleteEvent = msg.event;
+      audio.playQuestComplete();
+      hapticNotify(true);
+      openGameModal('quest_complete');
+      break;
+
     case 'fishing_start':
       if (openModal) closeGameModal();
       skillingUi.startFishing(msg.session);
@@ -1306,6 +1336,15 @@ window.addEventListener('keydown', (ev) => {
   }
   if (key === 'm') {
     setMenuDockOpen(!isMenuDockOpen);
+    return;
+  }
+  if (key === 'j') {
+    if (openModal === 'quests') {
+      closeGameModal();
+    } else {
+      setMenuDockOpen(false);
+      openGameModal('quests');
+    }
     return;
   }
   if (key === 'escape') {
@@ -1834,13 +1873,25 @@ function closeGameModal(): void {
 
 function refreshOpenModalIfChanged(): void {
   if (!openModal || !selfPlayer) return;
-  if (openModal === 'chat' || openModal === 'codex' || openModal === 'settings') return;
+  if (
+    openModal === 'chat' ||
+    openModal === 'codex' ||
+    openModal === 'settings' ||
+    openModal === 'dialogue' ||
+    openModal === 'quest_complete'
+  ) {
+    return;
+  }
   const sig = JSON.stringify({
     lvl: selfPlayer.level,
     gold: selfPlayer.gold,
     eq: selfPlayer.equipment,
     inv: selfPlayer.inventory,
     qc: selfPlayer.quickConsumables,
+    qu: selfPlayer.quests,
+    selQ: selectedQuestId,
+    qFilt: questFilter,
+    qSrch: questSearch,
     sk: selfPlayer.skills,
     sp: selfPlayer.equippedSpells,
     bars: selfPlayer.actionBars,
@@ -1862,6 +1913,14 @@ function refreshOpenModalIfChanged(): void {
 function renderOpenModal(force: boolean): void {
   if (!openModal || !selfPlayer) return;
   if (force) lastModalRenderSig = '';
+  const focusedSearch =
+    openModal === 'quests' && document.activeElement?.id === 'quest-search-input'
+      ? {
+          start: (document.activeElement as HTMLInputElement).selectionStart ?? questSearch.length,
+          end: (document.activeElement as HTMLInputElement).selectionEnd ?? questSearch.length
+        }
+      : null;
+
   renderModalContent(modalBody, openModal, {
     player: selfPlayer,
     parties: currentParties,
@@ -1869,6 +1928,11 @@ function renderOpenModal(force: boolean): void {
     selectedForgeItemId,
     selectedActionBarIdx,
     selectedActionSlotIdx,
+    selectedQuestId,
+    questFilter,
+    questSearch,
+    activeDialogue,
+    questCompleteEvent,
     useSafeCharm,
     lastUpgradeResult,
     cookingCampfireName,
@@ -1876,6 +1940,7 @@ function renderOpenModal(force: boolean): void {
     minimapScale: renderer.minimapScale,
     soundEnabled: audio.enabled,
     zoomLabel: btnZoom.textContent || '100%',
+    getNpcSpriteUrl,
     send: (msg) => network.send(msg),
     onSelectForgeItem: (itemId) => {
       selectedForgeItemId = itemId;
@@ -1890,6 +1955,32 @@ function renderOpenModal(force: boolean): void {
       selectedActionBarIdx = barIdx;
       selectedActionSlotIdx = slotIdx;
       renderOpenModal(true);
+    },
+    onSelectQuest: (questId) => {
+      selectedQuestId = questId;
+      modalBody.scrollTop = 0;
+      renderOpenModal(true);
+    },
+    onSetQuestFilter: (filter) => {
+      questFilter = filter;
+      renderOpenModal(true);
+    },
+    onSetQuestSearch: (query) => {
+      questSearch = query;
+      renderOpenModal(true);
+    },
+    onQuestDialogueAction: (npcId, action, questId) => {
+      if (action === 'close') {
+        closeGameModal();
+        return;
+      }
+      if (action === 'accept_quest') {
+        audio.playQuestAccept();
+      } else {
+        hapticTap(false);
+      }
+      network.send({ type: 'quest_dialogue_action', npcId, action, questId });
+      closeGameModal();
     },
     onToggleSafeCharm: (checked) => {
       useSafeCharm = checked;
@@ -1912,6 +2003,14 @@ function renderOpenModal(force: boolean): void {
     },
     onClose: closeGameModal
   });
+
+  if (focusedSearch) {
+    const nextInput = modalBody.querySelector<HTMLInputElement>('#quest-search-input');
+    if (nextInput) {
+      nextInput.focus();
+      nextInput.setSelectionRange(focusedSearch.start, focusedSearch.end);
+    }
+  }
 }
 
 function syncQuickSlotButton(btn: HTMLButtonElement, iconEl: HTMLElement, countEl: HTMLElement, keyLabel: string, templateId: string, qty: number): void {

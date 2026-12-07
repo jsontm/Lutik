@@ -182,6 +182,22 @@ export interface ActiveBuff {
 
 export type ActiveSkillKind = 'fishing' | 'woodcutting' | 'cooking';
 
+export type QuestStatus = 'not_started' | 'in_progress' | 'completed';
+
+export type QuestDifficulty = 'novice' | 'intermediate' | 'experienced' | 'master';
+
+export type QuestCategory = 'skilling' | 'exploration' | 'combat' | 'story';
+
+export type QuestUnlockId = 'fishing_poles' | 'woodcutting_axes' | 'zone_starlight_cove' | (string & {});
+
+export interface QuestProgressRecord {
+  status: QuestStatus;
+  stage: number; // 0-based active stage index while in_progress
+  counters?: Record<string, number>; // objective progress counters (e.g. kills, catches, chops, cooks)
+  startedAt?: number;
+  completedAt?: number;
+}
+
 export interface PlayerState {
   id: string;
   accountId?: string;
@@ -210,6 +226,7 @@ export interface PlayerState {
   actionBars?: string[][]; // configurable 3-slot action bars (default 2; slots hold spell ID, 'item:<templateId>', or '')
   activeActionBar?: number; // 0-based active index into actionBars
   quickConsumables?: [string, string]; // [Q slot templateId, E slot templateId], defaults to ['health_potion', 'mana_potion']
+  quests?: Record<string, QuestProgressRecord>; // compact per-quest progress map (unstarted quests omitted -> 0 bytes)
   spellCooldowns: Record<string, number>; // spellId -> timestamp ms when ready
   targetId: string | null;
   partyId: string | null;
@@ -369,6 +386,8 @@ export interface PortalState {
   targetX: number;
   targetY: number;
   locked?: boolean;
+  requiredQuestUnlock?: QuestUnlockId;
+  lockedHint?: string;
 }
 
 export interface PartyMemberSummary {
@@ -543,6 +562,37 @@ export interface ServerPublicConfig {
   storageBackend: 'postgres' | 'file' | 'memory';
 }
 
+export interface NpcDialogueChoice {
+  id: string;
+  label: string;
+  action: 'accept_quest' | 'advance_quest' | 'open_service' | 'close';
+  questId?: string;
+  tone?: 'primary' | 'quest' | 'turnin' | 'secondary';
+  disabled?: boolean;
+  hint?: string;
+}
+
+export interface NpcDialoguePayload {
+  npc: NpcState;
+  greeting: string;
+  questBadge?: string;
+  choices: NpcDialogueChoice[];
+}
+
+export interface QuestCompleteEvent {
+  questId: string;
+  questName: string;
+  difficulty: QuestDifficulty;
+  questPoints: number;
+  totalQuestPoints: number;
+  gold?: number;
+  xp?: number;
+  items?: Array<{ templateId: string; name: string; quantity: number }>;
+  skillXp?: Array<{ skill: string; xp: number }>;
+  unlockLabels: string[];
+  completionSummary: string;
+}
+
 export type ClientMessage =
   | { type: 'auth'; name: string; classId: ClassId }
   | { type: 'auth_token'; token: string; characterId: string }
@@ -566,6 +616,12 @@ export type ClientMessage =
   | { type: 'set_active_action_bar'; index: number }
   | { type: 'set_quick_consumables'; slots: [string, string] }
   | { type: 'interact_npc'; npcId: string }
+  | {
+      type: 'quest_dialogue_action';
+      npcId: string;
+      action: 'accept_quest' | 'advance_quest' | 'open_service';
+      questId?: string;
+    }
   | { type: 'interact_obelisk'; obeliskId: string }
   | { type: 'interact_node'; nodeId: string }
   | { type: 'fishing_resolve'; sessionId: string; success: boolean; perfect?: boolean }
@@ -615,6 +671,14 @@ export type ServerMessage =
   | {
       type: 'npc_open';
       npc: NpcState;
+    }
+  | {
+      type: 'npc_dialogue';
+      payload: NpcDialoguePayload;
+    }
+  | {
+      type: 'quest_complete';
+      event: QuestCompleteEvent;
     }
   | {
       type: 'fishing_start';

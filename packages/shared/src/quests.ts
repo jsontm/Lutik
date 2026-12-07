@@ -1,0 +1,843 @@
+import { ITEM_TEMPLATES } from './items.js';
+import type {
+  NpcDialogueChoice,
+  NpcDialoguePayload,
+  NpcState,
+  PlayerSkills,
+  PlayerState,
+  QuestCategory,
+  QuestDifficulty,
+  QuestProgressRecord,
+  QuestStatus,
+  QuestUnlockId
+} from './types.js';
+
+export type SkillKey = keyof PlayerSkills;
+
+export type QuestStageObjective =
+  | {
+      kind: 'talk_npc';
+      npcId: string;
+      buttonLabel: string;
+      npcReply: string;
+    }
+  | {
+      kind: 'deliver_item';
+      npcId: string;
+      itemTemplateId: string;
+      count: number;
+      consume?: boolean;
+      buttonLabel: string;
+      missingHint: string;
+      npcReply: string;
+    }
+  | {
+      kind: 'kill_monster';
+      monsterTemplateId?: string;
+      zoneId?: string;
+      count: number;
+      targetName: string;
+    }
+  | {
+      kind: 'gather_fish';
+      fishTemplateId?: string;
+      zoneId?: string;
+      count: number;
+      targetName: string;
+    }
+  | {
+      kind: 'chop_tree';
+      logTemplateId?: string;
+      zoneId?: string;
+      count: number;
+      targetName: string;
+    }
+  | {
+      kind: 'cook_recipe';
+      recipeId?: string;
+      outputTemplateId?: string;
+      count: number;
+      targetName: string;
+    }
+  | {
+      kind: 'visit_zone';
+      zoneId: string;
+      zoneName: string;
+    };
+
+export interface QuestStageDef {
+  id: string;
+  journalEntry: string; // Past/active OSRS journal line (struck through once completed)
+  objectiveLabel: string; // Concise live objective prompt
+  objective: QuestStageObjective;
+}
+
+export interface QuestRequirements {
+  minLevel?: number;
+  minQuestPoints?: number;
+  skills?: Partial<Record<SkillKey, number>>;
+  completedQuests?: string[];
+}
+
+export interface QuestRewards {
+  questPoints: number;
+  gold?: number;
+  xp?: number;
+  skillXp?: Partial<Record<SkillKey, number>>;
+  items?: Array<{ templateId: string; quantity?: number }>;
+  unlocks?: QuestUnlockId[];
+  summaryLines: string[];
+}
+
+export interface QuestDefinition {
+  id: string;
+  order: number;
+  name: string;
+  difficulty: QuestDifficulty;
+  category: QuestCategory;
+  questPoints: number;
+  shortSummary: string;
+  startNpcId: string;
+  startNpcName: string;
+  startZoneId: string;
+  startLocationHint: string;
+  startHint: string;
+  requirements: QuestRequirements;
+  acceptDialogue: {
+    greeting: string;
+    acceptLabel: string;
+    acceptedReply: string;
+  };
+  stages: QuestStageDef[];
+  rewards: QuestRewards;
+  completionSummary: string;
+}
+
+export interface QuestUnlockMeta {
+  id: QuestUnlockId;
+  label: string;
+  questId: string;
+  questName: string;
+  startHint: string;
+}
+
+export const QUEST_UNLOCK_METADATA: Record<string, QuestUnlockMeta> = {
+  fishing_poles: {
+    id: 'fishing_poles',
+    label: 'Fishing Poles (Ash, Riverwood & Starlight Rods)',
+    questId: 'quest_line_and_lure',
+    questName: 'Line & Lure',
+    startHint: 'Speak to Old Barnaby the Angler at Mirrorlake Shores (west of Valenhold).'
+  },
+  woodcutting_axes: {
+    id: 'woodcutting_axes',
+    label: 'Woodcutting Axes (Iron, Steel & Runic Axes)',
+    questId: 'quest_woodsmans_edge',
+    questName: "The Woodsman's Edge",
+    startHint: 'Speak to Forester Rowan in Whisperwood Grove (north-east of Valenhold).'
+  },
+  zone_starlight_cove: {
+    id: 'zone_starlight_cove',
+    label: 'Starlight Cove Sanctuary (Mirrorlake South Pier Portal)',
+    questId: 'quest_starlight_cove',
+    questName: 'Lantern of Starlight Cove',
+    startHint: 'Speak to Sister Elara in Valenhold Haven once you have your Fishing Pole and Axe.'
+  }
+};
+
+export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
+  quest_line_and_lure: {
+    id: 'quest_line_and_lure',
+    order: 1,
+    name: 'Line & Lure',
+    difficulty: 'novice',
+    category: 'skilling',
+    questPoints: 1,
+    shortSummary: 'Recover Old Barnaby’s stolen brass lures and string your very first Fishing Pole.',
+    startNpcId: 'npc_angler',
+    startNpcName: 'Old Barnaby the Angler',
+    startZoneId: 'mirrorlake',
+    startLocationHint: 'Mirrorlake Shores (East Shore)',
+    startHint: 'I can start this quest by speaking to Old Barnaby the Angler on the eastern shore of Mirrorlake Shores (west of Valenhold).',
+    requirements: {},
+    acceptDialogue: {
+      greeting:
+        "Want to try your hand at angling, traveler? I'd lend you a rod, but pesky Emerald Slimes in Whispering Meadows swallowed my spare brass lures—and my twine spool snapped!",
+      acceptLabel: 'Start Quest: Line & Lure',
+      acceptedReply:
+        'Splendid! Clear out 2 Emerald Slimes east of town in Whispering Meadows to recover my lures, then swing by Bram in Valenhold for waxed line.'
+    },
+    stages: [
+      {
+        id: 'slimes',
+        journalEntry:
+          'Old Barnaby asked me to defeat 2 Emerald Slimes in Whispering Meadows (east of Valenhold) to recover his swallowed brass lures.',
+        objectiveLabel: 'Defeat Emerald Slimes in Whispering Meadows',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'emerald_slime',
+          zoneId: 'meadows',
+          count: 2,
+          targetName: 'Emerald Slimes'
+        }
+      },
+      {
+        id: 'bram_line',
+        journalEntry:
+          'I recovered the brass lures! Next, I should speak with Bram the Quartermaster in Valenhold Haven for a spool of waxed fishing line.',
+        objectiveLabel: 'Get Waxed Fishing Line from Bram the Quartermaster (Valenhold)',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_merchant',
+          buttonLabel: '[Line & Lure] Ask Bram for Barnaby’s Waxed Twine',
+          npcReply:
+            'Barnaby snapped another line? Haha—here, take a spool of my finest waxed twine on the house. Tell the old sea dog to save me a perch!'
+        }
+      },
+      {
+        id: 'barnaby_return',
+        journalEntry:
+          'Bram gave me a spool of waxed twine. I should return to Old Barnaby the Angler at Mirrorlake Shores to assemble my Fishing Pole.',
+        objectiveLabel: 'Return to Old Barnaby at Mirrorlake Shores',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_angler',
+          buttonLabel: '[Line & Lure] Hand Barnaby the Brass Lures & Waxed Twine',
+          npcReply:
+            'Fine work! With those lures and Bram’s twine, this Ash Fishing Pole is yours. My angling shop is now open to you whenever you are ready to upgrade!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 60,
+      xp: 45,
+      skillXp: { fishing: 50 },
+      items: [{ templateId: 'wooden_fishing_pole', quantity: 1 }],
+      unlocks: ['fishing_poles'],
+      summaryLines: [
+        '1 Quest Point',
+        'Ash Fishing Pole (your first rod)',
+        'Unlocks purchasing Tier 1–3 Fishing Poles',
+        '50 Fishing XP & 60 Gold'
+      ]
+    },
+    completionSummary:
+      'You recovered Old Barnaby’s brass lures, fetched waxed twine from Bram, and earned your first Ash Fishing Pole—unlocking Fishing across the realm!'
+  },
+
+  quest_woodsmans_edge: {
+    id: 'quest_woodsmans_edge',
+    order: 2,
+    name: "The Woodsman's Edge",
+    difficulty: 'novice',
+    category: 'skilling',
+    questPoints: 1,
+    shortSummary: 'Help Forester Rowan forge a proper chopping hatchet and unlock Woodcutting.',
+    startNpcId: 'npc_woodsman',
+    startNpcName: 'Forester Rowan',
+    startZoneId: 'whisperwood',
+    startLocationHint: 'Whisperwood Grove (Central Camp)',
+    startHint: 'I can start this quest by speaking to Forester Rowan at the central camp in Whisperwood Grove (north-east of Valenhold).',
+    requirements: {},
+    acceptDialogue: {
+      greeting:
+        "No proper woodsman swings a rusty blade in Whisperwood! Before I trust you with one of my axes, help me commission a tempered head from Orin and wrap the ash haft properly.",
+      acceptLabel: "Start Quest: The Woodsman's Edge",
+      acceptedReply:
+        'Good spirit! Head south to Valenhold Haven and ask Orin the Forgemaster for a tempered hatchet head.'
+    },
+    stages: [
+      {
+        id: 'orin_head',
+        journalEntry:
+          'Forester Rowan sent me to speak with Orin the Forgemaster in Valenhold Haven about forging a tempered hatchet head.',
+        objectiveLabel: 'Speak to Orin the Forgemaster in Valenhold Haven',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_blacksmith',
+          buttonLabel: "[Woodsman's Edge] Request a Tempered Hatchet Head for Rowan",
+          npcReply:
+            "Rowan’s apprentice, eh? I just quenched a fine iron head, though the handle needs resinous silk so it won't slip. Clear 2 Briar Spiders in Whispering Meadows for silk-resin wrap!"
+        }
+      },
+      {
+        id: 'spiders',
+        journalEntry:
+          'Orin tempered the iron hatchet head! He told me to defeat 2 Briar Spiders in Whispering Meadows to gather silk-resin grip wrap.',
+        objectiveLabel: 'Defeat Briar Spiders in Whispering Meadows',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'briar_spider',
+          zoneId: 'meadows',
+          count: 2,
+          targetName: 'Briar Spiders'
+        }
+      },
+      {
+        id: 'rowan_return',
+        journalEntry:
+          'I collected enough spider silk-resin to bind the handle. I should return to Forester Rowan in Whisperwood Grove to receive my Iron Hatchet.',
+        objectiveLabel: 'Return to Forester Rowan in Whisperwood Grove',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_woodsman',
+          buttonLabel: "[Woodsman's Edge] Deliver Hatchet Head & Grip Wrap to Rowan",
+          npcReply:
+            'Balanced to the ounce! Take this Iron Hatchet and welcome to the Timber Guild. You may now purchase upgraded Steel and Runic Axes whenever you need more bite.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 65,
+      xp: 55,
+      skillXp: { woodcutting: 50 },
+      items: [{ templateId: 'iron_hatchet', quantity: 1 }],
+      unlocks: ['woodcutting_axes'],
+      summaryLines: [
+        '1 Quest Point',
+        'Iron Hatchet (your first axe)',
+        'Unlocks purchasing Tier 1–3 Woodcutting Axes',
+        '50 Woodcutting XP & 65 Gold'
+      ]
+    },
+    completionSummary:
+      'With Orin’s tempered steel and Briar Spider silk-resin wrap, Forester Rowan forged your first Iron Hatchet—unlocking Woodcutting and Timber Guild axes!'
+  },
+
+  quest_starlight_cove: {
+    id: 'quest_starlight_cove',
+    order: 3,
+    name: 'Lantern of Starlight Cove',
+    difficulty: 'intermediate',
+    category: 'exploration',
+    questPoints: 2,
+    shortSummary:
+      'Combine fishing, woodcutting, and campfire cooking to rekindle the sealed Moonlit Crossing on Mirrorlake’s South Pier.',
+    startNpcId: 'npc_healer',
+    startNpcName: 'Sister Elara',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven (Sanctuary)',
+    startHint:
+      'I can start this quest by speaking to Sister Elara in Valenhold Haven after completing "Line & Lure" and "The Woodsman\'s Edge".',
+    requirements: {
+      completedQuests: ['quest_line_and_lure', 'quest_woodsmans_edge']
+    },
+    acceptDialogue: {
+      greeting:
+        'Now that you wield both rod and axe, listen closely: the ancient crossing on Mirrorlake’s southern pier leads to Starlight Cove—a secluded twilight sanctuary. Its lantern only awakens for a true hearth offering cooked by your own hands.',
+      acceptLabel: 'Start Quest: Lantern of Starlight Cove',
+      acceptedReply:
+        'Catch a Silver Perch, chop fresh Oak Timber, grill them together over any campfire hearth, and bring the warm dish back to me.'
+    },
+    stages: [
+      {
+        id: 'catch_perch',
+        journalEntry:
+          'Sister Elara told me of the sealed crossing to Starlight Cove. First, I must catch a Raw Silver Perch from Mirrorlake Shores or the Village Pond.',
+        objectiveLabel: 'Catch a Raw Silver Perch',
+        objective: {
+          kind: 'gather_fish',
+          fishTemplateId: 'raw_perch',
+          count: 1,
+          targetName: 'Raw Silver Perch'
+        }
+      },
+      {
+        id: 'chop_oak',
+        journalEntry:
+          'I caught a fresh Silver Perch. Next, I need to chop an Oak Log in Whisperwood Grove to kindle a cooking fire.',
+        objectiveLabel: 'Chop an Oak Log in Whisperwood Grove',
+        objective: {
+          kind: 'chop_tree',
+          logTemplateId: 'oak_log',
+          count: 1,
+          targetName: 'Oak Log'
+        }
+      },
+      {
+        id: 'cook_perch',
+        journalEntry:
+          'With both Silver Perch and Oak Timber gathered, I should cook Grilled Silver Perch at any Campfire Hearth.',
+        objectiveLabel: 'Cook Grilled Silver Perch at a Campfire Hearth',
+        objective: {
+          kind: 'cook_recipe',
+          recipeId: 'cook_grilled_perch',
+          outputTemplateId: 'grilled_perch',
+          count: 1,
+          targetName: 'Grilled Silver Perch'
+        }
+      },
+      {
+        id: 'deliver_perch',
+        journalEntry:
+          'My Grilled Silver Perch is freshly cooked and steaming! I should deliver it to Sister Elara in Valenhold Haven to rekindle the Moonlit Crossing.',
+        objectiveLabel: 'Deliver Grilled Silver Perch to Sister Elara (Valenhold)',
+        objective: {
+          kind: 'deliver_item',
+          npcId: 'npc_healer',
+          itemTemplateId: 'grilled_perch',
+          count: 1,
+          consume: true,
+          buttonLabel: '[Lantern of Starlight Cove] Offer Grilled Silver Perch to Sister Elara',
+          missingHint: 'You need 1× Grilled Silver Perch in your Bag to make the hearth offering.',
+          npcReply:
+            'The warmth of your craft stirs the old ward! Look—the Moonlit Crossing on Mirrorlake’s southern pier now shines open. Starlight Cove awaits you!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 150,
+      xp: 110,
+      skillXp: { cooking: 100 },
+      items: [{ templateId: 'seared_trout', quantity: 2 }],
+      unlocks: ['zone_starlight_cove'],
+      summaryLines: [
+        '2 Quest Points',
+        'Unlocks Starlight Cove (Mirrorlake South Pier Portal)',
+        '2× Seared Brook Trout (bindable to Q / E)',
+        '100 Cooking XP & 150 Gold'
+      ]
+    },
+    completionSummary:
+      'Your hearth offering rekindled the Moonlit Crossing! The sealed portal on Mirrorlake Shores’ southern pier now opens to Starlight Cove—home to deep-water pools, Elderwood groves, and the Starlight Hearth.'
+  }
+};
+
+export const QUEST_LIST: QuestDefinition[] = Object.values(QUEST_DEFINITIONS).sort((a, b) => a.order - b.order);
+
+export const TOTAL_QUEST_POINTS = QUEST_LIST.reduce((sum, q) => sum + q.questPoints, 0);
+
+const SKILL_DISPLAY_NAMES: Record<SkillKey, string> = {
+  melee: 'Melee',
+  magic: 'Magic',
+  distance: 'Distance',
+  defense: 'Defense',
+  fishing: 'Fishing',
+  woodcutting: 'Woodcutting',
+  cooking: 'Cooking'
+};
+
+export function getQuestUnlockLabel(unlockId: QuestUnlockId): string {
+  return QUEST_UNLOCK_METADATA[unlockId]?.label ?? unlockId;
+}
+
+export function getQuestProgress(
+  player: Pick<PlayerState, 'quests'>,
+  questId: string
+): QuestProgressRecord {
+  const rec = player.quests?.[questId];
+  if (!rec) {
+    return { status: 'not_started', stage: 0 };
+  }
+  return rec;
+}
+
+export function getQuestStatus(player: Pick<PlayerState, 'quests'>, questId: string): QuestStatus {
+  return player.quests?.[questId]?.status ?? 'not_started';
+}
+
+export function getPlayerQuestPoints(player: Pick<PlayerState, 'quests'>): {
+  earned: number;
+  total: number;
+  completedCount: number;
+  inProgressCount: number;
+  totalCount: number;
+} {
+  let earned = 0;
+  let completedCount = 0;
+  let inProgressCount = 0;
+  for (const q of QUEST_LIST) {
+    const st = getQuestStatus(player, q.id);
+    if (st === 'completed') {
+      earned += q.questPoints;
+      completedCount += 1;
+    } else if (st === 'in_progress') {
+      inProgressCount += 1;
+    }
+  }
+  return {
+    earned,
+    total: TOTAL_QUEST_POINTS,
+    completedCount,
+    inProgressCount,
+    totalCount: QUEST_LIST.length
+  };
+}
+
+export function hasQuestUnlock(player: Pick<PlayerState, 'quests'>, unlockId: QuestUnlockId): boolean {
+  const quests = player.quests;
+  if (!quests) return false;
+  for (const [questId, progress] of Object.entries(quests)) {
+    if (progress.status !== 'completed') continue;
+    const def = QUEST_DEFINITIONS[questId];
+    if (def?.rewards.unlocks?.includes(unlockId)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function getRequiredQuestUnlockForTemplate(templateId: string): QuestUnlockId | null {
+  const tpl = ITEM_TEMPLATES[templateId];
+  if (!tpl) return null;
+  if (tpl.toolKind === 'fishing_pole') return 'fishing_poles';
+  if (tpl.toolKind === 'axe') return 'woodcutting_axes';
+  return null;
+}
+
+export function checkQuestRequirements(
+  player: Pick<PlayerState, 'level' | 'skills' | 'quests'>,
+  quest: QuestDefinition
+): { met: boolean; checks: Array<{ label: string; met: boolean }> } {
+  const checks: Array<{ label: string; met: boolean }> = [];
+  const req = quest.requirements;
+
+  if (req.minLevel && req.minLevel > 1) {
+    checks.push({
+      label: `Combat Level ${req.minLevel}`,
+      met: player.level >= req.minLevel
+    });
+  }
+  if (req.minQuestPoints && req.minQuestPoints > 0) {
+    const qp = getPlayerQuestPoints(player).earned;
+    checks.push({
+      label: `${req.minQuestPoints} Quest Points`,
+      met: qp >= req.minQuestPoints
+    });
+  }
+  if (req.skills) {
+    for (const [skillKey, minLvl] of Object.entries(req.skills) as Array<[SkillKey, number]>) {
+      const curLvl = player.skills[skillKey]?.level ?? 1;
+      checks.push({
+        label: `${SKILL_DISPLAY_NAMES[skillKey]} Lv.${minLvl}`,
+        met: curLvl >= minLvl
+      });
+    }
+  }
+  if (req.completedQuests) {
+    for (const preId of req.completedQuests) {
+      const preQuest = QUEST_DEFINITIONS[preId];
+      checks.push({
+        label: `Quest: ${preQuest?.name ?? preId}`,
+        met: getQuestStatus(player, preId) === 'completed'
+      });
+    }
+  }
+
+  return {
+    met: checks.every((c) => c.met),
+    checks
+  };
+}
+
+export function getStageProgressCounts(
+  player: Pick<PlayerState, 'inventory' | 'quests'>,
+  quest: QuestDefinition,
+  stageIndex: number
+): { current: number; target: number } | null {
+  const stage = quest.stages[stageIndex];
+  if (!stage) return null;
+  const obj = stage.objective;
+  const rec = getQuestProgress(player, quest.id);
+  if (obj.kind === 'kill_monster' || obj.kind === 'gather_fish' || obj.kind === 'chop_tree' || obj.kind === 'cook_recipe') {
+    const cur = rec.counters?.[stage.id] ?? 0;
+    return { current: Math.min(obj.count, cur), target: obj.count };
+  }
+  if (obj.kind === 'deliver_item') {
+    const owned = player.inventory.reduce(
+      (sum, item) => (item.templateId === obj.itemTemplateId ? sum + item.quantity : sum),
+      0
+    );
+    return { current: Math.min(obj.count, owned), target: obj.count };
+  }
+  return null;
+}
+
+export type NpcQuestMarker = 'turnin' | 'available' | 'progress' | null;
+
+export function getNpcQuestMarker(
+  player: Pick<PlayerState, 'level' | 'skills' | 'quests' | 'inventory'>,
+  npcId: string
+): NpcQuestMarker {
+  let hasAvailable = false;
+  let hasProgress = false;
+
+  for (const quest of QUEST_LIST) {
+    const rec = getQuestProgress(player, quest.id);
+
+    if (rec.status === 'in_progress') {
+      const stage = quest.stages[rec.stage];
+      if (!stage) continue;
+      const obj = stage.objective;
+      if (obj.kind === 'talk_npc' && obj.npcId === npcId) {
+        return 'turnin';
+      }
+      if (obj.kind === 'deliver_item' && obj.npcId === npcId) {
+        const owned = player.inventory.reduce(
+          (sum, i) => (i.templateId === obj.itemTemplateId ? sum + i.quantity : sum),
+          0
+        );
+        if (owned >= obj.count) return 'turnin';
+        hasProgress = true;
+      } else if (quest.startNpcId === npcId) {
+        hasProgress = true;
+      }
+    } else if (rec.status === 'not_started' && quest.startNpcId === npcId) {
+      if (checkQuestRequirements(player, quest).met) {
+        hasAvailable = true;
+      }
+    }
+  }
+
+  if (hasAvailable) return 'available';
+  if (hasProgress) return 'progress';
+  return null;
+}
+
+function getNpcServiceButtonLabel(npc: NpcState): string {
+  switch (npc.role) {
+    case 'blacksmith':
+      return 'Open Starlight Forge (+10)';
+    case 'merchant':
+      return 'Browse General Store';
+    case 'skilling_vendor':
+      return 'Browse Outfitter Tools';
+    case 'pq_guide':
+      return 'Open Party Quest Board';
+    case 'healer':
+      return 'Restore Full HP & MP';
+    default:
+      return 'Continue';
+  }
+}
+
+/**
+ * Checks whether interacting with an NPC should open an OSRS-style Quest Dialogue modal
+ * (available quest, active stage turn-in/talk, or quest reminder) before jumping to the NPC's service.
+ */
+export function buildNpcDialogue(
+  player: Pick<PlayerState, 'level' | 'skills' | 'quests' | 'inventory'>,
+  npc: NpcState
+): NpcDialoguePayload | null {
+  const choices: NpcDialogueChoice[] = [];
+  let greeting = npc.dialogue;
+  let questBadge: string | undefined;
+
+  // 1. Active quest stages targeting this NPC (highest priority!)
+  for (const quest of QUEST_LIST) {
+    const rec = getQuestProgress(player, quest.id);
+    if (rec.status !== 'in_progress') continue;
+    const stage = quest.stages[rec.stage];
+    if (!stage) continue;
+    const obj = stage.objective;
+
+    if (obj.kind === 'talk_npc' && obj.npcId === npc.id) {
+      if (!questBadge) {
+        questBadge = `Quest Step • ${quest.name}`;
+        greeting = stage.journalEntry;
+      }
+      choices.push({
+        id: `adv_${quest.id}_${stage.id}`,
+        label: obj.buttonLabel,
+        action: 'advance_quest',
+        questId: quest.id,
+        tone: 'turnin'
+      });
+    } else if (obj.kind === 'deliver_item' && obj.npcId === npc.id) {
+      const owned = player.inventory.reduce(
+        (sum, i) => (i.templateId === obj.itemTemplateId ? sum + i.quantity : sum),
+        0
+      );
+      const ready = owned >= obj.count;
+      if (!questBadge) {
+        questBadge = `Quest Turn-In • ${quest.name}`;
+        greeting = ready ? stage.journalEntry : obj.missingHint;
+      }
+      choices.push({
+        id: `del_${quest.id}_${stage.id}`,
+        label: obj.buttonLabel,
+        action: 'advance_quest',
+        questId: quest.id,
+        tone: 'turnin',
+        disabled: !ready,
+        hint: ready ? undefined : obj.missingHint
+      });
+    }
+  }
+
+  // 2. Unstarted quests offered by this NPC
+  for (const quest of QUEST_LIST) {
+    const rec = getQuestProgress(player, quest.id);
+    if (rec.status !== 'not_started' || quest.startNpcId !== npc.id) continue;
+    const reqCheck = checkQuestRequirements(player, quest);
+
+    if (!questBadge && reqCheck.met) {
+      questBadge = `New Quest • ${quest.name} (${quest.questPoints} QP)`;
+      greeting = quest.acceptDialogue.greeting;
+    } else if (!questBadge && !reqCheck.met) {
+      questBadge = `Locked Quest • ${quest.name}`;
+    }
+
+    const unmetNames = reqCheck.checks
+      .filter((c) => !c.met)
+      .map((c) => c.label)
+      .join(', ');
+
+    choices.push({
+      id: `acc_${quest.id}`,
+      label: quest.acceptDialogue.acceptLabel,
+      action: 'accept_quest',
+      questId: quest.id,
+      tone: 'quest',
+      disabled: !reqCheck.met,
+      hint: reqCheck.met ? `Rewards: ${quest.rewards.summaryLines.slice(0, 2).join(' • ')}` : `Requires: ${unmetNames}`
+    });
+  }
+
+  // 3. Reminder if this NPC started an active quest that is currently on an earlier/field stage
+  if (choices.length === 0) {
+    for (const quest of QUEST_LIST) {
+      const rec = getQuestProgress(player, quest.id);
+      if (rec.status === 'in_progress' && quest.startNpcId === npc.id) {
+        const stage = quest.stages[rec.stage];
+        if (stage) {
+          questBadge = `In Progress • ${quest.name}`;
+          const counts = getStageProgressCounts(player, quest, rec.stage);
+          const progressSuffix = counts ? ` (${counts.current}/${counts.target})` : '';
+          greeting = `How goes "${quest.name}"? Current objective: ${stage.objectiveLabel}${progressSuffix}.`;
+          break;
+        }
+      }
+    }
+  }
+
+  // Only intercept with dialogue modal when this NPC has a quest interaction (new quest, turn-in, or active reminder)
+  if (choices.length === 0 && !questBadge) {
+    return null;
+  }
+
+  // Always offer immediate access to the NPC's normal shop/forge/healer/PQ service right from dialogue!
+  choices.push({
+    id: `svc_${npc.id}`,
+    label: getNpcServiceButtonLabel(npc),
+    action: 'open_service',
+    tone: 'primary'
+  });
+  choices.push({
+    id: 'close',
+    label: 'Maybe later',
+    action: 'close',
+    tone: 'secondary'
+  });
+
+  return {
+    npc,
+    greeting,
+    questBadge,
+    choices
+  };
+}
+
+export type QuestWorldEvent =
+  | { kind: 'monster_kill'; monsterTemplateId: string; zoneId: string }
+  | { kind: 'fish_caught'; fishTemplateId: string; zoneId: string }
+  | { kind: 'tree_chopped'; logTemplateId: string; zoneId: string }
+  | { kind: 'recipe_cooked'; recipeId: string; outputTemplateId: string }
+  | { kind: 'zone_entered'; zoneId: string };
+
+/**
+ * Pure event-driven progression hook designed to scale cleanly to 100+ quests:
+ * iterates ONLY over the player's currently `in_progress` quests (`O(active)`).
+ */
+export function applyQuestEvent(
+  player: PlayerState,
+  event: QuestWorldEvent
+): {
+  changed: boolean;
+  toasts: Array<{ text: string; tone: 'info' | 'success' }>;
+} {
+  const quests = player.quests;
+  if (!quests) return { changed: false, toasts: [] };
+
+  let changed = false;
+  const toasts: Array<{ text: string; tone: 'info' | 'success' }> = [];
+
+  for (const [questId, rec] of Object.entries(quests)) {
+    if (rec.status !== 'in_progress') continue;
+    const def = QUEST_DEFINITIONS[questId];
+    if (!def) continue;
+    const stage = def.stages[rec.stage];
+    if (!stage) continue;
+
+    const obj = stage.objective;
+    let matched = false;
+    let targetCount = 1;
+    let targetLabel = '';
+
+    if (event.kind === 'monster_kill' && obj.kind === 'kill_monster') {
+      const monOk = !obj.monsterTemplateId || obj.monsterTemplateId === event.monsterTemplateId;
+      const zoneOk = !obj.zoneId || obj.zoneId === event.zoneId;
+      if (monOk && zoneOk) {
+        matched = true;
+        targetCount = obj.count;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'fish_caught' && obj.kind === 'gather_fish') {
+      const fishOk = !obj.fishTemplateId || obj.fishTemplateId === event.fishTemplateId;
+      const zoneOk = !obj.zoneId || obj.zoneId === event.zoneId;
+      if (fishOk && zoneOk) {
+        matched = true;
+        targetCount = obj.count;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'tree_chopped' && obj.kind === 'chop_tree') {
+      const logOk = !obj.logTemplateId || obj.logTemplateId === event.logTemplateId;
+      const zoneOk = !obj.zoneId || obj.zoneId === event.zoneId;
+      if (logOk && zoneOk) {
+        matched = true;
+        targetCount = obj.count;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'recipe_cooked' && obj.kind === 'cook_recipe') {
+      const recOk = !obj.recipeId || obj.recipeId === event.recipeId;
+      const outOk = !obj.outputTemplateId || obj.outputTemplateId === event.outputTemplateId;
+      if (recOk && outOk) {
+        matched = true;
+        targetCount = obj.count;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'zone_entered' && obj.kind === 'visit_zone') {
+      if (obj.zoneId === event.zoneId) {
+        matched = true;
+        targetCount = 1;
+        targetLabel = obj.zoneName;
+      }
+    }
+
+    if (!matched) continue;
+
+    if (!rec.counters) rec.counters = {};
+    const nextVal = Math.min(targetCount, (rec.counters[stage.id] ?? 0) + 1);
+    rec.counters[stage.id] = nextVal;
+    changed = true;
+
+    if (nextVal >= targetCount && rec.stage + 1 < def.stages.length) {
+      rec.stage += 1;
+      const nextStage = def.stages[rec.stage];
+      toasts.push({
+        text: `Quest Updated (${def.name}): ${nextStage.objectiveLabel}`,
+        tone: 'success'
+      });
+    } else {
+      toasts.push({
+        text: `${def.name}: ${targetLabel} (${nextVal}/${targetCount})`,
+        tone: 'info'
+      });
+    }
+  }
+
+  return { changed, toasts };
+}

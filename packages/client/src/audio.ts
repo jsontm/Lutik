@@ -342,6 +342,21 @@ class RetroAudio {
     noise.stop(now + 0.12);
     setTimeout(() => this.beep(587, 0.1, 'sine', 0.055, 784), 60);
   }
+
+  playQuestAccept(): void {
+    this.beep(440, 0.08, 'triangle', 0.06);
+    setTimeout(() => this.beep(554, 0.09, 'triangle', 0.06), 75);
+    setTimeout(() => this.beep(659, 0.14, 'triangle', 0.07), 150);
+  }
+
+  playQuestComplete(): void {
+    const notes = [523, 659, 784, 1046];
+    notes.forEach((freq, idx) => {
+      setTimeout(() => {
+        this.beep(freq, idx === notes.length - 1 ? 0.28 : 0.11, 'triangle', 0.08);
+      }, idx * 95);
+    });
+  }
 }
 
 export const audio = new RetroAudio();

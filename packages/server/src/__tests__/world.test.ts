@@ -7,8 +7,12 @@ import {
   findFacingTargetMonster,
   GameWorld,
   getEffectiveItemStats,
+  getNpcQuestMarker,
   getPlayerMoveSpeedMultiplier,
+  getPlayerQuestPoints,
+  getQuestStatus,
   getQuickConsumableSlots,
+  hasQuestUnlock,
   isAimableAttackSpell,
   isAimableMovementSpell,
   isAimableSpell,
@@ -18,8 +22,10 @@ import {
   MONSTER_TEMPLATES,
   OVERWORLD_BLUEPRINTS,
   PLAYER_SPEED_TILES_PER_SEC,
+  QUEST_LIST,
   rollRarity,
   SPELLS,
+  TOTAL_QUEST_POINTS,
   type ServerMessage
 } from '@lutik/shared';
 
@@ -1337,13 +1343,23 @@ describe('Lutik MMORPG Core Systems', () => {
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('AnglerHero', 'ranger', (m) => msgs.push(m));
 
-    // Starter hero gets fishing pole, hatchet, Lv.1 life skills, and default Q/E potions
-    expect(hero.inventory.some((i) => i.templateId === 'wooden_fishing_pole')).toBe(true);
-    expect(hero.inventory.some((i) => i.templateId === 'iron_hatchet')).toBe(true);
+    // Starter hero starts with Lv.1 life skills & Q/E potions (first pole & axe are earned via quests)
+    expect(hero.inventory.some((i) => i.templateId === 'wooden_fishing_pole')).toBe(false);
+    expect(hero.inventory.some((i) => i.templateId === 'iron_hatchet')).toBe(false);
     expect(hero.skills.fishing.level).toBe(1);
     expect(hero.skills.woodcutting.level).toBe(1);
     expect(hero.skills.cooking.level).toBe(1);
     expect(getQuickConsumableSlots(hero)).toEqual(['health_potion', 'mana_potion']);
+
+    // Unlock starter skilling tools & quests to test gathering/cooking loop directly
+    hero.quests = {
+      quest_line_and_lure: { status: 'completed', stage: 3, completedAt: 500 },
+      quest_woodsmans_edge: { status: 'completed', stage: 3, completedAt: 500 }
+    };
+    hero.inventory.push(
+      createItemInstance('wooden_fishing_pole', { id: 'test_pole', quantity: 1 }),
+      createItemInstance('iron_hatchet', { id: 'test_axe', quantity: 1 })
+    );
 
     const getSnap = () => {
       const st = [...msgs].reverse().find((m) => m.type === 'state');
@@ -1554,5 +1570,288 @@ describe('Lutik MMORPG Core Systems', () => {
     const hpBeforeRegen = knight.hp;
     world.tick(tBase + 2200); // > 2000ms later while still in combat -> Hearty Vigor ticks +10 HP!
     expect(knight.hp).toBe(hpBeforeRegen + 10);
+  });
+
+  it('supports OSRS-style red/yellow/green quests unlocking first Fishing Pole, first Woodcutting Axe, tool shops, and the sealed Starlight Cove zone', async () => {
+    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(3);
+    expect(TOTAL_QUEST_POINTS).toBe(4);
+    expect(OVERWORLD_BLUEPRINTS.starlight_cove.map.isSafeZone).toBe(true);
+    expect(OVERWORLD_BLUEPRINTS.starlight_cove.spawns.length).toBe(0);
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.1);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('QuestHero', 'knight', (m) => msgs.push(m));
+    hero.level = 12;
+    hero.skills.melee.level = 30;
+    hero.gold = 500;
+
+    // 1. All quests start red ('not_started'), 0/4 QP, and Fishing Poles / Axes are locked from purchase!
+    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 0, total: 4, completedCount: 0, inProgressCount: 0 });
+    expect(getQuestStatus(hero, 'quest_line_and_lure')).toBe('not_started');
+    expect(getQuestStatus(hero, 'quest_woodsmans_edge')).toBe('not_started');
+    expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('not_started');
+    expect(hasQuestUnlock(hero, 'fishing_poles')).toBe(false);
+    expect(hasQuestUnlock(hero, 'woodcutting_axes')).toBe(false);
+    expect(hasQuestUnlock(hero, 'zone_starlight_cove')).toBe(false);
+    expect(getNpcQuestMarker(hero, 'npc_angler')).toBe('available');
+    expect(getNpcQuestMarker(hero, 'npc_woodsman')).toBe('available');
+    expect(getNpcQuestMarker(hero, 'npc_healer')).toBeNull(); // prereqs not yet met!
+
+    // Attempting to buy a Fishing Pole or Axe before completing quests is blocked!
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'buy_item', templateId: 'wooden_fishing_pole' }, 1000);
+    world.handleMessage(hero.id, { type: 'buy_item', templateId: 'iron_hatchet' }, 1050);
+    expect(hero.inventory.some((i) => i.templateId === 'wooden_fishing_pole')).toBe(false);
+    expect(hero.inventory.some((i) => i.templateId === 'iron_hatchet')).toBe(false);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Line & Lure'))).toBe(true);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes("Woodsman's Edge"))).toBe(true);
+
+    // 2. QUEST 1: "Line & Lure" — Enter Mirrorlake Shores, verify Starlight Cove portal is sealed, accept at Old Barnaby!
+    hero.x = 1;
+    hero.y = 8;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, 1100);
+    expect(hero.zoneId).toBe('mirrorlake');
+
+    // Sealed Starlight Cove portal blocks entry prior to Quest 3
+    hero.x = 10;
+    hero.y = 12;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_starlight' }, 1150);
+    expect(hero.zoneId).toBe('mirrorlake');
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Lantern of Starlight Cove'))).toBe(true);
+
+    // Talk to Old Barnaby -> receives npc_dialogue with accept_quest for Line & Lure
+    hero.x = 21;
+    hero.y = 8;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_npc', npcId: 'npc_angler' }, 1200);
+    const barnabyDlg = msgs.find((m) => m.type === 'npc_dialogue');
+    expect(barnabyDlg && barnabyDlg.type === 'npc_dialogue').toBe(true);
+    if (barnabyDlg && barnabyDlg.type === 'npc_dialogue') {
+      expect(barnabyDlg.payload.choices.some((c) => c.action === 'accept_quest' && c.questId === 'quest_line_and_lure')).toBe(true);
+    }
+
+    // Accept Line & Lure -> turns yellow ('in_progress'), stage 0
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_angler', action: 'accept_quest', questId: 'quest_line_and_lure' },
+      1250
+    );
+    expect(getQuestStatus(hero, 'quest_line_and_lure')).toBe('in_progress');
+    expect(hero.quests?.quest_line_and_lure?.stage).toBe(0);
+
+    // Head to Whispering Meadows & defeat 2 Emerald Slimes -> auto-advances to stage 1 (talk to Bram)
+    hero.x = 24;
+    hero.y = 8;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_town' }, 1300);
+    hero.x = 22;
+    hero.y = 8;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1350);
+    expect(hero.zoneId).toBe('meadows');
+
+    const meadowsZone = (
+      world as unknown as {
+        zones: Map<string, { monsters: Map<string, { id: string; templateId: string; x: number; y: number; hp: number }> }>;
+      }
+    ).zones.get('meadows')!;
+    const slimes = Array.from(meadowsZone.monsters.values()).filter((m) => m.templateId === 'emerald_slime').slice(0, 2);
+    expect(slimes.length).toBe(2);
+
+    let now = 2000;
+    for (const slime of slimes) {
+      slime.hp = 1;
+      hero.x = slime.x + 1;
+      hero.y = slime.y;
+      world.handleMessage(hero.id, { type: 'target', monsterId: slime.id, hold: true }, now);
+      now += 1100;
+      world.tick(now);
+      world.handleMessage(hero.id, { type: 'attack_release' }, now + 10);
+    }
+    expect(hero.quests?.quest_line_and_lure?.stage).toBe(1);
+    expect(getNpcQuestMarker(hero, 'npc_merchant')).toBe('turnin');
+
+    // Return to Valenhold, talk to Bram -> advances stage 1 -> 2
+    hero.x = 1;
+    hero.y = 9;
+    now += 200;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, now);
+    hero.x = 16;
+    hero.y = 14;
+    now += 100;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_merchant', action: 'advance_quest', questId: 'quest_line_and_lure' },
+      now
+    );
+    expect(hero.quests?.quest_line_and_lure?.stage).toBe(2);
+    expect(getNpcQuestMarker(hero, 'npc_angler')).toBe('turnin');
+
+    // Return to Old Barnaby -> completes Line & Lure! Green status + Ash Fishing Pole + fishing_poles unlock!
+    hero.x = 1;
+    hero.y = 8;
+    now += 100;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, now);
+    hero.x = 21;
+    hero.y = 8;
+    msgs.length = 0;
+    now += 100;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_angler', action: 'advance_quest', questId: 'quest_line_and_lure' },
+      now
+    );
+    expect(getQuestStatus(hero, 'quest_line_and_lure')).toBe('completed');
+    expect(hasQuestUnlock(hero, 'fishing_poles')).toBe(true);
+    expect(hero.inventory.some((i) => i.templateId === 'wooden_fishing_pole')).toBe(true);
+    expect(msgs.some((m) => m.type === 'quest_complete' && m.event.questId === 'quest_line_and_lure')).toBe(true);
+
+    // Buying upgraded Riverwood Rod now succeeds!
+    world.handleMessage(hero.id, { type: 'buy_item', templateId: 'riverwood_rod' }, now + 50);
+    expect(hero.inventory.some((i) => i.templateId === 'riverwood_rod')).toBe(true);
+
+    // 3. QUEST 2: "The Woodsman's Edge" — Accept at Forester Rowan -> Orin -> 2 Briar Spiders -> Rowan!
+    hero.x = 11;
+    hero.y = 1;
+    now += 200;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_wood' }, now);
+    expect(hero.zoneId).toBe('whisperwood');
+    hero.x = 14;
+    hero.y = 9;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_woodsman', action: 'accept_quest', questId: 'quest_woodsmans_edge' },
+      now + 50
+    );
+    expect(getQuestStatus(hero, 'quest_woodsmans_edge')).toBe('in_progress');
+    expect(getNpcQuestMarker(hero, 'npc_blacksmith')).toBe('turnin');
+
+    // Talk to Orin in Valenhold (stage 0 -> 1)
+    hero.x = 12;
+    hero.y = 16;
+    now += 200;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_whisperwood_town' }, now);
+    hero.x = 7;
+    hero.y = 7;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_blacksmith', action: 'advance_quest', questId: 'quest_woodsmans_edge' },
+      now + 50
+    );
+    expect(hero.quests?.quest_woodsmans_edge?.stage).toBe(1);
+
+    // Kill 2 Briar Spiders in Whispering Meadows (stage 1 -> 2)
+    hero.x = 22;
+    hero.y = 8;
+    now += 200;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, now);
+    const spiders = Array.from(meadowsZone.monsters.values()).filter((m) => m.templateId === 'briar_spider').slice(0, 2);
+    expect(spiders.length).toBe(2);
+    for (const spider of spiders) {
+      spider.hp = 1;
+      hero.x = spider.x + 1;
+      hero.y = spider.y;
+      world.handleMessage(hero.id, { type: 'target', monsterId: spider.id, hold: true }, now);
+      now += 1100;
+      world.tick(now);
+      world.handleMessage(hero.id, { type: 'attack_release' }, now + 10);
+    }
+    expect(hero.quests?.quest_woodsmans_edge?.stage).toBe(2);
+
+    // Return to Forester Rowan -> completes The Woodsman's Edge + Iron Hatchet + woodcutting_axes unlock!
+    hero.x = 1;
+    hero.y = 9;
+    now += 200;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, now);
+    hero.x = 18;
+    hero.y = 1;
+    now += 200;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_whisperwood' }, now);
+    hero.x = 14;
+    hero.y = 9;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_woodsman', action: 'advance_quest', questId: 'quest_woodsmans_edge' },
+      now + 50
+    );
+    expect(getQuestStatus(hero, 'quest_woodsmans_edge')).toBe('completed');
+    expect(hasQuestUnlock(hero, 'woodcutting_axes')).toBe(true);
+    expect(hero.inventory.some((i) => i.templateId === 'iron_hatchet')).toBe(true);
+
+    // 4. QUEST 3: "Lantern of Starlight Cove" — Sister Elara now shows '!' available because both prereqs are met!
+    expect(getNpcQuestMarker(hero, 'npc_healer')).toBe('available');
+    hero.x = 12;
+    hero.y = 16;
+    now += 200;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_whisperwood_town' }, now);
+    hero.x = 14;
+    hero.y = 8;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_healer', action: 'accept_quest', questId: 'quest_starlight_cove' },
+      now + 50
+    );
+    expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('in_progress');
+
+    // Stage 0: Catch Raw Silver Perch at Valenhold Village Pond (5, 13)
+    hero.x = 6;
+    hero.y = 13;
+    msgs.length = 0;
+    now += 200;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_valenhold_pond' }, now);
+    const fs = msgs.find((m) => m.type === 'fishing_start');
+    expect(fs && fs.type === 'fishing_start').toBe(true);
+    const fSess = fs && fs.type === 'fishing_start' ? fs.session : null;
+    now += 1500;
+    world.handleMessage(hero.id, { type: 'fishing_resolve', sessionId: fSess!.sessionId, success: true, perfect: false }, now);
+    expect(hero.quests?.quest_starlight_cove?.stage).toBe(1);
+
+    // Stage 1: Chop Oak Tree in Whisperwood Grove
+    hero.x = 18;
+    hero.y = 1;
+    now += 200;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_whisperwood' }, now);
+    hero.x = 7;
+    hero.y = 7;
+    now += 100;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, now);
+    world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: 'tree_oak_1' }, now + 100);
+    world.tick(now + 1400);
+    expect(hero.quests?.quest_starlight_cove?.stage).toBe(2);
+
+    // Stage 2: Cook Grilled Silver Perch at Woodcutter Campfire
+    hero.x = 11;
+    hero.y = 9;
+    now += 1600;
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, now);
+    expect(hero.quests?.quest_starlight_cove?.stage).toBe(3);
+    expect(getNpcQuestMarker(hero, 'npc_healer')).toBe('turnin');
+
+    // Stage 3: Deliver Grilled Silver Perch to Sister Elara -> unlocks Starlight Cove & awards 4/4 Quest Points!
+    hero.x = 12;
+    hero.y = 16;
+    now += 200;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_whisperwood_town' }, now);
+    hero.x = 14;
+    hero.y = 8;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_healer', action: 'advance_quest', questId: 'quest_starlight_cove' },
+      now + 100
+    );
+    expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('completed');
+    expect(hasQuestUnlock(hero, 'zone_starlight_cove')).toBe(true);
+    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 4, total: 4, completedCount: 3, totalCount: 3 });
+
+    // Enter Mirrorlake Shores and step through the newly unlocked Starlight Cove portal!
+    hero.x = 1;
+    hero.y = 8;
+    now += 200;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, now);
+    hero.x = 10;
+    hero.y = 12;
+    now += 200;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_starlight' }, now);
+    expect(hero.zoneId).toBe('starlight_cove');
   });
 });
