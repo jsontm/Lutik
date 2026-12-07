@@ -363,7 +363,7 @@ function drawRanger32(pose: WalkPose): HTMLCanvasElement {
   return applyPixelOutline(c, '#181f16');
 }
 
-function drawNpc32(role: 'blacksmith' | 'pq' | 'healer' | 'merchant' | 'angler' | 'banker'): HTMLCanvasElement {
+function drawNpc32(role: 'blacksmith' | 'pq' | 'healer' | 'merchant' | 'angler' | 'banker' | 'miner'): HTMLCanvasElement {
   const c = makeCanvas(32, 32, (ctx) => {
     // Grounded boots on bottom row 27..30 (outline on row 31)
     const bootCol = role === 'healer' ? '#574a3e' : '#3d2a1c';
@@ -493,6 +493,27 @@ function drawNpc32(role: 'blacksmith' | 'pq' | 'healer' | 'merchant' | 'angler' 
       px(ctx, 11, 9, '#ecc19c', 10, 5);
       px(ctx, 13, 10, '#1f1b18', 2, 2);
       px(ctx, 18, 10, '#fde047', 2, 2); // gold monocle
+    } else if (role === 'miner') {
+      // Rugged quarry miner vest, bronze belt & steel shoulder pickaxe
+      px(ctx, 10, 14, '#593b28', 12, 12);
+      px(ctx, 11, 15, '#7c5238', 9, 9);
+      px(ctx, 10, 21, '#d97706', 12, 2); // brass belt
+      px(ctx, 15, 21, '#fde047', 2, 2);
+      px(ctx, 10, 26, '#2b2019', 5, 4);
+      px(ctx, 17, 26, '#2b2019', 5, 4);
+      // Pickaxe resting over shoulder
+      px(ctx, 22, 9, '#7c5230', 2, 13);
+      px(ctx, 19, 7, '#94a3b8', 8, 2);
+      px(ctx, 20, 6, '#e2e8f0', 5, 1);
+      // Iron miner helmet with glowing warm lantern crystal
+      px(ctx, 9, 4, '#64748b', 14, 4);
+      px(ctx, 8, 7, '#475569', 16, 2);
+      px(ctx, 14, 4, '#fef08a', 4, 3); // glowing headlamp
+      px(ctx, 15, 5, '#ffffff', 2, 1);
+      px(ctx, 11, 9, '#ecc19c', 10, 5);
+      px(ctx, 13, 10, '#1f1b18', 2, 2);
+      px(ctx, 18, 10, '#1f1b18', 2, 2);
+      px(ctx, 12, 13, '#6b4226', 8, 2); // stout beard
     }
   });
 
@@ -1540,6 +1561,7 @@ export class SpriteAtlas {
     this.npcs.set('npc_merchant', drawNpc32('merchant'));
     this.npcs.set('npc_angler', drawNpc32('angler'));
     this.npcs.set('npc_banker', drawNpc32('banker'));
+    this.npcs.set('npc_miner', drawNpc32('miner'));
 
     this.monsters = buildMonsters32();
     this.objects = buildObjects32();

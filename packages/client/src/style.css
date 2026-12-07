@@ -5734,6 +5734,194 @@ button {
   }
 }
 
+/* === PR 4: Collection Log, Zone Achievement Diaries & Cooking Burn Risk === */
+.tab-badge-gold {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.22);
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  color: #fde047;
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.clog-category-card {
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(22, 18, 25, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.clog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 6px;
+}
+
+.clog-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 3px;
+  padding: 6px 4px;
+  border-radius: 9px;
+  background: rgba(14, 12, 18, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.clog-tile.is-missing {
+  opacity: 0.56;
+  background: rgba(10, 9, 13, 0.72);
+}
+
+.clog-tile.is-missing .clog-tile-img {
+  filter: grayscale(1) brightness(0.35);
+}
+
+.clog-tile-img {
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+}
+
+.clog-tile-name {
+  font-size: 0.62rem;
+  line-height: 1.15;
+  color: var(--ink-ivory);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.clog-tile-count {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.diary-card {
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: rgba(21, 18, 26, 0.92);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.diary-card.is-ready {
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.35), 0 6px 20px rgba(250, 204, 21, 0.12);
+}
+
+.diary-card.is-claimed {
+  border-color: rgba(110, 231, 135, 0.48) !important;
+}
+
+.diary-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.diary-perk-line {
+  font-size: 0.74rem;
+  color: #e2d7c5;
+  margin-top: 2px;
+}
+
+.diary-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.diary-task-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(12, 10, 15, 0.72);
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.diary-task-row.is-done {
+  color: #bbf7d0;
+  background: rgba(22, 101, 52, 0.24);
+}
+
+.diary-task-check {
+  font-weight: 800;
+  width: 14px;
+  text-align: center;
+}
+
+.diary-task-label {
+  flex: 1;
+}
+
+.diary-task-prog {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.diary-reward-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.diary-cape-preview {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.74rem;
+  color: var(--ink-ivory);
+}
+
+.diary-claimed-tag {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #6ee787;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.16);
+  border: 1px solid rgba(110, 231, 135, 0.45);
+}
+
+.cook-burn-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  margin-left: 4px;
+}
+
+.cook-burn-badge.safe {
+  background: rgba(34, 197, 94, 0.16);
+  border: 1px solid rgba(110, 231, 135, 0.45);
+  color: #86efac;
+}
+
+.cook-burn-badge.risk {
+  background: rgba(249, 115, 22, 0.16);
+  border: 1px solid rgba(251, 146, 60, 0.45);
+  color: #fdba74;
+}
+
 [hidden] {
   display: none !important;
 }

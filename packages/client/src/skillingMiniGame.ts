@@ -279,19 +279,24 @@ export class SkillingMiniGameController {
     }
     this.hideFishing();
     this.woodcut = session;
+    const isMining = session.mode === 'mining';
     this.wcIcon.src = getItemSpriteDataUrl(session.logTemplateId);
-    this.wcTitle.textContent = `Chopping ${session.treeName}`;
-    this.wcHpText.textContent = `Timber ${session.hp} / ${session.maxHp} • Axe T${session.axeTier}`;
+    this.wcTitle.textContent = isMining ? `⛏ Mining ${session.treeName}` : `Chopping ${session.treeName}`;
+    this.wcHpText.textContent = isMining
+      ? `Ore ${session.hp} / ${session.maxHp} • Pick T${session.axeTier}`
+      : `Timber ${session.hp} / ${session.maxHp} • Axe T${session.axeTier}`;
+    this.wcStrikeBtn.textContent = isMining ? 'STRIKE ORE! (Space)' : 'STRIKE! (Space)';
     this.wcRoot.hidden = false;
     this.ensureLoop();
   }
 
   private triggerWoodcutStrike(): void {
     if (!this.woodcut) return;
+    const isMining = this.woodcut.mode === 'mining';
     const inSweetSpot = this.wcMarker >= 0.36 && this.wcMarker <= 0.64;
     if (inSweetSpot) {
       this.wcFeedbackOk = true;
-      this.wcFeedbackText = 'TIMBER CRIT! 2×';
+      this.wcFeedbackText = isMining ? 'ORE CRIT! 2×' : 'TIMBER CRIT! 2×';
       this.wcFeedbackUntil = performance.now() + 550;
       audio.playChop(true);
       this.send({ type: 'woodcut_sweetspot', nodeId: this.woodcut.nodeId });

@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   canFitItemInInventory,
   CLASS_DEFS,
+  COLLECTION_LOG_CATEGORIES,
   computePlayerStats,
   createItemInstance,
+  evaluateDiaryProgress,
   findFacingTargetMonster,
   findPath,
   GameWorld,
   generateProceduralRift,
+  getCollectionLogSummary,
+  getCookingBurnChance,
   getEffectiveItemStats,
   getNpcQuestMarker,
   getPlayerCoreStats,
@@ -17,6 +21,7 @@ import {
   getQuickConsumableSlots,
   getSkillRank,
   grantCharacterXp,
+  hasDiaryPerk,
   hasQuestUnlock,
   isAimableAttackSpell,
   isAimableMovementSpell,
@@ -33,6 +38,8 @@ import {
   SPELLS,
   SUBCLASS_DEFS,
   TOTAL_QUEST_POINTS,
+  ZONE_DIARIES,
+  ZONE_DIARY_MAP,
   type ServerMessage
 } from '@lutik/shared';
 
@@ -1346,7 +1353,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(OVERWORLD_BLUEPRINTS.whisperwood.spawns.length).toBe(0);
 
     const store = new MemoryCharacterStore();
-    const world = new GameWorld(store, () => 0.1);
+    const world = new GameWorld(store, () => 0.25);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('AnglerHero', 'ranger', (m) => msgs.push(m));
 
@@ -1580,21 +1587,21 @@ describe('Lutik MMORPG Core Systems', () => {
   });
 
   it('supports OSRS-style red/yellow/green quests unlocking first Fishing Pole, first Woodcutting Axe, tool shops, and the sealed Starlight Cove zone', async () => {
-    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(3);
-    expect(TOTAL_QUEST_POINTS).toBe(4);
+    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(4);
+    expect(TOTAL_QUEST_POINTS).toBe(5);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.map.isSafeZone).toBe(true);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.spawns.length).toBe(0);
 
     const store = new MemoryCharacterStore();
-    const world = new GameWorld(store, () => 0.1);
+    const world = new GameWorld(store, () => 0.25);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('QuestHero', 'knight', (m) => msgs.push(m));
     hero.level = 12;
     hero.skills.melee.level = 30;
     hero.gold = 500;
 
-    // 1. All quests start red ('not_started'), 0/4 QP, and Fishing Poles / Axes are locked from purchase!
-    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 0, total: 4, completedCount: 0, inProgressCount: 0 });
+    // 1. All quests start red ('not_started'), 0/5 QP, and Fishing Poles / Axes are locked from purchase!
+    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 0, total: 5, completedCount: 0, inProgressCount: 0 });
     expect(getQuestStatus(hero, 'quest_line_and_lure')).toBe('not_started');
     expect(getQuestStatus(hero, 'quest_woodsmans_edge')).toBe('not_started');
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('not_started');
@@ -1848,7 +1855,7 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('completed');
     expect(hasQuestUnlock(hero, 'zone_starlight_cove')).toBe(true);
-    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 4, total: 4, completedCount: 3, totalCount: 3 });
+    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 4, total: 5, completedCount: 3, totalCount: 4 });
 
     // Enter Mirrorlake Shores and step through the newly unlocked Starlight Cove portal!
     hero.x = 1;
@@ -2340,6 +2347,334 @@ describe('Lutik MMORPG Core Systems', () => {
     world.tick(3550);
     world.tick(3600);
     expect(wizard.buffs.some((b) => b.id === 'slayer_rush' && b.moveSpeedBonus === 0.2)).toBe(true);
+  });
+
+  it('supports Ironpeak Quarry Mining, Furnace & Anvil Smithing, Quest #4 Pick & Spark, and the OSRS Cooking Burn Mastery curve', async () => {
+    // 1. Ironpeak Quarry is a peaceful safe gathering zone with 0 monsters, 10 ore veins, anvil, and Master Miner Torin
+    const ipMap = OVERWORLD_BLUEPRINTS.ironpeak;
+    expect(ipMap.map.isSafeZone).toBe(true);
+    expect(ipMap.spawns.length).toBe(0);
+    expect(ipMap.map.npcs.some((n) => n.id === 'npc_miner' && n.role === 'miner')).toBe(true);
+    const oreVeins = (ipMap.map.resourceNodes ?? []).filter((n) => n.kind === 'ore_vein');
+    expect(oreVeins.length).toBeGreaterThanOrEqual(8);
+    const anvil = (ipMap.map.resourceNodes ?? []).find((n) => n.kind === 'anvil')!;
+    expect(anvil).toBeTruthy();
+
+    const store = new MemoryCharacterStore();
+    // Low RNG (0.05) triggers Cooking burns when burnChance > 0.05!
+    const world = new GameWorld(store, () => 0.05);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('QuarrySmith', 'knight', (m) => msgs.push(m));
+    hero.level = 10;
+    hero.gold = 500;
+
+    // 2. Pickaxes are locked behind Quest #4 ("Pick & Spark")!
+    world.handleMessage(hero.id, { type: 'buy_item', templateId: 'bronze_pickaxe' }, 1000);
+    expect(hero.inventory.some((i) => i.templateId === 'bronze_pickaxe')).toBe(false);
+    expect(hasQuestUnlock(hero, 'mining_picks')).toBe(false);
+
+    // 3. Travel to Ironpeak Quarry, accept Quest #4 ("Pick & Spark") from Master Miner Torin
+    const toIronpeak = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.id === 'portal_to_ironpeak')!;
+    expect(toIronpeak).toBeTruthy();
+    hero.x = toIronpeak.x;
+    hero.y = toIronpeak.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: toIronpeak.id }, 1100);
+    expect(hero.zoneId).toBe('ironpeak');
+
+    const torin = ipMap.map.npcs.find((n) => n.id === 'npc_miner')!;
+    hero.x = torin.x;
+    hero.y = torin.y + 1;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_miner', action: 'accept_quest', questId: 'quest_pick_and_spark' },
+      1200
+    );
+    expect(getQuestStatus(hero, 'quest_pick_and_spark')).toBe('in_progress');
+
+    // Stage 1: Talk to Orin the Forgemaster in Valenhold
+    hero.zoneId = 'valenhold';
+    const orin = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_blacksmith')!;
+    hero.x = orin.x;
+    hero.y = orin.y + 1;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_blacksmith', action: 'advance_quest', questId: 'quest_pick_and_spark' },
+      1300
+    );
+
+    // Stage 2: Slay 2 Timber Wolves in Whispering Meadows
+    hero.zoneId = 'meadows';
+    const meadowsZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; hp: number; x: number; y: number }> }> }).zones.get('meadows')!;
+    const wolves = Array.from(meadowsZone.monsters.values()).filter((m) => m.templateId === 'timber_wolf');
+    expect(wolves.length).toBeGreaterThanOrEqual(2);
+    for (let i = 0; i < 2; i++) {
+      const w = wolves[i];
+      w.hp = 1;
+      hero.x = w.x - 1;
+      hero.y = w.y;
+      world.handleMessage(hero.id, { type: 'target', monsterId: w.id, hold: false }, 2000 + i * 1500);
+      world.tick(2050 + i * 1500);
+    }
+
+    // Stage 3: Return to Master Miner Torin in Ironpeak -> receive Bronze Pickaxe + 'mining_picks' unlock!
+    hero.zoneId = 'ironpeak';
+    hero.x = torin.x;
+    hero.y = torin.y + 1;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_miner', action: 'advance_quest', questId: 'quest_pick_and_spark' },
+      5200
+    );
+    expect(getQuestStatus(hero, 'quest_pick_and_spark')).toBe('completed');
+    expect(hasQuestUnlock(hero, 'mining_picks')).toBe(true);
+    expect(hero.inventory.some((i) => i.templateId === 'bronze_pickaxe')).toBe(true);
+    expect(getPlayerQuestPoints(hero).earned).toBe(1);
+
+    // 4. Mine a Copper Seam with sweet-spot strike -> yields Copper Ore, Mining XP, diaryStats & Collection Log!
+    const copperNode = oreVeins.find((n) => n.tierId === 'copper_vein')!;
+    hero.x = copperNode.x;
+    hero.y = copperNode.y + 1;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: copperNode.id }, 5400);
+    expect(msgs.some((m) => m.type === 'woodcut_state' && m.session?.mode === 'mining')).toBe(true);
+    // Sweet-spot deals 2 dmg, then another sweet-spot deals 2 dmg to finish the 3-HP Copper Seam
+    world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: copperNode.id }, 6100);
+    world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: copperNode.id }, 6800);
+    expect(hero.inventory.some((i) => i.templateId === 'copper_ore')).toBe(true);
+    expect(hero.skills.mining.xp > 0 || hero.skills.mining.level > 1).toBe(true);
+    expect(hero.diaryStats?.oresMined ?? 0).toBeGreaterThanOrEqual(1);
+    expect(hero.collectionLog?.copper_ore ?? 0).toBeGreaterThanOrEqual(1);
+
+    // 5. Interact with Ironpeak Furnace & Anvil -> smelt Bronze Bar & forge Runed Whetstone!
+    hero.inventory.push(createItemInstance('copper_ore', { id: 'extra_copper', quantity: 4 }));
+    hero.x = anvil.x;
+    hero.y = anvil.y + 1;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: anvil.id }, 7000);
+    expect(msgs.some((m) => m.type === 'smithing_open')).toBe(true);
+
+    world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smelt_bronze_bar', count: 1 }, 7100);
+    expect(hero.inventory.some((i) => i.templateId === 'bronze_bar')).toBe(true);
+    expect(hero.collectionLog?.bronze_bar ?? 0).toBeGreaterThanOrEqual(1);
+
+    world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smith_whetstone', count: 1 }, 7200);
+    expect(hero.inventory.some((i) => i.templateId === 'sharpening_whetstone')).toBe(true);
+    expect(hero.skills.smithing.xp > 0 || hero.skills.smithing.level > 1).toBe(true);
+    expect(hero.diaryStats?.barsSmithed ?? 0).toBeGreaterThanOrEqual(2);
+
+    // 6. Verify OSRS Cooking Burn Mastery curve (pure math + live execution with rng=0.05!)
+    expect(getCookingBurnChance(1, 1, 'valenhold', false)).toBe(0.18);
+    expect(getCookingBurnChance(1, 1, 'valenhold', true)).toBe(0.09);
+    expect(getCookingBurnChance(5, 1, 'valenhold', false)).toBe(0);
+    expect(getCookingBurnChance(1, 1, 'starlight_cove', false)).toBe(0);
+
+    // At Cooking Lv.1 in Valenhold with rng=0.05 (< 0.18), Raw Silver Perch burns!
+    const vhFire = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
+    hero.zoneId = 'valenhold';
+    hero.x = vhFire.x;
+    hero.y = vhFire.y + 1;
+    hero.skills.cooking.level = 1;
+    hero.inventory.push(createItemInstance('raw_perch', { id: 'p_burn', quantity: 2 }));
+    hero.inventory.push(createItemInstance('oak_log', { id: 'l_burn', quantity: 2 }));
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 7400);
+    expect(hero.inventory.some((i) => i.templateId === 'grilled_perch')).toBe(false);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Burned'))).toBe(true);
+
+    // At Cooking Lv.5 (+4 above req), burn chance drops to 0% -> cooks cleanly even with rng=0.05!
+    hero.skills.cooking.level = 5;
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 7500);
+    expect(hero.inventory.some((i) => i.templateId === 'grilled_perch')).toBe(true);
+
+    // At Starlight Cove Consecrated Hearth, burn chance is ALWAYS 0% even at Cooking Lv.1!
+    const coveFire = (OVERWORLD_BLUEPRINTS.starlight_cove.map.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
+    hero.zoneId = 'starlight_cove';
+    hero.x = coveFire.x;
+    hero.y = coveFire.y + 1;
+    hero.skills.cooking.level = 1;
+    hero.inventory.push(createItemInstance('raw_perch', { id: 'p_cove', quantity: 1 }));
+    hero.inventory.push(createItemInstance('oak_log', { id: 'l_cove', quantity: 1 }));
+    const grilledBefore = hero.inventory.find((i) => i.templateId === 'grilled_perch')?.quantity ?? 0;
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 7600);
+    const grilledAfter = hero.inventory.find((i) => i.templateId === 'grilled_perch')?.quantity ?? 0;
+    expect(grilledAfter).toBe(grilledBefore + 1);
+  });
+
+  it('tracks OSRS Collection Log entries and rewards Zone Achievement Diaries with Capes & permanent passive perks', async () => {
+    expect(COLLECTION_LOG_CATEGORIES.length).toBe(4);
+    expect(ZONE_DIARIES.length).toBe(4);
+
+    const store = new MemoryCharacterStore();
+    // rng=0.1 triggers the 20% Ironpeak Diary Double Ingot perk!
+    const world = new GameWorld(store, () => 0.1);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('DiaryHero', 'knight', (m) => msgs.push(m));
+    hero.level = 6;
+    hero.quests = {
+      quest_line_and_lure: { status: 'completed', stage: 3 },
+      quest_pick_and_spark: { status: 'completed', stage: 3 }
+    };
+    hero.diaryStats = {
+      fishCaught: 0,
+      logsChopped: 0,
+      foodsCooked: 0,
+      oresMined: 5,
+      barsSmithed: 2,
+      pqClears: 0,
+      riftClears: 0,
+      itemsEnhanced: 1
+    };
+
+    // 1. Both Valenhold Diary and Ironpeak Diary are ready to claim!
+    expect(evaluateDiaryProgress(hero, ZONE_DIARY_MAP.diary_valenhold).allDone).toBe(true);
+    expect(evaluateDiaryProgress(hero, ZONE_DIARY_MAP.diary_ironpeak).allDone).toBe(true);
+    expect(evaluateDiaryProgress(hero, ZONE_DIARY_MAP.diary_mirrorlake).allDone).toBe(false);
+
+    // 2. Claim Valenhold Diary -> receives Valenhold Herald Cape & permanent +15% Shop Sell Gold perk!
+    const goldBeforeClaim = hero.gold;
+    world.handleMessage(hero.id, { type: 'claim_diary', diaryId: 'diary_valenhold' }, 1000);
+    expect(hasDiaryPerk(hero, 'valenhold_sell_bonus')).toBe(true);
+    expect(hero.gold).toBe(goldBeforeClaim + ZONE_DIARY_MAP.diary_valenhold.rewardGold);
+    expect(hero.inventory.some((i) => i.templateId === 'valenhold_diary_cape')).toBe(true);
+    expect(hero.collectionLog?.valenhold_diary_cape).toBe(1);
+
+    // Verify +15% sell bonus on a single 290g item -> yields Math.round(290 * 1.15) = 334g!
+    const sellTestItem = createItemInstance('mithril_warblade', { id: 'sell_test_blade', rarity: 'common' });
+    hero.inventory.push(sellTestItem);
+    const goldBeforeSell = hero.gold;
+    world.handleMessage(hero.id, { type: 'sell_item', itemId: sellTestItem.id }, 1100);
+    expect(hero.gold - goldBeforeSell).toBe(Math.round(sellTestItem.sellValue * 1.15));
+
+    // 3. Claim Ironpeak Diary -> receives Forgemaster Cape & permanent +20% Double Ingot Smelting perk!
+    world.handleMessage(hero.id, { type: 'claim_diary', diaryId: 'diary_ironpeak' }, 1200);
+    expect(hasDiaryPerk(hero, 'ironpeak_double_bars')).toBe(true);
+    expect(hero.inventory.some((i) => i.templateId === 'ironpeak_diary_cape')).toBe(true);
+    expect(getCollectionLogSummary(hero).discovered).toBeGreaterThanOrEqual(2);
+
+    // Smelt 1 Bronze Bar in Ironpeak with rng=0.1 (< 0.2) -> yields 2 Bronze Bars instead of 1!
+    const anvil = (OVERWORLD_BLUEPRINTS.ironpeak.map.resourceNodes ?? []).find((n) => n.kind === 'anvil')!;
+    hero.zoneId = 'ironpeak';
+    hero.x = anvil.x;
+    hero.y = anvil.y + 1;
+    hero.inventory.push(createItemInstance('copper_ore', { id: 'ore_for_double', quantity: 2 }));
+    world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smelt_bronze_bar', count: 1 }, 1300);
+    const bronzeBarStack = hero.inventory.find((i) => i.templateId === 'bronze_bar');
+    expect(bronzeBarStack?.quantity).toBe(2);
+  });
+
+  it('runs Kerning Rune Vault PQ with Coupon Hunt, 3-Plate Rune Combination Puzzle, 45s Bonus Chest Room, and PQ Token Shop', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.35);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('KerningHero', 'knight', (m) => msgs.push(m));
+    hero.level = 6;
+    hero.baseStats = { str: 30, dex: 12, int: 10, vit: 20 };
+
+    const getLatestSnap = () => {
+      for (let i = msgs.length - 1; i >= 0; i--) {
+        const m = msgs[i];
+        if (m.type === 'state') return m.snapshot;
+      }
+      return null;
+    };
+
+    // 1. Enter Kerning Rune Vault PQ (Stage 1: Coupon Hunt — 5 Vault PQ Coupons)
+    world.handleMessage(hero.id, { type: 'pq_enter', pqId: 'kerning_vault' }, 1000);
+    world.tick(1050);
+    expect(hero.zoneId.startsWith('pq_kerning_vault_')).toBe(true);
+    expect(getLatestSnap()?.pq?.stageTitle).toContain('Coupon Hunt');
+
+    type LivePqZone = {
+      monsters: Map<string, { id: string; templateId: string; isBoss: boolean; hp: number; x: number; y: number }>;
+      loot: Map<string, { id: string; x: number; y: number; item?: { templateId: string } }>;
+      obelisks: Array<{ id: string; x: number; y: number; runeIndex?: number; activated: boolean }>;
+      pqBonusChests: Array<{ id: string; x: number; y: number; opened: boolean }>;
+      pq: { stageIndex: number; progress: number; runeSolution?: number[]; runeHint?: string; bonusRoomActive?: boolean; completed: boolean } | null;
+    };
+    const liveZone = (world as unknown as { zones: Map<string, LivePqZone> }).zones.get(hero.zoneId)!;
+
+    // Kill 5 Stage-1 Vault Guardians -> each drops a Vault PQ Coupon -> pick up all 5 to advance to Stage 2!
+    const stage1Mobs = Array.from(liveZone.monsters.values()).slice(0, 5);
+    for (let i = 0; i < stage1Mobs.length; i++) {
+      const m = stage1Mobs[i];
+      m.hp = 1;
+      hero.x = m.x - 1;
+      hero.y = m.y;
+      world.handleMessage(hero.id, { type: 'target', monsterId: m.id, hold: false }, 2000 + i * 1500);
+      world.tick(2050 + i * 1500);
+      // Collect spawned pq_coupon
+      for (const loot of Array.from(liveZone.loot.values())) {
+        if (loot.item?.templateId === 'pq_coupon') {
+          hero.x = loot.x;
+          hero.y = loot.y;
+          world.handleMessage(hero.id, { type: 'pickup_loot', lootId: loot.id }, 2200 + i * 1500);
+        }
+      }
+    }
+    world.tick(10_000);
+    expect(liveZone.pq?.stageIndex).toBe(1); // Advanced to Stage 2: 3-Plate Rune Combination!
+    expect(getLatestSnap()?.pq?.stageTitle).toContain('Rune Combination');
+
+    // 2. Stage 2: 3-Plate Rune Combination Puzzle -> cycle plates until all 3 match runeSolution!
+    const sol = liveZone.pq!.runeSolution!;
+    expect(sol.length).toBe(3);
+    for (let i = 0; i < liveZone.obelisks.length; i++) {
+      const ob = liveZone.obelisks[i];
+      hero.x = ob.x;
+      hero.y = ob.y + 1;
+      let safety = 0;
+      while ((ob.runeIndex ?? 0) !== sol[i] && safety < 4) {
+        world.handleMessage(hero.id, { type: 'interact_obelisk', obeliskId: ob.id }, 11_000 + i * 500 + safety * 100);
+        safety++;
+      }
+    }
+    world.tick(13_000);
+    expect(liveZone.pq?.stageIndex).toBe(2); // Solved Rune Puzzle -> Advanced to Stage 3: Boss!
+    expect(liveZone.obelisks.every((o) => o.activated)).toBe(true);
+
+    // 3. Stage 3: Defeat Vault Boss -> completes PQ, grants PQ Tokens & opens 45s Bonus Treasure Room (6 chests)!
+    const boss = Array.from(liveZone.monsters.values()).find((m) => m.isBoss)!;
+    expect(boss).toBeTruthy();
+    boss.hp = 1;
+    hero.x = boss.x - 1;
+    hero.y = boss.y;
+    world.handleMessage(hero.id, { type: 'target', monsterId: boss.id, hold: false }, 14_000);
+    world.tick(14_050);
+
+    const bonusSnap = getLatestSnap()!;
+    expect(bonusSnap.pq?.completed).toBe(true);
+    expect(bonusSnap.pq?.bonusRoomActive).toBe(true);
+    expect((bonusSnap.pq?.bonusTimeLeftMs ?? 0)).toBeGreaterThan(30_000);
+    expect((bonusSnap.pqBonusChests ?? []).length).toBe(6);
+    expect(hero.diaryStats?.pqClears).toBe(1);
+
+    const tokensAfterClear = hero.inventory.find((i) => i.templateId === 'pq_token')?.quantity ?? 0;
+    expect(tokensAfterClear).toBeGreaterThanOrEqual(4); // Kerning Vault grants 4 PQ Tokens!
+
+    // 4. Tap & open 2 Golden Bonus Treasure Chests for extra gold + PQ Tokens!
+    const goldBeforeChests = hero.gold;
+    for (let i = 0; i < 2; i++) {
+      const ch = liveZone.pqBonusChests[i];
+      hero.x = ch.x;
+      hero.y = ch.y + 1;
+      world.handleMessage(hero.id, { type: 'pq_open_chest', chestId: ch.id }, 15_000 + i * 200);
+    }
+    expect(liveZone.pqBonusChests[0].opened).toBe(true);
+    expect(liveZone.pqBonusChests[1].opened).toBe(true);
+    expect(hero.gold).toBeGreaterThan(goldBeforeChests);
+
+    const tokensAfterChests = hero.inventory.find((i) => i.templateId === 'pq_token')?.quantity ?? 0;
+    expect(tokensAfterChests).toBeGreaterThanOrEqual(6); // Enough to redeem Kerning Ribbon Cap (6 Tokens)!
+
+    // 5. Redeem Epic Kerning Ribbon Cap from Lyra's PQ Commendation Token Shop!
+    world.handleMessage(hero.id, { type: 'pq_buy_reward', templateId: 'pq_ribbon_cap' }, 16_000);
+    const ribbonCap = hero.inventory.find((i) => i.templateId === 'pq_ribbon_cap');
+    expect(ribbonCap).toBeTruthy();
+    expect(ribbonCap?.rarity).toBe('epic');
+    expect(ribbonCap?.legendaryAspect).toBeTruthy();
+    expect(hero.collectionLog?.pq_ribbon_cap).toBe(1);
+    const tokensAfterRedeem = hero.inventory.find((i) => i.templateId === 'pq_token')?.quantity ?? 0;
+    expect(tokensAfterRedeem).toBe(tokensAfterChests - 6);
   });
 });
 

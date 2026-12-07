@@ -542,6 +542,64 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawAmulet24('starlight');
     case 'harvesters_charm':
       return drawAmulet24('gatherer');
+    // Mining Pickaxes
+    case 'bronze_pickaxe':
+      return drawPickaxe24('bronze');
+    case 'iron_pickaxe':
+      return drawPickaxe24('iron');
+    case 'mithril_pickaxe':
+      return drawPickaxe24('mithril');
+    case 'starlight_pickaxe':
+      return drawPickaxe24('starlight');
+    // Raw Ores
+    case 'copper_ore':
+      return drawOre24('copper');
+    case 'iron_ore':
+      return drawOre24('iron');
+    case 'mithril_ore':
+      return drawOre24('mithril');
+    case 'starlight_ore':
+      return drawOre24('starlight');
+    // Smelted Bars
+    case 'bronze_bar':
+      return drawIngotBar24('bronze');
+    case 'iron_bar':
+      return drawIngotBar24('iron');
+    case 'mithril_bar':
+      return drawIngotBar24('mithril');
+    case 'starlight_bar':
+      return drawIngotBar24('starlight');
+    // Smithed Consumable & Craftable Endgame Gear
+    case 'sharpening_whetstone':
+      return drawWhetstone24();
+    case 'mithril_warblade':
+      return drawSword24('moonlit');
+    case 'starlight_runestaff':
+      return drawStaff24('frostweave');
+    case 'mithril_recurve_bow':
+      return drawBow24('windrunner');
+    case 'mithril_bastion_plate':
+      return drawArmor24('warden');
+    // Zone Diary Capes
+    case 'valenhold_diary_cape':
+      return drawCape24('crimson');
+    case 'mirrorlake_diary_cape':
+      return drawCape24('starlight');
+    case 'whisperwood_diary_cape':
+      return drawCape24('gatherer');
+    case 'ironpeak_diary_cape':
+      return drawCape24('crypt');
+    // Party Quest Drops, Tokens & Shop Exclusives
+    case 'pq_coupon':
+      return drawPqCoupon24();
+    case 'pq_token':
+      return drawPqToken24();
+    case 'pq_ribbon_cap':
+      return drawHelm24('ember_crown');
+    case 'pq_guardian_ring':
+      return drawRing24();
+    case 'pq_wing_cloak':
+      return drawCape24('starlight');
   }
 
   // Fallback by template icon category
@@ -595,6 +653,18 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawFishingPole24('ash');
     case 'axe':
       return drawWoodAxe24('iron');
+    case 'tool':
+      return drawPickaxe24('bronze');
+    case 'ore':
+      return drawOre24('copper');
+    case 'bar':
+      return drawIngotBar24('bronze');
+    case 'whetstone':
+      return drawWhetstone24();
+    case 'coupon':
+      return drawPqCoupon24();
+    case 'pq_token':
+      return drawPqToken24();
     case 'fish':
       return drawRawFish24('perch');
     case 'log':
@@ -1022,6 +1092,125 @@ function drawCookedFood24(variant: 'perch' | 'trout' | 'bass' | 'carp' | 'moonfi
     }
   });
   return applyPixelOutline(c, '#16110c');
+}
+
+function drawPickaxe24(tier: 'bronze' | 'iron' | 'mithril' | 'starlight'): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    const headDark =
+      tier === 'starlight' ? '#7e22ce' : tier === 'mithril' ? '#0369a1' : tier === 'iron' ? '#475569' : '#9a4d1e';
+    const headMid =
+      tier === 'starlight' ? '#c084fc' : tier === 'mithril' ? '#38bdf8' : tier === 'iron' ? '#94a3b8' : '#d97736';
+    const headHi =
+      tier === 'starlight' ? '#f3e8ff' : tier === 'mithril' ? '#bae6fd' : tier === 'iron' ? '#e2e8f0' : '#fdba74';
+
+    // Diagonal hardwood handle
+    for (let i = 0; i < 13; i++) {
+      px(ctx, 5 + i, 18 - i, '#6b4226', 2, 2);
+      px(ctx, 5 + i, 18 - i, '#9a633b', 1, 1);
+    }
+    // Curved double-tipped pickaxe head
+    px(ctx, 9, 4, headDark, 10, 3);
+    px(ctx, 10, 4, headMid, 8, 2);
+    px(ctx, 12, 4, headHi, 4, 1);
+    px(ctx, 7, 6, headMid, 3, 2);
+    px(ctx, 6, 7, headHi, 2, 2);
+    px(ctx, 17, 6, headMid, 3, 3);
+    px(ctx, 18, 8, headHi, 2, 2);
+    // Socket collar
+    px(ctx, 14, 6, '#e5b84b', 3, 3);
+  });
+  return applyPixelOutline(c, '#17120e');
+}
+
+function drawOre24(tier: 'copper' | 'iron' | 'mithril' | 'starlight'): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    const vein =
+      tier === 'starlight' ? '#c084fc' : tier === 'mithril' ? '#38bdf8' : tier === 'iron' ? '#cbd5e1' : '#e08245';
+    const shine =
+      tier === 'starlight' ? '#f5d0fe' : tier === 'mithril' ? '#e0f2fe' : tier === 'iron' ? '#f8fafc' : '#fed7aa';
+
+    // Chunky quarry rock silhouette
+    px(ctx, 5, 9, '#44403c', 14, 10);
+    px(ctx, 7, 6, '#57534e', 10, 13);
+    px(ctx, 4, 12, '#3a3633', 16, 6);
+    px(ctx, 8, 7, '#78716c', 8, 3);
+    // Glowing mineral crystal seams embedded in stone
+    px(ctx, 7, 10, vein, 4, 3);
+    px(ctx, 8, 10, shine, 2, 1);
+    px(ctx, 13, 8, vein, 4, 4);
+    px(ctx, 14, 9, shine, 2, 1);
+    px(ctx, 11, 14, vein, 5, 3);
+    px(ctx, 12, 14, shine, 2, 1);
+  });
+  return applyPixelOutline(c, '#171412');
+}
+
+function drawIngotBar24(tier: 'bronze' | 'iron' | 'mithril' | 'starlight'): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    const dark =
+      tier === 'starlight' ? '#6b21a8' : tier === 'mithril' ? '#075985' : tier === 'iron' ? '#475569' : '#92400e';
+    const mid =
+      tier === 'starlight' ? '#a855f7' : tier === 'mithril' ? '#38bdf8' : tier === 'iron' ? '#94a3b8' : '#d97706';
+    const hi =
+      tier === 'starlight' ? '#f3e8ff' : tier === 'mithril' ? '#e0f2fe' : tier === 'iron' ? '#f1f5f9' : '#fde68a';
+
+    // Trapezoidal smelted metal bullion ingot
+    px(ctx, 4, 12, dark, 16, 6);
+    px(ctx, 6, 8, mid, 12, 6);
+    px(ctx, 8, 7, hi, 8, 2);
+    px(ctx, 6, 12, mid, 12, 3);
+    px(ctx, 7, 10, hi, 4, 1);
+    px(ctx, 14, 13, dark, 5, 4);
+  });
+  return applyPixelOutline(c, '#171310');
+}
+
+function drawWhetstone24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Slanted blue-slate honing stone with glowing rune spark
+    for (let i = 0; i < 8; i++) {
+      px(ctx, 5 + i, 14 - Math.floor(i / 2), '#475569', 7, 5);
+      px(ctx, 6 + i, 13 - Math.floor(i / 2), '#64748b', 5, 3);
+    }
+    px(ctx, 9, 10, '#94a3b8', 6, 2);
+    // Glowing arcane sharpening rune
+    px(ctx, 11, 11, '#38bdf8', 3, 2);
+    px(ctx, 15, 6, '#fde047', 2, 2);
+    px(ctx, 16, 4, '#ffffff', 1, 2);
+  });
+  return applyPixelOutline(c, '#15181e');
+}
+
+function drawPqCoupon24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Classic golden MapleStory-inspired notched Party Quest pass ticket
+    px(ctx, 4, 7, '#b45309', 16, 10);
+    px(ctx, 5, 8, '#f59e0b', 14, 8);
+    px(ctx, 6, 9, '#fef08a', 12, 6);
+    // Ticket notches
+    ctx.clearRect(4, 11, 2, 2);
+    ctx.clearRect(18, 11, 2, 2);
+    // Crimson seal star inside coupon
+    px(ctx, 10, 10, '#dc2626', 4, 4);
+    px(ctx, 11, 11, '#fde047', 2, 2);
+  });
+  return applyPixelOutline(c, '#1f150c');
+}
+
+function drawPqToken24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Gleaming azure-and-gold PQ Commendation Medallion
+    px(ctx, 7, 4, '#d97706', 10, 16);
+    px(ctx, 5, 6, '#f59e0b', 14, 12);
+    px(ctx, 6, 6, '#fde047', 12, 10);
+    px(ctx, 8, 8, '#0284c7', 8, 8);
+    px(ctx, 9, 9, '#38bdf8', 6, 6);
+    // Inner golden star emblem
+    px(ctx, 11, 9, '#fef08a', 2, 6);
+    px(ctx, 9, 11, '#fef08a', 6, 2);
+    px(ctx, 11, 11, '#ffffff', 2, 2);
+  });
+  return applyPixelOutline(c, '#181410');
 }
 
 const itemCanvasCache = new Map<string, HTMLCanvasElement>();

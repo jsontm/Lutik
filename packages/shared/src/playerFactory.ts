@@ -150,6 +150,8 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   if (!parsed.skills.fishing) parsed.skills.fishing = createInitialSkill();
   if (!parsed.skills.woodcutting) parsed.skills.woodcutting = createInitialSkill();
   if (!parsed.skills.cooking) parsed.skills.cooking = createInitialSkill();
+  if (!parsed.skills.mining) parsed.skills.mining = createInitialSkill();
+  if (!parsed.skills.smithing) parsed.skills.smithing = createInitialSkill();
 
   // Normalize flexible Q / E quick consumable bindings
   parsed.quickConsumables = getQuickConsumableSlots(parsed);
@@ -163,6 +165,15 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   }
   if (!Array.isArray(parsed.questItems)) {
     parsed.questItems = [];
+  }
+  if (!parsed.collectionLog || typeof parsed.collectionLog !== 'object') {
+    parsed.collectionLog = {};
+  }
+  if (!Array.isArray(parsed.claimedDiaries)) {
+    parsed.claimedDiaries = [];
+  }
+  if (!parsed.diaryStats || typeof parsed.diaryStats !== 'object') {
+    parsed.diaryStats = {};
   }
 
   // Backfill MapleStory Scroll Slots & Set IDs on existing equipment items
@@ -243,7 +254,7 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     equipment.offhand = createItemInstance(cls.starterOffhandId, { id: generateId(), rarity: 'common' });
   }
 
-  // First Fishing Pole & Woodcutting Axe are earned through quests ("Line & Lure" & "The Woodsman's Edge")
+  // First Fishing Pole, Woodcutting Axe & Pickaxe are earned through quests
   const inventory = [
     createItemInstance('health_potion', { id: generateId(), quantity: 4 }),
     createItemInstance('mana_potion', { id: generateId(), quantity: 4 }),
@@ -272,6 +283,9 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     skillRanks: {},
     subClass: null,
     highestRiftTier: 0,
+    collectionLog: {},
+    claimedDiaries: [],
+    diaryStats: {},
     hp: cls.baseHp,
     maxHp: cls.baseHp,
     mp: cls.baseMp,
@@ -285,7 +299,9 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
       defense: createInitialSkill(),
       fishing: createInitialSkill(),
       woodcutting: createInitialSkill(),
-      cooking: createInitialSkill()
+      cooking: createInitialSkill(),
+      mining: createInitialSkill(),
+      smithing: createInitialSkill()
     },
     equipment,
     inventory,

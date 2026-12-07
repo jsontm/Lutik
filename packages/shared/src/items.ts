@@ -1150,8 +1150,372 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
       moveSpeedBonus: 0.18
     },
     defaultRarity: 'epic'
+  },
+
+  // === Mining Pickaxes (OSRS Skilling Tools) ===
+  bronze_pickaxe: {
+    id: 'bronze_pickaxe',
+    name: 'Bronze Pickaxe',
+    kind: 'tool',
+    toolKind: 'pickaxe',
+    toolTier: 1,
+    reqSkillLevel: 1,
+    minLevel: 1,
+    baseStats: {},
+    icon: 'tool',
+    description: 'Tier 1 pickaxe. Keep in your bag to mine ore veins in Ironpeak Quarry.',
+    sellValue: 18,
+    stackable: false,
+    defaultRarity: 'common'
+  },
+  iron_pickaxe: {
+    id: 'iron_pickaxe',
+    name: 'Tempered Iron Pickaxe',
+    kind: 'tool',
+    toolKind: 'pickaxe',
+    toolTier: 2,
+    reqSkillLevel: 3,
+    minLevel: 1,
+    baseStats: {},
+    icon: 'tool',
+    description: 'Tier 2 pickaxe (Mining Lv.3+). Faster strikes and higher bonus ore luck.',
+    sellValue: 95,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  mithril_pickaxe: {
+    id: 'mithril_pickaxe',
+    name: 'Mithril Quarry Pickaxe',
+    kind: 'tool',
+    toolKind: 'pickaxe',
+    toolTier: 3,
+    reqSkillLevel: 5,
+    minLevel: 1,
+    baseStats: {},
+    icon: 'tool',
+    description: 'Tier 3 pickaxe (Mining Lv.5+). Cuts effortlessly through Mithril & Starlight seams.',
+    sellValue: 225,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  starlight_pickaxe: {
+    id: 'starlight_pickaxe',
+    name: 'Starlight Runepick',
+    kind: 'tool',
+    toolKind: 'pickaxe',
+    toolTier: 4,
+    reqSkillLevel: 7,
+    minLevel: 1,
+    baseStats: {},
+    icon: 'tool',
+    description: 'Masterwork Tier 4 pickaxe (Mining Lv.7+). Maximum swing cadence and gleaming ore yield.',
+    sellValue: 480,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+
+  // === Raw Ores & Smelted Bars ===
+  copper_ore: {
+    id: 'copper_ore',
+    name: 'Copper Ore',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'ore',
+    description: 'Warm reddish copper ore mined in Ironpeak Quarry. Smelt into Bronze Bars.',
+    sellValue: 11,
+    stackable: true,
+    defaultRarity: 'common'
+  },
+  iron_ore: {
+    id: 'iron_ore',
+    name: 'Iron Ore',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'ore',
+    description: 'Dense grey iron ore. Smelt into Iron Bars or forge Starlight Stones.',
+    sellValue: 22,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  mithril_ore: {
+    id: 'mithril_ore',
+    name: 'Mithril Ore',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'ore',
+    description: 'Azure-veined mithril ore prized by master smiths for endgame arms & plate.',
+    sellValue: 46,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  starlight_ore: {
+    id: 'starlight_ore',
+    name: 'Starlight Ore',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'ore',
+    description: 'Celestial crystalline ore from deep Ironpeak. Smelts into radiant Starlight Bars.',
+    sellValue: 88,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  bronze_bar: {
+    id: 'bronze_bar',
+    name: 'Bronze Bar',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'bar',
+    description: 'Smelted bronze ingot. Used to forge Sharpening Whetstones.',
+    sellValue: 24,
+    stackable: true,
+    defaultRarity: 'common'
+  },
+  iron_bar: {
+    id: 'iron_bar',
+    name: 'Iron Bar',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'bar',
+    description: 'Refined iron ingot. Used to temper Starlight Stones and sturdy gear.',
+    sellValue: 48,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  mithril_bar: {
+    id: 'mithril_bar',
+    name: 'Mithril Bar',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'bar',
+    description: 'Gleaming azure mithril ingot forged at the Ironpeak Anvil.',
+    sellValue: 95,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  starlight_bar: {
+    id: 'starlight_bar',
+    name: 'Starlight Bar',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'bar',
+    description: 'Luminous starlight bullion used to craft Warding Charms & 60% Weapon Scrolls.',
+    sellValue: 185,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+
+  // === Smithed Consumable & Craftable Endgame Gear ===
+  sharpening_whetstone: {
+    id: 'sharpening_whetstone',
+    name: 'Runed Whetstone',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'whetstone',
+    description: 'Hones your weapon for 90s: +14 ATK/MAG & +10% Crit Chance. Bindable to Q/E.',
+    sellValue: 45,
+    stackable: true,
+    foodBuff: {
+      id: 'whetstone_buff',
+      name: 'Honed Edge',
+      durationMs: 90_000,
+      attackBonus: 14,
+      magicBonus: 14,
+      critBonus: 10
+    },
+    defaultRarity: 'uncommon'
+  },
+  mithril_warblade: {
+    id: 'mithril_warblade',
+    name: 'Mithril Warblade',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'knight',
+    minLevel: 5,
+    baseStats: { attack: 26, defense: 6, critChance: 6, maxHp: 45 },
+    icon: 'sword',
+    description: 'Hand-forged azure warblade smithed at Ironpeak Quarry.',
+    sellValue: 290,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  starlight_runestaff: {
+    id: 'starlight_runestaff',
+    name: 'Starlight Runestaff',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'wizard',
+    minLevel: 5,
+    baseStats: { magic: 30, maxMp: 65, critChance: 7 },
+    icon: 'staff',
+    description: 'Mithril-inlaid focus rod forged to amplify arcane bursts.',
+    sellValue: 290,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  mithril_recurve_bow: {
+    id: 'mithril_recurve_bow',
+    name: 'Mithril Recurve Bow',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    minLevel: 5,
+    baseStats: { attack: 27, speed: 9, critChance: 9 },
+    icon: 'bow',
+    description: 'Feather-light mithril-laminated bow smithed for lethal precision.',
+    sellValue: 290,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  mithril_bastion_plate: {
+    id: 'mithril_bastion_plate',
+    name: 'Mithril Bastion Plate',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 5,
+    baseStats: { defense: 18, maxHp: 110, speed: 3 },
+    icon: 'armor',
+    description: 'Master-smithed mithril cuirass balancing ironclad protection with agility.',
+    sellValue: 310,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+
+  // === Zone Achievement Diary Reward Capes ===
+  valenhold_diary_cape: {
+    id: 'valenhold_diary_cape',
+    name: 'Valenhold Herald Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 1,
+    baseStats: { defense: 6, maxHp: 45, attack: 5, magic: 5 },
+    icon: 'cape',
+    description: 'Awarded for completing the Valenhold Haven Achievement Diary.',
+    sellValue: 180,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  mirrorlake_diary_cape: {
+    id: 'mirrorlake_diary_cape',
+    name: 'Mirrorlake Angler Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 1,
+    baseStats: { defense: 5, maxMp: 45, critChance: 5, speed: 5 },
+    icon: 'cape',
+    description: 'Awarded for completing the Mirrorlake Shores Achievement Diary.',
+    sellValue: 180,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  whisperwood_diary_cape: {
+    id: 'whisperwood_diary_cape',
+    name: 'Whisperwood Forester Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 1,
+    baseStats: { defense: 6, maxHp: 40, speed: 7, critChance: 4 },
+    icon: 'cape',
+    description: 'Awarded for completing the Whisperwood Grove Achievement Diary.',
+    sellValue: 180,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  ironpeak_diary_cape: {
+    id: 'ironpeak_diary_cape',
+    name: 'Ironpeak Forgemaster Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 1,
+    baseStats: { defense: 9, attack: 7, magic: 7, maxHp: 60 },
+    icon: 'cape',
+    description: 'Awarded for completing the Ironpeak Quarry Achievement Diary.',
+    sellValue: 220,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+
+  // === Cooperative Party Quest Drops, Tokens & Shop Exclusives ===
+  pq_coupon: {
+    id: 'pq_coupon',
+    name: 'Vault PQ Coupon',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'coupon',
+    description: 'Glowing MapleStory-style Party Quest pass dropped by Vault Guardians.',
+    sellValue: 5,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  pq_token: {
+    id: 'pq_token',
+    name: 'PQ Commendation Token',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'pq_token',
+    description: 'Earned from Party Quest clears & Bonus Treasure Chests. Redeem in the PQ Token Shop!',
+    sellValue: 25,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  pq_ribbon_cap: {
+    id: 'pq_ribbon_cap',
+    name: 'Kerning Ribbon Cap',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 2,
+    baseStats: { defense: 8, maxHp: 65, critChance: 6, speed: 6 },
+    icon: 'helm',
+    description: 'Iconic Party Quest trophy helm redeemed from Lyra’s PQ Token Shop.',
+    sellValue: 240,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  pq_guardian_ring: {
+    id: 'pq_guardian_ring',
+    name: 'Moonlit Guardian Ring',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 3,
+    baseStats: { attack: 9, magic: 9, maxHp: 50, critChance: 8 },
+    icon: 'ring',
+    description: 'Cooperative PQ ring humming with allied synergy. Exclusive to the PQ Token Shop.',
+    sellValue: 280,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  pq_wing_cloak: {
+    id: 'pq_wing_cloak',
+    name: 'Astral Squad Cloak',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 4,
+    baseStats: { defense: 8, attack: 8, magic: 8, speed: 9, maxHp: 55 },
+    icon: 'cape',
+    description: 'Shimmering feathered squad cape awarded to veteran Party Quest leaders.',
+    sellValue: 340,
+    stackable: false,
+    defaultRarity: 'epic'
   }
 };
+
+export const PQ_SHOP_STOCK: Array<{ templateId: string; tokenCost: number; note: string }> = [
+  { templateId: 'pq_ribbon_cap', tokenCost: 6, note: 'Epic PQ Helm (+★ Aspect)' },
+  { templateId: 'pq_guardian_ring', tokenCost: 8, note: 'Epic PQ Ring (+★ Aspect)' },
+  { templateId: 'pq_wing_cloak', tokenCost: 10, note: 'Epic PQ Cape (+★ Aspect)' },
+  { templateId: 'scroll_10_legend', tokenCost: 5, note: '10% Masterwork Scroll (+6 ATK/MAG)' },
+  { templateId: 'safe_charm', tokenCost: 3, note: 'Prevents Forge/Dark Scroll loss' }
+];
 
 export const SCROLL_TEMPLATE_IDS = [
   'scroll_100_atk',
@@ -1166,6 +1530,7 @@ export const MERCHANT_STOCK: Array<{ templateId: string; price: number }> = [
   { templateId: 'mana_potion', price: 25 },
   { templateId: 'wooden_fishing_pole', price: 30 },
   { templateId: 'iron_hatchet', price: 30 },
+  { templateId: 'bronze_pickaxe', price: 30 },
   { templateId: 'starlight_stone', price: 75 },
   { templateId: 'safe_charm', price: 260 },
   { templateId: 'scroll_100_atk', price: 65 },

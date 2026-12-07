@@ -5,6 +5,7 @@ export * from './spells.js';
 export * from './items.js';
 export * from './skilling.js';
 export * from './quests.js';
+export * from './diaries.js';
 export * from './monsters.js';
 export * from './combat.js';
 export * from './pq.js';
