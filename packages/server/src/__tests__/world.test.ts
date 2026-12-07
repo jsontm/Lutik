@@ -685,9 +685,13 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(ranger.isAttacking).toBe(false);
   });
 
-  it('uses halved player/enemy movement speeds and doubled enemy respawn durations', async () => {
-    expect(PLAYER_SPEED_TILES_PER_SEC).toBeCloseTo(2.8, 5);
+  it('uses paced player/enemy movement speeds, boosted monster HP, and doubled enemy respawn durations', async () => {
+    expect(PLAYER_SPEED_TILES_PER_SEC).toBeCloseTo(2.24, 5);
     expect(MONSTER_TEMPLATES.training_dummy.respawnMs).toBe(6000);
+    expect(MONSTER_TEMPLATES.emerald_slime.maxHp).toBeGreaterThanOrEqual(115);
+    expect(MONSTER_TEMPLATES.wild_boar.maxHp).toBeGreaterThanOrEqual(195);
+    expect(MONSTER_TEMPLATES.crypt_skeleton.maxHp).toBeGreaterThanOrEqual(350);
+    expect(MONSTER_TEMPLATES.iron_golem.maxHp).toBeGreaterThanOrEqual(640);
     expect(MONSTER_TEMPLATES.emerald_slime.moveIntervalMs).toBe(1840);
     expect(MONSTER_TEMPLATES.emerald_slime.respawnMs).toBe(14000);
     expect(MONSTER_TEMPLATES.briar_spider.moveIntervalMs).toBe(1560);
@@ -707,16 +711,21 @@ describe('Lutik MMORPG Core Systems', () => {
       return st && st.type === 'state' ? st.snapshot : null;
     };
 
-    // 1. Player moves ~1.4 tiles in 500ms at 2.8 tiles/sec
+    // 1. Player moves ~1.12 tiles in 500ms at 2.24 tiles/sec, and PublicPlayer includes equipped appearance
     knight.x = 10;
     knight.y = 10;
     world.tick(1000);
+    const pubSelf = getSnap()!.players.find((p) => p.id === knight.id);
+    expect(pubSelf?.equipped?.weapon).toBe('iron_runeblade');
+    expect(pubSelf?.equipped?.armor).toBe('squire_hauberk');
+    expect(pubSelf?.equipped?.offhand).toBe('oak_buckler');
+
     world.handleMessage(knight.id, { type: 'move_stick', vx: 1, vy: 0 }, 1000);
     for (let t = 1100; t <= 1500; t += 100) {
       world.tick(t);
     }
     world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 1500);
-    expect(knight.x - 10).toBeCloseTo(1.4, 1);
+    expect(knight.x - 10).toBeCloseTo(1.12, 1);
 
     // 2. Enemy respawn takes 2x as long (Training Golem = 6000ms instead of 3000ms)
     const dummy = getSnap()!.monsters[0];

@@ -20,9 +20,12 @@ import {
   type ItemInstance,
   type PartyState,
   type PlayerState,
+  type Rarity,
   type StatBlock,
   type UpgradeResult
 } from '@lutik/shared';
+import { equipmentMapToAppearance, getCharacterSprite } from '../characterSprites';
+import { getItemSpriteDataUrl } from '../itemSprites';
 import {
   getAbilityVisual,
   getPlayerActionBars,
@@ -32,6 +35,9 @@ import {
 } from './abilityVisuals';
 
 export type ModalId = 'inventory' | 'forge' | 'spells' | 'party' | 'codex' | 'chat' | 'merchant' | 'settings';
+
+let paperDollPose: 'idle' | 'attack' = 'idle';
+let paperDollFlip = false;
 
 export interface ModalContext {
   player: PlayerState;
@@ -77,7 +83,91 @@ function formatStats(stats: StatBlock): string {
   return parts.join(' • ') || 'Utility item';
 }
 
-const SLOTS: EquipSlot[] = ['weapon', 'offhand', 'armor', 'helm', 'boots', 'ring'];
+const SLOT_LABELS: Record<EquipSlot, string> = {
+  helm: 'Helm',
+  armor: 'Armor',
+  boots: 'Boots',
+  weapon: 'Weapon',
+  offhand: 'Offhand',
+  ring: 'Ring'
+};
+
+const SLOT_PLACEHOLDER_ICONS: Record<EquipSlot, string> = {
+  helm: 'iron_coif',
+  armor: 'squire_hauberk',
+  boots: 'strider_boots',
+  weapon: 'iron_runeblade',
+  offhand: 'oak_buckler',
+  ring: 'signet_of_lutik'
+};
+
+const LEFT_EQUIP_SLOTS: EquipSlot[] = ['helm', 'armor', 'boots'];
+const RIGHT_EQUIP_SLOTS: EquipSlot[] = ['weapon', 'offhand', 'ring'];
+
+function renderItemIconTile(
+  templateId: string,
+  rarity: Rarity,
+  opts: { upgradeLevel?: number; quantity?: number; compact?: boolean } = {}
+): string {
+  const color = RARITY_TABLE[rarity].color;
+  const src = getItemSpriteDataUrl(templateId);
+  const upg = opts.upgradeLevel && opts.upgradeLevel > 0 ? `<span class="item-icon-upg">+${opts.upgradeLevel}</span>` : '';
+  const qty = opts.quantity && opts.quantity > 1 ? `<span class="item-icon-qty">×${opts.quantity}</span>` : '';
+  return `
+    <div class="item-icon-tile${opts.compact ? ' item-icon-tile-sm' : ''}" style="border-color:${color}88; box-shadow: inset 0 0 12px ${color}24;">
+      <img src="${src}" alt="" class="item-sprite-img" draggable="false" />
+      ${upg}
+      ${qty}
+    </div>`;
+}
+
+function drawPaperDoll(canvas: HTMLCanvasElement, player: PlayerState): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  // Warm stone pedestal shadow & rarity/upgrade aura behind the hero
+  const weaponUpg = player.equipment.weapon?.upgradeLevel ?? 0;
+  const auraColor =
+    weaponUpg >= 8
+      ? 'rgba(255, 213, 79, 0.34)'
+      : weaponUpg >= 5
+        ? 'rgba(111, 214, 255, 0.28)'
+        : 'rgba(229, 190, 106, 0.16)';
+  const aura = ctx.createRadialGradient(w * 0.5, h * 0.48, 8, w * 0.5, h * 0.48, w * 0.46);
+  aura.addColorStop(0, auraColor);
+  aura.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = aura;
+  ctx.fillRect(0, 0, w, h);
+
+  // Carved stone pedestal ellipse beneath boots
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
+  ctx.beginPath();
+  ctx.ellipse(w * 0.5, h * 0.87, w * 0.31, h * 0.085, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(201, 157, 75, 0.38)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(w * 0.5, h * 0.86, w * 0.29, h * 0.075, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const equipped = equipmentMapToAppearance(player.equipment);
+  const sprite = getCharacterSprite(player.classId, paperDollPose, equipped);
+  const drawSize = Math.round(w * 0.78);
+  const dx = Math.round((w - drawSize) / 2);
+  const dy = Math.round(h * 0.86 - drawSize + 4);
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  if (paperDollFlip) {
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(sprite, dx, dy, drawSize, drawSize);
+  ctx.restore();
+}
 
 export function getModalTitle(modal: ModalId): string {
   switch (modal) {
@@ -129,37 +219,50 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
   }
 }
 
+function renderEquipSlotCard(player: PlayerState, slot: EquipSlot): string {
+  const item = player.equipment[slot];
+  if (!item) {
+    const ghostSrc = getItemSpriteDataUrl(SLOT_PLACEHOLDER_ICONS[slot]);
+    return `
+      <div class="equip-slot-card equip-slot-empty" data-slot="${slot}">
+        <div class="item-icon-tile item-icon-tile-sm item-icon-ghost">
+          <img src="${ghostSrc}" alt="" class="item-sprite-img" draggable="false" />
+        </div>
+        <div class="equip-slot-body">
+          <div class="equip-slot-head">
+            <span class="equip-slot-tag">${SLOT_LABELS[slot]}</span>
+            <span class="item-rarity-pill">Empty</span>
+          </div>
+          <div class="item-stats-line" style="color:var(--ink-muted)">No ${SLOT_LABELS[slot].toLowerCase()} equipped</div>
+        </div>
+      </div>`;
+  }
+  const r = RARITY_TABLE[item.rarity];
+  const eff = getEffectiveItemStats(item);
+  return `
+    <div class="equip-slot-card" data-slot="${slot}" style="border-color: ${r.color}66">
+      ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, compact: true })}
+      <div class="equip-slot-body">
+        <div class="equip-slot-head">
+          <span class="item-name" style="color: ${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}</span>
+          <span class="equip-slot-tag">${SLOT_LABELS[slot]}</span>
+        </div>
+        <div class="item-stats-line">${formatStats(eff)}</div>
+        <div class="item-actions">
+          <button type="button" class="btn-secondary btn-xs" data-unequip="${slot}">Unequip</button>
+          <button type="button" class="btn-secondary btn-xs" data-goto-forge="${item.id}">Forge</button>
+        </div>
+      </div>
+    </div>`;
+}
+
 function renderInventory(container: HTMLElement, ctx: ModalContext): void {
   const { player } = ctx;
   const stats = computePlayerStats(player);
   const cls = CLASS_DEFS[player.classId];
 
-  const equipCards = SLOTS.map((slot) => {
-    const item = player.equipment[slot];
-    if (!item) {
-      return `
-        <div class="item-card">
-          <div class="item-card-top">
-            <span class="item-name" style="color: var(--ink-muted)">${slot.toUpperCase()}</span>
-            <span class="item-rarity-pill">Empty</span>
-          </div>
-        </div>`;
-    }
-    const r = RARITY_TABLE[item.rarity];
-    const eff = getEffectiveItemStats(item);
-    return `
-      <div class="item-card" style="border-color: ${r.color}55">
-        <div class="item-card-top">
-          <span class="item-name" style="color: ${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}</span>
-          <span class="item-rarity-pill" style="color: ${r.color}">${r.label}</span>
-        </div>
-        <div class="item-stats-line">${formatStats(eff)}</div>
-        <div class="item-actions">
-          <button type="button" class="btn-secondary" data-unequip="${slot}">Unequip</button>
-          <button type="button" class="btn-secondary" data-goto-forge="${item.id}">Forge</button>
-        </div>
-      </div>`;
-  }).join('');
+  const leftSlots = LEFT_EQUIP_SLOTS.map((slot) => renderEquipSlotCard(player, slot)).join('');
+  const rightSlots = RIGHT_EQUIP_SLOTS.map((slot) => renderEquipSlotCard(player, slot)).join('');
 
   const bagCards =
     player.inventory.length === 0
@@ -173,25 +276,42 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
             const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
             const classNote = item.classRestriction ? ` (${CLASS_DEFS[item.classRestriction].name})` : '';
             return `
-              <div class="item-card" style="border-color: ${r.color}44">
-                <div class="item-card-top">
-                  <span class="item-name" style="color: ${r.color}">${esc(item.name)}${upgSuffix}${qtySuffix}</span>
-                  <span class="item-rarity-pill" style="color: ${r.color}">${r.label}${classNote}</span>
-                </div>
-                <div class="item-stats-line">${statLine}</div>
-                <div class="item-actions">
-                  ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary" data-equip="${item.id}">Equip</button>` : ''}
-                  ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary" data-goto-forge="${item.id}">Forge</button>` : ''}
-                  ${item.kind === 'consumable' ? `<button type="button" class="btn-secondary" data-use="${item.id}">Use</button>` : ''}
-                  <button type="button" class="btn-danger" data-sell="${item.id}">Sell (${item.sellValue + item.upgradeLevel * 15}g)</button>
+              <div class="item-card item-card-with-sprite" style="border-color: ${r.color}44">
+                ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity })}
+                <div class="item-card-content">
+                  <div class="item-card-top">
+                    <span class="item-name" style="color: ${r.color}">${esc(item.name)}${upgSuffix}${qtySuffix}</span>
+                    <span class="item-rarity-pill" style="color: ${r.color}">${r.label}${classNote}</span>
+                  </div>
+                  <div class="item-stats-line">${statLine}</div>
+                  <div class="item-actions">
+                    ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary" data-equip="${item.id}">Equip</button>` : ''}
+                    ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary" data-goto-forge="${item.id}">Forge</button>` : ''}
+                    ${item.kind === 'consumable' ? `<button type="button" class="btn-secondary" data-use="${item.id}">Use</button>` : ''}
+                    <button type="button" class="btn-danger" data-sell="${item.id}">Sell (${item.sellValue + item.upgradeLevel * 15}g)</button>
+                  </div>
                 </div>
               </div>`;
           })
           .join('');
 
   container.innerHTML = `
+    <div class="paperdoll-layout">
+      <div class="paperdoll-col">${leftSlots}</div>
+      <div class="paperdoll-stage">
+        <div class="paperdoll-stage-head">
+          <strong class="paperdoll-hero-name">${esc(player.name)}</strong>
+          <span class="paperdoll-hero-sub">Lv.${player.level} ${esc(cls.name)} • <span style="color:var(--gold-bright)">${player.gold}g</span></span>
+        </div>
+        <canvas id="paper-doll-canvas" class="paperdoll-canvas" width="128" height="128" aria-label="Character Equipment Preview"></canvas>
+        <div class="paperdoll-controls">
+          <button type="button" class="btn-secondary btn-xs" id="btn-paperdoll-pose">Pose: ${paperDollPose === 'idle' ? 'Idle' : 'Attack'}</button>
+          <button type="button" class="btn-secondary btn-xs" id="btn-paperdoll-flip">Flip</button>
+        </div>
+      </div>
+      <div class="paperdoll-col">${rightSlots}</div>
+    </div>
     <div>
-      <h3 class="section-heading">${esc(cls.name)} Stats • ${player.gold}g</h3>
       <div class="stats-summary">
         <div class="stat-box"><span>${player.classId === 'wizard' ? 'MAGIC' : 'ATTACK'}</span><strong>${player.classId === 'wizard' ? stats.magicPower : stats.attackPower}</strong></div>
         <div class="stat-box"><span>DEFENSE</span><strong>${stats.defense}</strong></div>
@@ -200,16 +320,28 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
       </div>
     </div>
     <div>
-      <h3 class="section-heading">Equipped Gear</h3>
-      <div class="equip-grid">${equipCards}</div>
-    </div>
-    <div>
       <h3 class="section-heading">
         Backpack (${player.inventory.length} / ${MAX_INVENTORY_SIZE})${player.inventory.length >= MAX_INVENTORY_SIZE ? ' <span style="color:var(--warning)">— FULL</span>' : ''}
       </h3>
       <div style="display:flex; flex-direction:column; gap:7px;">${bagCards}</div>
     </div>
   `;
+
+  const dollCanvas = container.querySelector<HTMLCanvasElement>('#paper-doll-canvas');
+  if (dollCanvas) {
+    drawPaperDoll(dollCanvas, player);
+  }
+
+  container.querySelector<HTMLButtonElement>('#btn-paperdoll-pose')?.addEventListener('click', (ev) => {
+    paperDollPose = paperDollPose === 'idle' ? 'attack' : 'idle';
+    (ev.currentTarget as HTMLButtonElement).textContent = `Pose: ${paperDollPose === 'idle' ? 'Idle' : 'Attack'}`;
+    if (dollCanvas) drawPaperDoll(dollCanvas, player);
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-paperdoll-flip')?.addEventListener('click', () => {
+    paperDollFlip = !paperDollFlip;
+    if (dollCanvas) drawPaperDoll(dollCanvas, player);
+  });
 
   container.querySelectorAll<HTMLButtonElement>('[data-equip]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'equip_item', itemId: btn.dataset.equip! }));
@@ -259,14 +391,19 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
     const canAfford = tier !== null && player.gold >= tier.goldCost && stones >= tier.stoneCost;
     forgeDetail = `
       <div class="forge-panel">
-        <div class="item-card-top">
-          <span class="item-name" style="color:${r.color}; font-size:0.95rem;">
-            ${esc(selected.name)} +${selected.upgradeLevel} ${tier ? `→ +${tier.targetLevel}` : '(MAX)'}
-          </span>
-          <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
+        <div class="item-card-with-sprite" style="align-items:center;">
+          ${renderItemIconTile(selected.templateId, selected.rarity, { upgradeLevel: selected.upgradeLevel })}
+          <div class="item-card-content">
+            <div class="item-card-top">
+              <span class="item-name" style="color:${r.color}; font-size:0.95rem;">
+                ${esc(selected.name)} +${selected.upgradeLevel} ${tier ? `→ +${tier.targetLevel}` : '(MAX)'}
+              </span>
+              <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
+            </div>
+            <div class="item-stats-line"><strong>Current:</strong> ${formatStats(currentStats)}</div>
+            ${tier ? `<div class="item-stats-line" style="color:#8ae69a;"><strong>Next (+${tier.targetLevel}):</strong> ${formatStats(nextPreview)}</div>` : ''}
+          </div>
         </div>
-        <div class="item-stats-line"><strong>Current:</strong> ${formatStats(currentStats)}</div>
-        ${tier ? `<div class="item-stats-line" style="color:#8ae69a;"><strong>Next (+${tier.targetLevel}):</strong> ${formatStats(nextPreview)}</div>` : ''}
         ${
           tier
             ? `
@@ -296,12 +433,15 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
       const r = RARITY_TABLE[item.rarity];
       const active = selected?.id === item.id;
       return `
-        <button type="button" class="item-card" data-pick-forge="${item.id}" style="text-align:left; cursor:pointer; border-color:${active ? 'var(--gold-bright)' : r.color + '44'}">
-          <div class="item-card-top">
-            <span class="item-name" style="color:${r.color}">${esc(item.name)} +${item.upgradeLevel}</span>
-            <span class="item-rarity-pill">${equipped ? 'Equipped' : 'Bag'}</span>
+        <button type="button" class="item-card item-card-with-sprite" data-pick-forge="${item.id}" style="text-align:left; cursor:pointer; border-color:${active ? 'var(--gold-bright)' : r.color + '44'}">
+          ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, compact: true })}
+          <div class="item-card-content">
+            <div class="item-card-top">
+              <span class="item-name" style="color:${r.color}">${esc(item.name)} +${item.upgradeLevel}</span>
+              <span class="item-rarity-pill">${equipped ? 'Equipped' : 'Bag'}</span>
+            </div>
+            <div class="item-stats-line">${formatStats(getEffectiveItemStats(item))}</div>
           </div>
-          <div class="item-stats-line">${formatStats(getEffectiveItemStats(item))}</div>
         </button>`;
     })
     .join('');
@@ -646,14 +786,16 @@ function renderCodex(container: HTMLElement): void {
         .map((d) => {
           const tpl = ITEM_TEMPLATES[d.templateId];
           const minR = d.minRarity ? ` (${RARITY_TABLE[d.minRarity].label}+)` : '';
-          return `${tpl?.name ?? d.templateId} ${Math.round(d.chance * 100)}%${minR}`;
+          const rColor = d.minRarity ? RARITY_TABLE[d.minRarity].color : '#e2d7c5';
+          const iconUrl = getItemSpriteDataUrl(d.templateId);
+          return `<span class="codex-drop-pill" style="border-color:${rColor}44;"><img src="${iconUrl}" alt="" class="codex-drop-icon" draggable="false" /><span>${esc(tpl?.name ?? d.templateId)} <strong style="color:${rColor}">${Math.round(d.chance * 100)}%</strong>${minR}</span></span>`;
         })
-        .join(', ');
+        .join('');
       const roleBadge = m.combatRole ? ` • ${esc(m.combatRole)}` : '';
       return `
         <tr>
-          <td><strong>${esc(m.name)}</strong>${m.isBoss ? ' ♛' : ''}<br/><span style="color:var(--ink-muted)">Lv.${m.level} • ${m.xpReward} XP${roleBadge}</span></td>
-          <td>${drops}</td>
+          <td><strong>${esc(m.name)}</strong>${m.isBoss ? ' ♛' : ''}<br/><span style="color:var(--ink-muted)">Lv.${m.level} • ${m.maxHp} HP • ${m.xpReward} XP${roleBadge}</span></td>
+          <td><div class="codex-drop-list">${drops}</div></td>
         </tr>`;
     })
     .join('');
@@ -717,17 +859,22 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
   const { player } = ctx;
   const rows = MERCHANT_STOCK.map((offer) => {
     const tpl = ITEM_TEMPLATES[offer.templateId];
+    const shopRarity: Rarity =
+      offer.templateId === 'safe_charm' ? 'rare' : offer.templateId === 'starlight_stone' ? 'uncommon' : 'common';
     return `
-      <div class="item-card">
-        <div class="item-card-top">
-          <span class="item-name">${esc(tpl.name)}</span>
-          <span class="gold-pill">${offer.price}g</span>
-        </div>
-        <div class="item-stats-line">${esc(tpl.description)}</div>
-        <div class="item-actions">
-          <button type="button" class="btn-secondary" data-buy="${offer.templateId}" ${player.gold < offer.price ? 'disabled' : ''}>
-            Buy (${offer.price}g)
-          </button>
+      <div class="item-card item-card-with-sprite">
+        ${renderItemIconTile(offer.templateId, shopRarity, { compact: true })}
+        <div class="item-card-content">
+          <div class="item-card-top">
+            <span class="item-name">${esc(tpl.name)}</span>
+            <span class="gold-pill">${offer.price}g</span>
+          </div>
+          <div class="item-stats-line">${esc(tpl.description)}</div>
+          <div class="item-actions">
+            <button type="button" class="btn-secondary" data-buy="${offer.templateId}" ${player.gold < offer.price ? 'disabled' : ''}>
+              Buy (${offer.price}g)
+            </button>
+          </div>
         </div>
       </div>`;
   }).join('');

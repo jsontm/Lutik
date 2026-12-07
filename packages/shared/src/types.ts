@@ -67,6 +67,15 @@ export interface PlayerSkills {
 
 export type EquipmentMap = Partial<Record<EquipSlot, ItemInstance>>;
 
+export interface EquippedAppearance {
+  weapon?: string;
+  offhand?: string;
+  armor?: string;
+  helm?: string;
+  boots?: string;
+  ring?: string;
+}
+
 export type ProjectileStyle =
   | 'arrow'
   | 'fireball'
@@ -200,6 +209,7 @@ export interface PublicPlayer {
   shieldHp: number;
   partyId: string | null;
   weaponUpgrade: number;
+  equipped?: EquippedAppearance;
   isAttacking: boolean;
   attackAnimUntil: number;
   attackDirX: number;
@@ -434,6 +444,7 @@ export interface CharacterSlotSummary {
   zoneName: string;
   gold: number;
   weaponUpgrade: number;
+  equipped?: EquippedAppearance;
   updatedAt: number;
 }
 

@@ -3253,6 +3253,14 @@ export class GameWorld {
         shieldHp: sp.state.shieldHp,
         partyId: sp.state.partyId,
         weaponUpgrade: sp.state.equipment.weapon?.upgradeLevel ?? 0,
+        equipped: {
+          weapon: sp.state.equipment.weapon?.templateId,
+          offhand: sp.state.equipment.offhand?.templateId,
+          armor: sp.state.equipment.armor?.templateId,
+          helm: sp.state.equipment.helm?.templateId,
+          boots: sp.state.equipment.boots?.templateId,
+          ring: sp.state.equipment.ring?.templateId
+        },
         isAttacking: sp.state.isAttacking,
         attackAnimUntil: sp.state.attackAnimUntil,
         attackDirX: sp.state.attackDirX,

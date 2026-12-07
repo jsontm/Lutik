@@ -102,6 +102,14 @@ export function toCharacterSummary(rec: StoredCharacterRecord): CharacterSlotSum
     zoneName: zoneMeta?.map.name ?? 'Valenhold Haven',
     gold: rec.state.gold,
     weaponUpgrade: rec.state.equipment.weapon?.upgradeLevel ?? 0,
+    equipped: {
+      weapon: rec.state.equipment.weapon?.templateId,
+      offhand: rec.state.equipment.offhand?.templateId,
+      armor: rec.state.equipment.armor?.templateId,
+      helm: rec.state.equipment.helm?.templateId,
+      boots: rec.state.equipment.boots?.templateId,
+      ring: rec.state.equipment.ring?.templateId
+    },
     updatedAt: rec.updatedAt
   };
 }
