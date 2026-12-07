@@ -2060,7 +2060,7 @@ export class WorldRenderer {
       } else {
         const x = (fx.toX + 0.5) * ts;
         const y = fx.toY * ts - t * 36;
-        const fontSize = fx.kind === 'crit' || fx.kind === 'levelup' ? 17 : 14;
+        const fontSize = fx.kind === 'crit' || fx.kind === 'levelup' || fx.kind === 'warning' ? 16 : 14;
         this.drawFloatingText(ctx, fx.text ?? '', x, y, fx.color, 1 - t * 0.85, fontSize);
       }
     }

@@ -279,6 +279,11 @@ class RetroAudio {
       this.beep(240, 0.14, 'sawtooth', 0.06, 110);
     }
   }
+
+  playWarning(): void {
+    this.beep(240, 0.08, 'triangle', 0.065, 190);
+    setTimeout(() => this.beep(185, 0.11, 'triangle', 0.06, 145), 75);
+  }
 }
 
 export const audio = new RetroAudio();

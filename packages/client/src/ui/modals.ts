@@ -6,6 +6,7 @@ import {
   getUpgradeTier,
   ITEM_TEMPLATES,
   MAX_ACTION_BARS,
+  MAX_INVENTORY_SIZE,
   MAX_UPGRADE_LEVEL,
   MERCHANT_STOCK,
   MONSTER_TEMPLATES,
@@ -203,7 +204,9 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
       <div class="equip-grid">${equipCards}</div>
     </div>
     <div>
-      <h3 class="section-heading">Backpack (${player.inventory.length} / 32)</h3>
+      <h3 class="section-heading">
+        Backpack (${player.inventory.length} / ${MAX_INVENTORY_SIZE})${player.inventory.length >= MAX_INVENTORY_SIZE ? ' <span style="color:var(--warning)">— FULL</span>' : ''}
+      </h3>
       <div style="display:flex; flex-direction:column; gap:7px;">${bagCards}</div>
     </div>
   `;
