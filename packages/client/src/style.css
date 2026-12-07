@@ -870,7 +870,7 @@ button {
 
 .auto-attack-btn {
   position: absolute;
-  right: 112px;
+  right: 80px;
   bottom: 36px;
   width: 80px;
   height: 80px;
@@ -1230,17 +1230,17 @@ button {
 
 /* Tighter Fan quarter-circle: 3 abilities hugging upper-left & left of lower-right ATK */
 .radial-slot-0 {
-  right: 199px;
+  right: 167px;
   bottom: 108px;
 }
 
 .radial-slot-1 {
-  right: 131px;
+  right: 99px;
   bottom: 144px;
 }
 
 .radial-slot-2 {
-  right: 220px;
+  right: 188px;
   bottom: 35px;
 }
 
@@ -1359,7 +1359,7 @@ button {
 
 .bar-swap-btn {
   position: absolute;
-  right: 294px;
+  right: 262px;
   bottom: 24px;
   width: 46px;
   height: 46px;
@@ -1411,7 +1411,7 @@ button {
 
 .side-flask-btn {
   position: absolute;
-  right: 66px;
+  right: 34px;
   width: 44px;
   height: 44px;
   border-radius: 13px;
@@ -1490,7 +1490,7 @@ button {
 
 .loot-pill-btn {
   position: absolute;
-  right: 278px;
+  right: 246px;
   bottom: 102px;
   height: 36px;
   padding: 0 12px;
@@ -2482,7 +2482,7 @@ button {
 
   /* Tighter Fan spacing scaled cleanly for vertical iPhone */
   .auto-attack-btn {
-    right: 48px;
+    right: 42px;
     bottom: 26px;
     width: 68px;
     height: 68px;
@@ -2527,17 +2527,17 @@ button {
   }
 
   .radial-slot-0 {
-    right: 116px;
+    right: 110px;
     bottom: 84px;
   }
 
   .radial-slot-1 {
-    right: 63px;
+    right: 57px;
     bottom: 113px;
   }
 
   .radial-slot-2 {
-    right: 135px;
+    right: 129px;
     bottom: 27px;
   }
 
@@ -2557,14 +2557,14 @@ button {
   }
 
   .bar-swap-btn {
-    right: 196px;
+    right: 190px;
     bottom: 20px;
     width: 40px;
     height: 40px;
   }
 
   .side-flask-btn {
-    right: 14px;
+    right: 8px;
     width: 38px;
     height: 38px;
     border-radius: 11px;
@@ -2579,7 +2579,7 @@ button {
   }
 
   .loot-pill-btn {
-    right: 184px;
+    right: 178px;
     bottom: 88px;
     height: 32px;
     padding: 0 10px;
@@ -2643,7 +2643,7 @@ button {
 
   /* Tighter Fan landscape iPhone spacing matching user colored scribbles */
   .auto-attack-btn {
-    right: 95px;
+    right: 67px;
     bottom: 23px;
     width: 66px;
     height: 66px;
@@ -2691,17 +2691,17 @@ button {
   }
 
   .radial-slot-0 {
-    right: 166px;
+    right: 138px;
     bottom: 82px;
   }
 
   .radial-slot-1 {
-    right: 111px;
+    right: 83px;
     bottom: 112px;
   }
 
   .radial-slot-2 {
-    right: 184px;
+    right: 156px;
     bottom: 21px;
   }
 
@@ -2721,14 +2721,14 @@ button {
   }
 
   .bar-swap-btn {
-    right: 244px;
+    right: 216px;
     bottom: 14px;
     width: 40px;
     height: 40px;
   }
 
   .side-flask-btn {
-    right: 58px;
+    right: 30px;
     width: 38px;
     height: 38px;
     border-radius: 10px;
@@ -2743,7 +2743,7 @@ button {
   }
 
   .loot-pill-btn {
-    right: 234px;
+    right: 206px;
     bottom: 82px;
     height: 30px;
     padding: 0 9px;
