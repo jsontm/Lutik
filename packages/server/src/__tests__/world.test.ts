@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canFitItemInInventory,
   CLASS_DEFS,
   computePlayerStats,
   createItemInstance,
@@ -9,6 +10,7 @@ import {
   isAimableAttackSpell,
   isAimableMovementSpell,
   isAimableSpell,
+  MAX_INVENTORY_SIZE,
   MemoryCharacterStore,
   MONSTER_TEMPLATES,
   PLAYER_SPEED_TILES_PER_SEC,
@@ -1202,5 +1204,111 @@ describe('Lutik MMORPG Core Systems', () => {
       }
     }
     expect(sawBoneArrow).toBe(true);
+  });
+
+  it('notifies the player with a toast and floating INVENTORY FULL! alert when picking up loot with a full bag, while throttling walk-over spam and still allowing gold/stackables', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('FullBagHero', 'knight', (m) => msgs.push(m));
+    knight.x = 10;
+    knight.y = 10;
+
+    // Fill backpack to exact MAX_INVENTORY_SIZE (keeping starter health_potion stack in bag)
+    while (knight.inventory.length < MAX_INVENTORY_SIZE) {
+      knight.inventory.push(createItemInstance('iron_coif', { id: `fill_${knight.inventory.length}`, rarity: 'common' }));
+    }
+    expect(knight.inventory.length).toBe(MAX_INVENTORY_SIZE);
+
+    const coif = createItemInstance('iron_coif', { id: 'drop_coif', rarity: 'rare' });
+    const potion = createItemInstance('health_potion', { id: 'drop_pot', quantity: 1 });
+    expect(canFitItemInInventory(knight, coif)).toBe(false);
+    expect(canFitItemInInventory(knight, potion)).toBe(true); // stacks onto existing starter health_potion!
+
+    const valenZone = (
+      world as unknown as {
+        zones: Map<string, { loot: Map<string, { id: string; x: number; y: number; item?: typeof coif; gold?: number; rarity: string; label: string; expiresAt: number }> }>;
+      }
+    ).zones.get('valenhold')!;
+
+    // Drop a Rare Iron Coif right beside the hero, another distant coif 5 tiles east, gold, and a stackable health potion
+    valenZone.loot.set('loot_near_coif', {
+      id: 'loot_near_coif',
+      x: 10.6,
+      y: 10,
+      item: coif,
+      rarity: coif.rarity,
+      label: coif.name,
+      expiresAt: 999_999
+    });
+    const buckler = createItemInstance('oak_buckler', { id: 'drop_buckler', rarity: 'uncommon' });
+    valenZone.loot.set('loot_far_coif', {
+      id: 'loot_far_coif',
+      x: 15,
+      y: 10,
+      item: buckler,
+      rarity: 'uncommon',
+      label: buckler.name,
+      expiresAt: 999_999
+    });
+    valenZone.loot.set('loot_gold', {
+      id: 'loot_gold',
+      x: 10.4,
+      y: 10,
+      gold: 25,
+      rarity: 'common',
+      label: '25 Gold',
+      expiresAt: 999_999
+    });
+    valenZone.loot.set('loot_pot', {
+      id: 'loot_pot',
+      x: 10.5,
+      y: 10,
+      item: potion,
+      rarity: 'common',
+      label: potion.name,
+      expiresAt: 999_999
+    });
+
+    const goldBefore = knight.gold;
+    const potBefore = knight.inventory.find((i) => i.templateId === 'health_potion')!.quantity;
+
+    // 1. Manual pickup (Grab Loot / F) collects gold & stackable potion, leaves helm on ground, and sends toast + floating warning!
+    msgs.length = 0;
+    world.handleMessage(knight.id, { type: 'pickup_loot' }, 1000);
+    expect(knight.gold).toBe(goldBefore + 25);
+    expect(knight.inventory.find((i) => i.templateId === 'health_potion')!.quantity).toBe(potBefore + 1);
+    expect(valenZone.loot.has('loot_near_coif')).toBe(true);
+
+    const fullToast = msgs.find(
+      (m) =>
+        m.type === 'toast' &&
+        m.tone === 'warning' &&
+        m.text.includes(`Inventory full (${MAX_INVENTORY_SIZE}/${MAX_INVENTORY_SIZE})`) &&
+        m.text.includes(coif.name)
+    );
+    expect(fullToast).toBeTruthy();
+    const floatingWarn = msgs.some(
+      (m) => m.type === 'effects' && m.events.some((e) => e.kind === 'warning' && e.text === 'INVENTORY FULL!')
+    );
+    expect(floatingWarn).toBe(true);
+
+    // 2. Clicking a distant ground item while already full immediately notifies without walking all the way over
+    msgs.length = 0;
+    world.handleMessage(knight.id, { type: 'pickup_loot', lootId: 'loot_far_coif' }, 1500);
+    const farToast = msgs.find(
+      (m) => m.type === 'toast' && m.tone === 'warning' && m.text.includes(buckler.name)
+    );
+    expect(farToast).toBeTruthy();
+
+    // 3. Walking over ground loot repeatedly with analog stick throttles auto-pickup notices (no toast spam!)
+    msgs.length = 0;
+    world.handleMessage(knight.id, { type: 'move_stick', vx: 0.2, vy: 0 }, 5000);
+    for (let t = 5050; t <= 6200; t += 50) {
+      world.tick(t);
+    }
+    world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 6250);
+    const autoFullToasts = msgs.filter((m) => m.type === 'toast' && m.text.includes('Inventory full'));
+    expect(autoFullToasts.length).toBe(1); // Exactly ONE calm notice over 1.2s of walking across loot!
   });
 });

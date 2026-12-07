@@ -362,7 +362,8 @@ export interface CombatEffectEvent {
     | 'levelup'
     | 'skillup'
     | 'loot'
-    | 'upgrade';
+    | 'upgrade'
+    | 'warning';
   fromX: number;
   fromY: number;
   toX: number;

@@ -144,12 +144,23 @@ interface ServerPlayer {
   manualAimActive: boolean;
   manualAimX: number;
   manualAimY: number;
+  lastInventoryFullNoticeAt: number;
   dirtySave: boolean;
 }
 
-const MAX_INVENTORY_SIZE = 32;
+export const MAX_INVENTORY_SIZE = 32;
 const MOVE_INTERVAL_MS = 360;
 const LOOT_TTL_MS = 90_000;
+const AUTO_INVENTORY_FULL_COOLDOWN_MS = 3000;
+const MANUAL_INVENTORY_FULL_COOLDOWN_MS = 350;
+
+export function canFitItemInInventory(player: Pick<PlayerState, 'inventory'>, item: Pick<ItemInstance, 'templateId'>): boolean {
+  const tpl = ITEM_TEMPLATES[item.templateId];
+  if (tpl?.stackable && player.inventory.some((i) => i.templateId === item.templateId)) {
+    return true;
+  }
+  return player.inventory.length < MAX_INVENTORY_SIZE;
+}
 
 export class GameWorld {
   private readonly zones = new Map<string, ZoneRuntime>();
@@ -372,6 +383,7 @@ export class GameWorld {
       manualAimActive: false,
       manualAimX: 0,
       manualAimY: 0,
+      lastInventoryFullNoticeAt: 0,
       dirtySave: false
     };
     this.players.set(state.id, sp);
@@ -486,10 +498,10 @@ export class GameWorld {
         this.handleSellItem(sp, msg.itemId);
         return;
       case 'buy_item':
-        this.handleBuyItem(sp, msg.templateId);
+        this.handleBuyItem(sp, msg.templateId, nowMs);
         return;
       case 'pickup_loot':
-        this.handlePickupLoot(sp, msg.lootId);
+        this.handlePickupLoot(sp, msg.lootId, nowMs);
         return;
       case 'upgrade_item':
         this.handleUpgradeItem(sp, msg.itemId, msg.useSafeCharm, nowMs);
@@ -661,7 +673,7 @@ export class GameWorld {
       sp.state.y = destY;
       sp.lastMoveAt = nowMs;
       this.checkPortalStep(sp, zone);
-      this.tryAutoPickupAdjacent(sp, zone);
+      this.tryAutoPickupAdjacent(sp, zone, nowMs);
     }
   }
 
@@ -911,7 +923,7 @@ export class GameWorld {
         color: spell.color,
         timestamp: nowMs
       });
-      this.tryAutoPickupAdjacent(sp, zone);
+      this.tryAutoPickupAdjacent(sp, zone, nowMs);
       this.checkPortalStep(sp, zone, nowMs);
       return;
     }
@@ -1367,22 +1379,61 @@ export class GameWorld {
     });
   }
 
-  private tryAutoPickupAdjacent(sp: ServerPlayer, zone: ZoneRuntime): void {
+  private notifyInventoryFull(
+    sp: ServerPlayer,
+    itemName: string | null,
+    nowMs: number,
+    isManual: boolean
+  ): void {
+    const cooldownMs = isManual ? MANUAL_INVENTORY_FULL_COOLDOWN_MS : AUTO_INVENTORY_FULL_COOLDOWN_MS;
+    if (sp.lastInventoryFullNoticeAt > 0 && nowMs - sp.lastInventoryFullNoticeAt < cooldownMs) {
+      return;
+    }
+    sp.lastInventoryFullNoticeAt = nowMs;
+
+    const bagCount = `${sp.state.inventory.length}/${MAX_INVENTORY_SIZE}`;
+    const text = itemName
+      ? `Inventory full (${bagCount})! Couldn't pick up ${itemName} — sell or use items in your Bag.`
+      : `Inventory full (${bagCount})! Sell or use items in your Bag first.`;
+
+    sp.send({ type: 'toast', text, tone: 'warning' });
+    sp.send({
+      type: 'effects',
+      events: [
+        {
+          id: generateId(),
+          kind: 'warning',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          text: 'INVENTORY FULL!',
+          color: '#ffb74d',
+          timestamp: nowMs
+        }
+      ]
+    });
+  }
+
+  private tryAutoPickupAdjacent(sp: ServerPlayer, zone: ZoneRuntime, nowMs = Date.now()): void {
     for (const loot of zone.loot.values()) {
       if (chebyshevDistance(sp.state.x, sp.state.y, loot.x, loot.y) <= 1) {
-        this.collectLoot(sp, zone, loot);
+        this.collectLoot(sp, zone, loot, nowMs, false);
       }
     }
   }
 
-  private handlePickupLoot(sp: ServerPlayer, lootId?: string): void {
+  private handlePickupLoot(sp: ServerPlayer, lootId?: string, nowMs = Date.now()): void {
     const zone = this.getZoneForPlayer(sp);
     if (lootId) {
       const loot = zone.loot.get(lootId);
       if (!loot) return;
       this.clearTarget(sp);
       if (chebyshevDistance(sp.state.x, sp.state.y, loot.x, loot.y) <= 2) {
-        this.collectLoot(sp, zone, loot);
+        this.collectLoot(sp, zone, loot, nowMs, true);
+      } else if (loot.item && !canFitItemInInventory(sp.state, loot.item)) {
+        // Immediate feedback when tapping a distant item while bag is already full
+        this.notifyInventoryFull(sp, loot.item.name, nowMs, true);
       } else {
         sp.pendingInteraction = { kind: 'loot', id: lootId };
         sp.path = findPath(zone.map, sp.state.x, sp.state.y, loot.x, loot.y);
@@ -1392,12 +1443,18 @@ export class GameWorld {
 
     for (const loot of zone.loot.values()) {
       if (chebyshevDistance(sp.state.x, sp.state.y, loot.x, loot.y) <= 2) {
-        this.collectLoot(sp, zone, loot);
+        this.collectLoot(sp, zone, loot, nowMs, true);
       }
     }
   }
 
-  private collectLoot(sp: ServerPlayer, zone: ZoneRuntime, loot: GroundLoot): void {
+  private collectLoot(
+    sp: ServerPlayer,
+    zone: ZoneRuntime,
+    loot: GroundLoot,
+    nowMs = Date.now(),
+    isManual = true
+  ): void {
     if (loot.gold) {
       sp.state.gold += loot.gold;
       zone.loot.delete(loot.id);
@@ -1410,7 +1467,7 @@ export class GameWorld {
         toY: sp.state.y,
         text: `+${loot.gold}g`,
         color: '#ffd54f',
-        timestamp: Date.now()
+        timestamp: nowMs
       });
       return;
     }
@@ -1418,7 +1475,7 @@ export class GameWorld {
     if (loot.item) {
       const added = this.addItemToInventory(sp.state, loot.item);
       if (!added) {
-        sp.send({ type: 'toast', text: 'Inventory full! Sell or use items first.', tone: 'warning' });
+        this.notifyInventoryFull(sp, loot.item.name, nowMs, isManual);
         return;
       }
       zone.loot.delete(loot.id);
@@ -1432,7 +1489,7 @@ export class GameWorld {
         toY: sp.state.y,
         text: loot.item.name,
         color,
-        timestamp: Date.now()
+        timestamp: nowMs
       });
       if (loot.item.rarity === 'rare' || loot.item.rarity === 'epic' || loot.item.rarity === 'mythic') {
         sp.send({
@@ -1553,7 +1610,7 @@ export class GameWorld {
     const equipped = sp.state.equipment[slot];
     if (!equipped) return;
     if (sp.state.inventory.length >= MAX_INVENTORY_SIZE) {
-      sp.send({ type: 'toast', text: 'Inventory is full.', tone: 'warning' });
+      this.notifyInventoryFull(sp, null, nowMs, true);
       return;
     }
     delete sp.state.equipment[slot];
@@ -1577,7 +1634,7 @@ export class GameWorld {
     sp.send({ type: 'toast', text: `Sold ${item.name} for ${value}g.`, tone: 'info' });
   }
 
-  private handleBuyItem(sp: ServerPlayer, templateId: string): void {
+  private handleBuyItem(sp: ServerPlayer, templateId: string, nowMs = Date.now()): void {
     const offer = MERCHANT_STOCK.find((m) => m.templateId === templateId);
     if (!offer) return;
     if (sp.state.gold < offer.price) {
@@ -1586,7 +1643,7 @@ export class GameWorld {
     }
     const inst = createItemInstance(templateId, { id: generateId(), rarity: 'common', rng: this.rng });
     if (!this.addItemToInventory(sp.state, inst)) {
-      sp.send({ type: 'toast', text: 'Inventory full!', tone: 'warning' });
+      this.notifyInventoryFull(sp, inst.name, nowMs, true);
       return;
     }
     sp.state.gold -= offer.price;
@@ -2030,10 +2087,11 @@ export class GameWorld {
 
       const { leveledUp } = grantCharacterXp(sp.state, zone.pq.def.rewardXp);
       sp.state.gold += zone.pq.def.rewardGold;
-      this.addItemToInventory(
-        sp.state,
-        createItemInstance('starlight_stone', { id: generateId(), quantity: zone.pq.def.rewardStones })
-      );
+      const stones = createItemInstance('starlight_stone', { id: generateId(), quantity: zone.pq.def.rewardStones });
+      const stonesAdded = this.addItemToInventory(sp.state, stones);
+      if (!stonesAdded) {
+        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: stones, rarity: stones.rarity, label: stones.name }, nowMs);
+      }
 
       const classWeapon =
         sp.state.classId === 'knight'
@@ -2044,7 +2102,10 @@ export class GameWorld {
       const chosenTemplate = this.rng() < 0.55 ? classWeapon : relicPool[Math.floor(this.rng() * relicPool.length)];
       const relicRarity = rollRarity(this.rng, zone.pq.def.guaranteedMinRarity, 0.9);
       const relic = createItemInstance(chosenTemplate, { id: generateId(), rarity: relicRarity, rng: this.rng });
-      this.addItemToInventory(sp.state, relic);
+      const relicAdded = this.addItemToInventory(sp.state, relic);
+      if (!relicAdded) {
+        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: relic, rarity: relic.rarity, label: relic.name }, nowMs);
+      }
       sp.dirtySave = true;
 
       this.emitEffect(zone.id, {
@@ -2063,6 +2124,13 @@ export class GameWorld {
         text: `PQ Clear! +${zone.pq.def.rewardXp} XP, +${zone.pq.def.rewardGold}g, +${zone.pq.def.rewardStones} Stones & ${RARITY_TABLE[relicRarity].label} ${relic.name}!`,
         tone: 'success'
       });
+      if (!stonesAdded || !relicAdded) {
+        sp.send({
+          type: 'toast',
+          text: `Inventory full (${sp.state.inventory.length}/${MAX_INVENTORY_SIZE})! Overflow PQ reward dropped at your feet — clear a Bag slot to pick it up.`,
+          tone: 'warning'
+        });
+      }
 
       if (leveledUp) {
         sp.send({ type: 'toast', text: `Level Up! Now Level ${sp.state.level}!`, tone: 'success' });
@@ -2198,7 +2266,7 @@ export class GameWorld {
       sp.state.x = moved.x;
       sp.state.y = moved.y;
       sp.lastMoveAt = nowMs;
-      this.tryAutoPickupAdjacent(sp, zone);
+      this.tryAutoPickupAdjacent(sp, zone, nowMs);
       this.checkPortalStep(sp, zone, nowMs);
     } else if (stickActive) {
       const moved = moveContinuous(
@@ -2214,7 +2282,7 @@ export class GameWorld {
       sp.state.y = moved.y;
       sp.lastMoveAt = nowMs;
       sp.lastManualMoveAt = nowMs;
-      this.tryAutoPickupAdjacent(sp, zone);
+      this.tryAutoPickupAdjacent(sp, zone, nowMs);
       this.checkPortalStep(sp, zone, nowMs);
     } else if (sp.path.length > 0) {
       // Smooth continuous path following (for tapping distant monsters/NPCs/portals)
@@ -2243,7 +2311,7 @@ export class GameWorld {
         }
       }
       sp.lastMoveAt = nowMs;
-      this.tryAutoPickupAdjacent(sp, zone);
+      this.tryAutoPickupAdjacent(sp, zone, nowMs);
       if (sp.path.length === 0) {
         this.checkPortalStep(sp, zone, nowMs);
       }
@@ -2280,7 +2348,7 @@ export class GameWorld {
         } else if (chebyshevDistance(sp.state.x, sp.state.y, loot.x, loot.y) <= 2) {
           sp.pendingInteraction = null;
           sp.path = [];
-          this.collectLoot(sp, zone, loot);
+          this.collectLoot(sp, zone, loot, nowMs, true);
         }
       }
     }

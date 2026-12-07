@@ -765,7 +765,7 @@ button {
   gap: 5px;
   width: min(340px, 86vw);
   pointer-events: none;
-  z-index: 35;
+  z-index: 70;
 }
 
 .toast {
@@ -786,13 +786,27 @@ button {
 }
 
 .toast-warning {
-  border-color: rgba(224, 167, 66, 0.65);
-  color: #fbe2b4;
+  border-color: rgba(245, 178, 66, 0.88);
+  background: linear-gradient(180deg, rgba(56, 36, 12, 0.96) 0%, rgba(30, 20, 10, 0.96) 100%);
+  color: #ffebc2;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.55),
+    0 0 14px rgba(245, 178, 66, 0.28);
+}
+
+.toast-warning::before {
+  content: '⚠ ';
+  color: #ffc14d;
+  font-weight: 800;
 }
 
 .toast-danger {
   border-color: rgba(224, 90, 79, 0.65);
   color: #ffc5bf;
+}
+
+.toast-pulse {
+  animation: toastPulse 0.26s ease-out;
 }
 
 @keyframes toastIn {
@@ -803,6 +817,18 @@ button {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes toastPulse {
+  0% {
+    transform: scale(0.96);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
   }
 }
 
@@ -1440,6 +1466,15 @@ button {
 
 .loot-pill-btn:active {
   transform: scale(0.94);
+}
+
+.loot-pill-btn.loot-pill-full {
+  border-color: #ff9c52;
+  background: linear-gradient(180deg, #693018 0%, #38170b 100%);
+  color: #ffe2c4;
+  box-shadow:
+    0 5px 16px rgba(0, 0, 0, 0.58),
+    0 0 12px rgba(255, 148, 66, 0.38);
 }
 
 .loot-pill-key {
@@ -2310,6 +2345,12 @@ button {
 
   .toast-stack {
     bottom: calc(28px + var(--safe-bottom));
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1180px) {
+  .toast-stack {
+    left: 42%;
   }
 }
 

@@ -1,11 +1,13 @@
 import './style.css';
 import {
+  canFitItemInInventory,
   chebyshevDistance,
   CLASS_DEFS,
   CLASS_LIST,
   isAimableMovementSpell,
   isAimableSpell,
   MAX_CHARACTER_SLOTS,
+  MAX_INVENTORY_SIZE,
   SPELLS,
   type CharacterSlotSummary,
   type ChatMessage,
@@ -952,6 +954,9 @@ network.subscribe((msg: ServerMessage) => {
           audio.playHeal();
         } else if (e.kind === 'loot') {
           audio.playLoot();
+        } else if (e.kind === 'warning') {
+          audio.playWarning();
+          hapticNotify(false);
         }
       }
       break;
@@ -1795,10 +1800,20 @@ function updateHud(): void {
   btnHpPot.classList.toggle('empty-flask', hpQty <= 0);
   btnMpPot.classList.toggle('empty-flask', mpQty <= 0);
 
-  const hasNearbyLoot = Boolean(
-    currentSnapshot?.loot.some((l) => chebyshevDistance(selfPlayer!.x, selfPlayer!.y, l.x, l.y) <= 2)
-  );
+  const nearbyLoot =
+    currentSnapshot?.loot.filter((l) => chebyshevDistance(selfPlayer!.x, selfPlayer!.y, l.x, l.y) <= 2) ?? [];
+  const hasNearbyLoot = nearbyLoot.length > 0;
   btnLootNearby.hidden = !hasNearbyLoot;
+  if (hasNearbyLoot) {
+    const canPickAny = nearbyLoot.some((l) => Boolean(l.gold) || (l.item && canFitItemInInventory(selfPlayer!, l.item)));
+    btnLootNearby.classList.toggle('loot-pill-full', !canPickAny);
+    const labelSpan = btnLootNearby.querySelector<HTMLSpanElement>('span:last-child');
+    if (labelSpan) {
+      labelSpan.textContent = canPickAny
+        ? 'Grab Loot'
+        : `Bag Full (${selfPlayer.inventory.length}/${MAX_INVENTORY_SIZE})`;
+    }
+  }
 
   if (autoAttackIcon.dataset.classId !== selfPlayer.classId) {
     autoAttackIcon.dataset.classId = selfPlayer.classId;
@@ -2002,15 +2017,43 @@ function updateHud(): void {
   }
 }
 
+const toastTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+
 function showToast(text: string, tone: 'info' | 'success' | 'warning' | 'danger'): void {
+  const dedupeKey =
+    tone === 'warning' && text.startsWith('Inventory full') ? 'inventory-full' : `${tone}:${text}`;
+  const existing = Array.from(toastStack.children).find(
+    (node) => (node as HTMLElement).dataset.toastKey === dedupeKey
+  ) as HTMLElement | undefined;
+
+  if (existing) {
+    existing.textContent = text;
+    existing.classList.remove('toast-pulse');
+    void existing.offsetWidth;
+    existing.classList.add('toast-pulse');
+    const prevTimer = toastTimers.get(existing);
+    if (prevTimer) clearTimeout(prevTimer);
+    toastTimers.set(
+      existing,
+      setTimeout(() => {
+        existing.remove();
+      }, 4500)
+    );
+    return;
+  }
+
   const el = document.createElement('div');
   el.className = `toast toast-${tone}`;
+  el.dataset.toastKey = dedupeKey;
   el.textContent = text;
   toastStack.appendChild(el);
   while (toastStack.children.length > 4) {
     toastStack.removeChild(toastStack.firstChild!);
   }
-  setTimeout(() => {
-    el.remove();
-  }, 4200);
+  toastTimers.set(
+    el,
+    setTimeout(() => {
+      el.remove();
+    }, 4500)
+  );
 }
