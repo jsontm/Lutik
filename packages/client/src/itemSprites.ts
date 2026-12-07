@@ -453,6 +453,55 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawBoots24();
     case 'signet_of_lutik':
       return drawRing24();
+    // Fishing Poles
+    case 'wooden_fishing_pole':
+      return drawFishingPole24('ash');
+    case 'riverwood_rod':
+      return drawFishingPole24('riverwood');
+    case 'starlight_rod':
+      return drawFishingPole24('starlight');
+    // Woodcutting Axes
+    case 'iron_hatchet':
+      return drawWoodAxe24('iron');
+    case 'steel_woodaxe':
+      return drawWoodAxe24('steel');
+    case 'runic_lumberaxe':
+      return drawWoodAxe24('runic');
+    // Raw Fish
+    case 'raw_perch':
+      return drawRawFish24('perch');
+    case 'raw_trout':
+      return drawRawFish24('trout');
+    case 'raw_bass':
+      return drawRawFish24('bass');
+    case 'raw_golden_carp':
+      return drawRawFish24('carp');
+    case 'raw_moonfin':
+      return drawRawFish24('moonfin');
+    case 'raw_starlight_salmon':
+      return drawRawFish24('salmon');
+    // Timber Logs
+    case 'oak_log':
+      return drawLog24('oak');
+    case 'birch_log':
+      return drawLog24('birch');
+    case 'willow_log':
+      return drawLog24('willow');
+    case 'elderwood_log':
+      return drawLog24('elderwood');
+    // Cooked Foods
+    case 'grilled_perch':
+      return drawCookedFood24('perch');
+    case 'seared_trout':
+      return drawCookedFood24('trout');
+    case 'smoked_bass':
+      return drawCookedFood24('bass');
+    case 'golden_carp_feast':
+      return drawCookedFood24('carp');
+    case 'moonfin_fillet':
+      return drawCookedFood24('moonfin');
+    case 'starlight_salmon_stew':
+      return drawCookedFood24('stew');
   }
 
   // Fallback by template icon category
@@ -482,9 +531,293 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawBoots24();
     case 'ring':
       return drawRing24();
+    case 'fishing_pole':
+      return drawFishingPole24('ash');
+    case 'axe':
+      return drawWoodAxe24('iron');
+    case 'fish':
+      return drawRawFish24('perch');
+    case 'log':
+      return drawLog24('oak');
+    case 'food':
+      return drawCookedFood24('perch');
     default:
       return drawStarlightStone24();
   }
+}
+
+function drawFishingPole24(variant: 'ash' | 'riverwood' | 'starlight'): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    const rodDark = variant === 'starlight' ? '#1f4d78' : variant === 'riverwood' ? '#4a2b17' : '#633c1e';
+    const rodMid = variant === 'starlight' ? '#3d8fd6' : variant === 'riverwood' ? '#7a4926' : '#966237';
+    const rodHi = variant === 'starlight' ? '#a6e6ff' : variant === 'riverwood' ? '#b37644' : '#c9935d';
+    const reel = variant === 'starlight' ? '#ffd54f' : variant === 'riverwood' ? '#d9a441' : '#8c8378';
+    const line = variant === 'starlight' ? '#b8f4ff' : '#dce8f0';
+
+    // Curved diagonal rod from bottom-left (4,20) to upper-right (16,4)
+    const pts: Array<[number, number]> = [
+      [4, 20], [5, 19], [6, 18], [7, 17], [8, 15], [9, 14], [10, 12],
+      [11, 10], [12, 8], [13, 7], [14, 5], [15, 4], [16, 4]
+    ];
+    for (let i = 0; i < pts.length; i++) {
+      const [x, y] = pts[i];
+      px(ctx, x, y, i < 4 ? rodDark : rodMid, i < 4 ? 2 : 1, i < 4 ? 2 : 1);
+      if (i >= 2 && i < 11) px(ctx, x, y - 1, rodHi, 1, 1);
+    }
+    // Cork grip + brass/gold reel
+    px(ctx, 4, 19, '#b8864d', 3, 2);
+    px(ctx, 7, 17, reel, 3, 3);
+    px(ctx, 8, 18, '#fff2b2', 1, 1);
+
+    // Fishing line hanging down from tip (17,5) to bobber (17,15)
+    px(ctx, 17, 5, line, 1, 10);
+    // Bobber + curved steel hook
+    const bobTop = variant === 'starlight' ? '#6fe6ff' : '#e03c31';
+    px(ctx, 16, 14, bobTop, 3, 2);
+    px(ctx, 16, 16, '#f4f7fa', 3, 2);
+    px(ctx, 17, 18, '#c7d2de', 1, 2);
+    px(ctx, 18, 19, '#c7d2de', 2, 1);
+    px(ctx, 19, 18, '#ffffff', 1, 1);
+    if (variant === 'starlight') {
+      px(ctx, 15, 3, '#fff6b0', 1, 1);
+      px(ctx, 19, 12, '#9cecff', 1, 1);
+    }
+  });
+  return applyPixelOutline(c, '#16110c');
+}
+
+function drawWoodAxe24(variant: 'iron' | 'steel' | 'runic'): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    const haftDark = variant === 'runic' ? '#2c1e38' : variant === 'steel' ? '#57281c' : '#5e391c';
+    const haftMid = variant === 'runic' ? '#4d3663' : variant === 'steel' ? '#8c4529' : '#945f32';
+    const bladeDark = variant === 'runic' ? '#1c4257' : variant === 'steel' ? '#525e6e' : '#575c66';
+    const bladeMid = variant === 'runic' ? '#2c8fa8' : variant === 'steel' ? '#95a5b8' : '#8d96a3';
+    const edge = variant === 'runic' ? '#8ff6ff' : variant === 'steel' ? '#f0f7ff' : '#dce4f0';
+
+    // Diagonal wooden handle from bottom-left (5,20) to top-right (16,7)
+    for (let i = 0; i < 13; i++) {
+      const x = 5 + Math.round(i * 0.85);
+      const y = 19 - i;
+      px(ctx, x, y, haftDark, 2, 2);
+      px(ctx, x, y, haftMid, 1, 1);
+    }
+    // Leather/gold pommel wrap
+    px(ctx, 4, 19, variant === 'runic' ? '#e5b84b' : '#3a2214', 3, 2);
+
+    // Curved axe blade head mounted near upper handle (11..19, 4..13)
+    px(ctx, 12, 5, bladeDark, 5, 6);
+    px(ctx, 13, 6, bladeMid, 5, 6);
+    px(ctx, 15, 7, bladeMid, 4, 6);
+    // Gleaming curved cutting edge
+    px(ctx, 18, 7, edge, 2, 5);
+    px(ctx, 17, 12, edge, 2, 2);
+    px(ctx, 16, 6, edge, 2, 1);
+    if (variant === 'steel') {
+      // Crimson collar band
+      px(ctx, 11, 8, '#c93b2b', 3, 2);
+    } else if (variant === 'runic') {
+      // Glowing golden collar + cyan rune inlay
+      px(ctx, 11, 8, '#ffd54f', 3, 2);
+      px(ctx, 15, 9, '#b8fbff', 2, 2);
+    }
+  });
+  return applyPixelOutline(c, '#16110c');
+}
+
+function drawRawFish24(variant: 'perch' | 'trout' | 'bass' | 'carp' | 'moonfin' | 'salmon'): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    const palettes: Record<
+      typeof variant,
+      { back: string; body: string; belly: string; fin: string; stripe?: string; glint?: string }
+    > = {
+      perch: { back: '#496e87', body: '#8cb3cc', belly: '#dceaf2', fin: '#618299', stripe: '#385469' },
+      trout: { back: '#566b4e', body: '#9bb39c', belly: '#e8d7ce', fin: '#7a8f6f', stripe: '#e07a84', glint: '#c93838' },
+      bass: { back: '#285936', body: '#4c9459', belly: '#cce6be', fin: '#326e41', stripe: '#1e4228' },
+      carp: { back: '#c97814', body: '#f5b82e', belly: '#fff0a6', fin: '#e85826', glint: '#fff9d6' },
+      moonfin: { back: '#2b245e', body: '#5f52b8', belly: '#b9b4f2', fin: '#9c7dff', glint: '#e4deff' },
+      salmon: { back: '#9e2a5c', body: '#eb6585', belly: '#ffd1cc', fin: '#52d6f5', glint: '#fff4a3' }
+    };
+    const pal = palettes[variant];
+
+    // Tail fin (left side, x=3..6)
+    px(ctx, 3, 8, pal.fin, 2, 3);
+    px(ctx, 3, 13, pal.fin, 2, 3);
+    px(ctx, 5, 10, pal.fin, 2, 4);
+
+    // Dorsal & ventral fins
+    px(ctx, 10, 6, pal.fin, 5, 2);
+    px(ctx, 11, 16, pal.fin, 4, 2);
+
+    // Plump fish torso (x=6..19, y=8..16)
+    px(ctx, 7, 9, pal.body, 12, 6);
+    px(ctx, 9, 8, pal.back, 8, 2);
+    px(ctx, 9, 14, pal.belly, 8, 2);
+    px(ctx, 19, 10, pal.body, 2, 4);
+    // Highlight scales
+    px(ctx, 10, 10, pal.belly, 5, 1);
+
+    if (pal.stripe) {
+      if (variant === 'trout') {
+        px(ctx, 9, 11, pal.stripe, 7, 1);
+        px(ctx, 10, 9, pal.glint!, 1, 1);
+        px(ctx, 13, 10, pal.glint!, 1, 1);
+        px(ctx, 15, 9, pal.glint!, 1, 1);
+      } else {
+        px(ctx, 10, 9, pal.stripe, 1, 4);
+        px(ctx, 13, 9, pal.stripe, 1, 4);
+        px(ctx, 16, 9, pal.stripe, 1, 3);
+      }
+    }
+    if (variant === 'carp' || variant === 'moonfin' || variant === 'salmon') {
+      px(ctx, 12, 10, pal.glint ?? '#ffffff', 2, 1);
+      px(ctx, 18, 6, pal.glint ?? '#ffffff', 1, 1);
+    }
+
+    // Gill & expressive pixel eye
+    px(ctx, 16, 10, pal.back, 1, 4);
+    px(ctx, 18, 10, '#16110c', 2, 2);
+    px(ctx, 18, 10, '#ffffff', 1, 1);
+  });
+  return applyPixelOutline(c, '#16110c');
+}
+
+function drawLog24(variant: 'oak' | 'birch' | 'willow' | 'elderwood'): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    const barkDark =
+      variant === 'birch' ? '#b8b2a6' : variant === 'willow' ? '#424d36' : variant === 'elderwood' ? '#2e1e38' : '#4f2f18';
+    const barkMid =
+      variant === 'birch' ? '#e3dfd5' : variant === 'willow' ? '#63734f' : variant === 'elderwood' ? '#4e3361' : '#7d4d27';
+    const barkHi =
+      variant === 'birch' ? '#f7f5f0' : variant === 'willow' ? '#85996c' : variant === 'elderwood' ? '#704d8a' : '#a36b3b';
+    const cutOuter = variant === 'elderwood' ? '#c97828' : '#d9b077';
+    const cutInner = variant === 'elderwood' ? '#ffd54f' : '#f2d9a8';
+
+    // Angled cylindrical timber log
+    px(ctx, 4, 12, barkDark, 14, 6);
+    px(ctx, 5, 10, barkMid, 13, 6);
+    px(ctx, 6, 9, barkHi, 11, 2);
+    // Subtle wood grain & bark marks
+    if (variant === 'birch') {
+      px(ctx, 7, 11, '#3b3732', 3, 1);
+      px(ctx, 12, 13, '#3b3732', 3, 1);
+      px(ctx, 8, 15, '#3b3732', 2, 1);
+    } else if (variant === 'willow') {
+      px(ctx, 7, 12, '#3d8c4f', 2, 4);
+      px(ctx, 12, 10, '#5cd675', 2, 3);
+    } else if (variant === 'elderwood') {
+      px(ctx, 8, 11, '#ffb84d', 3, 1);
+      px(ctx, 11, 14, '#ff8f3b', 3, 1);
+    } else {
+      px(ctx, 7, 12, barkDark, 5, 1);
+      px(ctx, 10, 14, barkDark, 5, 1);
+    }
+    // Cut end-grain face on right (x=16..20, y=10..17)
+    px(ctx, 16, 10, cutOuter, 4, 7);
+    px(ctx, 17, 11, cutInner, 2, 5);
+    px(ctx, 18, 13, barkDark, 1, 1);
+    // Small twig knot on top
+    px(ctx, 10, 7, barkMid, 2, 3);
+    px(ctx, 11, 7, barkHi, 1, 2);
+  });
+  return applyPixelOutline(c, '#16110c');
+}
+
+function drawCookedFood24(variant: 'perch' | 'trout' | 'bass' | 'carp' | 'moonfin' | 'stew'): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    if (variant === 'stew') {
+      // Steaming cast-iron cauldron bowl brimming with Starlight Salmon Stew!
+      px(ctx, 4, 12, '#2d313b', 16, 7);
+      px(ctx, 6, 19, '#23262e', 12, 2);
+      px(ctx, 5, 13, '#474e5e', 3, 5);
+      // Rich amber-coral salmon stew broth
+      px(ctx, 5, 10, '#d95338', 14, 4);
+      px(ctx, 6, 11, '#f58c42', 12, 2);
+      // Pink salmon chunks + herb + starlight sparkles
+      px(ctx, 7, 10, '#ff9eb0', 3, 2);
+      px(ctx, 13, 10, '#ff9eb0', 3, 2);
+      px(ctx, 11, 11, '#6ee787', 2, 1);
+      // Twinkling starlight steam wisps
+      px(ctx, 8, 6, '#b8f4ff', 1, 3);
+      px(ctx, 12, 4, '#ffe885', 1, 4);
+      px(ctx, 16, 6, '#b8f4ff', 1, 3);
+      px(ctx, 11, 5, '#ffffff', 1, 1);
+      return;
+    }
+
+    // Wooden trencher / banquet plate underneath
+    const plateDark = variant === 'carp' ? '#a67521' : variant === 'moonfin' ? '#3a3554' : '#5e3a1e';
+    const plateMid = variant === 'carp' ? '#e8bd4a' : variant === 'moonfin' ? '#635c8a' : '#8f5d32';
+    px(ctx, 3, 14, plateDark, 18, 5);
+    px(ctx, 4, 15, plateMid, 16, 3);
+    px(ctx, 5, 18, plateDark, 14, 2);
+
+    // Seared / smoked / gilded fish fillet on top of plate
+    const roastDark =
+      variant === 'moonfin'
+        ? '#4b3380'
+        : variant === 'carp'
+          ? '#b86814'
+          : variant === 'bass'
+            ? '#6e3b1d'
+            : variant === 'trout'
+              ? '#b85c35'
+              : '#8c5324';
+    const roastMid =
+      variant === 'moonfin'
+        ? '#8a68db'
+        : variant === 'carp'
+          ? '#f5ba38'
+          : variant === 'bass'
+            ? '#a85f2c'
+            : variant === 'trout'
+              ? '#e88b54'
+              : '#c78342';
+    const roastHi =
+      variant === 'moonfin'
+        ? '#d6c2ff'
+        : variant === 'carp'
+          ? '#fff2a6'
+          : variant === 'bass'
+            ? '#e09b58'
+            : variant === 'trout'
+              ? '#ffc499'
+              : '#f0ba78';
+
+    px(ctx, 5, 10, roastDark, 14, 6);
+    px(ctx, 6, 9, roastMid, 12, 6);
+    px(ctx, 7, 10, roastHi, 9, 2);
+    // Crisp charcoal sear grill marks
+    px(ctx, 8, 10, roastDark, 1, 4);
+    px(ctx, 11, 10, roastDark, 1, 4);
+    px(ctx, 14, 10, roastDark, 1, 4);
+
+    // Garnishes & rising aroma steam
+    if (variant === 'perch') {
+      // Bright lemon wedge
+      px(ctx, 16, 12, '#ffe047', 3, 3);
+      px(ctx, 17, 13, '#fff7b2', 1, 1);
+    } else if (variant === 'trout') {
+      // Fresh green herb sprig
+      px(ctx, 15, 10, '#4ed978', 3, 2);
+      px(ctx, 16, 9, '#9bf5b6', 2, 1);
+    } else if (variant === 'bass') {
+      // Savory smoke curls
+      px(ctx, 9, 5, '#d6cfc2', 1, 3);
+      px(ctx, 14, 4, '#d6cfc2', 1, 4);
+    } else if (variant === 'carp') {
+      // Royal herb garnish + golden aura steam
+      px(ctx, 6, 13, '#52d976', 2, 2);
+      px(ctx, 16, 13, '#52d976', 2, 2);
+      px(ctx, 10, 5, '#ffe885', 1, 3);
+      px(ctx, 14, 4, '#ffe885', 1, 4);
+    } else if (variant === 'moonfin') {
+      // Starry garnish + violet-cyan steam
+      px(ctx, 16, 10, '#8fe8ff', 2, 2);
+      px(ctx, 9, 5, '#c7b0ff', 1, 3);
+      px(ctx, 13, 4, '#8fe8ff', 1, 4);
+    }
+  });
+  return applyPixelOutline(c, '#16110c');
 }
 
 const itemCanvasCache = new Map<string, HTMLCanvasElement>();

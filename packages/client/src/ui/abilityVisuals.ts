@@ -1,4 +1,5 @@
-import { SPELLS, type ClassId, type PlayerState } from '@lutik/shared';
+import { ITEM_TEMPLATES, RARITY_TABLE, SPELLS, type ClassId, type PlayerState } from '@lutik/shared';
+import { getItemSpriteDataUrl } from '../itemSprites';
 
 export interface AbilityVisual {
   id: string;
@@ -10,7 +11,7 @@ export interface AbilityVisual {
   fg: string;
   iconSvg: string;
   isPotion?: boolean;
-  itemId?: 'health_potion' | 'mana_potion';
+  itemId?: string;
 }
 
 export const SVG_ICONS = {
@@ -179,6 +180,45 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
   }
 };
 
+export interface ConsumableTheme {
+  bg: string;
+  bg2: string;
+  rim: string;
+  fg: string;
+}
+
+export function getConsumableTheme(templateId: string): ConsumableTheme {
+  if (templateId === 'health_potion') {
+    return { bg: '#7f1d1d', bg2: '#dc2626', rim: '#fca5a5', fg: '#ffe4e6' };
+  }
+  if (templateId === 'mana_potion') {
+    return { bg: '#1e3a8a', bg2: '#2563eb', rim: '#93c5fd', fg: '#e0f2fe' };
+  }
+  const tpl = ITEM_TEMPLATES[templateId];
+  const rarity = tpl?.defaultRarity ?? 'common';
+  if (rarity === 'epic') {
+    return { bg: '#5e230d', bg2: '#c95e1a', rim: '#f5b041', fg: '#fff3d6' };
+  }
+  if (rarity === 'rare') {
+    return { bg: '#213463', bg2: '#3b6fc2', rim: '#93c5fd', fg: '#e8f4ff' };
+  }
+  if (rarity === 'uncommon') {
+    return { bg: '#194a2d', bg2: '#2d8c52', rim: '#86efac', fg: '#ecfdf5' };
+  }
+  // Common cooked foods: warm hearth amber-gold!
+  return { bg: '#5c3818', bg2: '#b8732e', rim: '#f5cb78', fg: '#fff8e6' };
+}
+
+export function getAllBindableConsumables(): AbilityVisual[] {
+  const list: AbilityVisual[] = [];
+  for (const tpl of Object.values(ITEM_TEMPLATES)) {
+    if (tpl.kind !== 'consumable') continue;
+    const vis = getAbilityVisual(`item:${tpl.id}`);
+    if (vis) list.push(vis);
+  }
+  return list;
+}
+
 export const POTION_VISUALS: Record<string, AbilityVisual> = {
   'item:health_potion': {
     id: 'item:health_potion',
@@ -214,7 +254,33 @@ export function getClassBasicAttackIcon(classId: ClassId): string {
 
 export function getAbilityVisual(entryId: string): AbilityVisual | null {
   if (!entryId) return null;
-  if (POTION_VISUALS[entryId]) return POTION_VISUALS[entryId];
+  if (entryId.startsWith('item:')) {
+    const tplId = entryId.slice('item:'.length);
+    const tpl = ITEM_TEMPLATES[tplId];
+    if (!tpl || tpl.kind !== 'consumable') return null;
+    const theme = getConsumableTheme(tplId);
+    const spriteSrc = getItemSpriteDataUrl(tplId);
+    const shortWords = tpl.name.split(' ');
+    const short =
+      tplId === 'health_potion'
+        ? 'HP Pot'
+        : tplId === 'mana_potion'
+          ? 'MP Pot'
+          : shortWords[shortWords.length - 1].slice(0, 7);
+    const rarityCol = tpl.defaultRarity ? RARITY_TABLE[tpl.defaultRarity].color : theme.rim;
+    return {
+      id: entryId,
+      name: tpl.name,
+      short,
+      bg: theme.bg,
+      bg2: theme.bg2,
+      rim: tplId === 'health_potion' || tplId === 'mana_potion' ? theme.rim : rarityCol,
+      fg: theme.fg,
+      iconSvg: `<img src="${spriteSrc}" alt="" class="hud-item-sprite" draggable="false" />`,
+      isPotion: true,
+      itemId: tplId
+    };
+  }
   const sp = SPELLS[entryId];
   if (!sp) return null;
   const pal = SPELL_PALETTES[sp.id];
@@ -247,6 +313,10 @@ export function getPlayerActionBars(player: PlayerState): string[][] {
   ];
 }
 
-export function getPotionQuantity(player: PlayerState, itemId: 'health_potion' | 'mana_potion'): number {
-  return player.inventory.find((i) => i.templateId === itemId)?.quantity ?? 0;
+export function getPotionQuantity(player: PlayerState, itemId: string): number {
+  let total = 0;
+  for (const item of player.inventory) {
+    if (item.templateId === itemId) total += item.quantity;
+  }
+  return total;
 }

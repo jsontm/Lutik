@@ -4,8 +4,11 @@ import {
   chebyshevDistance,
   CLASS_DEFS,
   CLASS_LIST,
+  getConsumableQuantity,
+  getQuickConsumableSlots,
   isAimableMovementSpell,
   isAimableSpell,
+  ITEM_TEMPLATES,
   MAX_CHARACTER_SLOTS,
   MAX_INVENTORY_SIZE,
   SPELLS,
@@ -14,6 +17,7 @@ import {
   type ClassId,
   type PartyState,
   type PlayerState,
+  type ResourceNodeState,
   type ServerMessage,
   type ServerPublicConfig,
   type UpgradeResult,
@@ -41,13 +45,16 @@ import {
 import { audio } from './audio';
 import { getCharacterSprite } from './characterSprites';
 import { hapticNotify, hapticTap, initNativeChrome } from './haptics';
+import { getItemSpriteDataUrl } from './itemSprites';
 import { DynamicJoystick } from './joystick';
 import { GameNetwork } from './network';
 import { WorldRenderer } from './renderer';
+import { SkillingMiniGameController } from './skillingMiniGame';
 import { SpriteAtlas } from './sprites';
 import {
   getAbilityVisual,
   getClassBasicAttackIcon,
+  getConsumableTheme,
   getPlayerActionBars,
   getPotionQuantity,
   SVG_ICONS
@@ -56,6 +63,7 @@ import { getModalTitle, renderModalContent, type ModalId } from './ui/modals';
 
 const atlas = new SpriteAtlas();
 const network = new GameNetwork();
+const skillingUi = new SkillingMiniGameController((msg) => network.send(msg));
 
 // Lobby / Account / Character Select DOM references
 const authScreen = document.getElementById('auth-screen')!;
@@ -250,6 +258,7 @@ const pqProgressFill = document.getElementById('pq-progress-fill')!;
 const pqProgressText = document.getElementById('pq-progress-text')!;
 
 const partySidebar = document.getElementById('party-sidebar')!;
+const hudBuffs = document.getElementById('hud-buffs')!;
 const toastStack = document.getElementById('toast-stack')!;
 const spellSlotsContainer = document.getElementById('spell-slots')!;
 const btnMenuToggle = document.getElementById('btn-menu-toggle') as HTMLButtonElement;
@@ -257,6 +266,10 @@ const menuToggleIcon = document.getElementById('menu-toggle-icon')!;
 const menuDock = document.getElementById('menu-dock')!;
 const btnHpPot = document.getElementById('btn-hp-pot') as HTMLButtonElement;
 const btnMpPot = document.getElementById('btn-mp-pot') as HTMLButtonElement;
+const hpPotIcon = document.getElementById('hp-pot-icon')!;
+const mpPotIcon = document.getElementById('mp-pot-icon')!;
+const btnSkillNearby = document.getElementById('btn-skill-nearby') as HTMLButtonElement;
+const skillNearbyLabel = document.getElementById('skill-nearby-label')!;
 const btnLootNearby = document.getElementById('btn-loot-nearby') as HTMLButtonElement;
 const btnBarSwap = document.getElementById('btn-bar-swap') as HTMLButtonElement;
 const barSwapCount = document.getElementById('bar-swap-count')!;
@@ -290,6 +303,10 @@ let selectedActionBarIdx = 0;
 let selectedActionSlotIdx = 0;
 let useSafeCharm = false;
 let lastUpgradeResult: UpgradeResult | null = null;
+let cookingCampfireName = 'Campfire Hearth';
+let nearestSkillNode: ResourceNodeState | null = null;
+let lastQuickSlotSig = '';
+let lastBuffSig = '';
 let lastModalRenderSig = '';
 let lastSpellBarSig = '';
 let lastRenderedBarIdx = -1;
@@ -929,6 +946,8 @@ network.subscribe((msg: ServerMessage) => {
     }
 
     case 'zone_change':
+      skillingUi.hideFishing();
+      skillingUi.setWoodcutState(null);
       selfPlayer = msg.player;
       currentMap = msg.map;
       renderer.self = msg.player;
@@ -953,6 +972,9 @@ network.subscribe((msg: ServerMessage) => {
         if (e.kind === 'levelup') {
           audio.playLevelUp();
           hapticNotify(true);
+        } else if (e.kind === 'skillup') {
+          audio.playLevelUp();
+          hapticNotify(true);
         } else if (e.kind === 'crit') {
           audio.playHit(true);
           hapticTap(true);
@@ -969,6 +991,12 @@ network.subscribe((msg: ServerMessage) => {
           audio.playHeal();
         } else if (e.kind === 'loot') {
           audio.playLoot();
+        } else if (e.kind === 'chop') {
+          audio.playChop(e.text?.includes('CRIT') ?? false);
+        } else if (e.kind === 'splash') {
+          audio.playSplash();
+        } else if (e.kind === 'cook') {
+          audio.playCook();
         } else if (e.kind === 'warning') {
           audio.playWarning();
           hapticNotify(false);
@@ -995,6 +1023,25 @@ network.subscribe((msg: ServerMessage) => {
       if (msg.npc.role === 'blacksmith') openGameModal('forge');
       else if (msg.npc.role === 'pq_guide') openGameModal('party');
       else if (msg.npc.role === 'merchant') openGameModal('merchant');
+      else if (msg.npc.role === 'skilling_vendor') openGameModal('skilling_vendor');
+      break;
+
+    case 'fishing_start':
+      if (openModal) closeGameModal();
+      skillingUi.startFishing(msg.session);
+      break;
+
+    case 'fishing_end':
+      skillingUi.endFishing(msg.reason, msg.fishName, msg.xp);
+      break;
+
+    case 'woodcut_state':
+      skillingUi.setWoodcutState(msg.session);
+      break;
+
+    case 'cooking_open':
+      cookingCampfireName = msg.campfireName;
+      openGameModal('cooking');
       break;
 
     case 'toast':
@@ -1117,6 +1164,9 @@ const joystick = new DynamicJoystick({
       case 'obelisk':
         network.send({ type: 'interact_obelisk', obeliskId: hit.obelisk.id });
         break;
+      case 'node':
+        network.send({ type: 'interact_node', nodeId: hit.node.id });
+        break;
       case 'portal':
         network.send({ type: 'use_portal', portalId: hit.portal.id });
         break;
@@ -1181,6 +1231,16 @@ function flashButtonUse(el: HTMLElement | null | undefined, durationMs = 260): v
   buttonUseTimers.set(el, id);
 }
 
+function useQuickConsumable(slotIndex: 0 | 1): void {
+  if (!selfPlayer) return;
+  const slots = getQuickConsumableSlots(selfPlayer);
+  const templateId = slots[slotIndex];
+  if (!templateId) return;
+  const btn = slotIndex === 0 ? btnHpPot : btnMpPot;
+  flashButtonUse(btn);
+  network.send({ type: 'use_item', itemId: templateId });
+}
+
 window.addEventListener('keydown', (ev) => {
   if (!selfPlayer) return;
   if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT') return;
@@ -1196,6 +1256,9 @@ window.addEventListener('keydown', (ev) => {
   }
   if (key === ' ') {
     ev.preventDefault();
+    if (openModal === null && skillingUi.handleSpaceDown()) {
+      return;
+    }
     if (ev.repeat || spaceAttackHeld || openModal !== null) return;
     spaceAttackHeld = true;
     btnAutoAttack.classList.add('is-pressed');
@@ -1222,13 +1285,18 @@ window.addEventListener('keydown', (ev) => {
     return;
   }
   if (key === 'q') {
-    flashButtonUse(btnHpPot);
-    network.send({ type: 'use_item', itemId: 'health_potion' });
+    useQuickConsumable(0);
     return;
   }
   if (key === 'e') {
-    flashButtonUse(btnMpPot);
-    network.send({ type: 'use_item', itemId: 'mana_potion' });
+    useQuickConsumable(1);
+    return;
+  }
+  if (key === 'g') {
+    if (openModal === null && nearestSkillNode) {
+      flashButtonUse(btnSkillNearby);
+      network.send({ type: 'interact_node', nodeId: nearestSkillNode.id });
+    }
     return;
   }
   if (key === 'f') {
@@ -1243,6 +1311,8 @@ window.addEventListener('keydown', (ev) => {
   if (key === 'escape') {
     if (openModal) {
       closeGameModal();
+    } else if (skillingUi.handleEscape()) {
+      return;
     } else if (isMenuDockOpen) {
       setMenuDockOpen(false);
     }
@@ -1254,14 +1324,19 @@ window.addEventListener('keyup', (ev) => {
   if (heldMoveKeys.delete(key)) {
     syncKeyboardMoveVector();
   }
-  if (key === ' ' && spaceAttackHeld) {
-    spaceAttackHeld = false;
-    lastAutoHoldTargetId = null;
-    if (attackBtnPointerId === null) {
-      btnAutoAttack.classList.remove('is-pressed');
+  if (key === ' ') {
+    if (skillingUi.handleSpaceUp()) {
+      return;
     }
-    if (!isAnyAttackInputHeld()) {
-      network.send({ type: 'attack_release' });
+    if (spaceAttackHeld) {
+      spaceAttackHeld = false;
+      lastAutoHoldTargetId = null;
+      if (attackBtnPointerId === null) {
+        btnAutoAttack.classList.remove('is-pressed');
+      }
+      if (!isAnyAttackInputHeld()) {
+        network.send({ type: 'attack_release' });
+      }
     }
   }
 });
@@ -1366,14 +1441,19 @@ onInstantTap(btnMenuToggle, () => {
 
 onInstantTap(btnHpPot, () => {
   hapticTap(false);
-  flashButtonUse(btnHpPot);
-  network.send({ type: 'use_item', itemId: 'health_potion' });
+  useQuickConsumable(0);
 });
 
 onInstantTap(btnMpPot, () => {
   hapticTap(false);
-  flashButtonUse(btnMpPot);
-  network.send({ type: 'use_item', itemId: 'mana_potion' });
+  useQuickConsumable(1);
+});
+
+onInstantTap(btnSkillNearby, () => {
+  if (!nearestSkillNode) return;
+  hapticTap(false);
+  flashButtonUse(btnSkillNearby);
+  network.send({ type: 'interact_node', nodeId: nearestSkillNode.id });
 });
 
 onInstantTap(btnLootNearby, () => {
@@ -1694,14 +1774,12 @@ function cycleActionBar(): void {
 
 function triggerActionEntry(entryId: string): void {
   if (!entryId) return;
-  if (entryId === 'item:health_potion') {
-    hapticTap(false);
-    network.send({ type: 'use_item', itemId: 'health_potion' });
-    return;
-  }
-  if (entryId === 'item:mana_potion') {
-    hapticTap(false);
-    network.send({ type: 'use_item', itemId: 'mana_potion' });
+  if (entryId.startsWith('item:')) {
+    const templateId = entryId.slice('item:'.length);
+    if (templateId) {
+      hapticTap(false);
+      network.send({ type: 'use_item', itemId: templateId });
+    }
     return;
   }
   if (SPELLS[entryId]) {
@@ -1741,6 +1819,7 @@ function openGameModal(modal: ModalId): void {
   lastModalRenderSig = '';
   modalTitle.textContent = getModalTitle(modal);
   modalBackdrop.hidden = false;
+  modalBody.scrollTop = 0;
   document.querySelectorAll<HTMLButtonElement>('.dock-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.modal === modal);
   });
@@ -1761,6 +1840,8 @@ function refreshOpenModalIfChanged(): void {
     gold: selfPlayer.gold,
     eq: selfPlayer.equipment,
     inv: selfPlayer.inventory,
+    qc: selfPlayer.quickConsumables,
+    sk: selfPlayer.skills,
     sp: selfPlayer.equippedSpells,
     bars: selfPlayer.actionBars,
     actBar: selfPlayer.activeActionBar,
@@ -1790,6 +1871,7 @@ function renderOpenModal(force: boolean): void {
     selectedActionSlotIdx,
     useSafeCharm,
     lastUpgradeResult,
+    cookingCampfireName,
     showMinimap: renderer.showMinimap,
     minimapScale: renderer.minimapScale,
     soundEnabled: audio.enabled,
@@ -1832,10 +1914,27 @@ function renderOpenModal(force: boolean): void {
   });
 }
 
+function syncQuickSlotButton(btn: HTMLButtonElement, iconEl: HTMLElement, countEl: HTMLElement, keyLabel: string, templateId: string, qty: number): void {
+  const tpl = ITEM_TEMPLATES[templateId];
+  const theme = getConsumableTheme(templateId);
+  btn.style.background = `radial-gradient(circle at 30% 25%, ${theme.bg2} 0%, ${theme.bg} 84%)`;
+  btn.style.borderColor = theme.rim;
+  btn.style.color = theme.fg;
+  btn.title = tpl ? `${tpl.name} (${keyLabel}) — ${tpl.description}` : `Quick Slot ${keyLabel}`;
+  const spriteSrc = getItemSpriteDataUrl(templateId);
+  if (iconEl.dataset.tplId !== templateId) {
+    iconEl.dataset.tplId = templateId;
+    iconEl.innerHTML = `<img src="${spriteSrc}" alt="" class="flask-item-sprite" draggable="false" />`;
+  }
+  countEl.textContent = String(qty);
+  btn.classList.toggle('empty-flask', qty <= 0);
+}
+
 function updateHud(): void {
   if (!selfPlayer) return;
   const cls = CLASS_DEFS[selfPlayer.classId];
 
+  const zoneId = currentSnapshot?.zoneId ?? currentMap?.id ?? selfPlayer.zoneId;
   const zoneName = currentSnapshot?.zoneName ?? currentMap?.name ?? 'Valenhold';
   const goldText = `${selfPlayer.gold}g`;
   hudClassBadge.textContent = selfPlayer.classId === 'knight' ? 'K' : selfPlayer.classId === 'wizard' ? 'W' : 'R';
@@ -1859,33 +1958,104 @@ function updateHud(): void {
   barXpFill.style.width = `${xpPct}%`;
   barXpText.textContent = `XP ${selfPlayer.xp}/${selfPlayer.xpToNext}`;
 
-  const offKey = cls.primarySkill;
-  const offSkill = selfPlayer.skills[offKey];
-  const defSkill = selfPlayer.skills.defense;
-  const offPct = Math.floor((offSkill.xp / Math.max(1, offSkill.xpToNext)) * 100);
-  const defPct = Math.floor((defSkill.xp / Math.max(1, defSkill.xpToNext)) * 100);
-  const offLabel = offKey === 'melee' ? 'Melee' : offKey === 'magic' ? 'Magic' : 'Distance';
-  const offText = `${offLabel} Lv.${offSkill.level} (${offPct}%)`;
-  const defText = `Defense Lv.${defSkill.level} (${defPct}%)`;
+  // Show Fishing/Cooking in Mirrorlake, Woodcutting/Cooking in Whisperwood, and Combat Skills everywhere else!
+  let chip1Text: string;
+  let chip2Text: string;
+  if (zoneId === 'mirrorlake') {
+    const fSk = selfPlayer.skills.fishing;
+    const cSk = selfPlayer.skills.cooking;
+    chip1Text = `Fishing Lv.${fSk.level} (${Math.floor((fSk.xp / Math.max(1, fSk.xpToNext)) * 100)}%)`;
+    chip2Text = `Cooking Lv.${cSk.level} (${Math.floor((cSk.xp / Math.max(1, cSk.xpToNext)) * 100)}%)`;
+  } else if (zoneId === 'whisperwood') {
+    const wSk = selfPlayer.skills.woodcutting;
+    const cSk = selfPlayer.skills.cooking;
+    chip1Text = `Woodcutting Lv.${wSk.level} (${Math.floor((wSk.xp / Math.max(1, wSk.xpToNext)) * 100)}%)`;
+    chip2Text = `Cooking Lv.${cSk.level} (${Math.floor((cSk.xp / Math.max(1, cSk.xpToNext)) * 100)}%)`;
+  } else {
+    const offKey = cls.primarySkill;
+    const offSkill = selfPlayer.skills[offKey];
+    const defSkill = selfPlayer.skills.defense;
+    const offPct = Math.floor((offSkill.xp / Math.max(1, offSkill.xpToNext)) * 100);
+    const defPct = Math.floor((defSkill.xp / Math.max(1, defSkill.xpToNext)) * 100);
+    const offLabel = offKey === 'melee' ? 'Melee' : offKey === 'magic' ? 'Magic' : 'Distance';
+    chip1Text = `${offLabel} Lv.${offSkill.level} (${offPct}%)`;
+    chip2Text = `Defense Lv.${defSkill.level} (${defPct}%)`;
+  }
   const pingText =
     network.status === 'reconnecting'
       ? 'Reconnecting…'
       : network.latencyMs > 0
         ? `${network.latencyMs}ms`
         : 'Online';
-  hudSkillOffense.textContent = offText;
-  hudSkillDefense.textContent = defText;
+  hudSkillOffense.textContent = chip1Text;
+  hudSkillDefense.textContent = chip2Text;
   hudPing.textContent = pingText;
-  dockSkillOffense.textContent = offText;
-  dockSkillDefense.textContent = defText;
+  dockSkillOffense.textContent = chip1Text;
+  dockSkillDefense.textContent = chip2Text;
   dockPing.textContent = pingText;
 
-  const hpQty = getPotionQuantity(selfPlayer, 'health_potion');
-  const mpQty = getPotionQuantity(selfPlayer, 'mana_potion');
-  hpPotCount.textContent = String(hpQty);
-  mpPotCount.textContent = String(mpQty);
-  btnHpPot.classList.toggle('empty-flask', hpQty <= 0);
-  btnMpPot.classList.toggle('empty-flask', mpQty <= 0);
+  // Render active food & spell buff chips cleanly on HUD
+  const serverNow = currentSnapshot?.serverTime ?? Date.now();
+  const activeBuffs = selfPlayer.buffs.filter((b) => b.expiresAt > serverNow);
+  if (activeBuffs.length === 0) {
+    if (!hudBuffs.hidden) {
+      hudBuffs.hidden = true;
+      hudBuffs.innerHTML = '';
+      lastBuffSig = '';
+    }
+  } else {
+    const buffSig = activeBuffs
+      .map((b) => `${b.id}:${b.name}:${Math.ceil((b.expiresAt - serverNow) / 1000)}`)
+      .join('|');
+    if (buffSig !== lastBuffSig) {
+      lastBuffSig = buffSig;
+      hudBuffs.hidden = false;
+      hudBuffs.innerHTML = activeBuffs
+        .map((b) => {
+          const secs = Math.max(1, Math.ceil((b.expiresAt - serverNow) / 1000));
+          const iconHtml = b.icon
+            ? `<img src="${getItemSpriteDataUrl(b.icon)}" alt="" class="hud-buff-icon" draggable="false" />`
+            : '✨';
+          return `<span class="hud-buff-chip">${iconHtml}<span>${b.name}</span><strong>${secs}s</strong></span>`;
+        })
+        .join('');
+    }
+  }
+
+  // Flexible Q & E Quick Consumable Slots (supports any bound Potion or Cooked Food!)
+  const [qTplId, eTplId] = getQuickConsumableSlots(selfPlayer);
+  const qQty = getConsumableQuantity(selfPlayer, qTplId);
+  const eQty = getConsumableQuantity(selfPlayer, eTplId);
+  const quickSig = `${qTplId}:${qQty}|${eTplId}:${eQty}`;
+  if (quickSig !== lastQuickSlotSig) {
+    lastQuickSlotSig = quickSig;
+    syncQuickSlotButton(btnHpPot, hpPotIcon, hpPotCount, 'Q', qTplId, qQty);
+    syncQuickSlotButton(btnMpPot, mpPotIcon, mpPotCount, 'E', eTplId, eQty);
+  }
+
+  // Contextual Nearby Gathering / Cooking Action Pill ([G] Fish / Chop / Cook)
+  let bestNode: ResourceNodeState | null = null;
+  let bestNodeDist = Infinity;
+  for (const node of currentSnapshot?.resourceNodes ?? []) {
+    if (node.kind === 'tree' && (node.depletedUntil > serverNow || node.hp <= 0)) continue;
+    const d = Math.hypot(selfPlayer.x - node.x, selfPlayer.y - node.y);
+    const maxR = node.kind === 'fishing_spot' ? 2.45 : 2.15;
+    if (d <= maxR && d < bestNodeDist) {
+      bestNode = node;
+      bestNodeDist = d;
+    }
+  }
+  nearestSkillNode = bestNode;
+  const hideSkillPill = !bestNode || skillingUi.isFishingActive() || skillingUi.isWoodcuttingActive();
+  btnSkillNearby.hidden = hideSkillPill;
+  if (bestNode && !hideSkillPill) {
+    skillNearbyLabel.textContent =
+      bestNode.kind === 'fishing_spot'
+        ? 'Fish'
+        : bestNode.kind === 'campfire'
+          ? 'Cook'
+          : `Chop ${bestNode.name.split(' (')[0]}`;
+  }
 
   const nearbyLoot =
     currentSnapshot?.loot.filter((l) => chebyshevDistance(selfPlayer!.x, selfPlayer!.y, l.x, l.y) <= 2) ?? [];

@@ -69,8 +69,8 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   { kind: 'fence_h', x: 4.0, y: 4.0 },
   { kind: 'fence_h', x: 3.0, y: 10.2 },
   { kind: 'fence_h', x: 4.0, y: 10.2 },
-  { kind: 'fence_h', x: 18.0, y: 6.2 },
-  { kind: 'fence_h', x: 19.0, y: 6.2 },
+  { kind: 'fence_h', x: 20.0, y: 7.0 },
+  { kind: 'fence_h', x: 21.0, y: 7.0 },
   { kind: 'fence_h', x: 9.0, y: 2.2 },
   { kind: 'fence_h', x: 13.0, y: 2.2 },
 

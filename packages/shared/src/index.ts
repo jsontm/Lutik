@@ -2,6 +2,7 @@ export * from './types.js';
 export * from './classes.js';
 export * from './spells.js';
 export * from './items.js';
+export * from './skilling.js';
 export * from './monsters.js';
 export * from './combat.js';
 export * from './pq.js';

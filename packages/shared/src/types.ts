@@ -4,7 +4,9 @@ export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'mythic';
 
 export type EquipSlot = 'weapon' | 'offhand' | 'armor' | 'helm' | 'boots' | 'ring';
 
-export type ItemKind = 'equipment' | 'consumable' | 'material';
+export type ItemKind = 'equipment' | 'consumable' | 'material' | 'tool';
+
+export type ToolKind = 'fishing_pole' | 'axe';
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
 
@@ -16,6 +18,18 @@ export interface StatBlock {
   maxMp?: number;
   critChance?: number; // 0..100 integer percentage points
   speed?: number; // percentage attack speed bonus
+}
+
+export interface FoodBuffSpec {
+  id: string;
+  name: string;
+  durationMs: number;
+  attackBonus?: number;
+  magicBonus?: number;
+  defenseBonus?: number;
+  critBonus?: number;
+  moveSpeedBonus?: number; // e.g. 0.18 = +18% move speed
+  hpRegenPerTick?: number; // extra HP healed every 2s
 }
 
 export interface ItemTemplate {
@@ -32,6 +46,11 @@ export interface ItemTemplate {
   stackable?: boolean;
   healHp?: number;
   healMp?: number;
+  foodBuff?: FoodBuffSpec;
+  defaultRarity?: Rarity;
+  toolKind?: ToolKind;
+  toolTier?: number; // 1..3
+  reqSkillLevel?: number;
 }
 
 export interface ItemInstance {
@@ -63,6 +82,9 @@ export interface PlayerSkills {
   magic: SkillProgress;
   distance: SkillProgress;
   defense: SkillProgress;
+  fishing: SkillProgress;
+  woodcutting: SkillProgress;
+  cooking: SkillProgress;
 }
 
 export type EquipmentMap = Partial<Record<EquipSlot, ItemInstance>>;
@@ -152,7 +174,13 @@ export interface ActiveBuff {
   critBonus?: number;
   defenseBonus?: number;
   attackBonus?: number;
+  magicBonus?: number;
+  moveSpeedBonus?: number;
+  hpRegenPerTick?: number;
+  icon?: string;
 }
+
+export type ActiveSkillKind = 'fishing' | 'woodcutting' | 'cooking';
 
 export interface PlayerState {
   id: string;
@@ -179,8 +207,9 @@ export interface PlayerState {
   equipment: EquipmentMap;
   inventory: ItemInstance[];
   equippedSpells: string[]; // active bar spell IDs (synced with actionBars[activeActionBar])
-  actionBars?: string[][]; // configurable 3-slot action bars (default 2; slots hold spell ID, 'item:health_potion', 'item:mana_potion', or '')
+  actionBars?: string[][]; // configurable 3-slot action bars (default 2; slots hold spell ID, 'item:<templateId>', or '')
   activeActionBar?: number; // 0-based active index into actionBars
+  quickConsumables?: [string, string]; // [Q slot templateId, E slot templateId], defaults to ['health_potion', 'mana_potion']
   spellCooldowns: Record<string, number>; // spellId -> timestamp ms when ready
   targetId: string | null;
   partyId: string | null;
@@ -192,6 +221,10 @@ export interface PlayerState {
   attackDirY: number;
   blockUntil: number;
   invulnUntil: number;
+  activeSkill?: ActiveSkillKind | null;
+  skillNodeId?: string | null;
+  skillTargetX?: number;
+  skillTargetY?: number;
 }
 
 export interface PublicPlayer {
@@ -216,6 +249,9 @@ export interface PublicPlayer {
   attackDirY: number;
   blockUntil: number;
   invulnUntil: number;
+  activeSkill?: ActiveSkillKind | null;
+  skillTargetX?: number;
+  skillTargetY?: number;
 }
 
 export interface TelegraphZone {
@@ -269,11 +305,51 @@ export interface GroundLoot {
 export interface NpcState {
   id: string;
   name: string;
-  role: 'blacksmith' | 'healer' | 'pq_guide' | 'merchant';
+  role: 'blacksmith' | 'healer' | 'pq_guide' | 'merchant' | 'skilling_vendor';
   x: number;
   y: number;
   sprite: string;
   dialogue: string;
+}
+
+export type ResourceNodeKind = 'fishing_spot' | 'tree' | 'campfire';
+
+export interface ResourceNodeState {
+  id: string;
+  kind: ResourceNodeKind;
+  tierId: string;
+  name: string;
+  x: number;
+  y: number;
+  reqLevel: number;
+  hp: number;
+  maxHp: number;
+  depletedUntil: number;
+  respawnMs: number;
+}
+
+export interface FishingSessionInfo {
+  sessionId: string;
+  nodeId: string;
+  spotName: string;
+  fishTemplateId: string;
+  fishName: string;
+  fishRarity: Rarity;
+  difficulty: number; // 0.25..0.95
+  poleTier: number; // 1..3
+  fishingLevel: number;
+  biteDelayMs: number;
+}
+
+export interface WoodcuttingSessionInfo {
+  nodeId: string;
+  treeName: string;
+  logTemplateId: string;
+  hp: number;
+  maxHp: number;
+  axeTier: number;
+  woodcuttingLevel: number;
+  chopIntervalMs: number;
 }
 
 export interface ObeliskState {
@@ -354,6 +430,7 @@ export interface ZoneMapData {
   portals: PortalState[];
   npcs: NpcState[];
   obelisks?: ObeliskState[];
+  resourceNodes?: ResourceNodeState[];
 }
 
 export interface CombatEffectEvent {
@@ -373,7 +450,10 @@ export interface CombatEffectEvent {
     | 'skillup'
     | 'loot'
     | 'upgrade'
-    | 'warning';
+    | 'warning'
+    | 'chop'
+    | 'splash'
+    | 'cook';
   fromX: number;
   fromY: number;
   toX: number;
@@ -419,6 +499,7 @@ export interface ZoneSnapshot {
   npcs: NpcState[];
   portals: PortalState[];
   obelisks: ObeliskState[];
+  resourceNodes: ResourceNodeState[];
   pq: PqInstanceInfo | null;
 }
 
@@ -483,8 +564,15 @@ export type ClientMessage =
   | { type: 'set_spells'; spellIds: string[] }
   | { type: 'set_action_bars'; actionBars: string[][]; activeActionBar?: number }
   | { type: 'set_active_action_bar'; index: number }
+  | { type: 'set_quick_consumables'; slots: [string, string] }
   | { type: 'interact_npc'; npcId: string }
   | { type: 'interact_obelisk'; obeliskId: string }
+  | { type: 'interact_node'; nodeId: string }
+  | { type: 'fishing_resolve'; sessionId: string; success: boolean; perfect?: boolean }
+  | { type: 'fishing_cancel' }
+  | { type: 'woodcut_sweetspot'; nodeId: string }
+  | { type: 'woodcut_cancel' }
+  | { type: 'cook_recipe'; recipeId: string; count?: number }
   | { type: 'use_portal'; portalId: string }
   | { type: 'party_create'; name?: string }
   | { type: 'party_join'; partyId: string }
@@ -527,6 +615,24 @@ export type ServerMessage =
   | {
       type: 'npc_open';
       npc: NpcState;
+    }
+  | {
+      type: 'fishing_start';
+      session: FishingSessionInfo;
+    }
+  | {
+      type: 'fishing_end';
+      reason: 'caught' | 'escaped' | 'canceled';
+      fishName?: string;
+      xp?: number;
+    }
+  | {
+      type: 'woodcut_state';
+      session: WoodcuttingSessionInfo | null;
+    }
+  | {
+      type: 'cooking_open';
+      campfireName: string;
     }
   | {
       type: 'toast';

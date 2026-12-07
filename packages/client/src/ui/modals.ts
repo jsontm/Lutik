@@ -1,7 +1,12 @@
 import {
   CLASS_DEFS,
   computePlayerStats,
+  COOKING_RECIPES,
+  FISHING_SPOT_TIERS,
+  getBestToolInInventory,
+  getConsumableQuantity,
   getEffectiveItemStats,
+  getQuickConsumableSlots,
   getSpellsForClass,
   getUpgradeTier,
   ITEM_TEMPLATES,
@@ -13,7 +18,9 @@ import {
   PQ_LIST,
   RARITY_ORDER,
   RARITY_TABLE,
+  SKILLING_VENDOR_STOCK,
   SPELLS,
+  WOODCUTTING_TREE_TIERS,
   type ChatMessage,
   type ClientMessage,
   type EquipSlot,
@@ -28,13 +35,24 @@ import { equipmentMapToAppearance, getCharacterSprite } from '../characterSprite
 import { getItemSpriteDataUrl } from '../itemSprites';
 import {
   getAbilityVisual,
+  getAllBindableConsumables,
   getPlayerActionBars,
   getPotionQuantity,
-  POTION_VISUALS,
   SVG_ICONS
 } from './abilityVisuals';
 
-export type ModalId = 'inventory' | 'forge' | 'spells' | 'party' | 'codex' | 'chat' | 'merchant' | 'settings';
+export type ModalId =
+  | 'inventory'
+  | 'forge'
+  | 'spells'
+  | 'skills'
+  | 'cooking'
+  | 'skilling_vendor'
+  | 'party'
+  | 'codex'
+  | 'chat'
+  | 'merchant'
+  | 'settings';
 
 let paperDollPose: 'idle' | 'attack' = 'idle';
 let paperDollFlip = false;
@@ -48,6 +66,7 @@ export interface ModalContext {
   selectedActionSlotIdx: number;
   useSafeCharm: boolean;
   lastUpgradeResult: UpgradeResult | null;
+  cookingCampfireName: string;
   showMinimap: boolean;
   minimapScale: number;
   soundEnabled: boolean;
@@ -177,6 +196,12 @@ export function getModalTitle(modal: ModalId): string {
       return 'Blacksmith Forge (+0 to +10)';
     case 'spells':
       return 'Action Bars & Abilities';
+    case 'skills':
+      return 'Skills & Gathering';
+    case 'cooking':
+      return 'Campfire Cooking';
+    case 'skilling_vendor':
+      return 'Angler & Woodsman Outfitter';
     case 'party':
       return 'Parties & Dungeon PQs';
     case 'codex':
@@ -200,6 +225,15 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
       break;
     case 'spells':
       renderSpells(container, ctx);
+      break;
+    case 'skills':
+      renderSkills(container, ctx);
+      break;
+    case 'cooking':
+      renderCooking(container, ctx);
+      break;
+    case 'skilling_vendor':
+      renderSkillingVendor(container, ctx);
       break;
     case 'party':
       renderPartyAndPq(container, ctx);
@@ -260,13 +294,18 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
   const { player } = ctx;
   const stats = computePlayerStats(player);
   const cls = CLASS_DEFS[player.classId];
+  const [slotQ, slotE] = getQuickConsumableSlots(player);
+  const tplQ = ITEM_TEMPLATES[slotQ];
+  const tplE = ITEM_TEMPLATES[slotE];
+  const qtyQ = getConsumableQuantity(player, slotQ);
+  const qtyE = getConsumableQuantity(player, slotE);
 
   const leftSlots = LEFT_EQUIP_SLOTS.map((slot) => renderEquipSlotCard(player, slot)).join('');
   const rightSlots = RIGHT_EQUIP_SLOTS.map((slot) => renderEquipSlotCard(player, slot)).join('');
 
   const bagCards =
     player.inventory.length === 0
-      ? '<p style="color: var(--ink-muted); font-size: 0.82rem;">Your bag is empty. Hunt monsters in Whispering Meadows or enter a Party Quest!</p>'
+      ? '<p style="color: var(--ink-muted); font-size: 0.82rem;">Your bag is empty. Hunt monsters, fish at Mirrorlake Shores, or chop timber in Whisperwood Grove!</p>'
       : player.inventory
           .map((item) => {
             const r = RARITY_TABLE[item.rarity];
@@ -275,19 +314,32 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
             const qtySuffix = item.quantity > 1 ? ` ×${item.quantity}` : '';
             const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
             const classNote = item.classRestriction ? ` (${CLASS_DEFS[item.classRestriction].name})` : '';
+            const tagLabel = item.kind === 'tool' ? 'Tool' : `${r.label}${classNote}`;
+            const isBoundQ = item.kind === 'consumable' && slotQ === item.templateId;
+            const isBoundE = item.kind === 'consumable' && slotE === item.templateId;
             return `
               <div class="item-card item-card-with-sprite" style="border-color: ${r.color}44">
                 ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity })}
                 <div class="item-card-content">
                   <div class="item-card-top">
                     <span class="item-name" style="color: ${r.color}">${esc(item.name)}${upgSuffix}${qtySuffix}</span>
-                    <span class="item-rarity-pill" style="color: ${r.color}">${r.label}${classNote}</span>
+                    <span class="item-rarity-pill" style="color: ${r.color}">${tagLabel}</span>
                   </div>
                   <div class="item-stats-line">${statLine}</div>
                   <div class="item-actions">
                     ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary" data-equip="${item.id}">Equip</button>` : ''}
                     ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary" data-goto-forge="${item.id}">Forge</button>` : ''}
                     ${item.kind === 'consumable' ? `<button type="button" class="btn-secondary" data-use="${item.id}">Use</button>` : ''}
+                    ${
+                      item.kind === 'consumable'
+                        ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-bind-quick="0:${item.templateId}">${isBoundQ ? 'Slot Q ✓' : 'Bind Q'}</button>`
+                        : ''
+                    }
+                    ${
+                      item.kind === 'consumable'
+                        ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
+                        : ''
+                    }
                     <button type="button" class="btn-danger" data-sell="${item.id}">Sell (${item.sellValue + item.upgradeLevel * 15}g)</button>
                   </div>
                 </div>
@@ -317,6 +369,30 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
         <div class="stat-box"><span>DEFENSE</span><strong>${stats.defense}</strong></div>
         <div class="stat-box"><span>CRIT</span><strong>${stats.critChance}%</strong></div>
         <div class="stat-box"><span>SKILL</span><strong>Lv.${stats.primarySkillLevel}</strong></div>
+      </div>
+    </div>
+    <div class="quick-slots-card">
+      <div class="quick-slots-head">
+        <span class="section-heading" style="margin:0;">Quick Consumable Slots (HUD Q / E)</span>
+        <span class="quick-slots-hint">Bind any potion or cooked food below</span>
+      </div>
+      <div class="quick-slots-grid">
+        <div class="quick-slot-chip">
+          <span class="quick-slot-key">Q</span>
+          <img src="${getItemSpriteDataUrl(slotQ)}" alt="" class="item-sprite-img quick-slot-img" draggable="false" />
+          <div class="quick-slot-meta">
+            <strong>${esc(tplQ?.name ?? slotQ)}</strong>
+            <span>Owned: ×${qtyQ}</span>
+          </div>
+        </div>
+        <div class="quick-slot-chip">
+          <span class="quick-slot-key">E</span>
+          <img src="${getItemSpriteDataUrl(slotE)}" alt="" class="item-sprite-img quick-slot-img" draggable="false" />
+          <div class="quick-slot-meta">
+            <strong>${esc(tplE?.name ?? slotE)}</strong>
+            <span>Owned: ×${qtyE}</span>
+          </div>
+        </div>
       </div>
     </div>
     <div>
@@ -351,6 +427,17 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
   });
   container.querySelectorAll<HTMLButtonElement>('[data-use]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'use_item', itemId: btn.dataset.use! }));
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-bind-quick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [slotIdxStr, tplId] = btn.dataset.bindQuick!.split(':');
+      const idx = Number(slotIdxStr);
+      const next: [string, string] = [...getQuickConsumableSlots(player)] as [string, string];
+      if (idx === 0 || idx === 1) {
+        next[idx] = tplId;
+        ctx.send({ type: 'set_quick_consumables', slots: next });
+      }
+    });
   });
   container.querySelectorAll<HTMLButtonElement>('[data-sell]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'sell_item', itemId: btn.dataset.sell! }));
@@ -581,9 +668,10 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
     })
     .join('');
 
-  const potionCardsHtml = Object.values(POTION_VISUALS)
+  const potionCardsHtml = getAllBindableConsumables()
     .map((pot) => {
       const qty = pot.itemId ? getPotionQuantity(player, pot.itemId) : 0;
+      const tpl = pot.itemId ? ITEM_TEMPLATES[pot.itemId] : undefined;
       const isBoundHere = currentEntry === pot.id;
       return `
         <button
@@ -597,7 +685,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
               <strong style="color:${pot.rim}">${esc(pot.name)}</strong>
               <span class="item-rarity-pill">×${qty}</span>
             </span>
-            <span class="ab-palette-desc">${pot.itemId === 'health_potion' ? 'Optional slot bind (also on right side flasks)' : 'Optional slot bind (also on right side flasks)'}</span>
+            <span class="ab-palette-desc">${esc(tpl?.description ?? 'Consumable item')}</span>
           </span>
         </button>
       `;
@@ -1006,5 +1094,240 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelector<HTMLButtonElement>('#modal-btn-zoom')?.addEventListener('click', () => {
     ctx.onCycleZoom();
+  });
+}
+
+function renderSkills(container: HTMLElement, ctx: ModalContext): void {
+  const { player } = ctx;
+  const bestPole = getBestToolInInventory(player.inventory, 'fishing_pole', player.skills.fishing.level);
+  const bestAxe = getBestToolInInventory(player.inventory, 'axe', player.skills.woodcutting.level);
+
+  const lifeCards: Array<{
+    name: string;
+    icon: string;
+    color: string;
+    skill: { level: number; xp: number; xpToNext: number };
+    subtitle: string;
+    unlockNote: string;
+  }> = [
+    {
+      name: 'Fishing',
+      icon: bestPole?.item.templateId ?? 'wooden_fishing_pole',
+      color: '#63d2ff',
+      skill: player.skills.fishing,
+      subtitle: bestPole ? `Tool: ${bestPole.item.name} (T${bestPole.tier})` : 'No Fishing Pole in Bag',
+      unlockNote: Object.values(FISHING_SPOT_TIERS)
+        .map((s) => `${s.name} (Lv.${s.reqLevel})`)
+        .join(' • ')
+    },
+    {
+      name: 'Woodcutting',
+      icon: bestAxe?.item.templateId ?? 'iron_hatchet',
+      color: '#9ae66e',
+      skill: player.skills.woodcutting,
+      subtitle: bestAxe ? `Tool: ${bestAxe.item.name} (T${bestAxe.tier})` : 'No Axe in Bag',
+      unlockNote: Object.values(WOODCUTTING_TREE_TIERS)
+        .map((t) => `${t.name} (Lv.${t.reqLevel})`)
+        .join(' • ')
+    },
+    {
+      name: 'Cooking',
+      icon: 'starlight_salmon_stew',
+      color: '#ffb84d',
+      skill: player.skills.cooking,
+      subtitle: 'Cook raw fish + timber logs at any Campfire Hearth',
+      unlockNote: `${COOKING_RECIPES.filter((r) => player.skills.cooking.level >= r.reqLevel).length} / ${COOKING_RECIPES.length} recipes unlocked`
+    }
+  ];
+
+  const combatCards = [
+    { name: 'Melee', icon: 'iron_runeblade', color: '#f5b041', skill: player.skills.melee },
+    { name: 'Magic', icon: 'apprentice_staff', color: '#63b3ed', skill: player.skills.magic },
+    { name: 'Distance', icon: 'ashwood_bow', color: '#6ee787', skill: player.skills.distance },
+    { name: 'Defense', icon: 'oak_buckler', color: '#cbd5e1', skill: player.skills.defense }
+  ];
+
+  const renderSkillRow = (
+    name: string,
+    iconTpl: string,
+    color: string,
+    sk: { level: number; xp: number; xpToNext: number },
+    sub?: string,
+    unlock?: string
+  ) => {
+    const pct = Math.min(100, Math.round((sk.xp / Math.max(1, sk.xpToNext)) * 100));
+    return `
+      <div class="skill-card">
+        <div class="item-icon-tile item-icon-tile-sm" style="border-color:${color}66;">
+          <img src="${getItemSpriteDataUrl(iconTpl)}" alt="" class="item-sprite-img" draggable="false" />
+        </div>
+        <div class="skill-card-body">
+          <div class="skill-card-head">
+            <strong style="color:${color}">${esc(name)}</strong>
+            <span class="skill-lvl-pill">Lv.${sk.level} • ${sk.xp}/${sk.xpToNext} XP (${pct}%)</span>
+          </div>
+          <div class="skill-xp-track">
+            <div class="skill-xp-fill" style="width:${pct}%; background:${color};"></div>
+          </div>
+          ${sub ? `<div class="item-stats-line">${esc(sub)}</div>` : ''}
+          ${unlock ? `<div class="skill-unlock-note">${esc(unlock)}</div>` : ''}
+        </div>
+      </div>`;
+  };
+
+  container.innerHTML = `
+    <div class="skills-guide-banner">
+      <strong>Peaceful Gathering Zones:</strong> Walk <strong>West</strong> from Valenhold to <strong>Mirrorlake Shores</strong> (Fishing &amp; Campfire) or <strong>North-East</strong> to <strong>Whisperwood Grove</strong> (Woodcutting &amp; Timber Camp).
+    </div>
+    <div>
+      <h3 class="section-heading">Life Skills (Gathering &amp; Cooking)</h3>
+      <div class="skills-list">
+        ${lifeCards.map((c) => renderSkillRow(c.name, c.icon, c.color, c.skill, c.subtitle, c.unlockNote)).join('')}
+      </div>
+    </div>
+    <div>
+      <h3 class="section-heading">Combat Proficiencies</h3>
+      <div class="skills-grid-2">
+        ${combatCards.map((c) => renderSkillRow(c.name, c.icon, c.color, c.skill)).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderCooking(container: HTMLElement, ctx: ModalContext): void {
+  const { player } = ctx;
+  const cookSk = player.skills.cooking;
+  const cookPct = Math.min(100, Math.round((cookSk.xp / Math.max(1, cookSk.xpToNext)) * 100));
+  const [slotQ, slotE] = getQuickConsumableSlots(player);
+
+  const recipeHtml = COOKING_RECIPES.map((rec) => {
+    const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
+    const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
+    const r = RARITY_TABLE[rarity];
+    const unlocked = cookSk.level >= rec.reqLevel;
+
+    let maxCraft = 999;
+    const ingChips = rec.ingredients
+      .map((ing) => {
+        const owned = getConsumableQuantity(player, ing.templateId);
+        maxCraft = Math.min(maxCraft, Math.floor(owned / ing.quantity));
+        const ok = owned >= ing.quantity;
+        const ingName = ITEM_TEMPLATES[ing.templateId]?.name ?? ing.templateId;
+        return `
+          <span class="cook-ing-chip${ok ? ' ok' : ' missing'}">
+            <img src="${getItemSpriteDataUrl(ing.templateId)}" alt="" class="cook-ing-icon" draggable="false" />
+            ${esc(ingName)} (${owned}/${ing.quantity})
+          </span>`;
+      })
+      .join('');
+
+    const ownedOut = getConsumableQuantity(player, rec.outputTemplateId);
+    const canCook = unlocked && maxCraft >= 1;
+    const isBoundQ = slotQ === rec.outputTemplateId;
+    const isBoundE = slotE === rec.outputTemplateId;
+
+    return `
+      <div class="item-card item-card-with-sprite${unlocked ? '' : ' cook-locked'}" style="border-color:${r.color}55">
+        ${renderItemIconTile(rec.outputTemplateId, rarity, { quantity: ownedOut > 0 ? ownedOut : undefined })}
+        <div class="item-card-content">
+          <div class="item-card-top">
+            <span class="item-name" style="color:${r.color}">${esc(outTpl?.name ?? rec.outputTemplateId)}</span>
+            <span class="item-rarity-pill" style="color:${unlocked ? '#ffb84d' : 'var(--ink-muted)'}">
+              ${unlocked ? `Cook Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Cook Lv.${rec.reqLevel}`}
+            </span>
+          </div>
+          <div class="item-stats-line">${esc(rec.summary)}</div>
+          <div class="cook-ing-row">${ingChips}</div>
+          <div class="item-actions">
+            <button type="button" class="btn-primary btn-xs" data-cook="${rec.id}:1" ${canCook ? '' : 'disabled'}>Cook 1</button>
+            ${
+              maxCraft > 1
+                ? `<button type="button" class="btn-secondary btn-xs" data-cook="${rec.id}:${Math.min(20, maxCraft)}" ${canCook ? '' : 'disabled'}>Cook All (${Math.min(20, maxCraft)})</button>`
+                : ''
+            }
+            ${
+              ownedOut > 0
+                ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-cook-bind="0:${rec.outputTemplateId}">${isBoundQ ? 'Slot Q ✓' : 'Bind Q'}</button>
+                   <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-cook-bind="1:${rec.outputTemplateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="cook-header-card">
+      <div>
+        <strong style="color:#ffbe6b;">🔥 ${esc(ctx.cookingCampfireName || 'Campfire Hearth')}</strong>
+        <div class="item-stats-line">Combine caught fish &amp; chopped timber into meals that heal more than potions or grant combat buffs!</div>
+      </div>
+      <div class="cook-lvl-box">
+        <strong>Cooking Lv.${cookSk.level}</strong>
+        <div class="skill-xp-track" style="width:120px;">
+          <div class="skill-xp-fill" style="width:${cookPct}%; background:#ffb84d;"></div>
+        </div>
+        <span>${cookSk.xp}/${cookSk.xpToNext} XP</span>
+      </div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px;">${recipeHtml}</div>
+  `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-cook]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [recipeId, countStr] = btn.dataset.cook!.split(':');
+      ctx.send({ type: 'cook_recipe', recipeId, count: Number(countStr) || 1 });
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-cook-bind]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [slotStr, tplId] = btn.dataset.cookBind!.split(':');
+      const idx = Number(slotStr);
+      const next: [string, string] = [...getQuickConsumableSlots(player)] as [string, string];
+      if (idx === 0 || idx === 1) {
+        next[idx] = tplId;
+        ctx.send({ type: 'set_quick_consumables', slots: next });
+      }
+    });
+  });
+}
+
+function renderSkillingVendor(container: HTMLElement, ctx: ModalContext): void {
+  const { player } = ctx;
+  const rows = SKILLING_VENDOR_STOCK.map((offer) => {
+    const tpl = ITEM_TEMPLATES[offer.templateId];
+    if (!tpl) return '';
+    const rarity: Rarity = tpl.defaultRarity ?? 'common';
+    const r = RARITY_TABLE[rarity];
+    const owned = player.inventory.some((i) => i.templateId === offer.templateId);
+    return `
+      <div class="item-card item-card-with-sprite" style="border-color:${r.color}44">
+        ${renderItemIconTile(offer.templateId, rarity, { compact: true })}
+        <div class="item-card-content">
+          <div class="item-card-top">
+            <span class="item-name" style="color:${r.color}">${esc(tpl.name)}</span>
+            <span class="gold-pill">${offer.price}g</span>
+          </div>
+          <div class="item-stats-line">${esc(tpl.description)}</div>
+          <div class="item-actions">
+            <button type="button" class="btn-secondary" data-buy="${offer.templateId}" ${player.gold < offer.price ? 'disabled' : ''}>
+              ${owned ? `Owned • Buy Another (${offer.price}g)` : `Buy (${offer.price}g)`}
+            </button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:0.8rem; color:var(--ink-muted);">
+      <span>Your Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></span>
+      <span>Fishing Lv.${player.skills.fishing.level} • Woodcutting Lv.${player.skills.woodcutting.level}</span>
+    </div>
+    <div class="equip-grid">${rows}</div>
+  `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((btn) => {
+    btn.addEventListener('click', () => ctx.send({ type: 'buy_item', templateId: btn.dataset.buy! }));
   });
 }

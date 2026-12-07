@@ -1,7 +1,8 @@
 import { CLASS_DEFS } from './classes.js';
 import { computePlayerStats, createInitialSkill, xpForNextLevel } from './combat.js';
-import { createItemInstance } from './items.js';
+import { createItemInstance, ITEM_TEMPLATES } from './items.js';
 import { OVERWORLD_BLUEPRINTS } from './maps.js';
+import { getQuickConsumableSlots } from './skilling.js';
 import { getSpellsForClass, SPELLS } from './spells.js';
 import type { ClassId, EquipmentMap, PlayerState } from './types.js';
 
@@ -12,6 +13,12 @@ export const DEFAULT_ACTION_BAR_COUNT = 2;
 
 export const BINDABLE_ACTION_ITEMS = new Set(['item:health_potion', 'item:mana_potion']);
 
+export function isBindableActionItem(entry: string): boolean {
+  if (!entry.startsWith('item:')) return false;
+  const tplId = entry.slice('item:'.length);
+  return ITEM_TEMPLATES[tplId]?.kind === 'consumable';
+}
+
 export function isValidActionBarSlot(
   entry: unknown,
   classId: ClassId,
@@ -19,7 +26,7 @@ export function isValidActionBarSlot(
 ): entry is string {
   if (typeof entry !== 'string') return false;
   if (entry === '') return true;
-  if (BINDABLE_ACTION_ITEMS.has(entry)) return true;
+  if (BINDABLE_ACTION_ITEMS.has(entry) || isBindableActionItem(entry)) return true;
   const spell = SPELLS[entry];
   return Boolean(spell && spell.classId === classId && level >= spell.unlockLevel);
 }
@@ -124,6 +131,18 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   parsed.attackDirY = parsed.aimY;
   parsed.blockUntil = 0;
   parsed.invulnUntil = 0;
+  parsed.activeSkill = null;
+  parsed.skillNodeId = null;
+  parsed.skillTargetX = undefined;
+  parsed.skillTargetY = undefined;
+
+  // Backfill gathering & crafting life skills for existing saved heroes
+  if (!parsed.skills.fishing) parsed.skills.fishing = createInitialSkill();
+  if (!parsed.skills.woodcutting) parsed.skills.woodcutting = createInitialSkill();
+  if (!parsed.skills.cooking) parsed.skills.cooking = createInitialSkill();
+
+  // Normalize flexible Q / E quick consumable bindings
+  parsed.quickConsumables = getQuickConsumableSlots(parsed);
 
   // Ensure existing starter characters receive their class's new Level-1 defensive/mobility ability
   const signatureSpell =
@@ -163,6 +182,8 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
   const inventory = [
     createItemInstance('health_potion', { id: generateId(), quantity: 4 }),
     createItemInstance('mana_potion', { id: generateId(), quantity: 4 }),
+    createItemInstance('wooden_fishing_pole', { id: generateId(), quantity: 1 }),
+    createItemInstance('iron_hatchet', { id: generateId(), quantity: 1 }),
     createItemInstance('starlight_stone', { id: generateId(), quantity: 3 }),
     createItemInstance('safe_charm', { id: generateId(), quantity: 1 })
   ];
@@ -192,13 +213,17 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
       melee: createInitialSkill(),
       magic: createInitialSkill(),
       distance: createInitialSkill(),
-      defense: createInitialSkill()
+      defense: createInitialSkill(),
+      fishing: createInitialSkill(),
+      woodcutting: createInitialSkill(),
+      cooking: createInitialSkill()
     },
     equipment,
     inventory,
     equippedSpells: [...cls.starterSpells],
     actionBars: defaultBars,
     activeActionBar: 0,
+    quickConsumables: ['health_potion', 'mana_potion'],
     spellCooldowns: {},
     targetId: null,
     partyId: null,
@@ -209,7 +234,9 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     attackDirX: 1,
     attackDirY: 0,
     blockUntil: 0,
-    invulnUntil: 0
+    invulnUntil: 0,
+    activeSkill: null,
+    skillNodeId: null
   };
 
   const derived = computePlayerStats(player);
