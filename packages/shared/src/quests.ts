@@ -60,6 +60,20 @@ export type QuestStageObjective =
       targetName: string;
     }
   | {
+      kind: 'mine_ore';
+      oreTemplateId?: string;
+      zoneId?: string;
+      count: number;
+      targetName: string;
+    }
+  | {
+      kind: 'smith_recipe';
+      recipeId?: string;
+      outputTemplateId?: string;
+      count: number;
+      targetName: string;
+    }
+  | {
       kind: 'visit_zone';
       zoneId: string;
       zoneName: string;
@@ -135,6 +149,13 @@ export const QUEST_UNLOCK_METADATA: Record<string, QuestUnlockMeta> = {
     questId: 'quest_woodsmans_edge',
     questName: "The Woodsman's Edge",
     startHint: 'Speak to Forester Rowan in Whisperwood Grove (north-east of Valenhold).'
+  },
+  mining_picks: {
+    id: 'mining_picks',
+    label: 'Mining Pickaxes (Bronze, Iron, Mithril & Starlight Picks)',
+    questId: 'quest_pick_and_spark',
+    questName: 'Pick & Spark',
+    startHint: 'Speak to Master Miner Torin in Ironpeak Quarry (north-west of Valenhold).'
   },
   zone_starlight_cove: {
     id: 'zone_starlight_cove',
@@ -403,6 +424,86 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     completionSummary:
       'Your hearth offering rekindled the Moonlit Crossing! The sealed portal on Mirrorlake Shores’ southern pier now opens to Starlight Cove—home to deep-water pools, Elderwood groves, and the Starlight Hearth.'
+  },
+
+  quest_pick_and_spark: {
+    id: 'quest_pick_and_spark',
+    order: 4,
+    name: 'Pick & Spark',
+    difficulty: 'novice',
+    category: 'skilling',
+    questPoints: 1,
+    shortSummary: 'Help Master Miner Torin forge a balanced Quarry Pickaxe and unlock Mining & Smithing in Ironpeak Quarry.',
+    startNpcId: 'npc_miner',
+    startNpcName: 'Master Miner Torin',
+    startZoneId: 'ironpeak',
+    startLocationHint: 'Ironpeak Quarry (Central Furnace)',
+    startHint: 'I can start this quest by speaking to Master Miner Torin in Ironpeak Quarry (north-west of Valenhold).',
+    requirements: {},
+    acceptDialogue: {
+      greeting:
+        'Interested in cracking open Ironpeak’s copper and starlight veins, adventurer? My apprentice pickaxes snapped on a mithril seam—help me forge a fresh head and leather grip, and the first Bronze Pickaxe is yours!',
+      acceptLabel: 'Start Quest: Pick & Spark',
+      acceptedReply:
+        'Grand! First head south to Valenhold Haven and ask Orin the Forgemaster for a quenched bronze pick head.'
+    },
+    stages: [
+      {
+        id: 'orin_pickhead',
+        journalEntry:
+          'Master Miner Torin asked me to fetch a quenched bronze pick head from Orin the Forgemaster in Valenhold Haven.',
+        objectiveLabel: 'Ask Orin the Forgemaster for a Quenched Pick Head (Valenhold)',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_blacksmith',
+          buttonLabel: '[Pick & Spark] Request Torin’s Quenched Pick Head',
+          npcReply:
+            'Torin broke another pick on the deep mithril veins? Take this freshly quenched bronze head—you’ll want tough hide straps from Whispering Meadows to wrap the shaft.'
+        }
+      },
+      {
+        id: 'wolves',
+        journalEntry:
+          'Orin forged the bronze pick head! Next, I should defeat 2 Timber Wolves in Whispering Meadows (east of Valenhold) to gather tough hide grip wraps.',
+        objectiveLabel: 'Defeat 2 Timber Wolves in Whispering Meadows',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'timber_wolf',
+          zoneId: 'meadows',
+          count: 2,
+          targetName: 'Timber Wolves'
+        }
+      },
+      {
+        id: 'torin_return',
+        journalEntry:
+          'I have the quenched pick head and tough hide straps! I should return to Master Miner Torin in Ironpeak Quarry to assemble my Bronze Pickaxe.',
+        objectiveLabel: 'Return to Master Miner Torin in Ironpeak Quarry',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_miner',
+          buttonLabel: '[Pick & Spark] Assemble Bronze Pickaxe with Torin',
+          npcReply:
+            'Sturdy as mountain granite! Here is your Bronze Pickaxe—and my quarry outfitter stock of Iron, Mithril, and Starlight picks is now unlocked for you!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 80,
+      xp: 60,
+      skillXp: { mining: 55, smithing: 40 },
+      items: [{ templateId: 'bronze_pickaxe', quantity: 1 }],
+      unlocks: ['mining_picks'],
+      summaryLines: [
+        '1 Quest Point',
+        'Bronze Pickaxe (your first mining tool)',
+        'Unlocks purchasing Tier 1–4 Pickaxes',
+        '55 Mining XP, 40 Smithing XP & 80 Gold'
+      ]
+    },
+    completionSummary:
+      'You assembled your first Bronze Pickaxe with Master Miner Torin—unlocking Mining across Ironpeak Quarry and Smithing at the Ironpeak Furnace & Anvil!'
   }
 };
 
@@ -417,7 +518,9 @@ const SKILL_DISPLAY_NAMES: Record<SkillKey, string> = {
   defense: 'Defense',
   fishing: 'Fishing',
   woodcutting: 'Woodcutting',
-  cooking: 'Cooking'
+  cooking: 'Cooking',
+  mining: 'Mining',
+  smithing: 'Smithing'
 };
 
 export function getQuestUnlockLabel(unlockId: QuestUnlockId): string {
@@ -485,6 +588,7 @@ export function getRequiredQuestUnlockForTemplate(templateId: string): QuestUnlo
   if (!tpl) return null;
   if (tpl.toolKind === 'fishing_pole') return 'fishing_poles';
   if (tpl.toolKind === 'axe') return 'woodcutting_axes';
+  if (tpl.toolKind === 'pickaxe') return 'mining_picks';
   return null;
 }
 
@@ -542,7 +646,14 @@ export function getStageProgressCounts(
   if (!stage) return null;
   const obj = stage.objective;
   const rec = getQuestProgress(player, quest.id);
-  if (obj.kind === 'kill_monster' || obj.kind === 'gather_fish' || obj.kind === 'chop_tree' || obj.kind === 'cook_recipe') {
+  if (
+    obj.kind === 'kill_monster' ||
+    obj.kind === 'gather_fish' ||
+    obj.kind === 'chop_tree' ||
+    obj.kind === 'cook_recipe' ||
+    obj.kind === 'mine_ore' ||
+    obj.kind === 'smith_recipe'
+  ) {
     const cur = rec.counters?.[stage.id] ?? 0;
     return { current: Math.min(obj.count, cur), target: obj.count };
   }
@@ -605,8 +716,10 @@ function getNpcServiceButtonLabel(npc: NpcState): string {
       return 'Browse General Store';
     case 'skilling_vendor':
       return 'Browse Outfitter Tools';
+    case 'miner':
+      return 'Browse Quarry Pickaxes & Outfitter';
     case 'pq_guide':
-      return 'Open Party Quest Board';
+      return 'Open Party Quests & Token Shop';
     case 'healer':
       return 'Restore Full HP & MP';
     case 'banker':
@@ -748,6 +861,8 @@ export type QuestWorldEvent =
   | { kind: 'fish_caught'; fishTemplateId: string; zoneId: string }
   | { kind: 'tree_chopped'; logTemplateId: string; zoneId: string }
   | { kind: 'recipe_cooked'; recipeId: string; outputTemplateId: string }
+  | { kind: 'ore_mined'; oreTemplateId: string; zoneId: string }
+  | { kind: 'item_smithed'; recipeId: string; outputTemplateId: string }
   | { kind: 'zone_entered'; zoneId: string };
 
 /**
@@ -804,6 +919,22 @@ export function applyQuestEvent(
         targetLabel = obj.targetName;
       }
     } else if (event.kind === 'recipe_cooked' && obj.kind === 'cook_recipe') {
+      const recOk = !obj.recipeId || obj.recipeId === event.recipeId;
+      const outOk = !obj.outputTemplateId || obj.outputTemplateId === event.outputTemplateId;
+      if (recOk && outOk) {
+        matched = true;
+        targetCount = obj.count;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'ore_mined' && obj.kind === 'mine_ore') {
+      const oreOk = !obj.oreTemplateId || obj.oreTemplateId === event.oreTemplateId;
+      const zoneOk = !obj.zoneId || obj.zoneId === event.zoneId;
+      if (oreOk && zoneOk) {
+        matched = true;
+        targetCount = obj.count;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'item_smithed' && obj.kind === 'smith_recipe') {
       const recOk = !obj.recipeId || obj.recipeId === event.recipeId;
       const outOk = !obj.outputTemplateId || obj.outputTemplateId === event.outputTemplateId;
       if (recOk && outOk) {

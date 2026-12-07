@@ -59,7 +59,7 @@ export interface RiftInstanceInfo {
 
 export type ItemKind = 'equipment' | 'consumable' | 'material' | 'tool';
 
-export type ToolKind = 'fishing_pole' | 'axe';
+export type ToolKind = 'fishing_pole' | 'axe' | 'pickaxe';
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
 
@@ -163,6 +163,8 @@ export interface PlayerSkills {
   fishing: SkillProgress;
   woodcutting: SkillProgress;
   cooking: SkillProgress;
+  mining: SkillProgress;
+  smithing: SkillProgress;
 }
 
 export type EquipmentMap = Partial<Record<EquipSlot, ItemInstance>>;
@@ -262,7 +264,7 @@ export interface ActiveBuff {
   icon?: string;
 }
 
-export type ActiveSkillKind = 'fishing' | 'woodcutting' | 'cooking';
+export type ActiveSkillKind = 'fishing' | 'woodcutting' | 'cooking' | 'mining' | 'smithing';
 
 export type QuestStatus = 'not_started' | 'in_progress' | 'completed';
 
@@ -270,7 +272,23 @@ export type QuestDifficulty = 'novice' | 'intermediate' | 'experienced' | 'maste
 
 export type QuestCategory = 'skilling' | 'exploration' | 'combat' | 'story';
 
-export type QuestUnlockId = 'fishing_poles' | 'woodcutting_axes' | 'zone_starlight_cove' | (string & {});
+export type QuestUnlockId =
+  | 'fishing_poles'
+  | 'woodcutting_axes'
+  | 'mining_picks'
+  | 'zone_starlight_cove'
+  | (string & {});
+
+export interface DiaryStats {
+  fishCaught?: number;
+  logsChopped?: number;
+  oresMined?: number;
+  barsSmithed?: number;
+  foodsCooked?: number;
+  itemsEnhanced?: number;
+  pqClears?: number;
+  riftClears?: number;
+}
 
 export interface QuestProgressRecord {
   status: QuestStatus;
@@ -301,6 +319,9 @@ export interface PlayerState {
   skillRanks?: Record<string, number>;
   subClass?: SubClassId | null;
   highestRiftTier?: number; // deepest procedural Diablo Rift cleared (0..5)
+  collectionLog?: Record<string, number>; // OSRS Collection Log: templateId -> total obtained
+  claimedDiaries?: string[]; // Claimed Zone Achievement Diary IDs
+  diaryStats?: DiaryStats; // Lifetime activity counters for Zone Achievement Diaries
   hp: number;
   maxHp: number;
   mp: number;
@@ -417,14 +438,14 @@ export interface GroundLoot {
 export interface NpcState {
   id: string;
   name: string;
-  role: 'blacksmith' | 'healer' | 'pq_guide' | 'merchant' | 'skilling_vendor' | 'banker';
+  role: 'blacksmith' | 'healer' | 'pq_guide' | 'merchant' | 'skilling_vendor' | 'banker' | 'miner';
   x: number;
   y: number;
   sprite: string;
   dialogue: string;
 }
 
-export type ResourceNodeKind = 'fishing_spot' | 'tree' | 'campfire';
+export type ResourceNodeKind = 'fishing_spot' | 'tree' | 'campfire' | 'ore_vein' | 'anvil';
 
 export interface ResourceNodeState {
   id: string;
@@ -455,6 +476,7 @@ export interface FishingSessionInfo {
 
 export interface WoodcuttingSessionInfo {
   nodeId: string;
+  mode?: 'woodcutting' | 'mining';
   treeName: string;
   logTemplateId: string;
   hp: number;
@@ -469,6 +491,15 @@ export interface ObeliskState {
   x: number;
   y: number;
   activated: boolean;
+  label: string;
+  runeIndex?: number; // 0=Sun, 1=Moon, 2=Star for 3-Plate Rune Combination Puzzles
+}
+
+export interface PqBonusChestState {
+  id: string;
+  x: number;
+  y: number;
+  opened: boolean;
   label: string;
 }
 
@@ -515,6 +546,9 @@ export interface PqInstanceInfo {
   timeLeftMs: number;
   completed: boolean;
   failed: boolean;
+  bonusRoomActive?: boolean;
+  bonusTimeLeftMs?: number;
+  runeHint?: string;
 }
 
 export type TileType =
@@ -628,6 +662,7 @@ export interface ZoneSnapshot {
   portals: PortalState[];
   obelisks: ObeliskState[];
   shrines?: ShrineState[];
+  pqBonusChests?: PqBonusChestState[];
   resourceNodes: ResourceNodeState[];
   pq: PqInstanceInfo | null;
   rift?: RiftInstanceInfo | null;
@@ -749,12 +784,16 @@ export type ClientMessage =
   | { type: 'woodcut_sweetspot'; nodeId: string }
   | { type: 'woodcut_cancel' }
   | { type: 'cook_recipe'; recipeId: string; count?: number }
+  | { type: 'smith_recipe'; recipeId: string; count?: number }
+  | { type: 'claim_diary'; diaryId: string }
   | { type: 'use_portal'; portalId: string }
   | { type: 'party_create'; name?: string }
   | { type: 'party_join'; partyId: string }
   | { type: 'party_leave' }
   | { type: 'pq_enter'; pqId: string }
   | { type: 'pq_leave' }
+  | { type: 'pq_open_chest'; chestId: string }
+  | { type: 'pq_buy_reward'; templateId: string }
   | { type: 'rift_enter'; tier: number }
   | { type: 'rift_leave' }
   | { type: 'chat'; channel: 'global' | 'party'; text: string }
@@ -823,6 +862,10 @@ export type ServerMessage =
   | {
       type: 'cooking_open';
       campfireName: string;
+    }
+  | {
+      type: 'smithing_open';
+      anvilName: string;
     }
   | {
       type: 'toast';

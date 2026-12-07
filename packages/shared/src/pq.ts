@@ -3,7 +3,7 @@ import type { Rarity } from './types.js';
 export interface PqStageDef {
   title: string;
   objectiveText: string;
-  kind: 'kill_count' | 'activate_obelisks' | 'defeat_boss';
+  kind: 'kill_count' | 'coupon_collect' | 'activate_obelisks' | 'rune_puzzle' | 'defeat_boss';
   goal: number;
   spawns: Array<{ templateId: string; x: number; y: number }>;
 }
@@ -19,6 +19,7 @@ export interface PqDefinition {
   rewardXp: number;
   rewardGold: number;
   rewardStones: number;
+  rewardTokens: number;
   guaranteedMinRarity: Rarity;
   stages: PqStageDef[];
 }
@@ -32,10 +33,11 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
     durationMs: 10 * 60 * 1000,
     mapTemplateId: 'pq_crypt',
     description:
-      'MapleStory-inspired 3-stage party dungeon: shatter the Seal Guardians, activate all 3 Mystic Obelisks, and topple Lutik\'s Crypt Warden.',
+      'Classic 3-stage party dungeon: shatter the Seal Guardians, attune all 3 Mystic Obelisks, topple the Crypt Warden, then raid the 45s Bonus Chest Room!',
     rewardXp: 320,
     rewardGold: 180,
     rewardStones: 3,
+    rewardTokens: 3,
     guaranteedMinRarity: 'rare',
     stages: [
       {
@@ -63,13 +65,65 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
       },
       {
         title: 'Stage 3: Warden of Lutik',
-        objectiveText: 'Defeat Lutik\'s Crypt Warden! Watch out for red AoE slams!',
+        objectiveText: 'Defeat Lutik’s Crypt Warden to unlock the 45s Bonus Treasure Room!',
         kind: 'defeat_boss',
         goal: 1,
         spawns: [
           { templateId: 'crypt_warden_boss', x: 11, y: 5 },
           { templateId: 'briar_spider', x: 8, y: 6 },
           { templateId: 'briar_spider', x: 14, y: 6 }
+        ]
+      }
+    ]
+  },
+  kerning_vault: {
+    id: 'kerning_vault',
+    name: 'Kerning Rune Vault PQ',
+    minLevel: 2,
+    recommendedParty: '1–4 Players',
+    durationMs: 11 * 60 * 1000,
+    mapTemplateId: 'pq_crypt',
+    description:
+      'MapleStory Kerning-inspired cooperative trial: collect 5 Vault Coupons, crack the 3-Plate Rune Combination Puzzle, defeat the Boss, and loot the 45s Bonus Room!',
+    rewardXp: 460,
+    rewardGold: 260,
+    rewardStones: 4,
+    rewardTokens: 4,
+    guaranteedMinRarity: 'rare',
+    stages: [
+      {
+        title: 'Stage 1: Coupon Hunt',
+        objectiveText: 'Defeat Vault Guardians & collect 5 Vault PQ Coupons',
+        kind: 'coupon_collect',
+        goal: 5,
+        spawns: [
+          { templateId: 'goblin_scout', x: 6, y: 9 },
+          { templateId: 'goblin_scout', x: 15, y: 9 },
+          { templateId: 'timber_wolf', x: 9, y: 7 },
+          { templateId: 'timber_wolf', x: 13, y: 7 },
+          { templateId: 'crypt_skeleton', x: 11, y: 6 },
+          { templateId: 'briar_spider', x: 11, y: 9 }
+        ]
+      },
+      {
+        title: 'Stage 2: 3-Plate Rune Combination',
+        objectiveText: 'Tap the 3 Rune Plates to align the secret Sun/Moon/Star combo (watch X/3 feedback!)',
+        kind: 'rune_puzzle',
+        goal: 3,
+        spawns: [
+          { templateId: 'goblin_scout', x: 5, y: 6 },
+          { templateId: 'bone_archer', x: 16, y: 6 }
+        ]
+      },
+      {
+        title: 'Stage 3: Vault Guardian Boss',
+        objectiveText: 'Defeat the Vault Crypt Warden to open the 45s Bonus Treasure Chests!',
+        kind: 'defeat_boss',
+        goal: 1,
+        spawns: [
+          { templateId: 'crypt_warden_boss', x: 11, y: 5 },
+          { templateId: 'crypt_skeleton', x: 8, y: 6 },
+          { templateId: 'bone_archer', x: 14, y: 6 }
         ]
       }
     ]
@@ -82,16 +136,17 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
     durationMs: 12 * 60 * 1000,
     mapTemplateId: 'pq_sanctum',
     description:
-      'High-stakes ancestral sanctum guarded by Ember Imps, Ashen Golems, and the Abyssal Archlich. Drops Epic+ relics & Warding Charms.',
+      'High-stakes ancestral sanctum: gather 6 Sanctum Coupons, solve the 3-Plate Astral Rune Combination, vanquish the Abyssal Archlich, and raid the 45s Bonus Chest Room!',
     rewardXp: 680,
     rewardGold: 360,
     rewardStones: 5,
+    rewardTokens: 6,
     guaranteedMinRarity: 'epic',
     stages: [
       {
-        title: 'Stage 1: Sanctum Vanguard',
-        objectiveText: 'Eliminate 6 Sanctum Defenders to unlock the runes',
-        kind: 'kill_count',
+        title: 'Stage 1: Sanctum Coupons',
+        objectiveText: 'Slay Sanctum Defenders & collect 6 Vault PQ Coupons',
+        kind: 'coupon_collect',
         goal: 6,
         spawns: [
           { templateId: 'crypt_skeleton', x: 6, y: 12 },
@@ -99,13 +154,14 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
           { templateId: 'ember_imp', x: 15, y: 11 },
           { templateId: 'crypt_skeleton', x: 8, y: 9 },
           { templateId: 'iron_golem', x: 14, y: 9 },
-          { templateId: 'ember_imp', x: 11, y: 8 }
+          { templateId: 'ember_imp', x: 11, y: 8 },
+          { templateId: 'bone_archer', x: 7, y: 7 }
         ]
       },
       {
-        title: 'Stage 2: Astral Conduits',
-        objectiveText: 'Attune all 3 Astral Obelisks across the sanctum',
-        kind: 'activate_obelisks',
+        title: 'Stage 2: Astral Rune Combination',
+        objectiveText: 'Cycle the 3 Astral Rune Plates until all 3 runes match!',
+        kind: 'rune_puzzle',
         goal: 3,
         spawns: [
           { templateId: 'ember_imp', x: 6, y: 6 },
@@ -114,7 +170,7 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
       },
       {
         title: 'Stage 3: Throne of the Archlich',
-        objectiveText: 'Vanquish the Abyssal Archlich to claim the Mythic Chest!',
+        objectiveText: 'Vanquish the Abyssal Archlich to unlock the 45s Mythic Bonus Room!',
         kind: 'defeat_boss',
         goal: 1,
         spawns: [
@@ -127,4 +183,8 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
   }
 };
 
-export const PQ_LIST: PqDefinition[] = [PQ_DEFINITIONS.moonlit_crypt, PQ_DEFINITIONS.sunken_sanctum];
+export const PQ_LIST: PqDefinition[] = [
+  PQ_DEFINITIONS.moonlit_crypt,
+  PQ_DEFINITIONS.kerning_vault,
+  PQ_DEFINITIONS.sunken_sanctum
+];

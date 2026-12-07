@@ -9,6 +9,12 @@ import {
   rollPlayerDamage
 } from './combat.js';
 import {
+  evaluateDiaryProgress,
+  hasDiaryPerk,
+  recordCollectionLogItem,
+  ZONE_DIARY_MAP
+} from './diaries.js';
+import {
   generateProceduralRift,
   getRiftTierConfig,
   MAX_RIFT_TIER,
@@ -23,6 +29,7 @@ import {
   LEGENDARY_ASPECTS,
   MAX_BANK_SIZE,
   MERCHANT_STOCK,
+  PQ_SHOP_STOCK,
   RARITY_TABLE,
   rollRarity,
   SCROLL_TEMPLATE_IDS
@@ -68,8 +75,11 @@ import {
   COOKING_RECIPES,
   FISHING_SPOT_TIERS,
   getBestToolInInventory,
+  getCookingBurnChance,
+  MINING_ORE_TIERS,
   rollFishForSpot,
   SKILLING_VENDOR_STOCK,
+  SMITHING_RECIPES,
   WOODCUTTING_TREE_TIERS
 } from './skilling.js';
 import {
@@ -95,6 +105,7 @@ import type {
   ClientMessage,
   CombatEffectEvent,
   CoreStatKey,
+  DiaryStats,
   Direction,
   EliteAffixId,
   EquipSlot,
@@ -105,6 +116,7 @@ import type {
   ObeliskState,
   PartyState,
   PlayerState,
+  PqBonusChestState,
   PqInstanceInfo,
   ProjectileState,
   PublicPlayer,
@@ -168,6 +180,9 @@ interface PqRuntime {
   completed: boolean;
   failed: boolean;
   returnAt: number | null;
+  runeSolution?: number[];
+  runeHint?: string;
+  bonusRoomActive?: boolean;
 }
 
 interface RiftRuntime {
@@ -195,13 +210,14 @@ interface ZoneRuntime {
   loot: Map<string, GroundLoot>;
   obelisks: ObeliskState[];
   shrines: ShrineState[];
+  pqBonusChests: PqBonusChestState[];
   resourceNodes: ResourceNodeState[];
   pq: PqRuntime | null;
   rift: RiftRuntime | null;
 }
 
 interface PendingInteraction {
-  kind: 'npc' | 'obelisk' | 'shrine' | 'portal' | 'loot' | 'node';
+  kind: 'npc' | 'obelisk' | 'shrine' | 'pq_chest' | 'portal' | 'loot' | 'node';
   id: string;
 }
 
@@ -216,6 +232,7 @@ interface ServerFishingSession {
 
 interface ServerWoodcutSession {
   nodeId: string;
+  mode: 'woodcutting' | 'mining';
   nextChopAt: number;
   chopIntervalMs: number;
   axeTier: number;
@@ -297,6 +314,7 @@ export class GameWorld {
         loot: new Map(),
         obelisks: structuredClone(bp.map.obelisks ?? []),
         shrines: structuredClone(bp.map.shrines ?? []),
+        pqBonusChests: [],
         resourceNodes: structuredClone(bp.map.resourceNodes ?? []),
         pq: null,
         rift: null
@@ -722,6 +740,12 @@ export class GameWorld {
       case 'cook_recipe':
         this.handleCookRecipe(sp, msg.recipeId, msg.count ?? 1, nowMs);
         return;
+      case 'smith_recipe':
+        this.handleSmithRecipe(sp, msg.recipeId, msg.count ?? 1, nowMs);
+        return;
+      case 'claim_diary':
+        this.handleClaimDiary(sp, msg.diaryId, nowMs);
+        return;
       case 'use_portal':
         this.handleUsePortal(sp, msg.portalId, nowMs);
         return;
@@ -740,6 +764,12 @@ export class GameWorld {
         return;
       case 'pq_leave':
         this.handlePqLeave(sp);
+        return;
+      case 'pq_open_chest':
+        this.handlePqOpenChest(sp, msg.chestId, nowMs);
+        return;
+      case 'pq_buy_reward':
+        this.handlePqBuyReward(sp, msg.templateId, nowMs);
         return;
       case 'rift_enter':
         this.handleRiftEnter(sp, msg.tier, nowMs);
@@ -2079,6 +2109,15 @@ export class GameWorld {
         if (zone.pq.progress >= stage.goal) {
           this.advancePqStage(zone, nowMs);
         }
+      } else if (stage.kind === 'coupon_collect') {
+        const coupon = createItemInstance('pq_coupon', { id: generateId(), quantity: 1 });
+        this.spawnGroundLoot(
+          zone,
+          mon.x,
+          mon.y,
+          { item: coupon, rarity: 'uncommon', label: 'Vault PQ Coupon' },
+          nowMs
+        );
       } else if (stage.kind === 'defeat_boss' && mon.isBoss) {
         zone.pq.progress = 1;
         this.completePq(zone, nowMs);
@@ -2223,6 +2262,38 @@ export class GameWorld {
     }
 
     if (loot.item) {
+      if (
+        loot.item.templateId === 'pq_coupon' &&
+        zone.pq &&
+        !zone.pq.completed &&
+        !zone.pq.failed
+      ) {
+        const stage = zone.pq.def.stages[zone.pq.stageIndex];
+        if (stage?.kind === 'coupon_collect') {
+          zone.loot.delete(loot.id);
+          zone.pq.progress = Math.min(stage.goal, zone.pq.progress + Math.max(1, loot.item.quantity));
+          this.emitEffect(zone.id, {
+            kind: 'loot',
+            fromX: loot.x,
+            fromY: loot.y,
+            toX: sp.state.x,
+            toY: sp.state.y,
+            text: `COUPON (${zone.pq.progress}/${stage.goal})`,
+            color: '#6ee787',
+            timestamp: nowMs
+          });
+          this.broadcastZoneToast(
+            zone.id,
+            `${sp.state.name} collected a Vault PQ Coupon (${zone.pq.progress}/${stage.goal})!`,
+            'success'
+          );
+          if (zone.pq.progress >= stage.goal) {
+            this.advancePqStage(zone, nowMs);
+          }
+          return;
+        }
+      }
+
       const added = this.addItemToInventory(sp.state, loot.item);
       if (!added) {
         this.notifyInventoryFull(sp, loot.item.name, nowMs, isManual);
@@ -2257,6 +2328,7 @@ export class GameWorld {
       const existing = player.inventory.find((i) => i.templateId === item.templateId);
       if (existing) {
         existing.quantity += item.quantity;
+        recordCollectionLogItem(player, item.templateId, item.quantity);
         return true;
       }
     }
@@ -2264,6 +2336,7 @@ export class GameWorld {
       return false;
     }
     player.inventory.push(item);
+    recordCollectionLogItem(player, item.templateId, item.quantity);
     return true;
   }
 
@@ -2621,7 +2694,9 @@ export class GameWorld {
     const idx = sp.state.inventory.findIndex((i) => i.id === itemId);
     if (idx === -1) return;
     const item = sp.state.inventory[idx];
-    const value = Math.max(1, item.sellValue + item.upgradeLevel * 15);
+    const baseVal = Math.max(1, item.sellValue + item.upgradeLevel * 15);
+    const diaryMult = hasDiaryPerk(sp.state, 'valenhold_sell_bonus') ? 1.15 : 1;
+    const value = Math.max(1, Math.round(baseVal * diaryMult));
     if (item.quantity > 1) {
       item.quantity -= 1;
     } else {
@@ -2629,7 +2704,11 @@ export class GameWorld {
     }
     sp.state.gold += value;
     sp.dirtySave = true;
-    sp.send({ type: 'toast', text: `Sold ${item.name} for ${value}g.`, tone: 'info' });
+    sp.send({
+      type: 'toast',
+      text: `Sold ${item.name} for ${value}g${diaryMult > 1 ? ' (+15% Diary Bonus)' : ''}.`,
+      tone: 'info'
+    });
   }
 
   private handleBuyItem(sp: ServerPlayer, templateId: string, nowMs = Date.now()): void {
@@ -2721,6 +2800,8 @@ export class GameWorld {
       downgraded = true;
     }
 
+    if (!sp.state.diaryStats) sp.state.diaryStats = {};
+    sp.state.diaryStats.itemsEnhanced = (sp.state.diaryStats.itemsEnhanced ?? 0) + 1;
     this.recomputeVitals(sp.state, nowMs);
     sp.dirtySave = true;
 
@@ -2847,6 +2928,8 @@ export class GameWorld {
       }
     }
 
+    if (!sp.state.diaryStats) sp.state.diaryStats = {};
+    sp.state.diaryStats.itemsEnhanced = (sp.state.diaryStats.itemsEnhanced ?? 0) + 1;
     this.recomputeVitals(sp.state, nowMs);
     sp.dirtySave = true;
 
@@ -3248,7 +3331,13 @@ export class GameWorld {
     if (rw.skillXp) {
       for (const [skillKey, xpVal] of Object.entries(rw.skillXp) as Array<[keyof PlayerState['skills'], number]>) {
         if (!xpVal || xpVal <= 0) continue;
-        if (skillKey === 'fishing' || skillKey === 'woodcutting' || skillKey === 'cooking') {
+        if (
+          skillKey === 'fishing' ||
+          skillKey === 'woodcutting' ||
+          skillKey === 'cooking' ||
+          skillKey === 'mining' ||
+          skillKey === 'smithing'
+        ) {
           this.grantLifeSkillXp(sp, zone, skillKey, xpVal, nowMs);
         } else {
           grantSkillXp(sp.state.skills[skillKey], xpVal);
@@ -3363,6 +3452,50 @@ export class GameWorld {
   private executeObeliskInteraction(sp: ServerPlayer, zone: ZoneRuntime, obelisk: ObeliskState, nowMs: number): void {
     if (!zone.pq || zone.pq.completed || zone.pq.failed) return;
     const stage = zone.pq.def.stages[zone.pq.stageIndex];
+    if (stage.kind === 'rune_puzzle') {
+      if (obelisk.activated) return;
+      const runeNames = ['☀ Sun', '☽ Moon', '★ Star'];
+      const runeColors = ['#fbbf24', '#93c5fd', '#c084fc'];
+      const nextRune = ((obelisk.runeIndex ?? 0) + 1) % 3;
+      obelisk.runeIndex = nextRune;
+
+      const solution = zone.pq.runeSolution ?? [1, 2, 0];
+      let matches = 0;
+      for (let i = 0; i < zone.obelisks.length; i++) {
+        if ((zone.obelisks[i].runeIndex ?? 0) === (solution[i] ?? 0)) {
+          matches += 1;
+        }
+      }
+      zone.pq.progress = matches;
+      zone.pq.runeHint = `${matches} of ${zone.obelisks.length} runes aligned!`;
+
+      this.emitEffect(zone.id, {
+        kind: 'aoe',
+        fromX: obelisk.x,
+        fromY: obelisk.y,
+        toX: obelisk.x,
+        toY: obelisk.y,
+        radius: 1.8,
+        text: `${runeNames[nextRune]} (${matches}/${zone.obelisks.length})`,
+        color: runeColors[nextRune],
+        timestamp: nowMs
+      });
+
+      this.broadcastZoneToast(
+        zone.id,
+        `${sp.state.name} turned ${obelisk.label} to ${runeNames[nextRune]} — ${matches} of ${zone.obelisks.length} runes aligned!`,
+        matches === zone.obelisks.length ? 'success' : 'info'
+      );
+
+      if (matches >= zone.obelisks.length) {
+        for (const ob of zone.obelisks) {
+          ob.activated = true;
+        }
+        this.advancePqStage(zone, nowMs);
+      }
+      return;
+    }
+
     if (stage.kind !== 'activate_obelisks') {
       sp.send({ type: 'toast', text: 'Clear Stage 1 guards before attuning the Obelisks!', tone: 'info' });
       return;
@@ -3483,10 +3616,17 @@ export class GameWorld {
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
+  private incrementDiaryStat(player: PlayerState, key: keyof DiaryStats, delta = 1): void {
+    if (!player.diaryStats) {
+      player.diaryStats = {};
+    }
+    player.diaryStats[key] = (player.diaryStats[key] ?? 0) + delta;
+  }
+
   private grantLifeSkillXp(
     sp: ServerPlayer,
     zone: ZoneRuntime,
-    skillKey: 'fishing' | 'woodcutting' | 'cooking',
+    skillKey: 'fishing' | 'woodcutting' | 'cooking' | 'mining' | 'smithing',
     amount: number,
     nowMs: number
   ): void {
@@ -3494,7 +3634,16 @@ export class GameWorld {
     sp.dirtySave = true;
     if (leveled) {
       const label = `${skillKey.toUpperCase()} Lv.${sp.state.skills[skillKey].level}!`;
-      const color = skillKey === 'fishing' ? '#63d2ff' : skillKey === 'woodcutting' ? '#9ae66e' : '#ffb84d';
+      const color =
+        skillKey === 'fishing'
+          ? '#63d2ff'
+          : skillKey === 'woodcutting'
+            ? '#9ae66e'
+            : skillKey === 'mining'
+              ? '#fb923c'
+              : skillKey === 'smithing'
+                ? '#f472b6'
+                : '#ffb84d';
       this.emitEffect(zone.id, {
         kind: 'skillup',
         fromX: sp.state.x,
@@ -3558,6 +3707,11 @@ export class GameWorld {
       return;
     }
 
+    if (node.kind === 'anvil') {
+      sp.send({ type: 'smithing_open', anvilName: node.name });
+      return;
+    }
+
     if (node.kind === 'fishing_spot') {
       const fishingLvl = sp.state.skills.fishing.level;
       if (fishingLvl < node.reqLevel) {
@@ -3581,7 +3735,8 @@ export class GameWorld {
         return;
       }
       const spotDef = FISHING_SPOT_TIERS[node.tierId] ?? FISHING_SPOT_TIERS.shallow_fish;
-      const rolled = rollFishForSpot(node.tierId, fishingLvl, pole.tier, this.rng);
+      const diaryFishLuck = hasDiaryPerk(sp.state, 'mirrorlake_fish_and_hearth') ? 0.15 : 0;
+      const rolled = rollFishForSpot(node.tierId, fishingLvl, pole.tier, this.rng, diaryFishLuck);
       const fishTpl = ITEM_TEMPLATES[rolled.templateId];
       if (!fishTpl) return;
 
@@ -3662,6 +3817,7 @@ export class GameWorld {
 
       sp.woodcutSession = {
         nodeId: node.id,
+        mode: 'woodcutting',
         nextChopAt: nowMs + 280,
         chopIntervalMs,
         axeTier: axe.tier,
@@ -3677,6 +3833,7 @@ export class GameWorld {
         type: 'woodcut_state',
         session: {
           nodeId: node.id,
+          mode: 'woodcutting',
           treeName: treeDef.name,
           logTemplateId: treeDef.logTemplateId,
           hp: node.hp,
@@ -3684,6 +3841,68 @@ export class GameWorld {
           axeTier: axe.tier,
           woodcuttingLevel: wcLvl,
           chopIntervalMs
+        }
+      });
+      return;
+    }
+
+    if (node.kind === 'ore_vein') {
+      const miningLvl = sp.state.skills.mining.level;
+      if (miningLvl < node.reqLevel) {
+        sp.send({
+          type: 'toast',
+          text: `Requires Mining Lv.${node.reqLevel} for ${node.name} (you are Lv.${miningLvl}).`,
+          tone: 'warning'
+        });
+        return;
+      }
+      if (node.depletedUntil > nowMs || node.hp <= 0) {
+        const secs = Math.max(1, Math.ceil((node.depletedUntil - nowMs) / 1000));
+        sp.send({ type: 'toast', text: `${node.name} is replenishing (${secs}s)...`, tone: 'info' });
+        return;
+      }
+      const pick = getBestToolInInventory(sp.state.inventory, 'pickaxe', miningLvl);
+      if (!pick) {
+        const unlocked = hasQuestUnlock(sp.state, 'mining_picks');
+        sp.send({
+          type: 'toast',
+          text: unlocked
+            ? 'You need a Pickaxe in your Bag! Buy a Bronze Pickaxe from Master Miner Torin or Bram (30g).'
+            : 'You need a Pickaxe! Speak to Master Miner Torin in Ironpeak Quarry to start "Pick & Spark".',
+          tone: 'warning'
+        });
+        return;
+      }
+      const oreDef = MINING_ORE_TIERS[node.tierId] ?? MINING_ORE_TIERS.copper_vein;
+      const speedMult = Math.max(0.45, 1 - (pick.tier - 1) * 0.2 - Math.min(0.25, (miningLvl - 1) * 0.025));
+      const mineIntervalMs = Math.max(460, Math.round(oreDef.baseMineMs * speedMult));
+
+      sp.woodcutSession = {
+        nodeId: node.id,
+        mode: 'mining',
+        nextChopAt: nowMs + 280,
+        chopIntervalMs: mineIntervalMs,
+        axeTier: pick.tier,
+        lastSweetSpotAt: 0,
+        sweetSpotHits: 0
+      };
+      sp.state.activeSkill = 'mining';
+      sp.state.skillNodeId = node.id;
+      sp.state.skillTargetX = node.x;
+      sp.state.skillTargetY = node.y;
+
+      sp.send({
+        type: 'woodcut_state',
+        session: {
+          nodeId: node.id,
+          mode: 'mining',
+          treeName: oreDef.name,
+          logTemplateId: oreDef.oreTemplateId,
+          hp: node.hp,
+          maxHp: node.maxHp,
+          axeTier: pick.tier,
+          woodcuttingLevel: miningLvl,
+          chopIntervalMs: mineIntervalMs
         }
       });
     }
@@ -3741,6 +3960,7 @@ export class GameWorld {
     const baseXpGain = perfect ? Math.round(session.xp * 1.25) : session.xp;
     const xpGain = Math.round(baseXpGain * gatherStats.gatherXpMultiplier);
     this.grantLifeSkillXp(sp, zone, 'fishing', xpGain, nowMs);
+    this.incrementDiaryStat(sp.state, 'fishCaught', fishQty);
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -3800,7 +4020,9 @@ export class GameWorld {
   ): void {
     const sess = sp.woodcutSession;
     if (!sess) return;
+    const isMining = sess.mode === 'mining' || node.kind === 'ore_vein';
     const treeDef = WOODCUTTING_TREE_TIERS[node.tierId] ?? WOODCUTTING_TREE_TIERS.oak_tree;
+    const oreDef = MINING_ORE_TIERS[node.tierId] ?? MINING_ORE_TIERS.copper_vein;
 
     this.setPlayerAim(sp, node.x - sp.state.x, node.y - sp.state.y);
     sp.state.attackAnimUntil = nowMs + 280;
@@ -3814,8 +4036,8 @@ export class GameWorld {
       fromY: sp.state.y,
       toX: node.x,
       toY: node.y,
-      text: isCritChop ? 'TIMBER CRIT!' : 'CHOP!',
-      color: isCritChop ? '#ffd54f' : '#c8a97e',
+      text: isMining ? (isCritChop ? 'ORE CRIT!' : 'CLINK!') : isCritChop ? 'TIMBER CRIT!' : 'CHOP!',
+      color: isMining ? (isCritChop ? '#fb923c' : '#cbd5e1') : isCritChop ? '#ffd54f' : '#c8a97e',
       timestamp: nowMs
     });
 
@@ -3824,34 +4046,84 @@ export class GameWorld {
         type: 'woodcut_state',
         session: {
           nodeId: node.id,
-          treeName: treeDef.name,
-          logTemplateId: treeDef.logTemplateId,
+          mode: isMining ? 'mining' : 'woodcutting',
+          treeName: isMining ? oreDef.name : treeDef.name,
+          logTemplateId: isMining ? oreDef.oreTemplateId : treeDef.logTemplateId,
           hp: node.hp,
           maxHp: node.maxHp,
           axeTier: sess.axeTier,
-          woodcuttingLevel: sp.state.skills.woodcutting.level,
+          woodcuttingLevel: isMining ? sp.state.skills.mining.level : sp.state.skills.woodcutting.level,
           chopIntervalMs: sess.chopIntervalMs
         }
       });
       return;
     }
 
-    // Tree felled!
+    // Node depleted!
     node.depletedUntil = nowMs + node.respawnMs;
-    const wcLvl = sp.state.skills.woodcutting.level;
     const gatherStats = computePlayerStats(sp.state, nowMs);
-    const bonusLogChance =
-      (sess.axeTier - 1) * 0.22 + Math.min(0.35, (wcLvl - 1) * 0.035) + gatherStats.doubleGatherChance;
-    const qty = this.rng() < bonusLogChance ? 2 : 1;
-    const baseXpGain = sess.sweetSpotHits > 0 ? Math.round(treeDef.xp * 1.2) : treeDef.xp;
-    const xpGain = Math.round(baseXpGain * gatherStats.gatherXpMultiplier);
 
-    // End woodcutting for anyone chopping this felled tree
+    // End active session for anyone working this node
     for (const other of this.players.values()) {
       if (other.woodcutSession?.nodeId === node.id) {
         this.cancelActiveSkilling(other, true);
       }
     }
+
+    if (isMining) {
+      const miningLvl = sp.state.skills.mining.level;
+      const bonusOreChance =
+        (sess.axeTier - 1) * 0.2 + Math.min(0.35, (miningLvl - 1) * 0.035) + gatherStats.doubleGatherChance;
+      const qty = this.rng() < bonusOreChance ? 2 : 1;
+      const baseXpGain = sess.sweetSpotHits > 0 ? Math.round(oreDef.xp * 1.2) : oreDef.xp;
+      const xpGain = Math.round(baseXpGain * gatherStats.gatherXpMultiplier);
+
+      const oreItem = createItemInstance(oreDef.oreTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
+      const added = this.addItemToInventory(sp.state, oreItem);
+      if (!added) {
+        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: oreItem, rarity: oreItem.rarity, label: oreItem.name }, nowMs);
+        this.notifyInventoryFull(sp, oreItem.name, nowMs, true);
+      }
+
+      this.grantLifeSkillXp(sp, zone, 'mining', xpGain, nowMs);
+      this.incrementDiaryStat(sp.state, 'oresMined', qty);
+      sp.dirtySave = true;
+
+      this.emitEffect(zone.id, {
+        kind: 'loot',
+        fromX: node.x,
+        fromY: node.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: `+${qty} ${oreItem.name}`,
+        color: oreDef.veinColor,
+        timestamp: nowMs
+      });
+      sp.send({
+        type: 'toast',
+        text: `Mined ${oreDef.name}: +${qty} ${oreItem.name} (+${xpGain} Mining XP)!`,
+        tone: 'success'
+      });
+      this.dispatchQuestEvent(
+        sp,
+        zone,
+        { kind: 'ore_mined', oreTemplateId: oreDef.oreTemplateId, zoneId: zone.id },
+        nowMs
+      );
+      return;
+    }
+
+    // Tree felled!
+    const wcLvl = sp.state.skills.woodcutting.level;
+    const diaryDoubleLogs = hasDiaryPerk(sp.state, 'whisperwood_double_logs') ? 0.15 : 0;
+    const bonusLogChance =
+      (sess.axeTier - 1) * 0.22 +
+      Math.min(0.35, (wcLvl - 1) * 0.035) +
+      gatherStats.doubleGatherChance +
+      diaryDoubleLogs;
+    const qty = this.rng() < bonusLogChance ? 2 : 1;
+    const baseXpGain = sess.sweetSpotHits > 0 ? Math.round(treeDef.xp * 1.2) : treeDef.xp;
+    const xpGain = Math.round(baseXpGain * gatherStats.gatherXpMultiplier);
 
     const logItem = createItemInstance(treeDef.logTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
     const added = this.addItemToInventory(sp.state, logItem);
@@ -3861,6 +4133,7 @@ export class GameWorld {
     }
 
     this.grantLifeSkillXp(sp, zone, 'woodcutting', xpGain, nowMs);
+    this.incrementDiaryStat(sp.state, 'logsChopped', qty);
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -3946,16 +4219,40 @@ export class GameWorld {
       this.consumeMaterial(sp.state, ing.templateId, ing.quantity * maxCraftable);
     }
 
-    const dish = createItemInstance(recipe.outputTemplateId, {
-      id: generateId(),
-      quantity: maxCraftable,
-      rng: this.rng
-    });
-    this.addItemToInventory(sp.state, dish);
+    // OSRS Cooking Burn Mastery curve (0% burn at Starlight Cove Hearth or +4 levels above req!)
+    const burnChance = getCookingBurnChance(
+      cookLvl,
+      recipe.reqLevel,
+      zone.id,
+      hasDiaryPerk(sp.state, 'mirrorlake_fish_and_hearth')
+    );
+    let succeeded = 0;
+    let burnt = 0;
+    for (let i = 0; i < maxCraftable; i++) {
+      if (burnChance > 0 && this.rng() < burnChance) {
+        burnt += 1;
+      } else {
+        succeeded += 1;
+      }
+    }
+
+    if (succeeded > 0) {
+      const dish = createItemInstance(recipe.outputTemplateId, {
+        id: generateId(),
+        quantity: succeeded,
+        rng: this.rng
+      });
+      this.addItemToInventory(sp.state, dish);
+    }
 
     const cookStats = computePlayerStats(sp.state, nowMs);
-    const totalXp = Math.round(recipe.xp * maxCraftable * cookStats.gatherXpMultiplier);
-    this.grantLifeSkillXp(sp, zone, 'cooking', totalXp, nowMs);
+    const totalXp = Math.round(
+      (recipe.xp * succeeded + Math.round(recipe.xp * 0.2) * burnt) * cookStats.gatherXpMultiplier
+    );
+    if (totalXp > 0) {
+      this.grantLifeSkillXp(sp, zone, 'cooking', totalXp, nowMs);
+    }
+    this.incrementDiaryStat(sp.state, 'foodsCooked', succeeded);
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -3964,22 +4261,230 @@ export class GameWorld {
       fromY: nearFire.y,
       toX: sp.state.x,
       toY: sp.state.y,
-      text: `+${maxCraftable} ${outTpl.name}`,
-      color: '#ffb84d',
+      text: succeeded > 0 ? `+${succeeded} ${outTpl.name}` : 'BURNT!',
+      color: succeeded > 0 ? '#ffb84d' : '#ef4444',
       timestamp: nowMs
     });
-    sp.send({
-      type: 'toast',
-      text: `Cooked ${maxCraftable}× ${outTpl.name}! (+${totalXp} Cooking XP) — Bind it to Q or E in your Bag!`,
-      tone: 'success'
-    });
-    for (let i = 0; i < maxCraftable; i++) {
+    if (succeeded === 0) {
+      sp.send({
+        type: 'toast',
+        text: `Oops! Burned ${burnt}× ${outTpl.name} (+${totalXp} Cooking XP). Level Cooking or use Starlight Cove Hearth for 0% burn!`,
+        tone: 'warning'
+      });
+    } else if (burnt > 0) {
+      sp.send({
+        type: 'toast',
+        text: `Cooked ${succeeded}× ${outTpl.name} (${burnt} burnt, +${totalXp} Cooking XP) — Bind to Q/E in your Bag!`,
+        tone: 'success'
+      });
+    } else {
+      sp.send({
+        type: 'toast',
+        text: `Cooked ${succeeded}× ${outTpl.name}! (+${totalXp} Cooking XP) — Bind it to Q or E in your Bag!`,
+        tone: 'success'
+      });
+    }
+    for (let i = 0; i < succeeded; i++) {
       this.dispatchQuestEvent(
         sp,
         zone,
         { kind: 'recipe_cooked', recipeId: recipe.id, outputTemplateId: recipe.outputTemplateId },
         nowMs
       );
+    }
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleSmithRecipe(sp: ServerPlayer, recipeId: string, rawCount: number, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    const nearAnvil = zone.resourceNodes.find(
+      (n) => n.kind === 'anvil' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 3.6
+    );
+    if (!nearAnvil) {
+      sp.send({ type: 'toast', text: 'Stand next to the Ironpeak Furnace & Anvil to smelt or smith!', tone: 'warning' });
+      return;
+    }
+
+    const recipe = SMITHING_RECIPES.find((r) => r.id === recipeId);
+    if (!recipe) return;
+
+    const smithLvl = sp.state.skills.smithing.level;
+    if (smithLvl < recipe.reqLevel) {
+      sp.send({
+        type: 'toast',
+        text: `Requires Smithing Lv.${recipe.reqLevel} (you are Lv.${smithLvl}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const outTpl = ITEM_TEMPLATES[recipe.outputTemplateId];
+    if (!outTpl) return;
+
+    const desired = Math.max(1, Math.min(outTpl.stackable ? 20 : 5, Math.floor(Number(rawCount) || 1)));
+    let maxCraftable = desired;
+    for (const ing of recipe.ingredients) {
+      const owned = sp.state.inventory.reduce(
+        (sum, item) => (item.templateId === ing.templateId ? sum + item.quantity : sum),
+        0
+      );
+      maxCraftable = Math.min(maxCraftable, Math.floor(owned / ing.quantity));
+    }
+
+    if (maxCraftable <= 0) {
+      const missingNames = recipe.ingredients
+        .map((ing) => `${ing.quantity}× ${ITEM_TEMPLATES[ing.templateId]?.name ?? ing.templateId}`)
+        .join(' + ');
+      sp.send({ type: 'toast', text: `Need ${missingNames} to smith this item.`, tone: 'warning' });
+      return;
+    }
+
+    if (outTpl.stackable) {
+      if (!canFitItemInInventory(sp.state, { templateId: recipe.outputTemplateId })) {
+        const willFreeSlot = recipe.ingredients.some((ing) => {
+          const match = sp.state.inventory.find((i) => i.templateId === ing.templateId);
+          return Boolean(match && match.quantity === ing.quantity * maxCraftable);
+        });
+        if (!willFreeSlot) {
+          this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
+          return;
+        }
+      }
+    } else {
+      const freedSlots = recipe.ingredients.filter((ing) => {
+        const match = sp.state.inventory.find((i) => i.templateId === ing.templateId);
+        return Boolean(match && match.quantity === ing.quantity * maxCraftable);
+      }).length;
+      const availableSlots = MAX_INVENTORY_SIZE - sp.state.inventory.length + freedSlots;
+      if (availableSlots < maxCraftable) {
+        this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
+        return;
+      }
+    }
+
+    for (const ing of recipe.ingredients) {
+      this.consumeMaterial(sp.state, ing.templateId, ing.quantity * maxCraftable);
+    }
+
+    const perCraftQty = recipe.outputQuantity ?? 1;
+    let bonusBars = 0;
+    if (recipe.category === 'smelt' && hasDiaryPerk(sp.state, 'ironpeak_double_bars')) {
+      for (let i = 0; i < maxCraftable; i++) {
+        if (this.rng() < 0.2) bonusBars += 1;
+      }
+    }
+    const totalProduced = perCraftQty * maxCraftable + bonusBars;
+
+    let forgedAspectText = '';
+    if (outTpl.stackable) {
+      const inst = createItemInstance(recipe.outputTemplateId, {
+        id: generateId(),
+        quantity: totalProduced,
+        rng: this.rng
+      });
+      this.addItemToInventory(sp.state, inst);
+    } else {
+      for (let i = 0; i < maxCraftable; i++) {
+        const craftedRarity = outTpl.defaultRarity ?? 'rare';
+        const inst = createItemInstance(recipe.outputTemplateId, {
+          id: generateId(),
+          rarity: craftedRarity,
+          rng: this.rng
+        });
+        this.addItemToInventory(sp.state, inst);
+        if (inst.legendaryAspect && !forgedAspectText) {
+          forgedAspectText = ` ★ ${LEGENDARY_ASPECTS[inst.legendaryAspect].shortLabel}`;
+        }
+      }
+    }
+
+    const smithStats = computePlayerStats(sp.state, nowMs);
+    const totalXp = Math.round(recipe.xp * maxCraftable * smithStats.gatherXpMultiplier);
+    this.grantLifeSkillXp(sp, zone, 'smithing', totalXp, nowMs);
+    this.incrementDiaryStat(sp.state, 'barsSmithed', totalProduced);
+    sp.dirtySave = true;
+
+    this.emitEffect(zone.id, {
+      kind: 'cook',
+      fromX: nearAnvil.x,
+      fromY: nearAnvil.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `+${totalProduced} ${outTpl.name}`,
+      color: '#f472b6',
+      timestamp: nowMs
+    });
+    const bonusSuffix = bonusBars > 0 ? ` (+${bonusBars} Diary Bonus!)` : '';
+    sp.send({
+      type: 'toast',
+      text: `${recipe.category === 'smelt' ? 'Smelted' : 'Forged'} ${totalProduced}× ${outTpl.name}${forgedAspectText}${bonusSuffix}! (+${totalXp} Smithing XP)`,
+      tone: 'success'
+    });
+    for (let i = 0; i < maxCraftable; i++) {
+      this.dispatchQuestEvent(
+        sp,
+        zone,
+        { kind: 'item_smithed', recipeId: recipe.id, outputTemplateId: recipe.outputTemplateId },
+        nowMs
+      );
+    }
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleClaimDiary(sp: ServerPlayer, diaryId: string, nowMs: number): void {
+    const diary = ZONE_DIARY_MAP[diaryId];
+    if (!diary) return;
+    const progress = evaluateDiaryProgress(sp.state, diary);
+    if (progress.claimed) {
+      sp.send({ type: 'toast', text: `${diary.name} rewards have already been claimed!`, tone: 'info' });
+      return;
+    }
+    if (!progress.allDone) {
+      sp.send({
+        type: 'toast',
+        text: `Complete all ${progress.totalTasks} tasks in ${diary.name} first (${progress.completedCount}/${progress.totalTasks}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    if (!sp.state.claimedDiaries) sp.state.claimedDiaries = [];
+    sp.state.claimedDiaries.push(diary.id);
+    sp.state.gold += diary.rewardGold;
+    const { leveledUp } = grantCharacterXp(sp.state, diary.rewardXp);
+
+    const capeTpl = ITEM_TEMPLATES[diary.rewardCapeTemplateId];
+    const zone = this.getZoneForPlayer(sp);
+    if (capeTpl) {
+      const cape = createItemInstance(diary.rewardCapeTemplateId, {
+        id: generateId(),
+        rarity: capeTpl.defaultRarity ?? 'rare',
+        rng: this.rng
+      });
+      if (!this.addItemToInventory(sp.state, cape)) {
+        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: cape, rarity: cape.rarity, label: cape.name }, nowMs);
+        this.notifyInventoryFull(sp, cape.name, nowMs, true);
+      }
+    }
+    sp.dirtySave = true;
+
+    this.emitEffect(zone.id, {
+      kind: 'levelup',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: 'DIARY COMPLETE!',
+      color: diary.color,
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `${diary.name} Claimed! +${diary.rewardGold}g, +${diary.rewardXp} XP, ${capeTpl?.name ?? 'Diary Cape'} & Perk: ${diary.perkLabel}`,
+      tone: 'success'
+    });
+    if (leveledUp) {
+      sp.send({ type: 'toast', text: `Level Up! Now Level ${sp.state.level}!`, tone: 'success' });
     }
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
@@ -4138,15 +4643,35 @@ export class GameWorld {
 
     const instanceId = `pq_${pqId}_${generateId().slice(0, 6)}`;
     const bp = createPqMapTemplate(def.mapTemplateId, instanceId);
+    bp.map.name = def.name;
+    const hasRunePuzzle = def.stages.some((st) => st.kind === 'rune_puzzle');
+    const obelisks = structuredClone(bp.map.obelisks ?? []);
+    let runeSolution: number[] | undefined;
+    let runeHint: string | undefined;
+    if (hasRunePuzzle) {
+      const rolled = obelisks.map(() => Math.floor(this.rng() * 3));
+      if (rolled.length > 0 && rolled.every((v) => v === 0)) {
+        runeSolution = rolled.map((v, idx) => (idx === 0 ? 1 : v));
+      } else {
+        runeSolution = rolled;
+      }
+      for (let i = 0; i < obelisks.length; i++) {
+        obelisks[i].runeIndex = 0;
+        obelisks[i].label = `Rune Plate ${i + 1}`;
+      }
+      runeHint = 'Tap the 3 Rune Plates to align Sun / Moon / Star!';
+    }
+
     const runtime: ZoneRuntime = {
       id: instanceId,
       map: bp.map,
       monsters: new Map(),
       projectiles: new Map(),
       loot: new Map(),
-      obelisks: structuredClone(bp.map.obelisks ?? []),
+      obelisks,
       shrines: [],
       resourceNodes: [],
+      pqBonusChests: [],
       pq: {
         def,
         instanceId,
@@ -4157,7 +4682,10 @@ export class GameWorld {
         expiresAt: nowMs + def.durationMs,
         completed: false,
         failed: false,
-        returnAt: null
+        returnAt: null,
+        runeSolution,
+        runeHint,
+        bonusRoomActive: false
       },
       rift: null
     };
@@ -4203,6 +4731,17 @@ export class GameWorld {
       return;
     }
 
+    if (nextStage.kind === 'rune_puzzle') {
+      for (const ob of zone.obelisks) {
+        ob.activated = false;
+        ob.runeIndex = 0;
+      }
+      const sol = zone.pq.runeSolution ?? [1, 2, 0];
+      const initialMatches = zone.obelisks.filter((ob, i) => (ob.runeIndex ?? 0) === (sol[i] ?? 0)).length;
+      zone.pq.progress = initialMatches;
+      zone.pq.runeHint = `${initialMatches} of ${zone.obelisks.length} runes aligned! Tap plates to cycle.`;
+    }
+
     for (const sp of nextStage.spawns) {
       this.spawnMonsterInZone(zone, sp.templateId, sp.x, sp.y);
     }
@@ -4220,7 +4759,25 @@ export class GameWorld {
   private completePq(zone: ZoneRuntime, nowMs: number): void {
     if (!zone.pq || zone.pq.completed) return;
     zone.pq.completed = true;
-    zone.pq.returnAt = nowMs + 18_000;
+    zone.pq.bonusRoomActive = true;
+    zone.pq.returnAt = nowMs + 45_000;
+
+    // Spawn 6 MapleStory-style 45s Bonus Treasure Room Golden Chests!
+    const chestCoords: Array<[number, number]> = [
+      [6, 5],
+      [15, 5],
+      [5, 8],
+      [16, 8],
+      [8, 10],
+      [13, 10]
+    ];
+    zone.pqBonusChests = chestCoords.map(([x, y], idx) => ({
+      id: `pq_chest_${idx + 1}`,
+      x,
+      y,
+      opened: false,
+      label: `Golden Vault Chest #${idx + 1}`
+    }));
 
     const relicPool = ['moonlit_claymore', 'archlich_scepter', 'eclipse_warbow', 'warden_plate', 'crown_of_embers', 'signet_of_lutik'];
 
@@ -4233,6 +4790,13 @@ export class GameWorld {
       const stonesAdded = this.addItemToInventory(sp.state, stones);
       if (!stonesAdded) {
         this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: stones, rarity: stones.rarity, label: stones.name }, nowMs);
+      }
+
+      const tokenCount = zone.pq.def.rewardTokens ?? 3;
+      const tokens = createItemInstance('pq_token', { id: generateId(), quantity: tokenCount, rng: this.rng });
+      const tokensAdded = this.addItemToInventory(sp.state, tokens);
+      if (!tokensAdded) {
+        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: tokens, rarity: tokens.rarity, label: tokens.name }, nowMs);
       }
 
       const classWeapon =
@@ -4248,6 +4812,7 @@ export class GameWorld {
       if (!relicAdded) {
         this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: relic, rarity: relic.rarity, label: relic.name }, nowMs);
       }
+      this.incrementDiaryStat(sp.state, 'pqClears', 1);
       sp.dirtySave = true;
 
       this.emitEffect(zone.id, {
@@ -4263,10 +4828,10 @@ export class GameWorld {
 
       sp.send({
         type: 'toast',
-        text: `PQ Clear! +${zone.pq.def.rewardXp} XP, +${zone.pq.def.rewardGold}g, +${zone.pq.def.rewardStones} Stones & ${RARITY_TABLE[relicRarity].label} ${relic.name}!`,
+        text: `PQ Clear! +${zone.pq.def.rewardXp} XP, +${zone.pq.def.rewardGold}g, +${tokenCount} PQ Tokens & ${RARITY_TABLE[relicRarity].label} ${relic.name}! 45s Bonus Treasure Room open — tap the 6 Golden Chests!`,
         tone: 'success'
       });
-      if (!stonesAdded || !relicAdded) {
+      if (!stonesAdded || !relicAdded || !tokensAdded) {
         sp.send({
           type: 'toast',
           text: `Inventory full (${sp.state.inventory.length}/${MAX_INVENTORY_SIZE})! Overflow PQ reward dropped at your feet — clear a Bag slot to pick it up.`,
@@ -4278,6 +4843,106 @@ export class GameWorld {
         sp.send({ type: 'toast', text: `Level Up! Now Level ${sp.state.level}!`, tone: 'success' });
       }
     }
+  }
+
+  private handlePqOpenChest(sp: ServerPlayer, chestId: string, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    const chest = zone.pqBonusChests.find((c) => c.id === chestId);
+    if (!chest || chest.opened) return;
+
+    this.clearTarget(sp);
+    if (chebyshevDistance(sp.state.x, sp.state.y, chest.x, chest.y) <= 2.3) {
+      this.executePqOpenChest(sp, zone, chest, nowMs);
+    } else {
+      sp.pendingInteraction = { kind: 'pq_chest', id: chest.id };
+      sp.path = findPath(zone.map, sp.state.x, sp.state.y, chest.x, chest.y);
+    }
+  }
+
+  private executePqOpenChest(sp: ServerPlayer, zone: ZoneRuntime, chest: PqBonusChestState, nowMs: number): void {
+    if (chest.opened) return;
+    chest.opened = true;
+
+    const goldRoll = Math.round(70 + this.rng() * 60);
+    const tokenRoll = this.rng() < 0.45 ? 2 : 1;
+    sp.state.gold += goldRoll;
+
+    const tokenInst = createItemInstance('pq_token', { id: generateId(), quantity: tokenRoll, rng: this.rng });
+    if (!this.addItemToInventory(sp.state, tokenInst)) {
+      this.spawnGroundLoot(zone, chest.x, chest.y, { item: tokenInst, rarity: tokenInst.rarity, label: tokenInst.name }, nowMs);
+    }
+
+    let bonusMsg = '';
+    if (this.rng() < 0.35) {
+      const bonusPool = ['starlight_stone', 'scroll_60_atk', 'scroll_60_armor', 'safe_charm'];
+      const pick = bonusPool[Math.floor(this.rng() * bonusPool.length)];
+      const bonusItem = createItemInstance(pick, { id: generateId(), rng: this.rng });
+      if (!this.addItemToInventory(sp.state, bonusItem)) {
+        this.spawnGroundLoot(zone, chest.x, chest.y, { item: bonusItem, rarity: bonusItem.rarity, label: bonusItem.name }, nowMs);
+      }
+      bonusMsg = ` & ${bonusItem.name}`;
+    }
+
+    sp.dirtySave = true;
+    this.emitEffect(zone.id, {
+      kind: 'loot',
+      fromX: chest.x,
+      fromY: chest.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `+${goldRoll}g +${tokenRoll} PQ Token!`,
+      color: '#facc15',
+      timestamp: nowMs
+    });
+    this.broadcastZoneToast(
+      zone.id,
+      `${sp.state.name} opened ${chest.label}: +${goldRoll}g, +${tokenRoll} PQ Token${bonusMsg}!`,
+      'success'
+    );
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handlePqBuyReward(sp: ServerPlayer, templateId: string, nowMs: number): void {
+    const offer = PQ_SHOP_STOCK.find((o) => o.templateId === templateId);
+    if (!offer) return;
+    const tpl = ITEM_TEMPLATES[offer.templateId];
+    if (!tpl) return;
+
+    const ownedTokens = sp.state.inventory.reduce(
+      (sum, item) => (item.templateId === 'pq_token' ? sum + item.quantity : sum),
+      0
+    );
+    if (ownedTokens < offer.tokenCost) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${offer.tokenCost} PQ Commendation Tokens (you have ${ownedTokens}). Clear Party Quests & open Bonus Chests!`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const willFreeSlot = ownedTokens === offer.tokenCost;
+    if (!canFitItemInInventory(sp.state, { templateId: tpl.id }) && !willFreeSlot) {
+      this.notifyInventoryFull(sp, tpl.name, nowMs, true);
+      return;
+    }
+
+    this.consumeMaterial(sp.state, 'pq_token', offer.tokenCost);
+    const inst = createItemInstance(tpl.id, {
+      id: generateId(),
+      rarity: tpl.kind === 'equipment' ? (tpl.defaultRarity ?? 'epic') : tpl.defaultRarity,
+      rng: this.rng
+    });
+    this.addItemToInventory(sp.state, inst);
+    sp.dirtySave = true;
+
+    const aspectSuffix = inst.legendaryAspect ? ` ★ ${LEGENDARY_ASPECTS[inst.legendaryAspect].shortLabel}` : '';
+    sp.send({
+      type: 'toast',
+      text: `Redeemed ${inst.name}${aspectSuffix} for ${offer.tokenCost} PQ Tokens!`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
   private handleRiftEnter(sp: ServerPlayer, rawTier: number, nowMs: number): void {
@@ -4323,6 +4988,7 @@ export class GameWorld {
       obelisks: [],
       shrines: gen.shrines,
       resourceNodes: [],
+      pqBonusChests: [],
       pq: null,
       rift: {
         tierConfig: gen.tierConfig,
@@ -4439,6 +5105,7 @@ export class GameWorld {
       if (!this.addItemToInventory(sp.state, relic)) {
         this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: relic, rarity: relic.rarity, label: relic.name }, nowMs);
       }
+      this.incrementDiaryStat(sp.state, 'riftClears', 1);
       sp.dirtySave = true;
 
       this.emitEffect(zone.id, {
@@ -4705,6 +5372,15 @@ export class GameWorld {
           sp.pendingInteraction = null;
           sp.path = [];
           this.collectLoot(sp, zone, loot, nowMs, true);
+        }
+      } else if (pi.kind === 'pq_chest') {
+        const chest = zone.pqBonusChests.find((c) => c.id === pi.id);
+        if (!chest || chest.opened) {
+          sp.pendingInteraction = null;
+        } else if (chebyshevDistance(sp.state.x, sp.state.y, chest.x, chest.y) <= 2.3) {
+          sp.pendingInteraction = null;
+          sp.path = [];
+          this.executePqOpenChest(sp, zone, chest, nowMs);
         }
       }
     }
@@ -5893,21 +6569,34 @@ export class GameWorld {
     let pq: PqInstanceInfo | null = null;
     if (zone.pq) {
       const stage = zone.pq.def.stages[zone.pq.stageIndex] ?? zone.pq.def.stages[zone.pq.def.stages.length - 1];
+      const openedChests = zone.pqBonusChests.filter((c) => c.opened).length;
+      const totalChests = zone.pqBonusChests.length;
+      const bonusTimeLeftMs =
+        zone.pq.bonusRoomActive && zone.pq.returnAt ? Math.max(0, zone.pq.returnAt - nowMs) : undefined;
       pq = {
         instanceId: zone.pq.instanceId,
         pqId: zone.pq.def.id,
         name: zone.pq.def.name,
         stageIndex: zone.pq.stageIndex,
         totalStages: zone.pq.def.stages.length,
-        stageTitle: zone.pq.completed ? 'Dungeon Cleared!' : stage.title,
-        objectiveText: zone.pq.completed
-          ? 'Collect your boss loot! Returning to Valenhold soon...'
-          : stage.objectiveText,
-        progress: zone.pq.progress,
-        goal: stage.goal,
+        stageTitle: zone.pq.bonusRoomActive
+          ? 'Bonus Treasure Room!'
+          : zone.pq.completed
+            ? 'Dungeon Cleared!'
+            : stage.title,
+        objectiveText: zone.pq.bonusRoomActive
+          ? `Tap the Golden Vault Chests before time runs out! (${openedChests}/${totalChests} opened)`
+          : zone.pq.completed
+            ? 'Collect your boss loot! Returning to Valenhold soon...'
+            : stage.objectiveText,
+        progress: zone.pq.bonusRoomActive ? openedChests : zone.pq.progress,
+        goal: zone.pq.bonusRoomActive ? Math.max(1, totalChests) : stage.goal,
         timeLeftMs: Math.max(0, zone.pq.expiresAt - nowMs),
         completed: zone.pq.completed,
-        failed: zone.pq.failed
+        failed: zone.pq.failed,
+        bonusRoomActive: zone.pq.bonusRoomActive,
+        bonusTimeLeftMs,
+        runeHint: stage.kind === 'rune_puzzle' && !zone.pq.completed ? zone.pq.runeHint : undefined
       };
     }
 
@@ -5944,6 +6633,7 @@ export class GameWorld {
       obelisks: zone.obelisks,
       shrines: zone.shrines,
       resourceNodes: zone.resourceNodes,
+      pqBonusChests: zone.pqBonusChests,
       pq,
       rift
     };

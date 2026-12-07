@@ -70,6 +70,7 @@ import {
   type BankFilterMode,
   type ModalId,
   type QuestFilterMode,
+  type SkillsTabMode,
   type TalentsTabMode
 } from './ui/modals';
 
@@ -317,6 +318,7 @@ let selectedQuestId: string | null = null;
 let questFilter: QuestFilterMode = 'all';
 let questSearch = '';
 let talentsTab: TalentsTabMode = 'stats';
+let skillsTab: SkillsTabMode = 'skills';
 let bankFilter: BankFilterMode = 'all';
 const dockTalentsBtn = document.getElementById('dock-talents') as HTMLButtonElement | null;
 let activeDialogue: NpcDialoguePayload | null = null;
@@ -326,6 +328,7 @@ let useSafeCharm = false;
 let lastUpgradeResult: UpgradeResult | null = null;
 let lastScrollResult: ScrollResult | null = null;
 let cookingCampfireName = 'Campfire Hearth';
+let smithingAnvilName = 'Ironpeak Furnace & Anvil';
 let nearestSkillNode: ResourceNodeState | null = null;
 let lastQuickSlotSig = '';
 let lastBuffSig = '';
@@ -1062,7 +1065,7 @@ network.subscribe((msg: ServerMessage) => {
       if (msg.npc.role === 'blacksmith') openGameModal('forge');
       else if (msg.npc.role === 'pq_guide') openGameModal('party');
       else if (msg.npc.role === 'merchant') openGameModal('merchant');
-      else if (msg.npc.role === 'skilling_vendor') openGameModal('skilling_vendor');
+      else if (msg.npc.role === 'skilling_vendor' || msg.npc.role === 'miner') openGameModal('skilling_vendor');
       else if (msg.npc.role === 'banker') openGameModal('bank');
       break;
 
@@ -1094,6 +1097,11 @@ network.subscribe((msg: ServerMessage) => {
     case 'cooking_open':
       cookingCampfireName = msg.campfireName;
       openGameModal('cooking');
+      break;
+
+    case 'smithing_open':
+      smithingAnvilName = msg.anvilName;
+      openGameModal('smithing');
       break;
 
     case 'toast':
@@ -1218,6 +1226,9 @@ const joystick = new DynamicJoystick({
         break;
       case 'shrine':
         network.send({ type: 'interact_shrine', shrineId: hit.shrine.id });
+        break;
+      case 'pq_chest':
+        network.send({ type: 'pq_open_chest', chestId: hit.chest.id });
         break;
       case 'node':
         network.send({ type: 'interact_node', nodeId: hit.node.id });
@@ -1933,7 +1944,11 @@ function refreshOpenModalIfChanged(): void {
     qFilt: questFilter,
     qSrch: questSearch,
     tTab: talentsTab,
+    sTab: skillsTab,
     bFilt: bankFilter,
+    clog: selfPlayer.collectionLog,
+    cd: selfPlayer.claimedDiaries,
+    ds: selfPlayer.diaryStats,
     bs: selfPlayer.baseStats,
     ap: selfPlayer.unspentAp,
     spPts: selfPlayer.unspentSp,
@@ -1980,6 +1995,7 @@ function renderOpenModal(force: boolean): void {
     questFilter,
     questSearch,
     talentsTab,
+    skillsTab,
     bankFilter,
     activeDialogue,
     questCompleteEvent,
@@ -1987,6 +2003,7 @@ function renderOpenModal(force: boolean): void {
     lastUpgradeResult,
     lastScrollResult,
     cookingCampfireName,
+    smithingAnvilName,
     showMinimap: renderer.showMinimap,
     minimapScale: renderer.minimapScale,
     soundEnabled: audio.enabled,
@@ -2023,6 +2040,11 @@ function renderOpenModal(force: boolean): void {
     },
     onSetTalentsTab: (tab) => {
       talentsTab = tab;
+      modalBody.scrollTop = 0;
+      renderOpenModal(true);
+    },
+    onSetSkillsTab: (tab) => {
+      skillsTab = tab;
       modalBody.scrollTop = 0;
       renderOpenModal(true);
     },
@@ -2213,11 +2235,11 @@ function updateHud(): void {
     syncQuickSlotButton(btnMpPot, mpPotIcon, mpPotCount, 'E', eTplId, eQty);
   }
 
-  // Contextual Nearby Gathering / Cooking Action Pill ([G] Fish / Chop / Cook)
+  // Contextual Nearby Gathering / Cooking / Smithing Action Pill ([G] Fish / Chop / Mine / Cook / Smith)
   let bestNode: ResourceNodeState | null = null;
   let bestNodeDist = Infinity;
   for (const node of currentSnapshot?.resourceNodes ?? []) {
-    if (node.kind === 'tree' && (node.depletedUntil > serverNow || node.hp <= 0)) continue;
+    if ((node.kind === 'tree' || node.kind === 'ore_vein') && (node.depletedUntil > serverNow || node.hp <= 0)) continue;
     const d = Math.hypot(selfPlayer.x - node.x, selfPlayer.y - node.y);
     const maxR = node.kind === 'fishing_spot' ? 2.45 : 2.15;
     if (d <= maxR && d < bestNodeDist) {
@@ -2234,7 +2256,11 @@ function updateHud(): void {
         ? 'Fish'
         : bestNode.kind === 'campfire'
           ? 'Cook'
-          : `Chop ${bestNode.name.split(' (')[0]}`;
+          : bestNode.kind === 'anvil'
+            ? 'Smith'
+            : bestNode.kind === 'ore_vein'
+              ? `Mine ${bestNode.name.split(' (')[0]}`
+              : `Chop ${bestNode.name.split(' (')[0]}`;
   }
 
   const nearbyLoot =
@@ -2294,11 +2320,12 @@ function updateHud(): void {
     btnLeavePq.hidden = false;
     btnLeavePq.textContent = 'Leave PQ';
     pqStageTitle.textContent = `${pq.name} • ${pq.stageTitle}`;
-    pqObjective.textContent = pq.objectiveText;
-    const totalSec = Math.ceil(pq.timeLeftMs / 1000);
+    pqObjective.textContent = pq.runeHint ? `${pq.objectiveText} — ${pq.runeHint}` : pq.objectiveText;
+    const msLeft = pq.bonusRoomActive && typeof pq.bonusTimeLeftMs === 'number' ? pq.bonusTimeLeftMs : pq.timeLeftMs;
+    const totalSec = Math.ceil(msLeft / 1000);
     const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
     const sec = String(totalSec % 60).padStart(2, '0');
-    pqTimer.textContent = `${min}:${sec}`;
+    pqTimer.textContent = pq.bonusRoomActive ? `Bonus ${min}:${sec}` : `${min}:${sec}`;
     pqProgressFill.style.width = `${Math.min(100, (pq.progress / Math.max(1, pq.goal)) * 100)}%`;
     pqProgressText.textContent = `${pq.progress} / ${pq.goal}`;
   } else if (rift) {
