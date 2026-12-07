@@ -175,18 +175,25 @@ function buildValenhold(): ZoneBlueprint {
   // Scenic pond in SW corner
   paintRect(tiles, 2, 13, 5, 15, 'water');
 
+  // North-East forest path leading to Whisperwood Grove
+  paintRect(tiles, 18, 1, 19, 8, 'path');
+  tiles[0][18] = 'path';
+  tiles[0][19] = 'path';
+
   // Lush grove trees framing the village edges
   tiles[2][2] = 'tree';
   tiles[3][2] = 'tree';
   tiles[5][2] = 'tree';
-  tiles[2][19] = 'tree';
-  tiles[3][20] = 'tree';
-  tiles[6][20] = 'tree';
+  tiles[2][20] = 'tree';
+  tiles[3][21] = 'tree';
+  tiles[6][21] = 'tree';
   tiles[14][20] = 'tree';
   tiles[15][19] = 'tree';
   tiles[15][20] = 'tree';
 
-  // Open East exit gap to Meadows
+  // Open West exit gap to Mirrorlake Shores & East exit gap to Meadows
+  tiles[8][0] = 'path';
+  tiles[9][0] = 'path';
   tiles[8][23] = 'path';
   tiles[9][23] = 'path';
 
@@ -194,7 +201,7 @@ function buildValenhold(): ZoneBlueprint {
     map: {
       id: 'valenhold',
       name: 'Valenhold Haven',
-      subtitle: 'Safe Town • Forge, Training & Party Quests',
+      subtitle: 'Safe Town • Forge, Hearth, Training & Party Quests',
       width: w,
       height: h,
       isSafeZone: true,
@@ -236,10 +243,56 @@ function buildValenhold(): ZoneBlueprint {
           x: 16,
           y: 13,
           sprite: 'npc_merchant',
-          dialogue: 'Potions, Starlight Stones, and Warding Charms—stock up before hunting!'
+          dialogue: 'Potions, Fishing Poles, Hatchets, and Warding Charms—stock up before heading out!'
+        }
+      ],
+      resourceNodes: [
+        {
+          id: 'campfire_valenhold',
+          kind: 'campfire',
+          tierId: 'campfire',
+          name: 'Valenhold Cooking Hearth',
+          x: 13,
+          y: 12,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'fish_valenhold_pond',
+          kind: 'fishing_spot',
+          tierId: 'shallow_fish',
+          name: 'Village Pond (Lv.1)',
+          x: 5,
+          y: 13,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
         }
       ],
       portals: [
+        {
+          id: 'portal_to_mirrorlake',
+          x: 1,
+          y: 8,
+          label: 'Mirrorlake Shores (Fishing & Cooking)',
+          targetZoneId: 'mirrorlake',
+          targetX: 23,
+          targetY: 8
+        },
+        {
+          id: 'portal_to_whisperwood',
+          x: 18,
+          y: 1,
+          label: 'Whisperwood Grove (Woodcutting)',
+          targetZoneId: 'whisperwood',
+          targetX: 12,
+          targetY: 15
+        },
         {
           id: 'portal_to_meadows',
           x: 22,
@@ -457,8 +510,417 @@ function buildPqDungeon(id: string, name: string, floor: TileType): ZoneBlueprin
   };
 }
 
+function buildMirrorlake(): ZoneBlueprint {
+  const w = 26;
+  const h = 18;
+  const tiles = makeGrid(w, h, 'grass', 'tree');
+
+  // Crystal alpine lake filling the basin
+  paintRect(tiles, 3, 4, 18, 14, 'water');
+  // Natural shoreline curves (trim corners of lake for organic oval feel)
+  tiles[4][3] = 'grass';
+  tiles[4][4] = 'grass';
+  tiles[14][3] = 'grass';
+  tiles[14][4] = 'grass';
+  tiles[4][18] = 'grass';
+  tiles[14][18] = 'grass';
+
+  // Scenic dirt trails from East entrance (Valenhold) & North entrance (Whisperwood)
+  paintRect(tiles, 19, 8, 25, 9, 'path');
+  paintRect(tiles, 19, 2, 20, 14, 'path');
+  paintRect(tiles, 11, 1, 12, 3, 'path');
+  paintRect(tiles, 11, 2, 19, 3, 'path');
+  paintRect(tiles, 9, 15, 20, 15, 'path');
+
+  // Cozy stone campfire apron on the eastern shore
+  paintRect(tiles, 20, 11, 21, 12, 'stone');
+
+  // Three timber fishing piers extending cleanly into the lake
+  paintRect(tiles, 16, 8, 19, 9, 'bridge'); // East Main Pier
+  paintRect(tiles, 11, 4, 12, 6, 'bridge'); // North Cove Pier
+  paintRect(tiles, 9, 12, 10, 14, 'bridge'); // South Lilypad Pier
+
+  // Open portal gaps
+  tiles[8][25] = 'path';
+  tiles[9][25] = 'path';
+  tiles[0][11] = 'path';
+  tiles[0][12] = 'path';
+
+  // Decorative pines along west shore
+  tiles[2][3] = 'tree';
+  tiles[2][6] = 'tree';
+  tiles[16][4] = 'tree';
+  tiles[15][23] = 'tree';
+  tiles[3][23] = 'tree';
+
+  return {
+    map: {
+      id: 'mirrorlake',
+      name: 'Mirrorlake Shores',
+      subtitle: 'Peaceful Zone • Fishing Piers & Lakeside Hearth',
+      width: w,
+      height: h,
+      isSafeZone: true,
+      spawnX: 23,
+      spawnY: 8,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_angler',
+          name: 'Old Barnaby the Angler',
+          role: 'skilling_vendor',
+          x: 21,
+          y: 7,
+          sprite: 'npc_angler',
+          dialogue: 'Tight lines, traveler! Grab a stronger Fishing Pole or Axe, cast off the piers, and cook your catch by the fire.'
+        }
+      ],
+      resourceNodes: [
+        {
+          id: 'fish_mirror_shallow_1',
+          kind: 'fishing_spot',
+          tierId: 'shallow_fish',
+          name: 'Shallow Pool (Lv.1)',
+          x: 17,
+          y: 7,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'fish_mirror_shallow_2',
+          kind: 'fishing_spot',
+          tierId: 'shallow_fish',
+          name: 'Shallow Pool (Lv.1)',
+          x: 17,
+          y: 10,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'fish_mirror_cove_1',
+          kind: 'fishing_spot',
+          tierId: 'cove_fish',
+          name: 'Lilypad Cove (Lv.3)',
+          x: 13,
+          y: 5,
+          reqLevel: 3,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'fish_mirror_cove_2',
+          kind: 'fishing_spot',
+          tierId: 'cove_fish',
+          name: 'Lilypad Cove (Lv.3)',
+          x: 8,
+          y: 13,
+          reqLevel: 3,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'fish_mirror_deep_1',
+          kind: 'fishing_spot',
+          tierId: 'deep_fish',
+          name: 'Deep Dropoff (Lv.5)',
+          x: 15,
+          y: 8,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'fish_mirror_deep_2',
+          kind: 'fishing_spot',
+          tierId: 'deep_fish',
+          name: 'Deep Dropoff (Lv.5)',
+          x: 11,
+          y: 7,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'campfire_mirrorlake',
+          kind: 'campfire',
+          tierId: 'campfire',
+          name: 'Lakeside Campfire',
+          x: 20,
+          y: 11,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_mirrorlake_town',
+          x: 24,
+          y: 8,
+          label: 'Valenhold Haven (Town)',
+          targetZoneId: 'valenhold',
+          targetX: 2,
+          targetY: 8
+        },
+        {
+          id: 'portal_mirrorlake_wood',
+          x: 11,
+          y: 1,
+          label: 'Whisperwood Grove (Woodcutting)',
+          targetZoneId: 'whisperwood',
+          targetX: 2,
+          targetY: 10
+        }
+      ]
+    },
+    spawns: []
+  };
+}
+
+function buildWhisperwood(): ZoneBlueprint {
+  const w = 26;
+  const h = 18;
+  const tiles = makeGrid(w, h, 'grass', 'tree');
+
+  // Winding sunlit woodland trails
+  paintRect(tiles, 1, 9, 23, 10, 'path');
+  paintRect(tiles, 12, 2, 13, 16, 'path');
+  // Central woodcutter clearing
+  paintRect(tiles, 10, 7, 15, 11, 'path');
+  paintRect(tiles, 11, 8, 12, 9, 'stone');
+
+  // Small tranquil forest brook in NW corner
+  paintRect(tiles, 2, 2, 5, 4, 'water');
+
+  // Open South exit to Valenhold & West exit to Mirrorlake Shores
+  tiles[17][12] = 'path';
+  tiles[17][13] = 'path';
+  tiles[9][0] = 'path';
+  tiles[10][0] = 'path';
+
+  // Scenic non-harvestable border pines
+  tiles[2][16] = 'tree';
+  tiles[2][23] = 'tree';
+  tiles[15][3] = 'tree';
+  tiles[15][22] = 'tree';
+
+  return {
+    map: {
+      id: 'whisperwood',
+      name: 'Whisperwood Grove',
+      subtitle: 'Peaceful Zone • Timber Groves & Woodcutter Camp',
+      width: w,
+      height: h,
+      isSafeZone: true,
+      spawnX: 12,
+      spawnY: 15,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_woodsman',
+          name: 'Forester Rowan',
+          role: 'skilling_vendor',
+          x: 14,
+          y: 8,
+          sprite: 'npc_angler',
+          dialogue: 'Keep your blade sharp! Chop Oak, Birch, Willow, and Elderwood here to fuel your cooking fires.'
+        }
+      ],
+      resourceNodes: [
+        // Lv.1 Oak Trees
+        {
+          id: 'tree_oak_1',
+          kind: 'tree',
+          tierId: 'oak_tree',
+          name: 'Oak Tree (Lv.1)',
+          x: 7,
+          y: 6,
+          reqLevel: 1,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 16_000
+        },
+        {
+          id: 'tree_oak_2',
+          kind: 'tree',
+          tierId: 'oak_tree',
+          name: 'Oak Tree (Lv.1)',
+          x: 10,
+          y: 13,
+          reqLevel: 1,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 16_000
+        },
+        {
+          id: 'tree_oak_3',
+          kind: 'tree',
+          tierId: 'oak_tree',
+          name: 'Oak Tree (Lv.1)',
+          x: 16,
+          y: 12,
+          reqLevel: 1,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 16_000
+        },
+        // Lv.3 Silver Birch
+        {
+          id: 'tree_birch_1',
+          kind: 'tree',
+          tierId: 'birch_tree',
+          name: 'Silver Birch (Lv.3)',
+          x: 6,
+          y: 13,
+          reqLevel: 3,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        },
+        {
+          id: 'tree_birch_2',
+          kind: 'tree',
+          tierId: 'birch_tree',
+          name: 'Silver Birch (Lv.3)',
+          x: 16,
+          y: 6,
+          reqLevel: 3,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        },
+        {
+          id: 'tree_birch_3',
+          kind: 'tree',
+          tierId: 'birch_tree',
+          name: 'Silver Birch (Lv.3)',
+          x: 20,
+          y: 7,
+          reqLevel: 3,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        },
+        // Lv.5 Weeping Willow
+        {
+          id: 'tree_willow_1',
+          kind: 'tree',
+          tierId: 'willow_tree',
+          name: 'Weeping Willow (Lv.5)',
+          x: 8,
+          y: 3,
+          reqLevel: 5,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 24_000
+        },
+        {
+          id: 'tree_willow_2',
+          kind: 'tree',
+          tierId: 'willow_tree',
+          name: 'Weeping Willow (Lv.5)',
+          x: 19,
+          y: 13,
+          reqLevel: 5,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 24_000
+        },
+        // Lv.7 Ancient Elderwood
+        {
+          id: 'tree_elder_1',
+          kind: 'tree',
+          tierId: 'elderwood_tree',
+          name: 'Ancient Elderwood (Lv.7)',
+          x: 21,
+          y: 4,
+          reqLevel: 7,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 28_000
+        },
+        {
+          id: 'tree_elder_2',
+          kind: 'tree',
+          tierId: 'elderwood_tree',
+          name: 'Ancient Elderwood (Lv.7)',
+          x: 22,
+          y: 12,
+          reqLevel: 7,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 28_000
+        },
+        // Woodcutter Campfire Hearth
+        {
+          id: 'campfire_whisperwood',
+          kind: 'campfire',
+          tierId: 'campfire',
+          name: 'Woodcutter Campfire',
+          x: 11,
+          y: 8,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_whisperwood_town',
+          x: 12,
+          y: 16,
+          label: 'Valenhold Haven (Town)',
+          targetZoneId: 'valenhold',
+          targetX: 18,
+          targetY: 2
+        },
+        {
+          id: 'portal_whisperwood_lake',
+          x: 1,
+          y: 10,
+          label: 'Mirrorlake Shores (Fishing)',
+          targetZoneId: 'mirrorlake',
+          targetX: 11,
+          targetY: 2
+        }
+      ]
+    },
+    spawns: []
+  };
+}
+
 export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = {
   valenhold: buildValenhold(),
+  mirrorlake: buildMirrorlake(),
+  whisperwood: buildWhisperwood(),
   meadows: buildMeadows(),
   ruins: buildRuins()
 };

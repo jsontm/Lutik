@@ -363,7 +363,7 @@ function drawRanger32(pose: WalkPose): HTMLCanvasElement {
   return applyPixelOutline(c, '#181f16');
 }
 
-function drawNpc32(role: 'blacksmith' | 'pq' | 'healer' | 'merchant'): HTMLCanvasElement {
+function drawNpc32(role: 'blacksmith' | 'pq' | 'healer' | 'merchant' | 'angler'): HTMLCanvasElement {
   const c = makeCanvas(32, 32, (ctx) => {
     // Grounded boots on bottom row 27..30 (outline on row 31)
     const bootCol = role === 'healer' ? '#574a3e' : '#3d2a1c';
@@ -435,6 +435,29 @@ function drawNpc32(role: 'blacksmith' | 'pq' | 'healer' | 'merchant'): HTMLCanva
       px(ctx, 13, 9, '#241e1a', 2, 2);
       px(ctx, 18, 9, '#241e1a', 2, 2);
       px(ctx, 11, 13, '#58b873', 10, 1);
+    } else if (role === 'angler') {
+      // Old Barnaby / Forester Rowan: Forest-teal vest, woven straw sunhat, bamboo rod!
+      px(ctx, 8, 14, '#2f6e5b', 16, 10);
+      px(ctx, 10, 14, '#438f78', 10, 7);
+      px(ctx, 11, 18, '#5e3c20', 10, 2);
+      px(ctx, 15, 18, '#e8bc4f', 2, 2);
+      // Wicker fishing creel on left hip & fishing pole over right shoulder
+      px(ctx, 5, 18, '#a67b46', 4, 5);
+      px(ctx, 6, 19, '#cfa263', 2, 3);
+      px(ctx, 25, 4, '#8f5d32', 2, 21);
+      px(ctx, 27, 5, '#c9ecff', 1, 10);
+      px(ctx, 26, 15, '#e04238', 3, 2);
+      // Wide-brimmed woven straw sunhat with crimson band & friendly white beard
+      px(ctx, 10, 3, '#e3be68', 12, 4);
+      px(ctx, 11, 3, '#f7da88', 7, 2);
+      px(ctx, 10, 6, '#c94338', 12, 1);
+      px(ctx, 6, 7, '#c79e48', 20, 2);
+      px(ctx, 7, 7, '#edd07c', 16, 1);
+      px(ctx, 11, 9, '#f0c49e', 10, 5);
+      px(ctx, 13, 10, '#1f1b18', 2, 2);
+      px(ctx, 18, 10, '#1f1b18', 2, 2);
+      px(ctx, 11, 12, '#e8e4dc', 10, 4);
+      px(ctx, 13, 13, '#ffffff', 6, 2);
     } else {
       // Bram the Quartermaster: Wide-brimmed traveler's hat, russet vest, golden coin pouch
       px(ctx, 8, 14, '#6b4b30', 16, 10);
@@ -1065,6 +1088,150 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
 
   obj.set('obelisk_off', makeObelisk(false));
   obj.set('obelisk_on', makeObelisk(true));
+
+  // Cozy animated stone-ringed Campfire Hearth (3 flickering frames)
+  const makeCampfire = (frame: number) =>
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Stone hearth ring
+        px(ctx, 7, 22, '#5c5752', 18, 6);
+        px(ctx, 5, 24, '#706a64', 22, 4);
+        px(ctx, 8, 21, '#8c867f', 4, 2);
+        px(ctx, 20, 21, '#8c867f', 4, 2);
+        px(ctx, 13, 25, '#8c867f', 6, 3);
+        px(ctx, 7, 25, '#47433f', 4, 3);
+        px(ctx, 21, 25, '#47433f', 4, 3);
+        // Crossed firewood logs & glowing ember bed
+        px(ctx, 9, 20, '#5c361a', 14, 4);
+        px(ctx, 11, 21, '#8c5328', 10, 2);
+        px(ctx, 11, 22, '#ff591c', 10, 2);
+        // Dancing layered pixel flame tongues
+        const sway = frame === 1 ? -1 : frame === 2 ? 1 : 0;
+        const tall = frame === 1 ? 2 : frame === 2 ? 1 : 0;
+        px(ctx, 11, 14 - tall, '#e64219', 10, 8 + tall);
+        px(ctx, 12 + sway, 10 - tall, '#ff6b1a', 8, 11 + tall);
+        px(ctx, 13 + sway, 12 - tall, '#ffad29', 6, 9 + tall);
+        px(ctx, 14 + sway, 15, '#fff394', 4, 6);
+        // Tiny rising ember spark
+        px(ctx, 15 - sway * 2, 6 - frame, '#ffe066', 2, 2);
+        // Iron cooking tripod grate legs over the fire
+        px(ctx, 8, 12, '#3a3d45', 2, 11);
+        px(ctx, 22, 12, '#3a3d45', 2, 11);
+        px(ctx, 9, 11, '#585d69', 14, 2);
+      }),
+      '#18120e'
+    );
+
+  obj.set('campfire_0', makeCampfire(0));
+  obj.set('campfire_1', makeCampfire(1));
+  obj.set('campfire_2', makeCampfire(2));
+
+  // Harvestable Tree Species (32x40 tall lush trees so each woodcutting tier looks distinct!)
+  const makeHarvestTree = (species: 'oak' | 'birch' | 'willow' | 'elderwood') =>
+    applyPixelOutline(
+      makeCanvas(32, 40, (ctx) => {
+        const trunkDark =
+          species === 'birch' ? '#b0aaa0' : species === 'willow' ? '#4a523c' : species === 'elderwood' ? '#2c1e38' : '#4a2c16';
+        const trunkMid =
+          species === 'birch' ? '#dedad0' : species === 'willow' ? '#697554' : species === 'elderwood' ? '#49315e' : '#734522';
+        const trunkHi =
+          species === 'birch' ? '#f5f2eb' : species === 'willow' ? '#85946c' : species === 'elderwood' ? '#6b4987' : '#965d32';
+
+        // Gnarled roots & sturdy trunk
+        px(ctx, 11, 25, trunkDark, 10, 13);
+        px(ctx, 12, 24, trunkMid, 8, 13);
+        px(ctx, 13, 25, trunkHi, 3, 11);
+        px(ctx, 9, 35, trunkDark, 4, 3);
+        px(ctx, 19, 35, trunkDark, 4, 3);
+        if (species === 'birch') {
+          px(ctx, 12, 28, '#36332f', 4, 1);
+          px(ctx, 16, 32, '#36332f', 3, 1);
+          px(ctx, 13, 35, '#36332f', 3, 1);
+        } else if (species === 'elderwood') {
+          px(ctx, 14, 29, '#ffae3b', 2, 4);
+          px(ctx, 15, 30, '#fff099', 1, 2);
+        }
+
+        // Layered species canopy
+        const cDark =
+          species === 'birch'
+            ? '#528024'
+            : species === 'willow'
+              ? '#245940'
+              : species === 'elderwood'
+                ? '#361f54'
+                : '#1f5425';
+        const cMid =
+          species === 'birch'
+            ? '#88bf36'
+            : species === 'willow'
+              ? '#3d8f66'
+              : species === 'elderwood'
+                ? '#5c368f'
+                : '#35853b';
+        const cHi =
+          species === 'birch'
+            ? '#d9eb52'
+            : species === 'willow'
+              ? '#78cc99'
+              : species === 'elderwood'
+                ? '#a36bf0'
+                : '#6cc452';
+
+        px(ctx, 4, 12, cDark, 24, 15);
+        px(ctx, 7, 6, cDark, 18, 8);
+        px(ctx, 5, 11, cMid, 22, 12);
+        px(ctx, 8, 5, cMid, 16, 8);
+        px(ctx, 11, 3, cMid, 10, 4);
+        // Sunlit leaf clusters
+        px(ctx, 8, 7, cHi, 7, 4);
+        px(ctx, 16, 6, cHi, 6, 4);
+        px(ctx, 7, 13, cHi, 6, 3);
+        px(ctx, 18, 12, cHi, 7, 3);
+        px(ctx, 12, 16, cHi, 5, 3);
+
+        if (species === 'willow') {
+          // Graceful drooping willow vine fronds
+          px(ctx, 5, 22, cMid, 3, 9);
+          px(ctx, 9, 23, cHi, 2, 8);
+          px(ctx, 21, 23, cHi, 2, 8);
+          px(ctx, 24, 22, cMid, 3, 9);
+        } else if (species === 'elderwood') {
+          // Twinkling golden-amber spirit blossoms in canopy!
+          px(ctx, 10, 9, '#ffd54f', 2, 2);
+          px(ctx, 19, 8, '#ffe885', 2, 2);
+          px(ctx, 14, 14, '#ffae3b', 2, 2);
+          px(ctx, 21, 16, '#ffd54f', 2, 2);
+          px(ctx, 8, 17, '#ffe885', 2, 2);
+        }
+      }),
+      '#141a12'
+    );
+
+  obj.set('tree_oak', makeHarvestTree('oak'));
+  obj.set('tree_birch', makeHarvestTree('birch'));
+  obj.set('tree_willow', makeHarvestTree('willow'));
+  obj.set('tree_elderwood', makeHarvestTree('elderwood'));
+
+  // Freshly Chopped Tree Stump (shown while a harvestable tree regrows)
+  obj.set(
+    'tree_stump',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 9, 20, '#4f2f18', 14, 9);
+        px(ctx, 7, 25, '#4f2f18', 4, 4);
+        px(ctx, 21, 25, '#4f2f18', 4, 4);
+        px(ctx, 10, 21, '#784a26', 12, 7);
+        px(ctx, 11, 21, '#996236', 4, 6);
+        // Fresh pale cut wood rings on top
+        px(ctx, 10, 18, '#cfa46b', 12, 4);
+        px(ctx, 11, 19, '#ebd09b', 10, 2);
+        px(ctx, 14, 19, '#9e6f3d', 4, 1);
+      }),
+      '#18120e'
+    )
+  );
+
   return obj;
 }
 
@@ -1353,6 +1520,7 @@ export class SpriteAtlas {
     this.npcs.set('npc_pq', drawNpc32('pq'));
     this.npcs.set('npc_healer', drawNpc32('healer'));
     this.npcs.set('npc_merchant', drawNpc32('merchant'));
+    this.npcs.set('npc_angler', drawNpc32('angler'));
 
     this.monsters = buildMonsters32();
     this.objects = buildObjects32();

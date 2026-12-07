@@ -1,6 +1,7 @@
 import {
   CLASS_DEFS,
   findFacingTargetMonster,
+  getPlayerMoveSpeedMultiplier,
   isBoxWalkable,
   moveContinuous,
   PLAYER_SPEED_TILES_PER_SEC,
@@ -15,6 +16,7 @@ import {
   type PlayerState,
   type PortalState,
   type ProjectileState,
+  type ResourceNodeState,
   type TileType,
   type ZoneMapData,
   type ZoneSnapshot
@@ -68,6 +70,7 @@ export type TapPickResult =
   | { kind: 'monster'; monster: MonsterState }
   | { kind: 'npc'; npc: NpcState }
   | { kind: 'obelisk'; obelisk: ObeliskState }
+  | { kind: 'node'; node: ResourceNodeState }
   | { kind: 'portal'; portal: PortalState }
   | { kind: 'loot'; loot: GroundLoot }
   | { kind: 'tile'; x: number; y: number };
@@ -436,6 +439,9 @@ export class WorldRenderer {
     );
     if (this.connected && stickMag >= 0.05 && this.map && !isInDodgeOrBlink) {
       // 60/120 FPS client-side prediction using exact same shared collision physics
+      const moveSpeed =
+        PLAYER_SPEED_TILES_PER_SEC *
+        (this.self ? getPlayerMoveSpeedMultiplier(this.self, this.snapshot?.serverTime ?? Date.now()) : 1);
       const next = moveContinuous(
         this.map,
         cur.x,
@@ -443,7 +449,7 @@ export class WorldRenderer {
         this.localStickVx,
         this.localStickVy,
         dtSec,
-        PLAYER_SPEED_TILES_PER_SEC
+        moveSpeed
       );
       cur.x = next.x;
       cur.y = next.y;
@@ -519,6 +525,15 @@ export class WorldRenderer {
       const cy = (ob.y + 0.5) * ts;
       if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * 0.74) {
         return { kind: 'obelisk', obelisk: ob };
+      }
+    }
+
+    for (const node of this.snapshot.resourceNodes ?? []) {
+      const cx = (node.x + 0.5) * ts;
+      const cy = (node.y + 0.5) * ts;
+      const hitR = node.kind === 'tree' ? ts * 0.8 : ts * 0.76;
+      if (Math.hypot(worldPxX - cx, worldPxY - cy) <= hitR) {
+        return { kind: 'node', node };
       }
     }
 
@@ -1031,13 +1046,157 @@ export class WorldRenderer {
       });
     }
 
+    // Skilling Resource Nodes (Fishing Spots, Campfire Hearths, and Harvestable Timber Trees)
+    const serverNowForNodes = this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
+    const campfireFrame = Math.floor(now / 170) % 3;
+    for (const node of this.snapshot.resourceNodes ?? []) {
+      const cx = (node.x + 0.5) * ts;
+      const cy = (node.y + 0.5) * ts;
+
+      if (node.kind === 'fishing_spot') {
+        const tierColor =
+          node.tierId === 'deep_fish' ? '#b388ff' : node.tierId === 'cove_fish' ? '#ffd54f' : '#7ae8ff';
+        const ripplePhase = ((now / 1500 + node.x * 0.23 + node.y * 0.17) % 1);
+        const ripple2 = ((ripplePhase + 0.5) % 1);
+        yItems.push({
+          sortY: (node.y + 0.3) * ts,
+          draw: () => {
+            ctx.save();
+            // Twin shimmering concentric water rings
+            for (const ph of [ripplePhase, ripple2]) {
+              const rx = ts * (0.14 + ph * 0.34);
+              const ry = rx * 0.52;
+              ctx.globalAlpha = (1 - ph) * 0.78;
+              ctx.strokeStyle = tierColor;
+              ctx.lineWidth = 1.8;
+              ctx.beginPath();
+              ctx.ellipse(cx, cy + ts * 0.04, rx, ry, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            // Subtle rising silver fish silhouette glint every few seconds
+            const jumpCycle = ((now / 2600 + node.x * 0.37) % 1);
+            if (jumpCycle < 0.26) {
+              const jt = jumpCycle / 0.26;
+              const jx = cx + (jt - 0.5) * ts * 0.36;
+              const jy = cy - Math.sin(jt * Math.PI) * ts * 0.32;
+              ctx.globalAlpha = Math.sin(jt * Math.PI);
+              ctx.fillStyle = tierColor;
+              ctx.fillRect(Math.round(jx - 3), Math.round(jy - 2), 6, 3);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(Math.round(jx - 1), Math.round(jy - 2), 2, 1);
+            }
+            ctx.restore();
+          }
+        });
+        labelDraws.push(() => {
+          this.drawWorldLabel(ctx, `🎣 ${node.name}`, cx, node.y * ts - 2, tierColor);
+        });
+      } else if (node.kind === 'campfire') {
+        const fireImg = this.atlas.objects.get(`campfire_${campfireFrame}`);
+        yItems.push({
+          sortY: (node.y + 0.94) * ts,
+          draw: () => {
+            // Warm flickering firelight pool on the ground
+            const flicker = 0.85 + 0.15 * Math.sin(now / 110 + node.x);
+            const glowR = ts * 1.15 * flicker;
+            const grad = ctx.createRadialGradient(cx, cy + ts * 0.1, 4, cx, cy + ts * 0.1, glowR);
+            grad.addColorStop(0, 'rgba(255, 162, 64, 0.34)');
+            grad.addColorStop(0.55, 'rgba(255, 110, 32, 0.12)');
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(cx, cy + ts * 0.1, glowR, 0, Math.PI * 2);
+            ctx.fill();
+
+            this.drawShadow(ctx, cx, (node.y + 0.92) * ts, ts * 0.34);
+            if (fireImg) {
+              ctx.drawImage(fireImg, node.x * ts, node.y * ts, ts, ts);
+            }
+            // Rising cozy campfire smoke & ember motes
+            for (let s = 0; s < 2; s++) {
+              const ph = ((now / 1500 + s * 0.5) % 1);
+              const sx = cx + Math.sin(ph * 5 + s) * 4;
+              const sy = (node.y + 0.25) * ts - ph * ts * 0.72;
+              ctx.save();
+              ctx.globalAlpha = (1 - ph) * 0.55;
+              ctx.fillStyle = s === 0 ? '#ffd56b' : '#ded8ce';
+              ctx.fillRect(Math.round(sx), Math.round(sy), s === 0 ? 2 : 3, s === 0 ? 2 : 3);
+              ctx.restore();
+            }
+          }
+        });
+        labelDraws.push(() => {
+          this.drawWorldLabel(ctx, `🔥 ${node.name}`, cx, node.y * ts - 4, '#ffbe6b');
+        });
+      } else if (node.kind === 'tree') {
+        const isDepleted = node.depletedUntil > serverNowForNodes || node.hp <= 0;
+        const speciesKey =
+          node.tierId === 'birch_tree'
+            ? 'tree_birch'
+            : node.tierId === 'willow_tree'
+              ? 'tree_willow'
+              : node.tierId === 'elderwood_tree'
+                ? 'tree_elderwood'
+                : 'tree_oak';
+        const spriteImg = this.atlas.objects.get(isDepleted ? 'tree_stump' : speciesKey);
+        const labelColor =
+          node.tierId === 'elderwood_tree'
+            ? '#d6a6ff'
+            : node.tierId === 'willow_tree'
+              ? '#78e3ad'
+              : node.tierId === 'birch_tree'
+                ? '#e8f582'
+                : '#a6e68a';
+
+        yItems.push({
+          sortY: (node.y + 0.96) * ts,
+          draw: () => {
+            this.drawShadow(ctx, cx, (node.y + 0.94) * ts, isDepleted ? ts * 0.28 : ts * 0.4);
+            if (spriteImg) {
+              if (isDepleted) {
+                ctx.drawImage(spriteImg, node.x * ts, node.y * ts, ts, ts);
+              } else {
+                ctx.drawImage(spriteImg, node.x * ts, (node.y - 0.25) * ts, ts, ts * 1.25);
+              }
+            }
+          }
+        });
+        labelDraws.push(() => {
+          if (isDepleted) {
+            const secs = Math.max(1, Math.ceil((node.depletedUntil - serverNowForNodes) / 1000));
+            this.drawWorldLabel(ctx, `Regrowing (${secs}s)`, cx, node.y * ts + 2, '#b0a79b');
+          } else {
+            // Subtle chop durability bar when partially chopped
+            if (node.hp < node.maxHp) {
+              const barW = Math.round(ts * 0.72);
+              const barX = cx - barW / 2;
+              const barY = (node.y - 0.26) * ts - 2;
+              ctx.fillStyle = 'rgba(0,0,0,0.78)';
+              ctx.fillRect(barX - 1, barY - 1, barW + 2, 6);
+              ctx.fillStyle = '#9ae66e';
+              ctx.fillRect(barX, barY, Math.max(0, barW * (node.hp / Math.max(1, node.maxHp))), 4);
+            }
+            this.drawWorldLabel(ctx, `🪓 ${node.name}`, cx, (node.y - 0.28) * ts - 4, labelColor);
+          }
+        });
+      }
+    }
+
     // NPCs (32x32 grounded flush onto their shadow)
     for (const npc of this.snapshot.npcs) {
       const x = npc.x * ts;
       const y = npc.y * ts;
       const img = this.atlas.npcs.get(npc.sprite);
       const badge =
-        npc.role === 'blacksmith' ? '⚒ ' : npc.role === 'pq_guide' ? '★ ' : npc.role === 'healer' ? '✚ ' : '◈ ';
+        npc.role === 'blacksmith'
+          ? '⚒ '
+          : npc.role === 'pq_guide'
+            ? '★ '
+            : npc.role === 'healer'
+              ? '✚ '
+              : npc.role === 'skilling_vendor'
+                ? '🎣 '
+                : '◈ ';
       yItems.push({
         sortY: (npc.y + 0.98) * ts,
         draw: () => {
@@ -1975,6 +2134,71 @@ export class WorldRenderer {
             ctx.stroke();
             ctx.restore();
           }
+
+          // Live Fishing Pole + Taut Fishing Line + Bobbing Float!
+          if (p.activeSkill === 'fishing' && typeof p.skillTargetX === 'number' && typeof p.skillTargetY === 'number') {
+            const handX = px + ts * (facingLeft ? 0.24 : 0.76);
+            const handY = drawY + ts * 0.52;
+            const targetX = (p.skillTargetX + 0.5) * ts;
+            const targetY = (p.skillTargetY + 0.52) * ts + Math.sin(now / 190) * 2.2;
+            const dirSign = targetX < handX ? -1 : 1;
+            const rodTipX = handX + dirSign * ts * 0.58;
+            const rodTipY = handY - ts * 0.46 + Math.sin(now / 260) * 1.6;
+
+            ctx.save();
+            // Wooden fishing pole shaft
+            ctx.strokeStyle = '#1d140c';
+            ctx.lineWidth = 4.5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(handX, handY);
+            ctx.lineTo(rodTipX, rodTipY);
+            ctx.stroke();
+            ctx.strokeStyle = '#b88246';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(handX, handY);
+            ctx.lineTo(rodTipX, rodTipY);
+            ctx.stroke();
+
+            // Shimmering cast fishing line curving down into the water
+            ctx.strokeStyle = 'rgba(220, 245, 255, 0.85)';
+            ctx.lineWidth = 1.25;
+            ctx.beginPath();
+            ctx.moveTo(rodTipX, rodTipY);
+            ctx.quadraticCurveTo((rodTipX + targetX) / 2, Math.max(rodTipY, targetY) - ts * 0.14, targetX, targetY);
+            ctx.stroke();
+
+            // Bobbing red-and-white float + ripple ring
+            const bobRing = ((now / 900) % 1);
+            ctx.strokeStyle = `rgba(140, 232, 255, ${(1 - bobRing) * 0.75})`;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.ellipse(targetX, targetY + 3, 5 + bobRing * 12, 3 + bobRing * 6, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = '#18120e';
+            ctx.fillRect(Math.round(targetX - 4), Math.round(targetY - 4), 8, 8);
+            ctx.fillStyle = '#e53935';
+            ctx.fillRect(Math.round(targetX - 3), Math.round(targetY - 3), 6, 3);
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(Math.round(targetX - 3), Math.round(targetY), 6, 3);
+            ctx.restore();
+          }
+
+          // Live Woodcutting Axe Gleam when chopping a tree!
+          if (p.activeSkill === 'woodcutting' && typeof p.skillTargetX === 'number' && typeof p.skillTargetY === 'number') {
+            const axeSprite = getItemSpriteCanvas('iron_hatchet');
+            const swingPhase = Math.sin(now / 130);
+            const dirSign = p.skillTargetX < vp.x ? -1 : 1;
+            ctx.save();
+            ctx.translate(px + ts * (dirSign < 0 ? 0.25 : 0.75), drawY + ts * 0.48);
+            ctx.scale(dirSign, 1);
+            ctx.rotate(-0.55 + swingPhase * 0.55);
+            const axeSz = Math.round(ts * 0.58);
+            ctx.drawImage(axeSprite, -axeSz * 0.25, -axeSz * 0.75, axeSz, axeSz);
+            ctx.restore();
+          }
         }
       });
 
@@ -2133,6 +2357,34 @@ export class WorldRenderer {
         ctx.globalAlpha = 1;
         if (fx.text) {
           this.drawFloatingText(ctx, fx.text, cx, cy - 16 - t * 28, fx.color, 1 - t, 15);
+        }
+      } else if (fx.kind === 'chop' || fx.kind === 'splash' || fx.kind === 'cook') {
+        const cx = (fx.toX + 0.5) * ts;
+        const cy = (fx.toY + 0.5) * ts;
+        ctx.save();
+        ctx.globalAlpha = 1 - t;
+        for (let pIdx = 0; pIdx < 6; pIdx++) {
+          const ang = (pIdx / 6) * Math.PI * 2 + 0.35;
+          const dist = t * ts * (fx.kind === 'splash' ? 0.52 : 0.44);
+          const px0 = cx + Math.cos(ang) * dist;
+          const py0 = cy + Math.sin(ang) * dist * 0.65 - Math.sin(t * Math.PI) * 10;
+          ctx.fillStyle =
+            fx.kind === 'splash'
+              ? pIdx % 2 === 0
+                ? '#9beeff'
+                : '#ffffff'
+              : fx.kind === 'cook'
+                ? pIdx % 2 === 0
+                  ? '#ffd54f'
+                  : '#ff8a3d'
+                : pIdx % 2 === 0
+                  ? '#d6a465'
+                  : '#8f5d32';
+          ctx.fillRect(Math.round(px0 - 2), Math.round(py0 - 2), 4, 4);
+        }
+        ctx.restore();
+        if (fx.text) {
+          this.drawFloatingText(ctx, fx.text, cx, cy - 16 - t * 28, fx.color, 1 - t * 0.85, 14);
         }
       } else {
         const x = (fx.toX + 0.5) * ts;
@@ -2715,6 +2967,12 @@ export class WorldRenderer {
     ctx.fillStyle = '#6fe6ff';
     for (const p of this.snapshot.portals) {
       ctx.fillRect(x0 + p.x * scale, y0 + p.y * scale, portalDot, portalDot);
+    }
+
+    const nodeDot = Math.max(2.2, scale);
+    for (const n of this.snapshot.resourceNodes ?? []) {
+      ctx.fillStyle = n.kind === 'fishing_spot' ? '#38bdf8' : n.kind === 'campfire' ? '#ff9933' : '#7ae362';
+      ctx.fillRect(x0 + n.x * scale, y0 + n.y * scale, nodeDot, nodeDot);
     }
 
     const mobDot = Math.max(2.2, scale);

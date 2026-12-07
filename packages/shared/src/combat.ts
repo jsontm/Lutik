@@ -58,6 +58,7 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     bonusCrit += buff.critBonus ?? 0;
     bonusDefense += buff.defenseBonus ?? 0;
     bonusAttack += buff.attackBonus ?? 0;
+    bonusMagic += buff.magicBonus ?? 0;
   }
 
   const lvlDelta = Math.max(0, player.level - 1);
@@ -89,6 +90,16 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     primarySkillLevel: primarySkill.level,
     defenseSkillLevel: defSkill.level
   };
+}
+
+export function getPlayerMoveSpeedMultiplier(player: Pick<PlayerState, 'buffs'>, nowMs = Date.now()): number {
+  let bonus = 0;
+  for (const buff of player.buffs) {
+    if (buff.expiresAt > nowMs && buff.moveSpeedBonus) {
+      bonus += buff.moveSpeedBonus;
+    }
+  }
+  return 1 + Math.min(0.45, Math.max(0, bonus));
 }
 
 export interface DamageRollResult {

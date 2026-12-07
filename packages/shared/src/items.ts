@@ -357,12 +357,338 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'ring',
     description: 'Heirloom band prized by adventurers across the realm.',
     sellValue: 110
+  },
+
+  // Gathering Tools (Fishing Poles & Woodcutting Axes)
+  wooden_fishing_pole: {
+    id: 'wooden_fishing_pole',
+    name: 'Ash Fishing Pole',
+    kind: 'tool',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'fishing_pole',
+    description: 'Supple ash rod for casting into lakes and ponds. Works straight from your Bag.',
+    sellValue: 15,
+    toolKind: 'fishing_pole',
+    toolTier: 1,
+    reqSkillLevel: 1,
+    defaultRarity: 'common'
+  },
+  riverwood_rod: {
+    id: 'riverwood_rod',
+    name: 'Riverwood Pole',
+    kind: 'tool',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'fishing_pole',
+    description: 'Tier 2 Fishing Pole (Req Fishing Lv.3). Wider catch bar & higher chance for rare fish.',
+    sellValue: 90,
+    toolKind: 'fishing_pole',
+    toolTier: 2,
+    reqSkillLevel: 3,
+    defaultRarity: 'uncommon'
+  },
+  starlight_rod: {
+    id: 'starlight_rod',
+    name: 'Starlight Angler Rod',
+    kind: 'tool',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'fishing_pole',
+    description: 'Tier 3 Master Pole (Req Fishing Lv.6). Huge catch bar & strong rare fish luck.',
+    sellValue: 225,
+    toolKind: 'fishing_pole',
+    toolTier: 3,
+    reqSkillLevel: 6,
+    defaultRarity: 'rare'
+  },
+  iron_hatchet: {
+    id: 'iron_hatchet',
+    name: 'Iron Hatchet',
+    kind: 'tool',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'axe',
+    description: 'Sturdy felling hatchet for chopping timber in Whisperwood Grove. Works from your Bag.',
+    sellValue: 15,
+    toolKind: 'axe',
+    toolTier: 1,
+    reqSkillLevel: 1,
+    defaultRarity: 'common'
+  },
+  steel_woodaxe: {
+    id: 'steel_woodaxe',
+    name: 'Valenhold Woodaxe',
+    kind: 'tool',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'axe',
+    description: 'Tier 2 Woodcutting Axe (Req Woodcutting Lv.3). Faster chops & bonus log yield.',
+    sellValue: 90,
+    toolKind: 'axe',
+    toolTier: 2,
+    reqSkillLevel: 3,
+    defaultRarity: 'uncommon'
+  },
+  runic_lumberaxe: {
+    id: 'runic_lumberaxe',
+    name: 'Runic Elderaxe',
+    kind: 'tool',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'axe',
+    description: 'Tier 3 Master Axe (Req Woodcutting Lv.6). Blazing chop speed & high double-log chance.',
+    sellValue: 225,
+    toolKind: 'axe',
+    toolTier: 3,
+    reqSkillLevel: 6,
+    defaultRarity: 'rare'
+  },
+
+  // Raw Fish
+  raw_perch: {
+    id: 'raw_perch',
+    name: 'Raw Silver Perch',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'fish',
+    description: 'Fresh lake perch. Cook at a campfire with an Oak Log to make Grilled Silver Perch.',
+    sellValue: 10,
+    stackable: true,
+    defaultRarity: 'common'
+  },
+  raw_trout: {
+    id: 'raw_trout',
+    name: 'Raw Brook Trout',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'fish',
+    description: 'Speckled stream trout. Cook over a campfire for restorative Seared Brook Trout.',
+    sellValue: 16,
+    stackable: true,
+    defaultRarity: 'common'
+  },
+  raw_bass: {
+    id: 'raw_bass',
+    name: 'Raw River Bass',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'fish',
+    description: 'Hearty emerald bass. Smoke with Birch Logs for Hearth-Smoked Bass (+DEF buff).',
+    sellValue: 24,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  raw_golden_carp: {
+    id: 'raw_golden_carp',
+    name: 'Raw Golden Carp',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'fish',
+    description: 'Shimmering golden carp prized by chefs for regenerating Golden Carp Feasts.',
+    sellValue: 38,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  raw_moonfin: {
+    id: 'raw_moonfin',
+    name: 'Raw Moonfin Pike',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'fish',
+    description: 'Rare lunar-scaled pike. Cook with Willow Logs for a crit-boosting Hunter Fillet.',
+    sellValue: 55,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  raw_starlight_salmon: {
+    id: 'raw_starlight_salmon',
+    name: 'Raw Starlight Salmon',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'fish',
+    description: 'Legendary glowing salmon from Mirrorlake depths. Simmer with Elderwood for Starlight Stew.',
+    sellValue: 85,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+
+  // Timber Logs
+  oak_log: {
+    id: 'oak_log',
+    name: 'Oak Log',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'log',
+    description: 'Warm-burning oak firewood used for campfire cooking.',
+    sellValue: 8,
+    stackable: true,
+    defaultRarity: 'common'
+  },
+  birch_log: {
+    id: 'birch_log',
+    name: 'Silver Birch Log',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'log',
+    description: 'Aromatic pale birch timber ideal for smoking hearty river fish.',
+    sellValue: 16,
+    stackable: true,
+    defaultRarity: 'common'
+  },
+  willow_log: {
+    id: 'willow_log',
+    name: 'Willow Log',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'log',
+    description: 'Fragrant riverside willow wood that infuses gourmet fillets with keen focus.',
+    sellValue: 28,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  elderwood_log: {
+    id: 'elderwood_log',
+    name: 'Elderwood Log',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'log',
+    description: 'Ancient ember-hearted timber used to brew legendary Starlight Salmon Stew.',
+    sellValue: 52,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+
+  // Cooked Foods (Bindable to Q / E Quick Consumable Slots & Action Bars!)
+  grilled_perch: {
+    id: 'grilled_perch',
+    name: 'Grilled Silver Perch',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Restores 95 HP instantly (stronger than a Crimson Potion).',
+    sellValue: 22,
+    stackable: true,
+    healHp: 95,
+    defaultRarity: 'common'
+  },
+  seared_trout: {
+    id: 'seared_trout',
+    name: 'Seared Brook Trout',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Restores 125 HP & 45 MP instantly.',
+    sellValue: 34,
+    stackable: true,
+    healHp: 125,
+    healMp: 45,
+    defaultRarity: 'common'
+  },
+  smoked_bass: {
+    id: 'smoked_bass',
+    name: 'Hearth-Smoked Bass',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Restores 145 HP & grants Ironbark (+14 Defense for 60s).',
+    sellValue: 52,
+    stackable: true,
+    healHp: 145,
+    foodBuff: {
+      id: 'food_buff',
+      name: 'Ironbark',
+      durationMs: 60_000,
+      defenseBonus: 14
+    },
+    defaultRarity: 'uncommon'
+  },
+  golden_carp_feast: {
+    id: 'golden_carp_feast',
+    name: 'Golden Carp Feast',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Restores 185 HP & grants Hearty Vigor (+10 ATK/MAG & +10 HP/2s Regen for 60s).',
+    sellValue: 78,
+    stackable: true,
+    healHp: 185,
+    foodBuff: {
+      id: 'food_buff',
+      name: 'Hearty Vigor',
+      durationMs: 60_000,
+      attackBonus: 10,
+      magicBonus: 10,
+      hpRegenPerTick: 10
+    },
+    defaultRarity: 'uncommon'
+  },
+  moonfin_fillet: {
+    id: 'moonfin_fillet',
+    name: 'Moonfin Hunter Fillet',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Restores 160 HP & 60 MP + Keen Instinct (+14% Crit & +14 ATK/MAG for 60s).',
+    sellValue: 110,
+    stackable: true,
+    healHp: 160,
+    healMp: 60,
+    foodBuff: {
+      id: 'food_buff',
+      name: 'Keen Instinct',
+      durationMs: 60_000,
+      attackBonus: 14,
+      magicBonus: 14,
+      critBonus: 14
+    },
+    defaultRarity: 'rare'
+  },
+  starlight_salmon_stew: {
+    id: 'starlight_salmon_stew',
+    name: 'Starlight Salmon Stew',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Restores 230 HP & 140 MP + Starlight Rush (+18% Move Speed, +18 ATK/MAG, +10 DEF for 75s).',
+    sellValue: 175,
+    stackable: true,
+    healHp: 230,
+    healMp: 140,
+    foodBuff: {
+      id: 'food_buff',
+      name: 'Starlight Rush',
+      durationMs: 75_000,
+      attackBonus: 18,
+      magicBonus: 18,
+      defenseBonus: 10,
+      moveSpeedBonus: 0.18
+    },
+    defaultRarity: 'epic'
   }
 };
 
 export const MERCHANT_STOCK: Array<{ templateId: string; price: number }> = [
   { templateId: 'health_potion', price: 25 },
   { templateId: 'mana_potion', price: 25 },
+  { templateId: 'wooden_fishing_pole', price: 30 },
+  { templateId: 'iron_hatchet', price: 30 },
   { templateId: 'starlight_stone', price: 75 },
   { templateId: 'safe_charm', price: 260 },
   { templateId: 'iron_coif', price: 95 },
@@ -405,7 +731,12 @@ export function createItemInstance(
   }
 
   const rng = options.rng ?? Math.random;
-  const rarity: Rarity = tpl.kind === 'equipment' ? (options.rarity ?? 'common') : (templateId === 'safe_charm' ? 'rare' : templateId === 'starlight_stone' ? 'uncommon' : 'common');
+  const rarity: Rarity =
+    tpl.kind === 'equipment'
+      ? (options.rarity ?? 'common')
+      : (options.rarity ??
+        tpl.defaultRarity ??
+        (templateId === 'safe_charm' ? 'rare' : templateId === 'starlight_stone' ? 'uncommon' : 'common'));
   const meta = RARITY_TABLE[rarity];
 
   const scaledBase: StatBlock = {};

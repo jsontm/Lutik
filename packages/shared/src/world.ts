@@ -2,6 +2,7 @@ import { CLASS_DEFS } from './classes.js';
 import {
   chebyshevDistance,
   computePlayerStats,
+  getPlayerMoveSpeedMultiplier,
   grantCharacterXp,
   grantSkillXp,
   rollMonsterDamage,
@@ -37,6 +38,14 @@ import {
   type CharacterStore
 } from './playerFactory.js';
 import { PQ_DEFINITIONS, type PqDefinition } from './pq.js';
+import {
+  COOKING_RECIPES,
+  FISHING_SPOT_TIERS,
+  getBestToolInInventory,
+  rollFishForSpot,
+  SKILLING_VENDOR_STOCK,
+  WOODCUTTING_TREE_TIERS
+} from './skilling.js';
 import { SPELLS } from './spells.js';
 import type {
   ChatMessage,
@@ -55,6 +64,7 @@ import type {
   PqInstanceInfo,
   ProjectileState,
   PublicPlayer,
+  ResourceNodeState,
   ServerMessage,
   UpgradeResult,
   ZoneMapData,
@@ -112,12 +122,31 @@ interface ZoneRuntime {
   projectiles: Map<string, ServerProjectile>;
   loot: Map<string, GroundLoot>;
   obelisks: ObeliskState[];
+  resourceNodes: ResourceNodeState[];
   pq: PqRuntime | null;
 }
 
 interface PendingInteraction {
-  kind: 'npc' | 'obelisk' | 'portal' | 'loot';
+  kind: 'npc' | 'obelisk' | 'portal' | 'loot' | 'node';
   id: string;
+}
+
+interface ServerFishingSession {
+  sessionId: string;
+  nodeId: string;
+  fishTemplateId: string;
+  xp: number;
+  startedAt: number;
+  biteDelayMs: number;
+}
+
+interface ServerWoodcutSession {
+  nodeId: string;
+  nextChopAt: number;
+  chopIntervalMs: number;
+  axeTier: number;
+  lastSweetSpotAt: number;
+  sweetSpotHits: number;
 }
 
 interface ServerPlayer {
@@ -137,6 +166,8 @@ interface ServerPlayer {
   lastRegenAt: number;
   lastCombatAt: number;
   pendingInteraction: PendingInteraction | null;
+  fishingSession: ServerFishingSession | null;
+  woodcutSession: ServerWoodcutSession | null;
   attackHeld: boolean;
   pendingAttack: boolean;
   pendingAttackExpiresAt: number;
@@ -188,6 +219,7 @@ export class GameWorld {
         projectiles: new Map(),
         loot: new Map(),
         obelisks: structuredClone(bp.map.obelisks ?? []),
+        resourceNodes: structuredClone(bp.map.resourceNodes ?? []),
         pq: null
       };
       for (const sp of bp.spawns) {
@@ -326,6 +358,7 @@ export class GameWorld {
       sameCharSession.stickVx = 0;
       sameCharSession.stickVy = 0;
       sameCharSession.pendingInteraction = null;
+      this.cancelActiveSkilling(sameCharSession, false);
       sameCharSession.attackHeld = false;
       sameCharSession.pendingAttack = false;
       sameCharSession.pendingAttackExpiresAt = 0;
@@ -376,6 +409,8 @@ export class GameWorld {
       lastRegenAt: Date.now(),
       lastCombatAt: 0,
       pendingInteraction: null,
+      fishingSession: null,
+      woodcutSession: null,
       attackHeld: false,
       pendingAttack: false,
       pendingAttackExpiresAt: 0,
@@ -435,6 +470,7 @@ export class GameWorld {
     if (options?.expectedSend && sp.send !== options.expectedSend) {
       return;
     }
+    this.cancelActiveSkilling(sp, false);
     this.leavePartyInternal(sp);
     if (!options?.skipSave) {
       await this.store.save(sp.state);
@@ -515,11 +551,32 @@ export class GameWorld {
       case 'set_active_action_bar':
         this.handleSetActiveActionBar(sp, msg.index);
         return;
+      case 'set_quick_consumables':
+        this.handleSetQuickConsumables(sp, msg.slots, nowMs);
+        return;
       case 'interact_npc':
         this.handleInteractNpc(sp, msg.npcId, nowMs);
         return;
       case 'interact_obelisk':
         this.handleInteractObelisk(sp, msg.obeliskId, nowMs);
+        return;
+      case 'interact_node':
+        this.handleInteractNode(sp, msg.nodeId, nowMs);
+        return;
+      case 'fishing_resolve':
+        this.handleFishingResolve(sp, msg.sessionId, Boolean(msg.success), Boolean(msg.perfect), nowMs);
+        return;
+      case 'fishing_cancel':
+        this.cancelActiveSkilling(sp, true);
+        return;
+      case 'woodcut_sweetspot':
+        this.handleWoodcutSweetSpot(sp, msg.nodeId, nowMs);
+        return;
+      case 'woodcut_cancel':
+        this.cancelActiveSkilling(sp, true);
+        return;
+      case 'cook_recipe':
+        this.handleCookRecipe(sp, msg.recipeId, msg.count ?? 1, nowMs);
         return;
       case 'use_portal':
         this.handleUsePortal(sp, msg.portalId);
@@ -579,11 +636,31 @@ export class GameWorld {
     sp.pendingAttackExpiresAt = 0;
   }
 
+  private cancelActiveSkilling(sp: ServerPlayer, notifyClient = true): void {
+    const hadFishing = Boolean(sp.fishingSession);
+    const hadWoodcut = Boolean(sp.woodcutSession);
+    sp.fishingSession = null;
+    sp.woodcutSession = null;
+    sp.state.activeSkill = null;
+    sp.state.skillNodeId = null;
+    sp.state.skillTargetX = undefined;
+    sp.state.skillTargetY = undefined;
+    if (notifyClient) {
+      if (hadFishing) {
+        sp.send({ type: 'fishing_end', reason: 'canceled' });
+      }
+      if (hadWoodcut) {
+        sp.send({ type: 'woodcut_state', session: null });
+      }
+    }
+  }
+
   private handleMoveTo(sp: ServerPlayer, x: number, y: number): void {
     const zone = this.getZoneForPlayer(sp);
     const tx = Math.round(x);
     const ty = Math.round(y);
     sp.pendingInteraction = null;
+    this.cancelActiveSkilling(sp, true);
     this.clearTarget(sp);
     this.setPlayerAim(sp, tx - sp.state.x, ty - sp.state.y);
     sp.path = findPath(zone.map, sp.state.x, sp.state.y, tx, ty);
@@ -604,6 +681,7 @@ export class GameWorld {
     sp.stickVx = vx * scale;
     sp.stickVy = vy * scale;
     sp.lastManualMoveAt = nowMs;
+    this.cancelActiveSkilling(sp, true);
     if (sp.path.length > 0 && !sp.attackHeld) {
       sp.pendingAttack = false;
       sp.pendingAttackExpiresAt = 0;
@@ -1564,6 +1642,34 @@ export class GameWorld {
         timestamp: nowMs
       });
     }
+    if (tpl.foodBuff) {
+      const fb = tpl.foodBuff;
+      sp.state.buffs = sp.state.buffs.filter((b) => b.id !== fb.id && b.expiresAt > nowMs);
+      sp.state.buffs.push({
+        id: fb.id,
+        name: fb.name,
+        expiresAt: nowMs + fb.durationMs,
+        attackBonus: fb.attackBonus,
+        magicBonus: fb.magicBonus,
+        defenseBonus: fb.defenseBonus,
+        critBonus: fb.critBonus,
+        moveSpeedBonus: fb.moveSpeedBonus,
+        hpRegenPerTick: fb.hpRegenPerTick,
+        icon: tpl.id
+      });
+      this.recomputeVitals(sp.state, nowMs);
+      this.emitEffect(zone.id, {
+        kind: 'skillup',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: `${fb.name.toUpperCase()}!`,
+        color: '#ffd54f',
+        timestamp: nowMs
+      });
+      sp.send({ type: 'toast', text: `${tpl.name}: ${fb.name} active for ${Math.round(fb.durationMs / 1000)}s!`, tone: 'success' });
+    }
 
     item.quantity -= 1;
     if (item.quantity <= 0) {
@@ -1635,13 +1741,20 @@ export class GameWorld {
   }
 
   private handleBuyItem(sp: ServerPlayer, templateId: string, nowMs = Date.now()): void {
-    const offer = MERCHANT_STOCK.find((m) => m.templateId === templateId);
+    const offer =
+      MERCHANT_STOCK.find((m) => m.templateId === templateId) ??
+      SKILLING_VENDOR_STOCK.find((m) => m.templateId === templateId);
     if (!offer) return;
     if (sp.state.gold < offer.price) {
       sp.send({ type: 'toast', text: `Need ${offer.price}g to purchase.`, tone: 'warning' });
       return;
     }
-    const inst = createItemInstance(templateId, { id: generateId(), rarity: 'common', rng: this.rng });
+    const tpl = ITEM_TEMPLATES[templateId];
+    const inst = createItemInstance(templateId, {
+      id: generateId(),
+      rarity: tpl?.kind === 'equipment' ? 'common' : undefined,
+      rng: this.rng
+    });
     if (!this.addItemToInventory(sp.state, inst)) {
       this.notifyInventoryFull(sp, inst.name, nowMs, true);
       return;
@@ -1869,12 +1982,489 @@ export class GameWorld {
     }
   }
 
+  private handleSetQuickConsumables(sp: ServerPlayer, slots: [string, string], nowMs: number): void {
+    if (!Array.isArray(slots) || slots.length < 2) return;
+    const s0 = typeof slots[0] === 'string' && ITEM_TEMPLATES[slots[0]]?.kind === 'consumable' ? slots[0] : 'health_potion';
+    const s1 = typeof slots[1] === 'string' && ITEM_TEMPLATES[slots[1]]?.kind === 'consumable' ? slots[1] : 'mana_potion';
+    sp.state.quickConsumables = [s0, s1];
+    sp.dirtySave = true;
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private grantLifeSkillXp(
+    sp: ServerPlayer,
+    zone: ZoneRuntime,
+    skillKey: 'fishing' | 'woodcutting' | 'cooking',
+    amount: number,
+    nowMs: number
+  ): void {
+    const leveled = grantSkillXp(sp.state.skills[skillKey], amount);
+    sp.dirtySave = true;
+    if (leveled) {
+      const label = `${skillKey.toUpperCase()} Lv.${sp.state.skills[skillKey].level}!`;
+      const color = skillKey === 'fishing' ? '#63d2ff' : skillKey === 'woodcutting' ? '#9ae66e' : '#ffb84d';
+      this.emitEffect(zone.id, {
+        kind: 'skillup',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: label,
+        color,
+        timestamp: nowMs
+      });
+      sp.send({ type: 'toast', text: `Skill Up: ${label}`, tone: 'success' });
+    }
+  }
+
+  private findClosestWalkableAdjacent(zone: ZoneRuntime, tx: number, ty: number, fromX: number, fromY: number): GridPoint | null {
+    const candidates: GridPoint[] = [];
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        const cx = tx + dx;
+        const cy = ty + dy;
+        if (isTileWalkable(zone.map, cx, cy)) {
+          candidates.push({ x: cx, y: cy });
+        }
+      }
+    }
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => Math.hypot(a.x - fromX, a.y - fromY) - Math.hypot(b.x - fromX, b.y - fromY));
+    return candidates[0];
+  }
+
+  private handleInteractNode(sp: ServerPlayer, nodeId: string, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    const node = zone.resourceNodes.find((n) => n.id === nodeId);
+    if (!node) return;
+
+    this.clearTarget(sp);
+    this.cancelActiveSkilling(sp, true);
+
+    const maxRange = node.kind === 'fishing_spot' ? 2.45 : 2.15;
+    if (Math.hypot(sp.state.x - node.x, sp.state.y - node.y) <= maxRange) {
+      this.executeNodeInteraction(sp, zone, node, nowMs);
+    } else {
+      const dest = isTileWalkable(zone.map, node.x, node.y)
+        ? { x: node.x, y: node.y }
+        : this.findClosestWalkableAdjacent(zone, node.x, node.y, sp.state.x, sp.state.y);
+      if (!dest) {
+        sp.send({ type: 'toast', text: 'Cannot reach that spot from here.', tone: 'warning' });
+        return;
+      }
+      sp.pendingInteraction = { kind: 'node', id: node.id };
+      sp.path = findPath(zone.map, sp.state.x, sp.state.y, dest.x, dest.y);
+    }
+  }
+
+  private executeNodeInteraction(sp: ServerPlayer, zone: ZoneRuntime, node: ResourceNodeState, nowMs: number): void {
+    this.setPlayerAim(sp, node.x - sp.state.x, node.y - sp.state.y);
+
+    if (node.kind === 'campfire') {
+      sp.send({ type: 'cooking_open', campfireName: node.name });
+      return;
+    }
+
+    if (node.kind === 'fishing_spot') {
+      const fishingLvl = sp.state.skills.fishing.level;
+      if (fishingLvl < node.reqLevel) {
+        sp.send({
+          type: 'toast',
+          text: `Requires Fishing Lv.${node.reqLevel} for ${node.name} (you are Lv.${fishingLvl}).`,
+          tone: 'warning'
+        });
+        return;
+      }
+      const pole = getBestToolInInventory(sp.state.inventory, 'fishing_pole', fishingLvl);
+      if (!pole) {
+        sp.send({
+          type: 'toast',
+          text: 'You need a Fishing Pole in your Bag! Buy one from Old Barnaby or Bram (30g).',
+          tone: 'warning'
+        });
+        return;
+      }
+      const spotDef = FISHING_SPOT_TIERS[node.tierId] ?? FISHING_SPOT_TIERS.shallow_fish;
+      const rolled = rollFishForSpot(node.tierId, fishingLvl, pole.tier, this.rng);
+      const fishTpl = ITEM_TEMPLATES[rolled.templateId];
+      if (!fishTpl) return;
+
+      const sessionId = `fish_${generateId().slice(0, 8)}`;
+      const biteDelayMs = Math.round(850 + this.rng() * 750);
+      sp.fishingSession = {
+        sessionId,
+        nodeId: node.id,
+        fishTemplateId: rolled.templateId,
+        xp: rolled.xp,
+        startedAt: nowMs,
+        biteDelayMs
+      };
+      sp.state.activeSkill = 'fishing';
+      sp.state.skillNodeId = node.id;
+      sp.state.skillTargetX = node.x;
+      sp.state.skillTargetY = node.y;
+
+      this.emitEffect(zone.id, {
+        kind: 'splash',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: node.x,
+        toY: node.y,
+        text: 'CAST!',
+        color: '#73d8ff',
+        timestamp: nowMs
+      });
+
+      sp.send({
+        type: 'fishing_start',
+        session: {
+          sessionId,
+          nodeId: node.id,
+          spotName: spotDef.name,
+          fishTemplateId: rolled.templateId,
+          fishName: fishTpl.name,
+          fishRarity: rolled.rarity,
+          difficulty: rolled.difficulty,
+          poleTier: pole.tier,
+          fishingLevel: fishingLvl,
+          biteDelayMs
+        }
+      });
+      return;
+    }
+
+    if (node.kind === 'tree') {
+      const wcLvl = sp.state.skills.woodcutting.level;
+      if (wcLvl < node.reqLevel) {
+        sp.send({
+          type: 'toast',
+          text: `Requires Woodcutting Lv.${node.reqLevel} for ${node.name} (you are Lv.${wcLvl}).`,
+          tone: 'warning'
+        });
+        return;
+      }
+      if (node.depletedUntil > nowMs || node.hp <= 0) {
+        const secs = Math.max(1, Math.ceil((node.depletedUntil - nowMs) / 1000));
+        sp.send({ type: 'toast', text: `${node.name} is regrowing (${secs}s)...`, tone: 'info' });
+        return;
+      }
+      const axe = getBestToolInInventory(sp.state.inventory, 'axe', wcLvl);
+      if (!axe) {
+        sp.send({
+          type: 'toast',
+          text: 'You need a Woodcutting Axe in your Bag! Buy an Iron Hatchet from Forester Rowan or Bram (30g).',
+          tone: 'warning'
+        });
+        return;
+      }
+      const treeDef = WOODCUTTING_TREE_TIERS[node.tierId] ?? WOODCUTTING_TREE_TIERS.oak_tree;
+      const speedMult = Math.max(0.45, 1 - (axe.tier - 1) * 0.22 - Math.min(0.25, (wcLvl - 1) * 0.025));
+      const chopIntervalMs = Math.max(460, Math.round(treeDef.baseChopMs * speedMult));
+
+      sp.woodcutSession = {
+        nodeId: node.id,
+        nextChopAt: nowMs + 280,
+        chopIntervalMs,
+        axeTier: axe.tier,
+        lastSweetSpotAt: 0,
+        sweetSpotHits: 0
+      };
+      sp.state.activeSkill = 'woodcutting';
+      sp.state.skillNodeId = node.id;
+      sp.state.skillTargetX = node.x;
+      sp.state.skillTargetY = node.y;
+
+      sp.send({
+        type: 'woodcut_state',
+        session: {
+          nodeId: node.id,
+          treeName: treeDef.name,
+          logTemplateId: treeDef.logTemplateId,
+          hp: node.hp,
+          maxHp: node.maxHp,
+          axeTier: axe.tier,
+          woodcuttingLevel: wcLvl,
+          chopIntervalMs
+        }
+      });
+    }
+  }
+
+  private handleFishingResolve(
+    sp: ServerPlayer,
+    sessionId: string,
+    success: boolean,
+    perfect: boolean,
+    nowMs: number
+  ): void {
+    const session = sp.fishingSession;
+    if (!session || session.sessionId !== sessionId) return;
+
+    const zone = this.getZoneForPlayer(sp);
+    const node = zone.resourceNodes.find((n) => n.id === session.nodeId);
+    const fx = node?.x ?? sp.state.x;
+    const fy = node?.y ?? sp.state.y;
+
+    this.cancelActiveSkilling(sp, false);
+
+    if (!success) {
+      this.emitEffect(zone.id, {
+        kind: 'splash',
+        fromX: fx,
+        fromY: fy,
+        toX: fx,
+        toY: fy,
+        text: 'SLIPPED!',
+        color: '#ffb74d',
+        timestamp: nowMs
+      });
+      sp.send({ type: 'fishing_end', reason: 'escaped' });
+      sp.send({ type: 'toast', text: 'The fish slipped off your hook! Cast again.', tone: 'warning' });
+      return;
+    }
+
+    const fishTpl = ITEM_TEMPLATES[session.fishTemplateId];
+    if (!fishTpl) {
+      sp.send({ type: 'fishing_end', reason: 'canceled' });
+      return;
+    }
+
+    const item = createItemInstance(session.fishTemplateId, { id: generateId(), quantity: 1, rng: this.rng });
+    const added = this.addItemToInventory(sp.state, item);
+    if (!added) {
+      this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item, rarity: item.rarity, label: item.name }, nowMs);
+      this.notifyInventoryFull(sp, item.name, nowMs, true);
+    }
+
+    const xpGain = perfect ? Math.round(session.xp * 1.25) : session.xp;
+    this.grantLifeSkillXp(sp, zone, 'fishing', xpGain, nowMs);
+    sp.dirtySave = true;
+
+    this.emitEffect(zone.id, {
+      kind: 'splash',
+      fromX: fx,
+      fromY: fy,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: perfect ? `PERFECT! +${fishTpl.name}` : `+${fishTpl.name}`,
+      color: RARITY_TABLE[item.rarity].color,
+      timestamp: nowMs
+    });
+
+    sp.send({
+      type: 'fishing_end',
+      reason: 'caught',
+      fishName: fishTpl.name,
+      xp: xpGain
+    });
+    sp.send({
+      type: 'toast',
+      text: `Caught ${fishTpl.name}! (+${xpGain} Fishing XP${perfect ? ' • Perfect!' : ''})`,
+      tone: 'success'
+    });
+  }
+
+  private handleWoodcutSweetSpot(sp: ServerPlayer, nodeId: string, nowMs: number): void {
+    const sess = sp.woodcutSession;
+    if (!sess || sess.nodeId !== nodeId) return;
+    if (nowMs - sess.lastSweetSpotAt < 550) return;
+
+    const zone = this.getZoneForPlayer(sp);
+    const node = zone.resourceNodes.find((n) => n.id === nodeId);
+    if (!node || node.depletedUntil > nowMs || node.hp <= 0) {
+      this.cancelActiveSkilling(sp, true);
+      return;
+    }
+    sess.lastSweetSpotAt = nowMs;
+    sess.sweetSpotHits += 1;
+    sess.nextChopAt = nowMs + sess.chopIntervalMs;
+    this.applyTreeChop(sp, zone, node, 2, true, nowMs);
+  }
+
+  private applyTreeChop(
+    sp: ServerPlayer,
+    zone: ZoneRuntime,
+    node: ResourceNodeState,
+    damage: number,
+    isCritChop: boolean,
+    nowMs: number
+  ): void {
+    const sess = sp.woodcutSession;
+    if (!sess) return;
+    const treeDef = WOODCUTTING_TREE_TIERS[node.tierId] ?? WOODCUTTING_TREE_TIERS.oak_tree;
+
+    this.setPlayerAim(sp, node.x - sp.state.x, node.y - sp.state.y);
+    sp.state.attackAnimUntil = nowMs + 280;
+    sp.state.attackDirX = sp.state.aimX;
+    sp.state.attackDirY = sp.state.aimY;
+
+    node.hp = Math.max(0, node.hp - damage);
+    this.emitEffect(zone.id, {
+      kind: 'chop',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: node.x,
+      toY: node.y,
+      text: isCritChop ? 'TIMBER CRIT!' : 'CHOP!',
+      color: isCritChop ? '#ffd54f' : '#c8a97e',
+      timestamp: nowMs
+    });
+
+    if (node.hp > 0) {
+      sp.send({
+        type: 'woodcut_state',
+        session: {
+          nodeId: node.id,
+          treeName: treeDef.name,
+          logTemplateId: treeDef.logTemplateId,
+          hp: node.hp,
+          maxHp: node.maxHp,
+          axeTier: sess.axeTier,
+          woodcuttingLevel: sp.state.skills.woodcutting.level,
+          chopIntervalMs: sess.chopIntervalMs
+        }
+      });
+      return;
+    }
+
+    // Tree felled!
+    node.depletedUntil = nowMs + node.respawnMs;
+    const wcLvl = sp.state.skills.woodcutting.level;
+    const bonusLogChance = (sess.axeTier - 1) * 0.22 + Math.min(0.35, (wcLvl - 1) * 0.035);
+    const qty = this.rng() < bonusLogChance ? 2 : 1;
+    const xpGain = sess.sweetSpotHits > 0 ? Math.round(treeDef.xp * 1.2) : treeDef.xp;
+
+    // End woodcutting for anyone chopping this felled tree
+    for (const other of this.players.values()) {
+      if (other.woodcutSession?.nodeId === node.id) {
+        this.cancelActiveSkilling(other, true);
+      }
+    }
+
+    const logItem = createItemInstance(treeDef.logTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
+    const added = this.addItemToInventory(sp.state, logItem);
+    if (!added) {
+      this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: logItem, rarity: logItem.rarity, label: logItem.name }, nowMs);
+      this.notifyInventoryFull(sp, logItem.name, nowMs, true);
+    }
+
+    this.grantLifeSkillXp(sp, zone, 'woodcutting', xpGain, nowMs);
+    sp.dirtySave = true;
+
+    this.emitEffect(zone.id, {
+      kind: 'loot',
+      fromX: node.x,
+      fromY: node.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `+${qty} ${logItem.name}`,
+      color: '#a3e670',
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Chopped ${treeDef.name}: +${qty} ${logItem.name} (+${xpGain} Woodcutting XP)!`,
+      tone: 'success'
+    });
+  }
+
+  private handleCookRecipe(sp: ServerPlayer, recipeId: string, rawCount: number, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    const nearFire = zone.resourceNodes.find(
+      (n) => n.kind === 'campfire' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 3.4
+    );
+    if (!nearFire) {
+      sp.send({ type: 'toast', text: 'Stand next to a Campfire or Cooking Hearth to cook!', tone: 'warning' });
+      return;
+    }
+
+    const recipe = COOKING_RECIPES.find((r) => r.id === recipeId);
+    if (!recipe) return;
+
+    const cookLvl = sp.state.skills.cooking.level;
+    if (cookLvl < recipe.reqLevel) {
+      sp.send({
+        type: 'toast',
+        text: `Requires Cooking Lv.${recipe.reqLevel} (you are Lv.${cookLvl}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const desired = Math.max(1, Math.min(20, Math.floor(Number(rawCount) || 1)));
+    let maxCraftable = desired;
+    for (const ing of recipe.ingredients) {
+      const owned = sp.state.inventory.reduce(
+        (sum, item) => (item.templateId === ing.templateId ? sum + item.quantity : sum),
+        0
+      );
+      maxCraftable = Math.min(maxCraftable, Math.floor(owned / ing.quantity));
+    }
+
+    if (maxCraftable <= 0) {
+      const missingNames = recipe.ingredients
+        .map((ing) => `${ing.quantity}× ${ITEM_TEMPLATES[ing.templateId]?.name ?? ing.templateId}`)
+        .join(' + ');
+      sp.send({ type: 'toast', text: `Need ${missingNames} to cook this dish.`, tone: 'warning' });
+      return;
+    }
+
+    const outTpl = ITEM_TEMPLATES[recipe.outputTemplateId];
+    if (!outTpl) return;
+
+    if (!canFitItemInInventory(sp.state, { templateId: recipe.outputTemplateId })) {
+      // Check if consuming ingredients will free a slot
+      const willFreeSlot = recipe.ingredients.some((ing) => {
+        const match = sp.state.inventory.find((i) => i.templateId === ing.templateId);
+        return Boolean(match && match.quantity === ing.quantity * maxCraftable);
+      });
+      if (!willFreeSlot) {
+        this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
+        return;
+      }
+    }
+
+    for (const ing of recipe.ingredients) {
+      this.consumeMaterial(sp.state, ing.templateId, ing.quantity * maxCraftable);
+    }
+
+    const dish = createItemInstance(recipe.outputTemplateId, {
+      id: generateId(),
+      quantity: maxCraftable,
+      rng: this.rng
+    });
+    this.addItemToInventory(sp.state, dish);
+
+    const totalXp = recipe.xp * maxCraftable;
+    this.grantLifeSkillXp(sp, zone, 'cooking', totalXp, nowMs);
+    sp.dirtySave = true;
+
+    this.emitEffect(zone.id, {
+      kind: 'cook',
+      fromX: nearFire.x,
+      fromY: nearFire.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `+${maxCraftable} ${outTpl.name}`,
+      color: '#ffb84d',
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Cooked ${maxCraftable}× ${outTpl.name}! (+${totalXp} Cooking XP) — Bind it to Q or E in your Bag!`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
   private handleUsePortal(sp: ServerPlayer, portalId: string): void {
     const zone = this.getZoneForPlayer(sp);
     const portal = zone.map.portals.find((p) => p.id === portalId);
     if (!portal) return;
 
     this.clearTarget(sp);
+    this.cancelActiveSkilling(sp, true);
     if (chebyshevDistance(sp.state.x, sp.state.y, portal.x, portal.y) <= 2) {
       this.teleportPlayer(sp, portal.targetZoneId, portal.targetX, portal.targetY);
     } else {
@@ -1903,6 +2493,7 @@ export class GameWorld {
     const targetZone = this.zones.get(targetZoneId);
     if (!targetZone) return;
 
+    this.cancelActiveSkilling(sp, true);
     sp.state.zoneId = targetZone.id;
     sp.state.x = x;
     sp.state.y = y;
@@ -2006,6 +2597,7 @@ export class GameWorld {
       projectiles: new Map(),
       loot: new Map(),
       obelisks: structuredClone(bp.map.obelisks ?? []),
+      resourceNodes: [],
       pq: {
         def,
         instanceId,
@@ -2251,6 +2843,7 @@ export class GameWorld {
 
     const stickActive = Math.hypot(sp.stickVx, sp.stickVy) >= 0.05;
     const isDashing = nowMs < sp.dashUntil && sp.dashSpeed > 0;
+    const effectiveMoveSpeed = PLAYER_SPEED_TILES_PER_SEC * getPlayerMoveSpeedMultiplier(sp.state, nowMs);
 
     if (isDashing) {
       // Smooth Ranger Dodge Roll dash with continuous wall-sliding
@@ -2276,7 +2869,7 @@ export class GameWorld {
         sp.stickVx,
         sp.stickVy,
         dtSec,
-        PLAYER_SPEED_TILES_PER_SEC
+        effectiveMoveSpeed
       );
       sp.state.x = moved.x;
       sp.state.y = moved.y;
@@ -2285,8 +2878,8 @@ export class GameWorld {
       this.tryAutoPickupAdjacent(sp, zone, nowMs);
       this.checkPortalStep(sp, zone, nowMs);
     } else if (sp.path.length > 0) {
-      // Smooth continuous path following (for tapping distant monsters/NPCs/portals)
-      let remaining = PLAYER_SPEED_TILES_PER_SEC * dtSec;
+      // Smooth continuous path following (for tapping distant monsters/NPCs/portals/nodes)
+      let remaining = effectiveMoveSpeed * dtSec;
       while (remaining > 0 && sp.path.length > 0) {
         const next = sp.path[0];
         const dx = next.x - sp.state.x;
@@ -2333,6 +2926,16 @@ export class GameWorld {
           sp.path = [];
           this.executeObeliskInteraction(sp, zone, ob, nowMs);
         }
+      } else if (pi.kind === 'node') {
+        const node = zone.resourceNodes.find((n) => n.id === pi.id);
+        const reach = node?.kind === 'fishing_spot' ? 2.45 : 2.15;
+        if (!node) {
+          sp.pendingInteraction = null;
+        } else if (Math.hypot(sp.state.x - node.x, sp.state.y - node.y) <= reach) {
+          sp.pendingInteraction = null;
+          sp.path = [];
+          this.executeNodeInteraction(sp, zone, node, nowMs);
+        }
       } else if (pi.kind === 'portal') {
         const portal = zone.map.portals.find((p) => p.id === pi.id);
         if (portal && chebyshevDistance(sp.state.x, sp.state.y, portal.x, portal.y) <= 2) {
@@ -2350,6 +2953,17 @@ export class GameWorld {
           sp.path = [];
           this.collectLoot(sp, zone, loot, nowMs, true);
         }
+      }
+    }
+
+    // Active Woodcutting auto-chop cadence (while standing beside a tree)
+    if (sp.woodcutSession && nowMs >= sp.woodcutSession.nextChopAt) {
+      const node = zone.resourceNodes.find((n) => n.id === sp.woodcutSession!.nodeId);
+      if (!node || node.depletedUntil > nowMs || node.hp <= 0 || Math.hypot(sp.state.x - node.x, sp.state.y - node.y) > 2.6) {
+        this.cancelActiveSkilling(sp, true);
+      } else {
+        sp.woodcutSession.nextChopAt = nowMs + sp.woodcutSession.chopIntervalMs;
+        this.applyTreeChop(sp, zone, node, 1, false, nowMs);
       }
     }
 
@@ -2430,6 +3044,25 @@ export class GameWorld {
         const mpTick = inSafe ? Math.ceil(sp.state.maxMp * 0.18) : Math.ceil(sp.state.maxMp * 0.07);
         sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + hpTick);
         sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + mpTick);
+      }
+      // Food HP Regeneration buff ticks even during combat!
+      const foodRegen = sp.state.buffs.reduce(
+        (sum, b) => (b.expiresAt > nowMs && b.hpRegenPerTick ? sum + b.hpRegenPerTick : sum),
+        0
+      );
+      if (foodRegen > 0 && sp.state.hp < sp.state.maxHp) {
+        sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + foodRegen);
+        this.emitEffect(zone.id, {
+          kind: 'heal',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          value: foodRegen,
+          text: `+${foodRegen}`,
+          color: '#7ef0a6',
+          timestamp: nowMs
+        });
       }
     }
   }
@@ -2803,6 +3436,14 @@ export class GameWorld {
     for (const [id, loot] of zone.loot.entries()) {
       if (loot.expiresAt <= nowMs) {
         zone.loot.delete(id);
+      }
+    }
+
+    // Regrow depleted woodcutting trees once their respawn timer expires
+    for (const node of zone.resourceNodes) {
+      if (node.depletedUntil > 0 && nowMs >= node.depletedUntil) {
+        node.depletedUntil = 0;
+        node.hp = node.maxHp;
       }
     }
 
@@ -3266,7 +3907,10 @@ export class GameWorld {
         attackDirX: sp.state.attackDirX,
         attackDirY: sp.state.attackDirY,
         blockUntil: sp.state.blockUntil,
-        invulnUntil: sp.state.invulnUntil
+        invulnUntil: sp.state.invulnUntil,
+        activeSkill: sp.state.activeSkill ?? null,
+        skillTargetX: sp.state.skillTargetX,
+        skillTargetY: sp.state.skillTargetY
       });
     }
 
@@ -3352,6 +3996,7 @@ export class GameWorld {
       npcs: zone.map.npcs,
       portals: zone.map.portals,
       obelisks: zone.obelisks,
+      resourceNodes: zone.resourceNodes,
       pq
     };
   }

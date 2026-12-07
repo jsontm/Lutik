@@ -284,6 +284,64 @@ class RetroAudio {
     this.beep(240, 0.08, 'triangle', 0.065, 190);
     setTimeout(() => this.beep(185, 0.11, 'triangle', 0.06, 145), 75);
   }
+
+  playSplash(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1100, now);
+    filter.frequency.exponentialRampToValueAtTime(380, now + 0.09);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.11);
+    this.beep(480, 0.07, 'sine', 0.045, 290);
+  }
+
+  playReelTick(pitch = 0): void {
+    this.beep(520 + Math.min(340, pitch * 260), 0.032, 'triangle', 0.03);
+  }
+
+  playCatch(): void {
+    this.beep(523, 0.08, 'triangle', 0.065);
+    setTimeout(() => this.beep(659, 0.09, 'triangle', 0.065), 70);
+    setTimeout(() => this.beep(784, 0.15, 'triangle', 0.075), 145);
+  }
+
+  playChop(isCrit = false): void {
+    this.beep(isCrit ? 220 : 165, 0.065, 'triangle', 0.075, 78);
+    if (isCrit) {
+      setTimeout(() => this.beep(640, 0.07, 'triangle', 0.055, 860), 35);
+    }
+  }
+
+  playCook(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.setValueAtTime(2200, now);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.12);
+    setTimeout(() => this.beep(587, 0.1, 'sine', 0.055, 784), 60);
+  }
 }
 
 export const audio = new RetroAudio();

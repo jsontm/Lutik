@@ -7,12 +7,16 @@ import {
   findFacingTargetMonster,
   GameWorld,
   getEffectiveItemStats,
+  getPlayerMoveSpeedMultiplier,
+  getQuickConsumableSlots,
   isAimableAttackSpell,
   isAimableMovementSpell,
   isAimableSpell,
+  ITEM_TEMPLATES,
   MAX_INVENTORY_SIZE,
   MemoryCharacterStore,
   MONSTER_TEMPLATES,
+  OVERWORLD_BLUEPRINTS,
   PLAYER_SPEED_TILES_PER_SEC,
   rollRarity,
   SPELLS,
@@ -1319,5 +1323,236 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 6250);
     const autoFullToasts = msgs.filter((m) => m.type === 'toast' && m.text.includes('Inventory full'));
     expect(autoFullToasts.length).toBe(1); // Exactly ONE calm notice over 1.2s of walking across loot!
+  });
+
+  it('provides peaceful non-combat Mirrorlake Shores & Whisperwood Grove zones with fishing mini-game, woodcutting sweet-spot + regrowth, and campfire cooking', async () => {
+    // 1. Both gathering zones are safe zones with 0 monster spawns & connected portals
+    expect(OVERWORLD_BLUEPRINTS.mirrorlake.map.isSafeZone).toBe(true);
+    expect(OVERWORLD_BLUEPRINTS.mirrorlake.spawns.length).toBe(0);
+    expect(OVERWORLD_BLUEPRINTS.whisperwood.map.isSafeZone).toBe(true);
+    expect(OVERWORLD_BLUEPRINTS.whisperwood.spawns.length).toBe(0);
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.1);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('AnglerHero', 'ranger', (m) => msgs.push(m));
+
+    // Starter hero gets fishing pole, hatchet, Lv.1 life skills, and default Q/E potions
+    expect(hero.inventory.some((i) => i.templateId === 'wooden_fishing_pole')).toBe(true);
+    expect(hero.inventory.some((i) => i.templateId === 'iron_hatchet')).toBe(true);
+    expect(hero.skills.fishing.level).toBe(1);
+    expect(hero.skills.woodcutting.level).toBe(1);
+    expect(hero.skills.cooking.level).toBe(1);
+    expect(getQuickConsumableSlots(hero)).toEqual(['health_potion', 'mana_potion']);
+
+    const getSnap = () => {
+      const st = [...msgs].reverse().find((m) => m.type === 'state');
+      return st && st.type === 'state' ? st.snapshot : null;
+    };
+
+    // 2. Portal West from Valenhold -> Mirrorlake Shores (0 monsters, fishing spots + campfire + Barnaby)
+    hero.x = 1;
+    hero.y = 8;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, 1000);
+    expect(hero.zoneId).toBe('mirrorlake');
+    world.tick(1050);
+    const lakeSnap = getSnap()!;
+    expect(lakeSnap.monsters.length).toBe(0);
+    expect(lakeSnap.resourceNodes.some((n) => n.id === 'fish_mirror_shallow_1')).toBe(true);
+    expect(lakeSnap.resourceNodes.some((n) => n.id === 'campfire_mirrorlake')).toBe(true);
+
+    // 3. Fishing mini-game: stand on East Pier (17, 8) beside fish_mirror_shallow_1 (17, 7) and cast!
+    hero.x = 17;
+    hero.y = 8;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 1100);
+    expect(hero.activeSkill).toBe('fishing');
+    const fishStart = msgs.find((m) => m.type === 'fishing_start');
+    expect(fishStart && fishStart.type === 'fishing_start').toBe(true);
+    const session = fishStart && fishStart.type === 'fishing_start' ? fishStart.session : null;
+    expect(session?.nodeId).toBe('fish_mirror_shallow_1');
+    expect(session?.fishTemplateId).toBe('raw_perch');
+
+    // Resolve with a Perfect Catch (+25% XP bonus) -> receives Raw Silver Perch + Fishing XP!
+    const fishXpBefore = hero.skills.fishing.xp;
+    world.handleMessage(
+      hero.id,
+      { type: 'fishing_resolve', sessionId: session!.sessionId, success: true, perfect: true },
+      3200
+    );
+    expect(hero.activeSkill).toBeNull();
+    expect(hero.inventory.some((i) => i.templateId === 'raw_perch')).toBe(true);
+    expect(hero.skills.fishing.xp).toBeGreaterThan(fishXpBefore);
+    const fishEnd = msgs.find((m) => m.type === 'fishing_end');
+    expect(fishEnd && fishEnd.type === 'fishing_end' && fishEnd.reason === 'caught').toBe(true);
+
+    // Starting another cast and moving cancels cleanly
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 3400);
+    expect(hero.activeSkill).toBe('fishing');
+    world.handleMessage(hero.id, { type: 'fishing_cancel' }, 3500);
+    expect(hero.activeSkill).toBeNull();
+
+    // Buying an upgraded tool from Old Barnaby (skilling_vendor) works cleanly
+    hero.gold = 300;
+    hero.x = 21;
+    hero.y = 8;
+    world.handleMessage(hero.id, { type: 'buy_item', templateId: 'riverwood_rod' }, 3600);
+    expect(hero.inventory.some((i) => i.templateId === 'riverwood_rod')).toBe(true);
+
+    // 4. Travel North to Whisperwood Grove (0 monsters, 10 trees, campfire)
+    hero.x = 11;
+    hero.y = 1;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_wood' }, 3700);
+    expect(hero.zoneId).toBe('whisperwood');
+    world.tick(3750);
+    const woodSnap = getSnap()!;
+    expect(woodSnap.monsters.length).toBe(0);
+    expect(woodSnap.resourceNodes.filter((n) => n.kind === 'tree').length).toBe(10);
+
+    // 5. Woodcutting: chop tree_oak_1 (7, 6) from adjacent tile (7, 7), land Timber Sweet-Spot Crit (2x dmg), fell & regrow!
+    hero.x = 7;
+    hero.y = 7;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, 4000);
+    expect(hero.activeSkill).toBe('woodcutting');
+    expect(msgs.some((m) => m.type === 'woodcut_state')).toBe(true);
+
+    // Sweet-spot hit drops Oak Tree HP from 3 -> 1
+    world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: 'tree_oak_1' }, 4200);
+    world.tick(4250);
+    const midOak = getSnap()!.resourceNodes.find((n) => n.id === 'tree_oak_1')!;
+    expect(midOak.hp).toBe(1);
+
+    // Next auto-chop fells the tree (hp -> 0, depletedUntil > now), awards oak_log & Woodcutting XP!
+    const wcXpBefore = hero.skills.woodcutting.xp;
+    world.tick(5300);
+    const felledOak = getSnap()!.resourceNodes.find((n) => n.id === 'tree_oak_1')!;
+    expect(felledOak.hp).toBe(0);
+    expect(felledOak.depletedUntil).toBeGreaterThan(5300);
+    expect(hero.activeSkill).toBeNull();
+    expect(hero.inventory.some((i) => i.templateId === 'oak_log')).toBe(true);
+    expect(hero.skills.woodcutting.xp).toBeGreaterThan(wcXpBefore);
+
+    // Advance past Oak Tree's 16s respawn timer -> regrows cleanly to full durability!
+    world.tick(22_000);
+    const regrownOak = getSnap()!.resourceNodes.find((n) => n.id === 'tree_oak_1')!;
+    expect(regrownOak.depletedUntil).toBe(0);
+    expect(regrownOak.hp).toBe(regrownOak.maxHp);
+
+    // 6. Campfire Cooking: interact with Woodcutter Campfire (11, 8) and cook Grilled Silver Perch
+    hero.x = 11;
+    hero.y = 9;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'campfire_whisperwood' }, 22_100);
+    expect(msgs.some((m) => m.type === 'cooking_open')).toBe(true);
+
+    const cookXpBefore = hero.skills.cooking.xp;
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 22_200);
+    expect(hero.inventory.some((i) => i.templateId === 'grilled_perch')).toBe(true);
+    expect(hero.inventory.some((i) => i.templateId === 'raw_perch')).toBe(false);
+    expect(hero.skills.cooking.xp).toBeGreaterThan(cookXpBefore);
+  });
+
+  it('allows binding cooked foods or potions to Q/E quick slots and action bars, with superior healing and active food combat buffs', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('ChefKnight', 'knight', (m) => msgs.push(m));
+
+    // Seed cooked foods into inventory
+    const perch = createItemInstance('grilled_perch', { id: 'food_perch', quantity: 2 });
+    const stew = createItemInstance('starlight_salmon_stew', { id: 'food_stew', quantity: 2 });
+    const carp = createItemInstance('golden_carp_feast', { id: 'food_carp', quantity: 2 });
+    knight.inventory.push(perch, stew, carp);
+
+    // 1. Bind cooked foods to Q & E quick consumable slots (and reject non-consumables cleanly)
+    world.handleMessage(
+      knight.id,
+      { type: 'set_quick_consumables', slots: ['grilled_perch', 'starlight_salmon_stew'] },
+      1000
+    );
+    expect(knight.quickConsumables).toEqual(['grilled_perch', 'starlight_salmon_stew']);
+    expect(getQuickConsumableSlots(knight)).toEqual(['grilled_perch', 'starlight_salmon_stew']);
+
+    // Non-consumable template falls back safely to default potion
+    world.handleMessage(
+      knight.id,
+      { type: 'set_quick_consumables', slots: ['oak_log', 'starlight_salmon_stew'] },
+      1050
+    );
+    expect(knight.quickConsumables).toEqual(['health_potion', 'starlight_salmon_stew']);
+
+    // Action bar also accepts custom cooked food binds (item:<templateId>)
+    world.handleMessage(
+      knight.id,
+      {
+        type: 'set_action_bars',
+        actionBars: [
+          ['knight_aegis_strike', 'item:grilled_perch', 'item:starlight_salmon_stew'],
+          ['', '', '']
+        ],
+        activeActionBar: 0
+      },
+      1100
+    );
+    expect(knight.actionBars?.[0]).toEqual(['knight_aegis_strike', 'item:grilled_perch', 'item:starlight_salmon_stew']);
+
+    // 2. Cooked food heals more than Crimson Health Potion (95 base vs 70 base, plus level scaling)
+    expect(ITEM_TEMPLATES.grilled_perch.healHp!).toBeGreaterThan(ITEM_TEMPLATES.health_potion.healHp!);
+    knight.level = 10;
+    const derivedStats = computePlayerStats(knight, 1180);
+    knight.maxHp = derivedStats.maxHp;
+    knight.maxMp = derivedStats.maxMp;
+    const starterPot = knight.inventory.find((i) => i.templateId === 'health_potion')!;
+    knight.hp = 50;
+    world.handleMessage(knight.id, { type: 'use_item', itemId: starterPot.id }, 1180);
+    const potHealed = knight.hp - 50;
+
+    knight.hp = 50;
+    world.handleMessage(knight.id, { type: 'use_item', itemId: perch.id }, 1200);
+    const perchHealed = knight.hp - 50;
+    expect(perchHealed).toBe(ITEM_TEMPLATES.grilled_perch.healHp! + knight.level * 8);
+    expect(perchHealed).toBeGreaterThan(potHealed);
+
+    // 3. Starlight Salmon Stew grants Starlight Rush (+18% Move Speed, +18 ATK/MAG, +10 DEF) and boosts live move speed!
+    const statsBeforeStew = computePlayerStats(knight, 1300);
+    knight.hp = 40;
+    knight.mp = 10;
+    world.handleMessage(knight.id, { type: 'use_item', itemId: stew.id }, 1300);
+    expect(knight.hp).toBeGreaterThan(40 + 220);
+    expect(knight.buffs.some((b) => b.name === 'Starlight Rush')).toBe(true);
+    const statsAfterStew = computePlayerStats(knight, 1350);
+    expect(statsAfterStew.attackPower).toBe(statsBeforeStew.attackPower + 18);
+    expect(statsAfterStew.magicPower).toBe(statsBeforeStew.magicPower + 18);
+    expect(statsAfterStew.defense).toBe(statsBeforeStew.defense + 10);
+    expect(getPlayerMoveSpeedMultiplier(knight, 1350)).toBeCloseTo(1.18, 3);
+
+    // Verify boosted move speed physically moves knight ~18% faster per 500ms than base 1.12 tiles
+    knight.x = 10;
+    knight.y = 10;
+    world.tick(2000);
+    world.handleMessage(knight.id, { type: 'move_stick', vx: 1, vy: 0 }, 2000);
+    for (let t = 2100; t <= 2500; t += 100) {
+      world.tick(t);
+    }
+    world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 2500);
+    expect(knight.x - 10).toBeCloseTo(1.12 * 1.18, 1);
+
+    // 4. Golden Carp Feast applies Hearty Vigor (+10 HP/2s Regen) that actively heals EVEN during combat outside safe zones!
+    const tBase = Date.now() + 5000;
+    knight.x = 22;
+    knight.y = 8;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, tBase);
+    expect(knight.zoneId).toBe('meadows');
+    knight.hp = 120;
+    world.handleMessage(knight.id, { type: 'use_item', itemId: carp.id }, tBase + 100);
+    // Simulate recent combat so out-of-combat regen is disabled, then drop HP below max
+    const internalSp = (world as unknown as { players: Map<string, { lastCombatAt: number; lastRegenAt: number }> }).players.get(knight.id)!;
+    internalSp.lastCombatAt = tBase + 200;
+    internalSp.lastRegenAt = tBase + 100;
+    knight.hp = 140;
+    const hpBeforeRegen = knight.hp;
+    world.tick(tBase + 2200); // > 2000ms later while still in combat -> Hearty Vigor ticks +10 HP!
+    expect(knight.hp).toBe(hpBeforeRegen + 10);
   });
 });
