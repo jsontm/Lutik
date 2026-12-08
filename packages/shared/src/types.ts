@@ -194,6 +194,16 @@ export type PetId =
   | 'mini_rift_fiend'
   | 'slayer_imp';
 
+export type MountId =
+  | 'meadow_pony'
+  | 'reef_turtle'
+  | 'iron_ram'
+  | 'sand_strider'
+  | 'frost_stag'
+  | 'rift_drake';
+
+export type EmoteId = 'wave' | 'cheer' | 'heart' | 'laugh' | 'sweat' | 'gg' | 'skull' | 'star';
+
 export type EquipmentMap = Partial<Record<EquipSlot, ItemInstance>>;
 
 export interface EquippedAppearance {
@@ -424,6 +434,9 @@ export interface PlayerState {
   activePetId?: PetId | null; // currently summoned follower pet
   petAutoLoot?: boolean; // MapleStory-style companion auto-loot toggle
   petAutoFeedThreshold?: number; // 0 = off, 35 = 35% HP, 50 = 50% HP (uses Q-slot)
+  ownedMounts?: MountId[]; // unlocked collectible mounts
+  selectedMountId?: MountId | null; // preferred steed summoned on Mount toggle
+  activeMountId?: MountId | null; // currently riding mount (boosts move speed, blocks attacks)
   spellCooldowns: Record<string, number>; // spellId -> timestamp ms when ready
   targetId: string | null;
   partyId: string | null;
@@ -467,6 +480,7 @@ export interface PublicPlayer {
   weaponUpgrade: number;
   equipped?: EquippedAppearance;
   activePetId?: PetId | null;
+  activeMountId?: MountId | null;
   isAttacking: boolean;
   attackAnimUntil: number;
   attackDirX: number;
@@ -824,6 +838,7 @@ export interface PlayerInspectSnapshot {
   guildTag?: string | null;
   guildColor?: string | null;
   activePetId?: PetId | null;
+  activeMountId?: MountId | null;
   weaponUpgrade: number;
   equipment: EquipmentMap;
   equipped?: EquippedAppearance;
@@ -1053,6 +1068,10 @@ export type ClientMessage =
   | { type: 'pet_adopt'; petId: PetId }
   | { type: 'pet_set_active'; petId: PetId | null }
   | { type: 'pet_set_settings'; autoLoot?: boolean; autoFeedThreshold?: number }
+  | { type: 'mount_adopt'; mountId: MountId }
+  | { type: 'mount_select'; mountId: MountId }
+  | { type: 'mount_toggle'; mountId?: MountId | null }
+  | { type: 'emote'; emoteId: EmoteId }
   | { type: 'friend_add'; targetName: string }
   | { type: 'friend_remove'; targetName: string }
   | { type: 'whisper'; targetName: string; text: string }
@@ -1110,6 +1129,13 @@ export type ServerMessage =
   | {
       type: 'chat';
       message: ChatMessage;
+    }
+  | {
+      type: 'player_emote';
+      playerId: string;
+      playerName: string;
+      emoteId: EmoteId;
+      timestamp: number;
     }
   | {
       type: 'upgrade_result';

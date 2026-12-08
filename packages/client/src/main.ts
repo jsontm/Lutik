@@ -4,6 +4,7 @@ import {
   chebyshevDistance,
   CLASS_DEFS,
   CLASS_LIST,
+  EMOTE_LIST,
   getConsumableQuantity,
   getNpcQuestMarker,
   getPartyXpBonusPct,
@@ -15,6 +16,7 @@ import {
   ITEM_TEMPLATES,
   MAX_CHARACTER_SLOTS,
   MAX_INVENTORY_SIZE,
+  MOUNT_DEFS,
   QUEST_DEFINITIONS,
   SPELLS,
   SUBCLASS_DEFS,
@@ -23,6 +25,7 @@ import {
   type CharacterSlotSummary,
   type ChatMessage,
   type ClassId,
+  type EmoteId,
   type FriendStatusEntry,
   type GuildState,
   type GuildSummary,
@@ -68,6 +71,7 @@ import { getCharacterSprite } from './characterSprites';
 import { hapticNotify, hapticTap, initNativeChrome } from './haptics';
 import { getItemSpriteDataUrl } from './itemSprites';
 import { DynamicJoystick } from './joystick';
+import { getEmoteSpriteDataUrl, getMountSpriteDataUrl } from './mountSprites';
 import { music } from './music';
 import { GameNetwork } from './network';
 import { WorldRenderer } from './renderer';
@@ -91,6 +95,7 @@ import {
   type BankFilterMode,
   type ModalContext,
   type ModalId,
+  type PetsTabMode,
   type QuestFilterMode,
   type SkillsTabMode,
   type TalentsTabMode
@@ -330,8 +335,74 @@ const btnPinnedQuestOpen = document.getElementById('btn-pinned-quest-open') as H
 const pinnedQuestTitle = document.getElementById('pinned-quest-title')!;
 const pinnedQuestObj = document.getElementById('pinned-quest-obj')!;
 const btnPinnedQuestUnpin = document.getElementById('btn-pinned-quest-unpin') as HTMLButtonElement;
+const btnHudMount = document.getElementById('btn-hud-mount') as HTMLButtonElement;
+const hudMountIcon = document.getElementById('hud-mount-icon')!;
+const hudMountLabel = document.getElementById('hud-mount-label')!;
+const btnHudEmote = document.getElementById('btn-hud-emote') as HTMLButtonElement;
+const emotePicker = document.getElementById('emote-picker') as HTMLDivElement;
 let lastPinnedQuestSig = '';
 let lastDamageSkinSig = '';
+let lastKnownMountId: string | null = null;
+let isEmotePickerOpen = false;
+
+function setEmotePickerOpen(open: boolean): void {
+  isEmotePickerOpen = open;
+  emotePicker.hidden = !open;
+  btnHudEmote.setAttribute('aria-expanded', String(open));
+  btnHudEmote.classList.toggle('is-active', open);
+}
+
+function renderEmotePicker(): void {
+  emotePicker.innerHTML = EMOTE_LIST.map(
+    (em) => `
+      <button type="button" class="emote-pick-btn" data-send-emote="${em.id}" title="${em.label} (${em.slashAliases[0]})">
+        <img src="${getEmoteSpriteDataUrl(em.id)}" alt="${em.label}" class="emote-pick-img" draggable="false" />
+        <span>${em.label}</span>
+      </button>`
+  ).join('');
+  emotePicker.querySelectorAll<HTMLButtonElement>('[data-send-emote]').forEach((btn) => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const emoteId = btn.dataset.sendEmote as EmoteId | undefined;
+      if (emoteId && selfPlayer) {
+        network.send({ type: 'emote', emoteId });
+        hapticTap(false);
+      }
+      setEmotePickerOpen(false);
+    });
+  });
+}
+
+renderEmotePicker();
+
+function triggerQuickMountToggle(): void {
+  if (!selfPlayer) return;
+  const ownedMounts = selfPlayer.ownedMounts ?? [];
+  if (ownedMounts.length === 0) {
+    petsTab = 'mounts';
+    openGameModal('pets');
+    return;
+  }
+  network.send({ type: 'mount_toggle' });
+  hapticTap(false);
+}
+
+btnHudMount.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  triggerQuickMountToggle();
+});
+
+btnHudEmote.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  setEmotePickerOpen(!isEmotePickerOpen);
+});
+
+document.addEventListener('pointerdown', (ev) => {
+  if (!isEmotePickerOpen) return;
+  const target = ev.target as Node | null;
+  if (target && (emotePicker.contains(target) || btnHudEmote.contains(target))) return;
+  setEmotePickerOpen(false);
+});
 
 btnPinnedQuestOpen.addEventListener('click', () => {
   if (!selfPlayer?.pinnedQuestId) return;
@@ -411,6 +482,7 @@ let questFilter: QuestFilterMode = 'all';
 let questSearch = '';
 let talentsTab: TalentsTabMode = 'stats';
 let skillsTab: SkillsTabMode = 'skills';
+let petsTab: PetsTabMode = 'pets';
 let bankFilter: BankFilterMode = 'all';
 const dockInventoryBtn = document.getElementById('dock-inventory') as HTMLButtonElement | null;
 const dockTalentsBtn = document.getElementById('dock-talents') as HTMLButtonElement | null;
@@ -1194,6 +1266,10 @@ network.subscribe((msg: ServerMessage) => {
       if (openWindows.has('chat')) renderGameWindow('chat');
       break;
 
+    case 'player_emote':
+      renderer.pushEmote(msg.playerId, msg.emoteId);
+      break;
+
     case 'upgrade_result':
       lastUpgradeResult = msg.result;
       audio.playUpgrade(msg.result.success);
@@ -1628,7 +1704,19 @@ window.addEventListener('keydown', (ev) => {
     toggleGameWindow('talents');
     return;
   }
+  if (key === 'v') {
+    triggerQuickMountToggle();
+    return;
+  }
+  if (key === 'y') {
+    setEmotePickerOpen(!isEmotePickerOpen);
+    return;
+  }
   if (key === 'escape') {
+    if (isEmotePickerOpen) {
+      setEmotePickerOpen(false);
+      return;
+    }
     if (isEquipTooltipOpen()) {
       dismissEquipTooltip();
       return;
@@ -2821,7 +2909,11 @@ function refreshOpenModalIfChanged(): void {
     qSrch: questSearch,
     tTab: talentsTab,
     sTab: skillsTab,
+    pTab: petsTab,
     bFilt: bankFilter,
+    oMnt: selfPlayer.ownedMounts,
+    sMnt: selfPlayer.selectedMountId,
+    aMnt: selfPlayer.activeMountId,
     clog: selfPlayer.collectionLog,
     cd: selfPlayer.claimedDiaries,
     ds: selfPlayer.diaryStats,
@@ -2897,6 +2989,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     questSearch,
     talentsTab,
     skillsTab,
+    petsTab,
     bankFilter,
     activeDialogue,
     questCompleteEvent,
@@ -2951,6 +3044,12 @@ function buildModalContext(winId: ModalId): ModalContext {
       const sWin = openWindows.get('skills');
       if (sWin) sWin.bodyEl.scrollTop = 0;
       renderGameWindow('skills');
+    },
+    onSetPetsTab: (tab: PetsTabMode) => {
+      petsTab = tab;
+      const pWin = openWindows.get('pets');
+      if (pWin) pWin.bodyEl.scrollTop = 0;
+      renderGameWindow('pets');
     },
     onSetBankFilter: (filter: BankFilterMode) => {
       bankFilter = filter;
@@ -3392,14 +3491,37 @@ function updateHud(): void {
     }
   }
   if (dockBadgePets) {
-    const ownedCount = selfPlayer.ownedPets?.length ?? 0;
+    const ownedCount = (selfPlayer.ownedPets?.length ?? 0) + (selfPlayer.ownedMounts?.length ?? 0);
     if (ownedCount > 0) {
       dockBadgePets.hidden = false;
-      dockBadgePets.textContent = selfPlayer.activePetId ? '★' : `${ownedCount}`;
+      dockBadgePets.textContent = selfPlayer.activeMountId || selfPlayer.activePetId ? '★' : `${ownedCount}`;
     } else {
       dockBadgePets.hidden = true;
     }
   }
+
+  // Sync 1-tap Mount HUD pill, play mount/dismount chime on transitions, and dim ATK orb while riding
+  const curMountId = selfPlayer.activeMountId ?? null;
+  if (lastKnownMountId !== curMountId) {
+    if (lastKnownMountId !== null || curMountId !== null) {
+      audio.playMountToggle(Boolean(curMountId));
+    }
+    lastKnownMountId = curMountId;
+  }
+  const activeMountDef = curMountId ? MOUNT_DEFS[curMountId] : null;
+  const preferredMountId = curMountId ?? selfPlayer.selectedMountId ?? selfPlayer.ownedMounts?.[0] ?? null;
+  btnHudMount.classList.toggle('is-riding', Boolean(activeMountDef));
+  if (activeMountDef) {
+    hudMountIcon.innerHTML = `<img src="${getMountSpriteDataUrl(activeMountDef.id)}" alt="" class="hud-pill-sprite" draggable="false" />`;
+    hudMountLabel.textContent = `Riding +${Math.round(activeMountDef.speedBonus * 100)}%`;
+  } else if (preferredMountId && MOUNT_DEFS[preferredMountId]) {
+    hudMountIcon.innerHTML = `<img src="${getMountSpriteDataUrl(preferredMountId)}" alt="" class="hud-pill-sprite" draggable="false" />`;
+    hudMountLabel.textContent = 'Mount';
+  } else {
+    hudMountIcon.textContent = '🐎';
+    hudMountLabel.textContent = 'Mounts';
+  }
+  btnAutoAttack.classList.toggle('is-mounted-locked', Boolean(activeMountDef));
 
   const hpPct = Math.max(0, Math.min(100, (selfPlayer.hp / Math.max(1, selfPlayer.maxHp)) * 100));
   const mpPct = Math.max(0, Math.min(100, (selfPlayer.mp / Math.max(1, selfPlayer.maxMp)) * 100));

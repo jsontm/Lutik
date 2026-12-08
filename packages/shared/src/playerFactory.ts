@@ -190,6 +190,17 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   if (typeof parsed.petAutoFeedThreshold !== 'number' || !Number.isFinite(parsed.petAutoFeedThreshold)) {
     parsed.petAutoFeedThreshold = 35;
   }
+  if (!Array.isArray(parsed.ownedMounts)) parsed.ownedMounts = [];
+  if (parsed.selectedMountId === undefined) {
+    parsed.selectedMountId = parsed.ownedMounts[0] ?? null;
+  }
+  if (parsed.selectedMountId && !parsed.ownedMounts.includes(parsed.selectedMountId)) {
+    parsed.selectedMountId = parsed.ownedMounts[0] ?? null;
+  }
+  if (parsed.activeMountId === undefined) parsed.activeMountId = null;
+  if (parsed.activeMountId && !parsed.ownedMounts.includes(parsed.activeMountId)) {
+    parsed.activeMountId = null;
+  }
   if (!Array.isArray(parsed.friends)) parsed.friends = [];
 
   // Normalize flexible Q / E quick consumable bindings
@@ -355,6 +366,9 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     activePetId: null,
     petAutoLoot: true,
     petAutoFeedThreshold: 35,
+    ownedMounts: [],
+    selectedMountId: null,
+    activeMountId: null,
     equipment,
     inventory,
     bank: [],

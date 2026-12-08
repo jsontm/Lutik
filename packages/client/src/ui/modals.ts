@@ -59,6 +59,8 @@ import {
   MERCHANT_STOCK,
   MINING_ORE_TIERS,
   MONSTER_TEMPLATES,
+  MOUNT_DEFS,
+  MOUNT_LIST,
   OVERWORLD_BLUEPRINTS,
   PET_DEFS,
   PET_FEED_THRESHOLDS,
@@ -99,6 +101,7 @@ import {
   type GuildState,
   type GuildSummary,
   type ItemInstance,
+  type MountId,
   type NpcDialoguePayload,
   type PartyState,
   type PendingGuildInvite,
@@ -120,6 +123,7 @@ import {
 } from '@lutik/shared';
 import { equipmentMapToAppearance, getCharacterSprite } from '../characterSprites';
 import { getItemSpriteDataUrl } from '../itemSprites';
+import { getMountSpriteDataUrl } from '../mountSprites';
 import { getPetSpriteDataUrl } from '../petSprites';
 import {
   getAbilityVisual,
@@ -159,6 +163,7 @@ export type ModalId =
 export type QuestFilterMode = 'all' | QuestStatus;
 export type TalentsTabMode = 'stats' | 'tree' | 'job';
 export type SkillsTabMode = 'skills' | 'collection' | 'diaries';
+export type PetsTabMode = 'pets' | 'mounts';
 export type BankFilterMode = 'all' | 'equipment' | 'material' | 'consumable' | 'scroll';
 
 let paperDollPose: 'idle' | 'attack' = 'idle';
@@ -213,6 +218,7 @@ export interface ModalContext {
   questSearch: string;
   talentsTab: TalentsTabMode;
   skillsTab: SkillsTabMode;
+  petsTab: PetsTabMode;
   bankFilter: BankFilterMode;
   activeDialogue: NpcDialoguePayload | null;
   questCompleteEvent: QuestCompleteEvent | null;
@@ -238,6 +244,7 @@ export interface ModalContext {
   onSetQuestSearch: (query: string) => void;
   onSetTalentsTab: (tab: TalentsTabMode) => void;
   onSetSkillsTab: (tab: SkillsTabMode) => void;
+  onSetPetsTab: (tab: PetsTabMode) => void;
   onSetBankFilter: (filter: BankFilterMode) => void;
   onQuestDialogueAction: (
     npcId: string,
@@ -444,7 +451,7 @@ export function getModalTitle(modal: ModalId): string {
     case 'world_map':
       return 'Realm Atlas & Fast Travel';
     case 'pets':
-      return 'Follower Pets & Auto-Loot';
+      return 'Follower Pets & Mounts';
     case 'cooking':
       return 'Campfire Cooking';
     case 'smithing':
@@ -3109,12 +3116,20 @@ function renderInspect(container: HTMLElement, ctx: ModalContext): void {
   const isFriend = ctx.friends.some((f) => f.name.toLowerCase() === snap.name.toLowerCase());
   const sameZone = snap.zoneId === ctx.player.zoneId;
   const petDef = snap.activePetId ? PET_DEFS[snap.activePetId] : null;
+  const mountDef = snap.activeMountId ? MOUNT_DEFS[snap.activeMountId] : null;
   const allSlots: EquipSlot[] = [...LEFT_EQUIP_SLOTS, ...RIGHT_EQUIP_SLOTS];
 
   const petBadgeHtml = petDef
     ? `<span class="inspect-pet-pill">
          <img src="${getPetSpriteDataUrl(petDef.id)}" alt="" class="inspect-pet-sprite" draggable="false" />
          ${esc(petDef.name)}
+       </span>`
+    : '';
+
+  const mountBadgeHtml = mountDef
+    ? `<span class="inspect-pet-pill" style="border-color:${mountDef.accentColor}77; color:${mountDef.accentColor};">
+         <img src="${getMountSpriteDataUrl(mountDef.id)}" alt="" class="inspect-pet-sprite" draggable="false" />
+         ${esc(mountDef.name)} (+${Math.round(mountDef.speedBonus * 100)}%)
        </span>`
     : '';
 
@@ -3213,6 +3228,7 @@ function renderInspect(container: HTMLElement, ctx: ModalContext): void {
             <span class="inspect-zone-pill">📍 ${esc(snap.zoneName)}</span>
             ${guildBadgeHtml}
             ${petBadgeHtml}
+            ${mountBadgeHtml}
           </div>
           ${actionsHtml}
         </div>
@@ -5919,9 +5935,154 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
 }
 
 function renderPets(container: HTMLElement, ctx: ModalContext): void {
-  const { player } = ctx;
-  const owned = new Set(player.ownedPets ?? []);
+  const { player, petsTab } = ctx;
+  const ownedPets = new Set(player.ownedPets ?? []);
+  const ownedMounts = new Set(player.ownedMounts ?? []);
   const activePetId = player.activePetId ?? null;
+  const activeMountId = player.activeMountId ?? null;
+  const selectedMountId = player.selectedMountId ?? player.ownedMounts?.[0] ?? null;
+
+  const tabsHtml = `
+    <div class="talents-tabs" role="tablist" aria-label="Pets and Mounts Tabs">
+      <button type="button" role="tab" class="talents-tab-btn${petsTab === 'pets' ? ' active' : ''}" data-pets-tab="pets" id="tab-pets-list">
+        Pets (${ownedPets.size}/${PET_LIST.length})
+      </button>
+      <button type="button" role="tab" class="talents-tab-btn${petsTab === 'mounts' ? ' active' : ''}" data-pets-tab="mounts" id="tab-mounts-list">
+        Mounts (${ownedMounts.size}/${MOUNT_LIST.length})${activeMountId ? ' <span class="tab-badge tab-badge-gold">RIDING</span>' : ''}
+      </button>
+    </div>
+  `;
+
+  if (petsTab === 'mounts') {
+    const activeMountDef = activeMountId ? MOUNT_DEFS[activeMountId] : null;
+    const selMountDef = selectedMountId ? MOUNT_DEFS[selectedMountId] : null;
+    const bannerMount = activeMountDef ?? selMountDef ?? MOUNT_DEFS.meadow_pony;
+    const bannerOwned = Boolean(activeMountDef || selMountDef);
+
+    const mountBannerHtml = activeMountDef
+      ? `
+        <div class="pet-active-banner" style="border-color:${activeMountDef.accentColor}99;">
+          <div class="pet-portrait-box mount-portrait-box" style="border-color:${activeMountDef.accentColor};">
+            <img src="${getMountSpriteDataUrl(activeMountDef.id)}" alt="${esc(activeMountDef.name)}" class="mount-portrait-img" draggable="false" />
+          </div>
+          <div style="flex:1; min-width:0;">
+            <strong style="color:${activeMountDef.accentColor}; font-size:0.84rem;">★ Riding: ${esc(activeMountDef.name)} (+${Math.round(activeMountDef.speedBonus * 100)}% SPD)</strong>
+            <div style="font-size:0.69rem; color:var(--ink-muted);">Combat &amp; abilities are disabled while mounted. Tap Dismount or press <strong>V</strong> anytime!</div>
+          </div>
+          <button type="button" class="btn-secondary btn-xs" id="btn-mount-dismount">Dismount</button>
+        </div>`
+      : bannerOwned && selMountDef
+        ? `
+          <div class="pet-active-banner" style="border-color:${selMountDef.accentColor}66;">
+            <div class="pet-portrait-box mount-portrait-box" style="border-color:${selMountDef.accentColor};">
+              <img src="${getMountSpriteDataUrl(selMountDef.id)}" alt="${esc(selMountDef.name)}" class="mount-portrait-img" draggable="false" />
+            </div>
+            <div style="flex:1; min-width:0;">
+              <strong style="color:${selMountDef.accentColor}; font-size:0.84rem;">Ready Steed: ${esc(selMountDef.name)} (+${Math.round(selMountDef.speedBonus * 100)}% SPD)</strong>
+              <div style="font-size:0.69rem; color:var(--ink-muted);">Faster realm travel (+30% to +50% Speed). Cannot attack while riding.</div>
+            </div>
+            <button type="button" class="btn-primary btn-xs" id="btn-mount-ride-selected">Mount (V)</button>
+          </div>`
+        : `
+          <div class="pet-active-banner">
+            <div class="pet-portrait-box mount-portrait-box">
+              <img src="${getMountSpriteDataUrl(bannerMount.id)}" alt="Mount" class="mount-portrait-img" style="opacity:0.45;" draggable="false" />
+            </div>
+            <div style="flex:1; min-width:0;">
+              <strong style="color:var(--gold-bright); font-size:0.84rem;">Collectible Realm Mounts</strong>
+              <div style="font-size:0.69rem; color:var(--ink-muted);">Adopt a Valenhold Meadow Pony (250g) or earn rare mounts from Diaries, Slayer, Bosses &amp; Rifts! Boosts speed (+30%–50%), no attacking while mounted.</div>
+            </div>
+          </div>`;
+
+    const mountCardsHtml = MOUNT_LIST.map((mount) => {
+      const isOwned = ownedMounts.has(mount.id);
+      const isRiding = activeMountId === mount.id;
+      const isSelected = selectedMountId === mount.id;
+      const r = RARITY_TABLE[mount.rarity];
+      const spdPct = Math.round(mount.speedBonus * 100);
+
+      let actionHtml = '';
+      if (isRiding) {
+        actionHtml = `<button type="button" class="btn-secondary btn-xs" data-mount-dismount="1">Dismount</button>`;
+      } else if (isOwned) {
+        actionHtml = `
+          <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn-primary btn-xs" data-mount-ride="${mount.id}">Ride (+${spdPct}%)</button>
+            ${isSelected ? '<span class="diary-claimed-tag">Default ✓</span>' : `<button type="button" class="btn-secondary btn-xs" data-mount-select="${mount.id}">Set Default</button>`}
+          </div>`;
+      } else if (mount.adoptCostGold) {
+        actionHtml = `<button type="button" class="btn-primary btn-xs" data-mount-adopt="${mount.id}" ${player.gold < mount.adoptCostGold ? 'disabled' : ''}>Adopt (${mount.adoptCostGold}g)</button>`;
+      } else {
+        actionHtml = `<span style="font-size:0.64rem; color:var(--ink-muted);">🔒 ${esc(mount.sourceLabel)}</span>`;
+      }
+
+      return `
+        <div class="pet-card mount-card${isRiding ? ' is-active' : ''}${isOwned ? '' : ' is-locked'}" style="border-color:${isRiding ? '#facc15' : isOwned ? `${mount.accentColor}77` : 'rgba(130, 114, 90, 0.36)'};">
+          <div class="pet-portrait-box mount-portrait-box" style="width:48px; height:42px; border-color:${isOwned ? mount.accentColor : 'rgba(130,114,90,0.4)'};">
+            <img src="${getMountSpriteDataUrl(mount.id)}" alt="${esc(mount.name)}" class="mount-portrait-img" draggable="false" />
+          </div>
+          <div class="pet-card-body">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:wrap;">
+              <strong style="font-size:0.78rem; color:${isOwned ? mount.accentColor : 'var(--ink)'};">${esc(mount.name)}</strong>
+              <div style="display:flex; gap:4px; align-items:center;">
+                <span class="mount-speed-pill">+${spdPct}% SPD</span>
+                <span class="item-rarity-pill" style="color:${r.color};">${r.label}</span>
+              </div>
+            </div>
+            <div style="font-size:0.65rem; color:var(--ink-muted);">${esc(mount.tagline)}</div>
+            <div style="margin-top:4px;">${actionHtml}</div>
+          </div>
+        </div>`;
+    }).join('');
+
+    container.innerHTML = `
+      ${tabsHtml}
+      ${mountBannerHtml}
+      <div>
+        <div class="bag-section-bar">
+          <h3 class="section-heading" style="margin:0;">Royal Stable (${ownedMounts.size} / ${MOUNT_LIST.length})</h3>
+          <span class="gold-pill">${player.gold}g</span>
+        </div>
+        <div class="pet-grid">${mountCardsHtml}</div>
+      </div>
+    `;
+
+    container.querySelectorAll<HTMLButtonElement>('[data-pets-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.petsTab as PetsTabMode;
+        if (next) ctx.onSetPetsTab(next);
+      });
+    });
+    container.querySelector<HTMLButtonElement>('#btn-mount-dismount')?.addEventListener('click', () => {
+      ctx.send({ type: 'mount_toggle', mountId: null });
+    });
+    container.querySelector<HTMLButtonElement>('#btn-mount-ride-selected')?.addEventListener('click', () => {
+      ctx.send({ type: 'mount_toggle' });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-mount-dismount]').forEach((btn) => {
+      btn.addEventListener('click', () => ctx.send({ type: 'mount_toggle', mountId: null }));
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-mount-ride]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mid = btn.dataset.mountRide as MountId | undefined;
+        if (mid) ctx.send({ type: 'mount_toggle', mountId: mid });
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-mount-select]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mid = btn.dataset.mountSelect as MountId | undefined;
+        if (mid) ctx.send({ type: 'mount_select', mountId: mid });
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-mount-adopt]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mid = btn.dataset.mountAdopt as MountId | undefined;
+        if (mid) ctx.send({ type: 'mount_adopt', mountId: mid });
+      });
+    });
+    return;
+  }
+
   const activeDef = activePetId ? PET_DEFS[activePetId] : null;
   const autoLoot = player.petAutoLoot !== false;
   const feedThreshold = player.petAutoFeedThreshold ?? 35;
@@ -5957,7 +6118,7 @@ function renderPets(container: HTMLElement, ctx: ModalContext): void {
   ).join('');
 
   const cardsHtml = PET_LIST.map((pet) => {
-    const isOwned = owned.has(pet.id);
+    const isOwned = ownedPets.has(pet.id);
     const isActive = activePetId === pet.id;
     const r = RARITY_TABLE[pet.rarity];
     let actionHtml = '';
@@ -5988,6 +6149,7 @@ function renderPets(container: HTMLElement, ctx: ModalContext): void {
   }).join('');
 
   container.innerHTML = `
+    ${tabsHtml}
     ${activeBannerHtml}
 
     <div class="pet-perks-card">
@@ -6012,13 +6174,19 @@ function renderPets(container: HTMLElement, ctx: ModalContext): void {
 
     <div>
       <div class="bag-section-bar">
-        <h3 class="section-heading" style="margin:0;">Follower Menagerie (${owned.size} / ${PET_LIST.length})</h3>
+        <h3 class="section-heading" style="margin:0;">Follower Menagerie (${ownedPets.size} / ${PET_LIST.length})</h3>
         <span class="gold-pill">${player.gold}g</span>
       </div>
       <div class="pet-grid">${cardsHtml}</div>
     </div>
   `;
 
+  container.querySelectorAll<HTMLButtonElement>('[data-pets-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.petsTab as PetsTabMode;
+      if (next) ctx.onSetPetsTab(next);
+    });
+  });
   container.querySelector<HTMLButtonElement>('#btn-pet-dismiss')?.addEventListener('click', () => {
     ctx.send({ type: 'pet_set_active', petId: null });
   });
