@@ -2429,8 +2429,12 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
         return Math.min(350, Math.floor(vw * 0.44));
       case 'inventory':
         return Math.min(360, Math.floor(vw * 0.46));
+      case 'talents':
+      case 'trade':
+      case 'world_map':
+        return Math.min(540, vw - 24);
       default:
-        return Math.min(440, vw - 28);
+        return Math.min(460, vw - 28);
     }
   }
   switch (id) {
@@ -2441,6 +2445,7 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
     case 'chat':
     case 'settings':
       return Math.min(450, vw - 36);
+    case 'talents':
     case 'trade':
       return Math.min(560, vw - 24);
     case 'dialogue':
@@ -2474,7 +2479,8 @@ function clampAllFloatingSurfacesToViewport(): void {
   }
   const vw = window.innerWidth;
   for (const win of openWindows.values()) {
-    const fittedW = Math.min(win.width, Math.max(260, vw - 12));
+    const preferredW = getPreferredWindowWidth(win.id, vw);
+    const fittedW = Math.min(preferredW, Math.max(260, vw - 12));
     if (fittedW !== win.width) {
       win.width = fittedW;
       win.el.style.width = `${fittedW}px`;
