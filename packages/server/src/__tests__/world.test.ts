@@ -8,6 +8,7 @@ import {
   computePlayerStats,
   createItemInstance,
   DAILY_BOUNTY_BONUS_REWARD,
+  distanceToPortal,
   ensureDailyBountiesState,
   evaluateDiaryProgress,
   findFacingTargetMonster,
@@ -24,6 +25,7 @@ import {
   getPlayerMoveSpeedMultiplier,
   getPlayerQuestPoints,
   getPlayerXpMultiplier,
+  getPortalRect,
   getQuestStatus,
   getQuickConsumableSlots,
   getSkillRank,
@@ -37,6 +39,7 @@ import {
   isAimableSpell,
   isDamageSkinUnlocked,
   isJunkSellableItem,
+  isPointInPortal,
   isPointInTelegraph,
   ITEM_TEMPLATES,
   LEGENDARY_ASPECTS,
@@ -302,11 +305,11 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(ranger.x).toBeCloseTo(stoppedX, 5);
 
     // Smooth wall-sliding against north tree border (y=1.0 -> try pushing NE)
-    ranger.x = 5;
+    ranger.x = 7;
     ranger.y = 1.05;
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 0.7, vy: -0.7 }, 1300);
     world.tick(1550);
-    expect(ranger.x).toBeGreaterThan(5.3);
+    expect(ranger.x).toBeGreaterThan(7.3);
     expect(ranger.y).toBeGreaterThanOrEqual(0.75); // Never clips into solid y=0 tree row
 
     // Walking smoothly into East portal (22, 8) transitions to Whispering Meadows!
@@ -4495,7 +4498,305 @@ describe('Lutik MMORPG Core Systems', () => {
       hero.inventory.find((i) => i.templateId === 'safe_charm')?.quantity ?? 0
     ).toBeGreaterThanOrEqual(DAILY_BOUNTY_BONUS_REWARD.wardingCharms);
   });
+
+  it('triggers directional enemy hit/flinch animations and delays monster attacks when landing a heavy critical hit (Stagger)', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('StaggerKnight', 'knight', (m) => msgs.push(m));
+    knight.level = 5;
+    knight.hp = 500;
+    knight.maxHp = 500;
+
+    // Enter Whispering Meadows and isolate one Emerald Slime
+    knight.x = 22;
+    knight.y = 8;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    world.tick(1050);
+
+    type MonView = {
+      id: string;
+      templateId: string;
+      x: number;
+      y: number;
+      hp: number;
+      maxHp: number;
+      lastAttackAt: number;
+      hitAnimUntil?: number;
+      hitDirX?: number;
+      hitDirY?: number;
+      hitHeavy?: boolean;
+      staggeredUntil?: number;
+    };
+    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, MonView> }> }).zones.get('meadows')!;
+    const slime = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'emerald_slime')!;
+    expect(slime).toBeTruthy();
+    for (const m of Array.from(meadows.monsters.values())) {
+      if (m.id !== slime.id) meadows.monsters.delete(m.id);
+    }
+
+    // 1. Normal (non-crit) hit from west of slime -> sets directional recoil (+X) and hitAnimUntil without heavy stagger
+    knight.x = slime.x - 1.2;
+    knight.y = slime.y;
+    world.handleMessage(knight.id, { type: 'target', monsterId: slime.id, hold: false }, 1200);
+    world.tick(1250);
+
+    const latestSnap1 = [...msgs].reverse().find((m) => m.type === 'state');
+    const snapSlime1 = latestSnap1 && latestSnap1.type === 'state'
+      ? latestSnap1.snapshot.monsters.find((m) => m.id === slime.id)!
+      : null;
+    expect(snapSlime1).toBeTruthy();
+    expect(snapSlime1!.hitAnimUntil ?? 0).toBeGreaterThan(1250);
+    expect(snapSlime1!.hitDirX ?? 0).toBeGreaterThan(0.8); // Flinches eastward away from knight
+    expect(snapSlime1!.hitHeavy).toBe(false);
+
+    // 2. Guaranteed big critical hit (Aegis Strike with +95% crit buff) -> triggers STAGGER! and delays slime's imminent attack
+    knight.buffs.push({
+      id: 'test_guaranteed_crit',
+      name: 'Precision Surge',
+      iconKey: 'crit',
+      critBonus: 95,
+      attackBonus: 25,
+      expiresAt: 20000
+    });
+    // Arm slime so it would otherwise fire immediately on the very next tick!
+    slime.lastAttackAt = 0;
+    msgs.length = 0;
+    world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_aegis_strike', aimX: 1, aimY: 0 }, 3000);
+    world.tick(3050);
+
+    const sawStaggerFx = msgs.some(
+      (m) => m.type === 'effects' && m.events.some((ef) => ef.text === 'STAGGER!')
+    );
+    expect(sawStaggerFx).toBe(true);
+    const latestSnap2 = [...msgs].reverse().find((m) => m.type === 'state');
+    const snapSlime2 = latestSnap2 && latestSnap2.type === 'state'
+      ? latestSnap2.snapshot.monsters.find((m) => m.id === slime.id)!
+      : null;
+    expect(snapSlime2!.hitHeavy).toBe(true);
+    expect(snapSlime2!.staggeredUntil ?? 0).toBeGreaterThanOrEqual(3800);
+
+    // During the 850ms stagger window, the slime CANNOT fire projectiles even though lastAttackAt was ready!
+    let projectilesDuringStagger = 0;
+    for (let t = 3100; t <= 3750; t += 50) {
+      world.tick(t);
+      const st = [...msgs].reverse().find((m) => m.type === 'state');
+      if (st && st.type === 'state') {
+        projectilesDuringStagger += st.snapshot.projectiles.filter((p) => p.ownerId === slime.id).length;
+      }
+    }
+    expect(projectilesDuringStagger).toBe(0);
+  });
+
+  it('features higher enemy HP, new melee enemy archetypes (including Skeleton Swordsman), and melee-dominant rosters across all combat biomes', async () => {
+    // 1. Verify boosted HP values across progression tiers
+    expect(MONSTER_TEMPLATES.emerald_slime.maxHp).toBeGreaterThanOrEqual(200);
+    expect(MONSTER_TEMPLATES.meadow_skeleton.maxHp).toBeGreaterThanOrEqual(300);
+    expect(MONSTER_TEMPLATES.crypt_skeleton.maxHp).toBeGreaterThanOrEqual(600);
+    expect(MONSTER_TEMPLATES.dune_scorpion.maxHp).toBeGreaterThanOrEqual(1200);
+    expect(MONSTER_TEMPLATES.frost_yeti.maxHp).toBeGreaterThanOrEqual(1900);
+
+    // 2. Verify all 7 new melee enemy types exist and are pure melee (no projectile)
+    const newMeleeIds = [
+      'meadow_skeleton',
+      'goblin_cutthroat',
+      'moss_troll',
+      'orc_marauder',
+      'dread_knight',
+      'desert_raider',
+      'frost_berserker'
+    ];
+    for (const id of newMeleeIds) {
+      const tpl = MONSTER_TEMPLATES[id];
+      expect(tpl).toBeTruthy();
+      expect(tpl.projectile).toBeUndefined();
+      expect(tpl.attackRange).toBeLessThanOrEqual(2.0);
+    }
+    expect(MONSTER_TEMPLATES.meadow_skeleton.name).toBe('Skeleton Swordsman');
+
+    // 3. Verify melee enemies are the overwhelming majority (>= 68%) in every combat biome
+    for (const zoneId of ['meadows', 'ruins', 'sunscorched_dunes', 'frostpeak_summit']) {
+      const spawns = OVERWORLD_BLUEPRINTS[zoneId].spawns;
+      expect(spawns.length).toBeGreaterThanOrEqual(10);
+      let meleeCount = 0;
+      let rangedCount = 0;
+      for (const sp of spawns) {
+        const tpl = MONSTER_TEMPLATES[sp.templateId];
+        if (tpl.projectile) rangedCount += 1;
+        else meleeCount += 1;
+      }
+      expect(meleeCount).toBeGreaterThan(rangedCount * 2);
+      expect(meleeCount / (meleeCount + rangedCount)).toBeGreaterThanOrEqual(0.68);
+    }
+
+    // 4. Verify Skeleton Swordsman actively walks up to a player and strikes in melee without shooting projectiles
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('MeleeCheck', 'ranger', (m) => msgs.push(m));
+    hero.hp = 500;
+    hero.maxHp = 500;
+    hero.x = 22;
+    hero.y = 8;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    world.tick(1050);
+
+    type MonMob = { id: string; templateId: string; x: number; y: number };
+    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, MonMob> }> }).zones.get('meadows')!;
+    const skel = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
+    expect(skel).toBeTruthy();
+    for (const m of Array.from(meadows.monsters.values())) {
+      if (m.id !== skel.id) meadows.monsters.delete(m.id);
+    }
+
+    // Stand 3.8 tiles away (inside aggroRange, outside melee range) -> skeleton walks right up and swings!
+    hero.x = skel.x - 3.8;
+    hero.y = skel.y;
+    const hpStart = hero.hp;
+    let skelProjectiles = 0;
+    for (let t = 1100; t <= 6500; t += 100) {
+      world.tick(t);
+      const st = [...msgs].reverse().find((m) => m.type === 'state');
+      if (st && st.type === 'state') {
+        skelProjectiles += st.snapshot.projectiles.filter((p) => p.ownerId === skel.id).length;
+      }
+      if (hero.hp < hpStart) break;
+    }
+    expect(skelProjectiles).toBe(0);
+    expect(Math.hypot(skel.x - hero.x, skel.y - hero.y)).toBeLessThanOrEqual(1.65);
+    expect(hero.hp).toBeLessThan(hpStart);
+  });
+
+  it('supports threat/aggro pulling by damage and Knight Lv.1 Provoking Taunt locking enemy focus onto the tank', async () => {
+    // 1. Knight unlocks Provoking Taunt at Level 1 and starts with it bound on Action Bar 2
+    expect(SPELLS.knight_mystic_taunt.unlockLevel).toBe(1);
+    expect(SPELLS.knight_mystic_taunt.name).toBe('Provoking Taunt');
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const kMsgs: ServerMessage[] = [];
+    const wMsgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('TankKnight', 'knight', (m) => kMsgs.push(m));
+    const wizard = await world.addPlayer('BlastWizard', 'wizard', (m) => wMsgs.push(m));
+    knight.hp = 500;
+    knight.maxHp = 500;
+    wizard.hp = 500;
+    wizard.maxHp = 500;
+
+    // Verify new Lv.1 Knight automatically has knight_mystic_taunt bound on one of their action bars
+    const allBound = (knight.actionBars ?? []).flat();
+    expect(allBound).toContain('knight_mystic_taunt');
+
+    // Move both into Whispering Meadows and isolate one Skeleton Swordsman
+    knight.x = 22;
+    knight.y = 8;
+    wizard.x = 22;
+    wizard.y = 8;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    world.tick(1050);
+
+    type MonAggro = {
+      id: string;
+      templateId: string;
+      x: number;
+      y: number;
+      hp: number;
+      maxHp: number;
+      targetPlayerId?: string;
+      tauntedById?: string;
+      tauntUntil?: number;
+    };
+    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, MonAggro> }> }).zones.get('meadows')!;
+    const skel = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
+    expect(skel).toBeTruthy();
+    for (const m of Array.from(meadows.monsters.values())) {
+      if (m.id !== skel.id) meadows.monsters.delete(m.id);
+    }
+
+    // Place Wizard 4.0 tiles east (attacking from range) and Knight 5.5 tiles west (outside passive aggro initially)
+    wizard.x = skel.x + 3.8;
+    wizard.y = skel.y;
+    knight.x = skel.x - 4.2;
+    knight.y = skel.y;
+
+    // 2. Wizard fires Arcane Bolt at Skeleton -> pulls aggro onto Wizard!
+    world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_arcane_bolt', aimX: -1, aimY: 0 }, 1200);
+    for (let t = 1250; t <= 1850; t += 50) {
+      world.tick(t);
+    }
+    expect(skel.hp).toBeLessThan(skel.maxHp);
+    expect(skel.targetPlayerId).toBe(wizard.id);
+
+    // 3. Knight casts Provoking Taunt -> pulls aggro off Wizard, locks taunt onto Knight, and grants Iron Resolve!
+    kMsgs.length = 0;
+    world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_mystic_taunt' }, 2000);
+    world.tick(2050);
+
+    expect(skel.targetPlayerId).toBe(knight.id);
+    expect(skel.tauntedById).toBe(knight.id);
+    expect(skel.tauntUntil ?? 0).toBeGreaterThanOrEqual(7900);
+    expect(knight.buffs.some((b) => b.id === 'tank_taunt_resolve')).toBe(true);
+    expect(knight.shieldHp).toBeGreaterThan(0);
+    expect(
+      kMsgs.some((m) => m.type === 'effects' && m.events.some((ef) => ef.text === 'TAUNTED!'))
+    ).toBe(true);
+
+    // 4. Even when Wizard blasts the Skeleton again during the taunt window, Skeleton stays locked onto Knight!
+    wizard.level = 6;
+    world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_arcane_bolt', aimX: -1, aimY: 0 }, 3500);
+    for (let t = 3550; t <= 4300; t += 50) {
+      world.tick(t);
+    }
+    expect(skel.targetPlayerId).toBe(knight.id);
+  });
+
+  it('uses expanded rectangular path transition hitboxes across open roads with safe non-bouncing landing coordinates', async () => {
+    // 1. Every overworld portal uses seamless rectangular 'path' style and generous area (>= 2.4 sq tiles)
+    for (const [zoneId, bp] of Object.entries(OVERWORLD_BLUEPRINTS)) {
+      for (const portal of bp.map.portals) {
+        expect(portal.style).toBe('path');
+        const r = getPortalRect(portal);
+        const area = (r.maxX - r.minX) * (r.maxY - r.minY);
+        expect(area, `${zoneId}:${portal.id} rect area`).toBeGreaterThanOrEqual(2.4);
+
+        // Destination landing coordinate must NEVER overlap any return portal rect in the target zone!
+        const destBp = OVERWORLD_BLUEPRINTS[portal.targetZoneId];
+        expect(destBp).toBeTruthy();
+        for (const destPortal of destBp.map.portals) {
+          expect(
+            isPointInPortal(portal.targetX, portal.targetY, destPortal),
+            `${zoneId}:${portal.id} lands inside ${portal.targetZoneId}:${destPortal.id}`
+          ).toBe(false);
+        }
+      }
+    }
+
+    // 2. Walking into the bottom lane of Valenhold's West road mouth (y=9.25, far from old single-tile y=8 orb)
+    // triggers Mirrorlake Shores cleanly and does NOT bounce back on subsequent ticks!
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const traveler = await world.addPlayer('PathWalker', 'ranger', (m) => msgs.push(m));
+    const westPortal = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.id === 'portal_to_mirrorlake')!;
+    expect(distanceToPortal(10, 8, westPortal)).toBeGreaterThan(5);
+
+    traveler.x = 1.65;
+    traveler.y = 9.25; // Bottom lane of the 2-tile-tall open dirt road!
+    world.tick(1000);
+    world.handleMessage(traveler.id, { type: 'move_stick', vx: -1, vy: 0 }, 1000);
+    world.tick(1250);
+    expect(traveler.zoneId).toBe('mirrorlake');
+
+    // Stop moving and tick past the 750ms teleport cooldown -> must stay safely in Mirrorlake (zero bounce-back!)
+    world.handleMessage(traveler.id, { type: 'move_stick', vx: 0, vy: 0 }, 1250);
+    for (let t = 1300; t <= 2600; t += 100) {
+      world.tick(t);
+    }
+    expect(traveler.zoneId).toBe('mirrorlake');
+  });
 });
+
 
 
 

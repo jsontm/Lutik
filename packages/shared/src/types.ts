@@ -652,6 +652,13 @@ export interface MonsterState {
   chargeEndY?: number;
   chargeStartedAt?: number;
   chargeWindupUntil?: number;
+  hitAnimUntil?: number;
+  hitDirX?: number;
+  hitDirY?: number;
+  hitHeavy?: boolean;
+  staggeredUntil?: number;
+  tauntedById?: string | null;
+  tauntUntil?: number;
 }
 
 export interface GroundLoot {
@@ -753,6 +760,13 @@ export interface PqBonusChestState {
   label: string;
 }
 
+export interface PortalRect {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
 export interface PortalState {
   id: string;
   x: number;
@@ -761,6 +775,9 @@ export interface PortalState {
   targetZoneId: string;
   targetX: number;
   targetY: number;
+  rect?: PortalRect;
+  edge?: 'north' | 'south' | 'east' | 'west';
+  style?: 'path' | 'orb';
   locked?: boolean;
   requiredQuestUnlock?: QuestUnlockId;
   lockedHint?: string;

@@ -53,7 +53,9 @@ import {
 } from './items.js';
 import {
   createPqMapTemplate,
+  distanceToPortal,
   isBoxWalkable,
+  isPointInPortal,
   isTileWalkable,
   moveContinuous,
   OVERWORLD_BLUEPRINTS,
@@ -276,6 +278,8 @@ interface ServerMonster extends MonsterState {
   lastChargeAt: number;
   lastMortarAt: number;
   bossPatternIdx: number;
+  lastStaggerAt: number;
+  threatTable: Map<string, number>;
   atkScale: number;
   chargeVx: number;
   chargeVy: number;
@@ -650,12 +654,21 @@ export class GameWorld {
       attackDirY: 0,
       attackStyle: undefined,
       chargeState: null,
+      hitAnimUntil: 0,
+      hitDirX: 0,
+      hitDirY: 0,
+      hitHeavy: false,
+      staggeredUntil: 0,
+      tauntedById: null,
+      tauntUntil: 0,
       lastMoveAt: 0,
       lastAttackAt: 0,
       lastTelegraphAt: 0,
       lastChargeAt: 0,
       lastMortarAt: 0,
       bossPatternIdx: 0,
+      lastStaggerAt: 0,
+      threatTable: new Map<string, number>(),
       atkScale,
       chargeVx: 0,
       chargeVy: 0,
@@ -2039,7 +2052,11 @@ export class GameWorld {
         const tauntShield = Math.round((spell.shieldAmount + sp.state.level * 6) * (1 + stats.shieldPowerPct));
         sp.state.shieldHp = Math.max(sp.state.shieldHp, tauntShield);
       }
+      if (spell.buffSpec) {
+        this.applySpellBuffToPlayer(sp, spell.buffSpec, spell.buffDurationMs ?? 6000, spell.name, nowMs);
+      }
       const tauntRadius = spell.aoeRadius + stats.aoeRadiusBonus;
+      const tauntDurationMs = spell.buffDurationMs ?? 6000;
       this.emitEffect(zone.id, {
         kind: 'aoe',
         fromX: sp.state.x,
@@ -2047,16 +2064,35 @@ export class GameWorld {
         toX: sp.state.x,
         toY: sp.state.y,
         radius: tauntRadius,
-        text: 'TAUNT!',
+        text: 'PROVOKE!',
         color: spell.color,
         timestamp: nowMs
       });
+      let pulledCount = 0;
       for (const mon of zone.monsters.values()) {
         if (mon.hp <= 0 || mon.isTrainingDummy) continue;
         if (Math.hypot(mon.x - sp.state.x, mon.y - sp.state.y) <= tauntRadius) {
-          mon.targetPlayerId = sp.state.id;
+          pulledCount += 1;
+          this.addMonsterThreat(mon, sp, 100, nowMs, zone, { forceTauntMs: tauntDurationMs });
+          this.emitEffect(zone.id, {
+            kind: 'block',
+            fromX: sp.state.x,
+            fromY: sp.state.y,
+            toX: mon.x,
+            toY: mon.y - 0.35,
+            text: 'TAUNTED!',
+            color: '#fbbf24',
+            timestamp: nowMs
+          });
           this.applyDamageToMonster(sp, zone, mon, spell.powerMultiplier, spell.critBonus ?? 0, spell.color, nowMs, false, true);
         }
+      }
+      if (pulledCount > 0) {
+        sp.send({
+          type: 'toast',
+          text: `Provoked ${pulledCount} ${pulledCount === 1 ? 'enemy' : 'enemies'} for ${Math.round(tauntDurationMs / 1000)}s!`,
+          tone: 'info'
+        });
       }
       return;
     }
@@ -2457,8 +2493,54 @@ export class GameWorld {
     if (mon.isWorldBoss && roll.damage > 0) {
       this.recordWorldBossDamage(sp, roll.damage);
     }
-    if (!mon.targetPlayerId && !mon.isTrainingDummy) {
-      mon.targetPlayerId = sp.state.id;
+
+    // Record directional hit/flinch recoil animation away from attacker
+    const pushDx = mon.x - sp.state.x;
+    const pushDy = mon.y - sp.state.y;
+    const pushLen = Math.max(0.001, Math.hypot(pushDx, pushDy));
+    mon.hitDirX = pushDx / pushLen;
+    mon.hitDirY = pushDy / pushLen;
+    mon.hitAnimUntil = nowMs + (roll.isCrit ? 290 : 210);
+    mon.hitHeavy = false;
+
+    // Aggro / Threat generation: attacking any monster pulls its attention onto the highest-threat hero!
+    if (roll.damage > 0 && !mon.isTrainingDummy) {
+      this.addMonsterThreat(mon, sp, roll.damage, nowMs, zone);
+    }
+
+    // Big-Crit Stagger: heavy critical hits visibly stagger the enemy and delay its next attack!
+    if (roll.isCrit && mon.hp > 0 && !mon.isTrainingDummy) {
+      const tpl = MONSTER_TEMPLATES[mon.templateId];
+      const staggerIcd = mon.isBoss ? 3500 : 1400;
+      const bigCritThreshold = mon.isBoss
+        ? Math.max(24, Math.round(mon.maxHp * 0.05))
+        : Math.max(12, Math.min(26, Math.round(mon.maxHp * 0.08)));
+      if (roll.damage >= bigCritThreshold && nowMs - mon.lastStaggerAt >= staggerIcd) {
+        const delayMs = mon.isBoss ? 500 : 850;
+        mon.lastStaggerAt = nowMs;
+        mon.staggeredUntil = nowMs + delayMs;
+        mon.hitHeavy = true;
+        mon.hitAnimUntil = nowMs + 380;
+        const hasteFactor = mon.affixes?.includes('haste') ? 0.68 : 1;
+        const effAtkCooldown = Math.max(450, Math.round((tpl?.attackCooldownMs ?? 1500) * hasteFactor));
+        mon.lastAttackAt = Math.max(mon.lastAttackAt, nowMs - Math.max(0, effAtkCooldown - delayMs));
+        if (mon.chargeState === 'windup' && mon.chargeWindupUntil && !mon.isWorldBoss) {
+          mon.chargeWindupUntil += 380;
+        }
+        if (mon.telegraph && !mon.isWorldBoss) {
+          mon.telegraph.triggersAt += 350;
+        }
+        this.emitEffect(zone.id, {
+          kind: 'warning',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: mon.x,
+          toY: mon.y - 0.45,
+          text: 'STAGGER!',
+          color: '#fbbf24',
+          timestamp: nowMs
+        });
+      }
     }
 
     const hitText =
@@ -2590,6 +2672,90 @@ export class GameWorld {
     mon.chargeVy = 0;
     mon.chargeEndAt = 0;
     mon.chargeHitIds.clear();
+    mon.hitAnimUntil = 0;
+    mon.hitHeavy = false;
+    mon.staggeredUntil = 0;
+    mon.tauntedById = null;
+    mon.tauntUntil = 0;
+    mon.threatTable.clear();
+  }
+
+  /**
+   * Adds threat for a player on a monster's aggro table and evaluates aggro switches.
+   * Knights naturally build higher tank threat (1.45x, or 2.0x during Iron Resolve / Shield Block)
+   * and Provoking Taunt forces 6s hard focus + tops the threat table.
+   */
+  private addMonsterThreat(
+    mon: ServerMonster,
+    sp: ServerPlayer,
+    rawThreat: number,
+    nowMs: number,
+    zone: ZoneRuntime,
+    opts?: { forceTauntMs?: number }
+  ): void {
+    if (mon.isTrainingDummy || mon.hp <= 0) return;
+
+    const hasResolve = sp.state.buffs.some((b) => b.id === 'tank_taunt_resolve' && b.expiresAt > nowMs);
+    const isBlocking = nowMs < sp.state.blockUntil;
+    const tankMult =
+      sp.state.classId === 'knight'
+        ? hasResolve || isBlocking
+          ? 2.0
+          : 1.45
+        : 1.0;
+
+    const prevThreat = mon.threatTable.get(sp.state.id) ?? 0;
+    let nextThreat = prevThreat + Math.max(1, Math.round(rawThreat * tankMult));
+
+    if (opts?.forceTauntMs && opts.forceTauntMs > 0) {
+      let maxOther = 0;
+      for (const [pid, val] of mon.threatTable.entries()) {
+        if (pid !== sp.state.id && val > maxOther) maxOther = val;
+      }
+      nextThreat = Math.max(nextThreat, Math.round(maxOther * 1.25) + 80, prevThreat + 120);
+      mon.threatTable.set(sp.state.id, nextThreat);
+      mon.tauntedById = sp.state.id;
+      mon.tauntUntil = Math.max(mon.tauntUntil ?? 0, nowMs + opts.forceTauntMs);
+      mon.targetPlayerId = sp.state.id;
+      return;
+    }
+
+    mon.threatTable.set(sp.state.id, nextThreat);
+
+    // If monster is currently under an active forced Knight Taunt, respect that taunt lock
+    if (mon.tauntedById && (mon.tauntUntil ?? 0) > nowMs) {
+      const taunter = this.players.get(mon.tauntedById);
+      if (taunter && taunter.state.zoneId === zone.id && taunter.state.hp > 0) {
+        mon.targetPlayerId = mon.tauntedById;
+        return;
+      }
+      mon.tauntedById = null;
+      mon.tauntUntil = 0;
+    }
+
+    // Immediate pull if monster had no active target
+    if (!mon.targetPlayerId) {
+      mon.targetPlayerId = sp.state.id;
+      return;
+    }
+
+    // Classic 10% aggro-pull threshold to switch focus cleanly without ping-ponging
+    if (mon.targetPlayerId !== sp.state.id) {
+      const curTargetThreat = mon.threatTable.get(mon.targetPlayerId) ?? 0;
+      if (nextThreat >= curTargetThreat * 1.1) {
+        mon.targetPlayerId = sp.state.id;
+        this.emitEffect(zone.id, {
+          kind: 'warning',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: mon.x,
+          toY: mon.y - 0.5,
+          text: '!',
+          color: '#f87171',
+          timestamp: nowMs
+        });
+      }
+    }
   }
 
   private computeChargeEnd(
@@ -6649,7 +6815,7 @@ export class GameWorld {
     if (!this.checkPortalAccess(sp, portal, nowMs, true)) {
       return;
     }
-    if (chebyshevDistance(sp.state.x, sp.state.y, portal.x, portal.y) <= 2) {
+    if (isPointInPortal(sp.state.x, sp.state.y, portal) || distanceToPortal(sp.state.x, sp.state.y, portal) <= 1.8) {
       this.teleportPlayer(sp, portal.targetZoneId, portal.targetX, portal.targetY, nowMs);
     } else {
       sp.pendingInteraction = { kind: 'portal', id: portal.id };
@@ -6660,7 +6826,7 @@ export class GameWorld {
   private checkPortalStep(sp: ServerPlayer, zone: ZoneRuntime, nowMs = Date.now()): void {
     if (nowMs - sp.lastTeleportAt < 750) return;
     const portal = zone.map.portals.find(
-      (p) => !p.locked && Math.hypot(p.x - sp.state.x, p.y - sp.state.y) <= 0.58
+      (p) => !p.locked && isPointInPortal(sp.state.x, sp.state.y, p)
     );
     if (portal && this.checkPortalAccess(sp, portal, nowMs, false)) {
       this.teleportPlayer(sp, portal.targetZoneId, portal.targetX, portal.targetY, nowMs);
@@ -8888,7 +9054,7 @@ export class GameWorld {
         }
       } else if (pi.kind === 'portal') {
         const portal = zone.map.portals.find((p) => p.id === pi.id);
-        if (portal && chebyshevDistance(sp.state.x, sp.state.y, portal.x, portal.y) <= 2) {
+        if (portal && (isPointInPortal(sp.state.x, sp.state.y, portal) || distanceToPortal(sp.state.x, sp.state.y, portal) <= 1.8)) {
           sp.pendingInteraction = null;
           sp.path = [];
           if (this.checkPortalAccess(sp, portal, nowMs, true)) {
@@ -9355,6 +9521,8 @@ export class GameWorld {
             lastChargeAt: 0,
             lastMortarAt: 0,
             bossPatternIdx: 0,
+            lastStaggerAt: 0,
+            threatTable: new Map<string, number>(),
             atkScale: 1,
             chargeVx: 0,
             chargeVy: 0,
@@ -9821,10 +9989,60 @@ export class GameWorld {
         }
       }
 
-      let targetSp = mon.targetPlayerId ? zonePlayers.find((p) => p.state.id === mon.targetPlayerId) : undefined;
-      if (!targetSp || Math.hypot(mon.x - targetSp.state.x, mon.y - targetSp.state.y) > tpl.aggroRange + 4.5) {
+      const leashRange = Math.max(tpl.aggroRange + 6.0, 12.0);
+      const validPlayerById = new Map<string, ServerPlayer>();
+      for (const p of zonePlayers) {
+        if (Math.hypot(mon.x - p.state.x, mon.y - p.state.y) <= leashRange) {
+          validPlayerById.set(p.state.id, p);
+        }
+      }
+      // Prune players who left, died, or escaped beyond leash distance from the aggro table
+      for (const pid of Array.from(mon.threatTable.keys())) {
+        if (!validPlayerById.has(pid)) {
+          mon.threatTable.delete(pid);
+        }
+      }
+
+      let targetSp: ServerPlayer | undefined;
+      // 1. Active Knight Provoking Taunt locks aggro onto the tank!
+      if (mon.tauntedById && (mon.tauntUntil ?? 0) > nowMs) {
+        const taunter = validPlayerById.get(mon.tauntedById);
+        if (taunter) {
+          targetSp = taunter;
+          mon.targetPlayerId = taunter.state.id;
+        } else {
+          mon.tauntedById = null;
+          mon.tauntUntil = 0;
+        }
+      } else if (mon.tauntedById) {
+        mon.tauntedById = null;
+        mon.tauntUntil = 0;
+      }
+
+      // 2. Threat-table selection (keep current valid target unless someone else tops threat!)
+      if (!targetSp && mon.threatTable.size > 0) {
+        const curTarget = mon.targetPlayerId ? validPlayerById.get(mon.targetPlayerId) : undefined;
+        let topSp: ServerPlayer | undefined;
+        let topThreat = -1;
+        for (const [pid, threat] of mon.threatTable.entries()) {
+          const candidate = validPlayerById.get(pid);
+          if (candidate && threat > topThreat) {
+            topThreat = threat;
+            topSp = candidate;
+          }
+        }
+        if (curTarget && topSp && curTarget.state.id !== topSp.state.id) {
+          const curThreat = mon.threatTable.get(curTarget.state.id) ?? 0;
+          targetSp = topThreat >= curThreat * 1.1 ? topSp : curTarget;
+        } else {
+          targetSp = topSp ?? curTarget;
+        }
+        mon.targetPlayerId = targetSp ? targetSp.state.id : null;
+      }
+
+      // 3. Fallback proximity aggro when aggro table is empty
+      if (!targetSp) {
         mon.targetPlayerId = null;
-        targetSp = undefined;
         let closestDist = tpl.aggroRange + 1;
         for (const p of zonePlayers) {
           const d = Math.hypot(mon.x - p.state.x, mon.y - p.state.y);
@@ -9835,6 +10053,7 @@ export class GameWorld {
         }
         if (targetSp) {
           mon.targetPlayerId = targetSp.state.id;
+          mon.threatTable.set(targetSp.state.id, 15);
         }
       }
 
@@ -9857,9 +10076,11 @@ export class GameWorld {
       }
 
       const dist = Math.hypot(mon.x - targetSp.state.x, mon.y - targetSp.state.y);
+      const isStaggered = nowMs < (mon.staggeredUntil ?? 0);
 
       // Elite Affix: Mortar — lobs fiery telegraphed bombardment at ranged players
       if (
+        !isStaggered &&
         mon.affixes?.includes('mortar') &&
         !mon.telegraph &&
         dist >= 2.5 &&
@@ -9879,6 +10100,7 @@ export class GameWorld {
 
       // Telegraphed Charge Attack initiation (e.g. Wild Boar!)
       if (
+        !isStaggered &&
         tpl.charge &&
         !mon.telegraph &&
         dist >= tpl.charge.minRange &&
@@ -9916,6 +10138,7 @@ export class GameWorld {
       const slamCooldown = tpl.slam?.cooldownMs ?? (bossHasTelegraph ? 5200 : 0);
       const slamRange = tpl.slam?.range ?? (bossHasTelegraph ? 7.5 : 0);
       if (
+        !isStaggered &&
         (tpl.slam || bossHasTelegraph) &&
         !mon.telegraph &&
         dist <= slamRange &&
@@ -10003,8 +10226,8 @@ export class GameWorld {
         continue;
       }
 
-      const approachLimit = tpl.preferredRange ?? Math.min(tpl.attackRange, 2.2);
-      const minStepClearance = tpl.projectile ? 0.7 : 0.45;
+      const approachLimit = tpl.preferredRange ?? (!tpl.projectile ? Math.min(tpl.attackRange * 0.86, 1.32) : Math.min(tpl.attackRange, 2.2));
+      const minStepClearance = tpl.projectile ? 0.7 : 0.42;
       if (dist > approachLimit && nowMs - mon.lastMoveAt >= effMoveInterval) {
         const path = findPath(zone.map, mon.x, mon.y, targetSp.state.x, targetSp.state.y, 120);
         if (path.length > 0 && Math.hypot(path[0].x - targetSp.state.x, path[0].y - targetSp.state.y) > minStepClearance) {
@@ -10015,7 +10238,7 @@ export class GameWorld {
         }
       }
 
-      if (dist <= tpl.attackRange && nowMs - mon.lastAttackAt >= effAtkCooldown) {
+      if (!isStaggered && dist <= tpl.attackRange && nowMs - mon.lastAttackAt >= effAtkCooldown) {
         mon.lastAttackAt = nowMs;
         const dx = targetSp.state.x - mon.x;
         const dy = targetSp.state.y - mon.y;
@@ -10394,7 +10617,14 @@ export class GameWorld {
         chargeEndX: mon.chargeEndX,
         chargeEndY: mon.chargeEndY,
         chargeStartedAt: mon.chargeStartedAt,
-        chargeWindupUntil: mon.chargeWindupUntil
+        chargeWindupUntil: mon.chargeWindupUntil,
+        hitAnimUntil: mon.hitAnimUntil,
+        hitDirX: mon.hitDirX,
+        hitDirY: mon.hitDirY,
+        hitHeavy: mon.hitHeavy,
+        staggeredUntil: mon.staggeredUntil,
+        tauntedById: mon.tauntedById,
+        tauntUntil: mon.tauntUntil
       });
     }
 

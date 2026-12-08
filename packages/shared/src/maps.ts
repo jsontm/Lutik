@@ -1,4 +1,4 @@
-import type { TileType, ZoneMapData } from './types.js';
+import type { PortalRect, PortalState, TileType, ZoneMapData } from './types.js';
 
 export interface MonsterSpawnPoint {
   templateId: string;
@@ -9,6 +9,42 @@ export interface MonsterSpawnPoint {
 export interface ZoneBlueprint {
   map: ZoneMapData;
   spawns: MonsterSpawnPoint[];
+}
+
+export function getPortalRect(portal: PortalState): PortalRect {
+  if (portal.rect) return portal.rect;
+  return {
+    minX: portal.x - 0.1,
+    minY: portal.y - 0.1,
+    maxX: portal.x + 1.1,
+    maxY: portal.y + 1.1
+  };
+}
+
+/**
+ * Returns true when a player's center (px + 0.5, py + 0.5) lies inside a portal's rectangular
+ * path-exit trigger zone (or within fallback radius if no explicit rect is configured).
+ */
+export function isPointInPortal(px: number, py: number, portal: PortalState): boolean {
+  if (portal.rect) {
+    const cx = px + 0.5;
+    const cy = py + 0.5;
+    return cx >= portal.rect.minX && cx <= portal.rect.maxX && cy >= portal.rect.minY && cy <= portal.rect.maxY;
+  }
+  return Math.hypot(portal.x - px, portal.y - py) <= 0.62;
+}
+
+/**
+ * Shortest Euclidean distance (in tiles) from a player's center (px + 0.5, py + 0.5)
+ * to the nearest point on a portal's rectangular zone (0 if standing inside).
+ */
+export function distanceToPortal(px: number, py: number, portal: PortalState): number {
+  const r = getPortalRect(portal);
+  const cx = px + 0.5;
+  const cy = py + 0.5;
+  const clampedX = Math.max(r.minX, Math.min(r.maxX, cx));
+  const clampedY = Math.max(r.minY, Math.min(r.maxY, cy));
+  return Math.hypot(cx - clampedX, cy - clampedY);
 }
 
 const SOLID_TILES = new Set<TileType>(['water', 'wall', 'tree', 'fountain']);
@@ -196,11 +232,13 @@ function buildValenhold(): ZoneBlueprint {
   tiles[15][19] = 'tree';
   tiles[15][20] = 'tree';
 
-  // Open West exit gap to Mirrorlake Shores & East exit gap to Meadows
+  // Open West exit gap to Mirrorlake Shores, East exit gap to Meadows & South exit gap to Ruins
   tiles[8][0] = 'path';
   tiles[9][0] = 'path';
   tiles[8][23] = 'path';
   tiles[9][23] = 'path';
+  tiles[17][11] = 'path';
+  tiles[17][12] = 'path';
 
   return {
     map: {
@@ -367,7 +405,10 @@ function buildValenhold(): ZoneBlueprint {
           label: 'Mirrorlake Shores (Fishing & Cooking)',
           targetZoneId: 'mirrorlake',
           targetX: 23,
-          targetY: 8
+          targetY: 8,
+          rect: { minX: 0, maxX: 1.85, minY: 7.9, maxY: 10.1 },
+          edge: 'west',
+          style: 'path'
         },
         {
           id: 'portal_to_ironpeak',
@@ -376,7 +417,10 @@ function buildValenhold(): ZoneBlueprint {
           label: 'Ironpeak Quarry (Mining & Smithing)',
           targetZoneId: 'ironpeak',
           targetX: 12,
-          targetY: 15
+          targetY: 15,
+          rect: { minX: 3.9, maxX: 6.1, minY: 0, maxY: 1.85 },
+          edge: 'north',
+          style: 'path'
         },
         {
           id: 'portal_to_whisperwood',
@@ -385,7 +429,10 @@ function buildValenhold(): ZoneBlueprint {
           label: 'Whisperwood Grove (Woodcutting)',
           targetZoneId: 'whisperwood',
           targetX: 12,
-          targetY: 15
+          targetY: 15,
+          rect: { minX: 17.9, maxX: 20.1, minY: 0, maxY: 1.85 },
+          edge: 'north',
+          style: 'path'
         },
         {
           id: 'portal_to_meadows',
@@ -394,7 +441,10 @@ function buildValenhold(): ZoneBlueprint {
           label: 'Whispering Meadows (Lv. 1–4)',
           targetZoneId: 'meadows',
           targetX: 2,
-          targetY: 9
+          targetY: 9,
+          rect: { minX: 22.0, maxX: 24, minY: 7.9, maxY: 10.1 },
+          edge: 'east',
+          style: 'path'
         },
         {
           id: 'portal_to_ruins',
@@ -403,7 +453,10 @@ function buildValenhold(): ZoneBlueprint {
           label: 'Ashen Ruins (Lv. 5–8)',
           targetZoneId: 'ruins',
           targetX: 11,
-          targetY: 2
+          targetY: 2,
+          rect: { minX: 10.9, maxX: 13.1, minY: 16.15, maxY: 18 },
+          edge: 'south',
+          style: 'path'
         }
       ]
     },
@@ -420,7 +473,7 @@ function buildMeadows(): ZoneBlueprint {
   const tiles = makeGrid(w, h, 'grass', 'tree');
 
   // Dirt roads
-  paintRect(tiles, 1, 9, 25, 10, 'path');
+  paintRect(tiles, 1, 9, 26, 10, 'path');
   paintRect(tiles, 14, 3, 15, 17, 'path');
 
   // Stream with bridge
@@ -436,8 +489,11 @@ function buildMeadows(): ZoneBlueprint {
   tiles[5][22] = 'tree';
   tiles[14][23] = 'tree';
 
-  // Open west portal edge
+  // Open west and east 2-tile-wide road exits
   tiles[9][0] = 'path';
+  tiles[10][0] = 'path';
+  tiles[9][27] = 'path';
+  tiles[10][27] = 'path';
 
   return {
     map: {
@@ -487,7 +543,10 @@ function buildMeadows(): ZoneBlueprint {
           label: 'Valenhold Haven (Town)',
           targetZoneId: 'valenhold',
           targetX: 21,
-          targetY: 8
+          targetY: 8,
+          rect: { minX: 0, maxX: 1.85, minY: 8.9, maxY: 11.1 },
+          edge: 'west',
+          style: 'path'
         },
         {
           id: 'portal_meadows_ruins',
@@ -496,23 +555,34 @@ function buildMeadows(): ZoneBlueprint {
           label: 'Ashen Ruins (Lv. 5–8)',
           targetZoneId: 'ruins',
           targetX: 2,
-          targetY: 9
+          targetY: 9,
+          rect: { minX: 26.15, maxX: 28, minY: 8.9, maxY: 11.1 },
+          edge: 'east',
+          style: 'path'
         }
       ]
     },
     spawns: [
-      { templateId: 'emerald_slime', x: 6, y: 6 },
-      { templateId: 'emerald_slime', x: 8, y: 13 },
-      { templateId: 'emerald_slime', x: 11, y: 15 },
+      // Melee enemies (most common: 13 melee vs 5 ranged)
+      { templateId: 'meadow_skeleton', x: 7, y: 7 },
+      { templateId: 'meadow_skeleton', x: 11, y: 13 },
+      { templateId: 'meadow_skeleton', x: 15, y: 6 },
       { templateId: 'wild_boar', x: 10, y: 12 },
       { templateId: 'wild_boar', x: 21, y: 10 },
-      { templateId: 'briar_spider', x: 13, y: 5 },
-      { templateId: 'briar_spider', x: 14, y: 14 },
-      { templateId: 'briar_spider', x: 20, y: 6 },
       { templateId: 'timber_wolf', x: 15, y: 16 },
       { templateId: 'timber_wolf', x: 22, y: 4 },
-      { templateId: 'goblin_scout', x: 22, y: 13 },
-      { templateId: 'goblin_scout', x: 24, y: 7 }
+      { templateId: 'timber_wolf', x: 17, y: 12 },
+      { templateId: 'goblin_cutthroat', x: 20, y: 13 },
+      { templateId: 'goblin_cutthroat', x: 23, y: 8 },
+      { templateId: 'goblin_cutthroat', x: 12, y: 16 },
+      { templateId: 'moss_troll', x: 24, y: 12 },
+      { templateId: 'moss_troll', x: 21, y: 16 },
+      // Ranged enemies (less common)
+      { templateId: 'emerald_slime', x: 6, y: 6 },
+      { templateId: 'emerald_slime', x: 8, y: 14 },
+      { templateId: 'briar_spider', x: 13, y: 5 },
+      { templateId: 'briar_spider', x: 14, y: 14 },
+      { templateId: 'goblin_scout', x: 24, y: 6 }
     ]
   };
 }
@@ -537,8 +607,15 @@ function buildRuins(): ZoneBlueprint {
   tiles[15][15] = 'lava_crack';
   tiles[12][21] = 'lava_crack';
 
-  // East Canyon Gate opening to Sunscorched Dunes
+  // Open North (Valenhold), West (Meadows), and East (Sunscorched Dunes) passages
+  tiles[0][11] = 'stone';
+  tiles[0][12] = 'stone';
+  tiles[8][0] = 'stone';
+  tiles[9][0] = 'stone';
+  tiles[10][0] = 'stone';
+  tiles[8][25] = 'sand';
   tiles[9][25] = 'sand';
+  tiles[10][25] = 'sand';
   tiles[9][24] = 'sand';
 
   return {
@@ -589,7 +666,10 @@ function buildRuins(): ZoneBlueprint {
           label: 'Valenhold Haven (Town)',
           targetZoneId: 'valenhold',
           targetX: 11,
-          targetY: 15
+          targetY: 15,
+          rect: { minX: 10.9, maxX: 13.1, minY: 0, maxY: 1.85 },
+          edge: 'north',
+          style: 'path'
         },
         {
           id: 'portal_ruins_meadows',
@@ -598,7 +678,10 @@ function buildRuins(): ZoneBlueprint {
           label: 'Whispering Meadows',
           targetZoneId: 'meadows',
           targetX: 25,
-          targetY: 9
+          targetY: 9,
+          rect: { minX: 0, maxX: 1.85, minY: 7.9, maxY: 11.1 },
+          edge: 'west',
+          style: 'path'
         },
         {
           id: 'portal_ruins_dunes',
@@ -607,19 +690,29 @@ function buildRuins(): ZoneBlueprint {
           label: 'Sunscorched Dunes (Lv. 8–11)',
           targetZoneId: 'sunscorched_dunes',
           targetX: 2,
-          targetY: 10
+          targetY: 10,
+          rect: { minX: 24.15, maxX: 26, minY: 7.9, maxY: 11.1 },
+          edge: 'east',
+          style: 'path'
         }
       ]
     },
     spawns: [
+      // Melee enemies (most common: 10 melee vs 3 ranged)
       { templateId: 'crypt_skeleton', x: 6, y: 7 },
       { templateId: 'crypt_skeleton', x: 8, y: 13 },
-      { templateId: 'bone_archer', x: 16, y: 6 },
-      { templateId: 'bone_archer', x: 16, y: 15 },
-      { templateId: 'ember_imp', x: 18, y: 13 },
-      { templateId: 'ember_imp', x: 21, y: 7 },
+      { templateId: 'crypt_skeleton', x: 10, y: 5 },
+      { templateId: 'crypt_skeleton', x: 14, y: 12 },
+      { templateId: 'orc_marauder', x: 15, y: 7 },
+      { templateId: 'orc_marauder', x: 19, y: 12 },
+      { templateId: 'dread_knight', x: 20, y: 6 },
+      { templateId: 'dread_knight', x: 14, y: 16 },
       { templateId: 'iron_golem', x: 21, y: 14 },
-      { templateId: 'iron_golem', x: 12, y: 16 }
+      { templateId: 'iron_golem', x: 12, y: 16 },
+      // Ranged enemies (less common)
+      { templateId: 'bone_archer', x: 16, y: 5 },
+      { templateId: 'bone_archer', x: 17, y: 15 },
+      { templateId: 'ember_imp', x: 22, y: 8 }
     ]
   };
 }
@@ -660,7 +753,10 @@ function buildPqDungeon(id: string, name: string, floor: TileType): ZoneBlueprin
           label: 'Return to Valenhold',
           targetZoneId: 'valenhold',
           targetX: 11,
-          targetY: 5
+          targetY: 5,
+          rect: { minX: 9.8, maxX: 12.2, minY: 13.7, maxY: 15.2 },
+          edge: 'south',
+          style: 'path'
         }
       ],
       obelisks: [
@@ -852,7 +948,10 @@ function buildMirrorlake(): ZoneBlueprint {
           label: 'Valenhold Haven (Town)',
           targetZoneId: 'valenhold',
           targetX: 2,
-          targetY: 8
+          targetY: 8,
+          rect: { minX: 24.15, maxX: 26, minY: 7.9, maxY: 10.1 },
+          edge: 'east',
+          style: 'path'
         },
         {
           id: 'portal_mirrorlake_wood',
@@ -861,7 +960,10 @@ function buildMirrorlake(): ZoneBlueprint {
           label: 'Whisperwood Grove (Woodcutting)',
           targetZoneId: 'whisperwood',
           targetX: 2,
-          targetY: 10
+          targetY: 10,
+          rect: { minX: 10.9, maxX: 13.1, minY: 0, maxY: 1.85 },
+          edge: 'north',
+          style: 'path'
         },
         {
           id: 'portal_mirrorlake_starlight',
@@ -870,7 +972,10 @@ function buildMirrorlake(): ZoneBlueprint {
           label: 'Starlight Cove (Quest Zone)',
           targetZoneId: 'starlight_cove',
           targetX: 11,
-          targetY: 13,
+          targetY: 12,
+          rect: { minX: 9.5, maxX: 11.4, minY: 11.6, maxY: 13.1 },
+          edge: 'north',
+          style: 'path',
           requiredQuestUnlock: 'zone_starlight_cove',
           lockedHint: 'Complete "Lantern of Starlight Cove" (Sister Elara in Valenhold) to awaken this crossing!'
         }
@@ -1113,7 +1218,10 @@ function buildWhisperwood(): ZoneBlueprint {
           label: 'Valenhold Haven (Town)',
           targetZoneId: 'valenhold',
           targetX: 18,
-          targetY: 2
+          targetY: 2,
+          rect: { minX: 11.9, maxX: 14.1, minY: 16.15, maxY: 18 },
+          edge: 'south',
+          style: 'path'
         },
         {
           id: 'portal_whisperwood_lake',
@@ -1122,7 +1230,10 @@ function buildWhisperwood(): ZoneBlueprint {
           label: 'Mirrorlake Shores (Fishing)',
           targetZoneId: 'mirrorlake',
           targetX: 11,
-          targetY: 2
+          targetY: 2,
+          rect: { minX: 0, maxX: 1.85, minY: 8.9, maxY: 11.1 },
+          edge: 'west',
+          style: 'path'
         }
       ]
     },
@@ -1291,7 +1402,10 @@ function buildStarlightCove(): ZoneBlueprint {
           label: 'Return to Mirrorlake Shores',
           targetZoneId: 'mirrorlake',
           targetX: 9,
-          targetY: 13
+          targetY: 13,
+          rect: { minX: 10.9, maxX: 13.1, minY: 13.7, maxY: 15.2 },
+          edge: 'south',
+          style: 'path'
         }
       ]
     },
@@ -1314,9 +1428,12 @@ function buildIronpeak(): ZoneBlueprint {
   tiles[17][12] = 'path';
   tiles[17][13] = 'path';
 
-  // North Alpine Pass ascending to Frostpeak Summit
+  // North Alpine Pass ascending to Frostpeak Summit (2 tiles wide)
+  tiles[0][12] = 'snow';
   tiles[0][13] = 'snow';
+  tiles[1][12] = 'snow';
   tiles[1][13] = 'snow';
+  tiles[2][12] = 'snow';
   tiles[2][13] = 'snow';
 
   // Decorative quarry pillars & slag lava accents near the furnace
@@ -1538,7 +1655,10 @@ function buildIronpeak(): ZoneBlueprint {
           label: 'Return to Valenhold Haven',
           targetZoneId: 'valenhold',
           targetX: 4,
-          targetY: 2
+          targetY: 2,
+          rect: { minX: 11.9, maxX: 14.1, minY: 16.15, maxY: 18 },
+          edge: 'south',
+          style: 'path'
         },
         {
           id: 'portal_ironpeak_frostpeak',
@@ -1547,7 +1667,10 @@ function buildIronpeak(): ZoneBlueprint {
           label: 'Frostpeak Summit (Lv. 11–14)',
           targetZoneId: 'frostpeak_summit',
           targetX: 6,
-          targetY: 17
+          targetY: 17,
+          rect: { minX: 11.9, maxX: 14.1, minY: 0, maxY: 1.85 },
+          edge: 'north',
+          style: 'path'
         }
       ]
     },
@@ -1582,9 +1705,11 @@ function buildSunscorchedDunes(): ZoneBlueprint {
   tiles[14][21] = 'wall';
   tiles[15][21] = 'wall';
 
-  // Open west canyon & north mountain exits
+  // Open west canyon & north mountain exits (wide seamless paths)
+  tiles[8][0] = 'sand';
   tiles[9][0] = 'sand';
   tiles[10][0] = 'sand';
+  tiles[0][13] = 'path';
   tiles[0][14] = 'path';
 
   return {
@@ -1724,7 +1849,10 @@ function buildSunscorchedDunes(): ZoneBlueprint {
           label: 'Ashen Ruins (Lv. 5–8)',
           targetZoneId: 'ruins',
           targetX: 23,
-          targetY: 9
+          targetY: 9,
+          rect: { minX: 0, maxX: 1.85, minY: 7.9, maxY: 11.1 },
+          edge: 'west',
+          style: 'path'
         },
         {
           id: 'portal_dunes_frostpeak',
@@ -1733,19 +1861,27 @@ function buildSunscorchedDunes(): ZoneBlueprint {
           label: 'Frostpeak Summit (Lv. 11–14)',
           targetZoneId: 'frostpeak_summit',
           targetX: 22,
-          targetY: 17
+          targetY: 17,
+          rect: { minX: 12.9, maxX: 15.1, minY: 0, maxY: 1.85 },
+          edge: 'north',
+          style: 'path'
         }
       ]
     },
     spawns: [
+      // Melee enemies (most common: 9 melee vs 2 ranged)
       { templateId: 'dune_scorpion', x: 5, y: 6 },
       { templateId: 'dune_scorpion', x: 6, y: 15 },
       { templateId: 'dune_scorpion', x: 19, y: 12 },
-      { templateId: 'sand_djinn', x: 20, y: 6 },
-      { templateId: 'sand_djinn', x: 23, y: 10 },
-      { templateId: 'sand_djinn', x: 18, y: 15 },
+      { templateId: 'desert_raider', x: 9, y: 5 },
+      { templateId: 'desert_raider', x: 18, y: 8 },
+      { templateId: 'desert_raider', x: 19, y: 16 },
       { templateId: 'mirage_stalker', x: 24, y: 5 },
-      { templateId: 'mirage_stalker', x: 23, y: 16 }
+      { templateId: 'mirage_stalker', x: 23, y: 16 },
+      { templateId: 'mirage_stalker', x: 22, y: 11 },
+      // Ranged enemies (less common)
+      { templateId: 'sand_djinn', x: 21, y: 6 },
+      { templateId: 'sand_djinn', x: 25, y: 13 }
     ]
   };
 }
@@ -1778,8 +1914,10 @@ function buildFrostpeakSummit(): ZoneBlueprint {
   tiles[4][3] = 'tree';
   tiles[4][24] = 'tree';
 
-  // Open southern passes
+  // Open southern passes (2 tiles wide each)
+  tiles[19][5] = 'snow';
   tiles[19][6] = 'snow';
+  tiles[19][21] = 'snow';
   tiles[19][22] = 'snow';
 
   return {
@@ -1919,7 +2057,10 @@ function buildFrostpeakSummit(): ZoneBlueprint {
           label: 'Ironpeak Quarry (Mining)',
           targetZoneId: 'ironpeak',
           targetX: 13,
-          targetY: 2
+          targetY: 2,
+          rect: { minX: 4.9, maxX: 7.1, minY: 18.15, maxY: 20 },
+          edge: 'south',
+          style: 'path'
         },
         {
           id: 'portal_frostpeak_dunes',
@@ -1928,19 +2069,27 @@ function buildFrostpeakSummit(): ZoneBlueprint {
           label: 'Sunscorched Dunes (Lv. 8–11)',
           targetZoneId: 'sunscorched_dunes',
           targetX: 14,
-          targetY: 2
+          targetY: 2,
+          rect: { minX: 20.9, maxX: 23.1, minY: 18.15, maxY: 20 },
+          edge: 'south',
+          style: 'path'
         }
       ]
     },
     spawns: [
+      // Melee enemies (most common: 9 melee vs 2 ranged)
       { templateId: 'frost_yeti', x: 5, y: 9 },
       { templateId: 'frost_yeti', x: 9, y: 16 },
       { templateId: 'frost_yeti', x: 19, y: 15 },
-      { templateId: 'glacier_wyrm', x: 12, y: 10 },
-      { templateId: 'glacier_wyrm', x: 16, y: 11 },
-      { templateId: 'glacier_wyrm', x: 21, y: 9 },
+      { templateId: 'frost_berserker', x: 8, y: 7 },
+      { templateId: 'frost_berserker', x: 19, y: 8 },
+      { templateId: 'frost_berserker', x: 14, y: 15 },
       { templateId: 'rime_knight', x: 6, y: 4 },
-      { templateId: 'rime_knight', x: 22, y: 4 }
+      { templateId: 'rime_knight', x: 22, y: 4 },
+      { templateId: 'rime_knight', x: 21, y: 12 },
+      // Ranged enemies (less common)
+      { templateId: 'glacier_wyrm', x: 12, y: 10 },
+      { templateId: 'glacier_wyrm', x: 16, y: 11 }
     ]
   };
 }
