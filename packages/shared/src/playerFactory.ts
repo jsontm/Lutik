@@ -1,5 +1,6 @@
 import { CLASS_DEFS } from './classes.js';
 import { computePlayerStats, createInitialSkill, xpForNextLevel } from './combat.js';
+import { ensureDailyBountiesState } from './eventsAndBounties.js';
 import { createItemInstance, getDefaultScrollSlots, ITEM_TEMPLATES } from './items.js';
 import { OVERWORLD_BLUEPRINTS } from './maps.js';
 import { getQuickConsumableSlots } from './skilling.js';
@@ -14,7 +15,15 @@ import {
   SUBCLASS_DEFS
 } from './skillTree.js';
 import { getSpellsForClass, SPELLS } from './spells.js';
-import type { ClassId, EquipmentMap, GuildState, MarketPersistState, PlayerState, SubClassId } from './types.js';
+import {
+  MAX_GEAR_LOADOUTS,
+  type ClassId,
+  type EquipmentMap,
+  type GuildState,
+  type MarketPersistState,
+  type PlayerState,
+  type SubClassId
+} from './types.js';
 
 export const MAX_CHARACTER_SLOTS = 5;
 export const MAX_ACTION_BARS = 8;
@@ -230,6 +239,23 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   if (!parsed.diaryStats || typeof parsed.diaryStats !== 'object') {
     parsed.diaryStats = {};
   }
+  if (typeof parsed.bestTrialWave !== 'number' || !Number.isFinite(parsed.bestTrialWave)) {
+    parsed.bestTrialWave = 0;
+  } else {
+    parsed.bestTrialWave = Math.max(0, Math.floor(parsed.bestTrialWave));
+  }
+  const normalizedLoadouts = Array.from({ length: MAX_GEAR_LOADOUTS }, (_, idx) => {
+    const raw = Array.isArray(parsed.loadouts) ? parsed.loadouts[idx] : null;
+    if (!raw || typeof raw !== 'object') return null;
+    return {
+      ...raw,
+      slot: idx,
+      name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 18) : `Loadout ${idx + 1}`,
+      equipmentIds: raw.equipmentIds && typeof raw.equipmentIds === 'object' ? raw.equipmentIds : {}
+    };
+  });
+  parsed.loadouts = normalizedLoadouts;
+  parsed.dailyBounties = ensureDailyBountiesState(parsed.dailyBounties);
 
   // Backfill MapleStory Scroll Slots & Set IDs on existing equipment items
   const hydrateEquipmentItem = (item: PlayerState['inventory'][number] | undefined) => {
@@ -376,6 +402,9 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     ownedMounts: [],
     selectedMountId: null,
     activeMountId: null,
+    bestTrialWave: 0,
+    loadouts: Array.from({ length: MAX_GEAR_LOADOUTS }, () => null),
+    dailyBounties: ensureDailyBountiesState(undefined),
     equipment,
     inventory,
     bank: [],

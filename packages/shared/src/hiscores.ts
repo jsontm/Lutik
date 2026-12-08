@@ -21,6 +21,7 @@ export const HISCORE_CATEGORIES: HiscoreCategoryMeta[] = [
   { id: 'overall', label: 'Overall (Total Level)', shortLabel: 'Overall', group: 'overview', accentColor: '#facc15' },
   { id: 'combat', label: 'Combat Level', shortLabel: 'Combat', group: 'overview', accentColor: '#f87171' },
   { id: 'rift', label: 'Highest Rift Tier', shortLabel: 'Rifts', group: 'overview', accentColor: '#c084fc' },
+  { id: 'trials', label: 'Endless Trial Arena', shortLabel: 'Trials', group: 'overview', accentColor: '#fb7185' },
   { id: 'collection', label: 'Collection Log', shortLabel: 'C-Log', group: 'overview', accentColor: '#38bdf8' },
   { id: 'quests', label: 'Quest Points', shortLabel: 'Quests', group: 'overview', accentColor: '#4ade80' },
   { id: 'guilds', label: 'Top Guilds', shortLabel: 'Guilds', group: 'overview', accentColor: '#fb923c' },
@@ -141,6 +142,10 @@ export function computeHiscoresSnapshot(params: {
       primaryValue = p.highestRiftTier ?? 0;
       secondaryValue = p.level;
       detailText = primaryValue > 0 ? `Rift Tier ${primaryValue} • Lv.${p.level}` : `No Rift Clear • Lv.${p.level}`;
+    } else if (category === 'trials') {
+      primaryValue = p.bestTrialWave ?? 0;
+      secondaryValue = p.level;
+      detailText = primaryValue > 0 ? `Wave ${primaryValue} • Lv.${p.level}` : `No Trial Clear • Lv.${p.level}`;
     } else if (category === 'collection') {
       const clog = getCollectionLogSummary(p);
       primaryValue = clog.discovered;

@@ -155,7 +155,97 @@ export interface ItemInstance {
   locked?: boolean;
 }
 
-export type DamageSkinId = 'classic' | 'ember' | 'frost' | 'retro' | 'starlight';
+export type DamageSkinId = 'classic' | 'ember' | 'frost' | 'retro' | 'starlight' | 'gladiator';
+
+export const MAX_GEAR_LOADOUTS = 3;
+
+export interface GearLoadoutPreset {
+  slot: number; // 0 | 1 | 2
+  name: string;
+  equipmentIds: Partial<Record<EquipSlot, string>>;
+  equipmentNames?: Partial<Record<EquipSlot, string>>;
+  actionBars?: string[][];
+  activeActionBar?: number;
+  quickConsumables?: [string, string];
+  updatedAt: number;
+}
+
+export type TrialModifierId = 'frenzied' | 'frostborn' | 'arcane_surge' | 'vampiric' | 'colossal';
+
+export interface TrialArenaInfo {
+  instanceId: string;
+  wave: number;
+  bestWave: number;
+  enemiesRemaining: number;
+  enemiesTotal: number;
+  isBossWave: boolean;
+  modifierId: TrialModifierId | null;
+  modifierName: string;
+  modifierDesc: string;
+  modifierColor: string;
+  nextWaveInMs: number;
+  timeLeftMs: number;
+  failed: boolean;
+  totalKills: number;
+}
+
+export type MiniWorldEventId =
+  | 'meteor_vein'
+  | 'golden_shoal'
+  | 'wild_herb_bloom'
+  | 'ancient_timberfall'
+  | 'leyline_surge';
+
+export interface MiniWorldEventStatus {
+  id: MiniWorldEventId;
+  name: string;
+  icon: string;
+  description: string;
+  zoneId: string;
+  zoneName: string;
+  skill: ActiveSkillKind;
+  bonusXpPct: number; // e.g. 100 = +100% (2x XP)
+  doubleYieldChance: number; // 0..1
+  accentColor: string;
+  state: 'active' | 'cooldown';
+  endsAt: number;
+  nextStartsAt: number;
+}
+
+export type DailyBountyCategory = 'combat' | 'skilling' | 'event';
+
+export type DailyBountyMetric =
+  | 'slay_monsters'
+  | 'slay_frontier'
+  | 'trial_waves'
+  | 'gather_fish'
+  | 'gather_ore'
+  | 'gather_logs'
+  | 'gather_herbs'
+  | 'craft_any'
+  | 'mini_event_actions'
+  | 'boss_activity';
+
+export interface DailyBountyTaskState {
+  id: string;
+  category: DailyBountyCategory;
+  metric: DailyBountyMetric;
+  title: string;
+  description: string;
+  target: number;
+  progress: number;
+  rewardGold: number;
+  rewardXp: number;
+  claimed: boolean;
+}
+
+export interface PlayerDailyBountyState {
+  dateKey: string; // UTC 'YYYY-MM-DD'
+  tasks: DailyBountyTaskState[];
+  bonusClaimed: boolean;
+  streak: number;
+  lastCompletedDateKey?: string | null;
+}
 
 export interface SkillProgress {
   level: number;
@@ -206,7 +296,8 @@ export type MountId =
   | 'iron_ram'
   | 'sand_strider'
   | 'frost_stag'
-  | 'rift_drake';
+  | 'rift_drake'
+  | 'arena_charger';
 
 export type EmoteId = 'wave' | 'cheer' | 'heart' | 'laugh' | 'sweat' | 'gg' | 'skull' | 'star';
 
@@ -417,6 +508,9 @@ export interface PlayerState {
   skillRanks?: Record<string, number>;
   subClass?: SubClassId | null;
   highestRiftTier?: number; // deepest procedural Diablo Rift cleared (0..5)
+  bestTrialWave?: number; // highest Endless Trial Arena wave cleared
+  loadouts?: Array<GearLoadoutPreset | null>; // 3 saved 1-tap Gear + Action-Bar loadout presets
+  dailyBounties?: PlayerDailyBountyState; // rotating 3-task daily bounty board + streak
   collectionLog?: Record<string, number>; // OSRS Collection Log: templateId -> total obtained
   claimedDiaries?: string[]; // Claimed Zone Achievement Diary IDs
   diaryStats?: DiaryStats; // Lifetime activity counters for Zone Achievement Diaries
@@ -509,10 +603,18 @@ export interface PublicPlayer {
   skillTargetY?: number;
 }
 
+export type TelegraphShape = 'circle' | 'ring' | 'cone' | 'cross';
+
 export interface TelegraphZone {
   x: number;
   y: number;
   radius: number;
+  innerRadius?: number; // for 'ring' donut safe-center AoE
+  angle?: number; // radians direction for 'cone' / 'cross'
+  coneHalfAngle?: number; // half-angle in radians for 'cone'
+  lineHalfWidth?: number; // half-width in tiles for 'cross' beams
+  shape?: TelegraphShape; // defaults to 'circle'
+  color?: string;
   triggersAt: number;
   startedAt: number;
   label: string;
@@ -1003,6 +1105,7 @@ export type HiscoreCategory =
   | 'overall'
   | 'combat'
   | 'rift'
+  | 'trials'
   | 'collection'
   | 'quests'
   | 'guilds'
@@ -1049,7 +1152,9 @@ export interface ZoneSnapshot {
   resourceNodes: ResourceNodeState[];
   pq: PqInstanceInfo | null;
   rift?: RiftInstanceInfo | null;
+  trial?: TrialArenaInfo | null;
   worldBoss?: WorldBossStatus | null;
+  miniEvent?: MiniWorldEventStatus | null;
 }
 
 export type AuthProvider = 'email' | 'google';
@@ -1200,6 +1305,13 @@ export type ClientMessage =
   | { type: 'pq_buy_reward'; templateId: string }
   | { type: 'rift_enter'; tier: number }
   | { type: 'rift_leave' }
+  | { type: 'trial_enter' }
+  | { type: 'trial_leave' }
+  | { type: 'save_loadout'; slot: number; name?: string }
+  | { type: 'apply_loadout'; slot: number }
+  | { type: 'delete_loadout'; slot: number }
+  | { type: 'claim_bounty'; bountyId: string }
+  | { type: 'claim_bounty_bonus' }
   | { type: 'toggle_lock_item'; itemId: string }
   | { type: 'sell_all_junk' }
   | { type: 'pin_quest'; questId: string | null }

@@ -211,6 +211,41 @@ const MOUNT_SPRITE_SPECS: Record<MountId, PixelSpriteSpec> = {
       '........................',
       '........................'
     ]
+  },
+
+  // 7. Gilded Arena Charger — Crimson-and-gold barded colosseum warhorse earned at Endless Trial Wave 10
+  arena_charger: {
+    palette: {
+      w: '#f8fafc',
+      s: '#cbd5e1',
+      S: '#94a3b8',
+      r: '#e11d48',
+      R: '#9f1239',
+      y: '#fde047',
+      Y: '#d97706',
+      k: '#181014',
+      h: '#ffffff'
+    },
+    rows: [
+      '........................',
+      '...............ry.......',
+      '..............rryy......',
+      '..............wwyyw.....',
+      '.............swkhyw.....',
+      '............swwwyYww....',
+      '...........sSwwrry......',
+      '....rr....sSwwwrr.......',
+      '...rRr.YYrrrrrrry.......',
+      '..rRr.YyyrrrrryywwS.....',
+      '..rR..YwwrryyrrwwwS.....',
+      '......YwwwwwwwwwwwS.....',
+      '.......YYwwwwwwwwSS.....',
+      '.......SwS......SwS.....',
+      '.......SwS......SwS.....',
+      '.......yYS......yYS.....',
+      '.......kk.......kk......',
+      '........................'
+    ]
   }
 };
 
@@ -1098,7 +1133,8 @@ const MOUNT_SEAT_LAYOUTS: Record<MountId, MountSeatLayout> = {
   iron_ram: { seatBackFrac: 0.08, seatRowFrac: 0.47, scale: 1.44 },
   sand_strider: { seatBackFrac: 0.06, seatRowFrac: 0.43, scale: 1.44 },
   frost_stag: { seatBackFrac: 0.08, seatRowFrac: 0.47, scale: 1.44 },
-  rift_drake: { seatBackFrac: 0.01, seatRowFrac: 0.38, scale: 1.48 }
+  rift_drake: { seatBackFrac: 0.01, seatRowFrac: 0.38, scale: 1.48 },
+  arena_charger: { seatBackFrac: 0.06, seatRowFrac: 0.47, scale: 1.46 }
 };
 
 export function getMountSeatLayout(mountId: MountId): MountSeatLayout {

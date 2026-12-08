@@ -362,6 +362,12 @@ export function getStatusEffectVisual(buff: ActiveBuff): StatusEffectVisual {
     };
   }
   const key = buff.iconKey ?? '';
+  if (buff.id === 'perfect_counter') {
+    if (key === 'shield') {
+      return { svgHtml: SVG_ICONS.shield_circle, color: '#fde047', bg: 'rgba(84, 58, 12, 0.94)', isDebuff: false };
+    }
+    return { svgHtml: SVG_ICONS.wind_haste, color: '#38bdf8', bg: 'rgba(12, 54, 78, 0.94)', isDebuff: false };
+  }
   if (key === 'poison' || buff.id.includes('poison')) {
     return { svgHtml: SVG_ICONS.poison, color: '#4ade80', bg: 'rgba(12, 46, 24, 0.9)', isDebuff: true };
   }

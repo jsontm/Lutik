@@ -73,6 +73,16 @@ export const MOUNT_DEFS: Record<MountId, MountDef> = {
     tagline: 'Winged void-scaled drake tamed from the deepest Astral Rifts. Unmatched realm traversal speed.',
     sourceLabel: 'Rare Rift Tier 3+ Drop or Clear Rift Tier 5',
     trailColor: '#d8b4fe'
+  },
+  arena_charger: {
+    id: 'arena_charger',
+    name: 'Gilded Arena Charger',
+    rarity: 'mythic',
+    accentColor: '#fb7185',
+    speedBonus: 0.48,
+    tagline: 'Barded crimson-and-gold colosseum warhorse awarded only to legends of the Endless Trial Arena.',
+    sourceLabel: 'Clear Wave 10 in the Endless Trial Arena',
+    trailColor: '#fda4af'
   }
 };
 
@@ -82,7 +92,8 @@ export const MOUNT_LIST: MountDef[] = [
   MOUNT_DEFS.iron_ram,
   MOUNT_DEFS.sand_strider,
   MOUNT_DEFS.frost_stag,
-  MOUNT_DEFS.rift_drake
+  MOUNT_DEFS.rift_drake,
+  MOUNT_DEFS.arena_charger
 ];
 
 export const MOUNT_DROP_CHANCES = {

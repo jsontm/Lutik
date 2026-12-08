@@ -10,12 +10,15 @@ import {
   COOKING_RECIPES,
   CORE_STAT_KEYS,
   CORE_STAT_META,
+  DAILY_BOUNTY_BONUS_REWARD,
   DAMAGE_SKIN_LIST,
   EMOTE_LIST,
+  ensureDailyBountiesState,
   evaluateDiaryProgress,
   FISHING_SPOT_TIERS,
   getBestToolInInventory,
   getBranchPointsSpent,
+  getClaimableDailyBountyCount,
   getCollectionLogSummary,
   getConsumableQuantity,
   getCookingBurnChance,
@@ -56,6 +59,7 @@ import {
   MARKET_CATEGORY_META,
   MAX_ACTION_BARS,
   MAX_BANK_SIZE,
+  MAX_GEAR_LOADOUTS,
   MAX_GUILD_MEMBERS,
   MAX_INVENTORY_SIZE,
   MAX_MARKET_LISTINGS_PER_PLAYER,
@@ -92,6 +96,9 @@ import {
   SPELLS,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
+  TRIAL_MODIFIER_LIST,
+  TRIAL_MOUNT_UNLOCK_WAVE,
+  TRIAL_SKIN_UNLOCK_WAVE,
   WAYSTONE_WILD_TRAVEL_COST_GOLD,
   WOODCUTTING_TREE_TIERS,
   WORLD_MAP_EDGES,
@@ -114,6 +121,7 @@ import {
   type ItemInstance,
   type MarketCategory,
   type MarketSnapshot,
+  type MiniWorldEventStatus,
   type MountId,
   type NpcDialoguePayload,
   type PartyState,
@@ -236,6 +244,7 @@ export interface ModalContext {
   hiscores: HiscoresSnapshot | null;
   hiscoresCategory: HiscoreCategory;
   worldBoss: WorldBossStatus | null;
+  miniEvent: MiniWorldEventStatus | null;
   chatPrefillText: string;
   nearbyPlayers: PublicPlayer[];
   serverNow: number;
@@ -244,6 +253,7 @@ export interface ModalContext {
   selectedActionBarIdx: number;
   selectedActionSlotIdx: number;
   selectedQuestId: string | null;
+  questsTab: 'quests' | 'bounties';
   questFilter: QuestFilterMode;
   questSearch: string;
   talentsTab: TalentsTabMode;
@@ -273,6 +283,7 @@ export interface ModalContext {
   onSelectForgeItem: (itemId: string) => void;
   onSelectActionSlot: (barIdx: number, slotIdx: number) => void;
   onSelectQuest: (questId: string | null) => void;
+  onSetQuestsTab: (tab: 'quests' | 'bounties') => void;
   onSetQuestFilter: (filter: QuestFilterMode) => void;
   onSetQuestSearch: (query: string) => void;
   onSetTalentsTab: (tab: TalentsTabMode) => void;
@@ -992,6 +1003,26 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
     (k) => `<div class="stat-box"><span>${CORE_STAT_META[k].label}</span><strong>${baseStats[k]}</strong></div>`
   ).join('');
 
+  const defaultLoadoutNames = ['Bossing', 'Farming', 'Skilling'];
+  const loadoutsHtml = Array.from({ length: MAX_GEAR_LOADOUTS }, (_, idx) => {
+    const preset = player.loadouts?.[idx] ?? null;
+    const label = preset?.name ?? defaultLoadoutNames[idx] ?? `Set ${idx + 1}`;
+    const pieceCount = preset ? Object.keys(preset.equipmentIds ?? {}).length : 0;
+    const previewNames = preset?.equipmentNames ? Object.values(preset.equipmentNames).filter(Boolean).slice(0, 4).join(', ') : '';
+    return `
+      <div class="loadout-slot-card${preset ? ' is-saved' : ''}" title="${esc(previewNames || 'Empty loadout slot — tap Save to snapshot your worn gear & action bars')}">
+        <div class="loadout-slot-head">
+          <span class="loadout-slot-num">${idx + 1}</span>
+          <strong class="loadout-slot-name">${esc(label)}</strong>
+        </div>
+        <div class="loadout-slot-count">${preset ? `${pieceCount} gear pcs saved` : 'Empty slot'}</div>
+        <div class="loadout-slot-actions">
+          <button type="button" class="btn-primary btn-xs" data-apply-loadout="${idx}" ${preset ? '' : 'disabled'}>Swap</button>
+          <button type="button" class="btn-secondary btn-xs" data-save-loadout="${idx}" title="Save current worn gear & action bars into slot ${idx + 1}">Save</button>
+        </div>
+      </div>`;
+  }).join('');
+
   container.innerHTML = `
     <div class="${compactPhone ? 'paperdoll-layout-compact' : 'paperdoll-layout'}">
       <div class="${compactPhone ? 'paperdoll-col-compact' : 'paperdoll-col'}">${leftSlots}</div>
@@ -1024,6 +1055,13 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
           ? `<button type="button" class="btn-secondary btn-xs char-ap-cta" data-goto-talents="1">Spend ${player.unspentAp} Stat Pts →</button>`
           : ''
       }
+    </div>
+    <div class="loadout-presets-card">
+      <div class="loadout-presets-head">
+        <strong>Gear Loadout Presets</strong>
+        <span>1-tap gear &amp; action-bar swap (out of combat)</span>
+      </div>
+      <div class="loadout-presets-grid">${loadoutsHtml}</div>
     </div>
   `;
 
@@ -1098,6 +1136,20 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
     dismissEquipTooltip('character');
     ctx.onSetTalentsTab('stats');
     ctx.onOpenModal?.('talents');
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-save-loadout]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const slot = Number(btn.dataset.saveLoadout);
+      if (Number.isFinite(slot)) ctx.send({ type: 'save_loadout', slot });
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-apply-loadout]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const slot = Number(btn.dataset.applyLoadout);
+      if (Number.isFinite(slot)) ctx.send({ type: 'apply_loadout', slot });
+    });
   });
 }
 
@@ -2400,12 +2452,50 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
       </div>`;
   }).join('');
 
+  const bestWave = player.bestTrialWave ?? 0;
+  const skinUnlocked = bestWave >= TRIAL_SKIN_UNLOCK_WAVE;
+  const mountUnlocked = (player.ownedMounts ?? []).includes('arena_charger') || bestWave >= TRIAL_MOUNT_UNLOCK_WAVE;
+  const trialModChips = TRIAL_MODIFIER_LIST.map(
+    (m) =>
+      `<span class="trial-mod-chip" style="border-color:${m.color}77; color:${m.color};" title="${esc(m.desc)}">${esc(m.name)}</span>`
+  ).join('');
+
+  const trialCardHtml = `
+    <div class="pq-card trial-arena-card">
+      <div class="pq-card-head">
+        <strong style="color:#fda4af;">⚔ Endless Trial Arena (Wave Challenge)</strong>
+        <span class="item-rarity-pill" style="color:#fde047;">Best Wave: <strong>${bestWave}</strong></span>
+      </div>
+      <div class="item-stats-line">
+        Battle escalating solo or party waves with rotating modifiers and a Boss Wave every 3rd round! Dodge telegraphed boss rings, cones &amp; cross beams for +20% Crit &amp; MP burst!
+      </div>
+      <div class="trial-milestones-row">
+        <span class="trial-milestone-pill${skinUnlocked ? ' is-done' : ''}">
+          ${skinUnlocked ? '✓' : '🔒'} Wave ${TRIAL_SKIN_UNLOCK_WAVE}: ⚔ Gladiator Damage Skin
+        </span>
+        <span class="trial-milestone-pill${mountUnlocked ? ' is-done' : ''}">
+          ${mountUnlocked ? '✓' : '🔒'} Wave ${TRIAL_MOUNT_UNLOCK_WAVE}: 🐎 Gilded Arena Charger
+        </span>
+      </div>
+      <div class="trial-mod-list">${trialModChips}</div>
+      <div class="item-actions" style="margin-top:8px;">
+        <button type="button" class="btn-primary" style="height:34px; padding:0 14px; font-size:0.78rem;" id="btn-enter-trial">
+          ⚔ Enter Endless Trial Arena
+        </button>
+        <button type="button" class="btn-secondary btn-xs" id="btn-trial-hiscores">🏆 Trials Hiscores</button>
+      </div>
+    </div>`;
+
   container.innerHTML = `
     <div>
       <h3 class="section-heading">Your Party</h3>
       ${incomingInvitesHtml}
       ${xpScaleCard}
       ${partySection}
+    </div>
+    <div>
+      <h3 class="section-heading">Endless Trial Arena</h3>
+      ${trialCardHtml}
     </div>
     <div>
       <div class="quick-slots-head" style="margin-bottom:6px;">
@@ -2426,6 +2516,16 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
       <div class="shop-grid">${pqShopHtml}</div>
     </div>
   `;
+
+  container.querySelector('#btn-enter-trial')?.addEventListener('click', () => {
+    ctx.send({ type: 'trial_enter' });
+    ctx.onClose();
+  });
+  container.querySelector('#btn-trial-hiscores')?.addEventListener('click', () => {
+    ctx.onSetSkillsTab('hiscores');
+    ctx.onSelectHiscoresCategory('trials');
+    ctx.onOpenModal?.('skills');
+  });
 
   container.querySelector('#btn-party-create')?.addEventListener('click', () => ctx.send({ type: 'party_create' }));
   container.querySelector('#btn-party-leave')?.addEventListener('click', () => ctx.send({ type: 'party_leave' }));
@@ -5042,9 +5142,132 @@ const QUEST_DIFF_LABEL: Record<string, string> = {
 };
 
 function renderQuests(container: HTMLElement, ctx: ModalContext): void {
-  const { player } = ctx;
+  const { player, questsTab, miniEvent, serverNow } = ctx;
   const qp = getPlayerQuestPoints(player);
   const pct = qp.totalCount > 0 ? Math.round((qp.completedCount / qp.totalCount) * 100) : 0;
+  const bountyBoard = ensureDailyBountiesState(player.dailyBounties, serverNow);
+  const claimableBounties = getClaimableDailyBountyCount(bountyBoard);
+
+  const questsTabBarHtml = `
+    <div class="talents-tabs" role="tablist" aria-label="Quests and Daily Bounties" style="margin-bottom:8px;">
+      <button type="button" role="tab" class="talents-tab-btn${questsTab === 'quests' ? ' active' : ''}" data-quests-tab="quests" id="tab-quests-list">
+        Quests (${qp.completedCount}/${qp.totalCount})
+      </button>
+      <button type="button" role="tab" class="talents-tab-btn${questsTab === 'bounties' ? ' active' : ''}" data-quests-tab="bounties" id="tab-daily-bounties">
+        Daily Bounties${claimableBounties > 0 ? ` <span class="tab-badge tab-badge-gold">${claimableBounties}</span>` : ''}
+      </button>
+    </div>`;
+
+  if (questsTab === 'bounties') {
+    const allDone = bountyBoard.tasks.every((t) => t.progress >= t.target);
+    const doneCount = bountyBoard.tasks.filter((t) => t.progress >= t.target).length;
+    const catLabel: Record<string, { name: string; color: string }> = {
+      combat: { name: 'COMBAT', color: '#f87171' },
+      skilling: { name: 'SKILLING', color: '#4ade80' },
+      event: { name: 'WORLD EVENT', color: '#facc15' }
+    };
+
+    let miniEventHtml = '';
+    if (miniEvent) {
+      const remSec =
+        miniEvent.state === 'active'
+          ? Math.max(0, Math.ceil((miniEvent.endsAt - serverNow) / 1000))
+          : Math.max(0, Math.ceil((miniEvent.nextStartsAt - serverNow) / 1000));
+      const m = Math.floor(remSec / 60);
+      const s = String(remSec % 60).padStart(2, '0');
+      miniEventHtml = `
+        <div class="mini-event-card${miniEvent.state === 'active' ? ' is-live' : ''}" style="--event-accent:${miniEvent.accentColor};">
+          <div class="mini-event-head">
+            <strong style="color:${miniEvent.accentColor};">
+              ${miniEvent.icon} ${esc(miniEvent.name)}
+            </strong>
+            <span class="mini-event-timer">${miniEvent.state === 'active' ? `LIVE • ${m}:${s}` : `Next in ${m}:${s}`}</span>
+          </div>
+          <div class="mini-event-desc">${esc(miniEvent.description)}</div>
+          <div class="mini-event-foot">
+            <span class="mini-event-zone">📍 ${esc(miniEvent.zoneName)} • +${miniEvent.bonusXpPct}% ${esc(miniEvent.skill.toUpperCase())} XP</span>
+            <button type="button" class="btn-secondary btn-xs" id="btn-bounty-open-map">Open World Map →</button>
+          </div>
+        </div>`;
+    }
+
+    const tasksHtml = bountyBoard.tasks
+      .map((t) => {
+        const meta = catLabel[t.category] ?? { name: 'BOUNTY', color: '#facc15' };
+        const progPct = Math.min(100, Math.round((t.progress / Math.max(1, t.target)) * 100));
+        const ready = t.progress >= t.target && !t.claimed;
+        return `
+          <div class="bounty-card${t.claimed ? ' is-claimed' : ready ? ' is-ready' : ''}">
+            <div class="bounty-card-top">
+              <span class="bounty-cat-pill" style="color:${meta.color}; border-color:${meta.color}66;">${meta.name}</span>
+              <strong class="bounty-title">${esc(t.title)}</strong>
+              <span class="bounty-reward-pill">+${t.rewardGold}g • +${t.rewardXp} XP</span>
+            </div>
+            <div class="bounty-desc">${esc(t.description)}</div>
+            <div class="bounty-bottom-row">
+              <div class="bounty-prog-wrap">
+                <div class="skill-xp-track" style="height:7px;">
+                  <div class="skill-xp-fill" style="width:${progPct}%; background:${t.claimed || ready ? '#4ade80' : meta.color};"></div>
+                </div>
+                <span class="bounty-prog-text">${t.progress} / ${t.target}</span>
+              </div>
+              <button
+                type="button"
+                class="${ready ? 'btn-primary' : 'btn-secondary'} btn-xs"
+                data-claim-bounty="${esc(t.id)}"
+                ${ready ? '' : 'disabled'}
+              >
+                ${t.claimed ? 'Claimed ✓' : ready ? 'Claim' : 'In Progress'}
+              </button>
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    container.innerHTML = `
+      ${questsTabBarHtml}
+      ${miniEventHtml}
+      <div class="bounty-header-strip">
+        <div>
+          <strong>Daily Bounty Board (${doneCount}/3)</strong>
+          <span class="bounty-reset-sub">UTC Day ${esc(bountyBoard.dateKey)} • Resets daily at 00:00 UTC</span>
+        </div>
+        <span class="bounty-streak-pill">🔥 Streak: ${bountyBoard.streak}d</span>
+      </div>
+      <div class="bounty-list">${tasksHtml}</div>
+      <div class="bounty-bonus-chest${allDone && !bountyBoard.bonusClaimed ? ' is-ready' : ''}">
+        <div class="bounty-bonus-info">
+          <strong>🏆 3/3 Daily Completion Bonus Chest</strong>
+          <span>+${DAILY_BOUNTY_BONUS_REWARD.gold}g • +${DAILY_BOUNTY_BONUS_REWARD.xp} XP • ${DAILY_BOUNTY_BONUS_REWARD.starlightStones}× Starlight Stone • ${DAILY_BOUNTY_BONUS_REWARD.wardingCharms}× Warding Charm</span>
+        </div>
+        <button
+          type="button"
+          class="${allDone && !bountyBoard.bonusClaimed ? 'btn-primary' : 'btn-secondary'} btn-xs"
+          id="btn-claim-bounty-bonus"
+          ${allDone && !bountyBoard.bonusClaimed ? '' : 'disabled'}
+        >
+          ${bountyBoard.bonusClaimed ? 'Bonus Claimed ✓' : allDone ? 'Claim Bonus Chest!' : `${doneCount}/3 Done`}
+        </button>
+      </div>
+    `;
+
+    container.querySelectorAll<HTMLButtonElement>('[data-quests-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => ctx.onSetQuestsTab(btn.dataset.questsTab as 'quests' | 'bounties'));
+    });
+    container.querySelector('#btn-bounty-open-map')?.addEventListener('click', () => {
+      if (miniEvent) selectedWorldMapZoneId = miniEvent.zoneId;
+      ctx.onOpenModal?.('world_map');
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-claim-bounty]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ctx.send({ type: 'claim_bounty', bountyId: btn.dataset.claimBounty! });
+      });
+    });
+    container.querySelector('#btn-claim-bounty-bonus')?.addEventListener('click', () => {
+      ctx.send({ type: 'claim_bounty_bonus' });
+    });
+    return;
+  }
 
   // Detail View: Classic OSRS Quest Journal for a selected quest
   if (ctx.selectedQuestId && QUEST_DEFINITIONS[ctx.selectedQuestId]) {
@@ -5264,6 +5487,7 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
       : `<div class="quest-empty-note">No quests match your filter.</div>`;
 
   container.innerHTML = `
+    ${questsTabBarHtml}
     <div class="quest-overview-card">
       <div class="quest-overview-top">
         <div>
@@ -5299,6 +5523,10 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
 
     <div class="quest-list">${rowsHtml}</div>
   `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-quests-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => ctx.onSetQuestsTab(btn.dataset.questsTab as 'quests' | 'bounties'));
+  });
 
   container.querySelectorAll<HTMLButtonElement>('[data-quest-id]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.onSelectQuest(btn.dataset.questId!));
@@ -6527,7 +6755,7 @@ export function focusWorldMapZone(zoneId: string): void {
 }
 
 function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
-  const { player, parties, serverNow, worldBoss } = ctx;
+  const { player, parties, serverNow, worldBoss, miniEvent } = ctx;
   const discovered = new Set(player.discoveredZones ?? ['valenhold']);
   discovered.add('valenhold');
   if (WORLD_MAP_ZONE_MAP[player.zoneId]) discovered.add(player.zoneId);
@@ -6554,6 +6782,7 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
   const slayerTaskZoneId =
     player.slayerTask && player.slayerTask.killed < player.slayerTask.required ? player.slayerTask.zoneId : null;
   const wbZoneId = worldBoss && (worldBoss.state === 'active' || worldBoss.state === 'upcoming') ? worldBoss.zoneId : null;
+  const miniEventZoneId = miniEvent && miniEvent.state === 'active' ? miniEvent.zoneId : null;
 
   const homeCdSec = Math.max(0, Math.ceil(((player.homeTeleportReadyAt ?? 0) - serverNow) / 1000));
   const fastCdSec = Math.max(0, Math.ceil(((player.fastTravelReadyAt ?? 0) - serverNow) / 1000));
@@ -6577,6 +6806,7 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
     const partyNames = partyByZone.get(z.id) ?? [];
     const isSlayerZone = slayerTaskZoneId === z.id;
     const isWorldBossZone = wbZoneId === z.id;
+    const isMiniEventZone = miniEventZoneId === z.id;
 
     let questBadge = '';
     const blueprint = OVERWORLD_BLUEPRINTS[z.id];
@@ -6596,6 +6826,9 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
       isWorldBossZone
         ? `<span class="wm-badge wm-badge-wb" title="World Boss: ${esc(worldBoss!.bossName)} (${worldBoss!.state === 'active' ? 'LIVE!' : 'Spawning soon'})">👑</span>`
         : '',
+      isMiniEventZone
+        ? `<span class="wm-badge wm-badge-event" title="World Event: ${esc(miniEvent!.name)} (+${miniEvent!.bonusXpPct}% ${esc(miniEvent!.skill.toUpperCase())} XP)">${miniEvent!.icon}</span>`
+        : '',
       isCurrent ? `<span class="wm-badge wm-badge-you" title="You are here">YOU</span>` : '',
       partyNames.length > 0 ? `<span class="wm-badge wm-badge-party" title="Party: ${esc(partyNames.join(', '))}">P×${partyNames.length}</span>` : '',
       isSlayerZone ? `<span class="wm-badge wm-badge-slayer" title="Active Slayer Task Zone">☠</span>` : '',
@@ -6607,7 +6840,7 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
     return `
       <button
         type="button"
-        class="worldmap-node${isSel ? ' is-selected' : ''}${isCurrent ? ' is-current' : ''}${isWorldBossZone ? ' is-wb-zone' : ''}${!isDiscovered || isQuestLocked ? ' is-undiscovered' : ''}"
+        class="worldmap-node${isSel ? ' is-selected' : ''}${isCurrent ? ' is-current' : ''}${isWorldBossZone ? ' is-wb-zone' : ''}${isMiniEventZone ? ' is-event-zone' : ''}${!isDiscovered || isQuestLocked ? ' is-undiscovered' : ''}"
         data-map-zone="${z.id}"
         style="left:${z.mapX}%; top:${z.mapY}%; --zone-accent:${z.accentColor};"
         title="${esc(z.name)} — ${esc(z.levelLabel)}"
@@ -6656,6 +6889,12 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
     }
   }
 
+  let eventCalloutHtml = '';
+  if (miniEvent && miniEvent.state === 'active' && miniEvent.zoneId === selZone.id) {
+    const remSec = Math.max(0, Math.ceil((miniEvent.endsAt - serverNow) / 1000));
+    eventCalloutHtml = `<div class="wm-event-callout" style="border-color:${miniEvent.accentColor}88;">${miniEvent.icon} <strong style="color:${miniEvent.accentColor};">${esc(miniEvent.name)} LIVE:</strong> +${miniEvent.bonusXpPct}% ${esc(miniEvent.skill.toUpperCase())} XP &amp; bonus yield • ${Math.floor(remSec / 60)}m ${String(remSec % 60).padStart(2, '0')}s left!</div>`;
+  }
+
   container.innerHTML = `
     <div class="worldmap-top-bar">
       <button type="button" class="btn-primary btn-xs" id="btn-home-teleport" ${inInstance || homeCdSec > 0 || player.zoneId === 'valenhold' ? 'disabled' : ''}>
@@ -6687,6 +6926,7 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
         ${selZone.activities.map((a) => `<span class="worldmap-act-chip">${esc(a)}</span>`).join('')}
       </div>
       ${wbCalloutHtml}
+      ${eventCalloutHtml}
       ${
         selPartyNames.length > 0
           ? `<div style="font-size:0.68rem; color:#6ee787;">Party Allies Here: <strong>${esc(selPartyNames.join(', '))}</strong></div>`
