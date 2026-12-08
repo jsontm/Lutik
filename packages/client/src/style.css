@@ -8107,6 +8107,332 @@ button {
   font-size: 0.68rem;
 }
 
+/* ── QoL Polish Wave (Pinned Quest Pill, Gear Compare, Item Locking, Sell Junk, Damage Skins) ── */
+
+.pinned-quest-hud {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: min(295px, calc(100vw - 156px));
+  margin-top: 2px;
+  padding: 3px 4px 3px 7px;
+  border-radius: 3px;
+  background: rgba(24, 19, 14, 0.72);
+  border: 1px solid rgba(214, 168, 76, 0.56);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 224, 125, 0.16);
+  backdrop-filter: blur(4px);
+}
+
+.pinned-quest-open {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pinned-quest-pin {
+  font-size: 0.72rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.pinned-quest-text {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.pinned-quest-text strong {
+  font-family: var(--font-pixel);
+  font-size: 0.62rem;
+  color: #facc15;
+  flex-shrink: 0;
+}
+
+.pinned-quest-text span {
+  font-size: 0.66rem;
+  color: #e7dcc6;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pinned-quest-unpin {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.62rem;
+  cursor: pointer;
+}
+
+.pinned-quest-unpin:hover {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.14);
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+#game-screen:has(#pinned-quest-hud:not([hidden])) .party-sidebar {
+  top: calc(88px + var(--safe-top));
+}
+
+#game-screen:has(#hud-buffs:not([hidden])):has(#pinned-quest-hud:not([hidden])) .party-sidebar {
+  top: calc(118px + var(--safe-top));
+}
+
+.is-phone-compact .pinned-quest-hud {
+  max-width: min(210px, calc(100vw - 122px));
+  padding: 2px 3px 2px 5px;
+}
+
+.is-phone-compact .pinned-quest-text strong {
+  font-size: 0.54rem;
+}
+
+.is-phone-compact .pinned-quest-text span {
+  font-size: 0.58rem;
+}
+
+/* Equipment Comparison Delta Chips */
+.equip-compare-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  padding: 3px 6px;
+  border-radius: 2px;
+  background: rgba(14, 11, 8, 0.65);
+  border: 1px solid rgba(128, 110, 82, 0.34);
+}
+
+.equip-compare-row.is-compact {
+  padding: 2px 5px;
+  gap: 3px;
+}
+
+.compare-label {
+  font-size: 0.64rem;
+  color: var(--ink-muted);
+  margin-right: 1px;
+}
+
+.cmp-chip {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 2px;
+  line-height: 1.25;
+}
+
+.cmp-up {
+  color: #6ee787;
+  background: rgba(34, 197, 94, 0.16);
+  border: 1px solid rgba(74, 222, 128, 0.36);
+}
+
+.cmp-down {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.16);
+  border: 1px solid rgba(248, 113, 113, 0.36);
+}
+
+.cmp-same {
+  color: var(--ink-muted);
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+/* Bag Section Bar, Item Locking & Sell Common Gear */
+.bag-section-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.sell-junk-btn.has-junk {
+  border-color: rgba(245, 182, 66, 0.72);
+  color: #fde68a;
+  background: linear-gradient(180deg, rgba(122, 82, 26, 0.68), rgba(74, 48, 14, 0.78));
+}
+
+.sell-junk-btn.has-junk:hover:not(:disabled) {
+  border-color: #ffe07d;
+  filter: brightness(1.08);
+}
+
+.btn-lock-item.is-locked {
+  border-color: rgba(250, 204, 21, 0.7);
+  color: #fde68a;
+  background: rgba(161, 98, 7, 0.32);
+}
+
+.item-card-locked {
+  box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.32);
+}
+
+.compact-tile-lock {
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  font-size: 0.56rem;
+  line-height: 1;
+  padding: 1px 2px;
+  border-radius: 2px;
+  background: rgba(24, 18, 10, 0.85);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+}
+
+.compact-icon-tile.is-item-locked {
+  box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.45);
+}
+
+/* Quest Row Pin Controls */
+.quest-row-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+}
+
+.quest-row-wrap .quest-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.quest-row-pin-btn {
+  flex-shrink: 0;
+  width: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  border: 1px solid rgba(154, 132, 98, 0.45);
+  background: linear-gradient(180deg, #3c3227, #272018);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.quest-row-pin-btn.is-pinned,
+.btn-quest-pin.is-pinned {
+  border-color: rgba(250, 204, 21, 0.82);
+  background: linear-gradient(180deg, rgba(133, 94, 24, 0.78), rgba(78, 52, 12, 0.85));
+  color: #fef08a;
+}
+
+/* Collectible Damage Skins Picker in Settings */
+.damage-skin-card {
+  margin-top: 8px;
+}
+
+.damage-skin-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.damage-skin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.is-phone-compact .damage-skin-grid {
+  grid-template-columns: 1fr;
+}
+
+.damage-skin-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: 3px;
+  text-align: left;
+  cursor: pointer;
+  background: linear-gradient(180deg, #2d251d, #1e1812);
+  border: 1px solid rgba(146, 124, 92, 0.48);
+  color: var(--ink);
+  transition: border-color 0.14s ease, transform 0.1s ease;
+}
+
+.damage-skin-tile:hover:not(:disabled) {
+  border-color: #eab308;
+  transform: translateY(-1px);
+}
+
+.damage-skin-tile.is-active {
+  border-color: #facc15;
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.5), inset 0 0 14px rgba(250, 204, 21, 0.14);
+}
+
+.damage-skin-tile.is-locked {
+  opacity: 0.66;
+  cursor: not-allowed;
+}
+
+.damage-skin-preview {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 2px;
+  background: radial-gradient(circle at 50% 45%, #231c15, #120e0b);
+  border: 1px solid rgba(90, 74, 54, 0.55);
+}
+
+.dmg-sample-hit {
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.dmg-sample-crit {
+  font-size: 1.02rem;
+  font-weight: 800;
+}
+
+.damage-skin-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.damage-skin-meta strong {
+  font-size: 0.74rem;
+  color: var(--gold-bright);
+}
+
+.damage-skin-meta span {
+  font-size: 0.64rem;
+  color: var(--ink-muted);
+}
+
+.damage-skin-tile.is-active .damage-skin-meta span {
+  color: #6ee787;
+  font-weight: 600;
+}
+
 [hidden] {
   display: none !important;
 }

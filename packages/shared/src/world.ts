@@ -114,6 +114,12 @@ import {
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL
 } from './skillTree.js';
+import {
+  DAMAGE_SKINS,
+  getJunkSellSummary,
+  isDamageSkinUnlocked,
+  isJunkSellableItem
+} from './qol.js';
 import { getSubClassSpells, SPELLS } from './spells.js';
 import type {
   ActiveBuff,
@@ -122,6 +128,7 @@ import type {
   ClientMessage,
   CombatEffectEvent,
   CoreStatKey,
+  DamageSkinId,
   DiaryStats,
   Direction,
   EliteAffixId,
@@ -725,6 +732,18 @@ export class GameWorld {
         return;
       case 'sell_item':
         this.handleSellItem(sp, msg.itemId);
+        return;
+      case 'toggle_lock_item':
+        this.handleToggleLockItem(sp, msg.itemId);
+        return;
+      case 'sell_all_junk':
+        this.handleSellAllJunk(sp);
+        return;
+      case 'pin_quest':
+        this.handlePinQuest(sp, msg.questId);
+        return;
+      case 'set_damage_skin':
+        this.handleSetDamageSkin(sp, msg.skinId);
         return;
       case 'buy_item':
         this.handleBuyItem(sp, msg.templateId, nowMs);
@@ -3006,6 +3025,14 @@ export class GameWorld {
     const idx = sp.state.inventory.findIndex((i) => i.id === itemId);
     if (idx === -1) return;
     const item = sp.state.inventory[idx];
+    if (item.locked) {
+      sp.send({
+        type: 'toast',
+        text: `${item.name} is locked! Unlock it first before selling.`,
+        tone: 'warning'
+      });
+      return;
+    }
     const baseVal = Math.max(1, item.sellValue + item.upgradeLevel * 15);
     const diaryMult = hasDiaryPerk(sp.state, 'valenhold_sell_bonus') ? 1.15 : 1;
     const value = Math.max(1, Math.round(baseVal * diaryMult));
@@ -3020,6 +3047,87 @@ export class GameWorld {
       type: 'toast',
       text: `Sold ${item.name} for ${value}g${diaryMult > 1 ? ' (+15% Diary Bonus)' : ''}.`,
       tone: 'info'
+    });
+  }
+
+  private handleToggleLockItem(sp: ServerPlayer, itemId: string): void {
+    const item = this.findItemAnywhere(sp.state, itemId);
+    if (!item) return;
+    item.locked = !item.locked;
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: item.locked ? `Locked ${item.name} (protected from selling & trading).` : `Unlocked ${item.name}.`,
+      tone: 'info'
+    });
+  }
+
+  private handleSellAllJunk(sp: ServerPlayer): void {
+    const summary = getJunkSellSummary(sp.state);
+    if (summary.count <= 0) {
+      sp.send({
+        type: 'toast',
+        text: 'No unlocked Common (+0) gear to sell.',
+        tone: 'info'
+      });
+      return;
+    }
+    sp.state.inventory = sp.state.inventory.filter((item) => !isJunkSellableItem(item));
+    sp.state.gold += summary.totalGold;
+    sp.dirtySave = true;
+    const diaryMult = hasDiaryPerk(sp.state, 'valenhold_sell_bonus') ? 1.15 : 1;
+    sp.send({
+      type: 'toast',
+      text: `Sold ${summary.count} Common gear item${summary.count === 1 ? '' : 's'} for ${summary.totalGold}g${diaryMult > 1 ? ' (+15% Diary Bonus)' : ''}.`,
+      tone: 'success'
+    });
+  }
+
+  private handlePinQuest(sp: ServerPlayer, questId: string | null): void {
+    if (!questId) {
+      if (sp.state.pinnedQuestId) {
+        sp.state.pinnedQuestId = null;
+        sp.dirtySave = true;
+      }
+      return;
+    }
+    const quest = QUEST_DEFINITIONS[questId];
+    if (!quest) return;
+    const status = getQuestStatus(sp.state, quest.id);
+    if (status !== 'in_progress') {
+      sp.send({
+        type: 'toast',
+        text: status === 'completed' ? 'Completed quests cannot be pinned.' : 'Start this quest first to pin it to your HUD.',
+        tone: 'warning'
+      });
+      return;
+    }
+    sp.state.pinnedQuestId = sp.state.pinnedQuestId === quest.id ? null : quest.id;
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: sp.state.pinnedQuestId ? `Pinned "${quest.name}" to HUD.` : `Unpinned "${quest.name}".`,
+      tone: 'info'
+    });
+  }
+
+  private handleSetDamageSkin(sp: ServerPlayer, skinId: DamageSkinId): void {
+    const skin = DAMAGE_SKINS[skinId];
+    if (!skin) return;
+    if (!isDamageSkinUnlocked(sp.state, skinId)) {
+      sp.send({
+        type: 'toast',
+        text: `Locked! Unlock "${skin.name}" via: ${skin.unlockLabel}.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    sp.state.damageSkin = skinId;
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: `Damage Skin set to ${skin.name}!`,
+      tone: 'success'
     });
   }
 
@@ -3533,6 +3641,9 @@ export class GameWorld {
         counters: {},
         startedAt: nowMs
       };
+      if (!sp.state.pinnedQuestId) {
+        sp.state.pinnedQuestId = quest.id;
+      }
       sp.dirtySave = true;
 
       this.emitEffect(zone.id, {
@@ -3623,6 +3734,9 @@ export class GameWorld {
       startedAt: prev?.startedAt ?? nowMs,
       completedAt: nowMs
     };
+    if (sp.state.pinnedQuestId === quest.id) {
+      sp.state.pinnedQuestId = null;
+    }
 
     const rw = quest.rewards;
     if (rw.gold && rw.gold > 0) {

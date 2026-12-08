@@ -1,5 +1,6 @@
 import {
   CLASS_DEFS,
+  DAMAGE_SKINS,
   ELITE_AFFIX_META,
   findFacingTargetMonster,
   getNpcQuestMarker,
@@ -2864,8 +2865,31 @@ export class WorldRenderer {
       } else {
         const x = (fx.toX + 0.5) * ts;
         const y = fx.toY * ts - t * 36;
-        const fontSize = fx.kind === 'crit' || fx.kind === 'levelup' || fx.kind === 'warning' ? 16 : 14;
-        this.drawFloatingText(ctx, fx.text ?? '', x, y, fx.color, 1 - t * 0.85, fontSize);
+        const rawText = fx.text ?? '';
+        const isOutgoingHit =
+          (fx.kind === 'crit' || (fx.kind === 'damage' && !rawText.startsWith('-') && !rawText.startsWith('WARD'))) &&
+          rawText.length > 0;
+        if (isOutgoingHit) {
+          const skin = DAMAGE_SKINS[this.self?.damageSkin ?? 'classic'] ?? DAMAGE_SKINS.classic;
+          const isCrit = fx.kind === 'crit';
+          const displayText = isCrit ? `${skin.critPrefix}${rawText}` : rawText;
+          const popScale = isCrit ? 1 + Math.max(0, 1 - t * 3.5) * 0.28 : 1;
+          const fontSize = Math.round((isCrit ? 17 : 14) * popScale);
+          this.drawFloatingText(
+            ctx,
+            displayText,
+            x,
+            y,
+            isCrit ? skin.critColor : skin.hitColor,
+            1 - t * 0.85,
+            fontSize,
+            skin.critOutline,
+            skin.fontFamily
+          );
+        } else {
+          const fontSize = fx.kind === 'crit' || fx.kind === 'levelup' || fx.kind === 'warning' ? 16 : 14;
+          this.drawFloatingText(ctx, rawText, x, y, fx.color, 1 - t * 0.85, fontSize);
+        }
       }
     }
 
@@ -3366,16 +3390,19 @@ export class WorldRenderer {
     y: number,
     color: string,
     alpha: number,
-    fontSize: number
+    fontSize: number,
+    strokeColor = 'rgba(0, 0, 0, 0.9)',
+    fontFamily = '"JetBrains Mono", monospace'
   ): void {
     if (!text) return;
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-    ctx.font = `800 ${fontSize}px "JetBrains Mono", monospace`;
+    ctx.font = `800 ${fontSize}px ${fontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = strokeColor;
     ctx.strokeText(text, x, y);
     ctx.fillStyle = color;
     ctx.fillText(text, x, y);
