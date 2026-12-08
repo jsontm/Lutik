@@ -890,19 +890,19 @@ button {
   margin: 0;
 }
 
-/* Party Sidebar */
+/* Party Sidebar (Translucent Pixel-Stone Strip, Extra Condensed on iPhone for 4-Player Parties) */
 
 .party-sidebar {
   position: fixed;
   left: calc(10px + var(--safe-left));
   top: calc(52px + var(--safe-top));
-  width: 142px;
+  width: 136px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
   pointer-events: none;
   z-index: 15;
-  transition: top 0.16s ease;
+  transition: top 0.16s ease, opacity 0.16s ease;
 }
 
 #game-screen:has(#hud-buffs:not([hidden])) .party-sidebar {
@@ -910,18 +910,101 @@ button {
 }
 
 .party-member-card {
-  padding: 5px 7px;
-  border-radius: 8px;
-  background: rgba(20, 16, 13, 0.82);
-  border: 1px solid var(--border-stone);
-  font-size: 0.68rem;
+  padding: 3px 6px;
+  border-radius: 3px;
+  background: rgba(19, 15, 12, 0.56);
+  border: 1px solid rgba(148, 128, 98, 0.36);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  font-size: 0.64rem;
+}
+
+.party-member-card.is-off-zone {
+  opacity: 0.58;
 }
 
 .party-member-head {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  margin-bottom: 3px;
-  color: var(--ink-ivory);
+  gap: 4px;
+  margin-bottom: 2px;
+  color: rgba(244, 236, 222, 0.94);
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.85);
+}
+
+.party-member-name-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.party-cls-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(12, 10, 8, 0.68);
+  font-family: var(--font-mono);
+  font-size: 0.52rem;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.party-member-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.party-member-lvl {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.party-member-bar {
+  height: 5px;
+  opacity: 0.9;
+}
+
+/* Extra Condensed & Translucent 4-Player Party Tray on iPhone */
+.is-phone-compact .party-sidebar {
+  width: 108px;
+  gap: 2px;
+}
+
+.is-phone-compact .party-member-card {
+  padding: 2px 4px;
+  background: rgba(17, 13, 10, 0.46);
+  border-color: rgba(148, 128, 98, 0.3);
+}
+
+.is-phone-compact .party-member-head {
+  font-size: 0.57rem;
+  margin-bottom: 2px;
+  gap: 2px;
+}
+
+.is-phone-compact .party-cls-dot {
+  width: 11px;
+  height: 11px;
+  font-size: 0.48rem;
+}
+
+.is-phone-compact .party-member-lvl {
+  font-size: 0.53rem;
+}
+
+.is-phone-compact .party-member-bar {
+  height: 4px;
 }
 
 /* Toasts — Option 2: Top-Left Compact Feed (clears bottom mini-games, status icons, popovers & menus) */
@@ -1676,12 +1759,22 @@ button {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
 }
 
-/* Quick Grab Loot Pill */
+/* Contextual Action Pills Stack (Grab Loot, Gather/Craft, NPC Interact) */
 
-.loot-pill-btn {
+.context-pills-stack {
   position: absolute;
   right: 246px;
   bottom: 102px;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 7px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.loot-pill-btn {
+  position: relative;
   height: 36px;
   padding: 0 12px;
   border-radius: 999px;
@@ -1695,11 +1788,16 @@ button {
   gap: 6px;
   white-space: nowrap;
   cursor: pointer;
-  opacity: 0.76;
+  pointer-events: auto;
+  opacity: 0.84;
   box-shadow:
     0 5px 16px rgba(0, 0, 0, 0.58),
     0 0 12px rgba(229, 190, 106, 0.35);
   transition: transform 0.08s ease, opacity 0.16s ease;
+}
+
+.loot-pill-btn[hidden] {
+  display: none !important;
 }
 
 .loot-pill-btn:active,
@@ -1719,6 +1817,43 @@ button {
   box-shadow:
     0 5px 16px rgba(0, 0, 0, 0.58),
     0 0 12px rgba(255, 148, 66, 0.38);
+}
+
+.npc-pill-btn {
+  border-color: #f6ce62;
+  background: linear-gradient(180deg, #6e4a1b 0%, #3d270c 100%);
+  color: #fff6d9;
+  box-shadow:
+    0 5px 16px rgba(0, 0, 0, 0.6),
+    0 0 12px rgba(246, 206, 98, 0.35);
+}
+
+.npc-pill-btn.npc-pill-quest {
+  border-color: #ffe270;
+  background: linear-gradient(180deg, #8a5b14 0%, #4d3008 100%);
+  box-shadow:
+    0 5px 16px rgba(0, 0, 0, 0.62),
+    0 0 16px rgba(255, 226, 112, 0.52);
+}
+
+.npc-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.npc-pill-btn.npc-pill-quest .npc-pill-badge {
+  width: 17px;
+  height: 17px;
+  border-radius: 3px;
+  background: #ffe052;
+  color: #1a1004;
+  font-family: var(--font-pixel);
+  font-size: 0.68rem;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.7);
 }
 
 /* Brighten translucent HUD buttons on desktop hover without causing sticky hover on touch */
@@ -3671,8 +3806,8 @@ button {
   }
 
   .party-sidebar {
-    top: calc(74px + var(--safe-top));
-    width: 122px;
+    top: calc(52px + var(--safe-top));
+    width: 108px;
   }
 
   #game-screen:has(#hud-buffs:not([hidden])) .party-sidebar,
@@ -3681,7 +3816,7 @@ button {
   }
 
   #game-screen:has(#party-sidebar:not([hidden])) .toast-stack {
-    left: calc(136px + var(--safe-left));
+    left: calc(120px + var(--safe-left));
   }
 
   .menu-dock {
@@ -3809,9 +3944,13 @@ button {
     bottom: 160px;
   }
 
-  .loot-pill-btn {
-    right: 178px;
+  .context-pills-stack {
+    right: 176px;
     bottom: 88px;
+    gap: 5px;
+  }
+
+  .loot-pill-btn {
     height: 32px;
     padding: 0 10px;
     font-size: 0.68rem;
@@ -3889,7 +4028,7 @@ button {
 
   .party-sidebar {
     top: calc(48px + var(--safe-top));
-    width: 122px;
+    width: 108px;
   }
 
   #game-screen:has(#hud-buffs:not([hidden])) .party-sidebar,
@@ -3898,7 +4037,7 @@ button {
   }
 
   #game-screen:has(#party-sidebar:not([hidden])) .toast-stack {
-    left: calc(136px + var(--safe-left));
+    left: calc(120px + var(--safe-left));
   }
 
   .menu-dock {
@@ -3957,7 +4096,8 @@ button {
 
   .auto-attack-key,
   .radial-key-hint,
-  .flask-key {
+  .flask-key,
+  .loot-pill-key {
     display: none;
   }
 
@@ -4038,9 +4178,13 @@ button {
     bottom: 166px;
   }
 
-  .loot-pill-btn {
-    right: 206px;
+  .context-pills-stack {
+    right: 204px;
     bottom: 82px;
+    gap: 5px;
+  }
+
+  .loot-pill-btn {
     height: 30px;
     padding: 0 9px;
     font-size: 0.66rem;
@@ -4630,28 +4774,12 @@ button {
 }
 
 .skill-pill-btn {
-  right: 246px;
-  bottom: 146px;
   border-color: #6fe6ff;
   background: linear-gradient(180deg, #1b4d66 0%, #0f2c3d 100%);
   color: #e6f9ff;
   box-shadow:
     0 5px 16px rgba(0, 0, 0, 0.58),
     0 0 12px rgba(111, 230, 255, 0.32);
-}
-
-@media (max-width: 767px) and (orientation: portrait) {
-  .skill-pill-btn {
-    right: 204px;
-    bottom: 118px;
-  }
-}
-
-@media (max-height: 500px) and (orientation: landscape) {
-  .skill-pill-btn {
-    right: 190px;
-    bottom: 120px;
-  }
 }
 
 /* Compact Icon-Only Status Tray (Buffs & Debuffs) + Tap-to-Inspect Popover */
@@ -6999,19 +7127,41 @@ button {
   color: #cbd5e1;
 }
 
-/* Party Sidebar Scaling XP Pill */
+/* Party Sidebar Translucent Collapsible Header Strip */
 .party-sidebar-bonus {
-  padding: 4px 8px;
-  border-radius: 7px;
-  background: rgba(18, 28, 22, 0.88);
-  border: 1px solid rgba(74, 222, 128, 0.45);
-  color: #d1fae5;
-  font-size: 0.68rem;
-  text-align: center;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 3px;
+  background: rgba(16, 28, 21, 0.62);
+  border: 1px solid rgba(74, 222, 128, 0.42);
+  color: rgba(214, 250, 232, 0.94);
+  font-size: 0.63rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
 }
 
 .party-sidebar-bonus strong {
   color: #4ade80;
+}
+
+.party-chevron {
+  font-size: 0.62rem;
+  color: rgba(214, 250, 232, 0.78);
+  margin-left: auto;
+}
+
+.is-phone-compact .party-sidebar-bonus {
+  padding: 2px 5px;
+  font-size: 0.56rem;
+  background: rgba(15, 26, 19, 0.52);
+  border-color: rgba(74, 222, 128, 0.34);
 }
 
 /* Party Scaling XP Table & Social Rows */
@@ -7448,6 +7598,513 @@ button {
   .party-xp-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* ============================================================================
+   iPhone Compact Icon-First Menus & Tap-to-Inspect Drawers (OSRS Pixel-Stone)
+   ============================================================================ */
+
+.paperdoll-layout-compact {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  gap: 6px;
+  align-items: center;
+}
+
+.paperdoll-col-compact {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.is-phone-compact .paperdoll-layout-compact .paperdoll-stage {
+  order: 0;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 8px;
+  gap: 6px;
+}
+
+.is-phone-compact .paperdoll-layout-compact .paperdoll-canvas {
+  width: 104px;
+  height: 104px;
+}
+
+.equip-icon-btn {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  padding: 4px;
+  border-radius: 2px;
+  border: 2px solid #5c5040;
+  background: linear-gradient(180deg, #3c342a 0%, #241e18 100%);
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    inset 1px 1px 0 rgba(255, 232, 184, 0.22),
+    inset -1px -1px 0 rgba(10, 8, 6, 0.78);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.equip-icon-btn img {
+  width: 30px;
+  height: 30px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.equip-icon-btn.is-empty {
+  border-style: dashed;
+  border-color: #4f4437;
+  background: #1c1712;
+  box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.72);
+}
+
+.equip-icon-btn .equip-icon-ghost {
+  width: 22px;
+  height: 22px;
+  opacity: 0.34;
+}
+
+.equip-icon-tag {
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  line-height: 1;
+  color: var(--ink-muted);
+  margin-top: 2px;
+  letter-spacing: 0.02em;
+}
+
+.compact-quick-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 2px;
+  border: 1px solid #524638;
+  background: #1d1813;
+  box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.6);
+}
+
+.compact-quick-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px 2px 3px;
+  border-radius: 2px;
+  border: 1px solid #4a3f33;
+  background: #2b241d;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--ink-ivory);
+}
+
+.compact-quick-pill .quick-slot-img {
+  width: 20px;
+  height: 20px;
+}
+
+.compact-inspector-hint {
+  padding: 5px 8px;
+  border-radius: 2px;
+  border: 1px dashed #4f4437;
+  background: #1b1611;
+  color: var(--ink-muted);
+  font-size: 0.68rem;
+  text-align: center;
+}
+
+.compact-inspector-card {
+  padding: 8px 9px;
+  border-radius: 3px;
+  border: 2px solid #d6a84c;
+  background: linear-gradient(180deg, #352d24 0%, #221c16 100%);
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    inset 1px 1px 0 rgba(255, 232, 180, 0.24),
+    inset -1px -1px 0 rgba(10, 8, 6, 0.78);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.compact-inspector-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.compact-inspector-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.compact-inspector-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.compact-inspector-head strong {
+  font-size: 0.78rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compact-inspector-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.compact-inspector-close {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 2px;
+  border: 1px solid #b84a42;
+  background: linear-gradient(180deg, #8b241d 0%, #5c1510 100%);
+  color: #fff2e8;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.compact-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .compact-icon-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.compact-icon-tile {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  min-height: 46px;
+  padding: 4px;
+  border-radius: 2px;
+  border: 2px solid #594d3e;
+  background: linear-gradient(180deg, #3c342a 0%, #241e18 100%);
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    inset 1px 1px 0 rgba(255, 232, 184, 0.2),
+    inset -1px -1px 0 rgba(10, 8, 6, 0.78);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.compact-icon-tile img {
+  width: 30px;
+  height: 30px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.compact-icon-tile-xs {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  aspect-ratio: auto;
+  padding: 3px;
+}
+
+.compact-icon-tile-xs img {
+  width: 24px;
+  height: 24px;
+}
+
+.compact-icon-tile.is-dimmed,
+.compact-shop-tile.is-dimmed,
+.compact-orb-tile.is-dimmed {
+  opacity: 0.45;
+}
+
+.equip-icon-btn.is-selected,
+.compact-icon-tile.is-selected,
+.compact-shop-tile.is-selected,
+.compact-skill-tile.is-selected,
+.compact-orb-tile.is-selected {
+  border-color: #ffe07d !important;
+  background: linear-gradient(180deg, #634620 0%, #3d2a12 100%);
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    inset 1px 1px 0 rgba(255, 240, 185, 0.42),
+    0 0 8px rgba(255, 224, 125, 0.32);
+}
+
+.compact-tile-key,
+.compact-tile-warn,
+.compact-tile-upg,
+.compact-tile-qty {
+  position: absolute;
+  padding: 1px 3px;
+  border-radius: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.5rem;
+  font-weight: 800;
+  line-height: 1.1;
+  pointer-events: none;
+  box-shadow: 1px 1px 0 var(--osrs-ink);
+}
+
+.compact-tile-key {
+  top: 2px;
+  left: 2px;
+  background: #6e4f16;
+  border: 1px solid #f6ce62;
+  color: #fff6cc;
+}
+
+.compact-tile-warn {
+  top: 2px;
+  left: 2px;
+  background: #7d1d17;
+  border: 1px solid #fca5a5;
+  color: #fff1f2;
+}
+
+.compact-tile-upg {
+  top: 2px;
+  right: 2px;
+  background: rgba(14, 11, 8, 0.92);
+  border: 1px solid #d6a84c;
+  color: #ffe07d;
+}
+
+.compact-tile-qty {
+  bottom: 2px;
+  right: 2px;
+  background: rgba(12, 9, 7, 0.9);
+  border: 1px solid #6b5e4d;
+  color: #f4ebd8;
+}
+
+.compact-pouch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 7px;
+  border-radius: 2px;
+  border: 1px solid #4d4235;
+  background: #1d1813;
+}
+
+.compact-pouch-icons {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+/* Compact 4-Column Shop Icon Grid */
+.compact-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.compact-shop-tile {
+  position: relative;
+  padding: 7px 4px 4px;
+  border-radius: 2px;
+  border: 2px solid #594d3e;
+  background: linear-gradient(180deg, #3c342a 0%, #241e18 100%);
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    inset 1px 1px 0 rgba(255, 232, 184, 0.2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.compact-shop-tile img {
+  width: 30px;
+  height: 30px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.compact-shop-price {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 800;
+  color: var(--gold-bright);
+  text-shadow: 1px 1px 0 var(--osrs-ink);
+}
+
+/* Classic OSRS 3x3 Compact Skill Grid */
+.compact-skill-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.compact-skill-tile {
+  padding: 6px 6px 5px;
+  border-radius: 2px;
+  border: 2px solid #594d3e;
+  background: linear-gradient(180deg, #3a3228 0%, #231d17 100%);
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    inset 1px 1px 0 rgba(255, 232, 184, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.compact-skill-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.compact-skill-img {
+  width: 22px;
+  height: 22px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.compact-skill-lvl {
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  line-height: 1;
+  text-shadow: 1px 1px 0 var(--osrs-ink);
+}
+
+.compact-skill-name {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  color: #e8dfd0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compact-skill-bar {
+  height: 4px;
+  width: 100%;
+  background: #14100d;
+  border: 1px solid #3c3227;
+  overflow: hidden;
+}
+
+.compact-skill-bar-fill {
+  height: 100%;
+}
+
+/* Compact 4-Column Ability / Consumable Orb Grid */
+.compact-orb-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.compact-orb-tile {
+  padding: 6px 3px 4px;
+  border-radius: 2px;
+  border: 2px solid #594d3e;
+  background: linear-gradient(180deg, #3a3228 0%, #231d17 100%);
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    inset 1px 1px 0 rgba(255, 232, 184, 0.16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+}
+
+.compact-orb-tile.is-bound {
+  border-color: #7ee787;
+}
+
+.compact-orb-sm {
+  width: 32px;
+  height: 32px;
+}
+
+.compact-orb-sm svg {
+  width: 16px;
+  height: 16px;
+}
+
+.compact-orb-label {
+  font-family: var(--font-pixel);
+  font-size: 7.5px;
+  color: #efe4ce;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compact-orb-sub {
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  color: var(--ink-muted);
+}
+
+/* Unclutter Quest & Talent List Rows on Compact Phones */
+.is-phone-compact .rpg-window-body {
+  padding: 8px 9px 11px;
+  gap: 8px;
+}
+
+.is-phone-compact .quest-row {
+  padding: 7px 9px;
+}
+
+.is-phone-compact .quest-row-sub {
+  display: none;
+}
+
+.is-phone-compact .ap-stat-info span {
+  display: none;
+}
+
+.is-phone-compact .ap-stat-row {
+  padding: 6px 8px;
+}
+
+.is-phone-compact .talents-banner-sub {
+  display: none;
+}
+
+.is-phone-compact .talents-tab-btn {
+  padding: 6px 7px;
+  font-size: 0.68rem;
 }
 
 [hidden] {

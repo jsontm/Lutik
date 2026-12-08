@@ -445,17 +445,27 @@
         <!-- Bottom-Right Brawl Stars Radial Combat Cluster + Separate Side Consumable Slots -->
         <footer id="hud-bottom" class="hud-bottom">
           <div id="combat-cluster" class="combat-cluster">
-            <!-- Contextual Gather / Cook Pill (pops when standing near a Fishing Spot, Tree, or Campfire) -->
-            <button id="btn-skill-nearby" class="loot-pill-btn skill-pill-btn" type="button" hidden>
-              <span class="loot-pill-key">G</span>
-              <span id="skill-nearby-label">Fish</span>
-            </button>
+            <!-- Contextual Action Pills Stack (NPC Interact, Gathering/Crafting, Loot Grab) -->
+            <div class="context-pills-stack" aria-label="Nearby Interactions">
+              <!-- Quick Loot Pill (pops when loot is nearby) -->
+              <button id="btn-loot-nearby" class="loot-pill-btn" type="button" hidden>
+                <span class="loot-pill-key">F</span>
+                <span>Grab Loot</span>
+              </button>
 
-            <!-- Quick Loot Pill (pops above Bar Swap when loot is nearby) -->
-            <button id="btn-loot-nearby" class="loot-pill-btn" type="button" hidden>
-              <span class="loot-pill-key">F</span>
-              <span>Grab Loot</span>
-            </button>
+              <!-- Contextual Gather / Cook / Smith Pill (pops near Fishing Spot, Tree, Ore, Campfire, Anvil) -->
+              <button id="btn-skill-nearby" class="loot-pill-btn skill-pill-btn" type="button" hidden>
+                <span class="loot-pill-key">G</span>
+                <span id="skill-nearby-label">Fish</span>
+              </button>
+
+              <!-- Contextual NPC Interact Pill (pops when standing near any NPC as a touch/key alternative) -->
+              <button id="btn-npc-nearby" class="loot-pill-btn npc-pill-btn" type="button" hidden>
+                <span class="loot-pill-key">T</span>
+                <span id="npc-nearby-badge" class="npc-pill-badge" aria-hidden="true">💬</span>
+                <span id="npc-nearby-label">Talk</span>
+              </button>
+            </div>
 
             <!-- Flexible Side Quick Consumable Slots (bind any Potion or Cooked Food in Bag!) -->
             <button id="btn-mp-pot" class="side-flask-btn flask-mp" type="button" title="Quick Slot E">

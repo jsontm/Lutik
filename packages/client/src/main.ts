@@ -5,6 +5,7 @@ import {
   CLASS_DEFS,
   CLASS_LIST,
   getConsumableQuantity,
+  getNpcQuestMarker,
   getPartyXpBonusPct,
   getQuickConsumableSlots,
   isAimableMovementSpell,
@@ -22,6 +23,7 @@ import {
   type GuildState,
   type GuildSummary,
   type NpcDialoguePayload,
+  type NpcState,
   type PartyState,
   type PendingGuildInvite,
   type PendingPartyInvite,
@@ -302,6 +304,9 @@ const hpPotIcon = document.getElementById('hp-pot-icon')!;
 const mpPotIcon = document.getElementById('mp-pot-icon')!;
 const btnSkillNearby = document.getElementById('btn-skill-nearby') as HTMLButtonElement;
 const skillNearbyLabel = document.getElementById('skill-nearby-label')!;
+const btnNpcNearby = document.getElementById('btn-npc-nearby') as HTMLButtonElement;
+const npcNearbyBadge = document.getElementById('npc-nearby-badge')!;
+const npcNearbyLabel = document.getElementById('npc-nearby-label')!;
 const btnLootNearby = document.getElementById('btn-loot-nearby') as HTMLButtonElement;
 const btnBarSwap = document.getElementById('btn-bar-swap') as HTMLButtonElement;
 const barSwapCount = document.getElementById('bar-swap-count')!;
@@ -312,6 +317,10 @@ const hpPotCount = document.getElementById('hp-pot-count')!;
 const mpPotCount = document.getElementById('mp-pot-count')!;
 
 const windowLayer = document.getElementById('window-layer')!;
+
+function isCompactPhoneLayout(): boolean {
+  return window.innerWidth <= 680 || window.innerHeight <= 460;
+}
 
 // Hydrate crisp 16×16 pixel-art icons inside the OSRS-inspired game menu grid
 document.querySelectorAll<HTMLImageElement>('[data-menu-icon]').forEach((img) => {
@@ -385,6 +394,11 @@ let lastScrollResult: ScrollResult | null = null;
 let cookingCampfireName = 'Campfire Hearth';
 let smithingAnvilName = 'Ironpeak Furnace & Anvil';
 let nearestSkillNode: ResourceNodeState | null = null;
+let nearestNpc: NpcState | null = null;
+let partySidebarCollapsed = false;
+let lastPartySidebarSig = '';
+let lastCompactPhoneMode = isCompactPhoneLayout();
+gameScreen.classList.toggle('is-phone-compact', lastCompactPhoneMode);
 let lastQuickSlotSig = '';
 let lastBuffSig = '';
 let lastInviteBannerSig = '';
@@ -1435,6 +1449,13 @@ window.addEventListener('keydown', (ev) => {
     }
     return;
   }
+  if (key === 't') {
+    if (!hasBlockingModal() && nearestNpc) {
+      flashButtonUse(btnNpcNearby);
+      network.send({ type: 'interact_npc', npcId: nearestNpc.id });
+    }
+    return;
+  }
   if (key === 'f') {
     flashButtonUse(btnLootNearby);
     network.send({ type: 'pickup_loot' });
@@ -1517,16 +1538,33 @@ window.addEventListener('pageshow', () => {
   renderer.resize(true);
 });
 
+function syncCompactPhoneMode(): void {
+  const next = isCompactPhoneLayout();
+  if (next !== lastCompactPhoneMode) {
+    lastCompactPhoneMode = next;
+    gameScreen.classList.toggle('is-phone-compact', next);
+    lastPartySidebarSig = '';
+    if (openWindows.size > 0 && selfPlayer) {
+      renderOpenModal(true);
+    }
+    if (selfPlayer) {
+      updateHud();
+    }
+  }
+}
+
 const handleOrientationChange = () => {
   joystick.releaseStick();
   releaseAllAttackInputs(true);
   cancelActiveAbilityAim();
   renderer.resize(true);
+  syncCompactPhoneMode();
   clampAllFloatingSurfacesToViewport();
 };
 
 window.addEventListener('orientationchange', handleOrientationChange);
 window.addEventListener('resize', () => {
+  syncCompactPhoneMode();
   clampAllFloatingSurfacesToViewport();
 });
 window.screen?.orientation?.addEventListener?.('change', handleOrientationChange);
@@ -1771,6 +1809,23 @@ onInstantTap(btnSkillNearby, () => {
   hapticTap(false);
   flashButtonUse(btnSkillNearby);
   network.send({ type: 'interact_node', nodeId: nearestSkillNode.id });
+});
+
+onInstantTap(btnNpcNearby, () => {
+  if (!nearestNpc || hasBlockingModal()) return;
+  hapticTap(false);
+  flashButtonUse(btnNpcNearby);
+  network.send({ type: 'interact_npc', npcId: nearestNpc.id });
+});
+
+partySidebar.addEventListener('click', (ev) => {
+  const toggleBtn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-toggle-party-sidebar]');
+  if (!toggleBtn) return;
+  ev.stopPropagation();
+  partySidebarCollapsed = !partySidebarCollapsed;
+  lastPartySidebarSig = '';
+  hapticTap(false);
+  if (selfPlayer) updateHud();
 });
 
 onInstantTap(btnLootNearby, () => {
@@ -2197,8 +2252,18 @@ function syncDockActiveStates(): void {
 }
 
 function getPreferredWindowWidth(id: ModalId, vw: number): number {
-  if (vw < 640) {
-    return Math.min(vw - 14, 460);
+  if (vw <= 680) {
+    return Math.min(vw - 12, 460);
+  }
+  if (window.innerHeight <= 460) {
+    switch (id) {
+      case 'character':
+        return Math.min(350, Math.floor(vw * 0.44));
+      case 'inventory':
+        return Math.min(360, Math.floor(vw * 0.46));
+      default:
+        return Math.min(440, vw - 28);
+    }
   }
   switch (id) {
     case 'character':
@@ -2220,10 +2285,10 @@ function applyClampedWindowPos(win: FloatingWindowEntry, x: number, y: number, m
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const maxX = markMoved
-    ? Math.max(8, vw - Math.min(win.width, 130))
-    : Math.max(8, vw - win.width - 10);
-  const clampedX = Math.max(8, Math.min(maxX, Math.round(x)));
-  const clampedY = Math.max(48, Math.min(Math.max(48, vh - 84), Math.round(y)));
+    ? Math.max(6, vw - Math.min(win.width, 130))
+    : Math.max(6, vw - win.width - 6);
+  const clampedX = Math.max(6, Math.min(maxX, Math.round(x)));
+  const clampedY = Math.max(46, Math.min(Math.max(46, vh - 84), Math.round(y)));
   win.x = clampedX;
   win.y = clampedY;
   win.el.style.left = `${clampedX}px`;
@@ -2239,7 +2304,7 @@ function clampAllFloatingSurfacesToViewport(): void {
   }
   const vw = window.innerWidth;
   for (const win of openWindows.values()) {
-    const fittedW = Math.min(win.width, Math.max(260, vw - 16));
+    const fittedW = Math.min(win.width, Math.max(260, vw - 12));
     if (fittedW !== win.width) {
       win.width = fittedW;
       win.el.style.width = `${fittedW}px`;
@@ -2256,17 +2321,17 @@ function computeInitialWindowRect(id: ModalId): { x: number; y: number; width: n
   if (id === 'dialogue' || id === 'quest_complete') {
     return {
       width,
-      x: Math.max(8, Math.round((vw - width) / 2)),
-      y: Math.max(56, Math.round(vh * 0.14))
+      x: Math.max(6, Math.round((vw - width) / 2)),
+      y: Math.max(52, Math.round(vh * 0.12))
     };
   }
 
-  if (vw < 640) {
+  if (vw <= 680) {
     const idx = openWindows.size % 4;
     return {
       width,
-      x: Math.max(7, Math.round((vw - width) / 2)),
-      y: 52 + idx * 14
+      x: Math.max(6, Math.round((vw - width) / 2)),
+      y: 50 + idx * 12
     };
   }
 
@@ -2581,6 +2646,7 @@ function buildModalContext(winId: ModalId): ModalContext {
   const track = music.getCurrentTrack();
   return {
     player: selfPlayer!,
+    compactPhone: isCompactPhoneLayout(),
     parties: currentParties,
     guild: currentGuild,
     guildDirectory: currentGuildDirectory,
@@ -3167,6 +3233,50 @@ function updateHud(): void {
               : `Chop ${bestNode.name.split(' (')[0]}`;
   }
 
+  // Contextual Nearby NPC Interact Pill ([T] Talk / Forge / Bank / Shop / Heal)
+  let bestNpc: NpcState | null = null;
+  let bestNpcDist = Infinity;
+  for (const npc of currentMap?.npcs ?? []) {
+    const d = Math.hypot(selfPlayer.x - npc.x, selfPlayer.y - npc.y);
+    if (d <= 2.95 && d < bestNpcDist) {
+      bestNpc = npc;
+      bestNpcDist = d;
+    }
+  }
+  nearestNpc = bestNpc;
+  const hideNpcPill =
+    !bestNpc ||
+    skillingUi.isFishingActive() ||
+    skillingUi.isWoodcuttingActive() ||
+    openWindows.has('dialogue');
+  btnNpcNearby.hidden = hideNpcPill;
+  if (bestNpc && !hideNpcPill) {
+    const questMarker = getNpcQuestMarker(selfPlayer, bestNpc.id);
+    const shortName = bestNpc.name
+      .replace(/^(Old |Master Miner |Master |Vaultkeeper |Forester |Sister |Elder |Captain )/i, '')
+      .split(/\s+the\s+|\s+/i)[0];
+    const roleVerb =
+      questMarker === 'turnin'
+        ? 'Turn In'
+        : questMarker === 'available'
+          ? 'Quest'
+          : bestNpc.role === 'healer'
+            ? 'Heal'
+            : bestNpc.role === 'blacksmith'
+              ? 'Forge'
+              : bestNpc.role === 'banker'
+                ? 'Bank'
+                : bestNpc.role === 'merchant' || bestNpc.role === 'skilling_vendor' || bestNpc.role === 'miner'
+                  ? 'Shop'
+                  : bestNpc.role === 'pq_guide'
+                    ? 'PQ'
+                    : 'Talk';
+    npcNearbyBadge.textContent = questMarker === 'turnin' ? '?' : questMarker === 'available' ? '!' : '💬';
+    npcNearbyLabel.textContent = `${roleVerb}: ${shortName}`;
+    btnNpcNearby.classList.toggle('npc-pill-quest', questMarker === 'turnin' || questMarker === 'available');
+    btnNpcNearby.title = `Interact with ${bestNpc.name} (T)`;
+  }
+
   const nearbyLoot =
     currentSnapshot?.loot.filter((l) => chebyshevDistance(selfPlayer!.x, selfPlayer!.y, l.x, l.y) <= 2) ?? [];
   const hasNearbyLoot = nearbyLoot.length > 0;
@@ -3261,29 +3371,51 @@ function updateHud(): void {
     partySidebar.hidden = false;
     const inZoneCount = myParty.members.filter((m) => m.zoneId === selfPlayer!.zoneId).length;
     const bonusPct = getPartyXpBonusPct(inZoneCount);
-    const bonusBadge =
-      bonusPct > 0
-        ? `<div class="party-sidebar-bonus">Party (${myParty.members.length}/4) • <strong>+${bonusPct}% XP</strong></div>`
-        : `<div class="party-sidebar-bonus">Party (${myParty.members.length}/4)</div>`;
-    partySidebar.innerHTML =
-      bonusBadge +
-      myParty.members
-        .map((m) => {
-          const pct = Math.max(0, Math.min(100, (m.hp / Math.max(1, m.maxHp)) * 100));
-          return `
-            <div class="party-member-card">
-              <div class="party-member-head">
-                <span>${escapeHudHtml(m.name)}${m.id === myParty.leaderId ? ' ★' : ''}</span>
-                <span>Lv.${m.level}</span>
-              </div>
-              <div class="bar-wrap bar-hp" style="height:8px;">
-                <div class="bar-fill" style="width:${pct}%"></div>
-              </div>
-            </div>`;
-        })
-        .join('');
+    const compact = isCompactPhoneLayout();
+    const partySig = `${partySidebarCollapsed ? '1' : '0'}|${compact ? 'p' : 'd'}|${bonusPct}|${myParty.leaderId}|${myParty.members
+      .map((m) => `${m.id}:${m.name}:${m.classId}:${m.level}:${m.hp}/${m.maxHp}:${m.zoneId === selfPlayer!.zoneId ? 1 : 0}`)
+      .join(',')}`;
+    if (partySig !== lastPartySidebarSig) {
+      lastPartySidebarSig = partySig;
+      partySidebar.classList.toggle('is-collapsed', partySidebarCollapsed);
+      const chevron = partySidebarCollapsed ? '▸' : '▾';
+      const bonusHtml =
+        bonusPct > 0
+          ? compact
+            ? `<span>Party ${myParty.members.length}/4</span><strong>+${bonusPct}%</strong><span class="party-chevron">${chevron}</span>`
+            : `<span>Party (${myParty.members.length}/4)</span><strong>+${bonusPct}% XP</strong><span class="party-chevron">${chevron}</span>`
+          : `<span>Party ${myParty.members.length}/4</span><span class="party-chevron">${chevron}</span>`;
+      const headerBtn = `<button type="button" class="party-sidebar-bonus party-sidebar-toggle" data-toggle-party-sidebar="1" title="${partySidebarCollapsed ? 'Expand party list' : 'Collapse party list'}">${bonusHtml}</button>`;
+      const membersHtml = partySidebarCollapsed
+        ? ''
+        : myParty.members
+            .map((m) => {
+              const pct = Math.max(0, Math.min(100, (m.hp / Math.max(1, m.maxHp)) * 100));
+              const clsDef = CLASS_DEFS[m.classId];
+              const clsLetter = clsDef ? clsDef.name[0] : '?';
+              const clsColor =
+                m.classId === 'knight' ? '#f5b041' : m.classId === 'wizard' ? '#63b3ed' : '#6ee787';
+              const offZone = m.zoneId !== selfPlayer!.zoneId;
+              return `
+                <div class="party-member-card${offZone ? ' is-off-zone' : ''}">
+                  <div class="party-member-head">
+                    <span class="party-member-name-wrap">
+                      <span class="party-cls-dot" style="color:${clsColor}; border-color:${clsColor}66;">${clsLetter}</span>
+                      <span class="party-member-name">${escapeHudHtml(m.name)}${m.id === myParty.leaderId ? '★' : ''}</span>
+                    </span>
+                    <span class="party-member-lvl">${compact ? m.level : `Lv.${m.level}`}</span>
+                  </div>
+                  <div class="bar-wrap bar-hp party-member-bar">
+                    <div class="bar-fill" style="width:${pct}%"></div>
+                  </div>
+                </div>`;
+            })
+            .join('');
+      partySidebar.innerHTML = headerBtn + membersHtml;
+    }
   } else {
     partySidebar.hidden = true;
+    lastPartySidebarSig = '';
   }
 
   const bars = getPlayerActionBars(selfPlayer);
