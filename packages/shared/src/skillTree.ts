@@ -110,7 +110,7 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     perks: [
       '+25% Shield & +20% Heal Power',
       '+12 DEF, +65 Max HP & Holy Aura (+6 HP/2s)',
-      'Exclusive Spells: Holy Smite & Divine Sanctuary Circle'
+      'Exclusive Abilities: Holy Smite & Divine Sanctuary Circle'
     ],
     bonuses: {
       shieldPowerPct: 0.25,
@@ -131,7 +131,7 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     perks: [
       '+22% Attack Power & +12% Crit (+25% Crit Dmg)',
       '+10% Attack Speed & +8% Move Speed',
-      'Exclusive Spells: Bloodlust Frenzy & Crimson Whirlwind'
+      'Exclusive Abilities: Bloodlust Frenzy & Crimson Whirlwind'
     ],
     bonuses: {
       attackPct: 0.22,
@@ -148,11 +148,11 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     title: 'Cinder Archmage',
     color: '#ff8a3d',
     badge: 'FIRE',
-    description: 'MapleStory-inspired Fire Archmage who superheats spells into scorching Inferno Meteors and solar auras.',
+    description: 'MapleStory-inspired Fire Archmage who superheats abilities into scorching Inferno Meteors and solar auras.',
     perks: [
       '+22% Magic Power & +12% Crit (+25% Crit Dmg)',
-      '-10% All Spell Cooldowns',
-      'Exclusive Spells: Inferno Meteor & Blazing Mantle'
+      '-10% All Ability Cooldowns',
+      'Exclusive Abilities: Inferno Meteor & Blazing Mantle'
     ],
     bonuses: {
       magicPct: 0.22,
@@ -172,7 +172,7 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     perks: [
       '+16% Magic Power, +100 Max MP & +25% Shield Power',
       '+12 DEF, -15% Cooldowns & +0.4 AoE Radius',
-      'Exclusive Spells: Glacial Blizzard & Permafrost Armor'
+      'Exclusive Abilities: Glacial Blizzard & Permafrost Armor'
     ],
     bonuses: {
       magicPct: 0.16,
@@ -194,7 +194,7 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     perks: [
       '+1.6 Tile Attack Range & +18% Attack Power',
       '+14% Crit Chance & +30% Crit Dmg',
-      'Exclusive Spells: Deadeye Snipe & Sharp Eyes (Party)'
+      'Exclusive Abilities: Deadeye Snipe & Sharp Eyes (Party)'
     ],
     bonuses: {
       attackRangeBonus: 1.6,
@@ -214,7 +214,7 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     perks: [
       '+12% Move Speed, +14% Atk Speed & -14% Cooldowns',
       '+80 Max HP & 10% Life Leech on Crits',
-      'Exclusive Spells: Venom Barrage & Shadow Veil'
+      'Exclusive Abilities: Venom Barrage & Shadow Veil'
     ],
     bonuses: {
       moveSpeedBonus: 0.12,
@@ -844,16 +844,19 @@ export function canAllocateSkillNode(
   nodeId: string
 ): { ok: boolean; reason?: string } {
   const node = SKILL_NODE_MAP[nodeId];
-  if (!node) return { ok: false, reason: 'Unknown skill node.' };
-  if (node.classId !== player.classId) return { ok: false, reason: 'This talent belongs to another class.' };
-  if ((player.unspentSp ?? 0) <= 0) return { ok: false, reason: 'No Skill Points (SP) available.' };
+  if (!node) return { ok: false, reason: 'Unknown ability node.' };
+  if (node.classId !== player.classId) return { ok: false, reason: 'This upgrade belongs to another class.' };
+  if ((player.unspentSp ?? 0) <= 0) return { ok: false, reason: 'No Ability Points available.' };
 
   const currentRank = getSkillRank(player, nodeId);
   if (currentRank >= node.maxRank) return { ok: false, reason: 'Already at max rank.' };
 
   const branchSpent = getBranchPointsSpent(player, node.branchId);
   if (branchSpent < node.reqBranchPoints) {
-    return { ok: false, reason: `Requires ${node.reqBranchPoints} SP invested in this branch.` };
+    return {
+      ok: false,
+      reason: `Requires ${node.reqBranchPoints} Ability Point${node.reqBranchPoints === 1 ? '' : 's'} invested in this branch.`
+    };
   }
 
   if (node.exclusiveGroup) {
@@ -861,7 +864,7 @@ export function canAllocateSkillNode(
       (other) => other.id !== node.id && other.exclusiveGroup === node.exclusiveGroup && getSkillRank(player, other.id) > 0
     );
     if (rival) {
-      return { ok: false, reason: `Exclusive with ${rival.name} (use SP Reset Scroll to swap).` };
+      return { ok: false, reason: `Exclusive with ${rival.name} (use Ability Reset Scroll to swap).` };
     }
   }
 

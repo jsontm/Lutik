@@ -2143,7 +2143,7 @@ button {
 
 .menu-dock-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 5px;
   width: 100%;
   padding: 7px 8px 8px;
@@ -2973,8 +2973,10 @@ button {
 }
 
 .btn-xs {
-  padding: 3px 7px !important;
+  height: auto !important;
+  padding: 4px 8px !important;
   font-size: 0.66rem !important;
+  line-height: 1.25;
   min-height: 24px !important;
 }
 
@@ -3586,12 +3588,12 @@ button {
   }
 
   .menu-dock {
-    width: min(492px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+    width: min(456px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
     padding: 0;
   }
 
   .menu-dock-grid {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 5px;
   }
 
@@ -4041,12 +4043,12 @@ button {
   }
 
   .menu-dock {
-    width: min(444px, calc(100vw - 20px - var(--safe-left) - var(--safe-right)));
+    width: min(392px, calc(100vw - 20px - var(--safe-left) - var(--safe-right)));
     padding: 0;
   }
 
   .menu-dock-grid {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 4px;
     padding: 5px 6px 6px;
   }
@@ -6491,6 +6493,8 @@ button {
   color: #e9d5ff;
   background: rgba(168, 85, 247, 0.2);
   border: 1px solid rgba(168, 85, 247, 0.45);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .mutator-pair-label {
@@ -6570,6 +6574,11 @@ button {
   margin-top: 3px;
 }
 
+.skill-node-footer button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .rank-pips {
   display: flex;
   gap: 3px;
@@ -6595,6 +6604,8 @@ button {
   padding: 2px 6px;
   border-radius: 5px;
   letter-spacing: 0.04em;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .skill-node-state.state-active {
@@ -7801,12 +7812,6 @@ button {
   gap: 5px;
 }
 
-@media (max-height: 460px) and (orientation: landscape) {
-  .compact-icon-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
-
 .compact-icon-tile {
   position: relative;
   aspect-ratio: 1 / 1;
@@ -8084,10 +8089,47 @@ button {
   color: var(--ink-muted);
 }
 
-/* Unclutter Quest & Talent List Rows on Compact Phones */
+/* Unclutter & Match Vertical iPhone Proportions on Compact Phones (Portrait + Landscape) */
 .is-phone-compact .rpg-window-body {
   padding: 8px 9px 11px;
   gap: 8px;
+}
+
+/* Portrait-baseline column proportions across all floating windows on compact phones */
+.is-phone-compact .ap-stats-grid,
+.is-phone-compact .skill-tree-grid,
+.is-phone-compact .subclass-grid,
+.is-phone-compact .quick-slots-grid,
+.is-phone-compact .skills-grid-2,
+.is-phone-compact .shop-grid,
+.is-phone-compact .bank-grid,
+.is-phone-compact .quest-pouch-grid,
+.is-phone-compact .ab-palette-grid,
+.is-phone-compact .inspect-gear-grid,
+.is-phone-compact .paperdoll-layout {
+  grid-template-columns: 1fr;
+}
+
+.is-phone-compact .paperdoll-layout .paperdoll-stage {
+  order: -1;
+}
+
+.is-phone-compact .derived-stats-grid,
+.is-phone-compact .party-xp-grid,
+.is-phone-compact .inspect-stats-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.is-phone-compact .ab-editor-slot {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  padding: 7px 4px;
+}
+
+.is-phone-compact .ab-editor-slot-meta {
+  align-items: center;
 }
 
 .is-phone-compact .quest-row {
@@ -8133,10 +8175,13 @@ button {
   padding: 3px 6px;
 }
 
-@media (max-width: 620px) and (max-height: 460px) {
-  .ap-stats-grid {
-    grid-template-columns: 1fr;
-  }
+.is-phone-compact .talents-banner {
+  padding: 7px 9px;
+  gap: 6px;
+}
+
+.is-phone-compact .talents-banner-title {
+  font-size: 0.78rem;
 }
 
 .is-phone-compact .talents-banner-sub {
@@ -8146,6 +8191,15 @@ button {
 .is-phone-compact .talents-tab-btn {
   padding: 6px 7px;
   font-size: 0.68rem;
+}
+
+.is-phone-compact .skill-branch-col {
+  padding: 8px;
+  gap: 6px;
+}
+
+.is-phone-compact .skill-node-card {
+  padding: 7px 8px;
 }
 
 /* ── QoL Polish Wave (Pinned Quest Pill, Gear Compare, Item Locking, Sell Junk, Damage Skins) ── */

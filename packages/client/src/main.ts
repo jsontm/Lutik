@@ -2424,17 +2424,20 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
     return Math.min(vw - 12, 460);
   }
   if (window.innerHeight <= 460) {
+    // Anchor horizontal phone window widths to the phone's true portrait pixel width
+    // (e.g. 390px on iPhone 14/15/16) so every menu keeps the same spacious proportions
+    // as vertical iPhone instead of cramming desktop multi-column grids into a narrow pane.
+    const portraitBase = Math.min(vw, window.innerHeight);
     switch (id) {
       case 'character':
-        return Math.min(350, Math.floor(vw * 0.44));
+        return Math.max(320, Math.min(Math.round(portraitBase * 0.94), Math.floor(vw * 0.48)));
       case 'inventory':
-        return Math.min(360, Math.floor(vw * 0.46));
-      case 'talents':
+        return Math.max(330, Math.min(Math.round(portraitBase * 0.96), Math.floor(vw * 0.49)));
       case 'trade':
       case 'world_map':
-        return Math.min(540, vw - 24);
+        return Math.min(Math.round(portraitBase * 1.24), vw - 24);
       default:
-        return Math.min(460, vw - 28);
+        return Math.min(Math.round(portraitBase * 1.1), vw - 24);
     }
   }
   switch (id) {
