@@ -163,6 +163,7 @@ import type {
   Direction,
   EliteAffixId,
   EquipSlot,
+  FriendStatusEntry,
   GroundAuraState,
   GroundLoot,
   GuildEmblem,
@@ -175,7 +176,9 @@ import type {
   PartyState,
   PendingGuildInvite,
   PendingPartyInvite,
+  PendingTradeInvite,
   PetId,
+  PlayerInspectSnapshot,
   PlayerState,
   PqBonusChestState,
   PqInstanceInfo,
@@ -191,6 +194,8 @@ import type {
   SpellBuffSpec,
   StatBlock,
   SubClassId,
+  TradeSessionState,
+  TradeSideState,
   UpgradeResult,
   ZoneMapData,
   ZoneSnapshot
@@ -356,6 +361,48 @@ export function canFitItemInInventory(player: Pick<PlayerState, 'inventory'>, it
   return player.inventory.length < MAX_INVENTORY_SIZE;
 }
 
+const MAX_FRIENDS_LIST = 40;
+const MAX_TRADE_ITEMS = 8;
+const TRADE_INVITE_TTL_MS = 45_000;
+const TRADE_MAX_DISTANCE = 10;
+
+interface ServerTradeSide {
+  playerId: string;
+  gold: number;
+  itemIds: string[];
+  locked: boolean;
+  confirmed: boolean;
+}
+
+interface ServerTradeSession {
+  id: string;
+  zoneId: string;
+  revision: number;
+  sideA: ServerTradeSide;
+  sideB: ServerTradeSide;
+  createdAt: number;
+}
+
+const TRADE_LOCKED_ACTIONS = new Set<ClientMessage['type']>([
+  'use_item',
+  'equip_item',
+  'unequip_slot',
+  'sell_item',
+  'sell_all_junk',
+  'buy_item',
+  'upgrade_item',
+  'apply_scroll',
+  'bank_deposit',
+  'bank_withdraw',
+  'bank_deposit_resources',
+  'toggle_lock_item',
+  'pq_buy_reward',
+  'slayer_buy_reward',
+  'cook_recipe',
+  'smith_recipe',
+  'pet_adopt'
+]);
+
 export class GameWorld {
   private readonly zones = new Map<string, ZoneRuntime>();
   private readonly players = new Map<string, ServerPlayer>();
@@ -364,6 +411,8 @@ export class GameWorld {
   private guildsDirty = false;
   private readonly pendingPartyInvites = new Map<string, PendingPartyInvite[]>();
   private readonly pendingGuildInvites = new Map<string, PendingGuildInvite[]>();
+  private readonly pendingTradeInvites = new Map<string, PendingTradeInvite[]>();
+  private readonly activeTradesByPlayer = new Map<string, ServerTradeSession>();
   private readonly pendingZoneEffects = new Map<string, CombatEffectEvent[]>();
   private tickHandle: ReturnType<typeof setInterval> | null = null;
   private saveHandle: ReturnType<typeof setInterval> | null = null;
@@ -668,7 +717,10 @@ export class GameWorld {
       guild: this.getPlayerGuildSnapshot(state),
       guildDirectory: this.listGuildDirectory(),
       pendingPartyInvites: this.getPendingPartyInvites(state.id, nowMs),
-      pendingGuildInvites: this.getPendingGuildInvites(state.id, nowMs)
+      pendingGuildInvites: this.getPendingGuildInvites(state.id, nowMs),
+      friends: this.buildFriendsList(sp),
+      pendingTradeInvites: this.getPendingTradeInvites(state.id, nowMs),
+      activeTrade: this.buildTradeSessionViewForPlayer(state.id)
     });
 
     this.broadcastChat({
@@ -709,9 +761,18 @@ export class GameWorld {
       return;
     }
     this.cancelActiveSkilling(sp, false);
+    this.cancelTradeForPlayer(playerId, `${sp.state.name} disconnected.`, Date.now());
     this.leavePartyInternal(sp);
     this.pendingPartyInvites.delete(playerId);
     this.pendingGuildInvites.delete(playerId);
+    this.pendingTradeInvites.delete(playerId);
+    for (const [targetId, invites] of this.pendingTradeInvites.entries()) {
+      const next = invites.filter((inv) => inv.fromPlayerId !== playerId);
+      if (next.length !== invites.length) {
+        if (next.length > 0) this.pendingTradeInvites.set(targetId, next);
+        else this.pendingTradeInvites.delete(targetId);
+      }
+    }
     this.syncPlayerGuildInfo(sp.state, false);
     if (!options?.skipSave) {
       await this.store.save(sp.state);
@@ -733,6 +794,15 @@ export class GameWorld {
   handleMessage(playerId: string, msg: ClientMessage, nowMs = Date.now()): void {
     const sp = this.players.get(playerId);
     if (!sp) return;
+
+    if (TRADE_LOCKED_ACTIONS.has(msg.type) && this.activeTradesByPlayer.has(sp.state.id)) {
+      sp.send({
+        type: 'toast',
+        text: 'Finish or cancel your active Trade before modifying your Bag or Gold.',
+        tone: 'warning'
+      });
+      return;
+    }
 
     switch (msg.type) {
       case 'ping':
@@ -966,6 +1036,39 @@ export class GameWorld {
         return;
       case 'rift_leave':
         this.handleRiftLeave(sp);
+        return;
+      case 'friend_add':
+        this.handleFriendAdd(sp, msg.targetName, nowMs);
+        return;
+      case 'friend_remove':
+        this.handleFriendRemove(sp, msg.targetName, nowMs);
+        return;
+      case 'whisper':
+        this.handleWhisper(sp, msg.targetName, msg.text, nowMs);
+        return;
+      case 'inspect_player':
+        this.handleInspectPlayer(sp, msg.targetId, msg.targetName, nowMs);
+        return;
+      case 'trade_request':
+        this.handleTradeRequest(sp, msg.targetPlayerId, msg.targetName, nowMs);
+        return;
+      case 'trade_respond':
+        this.handleTradeRespond(sp, msg.fromPlayerId, Boolean(msg.accept), nowMs);
+        return;
+      case 'trade_set_gold':
+        this.handleTradeSetGold(sp, msg.gold, nowMs);
+        return;
+      case 'trade_toggle_item':
+        this.handleTradeToggleItem(sp, msg.itemId, nowMs);
+        return;
+      case 'trade_lock':
+        this.handleTradeLock(sp, nowMs);
+        return;
+      case 'trade_confirm':
+        this.handleTradeConfirm(sp, nowMs);
+        return;
+      case 'trade_cancel':
+        this.cancelTradeForPlayer(sp.state.id, `${sp.state.name} canceled the trade.`, nowMs);
         return;
       case 'chat':
         this.handleChat(sp, msg.channel, msg.text, nowMs);
@@ -3812,7 +3915,7 @@ export class GameWorld {
 
     // 2. MapleStory-style Companion Auto-Feed (feeds bound Q-slot healing food/potion at HP % threshold)
     const threshold = sp.state.petAutoFeedThreshold ?? 35;
-    if (threshold > 0 && sp.state.hp > 0 && sp.state.maxHp > 0) {
+    if (threshold > 0 && sp.state.hp > 0 && sp.state.maxHp > 0 && !this.activeTradesByPlayer.has(sp.state.id)) {
       const hpPct = (sp.state.hp / sp.state.maxHp) * 100;
       if (hpPct <= threshold && nowMs >= (sp.lastPetAutoFeedAt ?? 0) + PET_AUTO_FEED_COOLDOWN_MS) {
         const [qSlotTplId] = getQuickConsumableSlots(sp.state);
@@ -5694,6 +5797,7 @@ export class GameWorld {
     if (!targetZone) return;
 
     this.cancelActiveSkilling(sp, true);
+    this.cancelTradeForPlayer(sp.state.id, `${sp.state.name} left the zone.`, nowMs);
     sp.state.zoneId = targetZone.id;
     sp.state.x = x;
     sp.state.y = y;
@@ -6954,6 +7058,45 @@ export class GameWorld {
     const text = rawText.trim().slice(0, 180);
     if (!text) return;
 
+    // Support OSRS / MapleStory /w <Hero> <message> and /whisper <Hero> <message> shortcuts in chat
+    const whisperMatch = /^(?:\/w|\/whisper)\s+(.+)$/i.exec(text);
+    if (whisperMatch) {
+      const rest = whisperMatch[1].trim();
+      let targetName = '';
+      let body = '';
+      if (rest.startsWith('"')) {
+        const closeQuote = rest.indexOf('"', 1);
+        if (closeQuote > 1) {
+          targetName = rest.slice(1, closeQuote).trim();
+          body = rest.slice(closeQuote + 1).trim();
+        }
+      }
+      if (!targetName) {
+        // Prefer matching an online player whose name may include spaces (longest match first)
+        const lowerRest = rest.toLowerCase();
+        const onlineMatches = Array.from(this.players.values())
+          .map((p) => p.state.name)
+          .filter((name) => lowerRest.startsWith(`${name.toLowerCase()} `))
+          .sort((a, b) => b.length - a.length);
+        if (onlineMatches.length > 0) {
+          targetName = onlineMatches[0];
+          body = rest.slice(targetName.length).trim();
+        } else {
+          const spIdx = rest.indexOf(' ');
+          if (spIdx > 0) {
+            targetName = rest.slice(0, spIdx).trim();
+            body = rest.slice(spIdx + 1).trim();
+          }
+        }
+      }
+      if (!targetName || !body) {
+        sp.send({ type: 'toast', text: 'Usage: /w HeroName your private message', tone: 'info' });
+        return;
+      }
+      this.handleWhisper(sp, targetName, body, nowMs);
+      return;
+    }
+
     const msg: ChatMessage = {
       id: generateId(),
       channel,
@@ -6990,6 +7133,661 @@ export class GameWorld {
     }
 
     this.broadcastChat(msg);
+  }
+
+  private handleFriendAdd(sp: ServerPlayer, rawTargetName: string, nowMs: number): void {
+    const cleaned = rawTargetName.replace(/[^a-zA-Z0-9 _-]/g, '').trim().slice(0, 18);
+    if (cleaned.length < 2) {
+      sp.send({ type: 'toast', text: 'Enter a valid hero name (2–18 characters).', tone: 'warning' });
+      return;
+    }
+    if (cleaned.toLowerCase() === sp.state.name.toLowerCase()) {
+      sp.send({ type: 'toast', text: 'You cannot add yourself to your Friends list.', tone: 'warning' });
+      return;
+    }
+    if (!Array.isArray(sp.state.friends)) sp.state.friends = [];
+    if (sp.state.friends.some((f) => f.toLowerCase() === cleaned.toLowerCase())) {
+      sp.send({ type: 'toast', text: `${cleaned} is already on your Friends list.`, tone: 'info' });
+      return;
+    }
+    if (sp.state.friends.length >= MAX_FRIENDS_LIST) {
+      sp.send({ type: 'toast', text: `Friends list is full (${MAX_FRIENDS_LIST}/${MAX_FRIENDS_LIST}).`, tone: 'warning' });
+      return;
+    }
+    const onlineTarget = this.findOnlinePlayerByName(cleaned);
+    const canonicalName = onlineTarget ? onlineTarget.state.name : cleaned;
+    sp.state.friends.push(canonicalName);
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: `Added ${canonicalName} to your Friends list${onlineTarget ? ' (Online)' : ''}.`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleFriendRemove(sp: ServerPlayer, rawTargetName: string, nowMs: number): void {
+    const cleaned = rawTargetName.trim().toLowerCase();
+    if (!cleaned || !Array.isArray(sp.state.friends)) return;
+    const before = sp.state.friends.length;
+    const removedName = sp.state.friends.find((f) => f.toLowerCase() === cleaned) ?? rawTargetName.trim();
+    sp.state.friends = sp.state.friends.filter((f) => f.toLowerCase() !== cleaned);
+    if (sp.state.friends.length !== before) {
+      sp.dirtySave = true;
+      sp.send({ type: 'toast', text: `Removed ${removedName} from your Friends list.`, tone: 'info' });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+    }
+  }
+
+  private buildFriendsList(sp: ServerPlayer): FriendStatusEntry[] {
+    const names = Array.isArray(sp.state.friends) ? sp.state.friends : [];
+    const entries: FriendStatusEntry[] = names.map((friendName) => {
+      const online = this.findOnlinePlayerByName(friendName);
+      if (!online) {
+        return { name: friendName, online: false };
+      }
+      const zoneName = this.zones.get(online.state.zoneId)?.map.name ?? online.state.zoneId;
+      return {
+        name: online.state.name,
+        online: true,
+        playerId: online.state.id,
+        level: online.state.level,
+        classId: online.state.classId,
+        subClass: online.state.subClass ?? null,
+        zoneId: online.state.zoneId,
+        zoneName,
+        guildTag: online.state.guildTag ?? null,
+        guildColor: online.state.guildColor ?? null
+      };
+    });
+    entries.sort((a, b) => {
+      if (a.online !== b.online) return a.online ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+    return entries;
+  }
+
+  private handleWhisper(sp: ServerPlayer, rawTargetName: string, rawText: string, nowMs: number): void {
+    const text = rawText.trim().slice(0, 180);
+    if (!text) return;
+    const target = this.findOnlinePlayerByName(rawTargetName);
+    if (!target) {
+      sp.send({
+        type: 'toast',
+        text: `Hero "${rawTargetName.trim()}" is not currently online.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (target.state.id === sp.state.id) {
+      sp.send({ type: 'toast', text: 'You cannot whisper yourself.', tone: 'warning' });
+      return;
+    }
+    const msg: ChatMessage = {
+      id: generateId(),
+      channel: 'whisper',
+      sender: sp.state.name,
+      senderId: sp.state.id,
+      targetName: target.state.name,
+      targetId: target.state.id,
+      text,
+      timestamp: nowMs
+    };
+    sp.send({ type: 'chat', message: msg });
+    target.send({ type: 'chat', message: msg });
+    target.send({
+      type: 'toast',
+      text: `[Whisper] ${sp.state.name}: ${text.slice(0, 72)}${text.length > 72 ? '…' : ''}`,
+      tone: 'info'
+    });
+  }
+
+  private handleInspectPlayer(
+    sp: ServerPlayer,
+    targetId: string | undefined,
+    targetName: string | undefined,
+    nowMs: number
+  ): void {
+    const target =
+      (targetId ? this.players.get(targetId) : undefined) ??
+      (targetName ? this.findOnlinePlayerByName(targetName) : undefined);
+    if (!target) {
+      sp.send({ type: 'toast', text: 'Hero is not online right now.', tone: 'warning' });
+      return;
+    }
+    const derived = computePlayerStats(target.state, nowMs);
+    const zoneName = this.zones.get(target.state.zoneId)?.map.name ?? target.state.zoneId;
+    const snapshot: PlayerInspectSnapshot = {
+      id: target.state.id,
+      name: target.state.name,
+      classId: target.state.classId,
+      subClass: target.state.subClass ?? null,
+      level: target.state.level,
+      zoneId: target.state.zoneId,
+      zoneName,
+      hp: target.state.hp,
+      maxHp: target.state.maxHp,
+      mp: target.state.mp,
+      maxMp: target.state.maxMp,
+      attack: derived.attackPower,
+      magic: derived.magicPower,
+      defense: derived.defense,
+      critChance: derived.critChance,
+      questPoints: getPlayerQuestPoints(target.state).earned,
+      slayerLevel: target.state.skills.slayer?.level ?? 1,
+      highestRiftTier: target.state.highestRiftTier ?? 0,
+      guildName: target.state.guildName ?? null,
+      guildTag: target.state.guildTag ?? null,
+      guildColor: target.state.guildColor ?? null,
+      activePetId: target.state.activePetId ?? null,
+      weaponUpgrade: target.state.equipment.weapon?.upgradeLevel ?? 0,
+      equipment: structuredClone(target.state.equipment),
+      equipped: {
+        weapon: target.state.equipment.weapon?.templateId,
+        offhand: target.state.equipment.offhand?.templateId,
+        armor: target.state.equipment.armor?.templateId,
+        helm: target.state.equipment.helm?.templateId,
+        boots: target.state.equipment.boots?.templateId,
+        ring: target.state.equipment.ring?.templateId,
+        cape: target.state.equipment.cape?.templateId,
+        gloves: target.state.equipment.gloves?.templateId,
+        amulet: target.state.equipment.amulet?.templateId
+      }
+    };
+    sp.send({ type: 'player_inspect', snapshot });
+  }
+
+  private getPendingTradeInvites(playerId: string, nowMs: number): PendingTradeInvite[] {
+    const raw = this.pendingTradeInvites.get(playerId);
+    if (!raw || raw.length === 0) return [];
+    const valid = raw.filter((inv) => {
+      if (nowMs - inv.sentAt > TRADE_INVITE_TTL_MS) return false;
+      const sender = this.players.get(inv.fromPlayerId);
+      if (!sender) return false;
+      if (this.activeTradesByPlayer.has(inv.fromPlayerId)) return false;
+      return true;
+    });
+    if (valid.length > 0) this.pendingTradeInvites.set(playerId, valid);
+    else this.pendingTradeInvites.delete(playerId);
+    return valid;
+  }
+
+  private buildTradeSideView(side: ServerTradeSide): TradeSideState | null {
+    const sp = this.players.get(side.playerId);
+    if (!sp) return null;
+    const items: ItemInstance[] = [];
+    for (const itemId of side.itemIds) {
+      const found = sp.state.inventory.find((it) => it.id === itemId);
+      if (found) items.push(structuredClone(found));
+    }
+    return {
+      playerId: sp.state.id,
+      name: sp.state.name,
+      level: sp.state.level,
+      classId: sp.state.classId,
+      gold: side.gold,
+      items,
+      locked: side.locked,
+      confirmed: side.confirmed
+    };
+  }
+
+  private buildTradeSessionViewForPlayer(playerId: string): TradeSessionState | null {
+    const session = this.activeTradesByPlayer.get(playerId);
+    if (!session) return null;
+    const mySide = session.sideA.playerId === playerId ? session.sideA : session.sideB;
+    const otherSide = session.sideA.playerId === playerId ? session.sideB : session.sideA;
+    const selfView = this.buildTradeSideView(mySide);
+    const partnerView = this.buildTradeSideView(otherSide);
+    if (!selfView || !partnerView) return null;
+    return {
+      id: session.id,
+      revision: session.revision,
+      self: selfView,
+      partner: partnerView
+    };
+  }
+
+  private syncTradeParticipants(session: ServerTradeSession, nowMs: number): void {
+    const spA = this.players.get(session.sideA.playerId);
+    const spB = this.players.get(session.sideB.playerId);
+    if (spA) this.sendZoneSnapshotToPlayer(spA, nowMs);
+    if (spB) this.sendZoneSnapshotToPlayer(spB, nowMs);
+  }
+
+  private resetTradeLocks(session: ServerTradeSession): void {
+    session.sideA.locked = false;
+    session.sideB.locked = false;
+    session.sideA.confirmed = false;
+    session.sideB.confirmed = false;
+    session.revision += 1;
+  }
+
+  private isTradeRangeValid(spA: ServerPlayer, spB: ServerPlayer): { ok: boolean; reason?: string } {
+    if (spA.state.zoneId !== spB.state.zoneId) {
+      return { ok: false, reason: `${spB.state.name} must be in the same zone to trade.` };
+    }
+    const zone = this.zones.get(spA.state.zoneId);
+    if (zone && !zone.map.isSafeZone) {
+      const dist = Math.hypot(spA.state.x - spB.state.x, spA.state.y - spB.state.y);
+      if (dist > TRADE_MAX_DISTANCE) {
+        return { ok: false, reason: `Move closer to ${spB.state.name} to trade (within ${TRADE_MAX_DISTANCE} tiles).` };
+      }
+    }
+    return { ok: true };
+  }
+
+  private handleTradeRequest(
+    sp: ServerPlayer,
+    targetPlayerId: string | undefined,
+    targetName: string | undefined,
+    nowMs: number
+  ): void {
+    if (this.activeTradesByPlayer.has(sp.state.id)) {
+      sp.send({ type: 'toast', text: 'You are already in an active trade.', tone: 'warning' });
+      return;
+    }
+    const target =
+      (targetPlayerId ? this.players.get(targetPlayerId) : undefined) ??
+      (targetName ? this.findOnlinePlayerByName(targetName) : undefined);
+    if (!target) {
+      sp.send({ type: 'toast', text: 'That hero is not currently online.', tone: 'warning' });
+      return;
+    }
+    if (target.state.id === sp.state.id) {
+      sp.send({ type: 'toast', text: 'You cannot trade with yourself.', tone: 'warning' });
+      return;
+    }
+    if (this.activeTradesByPlayer.has(target.state.id)) {
+      sp.send({ type: 'toast', text: `${target.state.name} is busy in another trade.`, tone: 'warning' });
+      return;
+    }
+    const range = this.isTradeRangeValid(sp, target);
+    if (!range.ok) {
+      sp.send({ type: 'toast', text: range.reason!, tone: 'warning' });
+      return;
+    }
+
+    const existing = this.getPendingTradeInvites(target.state.id, nowMs);
+    if (existing.some((inv) => inv.fromPlayerId === sp.state.id)) {
+      sp.send({ type: 'toast', text: `Trade request already pending for ${target.state.name}.`, tone: 'info' });
+      return;
+    }
+    existing.push({
+      fromPlayerId: sp.state.id,
+      fromName: sp.state.name,
+      fromLevel: sp.state.level,
+      fromClassId: sp.state.classId,
+      sentAt: nowMs
+    });
+    this.pendingTradeInvites.set(target.state.id, existing);
+
+    sp.send({ type: 'toast', text: `Trade request sent to ${target.state.name}.`, tone: 'info' });
+    target.send({
+      type: 'toast',
+      text: `${sp.state.name} (Lv.${sp.state.level}) wants to trade with you!`,
+      tone: 'info'
+    });
+    this.sendZoneSnapshotToPlayer(target, nowMs);
+  }
+
+  private handleTradeRespond(sp: ServerPlayer, fromPlayerId: string, accept: boolean, nowMs: number): void {
+    const existing = this.getPendingTradeInvites(sp.state.id, nowMs);
+    const idx = existing.findIndex((inv) => inv.fromPlayerId === fromPlayerId);
+    if (idx === -1) {
+      sp.send({ type: 'toast', text: 'That trade request has expired.', tone: 'warning' });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+    existing.splice(idx, 1);
+    if (existing.length > 0) this.pendingTradeInvites.set(sp.state.id, existing);
+    else this.pendingTradeInvites.delete(sp.state.id);
+
+    const requester = this.players.get(fromPlayerId);
+    if (!accept) {
+      if (requester) {
+        requester.send({ type: 'toast', text: `${sp.state.name} declined your trade request.`, tone: 'info' });
+      }
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+
+    if (!requester) {
+      sp.send({ type: 'toast', text: 'That hero is no longer online.', tone: 'warning' });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+    if (this.activeTradesByPlayer.has(sp.state.id) || this.activeTradesByPlayer.has(requester.state.id)) {
+      sp.send({ type: 'toast', text: 'One of you is already in a trade.', tone: 'warning' });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+    const range = this.isTradeRangeValid(sp, requester);
+    if (!range.ok) {
+      sp.send({ type: 'toast', text: range.reason!, tone: 'warning' });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+
+    // Clear any mutual pending invite from sp -> requester too
+    const reqInvites = this.pendingTradeInvites.get(requester.state.id);
+    if (reqInvites) {
+      const pruned = reqInvites.filter((inv) => inv.fromPlayerId !== sp.state.id);
+      if (pruned.length > 0) this.pendingTradeInvites.set(requester.state.id, pruned);
+      else this.pendingTradeInvites.delete(requester.state.id);
+    }
+
+    const session: ServerTradeSession = {
+      id: `trd_${generateId().slice(0, 8)}`,
+      zoneId: sp.state.zoneId,
+      revision: 1,
+      sideA: { playerId: requester.state.id, gold: 0, itemIds: [], locked: false, confirmed: false },
+      sideB: { playerId: sp.state.id, gold: 0, itemIds: [], locked: false, confirmed: false },
+      createdAt: nowMs
+    };
+    this.activeTradesByPlayer.set(requester.state.id, session);
+    this.activeTradesByPlayer.set(sp.state.id, session);
+
+    requester.send({ type: 'toast', text: `Trade opened with ${sp.state.name}!`, tone: 'success' });
+    sp.send({ type: 'toast', text: `Trade opened with ${requester.state.name}!`, tone: 'success' });
+    this.syncTradeParticipants(session, nowMs);
+  }
+
+  private handleTradeToggleItem(sp: ServerPlayer, itemId: string, nowMs: number): void {
+    const session = this.activeTradesByPlayer.get(sp.state.id);
+    if (!session) return;
+    const item = sp.state.inventory.find((it) => it.id === itemId);
+    if (!item) return;
+    if (item.locked) {
+      sp.send({
+        type: 'toast',
+        text: `${item.name} is locked! Unlock it in your Bag before offering it in trade.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const side = session.sideA.playerId === sp.state.id ? session.sideA : session.sideB;
+    const existingIdx = side.itemIds.indexOf(itemId);
+    if (existingIdx !== -1) {
+      side.itemIds.splice(existingIdx, 1);
+    } else {
+      if (side.itemIds.length >= MAX_TRADE_ITEMS) {
+        sp.send({ type: 'toast', text: `You can offer up to ${MAX_TRADE_ITEMS} items per trade.`, tone: 'warning' });
+        return;
+      }
+      side.itemIds.push(itemId);
+    }
+    const hadLocks = session.sideA.locked || session.sideB.locked;
+    this.resetTradeLocks(session);
+    if (hadLocks) {
+      const partnerId = session.sideA.playerId === sp.state.id ? session.sideB.playerId : session.sideA.playerId;
+      this.players.get(partnerId)?.send({
+        type: 'toast',
+        text: `${sp.state.name} modified their offer — locks reset for safety.`,
+        tone: 'info'
+      });
+    }
+    this.syncTradeParticipants(session, nowMs);
+  }
+
+  private handleTradeSetGold(sp: ServerPlayer, rawGold: number, nowMs: number): void {
+    const session = this.activeTradesByPlayer.get(sp.state.id);
+    if (!session) return;
+    const parsed = Math.floor(Number(rawGold) || 0);
+    const clamped = Math.max(0, Math.min(sp.state.gold, parsed));
+    const side = session.sideA.playerId === sp.state.id ? session.sideA : session.sideB;
+    if (side.gold === clamped) {
+      this.syncTradeParticipants(session, nowMs);
+      return;
+    }
+    side.gold = clamped;
+    const hadLocks = session.sideA.locked || session.sideB.locked;
+    this.resetTradeLocks(session);
+    if (hadLocks) {
+      const partnerId = session.sideA.playerId === sp.state.id ? session.sideB.playerId : session.sideA.playerId;
+      this.players.get(partnerId)?.send({
+        type: 'toast',
+        text: `${sp.state.name} changed their Gold offer — locks reset for safety.`,
+        tone: 'info'
+      });
+    }
+    this.syncTradeParticipants(session, nowMs);
+  }
+
+  private handleTradeLock(sp: ServerPlayer, nowMs: number): void {
+    const session = this.activeTradesByPlayer.get(sp.state.id);
+    if (!session) return;
+    const side = session.sideA.playerId === sp.state.id ? session.sideA : session.sideB;
+
+    if (side.locked) {
+      // Allow unlocking offer cleanly (resets any confirmations)
+      side.locked = false;
+      session.sideA.confirmed = false;
+      session.sideB.confirmed = false;
+      session.revision += 1;
+      this.syncTradeParticipants(session, nowMs);
+      return;
+    }
+
+    // Re-validate caller's offer before locking
+    if (side.gold > sp.state.gold) {
+      side.gold = sp.state.gold;
+    }
+    for (const itemId of side.itemIds) {
+      const item = sp.state.inventory.find((it) => it.id === itemId);
+      if (!item || item.locked) {
+        sp.send({ type: 'toast', text: 'An offered item is no longer available or is locked.', tone: 'warning' });
+        side.itemIds = side.itemIds.filter((id) => {
+          const found = sp.state.inventory.find((it) => it.id === id);
+          return Boolean(found && !found.locked);
+        });
+        this.resetTradeLocks(session);
+        this.syncTradeParticipants(session, nowMs);
+        return;
+      }
+    }
+
+    side.locked = true;
+    session.revision += 1;
+    const partnerId = session.sideA.playerId === sp.state.id ? session.sideB.playerId : session.sideA.playerId;
+    this.players.get(partnerId)?.send({
+      type: 'toast',
+      text: `${sp.state.name} locked their trade offer.`,
+      tone: 'info'
+    });
+    this.syncTradeParticipants(session, nowMs);
+  }
+
+  private handleTradeConfirm(sp: ServerPlayer, nowMs: number): void {
+    const session = this.activeTradesByPlayer.get(sp.state.id);
+    if (!session) return;
+    if (!session.sideA.locked || !session.sideB.locked) {
+      sp.send({
+        type: 'toast',
+        text: 'Both heroes must Lock their offers before confirming the trade!',
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const totalOfferedAnything =
+      session.sideA.gold > 0 ||
+      session.sideB.gold > 0 ||
+      session.sideA.itemIds.length > 0 ||
+      session.sideB.itemIds.length > 0;
+    if (!totalOfferedAnything) {
+      sp.send({
+        type: 'toast',
+        text: 'Offer at least one item or some Gold before confirming.',
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const side = session.sideA.playerId === sp.state.id ? session.sideA : session.sideB;
+    side.confirmed = true;
+
+    if (!session.sideA.confirmed || !session.sideB.confirmed) {
+      const partnerId = session.sideA.playerId === sp.state.id ? session.sideB.playerId : session.sideA.playerId;
+      this.players.get(partnerId)?.send({
+        type: 'toast',
+        text: `${sp.state.name} confirmed the trade — tap Final Confirm to complete!`,
+        tone: 'success'
+      });
+      this.syncTradeParticipants(session, nowMs);
+      return;
+    }
+
+    // Both confirmed: perform atomic validation & swap!
+    const spA = this.players.get(session.sideA.playerId);
+    const spB = this.players.get(session.sideB.playerId);
+    if (!spA || !spB || spA.state.zoneId !== session.zoneId || spB.state.zoneId !== session.zoneId) {
+      this.cancelTradeForPlayer(sp.state.id, 'Participants are no longer in the same zone.', nowMs);
+      return;
+    }
+
+    // 1. Validate gold sufficiency
+    if (
+      session.sideA.gold < 0 ||
+      session.sideB.gold < 0 ||
+      spA.state.gold < session.sideA.gold ||
+      spB.state.gold < session.sideB.gold
+    ) {
+      this.resetTradeLocks(session);
+      spA.send({ type: 'toast', text: 'Trade failed: insufficient Gold. Please re-verify offers.', tone: 'danger' });
+      spB.send({ type: 'toast', text: 'Trade failed: insufficient Gold. Please re-verify offers.', tone: 'danger' });
+      this.syncTradeParticipants(session, nowMs);
+      return;
+    }
+
+    // 2. Validate item ownership & unlocked status
+    const offeredA: ItemInstance[] = [];
+    for (const id of session.sideA.itemIds) {
+      const item = spA.state.inventory.find((it) => it.id === id);
+      if (!item || item.locked) {
+        this.resetTradeLocks(session);
+        spA.send({ type: 'toast', text: 'Trade failed: an offered item is missing or locked.', tone: 'danger' });
+        spB.send({ type: 'toast', text: 'Trade failed: partner item is no longer available.', tone: 'danger' });
+        this.syncTradeParticipants(session, nowMs);
+        return;
+      }
+      offeredA.push(item);
+    }
+    const offeredB: ItemInstance[] = [];
+    for (const id of session.sideB.itemIds) {
+      const item = spB.state.inventory.find((it) => it.id === id);
+      if (!item || item.locked) {
+        this.resetTradeLocks(session);
+        spB.send({ type: 'toast', text: 'Trade failed: an offered item is missing or locked.', tone: 'danger' });
+        spA.send({ type: 'toast', text: 'Trade failed: partner item is no longer available.', tone: 'danger' });
+        this.syncTradeParticipants(session, nowMs);
+        return;
+      }
+      offeredB.push(item);
+    }
+
+    // 3. Dry-run inventory capacity on cloned inventories for BOTH heroes before committing
+    const setA = new Set(session.sideA.itemIds);
+    const setB = new Set(session.sideB.itemIds);
+    const testStateA: PlayerState = {
+      ...spA.state,
+      inventory: structuredClone(spA.state.inventory.filter((it) => !setA.has(it.id)))
+    };
+    const testStateB: PlayerState = {
+      ...spB.state,
+      inventory: structuredClone(spB.state.inventory.filter((it) => !setB.has(it.id)))
+    };
+
+    for (const incoming of offeredB) {
+      const copy: ItemInstance = { ...structuredClone(incoming), id: generateId(), locked: false };
+      if (!this.addItemToInventory(testStateA, copy)) {
+        session.sideA.confirmed = false;
+        session.sideB.confirmed = false;
+        const msg = `${spA.state.name}'s Bag is too full to receive all traded items!`;
+        spA.send({ type: 'toast', text: msg, tone: 'warning' });
+        spB.send({ type: 'toast', text: msg, tone: 'warning' });
+        this.syncTradeParticipants(session, nowMs);
+        return;
+      }
+    }
+    for (const incoming of offeredA) {
+      const copy: ItemInstance = { ...structuredClone(incoming), id: generateId(), locked: false };
+      if (!this.addItemToInventory(testStateB, copy)) {
+        session.sideA.confirmed = false;
+        session.sideB.confirmed = false;
+        const msg = `${spB.state.name}'s Bag is too full to receive all traded items!`;
+        spA.send({ type: 'toast', text: msg, tone: 'warning' });
+        spB.send({ type: 'toast', text: msg, tone: 'warning' });
+        this.syncTradeParticipants(session, nowMs);
+        return;
+      }
+    }
+
+    // 4. Atomic Commit!
+    spA.state.inventory = testStateA.inventory;
+    spB.state.inventory = testStateB.inventory;
+    spA.state.gold = spA.state.gold - session.sideA.gold + session.sideB.gold;
+    spB.state.gold = spB.state.gold - session.sideB.gold + session.sideA.gold;
+
+    for (const item of offeredB) recordCollectionLogItem(spA.state, item.templateId);
+    for (const item of offeredA) recordCollectionLogItem(spB.state, item.templateId);
+
+    spA.dirtySave = true;
+    spB.dirtySave = true;
+    this.activeTradesByPlayer.delete(spA.state.id);
+    this.activeTradesByPlayer.delete(spB.state.id);
+
+    const summarize = (gold: number, items: ItemInstance[]): string => {
+      const parts: string[] = [];
+      if (gold > 0) parts.push(`${gold}g`);
+      if (items.length > 0) parts.push(`${items.length} item${items.length === 1 ? '' : 's'}`);
+      return parts.length > 0 ? parts.join(' + ') : 'nothing';
+    };
+
+    spA.send({
+      type: 'toast',
+      text: `Trade complete with ${spB.state.name}! Received ${summarize(session.sideB.gold, offeredB)}.`,
+      tone: 'success'
+    });
+    spB.send({
+      type: 'toast',
+      text: `Trade complete with ${spA.state.name}! Received ${summarize(session.sideA.gold, offeredA)}.`,
+      tone: 'success'
+    });
+
+    this.emitEffect(session.zoneId, {
+      kind: 'loot',
+      fromX: spA.state.x,
+      fromY: spA.state.y,
+      toX: spB.state.x,
+      toY: spB.state.y,
+      text: 'TRADE COMPLETE!',
+      color: '#facc15',
+      timestamp: nowMs
+    });
+
+    this.sendZoneSnapshotToPlayer(spA, nowMs);
+    this.sendZoneSnapshotToPlayer(spB, nowMs);
+  }
+
+  private cancelTradeForPlayer(playerId: string, reason: string, nowMs: number): void {
+    const session = this.activeTradesByPlayer.get(playerId);
+    if (!session) return;
+    const idA = session.sideA.playerId;
+    const idB = session.sideB.playerId;
+    this.activeTradesByPlayer.delete(idA);
+    this.activeTradesByPlayer.delete(idB);
+
+    const spA = this.players.get(idA);
+    const spB = this.players.get(idB);
+    if (spA) {
+      spA.send({ type: 'toast', text: `Trade canceled: ${reason}`, tone: 'info' });
+      this.sendZoneSnapshotToPlayer(spA, nowMs);
+    }
+    if (spB) {
+      spB.send({ type: 'toast', text: `Trade canceled: ${reason}`, tone: 'info' });
+      this.sendZoneSnapshotToPlayer(spB, nowMs);
+    }
   }
 
   private broadcastChat(message: ChatMessage): void {
@@ -8701,7 +9499,10 @@ export class GameWorld {
       guild: this.getPlayerGuildSnapshot(sp.state),
       guildDirectory: this.listGuildDirectory(),
       pendingPartyInvites: this.getPendingPartyInvites(sp.state.id, nowMs),
-      pendingGuildInvites: this.getPendingGuildInvites(sp.state.id, nowMs)
+      pendingGuildInvites: this.getPendingGuildInvites(sp.state.id, nowMs),
+      friends: this.buildFriendsList(sp),
+      pendingTradeInvites: this.getPendingTradeInvites(sp.state.id, nowMs),
+      activeTrade: this.buildTradeSessionViewForPlayer(sp.state.id)
     });
   }
 

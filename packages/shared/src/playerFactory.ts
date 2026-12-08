@@ -190,6 +190,7 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   if (typeof parsed.petAutoFeedThreshold !== 'number' || !Number.isFinite(parsed.petAutoFeedThreshold)) {
     parsed.petAutoFeedThreshold = 35;
   }
+  if (!Array.isArray(parsed.friends)) parsed.friends = [];
 
   // Normalize flexible Q / E quick consumable bindings
   parsed.quickConsumables = getQuickConsumableSlots(parsed);
@@ -366,6 +367,7 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     spellCooldowns: {},
     targetId: null,
     partyId: null,
+    friends: [],
     buffs: [],
     isAttacking: false,
     lastAttackAt: 0,

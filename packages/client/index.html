@@ -663,6 +663,15 @@
                 <span class="dock-label">Guild</span>
               </button>
 
+              <button type="button" class="dock-btn dock-tone-friends" data-modal="friends" id="dock-friends" title="Friends List, Nearby Heroes, Inspect &amp; Trade">
+                <span class="dock-open-dot" aria-hidden="true"></span>
+                <span class="dock-badge" id="dock-badge-friends" hidden></span>
+                <span class="dock-icon" aria-hidden="true">
+                  <img class="dock-pixel-icon" data-menu-icon="friends" alt="" draggable="false" />
+                </span>
+                <span class="dock-label">Friends</span>
+              </button>
+
               <button type="button" class="dock-btn dock-tone-codex" data-modal="codex" id="dock-codex" title="Drop Rate &amp; Rarity Codex">
                 <span class="dock-open-dot" aria-hidden="true"></span>
                 <span class="dock-icon" aria-hidden="true">
@@ -671,7 +680,7 @@
                 <span class="dock-label">Drops</span>
               </button>
 
-              <button type="button" class="dock-btn dock-tone-chat" data-modal="chat" id="dock-chat" title="Realm, Party &amp; Guild Chat">
+              <button type="button" class="dock-btn dock-tone-chat" data-modal="chat" id="dock-chat" title="Realm, Party, Guild &amp; Whisper Chat">
                 <span class="dock-open-dot" aria-hidden="true"></span>
                 <span class="dock-icon" aria-hidden="true">
                   <img class="dock-pixel-icon" data-menu-icon="chat" alt="" draggable="false" />
@@ -695,6 +704,9 @@
               </button>
             </div>
           </nav>
+
+          <!-- Compact Floating Player Action Popover (shown when tapping a nearby hero on the world canvas) -->
+          <div id="player-action-popover" class="player-action-popover" role="dialog" aria-label="Player Actions" hidden></div>
         </section>
       </div>
     </div>

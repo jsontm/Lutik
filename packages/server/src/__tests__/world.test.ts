@@ -3300,7 +3300,168 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.petAutoLoot).toBe(false);
     expect(hero.petAutoFeedThreshold).toBe(50);
   });
+
+  it('supports Friends list, private /w whispers, Player Inspect, and Two-Step Safe Player Trade', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgsA: ServerMessage[] = [];
+    const msgsB: ServerMessage[] = [];
+    const msgsC: ServerMessage[] = [];
+
+    const alice = await world.addPlayer('Alice', 'knight', (m) => msgsA.push(m));
+    const bob = await world.addPlayer('Bob', 'wizard', (m) => msgsB.push(m));
+    const carol = await world.addPlayer('Carol', 'ranger', (m) => msgsC.push(m));
+
+    alice.gold = 300;
+    bob.gold = 150;
+    bob.skills.slayer.level = 7;
+    bob.ownedPets = ['valen_pup'];
+    bob.activePetId = 'valen_pup';
+
+    // 1. Friends list: add online + offline friends, dedupe, block self-add, online-first sort, remove
+    world.handleMessage(alice.id, { type: 'friend_add', targetName: 'Alice' }, 1000);
+    expect(alice.friends).toEqual([]);
+
+    world.handleMessage(alice.id, { type: 'friend_add', targetName: 'OfflinePal' }, 1010);
+    world.handleMessage(alice.id, { type: 'friend_add', targetName: 'bob' }, 1020);
+    world.handleMessage(alice.id, { type: 'friend_add', targetName: 'BOB' }, 1030); // deduped!
+    expect(alice.friends).toEqual(['OfflinePal', 'Bob']);
+
+    const latestStateA = [...msgsA].reverse().find((m) => m.type === 'state');
+    expect(latestStateA && latestStateA.type === 'state' ? latestStateA.friends?.[0]?.name : '').toBe('Bob');
+    expect(latestStateA && latestStateA.type === 'state' ? latestStateA.friends?.[0]?.online : false).toBe(true);
+    expect(latestStateA && latestStateA.type === 'state' ? latestStateA.friends?.[1]?.name : '').toBe('OfflinePal');
+    expect(latestStateA && latestStateA.type === 'state' ? latestStateA.friends?.[1]?.online : true).toBe(false);
+
+    world.handleMessage(alice.id, { type: 'friend_remove', targetName: 'OfflinePal' }, 1040);
+    expect(alice.friends).toEqual(['Bob']);
+
+    // 2. Private Whispers (direct whisper message AND /w chat command) never leak to Carol!
+    msgsA.length = 0;
+    msgsB.length = 0;
+    msgsC.length = 0;
+    world.handleMessage(alice.id, { type: 'whisper', targetName: 'Bob', text: 'Meet at Valenhold forge!' }, 1100);
+    world.handleMessage(bob.id, { type: 'chat', channel: 'global', text: '/w Alice On my way!' }, 1120);
+
+    const whispersA = msgsA.filter((m) => m.type === 'chat' && m.message.channel === 'whisper');
+    const whispersB = msgsB.filter((m) => m.type === 'chat' && m.message.channel === 'whisper');
+    const whispersC = msgsC.filter((m) => m.type === 'chat' && m.message.channel === 'whisper');
+    expect(whispersA.length).toBe(2);
+    expect(whispersB.length).toBe(2);
+    expect(whispersC.length).toBe(0);
+
+    // 3. Player Inspect returns derived combat stats, Slayer Lv, active pet & worn equipment
+    msgsA.length = 0;
+    world.handleMessage(alice.id, { type: 'inspect_player', targetId: bob.id }, 1200);
+    const inspectMsg = msgsA.find((m) => m.type === 'player_inspect');
+    expect(inspectMsg?.type).toBe('player_inspect');
+    if (inspectMsg?.type === 'player_inspect') {
+      expect(inspectMsg.snapshot.name).toBe('Bob');
+      expect(inspectMsg.snapshot.slayerLevel).toBe(7);
+      expect(inspectMsg.snapshot.activePetId).toBe('valen_pup');
+      expect(inspectMsg.snapshot.equipment.weapon).toBeTruthy();
+      expect(inspectMsg.snapshot.magic).toBeGreaterThan(0);
+    }
+
+    // 4. Two-Step Safe Trade: locked item protection, anti-scam lock reset, bag-full safety, atomic swap!
+    const aliceSword = createItemInstance('mithril_warblade', { id: 'trade_sword_a', rarity: 'rare' });
+    const aliceLockedRing = createItemInstance('signet_of_lutik', { id: 'trade_locked_ring', rarity: 'epic' });
+    aliceLockedRing.locked = true;
+    const bobHelm = createItemInstance('iron_coif', { id: 'trade_helm_b', rarity: 'uncommon' });
+    alice.inventory.push(aliceSword, aliceLockedRing);
+    bob.inventory.push(bobHelm);
+
+    // Send & accept trade invite
+    msgsB.length = 0;
+    world.handleMessage(alice.id, { type: 'trade_request', targetPlayerId: bob.id }, 1300);
+    const bobInviteState = [...msgsB].reverse().find((m) => m.type === 'state');
+    expect(bobInviteState?.type === 'state' && bobInviteState.pendingTradeInvites?.length).toBe(1);
+
+    world.handleMessage(bob.id, { type: 'trade_respond', fromPlayerId: alice.id, accept: true }, 1350);
+    const getLatestTrade = (log: ServerMessage[]) => {
+      const st = [...log].reverse().find((m) => m.type === 'state');
+      return st && st.type === 'state' ? st.activeTrade ?? null : null;
+    };
+    expect(getLatestTrade(msgsA)?.partner.name).toBe('Bob');
+    expect(getLatestTrade(msgsB)?.partner.name).toBe('Alice');
+
+    // Locked item cannot be offered in trade; bag sell is blocked while trading
+    world.handleMessage(alice.id, { type: 'trade_toggle_item', itemId: aliceLockedRing.id }, 1360);
+    expect(getLatestTrade(msgsA)?.self.items.length).toBe(0);
+    world.handleMessage(alice.id, { type: 'sell_item', itemId: aliceSword.id }, 1365);
+    expect(alice.inventory.some((i) => i.id === aliceSword.id)).toBe(true);
+
+    // Offer items & gold -> Alice locks -> Bob edits gold -> ANTI-SCAM resets BOTH locks!
+    world.handleMessage(alice.id, { type: 'trade_toggle_item', itemId: aliceSword.id }, 1370);
+    world.handleMessage(alice.id, { type: 'trade_set_gold', gold: 50 }, 1380);
+    world.handleMessage(bob.id, { type: 'trade_toggle_item', itemId: bobHelm.id }, 1390);
+    world.handleMessage(bob.id, { type: 'trade_set_gold', gold: 100 }, 1400);
+
+    world.handleMessage(alice.id, { type: 'trade_lock' }, 1410);
+    expect(getLatestTrade(msgsA)?.self.locked).toBe(true);
+    const revBeforeEdit = getLatestTrade(msgsA)!.revision;
+
+    // Cannot confirm while only Alice is locked
+    world.handleMessage(alice.id, { type: 'trade_confirm' }, 1415);
+    expect(getLatestTrade(msgsA)?.self.confirmed).toBe(false);
+
+    // Bob lowers gold offer -> Alice's lock MUST automatically reset!
+    world.handleMessage(bob.id, { type: 'trade_set_gold', gold: 80 }, 1420);
+    const afterScamEdit = getLatestTrade(msgsA)!;
+    expect(afterScamEdit.self.locked).toBe(false);
+    expect(afterScamEdit.partner.locked).toBe(false);
+    expect(afterScamEdit.revision).toBeGreaterThan(revBeforeEdit);
+
+    // Bag-full safety: fill Bob's bag to MAX_INVENTORY_SIZE (32) + add a 2nd offered item from Alice -> refuses safely!
+    const aliceExtra = createItemInstance('leather_bracers', { id: 'trade_extra_a', rarity: 'common' });
+    alice.inventory.push(aliceExtra);
+    world.handleMessage(alice.id, { type: 'trade_toggle_item', itemId: aliceExtra.id }, 1430);
+    while (bob.inventory.length < MAX_INVENTORY_SIZE) {
+      bob.inventory.push(createItemInstance('iron_coif', { id: `filler_${bob.inventory.length}`, rarity: 'common' }));
+    }
+    world.handleMessage(alice.id, { type: 'trade_lock' }, 1440);
+    world.handleMessage(bob.id, { type: 'trade_lock' }, 1450);
+    world.handleMessage(alice.id, { type: 'trade_confirm' }, 1460);
+    world.handleMessage(bob.id, { type: 'trade_confirm' }, 1470);
+    // Trade still active and un-swapped because Bob's bag would overflow (32 - 1 + 2 = 33 > 32)!
+    expect(getLatestTrade(msgsA)).toBeTruthy();
+    expect(alice.gold).toBe(300);
+    expect(bob.gold).toBe(150);
+
+    // Free 2 slots on Bob's bag -> both confirm -> atomic swap succeeds!
+    bob.inventory = bob.inventory.filter((i) => !i.id.startsWith('filler_'));
+    world.handleMessage(alice.id, { type: 'trade_confirm' }, 1480);
+    world.handleMessage(bob.id, { type: 'trade_confirm' }, 1490);
+    expect(getLatestTrade(msgsA)).toBeNull();
+    expect(getLatestTrade(msgsB)).toBeNull();
+    expect(alice.gold).toBe(300 - 50 + 80); // 330g
+    expect(bob.gold).toBe(150 - 80 + 50); // 120g
+    expect(alice.inventory.some((i) => i.templateId === 'iron_coif')).toBe(true);
+    expect(alice.inventory.some((i) => i.templateId === 'mithril_warblade')).toBe(false);
+    expect(bob.inventory.some((i) => i.templateId === 'mithril_warblade')).toBe(true);
+    expect(bob.inventory.some((i) => i.templateId === 'leather_bracers')).toBe(true);
+    expect(bob.collectionLog?.mithril_warblade).toBeGreaterThanOrEqual(1);
+
+    // 5. Auto-cancel on zone teleport and on disconnect!
+    world.handleMessage(alice.id, { type: 'trade_request', targetPlayerId: bob.id }, 1600);
+    world.handleMessage(bob.id, { type: 'trade_respond', fromPlayerId: alice.id, accept: true }, 1610);
+    expect(getLatestTrade(msgsA)).toBeTruthy();
+    const toMeadows = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.targetZoneId === 'meadows')!;
+    alice.x = toMeadows.x;
+    alice.y = toMeadows.y;
+    world.handleMessage(alice.id, { type: 'use_portal', portalId: toMeadows.id }, 1620);
+    expect(getLatestTrade(msgsA)).toBeNull();
+    expect(getLatestTrade(msgsB)).toBeNull();
+
+    // Disconnect cancel
+    world.handleMessage(bob.id, { type: 'trade_request', targetPlayerId: carol.id }, 1700);
+    world.handleMessage(carol.id, { type: 'trade_respond', fromPlayerId: bob.id, accept: true }, 1710);
+    expect(getLatestTrade(msgsB)).toBeTruthy();
+    await world.removePlayer(carol.id);
+    expect(getLatestTrade(msgsB)).toBeNull();
+  });
 });
+
 
 
 

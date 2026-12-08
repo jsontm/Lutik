@@ -8905,6 +8905,699 @@ button {
   gap: 3px;
 }
 
+/* ===== PR #57: Friends List, Whispers, Player Action Popover, Inspect & Safe Trade ===== */
+.dock-btn.dock-tone-friends {
+  --dock-accent: #34d399;
+}
+
+.chat-line-whisper {
+  color: #f472b6;
+  background: rgba(244, 114, 182, 0.08);
+  border-left: 2px solid #f472b6;
+  padding: 2px 6px;
+  border-radius: 2px;
+  margin: 2px 0;
+}
+
+.chat-whisper-reply-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #f9a8d4;
+  font: inherit;
+  cursor: pointer;
+}
+
+.chat-whisper-reply-btn:hover {
+  text-decoration: underline;
+}
+
+/* Floating Player Action Popover (when tapping a nearby hero on the world canvas) */
+.player-action-popover {
+  position: fixed;
+  left: 50%;
+  top: 66px;
+  transform: translateX(-50%);
+  width: min(350px, calc(100vw - 20px));
+  pointer-events: auto;
+  padding: 9px 10px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #3b3126 0%, #241d16 100%);
+  border: 2px solid #9e7d45;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 179, 0.25),
+    0 8px 26px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.player-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.player-popover-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.player-popover-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.86rem;
+  color: #fef3c7;
+  flex-wrap: wrap;
+}
+
+.player-popover-class {
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.player-popover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.player-popover-actions button {
+  flex: 1 1 auto;
+}
+
+/* Friends & Nearby Heroes Window */
+.friends-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.friend-add-form {
+  display: flex;
+  gap: 6px;
+}
+
+.friend-add-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: 3px;
+  background: rgba(16, 13, 10, 0.9);
+  border: 1px solid rgba(173, 142, 92, 0.55);
+  color: #f8f0dc;
+  font-size: 0.8rem;
+}
+
+.friends-trade-invites {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 3px;
+  background: rgba(250, 204, 21, 0.1);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+}
+
+.friends-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.friends-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.friends-section-label {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #f2cf7e;
+}
+
+.friends-tip {
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.friends-online-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
+.social-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.social-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(44, 36, 28, 0.85), rgba(24, 19, 14, 0.92));
+  border: 1px solid rgba(146, 124, 92, 0.42);
+  flex-wrap: wrap;
+}
+
+.social-row.is-offline-row {
+  opacity: 0.68;
+}
+
+.social-row.is-compact {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.social-row-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.social-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.social-dot.is-online {
+  background: #34d399;
+  box-shadow: 0 0 7px rgba(52, 211, 153, 0.8);
+}
+
+.social-dot.is-offline {
+  background: #64748b;
+}
+
+.social-dot.is-gold {
+  background: #facc15;
+  box-shadow: 0 0 7px rgba(250, 204, 21, 0.8);
+}
+
+.social-name-line {
+  font-size: 0.82rem;
+  color: #fef3c7;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.social-lvl {
+  font-size: 0.7rem;
+  color: #facc15;
+  font-weight: 700;
+}
+
+.social-guild-tag,
+.popover-guild-tag {
+  font-weight: 800;
+  font-size: 0.74rem;
+}
+
+.social-meta {
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+}
+
+.social-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.social-friend-pill {
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+
+.social-empty {
+  padding: 12px;
+  border-radius: 3px;
+  background: rgba(20, 16, 12, 0.72);
+  border: 1px dashed rgba(154, 130, 96, 0.36);
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+/* Inspect Hero Window */
+.inspect-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inspect-hero-header {
+  display: flex;
+  gap: 10px;
+  padding: 9px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(46, 37, 28, 0.9), rgba(24, 19, 14, 0.94));
+  border: 1px solid rgba(186, 152, 92, 0.52);
+}
+
+.inspect-doll-box {
+  width: 92px;
+  height: 100px;
+  flex-shrink: 0;
+  border-radius: 3px;
+  background: radial-gradient(circle at 50% 45%, rgba(64, 52, 38, 0.7), rgba(16, 13, 10, 0.95));
+  border: 1px solid rgba(154, 130, 96, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inspect-hero-identity {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inspect-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.92rem;
+  color: #fef3c7;
+}
+
+.inspect-class-pill,
+.inspect-guild-pill,
+.inspect-zone-pill,
+.inspect-pet-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: rgba(18, 15, 12, 0.86);
+  border: 1px solid rgba(154, 130, 96, 0.42);
+  color: #e8dcc4;
+}
+
+.inspect-badges-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.inspect-pet-sprite {
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+}
+
+.inspect-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: auto;
+}
+
+.inspect-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.inspect-stat {
+  padding: 6px 8px;
+  border-radius: 3px;
+  background: rgba(20, 16, 12, 0.85);
+  border: 1px solid rgba(146, 124, 92, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.74rem;
+}
+
+.inspect-stat span {
+  color: var(--ink-muted);
+}
+
+.inspect-stat strong {
+  color: #fef3c7;
+}
+
+.inspect-gear-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.inspect-gear-card {
+  display: flex;
+  gap: 8px;
+  padding: 7px;
+  border-radius: 3px;
+  background: rgba(24, 19, 14, 0.88);
+  border: 1px solid rgba(146, 124, 92, 0.4);
+  align-items: flex-start;
+}
+
+.inspect-gear-card.is-empty {
+  opacity: 0.56;
+}
+
+.inspect-gear-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.74rem;
+}
+
+.inspect-gear-slot {
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+
+.inspect-item-stats {
+  font-size: 0.68rem;
+  color: #cbd5e1;
+}
+
+/* Two-Step OSRS / MapleStory Safe Trade Window */
+.trade-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.trade-banner {
+  padding: 7px 10px;
+  border-radius: 3px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  color: #fde68a;
+  font-size: 0.75rem;
+}
+
+.trade-banner.is-ready {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.65);
+  color: #a7f3d0;
+}
+
+.trade-safe-note {
+  color: #cbd5e1;
+  font-size: 0.7rem;
+}
+
+.trade-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.trade-panel.is-compact .trade-columns {
+  grid-template-columns: 1fr;
+}
+
+.trade-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px;
+  border-radius: 3px;
+  background: rgba(22, 18, 13, 0.9);
+  border: 1px solid rgba(154, 130, 96, 0.45);
+}
+
+.trade-pane.is-locked-pane {
+  border-color: rgba(52, 211, 153, 0.7);
+  box-shadow: inset 0 0 12px rgba(16, 185, 129, 0.12);
+}
+
+.trade-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: #fef3c7;
+}
+
+.trade-state-pill {
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: #cbd5e1;
+  background: rgba(100, 116, 139, 0.22);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+.trade-state-pill.is-locked {
+  color: #fde047;
+  background: rgba(250, 204, 21, 0.16);
+  border-color: rgba(250, 204, 21, 0.55);
+}
+
+.trade-state-pill.is-confirmed {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.65);
+}
+
+.trade-gold-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  border-radius: 3px;
+  background: rgba(14, 11, 8, 0.72);
+  border: 1px solid rgba(154, 130, 96, 0.3);
+}
+
+.trade-gold-form {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.trade-gold-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #facc15;
+}
+
+.trade-gold-form input {
+  width: 82px;
+  padding: 3px 6px;
+  border-radius: 3px;
+  background: rgba(10, 9, 8, 0.9);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  color: #fef08a;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.trade-gold-chips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.trade-chip-btn {
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  background: rgba(62, 50, 36, 0.85);
+  border: 1px solid rgba(201, 157, 75, 0.45);
+  color: #fde68a;
+  cursor: pointer;
+}
+
+.trade-chip-btn:hover {
+  background: rgba(94, 74, 48, 0.92);
+}
+
+.trade-gold-have {
+  margin-left: auto;
+  font-size: 0.66rem;
+  color: var(--ink-muted);
+}
+
+.trade-partner-gold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-radius: 3px;
+  background: rgba(14, 11, 8, 0.72);
+  border: 1px solid rgba(154, 130, 96, 0.3);
+  font-size: 0.75rem;
+  color: #e8dcc4;
+}
+
+.trade-offer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 54px;
+  max-height: 175px;
+  overflow-y: auto;
+}
+
+.trade-offer-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 5px 6px;
+  border-radius: 3px;
+  background: rgba(36, 29, 22, 0.9);
+  border: 1px solid rgba(154, 130, 96, 0.4);
+  font-size: 0.74rem;
+}
+
+.trade-offer-item-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.trade-remove-btn {
+  background: rgba(185, 28, 28, 0.25);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+  border-radius: 3px;
+  width: 22px;
+  height: 22px;
+  font-size: 0.7rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.trade-empty-slot {
+  padding: 12px 8px;
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  border: 1px dashed rgba(146, 124, 92, 0.28);
+  border-radius: 3px;
+}
+
+.trade-bag-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trade-bag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 5px;
+  max-height: 132px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 3px;
+  background: rgba(16, 13, 10, 0.82);
+  border: 1px solid rgba(146, 124, 92, 0.36);
+}
+
+.trade-bag-tile {
+  position: relative;
+  padding: 2px;
+  border-radius: 3px;
+  background: rgba(34, 28, 21, 0.9);
+  border: 1px solid rgba(146, 124, 92, 0.45);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.trade-bag-tile.is-in-trade {
+  background: rgba(16, 185, 129, 0.2);
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.35);
+}
+
+.trade-bag-tile.is-locked-item {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.trade-tile-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  font-size: 0.62rem;
+  line-height: 1;
+  padding: 2px 3px;
+  border-radius: 3px;
+  font-weight: 800;
+}
+
+.trade-tile-badge.is-in {
+  background: #10b981;
+  color: #052e16;
+}
+
+.trade-tile-badge.is-lock {
+  background: rgba(15, 23, 42, 0.92);
+  color: #facc15;
+}
+
+.trade-footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.trade-footer-actions .btn-primary.is-ready-confirm {
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.55);
+}
+
 [hidden] {
   display: none !important;
 }

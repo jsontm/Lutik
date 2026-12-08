@@ -22,6 +22,7 @@ import {
   type PortalState,
   type PqBonusChestState,
   type ProjectileState,
+  type PublicPlayer,
   type ResourceNodeState,
   type ShrineState,
   type TileType,
@@ -77,6 +78,7 @@ interface ActiveChatBubble {
 export type TapPickResult =
   | { kind: 'monster'; monster: MonsterState }
   | { kind: 'npc'; npc: NpcState }
+  | { kind: 'player'; player: PublicPlayer }
   | { kind: 'obelisk'; obelisk: ObeliskState }
   | { kind: 'shrine'; shrine: ShrineState }
   | { kind: 'pq_chest'; chest: PqBonusChestState }
@@ -530,6 +532,16 @@ export class WorldRenderer {
       const cy = (npc.y + 0.5) * ts;
       if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * 0.74) {
         return { kind: 'npc', npc };
+      }
+    }
+
+    for (const other of this.snapshot.players) {
+      if (this.self && other.id === this.self.id) continue;
+      const vp = this.smoothPos.get(other.id) ?? { x: other.x, y: other.y };
+      const cx = (vp.x + 0.5) * ts;
+      const cy = (vp.y + 0.5) * ts;
+      if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * 0.72) {
+        return { kind: 'player', player: other };
       }
     }
 
