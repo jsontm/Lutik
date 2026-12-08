@@ -23,7 +23,9 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'crypt_gauntlets',
       'starlight_mantle',
       'astral_gloves',
-      'starlight_pendant'
+      'starlight_pendant',
+      'slayer_helm',
+      'imbued_heart_charm'
     ]
   },
   {

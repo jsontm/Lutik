@@ -163,6 +163,34 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   if (!parsed.skills.cooking) parsed.skills.cooking = createInitialSkill();
   if (!parsed.skills.mining) parsed.skills.mining = createInitialSkill();
   if (!parsed.skills.smithing) parsed.skills.smithing = createInitialSkill();
+  if (!parsed.skills.slayer) parsed.skills.slayer = createInitialSkill();
+  if (parsed.slayerTask === undefined) parsed.slayerTask = null;
+  if (typeof parsed.slayerPoints !== 'number' || !Number.isFinite(parsed.slayerPoints)) parsed.slayerPoints = 0;
+  if (typeof parsed.slayerStreak !== 'number' || !Number.isFinite(parsed.slayerStreak)) parsed.slayerStreak = 0;
+  if (typeof parsed.slayerCompletedTotal !== 'number' || !Number.isFinite(parsed.slayerCompletedTotal)) {
+    parsed.slayerCompletedTotal = 0;
+  }
+  if (!Array.isArray(parsed.slayerBlockedMonsters)) parsed.slayerBlockedMonsters = [];
+  if (!Array.isArray(parsed.slayerUnlocks)) parsed.slayerUnlocks = [];
+  if (!Array.isArray(parsed.discoveredZones) || parsed.discoveredZones.length === 0) {
+    parsed.discoveredZones = ['valenhold'];
+  }
+  if (!parsed.discoveredZones.includes('valenhold')) {
+    parsed.discoveredZones.unshift('valenhold');
+  }
+  if (OVERWORLD_BLUEPRINTS[parsed.zoneId] && !parsed.discoveredZones.includes(parsed.zoneId)) {
+    parsed.discoveredZones.push(parsed.zoneId);
+  }
+  if (!Array.isArray(parsed.ownedPets)) parsed.ownedPets = [];
+  if (parsed.activePetId === undefined) parsed.activePetId = null;
+  if (parsed.activePetId && !parsed.ownedPets.includes(parsed.activePetId)) {
+    parsed.activePetId = null;
+  }
+  if (typeof parsed.petAutoLoot !== 'boolean') parsed.petAutoLoot = true;
+  if (typeof parsed.petAutoFeedThreshold !== 'number' || !Number.isFinite(parsed.petAutoFeedThreshold)) {
+    parsed.petAutoFeedThreshold = 35;
+  }
+  if (!Array.isArray(parsed.friends)) parsed.friends = [];
 
   // Normalize flexible Q / E quick consumable bindings
   parsed.quickConsumables = getQuickConsumableSlots(parsed);
@@ -270,7 +298,8 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     createItemInstance('health_potion', { id: generateId(), quantity: 4 }),
     createItemInstance('mana_potion', { id: generateId(), quantity: 4 }),
     createItemInstance('starlight_stone', { id: generateId(), quantity: 3 }),
-    createItemInstance('safe_charm', { id: generateId(), quantity: 1 })
+    createItemInstance('safe_charm', { id: generateId(), quantity: 1 }),
+    createItemInstance('town_return_scroll', { id: generateId(), quantity: 1 })
   ];
 
   const defaultBars = getDefaultActionBars(cls.id, 1, cls.starterSpells);
@@ -312,8 +341,20 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
       woodcutting: createInitialSkill(),
       cooking: createInitialSkill(),
       mining: createInitialSkill(),
-      smithing: createInitialSkill()
+      smithing: createInitialSkill(),
+      slayer: createInitialSkill()
     },
+    slayerTask: null,
+    slayerPoints: 0,
+    slayerStreak: 0,
+    slayerCompletedTotal: 0,
+    slayerBlockedMonsters: [],
+    slayerUnlocks: [],
+    discoveredZones: ['valenhold'],
+    ownedPets: [],
+    activePetId: null,
+    petAutoLoot: true,
+    petAutoFeedThreshold: 35,
     equipment,
     inventory,
     bank: [],
@@ -326,6 +367,7 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     spellCooldowns: {},
     targetId: null,
     partyId: null,
+    friends: [],
     buffs: [],
     isAttacking: false,
     lastAttackAt: 0,

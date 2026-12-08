@@ -23,6 +23,7 @@ import {
   type CharacterSlotSummary,
   type ChatMessage,
   type ClassId,
+  type FriendStatusEntry,
   type GuildState,
   type GuildSummary,
   type NpcDialoguePayload,
@@ -30,12 +31,16 @@ import {
   type PartyState,
   type PendingGuildInvite,
   type PendingPartyInvite,
+  type PendingTradeInvite,
+  type PlayerInspectSnapshot,
   type PlayerState,
+  type PublicPlayer,
   type QuestCompleteEvent,
   type ResourceNodeState,
   type ScrollResult,
   type ServerMessage,
   type ServerPublicConfig,
+  type TradeSessionState,
   type UpgradeResult,
   type ZoneMapData,
   type ZoneSnapshot
@@ -381,6 +386,12 @@ let currentGuild: GuildState | null = null;
 let currentGuildDirectory: GuildSummary[] = [];
 let pendingPartyInvites: PendingPartyInvite[] = [];
 let pendingGuildInvites: PendingGuildInvite[] = [];
+let currentFriends: FriendStatusEntry[] = [];
+let pendingTradeInvites: PendingTradeInvite[] = [];
+let activeTrade: TradeSessionState | null = null;
+let inspectedPlayerSnapshot: PlayerInspectSnapshot | null = null;
+let chatPrefillText = '';
+let actionPopoverPlayer: PublicPlayer | null = null;
 let inspectedBuffId: string | null = null;
 const chatLog: ChatMessage[] = [];
 const openWindows = new Map<ModalId, FloatingWindowEntry>();
@@ -403,10 +414,15 @@ const dockInventoryBtn = document.getElementById('dock-inventory') as HTMLButton
 const dockTalentsBtn = document.getElementById('dock-talents') as HTMLButtonElement | null;
 const dockGuildBtn = document.getElementById('dock-guild') as HTMLButtonElement | null;
 const dockPartyBtn = document.getElementById('dock-party') as HTMLButtonElement | null;
+const dockFriendsBtn = document.getElementById('dock-friends') as HTMLButtonElement | null;
 const dockBadgeInventory = document.getElementById('dock-badge-inventory');
 const dockBadgeTalents = document.getElementById('dock-badge-talents');
 const dockBadgeParty = document.getElementById('dock-badge-party');
 const dockBadgeGuild = document.getElementById('dock-badge-guild');
+const dockBadgeFriends = document.getElementById('dock-badge-friends');
+const dockBadgeSlayer = document.getElementById('dock-badge-slayer');
+const dockBadgePets = document.getElementById('dock-badge-pets');
+const playerActionPopover = document.getElementById('player-action-popover') as HTMLDivElement;
 let activeDialogue: NpcDialoguePayload | null = null;
 let questCompleteEvent: QuestCompleteEvent | null = null;
 const npcSpriteUrlCache = new Map<string, string>();
@@ -1060,6 +1076,9 @@ network.subscribe((msg: ServerMessage) => {
       currentGuildDirectory = msg.guildDirectory ?? [];
       pendingPartyInvites = msg.pendingPartyInvites ?? [];
       pendingGuildInvites = msg.pendingGuildInvites ?? [];
+      currentFriends = msg.friends ?? [];
+      pendingTradeInvites = msg.pendingTradeInvites ?? [];
+      activeTrade = msg.activeTrade ?? null;
       renderer.self = msg.player;
       renderer.map = msg.map;
       renderer.connected = true;
@@ -1083,6 +1102,7 @@ network.subscribe((msg: ServerMessage) => {
     case 'zone_change':
       skillingUi.hideFishing();
       skillingUi.setWoodcutState(null);
+      hidePlayerActionPopover();
       selfPlayer = msg.player;
       currentMap = msg.map;
       renderer.self = msg.player;
@@ -1094,7 +1114,8 @@ network.subscribe((msg: ServerMessage) => {
       showToast(`Entered ${msg.map.name}`, 'info');
       break;
 
-    case 'state':
+    case 'state': {
+      const prevTradeId = activeTrade?.id ?? null;
       selfPlayer = msg.self;
       currentSnapshot = msg.snapshot;
       currentParties = msg.parties;
@@ -1102,9 +1123,28 @@ network.subscribe((msg: ServerMessage) => {
       if (msg.guildDirectory !== undefined) currentGuildDirectory = msg.guildDirectory;
       if (msg.pendingPartyInvites !== undefined) pendingPartyInvites = msg.pendingPartyInvites;
       if (msg.pendingGuildInvites !== undefined) pendingGuildInvites = msg.pendingGuildInvites;
+      if (msg.friends !== undefined) currentFriends = msg.friends;
+      if (msg.pendingTradeInvites !== undefined) pendingTradeInvites = msg.pendingTradeInvites;
+      if (msg.activeTrade !== undefined) activeTrade = msg.activeTrade;
+      const nextTradeId = activeTrade?.id ?? null;
+      if (actionPopoverPlayer && !msg.snapshot.players.some((p) => p.id === actionPopoverPlayer?.id)) {
+        hidePlayerActionPopover();
+      }
       renderer.setSnapshot(msg.self, msg.snapshot);
       updateHud();
+      if (!prevTradeId && nextTradeId) {
+        hidePlayerActionPopover();
+        openGameModal('trade');
+      } else if (prevTradeId && !nextTradeId && openWindows.has('trade')) {
+        closeGameWindow('trade', true);
+      }
       refreshOpenModalIfChanged();
+      break;
+    }
+
+    case 'player_inspect':
+      inspectedPlayerSnapshot = msg.snapshot;
+      openGameModal('inspect');
       break;
 
     case 'effects':
@@ -1173,6 +1213,7 @@ network.subscribe((msg: ServerMessage) => {
       else if (msg.npc.role === 'merchant') openGameModal('merchant');
       else if (msg.npc.role === 'skilling_vendor' || msg.npc.role === 'miner') openGameModal('skilling_vendor');
       else if (msg.npc.role === 'banker') openGameModal('bank');
+      else if (msg.npc.role === 'slayer_master') openGameModal('slayer');
       break;
 
     case 'npc_dialogue':
@@ -1319,6 +1360,7 @@ const joystick = new DynamicJoystick({
   },
   onEntityTap: (hit) => {
     hapticTap(hit.kind === 'monster');
+    if (hit.kind !== 'player') hidePlayerActionPopover();
     switch (hit.kind) {
       case 'monster':
         renderer.facePoint(hit.monster.x, hit.monster.y);
@@ -1326,6 +1368,9 @@ const joystick = new DynamicJoystick({
         break;
       case 'npc':
         network.send({ type: 'interact_npc', npcId: hit.npc.id });
+        break;
+      case 'player':
+        showPlayerActionPopover(hit.player);
         break;
       case 'obelisk':
         network.send({ type: 'interact_obelisk', obeliskId: hit.obelisk.id });
@@ -1348,11 +1393,89 @@ const joystick = new DynamicJoystick({
     }
   },
   onGroundTap: () => {
+    if (actionPopoverPlayer) {
+      hidePlayerActionPopover();
+      return true;
+    }
     if (selfPlayer?.targetId) {
       network.send({ type: 'target', monsterId: null });
       return true;
     }
     return false;
+  }
+});
+
+function startWhisperTo(targetName: string): void {
+  const clean = targetName.trim();
+  if (!clean) return;
+  chatPrefillText = clean.includes(' ') ? `/w "${clean}" ` : `/w ${clean} `;
+  openGameModal('chat');
+}
+
+function hidePlayerActionPopover(): void {
+  actionPopoverPlayer = null;
+  if (playerActionPopover) {
+    playerActionPopover.hidden = true;
+    playerActionPopover.innerHTML = '';
+  }
+}
+
+function showPlayerActionPopover(target: PublicPlayer): void {
+  actionPopoverPlayer = target;
+  const cls = CLASS_DEFS[target.classId];
+  const sub = target.subClass ? SUBCLASS_DEFS[target.subClass] : null;
+  const isFriend = currentFriends.some((f) => f.name.toLowerCase() === target.name.toLowerCase());
+  const guildTag = target.guildTag
+    ? `<span class="popover-guild-tag" style="color:${escapeHudHtml(target.guildColor ?? '#f5c85c')}">[${escapeHudHtml(target.guildTag)}]</span> `
+    : '';
+  playerActionPopover.innerHTML = `
+    <div class="player-popover-head">
+      <div class="player-popover-identity">
+        <div class="player-popover-name">${guildTag}<strong>${escapeHudHtml(target.name)}</strong> <span class="lvl-tag">Lv.${target.level}</span></div>
+        <div class="player-popover-class" style="color:${sub ? sub.color : cls.accentColor}">${escapeHudHtml(sub ? sub.name : cls.name)}</div>
+      </div>
+      <button type="button" class="window-x-btn" data-popover-close="1" aria-label="Close">✕</button>
+    </div>
+    <div class="player-popover-actions">
+      <button type="button" class="btn-secondary btn-xs" data-popover-action="inspect">Inspect</button>
+      <button type="button" class="btn-primary btn-xs" data-popover-action="trade">Trade</button>
+      <button type="button" class="btn-secondary btn-xs" data-popover-action="whisper">Whisper</button>
+      <button type="button" class="btn-secondary btn-xs" data-popover-action="friend">${isFriend ? '✓ Friend' : '+Friend'}</button>
+      <button type="button" class="btn-secondary btn-xs" data-popover-action="party">Party</button>
+    </div>
+  `;
+  playerActionPopover.hidden = false;
+  playerActionPopover.style.zIndex = String(++topWindowZ);
+}
+
+playerActionPopover?.addEventListener('click', (ev) => {
+  const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('button');
+  if (!btn) return;
+  if (btn.dataset.popoverClose) {
+    hidePlayerActionPopover();
+    return;
+  }
+  const target = actionPopoverPlayer;
+  if (!target) return;
+  const action = btn.dataset.popoverAction;
+  hapticTap(false);
+  if (action === 'inspect') {
+    network.send({ type: 'inspect_player', targetId: target.id });
+    hidePlayerActionPopover();
+  } else if (action === 'trade') {
+    network.send({ type: 'trade_request', targetPlayerId: target.id });
+    hidePlayerActionPopover();
+  } else if (action === 'whisper') {
+    const name = target.name;
+    hidePlayerActionPopover();
+    startWhisperTo(name);
+  } else if (action === 'friend') {
+    const isFriend = currentFriends.some((f) => f.name.toLowerCase() === target.name.toLowerCase());
+    network.send({ type: isFriend ? 'friend_remove' : 'friend_add', targetName: target.name });
+    hidePlayerActionPopover();
+  } else if (action === 'party') {
+    network.send({ type: 'party_invite', targetName: target.name });
+    hidePlayerActionPopover();
   }
 });
 
@@ -1504,6 +1627,10 @@ window.addEventListener('keydown', (ev) => {
     return;
   }
   if (key === 'escape') {
+    if (actionPopoverPlayer) {
+      hidePlayerActionPopover();
+      return;
+    }
     if (activeSurface === 'menu' && isMenuDockOpen) {
       setMenuDockOpen(false);
     } else if (openWindows.size > 0) {
@@ -2212,6 +2339,12 @@ function getModalIconKey(id: ModalId): MenuIconKey {
     case 'cooking':
     case 'skilling_vendor':
       return 'skills';
+    case 'slayer':
+      return 'slayer';
+    case 'world_map':
+      return 'world_map';
+    case 'pets':
+      return 'pets';
     case 'quests':
     case 'dialogue':
     case 'quest_complete':
@@ -2226,6 +2359,12 @@ function getModalIconKey(id: ModalId): MenuIconKey {
       return 'party';
     case 'guild':
       return 'guild';
+    case 'friends':
+      return 'friends';
+    case 'inspect':
+      return 'inspect';
+    case 'trade':
+      return 'trade';
     case 'codex':
       return 'codex';
     case 'chat':
@@ -2295,6 +2434,8 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
     case 'chat':
     case 'settings':
       return Math.min(450, vw - 36);
+    case 'trade':
+      return Math.min(560, vw - 24);
     case 'dialogue':
     case 'quest_complete':
       return Math.min(540, vw - 28);
@@ -2569,9 +2710,12 @@ function toggleGameWindow(id: ModalId): void {
   openGameModal(id);
 }
 
-function closeGameWindow(id: ModalId): void {
+function closeGameWindow(id: ModalId, fromServer = false): void {
   const win = openWindows.get(id);
   if (!win) return;
+  if (!fromServer && id === 'trade' && activeTrade) {
+    network.send({ type: 'trade_cancel' });
+  }
   win.el.remove();
   openWindows.delete(id);
 
@@ -2594,6 +2738,9 @@ function closeTopmostGameWindow(): void {
 }
 
 function closeGameModal(): void {
+  if (openWindows.has('trade') && activeTrade) {
+    network.send({ type: 'trade_cancel' });
+  }
   for (const win of openWindows.values()) {
     win.el.remove();
   }
@@ -2636,6 +2783,19 @@ function refreshOpenModalIfChanged(): void {
     qc: selfPlayer.quickConsumables,
     qu: selfPlayer.quests,
     pinQ: selfPlayer.pinnedQuestId ?? null,
+    slTask: selfPlayer.slayerTask ?? null,
+    slPts: selfPlayer.slayerPoints ?? 0,
+    slStr: selfPlayer.slayerStreak ?? 0,
+    slBlk: selfPlayer.slayerBlockedMonsters ?? [],
+    slUnl: selfPlayer.slayerUnlocks ?? [],
+    zn: selfPlayer.zoneId,
+    discZ: selfPlayer.discoveredZones ?? [],
+    homeCd: Math.max(0, Math.ceil(((selfPlayer.homeTeleportReadyAt ?? 0) - (currentSnapshot?.serverTime ?? Date.now())) / 1000)),
+    ftCd: Math.max(0, Math.ceil(((selfPlayer.fastTravelReadyAt ?? 0) - (currentSnapshot?.serverTime ?? Date.now())) / 1000)),
+    pets: selfPlayer.ownedPets ?? [],
+    actPet: selfPlayer.activePetId ?? null,
+    petLoot: selfPlayer.petAutoLoot ?? true,
+    petFeed: selfPlayer.petAutoFeedThreshold ?? 35,
     selQ: selectedQuestId,
     qFilt: questFilter,
     qSrch: questSearch,
@@ -2662,6 +2822,23 @@ function refreshOpenModalIfChanged(): void {
     gldDir: currentGuildDirectory,
     pInv: pendingPartyInvites,
     gInv: pendingGuildInvites,
+    frd: currentFriends,
+    tInv: pendingTradeInvites,
+    trd: activeTrade
+      ? {
+          id: activeTrade.id,
+          rev: activeTrade.revision,
+          sg: activeTrade.self.gold,
+          pg: activeTrade.partner.gold,
+          sl: activeTrade.self.locked,
+          sc: activeTrade.self.confirmed,
+          pl: activeTrade.partner.locked,
+          pc: activeTrade.partner.confirmed,
+          si: activeTrade.self.items.length,
+          pi: activeTrade.partner.items.length
+        }
+      : null,
+    insp: inspectedPlayerSnapshot?.id ?? null,
     near: (currentSnapshot?.players ?? []).map((p) => `${p.id}:${p.guildTag ?? ''}`),
     forgeSel: selectedForgeItemId,
     charm: useSafeCharm,
@@ -2684,6 +2861,11 @@ function buildModalContext(winId: ModalId): ModalContext {
     guildDirectory: currentGuildDirectory,
     pendingPartyInvites,
     pendingGuildInvites,
+    friends: currentFriends,
+    pendingTradeInvites,
+    activeTrade,
+    inspectedPlayer: inspectedPlayerSnapshot,
+    chatPrefillText,
     nearbyPlayers: currentSnapshot?.players ?? [],
     serverNow: currentSnapshot?.serverTime ?? Date.now(),
     chatLog,
@@ -2797,6 +2979,12 @@ function buildModalContext(winId: ModalId): ModalContext {
       hapticTap(false);
       renderGameWindow('settings');
     },
+    onStartWhisper: (targetName: string) => {
+      startWhisperTo(targetName);
+    },
+    onClearChatPrefill: () => {
+      chatPrefillText = '';
+    },
     onOpenModal: (nextModal: ModalId) => {
       openGameModal(nextModal);
     },
@@ -2817,9 +3005,10 @@ function renderGameWindow(id: ModalId): void {
         }
       : null;
 
+  const hadChatPrefill = id === 'chat' && Boolean(chatPrefillText);
   const existingChatInput = id === 'chat' ? win.bodyEl.querySelector<HTMLInputElement>('#chat-input') : null;
   const preservedChat =
-    existingChatInput
+    existingChatInput && !hadChatPrefill
       ? {
           value: existingChatInput.value,
           focused: activeEl === existingChatInput,
@@ -2993,19 +3182,33 @@ buffPopover.addEventListener('click', (ev) => {
 });
 
 document.addEventListener('pointerdown', (ev) => {
-  if (!inspectedBuffId) return;
   const target = ev.target as Node | null;
-  if (target && (hudBuffs.contains(target) || buffPopover.contains(target))) return;
-  inspectedBuffId = null;
-  lastBuffSig = '';
-  buffPopover.hidden = true;
-  buffPopover.innerHTML = '';
+  if (inspectedBuffId) {
+    if (!target || (!hudBuffs.contains(target) && !buffPopover.contains(target))) {
+      inspectedBuffId = null;
+      lastBuffSig = '';
+      buffPopover.hidden = true;
+      buffPopover.innerHTML = '';
+    }
+  }
+  if (actionPopoverPlayer && playerActionPopover && (!target || !playerActionPopover.contains(target))) {
+    // Allow canvas tap handler to replace/close it; dismiss if tapping elsewhere in HUD
+    if (target && target !== canvas) {
+      hidePlayerActionPopover();
+    }
+  }
 });
 
 inviteBanner.addEventListener('click', (ev) => {
   const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('button');
   if (!btn) return;
-  if (btn.dataset.bannerAcceptParty) {
+  if (btn.dataset.bannerAcceptTrade) {
+    network.send({ type: 'trade_respond', fromPlayerId: btn.dataset.bannerAcceptTrade, accept: true });
+    hapticTap(false);
+  } else if (btn.dataset.bannerDeclineTrade) {
+    network.send({ type: 'trade_respond', fromPlayerId: btn.dataset.bannerDeclineTrade, accept: false });
+    hapticTap(false);
+  } else if (btn.dataset.bannerAcceptParty) {
     network.send({ type: 'party_respond_invite', partyId: btn.dataset.bannerAcceptParty, accept: true });
     hapticTap(false);
   } else if (btn.dataset.bannerDeclineParty) {
@@ -3021,24 +3224,34 @@ inviteBanner.addEventListener('click', (ev) => {
 });
 
 function renderInviteBanner(): void {
-  const pInv = pendingPartyInvites[0];
-  const gInv = !pInv ? pendingGuildInvites[0] : undefined;
-  const sig = pInv
-    ? `p:${pInv.partyId}:${pInv.sentAt}`
-    : gInv
-      ? `g:${gInv.guildId}:${gInv.sentAt}`
-      : '';
+  const tInv = pendingTradeInvites[0];
+  const pInv = !tInv ? pendingPartyInvites[0] : undefined;
+  const gInv = !tInv && !pInv ? pendingGuildInvites[0] : undefined;
+  const sig = tInv
+    ? `t:${tInv.fromPlayerId}:${tInv.sentAt}`
+    : pInv
+      ? `p:${pInv.partyId}:${pInv.sentAt}`
+      : gInv
+        ? `g:${gInv.guildId}:${gInv.sentAt}`
+        : '';
   if (sig === lastInviteBannerSig) return;
   lastInviteBannerSig = sig;
 
-  if (!pInv && !gInv) {
+  if (!tInv && !pInv && !gInv) {
     inviteBanner.hidden = true;
     inviteBanner.innerHTML = '';
     return;
   }
 
   inviteBanner.hidden = false;
-  if (pInv) {
+  if (tInv) {
+    inviteBanner.innerHTML = `
+      <span class="invite-banner-text"><strong>${escapeHudHtml(tInv.fromName)}</strong> (Lv.${tInv.fromLevel}) wants to <strong>Trade</strong> with you!</span>
+      <span class="invite-banner-actions">
+        <button type="button" class="invite-btn-accept" data-banner-accept-trade="${escapeHudHtml(tInv.fromPlayerId)}">Accept Trade</button>
+        <button type="button" class="invite-btn-decline" data-banner-decline-trade="${escapeHudHtml(tInv.fromPlayerId)}">Decline</button>
+      </span>`;
+  } else if (pInv) {
     inviteBanner.innerHTML = `
       <span class="invite-banner-text"><strong>${escapeHudHtml(pInv.inviterName)}</strong> invited you to party <strong>${escapeHudHtml(pInv.partyName)}</strong></span>
       <span class="invite-banner-actions">
@@ -3129,6 +3342,43 @@ function updateHud(): void {
       dockBadgeParty.hidden = true;
     }
     dockPartyBtn.classList.toggle('has-points', hasPartyInvite);
+  }
+  if (dockFriendsBtn && dockBadgeFriends) {
+    const hasTradeInv = pendingTradeInvites.length > 0;
+    const onlineFriends = currentFriends.filter((f) => f.online).length;
+    if (hasTradeInv) {
+      dockBadgeFriends.hidden = false;
+      dockBadgeFriends.textContent = `${pendingTradeInvites.length}!`;
+      dockBadgeFriends.classList.add('dock-badge-gold');
+    } else if (onlineFriends > 0) {
+      dockBadgeFriends.hidden = false;
+      dockBadgeFriends.textContent = `${onlineFriends}`;
+      dockBadgeFriends.classList.remove('dock-badge-gold');
+    } else {
+      dockBadgeFriends.hidden = true;
+    }
+    dockFriendsBtn.classList.toggle('has-points', hasTradeInv);
+  }
+  if (dockBadgeSlayer) {
+    const task = selfPlayer.slayerTask;
+    if (task && task.killed < task.required) {
+      dockBadgeSlayer.hidden = false;
+      dockBadgeSlayer.textContent = `${task.killed}/${task.required}`;
+    } else if ((selfPlayer.slayerPoints ?? 0) >= 25) {
+      dockBadgeSlayer.hidden = false;
+      dockBadgeSlayer.textContent = `${selfPlayer.slayerPoints}p`;
+    } else {
+      dockBadgeSlayer.hidden = true;
+    }
+  }
+  if (dockBadgePets) {
+    const ownedCount = selfPlayer.ownedPets?.length ?? 0;
+    if (ownedCount > 0) {
+      dockBadgePets.hidden = false;
+      dockBadgePets.textContent = selfPlayer.activePetId ? '★' : `${ownedCount}`;
+    } else {
+      dockBadgePets.hidden = true;
+    }
   }
 
   const hpPct = Math.max(0, Math.min(100, (selfPlayer.hp / Math.max(1, selfPlayer.maxHp)) * 100));
@@ -3324,8 +3574,17 @@ function updateHud(): void {
                   ? 'Shop'
                   : bestNpc.role === 'pq_guide'
                     ? 'PQ'
-                    : 'Talk';
-    npcNearbyBadge.textContent = questMarker === 'turnin' ? '?' : questMarker === 'available' ? '!' : '💬';
+                    : bestNpc.role === 'slayer_master'
+                      ? 'Slayer'
+                      : 'Talk';
+    npcNearbyBadge.textContent =
+      questMarker === 'turnin'
+        ? '?'
+        : questMarker === 'available'
+          ? '!'
+          : bestNpc.role === 'slayer_master'
+            ? '☠'
+            : '💬';
     npcNearbyLabel.textContent = `${roleVerb}: ${shortName}`;
     btnNpcNearby.classList.toggle('npc-pill-quest', questMarker === 'turnin' || questMarker === 'available');
     btnNpcNearby.title = `Interact with ${bestNpc.name} (T)`;
@@ -3366,11 +3625,13 @@ function updateHud(): void {
         : '';
     targetName.textContent = targeted.isBoss
       ? `♛ ${targeted.name}${affixNote}`
-      : targeted.isTreasureGoblin
-        ? `💰 ${targeted.name}`
-        : targeted.isElite
-          ? `★ ${targeted.name}${affixNote}`
-          : targeted.name;
+      : targeted.isSuperior
+        ? `☠ ${targeted.name} [SUPERIOR]`
+        : targeted.isTreasureGoblin
+          ? `💰 ${targeted.name}`
+          : targeted.isElite
+            ? `★ ${targeted.name}${affixNote}`
+            : targeted.name;
     targetLevel.textContent = `Lv.${targeted.level}`;
     targetHpFill.style.width = `${Math.max(0, (targeted.hp / Math.max(1, targeted.maxHp)) * 100)}%`;
     targetHpText.textContent =

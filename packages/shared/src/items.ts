@@ -1506,6 +1506,44 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     sellValue: 340,
     stackable: false,
     defaultRarity: 'epic'
+  },
+  slayer_helm: {
+    id: 'slayer_helm',
+    name: 'Black Slayer Helm',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 1,
+    baseStats: { attack: 6, magic: 6, defense: 12, maxHp: 45, critChance: 5 },
+    icon: 'helm',
+    description: 'Forged by Slayer Master Vex. Grants +15% Damage & +10% Crit Chance against your active Slayer task!',
+    sellValue: 180,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  imbued_heart_charm: {
+    id: 'imbued_heart_charm',
+    name: 'Imbued Heart Charm',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 3,
+    baseStats: { attack: 10, magic: 12, defense: 8, maxHp: 55, maxMp: 40, critChance: 8 },
+    icon: 'amulet',
+    description: 'Pulsing crystalline trophy heart dropped by Superior Slayer Monsters or redeemed from Slayer Master Vex.',
+    sellValue: 360,
+    stackable: false,
+    defaultRarity: 'mythic'
+  },
+  town_return_scroll: {
+    id: 'town_return_scroll',
+    name: 'Town Return Scroll',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'scroll_town',
+    description: 'MapleStory-style Return Scroll. Instantly warps you safely to Valenhold Haven with no cooldown!',
+    sellValue: 15,
+    stackable: true,
+    defaultRarity: 'uncommon'
   }
 };
 
@@ -1528,6 +1566,7 @@ export const SCROLL_TEMPLATE_IDS = [
 export const MERCHANT_STOCK: Array<{ templateId: string; price: number }> = [
   { templateId: 'health_potion', price: 25 },
   { templateId: 'mana_potion', price: 25 },
+  { templateId: 'town_return_scroll', price: 35 },
   { templateId: 'wooden_fishing_pole', price: 30 },
   { templateId: 'iron_hatchet', price: 30 },
   { templateId: 'bronze_pickaxe', price: 30 },

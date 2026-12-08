@@ -6,11 +6,17 @@ export type MenuIconKey =
   | 'talents'
   | 'spells'
   | 'skills'
+  | 'slayer'
+  | 'world_map'
+  | 'pets'
   | 'quests'
   | 'forge'
   | 'bank'
   | 'party'
   | 'guild'
+  | 'friends'
+  | 'trade'
+  | 'inspect'
   | 'codex'
   | 'chat'
   | 'settings'
@@ -439,6 +445,188 @@ const MENU_ICON_SPECS: Record<MenuIconKey, SpriteSpec> = {
       '..dwWWWWWd......',
       '..dWWWWWWd......',
       '..dddddddd......',
+      '................',
+      '................'
+    ]
+  },
+
+  // 15. Slayer — Iconic OSRS Bone Skull pierced by a Crimson-Runed Slayer Blade
+  slayer: {
+    palette: {
+      w: '#f5f2eb',
+      b: '#d6cfc2',
+      d: '#8c8376',
+      k: '#1c1414',
+      r: '#f43f5e',
+      R: '#be123c',
+      s: '#cbd5e1',
+      g: '#facc15'
+    },
+    rows: [
+      '.............ss.',
+      '....wwwww...ss..',
+      '...wwwwbbb.sr...',
+      '..wwwwbbbbds....',
+      '..wwkkwbbkkd....',
+      '..wwkRwbbkRd....',
+      '..wwwbbbbbb.....',
+      '...wwbbkbbd.....',
+      '....wbbbbd......',
+      '...s.wkwk.......',
+      '..gs..bdb.......',
+      '.gRg............',
+      '..g.............',
+      '................',
+      '................',
+      '................'
+    ]
+  },
+
+  // 16. World Map — Folded Parchment Realm Atlas with Emerald Lands, Azure Water & Red Waystone Pin
+  world_map: {
+    palette: {
+      p: '#f2dfb3',
+      P: '#d9bc7e',
+      d: '#8c6b3b',
+      g: '#59b859',
+      G: '#35823d',
+      b: '#38bdf8',
+      r: '#ef4444',
+      y: '#fde047'
+    },
+    rows: [
+      '................',
+      '.......rr.......',
+      '......ryyr......',
+      '..pppP.rr.Ppp...',
+      '.pggPPd..dPggp..',
+      '.pgGppdPPdpgGp..',
+      '.pbbppdPPdppgp..',
+      '.pbbppdggdppPp..',
+      '.pPppPdGGdppPp..',
+      '.pPggPdPPdbbpP..',
+      '.pPGgPdPPdbbpP..',
+      '.pPppPdPPdpppP..',
+      '..ddddddddddd...',
+      '................',
+      '................',
+      '................'
+    ]
+  },
+
+  // 17. Follower Pets — Warm Golden Companion Paw Emblem
+  pets: {
+    palette: {
+      y: '#fde68a',
+      g: '#f5b041',
+      G: '#c97b24',
+      d: '#784212',
+      r: '#fb7185'
+    },
+    rows: [
+      '................',
+      '................',
+      '....gg....gg....',
+      '...gygG..gygG...',
+      '...gGGd..gGGd...',
+      '.gg.dd....dd.gg.',
+      'gygG........gygG',
+      'gGGd..gggg..gGGd',
+      '.dd..gyyygG..dd.',
+      '....gyyrrggG....',
+      '....gyrrrrgG....',
+      '...gyyrrrrggG...',
+      '...gGGGGGGGGd...',
+      '....dddddddd....',
+      '................',
+      '................'
+    ]
+  },
+
+  // 18. Friends — Twin Golden & Emerald Companion Silhouettes
+  friends: {
+    palette: {
+      y: '#fef08a',
+      g: '#facc15',
+      G: '#ca8a04',
+      d: '#713f12',
+      e: '#6ee7b7',
+      E: '#10b981',
+      D: '#065f46'
+    },
+    rows: [
+      '................',
+      '................',
+      '....gggg........',
+      '...gyyyyg..eee..',
+      '...gyyyyg.eEEee.',
+      '....gggg..eEEEe.',
+      '..gggggggg.eee..',
+      '.gGGGGGGGGg.....',
+      '.gGggGGggGgeee..',
+      '.gGggggggGeEEEe.',
+      '.gGGGGGGGGeeEEe.',
+      '..dddddddd.DDD..',
+      '................',
+      '................',
+      '................',
+      '................'
+    ]
+  },
+
+  // 19. Trade — Golden Balanced Merchant Scales
+  trade: {
+    palette: {
+      y: '#fef9c3',
+      g: '#facc15',
+      G: '#ca8a04',
+      d: '#78350f'
+    },
+    rows: [
+      '................',
+      '.......gg.......',
+      '......gyyg......',
+      '..gggggggggggg..',
+      '..g..d.gg.d..g..',
+      '.d...d.gg.d...d.',
+      '.d..d..gg..d..d.',
+      'gggggg.gg.gggggg',
+      '.gGGg..gg..gGGg.',
+      '..dd...gg...dd..',
+      '.......gg.......',
+      '......gGGg......',
+      '....ggGGGGgg....',
+      '...dddddddddd...',
+      '................',
+      '................'
+    ]
+  },
+
+  // 20. Inspect — Sapphire-Lens Golden Magnifying Glass
+  inspect: {
+    palette: {
+      w: '#f0f9ff',
+      b: '#7dd3fc',
+      B: '#0284c7',
+      g: '#facc15',
+      G: '#b45309',
+      d: '#78350f'
+    },
+    rows: [
+      '................',
+      '....gggggg......',
+      '...gbbwwbbg.....',
+      '..gbwwbbbbbg....',
+      '..gbwbbbbBBg....',
+      '..gbbbbBBBBg....',
+      '..gbbBBBBBBg....',
+      '...gBBBBBBg.....',
+      '....ggggggG.....',
+      '.........gGG....',
+      '..........gGG...',
+      '...........gGG..',
+      '............dd..',
+      '................',
       '................',
       '................'
     ]

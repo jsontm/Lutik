@@ -3097,7 +3097,371 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'set_damage_skin', skinId: 'ember' }, 1500);
     expect(hero.damageSkin).toBe('ember');
   });
+
+  it('supports OSRS Slayer Skill, Slayer Master Vex, Streak Points, Skip/Block, Black Slayer Helm bonus, and Superior Monsters', async () => {
+    const store = new MemoryCharacterStore();
+    // Deterministic low RNG (0.02 < 0.08) triggers Superior Monster spawn & Mythic Imbued Heart drop!
+    const world = new GameWorld(store, () => 0.02);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('SlayerHero', 'knight', (m) => msgs.push(m));
+    hero.level = 5;
+
+    // 1. Vex the Slayer Master stands in Valenhold Haven and opens the Slayer modal
+    const vex = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_slayer')!;
+    expect(vex).toBeTruthy();
+    expect(vex.role).toBe('slayer_master');
+    hero.x = vex.x;
+    hero.y = vex.y + 1;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_npc', npcId: 'npc_slayer' }, 1000);
+    expect(msgs.some((m) => m.type === 'npc_open' && m.npc.id === 'npc_slayer')).toBe(true);
+
+    // 2. Request a Slayer Task -> assigns Emerald Slime with rng=0.02
+    world.handleMessage(hero.id, { type: 'slayer_assign_task' }, 1050);
+    expect(hero.slayerTask).toBeTruthy();
+    expect(hero.slayerTask!.monsterTemplateId).toBe('emerald_slime');
+    const assignedReq = hero.slayerTask!.required;
+    expect(assignedReq).toBeGreaterThanOrEqual(8);
+
+    // 3. Unlock Slayer Helm Mastery (40 pts) & Bigger & Badder (30 pts)
+    hero.slayerPoints = 120;
+    world.handleMessage(hero.id, { type: 'slayer_buy_unlock', unlockId: 'slayer_helm' }, 1100);
+    expect(hero.slayerUnlocks).toContain('slayer_helm');
+    const helm = hero.inventory.find((i) => i.templateId === 'slayer_helm')!;
+    expect(helm).toBeTruthy();
+    expect(hero.collectionLog?.slayer_helm ?? 0).toBeGreaterThanOrEqual(1);
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: helm.id }, 1120);
+    expect(hero.equipment.helm?.templateId).toBe('slayer_helm');
+
+    world.handleMessage(hero.id, { type: 'slayer_buy_unlock', unlockId: 'superior_foes' }, 1150);
+    expect(hero.slayerUnlocks).toContain('superior_foes');
+    expect(hero.slayerPoints).toBe(50);
+
+    // 4. Travel to Whispering Meadows and kill an Emerald Slime -> advances Slayer task, grants Slayer XP & spawns Superior Monster!
+    const toMeadows = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.targetZoneId === 'meadows')!;
+    hero.x = toMeadows.x;
+    hero.y = toMeadows.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: toMeadows.id }, 1200);
+    expect(hero.zoneId).toBe('meadows');
+
+    const meadowsZone = (
+      world as unknown as {
+        zones: Map<
+          string,
+          {
+            monsters: Map<
+              string,
+              { id: string; templateId: string; name: string; hp: number; maxHp: number; x: number; y: number; isSuperior?: boolean }
+            >;
+            loot: Map<string, { item?: { templateId: string } }>;
+          }
+        >;
+      }
+    ).zones.get('meadows')!;
+
+    const slime = Array.from(meadowsZone.monsters.values()).find((m) => m.templateId === 'emerald_slime')!;
+    expect(slime).toBeTruthy();
+    hero.slayerTask!.killed = hero.slayerTask!.required - 1; // 1 kill left to test task completion + Superior spawn!
+    hero.slayerStreak = 4; // Completing this 5th task grants 3x Streak Bonus (+30 pts)!
+    slime.hp = 1;
+    hero.x = slime.x - 1;
+    hero.y = slime.y;
+    world.handleMessage(hero.id, { type: 'target', monsterId: slime.id, hold: false }, 1300);
+    world.tick(1350);
+
+    // Task completed -> streak 5 (+30 pts!), Slayer XP gained, AND a glowing Superior Monster spawned!
+    expect(hero.slayerTask).toBeNull();
+    expect(hero.slayerStreak).toBe(5);
+    expect(hero.slayerCompletedTotal).toBe(1);
+    expect(hero.slayerPoints).toBe(80); // 50 + 30 (5th task 3x bonus!)
+    expect(hero.skills.slayer.xp > 0 || hero.skills.slayer.level > 1).toBe(true);
+
+    const superior = Array.from(meadowsZone.monsters.values()).find((m) => m.isSuperior);
+    expect(superior).toBeTruthy();
+    expect(superior!.name).toBe('Choking Emerald Ooze');
+
+    // 5. Defeat the Superior Monster -> +10 Bonus Slayer Points, 10x Slayer XP, Mythic Imbued Heart drops, and Superior despawns cleanly!
+    const ptsBeforeSup = hero.slayerPoints!;
+    superior!.hp = 1;
+    hero.x = superior!.x - 1;
+    hero.y = superior!.y;
+    world.handleMessage(hero.id, { type: 'target', monsterId: superior!.id, hold: false }, 2900);
+    world.tick(2950);
+
+    expect(hero.slayerPoints).toBe(ptsBeforeSup + 10);
+    expect(meadowsZone.monsters.has(superior!.id)).toBe(false);
+    expect(Array.from(meadowsZone.loot.values()).some((l) => l.item?.templateId === 'imbued_heart_charm')).toBe(true);
+
+    // 6. Test Skip (preserves streak!) & Block / Unblock
+    world.handleMessage(hero.id, { type: 'slayer_assign_task' }, 3100);
+    const taskBeforeSkip = hero.slayerTask!.monsterTemplateId;
+    world.handleMessage(hero.id, { type: 'slayer_skip_task' }, 3150);
+    expect(hero.slayerStreak).toBe(5); // Streak preserved!
+    expect(hero.slayerTask!.monsterTemplateId).not.toBe(taskBeforeSkip);
+
+    const toBlock = hero.slayerTask!.monsterTemplateId;
+    world.handleMessage(hero.id, { type: 'slayer_block_task' }, 3200);
+    expect(hero.slayerTask).toBeNull();
+    expect(hero.slayerBlockedMonsters).toContain(toBlock);
+
+    world.handleMessage(hero.id, { type: 'slayer_unblock_monster', monsterTemplateId: toBlock }, 3250);
+    expect(hero.slayerBlockedMonsters).not.toContain(toBlock);
+  });
+
+  it('supports World Map Waystones, Home Teleport, Town Return Scrolls, and Follower Pets (Auto-Loot, Auto-Feed & Rare Trophy Drops)', async () => {
+    const store = new MemoryCharacterStore();
+    // Low RNG (0.005) triggers rare OSRS trophy pet drops!
+    const world = new GameWorld(store, () => 0.005);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('AtlasTamer', 'knight', (m) => msgs.push(m));
+    hero.gold = 300;
+
+    // 1. Initially only Valenhold is discovered; fast travel to undiscovered Meadows is blocked!
+    expect(hero.discoveredZones).toEqual(['valenhold']);
+    world.handleMessage(hero.id, { type: 'fast_travel', targetZoneId: 'meadows' }, 1000);
+    expect(hero.zoneId).toBe('valenhold');
+
+    // Walk through portal to Meadows -> auto-discovers Meadows Waystone!
+    const toMeadows = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.targetZoneId === 'meadows')!;
+    hero.x = toMeadows.x;
+    hero.y = toMeadows.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: toMeadows.id }, 1100);
+    expect(hero.zoneId).toBe('meadows');
+    expect(hero.discoveredZones).toContain('meadows');
+
+    // 2. OSRS Home Teleport returns hero to Valenhold Haven for free & sets cooldown
+    world.handleMessage(hero.id, { type: 'home_teleport' }, 2000);
+    expect(hero.zoneId).toBe('valenhold');
+    expect((hero.homeTeleportReadyAt ?? 0)).toBeGreaterThan(2000);
+
+    // 3. Fast Travel from Valenhold Haven to discovered Meadows is FREE (0g)!
+    const goldBeforeFreeWarp = hero.gold;
+    world.handleMessage(hero.id, { type: 'fast_travel', targetZoneId: 'meadows' }, 2500);
+    expect(hero.zoneId).toBe('meadows');
+    expect(hero.gold).toBe(goldBeforeFreeWarp);
+
+    // Home Teleport on cooldown fails, but Town Return Scroll warps home immediately with no cooldown!
+    world.handleMessage(hero.id, { type: 'home_teleport' }, 3000);
+    expect(hero.zoneId).toBe('meadows');
+    const scroll = hero.inventory.find((i) => i.templateId === 'town_return_scroll')!;
+    expect(scroll).toBeTruthy();
+    world.handleMessage(hero.id, { type: 'use_item', itemId: scroll.id }, 3100);
+    expect(hero.zoneId).toBe('valenhold');
+
+    // 4. Adopt Valen Pup (120g) -> auto-summons, visible in PublicPlayer snapshot!
+    const goldBeforeAdopt = hero.gold;
+    world.handleMessage(hero.id, { type: 'pet_adopt', petId: 'valen_pup' }, 3500);
+    expect(hero.gold).toBe(goldBeforeAdopt - 120);
+    expect(hero.ownedPets).toContain('valen_pup');
+    expect(hero.activePetId).toBe('valen_pup');
+
+    // 5. Companion Auto-Loot sweeps ground gold & items within 3.2 tiles on tick!
+    const valenZone = (
+      world as unknown as {
+        zones: Map<string, { loot: Map<string, { id: string; x: number; y: number; gold?: number; item?: unknown; rarity: string; label: string; expiresAt: number }> }>;
+      }
+    ).zones.get('valenhold')!;
+    const lootId = 'pet_test_gold';
+    valenZone.loot.set(lootId, {
+      id: lootId,
+      x: hero.x + 2.5,
+      y: hero.y,
+      gold: 45,
+      rarity: 'common',
+      label: '45 Gold',
+      expiresAt: 999999
+    });
+    const goldBeforeLoot = hero.gold;
+    world.tick(4000);
+    expect(hero.gold).toBe(goldBeforeLoot + 45);
+    expect(valenZone.loot.has(lootId)).toBe(false);
+
+    // 6. Companion Auto-Feed automatically uses bound Q-slot Health Potion when HP <= 35%!
+    hero.hp = Math.floor(hero.maxHp * 0.25);
+    const potsBefore = hero.inventory.find((i) => i.templateId === 'health_potion')!.quantity;
+    world.tick(4200);
+    expect(hero.hp).toBeGreaterThan(Math.floor(hero.maxHp * 0.25));
+    expect(hero.inventory.find((i) => i.templateId === 'health_potion')!.quantity).toBe(potsBefore - 1);
+
+    // 7. Rare OSRS Trophy Pet Drop (Ember Hearth Fox while cooking with rng = 0.005 < 0.012!)
+    const vhFire = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
+    hero.x = vhFire.x;
+    hero.y = vhFire.y + 1;
+    hero.skills.cooking.level = 5;
+    hero.inventory.push(createItemInstance('raw_perch', { id: 'pet_raw_perch', quantity: 1 }));
+    hero.inventory.push(createItemInstance('oak_log', { id: 'pet_oak_log', quantity: 1 }));
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 4500);
+    expect(hero.ownedPets).toContain('hearth_fox');
+
+    // Summon Ember Hearth Fox & toggle Auto-Loot off / Auto-Feed 50%
+    world.handleMessage(hero.id, { type: 'pet_set_active', petId: 'hearth_fox' }, 4600);
+    expect(hero.activePetId).toBe('hearth_fox');
+    world.handleMessage(hero.id, { type: 'pet_set_settings', autoLoot: false, autoFeedThreshold: 50 }, 4650);
+    expect(hero.petAutoLoot).toBe(false);
+    expect(hero.petAutoFeedThreshold).toBe(50);
+  });
+
+  it('supports Friends list, private /w whispers, Player Inspect, and Two-Step Safe Player Trade', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgsA: ServerMessage[] = [];
+    const msgsB: ServerMessage[] = [];
+    const msgsC: ServerMessage[] = [];
+
+    const alice = await world.addPlayer('Alice', 'knight', (m) => msgsA.push(m));
+    const bob = await world.addPlayer('Bob', 'wizard', (m) => msgsB.push(m));
+    const carol = await world.addPlayer('Carol', 'ranger', (m) => msgsC.push(m));
+
+    alice.gold = 300;
+    bob.gold = 150;
+    bob.skills.slayer.level = 7;
+    bob.ownedPets = ['valen_pup'];
+    bob.activePetId = 'valen_pup';
+
+    // 1. Friends list: add online + offline friends, dedupe, block self-add, online-first sort, remove
+    world.handleMessage(alice.id, { type: 'friend_add', targetName: 'Alice' }, 1000);
+    expect(alice.friends).toEqual([]);
+
+    world.handleMessage(alice.id, { type: 'friend_add', targetName: 'OfflinePal' }, 1010);
+    world.handleMessage(alice.id, { type: 'friend_add', targetName: 'bob' }, 1020);
+    world.handleMessage(alice.id, { type: 'friend_add', targetName: 'BOB' }, 1030); // deduped!
+    expect(alice.friends).toEqual(['OfflinePal', 'Bob']);
+
+    const latestStateA = [...msgsA].reverse().find((m) => m.type === 'state');
+    expect(latestStateA && latestStateA.type === 'state' ? latestStateA.friends?.[0]?.name : '').toBe('Bob');
+    expect(latestStateA && latestStateA.type === 'state' ? latestStateA.friends?.[0]?.online : false).toBe(true);
+    expect(latestStateA && latestStateA.type === 'state' ? latestStateA.friends?.[1]?.name : '').toBe('OfflinePal');
+    expect(latestStateA && latestStateA.type === 'state' ? latestStateA.friends?.[1]?.online : true).toBe(false);
+
+    world.handleMessage(alice.id, { type: 'friend_remove', targetName: 'OfflinePal' }, 1040);
+    expect(alice.friends).toEqual(['Bob']);
+
+    // 2. Private Whispers (direct whisper message AND /w chat command) never leak to Carol!
+    msgsA.length = 0;
+    msgsB.length = 0;
+    msgsC.length = 0;
+    world.handleMessage(alice.id, { type: 'whisper', targetName: 'Bob', text: 'Meet at Valenhold forge!' }, 1100);
+    world.handleMessage(bob.id, { type: 'chat', channel: 'global', text: '/w Alice On my way!' }, 1120);
+
+    const whispersA = msgsA.filter((m) => m.type === 'chat' && m.message.channel === 'whisper');
+    const whispersB = msgsB.filter((m) => m.type === 'chat' && m.message.channel === 'whisper');
+    const whispersC = msgsC.filter((m) => m.type === 'chat' && m.message.channel === 'whisper');
+    expect(whispersA.length).toBe(2);
+    expect(whispersB.length).toBe(2);
+    expect(whispersC.length).toBe(0);
+
+    // 3. Player Inspect returns derived combat stats, Slayer Lv, active pet & worn equipment
+    msgsA.length = 0;
+    world.handleMessage(alice.id, { type: 'inspect_player', targetId: bob.id }, 1200);
+    const inspectMsg = msgsA.find((m) => m.type === 'player_inspect');
+    expect(inspectMsg?.type).toBe('player_inspect');
+    if (inspectMsg?.type === 'player_inspect') {
+      expect(inspectMsg.snapshot.name).toBe('Bob');
+      expect(inspectMsg.snapshot.slayerLevel).toBe(7);
+      expect(inspectMsg.snapshot.activePetId).toBe('valen_pup');
+      expect(inspectMsg.snapshot.equipment.weapon).toBeTruthy();
+      expect(inspectMsg.snapshot.magic).toBeGreaterThan(0);
+    }
+
+    // 4. Two-Step Safe Trade: locked item protection, anti-scam lock reset, bag-full safety, atomic swap!
+    const aliceSword = createItemInstance('mithril_warblade', { id: 'trade_sword_a', rarity: 'rare' });
+    const aliceLockedRing = createItemInstance('signet_of_lutik', { id: 'trade_locked_ring', rarity: 'epic' });
+    aliceLockedRing.locked = true;
+    const bobHelm = createItemInstance('iron_coif', { id: 'trade_helm_b', rarity: 'uncommon' });
+    alice.inventory.push(aliceSword, aliceLockedRing);
+    bob.inventory.push(bobHelm);
+
+    // Send & accept trade invite
+    msgsB.length = 0;
+    world.handleMessage(alice.id, { type: 'trade_request', targetPlayerId: bob.id }, 1300);
+    const bobInviteState = [...msgsB].reverse().find((m) => m.type === 'state');
+    expect(bobInviteState?.type === 'state' && bobInviteState.pendingTradeInvites?.length).toBe(1);
+
+    world.handleMessage(bob.id, { type: 'trade_respond', fromPlayerId: alice.id, accept: true }, 1350);
+    const getLatestTrade = (log: ServerMessage[]) => {
+      const st = [...log].reverse().find((m) => m.type === 'state');
+      return st && st.type === 'state' ? st.activeTrade ?? null : null;
+    };
+    expect(getLatestTrade(msgsA)?.partner.name).toBe('Bob');
+    expect(getLatestTrade(msgsB)?.partner.name).toBe('Alice');
+
+    // Locked item cannot be offered in trade; bag sell is blocked while trading
+    world.handleMessage(alice.id, { type: 'trade_toggle_item', itemId: aliceLockedRing.id }, 1360);
+    expect(getLatestTrade(msgsA)?.self.items.length).toBe(0);
+    world.handleMessage(alice.id, { type: 'sell_item', itemId: aliceSword.id }, 1365);
+    expect(alice.inventory.some((i) => i.id === aliceSword.id)).toBe(true);
+
+    // Offer items & gold -> Alice locks -> Bob edits gold -> ANTI-SCAM resets BOTH locks!
+    world.handleMessage(alice.id, { type: 'trade_toggle_item', itemId: aliceSword.id }, 1370);
+    world.handleMessage(alice.id, { type: 'trade_set_gold', gold: 50 }, 1380);
+    world.handleMessage(bob.id, { type: 'trade_toggle_item', itemId: bobHelm.id }, 1390);
+    world.handleMessage(bob.id, { type: 'trade_set_gold', gold: 100 }, 1400);
+
+    world.handleMessage(alice.id, { type: 'trade_lock' }, 1410);
+    expect(getLatestTrade(msgsA)?.self.locked).toBe(true);
+    const revBeforeEdit = getLatestTrade(msgsA)!.revision;
+
+    // Cannot confirm while only Alice is locked
+    world.handleMessage(alice.id, { type: 'trade_confirm' }, 1415);
+    expect(getLatestTrade(msgsA)?.self.confirmed).toBe(false);
+
+    // Bob lowers gold offer -> Alice's lock MUST automatically reset!
+    world.handleMessage(bob.id, { type: 'trade_set_gold', gold: 80 }, 1420);
+    const afterScamEdit = getLatestTrade(msgsA)!;
+    expect(afterScamEdit.self.locked).toBe(false);
+    expect(afterScamEdit.partner.locked).toBe(false);
+    expect(afterScamEdit.revision).toBeGreaterThan(revBeforeEdit);
+
+    // Bag-full safety: fill Bob's bag to MAX_INVENTORY_SIZE (32) + add a 2nd offered item from Alice -> refuses safely!
+    const aliceExtra = createItemInstance('leather_bracers', { id: 'trade_extra_a', rarity: 'common' });
+    alice.inventory.push(aliceExtra);
+    world.handleMessage(alice.id, { type: 'trade_toggle_item', itemId: aliceExtra.id }, 1430);
+    while (bob.inventory.length < MAX_INVENTORY_SIZE) {
+      bob.inventory.push(createItemInstance('iron_coif', { id: `filler_${bob.inventory.length}`, rarity: 'common' }));
+    }
+    world.handleMessage(alice.id, { type: 'trade_lock' }, 1440);
+    world.handleMessage(bob.id, { type: 'trade_lock' }, 1450);
+    world.handleMessage(alice.id, { type: 'trade_confirm' }, 1460);
+    world.handleMessage(bob.id, { type: 'trade_confirm' }, 1470);
+    // Trade still active and un-swapped because Bob's bag would overflow (32 - 1 + 2 = 33 > 32)!
+    expect(getLatestTrade(msgsA)).toBeTruthy();
+    expect(alice.gold).toBe(300);
+    expect(bob.gold).toBe(150);
+
+    // Free 2 slots on Bob's bag -> both confirm -> atomic swap succeeds!
+    bob.inventory = bob.inventory.filter((i) => !i.id.startsWith('filler_'));
+    world.handleMessage(alice.id, { type: 'trade_confirm' }, 1480);
+    world.handleMessage(bob.id, { type: 'trade_confirm' }, 1490);
+    expect(getLatestTrade(msgsA)).toBeNull();
+    expect(getLatestTrade(msgsB)).toBeNull();
+    expect(alice.gold).toBe(300 - 50 + 80); // 330g
+    expect(bob.gold).toBe(150 - 80 + 50); // 120g
+    expect(alice.inventory.some((i) => i.templateId === 'iron_coif')).toBe(true);
+    expect(alice.inventory.some((i) => i.templateId === 'mithril_warblade')).toBe(false);
+    expect(bob.inventory.some((i) => i.templateId === 'mithril_warblade')).toBe(true);
+    expect(bob.inventory.some((i) => i.templateId === 'leather_bracers')).toBe(true);
+    expect(bob.collectionLog?.mithril_warblade).toBeGreaterThanOrEqual(1);
+
+    // 5. Auto-cancel on zone teleport and on disconnect!
+    world.handleMessage(alice.id, { type: 'trade_request', targetPlayerId: bob.id }, 1600);
+    world.handleMessage(bob.id, { type: 'trade_respond', fromPlayerId: alice.id, accept: true }, 1610);
+    expect(getLatestTrade(msgsA)).toBeTruthy();
+    const toMeadows = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.targetZoneId === 'meadows')!;
+    alice.x = toMeadows.x;
+    alice.y = toMeadows.y;
+    world.handleMessage(alice.id, { type: 'use_portal', portalId: toMeadows.id }, 1620);
+    expect(getLatestTrade(msgsA)).toBeNull();
+    expect(getLatestTrade(msgsB)).toBeNull();
+
+    // Disconnect cancel
+    world.handleMessage(bob.id, { type: 'trade_request', targetPlayerId: carol.id }, 1700);
+    world.handleMessage(carol.id, { type: 'trade_respond', fromPlayerId: bob.id, accept: true }, 1710);
+    expect(getLatestTrade(msgsB)).toBeTruthy();
+    await world.removePlayer(carol.id);
+    expect(getLatestTrade(msgsB)).toBeNull();
+  });
 });
+
 
 
 

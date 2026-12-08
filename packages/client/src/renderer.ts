@@ -22,6 +22,7 @@ import {
   type PortalState,
   type PqBonusChestState,
   type ProjectileState,
+  type PublicPlayer,
   type ResourceNodeState,
   type ShrineState,
   type TileType,
@@ -31,6 +32,7 @@ import {
 import { audio } from './audio';
 import { equipmentMapToAppearance, getCharacterSprite, type CharacterPose } from './characterSprites';
 import { getItemSpriteCanvas } from './itemSprites';
+import { getPetSpriteCanvas } from './petSprites';
 import { hash2d } from './pixelArt';
 import { VALENHOLD_BUILDINGS, VALENHOLD_PROPS } from './scenery';
 import type { SpriteAtlas } from './sprites';
@@ -76,6 +78,7 @@ interface ActiveChatBubble {
 export type TapPickResult =
   | { kind: 'monster'; monster: MonsterState }
   | { kind: 'npc'; npc: NpcState }
+  | { kind: 'player'; player: PublicPlayer }
   | { kind: 'obelisk'; obelisk: ObeliskState }
   | { kind: 'shrine'; shrine: ShrineState }
   | { kind: 'pq_chest'; chest: PqBonusChestState }
@@ -89,6 +92,7 @@ const ZOOM_STEPS = [1.0, 1.25, 0.82];
 export class WorldRenderer {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly smoothPos = new Map<string, VisualPos>();
+  private readonly petTrailPos = new Map<string, VisualPos>();
   private readonly locomotion = new Map<string, LocomotionTrack>();
   private readonly trails: TrailParticle[] = [];
   private readonly effects: ActiveVisualEffect[] = [];
@@ -528,6 +532,16 @@ export class WorldRenderer {
       const cy = (npc.y + 0.5) * ts;
       if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * 0.74) {
         return { kind: 'npc', npc };
+      }
+    }
+
+    for (const other of this.snapshot.players) {
+      if (this.self && other.id === this.self.id) continue;
+      const vp = this.smoothPos.get(other.id) ?? { x: other.x, y: other.y };
+      const cx = (vp.x + 0.5) * ts;
+      const cy = (vp.y + 0.5) * ts;
+      if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * 0.72) {
+        return { kind: 'player', player: other };
       }
     }
 
@@ -1585,7 +1599,9 @@ export class WorldRenderer {
                   ? '🏛 '
                   : npc.role === 'miner'
                     ? '⛏ '
-                    : '◈ ';
+                    : npc.role === 'slayer_master'
+                      ? '☠ '
+                      : '◈ ';
       yItems.push({
         sortY: (npc.y + 0.98) * ts,
         draw: () => {
@@ -1658,7 +1674,7 @@ export class WorldRenderer {
       const vp = this.getInterpolated(mon.id, mon.x, mon.y, isCharging ? dtSec * 2.4 : dtSec);
       const px = vp.x * ts;
       const py = vp.y * ts;
-      const scale = mon.isBoss ? 1.45 : mon.isElite ? 1.15 : 1;
+      const scale = mon.isBoss ? 1.45 : mon.isSuperior ? 1.34 : mon.isElite ? 1.15 : 1;
       const drawW = ts * scale;
       const drawH = ts * scale;
       const drawX = px + (ts - drawW) / 2;
@@ -1793,19 +1809,25 @@ export class WorldRenderer {
       yItems.push({
         sortY: (vp.y + 0.98) * ts,
         draw: () => {
-          // Diablo Elite Champion / Treasure Goblin ground aura rings
-          if (mon.isElite || mon.isTreasureGoblin) {
-            const auraPulse = 0.52 + 0.3 * Math.sin(now / 210 + mon.x * 2);
-            const auraColor = mon.isTreasureGoblin ? '#facc15' : mon.isBoss ? '#f59e0b' : '#fbbf24';
-            const rx = mon.isBoss ? ts * 0.68 : ts * 0.48;
+          // Diablo Elite Champion / Treasure Goblin / OSRS Superior Slayer ground aura rings
+          if (mon.isSuperior || mon.isElite || mon.isTreasureGoblin) {
+            const auraPulse = 0.56 + 0.32 * Math.sin(now / 180 + mon.x * 2);
+            const auraColor = mon.isSuperior
+              ? '#e879f9'
+              : mon.isTreasureGoblin
+                ? '#facc15'
+                : mon.isBoss
+                  ? '#f59e0b'
+                  : '#fbbf24';
+            const rx = mon.isBoss ? ts * 0.68 : mon.isSuperior ? ts * 0.6 : ts * 0.48;
             ctx.save();
             ctx.globalAlpha = auraPulse;
             ctx.strokeStyle = auraColor;
-            ctx.lineWidth = mon.isBoss ? 2.8 : 2.2;
+            ctx.lineWidth = mon.isBoss || mon.isSuperior ? 2.8 : 2.2;
             ctx.beginPath();
             ctx.ellipse(px + ts / 2, py + ts - 3, rx, rx * 0.48, 0, 0, Math.PI * 2);
             ctx.stroke();
-            ctx.fillStyle = `${auraColor}24`;
+            ctx.fillStyle = `${auraColor}2a`;
             ctx.fill();
             ctx.restore();
           }
@@ -1920,12 +1942,30 @@ export class WorldRenderer {
       });
 
       labelDraws.push(() => {
-        const barW = mon.isBoss ? Math.round(ts * 1.3) : mon.isElite ? Math.round(ts * 1.05) : Math.round(ts * 0.84);
+        const isSlayerTarget =
+          Boolean(this.self?.slayerTask) &&
+          this.self!.slayerTask!.monsterTemplateId === mon.templateId &&
+          this.self!.slayerTask!.killed < this.self!.slayerTask!.required;
+        const barW = mon.isBoss
+          ? Math.round(ts * 1.3)
+          : mon.isSuperior
+            ? Math.round(ts * 1.18)
+            : mon.isElite
+              ? Math.round(ts * 1.05)
+              : Math.round(ts * 0.84);
         const barX = px + (ts - barW) / 2;
         const barY = drawY - 7;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
         ctx.fillRect(barX - 1, barY - 1, barW + 2, 7);
-        ctx.fillStyle = mon.isBoss ? '#f59e0b' : mon.isElite ? '#fbbf24' : mon.isTreasureGoblin ? '#facc15' : '#d6453e';
+        ctx.fillStyle = mon.isBoss
+          ? '#f59e0b'
+          : mon.isSuperior
+            ? '#e879f9'
+            : mon.isElite
+              ? '#fbbf24'
+              : mon.isTreasureGoblin
+                ? '#facc15'
+                : '#d6453e';
         ctx.fillRect(barX, barY, Math.max(0, barW * (mon.hp / Math.max(1, mon.maxHp))), 5);
 
         if ((mon.eliteShieldHp ?? 0) > 0) {
@@ -1937,21 +1977,31 @@ export class WorldRenderer {
 
         const labelText = mon.isBoss
           ? `♛ ${mon.name}`
-          : mon.isTreasureGoblin
-            ? `💰 ${mon.name}`
-            : mon.isElite
-              ? `★ ${mon.name} Lv.${mon.level}`
-              : `${mon.name} Lv.${mon.level}`;
+          : mon.isSuperior
+            ? `☠ ${mon.name} Lv.${mon.level}`
+            : mon.isTreasureGoblin
+              ? `💰 ${mon.name}`
+              : mon.isElite
+                ? `★ ${mon.name} Lv.${mon.level}`
+                : isSlayerTarget
+                  ? `☠ ${mon.name} Lv.${mon.level}`
+                  : `${mon.name} Lv.${mon.level}`;
         const labelColor = mon.isBoss
           ? '#ffd54f'
-          : mon.isTreasureGoblin
-            ? '#fde047'
-            : mon.isElite
-              ? '#fbbf24'
-              : '#f0e6d8';
+          : mon.isSuperior
+            ? '#f0abfc'
+            : mon.isTreasureGoblin
+              ? '#fde047'
+              : mon.isElite
+                ? '#fbbf24'
+                : isSlayerTarget
+                  ? '#fda4af'
+                  : '#f0e6d8';
         this.drawWorldLabel(ctx, labelText, px + ts / 2, barY - 5, labelColor);
 
-        if (mon.affixes && mon.affixes.length > 0) {
+        if (mon.isSuperior) {
+          this.drawWorldLabel(ctx, '[★ SUPERIOR FOE]', px + ts / 2, barY - 19, '#e879f9');
+        } else if (mon.affixes && mon.affixes.length > 0) {
           const tags = mon.affixes.map((id) => ELITE_AFFIX_META[id]?.label ?? id.toUpperCase()).join(' • ');
           const tagColor = ELITE_AFFIX_META[mon.affixes[0]]?.color ?? '#fb923c';
           this.drawWorldLabel(ctx, `[${tags}]`, px + ts / 2, barY - 19, tagColor);
@@ -2091,6 +2141,53 @@ export class WorldRenderer {
       const drawY = isWizard
         ? py - 8 - Math.sin(now / 280 + vp.x) * 2.6 - (isMoving ? 1.8 : 0)
         : py;
+
+      // Render active Follower Pet (OSRS trophy companion / Valen Pup) trotting smoothly behind the player!
+      const activePetId = isSelf ? (this.self.activePetId ?? p.activePetId) : p.activePetId;
+      if (activePetId) {
+        const followOffX = (p.dir === 'left' ? 0.72 : -0.72);
+        const followOffY = 0.16;
+        const targetPetX = vp.x + followOffX;
+        const targetPetY = vp.y + followOffY;
+        let petPos = this.petTrailPos.get(p.id);
+        if (!petPos || Math.hypot(targetPetX - petPos.x, targetPetY - petPos.y) > 5.5) {
+          petPos = { x: targetPetX, y: targetPetY };
+          this.petTrailPos.set(p.id, petPos);
+        } else {
+          const lerp = Math.min(1, dtSec * 6.5);
+          petPos.x += (targetPetX - petPos.x) * lerp;
+          petPos.y += (targetPetY - petPos.y) * lerp;
+        }
+        const petDx = targetPetX - petPos.x;
+        const petDist = Math.hypot(petDx, targetPetY - petPos.y);
+        const petFaceLeft = Math.abs(petDx) > 0.04 ? petDx < 0 : p.dir === 'left';
+        const isFloatPet = activePetId === 'mini_rift_fiend' || activePetId === 'slayer_imp';
+        const petBob = isFloatPet
+          ? Math.sin(now / 210 + petPos.x) * 3.2 + 4
+          : petDist > 0.08
+            ? Math.abs(Math.sin(now / 95 + petPos.x * 2)) * 3.8
+            : Math.sin(now / 360 + petPos.x) * 0.9;
+        const petCanvas = getPetSpriteCanvas(activePetId);
+        const petDrawX = petPos.x * ts + ts * 0.16;
+        const petDrawY = petPos.y * ts + ts * 0.34 - petBob;
+        const petSize = Math.round(ts * 0.62);
+        yItems.push({
+          sortY: (petPos.y + 0.94) * ts,
+          draw: () => {
+            this.drawShadow(ctx, petDrawX + petSize / 2, petPos.y * ts + ts * 0.94, ts * 0.19);
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            if (petFaceLeft) {
+              ctx.translate(petDrawX + petSize, petDrawY);
+              ctx.scale(-1, 1);
+              ctx.drawImage(petCanvas, 0, 0, petSize, petSize);
+            } else {
+              ctx.drawImage(petCanvas, petDrawX, petDrawY, petSize, petSize);
+            }
+            ctx.restore();
+          }
+        });
+      }
 
       // During an auto-attack swing/shot or active right-stick / ability aim, orient sprite horizontally toward aim even while kiting!
       const activeSpellPreview = isSelf ? this.spellAimPreview : null;
@@ -3544,12 +3641,14 @@ export class WorldRenderer {
       if (!isExplored(m.x, m.y)) continue;
       ctx.fillStyle = m.isBoss
         ? '#ffd54f'
-        : m.isTreasureGoblin
-          ? '#fde047'
-          : m.isElite
-            ? '#c084fc'
-            : '#e05a4f';
-      const sz = m.isBoss || m.isElite ? mobDot + 0.8 : mobDot;
+        : m.isSuperior
+          ? '#e879f9'
+          : m.isTreasureGoblin
+            ? '#fde047'
+            : m.isElite
+              ? '#c084fc'
+              : '#e05a4f';
+      const sz = m.isBoss || m.isSuperior || m.isElite ? mobDot + 0.8 : mobDot;
       ctx.fillRect(x0 + m.x * scale, y0 + m.y * scale, sz, sz);
     }
 

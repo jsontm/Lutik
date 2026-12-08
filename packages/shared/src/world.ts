@@ -71,6 +71,13 @@ import {
   syncEquippedFromActiveBar,
   type CharacterStore
 } from './playerFactory.js';
+import {
+  PET_AUTO_FEED_COOLDOWN_MS,
+  PET_AUTO_LOOT_RADIUS,
+  PET_DEFS,
+  PET_DROP_CHANCES,
+  PET_FEED_THRESHOLDS
+} from './pets.js';
 import { PQ_DEFINITIONS, type PqDefinition } from './pq.js';
 import {
   applyQuestEvent,
@@ -92,6 +99,7 @@ import {
   FISHING_SPOT_TIERS,
   getBestToolInInventory,
   getCookingBurnChance,
+  getQuickConsumableSlots,
   MINING_ORE_TIERS,
   rollFishForSpot,
   SKILLING_VENDOR_STOCK,
@@ -120,7 +128,29 @@ import {
   isDamageSkinUnlocked,
   isJunkSellableItem
 } from './qol.js';
+import {
+  getSlayerTaskPointReward,
+  hasSlayerHelmBonus,
+  isPlayerOnSlayerTaskFor,
+  rollSlayerTask,
+  SLAYER_BLOCK_COST,
+  SLAYER_HELM_CRIT_BONUS,
+  SLAYER_HELM_DMG_MULT,
+  SLAYER_MAX_BLOCKS,
+  SLAYER_POOL_BY_MONSTER,
+  SLAYER_SHOP_STOCK,
+  SLAYER_SKIP_COST,
+  SLAYER_UNLOCK_DEFS,
+  SUPERIOR_IMBUED_HEART_CHANCE,
+  SUPERIOR_SPAWN_CHANCE
+} from './slayer.js';
 import { getSubClassSpells, SPELLS } from './spells.js';
+import {
+  HOME_TELEPORT_COOLDOWN_MS,
+  WAYSTONE_TRAVEL_COOLDOWN_MS,
+  WAYSTONE_WILD_TRAVEL_COST_GOLD,
+  WORLD_MAP_ZONE_MAP
+} from './worldMap.js';
 import type {
   ActiveBuff,
   ChatMessage,
@@ -133,6 +163,7 @@ import type {
   Direction,
   EliteAffixId,
   EquipSlot,
+  FriendStatusEntry,
   GroundAuraState,
   GroundLoot,
   GuildEmblem,
@@ -145,6 +176,9 @@ import type {
   PartyState,
   PendingGuildInvite,
   PendingPartyInvite,
+  PendingTradeInvite,
+  PetId,
+  PlayerInspectSnapshot,
   PlayerState,
   PqBonusChestState,
   PqInstanceInfo,
@@ -156,9 +190,12 @@ import type {
   ScrollResult,
   ServerMessage,
   ShrineState,
+  SlayerUnlockId,
   SpellBuffSpec,
   StatBlock,
   SubClassId,
+  TradeSessionState,
+  TradeSideState,
   UpgradeResult,
   ZoneMapData,
   ZoneSnapshot
@@ -294,6 +331,7 @@ interface ServerPlayer {
   lastTeleportAt: number;
   lastRegenAt: number;
   lastCombatAt: number;
+  lastPetAutoFeedAt?: number;
   pendingInteraction: PendingInteraction | null;
   fishingSession: ServerFishingSession | null;
   woodcutSession: ServerWoodcutSession | null;
@@ -323,6 +361,48 @@ export function canFitItemInInventory(player: Pick<PlayerState, 'inventory'>, it
   return player.inventory.length < MAX_INVENTORY_SIZE;
 }
 
+const MAX_FRIENDS_LIST = 40;
+const MAX_TRADE_ITEMS = 8;
+const TRADE_INVITE_TTL_MS = 45_000;
+const TRADE_MAX_DISTANCE = 10;
+
+interface ServerTradeSide {
+  playerId: string;
+  gold: number;
+  itemIds: string[];
+  locked: boolean;
+  confirmed: boolean;
+}
+
+interface ServerTradeSession {
+  id: string;
+  zoneId: string;
+  revision: number;
+  sideA: ServerTradeSide;
+  sideB: ServerTradeSide;
+  createdAt: number;
+}
+
+const TRADE_LOCKED_ACTIONS = new Set<ClientMessage['type']>([
+  'use_item',
+  'equip_item',
+  'unequip_slot',
+  'sell_item',
+  'sell_all_junk',
+  'buy_item',
+  'upgrade_item',
+  'apply_scroll',
+  'bank_deposit',
+  'bank_withdraw',
+  'bank_deposit_resources',
+  'toggle_lock_item',
+  'pq_buy_reward',
+  'slayer_buy_reward',
+  'cook_recipe',
+  'smith_recipe',
+  'pet_adopt'
+]);
+
 export class GameWorld {
   private readonly zones = new Map<string, ZoneRuntime>();
   private readonly players = new Map<string, ServerPlayer>();
@@ -331,6 +411,8 @@ export class GameWorld {
   private guildsDirty = false;
   private readonly pendingPartyInvites = new Map<string, PendingPartyInvite[]>();
   private readonly pendingGuildInvites = new Map<string, PendingGuildInvite[]>();
+  private readonly pendingTradeInvites = new Map<string, PendingTradeInvite[]>();
+  private readonly activeTradesByPlayer = new Map<string, ServerTradeSession>();
   private readonly pendingZoneEffects = new Map<string, CombatEffectEvent[]>();
   private tickHandle: ReturnType<typeof setInterval> | null = null;
   private saveHandle: ReturnType<typeof setInterval> | null = null;
@@ -385,6 +467,8 @@ export class GameWorld {
     y: number,
     opts?: {
       isElite?: boolean;
+      isSuperior?: boolean;
+      customName?: string;
       affixes?: EliteAffixId[];
       isTreasureGoblin?: boolean;
       hpScale?: number;
@@ -395,18 +479,23 @@ export class GameWorld {
     if (!tpl) return null;
     const id = `mon_${generateId().slice(0, 8)}`;
     const isElite = Boolean(opts?.isElite);
+    const isSuperior = Boolean(opts?.isSuperior);
     const isTreasureGoblin = Boolean(opts?.isTreasureGoblin || templateId === 'treasure_goblin');
     const affixes = opts?.affixes && opts.affixes.length > 0 ? [...opts.affixes] : undefined;
-    const hpScale = (opts?.hpScale ?? 1) * (isElite && !tpl.isBoss ? 1.65 : 1);
-    const atkScale = (opts?.atkScale ?? 1) * (isElite && !tpl.isBoss ? 1.25 : 1);
+    const hpScale = (opts?.hpScale ?? 1) * (isSuperior ? 2.8 : isElite && !tpl.isBoss ? 1.65 : 1);
+    const atkScale = (opts?.atkScale ?? 1) * (isSuperior ? 1.35 : isElite && !tpl.isBoss ? 1.25 : 1);
     const maxHp = Math.max(10, Math.round(tpl.maxHp * hpScale));
     const eliteShieldHp = affixes?.includes('shielded') ? Math.round(maxHp * 0.35) : undefined;
     const displayName =
-      isElite && !tpl.isBoss
-        ? `Champion ${tpl.name}`
-        : tpl.isBoss && zone.rift
-          ? `Rift Guardian ${tpl.name}`
-          : tpl.name;
+      opts?.customName
+        ? opts.customName
+        : isSuperior
+          ? `Superior ${tpl.name}`
+          : isElite && !tpl.isBoss
+            ? `Champion ${tpl.name}`
+            : tpl.isBoss && zone.rift
+              ? `Rift Guardian ${tpl.name}`
+              : tpl.name;
 
     const mon: ServerMonster = {
       id,
@@ -419,10 +508,11 @@ export class GameWorld {
       dir: 'down',
       hp: maxHp,
       maxHp,
-      level: tpl.level + (zone.rift ? Math.max(0, zone.rift.tierConfig.tier - 1) : 0),
+      level: tpl.level + (isSuperior ? 2 : 0) + (zone.rift ? Math.max(0, zone.rift.tierConfig.tier - 1) : 0),
       isBoss: tpl.isBoss,
       isTrainingDummy: Boolean(tpl.isTrainingDummy),
       isElite: isElite || undefined,
+      isSuperior: isSuperior || undefined,
       affixes,
       eliteShieldHp,
       isTreasureGoblin: isTreasureGoblin || undefined,
@@ -627,7 +717,10 @@ export class GameWorld {
       guild: this.getPlayerGuildSnapshot(state),
       guildDirectory: this.listGuildDirectory(),
       pendingPartyInvites: this.getPendingPartyInvites(state.id, nowMs),
-      pendingGuildInvites: this.getPendingGuildInvites(state.id, nowMs)
+      pendingGuildInvites: this.getPendingGuildInvites(state.id, nowMs),
+      friends: this.buildFriendsList(sp),
+      pendingTradeInvites: this.getPendingTradeInvites(state.id, nowMs),
+      activeTrade: this.buildTradeSessionViewForPlayer(state.id)
     });
 
     this.broadcastChat({
@@ -668,9 +761,18 @@ export class GameWorld {
       return;
     }
     this.cancelActiveSkilling(sp, false);
+    this.cancelTradeForPlayer(playerId, `${sp.state.name} disconnected.`, Date.now());
     this.leavePartyInternal(sp);
     this.pendingPartyInvites.delete(playerId);
     this.pendingGuildInvites.delete(playerId);
+    this.pendingTradeInvites.delete(playerId);
+    for (const [targetId, invites] of this.pendingTradeInvites.entries()) {
+      const next = invites.filter((inv) => inv.fromPlayerId !== playerId);
+      if (next.length !== invites.length) {
+        if (next.length > 0) this.pendingTradeInvites.set(targetId, next);
+        else this.pendingTradeInvites.delete(targetId);
+      }
+    }
     this.syncPlayerGuildInfo(sp.state, false);
     if (!options?.skipSave) {
       await this.store.save(sp.state);
@@ -692,6 +794,15 @@ export class GameWorld {
   handleMessage(playerId: string, msg: ClientMessage, nowMs = Date.now()): void {
     const sp = this.players.get(playerId);
     if (!sp) return;
+
+    if (TRADE_LOCKED_ACTIONS.has(msg.type) && this.activeTradesByPlayer.has(sp.state.id)) {
+      sp.send({
+        type: 'toast',
+        text: 'Finish or cancel your active Trade before modifying your Bag or Gold.',
+        tone: 'warning'
+      });
+      return;
+    }
 
     switch (msg.type) {
       case 'ping':
@@ -744,6 +855,39 @@ export class GameWorld {
         return;
       case 'set_damage_skin':
         this.handleSetDamageSkin(sp, msg.skinId);
+        return;
+      case 'slayer_assign_task':
+        this.handleSlayerAssignTask(sp, nowMs);
+        return;
+      case 'slayer_skip_task':
+        this.handleSlayerSkipTask(sp, nowMs);
+        return;
+      case 'slayer_block_task':
+        this.handleSlayerBlockTask(sp, nowMs);
+        return;
+      case 'slayer_unblock_monster':
+        this.handleSlayerUnblockMonster(sp, msg.monsterTemplateId);
+        return;
+      case 'slayer_buy_unlock':
+        this.handleSlayerBuyUnlock(sp, msg.unlockId, nowMs);
+        return;
+      case 'slayer_buy_reward':
+        this.handleSlayerBuyReward(sp, msg.templateId, nowMs);
+        return;
+      case 'home_teleport':
+        this.handleHomeTeleport(sp, nowMs);
+        return;
+      case 'fast_travel':
+        this.handleFastTravel(sp, msg.targetZoneId, nowMs);
+        return;
+      case 'pet_adopt':
+        this.handlePetAdopt(sp, msg.petId, nowMs);
+        return;
+      case 'pet_set_active':
+        this.handlePetSetActive(sp, msg.petId);
+        return;
+      case 'pet_set_settings':
+        this.handlePetSetSettings(sp, msg.autoLoot, msg.autoFeedThreshold);
         return;
       case 'buy_item':
         this.handleBuyItem(sp, msg.templateId, nowMs);
@@ -892,6 +1036,39 @@ export class GameWorld {
         return;
       case 'rift_leave':
         this.handleRiftLeave(sp);
+        return;
+      case 'friend_add':
+        this.handleFriendAdd(sp, msg.targetName, nowMs);
+        return;
+      case 'friend_remove':
+        this.handleFriendRemove(sp, msg.targetName, nowMs);
+        return;
+      case 'whisper':
+        this.handleWhisper(sp, msg.targetName, msg.text, nowMs);
+        return;
+      case 'inspect_player':
+        this.handleInspectPlayer(sp, msg.targetId, msg.targetName, nowMs);
+        return;
+      case 'trade_request':
+        this.handleTradeRequest(sp, msg.targetPlayerId, msg.targetName, nowMs);
+        return;
+      case 'trade_respond':
+        this.handleTradeRespond(sp, msg.fromPlayerId, Boolean(msg.accept), nowMs);
+        return;
+      case 'trade_set_gold':
+        this.handleTradeSetGold(sp, msg.gold, nowMs);
+        return;
+      case 'trade_toggle_item':
+        this.handleTradeToggleItem(sp, msg.itemId, nowMs);
+        return;
+      case 'trade_lock':
+        this.handleTradeLock(sp, nowMs);
+        return;
+      case 'trade_confirm':
+        this.handleTradeConfirm(sp, nowMs);
+        return;
+      case 'trade_cancel':
+        this.cancelTradeForPlayer(sp.state.id, `${sp.state.name} canceled the trade.`, nowMs);
         return;
       case 'chat':
         this.handleChat(sp, msg.channel, msg.text, nowMs);
@@ -2014,9 +2191,12 @@ export class GameWorld {
   ): number {
     if (mon.hp <= 0) return 0;
     const tpl = MONSTER_TEMPLATES[mon.templateId];
+    const hasHelmTaskBonus = hasSlayerHelmBonus(sp.state, mon.templateId);
+    const effectivePower = hasHelmTaskBonus ? powerMultiplier * SLAYER_HELM_DMG_MULT : powerMultiplier;
+    const effectiveExtraCrit = hasHelmTaskBonus ? extraCrit + SLAYER_HELM_CRIT_BONUS : extraCrit;
     const roll = rollPlayerDamage(sp.state, tpl.defense, {
-      powerMultiplier,
-      extraCritChance: extraCrit,
+      powerMultiplier: effectivePower,
+      extraCritChance: effectiveExtraCrit,
       isFallbackRanged,
       nowMs,
       rng: this.rng
@@ -2210,7 +2390,7 @@ export class GameWorld {
     mon.targetPlayerId = null;
     this.resetMonsterCombatState(mon);
 
-    if (tpl.respawnMs > 0 && !zone.pq && !zone.rift) {
+    if (tpl.respawnMs > 0 && !zone.pq && !zone.rift && !mon.isSuperior) {
       mon.respawnAt = nowMs + tpl.respawnMs;
     } else {
       zone.monsters.delete(mon.id);
@@ -2433,6 +2613,163 @@ export class GameWorld {
       } else if (!mon.isTreasureGoblin) {
         zone.rift.kills += 1;
       }
+    }
+
+    if (mon.isBoss) {
+      this.tryRollPetDrop(killer, zone, 'mini_rift_fiend', PET_DROP_CHANCES.boss, nowMs);
+    }
+
+    this.processSlayerKill(killer, zone, mon, nowMs);
+  }
+
+  private processSlayerKill(killer: ServerPlayer, zone: ZoneRuntime, mon: ServerMonster, nowMs: number): void {
+    const poolEntry = SLAYER_POOL_BY_MONSTER[mon.templateId];
+    const onTask = isPlayerOnSlayerTaskFor(killer.state, mon.templateId);
+    if (!onTask && !mon.isSuperior) return;
+
+    if (!killer.state.skills.slayer) {
+      killer.state.skills.slayer = { level: 1, xp: 0, xpToNext: 100 };
+    }
+
+    const baseSlayerXp = poolEntry?.xpPerKill ?? Math.max(20, Math.round((MONSTER_TEMPLATES[mon.templateId]?.xpReward ?? 25) * 0.9));
+    const slayerXp = mon.isSuperior ? baseSlayerXp * 10 : baseSlayerXp;
+    const slayerLeveled = grantSkillXp(killer.state.skills.slayer, slayerXp);
+    killer.dirtySave = true;
+
+    if (slayerLeveled) {
+      this.emitEffect(zone.id, {
+        kind: 'skillup',
+        fromX: killer.state.x,
+        fromY: killer.state.y,
+        toX: killer.state.x,
+        toY: killer.state.y,
+        text: `SLAYER LV.${killer.state.skills.slayer.level}!`,
+        color: '#f43f5e',
+        timestamp: nowMs
+      });
+      killer.send({
+        type: 'toast',
+        text: `Slayer Level Up! You reached Slayer Lv.${killer.state.skills.slayer.level}!`,
+        tone: 'success'
+      });
+    }
+
+    // Superior Slayer Monster bonus rewards (10x Slayer XP above + 10 bonus points + Rare+ loot + Imbued Heart roll!)
+    if (mon.isSuperior) {
+      this.tryRollPetDrop(killer, zone, 'slayer_imp', PET_DROP_CHANCES.superior, nowMs);
+      killer.state.slayerPoints = (killer.state.slayerPoints ?? 0) + 10;
+      const supPool = [
+        'valen_greatsword',
+        'frostweave_spire',
+        'windrunner_longbow',
+        'warden_plate',
+        'crown_of_embers',
+        'signet_of_lutik',
+        'starlight_mantle',
+        'starlight_pendant'
+      ];
+      const chosenTpl = supPool[Math.floor(this.rng() * supPool.length)];
+      const gearRar = rollRarity(this.rng, 'rare', 0.85);
+      const gear = createItemInstance(chosenTpl, { id: generateId(), rarity: gearRar, rng: this.rng });
+      this.spawnGroundLoot(
+        zone,
+        mon.x + 0.25,
+        mon.y,
+        { item: gear, rarity: gear.rarity, label: `[${RARITY_TABLE[gear.rarity].label}] ${gear.name}` },
+        nowMs
+      );
+      if (this.rng() < SUPERIOR_IMBUED_HEART_CHANCE) {
+        const heart = createItemInstance('imbued_heart_charm', { id: generateId(), rarity: 'mythic', rng: this.rng });
+        this.spawnGroundLoot(
+          zone,
+          mon.x - 0.25,
+          mon.y,
+          { item: heart, rarity: 'mythic', label: `[Mythic] ${heart.name}` },
+          nowMs
+        );
+        this.broadcastZoneToast(
+          zone.id,
+          `★ ${killer.state.name} received a Mythic Imbued Heart Charm from ${mon.name}!`,
+          'success'
+        );
+      }
+      killer.send({
+        type: 'toast',
+        text: `Superior Foe vanquished! +${slayerXp} Slayer XP & +10 Bonus Slayer Points!`,
+        tone: 'success'
+      });
+    }
+
+    if (!onTask || !killer.state.slayerTask) return;
+
+    const task = killer.state.slayerTask;
+    task.killed = Math.min(task.required, task.killed + 1);
+
+    // Chance to summon a glowing Superior Monster (Bigger & Badder unlock) on non-superior overworld kills
+    if (
+      !mon.isSuperior &&
+      !mon.isBoss &&
+      !zone.pq &&
+      !zone.rift &&
+      killer.state.slayerUnlocks?.includes('superior_foes') &&
+      this.rng() < SUPERIOR_SPAWN_CHANCE
+    ) {
+      const supName = poolEntry?.superiorName ?? `Superior ${mon.name}`;
+      const sup = this.spawnMonsterInZone(zone, mon.templateId, mon.x, mon.y, {
+        isSuperior: true,
+        customName: supName
+      });
+      if (sup) {
+        sup.targetPlayerId = killer.state.id;
+        this.emitEffect(zone.id, {
+          kind: 'warning',
+          fromX: mon.x,
+          fromY: mon.y,
+          toX: mon.x,
+          toY: mon.y,
+          text: '★ SUPERIOR FOE!',
+          color: '#e879f9',
+          timestamp: nowMs
+        });
+        this.broadcastZoneToast(
+          zone.id,
+          `★ A Superior Foe has appeared: ${supName}!`,
+          'warning'
+        );
+      }
+    }
+
+    // Complete Slayer Task when target count reached
+    if (task.killed >= task.required) {
+      const nextStreak = (killer.state.slayerStreak ?? 0) + 1;
+      killer.state.slayerStreak = nextStreak;
+      killer.state.slayerCompletedTotal = (killer.state.slayerCompletedTotal ?? 0) + 1;
+      const pts = getSlayerTaskPointReward(nextStreak, Boolean(task.extended));
+      killer.state.slayerPoints = (killer.state.slayerPoints ?? 0) + pts;
+      killer.state.slayerTask = null;
+      this.awardGuildContribution(killer, 25, nowMs);
+
+      const milestoneNote =
+        nextStreak % 10 === 0
+          ? ' (10-Task 5× Streak Bonus!)'
+          : nextStreak % 5 === 0
+            ? ' (5-Task 3× Streak Bonus!)'
+            : '';
+      this.emitEffect(zone.id, {
+        kind: 'levelup',
+        fromX: killer.state.x,
+        fromY: killer.state.y,
+        toX: killer.state.x,
+        toY: killer.state.y,
+        text: `SLAYER TASK DONE! +${pts} PTS`,
+        color: '#f43f5e',
+        timestamp: nowMs
+      });
+      killer.send({
+        type: 'toast',
+        text: `Slayer Task Complete! Streak #${nextStreak} • Earned +${pts} Slayer Points${milestoneNote}. Return to Vex for your next assignment!`,
+        tone: 'success'
+      });
     }
   }
 
@@ -2835,6 +3172,33 @@ export class GameWorld {
 
     const zone = this.getZoneForPlayer(sp);
 
+    if (tpl.id === 'town_return_scroll') {
+      if (zone.pq || zone.rift) {
+        sp.send({ type: 'toast', text: 'Use "Leave PQ / Rift" to exit an instanced dungeon first.', tone: 'warning' });
+        return;
+      }
+      const town = OVERWORLD_BLUEPRINTS.valenhold.map;
+      item.quantity -= 1;
+      if (item.quantity <= 0) {
+        sp.state.inventory = sp.state.inventory.filter((i) => i.id !== item.id);
+      }
+      const fromX = sp.state.x;
+      const fromY = sp.state.y;
+      this.teleportPlayer(sp, 'valenhold', town.spawnX, town.spawnY, nowMs);
+      this.emitEffect('valenhold', {
+        kind: 'blink',
+        fromX,
+        fromY,
+        toX: town.spawnX,
+        toY: town.spawnY,
+        text: 'TOWN RETURN!',
+        color: '#38bdf8',
+        timestamp: nowMs
+      });
+      sp.send({ type: 'toast', text: 'Used Town Return Scroll — warped safely to Valenhold Haven!', tone: 'success' });
+      return;
+    }
+
     if (tpl.id === 'ap_reset_scroll') {
       const refunded = getTotalEarnedAp(sp.state.level);
       sp.state.baseStats = { ...DEFAULT_CORE_STATS };
@@ -3129,6 +3493,442 @@ export class GameWorld {
       text: `Damage Skin set to ${skin.name}!`,
       tone: 'success'
     });
+  }
+
+  private handleSlayerAssignTask(sp: ServerPlayer, nowMs: number): void {
+    if (sp.state.slayerTask && sp.state.slayerTask.killed < sp.state.slayerTask.required) {
+      sp.send({
+        type: 'toast',
+        text: `Finish or skip your current task first: ${sp.state.slayerTask.killed}/${sp.state.slayerTask.required} ${sp.state.slayerTask.monsterName}.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const task = rollSlayerTask(sp.state, this.rng);
+    task.assignedAt = nowMs;
+    sp.state.slayerTask = task;
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: `Vex assigned you: Slay ${task.required} ${task.monsterName} in ${task.zoneName}!`,
+      tone: 'success'
+    });
+  }
+
+  private handleSlayerSkipTask(sp: ServerPlayer, nowMs: number): void {
+    const current = sp.state.slayerTask;
+    if (!current) {
+      sp.send({ type: 'toast', text: 'You have no active Slayer task to skip.', tone: 'warning' });
+      return;
+    }
+    const pts = sp.state.slayerPoints ?? 0;
+    if (pts < SLAYER_SKIP_COST) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${SLAYER_SKIP_COST} Slayer Points to skip a task (you have ${pts}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+    sp.state.slayerPoints = pts - SLAYER_SKIP_COST;
+    const nextTask = rollSlayerTask(sp.state, this.rng, current.monsterTemplateId);
+    nextTask.assignedAt = nowMs;
+    sp.state.slayerTask = nextTask;
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: `Task skipped (-${SLAYER_SKIP_COST} pts, streak kept!). New task: ${nextTask.required} ${nextTask.monsterName} in ${nextTask.zoneName}.`,
+      tone: 'info'
+    });
+  }
+
+  private handleSlayerBlockTask(sp: ServerPlayer, nowMs: number): void {
+    const current = sp.state.slayerTask;
+    if (!current) {
+      sp.send({ type: 'toast', text: 'You need an active Slayer task to block that monster.', tone: 'warning' });
+      return;
+    }
+    if (!sp.state.slayerBlockedMonsters) sp.state.slayerBlockedMonsters = [];
+    if (sp.state.slayerBlockedMonsters.includes(current.monsterTemplateId)) {
+      sp.send({ type: 'toast', text: `${current.monsterName} is already blocked.`, tone: 'info' });
+      return;
+    }
+    if (sp.state.slayerBlockedMonsters.length >= SLAYER_MAX_BLOCKS) {
+      sp.send({
+        type: 'toast',
+        text: `Block list is full (${SLAYER_MAX_BLOCKS}/${SLAYER_MAX_BLOCKS}). Unblock a monster first.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const pts = sp.state.slayerPoints ?? 0;
+    if (pts < SLAYER_BLOCK_COST) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${SLAYER_BLOCK_COST} Slayer Points to block ${current.monsterName} (you have ${pts}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+    sp.state.slayerPoints = pts - SLAYER_BLOCK_COST;
+    sp.state.slayerBlockedMonsters.push(current.monsterTemplateId);
+    sp.state.slayerTask = null;
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: `Blocked ${current.monsterName} (-${SLAYER_BLOCK_COST} pts). Request a fresh assignment from Vex!`,
+      tone: 'success'
+    });
+    void nowMs;
+  }
+
+  private handleSlayerUnblockMonster(sp: ServerPlayer, monsterTemplateId: string): void {
+    if (!sp.state.slayerBlockedMonsters) return;
+    const idx = sp.state.slayerBlockedMonsters.indexOf(monsterTemplateId);
+    if (idx === -1) return;
+    sp.state.slayerBlockedMonsters.splice(idx, 1);
+    sp.dirtySave = true;
+    const name = MONSTER_TEMPLATES[monsterTemplateId]?.name ?? monsterTemplateId;
+    sp.send({ type: 'toast', text: `Unblocked ${name} from your Slayer block list.`, tone: 'info' });
+  }
+
+  private handleSlayerBuyUnlock(sp: ServerPlayer, unlockId: SlayerUnlockId, nowMs: number): void {
+    const def = SLAYER_UNLOCK_DEFS[unlockId];
+    if (!def) return;
+    if (!sp.state.slayerUnlocks) sp.state.slayerUnlocks = [];
+    if (sp.state.slayerUnlocks.includes(unlockId)) {
+      sp.send({ type: 'toast', text: `${def.name} is already unlocked!`, tone: 'info' });
+      return;
+    }
+    const pts = sp.state.slayerPoints ?? 0;
+    if (pts < def.cost) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${def.cost} Slayer Points to unlock ${def.name} (you have ${pts}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (unlockId === 'slayer_helm') {
+      const helm = createItemInstance('slayer_helm', { id: generateId(), rarity: 'epic', rng: this.rng });
+      if (!this.addItemToInventory(sp.state, helm)) {
+        this.notifyInventoryFull(sp, helm.name, nowMs, true);
+        return;
+      }
+      recordCollectionLogItem(sp.state, 'slayer_helm');
+    }
+    sp.state.slayerPoints = pts - def.cost;
+    sp.state.slayerUnlocks.push(unlockId);
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text:
+        unlockId === 'slayer_helm'
+          ? `Unlocked ${def.name}! Black Slayer Helm added to your backpack.`
+          : `Unlocked ${def.name}!`,
+      tone: 'success'
+    });
+  }
+
+  private handleSlayerBuyReward(sp: ServerPlayer, templateId: string, nowMs: number): void {
+    const offer = SLAYER_SHOP_STOCK.find((o) => o.templateId === templateId);
+    if (!offer) return;
+    if (offer.requiresUnlock && !sp.state.slayerUnlocks?.includes(offer.requiresUnlock)) {
+      const unlockName = SLAYER_UNLOCK_DEFS[offer.requiresUnlock]?.name ?? offer.requiresUnlock;
+      sp.send({
+        type: 'toast',
+        text: `Unlock "${unlockName}" first to purchase this reward.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const pts = sp.state.slayerPoints ?? 0;
+    if (pts < offer.pointCost) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${offer.pointCost} Slayer Points (you have ${pts}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const tpl = ITEM_TEMPLATES[templateId];
+    if (!tpl) return;
+    const rarity = tpl.defaultRarity ?? (templateId === 'safe_charm' ? 'rare' : templateId === 'starlight_stone' ? 'uncommon' : 'common');
+    const inst = createItemInstance(templateId, { id: generateId(), rarity, rng: this.rng });
+    if (!this.addItemToInventory(sp.state, inst)) {
+      this.notifyInventoryFull(sp, inst.name, nowMs, true);
+      return;
+    }
+    recordCollectionLogItem(sp.state, templateId);
+    sp.state.slayerPoints = pts - offer.pointCost;
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: `Redeemed ${inst.name} for ${offer.pointCost} Slayer Points!`,
+      tone: 'success'
+    });
+  }
+
+  private handleHomeTeleport(sp: ServerPlayer, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    if (zone.pq || zone.rift) {
+      sp.send({ type: 'toast', text: 'Use "Leave PQ / Rift" to exit an instanced dungeon first.', tone: 'warning' });
+      return;
+    }
+    const readyAt = sp.state.homeTeleportReadyAt ?? 0;
+    if (nowMs < readyAt) {
+      const secs = Math.ceil((readyAt - nowMs) / 1000);
+      sp.send({
+        type: 'toast',
+        text: `Home Teleport recharging (${secs}s left). Tip: Use a Town Return Scroll for instant warp!`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const town = OVERWORLD_BLUEPRINTS.valenhold.map;
+    const fromX = sp.state.x;
+    const fromY = sp.state.y;
+    sp.state.homeTeleportReadyAt = nowMs + HOME_TELEPORT_COOLDOWN_MS;
+    this.teleportPlayer(sp, 'valenhold', town.spawnX, town.spawnY, nowMs);
+    this.emitEffect('valenhold', {
+      kind: 'blink',
+      fromX,
+      fromY,
+      toX: town.spawnX,
+      toY: town.spawnY,
+      text: 'HOME TELEPORT!',
+      color: '#fde047',
+      timestamp: nowMs
+    });
+    sp.send({ type: 'toast', text: 'Home Teleport complete — welcome back to Valenhold Haven!', tone: 'success' });
+  }
+
+  private handleFastTravel(sp: ServerPlayer, targetZoneId: string, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    if (zone.pq || zone.rift) {
+      sp.send({ type: 'toast', text: 'Leave your instanced dungeon before using Waystone Fast Travel.', tone: 'warning' });
+      return;
+    }
+    const node = WORLD_MAP_ZONE_MAP[targetZoneId];
+    const targetZone = this.zones.get(targetZoneId);
+    if (!node || !targetZone) return;
+    if (sp.state.zoneId === targetZoneId) {
+      sp.send({ type: 'toast', text: `You are already in ${node.name}.`, tone: 'info' });
+      return;
+    }
+    if (node.requiresQuestUnlock && !hasQuestUnlock(sp.state, node.requiresQuestUnlock)) {
+      const meta = QUEST_UNLOCK_METADATA[node.requiresQuestUnlock];
+      sp.send({
+        type: 'toast',
+        text: meta
+          ? `Waystone Sealed! Complete "${meta.questName}" to unlock ${node.name}.`
+          : `Waystone Sealed! Complete the required quest to enter ${node.name}.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const discovered = sp.state.discoveredZones ?? ['valenhold'];
+    if (!discovered.includes(targetZoneId)) {
+      sp.send({
+        type: 'toast',
+        text: `Undiscovered Waystone! Walk to ${node.name} once to unlock fast travel.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const readyAt = sp.state.fastTravelReadyAt ?? 0;
+    if (nowMs < readyAt) {
+      const secs = Math.ceil((readyAt - nowMs) / 1000);
+      sp.send({ type: 'toast', text: `Waystone channeling (${secs}s cooldown).`, tone: 'warning' });
+      return;
+    }
+    const cost = sp.state.zoneId === 'valenhold' ? 0 : WAYSTONE_WILD_TRAVEL_COST_GOLD;
+    if (cost > 0 && sp.state.gold < cost) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${cost}g to Waystone travel from the wilds (free from Valenhold Haven!).`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (cost > 0) {
+      sp.state.gold -= cost;
+    }
+    sp.state.fastTravelReadyAt = nowMs + WAYSTONE_TRAVEL_COOLDOWN_MS;
+    this.teleportPlayer(sp, targetZone.id, targetZone.map.spawnX, targetZone.map.spawnY, nowMs);
+    this.emitEffect(targetZone.id, {
+      kind: 'blink',
+      fromX: targetZone.map.spawnX,
+      fromY: targetZone.map.spawnY,
+      toX: targetZone.map.spawnX,
+      toY: targetZone.map.spawnY,
+      text: 'WAYSTONE WARP!',
+      color: node.accentColor,
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Fast traveled to ${node.name}${cost > 0 ? ` (-${cost}g)` : ' (Free from Valenhold!)'}.`,
+      tone: 'success'
+    });
+  }
+
+  private handlePetAdopt(sp: ServerPlayer, petId: PetId, nowMs: number): void {
+    const def = PET_DEFS[petId];
+    if (!def || !def.adoptCostGold) {
+      sp.send({ type: 'toast', text: 'This trophy pet can only be earned from rare drops!', tone: 'warning' });
+      return;
+    }
+    if (!sp.state.ownedPets) sp.state.ownedPets = [];
+    if (sp.state.ownedPets.includes(petId)) {
+      sp.send({ type: 'toast', text: `You already own ${def.name}!`, tone: 'info' });
+      return;
+    }
+    if (sp.state.gold < def.adoptCostGold) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${def.adoptCostGold}g to adopt ${def.name}.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    sp.state.gold -= def.adoptCostGold;
+    sp.state.ownedPets.push(petId);
+    if (!sp.state.activePetId) {
+      sp.state.activePetId = petId;
+    }
+    sp.dirtySave = true;
+    const zone = this.getZoneForPlayer(sp);
+    this.emitEffect(zone.id, {
+      kind: 'skillup',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `ADOPTED ${def.name.toUpperCase()}!`,
+      color: def.accentColor,
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Adopted ${def.name}! Auto-Loot & Auto-Feed are ready while your companion follows you.`,
+      tone: 'success'
+    });
+  }
+
+  private handlePetSetActive(sp: ServerPlayer, petId: PetId | null): void {
+    if (!petId) {
+      sp.state.activePetId = null;
+      sp.dirtySave = true;
+      sp.send({ type: 'toast', text: 'Dismissed your active follower pet.', tone: 'info' });
+      return;
+    }
+    const def = PET_DEFS[petId];
+    if (!def || !sp.state.ownedPets?.includes(petId)) {
+      sp.send({ type: 'toast', text: 'You have not unlocked this follower pet yet.', tone: 'warning' });
+      return;
+    }
+    sp.state.activePetId = petId;
+    sp.dirtySave = true;
+    sp.send({ type: 'toast', text: `Summoned ${def.name} to follow you!`, tone: 'success' });
+  }
+
+  private handlePetSetSettings(sp: ServerPlayer, autoLoot?: boolean, autoFeedThreshold?: number): void {
+    if (typeof autoLoot === 'boolean') {
+      sp.state.petAutoLoot = autoLoot;
+    }
+    if (typeof autoFeedThreshold === 'number' && (PET_FEED_THRESHOLDS as readonly number[]).includes(autoFeedThreshold)) {
+      sp.state.petAutoFeedThreshold = autoFeedThreshold;
+    }
+    sp.dirtySave = true;
+  }
+
+  private tryRollPetDrop(sp: ServerPlayer, zone: ZoneRuntime, petId: PetId, chance: number, nowMs: number): void {
+    const def = PET_DEFS[petId];
+    if (!def) return;
+    if (!sp.state.ownedPets) sp.state.ownedPets = [];
+    if (sp.state.ownedPets.includes(petId)) return;
+    if (this.rng() >= chance) return;
+
+    sp.state.ownedPets.push(petId);
+    if (!sp.state.activePetId) {
+      sp.state.activePetId = petId;
+    }
+    sp.dirtySave = true;
+
+    this.emitEffect(zone.id, {
+      kind: 'levelup',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `★ PET DROP: ${def.name.toUpperCase()}!`,
+      color: def.accentColor,
+      timestamp: nowMs
+    });
+    this.broadcastZoneToast(
+      zone.id,
+      `★ RARE PET DROP! ${sp.state.name} has a funny feeling like they're being followed by ${def.name}!`,
+      'success'
+    );
+  }
+
+  private tickCompanionPet(sp: ServerPlayer, zone: ZoneRuntime, nowMs: number): void {
+    if (!sp.state.activePetId) return;
+
+    // 1. MapleStory-style Companion Auto-Loot (silently sweeps gold & fittable drops within PET_AUTO_LOOT_RADIUS)
+    if (sp.state.petAutoLoot !== false && zone.loot.size > 0) {
+      for (const loot of Array.from(zone.loot.values())) {
+        if (Math.hypot(loot.x - sp.state.x, loot.y - sp.state.y) > PET_AUTO_LOOT_RADIUS) continue;
+        if (loot.gold && loot.gold > 0) {
+          sp.state.gold += loot.gold;
+          zone.loot.delete(loot.id);
+          sp.dirtySave = true;
+          this.emitEffect(zone.id, {
+            kind: 'loot',
+            fromX: loot.x,
+            fromY: loot.y,
+            toX: sp.state.x,
+            toY: sp.state.y,
+            text: `+${loot.gold}g`,
+            color: '#f5cc62',
+            timestamp: nowMs
+          });
+        } else if (loot.item && canFitItemInInventory(sp.state, loot.item)) {
+          if (this.addItemToInventory(sp.state, loot.item)) {
+            zone.loot.delete(loot.id);
+            sp.dirtySave = true;
+            this.emitEffect(zone.id, {
+              kind: 'loot',
+              fromX: loot.x,
+              fromY: loot.y,
+              toX: sp.state.x,
+              toY: sp.state.y,
+              text: loot.item.name,
+              color: RARITY_TABLE[loot.item.rarity].color,
+              timestamp: nowMs
+            });
+          }
+        }
+      }
+    }
+
+    // 2. MapleStory-style Companion Auto-Feed (feeds bound Q-slot healing food/potion at HP % threshold)
+    const threshold = sp.state.petAutoFeedThreshold ?? 35;
+    if (threshold > 0 && sp.state.hp > 0 && sp.state.maxHp > 0 && !this.activeTradesByPlayer.has(sp.state.id)) {
+      const hpPct = (sp.state.hp / sp.state.maxHp) * 100;
+      if (hpPct <= threshold && nowMs >= (sp.lastPetAutoFeedAt ?? 0) + PET_AUTO_FEED_COOLDOWN_MS) {
+        const [qSlotTplId] = getQuickConsumableSlots(sp.state);
+        const qTpl = ITEM_TEMPLATES[qSlotTplId];
+        if (qTpl && (qTpl.healHp ?? 0) > 0) {
+          const item = sp.state.inventory.find((i) => i.templateId === qSlotTplId && i.quantity > 0);
+          if (item) {
+            sp.lastPetAutoFeedAt = nowMs;
+            this.handleUseItem(sp, item.id, nowMs);
+          }
+        }
+      }
+    }
   }
 
   private handleBuyItem(sp: ServerPlayer, templateId: string, nowMs = Date.now()): void {
@@ -4407,6 +5207,7 @@ export class GameWorld {
     const xpGain = Math.round(baseXpGain * gatherStats.gatherXpMultiplier);
     this.grantLifeSkillXp(sp, zone, 'fishing', xpGain, nowMs);
     this.incrementDiaryStat(sp.state, 'fishCaught', fishQty);
+    this.tryRollPetDrop(sp, zone, 'silver_heron', PET_DROP_CHANCES.fishing, nowMs);
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -4533,6 +5334,7 @@ export class GameWorld {
 
       this.grantLifeSkillXp(sp, zone, 'mining', xpGain, nowMs);
       this.incrementDiaryStat(sp.state, 'oresMined', qty);
+      this.tryRollPetDrop(sp, zone, 'quarry_golem', PET_DROP_CHANCES.mining, nowMs);
       sp.dirtySave = true;
 
       this.emitEffect(zone.id, {
@@ -4580,6 +5382,7 @@ export class GameWorld {
 
     this.grantLifeSkillXp(sp, zone, 'woodcutting', xpGain, nowMs);
     this.incrementDiaryStat(sp.state, 'logsChopped', qty);
+    this.tryRollPetDrop(sp, zone, 'timber_beaver', PET_DROP_CHANCES.woodcutting, nowMs);
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -4699,6 +5502,9 @@ export class GameWorld {
       this.grantLifeSkillXp(sp, zone, 'cooking', totalXp, nowMs);
     }
     this.incrementDiaryStat(sp.state, 'foodsCooked', succeeded);
+    if (succeeded > 0) {
+      this.tryRollPetDrop(sp, zone, 'hearth_fox', PET_DROP_CHANCES.cooking, nowMs);
+    }
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -4991,6 +5797,7 @@ export class GameWorld {
     if (!targetZone) return;
 
     this.cancelActiveSkilling(sp, true);
+    this.cancelTradeForPlayer(sp.state.id, `${sp.state.name} left the zone.`, nowMs);
     sp.state.zoneId = targetZone.id;
     sp.state.x = x;
     sp.state.y = y;
@@ -5002,6 +5809,17 @@ export class GameWorld {
     sp.dashUntil = 0;
     sp.lastTeleportAt = nowMs;
     sp.pendingInteraction = null;
+    if (OVERWORLD_BLUEPRINTS[targetZone.id]) {
+      if (!sp.state.discoveredZones) sp.state.discoveredZones = ['valenhold'];
+      if (!sp.state.discoveredZones.includes(targetZone.id)) {
+        sp.state.discoveredZones.push(targetZone.id);
+        sp.send({
+          type: 'toast',
+          text: `✦ Waystone Discovered: ${targetZone.map.name}! Fast travel unlocked on your World Map.`,
+          tone: 'success'
+        });
+      }
+    }
     sp.dirtySave = true;
 
     this.dispatchQuestEvent(sp, targetZone, { kind: 'zone_entered', zoneId: targetZone.id }, nowMs);
@@ -6240,6 +7058,45 @@ export class GameWorld {
     const text = rawText.trim().slice(0, 180);
     if (!text) return;
 
+    // Support OSRS / MapleStory /w <Hero> <message> and /whisper <Hero> <message> shortcuts in chat
+    const whisperMatch = /^(?:\/w|\/whisper)\s+(.+)$/i.exec(text);
+    if (whisperMatch) {
+      const rest = whisperMatch[1].trim();
+      let targetName = '';
+      let body = '';
+      if (rest.startsWith('"')) {
+        const closeQuote = rest.indexOf('"', 1);
+        if (closeQuote > 1) {
+          targetName = rest.slice(1, closeQuote).trim();
+          body = rest.slice(closeQuote + 1).trim();
+        }
+      }
+      if (!targetName) {
+        // Prefer matching an online player whose name may include spaces (longest match first)
+        const lowerRest = rest.toLowerCase();
+        const onlineMatches = Array.from(this.players.values())
+          .map((p) => p.state.name)
+          .filter((name) => lowerRest.startsWith(`${name.toLowerCase()} `))
+          .sort((a, b) => b.length - a.length);
+        if (onlineMatches.length > 0) {
+          targetName = onlineMatches[0];
+          body = rest.slice(targetName.length).trim();
+        } else {
+          const spIdx = rest.indexOf(' ');
+          if (spIdx > 0) {
+            targetName = rest.slice(0, spIdx).trim();
+            body = rest.slice(spIdx + 1).trim();
+          }
+        }
+      }
+      if (!targetName || !body) {
+        sp.send({ type: 'toast', text: 'Usage: /w HeroName your private message', tone: 'info' });
+        return;
+      }
+      this.handleWhisper(sp, targetName, body, nowMs);
+      return;
+    }
+
     const msg: ChatMessage = {
       id: generateId(),
       channel,
@@ -6276,6 +7133,661 @@ export class GameWorld {
     }
 
     this.broadcastChat(msg);
+  }
+
+  private handleFriendAdd(sp: ServerPlayer, rawTargetName: string, nowMs: number): void {
+    const cleaned = rawTargetName.replace(/[^a-zA-Z0-9 _-]/g, '').trim().slice(0, 18);
+    if (cleaned.length < 2) {
+      sp.send({ type: 'toast', text: 'Enter a valid hero name (2–18 characters).', tone: 'warning' });
+      return;
+    }
+    if (cleaned.toLowerCase() === sp.state.name.toLowerCase()) {
+      sp.send({ type: 'toast', text: 'You cannot add yourself to your Friends list.', tone: 'warning' });
+      return;
+    }
+    if (!Array.isArray(sp.state.friends)) sp.state.friends = [];
+    if (sp.state.friends.some((f) => f.toLowerCase() === cleaned.toLowerCase())) {
+      sp.send({ type: 'toast', text: `${cleaned} is already on your Friends list.`, tone: 'info' });
+      return;
+    }
+    if (sp.state.friends.length >= MAX_FRIENDS_LIST) {
+      sp.send({ type: 'toast', text: `Friends list is full (${MAX_FRIENDS_LIST}/${MAX_FRIENDS_LIST}).`, tone: 'warning' });
+      return;
+    }
+    const onlineTarget = this.findOnlinePlayerByName(cleaned);
+    const canonicalName = onlineTarget ? onlineTarget.state.name : cleaned;
+    sp.state.friends.push(canonicalName);
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: `Added ${canonicalName} to your Friends list${onlineTarget ? ' (Online)' : ''}.`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleFriendRemove(sp: ServerPlayer, rawTargetName: string, nowMs: number): void {
+    const cleaned = rawTargetName.trim().toLowerCase();
+    if (!cleaned || !Array.isArray(sp.state.friends)) return;
+    const before = sp.state.friends.length;
+    const removedName = sp.state.friends.find((f) => f.toLowerCase() === cleaned) ?? rawTargetName.trim();
+    sp.state.friends = sp.state.friends.filter((f) => f.toLowerCase() !== cleaned);
+    if (sp.state.friends.length !== before) {
+      sp.dirtySave = true;
+      sp.send({ type: 'toast', text: `Removed ${removedName} from your Friends list.`, tone: 'info' });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+    }
+  }
+
+  private buildFriendsList(sp: ServerPlayer): FriendStatusEntry[] {
+    const names = Array.isArray(sp.state.friends) ? sp.state.friends : [];
+    const entries: FriendStatusEntry[] = names.map((friendName) => {
+      const online = this.findOnlinePlayerByName(friendName);
+      if (!online) {
+        return { name: friendName, online: false };
+      }
+      const zoneName = this.zones.get(online.state.zoneId)?.map.name ?? online.state.zoneId;
+      return {
+        name: online.state.name,
+        online: true,
+        playerId: online.state.id,
+        level: online.state.level,
+        classId: online.state.classId,
+        subClass: online.state.subClass ?? null,
+        zoneId: online.state.zoneId,
+        zoneName,
+        guildTag: online.state.guildTag ?? null,
+        guildColor: online.state.guildColor ?? null
+      };
+    });
+    entries.sort((a, b) => {
+      if (a.online !== b.online) return a.online ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+    return entries;
+  }
+
+  private handleWhisper(sp: ServerPlayer, rawTargetName: string, rawText: string, nowMs: number): void {
+    const text = rawText.trim().slice(0, 180);
+    if (!text) return;
+    const target = this.findOnlinePlayerByName(rawTargetName);
+    if (!target) {
+      sp.send({
+        type: 'toast',
+        text: `Hero "${rawTargetName.trim()}" is not currently online.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (target.state.id === sp.state.id) {
+      sp.send({ type: 'toast', text: 'You cannot whisper yourself.', tone: 'warning' });
+      return;
+    }
+    const msg: ChatMessage = {
+      id: generateId(),
+      channel: 'whisper',
+      sender: sp.state.name,
+      senderId: sp.state.id,
+      targetName: target.state.name,
+      targetId: target.state.id,
+      text,
+      timestamp: nowMs
+    };
+    sp.send({ type: 'chat', message: msg });
+    target.send({ type: 'chat', message: msg });
+    target.send({
+      type: 'toast',
+      text: `[Whisper] ${sp.state.name}: ${text.slice(0, 72)}${text.length > 72 ? '…' : ''}`,
+      tone: 'info'
+    });
+  }
+
+  private handleInspectPlayer(
+    sp: ServerPlayer,
+    targetId: string | undefined,
+    targetName: string | undefined,
+    nowMs: number
+  ): void {
+    const target =
+      (targetId ? this.players.get(targetId) : undefined) ??
+      (targetName ? this.findOnlinePlayerByName(targetName) : undefined);
+    if (!target) {
+      sp.send({ type: 'toast', text: 'Hero is not online right now.', tone: 'warning' });
+      return;
+    }
+    const derived = computePlayerStats(target.state, nowMs);
+    const zoneName = this.zones.get(target.state.zoneId)?.map.name ?? target.state.zoneId;
+    const snapshot: PlayerInspectSnapshot = {
+      id: target.state.id,
+      name: target.state.name,
+      classId: target.state.classId,
+      subClass: target.state.subClass ?? null,
+      level: target.state.level,
+      zoneId: target.state.zoneId,
+      zoneName,
+      hp: target.state.hp,
+      maxHp: target.state.maxHp,
+      mp: target.state.mp,
+      maxMp: target.state.maxMp,
+      attack: derived.attackPower,
+      magic: derived.magicPower,
+      defense: derived.defense,
+      critChance: derived.critChance,
+      questPoints: getPlayerQuestPoints(target.state).earned,
+      slayerLevel: target.state.skills.slayer?.level ?? 1,
+      highestRiftTier: target.state.highestRiftTier ?? 0,
+      guildName: target.state.guildName ?? null,
+      guildTag: target.state.guildTag ?? null,
+      guildColor: target.state.guildColor ?? null,
+      activePetId: target.state.activePetId ?? null,
+      weaponUpgrade: target.state.equipment.weapon?.upgradeLevel ?? 0,
+      equipment: structuredClone(target.state.equipment),
+      equipped: {
+        weapon: target.state.equipment.weapon?.templateId,
+        offhand: target.state.equipment.offhand?.templateId,
+        armor: target.state.equipment.armor?.templateId,
+        helm: target.state.equipment.helm?.templateId,
+        boots: target.state.equipment.boots?.templateId,
+        ring: target.state.equipment.ring?.templateId,
+        cape: target.state.equipment.cape?.templateId,
+        gloves: target.state.equipment.gloves?.templateId,
+        amulet: target.state.equipment.amulet?.templateId
+      }
+    };
+    sp.send({ type: 'player_inspect', snapshot });
+  }
+
+  private getPendingTradeInvites(playerId: string, nowMs: number): PendingTradeInvite[] {
+    const raw = this.pendingTradeInvites.get(playerId);
+    if (!raw || raw.length === 0) return [];
+    const valid = raw.filter((inv) => {
+      if (nowMs - inv.sentAt > TRADE_INVITE_TTL_MS) return false;
+      const sender = this.players.get(inv.fromPlayerId);
+      if (!sender) return false;
+      if (this.activeTradesByPlayer.has(inv.fromPlayerId)) return false;
+      return true;
+    });
+    if (valid.length > 0) this.pendingTradeInvites.set(playerId, valid);
+    else this.pendingTradeInvites.delete(playerId);
+    return valid;
+  }
+
+  private buildTradeSideView(side: ServerTradeSide): TradeSideState | null {
+    const sp = this.players.get(side.playerId);
+    if (!sp) return null;
+    const items: ItemInstance[] = [];
+    for (const itemId of side.itemIds) {
+      const found = sp.state.inventory.find((it) => it.id === itemId);
+      if (found) items.push(structuredClone(found));
+    }
+    return {
+      playerId: sp.state.id,
+      name: sp.state.name,
+      level: sp.state.level,
+      classId: sp.state.classId,
+      gold: side.gold,
+      items,
+      locked: side.locked,
+      confirmed: side.confirmed
+    };
+  }
+
+  private buildTradeSessionViewForPlayer(playerId: string): TradeSessionState | null {
+    const session = this.activeTradesByPlayer.get(playerId);
+    if (!session) return null;
+    const mySide = session.sideA.playerId === playerId ? session.sideA : session.sideB;
+    const otherSide = session.sideA.playerId === playerId ? session.sideB : session.sideA;
+    const selfView = this.buildTradeSideView(mySide);
+    const partnerView = this.buildTradeSideView(otherSide);
+    if (!selfView || !partnerView) return null;
+    return {
+      id: session.id,
+      revision: session.revision,
+      self: selfView,
+      partner: partnerView
+    };
+  }
+
+  private syncTradeParticipants(session: ServerTradeSession, nowMs: number): void {
+    const spA = this.players.get(session.sideA.playerId);
+    const spB = this.players.get(session.sideB.playerId);
+    if (spA) this.sendZoneSnapshotToPlayer(spA, nowMs);
+    if (spB) this.sendZoneSnapshotToPlayer(spB, nowMs);
+  }
+
+  private resetTradeLocks(session: ServerTradeSession): void {
+    session.sideA.locked = false;
+    session.sideB.locked = false;
+    session.sideA.confirmed = false;
+    session.sideB.confirmed = false;
+    session.revision += 1;
+  }
+
+  private isTradeRangeValid(spA: ServerPlayer, spB: ServerPlayer): { ok: boolean; reason?: string } {
+    if (spA.state.zoneId !== spB.state.zoneId) {
+      return { ok: false, reason: `${spB.state.name} must be in the same zone to trade.` };
+    }
+    const zone = this.zones.get(spA.state.zoneId);
+    if (zone && !zone.map.isSafeZone) {
+      const dist = Math.hypot(spA.state.x - spB.state.x, spA.state.y - spB.state.y);
+      if (dist > TRADE_MAX_DISTANCE) {
+        return { ok: false, reason: `Move closer to ${spB.state.name} to trade (within ${TRADE_MAX_DISTANCE} tiles).` };
+      }
+    }
+    return { ok: true };
+  }
+
+  private handleTradeRequest(
+    sp: ServerPlayer,
+    targetPlayerId: string | undefined,
+    targetName: string | undefined,
+    nowMs: number
+  ): void {
+    if (this.activeTradesByPlayer.has(sp.state.id)) {
+      sp.send({ type: 'toast', text: 'You are already in an active trade.', tone: 'warning' });
+      return;
+    }
+    const target =
+      (targetPlayerId ? this.players.get(targetPlayerId) : undefined) ??
+      (targetName ? this.findOnlinePlayerByName(targetName) : undefined);
+    if (!target) {
+      sp.send({ type: 'toast', text: 'That hero is not currently online.', tone: 'warning' });
+      return;
+    }
+    if (target.state.id === sp.state.id) {
+      sp.send({ type: 'toast', text: 'You cannot trade with yourself.', tone: 'warning' });
+      return;
+    }
+    if (this.activeTradesByPlayer.has(target.state.id)) {
+      sp.send({ type: 'toast', text: `${target.state.name} is busy in another trade.`, tone: 'warning' });
+      return;
+    }
+    const range = this.isTradeRangeValid(sp, target);
+    if (!range.ok) {
+      sp.send({ type: 'toast', text: range.reason!, tone: 'warning' });
+      return;
+    }
+
+    const existing = this.getPendingTradeInvites(target.state.id, nowMs);
+    if (existing.some((inv) => inv.fromPlayerId === sp.state.id)) {
+      sp.send({ type: 'toast', text: `Trade request already pending for ${target.state.name}.`, tone: 'info' });
+      return;
+    }
+    existing.push({
+      fromPlayerId: sp.state.id,
+      fromName: sp.state.name,
+      fromLevel: sp.state.level,
+      fromClassId: sp.state.classId,
+      sentAt: nowMs
+    });
+    this.pendingTradeInvites.set(target.state.id, existing);
+
+    sp.send({ type: 'toast', text: `Trade request sent to ${target.state.name}.`, tone: 'info' });
+    target.send({
+      type: 'toast',
+      text: `${sp.state.name} (Lv.${sp.state.level}) wants to trade with you!`,
+      tone: 'info'
+    });
+    this.sendZoneSnapshotToPlayer(target, nowMs);
+  }
+
+  private handleTradeRespond(sp: ServerPlayer, fromPlayerId: string, accept: boolean, nowMs: number): void {
+    const existing = this.getPendingTradeInvites(sp.state.id, nowMs);
+    const idx = existing.findIndex((inv) => inv.fromPlayerId === fromPlayerId);
+    if (idx === -1) {
+      sp.send({ type: 'toast', text: 'That trade request has expired.', tone: 'warning' });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+    existing.splice(idx, 1);
+    if (existing.length > 0) this.pendingTradeInvites.set(sp.state.id, existing);
+    else this.pendingTradeInvites.delete(sp.state.id);
+
+    const requester = this.players.get(fromPlayerId);
+    if (!accept) {
+      if (requester) {
+        requester.send({ type: 'toast', text: `${sp.state.name} declined your trade request.`, tone: 'info' });
+      }
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+
+    if (!requester) {
+      sp.send({ type: 'toast', text: 'That hero is no longer online.', tone: 'warning' });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+    if (this.activeTradesByPlayer.has(sp.state.id) || this.activeTradesByPlayer.has(requester.state.id)) {
+      sp.send({ type: 'toast', text: 'One of you is already in a trade.', tone: 'warning' });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+    const range = this.isTradeRangeValid(sp, requester);
+    if (!range.ok) {
+      sp.send({ type: 'toast', text: range.reason!, tone: 'warning' });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+
+    // Clear any mutual pending invite from sp -> requester too
+    const reqInvites = this.pendingTradeInvites.get(requester.state.id);
+    if (reqInvites) {
+      const pruned = reqInvites.filter((inv) => inv.fromPlayerId !== sp.state.id);
+      if (pruned.length > 0) this.pendingTradeInvites.set(requester.state.id, pruned);
+      else this.pendingTradeInvites.delete(requester.state.id);
+    }
+
+    const session: ServerTradeSession = {
+      id: `trd_${generateId().slice(0, 8)}`,
+      zoneId: sp.state.zoneId,
+      revision: 1,
+      sideA: { playerId: requester.state.id, gold: 0, itemIds: [], locked: false, confirmed: false },
+      sideB: { playerId: sp.state.id, gold: 0, itemIds: [], locked: false, confirmed: false },
+      createdAt: nowMs
+    };
+    this.activeTradesByPlayer.set(requester.state.id, session);
+    this.activeTradesByPlayer.set(sp.state.id, session);
+
+    requester.send({ type: 'toast', text: `Trade opened with ${sp.state.name}!`, tone: 'success' });
+    sp.send({ type: 'toast', text: `Trade opened with ${requester.state.name}!`, tone: 'success' });
+    this.syncTradeParticipants(session, nowMs);
+  }
+
+  private handleTradeToggleItem(sp: ServerPlayer, itemId: string, nowMs: number): void {
+    const session = this.activeTradesByPlayer.get(sp.state.id);
+    if (!session) return;
+    const item = sp.state.inventory.find((it) => it.id === itemId);
+    if (!item) return;
+    if (item.locked) {
+      sp.send({
+        type: 'toast',
+        text: `${item.name} is locked! Unlock it in your Bag before offering it in trade.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const side = session.sideA.playerId === sp.state.id ? session.sideA : session.sideB;
+    const existingIdx = side.itemIds.indexOf(itemId);
+    if (existingIdx !== -1) {
+      side.itemIds.splice(existingIdx, 1);
+    } else {
+      if (side.itemIds.length >= MAX_TRADE_ITEMS) {
+        sp.send({ type: 'toast', text: `You can offer up to ${MAX_TRADE_ITEMS} items per trade.`, tone: 'warning' });
+        return;
+      }
+      side.itemIds.push(itemId);
+    }
+    const hadLocks = session.sideA.locked || session.sideB.locked;
+    this.resetTradeLocks(session);
+    if (hadLocks) {
+      const partnerId = session.sideA.playerId === sp.state.id ? session.sideB.playerId : session.sideA.playerId;
+      this.players.get(partnerId)?.send({
+        type: 'toast',
+        text: `${sp.state.name} modified their offer — locks reset for safety.`,
+        tone: 'info'
+      });
+    }
+    this.syncTradeParticipants(session, nowMs);
+  }
+
+  private handleTradeSetGold(sp: ServerPlayer, rawGold: number, nowMs: number): void {
+    const session = this.activeTradesByPlayer.get(sp.state.id);
+    if (!session) return;
+    const parsed = Math.floor(Number(rawGold) || 0);
+    const clamped = Math.max(0, Math.min(sp.state.gold, parsed));
+    const side = session.sideA.playerId === sp.state.id ? session.sideA : session.sideB;
+    if (side.gold === clamped) {
+      this.syncTradeParticipants(session, nowMs);
+      return;
+    }
+    side.gold = clamped;
+    const hadLocks = session.sideA.locked || session.sideB.locked;
+    this.resetTradeLocks(session);
+    if (hadLocks) {
+      const partnerId = session.sideA.playerId === sp.state.id ? session.sideB.playerId : session.sideA.playerId;
+      this.players.get(partnerId)?.send({
+        type: 'toast',
+        text: `${sp.state.name} changed their Gold offer — locks reset for safety.`,
+        tone: 'info'
+      });
+    }
+    this.syncTradeParticipants(session, nowMs);
+  }
+
+  private handleTradeLock(sp: ServerPlayer, nowMs: number): void {
+    const session = this.activeTradesByPlayer.get(sp.state.id);
+    if (!session) return;
+    const side = session.sideA.playerId === sp.state.id ? session.sideA : session.sideB;
+
+    if (side.locked) {
+      // Allow unlocking offer cleanly (resets any confirmations)
+      side.locked = false;
+      session.sideA.confirmed = false;
+      session.sideB.confirmed = false;
+      session.revision += 1;
+      this.syncTradeParticipants(session, nowMs);
+      return;
+    }
+
+    // Re-validate caller's offer before locking
+    if (side.gold > sp.state.gold) {
+      side.gold = sp.state.gold;
+    }
+    for (const itemId of side.itemIds) {
+      const item = sp.state.inventory.find((it) => it.id === itemId);
+      if (!item || item.locked) {
+        sp.send({ type: 'toast', text: 'An offered item is no longer available or is locked.', tone: 'warning' });
+        side.itemIds = side.itemIds.filter((id) => {
+          const found = sp.state.inventory.find((it) => it.id === id);
+          return Boolean(found && !found.locked);
+        });
+        this.resetTradeLocks(session);
+        this.syncTradeParticipants(session, nowMs);
+        return;
+      }
+    }
+
+    side.locked = true;
+    session.revision += 1;
+    const partnerId = session.sideA.playerId === sp.state.id ? session.sideB.playerId : session.sideA.playerId;
+    this.players.get(partnerId)?.send({
+      type: 'toast',
+      text: `${sp.state.name} locked their trade offer.`,
+      tone: 'info'
+    });
+    this.syncTradeParticipants(session, nowMs);
+  }
+
+  private handleTradeConfirm(sp: ServerPlayer, nowMs: number): void {
+    const session = this.activeTradesByPlayer.get(sp.state.id);
+    if (!session) return;
+    if (!session.sideA.locked || !session.sideB.locked) {
+      sp.send({
+        type: 'toast',
+        text: 'Both heroes must Lock their offers before confirming the trade!',
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const totalOfferedAnything =
+      session.sideA.gold > 0 ||
+      session.sideB.gold > 0 ||
+      session.sideA.itemIds.length > 0 ||
+      session.sideB.itemIds.length > 0;
+    if (!totalOfferedAnything) {
+      sp.send({
+        type: 'toast',
+        text: 'Offer at least one item or some Gold before confirming.',
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const side = session.sideA.playerId === sp.state.id ? session.sideA : session.sideB;
+    side.confirmed = true;
+
+    if (!session.sideA.confirmed || !session.sideB.confirmed) {
+      const partnerId = session.sideA.playerId === sp.state.id ? session.sideB.playerId : session.sideA.playerId;
+      this.players.get(partnerId)?.send({
+        type: 'toast',
+        text: `${sp.state.name} confirmed the trade — tap Final Confirm to complete!`,
+        tone: 'success'
+      });
+      this.syncTradeParticipants(session, nowMs);
+      return;
+    }
+
+    // Both confirmed: perform atomic validation & swap!
+    const spA = this.players.get(session.sideA.playerId);
+    const spB = this.players.get(session.sideB.playerId);
+    if (!spA || !spB || spA.state.zoneId !== session.zoneId || spB.state.zoneId !== session.zoneId) {
+      this.cancelTradeForPlayer(sp.state.id, 'Participants are no longer in the same zone.', nowMs);
+      return;
+    }
+
+    // 1. Validate gold sufficiency
+    if (
+      session.sideA.gold < 0 ||
+      session.sideB.gold < 0 ||
+      spA.state.gold < session.sideA.gold ||
+      spB.state.gold < session.sideB.gold
+    ) {
+      this.resetTradeLocks(session);
+      spA.send({ type: 'toast', text: 'Trade failed: insufficient Gold. Please re-verify offers.', tone: 'danger' });
+      spB.send({ type: 'toast', text: 'Trade failed: insufficient Gold. Please re-verify offers.', tone: 'danger' });
+      this.syncTradeParticipants(session, nowMs);
+      return;
+    }
+
+    // 2. Validate item ownership & unlocked status
+    const offeredA: ItemInstance[] = [];
+    for (const id of session.sideA.itemIds) {
+      const item = spA.state.inventory.find((it) => it.id === id);
+      if (!item || item.locked) {
+        this.resetTradeLocks(session);
+        spA.send({ type: 'toast', text: 'Trade failed: an offered item is missing or locked.', tone: 'danger' });
+        spB.send({ type: 'toast', text: 'Trade failed: partner item is no longer available.', tone: 'danger' });
+        this.syncTradeParticipants(session, nowMs);
+        return;
+      }
+      offeredA.push(item);
+    }
+    const offeredB: ItemInstance[] = [];
+    for (const id of session.sideB.itemIds) {
+      const item = spB.state.inventory.find((it) => it.id === id);
+      if (!item || item.locked) {
+        this.resetTradeLocks(session);
+        spB.send({ type: 'toast', text: 'Trade failed: an offered item is missing or locked.', tone: 'danger' });
+        spA.send({ type: 'toast', text: 'Trade failed: partner item is no longer available.', tone: 'danger' });
+        this.syncTradeParticipants(session, nowMs);
+        return;
+      }
+      offeredB.push(item);
+    }
+
+    // 3. Dry-run inventory capacity on cloned inventories for BOTH heroes before committing
+    const setA = new Set(session.sideA.itemIds);
+    const setB = new Set(session.sideB.itemIds);
+    const testStateA: PlayerState = {
+      ...spA.state,
+      inventory: structuredClone(spA.state.inventory.filter((it) => !setA.has(it.id)))
+    };
+    const testStateB: PlayerState = {
+      ...spB.state,
+      inventory: structuredClone(spB.state.inventory.filter((it) => !setB.has(it.id)))
+    };
+
+    for (const incoming of offeredB) {
+      const copy: ItemInstance = { ...structuredClone(incoming), id: generateId(), locked: false };
+      if (!this.addItemToInventory(testStateA, copy)) {
+        session.sideA.confirmed = false;
+        session.sideB.confirmed = false;
+        const msg = `${spA.state.name}'s Bag is too full to receive all traded items!`;
+        spA.send({ type: 'toast', text: msg, tone: 'warning' });
+        spB.send({ type: 'toast', text: msg, tone: 'warning' });
+        this.syncTradeParticipants(session, nowMs);
+        return;
+      }
+    }
+    for (const incoming of offeredA) {
+      const copy: ItemInstance = { ...structuredClone(incoming), id: generateId(), locked: false };
+      if (!this.addItemToInventory(testStateB, copy)) {
+        session.sideA.confirmed = false;
+        session.sideB.confirmed = false;
+        const msg = `${spB.state.name}'s Bag is too full to receive all traded items!`;
+        spA.send({ type: 'toast', text: msg, tone: 'warning' });
+        spB.send({ type: 'toast', text: msg, tone: 'warning' });
+        this.syncTradeParticipants(session, nowMs);
+        return;
+      }
+    }
+
+    // 4. Atomic Commit!
+    spA.state.inventory = testStateA.inventory;
+    spB.state.inventory = testStateB.inventory;
+    spA.state.gold = spA.state.gold - session.sideA.gold + session.sideB.gold;
+    spB.state.gold = spB.state.gold - session.sideB.gold + session.sideA.gold;
+
+    for (const item of offeredB) recordCollectionLogItem(spA.state, item.templateId);
+    for (const item of offeredA) recordCollectionLogItem(spB.state, item.templateId);
+
+    spA.dirtySave = true;
+    spB.dirtySave = true;
+    this.activeTradesByPlayer.delete(spA.state.id);
+    this.activeTradesByPlayer.delete(spB.state.id);
+
+    const summarize = (gold: number, items: ItemInstance[]): string => {
+      const parts: string[] = [];
+      if (gold > 0) parts.push(`${gold}g`);
+      if (items.length > 0) parts.push(`${items.length} item${items.length === 1 ? '' : 's'}`);
+      return parts.length > 0 ? parts.join(' + ') : 'nothing';
+    };
+
+    spA.send({
+      type: 'toast',
+      text: `Trade complete with ${spB.state.name}! Received ${summarize(session.sideB.gold, offeredB)}.`,
+      tone: 'success'
+    });
+    spB.send({
+      type: 'toast',
+      text: `Trade complete with ${spA.state.name}! Received ${summarize(session.sideA.gold, offeredA)}.`,
+      tone: 'success'
+    });
+
+    this.emitEffect(session.zoneId, {
+      kind: 'loot',
+      fromX: spA.state.x,
+      fromY: spA.state.y,
+      toX: spB.state.x,
+      toY: spB.state.y,
+      text: 'TRADE COMPLETE!',
+      color: '#facc15',
+      timestamp: nowMs
+    });
+
+    this.sendZoneSnapshotToPlayer(spA, nowMs);
+    this.sendZoneSnapshotToPlayer(spB, nowMs);
+  }
+
+  private cancelTradeForPlayer(playerId: string, reason: string, nowMs: number): void {
+    const session = this.activeTradesByPlayer.get(playerId);
+    if (!session) return;
+    const idA = session.sideA.playerId;
+    const idB = session.sideB.playerId;
+    this.activeTradesByPlayer.delete(idA);
+    this.activeTradesByPlayer.delete(idB);
+
+    const spA = this.players.get(idA);
+    const spB = this.players.get(idB);
+    if (spA) {
+      spA.send({ type: 'toast', text: `Trade canceled: ${reason}`, tone: 'info' });
+      this.sendZoneSnapshotToPlayer(spA, nowMs);
+    }
+    if (spB) {
+      spB.send({ type: 'toast', text: `Trade canceled: ${reason}`, tone: 'info' });
+      this.sendZoneSnapshotToPlayer(spB, nowMs);
+    }
   }
 
   private broadcastChat(message: ChatMessage): void {
@@ -6364,6 +7876,7 @@ export class GameWorld {
     if (sp.state.buffs.length > 0) {
       sp.state.buffs = sp.state.buffs.filter((b) => b.expiresAt > nowMs);
     }
+    this.tickCompanionPet(sp, zone, nowMs);
 
     const stickActive = Math.hypot(sp.stickVx, sp.stickVy) >= 0.05;
     const isDashing = nowMs < sp.dashUntil && sp.dashSpeed > 0;
@@ -7819,6 +9332,7 @@ export class GameWorld {
           gloves: sp.state.equipment.gloves?.templateId,
           amulet: sp.state.equipment.amulet?.templateId
         },
+        activePetId: sp.state.activePetId ?? null,
         isAttacking: sp.state.isAttacking,
         attackAnimUntil: sp.state.attackAnimUntil,
         attackDirX: sp.state.attackDirX,
@@ -7847,6 +9361,7 @@ export class GameWorld {
         isBoss: mon.isBoss,
         isTrainingDummy: mon.isTrainingDummy,
         isElite: mon.isElite,
+        isSuperior: mon.isSuperior,
         affixes: mon.affixes,
         eliteShieldHp: mon.eliteShieldHp,
         isTreasureGoblin: mon.isTreasureGoblin,
@@ -7984,7 +9499,10 @@ export class GameWorld {
       guild: this.getPlayerGuildSnapshot(sp.state),
       guildDirectory: this.listGuildDirectory(),
       pendingPartyInvites: this.getPendingPartyInvites(sp.state.id, nowMs),
-      pendingGuildInvites: this.getPendingGuildInvites(sp.state.id, nowMs)
+      pendingGuildInvites: this.getPendingGuildInvites(sp.state.id, nowMs),
+      friends: this.buildFriendsList(sp),
+      pendingTradeInvites: this.getPendingTradeInvites(sp.state.id, nowMs),
+      activeTrade: this.buildTradeSessionViewForPlayer(sp.state.id)
     });
   }
 

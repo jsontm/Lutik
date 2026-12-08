@@ -169,7 +169,30 @@ export interface PlayerSkills {
   cooking: SkillProgress;
   mining: SkillProgress;
   smithing: SkillProgress;
+  slayer: SkillProgress;
 }
+
+export type SlayerUnlockId = 'slayer_helm' | 'superior_foes' | 'task_extension';
+
+export interface SlayerTaskState {
+  monsterTemplateId: string;
+  monsterName: string;
+  zoneId: string;
+  zoneName: string;
+  required: number;
+  killed: number;
+  assignedAt: number;
+  extended?: boolean;
+}
+
+export type PetId =
+  | 'valen_pup'
+  | 'silver_heron'
+  | 'timber_beaver'
+  | 'quarry_golem'
+  | 'hearth_fox'
+  | 'mini_rift_fiend'
+  | 'slayer_imp';
 
 export type EquipmentMap = Partial<Record<EquipSlot, ItemInstance>>;
 
@@ -388,6 +411,19 @@ export interface PlayerState {
   quests?: Record<string, QuestProgressRecord>; // compact per-quest progress map (unstarted quests omitted -> 0 bytes)
   pinnedQuestId?: string | null; // active quest pinned to the HUD mini-tracker
   damageSkin?: DamageSkinId; // MapleStory-style collectible floating combat number skin
+  slayerTask?: SlayerTaskState | null; // active OSRS Slayer assignment
+  slayerPoints?: number;
+  slayerStreak?: number;
+  slayerCompletedTotal?: number;
+  slayerBlockedMonsters?: string[];
+  slayerUnlocks?: SlayerUnlockId[];
+  discoveredZones?: string[]; // unlocked overworld Waystone zones
+  homeTeleportReadyAt?: number; // OSRS Home Teleport cooldown timestamp
+  fastTravelReadyAt?: number; // Waystone Fast Travel cooldown timestamp
+  ownedPets?: PetId[]; // unlocked follower pets
+  activePetId?: PetId | null; // currently summoned follower pet
+  petAutoLoot?: boolean; // MapleStory-style companion auto-loot toggle
+  petAutoFeedThreshold?: number; // 0 = off, 35 = 35% HP, 50 = 50% HP (uses Q-slot)
   spellCooldowns: Record<string, number>; // spellId -> timestamp ms when ready
   targetId: string | null;
   partyId: string | null;
@@ -396,6 +432,7 @@ export interface PlayerState {
   guildTag?: string | null;
   guildColor?: string | null;
   guildLevel?: number;
+  friends?: string[];
   buffs: ActiveBuff[];
   isAttacking: boolean;
   lastAttackAt: number;
@@ -429,6 +466,7 @@ export interface PublicPlayer {
   guildColor?: string | null;
   weaponUpgrade: number;
   equipped?: EquippedAppearance;
+  activePetId?: PetId | null;
   isAttacking: boolean;
   attackAnimUntil: number;
   attackDirX: number;
@@ -461,6 +499,7 @@ export interface MonsterState {
   level: number;
   isBoss: boolean;
   isElite?: boolean;
+  isSuperior?: boolean;
   affixes?: EliteAffixId[];
   eliteShieldHp?: number;
   isTreasureGoblin?: boolean;
@@ -495,7 +534,7 @@ export interface GroundLoot {
 export interface NpcState {
   id: string;
   name: string;
-  role: 'blacksmith' | 'healer' | 'pq_guide' | 'merchant' | 'skilling_vendor' | 'banker' | 'miner';
+  role: 'blacksmith' | 'healer' | 'pq_guide' | 'merchant' | 'skilling_vendor' | 'banker' | 'miner' | 'slayer_master';
   x: number;
   y: number;
   sprite: string;
@@ -740,11 +779,80 @@ export interface CombatEffectEvent {
 
 export interface ChatMessage {
   id: string;
-  channel: 'global' | 'party' | 'guild' | 'system' | 'combat';
+  channel: 'global' | 'party' | 'guild' | 'whisper' | 'system' | 'combat';
   sender: string;
   senderId?: string;
+  targetName?: string;
+  targetId?: string;
   text: string;
   timestamp: number;
+}
+
+export interface FriendStatusEntry {
+  name: string;
+  online: boolean;
+  playerId?: string;
+  level?: number;
+  classId?: ClassId;
+  subClass?: SubClassId | null;
+  zoneId?: string;
+  zoneName?: string;
+  guildTag?: string | null;
+  guildColor?: string | null;
+}
+
+export interface PlayerInspectSnapshot {
+  id: string;
+  name: string;
+  classId: ClassId;
+  subClass?: SubClassId | null;
+  level: number;
+  zoneId: string;
+  zoneName: string;
+  hp: number;
+  maxHp: number;
+  mp: number;
+  maxMp: number;
+  attack: number;
+  magic: number;
+  defense: number;
+  critChance: number;
+  questPoints: number;
+  slayerLevel: number;
+  highestRiftTier: number;
+  guildName?: string | null;
+  guildTag?: string | null;
+  guildColor?: string | null;
+  activePetId?: PetId | null;
+  weaponUpgrade: number;
+  equipment: EquipmentMap;
+  equipped?: EquippedAppearance;
+}
+
+export interface PendingTradeInvite {
+  fromPlayerId: string;
+  fromName: string;
+  fromLevel: number;
+  fromClassId: ClassId;
+  sentAt: number;
+}
+
+export interface TradeSideState {
+  playerId: string;
+  name: string;
+  level: number;
+  classId: ClassId;
+  gold: number;
+  items: ItemInstance[];
+  locked: boolean;
+  confirmed: boolean;
+}
+
+export interface TradeSessionState {
+  id: string;
+  revision: number;
+  self: TradeSideState;
+  partner: TradeSideState;
 }
 
 export interface UpgradeResult {
@@ -934,6 +1042,28 @@ export type ClientMessage =
   | { type: 'sell_all_junk' }
   | { type: 'pin_quest'; questId: string | null }
   | { type: 'set_damage_skin'; skinId: DamageSkinId }
+  | { type: 'slayer_assign_task' }
+  | { type: 'slayer_skip_task' }
+  | { type: 'slayer_block_task' }
+  | { type: 'slayer_unblock_monster'; monsterTemplateId: string }
+  | { type: 'slayer_buy_unlock'; unlockId: SlayerUnlockId }
+  | { type: 'slayer_buy_reward'; templateId: string }
+  | { type: 'home_teleport' }
+  | { type: 'fast_travel'; targetZoneId: string }
+  | { type: 'pet_adopt'; petId: PetId }
+  | { type: 'pet_set_active'; petId: PetId | null }
+  | { type: 'pet_set_settings'; autoLoot?: boolean; autoFeedThreshold?: number }
+  | { type: 'friend_add'; targetName: string }
+  | { type: 'friend_remove'; targetName: string }
+  | { type: 'whisper'; targetName: string; text: string }
+  | { type: 'inspect_player'; targetId?: string; targetName?: string }
+  | { type: 'trade_request'; targetPlayerId?: string; targetName?: string }
+  | { type: 'trade_respond'; fromPlayerId: string; accept: boolean }
+  | { type: 'trade_set_gold'; gold: number }
+  | { type: 'trade_toggle_item'; itemId: string }
+  | { type: 'trade_lock' }
+  | { type: 'trade_confirm' }
+  | { type: 'trade_cancel' }
   | { type: 'chat'; channel: 'global' | 'party' | 'guild'; text: string }
   | { type: 'ping'; clientTime: number };
 
@@ -947,6 +1077,9 @@ export type ServerMessage =
       guildDirectory?: GuildSummary[];
       pendingPartyInvites?: PendingPartyInvite[];
       pendingGuildInvites?: PendingGuildInvite[];
+      friends?: FriendStatusEntry[];
+      pendingTradeInvites?: PendingTradeInvite[];
+      activeTrade?: TradeSessionState | null;
     }
   | {
       type: 'zone_change';
@@ -962,6 +1095,13 @@ export type ServerMessage =
       guildDirectory?: GuildSummary[];
       pendingPartyInvites?: PendingPartyInvite[];
       pendingGuildInvites?: PendingGuildInvite[];
+      friends?: FriendStatusEntry[];
+      pendingTradeInvites?: PendingTradeInvite[];
+      activeTrade?: TradeSessionState | null;
+    }
+  | {
+      type: 'player_inspect';
+      snapshot: PlayerInspectSnapshot;
     }
   | {
       type: 'effects';

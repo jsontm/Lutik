@@ -258,6 +258,15 @@ function buildValenhold(): ZoneBlueprint {
           y: 11,
           sprite: 'npc_banker',
           dialogue: 'Welcome to the Valenhold Vault! Store up to 60 stacks of gear, fish, timber, and scrolls safely.'
+        },
+        {
+          id: 'npc_slayer',
+          name: 'Vex the Slayer Master',
+          role: 'slayer_master',
+          x: 17,
+          y: 7,
+          sprite: 'npc_slayer',
+          dialogue: 'Hunt the monsters I assign, build your Slayer Streak, and unlock the Black Slayer Helm & Superior Foes!'
         }
       ],
       resourceNodes: [

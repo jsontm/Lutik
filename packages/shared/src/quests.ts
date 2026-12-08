@@ -520,7 +520,8 @@ const SKILL_DISPLAY_NAMES: Record<SkillKey, string> = {
   woodcutting: 'Woodcutting',
   cooking: 'Cooking',
   mining: 'Mining',
-  smithing: 'Smithing'
+  smithing: 'Smithing',
+  slayer: 'Slayer'
 };
 
 export function getQuestUnlockLabel(unlockId: QuestUnlockId): string {
@@ -724,6 +725,8 @@ function getNpcServiceButtonLabel(npc: NpcState): string {
       return 'Restore Full HP & MP';
     case 'banker':
       return 'Open Bank Vault (60 Slots)';
+    case 'slayer_master':
+      return 'Open Slayer Contracts & Rewards';
     default:
       return 'Continue';
   }
