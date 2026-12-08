@@ -3,12 +3,18 @@
   --bg-panel: #1b1713;
   --bg-panel-raised: #251f19;
   --bg-surface: #2e261f;
-  --border-stone: #3d3329;
-  --border-gold: #b88c3e;
-  --gold-bright: #e5be6a;
-  --gold-soft: #c99d4b;
+  --osrs-stone-hi: #6d6150;
+  --osrs-stone-mid: #463d33;
+  --osrs-stone-dark: #2f2820;
+  --osrs-well: #231d17;
+  --osrs-ink: #0b0806;
+  --osrs-gold: #ffbe42;
+  --border-stone: #4d4235;
+  --border-gold: #c79a44;
+  --gold-bright: #f2c96b;
+  --gold-soft: #cf9f4a;
   --ink-ivory: #f0e8da;
-  --ink-muted: #a69986;
+  --ink-muted: #b0a28e;
   --hp-red: #c9443e;
   --hp-red-dark: #571d1a;
   --mp-blue: #3684c4;
@@ -18,6 +24,7 @@
   --danger: #e05a4f;
   --success: #61c479;
   --warning: #e0a742;
+  --font-pixel: 'Silkscreen', 'JetBrains Mono', ui-monospace, monospace;
   --font-display: 'Cinzel', Georgia, serif;
   --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
@@ -69,21 +76,78 @@ button {
   padding: calc(16px + var(--safe-top)) 14px calc(16px + var(--safe-bottom));
   overflow-y: auto;
   background:
-    radial-gradient(circle at 50% 12%, rgba(201, 157, 75, 0.14), transparent 52%),
-    radial-gradient(circle at 20% 85%, rgba(79, 130, 96, 0.1), transparent 45%),
-    linear-gradient(180deg, #171310 0%, #0e0c0a 100%);
+    radial-gradient(circle at 50% 12%, rgba(224, 174, 78, 0.16), transparent 52%),
+    radial-gradient(circle at 20% 85%, rgba(79, 130, 96, 0.12), transparent 45%),
+    linear-gradient(180deg, #1b1611 0%, #0e0b09 100%);
 }
 
 .auth-card {
+  position: relative;
   width: 100%;
   max-width: 520px;
-  background: linear-gradient(180deg, #211c17 0%, #171310 100%);
-  border: 1px solid var(--border-stone);
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 240, 210, 0.015) 0px,
+      rgba(255, 240, 210, 0.015) 2px,
+      transparent 2px,
+      transparent 4px
+    ),
+    linear-gradient(180deg, #342c24 0%, #241e18 48%, #1b1611 100%);
+  border: 2px solid #635543;
   box-shadow:
-    0 24px 60px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 rgba(235, 200, 130, 0.14);
-  border-radius: 16px;
+    0 0 0 2px var(--osrs-ink),
+    inset 2px 2px 0 rgba(168, 148, 118, 0.35),
+    inset -2px -2px 0 rgba(14, 10, 7, 0.78),
+    0 20px 50px rgba(0, 0, 0, 0.72);
+  border-radius: 4px;
   padding: 20px 18px 16px;
+}
+
+.lobby-music-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 2px;
+  border: 2px solid #6e5f4c;
+  background: linear-gradient(180deg, #43392e 0%, #2d261e 100%);
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    inset 1px 1px 0 rgba(255, 232, 180, 0.28),
+    inset -1px -1px 0 rgba(12, 9, 7, 0.72);
+  color: var(--ink-muted);
+  font-family: var(--font-pixel);
+  font-size: 0.62rem;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  z-index: 4;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+.lobby-music-btn:hover {
+  border-color: var(--gold-bright);
+  color: #fff6db;
+}
+
+.lobby-music-btn.active {
+  border-color: #d6a84c;
+  background: linear-gradient(180deg, #564021 0%, #352713 100%);
+  color: #ffe38f;
+  text-shadow: 1px 1px 0 var(--osrs-ink);
+}
+
+.lobby-music-note {
+  color: #7ee3ff;
+  font-size: 0.78rem;
+  line-height: 1;
+}
+
+.lobby-music-btn:not(.active) .lobby-music-note {
+  color: #8c8070;
 }
 
 .auth-header {
@@ -95,17 +159,19 @@ button {
   width: 56px;
   height: 56px;
   margin-bottom: 6px;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
+  filter: drop-shadow(0 3px 0 #0b0806);
 }
 
 .auth-header h1 {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-pixel);
   font-size: 2rem;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  color: var(--gold-bright);
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--osrs-gold);
+  text-shadow:
+    2px 2px 0 var(--osrs-ink),
+    0 4px 12px rgba(0, 0, 0, 0.75);
 }
 
 .auth-subtitle {
@@ -1761,93 +1827,174 @@ button {
   }
 }
 
-/* Top-Left OSRS-Inspired Stone & Brass Game Menu Grid */
+/* ==================== OSRS 16-BIT PIXEL-STONE FLOATING MENU DOCK ==================== */
 
 .menu-dock {
-  position: relative;
-  z-index: 35;
+  position: fixed;
+  top: calc(52px + var(--safe-top));
+  left: calc(14px + var(--safe-left));
+  z-index: 40;
   pointer-events: auto;
-  align-self: flex-start;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 9px 10px 10px;
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgba(35, 29, 23, 0.97) 0%, rgba(19, 15, 12, 0.97) 100%);
-  border: 1.5px solid rgba(201, 157, 75, 0.72);
-  backdrop-filter: blur(10px);
+  padding: 0;
+  border-radius: 3px;
+  border: 2px solid #635544;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 240, 210, 0.018) 0px,
+      rgba(255, 240, 210, 0.018) 2px,
+      transparent 2px,
+      transparent 4px
+    ),
+    linear-gradient(180deg, #473e33 0%, #342c24 52%, #28221b 100%);
   box-shadow:
-    0 14px 34px rgba(0, 0, 0, 0.68),
-    inset 0 1px 0 rgba(255, 232, 175, 0.2),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.55);
-  width: min(518px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
-  max-width: 100%;
-  animation: menuDockDrop 0.13s ease-out;
+    0 0 0 2px var(--osrs-ink),
+    inset 2px 2px 0 rgba(176, 158, 130, 0.42),
+    inset -2px -2px 0 rgba(14, 10, 7, 0.82),
+    0 12px 28px rgba(0, 0, 0, 0.72);
+  width: min(480px, calc(100vw - 20px - var(--safe-left) - var(--safe-right)));
+  max-width: calc(100vw - 12px);
+  overflow: hidden;
+  animation: menuDockPop 0.11s steps(3, end);
 }
 
-.menu-dock-phone-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  width: 100%;
-  padding-bottom: 7px;
-  border-bottom: 1px solid rgba(201, 157, 75, 0.24);
+.menu-dock.is-focused {
+  border-color: #dfae4e;
+  box-shadow:
+    0 0 0 2px var(--osrs-ink),
+    inset 2px 2px 0 rgba(255, 228, 152, 0.52),
+    inset -2px -2px 0 rgba(76, 51, 15, 0.84),
+    0 14px 34px rgba(0, 0, 0, 0.82);
 }
 
-.menu-dock-meta-row {
+.menu-dock.is-dragging {
+  opacity: 0.96;
+}
+
+.menu-dock-titlebar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+  cursor: grab;
+  background: linear-gradient(180deg, #3c3227 0%, #292119 100%);
+  border-bottom: 2px solid #15100c;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 180, 0.18);
+  touch-action: none;
+}
+
+.menu-dock.is-focused .menu-dock-titlebar {
+  background: linear-gradient(180deg, #4c3b23 0%, #312516 100%);
+}
+
+.menu-dock.is-dragging .menu-dock-titlebar {
+  cursor: grabbing;
 }
 
 .menu-dock-zone {
-  font-size: 0.76rem;
+  font-family: var(--font-pixel);
+  font-size: 0.64rem;
   font-weight: 700;
-  color: var(--gold-bright);
+  color: var(--osrs-gold);
+  text-shadow: 1px 1px 0 var(--osrs-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: min(260px, 56vw);
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .menu-dock-meta-right {
   display: flex;
   align-items: center;
   gap: 4px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .menu-dock-meta-right .gold-pill,
 .menu-dock-meta-right .skill-chip {
-  font-size: 0.64rem;
-  padding: 2px 6px;
+  font-size: 0.6rem;
+  padding: 2px 5px;
+  border-radius: 2px;
+  border-width: 1px;
+  box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.45);
 }
 
 .menu-dock-meta-right .icon-mini-btn {
-  height: 24px;
-  padding: 0 6px;
-  font-size: 0.62rem;
+  height: 22px;
+  padding: 0 5px;
+  font-family: var(--font-pixel);
+  font-size: 0.52rem;
+  border-radius: 2px;
+  border: 1px solid #6b5e4c;
+  background: linear-gradient(180deg, #463c31 0%, #2d261e 100%);
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    inset 1px 1px 0 rgba(255, 232, 184, 0.24),
+    inset -1px -1px 0 rgba(10, 8, 6, 0.72);
+}
+
+.menu-dock-meta-right .icon-mini-btn.active {
+  border-color: #d6a84c;
+  background: linear-gradient(180deg, #5e4420 0%, #3c2a12 100%);
+  color: #ffe38f;
+}
+
+.menu-dock-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+  background: #221c16;
+  border-bottom: 2px solid #15100c;
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.45);
 }
 
 .menu-dock-skills-row {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 .menu-dock-skills-row .skill-chip {
-  font-size: 0.62rem;
-  padding: 2px 6px;
+  font-size: 0.59rem;
+  padding: 2px 5px;
+  border-radius: 2px;
+}
+
+.dock-close-all-btn {
+  padding: 3px 7px;
+  border-radius: 2px;
+  border: 1px solid #b84a42;
+  background: linear-gradient(180deg, #7d251e 0%, #511511 100%);
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    inset 1px 1px 0 rgba(255, 185, 175, 0.3),
+    inset -1px -1px 0 rgba(20, 6, 4, 0.75);
+  color: #ffe4e2;
+  font-family: var(--font-pixel);
+  font-size: 0.52rem;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.dock-close-all-btn:hover {
+  border-color: #f87171;
+  background: linear-gradient(180deg, #9a2f26 0%, #681c16 100%);
 }
 
 .skill-chip-music {
   color: #a5f3fc;
-  border-color: rgba(56, 189, 248, 0.35);
-  background: rgba(14, 34, 44, 0.72);
-  max-width: 210px;
+  border-color: rgba(56, 189, 248, 0.42);
+  background: rgba(14, 34, 44, 0.78);
+  max-width: 195px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1856,20 +2003,25 @@ button {
 .skill-chip-music.is-muted {
   color: var(--ink-muted);
   border-color: var(--border-stone);
-  background: rgba(20, 16, 13, 0.7);
+  background: rgba(20, 16, 13, 0.78);
 }
 
 .menu-dock-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
+  gap: 5px;
   width: 100%;
+  padding: 7px 8px 8px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 220, 150, 0.04), transparent 70%),
+    #251f19;
+  box-shadow: inset 2px 2px 0 rgba(10, 7, 5, 0.62);
 }
 
-@keyframes menuDockDrop {
+@keyframes menuDockPop {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(-6px);
   }
   to {
     opacity: 1;
@@ -1877,73 +2029,123 @@ button {
   }
 }
 
+/* Chiseled OSRS Stone Menu Tile */
 .dock-btn {
   position: relative;
   aspect-ratio: 1 / 1;
   width: 100%;
-  min-height: 60px;
-  padding: 6px 3px 5px;
-  border-radius: 10px;
-  border: 1.5px solid rgba(132, 110, 82, 0.5);
-  background: linear-gradient(180deg, #342b22 0%, #241d16 55%, #1a1510 100%);
+  min-height: 58px;
+  padding: 5px 2px 4px;
+  border-radius: 2px;
+  border: 2px solid #5f5243;
+  background: linear-gradient(180deg, #4b4135 0%, #383027 56%, #2b241d 100%);
   color: var(--ink-ivory);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   cursor: pointer;
   touch-action: manipulation;
   box-shadow:
-    inset 0 1px 0 rgba(255, 236, 198, 0.16),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.48),
-    0 2px 6px rgba(0, 0, 0, 0.42);
-  transition: transform 0.08s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+    0 0 0 1px var(--osrs-ink),
+    inset 2px 2px 0 rgba(186, 168, 138, 0.34),
+    inset -2px -2px 0 rgba(16, 12, 9, 0.76);
+  transition: border-color 0.1s steps(2), background 0.1s steps(2);
 }
 
 .dock-btn:active {
-  transform: translateY(1px) scale(0.96);
+  transform: translateY(1px);
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    inset 2px 2px 0 rgba(12, 9, 7, 0.82),
+    inset -1px -1px 0 rgba(165, 145, 118, 0.22);
 }
 
-.dock-btn:hover,
-.dock-btn.active {
-  border-color: var(--gold-bright);
+.dock-btn:hover {
+  border-color: #d6a84c;
   color: #fff6d6;
-  background: linear-gradient(180deg, #523e21 0%, #342613 60%, #241a0d 100%);
+  background: linear-gradient(180deg, #5b4d3c 0%, #44392c 58%, #332a20 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 195, 0.36),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.45),
-    0 0 12px rgba(242, 193, 90, 0.32);
+    0 0 0 1px var(--osrs-ink),
+    inset 2px 2px 0 rgba(255, 232, 175, 0.4),
+    inset -2px -2px 0 rgba(24, 16, 8, 0.78);
+}
+
+/* Classic OSRS Selected Crimson-Terracotta Stone Tab when window is open */
+.dock-btn.is-open,
+.dock-btn.active {
+  border-color: #dfae4e;
+  color: #fff6d6;
+  background: linear-gradient(180deg, #7d3326 0%, #5b2117 58%, #3f150f 100%);
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    inset 2px 2px 0 rgba(255, 198, 142, 0.36),
+    inset -2px -2px 0 rgba(28, 8, 5, 0.82);
+}
+
+.dock-btn.is-focused-tile {
+  border-color: #ffe286;
+  background: linear-gradient(180deg, #8e3d28 0%, #692819 58%, #481810 100%);
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    inset 2px 2px 0 rgba(255, 235, 168, 0.5),
+    inset -2px -2px 0 rgba(32, 10, 6, 0.82),
+    0 0 0 1px rgba(255, 224, 128, 0.35);
+}
+
+.dock-open-dot {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  border: 1px solid var(--osrs-ink);
+  background: #5eead4;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dock-btn.is-open .dock-open-dot {
+  opacity: 1;
+}
+
+.dock-btn.is-focused-tile .dock-open-dot {
+  background: #ffe066;
 }
 
 .dock-icon {
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 30px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--dock-accent, #e5be6a);
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.65));
-  transition: transform 0.12s ease;
+  transition: transform 0.08s steps(2);
+}
+
+.dock-pixel-icon {
+  width: 30px;
+  height: 30px;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(1px 1px 0 rgba(10, 7, 5, 0.92));
 }
 
 .dock-btn:hover .dock-icon,
 .dock-btn.active .dock-icon {
-  transform: scale(1.08);
-}
-
-.dock-icon svg {
-  width: 22px;
-  height: 22px;
-  display: block;
+  transform: translateY(-1px);
 }
 
 .dock-label {
-  font-size: 0.61rem;
-  font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: 0.01em;
-  color: #e8dfd0;
+  font-family: var(--font-pixel);
+  font-size: 0.48rem;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: #efe4ce;
+  text-shadow: 1px 1px 0 var(--osrs-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1952,32 +2154,32 @@ button {
 
 .dock-btn.active .dock-label,
 .dock-btn:hover .dock-label {
-  color: #fff3cc;
+  color: #ffe899;
 }
 
 .dock-badge {
   position: absolute;
-  top: 3px;
-  right: 3px;
-  padding: 1px 4px;
-  min-width: 15px;
-  border-radius: 999px;
-  background: rgba(14, 12, 10, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: #e2d8c8;
+  top: 2px;
+  right: 2px;
+  padding: 1px 3px;
+  min-width: 14px;
+  border-radius: 2px;
+  background: #14100d;
+  border: 1px solid #8a7962;
+  color: #f4ebd8;
   font-family: var(--font-mono);
-  font-size: 0.52rem;
+  font-size: 0.5rem;
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.15;
   text-align: center;
   pointer-events: none;
+  box-shadow: 1px 1px 0 var(--osrs-ink);
 }
 
 .dock-badge-gold {
   background: linear-gradient(180deg, #b58425 0%, #7d5611 100%);
   border-color: #fde68a;
   color: #fffbeb;
-  box-shadow: 0 0 6px rgba(250, 204, 21, 0.55);
 }
 
 .dock-badge-warn {
@@ -1986,32 +2188,17 @@ button {
   color: #fff1f2;
 }
 
-/* Category Emblem Tints (OSRS-style instant visual recognition) */
-.dock-tone-char { --dock-accent: #f5b041; }
-.dock-tone-bag { --dock-accent: #d99b52; }
-.dock-tone-talents { --dock-accent: #fde047; }
-.dock-tone-spells { --dock-accent: #c084fc; }
-.dock-tone-skills { --dock-accent: #4ade80; }
-.dock-tone-quests { --dock-accent: #38bdf8; }
-.dock-tone-forge { --dock-accent: #fb923c; }
-.dock-tone-bank { --dock-accent: #facc15; }
-.dock-tone-party { --dock-accent: #60a5fa; }
-.dock-tone-guild { --dock-accent: #f472b6; }
-.dock-tone-codex { --dock-accent: #2dd4bf; }
-.dock-tone-chat { --dock-accent: #e7d9bf; }
-.dock-tone-settings { --dock-accent: #cbd5e1; }
-.dock-btn-heroes { --dock-accent: #f87171; }
-
 .music-now-playing-pill {
   display: inline-block;
   margin-top: 4px;
-  padding: 3px 8px;
-  border-radius: 7px;
-  background: rgba(14, 38, 48, 0.72);
-  border: 1px solid rgba(56, 189, 248, 0.35);
+  padding: 4px 8px;
+  border-radius: 2px;
+  background: #182b33;
+  border: 1px solid #3c8aa8;
   color: #bae6fd;
-  font-size: 0.7rem;
-  line-height: 1.3;
+  font-family: var(--font-pixel);
+  font-size: 0.58rem;
+  line-height: 1.35;
 }
 
 .char-core-strip {
@@ -2026,54 +2213,328 @@ button {
   color: var(--gold-bright);
 }
 
-/* ==================== BOTTOM SHEET & DUAL-PANE MODALS ==================== */
+/* ==================== MULTI-WINDOW FLOATING PIXEL-STONE RPG WINDOWS ==================== */
+
+/* Unified Multi-Window & #menu-dock Stacking Layer (cleanly above #hud-top:20 and #hud-bottom:22) */
+.window-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+}
+
+.rpg-window {
+  position: fixed;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100vw - 14px);
+  max-height: calc(100dvh - 64px - var(--safe-top) - var(--safe-bottom));
+  border-radius: 3px;
+  border: 2px solid #635544;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 240, 210, 0.015) 0px,
+      rgba(255, 240, 210, 0.015) 2px,
+      transparent 2px,
+      transparent 4px
+    ),
+    linear-gradient(180deg, #473e33 0%, #342c24 100%);
+  box-shadow:
+    0 0 0 2px var(--osrs-ink),
+    inset 2px 2px 0 rgba(176, 158, 130, 0.4),
+    inset -2px -2px 0 rgba(14, 10, 7, 0.82),
+    0 12px 28px rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+  min-height: 0;
+  animation: rpgWindowPop 0.1s steps(3, end);
+}
+
+.rpg-window.is-focused {
+  border-color: #dfae4e;
+  box-shadow:
+    0 0 0 2px var(--osrs-ink),
+    inset 2px 2px 0 rgba(255, 228, 152, 0.52),
+    inset -2px -2px 0 rgba(76, 51, 15, 0.84),
+    0 16px 36px rgba(0, 0, 0, 0.84);
+}
+
+.rpg-window.is-dragging {
+  opacity: 0.96;
+}
+
+@keyframes rpgWindowPop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.rpg-window-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  cursor: grab;
+  background: linear-gradient(180deg, #3c3227 0%, #292119 100%);
+  border-bottom: 2px solid #15100c;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 180, 0.16);
+  flex-shrink: 0;
+  touch-action: none;
+}
+
+.rpg-window.is-focused .rpg-window-header {
+  background: linear-gradient(180deg, #4f3d24 0%, #332615 100%);
+}
+
+.rpg-window.is-dragging .rpg-window-header {
+  cursor: grabbing;
+}
+
+.rpg-window-title-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.rpg-window-icon {
+  width: 20px;
+  height: 20px;
+  display: block;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(1px 1px 0 var(--osrs-ink));
+}
+
+.rpg-window-title {
+  margin: 0;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--osrs-gold);
+  text-shadow: 1px 1px 0 var(--osrs-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rpg-window-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.rpg-window-companion-btn {
+  padding: 3px 7px;
+  border-radius: 2px;
+  border: 1px solid #d6a84c;
+  background: linear-gradient(180deg, #624720 0%, #3d2c13 100%);
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    inset 1px 1px 0 rgba(255, 234, 175, 0.34),
+    inset -1px -1px 0 rgba(24, 15, 5, 0.8);
+  color: #fff2cc;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rpg-window-companion-btn:hover {
+  border-color: #ffe286;
+  background: linear-gradient(180deg, #795826 0%, #4e3817 100%);
+}
+
+/* Classic OSRS Crimson Square Pixel Close Button */
+.window-x-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 2px;
+  border: 1px solid #c95a50;
+  background: linear-gradient(180deg, #992a23 0%, #691914 100%);
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    inset 1px 1px 0 rgba(255, 195, 185, 0.36),
+    inset -1px -1px 0 rgba(28, 6, 4, 0.82);
+  color: #fff2e8;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+}
+
+.window-x-btn:hover {
+  border-color: #fca5a5;
+  background: linear-gradient(180deg, #b5342b 0%, #7d201a 100%);
+}
+
+.window-x-btn:active {
+  transform: translateY(1px);
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    inset 1px 1px 0 rgba(20, 4, 3, 0.85);
+}
+
+.rpg-window-body {
+  padding: 10px 11px 13px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 236, 200, 0.012) 0px,
+      rgba(255, 236, 200, 0.012) 2px,
+      transparent 2px,
+      transparent 6px
+    ),
+    #26201a;
+  box-shadow:
+    inset 2px 2px 0 rgba(10, 7, 5, 0.68),
+    inset -1px -1px 0 rgba(124, 108, 86, 0.22);
+  scrollbar-width: thin;
+  scrollbar-color: #5e5141 #1a1510;
+}
+
+/* Harmonize Inner Cards, Slots, Tabs & Buttons with 16-Bit Pixel-Stone Style */
+.rpg-window-body .section-heading {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  color: var(--osrs-gold);
+  text-shadow: 1px 1px 0 var(--osrs-ink);
+}
+
+.rpg-window-body .stat-box,
+.rpg-window-body .equip-slot-card,
+.rpg-window-body .paperdoll-slot,
+.rpg-window-body .paperdoll-stage,
+.rpg-window-body .inv-item-card,
+.rpg-window-body .bag-item-card,
+.rpg-window-body .quest-row,
+.rpg-window-body .quest-detail-card,
+.rpg-window-body .skill-card,
+.rpg-window-body .forge-card,
+.rpg-window-body .bank-card,
+.rpg-window-body .party-card,
+.rpg-window-body .guild-card,
+.rpg-window-body .settings-summary-card,
+.rpg-window-body .talents-panel-card,
+.rpg-window-body .ab-editor-slot,
+.rpg-window-body .shop-item-card,
+.rpg-window-body .dialogue-box {
+  border-radius: 3px;
+  border-color: #524638;
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 236, 198, 0.09),
+    inset -1px -1px 0 rgba(10, 8, 6, 0.62);
+}
+
+.rpg-window-body button:not(.window-x-btn) {
+  border-radius: 2px;
+}
+
+.rpg-window-body .btn-primary,
+.rpg-window-body .btn-secondary,
+.rpg-window-body .talents-tab-btn,
+.rpg-window-body .quest-filter-btn,
+.rpg-window-body .bank-filter-btn {
+  border-radius: 2px;
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    inset 1px 1px 0 rgba(255, 236, 196, 0.22),
+    inset -1px -1px 0 rgba(12, 9, 7, 0.72);
+}
+
+.rpg-window-body input,
+.rpg-window-body textarea,
+.rpg-window-body select {
+  border-radius: 2px;
+  border: 2px solid #4d4235;
+  background: #17130f;
+  box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.72);
+}
+
+/* Compact paper-doll inside 410px Character floating window so Character + Bag pair cleanly */
+.rpg-window-character .paperdoll-layout {
+  grid-template-columns: minmax(0, 1fr) 118px minmax(0, 1fr);
+  gap: 5px;
+}
+
+.rpg-window-character .paperdoll-stage {
+  padding: 7px 4px;
+}
+
+.rpg-window-character .paperdoll-canvas {
+  width: 100px;
+  height: 100px;
+}
+
+.rpg-window-character .equip-slot-card {
+  padding: 5px;
+  gap: 5px;
+}
+
+.rpg-window-character .item-icon-tile {
+  width: 34px;
+  height: 34px;
+}
+
+.rpg-window-character .equip-slot-head {
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.rpg-window-character .equip-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+/* ==================== LOBBY ACCOUNT SETTINGS MODAL (PIXEL-STONE) ==================== */
 
 .modal-backdrop {
   position: fixed;
   inset: 0;
   background: rgba(7, 6, 5, 0.76);
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
   padding: calc(20px + var(--safe-top)) 14px calc(18px + var(--safe-bottom));
-  z-index: 50;
-}
-
-.modal-workspace {
-  width: 100%;
-  max-width: 560px;
-  max-height: 82dvh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 10px;
-}
-
-.modal-workspace.is-dual {
-  max-height: 88dvh;
+  z-index: 60;
 }
 
 .modal-sheet {
   width: 100%;
-  max-height: 76dvh;
+  max-width: 560px;
+  max-height: 80dvh;
   display: flex;
   flex-direction: column;
-  border-radius: 18px;
-  background: linear-gradient(180deg, #211b15 0%, #16120e 100%);
-  border: 1px solid var(--border-gold);
-  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.7);
+  border-radius: 3px;
+  background: linear-gradient(180deg, #3c342b 0%, #26201a 100%);
+  border: 2px solid #d6a84c;
+  box-shadow:
+    0 0 0 2px var(--osrs-ink),
+    inset 2px 2px 0 rgba(255, 228, 152, 0.4),
+    inset -2px -2px 0 rgba(14, 10, 7, 0.8),
+    0 14px 40px rgba(0, 0, 0, 0.78);
   overflow: hidden;
   min-height: 0;
-}
-
-.modal-workspace.is-dual #modal-sheet-primary {
-  flex: 0 1 44%;
-  max-height: 44%;
-}
-
-.modal-workspace.is-dual #modal-sheet-secondary {
-  flex: 1 1 56%;
-  max-height: 56%;
 }
 
 .modal-header {
@@ -2081,58 +2542,38 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--border-stone);
-  background: rgba(0, 0, 0, 0.25);
+  padding: 8px 12px;
+  border-bottom: 2px solid #15100c;
+  background: linear-gradient(180deg, #4b3b24 0%, #312516 100%);
   flex-shrink: 0;
-}
-
-.modal-header-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.modal-dual-btn {
-  padding: 5px 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(229, 190, 106, 0.65);
-  background: linear-gradient(180deg, rgba(84, 62, 26, 0.85) 0%, rgba(48, 35, 15, 0.9) 100%);
-  color: #fff2cc;
-  font-size: 0.74rem;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.12s ease, background 0.12s ease;
-}
-
-.modal-dual-btn:hover {
-  border-color: var(--gold-bright);
-  background: linear-gradient(180deg, rgba(114, 84, 34, 0.95) 0%, rgba(66, 48, 19, 0.95) 100%);
 }
 
 .modal-header h2 {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 0.98rem;
+  font-family: var(--font-pixel);
+  font-size: 0.82rem;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  letter-spacing: 0.05em;
-  color: var(--gold-bright);
+  letter-spacing: 0.04em;
+  color: var(--osrs-gold);
+  text-shadow: 1px 1px 0 var(--osrs-ink);
 }
 
 .modal-close {
-  min-width: 78px;
-  min-height: 40px;
-  padding: 0 14px;
-  border-radius: 10px;
-  border: 1px solid var(--border-gold);
-  background: #2f261d;
-  color: var(--gold-bright);
-  font-size: 0.8rem;
+  min-width: 72px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 2px;
+  border: 1px solid #c95a50;
+  background: linear-gradient(180deg, #942922 0%, #641813 100%);
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    inset 1px 1px 0 rgba(255, 195, 185, 0.34);
+  color: #fff2e8;
+  font-family: var(--font-pixel);
+  font-size: 0.64rem;
   font-weight: 700;
   cursor: pointer;
   flex-shrink: 0;
@@ -2140,8 +2581,8 @@ button {
 }
 
 .modal-close:active {
-  background: #3f3224;
-  transform: scale(0.97);
+  background: #5c1611;
+  transform: translateY(1px);
 }
 
 .modal-body {
@@ -2149,7 +2590,7 @@ button {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
   flex: 1 1 auto;
   min-height: 0;
 }
@@ -3010,28 +3451,28 @@ button {
   }
 
   .menu-dock {
-    width: min(532px, calc(100vw - 28px - var(--safe-left) - var(--safe-right)));
-    padding: 10px 11px 11px;
-    gap: 8px;
+    width: min(492px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+    padding: 0;
   }
 
   .menu-dock-grid {
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 7px;
+    gap: 5px;
   }
 
   .dock-btn {
-    min-height: 64px;
-    padding: 7px 3px 6px;
+    min-height: 62px;
+    padding: 5px 2px 4px;
   }
 
-  .dock-icon svg {
-    width: 23px;
-    height: 23px;
+  .dock-icon,
+  .dock-pixel-icon {
+    width: 32px;
+    height: 32px;
   }
 
   .dock-label {
-    font-size: 0.63rem;
+    font-size: 0.49rem;
   }
 
   .modal-backdrop {
@@ -3039,38 +3480,9 @@ button {
     padding: 20px;
   }
 
-  .modal-workspace {
-    max-width: 680px;
-    max-height: 84vh;
-  }
-
-  .modal-workspace.is-dual {
-    max-width: min(1080px, 95vw);
-    max-height: 84vh;
-    display: grid;
-    grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
-    gap: 14px;
-    align-items: stretch;
-  }
-
   .modal-sheet {
-    max-width: none;
+    max-width: 580px;
     max-height: 84vh;
-  }
-
-  .modal-workspace.is-dual #modal-sheet-primary,
-  .modal-workspace.is-dual #modal-sheet-secondary {
-    flex: initial;
-    max-height: 84vh;
-    height: auto;
-  }
-
-  .modal-workspace.is-dual .paperdoll-layout {
-    gap: 6px;
-  }
-
-  .modal-workspace.is-dual .paperdoll-stage {
-    padding: 8px 6px;
   }
 
   .equip-grid {
@@ -3273,28 +3685,30 @@ button {
   }
 
   .menu-dock {
-    width: 100%;
-    padding: 8px;
-    gap: 6px;
+    left: calc(8px + var(--safe-left));
+    width: calc(100vw - 16px - var(--safe-left) - var(--safe-right));
+    padding: 0;
   }
 
   .menu-dock-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
+    gap: 5px;
+    padding: 6px;
   }
 
   .dock-btn {
-    min-height: 54px;
-    padding: 5px 2px 4px;
+    min-height: 56px;
+    padding: 4px 2px 3px;
   }
 
-  .dock-icon svg {
-    width: 20px;
-    height: 20px;
+  .dock-icon,
+  .dock-pixel-icon {
+    width: 28px;
+    height: 28px;
   }
 
   .dock-label {
-    font-size: 0.59rem;
+    font-size: 0.48rem;
   }
 
   /* Tighter Fan spacing scaled cleanly for vertical iPhone */
@@ -3488,48 +3902,39 @@ button {
   }
 
   .menu-dock {
-    width: min(468px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
-    padding: 7px 8px;
-    gap: 5px;
+    width: min(444px, calc(100vw - 20px - var(--safe-left) - var(--safe-right)));
+    padding: 0;
   }
 
   .menu-dock-grid {
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 5px;
+    gap: 4px;
+    padding: 5px 6px 6px;
   }
 
   .dock-btn {
     min-height: 48px;
-    padding: 4px 2px;
+    padding: 3px 2px;
     gap: 2px;
   }
 
-  .dock-icon svg {
-    width: 18px;
-    height: 18px;
+  .dock-icon,
+  .dock-pixel-icon {
+    width: 24px;
+    height: 24px;
   }
 
   .dock-label {
-    font-size: 0.54rem;
+    font-size: 0.44rem;
+  }
+
+  .rpg-window {
+    max-height: calc(100dvh - 54px - var(--safe-top) - var(--safe-bottom));
   }
 
   .modal-backdrop {
     align-items: center;
     padding: 10px 14px;
-  }
-
-  .modal-workspace.is-dual {
-    max-width: min(780px, 96vw);
-    max-height: 92dvh;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-
-  .modal-workspace.is-dual #modal-sheet-primary,
-  .modal-workspace.is-dual #modal-sheet-secondary {
-    flex: initial;
-    max-height: 92dvh;
   }
 
   /* Tighter Fan landscape iPhone spacing matching user colored scribbles */
@@ -4179,13 +4584,20 @@ button {
 }
 
 .dock-btn-heroes {
-  border-color: rgba(201, 157, 75, 0.55);
-  color: var(--gold-bright);
+  border-color: #8f6b36;
+  color: var(--osrs-gold);
 }
 
 @media (max-width: 520px) {
   .auth-screen {
     align-items: flex-start;
+  }
+
+  .lobby-music-btn {
+    position: static;
+    margin: 0 auto 10px;
+    display: flex;
+    width: fit-content;
   }
 
   .char-slot-card {

@@ -72,6 +72,7 @@ import {
   getStatusEffectVisual,
   SVG_ICONS
 } from './ui/abilityVisuals';
+import { getMenuIconDataUrl, type MenuIconKey } from './ui/menuIcons';
 import {
   getModalTitle,
   renderModalContent,
@@ -290,6 +291,11 @@ const spellSlotsContainer = document.getElementById('spell-slots')!;
 const btnMenuToggle = document.getElementById('btn-menu-toggle') as HTMLButtonElement;
 const menuToggleIcon = document.getElementById('menu-toggle-icon')!;
 const menuDock = document.getElementById('menu-dock')!;
+const menuDockHeader = document.getElementById('menu-dock-header')!;
+const dockCloseMenu = document.getElementById('dock-close-menu') as HTMLButtonElement;
+const dockCloseAll = document.getElementById('dock-close-all') as HTMLButtonElement;
+const lobbyMusicBtn = document.getElementById('lobby-music-btn') as HTMLButtonElement | null;
+const lobbyMusicLabel = document.getElementById('lobby-music-label');
 const btnHpPot = document.getElementById('btn-hp-pot') as HTMLButtonElement;
 const btnMpPot = document.getElementById('btn-mp-pot') as HTMLButtonElement;
 const hpPotIcon = document.getElementById('hp-pot-icon')!;
@@ -305,16 +311,29 @@ const autoAttackIcon = document.getElementById('auto-attack-icon')!;
 const hpPotCount = document.getElementById('hp-pot-count')!;
 const mpPotCount = document.getElementById('mp-pot-count')!;
 
-const modalBackdrop = document.getElementById('modal-backdrop')!;
-const modalWorkspace = document.getElementById('modal-workspace')!;
-const modalTitle = document.getElementById('modal-title')!;
-const modalBody = document.getElementById('modal-body')!;
-const modalClose = document.getElementById('modal-close')!;
-const modalDualToggle = document.getElementById('modal-dual-toggle') as HTMLButtonElement;
-const modalSheetSecondary = document.getElementById('modal-sheet-secondary')!;
-const modalSecondaryTitle = document.getElementById('modal-secondary-title')!;
-const modalSecondaryBody = document.getElementById('modal-secondary-body')!;
-const modalSecondaryClose = document.getElementById('modal-secondary-close')!;
+const windowLayer = document.getElementById('window-layer')!;
+
+// Hydrate crisp 16×16 pixel-art icons inside the OSRS-inspired game menu grid
+document.querySelectorAll<HTMLImageElement>('[data-menu-icon]').forEach((img) => {
+  const key = img.dataset.menuIcon as MenuIconKey | undefined;
+  if (key) {
+    img.src = getMenuIconDataUrl(key);
+  }
+});
+
+interface FloatingWindowEntry {
+  id: ModalId;
+  el: HTMLElement;
+  headerEl: HTMLElement;
+  titleEl: HTMLElement;
+  bodyEl: HTMLElement;
+  companionBtn: HTMLButtonElement;
+  zIndex: number;
+  x: number;
+  y: number;
+  width: number;
+  customMoved: boolean;
+}
 
 // App & Account State
 let selectedClass: ClassId = 'knight';
@@ -333,9 +352,13 @@ let pendingPartyInvites: PendingPartyInvite[] = [];
 let pendingGuildInvites: PendingGuildInvite[] = [];
 let inspectedBuffId: string | null = null;
 const chatLog: ChatMessage[] = [];
-let openModal: ModalId | null = null;
-let dualCharBagOpen = false;
+const openWindows = new Map<ModalId, FloatingWindowEntry>();
+let topWindowZ = 40;
+let activeSurface: ModalId | 'menu' | null = null;
+let lastFocusedWindowId: ModalId | null = null;
 let isMenuDockOpen = false;
+let menuDockZ = 40;
+let menuDockCustomPos: { x: number; y: number } | null = null;
 let selectedForgeItemId: string | null = null;
 let selectedActionBarIdx = 0;
 let selectedActionSlotIdx = 0;
@@ -1090,7 +1113,7 @@ network.subscribe((msg: ServerMessage) => {
       chatLog.push(msg.message);
       if (chatLog.length > 100) chatLog.shift();
       renderer.pushChatBubble(msg.message);
-      if (openModal === 'chat') renderOpenModal(true);
+      if (openWindows.has('chat')) renderGameWindow('chat');
       break;
 
     case 'upgrade_result':
@@ -1098,14 +1121,14 @@ network.subscribe((msg: ServerMessage) => {
       audio.playUpgrade(msg.result.success);
       hapticNotify(msg.result.success);
       showToast(msg.result.message, msg.result.success ? 'success' : 'warning');
-      if (openModal === 'forge') renderOpenModal(true);
+      if (openWindows.has('forge')) renderGameWindow('forge');
       break;
 
     case 'scroll_result':
       lastScrollResult = msg.result;
       audio.playUpgrade(msg.result.success);
       hapticNotify(msg.result.success);
-      if (openModal === 'forge') renderOpenModal(true);
+      if (openWindows.has('forge')) renderGameWindow('forge');
       break;
 
     case 'npc_open':
@@ -1129,7 +1152,7 @@ network.subscribe((msg: ServerMessage) => {
       break;
 
     case 'fishing_start':
-      if (openModal) closeGameModal();
+      if (openWindows.size > 0) closeGameModal();
       skillingUi.startFishing(msg.session);
       break;
 
@@ -1231,7 +1254,7 @@ const joystick = new DynamicJoystick({
   baseEl: joystickBase,
   knobEl: joystickKnob,
   hintEl: joystickHint,
-  isBlocked: () => openModal !== null || !selfPlayer,
+  isBlocked: () => hasBlockingModal() || !selfPlayer,
   pickEntity: (clientX, clientY) => renderer.pickAtScreen(clientX, clientY),
   onStickActivate: () => hapticTap(false),
   onStickInput: ({ vx, vy }) => {
@@ -1369,17 +1392,17 @@ window.addEventListener('keydown', (ev) => {
   }
   if (key === ' ') {
     ev.preventDefault();
-    if (openModal === null && skillingUi.handleSpaceDown()) {
+    if (!hasBlockingModal() && skillingUi.handleSpaceDown()) {
       return;
     }
-    if (ev.repeat || spaceAttackHeld || openModal !== null) return;
+    if (ev.repeat || spaceAttackHeld || hasBlockingModal()) return;
     spaceAttackHeld = true;
     btnAutoAttack.classList.add('is-pressed');
     startButtonAttack();
     return;
   }
   if (key === '1' || key === '2' || key === '3') {
-    if (openModal !== null) return;
+    if (hasBlockingModal()) return;
     const slotIdx = Number(key) - 1;
     const bars = getPlayerActionBars(selfPlayer);
     const activeIdx = Math.max(0, Math.min(bars.length - 1, selfPlayer.activeActionBar ?? 0));
@@ -1392,7 +1415,7 @@ window.addEventListener('keydown', (ev) => {
   }
   if (key === 'tab') {
     ev.preventDefault();
-    if (!ev.repeat && openModal === null) {
+    if (!ev.repeat && !hasBlockingModal()) {
       cycleActionBar();
     }
     return;
@@ -1406,7 +1429,7 @@ window.addEventListener('keydown', (ev) => {
     return;
   }
   if (key === 'g') {
-    if (openModal === null && nearestSkillNode) {
+    if (!hasBlockingModal() && nearestSkillNode) {
       flashButtonUse(btnSkillNearby);
       network.send({ type: 'interact_node', nodeId: nearestSkillNode.id });
     }
@@ -1418,40 +1441,30 @@ window.addEventListener('keydown', (ev) => {
     return;
   }
   if (key === 'm') {
-    setMenuDockOpen(!isMenuDockOpen);
+    toggleOrFocusMenuDock();
     return;
   }
   if (key === 'c') {
-    setMenuDockOpen(false);
-    toggleCharacterOrBagModal('character');
+    toggleGameWindow('character');
     return;
   }
   if (key === 'i' || key === 'b') {
-    setMenuDockOpen(false);
-    toggleCharacterOrBagModal('inventory');
+    toggleGameWindow('inventory');
     return;
   }
   if (key === 'j') {
-    if (openModal === 'quests') {
-      closeGameModal();
-    } else {
-      setMenuDockOpen(false);
-      openGameModal('quests');
-    }
+    toggleGameWindow('quests');
     return;
   }
   if (key === 'k') {
-    if (openModal === 'talents') {
-      closeGameModal();
-    } else {
-      setMenuDockOpen(false);
-      openGameModal('talents');
-    }
+    toggleGameWindow('talents');
     return;
   }
   if (key === 'escape') {
-    if (openModal) {
-      closeGameModal();
+    if (activeSurface === 'menu' && isMenuDockOpen) {
+      setMenuDockOpen(false);
+    } else if (openWindows.size > 0) {
+      closeTopmostGameWindow();
     } else if (skillingUi.handleEscape()) {
       return;
     } else if (isMenuDockOpen) {
@@ -1509,10 +1522,33 @@ const handleOrientationChange = () => {
   releaseAllAttackInputs(true);
   cancelActiveAbilityAim();
   renderer.resize(true);
+  clampAllFloatingSurfacesToViewport();
 };
 
 window.addEventListener('orientationchange', handleOrientationChange);
+window.addEventListener('resize', () => {
+  clampAllFloatingSurfacesToViewport();
+});
 window.screen?.orientation?.addEventListener?.('change', handleOrientationChange);
+
+function hasBlockingModal(): boolean {
+  return openWindows.has('dialogue') || openWindows.has('quest_complete');
+}
+
+function syncActiveSurfaceVisuals(): void {
+  menuDock.classList.toggle('is-focused', isMenuDockOpen && activeSurface === 'menu');
+  for (const win of openWindows.values()) {
+    win.el.classList.toggle('is-focused', activeSurface === win.id);
+  }
+}
+
+function bringMenuDockToFront(): void {
+  if (!isMenuDockOpen) return;
+  menuDockZ = ++topWindowZ;
+  menuDock.style.zIndex = String(menuDockZ);
+  activeSurface = 'menu';
+  syncActiveSurfaceVisuals();
+}
 
 function setMenuDockOpen(open: boolean): void {
   isMenuDockOpen = open;
@@ -1521,7 +1557,103 @@ function setMenuDockOpen(open: boolean): void {
   btnMenuToggle.setAttribute('aria-expanded', String(open));
   menuToggleIcon.textContent = open ? '✕' : '☰';
   gameScreen.classList.toggle('menu-open', open);
+  if (open) {
+    if (menuDockCustomPos) {
+      applyClampedMenuDockPos(menuDockCustomPos.x, menuDockCustomPos.y);
+    }
+    bringMenuDockToFront();
+  } else if (activeSurface === 'menu') {
+    activeSurface = getTopmostWindowId();
+    syncActiveSurfaceVisuals();
+  }
 }
+
+function toggleOrFocusMenuDock(): void {
+  if (!isMenuDockOpen) {
+    setMenuDockOpen(true);
+    return;
+  }
+  // If menu is behind floating windows, tapping ☰ brings it right back to the foreground!
+  if (activeSurface !== 'menu' && openWindows.size > 0) {
+    bringMenuDockToFront();
+    return;
+  }
+  setMenuDockOpen(false);
+}
+
+function applyClampedMenuDockPos(x: number, y: number): void {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const rect = menuDock.getBoundingClientRect();
+  const w = rect.width || Math.min(460, vw - 20);
+  const clampedX = Math.max(6, Math.min(vw - Math.min(w, 120), Math.round(x)));
+  const clampedY = Math.max(46, Math.min(vh - 70, Math.round(y)));
+  menuDock.style.left = `${clampedX}px`;
+  menuDock.style.top = `${clampedY}px`;
+  menuDockCustomPos = { x: clampedX, y: clampedY };
+}
+
+function attachDragBehavior(
+  targetEl: HTMLElement,
+  handleEl: HTMLElement,
+  onStart: () => void,
+  onMove: (x: number, y: number) => void
+): void {
+  let dragPointerId: number | null = null;
+  let offsetX = 0;
+  let offsetY = 0;
+
+  handleEl.addEventListener('pointerdown', (ev) => {
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    if ((ev.target as HTMLElement | null)?.closest('button, input, select, textarea')) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    onStart();
+    const rect = targetEl.getBoundingClientRect();
+    dragPointerId = ev.pointerId;
+    offsetX = ev.clientX - rect.left;
+    offsetY = ev.clientY - rect.top;
+    targetEl.classList.add('is-dragging');
+    try {
+      handleEl.setPointerCapture(ev.pointerId);
+    } catch {
+      // Ignore synthetic events
+    }
+  });
+
+  handleEl.addEventListener('pointermove', (ev) => {
+    if (dragPointerId === null || ev.pointerId !== dragPointerId) return;
+    ev.preventDefault();
+    onMove(ev.clientX - offsetX, ev.clientY - offsetY);
+  });
+
+  const endDrag = (ev: PointerEvent) => {
+    if (dragPointerId === null || ev.pointerId !== dragPointerId) return;
+    dragPointerId = null;
+    targetEl.classList.remove('is-dragging');
+  };
+  handleEl.addEventListener('pointerup', endDrag);
+  handleEl.addEventListener('pointercancel', endDrag);
+  handleEl.addEventListener('lostpointercapture', endDrag);
+}
+
+// Clicking ANYWHERE on #menu-dock (except a modal tile/close button) brings it smoothly back to the foreground!
+menuDock.addEventListener(
+  'pointerdown',
+  (ev) => {
+    if (!isMenuDockOpen || activeSurface === 'menu') return;
+    const target = ev.target as HTMLElement | null;
+    if (target?.closest('.dock-btn[data-modal], #dock-close-menu, #dock-close-all, #dock-switch-char')) {
+      return;
+    }
+    bringMenuDockToFront();
+  },
+  true
+);
+
+attachDragBehavior(menuDock, menuDockHeader, bringMenuDockToFront, (x, y) => {
+  applyClampedMenuDockPos(x, y);
+});
 
 function onInstantTap(el: HTMLElement, handler: (ev: PointerEvent) => void): void {
   el.addEventListener('pointerdown', (ev) => {
@@ -1551,6 +1683,12 @@ function syncMusicUi(): void {
   dockMusicTrack.textContent = music.enabled ? `♪ ${track.title}` : `♪ Muted (${track.title})`;
   dockMusicTrack.title = `${track.title} — ${track.vibe}`;
   dockMusicTrack.classList.toggle('is-muted', !music.enabled);
+  if (lobbyMusicBtn) {
+    lobbyMusicBtn.classList.toggle('active', music.enabled);
+  }
+  if (lobbyMusicLabel) {
+    lobbyMusicLabel.textContent = music.enabled ? track.title : 'Music Off';
+  }
 }
 
 // HUD button wiring
@@ -1582,6 +1720,24 @@ onInstantTap(dockMusic, () => {
   hapticTap(false);
 });
 
+if (lobbyMusicBtn) {
+  lobbyMusicBtn.addEventListener('click', () => {
+    music.setEnabled(!music.enabled);
+    syncMusicUi();
+    hapticTap(false);
+  });
+}
+
+onInstantTap(dockCloseMenu, () => {
+  hapticTap(false);
+  setMenuDockOpen(false);
+});
+
+onInstantTap(dockCloseAll, () => {
+  hapticTap(false);
+  closeGameModal();
+});
+
 onInstantTap(btnLeavePq, () => {
   if (currentSnapshot?.rift) {
     network.send({ type: 'rift_leave' });
@@ -1597,7 +1753,7 @@ onInstantTap(btnReconnectNow, () => {
 
 onInstantTap(btnMenuToggle, () => {
   hapticTap(false);
-  setMenuDockOpen(!isMenuDockOpen);
+  toggleOrFocusMenuDock();
 });
 
 onInstantTap(btnHpPot, () => {
@@ -1624,7 +1780,7 @@ onInstantTap(btnLootNearby, () => {
 });
 
 onInstantTap(btnBarSwap, () => {
-  if (openModal !== null) return;
+  if (hasBlockingModal()) return;
   cycleActionBar();
 });
 
@@ -1636,7 +1792,7 @@ function getAttackStickMaxRadius(): number {
 }
 
 btnAutoAttack.addEventListener('pointerdown', (ev) => {
-  if (!selfPlayer || openModal !== null) return;
+  if (!selfPlayer || hasBlockingModal()) return;
   if (ev.pointerType === 'mouse' && ev.button !== 0) return;
   ev.preventDefault();
   ev.stopPropagation();
@@ -1656,7 +1812,7 @@ btnAutoAttack.addEventListener('pointerdown', (ev) => {
 
 const handleAttackBtnMove = (ev: PointerEvent) => {
   if (attackBtnPointerId === null || ev.pointerId !== attackBtnPointerId) return;
-  if (!selfPlayer || openModal !== null) return;
+  if (!selfPlayer || hasBlockingModal()) return;
 
   const dx = ev.clientX - attackStickOriginX;
   const dy = ev.clientY - attackStickOriginY;
@@ -1731,7 +1887,7 @@ function startButtonAttack(): void {
 }
 
 function syncHeldButtonTarget(candidate = renderer.getFacingCandidate()): void {
-  if (!isAttackButtonHeld() || attackAimActive || !selfPlayer || openModal !== null) return;
+  if (!isAttackButtonHeld() || attackAimActive || !selfPlayer || hasBlockingModal()) return;
   if (!candidate) {
     lastAutoHoldTargetId = null;
     return;
@@ -1748,22 +1904,23 @@ function syncHeldButtonTarget(candidate = renderer.getFacingCandidate()): void {
   }
 }
 
+// Clicking a menu icon opens that window in the foreground while #menu-dock stays open in the background!
 document.querySelectorAll<HTMLButtonElement>('.dock-btn[data-modal]').forEach((btn) => {
   onInstantTap(btn, () => {
     hapticTap(false);
     const m = btn.dataset.modal as ModalId;
-    setMenuDockOpen(false);
-    if (m === 'character' || m === 'inventory') {
-      toggleCharacterOrBagModal(m);
-      return;
+    if (m === 'spells' && selfPlayer) {
+      const bars = getPlayerActionBars(selfPlayer);
+      selectedActionBarIdx = Math.max(0, Math.min(bars.length - 1, selfPlayer.activeActionBar ?? 0));
     }
-    if (openModal === m && !dualCharBagOpen) {
-      closeGameModal();
-    } else {
-      if (m === 'spells' && selfPlayer) {
-        const bars = getPlayerActionBars(selfPlayer);
-        selectedActionBarIdx = Math.max(0, Math.min(bars.length - 1, selfPlayer.activeActionBar ?? 0));
+    if (openWindows.has(m)) {
+      // Bring buried window forward; if it was already the frontmost game window, toggle it closed
+      if (lastFocusedWindowId === m && activeSurface === m) {
+        closeGameWindow(m);
+      } else {
+        focusWindow(m);
       }
+    } else {
       openGameModal(m);
     }
   });
@@ -1777,42 +1934,6 @@ if (dockSwitchChar) {
     void returnToCharacterSelect();
   });
 }
-
-onInstantTap(modalDualToggle, () => {
-  hapticTap(false);
-  if (openModal === 'character' || openModal === 'inventory') {
-    openDualCharacterAndBag();
-  }
-});
-
-onInstantTap(modalClose, () => {
-  hapticTap(false);
-  if (dualCharBagOpen) {
-    // Closing primary (Character) while Dual Mode is open keeps Bag open!
-    dualCharBagOpen = false;
-    openGameModal('inventory');
-  } else {
-    closeGameModal();
-  }
-});
-
-onInstantTap(modalSecondaryClose, () => {
-  hapticTap(false);
-  if (dualCharBagOpen) {
-    // Closing secondary (Bag) while Dual Mode is open keeps Character open!
-    dualCharBagOpen = false;
-    openGameModal('character');
-  } else {
-    closeGameModal();
-  }
-});
-
-modalBackdrop.addEventListener('pointerdown', (ev) => {
-  if (ev.target === modalBackdrop || ev.target === modalWorkspace) {
-    ev.preventDefault();
-    closeGameModal();
-  }
-});
 
 const ABILITY_STICK_DEADZONE_PX = 11;
 
@@ -1840,7 +1961,7 @@ function getAbilityTapAimVector(spellId: string): { aimX: number; aimY: number }
 }
 
 function startAbilityAim(ev: PointerEvent, spellId: string, btn: HTMLButtonElement, knob: HTMLSpanElement): void {
-  if (!selfPlayer || openModal !== null || activeAbilityAim !== null) return;
+  if (!selfPlayer || hasBlockingModal() || activeAbilityAim !== null) return;
   if (ev.pointerType === 'mouse' && ev.button !== 0) return;
   const sp = SPELLS[spellId];
   if (!sp) return;
@@ -1886,7 +2007,7 @@ function startAbilityAim(ev: PointerEvent, spellId: string, btn: HTMLButtonEleme
 
 window.addEventListener('pointermove', (ev) => {
   if (!activeAbilityAim || ev.pointerId !== activeAbilityAim.pointerId) return;
-  if (!selfPlayer || openModal !== null) {
+  if (!selfPlayer || hasBlockingModal()) {
     cancelActiveAbilityAim();
     return;
   }
@@ -1932,7 +2053,7 @@ window.addEventListener('pointerup', (ev) => {
   const { btn, spellId, hasDraggedOut, canceling, aimX, aimY } = activeAbilityAim;
   cancelActiveAbilityAim();
 
-  if (canceling || !selfPlayer || openModal !== null) {
+  if (canceling || !selfPlayer || hasBlockingModal()) {
     hapticTap(false);
     return;
   }
@@ -2000,120 +2121,416 @@ function triggerSpell(spellId: string, aimXOverride?: number, aimYOverride?: num
   network.send({ type: 'cast_spell', spellId, aimX, aimY });
 }
 
+function getModalIconKey(id: ModalId): MenuIconKey {
+  switch (id) {
+    case 'character':
+      return 'character';
+    case 'inventory':
+      return 'inventory';
+    case 'talents':
+      return 'talents';
+    case 'spells':
+      return 'spells';
+    case 'skills':
+    case 'cooking':
+    case 'skilling_vendor':
+      return 'skills';
+    case 'quests':
+    case 'dialogue':
+    case 'quest_complete':
+      return 'quests';
+    case 'forge':
+    case 'smithing':
+      return 'forge';
+    case 'bank':
+    case 'merchant':
+      return 'bank';
+    case 'party':
+      return 'party';
+    case 'guild':
+      return 'guild';
+    case 'codex':
+      return 'codex';
+    case 'chat':
+      return 'chat';
+    case 'settings':
+      return 'settings';
+  }
+}
+
+function getTopmostWindowId(): ModalId | null {
+  let topId: ModalId | null = null;
+  let maxZ = -1;
+  for (const win of openWindows.values()) {
+    if (win.zIndex > maxZ) {
+      maxZ = win.zIndex;
+      topId = win.id;
+    }
+  }
+  return topId;
+}
+
 function syncDockActiveStates(): void {
   document.querySelectorAll<HTMLButtonElement>('.dock-btn[data-modal]').forEach((b) => {
     const m = b.dataset.modal as ModalId;
-    const isActive = dualCharBagOpen
-      ? m === 'character' || m === 'inventory'
-      : openModal === m;
-    b.classList.toggle('active', isActive);
+    const isOpen = openWindows.has(m);
+    const isFocused = activeSurface === m;
+    b.classList.toggle('is-open', isOpen);
+    b.classList.toggle('active', isOpen);
+    b.classList.toggle('is-focused-tile', isFocused);
   });
+
+  dockCloseAll.hidden = openWindows.size < 2;
+  if (openWindows.size >= 2) {
+    dockCloseAll.textContent = `Close All (${openWindows.size})`;
+  }
+
+  const charWin = openWindows.get('character');
+  if (charWin) {
+    charWin.companionBtn.hidden = openWindows.has('inventory');
+  }
+  const bagWin = openWindows.get('inventory');
+  if (bagWin) {
+    bagWin.companionBtn.hidden = openWindows.has('character');
+  }
+  syncActiveSurfaceVisuals();
 }
 
-function syncModalChrome(): void {
-  if (!openModal) return;
-  modalWorkspace.classList.toggle('is-dual', dualCharBagOpen);
-  if (dualCharBagOpen) {
-    modalTitle.textContent = getModalTitle('character');
-    modalSecondaryTitle.textContent = getModalTitle('inventory');
-    modalSheetSecondary.hidden = false;
-    modalDualToggle.hidden = true;
-  } else {
-    modalTitle.textContent = getModalTitle(openModal);
-    modalSheetSecondary.hidden = true;
-    if (openModal === 'character') {
-      modalDualToggle.hidden = false;
-      modalDualToggle.textContent = '+ Open Bag';
-      modalDualToggle.title = 'Open Backpack alongside Character (I / B)';
-    } else if (openModal === 'inventory') {
-      modalDualToggle.hidden = false;
-      modalDualToggle.textContent = '+ Character';
-      modalDualToggle.title = 'Open Character alongside Backpack (C)';
-    } else {
-      modalDualToggle.hidden = true;
+function getPreferredWindowWidth(id: ModalId, vw: number): number {
+  if (vw < 640) {
+    return Math.min(vw - 14, 460);
+  }
+  switch (id) {
+    case 'character':
+      return Math.min(410, Math.max(320, Math.floor(vw * 0.43)));
+    case 'inventory':
+      return Math.min(436, Math.max(330, Math.floor(vw * 0.45)));
+    case 'chat':
+    case 'settings':
+      return Math.min(450, vw - 36);
+    case 'dialogue':
+    case 'quest_complete':
+      return Math.min(540, vw - 28);
+    default:
+      return Math.min(510, vw - 36);
+  }
+}
+
+function applyClampedWindowPos(win: FloatingWindowEntry, x: number, y: number, markMoved = false): void {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const maxX = markMoved
+    ? Math.max(8, vw - Math.min(win.width, 130))
+    : Math.max(8, vw - win.width - 10);
+  const clampedX = Math.max(8, Math.min(maxX, Math.round(x)));
+  const clampedY = Math.max(48, Math.min(Math.max(48, vh - 84), Math.round(y)));
+  win.x = clampedX;
+  win.y = clampedY;
+  win.el.style.left = `${clampedX}px`;
+  win.el.style.top = `${clampedY}px`;
+  if (markMoved) {
+    win.customMoved = true;
+  }
+}
+
+function clampAllFloatingSurfacesToViewport(): void {
+  if (isMenuDockOpen && menuDockCustomPos) {
+    applyClampedMenuDockPos(menuDockCustomPos.x, menuDockCustomPos.y);
+  }
+  const vw = window.innerWidth;
+  for (const win of openWindows.values()) {
+    const fittedW = Math.min(win.width, Math.max(260, vw - 16));
+    if (fittedW !== win.width) {
+      win.width = fittedW;
+      win.el.style.width = `${fittedW}px`;
     }
+    applyClampedWindowPos(win, win.x, win.y, false);
+  }
+}
+
+function computeInitialWindowRect(id: ModalId): { x: number; y: number; width: number } {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  let width = getPreferredWindowWidth(id, vw);
+
+  if (id === 'dialogue' || id === 'quest_complete') {
+    return {
+      width,
+      x: Math.max(8, Math.round((vw - width) / 2)),
+      y: Math.max(56, Math.round(vh * 0.14))
+    };
+  }
+
+  if (vw < 640) {
+    const idx = openWindows.size % 4;
+    return {
+      width,
+      x: Math.max(7, Math.round((vw - width) / 2)),
+      y: 52 + idx * 14
+    };
+  }
+
+  // Smart side-by-side auto-arrangement when opening Character + Bag together
+  const gap = 10;
+  const minLeftPeek = isMenuDockOpen && vw >= 920 ? 114 : 16;
+
+  if (id === 'inventory' && openWindows.has('character')) {
+    const charWin = openWindows.get('character')!;
+    if (!charWin.customMoved) {
+      const avail = vw - minLeftPeek - 14;
+      let charW = charWin.width;
+      if (charW + width + gap > avail) {
+        const scale = avail / (charW + width + gap);
+        charW = Math.max(290, Math.floor(charW * scale));
+        width = Math.max(300, Math.floor(width * scale));
+        charWin.width = charW;
+        charWin.el.style.width = `${charW}px`;
+      }
+      const charX = Math.max(minLeftPeek, vw - (charW + width + gap) - 14);
+      applyClampedWindowPos(charWin, charX, 54, false);
+      return { width, x: charWin.x + charW + gap, y: charWin.y };
+    }
+    const rightCandidate = charWin.x + charWin.width + gap;
+    if (rightCandidate + width <= vw - 8) {
+      return { width, x: rightCandidate, y: charWin.y };
+    }
+    return { width, x: Math.max(8, charWin.x - width - gap), y: charWin.y };
+  }
+
+  if (id === 'character' && openWindows.has('inventory')) {
+    const bagWin = openWindows.get('inventory')!;
+    if (!bagWin.customMoved) {
+      const avail = vw - minLeftPeek - 14;
+      let bagW = bagWin.width;
+      if (width + bagW + gap > avail) {
+        const scale = avail / (width + bagW + gap);
+        width = Math.max(290, Math.floor(width * scale));
+        bagW = Math.max(300, Math.floor(bagW * scale));
+        bagWin.width = bagW;
+        bagWin.el.style.width = `${bagW}px`;
+      }
+      const charX = Math.max(minLeftPeek, vw - (width + bagW + gap) - 14);
+      applyClampedWindowPos(bagWin, charX + width + gap, 54, false);
+      return { width, x: charX, y: 54 };
+    }
+    const leftCandidate = bagWin.x - width - gap;
+    if (leftCandidate >= 8) {
+      return { width, x: leftCandidate, y: bagWin.y };
+    }
+    return { width, x: Math.min(vw - width - 10, bagWin.x + bagWin.width + gap), y: bagWin.y };
+  }
+
+  // Cascade on the right/center so #menu-dock stays visible & clickable on the left
+  const count = openWindows.size;
+  const baseRightX = Math.max(minLeftPeek, vw - width - 16);
+  const cascadeShiftX = (count % 4) * 34;
+  const cascadeShiftY = (count % 4) * 24;
+  const x = Math.max(minLeftPeek, baseRightX - cascadeShiftX);
+  const y = Math.min(Math.max(54, vh - 260), 54 + cascadeShiftY);
+  return { width, x, y };
+}
+
+function focusWindow(id: ModalId): void {
+  const win = openWindows.get(id);
+  if (!win) return;
+  win.zIndex = ++topWindowZ;
+  win.el.style.zIndex = String(win.zIndex);
+  activeSurface = id;
+  lastFocusedWindowId = id;
+  syncDockActiveStates();
+}
+
+function openGameModal(id: ModalId): void {
+  if (id === 'dialogue' || id === 'quest_complete') {
+    joystick.releaseStick();
+    releaseAllAttackInputs(true);
+    audio.setFloatingActive(false);
+  }
+
+  const existing = openWindows.get(id);
+  if (existing) {
+    existing.titleEl.textContent = getModalTitle(id);
+    focusWindow(id);
+    renderGameWindow(id);
+    return;
+  }
+
+  const el = document.createElement('section');
+  el.className = `rpg-window rpg-window-${id}`;
+  el.dataset.windowId = id;
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', getModalTitle(id));
+
+  const headerEl = document.createElement('header');
+  headerEl.className = 'rpg-window-header';
+  headerEl.title = 'Drag to move window • Click to bring forward';
+
+  const titleGroup = document.createElement('div');
+  titleGroup.className = 'rpg-window-title-group';
+
+  const iconImg = document.createElement('img');
+  iconImg.className = 'rpg-window-icon';
+  iconImg.src = getMenuIconDataUrl(getModalIconKey(id));
+  iconImg.alt = '';
+  iconImg.draggable = false;
+
+  const titleEl = document.createElement('h2');
+  titleEl.className = 'rpg-window-title';
+  titleEl.textContent = getModalTitle(id);
+
+  titleGroup.append(iconImg, titleEl);
+
+  const actionsEl = document.createElement('div');
+  actionsEl.className = 'rpg-window-actions';
+
+  const companionBtn = document.createElement('button');
+  companionBtn.type = 'button';
+  companionBtn.className = 'rpg-window-companion-btn';
+  if (id === 'character') {
+    companionBtn.textContent = '+ Bag';
+    companionBtn.title = 'Open Backpack alongside Character (I / B)';
+  } else if (id === 'inventory') {
+    companionBtn.textContent = '+ Character';
+    companionBtn.title = 'Open Character alongside Backpack (C)';
+  } else {
+    companionBtn.hidden = true;
+  }
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'window-x-btn';
+  closeBtn.setAttribute('aria-label', `Close ${getModalTitle(id)}`);
+  closeBtn.title = 'Close Window';
+  closeBtn.textContent = '✕';
+
+  actionsEl.append(companionBtn, closeBtn);
+  headerEl.append(titleGroup, actionsEl);
+
+  const bodyEl = document.createElement('div');
+  bodyEl.className = 'rpg-window-body modal-body';
+
+  el.append(headerEl, bodyEl);
+
+  const rect = computeInitialWindowRect(id);
+  el.style.width = `${rect.width}px`;
+
+  const entry: FloatingWindowEntry = {
+    id,
+    el,
+    headerEl,
+    titleEl,
+    bodyEl,
+    companionBtn,
+    zIndex: ++topWindowZ,
+    x: rect.x,
+    y: rect.y,
+    width: rect.width,
+    customMoved: false
+  };
+
+  el.style.zIndex = String(entry.zIndex);
+  applyClampedWindowPos(entry, rect.x, rect.y, false);
+
+  el.addEventListener(
+    'pointerdown',
+    (ev) => {
+      if ((ev.target as HTMLElement | null)?.closest('.window-x-btn')) return;
+      if (activeSurface !== id) {
+        focusWindow(id);
+      }
+    },
+    true
+  );
+
+  attachDragBehavior(
+    el,
+    headerEl,
+    () => focusWindow(id),
+    (nx, ny) => applyClampedWindowPos(entry, nx, ny, true)
+  );
+
+  onInstantTap(closeBtn, () => {
+    hapticTap(false);
+    closeGameWindow(id);
+  });
+
+  if (id === 'character' || id === 'inventory') {
+    onInstantTap(companionBtn, () => {
+      hapticTap(false);
+      openGameModal(id === 'character' ? 'inventory' : 'character');
+    });
+  }
+
+  openWindows.set(id, entry);
+  windowLayer.appendChild(el);
+  activeSurface = id;
+  lastFocusedWindowId = id;
+  lastModalRenderSig = '';
+  syncDockActiveStates();
+  renderGameWindow(id);
+}
+
+function toggleGameWindow(id: ModalId): void {
+  if (openWindows.has(id)) {
+    if (activeSurface === id) {
+      closeGameWindow(id);
+    } else {
+      focusWindow(id);
+    }
+    return;
+  }
+  openGameModal(id);
+}
+
+function closeGameWindow(id: ModalId): void {
+  const win = openWindows.get(id);
+  if (!win) return;
+  win.el.remove();
+  openWindows.delete(id);
+
+  const nextTopId = getTopmostWindowId();
+  lastFocusedWindowId = nextTopId;
+  const nextTopWin = nextTopId ? openWindows.get(nextTopId) : null;
+  if (isMenuDockOpen && (!nextTopWin || menuDockZ > nextTopWin.zIndex)) {
+    activeSurface = 'menu';
+  } else {
+    activeSurface = nextTopId;
   }
   syncDockActiveStates();
 }
 
-function openGameModal(modal: ModalId): void {
-  joystick.releaseStick();
-  releaseAllAttackInputs(true);
-  audio.setFloatingActive(false);
-  dualCharBagOpen = false;
-  openModal = modal;
-  lastModalRenderSig = '';
-  modalBackdrop.hidden = false;
-  modalBody.scrollTop = 0;
-  syncModalChrome();
-  renderOpenModal(true);
-}
-
-function openDualCharacterAndBag(): void {
-  joystick.releaseStick();
-  releaseAllAttackInputs(true);
-  audio.setFloatingActive(false);
-  openModal = 'character';
-  dualCharBagOpen = true;
-  lastModalRenderSig = '';
-  modalBackdrop.hidden = false;
-  modalBody.scrollTop = 0;
-  modalSecondaryBody.scrollTop = 0;
-  syncModalChrome();
-  renderOpenModal(true);
-}
-
-function toggleCharacterOrBagModal(target: 'character' | 'inventory'): void {
-  if (dualCharBagOpen) {
-    // Closing one side while both are open keeps the other side open!
-    dualCharBagOpen = false;
-    openGameModal(target === 'character' ? 'inventory' : 'character');
-    return;
+function closeTopmostGameWindow(): void {
+  const topId = getTopmostWindowId();
+  if (topId) {
+    closeGameWindow(topId);
   }
-  if (openModal === target) {
-    closeGameModal();
-    return;
-  }
-  if ((openModal === 'character' && target === 'inventory') || (openModal === 'inventory' && target === 'character')) {
-    openDualCharacterAndBag();
-    return;
-  }
-  openGameModal(target);
 }
 
 function closeGameModal(): void {
-  openModal = null;
-  dualCharBagOpen = false;
-  modalBackdrop.hidden = true;
-  modalSheetSecondary.hidden = true;
-  modalWorkspace.classList.remove('is-dual');
-  modalDualToggle.hidden = true;
-  document.querySelectorAll<HTMLButtonElement>('.dock-btn').forEach((b) => b.classList.remove('active'));
+  for (const win of openWindows.values()) {
+    win.el.remove();
+  }
+  openWindows.clear();
+  lastFocusedWindowId = null;
+  activeSurface = isMenuDockOpen ? 'menu' : null;
+  syncDockActiveStates();
 }
 
+const STATIC_LIVE_SKIP_WINDOWS = new Set<ModalId>(['chat', 'codex', 'settings', 'dialogue', 'quest_complete']);
+
 function refreshOpenModalIfChanged(): void {
-  if (!openModal || !selfPlayer) return;
-  if (
-    !dualCharBagOpen &&
-    (openModal === 'chat' ||
-      openModal === 'codex' ||
-      openModal === 'settings' ||
-      openModal === 'dialogue' ||
-      openModal === 'quest_complete')
-  ) {
-    return;
+  if (openWindows.size === 0 || !selfPlayer) return;
+  let hasLiveWindow = false;
+  for (const id of openWindows.keys()) {
+    if (!STATIC_LIVE_SKIP_WINDOWS.has(id)) {
+      hasLiveWindow = true;
+      break;
+    }
   }
-  const activeEl = document.activeElement;
-  if (
-    activeEl &&
-    (modalBody.contains(activeEl) || modalSecondaryBody.contains(activeEl)) &&
-    (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA') &&
-    activeEl.id !== 'quest-search-input'
-  ) {
-    return;
-  }
+  if (!hasLiveWindow) return;
+
   const sig = JSON.stringify({
-    dual: dualCharBagOpen,
+    wins: Array.from(openWindows.keys()).sort(),
     lvl: selfPlayer.level,
     gold: selfPlayer.gold,
     eq: selfPlayer.equipment,
@@ -2160,20 +2577,10 @@ function refreshOpenModalIfChanged(): void {
   }
 }
 
-function renderOpenModal(force: boolean): void {
-  if (!openModal || !selfPlayer) return;
-  if (force) lastModalRenderSig = '';
-  const focusedSearch =
-    openModal === 'quests' && document.activeElement?.id === 'quest-search-input'
-      ? {
-          start: (document.activeElement as HTMLInputElement).selectionStart ?? questSearch.length,
-          end: (document.activeElement as HTMLInputElement).selectionEnd ?? questSearch.length
-        }
-      : null;
-
+function buildModalContext(winId: ModalId): ModalContext {
   const track = music.getCurrentTrack();
-  const modalCtx: ModalContext = {
-    player: selfPlayer,
+  return {
+    player: selfPlayer!,
     parties: currentParties,
     guild: currentGuild,
     guildDirectory: currentGuildDirectory,
@@ -2212,43 +2619,42 @@ function renderOpenModal(force: boolean): void {
       selectedForgeItemId = itemId;
       lastUpgradeResult = null;
       lastScrollResult = null;
-      if (openModal !== 'forge' || dualCharBagOpen) {
-        openGameModal('forge');
-      } else {
-        renderOpenModal(true);
-      }
+      openGameModal('forge');
     },
     onSelectActionSlot: (barIdx: number, slotIdx: number) => {
       selectedActionBarIdx = barIdx;
       selectedActionSlotIdx = slotIdx;
-      renderOpenModal(true);
+      renderGameWindow('spells');
     },
     onSelectQuest: (questId: string | null) => {
       selectedQuestId = questId;
-      modalBody.scrollTop = 0;
-      renderOpenModal(true);
+      const qWin = openWindows.get('quests');
+      if (qWin) qWin.bodyEl.scrollTop = 0;
+      renderGameWindow('quests');
     },
     onSetQuestFilter: (filter: QuestFilterMode) => {
       questFilter = filter;
-      renderOpenModal(true);
+      renderGameWindow('quests');
     },
     onSetQuestSearch: (query: string) => {
       questSearch = query;
-      renderOpenModal(true);
+      renderGameWindow('quests');
     },
     onSetTalentsTab: (tab: TalentsTabMode) => {
       talentsTab = tab;
-      modalBody.scrollTop = 0;
-      renderOpenModal(true);
+      const tWin = openWindows.get('talents');
+      if (tWin) tWin.bodyEl.scrollTop = 0;
+      renderGameWindow('talents');
     },
     onSetSkillsTab: (tab: SkillsTabMode) => {
       skillsTab = tab;
-      modalBody.scrollTop = 0;
-      renderOpenModal(true);
+      const sWin = openWindows.get('skills');
+      if (sWin) sWin.bodyEl.scrollTop = 0;
+      renderGameWindow('skills');
     },
     onSetBankFilter: (filter: BankFilterMode) => {
       bankFilter = filter;
-      renderOpenModal(true);
+      renderGameWindow('bank');
     },
     onQuestDialogueAction: (
       npcId: string,
@@ -2256,7 +2662,7 @@ function renderOpenModal(force: boolean): void {
       questId?: string
     ) => {
       if (action === 'close') {
-        closeGameModal();
+        closeGameWindow('dialogue');
         return;
       }
       if (action === 'accept_quest') {
@@ -2265,7 +2671,7 @@ function renderOpenModal(force: boolean): void {
         hapticTap(false);
       }
       network.send({ type: 'quest_dialogue_action', npcId, action, questId });
-      closeGameModal();
+      closeGameWindow('dialogue');
     },
     onToggleSafeCharm: (checked: boolean) => {
       useSafeCharm = checked;
@@ -2291,27 +2697,83 @@ function renderOpenModal(force: boolean): void {
     onCycleZoom: () => {
       syncZoomLabels(renderer.cycleZoom());
       hapticTap(false);
-      renderOpenModal(true);
+      renderGameWindow('settings');
     },
     onOpenModal: (nextModal: ModalId) => {
       openGameModal(nextModal);
     },
-    onClose: closeGameModal
+    onClose: () => closeGameWindow(winId)
   };
+}
 
-  if (dualCharBagOpen) {
-    renderModalContent(modalBody, 'character', modalCtx);
-    renderModalContent(modalSecondaryBody, 'inventory', modalCtx);
-  } else {
-    renderModalContent(modalBody, openModal, modalCtx);
-  }
+function renderGameWindow(id: ModalId): void {
+  const win = openWindows.get(id);
+  if (!win || !selfPlayer) return;
+
+  const activeEl = document.activeElement;
+  const focusedSearch =
+    id === 'quests' && activeEl?.id === 'quest-search-input' && win.bodyEl.contains(activeEl)
+      ? {
+          start: (activeEl as HTMLInputElement).selectionStart ?? questSearch.length,
+          end: (activeEl as HTMLInputElement).selectionEnd ?? questSearch.length
+        }
+      : null;
+
+  const existingChatInput = id === 'chat' ? win.bodyEl.querySelector<HTMLInputElement>('#chat-input') : null;
+  const preservedChat =
+    existingChatInput
+      ? {
+          value: existingChatInput.value,
+          focused: activeEl === existingChatInput,
+          start: existingChatInput.selectionStart ?? existingChatInput.value.length,
+          end: existingChatInput.selectionEnd ?? existingChatInput.value.length
+        }
+      : null;
+
+  const prevScrollTop = win.bodyEl.scrollTop;
+  win.titleEl.textContent = getModalTitle(id);
+  renderModalContent(win.bodyEl, id, buildModalContext(id));
+  win.bodyEl.scrollTop = prevScrollTop;
 
   if (focusedSearch) {
-    const nextInput = modalBody.querySelector<HTMLInputElement>('#quest-search-input');
+    const nextInput = win.bodyEl.querySelector<HTMLInputElement>('#quest-search-input');
     if (nextInput) {
       nextInput.focus();
       nextInput.setSelectionRange(focusedSearch.start, focusedSearch.end);
     }
+  }
+
+  if (preservedChat) {
+    const nextChat = win.bodyEl.querySelector<HTMLInputElement>('#chat-input');
+    if (nextChat) {
+      nextChat.value = preservedChat.value;
+      if (preservedChat.focused) {
+        nextChat.focus();
+        nextChat.setSelectionRange(preservedChat.start, preservedChat.end);
+      }
+    }
+  }
+}
+
+function renderOpenModal(force: boolean): void {
+  if (openWindows.size === 0 || !selfPlayer) return;
+  if (force) lastModalRenderSig = '';
+  const activeEl = document.activeElement;
+
+  for (const [id, win] of openWindows) {
+    if (!force && STATIC_LIVE_SKIP_WINDOWS.has(id)) {
+      continue;
+    }
+    if (
+      !force &&
+      activeEl &&
+      win.bodyEl.contains(activeEl) &&
+      (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA') &&
+      activeEl.id !== 'quest-search-input'
+    ) {
+      continue;
+    }
+    renderGameWindow(id);
   }
 }
 
