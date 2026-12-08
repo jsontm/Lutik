@@ -172,6 +172,24 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   }
   if (!Array.isArray(parsed.slayerBlockedMonsters)) parsed.slayerBlockedMonsters = [];
   if (!Array.isArray(parsed.slayerUnlocks)) parsed.slayerUnlocks = [];
+  if (!Array.isArray(parsed.discoveredZones) || parsed.discoveredZones.length === 0) {
+    parsed.discoveredZones = ['valenhold'];
+  }
+  if (!parsed.discoveredZones.includes('valenhold')) {
+    parsed.discoveredZones.unshift('valenhold');
+  }
+  if (OVERWORLD_BLUEPRINTS[parsed.zoneId] && !parsed.discoveredZones.includes(parsed.zoneId)) {
+    parsed.discoveredZones.push(parsed.zoneId);
+  }
+  if (!Array.isArray(parsed.ownedPets)) parsed.ownedPets = [];
+  if (parsed.activePetId === undefined) parsed.activePetId = null;
+  if (parsed.activePetId && !parsed.ownedPets.includes(parsed.activePetId)) {
+    parsed.activePetId = null;
+  }
+  if (typeof parsed.petAutoLoot !== 'boolean') parsed.petAutoLoot = true;
+  if (typeof parsed.petAutoFeedThreshold !== 'number' || !Number.isFinite(parsed.petAutoFeedThreshold)) {
+    parsed.petAutoFeedThreshold = 35;
+  }
 
   // Normalize flexible Q / E quick consumable bindings
   parsed.quickConsumables = getQuickConsumableSlots(parsed);
@@ -279,7 +297,8 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     createItemInstance('health_potion', { id: generateId(), quantity: 4 }),
     createItemInstance('mana_potion', { id: generateId(), quantity: 4 }),
     createItemInstance('starlight_stone', { id: generateId(), quantity: 3 }),
-    createItemInstance('safe_charm', { id: generateId(), quantity: 1 })
+    createItemInstance('safe_charm', { id: generateId(), quantity: 1 }),
+    createItemInstance('town_return_scroll', { id: generateId(), quantity: 1 })
   ];
 
   const defaultBars = getDefaultActionBars(cls.id, 1, cls.starterSpells);
@@ -330,6 +349,11 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     slayerCompletedTotal: 0,
     slayerBlockedMonsters: [],
     slayerUnlocks: [],
+    discoveredZones: ['valenhold'],
+    ownedPets: [],
+    activePetId: null,
+    petAutoLoot: true,
+    petAutoFeedThreshold: 35,
     equipment,
     inventory,
     bank: [],

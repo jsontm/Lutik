@@ -185,6 +185,15 @@ export interface SlayerTaskState {
   extended?: boolean;
 }
 
+export type PetId =
+  | 'valen_pup'
+  | 'silver_heron'
+  | 'timber_beaver'
+  | 'quarry_golem'
+  | 'hearth_fox'
+  | 'mini_rift_fiend'
+  | 'slayer_imp';
+
 export type EquipmentMap = Partial<Record<EquipSlot, ItemInstance>>;
 
 export interface EquippedAppearance {
@@ -408,6 +417,13 @@ export interface PlayerState {
   slayerCompletedTotal?: number;
   slayerBlockedMonsters?: string[];
   slayerUnlocks?: SlayerUnlockId[];
+  discoveredZones?: string[]; // unlocked overworld Waystone zones
+  homeTeleportReadyAt?: number; // OSRS Home Teleport cooldown timestamp
+  fastTravelReadyAt?: number; // Waystone Fast Travel cooldown timestamp
+  ownedPets?: PetId[]; // unlocked follower pets
+  activePetId?: PetId | null; // currently summoned follower pet
+  petAutoLoot?: boolean; // MapleStory-style companion auto-loot toggle
+  petAutoFeedThreshold?: number; // 0 = off, 35 = 35% HP, 50 = 50% HP (uses Q-slot)
   spellCooldowns: Record<string, number>; // spellId -> timestamp ms when ready
   targetId: string | null;
   partyId: string | null;
@@ -449,6 +465,7 @@ export interface PublicPlayer {
   guildColor?: string | null;
   weaponUpgrade: number;
   equipped?: EquippedAppearance;
+  activePetId?: PetId | null;
   isAttacking: boolean;
   attackAnimUntil: number;
   attackDirX: number;
@@ -961,6 +978,11 @@ export type ClientMessage =
   | { type: 'slayer_unblock_monster'; monsterTemplateId: string }
   | { type: 'slayer_buy_unlock'; unlockId: SlayerUnlockId }
   | { type: 'slayer_buy_reward'; templateId: string }
+  | { type: 'home_teleport' }
+  | { type: 'fast_travel'; targetZoneId: string }
+  | { type: 'pet_adopt'; petId: PetId }
+  | { type: 'pet_set_active'; petId: PetId | null }
+  | { type: 'pet_set_settings'; autoLoot?: boolean; autoFeedThreshold?: number }
   | { type: 'chat'; channel: 'global' | 'party' | 'guild'; text: string }
   | { type: 'ping'; clientTime: number };
 

@@ -71,6 +71,13 @@ import {
   syncEquippedFromActiveBar,
   type CharacterStore
 } from './playerFactory.js';
+import {
+  PET_AUTO_FEED_COOLDOWN_MS,
+  PET_AUTO_LOOT_RADIUS,
+  PET_DEFS,
+  PET_DROP_CHANCES,
+  PET_FEED_THRESHOLDS
+} from './pets.js';
 import { PQ_DEFINITIONS, type PqDefinition } from './pq.js';
 import {
   applyQuestEvent,
@@ -92,6 +99,7 @@ import {
   FISHING_SPOT_TIERS,
   getBestToolInInventory,
   getCookingBurnChance,
+  getQuickConsumableSlots,
   MINING_ORE_TIERS,
   rollFishForSpot,
   SKILLING_VENDOR_STOCK,
@@ -137,6 +145,12 @@ import {
   SUPERIOR_SPAWN_CHANCE
 } from './slayer.js';
 import { getSubClassSpells, SPELLS } from './spells.js';
+import {
+  HOME_TELEPORT_COOLDOWN_MS,
+  WAYSTONE_TRAVEL_COOLDOWN_MS,
+  WAYSTONE_WILD_TRAVEL_COST_GOLD,
+  WORLD_MAP_ZONE_MAP
+} from './worldMap.js';
 import type {
   ActiveBuff,
   ChatMessage,
@@ -161,6 +175,7 @@ import type {
   PartyState,
   PendingGuildInvite,
   PendingPartyInvite,
+  PetId,
   PlayerState,
   PqBonusChestState,
   PqInstanceInfo,
@@ -311,6 +326,7 @@ interface ServerPlayer {
   lastTeleportAt: number;
   lastRegenAt: number;
   lastCombatAt: number;
+  lastPetAutoFeedAt?: number;
   pendingInteraction: PendingInteraction | null;
   fishingSession: ServerFishingSession | null;
   woodcutSession: ServerWoodcutSession | null;
@@ -787,6 +803,21 @@ export class GameWorld {
         return;
       case 'slayer_buy_reward':
         this.handleSlayerBuyReward(sp, msg.templateId, nowMs);
+        return;
+      case 'home_teleport':
+        this.handleHomeTeleport(sp, nowMs);
+        return;
+      case 'fast_travel':
+        this.handleFastTravel(sp, msg.targetZoneId, nowMs);
+        return;
+      case 'pet_adopt':
+        this.handlePetAdopt(sp, msg.petId, nowMs);
+        return;
+      case 'pet_set_active':
+        this.handlePetSetActive(sp, msg.petId);
+        return;
+      case 'pet_set_settings':
+        this.handlePetSetSettings(sp, msg.autoLoot, msg.autoFeedThreshold);
         return;
       case 'buy_item':
         this.handleBuyItem(sp, msg.templateId, nowMs);
@@ -2481,6 +2512,10 @@ export class GameWorld {
       }
     }
 
+    if (mon.isBoss) {
+      this.tryRollPetDrop(killer, zone, 'mini_rift_fiend', PET_DROP_CHANCES.boss, nowMs);
+    }
+
     this.processSlayerKill(killer, zone, mon, nowMs);
   }
 
@@ -2518,6 +2553,7 @@ export class GameWorld {
 
     // Superior Slayer Monster bonus rewards (10x Slayer XP above + 10 bonus points + Rare+ loot + Imbued Heart roll!)
     if (mon.isSuperior) {
+      this.tryRollPetDrop(killer, zone, 'slayer_imp', PET_DROP_CHANCES.superior, nowMs);
       killer.state.slayerPoints = (killer.state.slayerPoints ?? 0) + 10;
       const supPool = [
         'valen_greatsword',
@@ -3033,6 +3069,33 @@ export class GameWorld {
 
     const zone = this.getZoneForPlayer(sp);
 
+    if (tpl.id === 'town_return_scroll') {
+      if (zone.pq || zone.rift) {
+        sp.send({ type: 'toast', text: 'Use "Leave PQ / Rift" to exit an instanced dungeon first.', tone: 'warning' });
+        return;
+      }
+      const town = OVERWORLD_BLUEPRINTS.valenhold.map;
+      item.quantity -= 1;
+      if (item.quantity <= 0) {
+        sp.state.inventory = sp.state.inventory.filter((i) => i.id !== item.id);
+      }
+      const fromX = sp.state.x;
+      const fromY = sp.state.y;
+      this.teleportPlayer(sp, 'valenhold', town.spawnX, town.spawnY, nowMs);
+      this.emitEffect('valenhold', {
+        kind: 'blink',
+        fromX,
+        fromY,
+        toX: town.spawnX,
+        toY: town.spawnY,
+        text: 'TOWN RETURN!',
+        color: '#38bdf8',
+        timestamp: nowMs
+      });
+      sp.send({ type: 'toast', text: 'Used Town Return Scroll — warped safely to Valenhold Haven!', tone: 'success' });
+      return;
+    }
+
     if (tpl.id === 'ap_reset_scroll') {
       const refunded = getTotalEarnedAp(sp.state.level);
       sp.state.baseStats = { ...DEFAULT_CORE_STATS };
@@ -3501,6 +3564,268 @@ export class GameWorld {
       text: `Redeemed ${inst.name} for ${offer.pointCost} Slayer Points!`,
       tone: 'success'
     });
+  }
+
+  private handleHomeTeleport(sp: ServerPlayer, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    if (zone.pq || zone.rift) {
+      sp.send({ type: 'toast', text: 'Use "Leave PQ / Rift" to exit an instanced dungeon first.', tone: 'warning' });
+      return;
+    }
+    const readyAt = sp.state.homeTeleportReadyAt ?? 0;
+    if (nowMs < readyAt) {
+      const secs = Math.ceil((readyAt - nowMs) / 1000);
+      sp.send({
+        type: 'toast',
+        text: `Home Teleport recharging (${secs}s left). Tip: Use a Town Return Scroll for instant warp!`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const town = OVERWORLD_BLUEPRINTS.valenhold.map;
+    const fromX = sp.state.x;
+    const fromY = sp.state.y;
+    sp.state.homeTeleportReadyAt = nowMs + HOME_TELEPORT_COOLDOWN_MS;
+    this.teleportPlayer(sp, 'valenhold', town.spawnX, town.spawnY, nowMs);
+    this.emitEffect('valenhold', {
+      kind: 'blink',
+      fromX,
+      fromY,
+      toX: town.spawnX,
+      toY: town.spawnY,
+      text: 'HOME TELEPORT!',
+      color: '#fde047',
+      timestamp: nowMs
+    });
+    sp.send({ type: 'toast', text: 'Home Teleport complete — welcome back to Valenhold Haven!', tone: 'success' });
+  }
+
+  private handleFastTravel(sp: ServerPlayer, targetZoneId: string, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    if (zone.pq || zone.rift) {
+      sp.send({ type: 'toast', text: 'Leave your instanced dungeon before using Waystone Fast Travel.', tone: 'warning' });
+      return;
+    }
+    const node = WORLD_MAP_ZONE_MAP[targetZoneId];
+    const targetZone = this.zones.get(targetZoneId);
+    if (!node || !targetZone) return;
+    if (sp.state.zoneId === targetZoneId) {
+      sp.send({ type: 'toast', text: `You are already in ${node.name}.`, tone: 'info' });
+      return;
+    }
+    if (node.requiresQuestUnlock && !hasQuestUnlock(sp.state, node.requiresQuestUnlock)) {
+      const meta = QUEST_UNLOCK_METADATA[node.requiresQuestUnlock];
+      sp.send({
+        type: 'toast',
+        text: meta
+          ? `Waystone Sealed! Complete "${meta.questName}" to unlock ${node.name}.`
+          : `Waystone Sealed! Complete the required quest to enter ${node.name}.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const discovered = sp.state.discoveredZones ?? ['valenhold'];
+    if (!discovered.includes(targetZoneId)) {
+      sp.send({
+        type: 'toast',
+        text: `Undiscovered Waystone! Walk to ${node.name} once to unlock fast travel.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const readyAt = sp.state.fastTravelReadyAt ?? 0;
+    if (nowMs < readyAt) {
+      const secs = Math.ceil((readyAt - nowMs) / 1000);
+      sp.send({ type: 'toast', text: `Waystone channeling (${secs}s cooldown).`, tone: 'warning' });
+      return;
+    }
+    const cost = sp.state.zoneId === 'valenhold' ? 0 : WAYSTONE_WILD_TRAVEL_COST_GOLD;
+    if (cost > 0 && sp.state.gold < cost) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${cost}g to Waystone travel from the wilds (free from Valenhold Haven!).`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (cost > 0) {
+      sp.state.gold -= cost;
+    }
+    sp.state.fastTravelReadyAt = nowMs + WAYSTONE_TRAVEL_COOLDOWN_MS;
+    this.teleportPlayer(sp, targetZone.id, targetZone.map.spawnX, targetZone.map.spawnY, nowMs);
+    this.emitEffect(targetZone.id, {
+      kind: 'blink',
+      fromX: targetZone.map.spawnX,
+      fromY: targetZone.map.spawnY,
+      toX: targetZone.map.spawnX,
+      toY: targetZone.map.spawnY,
+      text: 'WAYSTONE WARP!',
+      color: node.accentColor,
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Fast traveled to ${node.name}${cost > 0 ? ` (-${cost}g)` : ' (Free from Valenhold!)'}.`,
+      tone: 'success'
+    });
+  }
+
+  private handlePetAdopt(sp: ServerPlayer, petId: PetId, nowMs: number): void {
+    const def = PET_DEFS[petId];
+    if (!def || !def.adoptCostGold) {
+      sp.send({ type: 'toast', text: 'This trophy pet can only be earned from rare drops!', tone: 'warning' });
+      return;
+    }
+    if (!sp.state.ownedPets) sp.state.ownedPets = [];
+    if (sp.state.ownedPets.includes(petId)) {
+      sp.send({ type: 'toast', text: `You already own ${def.name}!`, tone: 'info' });
+      return;
+    }
+    if (sp.state.gold < def.adoptCostGold) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${def.adoptCostGold}g to adopt ${def.name}.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    sp.state.gold -= def.adoptCostGold;
+    sp.state.ownedPets.push(petId);
+    if (!sp.state.activePetId) {
+      sp.state.activePetId = petId;
+    }
+    sp.dirtySave = true;
+    const zone = this.getZoneForPlayer(sp);
+    this.emitEffect(zone.id, {
+      kind: 'skillup',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `ADOPTED ${def.name.toUpperCase()}!`,
+      color: def.accentColor,
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Adopted ${def.name}! Auto-Loot & Auto-Feed are ready while your companion follows you.`,
+      tone: 'success'
+    });
+  }
+
+  private handlePetSetActive(sp: ServerPlayer, petId: PetId | null): void {
+    if (!petId) {
+      sp.state.activePetId = null;
+      sp.dirtySave = true;
+      sp.send({ type: 'toast', text: 'Dismissed your active follower pet.', tone: 'info' });
+      return;
+    }
+    const def = PET_DEFS[petId];
+    if (!def || !sp.state.ownedPets?.includes(petId)) {
+      sp.send({ type: 'toast', text: 'You have not unlocked this follower pet yet.', tone: 'warning' });
+      return;
+    }
+    sp.state.activePetId = petId;
+    sp.dirtySave = true;
+    sp.send({ type: 'toast', text: `Summoned ${def.name} to follow you!`, tone: 'success' });
+  }
+
+  private handlePetSetSettings(sp: ServerPlayer, autoLoot?: boolean, autoFeedThreshold?: number): void {
+    if (typeof autoLoot === 'boolean') {
+      sp.state.petAutoLoot = autoLoot;
+    }
+    if (typeof autoFeedThreshold === 'number' && (PET_FEED_THRESHOLDS as readonly number[]).includes(autoFeedThreshold)) {
+      sp.state.petAutoFeedThreshold = autoFeedThreshold;
+    }
+    sp.dirtySave = true;
+  }
+
+  private tryRollPetDrop(sp: ServerPlayer, zone: ZoneRuntime, petId: PetId, chance: number, nowMs: number): void {
+    const def = PET_DEFS[petId];
+    if (!def) return;
+    if (!sp.state.ownedPets) sp.state.ownedPets = [];
+    if (sp.state.ownedPets.includes(petId)) return;
+    if (this.rng() >= chance) return;
+
+    sp.state.ownedPets.push(petId);
+    if (!sp.state.activePetId) {
+      sp.state.activePetId = petId;
+    }
+    sp.dirtySave = true;
+
+    this.emitEffect(zone.id, {
+      kind: 'levelup',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `★ PET DROP: ${def.name.toUpperCase()}!`,
+      color: def.accentColor,
+      timestamp: nowMs
+    });
+    this.broadcastZoneToast(
+      zone.id,
+      `★ RARE PET DROP! ${sp.state.name} has a funny feeling like they're being followed by ${def.name}!`,
+      'success'
+    );
+  }
+
+  private tickCompanionPet(sp: ServerPlayer, zone: ZoneRuntime, nowMs: number): void {
+    if (!sp.state.activePetId) return;
+
+    // 1. MapleStory-style Companion Auto-Loot (silently sweeps gold & fittable drops within PET_AUTO_LOOT_RADIUS)
+    if (sp.state.petAutoLoot !== false && zone.loot.size > 0) {
+      for (const loot of Array.from(zone.loot.values())) {
+        if (Math.hypot(loot.x - sp.state.x, loot.y - sp.state.y) > PET_AUTO_LOOT_RADIUS) continue;
+        if (loot.gold && loot.gold > 0) {
+          sp.state.gold += loot.gold;
+          zone.loot.delete(loot.id);
+          sp.dirtySave = true;
+          this.emitEffect(zone.id, {
+            kind: 'loot',
+            fromX: loot.x,
+            fromY: loot.y,
+            toX: sp.state.x,
+            toY: sp.state.y,
+            text: `+${loot.gold}g`,
+            color: '#f5cc62',
+            timestamp: nowMs
+          });
+        } else if (loot.item && canFitItemInInventory(sp.state, loot.item)) {
+          if (this.addItemToInventory(sp.state, loot.item)) {
+            zone.loot.delete(loot.id);
+            sp.dirtySave = true;
+            this.emitEffect(zone.id, {
+              kind: 'loot',
+              fromX: loot.x,
+              fromY: loot.y,
+              toX: sp.state.x,
+              toY: sp.state.y,
+              text: loot.item.name,
+              color: RARITY_TABLE[loot.item.rarity].color,
+              timestamp: nowMs
+            });
+          }
+        }
+      }
+    }
+
+    // 2. MapleStory-style Companion Auto-Feed (feeds bound Q-slot healing food/potion at HP % threshold)
+    const threshold = sp.state.petAutoFeedThreshold ?? 35;
+    if (threshold > 0 && sp.state.hp > 0 && sp.state.maxHp > 0) {
+      const hpPct = (sp.state.hp / sp.state.maxHp) * 100;
+      if (hpPct <= threshold && nowMs >= (sp.lastPetAutoFeedAt ?? 0) + PET_AUTO_FEED_COOLDOWN_MS) {
+        const [qSlotTplId] = getQuickConsumableSlots(sp.state);
+        const qTpl = ITEM_TEMPLATES[qSlotTplId];
+        if (qTpl && (qTpl.healHp ?? 0) > 0) {
+          const item = sp.state.inventory.find((i) => i.templateId === qSlotTplId && i.quantity > 0);
+          if (item) {
+            sp.lastPetAutoFeedAt = nowMs;
+            this.handleUseItem(sp, item.id, nowMs);
+          }
+        }
+      }
+    }
   }
 
   private handleBuyItem(sp: ServerPlayer, templateId: string, nowMs = Date.now()): void {
@@ -4779,6 +5104,7 @@ export class GameWorld {
     const xpGain = Math.round(baseXpGain * gatherStats.gatherXpMultiplier);
     this.grantLifeSkillXp(sp, zone, 'fishing', xpGain, nowMs);
     this.incrementDiaryStat(sp.state, 'fishCaught', fishQty);
+    this.tryRollPetDrop(sp, zone, 'silver_heron', PET_DROP_CHANCES.fishing, nowMs);
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -4905,6 +5231,7 @@ export class GameWorld {
 
       this.grantLifeSkillXp(sp, zone, 'mining', xpGain, nowMs);
       this.incrementDiaryStat(sp.state, 'oresMined', qty);
+      this.tryRollPetDrop(sp, zone, 'quarry_golem', PET_DROP_CHANCES.mining, nowMs);
       sp.dirtySave = true;
 
       this.emitEffect(zone.id, {
@@ -4952,6 +5279,7 @@ export class GameWorld {
 
     this.grantLifeSkillXp(sp, zone, 'woodcutting', xpGain, nowMs);
     this.incrementDiaryStat(sp.state, 'logsChopped', qty);
+    this.tryRollPetDrop(sp, zone, 'timber_beaver', PET_DROP_CHANCES.woodcutting, nowMs);
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -5071,6 +5399,9 @@ export class GameWorld {
       this.grantLifeSkillXp(sp, zone, 'cooking', totalXp, nowMs);
     }
     this.incrementDiaryStat(sp.state, 'foodsCooked', succeeded);
+    if (succeeded > 0) {
+      this.tryRollPetDrop(sp, zone, 'hearth_fox', PET_DROP_CHANCES.cooking, nowMs);
+    }
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -5374,6 +5705,17 @@ export class GameWorld {
     sp.dashUntil = 0;
     sp.lastTeleportAt = nowMs;
     sp.pendingInteraction = null;
+    if (OVERWORLD_BLUEPRINTS[targetZone.id]) {
+      if (!sp.state.discoveredZones) sp.state.discoveredZones = ['valenhold'];
+      if (!sp.state.discoveredZones.includes(targetZone.id)) {
+        sp.state.discoveredZones.push(targetZone.id);
+        sp.send({
+          type: 'toast',
+          text: `✦ Waystone Discovered: ${targetZone.map.name}! Fast travel unlocked on your World Map.`,
+          tone: 'success'
+        });
+      }
+    }
     sp.dirtySave = true;
 
     this.dispatchQuestEvent(sp, targetZone, { kind: 'zone_entered', zoneId: targetZone.id }, nowMs);
@@ -6736,6 +7078,7 @@ export class GameWorld {
     if (sp.state.buffs.length > 0) {
       sp.state.buffs = sp.state.buffs.filter((b) => b.expiresAt > nowMs);
     }
+    this.tickCompanionPet(sp, zone, nowMs);
 
     const stickActive = Math.hypot(sp.stickVx, sp.stickVy) >= 0.05;
     const isDashing = nowMs < sp.dashUntil && sp.dashSpeed > 0;
@@ -8191,6 +8534,7 @@ export class GameWorld {
           gloves: sp.state.equipment.gloves?.templateId,
           amulet: sp.state.equipment.amulet?.templateId
         },
+        activePetId: sp.state.activePetId ?? null,
         isAttacking: sp.state.isAttacking,
         attackAnimUntil: sp.state.attackAnimUntil,
         attackDirX: sp.state.attackDirX,

@@ -21,6 +21,7 @@ import {
   getDefaultScrollSlots,
   getEffectiveItemStats,
   getJunkSellSummary,
+  getNpcQuestMarker,
   getPartyXpBonusPct,
   getPartyXpPoolMultiplier,
   getPlayerCoreStats,
@@ -58,6 +59,10 @@ import {
   MERCHANT_STOCK,
   MINING_ORE_TIERS,
   MONSTER_TEMPLATES,
+  OVERWORLD_BLUEPRINTS,
+  PET_DEFS,
+  PET_FEED_THRESHOLDS,
+  PET_LIST,
   PQ_LIST,
   PQ_SHOP_STOCK,
   QUEST_DEFINITIONS,
@@ -78,7 +83,11 @@ import {
   SPELLS,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
+  WAYSTONE_WILD_TRAVEL_COST_GOLD,
   WOODCUTTING_TREE_TIERS,
+  WORLD_MAP_EDGES,
+  WORLD_MAP_ZONE_MAP,
+  WORLD_MAP_ZONES,
   ZONE_DIARIES,
   type ChatMessage,
   type ClientMessage,
@@ -93,6 +102,7 @@ import {
   type PartyState,
   type PendingGuildInvite,
   type PendingPartyInvite,
+  type PetId,
   type PlayerState,
   type PublicPlayer,
   type QuestCompleteEvent,
@@ -106,6 +116,7 @@ import {
 } from '@lutik/shared';
 import { equipmentMapToAppearance, getCharacterSprite } from '../characterSprites';
 import { getItemSpriteDataUrl } from '../itemSprites';
+import { getPetSpriteDataUrl } from '../petSprites';
 import {
   getAbilityVisual,
   getAllBindableConsumables,
@@ -126,6 +137,8 @@ export type ModalId =
   | 'spells'
   | 'skills'
   | 'slayer'
+  | 'world_map'
+  | 'pets'
   | 'cooking'
   | 'smithing'
   | 'skilling_vendor'
@@ -413,6 +426,10 @@ export function getModalTitle(modal: ModalId): string {
       return 'Skills, Collection Log & Diaries';
     case 'slayer':
       return 'Slayer Contracts & Rewards';
+    case 'world_map':
+      return 'Realm Atlas & Fast Travel';
+    case 'pets':
+      return 'Follower Pets & Auto-Loot';
     case 'cooking':
       return 'Campfire Cooking';
     case 'smithing':
@@ -468,6 +485,12 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
       break;
     case 'slayer':
       renderSlayer(container, ctx);
+      break;
+    case 'world_map':
+      renderWorldMap(container, ctx);
+      break;
+    case 'pets':
+      renderPets(container, ctx);
       break;
     case 'cooking':
       renderCooking(container, ctx);
@@ -4762,6 +4785,308 @@ function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
     btn.addEventListener('click', () => {
       const tplId = btn.dataset.slayerBuy;
       if (tplId) ctx.send({ type: 'slayer_buy_reward', templateId: tplId });
+    });
+  });
+}
+
+let selectedWorldMapZoneId: string | null = null;
+
+function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
+  const { player, parties, serverNow } = ctx;
+  const discovered = new Set(player.discoveredZones ?? ['valenhold']);
+  discovered.add('valenhold');
+  if (WORLD_MAP_ZONE_MAP[player.zoneId]) discovered.add(player.zoneId);
+
+  const selectedId =
+    selectedWorldMapZoneId && WORLD_MAP_ZONE_MAP[selectedWorldMapZoneId]
+      ? selectedWorldMapZoneId
+      : WORLD_MAP_ZONE_MAP[player.zoneId]
+        ? player.zoneId
+        : 'valenhold';
+  selectedWorldMapZoneId = selectedId;
+
+  const myParty = player.partyId ? parties.find((p) => p.id === player.partyId) ?? null : null;
+  const partyByZone = new Map<string, string[]>();
+  if (myParty) {
+    for (const m of myParty.members) {
+      if (m.id === player.id) continue;
+      const list = partyByZone.get(m.zoneId) ?? [];
+      list.push(m.name);
+      partyByZone.set(m.zoneId, list);
+    }
+  }
+
+  const slayerTaskZoneId =
+    player.slayerTask && player.slayerTask.killed < player.slayerTask.required ? player.slayerTask.zoneId : null;
+
+  const homeCdSec = Math.max(0, Math.ceil(((player.homeTeleportReadyAt ?? 0) - serverNow) / 1000));
+  const fastCdSec = Math.max(0, Math.ceil(((player.fastTravelReadyAt ?? 0) - serverNow) / 1000));
+  const returnScrolls = player.inventory.find((i) => i.templateId === 'town_return_scroll');
+  const returnScrollQty = getConsumableQuantity(player, 'town_return_scroll');
+  const inInstance = !WORLD_MAP_ZONE_MAP[player.zoneId];
+
+  const edgesSvg = WORLD_MAP_EDGES.map(([aId, bId]) => {
+    const a = WORLD_MAP_ZONE_MAP[aId];
+    const b = WORLD_MAP_ZONE_MAP[bId];
+    if (!a || !b) return '';
+    const bothDiscovered = discovered.has(aId) && discovered.has(bId);
+    return `<line x1="${a.mapX}%" y1="${a.mapY}%" x2="${b.mapX}%" y2="${b.mapY}%" stroke="${bothDiscovered ? 'rgba(229, 190, 106, 0.58)' : 'rgba(130, 114, 90, 0.28)'}" stroke-width="${bothDiscovered ? 2.2 : 1.5}" stroke-dasharray="${bothDiscovered ? '5 4' : '3 5'}" />`;
+  }).join('');
+
+  const nodesHtml = WORLD_MAP_ZONES.map((z) => {
+    const isCurrent = player.zoneId === z.id;
+    const isSel = selectedId === z.id;
+    const isDiscovered = discovered.has(z.id);
+    const isQuestLocked = Boolean(z.requiresQuestUnlock && !hasQuestUnlock(player, z.requiresQuestUnlock));
+    const partyNames = partyByZone.get(z.id) ?? [];
+    const isSlayerZone = slayerTaskZoneId === z.id;
+
+    let questBadge = '';
+    const blueprint = OVERWORLD_BLUEPRINTS[z.id];
+    if (blueprint) {
+      let hasTurnin = false;
+      let hasAvail = false;
+      for (const npc of blueprint.map.npcs) {
+        const mk = getNpcQuestMarker(player, npc.id);
+        if (mk === 'turnin') hasTurnin = true;
+        else if (mk === 'available') hasAvail = true;
+      }
+      if (hasTurnin) questBadge = `<span class="wm-badge wm-badge-turnin" title="Quest Turn-In Ready">?</span>`;
+      else if (hasAvail) questBadge = `<span class="wm-badge wm-badge-quest" title="Quest Available">!</span>`;
+    }
+
+    const badges = [
+      isCurrent ? `<span class="wm-badge wm-badge-you" title="You are here">YOU</span>` : '',
+      partyNames.length > 0 ? `<span class="wm-badge wm-badge-party" title="Party: ${esc(partyNames.join(', '))}">P×${partyNames.length}</span>` : '',
+      isSlayerZone ? `<span class="wm-badge wm-badge-slayer" title="Active Slayer Task Zone">☠</span>` : '',
+      questBadge
+    ]
+      .filter(Boolean)
+      .join('');
+
+    return `
+      <button
+        type="button"
+        class="worldmap-node${isSel ? ' is-selected' : ''}${isCurrent ? ' is-current' : ''}${!isDiscovered || isQuestLocked ? ' is-undiscovered' : ''}"
+        data-map-zone="${z.id}"
+        style="left:${z.mapX}%; top:${z.mapY}%; --zone-accent:${z.accentColor};"
+        title="${esc(z.name)} — ${esc(z.levelLabel)}"
+      >
+        ${badges ? `<span class="worldmap-node-badges">${badges}</span>` : ''}
+        <span class="worldmap-node-name">${isQuestLocked ? '🔒 ' : !isDiscovered ? '? ' : ''}${esc(z.shortName)}</span>
+        <span class="worldmap-node-lvl">${esc(z.levelLabel)}</span>
+      </button>`;
+  }).join('');
+
+  const selZone = WORLD_MAP_ZONE_MAP[selectedId] ?? WORLD_MAP_ZONE_MAP.valenhold;
+  const selDiscovered = discovered.has(selZone.id);
+  const selQuestLocked = Boolean(selZone.requiresQuestUnlock && !hasQuestUnlock(player, selZone.requiresQuestUnlock));
+  const selCurrent = player.zoneId === selZone.id;
+  const travelCost = player.zoneId === 'valenhold' ? 0 : WAYSTONE_WILD_TRAVEL_COST_GOLD;
+  const canTravel =
+    !inInstance &&
+    !selCurrent &&
+    selDiscovered &&
+    !selQuestLocked &&
+    fastCdSec === 0 &&
+    (travelCost === 0 || player.gold >= travelCost);
+
+  let travelBtnLabel = `Fast Travel (${travelCost === 0 ? 'Free' : `${travelCost}g`})`;
+  if (inInstance) travelBtnLabel = 'Exit Dungeon First';
+  else if (selCurrent) travelBtnLabel = 'Current Zone';
+  else if (selQuestLocked) travelBtnLabel = '🔒 Quest Sealed';
+  else if (!selDiscovered) travelBtnLabel = 'Walk Here Once to Unlock';
+  else if (fastCdSec > 0) travelBtnLabel = `Waystone (${fastCdSec}s)`;
+
+  const selPartyNames = partyByZone.get(selZone.id) ?? [];
+
+  container.innerHTML = `
+    <div class="worldmap-top-bar">
+      <button type="button" class="btn-primary btn-xs" id="btn-home-teleport" ${inInstance || homeCdSec > 0 || player.zoneId === 'valenhold' ? 'disabled' : ''}>
+        ${player.zoneId === 'valenhold' ? 'In Valenhold ✓' : homeCdSec > 0 ? `Home Teleport (${homeCdSec}s)` : '✦ Home Teleport (Free)'}
+      </button>
+      ${
+        returnScrolls && returnScrollQty > 0
+          ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-return-scroll" ${inInstance || player.zoneId === 'valenhold' ? 'disabled' : ''}>📜 Return Scroll (×${returnScrollQty})</button>`
+          : `<span style="font-size:0.68rem; color:var(--ink-muted);">Waystones: ${discovered.size}/${WORLD_MAP_ZONES.length}</span>`
+      }
+    </div>
+
+    <div class="worldmap-canvas" role="region" aria-label="Realm of Lutik World Map">
+      <svg class="worldmap-edges-svg" aria-hidden="true">${edgesSvg}</svg>
+      ${nodesHtml}
+    </div>
+
+    <div class="worldmap-detail-card" style="border-color:${selZone.accentColor}88;">
+      <div class="worldmap-detail-head">
+        <div>
+          <strong style="color:${selZone.accentColor}; font-size:0.88rem;">${esc(selZone.name)}</strong>
+          <div style="font-size:0.7rem; color:var(--ink-muted);">${esc(selZone.subtitle)}</div>
+        </div>
+        <button type="button" class="btn-primary btn-xs" id="btn-fast-travel" ${canTravel ? '' : 'disabled'}>
+          ${esc(travelBtnLabel)}
+        </button>
+      </div>
+      <div class="worldmap-activities">
+        ${selZone.activities.map((a) => `<span class="worldmap-act-chip">${esc(a)}</span>`).join('')}
+      </div>
+      ${
+        selPartyNames.length > 0
+          ? `<div style="font-size:0.68rem; color:#6ee787;">Party Allies Here: <strong>${esc(selPartyNames.join(', '))}</strong></div>`
+          : ''
+      }
+      ${
+        slayerTaskZoneId === selZone.id && player.slayerTask
+          ? `<div style="font-size:0.68rem; color:#fda4af;">☠ Active Slayer Target: <strong>${esc(player.slayerTask.monsterName)} (${player.slayerTask.killed}/${player.slayerTask.required})</strong></div>`
+          : ''
+      }
+    </div>
+  `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-map-zone]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedWorldMapZoneId = btn.dataset.mapZone ?? 'valenhold';
+      renderWorldMap(container, ctx);
+    });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-home-teleport')?.addEventListener('click', () => {
+    ctx.send({ type: 'home_teleport' });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-use-return-scroll')?.addEventListener('click', () => {
+    if (returnScrolls) {
+      ctx.send({ type: 'use_item', itemId: returnScrolls.id });
+    }
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-fast-travel')?.addEventListener('click', () => {
+    ctx.send({ type: 'fast_travel', targetZoneId: selZone.id });
+  });
+}
+
+function renderPets(container: HTMLElement, ctx: ModalContext): void {
+  const { player } = ctx;
+  const owned = new Set(player.ownedPets ?? []);
+  const activePetId = player.activePetId ?? null;
+  const activeDef = activePetId ? PET_DEFS[activePetId] : null;
+  const autoLoot = player.petAutoLoot !== false;
+  const feedThreshold = player.petAutoFeedThreshold ?? 35;
+  const [qSlotTplId] = getQuickConsumableSlots(player);
+  const qSlotName = ITEM_TEMPLATES[qSlotTplId]?.name ?? qSlotTplId;
+
+  const activeBannerHtml = activeDef
+    ? `
+      <div class="pet-active-banner" style="border-color:${activeDef.accentColor}88;">
+        <div class="pet-portrait-box" style="border-color:${activeDef.accentColor};">
+          <img src="${getPetSpriteDataUrl(activeDef.id)}" alt="${esc(activeDef.name)}" class="pet-portrait-img" draggable="false" />
+        </div>
+        <div style="flex:1; min-width:0;">
+          <strong style="color:${activeDef.accentColor}; font-size:0.86rem;">★ Active Companion: ${esc(activeDef.name)}</strong>
+          <div style="font-size:0.7rem; color:var(--ink-muted);">${esc(activeDef.tagline)}</div>
+        </div>
+        <button type="button" class="btn-secondary btn-xs" id="btn-pet-dismiss">Dismiss</button>
+      </div>`
+    : `
+      <div class="pet-active-banner">
+        <div class="pet-portrait-box">
+          <img src="${getPetSpriteDataUrl('valen_pup')}" alt="Pet" class="pet-portrait-img" style="opacity:0.45;" draggable="false" />
+        </div>
+        <div style="flex:1; min-width:0;">
+          <strong style="color:var(--gold-bright); font-size:0.84rem;">No Active Follower Pet</strong>
+          <div style="font-size:0.7rem; color:var(--ink-muted);">Adopt Valen Pup (120g) or hunt rare OSRS trophy pets for Auto-Loot &amp; Auto-Feed!</div>
+        </div>
+      </div>`;
+
+  const feedBtns = PET_FEED_THRESHOLDS.map(
+    (pct) =>
+      `<button type="button" class="settings-preset-btn${feedThreshold === pct ? ' active' : ''}" data-pet-feed="${pct}">${pct === 0 ? 'Off' : `≤ ${pct}% HP`}</button>`
+  ).join('');
+
+  const cardsHtml = PET_LIST.map((pet) => {
+    const isOwned = owned.has(pet.id);
+    const isActive = activePetId === pet.id;
+    const r = RARITY_TABLE[pet.rarity];
+    let actionHtml = '';
+    if (isActive) {
+      actionHtml = `<span class="diary-claimed-tag">Following ✓</span>`;
+    } else if (isOwned) {
+      actionHtml = `<button type="button" class="btn-primary btn-xs" data-pet-summon="${pet.id}">Summon</button>`;
+    } else if (pet.adoptCostGold) {
+      actionHtml = `<button type="button" class="btn-primary btn-xs" data-pet-adopt="${pet.id}" ${player.gold < pet.adoptCostGold ? 'disabled' : ''}>Adopt (${pet.adoptCostGold}g)</button>`;
+    } else {
+      actionHtml = `<span style="font-size:0.64rem; color:var(--ink-muted);">🔒 ${esc(pet.sourceLabel)}</span>`;
+    }
+
+    return `
+      <div class="pet-card${isActive ? ' is-active' : ''}${isOwned ? '' : ' is-locked'}" style="border-color:${isActive ? '#facc15' : isOwned ? `${pet.accentColor}77` : 'rgba(130, 114, 90, 0.36)'};">
+        <div class="pet-portrait-box" style="width:42px; height:42px; border-color:${isOwned ? pet.accentColor : 'rgba(130,114,90,0.4)'};">
+          <img src="${getPetSpriteDataUrl(pet.id)}" alt="${esc(pet.name)}" class="pet-portrait-img" style="width:32px; height:32px;" draggable="false" />
+        </div>
+        <div class="pet-card-body">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
+            <strong style="font-size:0.78rem; color:${isOwned ? pet.accentColor : 'var(--ink)'};">${esc(pet.name)}</strong>
+            <span class="item-rarity-pill" style="color:${r.color};">${r.label}</span>
+          </div>
+          <div style="font-size:0.65rem; color:var(--ink-muted);">${esc(pet.tagline)}</div>
+          <div style="margin-top:4px;">${actionHtml}</div>
+        </div>
+      </div>`;
+  }).join('');
+
+  container.innerHTML = `
+    ${activeBannerHtml}
+
+    <div class="pet-perks-card">
+      <div class="settings-toggle-row" style="padding:0; border:none;">
+        <div class="settings-toggle-info">
+          <strong>MapleStory Auto-Loot</strong>
+          <span class="settings-toggle-desc">Summoned pet automatically sweeps nearby coins &amp; loot within 3.2 tiles.</span>
+        </div>
+        <label class="settings-switch" aria-label="Toggle Pet Auto-Loot">
+          <input id="toggle-pet-autoloot" type="checkbox" ${autoLoot ? 'checked' : ''} />
+          <span class="settings-switch-slider"></span>
+        </label>
+      </div>
+      <div class="pet-threshold-row">
+        <div class="settings-toggle-info">
+          <strong>Auto-Feed (Q Slot: ${esc(qSlotName)})</strong>
+          <span class="settings-toggle-desc">Automatically feeds your Q-slot healing potion/food below HP%.</span>
+        </div>
+        <div class="settings-size-presets" style="margin:0;">${feedBtns}</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="bag-section-bar">
+        <h3 class="section-heading" style="margin:0;">Follower Menagerie (${owned.size} / ${PET_LIST.length})</h3>
+        <span class="gold-pill">${player.gold}g</span>
+      </div>
+      <div class="pet-grid">${cardsHtml}</div>
+    </div>
+  `;
+
+  container.querySelector<HTMLButtonElement>('#btn-pet-dismiss')?.addEventListener('click', () => {
+    ctx.send({ type: 'pet_set_active', petId: null });
+  });
+  container.querySelector<HTMLInputElement>('#toggle-pet-autoloot')?.addEventListener('change', (ev) => {
+    ctx.send({ type: 'pet_set_settings', autoLoot: (ev.currentTarget as HTMLInputElement).checked });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-pet-feed]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ctx.send({ type: 'pet_set_settings', autoFeedThreshold: Number(btn.dataset.petFeed) });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-pet-adopt]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pid = btn.dataset.petAdopt as PetId | undefined;
+      if (pid) ctx.send({ type: 'pet_adopt', petId: pid });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-pet-summon]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pid = btn.dataset.petSummon as PetId | undefined;
+      if (pid) ctx.send({ type: 'pet_set_active', petId: pid });
     });
   });
 }

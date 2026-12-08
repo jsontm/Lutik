@@ -604,6 +604,8 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawSlayerHelm24();
     case 'imbued_heart_charm':
       return drawImbuedHeart24();
+    case 'town_return_scroll':
+      return drawResetScroll24('ap');
   }
 
   // Fallback by template icon category

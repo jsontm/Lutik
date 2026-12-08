@@ -3207,6 +3207,99 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'slayer_unblock_monster', monsterTemplateId: toBlock }, 3250);
     expect(hero.slayerBlockedMonsters).not.toContain(toBlock);
   });
+
+  it('supports World Map Waystones, Home Teleport, Town Return Scrolls, and Follower Pets (Auto-Loot, Auto-Feed & Rare Trophy Drops)', async () => {
+    const store = new MemoryCharacterStore();
+    // Low RNG (0.005) triggers rare OSRS trophy pet drops!
+    const world = new GameWorld(store, () => 0.005);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('AtlasTamer', 'knight', (m) => msgs.push(m));
+    hero.gold = 300;
+
+    // 1. Initially only Valenhold is discovered; fast travel to undiscovered Meadows is blocked!
+    expect(hero.discoveredZones).toEqual(['valenhold']);
+    world.handleMessage(hero.id, { type: 'fast_travel', targetZoneId: 'meadows' }, 1000);
+    expect(hero.zoneId).toBe('valenhold');
+
+    // Walk through portal to Meadows -> auto-discovers Meadows Waystone!
+    const toMeadows = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.targetZoneId === 'meadows')!;
+    hero.x = toMeadows.x;
+    hero.y = toMeadows.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: toMeadows.id }, 1100);
+    expect(hero.zoneId).toBe('meadows');
+    expect(hero.discoveredZones).toContain('meadows');
+
+    // 2. OSRS Home Teleport returns hero to Valenhold Haven for free & sets cooldown
+    world.handleMessage(hero.id, { type: 'home_teleport' }, 2000);
+    expect(hero.zoneId).toBe('valenhold');
+    expect((hero.homeTeleportReadyAt ?? 0)).toBeGreaterThan(2000);
+
+    // 3. Fast Travel from Valenhold Haven to discovered Meadows is FREE (0g)!
+    const goldBeforeFreeWarp = hero.gold;
+    world.handleMessage(hero.id, { type: 'fast_travel', targetZoneId: 'meadows' }, 2500);
+    expect(hero.zoneId).toBe('meadows');
+    expect(hero.gold).toBe(goldBeforeFreeWarp);
+
+    // Home Teleport on cooldown fails, but Town Return Scroll warps home immediately with no cooldown!
+    world.handleMessage(hero.id, { type: 'home_teleport' }, 3000);
+    expect(hero.zoneId).toBe('meadows');
+    const scroll = hero.inventory.find((i) => i.templateId === 'town_return_scroll')!;
+    expect(scroll).toBeTruthy();
+    world.handleMessage(hero.id, { type: 'use_item', itemId: scroll.id }, 3100);
+    expect(hero.zoneId).toBe('valenhold');
+
+    // 4. Adopt Valen Pup (120g) -> auto-summons, visible in PublicPlayer snapshot!
+    const goldBeforeAdopt = hero.gold;
+    world.handleMessage(hero.id, { type: 'pet_adopt', petId: 'valen_pup' }, 3500);
+    expect(hero.gold).toBe(goldBeforeAdopt - 120);
+    expect(hero.ownedPets).toContain('valen_pup');
+    expect(hero.activePetId).toBe('valen_pup');
+
+    // 5. Companion Auto-Loot sweeps ground gold & items within 3.2 tiles on tick!
+    const valenZone = (
+      world as unknown as {
+        zones: Map<string, { loot: Map<string, { id: string; x: number; y: number; gold?: number; item?: unknown; rarity: string; label: string; expiresAt: number }> }>;
+      }
+    ).zones.get('valenhold')!;
+    const lootId = 'pet_test_gold';
+    valenZone.loot.set(lootId, {
+      id: lootId,
+      x: hero.x + 2.5,
+      y: hero.y,
+      gold: 45,
+      rarity: 'common',
+      label: '45 Gold',
+      expiresAt: 999999
+    });
+    const goldBeforeLoot = hero.gold;
+    world.tick(4000);
+    expect(hero.gold).toBe(goldBeforeLoot + 45);
+    expect(valenZone.loot.has(lootId)).toBe(false);
+
+    // 6. Companion Auto-Feed automatically uses bound Q-slot Health Potion when HP <= 35%!
+    hero.hp = Math.floor(hero.maxHp * 0.25);
+    const potsBefore = hero.inventory.find((i) => i.templateId === 'health_potion')!.quantity;
+    world.tick(4200);
+    expect(hero.hp).toBeGreaterThan(Math.floor(hero.maxHp * 0.25));
+    expect(hero.inventory.find((i) => i.templateId === 'health_potion')!.quantity).toBe(potsBefore - 1);
+
+    // 7. Rare OSRS Trophy Pet Drop (Ember Hearth Fox while cooking with rng = 0.005 < 0.012!)
+    const vhFire = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
+    hero.x = vhFire.x;
+    hero.y = vhFire.y + 1;
+    hero.skills.cooking.level = 5;
+    hero.inventory.push(createItemInstance('raw_perch', { id: 'pet_raw_perch', quantity: 1 }));
+    hero.inventory.push(createItemInstance('oak_log', { id: 'pet_oak_log', quantity: 1 }));
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 4500);
+    expect(hero.ownedPets).toContain('hearth_fox');
+
+    // Summon Ember Hearth Fox & toggle Auto-Loot off / Auto-Feed 50%
+    world.handleMessage(hero.id, { type: 'pet_set_active', petId: 'hearth_fox' }, 4600);
+    expect(hero.activePetId).toBe('hearth_fox');
+    world.handleMessage(hero.id, { type: 'pet_set_settings', autoLoot: false, autoFeedThreshold: 50 }, 4650);
+    expect(hero.petAutoLoot).toBe(false);
+    expect(hero.petAutoFeedThreshold).toBe(50);
+  });
 });
 
 

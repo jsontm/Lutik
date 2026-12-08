@@ -7,6 +7,8 @@ export type MenuIconKey =
   | 'spells'
   | 'skills'
   | 'slayer'
+  | 'world_map'
+  | 'pets'
   | 'quests'
   | 'forge'
   | 'bank'
@@ -472,6 +474,67 @@ const MENU_ICON_SPECS: Record<MenuIconKey, SpriteSpec> = {
       '.gRg............',
       '..g.............',
       '................',
+      '................',
+      '................'
+    ]
+  },
+
+  // 16. World Map — Folded Parchment Realm Atlas with Emerald Lands, Azure Water & Red Waystone Pin
+  world_map: {
+    palette: {
+      p: '#f2dfb3',
+      P: '#d9bc7e',
+      d: '#8c6b3b',
+      g: '#59b859',
+      G: '#35823d',
+      b: '#38bdf8',
+      r: '#ef4444',
+      y: '#fde047'
+    },
+    rows: [
+      '................',
+      '.......rr.......',
+      '......ryyr......',
+      '..pppP.rr.Ppp...',
+      '.pggPPd..dPggp..',
+      '.pgGppdPPdpgGp..',
+      '.pbbppdPPdppgp..',
+      '.pbbppdggdppPp..',
+      '.pPppPdGGdppPp..',
+      '.pPggPdPPdbbpP..',
+      '.pPGgPdPPdbbpP..',
+      '.pPppPdPPdpppP..',
+      '..ddddddddddd...',
+      '................',
+      '................',
+      '................'
+    ]
+  },
+
+  // 17. Follower Pets — Warm Golden Companion Paw Emblem
+  pets: {
+    palette: {
+      y: '#fde68a',
+      g: '#f5b041',
+      G: '#c97b24',
+      d: '#784212',
+      r: '#fb7185'
+    },
+    rows: [
+      '................',
+      '................',
+      '....gg....gg....',
+      '...gygG..gygG...',
+      '...gGGd..gGGd...',
+      '.gg.dd....dd.gg.',
+      'gygG........gygG',
+      'gGGd..gggg..gGGd',
+      '.dd..gyyygG..dd.',
+      '....gyyrrggG....',
+      '....gyrrrrgG....',
+      '...gyyrrrrggG...',
+      '...gGGGGGGGGd...',
+      '....dddddddd....',
       '................',
       '................'
     ]

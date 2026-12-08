@@ -31,6 +31,7 @@ import {
 import { audio } from './audio';
 import { equipmentMapToAppearance, getCharacterSprite, type CharacterPose } from './characterSprites';
 import { getItemSpriteCanvas } from './itemSprites';
+import { getPetSpriteCanvas } from './petSprites';
 import { hash2d } from './pixelArt';
 import { VALENHOLD_BUILDINGS, VALENHOLD_PROPS } from './scenery';
 import type { SpriteAtlas } from './sprites';
@@ -89,6 +90,7 @@ const ZOOM_STEPS = [1.0, 1.25, 0.82];
 export class WorldRenderer {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly smoothPos = new Map<string, VisualPos>();
+  private readonly petTrailPos = new Map<string, VisualPos>();
   private readonly locomotion = new Map<string, LocomotionTrack>();
   private readonly trails: TrailParticle[] = [];
   private readonly effects: ActiveVisualEffect[] = [];
@@ -2127,6 +2129,53 @@ export class WorldRenderer {
       const drawY = isWizard
         ? py - 8 - Math.sin(now / 280 + vp.x) * 2.6 - (isMoving ? 1.8 : 0)
         : py;
+
+      // Render active Follower Pet (OSRS trophy companion / Valen Pup) trotting smoothly behind the player!
+      const activePetId = isSelf ? (this.self.activePetId ?? p.activePetId) : p.activePetId;
+      if (activePetId) {
+        const followOffX = (p.dir === 'left' ? 0.72 : -0.72);
+        const followOffY = 0.16;
+        const targetPetX = vp.x + followOffX;
+        const targetPetY = vp.y + followOffY;
+        let petPos = this.petTrailPos.get(p.id);
+        if (!petPos || Math.hypot(targetPetX - petPos.x, targetPetY - petPos.y) > 5.5) {
+          petPos = { x: targetPetX, y: targetPetY };
+          this.petTrailPos.set(p.id, petPos);
+        } else {
+          const lerp = Math.min(1, dtSec * 6.5);
+          petPos.x += (targetPetX - petPos.x) * lerp;
+          petPos.y += (targetPetY - petPos.y) * lerp;
+        }
+        const petDx = targetPetX - petPos.x;
+        const petDist = Math.hypot(petDx, targetPetY - petPos.y);
+        const petFaceLeft = Math.abs(petDx) > 0.04 ? petDx < 0 : p.dir === 'left';
+        const isFloatPet = activePetId === 'mini_rift_fiend' || activePetId === 'slayer_imp';
+        const petBob = isFloatPet
+          ? Math.sin(now / 210 + petPos.x) * 3.2 + 4
+          : petDist > 0.08
+            ? Math.abs(Math.sin(now / 95 + petPos.x * 2)) * 3.8
+            : Math.sin(now / 360 + petPos.x) * 0.9;
+        const petCanvas = getPetSpriteCanvas(activePetId);
+        const petDrawX = petPos.x * ts + ts * 0.16;
+        const petDrawY = petPos.y * ts + ts * 0.34 - petBob;
+        const petSize = Math.round(ts * 0.62);
+        yItems.push({
+          sortY: (petPos.y + 0.94) * ts,
+          draw: () => {
+            this.drawShadow(ctx, petDrawX + petSize / 2, petPos.y * ts + ts * 0.94, ts * 0.19);
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            if (petFaceLeft) {
+              ctx.translate(petDrawX + petSize, petDrawY);
+              ctx.scale(-1, 1);
+              ctx.drawImage(petCanvas, 0, 0, petSize, petSize);
+            } else {
+              ctx.drawImage(petCanvas, petDrawX, petDrawY, petSize, petSize);
+            }
+            ctx.restore();
+          }
+        });
+      }
 
       // During an auto-attack swing/shot or active right-stick / ability aim, orient sprite horizontally toward aim even while kiting!
       const activeSpellPreview = isSelf ? this.spellAimPreview : null;

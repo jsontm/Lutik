@@ -1532,6 +1532,18 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     sellValue: 360,
     stackable: false,
     defaultRarity: 'mythic'
+  },
+  town_return_scroll: {
+    id: 'town_return_scroll',
+    name: 'Town Return Scroll',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'scroll_town',
+    description: 'MapleStory-style Return Scroll. Instantly warps you safely to Valenhold Haven with no cooldown!',
+    sellValue: 15,
+    stackable: true,
+    defaultRarity: 'uncommon'
   }
 };
 
@@ -1554,6 +1566,7 @@ export const SCROLL_TEMPLATE_IDS = [
 export const MERCHANT_STOCK: Array<{ templateId: string; price: number }> = [
   { templateId: 'health_potion', price: 25 },
   { templateId: 'mana_potion', price: 25 },
+  { templateId: 'town_return_scroll', price: 35 },
   { templateId: 'wooden_fishing_pole', price: 30 },
   { templateId: 'iron_hatchet', price: 30 },
   { templateId: 'bronze_pickaxe', price: 30 },

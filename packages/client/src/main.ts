@@ -408,6 +408,7 @@ const dockBadgeTalents = document.getElementById('dock-badge-talents');
 const dockBadgeParty = document.getElementById('dock-badge-party');
 const dockBadgeGuild = document.getElementById('dock-badge-guild');
 const dockBadgeSlayer = document.getElementById('dock-badge-slayer');
+const dockBadgePets = document.getElementById('dock-badge-pets');
 let activeDialogue: NpcDialoguePayload | null = null;
 let questCompleteEvent: QuestCompleteEvent | null = null;
 const npcSpriteUrlCache = new Map<string, string>();
@@ -2216,6 +2217,10 @@ function getModalIconKey(id: ModalId): MenuIconKey {
       return 'skills';
     case 'slayer':
       return 'slayer';
+    case 'world_map':
+      return 'world_map';
+    case 'pets':
+      return 'pets';
     case 'quests':
     case 'dialogue':
     case 'quest_complete':
@@ -2645,6 +2650,14 @@ function refreshOpenModalIfChanged(): void {
     slStr: selfPlayer.slayerStreak ?? 0,
     slBlk: selfPlayer.slayerBlockedMonsters ?? [],
     slUnl: selfPlayer.slayerUnlocks ?? [],
+    zn: selfPlayer.zoneId,
+    discZ: selfPlayer.discoveredZones ?? [],
+    homeCd: Math.max(0, Math.ceil(((selfPlayer.homeTeleportReadyAt ?? 0) - (currentSnapshot?.serverTime ?? Date.now())) / 1000)),
+    ftCd: Math.max(0, Math.ceil(((selfPlayer.fastTravelReadyAt ?? 0) - (currentSnapshot?.serverTime ?? Date.now())) / 1000)),
+    pets: selfPlayer.ownedPets ?? [],
+    actPet: selfPlayer.activePetId ?? null,
+    petLoot: selfPlayer.petAutoLoot ?? true,
+    petFeed: selfPlayer.petAutoFeedThreshold ?? 35,
     selQ: selectedQuestId,
     qFilt: questFilter,
     qSrch: questSearch,
@@ -3149,6 +3162,15 @@ function updateHud(): void {
       dockBadgeSlayer.textContent = `${selfPlayer.slayerPoints}p`;
     } else {
       dockBadgeSlayer.hidden = true;
+    }
+  }
+  if (dockBadgePets) {
+    const ownedCount = selfPlayer.ownedPets?.length ?? 0;
+    if (ownedCount > 0) {
+      dockBadgePets.hidden = false;
+      dockBadgePets.textContent = selfPlayer.activePetId ? '★' : `${ownedCount}`;
+    } else {
+      dockBadgePets.hidden = true;
     }
   }
 
