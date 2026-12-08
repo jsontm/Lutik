@@ -16,7 +16,6 @@ import {
   ITEM_TEMPLATES,
   MAX_CHARACTER_SLOTS,
   MAX_INVENTORY_SIZE,
-  MOUNT_DEFS,
   QUEST_DEFINITIONS,
   SPELLS,
   SUBCLASS_DEFS,
@@ -74,7 +73,8 @@ import { getCharacterSprite } from './characterSprites';
 import { hapticNotify, hapticTap, initNativeChrome } from './haptics';
 import { getItemSpriteDataUrl } from './itemSprites';
 import { DynamicJoystick } from './joystick';
-import { getEmoteSpriteDataUrl, getMountSpriteDataUrl } from './mountSprites';
+import { readDeviceEnvSnapshot, resolveLayoutMode, type HudLayoutPref } from './layoutMode';
+import { getEmoteSpriteDataUrl } from './mountSprites';
 import { music } from './music';
 import { GameNetwork } from './network';
 import { WorldRenderer } from './renderer';
@@ -175,6 +175,19 @@ const renderer = new WorldRenderer(canvas, atlas);
 
 const SHOW_MINIMAP_STORAGE_KEY = 'lutik.settings.showMinimap';
 const MINIMAP_SCALE_STORAGE_KEY = 'lutik.settings.minimapScale';
+const HUD_LAYOUT_STORAGE_KEY = 'lutik.settings.hudLayout';
+
+function readHudLayoutPref(): HudLayoutPref {
+  try {
+    const raw = window.localStorage.getItem(HUD_LAYOUT_STORAGE_KEY);
+    if (raw === 'compact' || raw === 'desktop' || raw === 'auto') return raw;
+  } catch {
+    // ignore storage errors in restricted contexts
+  }
+  return 'auto';
+}
+
+let hudLayoutPref: HudLayoutPref = readHudLayoutPref();
 
 function clampMinimapScale(scale: number): number {
   if (!Number.isFinite(scale)) return 1.0;
@@ -348,45 +361,186 @@ const btnPinnedQuestOpen = document.getElementById('btn-pinned-quest-open') as H
 const pinnedQuestTitle = document.getElementById('pinned-quest-title')!;
 const pinnedQuestObj = document.getElementById('pinned-quest-obj')!;
 const btnPinnedQuestUnpin = document.getElementById('btn-pinned-quest-unpin') as HTMLButtonElement;
-const btnHudMount = document.getElementById('btn-hud-mount') as HTMLButtonElement;
-const hudMountIcon = document.getElementById('hud-mount-icon')!;
-const hudMountLabel = document.getElementById('hud-mount-label')!;
-const btnHudEmote = document.getElementById('btn-hud-emote') as HTMLButtonElement;
-const emotePicker = document.getElementById('emote-picker') as HTMLDivElement;
+const hudChatBox = document.getElementById('hud-chat-box')!;
+const btnHudChatToggle = document.getElementById('btn-hud-chat-toggle') as HTMLButtonElement;
+const btnHudChatPopout = document.getElementById('btn-hud-chat-popout') as HTMLButtonElement;
+const hudChatUnreadEl = document.getElementById('hud-chat-unread')!;
+const hudChatChevron = document.getElementById('hud-chat-chevron')!;
+const hudChatBody = document.getElementById('hud-chat-body')!;
+const hudChatMessages = document.getElementById('hud-chat-messages')!;
+const hudChatEmoteTray = document.getElementById('hud-chat-emote-tray') as HTMLDivElement;
+const hudChatForm = document.getElementById('hud-chat-form') as HTMLFormElement;
+const btnHudChatChannel = document.getElementById('btn-hud-chat-channel') as HTMLButtonElement;
+const hudChatInput = document.getElementById('hud-chat-input') as HTMLInputElement;
+const btnHudChatEmotes = document.getElementById('btn-hud-chat-emotes') as HTMLButtonElement;
+const hudChatEmoteIcon = document.getElementById('hud-chat-emote-icon') as HTMLImageElement;
+
+const HUD_CHAT_COLLAPSED_STORAGE_KEY = 'lutik.hud.chatCollapsed';
 let lastPinnedQuestSig = '';
 let lastDamageSkinSig = '';
 let lastKnownMountId: string | null = null;
-let isEmotePickerOpen = false;
+let hudChatCollapsed = (() => {
+  try {
+    return window.localStorage.getItem(HUD_CHAT_COLLAPSED_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+})();
+let hudChatUnread = 0;
+let hudChatChannel: 'global' | 'party' | 'guild' = 'global';
+let hudChatEmoteOpen = false;
+let lastHudChatSig = '';
 
-function setEmotePickerOpen(open: boolean): void {
-  isEmotePickerOpen = open;
-  emotePicker.hidden = !open;
-  btnHudEmote.setAttribute('aria-expanded', String(open));
-  btnHudEmote.classList.toggle('is-active', open);
+hudChatEmoteIcon.src = getEmoteSpriteDataUrl('cheer', 0);
+
+function setHudChatEmoteOpen(open: boolean): void {
+  hudChatEmoteOpen = open;
+  hudChatEmoteTray.hidden = !open;
+  btnHudChatEmotes.setAttribute('aria-expanded', String(open));
+  btnHudChatEmotes.classList.toggle('is-active', open);
 }
 
-function renderEmotePicker(): void {
-  emotePicker.innerHTML = EMOTE_LIST.map(
-    (em) => `
-      <button type="button" class="emote-pick-btn" data-send-emote="${em.id}" title="${em.label} (${em.slashAliases[0]})">
-        <img src="${getEmoteSpriteDataUrl(em.id)}" alt="${em.label}" class="emote-pick-img" draggable="false" />
+function setHudChatCollapsed(collapsed: boolean): void {
+  hudChatCollapsed = collapsed;
+  if (!collapsed) {
+    hudChatUnread = 0;
+  } else if (hudChatEmoteOpen) {
+    setHudChatEmoteOpen(false);
+  }
+  try {
+    window.localStorage.setItem(HUD_CHAT_COLLAPSED_STORAGE_KEY, collapsed ? 'true' : 'false');
+  } catch {
+    // ignore storage errors
+  }
+  renderHudChatBox(true);
+}
+
+function getAvailableHudChatChannels(): Array<'global' | 'party' | 'guild'> {
+  const list: Array<'global' | 'party' | 'guild'> = ['global'];
+  if (selfPlayer?.partyId) list.push('party');
+  if (selfPlayer?.guildId) list.push('guild');
+  return list;
+}
+
+function syncHudChatChannelBtn(): void {
+  const available = getAvailableHudChatChannels();
+  if (!available.includes(hudChatChannel)) {
+    hudChatChannel = 'global';
+  }
+  const meta: Record<'global' | 'party' | 'guild', { short: string; label: string; cls: string }> = {
+    global: { short: 'G', label: 'Global', cls: 'chan-global' },
+    party: { short: 'P', label: 'Party', cls: 'chan-party' },
+    guild: { short: 'Gu', label: 'Guild', cls: 'chan-guild' }
+  };
+  const info = meta[hudChatChannel];
+  btnHudChatChannel.textContent = info.short;
+  btnHudChatChannel.className = `hud-chat-channel-btn ${info.cls}`;
+  btnHudChatChannel.title = `Channel: ${info.label} (click to switch)`;
+}
+
+function renderHudChatEmoteTray(): void {
+  hudChatEmoteTray.innerHTML = EMOTE_LIST.map((em) => {
+    const f0 = getEmoteSpriteDataUrl(em.id, 0);
+    const f1 = getEmoteSpriteDataUrl(em.id, 1);
+    return `
+      <button
+        type="button"
+        class="hud-emote-mini-btn"
+        style="--emote-accent:${em.accentColor};"
+        data-hud-emote="${em.id}"
+        title="${em.label} (${em.slashAliases[0]})"
+      >
+        <img src="${f0}" data-frame-0="${f0}" data-frame-1="${f1}" alt="${em.label}" class="hud-emote-mini-img" draggable="false" />
         <span>${em.label}</span>
-      </button>`
-  ).join('');
-  emotePicker.querySelectorAll<HTMLButtonElement>('[data-send-emote]').forEach((btn) => {
+      </button>`;
+  }).join('');
+  hudChatEmoteTray.querySelectorAll<HTMLButtonElement>('[data-hud-emote]').forEach((btn) => {
+    const img = btn.querySelector<HTMLImageElement>('.hud-emote-mini-img');
+    btn.addEventListener('pointerenter', () => {
+      if (img?.dataset.frame1) img.src = img.dataset.frame1;
+    });
+    btn.addEventListener('pointerleave', () => {
+      if (img?.dataset.frame0) img.src = img.dataset.frame0;
+    });
     btn.addEventListener('click', (ev) => {
       ev.stopPropagation();
-      const emoteId = btn.dataset.sendEmote as EmoteId | undefined;
+      const emoteId = btn.dataset.hudEmote as EmoteId | undefined;
       if (emoteId && selfPlayer) {
         network.send({ type: 'emote', emoteId });
         hapticTap(false);
       }
-      setEmotePickerOpen(false);
+      setHudChatEmoteOpen(false);
     });
   });
 }
 
-renderEmotePicker();
+function renderHudChatBox(force = false): void {
+  syncHudChatChannelBtn();
+  const recent = chatLog.slice(-5);
+  const sig = `${hudChatCollapsed ? '1' : '0'}|${hudChatUnread}|${hudChatChannel}|${recent.map((m) => m.id).join(',')}`;
+  if (!force && sig === lastHudChatSig) return;
+  lastHudChatSig = sig;
+
+  hudChatBox.classList.toggle('is-collapsed', hudChatCollapsed);
+  hudChatBody.hidden = hudChatCollapsed;
+  btnHudChatToggle.setAttribute('aria-expanded', String(!hudChatCollapsed));
+  btnHudChatToggle.title = hudChatCollapsed ? 'Expand chat' : 'Minimize chat';
+  hudChatChevron.textContent = hudChatCollapsed ? '▸' : '▾';
+  hudChatUnreadEl.hidden = !hudChatCollapsed || hudChatUnread <= 0;
+  if (hudChatUnread > 0) {
+    hudChatUnreadEl.textContent = hudChatUnread > 9 ? '9+' : String(hudChatUnread);
+  }
+
+  if (hudChatCollapsed) return;
+
+  if (recent.length === 0) {
+    hudChatMessages.innerHTML =
+      '<div class="hud-chat-empty">Realm chat ready — type below or tap an emote!</div>';
+    return;
+  }
+
+  hudChatMessages.innerHTML = recent
+    .map((m) => {
+      if (m.channel === 'whisper') {
+        const isOutgoing = selfPlayer && m.senderId === selfPlayer.id;
+        const otherName = isOutgoing ? (m.targetName ?? 'Hero') : m.sender;
+        const label = isOutgoing ? `To ${otherName}` : `From ${m.sender}`;
+        return `<div class="hud-chat-line chat-line-whisper"><button type="button" class="chat-whisper-reply-btn" data-hud-reply="${escapeHudHtml(otherName)}"><strong>[${escapeHudHtml(label)}]:</strong></button> ${escapeHudHtml(m.text)}</div>`;
+      }
+      const cls =
+        m.channel === 'system'
+          ? 'chat-line-system'
+          : m.channel === 'party'
+            ? 'chat-line-party'
+            : m.channel === 'guild'
+              ? 'chat-line-guild'
+              : '';
+      const prefix =
+        m.channel === 'party'
+          ? '[P] '
+          : m.channel === 'guild'
+            ? '[G] '
+            : m.channel === 'system'
+              ? '[Realm] '
+              : '';
+      return `<div class="hud-chat-line ${cls}"><strong>${prefix}${escapeHudHtml(m.sender)}:</strong> ${escapeHudHtml(m.text)}</div>`;
+    })
+    .join('');
+
+  hudChatMessages.scrollTop = hudChatMessages.scrollHeight;
+  hudChatMessages.querySelectorAll<HTMLButtonElement>('[data-hud-reply]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const who = btn.dataset.hudReply;
+      if (!who) return;
+      const prefix = who.includes(' ') ? `/w "${who}" ` : `/w ${who} `;
+      hudChatInput.value = prefix;
+      hudChatInput.focus();
+      hudChatInput.setSelectionRange(hudChatInput.value.length, hudChatInput.value.length);
+    });
+  });
+}
+
+renderHudChatEmoteTray();
 
 function triggerQuickMountToggle(): void {
   if (!selfPlayer) return;
@@ -400,21 +554,68 @@ function triggerQuickMountToggle(): void {
   hapticTap(false);
 }
 
-btnHudMount.addEventListener('click', (ev) => {
+btnHudChatToggle.addEventListener('click', (ev) => {
   ev.stopPropagation();
-  triggerQuickMountToggle();
+  setHudChatCollapsed(!hudChatCollapsed);
+  hapticTap(false);
 });
 
-btnHudEmote.addEventListener('click', (ev) => {
+btnHudChatPopout.addEventListener('click', (ev) => {
   ev.stopPropagation();
-  setEmotePickerOpen(!isEmotePickerOpen);
+  openGameModal('chat');
+  hapticTap(false);
+});
+
+btnHudChatChannel.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  const available = getAvailableHudChatChannels();
+  const idx = available.indexOf(hudChatChannel);
+  hudChatChannel = available[(idx + 1) % available.length] ?? 'global';
+  renderHudChatBox(true);
+  hapticTap(false);
+});
+
+btnHudChatEmotes.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  setHudChatEmoteOpen(!hudChatEmoteOpen);
+  hapticTap(false);
+});
+
+hudChatInput.addEventListener('focus', () => {
+  if (heldMoveKeys.size > 0) {
+    heldMoveKeys.clear();
+    syncKeyboardMoveVector();
+  }
+});
+
+hudChatInput.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') {
+    ev.stopPropagation();
+    setHudChatEmoteOpen(false);
+    hudChatInput.blur();
+  }
+});
+
+hudChatForm.addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  if (!selfPlayer) return;
+  const text = hudChatInput.value.trim();
+  if (!text) {
+    hudChatInput.blur();
+    return;
+  }
+  syncHudChatChannelBtn();
+  network.send({ type: 'chat', channel: hudChatChannel, text });
+  hudChatInput.value = '';
+  setHudChatEmoteOpen(false);
+  hudChatInput.blur();
 });
 
 document.addEventListener('pointerdown', (ev) => {
-  if (!isEmotePickerOpen) return;
+  if (!hudChatEmoteOpen) return;
   const target = ev.target as Node | null;
-  if (target && (emotePicker.contains(target) || btnHudEmote.contains(target))) return;
-  setEmotePickerOpen(false);
+  if (target && (hudChatEmoteTray.contains(target) || btnHudChatEmotes.contains(target))) return;
+  setHudChatEmoteOpen(false);
 });
 
 btnPinnedQuestOpen.addEventListener('click', () => {
@@ -431,8 +632,24 @@ btnPinnedQuestUnpin.addEventListener('click', (ev) => {
 
 const windowLayer = document.getElementById('window-layer')!;
 
+function isTabletTouchLayout(): boolean {
+  return resolveLayoutMode(readDeviceEnvSnapshot(), hudLayoutPref).tabletTouch;
+}
+
 function isCompactPhoneLayout(): boolean {
-  return window.innerWidth <= 680 || window.innerHeight <= 460;
+  return resolveLayoutMode(readDeviceEnvSnapshot(), hudLayoutPref).compactPhone;
+}
+
+function setHudLayoutPref(pref: HudLayoutPref): void {
+  hudLayoutPref = pref;
+  try {
+    window.localStorage.setItem(HUD_LAYOUT_STORAGE_KEY, pref);
+  } catch {
+    // ignore storage errors
+  }
+  syncCompactPhoneMode();
+  clampAllFloatingSurfacesToViewport();
+  renderOpenModal(true);
 }
 
 // Hydrate crisp 16×16 pixel-art icons inside the OSRS-inspired game menu grid
@@ -534,7 +751,9 @@ let nearestNpc: NpcState | null = null;
 let partySidebarCollapsed = false;
 let lastPartySidebarSig = '';
 let lastCompactPhoneMode = isCompactPhoneLayout();
+let lastTabletTouchMode = isTabletTouchLayout();
 gameScreen.classList.toggle('is-phone-compact', lastCompactPhoneMode);
+gameScreen.classList.toggle('is-tablet-touch', lastTabletTouchMode);
 let lastQuickSlotSig = '';
 let lastBuffSig = '';
 let lastInviteBannerSig = '';
@@ -1297,7 +1516,11 @@ network.subscribe((msg: ServerMessage) => {
     case 'chat':
       chatLog.push(msg.message);
       if (chatLog.length > 100) chatLog.shift();
+      if (hudChatCollapsed) {
+        hudChatUnread = Math.min(99, hudChatUnread + 1);
+      }
       renderer.pushChatBubble(msg.message);
+      renderHudChatBox(true);
       if (openWindows.has('chat')) renderGameWindow('chat');
       break;
 
@@ -1754,13 +1977,20 @@ window.addEventListener('keydown', (ev) => {
     triggerQuickMountToggle();
     return;
   }
+  if (key === 'enter' && !hasBlockingModal()) {
+    ev.preventDefault();
+    if (hudChatCollapsed) setHudChatCollapsed(false);
+    hudChatInput.focus();
+    return;
+  }
   if (key === 'y') {
-    setEmotePickerOpen(!isEmotePickerOpen);
+    if (hudChatCollapsed) setHudChatCollapsed(false);
+    setHudChatEmoteOpen(!hudChatEmoteOpen);
     return;
   }
   if (key === 'escape') {
-    if (isEmotePickerOpen) {
-      setEmotePickerOpen(false);
+    if (hudChatEmoteOpen) {
+      setHudChatEmoteOpen(false);
       return;
     }
     if (isEquipTooltipOpen()) {
@@ -1828,10 +2058,13 @@ window.addEventListener('pageshow', () => {
 });
 
 function syncCompactPhoneMode(): void {
-  const next = isCompactPhoneLayout();
-  if (next !== lastCompactPhoneMode) {
-    lastCompactPhoneMode = next;
-    gameScreen.classList.toggle('is-phone-compact', next);
+  const nextCompact = isCompactPhoneLayout();
+  const nextTablet = isTabletTouchLayout();
+  if (nextCompact !== lastCompactPhoneMode || nextTablet !== lastTabletTouchMode) {
+    lastCompactPhoneMode = nextCompact;
+    lastTabletTouchMode = nextTablet;
+    gameScreen.classList.toggle('is-phone-compact', nextCompact);
+    gameScreen.classList.toggle('is-tablet-touch', nextTablet);
     lastPartySidebarSig = '';
     if (openWindows.size > 0 && selfPlayer) {
       renderOpenModal(true);
@@ -2577,6 +2810,24 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
         return Math.min(Math.round(portraitBase * 1.1), vw - 24);
     }
   }
+  if (isTabletTouchLayout()) {
+    // Match horizontal iPhone's spacious single-column proportions scaled comfortably for iPad,
+    // while allowing Character + Bag to sit cleanly side-by-side on landscape iPad viewports.
+    switch (id) {
+      case 'character':
+        return Math.min(392, vw - 24);
+      case 'inventory':
+        return Math.min(404, vw - 24);
+      case 'trade':
+      case 'world_map':
+        return Math.min(520, vw - 24);
+      case 'dialogue':
+      case 'quest_complete':
+        return Math.min(480, vw - 28);
+      default:
+        return Math.min(448, vw - 24);
+    }
+  }
   switch (id) {
     case 'character':
       return Math.min(410, Math.max(320, Math.floor(vw * 0.43)));
@@ -3072,6 +3323,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     currentTrackTitle: track.title,
     currentTrackVibe: track.vibe,
     zoomLabel: btnZoom.textContent || '100%',
+    hudLayoutPref,
     getNpcSpriteUrl,
     send: (msg) => network.send(msg),
     onSelectForgeItem: (itemId: string) => {
@@ -3169,6 +3421,11 @@ function buildModalContext(winId: ModalId): ModalContext {
     },
     onCycleZoom: () => {
       syncZoomLabels(renderer.cycleZoom());
+      hapticTap(false);
+      renderGameWindow('settings');
+    },
+    onChangeHudLayout: (pref: HudLayoutPref) => {
+      setHudLayoutPref(pref);
       hapticTap(false);
       renderGameWindow('settings');
     },
@@ -3574,7 +3831,7 @@ function updateHud(): void {
     }
   }
 
-  // Sync 1-tap Mount HUD pill, play mount/dismount chime on transitions, and dim ATK orb while riding
+  // Play mount/dismount chime on transitions and dim ATK orb while riding
   const curMountId = selfPlayer.activeMountId ?? null;
   if (lastKnownMountId !== curMountId) {
     if (lastKnownMountId !== null || curMountId !== null) {
@@ -3582,20 +3839,8 @@ function updateHud(): void {
     }
     lastKnownMountId = curMountId;
   }
-  const activeMountDef = curMountId ? MOUNT_DEFS[curMountId] : null;
-  const preferredMountId = curMountId ?? selfPlayer.selectedMountId ?? selfPlayer.ownedMounts?.[0] ?? null;
-  btnHudMount.classList.toggle('is-riding', Boolean(activeMountDef));
-  if (activeMountDef) {
-    hudMountIcon.innerHTML = `<img src="${getMountSpriteDataUrl(activeMountDef.id)}" alt="" class="hud-pill-sprite" draggable="false" />`;
-    hudMountLabel.textContent = `Riding +${Math.round(activeMountDef.speedBonus * 100)}%`;
-  } else if (preferredMountId && MOUNT_DEFS[preferredMountId]) {
-    hudMountIcon.innerHTML = `<img src="${getMountSpriteDataUrl(preferredMountId)}" alt="" class="hud-pill-sprite" draggable="false" />`;
-    hudMountLabel.textContent = 'Mount';
-  } else {
-    hudMountIcon.textContent = '🐎';
-    hudMountLabel.textContent = 'Mounts';
-  }
-  btnAutoAttack.classList.toggle('is-mounted-locked', Boolean(activeMountDef));
+  btnAutoAttack.classList.toggle('is-mounted-locked', Boolean(curMountId));
+  renderHudChatBox();
 
   const hpPct = Math.max(0, Math.min(100, (selfPlayer.hp / Math.max(1, selfPlayer.maxHp)) * 100));
   const mpPct = Math.max(0, Math.min(100, (selfPlayer.mp / Math.max(1, selfPlayer.maxMp)) * 100));

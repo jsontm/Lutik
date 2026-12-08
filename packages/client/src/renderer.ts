@@ -4012,17 +4012,19 @@ export class WorldRenderer {
     const remaining = Math.max(0, emote.durationMs - elapsed);
     if (remaining <= 0) return;
 
-    const popT = Math.min(1, elapsed / 180);
-    // Bouncy spring overshoot
-    const spring = popT < 1 ? 1 + Math.sin(popT * Math.PI) * 0.24 : 1;
+    const popT = Math.min(1, elapsed / 200);
+    // Crisp spring pop-in with gentle settle
+    const spring = popT < 1 ? 0.68 + 0.32 * popT + Math.sin(popT * Math.PI) * 0.26 : 1;
     const fadeT = Math.min(1, remaining / 550);
-    const alpha = Math.min(1, popT * 2.5, fadeT);
-    const bob = Math.sin(now / 160) * 2.2;
-    const size = 30;
+    const alpha = Math.min(1, popT * 2.8, fadeT);
+    const bob = Math.sin(elapsed / 180) * 2.4;
+    const size = 36;
     const half = size / 2;
-    const tailH = 5;
+    const tailH = 6;
     const def = EMOTE_DEFS[emote.emoteId];
-    const iconCanvas = getEmoteSpriteCanvas(emote.emoteId);
+    const accent = def?.accentColor ?? '#f5c64f';
+    const frame = Math.floor(elapsed / 260) % 2;
+    const iconCanvas = getEmoteSpriteCanvas(emote.emoteId, frame);
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
@@ -4030,27 +4032,73 @@ export class WorldRenderer {
     ctx.translate(Math.round(x), Math.round(y - tailH + bob));
     ctx.scale(spring, spring);
 
-    // Crisp pixel emote bubble box
-    ctx.fillStyle = '#120d09';
-    ctx.fillRect(-half + 2, -size - 2, size - 4, size + 4);
-    ctx.fillRect(-half - 2, -size + 2, size + 4, size - 4);
-    ctx.fillRect(-half, -size, size, size);
+    // Subtle soft ground-style drop shadow behind pixel bubble
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+    ctx.fillRect(-half + 2, -size + 2, size, size);
 
-    ctx.fillStyle = def?.accentColor ?? '#f5c64f';
+    // Crisp outer stepped-corner ink outline
+    ctx.fillStyle = '#140e0a';
+    ctx.fillRect(-half + 3, -size - 2, size - 6, size + 4);
     ctx.fillRect(-half + 1, -size - 1, size - 2, size + 2);
+    ctx.fillRect(-half - 2, -size + 3, size + 4, size - 6);
     ctx.fillRect(-half - 1, -size + 1, size + 2, size - 2);
 
-    ctx.fillStyle = '#fff9eb';
+    // Per-emote vibrant accent bevel frame
+    ctx.fillStyle = accent;
+    ctx.fillRect(-half + 2, -size - 1, size - 4, size + 2);
+    ctx.fillRect(-half - 1, -size + 2, size + 2, size - 4);
+    ctx.fillRect(-half, -size, size, size);
+
+    // Warm ivory parchment body + top specular highlight & bottom warm bevel
+    ctx.fillStyle = '#fffaf0';
     ctx.fillRect(-half + 1, -size + 1, size - 2, size - 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-half + 2, -size + 1, size - 4, 2);
+    ctx.fillStyle = '#efe0c2';
+    ctx.fillRect(-half + 2, -3, size - 4, 2);
 
-    // Pixel tail
-    ctx.fillStyle = '#120d09';
-    ctx.fillRect(-4, 0, 8, 2);
-    ctx.fillRect(-2, 2, 4, 2);
-    ctx.fillStyle = '#fff9eb';
-    ctx.fillRect(-2, -1, 4, 2);
+    // Stepped pixel pointer tail
+    ctx.fillStyle = '#140e0a';
+    ctx.fillRect(-5, 0, 10, 2);
+    ctx.fillRect(-3, 2, 6, 2);
+    ctx.fillRect(-1, 4, 2, 2);
+    ctx.fillStyle = accent;
+    ctx.fillRect(-4, 0, 8, 1);
+    ctx.fillRect(-2, 1, 4, 2);
+    ctx.fillStyle = '#fffaf0';
+    ctx.fillRect(-3, -1, 6, 2);
+    ctx.fillRect(-1, 1, 2, 2);
 
-    ctx.drawImage(iconCanvas, -12, -size + 3, 24, 24);
+    // Per-emote bespoke inner icon micro-animation
+    ctx.save();
+    ctx.translate(0, -half);
+    if (emote.emoteId === 'wave') {
+      ctx.rotate(Math.sin(elapsed / 95) * 0.17);
+    } else if (emote.emoteId === 'heart') {
+      const pulse = 1 + Math.max(0, Math.sin(elapsed / 120)) * 0.12;
+      ctx.scale(pulse, pulse);
+    } else if (emote.emoteId === 'laugh' || emote.emoteId === 'cheer') {
+      ctx.translate(0, Math.round(Math.sin(elapsed / 85) * 1.4));
+    } else if (emote.emoteId === 'skull') {
+      ctx.translate(Math.round(Math.sin(elapsed / 70) * 1.1), 0);
+    } else if (emote.emoteId === 'sweat') {
+      ctx.translate(0, Math.round(Math.sin(elapsed / 220) * 1.2));
+    }
+    ctx.drawImage(iconCanvas, -14, -14, 28, 28);
+    ctx.restore();
+
+    // Drifting ambient pixel sparkles around the emote badge
+    const sparkPhase = (elapsed % 900) / 900;
+    const sparkAlpha = Math.sin(sparkPhase * Math.PI) * alpha;
+    if (sparkAlpha > 0.08) {
+      ctx.globalAlpha = sparkAlpha;
+      const rise = Math.round(sparkPhase * 9);
+      ctx.fillStyle = accent;
+      ctx.fillRect(-half - 5, -size + 6 - rise, 2, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(half + 3, -size + 12 - Math.round(((elapsed + 450) % 900) / 900 * 9), 2, 2);
+    }
+
     ctx.restore();
   }
 

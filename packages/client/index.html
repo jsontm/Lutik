@@ -353,21 +353,6 @@
             <button id="btn-pinned-quest-unpin" class="pinned-quest-unpin" type="button" aria-label="Unpin Quest" title="Unpin Quest">✕</button>
           </div>
 
-          <!-- Compact Quick Mount & Pixel Emote Bar -->
-          <div id="hud-quick-actions" class="hud-quick-actions" role="group" aria-label="Quick Mount and Emotes">
-            <button id="btn-hud-mount" class="hud-action-pill" type="button" title="Toggle Mount (V) — Faster travel, combat disabled while riding">
-              <span class="hud-pill-key">V</span>
-              <span id="hud-mount-icon" class="hud-pill-emoji" aria-hidden="true">🐎</span>
-              <span id="hud-mount-label">Mount</span>
-            </button>
-            <button id="btn-hud-emote" class="hud-action-pill" type="button" title="Quick Pixel Emotes (Y)" aria-expanded="false" aria-controls="emote-picker">
-              <span class="hud-pill-key">Y</span>
-              <span class="hud-pill-emoji" aria-hidden="true">😊</span>
-              <span>Emote</span>
-            </button>
-            <div id="emote-picker" class="emote-picker-popover" role="dialog" aria-label="Quick Emotes" hidden></div>
-          </div>
-
           <!-- Incoming Party / Guild Invite Banner -->
           <div id="invite-banner" class="invite-banner" role="status" aria-live="polite" hidden></div>
 
@@ -431,6 +416,67 @@
 
         <!-- Party Member Sidebar -->
         <aside id="party-sidebar" class="party-sidebar" hidden></aside>
+
+        <!-- Persistent Always-Available Translucent Chat Box (Collapsible like Party List) -->
+        <section id="hud-chat-box" class="hud-chat-box" aria-label="Realm Chat">
+          <div class="hud-chat-header">
+            <button
+              id="btn-hud-chat-toggle"
+              class="hud-chat-toggle"
+              type="button"
+              aria-expanded="true"
+              aria-controls="hud-chat-body"
+              title="Minimize chat"
+            >
+              <span class="hud-chat-title">💬 Chat</span>
+              <span id="hud-chat-unread" class="hud-chat-unread" hidden>0</span>
+              <span id="hud-chat-chevron" class="hud-chat-chevron" aria-hidden="true">▾</span>
+            </button>
+            <button
+              id="btn-hud-chat-popout"
+              class="hud-chat-popout-btn"
+              type="button"
+              title="Open Full Chat &amp; Emotes"
+              aria-label="Open Full Chat Window"
+            >
+              ⤢
+            </button>
+          </div>
+          <div id="hud-chat-body" class="hud-chat-body">
+            <div id="hud-chat-messages" class="hud-chat-messages" aria-live="polite"></div>
+            <div id="hud-chat-emote-tray" class="hud-chat-emote-tray" role="group" aria-label="Quick Pixel Emotes" hidden></div>
+            <form id="hud-chat-form" class="hud-chat-form">
+              <button
+                id="btn-hud-chat-channel"
+                class="hud-chat-channel-btn"
+                type="button"
+                title="Switch chat channel (Global / Party / Guild)"
+              >
+                G
+              </button>
+              <input
+                id="hud-chat-input"
+                class="hud-chat-input"
+                type="text"
+                maxlength="180"
+                placeholder="Type to chat... (/wave)"
+                autocomplete="off"
+              />
+              <button
+                id="btn-hud-chat-emotes"
+                class="hud-chat-emote-btn"
+                type="button"
+                title="Pixel Emotes (Y)"
+                aria-label="Toggle Pixel Emotes"
+                aria-expanded="false"
+                aria-controls="hud-chat-emote-tray"
+              >
+                <img id="hud-chat-emote-icon" class="hud-chat-emote-icon" alt="" draggable="false" />
+              </button>
+              <button class="hud-chat-send-btn" type="submit" aria-label="Send chat message" title="Send">➤</button>
+            </form>
+          </div>
+        </section>
 
         <!-- Subtle Bottom-Left Corner Hint + Dynamic Floating Analog Stick -->
         <div id="joystick-hint" class="joystick-hint" aria-hidden="true">

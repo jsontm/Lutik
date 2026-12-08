@@ -11,6 +11,7 @@ import {
   CORE_STAT_KEYS,
   CORE_STAT_META,
   DAMAGE_SKIN_LIST,
+  EMOTE_LIST,
   evaluateDiaryProgress,
   FISHING_SPOT_TIERS,
   getBestToolInInventory,
@@ -102,6 +103,7 @@ import {
   type ClientMessage,
   type CoreStatKey,
   type DamageSkinId,
+  type EmoteId,
   type EquipSlot,
   type FriendStatusEntry,
   type GuildEmblem,
@@ -135,7 +137,7 @@ import {
 } from '@lutik/shared';
 import { equipmentMapToAppearance, getCharacterSprite } from '../characterSprites';
 import { getItemSpriteDataUrl } from '../itemSprites';
-import { getMountSpriteDataUrl } from '../mountSprites';
+import { getEmoteSpriteDataUrl, getMountSpriteDataUrl } from '../mountSprites';
 import { getPetSpriteDataUrl } from '../petSprites';
 import {
   getAbilityVisual,
@@ -265,6 +267,7 @@ export interface ModalContext {
   currentTrackTitle: string;
   currentTrackVibe: string;
   zoomLabel: string;
+  hudLayoutPref: 'auto' | 'compact' | 'desktop';
   getNpcSpriteUrl: (spriteKey: string) => string | null;
   send: (msg: ClientMessage) => void;
   onSelectForgeItem: (itemId: string) => void;
@@ -289,6 +292,7 @@ export interface ModalContext {
   onToggleMusic: (enabled: boolean) => void;
   onChangeMusicVolume: (volume: number) => void;
   onCycleZoom: () => void;
+  onChangeHudLayout: (pref: 'auto' | 'compact' | 'desktop') => void;
   onStartWhisper: (targetName: string) => void;
   onClearChatPrefill: () => void;
   onOpenModal?: (modal: ModalId) => void;
@@ -508,7 +512,7 @@ export function getModalTitle(modal: ModalId): string {
     case 'codex':
       return 'Rarity & Drop Rate Codex';
     case 'chat':
-      return 'Realm, Party, Guild & Whisper Chat';
+      return 'Realm Chat & Emotes';
     case 'merchant':
       return 'Quartermaster Shop';
     case 'settings':
@@ -2893,15 +2897,41 @@ function renderChat(container: HTMLElement, ctx: ModalContext): void {
     })
     .join('');
 
+  const emoteTilesHtml = EMOTE_LIST.map((em) => {
+    const f0 = getEmoteSpriteDataUrl(em.id, 0);
+    const f1 = getEmoteSpriteDataUrl(em.id, 1);
+    return `
+      <button
+        type="button"
+        class="chat-emote-tile"
+        style="--emote-accent:${em.accentColor};"
+        data-chat-emote="${em.id}"
+        title="${esc(em.label)} (${esc(em.slashAliases.join(', '))})"
+      >
+        <span class="chat-emote-frame">
+          <img src="${f0}" data-frame-0="${f0}" data-frame-1="${f1}" alt="${esc(em.label)}" class="chat-emote-img" draggable="false" />
+        </span>
+        <span class="chat-emote-label">${esc(em.label)}</span>
+        <span class="chat-emote-cmd">${esc(em.slashAliases[0])}</span>
+      </button>`;
+  }).join('');
+
   container.innerHTML = `
-    <div id="chat-log-box" class="chat-log">${lines || '<div style="color:var(--ink-muted)">Welcome to Valenhold! Chat across the realm or type <code>/w HeroName hi</code> to whisper privately.</div>'}</div>
+    <div id="chat-log-box" class="chat-log">${lines || '<div style="color:var(--ink-muted)">Welcome to Valenhold! Chat across the realm, tap a Pixel Emote below, or type <code>/w HeroName hi</code> to whisper.</div>'}</div>
+    <div class="chat-emote-shelf" role="group" aria-label="Pixel Emotes">
+      <div class="chat-emote-shelf-head">
+        <span>Pixel Emotes</span>
+        <span class="chat-emote-shelf-hint">Tap to display above your hero</span>
+      </div>
+      <div class="chat-emote-grid">${emoteTilesHtml}</div>
+    </div>
     <form id="chat-send-form" class="chat-form">
       <select id="chat-channel">
         <option value="global">Global</option>
         ${ctx.player.partyId ? '<option value="party">Party</option>' : ''}
         ${ctx.player.guildId ? '<option value="guild">Guild</option>' : ''}
       </select>
-      <input id="chat-input" type="text" maxlength="180" placeholder="Say something... or /w Name msg" autocomplete="off" />
+      <input id="chat-input" type="text" maxlength="180" placeholder="Say something... or /wave, /w Name msg" autocomplete="off" />
       <button type="submit" class="btn-secondary">Send</button>
     </form>
   `;
@@ -2916,6 +2946,24 @@ function renderChat(container: HTMLElement, ctx: ModalContext): void {
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
   }
+
+  container.querySelectorAll<HTMLButtonElement>('[data-chat-emote]').forEach((btn) => {
+    const img = btn.querySelector<HTMLImageElement>('.chat-emote-img');
+    btn.addEventListener('pointerenter', () => {
+      if (img?.dataset.frame1) img.src = img.dataset.frame1;
+    });
+    btn.addEventListener('pointerleave', () => {
+      if (img?.dataset.frame0) img.src = img.dataset.frame0;
+    });
+    btn.addEventListener('click', () => {
+      const emoteId = btn.dataset.chatEmote as EmoteId | undefined;
+      if (!emoteId) return;
+      ctx.send({ type: 'emote', emoteId });
+      btn.classList.remove('is-fired');
+      void btn.offsetWidth;
+      btn.classList.add('is-fired');
+    });
+  });
 
   container.querySelectorAll<HTMLButtonElement>('[data-reply-whisper]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -3920,6 +3968,19 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
         </div>
         <button id="modal-btn-zoom" type="button" class="btn-secondary">${esc(ctx.zoomLabel)}</button>
       </div>
+      <div class="settings-range-row">
+        <div class="settings-range-head">
+          <div class="settings-toggle-info">
+            <strong>Interface Layout</strong>
+            <span class="settings-toggle-desc">Auto matches iPad &amp; touch tablets to the streamlined horizontal iPhone HUD and menus.</span>
+          </div>
+        </div>
+        <div class="settings-size-presets" role="group" aria-label="Interface Layout Mode">
+          <button type="button" class="settings-preset-btn${ctx.hudLayoutPref === 'auto' ? ' active' : ''}" data-hud-layout="auto">Auto</button>
+          <button type="button" class="settings-preset-btn${ctx.hudLayoutPref === 'compact' ? ' active' : ''}" data-hud-layout="compact">Mobile &amp; iPad</button>
+          <button type="button" class="settings-preset-btn${ctx.hudLayoutPref === 'desktop' ? ' active' : ''}" data-hud-layout="desktop">Desktop</button>
+        </div>
+      </div>
     </div>
 
     <div class="settings-summary-card damage-skin-card">
@@ -4046,6 +4107,13 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelector<HTMLButtonElement>('#modal-btn-zoom')?.addEventListener('click', () => {
     ctx.onCycleZoom();
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-hud-layout]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pref = btn.dataset.hudLayout as 'auto' | 'compact' | 'desktop' | undefined;
+      if (pref) ctx.onChangeHudLayout(pref);
+    });
   });
 
   container.querySelectorAll<HTMLButtonElement>('[data-damage-skin]').forEach((btn) => {
