@@ -298,6 +298,7 @@ interface ServerMonster extends MonsterState {
   movePathUpdatedAt: number;
   movePathGoalX: number;
   movePathGoalY: number;
+  rangedHoldGround: boolean | null;
 }
 
 interface ServerProjectile extends ProjectileState {
@@ -694,7 +695,8 @@ export class GameWorld {
       movePath: [],
       movePathUpdatedAt: 0,
       movePathGoalX: x,
-      movePathGoalY: y
+      movePathGoalY: y,
+      rangedHoldGround: null
     };
     zone.monsters.set(id, mon);
     return mon;
@@ -2705,6 +2707,7 @@ export class GameWorld {
     mon.idleWaitUntil = 0;
     mon.movePath.length = 0;
     mon.movePathUpdatedAt = 0;
+    mon.rangedHoldGround = null;
   }
 
   /**
@@ -9624,7 +9627,8 @@ export class GameWorld {
             movePath: [],
             movePathUpdatedAt: 0,
             movePathGoalX: proj.x,
-            movePathGoalY: proj.y
+            movePathGoalY: proj.y,
+            rangedHoldGround: null
           },
           proj.attackPower,
           sp,
@@ -10250,6 +10254,7 @@ export class GameWorld {
       }
 
       if (!targetSp) {
+        mon.rangedHoldGround = null;
         const homeDist = Math.hypot(mon.x - mon.homeX, mon.y - mon.homeY);
         if (mon.idleWaitUntil === 0) {
           // Stagger initial idle pause so monsters start calmly standing guard before strolling
@@ -10323,9 +10328,13 @@ export class GameWorld {
         continue;
       }
 
-      // Clear idle wander target once aggroed!
+      // Clear idle wander target once aggroed, and let ranged monsters decide whether to hold ground!
       mon.idleTargetX = null;
       mon.idleTargetY = null;
+      if (tpl.projectile && !mon.isBoss && mon.rangedHoldGround === null) {
+        const holdChance = tpl.rangedHoldChance ?? 0.55;
+        mon.rangedHoldGround = holdChance >= 1 ? true : holdChance > 0 && this.rng() < holdChance;
+      }
 
       const dist = Math.hypot(mon.x - targetSp.state.x, mon.y - targetSp.state.y);
       const isStaggered = nowMs < (mon.staggeredUntil ?? 0);
@@ -10478,9 +10487,15 @@ export class GameWorld {
         continue;
       }
 
+      const holdsPosition = Boolean(tpl.projectile && !mon.isBoss && mon.rangedHoldGround);
       const approachLimit =
-        tpl.preferredRange ?? (!tpl.projectile ? Math.min(tpl.attackRange * 0.78, 1.25) : Math.min(tpl.attackRange, 2.2));
-      if (dist > approachLimit) {
+        tpl.preferredRange ??
+        (!tpl.projectile ? Math.min(tpl.attackRange * 0.78, 1.25) : Math.max(2.6, tpl.attackRange - 0.5));
+      if (holdsPosition) {
+        // Ranged monster decided not to approach — holds its spot and faces the target to fire!
+        mon.dir = this.directionToward(mon.x, mon.y, targetSp.state.x, targetSp.state.y);
+        mon.movePath.length = 0;
+      } else if (dist > approachLimit) {
         // Gentle pack separation so groups of melee monsters fan out around you instead of stacking on 1 pixel
         let repulseX = 0;
         let repulseY = 0;
