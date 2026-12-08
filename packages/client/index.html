@@ -352,11 +352,10 @@
             <button type="button" class="dock-btn dock-btn-heroes" id="dock-switch-char">Heroes</button>
           </nav>
 
-          <div class="hud-skills-row">
+          <div class="hud-skills-row" aria-hidden="true">
             <span id="hud-skill-offense" class="skill-chip">Melee Lv.1 (0%)</span>
             <span id="hud-skill-defense" class="skill-chip">Defense Lv.1 (0%)</span>
             <span id="hud-ping" class="skill-chip skill-chip-muted">Realm</span>
-            <button id="btn-leave-pq" class="btn-leave-pq" type="button" hidden>Leave PQ</button>
           </div>
 
           <!-- Compact Icon-Only Status Effects Tray (Buffs & Debuffs) + Tap-to-Inspect Popover -->
@@ -368,34 +367,42 @@
           <!-- Incoming Party / Guild Invite Banner -->
           <div id="invite-banner" class="invite-banner" role="status" aria-live="polite" hidden></div>
 
-          <div id="reconnect-banner" class="reconnect-banner" role="status" aria-live="polite" hidden>
-            <span class="reconnect-dot" aria-hidden="true"></span>
-            <span id="reconnect-status-text">Connection lost — Reconnecting…</span>
-            <button id="btn-reconnect-now" class="reconnect-retry-btn" type="button">Retry</button>
-          </div>
+          <!-- Condensed Top-Center Floating Stack (Target Pill, Compact PQ Strip & Reconnect Notice) -->
+          <div class="hud-center-stack">
+            <div id="reconnect-banner" class="reconnect-banner" role="status" aria-live="polite" hidden>
+              <span class="reconnect-dot" aria-hidden="true"></span>
+              <span id="reconnect-status-text">Connection lost — Reconnecting…</span>
+              <button id="btn-reconnect-now" class="reconnect-retry-btn" type="button">Retry</button>
+            </div>
 
-          <!-- Active Monster Target Frame -->
-          <div id="target-frame" class="target-frame" hidden>
-            <div class="target-header">
-              <span id="target-name">Emerald Slime</span>
-              <span id="target-level">Lv.1</span>
+            <!-- Active Monster Target Frame (1-Line Compact Pill) -->
+            <div id="target-frame" class="target-frame" hidden>
+              <div class="target-header">
+                <span id="target-name">Emerald Slime</span>
+                <span id="target-level">Lv.1</span>
+              </div>
+              <div class="bar-wrap bar-target">
+                <div id="target-hp-fill" class="bar-fill"></div>
+                <span id="target-hp-text" class="bar-label">75 / 75</span>
+              </div>
             </div>
-            <div class="bar-wrap bar-target">
-              <div id="target-hp-fill" class="bar-fill"></div>
-              <span id="target-hp-text" class="bar-label">75 / 75</span>
-            </div>
-          </div>
 
-          <!-- Active Party Quest Objective Banner -->
-          <div id="pq-banner" class="pq-banner" hidden>
-            <div class="pq-banner-top">
-              <strong id="pq-stage-title">Stage 1: Seal Breakers</strong>
-              <span id="pq-timer" class="pq-timer">09:59</span>
-            </div>
-            <div id="pq-objective" class="pq-objective">Defeat 5 Crypt Guardians</div>
-            <div class="bar-wrap bar-pq">
-              <div id="pq-progress-fill" class="bar-fill"></div>
-              <span id="pq-progress-text" class="bar-label">0 / 5</span>
+            <!-- Active Party Quest Objective Banner (Condensed 2-Line Strip) -->
+            <div id="pq-banner" class="pq-banner" hidden>
+              <div class="pq-banner-top">
+                <strong id="pq-stage-title">Stage 1: Seal Breakers</strong>
+                <div class="pq-banner-right">
+                  <span id="pq-timer" class="pq-timer">09:59</span>
+                  <button id="btn-leave-pq" class="btn-leave-pq" type="button" hidden>Leave</button>
+                </div>
+              </div>
+              <div class="pq-banner-sub">
+                <span id="pq-objective" class="pq-objective">Defeat 5 Crypt Guardians</span>
+                <div class="bar-wrap bar-pq">
+                  <div id="pq-progress-fill" class="bar-fill"></div>
+                  <span id="pq-progress-text" class="bar-label">0 / 5</span>
+                </div>
+              </div>
             </div>
           </div>
         </header>

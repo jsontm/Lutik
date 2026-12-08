@@ -348,24 +348,25 @@ button {
   cursor: crosshair;
 }
 
-/* Top HUD */
+/* Top HUD — Condensed Ultra-Minimal Layout across iPad, Desktop & Phone */
 
 .hud-top {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  padding: calc(6px + var(--safe-top)) 8px 0;
+  padding: calc(6px + var(--safe-top)) calc(10px + var(--safe-right)) 0 calc(10px + var(--safe-left));
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 5px;
   pointer-events: none;
   z-index: 20;
 }
 
 .hud-top-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 7px;
   width: 100%;
   pointer-events: none;
@@ -374,23 +375,23 @@ button {
 .hud-menu-btn {
   pointer-events: auto;
   flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
   border: 1.5px solid rgba(201, 157, 75, 0.58);
-  background: linear-gradient(180deg, rgba(44, 35, 26, 0.94) 0%, rgba(23, 18, 14, 0.94) 100%);
+  background: linear-gradient(180deg, rgba(44, 35, 26, 0.92) 0%, rgba(23, 18, 14, 0.92) 100%);
   color: var(--gold-bright);
-  font-size: 1.15rem;
+  font-size: 1.05rem;
   font-weight: 800;
   display: grid;
   place-items: center;
   cursor: pointer;
   backdrop-filter: blur(8px);
   box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.48),
+    0 4px 14px rgba(0, 0, 0, 0.44),
     inset 0 1px 0 rgba(255, 232, 175, 0.24);
   transition: transform 0.08s ease, opacity 0.16s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
-  opacity: 0.72;
+  opacity: 0.78;
   touch-action: manipulation;
 }
 
@@ -414,39 +415,51 @@ button {
     inset 0 1px 0 rgba(255, 240, 195, 0.4);
 }
 
+/* Condensed Translucent Floating Player Pill (anchored left beside ☰) */
 .hud-player-strip {
   pointer-events: auto;
-  flex: 1;
+  flex: 0 1 auto;
+  width: 222px;
   min-width: 0;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 9px;
-  border-radius: 12px;
-  background: rgba(20, 16, 13, 0.88);
-  border: 1px solid var(--border-stone);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  gap: 7px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: rgba(14, 11, 9, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  backdrop-filter: blur(5px);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.36);
+}
+
+.hud-player-strip .hud-name-row strong,
+.hud-player-strip .zone-tag,
+.hud-player-strip .hud-right-meta,
+.hud-player-strip .bar-xp .bar-label {
+  display: none;
 }
 
 .hud-identity {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
+  flex-shrink: 0;
   min-width: 0;
 }
 
 .class-badge {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  display: grid;
-  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: 0.92rem;
-  background: #2c231a;
+  font-size: 0.66rem;
+  letter-spacing: 0.02em;
+  background: rgba(34, 27, 20, 0.9);
   border: 1px solid var(--border-gold);
   color: var(--gold-bright);
   flex-shrink: 0;
@@ -459,7 +472,7 @@ button {
 .hud-name-row {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .hud-name-row strong {
@@ -472,11 +485,11 @@ button {
 
 .lvl-tag {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.66rem;
   font-weight: 700;
   color: var(--gold-bright);
-  background: rgba(201, 157, 75, 0.15);
-  border: 1px solid rgba(201, 157, 75, 0.35);
+  background: rgba(201, 157, 75, 0.16);
+  border: 1px solid rgba(201, 157, 75, 0.38);
   padding: 1px 5px;
   border-radius: 5px;
 }
@@ -491,19 +504,20 @@ button {
 }
 
 .hud-vitals {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  min-width: 105px;
+  gap: 2px;
 }
 
 .bar-wrap {
   position: relative;
-  height: 13px;
-  border-radius: 6px;
+  height: 11px;
+  border-radius: 4px;
   overflow: hidden;
-  background: #14110e;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(16, 13, 10, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.09);
 }
 
 .bar-fill {
@@ -512,8 +526,16 @@ button {
   transition: width 0.14s ease-out;
 }
 
+.bar-hp {
+  height: 11px;
+}
+
 .bar-hp .bar-fill {
   background: linear-gradient(90deg, #a6322d, var(--hp-red));
+}
+
+.bar-mp {
+  height: 10px;
 }
 
 .bar-mp .bar-fill {
@@ -521,7 +543,10 @@ button {
 }
 
 .bar-xp {
-  height: 10px;
+  height: 2.5px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(0, 0, 0, 0.65);
 }
 
 .bar-xp .bar-fill {
@@ -529,7 +554,10 @@ button {
 }
 
 .bar-target {
-  height: 14px;
+  width: 92px;
+  height: 12px;
+  flex-shrink: 0;
+  border-radius: 999px;
 }
 
 .bar-target .bar-fill {
@@ -537,7 +565,10 @@ button {
 }
 
 .bar-pq {
-  height: 13px;
+  width: 64px;
+  height: 11px;
+  flex-shrink: 0;
+  border-radius: 999px;
 }
 
 .bar-pq .bar-fill {
@@ -551,11 +582,12 @@ button {
   align-items: center;
   justify-content: center;
   font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-size: 0.56rem;
   font-weight: 700;
   color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.92);
   pointer-events: none;
+  letter-spacing: -0.01em;
 }
 
 .hud-right-meta {
@@ -593,11 +625,9 @@ button {
   color: var(--gold-bright);
 }
 
+/* Skill & ping chips now live inside the collapsible ☰ drawer across all devices */
 .hud-skills-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
+  display: none;
 }
 
 .skill-chip {
@@ -620,19 +650,29 @@ button {
   background: rgba(64, 40, 14, 0.88);
 }
 
+/* Top-Center Stack for Target Pill, Condensed PQ Strip & Reconnect Banner */
+.hud-center-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: calc(100vw - 116px);
+  pointer-events: none;
+  z-index: 21;
+}
+
 .reconnect-banner {
   pointer-events: auto;
-  align-self: center;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 10px;
-  border-radius: 10px;
-  background: rgba(34, 22, 12, 0.94);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(34, 22, 12, 0.92);
   border: 1px solid rgba(245, 178, 66, 0.78);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
   color: #ffe8b3;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 600;
 }
 
@@ -663,7 +703,7 @@ button {
   border: 1px solid rgba(245, 198, 102, 0.75);
   background: rgba(120, 78, 22, 0.65);
   color: #fff3d6;
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -674,69 +714,122 @@ button {
 
 .btn-leave-pq {
   pointer-events: auto;
-  margin-left: auto;
-  padding: 3px 9px;
-  border-radius: 7px;
-  border: 1px solid #9c3d36;
-  background: rgba(120, 35, 30, 0.88);
+  padding: 1px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(224, 96, 86, 0.72);
+  background: rgba(126, 36, 30, 0.9);
   color: #ffe3e0;
-  font-size: 0.68rem;
+  font-size: 0.62rem;
   font-weight: 700;
+  line-height: 1.35;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
+/* Razor-slim 1-Line Enemy Target Pill (Unified across iPad, Desktop & Phone) */
 .target-frame {
-  align-self: center;
-  width: min(260px, 85vw);
-  padding: 5px 8px;
-  border-radius: 10px;
-  background: rgba(24, 16, 15, 0.88);
-  border: 1px solid rgba(201, 68, 62, 0.55);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  max-width: 100%;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(20, 12, 12, 0.82);
+  border: 1px solid rgba(223, 83, 71, 0.72);
+  backdrop-filter: blur(5px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
 }
 
 .target-header {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.74rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 0;
+  font-size: 0.7rem;
   font-weight: 700;
-  margin-bottom: 3px;
+  white-space: nowrap;
+  min-width: 0;
 }
 
+.target-header #target-name {
+  max-width: 136px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #ffe8e6;
+}
+
+.target-header #target-level {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: #fca5a5;
+  flex-shrink: 0;
+}
+
+/* Condensed 2-Line Translucent PQ Objective Strip */
 .pq-banner {
-  align-self: center;
-  width: min(360px, 94vw);
-  padding: 7px 10px;
+  width: min(332px, 100%);
+  padding: 4px 9px;
   border-radius: 10px;
-  background: rgba(23, 19, 14, 0.92);
-  border: 1px solid var(--border-gold);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  background: rgba(20, 16, 12, 0.82);
+  border: 1px solid rgba(201, 157, 75, 0.72);
+  backdrop-filter: blur(5px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 
 .pq-banner-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.78rem;
+  gap: 8px;
+  font-size: 0.7rem;
   color: var(--gold-bright);
+}
+
+.pq-banner-top strong {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pq-banner-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .pq-timer {
   font-family: var(--font-mono);
+  font-size: 0.68rem;
   font-weight: 700;
 }
 
+.pq-banner-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
 .pq-objective {
-  font-size: 0.72rem;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.65rem;
   color: var(--ink-ivory);
-  margin: 2px 0 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0;
 }
 
 /* Party Sidebar */
 
 .party-sidebar {
   position: fixed;
-  left: 8px;
-  top: calc(116px + var(--safe-top));
+  left: calc(10px + var(--safe-left));
+  top: calc(52px + var(--safe-top));
   width: 142px;
   display: flex;
   flex-direction: column;
@@ -747,7 +840,7 @@ button {
 }
 
 #game-screen:has(#hud-buffs:not([hidden])) .party-sidebar {
-  top: calc(152px + var(--safe-top));
+  top: calc(88px + var(--safe-top));
 }
 
 .party-member-card {
@@ -769,7 +862,7 @@ button {
 
 .toast-stack {
   position: fixed;
-  top: calc(64px + var(--safe-top));
+  top: calc(52px + var(--safe-top));
   left: calc(10px + var(--safe-left));
   bottom: auto;
   transform: none;
@@ -784,7 +877,7 @@ button {
 }
 
 #game-screen:has(#hud-buffs:not([hidden])) .toast-stack {
-  top: calc(150px + var(--safe-top));
+  top: calc(88px + var(--safe-top));
 }
 
 #game-screen:has(#party-sidebar:not([hidden])) .toast-stack {
@@ -1671,6 +1764,8 @@ button {
 /* Top-Left Collapsible Menu Dock */
 
 .menu-dock {
+  position: relative;
+  z-index: 35;
   pointer-events: auto;
   align-self: flex-start;
   display: flex;
@@ -1687,7 +1782,14 @@ button {
 }
 
 .menu-dock-phone-meta {
-  display: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 0 100%;
+  grid-column: 1 / -1;
+  padding-bottom: 6px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .menu-dock-meta-row {
@@ -1705,7 +1807,7 @@ button {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 190px;
+  max-width: min(280px, 60vw);
 }
 
 .menu-dock-meta-right {
@@ -2649,49 +2751,38 @@ button {
 
   .hud-top {
     align-items: flex-start;
-    padding: calc(10px + var(--safe-top)) 16px 0;
+    padding: calc(8px + var(--safe-top)) calc(14px + var(--safe-right)) 0 calc(14px + var(--safe-left));
+    gap: 5px;
   }
 
   .hud-top-row {
     align-items: center;
-    gap: 12px;
+    gap: 8px;
   }
 
   .hud-menu-btn {
-    width: 46px;
-    height: 46px;
-    font-size: 1.2rem;
+    width: 38px;
+    height: 38px;
+    font-size: 1.05rem;
   }
 
+  /* Condensed translucent floating pill anchored top-left beside ☰ (mirrors iPhone HUD) */
   .hud-player-strip {
-    flex: 0 1 680px;
-    width: 100%;
-    max-width: 680px;
-    margin: 0 auto;
-    padding: 9px 13px;
-    gap: 12px;
+    flex: 0 0 auto;
+    width: 212px;
+    margin: 0;
+    padding: 4px 8px;
+    gap: 7px;
   }
 
-  .hud-name-row strong {
-    max-width: 150px;
-    font-size: 0.92rem;
-  }
-
-  .zone-tag {
-    max-width: 210px;
-    font-size: 0.74rem;
-  }
-
-  .hud-skills-row {
-    align-self: center;
-    width: 100%;
-    max-width: 680px;
-    justify-content: center;
-  }
-
-  .skill-chip {
-    font-size: 0.72rem;
-    padding: 4px 9px;
+  /* Pin Target Pill & Compact PQ Strip cleanly into the open top-center lane */
+  .hud-center-stack {
+    position: fixed;
+    top: calc(8px + var(--safe-top));
+    left: calc(280px + var(--safe-left));
+    right: calc(158px + var(--safe-right));
+    max-width: none;
+    align-items: center;
   }
 
   .joystick-base {
@@ -2736,14 +2827,42 @@ button {
     grid-template-columns: repeat(3, 1fr);
   }
 
+  .party-sidebar {
+    top: calc(54px + var(--safe-top));
+    left: calc(14px + var(--safe-left));
+  }
+
+  #game-screen:has(#hud-buffs:not([hidden])) .party-sidebar {
+    top: calc(90px + var(--safe-top));
+  }
+
   .toast-stack {
-    top: calc(112px + var(--safe-top));
-    left: calc(16px + var(--safe-left));
+    top: calc(54px + var(--safe-top));
+    left: calc(14px + var(--safe-left));
     width: min(276px, 38vw);
   }
 
   #game-screen:has(#hud-buffs:not([hidden])) .toast-stack {
-    top: calc(152px + var(--safe-top));
+    top: calc(90px + var(--safe-top));
+  }
+
+  #game-screen:has(#party-sidebar:not([hidden])) .toast-stack {
+    left: calc(164px + var(--safe-left));
+  }
+}
+
+/* Wide iPad Landscape & Desktop (>= 1024px) — dead-center top Target/PQ stack */
+@media (min-width: 1024px) and (min-height: 520px) {
+  .hud-player-strip {
+    width: 236px;
+  }
+
+  .hud-center-stack {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: auto;
+    max-width: min(360px, calc(100vw - 610px));
   }
 }
 
@@ -2782,8 +2901,6 @@ button {
   .hud-player-strip {
     flex: 0 1 auto;
     width: auto;
-    display: flex;
-    align-items: center;
     gap: 6px;
     padding: 3px 6px;
     border-radius: 9px;
@@ -2793,17 +2910,12 @@ button {
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34);
   }
 
-  .hud-player-strip .class-badge,
-  .hud-player-strip .hud-name-row strong,
-  .hud-player-strip .zone-tag,
-  .hud-player-strip .hud-right-meta,
-  .hud-player-strip .bar-xp .bar-label {
+  .hud-player-strip .class-badge {
     display: none;
   }
 
   .hud-player-strip .hud-identity {
     gap: 0;
-    flex-shrink: 0;
   }
 
   .hud-player-strip .lvl-tag {
@@ -2812,115 +2924,58 @@ button {
     border-radius: 5px;
   }
 
-  .hud-vitals {
-    min-width: 0;
-    flex: 1;
-    gap: 2px;
-  }
-
   .hud-vitals .bar-hp {
     height: 10px;
-    border-radius: 4px;
   }
 
   .hud-vitals .bar-mp {
     height: 9px;
-    border-radius: 4px;
-  }
-
-  .hud-vitals .bar-xp {
-    height: 2.5px;
-    border-radius: 999px;
-    border: none;
-    background: rgba(0, 0, 0, 0.65);
   }
 
   .hud-vitals .bar-label {
     font-size: 0.54rem;
-    letter-spacing: -0.01em;
-  }
-
-  /* Move skill/ping chips into ☰ drawer on phones while keeping Leave PQ accessible during a PQ */
-  .hud-skills-row .skill-chip {
-    display: none;
-  }
-
-  .hud-skills-row:not(:has(#btn-leave-pq:not([hidden]))) {
-    display: none;
-  }
-
-  .menu-dock-phone-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    flex: 1 0 100%;
-    grid-column: 1 / -1;
-    padding-bottom: 6px;
-    margin-bottom: 2px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   }
 
   /* Razor-slim 1-line Enemy Target Pill */
   .target-frame {
-    display: flex;
-    align-items: center;
     gap: 7px;
-    width: auto;
-    max-width: min(268px, 46vw);
+    max-width: min(268px, 100%);
     padding: 3px 9px;
-    border-radius: 999px;
-    background: rgba(20, 12, 12, 0.84);
-    border: 1px solid rgba(223, 83, 71, 0.72);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
   }
 
   .target-header {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    margin-bottom: 0;
     font-size: 0.66rem;
-    white-space: nowrap;
-    min-width: 0;
   }
 
   .target-header #target-name {
     max-width: 112px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: #ffe8e6;
   }
 
   .target-header #target-level {
-    font-family: var(--font-mono);
     font-size: 0.6rem;
-    color: #fca5a5;
-    flex-shrink: 0;
   }
 
   .bar-target {
     width: 82px;
     height: 11px;
-    flex-shrink: 0;
-    border-radius: 999px;
-  }
-
-  .bar-target .bar-label {
-    font-size: 0.56rem;
   }
 
   .pq-banner {
-    width: min(290px, 74vw);
-    padding: 5px 8px;
+    width: min(286px, 100%);
+    padding: 4px 8px;
   }
 
   .pq-banner-top {
-    font-size: 0.7rem;
+    font-size: 0.66rem;
   }
 
   .pq-objective {
-    font-size: 0.64rem;
-    margin: 1px 0 4px;
+    font-size: 0.62rem;
+  }
+
+  .bar-pq {
+    width: 54px;
+    height: 10px;
   }
 }
 
@@ -2948,7 +3003,7 @@ button {
     height: 2.5px;
   }
 
-  .target-frame {
+  .hud-center-stack {
     align-self: flex-start;
     max-width: calc(100vw - 116px);
   }
@@ -3106,8 +3161,16 @@ button {
     top: calc(76px + var(--safe-top));
   }
 
+  #game-screen:has(#pq-banner:not([hidden])) .toast-stack {
+    top: calc(92px + var(--safe-top));
+  }
+
   #game-screen:has(#target-frame:not([hidden])):has(#hud-buffs:not([hidden])) .toast-stack {
     top: calc(104px + var(--safe-top));
+  }
+
+  #game-screen:has(#target-frame:not([hidden])):has(#pq-banner:not([hidden])) .toast-stack {
+    top: calc(118px + var(--safe-top));
   }
 
   .ab-editor-slot {
@@ -3138,11 +3201,14 @@ button {
     width: 158px;
   }
 
-  .target-frame {
+  .hud-center-stack {
     position: fixed;
-    top: calc(6px + var(--safe-top));
+    top: calc(5px + var(--safe-top));
     left: 50%;
+    right: auto;
     transform: translateX(-50%);
+    align-items: center;
+    max-width: min(300px, calc(100vw - 410px));
     z-index: 21;
   }
 
