@@ -8365,6 +8365,13 @@ button {
   flex-wrap: wrap;
 }
 
+.bag-sell-btns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
 .sell-junk-btn.has-junk {
   border-color: rgba(245, 182, 66, 0.72);
   color: #fde68a;
@@ -8374,6 +8381,24 @@ button {
 .sell-junk-btn.has-junk:hover:not(:disabled) {
   border-color: #ffe07d;
   filter: brightness(1.08);
+}
+
+.sell-all-bag-btn.has-items {
+  border-color: rgba(239, 108, 87, 0.72);
+  color: #fecaca;
+  background: linear-gradient(180deg, rgba(127, 42, 34, 0.72), rgba(78, 22, 18, 0.84));
+}
+
+.sell-all-bag-btn.has-items:hover:not(:disabled) {
+  border-color: #fca5a5;
+  filter: brightness(1.1);
+}
+
+.sell-all-bag-btn.is-confirming {
+  border-color: #f87171;
+  color: #fff7ed;
+  background: linear-gradient(180deg, #dc2626, #991b1b);
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
 }
 
 .btn-lock-item.is-locked {

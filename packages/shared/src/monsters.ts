@@ -105,8 +105,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1840,
     aggroRange: 5,
     xpReward: 28,
-    goldMin: 8,
-    goldMax: 16,
+    goldMin: 4,
+    goldMax: 10,
     respawnMs: 14000,
     isBoss: false,
     sprite: 'slime',
@@ -121,11 +121,11 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       spreadDeg: 0
     },
     drops: [
-      { templateId: 'health_potion', chance: 0.28 },
-      { templateId: 'starlight_stone', chance: 0.22 },
-      { templateId: 'iron_coif', chance: 0.14 },
-      { templateId: 'strider_boots', chance: 0.14 },
-      { templateId: 'oak_buckler', chance: 0.1 }
+      { templateId: 'health_potion', chance: 0.16 },
+      { templateId: 'starlight_stone', chance: 0.12 },
+      { templateId: 'iron_coif', chance: 0.04 },
+      { templateId: 'strider_boots', chance: 0.04 },
+      { templateId: 'oak_buckler', chance: 0.03 }
     ],
     zoneTags: ['meadows']
   },
@@ -141,19 +141,19 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1320,
     aggroRange: 6.0,
     xpReward: 46,
-    goldMin: 12,
-    goldMax: 24,
+    goldMin: 6,
+    goldMax: 14,
     respawnMs: 15000,
     isBoss: false,
     sprite: 'skeleton_sword',
     combatRole: 'Melee Swordsman',
     meleeColor: '#e2e8f0',
     drops: [
-      { templateId: 'health_potion', chance: 0.28 },
-      { templateId: 'starlight_stone', chance: 0.25 },
-      { templateId: 'iron_runeblade', chance: 0.12 },
-      { templateId: 'oak_buckler', chance: 0.14 },
-      { templateId: 'iron_coif', chance: 0.12 }
+      { templateId: 'health_potion', chance: 0.16 },
+      { templateId: 'starlight_stone', chance: 0.14 },
+      { templateId: 'iron_runeblade', chance: 0.035 },
+      { templateId: 'oak_buckler', chance: 0.04 },
+      { templateId: 'iron_coif', chance: 0.035 }
     ],
     zoneTags: ['meadows']
   },
@@ -169,8 +169,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1480,
     aggroRange: 5.8,
     xpReward: 54,
-    goldMin: 12,
-    goldMax: 24,
+    goldMin: 6,
+    goldMax: 14,
     respawnMs: 16000,
     isBoss: false,
     sprite: 'boar',
@@ -187,12 +187,12 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       label: 'CHARGE!'
     },
     drops: [
-      { templateId: 'health_potion', chance: 0.3 },
-      { templateId: 'starlight_stone', chance: 0.26 },
-      { templateId: 'oak_buckler', chance: 0.14 },
-      { templateId: 'iron_coif', chance: 0.14 },
-      { templateId: 'strider_boots', chance: 0.12 },
-      { templateId: 'iron_runeblade', chance: 0.1 }
+      { templateId: 'health_potion', chance: 0.18 },
+      { templateId: 'starlight_stone', chance: 0.14 },
+      { templateId: 'oak_buckler', chance: 0.04 },
+      { templateId: 'iron_coif', chance: 0.04 },
+      { templateId: 'strider_boots', chance: 0.035 },
+      { templateId: 'iron_runeblade', chance: 0.03 }
     ],
     zoneTags: ['meadows']
   },
@@ -208,8 +208,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1560,
     aggroRange: 6,
     xpReward: 50,
-    goldMin: 12,
-    goldMax: 24,
+    goldMin: 6,
+    goldMax: 14,
     respawnMs: 16000,
     isBoss: false,
     sprite: 'spider',
@@ -224,12 +224,12 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       spreadDeg: 20
     },
     drops: [
-      { templateId: 'mana_potion', chance: 0.28 },
-      { templateId: 'starlight_stone', chance: 0.28 },
-      { templateId: 'ashwood_bow', chance: 0.12 },
-      { templateId: 'apprentice_staff', chance: 0.12 },
-      { templateId: 'iron_runeblade', chance: 0.12 },
-      { templateId: 'signet_of_lutik', chance: 0.08, minRarity: 'uncommon' }
+      { templateId: 'mana_potion', chance: 0.16 },
+      { templateId: 'starlight_stone', chance: 0.15 },
+      { templateId: 'ashwood_bow', chance: 0.035 },
+      { templateId: 'apprentice_staff', chance: 0.035 },
+      { templateId: 'iron_runeblade', chance: 0.035 },
+      { templateId: 'signet_of_lutik', chance: 0.02 }
     ],
     zoneTags: ['meadows']
   },
@@ -245,19 +245,19 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1180,
     aggroRange: 6.0,
     xpReward: 68,
-    goldMin: 16,
-    goldMax: 32,
+    goldMin: 8,
+    goldMax: 18,
     respawnMs: 17000,
     isBoss: false,
     sprite: 'wolf',
     combatRole: 'Melee Stalker',
     meleeColor: '#e2ebf5',
     drops: [
-      { templateId: 'health_potion', chance: 0.26 },
-      { templateId: 'starlight_stone', chance: 0.3 },
-      { templateId: 'strider_boots', chance: 0.16 },
-      { templateId: 'ashwood_bow', chance: 0.12 },
-      { templateId: 'signet_of_lutik', chance: 0.09, minRarity: 'uncommon' }
+      { templateId: 'health_potion', chance: 0.16 },
+      { templateId: 'starlight_stone', chance: 0.16 },
+      { templateId: 'strider_boots', chance: 0.045 },
+      { templateId: 'ashwood_bow', chance: 0.035 },
+      { templateId: 'signet_of_lutik', chance: 0.025 }
     ],
     zoneTags: ['meadows']
   },
@@ -273,19 +273,19 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1260,
     aggroRange: 6.2,
     xpReward: 74,
-    goldMin: 18,
-    goldMax: 36,
+    goldMin: 9,
+    goldMax: 20,
     respawnMs: 17000,
     isBoss: false,
     sprite: 'goblin_melee',
     combatRole: 'Melee Cleaver Brawler',
     meleeColor: '#ffb74d',
     drops: [
-      { templateId: 'health_potion', chance: 0.28 },
-      { templateId: 'starlight_stone', chance: 0.34 },
-      { templateId: 'iron_runeblade', chance: 0.14 },
-      { templateId: 'valen_greatsword', chance: 0.1, luckBoost: 0.2 },
-      { templateId: 'signet_of_lutik', chance: 0.09, minRarity: 'uncommon' }
+      { templateId: 'health_potion', chance: 0.18 },
+      { templateId: 'starlight_stone', chance: 0.18 },
+      { templateId: 'iron_runeblade', chance: 0.04 },
+      { templateId: 'valen_greatsword', chance: 0.03, luckBoost: 0.1 },
+      { templateId: 'signet_of_lutik', chance: 0.025 }
     ],
     zoneTags: ['meadows']
   },
@@ -301,19 +301,19 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1520,
     aggroRange: 6.0,
     xpReward: 92,
-    goldMin: 24,
-    goldMax: 44,
+    goldMin: 12,
+    goldMax: 24,
     respawnMs: 18500,
     isBoss: false,
     sprite: 'briar_brute',
     combatRole: 'Heavy Club Bruiser',
     meleeColor: '#a3e635',
     drops: [
-      { templateId: 'health_potion', chance: 0.32 },
-      { templateId: 'starlight_stone', chance: 0.38 },
-      { templateId: 'valen_greatsword', chance: 0.14, luckBoost: 0.25 },
-      { templateId: 'aegis_kite', chance: 0.12, minRarity: 'uncommon' },
-      { templateId: 'signet_of_lutik', chance: 0.11, minRarity: 'uncommon' }
+      { templateId: 'health_potion', chance: 0.2 },
+      { templateId: 'starlight_stone', chance: 0.2 },
+      { templateId: 'valen_greatsword', chance: 0.04, luckBoost: 0.12 },
+      { templateId: 'aegis_kite', chance: 0.035 },
+      { templateId: 'signet_of_lutik', chance: 0.03 }
     ],
     zoneTags: ['meadows']
   },
@@ -330,8 +330,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1440,
     aggroRange: 6.5,
     xpReward: 78,
-    goldMin: 20,
-    goldMax: 38,
+    goldMin: 10,
+    goldMax: 20,
     respawnMs: 18000,
     isBoss: false,
     sprite: 'goblin',
@@ -346,11 +346,11 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       spreadDeg: 0
     },
     drops: [
-      { templateId: 'starlight_stone', chance: 0.35 },
-      { templateId: 'valen_greatsword', chance: 0.12, luckBoost: 0.2 },
-      { templateId: 'frostweave_spire', chance: 0.12, luckBoost: 0.2 },
-      { templateId: 'windrunner_longbow', chance: 0.12, luckBoost: 0.2 },
-      { templateId: 'signet_of_lutik', chance: 0.1, minRarity: 'uncommon' }
+      { templateId: 'starlight_stone', chance: 0.18 },
+      { templateId: 'valen_greatsword', chance: 0.035, luckBoost: 0.1 },
+      { templateId: 'frostweave_spire', chance: 0.035, luckBoost: 0.1 },
+      { templateId: 'windrunner_longbow', chance: 0.035, luckBoost: 0.1 },
+      { templateId: 'signet_of_lutik', chance: 0.025 }
     ],
     zoneTags: ['meadows']
   },
@@ -366,22 +366,22 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1440,
     aggroRange: 6.5,
     xpReward: 120,
-    goldMin: 32,
-    goldMax: 58,
+    goldMin: 15,
+    goldMax: 30,
     respawnMs: 19000,
     isBoss: false,
     sprite: 'skeleton',
     combatRole: 'Melee Swordsman',
     meleeColor: '#dce6f2',
     drops: [
-      { templateId: 'starlight_stone', chance: 0.42 },
-      { templateId: 'safe_charm', chance: 0.08 },
-      { templateId: 'scroll_60_atk', chance: 0.14 },
-      { templateId: 'scroll_60_armor', chance: 0.14 },
-      { templateId: 'aegis_kite', chance: 0.13, minRarity: 'uncommon', luckBoost: 0.3 },
-      { templateId: 'warden_plate', chance: 0.11, minRarity: 'uncommon', luckBoost: 0.3 },
-      { templateId: 'crown_of_embers', chance: 0.11, minRarity: 'uncommon', luckBoost: 0.3 },
-      { templateId: 'crypt_gauntlets', chance: 0.1, minRarity: 'uncommon', luckBoost: 0.3 }
+      { templateId: 'starlight_stone', chance: 0.24 },
+      { templateId: 'safe_charm', chance: 0.04 },
+      { templateId: 'scroll_60_atk', chance: 0.07 },
+      { templateId: 'scroll_60_armor', chance: 0.07 },
+      { templateId: 'aegis_kite', chance: 0.04, luckBoost: 0.15 },
+      { templateId: 'warden_plate', chance: 0.032, luckBoost: 0.15 },
+      { templateId: 'crown_of_embers', chance: 0.032, luckBoost: 0.15 },
+      { templateId: 'crypt_gauntlets', chance: 0.03, luckBoost: 0.15 }
     ],
     zoneTags: ['ruins', 'pq_crypt']
   },
@@ -397,20 +397,20 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1360,
     aggroRange: 6.6,
     xpReward: 148,
-    goldMin: 42,
-    goldMax: 74,
+    goldMin: 20,
+    goldMax: 38,
     respawnMs: 20000,
     isBoss: false,
     sprite: 'orc_marauder',
     combatRole: 'Battleaxe Vanguard',
     meleeColor: '#f87171',
     drops: [
-      { templateId: 'health_potion', chance: 0.35 },
-      { templateId: 'starlight_stone', chance: 0.48 },
-      { templateId: 'scroll_60_atk', chance: 0.15 },
-      { templateId: 'valen_greatsword', chance: 0.15, minRarity: 'uncommon', luckBoost: 0.35 },
-      { templateId: 'warden_plate', chance: 0.13, minRarity: 'uncommon', luckBoost: 0.35 },
-      { templateId: 'crypt_gauntlets', chance: 0.11, minRarity: 'uncommon', luckBoost: 0.35 }
+      { templateId: 'health_potion', chance: 0.2 },
+      { templateId: 'starlight_stone', chance: 0.26 },
+      { templateId: 'scroll_60_atk', chance: 0.08 },
+      { templateId: 'valen_greatsword', chance: 0.045, luckBoost: 0.18 },
+      { templateId: 'warden_plate', chance: 0.04, luckBoost: 0.18 },
+      { templateId: 'crypt_gauntlets', chance: 0.035, luckBoost: 0.18 }
     ],
     zoneTags: ['ruins', 'pq_sanctum']
   },
@@ -426,20 +426,20 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1420,
     aggroRange: 6.8,
     xpReward: 178,
-    goldMin: 50,
-    goldMax: 88,
+    goldMin: 24,
+    goldMax: 46,
     respawnMs: 22000,
     isBoss: false,
     sprite: 'dread_knight',
     combatRole: 'Cursed Greatsword Knight',
     meleeColor: '#c084fc',
     drops: [
-      { templateId: 'starlight_stone', chance: 0.56 },
-      { templateId: 'safe_charm', chance: 0.12 },
-      { templateId: 'scroll_60_armor', chance: 0.16 },
-      { templateId: 'moonlit_claymore', chance: 0.12, minRarity: 'rare', luckBoost: 0.45 },
-      { templateId: 'warden_plate', chance: 0.16, minRarity: 'rare', luckBoost: 0.45 },
-      { templateId: 'crown_of_embers', chance: 0.14, minRarity: 'rare', luckBoost: 0.45 }
+      { templateId: 'starlight_stone', chance: 0.3 },
+      { templateId: 'safe_charm', chance: 0.06 },
+      { templateId: 'scroll_60_armor', chance: 0.08 },
+      { templateId: 'moonlit_claymore', chance: 0.035, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'warden_plate', chance: 0.048, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'crown_of_embers', chance: 0.04, minRarity: 'uncommon', luckBoost: 0.22 }
     ],
     zoneTags: ['ruins', 'pq_sanctum']
   },
@@ -456,8 +456,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1500,
     aggroRange: 6.8,
     xpReward: 126,
-    goldMin: 34,
-    goldMax: 60,
+    goldMin: 16,
+    goldMax: 32,
     respawnMs: 19000,
     isBoss: false,
     sprite: 'skeleton_archer',
@@ -472,11 +472,11 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       spreadDeg: 14
     },
     drops: [
-      { templateId: 'mana_potion', chance: 0.3 },
-      { templateId: 'starlight_stone', chance: 0.44 },
-      { templateId: 'windrunner_longbow', chance: 0.14, minRarity: 'uncommon', luckBoost: 0.3 },
-      { templateId: 'safe_charm', chance: 0.08 },
-      { templateId: 'crown_of_embers', chance: 0.1, minRarity: 'uncommon', luckBoost: 0.3 }
+      { templateId: 'mana_potion', chance: 0.18 },
+      { templateId: 'starlight_stone', chance: 0.24 },
+      { templateId: 'windrunner_longbow', chance: 0.042, luckBoost: 0.15 },
+      { templateId: 'safe_charm', chance: 0.04 },
+      { templateId: 'crown_of_embers', chance: 0.032, luckBoost: 0.15 }
     ],
     zoneTags: ['ruins']
   },
@@ -493,8 +493,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1360,
     aggroRange: 7,
     xpReward: 148,
-    goldMin: 40,
-    goldMax: 72,
+    goldMin: 20,
+    goldMax: 38,
     respawnMs: 20000,
     isBoss: false,
     sprite: 'imp',
@@ -509,11 +509,11 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       spreadDeg: 36
     },
     drops: [
-      { templateId: 'mana_potion', chance: 0.35 },
-      { templateId: 'starlight_stone', chance: 0.48 },
-      { templateId: 'frostweave_spire', chance: 0.14, minRarity: 'uncommon', luckBoost: 0.35 },
-      { templateId: 'windrunner_longbow', chance: 0.14, minRarity: 'uncommon', luckBoost: 0.35 },
-      { templateId: 'valen_greatsword', chance: 0.14, minRarity: 'uncommon', luckBoost: 0.35 }
+      { templateId: 'mana_potion', chance: 0.2 },
+      { templateId: 'starlight_stone', chance: 0.26 },
+      { templateId: 'frostweave_spire', chance: 0.042, luckBoost: 0.18 },
+      { templateId: 'windrunner_longbow', chance: 0.042, luckBoost: 0.18 },
+      { templateId: 'valen_greatsword', chance: 0.042, luckBoost: 0.18 }
     ],
     zoneTags: ['ruins', 'pq_sanctum']
   },
@@ -529,8 +529,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1800,
     aggroRange: 6,
     xpReward: 210,
-    goldMin: 55,
-    goldMax: 95,
+    goldMin: 28,
+    goldMax: 52,
     respawnMs: 24000,
     isBoss: false,
     sprite: 'golem',
@@ -547,12 +547,12 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       anchorOnSelf: true
     },
     drops: [
-      { templateId: 'starlight_stone', chance: 0.6 },
-      { templateId: 'safe_charm', chance: 0.14 },
-      { templateId: 'warden_plate', chance: 0.18, minRarity: 'rare', luckBoost: 0.5 },
-      { templateId: 'moonlit_claymore', chance: 0.1, minRarity: 'rare', luckBoost: 0.45 },
-      { templateId: 'eclipse_warbow', chance: 0.1, minRarity: 'rare', luckBoost: 0.45 },
-      { templateId: 'archlich_scepter', chance: 0.1, minRarity: 'rare', luckBoost: 0.45 }
+      { templateId: 'starlight_stone', chance: 0.32 },
+      { templateId: 'safe_charm', chance: 0.07 },
+      { templateId: 'warden_plate', chance: 0.055, minRarity: 'uncommon', luckBoost: 0.25 },
+      { templateId: 'moonlit_claymore', chance: 0.032, minRarity: 'uncommon', luckBoost: 0.25 },
+      { templateId: 'eclipse_warbow', chance: 0.032, minRarity: 'uncommon', luckBoost: 0.25 },
+      { templateId: 'archlich_scepter', chance: 0.032, minRarity: 'uncommon', luckBoost: 0.25 }
     ],
     zoneTags: ['ruins', 'pq_sanctum']
   },
@@ -568,8 +568,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1520,
     aggroRange: 9,
     xpReward: 380,
-    goldMin: 150,
-    goldMax: 240,
+    goldMin: 90,
+    goldMax: 150,
     respawnMs: 0,
     isBoss: true,
     sprite: 'boss_warden',
@@ -596,16 +596,16 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       anchorOnSelf: false
     },
     drops: [
-      { templateId: 'starlight_stone', chance: 1.0 },
-      { templateId: 'safe_charm', chance: 0.65 },
-      { templateId: 'scroll_60_atk', chance: 0.55 },
-      { templateId: 'scroll_30_dark', chance: 0.35 },
-      { templateId: 'moonlit_claymore', chance: 0.42, minRarity: 'rare', luckBoost: 0.85 },
-      { templateId: 'eclipse_warbow', chance: 0.42, minRarity: 'rare', luckBoost: 0.85 },
-      { templateId: 'archlich_scepter', chance: 0.42, minRarity: 'rare', luckBoost: 0.85 },
-      { templateId: 'warden_plate', chance: 0.45, minRarity: 'rare', luckBoost: 0.85 },
-      { templateId: 'crypt_warden_cloak', chance: 0.42, minRarity: 'rare', luckBoost: 0.85 },
-      { templateId: 'crypt_gauntlets', chance: 0.4, minRarity: 'rare', luckBoost: 0.85 }
+      { templateId: 'starlight_stone', chance: 0.75 },
+      { templateId: 'safe_charm', chance: 0.38 },
+      { templateId: 'scroll_60_atk', chance: 0.3 },
+      { templateId: 'scroll_30_dark', chance: 0.18 },
+      { templateId: 'moonlit_claymore', chance: 0.16, minRarity: 'uncommon', luckBoost: 0.45 },
+      { templateId: 'eclipse_warbow', chance: 0.16, minRarity: 'uncommon', luckBoost: 0.45 },
+      { templateId: 'archlich_scepter', chance: 0.16, minRarity: 'uncommon', luckBoost: 0.45 },
+      { templateId: 'warden_plate', chance: 0.18, minRarity: 'uncommon', luckBoost: 0.45 },
+      { templateId: 'crypt_warden_cloak', chance: 0.16, minRarity: 'uncommon', luckBoost: 0.45 },
+      { templateId: 'crypt_gauntlets', chance: 0.15, minRarity: 'uncommon', luckBoost: 0.45 }
     ],
     zoneTags: ['pq_crypt']
   },
@@ -621,8 +621,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1480,
     aggroRange: 10,
     xpReward: 780,
-    goldMin: 280,
-    goldMax: 420,
+    goldMin: 160,
+    goldMax: 250,
     respawnMs: 0,
     isBoss: true,
     sprite: 'boss_lich',
@@ -648,17 +648,17 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       anchorOnSelf: false
     },
     drops: [
-      { templateId: 'starlight_stone', chance: 1.0 },
-      { templateId: 'safe_charm', chance: 0.9 },
-      { templateId: 'scroll_30_dark', chance: 0.55 },
-      { templateId: 'scroll_10_legend', chance: 0.4 },
-      { templateId: 'archlich_scepter', chance: 0.5, minRarity: 'epic', luckBoost: 1.2 },
-      { templateId: 'moonlit_claymore', chance: 0.5, minRarity: 'epic', luckBoost: 1.2 },
-      { templateId: 'eclipse_warbow', chance: 0.5, minRarity: 'epic', luckBoost: 1.2 },
-      { templateId: 'crown_of_embers', chance: 0.55, minRarity: 'rare', luckBoost: 1.1 },
-      { templateId: 'starlight_mantle', chance: 0.48, minRarity: 'epic', luckBoost: 1.1 },
-      { templateId: 'astral_gloves', chance: 0.48, minRarity: 'epic', luckBoost: 1.1 },
-      { templateId: 'starlight_pendant', chance: 0.48, minRarity: 'rare', luckBoost: 1.1 }
+      { templateId: 'starlight_stone', chance: 0.85 },
+      { templateId: 'safe_charm', chance: 0.5 },
+      { templateId: 'scroll_30_dark', chance: 0.28 },
+      { templateId: 'scroll_10_legend', chance: 0.18 },
+      { templateId: 'archlich_scepter', chance: 0.18, minRarity: 'rare', luckBoost: 0.65 },
+      { templateId: 'moonlit_claymore', chance: 0.18, minRarity: 'rare', luckBoost: 0.65 },
+      { templateId: 'eclipse_warbow', chance: 0.18, minRarity: 'rare', luckBoost: 0.65 },
+      { templateId: 'crown_of_embers', chance: 0.2, minRarity: 'uncommon', luckBoost: 0.6 },
+      { templateId: 'starlight_mantle', chance: 0.18, minRarity: 'rare', luckBoost: 0.6 },
+      { templateId: 'astral_gloves', chance: 0.18, minRarity: 'rare', luckBoost: 0.6 },
+      { templateId: 'starlight_pendant', chance: 0.18, minRarity: 'uncommon', luckBoost: 0.6 }
     ],
     zoneTags: ['pq_sanctum']
   },
@@ -674,19 +674,19 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 680,
     aggroRange: 7.5,
     xpReward: 240,
-    goldMin: 260,
-    goldMax: 440,
+    goldMin: 180,
+    goldMax: 320,
     respawnMs: 0,
     isBoss: false,
     sprite: 'goblin',
     combatRole: 'Fleeing Loot Pinata',
     drops: [
-      { templateId: 'starlight_stone', chance: 1.0 },
-      { templateId: 'scroll_60_atk', chance: 0.75 },
-      { templateId: 'scroll_30_dark', chance: 0.55 },
-      { templateId: 'scroll_10_legend', chance: 0.35 },
-      { templateId: 'signet_of_lutik', chance: 0.55, minRarity: 'epic', luckBoost: 1.2 },
-      { templateId: 'starlight_mantle', chance: 0.45, minRarity: 'epic', luckBoost: 1.1 }
+      { templateId: 'starlight_stone', chance: 0.85 },
+      { templateId: 'scroll_60_atk', chance: 0.45 },
+      { templateId: 'scroll_30_dark', chance: 0.28 },
+      { templateId: 'scroll_10_legend', chance: 0.15 },
+      { templateId: 'signet_of_lutik', chance: 0.22, minRarity: 'rare', luckBoost: 0.65 },
+      { templateId: 'starlight_mantle', chance: 0.18, minRarity: 'rare', luckBoost: 0.6 }
     ],
     zoneTags: ['rift']
   },
@@ -704,19 +704,19 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1260,
     aggroRange: 6.5,
     xpReward: 250,
-    goldMin: 68,
-    goldMax: 115,
+    goldMin: 30,
+    goldMax: 56,
     respawnMs: 20_000,
     isBoss: false,
     sprite: 'scorpion',
     combatRole: 'Venomous Pincer Hunter',
     meleeColor: '#f59e0b',
     drops: [
-      { templateId: 'starlight_stone', chance: 0.52 },
-      { templateId: 'desert_saffron', chance: 0.34 },
-      { templateId: 'rune_essence', chance: 0.32 },
-      { templateId: 'scorpion_fang_blade', chance: 0.14, minRarity: 'rare', luckBoost: 0.45 },
-      { templateId: 'sunfire_amulet', chance: 0.09, minRarity: 'rare', luckBoost: 0.45 }
+      { templateId: 'starlight_stone', chance: 0.28 },
+      { templateId: 'desert_saffron', chance: 0.24 },
+      { templateId: 'rune_essence', chance: 0.22 },
+      { templateId: 'scorpion_fang_blade', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.2 },
+      { templateId: 'sunfire_amulet', chance: 0.03, minRarity: 'uncommon', luckBoost: 0.2 }
     ],
     zoneTags: ['sunscorched_dunes']
   },
@@ -732,20 +732,20 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1220,
     aggroRange: 6.8,
     xpReward: 290,
-    goldMin: 82,
-    goldMax: 140,
+    goldMin: 36,
+    goldMax: 66,
     respawnMs: 21_000,
     isBoss: false,
     sprite: 'desert_raider',
     combatRole: 'Scimitar Duelist',
     meleeColor: '#fbbf24',
     drops: [
-      { templateId: 'health_potion', chance: 0.34 },
-      { templateId: 'starlight_stone', chance: 0.56 },
-      { templateId: 'desert_saffron', chance: 0.36 },
-      { templateId: 'scroll_60_atk', chance: 0.18 },
-      { templateId: 'scorpion_fang_blade', chance: 0.15, minRarity: 'rare', luckBoost: 0.5 },
-      { templateId: 'sunfire_amulet', chance: 0.12, minRarity: 'rare', luckBoost: 0.5 }
+      { templateId: 'health_potion', chance: 0.2 },
+      { templateId: 'starlight_stone', chance: 0.3 },
+      { templateId: 'desert_saffron', chance: 0.24 },
+      { templateId: 'scroll_60_atk', chance: 0.09 },
+      { templateId: 'scorpion_fang_blade', chance: 0.045, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'sunfire_amulet', chance: 0.036, minRarity: 'uncommon', luckBoost: 0.22 }
     ],
     zoneTags: ['sunscorched_dunes']
   },
@@ -762,8 +762,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1380,
     aggroRange: 7.2,
     xpReward: 285,
-    goldMin: 78,
-    goldMax: 135,
+    goldMin: 34,
+    goldMax: 64,
     respawnMs: 21_000,
     isBoss: false,
     sprite: 'djinn',
@@ -778,12 +778,12 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       spreadDeg: 32
     },
     drops: [
-      { templateId: 'mana_potion', chance: 0.35 },
-      { templateId: 'starlight_stone', chance: 0.56 },
-      { templateId: 'rune_essence', chance: 0.45 },
-      { templateId: 'scroll_60_atk', chance: 0.18 },
-      { templateId: 'sunfire_amulet', chance: 0.14, minRarity: 'rare', luckBoost: 0.5 },
-      { templateId: 'scorpion_fang_blade', chance: 0.1, minRarity: 'rare', luckBoost: 0.45 }
+      { templateId: 'mana_potion', chance: 0.2 },
+      { templateId: 'starlight_stone', chance: 0.3 },
+      { templateId: 'rune_essence', chance: 0.28 },
+      { templateId: 'scroll_60_atk', chance: 0.09 },
+      { templateId: 'sunfire_amulet', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'scorpion_fang_blade', chance: 0.032, minRarity: 'uncommon', luckBoost: 0.2 }
     ],
     zoneTags: ['sunscorched_dunes']
   },
@@ -799,8 +799,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1200,
     aggroRange: 7.0,
     xpReward: 345,
-    goldMin: 92,
-    goldMax: 155,
+    goldMin: 40,
+    goldMax: 74,
     respawnMs: 23_000,
     isBoss: false,
     sprite: 'stalker',
@@ -817,11 +817,11 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       label: 'MIRAGE DASH!'
     },
     drops: [
-      { templateId: 'starlight_stone', chance: 0.62 },
-      { templateId: 'safe_charm', chance: 0.16 },
-      { templateId: 'scroll_30_dark', chance: 0.14 },
-      { templateId: 'scorpion_fang_blade', chance: 0.16, minRarity: 'epic', luckBoost: 0.55 },
-      { templateId: 'sunfire_amulet', chance: 0.14, minRarity: 'epic', luckBoost: 0.55 }
+      { templateId: 'starlight_stone', chance: 0.34 },
+      { templateId: 'safe_charm', chance: 0.08 },
+      { templateId: 'scroll_30_dark', chance: 0.07 },
+      { templateId: 'scorpion_fang_blade', chance: 0.048, minRarity: 'rare', luckBoost: 0.25 },
+      { templateId: 'sunfire_amulet', chance: 0.042, minRarity: 'rare', luckBoost: 0.25 }
     ],
     zoneTags: ['sunscorched_dunes']
   },
@@ -839,8 +839,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1580,
     aggroRange: 6.6,
     xpReward: 410,
-    goldMin: 110,
-    goldMax: 180,
+    goldMin: 48,
+    goldMax: 84,
     respawnMs: 24_000,
     isBoss: false,
     sprite: 'yeti',
@@ -857,11 +857,11 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       anchorOnSelf: true
     },
     drops: [
-      { templateId: 'starlight_stone', chance: 0.66 },
-      { templateId: 'frostbloom', chance: 0.36 },
-      { templateId: 'safe_charm', chance: 0.18 },
-      { templateId: 'glacier_longstaff', chance: 0.13, minRarity: 'rare', luckBoost: 0.55 },
-      { templateId: 'aurora_greatbow', chance: 0.13, minRarity: 'rare', luckBoost: 0.55 }
+      { templateId: 'starlight_stone', chance: 0.36 },
+      { templateId: 'frostbloom', chance: 0.24 },
+      { templateId: 'safe_charm', chance: 0.09 },
+      { templateId: 'glacier_longstaff', chance: 0.04, minRarity: 'uncommon', luckBoost: 0.25 },
+      { templateId: 'aurora_greatbow', chance: 0.04, minRarity: 'uncommon', luckBoost: 0.25 }
     ],
     zoneTags: ['frostpeak_summit']
   },
@@ -877,21 +877,21 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1280,
     aggroRange: 7.0,
     xpReward: 465,
-    goldMin: 135,
-    goldMax: 220,
+    goldMin: 56,
+    goldMax: 98,
     respawnMs: 25_000,
     isBoss: false,
     sprite: 'frost_berserker',
     combatRole: 'Twin-Axe Ice Reaver',
     meleeColor: '#7dd3fc',
     drops: [
-      { templateId: 'health_potion', chance: 0.36 },
-      { templateId: 'starlight_stone', chance: 0.72 },
-      { templateId: 'frostbloom', chance: 0.36 },
-      { templateId: 'safe_charm', chance: 0.2 },
-      { templateId: 'glacier_longstaff', chance: 0.16, minRarity: 'epic', luckBoost: 0.65 },
-      { templateId: 'aurora_greatbow', chance: 0.16, minRarity: 'epic', luckBoost: 0.65 },
-      { templateId: 'frostcrown_mantle', chance: 0.13, minRarity: 'epic', luckBoost: 0.65 }
+      { templateId: 'health_potion', chance: 0.22 },
+      { templateId: 'starlight_stone', chance: 0.38 },
+      { templateId: 'frostbloom', chance: 0.24 },
+      { templateId: 'safe_charm', chance: 0.1 },
+      { templateId: 'glacier_longstaff', chance: 0.048, minRarity: 'rare', luckBoost: 0.3 },
+      { templateId: 'aurora_greatbow', chance: 0.048, minRarity: 'rare', luckBoost: 0.3 },
+      { templateId: 'frostcrown_mantle', chance: 0.04, minRarity: 'rare', luckBoost: 0.3 }
     ],
     zoneTags: ['frostpeak_summit']
   },
@@ -908,8 +908,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1420,
     aggroRange: 7.4,
     xpReward: 465,
-    goldMin: 130,
-    goldMax: 210,
+    goldMin: 54,
+    goldMax: 96,
     respawnMs: 25_000,
     isBoss: false,
     sprite: 'wyrm',
@@ -924,12 +924,12 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       spreadDeg: 34
     },
     drops: [
-      { templateId: 'starlight_stone', chance: 0.72 },
-      { templateId: 'rune_essence', chance: 0.52 },
-      { templateId: 'scroll_30_dark', chance: 0.18 },
-      { templateId: 'glacier_longstaff', chance: 0.16, minRarity: 'epic', luckBoost: 0.65 },
-      { templateId: 'aurora_greatbow', chance: 0.16, minRarity: 'epic', luckBoost: 0.65 },
-      { templateId: 'frostcrown_mantle', chance: 0.11, minRarity: 'epic', luckBoost: 0.65 }
+      { templateId: 'starlight_stone', chance: 0.38 },
+      { templateId: 'rune_essence', chance: 0.32 },
+      { templateId: 'scroll_30_dark', chance: 0.09 },
+      { templateId: 'glacier_longstaff', chance: 0.048, minRarity: 'rare', luckBoost: 0.3 },
+      { templateId: 'aurora_greatbow', chance: 0.048, minRarity: 'rare', luckBoost: 0.3 },
+      { templateId: 'frostcrown_mantle', chance: 0.036, minRarity: 'rare', luckBoost: 0.3 }
     ],
     zoneTags: ['frostpeak_summit']
   },
@@ -945,8 +945,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1280,
     aggroRange: 7.0,
     xpReward: 550,
-    goldMin: 155,
-    goldMax: 250,
+    goldMin: 66,
+    goldMax: 115,
     respawnMs: 27_000,
     isBoss: false,
     sprite: 'rime_knight',
@@ -963,12 +963,12 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       label: 'GLACIAL LANCE!'
     },
     drops: [
-      { templateId: 'starlight_stone', chance: 0.8 },
-      { templateId: 'safe_charm', chance: 0.24 },
-      { templateId: 'scroll_10_legend', chance: 0.15 },
-      { templateId: 'glacier_longstaff', chance: 0.18, minRarity: 'epic', luckBoost: 0.75 },
-      { templateId: 'aurora_greatbow', chance: 0.18, minRarity: 'epic', luckBoost: 0.75 },
-      { templateId: 'frostcrown_mantle', chance: 0.16, minRarity: 'epic', luckBoost: 0.75 }
+      { templateId: 'starlight_stone', chance: 0.42 },
+      { templateId: 'safe_charm', chance: 0.12 },
+      { templateId: 'scroll_10_legend', chance: 0.07 },
+      { templateId: 'glacier_longstaff', chance: 0.055, minRarity: 'rare', luckBoost: 0.35 },
+      { templateId: 'aurora_greatbow', chance: 0.055, minRarity: 'rare', luckBoost: 0.35 },
+      { templateId: 'frostcrown_mantle', chance: 0.05, minRarity: 'rare', luckBoost: 0.35 }
     ],
     zoneTags: ['frostpeak_summit']
   },
@@ -986,8 +986,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1620,
     aggroRange: 9.5,
     xpReward: 460,
-    goldMin: 180,
-    goldMax: 280,
+    goldMin: 120,
+    goldMax: 200,
     respawnMs: 0,
     isBoss: true,
     sprite: 'wb_blightwood',
@@ -1014,13 +1014,13 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       anchorOnSelf: false
     },
     drops: [
-      { templateId: 'starlight_stone', chance: 1.0 },
-      { templateId: 'safe_charm', chance: 0.75 },
-      { templateId: 'scroll_60_atk', chance: 0.6 },
-      { templateId: 'valen_greatsword', chance: 0.45, minRarity: 'rare', luckBoost: 0.9 },
-      { templateId: 'frostweave_spire', chance: 0.45, minRarity: 'rare', luckBoost: 0.9 },
-      { templateId: 'windrunner_longbow', chance: 0.45, minRarity: 'rare', luckBoost: 0.9 },
-      { templateId: 'signet_of_lutik', chance: 0.4, minRarity: 'epic', luckBoost: 1.0 }
+      { templateId: 'starlight_stone', chance: 0.85 },
+      { templateId: 'safe_charm', chance: 0.45 },
+      { templateId: 'scroll_60_atk', chance: 0.32 },
+      { templateId: 'valen_greatsword', chance: 0.18, minRarity: 'uncommon', luckBoost: 0.5 },
+      { templateId: 'frostweave_spire', chance: 0.18, minRarity: 'uncommon', luckBoost: 0.5 },
+      { templateId: 'windrunner_longbow', chance: 0.18, minRarity: 'uncommon', luckBoost: 0.5 },
+      { templateId: 'signet_of_lutik', chance: 0.16, minRarity: 'rare', luckBoost: 0.55 }
     ],
     zoneTags: ['meadows', 'world_boss']
   },
@@ -1036,8 +1036,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1580,
     aggroRange: 10,
     xpReward: 740,
-    goldMin: 280,
-    goldMax: 420,
+    goldMin: 180,
+    goldMax: 280,
     respawnMs: 0,
     isBoss: true,
     sprite: 'wb_ember_titan',
@@ -1064,13 +1064,13 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       anchorOnSelf: false
     },
     drops: [
-      { templateId: 'starlight_stone', chance: 1.0 },
-      { templateId: 'safe_charm', chance: 0.85 },
-      { templateId: 'scroll_30_dark', chance: 0.5 },
-      { templateId: 'moonlit_claymore', chance: 0.45, minRarity: 'epic', luckBoost: 1.1 },
-      { templateId: 'archlich_scepter', chance: 0.45, minRarity: 'epic', luckBoost: 1.1 },
-      { templateId: 'eclipse_warbow', chance: 0.45, minRarity: 'epic', luckBoost: 1.1 },
-      { templateId: 'warden_plate', chance: 0.45, minRarity: 'epic', luckBoost: 1.1 }
+      { templateId: 'starlight_stone', chance: 0.9 },
+      { templateId: 'safe_charm', chance: 0.52 },
+      { templateId: 'scroll_30_dark', chance: 0.28 },
+      { templateId: 'moonlit_claymore', chance: 0.2, minRarity: 'rare', luckBoost: 0.6 },
+      { templateId: 'archlich_scepter', chance: 0.2, minRarity: 'rare', luckBoost: 0.6 },
+      { templateId: 'eclipse_warbow', chance: 0.2, minRarity: 'rare', luckBoost: 0.6 },
+      { templateId: 'warden_plate', chance: 0.2, minRarity: 'rare', luckBoost: 0.6 }
     ],
     zoneTags: ['ruins', 'world_boss']
   },
@@ -1086,8 +1086,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1500,
     aggroRange: 10.5,
     xpReward: 1020,
-    goldMin: 380,
-    goldMax: 560,
+    goldMin: 240,
+    goldMax: 370,
     respawnMs: 0,
     isBoss: true,
     sprite: 'wb_dune_colossus',
@@ -1114,12 +1114,12 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       anchorOnSelf: false
     },
     drops: [
-      { templateId: 'starlight_stone', chance: 1.0 },
-      { templateId: 'safe_charm', chance: 0.9 },
-      { templateId: 'scroll_10_legend', chance: 0.4 },
-      { templateId: 'scorpion_fang_blade', chance: 0.5, minRarity: 'epic', luckBoost: 1.2 },
-      { templateId: 'sunfire_amulet', chance: 0.5, minRarity: 'epic', luckBoost: 1.2 },
-      { templateId: 'starlight_mantle', chance: 0.45, minRarity: 'epic', luckBoost: 1.1 }
+      { templateId: 'starlight_stone', chance: 0.9 },
+      { templateId: 'safe_charm', chance: 0.55 },
+      { templateId: 'scroll_10_legend', chance: 0.22 },
+      { templateId: 'scorpion_fang_blade', chance: 0.22, minRarity: 'rare', luckBoost: 0.7 },
+      { templateId: 'sunfire_amulet', chance: 0.22, minRarity: 'rare', luckBoost: 0.7 },
+      { templateId: 'starlight_mantle', chance: 0.2, minRarity: 'rare', luckBoost: 0.65 }
     ],
     zoneTags: ['sunscorched_dunes', 'world_boss']
   },
@@ -1135,8 +1135,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     moveIntervalMs: 1460,
     aggroRange: 11,
     xpReward: 1350,
-    goldMin: 500,
-    goldMax: 750,
+    goldMin: 320,
+    goldMax: 490,
     respawnMs: 0,
     isBoss: true,
     sprite: 'wb_glacier_leviathan',
@@ -1163,12 +1163,12 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       anchorOnSelf: false
     },
     drops: [
-      { templateId: 'starlight_stone', chance: 1.0 },
-      { templateId: 'safe_charm', chance: 1.0 },
-      { templateId: 'scroll_10_legend', chance: 0.55 },
-      { templateId: 'glacier_longstaff', chance: 0.52, minRarity: 'epic', luckBoost: 1.3 },
-      { templateId: 'aurora_greatbow', chance: 0.52, minRarity: 'epic', luckBoost: 1.3 },
-      { templateId: 'frostcrown_mantle', chance: 0.52, minRarity: 'epic', luckBoost: 1.3 }
+      { templateId: 'starlight_stone', chance: 0.95 },
+      { templateId: 'safe_charm', chance: 0.65 },
+      { templateId: 'scroll_10_legend', chance: 0.28 },
+      { templateId: 'glacier_longstaff', chance: 0.22, minRarity: 'rare', luckBoost: 0.75 },
+      { templateId: 'aurora_greatbow', chance: 0.22, minRarity: 'rare', luckBoost: 0.75 },
+      { templateId: 'frostcrown_mantle', chance: 0.22, minRarity: 'rare', luckBoost: 0.75 }
     ],
     zoneTags: ['frostpeak_summit', 'world_boss']
   }

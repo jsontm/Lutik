@@ -257,10 +257,16 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   parsed.loadouts = normalizedLoadouts;
   parsed.dailyBounties = ensureDailyBountiesState(parsed.dailyBounties);
 
-  // Backfill MapleStory Scroll Slots & Set IDs on existing equipment items
+  // Backfill MapleStory Scroll Slots, Set IDs & Weapon Slot on existing equipment / skilling tools
   const hydrateEquipmentItem = (item: PlayerState['inventory'][number] | undefined) => {
-    if (!item || item.kind !== 'equipment') return;
+    if (!item) return;
     const tpl = ITEM_TEMPLATES[item.templateId];
+    if (item.kind === 'tool') {
+      if (tpl?.slot && !item.slot) item.slot = tpl.slot;
+      if (tpl?.description) item.description = tpl.description;
+      return;
+    }
+    if (item.kind !== 'equipment') return;
     if (tpl?.setId && !item.setId) item.setId = tpl.setId;
     if (typeof item.scrollSlotsRemaining !== 'number') {
       item.scrollSlotsRemaining = tpl ? getDefaultScrollSlots(tpl) : 5;

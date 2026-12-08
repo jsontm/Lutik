@@ -15,9 +15,11 @@ import {
   findPath,
   GameWorld,
   generateProceduralRift,
+  getBagSellAllSummary,
   getCollectionLogSummary,
   getCookingBurnChance,
   getEffectiveItemStats,
+  getEquippedSkillingTool,
   getJunkSellSummary,
   getNpcQuestMarker,
   getPartyXpPoolMultiplier,
@@ -37,6 +39,7 @@ import {
   isAimableAttackSpell,
   isAimableMovementSpell,
   isAimableSpell,
+  isBagSellAllItem,
   isDamageSkinUnlocked,
   isJunkSellableItem,
   isPointInPortal,
@@ -52,9 +55,12 @@ import {
   MONSTER_TEMPLATES,
   MOUNT_DEFS,
   MOUNT_LIST,
+  normalizeLoadedPlayer,
   OVERWORLD_BLUEPRINTS,
   PLAYER_SPEED_TILES_PER_SEC,
   QUEST_LIST,
+  RARITY_TABLE,
+  rollPlayerDamage,
   rollRarity,
   SPELLS,
   SUBCLASS_DEFS,
@@ -1418,7 +1424,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(lakeSnap.resourceNodes.some((n) => n.id === 'fish_mirror_shallow_1')).toBe(true);
     expect(lakeSnap.resourceNodes.some((n) => n.id === 'campfire_mirrorlake')).toBe(true);
 
-    // 3. Fishing mini-game: stand on East Pier (17, 8) beside fish_mirror_shallow_1 (17, 7) and cast!
+    // 3. Fishing mini-game: equip Wooden Fishing Pole into weapon slot, stand on East Pier (17, 8), and cast!
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: 'test_pole' }, 1080);
+    expect(hero.equipment.weapon?.templateId).toBe('wooden_fishing_pole');
     hero.x = 17;
     hero.y = 8;
     msgs.length = 0;
@@ -1466,7 +1474,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(woodSnap.monsters.length).toBe(0);
     expect(woodSnap.resourceNodes.filter((n) => n.kind === 'tree').length).toBe(10);
 
-    // 5. Woodcutting: chop tree_oak_1 (7, 6) from adjacent tile (7, 7), land Timber Sweet-Spot Crit (2x dmg), fell & regrow!
+    // 5. Woodcutting: equip Iron Hatchet into weapon slot, chop tree_oak_1 (7, 6) from adjacent tile (7, 7)!
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: 'test_axe' }, 3950);
+    expect(hero.equipment.weapon?.templateId).toBe('iron_hatchet');
     hero.x = 7;
     hero.y = 7;
     msgs.length = 0;
@@ -1834,7 +1844,9 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('in_progress');
 
-    // Stage 0: Catch Raw Silver Perch at Valenhold Village Pond (5, 13)
+    // Stage 0: Equip Wooden Fishing Pole and catch Raw Silver Perch at Valenhold Village Pond (5, 13)
+    const poleItem = hero.inventory.find((i) => i.templateId === 'wooden_fishing_pole')!;
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: poleItem.id }, now + 100);
     hero.x = 6;
     hero.y = 13;
     msgs.length = 0;
@@ -1847,7 +1859,9 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'fishing_resolve', sessionId: fSess!.sessionId, success: true, perfect: false }, now);
     expect(hero.quests?.quest_starlight_cove?.stage).toBe(1);
 
-    // Stage 1: Chop Oak Tree in Whisperwood Grove
+    // Stage 1: Equip Iron Hatchet and chop Oak Tree in Whisperwood Grove
+    const hatchetItem = hero.inventory.find((i) => i.templateId === 'iron_hatchet')!;
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: hatchetItem.id }, now + 100);
     hero.x = 18;
     hero.y = 1;
     now += 200;
@@ -2457,7 +2471,10 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.inventory.some((i) => i.templateId === 'bronze_pickaxe')).toBe(true);
     expect(getPlayerQuestPoints(hero).earned).toBe(1);
 
-    // 4. Mine a Copper Seam with sweet-spot strike -> yields Copper Ore, Mining XP, diaryStats & Collection Log!
+    // 4. Equip Bronze Pickaxe and mine a Copper Seam with sweet-spot strike -> yields Copper Ore, Mining XP, diaryStats & Collection Log!
+    const pickItem = hero.inventory.find((i) => i.templateId === 'bronze_pickaxe')!;
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: pickItem.id }, 5350);
+    expect(hero.equipment.weapon?.templateId).toBe('bronze_pickaxe');
     const copperNode = oreVeins.find((n) => n.tierId === 'copper_vein')!;
     hero.x = copperNode.x;
     hero.y = copperNode.y + 1;
@@ -4412,6 +4429,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const hero = await world.addPlayer('BountySkiller', 'knight', (m) => msgs.push(m));
     hero.quests = { quest_pick_and_spark: { status: 'completed', stage: 3 } };
     hero.inventory.push(createItemInstance('bronze_pickaxe', { id: 'pick_ev' }));
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: 'pick_ev' }, 100);
     // Use a large xpToNext buffer so exact XP deltas stay inside one level
     hero.skills.mining.level = 5;
     hero.skills.mining.xp = 0;
@@ -4794,6 +4812,265 @@ describe('Lutik MMORPG Core Systems', () => {
       world.tick(t);
     }
     expect(traveler.zoneId).toBe('mirrorlake');
+  });
+
+  it('makes higher rarity tiers noticeably rarer, cuts regular monster equipment drop rates, and always drops small gold sums', async () => {
+    // 1. Verify RARITY_TABLE weights make higher tiers significantly rarer
+    expect(RARITY_TABLE.common.weight).toBeGreaterThanOrEqual(75);
+    expect(RARITY_TABLE.uncommon.weight).toBeLessThanOrEqual(16);
+    expect(RARITY_TABLE.rare.weight).toBeLessThanOrEqual(6);
+    expect(RARITY_TABLE.epic.weight).toBeLessThanOrEqual(2);
+    expect(RARITY_TABLE.mythic.weight).toBeLessThanOrEqual(0.5);
+
+    // Deterministic sweep across 1,000 evenly spaced RNG samples [0, 1)
+    const counts = { common: 0, uncommon: 0, rare: 0, epic: 0, mythic: 0 };
+    for (let i = 0; i < 1000; i++) {
+      const r = rollRarity(() => (i + 0.5) / 1000);
+      counts[r] += 1;
+    }
+    expect(counts.common).toBeGreaterThanOrEqual(750);
+    expect(counts.uncommon).toBeLessThanOrEqual(160);
+    expect(counts.rare).toBeLessThanOrEqual(60);
+    expect(counts.epic).toBeLessThanOrEqual(20);
+    expect(counts.mythic).toBeLessThanOrEqual(5);
+
+    // 2. Verify regular (non-boss) combat monsters have low equipment drop chances and guaranteed small gold sums
+    for (const tpl of Object.values(MONSTER_TEMPLATES)) {
+      if (tpl.isTrainingDummy) continue;
+      expect(tpl.goldMin, `${tpl.id} goldMin`).toBeGreaterThanOrEqual(1);
+      expect(tpl.goldMax, `${tpl.id} goldMax`).toBeGreaterThanOrEqual(tpl.goldMin);
+      if (!tpl.isBoss) {
+        const maxEquipChance = tpl.id === 'treasure_goblin' ? 0.25 : 0.06;
+        for (const drop of tpl.drops) {
+          const itemTpl = ITEM_TEMPLATES[drop.templateId];
+          if (itemTpl?.kind === 'equipment') {
+            expect(drop.chance, `${tpl.id} -> ${drop.templateId}`).toBeLessThanOrEqual(maxEquipChance);
+          }
+        }
+      }
+    }
+
+    // 3. Kill a regular Meadows monster with high RNG (0.99 -> 0 equipment drops!) and confirm small gold STILL drops!
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.99);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('GoldHunter', 'knight', (m) => msgs.push(m));
+    hero.zoneId = 'meadows';
+    hero.level = 10;
+    const meadowsZone = (world as unknown as { zones: Map<string, any> }).zones.get('meadows')!;
+    const slime = [...meadowsZone.monsters.values()].find((m: any) => !m.isBoss && m.hp > 0)!;
+    hero.x = slime.x;
+    hero.y = slime.y + 1;
+    slime.hp = 1;
+    meadowsZone.loot.clear();
+
+    world.handleMessage(hero.id, { type: 'target', monsterId: slime.id }, 1000);
+    world.tick(1100);
+    expect(slime.hp).toBe(0);
+
+    const droppedLoot = [...meadowsZone.loot.values()];
+    const goldPiles = droppedLoot.filter((l: any) => (l.gold ?? 0) > 0);
+    const equipPiles = droppedLoot.filter((l: any) => l.item?.kind === 'equipment');
+    expect(equipPiles.length).toBe(0);
+    expect(goldPiles.length).toBe(1);
+    const slimeTpl = MONSTER_TEMPLATES[slime.templateId];
+    expect(goldPiles[0].gold).toBeGreaterThanOrEqual(slimeTpl.goldMin);
+    expect(goldPiles[0].gold).toBeLessThanOrEqual(slimeTpl.goldMax);
+  });
+
+  it('adds Bag Sell All (sell_all_bag) that sells all unlocked bag items while protecting locked and equipped items', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('BagCleaner', 'knight', (m) => msgs.push(m));
+    const equippedWeaponId = hero.equipment.weapon!.id;
+
+    // Populate Bag with mixed rarities, upgraded gear, consumables, materials, tools, and locked items
+    const commonGear = createItemInstance('iron_runeblade', { id: 'all_common_gear', rarity: 'common' });
+    const rareUpgraded = createItemInstance('valen_greatsword', { id: 'all_rare_upg', rarity: 'rare', upgradeLevel: 2 });
+    const unlockedMat = createItemInstance('oak_log', { id: 'all_mat', quantity: 3 });
+    const unlockedTool = createItemInstance('iron_hatchet', { id: 'all_tool', quantity: 1 });
+    const lockedRare = createItemInstance('signet_of_lutik', { id: 'all_locked_ring', rarity: 'rare' });
+    lockedRare.locked = true;
+    const lockedPotion = createItemInstance('health_potion', { id: 'all_locked_pot', quantity: 2 });
+    lockedPotion.locked = true;
+
+    hero.inventory = [commonGear, rareUpgraded, unlockedMat, unlockedTool, lockedRare, lockedPotion];
+    expect(isBagSellAllItem(commonGear)).toBe(true);
+    expect(isBagSellAllItem(rareUpgraded)).toBe(true);
+    expect(isBagSellAllItem(unlockedMat)).toBe(true);
+    expect(isBagSellAllItem(unlockedTool)).toBe(true);
+    expect(isBagSellAllItem(lockedRare)).toBe(false);
+    expect(isBagSellAllItem(lockedPotion)).toBe(false);
+
+    // Sell Junk only targets Common +0 gear; Sell All targets all 4 unlocked stacks (6 total units)
+    const junkSummary = getJunkSellSummary(hero);
+    const allSummary = getBagSellAllSummary(hero);
+    expect(junkSummary.count).toBe(1);
+    expect(allSummary.count).toBe(6);
+    expect(allSummary.totalGold).toBeGreaterThan(junkSummary.totalGold);
+
+    const goldBefore = hero.gold;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'sell_all_bag' }, 1000);
+
+    expect(hero.gold).toBe(goldBefore + allSummary.totalGold);
+    expect(hero.inventory.map((i) => i.id)).toEqual(['all_locked_ring', 'all_locked_pot']);
+    expect(hero.equipment.weapon?.id).toBe(equippedWeaponId);
+    expect(
+      msgs.some((m) => m.type === 'toast' && m.tone === 'success' && m.text.includes(`Sold 6 items for ${allSummary.totalGold}g`))
+    ).toBe(true);
+
+    // Second Sell All when only locked items remain does nothing and informs the player
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'sell_all_bag' }, 1200);
+    expect(hero.inventory.length).toBe(2);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('No unlocked items'))).toBe(true);
+  });
+
+  it('requires skilling tools to be equipped in the weapon slot, enforces skill level, cancels gathering on swap, and supports loadouts & legacy saves', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.4);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('DeliberateSkiller', 'knight', (m) => msgs.push(m));
+    hero.quests = {
+      quest_line_and_lure: { status: 'completed', stage: 3 },
+      quest_whisperwood_axes: { status: 'completed', stage: 3 },
+      quest_pick_and_spark: { status: 'completed', stage: 3 }
+    };
+    const starterSwordId = hero.equipment.weapon!.id;
+
+    // 1. Legacy save migration: tool saved without slot gets slot: 'weapon' hydrated
+    const legacyTool = createItemInstance('wooden_fishing_pole', { id: 'legacy_pole' });
+    delete (legacyTool as any).slot;
+    hero.inventory.push(legacyTool);
+    const normalized = normalizeLoadedPlayer(hero);
+    expect(normalized.inventory.find((i) => i.id === 'legacy_pole')?.slot).toBe('weapon');
+
+    hero.inventory.push(
+      createItemInstance('riverwood_rod', { id: 'tier2_rod' }),
+      createItemInstance('iron_hatchet', { id: 'bag_axe' }),
+      createItemInstance('bronze_pickaxe', { id: 'bag_pick' })
+    );
+
+    // 2. Having tools ONLY in Bag (sword still equipped) blocks fishing, woodcutting, and mining with clear equip prompt!
+    hero.zoneId = 'mirrorlake';
+    hero.x = 17;
+    hero.y = 8;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 1000);
+    expect(hero.activeSkill).toBeNull();
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Equip your Ash Fishing Pole in your Weapon slot'))).toBe(true);
+
+    hero.zoneId = 'whisperwood';
+    hero.x = 7;
+    hero.y = 7;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, 1100);
+    expect(hero.activeSkill).toBeNull();
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Equip your Iron Hatchet in your Weapon slot'))).toBe(true);
+
+    const copperNode = (OVERWORLD_BLUEPRINTS.ironpeak.map.resourceNodes ?? []).find(
+      (n) => n.kind === 'ore_vein' && n.tierId === 'copper_vein'
+    )!;
+    hero.zoneId = 'ironpeak';
+    hero.x = copperNode.x;
+    hero.y = copperNode.y + 1;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: copperNode.id }, 1200);
+    expect(hero.activeSkill).toBeNull();
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Equip your Bronze Pickaxe in your Weapon slot'))).toBe(true);
+
+    // 3. Equipping Tier 2 Riverwood Rod (Req Fishing Lv.3) at Fishing Lv.1 is blocked
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: 'tier2_rod' }, 1300);
+    expect(hero.equipment.weapon?.id).toBe(starterSwordId);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Fishing Lv.3'))).toBe(true);
+
+    // 4. Equipping Wooden Fishing Pole swaps starter sword to bag -> Fishing works! Swapping back cancels active skilling!
+    hero.zoneId = 'mirrorlake';
+    hero.x = 17;
+    hero.y = 8;
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: 'legacy_pole' }, 1400);
+    expect(hero.equipment.weapon?.id).toBe('legacy_pole');
+    expect(getEquippedSkillingTool(hero)?.toolKind).toBe('fishing_pole');
+    expect(hero.inventory.some((i) => i.id === starterSwordId)).toBe(true);
+
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 1500);
+    expect(hero.activeSkill).toBe('fishing');
+
+    // Swapping weapon mid-fishing cancels active skilling cleanly
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: starterSwordId }, 1600);
+    expect(hero.equipment.weapon?.id).toBe(starterSwordId);
+    expect(hero.activeSkill).toBeNull();
+
+    // 5. Gear Loadouts atomically swap between Combat Sword and Fishing Pole!
+    world.handleMessage(hero.id, { type: 'save_loadout', slot: 0, name: 'Combat' }, 1700);
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: 'legacy_pole' }, 1750);
+    world.handleMessage(hero.id, { type: 'save_loadout', slot: 1, name: 'Fishing' }, 1800);
+    world.handleMessage(hero.id, { type: 'apply_loadout', slot: 0 }, 1850);
+    expect(hero.equipment.weapon?.id).toBe(starterSwordId);
+    world.handleMessage(hero.id, { type: 'apply_loadout', slot: 1 }, 1900);
+    expect(hero.equipment.weapon?.id).toBe('legacy_pole');
+  });
+
+  it('allows attacking enemies with equipped skilling tools at short melee reach for extremely low damage across all classes', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.45);
+    const kMsgs: ServerMessage[] = [];
+    const wMsgs: ServerMessage[] = [];
+    const rMsgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('ToolKnight', 'knight', (m) => kMsgs.push(m));
+    const wizard = await world.addPlayer('ToolWizard', 'wizard', (m) => wMsgs.push(m));
+    const ranger = await world.addPlayer('ToolRanger', 'ranger', (m) => rMsgs.push(m));
+
+    for (const [hero, toolTpl] of [
+      [knight, 'iron_hatchet'],
+      [wizard, 'wooden_fishing_pole'],
+      [ranger, 'bronze_pickaxe']
+    ] as const) {
+      hero.level = 10;
+      const realDmg = rollPlayerDamage(hero, 4, { rng: () => 0.5 }).damage;
+      expect(realDmg).toBeGreaterThanOrEqual(10);
+
+      const tool = createItemInstance(toolTpl, { id: `tool_${hero.classId}` });
+      hero.inventory.push(tool);
+      world.handleMessage(hero.id, { type: 'equip_item', itemId: tool.id }, 1000);
+      expect(hero.equipment.weapon?.templateId).toBe(toolTpl);
+
+      const stats = computePlayerStats(hero, 1000);
+      expect(stats.isHoldingSkillingTool).toBe(true);
+      expect(stats.attackRange).toBe(1.55);
+
+      // Extremely low damage across normal and crit RNG values & spell power multipliers
+      for (const rollVal of [0.01, 0.25, 0.5, 0.95]) {
+        const res = rollPlayerDamage(hero, 4, { powerMultiplier: 1.0, rng: () => rollVal });
+        expect(res.damage).toBeGreaterThanOrEqual(1);
+        expect(res.damage).toBeLessThanOrEqual(res.isCrit ? 5 : 3);
+        const spellRes = rollPlayerDamage(hero, 4, { powerMultiplier: 1.8, rng: () => rollVal });
+        expect(spellRes.damage).toBeGreaterThanOrEqual(1);
+        expect(spellRes.damage).toBeLessThanOrEqual(5);
+      }
+    }
+
+    // Live combat verification: Wizard swinging Wooden Fishing Pole uses melee slash (not ranged projectile) for 1..5 dmg!
+    wizard.zoneId = 'meadows';
+    const meadowsZone = (world as unknown as { zones: Map<string, any> }).zones.get('meadows')!;
+    const slime = [...meadowsZone.monsters.values()].find((m: any) => !m.isBoss && m.hp > 20)!;
+    wizard.x = slime.x;
+    wizard.y = slime.y + 1;
+    const hpBefore = slime.hp;
+    wMsgs.length = 0;
+
+    world.handleMessage(wizard.id, { type: 'target', monsterId: slime.id }, 2000);
+    world.tick(2100);
+    const dmgDealt = hpBefore - slime.hp;
+    expect(dmgDealt).toBeGreaterThanOrEqual(1);
+    expect(dmgDealt).toBeLessThanOrEqual(5);
+
+    const effectEvents = wMsgs.flatMap((m) => (m.type === 'effects' ? m.events : []));
+    expect(effectEvents.some((e) => e.kind === 'slash')).toBe(true);
+    expect(effectEvents.some((e) => e.kind === 'projectile')).toBe(false);
   });
 });
 

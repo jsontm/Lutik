@@ -232,7 +232,7 @@ export const RARITY_TABLE: Record<Rarity, RarityMeta> = {
     id: 'common',
     label: 'Common',
     color: '#d8d2c5',
-    weight: 56,
+    weight: 78,
     statMultiplier: 1.0,
     bonusAffixCount: 0
   },
@@ -240,7 +240,7 @@ export const RARITY_TABLE: Record<Rarity, RarityMeta> = {
     id: 'uncommon',
     label: 'Uncommon',
     color: '#5ed17e',
-    weight: 26,
+    weight: 15,
     statMultiplier: 1.2,
     bonusAffixCount: 1
   },
@@ -248,7 +248,7 @@ export const RARITY_TABLE: Record<Rarity, RarityMeta> = {
     id: 'rare',
     label: 'Rare',
     color: '#52a7f2',
-    weight: 12,
+    weight: 5.2,
     statMultiplier: 1.45,
     bonusAffixCount: 2
   },
@@ -256,7 +256,7 @@ export const RARITY_TABLE: Record<Rarity, RarityMeta> = {
     id: 'epic',
     label: 'Epic',
     color: '#e67e22',
-    weight: 4.8,
+    weight: 1.5,
     statMultiplier: 1.75,
     bonusAffixCount: 3
   },
@@ -264,7 +264,7 @@ export const RARITY_TABLE: Record<Rarity, RarityMeta> = {
     id: 'mythic',
     label: 'Mythic',
     color: '#ffd54f',
-    weight: 1.2,
+    weight: 0.3,
     statMultiplier: 2.2,
     bonusAffixCount: 4
   }
@@ -828,15 +828,16 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     sellValue: 90
   },
 
-  // Gathering Tools (Fishing Poles & Woodcutting Axes)
+  // Gathering Tools (Fishing Poles & Woodcutting Axes — must be equipped in Weapon slot to use)
   wooden_fishing_pole: {
     id: 'wooden_fishing_pole',
     name: 'Ash Fishing Pole',
     kind: 'tool',
+    slot: 'weapon',
     minLevel: 1,
     baseStats: {},
     icon: 'fishing_pole',
-    description: 'Supple ash rod for casting into lakes and ponds. Works straight from your Bag.',
+    description: 'Supple ash rod. Equip in your Weapon slot to fish in lakes and ponds (very weak in combat).',
     sellValue: 15,
     toolKind: 'fishing_pole',
     toolTier: 1,
@@ -847,10 +848,11 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     id: 'riverwood_rod',
     name: 'Riverwood Pole',
     kind: 'tool',
+    slot: 'weapon',
     minLevel: 1,
     baseStats: {},
     icon: 'fishing_pole',
-    description: 'Tier 2 Fishing Pole (Req Fishing Lv.3). Wider catch bar & higher chance for rare fish.',
+    description: 'Tier 2 Fishing Pole (Req Fishing Lv.3). Equip in your Weapon slot for a wider catch bar & rare fish luck.',
     sellValue: 90,
     toolKind: 'fishing_pole',
     toolTier: 2,
@@ -861,10 +863,11 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     id: 'starlight_rod',
     name: 'Starlight Angler Rod',
     kind: 'tool',
+    slot: 'weapon',
     minLevel: 1,
     baseStats: {},
     icon: 'fishing_pole',
-    description: 'Tier 3 Master Pole (Req Fishing Lv.6). Huge catch bar & strong rare fish luck.',
+    description: 'Tier 3 Master Pole (Req Fishing Lv.6). Equip in your Weapon slot for huge catch bar & rare fish luck.',
     sellValue: 225,
     toolKind: 'fishing_pole',
     toolTier: 3,
@@ -875,10 +878,11 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     id: 'iron_hatchet',
     name: 'Iron Hatchet',
     kind: 'tool',
+    slot: 'weapon',
     minLevel: 1,
     baseStats: {},
     icon: 'axe',
-    description: 'Sturdy felling hatchet for chopping timber in Whisperwood Grove. Works from your Bag.',
+    description: 'Sturdy felling hatchet. Equip in your Weapon slot to chop timber in Whisperwood Grove (very weak in combat).',
     sellValue: 15,
     toolKind: 'axe',
     toolTier: 1,
@@ -889,10 +893,11 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     id: 'steel_woodaxe',
     name: 'Valenhold Woodaxe',
     kind: 'tool',
+    slot: 'weapon',
     minLevel: 1,
     baseStats: {},
     icon: 'axe',
-    description: 'Tier 2 Woodcutting Axe (Req Woodcutting Lv.3). Faster chops & bonus log yield.',
+    description: 'Tier 2 Woodcutting Axe (Req Woodcutting Lv.3). Equip in your Weapon slot for faster chops & bonus logs.',
     sellValue: 90,
     toolKind: 'axe',
     toolTier: 2,
@@ -903,10 +908,11 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     id: 'runic_lumberaxe',
     name: 'Runic Elderaxe',
     kind: 'tool',
+    slot: 'weapon',
     minLevel: 1,
     baseStats: {},
     icon: 'axe',
-    description: 'Tier 3 Master Axe (Req Woodcutting Lv.6). Blazing chop speed & high double-log chance.',
+    description: 'Tier 3 Master Axe (Req Woodcutting Lv.6). Equip in your Weapon slot for blazing chop speed & double-log chance.',
     sellValue: 225,
     toolKind: 'axe',
     toolTier: 3,
@@ -1152,18 +1158,19 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     defaultRarity: 'epic'
   },
 
-  // === Mining Pickaxes (OSRS Skilling Tools) ===
+  // === Mining Pickaxes (OSRS Skilling Tools — must be equipped in Weapon slot to mine) ===
   bronze_pickaxe: {
     id: 'bronze_pickaxe',
     name: 'Bronze Pickaxe',
     kind: 'tool',
+    slot: 'weapon',
     toolKind: 'pickaxe',
     toolTier: 1,
     reqSkillLevel: 1,
     minLevel: 1,
     baseStats: {},
     icon: 'tool',
-    description: 'Tier 1 pickaxe. Keep in your bag to mine ore veins in Ironpeak Quarry.',
+    description: 'Tier 1 pickaxe. Equip in your Weapon slot to mine ore veins in Ironpeak Quarry (very weak in combat).',
     sellValue: 18,
     stackable: false,
     defaultRarity: 'common'
@@ -1172,13 +1179,14 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     id: 'iron_pickaxe',
     name: 'Tempered Iron Pickaxe',
     kind: 'tool',
+    slot: 'weapon',
     toolKind: 'pickaxe',
     toolTier: 2,
     reqSkillLevel: 3,
     minLevel: 1,
     baseStats: {},
     icon: 'tool',
-    description: 'Tier 2 pickaxe (Mining Lv.3+). Faster strikes and higher bonus ore luck.',
+    description: 'Tier 2 pickaxe (Req Mining Lv.3). Equip in your Weapon slot for faster strikes & bonus ore luck.',
     sellValue: 95,
     stackable: false,
     defaultRarity: 'uncommon'
@@ -1187,13 +1195,14 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     id: 'mithril_pickaxe',
     name: 'Mithril Quarry Pickaxe',
     kind: 'tool',
+    slot: 'weapon',
     toolKind: 'pickaxe',
     toolTier: 3,
     reqSkillLevel: 5,
     minLevel: 1,
     baseStats: {},
     icon: 'tool',
-    description: 'Tier 3 pickaxe (Mining Lv.5+). Cuts effortlessly through Mithril & Starlight seams.',
+    description: 'Tier 3 pickaxe (Req Mining Lv.5). Equip in your Weapon slot to cleave Mithril & Starlight seams.',
     sellValue: 225,
     stackable: false,
     defaultRarity: 'rare'
@@ -1202,13 +1211,14 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     id: 'starlight_pickaxe',
     name: 'Starlight Runepick',
     kind: 'tool',
+    slot: 'weapon',
     toolKind: 'pickaxe',
     toolTier: 4,
     reqSkillLevel: 7,
     minLevel: 1,
     baseStats: {},
     icon: 'tool',
-    description: 'Masterwork Tier 4 pickaxe (Mining Lv.7+). Maximum swing cadence and gleaming ore yield.',
+    description: 'Masterwork Tier 4 pickaxe (Req Mining Lv.7). Equip in your Weapon slot for maximum mining speed & yield.',
     sellValue: 480,
     stackable: false,
     defaultRarity: 'epic'
@@ -1966,8 +1976,11 @@ export function rollRarity(rng: () => number = Math.random, minRarity: Rarity = 
   const minIdx = RARITY_ORDER.indexOf(minRarity);
   const candidates = RARITY_ORDER.slice(minIdx).map((r, idx) => {
     const meta = RARITY_TABLE[r];
-    // Luck boost (e.g. from bosses/PQ) shifts higher rarities upward
-    const adjustedWeight = idx === 0 ? Math.max(5, meta.weight * (1 - luckBoost * 0.4)) : meta.weight * (1 + luckBoost * (idx + 0.5));
+    // Luck boost (e.g. from bosses/PQ) modestly shifts higher rarities upward while keeping Epic/Mythic rare
+    const adjustedWeight =
+      idx === 0
+        ? Math.max(12, meta.weight * (1 - luckBoost * 0.25))
+        : meta.weight * (1 + luckBoost * (idx * 0.65 + 0.35));
     return { rarity: r, weight: adjustedWeight };
   });
 

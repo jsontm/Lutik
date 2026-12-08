@@ -551,6 +551,103 @@ function drawWeapon(
       px(ctx, 24 + bowShift, by + 6, '#754e2b', 6, 1);
       px(ctx, 29 + bowShift, by + 5, pal.arrow, 2, 3);
     }
+    return;
+  }
+
+  // === FISHING POLES ===
+  if (weapon === 'wooden_fishing_pole' || weapon === 'riverwood_rod' || weapon === 'starlight_rod') {
+    const pal =
+      weapon === 'starlight_rod'
+        ? { shaft: '#4b3b75', hi: '#c084fc', reel: '#fde047', line: '#bae6fd', bobber: '#38bdf8' }
+        : weapon === 'riverwood_rod'
+          ? { shaft: '#6e4526', hi: '#c48a47', reel: '#e2e8f0', line: '#e0f2fe', bobber: '#fb7185' }
+          : { shaft: '#7c4f28', hi: '#b8824a', reel: '#d9a441', line: '#e2e8f0', bobber: '#ef4444' };
+
+    if (isAttack) {
+      // Forward whip/bonk with the fishing pole!
+      px(ctx, 22, 18, pal.shaft, 9, 2);
+      px(ctx, 23, 18, pal.hi, 7, 1);
+      px(ctx, 24, 20, pal.reel, 2, 2);
+      px(ctx, 30, 19, pal.line, 1, 5);
+      px(ctx, 30, 24, pal.bobber, 2, 2);
+    } else {
+      const ry = 17 + dip + swordBob;
+      // Angled cane rod rising up-right with hanging line + bobber
+      px(ctx, 25, ry + 1, pal.shaft, 2, 3);
+      px(ctx, 26, ry - 2, pal.shaft, 2, 4);
+      px(ctx, 27, ry - 6, pal.shaft, 2, 5);
+      px(ctx, 28, ry - 10, pal.hi, 1, 5);
+      px(ctx, 29, ry - 13, pal.hi, 1, 4);
+      px(ctx, 26, ry - 1, pal.reel, 2, 2);
+      // Thin fishing line & bobber swaying off tip
+      px(ctx, 30, ry - 12, pal.line, 1, 8);
+      px(ctx, 29, ry - 4, pal.bobber, 2, 2);
+      px(ctx, 29, ry - 5, '#ffffff', 2, 1);
+    }
+    return;
+  }
+
+  // === WOODCUTTING AXES ===
+  if (weapon === 'iron_hatchet' || weapon === 'steel_woodaxe' || weapon === 'runic_lumberaxe') {
+    const pal =
+      weapon === 'runic_lumberaxe'
+        ? { haft: '#4b2d5e', blade: '#93c5fd', edge: '#f0f9ff', dark: '#1d4ed8', trim: '#fde047' }
+        : weapon === 'steel_woodaxe'
+          ? { haft: '#6b4222', blade: '#cbd5e1', edge: '#ffffff', dark: '#475569', trim: '#e5b94c' }
+          : { haft: '#7a4f2b', blade: '#9ca3af', edge: '#e5e7eb', dark: '#4b5563', trim: '#92400e' };
+
+    if (isAttack) {
+      // Forward woodchop swing!
+      px(ctx, 22, 18, pal.haft, 8, 2);
+      px(ctx, 27, 15, pal.blade, 4, 4);
+      px(ctx, 30, 15, pal.edge, 1, 4);
+      px(ctx, 27, 15, pal.dark, 1, 3);
+      px(ctx, 26, 17, pal.trim, 2, 3);
+    } else {
+      const ay = 16 + dip + swordBob;
+      px(ctx, 26, ay - 8, pal.haft, 2, 14);
+      px(ctx, 26, ay - 7, '#a87544', 1, 11);
+      // Curved single-bit axe head
+      px(ctx, 27, ay - 9, pal.dark, 4, 5);
+      px(ctx, 28, ay - 9, pal.blade, 3, 5);
+      px(ctx, 30, ay - 8, pal.edge, 1, 4);
+      px(ctx, 26, ay - 8, pal.trim, 2, 2);
+    }
+    return;
+  }
+
+  // === MINING PICKAXES ===
+  if (
+    weapon === 'bronze_pickaxe' ||
+    weapon === 'iron_pickaxe' ||
+    weapon === 'mithril_pickaxe' ||
+    weapon === 'starlight_pickaxe'
+  ) {
+    const pal =
+      weapon === 'starlight_pickaxe'
+        ? { haft: '#3b2454', head: '#a855f7', hi: '#f5d0fe', dark: '#581c87' }
+        : weapon === 'mithril_pickaxe'
+          ? { haft: '#5a3a22', head: '#38bdf8', hi: '#e0f2fe', dark: '#0369a1' }
+          : weapon === 'iron_pickaxe'
+            ? { haft: '#6b4222', head: '#cbd5e1', hi: '#ffffff', dark: '#475569' }
+            : { haft: '#7a4f2b', head: '#d97706', hi: '#fde68a', dark: '#92400e' };
+
+    if (isAttack) {
+      px(ctx, 22, 18, pal.haft, 8, 2);
+      px(ctx, 28, 14, pal.head, 2, 9);
+      px(ctx, 29, 14, pal.hi, 1, 4);
+      px(ctx, 27, 14, pal.dark, 1, 2);
+      px(ctx, 27, 21, pal.dark, 1, 2);
+    } else {
+      const py = 16 + dip + swordBob;
+      px(ctx, 27, py - 8, pal.haft, 2, 14);
+      // Curved double-pronged pickaxe head
+      px(ctx, 24, py - 9, pal.dark, 8, 2);
+      px(ctx, 25, py - 9, pal.head, 6, 2);
+      px(ctx, 26, py - 9, pal.hi, 4, 1);
+      px(ctx, 23, py - 8, pal.head, 2, 2);
+      px(ctx, 30, py - 8, pal.head, 2, 2);
+    }
   }
 }
 

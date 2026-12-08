@@ -659,6 +659,38 @@ export function getCookingBurnChance(
   return Number((hasMirrorlakeDiary ? raw * 0.5 : raw).toFixed(3));
 }
 
+export const TOOL_SKILL_MAP: Record<ToolKind, 'fishing' | 'woodcutting' | 'mining'> = {
+  fishing_pole: 'fishing',
+  axe: 'woodcutting',
+  pickaxe: 'mining'
+};
+
+export function getEquippedSkillingTool(
+  player: Pick<PlayerState, 'equipment'>
+): { item: ItemInstance; toolKind: ToolKind; tier: number; reqSkillLevel: number } | null {
+  const weapon = player.equipment?.weapon;
+  if (!weapon) return null;
+  const tpl = ITEM_TEMPLATES[weapon.templateId];
+  if (!tpl || tpl.kind !== 'tool' || !tpl.toolKind) return null;
+  return {
+    item: weapon,
+    toolKind: tpl.toolKind,
+    tier: tpl.toolTier ?? 1,
+    reqSkillLevel: tpl.reqSkillLevel ?? 1
+  };
+}
+
+export function getEquippedTool(
+  player: Pick<PlayerState, 'equipment'>,
+  toolKind: ToolKind,
+  skillLevel: number
+): { item: ItemInstance; tier: number } | null {
+  const held = getEquippedSkillingTool(player);
+  if (!held || held.toolKind !== toolKind) return null;
+  if (skillLevel < held.reqSkillLevel) return null;
+  return { item: held.item, tier: held.tier };
+}
+
 export function getBestToolInInventory(
   inventory: readonly ItemInstance[],
   toolKind: ToolKind,
