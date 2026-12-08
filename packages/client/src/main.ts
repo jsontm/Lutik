@@ -12,6 +12,7 @@ import {
   getQuestProgress,
   getQuickConsumableSlots,
   getStageProgressCounts,
+  hasQuestUnlock,
   isAimableMovementSpell,
   isAimableSpell,
   ITEM_TEMPLATES,
@@ -22,6 +23,7 @@ import {
   SPELLS,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
+  WORLD_MAP_ZONE_MAP,
   type ActiveBuff,
   type CharacterSlotSummary,
   type ChatMessage,
@@ -42,6 +44,7 @@ import {
   type PendingTradeInvite,
   type PlayerInspectSnapshot,
   type PlayerState,
+  type PortalState,
   type PublicPlayer,
   type QuestCompleteEvent,
   type ResourceNodeState,
@@ -799,6 +802,8 @@ const dockBadgeSlayer = document.getElementById('dock-badge-slayer');
 const dockBadgePets = document.getElementById('dock-badge-pets');
 const dockBadgeQuests = document.getElementById('dock-badge-quests');
 const playerActionPopover = document.getElementById('player-action-popover') as HTMLDivElement;
+const signpostPopover = document.getElementById('signpost-popover') as HTMLDivElement;
+let activeSignpostPortal: PortalState | null = null;
 let activeDialogue: NpcDialoguePayload | null = null;
 let questCompleteEvent: QuestCompleteEvent | null = null;
 const npcSpriteUrlCache = new Map<string, string>();
@@ -1483,6 +1488,7 @@ network.subscribe((msg: ServerMessage) => {
       skillingUi.hideFishing();
       skillingUi.setWoodcutState(null);
       hidePlayerActionPopover();
+      hideSignpostPopover();
       selfPlayer = msg.player;
       currentMap = msg.map;
       renderer.self = msg.player;
@@ -1511,6 +1517,22 @@ network.subscribe((msg: ServerMessage) => {
         hidePlayerActionPopover();
       }
       renderer.setSnapshot(msg.self, msg.snapshot);
+      if (activeSignpostPortal) {
+        const livePortal = msg.snapshot.portals.find((p) => p.id === activeSignpostPortal?.id);
+        const pt = livePortal ? renderer.getSignpostScreenPos(livePortal.id) : null;
+        if (
+          !livePortal ||
+          !pt ||
+          pt.x < -36 ||
+          pt.x > window.innerWidth + 36 ||
+          pt.y < -36 ||
+          pt.y > window.innerHeight + 36
+        ) {
+          hideSignpostPopover();
+        } else {
+          positionSignpostPopover();
+        }
+      }
       updateHud();
       if (!prevTradeId && nextTradeId) {
         hidePlayerActionPopover();
@@ -1771,6 +1793,7 @@ const joystick = new DynamicJoystick({
   onEntityTap: (hit) => {
     hapticTap(hit.kind === 'monster');
     if (hit.kind !== 'player') hidePlayerActionPopover();
+    if (hit.kind !== 'signpost') hideSignpostPopover();
     switch (hit.kind) {
       case 'monster':
         renderer.facePoint(hit.monster.x, hit.monster.y);
@@ -1794,6 +1817,9 @@ const joystick = new DynamicJoystick({
       case 'node':
         network.send({ type: 'interact_node', nodeId: hit.node.id });
         break;
+      case 'signpost':
+        showSignpostPopover(hit.portal);
+        break;
       case 'portal':
         network.send({ type: 'use_portal', portalId: hit.portal.id });
         break;
@@ -1803,6 +1829,10 @@ const joystick = new DynamicJoystick({
     }
   },
   onGroundTap: () => {
+    if (activeSignpostPortal) {
+      hideSignpostPopover();
+      return true;
+    }
     if (actionPopoverPlayer) {
       hidePlayerActionPopover();
       return true;
@@ -1822,6 +1852,113 @@ function startWhisperTo(targetName: string): void {
   openGameModal('chat');
 }
 
+function hideSignpostPopover(): void {
+  activeSignpostPortal = null;
+  renderer.setSelectedSignpostPortalId(null);
+  if (signpostPopover) {
+    signpostPopover.hidden = true;
+    signpostPopover.innerHTML = '';
+  }
+}
+
+function positionSignpostPopover(): void {
+  if (!activeSignpostPortal || !signpostPopover || signpostPopover.hidden) return;
+  const pt = renderer.getSignpostScreenPos(activeSignpostPortal.id);
+  if (!pt) return;
+  const popW = signpostPopover.offsetWidth || 248;
+  const popH = signpostPopover.offsetHeight || 104;
+  const margin = 12;
+  const left = Math.max(margin, Math.min(window.innerWidth - popW - margin, Math.round(pt.x - popW / 2)));
+  let top = Math.round(pt.y - popH - 12);
+  if (top < 64) {
+    top = Math.round(pt.y + 42);
+  }
+  top = Math.max(58, Math.min(window.innerHeight - popH - 16, top));
+  signpostPopover.style.left = `${left}px`;
+  signpostPopover.style.top = `${top}px`;
+}
+
+function showSignpostPopover(portal: PortalState): void {
+  if (!signpostPopover) return;
+  if (activeSignpostPortal?.id === portal.id) {
+    hideSignpostPopover();
+    return;
+  }
+  hidePlayerActionPopover();
+  activeSignpostPortal = portal;
+  renderer.setSelectedSignpostPortalId(portal.id);
+
+  const zoneDef = WORLD_MAP_ZONE_MAP[portal.targetZoneId];
+  const isQuestLocked = Boolean(
+    portal.requiredQuestUnlock && selfPlayer && !hasQuestUnlock(selfPlayer, portal.requiredQuestUnlock)
+  );
+  const accent = isQuestLocked ? '#f59e0b' : (zoneDef?.accentColor ?? '#facc15');
+  const zoneName = zoneDef?.name ?? portal.label;
+  const dir = portal.edge ?? 'east';
+  const dirLabel =
+    dir === 'east'
+      ? 'East Path →'
+      : dir === 'west'
+        ? '← West Path'
+        : dir === 'north'
+          ? '↑ North Path'
+          : '↓ South Path';
+
+  let levelBadge = 'All Levels';
+  let kindBadge = '';
+  if (zoneDef) {
+    if (zoneDef.kind === 'combat') {
+      const range = zoneDef.levelLabel.replace(/^Combat\s+/i, '');
+      levelBadge = `⚔ Est. ${range}`;
+      kindBadge = 'Combat Zone';
+    } else if (zoneDef.kind === 'town') {
+      levelBadge = '🛡 Safe • All Levels';
+      kindBadge = 'Safe Capital';
+    } else {
+      levelBadge = `✦ ${zoneDef.levelLabel}`;
+      kindBadge = 'Safe Zone';
+    }
+  } else {
+    const lvMatch = portal.label.match(/Lv\.?\s*[\d–-]+/i);
+    levelBadge = lvMatch ? `⚔ Est. ${lvMatch[0]}` : 'Zone Transition';
+  }
+
+  const subtitle = zoneDef?.subtitle ?? '';
+  const lockHtml =
+    isQuestLocked && portal.lockedHint
+      ? `<div class="signpost-pop-lock">🔒 ${escapeHudHtml(portal.lockedHint)}</div>`
+      : '';
+
+  signpostPopover.style.setProperty('--sign-accent', accent);
+  signpostPopover.innerHTML = `
+    <div class="signpost-pop-head">
+      <div class="signpost-pop-title-col">
+        <span class="signpost-pop-kicker">🪧 ${escapeHudHtml(dirLabel)}</span>
+        <strong class="signpost-pop-name">${escapeHudHtml(zoneName)}</strong>
+      </div>
+      <button type="button" class="signpost-pop-close" data-signpost-close="1" aria-label="Close">✕</button>
+    </div>
+    <div class="signpost-pop-badges">
+      <span class="signpost-level-pill">${escapeHudHtml(levelBadge)}</span>
+      ${kindBadge ? `<span class="signpost-kind-pill">${escapeHudHtml(kindBadge)}</span>` : ''}
+    </div>
+    ${subtitle ? `<div class="signpost-pop-sub">${escapeHudHtml(subtitle)}</div>` : ''}
+    ${lockHtml}
+  `;
+  signpostPopover.hidden = false;
+  signpostPopover.style.zIndex = String(++topWindowZ);
+  positionSignpostPopover();
+}
+
+signpostPopover?.addEventListener('click', (ev) => {
+  const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('button');
+  if (!btn) return;
+  if (btn.dataset.signpostClose) {
+    hapticTap(false);
+    hideSignpostPopover();
+  }
+});
+
 function hidePlayerActionPopover(): void {
   actionPopoverPlayer = null;
   if (playerActionPopover) {
@@ -1831,6 +1968,7 @@ function hidePlayerActionPopover(): void {
 }
 
 function showPlayerActionPopover(target: PublicPlayer): void {
+  hideSignpostPopover();
   actionPopoverPlayer = target;
   const cls = CLASS_DEFS[target.classId];
   const sub = target.subClass ? SUBCLASS_DEFS[target.subClass] : null;
@@ -2058,6 +2196,10 @@ window.addEventListener('keydown', (ev) => {
     }
     if (isEquipTooltipOpen()) {
       dismissEquipTooltip();
+      return;
+    }
+    if (activeSignpostPortal) {
+      hideSignpostPopover();
       return;
     }
     if (actionPopoverPlayer) {
@@ -3735,6 +3877,11 @@ document.addEventListener('pointerdown', (ev) => {
     // Allow canvas tap handler to replace/close it; dismiss if tapping elsewhere in HUD
     if (target && target !== canvas) {
       hidePlayerActionPopover();
+    }
+  }
+  if (activeSignpostPortal && signpostPopover && (!target || !signpostPopover.contains(target))) {
+    if (target && target !== canvas) {
+      hideSignpostPopover();
     }
   }
 });

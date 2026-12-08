@@ -29,6 +29,7 @@ import {
   getPlayerQuestPoints,
   getPlayerXpMultiplier,
   getPortalRect,
+  getPortalSignpostPos,
   getQuestStatus,
   getQuickConsumableSlots,
   getSkillRank,
@@ -45,6 +46,7 @@ import {
   isJunkSellableItem,
   isPointInPortal,
   isPointInTelegraph,
+  isTileWalkable,
   ITEM_TEMPLATES,
   LEGENDARY_ASPECTS,
   MAX_INVENTORY_SIZE,
@@ -73,6 +75,7 @@ import {
   WORLD_BOSS_INITIAL_DELAY_MS,
   WORLD_BOSS_INTERVAL_MS,
   WORLD_BOSS_ROTATION,
+  WORLD_MAP_ZONE_MAP,
   WORLD_MAP_ZONES,
   ZONE_DIARIES,
   ZONE_DIARY_MAP,
@@ -322,11 +325,13 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(ranger.x).toBeGreaterThan(7.3);
     expect(ranger.y).toBeGreaterThanOrEqual(0.75); // Never clips into solid y=0 tree row
 
-    // Walking smoothly into East portal (22, 8) transitions to Whispering Meadows!
-    ranger.x = 21.1;
+    // Walking smoothly right up to the East edge portal transitions to Whispering Meadows!
+    ranger.x = 22.2;
     ranger.y = 8;
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 1, vy: 0 }, 2000);
-    world.tick(2200);
+    for (let t = 2050; t <= 2250; t += 50) {
+      world.tick(t);
+    }
     expect(ranger.zoneId).toBe('meadows');
   });
 
@@ -4782,14 +4787,20 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(skel.targetPlayerId).toBe(knight.id);
   });
 
-  it('uses expanded rectangular path transition hitboxes across open roads with safe non-bouncing landing coordinates', async () => {
-    // 1. Every overworld portal uses seamless rectangular 'path' style and generous area (>= 2.4 sq tiles)
+  it('uses tight edge-hugging rectangular path transitions, safe landing coords, and valid roadside zone signposts', async () => {
+    // 1. Every overworld portal uses seamless rectangular 'path' style, hugs within 0.95 tiles of its edge,
+    // has safe non-bouncing landing coords, and places a walkable roadside signpost outside the trigger rect!
     for (const [zoneId, bp] of Object.entries(OVERWORLD_BLUEPRINTS)) {
       for (const portal of bp.map.portals) {
         expect(portal.style).toBe('path');
         const r = getPortalRect(portal);
-        const area = (r.maxX - r.minX) * (r.maxY - r.minY);
-        expect(area, `${zoneId}:${portal.id} rect area`).toBeGreaterThanOrEqual(2.4);
+        const w = r.maxX - r.minX;
+        const h = r.maxY - r.minY;
+        const depth = portal.edge === 'west' || portal.edge === 'east' ? w : h;
+        const width = portal.edge === 'west' || portal.edge === 'east' ? h : w;
+        expect(depth, `${zoneId}:${portal.id} edge protrusion depth`).toBeLessThanOrEqual(0.95);
+        expect(depth, `${zoneId}:${portal.id} walkable trigger depth`).toBeGreaterThanOrEqual(0.8);
+        expect(width, `${zoneId}:${portal.id} road mouth span`).toBeGreaterThanOrEqual(2.0);
 
         // Destination landing coordinate must NEVER overlap any return portal rect in the target zone!
         const destBp = OVERWORLD_BLUEPRINTS[portal.targetZoneId];
@@ -4800,11 +4811,27 @@ describe('Lutik MMORPG Core Systems', () => {
             `${zoneId}:${portal.id} lands inside ${portal.targetZoneId}:${destPortal.id}`
           ).toBe(false);
         }
+
+        // Roadside signpost sits on a walkable on-map tile beside the portal (outside the trigger rect)
+        const sp = getPortalSignpostPos(bp.map, portal);
+        expect(sp.x, `${zoneId}:${portal.id} signpost x`).toBeGreaterThan(0.4);
+        expect(sp.x, `${zoneId}:${portal.id} signpost x`).toBeLessThan(bp.map.width - 0.4);
+        expect(sp.y, `${zoneId}:${portal.id} signpost y`).toBeGreaterThan(0.4);
+        expect(sp.y, `${zoneId}:${portal.id} signpost y`).toBeLessThan(bp.map.height - 0.4);
+        expect(isTileWalkable(bp.map, sp.x, sp.y), `${zoneId}:${portal.id} signpost walkable`).toBe(true);
+        const insidePortal = sp.x >= r.minX && sp.x <= r.maxX && sp.y >= r.minY && sp.y <= r.maxY;
+        expect(insidePortal, `${zoneId}:${portal.id} signpost must stay outside portal rect`).toBe(false);
+
+        // Destination zone metadata supplies both zone name and level/safety label for signpost tooltips
+        const zoneInfo = WORLD_MAP_ZONE_MAP[portal.targetZoneId];
+        expect(zoneInfo, `${zoneId}:${portal.id} WORLD_MAP_ZONE_MAP entry`).toBeTruthy();
+        expect(zoneInfo.name.length).toBeGreaterThan(0);
+        expect(zoneInfo.levelLabel.length).toBeGreaterThan(0);
       }
     }
 
-    // 2. Walking into the bottom lane of Valenhold's West road mouth (y=9.25, far from old single-tile y=8 orb)
-    // triggers Mirrorlake Shores cleanly and does NOT bounce back on subsequent ticks!
+    // 2. Standing 1.5 tiles inside Valenhold's West road (x=1.0, center cx=1.5) must NOT prematurely teleport;
+    // walking closer onto the very edge tile (cx <= 0.9) triggers Mirrorlake Shores with zero bounce-back!
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
@@ -4812,16 +4839,21 @@ describe('Lutik MMORPG Core Systems', () => {
     const westPortal = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.id === 'portal_to_mirrorlake')!;
     expect(distanceToPortal(10, 8, westPortal)).toBeGreaterThan(5);
 
-    traveler.x = 1.65;
+    traveler.x = 1.0; // center cx = 1.5 (would have teleported immediately under old 1.85-tile rect!)
     traveler.y = 9.25; // Bottom lane of the 2-tile-tall open dirt road!
     world.tick(1000);
+    expect(traveler.zoneId).toBe('valenhold');
+
+    // Walk westward close to the map edge -> transitions cleanly into Mirrorlake Shores
     world.handleMessage(traveler.id, { type: 'move_stick', vx: -1, vy: 0 }, 1000);
-    world.tick(1250);
+    for (let t = 1050; t <= 1350; t += 50) {
+      world.tick(t);
+    }
     expect(traveler.zoneId).toBe('mirrorlake');
 
     // Stop moving and tick past the 750ms teleport cooldown -> must stay safely in Mirrorlake (zero bounce-back!)
-    world.handleMessage(traveler.id, { type: 'move_stick', vx: 0, vy: 0 }, 1250);
-    for (let t = 1300; t <= 2600; t += 100) {
+    world.handleMessage(traveler.id, { type: 'move_stick', vx: 0, vy: 0 }, 1350);
+    for (let t = 1400; t <= 2700; t += 100) {
       world.tick(t);
     }
     expect(traveler.zoneId).toBe('mirrorlake');

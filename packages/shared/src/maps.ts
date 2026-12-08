@@ -47,6 +47,106 @@ export function distanceToPortal(px: number, py: number, portal: PortalState): n
   return Math.hypot(cx - clampedX, cy - clampedY);
 }
 
+export interface PortalSignpostPos {
+  /** World X coordinate in tile units (base center of the roadside signpost) */
+  x: number;
+  /** World Y coordinate in tile units (base center of the roadside signpost) */
+  y: number;
+  /** Direction the signpost board arrow points toward */
+  direction: 'north' | 'south' | 'east' | 'west';
+}
+
+/**
+ * Computes a clean, deterministic roadside position just beside a zone portal mouth
+ * for the tiny tappable wooden signpost — always on a walkable tile outside the
+ * portal trigger rectangle and clear of NPCs, resource nodes, and blocking border canopies.
+ */
+export function getPortalSignpostPos(map: ZoneMapData, portal: PortalState): PortalSignpostPos {
+  const r = getPortalRect(portal);
+  const edge = portal.edge ?? 'west';
+
+  const candidates: Array<{ x: number; y: number }> = [];
+  if (edge === 'west') {
+    candidates.push(
+      { x: r.maxX + 0.48, y: r.minY - 0.34 },
+      { x: r.maxX + 0.48, y: r.maxY + 0.34 },
+      { x: r.maxX + 0.42, y: r.minY + 0.32 },
+      { x: r.maxX + 0.42, y: r.maxY - 0.32 }
+    );
+  } else if (edge === 'east') {
+    candidates.push(
+      { x: r.minX - 0.48, y: r.minY - 0.34 },
+      { x: r.minX - 0.48, y: r.maxY + 0.34 },
+      { x: r.minX - 0.42, y: r.minY + 0.32 },
+      { x: r.minX - 0.42, y: r.maxY - 0.32 }
+    );
+  } else if (edge === 'north') {
+    candidates.push(
+      { x: r.minX - 0.38, y: r.maxY + 0.48 },
+      { x: r.maxX + 0.38, y: r.maxY + 0.48 },
+      { x: r.maxX - 0.28, y: r.maxY + 0.48 },
+      { x: r.minX + 0.28, y: r.maxY + 0.48 }
+    );
+  } else {
+    candidates.push(
+      { x: r.maxX + 0.38, y: r.minY - 0.62 },
+      { x: r.minX - 0.38, y: r.minY - 0.62 },
+      { x: r.maxX - 0.38, y: r.minY - 0.55 },
+      { x: r.minX + 0.38, y: r.minY - 0.55 }
+    );
+  }
+
+  const isInsideRect = (x: number, y: number): boolean =>
+    x >= r.minX - 0.05 && x <= r.maxX + 0.05 && y >= r.minY - 0.05 && y <= r.maxY + 0.05;
+
+  const isBlockedByEntity = (x: number, y: number): boolean => {
+    for (const npc of map.npcs) {
+      if (Math.hypot(x - (npc.x + 0.5), y - (npc.y + 0.5)) < 0.75) return true;
+    }
+    for (const node of map.resourceNodes ?? []) {
+      if (Math.hypot(x - (node.x + 0.5), y - (node.y + 0.5)) < 0.75) return true;
+    }
+    return false;
+  };
+
+  let best: { x: number; y: number; score: number } | null = null;
+  for (let i = 0; i < candidates.length; i++) {
+    const c = candidates[i];
+    if (c.x < 0.45 || c.x > map.width - 0.45 || c.y < 0.45 || c.y > map.height - 0.45) continue;
+    if (isInsideRect(c.x, c.y)) continue;
+    if (!isTileWalkable(map, c.x, c.y)) continue;
+    if (isBlockedByEntity(c.x, c.y)) continue;
+
+    // Slight preference for earlier natural shoulder candidates and spots whose south neighbor isn't a tall tree canopy
+    const southClear = isTileWalkable(map, c.x, Math.min(map.height - 0.1, c.y + 0.65)) ? 1 : 0;
+    const score = (candidates.length - i) * 2 + southClear;
+    if (!best || score > best.score) {
+      best = { x: c.x, y: c.y, score };
+    }
+  }
+
+  if (best) {
+    return { x: best.x, y: best.y, direction: edge };
+  }
+
+  // Ultimate fallback: clamped just outside the inner face of the portal rect
+  const cx = (r.minX + r.maxX) * 0.5;
+  const cy = (r.minY + r.maxY) * 0.5;
+  const fx =
+    edge === 'west'
+      ? Math.min(map.width - 0.5, r.maxX + 0.5)
+      : edge === 'east'
+        ? Math.max(0.5, r.minX - 0.5)
+        : cx;
+  const fy =
+    edge === 'north'
+      ? Math.min(map.height - 0.5, r.maxY + 0.5)
+      : edge === 'south'
+        ? Math.max(0.5, r.minY - 0.5)
+        : cy;
+  return { x: fx, y: fy, direction: edge };
+}
+
 const SOLID_TILES = new Set<TileType>(['water', 'wall', 'tree', 'fountain']);
 
 export const PLAYER_SPEED_TILES_PER_SEC = 2.24;
@@ -406,7 +506,7 @@ function buildValenhold(): ZoneBlueprint {
           targetZoneId: 'mirrorlake',
           targetX: 23,
           targetY: 8,
-          rect: { minX: 0, maxX: 1.85, minY: 7.9, maxY: 10.1 },
+          rect: { minX: 0, maxX: 0.9, minY: 7.9, maxY: 10.1 },
           edge: 'west',
           style: 'path'
         },
@@ -418,7 +518,7 @@ function buildValenhold(): ZoneBlueprint {
           targetZoneId: 'ironpeak',
           targetX: 12,
           targetY: 15,
-          rect: { minX: 3.9, maxX: 6.1, minY: 0, maxY: 1.85 },
+          rect: { minX: 3.9, maxX: 6.1, minY: 0, maxY: 0.9 },
           edge: 'north',
           style: 'path'
         },
@@ -430,7 +530,7 @@ function buildValenhold(): ZoneBlueprint {
           targetZoneId: 'whisperwood',
           targetX: 12,
           targetY: 15,
-          rect: { minX: 17.9, maxX: 20.1, minY: 0, maxY: 1.85 },
+          rect: { minX: 17.9, maxX: 20.1, minY: 0, maxY: 0.9 },
           edge: 'north',
           style: 'path'
         },
@@ -442,7 +542,7 @@ function buildValenhold(): ZoneBlueprint {
           targetZoneId: 'meadows',
           targetX: 2,
           targetY: 9,
-          rect: { minX: 22.0, maxX: 24, minY: 7.9, maxY: 10.1 },
+          rect: { minX: 23.1, maxX: 24, minY: 7.9, maxY: 10.1 },
           edge: 'east',
           style: 'path'
         },
@@ -454,7 +554,7 @@ function buildValenhold(): ZoneBlueprint {
           targetZoneId: 'ruins',
           targetX: 11,
           targetY: 2,
-          rect: { minX: 10.9, maxX: 13.1, minY: 16.15, maxY: 18 },
+          rect: { minX: 10.9, maxX: 13.1, minY: 17.1, maxY: 18 },
           edge: 'south',
           style: 'path'
         }
@@ -544,7 +644,7 @@ function buildMeadows(): ZoneBlueprint {
           targetZoneId: 'valenhold',
           targetX: 21,
           targetY: 8,
-          rect: { minX: 0, maxX: 1.85, minY: 8.9, maxY: 11.1 },
+          rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
           edge: 'west',
           style: 'path'
         },
@@ -556,7 +656,7 @@ function buildMeadows(): ZoneBlueprint {
           targetZoneId: 'ruins',
           targetX: 2,
           targetY: 9,
-          rect: { minX: 26.15, maxX: 28, minY: 8.9, maxY: 11.1 },
+          rect: { minX: 27.1, maxX: 28, minY: 8.9, maxY: 11.1 },
           edge: 'east',
           style: 'path'
         }
@@ -667,7 +767,7 @@ function buildRuins(): ZoneBlueprint {
           targetZoneId: 'valenhold',
           targetX: 11,
           targetY: 15,
-          rect: { minX: 10.9, maxX: 13.1, minY: 0, maxY: 1.85 },
+          rect: { minX: 10.9, maxX: 13.1, minY: 0, maxY: 0.9 },
           edge: 'north',
           style: 'path'
         },
@@ -679,7 +779,7 @@ function buildRuins(): ZoneBlueprint {
           targetZoneId: 'meadows',
           targetX: 25,
           targetY: 9,
-          rect: { minX: 0, maxX: 1.85, minY: 7.9, maxY: 11.1 },
+          rect: { minX: 0, maxX: 0.9, minY: 7.9, maxY: 11.1 },
           edge: 'west',
           style: 'path'
         },
@@ -691,7 +791,7 @@ function buildRuins(): ZoneBlueprint {
           targetZoneId: 'sunscorched_dunes',
           targetX: 2,
           targetY: 10,
-          rect: { minX: 24.15, maxX: 26, minY: 7.9, maxY: 11.1 },
+          rect: { minX: 25.1, maxX: 26, minY: 7.9, maxY: 11.1 },
           edge: 'east',
           style: 'path'
         }
@@ -754,7 +854,7 @@ function buildPqDungeon(id: string, name: string, floor: TileType): ZoneBlueprin
           targetZoneId: 'valenhold',
           targetX: 11,
           targetY: 5,
-          rect: { minX: 9.8, maxX: 12.2, minY: 13.7, maxY: 15.2 },
+          rect: { minX: 9.9, maxX: 12.1, minY: 14.1, maxY: 15.0 },
           edge: 'south',
           style: 'path'
         }
@@ -949,7 +1049,7 @@ function buildMirrorlake(): ZoneBlueprint {
           targetZoneId: 'valenhold',
           targetX: 2,
           targetY: 8,
-          rect: { minX: 24.15, maxX: 26, minY: 7.9, maxY: 10.1 },
+          rect: { minX: 25.1, maxX: 26, minY: 7.9, maxY: 10.1 },
           edge: 'east',
           style: 'path'
         },
@@ -961,7 +1061,7 @@ function buildMirrorlake(): ZoneBlueprint {
           targetZoneId: 'whisperwood',
           targetX: 2,
           targetY: 10,
-          rect: { minX: 10.9, maxX: 13.1, minY: 0, maxY: 1.85 },
+          rect: { minX: 10.9, maxX: 13.1, minY: 0, maxY: 0.9 },
           edge: 'north',
           style: 'path'
         },
@@ -973,7 +1073,7 @@ function buildMirrorlake(): ZoneBlueprint {
           targetZoneId: 'starlight_cove',
           targetX: 11,
           targetY: 12,
-          rect: { minX: 9.5, maxX: 11.4, minY: 11.6, maxY: 13.1 },
+          rect: { minX: 9.0, maxX: 11.0, minY: 12.0, maxY: 12.85 },
           edge: 'north',
           style: 'path',
           requiredQuestUnlock: 'zone_starlight_cove',
@@ -1219,7 +1319,7 @@ function buildWhisperwood(): ZoneBlueprint {
           targetZoneId: 'valenhold',
           targetX: 18,
           targetY: 2,
-          rect: { minX: 11.9, maxX: 14.1, minY: 16.15, maxY: 18 },
+          rect: { minX: 11.9, maxX: 14.1, minY: 17.1, maxY: 18 },
           edge: 'south',
           style: 'path'
         },
@@ -1231,7 +1331,7 @@ function buildWhisperwood(): ZoneBlueprint {
           targetZoneId: 'mirrorlake',
           targetX: 11,
           targetY: 2,
-          rect: { minX: 0, maxX: 1.85, minY: 8.9, maxY: 11.1 },
+          rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
           edge: 'west',
           style: 'path'
         }
@@ -1403,7 +1503,7 @@ function buildStarlightCove(): ZoneBlueprint {
           targetZoneId: 'mirrorlake',
           targetX: 9,
           targetY: 13,
-          rect: { minX: 10.9, maxX: 13.1, minY: 13.7, maxY: 15.2 },
+          rect: { minX: 10.9, maxX: 13.1, minY: 14.1, maxY: 15.0 },
           edge: 'south',
           style: 'path'
         }
@@ -1656,7 +1756,7 @@ function buildIronpeak(): ZoneBlueprint {
           targetZoneId: 'valenhold',
           targetX: 4,
           targetY: 2,
-          rect: { minX: 11.9, maxX: 14.1, minY: 16.15, maxY: 18 },
+          rect: { minX: 11.9, maxX: 14.1, minY: 17.1, maxY: 18 },
           edge: 'south',
           style: 'path'
         },
@@ -1668,7 +1768,7 @@ function buildIronpeak(): ZoneBlueprint {
           targetZoneId: 'frostpeak_summit',
           targetX: 6,
           targetY: 17,
-          rect: { minX: 11.9, maxX: 14.1, minY: 0, maxY: 1.85 },
+          rect: { minX: 11.9, maxX: 14.1, minY: 0, maxY: 0.9 },
           edge: 'north',
           style: 'path'
         }
@@ -1850,7 +1950,7 @@ function buildSunscorchedDunes(): ZoneBlueprint {
           targetZoneId: 'ruins',
           targetX: 23,
           targetY: 9,
-          rect: { minX: 0, maxX: 1.85, minY: 7.9, maxY: 11.1 },
+          rect: { minX: 0, maxX: 0.9, minY: 7.9, maxY: 11.1 },
           edge: 'west',
           style: 'path'
         },
@@ -1862,7 +1962,7 @@ function buildSunscorchedDunes(): ZoneBlueprint {
           targetZoneId: 'frostpeak_summit',
           targetX: 22,
           targetY: 17,
-          rect: { minX: 12.9, maxX: 15.1, minY: 0, maxY: 1.85 },
+          rect: { minX: 12.9, maxX: 15.1, minY: 0, maxY: 0.9 },
           edge: 'north',
           style: 'path'
         }
@@ -2058,7 +2158,7 @@ function buildFrostpeakSummit(): ZoneBlueprint {
           targetZoneId: 'ironpeak',
           targetX: 13,
           targetY: 2,
-          rect: { minX: 4.9, maxX: 7.1, minY: 18.15, maxY: 20 },
+          rect: { minX: 4.9, maxX: 7.1, minY: 19.1, maxY: 20 },
           edge: 'south',
           style: 'path'
         },
@@ -2070,7 +2170,7 @@ function buildFrostpeakSummit(): ZoneBlueprint {
           targetZoneId: 'sunscorched_dunes',
           targetX: 14,
           targetY: 2,
-          rect: { minX: 20.9, maxX: 23.1, minY: 18.15, maxY: 20 },
+          rect: { minX: 20.9, maxX: 23.1, minY: 19.1, maxY: 20 },
           edge: 'south',
           style: 'path'
         }

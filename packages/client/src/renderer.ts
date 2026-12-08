@@ -9,6 +9,7 @@ import {
   getNpcQuestMarker,
   getPlayerMoveSpeedMultiplier,
   getPortalRect,
+  getPortalSignpostPos,
   hasQuestUnlock,
   isBoxWalkable,
   MINING_ORE_TIERS,
@@ -17,6 +18,7 @@ import {
   PLAYER_SPEED_TILES_PER_SEC,
   RARITY_TABLE,
   SPELLS,
+  WORLD_MAP_ZONE_MAP,
   type ChatMessage,
   type CombatEffectEvent,
   type EmoteId,
@@ -106,6 +108,7 @@ export type TapPickResult =
   | { kind: 'shrine'; shrine: ShrineState }
   | { kind: 'pq_chest'; chest: PqBonusChestState }
   | { kind: 'node'; node: ResourceNodeState }
+  | { kind: 'signpost'; portal: PortalState; worldX: number; worldY: number }
   | { kind: 'portal'; portal: PortalState }
   | { kind: 'loot'; loot: GroundLoot }
   | { kind: 'tile'; x: number; y: number };
@@ -163,6 +166,7 @@ export class WorldRenderer {
   } | null = null;
   private localFacing: 'left' | 'right' | null = null;
   private facingCandidateId: string | null = null;
+  private selectedSignpostPortalId: string | null = null;
 
   public map: ZoneMapData | null = null;
   public self: PlayerState | null = null;
@@ -703,6 +707,17 @@ export class WorldRenderer {
       }
     }
 
+    // Check tiny roadside zone signposts BEFORE portal rects so tapping a signpost opens info without warping
+    for (const portal of this.snapshot.portals) {
+      const sp = getPortalSignpostPos(this.map, portal);
+      const sx = sp.x * ts;
+      const sy = (sp.y - 0.28) * ts;
+      const hitR = Math.max(22, ts * 0.58);
+      if (Math.hypot(worldPxX - sx, worldPxY - sy) <= hitR) {
+        return { kind: 'signpost', portal, worldX: sp.x, worldY: sp.y };
+      }
+    }
+
     for (const portal of this.snapshot.portals) {
       const r = getPortalRect(portal);
       if (
@@ -727,6 +742,25 @@ export class WorldRenderer {
       return { kind: 'tile', x: tileX, y: tileY };
     }
     return null;
+  }
+
+  setSelectedSignpostPortalId(portalId: string | null): void {
+    this.selectedSignpostPortalId = portalId;
+  }
+
+  getSignpostScreenPos(portalId: string): { x: number; y: number } | null {
+    if (!this.map || !this.snapshot) return null;
+    const portal = this.snapshot.portals.find((p) => p.id === portalId);
+    if (!portal) return null;
+    const sp = getPortalSignpostPos(this.map, portal);
+    const ts = this.tileSize;
+    const rect = this.canvas.getBoundingClientRect();
+    const worldPxX = sp.x * ts;
+    const worldPxY = (sp.y - 0.55) * ts;
+    return {
+      x: rect.left + worldPxX - (this.camX - rect.width / 2),
+      y: rect.top + worldPxY - (this.camY - rect.height / 2)
+    };
   }
 
   private render(now: number): void {
@@ -1015,8 +1049,9 @@ export class WorldRenderer {
         ctx.lineJoin = 'round';
         const cx = rx + rw * 0.5;
         const cy = ry + rh * 0.5;
-        const chevSize = Math.max(5, ts * 0.16);
-        const shift = (slide - 0.5) * ts * 0.55;
+        const chevSize = Math.max(4, Math.min(ts * 0.14, (edge === 'west' || edge === 'east' ? rw : rh) * 0.18));
+        const maxSpan = edge === 'west' || edge === 'east' ? rw : rh;
+        const shift = (slide - 0.5) * Math.min(ts * 0.44, maxSpan * 0.44);
         ctx.beginPath();
         if (edge === 'west') {
           const x = cx - shift;
@@ -1521,6 +1556,22 @@ export class WorldRenderer {
           }
         });
       }
+    }
+
+    // Tiny tappable wooden roadside signposts beside each zone portal
+    for (const portal of this.snapshot.portals) {
+      const sp = getPortalSignpostPos(this.map, portal);
+      const isQuestLocked =
+        Boolean(portal.requiredQuestUnlock) && !hasQuestUnlock(this.self, portal.requiredQuestUnlock!);
+      const isLocked = isQuestLocked || Boolean(portal.locked);
+      const isSelected = this.selectedSignpostPortalId === portal.id;
+      const dist = Math.hypot(selfPos.x + 0.5 - sp.x, selfPos.y + 0.5 - sp.y);
+      yItems.push({
+        sortY: sp.y * ts,
+        draw: () => {
+          this.drawPortalSignpost(ctx, sp.x * ts, sp.y * ts, ts, sp.direction, portal, isLocked, isSelected, dist, now);
+        }
+      });
     }
 
     // PQ Obelisks (and 3-Plate Rune Combination Puzzle Plates!)
@@ -4263,6 +4314,175 @@ export class WorldRenderer {
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, rx * 0.42, 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  /**
+   * Renders a tiny 16-bit pixel-art wooden roadside signpost beside a zone portal.
+   * Shows a directional arrow-plank (or front-facing board for N/S exits) tinted with a subtle
+   * destination safety/combat gem, plus a warm golden highlight when selected.
+   */
+  private drawPortalSignpost(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    ts: number,
+    direction: 'north' | 'south' | 'east' | 'west',
+    portal: PortalState,
+    isLocked: boolean,
+    isSelected: boolean,
+    distTiles: number,
+    now: number
+  ): void {
+    const bx = Math.round(x);
+    const by = Math.round(y);
+    const u = Math.max(1.5, ts / 26);
+    const r = (n: number) => Math.round(n * u);
+    const zoneDef = WORLD_MAP_ZONE_MAP[portal.targetZoneId];
+    const accent = isLocked ? '#f59e0b' : (zoneDef?.accentColor ?? '#facc15');
+
+    ctx.save();
+
+    // Subtle ground shadow + active selection ring
+    this.drawShadow(ctx, bx, by + r(0.35), ts * 0.18);
+    if (isSelected) {
+      const pulse = 0.72 + 0.24 * Math.sin(now / 180);
+      ctx.strokeStyle = `rgba(250, 204, 21, ${pulse.toFixed(3)})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(bx, by + r(0.35), ts * 0.26, ts * 0.12, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Small mossy stone pebble anchor at post foot
+    ctx.fillStyle = '#3b2b1d';
+    ctx.fillRect(bx - r(2.2), by - r(1.1), r(4.4), r(1.5));
+    ctx.fillStyle = '#73685c';
+    ctx.fillRect(bx - r(1.8), by - r(0.9), r(1.4), r(0.9));
+    ctx.fillRect(bx + r(0.7), by - r(0.8), r(1.1), r(0.8));
+
+    // Weathered vertical timber post
+    ctx.fillStyle = '#24140a';
+    ctx.fillRect(bx - r(1.5), by - r(11.6), r(3.0), r(11.2));
+    ctx.fillStyle = '#8b572e';
+    ctx.fillRect(bx - r(0.9), by - r(11.0), r(1.0), r(10.1));
+    ctx.fillStyle = '#653a1b';
+    ctx.fillRect(bx + r(0.1), by - r(11.0), r(0.8), r(10.1));
+    // Post top bevel highlight
+    ctx.fillStyle = '#a87042';
+    ctx.fillRect(bx - r(0.9), by - r(11.0), r(1.8), r(0.8));
+
+    // Sign board geometry (directional arrow for E/W, compact beveled tablet for N/S)
+    const boardTop = by - r(10.2);
+    const boardH = r(5.2);
+
+    if (isSelected) {
+      ctx.shadowColor = '#facc15';
+      ctx.shadowBlur = 7;
+    }
+
+    if (direction === 'east' || direction === 'west') {
+      const dir = direction === 'east' ? 1 : -1;
+      const tailX = bx - dir * r(4.2);
+      const neckX = bx + dir * r(4.8);
+      const tipX = bx + dir * r(7.2);
+      const midY = boardTop + Math.round(boardH / 2);
+
+      // Dark wood outline polygon
+      ctx.fillStyle = isSelected ? '#fde047' : '#24140a';
+      ctx.beginPath();
+      ctx.moveTo(tailX - dir * r(0.7), boardTop - r(0.7));
+      ctx.lineTo(neckX, boardTop - r(0.7));
+      ctx.lineTo(tipX + dir * r(0.8), midY);
+      ctx.lineTo(neckX, boardTop + boardH + r(0.7));
+      ctx.lineTo(tailX - dir * r(0.7), boardTop + boardH + r(0.7));
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Warm cedar plank face
+      ctx.fillStyle = '#c89253';
+      ctx.beginPath();
+      ctx.moveTo(tailX, boardTop);
+      ctx.lineTo(neckX - dir * r(0.3), boardTop);
+      ctx.lineTo(tipX - dir * r(0.3), midY);
+      ctx.lineTo(neckX - dir * r(0.3), boardTop + boardH);
+      ctx.lineTo(tailX, boardTop + boardH);
+      ctx.closePath();
+      ctx.fill();
+
+      // Top sunlight highlight & lower plank shade
+      const leftEdge = Math.min(tailX, neckX - dir * r(0.3));
+      const plankW = Math.abs(neckX - dir * r(0.3) - tailX);
+      ctx.fillStyle = '#e5bc82';
+      ctx.fillRect(leftEdge, boardTop, plankW, r(1.0));
+      ctx.fillStyle = '#976430';
+      ctx.fillRect(leftEdge, boardTop + boardH - r(1.0), plankW, r(1.0));
+
+      // Tiny carved lettering lines
+      ctx.fillStyle = '#513016';
+      ctx.fillRect(bx - r(1.6), boardTop + r(1.8), r(4.2), r(0.8));
+      ctx.fillRect(bx - r(1.2), boardTop + r(3.1), r(3.0), r(0.8));
+
+      // Tiny zone-color enamel dot/gem near the tail of the sign
+      const gemX = bx - dir * r(3.2);
+      ctx.fillStyle = '#24140a';
+      ctx.fillRect(gemX - r(0.8), midY - r(0.9), r(1.8), r(1.8));
+      ctx.fillStyle = accent;
+      ctx.fillRect(gemX - r(0.5), midY - r(0.6), r(1.2), r(1.2));
+    } else {
+      const bw = r(10.8);
+      const bl = bx - Math.round(bw / 2);
+
+      // Dark wood outline (warm gold rim when selected)
+      ctx.fillStyle = isSelected ? '#fde047' : '#24140a';
+      ctx.fillRect(bl - r(0.7), boardTop - r(0.7), bw + r(1.4), boardH + r(1.4));
+      ctx.shadowBlur = 0;
+
+      // Cedar board body + bevels
+      ctx.fillStyle = '#c89253';
+      ctx.fillRect(bl, boardTop, bw, boardH);
+      ctx.fillStyle = '#e5bc82';
+      ctx.fillRect(bl, boardTop, bw, r(1.0));
+      ctx.fillStyle = '#976430';
+      ctx.fillRect(bl, boardTop + boardH - r(1.0), bw, r(1.0));
+
+      // Tiny etched lettering beside a crisp N/S chevron
+      ctx.fillStyle = '#513016';
+      ctx.fillRect(bl + r(1.5), boardTop + r(1.7), r(3.4), r(0.8));
+      ctx.fillRect(bl + r(1.5), boardTop + r(3.0), r(2.6), r(0.8));
+
+      // Directional mini-chevron etched on right side of the board
+      const chevX = bl + bw - r(3.1);
+      const chevY = boardTop + Math.round(boardH / 2);
+      ctx.strokeStyle = '#3b210e';
+      ctx.lineWidth = Math.max(1.4, u * 0.85);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      if (direction === 'north') {
+        ctx.moveTo(chevX - r(1.3), chevY + r(0.7));
+        ctx.lineTo(chevX, chevY - r(0.9));
+        ctx.lineTo(chevX + r(1.3), chevY + r(0.7));
+      } else {
+        ctx.moveTo(chevX - r(1.3), chevY - r(0.7));
+        ctx.lineTo(chevX, chevY + r(0.9));
+        ctx.lineTo(chevX + r(1.3), chevY - r(0.7));
+      }
+      ctx.stroke();
+
+      // Tiny zone-color enamel nail/gem on top-left corner of the board
+      ctx.fillStyle = accent;
+      ctx.fillRect(bl + r(0.7), boardTop + r(0.6), r(1.2), r(1.2));
+    }
+
+    // Subtle tiny glint pixel when player approaches so the signpost quietly invites tapping
+    if (distTiles <= 4.8 || isSelected) {
+      const glint = 0.45 + 0.55 * Math.sin(now / 320 + portal.x * 1.3);
+      ctx.fillStyle = `rgba(255, 250, 214, ${(glint * 0.85).toFixed(3)})`;
+      ctx.fillRect(bx - r(0.4), boardTop - r(0.3), r(1.0), r(1.0));
+    }
+
+    ctx.restore();
   }
 
   private drawWorldLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string): void {
