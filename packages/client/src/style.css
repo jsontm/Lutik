@@ -9914,137 +9914,7 @@ button {
     inset 1px 1px 0 rgba(255, 240, 195, 0.42);
 }
 
-/* ==================== QUICK MOUNT PILL, PIXEL EMOTE PICKER & COLLECTIBLE MOUNTS ==================== */
-.hud-quick-actions {
-  position: relative;
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 2px;
-  align-self: flex-start;
-}
-
-.hud-action-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 26px;
-  padding: 0 8px 0 5px;
-  border-radius: 3px;
-  border: 1.5px solid rgba(164, 136, 94, 0.72);
-  background: rgba(24, 19, 14, 0.78);
-  box-shadow:
-    0 2px 0 rgba(0, 0, 0, 0.52),
-    inset 0 1px 0 rgba(255, 226, 152, 0.16);
-  color: #f4ebd8;
-  font-family: var(--font-mono);
-  font-size: 0.67rem;
-  font-weight: 700;
-  cursor: pointer;
-  backdrop-filter: blur(4px);
-  touch-action: manipulation;
-  transition: border-color 0.12s ease, background 0.12s ease, transform 0.08s ease;
-}
-
-.hud-action-pill:hover {
-  border-color: #f5c64f;
-  background: rgba(38, 29, 20, 0.9);
-}
-
-.hud-action-pill:active {
-  transform: translateY(1px);
-}
-
-.hud-action-pill.is-riding,
-.hud-action-pill.is-active {
-  border-color: #facc15;
-  background: linear-gradient(180deg, rgba(84, 62, 24, 0.92), rgba(44, 32, 13, 0.94));
-  color: #fef08a;
-  box-shadow:
-    0 0 10px rgba(250, 204, 21, 0.34),
-    0 2px 0 rgba(0, 0, 0, 0.56);
-}
-
-.hud-pill-key {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 15px;
-  height: 15px;
-  border-radius: 2px;
-  background: rgba(255, 224, 138, 0.14);
-  border: 1px solid rgba(255, 224, 138, 0.4);
-  color: #fde68a;
-  font-size: 0.58rem;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.hud-pill-emoji {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.76rem;
-  line-height: 1;
-}
-
-.hud-pill-sprite {
-  width: 18px;
-  height: 14px;
-  image-rendering: pixelated;
-  object-fit: contain;
-}
-
-.emote-picker-popover {
-  position: absolute;
-  top: calc(100% + 5px);
-  left: 0;
-  z-index: 48;
-  width: 224px;
-  padding: 6px;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
-  border-radius: 3px;
-  background: linear-gradient(180deg, #3a3127 0%, #221c16 100%);
-  border: 2px solid #d6a84c;
-  box-shadow:
-    0 0 0 2px var(--osrs-ink),
-    inset 1px 1px 0 rgba(255, 232, 168, 0.35),
-    0 10px 26px rgba(0, 0, 0, 0.78);
-}
-
-.emote-pick-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding: 5px 2px;
-  border-radius: 2px;
-  border: 1.5px solid #594b3b;
-  background: linear-gradient(180deg, #473d31 0%, #2a231b 100%);
-  color: #f4ebd8;
-  font-family: var(--font-mono);
-  font-size: 0.56rem;
-  font-weight: 700;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.emote-pick-btn:hover {
-  border-color: #facc15;
-  background: linear-gradient(180deg, #5d4d37 0%, #3a2e1f 100%);
-  color: #fef08a;
-}
-
-.emote-pick-img {
-  width: 22px;
-  height: 22px;
-  image-rendering: pixelated;
-}
-
+/* ==================== POLISHED PIXEL EMOTES (CHAT MENU) & COLLECTIBLE MOUNTS ==================== */
 .mount-portrait-box {
   width: 52px;
   height: 44px;
@@ -10074,14 +9944,470 @@ button {
   opacity: 0.78;
 }
 
-.is-phone-compact .hud-pill-key {
-  display: none;
+/* Chat Window Integrated Pixel Emote Shelf */
+.chat-emote-shelf {
+  margin: 8px 0 6px;
+  padding: 7px 8px 8px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(38, 31, 24, 0.94) 0%, rgba(22, 18, 14, 0.96) 100%);
+  border: 1.5px solid rgba(176, 142, 86, 0.52);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 172, 0.12);
 }
 
-.is-phone-compact .hud-action-pill {
-  height: 24px;
-  padding: 0 7px;
+.chat-emote-shelf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+  letter-spacing: 0.03em;
+}
+
+.chat-emote-shelf-hint {
+  font-size: 0.6rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.chat-emote-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.chat-emote-tile {
+  --emote-accent: #facc15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 4px 4px;
+  border-radius: 3px;
+  border: 1.5px solid rgba(108, 92, 72, 0.72);
+  background: linear-gradient(180deg, #3b3227 0%, #241e17 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 200, 0.14),
+    0 2px 0 rgba(0, 0, 0, 0.45);
+  color: #f4ebd8;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.12s ease, transform 0.1s ease, background 0.12s ease, box-shadow 0.12s ease;
+}
+
+.chat-emote-tile:hover {
+  border-color: var(--emote-accent);
+  background: linear-gradient(180deg, #4f4130 0%, #30261b 100%);
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--emote-accent) 32%, transparent),
+    inset 0 1px 0 rgba(255, 244, 214, 0.25);
+  transform: translateY(-1px);
+}
+
+.chat-emote-tile:active {
+  transform: translateY(1px) scale(0.97);
+}
+
+.chat-emote-tile.is-fired {
+  animation: emoteFiredPop 0.34s ease-out;
+}
+
+@keyframes emoteFiredPop {
+  0% {
+    transform: scale(0.92);
+    border-color: var(--emote-accent);
+  }
+  50% {
+    transform: scale(1.07);
+    border-color: #ffffff;
+    box-shadow: 0 0 14px color-mix(in srgb, var(--emote-accent) 60%, transparent);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.chat-emote-frame {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  background: radial-gradient(circle at 50% 40%, rgba(255, 250, 236, 0.16), rgba(12, 9, 7, 0.45));
+  border: 1px solid rgba(255, 232, 185, 0.14);
+}
+
+.chat-emote-img {
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+}
+
+.chat-emote-label {
   font-size: 0.64rem;
+  font-weight: 700;
+  color: #f6eedc;
+  line-height: 1.1;
+}
+
+.chat-emote-cmd {
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  color: var(--ink-muted);
+  line-height: 1;
+}
+
+.is-phone-compact .chat-log {
+  height: 148px;
+}
+
+@media (max-height: 500px) {
+  .chat-log {
+    height: 110px;
+  }
+
+  .chat-emote-frame {
+    width: 28px;
+    height: 28px;
+  }
+
+  .chat-emote-img {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+/* ==================== PERSISTENT ALWAYS-AVAILABLE HUD CHAT BOX ==================== */
+.hud-chat-box {
+  position: fixed;
+  left: calc(12px + var(--safe-left));
+  bottom: calc(12px + var(--safe-bottom));
+  width: 320px;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  border-radius: 4px;
+  background: rgba(16, 13, 10, 0.62);
+  border: 1px solid rgba(164, 136, 94, 0.48);
+  box-shadow:
+    0 3px 12px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0 rgba(255, 230, 174, 0.12);
+  backdrop-filter: blur(4px);
+  pointer-events: auto;
+  transition: width 0.14s ease, background 0.14s ease;
+}
+
+.hud-chat-box:focus-within {
+  background: rgba(18, 14, 11, 0.84);
+  border-color: rgba(214, 168, 76, 0.78);
+}
+
+.hud-chat-box.is-collapsed {
+  width: auto;
+  min-width: 112px;
+  background: rgba(16, 13, 10, 0.56);
+}
+
+.hud-chat-header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 3px;
+  border-bottom: 1px solid rgba(164, 136, 94, 0.24);
+}
+
+.hud-chat-box.is-collapsed .hud-chat-header {
+  border-bottom: none;
+}
+
+.hud-chat-toggle {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: none;
+  background: transparent;
+  color: rgba(244, 234, 212, 0.94);
+  font-size: 0.65rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.85);
+}
+
+.hud-chat-toggle:hover {
+  background: rgba(255, 224, 148, 0.1);
+}
+
+.hud-chat-title {
+  white-space: nowrap;
+}
+
+.hud-chat-unread {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #1a1106;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 800;
+  text-shadow: none;
+}
+
+.hud-chat-chevron {
+  margin-left: auto;
+  font-size: 0.66rem;
+  color: rgba(244, 234, 212, 0.78);
+}
+
+.hud-chat-popout-btn {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  border: 1px solid rgba(164, 136, 94, 0.34);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(236, 222, 194, 0.85);
+  font-size: 0.66rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hud-chat-popout-btn:hover {
+  border-color: #f5c64f;
+  color: #fef08a;
+  background: rgba(245, 198, 79, 0.14);
+}
+
+.hud-chat-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 6px 5px;
+}
+
+.hud-chat-messages {
+  max-height: 82px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.68rem;
+  line-height: 1.3;
+  color: rgba(245, 238, 224, 0.94);
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.88);
+  scrollbar-width: thin;
+}
+
+.hud-chat-empty {
+  color: rgba(206, 194, 174, 0.72);
+  font-size: 0.63rem;
+  font-style: italic;
+}
+
+.hud-chat-line {
+  word-break: break-word;
+}
+
+.hud-chat-form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hud-chat-channel-btn {
+  flex: 0 0 auto;
+  min-width: 24px;
+  height: 26px;
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(164, 136, 94, 0.56);
+  background: rgba(30, 24, 18, 0.88);
+  color: #e7dcc6;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hud-chat-channel-btn.chan-party {
+  border-color: rgba(74, 222, 128, 0.65);
+  color: #86efac;
+  background: rgba(16, 40, 24, 0.88);
+}
+
+.hud-chat-channel-btn.chan-guild {
+  border-color: rgba(250, 204, 21, 0.65);
+  color: #fde047;
+  background: rgba(48, 35, 14, 0.88);
+}
+
+.hud-chat-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 3px;
+  border: 1px solid rgba(164, 136, 94, 0.44);
+  background: rgba(10, 8, 6, 0.68);
+  color: #f8f2e4;
+  font-size: 0.7rem;
+  outline: none;
+}
+
+.hud-chat-input::placeholder {
+  color: rgba(198, 184, 160, 0.62);
+}
+
+.hud-chat-input:focus {
+  border-color: #f5c64f;
+  background: rgba(12, 10, 8, 0.92);
+}
+
+.hud-chat-emote-btn,
+.hud-chat-send-btn {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  border: 1px solid rgba(164, 136, 94, 0.56);
+  background: rgba(34, 27, 20, 0.88);
+  color: #f4ebd8;
+  font-size: 0.72rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hud-chat-emote-btn:hover,
+.hud-chat-emote-btn.is-active,
+.hud-chat-send-btn:hover {
+  border-color: #f5c64f;
+  background: rgba(68, 52, 24, 0.92);
+  color: #fef08a;
+}
+
+.hud-chat-emote-icon {
+  width: 18px;
+  height: 18px;
+  image-rendering: pixelated;
+}
+
+.hud-chat-emote-tray {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 5px);
+  z-index: 30;
+  padding: 6px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(48, 39, 30, 0.97) 0%, rgba(24, 19, 14, 0.98) 100%);
+  border: 1.5px solid #d6a84c;
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    0 8px 22px rgba(0, 0, 0, 0.72);
+}
+
+.hud-emote-mini-btn {
+  --emote-accent: #facc15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 4px 2px;
+  border-radius: 2px;
+  border: 1px solid rgba(108, 92, 72, 0.72);
+  background: linear-gradient(180deg, #3c3328 0%, #241e17 100%);
+  color: #f4ebd8;
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hud-emote-mini-btn:hover {
+  border-color: var(--emote-accent);
+  background: linear-gradient(180deg, #524231 0%, #31271c 100%);
+  color: #fef08a;
+}
+
+.hud-emote-mini-img {
+  width: 22px;
+  height: 22px;
+  image-rendering: pixelated;
+}
+
+/* Responsive Persistent Chat Box Positioning (clear of left joystick & right combat fan) */
+@media (max-height: 500px) {
+  .hud-chat-box {
+    left: calc(134px + var(--safe-left));
+    bottom: calc(8px + var(--safe-bottom));
+    width: min(272px, calc(100vw - 420px));
+  }
+
+  .hud-chat-box.is-collapsed {
+    width: auto;
+    min-width: 98px;
+  }
+
+  .hud-chat-messages {
+    max-height: 54px;
+    font-size: 0.62rem;
+  }
+
+  .hud-chat-input {
+    height: 24px;
+    font-size: 0.64rem;
+  }
+
+  .hud-chat-channel-btn,
+  .hud-chat-emote-btn,
+  .hud-chat-send-btn {
+    height: 24px;
+    min-width: 22px;
+  }
+}
+
+@media (max-width: 520px) {
+  .hud-chat-box {
+    left: calc(8px + var(--safe-left));
+    bottom: calc(166px + var(--safe-bottom));
+    width: min(232px, calc(100vw - 140px));
+  }
+
+  .hud-chat-box.is-collapsed {
+    width: auto;
+    min-width: 96px;
+  }
+
+  .hud-chat-messages {
+    max-height: 62px;
+    font-size: 0.63rem;
+  }
 }
 
 /* =========================================================================
@@ -10614,13 +10940,13 @@ button {
 }
 
 #game-screen.is-tablet-touch .party-sidebar {
-  top: calc(78px + var(--safe-top));
+  top: calc(50px + var(--safe-top));
   left: calc(12px + var(--safe-left));
   width: 118px;
 }
 
 #game-screen.is-tablet-touch .toast-stack {
-  top: calc(78px + var(--safe-top));
+  top: calc(50px + var(--safe-top));
   left: calc(12px + var(--safe-left));
   width: min(260px, 38vw);
 }
@@ -10629,16 +10955,27 @@ button {
 #game-screen.is-tablet-touch:has(#hud-buffs:not([hidden])) .toast-stack,
 #game-screen.is-tablet-touch:has(#pinned-quest-hud:not([hidden])) .party-sidebar,
 #game-screen.is-tablet-touch:has(#pinned-quest-hud:not([hidden])) .toast-stack {
-  top: calc(110px + var(--safe-top));
+  top: calc(82px + var(--safe-top));
 }
 
 #game-screen.is-tablet-touch:has(#hud-buffs:not([hidden])):has(#pinned-quest-hud:not([hidden])) .party-sidebar,
 #game-screen.is-tablet-touch:has(#hud-buffs:not([hidden])):has(#pinned-quest-hud:not([hidden])) .toast-stack {
-  top: calc(138px + var(--safe-top));
+  top: calc(112px + var(--safe-top));
 }
 
 #game-screen.is-tablet-touch:has(#party-sidebar:not([hidden])) .toast-stack {
   left: calc(138px + var(--safe-left));
+}
+
+#game-screen.is-tablet-touch .hud-chat-box {
+  left: calc(148px + var(--safe-left));
+  bottom: calc(12px + var(--safe-bottom));
+  width: min(320px, calc(100vw - 498px));
+}
+
+#game-screen.is-tablet-touch .hud-chat-box.is-collapsed {
+  width: auto;
+  min-width: 108px;
 }
 
 #game-screen.is-tablet-touch .toast {
