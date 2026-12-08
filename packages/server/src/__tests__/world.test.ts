@@ -3,6 +3,7 @@ import {
   canFitItemInInventory,
   CLASS_DEFS,
   COLLECTION_LOG_CATEGORIES,
+  computeEquipmentComparison,
   computePlayerStats,
   createItemInstance,
   evaluateDiaryProgress,
@@ -13,6 +14,7 @@ import {
   getCollectionLogSummary,
   getCookingBurnChance,
   getEffectiveItemStats,
+  getJunkSellSummary,
   getNpcQuestMarker,
   getPartyXpPoolMultiplier,
   getPlayerCoreStats,
@@ -29,6 +31,8 @@ import {
   isAimableAttackSpell,
   isAimableMovementSpell,
   isAimableSpell,
+  isDamageSkinUnlocked,
+  isJunkSellableItem,
   ITEM_TEMPLATES,
   LEGENDARY_ASPECTS,
   MAX_INVENTORY_SIZE,
@@ -2992,6 +2996,106 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(iceWiz.shieldHp).toBeGreaterThanOrEqual(90);
     expect(iceWiz.buffs.some((b) => b.id === 'self_frost_armor' && b.iconKey === 'frost_armor')).toBe(true);
     expect(computePlayerStats(iceWiz, 1450).damageReductionPct).toBeCloseTo(0.15, 2);
+  });
+
+  it('supports Equipment Comparison Deltas, Item Locking, Sell-All Common Junk, Pinned Quest HUD, and Collectible Damage Skins', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('PolishHero', 'knight', (m) => msgs.push(m));
+
+    // 1. Equipment Comparison Deltas (vs equipped weapon & vs empty slot)
+    const equippedWep = hero.equipment.weapon!;
+    expect(equippedWep).toBeTruthy();
+    const eqStats = getEffectiveItemStats(equippedWep);
+    const strongerBlade = createItemInstance('iron_runeblade', { id: 'strong_blade', rarity: 'rare' });
+    const strongerDeltas = computeEquipmentComparison(getEffectiveItemStats(strongerBlade), equippedWep);
+    const atkDelta = strongerDeltas.find((d) => d.key === 'attack');
+    expect(atkDelta).toBeTruthy();
+    expect(atkDelta!.delta).toBe((getEffectiveItemStats(strongerBlade).attack ?? 0) - (eqStats.attack ?? 0));
+    expect(atkDelta!.formatted.startsWith('+')).toBe(true);
+
+    const emptyRing = createItemInstance('signet_of_lutik', { id: 'ring_1', rarity: 'uncommon' });
+    const emptySlotDeltas = computeEquipmentComparison(getEffectiveItemStats(emptyRing), undefined);
+    expect(emptySlotDeltas.length).toBeGreaterThan(0);
+    expect(emptySlotDeltas.every((d) => d.delta > 0)).toBe(true);
+
+    // 2. Item Locking & Safe Sell-All Common Junk
+    const junk1 = createItemInstance('squire_hauberk', { id: 'junk_1', rarity: 'common' });
+    const junkLocked = createItemInstance('iron_coif', { id: 'junk_locked', rarity: 'common' });
+    const upgradedCommon = createItemInstance('leather_bracers', { id: 'upg_common', rarity: 'common' });
+    upgradedCommon.upgradeLevel = 1;
+    const rareArmor = createItemInstance('squire_hauberk', { id: 'rare_armor', rarity: 'rare' });
+    hero.inventory.push(junk1, junkLocked, upgradedCommon, rareArmor);
+
+    // Lock junkLocked -> selling it directly must fail!
+    world.handleMessage(hero.id, { type: 'toggle_lock_item', itemId: junkLocked.id }, 1000);
+    expect(junkLocked.locked).toBe(true);
+    expect(isJunkSellableItem(junk1)).toBe(true);
+    expect(isJunkSellableItem(junkLocked)).toBe(false);
+    expect(isJunkSellableItem(upgradedCommon)).toBe(false);
+    expect(isJunkSellableItem(rareArmor)).toBe(false);
+
+    const goldBeforeLockedSell = hero.gold;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'sell_item', itemId: junkLocked.id }, 1050);
+    expect(hero.gold).toBe(goldBeforeLockedSell);
+    expect(hero.inventory.some((i) => i.id === junkLocked.id)).toBe(true);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('locked'))).toBe(true);
+
+    // Sell-All Common Junk -> sells ONLY junk1, preserves locked/upgraded/rare/potions!
+    const expectedSummary = getJunkSellSummary(hero);
+    expect(expectedSummary.itemIds).toEqual([junk1.id]);
+    const goldBeforeBulk = hero.gold;
+    world.handleMessage(hero.id, { type: 'sell_all_junk' }, 1100);
+    expect(hero.gold).toBe(goldBeforeBulk + expectedSummary.totalGold);
+    expect(hero.inventory.some((i) => i.id === junk1.id)).toBe(false);
+    expect(hero.inventory.some((i) => i.id === junkLocked.id)).toBe(true);
+    expect(hero.inventory.some((i) => i.id === upgradedCommon.id)).toBe(true);
+    expect(hero.inventory.some((i) => i.id === rareArmor.id)).toBe(true);
+
+    // Unlock junkLocked -> now single sell succeeds!
+    world.handleMessage(hero.id, { type: 'toggle_lock_item', itemId: junkLocked.id }, 1150);
+    expect(junkLocked.locked).toBe(false);
+    world.handleMessage(hero.id, { type: 'sell_item', itemId: junkLocked.id }, 1200);
+    expect(hero.inventory.some((i) => i.id === junkLocked.id)).toBe(false);
+
+    // 3. Pinned Mini Quest Tracker (reject unstarted, auto-pin on accept, toggle unpin/pin)
+    world.handleMessage(hero.id, { type: 'pin_quest', questId: 'quest_line_and_lure' }, 1250);
+    expect(hero.pinnedQuestId ?? null).toBeNull();
+
+    const toMirrorlake = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.targetZoneId === 'mirrorlake')!;
+    hero.x = toMirrorlake.x;
+    hero.y = toMirrorlake.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: toMirrorlake.id }, 1280);
+    expect(hero.zoneId).toBe('mirrorlake');
+
+    const angler = OVERWORLD_BLUEPRINTS.mirrorlake.map.npcs.find((n) => n.id === 'npc_angler')!;
+    hero.x = angler.x;
+    hero.y = angler.y + 1;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_angler', action: 'accept_quest', questId: 'quest_line_and_lure' },
+      1300
+    );
+    expect(hero.pinnedQuestId).toBe('quest_line_and_lure');
+
+    // Toggle unpin -> null, toggle pin again -> quest_line_and_lure
+    world.handleMessage(hero.id, { type: 'pin_quest', questId: 'quest_line_and_lure' }, 1350);
+    expect(hero.pinnedQuestId).toBeNull();
+    world.handleMessage(hero.id, { type: 'pin_quest', questId: 'quest_line_and_lure' }, 1400);
+    expect(hero.pinnedQuestId).toBe('quest_line_and_lure');
+
+    // 4. Collectible Damage Skins (unlock gating & equipping)
+    expect(isDamageSkinUnlocked(hero, 'classic')).toBe(true);
+    expect(isDamageSkinUnlocked(hero, 'ember')).toBe(false);
+    world.handleMessage(hero.id, { type: 'set_damage_skin', skinId: 'ember' }, 1450);
+    expect(hero.damageSkin ?? 'classic').toBe('classic');
+
+    hero.level = 3;
+    expect(isDamageSkinUnlocked(hero, 'ember')).toBe(true);
+    world.handleMessage(hero.id, { type: 'set_damage_skin', skinId: 'ember' }, 1500);
+    expect(hero.damageSkin).toBe('ember');
   });
 });
 

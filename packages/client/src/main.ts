@@ -7,12 +7,15 @@ import {
   getConsumableQuantity,
   getNpcQuestMarker,
   getPartyXpBonusPct,
+  getQuestProgress,
   getQuickConsumableSlots,
+  getStageProgressCounts,
   isAimableMovementSpell,
   isAimableSpell,
   ITEM_TEMPLATES,
   MAX_CHARACTER_SLOTS,
   MAX_INVENTORY_SIZE,
+  QUEST_DEFINITIONS,
   SPELLS,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
@@ -315,6 +318,25 @@ const attackStickKnob = document.getElementById('attack-stick-knob')!;
 const autoAttackIcon = document.getElementById('auto-attack-icon')!;
 const hpPotCount = document.getElementById('hp-pot-count')!;
 const mpPotCount = document.getElementById('mp-pot-count')!;
+const pinnedQuestHud = document.getElementById('pinned-quest-hud')!;
+const btnPinnedQuestOpen = document.getElementById('btn-pinned-quest-open') as HTMLButtonElement;
+const pinnedQuestTitle = document.getElementById('pinned-quest-title')!;
+const pinnedQuestObj = document.getElementById('pinned-quest-obj')!;
+const btnPinnedQuestUnpin = document.getElementById('btn-pinned-quest-unpin') as HTMLButtonElement;
+let lastPinnedQuestSig = '';
+let lastDamageSkinSig = '';
+
+btnPinnedQuestOpen.addEventListener('click', () => {
+  if (!selfPlayer?.pinnedQuestId) return;
+  selectedQuestId = selfPlayer.pinnedQuestId;
+  openGameModal('quests');
+});
+
+btnPinnedQuestUnpin.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  if (!selfPlayer?.pinnedQuestId) return;
+  network.send({ type: 'pin_quest', questId: null });
+});
 
 const windowLayer = document.getElementById('window-layer')!;
 
@@ -2585,6 +2607,15 @@ const STATIC_LIVE_SKIP_WINDOWS = new Set<ModalId>(['chat', 'codex', 'settings', 
 
 function refreshOpenModalIfChanged(): void {
   if (openWindows.size === 0 || !selfPlayer) return;
+
+  if (openWindows.has('settings')) {
+    const skinSig = `${selfPlayer.damageSkin ?? 'classic'}|${selfPlayer.level}|${Object.keys(selfPlayer.quests ?? {}).length}|${Object.keys(selfPlayer.collectionLog ?? {}).length}|${selfPlayer.claimedDiaries?.length ?? 0}`;
+    if (skinSig !== lastDamageSkinSig) {
+      lastDamageSkinSig = skinSig;
+      renderGameWindow('settings');
+    }
+  }
+
   let hasLiveWindow = false;
   for (const id of openWindows.keys()) {
     if (!STATIC_LIVE_SKIP_WINDOWS.has(id)) {
@@ -2604,6 +2635,7 @@ function refreshOpenModalIfChanged(): void {
     qi: selfPlayer.questItems,
     qc: selfPlayer.quickConsumables,
     qu: selfPlayer.quests,
+    pinQ: selfPlayer.pinnedQuestId ?? null,
     selQ: selectedQuestId,
     qFilt: questFilter,
     qSrch: questSearch,
@@ -3193,6 +3225,28 @@ function updateHud(): void {
   }
 
   renderInviteBanner();
+
+  // Pinned Mini Quest Tracker Pill (1-line translucent objective HUD)
+  const pinnedId = selfPlayer.pinnedQuestId ?? null;
+  const pinnedDef = pinnedId ? QUEST_DEFINITIONS[pinnedId] : undefined;
+  const pinnedRec = pinnedDef ? getQuestProgress(selfPlayer, pinnedDef.id) : null;
+  if (pinnedDef && pinnedRec && pinnedRec.status === 'in_progress') {
+    const activeStage = pinnedDef.stages[pinnedRec.stage];
+    const counts = activeStage ? getStageProgressCounts(selfPlayer, pinnedDef, pinnedRec.stage) : null;
+    const objText = activeStage
+      ? `${activeStage.objectiveLabel}${counts ? ` (${counts.current}/${counts.target})` : ''}`
+      : pinnedDef.shortSummary;
+    const pinSig = `${pinnedDef.id}|${pinnedRec.stage}|${objText}`;
+    if (pinSig !== lastPinnedQuestSig || pinnedQuestHud.hidden) {
+      lastPinnedQuestSig = pinSig;
+      pinnedQuestTitle.textContent = pinnedDef.name;
+      pinnedQuestObj.textContent = objText;
+      pinnedQuestHud.hidden = false;
+    }
+  } else if (!pinnedQuestHud.hidden) {
+    lastPinnedQuestSig = '';
+    pinnedQuestHud.hidden = true;
+  }
 
   // Flexible Q & E Quick Consumable Slots (supports any bound Potion or Cooked Food!)
   const [qTplId, eTplId] = getQuickConsumableSlots(selfPlayer);

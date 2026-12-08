@@ -147,7 +147,11 @@ export interface ItemInstance {
   icon: string;
   description: string;
   sellValue: number;
+  /** When true, prevents accidental selling, bulk junk selling, or trading */
+  locked?: boolean;
 }
+
+export type DamageSkinId = 'classic' | 'ember' | 'frost' | 'retro' | 'starlight';
 
 export interface SkillProgress {
   level: number;
@@ -382,6 +386,8 @@ export interface PlayerState {
   activeActionBar?: number; // 0-based active index into actionBars
   quickConsumables?: [string, string]; // [Q slot templateId, E slot templateId], defaults to ['health_potion', 'mana_potion']
   quests?: Record<string, QuestProgressRecord>; // compact per-quest progress map (unstarted quests omitted -> 0 bytes)
+  pinnedQuestId?: string | null; // active quest pinned to the HUD mini-tracker
+  damageSkin?: DamageSkinId; // MapleStory-style collectible floating combat number skin
   spellCooldowns: Record<string, number>; // spellId -> timestamp ms when ready
   targetId: string | null;
   partyId: string | null;
@@ -924,6 +930,10 @@ export type ClientMessage =
   | { type: 'pq_buy_reward'; templateId: string }
   | { type: 'rift_enter'; tier: number }
   | { type: 'rift_leave' }
+  | { type: 'toggle_lock_item'; itemId: string }
+  | { type: 'sell_all_junk' }
+  | { type: 'pin_quest'; questId: string | null }
+  | { type: 'set_damage_skin'; skinId: DamageSkinId }
   | { type: 'chat'; channel: 'global' | 'party' | 'guild'; text: string }
   | { type: 'ping'; clientTime: number };
 

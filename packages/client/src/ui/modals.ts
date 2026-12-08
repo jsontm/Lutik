@@ -4,11 +4,13 @@ import {
   checkQuestRequirements,
   CLASS_DEFS,
   COLLECTION_LOG_CATEGORIES,
+  computeEquipmentComparison,
   computeGuildBonuses,
   computePlayerStats,
   COOKING_RECIPES,
   CORE_STAT_KEYS,
   CORE_STAT_META,
+  DAMAGE_SKIN_LIST,
   evaluateDiaryProgress,
   FISHING_SPOT_TIERS,
   getBestToolInInventory,
@@ -18,6 +20,7 @@ import {
   getCookingBurnChance,
   getDefaultScrollSlots,
   getEffectiveItemStats,
+  getJunkSellSummary,
   getPartyXpBonusPct,
   getPartyXpPoolMultiplier,
   getPlayerCoreStats,
@@ -42,6 +45,7 @@ import {
   GUILD_RALLY_COOLDOWN_MS,
   hasDiaryPerk,
   hasQuestUnlock,
+  isDamageSkinUnlocked,
   ITEM_TEMPLATES,
   LEGENDARY_ASPECTS,
   MAX_ACTION_BARS,
@@ -74,6 +78,7 @@ import {
   type ChatMessage,
   type ClientMessage,
   type CoreStatKey,
+  type DamageSkinId,
   type EquipSlot,
   type GuildEmblem,
   type GuildState,
@@ -263,6 +268,54 @@ const SLOT_PLACEHOLDER_ICONS: Record<EquipSlot, string> = {
 
 const LEFT_EQUIP_SLOTS: EquipSlot[] = ['helm', 'armor', 'gloves', 'boots'];
 const RIGHT_EQUIP_SLOTS: EquipSlot[] = ['weapon', 'offhand', 'cape', 'amulet', 'ring'];
+
+function renderEquipCompareHtml(
+  player: PlayerState,
+  candidateStats: StatBlock | undefined,
+  slot: EquipSlot | undefined,
+  compact = false
+): string {
+  if (!slot || !candidateStats) return '';
+  const equipped = player.equipment[slot];
+  const deltas = computeEquipmentComparison(candidateStats, equipped);
+  if (!equipped) {
+    const chips = deltas
+      .map((d) => `<span class="cmp-chip cmp-up">${esc(d.formatted)}</span>`)
+      .join('');
+    return `
+      <div class="equip-compare-row${compact ? ' is-compact' : ''}">
+        <span class="compare-label">Empty ${SLOT_LABELS[slot]}:</span>
+        ${chips || '<span class="cmp-chip cmp-up">New Slot</span>'}
+      </div>`;
+  }
+  const eqName = `${equipped.name}${equipped.upgradeLevel > 0 ? ` +${equipped.upgradeLevel}` : ''}`;
+  const chips =
+    deltas.length > 0
+      ? deltas
+          .map(
+            (d) =>
+              `<span class="cmp-chip ${d.delta > 0 ? 'cmp-up' : 'cmp-down'}">${esc(d.formatted)}</span>`
+          )
+          .join('')
+      : '<span class="cmp-chip cmp-same">= Same Stats</span>';
+  return `
+    <div class="equip-compare-row${compact ? ' is-compact' : ''}">
+      <span class="compare-label">vs ${esc(eqName)}:</span>
+      ${chips}
+    </div>`;
+}
+
+function renderSellJunkBtnHtml(player: PlayerState, compact = false): string {
+  const summary = getJunkSellSummary(player);
+  const label = compact
+    ? summary.count > 0
+      ? `Sell Junk (${summary.count} • ${summary.totalGold}g)`
+      : 'No Junk'
+    : summary.count > 0
+      ? `Sell Common Gear (${summary.count} • ${summary.totalGold}g)`
+      : 'No Common Junk';
+  return `<button type="button" id="btn-sell-all-junk" class="btn-secondary btn-xs sell-junk-btn${summary.count > 0 ? ' has-junk' : ''}" ${summary.count === 0 ? 'disabled' : ''} title="Sells unlocked Common (+0, un-scrolled) gear only. Never touches Rare+, upgraded, or locked items.">${label}</button>`;
+}
 
 function renderItemIconTile(
   templateId: string,
@@ -753,6 +806,8 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       const sid = item.setId ?? tpl?.setId;
       const setBadge = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)} Set</span>` : '';
       const scrollBadge = getItemScrollBadge(item);
+      const compareHtml =
+        item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, true) : '';
 
       inspectorHtml = `
         <div class="compact-inspector-card" style="border-color:${r.color}99;">
@@ -760,7 +815,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
             ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
             <div class="compact-inspector-meta">
               <div class="compact-inspector-head">
-                <strong class="item-name" style="color:${r.color}">${esc(item.name)}${upgSuffix}${qtySuffix}</strong>
+                <strong class="item-name" style="color:${r.color}">${item.locked ? '🔒 ' : ''}${esc(item.name)}${upgSuffix}${qtySuffix}</strong>
                 <button type="button" class="compact-inspector-close" data-close-bag-inspect="1" aria-label="Close">✕</button>
               </div>
               <div class="compact-inspector-sub">
@@ -769,6 +824,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
               <div class="item-stats-line">${statLine}</div>
             </div>
           </div>
+          ${compareHtml}
           ${renderLegendaryAspectCallout(item, false)}
           ${reqLine}
           ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
@@ -786,7 +842,8 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                 ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
                 : ''
             }
-            <button type="button" class="btn-danger btn-xs" data-sell="${item.id}">Sell (${item.sellValue + item.upgradeLevel * 15}g)</button>
+            <button type="button" class="btn-secondary btn-xs btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to prevent selling or trading'}">${item.locked ? '🔒 Locked' : '🔓 Lock'}</button>
+            <button type="button" class="btn-danger btn-xs" data-sell="${item.id}" ${item.locked ? 'disabled title="Unlock item first"' : ''}>Sell (${item.sellValue + item.upgradeLevel * 15}g)</button>
           </div>
         </div>`;
     } else if (inspectedQi) {
@@ -828,14 +885,15 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
               return `
                 <button
                   type="button"
-                  class="compact-icon-tile${isSel ? ' is-selected' : ''}"
+                  class="compact-icon-tile${isSel ? ' is-selected' : ''}${item.locked ? ' is-item-locked' : ''}"
                   data-inspect-bag="${item.id}"
                   style="border-color:${isSel ? '#ffe07d' : r.color};"
-                  title="${esc(item.name)}"
+                  title="${esc(item.name)}${item.locked ? ' (Locked)' : ''}"
                   aria-label="${esc(item.name)}"
                 >
                   <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
                   ${boundKey ? `<span class="compact-tile-key">${boundKey}</span>` : reqFail ? `<span class="compact-tile-warn">!</span>` : ''}
+                  ${item.locked ? `<span class="compact-tile-lock" aria-hidden="true">🔒</span>` : ''}
                   ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
                   ${item.quantity > 1 ? `<span class="compact-tile-qty">×${item.quantity}</span>` : ''}
                 </button>`;
@@ -881,9 +939,12 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       </div>
       ${inspectorHtml}
       <div>
-        <h3 class="section-heading">
-          Backpack (${player.inventory.length} / ${MAX_INVENTORY_SIZE})${player.inventory.length >= MAX_INVENTORY_SIZE ? ' <span style="color:var(--warning)">— FULL</span>' : ''}
-        </h3>
+        <div class="bag-section-bar">
+          <h3 class="section-heading" style="margin:0;">
+            Backpack (${player.inventory.length}/${MAX_INVENTORY_SIZE})${player.inventory.length >= MAX_INVENTORY_SIZE ? ' <span style="color:var(--warning)">— FULL</span>' : ''}
+          </h3>
+          ${renderSellJunkBtnHtml(player, true)}
+        </div>
         ${bagTilesHtml}
       </div>
       ${compactQuestPouchHtml}
@@ -966,15 +1027,18 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
               const sid = item.setId ?? tpl?.setId;
               const setBadge = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)} Set</span>` : '';
               const scrollBadge = getItemScrollBadge(item);
+              const compareHtml =
+                item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, false) : '';
               return `
-                <div class="item-card item-card-with-sprite" style="border-color: ${r.color}44">
+                <div class="item-card item-card-with-sprite${item.locked ? ' item-card-locked' : ''}" style="border-color: ${r.color}44">
                   ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity })}
                   <div class="item-card-content">
                     <div class="item-card-top">
-                      <span class="item-name" style="color: ${r.color}">${esc(item.name)}${upgSuffix}${qtySuffix}</span>
+                      <span class="item-name" style="color: ${r.color}">${item.locked ? '🔒 ' : ''}${esc(item.name)}${upgSuffix}${qtySuffix}</span>
                       <span class="item-rarity-pill" style="color: ${r.color}">${tagLabel}</span>
                     </div>
                     <div class="item-stats-line">${statLine}</div>
+                    ${compareHtml}
                     ${renderLegendaryAspectCallout(item)}
                     ${reqLine}
                     ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
@@ -992,7 +1056,8 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                           ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
                           : ''
                       }
-                      <button type="button" class="btn-danger" data-sell="${item.id}">Sell (${item.sellValue + item.upgradeLevel * 15}g)</button>
+                      <button type="button" class="btn-secondary btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to protect from selling & trading'}">${item.locked ? '🔒 Locked' : '🔓 Lock'}</button>
+                      <button type="button" class="btn-danger" data-sell="${item.id}" ${item.locked ? 'disabled title="Unlock item first"' : ''}>Sell (${item.sellValue + item.upgradeLevel * 15}g)</button>
                     </div>
                   </div>
                 </div>`;
@@ -1025,15 +1090,24 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         </div>
       </div>
       <div>
-        <h3 class="section-heading">
-          Backpack (${player.inventory.length} / ${MAX_INVENTORY_SIZE})${player.inventory.length >= MAX_INVENTORY_SIZE ? ' <span style="color:var(--warning)">— FULL</span>' : ''}
-        </h3>
+        <div class="bag-section-bar">
+          <h3 class="section-heading" style="margin:0;">
+            Backpack (${player.inventory.length} / ${MAX_INVENTORY_SIZE})${player.inventory.length >= MAX_INVENTORY_SIZE ? ' <span style="color:var(--warning)">— FULL</span>' : ''}
+          </h3>
+          ${renderSellJunkBtnHtml(player, false)}
+        </div>
         <div style="display:flex; flex-direction:column; gap:7px;">${bagCards}</div>
       </div>
       ${questPouchHtml}
     `;
   }
 
+  container.querySelector<HTMLButtonElement>('#btn-sell-all-junk')?.addEventListener('click', () => {
+    ctx.send({ type: 'sell_all_junk' });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-toggle-lock]').forEach((btn) => {
+    btn.addEventListener('click', () => ctx.send({ type: 'toggle_lock_item', itemId: btn.dataset.toggleLock! }));
+  });
   container.querySelectorAll<HTMLButtonElement>('[data-equip]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'equip_item', itemId: btn.dataset.equip! }));
   });
@@ -1944,6 +2018,10 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
     const rarity: Rarity = tpl.defaultRarity ?? 'epic';
     const r = RARITY_TABLE[rarity];
     const canAfford = ownedPqTokens >= offer.tokenCost;
+    const compareHtml =
+      tpl.kind === 'equipment' && tpl.slot && tpl.baseStats
+        ? renderEquipCompareHtml(player, tpl.baseStats, tpl.slot, false)
+        : '';
     return `
       <div class="item-card item-card-with-sprite" style="border-color:${r.color}55;">
         ${renderItemIconTile(offer.templateId, rarity, { compact: true })}
@@ -1953,6 +2031,7 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
             <span class="item-rarity-pill" style="color:#38bdf8;">${offer.tokenCost} PQ Tokens</span>
           </div>
           <div class="item-stats-line">${esc(offer.note)}</div>
+          ${compareHtml}
           <div class="item-stats-line" style="color:var(--ink-muted);">${esc(tpl.description)}</div>
           <div class="item-actions">
             <button type="button" class="btn-primary btn-xs" data-pq-buy="${offer.templateId}" ${canAfford ? '' : 'disabled'}>
@@ -2515,6 +2594,10 @@ function renderCompactShopGrid(
       const reqUnlock = getRequiredQuestUnlockForTemplate(selectedOffer.templateId);
       const isLocked = Boolean(reqUnlock && !hasQuestUnlock(player, reqUnlock));
       const lockMeta = reqUnlock ? QUEST_UNLOCK_METADATA[reqUnlock] : null;
+      const compareHtml =
+        tpl.kind === 'equipment' && tpl.slot && tpl.baseStats
+          ? renderEquipCompareHtml(player, tpl.baseStats, tpl.slot, true)
+          : '';
       inspectorHtml = `
         <div class="compact-inspector-card" style="border-color:${r.color}99;">
           <div class="compact-inspector-top">
@@ -2531,6 +2614,7 @@ function renderCompactShopGrid(
               <div class="item-stats-line">${esc(tpl.description)}</div>
             </div>
           </div>
+          ${compareHtml}
           ${
             isLocked && lockMeta
               ? `<div class="quest-lock-note">🔒 Complete <strong>${esc(lockMeta.questName)}</strong> to unlock</div>`
@@ -2582,6 +2666,10 @@ function renderCompactShopGrid(
     <div class="compact-shop-grid">${tilesHtml}</div>
   `;
 
+  container.querySelector<HTMLButtonElement>('#btn-sell-all-junk')?.addEventListener('click', () => {
+    ctx.send({ type: 'sell_all_junk' });
+  });
+
   container.querySelectorAll<HTMLButtonElement>('[data-inspect-shop]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.inspectShop!;
@@ -2607,7 +2695,10 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
       container,
       ctx,
       MERCHANT_STOCK,
-      `<div style="font-size:0.78rem; color:var(--ink-muted);">Your Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></div>`,
+      `<div class="bag-section-bar" style="margin-bottom:2px;">
+        <div style="font-size:0.76rem; color:var(--ink-muted);">Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></div>
+        ${renderSellJunkBtnHtml(player, true)}
+      </div>`,
       () => renderMerchant(container, ctx),
       false
     );
@@ -2621,6 +2712,10 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
     const reqUnlock = getRequiredQuestUnlockForTemplate(offer.templateId);
     const isLocked = Boolean(reqUnlock && !hasQuestUnlock(player, reqUnlock));
     const lockMeta = reqUnlock ? QUEST_UNLOCK_METADATA[reqUnlock] : null;
+    const compareHtml =
+      tpl.kind === 'equipment' && tpl.slot && tpl.baseStats
+        ? renderEquipCompareHtml(player, tpl.baseStats, tpl.slot, false)
+        : '';
     return `
       <div class="item-card item-card-with-sprite${isLocked ? ' shop-item-locked' : ''}">
         ${renderItemIconTile(offer.templateId, shopRarity, { compact: true })}
@@ -2630,6 +2725,7 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
             <span class="gold-pill">${offer.price}g</span>
           </div>
           <div class="item-stats-line">${esc(tpl.description)}</div>
+          ${compareHtml}
           ${
             isLocked && lockMeta
               ? `<div class="quest-lock-note">🔒 Quest Required: <strong>${esc(lockMeta.questName)}</strong></div>`
@@ -2645,10 +2741,16 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
   }).join('');
 
   container.innerHTML = `
-    <div style="font-size:0.8rem; color:var(--ink-muted);">Your Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></div>
+    <div class="bag-section-bar">
+      <div style="font-size:0.8rem; color:var(--ink-muted);">Your Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></div>
+      ${renderSellJunkBtnHtml(player, false)}
+    </div>
     <div class="shop-grid">${rows}</div>
   `;
 
+  container.querySelector<HTMLButtonElement>('#btn-sell-all-junk')?.addEventListener('click', () => {
+    ctx.send({ type: 'sell_all_junk' });
+  });
   container.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'buy_item', templateId: btn.dataset.buy! }));
   });
@@ -2769,6 +2871,41 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
         <button id="modal-btn-zoom" type="button" class="btn-secondary">${esc(ctx.zoomLabel)}</button>
       </div>
     </div>
+
+    <div class="settings-summary-card damage-skin-card">
+      <div class="damage-skin-header">
+        <div>
+          <strong>Combat Damage Skins</strong>
+          <div class="settings-toggle-desc">Customize your floating combat hits &amp; critical strikes (MapleStory style).</div>
+        </div>
+        <span class="item-rarity-pill" style="color:var(--gold-bright);">
+          ${DAMAGE_SKIN_LIST.filter((s) => isDamageSkinUnlocked(ctx.player, s.id)).length} / ${DAMAGE_SKIN_LIST.length} Unlocked
+        </span>
+      </div>
+      <div class="damage-skin-grid">
+        ${DAMAGE_SKIN_LIST.map((skin) => {
+          const unlocked = isDamageSkinUnlocked(ctx.player, skin.id);
+          const active = (ctx.player.damageSkin ?? 'classic') === skin.id;
+          return `
+            <button
+              type="button"
+              class="damage-skin-tile${active ? ' is-active' : ''}${unlocked ? '' : ' is-locked'}"
+              data-damage-skin="${skin.id}"
+              ${unlocked ? '' : 'disabled'}
+              title="${esc(unlocked ? skin.tagline : `Locked: ${skin.unlockLabel}`)}"
+            >
+              <div class="damage-skin-preview">
+                <span class="dmg-sample-hit" style="color:${skin.hitColor}; font-family:${skin.fontFamily}; text-shadow: 0 1px 0 ${skin.critOutline}, 1px 0 0 ${skin.critOutline}, -1px 0 0 ${skin.critOutline}, 0 -1px 0 ${skin.critOutline};">84</span>
+                <span class="dmg-sample-crit" style="color:${skin.critColor}; font-family:${skin.fontFamily}; text-shadow: 0 2px 0 ${skin.critOutline}, 1px 0 0 ${skin.critOutline}, -1px 0 0 ${skin.critOutline}, 0 -1px 0 ${skin.critOutline};">${esc(skin.sampleText)}</span>
+              </div>
+              <div class="damage-skin-meta">
+                <strong>${esc(skin.name)}</strong>
+                <span>${unlocked ? (active ? 'Equipped ✓' : 'Tap to Equip') : `🔒 ${esc(skin.unlockLabel)}`}</span>
+              </div>
+            </button>`;
+        }).join('')}
+      </div>
+    </div>
   `;
 
   const sizeRow = container.querySelector<HTMLElement>('#modal-minimap-size-row');
@@ -2859,6 +2996,13 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelector<HTMLButtonElement>('#modal-btn-zoom')?.addEventListener('click', () => {
     ctx.onCycleZoom();
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-damage-skin]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const skinId = btn.dataset.damageSkin as DamageSkinId | undefined;
+      if (skinId) ctx.send({ type: 'set_damage_skin', skinId });
+    });
   });
 }
 
@@ -3578,10 +3722,19 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
       .map((u) => `<div class="quest-unlock-pill">🔓 ${esc(getQuestUnlockLabel(u))}</div>`)
       .join('');
 
+    const isPinned = player.pinnedQuestId === q.id;
+    const pinBtnHtml =
+      status === 'in_progress'
+        ? `<button type="button" class="btn-secondary btn-xs btn-quest-pin${isPinned ? ' is-pinned' : ''}" data-pin-quest="${q.id}">${isPinned ? '📌 Pinned ✓' : '📌 Pin to HUD'}</button>`
+        : '';
+
     container.innerHTML = `
       <div class="quest-detail-nav">
         <button type="button" class="btn-secondary btn-xs" id="btn-quest-back">← All Quests</button>
-        <span class="quest-qp-pill">${q.questPoints} QP • ${QUEST_DIFF_LABEL[q.difficulty] ?? q.difficulty}</span>
+        <div style="display:flex; align-items:center; gap:6px; margin-left:auto;">
+          ${pinBtnHtml}
+          <span class="quest-qp-pill">${q.questPoints} QP • ${QUEST_DIFF_LABEL[q.difficulty] ?? q.difficulty}</span>
+        </div>
       </div>
 
       <div class="quest-detail-header status-${status}">
@@ -3619,6 +3772,11 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
     container.querySelector<HTMLButtonElement>('#btn-quest-back')?.addEventListener('click', () => {
       ctx.onSelectQuest(null);
     });
+    container.querySelector<HTMLButtonElement>('[data-pin-quest]')?.addEventListener('click', (ev) => {
+      const btn = ev.currentTarget as HTMLButtonElement;
+      const qid = btn.dataset.pinQuest!;
+      ctx.send({ type: 'pin_quest', questId: qid });
+    });
     return;
   }
 
@@ -3654,6 +3812,7 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
             const reqCheck = checkQuestRequirements(player, q);
             const activeStage = st === 'in_progress' ? q.stages[rec.stage] : null;
             const counts = activeStage ? getStageProgressCounts(player, q, rec.stage) : null;
+            const isPinned = st === 'in_progress' && player.pinnedQuestId === q.id;
 
             let subLine = '';
             if (st === 'in_progress' && activeStage) {
@@ -3672,21 +3831,29 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
               subLine = `Speak to ${q.startNpcName} • ${q.startLocationHint}`;
             }
 
+            const rowPinBtn =
+              st === 'in_progress'
+                ? `<button type="button" class="quest-row-pin-btn${isPinned ? ' is-pinned' : ''}" data-pin-quest="${q.id}" title="${isPinned ? 'Unpin from HUD' : 'Pin to HUD'}">${isPinned ? '📌' : '📍'}</button>`
+                : '';
+
             return `
-              <button type="button" class="quest-row status-${st}" data-quest-id="${q.id}">
-                <span class="quest-status-dot status-${st}" aria-hidden="true"></span>
-                <div class="quest-row-body">
-                  <div class="quest-row-top">
-                    <span class="quest-row-name quest-title-${st}">${esc(q.name)}</span>
-                    <span class="quest-row-badges">
-                      <span class="quest-diff-tag">${QUEST_DIFF_LABEL[q.difficulty] ?? q.difficulty}</span>
-                      <span class="quest-qp-tag">${q.questPoints} QP</span>
-                    </span>
+              <div class="quest-row-wrap">
+                <button type="button" class="quest-row status-${st}" data-quest-id="${q.id}">
+                  <span class="quest-status-dot status-${st}" aria-hidden="true"></span>
+                  <div class="quest-row-body">
+                    <div class="quest-row-top">
+                      <span class="quest-row-name quest-title-${st}">${esc(q.name)}</span>
+                      <span class="quest-row-badges">
+                        <span class="quest-diff-tag">${QUEST_DIFF_LABEL[q.difficulty] ?? q.difficulty}</span>
+                        <span class="quest-qp-tag">${q.questPoints} QP</span>
+                      </span>
+                    </div>
+                    <div class="quest-row-sub">${esc(subLine)}</div>
                   </div>
-                  <div class="quest-row-sub">${esc(subLine)}</div>
-                </div>
-                <span class="quest-row-chevron" aria-hidden="true">›</span>
-              </button>`;
+                  <span class="quest-row-chevron" aria-hidden="true">›</span>
+                </button>
+                ${rowPinBtn}
+              </div>`;
           })
           .join('')
       : `<div class="quest-empty-note">No quests match your filter.</div>`;
@@ -3730,6 +3897,13 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelectorAll<HTMLButtonElement>('[data-quest-id]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.onSelectQuest(btn.dataset.questId!));
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-pin-quest]').forEach((btn) => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      ctx.send({ type: 'pin_quest', questId: btn.dataset.pinQuest! });
+    });
   });
 
   container.querySelectorAll<HTMLButtonElement>('[data-quest-filter]').forEach((btn) => {
@@ -4190,18 +4364,23 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
       const upg = selEntry.upgradeLevel > 0 ? ` +${selEntry.upgradeLevel}` : '';
       const qty = selEntry.quantity > 1 ? ` ×${selEntry.quantity}` : '';
       const isFromBank = inspectedBankItem.source === 'bank';
+      const compareHtml =
+        selEntry.kind === 'equipment' && selEntry.slot
+          ? renderEquipCompareHtml(player, getEffectiveItemStats(selEntry), selEntry.slot, true)
+          : '';
       bankInspectorHtml = `
         <div class="compact-inspector-card" style="border-color:${r.color}99;">
           <div class="compact-inspector-top">
             ${renderItemIconTile(selEntry.templateId, selEntry.rarity, { upgradeLevel: selEntry.upgradeLevel, quantity: selEntry.quantity, compact: true })}
             <div class="compact-inspector-meta">
               <div class="compact-inspector-head">
-                <strong class="item-name" style="color:${r.color}">${esc(selEntry.name)}${upg}${qty}</strong>
+                <strong class="item-name" style="color:${r.color}">${selEntry.locked ? '🔒 ' : ''}${esc(selEntry.name)}${upg}${qty}</strong>
                 <button type="button" class="compact-inspector-close" data-close-bank-inspect="1" aria-label="Close">✕</button>
               </div>
               <div class="item-stats-line">${selEntry.kind === 'equipment' ? formatStats(getEffectiveItemStats(selEntry)) : esc(selEntry.description)}</div>
             </div>
           </div>
+          ${compareHtml}
           ${renderLegendaryAspectCallout(selEntry, true)}
           <div class="item-actions">
             ${
@@ -4219,12 +4398,13 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
       return `
         <button
           type="button"
-          class="compact-icon-tile${isSel ? ' is-selected' : ''}"
+          class="compact-icon-tile${isSel ? ' is-selected' : ''}${item.locked ? ' is-item-locked' : ''}"
           data-inspect-bank="${source}:${item.id}"
           style="border-color:${isSel ? '#ffe07d' : r.color};"
-          title="${esc(item.name)}"
+          title="${esc(item.name)}${item.locked ? ' (Locked)' : ''}"
         >
           <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
+          ${item.locked ? `<span class="compact-tile-lock" aria-hidden="true">🔒</span>` : ''}
           ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
           ${item.quantity > 1 ? `<span class="compact-tile-qty">×${item.quantity}</span>` : ''}
         </button>`;
@@ -4282,12 +4462,16 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
               const r = RARITY_TABLE[item.rarity];
               const upg = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
               const qty = item.quantity > 1 ? ` ×${item.quantity}` : '';
+              const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : undefined;
+              const compareHtml =
+                item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, true) : '';
               return `
                 <div class="bank-item-card" style="border-color:${r.color}44;">
                   ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
                   <div class="bank-item-info">
-                    <strong style="color:${r.color}">${esc(item.name)}${upg}${qty}</strong>
-                    <span>${item.kind === 'equipment' ? formatStats(getEffectiveItemStats(item)) : esc(item.description)}</span>
+                    <strong style="color:${r.color}">${item.locked ? '🔒 ' : ''}${esc(item.name)}${upg}${qty}</strong>
+                    <span>${item.kind === 'equipment' ? formatStats(eff ?? {}) : esc(item.description)}</span>
+                    ${compareHtml}
                     ${renderLegendaryAspectCallout(item, true)}
                   </div>
                   <button type="button" class="btn-secondary btn-xs" data-bank-withdraw="${item.id}">Withdraw</button>
@@ -4303,12 +4487,16 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
               const r = RARITY_TABLE[item.rarity];
               const upg = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
               const qty = item.quantity > 1 ? ` ×${item.quantity}` : '';
+              const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : undefined;
+              const compareHtml =
+                item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, true) : '';
               return `
                 <div class="bank-item-card" style="border-color:${r.color}44;">
                   ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
                   <div class="bank-item-info">
-                    <strong style="color:${r.color}">${esc(item.name)}${upg}${qty}</strong>
-                    <span>${item.kind === 'equipment' ? formatStats(getEffectiveItemStats(item)) : esc(item.description)}</span>
+                    <strong style="color:${r.color}">${item.locked ? '🔒 ' : ''}${esc(item.name)}${upg}${qty}</strong>
+                    <span>${item.kind === 'equipment' ? formatStats(eff ?? {}) : esc(item.description)}</span>
+                    ${compareHtml}
                     ${renderLegendaryAspectCallout(item, true)}
                   </div>
                   <button type="button" class="btn-primary btn-xs" data-bank-deposit="${item.id}">Deposit</button>

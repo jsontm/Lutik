@@ -341,6 +341,18 @@
             <div id="buff-popover" class="buff-popover" role="dialog" aria-label="Status Effect Details" hidden></div>
           </div>
 
+          <!-- Pinned Mini Quest Tracker Pill (1-line translucent objective HUD) -->
+          <div id="pinned-quest-hud" class="pinned-quest-hud" role="region" aria-label="Pinned Quest Tracker" hidden>
+            <button id="btn-pinned-quest-open" class="pinned-quest-open" type="button" title="Open Pinned Quest Journal">
+              <span class="pinned-quest-pin" aria-hidden="true">📌</span>
+              <span class="pinned-quest-text">
+                <strong id="pinned-quest-title">Quest</strong>
+                <span id="pinned-quest-obj">Objective</span>
+              </span>
+            </button>
+            <button id="btn-pinned-quest-unpin" class="pinned-quest-unpin" type="button" aria-label="Unpin Quest" title="Unpin Quest">✕</button>
+          </div>
+
           <!-- Incoming Party / Guild Invite Banner -->
           <div id="invite-banner" class="invite-banner" role="status" aria-live="polite" hidden></div>
 
