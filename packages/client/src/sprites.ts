@@ -363,7 +363,9 @@ function drawRanger32(pose: WalkPose): HTMLCanvasElement {
   return applyPixelOutline(c, '#181f16');
 }
 
-function drawNpc32(role: 'blacksmith' | 'pq' | 'healer' | 'merchant' | 'angler' | 'banker' | 'miner' | 'slayer'): HTMLCanvasElement {
+function drawNpc32(
+  role: 'blacksmith' | 'pq' | 'healer' | 'merchant' | 'angler' | 'banker' | 'miner' | 'slayer' | 'zahra' | 'eirik'
+): HTMLCanvasElement {
   const c = makeCanvas(32, 32, (ctx) => {
     // Grounded boots on bottom row 27..30 (outline on row 31)
     const bootCol = role === 'healer' ? '#574a3e' : '#3d2a1c';
@@ -538,6 +540,44 @@ function drawNpc32(role: 'blacksmith' | 'pq' | 'healer' | 'merchant' | 'angler' 
       px(ctx, 11, 7, '#271e24', 10, 6);
       px(ctx, 13, 9, '#fb7185', 2, 2); // glowing crimson eyes
       px(ctx, 18, 9, '#fb7185', 2, 2);
+    } else if (role === 'zahra') {
+      // Nomad Sage Zahra: Sun-gold & turquoise desert veil, saffron apothecary sash, glowing compass staff
+      px(ctx, 8, 14, '#0f766e', 16, 12);
+      px(ctx, 10, 14, '#14b8a6', 11, 10);
+      px(ctx, 9, 14, '#f59e0b', 14, 2); // gold collar trim
+      px(ctx, 12, 18, '#facc15', 8, 3); // desert saffron sash
+      // Golden solar staff in right hand
+      px(ctx, 25, 6, '#b45309', 2, 21);
+      px(ctx, 23, 4, '#f59e0b', 6, 4);
+      px(ctx, 25, 5, '#fef08a', 2, 2);
+      // Warm desert silk headwrap & jeweled circlet
+      px(ctx, 9, 4, '#f59e0b', 14, 4);
+      px(ctx, 8, 7, '#d97706', 16, 6);
+      px(ctx, 11, 8, '#d9a477', 10, 5);
+      px(ctx, 14, 5, '#38bdf8', 4, 2); // turquoise brow gem
+      px(ctx, 13, 10, '#1e1b18', 2, 2);
+      px(ctx, 18, 10, '#1e1b18', 2, 2);
+    } else if (role === 'eirik') {
+      // Frostwarden Eirik: White fur-trimmed glacier cloak, slate plate, frost halberd & Nordic beard
+      px(ctx, 7, 13, '#1e3a5f', 18, 13);
+      px(ctx, 9, 14, '#38bdf8', 14, 9);
+      px(ctx, 8, 13, '#f1f5f9', 16, 3); // thick snow-white fur mantle
+      px(ctx, 11, 19, '#0f172a', 10, 2);
+      px(ctx, 14, 19, '#bae6fd', 4, 2); // frost crystal buckle
+      // Frost-forged warden spear
+      px(ctx, 25, 4, '#64748b', 2, 24);
+      px(ctx, 24, 2, '#7dd3fc', 4, 5);
+      px(ctx, 25, 2, '#ffffff', 2, 3);
+      // Frost-horned northern helm & braided silver-blonde beard
+      px(ctx, 9, 4, '#64748b', 14, 5);
+      px(ctx, 11, 4, '#cbd5e1', 8, 2);
+      px(ctx, 7, 3, '#e2e8f0', 2, 3);
+      px(ctx, 23, 3, '#e2e8f0', 2, 3);
+      px(ctx, 11, 8, '#f0c8a4', 10, 5);
+      px(ctx, 13, 9, '#1c1917', 2, 2);
+      px(ctx, 18, 9, '#1c1917', 2, 2);
+      px(ctx, 10, 12, '#e2e8f0', 12, 4);
+      px(ctx, 12, 13, '#f8fafc', 8, 2);
     }
   });
 
@@ -1115,6 +1155,185 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     )
   );
 
+  // Dune Scorpion: Segmented desert amber carapace, raised venomous stinger tail & snapping pincers
+  m.set(
+    'scorpion',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Curved raised tail arched over back with glowing jade venom barb
+        px(ctx, 18, 5, '#b45309', 6, 4);
+        px(ctx, 21, 8, '#d97706', 4, 8);
+        px(ctx, 14, 4, '#22c55e', 5, 3);
+        px(ctx, 13, 5, '#bbf7d0', 2, 2);
+        // Segmented chitin body
+        fillPixelEllipse(ctx, 16, 20, 8, 5, '#b45309');
+        fillPixelEllipse(ctx, 16, 19, 6, 4, '#f59e0b');
+        px(ctx, 13, 17, '#fde68a', 6, 2);
+        // Scuttling legs
+        for (const lx of [10, 14, 18, 22]) {
+          px(ctx, lx, 24, '#78350f', 2, 4);
+        }
+        // Heavy front pincers
+        px(ctx, 4, 15, '#d97706', 6, 4);
+        px(ctx, 3, 13, '#f59e0b', 4, 3);
+        px(ctx, 6, 21, '#d97706', 5, 4);
+        px(ctx, 4, 22, '#f59e0b', 3, 3);
+        // Glowing eyes
+        px(ctx, 10, 18, '#fef08a', 2, 2);
+      }),
+      '#1c120a'
+    )
+  );
+
+  // Sand Djinn: Swirling golden sandstorm genie torso, turquoise arcane bracers & floating solar crown
+  m.set(
+    'djinn',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Swirling tapered sand cyclone tail
+        px(ctx, 14, 26, '#d97706', 4, 4);
+        px(ctx, 12, 22, '#f59e0b', 8, 5);
+        px(ctx, 10, 18, '#fbbf24', 12, 5);
+        px(ctx, 13, 21, '#fef3c7', 5, 2);
+        // Broad ethereal turquoise-gold torso & sash
+        px(ctx, 8, 10, '#0f766e', 16, 9);
+        px(ctx, 10, 10, '#14b8a6', 12, 7);
+        px(ctx, 9, 16, '#f59e0b', 14, 2);
+        // Floating spell arms + golden cuffs
+        px(ctx, 4, 12, '#2dd4bf', 4, 6);
+        px(ctx, 24, 12, '#2dd4bf', 4, 6);
+        px(ctx, 4, 16, '#facc15', 4, 2);
+        px(ctx, 24, 16, '#facc15', 4, 2);
+        // Turbaned head with glowing solar eyes
+        px(ctx, 11, 4, '#f59e0b', 10, 4);
+        px(ctx, 14, 3, '#fde047', 4, 2);
+        px(ctx, 12, 7, '#0d9488', 8, 5);
+        px(ctx, 13, 9, '#fef08a', 2, 2);
+        px(ctx, 17, 9, '#fef08a', 2, 2);
+      }),
+      '#16141a'
+    )
+  );
+
+  // Mirage Stalker: Sleek golden-striped desert jackal-panther built for blistering dune charges
+  m.set(
+    'stalker',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Sleek crouched feline-jackal body
+        px(ctx, 7, 15, '#c27824', 17, 8);
+        px(ctx, 8, 15, '#e8a443', 13, 4);
+        px(ctx, 11, 16, '#78350f', 2, 5); // dune tiger stripes
+        px(ctx, 16, 16, '#78350f', 2, 5);
+        // Swept golden tail
+        px(ctx, 23, 12, '#e8a443', 5, 3);
+        px(ctx, 26, 9, '#fde047', 3, 4);
+        // Powerful sprinting legs
+        px(ctx, 7, 22, '#9a5b16', 4, 7);
+        px(ctx, 19, 22, '#9a5b16', 4, 7);
+        px(ctx, 12, 23, '#78350f', 3, 6);
+        // Sharp horned head & blazing amber eyes
+        px(ctx, 4, 10, '#d98a2b', 9, 7);
+        px(ctx, 5, 6, '#78350f', 2, 5);
+        px(ctx, 9, 6, '#78350f', 2, 5);
+        px(ctx, 5, 13, '#fef08a', 2, 2);
+        px(ctx, 9, 13, '#fef08a', 2, 2);
+      }),
+      '#1a130b'
+    )
+  );
+
+  // Frost Yeti: Hulking snow-white alpine beast with glacial ice horns & frost-boulder fists
+  m.set(
+    'yeti',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Massive planted yeti legs
+        px(ctx, 7, 22, '#94a3b8', 7, 8);
+        px(ctx, 18, 22, '#94a3b8', 7, 8);
+        px(ctx, 8, 22, '#e2e8f0', 4, 6);
+        px(ctx, 19, 22, '#e2e8f0', 4, 6);
+        // Broad shaggy snow-furred chest & glacial blue belly
+        px(ctx, 5, 10, '#cbd5e1', 22, 13);
+        px(ctx, 7, 10, '#f8fafc', 18, 9);
+        px(ctx, 11, 15, '#7dd3fc', 10, 6);
+        // Huge gorilla-like arms with icicle knuckles
+        px(ctx, 2, 12, '#cbd5e1', 5, 12);
+        px(ctx, 25, 12, '#cbd5e1', 5, 12);
+        px(ctx, 2, 22, '#38bdf8', 5, 3);
+        px(ctx, 25, 22, '#38bdf8', 5, 3);
+        // Horned frost head & fierce cyan eyes
+        px(ctx, 9, 4, '#f8fafc', 14, 8);
+        px(ctx, 6, 3, '#38bdf8', 3, 4);
+        px(ctx, 23, 3, '#38bdf8', 3, 4);
+        px(ctx, 11, 7, '#0284c7', 3, 2);
+        px(ctx, 18, 7, '#0284c7', 3, 2);
+        px(ctx, 12, 7, '#ffffff', 1, 1);
+        px(ctx, 19, 7, '#ffffff', 1, 1);
+      }),
+      '#141c29'
+    )
+  );
+
+  // Glacier Wyrm: Coiled crystalline ice dragon with sweeping frost wings & radiant aurora breath
+  m.set(
+    'wyrm',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Sweeping crystalline wings
+        px(ctx, 2, 7, '#0284c7', 8, 10);
+        px(ctx, 4, 8, '#7dd3fc', 5, 7);
+        px(ctx, 22, 7, '#0284c7', 8, 10);
+        px(ctx, 23, 8, '#7dd3fc', 5, 7);
+        // Coiled serpentine frost tail & scaled chest
+        fillPixelEllipse(ctx, 16, 23, 9, 5, '#0369a1');
+        fillPixelEllipse(ctx, 16, 21, 7, 4, '#38bdf8');
+        px(ctx, 12, 12, '#0284c7', 8, 10);
+        px(ctx, 14, 13, '#bae6fd', 4, 8);
+        // Horned drake head & glowing sapphire eyes
+        px(ctx, 10, 4, '#38bdf8', 12, 8);
+        px(ctx, 9, 2, '#e0f2fe', 3, 4);
+        px(ctx, 20, 2, '#e0f2fe', 3, 4);
+        px(ctx, 12, 7, '#fef08a', 2, 2);
+        px(ctx, 18, 7, '#fef08a', 2, 2);
+        px(ctx, 14, 10, '#e0f2fe', 4, 2);
+      }),
+      '#0f1926'
+    )
+  );
+
+  // Rime Knight: Towering frost-forged dark-ice paladin wielding a glowing glacier lance
+  m.set(
+    'rime_knight',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Armored greaves
+        px(ctx, 9, 22, '#334155', 5, 8);
+        px(ctx, 18, 22, '#334155', 5, 8);
+        px(ctx, 10, 22, '#7dd3fc', 2, 6);
+        px(ctx, 19, 22, '#7dd3fc', 2, 6);
+        // Heavy glacial cuirass & cobalt cape
+        px(ctx, 6, 12, '#1e3a8a', 20, 12);
+        px(ctx, 9, 13, '#475569', 14, 10);
+        px(ctx, 11, 14, '#94a3b8', 10, 5);
+        px(ctx, 14, 15, '#38bdf8', 4, 5); // frost chest core
+        // Towering crystal lance on right
+        px(ctx, 25, 2, '#bae6fd', 3, 26);
+        px(ctx, 26, 2, '#ffffff', 1, 20);
+        px(ctx, 23, 18, '#38bdf8', 7, 2);
+        // Crowned frost visor helm
+        px(ctx, 10, 4, '#475569', 12, 9);
+        px(ctx, 11, 2, '#7dd3fc', 2, 3);
+        px(ctx, 15, 1, '#e0f2fe', 2, 4);
+        px(ctx, 19, 2, '#7dd3fc', 2, 3);
+        px(ctx, 11, 8, '#0f172a', 10, 3);
+        px(ctx, 12, 9, '#38bdf8', 3, 2);
+        px(ctx, 17, 9, '#38bdf8', 3, 2);
+      }),
+      '#0e1624'
+    )
+  );
+
   return m;
 }
 
@@ -1587,6 +1806,8 @@ export class SpriteAtlas {
     this.npcs.set('npc_banker', drawNpc32('banker'));
     this.npcs.set('npc_miner', drawNpc32('miner'));
     this.npcs.set('npc_slayer', drawNpc32('slayer'));
+    this.npcs.set('npc_zahra', drawNpc32('zahra'));
+    this.npcs.set('npc_eirik', drawNpc32('eirik'));
 
     this.monsters = buildMonsters32();
     this.objects = buildObjects32();

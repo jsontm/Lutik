@@ -1544,6 +1544,382 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     sellValue: 15,
     stackable: true,
     defaultRarity: 'uncommon'
+  },
+
+  // === Herblore Wild Herbs ===
+  sunleaf_herb: {
+    id: 'sunleaf_herb',
+    name: 'Sunleaf Herb',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'herb',
+    description: 'Sun-warmed medicinal leaf gathered across Valenhold and Whispering Meadows. Brewed at an Alchemy Cauldron.',
+    sellValue: 10,
+    stackable: true,
+    defaultRarity: 'common'
+  },
+  moonpetal_leaf: {
+    id: 'moonpetal_leaf',
+    name: 'Moonpetal Leaf',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'herb',
+    description: 'Luminous silver-blue blossom growing near Mirrorlake Shores and Whisperwood Grove.',
+    sellValue: 20,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  emberroot: {
+    id: 'emberroot',
+    name: 'Emberroot',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'herb',
+    description: 'Warm, iron-rich root unearthed near Ironpeak Quarry and Ashen Ruins.',
+    sellValue: 34,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  desert_saffron: {
+    id: 'desert_saffron',
+    name: 'Desert Saffron',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'herb',
+    description: 'Prized golden spice-blossom blooming around the oases of Sunscorched Dunes.',
+    sellValue: 54,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  frostbloom: {
+    id: 'frostbloom',
+    name: 'Frostbloom Petal',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'herb',
+    description: 'Crystalline alpine flower thriving in the snowdrifts of Frostpeak Summit.',
+    sellValue: 82,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+
+  // === Herblore Elixirs (Bindable to Q/E & Action Bars!) ===
+  elixir_might: {
+    id: 'elixir_might',
+    name: 'Elixir of Might',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Brewed Sunleaf draught: +12 ATK & +6% Crit Chance for 90s. Bindable to Q/E.',
+    sellValue: 30,
+    stackable: true,
+    foodBuff: {
+      id: 'elixir_buff',
+      name: 'Elixir of Might',
+      durationMs: 90_000,
+      attackBonus: 12,
+      critBonus: 6
+    },
+    defaultRarity: 'common'
+  },
+  elixir_arcana: {
+    id: 'elixir_arcana',
+    name: 'Elixir of Arcana',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Moonpetal infusion: +14 MAG & +12 MP/2s Regen for 90s.',
+    sellValue: 48,
+    stackable: true,
+    foodBuff: {
+      id: 'elixir_buff',
+      name: 'Elixir of Arcana',
+      durationMs: 90_000,
+      magicBonus: 14,
+      mpRegenPerTick: 12
+    },
+    defaultRarity: 'uncommon'
+  },
+  elixir_ironbark: {
+    id: 'elixir_ironbark',
+    name: 'Ironbark Tonic',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Emberroot distillation: +18 DEF & +12 HP/2s Regen for 90s.',
+    sellValue: 68,
+    stackable: true,
+    foodBuff: {
+      id: 'elixir_buff',
+      name: 'Ironbark Tonic',
+      durationMs: 90_000,
+      defenseBonus: 18,
+      hpRegenPerTick: 12
+    },
+    defaultRarity: 'uncommon'
+  },
+  elixir_swiftfoot: {
+    id: 'elixir_swiftfoot',
+    name: 'Swiftfoot Draught',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Spiced Desert Saffron flask: +22% Move Speed & +10% Crit Chance for 90s.',
+    sellValue: 96,
+    stackable: true,
+    foodBuff: {
+      id: 'elixir_buff',
+      name: 'Swiftfoot Rush',
+      durationMs: 90_000,
+      moveSpeedBonus: 0.22,
+      critBonus: 10
+    },
+    defaultRarity: 'rare'
+  },
+  elixir_scholar: {
+    id: 'elixir_scholar',
+    name: 'Elixir of the Scholar',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Radiant focus tonic: +25% Character & Skill XP for 120s! Stacks with combat Elixirs.',
+    sellValue: 120,
+    stackable: true,
+    foodBuff: {
+      id: 'elixir_xp_buff',
+      name: 'Scholar Focus (+25% XP)',
+      durationMs: 120_000,
+      xpBonusPct: 0.25
+    },
+    defaultRarity: 'rare'
+  },
+  elixir_frostfury: {
+    id: 'elixir_frostfury',
+    name: 'Frostfury Flask',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Masterwork Frostbloom alchemy: +24 ATK/MAG, +16 DEF, +14% Crit & +14% Move Speed for 105s.',
+    sellValue: 185,
+    stackable: true,
+    foodBuff: {
+      id: 'elixir_buff',
+      name: 'Frostfury',
+      durationMs: 105_000,
+      attackBonus: 24,
+      magicBonus: 24,
+      defenseBonus: 16,
+      critBonus: 14,
+      moveSpeedBonus: 0.14
+    },
+    defaultRarity: 'epic'
+  },
+
+  // === Runecrafting Essence & Craftable Runes ===
+  rune_essence: {
+    id: 'rune_essence',
+    name: 'Rune Essence',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'rune_essence',
+    description: 'Raw resonant stone harvested from Runic Monoliths. Attune at any Runic Altar to craft Runes.',
+    sellValue: 12,
+    stackable: true,
+    defaultRarity: 'common'
+  },
+  waystone_rune: {
+    id: 'waystone_rune',
+    name: 'Waystone Rune',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'rune',
+    description: 'Arcane travel rune: immediately resets Home Teleport & Waystone cooldowns and restores 50 MP!',
+    sellValue: 36,
+    stackable: true,
+    healMp: 50,
+    clearTeleportCooldowns: true,
+    defaultRarity: 'uncommon'
+  },
+  ember_surge_rune: {
+    id: 'ember_surge_rune',
+    name: 'Ember Surge Rune',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'rune',
+    description: 'Crackling combat rune: +18 ATK/MAG & +12% Crit Chance for 45s. Stacks with Food & Elixirs!',
+    sellValue: 64,
+    stackable: true,
+    foodBuff: {
+      id: 'rune_buff',
+      name: 'Ember Surge',
+      durationMs: 45_000,
+      attackBonus: 18,
+      magicBonus: 18,
+      critBonus: 12
+    },
+    defaultRarity: 'uncommon'
+  },
+  aegis_ward_rune: {
+    id: 'aegis_ward_rune',
+    name: 'Aegis Ward Rune',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'rune',
+    description: 'Defensive bastion rune: grants an instant 140 HP Barrier Shield & +16 DEF for 45s!',
+    sellValue: 96,
+    stackable: true,
+    foodBuff: {
+      id: 'rune_buff',
+      name: 'Aegis Ward',
+      durationMs: 45_000,
+      defenseBonus: 16,
+      shieldHp: 140
+    },
+    defaultRarity: 'rare'
+  },
+  astral_overcharge_rune: {
+    id: 'astral_overcharge_rune',
+    name: 'Astral Overcharge Rune',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'rune',
+    description: 'Apex Frostpeak rune: restores 120 MP + grants +26 ATK/MAG, +16% Crit & +20% XP for 60s!',
+    sellValue: 180,
+    stackable: true,
+    healMp: 120,
+    foodBuff: {
+      id: 'rune_buff',
+      name: 'Astral Overcharge',
+      durationMs: 60_000,
+      attackBonus: 26,
+      magicBonus: 26,
+      critBonus: 16,
+      xpBonusPct: 0.2
+    },
+    defaultRarity: 'epic'
+  },
+
+  // === Desert Oasis Catch & Dish ===
+  raw_oasis_koi: {
+    id: 'raw_oasis_koi',
+    name: 'Raw Oasis Koi',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'fish',
+    description: 'Iridescent gold-and-turquoise koi fished from the oasis of Sunscorched Dunes.',
+    sellValue: 62,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  spiced_oasis_koi: {
+    id: 'spiced_oasis_koi',
+    name: 'Spiced Oasis Koi',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Restores 205 HP & 85 MP + Desert Vigor (+16 ATK/MAG, +12 DEF & +12 HP/2s Regen for 70s).',
+    sellValue: 135,
+    stackable: true,
+    healHp: 205,
+    healMp: 85,
+    foodBuff: {
+      id: 'food_buff',
+      name: 'Desert Vigor',
+      durationMs: 70_000,
+      attackBonus: 16,
+      magicBonus: 16,
+      defenseBonus: 12,
+      hpRegenPerTick: 12
+    },
+    defaultRarity: 'rare'
+  },
+
+  // === Sunscorched Dunes & Frostpeak Summit Relics ===
+  scorpion_fang_blade: {
+    id: 'scorpion_fang_blade',
+    name: 'Scorpion Fang Scimitar',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'knight',
+    minLevel: 8,
+    baseStats: { attack: 36, critChance: 11, speed: 6, maxHp: 55 },
+    icon: 'sword',
+    description: 'Curved desert scimitar tempered with dune scorpion chitin.',
+    sellValue: 410,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  sunfire_amulet: {
+    id: 'sunfire_amulet',
+    name: 'Sunfire Compass Amulet',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 6,
+    baseStats: { attack: 12, magic: 12, defense: 7, maxHp: 65, critChance: 8 },
+    icon: 'amulet',
+    description: 'Radiant solar compass gifted by Nomad Sage Zahra or dropped across Sunscorched Dunes.',
+    sellValue: 340,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  glacier_longstaff: {
+    id: 'glacier_longstaff',
+    name: 'Glacier Spire Staff',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'wizard',
+    minLevel: 10,
+    baseStats: { magic: 44, maxMp: 95, critChance: 10, defense: 6 },
+    icon: 'staff',
+    description: 'Crystalline frostpeak spire channeling razor-sharp alpine starlight.',
+    sellValue: 520,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  aurora_greatbow: {
+    id: 'aurora_greatbow',
+    name: 'Aurora Frost Greatbow',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    minLevel: 10,
+    baseStats: { attack: 40, speed: 12, critChance: 13, maxHp: 45 },
+    icon: 'bow',
+    description: 'High-tension glacier yew greatbow humming with northern aurora winds.',
+    sellValue: 520,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  frostcrown_mantle: {
+    id: 'frostcrown_mantle',
+    name: 'Frostcrown Summit Mantle',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 8,
+    baseStats: { defense: 14, attack: 14, magic: 14, maxHp: 90, critChance: 8, speed: 8 },
+    icon: 'cape',
+    description: 'Royal frost-trimmed expedition mantle awarded for "Crown of Frostpeak" or dropped by Alpine Knights.',
+    sellValue: 560,
+    stackable: false,
+    defaultRarity: 'epic'
   }
 };
 

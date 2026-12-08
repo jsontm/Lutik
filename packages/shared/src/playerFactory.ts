@@ -164,6 +164,8 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   if (!parsed.skills.mining) parsed.skills.mining = createInitialSkill();
   if (!parsed.skills.smithing) parsed.skills.smithing = createInitialSkill();
   if (!parsed.skills.slayer) parsed.skills.slayer = createInitialSkill();
+  if (!parsed.skills.herblore) parsed.skills.herblore = createInitialSkill();
+  if (!parsed.skills.runecrafting) parsed.skills.runecrafting = createInitialSkill();
   if (parsed.slayerTask === undefined) parsed.slayerTask = null;
   if (typeof parsed.slayerPoints !== 'number' || !Number.isFinite(parsed.slayerPoints)) parsed.slayerPoints = 0;
   if (typeof parsed.slayerStreak !== 'number' || !Number.isFinite(parsed.slayerStreak)) parsed.slayerStreak = 0;
@@ -353,7 +355,9 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
       cooking: createInitialSkill(),
       mining: createInitialSkill(),
       smithing: createInitialSkill(),
-      slayer: createInitialSkill()
+      slayer: createInitialSkill(),
+      herblore: createInitialSkill(),
+      runecrafting: createInitialSkill()
     },
     slayerTask: null,
     slayerPoints: 0,

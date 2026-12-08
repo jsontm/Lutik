@@ -574,6 +574,110 @@ function buildScallopedEdges(
   };
 }
 
+function buildSandVariants(): HTMLCanvasElement[] {
+  const variants: HTMLCanvasElement[] = [];
+  for (let v = 0; v < 4; v++) {
+    variants.push(
+      makeCanvas(32, 32, (ctx) => {
+        // Warm golden sunlit desert sand base
+        px(ctx, 0, 0, '#d6ab67', 32, 32);
+        for (let y = 0; y < 32; y += 2) {
+          for (let x = 0; x < 32; x += 2) {
+            const h = hash2d(x, y, 710 + v * 41) % 100;
+            if (h < 22) {
+              px(ctx, x, y, '#c79954', 2, 2);
+            } else if (h < 38) {
+              px(ctx, x, y, '#e3bc78', 2, 2);
+            } else if (h < 44) {
+              px(ctx, x, y, '#b58645', 2, 1);
+            }
+          }
+        }
+        // Subtle wind-swept dune ripple crests
+        const ry1 = 6 + (v * 5) % 14;
+        const ry2 = 20 + (v * 3) % 8;
+        px(ctx, 3 + v * 2, ry1, '#efd091', 12, 1);
+        px(ctx, 4 + v * 2, ry1 + 1, '#b58645', 10, 1);
+        px(ctx, 14 - v * 2, ry2, '#efd091', 11, 1);
+        px(ctx, 15 - v * 2, ry2 + 1, '#b58645', 9, 1);
+        // Warm desert pebbles on variant 2
+        if (v === 2) {
+          px(ctx, 22, 11, '#8c6230', 3, 2);
+          px(ctx, 22, 11, '#b88c52', 2, 1);
+          px(ctx, 8, 25, '#8c6230', 2, 2);
+        }
+      })
+    );
+  }
+  return variants;
+}
+
+function buildSnowVariants(): HTMLCanvasElement[] {
+  const variants: HTMLCanvasElement[] = [];
+  for (let v = 0; v < 4; v++) {
+    variants.push(
+      makeCanvas(32, 32, (ctx) => {
+        // Crisp alpine powder snow with pale glacial blue shading
+        px(ctx, 0, 0, '#dceaf5', 32, 32);
+        for (let y = 0; y < 32; y += 2) {
+          for (let x = 0; x < 32; x += 2) {
+            const h = hash2d(x, y, 820 + v * 47) % 100;
+            if (h < 20) {
+              px(ctx, x, y, '#c4d9eb', 2, 2);
+            } else if (h < 36) {
+              px(ctx, x, y, '#edf6fc', 2, 2);
+            } else if (h < 42) {
+              px(ctx, x, y, '#aec7de', 2, 1);
+            }
+          }
+        }
+        // Soft sculpted snowdrift ridges & frost crystal glints
+        const dy = 8 + (v * 6) % 14;
+        px(ctx, 4 + v, dy, '#ffffff', 11, 2);
+        px(ctx, 5 + v, dy + 2, '#b3cce3', 10, 1);
+        px(ctx, 18 - v, (dy + 13) % 26 + 2, '#ffffff', 9, 1);
+        px(ctx, 24, 6 + v * 4, '#ffffff', 1, 1);
+        px(ctx, 7, 22 - v * 2, '#99d5f5', 1, 1);
+      })
+    );
+  }
+  return variants;
+}
+
+function buildIceVariants(): HTMLCanvasElement[] {
+  const variants: HTMLCanvasElement[] = [];
+  for (let v = 0; v < 3; v++) {
+    variants.push(
+      makeCanvas(32, 32, (ctx) => {
+        // Translucent glacial blue frozen lake ice
+        px(ctx, 0, 0, '#6db6db', 32, 32);
+        for (let y = 0; y < 32; y += 2) {
+          for (let x = 0; x < 32; x += 2) {
+            const h = hash2d(x, y, 910 + v * 53) % 100;
+            if (h < 22) {
+              px(ctx, x, y, '#58a0c7', 2, 2);
+            } else if (h < 38) {
+              px(ctx, x, y, '#85c8eb', 2, 2);
+            }
+          }
+        }
+        // Diagonal crystalline sheen streaks
+        for (let i = 0; i < 8; i++) {
+          px(ctx, 4 + i + v * 3, 6 + i, '#d9f4ff', 2, 1);
+          px(ctx, 16 + i - v * 2, 18 + i, '#bae6fd', 2, 1);
+        }
+        // Subtle hairline fracture
+        if (v === 1) {
+          px(ctx, 12, 10, '#3e7da3', 1, 5);
+          px(ctx, 13, 14, '#3e7da3', 4, 1);
+          px(ctx, 16, 15, '#e0f7ff', 1, 3);
+        }
+      })
+    );
+  }
+  return variants;
+}
+
 export function buildTileAtlas(): TileAtlas {
   const grass = buildGrassVariants();
   const path = buildDirtVariants();
@@ -585,6 +689,9 @@ export function buildTileAtlas(): TileAtlas {
   const crypt = buildCryptVariants();
   const sanctum = buildSanctumVariants();
   const lava = buildLavaVariants();
+  const sand = buildSandVariants();
+  const snow = buildSnowVariants();
+  const ice = buildIceVariants();
   const treeCanopies = buildTreeCanopies();
 
   const variants = new Map<TileType, HTMLCanvasElement[]>([
@@ -598,7 +705,10 @@ export function buildTileAtlas(): TileAtlas {
     ['floor_crypt', crypt],
     ['floor_sanctum', sanctum],
     ['lava_crack', lava],
-    ['fountain', fountainFrames]
+    ['fountain', fountainFrames],
+    ['sand', sand],
+    ['snow', snow],
+    ['ice', ice]
   ]);
 
   const grassOverDirt = buildScallopedEdges('#497a26', '#355c1c', '#6fb339', '#3d2415', 4);

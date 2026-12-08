@@ -3,6 +3,7 @@ import {
   chebyshevDistance,
   computePlayerStats,
   getPlayerMoveSpeedMultiplier,
+  getPlayerXpMultiplier,
   grantCharacterXp,
   grantSkillXp,
   rollMonsterDamage,
@@ -100,8 +101,12 @@ import {
   getBestToolInInventory,
   getCookingBurnChance,
   getQuickConsumableSlots,
+  HERB_PATCH_TIERS,
+  HERBLORE_RECIPES,
   MINING_ORE_TIERS,
   rollFishForSpot,
+  RUNE_ESSENCE_TIERS,
+  RUNECRAFTING_RECIPES,
   SKILLING_VENDOR_STOCK,
   SMITHING_RECIPES,
   WOODCUTTING_TREE_TIERS
@@ -410,6 +415,8 @@ const TRADE_LOCKED_ACTIONS = new Set<ClientMessage['type']>([
   'slayer_buy_reward',
   'cook_recipe',
   'smith_recipe',
+  'brew_elixir',
+  'craft_rune',
   'pet_adopt'
 ]);
 
@@ -990,6 +997,12 @@ export class GameWorld {
         return;
       case 'smith_recipe':
         this.handleSmithRecipe(sp, msg.recipeId, msg.count ?? 1, nowMs);
+        return;
+      case 'brew_elixir':
+        this.handleBrewElixir(sp, msg.recipeId, msg.count ?? 1, nowMs);
+        return;
+      case 'craft_rune':
+        this.handleCraftRune(sp, msg.recipeId, msg.count ?? 1, nowMs);
         return;
       case 'claim_diary':
         this.handleClaimDiary(sp, msg.diaryId, nowMs);
@@ -2509,7 +2522,8 @@ export class GameWorld {
 
     for (const member of recipients) {
       const guildBonuses = computeGuildBonuses(member.state.guildLevel ?? 0);
-      const xpEach = Math.max(1, Math.round(baseXpEach * (1 + guildBonuses.combatXpBonus)));
+      const xpBuffMult = getPlayerXpMultiplier(member.state, nowMs);
+      const xpEach = Math.max(1, Math.round(baseXpEach * (1 + guildBonuses.combatXpBonus) * xpBuffMult));
       const { leveledUp } = grantCharacterXp(member.state, xpEach);
       member.dirtySave = true;
       if (leveledUp) {
@@ -3343,9 +3357,29 @@ export class GameWorld {
         timestamp: nowMs
       });
     }
+    if (tpl.clearTeleportCooldowns) {
+      sp.state.homeTeleportReadyAt = 0;
+      sp.state.fastTravelReadyAt = 0;
+      this.emitEffect(zone.id, {
+        kind: 'blink',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: 'WAYSTONE READY!',
+        color: '#7dd3fc',
+        timestamp: nowMs
+      });
+      sp.send({
+        type: 'toast',
+        text: `${tpl.name}: Home Teleport & Waystone Fast Travel cooldowns reset!`,
+        tone: 'success'
+      });
+    }
     if (tpl.foodBuff) {
       const fb = tpl.foodBuff;
       sp.state.buffs = sp.state.buffs.filter((b) => b.id !== fb.id && b.expiresAt > nowMs);
+      const sourcePrefix = tpl.icon === 'elixir' ? 'Elixir' : tpl.icon === 'rune' ? 'Rune' : 'Food';
       sp.state.buffs.push({
         id: fb.id,
         name: fb.name,
@@ -3357,10 +3391,15 @@ export class GameWorld {
         critBonus: fb.critBonus,
         moveSpeedBonus: fb.moveSpeedBonus,
         hpRegenPerTick: fb.hpRegenPerTick,
+        mpRegenPerTick: fb.mpRegenPerTick,
+        xpBonusPct: fb.xpBonusPct,
         icon: tpl.id,
         description: tpl.description,
-        sourceName: `Food • ${tpl.name}`
+        sourceName: `${sourcePrefix} • ${tpl.name}`
       });
+      if (fb.shieldHp && fb.shieldHp > 0) {
+        sp.state.shieldHp = Math.max(sp.state.shieldHp, Math.round(fb.shieldHp + sp.state.level * 10));
+      }
       this.recomputeVitals(sp.state, nowMs);
       this.emitEffect(zone.id, {
         kind: 'skillup',
@@ -3369,7 +3408,7 @@ export class GameWorld {
         toX: sp.state.x,
         toY: sp.state.y,
         text: `${fb.name.toUpperCase()}!`,
-        color: '#ffd54f',
+        color: tpl.icon === 'rune' ? '#a78bfa' : tpl.icon === 'elixir' ? '#6ee787' : '#ffd54f',
         timestamp: nowMs
       });
       sp.send({ type: 'toast', text: `${tpl.name}: ${fb.name} active for ${Math.round(fb.durationMs / 1000)}s!`, tone: 'success' });
@@ -4633,6 +4672,14 @@ export class GameWorld {
       sp.send({ type: 'toast', text: `${npc.name}: Your HP & MP are fully restored!`, tone: 'success' });
       return;
     }
+    if (npc.role === 'apothecary') {
+      sp.send({ type: 'herblore_open', cauldronName: `${npc.name}'s Alchemy Cauldron` });
+      return;
+    }
+    if (npc.role === 'explorer') {
+      sp.send({ type: 'runecrafting_open', altarName: `${npc.name}'s Runic Altar` });
+      return;
+    }
     sp.send({ type: 'npc_open', npc });
   }
 
@@ -4806,7 +4853,9 @@ export class GameWorld {
           skillKey === 'woodcutting' ||
           skillKey === 'cooking' ||
           skillKey === 'mining' ||
-          skillKey === 'smithing'
+          skillKey === 'smithing' ||
+          skillKey === 'herblore' ||
+          skillKey === 'runecrafting'
         ) {
           this.grantLifeSkillXp(sp, zone, skillKey, xpVal, nowMs);
         } else {
@@ -4833,6 +4882,13 @@ export class GameWorld {
     }
 
     const unlockLabels = (rw.unlocks ?? []).map((id) => getQuestUnlockLabel(id));
+    if (rw.rewardMountId) {
+      this.grantMountUnlock(sp, zone, rw.rewardMountId, quest.name, nowMs, false);
+      const mountDef = MOUNT_DEFS[rw.rewardMountId];
+      if (mountDef) {
+        unlockLabels.push(`Mount: ${mountDef.name} (+${Math.round(mountDef.speedBonus * 100)}% Move Speed)`);
+      }
+    }
     if (!sp.state.questItems) sp.state.questItems = [];
     const keepsakeId = `seal_${quest.id}`;
     if (!sp.state.questItems.some((qi) => qi.id === keepsakeId)) {
@@ -5109,12 +5165,13 @@ export class GameWorld {
   private grantLifeSkillXp(
     sp: ServerPlayer,
     zone: ZoneRuntime,
-    skillKey: 'fishing' | 'woodcutting' | 'cooking' | 'mining' | 'smithing',
+    skillKey: 'fishing' | 'woodcutting' | 'cooking' | 'mining' | 'smithing' | 'herblore' | 'runecrafting',
     amount: number,
     nowMs: number
   ): void {
     const guildGatherBonus = computeGuildBonuses(sp.state.guildLevel ?? 0).gatherXpBonus;
-    const scaledAmount = Math.max(1, Math.round(amount * (1 + guildGatherBonus)));
+    const xpBuffMult = getPlayerXpMultiplier(sp.state, nowMs);
+    const scaledAmount = Math.max(1, Math.round(amount * (1 + guildGatherBonus) * xpBuffMult));
     const leveled = grantSkillXp(sp.state.skills[skillKey], scaledAmount);
     sp.dirtySave = true;
     if (leveled) {
@@ -5128,7 +5185,11 @@ export class GameWorld {
               ? '#fb923c'
               : skillKey === 'smithing'
                 ? '#f472b6'
-                : '#ffb84d';
+                : skillKey === 'herblore'
+                  ? '#4ade80'
+                  : skillKey === 'runecrafting'
+                    ? '#a78bfa'
+                    : '#ffb84d';
       this.emitEffect(zone.id, {
         kind: 'skillup',
         fromX: sp.state.x,
@@ -5187,7 +5248,13 @@ export class GameWorld {
   private executeNodeInteraction(sp: ServerPlayer, zone: ZoneRuntime, node: ResourceNodeState, nowMs: number): void {
     this.setPlayerAim(sp, node.x - sp.state.x, node.y - sp.state.y);
 
-    if (sp.state.activeMountId && node.kind !== 'campfire' && node.kind !== 'anvil') {
+    if (
+      sp.state.activeMountId &&
+      node.kind !== 'campfire' &&
+      node.kind !== 'anvil' &&
+      node.kind !== 'cauldron' &&
+      node.kind !== 'rune_altar'
+    ) {
       sp.state.activeMountId = null;
       sp.dirtySave = true;
     }
@@ -5199,6 +5266,134 @@ export class GameWorld {
 
     if (node.kind === 'anvil') {
       sp.send({ type: 'smithing_open', anvilName: node.name });
+      return;
+    }
+
+    if (node.kind === 'cauldron') {
+      sp.send({ type: 'herblore_open', cauldronName: node.name });
+      return;
+    }
+
+    if (node.kind === 'rune_altar') {
+      sp.send({ type: 'runecrafting_open', altarName: node.name });
+      return;
+    }
+
+    if (node.kind === 'herb_patch') {
+      const herbLvl = sp.state.skills.herblore.level;
+      if (herbLvl < node.reqLevel) {
+        sp.send({
+          type: 'toast',
+          text: `Requires Herblore Lv.${node.reqLevel} for ${node.name} (you are Lv.${herbLvl}).`,
+          tone: 'warning'
+        });
+        return;
+      }
+      if (node.depletedUntil > nowMs || node.hp <= 0) {
+        const secs = Math.max(1, Math.ceil((node.depletedUntil - nowMs) / 1000));
+        sp.send({ type: 'toast', text: `${node.name} is regrowing (${secs}s)...`, tone: 'info' });
+        return;
+      }
+      const herbDef = HERB_PATCH_TIERS[node.tierId] ?? HERB_PATCH_TIERS.sunleaf_patch;
+      node.hp = 0;
+      node.depletedUntil = nowMs + (node.respawnMs || herbDef.respawnMs);
+
+      const gatherStats = computePlayerStats(sp.state, nowMs);
+      const bonusChance = Math.min(0.4, (herbLvl - 1) * 0.03) + gatherStats.doubleGatherChance;
+      const qty = this.rng() < bonusChance ? 2 : 1;
+      const xpGain = Math.round(herbDef.xp * gatherStats.gatherXpMultiplier);
+
+      const herbItem = createItemInstance(herbDef.herbTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
+      const added = this.addItemToInventory(sp.state, herbItem);
+      if (!added) {
+        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: herbItem, rarity: herbItem.rarity, label: herbItem.name }, nowMs);
+        this.notifyInventoryFull(sp, herbItem.name, nowMs, true);
+      }
+
+      this.grantLifeSkillXp(sp, zone, 'herblore', xpGain, nowMs);
+      this.incrementDiaryStat(sp.state, 'herbsGathered', qty);
+      sp.dirtySave = true;
+
+      this.emitEffect(zone.id, {
+        kind: 'loot',
+        fromX: node.x,
+        fromY: node.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: `+${qty} ${herbItem.name}`,
+        color: herbDef.accentColor,
+        timestamp: nowMs
+      });
+      sp.send({
+        type: 'toast',
+        text: `Foraged ${qty}× ${herbItem.name}! (+${xpGain} Herblore XP)`,
+        tone: 'success'
+      });
+      for (let i = 0; i < qty; i++) {
+        this.dispatchQuestEvent(
+          sp,
+          zone,
+          { kind: 'herb_gathered', herbTemplateId: herbDef.herbTemplateId, zoneId: zone.id },
+          nowMs
+        );
+      }
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+
+    if (node.kind === 'rune_essence_rock') {
+      const rcLvl = sp.state.skills.runecrafting.level;
+      if (rcLvl < node.reqLevel) {
+        sp.send({
+          type: 'toast',
+          text: `Requires Runecrafting Lv.${node.reqLevel} for ${node.name} (you are Lv.${rcLvl}).`,
+          tone: 'warning'
+        });
+        return;
+      }
+      if (node.depletedUntil > nowMs || node.hp <= 0) {
+        const secs = Math.max(1, Math.ceil((node.depletedUntil - nowMs) / 1000));
+        sp.send({ type: 'toast', text: `${node.name} is recharging (${secs}s)...`, tone: 'info' });
+        return;
+      }
+      const essDef = RUNE_ESSENCE_TIERS[node.tierId] ?? RUNE_ESSENCE_TIERS.rune_essence_rock;
+      node.hp = 0;
+      node.depletedUntil = nowMs + (node.respawnMs || essDef.respawnMs);
+
+      const gatherStats = computePlayerStats(sp.state, nowMs);
+      const span = Math.max(1, essDef.yieldMax - essDef.yieldMin + 1);
+      let qty = essDef.yieldMin + Math.floor(this.rng() * span);
+      if (this.rng() < Math.min(0.35, (rcLvl - 1) * 0.03) + gatherStats.doubleGatherChance) {
+        qty += 1;
+      }
+      const xpGain = Math.round(essDef.xp * gatherStats.gatherXpMultiplier);
+
+      const essItem = createItemInstance(essDef.essenceTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
+      const added = this.addItemToInventory(sp.state, essItem);
+      if (!added) {
+        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: essItem, rarity: essItem.rarity, label: essItem.name }, nowMs);
+        this.notifyInventoryFull(sp, essItem.name, nowMs, true);
+      }
+
+      this.grantLifeSkillXp(sp, zone, 'runecrafting', xpGain, nowMs);
+      sp.dirtySave = true;
+
+      this.emitEffect(zone.id, {
+        kind: 'loot',
+        fromX: node.x,
+        fromY: node.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: `+${qty} ${essItem.name}`,
+        color: essDef.accentColor,
+        timestamp: nowMs
+      });
+      sp.send({
+        type: 'toast',
+        text: `Harvested ${qty}× ${essItem.name}! (+${xpGain} Runecrafting XP)`,
+        tone: 'success'
+      });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
       return;
     }
 
@@ -5923,6 +6118,214 @@ export class GameWorld {
         sp,
         zone,
         { kind: 'item_smithed', recipeId: recipe.id, outputTemplateId: recipe.outputTemplateId },
+        nowMs
+      );
+    }
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleBrewElixir(sp: ServerPlayer, recipeId: string, rawCount: number, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    const nearStation =
+      zone.resourceNodes.find(
+        (n) => n.kind === 'cauldron' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.0
+      ) ??
+      zone.map.npcs.find(
+        (n) => n.role === 'apothecary' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.0
+      );
+    if (!nearStation) {
+      sp.send({ type: 'toast', text: 'Stand next to an Alchemy Cauldron to brew Elixirs!', tone: 'warning' });
+      return;
+    }
+
+    const recipe = HERBLORE_RECIPES.find((r) => r.id === recipeId);
+    if (!recipe) return;
+
+    const herbLvl = sp.state.skills.herblore.level;
+    if (herbLvl < recipe.reqLevel) {
+      sp.send({
+        type: 'toast',
+        text: `Requires Herblore Lv.${recipe.reqLevel} (you are Lv.${herbLvl}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const outTpl = ITEM_TEMPLATES[recipe.outputTemplateId];
+    if (!outTpl) return;
+
+    const desired = Math.max(1, Math.min(20, Math.floor(Number(rawCount) || 1)));
+    let maxCraftable = desired;
+    for (const ing of recipe.ingredients) {
+      const owned = sp.state.inventory.reduce(
+        (sum, item) => (item.templateId === ing.templateId ? sum + item.quantity : sum),
+        0
+      );
+      maxCraftable = Math.min(maxCraftable, Math.floor(owned / ing.quantity));
+    }
+
+    if (maxCraftable <= 0) {
+      const missingNames = recipe.ingredients
+        .map((ing) => `${ing.quantity}× ${ITEM_TEMPLATES[ing.templateId]?.name ?? ing.templateId}`)
+        .join(' + ');
+      sp.send({ type: 'toast', text: `Need ${missingNames} to brew ${outTpl.name}.`, tone: 'warning' });
+      return;
+    }
+
+    if (!canFitItemInInventory(sp.state, { templateId: recipe.outputTemplateId })) {
+      const willFreeSlot = recipe.ingredients.some((ing) => {
+        const match = sp.state.inventory.find((i) => i.templateId === ing.templateId);
+        return Boolean(match && match.quantity === ing.quantity * maxCraftable);
+      });
+      if (!willFreeSlot) {
+        this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
+        return;
+      }
+    }
+
+    for (const ing of recipe.ingredients) {
+      this.consumeMaterial(sp.state, ing.templateId, ing.quantity * maxCraftable);
+    }
+
+    const perCraftQty = recipe.outputQuantity ?? 1;
+    const totalProduced = perCraftQty * maxCraftable;
+    const inst = createItemInstance(recipe.outputTemplateId, {
+      id: generateId(),
+      quantity: totalProduced,
+      rng: this.rng
+    });
+    this.addItemToInventory(sp.state, inst);
+
+    const brewStats = computePlayerStats(sp.state, nowMs);
+    const totalXp = Math.round(recipe.xp * maxCraftable * brewStats.gatherXpMultiplier);
+    this.grantLifeSkillXp(sp, zone, 'herblore', totalXp, nowMs);
+    this.incrementDiaryStat(sp.state, 'elixirsBrewed', totalProduced);
+    sp.dirtySave = true;
+
+    this.emitEffect(zone.id, {
+      kind: 'cook',
+      fromX: nearStation.x,
+      fromY: nearStation.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `+${totalProduced} ${outTpl.name}`,
+      color: '#4ade80',
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Brewed ${totalProduced}× ${outTpl.name}! (+${totalXp} Herblore XP) — Bind to Q/E or Action Bar!`,
+      tone: 'success'
+    });
+    for (let i = 0; i < maxCraftable; i++) {
+      this.dispatchQuestEvent(
+        sp,
+        zone,
+        { kind: 'elixir_brewed', recipeId: recipe.id, outputTemplateId: recipe.outputTemplateId },
+        nowMs
+      );
+    }
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleCraftRune(sp: ServerPlayer, recipeId: string, rawCount: number, nowMs: number): void {
+    const zone = this.getZoneForPlayer(sp);
+    const nearAltar =
+      zone.resourceNodes.find(
+        (n) => n.kind === 'rune_altar' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.0
+      ) ??
+      zone.map.npcs.find(
+        (n) => n.role === 'explorer' && Math.hypot(sp.state.x - n.x, sp.state.y - n.y) <= 4.0
+      );
+    if (!nearAltar) {
+      sp.send({ type: 'toast', text: 'Stand next to a Runic Altar to attune Runes!', tone: 'warning' });
+      return;
+    }
+
+    const recipe = RUNECRAFTING_RECIPES.find((r) => r.id === recipeId);
+    if (!recipe) return;
+
+    const rcLvl = sp.state.skills.runecrafting.level;
+    if (rcLvl < recipe.reqLevel) {
+      sp.send({
+        type: 'toast',
+        text: `Requires Runecrafting Lv.${recipe.reqLevel} (you are Lv.${rcLvl}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const outTpl = ITEM_TEMPLATES[recipe.outputTemplateId];
+    if (!outTpl) return;
+
+    const desired = Math.max(1, Math.min(20, Math.floor(Number(rawCount) || 1)));
+    let maxCraftable = desired;
+    for (const ing of recipe.ingredients) {
+      const owned = sp.state.inventory.reduce(
+        (sum, item) => (item.templateId === ing.templateId ? sum + item.quantity : sum),
+        0
+      );
+      maxCraftable = Math.min(maxCraftable, Math.floor(owned / ing.quantity));
+    }
+
+    if (maxCraftable <= 0) {
+      const missingNames = recipe.ingredients
+        .map((ing) => `${ing.quantity}× ${ITEM_TEMPLATES[ing.templateId]?.name ?? ing.templateId}`)
+        .join(' + ');
+      sp.send({ type: 'toast', text: `Need ${missingNames} to craft ${outTpl.name}.`, tone: 'warning' });
+      return;
+    }
+
+    if (!canFitItemInInventory(sp.state, { templateId: recipe.outputTemplateId })) {
+      const willFreeSlot = recipe.ingredients.some((ing) => {
+        const match = sp.state.inventory.find((i) => i.templateId === ing.templateId);
+        return Boolean(match && match.quantity === ing.quantity * maxCraftable);
+      });
+      if (!willFreeSlot) {
+        this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
+        return;
+      }
+    }
+
+    for (const ing of recipe.ingredients) {
+      this.consumeMaterial(sp.state, ing.templateId, ing.quantity * maxCraftable);
+    }
+
+    const perCraftQty = recipe.outputQuantity ?? 1;
+    const totalProduced = perCraftQty * maxCraftable;
+    const inst = createItemInstance(recipe.outputTemplateId, {
+      id: generateId(),
+      quantity: totalProduced,
+      rng: this.rng
+    });
+    this.addItemToInventory(sp.state, inst);
+
+    const rcStats = computePlayerStats(sp.state, nowMs);
+    const totalXp = Math.round(recipe.xp * maxCraftable * rcStats.gatherXpMultiplier);
+    this.grantLifeSkillXp(sp, zone, 'runecrafting', totalXp, nowMs);
+    this.incrementDiaryStat(sp.state, 'runesCrafted', totalProduced);
+    sp.dirtySave = true;
+
+    this.emitEffect(zone.id, {
+      kind: 'skillup',
+      fromX: nearAltar.x,
+      fromY: nearAltar.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `+${totalProduced} ${outTpl.name}`,
+      color: '#a78bfa',
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Attuned ${totalProduced}× ${outTpl.name}! (+${totalXp} Runecrafting XP)`,
+      tone: 'success'
+    });
+    for (let i = 0; i < maxCraftable; i++) {
+      this.dispatchQuestEvent(
+        sp,
+        zone,
+        { kind: 'rune_crafted', recipeId: recipe.id, outputTemplateId: recipe.outputTemplateId },
         nowMs
       );
     }

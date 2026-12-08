@@ -505,6 +505,8 @@ let lastUpgradeResult: UpgradeResult | null = null;
 let lastScrollResult: ScrollResult | null = null;
 let cookingCampfireName = 'Campfire Hearth';
 let smithingAnvilName = 'Ironpeak Furnace & Anvil';
+let herbloreCauldronName = 'Alchemy Cauldron';
+let runecraftingAltarName = 'Runic Altar';
 let nearestSkillNode: ResourceNodeState | null = null;
 let nearestNpc: NpcState | null = null;
 let partySidebarCollapsed = false;
@@ -1327,6 +1329,16 @@ network.subscribe((msg: ServerMessage) => {
     case 'smithing_open':
       smithingAnvilName = msg.anvilName;
       openGameModal('smithing');
+      break;
+
+    case 'herblore_open':
+      herbloreCauldronName = msg.cauldronName;
+      openGameModal('herblore');
+      break;
+
+    case 'runecrafting_open':
+      runecraftingAltarName = msg.altarName;
+      openGameModal('runecrafting');
       break;
 
     case 'toast':
@@ -2432,6 +2444,8 @@ function getModalIconKey(id: ModalId): MenuIconKey {
       return 'spells';
     case 'skills':
     case 'cooking':
+    case 'herblore':
+    case 'runecrafting':
     case 'skilling_vendor':
       return 'skills';
     case 'slayer':
@@ -2998,6 +3012,8 @@ function buildModalContext(winId: ModalId): ModalContext {
     lastScrollResult,
     cookingCampfireName,
     smithingAnvilName,
+    herbloreCauldronName,
+    runecraftingAltarName,
     showMinimap: renderer.showMinimap,
     minimapScale: renderer.minimapScale,
     soundEnabled: audio.enabled,
@@ -3651,11 +3667,19 @@ function updateHud(): void {
     syncQuickSlotButton(btnMpPot, mpPotIcon, mpPotCount, 'E', eTplId, eQty);
   }
 
-  // Contextual Nearby Gathering / Cooking / Smithing Action Pill ([G] Fish / Chop / Mine / Cook / Smith)
+  // Contextual Nearby Gathering / Cooking / Smithing / Herblore / Runecrafting Action Pill
   let bestNode: ResourceNodeState | null = null;
   let bestNodeDist = Infinity;
   for (const node of currentSnapshot?.resourceNodes ?? []) {
-    if ((node.kind === 'tree' || node.kind === 'ore_vein') && (node.depletedUntil > serverNow || node.hp <= 0)) continue;
+    if (
+      (node.kind === 'tree' ||
+        node.kind === 'ore_vein' ||
+        node.kind === 'herb_patch' ||
+        node.kind === 'rune_essence_rock') &&
+      (node.depletedUntil > serverNow || node.hp <= 0)
+    ) {
+      continue;
+    }
     const d = Math.hypot(selfPlayer.x - node.x, selfPlayer.y - node.y);
     const maxR = node.kind === 'fishing_spot' ? 2.45 : 2.15;
     if (d <= maxR && d < bestNodeDist) {
@@ -3674,9 +3698,17 @@ function updateHud(): void {
           ? 'Cook'
           : bestNode.kind === 'anvil'
             ? 'Smith'
-            : bestNode.kind === 'ore_vein'
-              ? `Mine ${bestNode.name.split(' (')[0]}`
-              : `Chop ${bestNode.name.split(' (')[0]}`;
+            : bestNode.kind === 'cauldron'
+              ? 'Brew Elixirs'
+              : bestNode.kind === 'rune_altar'
+                ? 'Attune Runes'
+                : bestNode.kind === 'herb_patch'
+                  ? `Forage ${bestNode.name.split(' (')[0]}`
+                  : bestNode.kind === 'rune_essence_rock'
+                    ? 'Harvest Essence'
+                    : bestNode.kind === 'ore_vein'
+                      ? `Mine ${bestNode.name.split(' (')[0]}`
+                      : `Chop ${bestNode.name.split(' (')[0]}`;
   }
 
   // Contextual Nearby NPC Interact Pill ([T] Talk / Forge / Bank / Shop / Heal)
@@ -3699,7 +3731,7 @@ function updateHud(): void {
   if (bestNpc && !hideNpcPill) {
     const questMarker = getNpcQuestMarker(selfPlayer, bestNpc.id);
     const shortName = bestNpc.name
-      .replace(/^(Old |Master Miner |Master |Vaultkeeper |Forester |Sister |Elder |Captain )/i, '')
+      .replace(/^(Old |Master Miner |Master |Vaultkeeper |Forester |Sister |Elder |Captain |Nomad Sage |Frostwarden )/i, '')
       .split(/\s+the\s+|\s+/i)[0];
     const roleVerb =
       questMarker === 'turnin'
@@ -3718,7 +3750,11 @@ function updateHud(): void {
                     ? 'PQ'
                     : bestNpc.role === 'slayer_master'
                       ? 'Slayer'
-                      : 'Talk';
+                      : bestNpc.role === 'apothecary'
+                        ? 'Brew'
+                        : bestNpc.role === 'explorer'
+                          ? 'Altar'
+                          : 'Talk';
     npcNearbyBadge.textContent =
       questMarker === 'turnin'
         ? '?'

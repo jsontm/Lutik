@@ -295,6 +295,58 @@ function buildValenhold(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 0
+        },
+        {
+          id: 'cauldron_valenhold',
+          kind: 'cauldron',
+          tierId: 'cauldron',
+          name: 'Sanctuary Alchemy Cauldron',
+          x: 14,
+          y: 10,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'altar_valenhold',
+          kind: 'rune_altar',
+          tierId: 'rune_altar',
+          name: 'Valenhold Runic Altar',
+          x: 9,
+          y: 6,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'herb_sunleaf_valenhold_1',
+          kind: 'herb_patch',
+          tierId: 'sunleaf_patch',
+          name: 'Sunleaf Herb Patch (Lv.1)',
+          x: 3,
+          y: 11,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        },
+        {
+          id: 'herb_sunleaf_valenhold_2',
+          kind: 'herb_patch',
+          tierId: 'sunleaf_patch',
+          name: 'Sunleaf Herb Patch (Lv.1)',
+          x: 19,
+          y: 12,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
         }
       ],
       portals: [
@@ -389,6 +441,34 @@ function buildMeadows(): ZoneBlueprint {
       spawnY: 9,
       tiles,
       npcs: [],
+      resourceNodes: [
+        {
+          id: 'herb_sunleaf_meadow_1',
+          kind: 'herb_patch',
+          tierId: 'sunleaf_patch',
+          name: 'Sunleaf Herb Patch (Lv.1)',
+          x: 5,
+          y: 15,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        },
+        {
+          id: 'herb_moonpetal_meadow_1',
+          kind: 'herb_patch',
+          tierId: 'moonpetal_patch',
+          name: 'Moonpetal Bloom (Lv.3)',
+          x: 19,
+          y: 15,
+          reqLevel: 3,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        }
+      ],
       portals: [
         {
           id: 'portal_meadows_town',
@@ -447,6 +527,10 @@ function buildRuins(): ZoneBlueprint {
   tiles[15][15] = 'lava_crack';
   tiles[12][21] = 'lava_crack';
 
+  // East Canyon Gate opening to Sunscorched Dunes
+  tiles[9][25] = 'sand';
+  tiles[9][24] = 'sand';
+
   return {
     map: {
       id: 'ruins',
@@ -459,6 +543,34 @@ function buildRuins(): ZoneBlueprint {
       spawnY: 2,
       tiles,
       npcs: [],
+      resourceNodes: [
+        {
+          id: 'herb_emberroot_ruins_1',
+          kind: 'herb_patch',
+          tierId: 'emberroot_patch',
+          name: 'Emberroot Cluster (Lv.5)',
+          x: 4,
+          y: 15,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        },
+        {
+          id: 'essence_ruins_1',
+          kind: 'rune_essence_rock',
+          tierId: 'rune_essence_rock',
+          name: 'Rune Essence Monolith (Lv.1)',
+          x: 22,
+          y: 16,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        }
+      ],
       portals: [
         {
           id: 'portal_ruins_town',
@@ -477,6 +589,15 @@ function buildRuins(): ZoneBlueprint {
           targetZoneId: 'meadows',
           targetX: 25,
           targetY: 9
+        },
+        {
+          id: 'portal_ruins_dunes',
+          x: 24,
+          y: 9,
+          label: 'Sunscorched Dunes (Lv. 8–11)',
+          targetZoneId: 'sunscorched_dunes',
+          targetX: 2,
+          targetY: 10
         }
       ]
     },
@@ -698,6 +819,19 @@ function buildMirrorlake(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 0
+        },
+        {
+          id: 'herb_moonpetal_lake_1',
+          kind: 'herb_patch',
+          tierId: 'moonpetal_patch',
+          name: 'Moonpetal Bloom (Lv.3)',
+          x: 22,
+          y: 13,
+          reqLevel: 3,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 18_000
         }
       ],
       portals: [
@@ -933,6 +1067,32 @@ function buildWhisperwood(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 0
+        },
+        {
+          id: 'herb_moonpetal_wood_1',
+          kind: 'herb_patch',
+          tierId: 'moonpetal_patch',
+          name: 'Moonpetal Bloom (Lv.3)',
+          x: 5,
+          y: 5,
+          reqLevel: 3,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'herb_emberroot_wood_1',
+          kind: 'herb_patch',
+          tierId: 'emberroot_patch',
+          name: 'Emberroot Cluster (Lv.5)',
+          x: 18,
+          y: 15,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 20_000
         }
       ],
       portals: [
@@ -1144,6 +1304,11 @@ function buildIronpeak(): ZoneBlueprint {
   tiles[17][12] = 'path';
   tiles[17][13] = 'path';
 
+  // North Alpine Pass ascending to Frostpeak Summit
+  tiles[0][13] = 'snow';
+  tiles[1][13] = 'snow';
+  tiles[2][13] = 'snow';
+
   // Decorative quarry pillars & slag lava accents near the furnace
   tiles[7][8] = 'wall';
   tiles[7][17] = 'wall';
@@ -1153,7 +1318,7 @@ function buildIronpeak(): ZoneBlueprint {
     map: {
       id: 'ironpeak',
       name: 'Ironpeak Quarry',
-      subtitle: 'Peaceful Zone • Ore Veins, Smelting Furnace & Anvil',
+      subtitle: 'Peaceful Zone • Ore Veins, Rune Essence & Smithing Anvil',
       width: w,
       height: h,
       isSafeZone: true,
@@ -1314,6 +1479,45 @@ function buildIronpeak(): ZoneBlueprint {
           maxHp: 5,
           depletedUntil: 0,
           respawnMs: 28_000
+        },
+        {
+          id: 'essence_ironpeak_1',
+          kind: 'rune_essence_rock',
+          tierId: 'rune_essence_rock',
+          name: 'Rune Essence Monolith (Lv.1)',
+          x: 15,
+          y: 14,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        },
+        {
+          id: 'essence_ironpeak_2',
+          kind: 'rune_essence_rock',
+          tierId: 'rune_essence_rock',
+          name: 'Rune Essence Monolith (Lv.1)',
+          x: 6,
+          y: 7,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        },
+        {
+          id: 'herb_emberroot_ironpeak_1',
+          kind: 'herb_patch',
+          tierId: 'emberroot_patch',
+          name: 'Emberroot Cluster (Lv.5)',
+          x: 22,
+          y: 7,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 20_000
         }
       ],
       portals: [
@@ -1325,10 +1529,409 @@ function buildIronpeak(): ZoneBlueprint {
           targetZoneId: 'valenhold',
           targetX: 4,
           targetY: 2
+        },
+        {
+          id: 'portal_ironpeak_frostpeak',
+          x: 13,
+          y: 1,
+          label: 'Frostpeak Summit (Lv. 11–14)',
+          targetZoneId: 'frostpeak_summit',
+          targetX: 6,
+          targetY: 17
         }
       ]
     },
     spawns: []
+  };
+}
+
+function buildSunscorchedDunes(): ZoneBlueprint {
+  const w = 28;
+  const h = 20;
+  const tiles = makeGrid(w, h, 'sand', 'wall');
+
+  // Golden desert caravan road & north alpine trail
+  paintRect(tiles, 1, 8, 25, 10, 'path');
+  paintRect(tiles, 13, 1, 15, 8, 'path');
+
+  // Nomad Oasis Sanctuary stone terrace
+  paintRect(tiles, 10, 6, 16, 9, 'stone');
+
+  // Turquoise Mirage Oasis pool + wooden fishing dock
+  paintRect(tiles, 9, 11, 16, 15, 'water');
+  tiles[11][9] = 'sand';
+  tiles[15][9] = 'sand';
+  tiles[15][16] = 'sand';
+  paintRect(tiles, 12, 10, 13, 11, 'bridge');
+
+  // Sandstone obelisks & desert mesa ruins for tactical kiting
+  tiles[4][7] = 'wall';
+  tiles[4][8] = 'wall';
+  tiles[4][19] = 'wall';
+  tiles[14][4] = 'wall';
+  tiles[14][21] = 'wall';
+  tiles[15][21] = 'wall';
+
+  // Open west canyon & north mountain exits
+  tiles[9][0] = 'sand';
+  tiles[10][0] = 'sand';
+  tiles[0][14] = 'path';
+
+  return {
+    map: {
+      id: 'sunscorched_dunes',
+      name: 'Sunscorched Dunes',
+      subtitle: 'Desert Frontier • Lv. 8–11 Mirage Oasis & Nomad Camp',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 2,
+      spawnY: 10,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_zahra',
+          name: 'Nomad Sage Zahra',
+          role: 'apothecary',
+          x: 13,
+          y: 7,
+          sprite: 'npc_zahra',
+          dialogue:
+            'Peace upon your steps, traveler. Brew Desert Saffron at our oasis cauldron—and beware the Sand Djinns beyond the palms!'
+        }
+      ],
+      resourceNodes: [
+        {
+          id: 'cauldron_dunes',
+          kind: 'cauldron',
+          tierId: 'cauldron',
+          name: 'Nomad Oasis Cauldron',
+          x: 15,
+          y: 7,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'altar_dunes',
+          kind: 'rune_altar',
+          tierId: 'rune_altar',
+          name: 'Sunfire Runic Altar',
+          x: 11,
+          y: 7,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'fish_dunes_oasis',
+          kind: 'fishing_spot',
+          tierId: 'oasis_fish',
+          name: 'Mirage Oasis Pool (Lv.5)',
+          x: 12,
+          y: 12,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'herb_saffron_dunes_1',
+          kind: 'herb_patch',
+          tierId: 'saffron_patch',
+          name: 'Desert Saffron Tuft (Lv.7)',
+          x: 6,
+          y: 5,
+          reqLevel: 7,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 22_000
+        },
+        {
+          id: 'herb_saffron_dunes_2',
+          kind: 'herb_patch',
+          tierId: 'saffron_patch',
+          name: 'Desert Saffron Tuft (Lv.7)',
+          x: 21,
+          y: 5,
+          reqLevel: 7,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 22_000
+        },
+        {
+          id: 'herb_saffron_dunes_3',
+          kind: 'herb_patch',
+          tierId: 'saffron_patch',
+          name: 'Desert Saffron Tuft (Lv.7)',
+          x: 19,
+          y: 16,
+          reqLevel: 7,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 22_000
+        },
+        {
+          id: 'essence_dunes_1',
+          kind: 'rune_essence_rock',
+          tierId: 'pure_essence_rock',
+          name: 'Pure Astral Monolith (Lv.5)',
+          x: 4,
+          y: 16,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'essence_dunes_2',
+          kind: 'rune_essence_rock',
+          tierId: 'pure_essence_rock',
+          name: 'Pure Astral Monolith (Lv.5)',
+          x: 24,
+          y: 14,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_dunes_ruins',
+          x: 1,
+          y: 10,
+          label: 'Ashen Ruins (Lv. 5–8)',
+          targetZoneId: 'ruins',
+          targetX: 23,
+          targetY: 9
+        },
+        {
+          id: 'portal_dunes_frostpeak',
+          x: 14,
+          y: 1,
+          label: 'Frostpeak Summit (Lv. 11–14)',
+          targetZoneId: 'frostpeak_summit',
+          targetX: 22,
+          targetY: 17
+        }
+      ]
+    },
+    spawns: [
+      { templateId: 'dune_scorpion', x: 5, y: 6 },
+      { templateId: 'dune_scorpion', x: 6, y: 15 },
+      { templateId: 'dune_scorpion', x: 19, y: 12 },
+      { templateId: 'sand_djinn', x: 20, y: 6 },
+      { templateId: 'sand_djinn', x: 23, y: 10 },
+      { templateId: 'sand_djinn', x: 18, y: 15 },
+      { templateId: 'mirage_stalker', x: 24, y: 5 },
+      { templateId: 'mirage_stalker', x: 23, y: 16 }
+    ]
+  };
+}
+
+function buildFrostpeakSummit(): ZoneBlueprint {
+  const w = 28;
+  const h = 20;
+  const tiles = makeGrid(w, h, 'snow', 'wall');
+
+  // Walkable frozen alpine glacier lake in the center basin
+  paintRect(tiles, 10, 8, 17, 13, 'ice');
+  tiles[8][10] = 'snow';
+  tiles[8][17] = 'snow';
+  tiles[13][10] = 'snow';
+  tiles[13][17] = 'snow';
+
+  // Summit Watch Stone Terrace (North Sanctuary overlook)
+  paintRect(tiles, 11, 3, 16, 6, 'stone');
+
+  // Snow-dusted stone trails ascending from Ironpeak (SW) & Dunes (SE)
+  paintRect(tiles, 5, 14, 7, 18, 'stone');
+  paintRect(tiles, 21, 14, 23, 18, 'stone');
+  paintRect(tiles, 7, 14, 21, 15, 'snow');
+
+  // Alpine crags & pine silhouettes framing the battlefield
+  tiles[6][8] = 'wall';
+  tiles[6][19] = 'wall';
+  tiles[11][5] = 'tree';
+  tiles[12][22] = 'tree';
+  tiles[4][3] = 'tree';
+  tiles[4][24] = 'tree';
+
+  // Open southern passes
+  tiles[19][6] = 'snow';
+  tiles[19][22] = 'snow';
+
+  return {
+    map: {
+      id: 'frostpeak_summit',
+      name: 'Frostpeak Summit',
+      subtitle: 'Alpine Endgame • Lv. 11–14 Glacier Wyrms & Rime Knights',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 6,
+      spawnY: 17,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_eirik',
+          name: 'Frostwarden Eirik',
+          role: 'explorer',
+          x: 13,
+          y: 5,
+          sprite: 'npc_eirik',
+          dialogue:
+            'The summit wind cuts deep, hero. Warm your hands by the watch fire, attune runes at our altar, and watch the frozen lake for Glacier Wyrms!'
+        }
+      ],
+      resourceNodes: [
+        {
+          id: 'altar_frostpeak',
+          kind: 'rune_altar',
+          tierId: 'rune_altar',
+          name: 'Frostpeak Runic Altar',
+          x: 15,
+          y: 5,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'campfire_frostpeak',
+          kind: 'campfire',
+          tierId: 'campfire',
+          name: 'Alpine Watch Hearth',
+          x: 12,
+          y: 5,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'herb_frostbloom_1',
+          kind: 'herb_patch',
+          tierId: 'frostbloom_patch',
+          name: 'Frostbloom Blossom (Lv.9)',
+          x: 4,
+          y: 6,
+          reqLevel: 9,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 25_000
+        },
+        {
+          id: 'herb_frostbloom_2',
+          kind: 'herb_patch',
+          tierId: 'frostbloom_patch',
+          name: 'Frostbloom Blossom (Lv.9)',
+          x: 23,
+          y: 6,
+          reqLevel: 9,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 25_000
+        },
+        {
+          id: 'herb_frostbloom_3',
+          kind: 'herb_patch',
+          tierId: 'frostbloom_patch',
+          name: 'Frostbloom Blossom (Lv.9)',
+          x: 8,
+          y: 14,
+          reqLevel: 9,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 25_000
+        },
+        {
+          id: 'essence_frostpeak_1',
+          kind: 'rune_essence_rock',
+          tierId: 'pure_essence_rock',
+          name: 'Pure Astral Monolith (Lv.5)',
+          x: 3,
+          y: 13,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'essence_frostpeak_2',
+          kind: 'rune_essence_rock',
+          tierId: 'pure_essence_rock',
+          name: 'Pure Astral Monolith (Lv.5)',
+          x: 24,
+          y: 13,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'ore_starlight_frostpeak',
+          kind: 'ore_vein',
+          tierId: 'starlight_vein',
+          name: 'Starlight Crystal Vein (Lv.7)',
+          x: 14,
+          y: 2,
+          reqLevel: 7,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 28_000
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_frostpeak_ironpeak',
+          x: 6,
+          y: 18,
+          label: 'Ironpeak Quarry (Mining)',
+          targetZoneId: 'ironpeak',
+          targetX: 13,
+          targetY: 2
+        },
+        {
+          id: 'portal_frostpeak_dunes',
+          x: 22,
+          y: 18,
+          label: 'Sunscorched Dunes (Lv. 8–11)',
+          targetZoneId: 'sunscorched_dunes',
+          targetX: 14,
+          targetY: 2
+        }
+      ]
+    },
+    spawns: [
+      { templateId: 'frost_yeti', x: 5, y: 9 },
+      { templateId: 'frost_yeti', x: 9, y: 16 },
+      { templateId: 'frost_yeti', x: 19, y: 15 },
+      { templateId: 'glacier_wyrm', x: 12, y: 10 },
+      { templateId: 'glacier_wyrm', x: 16, y: 11 },
+      { templateId: 'glacier_wyrm', x: 21, y: 9 },
+      { templateId: 'rime_knight', x: 6, y: 4 },
+      { templateId: 'rime_knight', x: 22, y: 4 }
+    ]
   };
 }
 
@@ -1339,7 +1942,9 @@ export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = {
   ironpeak: buildIronpeak(),
   starlight_cove: buildStarlightCove(),
   meadows: buildMeadows(),
-  ruins: buildRuins()
+  ruins: buildRuins(),
+  sunscorched_dunes: buildSunscorchedDunes(),
+  frostpeak_summit: buildFrostpeakSummit()
 };
 
 export function createPqMapTemplate(templateId: string, instanceId: string): ZoneBlueprint {

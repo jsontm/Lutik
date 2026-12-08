@@ -606,11 +606,69 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawImbuedHeart24();
     case 'town_return_scroll':
       return drawResetScroll24('ap');
+    // Herblore Herbs
+    case 'sunleaf_herb':
+      return drawHerb24('#4ade80', '#bbf7d0', '#fde047');
+    case 'moonpetal_leaf':
+      return drawHerb24('#38bdf8', '#e0f2fe', '#c084fc');
+    case 'emberroot':
+      return drawHerb24('#ea580c', '#fdba74', '#fef08a');
+    case 'desert_saffron':
+      return drawHerb24('#d97706', '#fde047', '#fb7185');
+    case 'frostbloom':
+      return drawHerb24('#22d3ee', '#ecfeff', '#a5b4fc');
+    // Herblore Elixirs
+    case 'elixir_might':
+      return drawElixir24('#dc2626', '#fca5a5', '#f59e0b');
+    case 'elixir_arcana':
+      return drawElixir24('#2563eb', '#93c5fd', '#c084fc');
+    case 'elixir_ironbark':
+      return drawElixir24('#16a34a', '#86efac', '#eab308');
+    case 'elixir_swiftfoot':
+      return drawElixir24('#d97706', '#fde047', '#38bdf8');
+    case 'elixir_scholar':
+      return drawElixir24('#9333ea', '#e9d5ff', '#fde047');
+    case 'elixir_frostfury':
+      return drawElixir24('#0284c7', '#bae6fd', '#f472b6');
+    // Runecrafting Essence & Runes
+    case 'rune_essence':
+      return drawRuneEssence24();
+    case 'waystone_rune':
+      return drawRuneStone24('#0284c7', '#7dd3fc', '#ffffff');
+    case 'ember_surge_rune':
+      return drawRuneStone24('#c2410c', '#fb923c', '#fef08a');
+    case 'aegis_ward_rune':
+      return drawRuneStone24('#15803d', '#4ade80', '#dcfce7');
+    case 'astral_overcharge_rune':
+      return drawRuneStone24('#7e22ce', '#d8b4fe', '#fde047');
+    // Desert Oasis Catch & Biome Gear
+    case 'raw_oasis_koi':
+      return drawRawFish24('carp');
+    case 'spiced_oasis_koi':
+      return drawCookedFood24('carp');
+    case 'scorpion_fang_blade':
+      return drawSword24('valen');
+    case 'sunfire_amulet':
+      return drawAmulet24('starlight');
+    case 'glacier_longstaff':
+      return drawStaff24('frostweave');
+    case 'aurora_greatbow':
+      return drawBow24('eclipse');
+    case 'frostcrown_mantle':
+      return drawCape24('starlight');
   }
 
   // Fallback by template icon category
   const icon = ITEM_TEMPLATES[templateId]?.icon ?? templateId;
   switch (icon) {
+    case 'herb':
+      return drawHerb24('#4ade80', '#bbf7d0', '#fde047');
+    case 'elixir':
+      return drawElixir24('#9333ea', '#e9d5ff', '#fde047');
+    case 'rune_essence':
+      return drawRuneEssence24();
+    case 'rune':
+      return drawRuneStone24('#7e22ce', '#d8b4fe', '#ffffff');
     case 'hp_pot':
       return drawHealthPotion24();
     case 'mp_pot':
@@ -1271,6 +1329,83 @@ function drawImbuedHeart24(): HTMLCanvasElement {
     px(ctx, 18, 16, '#f5d0fe', 1, 1);
   });
   return applyPixelOutline(c, '#1c0829');
+}
+
+function drawHerb24(leafColor: string, highlight: string, blossom: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Twined stem & triple herbal leaf sprig with glowing blossom tip
+    px(ctx, 11, 13, '#166534', 2, 8);
+    px(ctx, 10, 19, '#15803d', 4, 2);
+    // Left leaf
+    px(ctx, 5, 10, leafColor, 6, 4);
+    px(ctx, 6, 9, highlight, 4, 2);
+    px(ctx, 7, 13, '#166534', 4, 2);
+    // Right leaf
+    px(ctx, 13, 10, leafColor, 6, 4);
+    px(ctx, 14, 9, highlight, 4, 2);
+    px(ctx, 13, 13, '#166534', 4, 2);
+    // Center crown leaf & luminous blossom
+    px(ctx, 9, 5, leafColor, 6, 7);
+    px(ctx, 10, 5, highlight, 3, 4);
+    px(ctx, 10, 4, blossom, 4, 3);
+    px(ctx, 11, 3, '#ffffff', 2, 2);
+  });
+  return applyPixelOutline(c, '#121c14');
+}
+
+function drawElixir24(liquid: string, glow: string, trim: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Gold-capped alchemical stopper & slender glass neck
+    px(ctx, 10, 3, trim, 4, 3);
+    px(ctx, 11, 3, '#fef9c3', 2, 1);
+    px(ctx, 9, 6, '#e2e8f0', 6, 2);
+    px(ctx, 10, 8, '#cbd5e1', 4, 2);
+    // Flared alchemist decanter body
+    px(ctx, 7, 10, liquid, 10, 9);
+    px(ctx, 5, 13, liquid, 14, 5);
+    px(ctx, 7, 19, '#1e1b24', 10, 2);
+    // Swirl glow & gold collar band
+    px(ctx, 9, 9, trim, 6, 2);
+    px(ctx, 7, 11, glow, 10, 2);
+    px(ctx, 7, 13, '#ffffff', 2, 4);
+    px(ctx, 14, 15, glow, 2, 2);
+    // Starlight sparkle beside flask
+    px(ctx, 18, 6, glow, 1, 3);
+    px(ctx, 17, 7, glow, 3, 1);
+  });
+  return applyPixelOutline(c, '#15121d');
+}
+
+function drawRuneEssence24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Faceted runic alabaster-violet stone chunk
+    px(ctx, 7, 5, '#cbd5e1', 10, 14);
+    px(ctx, 5, 8, '#94a3b8', 14, 9);
+    px(ctx, 8, 4, '#f8fafc', 7, 5);
+    px(ctx, 6, 15, '#64748b', 12, 4);
+    // Glowing violet arcane fissures
+    px(ctx, 10, 7, '#a78bfa', 3, 9);
+    px(ctx, 8, 11, '#c084fc', 8, 2);
+    px(ctx, 11, 10, '#ffffff', 2, 3);
+  });
+  return applyPixelOutline(c, '#191624');
+}
+
+function drawRuneStone24(rim: string, sigil: string, core: string): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Smooth oval carved OSRS-style rune tablet
+    px(ctx, 6, 4, '#475569', 12, 16);
+    px(ctx, 5, 6, '#334155', 14, 12);
+    px(ctx, 7, 5, '#64748b', 10, 14);
+    px(ctx, 8, 5, '#94a3b8', 6, 2);
+    // Carved luminous rune glyph
+    px(ctx, 9, 7, rim, 6, 10);
+    px(ctx, 10, 8, sigil, 4, 8);
+    px(ctx, 8, 11, sigil, 8, 2);
+    px(ctx, 11, 10, core, 2, 4);
+    px(ctx, 11, 11, '#ffffff', 2, 2);
+  });
+  return applyPixelOutline(c, '#14151e');
 }
 
 const itemCanvasCache = new Map<string, HTMLCanvasElement>();

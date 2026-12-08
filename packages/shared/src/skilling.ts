@@ -66,6 +66,16 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
       { templateId: 'raw_moonfin', reqLevel: 5, xp: 98, weight: 46, difficulty: 0.76, rarity: 'rare' },
       { templateId: 'raw_starlight_salmon', reqLevel: 7, xp: 140, weight: 24, difficulty: 0.88, rarity: 'epic' }
     ]
+  },
+  oasis_fish: {
+    tierId: 'oasis_fish',
+    name: 'Mirage Oasis Pool',
+    reqLevel: 5,
+    catches: [
+      { templateId: 'raw_golden_carp', reqLevel: 4, xp: 78, weight: 28, difficulty: 0.62, rarity: 'uncommon' },
+      { templateId: 'raw_oasis_koi', reqLevel: 5, xp: 118, weight: 50, difficulty: 0.78, rarity: 'rare' },
+      { templateId: 'raw_starlight_salmon', reqLevel: 7, xp: 150, weight: 22, difficulty: 0.88, rarity: 'epic' }
+    ]
   }
 };
 
@@ -167,6 +177,17 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
       { templateId: 'willow_log', quantity: 1 }
     ],
     summary: 'Restores 160 HP & 60 MP + Keen Instinct (+14% Crit & +14 ATK/MAG for 60s).'
+  },
+  {
+    id: 'cook_oasis_koi',
+    outputTemplateId: 'spiced_oasis_koi',
+    reqLevel: 6,
+    xp: 145,
+    ingredients: [
+      { templateId: 'raw_oasis_koi', quantity: 1 },
+      { templateId: 'willow_log', quantity: 1 }
+    ],
+    summary: 'Restores 205 HP & 85 MP + Desert Vigor (+16 ATK/MAG, +12 DEF, +12 HP/2s for 70s).'
   },
   {
     id: 'cook_starlight_salmon_stew',
@@ -360,6 +381,247 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     xp: 175,
     ingredients: [{ templateId: 'starlight_bar', quantity: 2 }],
     summary: 'Inscribe a 60% Scroll for Weapon Power (+3 ATK/MAG per slot).'
+  }
+];
+
+export interface HerbPatchTierDef {
+  tierId: string;
+  name: string;
+  herbTemplateId: string;
+  reqLevel: number;
+  xp: number;
+  respawnMs: number;
+  accentColor: string;
+}
+
+export interface HerbloreRecipeDef {
+  id: string;
+  outputTemplateId: string;
+  outputQuantity?: number;
+  reqLevel: number;
+  xp: number;
+  ingredients: Array<{ templateId: string; quantity: number }>;
+  summary: string;
+}
+
+export interface RuneEssenceTierDef {
+  tierId: string;
+  name: string;
+  essenceTemplateId: string;
+  yieldMin: number;
+  yieldMax: number;
+  reqLevel: number;
+  xp: number;
+  respawnMs: number;
+  accentColor: string;
+}
+
+export interface RunecraftingRecipeDef {
+  id: string;
+  outputTemplateId: string;
+  outputQuantity?: number;
+  reqLevel: number;
+  xp: number;
+  ingredients: Array<{ templateId: string; quantity: number }>;
+  summary: string;
+}
+
+export const HERB_PATCH_TIERS: Record<string, HerbPatchTierDef> = {
+  sunleaf_patch: {
+    tierId: 'sunleaf_patch',
+    name: 'Sunleaf Herb Patch',
+    herbTemplateId: 'sunleaf_herb',
+    reqLevel: 1,
+    xp: 26,
+    respawnMs: 14_000,
+    accentColor: '#86efac'
+  },
+  moonpetal_patch: {
+    tierId: 'moonpetal_patch',
+    name: 'Moonpetal Bloom',
+    herbTemplateId: 'moonpetal_leaf',
+    reqLevel: 3,
+    xp: 48,
+    respawnMs: 18_000,
+    accentColor: '#7dd3fc'
+  },
+  emberroot_patch: {
+    tierId: 'emberroot_patch',
+    name: 'Emberroot Cluster',
+    herbTemplateId: 'emberroot',
+    reqLevel: 5,
+    xp: 76,
+    respawnMs: 20_000,
+    accentColor: '#fb923c'
+  },
+  saffron_patch: {
+    tierId: 'saffron_patch',
+    name: 'Desert Saffron Tuft',
+    herbTemplateId: 'desert_saffron',
+    reqLevel: 7,
+    xp: 112,
+    respawnMs: 22_000,
+    accentColor: '#facc15'
+  },
+  frostbloom_patch: {
+    tierId: 'frostbloom_patch',
+    name: 'Frostbloom Blossom',
+    herbTemplateId: 'frostbloom',
+    reqLevel: 9,
+    xp: 158,
+    respawnMs: 25_000,
+    accentColor: '#a5f3fc'
+  }
+};
+
+export const HERBLORE_RECIPES: HerbloreRecipeDef[] = [
+  {
+    id: 'brew_elixir_might',
+    outputTemplateId: 'elixir_might',
+    reqLevel: 1,
+    xp: 32,
+    ingredients: [{ templateId: 'sunleaf_herb', quantity: 2 }],
+    summary: '+12 ATK & +6% Crit Chance for 90s.'
+  },
+  {
+    id: 'brew_elixir_arcana',
+    outputTemplateId: 'elixir_arcana',
+    reqLevel: 2,
+    xp: 52,
+    ingredients: [
+      { templateId: 'moonpetal_leaf', quantity: 1 },
+      { templateId: 'sunleaf_herb', quantity: 1 }
+    ],
+    summary: '+14 MAG & +12 MP/2s Regen for 90s.'
+  },
+  {
+    id: 'brew_elixir_ironbark',
+    outputTemplateId: 'elixir_ironbark',
+    reqLevel: 4,
+    xp: 80,
+    ingredients: [
+      { templateId: 'emberroot', quantity: 1 },
+      { templateId: 'sunleaf_herb', quantity: 1 }
+    ],
+    summary: '+18 DEF & +12 HP/2s Regen for 90s.'
+  },
+  {
+    id: 'brew_elixir_swiftfoot',
+    outputTemplateId: 'elixir_swiftfoot',
+    reqLevel: 5,
+    xp: 112,
+    ingredients: [
+      { templateId: 'desert_saffron', quantity: 1 },
+      { templateId: 'moonpetal_leaf', quantity: 1 }
+    ],
+    summary: '+22% Move Speed & +10% Crit Chance for 90s.'
+  },
+  {
+    id: 'brew_elixir_scholar',
+    outputTemplateId: 'elixir_scholar',
+    reqLevel: 6,
+    xp: 140,
+    ingredients: [
+      { templateId: 'moonpetal_leaf', quantity: 2 },
+      { templateId: 'emberroot', quantity: 1 }
+    ],
+    summary: '+25% Character & Skill XP for 120s! Stacks with combat Elixirs.'
+  },
+  {
+    id: 'brew_elixir_frostfury',
+    outputTemplateId: 'elixir_frostfury',
+    reqLevel: 8,
+    xp: 205,
+    ingredients: [
+      { templateId: 'frostbloom', quantity: 1 },
+      { templateId: 'desert_saffron', quantity: 1 }
+    ],
+    summary: '+24 ATK/MAG, +16 DEF, +14% Crit & +14% Move Speed for 105s.'
+  }
+];
+
+export const RUNE_ESSENCE_TIERS: Record<string, RuneEssenceTierDef> = {
+  rune_essence_rock: {
+    tierId: 'rune_essence_rock',
+    name: 'Rune Essence Monolith',
+    essenceTemplateId: 'rune_essence',
+    yieldMin: 2,
+    yieldMax: 3,
+    reqLevel: 1,
+    xp: 28,
+    respawnMs: 14_000,
+    accentColor: '#a78bfa'
+  },
+  pure_essence_rock: {
+    tierId: 'pure_essence_rock',
+    name: 'Pure Astral Monolith',
+    essenceTemplateId: 'rune_essence',
+    yieldMin: 3,
+    yieldMax: 5,
+    reqLevel: 5,
+    xp: 72,
+    respawnMs: 18_000,
+    accentColor: '#38bdf8'
+  }
+};
+
+export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
+  {
+    id: 'craft_waystone_rune',
+    outputTemplateId: 'waystone_rune',
+    outputQuantity: 2,
+    reqLevel: 1,
+    xp: 36,
+    ingredients: [{ templateId: 'rune_essence', quantity: 2 }],
+    summary: 'Resets Home Teleport & Waystone cooldowns instantly + restores 50 MP.'
+  },
+  {
+    id: 'craft_ember_surge_rune',
+    outputTemplateId: 'ember_surge_rune',
+    outputQuantity: 2,
+    reqLevel: 3,
+    xp: 66,
+    ingredients: [
+      { templateId: 'rune_essence', quantity: 3 },
+      { templateId: 'sunleaf_herb', quantity: 1 }
+    ],
+    summary: '+18 ATK/MAG & +12% Crit for 45s. Stacks with Food & Elixirs!'
+  },
+  {
+    id: 'craft_aegis_ward_rune',
+    outputTemplateId: 'aegis_ward_rune',
+    outputQuantity: 2,
+    reqLevel: 5,
+    xp: 108,
+    ingredients: [
+      { templateId: 'rune_essence', quantity: 4 },
+      { templateId: 'emberroot', quantity: 1 }
+    ],
+    summary: 'Instant 140 HP Barrier Shield & +16 DEF for 45s.'
+  },
+  {
+    id: 'craft_safe_charm_rune',
+    outputTemplateId: 'safe_charm',
+    outputQuantity: 1,
+    reqLevel: 7,
+    xp: 165,
+    ingredients: [
+      { templateId: 'rune_essence', quantity: 6 },
+      { templateId: 'starlight_stone', quantity: 1 }
+    ],
+    summary: 'Synthesizes a Warding Charm protecting +5..+10 upgrades & 30% Dark Scrolls.'
+  },
+  {
+    id: 'craft_astral_overcharge_rune',
+    outputTemplateId: 'astral_overcharge_rune',
+    outputQuantity: 2,
+    reqLevel: 8,
+    xp: 215,
+    ingredients: [
+      { templateId: 'rune_essence', quantity: 5 },
+      { templateId: 'frostbloom', quantity: 1 }
+    ],
+    summary: 'Restores 120 MP + grants +26 ATK/MAG, +16% Crit & +20% XP for 60s!'
   }
 ];
 
