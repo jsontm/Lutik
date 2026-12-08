@@ -39,6 +39,8 @@ import {
   MAX_PARTY_SIZE,
   MemoryCharacterStore,
   MONSTER_TEMPLATES,
+  MOUNT_DEFS,
+  MOUNT_LIST,
   OVERWORLD_BLUEPRINTS,
   PLAYER_SPEED_TILES_PER_SEC,
   QUEST_LIST,
@@ -3460,7 +3462,96 @@ describe('Lutik MMORPG Core Systems', () => {
     await world.removePlayer(carol.id);
     expect(getLatestTrade(msgsB)).toBeNull();
   });
+
+  it('supports Collectible Mounts (+30% to +50% speed), blocks combat & abilities while riding, and unlocks Diary mounts', async () => {
+    expect(MOUNT_LIST.length).toBeGreaterThanOrEqual(6);
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('MountRider', 'ranger', (m) => msgs.push(m));
+    hero.gold = 300;
+
+    // 1. Cannot adopt rare boss-only mounts with gold; can adopt Meadow Pony for 250g
+    world.handleMessage(hero.id, { type: 'mount_adopt', mountId: 'rift_drake' }, 1000);
+    expect(hero.ownedMounts).toEqual([]);
+    world.handleMessage(hero.id, { type: 'mount_adopt', mountId: 'meadow_pony' }, 1050);
+    expect(hero.gold).toBe(50);
+    expect(hero.ownedMounts).toContain('meadow_pony');
+    expect(hero.selectedMountId).toBe('meadow_pony');
+    expect(hero.activeMountId).toBeNull();
+
+    // 2. Mounting increases move speed multiplier by +30% and broadcasts activeMountId in snapshot
+    const footSpeed = getPlayerMoveSpeedMultiplier(hero, 1100);
+    world.handleMessage(hero.id, { type: 'mount_toggle' }, 1100);
+    expect(hero.activeMountId).toBe('meadow_pony');
+    const mountedSpeed = getPlayerMoveSpeedMultiplier(hero, 1100);
+    expect(mountedSpeed).toBeCloseTo(footSpeed + MOUNT_DEFS.meadow_pony.speedBonus, 4);
+
+    // 3. Cannot basic-attack or cast abilities while mounted!
+    const valenZone = (
+      world as unknown as {
+        zones: Map<string, { monsters: Map<string, { id: string; x: number; y: number; hp: number; isTrainingDummy?: boolean }> }>;
+      }
+    ).zones.get('valenhold')!;
+    const dummy = Array.from(valenZone.monsters.values()).find((m) => m.isTrainingDummy)!;
+    hero.x = dummy.x + 1;
+    hero.y = dummy.y;
+    const hpBefore = dummy.hp;
+    const mpBefore = hero.mp;
+    msgs.length = 0;
+
+    world.handleMessage(hero.id, { type: 'target', monsterId: dummy.id, hold: true }, 1200);
+    world.handleMessage(hero.id, { type: 'attack_aim', aimX: -1, aimY: 0, active: true }, 1210);
+    world.handleMessage(hero.id, { type: 'cast_spell', spellId: 'ranger_piercing_shot', aimX: -1, aimY: 0 }, 1220);
+    world.tick(2000);
+    expect(hero.isAttacking).toBe(false);
+    expect(dummy.hp).toBe(hpBefore);
+    expect(hero.mp).toBe(mpBefore);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Cannot attack while mounted'))).toBe(true);
+
+    // 4. Dismount restores full combat capability immediately!
+    world.handleMessage(hero.id, { type: 'mount_toggle' }, 2100);
+    expect(hero.activeMountId).toBeNull();
+    world.handleMessage(hero.id, { type: 'cast_spell', spellId: 'ranger_piercing_shot', aimX: -1, aimY: 0 }, 2200);
+    expect(hero.mp).toBeLessThan(mpBefore);
+
+    // 5. Claiming Mirror Lake Diary automatically unlocks Starlight Reef Turtle (+35% speed)
+    hero.skills.fishing.level = 10;
+    hero.diaryStats = { ...(hero.diaryStats ?? {}), fishCaught: 20, foodsCooked: 10 };
+    world.handleMessage(hero.id, { type: 'claim_diary', diaryId: 'diary_mirrorlake' }, 2500);
+    expect(hero.ownedMounts).toContain('reef_turtle');
+    world.handleMessage(hero.id, { type: 'mount_toggle', mountId: 'reef_turtle' }, 2600);
+    expect(hero.activeMountId).toBe('reef_turtle');
+    expect(getPlayerMoveSpeedMultiplier(hero, 2600)).toBeCloseTo(footSpeed + MOUNT_DEFS.reef_turtle.speedBonus, 4);
+  });
+
+  it('broadcasts quick pixel Emotes and chat slash-emotes (/wave, /gg) to same-zone players with rate limiting', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgsA: ServerMessage[] = [];
+    const msgsB: ServerMessage[] = [];
+    const alice = await world.addPlayer('EmoteAlice', 'wizard', (m) => msgsA.push(m));
+    const bob = await world.addPlayer('EmoteBob', 'knight', (m) => msgsB.push(m));
+
+    msgsA.length = 0;
+    msgsB.length = 0;
+    world.handleMessage(alice.id, { type: 'emote', emoteId: 'heart' }, 2000);
+    expect(msgsA.some((m) => m.type === 'player_emote' && m.playerId === alice.id && m.emoteId === 'heart')).toBe(true);
+    expect(msgsB.some((m) => m.type === 'player_emote' && m.playerId === alice.id && m.emoteId === 'heart')).toBe(true);
+
+    // Spam within 1.1s is cleanly rate-limited
+    msgsB.length = 0;
+    world.handleMessage(alice.id, { type: 'emote', emoteId: 'laugh' }, 2400);
+    expect(msgsB.some((m) => m.type === 'player_emote')).toBe(false);
+
+    // Chat slash-emote /gg triggers a pixel emote instead of posting raw "/gg" chat text
+    world.handleMessage(alice.id, { type: 'chat', channel: 'global', text: '/gg' }, 3600);
+    expect(msgsB.some((m) => m.type === 'player_emote' && m.playerId === alice.id && m.emoteId === 'gg')).toBe(true);
+    expect(msgsB.some((m) => m.type === 'chat' && m.message.text === '/gg')).toBe(false);
+    expect(bob.zoneId).toBe(alice.zoneId);
+  });
 });
+
 
 
 

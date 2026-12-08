@@ -1,6 +1,7 @@
 import { CLASS_DEFS } from './classes.js';
 import { computeGuildBonuses } from './guilds.js';
 import { computeActiveSetBonuses, getEffectiveItemStats, type ActiveSetSummary } from './items.js';
+import { MOUNT_DEFS } from './mounts.js';
 import {
   AP_PER_LEVEL,
   computeTalentModifiers,
@@ -163,7 +164,8 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
 }
 
 export function getPlayerMoveSpeedMultiplier(
-  player: Pick<PlayerState, 'buffs'> & Partial<Pick<PlayerState, 'classId' | 'skillRanks' | 'subClass' | 'equipment'>>,
+  player: Pick<PlayerState, 'buffs'> &
+    Partial<Pick<PlayerState, 'classId' | 'skillRanks' | 'subClass' | 'equipment' | 'activeMountId'>>,
   nowMs = Date.now()
 ): number {
   let bonus = 0;
@@ -183,7 +185,13 @@ export function getPlayerMoveSpeedMultiplier(
   if (player.equipment) {
     bonus += computeActiveSetBonuses(player.equipment).moveSpeedBonus;
   }
-  return 1 + Math.min(0.5, Math.max(-0.45, bonus));
+  if (player.activeMountId) {
+    const mount = MOUNT_DEFS[player.activeMountId];
+    if (mount) {
+      bonus += mount.speedBonus;
+    }
+  }
+  return 1 + Math.min(0.75, Math.max(-0.45, bonus));
 }
 
 export interface DamageRollResult {

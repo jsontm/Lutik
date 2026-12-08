@@ -2,18 +2,21 @@ import {
   CLASS_DEFS,
   DAMAGE_SKINS,
   ELITE_AFFIX_META,
+  EMOTE_DEFS,
   findFacingTargetMonster,
   getNpcQuestMarker,
   getPlayerMoveSpeedMultiplier,
   hasQuestUnlock,
   isBoxWalkable,
   MINING_ORE_TIERS,
+  MOUNT_DEFS,
   moveContinuous,
   PLAYER_SPEED_TILES_PER_SEC,
   RARITY_TABLE,
   SPELLS,
   type ChatMessage,
   type CombatEffectEvent,
+  type EmoteId,
   type GroundLoot,
   type MonsterState,
   type NpcState,
@@ -32,6 +35,7 @@ import {
 import { audio } from './audio';
 import { equipmentMapToAppearance, getCharacterSprite, type CharacterPose } from './characterSprites';
 import { getItemSpriteCanvas } from './itemSprites';
+import { getEmoteSpriteCanvas, getMountSpriteCanvas } from './mountSprites';
 import { getPetSpriteCanvas } from './petSprites';
 import { hash2d } from './pixelArt';
 import { VALENHOLD_BUILDINGS, VALENHOLD_PROPS } from './scenery';
@@ -70,9 +74,25 @@ interface ActiveVisualEffect extends CombatEffectEvent {
 
 interface ActiveChatBubble {
   text: string;
-  channel: 'global' | 'party';
+  channel: 'global' | 'party' | 'guild';
   createdAt: number;
   durationMs: number;
+}
+
+interface ActiveEmoteBubble {
+  emoteId: EmoteId;
+  createdAt: number;
+  durationMs: number;
+}
+
+interface AmbientBiomeParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  phase: number;
+  color: string;
 }
 
 export type TapPickResult =
@@ -97,6 +117,17 @@ export class WorldRenderer {
   private readonly trails: TrailParticle[] = [];
   private readonly effects: ActiveVisualEffect[] = [];
   private readonly chatBubbles = new Map<string, ActiveChatBubble>();
+  private readonly emotes = new Map<string, ActiveEmoteBubble>();
+  private readonly seenLootIds = new Set<string>();
+  private seenLootZoneId = '';
+  private shakeAmp = 0;
+  private shakeUntil = 0;
+  private shakeDuration = 1;
+  private dummyHits: Array<{ amount: number; at: number }> = [];
+  private dummyPeak = 0;
+  private dummyLastHitAt = 0;
+  private ambientParticles: AmbientBiomeParticle[] = [];
+  private ambientZoneId = '';
   private exploredRiftTiles = new Set<string>();
   private exploredRiftZoneId = '';
   private camX = 0;
@@ -161,6 +192,30 @@ export class WorldRenderer {
       else audio.playBowShot();
     }
     this.lastSelfAttackAt = self.lastAttackAt;
+
+    // Detect newly spawned Rare/Epic/Mythic ground loot and trigger Diablo-style drop chimes!
+    if (snapshot.zoneId !== this.seenLootZoneId) {
+      this.seenLootZoneId = snapshot.zoneId;
+      this.seenLootIds.clear();
+      for (const l of snapshot.loot) this.seenLootIds.add(l.id);
+    } else {
+      let bestNewRarity: 'rare' | 'epic' | 'mythic' | null = null;
+      const rank = { rare: 1, epic: 2, mythic: 3 } as const;
+      const currentIds = new Set<string>();
+      for (const l of snapshot.loot) {
+        currentIds.add(l.id);
+        if (!this.seenLootIds.has(l.id) && l.item && (l.rarity === 'rare' || l.rarity === 'epic' || l.rarity === 'mythic')) {
+          if (!bestNewRarity || rank[l.rarity] > rank[bestNewRarity]) {
+            bestNewRarity = l.rarity;
+          }
+        }
+      }
+      this.seenLootIds.clear();
+      for (const id of currentIds) this.seenLootIds.add(id);
+      if (bestNewRarity) {
+        audio.playLootBeamChime(bestNewRarity);
+      }
+    }
 
     // Keep local aim in sync when not actively holding movement or attack aim stick
     if (
@@ -376,8 +431,18 @@ export class WorldRenderer {
     this.tapMarker = { x, y, expiresAt: performance.now() + 550 };
   }
 
+  triggerCameraShake(amplitude: number, durationMs: number): void {
+    const now = performance.now();
+    if (amplitude >= this.shakeAmp || now >= this.shakeUntil) {
+      this.shakeAmp = Math.min(6, amplitude);
+      this.shakeDuration = Math.max(60, durationMs);
+      this.shakeUntil = now + this.shakeDuration;
+    }
+  }
+
   pushEffects(events: CombatEffectEvent[]): void {
     const now = performance.now();
+    const dummy = this.snapshot?.monsters.find((m) => m.isTrainingDummy);
     for (const ev of events) {
       const durationMs =
         ev.kind === 'slash'
@@ -394,11 +459,53 @@ export class WorldRenderer {
                     ? 1350
                     : 850;
       this.effects.push({ ...ev, createdAt: now, durationMs });
+
+      // Tactile combat hit feel: micro camera shake + crisp spark burst on Crits & heavy AoE impacts!
+      if (ev.kind === 'crit') {
+        this.triggerCameraShake(3.2, 130);
+        for (let i = 0; i < 6; i++) {
+          const ang = (Math.PI * 2 * i) / 6 + Math.random() * 0.4;
+          const spd = 0.7 + Math.random() * 0.9;
+          this.trails.push({
+            x: ev.toX + 0.5,
+            y: ev.toY + 0.45,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 0.35,
+            size: 2.8,
+            color: i % 2 === 0 ? '#fff3b0' : '#ff9800',
+            createdAt: now,
+            durationMs: 280
+          });
+        }
+      } else if (ev.kind === 'aoe' && (ev.radius ?? 0) >= 2.2) {
+        this.triggerCameraShake(4.0, 175);
+      } else if (ev.kind === 'levelup') {
+        this.triggerCameraShake(2.6, 150);
+      }
+
+      // Live Training Golem DPS tracker (rolling 5-second window + peak hit!)
+      if (dummy && (ev.kind === 'damage' || ev.kind === 'crit') && ev.text) {
+        const cleanNum = Number(ev.text.replace(/[^0-9]/g, ''));
+        if (
+          Number.isFinite(cleanNum) &&
+          cleanNum > 0 &&
+          !ev.text.startsWith('-') &&
+          Math.hypot(ev.toX - dummy.x, ev.toY - dummy.y) <= 1.25
+        ) {
+          if (now - this.dummyLastHitAt > 6500) {
+            this.dummyHits = [];
+            this.dummyPeak = 0;
+          }
+          this.dummyHits.push({ amount: cleanNum, at: now });
+          if (cleanNum > this.dummyPeak) this.dummyPeak = cleanNum;
+          this.dummyLastHitAt = now;
+        }
+      }
     }
   }
 
   pushChatBubble(msg: ChatMessage): void {
-    if (msg.channel !== 'global' && msg.channel !== 'party') return;
+    if (msg.channel !== 'global' && msg.channel !== 'party' && msg.channel !== 'guild') return;
     const text = msg.text.trim();
     if (!text) return;
 
@@ -411,6 +518,16 @@ export class WorldRenderer {
       createdAt: performance.now(),
       durationMs
     });
+  }
+
+  pushEmote(playerId: string, emoteId: EmoteId): void {
+    if (!EMOTE_DEFS[emoteId]) return;
+    this.emotes.set(playerId, {
+      emoteId,
+      createdAt: performance.now(),
+      durationMs: 3200
+    });
+    audio.playEmotePop();
   }
 
   start(): void {
@@ -429,6 +546,7 @@ export class WorldRenderer {
       this.rafId = null;
     }
     this.chatBubbles.clear();
+    this.emotes.clear();
     audio.setFloatingActive(false);
   }
 
@@ -638,8 +756,17 @@ export class WorldRenderer {
       this.camY += (targetCamY - this.camY) * camBlend;
     }
 
-    const offsetX = viewW / 2 - this.camX;
-    const offsetY = viewH / 2 - this.camY;
+    let shakeX = 0;
+    let shakeY = 0;
+    if (now < this.shakeUntil && this.shakeAmp > 0) {
+      const rem = Math.max(0, (this.shakeUntil - now) / Math.max(1, this.shakeDuration));
+      const mag = this.shakeAmp * rem * rem;
+      shakeX = Math.sin(now * 0.085) * mag;
+      shakeY = Math.cos(now * 0.11) * mag;
+    }
+
+    const offsetX = viewW / 2 - this.camX + shakeX;
+    const offsetY = viewH / 2 - this.camY + shakeY;
 
     ctx.save();
     ctx.translate(offsetX, offsetY);
@@ -987,21 +1114,80 @@ export class WorldRenderer {
       ctx.restore();
     }
 
-    // Ground Loot with Unique Item Pixel Sprites & Rarity Pillars
+    // Ground Loot with Unique Item Pixel Sprites & Diablo-Style Legendary Loot Beams
     for (const loot of this.snapshot.loot) {
       const cx = (loot.x + 0.5) * ts;
       const cy = (loot.y + 0.5) * ts;
       const color = loot.gold ? '#ffd54f' : RARITY_TABLE[loot.rarity].color;
 
       if (loot.item && loot.rarity !== 'common') {
-        const beamH = loot.rarity === 'mythic' ? ts * 1.25 : loot.rarity === 'epic' ? ts * 1.0 : ts * 0.72;
-        const grad = ctx.createLinearGradient(cx, cy, cx, cy - beamH);
-        grad.addColorStop(0, color);
-        grad.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = grad;
-        ctx.globalAlpha = 0.42 + 0.14 * Math.sin(now / 180);
-        ctx.fillRect(cx - 5, cy - beamH, 10, beamH);
-        ctx.globalAlpha = 1;
+        const isMythic = loot.rarity === 'mythic';
+        const isEpic = loot.rarity === 'epic';
+        const isRare = loot.rarity === 'rare';
+        const beamH = isMythic ? ts * 3.5 : isEpic ? ts * 2.65 : isRare ? ts * 1.9 : ts * 1.05;
+        const outerW = isMythic ? 22 : isEpic ? 16 : isRare ? 12 : 9;
+        const coreW = isMythic ? 6 : isEpic ? 4 : isRare ? 3 : 0;
+        const shimmer = 0.78 + 0.22 * Math.sin(now / 155 + loot.x * 2.3);
+
+        ctx.save();
+        // Outer colored light pillar
+        const outerGrad = ctx.createLinearGradient(cx, cy + ts * 0.2, cx, cy - beamH);
+        outerGrad.addColorStop(0, color);
+        outerGrad.addColorStop(0.55, `${color}66`);
+        outerGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = outerGrad;
+        ctx.globalAlpha = (isMythic ? 0.62 : isEpic ? 0.52 : 0.4) * shimmer;
+        ctx.fillRect(cx - outerW / 2, cy - beamH, outerW, beamH + ts * 0.16);
+
+        // Bright white-hot inner vertical core for Rare / Epic / Mythic
+        if (coreW > 0) {
+          const coreGrad = ctx.createLinearGradient(cx, cy + ts * 0.14, cx, cy - beamH * 0.88);
+          coreGrad.addColorStop(0, '#ffffff');
+          coreGrad.addColorStop(0.35, color);
+          coreGrad.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = coreGrad;
+          ctx.globalAlpha = (isMythic ? 0.88 : isEpic ? 0.72 : 0.52) * shimmer;
+          ctx.fillRect(cx - coreW / 2, cy - beamH * 0.88, coreW, beamH * 0.88 + ts * 0.1);
+        }
+
+        // Rising pixel starlight motes floating up Epic & Mythic pillars
+        if (isMythic || isEpic) {
+          const moteCount = isMythic ? 6 : 4;
+          for (let m = 0; m < moteCount; m++) {
+            const phase = ((now / (isMythic ? 1150 : 1450) + m / moteCount + (loot.x * 0.17) % 1) % 1);
+            const mx = cx + Math.sin(phase * Math.PI * 3 + m * 1.9) * (outerW * 0.44);
+            const my = cy + ts * 0.1 - phase * beamH * 0.88;
+            const mAlpha = Math.sin(phase * Math.PI) * (isMythic ? 0.95 : 0.78);
+            ctx.globalAlpha = mAlpha;
+            ctx.fillStyle = m % 2 === 0 ? '#ffffff' : color;
+            const sz = isMythic && m % 2 === 0 ? 3 : 2;
+            ctx.fillRect(Math.round(mx - sz / 2), Math.round(my - sz / 2), sz, sz);
+          }
+        }
+
+        // Expanding pulsing beacon ring on the ground for Mythic / Epic drops
+        if (isMythic || isEpic) {
+          const ringT = (now / 1200 + loot.x * 0.3) % 1;
+          ctx.globalAlpha = (1 - ringT) * (isMythic ? 0.82 : 0.6);
+          ctx.strokeStyle = isMythic ? '#fff3b0' : color;
+          ctx.lineWidth = isMythic ? 2.2 : 1.6;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + ts * 0.22, ts * (0.24 + ringT * 0.38), ts * (0.1 + ringT * 0.17), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Subtle horizontal star flare at base of Mythic / Legendary drops
+        if (isMythic) {
+          const flareW = ts * (0.68 + 0.16 * Math.sin(now / 140));
+          const flareGrad = ctx.createLinearGradient(cx - flareW, cy + ts * 0.16, cx + flareW, cy + ts * 0.16);
+          flareGrad.addColorStop(0, 'rgba(255, 245, 196, 0)');
+          flareGrad.addColorStop(0.5, 'rgba(255, 248, 210, 0.92)');
+          flareGrad.addColorStop(1, 'rgba(255, 245, 196, 0)');
+          ctx.globalAlpha = 0.85;
+          ctx.fillStyle = flareGrad;
+          ctx.fillRect(cx - flareW, cy + ts * 0.14, flareW * 2, 3);
+        }
+        ctx.restore();
       }
 
       const bob = Math.sin(now / 260 + loot.x * 1.7 + loot.y) * 2.2;
@@ -1034,7 +1220,8 @@ export class WorldRenderer {
       );
 
       if (loot.item && (loot.rarity !== 'common' || loot.item.kind === 'equipment')) {
-        this.drawWorldLabel(ctx, loot.item.name, cx, cy - drawSize * 0.58 - 4 + bob * 0.4, color);
+        const starPrefix = loot.rarity === 'mythic' ? '★ ' : loot.rarity === 'epic' ? '✦ ' : '';
+        this.drawWorldLabel(ctx, `${starPrefix}${loot.item.name}`, cx, cy - drawSize * 0.58 - 4 + bob * 0.4, color);
       } else if (loot.gold) {
         this.drawWorldLabel(ctx, `${loot.gold}g`, cx, cy - drawSize * 0.52 - 3, '#ffd54f');
       }
@@ -2005,6 +2192,29 @@ export class WorldRenderer {
           const tags = mon.affixes.map((id) => ELITE_AFFIX_META[id]?.label ?? id.toUpperCase()).join(' • ');
           const tagColor = ELITE_AFFIX_META[mon.affixes[0]]?.color ?? '#fb923c';
           this.drawWorldLabel(ctx, `[${tags}]`, px + ts / 2, barY - 19, tagColor);
+        } else if (mon.isTrainingDummy && now - this.dummyLastHitAt <= 6500 && this.dummyHits.length > 0) {
+          this.dummyHits = this.dummyHits.filter((h) => now - h.at <= 5000);
+          if (this.dummyHits.length > 0) {
+            const totalDmg = this.dummyHits.reduce((sum, h) => sum + h.amount, 0);
+            const spanSec = Math.max(1.0, (now - this.dummyHits[0].at) / 1000);
+            const dps = Math.round(totalDmg / spanSec);
+            const dpsText = `DPS ${dps}  •  PEAK ${this.dummyPeak}`;
+            ctx.save();
+            ctx.font = '700 11px "JetBrains Mono", monospace';
+            const tw = Math.ceil(ctx.measureText(dpsText).width) + 14;
+            const bx = Math.round(px + ts / 2 - tw / 2);
+            const by = Math.round(barY - 36);
+            ctx.fillStyle = 'rgba(20, 15, 11, 0.92)';
+            ctx.fillRect(bx, by, tw, 17);
+            ctx.strokeStyle = '#e5be6a';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 16);
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#fde68a';
+            ctx.fillText(dpsText, px + ts / 2, by + 9);
+            ctx.restore();
+          }
         }
 
         // Pulsing red-gold "!" telegraph badge above charging/winding-up monsters!
@@ -2060,6 +2270,8 @@ export class WorldRenderer {
       const py = vp.y * ts;
       const isPartyMate = Boolean(this.self.partyId && p.partyId === this.self.partyId && !isSelf);
       const isWizard = p.classId === 'wizard';
+      const activeMountId = isSelf ? (this.self.activeMountId ?? p.activeMountId ?? null) : (p.activeMountId ?? null);
+      const activeMount = activeMountId ? MOUNT_DEFS[activeMountId] : null;
 
       // Track distance traveled for 4-phase walk stride animation, trails, and synced footstep/float SFX
       let loco = this.locomotion.get(p.id);
@@ -2083,7 +2295,25 @@ export class WorldRenderer {
         const nextPhase = Math.floor(loco.distAccum * 2.9);
         walkFrameIdx = nextPhase % 4;
 
-        if (!isWizard && nextPhase > prevPhase && nextPhase % 2 === 0) {
+        if (activeMount) {
+          if (now - loco.lastTrailAt >= 85) {
+            loco.lastTrailAt = now;
+            this.trails.push({
+              x: vp.x + 0.5 + (Math.random() - 0.5) * 0.34,
+              y: vp.y + 0.94,
+              vx: (Math.random() - 0.5) * 0.28,
+              vy: -0.18 - Math.random() * 0.14,
+              size: activeMount.id === 'rift_drake' || activeMount.id === 'frost_stag' ? 3.2 : 2.9,
+              color: activeMount.trailColor,
+              createdAt: now,
+              durationMs: 380
+            });
+          }
+          if (nextPhase > prevPhase && isSelf) {
+            loco.stepCount += 1;
+            audio.playFootstep(tileUnderfoot, loco.stepCount);
+          }
+        } else if (!isWizard && nextPhase > prevPhase && nextPhase % 2 === 0) {
           loco.stepCount += 1;
           this.trails.push({
             x: vp.x + 0.5 + (Math.random() - 0.5) * 0.18,
@@ -2116,7 +2346,7 @@ export class WorldRenderer {
       }
 
       if (isSelf) {
-        audio.setFloatingActive(isWizard && isMoving);
+        audio.setFloatingActive(isWizard && !activeMount && isMoving);
       }
 
       const serverNow = this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
@@ -2126,7 +2356,9 @@ export class WorldRenderer {
 
       const walkPoses: CharacterPose[] = ['strideL', 'pass', 'strideR', 'pass'];
       let pose: CharacterPose = 'idle';
-      if (isAttackAnim) {
+      if (activeMount) {
+        pose = 'idle';
+      } else if (isAttackAnim) {
         pose = 'attack';
       } else if (isBlocking && p.classId === 'knight') {
         pose = 'block';
@@ -2666,7 +2898,44 @@ export class WorldRenderer {
           if (isInvuln) {
             ctx.globalAlpha = 0.62 + 0.2 * Math.sin(now / 35);
           }
-          if (facingLeft) {
+          if (activeMount) {
+            const gallopBob = isMoving
+              ? Math.abs(Math.sin(now / 88 + vp.x * 2.4)) * 3.6
+              : Math.sin(now / 380 + vp.x) * 1.1;
+            const mountCanvas = getMountSpriteCanvas(activeMount.id);
+            const mountW = Math.round(ts * 1.24);
+            const mountH = Math.round(mountW * (mountCanvas.height / Math.max(1, mountCanvas.width)));
+            const mountX = Math.round(px + (ts - mountW) / 2);
+            const mountY = Math.round(py + ts - mountH + 2 - gallopBob);
+            const riderY = Math.round(py - ts * 0.26 - gallopBob);
+
+            // Ground shadow sized to the mount
+            this.drawShadow(ctx, px + ts / 2, py + ts * 0.96, ts * 0.42);
+
+            // Draw pixel-art mount beneath hero
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            if (facingLeft) {
+              ctx.translate(mountX + mountW, mountY);
+              ctx.scale(-1, 1);
+              ctx.drawImage(mountCanvas, 0, 0, mountW, mountH);
+            } else {
+              ctx.drawImage(mountCanvas, mountX, mountY, mountW, mountH);
+            }
+            ctx.restore();
+
+            // Draw seated hero cleanly in the saddle (slightly cropped lower boots tucked behind mount)
+            const riderDrawH = Math.round(ts * 0.86);
+            ctx.save();
+            if (facingLeft) {
+              ctx.translate(px + ts, riderY);
+              ctx.scale(-1, 1);
+              ctx.drawImage(sprite, 0, 0, sprite.width, Math.round(sprite.height * 0.86), 0, 0, ts, riderDrawH);
+            } else {
+              ctx.drawImage(sprite, 0, 0, sprite.width, Math.round(sprite.height * 0.86), px, riderY, ts, riderDrawH);
+            }
+            ctx.restore();
+          } else if (facingLeft) {
             ctx.translate(px + ts, drawY);
             ctx.scale(-1, 1);
             ctx.drawImage(sprite, 0, 0, ts, ts);
@@ -2772,7 +3041,7 @@ export class WorldRenderer {
         }
       });
 
-      const barY = isWizard ? py - 14 : py - 6;
+      const barY = activeMount ? py - 18 : isWizard ? py - 14 : py - 6;
       labelDraws.push(() => {
         const barW = Math.round(ts * 0.84);
         const barX = px + (ts - barW) / 2;
@@ -2789,6 +3058,7 @@ export class WorldRenderer {
         }
       });
 
+      let bubbleAnchorY = barY - (p.guildTag ? 32 : 22);
       const bubbleKey = this.chatBubbles.has(p.id) ? p.id : this.chatBubbles.has(p.name) ? p.name : null;
       if (bubbleKey) {
         const bubble = this.chatBubbles.get(bubbleKey)!;
@@ -2797,19 +3067,40 @@ export class WorldRenderer {
           this.chatBubbles.delete(bubbleKey);
         } else {
           const anchorX = px + ts / 2;
-          const anchorY = barY - 22;
+          const anchorY = bubbleAnchorY;
+          bubbleAnchorY -= 38;
           bubbleDraws.push(() => {
             this.drawChatBubble(ctx, bubble, anchorX, anchorY, now);
           });
         }
       }
+
+      const activeEmote = this.emotes.get(p.id);
+      if (activeEmote) {
+        if (now - activeEmote.createdAt >= activeEmote.durationMs) {
+          this.emotes.delete(p.id);
+        } else {
+          const anchorX = px + ts / 2;
+          const anchorY = bubbleAnchorY;
+          bubbleDraws.push(() => {
+            this.drawEmoteBubble(ctx, activeEmote, anchorX, anchorY, now);
+          });
+        }
+      }
     }
 
-    // Prune any expired bubbles from speakers who left the zone
+    // Prune any expired bubbles & emotes from players who left the zone
     if (this.chatBubbles.size > 0) {
       for (const [key, bubble] of this.chatBubbles.entries()) {
         if (now - bubble.createdAt >= bubble.durationMs) {
           this.chatBubbles.delete(key);
+        }
+      }
+    }
+    if (this.emotes.size > 0) {
+      for (const [key, em] of this.emotes.entries()) {
+        if (now - em.createdAt >= em.durationMs) {
+          this.emotes.delete(key);
         }
       }
     }
@@ -2991,6 +3282,8 @@ export class WorldRenderer {
     }
 
     ctx.restore();
+
+    this.drawAmbientBiomeParticles(ctx, viewW, viewH, now, dtSec);
 
     if (this.showMinimap) {
       this.renderMinimap(ctx, viewW, viewH);
@@ -3400,24 +3693,22 @@ export class WorldRenderer {
     const remaining = Math.max(0, bubble.durationMs - elapsed);
     if (remaining <= 0) return;
 
-    const popT = Math.min(1, elapsed / 160);
+    const popT = Math.min(1, elapsed / 140);
     const popEase = 1 - Math.pow(1 - popT, 3);
     const fadeT = Math.min(1, remaining / 700);
     const alpha = Math.min(popEase, fadeT);
-    const scale = 0.88 + 0.12 * popEase;
-    const yOffset = (1 - popEase) * 5 - (1 - fadeT) * 7;
+    const yOffset = Math.round((1 - popEase) * 5 - (1 - fadeT) * 6);
 
-    const fontSize = this.tileSize >= 54 ? 12 : 11;
+    const fontSize = this.tileSize >= 54 ? 11 : 10;
     const lineH = fontSize + 4;
-    const maxTextW = 166;
-    const padX = 9;
-    const padY = 6;
+    const maxTextW = 162;
+    const padX = 8;
+    const padY = 5;
     const tailH = 6;
-    const halfTail = 5;
-    const r = 7;
 
     ctx.save();
-    ctx.font = `600 ${fontSize}px Inter, -apple-system, sans-serif`;
+    ctx.imageSmoothingEnabled = false;
+    ctx.font = `700 ${fontSize}px "JetBrains Mono", monospace`;
     const lines = this.wrapChatText(ctx, bubble.text, maxTextW, 3);
     if (lines.length === 0) {
       ctx.restore();
@@ -3428,55 +3719,185 @@ export class WorldRenderer {
     for (const line of lines) {
       textW = Math.max(textW, ctx.measureText(line).width);
     }
-    const boxW = Math.max(38, Math.ceil(textW) + padX * 2);
+    const boxW = Math.max(40, Math.ceil(textW) + padX * 2);
     const boxH = lines.length * lineH + padY * 2 - 2;
-    const left = -boxW / 2;
-    const right = boxW / 2;
-    const boxBottom = -tailH;
-    const top = boxBottom - boxH;
-    const clampedHalfTail = Math.min(halfTail, boxW / 2 - r - 2);
+    const left = Math.round(-boxW / 2);
+    const top = Math.round(-tailH - boxH);
+
+    const isParty = bubble.channel === 'party';
+    const isGuild = bubble.channel === 'guild';
+    const bgColor = isParty ? '#16314a' : isGuild ? '#163626' : '#f8f0dc';
+    const innerBevel = isParty ? '#29577d' : isGuild ? '#266346' : '#ffffff';
+    const borderColor = isParty ? '#67c7ff' : isGuild ? '#6ee7b7' : '#3a2c1c';
+    const textColor = isParty ? '#e6f6ff' : isGuild ? '#dcfce7' : '#1b140d';
 
     ctx.globalAlpha = alpha;
     ctx.translate(Math.round(x), Math.round(y + yOffset));
-    ctx.scale(scale, scale);
 
-    // Single seamless speech-bubble outline (rounded box + downward pointer tail)
-    ctx.beginPath();
-    ctx.moveTo(left + r, top);
-    ctx.lineTo(right - r, top);
-    ctx.quadraticCurveTo(right, top, right, top + r);
-    ctx.lineTo(right, boxBottom - r);
-    ctx.quadraticCurveTo(right, boxBottom, right - r, boxBottom);
-    ctx.lineTo(clampedHalfTail, boxBottom);
-    ctx.lineTo(0, 0);
-    ctx.lineTo(-clampedHalfTail, boxBottom);
-    ctx.lineTo(left + r, boxBottom);
-    ctx.quadraticCurveTo(left, boxBottom, left, boxBottom - r);
-    ctx.lineTo(left, top + r);
-    ctx.quadraticCurveTo(left, top, left + r, top);
-    ctx.closePath();
+    // Pixel drop shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.fillRect(left + 2, top + 2, boxW, boxH);
 
-    const isParty = bubble.channel === 'party';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.52)';
-    ctx.shadowBlur = 8;
-    ctx.shadowOffsetY = 2;
-    ctx.fillStyle = isParty ? 'rgba(14, 27, 44, 0.93)' : 'rgba(22, 17, 13, 0.92)';
-    ctx.fill();
+    // Outer 2px stepped-corner pixel border (classic OSRS / MapleStory speech bubble)
+    ctx.fillStyle = '#120d09';
+    ctx.fillRect(left + 2, top - 2, boxW - 4, boxH + 4);
+    ctx.fillRect(left - 2, top + 2, boxW + 4, boxH - 4);
+    ctx.fillRect(left, top, boxW, boxH);
 
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
-    ctx.strokeStyle = isParty ? 'rgba(118, 206, 255, 0.92)' : 'rgba(235, 198, 118, 0.88)';
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
+    // Accent pixel frame + main fill
+    ctx.fillStyle = borderColor;
+    ctx.fillRect(left + 1, top - 1, boxW - 2, boxH + 2);
+    ctx.fillRect(left - 1, top + 1, boxW + 2, boxH - 2);
+
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(left + 1, top + 1, boxW - 2, boxH - 2);
+
+    // Top inner pixel highlight
+    ctx.fillStyle = innerBevel;
+    ctx.fillRect(left + 2, top + 1, boxW - 4, 1);
+
+    // Stepped pixel pointer tail pointing cleanly down at speaker
+    const bottomY = top + boxH;
+    ctx.fillStyle = '#120d09';
+    ctx.fillRect(-5, bottomY, 10, 2);
+    ctx.fillRect(-3, bottomY + 2, 6, 2);
+    ctx.fillRect(-1, bottomY + 4, 2, 2);
+    ctx.fillStyle = borderColor;
+    ctx.fillRect(-4, bottomY, 8, 1);
+    ctx.fillRect(-2, bottomY + 1, 4, 2);
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(-3, bottomY - 1, 6, 2);
+    ctx.fillRect(-1, bottomY + 1, 2, 2);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = isParty ? '#e5f5ff' : '#fdf6e3';
+    ctx.fillStyle = textColor;
     for (let i = 0; i < lines.length; i++) {
       const lineY = top + padY + lineH * (i + 0.5) - 1;
       ctx.fillText(lines[i], 0, lineY);
     }
 
+    ctx.restore();
+  }
+
+  private drawEmoteBubble(
+    ctx: CanvasRenderingContext2D,
+    emote: ActiveEmoteBubble,
+    x: number,
+    y: number,
+    now: number
+  ): void {
+    const elapsed = Math.max(0, now - emote.createdAt);
+    const remaining = Math.max(0, emote.durationMs - elapsed);
+    if (remaining <= 0) return;
+
+    const popT = Math.min(1, elapsed / 180);
+    // Bouncy spring overshoot
+    const spring = popT < 1 ? 1 + Math.sin(popT * Math.PI) * 0.24 : 1;
+    const fadeT = Math.min(1, remaining / 550);
+    const alpha = Math.min(1, popT * 2.5, fadeT);
+    const bob = Math.sin(now / 160) * 2.2;
+    const size = 30;
+    const half = size / 2;
+    const tailH = 5;
+    const def = EMOTE_DEFS[emote.emoteId];
+    const iconCanvas = getEmoteSpriteCanvas(emote.emoteId);
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = alpha;
+    ctx.translate(Math.round(x), Math.round(y - tailH + bob));
+    ctx.scale(spring, spring);
+
+    // Crisp pixel emote bubble box
+    ctx.fillStyle = '#120d09';
+    ctx.fillRect(-half + 2, -size - 2, size - 4, size + 4);
+    ctx.fillRect(-half - 2, -size + 2, size + 4, size - 4);
+    ctx.fillRect(-half, -size, size, size);
+
+    ctx.fillStyle = def?.accentColor ?? '#f5c64f';
+    ctx.fillRect(-half + 1, -size - 1, size - 2, size + 2);
+    ctx.fillRect(-half - 1, -size + 1, size + 2, size - 2);
+
+    ctx.fillStyle = '#fff9eb';
+    ctx.fillRect(-half + 1, -size + 1, size - 2, size - 2);
+
+    // Pixel tail
+    ctx.fillStyle = '#120d09';
+    ctx.fillRect(-4, 0, 8, 2);
+    ctx.fillRect(-2, 2, 4, 2);
+    ctx.fillStyle = '#fff9eb';
+    ctx.fillRect(-2, -1, 4, 2);
+
+    ctx.drawImage(iconCanvas, -12, -size + 3, 24, 24);
+    ctx.restore();
+  }
+
+  private drawAmbientBiomeParticles(
+    ctx: CanvasRenderingContext2D,
+    viewW: number,
+    viewH: number,
+    now: number,
+    dtSec: number
+  ): void {
+    const zoneId = this.map?.id ?? '';
+    if (!zoneId) return;
+
+    const getPaletteForZone = (id: string): { colors: string[]; vx: number; vy: number; count: number; glow: boolean } => {
+      if (id === 'valenhold') {
+        return { colors: ['#fbcfe8', '#fde68a', '#f9a8d4'], vx: 14, vy: 18, count: 22, glow: false };
+      }
+      if (id === 'meadows') {
+        return { colors: ['#fef08a', '#dcfce7', '#ffffff'], vx: 18, vy: 9, count: 24, glow: false };
+      }
+      if (id === 'mirrorlake' || id === 'starlight_cove') {
+        return { colors: ['#bae6fd', '#7dd3fc', '#fef08a'], vx: 8, vy: -10, count: 24, glow: true };
+      }
+      if (id === 'whisperwood') {
+        return { colors: ['#bef264', '#fde047', '#86efac'], vx: 6, vy: -8, count: 26, glow: true };
+      }
+      if (id === 'ironpeak') {
+        return { colors: ['#fb923c', '#fde047', '#f87171'], vx: 12, vy: -26, count: 26, glow: true };
+      }
+      if (id === 'sunscorched_dunes') {
+        return { colors: ['#fde68a', '#fbbf24', '#fed7aa'], vx: 36, vy: 8, count: 26, glow: false };
+      }
+      if (id === 'frostpeak_summit') {
+        return { colors: ['#ffffff', '#e0f2fe', '#bae6fd'], vx: -16, vy: 34, count: 32, glow: false };
+      }
+      return { colors: ['#c084fc', '#86efac', '#94a3b8'], vx: 5, vy: -12, count: 22, glow: true };
+    };
+
+    const cfg = getPaletteForZone(zoneId);
+    if (this.ambientZoneId !== zoneId || this.ambientParticles.length !== cfg.count) {
+      this.ambientZoneId = zoneId;
+      this.ambientParticles = Array.from({ length: cfg.count }, (_, idx) => ({
+        x: ((idx * 137.5) % Math.max(1, viewW)),
+        y: ((idx * 91.3) % Math.max(1, viewH)),
+        vx: cfg.vx * (0.65 + (idx % 5) * 0.16),
+        vy: cfg.vy * (0.65 + (idx % 4) * 0.18),
+        size: 2 + (idx % 3 === 0 ? 1.5 : 0),
+        phase: idx * 1.17,
+        color: cfg.colors[idx % cfg.colors.length]
+      }));
+    }
+
+    ctx.save();
+    for (const pt of this.ambientParticles) {
+      pt.x += (pt.vx + Math.sin(now / 900 + pt.phase) * 9) * dtSec;
+      pt.y += (pt.vy + Math.cos(now / 1100 + pt.phase) * 5) * dtSec;
+      if (pt.x > viewW + 10) pt.x = -8;
+      if (pt.x < -10) pt.x = viewW + 8;
+      if (pt.y > viewH + 10) pt.y = -8;
+      if (pt.y < -10) pt.y = viewH + 8;
+
+      const twinkle = cfg.glow
+        ? 0.32 + 0.45 * (0.5 + 0.5 * Math.sin(now / 380 + pt.phase * 2.1))
+        : 0.42 + 0.25 * (0.5 + 0.5 * Math.sin(now / 620 + pt.phase));
+      ctx.globalAlpha = twinkle;
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(Math.round(pt.x), Math.round(pt.y), Math.round(pt.size), Math.round(pt.size));
+    }
     ctx.restore();
   }
 

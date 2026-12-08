@@ -18,4 +18,5 @@ export * from './qol.js';
 export * from './slayer.js';
 export * from './worldMap.js';
 export * from './pets.js';
+export * from './mounts.js';
 export * from './world.js';

@@ -353,6 +353,21 @@
             <button id="btn-pinned-quest-unpin" class="pinned-quest-unpin" type="button" aria-label="Unpin Quest" title="Unpin Quest">✕</button>
           </div>
 
+          <!-- Compact Quick Mount & Pixel Emote Bar -->
+          <div id="hud-quick-actions" class="hud-quick-actions" role="group" aria-label="Quick Mount and Emotes">
+            <button id="btn-hud-mount" class="hud-action-pill" type="button" title="Toggle Mount (V) — Faster travel, combat disabled while riding">
+              <span class="hud-pill-key">V</span>
+              <span id="hud-mount-icon" class="hud-pill-emoji" aria-hidden="true">🐎</span>
+              <span id="hud-mount-label">Mount</span>
+            </button>
+            <button id="btn-hud-emote" class="hud-action-pill" type="button" title="Quick Pixel Emotes (Y)" aria-expanded="false" aria-controls="emote-picker">
+              <span class="hud-pill-key">Y</span>
+              <span class="hud-pill-emoji" aria-hidden="true">😊</span>
+              <span>Emote</span>
+            </button>
+            <div id="emote-picker" class="emote-picker-popover" role="dialog" aria-label="Quick Emotes" hidden></div>
+          </div>
+
           <!-- Incoming Party / Guild Invite Banner -->
           <div id="invite-banner" class="invite-banner" role="status" aria-live="polite" hidden></div>
 
@@ -612,7 +627,7 @@
                 <span class="dock-label">World</span>
               </button>
 
-              <button type="button" class="dock-btn dock-tone-pets" data-modal="pets" id="dock-pets" title="Follower Pets — Auto-Loot &amp; Auto-Feed">
+              <button type="button" class="dock-btn dock-tone-pets" data-modal="pets" id="dock-pets" title="Follower Pets &amp; Collectible Mounts (V)">
                 <span class="dock-open-dot" aria-hidden="true"></span>
                 <span class="dock-badge" id="dock-badge-pets" hidden></span>
                 <span class="dock-icon" aria-hidden="true">

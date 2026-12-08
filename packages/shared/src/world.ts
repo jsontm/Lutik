@@ -151,6 +151,12 @@ import {
   WAYSTONE_WILD_TRAVEL_COST_GOLD,
   WORLD_MAP_ZONE_MAP
 } from './worldMap.js';
+import {
+  CHAT_EMOTE_SHORTCUTS,
+  EMOTE_DEFS,
+  MOUNT_DEFS,
+  MOUNT_DROP_CHANCES
+} from './mounts.js';
 import type {
   ActiveBuff,
   ChatMessage,
@@ -162,6 +168,7 @@ import type {
   DiaryStats,
   Direction,
   EliteAffixId,
+  EmoteId,
   EquipSlot,
   FriendStatusEntry,
   GroundAuraState,
@@ -171,6 +178,7 @@ import type {
   GuildSummary,
   ItemInstance,
   MonsterState,
+  MountId,
   NpcState,
   ObeliskState,
   PartyState,
@@ -344,6 +352,8 @@ interface ServerPlayer {
   manualAimY: number;
   lastInventoryFullNoticeAt: number;
   lastLockedPortalNoticeAt: number;
+  lastMountWarnAt: number;
+  lastEmoteAt: number;
   dirtySave: boolean;
 }
 
@@ -702,6 +712,8 @@ export class GameWorld {
       manualAimY: 0,
       lastInventoryFullNoticeAt: 0,
       lastLockedPortalNoticeAt: 0,
+      lastMountWarnAt: 0,
+      lastEmoteAt: 0,
       dirtySave: false
     };
     this.players.set(state.id, sp);
@@ -888,6 +900,18 @@ export class GameWorld {
         return;
       case 'pet_set_settings':
         this.handlePetSetSettings(sp, msg.autoLoot, msg.autoFeedThreshold);
+        return;
+      case 'mount_adopt':
+        this.handleMountAdopt(sp, msg.mountId, nowMs);
+        return;
+      case 'mount_select':
+        this.handleMountSelect(sp, msg.mountId, nowMs);
+        return;
+      case 'mount_toggle':
+        this.handleMountToggle(sp, msg.mountId, nowMs);
+        return;
+      case 'emote':
+        this.handleEmote(sp, msg.emoteId, nowMs);
         return;
       case 'buy_item':
         this.handleBuyItem(sp, msg.templateId, nowMs);
@@ -1228,11 +1252,33 @@ export class GameWorld {
     }
   }
 
+  private blockAttackIfMounted(sp: ServerPlayer, nowMs: number): boolean {
+    if (!sp.state.activeMountId) return false;
+    sp.attackHeld = false;
+    sp.pendingAttack = false;
+    sp.pendingAttackExpiresAt = 0;
+    sp.manualAimActive = false;
+    sp.state.isAttacking = false;
+    if (sp.lastMountWarnAt === 0 || nowMs - sp.lastMountWarnAt >= 1800) {
+      sp.lastMountWarnAt = nowMs;
+      sp.send({
+        type: 'toast',
+        text: 'Cannot attack while mounted! Tap Mount (V) to dismount.',
+        tone: 'warning'
+      });
+    }
+    return true;
+  }
+
   private handleTarget(sp: ServerPlayer, monsterId: string | null, hold = false, nowMs = Date.now()): void {
     const zone = this.getZoneForPlayer(sp);
     sp.pendingInteraction = null;
     sp.manualAimActive = false;
     if (!monsterId) {
+      this.clearTarget(sp);
+      return;
+    }
+    if (this.blockAttackIfMounted(sp, nowMs)) {
       this.clearTarget(sp);
       return;
     }
@@ -1268,6 +1314,9 @@ export class GameWorld {
   ): void {
     if (!active) {
       this.handleAttackRelease(sp, nowMs);
+      return;
+    }
+    if (this.blockAttackIfMounted(sp, nowMs)) {
       return;
     }
     if (!Number.isFinite(rawAimX) || !Number.isFinite(rawAimY)) return;
@@ -1365,6 +1414,9 @@ export class GameWorld {
     explicitAimX?: number,
     explicitAimY?: number
   ): void {
+    if (this.blockAttackIfMounted(sp, nowMs)) {
+      return;
+    }
     const spell = SPELLS[spellId];
     if (!spell) return;
     if (spell.classId !== sp.state.classId) {
@@ -2617,6 +2669,7 @@ export class GameWorld {
 
     if (mon.isBoss) {
       this.tryRollPetDrop(killer, zone, 'mini_rift_fiend', PET_DROP_CHANCES.boss, nowMs);
+      this.tryRollMountDrop(killer, zone, 'frost_stag', MOUNT_DROP_CHANCES.boss, mon.name, nowMs);
     }
 
     this.processSlayerKill(killer, zone, mon, nowMs);
@@ -2657,6 +2710,7 @@ export class GameWorld {
     // Superior Slayer Monster bonus rewards (10x Slayer XP above + 10 bonus points + Rare+ loot + Imbued Heart roll!)
     if (mon.isSuperior) {
       this.tryRollPetDrop(killer, zone, 'slayer_imp', PET_DROP_CHANCES.superior, nowMs);
+      this.tryRollMountDrop(killer, zone, 'sand_strider', MOUNT_DROP_CHANCES.superior, mon.name, nowMs);
       killer.state.slayerPoints = (killer.state.slayerPoints ?? 0) + 10;
       const supPool = [
         'valen_greatsword',
@@ -3873,6 +3927,191 @@ export class GameWorld {
     );
   }
 
+  private grantMountUnlock(
+    sp: ServerPlayer,
+    zone: ZoneRuntime,
+    mountId: MountId,
+    sourceText: string,
+    nowMs: number,
+    broadcastZone = true
+  ): boolean {
+    const def = MOUNT_DEFS[mountId];
+    if (!def) return false;
+    if (!sp.state.ownedMounts) sp.state.ownedMounts = [];
+    if (sp.state.ownedMounts.includes(mountId)) return false;
+
+    sp.state.ownedMounts.push(mountId);
+    if (!sp.state.selectedMountId) {
+      sp.state.selectedMountId = mountId;
+    }
+    sp.dirtySave = true;
+
+    this.emitEffect(zone.id, {
+      kind: 'levelup',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `★ MOUNT: ${def.name.toUpperCase()}!`,
+      color: def.accentColor,
+      timestamp: nowMs
+    });
+    const speedPct = Math.round(def.speedBonus * 100);
+    if (broadcastZone) {
+      this.broadcastZoneToast(
+        zone.id,
+        `★ MOUNT UNLOCKED! ${sp.state.name} earned the ${def.name} (+${speedPct}% Speed) from ${sourceText}!`,
+        'success'
+      );
+    } else {
+      sp.send({
+        type: 'toast',
+        text: `Unlocked Mount: ${def.name} (+${speedPct}% Speed)! Tap Mount (V) to ride.`,
+        tone: 'success'
+      });
+    }
+    return true;
+  }
+
+  private tryRollMountDrop(
+    sp: ServerPlayer,
+    zone: ZoneRuntime,
+    mountId: MountId,
+    chance: number,
+    sourceText: string,
+    nowMs: number
+  ): void {
+    const def = MOUNT_DEFS[mountId];
+    if (!def) return;
+    if (sp.state.ownedMounts?.includes(mountId)) return;
+    if (this.rng() >= chance) return;
+    this.grantMountUnlock(sp, zone, mountId, sourceText, nowMs, true);
+  }
+
+  private handleMountAdopt(sp: ServerPlayer, mountId: MountId, nowMs: number): void {
+    const def = MOUNT_DEFS[mountId];
+    if (!def || !def.adoptCostGold) {
+      sp.send({ type: 'toast', text: 'This rare mount must be earned from quests, diaries, or boss drops!', tone: 'warning' });
+      return;
+    }
+    if (!sp.state.ownedMounts) sp.state.ownedMounts = [];
+    if (sp.state.ownedMounts.includes(mountId)) {
+      sp.send({ type: 'toast', text: `You already own the ${def.name}!`, tone: 'info' });
+      return;
+    }
+    if (sp.state.gold < def.adoptCostGold) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${def.adoptCostGold}g to adopt the ${def.name}.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    sp.state.gold -= def.adoptCostGold;
+    const zone = this.getZoneForPlayer(sp);
+    this.grantMountUnlock(sp, zone, mountId, 'Valenhold Stable', nowMs, false);
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleMountSelect(sp: ServerPlayer, mountId: MountId, nowMs: number): void {
+    const def = MOUNT_DEFS[mountId];
+    if (!def || !sp.state.ownedMounts?.includes(mountId)) {
+      sp.send({ type: 'toast', text: 'You have not unlocked this mount yet.', tone: 'warning' });
+      return;
+    }
+    sp.state.selectedMountId = mountId;
+    if (sp.state.activeMountId) {
+      sp.state.activeMountId = mountId;
+    }
+    sp.dirtySave = true;
+    const speedPct = Math.round(def.speedBonus * 100);
+    sp.send({
+      type: 'toast',
+      text: sp.state.activeMountId
+        ? `Switched steed to ${def.name} (+${speedPct}% Speed)!`
+        : `Selected ${def.name} as your active mount (+${speedPct}% Speed).`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleMountToggle(sp: ServerPlayer, requestedMountId: MountId | null | undefined, nowMs: number): void {
+    const owned = sp.state.ownedMounts ?? [];
+    // Explicit dismount (null) or toggling off when already riding the same mount
+    if (requestedMountId === null || (sp.state.activeMountId && (!requestedMountId || requestedMountId === sp.state.activeMountId))) {
+      if (!sp.state.activeMountId) return;
+      const oldDef = MOUNT_DEFS[sp.state.activeMountId];
+      sp.state.activeMountId = null;
+      sp.dirtySave = true;
+      sp.send({ type: 'toast', text: `Dismounted ${oldDef?.name ?? 'mount'}. Ready for combat!`, tone: 'info' });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+
+    const targetId = requestedMountId ?? sp.state.selectedMountId ?? owned[0] ?? null;
+    if (!targetId || !owned.includes(targetId)) {
+      sp.send({
+        type: 'toast',
+        text: 'No mount unlocked yet! Adopt a Meadow Pony in Pets & Mounts or earn rare mounts from Diaries & Bosses.',
+        tone: 'info'
+      });
+      return;
+    }
+
+    const def = MOUNT_DEFS[targetId];
+    if (!def) return;
+
+    // Mounting stops active skilling & combat targeting cleanly
+    this.cancelActiveSkilling(sp, true);
+    this.clearTarget(sp);
+    sp.attackHeld = false;
+    sp.pendingAttack = false;
+    sp.pendingAttackExpiresAt = 0;
+    sp.manualAimActive = false;
+    sp.state.isAttacking = false;
+    sp.state.selectedMountId = targetId;
+    sp.state.activeMountId = targetId;
+    sp.dirtySave = true;
+
+    const zone = this.getZoneForPlayer(sp);
+    const speedPct = Math.round(def.speedBonus * 100);
+    this.emitEffect(zone.id, {
+      kind: 'blink',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `+${speedPct}% SPD`,
+      color: def.accentColor,
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Mounted ${def.name} (+${speedPct}% Speed • Combat disabled while riding).`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleEmote(sp: ServerPlayer, emoteId: EmoteId, nowMs: number): void {
+    if (!EMOTE_DEFS[emoteId]) return;
+    if (nowMs - sp.lastEmoteAt < 1100) return;
+    sp.lastEmoteAt = nowMs;
+    const zone = this.getZoneForPlayer(sp);
+    const payload: ServerMessage = {
+      type: 'player_emote',
+      playerId: sp.state.id,
+      playerName: sp.state.name,
+      emoteId,
+      timestamp: nowMs
+    };
+    for (const other of this.players.values()) {
+      if (other.state.zoneId === zone.id) {
+        other.send(payload);
+      }
+    }
+  }
+
   private tickCompanionPet(sp: ServerPlayer, zone: ZoneRuntime, nowMs: number): void {
     if (!sp.state.activePetId) return;
 
@@ -4948,6 +5187,11 @@ export class GameWorld {
   private executeNodeInteraction(sp: ServerPlayer, zone: ZoneRuntime, node: ResourceNodeState, nowMs: number): void {
     this.setPlayerAim(sp, node.x - sp.state.x, node.y - sp.state.y);
 
+    if (sp.state.activeMountId && node.kind !== 'campfire' && node.kind !== 'anvil') {
+      sp.state.activeMountId = null;
+      sp.dirtySave = true;
+    }
+
     if (node.kind === 'campfire') {
       sp.send({ type: 'cooking_open', campfireName: node.name });
       return;
@@ -5208,6 +5452,7 @@ export class GameWorld {
     this.grantLifeSkillXp(sp, zone, 'fishing', xpGain, nowMs);
     this.incrementDiaryStat(sp.state, 'fishCaught', fishQty);
     this.tryRollPetDrop(sp, zone, 'silver_heron', PET_DROP_CHANCES.fishing, nowMs);
+    this.tryRollMountDrop(sp, zone, 'reef_turtle', MOUNT_DROP_CHANCES.fishing, 'Fishing', nowMs);
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -5335,6 +5580,7 @@ export class GameWorld {
       this.grantLifeSkillXp(sp, zone, 'mining', xpGain, nowMs);
       this.incrementDiaryStat(sp.state, 'oresMined', qty);
       this.tryRollPetDrop(sp, zone, 'quarry_golem', PET_DROP_CHANCES.mining, nowMs);
+      this.tryRollMountDrop(sp, zone, 'iron_ram', MOUNT_DROP_CHANCES.mining, 'Mining', nowMs);
       sp.dirtySave = true;
 
       this.emitEffect(zone.id, {
@@ -5717,6 +5963,13 @@ export class GameWorld {
         this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: cape, rarity: cape.rarity, label: cape.name }, nowMs);
         this.notifyInventoryFull(sp, cape.name, nowMs, true);
       }
+    }
+    if (diary.id === 'diary_valenhold') {
+      this.grantMountUnlock(sp, zone, 'meadow_pony', diary.name, nowMs, false);
+    } else if (diary.id === 'diary_mirrorlake') {
+      this.grantMountUnlock(sp, zone, 'reef_turtle', diary.name, nowMs, false);
+    } else if (diary.id === 'diary_ironpeak') {
+      this.grantMountUnlock(sp, zone, 'iron_ram', diary.name, nowMs, false);
     }
     sp.dirtySave = true;
 
@@ -6541,6 +6794,11 @@ export class GameWorld {
       }
       this.incrementDiaryStat(sp.state, 'riftClears', 1);
       this.awardGuildContribution(sp, 75, nowMs);
+      if (cfg.tier >= 5) {
+        this.grantMountUnlock(sp, zone, 'rift_drake', `Rift Tier ${cfg.tier}`, nowMs, true);
+      } else if (cfg.tier >= 3) {
+        this.tryRollMountDrop(sp, zone, 'rift_drake', MOUNT_DROP_CHANCES.riftHigh, `Rift Tier ${cfg.tier}`, nowMs);
+      }
       sp.dirtySave = true;
 
       this.emitEffect(zone.id, {
@@ -7058,6 +7316,12 @@ export class GameWorld {
     const text = rawText.trim().slice(0, 180);
     if (!text) return;
 
+    const emoteShortcut = CHAT_EMOTE_SHORTCUTS[text.toLowerCase()];
+    if (emoteShortcut) {
+      this.handleEmote(sp, emoteShortcut, nowMs);
+      return;
+    }
+
     // Support OSRS / MapleStory /w <Hero> <message> and /whisper <Hero> <message> shortcuts in chat
     const whisperMatch = /^(?:\/w|\/whisper)\s+(.+)$/i.exec(text);
     if (whisperMatch) {
@@ -7280,6 +7544,7 @@ export class GameWorld {
       guildTag: target.state.guildTag ?? null,
       guildColor: target.state.guildColor ?? null,
       activePetId: target.state.activePetId ?? null,
+      activeMountId: target.state.activeMountId ?? null,
       weaponUpgrade: target.state.equipment.weapon?.upgradeLevel ?? 0,
       equipment: structuredClone(target.state.equipment),
       equipped: {
@@ -8035,7 +8300,13 @@ export class GameWorld {
     // - Single press/click targets the enemy and fires ONE basic attack (sword swing / fireball / arrow), then stops
     // - Stationary hold on ATK / Space or holding click/touch on an enemy keeps attacking that target on cooldown
     // - Projectiles travel at finite speed and can miss if the enemy moves out of the path!
-    if (sp.manualAimActive) {
+    if (sp.state.activeMountId) {
+      sp.attackHeld = false;
+      sp.pendingAttack = false;
+      sp.pendingAttackExpiresAt = 0;
+      sp.manualAimActive = false;
+      sp.state.isAttacking = false;
+    } else if (sp.manualAimActive) {
       const stats = computePlayerStats(sp.state, nowMs);
       const maxKeepTargetDist = Math.max(stats.attackRange + 6, 12);
       if (sp.state.targetId) {
@@ -9333,6 +9604,7 @@ export class GameWorld {
           amulet: sp.state.equipment.amulet?.templateId
         },
         activePetId: sp.state.activePetId ?? null,
+        activeMountId: sp.state.activeMountId ?? null,
         isAttacking: sp.state.isAttacking,
         attackAnimUntil: sp.state.attackAnimUntil,
         attackDirX: sp.state.attackDirX,

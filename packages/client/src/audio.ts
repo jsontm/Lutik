@@ -357,6 +357,48 @@ class RetroAudio {
       }, idx * 95);
     });
   }
+
+  /**
+   * Diablo/OSRS-inspired rarity chime when Rare, Epic, or Mythic loot drops on the ground.
+   */
+  playLootBeamChime(rarity: 'rare' | 'epic' | 'mythic'): void {
+    if (rarity === 'mythic') {
+      const notes = [587.3, 880, 1174.7, 1568, 1760];
+      notes.forEach((freq, idx) => {
+        setTimeout(() => {
+          this.beep(freq, idx === notes.length - 1 ? 0.42 : 0.14, 'sine', 0.075);
+          if (idx === 0 || idx === notes.length - 1) {
+            this.beep(freq * 0.5, 0.26, 'triangle', 0.045);
+          }
+        }, idx * 70);
+      });
+    } else if (rarity === 'epic') {
+      const notes = [523.3, 784, 1046.5, 1318.5];
+      notes.forEach((freq, idx) => {
+        setTimeout(() => {
+          this.beep(freq, idx === notes.length - 1 ? 0.28 : 0.1, 'triangle', 0.065);
+        }, idx * 65);
+      });
+    } else {
+      this.beep(659.3, 0.09, 'triangle', 0.052);
+      setTimeout(() => this.beep(987.8, 0.16, 'sine', 0.055), 65);
+    }
+  }
+
+  playMountToggle(mounting: boolean): void {
+    if (mounting) {
+      this.beep(293.7, 0.07, 'triangle', 0.06, 392);
+      setTimeout(() => this.beep(440, 0.09, 'triangle', 0.065, 587.3), 65);
+      setTimeout(() => this.beep(587.3, 0.14, 'sine', 0.06), 135);
+    } else {
+      this.beep(440, 0.08, 'triangle', 0.055, 293.7);
+      setTimeout(() => this.beep(261.6, 0.1, 'triangle', 0.045, 196), 65);
+    }
+  }
+
+  playEmotePop(): void {
+    this.beep(587.3, 0.055, 'sine', 0.045, 880);
+  }
 }
 
 export const audio = new RetroAudio();
