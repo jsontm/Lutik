@@ -265,6 +265,7 @@ export interface ModalContext {
   currentTrackTitle: string;
   currentTrackVibe: string;
   zoomLabel: string;
+  hudLayoutPref: 'auto' | 'compact' | 'desktop';
   getNpcSpriteUrl: (spriteKey: string) => string | null;
   send: (msg: ClientMessage) => void;
   onSelectForgeItem: (itemId: string) => void;
@@ -289,6 +290,7 @@ export interface ModalContext {
   onToggleMusic: (enabled: boolean) => void;
   onChangeMusicVolume: (volume: number) => void;
   onCycleZoom: () => void;
+  onChangeHudLayout: (pref: 'auto' | 'compact' | 'desktop') => void;
   onStartWhisper: (targetName: string) => void;
   onClearChatPrefill: () => void;
   onOpenModal?: (modal: ModalId) => void;
@@ -3920,6 +3922,19 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
         </div>
         <button id="modal-btn-zoom" type="button" class="btn-secondary">${esc(ctx.zoomLabel)}</button>
       </div>
+      <div class="settings-range-row">
+        <div class="settings-range-head">
+          <div class="settings-toggle-info">
+            <strong>Interface Layout</strong>
+            <span class="settings-toggle-desc">Auto matches iPad &amp; touch tablets to the streamlined horizontal iPhone HUD and menus.</span>
+          </div>
+        </div>
+        <div class="settings-size-presets" role="group" aria-label="Interface Layout Mode">
+          <button type="button" class="settings-preset-btn${ctx.hudLayoutPref === 'auto' ? ' active' : ''}" data-hud-layout="auto">Auto</button>
+          <button type="button" class="settings-preset-btn${ctx.hudLayoutPref === 'compact' ? ' active' : ''}" data-hud-layout="compact">Mobile &amp; iPad</button>
+          <button type="button" class="settings-preset-btn${ctx.hudLayoutPref === 'desktop' ? ' active' : ''}" data-hud-layout="desktop">Desktop</button>
+        </div>
+      </div>
     </div>
 
     <div class="settings-summary-card damage-skin-card">
@@ -4046,6 +4061,13 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelector<HTMLButtonElement>('#modal-btn-zoom')?.addEventListener('click', () => {
     ctx.onCycleZoom();
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-hud-layout]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pref = btn.dataset.hudLayout as 'auto' | 'compact' | 'desktop' | undefined;
+      if (pref) ctx.onChangeHudLayout(pref);
+    });
   });
 
   container.querySelectorAll<HTMLButtonElement>('[data-damage-skin]').forEach((btn) => {

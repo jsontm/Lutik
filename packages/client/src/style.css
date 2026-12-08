@@ -1763,8 +1763,8 @@ button {
 
 .context-pills-stack {
   position: absolute;
-  right: 246px;
-  bottom: 102px;
+  right: 256px;
+  bottom: 112px;
   display: flex;
   flex-direction: column-reverse;
   align-items: flex-end;
@@ -10504,6 +10504,302 @@ button {
   font-size: 0.84rem;
   font-weight: 800;
   flex-shrink: 0;
+}
+
+/* =========================================================================
+   iPad & Touch Tablet UX — Matched to Horizontal iPhone Minimal HUD & Menus
+   ========================================================================= */
+
+#game-screen.is-tablet-touch .hud-top {
+  padding: calc(6px + var(--safe-top)) calc(12px + var(--safe-right)) 0 calc(12px + var(--safe-left));
+  gap: 4px;
+}
+
+#game-screen.is-tablet-touch .hud-top-row {
+  align-items: center;
+  gap: 6px;
+}
+
+#game-screen.is-tablet-touch .hud-menu-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  font-size: 1rem;
+}
+
+/* Frameless ultra-minimal translucent HP/MP + hairline XP pill (mirrors horizontal iPhone) */
+#game-screen.is-tablet-touch .hud-player-strip {
+  flex: 0 1 auto;
+  width: 176px;
+  gap: 6px;
+  padding: 3px 7px;
+  border-radius: 9px;
+  background: rgba(12, 10, 8, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34);
+}
+
+#game-screen.is-tablet-touch .hud-player-strip .class-badge {
+  display: none;
+}
+
+#game-screen.is-tablet-touch .hud-player-strip .hud-identity {
+  gap: 0;
+}
+
+#game-screen.is-tablet-touch .hud-player-strip .lvl-tag {
+  font-size: 0.66rem;
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+#game-screen.is-tablet-touch .hud-vitals .bar-hp {
+  height: 11px;
+}
+
+#game-screen.is-tablet-touch .hud-vitals .bar-mp {
+  height: 10px;
+}
+
+#game-screen.is-tablet-touch .hud-vitals .bar-label {
+  font-size: 0.56rem;
+}
+
+#game-screen.is-tablet-touch .status-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
+#game-screen.is-tablet-touch .status-icon-glyph {
+  width: 16px;
+  height: 16px;
+}
+
+#game-screen.is-tablet-touch .status-icon-timer {
+  font-size: 0.52rem;
+}
+
+#game-screen.is-tablet-touch .target-frame {
+  gap: 7px;
+  max-width: min(286px, 100%);
+  padding: 3px 9px;
+}
+
+#game-screen.is-tablet-touch .target-header {
+  font-size: 0.68rem;
+}
+
+#game-screen.is-tablet-touch .bar-target {
+  width: 88px;
+  height: 11px;
+}
+
+#game-screen.is-tablet-touch .hud-center-stack {
+  position: fixed;
+  top: calc(6px + var(--safe-top));
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: auto;
+  max-width: min(320px, calc(100vw - 480px));
+  align-items: center;
+  z-index: 21;
+}
+
+#game-screen.is-tablet-touch .pq-banner {
+  width: min(300px, 100%);
+  padding: 4px 8px;
+}
+
+#game-screen.is-tablet-touch .party-sidebar {
+  top: calc(78px + var(--safe-top));
+  left: calc(12px + var(--safe-left));
+  width: 118px;
+}
+
+#game-screen.is-tablet-touch .toast-stack {
+  top: calc(78px + var(--safe-top));
+  left: calc(12px + var(--safe-left));
+  width: min(260px, 38vw);
+}
+
+#game-screen.is-tablet-touch:has(#hud-buffs:not([hidden])) .party-sidebar,
+#game-screen.is-tablet-touch:has(#hud-buffs:not([hidden])) .toast-stack,
+#game-screen.is-tablet-touch:has(#pinned-quest-hud:not([hidden])) .party-sidebar,
+#game-screen.is-tablet-touch:has(#pinned-quest-hud:not([hidden])) .toast-stack {
+  top: calc(110px + var(--safe-top));
+}
+
+#game-screen.is-tablet-touch:has(#hud-buffs:not([hidden])):has(#pinned-quest-hud:not([hidden])) .party-sidebar,
+#game-screen.is-tablet-touch:has(#hud-buffs:not([hidden])):has(#pinned-quest-hud:not([hidden])) .toast-stack {
+  top: calc(138px + var(--safe-top));
+}
+
+#game-screen.is-tablet-touch:has(#party-sidebar:not([hidden])) .toast-stack {
+  left: calc(138px + var(--safe-left));
+}
+
+#game-screen.is-tablet-touch .toast {
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 0.68rem;
+  line-height: 1.26;
+}
+
+/* Hide desktop keyboard hotkey badges on touch iPad (matches horizontal iPhone) */
+#game-screen.is-tablet-touch .auto-attack-key,
+#game-screen.is-tablet-touch .radial-key-hint,
+#game-screen.is-tablet-touch .flask-key,
+#game-screen.is-tablet-touch .loot-pill-key,
+#game-screen.is-tablet-touch .hud-pill-key {
+  display: none;
+}
+
+/* Horizontal iPhone tight translucent radial combat fan scaled cleanly for iPad thumbs */
+#game-screen.is-tablet-touch .auto-attack-btn {
+  right: 74px;
+  bottom: 26px;
+  width: 72px;
+  height: 72px;
+}
+
+#game-screen.is-tablet-touch .attack-stick-ring {
+  width: 110px;
+  height: 110px;
+}
+
+#game-screen.is-tablet-touch .auto-attack-btn.is-aiming .attack-stick-knob {
+  width: 50px;
+  height: 50px;
+}
+
+#game-screen.is-tablet-touch .auto-attack-icon {
+  width: 24px;
+  height: 24px;
+  margin-top: 0;
+}
+
+#game-screen.is-tablet-touch .auto-attack-label {
+  font-size: 0.62rem;
+}
+
+#game-screen.is-tablet-touch .radial-ability-btn {
+  width: 56px;
+  height: 56px;
+}
+
+#game-screen.is-tablet-touch .ability-stick-ring {
+  width: 90px;
+  height: 90px;
+}
+
+#game-screen.is-tablet-touch .radial-ability-btn.is-aiming .ability-stick-knob {
+  width: 40px;
+  height: 40px;
+}
+
+#game-screen.is-tablet-touch .radial-slot-0 {
+  right: 152px;
+  bottom: 90px;
+}
+
+#game-screen.is-tablet-touch .radial-slot-1 {
+  right: 92px;
+  bottom: 122px;
+}
+
+#game-screen.is-tablet-touch .radial-slot-2 {
+  right: 172px;
+  bottom: 24px;
+}
+
+#game-screen.is-tablet-touch .radial-ability-icon {
+  width: 20px;
+  height: 20px;
+}
+
+#game-screen.is-tablet-touch .radial-ability-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+#game-screen.is-tablet-touch .radial-ability-name {
+  font-size: 0.54rem;
+  max-width: 48px;
+}
+
+#game-screen.is-tablet-touch .bar-swap-btn {
+  right: 238px;
+  bottom: 18px;
+  width: 42px;
+  height: 42px;
+}
+
+#game-screen.is-tablet-touch .side-flask-btn {
+  right: 28px;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+}
+
+#game-screen.is-tablet-touch .side-flask-btn.flask-hp {
+  bottom: 126px;
+}
+
+#game-screen.is-tablet-touch .side-flask-btn.flask-mp {
+  bottom: 178px;
+}
+
+#game-screen.is-tablet-touch .context-pills-stack {
+  right: 224px;
+  bottom: 92px;
+  gap: 6px;
+}
+
+#game-screen.is-tablet-touch .loot-pill-btn {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 0.7rem;
+}
+
+#game-screen.is-tablet-touch .joystick-hint {
+  left: calc(46px + var(--safe-left));
+  bottom: calc(40px + var(--safe-bottom));
+  width: 62px;
+  height: 62px;
+}
+
+#game-screen.is-tablet-touch .menu-dock {
+  width: min(416px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+  padding: 0;
+}
+
+#game-screen.is-tablet-touch .menu-dock-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px;
+}
+
+#game-screen.is-tablet-touch .dock-btn {
+  min-height: 54px;
+  padding: 4px 2px;
+  gap: 2px;
+}
+
+#game-screen.is-tablet-touch .dock-icon,
+#game-screen.is-tablet-touch .dock-pixel-icon {
+  width: 28px;
+  height: 28px;
+}
+
+#game-screen.is-tablet-touch .dock-label {
+  font-size: 0.46rem;
+}
+
+#game-screen.is-tablet-touch .rpg-window {
+  max-height: calc(100dvh - 64px - var(--safe-top) - var(--safe-bottom));
 }
 
 [hidden] {

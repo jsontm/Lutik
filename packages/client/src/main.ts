@@ -74,6 +74,7 @@ import { getCharacterSprite } from './characterSprites';
 import { hapticNotify, hapticTap, initNativeChrome } from './haptics';
 import { getItemSpriteDataUrl } from './itemSprites';
 import { DynamicJoystick } from './joystick';
+import { readDeviceEnvSnapshot, resolveLayoutMode, type HudLayoutPref } from './layoutMode';
 import { getEmoteSpriteDataUrl, getMountSpriteDataUrl } from './mountSprites';
 import { music } from './music';
 import { GameNetwork } from './network';
@@ -175,6 +176,19 @@ const renderer = new WorldRenderer(canvas, atlas);
 
 const SHOW_MINIMAP_STORAGE_KEY = 'lutik.settings.showMinimap';
 const MINIMAP_SCALE_STORAGE_KEY = 'lutik.settings.minimapScale';
+const HUD_LAYOUT_STORAGE_KEY = 'lutik.settings.hudLayout';
+
+function readHudLayoutPref(): HudLayoutPref {
+  try {
+    const raw = window.localStorage.getItem(HUD_LAYOUT_STORAGE_KEY);
+    if (raw === 'compact' || raw === 'desktop' || raw === 'auto') return raw;
+  } catch {
+    // ignore storage errors in restricted contexts
+  }
+  return 'auto';
+}
+
+let hudLayoutPref: HudLayoutPref = readHudLayoutPref();
 
 function clampMinimapScale(scale: number): number {
   if (!Number.isFinite(scale)) return 1.0;
@@ -431,8 +445,24 @@ btnPinnedQuestUnpin.addEventListener('click', (ev) => {
 
 const windowLayer = document.getElementById('window-layer')!;
 
+function isTabletTouchLayout(): boolean {
+  return resolveLayoutMode(readDeviceEnvSnapshot(), hudLayoutPref).tabletTouch;
+}
+
 function isCompactPhoneLayout(): boolean {
-  return window.innerWidth <= 680 || window.innerHeight <= 460;
+  return resolveLayoutMode(readDeviceEnvSnapshot(), hudLayoutPref).compactPhone;
+}
+
+function setHudLayoutPref(pref: HudLayoutPref): void {
+  hudLayoutPref = pref;
+  try {
+    window.localStorage.setItem(HUD_LAYOUT_STORAGE_KEY, pref);
+  } catch {
+    // ignore storage errors
+  }
+  syncCompactPhoneMode();
+  clampAllFloatingSurfacesToViewport();
+  renderOpenModal(true);
 }
 
 // Hydrate crisp 16×16 pixel-art icons inside the OSRS-inspired game menu grid
@@ -534,7 +564,9 @@ let nearestNpc: NpcState | null = null;
 let partySidebarCollapsed = false;
 let lastPartySidebarSig = '';
 let lastCompactPhoneMode = isCompactPhoneLayout();
+let lastTabletTouchMode = isTabletTouchLayout();
 gameScreen.classList.toggle('is-phone-compact', lastCompactPhoneMode);
+gameScreen.classList.toggle('is-tablet-touch', lastTabletTouchMode);
 let lastQuickSlotSig = '';
 let lastBuffSig = '';
 let lastInviteBannerSig = '';
@@ -1828,10 +1860,13 @@ window.addEventListener('pageshow', () => {
 });
 
 function syncCompactPhoneMode(): void {
-  const next = isCompactPhoneLayout();
-  if (next !== lastCompactPhoneMode) {
-    lastCompactPhoneMode = next;
-    gameScreen.classList.toggle('is-phone-compact', next);
+  const nextCompact = isCompactPhoneLayout();
+  const nextTablet = isTabletTouchLayout();
+  if (nextCompact !== lastCompactPhoneMode || nextTablet !== lastTabletTouchMode) {
+    lastCompactPhoneMode = nextCompact;
+    lastTabletTouchMode = nextTablet;
+    gameScreen.classList.toggle('is-phone-compact', nextCompact);
+    gameScreen.classList.toggle('is-tablet-touch', nextTablet);
     lastPartySidebarSig = '';
     if (openWindows.size > 0 && selfPlayer) {
       renderOpenModal(true);
@@ -2577,6 +2612,24 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
         return Math.min(Math.round(portraitBase * 1.1), vw - 24);
     }
   }
+  if (isTabletTouchLayout()) {
+    // Match horizontal iPhone's spacious single-column proportions scaled comfortably for iPad,
+    // while allowing Character + Bag to sit cleanly side-by-side on landscape iPad viewports.
+    switch (id) {
+      case 'character':
+        return Math.min(392, vw - 24);
+      case 'inventory':
+        return Math.min(404, vw - 24);
+      case 'trade':
+      case 'world_map':
+        return Math.min(520, vw - 24);
+      case 'dialogue':
+      case 'quest_complete':
+        return Math.min(480, vw - 28);
+      default:
+        return Math.min(448, vw - 24);
+    }
+  }
   switch (id) {
     case 'character':
       return Math.min(410, Math.max(320, Math.floor(vw * 0.43)));
@@ -3072,6 +3125,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     currentTrackTitle: track.title,
     currentTrackVibe: track.vibe,
     zoomLabel: btnZoom.textContent || '100%',
+    hudLayoutPref,
     getNpcSpriteUrl,
     send: (msg) => network.send(msg),
     onSelectForgeItem: (itemId: string) => {
@@ -3169,6 +3223,11 @@ function buildModalContext(winId: ModalId): ModalContext {
     },
     onCycleZoom: () => {
       syncZoomLabels(renderer.cycleZoom());
+      hapticTap(false);
+      renderGameWindow('settings');
+    },
+    onChangeHudLayout: (pref: HudLayoutPref) => {
+      setHudLayoutPref(pref);
       hapticTap(false);
       renderGameWindow('settings');
     },
