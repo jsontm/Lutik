@@ -35,7 +35,7 @@ import {
 import { audio } from './audio';
 import { equipmentMapToAppearance, getCharacterSprite, type CharacterPose } from './characterSprites';
 import { getItemSpriteCanvas } from './itemSprites';
-import { getEmoteSpriteCanvas, getMountSpriteCanvas } from './mountSprites';
+import { getEmoteSpriteCanvas, getMountSeatLayout, getMountSpriteCanvas } from './mountSprites';
 import { getPetSpriteCanvas } from './petSprites';
 import { hash2d } from './pixelArt';
 import { VALENHOLD_BUILDINGS, VALENHOLD_PROPS } from './scenery';
@@ -3091,16 +3091,56 @@ export class WorldRenderer {
               ? Math.abs(Math.sin(now / 88 + vp.x * 2.4)) * 3.6
               : Math.sin(now / 380 + vp.x) * 1.1;
             const mountCanvas = getMountSpriteCanvas(activeMount.id);
-            const mountW = Math.round(ts * 1.24);
+            const seat = getMountSeatLayout(activeMount.id);
+            const mountW = Math.round(ts * seat.scale);
             const mountH = Math.round(mountW * (mountCanvas.height / Math.max(1, mountCanvas.width)));
             const mountX = Math.round(px + (ts - mountW) / 2);
-            const mountY = Math.round(py + ts - mountH + 2 - gallopBob);
-            const riderY = Math.round(py - ts * 0.26 - gallopBob);
+            const mountY = Math.round(py + ts - mountH + 4 - gallopBob);
 
-            // Ground shadow sized to the mount
-            this.drawShadow(ctx, px + ts / 2, py + ts * 0.96, ts * 0.42);
+            const riderSize = Math.round(ts * 0.92);
+            const riderCropFrac = 0.84;
+            const riderDrawH = Math.round(riderSize * riderCropFrac);
+            const seatBackOffset = Math.round(mountW * seat.seatBackFrac);
+            const riderX = Math.round(px + (ts - riderSize) / 2 + (facingLeft ? seatBackOffset : -seatBackOffset));
+            const saddleY = mountY + mountH * seat.seatRowFrac;
+            const riderY = Math.round(saddleY - riderSize * 0.68);
 
-            // Draw pixel-art mount beneath hero
+            // 1. Ground shadow sized to the mount
+            this.drawShadow(ctx, px + ts / 2, py + ts * 0.96, ts * 0.46);
+
+            // 2. Draw seated hero behind the mount so hips & boots tuck naturally into the saddle
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            if (facingLeft) {
+              ctx.translate(riderX + riderSize, riderY);
+              ctx.scale(-1, 1);
+              ctx.drawImage(
+                sprite,
+                0,
+                0,
+                sprite.width,
+                Math.round(sprite.height * riderCropFrac),
+                0,
+                0,
+                riderSize,
+                riderDrawH
+              );
+            } else {
+              ctx.drawImage(
+                sprite,
+                0,
+                0,
+                sprite.width,
+                Math.round(sprite.height * riderCropFrac),
+                riderX,
+                riderY,
+                riderSize,
+                riderDrawH
+              );
+            }
+            ctx.restore();
+
+            // 3. Draw pixel-art mount in the foreground so head, mane, saddle & body frame the rider
             ctx.save();
             ctx.imageSmoothingEnabled = false;
             if (facingLeft) {
@@ -3109,18 +3149,6 @@ export class WorldRenderer {
               ctx.drawImage(mountCanvas, 0, 0, mountW, mountH);
             } else {
               ctx.drawImage(mountCanvas, mountX, mountY, mountW, mountH);
-            }
-            ctx.restore();
-
-            // Draw seated hero cleanly in the saddle (slightly cropped lower boots tucked behind mount)
-            const riderDrawH = Math.round(ts * 0.86);
-            ctx.save();
-            if (facingLeft) {
-              ctx.translate(px + ts, riderY);
-              ctx.scale(-1, 1);
-              ctx.drawImage(sprite, 0, 0, sprite.width, Math.round(sprite.height * 0.86), 0, 0, ts, riderDrawH);
-            } else {
-              ctx.drawImage(sprite, 0, 0, sprite.width, Math.round(sprite.height * 0.86), px, riderY, ts, riderDrawH);
             }
             ctx.restore();
           } else if (facingLeft) {
@@ -3229,7 +3257,12 @@ export class WorldRenderer {
         }
       });
 
-      const barY = activeMount ? py - 18 : isWizard ? py - 14 : py - 6;
+      const mountSeatRow = activeMount ? getMountSeatLayout(activeMount.id).seatRowFrac : 0.47;
+      const barY = activeMount
+        ? Math.round(py - (mountSeatRow < 0.35 ? 24 : 18))
+        : isWizard
+          ? py - 14
+          : py - 6;
       labelDraws.push(() => {
         const barW = Math.round(ts * 0.84);
         const barX = px + (ts - barW) / 2;

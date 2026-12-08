@@ -433,6 +433,28 @@ const EMOTE_SPRITE_SPECS: Record<EmoteId, PixelSpriteSpec> = {
   }
 };
 
+export interface MountSeatLayout {
+  /** Fraction of mount width to shift rider back toward the saddle (away from mount head) */
+  seatBackFrac: number;
+  /** Fraction of mount height where the rider's hips meet the saddle */
+  seatRowFrac: number;
+  /** Mount draw width as a multiple of tile size */
+  scale: number;
+}
+
+const MOUNT_SEAT_LAYOUTS: Record<MountId, MountSeatLayout> = {
+  meadow_pony: { seatBackFrac: 0.06, seatRowFrac: 0.47, scale: 1.44 },
+  reef_turtle: { seatBackFrac: 0.06, seatRowFrac: 0.25, scale: 1.44 },
+  iron_ram: { seatBackFrac: 0.08, seatRowFrac: 0.47, scale: 1.44 },
+  sand_strider: { seatBackFrac: 0.06, seatRowFrac: 0.43, scale: 1.44 },
+  frost_stag: { seatBackFrac: 0.08, seatRowFrac: 0.47, scale: 1.44 },
+  rift_drake: { seatBackFrac: 0.01, seatRowFrac: 0.38, scale: 1.48 }
+};
+
+export function getMountSeatLayout(mountId: MountId): MountSeatLayout {
+  return MOUNT_SEAT_LAYOUTS[mountId] ?? MOUNT_SEAT_LAYOUTS.meadow_pony;
+}
+
 const mountCanvasCache = new Map<MountId, HTMLCanvasElement>();
 const mountUrlCache = new Map<MountId, string>();
 const emoteCanvasCache = new Map<EmoteId, HTMLCanvasElement>();
