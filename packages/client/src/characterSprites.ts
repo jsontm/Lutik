@@ -10,7 +10,10 @@ export function equipmentMapToAppearance(equipment: EquipmentMap): EquippedAppea
     armor: equipment.armor?.templateId,
     helm: equipment.helm?.templateId,
     boots: equipment.boots?.templateId,
-    ring: equipment.ring?.templateId
+    ring: equipment.ring?.templateId,
+    cape: equipment.cape?.templateId,
+    gloves: equipment.gloves?.templateId,
+    amulet: equipment.amulet?.templateId
   };
 }
 
@@ -551,8 +554,64 @@ function drawWeapon(
   }
 }
 
+function drawCapeBehind(ctx: CanvasRenderingContext2D, pose: CharacterPose, cape: string | undefined): void {
+  if (!cape) return;
+  const pal =
+    cape === 'starlight_mantle'
+      ? { dark: '#1c2b59', mid: '#3a5ec4', hi: '#7dd3fc', trim: '#fde047' }
+      : cape === 'crypt_warden_cloak'
+        ? { dark: '#271e2b', mid: '#4b3854', hi: '#8a6899', trim: '#f59e0b' }
+        : cape === 'angler_cape'
+          ? { dark: '#184a36', mid: '#2f855a', hi: '#68d391', trim: '#f6e05e' }
+          : { dark: '#6b1d24', mid: '#a8323e', hi: '#d95763', trim: '#e5b94c' };
+
+  const sway = pose === 'strideL' || pose === 'attack' ? -2 : pose === 'strideR' || pose === 'float1' ? -1 : 0;
+  const dip = pose === 'strideL' || pose === 'strideR' || pose === 'block' ? 1 : 0;
+  const cy = 13 + dip;
+
+  // Shoulder mantle & flowing cape tail billowing behind the character's back
+  px(ctx, 7 + sway, cy, pal.dark, 7, 12);
+  px(ctx, 5 + sway, cy + 3, pal.dark, 6, 11);
+  px(ctx, 4 + sway, cy + 7, pal.dark, 5, 8);
+  px(ctx, 6 + sway, cy + 2, pal.mid, 5, 11);
+  px(ctx, 5 + sway, cy + 6, pal.mid, 4, 8);
+  px(ctx, 7 + sway, cy + 2, pal.hi, 2, 9);
+  // Gold / luminous hem border
+  px(ctx, 4 + sway, cy + 13, pal.trim, 7, 1);
+  if (cape === 'starlight_mantle') {
+    px(ctx, 6 + sway, cy + 5, '#ffffff', 1, 1);
+    px(ctx, 8 + sway, cy + 9, '#fef08a', 1, 1);
+  }
+}
+
+function drawAmuletAndGlovesAccent(
+  ctx: CanvasRenderingContext2D,
+  pose: CharacterPose,
+  amulet: string | undefined,
+  gloves: string | undefined
+): void {
+  const dip = pose === 'strideL' || pose === 'strideR' || pose === 'block' ? 1 : 0;
+  if (amulet) {
+    const gem =
+      amulet === 'starlight_pendant' ? '#7dd3fc' : amulet === 'harvesters_charm' ? '#6ee787' : '#fbbf24';
+    px(ctx, 14, 13 + dip, '#e5b94c', 4, 1);
+    px(ctx, 15, 14 + dip, gem, 2, 2);
+  }
+  if (gloves) {
+    const cuff =
+      gloves === 'astral_gloves'
+        ? '#7dd3fc'
+        : gloves === 'crypt_gauntlets'
+          ? '#f59e0b'
+          : gloves === 'woodsman_grips'
+            ? '#6ee787'
+            : '#c99352';
+    px(ctx, 21, 18 + dip, cuff, 3, 2);
+  }
+}
+
 const characterSpriteCache = new Map<string, HTMLCanvasElement>();
-const MAX_CHARACTER_CACHE = 300;
+const MAX_CHARACTER_CACHE = 360;
 
 export function getCharacterSprite(
   classId: ClassId,
@@ -560,14 +619,16 @@ export function getCharacterSprite(
   equipped?: EquippedAppearance
 ): HTMLCanvasElement {
   const eq = equipped ?? getShowcaseAppearance(classId);
-  const key = `${classId}|${pose}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}`;
+  const key = `${classId}|${pose}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 
   const outlineColor = classId === 'wizard' ? '#161b26' : classId === 'ranger' ? '#181f16' : '#1c1511';
   const canvas = makeCanvas(32, 32, (ctx) => {
+    drawCapeBehind(ctx, pose, eq.cape);
     drawLegsAndBoots(ctx, classId, pose, eq.armor, eq.boots);
     drawTorsoAndArms(ctx, classId, pose, eq.armor, eq.weapon);
+    drawAmuletAndGlovesAccent(ctx, pose, eq.amulet, eq.gloves);
     drawHeadAndHelm(ctx, classId, pose, eq.armor, eq.helm);
     drawOffhandShield(ctx, pose, eq.offhand);
     drawWeapon(ctx, pose, eq.weapon, eq.ring);

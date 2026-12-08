@@ -1,6 +1,6 @@
 import { CLASS_DEFS } from './classes.js';
 import { computePlayerStats, createInitialSkill, xpForNextLevel } from './combat.js';
-import { createItemInstance, ITEM_TEMPLATES } from './items.js';
+import { createItemInstance, getDefaultScrollSlots, ITEM_TEMPLATES } from './items.js';
 import { OVERWORLD_BLUEPRINTS } from './maps.js';
 import { getQuickConsumableSlots } from './skilling.js';
 import {
@@ -14,7 +14,7 @@ import {
   SUBCLASS_DEFS
 } from './skillTree.js';
 import { getSpellsForClass, SPELLS } from './spells.js';
-import type { ClassId, EquipmentMap, PlayerState } from './types.js';
+import type { ClassId, EquipmentMap, GuildState, PlayerState, SubClassId } from './types.js';
 
 export const MAX_CHARACTER_SLOTS = 5;
 export const MAX_ACTION_BARS = 8;
@@ -32,25 +32,33 @@ export function isBindableActionItem(entry: string): boolean {
 export function isValidActionBarSlot(
   entry: unknown,
   classId: ClassId,
-  level: number
+  level: number,
+  subClass?: SubClassId | null
 ): entry is string {
   if (typeof entry !== 'string') return false;
   if (entry === '') return true;
   if (BINDABLE_ACTION_ITEMS.has(entry) || isBindableActionItem(entry)) return true;
   const spell = SPELLS[entry];
-  return Boolean(spell && spell.classId === classId && level >= spell.unlockLevel);
+  if (!spell || spell.classId !== classId || level < spell.unlockLevel) return false;
+  if (spell.requiredSubClass && spell.requiredSubClass !== subClass) return false;
+  return true;
 }
 
-export function getDefaultActionBars(classId: ClassId, level: number, fallbackEquipped?: string[]): string[][] {
+export function getDefaultActionBars(
+  classId: ClassId,
+  level: number,
+  fallbackEquipped?: string[],
+  subClass?: SubClassId | null
+): string[][] {
   const cls = CLASS_DEFS[classId] ?? CLASS_DEFS.knight;
   const bar1Seed =
     Array.isArray(fallbackEquipped) && fallbackEquipped.length > 0 ? fallbackEquipped : cls.starterSpells;
   const bar1 = [0, 1, 2].map((i) => {
     const id = bar1Seed[i] ?? '';
-    return isValidActionBarSlot(id, cls.id, level) ? id : '';
+    return isValidActionBarSlot(id, cls.id, level, subClass) ? id : '';
   });
   // Bar 2 starts with any additional unlocked class spells (for Lv.2+ characters), leaving remaining slots ready to bind
-  const extraUnlocked = getSpellsForClass(cls.id)
+  const extraUnlocked = getSpellsForClass(cls.id, subClass)
     .filter((sp) => level >= sp.unlockLevel && !bar1.includes(sp.id))
     .map((sp) => sp.id);
   const bar2 = [extraUnlocked[0] ?? '', extraUnlocked[1] ?? '', extraUnlocked[2] ?? ''];
@@ -74,17 +82,18 @@ export function syncEquippedFromActiveBar(player: PlayerState): void {
 export function normalizeActionBars(player: PlayerState): string[][] {
   const cls = CLASS_DEFS[player.classId] ?? CLASS_DEFS.knight;
   if (!Array.isArray(player.actionBars) || player.actionBars.length === 0) {
-    player.actionBars = getDefaultActionBars(cls.id, player.level, player.equippedSpells);
+    player.actionBars = getDefaultActionBars(cls.id, player.level, player.equippedSpells, player.subClass);
     player.activeActionBar = 0;
   } else {
     const cleaned = player.actionBars.slice(0, MAX_ACTION_BARS).map((bar) => {
       const arr = Array.isArray(bar) ? bar : [];
       return [0, 1, 2].map((slotIdx) => {
         const val = arr[slotIdx];
-        return isValidActionBarSlot(val, cls.id, player.level) ? val : '';
+        return isValidActionBarSlot(val, cls.id, player.level, player.subClass) ? val : '';
       });
     });
-    player.actionBars = cleaned.length > 0 ? cleaned : getDefaultActionBars(cls.id, player.level, player.equippedSpells);
+    player.actionBars =
+      cleaned.length > 0 ? cleaned : getDefaultActionBars(cls.id, player.level, player.equippedSpells, player.subClass);
     player.activeActionBar = Math.max(
       0,
       Math.min(player.actionBars.length - 1, Math.floor(Number(player.activeActionBar ?? 0) || 0))
@@ -104,6 +113,8 @@ export function isSpellBoundOnAnyBar(player: PlayerState, spellId: string): bool
 export interface CharacterStore {
   load(name: string): Promise<PlayerState | null>;
   save(player: PlayerState): Promise<void>;
+  loadGuilds?(): Promise<GuildState[]>;
+  saveGuilds?(guilds: GuildState[]): Promise<void>;
 }
 
 let fallbackCounter = 1;
@@ -150,6 +161,8 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   if (!parsed.skills.fishing) parsed.skills.fishing = createInitialSkill();
   if (!parsed.skills.woodcutting) parsed.skills.woodcutting = createInitialSkill();
   if (!parsed.skills.cooking) parsed.skills.cooking = createInitialSkill();
+  if (!parsed.skills.mining) parsed.skills.mining = createInitialSkill();
+  if (!parsed.skills.smithing) parsed.skills.smithing = createInitialSkill();
 
   // Normalize flexible Q / E quick consumable bindings
   parsed.quickConsumables = getQuickConsumableSlots(parsed);
@@ -158,6 +171,36 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   if (!parsed.quests || typeof parsed.quests !== 'object') {
     parsed.quests = {};
   }
+  if (!Array.isArray(parsed.bank)) {
+    parsed.bank = [];
+  }
+  if (!Array.isArray(parsed.questItems)) {
+    parsed.questItems = [];
+  }
+  if (!parsed.collectionLog || typeof parsed.collectionLog !== 'object') {
+    parsed.collectionLog = {};
+  }
+  if (!Array.isArray(parsed.claimedDiaries)) {
+    parsed.claimedDiaries = [];
+  }
+  if (!parsed.diaryStats || typeof parsed.diaryStats !== 'object') {
+    parsed.diaryStats = {};
+  }
+
+  // Backfill MapleStory Scroll Slots & Set IDs on existing equipment items
+  const hydrateEquipmentItem = (item: PlayerState['inventory'][number] | undefined) => {
+    if (!item || item.kind !== 'equipment') return;
+    const tpl = ITEM_TEMPLATES[item.templateId];
+    if (tpl?.setId && !item.setId) item.setId = tpl.setId;
+    if (typeof item.scrollSlotsRemaining !== 'number') {
+      item.scrollSlotsRemaining = tpl ? getDefaultScrollSlots(tpl) : 5;
+    }
+    if (typeof item.scrollSuccesses !== 'number') item.scrollSuccesses = 0;
+    if (!item.scrollStats) item.scrollStats = {};
+  };
+  for (const eq of Object.values(parsed.equipment)) hydrateEquipmentItem(eq);
+  for (const invItem of parsed.inventory) hydrateEquipmentItem(invItem);
+  for (const bankItem of parsed.bank) hydrateEquipmentItem(bankItem);
 
   // Backfill MapleStory AP Core Stats, Diablo Skill Trees & 2nd Job Advancement
   parsed.baseStats = getPlayerCoreStats(parsed);
@@ -182,6 +225,10 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   } else {
     parsed.subClass = null;
   }
+  parsed.highestRiftTier =
+    typeof parsed.highestRiftTier === 'number' && Number.isFinite(parsed.highestRiftTier)
+      ? Math.max(0, Math.min(5, Math.floor(parsed.highestRiftTier)))
+      : 0;
 
   // Ensure existing starter characters receive their class's new Level-1 defensive/mobility ability
   const signatureSpell =
@@ -218,7 +265,7 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     equipment.offhand = createItemInstance(cls.starterOffhandId, { id: generateId(), rarity: 'common' });
   }
 
-  // First Fishing Pole & Woodcutting Axe are earned through quests ("Line & Lure" & "The Woodsman's Edge")
+  // First Fishing Pole, Woodcutting Axe & Pickaxe are earned through quests
   const inventory = [
     createItemInstance('health_potion', { id: generateId(), quantity: 4 }),
     createItemInstance('mana_potion', { id: generateId(), quantity: 4 }),
@@ -246,6 +293,10 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     unspentSp: STARTING_SP,
     skillRanks: {},
     subClass: null,
+    highestRiftTier: 0,
+    collectionLog: {},
+    claimedDiaries: [],
+    diaryStats: {},
     hp: cls.baseHp,
     maxHp: cls.baseHp,
     mp: cls.baseMp,
@@ -259,10 +310,14 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
       defense: createInitialSkill(),
       fishing: createInitialSkill(),
       woodcutting: createInitialSkill(),
-      cooking: createInitialSkill()
+      cooking: createInitialSkill(),
+      mining: createInitialSkill(),
+      smithing: createInitialSkill()
     },
     equipment,
     inventory,
+    bank: [],
+    questItems: [],
     equippedSpells: [...cls.starterSpells],
     actionBars: defaultBars,
     activeActionBar: 0,
@@ -293,6 +348,7 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
 
 export class MemoryCharacterStore implements CharacterStore {
   private readonly records = new Map<string, PlayerState>();
+  private guilds: GuildState[] = [];
 
   async load(name: string): Promise<PlayerState | null> {
     const found = this.records.get(name.toLowerCase());
@@ -301,5 +357,13 @@ export class MemoryCharacterStore implements CharacterStore {
 
   async save(player: PlayerState): Promise<void> {
     this.records.set(player.name.toLowerCase(), structuredClone(player));
+  }
+
+  async loadGuilds(): Promise<GuildState[]> {
+    return structuredClone(this.guilds);
+  }
+
+  async saveGuilds(guilds: GuildState[]): Promise<void> {
+    this.guilds = structuredClone(guilds);
   }
 }

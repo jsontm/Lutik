@@ -8,11 +8,58 @@ export type SubClassId = 'paladin' | 'berserker' | 'pyromancer' | 'cryomancer' |
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'mythic';
 
-export type EquipSlot = 'weapon' | 'offhand' | 'armor' | 'helm' | 'boots' | 'ring';
+export type EquipSlot =
+  | 'weapon'
+  | 'offhand'
+  | 'armor'
+  | 'helm'
+  | 'boots'
+  | 'ring'
+  | 'cape'
+  | 'gloves'
+  | 'amulet';
+
+export type SetBonusId = 'crypt_warden' | 'starlight_arcana' | 'master_gatherer';
+
+export type LegendaryAspectId =
+  | 'aspect_counter_wave'
+  | 'aspect_frost_wake'
+  | 'aspect_venom_crits'
+  | 'aspect_vampiric_edge'
+  | 'aspect_arcane_echo'
+  | 'aspect_swift_slayer';
+
+export type EliteAffixId = 'molten' | 'vampiric' | 'haste' | 'shielded' | 'mortar';
+
+export type ShrineKind = 'shrine_frenzy' | 'shrine_fortune' | 'shrine_aegis';
+
+export interface ShrineState {
+  id: string;
+  kind: ShrineKind;
+  name: string;
+  x: number;
+  y: number;
+  used: boolean;
+}
+
+export interface RiftInstanceInfo {
+  instanceId: string;
+  tier: number; // 1..5
+  seed: number;
+  name: string;
+  kills: number;
+  killsRequired: number;
+  bossSpawned: boolean;
+  bossDefeated: boolean;
+  roomsCount: number;
+  timeLeftMs: number;
+  completed: boolean;
+  failed: boolean;
+}
 
 export type ItemKind = 'equipment' | 'consumable' | 'material' | 'tool';
 
-export type ToolKind = 'fishing_pole' | 'axe';
+export type ToolKind = 'fishing_pole' | 'axe' | 'pickaxe';
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
 
@@ -24,6 +71,21 @@ export interface StatBlock {
   maxMp?: number;
   critChance?: number; // 0..100 integer percentage points
   speed?: number; // percentage attack speed bonus
+}
+
+export interface ScrollSpec {
+  successRate: number; // 0..1 (e.g. 1.0, 0.6, 0.3, 0.1)
+  stats: StatBlock;
+  targetSlots?: EquipSlot[]; // omit = works on any equipment slot
+  destroyOnFailChance?: number; // e.g. 0.5 on 30% Dark Chaos Scrolls unless protected by Warding Charm
+}
+
+export interface QuestPouchItem {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  quantity: number;
 }
 
 export interface FoodBuffSpec {
@@ -46,6 +108,9 @@ export interface ItemTemplate {
   classRestriction?: ClassId;
   minLevel: number;
   reqStats?: Partial<CoreStatAllocation>;
+  setId?: SetBonusId;
+  scrollSlots?: number; // MapleStory upgrade slots (5..7)
+  scrollSpec?: ScrollSpec;
   baseStats: StatBlock;
   icon: string;
   description: string;
@@ -69,8 +134,13 @@ export interface ItemInstance {
   classRestriction?: ClassId;
   minLevel: number;
   reqStats?: Partial<CoreStatAllocation>;
+  setId?: SetBonusId;
+  legendaryAspect?: LegendaryAspectId;
   rarity: Rarity;
   upgradeLevel: number; // 0..10
+  scrollSlotsRemaining?: number;
+  scrollSuccesses?: number;
+  scrollStats?: StatBlock;
   baseStats: StatBlock;
   bonusStats: StatBlock;
   quantity: number;
@@ -93,6 +163,8 @@ export interface PlayerSkills {
   fishing: SkillProgress;
   woodcutting: SkillProgress;
   cooking: SkillProgress;
+  mining: SkillProgress;
+  smithing: SkillProgress;
 }
 
 export type EquipmentMap = Partial<Record<EquipSlot, ItemInstance>>;
@@ -104,6 +176,9 @@ export interface EquippedAppearance {
   helm?: string;
   boots?: string;
   ring?: string;
+  cape?: string;
+  gloves?: string;
+  amulet?: string;
 }
 
 export type ProjectileStyle =
@@ -134,9 +209,25 @@ export interface ProjectileState {
   color: string;
 }
 
+export interface SpellBuffSpec {
+  id: string;
+  name: string;
+  iconKey: string;
+  description: string;
+  attackBonus?: number;
+  magicBonus?: number;
+  defenseBonus?: number;
+  critBonus?: number;
+  moveSpeedBonus?: number;
+  hpRegenPerTick?: number;
+  mpRegenPerTick?: number;
+  damageReductionPct?: number;
+}
+
 export interface SpellDef {
   id: string;
   classId: ClassId;
+  requiredSubClass?: SubClassId; // MapleStory-style 2nd Job exclusive ability!
   name: string;
   unlockLevel: number;
   mpCost: number;
@@ -151,6 +242,9 @@ export interface SpellDef {
     | 'shield'
     | 'taunt'
     | 'dash_buff'
+    | 'self_buff'
+    | 'party_buff'
+    | 'aura_circle'
     | 'skillshot'
     | 'aimed_aoe'
     | 'fan_shot'
@@ -163,6 +257,9 @@ export interface SpellDef {
   healAmount?: number;
   shieldAmount?: number;
   buffDurationMs?: number;
+  auraRadius?: number;
+  auraDurationMs?: number;
+  buffSpec?: SpellBuffSpec;
   critBonus?: number;
   projectileStyle?: ProjectileStyle;
   projectileSpeed?: number;
@@ -178,17 +275,40 @@ export interface SpellDef {
 export interface ActiveBuff {
   id: string;
   name: string;
+  kind?: 'buff' | 'debuff'; // defaults to 'buff'; 'debuff' for Poison, Burn, Chill, etc.
   expiresAt: number;
   critBonus?: number;
   defenseBonus?: number;
   attackBonus?: number;
   magicBonus?: number;
-  moveSpeedBonus?: number;
+  moveSpeedBonus?: number; // positive = haste, negative = chill/slow
   hpRegenPerTick?: number;
-  icon?: string;
+  mpRegenPerTick?: number;
+  damageReductionPct?: number; // e.g. 0.25 = 25% incoming damage reduction
+  dotDamagePerTick?: number; // negative effect DoT damage per 2s tick (e.g. Poison, Burn)
+  fortuneBonus?: number; // extra drop luck & gold bonus (e.g. Fortune Shrine)
+  icon?: string; // item templateId sprite (for food/whetstones)
+  iconKey?: string; // vector status emblem key (for spell buffs, auras, shrines, debuffs)
+  description?: string; // rich tooltip description when tapped
+  sourceName?: string; // e.g. "Cast by IronSmith" or "Inflicted by Briar Spider"
 }
 
-export type ActiveSkillKind = 'fishing' | 'woodcutting' | 'cooking';
+export interface GroundAuraState {
+  id: string;
+  kind: string;
+  name: string;
+  ownerId: string;
+  ownerName: string;
+  partyId: string | null;
+  x: number;
+  y: number;
+  radius: number;
+  color: string;
+  createdAt: number;
+  expiresAt: number;
+}
+
+export type ActiveSkillKind = 'fishing' | 'woodcutting' | 'cooking' | 'mining' | 'smithing';
 
 export type QuestStatus = 'not_started' | 'in_progress' | 'completed';
 
@@ -196,7 +316,23 @@ export type QuestDifficulty = 'novice' | 'intermediate' | 'experienced' | 'maste
 
 export type QuestCategory = 'skilling' | 'exploration' | 'combat' | 'story';
 
-export type QuestUnlockId = 'fishing_poles' | 'woodcutting_axes' | 'zone_starlight_cove' | (string & {});
+export type QuestUnlockId =
+  | 'fishing_poles'
+  | 'woodcutting_axes'
+  | 'mining_picks'
+  | 'zone_starlight_cove'
+  | (string & {});
+
+export interface DiaryStats {
+  fishCaught?: number;
+  logsChopped?: number;
+  oresMined?: number;
+  barsSmithed?: number;
+  foodsCooked?: number;
+  itemsEnhanced?: number;
+  pqClears?: number;
+  riftClears?: number;
+}
 
 export interface QuestProgressRecord {
   status: QuestStatus;
@@ -226,6 +362,10 @@ export interface PlayerState {
   unspentSp?: number;
   skillRanks?: Record<string, number>;
   subClass?: SubClassId | null;
+  highestRiftTier?: number; // deepest procedural Diablo Rift cleared (0..5)
+  collectionLog?: Record<string, number>; // OSRS Collection Log: templateId -> total obtained
+  claimedDiaries?: string[]; // Claimed Zone Achievement Diary IDs
+  diaryStats?: DiaryStats; // Lifetime activity counters for Zone Achievement Diaries
   hp: number;
   maxHp: number;
   mp: number;
@@ -235,6 +375,8 @@ export interface PlayerState {
   skills: PlayerSkills;
   equipment: EquipmentMap;
   inventory: ItemInstance[];
+  bank?: ItemInstance[]; // 60-slot Valenhold Bank Vault
+  questItems?: QuestPouchItem[]; // dedicated Quest Item Pouch (never clogs backpack)
   equippedSpells: string[]; // active bar spell IDs (synced with actionBars[activeActionBar])
   actionBars?: string[][]; // configurable 3-slot action bars (default 2; slots hold spell ID, 'item:<templateId>', or '')
   activeActionBar?: number; // 0-based active index into actionBars
@@ -243,6 +385,11 @@ export interface PlayerState {
   spellCooldowns: Record<string, number>; // spellId -> timestamp ms when ready
   targetId: string | null;
   partyId: string | null;
+  guildId?: string | null;
+  guildName?: string | null;
+  guildTag?: string | null;
+  guildColor?: string | null;
+  guildLevel?: number;
   buffs: ActiveBuff[];
   isAttacking: boolean;
   lastAttackAt: number;
@@ -272,6 +419,8 @@ export interface PublicPlayer {
   maxHp: number;
   shieldHp: number;
   partyId: string | null;
+  guildTag?: string | null;
+  guildColor?: string | null;
   weaponUpgrade: number;
   equipped?: EquippedAppearance;
   isAttacking: boolean;
@@ -305,6 +454,10 @@ export interface MonsterState {
   maxHp: number;
   level: number;
   isBoss: boolean;
+  isElite?: boolean;
+  affixes?: EliteAffixId[];
+  eliteShieldHp?: number;
+  isTreasureGoblin?: boolean;
   isTrainingDummy: boolean;
   sprite: string;
   targetPlayerId: string | null;
@@ -336,14 +489,14 @@ export interface GroundLoot {
 export interface NpcState {
   id: string;
   name: string;
-  role: 'blacksmith' | 'healer' | 'pq_guide' | 'merchant' | 'skilling_vendor';
+  role: 'blacksmith' | 'healer' | 'pq_guide' | 'merchant' | 'skilling_vendor' | 'banker' | 'miner';
   x: number;
   y: number;
   sprite: string;
   dialogue: string;
 }
 
-export type ResourceNodeKind = 'fishing_spot' | 'tree' | 'campfire';
+export type ResourceNodeKind = 'fishing_spot' | 'tree' | 'campfire' | 'ore_vein' | 'anvil';
 
 export interface ResourceNodeState {
   id: string;
@@ -374,6 +527,7 @@ export interface FishingSessionInfo {
 
 export interface WoodcuttingSessionInfo {
   nodeId: string;
+  mode?: 'woodcutting' | 'mining';
   treeName: string;
   logTemplateId: string;
   hp: number;
@@ -388,6 +542,15 @@ export interface ObeliskState {
   x: number;
   y: number;
   activated: boolean;
+  label: string;
+  runeIndex?: number; // 0=Sun, 1=Moon, 2=Star for 3-Plate Rune Combination Puzzles
+}
+
+export interface PqBonusChestState {
+  id: string;
+  x: number;
+  y: number;
+  opened: boolean;
   label: string;
 }
 
@@ -408,6 +571,7 @@ export interface PartyMemberSummary {
   id: string;
   name: string;
   classId: ClassId;
+  subClass?: SubClassId | null;
   level: number;
   hp: number;
   maxHp: number;
@@ -419,6 +583,69 @@ export interface PartyState {
   name: string;
   leaderId: string;
   members: PartyMemberSummary[];
+}
+
+export interface PendingPartyInvite {
+  partyId: string;
+  partyName: string;
+  inviterId: string;
+  inviterName: string;
+  memberCount: number;
+  sentAt: number;
+}
+
+export type GuildRank = 'leader' | 'officer' | 'member';
+export type GuildEmblem = 'shield' | 'sword' | 'flame' | 'crown' | 'star' | 'leaf';
+
+export interface GuildMember {
+  id: string;
+  name: string;
+  classId: ClassId;
+  subClass?: SubClassId | null;
+  level: number;
+  rank: GuildRank;
+  contributionXp: number;
+  online: boolean;
+  zoneId?: string;
+  joinedAt: number;
+}
+
+export interface GuildState {
+  id: string;
+  name: string;
+  tag: string;
+  emblem: GuildEmblem;
+  color: string;
+  motd: string;
+  level: number;
+  xp: number;
+  xpToNext: number;
+  leaderId: string;
+  members: GuildMember[];
+  lastRallyAt?: number;
+  createdAt: number;
+}
+
+export interface GuildSummary {
+  id: string;
+  name: string;
+  tag: string;
+  emblem: GuildEmblem;
+  color: string;
+  level: number;
+  memberCount: number;
+  maxMembers: number;
+  leaderName: string;
+}
+
+export interface PendingGuildInvite {
+  guildId: string;
+  guildName: string;
+  guildTag: string;
+  guildColor: string;
+  inviterId: string;
+  inviterName: string;
+  sentAt: number;
 }
 
 export interface PqInstanceInfo {
@@ -434,6 +661,9 @@ export interface PqInstanceInfo {
   timeLeftMs: number;
   completed: boolean;
   failed: boolean;
+  bonusRoomActive?: boolean;
+  bonusTimeLeftMs?: number;
+  runeHint?: string;
 }
 
 export type TileType =
@@ -457,12 +687,15 @@ export interface ZoneMapData {
   height: number;
   isSafeZone: boolean;
   isInstance?: boolean;
+  isProceduralRift?: boolean;
+  riftTier?: number;
   spawnX: number;
   spawnY: number;
   tiles: TileType[][];
   portals: PortalState[];
   npcs: NpcState[];
   obelisks?: ObeliskState[];
+  shrines?: ShrineState[];
   resourceNodes?: ResourceNodeState[];
 }
 
@@ -501,7 +734,7 @@ export interface CombatEffectEvent {
 
 export interface ChatMessage {
   id: string;
-  channel: 'global' | 'party' | 'system' | 'combat';
+  channel: 'global' | 'party' | 'guild' | 'system' | 'combat';
   sender: string;
   senderId?: string;
   text: string;
@@ -519,6 +752,17 @@ export interface UpgradeResult {
   message: string;
 }
 
+export interface ScrollResult {
+  success: boolean;
+  destroyed: boolean;
+  protected: boolean;
+  itemId: string;
+  itemName: string;
+  scrollName: string;
+  slotsRemaining: number;
+  message: string;
+}
+
 export interface ZoneSnapshot {
   zoneId: string;
   zoneName: string;
@@ -532,8 +776,12 @@ export interface ZoneSnapshot {
   npcs: NpcState[];
   portals: PortalState[];
   obelisks: ObeliskState[];
+  shrines?: ShrineState[];
+  pqBonusChests?: PqBonusChestState[];
+  groundAuras?: GroundAuraState[];
   resourceNodes: ResourceNodeState[];
   pq: PqInstanceInfo | null;
+  rift?: RiftInstanceInfo | null;
 }
 
 export type AuthProvider = 'email' | 'google';
@@ -625,6 +873,10 @@ export type ClientMessage =
   | { type: 'buy_item'; templateId: string }
   | { type: 'pickup_loot'; lootId?: string }
   | { type: 'upgrade_item'; itemId: string; useSafeCharm: boolean }
+  | { type: 'apply_scroll'; itemId: string; scrollTemplateId: string; useSafeCharm?: boolean }
+  | { type: 'bank_deposit'; itemId: string; quantity?: number }
+  | { type: 'bank_withdraw'; itemId: string; quantity?: number }
+  | { type: 'bank_deposit_resources' }
   | { type: 'set_spells'; spellIds: string[] }
   | { type: 'set_action_bars'; actionBars: string[][]; activeActionBar?: number }
   | { type: 'set_active_action_bar'; index: number }
@@ -641,19 +893,38 @@ export type ClientMessage =
       questId?: string;
     }
   | { type: 'interact_obelisk'; obeliskId: string }
+  | { type: 'interact_shrine'; shrineId: string }
   | { type: 'interact_node'; nodeId: string }
   | { type: 'fishing_resolve'; sessionId: string; success: boolean; perfect?: boolean }
   | { type: 'fishing_cancel' }
   | { type: 'woodcut_sweetspot'; nodeId: string }
   | { type: 'woodcut_cancel' }
   | { type: 'cook_recipe'; recipeId: string; count?: number }
+  | { type: 'smith_recipe'; recipeId: string; count?: number }
+  | { type: 'claim_diary'; diaryId: string }
   | { type: 'use_portal'; portalId: string }
   | { type: 'party_create'; name?: string }
   | { type: 'party_join'; partyId: string }
+  | { type: 'party_invite'; targetName: string }
+  | { type: 'party_respond_invite'; partyId: string; accept: boolean }
+  | { type: 'party_kick'; memberId: string }
+  | { type: 'party_promote'; memberId: string }
   | { type: 'party_leave' }
+  | { type: 'guild_create'; name: string; tag: string; emblem?: GuildEmblem; color?: string }
+  | { type: 'guild_invite'; targetName: string }
+  | { type: 'guild_respond_invite'; guildId: string; accept: boolean }
+  | { type: 'guild_leave' }
+  | { type: 'guild_kick'; memberId: string }
+  | { type: 'guild_set_rank'; memberId: string; rank: 'officer' | 'member' }
+  | { type: 'guild_set_motd'; motd: string }
+  | { type: 'guild_rally' }
   | { type: 'pq_enter'; pqId: string }
   | { type: 'pq_leave' }
-  | { type: 'chat'; channel: 'global' | 'party'; text: string }
+  | { type: 'pq_open_chest'; chestId: string }
+  | { type: 'pq_buy_reward'; templateId: string }
+  | { type: 'rift_enter'; tier: number }
+  | { type: 'rift_leave' }
+  | { type: 'chat'; channel: 'global' | 'party' | 'guild'; text: string }
   | { type: 'ping'; clientTime: number };
 
 export type ServerMessage =
@@ -662,6 +933,10 @@ export type ServerMessage =
       player: PlayerState;
       map: ZoneMapData;
       parties: PartyState[];
+      guild?: GuildState | null;
+      guildDirectory?: GuildSummary[];
+      pendingPartyInvites?: PendingPartyInvite[];
+      pendingGuildInvites?: PendingGuildInvite[];
     }
   | {
       type: 'zone_change';
@@ -673,6 +948,10 @@ export type ServerMessage =
       self: PlayerState;
       snapshot: ZoneSnapshot;
       parties: PartyState[];
+      guild?: GuildState | null;
+      guildDirectory?: GuildSummary[];
+      pendingPartyInvites?: PendingPartyInvite[];
+      pendingGuildInvites?: PendingGuildInvite[];
     }
   | {
       type: 'effects';
@@ -685,6 +964,10 @@ export type ServerMessage =
   | {
       type: 'upgrade_result';
       result: UpgradeResult;
+    }
+  | {
+      type: 'scroll_result';
+      result: ScrollResult;
     }
   | {
       type: 'npc_open';
@@ -715,6 +998,10 @@ export type ServerMessage =
   | {
       type: 'cooking_open';
       campfireName: string;
+    }
+  | {
+      type: 'smithing_open';
+      anvilName: string;
     }
   | {
       type: 'toast';

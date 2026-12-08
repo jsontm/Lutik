@@ -115,8 +115,8 @@ export function createLutikServer(options?: CreateServerOptions) {
   const serverName = (options?.serverName ?? process.env.LUTIK_SERVER_NAME ?? 'Lutik Realm 1').trim();
   const verifyGoogle: GoogleTokenVerifier = options?.verifyGoogleToken ?? verifyGoogleIdToken;
 
-  const ready = store.init();
   const world = new GameWorld(store);
+  const ready = store.init().then(() => world.init());
   world.start(50);
 
   async function buildAuthPayload(accountId: string): Promise<AuthResponse> {

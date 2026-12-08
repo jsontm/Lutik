@@ -1,4 +1,222 @@
-import type { ItemInstance, ItemTemplate, Rarity, StatBlock } from './types.js';
+import type { EquipmentMap, ItemInstance, ItemTemplate, LegendaryAspectId, Rarity, SetBonusId, StatBlock } from './types.js';
+
+export const MAX_BANK_SIZE = 60;
+
+export interface LegendaryAspectDef {
+  id: LegendaryAspectId;
+  name: string;
+  shortLabel: string;
+  description: string;
+}
+
+export const LEGENDARY_ASPECTS: Record<LegendaryAspectId, LegendaryAspectDef> = {
+  aspect_counter_wave: {
+    id: 'aspect_counter_wave',
+    name: 'Aspect of Aegis Retribution',
+    shortLabel: 'Aegis Retribution',
+    description: 'Blocking or taking a hit while shielded unleashes a 150% golden nova (2.2t radius, 4s CD).'
+  },
+  aspect_frost_wake: {
+    id: 'aspect_frost_wake',
+    name: "Aspect of Rimewalker's Wake",
+    shortLabel: "Rimewalker's Wake",
+    description: 'Arcane Blink and Dodge Roll shatter a 135% frost nova at your landing tile (2.3t radius).'
+  },
+  aspect_venom_crits: {
+    id: 'aspect_venom_crits',
+    name: 'Aspect of Venomous Precision',
+    shortLabel: 'Venomous Precision',
+    description: 'Critical hits trigger a 1.8t venom burst dealing +35% bonus poison damage to nearby foes.'
+  },
+  aspect_vampiric_edge: {
+    id: 'aspect_vampiric_edge',
+    name: 'Aspect of the Sanguine Reaver',
+    shortLabel: 'Sanguine Reaver',
+    description: 'Every attack and spell restores 8% of damage dealt as Health.'
+  },
+  aspect_arcane_echo: {
+    id: 'aspect_arcane_echo',
+    name: 'Aspect of Starlight Echo',
+    shortLabel: 'Starlight Echo',
+    description: 'Offensive spell casts have a 30% chance to refund 50% MP and cut 1.5s off cooldown.'
+  },
+  aspect_swift_slayer: {
+    id: 'aspect_swift_slayer',
+    name: 'Aspect of Rift Momentum',
+    shortLabel: 'Rift Momentum',
+    description: 'Slaying a monster grants Slayer Rush (+20% Move Speed and +15% ATK/MAG for 6s).'
+  }
+};
+
+export const LEGENDARY_ASPECT_IDS = Object.keys(LEGENDARY_ASPECTS) as LegendaryAspectId[];
+
+export function rollLegendaryAspect(rng: () => number = Math.random): LegendaryAspectId {
+  return LEGENDARY_ASPECT_IDS[Math.floor(rng() * LEGENDARY_ASPECT_IDS.length)] ?? 'aspect_vampiric_edge';
+}
+
+export function hasEquippedAspect(equipment: EquipmentMap, aspectId: LegendaryAspectId): boolean {
+  for (const item of Object.values(equipment)) {
+    if (item && item.legendaryAspect === aspectId) return true;
+  }
+  return false;
+}
+
+export interface SetBonusTier {
+  pieces: number;
+  label: string;
+  stats: StatBlock;
+  shieldPowerPct?: number;
+  cooldownReduction?: number;
+  critDamageBonus?: number;
+  moveSpeedBonus?: number;
+  gatherXpBonus?: number; // e.g. 0.20 = +20% skilling XP
+  doubleGatherChance?: number; // e.g. 0.25 = +25% bonus catch/log chance
+}
+
+export interface SetBonusDef {
+  id: SetBonusId;
+  name: string;
+  color: string;
+  pieceIds: string[];
+  tiers: SetBonusTier[];
+}
+
+export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
+  crypt_warden: {
+    id: 'crypt_warden',
+    name: 'Crypt Warden',
+    color: '#f59e0b',
+    pieceIds: ['warden_plate', 'crown_of_embers', 'crypt_warden_cloak', 'crypt_gauntlets'],
+    tiers: [
+      { pieces: 2, label: '+12 DEF, +65 Max HP', stats: { defense: 12, maxHp: 65 } },
+      {
+        pieces: 3,
+        label: '+14 ATK, +10% Crit, +15% Shield Power',
+        stats: { attack: 14, critChance: 10 },
+        shieldPowerPct: 0.15
+      }
+    ]
+  },
+  starlight_arcana: {
+    id: 'starlight_arcana',
+    name: 'Starlight Arcana',
+    color: '#67e8f9',
+    pieceIds: ['archlich_scepter', 'starlight_mantle', 'astral_gloves', 'starlight_pendant'],
+    tiers: [
+      { pieces: 2, label: '+16 MAG, +80 Max MP', stats: { magic: 16, maxMp: 80 } },
+      {
+        pieces: 3,
+        label: '+10% Crit, -10% Cooldowns, +15% Crit Dmg',
+        stats: { critChance: 10 },
+        cooldownReduction: 0.1,
+        critDamageBonus: 0.15
+      }
+    ]
+  },
+  master_gatherer: {
+    id: 'master_gatherer',
+    name: 'Master Angler & Woodsman',
+    color: '#6ee787',
+    pieceIds: ['angler_cape', 'woodsman_grips', 'harvesters_charm'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+20% Gathering/Cooking XP, +6% Move Speed',
+        stats: {},
+        gatherXpBonus: 0.2,
+        moveSpeedBonus: 0.06
+      },
+      {
+        pieces: 3,
+        label: '+25% Double Catch/Log Chance, +20% Extra Skilling XP',
+        stats: {},
+        gatherXpBonus: 0.2,
+        doubleGatherChance: 0.25
+      }
+    ]
+  }
+};
+
+export interface ActiveSetSummary {
+  id: SetBonusId;
+  name: string;
+  color: string;
+  equippedCount: number;
+  totalPieces: number;
+  unlockedTiers: SetBonusTier[];
+}
+
+export function computeActiveSetBonuses(equipment: EquipmentMap): {
+  stats: StatBlock;
+  shieldPowerPct: number;
+  cooldownReduction: number;
+  critDamageBonus: number;
+  moveSpeedBonus: number;
+  gatherXpBonus: number;
+  doubleGatherChance: number;
+  sets: ActiveSetSummary[];
+} {
+  const counts = new Map<SetBonusId, number>();
+  for (const item of Object.values(equipment)) {
+    if (!item) continue;
+    const sid = item.setId ?? ITEM_TEMPLATES[item.templateId]?.setId;
+    if (sid) counts.set(sid, (counts.get(sid) ?? 0) + 1);
+  }
+
+  const stats: StatBlock = {};
+  let shieldPowerPct = 0;
+  let cooldownReduction = 0;
+  let critDamageBonus = 0;
+  let moveSpeedBonus = 0;
+  let gatherXpBonus = 0;
+  let doubleGatherChance = 0;
+  const sets: ActiveSetSummary[] = [];
+
+  for (const [sid, count] of counts.entries()) {
+    const def = SET_BONUS_DEFS[sid];
+    if (!def) continue;
+    const unlocked = def.tiers.filter((t) => count >= t.pieces);
+    sets.push({
+      id: sid,
+      name: def.name,
+      color: def.color,
+      equippedCount: count,
+      totalPieces: def.pieceIds.length,
+      unlockedTiers: unlocked
+    });
+    for (const tier of unlocked) {
+      for (const [k, v] of Object.entries(tier.stats)) {
+        if (typeof v === 'number') {
+          const key = k as keyof StatBlock;
+          stats[key] = (stats[key] ?? 0) + v;
+        }
+      }
+      shieldPowerPct += tier.shieldPowerPct ?? 0;
+      cooldownReduction += tier.cooldownReduction ?? 0;
+      critDamageBonus += tier.critDamageBonus ?? 0;
+      moveSpeedBonus += tier.moveSpeedBonus ?? 0;
+      gatherXpBonus += tier.gatherXpBonus ?? 0;
+      doubleGatherChance += tier.doubleGatherChance ?? 0;
+    }
+  }
+
+  return {
+    stats,
+    shieldPowerPct,
+    cooldownReduction,
+    critDamageBonus,
+    moveSpeedBonus,
+    gatherXpBonus,
+    doubleGatherChance,
+    sets
+  };
+}
+
+export function getDefaultScrollSlots(tpl: Pick<ItemTemplate, 'kind' | 'minLevel' | 'scrollSlots'>): number {
+  if (tpl.kind !== 'equipment') return 0;
+  if (typeof tpl.scrollSlots === 'number') return tpl.scrollSlots;
+  return tpl.minLevel >= 5 ? 7 : tpl.minLevel >= 4 ? 6 : 5;
+}
 
 export interface RarityMeta {
   id: Rarity;
@@ -155,6 +373,92 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     defaultRarity: 'rare'
   },
 
+  // MapleStory-inspired Equipment Upgrade Scrolls (applied in Forge Scroll Slotting)
+  scroll_100_atk: {
+    id: 'scroll_100_atk',
+    name: '100% Scroll for Weapon Power',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'scroll_100',
+    description: '100% pass rate. Permanently adds +2 ATK & +2 MAG to any weapon (uses 1 slot).',
+    sellValue: 28,
+    stackable: true,
+    defaultRarity: 'common',
+    scrollSpec: {
+      successRate: 1.0,
+      targetSlots: ['weapon'],
+      stats: { attack: 2, magic: 2 }
+    }
+  },
+  scroll_60_atk: {
+    id: 'scroll_60_atk',
+    name: '60% Scroll for Weapon Power',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'scroll_60',
+    description: '60% pass rate. Adds +5 ATK, +5 MAG & +1% Crit to a weapon (uses 1 slot even on fail).',
+    sellValue: 65,
+    stackable: true,
+    defaultRarity: 'uncommon',
+    scrollSpec: {
+      successRate: 0.6,
+      targetSlots: ['weapon'],
+      stats: { attack: 5, magic: 5, critChance: 1 }
+    }
+  },
+  scroll_10_legend: {
+    id: 'scroll_10_legend',
+    name: '10% Masterwork Legend Scroll',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'scroll_10',
+    description: '10% pass rate! Massive +12 ATK, +12 MAG, +4% Crit & +25 HP on any gear piece.',
+    sellValue: 130,
+    stackable: true,
+    defaultRarity: 'epic',
+    scrollSpec: {
+      successRate: 0.1,
+      stats: { attack: 12, magic: 12, critChance: 4, maxHp: 25 }
+    }
+  },
+  scroll_60_armor: {
+    id: 'scroll_60_armor',
+    name: '60% Scroll for Armor Fortitude',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'scroll_armor',
+    description: '60% pass rate. Adds +4 DEF & +22 Max HP to Armor, Helm, Boots, Cape, Gloves, or Offhand.',
+    sellValue: 60,
+    stackable: true,
+    defaultRarity: 'uncommon',
+    scrollSpec: {
+      successRate: 0.6,
+      targetSlots: ['armor', 'helm', 'boots', 'cape', 'gloves', 'offhand'],
+      stats: { defense: 4, maxHp: 22 }
+    }
+  },
+  scroll_30_dark: {
+    id: 'scroll_30_dark',
+    name: '30% Dark Chaos Scroll',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'scroll_dark',
+    description: '30% pass: +9 ATK, +9 MAG, +5 DEF, +3% Crit! Warning: 50% destroy risk on fail unless Warding Charm is checked.',
+    sellValue: 115,
+    stackable: true,
+    defaultRarity: 'rare',
+    scrollSpec: {
+      successRate: 0.3,
+      destroyOnFailChance: 0.5,
+      stats: { attack: 9, magic: 9, defense: 5, critChance: 3 }
+    }
+  },
+
   // Knight Weapons & Shields
   iron_runeblade: {
     id: 'iron_runeblade',
@@ -251,6 +555,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     classRestriction: 'wizard',
     minLevel: 5,
     reqStats: { int: 14 },
+    setId: 'starlight_arcana',
     baseStats: { magic: 32, maxMp: 60, critChance: 6 },
     icon: 'staff',
     description: 'Pulses with ancient power from the Sunken Sanctum.',
@@ -296,7 +601,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     sellValue: 185
   },
 
-  // Armor, Helms, Boots, Rings (Shared or Class-tuned)
+  // Armor, Helms, Boots, Rings, Capes, Gloves, Amulets (Shared or Set-tuned)
   squire_hauberk: {
     id: 'squire_hauberk',
     name: 'Squire Hauberk',
@@ -336,6 +641,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'armor',
     minLevel: 4,
+    setId: 'crypt_warden',
     baseStats: { defense: 16, maxHp: 55, magic: 6, attack: 5 },
     icon: 'armor',
     description: 'Enchanted chestguard claimed from dungeon guardians.',
@@ -358,6 +664,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'helm',
     minLevel: 4,
+    setId: 'crypt_warden',
     baseStats: { defense: 9, magic: 8, attack: 7, maxHp: 28 },
     icon: 'helm',
     description: 'Warm bronze circlet radiating subtle battle focus.',
@@ -384,6 +691,141 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'ring',
     description: 'Heirloom band prized by adventurers across the realm.',
     sellValue: 110
+  },
+
+  // Capes (rendered live behind your hero!)
+  traveler_cloak: {
+    id: 'traveler_cloak',
+    name: 'Valenhold Cloak',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 1,
+    baseStats: { defense: 4, maxHp: 16 },
+    icon: 'cape',
+    description: 'Weathered crimson travel cloak stitched in Valenhold.',
+    sellValue: 45
+  },
+  crypt_warden_cloak: {
+    id: 'crypt_warden_cloak',
+    name: 'Crypt Warden Mantle',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 4,
+    setId: 'crypt_warden',
+    baseStats: { defense: 10, attack: 6, maxHp: 35 },
+    icon: 'cape',
+    description: 'Gilded obsidian war-cloak worn by Crypt Wardens.',
+    sellValue: 145
+  },
+  starlight_mantle: {
+    id: 'starlight_mantle',
+    name: 'Starlight Arcana Cloak',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 5,
+    setId: 'starlight_arcana',
+    baseStats: { magic: 12, maxMp: 45, defense: 6, critChance: 4 },
+    icon: 'cape',
+    description: 'Luminous astral silk shimmering with constellations.',
+    sellValue: 175
+  },
+  angler_cape: {
+    id: 'angler_cape',
+    name: 'Master Gatherer Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 1,
+    setId: 'master_gatherer',
+    baseStats: { defense: 5, maxHp: 18, speed: 4 },
+    icon: 'cape',
+    description: 'Emerald-trimmed skilling cloak prized by anglers and woodsmen.',
+    sellValue: 85
+  },
+
+  // Gloves
+  leather_bracers: {
+    id: 'leather_bracers',
+    name: 'Leather Bracers',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 1,
+    baseStats: { attack: 3, magic: 3, speed: 3 },
+    icon: 'gloves',
+    description: 'Supple wristguards steadying swings and spellcasting.',
+    sellValue: 40
+  },
+  crypt_gauntlets: {
+    id: 'crypt_gauntlets',
+    name: 'Crypt Warden Gauntlets',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 4,
+    setId: 'crypt_warden',
+    baseStats: { attack: 9, defense: 8, critChance: 4 },
+    icon: 'gloves',
+    description: 'Steel-plated gauntlets forged in crypt ember.',
+    sellValue: 140
+  },
+  astral_gloves: {
+    id: 'astral_gloves',
+    name: 'Starlight Weave Gloves',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 5,
+    setId: 'starlight_arcana',
+    baseStats: { magic: 11, critChance: 5, speed: 5, maxMp: 28 },
+    icon: 'gloves',
+    description: 'Rune-embroidered silk gloves accelerating arcane weaves.',
+    sellValue: 165
+  },
+  woodsman_grips: {
+    id: 'woodsman_grips',
+    name: 'Woodsman Grips',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 1,
+    setId: 'master_gatherer',
+    baseStats: { attack: 4, defense: 4, speed: 4 },
+    icon: 'gloves',
+    description: 'Reinforced bark-leather gloves built for long gathering sessions.',
+    sellValue: 80
+  },
+
+  // Amulets
+  bronze_talisman: {
+    id: 'bronze_talisman',
+    name: 'Traveler Talisman',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 1,
+    baseStats: { maxHp: 22, maxMp: 18, defense: 3 },
+    icon: 'amulet',
+    description: 'Warm bronze pendant engraved with a Valenhold ward.',
+    sellValue: 48
+  },
+  starlight_pendant: {
+    id: 'starlight_pendant',
+    name: 'Starlight Arcana Pendant',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 4,
+    setId: 'starlight_arcana',
+    baseStats: { magic: 10, maxMp: 42, critChance: 5 },
+    icon: 'amulet',
+    description: 'Crystalline pendant housing a fragment of fallen starlight.',
+    sellValue: 155
+  },
+  harvesters_charm: {
+    id: 'harvesters_charm',
+    name: "Harvester's Amulet",
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 1,
+    setId: 'master_gatherer',
+    baseStats: { maxHp: 25, maxMp: 20, critChance: 3 },
+    icon: 'amulet',
+    description: 'Jade-leaf amulet bringing bounty to anglers, woodcutters, and chefs.',
+    sellValue: 90
   },
 
   // Gathering Tools (Fishing Poles & Woodcutting Axes)
@@ -708,20 +1150,401 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
       moveSpeedBonus: 0.18
     },
     defaultRarity: 'epic'
+  },
+
+  // === Mining Pickaxes (OSRS Skilling Tools) ===
+  bronze_pickaxe: {
+    id: 'bronze_pickaxe',
+    name: 'Bronze Pickaxe',
+    kind: 'tool',
+    toolKind: 'pickaxe',
+    toolTier: 1,
+    reqSkillLevel: 1,
+    minLevel: 1,
+    baseStats: {},
+    icon: 'tool',
+    description: 'Tier 1 pickaxe. Keep in your bag to mine ore veins in Ironpeak Quarry.',
+    sellValue: 18,
+    stackable: false,
+    defaultRarity: 'common'
+  },
+  iron_pickaxe: {
+    id: 'iron_pickaxe',
+    name: 'Tempered Iron Pickaxe',
+    kind: 'tool',
+    toolKind: 'pickaxe',
+    toolTier: 2,
+    reqSkillLevel: 3,
+    minLevel: 1,
+    baseStats: {},
+    icon: 'tool',
+    description: 'Tier 2 pickaxe (Mining Lv.3+). Faster strikes and higher bonus ore luck.',
+    sellValue: 95,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  mithril_pickaxe: {
+    id: 'mithril_pickaxe',
+    name: 'Mithril Quarry Pickaxe',
+    kind: 'tool',
+    toolKind: 'pickaxe',
+    toolTier: 3,
+    reqSkillLevel: 5,
+    minLevel: 1,
+    baseStats: {},
+    icon: 'tool',
+    description: 'Tier 3 pickaxe (Mining Lv.5+). Cuts effortlessly through Mithril & Starlight seams.',
+    sellValue: 225,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  starlight_pickaxe: {
+    id: 'starlight_pickaxe',
+    name: 'Starlight Runepick',
+    kind: 'tool',
+    toolKind: 'pickaxe',
+    toolTier: 4,
+    reqSkillLevel: 7,
+    minLevel: 1,
+    baseStats: {},
+    icon: 'tool',
+    description: 'Masterwork Tier 4 pickaxe (Mining Lv.7+). Maximum swing cadence and gleaming ore yield.',
+    sellValue: 480,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+
+  // === Raw Ores & Smelted Bars ===
+  copper_ore: {
+    id: 'copper_ore',
+    name: 'Copper Ore',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'ore',
+    description: 'Warm reddish copper ore mined in Ironpeak Quarry. Smelt into Bronze Bars.',
+    sellValue: 11,
+    stackable: true,
+    defaultRarity: 'common'
+  },
+  iron_ore: {
+    id: 'iron_ore',
+    name: 'Iron Ore',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'ore',
+    description: 'Dense grey iron ore. Smelt into Iron Bars or forge Starlight Stones.',
+    sellValue: 22,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  mithril_ore: {
+    id: 'mithril_ore',
+    name: 'Mithril Ore',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'ore',
+    description: 'Azure-veined mithril ore prized by master smiths for endgame arms & plate.',
+    sellValue: 46,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  starlight_ore: {
+    id: 'starlight_ore',
+    name: 'Starlight Ore',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'ore',
+    description: 'Celestial crystalline ore from deep Ironpeak. Smelts into radiant Starlight Bars.',
+    sellValue: 88,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  bronze_bar: {
+    id: 'bronze_bar',
+    name: 'Bronze Bar',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'bar',
+    description: 'Smelted bronze ingot. Used to forge Sharpening Whetstones.',
+    sellValue: 24,
+    stackable: true,
+    defaultRarity: 'common'
+  },
+  iron_bar: {
+    id: 'iron_bar',
+    name: 'Iron Bar',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'bar',
+    description: 'Refined iron ingot. Used to temper Starlight Stones and sturdy gear.',
+    sellValue: 48,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  mithril_bar: {
+    id: 'mithril_bar',
+    name: 'Mithril Bar',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'bar',
+    description: 'Gleaming azure mithril ingot forged at the Ironpeak Anvil.',
+    sellValue: 95,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  starlight_bar: {
+    id: 'starlight_bar',
+    name: 'Starlight Bar',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'bar',
+    description: 'Luminous starlight bullion used to craft Warding Charms & 60% Weapon Scrolls.',
+    sellValue: 185,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+
+  // === Smithed Consumable & Craftable Endgame Gear ===
+  sharpening_whetstone: {
+    id: 'sharpening_whetstone',
+    name: 'Runed Whetstone',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'whetstone',
+    description: 'Hones your weapon for 90s: +14 ATK/MAG & +10% Crit Chance. Bindable to Q/E.',
+    sellValue: 45,
+    stackable: true,
+    foodBuff: {
+      id: 'whetstone_buff',
+      name: 'Honed Edge',
+      durationMs: 90_000,
+      attackBonus: 14,
+      magicBonus: 14,
+      critBonus: 10
+    },
+    defaultRarity: 'uncommon'
+  },
+  mithril_warblade: {
+    id: 'mithril_warblade',
+    name: 'Mithril Warblade',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'knight',
+    minLevel: 5,
+    baseStats: { attack: 26, defense: 6, critChance: 6, maxHp: 45 },
+    icon: 'sword',
+    description: 'Hand-forged azure warblade smithed at Ironpeak Quarry.',
+    sellValue: 290,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  starlight_runestaff: {
+    id: 'starlight_runestaff',
+    name: 'Starlight Runestaff',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'wizard',
+    minLevel: 5,
+    baseStats: { magic: 30, maxMp: 65, critChance: 7 },
+    icon: 'staff',
+    description: 'Mithril-inlaid focus rod forged to amplify arcane bursts.',
+    sellValue: 290,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  mithril_recurve_bow: {
+    id: 'mithril_recurve_bow',
+    name: 'Mithril Recurve Bow',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    minLevel: 5,
+    baseStats: { attack: 27, speed: 9, critChance: 9 },
+    icon: 'bow',
+    description: 'Feather-light mithril-laminated bow smithed for lethal precision.',
+    sellValue: 290,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  mithril_bastion_plate: {
+    id: 'mithril_bastion_plate',
+    name: 'Mithril Bastion Plate',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 5,
+    baseStats: { defense: 18, maxHp: 110, speed: 3 },
+    icon: 'armor',
+    description: 'Master-smithed mithril cuirass balancing ironclad protection with agility.',
+    sellValue: 310,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+
+  // === Zone Achievement Diary Reward Capes ===
+  valenhold_diary_cape: {
+    id: 'valenhold_diary_cape',
+    name: 'Valenhold Herald Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 1,
+    baseStats: { defense: 6, maxHp: 45, attack: 5, magic: 5 },
+    icon: 'cape',
+    description: 'Awarded for completing the Valenhold Haven Achievement Diary.',
+    sellValue: 180,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  mirrorlake_diary_cape: {
+    id: 'mirrorlake_diary_cape',
+    name: 'Mirrorlake Angler Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 1,
+    baseStats: { defense: 5, maxMp: 45, critChance: 5, speed: 5 },
+    icon: 'cape',
+    description: 'Awarded for completing the Mirrorlake Shores Achievement Diary.',
+    sellValue: 180,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  whisperwood_diary_cape: {
+    id: 'whisperwood_diary_cape',
+    name: 'Whisperwood Forester Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 1,
+    baseStats: { defense: 6, maxHp: 40, speed: 7, critChance: 4 },
+    icon: 'cape',
+    description: 'Awarded for completing the Whisperwood Grove Achievement Diary.',
+    sellValue: 180,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  ironpeak_diary_cape: {
+    id: 'ironpeak_diary_cape',
+    name: 'Ironpeak Forgemaster Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 1,
+    baseStats: { defense: 9, attack: 7, magic: 7, maxHp: 60 },
+    icon: 'cape',
+    description: 'Awarded for completing the Ironpeak Quarry Achievement Diary.',
+    sellValue: 220,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+
+  // === Cooperative Party Quest Drops, Tokens & Shop Exclusives ===
+  pq_coupon: {
+    id: 'pq_coupon',
+    name: 'Vault PQ Coupon',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'coupon',
+    description: 'Glowing MapleStory-style Party Quest pass dropped by Vault Guardians.',
+    sellValue: 5,
+    stackable: true,
+    defaultRarity: 'uncommon'
+  },
+  pq_token: {
+    id: 'pq_token',
+    name: 'PQ Commendation Token',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'pq_token',
+    description: 'Earned from Party Quest clears & Bonus Treasure Chests. Redeem in the PQ Token Shop!',
+    sellValue: 25,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  pq_ribbon_cap: {
+    id: 'pq_ribbon_cap',
+    name: 'Kerning Ribbon Cap',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 2,
+    baseStats: { defense: 8, maxHp: 65, critChance: 6, speed: 6 },
+    icon: 'helm',
+    description: 'Iconic Party Quest trophy helm redeemed from Lyra’s PQ Token Shop.',
+    sellValue: 240,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  pq_guardian_ring: {
+    id: 'pq_guardian_ring',
+    name: 'Moonlit Guardian Ring',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 3,
+    baseStats: { attack: 9, magic: 9, maxHp: 50, critChance: 8 },
+    icon: 'ring',
+    description: 'Cooperative PQ ring humming with allied synergy. Exclusive to the PQ Token Shop.',
+    sellValue: 280,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  pq_wing_cloak: {
+    id: 'pq_wing_cloak',
+    name: 'Astral Squad Cloak',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 4,
+    baseStats: { defense: 8, attack: 8, magic: 8, speed: 9, maxHp: 55 },
+    icon: 'cape',
+    description: 'Shimmering feathered squad cape awarded to veteran Party Quest leaders.',
+    sellValue: 340,
+    stackable: false,
+    defaultRarity: 'epic'
   }
 };
+
+export const PQ_SHOP_STOCK: Array<{ templateId: string; tokenCost: number; note: string }> = [
+  { templateId: 'pq_ribbon_cap', tokenCost: 6, note: 'Epic PQ Helm (+★ Aspect)' },
+  { templateId: 'pq_guardian_ring', tokenCost: 8, note: 'Epic PQ Ring (+★ Aspect)' },
+  { templateId: 'pq_wing_cloak', tokenCost: 10, note: 'Epic PQ Cape (+★ Aspect)' },
+  { templateId: 'scroll_10_legend', tokenCost: 5, note: '10% Masterwork Scroll (+6 ATK/MAG)' },
+  { templateId: 'safe_charm', tokenCost: 3, note: 'Prevents Forge/Dark Scroll loss' }
+];
+
+export const SCROLL_TEMPLATE_IDS = [
+  'scroll_100_atk',
+  'scroll_60_atk',
+  'scroll_10_legend',
+  'scroll_60_armor',
+  'scroll_30_dark'
+] as const;
 
 export const MERCHANT_STOCK: Array<{ templateId: string; price: number }> = [
   { templateId: 'health_potion', price: 25 },
   { templateId: 'mana_potion', price: 25 },
   { templateId: 'wooden_fishing_pole', price: 30 },
   { templateId: 'iron_hatchet', price: 30 },
+  { templateId: 'bronze_pickaxe', price: 30 },
   { templateId: 'starlight_stone', price: 75 },
   { templateId: 'safe_charm', price: 260 },
+  { templateId: 'scroll_100_atk', price: 65 },
+  { templateId: 'scroll_60_atk', price: 140 },
+  { templateId: 'scroll_60_armor', price: 130 },
+  { templateId: 'scroll_30_dark', price: 220 },
+  { templateId: 'scroll_10_legend', price: 260 },
   { templateId: 'ap_reset_scroll', price: 120 },
   { templateId: 'sp_reset_scroll', price: 120 },
   { templateId: 'iron_coif', price: 95 },
-  { templateId: 'strider_boots', price: 100 }
+  { templateId: 'strider_boots', price: 100 },
+  { templateId: 'traveler_cloak', price: 110 },
+  { templateId: 'leather_bracers', price: 95 },
+  { templateId: 'bronze_talisman', price: 115 }
 ];
 
 export function rollRarity(rng: () => number = Math.random, minRarity: Rarity = 'common', luckBoost = 0): Rarity {
@@ -751,6 +1574,7 @@ export function createItemInstance(
     rarity?: Rarity;
     quantity?: number;
     upgradeLevel?: number;
+    legendaryAspect?: LegendaryAspectId;
     rng?: () => number;
   }
 ): ItemInstance {
@@ -792,6 +1616,11 @@ export function createItemInstance(
     }
   }
 
+  const legendaryAspect: LegendaryAspectId | undefined =
+    tpl.kind === 'equipment'
+      ? (options.legendaryAspect ?? (rarity === 'epic' || rarity === 'mythic' ? rollLegendaryAspect(rng) : undefined))
+      : undefined;
+
   return {
     id: options.id,
     templateId: tpl.id,
@@ -801,8 +1630,13 @@ export function createItemInstance(
     classRestriction: tpl.classRestriction,
     minLevel: tpl.minLevel,
     reqStats: tpl.reqStats ? { ...tpl.reqStats } : undefined,
+    setId: tpl.setId,
+    legendaryAspect,
     rarity,
     upgradeLevel: options.upgradeLevel ?? 0,
+    scrollSlotsRemaining: tpl.kind === 'equipment' ? getDefaultScrollSlots(tpl) : undefined,
+    scrollSuccesses: tpl.kind === 'equipment' ? 0 : undefined,
+    scrollStats: tpl.kind === 'equipment' ? {} : undefined,
     baseStats: scaledBase,
     bonusStats,
     quantity: options.quantity ?? 1,
@@ -813,8 +1647,8 @@ export function createItemInstance(
 }
 
 /**
- * Computes effective stats for an item taking its enhancement level (+0..+10) into account.
- * Each enhancement level grants +12% to base stats and +1 flat bonus to primary stats.
+ * Computes effective stats for an item taking its enhancement level (+0..+10) and MapleStory Scroll bonuses into account.
+ * Each enhancement level grants +14% to base stats and +1 flat bonus to primary stats.
  */
 export function getEffectiveItemStats(item: ItemInstance): StatBlock {
   const result: StatBlock = {};
@@ -830,6 +1664,14 @@ export function getEffectiveItemStats(item: ItemInstance): StatBlock {
     if (typeof v === 'number') {
       const key = k as keyof StatBlock;
       result[key] = (result[key] ?? 0) + v;
+    }
+  }
+  if (item.scrollStats) {
+    for (const [k, v] of Object.entries(item.scrollStats)) {
+      if (typeof v === 'number') {
+        const key = k as keyof StatBlock;
+        result[key] = (result[key] ?? 0) + v;
+      }
     }
   }
   return result;

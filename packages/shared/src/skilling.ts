@@ -181,14 +181,221 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
   }
 ];
 
+export interface MiningOreTierDef {
+  tierId: string;
+  name: string;
+  oreTemplateId: string;
+  reqLevel: number;
+  xp: number;
+  maxHp: number;
+  respawnMs: number;
+  baseMineMs: number;
+  veinColor: string;
+}
+
+export interface SmithingRecipeDef {
+  id: string;
+  category: 'smelt' | 'forge';
+  outputTemplateId: string;
+  outputQuantity?: number;
+  reqLevel: number;
+  xp: number;
+  ingredients: Array<{ templateId: string; quantity: number }>;
+  summary: string;
+}
+
+export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
+  copper_vein: {
+    tierId: 'copper_vein',
+    name: 'Copper Seam',
+    oreTemplateId: 'copper_ore',
+    reqLevel: 1,
+    xp: 26,
+    maxHp: 3,
+    respawnMs: 16_000,
+    baseMineMs: 960,
+    veinColor: '#e08245'
+  },
+  iron_vein: {
+    tierId: 'iron_vein',
+    name: 'Iron Vein',
+    oreTemplateId: 'iron_ore',
+    reqLevel: 3,
+    xp: 48,
+    maxHp: 4,
+    respawnMs: 20_000,
+    baseMineMs: 1040,
+    veinColor: '#9ca3af'
+  },
+  mithril_vein: {
+    tierId: 'mithril_vein',
+    name: 'Mithril Lode',
+    oreTemplateId: 'mithril_ore',
+    reqLevel: 5,
+    xp: 82,
+    maxHp: 4,
+    respawnMs: 24_000,
+    baseMineMs: 1120,
+    veinColor: '#38bdf8'
+  },
+  starlight_vein: {
+    tierId: 'starlight_vein',
+    name: 'Starlight Crystal Vein',
+    oreTemplateId: 'starlight_ore',
+    reqLevel: 7,
+    xp: 132,
+    maxHp: 5,
+    respawnMs: 28_000,
+    baseMineMs: 1200,
+    veinColor: '#c084fc'
+  }
+};
+
+export const SMITHING_RECIPES: SmithingRecipeDef[] = [
+  {
+    id: 'smelt_bronze_bar',
+    category: 'smelt',
+    outputTemplateId: 'bronze_bar',
+    reqLevel: 1,
+    xp: 24,
+    ingredients: [{ templateId: 'copper_ore', quantity: 2 }],
+    summary: 'Smelt 2 Copper Ore into a solid Bronze Bar.'
+  },
+  {
+    id: 'smelt_iron_bar',
+    category: 'smelt',
+    outputTemplateId: 'iron_bar',
+    reqLevel: 3,
+    xp: 44,
+    ingredients: [{ templateId: 'iron_ore', quantity: 2 }],
+    summary: 'Smelt 2 Iron Ore into a refined Iron Bar.'
+  },
+  {
+    id: 'smelt_mithril_bar',
+    category: 'smelt',
+    outputTemplateId: 'mithril_bar',
+    reqLevel: 5,
+    xp: 78,
+    ingredients: [{ templateId: 'mithril_ore', quantity: 2 }],
+    summary: 'Smelt 2 Mithril Ore into an azure Mithril Bar.'
+  },
+  {
+    id: 'smelt_starlight_bar',
+    category: 'smelt',
+    outputTemplateId: 'starlight_bar',
+    reqLevel: 7,
+    xp: 125,
+    ingredients: [{ templateId: 'starlight_ore', quantity: 2 }],
+    summary: 'Smelt 2 Starlight Ore into luminous Starlight Bullion.'
+  },
+  {
+    id: 'smith_whetstone',
+    category: 'forge',
+    outputTemplateId: 'sharpening_whetstone',
+    reqLevel: 1,
+    xp: 36,
+    ingredients: [{ templateId: 'bronze_bar', quantity: 1 }],
+    summary: 'Forge a Runed Whetstone (+14 ATK/MAG, +10% Crit for 90s).'
+  },
+  {
+    id: 'smith_starlight_stone',
+    category: 'forge',
+    outputTemplateId: 'starlight_stone',
+    outputQuantity: 2,
+    reqLevel: 3,
+    xp: 64,
+    ingredients: [{ templateId: 'iron_bar', quantity: 2 }],
+    summary: 'Temper 2 Iron Bars into 2 Starlight Stones for +1..+10 Forge upgrades.'
+  },
+  {
+    id: 'smith_mithril_warblade',
+    category: 'forge',
+    outputTemplateId: 'mithril_warblade',
+    reqLevel: 5,
+    xp: 115,
+    ingredients: [{ templateId: 'mithril_bar', quantity: 3 }],
+    summary: 'Forge a Rare+ Lv.5 Knight Warblade (+26 ATK, +6 DEF, +6% Crit).'
+  },
+  {
+    id: 'smith_starlight_runestaff',
+    category: 'forge',
+    outputTemplateId: 'starlight_runestaff',
+    reqLevel: 5,
+    xp: 115,
+    ingredients: [{ templateId: 'mithril_bar', quantity: 3 }],
+    summary: 'Forge a Rare+ Lv.5 Wizard Staff (+30 MAG, +65 MP, +7% Crit).'
+  },
+  {
+    id: 'smith_mithril_recurve_bow',
+    category: 'forge',
+    outputTemplateId: 'mithril_recurve_bow',
+    reqLevel: 5,
+    xp: 115,
+    ingredients: [{ templateId: 'mithril_bar', quantity: 3 }],
+    summary: 'Forge a Rare+ Lv.5 Ranger Bow (+27 ATK, +9 SPD, +9% Crit).'
+  },
+  {
+    id: 'smith_mithril_bastion_plate',
+    category: 'forge',
+    outputTemplateId: 'mithril_bastion_plate',
+    reqLevel: 6,
+    xp: 145,
+    ingredients: [{ templateId: 'mithril_bar', quantity: 4 }],
+    summary: 'Forge an Epic Lv.5 Armor Cuirass (+18 DEF, +110 HP, rolls ★ Aspect!).'
+  },
+  {
+    id: 'smith_safe_charm',
+    category: 'forge',
+    outputTemplateId: 'safe_charm',
+    reqLevel: 7,
+    xp: 175,
+    ingredients: [{ templateId: 'starlight_bar', quantity: 2 }],
+    summary: 'Forge a Warding Charm to protect +5..+10 upgrades & 30% Dark Scrolls.'
+  },
+  {
+    id: 'smith_scroll_60_atk',
+    category: 'forge',
+    outputTemplateId: 'scroll_60_atk',
+    reqLevel: 7,
+    xp: 175,
+    ingredients: [{ templateId: 'starlight_bar', quantity: 2 }],
+    summary: 'Inscribe a 60% Scroll for Weapon Power (+3 ATK/MAG per slot).'
+  }
+];
+
 export const SKILLING_VENDOR_STOCK: Array<{ templateId: string; price: number }> = [
   { templateId: 'wooden_fishing_pole', price: 30 },
   { templateId: 'riverwood_rod', price: 180 },
   { templateId: 'starlight_rod', price: 450 },
   { templateId: 'iron_hatchet', price: 30 },
   { templateId: 'steel_woodaxe', price: 180 },
-  { templateId: 'runic_lumberaxe', price: 450 }
+  { templateId: 'runic_lumberaxe', price: 450 },
+  { templateId: 'bronze_pickaxe', price: 30 },
+  { templateId: 'iron_pickaxe', price: 180 },
+  { templateId: 'mithril_pickaxe', price: 450 },
+  { templateId: 'starlight_pickaxe', price: 950 },
+  { templateId: 'angler_cape', price: 170 },
+  { templateId: 'woodsman_grips', price: 160 },
+  { templateId: 'harvesters_charm', price: 185 }
 ];
+
+/**
+ * OSRS-inspired Cooking burn mastery curve:
+ * - Consecrated Hearth in Starlight Cove ALWAYS has 0% burn risk.
+ * - Elsewhere: 18% burn chance at minimum recipe level, scaling down by 4.5% per level above requirement
+ *   (0% burn once 4 levels above the recipe!). Mirrorlake Diary halves any remaining burn risk.
+ */
+export function getCookingBurnChance(
+  cookingLevel: number,
+  recipeReqLevel: number,
+  zoneId: string,
+  hasMirrorlakeDiary = false
+): number {
+  if (zoneId === 'starlight_cove') return 0;
+  const levelsAbove = Math.max(0, cookingLevel - recipeReqLevel);
+  const raw = Math.max(0, 0.18 - levelsAbove * 0.045);
+  return Number((hasMirrorlakeDiary ? raw * 0.5 : raw).toFixed(3));
+}
 
 export function getBestToolInInventory(
   inventory: readonly ItemInstance[],
@@ -213,14 +420,15 @@ export function rollFishForSpot(
   spotTierId: string,
   fishingLevel: number,
   poleTier: number,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  extraLuckBonus = 0
 ): FishCatchDef {
   const spot = FISHING_SPOT_TIERS[spotTierId] ?? FISHING_SPOT_TIERS.shallow_fish;
   const eligible = spot.catches.filter((c) => fishingLevel >= c.reqLevel);
   const pool = eligible.length > 0 ? eligible : [spot.catches[0]];
 
-  // Higher fishing pole tier and fishing level boost rarer fish weights
-  const luckBonus = (poleTier - 1) * 0.25 + Math.max(0, fishingLevel - spot.reqLevel) * 0.05;
+  // Higher fishing pole tier, fishing level, and Mirrorlake Diary boost rarer fish weights
+  const luckBonus = (poleTier - 1) * 0.25 + Math.max(0, fishingLevel - spot.reqLevel) * 0.05 + extraLuckBonus;
   const weighted = pool.map((c, idx) => ({
     catchDef: c,
     weight: idx === 0 ? c.weight : c.weight * (1 + luckBonus * (idx + 0.5))

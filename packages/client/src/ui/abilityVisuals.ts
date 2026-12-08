@@ -1,4 +1,4 @@
-import { ITEM_TEMPLATES, RARITY_TABLE, SPELLS, type ClassId, type PlayerState } from '@lutik/shared';
+import { ITEM_TEMPLATES, RARITY_TABLE, SPELLS, type ActiveBuff, type ClassId, type PlayerState } from '@lutik/shared';
 import { getItemSpriteDataUrl } from '../itemSprites';
 
 export interface AbilityVisual {
@@ -23,6 +23,34 @@ export const SVG_ICONS = {
     '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5"/><path d="M13 5h6v6"/><path d="M4.5 9.5A9 9 0 0 1 14.5 19.5"/><path d="M5 19l2-6 4 4-6 2z" fill="currentColor"/></svg>',
   shield:
     '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2L4 5.5v5.7c0 5 3.4 9.6 8 10.8 4.6-1.2 8-5.8 8-10.8V5.5L12 2zm0 3.2l5 2.2v3.8c0 3.5-2.2 6.7-5 7.7V5.2z"/></svg>',
+  shield_circle:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.2" stroke-dasharray="3.5 2.2"/><path d="M12 5.2L7.2 7.3v3.8c0 3.2 2 6.1 4.8 7 2.8-.9 4.8-3.8 4.8-7V7.3L12 5.2z" fill="currentColor" stroke="none"/></svg>',
+  war_banner:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M5 3h2v18H5V3zm3 1h11l-2.6 4.5L19 13H8V4z"/><path d="M11 6.5l1.5 1.8 1.5-1.8 1 2.5h-5l1-2.5z" fill="#fff7d6"/></svg>',
+  arcane_brilliance:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2l2.3 6.2L20.5 10.5l-6.2 2.3L12 19l-2.3-6.2L3.5 10.5l6.2-2.3L12 2z"/><circle cx="18.5" cy="5.5" r="1.6" opacity="0.85"/><circle cx="5.5" cy="18.5" r="1.4" opacity="0.75"/></svg>',
+  wind_haste:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M3 8h11a3 3 0 1 0-2.6-4.4"/><path d="M2 13h16a2.8 2.8 0 1 1-2.4 4.2"/><path d="M5 18h7"/></svg>',
+  hawk_eye:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M2 12s3.8-6 10-6 10 6 10 6-3.8 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 3v2M12 19v2"/></svg>',
+  flame_aura:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2c1.2 3.1-.4 5.2-2 6.8-1.6 1.6-3 3.4-3 5.8A5 5 0 0 0 12 20a5 5 0 0 0 5-5.2c0-2.7-1.5-5-3.2-6.8.1 1.8-.6 3.1-1.9 3.7.8-2.4.9-6.2.1-9.7z"/><circle cx="12" cy="15" r="2.2" fill="#fffbeb"/></svg>',
+  frost_armor:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2L5 6v6c0 4.6 3 8.7 7 10 4-1.3 7-5.4 7-10V6l-7-4z" opacity="0.38"/><path d="M12 5v14M6.5 9l11 6M17.5 9l-11 6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><circle cx="12" cy="12" r="2.4"/></svg>',
+  poison:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2.4C12 2.4 5.8 9.6 5.8 14.2a6.2 6.2 0 1 0 12.4 0C18.2 9.6 12 2.4 12 2.4z"/><circle cx="9.8" cy="14.2" r="1.4" fill="#052e16"/><circle cx="14.2" cy="14.2" r="1.4" fill="#052e16"/><path d="M9.6 17.5h4.8" stroke="#052e16" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  burn:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12.4 2.2c.8 3.2-1 5.2-2.5 6.8-1.6 1.7-2.7 3.3-2.7 5.5 0 3 2.2 5.3 5.1 5.3 3 0 5.3-2.4 5.3-5.6 0-2.6-1.3-4.8-3-6.5.2 1.8-.6 3.1-2 3.8.9-2.6.8-6.3-.2-9.3z"/><path d="M12.2 13.5c1.2 1.1 1.8 2.2 1.8 3.3a2 2 0 1 1-4 0c0-1.1.7-2.2 2.2-3.3z" fill="#fef08a"/></svg>',
+  chill:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/><path d="M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/></svg>',
+  guild_banner:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M5 2h14v13l-7 7-7-7V2z"/><path d="M12 5.5l1.7 3.5 3.8.5-2.8 2.7.7 3.8L12 14.2 8.6 16l.7-3.8-2.8-2.7 3.8-.5L12 5.5z" fill="#fffbeb"/></svg>',
+  shrine_frenzy:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M13 2L4 13.5h6L9 22l11-12h-6l-1-8z"/></svg>',
+  shrine_fortune:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="12" r="8.5"/><path d="M12 6.5l1.8 3.6 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6L12 6.5z" fill="#78350f"/></svg>',
+  shrine_aegis:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2L4 5.5v5.7c0 5 3.4 9.6 8 10.8 4.6-1.2 8-5.8 8-10.8V5.5L12 2z"/><path d="M11 7h2v4h4v2h-4v4h-2v-4H7v-2h4V7z" fill="#ecfeff"/></svg>',
   wave:
     '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 17c3-7 9-11 16-12"/><path d="M7 20c3-5 7-8 13-9" opacity="0.65"/><path d="M16 5h4l-1 4"/></svg>',
   cross:
@@ -98,6 +126,54 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
     fg: '#fff7ed',
     iconSvg: SVG_ICONS.shield
   },
+  knight_circle_of_protection: {
+    short: 'Circle',
+    bg: '#713f12',
+    bg2: '#ca8a04',
+    rim: '#fef08a',
+    fg: '#fefce8',
+    iconSvg: SVG_ICONS.shield_circle
+  },
+  knight_war_cry: {
+    short: 'WarCry',
+    bg: '#7c2d12',
+    bg2: '#f97316',
+    rim: '#fed7aa',
+    fg: '#fff7ed',
+    iconSvg: SVG_ICONS.war_banner
+  },
+  paladin_holy_smite: {
+    short: 'Smite',
+    bg: '#713f12',
+    bg2: '#facc15',
+    rim: '#fef9c3',
+    fg: '#fffbeb',
+    iconSvg: SVG_ICONS.cross
+  },
+  paladin_divine_aegis: {
+    short: 'Sanct',
+    bg: '#854d0e',
+    bg2: '#eab308',
+    rim: '#fef08a',
+    fg: '#fefce8',
+    iconSvg: SVG_ICONS.shield_circle
+  },
+  berserker_bloodlust: {
+    short: 'Rage',
+    bg: '#7f1d1d',
+    bg2: '#dc2626',
+    rim: '#fca5a5',
+    fg: '#fef2f2',
+    iconSvg: SVG_ICONS.flame_aura
+  },
+  berserker_whirlwind: {
+    short: 'Whirl',
+    bg: '#991b1b',
+    bg2: '#ef4444',
+    rim: '#fecaca',
+    fg: '#fef2f2',
+    iconSvg: SVG_ICONS.cleave
+  },
   wizard_arcane_bolt: {
     short: 'Bolt',
     bg: '#0c4a6e',
@@ -130,6 +206,14 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
     fg: '#eef2ff',
     iconSvg: SVG_ICONS.barrier
   },
+  wizard_arcane_brilliance: {
+    short: 'Brill',
+    bg: '#312e81',
+    bg2: '#818cf8',
+    rim: '#c7d2fe',
+    fg: '#eef2ff',
+    iconSvg: SVG_ICONS.arcane_brilliance
+  },
   wizard_starfall: {
     short: 'Starfall',
     bg: '#7c2d12',
@@ -137,6 +221,46 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
     rim: '#fde68a',
     fg: '#fffbeb',
     iconSvg: SVG_ICONS.meteor
+  },
+  wizard_mana_well: {
+    short: 'Well',
+    bg: '#4c1d95',
+    bg2: '#8b5cf6',
+    rim: '#ddd6fe',
+    fg: '#f5f3ff',
+    iconSvg: SVG_ICONS.arcane_brilliance
+  },
+  pyro_inferno_meteor: {
+    short: 'Inferno',
+    bg: '#7c2d12',
+    bg2: '#ea580c',
+    rim: '#fdba74',
+    fg: '#fff7ed',
+    iconSvg: SVG_ICONS.meteor
+  },
+  pyro_flame_aura: {
+    short: 'Blaze',
+    bg: '#9a3412',
+    bg2: '#f97316',
+    rim: '#fed7aa',
+    fg: '#fff7ed',
+    iconSvg: SVG_ICONS.flame_aura
+  },
+  cryo_glacial_blizzard: {
+    short: 'Blizz',
+    bg: '#0c4a6e',
+    bg2: '#0284c7',
+    rim: '#bae6fd',
+    fg: '#f0f9ff',
+    iconSvg: SVG_ICONS.frost
+  },
+  cryo_frost_armor: {
+    short: 'Glacier',
+    bg: '#164e63',
+    bg2: '#38bdf8',
+    rim: '#bae6fd',
+    fg: '#f0f9ff',
+    iconSvg: SVG_ICONS.frost_armor
   },
   ranger_piercing_shot: {
     short: 'Pierce',
@@ -170,15 +294,132 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
     fg: '#ecfdf5',
     iconSvg: SVG_ICONS.leaf
   },
+  ranger_wind_haste: {
+    short: 'Haste',
+    bg: '#065f46',
+    bg2: '#10b981',
+    rim: '#6ee7b7',
+    fg: '#ecfdf5',
+    iconSvg: SVG_ICONS.wind_haste
+  },
   ranger_shadowstep: {
     short: 'Focus',
     bg: '#164e63',
     bg2: '#0ea5e9',
     rim: '#7dd3fc',
     fg: '#f0f9ff',
-    iconSvg: SVG_ICONS.blink
+    iconSvg: SVG_ICONS.hawk_eye
+  },
+  sniper_deadeye_shot: {
+    short: 'Snipe',
+    bg: '#365314',
+    bg2: '#65a30d',
+    rim: '#d9f99d',
+    fg: '#f7fee7',
+    iconSvg: SVG_ICONS.arrow
+  },
+  sniper_eagle_eye: {
+    short: 'SharpEye',
+    bg: '#3f6212',
+    bg2: '#84cc16',
+    rim: '#ecfccb',
+    fg: '#f7fee7',
+    iconSvg: SVG_ICONS.hawk_eye
+  },
+  warden_venom_barrage: {
+    short: 'Venom',
+    bg: '#14532d',
+    bg2: '#22c55e',
+    rim: '#bbf7d0',
+    fg: '#f0fdf4',
+    iconSvg: SVG_ICONS.volley
+  },
+  warden_shadow_veil: {
+    short: 'Veil',
+    bg: '#134e4a',
+    bg2: '#0d9488',
+    rim: '#99f6e4',
+    fg: '#f0fdfa',
+    iconSvg: SVG_ICONS.wind_haste
   }
 };
+
+export interface StatusEffectVisual {
+  svgHtml: string;
+  color: string;
+  bg: string;
+  isDebuff: boolean;
+}
+
+export function getStatusEffectVisual(buff: ActiveBuff): StatusEffectVisual {
+  const isDebuff = buff.kind === 'debuff';
+  if (buff.icon) {
+    return {
+      svgHtml: `<img src="${getItemSpriteDataUrl(buff.icon)}" alt="" class="status-sprite-img" draggable="false" />`,
+      color: isDebuff ? '#f87171' : '#fcd34d',
+      bg: isDebuff ? 'rgba(127, 29, 29, 0.85)' : 'rgba(66, 44, 18, 0.88)',
+      isDebuff
+    };
+  }
+  const key = buff.iconKey ?? '';
+  if (key === 'poison' || buff.id.includes('poison')) {
+    return { svgHtml: SVG_ICONS.poison, color: '#4ade80', bg: 'rgba(12, 46, 24, 0.9)', isDebuff: true };
+  }
+  if (key === 'burn' || buff.id.includes('burn')) {
+    return { svgHtml: SVG_ICONS.burn, color: '#fb923c', bg: 'rgba(68, 22, 12, 0.9)', isDebuff: true };
+  }
+  if (key === 'chill' || buff.id.includes('chill')) {
+    return { svgHtml: SVG_ICONS.chill, color: '#38bdf8', bg: 'rgba(12, 42, 66, 0.9)', isDebuff: true };
+  }
+  if (key === 'shield_circle') {
+    return { svgHtml: SVG_ICONS.shield_circle, color: '#fde047', bg: 'rgba(72, 50, 12, 0.9)', isDebuff: false };
+  }
+  if (key === 'war_banner') {
+    return { svgHtml: SVG_ICONS.war_banner, color: '#fb923c', bg: 'rgba(78, 34, 14, 0.9)', isDebuff: false };
+  }
+  if (key === 'arcane_brilliance') {
+    return { svgHtml: SVG_ICONS.arcane_brilliance, color: '#a5b4fc', bg: 'rgba(38, 32, 86, 0.9)', isDebuff: false };
+  }
+  if (key === 'wind_haste') {
+    return { svgHtml: SVG_ICONS.wind_haste, color: '#34d399', bg: 'rgba(10, 56, 42, 0.9)', isDebuff: false };
+  }
+  if (key === 'hawk_eye') {
+    return { svgHtml: SVG_ICONS.hawk_eye, color: '#bef264', bg: 'rgba(42, 60, 16, 0.9)', isDebuff: false };
+  }
+  if (key === 'flame_aura') {
+    return { svgHtml: SVG_ICONS.flame_aura, color: '#fb923c', bg: 'rgba(84, 24, 14, 0.9)', isDebuff: false };
+  }
+  if (key === 'frost_armor') {
+    return { svgHtml: SVG_ICONS.frost_armor, color: '#7dd3fc', bg: 'rgba(14, 48, 72, 0.9)', isDebuff: false };
+  }
+  if (key === 'guild_banner') {
+    return { svgHtml: SVG_ICONS.guild_banner, color: '#f59e0b', bg: 'rgba(68, 42, 12, 0.9)', isDebuff: false };
+  }
+  if (key === 'shrine_frenzy') {
+    return { svgHtml: SVG_ICONS.shrine_frenzy, color: '#f87171', bg: 'rgba(76, 20, 20, 0.9)', isDebuff: false };
+  }
+  if (key === 'shrine_fortune') {
+    return { svgHtml: SVG_ICONS.shrine_fortune, color: '#facc15', bg: 'rgba(72, 50, 12, 0.9)', isDebuff: false };
+  }
+  if (key === 'shrine_aegis') {
+    return { svgHtml: SVG_ICONS.shrine_aegis, color: '#60a5fa', bg: 'rgba(18, 44, 82, 0.9)', isDebuff: false };
+  }
+  const byIcon = (SVG_ICONS as Record<string, string | undefined>)[key];
+  if (byIcon) {
+    return {
+      svgHtml: byIcon,
+      color: isDebuff ? '#f87171' : '#fcd34d',
+      bg: isDebuff ? 'rgba(92, 22, 22, 0.9)' : 'rgba(34, 46, 72, 0.9)',
+      isDebuff
+    };
+  }
+  return {
+    svgHtml: SVG_ICONS.arcane_brilliance,
+    color: isDebuff ? '#f87171' : '#fcd34d',
+    bg: isDebuff ? 'rgba(92, 22, 22, 0.9)' : 'rgba(42, 46, 72, 0.9)',
+    isDebuff
+  };
+}
 
 export interface ConsumableTheme {
   bg: string;

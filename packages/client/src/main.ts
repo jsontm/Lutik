@@ -5,6 +5,7 @@ import {
   CLASS_DEFS,
   CLASS_LIST,
   getConsumableQuantity,
+  getPartyXpBonusPct,
   getQuickConsumableSlots,
   isAimableMovementSpell,
   isAimableSpell,
@@ -14,14 +15,20 @@ import {
   SPELLS,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
+  type ActiveBuff,
   type CharacterSlotSummary,
   type ChatMessage,
   type ClassId,
+  type GuildState,
+  type GuildSummary,
   type NpcDialoguePayload,
   type PartyState,
+  type PendingGuildInvite,
+  type PendingPartyInvite,
   type PlayerState,
   type QuestCompleteEvent,
   type ResourceNodeState,
+  type ScrollResult,
   type ServerMessage,
   type ServerPublicConfig,
   type UpgradeResult,
@@ -61,9 +68,18 @@ import {
   getConsumableTheme,
   getPlayerActionBars,
   getPotionQuantity,
+  getStatusEffectVisual,
   SVG_ICONS
 } from './ui/abilityVisuals';
-import { getModalTitle, renderModalContent, type ModalId, type QuestFilterMode, type TalentsTabMode } from './ui/modals';
+import {
+  getModalTitle,
+  renderModalContent,
+  type BankFilterMode,
+  type ModalId,
+  type QuestFilterMode,
+  type SkillsTabMode,
+  type TalentsTabMode
+} from './ui/modals';
 
 const atlas = new SpriteAtlas();
 const network = new GameNetwork();
@@ -263,6 +279,8 @@ const pqProgressText = document.getElementById('pq-progress-text')!;
 
 const partySidebar = document.getElementById('party-sidebar')!;
 const hudBuffs = document.getElementById('hud-buffs')!;
+const buffPopover = document.getElementById('buff-popover')!;
+const inviteBanner = document.getElementById('invite-banner')!;
 const toastStack = document.getElementById('toast-stack')!;
 const spellSlotsContainer = document.getElementById('spell-slots')!;
 const btnMenuToggle = document.getElementById('btn-menu-toggle') as HTMLButtonElement;
@@ -299,6 +317,11 @@ let selfPlayer: PlayerState | null = null;
 let currentMap: ZoneMapData | null = null;
 let currentSnapshot: ZoneSnapshot | null = null;
 let currentParties: PartyState[] = [];
+let currentGuild: GuildState | null = null;
+let currentGuildDirectory: GuildSummary[] = [];
+let pendingPartyInvites: PendingPartyInvite[] = [];
+let pendingGuildInvites: PendingGuildInvite[] = [];
+let inspectedBuffId: string | null = null;
 const chatLog: ChatMessage[] = [];
 let openModal: ModalId | null = null;
 let isMenuDockOpen = false;
@@ -309,16 +332,23 @@ let selectedQuestId: string | null = null;
 let questFilter: QuestFilterMode = 'all';
 let questSearch = '';
 let talentsTab: TalentsTabMode = 'stats';
+let skillsTab: SkillsTabMode = 'skills';
+let bankFilter: BankFilterMode = 'all';
 const dockTalentsBtn = document.getElementById('dock-talents') as HTMLButtonElement | null;
+const dockGuildBtn = document.getElementById('dock-guild') as HTMLButtonElement | null;
+const dockPartyBtn = document.getElementById('dock-party') as HTMLButtonElement | null;
 let activeDialogue: NpcDialoguePayload | null = null;
 let questCompleteEvent: QuestCompleteEvent | null = null;
 const npcSpriteUrlCache = new Map<string, string>();
 let useSafeCharm = false;
 let lastUpgradeResult: UpgradeResult | null = null;
+let lastScrollResult: ScrollResult | null = null;
 let cookingCampfireName = 'Campfire Hearth';
+let smithingAnvilName = 'Ironpeak Furnace & Anvil';
 let nearestSkillNode: ResourceNodeState | null = null;
 let lastQuickSlotSig = '';
 let lastBuffSig = '';
+let lastInviteBannerSig = '';
 let lastModalRenderSig = '';
 let lastSpellBarSig = '';
 let lastRenderedBarIdx = -1;
@@ -949,6 +979,10 @@ network.subscribe((msg: ServerMessage) => {
       selfPlayer = msg.player;
       currentMap = msg.map;
       currentParties = msg.parties;
+      currentGuild = msg.guild ?? null;
+      currentGuildDirectory = msg.guildDirectory ?? [];
+      pendingPartyInvites = msg.pendingPartyInvites ?? [];
+      pendingGuildInvites = msg.pendingGuildInvites ?? [];
       renderer.self = msg.player;
       renderer.map = msg.map;
       renderer.connected = true;
@@ -983,6 +1017,10 @@ network.subscribe((msg: ServerMessage) => {
       selfPlayer = msg.self;
       currentSnapshot = msg.snapshot;
       currentParties = msg.parties;
+      if (msg.guild !== undefined) currentGuild = msg.guild;
+      if (msg.guildDirectory !== undefined) currentGuildDirectory = msg.guildDirectory;
+      if (msg.pendingPartyInvites !== undefined) pendingPartyInvites = msg.pendingPartyInvites;
+      if (msg.pendingGuildInvites !== undefined) pendingGuildInvites = msg.pendingGuildInvites;
       renderer.setSnapshot(msg.self, msg.snapshot);
       updateHud();
       refreshOpenModalIfChanged();
@@ -1041,11 +1079,19 @@ network.subscribe((msg: ServerMessage) => {
       if (openModal === 'forge') renderOpenModal(true);
       break;
 
+    case 'scroll_result':
+      lastScrollResult = msg.result;
+      audio.playUpgrade(msg.result.success);
+      hapticNotify(msg.result.success);
+      if (openModal === 'forge') renderOpenModal(true);
+      break;
+
     case 'npc_open':
       if (msg.npc.role === 'blacksmith') openGameModal('forge');
       else if (msg.npc.role === 'pq_guide') openGameModal('party');
       else if (msg.npc.role === 'merchant') openGameModal('merchant');
-      else if (msg.npc.role === 'skilling_vendor') openGameModal('skilling_vendor');
+      else if (msg.npc.role === 'skilling_vendor' || msg.npc.role === 'miner') openGameModal('skilling_vendor');
+      else if (msg.npc.role === 'banker') openGameModal('bank');
       break;
 
     case 'npc_dialogue':
@@ -1076,6 +1122,11 @@ network.subscribe((msg: ServerMessage) => {
     case 'cooking_open':
       cookingCampfireName = msg.campfireName;
       openGameModal('cooking');
+      break;
+
+    case 'smithing_open':
+      smithingAnvilName = msg.anvilName;
+      openGameModal('smithing');
       break;
 
     case 'toast':
@@ -1197,6 +1248,12 @@ const joystick = new DynamicJoystick({
         break;
       case 'obelisk':
         network.send({ type: 'interact_obelisk', obeliskId: hit.obelisk.id });
+        break;
+      case 'shrine':
+        network.send({ type: 'interact_shrine', shrineId: hit.shrine.id });
+        break;
+      case 'pq_chest':
+        network.send({ type: 'pq_open_chest', chestId: hit.chest.id });
         break;
       case 'node':
         network.send({ type: 'interact_node', nodeId: hit.node.id });
@@ -1478,7 +1535,11 @@ onInstantTap(dockSound, () => {
 });
 
 onInstantTap(btnLeavePq, () => {
-  network.send({ type: 'pq_leave' });
+  if (currentSnapshot?.rift) {
+    network.send({ type: 'rift_leave' });
+  } else {
+    network.send({ type: 'pq_leave' });
+  }
 });
 
 onInstantTap(btnReconnectNow, () => {
@@ -1895,17 +1956,33 @@ function refreshOpenModalIfChanged(): void {
   ) {
     return;
   }
+  const activeEl = document.activeElement;
+  if (
+    activeEl &&
+    modalBody.contains(activeEl) &&
+    (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA') &&
+    activeEl.id !== 'quest-search-input'
+  ) {
+    return;
+  }
   const sig = JSON.stringify({
     lvl: selfPlayer.level,
     gold: selfPlayer.gold,
     eq: selfPlayer.equipment,
     inv: selfPlayer.inventory,
+    bnk: selfPlayer.bank,
+    qi: selfPlayer.questItems,
     qc: selfPlayer.quickConsumables,
     qu: selfPlayer.quests,
     selQ: selectedQuestId,
     qFilt: questFilter,
     qSrch: questSearch,
     tTab: talentsTab,
+    sTab: skillsTab,
+    bFilt: bankFilter,
+    clog: selfPlayer.collectionLog,
+    cd: selfPlayer.claimedDiaries,
+    ds: selfPlayer.diaryStats,
     bs: selfPlayer.baseStats,
     ap: selfPlayer.unspentAp,
     spPts: selfPlayer.unspentSp,
@@ -1919,9 +1996,15 @@ function refreshOpenModalIfChanged(): void {
     selSlot: selectedActionSlotIdx,
     pty: selfPlayer.partyId,
     parties: currentParties,
+    gld: currentGuild,
+    gldDir: currentGuildDirectory,
+    pInv: pendingPartyInvites,
+    gInv: pendingGuildInvites,
+    near: (currentSnapshot?.players ?? []).map((p) => `${p.id}:${p.guildTag ?? ''}`),
     forgeSel: selectedForgeItemId,
     charm: useSafeCharm,
-    res: lastUpgradeResult
+    res: lastUpgradeResult,
+    sRes: lastScrollResult
   });
   if (sig !== lastModalRenderSig) {
     lastModalRenderSig = sig;
@@ -1943,6 +2026,12 @@ function renderOpenModal(force: boolean): void {
   renderModalContent(modalBody, openModal, {
     player: selfPlayer,
     parties: currentParties,
+    guild: currentGuild,
+    guildDirectory: currentGuildDirectory,
+    pendingPartyInvites,
+    pendingGuildInvites,
+    nearbyPlayers: currentSnapshot?.players ?? [],
+    serverNow: currentSnapshot?.serverTime ?? Date.now(),
     chatLog,
     selectedForgeItemId,
     selectedActionBarIdx,
@@ -1951,11 +2040,15 @@ function renderOpenModal(force: boolean): void {
     questFilter,
     questSearch,
     talentsTab,
+    skillsTab,
+    bankFilter,
     activeDialogue,
     questCompleteEvent,
     useSafeCharm,
     lastUpgradeResult,
+    lastScrollResult,
     cookingCampfireName,
+    smithingAnvilName,
     showMinimap: renderer.showMinimap,
     minimapScale: renderer.minimapScale,
     soundEnabled: audio.enabled,
@@ -1965,6 +2058,7 @@ function renderOpenModal(force: boolean): void {
     onSelectForgeItem: (itemId) => {
       selectedForgeItemId = itemId;
       lastUpgradeResult = null;
+      lastScrollResult = null;
       if (openModal !== 'forge') {
         openGameModal('forge');
       } else {
@@ -1992,6 +2086,15 @@ function renderOpenModal(force: boolean): void {
     onSetTalentsTab: (tab) => {
       talentsTab = tab;
       modalBody.scrollTop = 0;
+      renderOpenModal(true);
+    },
+    onSetSkillsTab: (tab) => {
+      skillsTab = tab;
+      modalBody.scrollTop = 0;
+      renderOpenModal(true);
+    },
+    onSetBankFilter: (filter) => {
+      bankFilter = filter;
       renderOpenModal(true);
     },
     onQuestDialogueAction: (npcId, action, questId) => {
@@ -2026,6 +2129,9 @@ function renderOpenModal(force: boolean): void {
       hapticTap(false);
       renderOpenModal(true);
     },
+    onOpenModal: (nextModal) => {
+      openGameModal(nextModal);
+    },
     onClose: closeGameModal
   });
 
@@ -2054,6 +2160,170 @@ function syncQuickSlotButton(btn: HTMLButtonElement, iconEl: HTMLElement, countE
   btn.classList.toggle('empty-flask', qty <= 0);
 }
 
+function escapeHudHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatBuffTimeShort(secs: number): string {
+  if (secs >= 60) {
+    const m = Math.floor(secs / 60);
+    return `${m}m`;
+  }
+  return `${secs}s`;
+}
+
+function formatBuffStatPills(b: ActiveBuff): string[] {
+  const pills: string[] = [];
+  if (b.attackBonus) pills.push(`${b.attackBonus > 0 ? '+' : ''}${b.attackBonus} ATK`);
+  if (b.magicBonus) pills.push(`${b.magicBonus > 0 ? '+' : ''}${b.magicBonus} MAG`);
+  if (b.defenseBonus) pills.push(`${b.defenseBonus > 0 ? '+' : ''}${b.defenseBonus} DEF`);
+  if (b.critBonus) pills.push(`${b.critBonus > 0 ? '+' : ''}${b.critBonus}% Crit`);
+  if (b.damageReductionPct) pills.push(`-${Math.round(b.damageReductionPct * 100)}% Dmg Taken`);
+  if (b.moveSpeedBonus) {
+    const pct = Math.round(b.moveSpeedBonus * 100);
+    pills.push(`${pct > 0 ? '+' : ''}${pct}% Move Speed`);
+  }
+  if (b.hpRegenPerTick) pills.push(`+${b.hpRegenPerTick} HP / 2s`);
+  if (b.mpRegenPerTick) pills.push(`+${b.mpRegenPerTick} MP / 2s`);
+  if (b.dotDamagePerTick) pills.push(`-${b.dotDamagePerTick} HP / 2s`);
+  if (b.fortuneBonus) pills.push('2× Gold & Drop Luck');
+  return pills;
+}
+
+function renderStatusPopover(activeBuffs: ActiveBuff[], serverNow: number): void {
+  if (!inspectedBuffId) {
+    if (!buffPopover.hidden) {
+      buffPopover.hidden = true;
+      buffPopover.innerHTML = '';
+    }
+    return;
+  }
+  const buff = activeBuffs.find((b) => b.id === inspectedBuffId);
+  if (!buff) {
+    inspectedBuffId = null;
+    buffPopover.hidden = true;
+    buffPopover.innerHTML = '';
+    return;
+  }
+  const vis = getStatusEffectVisual(buff);
+  const secs = Math.max(1, Math.ceil((buff.expiresAt - serverNow) / 1000));
+  const pills = formatBuffStatPills(buff);
+  const desc = buff.description ?? (vis.isDebuff ? 'Negative status affliction.' : 'Active beneficial effect.');
+
+  buffPopover.hidden = false;
+  buffPopover.className = `buff-popover ${vis.isDebuff ? 'is-debuff' : 'is-buff'}`;
+  buffPopover.innerHTML = `
+    <div class="buff-pop-head">
+      <span class="buff-pop-icon" style="color:${vis.color}; background:${vis.bg}; border-color:${vis.color}88;">${vis.svgHtml}</span>
+      <div class="buff-pop-title-col">
+        <strong class="buff-pop-name">${escapeHudHtml(buff.name)}</strong>
+        <div class="buff-pop-badges">
+          <span class="buff-pop-kind ${vis.isDebuff ? 'kind-debuff' : 'kind-buff'}">${vis.isDebuff ? 'DEBUFF' : 'BUFF'}</span>
+          <span class="buff-pop-timer">${secs}s remaining</span>
+        </div>
+      </div>
+      <button type="button" class="buff-pop-close" data-close-buff-pop="1" aria-label="Close">✕</button>
+    </div>
+    <div class="buff-pop-desc">${escapeHudHtml(desc)}</div>
+    ${
+      pills.length > 0
+        ? `<div class="buff-pop-stats">${pills
+            .map((p) => `<span class="buff-pop-stat-pill ${vis.isDebuff ? 'is-debuff' : ''}">${escapeHudHtml(p)}</span>`)
+            .join('')}</div>`
+        : ''
+    }
+    ${buff.sourceName ? `<div class="buff-pop-source">${escapeHudHtml(buff.sourceName)}</div>` : ''}
+  `;
+}
+
+hudBuffs.addEventListener('click', (ev) => {
+  const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-buff-id]');
+  if (!btn || !selfPlayer) return;
+  ev.stopPropagation();
+  const id = btn.dataset.buffId ?? null;
+  inspectedBuffId = inspectedBuffId === id ? null : id;
+  hapticTap(false);
+  lastBuffSig = '';
+  updateHud();
+});
+
+buffPopover.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  const closeBtn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-close-buff-pop]');
+  if (closeBtn) {
+    inspectedBuffId = null;
+    lastBuffSig = '';
+    updateHud();
+  }
+});
+
+document.addEventListener('pointerdown', (ev) => {
+  if (!inspectedBuffId) return;
+  const target = ev.target as Node | null;
+  if (target && (hudBuffs.contains(target) || buffPopover.contains(target))) return;
+  inspectedBuffId = null;
+  lastBuffSig = '';
+  buffPopover.hidden = true;
+  buffPopover.innerHTML = '';
+});
+
+inviteBanner.addEventListener('click', (ev) => {
+  const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('button');
+  if (!btn) return;
+  if (btn.dataset.bannerAcceptParty) {
+    network.send({ type: 'party_respond_invite', partyId: btn.dataset.bannerAcceptParty, accept: true });
+    hapticTap(false);
+  } else if (btn.dataset.bannerDeclineParty) {
+    network.send({ type: 'party_respond_invite', partyId: btn.dataset.bannerDeclineParty, accept: false });
+    hapticTap(false);
+  } else if (btn.dataset.bannerAcceptGuild) {
+    network.send({ type: 'guild_respond_invite', guildId: btn.dataset.bannerAcceptGuild, accept: true });
+    hapticTap(false);
+  } else if (btn.dataset.bannerDeclineGuild) {
+    network.send({ type: 'guild_respond_invite', guildId: btn.dataset.bannerDeclineGuild, accept: false });
+    hapticTap(false);
+  }
+});
+
+function renderInviteBanner(): void {
+  const pInv = pendingPartyInvites[0];
+  const gInv = !pInv ? pendingGuildInvites[0] : undefined;
+  const sig = pInv
+    ? `p:${pInv.partyId}:${pInv.sentAt}`
+    : gInv
+      ? `g:${gInv.guildId}:${gInv.sentAt}`
+      : '';
+  if (sig === lastInviteBannerSig) return;
+  lastInviteBannerSig = sig;
+
+  if (!pInv && !gInv) {
+    inviteBanner.hidden = true;
+    inviteBanner.innerHTML = '';
+    return;
+  }
+
+  inviteBanner.hidden = false;
+  if (pInv) {
+    inviteBanner.innerHTML = `
+      <span class="invite-banner-text"><strong>${escapeHudHtml(pInv.inviterName)}</strong> invited you to party <strong>${escapeHudHtml(pInv.partyName)}</strong></span>
+      <span class="invite-banner-actions">
+        <button type="button" class="invite-btn-accept" data-banner-accept-party="${pInv.partyId}">Accept</button>
+        <button type="button" class="invite-btn-decline" data-banner-decline-party="${pInv.partyId}">Decline</button>
+      </span>`;
+  } else if (gInv) {
+    inviteBanner.innerHTML = `
+      <span class="invite-banner-text"><strong>${escapeHudHtml(gInv.inviterName)}</strong> invited you to Guild <strong style="color:${escapeHudHtml(gInv.guildColor)}">[${escapeHudHtml(gInv.guildTag)}] ${escapeHudHtml(gInv.guildName)}</strong></span>
+      <span class="invite-banner-actions">
+        <button type="button" class="invite-btn-accept" data-banner-accept-guild="${gInv.guildId}">Join</button>
+        <button type="button" class="invite-btn-decline" data-banner-decline-guild="${gInv.guildId}">Decline</button>
+      </span>`;
+  }
+}
+
 function updateHud(): void {
   if (!selfPlayer) return;
   const cls = CLASS_DEFS[selfPlayer.classId];
@@ -2072,7 +2342,7 @@ function updateHud(): void {
   hudClassBadge.style.borderColor = subDef ? subDef.color : cls.accentColor;
   hudClassBadge.style.color = subDef ? subDef.color : cls.accentColor;
   hudClassBadge.title = subDef ? `${subDef.name} (${subDef.title})` : `${cls.name} (${cls.title})`;
-  hudName.textContent = selfPlayer.name;
+  hudName.textContent = selfPlayer.guildTag ? `[${selfPlayer.guildTag}] ${selfPlayer.name}` : selfPlayer.name;
   hudLevel.textContent = `Lv.${selfPlayer.level}`;
   hudZone.textContent = zoneName;
   hudGold.textContent = goldText;
@@ -2084,11 +2354,27 @@ function updateHud(): void {
       Math.max(0, Math.floor(selfPlayer.unspentAp ?? 0)) + Math.max(0, Math.floor(selfPlayer.unspentSp ?? 0));
     const jobReady = selfPlayer.level >= SUBCLASS_UNLOCK_LEVEL && !selfPlayer.subClass;
     dockTalentsBtn.textContent = jobReady
-      ? 'Talents ★'
+      ? 'Talents ★ 2nd Job!'
       : pendingPts > 0
         ? `Talents (${pendingPts})`
         : 'Talents';
     dockTalentsBtn.classList.toggle('has-points', pendingPts > 0 || jobReady);
+  }
+  if (dockGuildBtn) {
+    const hasGuildInvite = pendingGuildInvites.length > 0;
+    dockGuildBtn.textContent = hasGuildInvite
+      ? `Guild (${pendingGuildInvites.length})`
+      : selfPlayer.guildTag
+        ? `Guild [${selfPlayer.guildTag}]`
+        : 'Guild';
+    dockGuildBtn.classList.toggle('has-points', hasGuildInvite);
+  }
+  if (dockPartyBtn) {
+    const hasPartyInvite = pendingPartyInvites.length > 0;
+    dockPartyBtn.textContent = hasPartyInvite
+      ? `Party (${pendingPartyInvites.length}!)`
+      : 'Party & PQ';
+    dockPartyBtn.classList.toggle('has-points', hasPartyInvite);
   }
 
   const hpPct = Math.max(0, Math.min(100, (selfPlayer.hp / Math.max(1, selfPlayer.maxHp)) * 100));
@@ -2138,7 +2424,7 @@ function updateHud(): void {
   dockSkillDefense.textContent = chip2Text;
   dockPing.textContent = pingText;
 
-  // Render active food & spell buff chips cleanly on HUD
+  // Compact Icon-Only Status Tray (Positive Buffs & Negative Debuffs — NO words until tapped!)
   const serverNow = currentSnapshot?.serverTime ?? Date.now();
   const activeBuffs = selfPlayer.buffs.filter((b) => b.expiresAt > serverNow);
   if (activeBuffs.length === 0) {
@@ -2147,24 +2433,44 @@ function updateHud(): void {
       hudBuffs.innerHTML = '';
       lastBuffSig = '';
     }
+    if (inspectedBuffId) {
+      inspectedBuffId = null;
+      buffPopover.hidden = true;
+      buffPopover.innerHTML = '';
+    }
   } else {
-    const buffSig = activeBuffs
-      .map((b) => `${b.id}:${b.name}:${Math.ceil((b.expiresAt - serverNow) / 1000)}`)
-      .join('|');
+    const buffSig =
+      `${inspectedBuffId ?? ''}|` +
+      activeBuffs
+        .map((b) => `${b.id}:${b.kind ?? 'buff'}:${Math.ceil((b.expiresAt - serverNow) / 1000)}`)
+        .join('|');
     if (buffSig !== lastBuffSig) {
       lastBuffSig = buffSig;
       hudBuffs.hidden = false;
       hudBuffs.innerHTML = activeBuffs
         .map((b) => {
           const secs = Math.max(1, Math.ceil((b.expiresAt - serverNow) / 1000));
-          const iconHtml = b.icon
-            ? `<img src="${getItemSpriteDataUrl(b.icon)}" alt="" class="hud-buff-icon" draggable="false" />`
-            : '✨';
-          return `<span class="hud-buff-chip">${iconHtml}<span>${b.name}</span><strong>${secs}s</strong></span>`;
+          const vis = getStatusEffectVisual(b);
+          const isSelected = inspectedBuffId === b.id;
+          return `
+            <button
+              type="button"
+              class="status-icon-btn ${vis.isDebuff ? 'is-debuff' : 'is-buff'}${isSelected ? ' is-selected' : ''}"
+              data-buff-id="${escapeHudHtml(b.id)}"
+              style="--status-color:${vis.color}; --status-bg:${vis.bg};"
+              aria-label="${escapeHudHtml(b.name)} (${secs}s) — tap for details"
+              aria-expanded="${isSelected ? 'true' : 'false'}"
+            >
+              <span class="status-icon-glyph" aria-hidden="true">${vis.svgHtml}</span>
+              <span class="status-icon-timer">${formatBuffTimeShort(secs)}</span>
+            </button>`;
         })
         .join('');
+      renderStatusPopover(activeBuffs, serverNow);
     }
   }
+
+  renderInviteBanner();
 
   // Flexible Q & E Quick Consumable Slots (supports any bound Potion or Cooked Food!)
   const [qTplId, eTplId] = getQuickConsumableSlots(selfPlayer);
@@ -2177,11 +2483,11 @@ function updateHud(): void {
     syncQuickSlotButton(btnMpPot, mpPotIcon, mpPotCount, 'E', eTplId, eQty);
   }
 
-  // Contextual Nearby Gathering / Cooking Action Pill ([G] Fish / Chop / Cook)
+  // Contextual Nearby Gathering / Cooking / Smithing Action Pill ([G] Fish / Chop / Mine / Cook / Smith)
   let bestNode: ResourceNodeState | null = null;
   let bestNodeDist = Infinity;
   for (const node of currentSnapshot?.resourceNodes ?? []) {
-    if (node.kind === 'tree' && (node.depletedUntil > serverNow || node.hp <= 0)) continue;
+    if ((node.kind === 'tree' || node.kind === 'ore_vein') && (node.depletedUntil > serverNow || node.hp <= 0)) continue;
     const d = Math.hypot(selfPlayer.x - node.x, selfPlayer.y - node.y);
     const maxR = node.kind === 'fishing_spot' ? 2.45 : 2.15;
     if (d <= maxR && d < bestNodeDist) {
@@ -2198,7 +2504,11 @@ function updateHud(): void {
         ? 'Fish'
         : bestNode.kind === 'campfire'
           ? 'Cook'
-          : `Chop ${bestNode.name.split(' (')[0]}`;
+          : bestNode.kind === 'anvil'
+            ? 'Smith'
+            : bestNode.kind === 'ore_vein'
+              ? `Mine ${bestNode.name.split(' (')[0]}`
+              : `Chop ${bestNode.name.split(' (')[0]}`;
   }
 
   const nearbyLoot =
@@ -2230,26 +2540,61 @@ function updateHud(): void {
       : undefined;
   if (targeted) {
     targetFrame.hidden = false;
-    targetName.textContent = targeted.isBoss ? `♛ ${targeted.name}` : targeted.name;
+    const affixNote =
+      targeted.affixes && targeted.affixes.length > 0
+        ? ` [${targeted.affixes.map((a) => a.toUpperCase()).join('•')}]`
+        : '';
+    targetName.textContent = targeted.isBoss
+      ? `♛ ${targeted.name}${affixNote}`
+      : targeted.isTreasureGoblin
+        ? `💰 ${targeted.name}`
+        : targeted.isElite
+          ? `★ ${targeted.name}${affixNote}`
+          : targeted.name;
     targetLevel.textContent = `Lv.${targeted.level}`;
     targetHpFill.style.width = `${Math.max(0, (targeted.hp / Math.max(1, targeted.maxHp)) * 100)}%`;
-    targetHpText.textContent = `${targeted.hp} / ${targeted.maxHp}`;
+    targetHpText.textContent =
+      (targeted.eliteShieldHp ?? 0) > 0
+        ? `${targeted.hp}/${targeted.maxHp} (+${targeted.eliteShieldHp} Ward)`
+        : `${targeted.hp} / ${targeted.maxHp}`;
   } else {
     targetFrame.hidden = true;
   }
 
   const pq = currentSnapshot?.pq ?? null;
+  const rift = currentSnapshot?.rift ?? null;
   if (pq) {
     pqBanner.hidden = false;
     btnLeavePq.hidden = false;
+    btnLeavePq.textContent = 'Leave PQ';
     pqStageTitle.textContent = `${pq.name} • ${pq.stageTitle}`;
-    pqObjective.textContent = pq.objectiveText;
-    const totalSec = Math.ceil(pq.timeLeftMs / 1000);
+    pqObjective.textContent = pq.runeHint ? `${pq.objectiveText} — ${pq.runeHint}` : pq.objectiveText;
+    const msLeft = pq.bonusRoomActive && typeof pq.bonusTimeLeftMs === 'number' ? pq.bonusTimeLeftMs : pq.timeLeftMs;
+    const totalSec = Math.ceil(msLeft / 1000);
+    const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
+    const sec = String(totalSec % 60).padStart(2, '0');
+    pqTimer.textContent = pq.bonusRoomActive ? `Bonus ${min}:${sec}` : `${min}:${sec}`;
+    pqProgressFill.style.width = `${Math.min(100, (pq.progress / Math.max(1, pq.goal)) * 100)}%`;
+    pqProgressText.textContent = `${pq.progress} / ${pq.goal}`;
+  } else if (rift) {
+    pqBanner.hidden = false;
+    btnLeavePq.hidden = false;
+    btnLeavePq.textContent = 'Leave Rift';
+    pqStageTitle.textContent = `${rift.name} • ${rift.roomsCount} Chambers`;
+    pqObjective.textContent = rift.completed
+      ? 'Rift Guardian Slain! Collect loot — returning to Valenhold soon...'
+      : `Slay the Rift Guardian in the final chamber (Seed #${rift.seed})`;
+    const totalSec = Math.ceil(rift.timeLeftMs / 1000);
     const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
     const sec = String(totalSec % 60).padStart(2, '0');
     pqTimer.textContent = `${min}:${sec}`;
-    pqProgressFill.style.width = `${Math.min(100, (pq.progress / Math.max(1, pq.goal)) * 100)}%`;
-    pqProgressText.textContent = `${pq.progress} / ${pq.goal}`;
+    const pct = rift.bossDefeated
+      ? 100
+      : Math.min(95, (rift.kills / Math.max(1, rift.killsRequired)) * 100);
+    pqProgressFill.style.width = `${pct}%`;
+    pqProgressText.textContent = rift.bossDefeated
+      ? 'Guardian Slain ✓'
+      : `Kills ${rift.kills}/${rift.killsRequired} • Boss Alive`;
   } else {
     pqBanner.hidden = true;
     btnLeavePq.hidden = true;
@@ -2258,21 +2603,29 @@ function updateHud(): void {
   const myParty = currentParties.find((p) => p.id === selfPlayer!.partyId);
   if (myParty && myParty.members.length > 0) {
     partySidebar.hidden = false;
-    partySidebar.innerHTML = myParty.members
-      .map((m) => {
-        const pct = Math.max(0, Math.min(100, (m.hp / Math.max(1, m.maxHp)) * 100));
-        return `
-          <div class="party-member-card">
-            <div class="party-member-head">
-              <span>${m.name}</span>
-              <span>Lv.${m.level}</span>
-            </div>
-            <div class="bar-wrap bar-hp" style="height:8px;">
-              <div class="bar-fill" style="width:${pct}%"></div>
-            </div>
-          </div>`;
-      })
-      .join('');
+    const inZoneCount = myParty.members.filter((m) => m.zoneId === selfPlayer!.zoneId).length;
+    const bonusPct = getPartyXpBonusPct(inZoneCount);
+    const bonusBadge =
+      bonusPct > 0
+        ? `<div class="party-sidebar-bonus">Party (${myParty.members.length}/4) • <strong>+${bonusPct}% XP</strong></div>`
+        : `<div class="party-sidebar-bonus">Party (${myParty.members.length}/4)</div>`;
+    partySidebar.innerHTML =
+      bonusBadge +
+      myParty.members
+        .map((m) => {
+          const pct = Math.max(0, Math.min(100, (m.hp / Math.max(1, m.maxHp)) * 100));
+          return `
+            <div class="party-member-card">
+              <div class="party-member-head">
+                <span>${escapeHudHtml(m.name)}${m.id === myParty.leaderId ? ' ★' : ''}</span>
+                <span>Lv.${m.level}</span>
+              </div>
+              <div class="bar-wrap bar-hp" style="height:8px;">
+                <div class="bar-fill" style="width:${pct}%"></div>
+              </div>
+            </div>`;
+        })
+        .join('');
   } else {
     partySidebar.hidden = true;
   }

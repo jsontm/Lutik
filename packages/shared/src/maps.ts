@@ -180,6 +180,11 @@ function buildValenhold(): ZoneBlueprint {
   tiles[0][18] = 'path';
   tiles[0][19] = 'path';
 
+  // North-West rocky trail leading to Ironpeak Quarry
+  paintRect(tiles, 4, 1, 5, 8, 'path');
+  tiles[0][4] = 'path';
+  tiles[0][5] = 'path';
+
   // Lush grove trees framing the village edges
   tiles[2][2] = 'tree';
   tiles[3][2] = 'tree';
@@ -225,7 +230,7 @@ function buildValenhold(): ZoneBlueprint {
           x: 11,
           y: 4,
           sprite: 'npc_pq',
-          dialogue: 'Gather allies—or brave the trials solo! Enter an instanced Party Quest dungeon.'
+          dialogue: 'Gather allies—or brave the trials solo! Enter a Party Quest, Procedural Rift, or spend PQ Tokens.'
         },
         {
           id: 'npc_healer',
@@ -243,7 +248,16 @@ function buildValenhold(): ZoneBlueprint {
           x: 16,
           y: 13,
           sprite: 'npc_merchant',
-          dialogue: 'Potions, Fishing Poles, Hatchets, and Warding Charms—stock up before heading out!'
+          dialogue: 'Potions, Scrolls, Capes, Gloves, and Warding Charms—stock up before heading out!'
+        },
+        {
+          id: 'npc_banker',
+          name: 'Vaultkeeper Cedric',
+          role: 'banker',
+          x: 10,
+          y: 11,
+          sprite: 'npc_banker',
+          dialogue: 'Welcome to the Valenhold Vault! Store up to 60 stacks of gear, fish, timber, and scrolls safely.'
         }
       ],
       resourceNodes: [
@@ -283,6 +297,15 @@ function buildValenhold(): ZoneBlueprint {
           targetZoneId: 'mirrorlake',
           targetX: 23,
           targetY: 8
+        },
+        {
+          id: 'portal_to_ironpeak',
+          x: 4,
+          y: 1,
+          label: 'Ironpeak Quarry (Mining & Smithing)',
+          targetZoneId: 'ironpeak',
+          targetX: 12,
+          targetY: 15
         },
         {
           id: 'portal_to_whisperwood',
@@ -1097,10 +1120,214 @@ function buildStarlightCove(): ZoneBlueprint {
   };
 }
 
+function buildIronpeak(): ZoneBlueprint {
+  const w = 26;
+  const h = 18;
+  const tiles = makeGrid(w, h, 'stone', 'wall');
+
+  // Quarry canyon terraces & rocky mining ledges
+  paintRect(tiles, 2, 2, 23, 15, 'stone');
+  paintRect(tiles, 3, 3, 22, 6, 'floor_crypt');
+  paintRect(tiles, 10, 8, 15, 16, 'path');
+  paintRect(tiles, 4, 11, 21, 13, 'path');
+
+  // South exit gap returning to Valenhold Haven
+  tiles[17][12] = 'path';
+  tiles[17][13] = 'path';
+
+  // Decorative quarry pillars & slag lava accents near the furnace
+  tiles[7][8] = 'wall';
+  tiles[7][17] = 'wall';
+  tiles[10][8] = 'lava_crack';
+
+  return {
+    map: {
+      id: 'ironpeak',
+      name: 'Ironpeak Quarry',
+      subtitle: 'Peaceful Zone • Ore Veins, Smelting Furnace & Anvil',
+      width: w,
+      height: h,
+      isSafeZone: true,
+      spawnX: 12,
+      spawnY: 15,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_miner',
+          name: 'Master Miner Torin',
+          role: 'miner',
+          x: 13,
+          y: 10,
+          sprite: 'npc_miner',
+          dialogue: 'Strike true against the quarry seams! Bring smelted ingots to my anvil to forge warblades & charms.'
+        }
+      ],
+      resourceNodes: [
+        {
+          id: 'anvil_ironpeak',
+          kind: 'anvil',
+          tierId: 'anvil',
+          name: 'Ironpeak Furnace & Anvil',
+          x: 10,
+          y: 10,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'ore_copper_1',
+          kind: 'ore_vein',
+          tierId: 'copper_vein',
+          name: 'Copper Seam (Lv.1)',
+          x: 5,
+          y: 13,
+          reqLevel: 1,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 16_000
+        },
+        {
+          id: 'ore_copper_2',
+          kind: 'ore_vein',
+          tierId: 'copper_vein',
+          name: 'Copper Seam (Lv.1)',
+          x: 8,
+          y: 14,
+          reqLevel: 1,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 16_000
+        },
+        {
+          id: 'ore_copper_3',
+          kind: 'ore_vein',
+          tierId: 'copper_vein',
+          name: 'Copper Seam (Lv.1)',
+          x: 18,
+          y: 14,
+          reqLevel: 1,
+          hp: 3,
+          maxHp: 3,
+          depletedUntil: 0,
+          respawnMs: 16_000
+        },
+        {
+          id: 'ore_iron_1',
+          kind: 'ore_vein',
+          tierId: 'iron_vein',
+          name: 'Iron Vein (Lv.3)',
+          x: 4,
+          y: 9,
+          reqLevel: 3,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        },
+        {
+          id: 'ore_iron_2',
+          kind: 'ore_vein',
+          tierId: 'iron_vein',
+          name: 'Iron Vein (Lv.3)',
+          x: 20,
+          y: 9,
+          reqLevel: 3,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        },
+        {
+          id: 'ore_iron_3',
+          kind: 'ore_vein',
+          tierId: 'iron_vein',
+          name: 'Iron Vein (Lv.3)',
+          x: 21,
+          y: 12,
+          reqLevel: 3,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        },
+        {
+          id: 'ore_mithril_1',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'Mithril Lode (Lv.5)',
+          x: 6,
+          y: 4,
+          reqLevel: 5,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 24_000
+        },
+        {
+          id: 'ore_mithril_2',
+          kind: 'ore_vein',
+          tierId: 'mithril_vein',
+          name: 'Mithril Lode (Lv.5)',
+          x: 19,
+          y: 5,
+          reqLevel: 5,
+          hp: 4,
+          maxHp: 4,
+          depletedUntil: 0,
+          respawnMs: 24_000
+        },
+        {
+          id: 'ore_starlight_1',
+          kind: 'ore_vein',
+          tierId: 'starlight_vein',
+          name: 'Starlight Crystal Vein (Lv.7)',
+          x: 11,
+          y: 3,
+          reqLevel: 7,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 28_000
+        },
+        {
+          id: 'ore_starlight_2',
+          kind: 'ore_vein',
+          tierId: 'starlight_vein',
+          name: 'Starlight Crystal Vein (Lv.7)',
+          x: 15,
+          y: 3,
+          reqLevel: 7,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 28_000
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_ironpeak_town',
+          x: 12,
+          y: 16,
+          label: 'Return to Valenhold Haven',
+          targetZoneId: 'valenhold',
+          targetX: 4,
+          targetY: 2
+        }
+      ]
+    },
+    spawns: []
+  };
+}
+
 export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = {
   valenhold: buildValenhold(),
   mirrorlake: buildMirrorlake(),
   whisperwood: buildWhisperwood(),
+  ironpeak: buildIronpeak(),
   starlight_cove: buildStarlightCove(),
   meadows: buildMeadows(),
   ruins: buildRuins()

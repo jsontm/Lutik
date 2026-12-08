@@ -2,25 +2,37 @@ import { describe, expect, it } from 'vitest';
 import {
   canFitItemInInventory,
   CLASS_DEFS,
+  COLLECTION_LOG_CATEGORIES,
   computePlayerStats,
   createItemInstance,
+  evaluateDiaryProgress,
   findFacingTargetMonster,
+  findPath,
   GameWorld,
+  generateProceduralRift,
+  getCollectionLogSummary,
+  getCookingBurnChance,
   getEffectiveItemStats,
   getNpcQuestMarker,
+  getPartyXpPoolMultiplier,
   getPlayerCoreStats,
   getPlayerMoveSpeedMultiplier,
   getPlayerQuestPoints,
   getQuestStatus,
   getQuickConsumableSlots,
   getSkillRank,
+  getSpellsForClass,
+  getSubClassSpells,
   grantCharacterXp,
+  hasDiaryPerk,
   hasQuestUnlock,
   isAimableAttackSpell,
   isAimableMovementSpell,
   isAimableSpell,
   ITEM_TEMPLATES,
+  LEGENDARY_ASPECTS,
   MAX_INVENTORY_SIZE,
+  MAX_PARTY_SIZE,
   MemoryCharacterStore,
   MONSTER_TEMPLATES,
   OVERWORLD_BLUEPRINTS,
@@ -30,6 +42,8 @@ import {
   SPELLS,
   SUBCLASS_DEFS,
   TOTAL_QUEST_POINTS,
+  ZONE_DIARIES,
+  ZONE_DIARY_MAP,
   type ServerMessage
 } from '@lutik/shared';
 
@@ -1343,7 +1357,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(OVERWORLD_BLUEPRINTS.whisperwood.spawns.length).toBe(0);
 
     const store = new MemoryCharacterStore();
-    const world = new GameWorld(store, () => 0.1);
+    const world = new GameWorld(store, () => 0.25);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('AnglerHero', 'ranger', (m) => msgs.push(m));
 
@@ -1577,21 +1591,21 @@ describe('Lutik MMORPG Core Systems', () => {
   });
 
   it('supports OSRS-style red/yellow/green quests unlocking first Fishing Pole, first Woodcutting Axe, tool shops, and the sealed Starlight Cove zone', async () => {
-    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(3);
-    expect(TOTAL_QUEST_POINTS).toBe(4);
+    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(4);
+    expect(TOTAL_QUEST_POINTS).toBe(5);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.map.isSafeZone).toBe(true);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.spawns.length).toBe(0);
 
     const store = new MemoryCharacterStore();
-    const world = new GameWorld(store, () => 0.1);
+    const world = new GameWorld(store, () => 0.25);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('QuestHero', 'knight', (m) => msgs.push(m));
     hero.level = 12;
     hero.skills.melee.level = 30;
     hero.gold = 500;
 
-    // 1. All quests start red ('not_started'), 0/4 QP, and Fishing Poles / Axes are locked from purchase!
-    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 0, total: 4, completedCount: 0, inProgressCount: 0 });
+    // 1. All quests start red ('not_started'), 0/5 QP, and Fishing Poles / Axes are locked from purchase!
+    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 0, total: 5, completedCount: 0, inProgressCount: 0 });
     expect(getQuestStatus(hero, 'quest_line_and_lure')).toBe('not_started');
     expect(getQuestStatus(hero, 'quest_woodsmans_edge')).toBe('not_started');
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('not_started');
@@ -1845,7 +1859,7 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('completed');
     expect(hasQuestUnlock(hero, 'zone_starlight_cove')).toBe(true);
-    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 4, total: 4, completedCount: 3, totalCount: 3 });
+    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 4, total: 5, completedCount: 3, totalCount: 4 });
 
     // Enter Mirrorlake Shores and step through the newly unlocked Starlight Cove portal!
     hero.x = 1;
@@ -2006,5 +2020,980 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'choose_subclass', subClass: 'warden' }, 1300);
     expect(ranger.subClass).toBe('sniper');
   });
+
+  it('supports 60-slot Valenhold Bank Vault (deposit, withdraw, Deposit All Resources) and Quest Item Pouch', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('VaultHero', 'knight', (m) => msgs.push(m));
+
+    // Interact with Vaultkeeper Cedric (npc_banker at x=10, y=11) -> opens Bank Vault
+    hero.x = 10;
+    hero.y = 10;
+    world.handleMessage(hero.id, { type: 'interact_npc', npcId: 'npc_banker' }, 1000);
+    expect(msgs.some((m) => m.type === 'npc_open' && m.npc.role === 'banker')).toBe(true);
+
+    // Add raw fish, oak logs, and a spare cloak
+    const fish = createItemInstance('raw_perch', { id: 'fish_1', quantity: 5 });
+    const logs = createItemInstance('oak_log', { id: 'log_1', quantity: 4 });
+    const cloak = createItemInstance('traveler_cloak', { id: 'cloak_1', rarity: 'uncommon' });
+    hero.inventory.push(fish, logs, cloak);
+
+    // Deposit All Resources moves all materials (starlight_stone, safe_charm, fish, logs) to bank
+    world.handleMessage(hero.id, { type: 'bank_deposit_resources' }, 1100);
+    expect(hero.bank?.some((b) => b.templateId === 'raw_perch' && b.quantity === 5)).toBe(true);
+    expect(hero.bank?.some((b) => b.templateId === 'oak_log' && b.quantity === 4)).toBe(true);
+    expect(hero.inventory.some((i) => i.templateId === 'raw_perch')).toBe(false);
+    // Non-material cloak stays in backpack until explicitly deposited
+    expect(hero.inventory.some((i) => i.id === cloak.id)).toBe(true);
+
+    // Explicit deposit & withdraw of equipment item
+    world.handleMessage(hero.id, { type: 'bank_deposit', itemId: cloak.id }, 1200);
+    expect(hero.bank?.some((b) => b.id === cloak.id)).toBe(true);
+    expect(hero.inventory.some((i) => i.id === cloak.id)).toBe(false);
+
+    world.handleMessage(hero.id, { type: 'bank_withdraw', itemId: cloak.id }, 1300);
+    expect(hero.inventory.some((i) => i.id === cloak.id)).toBe(true);
+    expect(hero.bank?.some((b) => b.id === cloak.id)).toBe(false);
+  });
+
+  it('supports MapleStory Scroll Slotting (100% pass, Dark Chaos boom protection via Warding Charm, and unshielded destruction)', async () => {
+    const store = new MemoryCharacterStore();
+    // Deterministic RNG sequence: 0.1 (pass), 0.9 (fail dark scroll -> protected), 0.9 (fail dark scroll), 0.1 (<0.5 destroy!)
+    const world = new GameWorld(store, createDeterministicRng([0.1, 0.9, 0.9, 0.1]));
+    const msgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('ScrollHero', 'knight', (m) => msgs.push(m));
+
+    const weapon = knight.equipment.weapon!;
+    expect(weapon.scrollSlotsRemaining).toBe(5);
+    const atkBefore = getEffectiveItemStats(weapon).attack ?? 0;
+
+    // 1. Apply 100% Scroll for Weapon Power -> guaranteed pass (+2 ATK, slots 5 -> 4)
+    knight.inventory.push(createItemInstance('scroll_100_atk', { id: 'sc_100', quantity: 1 }));
+    world.handleMessage(knight.id, { type: 'apply_scroll', itemId: weapon.id, scrollTemplateId: 'scroll_100_atk' }, 1000);
+    expect(weapon.scrollSlotsRemaining).toBe(4);
+    expect(weapon.scrollSuccesses).toBe(1);
+    expect(getEffectiveItemStats(weapon).attack).toBe(atkBefore + 2);
+
+    // 2. Apply 30% Dark Chaos Scroll with Warding Charm -> rolls 0.9 (fail), charm prevents destruction!
+    knight.inventory.push(createItemInstance('scroll_30_dark', { id: 'sc_dark', quantity: 2 }));
+    world.handleMessage(
+      knight.id,
+      { type: 'apply_scroll', itemId: weapon.id, scrollTemplateId: 'scroll_30_dark', useSafeCharm: true },
+      1100
+    );
+    expect(knight.equipment.weapon?.id).toBe(weapon.id); // Still intact!
+    expect(weapon.scrollSlotsRemaining).toBe(3);
+    expect(msgs.some((m) => m.type === 'scroll_result' && m.result.protected && !m.result.destroyed)).toBe(true);
+
+    // 3. Apply 30% Dark Chaos Scroll WITHOUT Warding Charm -> rolls 0.9 (fail) then 0.1 (< 0.5 boom) -> shattered!
+    world.handleMessage(
+      knight.id,
+      { type: 'apply_scroll', itemId: weapon.id, scrollTemplateId: 'scroll_30_dark', useSafeCharm: false },
+      1200
+    );
+    expect(knight.equipment.weapon).toBeUndefined();
+    expect(msgs.some((m) => m.type === 'scroll_result' && m.result.destroyed)).toBe(true);
+  });
+
+  it('equips Capes, Gloves, and Amulets and activates 2-pc & 3-pc Equipment Set Bonuses (Crypt Warden & Master Gatherer)', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('SetHero', 'knight', (m) => msgs.push(m));
+    hero.level = 5;
+
+    // Equip 3-piece Master Angler & Woodsman set (Cape, Gloves, Amulet)
+    const cape = createItemInstance('angler_cape', { id: 'mg_cape' });
+    const gloves = createItemInstance('woodsman_grips', { id: 'mg_gloves' });
+    const amulet = createItemInstance('harvesters_charm', { id: 'mg_amulet' });
+    hero.inventory.push(cape, gloves, amulet);
+
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: cape.id }, 1000);
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: gloves.id }, 1050);
+    let derived = computePlayerStats(hero);
+    expect(hero.equipment.cape?.id).toBe(cape.id);
+    expect(hero.equipment.gloves?.id).toBe(gloves.id);
+    expect(derived.gatherXpMultiplier).toBeCloseTo(1.2, 2); // 2-pc +20% XP
+    expect(getPlayerMoveSpeedMultiplier(hero)).toBeCloseTo(1.06, 2); // 2-pc +6% Move Speed
+
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: amulet.id }, 1100);
+    derived = computePlayerStats(hero);
+    expect(hero.equipment.amulet?.id).toBe(amulet.id);
+    expect(derived.gatherXpMultiplier).toBeCloseTo(1.4, 2); // 3-pc +40% total XP
+    expect(derived.doubleGatherChance).toBeCloseTo(0.25, 2); // 3-pc +25% double catch/log
+
+    // Swap into 3-piece Crypt Warden set (Cuirass + Mantle + Gauntlets) -> verifies 2pc & 3pc combat bonuses
+    const plate = createItemInstance('warden_plate', { id: 'cw_plate' });
+    const cwCape = createItemInstance('crypt_warden_cloak', { id: 'cw_cape' });
+    const cwGloves = createItemInstance('crypt_gauntlets', { id: 'cw_gloves' });
+    hero.inventory.push(plate, cwCape, cwGloves);
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: plate.id }, 1200);
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: cwCape.id }, 1250);
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: cwGloves.id }, 1300);
+
+    const cwStats = computePlayerStats(hero);
+    const cwSet = cwStats.activeSets.find((s) => s.id === 'crypt_warden');
+    expect(cwSet?.equippedCount).toBe(3);
+    expect(cwSet?.unlockedTiers.length).toBe(2);
+    expect(cwStats.shieldPowerPct).toBeCloseTo(0.15, 2);
+  });
+
+  it('generates connected Procedural Rifts (Tiers 1–5) with walkable path to Boss Chamber, Shrines, Elites, and Treasure Goblin', () => {
+    for (let tier = 1; tier <= 5; tier++) {
+      const gen = generateProceduralRift(`test_rift_t${tier}`, tier, 4242 + tier * 17);
+      expect(gen.map.isProceduralRift).toBe(true);
+      expect(gen.map.riftTier).toBe(tier);
+      expect(gen.rooms.length).toBeGreaterThanOrEqual(6);
+      expect(gen.rooms.length).toBeLessThanOrEqual(8);
+      expect(gen.shrines.length).toBeGreaterThanOrEqual(2);
+      expect(gen.spawns.some((s) => s.isElite && (s.affixes?.length ?? 0) === gen.tierConfig.eliteAffixCount)).toBe(true);
+      expect(gen.spawns.some((s) => s.isTreasureGoblin && s.templateId === 'treasure_goblin')).toBe(true);
+      expect(gen.spawns.some((s) => s.isBoss)).toBe(true);
+
+      // Verify full walkable path from entrance spawn to Boss Room center!
+      const bossRoom = gen.rooms[gen.rooms.length - 1];
+      const path = findPath(gen.map, gen.map.spawnX, gen.map.spawnY, bossRoom.cx, bossRoom.cy, 600);
+      expect(path.length).toBeGreaterThan(0);
+      expect(path[path.length - 1]).toEqual({ x: bossRoom.cx, y: bossRoom.cy });
+    }
+  });
+
+  it('runs a full Procedural Rift lifecycle: Tier gate, Shrine activation, Elite shielded/molten affixes, and Rift Guardian clear unlocking Tier 2', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.42);
+    const msgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('RiftKnight', 'knight', (m) => msgs.push(m));
+    knight.level = 10;
+    knight.baseStats = { str: 40, dex: 16, int: 8, vit: 24 };
+    knight.hp = 900;
+    knight.maxHp = 900;
+
+    // 1. Tier 2 is locked before clearing Tier 1
+    world.handleMessage(knight.id, { type: 'rift_enter', tier: 2 }, 1000);
+    expect(knight.zoneId).toBe('valenhold');
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Clear Rift Tier 1'))).toBe(true);
+
+    // 2. Enter Tier 1 Procedural Rift
+    world.handleMessage(knight.id, { type: 'rift_enter', tier: 1 }, 1100);
+    expect(knight.zoneId.startsWith('rift_t1_')).toBe(true);
+    world.tick(1150);
+
+    const getLatestSnap = () => {
+      const st = [...msgs].reverse().find((m) => m.type === 'state');
+      return st && st.type === 'state' ? st.snapshot : null;
+    };
+
+    const snap1 = getLatestSnap()!;
+    expect(snap1.rift).toBeTruthy();
+    expect(snap1.rift!.tier).toBe(1);
+    expect(snap1.rift!.roomsCount).toBeGreaterThanOrEqual(6);
+    expect((snap1.shrines ?? []).length).toBeGreaterThanOrEqual(2);
+    expect(snap1.monsters.some((m) => m.isElite && (m.affixes?.length ?? 0) >= 1)).toBe(true);
+    expect(snap1.monsters.some((m) => m.isTreasureGoblin)).toBe(true);
+
+    // 3. Activate the entrance Dungeon Shrine -> grants active Shrine buff!
+    const entranceShrine = snap1.shrines![0];
+    knight.x = entranceShrine.x;
+    knight.y = entranceShrine.y;
+    world.handleMessage(knight.id, { type: 'interact_shrine', shrineId: entranceShrine.id }, 1200);
+    world.tick(1250);
+    const snapAfterShrine = getLatestSnap()!;
+    expect(snapAfterShrine.shrines!.find((s) => s.id === entranceShrine.id)?.used).toBe(true);
+    expect(knight.buffs.some((b) => b.id === entranceShrine.kind)).toBe(true);
+
+    // 4. Test Elite Shielded barrier + Molten explosion + Rift Guardian Boss defeat -> unlocks Tier 2!
+    const boss = snapAfterShrine.monsters.find((m) => m.isBoss)!;
+    expect(boss).toBeTruthy();
+
+    // Access live zone monster to verify shielded ward absorption & molten death blast deterministically
+    const liveZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; hp: number; maxHp: number; x: number; y: number; affixes?: string[]; eliteShieldHp?: number }> }> }).zones.get(knight.zoneId)!;
+    const liveBoss = liveZone.monsters.get(boss.id)!;
+    liveBoss.affixes = ['shielded', 'molten'];
+    liveBoss.eliteShieldHp = 250;
+    liveBoss.hp = 60;
+    const bossHpBefore = liveBoss.hp;
+
+    knight.x = liveBoss.x - 1;
+    knight.y = liveBoss.y;
+    // Hit boss with basic attack -> absorbed by eliteShieldHp first!
+    world.handleMessage(knight.id, { type: 'target', monsterId: liveBoss.id, hold: false }, 1400);
+    world.tick(1450);
+    expect(liveBoss.eliteShieldHp).toBeLessThan(250);
+    expect(liveBoss.hp).toBe(bossHpBefore); // Shield absorbed the blow before HP!
+
+    // Strip remaining shield and finish Rift Guardian Boss -> triggers molten blast & Rift Clear!
+    liveBoss.eliteShieldHp = 0;
+    liveBoss.hp = 5;
+    const goldBefore = knight.gold;
+    world.handleMessage(knight.id, { type: 'target', monsterId: liveBoss.id, hold: false }, 2600);
+    world.tick(2650);
+
+    expect(knight.highestRiftTier).toBe(1);
+    expect(knight.gold).toBeGreaterThan(goldBefore);
+    expect(
+      msgs.some((m) => m.type === 'effects' && m.events.some((e) => e.text === 'MOLTEN BLAST!'))
+    ).toBe(true);
+    expect(getLatestSnap()!.rift?.bossDefeated).toBe(true);
+    expect(getLatestSnap()!.rift?.completed).toBe(true);
+
+    // 5. Tier 2 is now unlocked and enterable!
+    world.handleMessage(knight.id, { type: 'rift_leave' }, 2700);
+    expect(knight.zoneId).toBe('valenhold');
+    world.handleMessage(knight.id, { type: 'rift_enter', tier: 2 }, 2800);
+    expect(knight.zoneId.startsWith('rift_t2_')).toBe(true);
+  });
+
+  it('auto-rolls Legendary Aspects on Epic/Mythic gear and triggers all 6 build-defining aspects in combat', async () => {
+    // 1. Epic & Mythic equipment automatically roll a Legendary Aspect; Common does not
+    const epicBlade = createItemInstance('moonlit_claymore', { id: 'epic_blade', rarity: 'epic', rng: () => 0.1 });
+    const mythicStaff = createItemInstance('archlich_scepter', { id: 'mythic_staff', rarity: 'mythic', rng: () => 0.5 });
+    const commonSword = createItemInstance('iron_runeblade', { id: 'common_sword', rarity: 'common', rng: () => 0.5 });
+    expect(epicBlade.legendaryAspect).toBeTruthy();
+    expect(LEGENDARY_ASPECTS[epicBlade.legendaryAspect!]).toBeTruthy();
+    expect(mythicStaff.legendaryAspect).toBeTruthy();
+    expect(commonSword.legendaryAspect).toBeUndefined();
+
+    // 2. Test Sanguine Reaver (8% leech), Venomous Precision (crit burst), Rift Momentum (slayer rush),
+    //    Rimewalker's Wake (frost nova on blink), Starlight Echo (MP/CD refund), and Aegis Retribution (counter nova)!
+    const store = new MemoryCharacterStore();
+    // Low RNG (0.05) guarantees crits & 30% Arcane Echo proc!
+    const world = new GameWorld(store, () => 0.05);
+    const wMsgs: ServerMessage[] = [];
+    const wizard = await world.addPlayer('AspectMage', 'wizard', (m) => wMsgs.push(m));
+    wizard.level = 10;
+    wizard.baseStats = { str: 8, dex: 12, int: 45, vit: 20 };
+    wizard.hp = 80;
+    wizard.maxHp = 350;
+    wizard.mp = 200;
+    wizard.maxMp = 200;
+
+    // Equip pieces carrying all 6 aspects across slots
+    wizard.equipment.weapon = createItemInstance('archlich_scepter', { id: 'a1', rarity: 'epic', legendaryAspect: 'aspect_vampiric_edge' });
+    wizard.equipment.armor = createItemInstance('warden_plate', { id: 'a2', rarity: 'epic', legendaryAspect: 'aspect_frost_wake' });
+    wizard.equipment.helm = createItemInstance('crown_of_embers', { id: 'a3', rarity: 'epic', legendaryAspect: 'aspect_venom_crits' });
+    wizard.equipment.ring = createItemInstance('signet_of_lutik', { id: 'a4', rarity: 'epic', legendaryAspect: 'aspect_arcane_echo' });
+    wizard.equipment.cape = createItemInstance('starlight_mantle', { id: 'a5', rarity: 'epic', legendaryAspect: 'aspect_swift_slayer' });
+    wizard.equipment.amulet = createItemInstance('starlight_pendant', { id: 'a6', rarity: 'epic', legendaryAspect: 'aspect_counter_wave' });
+
+    // Enter Whispering Meadow to fight real monsters
+    world.handleMessage(wizard.id, { type: 'rift_enter', tier: 1 }, 1000);
+    world.tick(1050);
+
+    const liveZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; hp: number; maxHp: number; x: number; y: number; eliteShieldHp?: number }> }> }).zones.get(wizard.zoneId)!;
+    const mobs = Array.from(liveZone.monsters.values()).filter((m) => m.hp > 0);
+    const mobA = mobs[0];
+    const mobB = mobs[1];
+    expect(mobA && mobB).toBeTruthy();
+
+    // Place mobA at landing tile of Arcane Blink (3.5 tiles east of wizard) -> triggers Frost Wake, Sanguine Reaver, & Venomous Precision!
+    mobA.x = wizard.x + 2.5;
+    mobA.y = wizard.y;
+    mobA.eliteShieldHp = 0;
+    mobA.hp = 2500;
+    mobA.maxHp = 2500;
+    mobB.x = mobA.x + 0.8;
+    mobB.y = mobA.y;
+    mobB.eliteShieldHp = 0;
+    mobB.hp = 2500;
+    mobB.maxHp = 2500;
+
+    const hpBeforeBlink = wizard.hp;
+    const mobAHpBefore = mobA.hp;
+    const mobBHpBefore = mobB.hp;
+
+    world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_blink', aimX: 1, aimY: 0 }, 1200);
+    world.tick(1250);
+    expect(mobA.hp).toBeLessThan(mobAHpBefore); // Frost Wake nova hit!
+    expect(mobB.hp).toBeLessThan(mobBHpBefore); // Frost Wake + Venom Burst hit!
+    expect(wizard.hp).toBeGreaterThan(hpBeforeBlink); // Sanguine Reaver healed 8% of damage!
+    expect(
+      wMsgs.some((m) => m.type === 'effects' && m.events.some((e) => e.text === 'FROST WAKE!'))
+    ).toBe(true);
+    expect(
+      wMsgs.some((m) => m.type === 'effects' && m.events.some((e) => e.text === 'VENOM BURST!'))
+    ).toBe(true);
+
+    // Cast offensive Arcane Bolt -> triggers Starlight Echo (refunds 50% MP + cuts 1.5s CD with rng=0.05)
+    const mpBeforeBolt = wizard.mp;
+    const boltCost = SPELLS.wizard_arcane_bolt.mpCost;
+    world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_arcane_bolt', aimX: 1, aimY: 0 }, 1500);
+    world.tick(1550);
+    expect(wizard.mp).toBeGreaterThan(mpBeforeBolt - boltCost); // Refunded 50% MP!
+    expect(
+      wMsgs.some((m) => m.type === 'effects' && m.events.some((e) => e.text?.startsWith('ECHO +')))
+    ).toBe(true);
+
+    // Trigger Aegis Retribution (aspect_counter_wave) when taking a hit while shielded!
+    wizard.shieldHp = 150;
+    mobA.x = wizard.x + 1.0;
+    mobA.y = wizard.y;
+    mobA.hp = 2000;
+    const mobAHpBeforeCounter = mobA.hp;
+    (world as unknown as { applyMonsterHitToPlayer: (...args: unknown[]) => void }).applyMonsterHitToPlayer(
+      mobA,
+      20,
+      (world as unknown as { players: Map<string, unknown> }).players.get(wizard.id),
+      liveZone,
+      2000
+    );
+    world.tick(2050);
+    expect(mobA.hp).toBeLessThan(mobAHpBeforeCounter);
+    expect(
+      wMsgs.some((m) => m.type === 'effects' && m.events.some((e) => e.text === 'AEGIS RETRIBUTION!'))
+    ).toBe(true);
+
+    // Slay mobA -> triggers Rift Momentum (Slayer Rush buff +20% speed)
+    mobA.hp = 1;
+    mobA.x = wizard.x + 1.2;
+    mobA.y = wizard.y;
+    world.handleMessage(wizard.id, { type: 'target', monsterId: mobA.id, hold: false }, 3500);
+    world.tick(3550);
+    world.tick(3600);
+    expect(wizard.buffs.some((b) => b.id === 'slayer_rush' && b.moveSpeedBonus === 0.2)).toBe(true);
+  });
+
+  it('supports Ironpeak Quarry Mining, Furnace & Anvil Smithing, Quest #4 Pick & Spark, and the OSRS Cooking Burn Mastery curve', async () => {
+    // 1. Ironpeak Quarry is a peaceful safe gathering zone with 0 monsters, 10 ore veins, anvil, and Master Miner Torin
+    const ipMap = OVERWORLD_BLUEPRINTS.ironpeak;
+    expect(ipMap.map.isSafeZone).toBe(true);
+    expect(ipMap.spawns.length).toBe(0);
+    expect(ipMap.map.npcs.some((n) => n.id === 'npc_miner' && n.role === 'miner')).toBe(true);
+    const oreVeins = (ipMap.map.resourceNodes ?? []).filter((n) => n.kind === 'ore_vein');
+    expect(oreVeins.length).toBeGreaterThanOrEqual(8);
+    const anvil = (ipMap.map.resourceNodes ?? []).find((n) => n.kind === 'anvil')!;
+    expect(anvil).toBeTruthy();
+
+    const store = new MemoryCharacterStore();
+    // Low RNG (0.05) triggers Cooking burns when burnChance > 0.05!
+    const world = new GameWorld(store, () => 0.05);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('QuarrySmith', 'knight', (m) => msgs.push(m));
+    hero.level = 10;
+    hero.gold = 500;
+
+    // 2. Pickaxes are locked behind Quest #4 ("Pick & Spark")!
+    world.handleMessage(hero.id, { type: 'buy_item', templateId: 'bronze_pickaxe' }, 1000);
+    expect(hero.inventory.some((i) => i.templateId === 'bronze_pickaxe')).toBe(false);
+    expect(hasQuestUnlock(hero, 'mining_picks')).toBe(false);
+
+    // 3. Travel to Ironpeak Quarry, accept Quest #4 ("Pick & Spark") from Master Miner Torin
+    const toIronpeak = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.id === 'portal_to_ironpeak')!;
+    expect(toIronpeak).toBeTruthy();
+    hero.x = toIronpeak.x;
+    hero.y = toIronpeak.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: toIronpeak.id }, 1100);
+    expect(hero.zoneId).toBe('ironpeak');
+
+    const torin = ipMap.map.npcs.find((n) => n.id === 'npc_miner')!;
+    hero.x = torin.x;
+    hero.y = torin.y + 1;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_miner', action: 'accept_quest', questId: 'quest_pick_and_spark' },
+      1200
+    );
+    expect(getQuestStatus(hero, 'quest_pick_and_spark')).toBe('in_progress');
+
+    // Stage 1: Talk to Orin the Forgemaster in Valenhold
+    hero.zoneId = 'valenhold';
+    const orin = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_blacksmith')!;
+    hero.x = orin.x;
+    hero.y = orin.y + 1;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_blacksmith', action: 'advance_quest', questId: 'quest_pick_and_spark' },
+      1300
+    );
+
+    // Stage 2: Slay 2 Timber Wolves in Whispering Meadows
+    hero.zoneId = 'meadows';
+    const meadowsZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; hp: number; x: number; y: number }> }> }).zones.get('meadows')!;
+    const wolves = Array.from(meadowsZone.monsters.values()).filter((m) => m.templateId === 'timber_wolf');
+    expect(wolves.length).toBeGreaterThanOrEqual(2);
+    for (let i = 0; i < 2; i++) {
+      const w = wolves[i];
+      w.hp = 1;
+      hero.x = w.x - 1;
+      hero.y = w.y;
+      world.handleMessage(hero.id, { type: 'target', monsterId: w.id, hold: false }, 2000 + i * 1500);
+      world.tick(2050 + i * 1500);
+    }
+
+    // Stage 3: Return to Master Miner Torin in Ironpeak -> receive Bronze Pickaxe + 'mining_picks' unlock!
+    hero.zoneId = 'ironpeak';
+    hero.x = torin.x;
+    hero.y = torin.y + 1;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_miner', action: 'advance_quest', questId: 'quest_pick_and_spark' },
+      5200
+    );
+    expect(getQuestStatus(hero, 'quest_pick_and_spark')).toBe('completed');
+    expect(hasQuestUnlock(hero, 'mining_picks')).toBe(true);
+    expect(hero.inventory.some((i) => i.templateId === 'bronze_pickaxe')).toBe(true);
+    expect(getPlayerQuestPoints(hero).earned).toBe(1);
+
+    // 4. Mine a Copper Seam with sweet-spot strike -> yields Copper Ore, Mining XP, diaryStats & Collection Log!
+    const copperNode = oreVeins.find((n) => n.tierId === 'copper_vein')!;
+    hero.x = copperNode.x;
+    hero.y = copperNode.y + 1;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: copperNode.id }, 5400);
+    expect(msgs.some((m) => m.type === 'woodcut_state' && m.session?.mode === 'mining')).toBe(true);
+    // Sweet-spot deals 2 dmg, then another sweet-spot deals 2 dmg to finish the 3-HP Copper Seam
+    world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: copperNode.id }, 6100);
+    world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: copperNode.id }, 6800);
+    expect(hero.inventory.some((i) => i.templateId === 'copper_ore')).toBe(true);
+    expect(hero.skills.mining.xp > 0 || hero.skills.mining.level > 1).toBe(true);
+    expect(hero.diaryStats?.oresMined ?? 0).toBeGreaterThanOrEqual(1);
+    expect(hero.collectionLog?.copper_ore ?? 0).toBeGreaterThanOrEqual(1);
+
+    // 5. Interact with Ironpeak Furnace & Anvil -> smelt Bronze Bar & forge Runed Whetstone!
+    hero.inventory.push(createItemInstance('copper_ore', { id: 'extra_copper', quantity: 4 }));
+    hero.x = anvil.x;
+    hero.y = anvil.y + 1;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: anvil.id }, 7000);
+    expect(msgs.some((m) => m.type === 'smithing_open')).toBe(true);
+
+    world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smelt_bronze_bar', count: 1 }, 7100);
+    expect(hero.inventory.some((i) => i.templateId === 'bronze_bar')).toBe(true);
+    expect(hero.collectionLog?.bronze_bar ?? 0).toBeGreaterThanOrEqual(1);
+
+    world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smith_whetstone', count: 1 }, 7200);
+    expect(hero.inventory.some((i) => i.templateId === 'sharpening_whetstone')).toBe(true);
+    expect(hero.skills.smithing.xp > 0 || hero.skills.smithing.level > 1).toBe(true);
+    expect(hero.diaryStats?.barsSmithed ?? 0).toBeGreaterThanOrEqual(2);
+
+    // 6. Verify OSRS Cooking Burn Mastery curve (pure math + live execution with rng=0.05!)
+    expect(getCookingBurnChance(1, 1, 'valenhold', false)).toBe(0.18);
+    expect(getCookingBurnChance(1, 1, 'valenhold', true)).toBe(0.09);
+    expect(getCookingBurnChance(5, 1, 'valenhold', false)).toBe(0);
+    expect(getCookingBurnChance(1, 1, 'starlight_cove', false)).toBe(0);
+
+    // At Cooking Lv.1 in Valenhold with rng=0.05 (< 0.18), Raw Silver Perch burns!
+    const vhFire = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
+    hero.zoneId = 'valenhold';
+    hero.x = vhFire.x;
+    hero.y = vhFire.y + 1;
+    hero.skills.cooking.level = 1;
+    hero.inventory.push(createItemInstance('raw_perch', { id: 'p_burn', quantity: 2 }));
+    hero.inventory.push(createItemInstance('oak_log', { id: 'l_burn', quantity: 2 }));
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 7400);
+    expect(hero.inventory.some((i) => i.templateId === 'grilled_perch')).toBe(false);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Burned'))).toBe(true);
+
+    // At Cooking Lv.5 (+4 above req), burn chance drops to 0% -> cooks cleanly even with rng=0.05!
+    hero.skills.cooking.level = 5;
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 7500);
+    expect(hero.inventory.some((i) => i.templateId === 'grilled_perch')).toBe(true);
+
+    // At Starlight Cove Consecrated Hearth, burn chance is ALWAYS 0% even at Cooking Lv.1!
+    const coveFire = (OVERWORLD_BLUEPRINTS.starlight_cove.map.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
+    hero.zoneId = 'starlight_cove';
+    hero.x = coveFire.x;
+    hero.y = coveFire.y + 1;
+    hero.skills.cooking.level = 1;
+    hero.inventory.push(createItemInstance('raw_perch', { id: 'p_cove', quantity: 1 }));
+    hero.inventory.push(createItemInstance('oak_log', { id: 'l_cove', quantity: 1 }));
+    const grilledBefore = hero.inventory.find((i) => i.templateId === 'grilled_perch')?.quantity ?? 0;
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 7600);
+    const grilledAfter = hero.inventory.find((i) => i.templateId === 'grilled_perch')?.quantity ?? 0;
+    expect(grilledAfter).toBe(grilledBefore + 1);
+  });
+
+  it('tracks OSRS Collection Log entries and rewards Zone Achievement Diaries with Capes & permanent passive perks', async () => {
+    expect(COLLECTION_LOG_CATEGORIES.length).toBe(4);
+    expect(ZONE_DIARIES.length).toBe(4);
+
+    const store = new MemoryCharacterStore();
+    // rng=0.1 triggers the 20% Ironpeak Diary Double Ingot perk!
+    const world = new GameWorld(store, () => 0.1);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('DiaryHero', 'knight', (m) => msgs.push(m));
+    hero.level = 6;
+    hero.quests = {
+      quest_line_and_lure: { status: 'completed', stage: 3 },
+      quest_pick_and_spark: { status: 'completed', stage: 3 }
+    };
+    hero.diaryStats = {
+      fishCaught: 0,
+      logsChopped: 0,
+      foodsCooked: 0,
+      oresMined: 5,
+      barsSmithed: 2,
+      pqClears: 0,
+      riftClears: 0,
+      itemsEnhanced: 1
+    };
+
+    // 1. Both Valenhold Diary and Ironpeak Diary are ready to claim!
+    expect(evaluateDiaryProgress(hero, ZONE_DIARY_MAP.diary_valenhold).allDone).toBe(true);
+    expect(evaluateDiaryProgress(hero, ZONE_DIARY_MAP.diary_ironpeak).allDone).toBe(true);
+    expect(evaluateDiaryProgress(hero, ZONE_DIARY_MAP.diary_mirrorlake).allDone).toBe(false);
+
+    // 2. Claim Valenhold Diary -> receives Valenhold Herald Cape & permanent +15% Shop Sell Gold perk!
+    const goldBeforeClaim = hero.gold;
+    world.handleMessage(hero.id, { type: 'claim_diary', diaryId: 'diary_valenhold' }, 1000);
+    expect(hasDiaryPerk(hero, 'valenhold_sell_bonus')).toBe(true);
+    expect(hero.gold).toBe(goldBeforeClaim + ZONE_DIARY_MAP.diary_valenhold.rewardGold);
+    expect(hero.inventory.some((i) => i.templateId === 'valenhold_diary_cape')).toBe(true);
+    expect(hero.collectionLog?.valenhold_diary_cape).toBe(1);
+
+    // Verify +15% sell bonus on a single 290g item -> yields Math.round(290 * 1.15) = 334g!
+    const sellTestItem = createItemInstance('mithril_warblade', { id: 'sell_test_blade', rarity: 'common' });
+    hero.inventory.push(sellTestItem);
+    const goldBeforeSell = hero.gold;
+    world.handleMessage(hero.id, { type: 'sell_item', itemId: sellTestItem.id }, 1100);
+    expect(hero.gold - goldBeforeSell).toBe(Math.round(sellTestItem.sellValue * 1.15));
+
+    // 3. Claim Ironpeak Diary -> receives Forgemaster Cape & permanent +20% Double Ingot Smelting perk!
+    world.handleMessage(hero.id, { type: 'claim_diary', diaryId: 'diary_ironpeak' }, 1200);
+    expect(hasDiaryPerk(hero, 'ironpeak_double_bars')).toBe(true);
+    expect(hero.inventory.some((i) => i.templateId === 'ironpeak_diary_cape')).toBe(true);
+    expect(getCollectionLogSummary(hero).discovered).toBeGreaterThanOrEqual(2);
+
+    // Smelt 1 Bronze Bar in Ironpeak with rng=0.1 (< 0.2) -> yields 2 Bronze Bars instead of 1!
+    const anvil = (OVERWORLD_BLUEPRINTS.ironpeak.map.resourceNodes ?? []).find((n) => n.kind === 'anvil')!;
+    hero.zoneId = 'ironpeak';
+    hero.x = anvil.x;
+    hero.y = anvil.y + 1;
+    hero.inventory.push(createItemInstance('copper_ore', { id: 'ore_for_double', quantity: 2 }));
+    world.handleMessage(hero.id, { type: 'smith_recipe', recipeId: 'smelt_bronze_bar', count: 1 }, 1300);
+    const bronzeBarStack = hero.inventory.find((i) => i.templateId === 'bronze_bar');
+    expect(bronzeBarStack?.quantity).toBe(2);
+  });
+
+  it('runs Kerning Rune Vault PQ with Coupon Hunt, 3-Plate Rune Combination Puzzle, 45s Bonus Chest Room, and PQ Token Shop', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.35);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('KerningHero', 'knight', (m) => msgs.push(m));
+    hero.level = 6;
+    hero.baseStats = { str: 30, dex: 12, int: 10, vit: 20 };
+
+    const getLatestSnap = () => {
+      for (let i = msgs.length - 1; i >= 0; i--) {
+        const m = msgs[i];
+        if (m.type === 'state') return m.snapshot;
+      }
+      return null;
+    };
+
+    // 1. Enter Kerning Rune Vault PQ (Stage 1: Coupon Hunt — 5 Vault PQ Coupons)
+    world.handleMessage(hero.id, { type: 'pq_enter', pqId: 'kerning_vault' }, 1000);
+    world.tick(1050);
+    expect(hero.zoneId.startsWith('pq_kerning_vault_')).toBe(true);
+    expect(getLatestSnap()?.pq?.stageTitle).toContain('Coupon Hunt');
+
+    type LivePqZone = {
+      monsters: Map<string, { id: string; templateId: string; isBoss: boolean; hp: number; x: number; y: number }>;
+      loot: Map<string, { id: string; x: number; y: number; item?: { templateId: string } }>;
+      obelisks: Array<{ id: string; x: number; y: number; runeIndex?: number; activated: boolean }>;
+      pqBonusChests: Array<{ id: string; x: number; y: number; opened: boolean }>;
+      pq: { stageIndex: number; progress: number; runeSolution?: number[]; runeHint?: string; bonusRoomActive?: boolean; completed: boolean } | null;
+    };
+    const liveZone = (world as unknown as { zones: Map<string, LivePqZone> }).zones.get(hero.zoneId)!;
+
+    // Kill 5 Stage-1 Vault Guardians -> each drops a Vault PQ Coupon -> pick up all 5 to advance to Stage 2!
+    const stage1Mobs = Array.from(liveZone.monsters.values()).slice(0, 5);
+    for (let i = 0; i < stage1Mobs.length; i++) {
+      const m = stage1Mobs[i];
+      m.hp = 1;
+      hero.x = m.x - 1;
+      hero.y = m.y;
+      world.handleMessage(hero.id, { type: 'target', monsterId: m.id, hold: false }, 2000 + i * 1500);
+      world.tick(2050 + i * 1500);
+      // Collect spawned pq_coupon
+      for (const loot of Array.from(liveZone.loot.values())) {
+        if (loot.item?.templateId === 'pq_coupon') {
+          hero.x = loot.x;
+          hero.y = loot.y;
+          world.handleMessage(hero.id, { type: 'pickup_loot', lootId: loot.id }, 2200 + i * 1500);
+        }
+      }
+    }
+    world.tick(10_000);
+    expect(liveZone.pq?.stageIndex).toBe(1); // Advanced to Stage 2: 3-Plate Rune Combination!
+    expect(getLatestSnap()?.pq?.stageTitle).toContain('Rune Combination');
+
+    // 2. Stage 2: 3-Plate Rune Combination Puzzle -> cycle plates until all 3 match runeSolution!
+    const sol = liveZone.pq!.runeSolution!;
+    expect(sol.length).toBe(3);
+    for (let i = 0; i < liveZone.obelisks.length; i++) {
+      const ob = liveZone.obelisks[i];
+      hero.x = ob.x;
+      hero.y = ob.y + 1;
+      let safety = 0;
+      while ((ob.runeIndex ?? 0) !== sol[i] && safety < 4) {
+        world.handleMessage(hero.id, { type: 'interact_obelisk', obeliskId: ob.id }, 11_000 + i * 500 + safety * 100);
+        safety++;
+      }
+    }
+    world.tick(13_000);
+    expect(liveZone.pq?.stageIndex).toBe(2); // Solved Rune Puzzle -> Advanced to Stage 3: Boss!
+    expect(liveZone.obelisks.every((o) => o.activated)).toBe(true);
+
+    // 3. Stage 3: Defeat Vault Boss -> completes PQ, grants PQ Tokens & opens 45s Bonus Treasure Room (6 chests)!
+    const boss = Array.from(liveZone.monsters.values()).find((m) => m.isBoss)!;
+    expect(boss).toBeTruthy();
+    boss.hp = 1;
+    hero.x = boss.x - 1;
+    hero.y = boss.y;
+    world.handleMessage(hero.id, { type: 'target', monsterId: boss.id, hold: false }, 14_000);
+    world.tick(14_050);
+
+    const bonusSnap = getLatestSnap()!;
+    expect(bonusSnap.pq?.completed).toBe(true);
+    expect(bonusSnap.pq?.bonusRoomActive).toBe(true);
+    expect((bonusSnap.pq?.bonusTimeLeftMs ?? 0)).toBeGreaterThan(30_000);
+    expect((bonusSnap.pqBonusChests ?? []).length).toBe(6);
+    expect(hero.diaryStats?.pqClears).toBe(1);
+
+    const tokensAfterClear = hero.inventory.find((i) => i.templateId === 'pq_token')?.quantity ?? 0;
+    expect(tokensAfterClear).toBeGreaterThanOrEqual(4); // Kerning Vault grants 4 PQ Tokens!
+
+    // 4. Tap & open 2 Golden Bonus Treasure Chests for extra gold + PQ Tokens!
+    const goldBeforeChests = hero.gold;
+    for (let i = 0; i < 2; i++) {
+      const ch = liveZone.pqBonusChests[i];
+      hero.x = ch.x;
+      hero.y = ch.y + 1;
+      world.handleMessage(hero.id, { type: 'pq_open_chest', chestId: ch.id }, 15_000 + i * 200);
+    }
+    expect(liveZone.pqBonusChests[0].opened).toBe(true);
+    expect(liveZone.pqBonusChests[1].opened).toBe(true);
+    expect(hero.gold).toBeGreaterThan(goldBeforeChests);
+
+    const tokensAfterChests = hero.inventory.find((i) => i.templateId === 'pq_token')?.quantity ?? 0;
+    expect(tokensAfterChests).toBeGreaterThanOrEqual(6); // Enough to redeem Kerning Ribbon Cap (6 Tokens)!
+
+    // 5. Redeem Epic Kerning Ribbon Cap from Lyra's PQ Commendation Token Shop!
+    world.handleMessage(hero.id, { type: 'pq_buy_reward', templateId: 'pq_ribbon_cap' }, 16_000);
+    const ribbonCap = hero.inventory.find((i) => i.templateId === 'pq_ribbon_cap');
+    expect(ribbonCap).toBeTruthy();
+    expect(ribbonCap?.rarity).toBe('epic');
+    expect(ribbonCap?.legendaryAspect).toBeTruthy();
+    expect(hero.collectionLog?.pq_ribbon_cap).toBe(1);
+    const tokensAfterRedeem = hero.inventory.find((i) => i.templateId === 'pq_token')?.quantity ?? 0;
+    expect(tokensAfterRedeem).toBe(tokensAfterChests - 6);
+  });
+
+  it('caps parties at 4, supports direct invites/promote/kick, and splits XP with a scaling bonus pool that grows with party size', async () => {
+    expect(MAX_PARTY_SIZE).toBe(4);
+    expect(getPartyXpPoolMultiplier(1)).toBe(1.0);
+    expect(getPartyXpPoolMultiplier(2)).toBe(1.2);
+    expect(getPartyXpPoolMultiplier(3)).toBe(1.45);
+    expect(getPartyXpPoolMultiplier(4)).toBe(1.8);
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.4);
+    const msgsA: ServerMessage[] = [];
+    const msgsB: ServerMessage[] = [];
+    const msgsC: ServerMessage[] = [];
+    const msgsD: ServerMessage[] = [];
+    const msgsE: ServerMessage[] = [];
+
+    const p1 = await world.addPlayer('LeaderOne', 'knight', (m) => msgsA.push(m));
+    const p2 = await world.addPlayer('AllyTwo', 'wizard', (m) => msgsB.push(m));
+    const p3 = await world.addPlayer('AllyThree', 'ranger', (m) => msgsC.push(m));
+    const p4 = await world.addPlayer('AllyFour', 'knight', (m) => msgsD.push(m));
+    const p5 = await world.addPlayer('FifthWheel', 'wizard', (m) => msgsE.push(m));
+
+    // Helper to kill one 28-XP Emerald Slime in Meadows with p1 and measure exact XP granted per member
+    type MeadowsMob = { id: string; templateId: string; hp: number; maxHp: number; x: number; y: number };
+    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, MeadowsMob> }> }).zones.get('meadows')!;
+    const killSlimeAndMeasure = (now: number) => {
+      const slime = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'emerald_slime')!;
+      slime.hp = 1;
+      p1.zoneId = 'meadows';
+      p1.x = slime.x - 1;
+      p1.y = slime.y;
+      world.handleMessage(p1.id, { type: 'target', monsterId: slime.id, hold: false }, now);
+      world.tick(now + 50);
+      // Respawn slime immediately for next size measurement
+      slime.hp = slime.maxHp;
+    };
+
+    p1.zoneId = 'meadows';
+    p1.xp = 0;
+    killSlimeAndMeasure(2000);
+    const soloXp = p1.xp; // 28 * 1.0 / 1 = 28
+    expect(soloXp).toBe(28);
+
+    // Direct invite AllyTwo (auto-creates party!) -> AllyTwo accepts -> 2-player scaling pool (+20% = 33.6 -> 17 each = 34 total!)
+    world.handleMessage(p1.id, { type: 'party_invite', targetName: 'AllyTwo' }, 3000);
+    const latestB = msgsB.filter((m) => m.type === 'state').at(-1);
+    expect(latestB && latestB.type === 'state' && (latestB.pendingPartyInvites?.length ?? 0)).toBe(1);
+    world.handleMessage(p2.id, { type: 'party_respond_invite', partyId: p1.partyId!, accept: true }, 3100);
+    expect(p2.partyId).toBe(p1.partyId);
+
+    p2.zoneId = 'meadows';
+    p1.xp = 0;
+    p2.xp = 0;
+    killSlimeAndMeasure(5000);
+    expect(p1.xp).toBe(Math.round((28 * 1.2) / 2)); // 17
+    expect(p2.xp).toBe(p1.xp);
+    expect(p1.xp * 2).toBeGreaterThan(soloXp); // Total party XP pool > solo XP!
+
+    // Invite AllyThree -> 3-player scaling pool (+45% = 40.6 -> 14 each = 42 total!)
+    world.handleMessage(p1.id, { type: 'party_invite', targetName: 'AllyThree' }, 6000);
+    world.handleMessage(p3.id, { type: 'party_respond_invite', partyId: p1.partyId!, accept: true }, 6100);
+    p3.zoneId = 'meadows';
+    p1.xp = 0;
+    p2.xp = 0;
+    p3.xp = 0;
+    killSlimeAndMeasure(8000);
+    expect(p1.xp).toBe(Math.round((28 * 1.45) / 3)); // 14
+    expect(p3.xp).toBe(p1.xp);
+    expect(p1.xp * 3).toBeGreaterThan(17 * 2); // 3-player bonus pool bigger than 2-player pool!
+
+    // Invite AllyFour -> 4-player max scaling pool (+80% = 50.4 -> 13 each = 52 total!)
+    world.handleMessage(p1.id, { type: 'party_invite', targetName: 'AllyFour' }, 9000);
+    world.handleMessage(p4.id, { type: 'party_respond_invite', partyId: p1.partyId!, accept: true }, 9100);
+    p4.zoneId = 'meadows';
+    p1.xp = 0;
+    p2.xp = 0;
+    p3.xp = 0;
+    p4.xp = 0;
+    killSlimeAndMeasure(11_000);
+    expect(p1.xp).toBe(Math.round((28 * 1.8) / 4)); // 13
+    expect(p4.xp).toBe(p1.xp);
+    expect(p1.xp * 4).toBeGreaterThan(14 * 3); // 4-player bonus pool biggest of all!
+
+    // 5th player cannot join or be invited (hard cap 4/4)
+    world.handleMessage(p1.id, { type: 'party_invite', targetName: 'FifthWheel' }, 12_000);
+    world.handleMessage(p5.id, { type: 'party_join', partyId: p1.partyId! }, 12_100);
+    expect(p5.partyId).toBeNull();
+
+    // Promote AllyTwo to leader & kick AllyFour
+    world.handleMessage(p1.id, { type: 'party_promote', memberId: p2.id }, 12_200);
+    world.handleMessage(p2.id, { type: 'party_kick', memberId: p4.id }, 12_300);
+    expect(p4.partyId).toBeNull();
+  });
+
+  it('applies auto party-wide buffs, positional ground-circle buffs (Circle of Protection), and monster Poison/Chill debuffs', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.15);
+    const kMsgs: ServerMessage[] = [];
+    const wMsgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('WardKnight', 'knight', (m) => kMsgs.push(m));
+    const wiz = await world.addPlayer('PartyMage', 'wizard', (m) => wMsgs.push(m));
+
+    knight.level = 5;
+    knight.mp = 200;
+    knight.maxMp = 200;
+    knight.zoneId = 'meadows';
+    knight.x = 10;
+    knight.y = 10;
+    wiz.level = 5;
+    wiz.zoneId = 'meadows';
+    wiz.x = 11.2; // Inside Knight's 2.8-tile Circle of Protection!
+    wiz.y = 10;
+
+    // Form party
+    world.handleMessage(knight.id, { type: 'party_create', name: 'Aegis Squad' }, 1000);
+    world.handleMessage(wiz.id, { type: 'party_join', partyId: knight.partyId! }, 1050);
+
+    // Bind War Cry (auto party_buff) & Circle of Protection (positional aura_circle)
+    world.handleMessage(
+      knight.id,
+      { type: 'set_action_bars', actionBars: [['knight_war_cry', 'knight_circle_of_protection', 'knight_shield_block']], activeActionBar: 0 },
+      1100
+    );
+
+    const wizStatsBefore = computePlayerStats(wiz, 1200);
+
+    // 1. Cast auto party-wide Valenhold War Cry -> auto-applies to BOTH Knight & Wizard in zone!
+    world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_war_cry' }, 1200);
+    expect(knight.buffs.some((b) => b.id === 'party_war_cry' && b.kind === 'buff')).toBe(true);
+    expect(wiz.buffs.some((b) => b.id === 'party_war_cry' && b.iconKey === 'war_banner')).toBe(true);
+    const wizStatsWarCry = computePlayerStats(wiz, 1250);
+    expect(wizStatsWarCry.defense).toBe(wizStatsBefore.defense + 10);
+
+    // 2. Cast Circle of Protection -> glowing ground circle spawns and buffs allies standing INSIDE!
+    world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_circle_of_protection' }, 1300);
+    world.tick(1350);
+    const stateSnap = wMsgs.filter((m) => m.type === 'state').at(-1);
+    expect(stateSnap && stateSnap.type === 'state' && (stateSnap.snapshot.groundAuras?.length ?? 0)).toBe(1);
+    expect(knight.buffs.some((b) => b.id === 'aura_protection')).toBe(true);
+    expect(wiz.buffs.some((b) => b.id === 'aura_protection')).toBe(true);
+    const wizStatsInside = computePlayerStats(wiz, 1360);
+    expect(wizStatsInside.defense).toBe(wizStatsWarCry.defense + 22);
+    expect(wizStatsInside.damageReductionPct).toBeCloseTo(0.25, 2);
+
+    // Move Wizard OUTSIDE the 2.8-tile circle -> Circle of Protection immediately drops off Wizard while Knight keeps it!
+    wiz.x = 18;
+    wiz.y = 10;
+    world.tick(1500);
+    expect(wiz.buffs.some((b) => b.id === 'aura_protection')).toBe(false);
+    expect(knight.buffs.some((b) => b.id === 'aura_protection')).toBe(true);
+
+    // 3. Negative Debuff: Briar Spider inflicts Venom Poison (DoT) and Crypt Skeleton inflicts Crypt Chill (slow)
+    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; name: string; x: number; y: number; level: number }> }> }).zones.get('meadows')!;
+    const spider = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'briar_spider')!;
+    expect(spider).toBeTruthy();
+    const internalWorld = world as unknown as {
+      players: Map<string, { lastRegenAt: number; lastCombatAt: number }>;
+      applyMonsterHitToPlayer: (mon: unknown, atk: number, sp: unknown, zone: unknown, nowMs: number) => void;
+    };
+    const wizSp = internalWorld.players.get(wiz.id)!;
+    wiz.hp = wiz.maxHp;
+    wiz.shieldHp = 0;
+    internalWorld.applyMonsterHitToPlayer(spider, 24, wizSp, meadows, 2000);
+    const poisonBuff = wiz.buffs.find((b) => b.id === 'debuff_poison');
+    expect(poisonBuff).toBeTruthy();
+    expect(poisonBuff?.kind).toBe('debuff');
+    expect(poisonBuff?.iconKey).toBe('poison');
+    expect((poisonBuff?.dotDamagePerTick ?? 0)).toBeGreaterThan(0);
+
+    // Advance 2s regen tick while in combat -> Poison deals DoT damage!
+    const hpBeforePoisonTick = wiz.hp;
+    wizSp.lastRegenAt = 2000;
+    wizSp.lastCombatAt = 3500;
+    world.tick(4100);
+    expect(wiz.hp).toBeLessThan(hpBeforePoisonTick);
+
+    // Crypt Skeleton hit inflicts Crypt Chill (-25% move speed)
+    const speedBeforeChill = getPlayerMoveSpeedMultiplier(wiz, 4200);
+    const ruins = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; name: string; x: number; y: number; level: number }> }> }).zones.get('ruins')!;
+    const skel = Array.from(ruins.monsters.values()).find((m) => m.templateId === 'crypt_skeleton')!;
+    wiz.zoneId = 'ruins';
+    internalWorld.applyMonsterHitToPlayer(skel, 30, wizSp, ruins, 4200);
+    expect(wiz.buffs.some((b) => b.id === 'debuff_chill' && b.kind === 'debuff')).toBe(true);
+    expect(getPlayerMoveSpeedMultiplier(wiz, 4250)).toBeLessThan(speedBeforeChill);
+  });
+
+  it('persists Guilds with tags, invites, GP leveling, Guild Perks, Rally Banner, ranks, MOTD, and Guild-only chat', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.3);
+    const leaderMsgs: ServerMessage[] = [];
+    const allyMsgs: ServerMessage[] = [];
+    const outsiderMsgs: ServerMessage[] = [];
+
+    const leader = await world.addPlayer('GuildMaster', 'knight', (m) => leaderMsgs.push(m));
+    const ally = await world.addPlayer('GuildRecruit', 'ranger', (m) => allyMsgs.push(m));
+    const outsider = await world.addPlayer('SoloWanderer', 'wizard', (m) => outsiderMsgs.push(m));
+    leader.gold = 300;
+
+    // 1. Found Guild [DAWN] Dawnblades (costs 100g)
+    world.handleMessage(
+      leader.id,
+      { type: 'guild_create', name: 'Dawnblades', tag: 'dawn', emblem: 'crown', color: '#f59e0b' },
+      1000
+    );
+    expect(leader.gold).toBe(200);
+    expect(leader.guildTag).toBe('DAWN');
+    expect(leader.guildLevel).toBe(1);
+
+    // 2. Invite recruit -> recruit accepts -> gets [DAWN] tag & overhead PublicPlayer guildTag
+    world.handleMessage(leader.id, { type: 'guild_invite', targetName: 'GuildRecruit' }, 1100);
+    world.handleMessage(ally.id, { type: 'guild_respond_invite', guildId: leader.guildId!, accept: true }, 1200);
+    expect(ally.guildId).toBe(leader.guildId);
+    expect(ally.guildTag).toBe('DAWN');
+    world.tick(1250);
+    const snap = leaderMsgs.filter((m) => m.type === 'state').at(-1);
+    expect(snap && snap.type === 'state' && snap.snapshot.players.find((p) => p.id === leader.id)?.guildTag).toBe('DAWN');
+
+    // 3. Guild Chat delivers strictly to Guild members, never to outsiders!
+    leaderMsgs.length = 0;
+    allyMsgs.length = 0;
+    outsiderMsgs.length = 0;
+    world.handleMessage(leader.id, { type: 'chat', channel: 'guild', text: 'Rally at Mirrorlake!' }, 1300);
+    expect(leaderMsgs.some((m) => m.type === 'chat' && m.message.channel === 'guild')).toBe(true);
+    expect(allyMsgs.some((m) => m.type === 'chat' && m.message.channel === 'guild')).toBe(true);
+    expect(outsiderMsgs.some((m) => m.type === 'chat' && m.message.channel === 'guild')).toBe(false);
+
+    // 4. Guild Rally Banner buffs guildmates in same zone & enforces 60s cooldown
+    world.handleMessage(leader.id, { type: 'guild_rally' }, 1400);
+    expect(leader.buffs.some((b) => b.id === 'guild_rally_banner' && b.iconKey === 'guild_banner')).toBe(true);
+    expect(ally.buffs.some((b) => b.id === 'guild_rally_banner')).toBe(true);
+    expect(outsider.buffs.some((b) => b.id === 'guild_rally_banner')).toBe(false);
+
+    // 5. Update MOTD, promote recruit to officer, level Guild via GP to Lv.3 -> Guild Armory (+6 ATK/MAG, +35 Max HP)!
+    world.handleMessage(leader.id, { type: 'guild_set_motd', motd: 'Rift Raid tonight at 8pm!' }, 1500);
+    world.handleMessage(leader.id, { type: 'guild_set_rank', memberId: ally.id, rank: 'officer' }, 1600);
+    const statsLv1 = computePlayerStats(leader, 1700);
+    (world as unknown as { awardGuildContribution: (sp: unknown, amt: number, now: number) => void }).awardGuildContribution(
+      (world as unknown as { players: Map<string, unknown> }).players.get(leader.id),
+      1500,
+      1750
+    );
+    expect(leader.guildLevel).toBeGreaterThanOrEqual(3);
+    const statsLv3 = computePlayerStats(leader, 1800);
+    expect(statsLv3.attackPower).toBeGreaterThanOrEqual(statsLv1.attackPower + 6);
+    expect(statsLv3.maxHp).toBeGreaterThanOrEqual(statsLv1.maxHp + 35);
+
+    // 6. Flush & reload into a fresh GameWorld -> Guild persists intact!
+    await world.flushDirtySaves();
+    const world2 = new GameWorld(store, () => 0.3);
+    await world2.init();
+    const reloadedMsgs: ServerMessage[] = [];
+    const reloadedLeader = await world2.addPlayer('GuildMaster', 'knight', (m) => reloadedMsgs.push(m));
+    expect(reloadedLeader.guildTag).toBe('DAWN');
+    expect(reloadedLeader.guildLevel).toBeGreaterThanOrEqual(3);
+    const welcomeMsg = reloadedMsgs.find((m) => m.type === 'welcome');
+    expect(welcomeMsg && welcomeMsg.type === 'welcome' && welcomeMsg.guild?.motd).toBe('Rift Raid tonight at 8pm!');
+  });
+
+  it('unlocks and auto-binds MapleStory-style 2nd Job specialization spells (Fire Mage vs Ice Mage) and blocks rival job spells', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.35);
+    const fireMsgs: ServerMessage[] = [];
+    const iceMsgs: ServerMessage[] = [];
+
+    const fireWiz = await world.addPlayer('PyroWizard', 'wizard', (m) => fireMsgs.push(m));
+    const iceWiz = await world.addPlayer('CryoWizard', 'wizard', (m) => iceMsgs.push(m));
+    fireWiz.level = 10;
+    fireWiz.mp = 250;
+    fireWiz.maxMp = 250;
+    iceWiz.level = 10;
+    iceWiz.mp = 250;
+    iceWiz.maxMp = 250;
+
+    // Before specialization, Wizard only sees base Wizard spells (no pyro/cryo exclusives)
+    expect(getSpellsForClass('wizard').some((s) => s.id === 'pyro_inferno_meteor')).toBe(false);
+    expect(getSubClassSpells('pyromancer').map((s) => s.id)).toEqual(['pyro_inferno_meteor', 'pyro_flame_aura']);
+    expect(getSubClassSpells('cryomancer').map((s) => s.id)).toEqual(['cryo_glacial_blizzard', 'cryo_frost_armor']);
+
+    // 1. Advance PyroWizard to Fire Mage (pyromancer) -> auto-binds Inferno Meteor & Blazing Mantle!
+    world.handleMessage(fireWiz.id, { type: 'choose_subclass', subClass: 'pyromancer' }, 1000);
+    expect(fireWiz.subClass).toBe('pyromancer');
+    const fireFlatBars = (fireWiz.actionBars ?? []).flat();
+    expect(fireFlatBars).toContain('pyro_inferno_meteor');
+    expect(fireFlatBars).toContain('pyro_flame_aura');
+    expect(getSpellsForClass('wizard', fireWiz.subClass).some((s) => s.id === 'pyro_inferno_meteor')).toBe(true);
+
+    // Cast Fire Mage self-buff Blazing Mantle (+26 MAG amplified by Fire Mage +18% MAG passive, +15% Crit)
+    const statsBefore = computePlayerStats(fireWiz, 1100);
+    world.handleMessage(fireWiz.id, { type: 'cast_spell', spellId: 'pyro_flame_aura' }, 1100);
+    expect(fireWiz.buffs.some((b) => b.id === 'self_flame_aura' && b.iconKey === 'flame_aura')).toBe(true);
+    const statsAfter = computePlayerStats(fireWiz, 1150);
+    expect(statsAfter.magicPower).toBeGreaterThanOrEqual(statsBefore.magicPower + 26);
+    expect(statsAfter.critChance).toBe(statsBefore.critChance + 15);
+
+    // Attempting to cast rival Ice Mage spell is rejected!
+    fireMsgs.length = 0;
+    world.handleMessage(fireWiz.id, { type: 'cast_spell', spellId: 'cryo_frost_armor' }, 1200);
+    expect(fireWiz.buffs.some((b) => b.id === 'self_frost_armor')).toBe(false);
+    expect(fireMsgs.some((m) => m.type === 'toast' && m.text.includes('2nd Job Specialization'))).toBe(true);
+
+    // 2. Advance CryoWizard to Ice Mage (cryomancer) -> auto-binds Glacial Blizzard & Permafrost Armor!
+    world.handleMessage(iceWiz.id, { type: 'choose_subclass', subClass: 'cryomancer' }, 1300);
+    expect(iceWiz.subClass).toBe('cryomancer');
+    const iceFlatBars = (iceWiz.actionBars ?? []).flat();
+    expect(iceFlatBars).toContain('cryo_glacial_blizzard');
+    expect(iceFlatBars).toContain('cryo_frost_armor');
+
+    // Cast Ice Mage Permafrost Armor -> grants Shield +20 DEF +18 MAG +15% Damage Reduction!
+    world.handleMessage(iceWiz.id, { type: 'cast_spell', spellId: 'cryo_frost_armor' }, 1400);
+    expect(iceWiz.shieldHp).toBeGreaterThanOrEqual(90);
+    expect(iceWiz.buffs.some((b) => b.id === 'self_frost_armor' && b.iconKey === 'frost_armor')).toBe(true);
+    expect(computePlayerStats(iceWiz, 1450).damageReductionPct).toBeCloseTo(0.15, 2);
+  });
 });
+
+
 

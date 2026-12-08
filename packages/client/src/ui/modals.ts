@@ -3,15 +3,23 @@ import {
   checkItemStatRequirements,
   checkQuestRequirements,
   CLASS_DEFS,
+  COLLECTION_LOG_CATEGORIES,
+  computeGuildBonuses,
   computePlayerStats,
   COOKING_RECIPES,
   CORE_STAT_KEYS,
   CORE_STAT_META,
+  evaluateDiaryProgress,
   FISHING_SPOT_TIERS,
   getBestToolInInventory,
   getBranchPointsSpent,
+  getCollectionLogSummary,
   getConsumableQuantity,
+  getCookingBurnChance,
+  getDefaultScrollSlots,
   getEffectiveItemStats,
+  getPartyXpBonusPct,
+  getPartyXpPoolMultiplier,
   getPlayerCoreStats,
   getPlayerQuestPoints,
   getQuestProgress,
@@ -25,36 +33,62 @@ import {
   getSpellsForClass,
   getStageProgressCounts,
   getSubClassesForClass,
+  getSubClassSpells,
   getUpgradeTier,
+  GUILD_COLORS,
+  GUILD_CREATE_COST,
+  GUILD_EMBLEMS,
+  GUILD_PERKS,
+  GUILD_RALLY_COOLDOWN_MS,
+  hasDiaryPerk,
   hasQuestUnlock,
   ITEM_TEMPLATES,
+  LEGENDARY_ASPECTS,
   MAX_ACTION_BARS,
+  MAX_BANK_SIZE,
+  MAX_GUILD_MEMBERS,
   MAX_INVENTORY_SIZE,
+  MAX_PARTY_SIZE,
+  MAX_RIFT_TIER,
   MAX_UPGRADE_LEVEL,
   MERCHANT_STOCK,
+  MINING_ORE_TIERS,
   MONSTER_TEMPLATES,
   PQ_LIST,
+  PQ_SHOP_STOCK,
   QUEST_DEFINITIONS,
   QUEST_LIST,
   QUEST_UNLOCK_METADATA,
   RARITY_ORDER,
   RARITY_TABLE,
+  RIFT_TIERS,
+  SCROLL_TEMPLATE_IDS,
+  SET_BONUS_DEFS,
   SKILLING_VENDOR_STOCK,
+  SMITHING_RECIPES,
   SPELLS,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
   WOODCUTTING_TREE_TIERS,
+  ZONE_DIARIES,
   type ChatMessage,
   type ClientMessage,
   type CoreStatKey,
   type EquipSlot,
+  type GuildEmblem,
+  type GuildState,
+  type GuildSummary,
   type ItemInstance,
   type NpcDialoguePayload,
   type PartyState,
+  type PendingGuildInvite,
+  type PendingPartyInvite,
   type PlayerState,
+  type PublicPlayer,
   type QuestCompleteEvent,
   type QuestStatus,
   type Rarity,
+  type ScrollResult,
   type StatBlock,
   type SubClassId,
   type UpgradeResult
@@ -71,6 +105,7 @@ import {
 
 export type ModalId =
   | 'inventory'
+  | 'bank'
   | 'talents'
   | 'quests'
   | 'dialogue'
@@ -79,8 +114,10 @@ export type ModalId =
   | 'spells'
   | 'skills'
   | 'cooking'
+  | 'smithing'
   | 'skilling_vendor'
   | 'party'
+  | 'guild'
   | 'codex'
   | 'chat'
   | 'merchant'
@@ -88,13 +125,23 @@ export type ModalId =
 
 export type QuestFilterMode = 'all' | QuestStatus;
 export type TalentsTabMode = 'stats' | 'tree' | 'job';
+export type SkillsTabMode = 'skills' | 'collection' | 'diaries';
+export type BankFilterMode = 'all' | 'equipment' | 'material' | 'consumable' | 'scroll';
 
 let paperDollPose: 'idle' | 'attack' = 'idle';
 let paperDollFlip = false;
+let guildCreateEmblem: GuildEmblem = 'shield';
+let guildCreateColor = GUILD_COLORS[0].hex;
 
 export interface ModalContext {
   player: PlayerState;
   parties: PartyState[];
+  guild: GuildState | null;
+  guildDirectory: GuildSummary[];
+  pendingPartyInvites: PendingPartyInvite[];
+  pendingGuildInvites: PendingGuildInvite[];
+  nearbyPlayers: PublicPlayer[];
+  serverNow: number;
   chatLog: ChatMessage[];
   selectedForgeItemId: string | null;
   selectedActionBarIdx: number;
@@ -103,11 +150,15 @@ export interface ModalContext {
   questFilter: QuestFilterMode;
   questSearch: string;
   talentsTab: TalentsTabMode;
+  skillsTab: SkillsTabMode;
+  bankFilter: BankFilterMode;
   activeDialogue: NpcDialoguePayload | null;
   questCompleteEvent: QuestCompleteEvent | null;
   useSafeCharm: boolean;
   lastUpgradeResult: UpgradeResult | null;
+  lastScrollResult: ScrollResult | null;
   cookingCampfireName: string;
+  smithingAnvilName: string;
   showMinimap: boolean;
   minimapScale: number;
   soundEnabled: boolean;
@@ -120,6 +171,8 @@ export interface ModalContext {
   onSetQuestFilter: (filter: QuestFilterMode) => void;
   onSetQuestSearch: (query: string) => void;
   onSetTalentsTab: (tab: TalentsTabMode) => void;
+  onSetSkillsTab: (tab: SkillsTabMode) => void;
+  onSetBankFilter: (filter: BankFilterMode) => void;
   onQuestDialogueAction: (
     npcId: string,
     action: 'accept_quest' | 'advance_quest' | 'open_service' | 'close',
@@ -130,6 +183,7 @@ export interface ModalContext {
   onChangeMinimapScale: (scale: number) => void;
   onToggleSound: (enabled: boolean) => void;
   onCycleZoom: () => void;
+  onOpenModal?: (modal: ModalId) => void;
   onClose: () => void;
 }
 
@@ -156,23 +210,29 @@ function formatStats(stats: StatBlock): string {
 const SLOT_LABELS: Record<EquipSlot, string> = {
   helm: 'Helm',
   armor: 'Armor',
+  gloves: 'Gloves',
   boots: 'Boots',
   weapon: 'Weapon',
   offhand: 'Offhand',
+  cape: 'Cape',
+  amulet: 'Amulet',
   ring: 'Ring'
 };
 
 const SLOT_PLACEHOLDER_ICONS: Record<EquipSlot, string> = {
   helm: 'iron_coif',
   armor: 'squire_hauberk',
+  gloves: 'leather_bracers',
   boots: 'strider_boots',
   weapon: 'iron_runeblade',
   offhand: 'oak_buckler',
+  cape: 'traveler_cloak',
+  amulet: 'bronze_talisman',
   ring: 'signet_of_lutik'
 };
 
-const LEFT_EQUIP_SLOTS: EquipSlot[] = ['helm', 'armor', 'boots'];
-const RIGHT_EQUIP_SLOTS: EquipSlot[] = ['weapon', 'offhand', 'ring'];
+const LEFT_EQUIP_SLOTS: EquipSlot[] = ['helm', 'armor', 'gloves', 'boots'];
+const RIGHT_EQUIP_SLOTS: EquipSlot[] = ['weapon', 'offhand', 'cape', 'amulet', 'ring'];
 
 function renderItemIconTile(
   templateId: string,
@@ -243,6 +303,8 @@ export function getModalTitle(modal: ModalId): string {
   switch (modal) {
     case 'inventory':
       return 'Bag & Equipment';
+    case 'bank':
+      return 'Valenhold Bank Vault (60 Slots)';
     case 'talents':
       return 'Character Stats, Skill Tree & 2nd Job';
     case 'quests':
@@ -252,21 +314,25 @@ export function getModalTitle(modal: ModalId): string {
     case 'quest_complete':
       return 'Quest Complete!';
     case 'forge':
-      return 'Blacksmith Forge (+0 to +10)';
+      return 'Blacksmith Forge (+10 & Scroll Slotting)';
     case 'spells':
       return 'Action Bars & Abilities';
     case 'skills':
-      return 'Skills & Gathering';
+      return 'Skills, Collection Log & Diaries';
     case 'cooking':
       return 'Campfire Cooking';
+    case 'smithing':
+      return 'Furnace & Anvil Smithing';
     case 'skilling_vendor':
-      return 'Angler & Woodsman Outfitter';
+      return 'Gathering Tools Outfitter';
     case 'party':
-      return 'Parties & Dungeon PQs';
+      return 'Parties, Rifts & Dungeon PQs';
+    case 'guild':
+      return 'Guild Hall & Perks';
     case 'codex':
       return 'Rarity & Drop Rate Codex';
     case 'chat':
-      return 'Realm & Party Chat';
+      return 'Realm, Party & Guild Chat';
     case 'merchant':
       return 'Quartermaster Shop';
     case 'settings':
@@ -278,6 +344,9 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
   switch (modal) {
     case 'inventory':
       renderInventory(container, ctx);
+      break;
+    case 'bank':
+      renderBank(container, ctx);
       break;
     case 'talents':
       renderTalents(container, ctx);
@@ -303,11 +372,17 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
     case 'cooking':
       renderCooking(container, ctx);
       break;
+    case 'smithing':
+      renderSmithing(container, ctx);
+      break;
     case 'skilling_vendor':
       renderSkillingVendor(container, ctx);
       break;
     case 'party':
       renderPartyAndPq(container, ctx);
+      break;
+    case 'guild':
+      renderGuild(container, ctx);
       break;
     case 'codex':
       renderCodex(container);
@@ -322,6 +397,33 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
       renderSettings(container, ctx);
       break;
   }
+}
+
+function getItemScrollBadge(item: ItemInstance): string {
+  if (item.kind !== 'equipment') return '';
+  const tpl = ITEM_TEMPLATES[item.templateId];
+  const slotsLeft =
+    typeof item.scrollSlotsRemaining === 'number'
+      ? item.scrollSlotsRemaining
+      : tpl
+        ? getDefaultScrollSlots(tpl)
+        : 5;
+  const passed = item.scrollSuccesses ?? 0;
+  return `<span class="scroll-slot-pill">Slots: ${slotsLeft}${passed > 0 ? ` • +${passed} Scrolled` : ''}</span>`;
+}
+
+function renderLegendaryAspectCallout(item: ItemInstance, compact = false): string {
+  if (!item.legendaryAspect) return '';
+  const aspect = LEGENDARY_ASPECTS[item.legendaryAspect];
+  if (!aspect) return '';
+  if (compact) {
+    return `<div class="aspect-callout aspect-callout-sm" title="${esc(aspect.description)}"><strong>★ ${esc(aspect.name)}</strong></div>`;
+  }
+  return `
+    <div class="aspect-callout">
+      <strong>★ ${esc(aspect.name)}</strong>
+      <span>${esc(aspect.description)}</span>
+    </div>`;
 }
 
 function renderEquipSlotCard(player: PlayerState, slot: EquipSlot): string {
@@ -344,6 +446,8 @@ function renderEquipSlotCard(player: PlayerState, slot: EquipSlot): string {
   }
   const r = RARITY_TABLE[item.rarity];
   const eff = getEffectiveItemStats(item);
+  const sid = item.setId ?? ITEM_TEMPLATES[item.templateId]?.setId;
+  const setTag = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)}</span>` : '';
   return `
     <div class="equip-slot-card" data-slot="${slot}" style="border-color: ${r.color}66">
       ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, compact: true })}
@@ -353,6 +457,8 @@ function renderEquipSlotCard(player: PlayerState, slot: EquipSlot): string {
           <span class="equip-slot-tag">${SLOT_LABELS[slot]}</span>
         </div>
         <div class="item-stats-line">${formatStats(eff)}</div>
+        ${renderLegendaryAspectCallout(item, true)}
+        <div class="item-meta-pills">${getItemScrollBadge(item)}${setTag}</div>
         <div class="item-actions">
           <button type="button" class="btn-secondary btn-xs" data-unequip="${slot}">Unequip</button>
           <button type="button" class="btn-secondary btn-xs" data-goto-forge="${item.id}">Forge</button>
@@ -374,6 +480,58 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
 
   const leftSlots = LEFT_EQUIP_SLOTS.map((slot) => renderEquipSlotCard(player, slot)).join('');
   const rightSlots = RIGHT_EQUIP_SLOTS.map((slot) => renderEquipSlotCard(player, slot)).join('');
+
+  const activeSetsHtml =
+    stats.activeSets.length > 0
+      ? `
+        <div class="active-sets-card">
+          <div class="section-heading" style="margin:0 0 6px 0;">Equipment Set Bonuses</div>
+          <div class="active-sets-list">
+            ${stats.activeSets
+              .map((s) => {
+                const def = SET_BONUS_DEFS[s.id];
+                const tiers = def.tiers
+                  .map(
+                    (t) =>
+                      `<span class="set-tier-chip ${s.equippedCount >= t.pieces ? 'active' : 'inactive'}">(${t.pieces}pc) ${esc(t.label)}</span>`
+                  )
+                  .join('');
+                return `
+                  <div class="active-set-row">
+                    <strong style="color:${s.color}">${esc(s.name)} (${s.equippedCount}/${s.totalPieces})</strong>
+                    <div class="set-tier-chips">${tiers}</div>
+                  </div>`;
+              })
+              .join('')}
+          </div>
+        </div>`
+      : '';
+
+  const questPouch = player.questItems ?? [];
+  const questPouchHtml = `
+    <div class="quest-pouch-card">
+      <div class="quick-slots-head">
+        <span class="section-heading" style="margin:0;">Quest Item Pouch (${questPouch.length})</span>
+        <span class="quick-slots-hint">Keepsakes never use backpack slots</span>
+      </div>
+      ${
+        questPouch.length === 0
+          ? '<div style="font-size:0.74rem; color:var(--ink-muted);">Complete quests to earn keepsake seals stored permanently here.</div>'
+          : `<div class="quest-pouch-grid">${questPouch
+              .map(
+                (qi) => `
+                  <div class="quest-pouch-chip" title="${esc(qi.description)}">
+                    <img src="${getItemSpriteDataUrl(qi.icon)}" alt="" class="item-sprite-img quick-slot-img" draggable="false" />
+                    <div>
+                      <strong>${esc(qi.name)}</strong>
+                      <span>${esc(qi.description)}</span>
+                    </div>
+                  </div>`
+              )
+              .join('')}</div>`
+      }
+    </div>
+  `;
 
   const bagCards =
     player.inventory.length === 0
@@ -400,6 +558,9 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
                     .map((k) => `${reqStats[k]} ${CORE_STAT_META[k].label}`)
                     .join(' • ')}${reqCheck.ok ? ' ✓' : ''}</div>`
                 : '';
+            const sid = item.setId ?? tpl?.setId;
+            const setBadge = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)} Set</span>` : '';
+            const scrollBadge = getItemScrollBadge(item);
             return `
               <div class="item-card item-card-with-sprite" style="border-color: ${r.color}44">
                 ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity })}
@@ -409,7 +570,9 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
                     <span class="item-rarity-pill" style="color: ${r.color}">${tagLabel}</span>
                   </div>
                   <div class="item-stats-line">${statLine}</div>
+                  ${renderLegendaryAspectCallout(item)}
                   ${reqLine}
+                  ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
                   <div class="item-actions">
                     ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary" data-equip="${item.id}">Equip</button>` : ''}
                     ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary" data-goto-forge="${item.id}">Forge</button>` : ''}
@@ -447,6 +610,7 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
       </div>
       <div class="paperdoll-col">${rightSlots}</div>
     </div>
+    ${activeSetsHtml}
     <div>
       <div class="stats-summary">
         <div class="stat-box"><span>${player.classId === 'wizard' ? 'MAGIC' : 'ATTACK'}</span><strong>${player.classId === 'wizard' ? stats.magicPower : stats.attackPower}</strong></div>
@@ -479,6 +643,7 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
         </div>
       </div>
     </div>
+    ${questPouchHtml}
     <div>
       <h3 class="section-heading">
         Backpack (${player.inventory.length} / ${MAX_INVENTORY_SIZE})${player.inventory.length >= MAX_INVENTORY_SIZE ? ' <span style="color:var(--warning)">— FULL</span>' : ''}
@@ -550,14 +715,26 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
   const resultBanner = ctx.lastUpgradeResult
     ? `<div class="forge-result ${ctx.lastUpgradeResult.success ? 'ok' : 'fail'}">${esc(ctx.lastUpgradeResult.message)}</div>`
     : '';
+  const scrollBanner = ctx.lastScrollResult
+    ? `<div class="forge-result ${ctx.lastScrollResult.success ? 'ok' : 'fail'}">${esc(ctx.lastScrollResult.message)}</div>`
+    : '';
 
   let forgeDetail = '<p style="color:var(--ink-muted); font-size:0.84rem;">No equipment found to upgrade.</p>';
+  let scrollDetail = '';
   if (selected) {
     const r = RARITY_TABLE[selected.rarity];
     const currentStats = getEffectiveItemStats(selected);
     const nextPreview = tier
       ? getEffectiveItemStats({ ...selected, upgradeLevel: selected.upgradeLevel + 1 })
       : currentStats;
+    const itemTpl = ITEM_TEMPLATES[selected.templateId];
+    const slotsLeft =
+      typeof selected.scrollSlotsRemaining === 'number'
+        ? selected.scrollSlotsRemaining
+        : itemTpl
+          ? getDefaultScrollSlots(itemTpl)
+          : 5;
+    const scrollPassedCount = selected.scrollSuccesses ?? 0;
 
     const canAfford = tier !== null && player.gold >= tier.goldCost && stones >= tier.stoneCost;
     forgeDetail = `
@@ -573,6 +750,10 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
             </div>
             <div class="item-stats-line"><strong>Current:</strong> ${formatStats(currentStats)}</div>
             ${tier ? `<div class="item-stats-line" style="color:#8ae69a;"><strong>Next (+${tier.targetLevel}):</strong> ${formatStats(nextPreview)}</div>` : ''}
+            ${renderLegendaryAspectCallout(selected)}
+            <div class="item-meta-pills" style="margin-top:3px;">
+              <span class="scroll-slot-pill">Scroll Slots Left: ${slotsLeft}${scrollPassedCount > 0 ? ` • Passed ×${scrollPassedCount}` : ''}</span>
+            </div>
           </div>
         </div>
         ${
@@ -587,7 +768,7 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
             tier.downgradeOnFail
               ? `<label class="forge-checkbox">
                   <input id="forge-charm-toggle" type="checkbox" ${ctx.useSafeCharm ? 'checked' : ''} ${charms < 1 ? 'disabled' : ''} />
-                  Use Warding Charm (${charms} owned) — prevents -1 downgrade on fail
+                  Use Warding Charm (${charms} owned) — prevents -1 downgrade / Dark Scroll destruction
                 </label>`
               : `<div style="font-size:0.74rem; color:#8ce09b;">Safe tier (+1 to +4): Failure will NOT downgrade this item.</div>`
           }
@@ -596,6 +777,48 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
           </button>`
             : `<div style="color:var(--gold-bright); font-weight:700;">Max Enhancement (+${MAX_UPGRADE_LEVEL}) Achieved!</div>`
         }
+      </div>`;
+
+    const scrollCards = SCROLL_TEMPLATE_IDS.map((sid) => {
+      const stpl = ITEM_TEMPLATES[sid];
+      const spec = stpl?.scrollSpec;
+      if (!stpl || !spec) return '';
+      const owned = player.inventory.find((i) => i.templateId === sid)?.quantity ?? 0;
+      const compatible = !spec.targetSlots || (selected.slot ? spec.targetSlots.includes(selected.slot) : false);
+      const canApply = compatible && slotsLeft > 0 && owned > 0;
+      const sr = RARITY_TABLE[stpl.defaultRarity ?? 'common'];
+      return `
+        <div class="scroll-apply-card${!compatible ? ' scroll-incompatible' : ''}" style="border-color:${sr.color}44;">
+          ${renderItemIconTile(stpl.id, stpl.defaultRarity ?? 'common', { quantity: owned > 0 ? owned : undefined, compact: true })}
+          <div class="scroll-apply-body">
+            <div class="item-card-top">
+              <strong style="color:${sr.color}; font-size:0.77rem;">${esc(stpl.name)}</strong>
+              <span class="item-rarity-pill">${Math.round(spec.successRate * 100)}% • ×${owned}</span>
+            </div>
+            <div class="item-stats-line">${formatStats(spec.stats)}${spec.destroyOnFailChance ? ' • ⚠ 50% Boom on fail' : ''}</div>
+            ${!compatible ? `<div style="font-size:0.67rem; color:#fca5a5;">Only for ${spec.targetSlots?.join('/')}</div>` : ''}
+          </div>
+          <button type="button" class="btn-secondary btn-xs" data-apply-scroll="${sid}" ${canApply ? '' : 'disabled'}>
+            Apply
+          </button>
+        </div>`;
+    }).join('');
+
+    scrollDetail = `
+      <div class="forge-panel scroll-slotting-panel">
+        <div class="quick-slots-head">
+          <span class="section-heading" style="margin:0;">MapleStory Scroll Slotting (${slotsLeft} Slots Remaining)</span>
+          <span class="quick-slots-hint">Buy scrolls at Quartermaster or loot bosses</span>
+        </div>
+        ${
+          charms > 0
+            ? `<label class="forge-checkbox">
+                <input id="scroll-charm-toggle" type="checkbox" ${ctx.useSafeCharm ? 'checked' : ''} />
+                Protect Dark Chaos Scrolls with Warding Charm (${charms} owned)
+              </label>`
+            : ''
+        }
+        <div class="scroll-apply-grid">${scrollCards}</div>
       </div>`;
   }
 
@@ -624,22 +847,40 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
       <span>Warding Charms: <strong style="color:#8ae69a">${charms}</strong></span>
     </div>
     ${resultBanner}
+    ${scrollBanner}
     ${forgeDetail}
+    ${scrollDetail}
     <div>
-      <h3 class="section-heading">Select Equipment to Upgrade</h3>
+      <h3 class="section-heading">Select Equipment to Enhance or Scroll</h3>
       <div class="equip-grid">${gearList}</div>
     </div>
   `;
 
   const charmCheckbox = container.querySelector<HTMLInputElement>('#forge-charm-toggle');
+  const scrollCharmCheckbox = container.querySelector<HTMLInputElement>('#scroll-charm-toggle');
   charmCheckbox?.addEventListener('change', () => ctx.onToggleSafeCharm(charmCheckbox.checked));
+  scrollCharmCheckbox?.addEventListener('change', () => ctx.onToggleSafeCharm(scrollCharmCheckbox.checked));
 
   container.querySelector('#btn-forge-upgrade')?.addEventListener('click', () => {
     if (!selected) return;
     ctx.send({
       type: 'upgrade_item',
       itemId: selected.id,
-      useSafeCharm: Boolean(charmCheckbox?.checked)
+      useSafeCharm: Boolean(charmCheckbox?.checked ?? ctx.useSafeCharm)
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-apply-scroll]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!selected) return;
+      const scrollId = btn.dataset.applyScroll;
+      if (!scrollId) return;
+      ctx.send({
+        type: 'apply_scroll',
+        itemId: selected.id,
+        scrollTemplateId: scrollId,
+        useSafeCharm: Boolean(scrollCharmCheckbox?.checked ?? ctx.useSafeCharm)
+      });
     });
   });
 
@@ -650,7 +891,7 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
 
 function renderSpells(container: HTMLElement, ctx: ModalContext): void {
   const { player } = ctx;
-  const classSpells = getSpellsForClass(player.classId);
+  const classSpells = getSpellsForClass(player.classId, player.subClass);
   const bars = getPlayerActionBars(player);
   const activeBarIdx = Math.max(0, Math.min(bars.length - 1, player.activeActionBar ?? 0));
   const selBar = Math.max(0, Math.min(bars.length - 1, ctx.selectedActionBarIdx));
@@ -731,6 +972,17 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
           : boundElsewhere
             ? 'Bound'
             : `${sp.mpCost} MP • ${(sp.cooldownMs / 1000).toFixed(1)}s`;
+      const kindTag =
+        sp.kind === 'party_buff'
+          ? '<span class="spell-role-tag tag-party">Party Buff</span>'
+          : sp.kind === 'aura_circle'
+            ? '<span class="spell-role-tag tag-circle">Ground Circle</span>'
+            : sp.kind === 'self_buff'
+              ? '<span class="spell-role-tag tag-self">Self Buff</span>'
+              : '';
+      const jobTag = sp.requiredSubClass
+        ? `<span class="spell-role-tag tag-job" style="border-color:${SUBCLASS_DEFS[sp.requiredSubClass].color}88; color:${SUBCLASS_DEFS[sp.requiredSubClass].color}">${esc(SUBCLASS_DEFS[sp.requiredSubClass].badge)} 2nd Job</span>`
+        : '';
 
       return `
         <button
@@ -742,7 +994,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
           <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
           <span class="ab-palette-body">
             <span class="ab-palette-top">
-              <strong style="color:${unlocked ? vis.rim : 'var(--ink-muted)'}">${esc(sp.name)}</strong>
+              <strong style="color:${unlocked ? vis.rim : 'var(--ink-muted)'}">${esc(sp.name)} ${jobTag}${kindTag}</strong>
               <span class="item-rarity-pill">${esc(badgeText)}</span>
             </span>
             <span class="ab-palette-desc">${esc(sp.description)}</span>
@@ -853,47 +1105,192 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
 }
 
 function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
-  const { player, parties } = ctx;
+  const { player, parties, pendingPartyInvites, nearbyPlayers } = ctx;
   const myParty = parties.find((p) => p.id === player.partyId) ?? null;
+  const isLeader = Boolean(myParty && myParty.leaderId === player.id);
+  const currentSizeInZone = myParty
+    ? myParty.members.filter((m) => m.zoneId === player.zoneId).length
+    : 1;
+  const activeBonusPct = getPartyXpBonusPct(currentSizeInZone);
+
+  const xpScalePills = [1, 2, 3, 4]
+    .map((n) => {
+      const bonus = getPartyXpBonusPct(n);
+      const mult = getPartyXpPoolMultiplier(n);
+      const eachPct = Math.round((mult / n) * 100);
+      const isCurrent = myParty ? currentSizeInZone === n : n === 1;
+      return `
+        <div class="party-xp-tier${isCurrent ? ' is-active' : ''}">
+          <span class="party-xp-size">${n}/${MAX_PARTY_SIZE}</span>
+          <strong class="party-xp-bonus">${bonus === 0 ? 'Base' : `+${bonus}% Pool`}</strong>
+          <span class="party-xp-each">${eachPct}% each</span>
+        </div>`;
+    })
+    .join('');
+
+  const xpScaleCard = `
+    <div class="party-xp-card">
+      <div class="quick-slots-head" style="margin-bottom:6px;">
+        <span style="font-size:0.78rem; font-weight:700; color:var(--gold-bright);">Cooperative Party XP Scaling (Max ${MAX_PARTY_SIZE})</span>
+        <span class="item-rarity-pill" style="color:${activeBonusPct > 0 ? '#4ade80' : 'var(--ink-muted)'};">
+          ${activeBonusPct > 0 ? `Active: +${activeBonusPct}% Pool` : 'Solo (100%)'}
+        </span>
+      </div>
+      <div class="party-xp-grid">${xpScalePills}</div>
+      <div class="item-stats-line" style="margin-top:6px;">
+        XP splits across party allies in the same zone — bigger parties earn a bigger bonus pool and auto-share party buffs!
+      </div>
+    </div>`;
+
+  const incomingInvitesHtml =
+    pendingPartyInvites.length > 0
+      ? `
+        <div class="pq-card" style="border-color:#38bdf8;">
+          <div class="pq-card-head">
+            <strong style="color:#7dd3fc;">Incoming Party Invites (${pendingPartyInvites.length})</strong>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            ${pendingPartyInvites
+              .map(
+                (inv) => `
+                <div class="social-row">
+                  <div>
+                    <strong>${esc(inv.partyName)}</strong>
+                    <div class="item-stats-line">Invited by ${esc(inv.inviterName)} (${inv.memberCount}/${MAX_PARTY_SIZE})</div>
+                  </div>
+                  <div class="item-actions" style="margin:0;">
+                    <button type="button" class="btn-primary btn-xs" data-accept-party="${inv.partyId}">Accept</button>
+                    <button type="button" class="btn-secondary btn-xs" data-decline-party="${inv.partyId}">Decline</button>
+                  </div>
+                </div>`
+              )
+              .join('')}
+          </div>
+        </div>`
+      : '';
+
+  const invitableNearby = nearbyPlayers.filter(
+    (p) => p.id !== player.id && (!myParty || !myParty.members.some((m) => m.id === p.id))
+  );
+  const canInvite = !myParty || (isLeader && myParty.members.length < MAX_PARTY_SIZE);
+  const inviteControlsHtml = canInvite
+    ? `
+      <form id="party-invite-form" class="social-inline-form">
+        <input id="party-invite-input" type="text" maxlength="20" placeholder="Invite player by name..." autocomplete="off" />
+        <button type="submit" class="btn-primary btn-xs">Invite</button>
+      </form>
+      ${
+        invitableNearby.length > 0
+          ? `<div class="nearby-quick-row">
+              <span class="nearby-quick-label">Nearby:</span>
+              ${invitableNearby
+                .slice(0, 6)
+                .map(
+                  (p) =>
+                    `<button type="button" class="btn-secondary btn-xs" data-quick-party-invite="${esc(p.name)}">+ ${esc(p.name)} (Lv.${p.level})</button>`
+                )
+                .join('')}
+            </div>`
+          : ''
+      }`
+    : '';
 
   const partySection = myParty
     ? `
       <div class="pq-card" style="border-color:var(--gold-bright);">
         <div class="pq-card-head">
           <strong>${esc(myParty.name)}</strong>
-          <span class="item-rarity-pill">${myParty.members.length} / 4</span>
+          <span class="item-rarity-pill" style="color:var(--gold-bright);">${myParty.members.length} / ${MAX_PARTY_SIZE}</span>
         </div>
-        <div class="item-stats-line">
+        <div class="social-roster-list">
           ${myParty.members
-            .map((m) => `${esc(m.name)} (Lv.${m.level} ${CLASS_DEFS[m.classId].name})${m.id === myParty.leaderId ? ' ★' : ''}`)
-            .join('<br/>')}
+            .map((m) => {
+              const subName = m.subClass ? SUBCLASS_DEFS[m.subClass]?.name : null;
+              const hpPct = Math.max(0, Math.min(100, Math.round((m.hp / Math.max(1, m.maxHp)) * 100)));
+              const sameZone = m.zoneId === player.zoneId;
+              return `
+                <div class="social-roster-row">
+                  <div class="social-roster-main">
+                    <div class="social-roster-name">
+                      <strong>${esc(m.name)}</strong>
+                      ${m.id === myParty.leaderId ? '<span class="rank-pill rank-leader">★ Leader</span>' : ''}
+                      <span class="item-rarity-pill">Lv.${m.level} ${esc(subName ?? CLASS_DEFS[m.classId].name)}</span>
+                      <span class="zone-sync-pill${sameZone ? ' is-same' : ''}">${sameZone ? 'In Zone' : esc(m.zoneId)}</span>
+                    </div>
+                    <div class="skill-xp-track" style="height:6px; margin-top:4px;">
+                      <div class="skill-xp-fill" style="width:${hpPct}%; background:#4ade80;"></div>
+                    </div>
+                  </div>
+                  ${
+                    isLeader && m.id !== player.id
+                      ? `<div class="item-actions" style="margin:0;">
+                          <button type="button" class="btn-secondary btn-xs" data-party-promote="${m.id}">Promote</button>
+                          <button type="button" class="btn-danger btn-xs" data-party-kick="${m.id}">Kick</button>
+                        </div>`
+                      : ''
+                  }
+                </div>`;
+            })
+            .join('')}
         </div>
-        <div class="item-actions">
-          <button type="button" class="btn-danger" id="btn-party-leave">Leave Party</button>
+        ${inviteControlsHtml}
+        <div class="item-actions" style="margin-top:8px;">
+          <button type="button" class="btn-danger btn-xs" id="btn-party-leave">Leave Party</button>
         </div>
       </div>`
     : `
       <div class="pq-card">
-        <div class="item-stats-line">Hunt together for +15% cooperative XP per extra ally and enter instanced dungeons as a squad!</div>
+        <div class="item-stats-line">Create a party (up to ${MAX_PARTY_SIZE} heroes) or invite an online hero directly to start earning scaling Party XP bonuses!</div>
         <div class="item-actions">
-          <button type="button" class="btn-primary" style="height:38px; padding:0 14px; font-size:0.8rem;" id="btn-party-create">Create Party</button>
+          <button type="button" class="btn-primary" style="height:36px; padding:0 14px; font-size:0.8rem;" id="btn-party-create">Create Party</button>
         </div>
+        ${inviteControlsHtml}
         ${
           parties.length > 0
-            ? `<div style="display:flex; flex-direction:column; gap:6px; margin-top:6px;">
+            ? `<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
+                <div style="font-size:0.74rem; color:var(--ink-muted); font-weight:700;">Open Parties:</div>
                 ${parties
                   .map(
                     (p) => `
-                  <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; background:#14110e; border-radius:8px;">
-                    <span style="font-size:0.78rem;">${esc(p.name)} (${p.members.length}/4)</span>
-                    <button type="button" class="btn-secondary" data-join-party="${p.id}">Join</button>
+                  <div class="social-row">
+                    <span style="font-size:0.78rem;"><strong>${esc(p.name)}</strong> (${p.members.length}/${MAX_PARTY_SIZE})</span>
+                    <button type="button" class="btn-secondary btn-xs" data-join-party="${p.id}" ${p.members.length >= MAX_PARTY_SIZE ? 'disabled' : ''}>${p.members.length >= MAX_PARTY_SIZE ? 'Full' : 'Join'}</button>
                   </div>`
                   )
                   .join('')}
               </div>`
-            : `<div style="font-size:0.74rem; color:var(--ink-muted);">No open parties yet — create one or enter a Party Quest solo!</div>`
+            : `<div style="font-size:0.74rem; color:var(--ink-muted); margin-top:4px;">No open parties yet — create one, invite a friend, or enter a Party Quest solo!</div>`
         }
       </div>`;
+
+  const highestRift = player.highestRiftTier ?? 0;
+  const maxUnlockedTier = Math.min(MAX_RIFT_TIER, highestRift + 1);
+  const riftCards = RIFT_TIERS.map((cfg) => {
+    const locked = cfg.tier > maxUnlockedTier;
+    const cleared = cfg.tier <= highestRift;
+    const minRarityMeta = RARITY_TABLE[cfg.minRewardRarity];
+    return `
+      <div class="pq-card rift-tier-card${locked ? ' is-locked' : cleared ? ' is-cleared' : ''}">
+        <div class="pq-card-head">
+          <strong>${esc(cfg.name)}</strong>
+          <span class="item-rarity-pill" style="color:${cleared ? '#6ee787' : locked ? '#94a3b8' : '#f59e0b'}">
+            ${cleared ? 'Cleared ✓' : locked ? `Clear Tier ${cfg.tier - 1}` : `Rec. Lv.${cfg.recommendedLevel}`}
+          </span>
+        </div>
+        <div class="item-stats-line">
+          Multi-chamber dungeon • Fog-of-War Minimap • ${cfg.eliteAffixCount}-Affix Elites • Shrines • Gilded Goblin
+        </div>
+        <div class="item-stats-line" style="color:var(--gold-bright);">
+          Clear Bounty: +${cfg.rewardXp} XP • +${cfg.rewardGold}g • +${cfg.rewardStones} Stones • Scroll • Guaranteed
+          <span style="color:${minRarityMeta.color}; font-weight:700;">${minRarityMeta.label}+</span> Gear${cfg.minRewardRarity !== 'rare' ? ' (★ Aspect)' : ''}
+        </div>
+        <div class="item-actions">
+          <button type="button" class="btn-primary" style="height:36px; padding:0 14px; font-size:0.78rem;" data-enter-rift="${cfg.tier}" ${locked ? 'disabled' : ''}>
+            ${locked ? `Locked (Clear Tier ${cfg.tier - 1})` : myParty ? `Open Rift Tier ${cfg.tier} with Party` : `Enter Rift Tier ${cfg.tier}`}
+          </button>
+        </div>
+      </div>`;
+  }).join('');
 
   const pqCards = PQ_LIST.map((pq) => {
     const locked = player.level < pq.minLevel;
@@ -905,7 +1302,7 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
         </div>
         <div class="item-stats-line">${esc(pq.description)}</div>
         <div class="item-stats-line" style="color:var(--gold-bright);">
-          Rewards: +${pq.rewardXp} XP • +${pq.rewardGold}g • +${pq.rewardStones} Starlight Stones • Guaranteed ${RARITY_TABLE[pq.guaranteedMinRarity].label}+ Relic
+          Rewards: +${pq.rewardXp} XP • +${pq.rewardGold}g • +${pq.rewardTokens} PQ Tokens • +${pq.rewardStones} Stones • Guaranteed ${RARITY_TABLE[pq.guaranteedMinRarity].label}+ Relic
         </div>
         <div class="item-actions">
           <button type="button" class="btn-primary" style="height:38px; padding:0 14px; font-size:0.8rem;" data-enter-pq="${pq.id}" ${locked ? 'disabled' : ''}>
@@ -915,14 +1312,56 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
       </div>`;
   }).join('');
 
+  const ownedPqTokens = getConsumableQuantity(player, 'pq_token');
+  const pqShopHtml = PQ_SHOP_STOCK.map((offer) => {
+    const tpl = ITEM_TEMPLATES[offer.templateId];
+    if (!tpl) return '';
+    const rarity: Rarity = tpl.defaultRarity ?? 'epic';
+    const r = RARITY_TABLE[rarity];
+    const canAfford = ownedPqTokens >= offer.tokenCost;
+    return `
+      <div class="item-card item-card-with-sprite" style="border-color:${r.color}55;">
+        ${renderItemIconTile(offer.templateId, rarity, { compact: true })}
+        <div class="item-card-content">
+          <div class="item-card-top">
+            <span class="item-name" style="color:${r.color}">${esc(tpl.name)}</span>
+            <span class="item-rarity-pill" style="color:#38bdf8;">${offer.tokenCost} PQ Tokens</span>
+          </div>
+          <div class="item-stats-line">${esc(offer.note)}</div>
+          <div class="item-stats-line" style="color:var(--ink-muted);">${esc(tpl.description)}</div>
+          <div class="item-actions">
+            <button type="button" class="btn-primary btn-xs" data-pq-buy="${offer.templateId}" ${canAfford ? '' : 'disabled'}>
+              ${canAfford ? `Redeem (${offer.tokenCost} Tokens)` : `Need ${offer.tokenCost} Tokens`}
+            </button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
   container.innerHTML = `
     <div>
       <h3 class="section-heading">Your Party</h3>
+      ${incomingInvitesHtml}
+      ${xpScaleCard}
       ${partySection}
+    </div>
+    <div>
+      <div class="quick-slots-head" style="margin-bottom:6px;">
+        <h3 class="section-heading" style="margin:0;">Procedural Diablo Rifts (Tiers 1–${MAX_RIFT_TIER})</h3>
+        <span class="item-rarity-pill" style="color:#f59e0b;">Highest Cleared: Tier ${highestRift} / ${MAX_RIFT_TIER}</span>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:9px;">${riftCards}</div>
     </div>
     <div>
       <h3 class="section-heading">Instanced Party Quests (MapleStory-Style)</h3>
       <div style="display:flex; flex-direction:column; gap:9px;">${pqCards}</div>
+    </div>
+    <div>
+      <div class="quick-slots-head" style="margin-bottom:6px;">
+        <h3 class="section-heading" style="margin:0;">Lyra’s PQ Commendation Token Shop</h3>
+        <span class="item-rarity-pill" style="color:#38bdf8;">Your PQ Tokens: <strong>${ownedPqTokens}</strong></span>
+      </div>
+      <div class="shop-grid">${pqShopHtml}</div>
     </div>
   `;
 
@@ -931,11 +1370,387 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
   container.querySelectorAll<HTMLButtonElement>('[data-join-party]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'party_join', partyId: btn.dataset.joinParty! }));
   });
+  container.querySelectorAll<HTMLButtonElement>('[data-accept-party]').forEach((btn) => {
+    btn.addEventListener('click', () =>
+      ctx.send({ type: 'party_respond_invite', partyId: btn.dataset.acceptParty!, accept: true })
+    );
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-decline-party]').forEach((btn) => {
+    btn.addEventListener('click', () =>
+      ctx.send({ type: 'party_respond_invite', partyId: btn.dataset.declineParty!, accept: false })
+    );
+  });
+  container.querySelector<HTMLFormElement>('#party-invite-form')?.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const input = container.querySelector<HTMLInputElement>('#party-invite-input');
+    const name = input?.value.trim() ?? '';
+    if (!name) return;
+    ctx.send({ type: 'party_invite', targetName: name });
+    if (input) input.value = '';
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-quick-party-invite]').forEach((btn) => {
+    btn.addEventListener('click', () =>
+      ctx.send({ type: 'party_invite', targetName: btn.dataset.quickPartyInvite! })
+    );
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-party-promote]').forEach((btn) => {
+    btn.addEventListener('click', () =>
+      ctx.send({ type: 'party_promote', memberId: btn.dataset.partyPromote! })
+    );
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-party-kick]').forEach((btn) => {
+    btn.addEventListener('click', () =>
+      ctx.send({ type: 'party_kick', memberId: btn.dataset.partyKick! })
+    );
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-enter-rift]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tier = Number(btn.dataset.enterRift || 1);
+      ctx.send({ type: 'rift_enter', tier });
+      ctx.onClose();
+    });
+  });
   container.querySelectorAll<HTMLButtonElement>('[data-enter-pq]').forEach((btn) => {
     btn.addEventListener('click', () => {
       ctx.send({ type: 'pq_enter', pqId: btn.dataset.enterPq! });
       ctx.onClose();
     });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-pq-buy]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ctx.send({ type: 'pq_buy_reward', templateId: btn.dataset.pqBuy! });
+    });
+  });
+}
+
+function renderGuild(container: HTMLElement, ctx: ModalContext): void {
+  const { player, guild, guildDirectory, pendingGuildInvites, nearbyPlayers, serverNow } = ctx;
+
+  if (!guild) {
+    const invitesHtml =
+      pendingGuildInvites.length > 0
+        ? `
+          <div class="pq-card" style="border-color:#f59e0b;">
+            <div class="pq-card-head">
+              <strong style="color:var(--gold-bright);">Pending Guild Invites (${pendingGuildInvites.length})</strong>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              ${pendingGuildInvites
+                .map(
+                  (inv) => `
+                  <div class="social-row">
+                    <div>
+                      <strong style="color:${esc(inv.guildColor)};">[${esc(inv.guildTag)}] ${esc(inv.guildName)}</strong>
+                      <div class="item-stats-line">Invited by ${esc(inv.inviterName)}</div>
+                    </div>
+                    <div class="item-actions" style="margin:0;">
+                      <button type="button" class="btn-primary btn-xs" data-accept-guild="${inv.guildId}">Join Guild</button>
+                      <button type="button" class="btn-secondary btn-xs" data-decline-guild="${inv.guildId}">Decline</button>
+                    </div>
+                  </div>`
+                )
+                .join('')}
+            </div>
+          </div>`
+        : '';
+
+    const emblemButtons = GUILD_EMBLEMS.map(
+      (e) =>
+        `<button type="button" class="guild-pick-btn${guildCreateEmblem === e.id ? ' active' : ''}" data-guild-emblem="${e.id}" title="${esc(e.label)}">${e.symbol}</button>`
+    ).join('');
+    const colorButtons = GUILD_COLORS.map(
+      (c) =>
+        `<button type="button" class="guild-color-dot${guildCreateColor === c.hex ? ' active' : ''}" data-guild-color="${c.hex}" style="background:${c.hex};" title="${esc(c.label)}" aria-label="${esc(c.label)}"></button>`
+    ).join('');
+
+    const perksPreview = GUILD_PERKS.map(
+      (pk) => `
+        <div class="guild-perk-pill">
+          <span class="guild-perk-lv">Lv.${pk.level}</span>
+          <div>
+            <strong>${esc(pk.name)}</strong>
+            <span>${esc(pk.summary)}</span>
+          </div>
+        </div>`
+    ).join('');
+
+    const directoryHtml =
+      guildDirectory.length > 0
+        ? guildDirectory
+            .map((g) => {
+              const emb = GUILD_EMBLEMS.find((e) => e.id === g.emblem)?.symbol ?? '🛡';
+              return `
+                <div class="social-row">
+                  <div>
+                    <strong style="color:${esc(g.color)};">${emb} [${esc(g.tag)}] ${esc(g.name)}</strong>
+                    <div class="item-stats-line">Guild Lv.${g.level} • Leader: ${esc(g.leaderName)}</div>
+                  </div>
+                  <span class="item-rarity-pill">${g.memberCount}/${g.maxMembers}</span>
+                </div>`;
+            })
+            .join('')
+        : '<div style="font-size:0.76rem; color:var(--ink-muted);">No guilds founded on this realm yet — be the first to raise a banner!</div>';
+
+    container.innerHTML = `
+      ${invitesHtml}
+      <div class="pq-card" style="border-color:var(--gold-bright);">
+        <div class="pq-card-head">
+          <strong>Found a New Guild</strong>
+          <span class="gold-pill">${GUILD_CREATE_COST}g</span>
+        </div>
+        <div class="item-stats-line">
+          Unite adventurers under a shared <strong>[TAG]</strong>, earn Guild Points (GP) from monsters, quests, PQs &amp; Rifts, unlock passive perks, and sound the <strong>Guild Rally Banner</strong>!
+        </div>
+        <form id="guild-create-form" class="guild-create-form">
+          <div class="guild-form-row">
+            <input id="guild-name-input" type="text" maxlength="22" placeholder="Guild Name (e.g. Dawnblades)" autocomplete="off" required />
+            <input id="guild-tag-input" type="text" maxlength="5" placeholder="TAG" style="max-width:96px; text-transform:uppercase;" autocomplete="off" required />
+          </div>
+          <div class="guild-picker-row">
+            <span class="nearby-quick-label">Emblem:</span>
+            <div class="guild-pick-group">${emblemButtons}</div>
+          </div>
+          <div class="guild-picker-row">
+            <span class="nearby-quick-label">Color:</span>
+            <div class="guild-pick-group">${colorButtons}</div>
+          </div>
+          <div class="item-actions" style="margin-top:4px;">
+            <button type="submit" class="btn-primary" id="btn-guild-create" style="height:38px; padding:0 16px;" ${player.gold < GUILD_CREATE_COST ? 'disabled' : ''}>
+              ${player.gold < GUILD_CREATE_COST ? `Need ${GUILD_CREATE_COST}g (Have ${player.gold}g)` : `Found Guild (${GUILD_CREATE_COST}g)`}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div>
+        <h3 class="section-heading">Guild Level Perks</h3>
+        <div class="guild-perks-grid">${perksPreview}</div>
+      </div>
+
+      <div>
+        <h3 class="section-heading">Realm Guild Directory (${guildDirectory.length})</h3>
+        <div style="display:flex; flex-direction:column; gap:6px;">${directoryHtml}</div>
+      </div>
+    `;
+
+    container.querySelectorAll<HTMLButtonElement>('[data-accept-guild]').forEach((btn) => {
+      btn.addEventListener('click', () =>
+        ctx.send({ type: 'guild_respond_invite', guildId: btn.dataset.acceptGuild!, accept: true })
+      );
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-decline-guild]').forEach((btn) => {
+      btn.addEventListener('click', () =>
+        ctx.send({ type: 'guild_respond_invite', guildId: btn.dataset.declineGuild!, accept: false })
+      );
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-guild-emblem]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        guildCreateEmblem = btn.dataset.guildEmblem as GuildEmblem;
+        container.querySelectorAll('.guild-pick-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-guild-color]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        guildCreateColor = btn.dataset.guildColor!;
+        container.querySelectorAll('.guild-color-dot').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+    container.querySelector<HTMLFormElement>('#guild-create-form')?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const nameVal = container.querySelector<HTMLInputElement>('#guild-name-input')?.value.trim() ?? '';
+      const tagVal = container.querySelector<HTMLInputElement>('#guild-tag-input')?.value.trim() ?? '';
+      if (!nameVal || !tagVal) return;
+      ctx.send({
+        type: 'guild_create',
+        name: nameVal,
+        tag: tagVal,
+        emblem: guildCreateEmblem,
+        color: guildCreateColor
+      });
+    });
+    return;
+  }
+
+  // Player IS in a Guild!
+  const emb = GUILD_EMBLEMS.find((e) => e.id === guild.emblem)?.symbol ?? '🛡';
+  const myEntry = guild.members.find((m) => m.id === player.id);
+  const myRank = myEntry?.rank ?? 'member';
+  const isLeader = myRank === 'leader';
+  const isOfficerOrLeader = myRank === 'leader' || myRank === 'officer';
+  const xpPct = Math.max(0, Math.min(100, Math.round((guild.xp / Math.max(1, guild.xpToNext)) * 100)));
+  const rallyWaitMs = guild.lastRallyAt ? Math.max(0, GUILD_RALLY_COOLDOWN_MS - (serverNow - guild.lastRallyAt)) : 0;
+  const rallyReady = rallyWaitMs <= 0;
+  const rallyPower = 10 + guild.level * 2;
+  const bonuses = computeGuildBonuses(guild.level);
+
+  const perksHtml = GUILD_PERKS.map((pk) => {
+    const unlocked = guild.level >= pk.level;
+    return `
+      <div class="guild-perk-pill${unlocked ? ' is-unlocked' : ' is-locked'}">
+        <span class="guild-perk-lv">${unlocked ? '✓' : `Lv.${pk.level}`}</span>
+        <div>
+          <strong>${esc(pk.name)}</strong>
+          <span>${esc(pk.summary)}</span>
+        </div>
+      </div>`;
+  }).join('');
+
+  const sortedMembers = [...guild.members].sort((a, b) => {
+    const rankOrder = { leader: 0, officer: 1, member: 2 };
+    if (rankOrder[a.rank] !== rankOrder[b.rank]) return rankOrder[a.rank] - rankOrder[b.rank];
+    if (a.online !== b.online) return a.online ? -1 : 1;
+    return b.contributionXp - a.contributionXp;
+  });
+
+  const memberRowsHtml = sortedMembers
+    .map((m) => {
+      const subName = m.subClass ? SUBCLASS_DEFS[m.subClass]?.name : null;
+      const canKick = (isLeader && m.id !== player.id) || (myRank === 'officer' && m.rank === 'member');
+      const rankLabel = m.rank === 'leader' ? '★ Leader' : m.rank === 'officer' ? '◆ Officer' : 'Member';
+      return `
+        <div class="social-roster-row">
+          <div class="social-roster-main">
+            <div class="social-roster-name">
+              <span class="online-dot${m.online ? ' is-online' : ''}" title="${m.online ? 'Online' : 'Offline'}"></span>
+              <strong>${esc(m.name)}</strong>
+              <span class="rank-pill rank-${m.rank}">${rankLabel}</span>
+              <span class="item-rarity-pill">Lv.${m.level} ${esc(subName ?? CLASS_DEFS[m.classId].name)}</span>
+            </div>
+            <div class="item-stats-line">
+              ${m.online ? `Online in ${esc(m.zoneId ?? 'valenhold')}` : 'Offline'} • Contributed <strong>${m.contributionXp} GP</strong>
+            </div>
+          </div>
+          <div class="item-actions" style="margin:0;">
+            ${
+              isLeader && m.id !== player.id
+                ? `<button type="button" class="btn-secondary btn-xs" data-guild-rank="${m.id}:${m.rank === 'officer' ? 'member' : 'officer'}">${
+                    m.rank === 'officer' ? 'Demote' : 'Officer'
+                  }</button>`
+                : ''
+            }
+            ${canKick ? `<button type="button" class="btn-danger btn-xs" data-guild-kick="${m.id}">Kick</button>` : ''}
+          </div>
+        </div>`;
+    })
+    .join('');
+
+  const invitableNearby = nearbyPlayers.filter(
+    (p) => p.id !== player.id && !p.guildTag && !guild.members.some((m) => m.id === p.id)
+  );
+
+  container.innerHTML = `
+    <div class="guild-hero-card" style="border-color:${esc(guild.color)}88;">
+      <div class="guild-hero-top">
+        <div class="guild-crest-badge" style="border-color:${esc(guild.color)}; color:${esc(guild.color)};">${emb}</div>
+        <div class="guild-hero-meta">
+          <div class="guild-hero-title">
+            <span style="color:${esc(guild.color)}; font-weight:800;">[${esc(guild.tag)}]</span>
+            <strong>${esc(guild.name)}</strong>
+          </div>
+          <div class="item-stats-line">
+            Guild Level <strong style="color:var(--gold-bright);">${guild.level}</strong> / 10 • ${guild.members.length}/${MAX_GUILD_MEMBERS} Members • ${bonuses.activePerks.length}/${GUILD_PERKS.length} Perks Active
+          </div>
+          <div class="skill-xp-track" style="margin-top:5px;">
+            <div class="skill-xp-fill" style="width:${xpPct}%; background:${esc(guild.color)};"></div>
+          </div>
+          <div class="item-stats-line" style="margin-top:2px;">Guild Points: ${guild.xp} / ${guild.xpToNext} GP</div>
+        </div>
+      </div>
+
+      <div class="guild-motd-box">
+        <div class="item-stats-line" style="color:var(--gold-bright); font-weight:700;">Message of the Day</div>
+        <div style="font-size:0.8rem; color:#f4ecdf; margin-top:2px;">${esc(guild.motd)}</div>
+        ${
+          isOfficerOrLeader
+            ? `<form id="guild-motd-form" class="social-inline-form" style="margin-top:6px;">
+                <input id="guild-motd-input" type="text" maxlength="140" value="${esc(guild.motd)}" placeholder="Update guild announcement..." autocomplete="off" />
+                <button type="submit" class="btn-secondary btn-xs">Save MOTD</button>
+              </form>`
+            : ''
+        }
+      </div>
+
+      <div class="item-actions" style="margin-top:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-primary btn-xs" id="btn-guild-rally" ${rallyReady ? '' : 'disabled'}>
+          ${rallyReady ? `⚑ Sound Rally Banner (+${rallyPower} ATK/MAG, +10% SPD)` : `Rally Cooldown (${Math.ceil(rallyWaitMs / 1000)}s)`}
+        </button>
+        <button type="button" class="btn-secondary btn-xs" id="btn-open-guild-chat">Guild Chat</button>
+        <button type="button" class="btn-danger btn-xs" id="btn-guild-leave">Leave Guild</button>
+      </div>
+    </div>
+
+    <div>
+      <h3 class="section-heading">Guild Perks (Active: ${bonuses.activePerks.length}/${GUILD_PERKS.length})</h3>
+      <div class="guild-perks-grid">${perksHtml}</div>
+    </div>
+
+    ${
+      isOfficerOrLeader && guild.members.length < MAX_GUILD_MEMBERS
+        ? `<div class="pq-card">
+            <div class="pq-card-head"><strong>Recruit Members</strong></div>
+            <form id="guild-invite-form" class="social-inline-form">
+              <input id="guild-invite-input" type="text" maxlength="20" placeholder="Invite online player by name..." autocomplete="off" />
+              <button type="submit" class="btn-primary btn-xs">Invite</button>
+            </form>
+            ${
+              invitableNearby.length > 0
+                ? `<div class="nearby-quick-row">
+                    <span class="nearby-quick-label">Nearby:</span>
+                    ${invitableNearby
+                      .slice(0, 6)
+                      .map(
+                        (p) =>
+                          `<button type="button" class="btn-secondary btn-xs" data-quick-guild-invite="${esc(p.name)}">+ ${esc(p.name)}</button>`
+                      )
+                      .join('')}
+                  </div>`
+                : ''
+            }
+          </div>`
+        : ''
+    }
+
+    <div>
+      <h3 class="section-heading">Guild Roster (${guild.members.length}/${MAX_GUILD_MEMBERS})</h3>
+      <div class="social-roster-list">${memberRowsHtml}</div>
+    </div>
+  `;
+
+  container.querySelector('#btn-guild-rally')?.addEventListener('click', () => ctx.send({ type: 'guild_rally' }));
+  container.querySelector('#btn-open-guild-chat')?.addEventListener('click', () => ctx.onOpenModal?.('chat'));
+  container.querySelector('#btn-guild-leave')?.addEventListener('click', () => ctx.send({ type: 'guild_leave' }));
+  container.querySelector<HTMLFormElement>('#guild-motd-form')?.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const val = container.querySelector<HTMLInputElement>('#guild-motd-input')?.value.trim() ?? '';
+    if (val) ctx.send({ type: 'guild_set_motd', motd: val });
+  });
+  container.querySelector<HTMLFormElement>('#guild-invite-form')?.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const input = container.querySelector<HTMLInputElement>('#guild-invite-input');
+    const name = input?.value.trim() ?? '';
+    if (!name) return;
+    ctx.send({ type: 'guild_invite', targetName: name });
+    if (input) input.value = '';
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-quick-guild-invite]').forEach((btn) => {
+    btn.addEventListener('click', () =>
+      ctx.send({ type: 'guild_invite', targetName: btn.dataset.quickGuildInvite! })
+    );
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-guild-rank]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [memberId, rank] = (btn.dataset.guildRank ?? '').split(':');
+      if (memberId && (rank === 'officer' || rank === 'member')) {
+        ctx.send({ type: 'guild_set_rank', memberId, rank });
+      }
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-guild-kick]').forEach((btn) => {
+    btn.addEventListener('click', () =>
+      ctx.send({ type: 'guild_kick', memberId: btn.dataset.guildKick! })
+    );
   });
 }
 
@@ -994,8 +1809,22 @@ function renderChat(container: HTMLElement, ctx: ModalContext): void {
   const lines = ctx.chatLog
     .slice(-50)
     .map((m) => {
-      const cls = m.channel === 'system' ? 'chat-line-system' : m.channel === 'party' ? 'chat-line-party' : '';
-      const prefix = m.channel === 'party' ? '[Party] ' : m.channel === 'system' ? '[Realm] ' : '';
+      const cls =
+        m.channel === 'system'
+          ? 'chat-line-system'
+          : m.channel === 'party'
+            ? 'chat-line-party'
+            : m.channel === 'guild'
+              ? 'chat-line-guild'
+              : '';
+      const prefix =
+        m.channel === 'party'
+          ? '[Party] '
+          : m.channel === 'guild'
+            ? '[Guild] '
+            : m.channel === 'system'
+              ? '[Realm] '
+              : '';
       return `<div class="${cls}"><strong>${prefix}${esc(m.sender)}:</strong> ${esc(m.text)}</div>`;
     })
     .join('');
@@ -1006,6 +1835,7 @@ function renderChat(container: HTMLElement, ctx: ModalContext): void {
       <select id="chat-channel">
         <option value="global">Global</option>
         ${ctx.player.partyId ? '<option value="party">Party</option>' : ''}
+        ${ctx.player.guildId ? '<option value="guild">Guild</option>' : ''}
       </select>
       <input id="chat-input" type="text" maxlength="180" placeholder="Say something..." autocomplete="off" />
       <button type="submit" class="btn-secondary">Send</button>
@@ -1019,7 +1849,10 @@ function renderChat(container: HTMLElement, ctx: ModalContext): void {
   form?.addEventListener('submit', (ev) => {
     ev.preventDefault();
     const input = container.querySelector<HTMLInputElement>('#chat-input')!;
-    const chan = (container.querySelector<HTMLSelectElement>('#chat-channel')?.value ?? 'global') as 'global' | 'party';
+    const chan = (container.querySelector<HTMLSelectElement>('#chat-channel')?.value ?? 'global') as
+      | 'global'
+      | 'party'
+      | 'guild';
     const text = input.value.trim();
     if (!text) return;
     ctx.send({ type: 'chat', channel: chan, text });
@@ -1190,100 +2023,250 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
 }
 
 function renderSkills(container: HTMLElement, ctx: ModalContext): void {
-  const { player } = ctx;
-  const bestPole = getBestToolInInventory(player.inventory, 'fishing_pole', player.skills.fishing.level);
-  const bestAxe = getBestToolInInventory(player.inventory, 'axe', player.skills.woodcutting.level);
+  const { player, skillsTab } = ctx;
+  const clogSummary = getCollectionLogSummary(player);
+  const claimedCount = ZONE_DIARIES.filter((d) => player.claimedDiaries?.includes(d.id)).length;
+  const readyDiariesCount = ZONE_DIARIES.filter((d) => {
+    const p = evaluateDiaryProgress(player, d);
+    return p.allDone && !p.claimed;
+  }).length;
 
-  const lifeCards: Array<{
-    name: string;
-    icon: string;
-    color: string;
-    skill: { level: number; xp: number; xpToNext: number };
-    subtitle: string;
-    unlockNote: string;
-  }> = [
-    {
-      name: 'Fishing',
-      icon: bestPole?.item.templateId ?? 'wooden_fishing_pole',
-      color: '#63d2ff',
-      skill: player.skills.fishing,
-      subtitle: bestPole ? `Tool: ${bestPole.item.name} (T${bestPole.tier})` : 'No Fishing Pole in Bag',
-      unlockNote: Object.values(FISHING_SPOT_TIERS)
-        .map((s) => `${s.name} (Lv.${s.reqLevel})`)
-        .join(' • ')
-    },
-    {
-      name: 'Woodcutting',
-      icon: bestAxe?.item.templateId ?? 'iron_hatchet',
-      color: '#9ae66e',
-      skill: player.skills.woodcutting,
-      subtitle: bestAxe ? `Tool: ${bestAxe.item.name} (T${bestAxe.tier})` : 'No Axe in Bag',
-      unlockNote: Object.values(WOODCUTTING_TREE_TIERS)
-        .map((t) => `${t.name} (Lv.${t.reqLevel})`)
-        .join(' • ')
-    },
-    {
-      name: 'Cooking',
-      icon: 'starlight_salmon_stew',
-      color: '#ffb84d',
-      skill: player.skills.cooking,
-      subtitle: 'Cook raw fish + timber logs at any Campfire Hearth',
-      unlockNote: `${COOKING_RECIPES.filter((r) => player.skills.cooking.level >= r.reqLevel).length} / ${COOKING_RECIPES.length} recipes unlocked`
-    }
-  ];
-
-  const combatCards = [
-    { name: 'Melee', icon: 'iron_runeblade', color: '#f5b041', skill: player.skills.melee },
-    { name: 'Magic', icon: 'apprentice_staff', color: '#63b3ed', skill: player.skills.magic },
-    { name: 'Distance', icon: 'ashwood_bow', color: '#6ee787', skill: player.skills.distance },
-    { name: 'Defense', icon: 'oak_buckler', color: '#cbd5e1', skill: player.skills.defense }
-  ];
-
-  const renderSkillRow = (
-    name: string,
-    iconTpl: string,
-    color: string,
-    sk: { level: number; xp: number; xpToNext: number },
-    sub?: string,
-    unlock?: string
-  ) => {
-    const pct = Math.min(100, Math.round((sk.xp / Math.max(1, sk.xpToNext)) * 100));
-    return `
-      <div class="skill-card">
-        <div class="item-icon-tile item-icon-tile-sm" style="border-color:${color}66;">
-          <img src="${getItemSpriteDataUrl(iconTpl)}" alt="" class="item-sprite-img" draggable="false" />
-        </div>
-        <div class="skill-card-body">
-          <div class="skill-card-head">
-            <strong style="color:${color}">${esc(name)}</strong>
-            <span class="skill-lvl-pill">Lv.${sk.level} • ${sk.xp}/${sk.xpToNext} XP (${pct}%)</span>
-          </div>
-          <div class="skill-xp-track">
-            <div class="skill-xp-fill" style="width:${pct}%; background:${color};"></div>
-          </div>
-          ${sub ? `<div class="item-stats-line">${esc(sub)}</div>` : ''}
-          ${unlock ? `<div class="skill-unlock-note">${esc(unlock)}</div>` : ''}
-        </div>
-      </div>`;
-  };
-
-  container.innerHTML = `
-    <div class="skills-guide-banner">
-      <strong>Peaceful Gathering Zones:</strong> Walk <strong>West</strong> from Valenhold to <strong>Mirrorlake Shores</strong> (Fishing &amp; Campfire) or <strong>North-East</strong> to <strong>Whisperwood Grove</strong> (Woodcutting &amp; Timber Camp).
-    </div>
-    <div>
-      <h3 class="section-heading">Life Skills (Gathering &amp; Cooking)</h3>
-      <div class="skills-list">
-        ${lifeCards.map((c) => renderSkillRow(c.name, c.icon, c.color, c.skill, c.subtitle, c.unlockNote)).join('')}
-      </div>
-    </div>
-    <div>
-      <h3 class="section-heading">Combat Proficiencies</h3>
-      <div class="skills-grid-2">
-        ${combatCards.map((c) => renderSkillRow(c.name, c.icon, c.color, c.skill)).join('')}
-      </div>
+  const tabBarHtml = `
+    <div class="talents-tabs" role="tablist">
+      <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'skills' ? ' active' : ''}" data-skills-tab="skills" id="tab-skills-main">
+        Skills (9)
+      </button>
+      <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'collection' ? ' active' : ''}" data-skills-tab="collection" id="tab-skills-collection">
+        Collection Log (${clogSummary.discovered}/${clogSummary.total})
+      </button>
+      <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'diaries' ? ' active' : ''}" data-skills-tab="diaries" id="tab-skills-diaries">
+        Zone Diaries (${claimedCount}/${ZONE_DIARIES.length})${readyDiariesCount > 0 ? ` <span class="tab-badge-gold">${readyDiariesCount} Ready!</span>` : ''}
+      </button>
     </div>
   `;
+
+  if (skillsTab === 'collection') {
+    const log = player.collectionLog ?? {};
+    const pct = clogSummary.total > 0 ? Math.round((clogSummary.discovered / clogSummary.total) * 100) : 0;
+    const catHtml = COLLECTION_LOG_CATEGORIES.map((cat) => {
+      const catFound = cat.templateIds.filter((id) => (log[id] ?? 0) > 0).length;
+      const tiles = cat.templateIds
+        .map((id) => {
+          const tpl = ITEM_TEMPLATES[id];
+          const count = log[id] ?? 0;
+          const found = count > 0;
+          const rarity: Rarity = tpl?.defaultRarity ?? 'common';
+          const r = RARITY_TABLE[rarity];
+          return `
+            <div class="clog-tile${found ? ' is-found' : ' is-missing'}" title="${esc(tpl?.name ?? id)}${found ? ` (Obtained ×${count})` : ' (Undiscovered)'}" style="${found ? `border-color:${r.color}88;` : ''}">
+              <img src="${getItemSpriteDataUrl(id)}" alt="${esc(tpl?.name ?? id)}" class="clog-tile-img" draggable="false" />
+              <span class="clog-tile-name">${esc(tpl?.name ?? id)}</span>
+              ${found ? `<span class="clog-tile-count" style="color:${r.color};">×${count}</span>` : `<span class="clog-tile-count">???</span>`}
+            </div>`;
+        })
+        .join('');
+      return `
+        <div class="clog-category-card">
+          <div class="quick-slots-head" style="margin-bottom:4px;">
+            <strong style="color:var(--gold-bright); font-size:0.86rem;">${esc(cat.name)}</strong>
+            <span class="item-rarity-pill" style="color:${catFound === cat.templateIds.length ? '#6ee787' : '#e2d7c5'};">${catFound} / ${cat.templateIds.length}</span>
+          </div>
+          <div class="item-stats-line" style="margin-bottom:8px;">${esc(cat.subtitle)}</div>
+          <div class="clog-grid">${tiles}</div>
+        </div>`;
+    }).join('');
+
+    container.innerHTML = `
+      ${tabBarHtml}
+      <div class="skills-guide-banner" style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div>
+          <strong>OSRS Collection Log</strong> — Automatically records unique Boss Relics, Rift Drops, Skilling Catches, Smithed Arms, PQ Exclusives &amp; Diary Capes!
+        </div>
+        <span class="item-rarity-pill" style="color:#ffd54f; font-weight:700;">${clogSummary.discovered} / ${clogSummary.total} (${pct}%)</span>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px;">${catHtml}</div>
+    `;
+  } else if (skillsTab === 'diaries') {
+    const diaryCardsHtml = ZONE_DIARIES.map((diary) => {
+      const prog = evaluateDiaryProgress(player, diary);
+      const capeTpl = ITEM_TEMPLATES[diary.rewardCapeTemplateId];
+      const tasksHtml = prog.tasks
+        .map(
+          (t) => `
+          <div class="diary-task-row${t.done ? ' is-done' : ''}">
+            <span class="diary-task-check">${t.done ? '✓' : '○'}</span>
+            <span class="diary-task-label">${esc(t.label)}</span>
+            <span class="diary-task-prog">${t.current}/${t.goal}</span>
+          </div>`
+        )
+        .join('');
+      const barPct = Math.round((prog.completedCount / Math.max(1, prog.totalTasks)) * 100);
+      return `
+        <div class="diary-card${prog.claimed ? ' is-claimed' : prog.allDone ? ' is-ready' : ''}" style="border-color:${diary.color}66;">
+          <div class="diary-card-head">
+            <div>
+              <strong style="color:${diary.color}; font-size:0.9rem;">${esc(diary.name)}</strong>
+              <div class="diary-perk-line">✦ Permanent Perk: <strong>${esc(diary.perkLabel)}</strong></div>
+            </div>
+            <span class="item-rarity-pill" style="color:${prog.claimed ? '#6ee787' : prog.allDone ? '#fde047' : diary.color};">
+              ${prog.claimed ? 'Claimed ✓' : prog.allDone ? 'Ready to Claim!' : `${prog.completedCount} / ${prog.totalTasks}`}
+            </span>
+          </div>
+          <div class="skill-xp-track" style="margin:4px 0 6px;">
+            <div class="skill-xp-fill" style="width:${barPct}%; background:${diary.color};"></div>
+          </div>
+          <div class="diary-task-list">${tasksHtml}</div>
+          <div class="diary-reward-footer">
+            <div class="diary-cape-preview">
+              <img src="${getItemSpriteDataUrl(diary.rewardCapeTemplateId)}" alt="" class="cook-ing-icon" style="width:24px; height:24px;" draggable="false" />
+              <span>Reward: <strong>${esc(capeTpl?.name ?? diary.rewardCapeTemplateId)}</strong> + ${diary.rewardGold}g + ${diary.rewardXp} XP</span>
+            </div>
+            ${
+              prog.claimed
+                ? `<span class="diary-claimed-tag">Perk Active ✓</span>`
+                : `<button type="button" class="btn-primary btn-xs" data-claim-diary="${diary.id}" ${prog.allDone ? '' : 'disabled'}>
+                    ${prog.allDone ? 'Claim Diary Reward' : `Complete ${prog.totalTasks - prog.completedCount} More`}
+                  </button>`
+            }
+          </div>
+        </div>`;
+    }).join('');
+
+    container.innerHTML = `
+      ${tabBarHtml}
+      <div class="skills-guide-banner">
+        <strong>Zone Achievement Diaries:</strong> Complete every regional task in a zone to unlock permanent account-wide perks and claim its exclusive <strong>Zone Diary Cape</strong>!
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px;">${diaryCardsHtml}</div>
+    `;
+  } else {
+    const bestPole = getBestToolInInventory(player.inventory, 'fishing_pole', player.skills.fishing.level);
+    const bestAxe = getBestToolInInventory(player.inventory, 'axe', player.skills.woodcutting.level);
+    const bestPick = getBestToolInInventory(player.inventory, 'pickaxe', player.skills.mining.level);
+
+    const lifeCards: Array<{
+      name: string;
+      icon: string;
+      color: string;
+      skill: { level: number; xp: number; xpToNext: number };
+      subtitle: string;
+      unlockNote: string;
+    }> = [
+      {
+        name: 'Fishing',
+        icon: bestPole?.item.templateId ?? 'wooden_fishing_pole',
+        color: '#63d2ff',
+        skill: player.skills.fishing,
+        subtitle: bestPole ? `Tool: ${bestPole.item.name} (T${bestPole.tier})` : 'No Fishing Pole in Bag',
+        unlockNote: Object.values(FISHING_SPOT_TIERS)
+          .map((s) => `${s.name} (Lv.${s.reqLevel})`)
+          .join(' • ')
+      },
+      {
+        name: 'Woodcutting',
+        icon: bestAxe?.item.templateId ?? 'iron_hatchet',
+        color: '#9ae66e',
+        skill: player.skills.woodcutting,
+        subtitle: bestAxe ? `Tool: ${bestAxe.item.name} (T${bestAxe.tier})` : 'No Axe in Bag',
+        unlockNote: Object.values(WOODCUTTING_TREE_TIERS)
+          .map((t) => `${t.name} (Lv.${t.reqLevel})`)
+          .join(' • ')
+      },
+      {
+        name: 'Cooking',
+        icon: 'starlight_salmon_stew',
+        color: '#ffb84d',
+        skill: player.skills.cooking,
+        subtitle: 'Cook raw fish + timber logs at any Campfire Hearth (0% burn at Starlight Cove!)',
+        unlockNote: `${COOKING_RECIPES.filter((r) => player.skills.cooking.level >= r.reqLevel).length} / ${COOKING_RECIPES.length} recipes unlocked`
+      },
+      {
+        name: 'Mining',
+        icon: bestPick?.item.templateId ?? 'bronze_pickaxe',
+        color: '#fb923c',
+        skill: player.skills.mining,
+        subtitle: bestPick ? `Tool: ${bestPick.item.name} (T${bestPick.tier})` : 'No Pickaxe in Bag (Visit Ironpeak Quarry!)',
+        unlockNote: Object.values(MINING_ORE_TIERS)
+          .map((o) => `${o.name} (Lv.${o.reqLevel})`)
+          .join(' • ')
+      },
+      {
+        name: 'Smithing',
+        icon: 'mithril_bar',
+        color: '#f472b6',
+        skill: player.skills.smithing,
+        subtitle: 'Smelt mined ores & forge Mithril weapons, armor, Warding Charms & Scrolls at Ironpeak Anvil',
+        unlockNote: `${SMITHING_RECIPES.filter((r) => player.skills.smithing.level >= r.reqLevel).length} / ${SMITHING_RECIPES.length} recipes unlocked`
+      }
+    ];
+
+    const combatCards = [
+      { name: 'Melee', icon: 'iron_runeblade', color: '#f5b041', skill: player.skills.melee },
+      { name: 'Magic', icon: 'apprentice_staff', color: '#63b3ed', skill: player.skills.magic },
+      { name: 'Distance', icon: 'ashwood_bow', color: '#6ee787', skill: player.skills.distance },
+      { name: 'Defense', icon: 'oak_buckler', color: '#cbd5e1', skill: player.skills.defense }
+    ];
+
+    const renderSkillRow = (
+      name: string,
+      iconTpl: string,
+      color: string,
+      sk: { level: number; xp: number; xpToNext: number },
+      sub?: string,
+      unlock?: string
+    ) => {
+      const pct = Math.min(100, Math.round((sk.xp / Math.max(1, sk.xpToNext)) * 100));
+      return `
+        <div class="skill-card">
+          <div class="item-icon-tile item-icon-tile-sm" style="border-color:${color}66;">
+            <img src="${getItemSpriteDataUrl(iconTpl)}" alt="" class="item-sprite-img" draggable="false" />
+          </div>
+          <div class="skill-card-body">
+            <div class="skill-card-head">
+              <strong style="color:${color}">${esc(name)}</strong>
+              <span class="skill-lvl-pill">Lv.${sk.level} • ${sk.xp}/${sk.xpToNext} XP (${pct}%)</span>
+            </div>
+            <div class="skill-xp-track">
+              <div class="skill-xp-fill" style="width:${pct}%; background:${color};"></div>
+            </div>
+            ${sub ? `<div class="item-stats-line">${esc(sub)}</div>` : ''}
+            ${unlock ? `<div class="skill-unlock-note">${esc(unlock)}</div>` : ''}
+          </div>
+        </div>`;
+    };
+
+    container.innerHTML = `
+      ${tabBarHtml}
+      <div class="skills-guide-banner">
+        <strong>Peaceful Gathering Zones from Valenhold:</strong> <strong>West</strong> → Mirrorlake Shores (Fishing) • <strong>North-East</strong> → Whisperwood Grove (Woodcutting) • <strong>North-West</strong> → <strong>Ironpeak Quarry (Mining &amp; Smithing Anvil)</strong>.
+      </div>
+      <div>
+        <h3 class="section-heading">Life Skills (Gathering, Cooking &amp; Smithing)</h3>
+        <div class="skills-list">
+          ${lifeCards.map((c) => renderSkillRow(c.name, c.icon, c.color, c.skill, c.subtitle, c.unlockNote)).join('')}
+        </div>
+      </div>
+      <div>
+        <h3 class="section-heading">Combat Proficiencies</h3>
+        <div class="skills-grid-2">
+          ${combatCards.map((c) => renderSkillRow(c.name, c.icon, c.color, c.skill)).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  container.querySelectorAll<HTMLButtonElement>('[data-skills-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tab = btn.dataset.skillsTab as SkillsTabMode;
+      ctx.onSetSkillsTab(tab);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-claim-diary]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ctx.send({ type: 'claim_diary', diaryId: btn.dataset.claimDiary! });
+    });
+  });
 }
 
 function renderCooking(container: HTMLElement, ctx: ModalContext): void {
@@ -1291,12 +2274,16 @@ function renderCooking(container: HTMLElement, ctx: ModalContext): void {
   const cookSk = player.skills.cooking;
   const cookPct = Math.min(100, Math.round((cookSk.xp / Math.max(1, cookSk.xpToNext)) * 100));
   const [slotQ, slotE] = getQuickConsumableSlots(player);
+  const hasMirrorlakeDiary = hasDiaryPerk(player, 'mirrorlake_fish_and_hearth');
+  const isStarlightHearth = player.zoneId === 'starlight_cove';
 
   const recipeHtml = COOKING_RECIPES.map((rec) => {
     const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
     const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
     const r = RARITY_TABLE[rarity];
     const unlocked = cookSk.level >= rec.reqLevel;
+    const burnChance = getCookingBurnChance(cookSk.level, rec.reqLevel, player.zoneId, hasMirrorlakeDiary);
+    const burnPct = Math.round(burnChance * 100);
 
     let maxCraft = 999;
     const ingChips = rec.ingredients
@@ -1317,6 +2304,11 @@ function renderCooking(container: HTMLElement, ctx: ModalContext): void {
     const canCook = unlocked && maxCraft >= 1;
     const isBoundQ = slotQ === rec.outputTemplateId;
     const isBoundE = slotE === rec.outputTemplateId;
+    const burnBadge = unlocked
+      ? burnPct === 0
+        ? `<span class="cook-burn-badge safe">0% Burn ✓</span>`
+        : `<span class="cook-burn-badge risk">🔥 ${burnPct}% Burn Risk</span>`
+      : '';
 
     return `
       <div class="item-card item-card-with-sprite${unlocked ? '' : ' cook-locked'}" style="border-color:${r.color}55">
@@ -1328,7 +2320,7 @@ function renderCooking(container: HTMLElement, ctx: ModalContext): void {
               ${unlocked ? `Cook Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Cook Lv.${rec.reqLevel}`}
             </span>
           </div>
-          <div class="item-stats-line">${esc(rec.summary)}</div>
+          <div class="item-stats-line">${esc(rec.summary)} ${burnBadge}</div>
           <div class="cook-ing-row">${ingChips}</div>
           <div class="item-actions">
             <button type="button" class="btn-primary btn-xs" data-cook="${rec.id}:1" ${canCook ? '' : 'disabled'}>Cook 1</button>
@@ -1348,11 +2340,18 @@ function renderCooking(container: HTMLElement, ctx: ModalContext): void {
       </div>`;
   }).join('');
 
+  const hearthBonusNote = isStarlightHearth
+    ? '<span class="cook-burn-badge safe">✦ Starlight Cove Hearth: 0% Burn Bonus Active!</span>'
+    : hasMirrorlakeDiary
+      ? '<span class="cook-burn-badge safe">✦ Mirrorlake Diary: -50% Burn Risk Active!</span>'
+      : '<span style="font-size:0.72rem; color:var(--ink-muted);">Master recipes (+4 Cooking levels above req) or cook at Starlight Cove for 0% burn.</span>';
+
   container.innerHTML = `
     <div class="cook-header-card">
       <div>
         <strong style="color:#ffbe6b;">🔥 ${esc(ctx.cookingCampfireName || 'Campfire Hearth')}</strong>
         <div class="item-stats-line">Combine caught fish &amp; chopped timber into meals that heal more than potions or grant combat buffs!</div>
+        <div style="margin-top:4px;">${hearthBonusNote}</div>
       </div>
       <div class="cook-lvl-box">
         <strong>Cooking Lv.${cookSk.level}</strong>
@@ -1381,6 +2380,105 @@ function renderCooking(container: HTMLElement, ctx: ModalContext): void {
         next[idx] = tplId;
         ctx.send({ type: 'set_quick_consumables', slots: next });
       }
+    });
+  });
+}
+
+function renderSmithing(container: HTMLElement, ctx: ModalContext): void {
+  const { player } = ctx;
+  const smithSk = player.skills.smithing;
+  const smithPct = Math.min(100, Math.round((smithSk.xp / Math.max(1, smithSk.xpToNext)) * 100));
+  const hasIronpeakDiary = hasDiaryPerk(player, 'ironpeak_double_bars');
+
+  const renderRecipeCard = (rec: (typeof SMITHING_RECIPES)[number]) => {
+    const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
+    const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
+    const r = RARITY_TABLE[rarity];
+    const unlocked = smithSk.level >= rec.reqLevel;
+
+    let maxCraft = 999;
+    const ingChips = rec.ingredients
+      .map((ing) => {
+        const owned = getConsumableQuantity(player, ing.templateId);
+        maxCraft = Math.min(maxCraft, Math.floor(owned / ing.quantity));
+        const ok = owned >= ing.quantity;
+        const ingName = ITEM_TEMPLATES[ing.templateId]?.name ?? ing.templateId;
+        return `
+          <span class="cook-ing-chip${ok ? ' ok' : ' missing'}">
+            <img src="${getItemSpriteDataUrl(ing.templateId)}" alt="" class="cook-ing-icon" draggable="false" />
+            ${esc(ingName)} (${owned}/${ing.quantity})
+          </span>`;
+      })
+      .join('');
+
+    const ownedOut = outTpl?.stackable
+      ? getConsumableQuantity(player, rec.outputTemplateId)
+      : player.inventory.filter((i) => i.templateId === rec.outputTemplateId).length;
+    const canSmith = unlocked && maxCraft >= 1;
+    const verb = rec.category === 'smelt' ? 'Smelt' : 'Forge';
+    const qtyLabel = rec.outputQuantity && rec.outputQuantity > 1 ? ` ×${rec.outputQuantity}` : '';
+    const batchCap = outTpl?.stackable ? 20 : 5;
+
+    return `
+      <div class="item-card item-card-with-sprite${unlocked ? '' : ' cook-locked'}" style="border-color:${r.color}55">
+        ${renderItemIconTile(rec.outputTemplateId, rarity, { quantity: ownedOut > 0 ? ownedOut : undefined })}
+        <div class="item-card-content">
+          <div class="item-card-top">
+            <span class="item-name" style="color:${r.color}">${esc(outTpl?.name ?? rec.outputTemplateId)}${qtyLabel}</span>
+            <span class="item-rarity-pill" style="color:${unlocked ? '#f472b6' : 'var(--ink-muted)'}">
+              ${unlocked ? `Smith Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Smith Lv.${rec.reqLevel}`}
+            </span>
+          </div>
+          <div class="item-stats-line">${esc(rec.summary)}</div>
+          <div class="cook-ing-row">${ingChips}</div>
+          <div class="item-actions">
+            <button type="button" class="btn-primary btn-xs" data-smith="${rec.id}:1" ${canSmith ? '' : 'disabled'}>${verb} 1</button>
+            ${
+              maxCraft > 1
+                ? `<button type="button" class="btn-secondary btn-xs" data-smith="${rec.id}:${Math.min(batchCap, maxCraft)}" ${canSmith ? '' : 'disabled'}>${verb} All (${Math.min(batchCap, maxCraft)})</button>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>`;
+  };
+
+  const smeltRecipes = SMITHING_RECIPES.filter((r) => r.category === 'smelt');
+  const forgeRecipes = SMITHING_RECIPES.filter((r) => r.category === 'forge');
+
+  container.innerHTML = `
+    <div class="cook-header-card" style="border-color:#fb923c66;">
+      <div>
+        <strong style="color:#fb923c;">⚒ ${esc(ctx.smithingAnvilName || 'Ironpeak Furnace & Anvil')}</strong>
+        <div class="item-stats-line">Smelt mined Ironpeak ores into bars, then hammer them into Whetstones, Starlight Stones, Mithril Gear &amp; Scrolls!</div>
+        ${
+          hasIronpeakDiary
+            ? `<div style="margin-top:4px;"><span class="cook-burn-badge safe">✦ Ironpeak Diary Active: +20% Double Ingot Smelting Yield!</span></div>`
+            : ''
+        }
+      </div>
+      <div class="cook-lvl-box">
+        <strong>Smithing Lv.${smithSk.level}</strong>
+        <div class="skill-xp-track" style="width:120px;">
+          <div class="skill-xp-fill" style="width:${smithPct}%; background:#f472b6;"></div>
+        </div>
+        <span>${smithSk.xp}/${smithSk.xpToNext} XP</span>
+      </div>
+    </div>
+    <div>
+      <h3 class="section-heading">Smelting Furnace (Ore → Bars)</h3>
+      <div style="display:flex; flex-direction:column; gap:8px;">${smeltRecipes.map(renderRecipeCard).join('')}</div>
+    </div>
+    <div>
+      <h3 class="section-heading">Anvil Forging (Bars → Gear, Charms &amp; Scrolls)</h3>
+      <div style="display:flex; flex-direction:column; gap:8px;">${forgeRecipes.map(renderRecipeCard).join('')}</div>
+    </div>
+  `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-smith]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [recipeId, countStr] = btn.dataset.smith!.split(':');
+      ctx.send({ type: 'smith_recipe', recipeId, count: Number(countStr) || 1 });
     });
   });
 }
@@ -1428,7 +2526,7 @@ function renderSkillingVendor(container: HTMLElement, ctx: ModalContext): void {
   container.innerHTML = `
     <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:0.8rem; color:var(--ink-muted);">
       <span>Your Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></span>
-      <span>Fishing Lv.${player.skills.fishing.level} • Woodcutting Lv.${player.skills.woodcutting.level}</span>
+      <span>Fishing Lv.${player.skills.fishing.level} • Woodcutting Lv.${player.skills.woodcutting.level} • Mining Lv.${player.skills.mining.level}</span>
     </div>
     <div class="shop-grid">${rows}</div>
   `;
@@ -1982,6 +3080,30 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
       .map((sc) => {
         const isChosen = player.subClass === sc.id;
         const disabled = !unlocked || Boolean(player.subClass);
+        const exclusiveSpells = getSubClassSpells(sc.id);
+        const exclusiveSpellsHtml =
+          exclusiveSpells.length > 0
+            ? `<div class="subclass-spells-box">
+                <div class="subclass-spells-heading">Exclusive 2nd Job Spells (Auto-Bound on Advance)</div>
+                ${exclusiveSpells
+                  .map((sp) => {
+                    const vis = getAbilityVisual(sp.id);
+                    const orb = vis
+                      ? `<span class="subclass-spell-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>`
+                      : '';
+                    return `
+                      <div class="subclass-spell-row">
+                        ${orb}
+                        <div class="subclass-spell-info">
+                          <strong style="color:${sp.color}">${esc(sp.name)} <span style="color:var(--ink-muted); font-weight:500;">(${sp.mpCost} MP • ${(sp.cooldownMs / 1000).toFixed(1)}s)</span></strong>
+                          <span>${esc(sp.description)}</span>
+                        </div>
+                      </div>`;
+                  })
+                  .join('')}
+              </div>`
+            : '';
+
         return `
           <div class="subclass-card${isChosen ? ' is-chosen' : ''}" style="border-color:${isChosen ? sc.color : `${sc.color}44`}">
             <div class="subclass-card-head">
@@ -1996,6 +3118,7 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
             <ul class="subclass-perks">
               ${sc.perks.map((p) => `<li>${esc(p)}</li>`).join('')}
             </ul>
+            ${exclusiveSpellsHtml}
             <div class="subclass-footer">
               ${
                 isChosen
@@ -2074,4 +3197,123 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
     });
   });
 }
+
+function renderBank(container: HTMLElement, ctx: ModalContext): void {
+  const { player, bankFilter } = ctx;
+  const bankItems = player.bank ?? [];
+
+  const matchesFilter = (item: ItemInstance): boolean => {
+    if (bankFilter === 'all') return true;
+    const tpl = ITEM_TEMPLATES[item.templateId];
+    if (bankFilter === 'scroll') return Boolean(tpl?.scrollSpec || item.templateId.includes('reset_scroll'));
+    if (bankFilter === 'equipment') return item.kind === 'equipment' || item.kind === 'tool';
+    if (bankFilter === 'consumable') return item.kind === 'consumable';
+    return item.kind === 'material' && !tpl?.scrollSpec;
+  };
+
+  const filteredBank = bankItems.filter(matchesFilter);
+  const filters: Array<{ id: BankFilterMode; label: string }> = [
+    { id: 'all', label: `All (${bankItems.length})` },
+    { id: 'equipment', label: 'Gear' },
+    { id: 'material', label: 'Resources' },
+    { id: 'consumable', label: 'Food & Pots' },
+    { id: 'scroll', label: 'Scrolls' }
+  ];
+
+  const tabsHtml = filters
+    .map(
+      (f) =>
+        `<button type="button" class="talents-tab-btn${bankFilter === f.id ? ' active' : ''}" data-bank-filter="${f.id}">${f.label}</button>`
+    )
+    .join('');
+
+  const bankCards =
+    filteredBank.length === 0
+      ? '<p style="color:var(--ink-muted); font-size:0.8rem; margin:4px 0;">No items in this vault tab yet. Deposit fish, logs, scrolls, or spare gear below!</p>'
+      : filteredBank
+          .map((item) => {
+            const r = RARITY_TABLE[item.rarity];
+            const upg = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
+            const qty = item.quantity > 1 ? ` ×${item.quantity}` : '';
+            return `
+              <div class="bank-item-card" style="border-color:${r.color}44;">
+                ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
+                <div class="bank-item-info">
+                  <strong style="color:${r.color}">${esc(item.name)}${upg}${qty}</strong>
+                  <span>${item.kind === 'equipment' ? formatStats(getEffectiveItemStats(item)) : esc(item.description)}</span>
+                  ${renderLegendaryAspectCallout(item, true)}
+                </div>
+                <button type="button" class="btn-secondary btn-xs" data-bank-withdraw="${item.id}">Withdraw</button>
+              </div>`;
+          })
+          .join('');
+
+  const bagCards =
+    player.inventory.length === 0
+      ? '<p style="color:var(--ink-muted); font-size:0.8rem; margin:4px 0;">Backpack is empty.</p>'
+      : player.inventory
+          .map((item) => {
+            const r = RARITY_TABLE[item.rarity];
+            const upg = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
+            const qty = item.quantity > 1 ? ` ×${item.quantity}` : '';
+            return `
+              <div class="bank-item-card" style="border-color:${r.color}44;">
+                ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
+                <div class="bank-item-info">
+                  <strong style="color:${r.color}">${esc(item.name)}${upg}${qty}</strong>
+                  <span>${item.kind === 'equipment' ? formatStats(getEffectiveItemStats(item)) : esc(item.description)}</span>
+                  ${renderLegendaryAspectCallout(item, true)}
+                </div>
+                <button type="button" class="btn-primary btn-xs" data-bank-deposit="${item.id}">Deposit</button>
+              </div>`;
+          })
+          .join('');
+
+  container.innerHTML = `
+    <div class="talents-banner">
+      <div>
+        <div class="talents-banner-title">Vaultkeeper Cedric's Vault: <strong style="color:var(--gold-bright)">${bankItems.length} / ${MAX_BANK_SIZE}</strong> Stacks</div>
+        <div class="talents-banner-sub">Safely store gathering hauls, spare set pieces, and MapleStory scrolls</div>
+      </div>
+      <div class="talents-banner-actions">
+        <button type="button" class="btn-primary btn-xs" id="btn-bank-deposit-resources">Deposit All Resources</button>
+      </div>
+    </div>
+    <div class="talents-tabs">${tabsHtml}</div>
+    <div>
+      <h3 class="section-heading">Bank Vault (${filteredBank.length} shown)</h3>
+      <div class="bank-grid">${bankCards}</div>
+    </div>
+    <div>
+      <h3 class="section-heading">Your Backpack (${player.inventory.length} / ${MAX_INVENTORY_SIZE})</h3>
+      <div class="bank-grid">${bagCards}</div>
+    </div>
+  `;
+
+  container.querySelector<HTMLButtonElement>('#btn-bank-deposit-resources')?.addEventListener('click', () => {
+    ctx.send({ type: 'bank_deposit_resources' });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-bank-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const f = btn.dataset.bankFilter as BankFilterMode;
+      if (f) ctx.onSetBankFilter(f);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-bank-withdraw]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.bankWithdraw;
+      if (id) ctx.send({ type: 'bank_withdraw', itemId: id });
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-bank-deposit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.bankDeposit;
+      if (id) ctx.send({ type: 'bank_deposit', itemId: id });
+    });
+  });
+}
+
 

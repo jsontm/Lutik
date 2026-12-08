@@ -292,9 +292,12 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     drops: [
       { templateId: 'starlight_stone', chance: 0.42 },
       { templateId: 'safe_charm', chance: 0.08 },
+      { templateId: 'scroll_60_atk', chance: 0.14 },
+      { templateId: 'scroll_60_armor', chance: 0.14 },
       { templateId: 'aegis_kite', chance: 0.13, minRarity: 'uncommon', luckBoost: 0.3 },
       { templateId: 'warden_plate', chance: 0.11, minRarity: 'uncommon', luckBoost: 0.3 },
-      { templateId: 'crown_of_embers', chance: 0.11, minRarity: 'uncommon', luckBoost: 0.3 }
+      { templateId: 'crown_of_embers', chance: 0.11, minRarity: 'uncommon', luckBoost: 0.3 },
+      { templateId: 'crypt_gauntlets', chance: 0.1, minRarity: 'uncommon', luckBoost: 0.3 }
     ],
     zoneTags: ['ruins', 'pq_crypt']
   },
@@ -453,10 +456,14 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     drops: [
       { templateId: 'starlight_stone', chance: 1.0 },
       { templateId: 'safe_charm', chance: 0.65 },
+      { templateId: 'scroll_60_atk', chance: 0.55 },
+      { templateId: 'scroll_30_dark', chance: 0.35 },
       { templateId: 'moonlit_claymore', chance: 0.42, minRarity: 'rare', luckBoost: 0.85 },
       { templateId: 'eclipse_warbow', chance: 0.42, minRarity: 'rare', luckBoost: 0.85 },
       { templateId: 'archlich_scepter', chance: 0.42, minRarity: 'rare', luckBoost: 0.85 },
-      { templateId: 'warden_plate', chance: 0.45, minRarity: 'rare', luckBoost: 0.85 }
+      { templateId: 'warden_plate', chance: 0.45, minRarity: 'rare', luckBoost: 0.85 },
+      { templateId: 'crypt_warden_cloak', chance: 0.42, minRarity: 'rare', luckBoost: 0.85 },
+      { templateId: 'crypt_gauntlets', chance: 0.4, minRarity: 'rare', luckBoost: 0.85 }
     ],
     zoneTags: ['pq_crypt']
   },
@@ -501,11 +508,56 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     drops: [
       { templateId: 'starlight_stone', chance: 1.0 },
       { templateId: 'safe_charm', chance: 0.9 },
+      { templateId: 'scroll_30_dark', chance: 0.55 },
+      { templateId: 'scroll_10_legend', chance: 0.4 },
       { templateId: 'archlich_scepter', chance: 0.5, minRarity: 'epic', luckBoost: 1.2 },
       { templateId: 'moonlit_claymore', chance: 0.5, minRarity: 'epic', luckBoost: 1.2 },
       { templateId: 'eclipse_warbow', chance: 0.5, minRarity: 'epic', luckBoost: 1.2 },
-      { templateId: 'crown_of_embers', chance: 0.55, minRarity: 'rare', luckBoost: 1.1 }
+      { templateId: 'crown_of_embers', chance: 0.55, minRarity: 'rare', luckBoost: 1.1 },
+      { templateId: 'starlight_mantle', chance: 0.48, minRarity: 'epic', luckBoost: 1.1 },
+      { templateId: 'astral_gloves', chance: 0.48, minRarity: 'epic', luckBoost: 1.1 },
+      { templateId: 'starlight_pendant', chance: 0.48, minRarity: 'rare', luckBoost: 1.1 }
     ],
     zoneTags: ['pq_sanctum']
+  },
+  treasure_goblin: {
+    id: 'treasure_goblin',
+    name: 'Gilded Treasure Goblin',
+    level: 5,
+    maxHp: 420,
+    attack: 1,
+    defense: 5,
+    attackRange: 1.0,
+    attackCooldownMs: 2500,
+    moveIntervalMs: 680,
+    aggroRange: 7.5,
+    xpReward: 240,
+    goldMin: 260,
+    goldMax: 440,
+    respawnMs: 0,
+    isBoss: false,
+    sprite: 'goblin',
+    combatRole: 'Fleeing Loot Pinata',
+    drops: [
+      { templateId: 'starlight_stone', chance: 1.0 },
+      { templateId: 'scroll_60_atk', chance: 0.75 },
+      { templateId: 'scroll_30_dark', chance: 0.55 },
+      { templateId: 'scroll_10_legend', chance: 0.35 },
+      { templateId: 'signet_of_lutik', chance: 0.55, minRarity: 'epic', luckBoost: 1.2 },
+      { templateId: 'starlight_mantle', chance: 0.45, minRarity: 'epic', luckBoost: 1.1 }
+    ],
+    zoneTags: ['rift']
   }
 };
+
+export const ELITE_AFFIX_META: Record<
+  'molten' | 'vampiric' | 'haste' | 'shielded' | 'mortar',
+  { label: string; color: string; description: string }
+> = {
+  molten: { label: 'MOLTEN', color: '#fb923c', description: 'Explodes in flames upon death' },
+  vampiric: { label: 'VAMPIRIC', color: '#f43f5e', description: 'Drains 25% of damage dealt as HP' },
+  haste: { label: 'HASTE', color: '#38bdf8', description: 'Moves and attacks 32% faster' },
+  shielded: { label: 'SHIELDED', color: '#c084fc', description: 'Protected by an arcane barrier' },
+  mortar: { label: 'MORTAR', color: '#facc15', description: 'Lobs fiery mortar slams at ranged foes' }
+};
+
