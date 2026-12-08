@@ -70,6 +70,8 @@ import {
   TRIAL_INTERMISSION_MS,
   TRIAL_MOUNT_UNLOCK_WAVE,
   TRIAL_SKIN_UNLOCK_WAVE,
+  WORLD_BOSS_INITIAL_DELAY_MS,
+  WORLD_BOSS_INTERVAL_MS,
   WORLD_BOSS_ROTATION,
   WORLD_MAP_ZONES,
   ZONE_DIARIES,
@@ -3934,10 +3936,13 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(Object.keys(alpha.collectionLog ?? {}).length).toBeGreaterThan(0);
     expect(Object.keys(beta.collectionLog ?? {}).length).toBeGreaterThan(0);
 
-    // 5. Boss transitioned to cooldown and rotated to rotation[1] (Emberforged Titan)
+    // 5. Boss transitioned to cooldown (30m interval) and rotated to rotation[1] (Emberforged Titan)
+    expect(WORLD_BOSS_INITIAL_DELAY_MS).toBeGreaterThanOrEqual(15 * 60_000);
+    expect(WORLD_BOSS_INTERVAL_MS).toBeGreaterThanOrEqual(30 * 60_000);
     const nextStatus = world.getWorldBossStatus(alpha.id, t0 + 16_600);
     expect(nextStatus.state).toBe('cooldown');
     expect(nextStatus.bossTemplateId).toBe(WORLD_BOSS_ROTATION[1].templateId);
+    expect(nextStatus.nextSpawnAt - (t0 + 16_500)).toBe(WORLD_BOSS_INTERVAL_MS);
   });
 
   it('supports Valenhold Grand Exchange async player listings, locked-item guard, 5% fee offline payouts, mailbox claiming, cancelation, and persistence', async () => {
