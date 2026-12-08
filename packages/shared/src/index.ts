@@ -20,6 +20,8 @@ export * from './worldMap.js';
 export * from './pets.js';
 export * from './mounts.js';
 export * from './worldBoss.js';
+export * from './trials.js';
+export * from './eventsAndBounties.js';
 export * from './market.js';
 export * from './hiscores.js';
 export * from './world.js';

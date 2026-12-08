@@ -951,25 +951,114 @@ export class WorldRenderer {
           1,
           Math.max(0, (groundServerNow - tg.startedAt) / Math.max(1, tg.triggersAt - tg.startedAt))
         );
+        const shape = tg.shape ?? 'circle';
+        const baseColor = tg.color ?? '#ef4444';
+        const remainingMs = Math.max(0, tg.triggersAt - groundServerNow);
+        const flashBoost = remainingMs < 260 ? 0.22 * (1 + Math.sin(now / 35)) : 0;
 
-        ctx.fillStyle = 'rgba(224, 68, 56, 0.22)';
-        ctx.beginPath();
-        ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.save();
+        if (shape === 'ring') {
+          const innerPx = Math.max(8, ((tg.innerRadius ?? tg.radius * 0.45) - 0.1) * ts);
+          const chargeOuter = innerPx + (radiusPx - innerPx) * progress;
 
-        ctx.fillStyle = 'rgba(255, 102, 66, 0.36)';
-        ctx.beginPath();
-        ctx.arc(cx, cy, radiusPx * progress, 0, Math.PI * 2);
-        ctx.fill();
+          // Outer danger band (evenodd hollow center shows the safe inner pocket!)
+          ctx.fillStyle = `${baseColor}38`;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
+          ctx.arc(cx, cy, innerPx, 0, Math.PI * 2, true);
+          ctx.fill('evenodd');
 
-        ctx.strokeStyle = '#ff6b6b';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
-        ctx.stroke();
+          // Expanding charge fill inside the danger ring
+          ctx.fillStyle = remainingMs < 260 ? `rgba(255, 250, 220, ${0.42 + flashBoost})` : `${baseColor}66`;
+          ctx.beginPath();
+          ctx.arc(cx, cy, chargeOuter, 0, Math.PI * 2);
+          ctx.arc(cx, cy, innerPx, 0, Math.PI * 2, true);
+          ctx.fill('evenodd');
+
+          // Crisp safe-center green-cyan inner ring & outer danger edge
+          ctx.strokeStyle = '#6ee7b7';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.arc(cx, cy, innerPx, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.setLineDash([]);
+          ctx.strokeStyle = remainingMs < 260 ? '#fffbeb' : baseColor;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (shape === 'cone') {
+          const ang = tg.angle ?? 0;
+          const halfAng = tg.coneHalfAngle ?? Math.PI / 4;
+          const startA = ang - halfAng;
+          const endA = ang + halfAng;
+
+          ctx.fillStyle = `${baseColor}36`;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, radiusPx, startA, endA);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = remainingMs < 260 ? `rgba(255, 248, 210, ${0.42 + flashBoost})` : `${baseColor}68`;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, radiusPx * progress, startA, endA);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = remainingMs < 260 ? '#fffbeb' : baseColor;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, radiusPx, startA, endA);
+          ctx.closePath();
+          ctx.stroke();
+        } else if (shape === 'cross') {
+          const rot = tg.angle ?? 0;
+          const armPx = radiusPx;
+          const halfW = ((tg.lineHalfWidth ?? 0.8) + 0.15) * ts;
+          ctx.translate(cx, cy);
+          ctx.rotate(rot);
+
+          ctx.fillStyle = `${baseColor}36`;
+          ctx.fillRect(-armPx, -halfW, armPx * 2, halfW * 2);
+          ctx.fillRect(-halfW, -armPx, halfW * 2, armPx * 2);
+
+          const chargeW = halfW * (0.25 + 0.75 * progress);
+          ctx.fillStyle = remainingMs < 260 ? `rgba(255, 248, 220, ${0.44 + flashBoost})` : `${baseColor}68`;
+          ctx.fillRect(-armPx * progress, -chargeW, armPx * 2 * progress, chargeW * 2);
+          ctx.fillRect(-chargeW, -armPx * progress, chargeW * 2, armPx * 2 * progress);
+
+          ctx.strokeStyle = remainingMs < 260 ? '#fffbeb' : baseColor;
+          ctx.lineWidth = 2.2;
+          ctx.strokeRect(-armPx, -halfW, armPx * 2, halfW * 2);
+          ctx.strokeRect(-halfW, -armPx, halfW * 2, armPx * 2);
+        } else {
+          ctx.fillStyle = `${baseColor}38`;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = remainingMs < 260 ? `rgba(255, 244, 210, ${0.44 + flashBoost})` : `${baseColor}64`;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radiusPx * progress, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = remainingMs < 260 ? '#fffbeb' : baseColor;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
 
         if (tg.label) {
-          this.drawWorldLabel(ctx, `⚠ ${tg.label}`, cx, cy - radiusPx * 0.55, '#ffd08a');
+          const labelY = shape === 'ring' ? cy - (tg.innerRadius ?? 1.5) * ts * 0.45 : cy - radiusPx * 0.55;
+          const hint = shape === 'ring' ? `⚠ ${tg.label} (Safe Center!)` : `⚠ ${tg.label}`;
+          this.drawWorldLabel(ctx, hint, cx, labelY, remainingMs < 260 ? '#ffffff' : '#ffd08a');
         }
       }
 
@@ -1505,9 +1594,37 @@ export class WorldRenderer {
     // Skilling Resource Nodes (Fishing Spots, Campfire Hearths, and Harvestable Timber Trees)
     const serverNowForNodes = this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
     const campfireFrame = Math.floor(now / 170) % 3;
+    const activeMiniEvent =
+      this.snapshot.miniEvent?.state === 'active' && this.snapshot.miniEvent.zoneId === this.snapshot.zoneId
+        ? this.snapshot.miniEvent
+        : null;
     for (const node of this.snapshot.resourceNodes ?? []) {
       const cx = (node.x + 0.5) * ts;
       const cy = (node.y + 0.5) * ts;
+
+      if (activeMiniEvent && serverNowForNodes >= node.depletedUntil) {
+        const matchesEvent =
+          (activeMiniEvent.skill === 'mining' && node.kind === 'ore_vein') ||
+          (activeMiniEvent.skill === 'fishing' && node.kind === 'fishing_spot') ||
+          (activeMiniEvent.skill === 'herblore' && node.kind === 'herb_patch') ||
+          (activeMiniEvent.skill === 'woodcutting' && node.kind === 'tree') ||
+          (activeMiniEvent.skill === 'runecrafting' &&
+            (node.kind === 'rune_essence_rock' || node.kind === 'rune_altar'));
+        if (matchesEvent) {
+          const pulse = 0.5 + 0.5 * Math.sin(now / 260 + node.x * 1.1 + node.y * 0.7);
+          ctx.save();
+          ctx.strokeStyle = activeMiniEvent.accentColor;
+          ctx.globalAlpha = 0.35 + pulse * 0.45;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + ts * 0.12, ts * (0.42 + pulse * 0.08), ts * (0.24 + pulse * 0.05), 0, 0, Math.PI * 2);
+          ctx.stroke();
+          const sparkY = cy - ts * (0.2 + ((now / 900 + node.x * 0.19) % 1) * 0.42);
+          ctx.fillStyle = '#fffbeb';
+          ctx.fillRect(Math.round(cx + Math.sin(now / 320 + node.y) * ts * 0.25), Math.round(sparkY), 2, 2);
+          ctx.restore();
+        }
+      }
 
       if (node.kind === 'fishing_spot') {
         const tierColor =

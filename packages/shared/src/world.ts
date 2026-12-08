@@ -180,64 +180,89 @@ import {
   MAX_MARKET_RECENT_SALES
 } from './market.js';
 import { computeHiscoresSnapshot, HISCORE_CATEGORIES } from './hiscores.js';
-import type {
-  ActiveBuff,
-  ChatMessage,
-  ClassId,
-  ClientMessage,
-  CombatEffectEvent,
-  CoreStatKey,
-  DamageSkinId,
-  DiaryStats,
-  Direction,
-  EliteAffixId,
-  EmoteId,
-  EquipSlot,
-  FriendStatusEntry,
-  GroundAuraState,
-  GroundLoot,
-  GuildEmblem,
-  GuildState,
-  GuildSummary,
-  HiscoreCategory,
-  HiscoresSnapshot,
-  ItemInstance,
-  MarketListing,
-  MarketMailboxEntry,
-  MarketPersistState,
-  MarketSaleRecord,
-  MarketSnapshot,
-  MonsterState,
-  MountId,
-  NpcState,
-  ObeliskState,
-  PartyState,
-  PendingGuildInvite,
-  PendingPartyInvite,
-  PendingTradeInvite,
-  PetId,
-  PlayerInspectSnapshot,
-  PlayerState,
-  PqBonusChestState,
-  PqInstanceInfo,
-  ProjectileState,
-  PublicPlayer,
-  QuestCompleteEvent,
-  ResourceNodeState,
-  RiftInstanceInfo,
-  ScrollResult,
-  ServerMessage,
-  ShrineState,
-  SlayerUnlockId,
-  SpellBuffSpec,
-  StatBlock,
-  SubClassId,
-  TradeSessionState,
-  TradeSideState,
-  UpgradeResult,
-  WorldBossStatus,
-  ZoneMapData,
-  ZoneSnapshot
+import {
+  buildTrialArenaMap,
+  getTrialWaveConfig,
+  isPointInTelegraph,
+  TRIAL_INTERMISSION_MS,
+  TRIAL_MOUNT_UNLOCK_WAVE,
+  TRIAL_SKIN_UNLOCK_WAVE,
+  TRIAL_WAVE_TIME_LIMIT_MS,
+  type TrialModifierDef
+} from './trials.js';
+import {
+  buildMiniEventStatus,
+  DAILY_BOUNTY_BONUS_REWARD,
+  ensureDailyBountiesState,
+  getUtcDateKey,
+  MINI_EVENT_ACTIVE_MS,
+  MINI_EVENT_COOLDOWN_MS,
+  MINI_WORLD_EVENTS
+} from './eventsAndBounties.js';
+import {
+  MAX_GEAR_LOADOUTS,
+  type ActiveBuff,
+  type ActiveSkillKind,
+  type ChatMessage,
+  type ClassId,
+  type ClientMessage,
+  type CombatEffectEvent,
+  type CoreStatKey,
+  type DailyBountyMetric,
+  type DamageSkinId,
+  type DiaryStats,
+  type Direction,
+  type EliteAffixId,
+  type EmoteId,
+  type EquipSlot,
+  type FriendStatusEntry,
+  type GearLoadoutPreset,
+  type GroundAuraState,
+  type GroundLoot,
+  type GuildEmblem,
+  type GuildState,
+  type GuildSummary,
+  type HiscoreCategory,
+  type HiscoresSnapshot,
+  type ItemInstance,
+  type MarketListing,
+  type MarketMailboxEntry,
+  type MarketPersistState,
+  type MarketSaleRecord,
+  type MarketSnapshot,
+  type MiniWorldEventStatus,
+  type MonsterState,
+  type MountId,
+  type NpcState,
+  type ObeliskState,
+  type PartyState,
+  type PendingGuildInvite,
+  type PendingPartyInvite,
+  type PendingTradeInvite,
+  type PetId,
+  type PlayerInspectSnapshot,
+  type PlayerState,
+  type PqBonusChestState,
+  type PqInstanceInfo,
+  type ProjectileState,
+  type PublicPlayer,
+  type QuestCompleteEvent,
+  type ResourceNodeState,
+  type RiftInstanceInfo,
+  type ScrollResult,
+  type ServerMessage,
+  type ShrineState,
+  type SlayerUnlockId,
+  type SpellBuffSpec,
+  type StatBlock,
+  type SubClassId,
+  type TradeSessionState,
+  type TradeSideState,
+  type TrialArenaInfo,
+  type UpgradeResult,
+  type WorldBossStatus,
+  type ZoneMapData,
+  type ZoneSnapshot
 } from './types.js';
 
 export type SendCallback = (msg: ServerMessage) => void;
@@ -250,6 +275,7 @@ interface ServerMonster extends MonsterState {
   lastTelegraphAt: number;
   lastChargeAt: number;
   lastMortarAt: number;
+  bossPatternIdx: number;
   atkScale: number;
   chargeVx: number;
   chargeVy: number;
@@ -309,6 +335,22 @@ interface RiftRuntime {
   returnAt: number | null;
 }
 
+interface TrialRuntime {
+  instanceId: string;
+  partyId: string | null;
+  ownerPlayerId: string;
+  wave: number;
+  enemiesTotal: number;
+  isBossWave: boolean;
+  modifier: TrialModifierDef | null;
+  startedAt: number;
+  waveExpiresAt: number;
+  nextWaveAt: number | null;
+  failed: boolean;
+  returnAt: number | null;
+  totalKills: number;
+}
+
 interface ServerGroundAura extends GroundAuraState {
   buffSpec: SpellBuffSpec;
 }
@@ -326,6 +368,7 @@ interface ZoneRuntime {
   resourceNodes: ResourceNodeState[];
   pq: PqRuntime | null;
   rift: RiftRuntime | null;
+  trial: TrialRuntime | null;
 }
 
 interface PendingInteraction {
@@ -428,6 +471,7 @@ const TRADE_LOCKED_ACTIONS = new Set<ClientMessage['type']>([
   'use_item',
   'equip_item',
   'unequip_slot',
+  'apply_loadout',
   'sell_item',
   'sell_all_junk',
   'buy_item',
@@ -469,6 +513,10 @@ export class GameWorld {
   private worldBossZoneId: string | null = null;
   private worldBossWarned = false;
   private readonly worldBossDamage = new Map<string, { playerId: string; name: string; damage: number }>();
+  private miniEventIdx = 0;
+  private miniEventState: 'active' | 'cooldown' = 'active';
+  private miniEventEndsAt = Date.now() + MINI_EVENT_ACTIVE_MS;
+  private miniEventNextStartsAt = Date.now() + MINI_EVENT_ACTIVE_MS + MINI_EVENT_COOLDOWN_MS;
   private readonly pendingPartyInvites = new Map<string, PendingPartyInvite[]>();
   private readonly pendingGuildInvites = new Map<string, PendingGuildInvite[]>();
   private readonly pendingTradeInvites = new Map<string, PendingTradeInvite[]>();
@@ -517,7 +565,8 @@ export class GameWorld {
         groundAuras: [],
         resourceNodes: structuredClone(bp.map.resourceNodes ?? []),
         pq: null,
-        rift: null
+        rift: null,
+        trial: null
       };
       for (const sp of bp.spawns) {
         this.spawnMonsterInZone(runtime, sp.templateId, sp.x, sp.y);
@@ -533,6 +582,7 @@ export class GameWorld {
     y: number,
     opts?: {
       isElite?: boolean;
+      isBoss?: boolean;
       isSuperior?: boolean;
       isWorldBoss?: boolean;
       customName?: string;
@@ -548,10 +598,11 @@ export class GameWorld {
     const isElite = Boolean(opts?.isElite);
     const isSuperior = Boolean(opts?.isSuperior);
     const isWorldBoss = Boolean(opts?.isWorldBoss);
+    const isBoss = Boolean(opts?.isBoss || tpl.isBoss || isWorldBoss);
     const isTreasureGoblin = Boolean(opts?.isTreasureGoblin || templateId === 'treasure_goblin');
     const affixes = opts?.affixes && opts.affixes.length > 0 ? [...opts.affixes] : undefined;
-    const hpScale = (opts?.hpScale ?? 1) * (isSuperior ? 2.8 : isElite && !tpl.isBoss ? 1.65 : 1);
-    const atkScale = (opts?.atkScale ?? 1) * (isSuperior ? 1.35 : isElite && !tpl.isBoss ? 1.25 : 1);
+    const hpScale = (opts?.hpScale ?? 1) * (isSuperior ? 2.8 : isElite && !isBoss ? 1.65 : 1);
+    const atkScale = (opts?.atkScale ?? 1) * (isSuperior ? 1.35 : isElite && !isBoss ? 1.25 : 1);
     const maxHp = Math.max(10, Math.round(tpl.maxHp * hpScale));
     const eliteShieldHp = affixes?.includes('shielded') ? Math.round(maxHp * 0.35) : undefined;
     const displayName =
@@ -559,11 +610,13 @@ export class GameWorld {
         ? opts.customName
         : isSuperior
           ? `Superior ${tpl.name}`
-          : isElite && !tpl.isBoss
-            ? `Champion ${tpl.name}`
-            : tpl.isBoss && zone.rift
-              ? `Rift Guardian ${tpl.name}`
-              : tpl.name;
+          : isBoss && zone.trial
+            ? `Arena Champion ${tpl.name}`
+            : isElite && !isBoss
+              ? `Champion ${tpl.name}`
+              : tpl.isBoss && zone.rift
+                ? `Rift Guardian ${tpl.name}`
+                : tpl.name;
 
     const mon: ServerMonster = {
       id,
@@ -576,8 +629,12 @@ export class GameWorld {
       dir: 'down',
       hp: maxHp,
       maxHp,
-      level: tpl.level + (isSuperior ? 2 : 0) + (zone.rift ? Math.max(0, zone.rift.tierConfig.tier - 1) : 0),
-      isBoss: tpl.isBoss || isWorldBoss,
+      level:
+        tpl.level +
+        (isSuperior ? 2 : 0) +
+        (zone.rift ? Math.max(0, zone.rift.tierConfig.tier - 1) : 0) +
+        (zone.trial ? Math.max(0, zone.trial.wave - 1) : 0),
+      isBoss,
       isWorldBoss: isWorldBoss || undefined,
       isTrainingDummy: Boolean(tpl.isTrainingDummy),
       isElite: isElite || undefined,
@@ -598,6 +655,7 @@ export class GameWorld {
       lastTelegraphAt: 0,
       lastChargeAt: 0,
       lastMortarAt: 0,
+      bossPatternIdx: 0,
       atkScale,
       chargeVx: 0,
       chargeVy: 0,
@@ -1153,6 +1211,27 @@ export class GameWorld {
         return;
       case 'rift_leave':
         this.handleRiftLeave(sp);
+        return;
+      case 'trial_enter':
+        this.handleTrialEnter(sp, nowMs);
+        return;
+      case 'trial_leave':
+        this.handleTrialLeave(sp);
+        return;
+      case 'save_loadout':
+        this.handleSaveLoadout(sp, msg.slot, msg.name, nowMs);
+        return;
+      case 'apply_loadout':
+        this.handleApplyLoadout(sp, msg.slot, nowMs);
+        return;
+      case 'delete_loadout':
+        this.handleDeleteLoadout(sp, msg.slot, nowMs);
+        return;
+      case 'claim_bounty':
+        this.handleClaimBounty(sp, msg.bountyId, nowMs);
+        return;
+      case 'claim_bounty_bonus':
+        this.handleClaimBountyBonus(sp, nowMs);
         return;
       case 'friend_add':
         this.handleFriendAdd(sp, msg.targetName, nowMs);
@@ -2541,7 +2620,7 @@ export class GameWorld {
     mon.targetPlayerId = null;
     this.resetMonsterCombatState(mon);
 
-    if (tpl.respawnMs > 0 && !zone.pq && !zone.rift && !mon.isSuperior && !mon.isWorldBoss) {
+    if (tpl.respawnMs > 0 && !zone.pq && !zone.rift && !zone.trial && !mon.isSuperior && !mon.isWorldBoss) {
       mon.respawnAt = nowMs + tpl.respawnMs;
     } else {
       zone.monsters.delete(mon.id);
@@ -2764,6 +2843,26 @@ export class GameWorld {
         this.completeRift(zone, nowMs);
       } else if (!mon.isTreasureGoblin) {
         zone.rift.kills += 1;
+      }
+    }
+
+    if (zone.trial && !zone.trial.failed) {
+      zone.trial.totalKills += 1;
+      this.checkTrialWaveCleared(zone, nowMs);
+    }
+
+    if (!mon.isTrainingDummy) {
+      this.progressDailyBounty(killer, 'slay_monsters', 1, nowMs);
+      if (
+        zone.id === 'ruins' ||
+        zone.id === 'ironpeak' ||
+        zone.id === 'sunscorched_dunes' ||
+        zone.id === 'frostpeak_summit'
+      ) {
+        this.progressDailyBounty(killer, 'slay_frontier', 1, nowMs);
+      }
+      if (mon.isBoss || mon.isWorldBoss) {
+        this.progressDailyBounty(killer, 'boss_activity', 1, nowMs);
       }
     }
 
@@ -3329,8 +3428,8 @@ export class GameWorld {
     const zone = this.getZoneForPlayer(sp);
 
     if (tpl.id === 'town_return_scroll') {
-      if (zone.pq || zone.rift) {
-        sp.send({ type: 'toast', text: 'Use "Leave PQ / Rift" to exit an instanced dungeon first.', tone: 'warning' });
+      if (zone.pq || zone.rift || zone.trial) {
+        sp.send({ type: 'toast', text: 'Use "Leave" to exit your instanced dungeon or Trial Arena first.', tone: 'warning' });
         return;
       }
       const town = OVERWORLD_BLUEPRINTS.valenhold.map;
@@ -3852,8 +3951,8 @@ export class GameWorld {
 
   private handleHomeTeleport(sp: ServerPlayer, nowMs: number): void {
     const zone = this.getZoneForPlayer(sp);
-    if (zone.pq || zone.rift) {
-      sp.send({ type: 'toast', text: 'Use "Leave PQ / Rift" to exit an instanced dungeon first.', tone: 'warning' });
+    if (zone.pq || zone.rift || zone.trial) {
+      sp.send({ type: 'toast', text: 'Use "Leave" to exit your instanced dungeon or Trial Arena first.', tone: 'warning' });
       return;
     }
     const readyAt = sp.state.homeTeleportReadyAt ?? 0;
@@ -3886,8 +3985,8 @@ export class GameWorld {
 
   private handleFastTravel(sp: ServerPlayer, targetZoneId: string, nowMs: number): void {
     const zone = this.getZoneForPlayer(sp);
-    if (zone.pq || zone.rift) {
-      sp.send({ type: 'toast', text: 'Leave your instanced dungeon before using Waystone Fast Travel.', tone: 'warning' });
+    if (zone.pq || zone.rift || zone.trial) {
+      sp.send({ type: 'toast', text: 'Leave your instanced dungeon or Trial Arena before using Waystone Fast Travel.', tone: 'warning' });
       return;
     }
     const node = WORLD_MAP_ZONE_MAP[targetZoneId];
@@ -5251,6 +5350,21 @@ export class GameWorld {
       player.diaryStats = {};
     }
     player.diaryStats[key] = (player.diaryStats[key] ?? 0) + delta;
+
+    const sp = this.players.get(player.id);
+    if (!sp) return;
+    if (key === 'fishCaught') this.progressDailyBounty(sp, 'gather_fish', delta);
+    else if (key === 'oresMined') this.progressDailyBounty(sp, 'gather_ore', delta);
+    else if (key === 'logsChopped') this.progressDailyBounty(sp, 'gather_logs', delta);
+    else if (key === 'herbsGathered') this.progressDailyBounty(sp, 'gather_herbs', delta);
+    else if (
+      key === 'foodsCooked' ||
+      key === 'barsSmithed' ||
+      key === 'elixirsBrewed' ||
+      key === 'runesCrafted'
+    ) {
+      this.progressDailyBounty(sp, 'craft_any', delta);
+    }
   }
 
   private grantLifeSkillXp(
@@ -5262,9 +5376,29 @@ export class GameWorld {
   ): void {
     const guildGatherBonus = computeGuildBonuses(sp.state.guildLevel ?? 0).gatherXpBonus;
     const xpBuffMult = getPlayerXpMultiplier(sp.state, nowMs);
-    const scaledAmount = Math.max(1, Math.round(amount * (1 + guildGatherBonus) * xpBuffMult));
+    const activeEvent = this.getActiveMiniEventFor(zone.id, skillKey);
+    const eventMult = activeEvent ? 1 + activeEvent.bonusXpPct / 100 : 1;
+    const scaledAmount = Math.max(1, Math.round(amount * (1 + guildGatherBonus) * xpBuffMult * eventMult));
     const leveled = grantSkillXp(sp.state.skills[skillKey], scaledAmount);
     sp.dirtySave = true;
+
+    if (activeEvent) {
+      this.progressDailyBounty(sp, 'mini_event_actions', 1, nowMs);
+      if (this.rng() < activeEvent.doubleYieldChance) {
+        const bonusGold = 14 + Math.floor(this.rng() * 14);
+        sp.state.gold += bonusGold;
+        this.emitEffect(zone.id, {
+          kind: 'loot',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y - 0.5,
+          text: `${activeEvent.bonusCallout} +${bonusGold}g`,
+          color: activeEvent.accentColor,
+          timestamp: nowMs
+        });
+      }
+    }
     if (leveled) {
       const label = `${skillKey.toUpperCase()} Lv.${sp.state.skills[skillKey].level}!`;
       const color =
@@ -6866,7 +7000,8 @@ export class GameWorld {
         runeHint,
         bonusRoomActive: false
       },
-      rift: null
+      rift: null,
+      trial: null
     };
 
     for (const spawn of def.stages[0].spawns) {
@@ -7186,7 +7321,8 @@ export class GameWorld {
         completed: false,
         failed: false,
         returnAt: null
-      }
+      },
+      trial: null
     };
 
     for (const spawn of gen.spawns) {
@@ -8612,6 +8748,7 @@ export class GameWorld {
     this.lastTickMs = nowMs;
 
     this.updateWorldBoss(nowMs);
+    this.updateMiniWorldEvent(nowMs);
 
     for (const sp of this.players.values()) {
       const zone = this.getZoneForPlayer(sp);
@@ -9217,6 +9354,7 @@ export class GameWorld {
             lastTelegraphAt: 0,
             lastChargeAt: 0,
             lastMortarAt: 0,
+            bossPatternIdx: 0,
             atkScale: 1,
             chargeVx: 0,
             chargeVy: 0,
@@ -9412,6 +9550,36 @@ export class GameWorld {
       }
     }
 
+    if (zone.trial) {
+      if (!zone.trial.failed) {
+        if (zone.trial.nextWaveAt !== null && nowMs >= zone.trial.nextWaveAt) {
+          zone.trial.nextWaveAt = null;
+          this.spawnTrialWave(zone, zone.trial.wave + 1, nowMs);
+        } else if (zone.trial.nextWaveAt === null && nowMs >= zone.trial.waveExpiresAt) {
+          zone.trial.failed = true;
+          zone.trial.returnAt = nowMs + 4000;
+          const cleared = Math.max(0, zone.trial.wave - 1);
+          this.broadcastZoneToast(
+            zone.id,
+            `Trial Wave ${zone.trial.wave} timed out! Final cleared wave: ${cleared}. Returning to Valenhold...`,
+            'danger'
+          );
+        }
+      }
+      if (zone.trial.returnAt && nowMs >= zone.trial.returnAt) {
+        const town = OVERWORLD_BLUEPRINTS.valenhold.map;
+        for (const sp of zonePlayers) {
+          this.teleportPlayer(sp, 'valenhold', town.spawnX, 5, nowMs);
+        }
+        this.zones.delete(zone.id);
+        return;
+      }
+      if (zonePlayers.length === 0 && nowMs - zone.trial.startedAt > 20_000) {
+        this.zones.delete(zone.id);
+        return;
+      }
+    }
+
     for (const mon of zone.monsters.values()) {
       const tpl = MONSTER_TEMPLATES[mon.templateId];
       if (!tpl) continue;
@@ -9441,6 +9609,7 @@ export class GameWorld {
         mon.telegraph = null;
         mon.attackAnimUntil = nowMs + 340;
         mon.attackStyle = 'slam';
+        const tgColor = tg.color ?? (isMortar ? '#facc15' : (slamSpec?.color ?? '#ef5350'));
         this.emitEffect(zone.id, {
           kind: 'aoe',
           fromX: tg.x,
@@ -9448,15 +9617,26 @@ export class GameWorld {
           toX: tg.x,
           toY: tg.y,
           radius: tg.radius,
-          text: isMortar ? 'MORTAR!' : slamSpec ? `${slamSpec.label.toUpperCase()}!` : 'SLAM!',
-          color: isMortar ? '#facc15' : (slamSpec?.color ?? '#ef5350'),
+          angle: tg.angle,
+          text: `${tg.label.toUpperCase()}!`,
+          color: tgColor,
           timestamp: nowMs
         });
         const slamDamage = Math.round(scaledBaseAtk * (isMortar ? 1.35 : (slamSpec?.damageMult ?? 1.55)));
         for (const sp of zonePlayers) {
-          if (Math.hypot(sp.state.x - tg.x, sp.state.y - tg.y) <= tg.radius + 0.3) {
-            this.applyMonsterHitToPlayer(mon, slamDamage, sp, zone, nowMs);
+          if (!isPointInTelegraph(sp.state.x, sp.state.y, tg)) continue;
+          if (nowMs < sp.state.invulnUntil) {
+            this.grantPerfectCounterReward(sp, zone, 'dodge', nowMs);
+            continue;
           }
+          if (nowMs < sp.state.blockUntil) {
+            this.grantPerfectCounterReward(sp, zone, 'parry', nowMs);
+            // Knight Shield Parry shrugs off 85% of telegraphed boss mechanics!
+            const reduced = Math.max(1, Math.round(slamDamage * 0.15));
+            this.applyMonsterHitToPlayer(mon, reduced, sp, zone, nowMs);
+            continue;
+          }
+          this.applyMonsterHitToPlayer(mon, slamDamage, sp, zone, nowMs);
         }
       }
 
@@ -9731,24 +9911,91 @@ export class GameWorld {
         }
       }
 
-      // Telegraphed Ground Slam initiation (Ashen Golem Seismic Slam & Boss Abyssal/Frost Slams!)
+      // Telegraphed Ground Slam & Boss Multi-Shape Mechanics (Impact Circle, Safe-Center Ring, Cone Sweep, Arcane Cross!)
+      const bossHasTelegraph = mon.isBoss || mon.isWorldBoss;
+      const slamCooldown = tpl.slam?.cooldownMs ?? (bossHasTelegraph ? 5200 : 0);
+      const slamRange = tpl.slam?.range ?? (bossHasTelegraph ? 7.5 : 0);
       if (
-        tpl.slam &&
+        (tpl.slam || bossHasTelegraph) &&
         !mon.telegraph &&
-        dist <= tpl.slam.range &&
-        (mon.lastTelegraphAt === 0 || nowMs - mon.lastTelegraphAt >= tpl.slam.cooldownMs)
+        dist <= slamRange &&
+        (mon.lastTelegraphAt === 0 || nowMs - mon.lastTelegraphAt >= slamCooldown)
       ) {
         mon.lastTelegraphAt = nowMs;
         mon.dir = this.directionToward(mon.x, mon.y, targetSp.state.x, targetSp.state.y);
-        const anchorSelf = Boolean(tpl.slam.anchorOnSelf);
-        mon.telegraph = {
-          x: anchorSelf ? mon.x : targetSp.state.x,
-          y: anchorSelf ? mon.y : targetSp.state.y,
-          radius: tpl.slam.radius,
-          startedAt: nowMs,
-          triggersAt: nowMs + tpl.slam.windupMs,
-          label: tpl.slam.label
-        };
+        if (bossHasTelegraph) {
+          const pattern = mon.bossPatternIdx % 4;
+          mon.bossPatternIdx += 1;
+          const baseColor = tpl.slam?.color ?? (mon.isWorldBoss ? '#f59e0b' : '#ef4444');
+          const windup = Math.max(1150, tpl.slam?.windupMs ?? 1300);
+          const aimAng = Math.atan2(targetSp.state.y - mon.y, targetSp.state.x - mon.x);
+          if (pattern === 1) {
+            // Frost / Flame Outer Ring — dash INSIDE the inner ring or outside the outer ring!
+            mon.telegraph = {
+              x: mon.x,
+              y: mon.y,
+              radius: 4.1,
+              innerRadius: 1.65,
+              shape: 'ring',
+              color: '#38bdf8',
+              startedAt: nowMs,
+              triggersAt: nowMs + windup + 120,
+              label: 'Frostwave Ring'
+            };
+          } else if (pattern === 2) {
+            // Directional Breath / Cleave Cone toward target
+            mon.telegraph = {
+              x: mon.x,
+              y: mon.y,
+              radius: 4.5,
+              angle: aimAng,
+              coneHalfAngle: Math.PI / 5, // 72° total cone
+              shape: 'cone',
+              color: '#f59e0b',
+              startedAt: nowMs,
+              triggersAt: nowMs + windup,
+              label: 'Tempest Cone'
+            };
+          } else if (pattern === 3) {
+            // Arcane / Magma Cross Beams
+            mon.telegraph = {
+              x: mon.x,
+              y: mon.y,
+              radius: 4.8,
+              angle: mon.bossPatternIdx % 2 === 0 ? 0 : Math.PI / 4,
+              lineHalfWidth: 0.8,
+              shape: 'cross',
+              color: '#c084fc',
+              startedAt: nowMs,
+              triggersAt: nowMs + windup + 150,
+              label: 'Arcane Cross'
+            };
+          } else {
+            const anchorSelf = Boolean(tpl.slam?.anchorOnSelf);
+            mon.telegraph = {
+              x: anchorSelf ? mon.x : targetSp.state.x,
+              y: anchorSelf ? mon.y : targetSp.state.y,
+              radius: tpl.slam?.radius ?? 2.3,
+              shape: 'circle',
+              color: baseColor,
+              startedAt: nowMs,
+              triggersAt: nowMs + windup,
+              label: tpl.slam?.label ?? 'Boss Impact'
+            };
+          }
+        } else if (tpl.slam) {
+          const anchorSelf = Boolean(tpl.slam.anchorOnSelf);
+          mon.telegraph = {
+            x: anchorSelf ? mon.x : targetSp.state.x,
+            y: anchorSelf ? mon.y : targetSp.state.y,
+            radius: tpl.slam.radius,
+            shape: 'circle',
+            color: tpl.slam.color,
+            startedAt: nowMs,
+            triggersAt: nowMs + tpl.slam.windupMs,
+            label: tpl.slam.label
+          };
+        }
       }
 
       // Self-anchored slammers (Ashen Golem) plant their feet while winding up a slam
@@ -10219,6 +10466,31 @@ export class GameWorld {
       };
     }
 
+    let trial: TrialArenaInfo | null = null;
+    if (zone.trial) {
+      const viewer = viewerPlayerId ? this.players.get(viewerPlayerId) : null;
+      let enemiesRemaining = 0;
+      for (const m of zone.monsters.values()) {
+        if (m.hp > 0 && !m.isTrainingDummy) enemiesRemaining += 1;
+      }
+      trial = {
+        instanceId: zone.trial.instanceId,
+        wave: zone.trial.wave,
+        bestWave: Math.max(viewer?.state.bestTrialWave ?? 0, Math.max(0, zone.trial.wave - 1)),
+        enemiesRemaining,
+        enemiesTotal: zone.trial.enemiesTotal,
+        isBossWave: zone.trial.isBossWave,
+        modifierId: zone.trial.modifier?.id ?? null,
+        modifierName: zone.trial.modifier?.name ?? 'Standard',
+        modifierDesc: zone.trial.modifier?.desc ?? 'Prove your skill against escalating arena waves.',
+        modifierColor: zone.trial.modifier?.color ?? '#fbbf24',
+        nextWaveInMs: zone.trial.nextWaveAt ? Math.max(0, zone.trial.nextWaveAt - nowMs) : 0,
+        timeLeftMs: Math.max(0, zone.trial.waveExpiresAt - nowMs),
+        failed: zone.trial.failed,
+        totalKills: zone.trial.totalKills
+      };
+    }
+
     const groundAuras: GroundAuraState[] = zone.groundAuras
       .filter((a) => a.expiresAt > nowMs)
       .map((a) => ({
@@ -10255,7 +10527,9 @@ export class GameWorld {
       groundAuras,
       pq,
       rift,
-      worldBoss: this.buildWorldBossStatus(viewerPlayerId, nowMs)
+      trial,
+      worldBoss: this.buildWorldBossStatus(viewerPlayerId, nowMs),
+      miniEvent: this.getMiniWorldEventStatus(nowMs)
     };
   }
 
@@ -10319,6 +10593,7 @@ export class GameWorld {
         name: sp.state.name,
         damage
       });
+      this.progressDailyBounty(sp, 'boss_activity', 1);
     }
   }
 
@@ -10942,5 +11217,643 @@ export class GameWorld {
     } catch {
       sp.send({ type: 'toast', text: 'Failed to load Realm Hiscores.', tone: 'danger' });
     }
+  }
+
+  // =========================================================================
+  // Perfect Dodge / Perfect Parry Counterplay Rewards
+  // =========================================================================
+
+  private grantPerfectCounterReward(
+    sp: ServerPlayer,
+    zone: ZoneRuntime,
+    mode: 'dodge' | 'parry',
+    nowMs: number
+  ): void {
+    const buffName = mode === 'parry' ? 'Perfect Parry' : 'Perfect Dodge';
+    const mpRestore = 12;
+    sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + mpRestore);
+    sp.state.buffs = sp.state.buffs.filter((b) => b.id !== 'perfect_counter');
+    sp.state.buffs.push({
+      id: 'perfect_counter',
+      name: buffName,
+      kind: 'buff',
+      expiresAt: nowMs + 3500,
+      critBonus: 20,
+      moveSpeedBonus: 0.22,
+      attackBonus: 4,
+      magicBonus: 4,
+      iconKey: mode === 'parry' ? 'shield' : 'wind',
+      description: `${buffName}! +20% Crit, +22% Move Speed, +4 ATK/MAG for 3.5s (+${mpRestore} MP).`,
+      sourceName: 'Boss Telegraph Counter'
+    });
+    this.emitEffect(zone.id, {
+      kind: mode === 'parry' ? 'block' : 'dodge',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y - 0.5,
+      text: mode === 'parry' ? '🛡 PERFECT PARRY! +12MP' : '⚡ PERFECT DODGE! +12MP',
+      color: mode === 'parry' ? '#fde047' : '#38bdf8',
+      timestamp: nowMs
+    });
+  }
+
+  // =========================================================================
+  // Gear Loadout Presets (3-Slot 1-Tap Swap)
+  // =========================================================================
+
+  private ensureLoadoutSlots(player: PlayerState): Array<GearLoadoutPreset | null> {
+    if (!Array.isArray(player.loadouts) || player.loadouts.length !== MAX_GEAR_LOADOUTS) {
+      player.loadouts = Array.from({ length: MAX_GEAR_LOADOUTS }, (_, idx) =>
+        Array.isArray(player.loadouts) ? (player.loadouts[idx] ?? null) : null
+      );
+    }
+    return player.loadouts;
+  }
+
+  private handleSaveLoadout(sp: ServerPlayer, rawSlot: number, rawName: string | undefined, nowMs: number): void {
+    const slot = Math.floor(rawSlot);
+    if (!Number.isFinite(slot) || slot < 0 || slot >= MAX_GEAR_LOADOUTS) return;
+    const defaultNames = ['Bossing', 'Farming', 'Skilling'];
+    const cleanName =
+      typeof rawName === 'string' && rawName.trim().length > 0
+        ? rawName.trim().slice(0, 18)
+        : (sp.state.loadouts?.[slot]?.name ?? defaultNames[slot] ?? `Loadout ${slot + 1}`);
+
+    const equipmentIds: Partial<Record<EquipSlot, string>> = {};
+    const equipmentNames: Partial<Record<EquipSlot, string>> = {};
+    for (const [eqSlot, item] of Object.entries(sp.state.equipment) as Array<[EquipSlot, ItemInstance | undefined]>) {
+      if (!item) continue;
+      equipmentIds[eqSlot] = item.id;
+      equipmentNames[eqSlot] = item.name;
+    }
+
+    const loadouts = this.ensureLoadoutSlots(sp.state);
+    loadouts[slot] = {
+      slot,
+      name: cleanName,
+      equipmentIds,
+      equipmentNames,
+      actionBars: sp.state.actionBars ? sp.state.actionBars.map((bar) => [...bar]) : undefined,
+      activeActionBar: sp.state.activeActionBar ?? 0,
+      quickConsumables: sp.state.quickConsumables ? [...sp.state.quickConsumables] as [string, string] : undefined,
+      updatedAt: nowMs
+    };
+    sp.dirtySave = true;
+    const count = Object.keys(equipmentIds).length;
+    sp.send({
+      type: 'toast',
+      text: `Saved Loadout #${slot + 1} (${cleanName}) — ${count} gear piece${count === 1 ? '' : 's'} & action bars.`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleApplyLoadout(sp: ServerPlayer, rawSlot: number, nowMs: number): void {
+    const slot = Math.floor(rawSlot);
+    if (!Number.isFinite(slot) || slot < 0 || slot >= MAX_GEAR_LOADOUTS) return;
+    const loadouts = this.ensureLoadoutSlots(sp.state);
+    const preset = loadouts[slot];
+    if (!preset) {
+      sp.send({ type: 'toast', text: `Loadout #${slot + 1} is empty. Save your current gear first!`, tone: 'warning' });
+      return;
+    }
+
+    const zone = this.getZoneForPlayer(sp);
+    if (sp.state.hp <= 0) {
+      sp.send({ type: 'toast', text: 'Cannot swap loadouts while defeated.', tone: 'warning' });
+      return;
+    }
+    if (!zone.map.isSafeZone && sp.lastCombatAt > 0 && nowMs - sp.lastCombatAt < 5000) {
+      const waitSec = Math.ceil((5000 - (nowMs - sp.lastCombatAt)) / 1000);
+      sp.send({
+        type: 'toast',
+        text: `Leave combat for ${waitSec}s (or return to town) to swap gear loadouts.`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    // Build atomic item pool across currently equipped gear + backpack so zero items are lost or duplicated
+    const pool = new Map<string, ItemInstance>();
+    const nonPoolInventory: ItemInstance[] = [];
+    for (const [eqSlot, eqItem] of Object.entries(sp.state.equipment) as Array<[EquipSlot, ItemInstance | undefined]>) {
+      if (eqItem) {
+        pool.set(eqItem.id, eqItem);
+        delete sp.state.equipment[eqSlot];
+      }
+    }
+    for (const invItem of sp.state.inventory) {
+      if (invItem.kind === 'equipment') {
+        pool.set(invItem.id, invItem);
+      } else {
+        nonPoolInventory.push(invItem);
+      }
+    }
+
+    let equippedCount = 0;
+    let missingCount = 0;
+    const nextEquip: Partial<Record<EquipSlot, ItemInstance>> = {};
+
+    for (const [eqSlot, itemId] of Object.entries(preset.equipmentIds) as Array<[EquipSlot, string | undefined]>) {
+      if (!itemId) continue;
+      const candidate = pool.get(itemId);
+      if (!candidate || candidate.slot !== eqSlot) {
+        missingCount += 1;
+        continue;
+      }
+      if (candidate.classRestriction && candidate.classRestriction !== sp.state.classId) {
+        missingCount += 1;
+        continue;
+      }
+      if (sp.state.level < candidate.minLevel) {
+        missingCount += 1;
+        continue;
+      }
+      const statCheck = checkItemStatRequirements(sp.state, candidate);
+      if (!statCheck.ok) {
+        missingCount += 1;
+        continue;
+      }
+      nextEquip[eqSlot] = candidate;
+      pool.delete(itemId);
+      equippedCount += 1;
+    }
+
+    // Remaining equipment returns safely to backpack (never overflows beyond existing items since total item count is unchanged!)
+    sp.state.equipment = nextEquip;
+    sp.state.inventory = [...nonPoolInventory, ...Array.from(pool.values())];
+
+    if (preset.actionBars && preset.actionBars.length > 0) {
+      sp.state.actionBars = preset.actionBars.map((bar) => [...bar]);
+      const nextBarIdx = Math.max(
+        0,
+        Math.min(sp.state.actionBars.length - 1, preset.activeActionBar ?? 0)
+      );
+      sp.state.activeActionBar = nextBarIdx;
+      sp.state.equippedSpells = sp.state.actionBars[nextBarIdx].filter((e) => e && !e.startsWith('item:'));
+    }
+    if (preset.quickConsumables) {
+      sp.state.quickConsumables = [...preset.quickConsumables] as [string, string];
+    }
+
+    const derived = computePlayerStats(sp.state, nowMs);
+    sp.state.maxHp = derived.maxHp;
+    sp.state.maxMp = derived.maxMp;
+    sp.state.hp = Math.min(sp.state.hp, sp.state.maxHp);
+    sp.state.mp = Math.min(sp.state.mp, sp.state.maxMp);
+    sp.dirtySave = true;
+
+    const note = missingCount > 0 ? ` (${missingCount} saved item${missingCount === 1 ? '' : 's'} not in bag)` : '';
+    sp.send({
+      type: 'toast',
+      text: `Equipped Loadout #${slot + 1} (${preset.name}) — ${equippedCount} piece${equippedCount === 1 ? '' : 's'} swapped${note}!`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleDeleteLoadout(sp: ServerPlayer, rawSlot: number, nowMs: number): void {
+    const slot = Math.floor(rawSlot);
+    if (!Number.isFinite(slot) || slot < 0 || slot >= MAX_GEAR_LOADOUTS) return;
+    const loadouts = this.ensureLoadoutSlots(sp.state);
+    if (!loadouts[slot]) return;
+    const name = loadouts[slot]!.name;
+    loadouts[slot] = null;
+    sp.dirtySave = true;
+    sp.send({ type: 'toast', text: `Cleared Loadout #${slot + 1} (${name}).`, tone: 'info' });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  // =========================================================================
+  // Endless Trial Arena (Solo / Party Wave Challenge)
+  // =========================================================================
+
+  private handleTrialEnter(sp: ServerPlayer, nowMs: number): void {
+    const participants: ServerPlayer[] = [];
+    if (sp.state.partyId) {
+      const party = this.parties.get(sp.state.partyId);
+      if (party && party.leaderId !== sp.state.id) {
+        sp.send({ type: 'toast', text: 'Only the Party Leader can start an Endless Trial Arena run!', tone: 'warning' });
+        return;
+      }
+      if (party) {
+        for (const m of party.members) {
+          const memberSp = this.players.get(m.id);
+          if (memberSp) participants.push(memberSp);
+        }
+      }
+    }
+    if (participants.length === 0) {
+      participants.push(sp);
+    }
+
+    const instanceId = `trial_${generateId().slice(0, 8)}`;
+    const map = buildTrialArenaMap(instanceId);
+
+    const runtime: ZoneRuntime = {
+      id: instanceId,
+      map,
+      monsters: new Map(),
+      projectiles: new Map(),
+      loot: new Map(),
+      obelisks: [],
+      shrines: [],
+      resourceNodes: [],
+      pqBonusChests: [],
+      groundAuras: [],
+      pq: null,
+      rift: null,
+      trial: {
+        instanceId,
+        partyId: sp.state.partyId,
+        ownerPlayerId: sp.state.id,
+        wave: 0,
+        enemiesTotal: 0,
+        isBossWave: false,
+        modifier: null,
+        startedAt: nowMs,
+        waveExpiresAt: nowMs + TRIAL_WAVE_TIME_LIMIT_MS,
+        nextWaveAt: null,
+        failed: false,
+        returnAt: null,
+        totalKills: 0
+      }
+    };
+
+    this.zones.set(instanceId, runtime);
+
+    for (let i = 0; i < participants.length; i++) {
+      const member = participants[i];
+      const offsetX = i === 0 ? 0 : i % 2 === 1 ? -1 : 1;
+      this.teleportPlayer(
+        member,
+        instanceId,
+        Math.max(2, Math.min(map.width - 3, map.spawnX + offsetX)),
+        map.spawnY,
+        nowMs
+      );
+      member.send({
+        type: 'toast',
+        text: '⚔ Entered the Endless Trial Arena! Clear waves for Hiscores glory, Wave 5 Damage Skin & Wave 10 Mount!',
+        tone: 'info'
+      });
+    }
+
+    this.spawnTrialWave(runtime, 1, nowMs);
+    for (const member of participants) {
+      this.sendZoneSnapshotToPlayer(member, nowMs);
+    }
+  }
+
+  private handleTrialLeave(sp: ServerPlayer): void {
+    const zone = this.getZoneForPlayer(sp);
+    if (!zone.trial) return;
+    const cleared = Math.max(0, zone.trial.nextWaveAt ? zone.trial.wave : zone.trial.wave - 1);
+    const town = OVERWORLD_BLUEPRINTS.valenhold.map;
+    this.teleportPlayer(sp, 'valenhold', town.spawnX, 5);
+    sp.send({
+      type: 'toast',
+      text: `Exited the Endless Trial Arena (Cleared ${cleared} wave${cleared === 1 ? '' : 's'}).`,
+      tone: 'info'
+    });
+  }
+
+  private spawnTrialWave(zone: ZoneRuntime, waveNum: number, nowMs: number): void {
+    if (!zone.trial || zone.trial.failed) return;
+    const cfg = getTrialWaveConfig(waveNum);
+    zone.trial.wave = cfg.wave;
+    zone.trial.isBossWave = cfg.isBossWave;
+    zone.trial.modifier = cfg.modifier;
+    zone.trial.enemiesTotal = cfg.spawns.length;
+    zone.trial.waveExpiresAt = nowMs + TRIAL_WAVE_TIME_LIMIT_MS;
+    zone.trial.nextWaveAt = null;
+
+    for (const spawn of cfg.spawns) {
+      this.spawnMonsterInZone(zone, spawn.templateId, spawn.x, spawn.y, {
+        isElite: spawn.isElite,
+        isBoss: spawn.isBoss,
+        affixes: spawn.affixes,
+        hpScale: spawn.hpScale,
+        atkScale: spawn.atkScale
+      });
+    }
+
+    const modSuffix = cfg.modifier ? ` [${cfg.modifier.name}]` : '';
+    const bossTag = cfg.isBossWave ? '👑 BOSS WAVE ' : '⚔ Wave ';
+    this.broadcastZoneToast(
+      zone.id,
+      `${bossTag}${cfg.wave}${modSuffix} — Defeat ${cfg.spawns.length} arena foe${cfg.spawns.length === 1 ? '' : 's'}!`,
+      cfg.isBossWave ? 'warning' : 'info'
+    );
+  }
+
+  private checkTrialWaveCleared(zone: ZoneRuntime, nowMs: number): void {
+    if (!zone.trial || zone.trial.failed || zone.trial.nextWaveAt !== null) return;
+    for (const m of zone.monsters.values()) {
+      if (m.hp > 0 && !m.isTrainingDummy) return;
+    }
+
+    const clearedWave = zone.trial.wave;
+    const cfg = getTrialWaveConfig(clearedWave);
+    zone.trial.nextWaveAt = nowMs + TRIAL_INTERMISSION_MS;
+    zone.trial.waveExpiresAt = nowMs + TRIAL_INTERMISSION_MS + TRIAL_WAVE_TIME_LIMIT_MS;
+
+    const trialRelicPool = [
+      'moonlit_claymore',
+      'archlich_scepter',
+      'eclipse_warbow',
+      'warden_plate',
+      'crown_of_embers',
+      'signet_of_lutik',
+      'scorpion_fang_blade',
+      'sunfire_amulet',
+      'glacier_longstaff',
+      'aurora_greatbow'
+    ];
+
+    for (const sp of this.players.values()) {
+      if (sp.state.zoneId !== zone.id) continue;
+
+      const prevBest = sp.state.bestTrialWave ?? 0;
+      const isNewBest = clearedWave > prevBest;
+      if (isNewBest) {
+        sp.state.bestTrialWave = clearedWave;
+      }
+
+      // Award wave gold, XP, and a 25% HP/MP breather recovery between waves
+      sp.state.gold += cfg.rewardGold;
+      const { leveledUp } = grantCharacterXp(sp.state, cfg.rewardXp);
+      sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + Math.round(sp.state.maxHp * 0.25));
+      sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + Math.round(sp.state.maxMp * 0.25));
+      sp.dirtySave = true;
+
+      this.progressDailyBounty(sp, 'trial_waves', 1, nowMs);
+      if (cfg.isBossWave) {
+        this.progressDailyBounty(sp, 'boss_activity', 1, nowMs);
+      }
+
+      if (leveledUp) {
+        this.emitEffect(zone.id, {
+          kind: 'levelup',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          text: `LEVEL ${sp.state.level}!`,
+          color: '#ffd54f',
+          timestamp: nowMs
+        });
+      }
+
+      // Boss waves drop Starlight Stones & guaranteed rare+ gear
+      if (cfg.isBossWave) {
+        const stones = createItemInstance('starlight_stone', { id: generateId(), quantity: 2 });
+        if (!this.addItemToInventory(sp.state, stones)) {
+          this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: stones, rarity: 'uncommon', label: '2x Starlight Stone' }, nowMs);
+        }
+        const tplId = trialRelicPool[Math.floor(this.rng() * trialRelicPool.length)] ?? 'signet_of_lutik';
+        const minRar = clearedWave >= 9 ? 'epic' : 'rare';
+        const rar = rollRarity(this.rng, minRar, 0.55);
+        const gear = createItemInstance(tplId, { id: generateId(), rarity: rar, rng: this.rng });
+        recordCollectionLogItem(sp.state, gear.templateId);
+        if (!this.addItemToInventory(sp.state, gear)) {
+          this.spawnGroundLoot(
+            zone,
+            sp.state.x,
+            sp.state.y,
+            { item: gear, rarity: gear.rarity, label: `[${RARITY_TABLE[gear.rarity].label}] ${gear.name}` },
+            nowMs
+          );
+        }
+      }
+
+      // Wave 5 milestone: Gladiator Gold Combat Damage Skin
+      if (prevBest < TRIAL_SKIN_UNLOCK_WAVE && clearedWave >= TRIAL_SKIN_UNLOCK_WAVE) {
+        sp.send({
+          type: 'toast',
+          text: '⚔ MILESTONE UNLOCKED: "Gladiator Gold" Combat Damage Skin is now unlocked in Settings!',
+          tone: 'success'
+        });
+      }
+
+      // Wave 10 milestone: Mythic Gilded Arena Charger Collectible Mount
+      if (clearedWave >= TRIAL_MOUNT_UNLOCK_WAVE) {
+        const ownedMounts = sp.state.ownedMounts ?? [];
+        if (!ownedMounts.includes('arena_charger')) {
+          sp.state.ownedMounts = [...ownedMounts, 'arena_charger'];
+          if (!sp.state.selectedMountId) sp.state.selectedMountId = 'arena_charger';
+          sp.send({
+            type: 'toast',
+            text: '🐎 MYTHIC TRIAL REWARD: Unlocked the Gilded Arena Charger mount (+48% speed)!',
+            tone: 'success'
+          });
+          this.broadcastChat({
+            id: generateId(),
+            channel: 'system',
+            sender: 'Trial Arena',
+            text: `⚔ ${sp.state.name} conquered Wave ${clearedWave} of the Endless Trial Arena and earned the Mythic Gilded Arena Charger mount!`,
+            timestamp: nowMs
+          });
+        }
+      }
+
+      sp.send({
+        type: 'toast',
+        text: `Wave ${clearedWave} Cleared! +${cfg.rewardGold}g, +${cfg.rewardXp} XP${isNewBest ? ' ★ NEW BEST!' : ''} — Wave ${clearedWave + 1} incoming!`,
+        tone: 'success'
+      });
+    }
+  }
+
+  // =========================================================================
+  // Rotating Mini-World Events (Biome Skilling Surges)
+  // =========================================================================
+
+  private getCurrentMiniEventDef() {
+    return MINI_WORLD_EVENTS[this.miniEventIdx % MINI_WORLD_EVENTS.length];
+  }
+
+  private getActiveMiniEventFor(zoneId: string, skill: ActiveSkillKind) {
+    if (this.miniEventState !== 'active') return null;
+    const def = this.getCurrentMiniEventDef();
+    if (def.zoneId === zoneId && def.skill === skill) return def;
+    return null;
+  }
+
+  getMiniWorldEventStatus(nowMs = Date.now()): MiniWorldEventStatus {
+    const def = this.getCurrentMiniEventDef();
+    return buildMiniEventStatus(def, this.miniEventState, this.miniEventEndsAt, this.miniEventNextStartsAt);
+  }
+
+  triggerMiniWorldEvent(nowMs = Date.now(), eventIdx?: number): MiniWorldEventStatus {
+    if (typeof eventIdx === 'number' && Number.isFinite(eventIdx)) {
+      this.miniEventIdx = ((Math.floor(eventIdx) % MINI_WORLD_EVENTS.length) + MINI_WORLD_EVENTS.length) % MINI_WORLD_EVENTS.length;
+    }
+    this.miniEventState = 'active';
+    this.miniEventEndsAt = nowMs + MINI_EVENT_ACTIVE_MS;
+    this.miniEventNextStartsAt = this.miniEventEndsAt + MINI_EVENT_COOLDOWN_MS;
+    return this.getMiniWorldEventStatus(nowMs);
+  }
+
+  private updateMiniWorldEvent(nowMs: number): void {
+    if (this.miniEventState === 'active') {
+      if (nowMs >= this.miniEventEndsAt) {
+        this.miniEventIdx = (this.miniEventIdx + 1) % MINI_WORLD_EVENTS.length;
+        this.miniEventState = 'cooldown';
+        this.miniEventNextStartsAt = nowMs + MINI_EVENT_COOLDOWN_MS;
+      }
+      return;
+    }
+    if (nowMs >= this.miniEventNextStartsAt) {
+      this.miniEventState = 'active';
+      this.miniEventEndsAt = nowMs + MINI_EVENT_ACTIVE_MS;
+      this.miniEventNextStartsAt = this.miniEventEndsAt + MINI_EVENT_COOLDOWN_MS;
+      const def = this.getCurrentMiniEventDef();
+      this.broadcastChat({
+        id: generateId(),
+        channel: 'system',
+        sender: 'World Event',
+        text: `${def.icon} ${def.name} has begun in ${def.zoneName}! ${def.description}`,
+        timestamp: nowMs
+      });
+      this.broadcastRealmToast(`${def.icon} ${def.name} active in ${def.zoneName} (+${def.bonusXpPct}% XP)!`, 'info');
+    }
+  }
+
+  // =========================================================================
+  // Daily Bounties (3-Task Daily Board + Streak Bonus Chest)
+  // =========================================================================
+
+  private progressDailyBounty(
+    sp: ServerPlayer,
+    metric: DailyBountyMetric,
+    amount = 1,
+    nowMs = Date.now()
+  ): void {
+    if (amount <= 0) return;
+    sp.state.dailyBounties = ensureDailyBountiesState(sp.state.dailyBounties, nowMs);
+    let changed = false;
+    for (const task of sp.state.dailyBounties.tasks) {
+      if (task.metric !== metric || task.progress >= task.target) continue;
+      const before = task.progress;
+      task.progress = Math.min(task.target, task.progress + amount);
+      changed = true;
+      if (before < task.target && task.progress >= task.target) {
+        sp.send({
+          type: 'toast',
+          text: `🎯 Daily Bounty Ready: "${task.title}"! Open Quests → Bounties to claim +${task.rewardGold}g.`,
+          tone: 'success'
+        });
+      }
+    }
+    if (changed) {
+      sp.dirtySave = true;
+    }
+  }
+
+  private handleClaimBounty(sp: ServerPlayer, bountyId: string, nowMs: number): void {
+    sp.state.dailyBounties = ensureDailyBountiesState(sp.state.dailyBounties, nowMs);
+    const task = sp.state.dailyBounties.tasks.find((t) => t.id === bountyId);
+    if (!task) return;
+    if (task.claimed) {
+      sp.send({ type: 'toast', text: 'You already claimed this Daily Bounty!', tone: 'info' });
+      return;
+    }
+    if (task.progress < task.target) {
+      sp.send({
+        type: 'toast',
+        text: `Finish "${task.title}" first (${task.progress}/${task.target}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    task.claimed = true;
+    sp.state.gold += task.rewardGold;
+    const { leveledUp } = grantCharacterXp(sp.state, task.rewardXp);
+    sp.dirtySave = true;
+
+    const zone = this.getZoneForPlayer(sp);
+    if (leveledUp) {
+      this.emitEffect(zone.id, {
+        kind: 'levelup',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: `LEVEL ${sp.state.level}!`,
+        color: '#ffd54f',
+        timestamp: nowMs
+      });
+    }
+
+    sp.send({
+      type: 'toast',
+      text: `🎯 Claimed Daily Bounty "${task.title}": +${task.rewardGold}g & +${task.rewardXp} XP!`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleClaimBountyBonus(sp: ServerPlayer, nowMs: number): void {
+    sp.state.dailyBounties = ensureDailyBountiesState(sp.state.dailyBounties, nowMs);
+    const board = sp.state.dailyBounties;
+    if (board.bonusClaimed) {
+      sp.send({ type: 'toast', text: 'You already claimed today’s 3/3 Daily Bounty Bonus Chest!', tone: 'info' });
+      return;
+    }
+    if (!board.tasks.every((t) => t.progress >= t.target)) {
+      sp.send({ type: 'toast', text: 'Complete all 3 Daily Bounties first to unlock the Bonus Chest!', tone: 'warning' });
+      return;
+    }
+
+    board.bonusClaimed = true;
+    const today = getUtcDateKey(nowMs);
+    if (board.lastCompletedDateKey !== today) {
+      board.streak = (board.streak ?? 0) + 1;
+      board.lastCompletedDateKey = today;
+    }
+
+    sp.state.gold += DAILY_BOUNTY_BONUS_REWARD.gold;
+    const { leveledUp } = grantCharacterXp(sp.state, DAILY_BOUNTY_BONUS_REWARD.xp);
+    const zone = this.getZoneForPlayer(sp);
+
+    const stones = createItemInstance('starlight_stone', {
+      id: generateId(),
+      quantity: DAILY_BOUNTY_BONUS_REWARD.starlightStones
+    });
+    if (!this.addItemToInventory(sp.state, stones)) {
+      this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: stones, rarity: 'uncommon', label: `${stones.quantity}x ${stones.name}` }, nowMs);
+    }
+
+    const charm = createItemInstance('safe_charm', {
+      id: generateId(),
+      quantity: DAILY_BOUNTY_BONUS_REWARD.wardingCharms
+    });
+    if (!this.addItemToInventory(sp.state, charm)) {
+      this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: charm, rarity: charm.rarity, label: charm.name }, nowMs);
+    }
+
+    sp.dirtySave = true;
+    if (leveledUp) {
+      this.emitEffect(zone.id, {
+        kind: 'levelup',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: `LEVEL ${sp.state.level}!`,
+        color: '#ffd54f',
+        timestamp: nowMs
+      });
+    }
+
+    sp.send({
+      type: 'toast',
+      text: `🏆 3/3 Daily Bounty Chest Claimed (Streak: ${board.streak}d): +${DAILY_BOUNTY_BONUS_REWARD.gold}g, +${DAILY_BOUNTY_BONUS_REWARD.xp} XP, 2x Starlight Stone & Warding Charm!`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 }

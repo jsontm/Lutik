@@ -76,6 +76,18 @@ export const DAMAGE_SKINS: Record<DamageSkinId, DamageSkinDef> = {
     critPrefix: '✧',
     fontFamily: '"Silkscreen", "JetBrains Mono", monospace',
     sampleText: '✧310!'
+  },
+  gladiator: {
+    id: 'gladiator',
+    name: 'Gladiator Gold',
+    tagline: 'Gilded colosseum impacts & blazing crimson-gold Arena Champion crits.',
+    unlockLabel: 'Clear Wave 5 in the Endless Trial Arena',
+    hitColor: '#fde047',
+    critColor: '#fb7185',
+    critOutline: '#3b0712',
+    critPrefix: '⚔',
+    fontFamily: '"Silkscreen", "JetBrains Mono", monospace',
+    sampleText: '⚔420!'
   }
 };
 
@@ -84,11 +96,12 @@ export const DAMAGE_SKIN_LIST: DamageSkinDef[] = [
   DAMAGE_SKINS.ember,
   DAMAGE_SKINS.frost,
   DAMAGE_SKINS.retro,
-  DAMAGE_SKINS.starlight
+  DAMAGE_SKINS.starlight,
+  DAMAGE_SKINS.gladiator
 ];
 
 export function isDamageSkinUnlocked(
-  player: Pick<PlayerState, 'level' | 'skills' | 'quests' | 'collectionLog' | 'claimedDiaries'>,
+  player: Pick<PlayerState, 'level' | 'skills' | 'quests' | 'collectionLog' | 'claimedDiaries' | 'bestTrialWave'>,
   skinId: DamageSkinId
 ): boolean {
   if (skinId === 'classic') return true;
@@ -109,6 +122,8 @@ export function isDamageSkinUnlocked(
       return clogFound >= 3 || diaries >= 1;
     case 'starlight':
       return player.level >= 5 || clogFound >= 5 || diaries >= 1;
+    case 'gladiator':
+      return (player.bestTrialWave ?? 0) >= 5;
     default:
       return false;
   }

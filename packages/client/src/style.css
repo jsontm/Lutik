@@ -11139,6 +11139,447 @@ button {
   max-height: calc(100dvh - 64px - var(--safe-top) - var(--safe-bottom));
 }
 
+/* =========================================================================
+   Combat & Endgame Feel: Gear Loadout Presets & Endless Trial Arena
+   ========================================================================= */
+
+.loadout-presets-card {
+  margin-top: 8px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(35, 29, 22, 0.92) 0%, rgba(19, 16, 12, 0.96) 100%);
+  border: 1px solid rgba(201, 157, 75, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.loadout-presets-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.loadout-presets-head strong {
+  font-size: 0.78rem;
+  color: var(--gold-bright);
+  letter-spacing: 0.02em;
+}
+
+.loadout-presets-head span {
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+}
+
+.loadout-presets-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.loadout-slot-card {
+  padding: 7px;
+  border-radius: 7px;
+  background: rgba(15, 12, 9, 0.85);
+  border: 1px solid var(--border-stone);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.loadout-slot-card.is-saved {
+  border-color: rgba(229, 190, 106, 0.55);
+  background: linear-gradient(180deg, rgba(46, 36, 20, 0.55) 0%, rgba(18, 14, 10, 0.92) 100%);
+}
+
+.loadout-slot-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.loadout-slot-num {
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  background: rgba(229, 190, 106, 0.16);
+  border: 1px solid rgba(229, 190, 106, 0.48);
+  color: var(--gold-bright);
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.loadout-slot-name {
+  font-size: 0.72rem;
+  color: var(--ink-ivory);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+
+.loadout-slot-count {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.loadout-slot-card.is-saved .loadout-slot-count {
+  color: #fde68a;
+}
+
+.loadout-slot-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.loadout-slot-actions button {
+  padding: 4px 5px;
+  font-size: 0.66rem;
+  min-width: 0;
+}
+
+.trial-arena-card {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: linear-gradient(180deg, rgba(58, 34, 14, 0.52) 0%, rgba(20, 14, 10, 0.95) 100%);
+}
+
+.trial-milestones-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.trial-milestone-pill {
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-stone);
+  color: var(--ink-muted);
+}
+
+.trial-milestone-pill.is-done {
+  background: rgba(74, 222, 128, 0.14);
+  border-color: rgba(74, 222, 128, 0.55);
+  color: #86efac;
+}
+
+.trial-mod-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.trial-mod-chip {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.63rem;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(12, 10, 8, 0.68);
+}
+
+/* =========================================================================
+   Rotating Mini-World Events & Daily Bounties
+   ========================================================================= */
+
+.mini-event-card {
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(28, 24, 18, 0.92) 0%, rgba(16, 13, 10, 0.96) 100%);
+  border: 1px solid var(--border-stone);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.mini-event-card.is-live {
+  border-color: color-mix(in srgb, var(--event-accent, #facc15) 68%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--event-accent, #facc15) 22%, transparent);
+}
+
+.mini-event-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.mini-event-timer {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--ink-ivory);
+  flex-shrink: 0;
+}
+
+.mini-event-card.is-live .mini-event-timer {
+  color: var(--event-accent, #fde047);
+  border-color: color-mix(in srgb, var(--event-accent, #facc15) 60%, transparent);
+}
+
+.mini-event-desc {
+  font-size: 0.74rem;
+  line-height: 1.38;
+  color: var(--ink-muted);
+}
+
+.mini-event-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.mini-event-zone {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.bounty-header-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(20, 16, 12, 0.88);
+  border: 1px solid var(--border-stone);
+  margin-bottom: 7px;
+}
+
+.bounty-header-strip strong {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--gold-bright);
+}
+
+.bounty-reset-sub {
+  display: block;
+  font-size: 0.67rem;
+  color: var(--ink-muted);
+  margin-top: 1px;
+}
+
+.bounty-streak-pill {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(251, 146, 60, 0.16);
+  border: 1px solid rgba(251, 146, 60, 0.55);
+  color: #fdba74;
+  white-space: nowrap;
+}
+
+.bounty-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+
+.bounty-card {
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: #15120e;
+  border: 1px solid var(--border-stone);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bounty-card.is-ready {
+  border-color: rgba(74, 222, 128, 0.7);
+  background: linear-gradient(180deg, rgba(20, 52, 30, 0.44) 0%, rgba(15, 22, 16, 0.94) 100%);
+  box-shadow: 0 0 10px rgba(74, 222, 128, 0.16);
+}
+
+.bounty-card.is-claimed {
+  opacity: 0.72;
+  border-color: rgba(74, 222, 128, 0.3);
+}
+
+.bounty-card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bounty-cat-pill {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid currentColor;
+  background: rgba(0, 0, 0, 0.35);
+  letter-spacing: 0.04em;
+}
+
+.bounty-title {
+  font-size: 0.8rem;
+  color: var(--ink-ivory);
+  flex: 1;
+  min-width: 110px;
+}
+
+.bounty-reward-pill {
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+  white-space: nowrap;
+}
+
+.bounty-desc {
+  font-size: 0.73rem;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+
+.bounty-bottom-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.bounty-prog-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.bounty-prog-wrap .skill-xp-track {
+  flex: 1;
+}
+
+.bounty-prog-text {
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  color: var(--ink-ivory);
+  white-space: nowrap;
+}
+
+.bounty-bonus-chest {
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(56, 42, 18, 0.52) 0%, rgba(22, 17, 11, 0.94) 100%);
+  border: 1px solid rgba(229, 190, 106, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bounty-bonus-chest.is-ready {
+  border-color: rgba(250, 204, 21, 0.85);
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.25);
+}
+
+.bounty-bonus-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.bounty-bonus-info strong {
+  font-size: 0.79rem;
+  color: var(--gold-bright);
+}
+
+.bounty-bonus-info span {
+  font-size: 0.7rem;
+  color: var(--ink-ivory);
+  line-height: 1.32;
+}
+
+/* Top HUD Mini-World Event variant & World Map pulsing event badge */
+.world-boss-banner.is-mini-event {
+  border-color: color-mix(in srgb, var(--wb-accent, #38bdf8) 72%, transparent);
+  background: linear-gradient(180deg, rgba(20, 28, 36, 0.92) 0%, rgba(12, 16, 22, 0.95) 100%);
+}
+
+.wm-badge-event {
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  color: #08131d;
+  border: 1px solid #bae6fd;
+  animation: wbCrownPulse 1.6s ease-in-out infinite;
+}
+
+.worldmap-node.is-event-zone {
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.72), 0 0 14px rgba(56, 189, 248, 0.42);
+}
+
+.wm-event-callout {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(14, 34, 48, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.58);
+  color: #e0f2fe;
+  font-size: 0.7rem;
+  line-height: 1.35;
+}
+
+/* Compact phone adaptations for Loadout Presets & Bounties */
+#game-screen.is-phone-compact .loadout-presets-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+#game-screen.is-phone-compact .loadout-slot-card {
+  padding: 5px;
+  gap: 4px;
+}
+
+#game-screen.is-phone-compact .loadout-slot-name {
+  font-size: 0.65rem;
+}
+
+#game-screen.is-phone-compact .loadout-slot-actions button {
+  padding: 3px 3px;
+  font-size: 0.6rem;
+}
+
 [hidden] {
   display: none !important;
 }

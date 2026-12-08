@@ -5,6 +5,7 @@ import {
   CLASS_DEFS,
   CLASS_LIST,
   EMOTE_LIST,
+  getClaimableDailyBountyCount,
   getConsumableQuantity,
   getNpcQuestMarker,
   getPartyXpBonusPct,
@@ -699,8 +700,15 @@ let hiscoresCategory: HiscoreCategory = 'overall';
 let chatPrefillText = '';
 
 btnWbMap.addEventListener('click', () => {
-  const wbZone = currentSnapshot?.worldBoss?.zoneId;
-  if (wbZone) focusWorldMapZone(wbZone);
+  const wb = currentSnapshot?.worldBoss;
+  const me = currentSnapshot?.miniEvent;
+  if (wb && (wb.state === 'upcoming' || wb.state === 'active') && wb.zoneId) {
+    focusWorldMapZone(wb.zoneId);
+  } else if (me && me.state === 'active' && me.zoneId) {
+    focusWorldMapZone(me.zoneId);
+  } else if (wb?.zoneId) {
+    focusWorldMapZone(wb.zoneId);
+  }
   openGameModal('world_map');
 });
 let actionPopoverPlayer: PublicPlayer | null = null;
@@ -717,6 +725,7 @@ let selectedForgeItemId: string | null = null;
 let selectedActionBarIdx = 0;
 let selectedActionSlotIdx = 0;
 let selectedQuestId: string | null = null;
+let questsTab: 'quests' | 'bounties' = 'quests';
 let questFilter: QuestFilterMode = 'all';
 let questSearch = '';
 let talentsTab: TalentsTabMode = 'stats';
@@ -735,6 +744,7 @@ const dockBadgeGuild = document.getElementById('dock-badge-guild');
 const dockBadgeFriends = document.getElementById('dock-badge-friends');
 const dockBadgeSlayer = document.getElementById('dock-badge-slayer');
 const dockBadgePets = document.getElementById('dock-badge-pets');
+const dockBadgeQuests = document.getElementById('dock-badge-quests');
 const playerActionPopover = document.getElementById('player-action-popover') as HTMLDivElement;
 let activeDialogue: NpcDialoguePayload | null = null;
 let questCompleteEvent: QuestCompleteEvent | null = null;
@@ -2300,7 +2310,9 @@ onInstantTap(dockCloseAll, () => {
 });
 
 onInstantTap(btnLeavePq, () => {
-  if (currentSnapshot?.rift) {
+  if (currentSnapshot?.trial) {
+    network.send({ type: 'trial_leave' });
+  } else if (currentSnapshot?.rift) {
     network.send({ type: 'rift_leave' });
   } else {
     network.send({ type: 'pq_leave' });
@@ -3173,7 +3185,7 @@ function refreshOpenModalIfChanged(): void {
   if (openWindows.size === 0 || !selfPlayer) return;
 
   if (openWindows.has('settings')) {
-    const skinSig = `${selfPlayer.damageSkin ?? 'classic'}|${selfPlayer.level}|${Object.keys(selfPlayer.quests ?? {}).length}|${Object.keys(selfPlayer.collectionLog ?? {}).length}|${selfPlayer.claimedDiaries?.length ?? 0}`;
+    const skinSig = `${selfPlayer.damageSkin ?? 'classic'}|${selfPlayer.level}|${Object.keys(selfPlayer.quests ?? {}).length}|${Object.keys(selfPlayer.collectionLog ?? {}).length}|${selfPlayer.claimedDiaries?.length ?? 0}|${selfPlayer.bestTrialWave ?? 0}`;
     if (skinSig !== lastDamageSkinSig) {
       lastDamageSkinSig = skinSig;
       renderGameWindow('settings');
@@ -3190,6 +3202,12 @@ function refreshOpenModalIfChanged(): void {
   if (!hasLiveWindow) return;
 
   const wb = currentSnapshot?.worldBoss;
+  const me = currentSnapshot?.miniEvent;
+  const meTick = me
+    ? Math.floor(
+        ((me.state === 'active' ? me.endsAt : me.nextStartsAt) - (currentSnapshot?.serverTime ?? Date.now())) / 5000
+      )
+    : 0;
   const sig = JSON.stringify({
     wins: Array.from(openWindows.keys()).sort(),
     lvl: selfPlayer.level,
@@ -3211,11 +3229,16 @@ function refreshOpenModalIfChanged(): void {
     homeCd: Math.max(0, Math.ceil(((selfPlayer.homeTeleportReadyAt ?? 0) - (currentSnapshot?.serverTime ?? Date.now())) / 1000)),
     ftCd: Math.max(0, Math.ceil(((selfPlayer.fastTravelReadyAt ?? 0) - (currentSnapshot?.serverTime ?? Date.now())) / 1000)),
     wb: wb ? `${wb.state}:${wb.zoneId}:${Math.round((wb.hp / Math.max(1, wb.maxHp)) * 20)}` : null,
+    me: me ? `${me.state}:${me.id}:${me.zoneId}:${meTick}` : null,
+    loadouts: selfPlayer.loadouts ?? [],
+    bestTrial: selfPlayer.bestTrialWave ?? 0,
+    bounties: selfPlayer.dailyBounties ?? null,
     pets: selfPlayer.ownedPets ?? [],
     actPet: selfPlayer.activePetId ?? null,
     petLoot: selfPlayer.petAutoLoot ?? true,
     petFeed: selfPlayer.petAutoFeedThreshold ?? 35,
     selQ: selectedQuestId,
+    qTab: questsTab,
     qFilt: questFilter,
     qSrch: questSearch,
     tTab: talentsTab,
@@ -3292,6 +3315,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     hiscores: currentHiscores,
     hiscoresCategory,
     worldBoss: currentSnapshot?.worldBoss ?? null,
+    miniEvent: currentSnapshot?.miniEvent ?? null,
     chatPrefillText,
     nearbyPlayers: currentSnapshot?.players ?? [],
     serverNow: currentSnapshot?.serverTime ?? Date.now(),
@@ -3300,6 +3324,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     selectedActionBarIdx,
     selectedActionSlotIdx,
     selectedQuestId,
+    questsTab,
     questFilter,
     questSearch,
     talentsTab,
@@ -3339,6 +3364,13 @@ function buildModalContext(winId: ModalId): ModalContext {
     },
     onSelectQuest: (questId: string | null) => {
       selectedQuestId = questId;
+      const qWin = openWindows.get('quests');
+      if (qWin) qWin.bodyEl.scrollTop = 0;
+      renderGameWindow('quests');
+    },
+    onSetQuestsTab: (tab: 'quests' | 'bounties') => {
+      questsTab = tab;
+      selectedQuestId = null;
       const qWin = openWindows.get('quests');
       if (qWin) qWin.bodyEl.scrollTop = 0;
       renderGameWindow('quests');
@@ -3830,6 +3862,15 @@ function updateHud(): void {
       dockBadgePets.hidden = true;
     }
   }
+  if (dockBadgeQuests) {
+    const claimable = getClaimableDailyBountyCount(selfPlayer.dailyBounties);
+    if (claimable > 0) {
+      dockBadgeQuests.hidden = false;
+      dockBadgeQuests.textContent = `${claimable}!`;
+    } else {
+      dockBadgeQuests.hidden = true;
+    }
+  }
 
   // Play mount/dismount chime on transitions and dim ATK orb while riding
   const curMountId = selfPlayer.activeMountId ?? null;
@@ -4129,6 +4170,7 @@ function updateHud(): void {
 
   const pq = currentSnapshot?.pq ?? null;
   const rift = currentSnapshot?.rift ?? null;
+  const trial = currentSnapshot?.trial ?? null;
   if (pq) {
     pqBanner.hidden = false;
     btnLeavePq.hidden = false;
@@ -4161,15 +4203,47 @@ function updateHud(): void {
     pqProgressText.textContent = rift.bossDefeated
       ? 'Guardian Slain ✓'
       : `Kills ${rift.kills}/${rift.killsRequired} • Boss Alive`;
+  } else if (trial) {
+    pqBanner.hidden = false;
+    btnLeavePq.hidden = false;
+    btnLeavePq.textContent = 'Leave Trial';
+    const bossTag = trial.isBossWave ? ' • BOSS WAVE' : '';
+    const modTag = trial.modifierId ? ` [${trial.modifierName}]` : '';
+    pqStageTitle.textContent = `⚔ Endless Trial • Wave ${trial.wave}${bossTag}${modTag}`;
+    if (trial.failed) {
+      pqObjective.textContent = `Time up! Best W${trial.bestWave} • Returning to town...`;
+    } else if (trial.nextWaveInMs > 0) {
+      pqObjective.textContent = `Wave Cleared! Next wave in ${Math.max(1, Math.ceil(trial.nextWaveInMs / 1000))}s...`;
+    } else if (trial.modifierId) {
+      pqObjective.textContent = `${trial.modifierDesc} • Best W${trial.bestWave}`;
+    } else {
+      pqObjective.textContent = `Defeat foes! Boss every 3rd wave • Best W${trial.bestWave}`;
+    }
+    const totalSec = Math.max(0, Math.ceil(trial.timeLeftMs / 1000));
+    const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
+    const sec = String(totalSec % 60).padStart(2, '0');
+    pqTimer.textContent = `${min}:${sec}`;
+    const killedInWave = Math.max(0, trial.enemiesTotal - trial.enemiesRemaining);
+    const pct =
+      trial.nextWaveInMs > 0
+        ? 100
+        : Math.min(100, (killedInWave / Math.max(1, trial.enemiesTotal)) * 100);
+    pqProgressFill.style.width = `${pct}%`;
+    pqProgressText.textContent =
+      trial.nextWaveInMs > 0
+        ? 'Cleared ✓'
+        : `${killedInWave} / ${trial.enemiesTotal}`;
   } else {
     pqBanner.hidden = true;
     btnLeavePq.hidden = true;
   }
 
   const wb = currentSnapshot?.worldBoss ?? null;
-  if (wb && !pq && !rift && (wb.state === 'upcoming' || wb.state === 'active')) {
+  const miniEvent = currentSnapshot?.miniEvent ?? null;
+  if (wb && !pq && !rift && !trial && (wb.state === 'upcoming' || wb.state === 'active')) {
     worldBossBanner.hidden = false;
     worldBossBanner.classList.toggle('is-active', wb.state === 'active');
+    worldBossBanner.classList.remove('is-mini-event');
     worldBossBanner.style.setProperty('--wb-accent', wb.accentColor);
     if (wb.state === 'upcoming') {
       const secsLeft = Math.max(0, Math.ceil((wb.startsAt - serverNow) / 1000));
@@ -4192,8 +4266,21 @@ function updateHud(): void {
       wbHpFill.style.width = `${pct}%`;
       wbHpText.textContent = `${wb.hp} / ${wb.maxHp}`;
     }
+  } else if (miniEvent && !pq && !rift && !trial && miniEvent.state === 'active') {
+    worldBossBanner.hidden = false;
+    worldBossBanner.classList.remove('is-active');
+    worldBossBanner.classList.add('is-mini-event');
+    worldBossBanner.style.setProperty('--wb-accent', miniEvent.accentColor);
+    const secsLeft = Math.max(0, Math.ceil((miniEvent.endsAt - serverNow) / 1000));
+    const m = String(Math.floor(secsLeft / 60)).padStart(2, '0');
+    const s = String(secsLeft % 60).padStart(2, '0');
+    wbBannerTitle.textContent = `${miniEvent.icon} ${miniEvent.name}`;
+    wbBannerTimer.textContent = `${m}:${s}`;
+    wbBannerSub.textContent = `${miniEvent.zoneName} • +${miniEvent.bonusXpPct}% ${miniEvent.skill.toUpperCase()} XP`;
+    wbHpWrap.hidden = true;
   } else {
     worldBossBanner.hidden = true;
+    worldBossBanner.classList.remove('is-mini-event');
   }
 
   const myParty = currentParties.find((p) => p.id === selfPlayer!.partyId);

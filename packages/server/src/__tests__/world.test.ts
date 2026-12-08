@@ -7,6 +7,8 @@ import {
   computeMarketSalePayout,
   computePlayerStats,
   createItemInstance,
+  DAILY_BOUNTY_BONUS_REWARD,
+  ensureDailyBountiesState,
   evaluateDiaryProgress,
   findFacingTargetMonster,
   findPath,
@@ -35,11 +37,15 @@ import {
   isAimableSpell,
   isDamageSkinUnlocked,
   isJunkSellableItem,
+  isPointInTelegraph,
   ITEM_TEMPLATES,
   LEGENDARY_ASPECTS,
   MAX_INVENTORY_SIZE,
   MAX_PARTY_SIZE,
   MemoryCharacterStore,
+  MINI_EVENT_ACTIVE_MS,
+  MINI_EVENT_COOLDOWN_MS,
+  MINI_WORLD_EVENTS,
   MONSTER_TEMPLATES,
   MOUNT_DEFS,
   MOUNT_LIST,
@@ -50,11 +56,15 @@ import {
   SPELLS,
   SUBCLASS_DEFS,
   TOTAL_QUEST_POINTS,
+  TRIAL_INTERMISSION_MS,
+  TRIAL_MOUNT_UNLOCK_WAVE,
+  TRIAL_SKIN_UNLOCK_WAVE,
   WORLD_BOSS_ROTATION,
   WORLD_MAP_ZONES,
   ZONE_DIARIES,
   ZONE_DIARY_MAP,
-  type ServerMessage
+  type ServerMessage,
+  type TelegraphZone
 } from '@lutik/shared';
 
 function createDeterministicRng(values: number[]) {
@@ -4064,6 +4074,426 @@ describe('Lutik MMORPG Core Systems', () => {
     const hsMsg = msgsA.find((m) => m.type === 'hiscores_data');
     expect(hsMsg && hsMsg.type === 'hiscores_data' && hsMsg.snapshot.category).toBe('herblore');
     expect(hsMsg && hsMsg.type === 'hiscores_data' && hsMsg.snapshot.entries[0].name).toBe('GrandSkiller');
+  });
+
+  it('evaluates multi-shape boss telegraphs (circle, safe-center ring, cone, cross) and rewards Perfect Dodge & Perfect Parry counterplay', async () => {
+    // 1. Pure hit-test geometry checks for all 4 telegraph shapes
+    const circleTg: TelegraphZone = {
+      x: 10,
+      y: 10,
+      radius: 3,
+      shape: 'circle',
+      label: 'Ground Slam',
+      startedAt: 0,
+      triggersAt: 1000
+    };
+    expect(isPointInTelegraph(10, 10, circleTg)).toBe(true);
+    expect(isPointInTelegraph(12.5, 10, circleTg)).toBe(true);
+    expect(isPointInTelegraph(13.6, 10, circleTg)).toBe(false);
+
+    const ringTg: TelegraphZone = {
+      x: 10,
+      y: 10,
+      radius: 4.4,
+      innerRadius: 1.9,
+      shape: 'ring',
+      label: 'Frost Ring',
+      startedAt: 0,
+      triggersAt: 1000
+    };
+    // Center pocket (< innerRadius) is SAFE!
+    expect(isPointInTelegraph(10, 10, ringTg)).toBe(false);
+    expect(isPointInTelegraph(11.4, 10, ringTg)).toBe(false);
+    // Annulus danger band hits!
+    expect(isPointInTelegraph(13.0, 10, ringTg)).toBe(true);
+    // Outside outer radius is SAFE!
+    expect(isPointInTelegraph(15.2, 10, ringTg)).toBe(false);
+
+    const coneTg: TelegraphZone = {
+      x: 10,
+      y: 10,
+      radius: 4.5,
+      shape: 'cone',
+      angle: 0, // facing east (+X)
+      coneHalfAngle: Math.PI / 4,
+      label: 'Cleave Cone',
+      startedAt: 0,
+      triggersAt: 1000
+    };
+    expect(isPointInTelegraph(13, 10, coneTg)).toBe(true);
+    expect(isPointInTelegraph(12.5, 11.5, coneTg)).toBe(true);
+    expect(isPointInTelegraph(7.5, 10, coneTg)).toBe(false); // behind caster
+    expect(isPointInTelegraph(10, 13.5, coneTg)).toBe(false); // perpendicular outside cone
+
+    const crossTg: TelegraphZone = {
+      x: 10,
+      y: 10,
+      radius: 4.5,
+      shape: 'cross',
+      angle: 0,
+      lineHalfWidth: 0.9,
+      label: 'Arcane Cross',
+      startedAt: 0,
+      triggersAt: 1000
+    };
+    expect(isPointInTelegraph(13.5, 10.3, crossTg)).toBe(true); // horizontal beam
+    expect(isPointInTelegraph(10.2, 13.5, crossTg)).toBe(true); // vertical beam
+    expect(isPointInTelegraph(12.6, 12.6, crossTg)).toBe(false); // safe diagonal pocket!
+
+    // 2. Live GameWorld detonation test: Safe center vs Perfect Dodge vs Perfect Parry
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const dodgerMsgs: ServerMessage[] = [];
+    const parrierMsgs: ServerMessage[] = [];
+    const safeHero = await world.addPlayer('RingCenterHero', 'wizard', () => {});
+    const dodger = await world.addPlayer('DodgeMaster', 'ranger', (m) => dodgerMsgs.push(m));
+    const knight = await world.addPlayer('ParryKnight', 'knight', (m) => parrierMsgs.push(m));
+
+    for (const h of [safeHero, dodger, knight]) {
+      h.zoneId = 'ruins';
+      h.level = 12;
+      h.hp = h.maxHp;
+      h.mp = Math.max(0, h.maxMp - 20);
+    }
+
+    const ruinsZone = (
+      world as unknown as {
+        zones: Map<
+          string,
+          {
+            monsters: Map<
+              string,
+              { id: string; x: number; y: number; hp: number; lastAttackAt: number; telegraph: TelegraphZone | null }
+            >;
+          }
+        >;
+      }
+    ).zones.get('ruins')!;
+    const allRuinsMons = Array.from(ruinsZone.monsters.values());
+    const bossMon = allRuinsMons[0];
+    expect(bossMon).toBeTruthy();
+
+    // Place heroes relative to the boss ring telegraph centered at (bossMon.x, bossMon.y)
+    safeHero.x = bossMon.x + 0.5;
+    safeHero.y = bossMon.y;
+    dodger.x = bossMon.x + 3.0;
+    dodger.y = bossMon.y;
+    knight.x = bossMon.x - 3.0;
+    knight.y = bossMon.y;
+
+    const now = 5000;
+    // Pause regular basic attacks on this tick so only the telegraphed Frost Ring detonation resolves
+    for (const m of allRuinsMons) {
+      m.lastAttackAt = now;
+    }
+    dodger.invulnUntil = now + 600; // Active dodge roll i-frames
+    knight.blockUntil = now + 600; // Active Knight Shield Block
+    bossMon.telegraph = {
+      x: bossMon.x,
+      y: bossMon.y,
+      radius: 4.5,
+      innerRadius: 1.8,
+      shape: 'ring',
+      label: 'Frost Ring',
+      startedAt: now - 1200,
+      triggersAt: now
+    };
+
+    const safeHpBefore = safeHero.hp;
+    const dodgerHpBefore = dodger.hp;
+    const dodgerMpBefore = dodger.mp;
+    const knightMpBefore = knight.mp;
+
+    world.tick(now + 20);
+
+    // Safe center hero takes ZERO damage and no counter buff
+    expect(safeHero.hp).toBe(safeHpBefore);
+    expect(safeHero.buffs.some((b) => b.id === 'perfect_counter')).toBe(false);
+
+    // Dodger takes ZERO damage, gets +12 MP & Perfect Dodge buff (+20% Crit, +22% Move Speed)!
+    expect(dodger.hp).toBe(dodgerHpBefore);
+    expect(dodger.mp).toBe(Math.min(dodger.maxMp, dodgerMpBefore + 12));
+    const dodgeBuff = dodger.buffs.find((b) => b.id === 'perfect_counter');
+    expect(dodgeBuff?.name).toBe('Perfect Dodge');
+    expect(dodgeBuff?.critBonus).toBe(20);
+    expect(dodgeBuff?.moveSpeedBonus).toBe(0.22);
+    expect(
+      dodgerMsgs.some((m) => m.type === 'effects' && m.events.some((e) => e.text?.includes('PERFECT DODGE')))
+    ).toBe(true);
+
+    // Knight triggers Perfect Parry (+12 MP & Perfect Parry buff)!
+    expect(knight.mp).toBe(Math.min(knight.maxMp, knightMpBefore + 12));
+    const parryBuff = knight.buffs.find((b) => b.id === 'perfect_counter');
+    expect(parryBuff?.name).toBe('Perfect Parry');
+    expect(
+      parrierMsgs.some((m) => m.type === 'effects' && m.events.some((e) => e.text?.includes('PERFECT PARRY')))
+    ).toBe(true);
+  });
+
+  it('saves and atomically swaps Gear Loadout Presets with combat lockout and zero item duplication or loss', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('LoadoutKnight', 'knight', (m) => msgs.push(m));
+    hero.level = 10;
+
+    // Give hero two distinct weapon sets
+    const bossSword = createItemInstance('mithril_warblade', { id: 'w_boss', rarity: 'epic' });
+    const farmSword = createItemInstance('iron_runeblade', { id: 'w_farm', rarity: 'rare' });
+    const bossShield = createItemInstance('aegis_kite', { id: 's_boss', rarity: 'rare' });
+    hero.inventory.push(bossSword, farmSword, bossShield);
+
+    const countAllItems = () =>
+      hero.inventory.length + Object.values(hero.equipment).filter(Boolean).length;
+    const initialTotalItems = countAllItems();
+
+    // Equip Bossing loadout & customize actionBar + quickConsumables, save to Slot 0
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: bossSword.id }, 1000);
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: bossShield.id }, 1010);
+    hero.actionBars = [
+      ['knight_cleave', 'knight_shield_bash', 'knight_war_cry'],
+      ['knight_charge', 'knight_guard', '']
+    ];
+    hero.activeActionBar = 0;
+    world.handleMessage(hero.id, { type: 'save_loadout', slot: 0, name: 'Bossing' }, 1050);
+    expect(hero.loadouts?.[0]?.name).toBe('Bossing');
+    expect(hero.loadouts?.[0]?.equipmentIds.weapon).toBe(bossSword.id);
+    expect(hero.loadouts?.[0]?.equipmentIds.offhand).toBe(bossShield.id);
+
+    // Equip Farming loadout (different sword, no offhand, active bar 1), save to Slot 1
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: farmSword.id }, 1100);
+    world.handleMessage(hero.id, { type: 'unequip_slot', slot: 'offhand' }, 1110);
+    hero.actionBars = [
+      ['knight_charge', 'knight_cleave', ''],
+      ['knight_war_cry', '', '']
+    ];
+    hero.activeActionBar = 1;
+    world.handleMessage(hero.id, { type: 'save_loadout', slot: 1, name: 'Farming' }, 1150);
+
+    // 1-Tap Swap back to Slot 0 (Bossing) in Valenhold safe zone!
+    world.handleMessage(hero.id, { type: 'apply_loadout', slot: 0 }, 1200);
+    expect(hero.equipment.weapon?.id).toBe(bossSword.id);
+    expect(hero.equipment.offhand?.id).toBe(bossShield.id);
+    expect(hero.inventory.some((i) => i.id === farmSword.id)).toBe(true);
+    expect(hero.activeActionBar).toBe(0);
+    expect(hero.actionBars?.[0]?.[1]).toBe('knight_shield_bash');
+    // Zero item duplication or loss!
+    expect(countAllItems()).toBe(initialTotalItems);
+
+    // Move to combat zone (meadows) and simulate active combat -> combat lockout rejects swap!
+    hero.zoneId = 'meadows';
+    const spInternal = (
+      world as unknown as { players: Map<string, { lastCombatAt: number }> }
+    ).players.get(hero.id)!;
+    spInternal.lastCombatAt = 5000;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'apply_loadout', slot: 1 }, 6500); // only 1.5s since combat!
+    expect(hero.equipment.weapon?.id).toBe(bossSword.id); // unchanged
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Leave combat'))).toBe(true);
+
+    // After 5s out of combat -> swap to Farming succeeds!
+    world.handleMessage(hero.id, { type: 'apply_loadout', slot: 1 }, 11000);
+    expect(hero.equipment.weapon?.id).toBe(farmSword.id);
+    expect(hero.equipment.offhand).toBeUndefined();
+    expect(hero.activeActionBar).toBe(1);
+    expect(countAllItems()).toBe(initialTotalItems);
+
+    // Delete loadout slot 1
+    world.handleMessage(hero.id, { type: 'delete_loadout', slot: 1 }, 11500);
+    expect(hero.loadouts?.[1]).toBeNull();
+  });
+
+  it('runs Endless Trial Arena waves with rotating modifiers, Boss Waves, Wave 5 Gladiator Skin, Wave 10 Mythic Charger Mount, and Trials Hiscores', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.45);
+    await world.init();
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('ArenaChampion', 'knight', (m) => msgs.push(m));
+    const rival = await world.addPlayer('TrialRival', 'wizard', () => {});
+    hero.level = 15;
+    hero.baseStats = { str: 60, dex: 20, int: 15, vit: 40 };
+    rival.bestTrialWave = 4;
+
+    const getLatestSnap = () => {
+      for (let i = msgs.length - 1; i >= 0; i--) {
+        const m = msgs[i];
+        if (m.type === 'state') return m.snapshot;
+      }
+      return null;
+    };
+
+    // 1. Enter Endless Trial Arena
+    let now = 2000;
+    world.handleMessage(hero.id, { type: 'trial_enter' }, now);
+    world.tick(now + 50);
+    expect(hero.zoneId.startsWith('trial_')).toBe(true);
+    const snap1 = getLatestSnap();
+    expect(snap1?.trial?.wave).toBe(1);
+    expect(snap1?.trial?.isBossWave).toBe(false);
+    expect((snap1?.trial?.enemiesRemaining ?? 0) > 0).toBe(true);
+
+    // Helper to clear the active wave in the current trial zone
+    const clearCurrentWave = () => {
+      const zone = (
+        world as unknown as {
+          zones: Map<
+            string,
+            { monsters: Map<string, { id: string; hp: number; eliteShieldHp?: number; x: number; y: number }> }
+          >;
+        }
+      ).zones.get(hero.zoneId)!;
+      for (const mon of Array.from(zone.monsters.values())) {
+        hero.hp = hero.maxHp;
+        mon.eliteShieldHp = 0;
+        mon.hp = 1;
+        hero.x = mon.x;
+        hero.y = mon.y;
+        now += 1500;
+        world.handleMessage(hero.id, { type: 'target', monsterId: mon.id, hold: false }, now);
+        world.tick(now + 50);
+      }
+      now += 100;
+      world.tick(now);
+    };
+
+    // Clear Wave 1 -> bestTrialWave becomes 1 & intermission begins
+    clearCurrentWave();
+    expect(hero.bestTrialWave).toBe(1);
+    expect(getLatestSnap()?.trial?.nextWaveInMs).toBeGreaterThan(0);
+
+    // Advance past intermission -> Wave 2 spawns with a rotating modifier!
+    now += TRIAL_INTERMISSION_MS + 200;
+    world.tick(now);
+    const snap2 = getLatestSnap();
+    expect(snap2?.trial?.wave).toBe(2);
+    expect(snap2?.trial?.modifierId).toBeTruthy();
+
+    // Clear Waves 2 through 10 -> verify Boss Wave 3, Wave 5 Gladiator Skin, Wave 10 Mythic Charger Mount!
+    expect(isDamageSkinUnlocked(hero, 'gladiator')).toBe(false);
+    expect(hero.ownedMounts?.includes('arena_charger')).toBe(false);
+
+    for (let wave = 2; wave <= TRIAL_MOUNT_UNLOCK_WAVE; wave++) {
+      if (wave === 3) {
+        expect(getLatestSnap()?.trial?.isBossWave).toBe(true);
+      }
+      clearCurrentWave();
+      expect(hero.bestTrialWave).toBe(wave);
+      if (wave === TRIAL_SKIN_UNLOCK_WAVE) {
+        expect(isDamageSkinUnlocked(hero, 'gladiator')).toBe(true);
+      }
+      if (wave === TRIAL_MOUNT_UNLOCK_WAVE) {
+        expect(hero.ownedMounts?.includes('arena_charger')).toBe(true);
+      }
+      if (wave < TRIAL_MOUNT_UNLOCK_WAVE) {
+        now += TRIAL_INTERMISSION_MS + 200;
+        world.tick(now);
+      }
+    }
+
+    // Verify dedicated 'trials' Hiscores category ranks ArenaChampion (#1, Wave 10) above TrialRival (#2, Wave 4)!
+    const trialsHs = await world.computeHiscores('trials', hero.id, now + 100);
+    expect(trialsHs.entries[0].name).toBe('ArenaChampion');
+    expect(trialsHs.entries[0].primaryValue).toBe(10);
+    expect(trialsHs.entries[1].name).toBe('TrialRival');
+    expect(trialsHs.entries[1].primaryValue).toBe(4);
+
+    // Leave Trial Arena -> returns cleanly to Valenhold
+    world.handleMessage(hero.id, { type: 'trial_leave' }, now + 200);
+    expect(hero.zoneId).toBe('valenhold');
+  });
+
+  it('rotates Mini-World Events (+100% biome skill XP) and tracks Daily Bounties with individual claims, 3/3 Bonus Chest, and streak', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.15);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('BountySkiller', 'knight', (m) => msgs.push(m));
+    hero.quests = { quest_pick_and_spark: { status: 'completed', stage: 3 } };
+    hero.inventory.push(createItemInstance('bronze_pickaxe', { id: 'pick_ev' }));
+    // Use a large xpToNext buffer so exact XP deltas stay inside one level
+    hero.skills.mining.level = 5;
+    hero.skills.mining.xp = 0;
+    hero.skills.mining.xpToNext = 500;
+
+    const baseNow = Date.UTC(2026, 11, 8, 12, 0, 0);
+    // 1. Trigger Meteor Vein Surge (event index 0: Ironpeak Mining +100% XP)
+    const evStatus = world.triggerMiniWorldEvent(baseNow, 0);
+    expect(evStatus.id).toBe('meteor_vein');
+    expect(evStatus.state).toBe('active');
+    expect(evStatus.zoneId).toBe('ironpeak');
+    expect(evStatus.bonusXpPct).toBe(100);
+
+    // Travel to Ironpeak and mine a Copper Seam during Meteor Vein Surge -> doubled Mining XP!
+    const copperNodes = (OVERWORLD_BLUEPRINTS.ironpeak.map.resourceNodes ?? []).filter(
+      (n) => n.kind === 'ore_vein' && n.tierId === 'copper_vein'
+    );
+    const copperNode1 = copperNodes[0]!;
+    const copperNode2 = copperNodes[1]!;
+    hero.zoneId = 'ironpeak';
+    hero.x = copperNode1.x;
+    hero.y = copperNode1.y + 1;
+    const miningXpBefore = hero.skills.mining.xp;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: copperNode1.id }, baseNow + 100);
+    world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: copperNode1.id }, baseNow + 800);
+    world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: copperNode1.id }, baseNow + 1500);
+    const boostedMiningXpGain = hero.skills.mining.xp - miningXpBefore;
+    expect(boostedMiningXpGain).toBeGreaterThanOrEqual(48);
+
+    // Verify rotation into cooldown & exact 1x baseline XP when event is inactive
+    const cooldownNow = baseNow + MINI_EVENT_ACTIVE_MS + 500;
+    world.tick(cooldownNow);
+    expect(world.getMiniWorldEventStatus(cooldownNow).state).toBe('cooldown');
+
+    hero.x = copperNode2.x;
+    hero.y = copperNode2.y + 1;
+    const baseXpBefore = hero.skills.mining.xp;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: copperNode2.id }, cooldownNow + 100);
+    world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: copperNode2.id }, cooldownNow + 800);
+    world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: copperNode2.id }, cooldownNow + 1500);
+    const normalMiningXpGain = hero.skills.mining.xp - baseXpBefore;
+    expect(boostedMiningXpGain).toBe(normalMiningXpGain * 2);
+
+    // Advance past cooldown -> next biome surge (Golden Shoal Frenzy) activates!
+    const nextEvNow = baseNow + MINI_EVENT_ACTIVE_MS + MINI_EVENT_COOLDOWN_MS + 1000;
+    world.tick(nextEvNow);
+    const nextEv = world.getMiniWorldEventStatus(nextEvNow);
+    expect(nextEv.state).toBe('active');
+    expect(nextEv.id).toBe(MINI_WORLD_EVENTS[1].id);
+
+    // 2. Daily Bounties: ensure 3 tasks (Combat, Skilling, Event), complete all 3, claim each + 3/3 Bonus Chest!
+    const board = ensureDailyBountiesState(hero.dailyBounties, baseNow);
+    hero.dailyBounties = board;
+    expect(board.tasks.length).toBe(3);
+    expect(board.tasks.map((t) => t.category)).toEqual(['combat', 'skilling', 'event']);
+
+    // Mark all 3 tasks complete and verify individual claim + double-claim guard
+    for (const task of board.tasks) {
+      task.progress = task.target;
+    }
+    const goldBeforeClaims = hero.gold;
+    let expectedTaskGold = 0;
+    for (const task of board.tasks) {
+      expectedTaskGold += task.rewardGold;
+      world.handleMessage(hero.id, { type: 'claim_bounty', bountyId: task.id }, baseNow + 2000);
+      expect(task.claimed).toBe(true);
+    }
+    expect(hero.gold).toBe(goldBeforeClaims + expectedTaskGold);
+
+    // Double-claiming an already claimed bounty does NOT grant duplicate gold
+    world.handleMessage(hero.id, { type: 'claim_bounty', bountyId: board.tasks[0].id }, baseNow + 2050);
+    expect(hero.gold).toBe(goldBeforeClaims + expectedTaskGold);
+
+    // Claim 3/3 Daily Completion Bonus Chest -> grants gold, XP, Starlight Stones, Warding Charm & streak = 1!
+    const goldBeforeChest = hero.gold;
+    world.handleMessage(hero.id, { type: 'claim_bounty_bonus' }, baseNow + 2100);
+    expect(hero.dailyBounties?.bonusClaimed).toBe(true);
+    expect(hero.dailyBounties?.streak).toBe(1);
+    expect(hero.gold).toBe(goldBeforeChest + DAILY_BOUNTY_BONUS_REWARD.gold);
+    expect(
+      hero.inventory.find((i) => i.templateId === 'starlight_stone')?.quantity ?? 0
+    ).toBeGreaterThanOrEqual(DAILY_BOUNTY_BONUS_REWARD.starlightStones);
+    expect(
+      hero.inventory.find((i) => i.templateId === 'safe_charm')?.quantity ?? 0
+    ).toBeGreaterThanOrEqual(DAILY_BOUNTY_BONUS_REWARD.wardingCharms);
   });
 });
 
