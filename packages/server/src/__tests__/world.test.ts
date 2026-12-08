@@ -21,6 +21,7 @@ import {
   getEffectiveItemStats,
   getEquippedSkillingTool,
   getJunkSellSummary,
+  getMonsterWalkSpeed,
   getNpcQuestMarker,
   getPartyXpPoolMultiplier,
   getPlayerCoreStats,
@@ -52,6 +53,7 @@ import {
   MINI_EVENT_ACTIVE_MS,
   MINI_EVENT_COOLDOWN_MS,
   MINI_WORLD_EVENTS,
+  MONSTER_IDLE_WALK_SPEED,
   MONSTER_TEMPLATES,
   MOUNT_DEFS,
   MOUNT_LIST,
@@ -598,7 +600,13 @@ describe('Lutik MMORPG Core Systems', () => {
     world.tick(1050);
 
     const spider = getSnap()!.monsters.find((m) => m.templateId === 'briar_spider')!;
+    const firstSlime = getSnap()!.monsters.find((m) => m.templateId === 'emerald_slime')!;
     expect(spider).toBeTruthy();
+    expect(firstSlime).toBeTruthy();
+    const meadowsZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string }> }> }).zones.get('meadows')!;
+    for (const m of Array.from(meadowsZone.monsters.values())) {
+      if (m.id !== spider.id && m.id !== firstSlime.id) meadowsZone.monsters.delete(m.id);
+    }
 
     // Stand 3.8 tiles west of Briar Spider so it fires a 2-shot venom V-spread
     ranger.x = spider.x - 3.8;
@@ -5071,6 +5079,188 @@ describe('Lutik MMORPG Core Systems', () => {
     const effectEvents = wMsgs.flatMap((m) => (m.type === 'effects' ? m.events : []));
     expect(effectEvents.some((e) => e.kind === 'slash')).toBe(true);
     expect(effectEvents.some((e) => e.kind === 'projectile')).toBe(false);
+  });
+
+  it('walks melee monsters smoothly at player walk speed without teleport hops and calmly stands/strolls when unaggroed', async () => {
+    // 1. All regular melee monsters walk at exact PLAYER_SPEED_TILES_PER_SEC (2.24 tiles/sec)
+    const meleeIds = [
+      'meadow_skeleton',
+      'timber_wolf',
+      'goblin_cutthroat',
+      'moss_troll',
+      'crypt_skeleton',
+      'orc_marauder',
+      'dread_knight',
+      'wild_boar',
+      'dune_scorpion',
+      'desert_raider',
+      'mirage_stalker',
+      'frost_yeti',
+      'frost_berserker',
+      'rime_knight'
+    ];
+    for (const id of meleeIds) {
+      expect(getMonsterWalkSpeed(MONSTER_TEMPLATES[id]), `${id} walkSpeed`).toBeCloseTo(PLAYER_SPEED_TILES_PER_SEC, 4);
+    }
+
+    // 2. Unaggroed monster stays calm (targetPlayerId === null), stands still AND slowly strolls within its home area
+    const idleRng = createDeterministicRng([0.1, 0.75, 0.25, 0.6, 0.5, 0.85, 0.4, 0.9]);
+    const idleWorld = new GameWorld(new MemoryCharacterStore(), idleRng);
+    const idleMsgs: ServerMessage[] = [];
+    const observer = await idleWorld.addPlayer('CalmWatcher', 'ranger', (m) => idleMsgs.push(m));
+    observer.x = 22;
+    observer.y = 8;
+    idleWorld.handleMessage(observer.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    idleWorld.tick(1050);
+
+    type MonDebug = {
+      id: string;
+      templateId: string;
+      x: number;
+      y: number;
+      homeX: number;
+      homeY: number;
+      targetPlayerId: string | null;
+      threatTable: Map<string, number>;
+    };
+    const idleZone = (idleWorld as unknown as { zones: Map<string, { monsters: Map<string, MonDebug> }> }).zones.get('meadows')!;
+    const idleSkel = Array.from(idleZone.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
+    for (const m of Array.from(idleZone.monsters.values())) {
+      if (m.id !== idleSkel.id) idleZone.monsters.delete(m.id);
+    }
+    // Stand well outside aggroRange & leashRange (> 18 tiles away) and ensure skeleton starts calmly unaggroed
+    observer.x = 24;
+    observer.y = 16;
+    idleSkel.targetPlayerId = null;
+    idleSkel.threatTable.clear();
+
+    let idleStillTicks = 0;
+    let idleStrollTicks = 0;
+    let maxIdleStep = 0;
+    let prevX = idleSkel.x;
+    let prevY = idleSkel.y;
+    for (let t = 1100; t <= 9000; t += 100) {
+      idleWorld.tick(t);
+      expect(idleSkel.targetPlayerId).toBeNull();
+      const step = Math.hypot(idleSkel.x - prevX, idleSkel.y - prevY);
+      if (step > maxIdleStep) maxIdleStep = step;
+      if (step < 0.001) idleStillTicks += 1;
+      else idleStrollTicks += 1;
+      // Never wanders far outside its home territory
+      expect(Math.hypot(idleSkel.x - idleSkel.homeX, idleSkel.y - idleSkel.homeY)).toBeLessThanOrEqual(3.2);
+      prevX = idleSkel.x;
+      prevY = idleSkel.y;
+    }
+    expect(idleStillTicks).toBeGreaterThan(5);
+    expect(idleStrollTicks).toBeGreaterThan(5);
+    // Calm slow wander speed (~0.82 tiles/sec -> ~0.082 tiles per 100ms tick, zero teleporting!)
+    expect(maxIdleStep).toBeLessThanOrEqual(MONSTER_IDLE_WALK_SPEED * 0.1 + 0.04);
+
+    // 3. Aggroed melee monster walks smoothly every 50ms tick at PLAYER_SPEED_TILES_PER_SEC (zero 1-tile teleport hops!)
+    const chaseWorld = new GameWorld(new MemoryCharacterStore(), () => 0.5);
+    const chaseMsgs: ServerMessage[] = [];
+    const runner = await chaseWorld.addPlayer('SmoothChase', 'knight', (m) => chaseMsgs.push(m));
+    runner.hp = 500;
+    runner.maxHp = 500;
+    runner.x = 22;
+    runner.y = 8;
+    chaseWorld.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    chaseWorld.tick(1050);
+
+    const chaseZone = (chaseWorld as unknown as { zones: Map<string, { monsters: Map<string, MonDebug> }> }).zones.get('meadows')!;
+    const skel = Array.from(chaseZone.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
+    for (const m of Array.from(chaseZone.monsters.values())) {
+      if (m.id !== skel.id) chaseZone.monsters.delete(m.id);
+    }
+    const startX = skel.x;
+    const startY = skel.y;
+    runner.x = skel.x - 4.5;
+    runner.y = skel.y;
+
+    let movingTicks = 0;
+    let maxChaseStep = 0;
+    let cx = skel.x;
+    let cy = skel.y;
+    for (let t = 1100; t <= 2050; t += 50) {
+      chaseWorld.tick(t);
+      expect(skel.targetPlayerId).toBe(runner.id);
+      const step = Math.hypot(skel.x - cx, skel.y - cy);
+      if (step > 0.02) movingTicks += 1;
+      if (step > maxChaseStep) maxChaseStep = step;
+      cx = skel.x;
+      cy = skel.y;
+    }
+    const totalMovedIn1s = Math.hypot(skel.x - startX, skel.y - startY);
+    // Smooth sub-tile movement on nearly every 50ms tick (~0.112 tiles/tick, never teleporting a full tile!)
+    expect(movingTicks).toBeGreaterThanOrEqual(16);
+    expect(maxChaseStep).toBeLessThanOrEqual(0.2);
+    expect(totalMovedIn1s).toBeGreaterThanOrEqual(PLAYER_SPEED_TILES_PER_SEC * 0.85);
+    expect(totalMovedIn1s).toBeLessThanOrEqual(PLAYER_SPEED_TILES_PER_SEC * 1.15);
+  });
+
+  it('keeps charge attacks exclusively on hogs (Wild Boar), walks calmly until seeing a player, and charges less frequently', async () => {
+    // 1. Only Wild Boar (hog) retains a charge attack — non-hog melee monsters just walk normally!
+    const chargingTemplates = Object.values(MONSTER_TEMPLATES)
+      .filter((t) => Boolean(t.charge))
+      .map((t) => t.id);
+    expect(chargingTemplates).toEqual(['wild_boar']);
+    expect(MONSTER_TEMPLATES.mirage_stalker.charge).toBeUndefined();
+    expect(MONSTER_TEMPLATES.rime_knight.charge).toBeUndefined();
+    expect(MONSTER_TEMPLATES.wild_boar.charge!.cooldownMs).toBeGreaterThanOrEqual(9000);
+
+    // 2. Wild Boar walks calmly when unaggroed (never charges until it sees a player) and charges infrequently once aggroed!
+    const world = new GameWorld(new MemoryCharacterStore(), createDeterministicRng([0.15, 0.7, 0.35, 0.8, 0.5]));
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('HogWatcher', 'knight', (m) => msgs.push(m));
+    hero.hp = 800;
+    hero.maxHp = 800;
+    hero.x = 22;
+    hero.y = 8;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    world.tick(1050);
+
+    type BoarDebug = {
+      id: string;
+      templateId: string;
+      x: number;
+      y: number;
+      targetPlayerId: string | null;
+      chargeState?: 'windup' | 'charging' | null;
+    };
+    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, BoarDebug> }> }).zones.get('meadows')!;
+    const boar = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'wild_boar')!;
+    for (const m of Array.from(meadows.monsters.values())) {
+      if (m.id !== boar.id) meadows.monsters.delete(m.id);
+    }
+
+    // Far away -> Wild Boar stays unaggroed and NEVER initiates a charge
+    hero.x = 2;
+    hero.y = 2;
+    for (let t = 1100; t <= 4500; t += 100) {
+      world.tick(t);
+      expect(boar.targetPlayerId).toBeNull();
+      expect(boar.chargeState ?? null).toBeNull();
+    }
+
+    // Walk into sight range -> Wild Boar aggros and launches its 1st charge
+    hero.x = boar.x - 3.3;
+    hero.y = boar.y;
+    let windupCount = 0;
+    let prevWindup = false;
+    for (let t = 4600; t <= 11_500; t += 100) {
+      // Keep hero 3.3 tiles away after the first charge finishes so only cooldown gates a second charge
+      if (t >= 6800 && boar.chargeState !== 'charging' && boar.chargeState !== 'windup') {
+        hero.x = Math.max(2, boar.x - 3.3);
+        hero.y = boar.y;
+      }
+      world.tick(t);
+      const isWindup = boar.chargeState === 'windup';
+      if (isWindup && !prevWindup) windupCount += 1;
+      prevWindup = isWindup;
+    }
+    // Over 7 seconds of combat, hog charges ONLY once (9.5s cooldown prevents rapid charge spam!)
+    expect(windupCount).toBe(1);
+    expect(boar.targetPlayerId).toBe(hero.id);
   });
 });
 

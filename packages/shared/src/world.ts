@@ -61,7 +61,7 @@ import {
   OVERWORLD_BLUEPRINTS,
   PLAYER_SPEED_TILES_PER_SEC
 } from './maps.js';
-import { MONSTER_TEMPLATES } from './monsters.js';
+import { getMonsterWalkSpeed, MONSTER_IDLE_WALK_SPEED, MONSTER_TEMPLATES } from './monsters.js';
 import { findPath, type GridPoint } from './pathfinding.js';
 import {
   createNewPlayer,
@@ -291,6 +291,13 @@ interface ServerMonster extends MonsterState {
   chargeHitIds: Set<string>;
   volleyCount: number;
   respawnAt: number | null;
+  idleTargetX: number | null;
+  idleTargetY: number | null;
+  idleWaitUntil: number;
+  movePath: GridPoint[];
+  movePathUpdatedAt: number;
+  movePathGoalX: number;
+  movePathGoalY: number;
 }
 
 interface ServerProjectile extends ProjectileState {
@@ -680,7 +687,14 @@ export class GameWorld {
       chargeEndAt: 0,
       chargeHitIds: new Set<string>(),
       volleyCount: 0,
-      respawnAt: null
+      respawnAt: null,
+      idleTargetX: null,
+      idleTargetY: null,
+      idleWaitUntil: 0,
+      movePath: [],
+      movePathUpdatedAt: 0,
+      movePathGoalX: x,
+      movePathGoalY: y
     };
     zone.monsters.set(id, mon);
     return mon;
@@ -2686,6 +2700,11 @@ export class GameWorld {
     mon.tauntedById = null;
     mon.tauntUntil = 0;
     mon.threatTable.clear();
+    mon.idleTargetX = null;
+    mon.idleTargetY = null;
+    mon.idleWaitUntil = 0;
+    mon.movePath.length = 0;
+    mon.movePathUpdatedAt = 0;
   }
 
   /**
@@ -8991,7 +9010,7 @@ export class GameWorld {
     }
 
     for (const zone of Array.from(this.zones.values())) {
-      this.tickZone(zone, nowMs, projDtSec);
+      this.tickZone(zone, nowMs, dtSec, projDtSec);
     }
 
     const parties = this.listParties();
@@ -9598,7 +9617,14 @@ export class GameWorld {
             chargeEndAt: 0,
             chargeHitIds: new Set<string>(),
             volleyCount: 0,
-            respawnAt: null
+            respawnAt: null,
+            idleTargetX: null,
+            idleTargetY: null,
+            idleWaitUntil: 0,
+            movePath: [],
+            movePathUpdatedAt: 0,
+            movePathGoalX: proj.x,
+            movePathGoalY: proj.y
           },
           proj.attackPower,
           sp,
@@ -9718,7 +9744,112 @@ export class GameWorld {
     void nowMs;
   }
 
-  private tickZone(zone: ZoneRuntime, nowMs: number, projDtSec: number): void {
+  private hasClearWalkLine(map: ZoneMapData, x0: number, y0: number, x1: number, y1: number): boolean {
+    const dist = Math.hypot(x1 - x0, y1 - y0);
+    if (dist <= 0.15) return isBoxWalkable(map, x1, y1);
+    const steps = Math.max(2, Math.ceil(dist / 0.35));
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      if (!isBoxWalkable(map, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Smoothly walks a monster continuously toward (goalX, goalY) at `speed` tiles/sec on every tick
+   * (zero discrete 1-tile teleport steps). Uses direct wall-sliding when unobstructed and smooth
+   * cached BFS waypoint following around walls/water/trees.
+   */
+  private moveMonsterSmoothToward(
+    zone: ZoneRuntime,
+    mon: ServerMonster,
+    goalX: number,
+    goalY: number,
+    speed: number,
+    dtSec: number,
+    nowMs: number,
+    opts?: { stopDist?: number; repulseX?: number; repulseY?: number }
+  ): boolean {
+    if (speed <= 0 || dtSec <= 0) return false;
+    const dx = goalX - mon.x;
+    const dy = goalY - mon.y;
+    const dist = Math.hypot(dx, dy);
+    const stopDist = opts?.stopDist ?? 0.08;
+    if (dist <= stopDist) return false;
+
+    const maxStep = Math.min(speed * dtSec, Math.max(0, dist - stopDist));
+    if (maxStep <= 0.0005) return false;
+
+    // 1. Direct unobstructed smooth walk (most open-field chasing & idle strolling!)
+    if (this.hasClearWalkLine(zone.map, mon.x, mon.y, goalX, goalY)) {
+      mon.movePath.length = 0;
+      let vx = dx / dist;
+      let vy = dy / dist;
+      if (opts?.repulseX || opts?.repulseY) {
+        vx += opts.repulseX ?? 0;
+        vy += opts.repulseY ?? 0;
+        const mag = Math.hypot(vx, vy);
+        if (mag > 0.001) {
+          vx /= mag;
+          vy /= mag;
+        }
+      }
+      const moved = moveContinuous(zone.map, mon.x, mon.y, vx, vy, maxStep / speed, speed);
+      const movedDist = Math.hypot(moved.x - mon.x, moved.y - mon.y);
+      if (movedDist > 0.0015) {
+        mon.dir = this.directionToward(mon.x, mon.y, moved.x, moved.y);
+        mon.x = moved.x;
+        mon.y = moved.y;
+        mon.lastMoveAt = nowMs;
+        return true;
+      }
+    }
+
+    // 2. Obstacle-aware smooth waypoint following when walls/trees/water block straight-line walking
+    const goalShifted = Math.hypot(goalX - mon.movePathGoalX, goalY - mon.movePathGoalY) >= 0.85;
+    if (mon.movePath.length === 0 || nowMs - mon.movePathUpdatedAt >= 380 || goalShifted) {
+      mon.movePath = findPath(zone.map, mon.x, mon.y, goalX, goalY, 120);
+      mon.movePathUpdatedAt = nowMs;
+      mon.movePathGoalX = goalX;
+      mon.movePathGoalY = goalY;
+    }
+
+    let remaining = maxStep;
+    let movedAny = false;
+    while (remaining > 0.001 && mon.movePath.length > 0) {
+      const next = mon.movePath[0];
+      const wx = next.x - mon.x;
+      const wy = next.y - mon.y;
+      const wDist = Math.hypot(wx, wy);
+      if (wDist <= 0.08) {
+        mon.movePath.shift();
+        continue;
+      }
+      const step = Math.min(remaining, wDist);
+      const moved = moveContinuous(zone.map, mon.x, mon.y, wx / wDist, wy / wDist, step / speed, speed);
+      const actual = Math.hypot(moved.x - mon.x, moved.y - mon.y);
+      if (actual <= 0.001) {
+        mon.movePath.shift();
+        break;
+      }
+      mon.dir = this.directionToward(mon.x, mon.y, moved.x, moved.y);
+      mon.x = moved.x;
+      mon.y = moved.y;
+      mon.lastMoveAt = nowMs;
+      movedAny = true;
+      remaining -= actual;
+      if (Math.hypot(next.x - mon.x, next.y - mon.y) <= 0.08) {
+        mon.movePath.shift();
+      } else {
+        break;
+      }
+    }
+    return movedAny;
+  }
+
+  private tickZone(zone: ZoneRuntime, nowMs: number, dtSec: number, projDtSec: number): void {
     const zonePlayers: ServerPlayer[] = [];
     for (const sp of this.players.values()) {
       if (sp.state.zoneId === zone.id) zonePlayers.push(sp);
@@ -9834,8 +9965,9 @@ export class GameWorld {
         continue;
       }
 
-      const hasteFactor = mon.affixes?.includes('haste') ? 0.68 : 1;
-      const effMoveInterval = Math.max(220, Math.round(tpl.moveIntervalMs * hasteFactor));
+      const isHaste = Boolean(mon.affixes?.includes('haste'));
+      const hasteFactor = isHaste ? 0.68 : 1;
+      const walkSpeed = getMonsterWalkSpeed(tpl, isHaste);
       const effAtkCooldown = Math.max(450, Math.round(tpl.attackCooldownMs * hasteFactor));
       const scaledBaseAtk = Math.round(tpl.attack * (mon.atkScale ?? 1));
 
@@ -9885,7 +10017,7 @@ export class GameWorld {
         continue;
       }
 
-      // Gilded Treasure Goblin AI: flees away from nearby players instead of fighting!
+      // Gilded Treasure Goblin AI: flees smoothly away from nearby players instead of fighting!
       if (mon.isTreasureGoblin) {
         let nearest: ServerPlayer | null = null;
         let nearestDist = tpl.aggroRange + 1;
@@ -9896,32 +10028,23 @@ export class GameWorld {
             nearest = p;
           }
         }
-        if (nearest && nearestDist <= tpl.aggroRange && nowMs - mon.lastMoveAt >= effMoveInterval) {
-          const dirs: Array<[number, number]> = [
-            [1, 0],
-            [-1, 0],
-            [0, 1],
-            [0, -1],
-            [1, 1],
-            [1, -1],
-            [-1, 1],
-            [-1, -1]
-          ];
+        if (nearest && nearestDist <= tpl.aggroRange) {
+          const awayAngle = Math.atan2(mon.y - nearest.state.y, mon.x - nearest.state.x);
+          const angleOffsets = [0, 0.55, -0.55, 1.1, -1.1, 1.65, -1.65];
           let bestX = mon.x;
           let bestY = mon.y;
           let bestScore = nearestDist;
-          for (const [dx, dy] of dirs) {
-            const nx = Math.round(mon.x) + dx;
-            const ny = Math.round(mon.y) + dy;
-            if (!isTileWalkable(zone.map, nx, ny)) continue;
-            const d = Math.hypot(nx - nearest.state.x, ny - nearest.state.y);
-            if (d > bestScore) {
+          for (const offset of angleOffsets) {
+            const ang = awayAngle + offset;
+            const moved = moveContinuous(zone.map, mon.x, mon.y, Math.cos(ang), Math.sin(ang), dtSec, walkSpeed);
+            const d = Math.hypot(moved.x - nearest.state.x, moved.y - nearest.state.y);
+            if (d > bestScore + 0.002) {
               bestScore = d;
-              bestX = nx;
-              bestY = ny;
+              bestX = moved.x;
+              bestY = moved.y;
             }
           }
-          if (bestX !== mon.x || bestY !== mon.y) {
+          if (Math.hypot(bestX - mon.x, bestY - mon.y) > 0.002) {
             mon.dir = this.directionToward(mon.x, mon.y, bestX, bestY);
             mon.x = bestX;
             mon.y = bestY;
@@ -10128,21 +10251,81 @@ export class GameWorld {
 
       if (!targetSp) {
         const homeDist = Math.hypot(mon.x - mon.homeX, mon.y - mon.homeY);
-        if (homeDist > 0.08 && nowMs - mon.lastMoveAt >= effMoveInterval * 1.6) {
-          const back = findPath(zone.map, mon.x, mon.y, mon.homeX, mon.homeY, 80);
-          if (back.length > 0) {
-            mon.dir = this.directionToward(mon.x, mon.y, back[0].x, back[0].y);
-            mon.x = back[0].x;
-            mon.y = back[0].y;
-            mon.lastMoveAt = nowMs;
-          } else if (homeDist <= 1.1) {
-            mon.x = mon.homeX;
-            mon.y = mon.homeY;
-            mon.lastMoveAt = nowMs;
+        if (mon.idleWaitUntil === 0) {
+          // Stagger initial idle pause so monsters start calmly standing guard before strolling
+          mon.idleWaitUntil = nowMs + 1000 + Math.floor(this.rng() * 2800);
+        }
+        if (homeDist > 4.2) {
+          // Smoothly walk back into home territory after leashing
+          mon.idleTargetX = null;
+          mon.idleTargetY = null;
+          this.moveMonsterSmoothToward(
+            zone,
+            mon,
+            mon.homeX,
+            mon.homeY,
+            Math.min(walkSpeed * 0.72, 1.6),
+            dtSec,
+            nowMs,
+            { stopDist: 0.25 }
+          );
+        } else if (mon.idleTargetX !== null && mon.idleTargetY !== null) {
+          // Leisurely stroll toward chosen nearby spot at calm idle speed
+          const idleDist = Math.hypot(mon.idleTargetX - mon.x, mon.idleTargetY - mon.y);
+          if (idleDist <= 0.14) {
+            mon.idleTargetX = null;
+            mon.idleTargetY = null;
+            mon.idleWaitUntil = nowMs + 1800 + Math.floor(this.rng() * 3200);
+          } else {
+            const moved = this.moveMonsterSmoothToward(
+              zone,
+              mon,
+              mon.idleTargetX,
+              mon.idleTargetY,
+              MONSTER_IDLE_WALK_SPEED,
+              dtSec,
+              nowMs,
+              { stopDist: 0.12 }
+            );
+            if (!moved) {
+              mon.idleTargetX = null;
+              mon.idleTargetY = null;
+              mon.idleWaitUntil = nowMs + 1600 + Math.floor(this.rng() * 2400);
+            }
+          }
+        } else if (nowMs >= mon.idleWaitUntil) {
+          // 35% chance to keep standing guard; 65% chance to slowly wander to a nearby walkable tile
+          if (this.rng() < 0.35) {
+            mon.idleWaitUntil = nowMs + 1500 + Math.floor(this.rng() * 2500);
+          } else {
+            const maxRadius = mon.isBoss ? 2.2 : 2.8;
+            let picked = false;
+            for (let attempt = 0; attempt < 6; attempt++) {
+              const ang = this.rng() * Math.PI * 2;
+              const rad = 1.0 + this.rng() * (maxRadius - 1.0);
+              const cx = mon.homeX + Math.cos(ang) * rad;
+              const cy = mon.homeY + Math.sin(ang) * rad;
+              if (
+                isBoxWalkable(zone.map, cx, cy) &&
+                this.hasClearWalkLine(zone.map, mon.x, mon.y, cx, cy)
+              ) {
+                mon.idleTargetX = cx;
+                mon.idleTargetY = cy;
+                picked = true;
+                break;
+              }
+            }
+            if (!picked) {
+              mon.idleWaitUntil = nowMs + 1800 + Math.floor(this.rng() * 2000);
+            }
           }
         }
         continue;
       }
+
+      // Clear idle wander target once aggroed!
+      mon.idleTargetX = null;
+      mon.idleTargetY = null;
 
       const dist = Math.hypot(mon.x - targetSp.state.x, mon.y - targetSp.state.y);
       const isStaggered = nowMs < (mon.staggeredUntil ?? 0);
@@ -10295,19 +10478,32 @@ export class GameWorld {
         continue;
       }
 
-      const approachLimit = tpl.preferredRange ?? (!tpl.projectile ? Math.min(tpl.attackRange * 0.86, 1.32) : Math.min(tpl.attackRange, 2.2));
-      const minStepClearance = tpl.projectile ? 0.7 : 0.42;
-      if (dist > approachLimit && nowMs - mon.lastMoveAt >= effMoveInterval) {
-        const path = findPath(zone.map, mon.x, mon.y, targetSp.state.x, targetSp.state.y, 120);
-        if (path.length > 0 && Math.hypot(path[0].x - targetSp.state.x, path[0].y - targetSp.state.y) > minStepClearance) {
-          mon.dir = this.directionToward(mon.x, mon.y, path[0].x, path[0].y);
-          mon.x = path[0].x;
-          mon.y = path[0].y;
-          mon.lastMoveAt = nowMs;
+      const approachLimit =
+        tpl.preferredRange ?? (!tpl.projectile ? Math.min(tpl.attackRange * 0.78, 1.25) : Math.min(tpl.attackRange, 2.2));
+      if (dist > approachLimit) {
+        // Gentle pack separation so groups of melee monsters fan out around you instead of stacking on 1 pixel
+        let repulseX = 0;
+        let repulseY = 0;
+        for (const other of zone.monsters.values()) {
+          if (other.id === mon.id || other.hp <= 0) continue;
+          const odx = mon.x - other.x;
+          const ody = mon.y - other.y;
+          const odist = Math.hypot(odx, ody);
+          if (odist > 0.001 && odist < 0.65) {
+            const weight = ((0.65 - odist) / 0.65) * 0.32;
+            repulseX += (odx / odist) * weight;
+            repulseY += (ody / odist) * weight;
+          }
         }
+        this.moveMonsterSmoothToward(zone, mon, targetSp.state.x, targetSp.state.y, walkSpeed, dtSec, nowMs, {
+          stopDist: approachLimit,
+          repulseX,
+          repulseY
+        });
       }
 
-      if (!isStaggered && dist <= tpl.attackRange && nowMs - mon.lastAttackAt >= effAtkCooldown) {
+      const postMoveDist = Math.hypot(mon.x - targetSp.state.x, mon.y - targetSp.state.y);
+      if (!isStaggered && postMoveDist <= tpl.attackRange && nowMs - mon.lastAttackAt >= effAtkCooldown) {
         mon.lastAttackAt = nowMs;
         const dx = targetSp.state.x - mon.x;
         const dy = targetSp.state.y - mon.y;
