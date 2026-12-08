@@ -58,6 +58,7 @@ import { getCharacterSprite } from './characterSprites';
 import { hapticNotify, hapticTap, initNativeChrome } from './haptics';
 import { getItemSpriteDataUrl } from './itemSprites';
 import { DynamicJoystick } from './joystick';
+import { music } from './music';
 import { GameNetwork } from './network';
 import { WorldRenderer } from './renderer';
 import { SkillingMiniGameController } from './skillingMiniGame';
@@ -75,6 +76,7 @@ import {
   getModalTitle,
   renderModalContent,
   type BankFilterMode,
+  type ModalContext,
   type ModalId,
   type QuestFilterMode,
   type SkillsTabMode,
@@ -252,6 +254,8 @@ const dockPing = document.getElementById('dock-ping')!;
 const dockSkillOffense = document.getElementById('dock-skill-offense')!;
 const dockSkillDefense = document.getElementById('dock-skill-defense')!;
 const dockZoom = document.getElementById('dock-zoom') as HTMLButtonElement;
+const dockMusic = document.getElementById('dock-music') as HTMLButtonElement;
+const dockMusicTrack = document.getElementById('dock-music-track')!;
 const dockSound = document.getElementById('dock-sound') as HTMLButtonElement;
 const joystickBase = document.getElementById('joystick-base')!;
 const joystickKnob = document.getElementById('joystick-knob')!;
@@ -302,9 +306,15 @@ const hpPotCount = document.getElementById('hp-pot-count')!;
 const mpPotCount = document.getElementById('mp-pot-count')!;
 
 const modalBackdrop = document.getElementById('modal-backdrop')!;
+const modalWorkspace = document.getElementById('modal-workspace')!;
 const modalTitle = document.getElementById('modal-title')!;
 const modalBody = document.getElementById('modal-body')!;
 const modalClose = document.getElementById('modal-close')!;
+const modalDualToggle = document.getElementById('modal-dual-toggle') as HTMLButtonElement;
+const modalSheetSecondary = document.getElementById('modal-sheet-secondary')!;
+const modalSecondaryTitle = document.getElementById('modal-secondary-title')!;
+const modalSecondaryBody = document.getElementById('modal-secondary-body')!;
+const modalSecondaryClose = document.getElementById('modal-secondary-close')!;
 
 // App & Account State
 let selectedClass: ClassId = 'knight';
@@ -324,6 +334,7 @@ let pendingGuildInvites: PendingGuildInvite[] = [];
 let inspectedBuffId: string | null = null;
 const chatLog: ChatMessage[] = [];
 let openModal: ModalId | null = null;
+let dualCharBagOpen = false;
 let isMenuDockOpen = false;
 let selectedForgeItemId: string | null = null;
 let selectedActionBarIdx = 0;
@@ -334,9 +345,14 @@ let questSearch = '';
 let talentsTab: TalentsTabMode = 'stats';
 let skillsTab: SkillsTabMode = 'skills';
 let bankFilter: BankFilterMode = 'all';
+const dockInventoryBtn = document.getElementById('dock-inventory') as HTMLButtonElement | null;
 const dockTalentsBtn = document.getElementById('dock-talents') as HTMLButtonElement | null;
 const dockGuildBtn = document.getElementById('dock-guild') as HTMLButtonElement | null;
 const dockPartyBtn = document.getElementById('dock-party') as HTMLButtonElement | null;
+const dockBadgeInventory = document.getElementById('dock-badge-inventory');
+const dockBadgeTalents = document.getElementById('dock-badge-talents');
+const dockBadgeParty = document.getElementById('dock-badge-party');
+const dockBadgeGuild = document.getElementById('dock-badge-guild');
 let activeDialogue: NpcDialoguePayload | null = null;
 let questCompleteEvent: QuestCompleteEvent | null = null;
 const npcSpriteUrlCache = new Map<string, string>();
@@ -839,6 +855,8 @@ async function returnToCharacterSelect(): Promise<void> {
 
   gameScreen.hidden = true;
   authScreen.hidden = false;
+  music.setZone('lobby');
+  syncMusicUi();
 
   if (activeSession) {
     try {
@@ -991,6 +1009,8 @@ network.subscribe((msg: ServerMessage) => {
       gameScreen.hidden = false;
       renderer.resize();
       renderer.start();
+      music.setZone(msg.map.id);
+      syncMusicUi();
       updateHud();
       if (!isLiveResume) {
         showToast(
@@ -1009,6 +1029,8 @@ network.subscribe((msg: ServerMessage) => {
       renderer.self = msg.player;
       renderer.map = msg.map;
       renderer.resetCamera(msg.player.x, msg.player.y);
+      music.setZone(msg.map.id);
+      syncMusicUi();
       updateHud();
       showToast(`Entered ${msg.map.name}`, 'info');
       break;
@@ -1399,6 +1421,16 @@ window.addEventListener('keydown', (ev) => {
     setMenuDockOpen(!isMenuDockOpen);
     return;
   }
+  if (key === 'c') {
+    setMenuDockOpen(false);
+    toggleCharacterOrBagModal('character');
+    return;
+  }
+  if (key === 'i' || key === 'b') {
+    setMenuDockOpen(false);
+    toggleCharacterOrBagModal('inventory');
+    return;
+  }
   if (key === 'j') {
     if (openModal === 'quests') {
       closeGameModal();
@@ -1512,6 +1544,15 @@ function syncSoundButtons(): void {
   dockSound.textContent = label;
 }
 
+function syncMusicUi(): void {
+  const track = music.getCurrentTrack();
+  dockMusic.classList.toggle('active', music.enabled);
+  dockMusic.textContent = music.enabled ? '♪ ON' : '♪ OFF';
+  dockMusicTrack.textContent = music.enabled ? `♪ ${track.title}` : `♪ Muted (${track.title})`;
+  dockMusicTrack.title = `${track.title} — ${track.vibe}`;
+  dockMusicTrack.classList.toggle('is-muted', !music.enabled);
+}
+
 // HUD button wiring
 onInstantTap(btnZoom, () => {
   syncZoomLabels(renderer.cycleZoom());
@@ -1524,6 +1565,7 @@ onInstantTap(dockZoom, () => {
 });
 
 syncSoundButtons();
+syncMusicUi();
 onInstantTap(btnSound, () => {
   audio.setEnabled(!audio.enabled);
   syncSoundButtons();
@@ -1532,6 +1574,12 @@ onInstantTap(btnSound, () => {
 onInstantTap(dockSound, () => {
   audio.setEnabled(!audio.enabled);
   syncSoundButtons();
+});
+
+onInstantTap(dockMusic, () => {
+  music.setEnabled(!music.enabled);
+  syncMusicUi();
+  hapticTap(false);
 });
 
 onInstantTap(btnLeavePq, () => {
@@ -1705,7 +1753,11 @@ document.querySelectorAll<HTMLButtonElement>('.dock-btn[data-modal]').forEach((b
     hapticTap(false);
     const m = btn.dataset.modal as ModalId;
     setMenuDockOpen(false);
-    if (openModal === m) {
+    if (m === 'character' || m === 'inventory') {
+      toggleCharacterOrBagModal(m);
+      return;
+    }
+    if (openModal === m && !dualCharBagOpen) {
       closeGameModal();
     } else {
       if (m === 'spells' && selfPlayer) {
@@ -1726,13 +1778,37 @@ if (dockSwitchChar) {
   });
 }
 
+onInstantTap(modalDualToggle, () => {
+  hapticTap(false);
+  if (openModal === 'character' || openModal === 'inventory') {
+    openDualCharacterAndBag();
+  }
+});
+
 onInstantTap(modalClose, () => {
   hapticTap(false);
-  closeGameModal();
+  if (dualCharBagOpen) {
+    // Closing primary (Character) while Dual Mode is open keeps Bag open!
+    dualCharBagOpen = false;
+    openGameModal('inventory');
+  } else {
+    closeGameModal();
+  }
+});
+
+onInstantTap(modalSecondaryClose, () => {
+  hapticTap(false);
+  if (dualCharBagOpen) {
+    // Closing secondary (Bag) while Dual Mode is open keeps Character open!
+    dualCharBagOpen = false;
+    openGameModal('character');
+  } else {
+    closeGameModal();
+  }
 });
 
 modalBackdrop.addEventListener('pointerdown', (ev) => {
-  if (ev.target === modalBackdrop) {
+  if (ev.target === modalBackdrop || ev.target === modalWorkspace) {
     ev.preventDefault();
     closeGameModal();
   }
@@ -1924,48 +2000,120 @@ function triggerSpell(spellId: string, aimXOverride?: number, aimYOverride?: num
   network.send({ type: 'cast_spell', spellId, aimX, aimY });
 }
 
+function syncDockActiveStates(): void {
+  document.querySelectorAll<HTMLButtonElement>('.dock-btn[data-modal]').forEach((b) => {
+    const m = b.dataset.modal as ModalId;
+    const isActive = dualCharBagOpen
+      ? m === 'character' || m === 'inventory'
+      : openModal === m;
+    b.classList.toggle('active', isActive);
+  });
+}
+
+function syncModalChrome(): void {
+  if (!openModal) return;
+  modalWorkspace.classList.toggle('is-dual', dualCharBagOpen);
+  if (dualCharBagOpen) {
+    modalTitle.textContent = getModalTitle('character');
+    modalSecondaryTitle.textContent = getModalTitle('inventory');
+    modalSheetSecondary.hidden = false;
+    modalDualToggle.hidden = true;
+  } else {
+    modalTitle.textContent = getModalTitle(openModal);
+    modalSheetSecondary.hidden = true;
+    if (openModal === 'character') {
+      modalDualToggle.hidden = false;
+      modalDualToggle.textContent = '+ Open Bag';
+      modalDualToggle.title = 'Open Backpack alongside Character (I / B)';
+    } else if (openModal === 'inventory') {
+      modalDualToggle.hidden = false;
+      modalDualToggle.textContent = '+ Character';
+      modalDualToggle.title = 'Open Character alongside Backpack (C)';
+    } else {
+      modalDualToggle.hidden = true;
+    }
+  }
+  syncDockActiveStates();
+}
+
 function openGameModal(modal: ModalId): void {
   joystick.releaseStick();
   releaseAllAttackInputs(true);
   audio.setFloatingActive(false);
+  dualCharBagOpen = false;
   openModal = modal;
   lastModalRenderSig = '';
-  modalTitle.textContent = getModalTitle(modal);
   modalBackdrop.hidden = false;
   modalBody.scrollTop = 0;
-  document.querySelectorAll<HTMLButtonElement>('.dock-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.modal === modal);
-  });
+  syncModalChrome();
   renderOpenModal(true);
+}
+
+function openDualCharacterAndBag(): void {
+  joystick.releaseStick();
+  releaseAllAttackInputs(true);
+  audio.setFloatingActive(false);
+  openModal = 'character';
+  dualCharBagOpen = true;
+  lastModalRenderSig = '';
+  modalBackdrop.hidden = false;
+  modalBody.scrollTop = 0;
+  modalSecondaryBody.scrollTop = 0;
+  syncModalChrome();
+  renderOpenModal(true);
+}
+
+function toggleCharacterOrBagModal(target: 'character' | 'inventory'): void {
+  if (dualCharBagOpen) {
+    // Closing one side while both are open keeps the other side open!
+    dualCharBagOpen = false;
+    openGameModal(target === 'character' ? 'inventory' : 'character');
+    return;
+  }
+  if (openModal === target) {
+    closeGameModal();
+    return;
+  }
+  if ((openModal === 'character' && target === 'inventory') || (openModal === 'inventory' && target === 'character')) {
+    openDualCharacterAndBag();
+    return;
+  }
+  openGameModal(target);
 }
 
 function closeGameModal(): void {
   openModal = null;
+  dualCharBagOpen = false;
   modalBackdrop.hidden = true;
+  modalSheetSecondary.hidden = true;
+  modalWorkspace.classList.remove('is-dual');
+  modalDualToggle.hidden = true;
   document.querySelectorAll<HTMLButtonElement>('.dock-btn').forEach((b) => b.classList.remove('active'));
 }
 
 function refreshOpenModalIfChanged(): void {
   if (!openModal || !selfPlayer) return;
   if (
-    openModal === 'chat' ||
-    openModal === 'codex' ||
-    openModal === 'settings' ||
-    openModal === 'dialogue' ||
-    openModal === 'quest_complete'
+    !dualCharBagOpen &&
+    (openModal === 'chat' ||
+      openModal === 'codex' ||
+      openModal === 'settings' ||
+      openModal === 'dialogue' ||
+      openModal === 'quest_complete')
   ) {
     return;
   }
   const activeEl = document.activeElement;
   if (
     activeEl &&
-    modalBody.contains(activeEl) &&
+    (modalBody.contains(activeEl) || modalSecondaryBody.contains(activeEl)) &&
     (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA') &&
     activeEl.id !== 'quest-search-input'
   ) {
     return;
   }
   const sig = JSON.stringify({
+    dual: dualCharBagOpen,
     lvl: selfPlayer.level,
     gold: selfPlayer.gold,
     eq: selfPlayer.equipment,
@@ -2023,7 +2171,8 @@ function renderOpenModal(force: boolean): void {
         }
       : null;
 
-  renderModalContent(modalBody, openModal, {
+  const track = music.getCurrentTrack();
+  const modalCtx: ModalContext = {
     player: selfPlayer,
     parties: currentParties,
     guild: currentGuild,
@@ -2052,52 +2201,60 @@ function renderOpenModal(force: boolean): void {
     showMinimap: renderer.showMinimap,
     minimapScale: renderer.minimapScale,
     soundEnabled: audio.enabled,
+    musicEnabled: music.enabled,
+    musicVolume: music.volume,
+    currentTrackTitle: track.title,
+    currentTrackVibe: track.vibe,
     zoomLabel: btnZoom.textContent || '100%',
     getNpcSpriteUrl,
     send: (msg) => network.send(msg),
-    onSelectForgeItem: (itemId) => {
+    onSelectForgeItem: (itemId: string) => {
       selectedForgeItemId = itemId;
       lastUpgradeResult = null;
       lastScrollResult = null;
-      if (openModal !== 'forge') {
+      if (openModal !== 'forge' || dualCharBagOpen) {
         openGameModal('forge');
       } else {
         renderOpenModal(true);
       }
     },
-    onSelectActionSlot: (barIdx, slotIdx) => {
+    onSelectActionSlot: (barIdx: number, slotIdx: number) => {
       selectedActionBarIdx = barIdx;
       selectedActionSlotIdx = slotIdx;
       renderOpenModal(true);
     },
-    onSelectQuest: (questId) => {
+    onSelectQuest: (questId: string | null) => {
       selectedQuestId = questId;
       modalBody.scrollTop = 0;
       renderOpenModal(true);
     },
-    onSetQuestFilter: (filter) => {
+    onSetQuestFilter: (filter: QuestFilterMode) => {
       questFilter = filter;
       renderOpenModal(true);
     },
-    onSetQuestSearch: (query) => {
+    onSetQuestSearch: (query: string) => {
       questSearch = query;
       renderOpenModal(true);
     },
-    onSetTalentsTab: (tab) => {
+    onSetTalentsTab: (tab: TalentsTabMode) => {
       talentsTab = tab;
       modalBody.scrollTop = 0;
       renderOpenModal(true);
     },
-    onSetSkillsTab: (tab) => {
+    onSetSkillsTab: (tab: SkillsTabMode) => {
       skillsTab = tab;
       modalBody.scrollTop = 0;
       renderOpenModal(true);
     },
-    onSetBankFilter: (filter) => {
+    onSetBankFilter: (filter: BankFilterMode) => {
       bankFilter = filter;
       renderOpenModal(true);
     },
-    onQuestDialogueAction: (npcId, action, questId) => {
+    onQuestDialogueAction: (
+      npcId: string,
+      action: 'accept_quest' | 'advance_quest' | 'open_service' | 'close',
+      questId?: string
+    ) => {
       if (action === 'close') {
         closeGameModal();
         return;
@@ -2110,30 +2267,44 @@ function renderOpenModal(force: boolean): void {
       network.send({ type: 'quest_dialogue_action', npcId, action, questId });
       closeGameModal();
     },
-    onToggleSafeCharm: (checked) => {
+    onToggleSafeCharm: (checked: boolean) => {
       useSafeCharm = checked;
     },
-    onToggleMinimap: (enabled) => {
+    onToggleMinimap: (enabled: boolean) => {
       setShowMinimapPref(enabled);
       hapticTap(false);
     },
-    onChangeMinimapScale: (scale) => {
+    onChangeMinimapScale: (scale: number) => {
       setMinimapScalePref(scale);
     },
-    onToggleSound: (enabled) => {
+    onToggleSound: (enabled: boolean) => {
       audio.setEnabled(enabled);
       syncSoundButtons();
+    },
+    onToggleMusic: (enabled: boolean) => {
+      music.setEnabled(enabled);
+      syncMusicUi();
+    },
+    onChangeMusicVolume: (volume: number) => {
+      music.setVolume(volume);
     },
     onCycleZoom: () => {
       syncZoomLabels(renderer.cycleZoom());
       hapticTap(false);
       renderOpenModal(true);
     },
-    onOpenModal: (nextModal) => {
+    onOpenModal: (nextModal: ModalId) => {
       openGameModal(nextModal);
     },
     onClose: closeGameModal
-  });
+  };
+
+  if (dualCharBagOpen) {
+    renderModalContent(modalBody, 'character', modalCtx);
+    renderModalContent(modalSecondaryBody, 'inventory', modalCtx);
+  } else {
+    renderModalContent(modalBody, openModal, modalCtx);
+  }
 
   if (focusedSearch) {
     const nextInput = modalBody.querySelector<HTMLInputElement>('#quest-search-input');
@@ -2350,31 +2521,53 @@ function updateHud(): void {
   dockHeroZone.textContent = `${displayName} • ${zoneName}`;
   dockGold.textContent = goldText;
 
-  if (dockTalentsBtn) {
+  if (dockInventoryBtn && dockBadgeInventory) {
+    const invCount = selfPlayer.inventory.length;
+    const isFull = invCount >= MAX_INVENTORY_SIZE;
+    if (invCount > 0) {
+      dockBadgeInventory.hidden = false;
+      dockBadgeInventory.textContent = isFull ? 'FULL' : `${invCount}`;
+      dockBadgeInventory.classList.toggle('dock-badge-warn', isFull);
+    } else {
+      dockBadgeInventory.hidden = true;
+    }
+  }
+  if (dockTalentsBtn && dockBadgeTalents) {
     const pendingPts =
       Math.max(0, Math.floor(selfPlayer.unspentAp ?? 0)) + Math.max(0, Math.floor(selfPlayer.unspentSp ?? 0));
     const jobReady = selfPlayer.level >= SUBCLASS_UNLOCK_LEVEL && !selfPlayer.subClass;
-    dockTalentsBtn.textContent = jobReady
-      ? 'Talents ★ 2nd Job!'
-      : pendingPts > 0
-        ? `Talents (${pendingPts})`
-        : 'Talents';
+    if (jobReady || pendingPts > 0) {
+      dockBadgeTalents.hidden = false;
+      dockBadgeTalents.textContent = jobReady ? '★' : `${pendingPts}`;
+    } else {
+      dockBadgeTalents.hidden = true;
+    }
     dockTalentsBtn.classList.toggle('has-points', pendingPts > 0 || jobReady);
   }
-  if (dockGuildBtn) {
+  if (dockGuildBtn && dockBadgeGuild) {
     const hasGuildInvite = pendingGuildInvites.length > 0;
-    dockGuildBtn.textContent = hasGuildInvite
-      ? `Guild (${pendingGuildInvites.length})`
-      : selfPlayer.guildTag
-        ? `Guild [${selfPlayer.guildTag}]`
-        : 'Guild';
+    if (hasGuildInvite) {
+      dockBadgeGuild.hidden = false;
+      dockBadgeGuild.textContent = `${pendingGuildInvites.length}!`;
+      dockBadgeGuild.classList.add('dock-badge-gold');
+    } else if (selfPlayer.guildTag) {
+      dockBadgeGuild.hidden = false;
+      dockBadgeGuild.textContent = selfPlayer.guildTag;
+      dockBadgeGuild.classList.remove('dock-badge-gold');
+    } else {
+      dockBadgeGuild.hidden = true;
+    }
     dockGuildBtn.classList.toggle('has-points', hasGuildInvite);
   }
-  if (dockPartyBtn) {
+  if (dockPartyBtn && dockBadgeParty) {
     const hasPartyInvite = pendingPartyInvites.length > 0;
-    dockPartyBtn.textContent = hasPartyInvite
-      ? `Party (${pendingPartyInvites.length}!)`
-      : 'Party & PQ';
+    if (hasPartyInvite) {
+      dockBadgeParty.hidden = false;
+      dockBadgeParty.textContent = `${pendingPartyInvites.length}!`;
+      dockBadgeParty.classList.add('dock-badge-gold');
+    } else {
+      dockBadgeParty.hidden = true;
+    }
     dockPartyBtn.classList.toggle('has-points', hasPartyInvite);
   }
 

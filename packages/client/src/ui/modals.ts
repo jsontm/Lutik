@@ -104,6 +104,7 @@ import {
 } from './abilityVisuals';
 
 export type ModalId =
+  | 'character'
   | 'inventory'
   | 'bank'
   | 'talents'
@@ -162,6 +163,10 @@ export interface ModalContext {
   showMinimap: boolean;
   minimapScale: number;
   soundEnabled: boolean;
+  musicEnabled: boolean;
+  musicVolume: number;
+  currentTrackTitle: string;
+  currentTrackVibe: string;
   zoomLabel: string;
   getNpcSpriteUrl: (spriteKey: string) => string | null;
   send: (msg: ClientMessage) => void;
@@ -182,6 +187,8 @@ export interface ModalContext {
   onToggleMinimap: (enabled: boolean) => void;
   onChangeMinimapScale: (scale: number) => void;
   onToggleSound: (enabled: boolean) => void;
+  onToggleMusic: (enabled: boolean) => void;
+  onChangeMusicVolume: (volume: number) => void;
   onCycleZoom: () => void;
   onOpenModal?: (modal: ModalId) => void;
   onClose: () => void;
@@ -301,8 +308,10 @@ function drawPaperDoll(canvas: HTMLCanvasElement, player: PlayerState): void {
 
 export function getModalTitle(modal: ModalId): string {
   switch (modal) {
+    case 'character':
+      return 'Character & Worn Equipment';
     case 'inventory':
-      return 'Bag & Equipment';
+      return 'Backpack & Quick Slots';
     case 'bank':
       return 'Valenhold Bank Vault (60 Slots)';
     case 'talents':
@@ -342,8 +351,11 @@ export function getModalTitle(modal: ModalId): string {
 
 export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: ModalContext): void {
   switch (modal) {
+    case 'character':
+      renderCharacter(container, ctx);
+      break;
     case 'inventory':
-      renderInventory(container, ctx);
+      renderBag(container, ctx);
       break;
     case 'bank':
       renderBank(container, ctx);
@@ -467,16 +479,12 @@ function renderEquipSlotCard(player: PlayerState, slot: EquipSlot): string {
     </div>`;
 }
 
-function renderInventory(container: HTMLElement, ctx: ModalContext): void {
+function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
   const { player } = ctx;
   const stats = computePlayerStats(player);
   const cls = CLASS_DEFS[player.classId];
   const subDef = player.subClass ? SUBCLASS_DEFS[player.subClass] : null;
-  const [slotQ, slotE] = getQuickConsumableSlots(player);
-  const tplQ = ITEM_TEMPLATES[slotQ];
-  const tplE = ITEM_TEMPLATES[slotE];
-  const qtyQ = getConsumableQuantity(player, slotQ);
-  const qtyE = getConsumableQuantity(player, slotE);
+  const baseStats = getPlayerCoreStats(player);
 
   const leftSlots = LEFT_EQUIP_SLOTS.map((slot) => renderEquipSlotCard(player, slot)).join('');
   const rightSlots = RIGHT_EQUIP_SLOTS.map((slot) => renderEquipSlotCard(player, slot)).join('');
@@ -506,6 +514,83 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
           </div>
         </div>`
       : '';
+
+  const coreStatsRow = CORE_STAT_KEYS.map(
+    (k) => `<div class="stat-box"><span>${CORE_STAT_META[k].label}</span><strong>${baseStats[k]}</strong></div>`
+  ).join('');
+
+  container.innerHTML = `
+    <div class="paperdoll-layout">
+      <div class="paperdoll-col">${leftSlots}</div>
+      <div class="paperdoll-stage">
+        <div class="paperdoll-stage-head">
+          <strong class="paperdoll-hero-name">${player.guildTag ? `<span style="color:var(--gold-bright)">[${esc(player.guildTag)}]</span> ` : ''}${esc(player.name)}</strong>
+          <span class="paperdoll-hero-sub">Lv.${player.level} ${subDef ? `<span style="color:${subDef.color}; font-weight:700;">${esc(subDef.name)}</span>` : esc(cls.name)} • <span style="color:var(--gold-bright)">${player.gold}g</span></span>
+        </div>
+        <canvas id="paper-doll-canvas" class="paperdoll-canvas" width="128" height="128" aria-label="Character Equipment Preview"></canvas>
+        <div class="paperdoll-controls">
+          <button type="button" class="btn-secondary btn-xs" id="btn-paperdoll-pose">Pose: ${paperDollPose === 'idle' ? 'Idle' : 'Attack'}</button>
+          <button type="button" class="btn-secondary btn-xs" id="btn-paperdoll-flip">Flip</button>
+        </div>
+      </div>
+      <div class="paperdoll-col">${rightSlots}</div>
+    </div>
+    ${activeSetsHtml}
+    <div>
+      <div class="stats-summary">
+        <div class="stat-box"><span>${player.classId === 'wizard' ? 'MAGIC' : 'ATTACK'}</span><strong>${player.classId === 'wizard' ? stats.magicPower : stats.attackPower}</strong></div>
+        <div class="stat-box"><span>DEFENSE</span><strong>${stats.defense}</strong></div>
+        <div class="stat-box"><span>CRIT</span><strong>${stats.critChance}%</strong></div>
+        <div class="stat-box"><span>SKILL</span><strong>Lv.${stats.primarySkillLevel}</strong></div>
+      </div>
+    </div>
+    <div class="char-core-strip">
+      <div class="stats-summary">${coreStatsRow}</div>
+      ${
+        (player.unspentAp ?? 0) > 0
+          ? `<button type="button" class="btn-secondary btn-xs char-ap-cta" data-goto-talents="1">Spend ${player.unspentAp} AP in Talents →</button>`
+          : ''
+      }
+    </div>
+  `;
+
+  const dollCanvas = container.querySelector<HTMLCanvasElement>('#paper-doll-canvas');
+  if (dollCanvas) {
+    drawPaperDoll(dollCanvas, player);
+  }
+
+  container.querySelector<HTMLButtonElement>('#btn-paperdoll-pose')?.addEventListener('click', (ev) => {
+    paperDollPose = paperDollPose === 'idle' ? 'attack' : 'idle';
+    (ev.currentTarget as HTMLButtonElement).textContent = `Pose: ${paperDollPose === 'idle' ? 'Idle' : 'Attack'}`;
+    if (dollCanvas) drawPaperDoll(dollCanvas, player);
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-paperdoll-flip')?.addEventListener('click', () => {
+    paperDollFlip = !paperDollFlip;
+    if (dollCanvas) drawPaperDoll(dollCanvas, player);
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-unequip]').forEach((btn) => {
+    btn.addEventListener('click', () => ctx.send({ type: 'unequip_slot', slot: btn.dataset.unequip as EquipSlot }));
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-goto-forge]').forEach((btn) => {
+    btn.addEventListener('click', () => ctx.onSelectForgeItem(btn.dataset.gotoForge!));
+  });
+
+  container.querySelector<HTMLButtonElement>('[data-goto-talents]')?.addEventListener('click', () => {
+    ctx.onSetTalentsTab('stats');
+    ctx.onOpenModal?.('talents');
+  });
+}
+
+function renderBag(container: HTMLElement, ctx: ModalContext): void {
+  const { player } = ctx;
+  const [slotQ, slotE] = getQuickConsumableSlots(player);
+  const tplQ = ITEM_TEMPLATES[slotQ];
+  const tplE = ITEM_TEMPLATES[slotE];
+  const qtyQ = getConsumableQuantity(player, slotQ);
+  const qtyE = getConsumableQuantity(player, slotE);
 
   const questPouch = player.questItems ?? [];
   const questPouchHtml = `
@@ -595,34 +680,10 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
           .join('');
 
   container.innerHTML = `
-    <div class="paperdoll-layout">
-      <div class="paperdoll-col">${leftSlots}</div>
-      <div class="paperdoll-stage">
-        <div class="paperdoll-stage-head">
-          <strong class="paperdoll-hero-name">${esc(player.name)}</strong>
-          <span class="paperdoll-hero-sub">Lv.${player.level} ${subDef ? `<span style="color:${subDef.color}; font-weight:700;">${esc(subDef.name)}</span>` : esc(cls.name)} • <span style="color:var(--gold-bright)">${player.gold}g</span></span>
-        </div>
-        <canvas id="paper-doll-canvas" class="paperdoll-canvas" width="128" height="128" aria-label="Character Equipment Preview"></canvas>
-        <div class="paperdoll-controls">
-          <button type="button" class="btn-secondary btn-xs" id="btn-paperdoll-pose">Pose: ${paperDollPose === 'idle' ? 'Idle' : 'Attack'}</button>
-          <button type="button" class="btn-secondary btn-xs" id="btn-paperdoll-flip">Flip</button>
-        </div>
-      </div>
-      <div class="paperdoll-col">${rightSlots}</div>
-    </div>
-    ${activeSetsHtml}
-    <div>
-      <div class="stats-summary">
-        <div class="stat-box"><span>${player.classId === 'wizard' ? 'MAGIC' : 'ATTACK'}</span><strong>${player.classId === 'wizard' ? stats.magicPower : stats.attackPower}</strong></div>
-        <div class="stat-box"><span>DEFENSE</span><strong>${stats.defense}</strong></div>
-        <div class="stat-box"><span>CRIT</span><strong>${stats.critChance}%</strong></div>
-        <div class="stat-box"><span>SKILL</span><strong>Lv.${stats.primarySkillLevel}</strong></div>
-      </div>
-    </div>
     <div class="quick-slots-card">
       <div class="quick-slots-head">
         <span class="section-heading" style="margin:0;">Quick Consumable Slots (HUD Q / E)</span>
-        <span class="quick-slots-hint">Bind any potion or cooked food below</span>
+        <span class="quick-slots-hint">Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></span>
       </div>
       <div class="quick-slots-grid">
         <div class="quick-slot-chip">
@@ -643,36 +704,17 @@ function renderInventory(container: HTMLElement, ctx: ModalContext): void {
         </div>
       </div>
     </div>
-    ${questPouchHtml}
     <div>
       <h3 class="section-heading">
         Backpack (${player.inventory.length} / ${MAX_INVENTORY_SIZE})${player.inventory.length >= MAX_INVENTORY_SIZE ? ' <span style="color:var(--warning)">— FULL</span>' : ''}
       </h3>
       <div style="display:flex; flex-direction:column; gap:7px;">${bagCards}</div>
     </div>
+    ${questPouchHtml}
   `;
-
-  const dollCanvas = container.querySelector<HTMLCanvasElement>('#paper-doll-canvas');
-  if (dollCanvas) {
-    drawPaperDoll(dollCanvas, player);
-  }
-
-  container.querySelector<HTMLButtonElement>('#btn-paperdoll-pose')?.addEventListener('click', (ev) => {
-    paperDollPose = paperDollPose === 'idle' ? 'attack' : 'idle';
-    (ev.currentTarget as HTMLButtonElement).textContent = `Pose: ${paperDollPose === 'idle' ? 'Idle' : 'Attack'}`;
-    if (dollCanvas) drawPaperDoll(dollCanvas, player);
-  });
-
-  container.querySelector<HTMLButtonElement>('#btn-paperdoll-flip')?.addEventListener('click', () => {
-    paperDollFlip = !paperDollFlip;
-    if (dollCanvas) drawPaperDoll(dollCanvas, player);
-  });
 
   container.querySelectorAll<HTMLButtonElement>('[data-equip]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'equip_item', itemId: btn.dataset.equip! }));
-  });
-  container.querySelectorAll<HTMLButtonElement>('[data-unequip]').forEach((btn) => {
-    btn.addEventListener('click', () => ctx.send({ type: 'unequip_slot', slot: btn.dataset.unequip as EquipSlot }));
   });
   container.querySelectorAll<HTMLButtonElement>('[data-use]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'use_item', itemId: btn.dataset.use! }));
@@ -1904,6 +1946,7 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
 
 function renderSettings(container: HTMLElement, ctx: ModalContext): void {
   const pct = Math.round(ctx.minimapScale * 100);
+  const musicPct = Math.round(ctx.musicVolume * 100);
   const presets = [
     { label: 'S · 75%', scale: 0.75 },
     { label: 'M · 100%', scale: 1.0 },
@@ -1917,8 +1960,64 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
     )
     .join('');
 
+  const musicPresets = [
+    { label: 'Soft · 30%', vol: 0.3 },
+    { label: 'Cozy · 55%', vol: 0.55 },
+    { label: 'Full · 90%', vol: 0.9 }
+  ];
+  const musicPresetHtml = musicPresets
+    .map(
+      (p) =>
+        `<button type="button" class="settings-preset-btn${Math.abs(ctx.musicVolume - p.vol) < 0.04 ? ' active' : ''}" data-music-preset="${p.vol}" ${ctx.musicEnabled ? '' : 'disabled'}>${p.label}</button>`
+    )
+    .join('');
+
   container.innerHTML = `
     <div class="settings-summary-card">
+      <div class="settings-toggle-row">
+        <div class="settings-toggle-info">
+          <strong>Zone Background Music</strong>
+          <span class="settings-toggle-desc">Whimsical area-themed music that crossfades as you travel between towns, lakes, forests, mines, ruins, and dungeons.</span>
+          <span class="music-now-playing-pill">♪ Now Playing: <strong>${esc(ctx.currentTrackTitle)}</strong> — ${esc(ctx.currentTrackVibe)}</span>
+        </div>
+        <label class="settings-switch" aria-label="Toggle Background Music">
+          <input id="modal-toggle-music" type="checkbox" ${ctx.musicEnabled ? 'checked' : ''} />
+          <span class="settings-switch-slider"></span>
+        </label>
+      </div>
+      <div id="modal-music-vol-row" class="settings-range-row${ctx.musicEnabled ? '' : ' settings-row-disabled'}">
+        <div class="settings-range-head">
+          <div class="settings-toggle-info">
+            <strong>Music Volume</strong>
+            <span class="settings-toggle-desc">Balance background melodies beneath combat &amp; skilling SFX.</span>
+          </div>
+          <span id="modal-music-vol-value" class="settings-range-value">${musicPct}%</span>
+        </div>
+        <input
+          id="modal-music-vol-slider"
+          class="settings-range-slider"
+          type="range"
+          min="10"
+          max="100"
+          step="5"
+          value="${musicPct}"
+          aria-label="Music Volume Percentage"
+          ${ctx.musicEnabled ? '' : 'disabled'}
+        />
+        <div class="settings-size-presets" role="group" aria-label="Music Volume Presets">
+          ${musicPresetHtml}
+        </div>
+      </div>
+      <div class="settings-toggle-row">
+        <div class="settings-toggle-info">
+          <strong>Sound Effects (SFX)</strong>
+          <span class="settings-toggle-desc">Play retro combat, spell cast, loot, and footstep audio.</span>
+        </div>
+        <label class="settings-switch" aria-label="Toggle Sound Effects">
+          <input id="modal-toggle-sound" type="checkbox" ${ctx.soundEnabled ? 'checked' : ''} />
+          <span class="settings-switch-slider"></span>
+        </label>
+      </div>
       <div class="settings-toggle-row">
         <div class="settings-toggle-info">
           <strong>Minimap Overlay</strong>
@@ -1954,16 +2053,6 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
       </div>
       <div class="settings-toggle-row">
         <div class="settings-toggle-info">
-          <strong>Sound Effects (SFX)</strong>
-          <span class="settings-toggle-desc">Play retro combat, spell cast, loot, and footstep audio.</span>
-        </div>
-        <label class="settings-switch" aria-label="Toggle Sound Effects">
-          <input id="modal-toggle-sound" type="checkbox" ${ctx.soundEnabled ? 'checked' : ''} />
-          <span class="settings-switch-slider"></span>
-        </label>
-      </div>
-      <div class="settings-toggle-row">
-        <div class="settings-toggle-info">
           <strong>Camera Zoom</strong>
           <span class="settings-toggle-desc">Adjust battlefield camera scale (100%, 125%, 82%).</span>
         </div>
@@ -1991,6 +2080,47 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
       btn.disabled = !enabled;
     });
   };
+
+  const musicVolRow = container.querySelector<HTMLElement>('#modal-music-vol-row');
+  const musicVolVal = container.querySelector<HTMLElement>('#modal-music-vol-value');
+  const musicVolSlider = container.querySelector<HTMLInputElement>('#modal-music-vol-slider');
+  const musicPresetBtns = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-music-preset]'));
+
+  const syncMusicVolUi = (vol: number, enabled: boolean) => {
+    const nextPct = Math.round(vol * 100);
+    if (musicVolVal) musicVolVal.textContent = `${nextPct}%`;
+    if (musicVolSlider) {
+      musicVolSlider.value = String(nextPct);
+      musicVolSlider.disabled = !enabled;
+    }
+    if (musicVolRow) musicVolRow.classList.toggle('settings-row-disabled', !enabled);
+    musicPresetBtns.forEach((btn) => {
+      const v = Number(btn.dataset.musicPreset);
+      btn.classList.toggle('active', Math.abs(vol - v) < 0.04);
+      btn.disabled = !enabled;
+    });
+  };
+
+  container.querySelector<HTMLInputElement>('#modal-toggle-music')?.addEventListener('change', (ev) => {
+    const enabled = (ev.currentTarget as HTMLInputElement).checked;
+    ctx.onToggleMusic(enabled);
+    const curVol = musicVolSlider ? Number(musicVolSlider.value) / 100 : ctx.musicVolume;
+    syncMusicVolUi(curVol, enabled);
+  });
+
+  musicVolSlider?.addEventListener('input', () => {
+    const vol = Number(musicVolSlider.value) / 100;
+    ctx.onChangeMusicVolume(vol);
+    syncMusicVolUi(vol, true);
+  });
+
+  musicPresetBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const vol = Number(btn.dataset.musicPreset);
+      ctx.onChangeMusicVolume(vol);
+      syncMusicVolUi(vol, true);
+    });
+  });
 
   container.querySelector<HTMLInputElement>('#modal-toggle-minimap')?.addEventListener('change', (ev) => {
     const enabled = (ev.currentTarget as HTMLInputElement).checked;
