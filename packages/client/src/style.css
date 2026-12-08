@@ -1761,7 +1761,7 @@ button {
   }
 }
 
-/* Top-Left Collapsible Menu Dock */
+/* Top-Left OSRS-Inspired Stone & Brass Game Menu Grid */
 
 .menu-dock {
   position: relative;
@@ -1769,15 +1769,19 @@ button {
   pointer-events: auto;
   align-self: flex-start;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 7px;
-  border-radius: 13px;
-  background: rgba(20, 16, 13, 0.95);
-  border: 1px solid var(--border-gold);
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px 10px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(35, 29, 23, 0.97) 0%, rgba(19, 15, 12, 0.97) 100%);
+  border: 1.5px solid rgba(201, 157, 75, 0.72);
   backdrop-filter: blur(10px);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58);
-  max-width: min(560px, 100%);
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(255, 232, 175, 0.2),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.55);
+  width: min(518px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+  max-width: 100%;
   animation: menuDockDrop 0.13s ease-out;
 }
 
@@ -1785,11 +1789,9 @@ button {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  flex: 1 0 100%;
-  grid-column: 1 / -1;
-  padding-bottom: 6px;
-  margin-bottom: 2px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  width: 100%;
+  padding-bottom: 7px;
+  border-bottom: 1px solid rgba(201, 157, 75, 0.24);
 }
 
 .menu-dock-meta-row {
@@ -1801,19 +1803,20 @@ button {
 }
 
 .menu-dock-zone {
-  font-size: 0.74rem;
+  font-size: 0.76rem;
   font-weight: 700;
   color: var(--gold-bright);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: min(280px, 60vw);
+  max-width: min(260px, 56vw);
 }
 
 .menu-dock-meta-right {
   display: flex;
   align-items: center;
   gap: 4px;
+  flex-wrap: wrap;
 }
 
 .menu-dock-meta-right .gold-pill,
@@ -1840,6 +1843,29 @@ button {
   padding: 2px 6px;
 }
 
+.skill-chip-music {
+  color: #a5f3fc;
+  border-color: rgba(56, 189, 248, 0.35);
+  background: rgba(14, 34, 44, 0.72);
+  max-width: 210px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.skill-chip-music.is-muted {
+  color: var(--ink-muted);
+  border-color: var(--border-stone);
+  background: rgba(20, 16, 13, 0.7);
+}
+
+.menu-dock-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
 @keyframes menuDockDrop {
   from {
     opacity: 0;
@@ -1852,27 +1878,155 @@ button {
 }
 
 .dock-btn {
-  min-height: 40px;
-  padding: 6px 12px;
-  border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #231d17;
+  position: relative;
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  min-height: 60px;
+  padding: 6px 3px 5px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(132, 110, 82, 0.5);
+  background: linear-gradient(180deg, #342b22 0%, #241d16 55%, #1a1510 100%);
   color: var(--ink-ivory);
-  font-size: 0.76rem;
-  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   cursor: pointer;
   touch-action: manipulation;
-  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 198, 0.16),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.48),
+    0 2px 6px rgba(0, 0, 0, 0.42);
+  transition: transform 0.08s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.dock-btn:active {
+  transform: translateY(1px) scale(0.96);
 }
 
 .dock-btn:hover,
 .dock-btn.active {
-  border-color: var(--border-gold);
-  color: var(--gold-bright);
-  background: #33291e;
+  border-color: var(--gold-bright);
+  color: #fff6d6;
+  background: linear-gradient(180deg, #523e21 0%, #342613 60%, #241a0d 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 195, 0.36),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.45),
+    0 0 12px rgba(242, 193, 90, 0.32);
 }
 
-/* ==================== BOTTOM SHEET MODALS ==================== */
+.dock-icon {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dock-accent, #e5be6a);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.65));
+  transition: transform 0.12s ease;
+}
+
+.dock-btn:hover .dock-icon,
+.dock-btn.active .dock-icon {
+  transform: scale(1.08);
+}
+
+.dock-icon svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+.dock-label {
+  font-size: 0.61rem;
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: 0.01em;
+  color: #e8dfd0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.dock-btn.active .dock-label,
+.dock-btn:hover .dock-label {
+  color: #fff3cc;
+}
+
+.dock-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  padding: 1px 4px;
+  min-width: 15px;
+  border-radius: 999px;
+  background: rgba(14, 12, 10, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #e2d8c8;
+  font-family: var(--font-mono);
+  font-size: 0.52rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  pointer-events: none;
+}
+
+.dock-badge-gold {
+  background: linear-gradient(180deg, #b58425 0%, #7d5611 100%);
+  border-color: #fde68a;
+  color: #fffbeb;
+  box-shadow: 0 0 6px rgba(250, 204, 21, 0.55);
+}
+
+.dock-badge-warn {
+  background: #8f241f;
+  border-color: #fca5a5;
+  color: #fff1f2;
+}
+
+/* Category Emblem Tints (OSRS-style instant visual recognition) */
+.dock-tone-char { --dock-accent: #f5b041; }
+.dock-tone-bag { --dock-accent: #d99b52; }
+.dock-tone-talents { --dock-accent: #fde047; }
+.dock-tone-spells { --dock-accent: #c084fc; }
+.dock-tone-skills { --dock-accent: #4ade80; }
+.dock-tone-quests { --dock-accent: #38bdf8; }
+.dock-tone-forge { --dock-accent: #fb923c; }
+.dock-tone-bank { --dock-accent: #facc15; }
+.dock-tone-party { --dock-accent: #60a5fa; }
+.dock-tone-guild { --dock-accent: #f472b6; }
+.dock-tone-codex { --dock-accent: #2dd4bf; }
+.dock-tone-chat { --dock-accent: #e7d9bf; }
+.dock-tone-settings { --dock-accent: #cbd5e1; }
+.dock-btn-heroes { --dock-accent: #f87171; }
+
+.music-now-playing-pill {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: rgba(14, 38, 48, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #bae6fd;
+  font-size: 0.7rem;
+  line-height: 1.3;
+}
+
+.char-core-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.char-ap-cta {
+  align-self: flex-end;
+  border-color: rgba(242, 193, 90, 0.65);
+  color: var(--gold-bright);
+}
+
+/* ==================== BOTTOM SHEET & DUAL-PANE MODALS ==================== */
 
 .modal-backdrop {
   position: fixed;
@@ -1881,14 +2035,27 @@ button {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: calc(24px + var(--safe-top)) 18px calc(22px + var(--safe-bottom));
+  padding: calc(20px + var(--safe-top)) 14px calc(18px + var(--safe-bottom));
   z-index: 50;
+}
+
+.modal-workspace {
+  width: 100%;
+  max-width: 560px;
+  max-height: 82dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+
+.modal-workspace.is-dual {
+  max-height: 88dvh;
 }
 
 .modal-sheet {
   width: 100%;
-  max-width: 560px;
-  max-height: 74dvh;
+  max-height: 76dvh;
   display: flex;
   flex-direction: column;
   border-radius: 18px;
@@ -1896,23 +2063,63 @@ button {
   border: 1px solid var(--border-gold);
   box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.7);
   overflow: hidden;
+  min-height: 0;
+}
+
+.modal-workspace.is-dual #modal-sheet-primary {
+  flex: 0 1 44%;
+  max-height: 44%;
+}
+
+.modal-workspace.is-dual #modal-sheet-secondary {
+  flex: 1 1 56%;
+  max-height: 56%;
 }
 
 .modal-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
+  gap: 10px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--border-stone);
   background: rgba(0, 0, 0, 0.25);
   flex-shrink: 0;
 }
 
+.modal-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.modal-dual-btn {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(229, 190, 106, 0.65);
+  background: linear-gradient(180deg, rgba(84, 62, 26, 0.85) 0%, rgba(48, 35, 15, 0.9) 100%);
+  color: #fff2cc;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.modal-dual-btn:hover {
+  border-color: var(--gold-bright);
+  background: linear-gradient(180deg, rgba(114, 84, 34, 0.95) 0%, rgba(66, 48, 19, 0.95) 100%);
+}
+
 .modal-header h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.02rem;
+  font-size: 0.98rem;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   letter-spacing: 0.05em;
   color: var(--gold-bright);
 }
@@ -2803,24 +3010,67 @@ button {
   }
 
   .menu-dock {
-    padding: 7px;
+    width: min(532px, calc(100vw - 28px - var(--safe-left) - var(--safe-right)));
+    padding: 10px 11px 11px;
+    gap: 8px;
+  }
+
+  .menu-dock-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 7px;
   }
 
   .dock-btn {
-    min-height: 40px;
-    padding: 6px 14px;
-    font-size: 0.8rem;
+    min-height: 64px;
+    padding: 7px 3px 6px;
+  }
+
+  .dock-icon svg {
+    width: 23px;
+    height: 23px;
+  }
+
+  .dock-label {
+    font-size: 0.63rem;
   }
 
   .modal-backdrop {
     align-items: center;
-    padding: 24px;
+    padding: 20px;
+  }
+
+  .modal-workspace {
+    max-width: 680px;
+    max-height: 84vh;
+  }
+
+  .modal-workspace.is-dual {
+    max-width: min(1080px, 95vw);
+    max-height: 84vh;
+    display: grid;
+    grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+    gap: 14px;
+    align-items: stretch;
   }
 
   .modal-sheet {
-    max-width: 680px;
-    max-height: 82vh;
+    max-width: none;
+    max-height: 84vh;
+  }
+
+  .modal-workspace.is-dual #modal-sheet-primary,
+  .modal-workspace.is-dual #modal-sheet-secondary {
+    flex: initial;
+    max-height: 84vh;
+    height: auto;
+  }
+
+  .modal-workspace.is-dual .paperdoll-layout {
+    gap: 6px;
+  }
+
+  .modal-workspace.is-dual .paperdoll-stage {
+    padding: 8px 6px;
   }
 
   .equip-grid {
@@ -3024,16 +3274,27 @@ button {
 
   .menu-dock {
     width: 100%;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 5px;
-    padding: 6px;
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .menu-dock-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
   }
 
   .dock-btn {
-    min-height: 38px;
-    padding: 4px 4px;
-    font-size: 0.7rem;
+    min-height: 54px;
+    padding: 5px 2px 4px;
+  }
+
+  .dock-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .dock-label {
+    font-size: 0.59rem;
   }
 
   /* Tighter Fan spacing scaled cleanly for vertical iPhone */
@@ -3227,13 +3488,48 @@ button {
   }
 
   .menu-dock {
-    max-width: min(390px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+    width: min(468px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+    padding: 7px 8px;
+    gap: 5px;
+  }
+
+  .menu-dock-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 5px;
   }
 
   .dock-btn {
-    min-height: 34px;
-    padding: 4px 10px;
-    font-size: 0.72rem;
+    min-height: 48px;
+    padding: 4px 2px;
+    gap: 2px;
+  }
+
+  .dock-icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .dock-label {
+    font-size: 0.54rem;
+  }
+
+  .modal-backdrop {
+    align-items: center;
+    padding: 10px 14px;
+  }
+
+  .modal-workspace.is-dual {
+    max-width: min(780px, 96vw);
+    max-height: 92dvh;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .modal-workspace.is-dual #modal-sheet-primary,
+  .modal-workspace.is-dual #modal-sheet-secondary {
+    flex: initial;
+    max-height: 92dvh;
   }
 
   /* Tighter Fan landscape iPhone spacing matching user colored scribbles */
