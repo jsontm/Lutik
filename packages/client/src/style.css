@@ -9598,6 +9598,227 @@ button {
   box-shadow: 0 0 12px rgba(52, 211, 153, 0.55);
 }
 
+/* Floating Equipment Stat Tooltip Overlay (replaces below-paperdoll drawer so Helm/top gear never clips or requires scrolling) */
+.equip-stat-tooltip {
+  position: fixed;
+  width: min(232px, calc(100vw - 24px));
+  padding: 7px 8px;
+  border-radius: 3px;
+  border: 2px solid #dfae4e;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 240, 210, 0.015) 0px,
+      rgba(255, 240, 210, 0.015) 2px,
+      transparent 2px,
+      transparent 4px
+    ),
+    linear-gradient(180deg, #3a3126 0%, #201a14 100%);
+  box-shadow:
+    0 0 0 2px var(--osrs-ink),
+    inset 1px 1px 0 rgba(255, 232, 180, 0.28),
+    inset -1px -1px 0 rgba(10, 8, 6, 0.85),
+    0 10px 26px rgba(0, 0, 0, 0.82);
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  animation: equipTipPop 0.08s steps(2, end);
+}
+
+@keyframes equipTipPop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Directional pixel pointer caret aimed right at the tapped equipment slot */
+.equip-stat-tooltip::before,
+.equip-stat-tooltip::after {
+  content: '';
+  position: absolute;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  pointer-events: none;
+  display: none;
+}
+
+.equip-stat-tooltip.arrow-left::before {
+  display: block;
+  left: -9px;
+  top: var(--arrow-pos, 20px);
+  transform: translateY(-50%);
+  border-width: 7px 8px 7px 0;
+  border-color: transparent var(--osrs-ink) transparent transparent;
+}
+
+.equip-stat-tooltip.arrow-left::after {
+  display: block;
+  left: -6px;
+  top: var(--arrow-pos, 20px);
+  transform: translateY(-50%);
+  border-width: 5px 6px 5px 0;
+  border-color: transparent #362d23 transparent transparent;
+}
+
+.equip-stat-tooltip.arrow-right::before {
+  display: block;
+  right: -9px;
+  top: var(--arrow-pos, 20px);
+  transform: translateY(-50%);
+  border-width: 7px 0 7px 8px;
+  border-color: transparent transparent transparent var(--osrs-ink);
+}
+
+.equip-stat-tooltip.arrow-right::after {
+  display: block;
+  right: -6px;
+  top: var(--arrow-pos, 20px);
+  transform: translateY(-50%);
+  border-width: 5px 0 5px 6px;
+  border-color: transparent transparent transparent #362d23;
+}
+
+.equip-stat-tooltip.arrow-top::before {
+  display: block;
+  top: -9px;
+  left: var(--arrow-pos, 50%);
+  transform: translateX(-50%);
+  border-width: 0 7px 8px 7px;
+  border-color: transparent transparent var(--osrs-ink) transparent;
+}
+
+.equip-stat-tooltip.arrow-top::after {
+  display: block;
+  top: -6px;
+  left: var(--arrow-pos, 50%);
+  transform: translateX(-50%);
+  border-width: 0 5px 6px 5px;
+  border-color: transparent transparent #3a3126 transparent;
+}
+
+.equip-stat-tooltip.arrow-bottom::before {
+  display: block;
+  bottom: -9px;
+  left: var(--arrow-pos, 50%);
+  transform: translateX(-50%);
+  border-width: 8px 7px 0 7px;
+  border-color: var(--osrs-ink) transparent transparent transparent;
+}
+
+.equip-stat-tooltip.arrow-bottom::after {
+  display: block;
+  bottom: -6px;
+  left: var(--arrow-pos, 50%);
+  transform: translateX(-50%);
+  border-width: 6px 5px 0 5px;
+  border-color: #201a14 transparent transparent transparent;
+}
+
+.equip-tip-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.equip-tip-icon {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 2px;
+  border: 1px solid #7d6b54;
+  background: #19140f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.equip-tip-icon img {
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.equip-tip-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.equip-tip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.equip-tip-title {
+  font-size: 0.74rem;
+  line-height: 1.2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.equip-tip-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.equip-tip-stats {
+  font-size: 0.71rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #f6ead4;
+  padding: 4px 6px;
+  border-radius: 2px;
+  background: rgba(15, 12, 9, 0.72);
+  border: 1px solid rgba(154, 130, 96, 0.3);
+}
+
+.equip-tip-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 1px;
+}
+
+.equip-tip-actions button {
+  flex: 1 1 0;
+  padding: 4px 6px;
+  font-size: 0.68rem;
+}
+
+.equip-stat-tooltip .item-meta-pills {
+  gap: 4px;
+}
+
+.equip-stat-tooltip .scroll-slot-pill,
+.equip-stat-tooltip .set-tag-pill {
+  font-size: 0.62rem;
+  padding: 1px 5px;
+}
+
+.equip-icon-btn.is-selected {
+  box-shadow:
+    0 0 0 1px var(--osrs-ink),
+    0 0 8px rgba(255, 224, 125, 0.55),
+    inset 1px 1px 0 rgba(255, 240, 195, 0.42);
+}
+
 [hidden] {
   display: none !important;
 }
