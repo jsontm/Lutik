@@ -444,9 +444,9 @@ button {
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  border: 1.5px solid rgba(201, 157, 75, 0.58);
-  background: linear-gradient(180deg, rgba(44, 35, 26, 0.92) 0%, rgba(23, 18, 14, 0.92) 100%);
-  color: var(--gold-bright);
+  border: 1.5px solid rgba(201, 157, 75, 0.45);
+  background: linear-gradient(180deg, rgba(44, 35, 26, 0.72) 0%, rgba(23, 18, 14, 0.72) 100%);
+  color: rgba(245, 201, 92, 0.86);
   font-size: 1.05rem;
   font-weight: 800;
   display: grid;
@@ -454,16 +454,18 @@ button {
   cursor: pointer;
   backdrop-filter: blur(8px);
   box-shadow:
-    0 4px 14px rgba(0, 0, 0, 0.44),
-    inset 0 1px 0 rgba(255, 232, 175, 0.24);
-  transition: transform 0.08s ease, opacity 0.16s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
-  opacity: 0.78;
+    0 4px 14px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 232, 175, 0.19);
+  transition: transform 0.08s ease, opacity 0.16s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
+  opacity: 1;
   touch-action: manipulation;
 }
 
 .hud-menu-btn:active,
 .hud-menu-btn:focus-visible {
-  opacity: 1;
+  background: linear-gradient(180deg, rgba(44, 35, 26, 0.92) 0%, rgba(23, 18, 14, 0.92) 100%);
+  border-color: rgba(201, 157, 75, 0.65);
+  color: var(--gold-bright);
 }
 
 .hud-menu-btn:active {
@@ -481,7 +483,7 @@ button {
     inset 0 1px 0 rgba(255, 240, 195, 0.4);
 }
 
-/* Condensed Translucent Floating Player Pill (anchored left beside ☰) */
+/* Condensed Translucent Floating Player Pill (matches hamburger button glass background & transparency) */
 .hud-player-strip {
   pointer-events: auto;
   flex: 0 1 auto;
@@ -492,10 +494,12 @@ button {
   gap: 7px;
   padding: 4px 8px;
   border-radius: 10px;
-  background: rgba(14, 11, 9, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  backdrop-filter: blur(5px);
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.36);
+  background: linear-gradient(180deg, rgba(44, 35, 26, 0.72) 0%, rgba(23, 18, 14, 0.72) 100%);
+  border: 1.5px solid rgba(201, 157, 75, 0.45);
+  backdrop-filter: blur(8px);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 232, 175, 0.19);
 }
 
 .hud-player-strip .hud-name-row strong,
@@ -1858,7 +1862,13 @@ button {
 
 /* Brighten translucent HUD buttons on desktop hover without causing sticky hover on touch */
 @media (hover: hover) and (pointer: fine) {
-  .hud-menu-btn:hover,
+  .hud-menu-btn:hover {
+    background: linear-gradient(180deg, rgba(44, 35, 26, 0.92) 0%, rgba(23, 18, 14, 0.92) 100%);
+    border-color: rgba(201, 157, 75, 0.65);
+    color: var(--gold-bright);
+  }
+
+  .realm-event-icon-btn:hover,
   .auto-attack-btn:hover,
   .radial-ability-btn:hover,
   .bar-swap-btn:hover,
@@ -3696,17 +3706,19 @@ button {
     font-size: 0.96rem;
   }
 
-  /* Frameless translucent floating HP/MP + hairline XP pill */
+  /* Frameless translucent floating HP/MP + hairline XP pill (matches hamburger button glass) */
   .hud-player-strip {
     flex: 0 1 auto;
     width: auto;
     gap: 6px;
     padding: 3px 6px;
     border-radius: 9px;
-    background: rgba(12, 10, 8, 0.56);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    backdrop-filter: blur(4px);
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34);
+    background: linear-gradient(180deg, rgba(44, 35, 26, 0.72) 0%, rgba(23, 18, 14, 0.72) 100%);
+    border: 1.5px solid rgba(201, 157, 75, 0.45);
+    backdrop-filter: blur(8px);
+    box-shadow:
+      0 4px 14px rgba(0, 0, 0, 0.34),
+      inset 0 1px 0 rgba(255, 232, 175, 0.19);
   }
 
   .hud-player-strip .class-badge {
@@ -10436,84 +10448,259 @@ button {
 }
 
 /* =========================================================================
-   Timed World Bosses, Valenhold Grand Exchange & Realm Hiscores
+   Compact Translucent Realm Event Square Icons (World Boss & World Buffs)
    ========================================================================= */
-.world-boss-banner {
-  --wb-accent: #facc15;
+.realm-events-wrap {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  min-width: 210px;
-  max-width: 310px;
-  padding: 5px 9px;
-  border-radius: 6px;
-  background: linear-gradient(180deg, rgba(42, 28, 12, 0.92) 0%, rgba(22, 15, 8, 0.95) 100%);
-  border: 1.5px solid var(--wb-accent);
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.55), 0 0 12px rgba(250, 204, 21, 0.2);
-  pointer-events: auto;
-}
-
-.world-boss-banner.is-active {
-  background: linear-gradient(180deg, rgba(58, 18, 16, 0.94) 0%, rgba(26, 10, 10, 0.96) 100%);
-  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.6), 0 0 14px rgba(248, 113, 113, 0.3);
-}
-
-.wb-banner-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 0.72rem;
-  color: #fef08a;
-}
-
-.wb-banner-right {
-  display: flex;
   align-items: center;
   gap: 5px;
+  pointer-events: none;
 }
 
-.wb-banner-timer {
+.realm-events-tray {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.realm-event-icon-btn {
+  --realm-accent: #facc15;
+  position: relative;
+  pointer-events: auto;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1.5px solid color-mix(in srgb, var(--realm-accent) 72%, rgba(255, 255, 255, 0.2));
+  background: linear-gradient(180deg, rgba(44, 35, 26, 0.88) 0%, rgba(22, 17, 13, 0.92) 100%);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0 rgba(255, 238, 190, 0.2);
+  opacity: 0.64;
+  transition: opacity 0.16s ease, transform 0.1s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.realm-event-icon-btn:active {
+  transform: scale(0.93);
+  opacity: 1;
+}
+
+.realm-event-icon-btn.is-open {
+  opacity: 1;
+  border-color: var(--realm-accent);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--realm-accent) 45%, transparent),
+    0 4px 16px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 245, 205, 0.34);
+}
+
+.realm-event-wb.is-active {
+  background: linear-gradient(180deg, rgba(58, 22, 18, 0.9) 0%, rgba(26, 11, 10, 0.94) 100%);
+}
+
+.realm-event-buff {
+  background: linear-gradient(180deg, rgba(24, 34, 42, 0.88) 0%, rgba(13, 19, 26, 0.92) 100%);
+}
+
+.realm-event-sprite {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.72));
+}
+
+.realm-event-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #facc15;
+  border: 1px solid rgba(14, 10, 8, 0.85);
+  box-shadow: 0 0 5px rgba(250, 204, 21, 0.75);
+}
+
+.realm-event-wb.is-active .realm-event-dot {
+  background: #ef4444;
+  box-shadow: 0 0 7px rgba(239, 68, 68, 0.9);
+  animation: wbCrownPulse 1.3s ease-in-out infinite;
+}
+
+.realm-event-popover {
+  --realm-accent: #facc15;
+  position: relative;
+  width: min(276px, calc(100vw - 24px));
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(17, 15, 22, 0.96);
+  border: 1px solid color-mix(in srgb, var(--realm-accent) 62%, transparent);
+  border-left: 3px solid var(--realm-accent);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  z-index: 32;
+}
+
+.realm-pop-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.realm-pop-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid color-mix(in srgb, var(--realm-accent) 55%, transparent);
+}
+
+.realm-pop-icon img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.realm-pop-title-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.realm-pop-name {
+  font-size: 0.78rem;
+  color: #fef3c7;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.realm-pop-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.realm-pop-pill {
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(250, 204, 21, 0.18);
+  color: #fde047;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+}
+
+.realm-pop-pill.is-live {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.55);
+}
+
+.realm-pop-pill.is-buff {
+  background: rgba(56, 189, 248, 0.18);
+  color: #bae6fd;
+  border-color: rgba(56, 189, 248, 0.5);
+}
+
+.realm-pop-timer {
   font-family: var(--font-mono);
   font-size: 0.68rem;
   font-weight: 800;
   color: #fde047;
 }
 
+.realm-pop-close {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink-muted);
+  font-size: 0.7rem;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.realm-pop-close:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.realm-pop-sub {
+  font-size: 0.67rem;
+  color: var(--realm-accent);
+  font-weight: 600;
+}
+
+.realm-pop-meta,
+.realm-pop-desc {
+  font-size: 0.68rem;
+  color: #e5dfd3;
+  line-height: 1.35;
+}
+
+.realm-pop-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 3px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.realm-pop-reward {
+  font-size: 0.63rem;
+  color: var(--ink-muted);
+  line-height: 1.25;
+}
+
 .btn-wb-map {
-  padding: 1px 6px;
-  border-radius: 4px;
+  padding: 2px 8px;
+  border-radius: 5px;
   border: 1px solid rgba(250, 204, 21, 0.6);
   background: rgba(250, 204, 21, 0.16);
   color: #fef08a;
-  font-size: 0.62rem;
+  font-size: 0.64rem;
   font-weight: 700;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .btn-wb-map:hover {
   background: rgba(250, 204, 21, 0.32);
 }
 
-.wb-banner-sub {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.wb-banner-location {
-  font-size: 0.64rem;
-  color: #e5d8c0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .bar-wb {
-  flex: 1;
-  min-width: 90px;
-  height: 12px;
+  width: 100%;
+  height: 13px;
   background: rgba(0, 0, 0, 0.6);
   border: 1px solid rgba(250, 204, 21, 0.45);
 }
@@ -10522,15 +10709,26 @@ button {
   background: linear-gradient(90deg, #dc2626 0%, #f59e0b 65%, #facc15 100%);
 }
 
-.is-phone-compact .world-boss-banner {
-  min-width: 170px;
-  max-width: 245px;
-  padding: 3px 7px;
-  gap: 2px;
+#game-screen.is-tablet-touch .realm-event-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
 }
 
-.is-phone-compact .wb-banner-top {
-  font-size: 0.64rem;
+#game-screen.is-tablet-touch .realm-event-sprite {
+  width: 26px;
+  height: 26px;
+}
+
+.is-phone-compact .realm-event-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+}
+
+.is-phone-compact .realm-event-sprite {
+  width: 24px;
+  height: 24px;
 }
 
 /* World Map pulsing World Boss crown badge & detail callout */
@@ -10878,17 +11076,19 @@ button {
   font-size: 1rem;
 }
 
-/* Frameless ultra-minimal translucent HP/MP + hairline XP pill (mirrors horizontal iPhone) */
+/* Frameless ultra-minimal translucent HP/MP + hairline XP pill (matches hamburger button glass) */
 #game-screen.is-tablet-touch .hud-player-strip {
   flex: 0 1 auto;
   width: 176px;
   gap: 6px;
   padding: 3px 7px;
   border-radius: 9px;
-  background: rgba(12, 10, 8, 0.56);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(4px);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34);
+  background: linear-gradient(180deg, rgba(44, 35, 26, 0.72) 0%, rgba(23, 18, 14, 0.72) 100%);
+  border: 1.5px solid rgba(201, 157, 75, 0.45);
+  backdrop-filter: blur(8px);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 232, 175, 0.19);
 }
 
 #game-screen.is-tablet-touch .hud-player-strip .class-badge {
@@ -11558,11 +11758,7 @@ button {
   line-height: 1.32;
 }
 
-/* Top HUD Mini-World Event variant & World Map pulsing event badge */
-.world-boss-banner.is-mini-event {
-  border-color: color-mix(in srgb, var(--wb-accent, #38bdf8) 72%, transparent);
-  background: linear-gradient(180deg, rgba(20, 28, 36, 0.92) 0%, rgba(12, 16, 22, 0.95) 100%);
-}
+/* World Map pulsing event badge */
 
 .wm-badge-event {
   background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);

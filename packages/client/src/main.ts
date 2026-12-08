@@ -17,6 +17,7 @@ import {
   ITEM_TEMPLATES,
   MAX_CHARACTER_SLOTS,
   MAX_INVENTORY_SIZE,
+  MONSTER_TEMPLATES,
   QUEST_DEFINITIONS,
   SPELLS,
   SUBCLASS_DEFS,
@@ -32,6 +33,7 @@ import {
   type HiscoreCategory,
   type HiscoresSnapshot,
   type MarketSnapshot,
+  type MiniWorldEventId,
   type NpcDialoguePayload,
   type NpcState,
   type PartyState,
@@ -317,14 +319,12 @@ const pqObjective = document.getElementById('pq-objective')!;
 const pqProgressFill = document.getElementById('pq-progress-fill')!;
 const pqProgressText = document.getElementById('pq-progress-text')!;
 
-const worldBossBanner = document.getElementById('world-boss-banner')!;
-const wbBannerTitle = document.getElementById('wb-banner-title')!;
-const wbBannerTimer = document.getElementById('wb-banner-timer')!;
-const wbBannerSub = document.getElementById('wb-banner-sub')!;
-const wbHpWrap = document.getElementById('wb-hp-wrap')!;
-const wbHpFill = document.getElementById('wb-hp-fill')!;
-const wbHpText = document.getElementById('wb-hp-text')!;
-const btnWbMap = document.getElementById('btn-wb-map') as HTMLButtonElement;
+const realmEventsWrap = document.getElementById('realm-events-wrap')!;
+const btnRealmWb = document.getElementById('btn-realm-wb') as HTMLButtonElement;
+const realmWbIcon = document.getElementById('realm-wb-icon') as HTMLImageElement;
+const btnRealmBuff = document.getElementById('btn-realm-buff') as HTMLButtonElement;
+const realmBuffIcon = document.getElementById('realm-buff-icon') as HTMLImageElement;
+const realmEventPopover = document.getElementById('realm-event-popover')!;
 
 const partySidebar = document.getElementById('party-sidebar')!;
 const hudBuffs = document.getElementById('hud-buffs')!;
@@ -699,18 +699,71 @@ let currentHiscores: HiscoresSnapshot | null = null;
 let hiscoresCategory: HiscoreCategory = 'overall';
 let chatPrefillText = '';
 
-btnWbMap.addEventListener('click', () => {
-  const wb = currentSnapshot?.worldBoss;
-  const me = currentSnapshot?.miniEvent;
-  if (wb && (wb.state === 'upcoming' || wb.state === 'active') && wb.zoneId) {
-    focusWorldMapZone(wb.zoneId);
-  } else if (me && me.state === 'active' && me.zoneId) {
-    focusWorldMapZone(me.zoneId);
-  } else if (wb?.zoneId) {
-    focusWorldMapZone(wb.zoneId);
-  }
-  openGameModal('world_map');
+const monsterSpriteDataUrlCache = new Map<string, string>();
+function getMonsterSpriteDataUrl(spriteKey: string): string {
+  const cached = monsterSpriteDataUrlCache.get(spriteKey);
+  if (cached) return cached;
+  const spriteCanvas = atlas.monsters.get(spriteKey) ?? atlas.monsters.get('slime');
+  const url = spriteCanvas ? spriteCanvas.toDataURL() : '';
+  if (url) monsterSpriteDataUrlCache.set(spriteKey, url);
+  return url;
+}
+
+const MINI_EVENT_ITEM_ICON: Record<MiniWorldEventId, string> = {
+  ancient_timberfall: 'oak_log',
+  meteor_vein: 'mithril_ore',
+  golden_shoal: 'raw_golden_carp',
+  wild_herb_bloom: 'sunleaf_herb',
+  leyline_surge: 'rune_essence'
+};
+
+let inspectedRealmEvent: 'wb' | 'buff' | null = null;
+let lastRealmPopoverSig = '';
+
+function closeRealmEventPopover(): void {
+  if (!inspectedRealmEvent && realmEventPopover.hidden) return;
+  inspectedRealmEvent = null;
+  lastRealmPopoverSig = '';
+  realmEventPopover.hidden = true;
+  realmEventPopover.innerHTML = '';
+  btnRealmWb.classList.remove('is-open');
+  btnRealmWb.setAttribute('aria-expanded', 'false');
+  btnRealmBuff.classList.remove('is-open');
+  btnRealmBuff.setAttribute('aria-expanded', 'false');
+}
+
+btnRealmWb.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  inspectedRealmEvent = inspectedRealmEvent === 'wb' ? null : 'wb';
+  lastRealmPopoverSig = '';
+  hapticTap(false);
+  updateHud();
 });
+
+btnRealmBuff.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  inspectedRealmEvent = inspectedRealmEvent === 'buff' ? null : 'buff';
+  lastRealmPopoverSig = '';
+  hapticTap(false);
+  updateHud();
+});
+
+realmEventPopover.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  const target = ev.target as HTMLElement | null;
+  if (target?.closest('[data-close-realm-pop]')) {
+    closeRealmEventPopover();
+    return;
+  }
+  const mapBtn = target?.closest<HTMLButtonElement>('[data-open-realm-map]');
+  if (mapBtn) {
+    const zoneId = mapBtn.dataset.zoneId;
+    if (zoneId) focusWorldMapZone(zoneId);
+    closeRealmEventPopover();
+    openGameModal('world_map');
+  }
+});
+
 let actionPopoverPlayer: PublicPlayer | null = null;
 let inspectedBuffId: string | null = null;
 const chatLog: ChatMessage[] = [];
@@ -3673,6 +3726,11 @@ document.addEventListener('pointerdown', (ev) => {
       buffPopover.innerHTML = '';
     }
   }
+  if (inspectedRealmEvent) {
+    if (!target || !realmEventsWrap.contains(target)) {
+      closeRealmEventPopover();
+    }
+  }
   if (actionPopoverPlayer && playerActionPopover && (!target || !playerActionPopover.contains(target))) {
     // Allow canvas tap handler to replace/close it; dismiss if tapping elsewhere in HUD
     if (target && target !== canvas) {
@@ -4240,47 +4298,137 @@ function updateHud(): void {
 
   const wb = currentSnapshot?.worldBoss ?? null;
   const miniEvent = currentSnapshot?.miniEvent ?? null;
-  if (wb && !pq && !rift && !trial && (wb.state === 'upcoming' || wb.state === 'active')) {
-    worldBossBanner.hidden = false;
-    worldBossBanner.classList.toggle('is-active', wb.state === 'active');
-    worldBossBanner.classList.remove('is-mini-event');
-    worldBossBanner.style.setProperty('--wb-accent', wb.accentColor);
-    if (wb.state === 'upcoming') {
-      const secsLeft = Math.max(0, Math.ceil((wb.startsAt - serverNow) / 1000));
-      const m = String(Math.floor(secsLeft / 60)).padStart(2, '0');
-      const s = String(secsLeft % 60).padStart(2, '0');
-      wbBannerTitle.textContent = `👑 ${wb.bossName} Incoming!`;
-      wbBannerTimer.textContent = `${m}:${s}`;
-      wbBannerSub.textContent = `${wb.zoneName} • Lv.${wb.level}`;
-      wbHpWrap.hidden = true;
-    } else {
-      const secsLeft = Math.max(0, Math.ceil((wb.expiresAt - serverNow) / 1000));
-      const m = String(Math.floor(secsLeft / 60)).padStart(2, '0');
-      const s = String(secsLeft % 60).padStart(2, '0');
-      wbBannerTitle.textContent = `👑 ${wb.bossName}`;
-      wbBannerTimer.textContent = `${m}:${s}`;
-      const myDmgSuffix = wb.myDamage > 0 ? ` • You: ${wb.myDamage}` : '';
-      wbBannerSub.textContent = `${wb.zoneName}${myDmgSuffix}`;
-      wbHpWrap.hidden = false;
-      const pct = Math.max(0, Math.min(100, (wb.hp / Math.max(1, wb.maxHp)) * 100));
-      wbHpFill.style.width = `${pct}%`;
-      wbHpText.textContent = `${wb.hp} / ${wb.maxHp}`;
+  const showWbIcon = Boolean(wb && !pq && !rift && !trial && (wb.state === 'upcoming' || wb.state === 'active'));
+  const showBuffIcon = Boolean(miniEvent && !pq && !rift && !trial && miniEvent.state === 'active');
+
+  if (!showWbIcon && inspectedRealmEvent === 'wb') {
+    closeRealmEventPopover();
+  }
+  if (!showBuffIcon && inspectedRealmEvent === 'buff') {
+    closeRealmEventPopover();
+  }
+
+  realmEventsWrap.hidden = !showWbIcon && !showBuffIcon;
+
+  if (showWbIcon && wb) {
+    btnRealmWb.hidden = false;
+    btnRealmWb.classList.toggle('is-active', wb.state === 'active');
+    btnRealmWb.classList.toggle('is-open', inspectedRealmEvent === 'wb');
+    btnRealmWb.setAttribute('aria-expanded', inspectedRealmEvent === 'wb' ? 'true' : 'false');
+    btnRealmWb.style.setProperty('--realm-accent', wb.accentColor);
+    const spriteKey = MONSTER_TEMPLATES[wb.bossTemplateId]?.sprite ?? 'boss_warden';
+    const wbSrc = getMonsterSpriteDataUrl(spriteKey);
+    if (wbSrc && realmWbIcon.dataset.spriteKey !== spriteKey) {
+      realmWbIcon.dataset.spriteKey = spriteKey;
+      realmWbIcon.src = wbSrc;
     }
-  } else if (miniEvent && !pq && !rift && !trial && miniEvent.state === 'active') {
-    worldBossBanner.hidden = false;
-    worldBossBanner.classList.remove('is-active');
-    worldBossBanner.classList.add('is-mini-event');
-    worldBossBanner.style.setProperty('--wb-accent', miniEvent.accentColor);
+    btnRealmWb.title =
+      wb.state === 'upcoming'
+        ? `World Boss Incoming: ${wb.bossName} (Tap for details)`
+        : `World Boss Active: ${wb.bossName} (Tap for details)`;
+  } else {
+    btnRealmWb.hidden = true;
+    btnRealmWb.classList.remove('is-active', 'is-open');
+    btnRealmWb.setAttribute('aria-expanded', 'false');
+  }
+
+  if (showBuffIcon && miniEvent) {
+    btnRealmBuff.hidden = false;
+    btnRealmBuff.classList.toggle('is-open', inspectedRealmEvent === 'buff');
+    btnRealmBuff.setAttribute('aria-expanded', inspectedRealmEvent === 'buff' ? 'true' : 'false');
+    btnRealmBuff.style.setProperty('--realm-accent', miniEvent.accentColor);
+    const itemTplId = MINI_EVENT_ITEM_ICON[miniEvent.id] ?? 'oak_log';
+    if (realmBuffIcon.dataset.itemTpl !== itemTplId) {
+      realmBuffIcon.dataset.itemTpl = itemTplId;
+      realmBuffIcon.src = getItemSpriteDataUrl(itemTplId);
+    }
+    btnRealmBuff.title = `${miniEvent.name} (Tap for details)`;
+  } else {
+    btnRealmBuff.hidden = true;
+    btnRealmBuff.classList.remove('is-open');
+    btnRealmBuff.setAttribute('aria-expanded', 'false');
+  }
+
+  if (inspectedRealmEvent === 'wb' && showWbIcon && wb) {
+    const secsLeft =
+      wb.state === 'upcoming'
+        ? Math.max(0, Math.ceil((wb.startsAt - serverNow) / 1000))
+        : Math.max(0, Math.ceil((wb.expiresAt - serverNow) / 1000));
+    const m = String(Math.floor(secsLeft / 60)).padStart(2, '0');
+    const s = String(secsLeft % 60).padStart(2, '0');
+    const sig = `wb|${wb.state}|${wb.bossTemplateId}|${wb.hp}/${wb.maxHp}|${wb.myDamage}|${wb.contributorCount}|${m}:${s}`;
+    if (sig !== lastRealmPopoverSig) {
+      lastRealmPopoverSig = sig;
+      const spriteKey = MONSTER_TEMPLATES[wb.bossTemplateId]?.sprite ?? 'boss_warden';
+      const wbSrc = getMonsterSpriteDataUrl(spriteKey);
+      const hpPct = Math.max(0, Math.min(100, (wb.hp / Math.max(1, wb.maxHp)) * 100));
+      realmEventPopover.hidden = false;
+      realmEventPopover.className = `realm-event-popover ${wb.state === 'active' ? 'is-wb-active' : 'is-wb-upcoming'}`;
+      realmEventPopover.style.setProperty('--realm-accent', wb.accentColor);
+      realmEventPopover.innerHTML = `
+        <div class="realm-pop-head">
+          <span class="realm-pop-icon"><img src="${wbSrc}" alt="" draggable="false" /></span>
+          <div class="realm-pop-title-col">
+            <strong class="realm-pop-name">${escapeHudHtml(wb.bossName)}</strong>
+            <div class="realm-pop-badges">
+              <span class="realm-pop-pill ${wb.state === 'active' ? 'is-live' : 'is-soon'}">${wb.state === 'active' ? 'LIVE BOSS' : 'INCOMING'}</span>
+              <span class="realm-pop-timer">${m}:${s}</span>
+            </div>
+          </div>
+          <button type="button" class="realm-pop-close" data-close-realm-pop="1" aria-label="Close">✕</button>
+        </div>
+        <div class="realm-pop-sub">${escapeHudHtml(wb.bossTitle)} • Lv.${wb.level}</div>
+        <div class="realm-pop-meta">${escapeHudHtml(wb.zoneName)}${wb.myDamage > 0 ? ` • Your Damage: ${wb.myDamage}` : ''}</div>
+        ${
+          wb.state === 'active'
+            ? `<div class="bar-wrap bar-wb">
+                 <div class="bar-fill" style="width:${hpPct}%"></div>
+                 <span class="bar-label">${wb.hp} / ${wb.maxHp}</span>
+               </div>`
+            : ''
+        }
+        <div class="realm-pop-footer">
+          <span class="realm-pop-reward">Shared loot &amp; Mythic Frost Stag chance</span>
+          <button type="button" class="btn-wb-map" data-open-realm-map="1" data-zone-id="${escapeHudHtml(wb.zoneId)}">Map</button>
+        </div>
+      `;
+    }
+  } else if (inspectedRealmEvent === 'buff' && showBuffIcon && miniEvent) {
     const secsLeft = Math.max(0, Math.ceil((miniEvent.endsAt - serverNow) / 1000));
     const m = String(Math.floor(secsLeft / 60)).padStart(2, '0');
     const s = String(secsLeft % 60).padStart(2, '0');
-    wbBannerTitle.textContent = `${miniEvent.icon} ${miniEvent.name}`;
-    wbBannerTimer.textContent = `${m}:${s}`;
-    wbBannerSub.textContent = `${miniEvent.zoneName} • +${miniEvent.bonusXpPct}% ${miniEvent.skill.toUpperCase()} XP`;
-    wbHpWrap.hidden = true;
-  } else {
-    worldBossBanner.hidden = true;
-    worldBossBanner.classList.remove('is-mini-event');
+    const sig = `buff|${miniEvent.id}|${m}:${s}`;
+    if (sig !== lastRealmPopoverSig) {
+      lastRealmPopoverSig = sig;
+      const itemTplId = MINI_EVENT_ITEM_ICON[miniEvent.id] ?? 'oak_log';
+      const iconSrc = getItemSpriteDataUrl(itemTplId);
+      const skillLabel = miniEvent.skill.charAt(0).toUpperCase() + miniEvent.skill.slice(1);
+      realmEventPopover.hidden = false;
+      realmEventPopover.className = 'realm-event-popover is-world-buff';
+      realmEventPopover.style.setProperty('--realm-accent', miniEvent.accentColor);
+      realmEventPopover.innerHTML = `
+        <div class="realm-pop-head">
+          <span class="realm-pop-icon"><img src="${iconSrc}" alt="" draggable="false" /></span>
+          <div class="realm-pop-title-col">
+            <strong class="realm-pop-name">${escapeHudHtml(miniEvent.name)}</strong>
+            <div class="realm-pop-badges">
+              <span class="realm-pop-pill is-buff">WORLD BUFF</span>
+              <span class="realm-pop-timer">${m}:${s}</span>
+            </div>
+          </div>
+          <button type="button" class="realm-pop-close" data-close-realm-pop="1" aria-label="Close">✕</button>
+        </div>
+        <div class="realm-pop-desc">${escapeHudHtml(miniEvent.description)}</div>
+        <div class="realm-pop-footer">
+          <span class="realm-pop-reward">${escapeHudHtml(miniEvent.zoneName)} • +${miniEvent.bonusXpPct}% ${escapeHudHtml(skillLabel)} XP</span>
+          <button type="button" class="btn-wb-map" data-open-realm-map="1" data-zone-id="${escapeHudHtml(miniEvent.zoneId)}">Map</button>
+        </div>
+      `;
+    }
+  } else if (!realmEventPopover.hidden) {
+    realmEventPopover.hidden = true;
+    realmEventPopover.innerHTML = '';
+    lastRealmPopoverSig = '';
   }
 
   const myParty = currentParties.find((p) => p.id === selfPlayer!.partyId);

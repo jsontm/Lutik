@@ -171,6 +171,7 @@ import {
 import {
   WORLD_BOSS_BY_TEMPLATE,
   WORLD_BOSS_DURATION_MS,
+  WORLD_BOSS_INITIAL_DELAY_MS,
   WORLD_BOSS_INTERVAL_MS,
   WORLD_BOSS_MOUNT_DROP_CHANCE,
   WORLD_BOSS_ROTATION,
@@ -523,7 +524,7 @@ export class GameWorld {
   private marketDirty = false;
   private worldBossRotationIdx = 0;
   private worldBossState: 'cooldown' | 'upcoming' | 'active' = 'cooldown';
-  private worldBossNextSpawnAt = Date.now() + 90_000;
+  private worldBossNextSpawnAt = Date.now() + WORLD_BOSS_INITIAL_DELAY_MS;
   private worldBossStartsAt = 0;
   private worldBossExpiresAt = 0;
   private worldBossMonsterId: string | null = null;

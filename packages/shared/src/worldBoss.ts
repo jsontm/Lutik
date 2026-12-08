@@ -12,8 +12,9 @@ export interface WorldBossScheduleEntry {
   rewardXp: number;
 }
 
-export const WORLD_BOSS_INTERVAL_MS = 10 * 60_000; // spawns every 10 minutes
-export const WORLD_BOSS_WARNING_MS = 60_000; // 60s realm-wide countdown banner before spawn
+export const WORLD_BOSS_INITIAL_DELAY_MS = 15 * 60_000; // first world boss spawns 15 minutes after server start
+export const WORLD_BOSS_INTERVAL_MS = 30 * 60_000; // spawns every 30 minutes
+export const WORLD_BOSS_WARNING_MS = 60_000; // 60s realm-wide countdown before spawn
 export const WORLD_BOSS_DURATION_MS = 6 * 60_000; // despawns after 6 minutes if undefeated
 export const WORLD_BOSS_MOUNT_DROP_CHANCE = 0.08; // 8% Mythic Glacier Frost Stag for any contributor
 export const WORLD_BOSS_TOP3_MOUNT_DROP_CHANCE = 0.16; // 16% for top 3 damage contributors
