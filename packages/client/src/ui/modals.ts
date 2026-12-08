@@ -620,6 +620,161 @@ function renderEquipSlotCard(player: PlayerState, slot: EquipSlot): string {
     </div>`;
 }
 
+let activeEquipTooltipEl: HTMLDivElement | null = null;
+let activeEquipTooltipOwner: 'character' | 'inspect' | null = null;
+let equipTooltipGlobalBound = false;
+
+export function isEquipTooltipOpen(): boolean {
+  return Boolean(activeEquipTooltipEl && activeEquipTooltipEl.isConnected);
+}
+
+export function dismissEquipTooltip(owner?: 'character' | 'inspect'): void {
+  if (owner && activeEquipTooltipOwner && activeEquipTooltipOwner !== owner) {
+    return;
+  }
+  if (activeEquipTooltipEl) {
+    activeEquipTooltipEl.remove();
+    activeEquipTooltipEl = null;
+  }
+  if (!owner || owner === 'character') {
+    inspectedEquipSlot = null;
+  }
+  if (!owner || owner === 'inspect') {
+    inspectedTargetEquipSlot = null;
+  }
+  activeEquipTooltipOwner = null;
+  document
+    .querySelectorAll<HTMLElement>('.equip-icon-btn.is-selected, .compact-slot-tile.is-selected')
+    .forEach((el) => {
+      el.classList.remove('is-selected');
+      const baseBorder = el.dataset.baseBorderColor;
+      if (baseBorder) {
+        el.style.borderColor = baseBorder;
+      } else {
+        el.style.removeProperty('border-color');
+      }
+    });
+}
+
+function ensureEquipTooltipGlobalListeners(): void {
+  if (equipTooltipGlobalBound) return;
+  equipTooltipGlobalBound = true;
+  document.addEventListener('pointerdown', (ev) => {
+    if (!activeEquipTooltipEl) return;
+    const target = ev.target as HTMLElement | null;
+    if (target?.closest('#equip-stat-tooltip')) return;
+    if (target?.closest('[data-inspect-slot], [data-inspect-target-slot]')) return;
+    dismissEquipTooltip();
+  });
+  window.addEventListener('resize', () => dismissEquipTooltip());
+}
+
+function positionEquipTooltip(
+  tooltipEl: HTMLElement,
+  anchorEl: HTMLElement,
+  preferredSide: 'right' | 'left' | 'vertical'
+): void {
+  const rect = anchorEl.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const tw = tooltipEl.offsetWidth;
+  const th = tooltipEl.offsetHeight;
+  const pad = 8;
+  const gap = 8;
+
+  tooltipEl.classList.remove('arrow-left', 'arrow-right', 'arrow-top', 'arrow-bottom');
+
+  const canRight = rect.right + gap + tw <= vw - pad;
+  const canLeft = rect.left - gap - tw >= pad;
+
+  let chosenMode: 'right' | 'left' | 'vertical' = preferredSide;
+  if (preferredSide === 'right') {
+    chosenMode = canRight ? 'right' : canLeft ? 'left' : 'vertical';
+  } else if (preferredSide === 'left') {
+    chosenMode = canLeft ? 'left' : canRight ? 'right' : 'vertical';
+  }
+
+  let left = pad;
+  let top = pad;
+
+  if (chosenMode === 'right' || chosenMode === 'left') {
+    left = chosenMode === 'right' ? rect.right + gap : rect.left - gap - tw;
+    left = Math.max(pad, Math.min(vw - tw - pad, left));
+    top = Math.max(pad, Math.min(vh - th - pad, rect.top - 4));
+    const arrowY = Math.max(14, Math.min(th - 14, rect.top + rect.height / 2 - top));
+    tooltipEl.classList.add(chosenMode === 'right' ? 'arrow-left' : 'arrow-right');
+    tooltipEl.style.setProperty('--arrow-pos', `${Math.round(arrowY)}px`);
+  } else {
+    const canBelow = rect.bottom + gap + th <= vh - pad;
+    const canAbove = rect.top - gap - th >= pad;
+    const placeBelow = canBelow || !canAbove;
+    top = placeBelow ? rect.bottom + gap : rect.top - gap - th;
+    top = Math.max(pad, Math.min(vh - th - pad, top));
+    left = Math.max(pad, Math.min(vw - tw - pad, rect.left + rect.width / 2 - tw / 2));
+    const arrowX = Math.max(14, Math.min(tw - 14, rect.left + rect.width / 2 - left));
+    tooltipEl.classList.add(placeBelow ? 'arrow-top' : 'arrow-bottom');
+    tooltipEl.style.setProperty('--arrow-pos', `${Math.round(arrowX)}px`);
+  }
+
+  tooltipEl.style.left = `${Math.round(left)}px`;
+  tooltipEl.style.top = `${Math.round(top)}px`;
+}
+
+function mountEquipTooltip(
+  owner: 'character' | 'inspect',
+  anchorEl: HTMLElement,
+  html: string,
+  borderColor: string,
+  preferredSide: 'right' | 'left' | 'vertical',
+  bindEvents: (tooltipEl: HTMLDivElement) => void
+): void {
+  ensureEquipTooltipGlobalListeners();
+
+  if (activeEquipTooltipEl) {
+    activeEquipTooltipEl.remove();
+    activeEquipTooltipEl = null;
+  }
+
+  const host = document.getElementById('window-layer') ?? document.body;
+  const el = document.createElement('div');
+  el.id = 'equip-stat-tooltip';
+  el.className = 'equip-stat-tooltip';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', 'Equipment Stats');
+  el.style.borderColor = borderColor;
+  el.innerHTML = html;
+
+  const ownerWindow = anchorEl.closest<HTMLElement>('.rpg-window');
+  const ownerZ = ownerWindow ? parseInt(ownerWindow.style.zIndex || '50', 10) || 50 : 50;
+  el.style.zIndex = String(ownerZ + 20);
+
+  el.style.visibility = 'hidden';
+  el.style.left = '8px';
+  el.style.top = '8px';
+  host.appendChild(el);
+
+  positionEquipTooltip(el, anchorEl, preferredSide);
+  el.style.visibility = 'visible';
+
+  bindEvents(el);
+  activeEquipTooltipEl = el;
+  activeEquipTooltipOwner = owner;
+}
+
+function bindEquipTooltipScrollDismiss(container: HTMLElement, owner: 'character' | 'inspect'): void {
+  if (container.dataset.equipScrollBound === owner) return;
+  container.dataset.equipScrollBound = owner;
+  container.addEventListener(
+    'scroll',
+    () => {
+      if (activeEquipTooltipOwner === owner) {
+        dismissEquipTooltip(owner);
+      }
+    },
+    { passive: true }
+  );
+}
+
 function renderCompactEquipSlotBtn(player: PlayerState, slot: EquipSlot, isSelected: boolean): string {
   const item = player.equipment[slot];
   if (!item) {
@@ -642,6 +797,7 @@ function renderCompactEquipSlotBtn(player: PlayerState, slot: EquipSlot, isSelec
       type="button"
       class="equip-icon-btn${isSelected ? ' is-selected' : ''}"
       data-inspect-slot="${slot}"
+      data-base-border-color="${r.color}"
       style="border-color: ${isSelected ? '#ffe07d' : r.color};"
       title="${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}"
       aria-label="${esc(item.name)}"
@@ -651,51 +807,84 @@ function renderCompactEquipSlotBtn(player: PlayerState, slot: EquipSlot, isSelec
     </button>`;
 }
 
-function renderCompactEquipInspector(player: PlayerState, slot: EquipSlot | null): string {
-  if (!slot) {
-    return `<div class="compact-inspector-hint">Tap any gear icon above to view stats, unequip, or forge.</div>`;
-  }
+function buildCharacterEquipTooltipHtml(player: PlayerState, slot: EquipSlot): { html: string; borderColor: string } {
   const item = player.equipment[slot];
   if (!item) {
-    return `
-      <div class="compact-inspector-card">
-        <div class="compact-inspector-head">
-          <strong style="color:var(--ink-muted)">${SLOT_LABELS[slot]} Slot — Empty</strong>
+    return {
+      borderColor: '#7a6852',
+      html: `
+        <div class="equip-tip-head">
+          <strong class="equip-tip-title" style="color:var(--ink-muted)">${SLOT_LABELS[slot]} — Empty</strong>
           <button type="button" class="compact-inspector-close" data-close-equip-inspect="1" aria-label="Close">✕</button>
         </div>
-        <div class="item-stats-line" style="color:var(--ink-muted)">No ${SLOT_LABELS[slot].toLowerCase()} equipped. Open Bag to equip gear.</div>
-        <div class="item-actions">
+        <div class="equip-tip-stats" style="color:var(--ink-muted)">No ${SLOT_LABELS[slot].toLowerCase()} equipped.</div>
+        <div class="equip-tip-actions">
           <button type="button" class="btn-secondary btn-xs" data-open-bag-from-char="1">Open Bag</button>
-        </div>
-      </div>`;
+        </div>`
+    };
   }
   const r = RARITY_TABLE[item.rarity];
   const eff = getEffectiveItemStats(item);
   const sid = item.setId ?? ITEM_TEMPLATES[item.templateId]?.setId;
-  const setTag = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)}</span>` : '';
-  return `
-    <div class="compact-inspector-card" style="border-color:${r.color}99;">
-      <div class="compact-inspector-top">
-        ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, compact: true })}
-        <div class="compact-inspector-meta">
-          <div class="compact-inspector-head">
-            <strong class="item-name" style="color:${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}</strong>
+  const setTag = sid
+    ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)}</span>`
+    : '';
+  return {
+    borderColor: r.color,
+    html: `
+      <div class="equip-tip-top">
+        <div class="equip-tip-icon" style="border-color:${r.color}99;">
+          <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
+          ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
+        </div>
+        <div class="equip-tip-meta">
+          <div class="equip-tip-head">
+            <strong class="equip-tip-title" style="color:${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}</strong>
             <button type="button" class="compact-inspector-close" data-close-equip-inspect="1" aria-label="Close">✕</button>
           </div>
-          <div class="compact-inspector-sub">
+          <div class="equip-tip-sub">
             <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
             <span class="equip-slot-tag">${SLOT_LABELS[slot]}</span>
           </div>
-          <div class="item-stats-line">${formatStats(eff)}</div>
         </div>
       </div>
-      ${renderLegendaryAspectCallout(item, false)}
+      <div class="equip-tip-stats">${formatStats(eff)}</div>
+      ${renderLegendaryAspectCallout(item, true)}
       <div class="item-meta-pills">${getItemScrollBadge(item)}${setTag}</div>
-      <div class="item-actions">
+      <div class="equip-tip-actions">
         <button type="button" class="btn-secondary btn-xs" data-unequip="${slot}">Unequip</button>
         <button type="button" class="btn-secondary btn-xs" data-goto-forge="${item.id}">Forge</button>
-      </div>
-    </div>`;
+      </div>`
+  };
+}
+
+function showCharacterEquipTooltip(
+  container: HTMLElement,
+  ctx: ModalContext,
+  slot: EquipSlot,
+  anchorEl: HTMLElement
+): void {
+  const { html, borderColor } = buildCharacterEquipTooltipHtml(ctx.player, slot);
+  const preferredSide: 'right' | 'left' = LEFT_EQUIP_SLOTS.includes(slot) ? 'right' : 'left';
+  mountEquipTooltip('character', anchorEl, html, borderColor, preferredSide, (tipEl) => {
+    tipEl.querySelector<HTMLButtonElement>('[data-close-equip-inspect]')?.addEventListener('click', () => {
+      dismissEquipTooltip('character');
+    });
+    tipEl.querySelector<HTMLButtonElement>('[data-open-bag-from-char]')?.addEventListener('click', () => {
+      dismissEquipTooltip('character');
+      ctx.onOpenModal?.('inventory');
+    });
+    tipEl.querySelector<HTMLButtonElement>('[data-unequip]')?.addEventListener('click', () => {
+      dismissEquipTooltip('character');
+      ctx.send({ type: 'unequip_slot', slot });
+    });
+    tipEl.querySelector<HTMLButtonElement>('[data-goto-forge]')?.addEventListener('click', (ev) => {
+      const itemId = (ev.currentTarget as HTMLButtonElement).dataset.gotoForge;
+      dismissEquipTooltip('character');
+      if (itemId) ctx.onSelectForgeItem(itemId);
+    });
+  });
+  bindEquipTooltipScrollDismiss(container, 'character');
 }
 
 function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
@@ -704,6 +893,10 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
   const cls = CLASS_DEFS[player.classId];
   const subDef = player.subClass ? SUBCLASS_DEFS[player.subClass] : null;
   const baseStats = getPlayerCoreStats(player);
+
+  if (!compactPhone && activeEquipTooltipOwner === 'character') {
+    dismissEquipTooltip('character');
+  }
 
   const leftSlots = compactPhone
     ? LEFT_EQUIP_SLOTS.map((slot) => renderCompactEquipSlotBtn(player, slot, inspectedEquipSlot === slot)).join('')
@@ -758,7 +951,6 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
       </div>
       <div class="${compactPhone ? 'paperdoll-col-compact' : 'paperdoll-col'}">${rightSlots}</div>
     </div>
-    ${compactPhone ? renderCompactEquipInspector(player, inspectedEquipSlot) : ''}
     ${activeSetsHtml}
     <div>
       <div class="stats-summary">
@@ -795,21 +987,47 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
   });
 
   container.querySelectorAll<HTMLButtonElement>('[data-inspect-slot]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
       const slot = btn.dataset.inspectSlot as EquipSlot;
-      inspectedEquipSlot = inspectedEquipSlot === slot ? null : slot;
-      renderCharacter(container, ctx);
+      if (inspectedEquipSlot === slot && activeEquipTooltipOwner === 'character') {
+        dismissEquipTooltip('character');
+        return;
+      }
+      container.querySelectorAll<HTMLButtonElement>('[data-inspect-slot]').forEach((other) => {
+        const isThis = other === btn;
+        other.classList.toggle('is-selected', isThis);
+        if (isThis) {
+          other.style.borderColor = '#ffe07d';
+        } else if (other.dataset.baseBorderColor) {
+          other.style.borderColor = other.dataset.baseBorderColor;
+        } else {
+          other.style.removeProperty('border-color');
+        }
+      });
+      inspectedEquipSlot = slot;
+      showCharacterEquipTooltip(container, ctx, slot, btn);
     });
   });
 
-  container.querySelector<HTMLButtonElement>('[data-close-equip-inspect]')?.addEventListener('click', () => {
-    inspectedEquipSlot = null;
-    renderCharacter(container, ctx);
-  });
-
-  container.querySelector<HTMLButtonElement>('[data-open-bag-from-char]')?.addEventListener('click', () => {
-    ctx.onOpenModal?.('inventory');
-  });
+  // Keep open floating tooltip synced across live state refreshes without scrolling or layout jump
+  if (compactPhone && inspectedEquipSlot && activeEquipTooltipOwner === 'character') {
+    const activeBtn = container.querySelector<HTMLButtonElement>(`[data-inspect-slot="${inspectedEquipSlot}"]`);
+    if (activeBtn) {
+      const rect = activeBtn.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        showCharacterEquipTooltip(container, ctx, inspectedEquipSlot, activeBtn);
+      } else {
+        requestAnimationFrame(() => {
+          if (inspectedEquipSlot && activeBtn.isConnected) {
+            showCharacterEquipTooltip(container, ctx, inspectedEquipSlot, activeBtn);
+          }
+        });
+      }
+    } else {
+      dismissEquipTooltip('character');
+    }
+  }
 
   container.querySelectorAll<HTMLButtonElement>('[data-unequip]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'unequip_slot', slot: btn.dataset.unequip as EquipSlot }));
@@ -820,6 +1038,7 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
   });
 
   container.querySelector<HTMLButtonElement>('[data-goto-talents]')?.addEventListener('click', () => {
+    dismissEquipTooltip('character');
     ctx.onSetTalentsTab('stats');
     ctx.onOpenModal?.('talents');
   });
@@ -2897,16 +3116,14 @@ function renderInspect(container: HTMLElement, ctx: ModalContext): void {
 
   let gearSectionHtml = '';
   if (ctx.compactPhone) {
-    if (!inspectedTargetEquipSlot) {
-      inspectedTargetEquipSlot = allSlots.find((s) => Boolean(snap.equipment[s])) ?? 'weapon';
-    }
     const gridHtml = allSlots
       .map((slot) => {
         const item = snap.equipment[slot];
-        const selected = inspectedTargetEquipSlot === slot;
+        const selected = inspectedTargetEquipSlot === slot && activeEquipTooltipOwner === 'inspect';
         const rColor = item ? RARITY_TABLE[item.rarity].color : '#5a4a3a';
+        const baseBorder = `${rColor}99`;
         return `
-          <button type="button" class="compact-slot-tile${selected ? ' is-selected' : ''}${item ? '' : ' is-empty'}" data-inspect-slot="${slot}" style="border-color:${selected ? '#facc15' : `${rColor}99`}">
+          <button type="button" class="compact-slot-tile${selected ? ' is-selected' : ''}${item ? '' : ' is-empty'}" data-inspect-target-slot="${slot}" data-base-border-color="${baseBorder}" style="border-color:${selected ? '#facc15' : baseBorder}">
             ${
               item
                 ? renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, compact: true })
@@ -2917,33 +3134,14 @@ function renderInspect(container: HTMLElement, ctx: ModalContext): void {
       })
       .join('');
 
-    const selSlot = inspectedTargetEquipSlot;
-    const selItem = selSlot ? snap.equipment[selSlot] : undefined;
-    const detailHtml = selItem
-      ? (() => {
-          const eff = getEffectiveItemStats(selItem);
-          const r = RARITY_TABLE[selItem.rarity];
-          return `
-            <div class="compact-detail-card" style="border-color:${r.color}88">
-              <div class="compact-detail-head">
-                ${renderItemIconTile(selItem.templateId, selItem.rarity, { upgradeLevel: selItem.upgradeLevel, compact: true })}
-                <div>
-                  <strong style="color:${r.color}">${esc(selItem.name)}${selItem.upgradeLevel > 0 ? ` +${selItem.upgradeLevel}` : ''}</strong>
-                  <div class="social-meta">${SLOT_LABELS[selSlot!]} • ${r.label}${selItem.scrollSuccesses ? ` • Scrolled +${selItem.scrollSuccesses}` : ''}</div>
-                  <div class="inspect-item-stats">${esc(formatStats(eff))}</div>
-                </div>
-              </div>
-              ${!isSelf ? renderEquipCompareHtml(ctx.player, eff, selSlot!, true) : ''}
-            </div>`;
-        })()
-      : `<div class="compact-inspector-hint">${SLOT_LABELS[selSlot!]}: Empty slot.</div>`;
-
     gearSectionHtml = `
-      <div class="friends-section-label">Worn Equipment (Tap slot to compare vs yours)</div>
+      <div class="friends-section-label">Worn Equipment <span class="friends-tip">(Tap slot to compare)</span></div>
       <div class="compact-equip-grid">${gridHtml}</div>
-      ${detailHtml}
     `;
   } else {
+    if (activeEquipTooltipOwner === 'inspect') {
+      dismissEquipTooltip('inspect');
+    }
     const cards = allSlots
       .map((slot) => {
         const item = snap.equipment[slot];
@@ -3051,9 +3249,11 @@ function renderInspect(container: HTMLElement, ctx: ModalContext): void {
   }
 
   container.querySelector<HTMLButtonElement>('#btn-inspect-trade')?.addEventListener('click', () => {
+    dismissEquipTooltip('inspect');
     ctx.send({ type: 'trade_request', targetPlayerId: snap.id });
   });
   container.querySelector<HTMLButtonElement>('#btn-inspect-whisper')?.addEventListener('click', () => {
+    dismissEquipTooltip('inspect');
     ctx.onStartWhisper(snap.name);
   });
   container.querySelector<HTMLButtonElement>('#btn-inspect-friend')?.addEventListener('click', () => {
@@ -3066,15 +3266,79 @@ function renderInspect(container: HTMLElement, ctx: ModalContext): void {
   container.querySelector<HTMLButtonElement>('#btn-inspect-party')?.addEventListener('click', () => {
     ctx.send({ type: 'party_invite', targetName: snap.name });
   });
-  container.querySelectorAll<HTMLButtonElement>('[data-inspect-slot]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const slot = btn.dataset.inspectSlot as EquipSlot | undefined;
-      if (slot) {
-        inspectedTargetEquipSlot = slot;
-        renderInspect(container, ctx);
+
+  const openTargetSlotTooltip = (slot: EquipSlot, anchorEl: HTMLElement): void => {
+    const selItem = snap.equipment[slot];
+    const borderColor = selItem ? RARITY_TABLE[selItem.rarity].color : '#7a6852';
+    const html = selItem
+      ? (() => {
+          const eff = getEffectiveItemStats(selItem);
+          const r = RARITY_TABLE[selItem.rarity];
+          return `
+            <div class="equip-tip-top">
+              <div class="equip-tip-icon" style="border-color:${r.color}99;">
+                <img src="${getItemSpriteDataUrl(selItem.templateId)}" alt="" class="item-sprite-img" draggable="false" />
+                ${selItem.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${selItem.upgradeLevel}</span>` : ''}
+              </div>
+              <div class="equip-tip-meta">
+                <div class="equip-tip-head">
+                  <strong class="equip-tip-title" style="color:${r.color}">${esc(selItem.name)}${selItem.upgradeLevel > 0 ? ` +${selItem.upgradeLevel}` : ''}</strong>
+                  <button type="button" class="compact-inspector-close" data-close-equip-inspect="1" aria-label="Close">✕</button>
+                </div>
+                <div class="equip-tip-sub">
+                  <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
+                  <span class="equip-slot-tag">${SLOT_LABELS[slot]}</span>
+                  ${selItem.scrollSuccesses ? `<span class="scroll-slot-pill">+${selItem.scrollSuccesses} Scroll</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="equip-tip-stats">${esc(formatStats(eff))}</div>
+            ${!isSelf ? renderEquipCompareHtml(ctx.player, eff, slot, true) : ''}`;
+        })()
+      : `
+        <div class="equip-tip-head">
+          <strong class="equip-tip-title" style="color:var(--ink-muted)">${SLOT_LABELS[slot]} — Empty</strong>
+          <button type="button" class="compact-inspector-close" data-close-equip-inspect="1" aria-label="Close">✕</button>
+        </div>
+        <div class="equip-tip-stats" style="color:var(--ink-muted)">No ${SLOT_LABELS[slot].toLowerCase()} equipped.</div>`;
+
+    mountEquipTooltip('inspect', anchorEl, html, borderColor, 'vertical', (tipEl) => {
+      tipEl.querySelector<HTMLButtonElement>('[data-close-equip-inspect]')?.addEventListener('click', () => {
+        dismissEquipTooltip('inspect');
+      });
+    });
+    bindEquipTooltipScrollDismiss(container, 'inspect');
+  };
+
+  container.querySelectorAll<HTMLButtonElement>('[data-inspect-target-slot]').forEach((btn) => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const slot = btn.dataset.inspectTargetSlot as EquipSlot | undefined;
+      if (!slot) return;
+      if (inspectedTargetEquipSlot === slot && activeEquipTooltipOwner === 'inspect') {
+        dismissEquipTooltip('inspect');
+        return;
       }
+      container.querySelectorAll<HTMLButtonElement>('[data-inspect-target-slot]').forEach((other) => {
+        const isThis = other === btn;
+        other.classList.toggle('is-selected', isThis);
+        other.style.borderColor = isThis ? '#facc15' : (other.dataset.baseBorderColor ?? '#5a4a3a99');
+      });
+      inspectedTargetEquipSlot = slot;
+      openTargetSlotTooltip(slot, btn);
     });
   });
+
+  if (ctx.compactPhone && inspectedTargetEquipSlot && activeEquipTooltipOwner === 'inspect') {
+    const activeBtn = container.querySelector<HTMLButtonElement>(
+      `[data-inspect-target-slot="${inspectedTargetEquipSlot}"]`
+    );
+    if (activeBtn) {
+      openTargetSlotTooltip(inspectedTargetEquipSlot, activeBtn);
+    } else {
+      dismissEquipTooltip('inspect');
+    }
+  }
 }
 
 function renderTrade(container: HTMLElement, ctx: ModalContext): void {

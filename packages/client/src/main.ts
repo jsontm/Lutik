@@ -84,7 +84,9 @@ import {
 } from './ui/abilityVisuals';
 import { getMenuIconDataUrl, type MenuIconKey } from './ui/menuIcons';
 import {
+  dismissEquipTooltip,
   getModalTitle,
+  isEquipTooltipOpen,
   renderModalContent,
   type BankFilterMode,
   type ModalContext,
@@ -1627,6 +1629,10 @@ window.addEventListener('keydown', (ev) => {
     return;
   }
   if (key === 'escape') {
+    if (isEquipTooltipOpen()) {
+      dismissEquipTooltip();
+      return;
+    }
     if (actionPopoverPlayer) {
       hidePlayerActionPopover();
       return;
@@ -1795,6 +1801,7 @@ function attachDragBehavior(
     if ((ev.target as HTMLElement | null)?.closest('button, input, select, textarea')) return;
     ev.preventDefault();
     ev.stopPropagation();
+    dismissEquipTooltip();
     onStart();
     const rect = targetEl.getBoundingClientRect();
     dragPointerId = ev.pointerId;
@@ -2713,6 +2720,9 @@ function toggleGameWindow(id: ModalId): void {
 function closeGameWindow(id: ModalId, fromServer = false): void {
   const win = openWindows.get(id);
   if (!win) return;
+  if (id === 'character' || id === 'inspect') {
+    dismissEquipTooltip(id);
+  }
   if (!fromServer && id === 'trade' && activeTrade) {
     network.send({ type: 'trade_cancel' });
   }
@@ -2738,6 +2748,7 @@ function closeTopmostGameWindow(): void {
 }
 
 function closeGameModal(): void {
+  dismissEquipTooltip();
   if (openWindows.has('trade') && activeTrade) {
     network.send({ type: 'trade_cancel' });
   }
