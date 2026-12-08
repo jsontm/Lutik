@@ -102,6 +102,7 @@ import {
   FISHING_SPOT_TIERS,
   getBestToolInInventory,
   getCookingBurnChance,
+  getEquippedTool,
   getQuickConsumableSlots,
   HERB_PATCH_TIERS,
   HERBLORE_RECIPES,
@@ -111,6 +112,7 @@ import {
   RUNECRAFTING_RECIPES,
   SKILLING_VENDOR_STOCK,
   SMITHING_RECIPES,
+  TOOL_SKILL_MAP,
   WOODCUTTING_TREE_TIERS
 } from './skilling.js';
 import {
@@ -131,7 +133,9 @@ import {
 } from './skillTree.js';
 import {
   DAMAGE_SKINS,
+  getBagSellAllSummary,
   getJunkSellSummary,
+  isBagSellAllItem,
   isDamageSkinUnlocked,
   isJunkSellableItem
 } from './qol.js';
@@ -478,6 +482,7 @@ const TRADE_LOCKED_ACTIONS = new Set<ClientMessage['type']>([
   'apply_loadout',
   'sell_item',
   'sell_all_junk',
+  'sell_all_bag',
   'buy_item',
   'upgrade_item',
   'apply_scroll',
@@ -1002,6 +1007,9 @@ export class GameWorld {
       case 'sell_all_junk':
         this.handleSellAllJunk(sp);
         return;
+      case 'sell_all_bag':
+        this.handleSellAllBag(sp);
+        return;
       case 'pin_quest':
         this.handlePinQuest(sp, msg.questId);
         return;
@@ -1479,11 +1487,11 @@ export class GameWorld {
     sp.attackPressedAt = nowMs;
     // Turn toward newly targeted enemy so standing skillshots naturally face it
     this.setPlayerAim(sp, mon.x - sp.state.x, mon.y - sp.state.y);
-    const cls = CLASS_DEFS[sp.state.classId];
+    const effRange = computePlayerStats(sp.state, nowMs).attackRange;
     const dist = Math.hypot(mon.x - sp.state.x, mon.y - sp.state.y);
     const stickActive = Math.hypot(sp.stickVx, sp.stickVy) >= 0.05;
-    sp.state.isAttacking = hold && dist <= cls.attackRange;
-    if (!stickActive && dist > cls.attackRange) {
+    sp.state.isAttacking = hold && dist <= effRange;
+    if (!stickActive && dist > effRange) {
       sp.path = findPath(zone.map, sp.state.x, sp.state.y, mon.x, mon.y);
     } else {
       sp.path = [];
@@ -2888,18 +2896,23 @@ export class GameWorld {
 
     const killerGuildBonuses = computeGuildBonuses(killer.state.guildLevel ?? 0);
     const baseGold = tpl.goldMin + this.rng() * (tpl.goldMax - tpl.goldMin);
-    const goldDrop = Math.round(
+    const rawGoldDrop = Math.round(
       baseGold * riftGoldScale * eliteGoldScale * fortuneGoldScale * (1 + killerGuildBonuses.goldDropBonus)
     );
+    // Every combat monster always drops a small sum of gold even when no equipment drops!
+    const goldDrop = mon.isTrainingDummy ? 0 : Math.max(1, rawGoldDrop);
     if (goldDrop > 0) {
       this.spawnGroundLoot(zone, mon.x, mon.y, { gold: goldDrop, rarity: 'common', label: `${goldDrop} Gold` }, nowMs);
     }
 
+    let droppedEquipmentCount = 0;
+    const maxEquipmentDrops = mon.isBoss ? 2 : 1;
     for (const entry of tpl.drops) {
-      const dropChance = Math.min(1, entry.chance * (hasFortune ? 1.35 : 1));
+      const itemTpl = ITEM_TEMPLATES[entry.templateId];
+      if (!itemTpl) continue;
+      if (itemTpl.kind === 'equipment' && droppedEquipmentCount >= maxEquipmentDrops) continue;
+      const dropChance = Math.min(1, entry.chance * (hasFortune ? 1.3 : 1));
       if (this.rng() <= dropChance) {
-        const itemTpl = ITEM_TEMPLATES[entry.templateId];
-        if (!itemTpl) continue;
         const rarity =
           itemTpl.kind === 'equipment'
             ? rollRarity(this.rng, entry.minRarity ?? 'common', (entry.luckBoost ?? 0) + fortuneLuckBoost)
@@ -2913,6 +2926,7 @@ export class GameWorld {
           rarity,
           rng: this.rng
         });
+        if (itemTpl.kind === 'equipment') droppedEquipmentCount += 1;
         this.spawnGroundLoot(
           zone,
           mon.x,
@@ -2927,33 +2941,35 @@ export class GameWorld {
       }
     }
 
-    // Elite Champion guaranteed bonus gear + scroll chance
+    // Elite Champion bonus gear (45% chance) + scroll chance
     if (mon.isElite && !mon.isBoss) {
-      const elitePool = [
-        'valen_greatsword',
-        'frostweave_spire',
-        'windrunner_longbow',
-        'warden_plate',
-        'crown_of_embers',
-        'signet_of_lutik',
-        'crypt_warden_cloak',
-        'crypt_gauntlets',
-        'starlight_mantle',
-        'astral_gloves',
-        'starlight_pendant'
-      ];
-      const bonusTpl = elitePool[Math.floor(this.rng() * elitePool.length)];
-      const minRar = zone.rift && zone.rift.tierConfig.tier >= 3 ? 'rare' : 'uncommon';
-      const rar = rollRarity(this.rng, minRar, 0.75 + fortuneLuckBoost);
-      const gear = createItemInstance(bonusTpl, { id: generateId(), rarity: rar, rng: this.rng });
-      this.spawnGroundLoot(
-        zone,
-        mon.x + 0.3,
-        mon.y,
-        { item: gear, rarity: gear.rarity, label: `[${RARITY_TABLE[gear.rarity].label}] ${gear.name}` },
-        nowMs
-      );
-      if (this.rng() < 0.55) {
+      if (this.rng() < 0.45) {
+        const elitePool = [
+          'valen_greatsword',
+          'frostweave_spire',
+          'windrunner_longbow',
+          'warden_plate',
+          'crown_of_embers',
+          'signet_of_lutik',
+          'crypt_warden_cloak',
+          'crypt_gauntlets',
+          'starlight_mantle',
+          'astral_gloves',
+          'starlight_pendant'
+        ];
+        const bonusTpl = elitePool[Math.floor(this.rng() * elitePool.length)];
+        const minRar = zone.rift && zone.rift.tierConfig.tier >= 4 ? 'rare' : 'uncommon';
+        const rar = rollRarity(this.rng, minRar, 0.45 + fortuneLuckBoost);
+        const gear = createItemInstance(bonusTpl, { id: generateId(), rarity: rar, rng: this.rng });
+        this.spawnGroundLoot(
+          zone,
+          mon.x + 0.3,
+          mon.y,
+          { item: gear, rarity: gear.rarity, label: `[${RARITY_TABLE[gear.rarity].label}] ${gear.name}` },
+          nowMs
+        );
+      }
+      if (this.rng() < 0.35) {
         const scrollTpl = SCROLL_TEMPLATE_IDS[Math.floor(this.rng() * SCROLL_TEMPLATE_IDS.length)] ?? 'scroll_60_atk';
         const scroll = createItemInstance(scrollTpl, { id: generateId(), rarity: 'rare', rng: this.rng });
         this.spawnGroundLoot(zone, mon.x - 0.3, mon.y, { item: scroll, rarity: scroll.rarity, label: scroll.name }, nowMs);
@@ -3778,7 +3794,10 @@ export class GameWorld {
     const idx = sp.state.inventory.findIndex((i) => i.id === itemId);
     if (idx === -1) return;
     const item = sp.state.inventory[idx];
-    if (item.kind !== 'equipment' || !item.slot) return;
+    const tpl = ITEM_TEMPLATES[item.templateId];
+    const slot = item.slot ?? tpl?.slot;
+    if ((item.kind !== 'equipment' && item.kind !== 'tool') || !slot) return;
+    item.slot = slot;
 
     if (item.classRestriction && item.classRestriction !== sp.state.classId) {
       sp.send({
@@ -3792,8 +3811,22 @@ export class GameWorld {
       sp.send({ type: 'toast', text: `Requires Level ${item.minLevel}.`, tone: 'warning' });
       return;
     }
+    if (item.kind === 'tool' && tpl?.toolKind && (tpl.reqSkillLevel ?? 1) > 1) {
+      const skillKey = TOOL_SKILL_MAP[tpl.toolKind];
+      const haveLvl = sp.state.skills[skillKey]?.level ?? 1;
+      const reqLvl = tpl.reqSkillLevel ?? 1;
+      if (haveLvl < reqLvl) {
+        const skillLabel = skillKey[0].toUpperCase() + skillKey.slice(1);
+        sp.send({
+          type: 'toast',
+          text: `Requires ${skillLabel} Lv.${reqLvl} to equip ${item.name} (you are Lv.${haveLvl}).`,
+          tone: 'warning'
+        });
+        return;
+      }
+    }
     const statCheck = checkItemStatRequirements(sp.state, {
-      reqStats: item.reqStats ?? ITEM_TEMPLATES[item.templateId]?.reqStats
+      reqStats: item.reqStats ?? tpl?.reqStats
     });
     if (!statCheck.ok) {
       const reqText = statCheck.missing
@@ -3803,12 +3836,15 @@ export class GameWorld {
       return;
     }
 
-    const previous = sp.state.equipment[item.slot];
+    const previous = sp.state.equipment[slot];
     sp.state.inventory.splice(idx, 1);
     if (previous) {
       sp.state.inventory.push(previous);
     }
-    sp.state.equipment[item.slot] = item;
+    sp.state.equipment[slot] = item;
+    if (slot === 'weapon') {
+      this.cancelActiveSkilling(sp);
+    }
     this.recomputeVitals(sp.state, nowMs);
     sp.dirtySave = true;
     sp.send({
@@ -3827,6 +3863,9 @@ export class GameWorld {
     }
     delete sp.state.equipment[slot];
     sp.state.inventory.push(equipped);
+    if (slot === 'weapon') {
+      this.cancelActiveSkilling(sp);
+    }
     this.recomputeVitals(sp.state, nowMs);
     sp.dirtySave = true;
   }
@@ -3889,6 +3928,27 @@ export class GameWorld {
     sp.send({
       type: 'toast',
       text: `Sold ${summary.count} Common gear item${summary.count === 1 ? '' : 's'} for ${summary.totalGold}g${diaryMult > 1 ? ' (+15% Diary Bonus)' : ''}.`,
+      tone: 'success'
+    });
+  }
+
+  private handleSellAllBag(sp: ServerPlayer): void {
+    const summary = getBagSellAllSummary(sp.state);
+    if (summary.count <= 0) {
+      sp.send({
+        type: 'toast',
+        text: 'No unlocked items in your Bag to sell.',
+        tone: 'info'
+      });
+      return;
+    }
+    sp.state.inventory = sp.state.inventory.filter((item) => !isBagSellAllItem(item));
+    sp.state.gold += summary.totalGold;
+    sp.dirtySave = true;
+    const diaryMult = hasDiaryPerk(sp.state, 'valenhold_sell_bonus') ? 1.15 : 1;
+    sp.send({
+      type: 'toast',
+      text: `Sold ${summary.count} item${summary.count === 1 ? '' : 's'} for ${summary.totalGold}g${diaryMult > 1 ? ' (+15% Diary Bonus)' : ''}.`,
       tone: 'success'
     });
   }
@@ -5798,14 +5858,17 @@ export class GameWorld {
         });
         return;
       }
-      const pole = getBestToolInInventory(sp.state.inventory, 'fishing_pole', fishingLvl);
+      const pole = getEquippedTool(sp.state, 'fishing_pole', fishingLvl);
       if (!pole) {
+        const bagPole = getBestToolInInventory(sp.state.inventory, 'fishing_pole', fishingLvl);
         const unlocked = hasQuestUnlock(sp.state, 'fishing_poles');
         sp.send({
           type: 'toast',
-          text: unlocked
-            ? 'You need a Fishing Pole in your Bag! Buy one from Old Barnaby or Bram (30g).'
-            : 'You need a Fishing Pole! Speak to Old Barnaby at Mirrorlake Shores to start "Line & Lure".',
+          text: bagPole
+            ? `Equip your ${bagPole.item.name} in your Weapon slot to fish!`
+            : unlocked
+              ? 'You must equip a Fishing Pole to fish! Buy one from Old Barnaby or Bram (30g).'
+              : 'You need an equipped Fishing Pole! Speak to Old Barnaby at Mirrorlake Shores to start "Line & Lure".',
           tone: 'warning'
         });
         return;
@@ -5875,14 +5938,17 @@ export class GameWorld {
         sp.send({ type: 'toast', text: `${node.name} is regrowing (${secs}s)...`, tone: 'info' });
         return;
       }
-      const axe = getBestToolInInventory(sp.state.inventory, 'axe', wcLvl);
+      const axe = getEquippedTool(sp.state, 'axe', wcLvl);
       if (!axe) {
+        const bagAxe = getBestToolInInventory(sp.state.inventory, 'axe', wcLvl);
         const unlocked = hasQuestUnlock(sp.state, 'woodcutting_axes');
         sp.send({
           type: 'toast',
-          text: unlocked
-            ? 'You need a Woodcutting Axe in your Bag! Buy an Iron Hatchet from Forester Rowan or Bram (30g).'
-            : 'You need a Woodcutting Axe! Speak to Forester Rowan in Whisperwood Grove to start "The Woodsman\'s Edge".',
+          text: bagAxe
+            ? `Equip your ${bagAxe.item.name} in your Weapon slot to chop trees!`
+            : unlocked
+              ? 'You must equip a Woodcutting Axe to chop trees! Buy an Iron Hatchet from Forester Rowan or Bram (30g).'
+              : 'You need an equipped Woodcutting Axe! Speak to Forester Rowan in Whisperwood Grove to start "The Woodsman\'s Edge".',
           tone: 'warning'
         });
         return;
@@ -5937,14 +6003,17 @@ export class GameWorld {
         sp.send({ type: 'toast', text: `${node.name} is replenishing (${secs}s)...`, tone: 'info' });
         return;
       }
-      const pick = getBestToolInInventory(sp.state.inventory, 'pickaxe', miningLvl);
+      const pick = getEquippedTool(sp.state, 'pickaxe', miningLvl);
       if (!pick) {
+        const bagPick = getBestToolInInventory(sp.state.inventory, 'pickaxe', miningLvl);
         const unlocked = hasQuestUnlock(sp.state, 'mining_picks');
         sp.send({
           type: 'toast',
-          text: unlocked
-            ? 'You need a Pickaxe in your Bag! Buy a Bronze Pickaxe from Master Miner Torin or Bram (30g).'
-            : 'You need a Pickaxe! Speak to Master Miner Torin in Ironpeak Quarry to start "Pick & Spark".',
+          text: bagPick
+            ? `Equip your ${bagPick.item.name} in your Weapon slot to mine ore!`
+            : unlocked
+              ? 'You must equip a Pickaxe to mine ore! Buy a Bronze Pickaxe from Master Miner Torin or Bram (30g).'
+              : 'You need an equipped Pickaxe! Speak to Master Miner Torin in Ironpeak Quarry to start "Pick & Spark".',
           tone: 'warning'
         });
         return;
@@ -9254,8 +9323,8 @@ export class GameWorld {
       this.setPlayerAim(sp, tx, ty);
     }
 
-    if (sp.state.classId === 'knight') {
-      // Knight short-range sword swing arc
+    if (sp.state.classId === 'knight' || stats.isHoldingSkillingTool) {
+      // Short-range melee swing arc (Knight blade or any class swinging an equipped skilling tool!)
       let targetMon: ServerMonster | null = null;
       if (explicitMon && explicitMon.hp > 0) {
         const dist = Math.hypot(explicitMon.x - sp.state.x, explicitMon.y - sp.state.y);
@@ -9263,7 +9332,7 @@ export class GameWorld {
           targetMon = explicitMon;
         }
       } else {
-        // Free-aim sword cleave: hit closest live enemy inside the forward swing cone
+        // Free-aim cleave/whack: hit closest live enemy inside the forward swing cone
         let bestDist = Infinity;
         for (const mon of zone.monsters.values()) {
           if (mon.hp <= 0) continue;
@@ -9289,7 +9358,7 @@ export class GameWorld {
         toY: targetMon ? targetMon.y : sp.state.y + ty * stats.attackRange,
         angle: Math.atan2(ty, tx),
         radius: stats.attackRange,
-        color: '#f5e1a4',
+        color: stats.isHoldingSkillingTool ? '#d6b88d' : '#f5e1a4',
         timestamp: nowMs
       });
 
@@ -11574,7 +11643,9 @@ export class GameWorld {
       }
     }
     for (const invItem of sp.state.inventory) {
-      if (invItem.kind === 'equipment') {
+      const invSlot = invItem.slot ?? ITEM_TEMPLATES[invItem.templateId]?.slot;
+      if (invItem.kind === 'equipment' || (invItem.kind === 'tool' && invSlot)) {
+        if (invSlot && !invItem.slot) invItem.slot = invSlot;
         pool.set(invItem.id, invItem);
       } else {
         nonPoolInventory.push(invItem);
@@ -11588,7 +11659,9 @@ export class GameWorld {
     for (const [eqSlot, itemId] of Object.entries(preset.equipmentIds) as Array<[EquipSlot, string | undefined]>) {
       if (!itemId) continue;
       const candidate = pool.get(itemId);
-      if (!candidate || candidate.slot !== eqSlot) {
+      const candTpl = candidate ? ITEM_TEMPLATES[candidate.templateId] : undefined;
+      const candSlot = candidate?.slot ?? candTpl?.slot;
+      if (!candidate || candSlot !== eqSlot) {
         missingCount += 1;
         continue;
       }
@@ -11599,6 +11672,14 @@ export class GameWorld {
       if (sp.state.level < candidate.minLevel) {
         missingCount += 1;
         continue;
+      }
+      if (candidate.kind === 'tool' && candTpl?.toolKind && (candTpl.reqSkillLevel ?? 1) > 1) {
+        const skillKey = TOOL_SKILL_MAP[candTpl.toolKind];
+        const haveLvl = sp.state.skills[skillKey]?.level ?? 1;
+        if (haveLvl < (candTpl.reqSkillLevel ?? 1)) {
+          missingCount += 1;
+          continue;
+        }
       }
       const statCheck = checkItemStatRequirements(sp.state, candidate);
       if (!statCheck.ok) {
@@ -11613,6 +11694,7 @@ export class GameWorld {
     // Remaining equipment returns safely to backpack (never overflows beyond existing items since total item count is unchanged!)
     sp.state.equipment = nextEquip;
     sp.state.inventory = [...nonPoolInventory, ...Array.from(pool.values())];
+    this.cancelActiveSkilling(sp);
 
     if (preset.actionBars && preset.actionBars.length > 0) {
       sp.state.actionBars = preset.actionBars.map((bar) => [...bar]);

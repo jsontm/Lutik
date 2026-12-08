@@ -16,6 +16,7 @@ import {
   ensureDailyBountiesState,
   evaluateDiaryProgress,
   FISHING_SPOT_TIERS,
+  getBagSellAllSummary,
   getBestToolInInventory,
   getBranchPointsSpent,
   getClaimableDailyBountyCount,
@@ -24,6 +25,7 @@ import {
   getCookingBurnChance,
   getDefaultScrollSlots,
   getEffectiveItemStats,
+  getEquippedTool,
   getJunkSellSummary,
   getNpcQuestMarker,
   getPartyXpBonusPct,
@@ -96,6 +98,7 @@ import {
   SPELLS,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
+  TOOL_SKILL_MAP,
   TRIAL_MODIFIER_LIST,
   TRIAL_MOUNT_UNLOCK_WAVE,
   TRIAL_SKIN_UNLOCK_WAVE,
@@ -393,16 +396,67 @@ function renderEquipCompareHtml(
     </div>`;
 }
 
+let sellAllBagConfirmUntil = 0;
+let sellAllBagResetTimer: number | null = null;
+
+function clearSellAllConfirmTimer(): void {
+  if (sellAllBagResetTimer !== null) {
+    window.clearTimeout(sellAllBagResetTimer);
+    sellAllBagResetTimer = null;
+  }
+}
+
 function renderSellJunkBtnHtml(player: PlayerState, compact = false): string {
   const summary = getJunkSellSummary(player);
-  const label = compact
+  const allSummary = getBagSellAllSummary(player);
+  const isConfirmingAll = allSummary.count > 0 && Date.now() < sellAllBagConfirmUntil;
+  const junkLabel = compact
     ? summary.count > 0
-      ? `Sell Junk (${summary.count} • ${summary.totalGold}g)`
+      ? `Sell Junk (${summary.totalGold}g)`
       : 'No Junk'
     : summary.count > 0
-      ? `Sell Common Gear (${summary.count} • ${summary.totalGold}g)`
-      : 'No Common Junk';
-  return `<button type="button" id="btn-sell-all-junk" class="btn-secondary btn-xs sell-junk-btn${summary.count > 0 ? ' has-junk' : ''}" ${summary.count === 0 ? 'disabled' : ''} title="Sells unlocked Common (+0, un-scrolled) gear only. Never touches Rare+, upgraded, or locked items.">${label}</button>`;
+      ? `Sell Junk (${summary.count} • ${summary.totalGold}g)`
+      : 'No Junk';
+  const allLabel = isConfirmingAll
+    ? `Confirm Sell All? (${allSummary.totalGold}g)`
+    : compact
+      ? allSummary.count > 0
+        ? `Sell All (${allSummary.totalGold}g)`
+        : 'Sell All'
+      : allSummary.count > 0
+        ? `Sell All (${allSummary.count} • ${allSummary.totalGold}g)`
+        : 'Sell All';
+  return `
+    <div class="bag-sell-btns">
+      <button type="button" id="btn-sell-all-junk" class="btn-secondary btn-xs sell-junk-btn${summary.count > 0 ? ' has-junk' : ''}" ${summary.count === 0 ? 'disabled' : ''} title="Sells unlocked Common (+0, un-scrolled) gear only. Never touches Rare+, upgraded, or locked items.">${junkLabel}</button>
+      <button type="button" id="btn-sell-all-bag" class="btn-secondary btn-xs sell-all-bag-btn${allSummary.count > 0 ? ' has-items' : ''}${isConfirmingAll ? ' is-confirming' : ''}" ${allSummary.count === 0 ? 'disabled' : ''} title="Sells ALL unlocked items in your Bag (gear, materials, potions, tools). Locked (🔒) items are always kept safe.">${allLabel}</button>
+    </div>`;
+}
+
+function bindBagSellButtons(container: HTMLElement, ctx: ModalContext, rerender: () => void): void {
+  container.querySelector<HTMLButtonElement>('#btn-sell-all-junk')?.addEventListener('click', () => {
+    sellAllBagConfirmUntil = 0;
+    clearSellAllConfirmTimer();
+    ctx.send({ type: 'sell_all_junk' });
+  });
+  container.querySelector<HTMLButtonElement>('#btn-sell-all-bag')?.addEventListener('click', () => {
+    const now = Date.now();
+    if (now < sellAllBagConfirmUntil) {
+      sellAllBagConfirmUntil = 0;
+      clearSellAllConfirmTimer();
+      ctx.send({ type: 'sell_all_bag' });
+    } else {
+      sellAllBagConfirmUntil = now + 4500;
+      clearSellAllConfirmTimer();
+      sellAllBagResetTimer = window.setTimeout(() => {
+        sellAllBagResetTimer = null;
+        if (container.isConnected) {
+          rerender();
+        }
+      }, 4550);
+      rerender();
+    }
+  });
 }
 
 function renderItemIconTile(
@@ -677,12 +731,12 @@ function renderEquipSlotCard(player: PlayerState, slot: EquipSlot): string {
           <span class="item-name" style="color: ${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}</span>
           <span class="equip-slot-tag">${SLOT_LABELS[slot]}</span>
         </div>
-        <div class="item-stats-line">${formatStats(eff)}</div>
+        <div class="item-stats-line">${item.kind === 'tool' ? esc(item.description) : formatStats(eff)}</div>
         ${renderLegendaryAspectCallout(item, true)}
         <div class="item-meta-pills">${getItemScrollBadge(item)}${setTag}</div>
         <div class="item-actions">
           <button type="button" class="btn-secondary btn-xs" data-unequip="${slot}">Unequip</button>
-          <button type="button" class="btn-secondary btn-xs" data-goto-forge="${item.id}">Forge</button>
+          ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary btn-xs" data-goto-forge="${item.id}">Forge</button>` : ''}
         </div>
       </div>
     </div>`;
@@ -916,12 +970,12 @@ function buildCharacterEquipTooltipHtml(player: PlayerState, slot: EquipSlot): {
           </div>
         </div>
       </div>
-      <div class="equip-tip-stats">${formatStats(eff)}</div>
+      <div class="equip-tip-stats">${item.kind === 'tool' ? esc(item.description) : formatStats(eff)}</div>
       ${renderLegendaryAspectCallout(item, true)}
       <div class="item-meta-pills">${getItemScrollBadge(item)}${setTag}</div>
       <div class="equip-tip-actions">
         <button type="button" class="btn-secondary btn-xs" data-unequip="${slot}">Unequip</button>
-        <button type="button" class="btn-secondary btn-xs" data-goto-forge="${item.id}">Forge</button>
+        ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary btn-xs" data-goto-forge="${item.id}">Forge</button>` : ''}
       </div>`
   };
 }
@@ -1182,7 +1236,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       const qtySuffix = item.quantity > 1 ? ` ×${item.quantity}` : '';
       const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
       const classNote = item.classRestriction ? ` (${CLASS_DEFS[item.classRestriction].name})` : '';
-      const tagLabel = item.kind === 'tool' ? 'Tool' : `${r.label}${classNote}`;
+      const tagLabel = item.kind === 'tool' ? 'Tool • Weapon' : `${r.label}${classNote}`;
       const tpl = ITEM_TEMPLATES[item.templateId];
       const isQuickBindable =
         item.kind === 'consumable' && Boolean(tpl?.healHp || tpl?.healMp || tpl?.foodBuff);
@@ -1190,17 +1244,25 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       const isBoundE = isQuickBindable && slotE === item.templateId;
       const reqStats = item.reqStats ?? tpl?.reqStats;
       const reqCheck = checkItemStatRequirements(player, { reqStats });
+      const toolReqSkillKey = item.kind === 'tool' && tpl?.toolKind ? TOOL_SKILL_MAP[tpl.toolKind] : null;
+      const toolReqLvl = tpl?.reqSkillLevel ?? 1;
+      const toolSkillHave = toolReqSkillKey ? (player.skills[toolReqSkillKey]?.level ?? 1) : 1;
+      const toolReqMet = !toolReqSkillKey || toolSkillHave >= toolReqLvl;
       const reqLine =
         item.kind === 'equipment' && reqStats
           ? `<div class="item-req-line ${reqCheck.ok ? 'met' : 'unmet'}">Req: ${CORE_STAT_KEYS.filter((k) => (reqStats[k] ?? 0) > 0)
               .map((k) => `${reqStats[k]} ${CORE_STAT_META[k].label}`)
               .join(' • ')}${reqCheck.ok ? ' ✓' : ''}</div>`
-          : '';
+          : toolReqSkillKey && toolReqLvl > 1
+            ? `<div class="item-req-line ${toolReqMet ? 'met' : 'unmet'}">Req: ${toolReqSkillKey[0].toUpperCase() + toolReqSkillKey.slice(1)} Lv.${toolReqLvl}${toolReqMet ? ' ✓' : ''}</div>`
+            : '';
       const sid = item.setId ?? tpl?.setId;
       const setBadge = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)} Set</span>` : '';
       const scrollBadge = getItemScrollBadge(item);
       const compareHtml =
         item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, true) : '';
+      const isEquippable =
+        item.kind === 'equipment' || (item.kind === 'tool' && Boolean(item.slot ?? tpl?.slot));
 
       inspectorHtml = `
         <div class="compact-inspector-card" style="border-color:${r.color}99;">
@@ -1222,7 +1284,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
           ${reqLine}
           ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
           <div class="item-actions">
-            ${item.kind === 'equipment' ? `<button type="button" class="btn-primary btn-xs" data-equip="${item.id}">Equip</button>` : ''}
+            ${isEquippable ? `<button type="button" class="btn-primary btn-xs" data-equip="${item.id}">Equip</button>` : ''}
             ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary btn-xs" data-goto-forge="${item.id}">Forge</button>` : ''}
             ${item.kind === 'consumable' ? `<button type="button" class="btn-primary btn-xs" data-use="${item.id}">Use</button>` : ''}
             ${
@@ -1403,7 +1465,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
               const qtySuffix = item.quantity > 1 ? ` ×${item.quantity}` : '';
               const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
               const classNote = item.classRestriction ? ` (${CLASS_DEFS[item.classRestriction].name})` : '';
-              const tagLabel = item.kind === 'tool' ? 'Tool' : `${r.label}${classNote}`;
+              const tagLabel = item.kind === 'tool' ? 'Tool • Weapon' : `${r.label}${classNote}`;
               const tpl = ITEM_TEMPLATES[item.templateId];
               const isQuickBindable =
                 item.kind === 'consumable' && Boolean(tpl?.healHp || tpl?.healMp || tpl?.foodBuff);
@@ -1411,17 +1473,25 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
               const isBoundE = isQuickBindable && slotE === item.templateId;
               const reqStats = item.reqStats ?? tpl?.reqStats;
               const reqCheck = checkItemStatRequirements(player, { reqStats });
+              const toolReqSkillKey = item.kind === 'tool' && tpl?.toolKind ? TOOL_SKILL_MAP[tpl.toolKind] : null;
+              const toolReqLvl = tpl?.reqSkillLevel ?? 1;
+              const toolSkillHave = toolReqSkillKey ? (player.skills[toolReqSkillKey]?.level ?? 1) : 1;
+              const toolReqMet = !toolReqSkillKey || toolSkillHave >= toolReqLvl;
               const reqLine =
                 item.kind === 'equipment' && reqStats
                   ? `<div class="item-req-line ${reqCheck.ok ? 'met' : 'unmet'}">Req: ${CORE_STAT_KEYS.filter((k) => (reqStats[k] ?? 0) > 0)
                       .map((k) => `${reqStats[k]} ${CORE_STAT_META[k].label}`)
                       .join(' • ')}${reqCheck.ok ? ' ✓' : ''}</div>`
-                  : '';
+                  : toolReqSkillKey && toolReqLvl > 1
+                    ? `<div class="item-req-line ${toolReqMet ? 'met' : 'unmet'}">Req: ${toolReqSkillKey[0].toUpperCase() + toolReqSkillKey.slice(1)} Lv.${toolReqLvl}${toolReqMet ? ' ✓' : ''}</div>`
+                    : '';
               const sid = item.setId ?? tpl?.setId;
               const setBadge = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)} Set</span>` : '';
               const scrollBadge = getItemScrollBadge(item);
               const compareHtml =
                 item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, false) : '';
+              const isEquippable =
+                item.kind === 'equipment' || (item.kind === 'tool' && Boolean(item.slot ?? tpl?.slot));
               return `
                 <div class="item-card item-card-with-sprite${item.locked ? ' item-card-locked' : ''}" style="border-color: ${r.color}44">
                   ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity })}
@@ -1436,7 +1506,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                     ${reqLine}
                     ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
                     <div class="item-actions">
-                      ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary" data-equip="${item.id}">Equip</button>` : ''}
+                      ${isEquippable ? `<button type="button" class="btn-secondary" data-equip="${item.id}">Equip</button>` : ''}
                       ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary" data-goto-forge="${item.id}">Forge</button>` : ''}
                       ${item.kind === 'consumable' ? `<button type="button" class="btn-secondary" data-use="${item.id}">Use</button>` : ''}
                       ${
@@ -1495,9 +1565,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
     `;
   }
 
-  container.querySelector<HTMLButtonElement>('#btn-sell-all-junk')?.addEventListener('click', () => {
-    ctx.send({ type: 'sell_all_junk' });
-  });
+  bindBagSellButtons(container, ctx, () => renderBag(container, ctx));
   container.querySelectorAll<HTMLButtonElement>('[data-toggle-lock]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'toggle_lock_item', itemId: btn.dataset.toggleLock! }));
   });
@@ -3864,9 +3932,7 @@ function renderCompactShopGrid(
     <div class="compact-shop-grid">${tilesHtml}</div>
   `;
 
-  container.querySelector<HTMLButtonElement>('#btn-sell-all-junk')?.addEventListener('click', () => {
-    ctx.send({ type: 'sell_all_junk' });
-  });
+  bindBagSellButtons(container, ctx, rerender);
 
   container.querySelectorAll<HTMLButtonElement>('[data-inspect-shop]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -3946,9 +4012,7 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
     <div class="shop-grid">${rows}</div>
   `;
 
-  container.querySelector<HTMLButtonElement>('#btn-sell-all-junk')?.addEventListener('click', () => {
-    ctx.send({ type: 'sell_all_junk' });
-  });
+  bindBagSellButtons(container, ctx, () => renderMerchant(container, ctx));
   container.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'buy_item', templateId: btn.dataset.buy! }));
   });
@@ -4433,9 +4497,12 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       ${bodyHtml}
     `;
   } else {
-    const bestPole = getBestToolInInventory(player.inventory, 'fishing_pole', player.skills.fishing.level);
-    const bestAxe = getBestToolInInventory(player.inventory, 'axe', player.skills.woodcutting.level);
-    const bestPick = getBestToolInInventory(player.inventory, 'pickaxe', player.skills.mining.level);
+    const eqPole = getEquippedTool(player, 'fishing_pole', player.skills.fishing.level);
+    const eqAxe = getEquippedTool(player, 'axe', player.skills.woodcutting.level);
+    const eqPick = getEquippedTool(player, 'pickaxe', player.skills.mining.level);
+    const bagPole = getBestToolInInventory(player.inventory, 'fishing_pole', player.skills.fishing.level);
+    const bagAxe = getBestToolInInventory(player.inventory, 'axe', player.skills.woodcutting.level);
+    const bagPick = getBestToolInInventory(player.inventory, 'pickaxe', player.skills.mining.level);
 
     const lifeCards: Array<{
       name: string;
@@ -4447,20 +4514,28 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
     }> = [
       {
         name: 'Fishing',
-        icon: bestPole?.item.templateId ?? 'wooden_fishing_pole',
+        icon: eqPole?.item.templateId ?? bagPole?.item.templateId ?? 'wooden_fishing_pole',
         color: '#63d2ff',
         skill: player.skills.fishing,
-        subtitle: bestPole ? `Tool: ${bestPole.item.name} (T${bestPole.tier})` : 'No Fishing Pole in Bag',
+        subtitle: eqPole
+          ? `Equipped: ${eqPole.item.name} (T${eqPole.tier}) ✓`
+          : bagPole
+            ? `In Bag: ${bagPole.item.name} — Equip in Weapon slot to fish!`
+            : 'No Fishing Pole — Equip one to fish',
         unlockNote: Object.values(FISHING_SPOT_TIERS)
           .map((s) => `${s.name} (Lv.${s.reqLevel})`)
           .join(' • ')
       },
       {
         name: 'Woodcutting',
-        icon: bestAxe?.item.templateId ?? 'iron_hatchet',
+        icon: eqAxe?.item.templateId ?? bagAxe?.item.templateId ?? 'iron_hatchet',
         color: '#9ae66e',
         skill: player.skills.woodcutting,
-        subtitle: bestAxe ? `Tool: ${bestAxe.item.name} (T${bestAxe.tier})` : 'No Axe in Bag',
+        subtitle: eqAxe
+          ? `Equipped: ${eqAxe.item.name} (T${eqAxe.tier}) ✓`
+          : bagAxe
+            ? `In Bag: ${bagAxe.item.name} — Equip in Weapon slot to chop!`
+            : 'No Axe — Equip one to chop timber',
         unlockNote: Object.values(WOODCUTTING_TREE_TIERS)
           .map((t) => `${t.name} (Lv.${t.reqLevel})`)
           .join(' • ')
@@ -4475,10 +4550,14 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       },
       {
         name: 'Mining',
-        icon: bestPick?.item.templateId ?? 'bronze_pickaxe',
+        icon: eqPick?.item.templateId ?? bagPick?.item.templateId ?? 'bronze_pickaxe',
         color: '#fb923c',
         skill: player.skills.mining,
-        subtitle: bestPick ? `Tool: ${bestPick.item.name} (T${bestPick.tier})` : 'No Pickaxe in Bag (Visit Ironpeak Quarry!)',
+        subtitle: eqPick
+          ? `Equipped: ${eqPick.item.name} (T${eqPick.tier}) ✓`
+          : bagPick
+            ? `In Bag: ${bagPick.item.name} — Equip in Weapon slot to mine!`
+            : 'No Pickaxe — Equip one to mine in Ironpeak Quarry',
         unlockNote: Object.values(MINING_ORE_TIERS)
           .map((o) => `${o.name} (Lv.${o.reqLevel})`)
           .join(' • ')

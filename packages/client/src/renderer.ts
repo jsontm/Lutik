@@ -5,6 +5,7 @@ import {
   ELITE_AFFIX_META,
   EMOTE_DEFS,
   findFacingTargetMonster,
+  getEquippedSkillingTool,
   getNpcQuestMarker,
   getPlayerMoveSpeedMultiplier,
   getPortalRect,
@@ -189,7 +190,7 @@ export class WorldRenderer {
   setSnapshot(self: PlayerState, snapshot: ZoneSnapshot): void {
     // Trigger synced auto-attack SFX whenever our character fires a new auto-attack
     if (this.lastSelfAttackAt >= 0 && self.lastAttackAt > this.lastSelfAttackAt) {
-      if (self.classId === 'knight') audio.playSwordSwing();
+      if (self.classId === 'knight' || getEquippedSkillingTool(self)) audio.playSwordSwing();
       else if (self.classId === 'wizard') audio.playFireballShot();
       else audio.playBowShot();
     }
@@ -336,8 +337,8 @@ export class WorldRenderer {
     if (!this.self || !this.snapshot) return null;
     const pos = this.smoothPos.get(this.self.id) ?? { x: this.self.x, y: this.self.y };
     const { aimX, aimY } = this.getAimVector();
-    const cls = CLASS_DEFS[this.self.classId];
-    return findFacingTargetMonster(pos.x, pos.y, aimX, aimY, this.snapshot.monsters, cls.attackRange);
+    const range = getEquippedSkillingTool(this.self) ? 1.55 : CLASS_DEFS[this.self.classId].attackRange;
+    return findFacingTargetMonster(pos.x, pos.y, aimX, aimY, this.snapshot.monsters, range);
   }
 
   private computeTileSize(viewW: number, viewH: number): number {
@@ -2239,7 +2240,7 @@ export class WorldRenderer {
 
     // Determine closest live enemy in the player's current facing cone for the targeting chevron & Auto-Attack button
     const selfAim = this.getAimVector();
-    const selfClassRange = CLASS_DEFS[this.self.classId].attackRange;
+    const selfClassRange = getEquippedSkillingTool(this.self) ? 1.55 : CLASS_DEFS[this.self.classId].attackRange;
     const facingCandidate = findFacingTargetMonster(
       selfPos.x,
       selfPos.y,
@@ -2992,7 +2993,9 @@ export class WorldRenderer {
                 ? previewSpell.kind === 'aimed_aoe' || previewSpell.kind === 'aoe'
                   ? (previewSpell.range <= 2.6 ? 1.1 : Math.min(3.5, previewSpell.range)) + previewSpell.aoeRadius
                   : previewSpell.range
-                : CLASS_DEFS[p.classId].attackRange;
+                : this.self && getEquippedSkillingTool(this.self)
+                  ? 1.55
+                  : CLASS_DEFS[p.classId].attackRange;
             const clsRange = ringRangeTiles * ts;
             ctx.save();
             ctx.strokeStyle = activeSpellPreview
@@ -3304,13 +3307,14 @@ export class WorldRenderer {
             const originX = px + ts / 2;
             const originY = py + ts * 0.56;
             const ang = Math.atan2(aimY, aimX);
-            const clsRange = CLASS_DEFS[p.classId].attackRange * ts;
+            const holdingTool = Boolean(this.self && getEquippedSkillingTool(this.self));
+            const clsRange = (holdingTool ? 1.55 : CLASS_DEFS[p.classId].attackRange) * ts;
 
             ctx.save();
             ctx.translate(originX, originY);
             ctx.rotate(ang);
 
-            if (p.classId === 'knight') {
+            if (p.classId === 'knight' || holdingTool) {
               // Knight melee cleave sector arc (~±45 deg)
               const halfCone = 0.78;
               const grad = ctx.createRadialGradient(0, 0, ts * 0.25, 0, 0, clsRange);

@@ -2,6 +2,7 @@ import { CLASS_DEFS } from './classes.js';
 import { computeGuildBonuses } from './guilds.js';
 import { computeActiveSetBonuses, getEffectiveItemStats, type ActiveSetSummary } from './items.js';
 import { MOUNT_DEFS } from './mounts.js';
+import { getEquippedSkillingTool } from './skilling.js';
 import {
   AP_PER_LEVEL,
   computeTalentModifiers,
@@ -22,6 +23,7 @@ export interface DerivedCombatStats {
   critDamageMultiplier: number; // base 1.65
   attackCooldownMs: number;
   attackRange: number;
+  isHoldingSkillingTool: boolean;
   cooldownMultiplier: number; // e.g. 0.85 = 15% CDR
   shieldPowerPct: number;
   healPowerPct: number;
@@ -131,7 +133,11 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const totalSpeedBonus = bonusSpeed + apSpeed + talents.speedFlat;
   const speedFactor = Math.max(0.5, 1 - totalSpeedBonus * 0.01);
   const attackCooldownMs = Math.round(cls.attackCooldownMs * speedFactor);
-  const attackRange = Number((cls.attackRange + talents.attackRangeBonus).toFixed(2));
+  const heldTool = getEquippedSkillingTool(player);
+  const isHoldingSkillingTool = Boolean(heldTool);
+  const attackRange = isHoldingSkillingTool
+    ? 1.55
+    : Number((cls.attackRange + talents.attackRangeBonus).toFixed(2));
   const critDamageMultiplier = Number((1.65 + talents.critDamageBonus + setBonus.critDamageBonus).toFixed(2));
   const totalCdr = Math.min(0.45, talents.cooldownReduction + setBonus.cooldownReduction);
   const cooldownMultiplier = Number((1 - totalCdr).toFixed(2));
@@ -147,6 +153,7 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     critDamageMultiplier,
     attackCooldownMs,
     attackRange,
+    isHoldingSkillingTool,
     cooldownMultiplier,
     shieldPowerPct: talents.shieldPowerPct + setBonus.shieldPowerPct,
     healPowerPct: talents.healPowerPct,
@@ -227,6 +234,18 @@ export function rollPlayerDamage(
   const rng = options.rng ?? Math.random;
   const cls = CLASS_DEFS[player.classId];
   const stats = computePlayerStats(player, options.nowMs);
+
+  // Attacking while holding a skilling tool (Fishing Pole, Woodcutting Axe, Pickaxe) is allowed
+  // but deals extremely low improvised damage so combat weapons remain essential for real fights!
+  const heldTool = getEquippedSkillingTool(player);
+  if (heldTool) {
+    const mult = options.powerMultiplier ?? 1;
+    const isCrit = rng() * 100 < Math.min(20, Math.round(stats.critChance * 0.4));
+    const baseToolDmg = 1 + (heldTool.tier >= 3 ? 1 : 0) + (rng() < 0.35 ? 1 : 0);
+    const scaled = Math.round(baseToolDmg * Math.min(1.5, Math.max(0.75, mult)) * (isCrit ? 1.45 : 1));
+    const damage = Math.max(1, Math.min(isCrit ? 5 : 3, scaled));
+    return { damage, isCrit, missed: false };
+  }
 
   const isMagic = player.classId === 'wizard';
   const offensiveStat = isMagic ? stats.magicPower : stats.attackPower;

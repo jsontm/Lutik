@@ -1331,6 +1331,7 @@ export type ClientMessage =
   | { type: 'claim_bounty_bonus' }
   | { type: 'toggle_lock_item'; itemId: string }
   | { type: 'sell_all_junk' }
+  | { type: 'sell_all_bag' }
   | { type: 'pin_quest'; questId: string | null }
   | { type: 'set_damage_skin'; skinId: DamageSkinId }
   | { type: 'slayer_assign_task' }

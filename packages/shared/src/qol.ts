@@ -164,6 +164,37 @@ export function getJunkSellSummary(
   return { count, totalGold, itemIds };
 }
 
+/**
+ * Bag "Sell All" filter:
+ * Sells every UNLOCKED item currently in the Bag (all rarities of gear, materials,
+ * consumables, scrolls, tools). Always preserves Locked (🔒) items, equipped items,
+ * and Quest Pouch items.
+ */
+export function isBagSellAllItem(item: ItemInstance): boolean {
+  return !item.locked;
+}
+
+export function getBagSellAllSummary(
+  player: Pick<PlayerState, 'inventory' | 'claimedDiaries'>
+): { count: number; totalGold: number; itemIds: string[] } {
+  const diaryMult = hasDiaryPerk(player, 'valenhold_sell_bonus') ? 1.15 : 1;
+  let count = 0;
+  let totalGold = 0;
+  const itemIds: string[] = [];
+
+  for (const item of player.inventory) {
+    if (!isBagSellAllItem(item)) continue;
+    const baseVal = Math.max(1, item.sellValue + item.upgradeLevel * 15);
+    const unitVal = Math.max(1, Math.round(baseVal * diaryMult));
+    const qty = Math.max(1, item.quantity);
+    count += qty;
+    totalGold += unitVal * qty;
+    itemIds.push(item.id);
+  }
+
+  return { count, totalGold, itemIds };
+}
+
 export interface StatDeltaEntry {
   key: keyof StatBlock;
   label: string;
