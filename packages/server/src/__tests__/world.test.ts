@@ -608,8 +608,8 @@ describe('Lutik MMORPG Core Systems', () => {
       if (m.id !== spider.id && m.id !== firstSlime.id) meadowsZone.monsters.delete(m.id);
     }
 
-    // Stand 3.8 tiles west of Briar Spider so it fires a 2-shot venom V-spread
-    ranger.x = spider.x - 3.8;
+    // Stand 2.8 tiles west of Briar Spider (inside its tightened 3.0 aggroRange) so it fires a 2-shot venom V-spread
+    ranger.x = spider.x - 2.8;
     ranger.y = spider.y;
     const hpStart = ranger.hp;
     let enemyProjectilesSeen = 0;
@@ -634,10 +634,10 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, firedAt + 1400);
     expect(ranger.hp).toBe(hpStart); // Completely dodged!
 
-    // Now stand still in front of an Emerald Slime and verify un-dodged enemy projectiles DO deal damage!
+    // Now stand still in front of an Emerald Slime (inside its tightened 2.6 aggroRange) and verify un-dodged enemy projectiles DO deal damage!
     const slime = getSnap()!.monsters.find((m) => m.templateId === 'emerald_slime')!;
     expect(slime).toBeTruthy();
-    ranger.x = slime.x - 2.6;
+    ranger.x = slime.x - 2.3;
     ranger.y = slime.y;
     for (let t = 4050; t <= 8200; t += 50) {
       world.tick(t);
@@ -1118,7 +1118,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const boar = getSnap()!.monsters.find((m) => m.templateId === 'wild_boar')!;
     expect(boar).toBeTruthy();
     const boarStartX = boar.x;
-    knight.x = boar.x - 3.4;
+    knight.x = boar.x - 3.2;
     knight.y = boar.y;
     const hpBeforeCharge = knight.hp;
 
@@ -1187,7 +1187,7 @@ describe('Lutik MMORPG Core Systems', () => {
     // 3. Briar Spider shoots themed 'web' balls and sets ranged attack animation fields
     const spider = getSnap()!.monsters.find((m) => m.templateId === 'briar_spider')!;
     expect(spider).toBeTruthy();
-    knight.x = spider.x - 3.5;
+    knight.x = spider.x - 2.8;
     knight.y = spider.y;
     let sawWebProjectile = false;
     let sawSpiderRangedAnim = false;
@@ -1267,7 +1267,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
     const archer = getSnap()!.monsters.find((m) => m.templateId === 'bone_archer')!;
     expect(archer).toBeTruthy();
-    knight.x = archer.x - 3.6;
+    knight.x = archer.x - 3.0;
     knight.y = archer.y;
     let sawBoneArrow = false;
     for (let t = 11700; t <= 13800; t += 50) {
@@ -4675,8 +4675,8 @@ describe('Lutik MMORPG Core Systems', () => {
       if (m.id !== skel.id) meadows.monsters.delete(m.id);
     }
 
-    // Stand 3.8 tiles away (inside aggroRange, outside melee range) -> skeleton walks right up and swings!
-    hero.x = skel.x - 3.8;
+    // Stand 2.8 tiles away (inside tightened 3.0 aggroRange, outside melee range) -> skeleton walks right up and swings!
+    hero.x = skel.x - 2.8;
     hero.y = skel.y;
     const hpStart = hero.hp;
     let skelProjectiles = 0;
@@ -5176,6 +5176,9 @@ describe('Lutik MMORPG Core Systems', () => {
     const startY = skel.y;
     runner.x = skel.x - 4.5;
     runner.y = skel.y;
+    // Pull aggro from 4.5 tiles away (outside passive aggroRange) so the skeleton walks smoothly across 1s!
+    skel.targetPlayerId = runner.id;
+    skel.threatTable.set(runner.id, 30);
 
     let movingTicks = 0;
     let maxChaseStep = 0;
@@ -5242,15 +5245,15 @@ describe('Lutik MMORPG Core Systems', () => {
       expect(boar.chargeState ?? null).toBeNull();
     }
 
-    // Walk into sight range -> Wild Boar aggros and launches its 1st charge
-    hero.x = boar.x - 3.3;
+    // Walk into sight range (3.2 <= 3.4 aggroRange) -> Wild Boar aggros and launches its 1st charge
+    hero.x = boar.x - 3.2;
     hero.y = boar.y;
     let windupCount = 0;
     let prevWindup = false;
     for (let t = 4600; t <= 11_500; t += 100) {
-      // Keep hero 3.3 tiles away after the first charge finishes so only cooldown gates a second charge
+      // Keep hero 3.2 tiles away after the first charge finishes so only cooldown gates a second charge
       if (t >= 6800 && boar.chargeState !== 'charging' && boar.chargeState !== 'windup') {
-        hero.x = Math.max(2, boar.x - 3.3);
+        hero.x = Math.max(2, boar.x - 3.2);
         hero.y = boar.y;
       }
       world.tick(t);
@@ -5261,6 +5264,172 @@ describe('Lutik MMORPG Core Systems', () => {
     // Over 7 seconds of combat, hog charges ONLY once (9.5s cooldown prevents rapid charge spam!)
     expect(windupCount).toBe(1);
     expect(boar.targetPlayerId).toBe(hero.id);
+  });
+
+  it('reduces passive proximity aggro range so monsters ignore distant passersby unless attacked', async () => {
+    // 1. Verify all regular combat monsters have tightened passive aggroRange (<= 3.6) and bosses <= 6.0
+    for (const tpl of Object.values(MONSTER_TEMPLATES)) {
+      if (tpl.isTrainingDummy || tpl.id === 'treasure_goblin') continue;
+      if (tpl.isBoss) {
+        expect(tpl.aggroRange, `${tpl.id} boss aggroRange`).toBeLessThanOrEqual(6.0);
+      } else {
+        expect(tpl.aggroRange, `${tpl.id} aggroRange`).toBeLessThanOrEqual(3.6);
+      }
+    }
+
+    // 2. Stand 4.6 tiles from Skeleton Swordsman (aggroRange 3.0) -> stays calmly unaggroed!
+    const world = new GameWorld(new MemoryCharacterStore(), () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const ranger = await world.addPlayer('CarefulPuller', 'ranger', (m) => msgs.push(m));
+    ranger.hp = 400;
+    ranger.maxHp = 400;
+    ranger.x = 22;
+    ranger.y = 8;
+    world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    world.tick(1050);
+
+    type MobDebug = {
+      id: string;
+      templateId: string;
+      x: number;
+      y: number;
+      hp: number;
+      targetPlayerId: string | null;
+      threatTable: Map<string, number>;
+    };
+    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get('meadows')!;
+    const skel = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
+    for (const m of Array.from(meadows.monsters.values())) {
+      if (m.id !== skel.id) meadows.monsters.delete(m.id);
+    }
+    skel.x = 12;
+    skel.y = 9;
+    skel.targetPlayerId = null;
+    skel.threatTable.clear();
+
+    // Stand 4.6 tiles west -> outside passive 3.0 aggroRange, stays completely unaggroed!
+    ranger.x = 7.4;
+    ranger.y = 9;
+    for (let t = 1100; t <= 2100; t += 100) {
+      world.tick(t);
+      expect(skel.targetPlayerId).toBeNull();
+    }
+
+    // 3. Shoot an arrow at the skeleton from 4.6 tiles away -> immediately pulls aggro and skeleton walks over!
+    const skelHpBefore = skel.hp;
+    const skelXBefore = skel.x;
+    world.handleMessage(ranger.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, 2150);
+    world.tick(2200);
+    world.handleMessage(ranger.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: false }, 2210);
+    for (let t = 2250; t <= 3400; t += 50) {
+      world.tick(t);
+    }
+    expect(skel.hp).toBeLessThan(skelHpBefore);
+    expect(skel.targetPlayerId).toBe(ranger.id);
+    expect(skel.x).toBeLessThan(skelXBefore - 0.5);
+  });
+
+  it('lets ranged enemies decide not to approach (slimes always hold ground, other ranged foes can hold or stop at range)', async () => {
+    expect(MONSTER_TEMPLATES.emerald_slime.rangedHoldChance).toBe(1.0);
+    expect(MONSTER_TEMPLATES.briar_spider.rangedHoldChance).toBeGreaterThan(0);
+
+    type MobDebug = {
+      id: string;
+      templateId: string;
+      x: number;
+      y: number;
+      targetPlayerId: string | null;
+      threatTable: Map<string, number>;
+      rangedHoldGround: boolean | null;
+    };
+
+    // 1. Emerald Slime ALWAYS holds its ground when aggroed — spits acid from range without walking up to you!
+    const slimeWorld = new GameWorld(new MemoryCharacterStore(), () => 0.99);
+    const slimeMsgs: ServerMessage[] = [];
+    const wizard = await slimeWorld.addPlayer('SlimeTester', 'wizard', (m) => slimeMsgs.push(m));
+    wizard.hp = 500;
+    wizard.maxHp = 500;
+    wizard.x = 22;
+    wizard.y = 8;
+    slimeWorld.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    slimeWorld.tick(1050);
+
+    const sZone = (slimeWorld as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get('meadows')!;
+    const slime = Array.from(sZone.monsters.values()).find((m) => m.templateId === 'emerald_slime')!;
+    for (const m of Array.from(sZone.monsters.values())) {
+      if (m.id !== slime.id) sZone.monsters.delete(m.id);
+    }
+    slime.x = 14;
+    slime.y = 9;
+    slime.targetPlayerId = wizard.id;
+    slime.threatTable.set(wizard.id, 25);
+    slime.rangedHoldGround = null;
+    wizard.x = 9.6; // 4.4 tiles west (inside slime's 5.2 shooting range!)
+    wizard.y = 9;
+
+    let sawSlimeShot = false;
+    for (let t = 1100; t <= 3400; t += 100) {
+      slimeWorld.tick(t);
+      const st = [...slimeMsgs].reverse().find((m) => m.type === 'state');
+      if (st && st.type === 'state' && st.snapshot.projectiles.some((p) => p.ownerId === slime.id)) {
+        sawSlimeShot = true;
+      }
+    }
+    expect(slime.rangedHoldGround).toBe(true);
+    expect(sawSlimeShot).toBe(true);
+    // Slime held its exact spot and did NOT walk closer!
+    expect(Math.hypot(slime.x - 14, slime.y - 9)).toBeLessThan(0.01);
+
+    // 2. Briar Spider with rng < rangedHoldChance decides NOT to approach; with rng >= rangedHoldChance stops at preferredRange (4.6)
+    const holdSpiderWorld = new GameWorld(new MemoryCharacterStore(), () => 0.1);
+    const holdHero = await holdSpiderWorld.addPlayer('SpiderHold', 'ranger', () => {});
+    holdHero.x = 22;
+    holdHero.y = 8;
+    holdSpiderWorld.handleMessage(holdHero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    holdSpiderWorld.tick(1050);
+    const hZone = (holdSpiderWorld as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get('meadows')!;
+    const holdSpider = Array.from(hZone.monsters.values()).find((m) => m.templateId === 'briar_spider')!;
+    for (const m of Array.from(hZone.monsters.values())) {
+      if (m.id !== holdSpider.id) hZone.monsters.delete(m.id);
+    }
+    holdSpider.x = 15;
+    holdSpider.y = 9;
+    holdSpider.targetPlayerId = holdHero.id;
+    holdSpider.threatTable.set(holdHero.id, 25);
+    holdSpider.rangedHoldGround = null;
+    holdHero.x = 8.5; // 6.5 tiles west
+    holdHero.y = 9;
+    for (let t = 1100; t <= 2600; t += 100) {
+      holdSpiderWorld.tick(t);
+    }
+    expect(holdSpider.rangedHoldGround).toBe(true);
+    expect(Math.hypot(holdSpider.x - 15, holdSpider.y - 9)).toBeLessThan(0.01);
+
+    const advanceSpiderWorld = new GameWorld(new MemoryCharacterStore(), () => 0.9);
+    const advHero = await advanceSpiderWorld.addPlayer('SpiderAdv', 'ranger', () => {});
+    advHero.x = 22;
+    advHero.y = 8;
+    advanceSpiderWorld.handleMessage(advHero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    advanceSpiderWorld.tick(1050);
+    const aZone = (advanceSpiderWorld as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get('meadows')!;
+    const advSpider = Array.from(aZone.monsters.values()).find((m) => m.templateId === 'briar_spider')!;
+    for (const m of Array.from(aZone.monsters.values())) {
+      if (m.id !== advSpider.id) aZone.monsters.delete(m.id);
+    }
+    advSpider.x = 15;
+    advSpider.y = 9;
+    advSpider.targetPlayerId = advHero.id;
+    advSpider.threatTable.set(advHero.id, 25);
+    advSpider.rangedHoldGround = null;
+    advHero.x = 8.5; // 6.5 tiles west -> spider advances only to comfortable preferredRange (4.6) and stops!
+    advHero.y = 9;
+    for (let t = 1100; t <= 3500; t += 100) {
+      advanceSpiderWorld.tick(t);
+    }
+    expect(advSpider.rangedHoldGround).toBe(false);
+    const finalSpiderDist = Math.hypot(advSpider.x - advHero.x, advSpider.y - advHero.y);
+    expect(finalSpiderDist).toBeGreaterThanOrEqual(4.3);
+    expect(finalSpiderDist).toBeLessThanOrEqual(4.9);
   });
 });
 
