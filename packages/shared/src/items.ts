@@ -1506,6 +1506,32 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     sellValue: 340,
     stackable: false,
     defaultRarity: 'epic'
+  },
+  slayer_helm: {
+    id: 'slayer_helm',
+    name: 'Black Slayer Helm',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 1,
+    baseStats: { attack: 6, magic: 6, defense: 12, maxHp: 45, critChance: 5 },
+    icon: 'helm',
+    description: 'Forged by Slayer Master Vex. Grants +15% Damage & +10% Crit Chance against your active Slayer task!',
+    sellValue: 180,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  imbued_heart_charm: {
+    id: 'imbued_heart_charm',
+    name: 'Imbued Heart Charm',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 3,
+    baseStats: { attack: 10, magic: 12, defense: 8, maxHp: 55, maxMp: 40, critChance: 8 },
+    icon: 'amulet',
+    description: 'Pulsing crystalline trophy heart dropped by Superior Slayer Monsters or redeemed from Slayer Master Vex.',
+    sellValue: 360,
+    stackable: false,
+    defaultRarity: 'mythic'
   }
 };
 

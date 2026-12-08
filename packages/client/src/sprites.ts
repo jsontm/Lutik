@@ -363,7 +363,7 @@ function drawRanger32(pose: WalkPose): HTMLCanvasElement {
   return applyPixelOutline(c, '#181f16');
 }
 
-function drawNpc32(role: 'blacksmith' | 'pq' | 'healer' | 'merchant' | 'angler' | 'banker' | 'miner'): HTMLCanvasElement {
+function drawNpc32(role: 'blacksmith' | 'pq' | 'healer' | 'merchant' | 'angler' | 'banker' | 'miner' | 'slayer'): HTMLCanvasElement {
   const c = makeCanvas(32, 32, (ctx) => {
     // Grounded boots on bottom row 27..30 (outline on row 31)
     const bootCol = role === 'healer' ? '#574a3e' : '#3d2a1c';
@@ -514,6 +514,30 @@ function drawNpc32(role: 'blacksmith' | 'pq' | 'healer' | 'merchant' | 'angler' 
       px(ctx, 13, 10, '#1f1b18', 2, 2);
       px(ctx, 18, 10, '#1f1b18', 2, 2);
       px(ctx, 12, 13, '#6b4226', 8, 2); // stout beard
+    } else if (role === 'slayer') {
+      // Vex the Slayer Master: Obsidian-crimson slayer cloak, skull pauldron, glowing crimson hood & twin jagged blades
+      px(ctx, 8, 13, '#1f171c', 16, 13);
+      px(ctx, 10, 14, '#7f1d1d', 12, 10);
+      px(ctx, 11, 15, '#b91c1c', 8, 6);
+      px(ctx, 11, 19, '#1c1917', 10, 2);
+      px(ctx, 14, 19, '#facc15', 4, 2); // gold skull belt buckle
+      // Bone skull pauldron on left shoulder
+      px(ctx, 7, 13, '#e7e5e4', 5, 4);
+      px(ctx, 8, 14, '#1c1917', 1, 1);
+      px(ctx, 10, 14, '#1c1917', 1, 1);
+      // Curved crimson-runed slayer blade held upright
+      px(ctx, 24, 5, '#cbd5e1', 2, 15);
+      px(ctx, 25, 5, '#ffffff', 1, 11);
+      px(ctx, 24, 9, '#f43f5e', 2, 3); // glowing slayer rune on blade
+      px(ctx, 22, 19, '#eab308', 6, 2);
+      // Shadowed hooded head with glowing crimson hunter eyes & horned crest
+      px(ctx, 9, 3, '#18141a', 14, 7);
+      px(ctx, 10, 2, '#991b1b', 12, 2);
+      px(ctx, 8, 2, '#e7e5e4', 2, 3); // horn left
+      px(ctx, 22, 2, '#e7e5e4', 2, 3); // horn right
+      px(ctx, 11, 7, '#271e24', 10, 6);
+      px(ctx, 13, 9, '#fb7185', 2, 2); // glowing crimson eyes
+      px(ctx, 18, 9, '#fb7185', 2, 2);
     }
   });
 
@@ -1562,6 +1586,7 @@ export class SpriteAtlas {
     this.npcs.set('npc_angler', drawNpc32('angler'));
     this.npcs.set('npc_banker', drawNpc32('banker'));
     this.npcs.set('npc_miner', drawNpc32('miner'));
+    this.npcs.set('npc_slayer', drawNpc32('slayer'));
 
     this.monsters = buildMonsters32();
     this.objects = buildObjects32();

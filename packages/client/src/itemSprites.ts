@@ -600,6 +600,10 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawRing24();
     case 'pq_wing_cloak':
       return drawCape24('starlight');
+    case 'slayer_helm':
+      return drawSlayerHelm24();
+    case 'imbued_heart_charm':
+      return drawImbuedHeart24();
   }
 
   // Fallback by template icon category
@@ -1211,6 +1215,60 @@ function drawPqToken24(): HTMLCanvasElement {
     px(ctx, 11, 11, '#ffffff', 2, 2);
   });
   return applyPixelOutline(c, '#181410');
+}
+
+function drawSlayerHelm24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Iconic OSRS Black Slayer Helmet with curved bone horns, spiked obsidian faceplate & crimson visor
+    // Curved ivory horns
+    px(ctx, 3, 4, '#e7e5e4', 3, 4);
+    px(ctx, 4, 3, '#ffffff', 2, 2);
+    px(ctx, 18, 4, '#e7e5e4', 3, 4);
+    px(ctx, 18, 3, '#ffffff', 2, 2);
+    // Dark obsidian helm dome
+    px(ctx, 6, 5, '#18181b', 12, 13);
+    px(ctx, 7, 4, '#27272a', 10, 12);
+    px(ctx, 8, 5, '#3f3f46', 4, 4); // highlight
+    // Crimson slayer crest stripe
+    px(ctx, 11, 3, '#dc2626', 2, 7);
+    px(ctx, 11, 4, '#f87171', 1, 4);
+    // Glowing crimson visor eyes
+    px(ctx, 7, 10, '#09090b', 10, 3);
+    px(ctx, 8, 11, '#f43f5e', 3, 2);
+    px(ctx, 13, 11, '#f43f5e', 3, 2);
+    px(ctx, 9, 11, '#fecdd3', 1, 1);
+    px(ctx, 14, 11, '#fecdd3', 1, 1);
+    // Spiked jaw guard & face mask grille
+    px(ctx, 7, 14, '#52525b', 10, 5);
+    px(ctx, 8, 15, '#18181b', 2, 3);
+    px(ctx, 11, 15, '#18181b', 2, 3);
+    px(ctx, 14, 15, '#18181b', 2, 3);
+    px(ctx, 9, 19, '#a1a1aa', 6, 1);
+  });
+  return applyPixelOutline(c, '#0c0a0d');
+}
+
+function drawImbuedHeart24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // OSRS Mythic Imbued Heart — pulsing arcane magenta-violet crystalline heart
+    px(ctx, 5, 7, '#581c87', 14, 7);
+    px(ctx, 6, 5, '#7e22ce', 5, 5);
+    px(ctx, 13, 5, '#7e22ce', 5, 5);
+    px(ctx, 6, 8, '#a855f7', 12, 7);
+    px(ctx, 8, 14, '#9333ea', 8, 4);
+    px(ctx, 10, 17, '#7e22ce', 4, 3);
+    px(ctx, 11, 19, '#581c87', 2, 2);
+    // Radiant pulsing inner core
+    px(ctx, 7, 7, '#e879f9', 4, 4);
+    px(ctx, 13, 7, '#d946ef', 4, 4);
+    px(ctx, 9, 10, '#f5d0fe', 6, 4);
+    px(ctx, 10, 11, '#ffffff', 3, 2);
+    // Arcane energy sparkles
+    px(ctx, 4, 4, '#f0abfc', 1, 1);
+    px(ctx, 19, 5, '#e879f9', 1, 1);
+    px(ctx, 18, 16, '#f5d0fe', 1, 1);
+  });
+  return applyPixelOutline(c, '#1c0829');
 }
 
 const itemCanvasCache = new Map<string, HTMLCanvasElement>();

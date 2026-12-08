@@ -169,6 +169,20 @@ export interface PlayerSkills {
   cooking: SkillProgress;
   mining: SkillProgress;
   smithing: SkillProgress;
+  slayer: SkillProgress;
+}
+
+export type SlayerUnlockId = 'slayer_helm' | 'superior_foes' | 'task_extension';
+
+export interface SlayerTaskState {
+  monsterTemplateId: string;
+  monsterName: string;
+  zoneId: string;
+  zoneName: string;
+  required: number;
+  killed: number;
+  assignedAt: number;
+  extended?: boolean;
 }
 
 export type EquipmentMap = Partial<Record<EquipSlot, ItemInstance>>;
@@ -388,6 +402,12 @@ export interface PlayerState {
   quests?: Record<string, QuestProgressRecord>; // compact per-quest progress map (unstarted quests omitted -> 0 bytes)
   pinnedQuestId?: string | null; // active quest pinned to the HUD mini-tracker
   damageSkin?: DamageSkinId; // MapleStory-style collectible floating combat number skin
+  slayerTask?: SlayerTaskState | null; // active OSRS Slayer assignment
+  slayerPoints?: number;
+  slayerStreak?: number;
+  slayerCompletedTotal?: number;
+  slayerBlockedMonsters?: string[];
+  slayerUnlocks?: SlayerUnlockId[];
   spellCooldowns: Record<string, number>; // spellId -> timestamp ms when ready
   targetId: string | null;
   partyId: string | null;
@@ -461,6 +481,7 @@ export interface MonsterState {
   level: number;
   isBoss: boolean;
   isElite?: boolean;
+  isSuperior?: boolean;
   affixes?: EliteAffixId[];
   eliteShieldHp?: number;
   isTreasureGoblin?: boolean;
@@ -495,7 +516,7 @@ export interface GroundLoot {
 export interface NpcState {
   id: string;
   name: string;
-  role: 'blacksmith' | 'healer' | 'pq_guide' | 'merchant' | 'skilling_vendor' | 'banker' | 'miner';
+  role: 'blacksmith' | 'healer' | 'pq_guide' | 'merchant' | 'skilling_vendor' | 'banker' | 'miner' | 'slayer_master';
   x: number;
   y: number;
   sprite: string;
@@ -934,6 +955,12 @@ export type ClientMessage =
   | { type: 'sell_all_junk' }
   | { type: 'pin_quest'; questId: string | null }
   | { type: 'set_damage_skin'; skinId: DamageSkinId }
+  | { type: 'slayer_assign_task' }
+  | { type: 'slayer_skip_task' }
+  | { type: 'slayer_block_task' }
+  | { type: 'slayer_unblock_monster'; monsterTemplateId: string }
+  | { type: 'slayer_buy_unlock'; unlockId: SlayerUnlockId }
+  | { type: 'slayer_buy_reward'; templateId: string }
   | { type: 'chat'; channel: 'global' | 'party' | 'guild'; text: string }
   | { type: 'ping'; clientTime: number };
 

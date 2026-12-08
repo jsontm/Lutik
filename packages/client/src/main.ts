@@ -407,6 +407,7 @@ const dockBadgeInventory = document.getElementById('dock-badge-inventory');
 const dockBadgeTalents = document.getElementById('dock-badge-talents');
 const dockBadgeParty = document.getElementById('dock-badge-party');
 const dockBadgeGuild = document.getElementById('dock-badge-guild');
+const dockBadgeSlayer = document.getElementById('dock-badge-slayer');
 let activeDialogue: NpcDialoguePayload | null = null;
 let questCompleteEvent: QuestCompleteEvent | null = null;
 const npcSpriteUrlCache = new Map<string, string>();
@@ -1173,6 +1174,7 @@ network.subscribe((msg: ServerMessage) => {
       else if (msg.npc.role === 'merchant') openGameModal('merchant');
       else if (msg.npc.role === 'skilling_vendor' || msg.npc.role === 'miner') openGameModal('skilling_vendor');
       else if (msg.npc.role === 'banker') openGameModal('bank');
+      else if (msg.npc.role === 'slayer_master') openGameModal('slayer');
       break;
 
     case 'npc_dialogue':
@@ -2212,6 +2214,8 @@ function getModalIconKey(id: ModalId): MenuIconKey {
     case 'cooking':
     case 'skilling_vendor':
       return 'skills';
+    case 'slayer':
+      return 'slayer';
     case 'quests':
     case 'dialogue':
     case 'quest_complete':
@@ -2636,6 +2640,11 @@ function refreshOpenModalIfChanged(): void {
     qc: selfPlayer.quickConsumables,
     qu: selfPlayer.quests,
     pinQ: selfPlayer.pinnedQuestId ?? null,
+    slTask: selfPlayer.slayerTask ?? null,
+    slPts: selfPlayer.slayerPoints ?? 0,
+    slStr: selfPlayer.slayerStreak ?? 0,
+    slBlk: selfPlayer.slayerBlockedMonsters ?? [],
+    slUnl: selfPlayer.slayerUnlocks ?? [],
     selQ: selectedQuestId,
     qFilt: questFilter,
     qSrch: questSearch,
@@ -3130,6 +3139,18 @@ function updateHud(): void {
     }
     dockPartyBtn.classList.toggle('has-points', hasPartyInvite);
   }
+  if (dockBadgeSlayer) {
+    const task = selfPlayer.slayerTask;
+    if (task && task.killed < task.required) {
+      dockBadgeSlayer.hidden = false;
+      dockBadgeSlayer.textContent = `${task.killed}/${task.required}`;
+    } else if ((selfPlayer.slayerPoints ?? 0) >= 25) {
+      dockBadgeSlayer.hidden = false;
+      dockBadgeSlayer.textContent = `${selfPlayer.slayerPoints}p`;
+    } else {
+      dockBadgeSlayer.hidden = true;
+    }
+  }
 
   const hpPct = Math.max(0, Math.min(100, (selfPlayer.hp / Math.max(1, selfPlayer.maxHp)) * 100));
   const mpPct = Math.max(0, Math.min(100, (selfPlayer.mp / Math.max(1, selfPlayer.maxMp)) * 100));
@@ -3324,8 +3345,17 @@ function updateHud(): void {
                   ? 'Shop'
                   : bestNpc.role === 'pq_guide'
                     ? 'PQ'
-                    : 'Talk';
-    npcNearbyBadge.textContent = questMarker === 'turnin' ? '?' : questMarker === 'available' ? '!' : '💬';
+                    : bestNpc.role === 'slayer_master'
+                      ? 'Slayer'
+                      : 'Talk';
+    npcNearbyBadge.textContent =
+      questMarker === 'turnin'
+        ? '?'
+        : questMarker === 'available'
+          ? '!'
+          : bestNpc.role === 'slayer_master'
+            ? '☠'
+            : '💬';
     npcNearbyLabel.textContent = `${roleVerb}: ${shortName}`;
     btnNpcNearby.classList.toggle('npc-pill-quest', questMarker === 'turnin' || questMarker === 'available');
     btnNpcNearby.title = `Interact with ${bestNpc.name} (T)`;
@@ -3366,11 +3396,13 @@ function updateHud(): void {
         : '';
     targetName.textContent = targeted.isBoss
       ? `♛ ${targeted.name}${affixNote}`
-      : targeted.isTreasureGoblin
-        ? `💰 ${targeted.name}`
-        : targeted.isElite
-          ? `★ ${targeted.name}${affixNote}`
-          : targeted.name;
+      : targeted.isSuperior
+        ? `☠ ${targeted.name} [SUPERIOR]`
+        : targeted.isTreasureGoblin
+          ? `💰 ${targeted.name}`
+          : targeted.isElite
+            ? `★ ${targeted.name}${affixNote}`
+            : targeted.name;
     targetLevel.textContent = `Lv.${targeted.level}`;
     targetHpFill.style.width = `${Math.max(0, (targeted.hp / Math.max(1, targeted.maxHp)) * 100)}%`;
     targetHpText.textContent =

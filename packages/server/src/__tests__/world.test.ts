@@ -3097,6 +3097,116 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'set_damage_skin', skinId: 'ember' }, 1500);
     expect(hero.damageSkin).toBe('ember');
   });
+
+  it('supports OSRS Slayer Skill, Slayer Master Vex, Streak Points, Skip/Block, Black Slayer Helm bonus, and Superior Monsters', async () => {
+    const store = new MemoryCharacterStore();
+    // Deterministic low RNG (0.02 < 0.08) triggers Superior Monster spawn & Mythic Imbued Heart drop!
+    const world = new GameWorld(store, () => 0.02);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('SlayerHero', 'knight', (m) => msgs.push(m));
+    hero.level = 5;
+
+    // 1. Vex the Slayer Master stands in Valenhold Haven and opens the Slayer modal
+    const vex = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_slayer')!;
+    expect(vex).toBeTruthy();
+    expect(vex.role).toBe('slayer_master');
+    hero.x = vex.x;
+    hero.y = vex.y + 1;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_npc', npcId: 'npc_slayer' }, 1000);
+    expect(msgs.some((m) => m.type === 'npc_open' && m.npc.id === 'npc_slayer')).toBe(true);
+
+    // 2. Request a Slayer Task -> assigns Emerald Slime with rng=0.02
+    world.handleMessage(hero.id, { type: 'slayer_assign_task' }, 1050);
+    expect(hero.slayerTask).toBeTruthy();
+    expect(hero.slayerTask!.monsterTemplateId).toBe('emerald_slime');
+    const assignedReq = hero.slayerTask!.required;
+    expect(assignedReq).toBeGreaterThanOrEqual(8);
+
+    // 3. Unlock Slayer Helm Mastery (40 pts) & Bigger & Badder (30 pts)
+    hero.slayerPoints = 120;
+    world.handleMessage(hero.id, { type: 'slayer_buy_unlock', unlockId: 'slayer_helm' }, 1100);
+    expect(hero.slayerUnlocks).toContain('slayer_helm');
+    const helm = hero.inventory.find((i) => i.templateId === 'slayer_helm')!;
+    expect(helm).toBeTruthy();
+    expect(hero.collectionLog?.slayer_helm ?? 0).toBeGreaterThanOrEqual(1);
+    world.handleMessage(hero.id, { type: 'equip_item', itemId: helm.id }, 1120);
+    expect(hero.equipment.helm?.templateId).toBe('slayer_helm');
+
+    world.handleMessage(hero.id, { type: 'slayer_buy_unlock', unlockId: 'superior_foes' }, 1150);
+    expect(hero.slayerUnlocks).toContain('superior_foes');
+    expect(hero.slayerPoints).toBe(50);
+
+    // 4. Travel to Whispering Meadows and kill an Emerald Slime -> advances Slayer task, grants Slayer XP & spawns Superior Monster!
+    const toMeadows = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.targetZoneId === 'meadows')!;
+    hero.x = toMeadows.x;
+    hero.y = toMeadows.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: toMeadows.id }, 1200);
+    expect(hero.zoneId).toBe('meadows');
+
+    const meadowsZone = (
+      world as unknown as {
+        zones: Map<
+          string,
+          {
+            monsters: Map<
+              string,
+              { id: string; templateId: string; name: string; hp: number; maxHp: number; x: number; y: number; isSuperior?: boolean }
+            >;
+            loot: Map<string, { item?: { templateId: string } }>;
+          }
+        >;
+      }
+    ).zones.get('meadows')!;
+
+    const slime = Array.from(meadowsZone.monsters.values()).find((m) => m.templateId === 'emerald_slime')!;
+    expect(slime).toBeTruthy();
+    hero.slayerTask!.killed = hero.slayerTask!.required - 1; // 1 kill left to test task completion + Superior spawn!
+    hero.slayerStreak = 4; // Completing this 5th task grants 3x Streak Bonus (+30 pts)!
+    slime.hp = 1;
+    hero.x = slime.x - 1;
+    hero.y = slime.y;
+    world.handleMessage(hero.id, { type: 'target', monsterId: slime.id, hold: false }, 1300);
+    world.tick(1350);
+
+    // Task completed -> streak 5 (+30 pts!), Slayer XP gained, AND a glowing Superior Monster spawned!
+    expect(hero.slayerTask).toBeNull();
+    expect(hero.slayerStreak).toBe(5);
+    expect(hero.slayerCompletedTotal).toBe(1);
+    expect(hero.slayerPoints).toBe(80); // 50 + 30 (5th task 3x bonus!)
+    expect(hero.skills.slayer.xp > 0 || hero.skills.slayer.level > 1).toBe(true);
+
+    const superior = Array.from(meadowsZone.monsters.values()).find((m) => m.isSuperior);
+    expect(superior).toBeTruthy();
+    expect(superior!.name).toBe('Choking Emerald Ooze');
+
+    // 5. Defeat the Superior Monster -> +10 Bonus Slayer Points, 10x Slayer XP, Mythic Imbued Heart drops, and Superior despawns cleanly!
+    const ptsBeforeSup = hero.slayerPoints!;
+    superior!.hp = 1;
+    hero.x = superior!.x - 1;
+    hero.y = superior!.y;
+    world.handleMessage(hero.id, { type: 'target', monsterId: superior!.id, hold: false }, 2900);
+    world.tick(2950);
+
+    expect(hero.slayerPoints).toBe(ptsBeforeSup + 10);
+    expect(meadowsZone.monsters.has(superior!.id)).toBe(false);
+    expect(Array.from(meadowsZone.loot.values()).some((l) => l.item?.templateId === 'imbued_heart_charm')).toBe(true);
+
+    // 6. Test Skip (preserves streak!) & Block / Unblock
+    world.handleMessage(hero.id, { type: 'slayer_assign_task' }, 3100);
+    const taskBeforeSkip = hero.slayerTask!.monsterTemplateId;
+    world.handleMessage(hero.id, { type: 'slayer_skip_task' }, 3150);
+    expect(hero.slayerStreak).toBe(5); // Streak preserved!
+    expect(hero.slayerTask!.monsterTemplateId).not.toBe(taskBeforeSkip);
+
+    const toBlock = hero.slayerTask!.monsterTemplateId;
+    world.handleMessage(hero.id, { type: 'slayer_block_task' }, 3200);
+    expect(hero.slayerTask).toBeNull();
+    expect(hero.slayerBlockedMonsters).toContain(toBlock);
+
+    world.handleMessage(hero.id, { type: 'slayer_unblock_monster', monsterTemplateId: toBlock }, 3250);
+    expect(hero.slayerBlockedMonsters).not.toContain(toBlock);
+  });
 });
 
 

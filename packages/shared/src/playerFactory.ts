@@ -163,6 +163,15 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   if (!parsed.skills.cooking) parsed.skills.cooking = createInitialSkill();
   if (!parsed.skills.mining) parsed.skills.mining = createInitialSkill();
   if (!parsed.skills.smithing) parsed.skills.smithing = createInitialSkill();
+  if (!parsed.skills.slayer) parsed.skills.slayer = createInitialSkill();
+  if (parsed.slayerTask === undefined) parsed.slayerTask = null;
+  if (typeof parsed.slayerPoints !== 'number' || !Number.isFinite(parsed.slayerPoints)) parsed.slayerPoints = 0;
+  if (typeof parsed.slayerStreak !== 'number' || !Number.isFinite(parsed.slayerStreak)) parsed.slayerStreak = 0;
+  if (typeof parsed.slayerCompletedTotal !== 'number' || !Number.isFinite(parsed.slayerCompletedTotal)) {
+    parsed.slayerCompletedTotal = 0;
+  }
+  if (!Array.isArray(parsed.slayerBlockedMonsters)) parsed.slayerBlockedMonsters = [];
+  if (!Array.isArray(parsed.slayerUnlocks)) parsed.slayerUnlocks = [];
 
   // Normalize flexible Q / E quick consumable bindings
   parsed.quickConsumables = getQuickConsumableSlots(parsed);
@@ -312,8 +321,15 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
       woodcutting: createInitialSkill(),
       cooking: createInitialSkill(),
       mining: createInitialSkill(),
-      smithing: createInitialSkill()
+      smithing: createInitialSkill(),
+      slayer: createInitialSkill()
     },
+    slayerTask: null,
+    slayerPoints: 0,
+    slayerStreak: 0,
+    slayerCompletedTotal: 0,
+    slayerBlockedMonsters: [],
+    slayerUnlocks: [],
     equipment,
     inventory,
     bank: [],

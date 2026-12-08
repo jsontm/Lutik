@@ -120,6 +120,22 @@ import {
   isDamageSkinUnlocked,
   isJunkSellableItem
 } from './qol.js';
+import {
+  getSlayerTaskPointReward,
+  hasSlayerHelmBonus,
+  isPlayerOnSlayerTaskFor,
+  rollSlayerTask,
+  SLAYER_BLOCK_COST,
+  SLAYER_HELM_CRIT_BONUS,
+  SLAYER_HELM_DMG_MULT,
+  SLAYER_MAX_BLOCKS,
+  SLAYER_POOL_BY_MONSTER,
+  SLAYER_SHOP_STOCK,
+  SLAYER_SKIP_COST,
+  SLAYER_UNLOCK_DEFS,
+  SUPERIOR_IMBUED_HEART_CHANCE,
+  SUPERIOR_SPAWN_CHANCE
+} from './slayer.js';
 import { getSubClassSpells, SPELLS } from './spells.js';
 import type {
   ActiveBuff,
@@ -156,6 +172,7 @@ import type {
   ScrollResult,
   ServerMessage,
   ShrineState,
+  SlayerUnlockId,
   SpellBuffSpec,
   StatBlock,
   SubClassId,
@@ -385,6 +402,8 @@ export class GameWorld {
     y: number,
     opts?: {
       isElite?: boolean;
+      isSuperior?: boolean;
+      customName?: string;
       affixes?: EliteAffixId[];
       isTreasureGoblin?: boolean;
       hpScale?: number;
@@ -395,18 +414,23 @@ export class GameWorld {
     if (!tpl) return null;
     const id = `mon_${generateId().slice(0, 8)}`;
     const isElite = Boolean(opts?.isElite);
+    const isSuperior = Boolean(opts?.isSuperior);
     const isTreasureGoblin = Boolean(opts?.isTreasureGoblin || templateId === 'treasure_goblin');
     const affixes = opts?.affixes && opts.affixes.length > 0 ? [...opts.affixes] : undefined;
-    const hpScale = (opts?.hpScale ?? 1) * (isElite && !tpl.isBoss ? 1.65 : 1);
-    const atkScale = (opts?.atkScale ?? 1) * (isElite && !tpl.isBoss ? 1.25 : 1);
+    const hpScale = (opts?.hpScale ?? 1) * (isSuperior ? 2.8 : isElite && !tpl.isBoss ? 1.65 : 1);
+    const atkScale = (opts?.atkScale ?? 1) * (isSuperior ? 1.35 : isElite && !tpl.isBoss ? 1.25 : 1);
     const maxHp = Math.max(10, Math.round(tpl.maxHp * hpScale));
     const eliteShieldHp = affixes?.includes('shielded') ? Math.round(maxHp * 0.35) : undefined;
     const displayName =
-      isElite && !tpl.isBoss
-        ? `Champion ${tpl.name}`
-        : tpl.isBoss && zone.rift
-          ? `Rift Guardian ${tpl.name}`
-          : tpl.name;
+      opts?.customName
+        ? opts.customName
+        : isSuperior
+          ? `Superior ${tpl.name}`
+          : isElite && !tpl.isBoss
+            ? `Champion ${tpl.name}`
+            : tpl.isBoss && zone.rift
+              ? `Rift Guardian ${tpl.name}`
+              : tpl.name;
 
     const mon: ServerMonster = {
       id,
@@ -419,10 +443,11 @@ export class GameWorld {
       dir: 'down',
       hp: maxHp,
       maxHp,
-      level: tpl.level + (zone.rift ? Math.max(0, zone.rift.tierConfig.tier - 1) : 0),
+      level: tpl.level + (isSuperior ? 2 : 0) + (zone.rift ? Math.max(0, zone.rift.tierConfig.tier - 1) : 0),
       isBoss: tpl.isBoss,
       isTrainingDummy: Boolean(tpl.isTrainingDummy),
       isElite: isElite || undefined,
+      isSuperior: isSuperior || undefined,
       affixes,
       eliteShieldHp,
       isTreasureGoblin: isTreasureGoblin || undefined,
@@ -744,6 +769,24 @@ export class GameWorld {
         return;
       case 'set_damage_skin':
         this.handleSetDamageSkin(sp, msg.skinId);
+        return;
+      case 'slayer_assign_task':
+        this.handleSlayerAssignTask(sp, nowMs);
+        return;
+      case 'slayer_skip_task':
+        this.handleSlayerSkipTask(sp, nowMs);
+        return;
+      case 'slayer_block_task':
+        this.handleSlayerBlockTask(sp, nowMs);
+        return;
+      case 'slayer_unblock_monster':
+        this.handleSlayerUnblockMonster(sp, msg.monsterTemplateId);
+        return;
+      case 'slayer_buy_unlock':
+        this.handleSlayerBuyUnlock(sp, msg.unlockId, nowMs);
+        return;
+      case 'slayer_buy_reward':
+        this.handleSlayerBuyReward(sp, msg.templateId, nowMs);
         return;
       case 'buy_item':
         this.handleBuyItem(sp, msg.templateId, nowMs);
@@ -2014,9 +2057,12 @@ export class GameWorld {
   ): number {
     if (mon.hp <= 0) return 0;
     const tpl = MONSTER_TEMPLATES[mon.templateId];
+    const hasHelmTaskBonus = hasSlayerHelmBonus(sp.state, mon.templateId);
+    const effectivePower = hasHelmTaskBonus ? powerMultiplier * SLAYER_HELM_DMG_MULT : powerMultiplier;
+    const effectiveExtraCrit = hasHelmTaskBonus ? extraCrit + SLAYER_HELM_CRIT_BONUS : extraCrit;
     const roll = rollPlayerDamage(sp.state, tpl.defense, {
-      powerMultiplier,
-      extraCritChance: extraCrit,
+      powerMultiplier: effectivePower,
+      extraCritChance: effectiveExtraCrit,
       isFallbackRanged,
       nowMs,
       rng: this.rng
@@ -2210,7 +2256,7 @@ export class GameWorld {
     mon.targetPlayerId = null;
     this.resetMonsterCombatState(mon);
 
-    if (tpl.respawnMs > 0 && !zone.pq && !zone.rift) {
+    if (tpl.respawnMs > 0 && !zone.pq && !zone.rift && !mon.isSuperior) {
       mon.respawnAt = nowMs + tpl.respawnMs;
     } else {
       zone.monsters.delete(mon.id);
@@ -2433,6 +2479,158 @@ export class GameWorld {
       } else if (!mon.isTreasureGoblin) {
         zone.rift.kills += 1;
       }
+    }
+
+    this.processSlayerKill(killer, zone, mon, nowMs);
+  }
+
+  private processSlayerKill(killer: ServerPlayer, zone: ZoneRuntime, mon: ServerMonster, nowMs: number): void {
+    const poolEntry = SLAYER_POOL_BY_MONSTER[mon.templateId];
+    const onTask = isPlayerOnSlayerTaskFor(killer.state, mon.templateId);
+    if (!onTask && !mon.isSuperior) return;
+
+    if (!killer.state.skills.slayer) {
+      killer.state.skills.slayer = { level: 1, xp: 0, xpToNext: 100 };
+    }
+
+    const baseSlayerXp = poolEntry?.xpPerKill ?? Math.max(20, Math.round((MONSTER_TEMPLATES[mon.templateId]?.xpReward ?? 25) * 0.9));
+    const slayerXp = mon.isSuperior ? baseSlayerXp * 10 : baseSlayerXp;
+    const slayerLeveled = grantSkillXp(killer.state.skills.slayer, slayerXp);
+    killer.dirtySave = true;
+
+    if (slayerLeveled) {
+      this.emitEffect(zone.id, {
+        kind: 'skillup',
+        fromX: killer.state.x,
+        fromY: killer.state.y,
+        toX: killer.state.x,
+        toY: killer.state.y,
+        text: `SLAYER LV.${killer.state.skills.slayer.level}!`,
+        color: '#f43f5e',
+        timestamp: nowMs
+      });
+      killer.send({
+        type: 'toast',
+        text: `Slayer Level Up! You reached Slayer Lv.${killer.state.skills.slayer.level}!`,
+        tone: 'success'
+      });
+    }
+
+    // Superior Slayer Monster bonus rewards (10x Slayer XP above + 10 bonus points + Rare+ loot + Imbued Heart roll!)
+    if (mon.isSuperior) {
+      killer.state.slayerPoints = (killer.state.slayerPoints ?? 0) + 10;
+      const supPool = [
+        'valen_greatsword',
+        'frostweave_spire',
+        'windrunner_longbow',
+        'warden_plate',
+        'crown_of_embers',
+        'signet_of_lutik',
+        'starlight_mantle',
+        'starlight_pendant'
+      ];
+      const chosenTpl = supPool[Math.floor(this.rng() * supPool.length)];
+      const gearRar = rollRarity(this.rng, 'rare', 0.85);
+      const gear = createItemInstance(chosenTpl, { id: generateId(), rarity: gearRar, rng: this.rng });
+      this.spawnGroundLoot(
+        zone,
+        mon.x + 0.25,
+        mon.y,
+        { item: gear, rarity: gear.rarity, label: `[${RARITY_TABLE[gear.rarity].label}] ${gear.name}` },
+        nowMs
+      );
+      if (this.rng() < SUPERIOR_IMBUED_HEART_CHANCE) {
+        const heart = createItemInstance('imbued_heart_charm', { id: generateId(), rarity: 'mythic', rng: this.rng });
+        this.spawnGroundLoot(
+          zone,
+          mon.x - 0.25,
+          mon.y,
+          { item: heart, rarity: 'mythic', label: `[Mythic] ${heart.name}` },
+          nowMs
+        );
+        this.broadcastZoneToast(
+          zone.id,
+          `★ ${killer.state.name} received a Mythic Imbued Heart Charm from ${mon.name}!`,
+          'success'
+        );
+      }
+      killer.send({
+        type: 'toast',
+        text: `Superior Foe vanquished! +${slayerXp} Slayer XP & +10 Bonus Slayer Points!`,
+        tone: 'success'
+      });
+    }
+
+    if (!onTask || !killer.state.slayerTask) return;
+
+    const task = killer.state.slayerTask;
+    task.killed = Math.min(task.required, task.killed + 1);
+
+    // Chance to summon a glowing Superior Monster (Bigger & Badder unlock) on non-superior overworld kills
+    if (
+      !mon.isSuperior &&
+      !mon.isBoss &&
+      !zone.pq &&
+      !zone.rift &&
+      killer.state.slayerUnlocks?.includes('superior_foes') &&
+      this.rng() < SUPERIOR_SPAWN_CHANCE
+    ) {
+      const supName = poolEntry?.superiorName ?? `Superior ${mon.name}`;
+      const sup = this.spawnMonsterInZone(zone, mon.templateId, mon.x, mon.y, {
+        isSuperior: true,
+        customName: supName
+      });
+      if (sup) {
+        sup.targetPlayerId = killer.state.id;
+        this.emitEffect(zone.id, {
+          kind: 'warning',
+          fromX: mon.x,
+          fromY: mon.y,
+          toX: mon.x,
+          toY: mon.y,
+          text: '★ SUPERIOR FOE!',
+          color: '#e879f9',
+          timestamp: nowMs
+        });
+        this.broadcastZoneToast(
+          zone.id,
+          `★ A Superior Foe has appeared: ${supName}!`,
+          'warning'
+        );
+      }
+    }
+
+    // Complete Slayer Task when target count reached
+    if (task.killed >= task.required) {
+      const nextStreak = (killer.state.slayerStreak ?? 0) + 1;
+      killer.state.slayerStreak = nextStreak;
+      killer.state.slayerCompletedTotal = (killer.state.slayerCompletedTotal ?? 0) + 1;
+      const pts = getSlayerTaskPointReward(nextStreak, Boolean(task.extended));
+      killer.state.slayerPoints = (killer.state.slayerPoints ?? 0) + pts;
+      killer.state.slayerTask = null;
+      this.awardGuildContribution(killer, 25, nowMs);
+
+      const milestoneNote =
+        nextStreak % 10 === 0
+          ? ' (10-Task 5× Streak Bonus!)'
+          : nextStreak % 5 === 0
+            ? ' (5-Task 3× Streak Bonus!)'
+            : '';
+      this.emitEffect(zone.id, {
+        kind: 'levelup',
+        fromX: killer.state.x,
+        fromY: killer.state.y,
+        toX: killer.state.x,
+        toY: killer.state.y,
+        text: `SLAYER TASK DONE! +${pts} PTS`,
+        color: '#f43f5e',
+        timestamp: nowMs
+      });
+      killer.send({
+        type: 'toast',
+        text: `Slayer Task Complete! Streak #${nextStreak} • Earned +${pts} Slayer Points${milestoneNote}. Return to Vex for your next assignment!`,
+        tone: 'success'
+      });
     }
   }
 
@@ -3127,6 +3325,180 @@ export class GameWorld {
     sp.send({
       type: 'toast',
       text: `Damage Skin set to ${skin.name}!`,
+      tone: 'success'
+    });
+  }
+
+  private handleSlayerAssignTask(sp: ServerPlayer, nowMs: number): void {
+    if (sp.state.slayerTask && sp.state.slayerTask.killed < sp.state.slayerTask.required) {
+      sp.send({
+        type: 'toast',
+        text: `Finish or skip your current task first: ${sp.state.slayerTask.killed}/${sp.state.slayerTask.required} ${sp.state.slayerTask.monsterName}.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const task = rollSlayerTask(sp.state, this.rng);
+    task.assignedAt = nowMs;
+    sp.state.slayerTask = task;
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: `Vex assigned you: Slay ${task.required} ${task.monsterName} in ${task.zoneName}!`,
+      tone: 'success'
+    });
+  }
+
+  private handleSlayerSkipTask(sp: ServerPlayer, nowMs: number): void {
+    const current = sp.state.slayerTask;
+    if (!current) {
+      sp.send({ type: 'toast', text: 'You have no active Slayer task to skip.', tone: 'warning' });
+      return;
+    }
+    const pts = sp.state.slayerPoints ?? 0;
+    if (pts < SLAYER_SKIP_COST) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${SLAYER_SKIP_COST} Slayer Points to skip a task (you have ${pts}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+    sp.state.slayerPoints = pts - SLAYER_SKIP_COST;
+    const nextTask = rollSlayerTask(sp.state, this.rng, current.monsterTemplateId);
+    nextTask.assignedAt = nowMs;
+    sp.state.slayerTask = nextTask;
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: `Task skipped (-${SLAYER_SKIP_COST} pts, streak kept!). New task: ${nextTask.required} ${nextTask.monsterName} in ${nextTask.zoneName}.`,
+      tone: 'info'
+    });
+  }
+
+  private handleSlayerBlockTask(sp: ServerPlayer, nowMs: number): void {
+    const current = sp.state.slayerTask;
+    if (!current) {
+      sp.send({ type: 'toast', text: 'You need an active Slayer task to block that monster.', tone: 'warning' });
+      return;
+    }
+    if (!sp.state.slayerBlockedMonsters) sp.state.slayerBlockedMonsters = [];
+    if (sp.state.slayerBlockedMonsters.includes(current.monsterTemplateId)) {
+      sp.send({ type: 'toast', text: `${current.monsterName} is already blocked.`, tone: 'info' });
+      return;
+    }
+    if (sp.state.slayerBlockedMonsters.length >= SLAYER_MAX_BLOCKS) {
+      sp.send({
+        type: 'toast',
+        text: `Block list is full (${SLAYER_MAX_BLOCKS}/${SLAYER_MAX_BLOCKS}). Unblock a monster first.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const pts = sp.state.slayerPoints ?? 0;
+    if (pts < SLAYER_BLOCK_COST) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${SLAYER_BLOCK_COST} Slayer Points to block ${current.monsterName} (you have ${pts}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+    sp.state.slayerPoints = pts - SLAYER_BLOCK_COST;
+    sp.state.slayerBlockedMonsters.push(current.monsterTemplateId);
+    sp.state.slayerTask = null;
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: `Blocked ${current.monsterName} (-${SLAYER_BLOCK_COST} pts). Request a fresh assignment from Vex!`,
+      tone: 'success'
+    });
+    void nowMs;
+  }
+
+  private handleSlayerUnblockMonster(sp: ServerPlayer, monsterTemplateId: string): void {
+    if (!sp.state.slayerBlockedMonsters) return;
+    const idx = sp.state.slayerBlockedMonsters.indexOf(monsterTemplateId);
+    if (idx === -1) return;
+    sp.state.slayerBlockedMonsters.splice(idx, 1);
+    sp.dirtySave = true;
+    const name = MONSTER_TEMPLATES[monsterTemplateId]?.name ?? monsterTemplateId;
+    sp.send({ type: 'toast', text: `Unblocked ${name} from your Slayer block list.`, tone: 'info' });
+  }
+
+  private handleSlayerBuyUnlock(sp: ServerPlayer, unlockId: SlayerUnlockId, nowMs: number): void {
+    const def = SLAYER_UNLOCK_DEFS[unlockId];
+    if (!def) return;
+    if (!sp.state.slayerUnlocks) sp.state.slayerUnlocks = [];
+    if (sp.state.slayerUnlocks.includes(unlockId)) {
+      sp.send({ type: 'toast', text: `${def.name} is already unlocked!`, tone: 'info' });
+      return;
+    }
+    const pts = sp.state.slayerPoints ?? 0;
+    if (pts < def.cost) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${def.cost} Slayer Points to unlock ${def.name} (you have ${pts}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (unlockId === 'slayer_helm') {
+      const helm = createItemInstance('slayer_helm', { id: generateId(), rarity: 'epic', rng: this.rng });
+      if (!this.addItemToInventory(sp.state, helm)) {
+        this.notifyInventoryFull(sp, helm.name, nowMs, true);
+        return;
+      }
+      recordCollectionLogItem(sp.state, 'slayer_helm');
+    }
+    sp.state.slayerPoints = pts - def.cost;
+    sp.state.slayerUnlocks.push(unlockId);
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text:
+        unlockId === 'slayer_helm'
+          ? `Unlocked ${def.name}! Black Slayer Helm added to your backpack.`
+          : `Unlocked ${def.name}!`,
+      tone: 'success'
+    });
+  }
+
+  private handleSlayerBuyReward(sp: ServerPlayer, templateId: string, nowMs: number): void {
+    const offer = SLAYER_SHOP_STOCK.find((o) => o.templateId === templateId);
+    if (!offer) return;
+    if (offer.requiresUnlock && !sp.state.slayerUnlocks?.includes(offer.requiresUnlock)) {
+      const unlockName = SLAYER_UNLOCK_DEFS[offer.requiresUnlock]?.name ?? offer.requiresUnlock;
+      sp.send({
+        type: 'toast',
+        text: `Unlock "${unlockName}" first to purchase this reward.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const pts = sp.state.slayerPoints ?? 0;
+    if (pts < offer.pointCost) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${offer.pointCost} Slayer Points (you have ${pts}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const tpl = ITEM_TEMPLATES[templateId];
+    if (!tpl) return;
+    const rarity = tpl.defaultRarity ?? (templateId === 'safe_charm' ? 'rare' : templateId === 'starlight_stone' ? 'uncommon' : 'common');
+    const inst = createItemInstance(templateId, { id: generateId(), rarity, rng: this.rng });
+    if (!this.addItemToInventory(sp.state, inst)) {
+      this.notifyInventoryFull(sp, inst.name, nowMs, true);
+      return;
+    }
+    recordCollectionLogItem(sp.state, templateId);
+    sp.state.slayerPoints = pts - offer.pointCost;
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: `Redeemed ${inst.name} for ${offer.pointCost} Slayer Points!`,
       tone: 'success'
     });
   }
@@ -7847,6 +8219,7 @@ export class GameWorld {
         isBoss: mon.isBoss,
         isTrainingDummy: mon.isTrainingDummy,
         isElite: mon.isElite,
+        isSuperior: mon.isSuperior,
         affixes: mon.affixes,
         eliteShieldHp: mon.eliteShieldHp,
         isTreasureGoblin: mon.isTreasureGoblin,

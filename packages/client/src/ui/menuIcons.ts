@@ -6,6 +6,7 @@ export type MenuIconKey =
   | 'talents'
   | 'spells'
   | 'skills'
+  | 'slayer'
   | 'quests'
   | 'forge'
   | 'bank'
@@ -439,6 +440,38 @@ const MENU_ICON_SPECS: Record<MenuIconKey, SpriteSpec> = {
       '..dwWWWWWd......',
       '..dWWWWWWd......',
       '..dddddddd......',
+      '................',
+      '................'
+    ]
+  },
+
+  // 15. Slayer — Iconic OSRS Bone Skull pierced by a Crimson-Runed Slayer Blade
+  slayer: {
+    palette: {
+      w: '#f5f2eb',
+      b: '#d6cfc2',
+      d: '#8c8376',
+      k: '#1c1414',
+      r: '#f43f5e',
+      R: '#be123c',
+      s: '#cbd5e1',
+      g: '#facc15'
+    },
+    rows: [
+      '.............ss.',
+      '....wwwww...ss..',
+      '...wwwwbbb.sr...',
+      '..wwwwbbbbds....',
+      '..wwkkwbbkkd....',
+      '..wwkRwbbkRd....',
+      '..wwwbbbbbb.....',
+      '...wwbbkbbd.....',
+      '....wbbbbd......',
+      '...s.wkwk.......',
+      '..gs..bdb.......',
+      '.gRg............',
+      '..g.............',
+      '................',
       '................',
       '................'
     ]

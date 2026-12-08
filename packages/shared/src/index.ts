@@ -15,4 +15,5 @@ export * from './maps.js';
 export * from './pathfinding.js';
 export * from './playerFactory.js';
 export * from './qol.js';
+export * from './slayer.js';
 export * from './world.js';

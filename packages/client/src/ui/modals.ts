@@ -69,6 +69,11 @@ import {
   SCROLL_TEMPLATE_IDS,
   SET_BONUS_DEFS,
   SKILLING_VENDOR_STOCK,
+  SLAYER_BLOCK_COST,
+  SLAYER_MAX_BLOCKS,
+  SLAYER_SHOP_STOCK,
+  SLAYER_SKIP_COST,
+  SLAYER_UNLOCK_LIST,
   SMITHING_RECIPES,
   SPELLS,
   SUBCLASS_DEFS,
@@ -94,6 +99,7 @@ import {
   type QuestStatus,
   type Rarity,
   type ScrollResult,
+  type SlayerUnlockId,
   type StatBlock,
   type SubClassId,
   type UpgradeResult
@@ -119,6 +125,7 @@ export type ModalId =
   | 'forge'
   | 'spells'
   | 'skills'
+  | 'slayer'
   | 'cooking'
   | 'smithing'
   | 'skilling_vendor'
@@ -404,6 +411,8 @@ export function getModalTitle(modal: ModalId): string {
       return 'Action Bars & Abilities';
     case 'skills':
       return 'Skills, Collection Log & Diaries';
+    case 'slayer':
+      return 'Slayer Contracts & Rewards';
     case 'cooking':
       return 'Campfire Cooking';
     case 'smithing':
@@ -456,6 +465,9 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
       break;
     case 'skills':
       renderSkills(container, ctx);
+      break;
+    case 'slayer':
+      renderSlayer(container, ctx);
       break;
     case 'cooking':
       renderCooking(container, ctx);
@@ -3018,7 +3030,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
   const tabBarHtml = `
     <div class="talents-tabs" role="tablist">
       <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'skills' ? ' active' : ''}" data-skills-tab="skills" id="tab-skills-main">
-        Skills (9)
+        Skills (10)
       </button>
       <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'collection' ? ' active' : ''}" data-skills-tab="collection" id="tab-skills-collection">
         Collection Log (${clogSummary.discovered}/${clogSummary.total})
@@ -3181,6 +3193,16 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         skill: player.skills.smithing,
         subtitle: 'Smelt mined ores & forge Mithril weapons, armor, Warding Charms & Scrolls at Ironpeak Anvil',
         unlockNote: `${SMITHING_RECIPES.filter((r) => player.skills.smithing.level >= r.reqLevel).length} / ${SMITHING_RECIPES.length} recipes unlocked`
+      },
+      {
+        name: 'Slayer',
+        icon: 'slayer_helm',
+        color: '#f43f5e',
+        skill: player.skills.slayer ?? { level: 1, xp: 0, xpToNext: 100 },
+        subtitle: player.slayerTask
+          ? `Active Task: ${player.slayerTask.killed}/${player.slayerTask.required} ${player.slayerTask.monsterName} (${player.slayerTask.zoneName})`
+          : `Speak to Vex the Slayer Master in Valenhold • ${player.slayerPoints ?? 0} Slayer Pts`,
+        unlockNote: `Streak: ${player.slayerStreak ?? 0} • Completed: ${player.slayerCompletedTotal ?? 0} • Unlocks: ${player.slayerUnlocks?.length ?? 0}/3`
       }
     ];
 
@@ -4548,6 +4570,198 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
     btn.addEventListener('click', () => {
       const id = btn.dataset.bankDeposit;
       if (id) ctx.send({ type: 'bank_deposit', itemId: id });
+    });
+  });
+}
+
+function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
+  const { player, compactPhone } = ctx;
+  const slayerSkill = player.skills.slayer ?? { level: 1, xp: 0, xpToNext: 100 };
+  const xpPct = Math.min(100, Math.round((slayerSkill.xp / Math.max(1, slayerSkill.xpToNext)) * 100));
+  const pts = player.slayerPoints ?? 0;
+  const streak = player.slayerStreak ?? 0;
+  const completedTotal = player.slayerCompletedTotal ?? 0;
+  const blocked = player.slayerBlockedMonsters ?? [];
+  const unlocks = new Set(player.slayerUnlocks ?? []);
+  const task = player.slayerTask ?? null;
+  const wearingHelm = player.equipment.helm?.templateId === 'slayer_helm';
+
+  const vexPortrait = ctx.getNpcSpriteUrl('npc_slayer');
+  const nextMilestone = streak % 10 === 9 ? 'Next task: 5× Streak Bonus!' : streak % 5 === 4 ? 'Next task: 3× Streak Bonus!' : `5th task = 3× • 10th task = 5× Pts`;
+
+  let taskCardHtml = '';
+  if (task) {
+    const taskPct = Math.min(100, Math.round((task.killed / Math.max(1, task.required)) * 100));
+    const remaining = Math.max(0, task.required - task.killed);
+    taskCardHtml = `
+      <div class="slayer-task-card is-active">
+        <div class="slayer-task-head">
+          <div>
+            <span class="slayer-kicker">ACTIVE SLAYER CONTRACT${task.extended ? ' • EXTENDED' : ''}</span>
+            <strong class="slayer-task-title">☠ Slay ${task.required} ${esc(task.monsterName)}</strong>
+            <div class="slayer-task-zone">Hunting Ground: <strong>${esc(task.zoneName)}</strong> • ${remaining} remaining</div>
+          </div>
+          <span class="slayer-count-pill">${task.killed} / ${task.required}</span>
+        </div>
+        <div class="skill-xp-track" style="margin:6px 0;">
+          <div class="skill-xp-fill" style="width:${taskPct}%; background: linear-gradient(90deg, #e11d48, #fb7185);"></div>
+        </div>
+        ${
+          wearingHelm
+            ? `<div class="slayer-helm-active-note">⚔ Black Slayer Helm Active: <strong>+15% DMG &amp; +10% CRIT</strong> against ${esc(task.monsterName)}!</div>`
+            : unlocks.has('slayer_helm')
+              ? `<div class="slayer-helm-hint-note">Tip: Equip your Black Slayer Helm for +15% DMG &amp; +10% CRIT on this task.</div>`
+              : ''
+        }
+        <div class="item-actions" style="margin-top:6px;">
+          <button type="button" class="btn-secondary btn-xs" id="btn-slayer-skip" ${pts < SLAYER_SKIP_COST ? 'disabled' : ''} title="Reroll task without breaking your streak">
+            Skip Task (${SLAYER_SKIP_COST} pts)
+          </button>
+          <button type="button" class="btn-danger btn-xs" id="btn-slayer-block" ${pts < SLAYER_BLOCK_COST || blocked.length >= SLAYER_MAX_BLOCKS ? 'disabled' : ''} title="Permanently block this monster from future assignments">
+            Block Monster (${SLAYER_BLOCK_COST} pts)
+          </button>
+        </div>
+      </div>`;
+  } else {
+    taskCardHtml = `
+      <div class="slayer-task-card is-empty">
+        <div class="slayer-task-head">
+          <div>
+            <span class="slayer-kicker">NO ACTIVE CONTRACT</span>
+            <strong class="slayer-task-title">Ready for your next hunt?</strong>
+            <div class="slayer-task-zone">Vex assigns monsters scaled to your Hero &amp; Slayer level.</div>
+          </div>
+          <button type="button" class="btn-primary" id="btn-slayer-assign">Get Slayer Task</button>
+        </div>
+      </div>`;
+  }
+
+  const blockedHtml =
+    blocked.length > 0
+      ? `
+        <div class="slayer-block-bar">
+          <span class="section-heading" style="margin:0;">Blocked List (${blocked.length}/${SLAYER_MAX_BLOCKS})</span>
+          <div class="slayer-block-chips">
+            ${blocked
+              .map((mid) => {
+                const name = MONSTER_TEMPLATES[mid]?.name ?? mid;
+                return `<button type="button" class="slayer-block-chip" data-slayer-unblock="${mid}" title="Click to unblock ${esc(name)}">${esc(name)} ✕</button>`;
+              })
+              .join('')}
+          </div>
+        </div>`
+      : '';
+
+  const unlocksHtml = SLAYER_UNLOCK_LIST.map((u) => {
+    const owned = unlocks.has(u.id);
+    return `
+      <div class="slayer-unlock-card${owned ? ' is-owned' : ''}">
+        <div class="slayer-unlock-top">
+          <div>
+            <strong>${esc(u.name)}</strong>
+            <span class="slayer-unlock-badge">${esc(u.badge)}</span>
+          </div>
+          ${
+            owned
+              ? `<span class="diary-claimed-tag">Unlocked ✓</span>`
+              : `<button type="button" class="btn-primary btn-xs" data-slayer-unlock="${u.id}" ${pts < u.cost ? 'disabled' : ''}>Unlock (${u.cost} pts)</button>`
+          }
+        </div>
+        ${compactPhone ? '' : `<div class="item-stats-line">${esc(u.description)}</div>`}
+      </div>`;
+  }).join('');
+
+  const rewardsHtml = SLAYER_SHOP_STOCK.map((offer) => {
+    const tpl = ITEM_TEMPLATES[offer.templateId];
+    if (!tpl) return '';
+    const rarity: Rarity = tpl.defaultRarity ?? (offer.templateId === 'safe_charm' ? 'rare' : 'uncommon');
+    const r = RARITY_TABLE[rarity];
+    const reqLocked = Boolean(offer.requiresUnlock && !unlocks.has(offer.requiresUnlock));
+    const canBuy = !reqLocked && pts >= offer.pointCost;
+    const compareHtml =
+      tpl.kind === 'equipment' && tpl.slot && tpl.baseStats
+        ? renderEquipCompareHtml(player, tpl.baseStats, tpl.slot, compactPhone)
+        : '';
+    return `
+      <div class="item-card item-card-with-sprite" style="border-color:${r.color}55;">
+        ${renderItemIconTile(offer.templateId, rarity, { compact: true })}
+        <div class="item-card-content">
+          <div class="item-card-top">
+            <span class="item-name" style="color:${r.color}">${esc(tpl.name)}</span>
+            <span class="item-rarity-pill" style="color:#fb7185;">${offer.pointCost} Pts</span>
+          </div>
+          <div class="item-stats-line">${esc(offer.note)}</div>
+          ${compareHtml}
+          <div class="item-actions">
+            <button type="button" class="btn-secondary btn-xs" data-slayer-buy="${offer.templateId}" ${canBuy ? '' : 'disabled'}>
+              ${reqLocked ? '🔒 Unlock Mastery First' : `Redeem (${offer.pointCost} pts)`}
+            </button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="slayer-hero-banner">
+      ${vexPortrait ? `<img src="${vexPortrait}" alt="Vex" class="slayer-vex-portrait" draggable="false" />` : ''}
+      <div class="slayer-hero-meta">
+        <div class="slayer-hero-top">
+          <strong>Slayer Lv.${slayerSkill.level}</strong>
+          <span class="slayer-pts-pill">☠ ${pts} Slayer Pts</span>
+        </div>
+        <div class="skill-xp-track" style="margin:3px 0;">
+          <div class="skill-xp-fill" style="width:${xpPct}%; background: linear-gradient(90deg, #be123c, #fb7185);"></div>
+        </div>
+        <div class="slayer-stats-sub">
+          <span>XP ${slayerSkill.xp}/${slayerSkill.xpToNext}</span>
+          <span>•</span>
+          <span>Streak: <strong>${streak}</strong></span>
+          <span>•</span>
+          <span>Done: <strong>${completedTotal}</strong></span>
+        </div>
+        ${compactPhone ? '' : `<div class="slayer-milestone-hint">${nextMilestone}</div>`}
+      </div>
+    </div>
+
+    ${taskCardHtml}
+    ${blockedHtml}
+
+    <div>
+      <h3 class="section-heading">Slayer Mastery Unlocks</h3>
+      <div style="display:flex; flex-direction:column; gap:6px;">${unlocksHtml}</div>
+    </div>
+
+    <div>
+      <h3 class="section-heading">Vex's Slayer Point Rewards</h3>
+      <div style="display:flex; flex-direction:column; gap:7px;">${rewardsHtml}</div>
+    </div>
+  `;
+
+  container.querySelector<HTMLButtonElement>('#btn-slayer-assign')?.addEventListener('click', () => {
+    ctx.send({ type: 'slayer_assign_task' });
+  });
+  container.querySelector<HTMLButtonElement>('#btn-slayer-skip')?.addEventListener('click', () => {
+    ctx.send({ type: 'slayer_skip_task' });
+  });
+  container.querySelector<HTMLButtonElement>('#btn-slayer-block')?.addEventListener('click', () => {
+    ctx.send({ type: 'slayer_block_task' });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-slayer-unblock]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mid = btn.dataset.slayerUnblock;
+      if (mid) ctx.send({ type: 'slayer_unblock_monster', monsterTemplateId: mid });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-slayer-unlock]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const uid = btn.dataset.slayerUnlock as SlayerUnlockId | undefined;
+      if (uid) ctx.send({ type: 'slayer_buy_unlock', unlockId: uid });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-slayer-buy]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tplId = btn.dataset.slayerBuy;
+      if (tplId) ctx.send({ type: 'slayer_buy_reward', templateId: tplId });
     });
   });
 }
