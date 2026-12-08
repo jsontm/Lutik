@@ -2342,11 +2342,12 @@ function updateHud(): void {
   hudClassBadge.style.borderColor = subDef ? subDef.color : cls.accentColor;
   hudClassBadge.style.color = subDef ? subDef.color : cls.accentColor;
   hudClassBadge.title = subDef ? `${subDef.name} (${subDef.title})` : `${cls.name} (${cls.title})`;
-  hudName.textContent = selfPlayer.guildTag ? `[${selfPlayer.guildTag}] ${selfPlayer.name}` : selfPlayer.name;
+  const displayName = selfPlayer.guildTag ? `[${selfPlayer.guildTag}] ${selfPlayer.name}` : selfPlayer.name;
+  hudName.textContent = displayName;
   hudLevel.textContent = `Lv.${selfPlayer.level}`;
   hudZone.textContent = zoneName;
   hudGold.textContent = goldText;
-  dockHeroZone.textContent = `${selfPlayer.name} • ${zoneName}`;
+  dockHeroZone.textContent = `${displayName} • ${zoneName}`;
   dockGold.textContent = goldText;
 
   if (dockTalentsBtn) {
