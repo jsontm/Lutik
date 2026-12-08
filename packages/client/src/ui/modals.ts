@@ -46,6 +46,8 @@ import {
   GUILD_RALLY_COOLDOWN_MS,
   hasDiaryPerk,
   hasQuestUnlock,
+  HERB_PATCH_TIERS,
+  HERBLORE_RECIPES,
   isDamageSkinUnlocked,
   ITEM_TEMPLATES,
   LEGENDARY_ASPECTS,
@@ -73,6 +75,7 @@ import {
   RARITY_ORDER,
   RARITY_TABLE,
   RIFT_TIERS,
+  RUNECRAFTING_RECIPES,
   SCROLL_TEMPLATE_IDS,
   SET_BONUS_DEFS,
   SKILLING_VENDOR_STOCK,
@@ -149,6 +152,8 @@ export type ModalId =
   | 'pets'
   | 'cooking'
   | 'smithing'
+  | 'herblore'
+  | 'runecrafting'
   | 'skilling_vendor'
   | 'party'
   | 'guild'
@@ -227,6 +232,8 @@ export interface ModalContext {
   lastScrollResult: ScrollResult | null;
   cookingCampfireName: string;
   smithingAnvilName: string;
+  herbloreCauldronName: string;
+  runecraftingAltarName: string;
   showMinimap: boolean;
   minimapScale: number;
   soundEnabled: boolean;
@@ -456,6 +463,10 @@ export function getModalTitle(modal: ModalId): string {
       return 'Campfire Cooking';
     case 'smithing':
       return 'Furnace & Anvil Smithing';
+    case 'herblore':
+      return 'Herblore Alchemy Cauldron';
+    case 'runecrafting':
+      return 'Runic Altar Attunement';
     case 'skilling_vendor':
       return 'Gathering Tools Outfitter';
     case 'party':
@@ -525,6 +536,12 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
       break;
     case 'smithing':
       renderSmithing(container, ctx);
+      break;
+    case 'herblore':
+      renderHerblore(container, ctx);
+      break;
+    case 'runecrafting':
+      renderRunecrafting(container, ctx);
       break;
     case 'skilling_vendor':
       renderSkillingVendor(container, ctx);
@@ -4022,7 +4039,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
   const tabBarHtml = `
     <div class="talents-tabs" role="tablist">
       <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'skills' ? ' active' : ''}" data-skills-tab="skills" id="tab-skills-main">
-        Skills (10)
+        Skills (12)
       </button>
       <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'collection' ? ' active' : ''}" data-skills-tab="collection" id="tab-skills-collection">
         Collection Log (${clogSummary.discovered}/${clogSummary.total})
@@ -4187,6 +4204,24 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         unlockNote: `${SMITHING_RECIPES.filter((r) => player.skills.smithing.level >= r.reqLevel).length} / ${SMITHING_RECIPES.length} recipes unlocked`
       },
       {
+        name: 'Herblore',
+        icon: 'elixir_scholar',
+        color: '#4ade80',
+        skill: player.skills.herblore ?? { level: 1, xp: 0, xpToNext: 100 },
+        subtitle: 'Forage wild herbs across all biomes & brew timed Combat/XP Elixirs at Alchemy Cauldrons',
+        unlockNote: `${HERBLORE_RECIPES.filter((r) => (player.skills.herblore?.level ?? 1) >= r.reqLevel).length} / ${HERBLORE_RECIPES.length} elixirs • ${Object.values(HERB_PATCH_TIERS)
+          .map((h) => `${h.name.split(' ')[0]} Lv.${h.reqLevel}`)
+          .join(', ')}`
+      },
+      {
+        name: 'Runecrafting',
+        icon: 'waystone_rune',
+        color: '#a78bfa',
+        skill: player.skills.runecrafting ?? { level: 1, xp: 0, xpToNext: 100 },
+        subtitle: 'Harvest Rune Essence Monoliths & attune Waystone, Combat & Aegis Ward Runes at Runic Altars',
+        unlockNote: `${RUNECRAFTING_RECIPES.filter((r) => (player.skills.runecrafting?.level ?? 1) >= r.reqLevel).length} / ${RUNECRAFTING_RECIPES.length} runes unlocked`
+      },
+      {
         name: 'Slayer',
         icon: 'slayer_helm',
         color: '#f43f5e',
@@ -4216,7 +4251,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
     }> = [
       ...lifeCards.map((c) => ({
         ...c,
-        shortName: c.name === 'Woodcutting' ? 'Woodcut' : c.name
+        shortName: c.name === 'Woodcutting' ? 'Woodcut' : c.name === 'Runecrafting' ? 'Runecraft' : c.name
       })),
       ...combatCards.map((c) => ({
         ...c,
@@ -4571,6 +4606,163 @@ function renderSmithing(container: HTMLElement, ctx: ModalContext): void {
     btn.addEventListener('click', () => {
       const [recipeId, countStr] = btn.dataset.smith!.split(':');
       ctx.send({ type: 'smith_recipe', recipeId, count: Number(countStr) || 1 });
+    });
+  });
+}
+
+function renderHerblore(container: HTMLElement, ctx: ModalContext): void {
+  const { player } = ctx;
+  const herbSk = player.skills.herblore ?? { level: 1, xp: 0, xpToNext: 55 };
+  const herbPct = Math.min(100, Math.round((herbSk.xp / Math.max(1, herbSk.xpToNext)) * 100));
+
+  const cardsHtml = HERBLORE_RECIPES.map((rec) => {
+    const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
+    const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
+    const r = RARITY_TABLE[rarity];
+    const unlocked = herbSk.level >= rec.reqLevel;
+
+    let maxCraft = 999;
+    const ingChips = rec.ingredients
+      .map((ing) => {
+        const owned = getConsumableQuantity(player, ing.templateId);
+        maxCraft = Math.min(maxCraft, Math.floor(owned / ing.quantity));
+        const ok = owned >= ing.quantity;
+        const ingName = ITEM_TEMPLATES[ing.templateId]?.name ?? ing.templateId;
+        return `
+          <span class="cook-ing-chip${ok ? ' ok' : ' missing'}">
+            <img src="${getItemSpriteDataUrl(ing.templateId)}" alt="" class="cook-ing-icon" draggable="false" />
+            ${esc(ingName)} (${owned}/${ing.quantity})
+          </span>`;
+      })
+      .join('');
+
+    const ownedOut = getConsumableQuantity(player, rec.outputTemplateId);
+    const canBrew = unlocked && maxCraft >= 1;
+
+    return `
+      <div class="item-card item-card-with-sprite${unlocked ? '' : ' cook-locked'}" style="border-color:${r.color}55">
+        ${renderItemIconTile(rec.outputTemplateId, rarity, { quantity: ownedOut > 0 ? ownedOut : undefined })}
+        <div class="item-card-content">
+          <div class="item-card-top">
+            <span class="item-name" style="color:${r.color}">${esc(outTpl?.name ?? rec.outputTemplateId)}</span>
+            <span class="item-rarity-pill" style="color:${unlocked ? '#4ade80' : 'var(--ink-muted)'}">
+              ${unlocked ? `Herblore Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Herblore Lv.${rec.reqLevel}`}
+            </span>
+          </div>
+          <div class="item-stats-line">${esc(rec.summary)}</div>
+          <div class="cook-ing-row">${ingChips}</div>
+          <div class="item-actions">
+            <button type="button" class="btn-primary btn-xs" data-brew="${rec.id}:1" ${canBrew ? '' : 'disabled'}>Brew 1</button>
+            ${
+              maxCraft > 1
+                ? `<button type="button" class="btn-secondary btn-xs" data-brew="${rec.id}:${Math.min(20, maxCraft)}" ${canBrew ? '' : 'disabled'}>Brew All (${Math.min(20, maxCraft)})</button>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="cook-header-card" style="border-color:#4ade8066;">
+      <div>
+        <strong style="color:#4ade80;">⚗ ${esc(ctx.herbloreCauldronName || 'Alchemy Cauldron')}</strong>
+        <div class="item-stats-line">Forage wild herbs across Valenhold, Meadows, Mirrorlake, Dunes &amp; Frostpeak to brew timed Combat &amp; +25% XP Elixirs!</div>
+      </div>
+      <div class="cook-lvl-box">
+        <strong>Herblore Lv.${herbSk.level}</strong>
+        <div class="skill-xp-track" style="width:120px;">
+          <div class="skill-xp-fill" style="width:${herbPct}%; background:#4ade80;"></div>
+        </div>
+        <span>${herbSk.xp}/${herbSk.xpToNext} XP</span>
+      </div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px;">${cardsHtml}</div>
+  `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-brew]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [recipeId, countStr] = btn.dataset.brew!.split(':');
+      ctx.send({ type: 'brew_elixir', recipeId, count: Number(countStr) || 1 });
+    });
+  });
+}
+
+function renderRunecrafting(container: HTMLElement, ctx: ModalContext): void {
+  const { player } = ctx;
+  const rcSk = player.skills.runecrafting ?? { level: 1, xp: 0, xpToNext: 55 };
+  const rcPct = Math.min(100, Math.round((rcSk.xp / Math.max(1, rcSk.xpToNext)) * 100));
+
+  const cardsHtml = RUNECRAFTING_RECIPES.map((rec) => {
+    const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
+    const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
+    const r = RARITY_TABLE[rarity];
+    const unlocked = rcSk.level >= rec.reqLevel;
+
+    let maxCraft = 999;
+    const ingChips = rec.ingredients
+      .map((ing) => {
+        const owned = getConsumableQuantity(player, ing.templateId);
+        maxCraft = Math.min(maxCraft, Math.floor(owned / ing.quantity));
+        const ok = owned >= ing.quantity;
+        const ingName = ITEM_TEMPLATES[ing.templateId]?.name ?? ing.templateId;
+        return `
+          <span class="cook-ing-chip${ok ? ' ok' : ' missing'}">
+            <img src="${getItemSpriteDataUrl(ing.templateId)}" alt="" class="cook-ing-icon" draggable="false" />
+            ${esc(ingName)} (${owned}/${ing.quantity})
+          </span>`;
+      })
+      .join('');
+
+    const ownedOut = getConsumableQuantity(player, rec.outputTemplateId);
+    const canCraft = unlocked && maxCraft >= 1;
+    const qtyLabel = rec.outputQuantity && rec.outputQuantity > 1 ? ` ×${rec.outputQuantity}` : '';
+
+    return `
+      <div class="item-card item-card-with-sprite${unlocked ? '' : ' cook-locked'}" style="border-color:${r.color}55">
+        ${renderItemIconTile(rec.outputTemplateId, rarity, { quantity: ownedOut > 0 ? ownedOut : undefined })}
+        <div class="item-card-content">
+          <div class="item-card-top">
+            <span class="item-name" style="color:${r.color}">${esc(outTpl?.name ?? rec.outputTemplateId)}${qtyLabel}</span>
+            <span class="item-rarity-pill" style="color:${unlocked ? '#c084fc' : 'var(--ink-muted)'}">
+              ${unlocked ? `Runecraft Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Runecraft Lv.${rec.reqLevel}`}
+            </span>
+          </div>
+          <div class="item-stats-line">${esc(rec.summary)}</div>
+          <div class="cook-ing-row">${ingChips}</div>
+          <div class="item-actions">
+            <button type="button" class="btn-primary btn-xs" data-craft-rune="${rec.id}:1" ${canCraft ? '' : 'disabled'}>Attune 1</button>
+            ${
+              maxCraft > 1
+                ? `<button type="button" class="btn-secondary btn-xs" data-craft-rune="${rec.id}:${Math.min(20, maxCraft)}" ${canCraft ? '' : 'disabled'}>Attune All (${Math.min(20, maxCraft)})</button>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="cook-header-card" style="border-color:#a78bfa66;">
+      <div>
+        <strong style="color:#c4b5fd;">✦ ${esc(ctx.runecraftingAltarName || 'Runic Altar')}</strong>
+        <div class="item-stats-line">Harvest Rune Essence Monoliths in Ironpeak, Ashen Ruins, Sunscorched Dunes &amp; Frostpeak to attune Travel, Barrier &amp; Combat Runes!</div>
+      </div>
+      <div class="cook-lvl-box">
+        <strong>Runecraft Lv.${rcSk.level}</strong>
+        <div class="skill-xp-track" style="width:120px;">
+          <div class="skill-xp-fill" style="width:${rcPct}%; background:#a78bfa;"></div>
+        </div>
+        <span>${rcSk.xp}/${rcSk.xpToNext} XP</span>
+      </div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px;">${cardsHtml}</div>
+  `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-craft-rune]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [recipeId, countStr] = btn.dataset.craftRune!.split(':');
+      ctx.send({ type: 'craft_rune', recipeId, count: Number(countStr) || 1 });
     });
   });
 }

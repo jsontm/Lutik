@@ -17,6 +17,8 @@ export type MusicTrackId =
   | 'whisperwood'
   | 'ironpeak'
   | 'ruins'
+  | 'desert'
+  | 'frostpeak'
   | 'dungeon'
   | 'sunken_sanctum'
   | 'rift';
@@ -1084,6 +1086,159 @@ function buildRiftTrack(): TrackComposition {
   };
 }
 
+function buildDesertTrack(): TrackComposition {
+  const notes: NoteEvent[] = [];
+  const perc: PercEvent[] = [];
+  // Exotic Phrygian-dominant caravan bazaar in D (MapleStory Ariant / OSRS Al Kharid inspired!)
+  const chords = [
+    { b: 38, m: [50, 54, 57, 62] }, // D
+    { b: 39, m: [51, 55, 58, 63] }, // Eb
+    { b: 38, m: [50, 54, 57, 62] }, // D
+    { b: 36, m: [48, 51, 55, 60] }, // Cm
+    { b: 38, m: [50, 54, 57, 62] }, // D
+    { b: 39, m: [51, 55, 58, 63] }, // Eb
+    { b: 43, m: [50, 55, 58, 62] }, // Gm
+    { b: 45, m: [52, 57, 61, 64] } // A
+  ];
+
+  chords.forEach((ch, bar) => {
+    addBarArp(notes, bar, ch.m, 'oud', [0, 2, 1, 3, 2, 1, 3, 2], 0.5, 0.72, 0.36);
+    notes.push({ beat: bar * 4, midi: ch.b, dur: 1.7, vel: 0.38, inst: 'bass' });
+    notes.push({ beat: bar * 4 + 2, midi: ch.b + 7, dur: 1.5, vel: 0.3, inst: 'bass' });
+    if (bar % 2 === 0) addBarStrings(notes, bar, [ch.m[0], ch.m[2]], 0.14, 4.2);
+
+    // Warm desert goblet drum & shimmering tambourine groove
+    perc.push({ beat: bar * 4, kind: 'goblet', vel: 0.34 });
+    perc.push({ beat: bar * 4 + 1, kind: 'tamb', vel: 0.18 });
+    perc.push({ beat: bar * 4 + 1.5, kind: 'goblet', vel: 0.24 });
+    perc.push({ beat: bar * 4 + 2.5, kind: 'goblet', vel: 0.28 });
+    perc.push({ beat: bar * 4 + 3, kind: 'tamb', vel: 0.2 });
+  });
+
+  // Singing desert flute lead over Phrygian-dominant intervals (D, Eb, F#, G, A, Bb, C)
+  addPhrase(
+    notes,
+    0,
+    'flute',
+    [
+      [74, 0.75], [75, 0.75], [78, 1], [79, 0.5], [78, 1],
+      [75, 1], [74, 0.5], [70, 1], [74, 1.5],
+      [78, 0.75], [79, 0.75], [81, 1], [79, 0.5], [78, 1],
+      [75, 1.5], [72, 1], [75, 1.5],
+      [74, 0.5], [78, 0.5], [81, 1], [82, 1], [81, 1],
+      [79, 1], [78, 0.5], [75, 0.5], [74, 2],
+      [79, 1], [78, 0.5], [75, 0.5], [74, 1], [70, 1],
+      [73, 1.5], [76, 1], [74, 1.5]
+    ],
+    0.44
+  );
+
+  // Sparkling celesta oasis shimmer accents
+  addPhrase(
+    notes,
+    0,
+    'celesta',
+    [
+      [86, 1], [null, 3],
+      [87, 1], [null, 3],
+      [90, 1.5], [null, 2.5],
+      [84, 1.5], [null, 2.5],
+      [93, 1], [null, 3],
+      [91, 1], [null, 3],
+      [86, 1.5], [null, 2.5],
+      [85, 2], [null, 2]
+    ],
+    0.26
+  );
+
+  return {
+    id: 'desert',
+    title: 'Mirage Bazaar of the Dunes',
+    vibe: 'Ariant-inspired desert oud, goblet drums & oasis flute',
+    bpm: 112,
+    loopBeats: 32,
+    reverbMix: 0.42,
+    ambience: 'desert',
+    notes,
+    perc
+  };
+}
+
+function buildFrostpeakTrack(): TrackComposition {
+  const notes: NoteEvent[] = [];
+  const perc: PercEvent[] = [];
+  // Crystalline northern aurora waltz/march in A minor / C major (MapleStory El Nath inspired!)
+  const chords = [
+    { b: 45, m: [57, 60, 64, 69] }, // Am
+    { b: 41, m: [53, 57, 60, 65] }, // Fmaj7
+    { b: 48, m: [55, 60, 64, 67] }, // C
+    { b: 43, m: [55, 59, 62, 67] }, // G
+    { b: 38, m: [50, 57, 60, 65] }, // Dm7
+    { b: 45, m: [57, 60, 64, 69] }, // Am
+    { b: 41, m: [53, 57, 60, 64] }, // Fmaj7
+    { b: 40, m: [52, 56, 59, 64] } // E
+  ];
+
+  chords.forEach((ch, bar) => {
+    addBarArp(notes, bar, ch.m, 'celesta', [0, 1, 2, 3, 2, 3, 1, 2], 0.5, 1.25, 0.34);
+    addBarStrings(notes, bar, [ch.m[0], ch.m[2], ch.m[3]], 0.19, 4.35);
+    notes.push({ beat: bar * 4, midi: ch.b, dur: 2.4, vel: 0.34, inst: 'bass' });
+    notes.push({ beat: bar * 4 + 2.5, midi: ch.b + 7, dur: 1.4, vel: 0.24, inst: 'bass' });
+
+    // Crystalline ice-chime pulse
+    if (bar % 2 === 0) perc.push({ beat: bar * 4, kind: 'triangle', vel: 0.18 });
+    perc.push({ beat: bar * 4 + 2, kind: 'wood', vel: 0.14 });
+    if (bar >= 4) perc.push({ beat: bar * 4, kind: 'kick', vel: 0.2 });
+  });
+
+  // Shimmering waterbell & singing flute aurora melody
+  addPhrase(
+    notes,
+    0,
+    'waterbell',
+    [
+      [81, 1], [84, 0.5], [88, 1.5], [86, 1],
+      [84, 1], [81, 0.5], [79, 1.5], [77, 1],
+      [79, 1], [84, 1], [88, 1], [91, 1],
+      [86, 2.5], [null, 1.5],
+      [89, 1], [88, 0.5], [86, 0.5], [84, 1], [81, 1],
+      [84, 1.5], [81, 1], [76, 1.5],
+      [77, 1], [81, 1], [84, 1], [81, 1],
+      [80, 2.5], [76, 1.5]
+    ],
+    0.4
+  );
+
+  addPhrase(
+    notes,
+    0,
+    'flute',
+    [
+      [null, 2], [76, 2],
+      [72, 2], [77, 2],
+      [79, 2], [84, 2],
+      [79, 3], [null, 1],
+      [81, 2], [77, 2],
+      [76, 2], [72, 2],
+      [77, 2], [81, 2],
+      [76, 3], [null, 1]
+    ],
+    0.34
+  );
+
+  return {
+    id: 'frostpeak',
+    title: 'Aurora Over Frostpeak',
+    vibe: 'El Nath-inspired crystalline celesta, aurora bells & strings',
+    bpm: 96,
+    loopBeats: 32,
+    reverbMix: 0.62,
+    ambience: 'cave',
+    notes,
+    perc
+  };
+}
+
 const TRACKS: Record<MusicTrackId, TrackComposition> = {
   lobby: buildLobbyTrack(),
   valenhold: buildValenholdTrack(),
@@ -1093,6 +1248,8 @@ const TRACKS: Record<MusicTrackId, TrackComposition> = {
   whisperwood: buildWhisperwoodTrack(),
   ironpeak: buildIronpeakTrack(),
   ruins: buildRuinsTrack(),
+  desert: buildDesertTrack(),
+  frostpeak: buildFrostpeakTrack(),
   dungeon: buildDungeonTrack(false),
   sunken_sanctum: buildDungeonTrack(true),
   rift: buildRiftTrack()
@@ -1106,8 +1263,14 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   if (z === 'mirrorlake' || z.includes('lake') || z.includes('river') || z.includes('shore')) return 'mirrorlake';
   if (z === 'starlight_cove' || z.includes('cove') || z.includes('ocean') || z.includes('sea')) return 'starlight_cove';
   if (z === 'whisperwood' || z.includes('wood') || z.includes('forest') || z.includes('grove')) return 'whisperwood';
+  if (z === 'frostpeak_summit' || z.includes('frost') || z.includes('snow') || z.includes('glacier') || z.includes('summit')) {
+    return 'frostpeak';
+  }
+  if (z === 'sunscorched_dunes' || z.includes('desert') || z.includes('sand') || z.includes('dune') || z.includes('oasis')) {
+    return 'desert';
+  }
   if (z === 'ironpeak' || z.includes('peak') || z.includes('mine') || z.includes('mountain')) return 'ironpeak';
-  if (z === 'ruins' || z.includes('desert') || z.includes('sand') || z.includes('dune') || z.includes('ash')) {
+  if (z === 'ruins' || z.includes('ash')) {
     return 'ruins';
   }
   if (z.includes('sunken')) return 'sunken_sanctum';

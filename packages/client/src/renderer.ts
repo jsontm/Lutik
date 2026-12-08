@@ -1765,6 +1765,182 @@ export class WorldRenderer {
         labelDraws.push(() => {
           this.drawWorldLabel(ctx, `⚒ ${node.name}`, cx, node.y * ts - 12, '#fb923c');
         });
+      } else if (node.kind === 'herb_patch') {
+        const isDepleted = node.depletedUntil > serverNowForNodes || node.hp <= 0;
+        const herbColor =
+          node.tierId === 'frostbloom_patch'
+            ? '#67e8f9'
+            : node.tierId === 'saffron_patch'
+              ? '#facc15'
+              : node.tierId === 'emberroot_patch'
+                ? '#fb923c'
+                : node.tierId === 'moonpetal_patch'
+                  ? '#7dd3fc'
+                  : '#86efac';
+        yItems.push({
+          sortY: (node.y + 0.88) * ts,
+          draw: () => {
+            ctx.save();
+            this.drawShadow(ctx, cx, (node.y + 0.88) * ts, ts * 0.28);
+            if (isDepleted) {
+              // Tended soil patch regrowing tiny sprout
+              ctx.fillStyle = '#5c4028';
+              ctx.fillRect(cx - ts * 0.22, cy + ts * 0.08, ts * 0.44, ts * 0.16);
+              ctx.fillStyle = '#4ade80';
+              ctx.fillRect(cx - 2, cy + ts * 0.04, 4, 5);
+            } else {
+              const sway = Math.sin(now / 420 + node.x * 1.3 + node.y) * 1.5;
+              // Lush dark green leaf base
+              ctx.fillStyle = '#166534';
+              ctx.fillRect(cx - ts * 0.26, cy + ts * 0.02, ts * 0.52, ts * 0.22);
+              ctx.fillStyle = '#22c55e';
+              ctx.fillRect(cx - ts * 0.2 + sway, cy - ts * 0.08, ts * 0.4, ts * 0.2);
+              // Glowing herb blossoms
+              ctx.fillStyle = herbColor;
+              ctx.fillRect(cx - ts * 0.16 + sway, cy - ts * 0.14, ts * 0.12, ts * 0.12);
+              ctx.fillRect(cx + ts * 0.04 + sway, cy - ts * 0.16, ts * 0.13, ts * 0.13);
+              ctx.fillRect(cx - ts * 0.04 + sway, cy - ts * 0.04, ts * 0.1, ts * 0.1);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(cx + ts * 0.07 + sway, cy - ts * 0.14, 2, 2);
+            }
+            ctx.restore();
+          }
+        });
+        labelDraws.push(() => {
+          if (isDepleted) {
+            const secs = Math.max(1, Math.ceil((node.depletedUntil - serverNowForNodes) / 1000));
+            this.drawWorldLabel(ctx, `Sprouting (${secs}s)`, cx, node.y * ts + 2, '#9ca3af');
+          } else {
+            this.drawWorldLabel(ctx, `🌿 ${node.name}`, cx, node.y * ts - 8, herbColor);
+          }
+        });
+      } else if (node.kind === 'cauldron') {
+        yItems.push({
+          sortY: (node.y + 0.94) * ts,
+          draw: () => {
+            ctx.save();
+            const pulse = 0.84 + 0.16 * Math.sin(now / 180 + node.x);
+            const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, ts * 1.0 * pulse);
+            grad.addColorStop(0, 'rgba(74, 222, 128, 0.36)');
+            grad.addColorStop(0.6, 'rgba(34, 197, 94, 0.12)');
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, ts * 1.0 * pulse, 0, Math.PI * 2);
+            ctx.fill();
+
+            this.drawShadow(ctx, cx, (node.y + 0.92) * ts, ts * 0.34);
+            // Cast-iron alchemist cauldron pot
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(cx - ts * 0.28, cy - ts * 0.08, ts * 0.56, ts * 0.34);
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(cx - ts * 0.32, cy - ts * 0.14, ts * 0.64, ts * 0.1);
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.6;
+            ctx.strokeRect(cx - ts * 0.28, cy - ts * 0.08, ts * 0.56, ts * 0.34);
+            // Bubbling emerald brew inside rim
+            ctx.fillStyle = '#22c55e';
+            ctx.fillRect(cx - ts * 0.24, cy - ts * 0.12, ts * 0.48, ts * 0.09);
+            ctx.fillStyle = '#bbf7d0';
+            ctx.fillRect(cx - ts * 0.12, cy - ts * 0.11, ts * 0.18, ts * 0.05);
+            // Rising glowing alchemy bubbles
+            for (let b = 0; b < 2; b++) {
+              const ph = ((now / 1100 + b * 0.5) % 1);
+              const bx = cx + Math.sin(ph * 5 + b * 2) * 5;
+              const by = cy - ts * 0.14 - ph * ts * 0.52;
+              ctx.globalAlpha = (1 - ph) * 0.82;
+              ctx.fillStyle = b === 0 ? '#86efac' : '#fde047';
+              ctx.fillRect(Math.round(bx), Math.round(by), 3, 3);
+            }
+            ctx.restore();
+          }
+        });
+        labelDraws.push(() => {
+          this.drawWorldLabel(ctx, `⚗ ${node.name}`, cx, node.y * ts - 12, '#86efac');
+        });
+      } else if (node.kind === 'rune_essence_rock') {
+        const isDepleted = node.depletedUntil > serverNowForNodes || node.hp <= 0;
+        const essColor = node.tierId === 'pure_essence_rock' ? '#38bdf8' : '#c084fc';
+        yItems.push({
+          sortY: (node.y + 0.94) * ts,
+          draw: () => {
+            ctx.save();
+            this.drawShadow(ctx, cx, (node.y + 0.92) * ts, isDepleted ? ts * 0.24 : ts * 0.36);
+            if (isDepleted) {
+              ctx.fillStyle = '#475569';
+              ctx.fillRect(cx - ts * 0.22, cy + ts * 0.08, ts * 0.44, ts * 0.18);
+            } else {
+              // Faceted pale arcane essence spire
+              ctx.fillStyle = '#64748b';
+              ctx.beginPath();
+              ctx.moveTo(cx - ts * 0.28, cy + ts * 0.28);
+              ctx.lineTo(cx - ts * 0.22, cy - ts * 0.18);
+              ctx.lineTo(cx, cy - ts * 0.36);
+              ctx.lineTo(cx + ts * 0.24, cy - ts * 0.16);
+              ctx.lineTo(cx + ts * 0.28, cy + ts * 0.28);
+              ctx.closePath();
+              ctx.fill();
+              ctx.strokeStyle = '#1e1b2e';
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+
+              // Glowing runic energy veins
+              const glow = 0.72 + 0.28 * Math.sin(now / 260 + node.x);
+              ctx.fillStyle = essColor;
+              ctx.fillRect(cx - ts * 0.06, cy - ts * 0.24, ts * 0.12, ts * 0.4);
+              ctx.fillRect(cx - ts * 0.16, cy - ts * 0.04, ts * 0.32, ts * 0.08);
+              ctx.fillStyle = `rgba(255,255,255,${glow * 0.85})`;
+              ctx.fillRect(cx - 2, cy - ts * 0.14, 4, ts * 0.14);
+            }
+            ctx.restore();
+          }
+        });
+        labelDraws.push(() => {
+          if (isDepleted) {
+            const secs = Math.max(1, Math.ceil((node.depletedUntil - serverNowForNodes) / 1000));
+            this.drawWorldLabel(ctx, `Recharging (${secs}s)`, cx, node.y * ts + 2, '#94a3b8');
+          } else {
+            this.drawWorldLabel(ctx, `💎 ${node.name}`, cx, node.y * ts - 14, essColor);
+          }
+        });
+      } else if (node.kind === 'rune_altar') {
+        yItems.push({
+          sortY: (node.y + 0.95) * ts,
+          draw: () => {
+            ctx.save();
+            const pulse = 0.86 + 0.14 * Math.sin(now / 240 + node.x);
+            const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, ts * 1.1 * pulse);
+            grad.addColorStop(0, 'rgba(167, 139, 250, 0.42)');
+            grad.addColorStop(0.55, 'rgba(56, 189, 248, 0.14)');
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, ts * 1.1 * pulse, 0, Math.PI * 2);
+            ctx.fill();
+
+            this.drawShadow(ctx, cx, (node.y + 0.92) * ts, ts * 0.4);
+            // Stepped Runic Altar pedestal
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(cx - ts * 0.36, cy + ts * 0.08, ts * 0.72, ts * 0.24);
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(cx - ts * 0.28, cy - ts * 0.12, ts * 0.56, ts * 0.24);
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.6;
+            ctx.strokeRect(cx - ts * 0.28, cy - ts * 0.12, ts * 0.56, ts * 0.24);
+            // Floating levitating runic crystal above altar!
+            const bob = Math.sin(now / 320 + node.y) * 3;
+            ctx.fillStyle = '#a78bfa';
+            ctx.fillRect(cx - 5, cy - ts * 0.38 + bob, 10, 14);
+            ctx.fillStyle = '#e9d5ff';
+            ctx.fillRect(cx - 3, cy - ts * 0.35 + bob, 6, 8);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(cx - 1, cy - ts * 0.32 + bob, 2, 4);
+            ctx.restore();
+          }
+        });
+        labelDraws.push(() => {
+          this.drawWorldLabel(ctx, `✦ ${node.name}`, cx, node.y * ts - 16, '#c4b5fd');
+        });
       }
     }
 
@@ -4008,13 +4184,19 @@ export class WorldRenderer {
               ? '#24527a'
               : t === 'lava_crack'
                 ? '#c2410c'
-                : t === 'floor_crypt'
-                  ? '#5c4e48'
-                  : t === 'floor_sanctum'
-                    ? '#4d415c'
-                    : t === 'path' || t === 'stone' || t === 'bridge'
-                      ? '#6c5c48'
-                      : '#355436';
+                : t === 'sand'
+                  ? '#cfa25d'
+                  : t === 'snow'
+                    ? '#d2e4f2'
+                    : t === 'ice'
+                      ? '#6db6db'
+                      : t === 'floor_crypt'
+                        ? '#5c4e48'
+                        : t === 'floor_sanctum'
+                          ? '#4d415c'
+                          : t === 'path' || t === 'stone' || t === 'bridge'
+                            ? '#6c5c48'
+                            : '#355436';
         ctx.fillRect(x0 + x * scale, y0 + y * scale, scale + 0.25, scale + 0.25);
       }
     }
@@ -4047,7 +4229,13 @@ export class WorldRenderer {
               ? '#f43f5e'
               : n.kind === 'ore_vein'
                 ? '#fb923c'
-                : '#7ae362';
+                : n.kind === 'cauldron'
+                  ? '#22c55e'
+                  : n.kind === 'herb_patch'
+                    ? '#86efac'
+                    : n.kind === 'rune_altar' || n.kind === 'rune_essence_rock'
+                      ? '#c084fc'
+                      : '#7ae362';
       ctx.fillRect(x0 + n.x * scale, y0 + n.y * scale, nodeDot, nodeDot);
     }
 

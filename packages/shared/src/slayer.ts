@@ -112,6 +112,61 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     maxCount: 9,
     xpPerKill: 130,
     superiorName: 'Colossal Obsidian Golem'
+  },
+  {
+    monsterTemplateId: 'dune_scorpion',
+    zoneId: 'sunscorched_dunes',
+    zoneName: 'Sunscorched Dunes',
+    minHeroLevel: 7,
+    minSlayerLevel: 4,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 155,
+    superiorName: 'Dune Emperor Scorpion'
+  },
+  {
+    monsterTemplateId: 'sand_djinn',
+    zoneId: 'sunscorched_dunes',
+    zoneName: 'Sunscorched Dunes',
+    minHeroLevel: 8,
+    minSlayerLevel: 5,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 175,
+    superiorName: 'Mirage Vizier Djinn'
+  },
+  {
+    monsterTemplateId: 'frost_yeti',
+    zoneId: 'frostpeak_summit',
+    zoneName: 'Frostpeak Summit',
+    minHeroLevel: 10,
+    minSlayerLevel: 6,
+    minCount: 5,
+    maxCount: 9,
+    xpPerKill: 215,
+    superiorName: 'Avalanche Matriarch Yeti'
+  },
+  {
+    monsterTemplateId: 'glacier_wyrm',
+    zoneId: 'frostpeak_summit',
+    zoneName: 'Frostpeak Summit',
+    minHeroLevel: 11,
+    minSlayerLevel: 7,
+    minCount: 5,
+    maxCount: 8,
+    xpPerKill: 245,
+    superiorName: 'Aurora Elder Wyrm'
+  },
+  {
+    monsterTemplateId: 'rime_knight',
+    zoneId: 'frostpeak_summit',
+    zoneName: 'Frostpeak Summit',
+    minHeroLevel: 12,
+    minSlayerLevel: 8,
+    minCount: 4,
+    maxCount: 7,
+    xpPerKill: 280,
+    superiorName: 'Frostcrown Dreadlord'
   }
 ];
 

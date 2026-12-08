@@ -98,6 +98,9 @@ export interface FoodBuffSpec {
   critBonus?: number;
   moveSpeedBonus?: number; // e.g. 0.18 = +18% move speed
   hpRegenPerTick?: number; // extra HP healed every 2s
+  mpRegenPerTick?: number; // extra MP restored every 2s
+  xpBonusPct?: number; // e.g. 0.25 = +25% character & skill XP
+  shieldHp?: number; // instant protective barrier granted on activation
 }
 
 export interface ItemTemplate {
@@ -119,6 +122,7 @@ export interface ItemTemplate {
   healHp?: number;
   healMp?: number;
   foodBuff?: FoodBuffSpec;
+  clearTeleportCooldowns?: boolean;
   defaultRarity?: Rarity;
   toolKind?: ToolKind;
   toolTier?: number; // 1..3
@@ -170,6 +174,8 @@ export interface PlayerSkills {
   mining: SkillProgress;
   smithing: SkillProgress;
   slayer: SkillProgress;
+  herblore: SkillProgress;
+  runecrafting: SkillProgress;
 }
 
 export type SlayerUnlockId = 'slayer_helm' | 'superior_foes' | 'task_extension';
@@ -324,7 +330,8 @@ export interface ActiveBuff {
   damageReductionPct?: number; // e.g. 0.25 = 25% incoming damage reduction
   dotDamagePerTick?: number; // negative effect DoT damage per 2s tick (e.g. Poison, Burn)
   fortuneBonus?: number; // extra drop luck & gold bonus (e.g. Fortune Shrine)
-  icon?: string; // item templateId sprite (for food/whetstones)
+  xpBonusPct?: number; // bonus character & skill XP multiplier (e.g. Scholar's Elixir)
+  icon?: string; // item templateId sprite (for food/whetstones/elixirs/runes)
   iconKey?: string; // vector status emblem key (for spell buffs, auras, shrines, debuffs)
   description?: string; // rich tooltip description when tapped
   sourceName?: string; // e.g. "Cast by IronSmith" or "Inflicted by Briar Spider"
@@ -345,7 +352,14 @@ export interface GroundAuraState {
   expiresAt: number;
 }
 
-export type ActiveSkillKind = 'fishing' | 'woodcutting' | 'cooking' | 'mining' | 'smithing';
+export type ActiveSkillKind =
+  | 'fishing'
+  | 'woodcutting'
+  | 'cooking'
+  | 'mining'
+  | 'smithing'
+  | 'herblore'
+  | 'runecrafting';
 
 export type QuestStatus = 'not_started' | 'in_progress' | 'completed';
 
@@ -366,6 +380,9 @@ export interface DiaryStats {
   oresMined?: number;
   barsSmithed?: number;
   foodsCooked?: number;
+  herbsGathered?: number;
+  elixirsBrewed?: number;
+  runesCrafted?: number;
   itemsEnhanced?: number;
   pqClears?: number;
   riftClears?: number;
@@ -548,14 +565,33 @@ export interface GroundLoot {
 export interface NpcState {
   id: string;
   name: string;
-  role: 'blacksmith' | 'healer' | 'pq_guide' | 'merchant' | 'skilling_vendor' | 'banker' | 'miner' | 'slayer_master';
+  role:
+    | 'blacksmith'
+    | 'healer'
+    | 'pq_guide'
+    | 'merchant'
+    | 'skilling_vendor'
+    | 'banker'
+    | 'miner'
+    | 'slayer_master'
+    | 'apothecary'
+    | 'explorer';
   x: number;
   y: number;
   sprite: string;
   dialogue: string;
 }
 
-export type ResourceNodeKind = 'fishing_spot' | 'tree' | 'campfire' | 'ore_vein' | 'anvil';
+export type ResourceNodeKind =
+  | 'fishing_spot'
+  | 'tree'
+  | 'campfire'
+  | 'ore_vein'
+  | 'anvil'
+  | 'herb_patch'
+  | 'cauldron'
+  | 'rune_essence_rock'
+  | 'rune_altar';
 
 export interface ResourceNodeState {
   id: string;
@@ -736,7 +772,10 @@ export type TileType =
   | 'floor_sanctum'
   | 'lava_crack'
   | 'bridge'
-  | 'fountain';
+  | 'fountain'
+  | 'sand'
+  | 'snow'
+  | 'ice';
 
 export interface ZoneMapData {
   id: string;
@@ -1030,6 +1069,8 @@ export type ClientMessage =
   | { type: 'woodcut_cancel' }
   | { type: 'cook_recipe'; recipeId: string; count?: number }
   | { type: 'smith_recipe'; recipeId: string; count?: number }
+  | { type: 'brew_elixir'; recipeId: string; count?: number }
+  | { type: 'craft_rune'; recipeId: string; count?: number }
   | { type: 'claim_diary'; diaryId: string }
   | { type: 'use_portal'; portalId: string }
   | { type: 'party_create'; name?: string }
@@ -1178,6 +1219,14 @@ export type ServerMessage =
   | {
       type: 'smithing_open';
       anvilName: string;
+    }
+  | {
+      type: 'herblore_open';
+      cauldronName: string;
+    }
+  | {
+      type: 'runecrafting_open';
+      altarName: string;
     }
   | {
       type: 'toast';

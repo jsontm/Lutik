@@ -20,6 +20,7 @@ import {
   getPlayerCoreStats,
   getPlayerMoveSpeedMultiplier,
   getPlayerQuestPoints,
+  getPlayerXpMultiplier,
   getQuestStatus,
   getQuickConsumableSlots,
   getSkillRank,
@@ -48,6 +49,7 @@ import {
   SPELLS,
   SUBCLASS_DEFS,
   TOTAL_QUEST_POINTS,
+  WORLD_MAP_ZONES,
   ZONE_DIARIES,
   ZONE_DIARY_MAP,
   type ServerMessage
@@ -1597,8 +1599,8 @@ describe('Lutik MMORPG Core Systems', () => {
   });
 
   it('supports OSRS-style red/yellow/green quests unlocking first Fishing Pole, first Woodcutting Axe, tool shops, and the sealed Starlight Cove zone', async () => {
-    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(4);
-    expect(TOTAL_QUEST_POINTS).toBe(5);
+    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(7);
+    expect(TOTAL_QUEST_POINTS).toBe(11);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.map.isSafeZone).toBe(true);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.spawns.length).toBe(0);
 
@@ -1610,8 +1612,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.skills.melee.level = 30;
     hero.gold = 500;
 
-    // 1. All quests start red ('not_started'), 0/5 QP, and Fishing Poles / Axes are locked from purchase!
-    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 0, total: 5, completedCount: 0, inProgressCount: 0 });
+    // 1. All quests start red ('not_started'), 0/11 QP, and Fishing Poles / Axes are locked from purchase!
+    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 0, total: 11, completedCount: 0, inProgressCount: 0 });
     expect(getQuestStatus(hero, 'quest_line_and_lure')).toBe('not_started');
     expect(getQuestStatus(hero, 'quest_woodsmans_edge')).toBe('not_started');
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('not_started');
@@ -1865,7 +1867,7 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('completed');
     expect(hasQuestUnlock(hero, 'zone_starlight_cove')).toBe(true);
-    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 4, total: 5, completedCount: 3, totalCount: 4 });
+    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 4, total: 11, completedCount: 3, totalCount: 7 });
 
     // Enter Mirrorlake Shores and step through the newly unlocked Starlight Cove portal!
     hero.x = 1;
@@ -2511,7 +2513,7 @@ describe('Lutik MMORPG Core Systems', () => {
   });
 
   it('tracks OSRS Collection Log entries and rewards Zone Achievement Diaries with Capes & permanent passive perks', async () => {
-    expect(COLLECTION_LOG_CATEGORIES.length).toBe(4);
+    expect(COLLECTION_LOG_CATEGORIES.length).toBe(5);
     expect(ZONE_DIARIES.length).toBe(4);
 
     const store = new MemoryCharacterStore();
@@ -3549,6 +3551,269 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(msgsB.some((m) => m.type === 'player_emote' && m.playerId === alice.id && m.emoteId === 'gg')).toBe(true);
     expect(msgsB.some((m) => m.type === 'chat' && m.message.text === '/gg')).toBe(false);
     expect(bob.zoneId).toBe(alice.zoneId);
+  });
+
+  it('supports Herblore herb foraging, Alchemy Cauldron brewing, Apothecary Mortar quest, and +25% XP Scholar Elixir', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.9); // deterministic non-double gather
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('Alchemist', 'wizard', (m) => msgs.push(m));
+
+    expect(hero.skills.herblore.level).toBe(1);
+    expect(hero.skills.runecrafting.level).toBe(1);
+
+    // 1. Accept "Apothecary's Mortar" from Bram the Quartermaster
+    hero.x = 16;
+    hero.y = 13;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_merchant', action: 'accept_quest', questId: 'quest_herbalist_mortar' },
+      1000
+    );
+    expect(getQuestStatus(hero, 'quest_herbalist_mortar')).toBe('in_progress');
+
+    // 2. Forage 2 Sunleaf Herb patches in Valenhold Haven -> advances quest to Brew Elixir stage
+    hero.x = 3;
+    hero.y = 11;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'herb_sunleaf_valenhold_1' }, 1200);
+    hero.x = 19;
+    hero.y = 12;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'herb_sunleaf_valenhold_2' }, 1400);
+
+    const sunleafStack = hero.inventory.find((i) => i.templateId === 'sunleaf_herb');
+    expect(sunleafStack?.quantity).toBe(2);
+    expect(hero.quests?.quest_herbalist_mortar?.stage).toBe(1);
+
+    // 3. Interact with Sanctuary Alchemy Cauldron -> receives herblore_open, then brew Elixir of Might
+    hero.x = 14;
+    hero.y = 10;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'cauldron_valenhold' }, 1600);
+    expect(msgs.some((m) => m.type === 'herblore_open')).toBe(true);
+
+    world.handleMessage(hero.id, { type: 'brew_elixir', recipeId: 'brew_elixir_might', count: 1 }, 1800);
+    expect(hero.inventory.some((i) => i.templateId === 'elixir_might')).toBe(true);
+    expect(hero.skills.herblore.level).toBeGreaterThanOrEqual(2);
+    expect(hero.quests?.quest_herbalist_mortar?.stage).toBe(2);
+
+    // 4. Turn in to Bram -> completes quest, awards Scholar's Elixirs (+25% XP) & Waystone Runes!
+    hero.x = 16;
+    hero.y = 13;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_merchant', action: 'advance_quest', questId: 'quest_herbalist_mortar' },
+      2000
+    );
+    expect(getQuestStatus(hero, 'quest_herbalist_mortar')).toBe('completed');
+    const scholarElixir = hero.inventory.find((i) => i.templateId === 'elixir_scholar');
+    expect(scholarElixir?.quantity).toBe(2);
+
+    // 5. Drink Elixir of the Scholar -> grants +25% XP multiplier buff
+    expect(getPlayerXpMultiplier(hero, 2200)).toBe(1);
+    world.handleMessage(hero.id, { type: 'use_item', itemId: scholarElixir!.id }, 2200);
+    expect(getPlayerXpMultiplier(hero, 2300)).toBe(1.25);
+  });
+
+  it('supports Runecrafting Rune Essence harvesting, Runic Altar attunement, Waystone cooldown reset & Aegis Ward shield', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.9);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('Runemaster', 'wizard', (m) => msgs.push(m));
+
+    // Travel to Ironpeak Quarry & harvest Rune Essence Monolith
+    hero.x = 4;
+    hero.y = 1;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_ironpeak' }, 1000);
+    expect(hero.zoneId).toBe('ironpeak');
+
+    hero.x = 15;
+    hero.y = 14;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'essence_ironpeak_1' }, 1200);
+    const essence = hero.inventory.find((i) => i.templateId === 'rune_essence');
+    expect(essence && essence.quantity >= 2).toBe(true);
+    expect(hero.skills.runecrafting.xp + (hero.skills.runecrafting.level - 1) * 50).toBeGreaterThan(0);
+
+    // Return to Valenhold Runic Altar -> receives runecrafting_open, crafts 2x Waystone Rune
+    hero.x = 12;
+    hero.y = 16;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_ironpeak_town' }, 1400);
+    expect(hero.zoneId).toBe('valenhold');
+
+    hero.x = 9;
+    hero.y = 7;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'altar_valenhold' }, 1600);
+    expect(msgs.some((m) => m.type === 'runecrafting_open')).toBe(true);
+
+    world.handleMessage(hero.id, { type: 'craft_rune', recipeId: 'craft_waystone_rune', count: 1 }, 1800);
+    const waystoneRune = hero.inventory.find((i) => i.templateId === 'waystone_rune');
+    expect(waystoneRune?.quantity).toBe(2);
+
+    // Activate Waystone Rune while teleport cooldowns are active -> resets both to 0 & restores MP
+    hero.homeTeleportReadyAt = 99_000;
+    hero.fastTravelReadyAt = 88_000;
+    hero.mp = 10;
+    world.handleMessage(hero.id, { type: 'use_item', itemId: waystoneRune!.id }, 2000);
+    expect(hero.homeTeleportReadyAt).toBe(0);
+    expect(hero.fastTravelReadyAt).toBe(0);
+    expect(hero.mp).toBeGreaterThan(10);
+
+    // Craft & activate Aegis Ward Rune at Lv.5 -> grants instant protective Shield HP & DEF buff
+    hero.skills.runecrafting.level = 5;
+    hero.inventory.push(createItemInstance('rune_essence', { id: 'ess_extra', quantity: 4 }));
+    hero.inventory.push(createItemInstance('emberroot', { id: 'emb_extra', quantity: 1 }));
+    world.handleMessage(hero.id, { type: 'craft_rune', recipeId: 'craft_aegis_ward_rune', count: 1 }, 2200);
+    const aegisRune = hero.inventory.find((i) => i.templateId === 'aegis_ward_rune');
+    expect(aegisRune?.quantity).toBe(2);
+    world.handleMessage(hero.id, { type: 'use_item', itemId: aegisRune!.id }, 2400);
+    expect(hero.shieldHp).toBeGreaterThanOrEqual(140);
+  });
+
+  it('connects Sunscorched Dunes & Frostpeak Summit biomes and completes the Outer Realms Story Questline unlocking Sunrunner Strider mount', async () => {
+    expect(OVERWORLD_BLUEPRINTS.sunscorched_dunes).toBeDefined();
+    expect(OVERWORLD_BLUEPRINTS.frostpeak_summit).toBeDefined();
+    expect(WORLD_MAP_ZONES.some((z) => z.id === 'sunscorched_dunes')).toBe(true);
+    expect(WORLD_MAP_ZONES.some((z) => z.id === 'frostpeak_summit')).toBe(true);
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.4);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('StoryChamp', 'knight', (m) => msgs.push(m));
+    hero.level = 12;
+    hero.skills.melee.level = 45;
+
+    // 1. Accept Story Ch.1 ("Sands of the Compass") from Lyra the Gatekeeper in Valenhold
+    hero.x = 11;
+    hero.y = 4;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_pq', action: 'accept_quest', questId: 'quest_sands_of_compass' },
+      1000
+    );
+    expect(getQuestStatus(hero, 'quest_sands_of_compass')).toBe('in_progress');
+
+    // 2. Traverse Valenhold -> Ashen Ruins -> Sunscorched Dunes
+    hero.x = 11;
+    hero.y = 16;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 1100);
+    expect(hero.zoneId).toBe('ruins');
+    hero.x = 24;
+    hero.y = 9;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_ruins_dunes' }, 1200);
+    expect(hero.zoneId).toBe('sunscorched_dunes');
+
+    // 3. Speak with Nomad Sage Zahra at Mirage Oasis
+    hero.x = 13;
+    hero.y = 8;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_zahra', action: 'advance_quest', questId: 'quest_sands_of_compass' },
+      1300
+    );
+    expect(hero.quests?.quest_sands_of_compass?.stage).toBe(1);
+
+    // 4. Slay 3 Dune Scorpions & 2 Sand Djinns in Sunscorched Dunes
+    const dunesZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; hp: number; x: number; y: number }> }> }).zones.get('sunscorched_dunes')!;
+    const sp = (world as unknown as { players: Map<string, unknown> }).players.get(hero.id)!;
+    const scorpions = Array.from(dunesZone.monsters.values()).filter((m) => m.templateId === 'dune_scorpion');
+    expect(scorpions.length).toBeGreaterThanOrEqual(3);
+    for (let i = 0; i < 3; i++) {
+      (world as unknown as { handleMonsterDeath: (killer: unknown, z: unknown, m: unknown, t: number) => void }).handleMonsterDeath(
+        sp,
+        dunesZone,
+        scorpions[i],
+        1400 + i * 50
+      );
+    }
+    expect(hero.quests?.quest_sands_of_compass?.stage).toBe(2);
+
+    const djinns = Array.from(dunesZone.monsters.values()).filter((m) => m.templateId === 'sand_djinn');
+    expect(djinns.length).toBeGreaterThanOrEqual(2);
+    for (let i = 0; i < 2; i++) {
+      (world as unknown as { handleMonsterDeath: (killer: unknown, z: unknown, m: unknown, t: number) => void }).handleMonsterDeath(
+        sp,
+        dunesZone,
+        djinns[i],
+        1600 + i * 50
+      );
+    }
+    expect(hero.quests?.quest_sands_of_compass?.stage).toBe(3);
+
+    // 5. Turn in to Zahra -> completes Ch.1, rewards Sunfire Amulet & unlocks Sunrunner Strider mount!
+    hero.x = 13;
+    hero.y = 8;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_zahra', action: 'advance_quest', questId: 'quest_sands_of_compass' },
+      1800
+    );
+    expect(getQuestStatus(hero, 'quest_sands_of_compass')).toBe('completed');
+    expect(hero.ownedMounts).toContain('sand_strider');
+    expect(hero.inventory.some((i) => i.templateId === 'sunfire_amulet')).toBe(true);
+
+    // 6. Accept Story Ch.2 ("Crown of Frostpeak") from Zahra & ascend north to Frostpeak Summit
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_zahra', action: 'accept_quest', questId: 'quest_crown_of_frostpeak' },
+      1900
+    );
+    expect(getQuestStatus(hero, 'quest_crown_of_frostpeak')).toBe('in_progress');
+
+    hero.x = 14;
+    hero.y = 1;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_dunes_frostpeak' }, 2000);
+    expect(hero.zoneId).toBe('frostpeak_summit');
+
+    // Speak to Frostwarden Eirik, defeat 3 Frost Yetis & 2 Glacier Wyrms, craft 1 rune, turn in!
+    hero.x = 13;
+    hero.y = 6;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_eirik', action: 'advance_quest', questId: 'quest_crown_of_frostpeak' },
+      2100
+    );
+    expect(hero.quests?.quest_crown_of_frostpeak?.stage).toBe(1);
+
+    const frostZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; hp: number; x: number; y: number }> }> }).zones.get('frostpeak_summit')!;
+    const yetis = Array.from(frostZone.monsters.values()).filter((m) => m.templateId === 'frost_yeti');
+    for (let i = 0; i < 3; i++) {
+      (world as unknown as { handleMonsterDeath: (killer: unknown, z: unknown, m: unknown, t: number) => void }).handleMonsterDeath(
+        sp,
+        frostZone,
+        yetis[i],
+        2200 + i * 50
+      );
+    }
+    expect(hero.quests?.quest_crown_of_frostpeak?.stage).toBe(2);
+
+    const wyrms = Array.from(frostZone.monsters.values()).filter((m) => m.templateId === 'glacier_wyrm');
+    for (let i = 0; i < 2; i++) {
+      (world as unknown as { handleMonsterDeath: (killer: unknown, z: unknown, m: unknown, t: number) => void }).handleMonsterDeath(
+        sp,
+        frostZone,
+        wyrms[i],
+        2400 + i * 50
+      );
+    }
+    expect(hero.quests?.quest_crown_of_frostpeak?.stage).toBe(3);
+
+    // Craft 1 Waystone Rune at Frostpeak Runic Altar to advance stage 3 -> 4
+    hero.inventory.push(createItemInstance('rune_essence', { id: 'frost_ess', quantity: 2 }));
+    hero.x = 15;
+    hero.y = 6;
+    world.handleMessage(hero.id, { type: 'craft_rune', recipeId: 'craft_waystone_rune', count: 1 }, 2600);
+    expect(hero.quests?.quest_crown_of_frostpeak?.stage).toBe(4);
+
+    // Return to Frostwarden Eirik -> earns Epic Frostcrown Summit Mantle!
+    hero.x = 13;
+    hero.y = 6;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_eirik', action: 'advance_quest', questId: 'quest_crown_of_frostpeak' },
+      2800
+    );
+    expect(getQuestStatus(hero, 'quest_crown_of_frostpeak')).toBe('completed');
+    expect(hero.inventory.some((i) => i.templateId === 'frostcrown_mantle')).toBe(true);
   });
 });
 

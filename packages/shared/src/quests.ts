@@ -1,5 +1,6 @@
 import { ITEM_TEMPLATES } from './items.js';
 import type {
+  MountId,
   NpcDialogueChoice,
   NpcDialoguePayload,
   NpcState,
@@ -74,6 +75,27 @@ export type QuestStageObjective =
       targetName: string;
     }
   | {
+      kind: 'gather_herb';
+      herbTemplateId?: string;
+      zoneId?: string;
+      count: number;
+      targetName: string;
+    }
+  | {
+      kind: 'brew_elixir';
+      recipeId?: string;
+      outputTemplateId?: string;
+      count: number;
+      targetName: string;
+    }
+  | {
+      kind: 'craft_rune';
+      recipeId?: string;
+      outputTemplateId?: string;
+      count: number;
+      targetName: string;
+    }
+  | {
       kind: 'visit_zone';
       zoneId: string;
       zoneName: string;
@@ -100,6 +122,7 @@ export interface QuestRewards {
   skillXp?: Partial<Record<SkillKey, number>>;
   items?: Array<{ templateId: string; quantity?: number }>;
   unlocks?: QuestUnlockId[];
+  rewardMountId?: MountId;
   summaryLines: string[];
 }
 
@@ -504,6 +527,296 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     completionSummary:
       'You assembled your first Bronze Pickaxe with Master Miner Torin—unlocking Mining across Ironpeak Quarry and Smithing at the Ironpeak Furnace & Anvil!'
+  },
+
+  quest_herbalist_mortar: {
+    id: 'quest_herbalist_mortar',
+    order: 5,
+    name: "Apothecary's Mortar",
+    difficulty: 'novice',
+    category: 'skilling',
+    questPoints: 1,
+    shortSummary:
+      'Forage wild Sunleaf Herbs and brew your first Elixir of Might at the Valenhold Alchemy Cauldron to master Herblore & Runecrafting.',
+    startNpcId: 'npc_merchant',
+    startNpcName: 'Bram the Quartermaster',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven (Provisioner Shop)',
+    startHint: 'I can start this quest by speaking to Bram the Quartermaster in south-east Valenhold Haven.',
+    requirements: {},
+    acceptDialogue: {
+      greeting:
+        'Our apothecary cauldron is simmering again! Wild Sunleaf Herbs grow right here in Valenhold and out in Whispering Meadows. Care to learn the art of Herblore elixirs and Runic attunement?',
+      acceptLabel: "Start Quest: Apothecary's Mortar",
+      acceptedReply:
+        'Wonderful! Forage 2 Sunleaf Herbs from the green herb patches nearby, then brew an Elixir of Might at the Alchemy Cauldron by the Sanctuary.'
+    },
+    stages: [
+      {
+        id: 'forage_sunleaf',
+        journalEntry:
+          'Bram the Quartermaster asked me to forage 2 Sunleaf Herbs from herb patches in Valenhold Haven or Whispering Meadows.',
+        objectiveLabel: 'Forage 2 Sunleaf Herbs',
+        objective: {
+          kind: 'gather_herb',
+          herbTemplateId: 'sunleaf_herb',
+          count: 2,
+          targetName: 'Sunleaf Herbs'
+        }
+      },
+      {
+        id: 'brew_might',
+        journalEntry:
+          'I gathered fresh Sunleaf Herbs. Next, I should brew an Elixir of Might at the Valenhold Alchemy Cauldron.',
+        objectiveLabel: 'Brew 1 Elixir of Might at an Alchemy Cauldron',
+        objective: {
+          kind: 'brew_elixir',
+          recipeId: 'brew_elixir_might',
+          outputTemplateId: 'elixir_might',
+          count: 1,
+          targetName: 'Elixir of Might'
+        }
+      },
+      {
+        id: 'bram_return',
+        journalEntry:
+          'My Elixir of Might is brewed and glowing! I should return to Bram the Quartermaster in Valenhold Haven.',
+        objectiveLabel: 'Return to Bram the Quartermaster in Valenhold Haven',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_merchant',
+          buttonLabel: "[Apothecary's Mortar] Present the Freshly Brewed Elixir",
+          npcReply:
+            'Pure golden clarity! Take these Scholar Elixirs (+25% XP) and Waystone Runes—remember to attune Rune Essence at the Runic Altar across the square whenever you need travel or warding runes!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 90,
+      xp: 75,
+      skillXp: { herblore: 65, runecrafting: 45 },
+      items: [
+        { templateId: 'elixir_scholar', quantity: 2 },
+        { templateId: 'waystone_rune', quantity: 2 }
+      ],
+      summaryLines: [
+        '1 Quest Point',
+        '2× Elixir of the Scholar (+25% All XP!)',
+        '2× Waystone Rune (resets Teleport cooldowns)',
+        '65 Herblore XP, 45 Runecrafting XP & 90 Gold'
+      ]
+    },
+    completionSummary:
+      'You mastered the basics of Herblore at the Valenhold Alchemy Cauldron, earning Scholar Elixirs and Waystone Runes from Bram!'
+  },
+
+  quest_sands_of_compass: {
+    id: 'quest_sands_of_compass',
+    order: 6,
+    name: 'Sands of the Compass',
+    difficulty: 'intermediate',
+    category: 'story',
+    questPoints: 2,
+    shortSummary:
+      'Chapter I of the Outer Realms saga: cross east from Ashen Ruins into the Sunscorched Dunes, aid Nomad Sage Zahra, and earn the Sunrunner Strider mount!',
+    startNpcId: 'npc_pq',
+    startNpcName: 'Lyra the Gatekeeper',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven (Guild Hall)',
+    startHint:
+      'I can begin Chapter I of the Outer Realms storyline by speaking to Lyra the Gatekeeper in northern Valenhold Haven once I reach Level 5.',
+    requirements: {
+      minLevel: 5
+    },
+    acceptDialogue: {
+      greeting:
+        'A desert courier arrived at dawn from beyond the Ashen Ruins! Nomad Sage Zahra reports that the Sunfire Compass of the Mirage Oasis has been fractured by Dune Scorpions and rogue Sand Djinns.',
+      acceptLabel: 'Start Story Quest: Sands of the Compass',
+      acceptedReply:
+        'Travel south to Ashen Ruins and push east through the canyon gate into Sunscorched Dunes. Find Nomad Sage Zahra at the Mirage Oasis!'
+    },
+    stages: [
+      {
+        id: 'meet_zahra',
+        journalEntry:
+          'Lyra the Gatekeeper asked me to cross east from Ashen Ruins into Sunscorched Dunes and meet Nomad Sage Zahra at the Mirage Oasis.',
+        objectiveLabel: 'Speak to Nomad Sage Zahra in Sunscorched Dunes',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_zahra',
+          buttonLabel: '[Sands of the Compass] Report from Valenhold Guild Hall',
+          npcReply:
+            'Blessed be the breeze that brought you! Dune Scorpions stole the compass needle into the outer sands, and Sand Djinns guard the crystal bezel. Clear 3 Dune Scorpions first!'
+        }
+      },
+      {
+        id: 'kill_scorpions',
+        journalEntry:
+          'Nomad Sage Zahra sent me into the outer dunes to defeat 3 Dune Scorpions and recover the solar needle.',
+        objectiveLabel: 'Defeat 3 Dune Scorpions in Sunscorched Dunes',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'dune_scorpion',
+          zoneId: 'sunscorched_dunes',
+          count: 3,
+          targetName: 'Dune Scorpions'
+        }
+      },
+      {
+        id: 'kill_djinns',
+        journalEntry:
+          'I recovered the solar needle from the Dune Scorpions! Next, I must defeat 2 Sand Djinns to reclaim the crystal bezel.',
+        objectiveLabel: 'Defeat 2 Sand Djinns in Sunscorched Dunes',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'sand_djinn',
+          zoneId: 'sunscorched_dunes',
+          count: 2,
+          targetName: 'Sand Djinns'
+        }
+      },
+      {
+        id: 'return_zahra',
+        journalEntry:
+          'Both pieces of the Sunfire Compass are in my hands! I should return to Nomad Sage Zahra at the Mirage Oasis.',
+        objectiveLabel: 'Return to Nomad Sage Zahra in Sunscorched Dunes',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_zahra',
+          buttonLabel: '[Sands of the Compass] Restore the Sunfire Compass',
+          npcReply:
+            'The compass aligns once more—pointing straight north toward the frozen crown of Frostpeak Summit! Take this Sunfire Compass Amulet and my swiftest Sunrunner Strider mount!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 260,
+      xp: 280,
+      skillXp: { herblore: 110 },
+      items: [{ templateId: 'sunfire_amulet', quantity: 1 }],
+      rewardMountId: 'sand_strider',
+      summaryLines: [
+        '2 Quest Points',
+        'Mount Unlocked: Sunrunner Strider (+40% Move Speed!)',
+        'Epic Sunfire Compass Amulet',
+        '110 Herblore XP, 280 Character XP & 260 Gold'
+      ]
+    },
+    completionSummary:
+      'You restored the Sunfire Compass for Nomad Sage Zahra, unlocking the swift Sunrunner Strider mount and revealing the trail north to Frostpeak Summit!'
+  },
+
+  quest_crown_of_frostpeak: {
+    id: 'quest_crown_of_frostpeak',
+    order: 7,
+    name: 'Crown of Frostpeak',
+    difficulty: 'experienced',
+    category: 'story',
+    questPoints: 3,
+    shortSummary:
+      'Chapter II of the Outer Realms saga: ascend to Frostpeak Summit, stand with Frostwarden Eirik against Glacier Wyrms, and claim the Epic Frostcrown Mantle.',
+    startNpcId: 'npc_zahra',
+    startNpcName: 'Nomad Sage Zahra',
+    startZoneId: 'sunscorched_dunes',
+    startLocationHint: 'Sunscorched Dunes (Mirage Oasis)',
+    startHint:
+      'I can start Chapter II by speaking to Nomad Sage Zahra in Sunscorched Dunes after completing "Sands of the Compass".',
+    requirements: {
+      completedQuests: ['quest_sands_of_compass']
+    },
+    acceptDialogue: {
+      greeting:
+        'Look at the Sunfire Compass—its needle trembles toward the northern pass! A glacial storm gathers atop Frostpeak Summit. Frostwarden Eirik needs a champion to break the wyrm blockade and seal the alpine altar.',
+      acceptLabel: 'Start Story Quest: Crown of Frostpeak',
+      acceptedReply:
+        'Take the northern mountain pass out of Sunscorched Dunes—or climb north from Ironpeak Quarry—and speak to Frostwarden Eirik on Frostpeak Summit!'
+    },
+    stages: [
+      {
+        id: 'meet_eirik',
+        journalEntry:
+          'Nomad Sage Zahra sent me north to Frostpeak Summit to meet Frostwarden Eirik at the Alpine Watch.',
+        objectiveLabel: 'Speak to Frostwarden Eirik on Frostpeak Summit',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_eirik',
+          buttonLabel: '[Crown of Frostpeak] Offer Aid from Zahra & Valenhold',
+          npcReply:
+            'Thank the aurora! Frost Yetis have smashed the outer cairns and Glacier Wyrms circle the peak. Push back 3 Frost Yetis first so our expedition can breathe!'
+        }
+      },
+      {
+        id: 'kill_yetis',
+        journalEntry:
+          'Frostwarden Eirik asked me to defeat 3 Frost Yetis across the snowfields of Frostpeak Summit.',
+        objectiveLabel: 'Defeat 3 Frost Yetis on Frostpeak Summit',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'frost_yeti',
+          zoneId: 'frostpeak_summit',
+          count: 3,
+          targetName: 'Frost Yetis'
+        }
+      },
+      {
+        id: 'kill_wyrms',
+        journalEntry:
+          'The Frost Yetis retreated! Next, I must defeat 2 Glacier Wyrms circling the frozen alpine lake.',
+        objectiveLabel: 'Defeat 2 Glacier Wyrms on Frostpeak Summit',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'glacier_wyrm',
+          zoneId: 'frostpeak_summit',
+          count: 2,
+          targetName: 'Glacier Wyrms'
+        }
+      },
+      {
+        id: 'attune_rune',
+        journalEntry:
+          'With the wyrms broken, I need to attune any Rune at a Runic Altar (such as the Frostpeak Runic Altar or Valenhold Altar) to stabilize the summit beacon.',
+        objectiveLabel: 'Craft 1 Rune at any Runic Altar',
+        objective: {
+          kind: 'craft_rune',
+          count: 1,
+          targetName: 'Runic Attunement'
+        }
+      },
+      {
+        id: 'return_eirik',
+        journalEntry:
+          'The summit rune resonates with clear starlight! I should return to Frostwarden Eirik to complete the expedition.',
+        objectiveLabel: 'Return to Frostwarden Eirik on Frostpeak Summit',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_eirik',
+          buttonLabel: '[Crown of Frostpeak] Ignite the Frostpeak Beacon',
+          npcReply:
+            'The aurora shines calm across the peaks! You have defended Valenhold from desert sands to alpine frost. Wear this Frostcrown Summit Mantle with pride, champion!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 420,
+      xp: 480,
+      skillXp: { runecrafting: 160, herblore: 120 },
+      items: [
+        { templateId: 'frostcrown_mantle', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 2 },
+        { templateId: 'safe_charm', quantity: 1 }
+      ],
+      summaryLines: [
+        '3 Quest Points',
+        'Epic Frostcrown Summit Mantle (Cape)',
+        '2× Starlight Stone & 1× Warding Charm',
+        '160 Runecrafting XP, 120 Herblore XP & 420 Gold'
+      ]
+    },
+    completionSummary:
+      'You broke the Frostpeak storm alongside Frostwarden Eirik, stabilizing the alpine Runic Altar and earning the Epic Frostcrown Summit Mantle!'
   }
 };
 
@@ -521,7 +834,9 @@ const SKILL_DISPLAY_NAMES: Record<SkillKey, string> = {
   cooking: 'Cooking',
   mining: 'Mining',
   smithing: 'Smithing',
-  slayer: 'Slayer'
+  slayer: 'Slayer',
+  herblore: 'Herblore',
+  runecrafting: 'Runecrafting'
 };
 
 export function getQuestUnlockLabel(unlockId: QuestUnlockId): string {
@@ -653,7 +968,10 @@ export function getStageProgressCounts(
     obj.kind === 'chop_tree' ||
     obj.kind === 'cook_recipe' ||
     obj.kind === 'mine_ore' ||
-    obj.kind === 'smith_recipe'
+    obj.kind === 'smith_recipe' ||
+    obj.kind === 'gather_herb' ||
+    obj.kind === 'brew_elixir' ||
+    obj.kind === 'craft_rune'
   ) {
     const cur = rec.counters?.[stage.id] ?? 0;
     return { current: Math.min(obj.count, cur), target: obj.count };
@@ -727,6 +1045,10 @@ function getNpcServiceButtonLabel(npc: NpcState): string {
       return 'Open Bank Vault (60 Slots)';
     case 'slayer_master':
       return 'Open Slayer Contracts & Rewards';
+    case 'apothecary':
+      return 'Brew Elixirs (Herblore Cauldron)';
+    case 'explorer':
+      return 'Attune Runes (Runic Altar)';
     default:
       return 'Continue';
   }
@@ -866,6 +1188,9 @@ export type QuestWorldEvent =
   | { kind: 'recipe_cooked'; recipeId: string; outputTemplateId: string }
   | { kind: 'ore_mined'; oreTemplateId: string; zoneId: string }
   | { kind: 'item_smithed'; recipeId: string; outputTemplateId: string }
+  | { kind: 'herb_gathered'; herbTemplateId: string; zoneId: string }
+  | { kind: 'elixir_brewed'; recipeId: string; outputTemplateId: string }
+  | { kind: 'rune_crafted'; recipeId: string; outputTemplateId: string }
   | { kind: 'zone_entered'; zoneId: string };
 
 /**
@@ -938,6 +1263,30 @@ export function applyQuestEvent(
         targetLabel = obj.targetName;
       }
     } else if (event.kind === 'item_smithed' && obj.kind === 'smith_recipe') {
+      const recOk = !obj.recipeId || obj.recipeId === event.recipeId;
+      const outOk = !obj.outputTemplateId || obj.outputTemplateId === event.outputTemplateId;
+      if (recOk && outOk) {
+        matched = true;
+        targetCount = obj.count;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'herb_gathered' && obj.kind === 'gather_herb') {
+      const herbOk = !obj.herbTemplateId || obj.herbTemplateId === event.herbTemplateId;
+      const zoneOk = !obj.zoneId || obj.zoneId === event.zoneId;
+      if (herbOk && zoneOk) {
+        matched = true;
+        targetCount = obj.count;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'elixir_brewed' && obj.kind === 'brew_elixir') {
+      const recOk = !obj.recipeId || obj.recipeId === event.recipeId;
+      const outOk = !obj.outputTemplateId || obj.outputTemplateId === event.outputTemplateId;
+      if (recOk && outOk) {
+        matched = true;
+        targetCount = obj.count;
+        targetLabel = obj.targetName;
+      }
+    } else if (event.kind === 'rune_crafted' && obj.kind === 'craft_rune') {
       const recOk = !obj.recipeId || obj.recipeId === event.recipeId;
       const outOk = !obj.outputTemplateId || obj.outputTemplateId === event.outputTemplateId;
       if (recOk && outOk) {

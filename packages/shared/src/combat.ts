@@ -194,6 +194,19 @@ export function getPlayerMoveSpeedMultiplier(
   return 1 + Math.min(0.75, Math.max(-0.45, bonus));
 }
 
+export function getPlayerXpMultiplier(
+  player: Pick<PlayerState, 'buffs'>,
+  nowMs = Date.now()
+): number {
+  let bonus = 0;
+  for (const buff of player.buffs) {
+    if (buff.expiresAt > nowMs && buff.xpBonusPct) {
+      bonus += buff.xpBonusPct;
+    }
+  }
+  return Number((1 + Math.min(1.0, Math.max(0, bonus))).toFixed(2));
+}
+
 export interface DamageRollResult {
   damage: number;
   isCrit: boolean;

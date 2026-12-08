@@ -83,6 +83,29 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'whisperwood_diary_cape',
       'ironpeak_diary_cape'
     ]
+  },
+  {
+    id: 'herblore_runes_biomes',
+    name: 'Herblore, Runes & Outer Realms',
+    subtitle: 'Wild herbs, brewed elixirs, attuned runes & rare Sunscorched / Frostpeak relics',
+    templateIds: [
+      'sunleaf_herb',
+      'moonpetal_leaf',
+      'emberroot',
+      'desert_saffron',
+      'frostbloom',
+      'elixir_scholar',
+      'elixir_frostfury',
+      'waystone_rune',
+      'aegis_ward_rune',
+      'astral_overcharge_rune',
+      'raw_oasis_koi',
+      'scorpion_fang_blade',
+      'sunfire_amulet',
+      'glacier_longstaff',
+      'aurora_greatbow',
+      'frostcrown_mantle'
+    ]
   }
 ];
 
