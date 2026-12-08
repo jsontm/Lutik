@@ -905,6 +905,73 @@ export class WorldRenderer {
       }
     }
 
+    // Active Positional Ground-Circle Auras (e.g. Knight Circle of Protection, Starlight Well, Divine Sanctuary)
+    const auraServerNow = this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
+    for (const aura of this.snapshot.groundAuras ?? []) {
+      const remainingMs = aura.expiresAt - auraServerNow;
+      if (remainingMs <= 0) continue;
+      const cx = (aura.x + 0.5) * ts;
+      const cy = (aura.y + 0.5) * ts;
+      const rPx = aura.radius * ts;
+      const isFriendly =
+        aura.ownerId === this.self.id ||
+        Boolean(this.self.partyId && aura.partyId === this.self.partyId);
+      const isInside = isFriendly && Math.hypot(selfPos.x - aura.x, selfPos.y - aura.y) <= aura.radius + 0.15;
+      const pulse = 0.78 + 0.22 * Math.sin(now / 260);
+      const fadeAlpha = remainingMs < 1500 ? Math.max(0.2, remainingMs / 1500) : 1;
+
+      ctx.save();
+      ctx.globalAlpha = fadeAlpha * (isFriendly ? 1 : 0.45);
+
+      // Soft radiant ground fill
+      const grad = ctx.createRadialGradient(cx, cy, rPx * 0.15, cx, cy, rPx);
+      grad.addColorStop(0, `${aura.color}18`);
+      grad.addColorStop(0.7, `${aura.color}${isInside ? '38' : '24'}`);
+      grad.addColorStop(1, `${aura.color}0a`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outer glowing rim
+      ctx.strokeStyle = aura.color;
+      ctx.lineWidth = isInside ? 3.2 : 2.2;
+      ctx.shadowColor = aura.color;
+      ctx.shadowBlur = isInside ? 12 : 6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Rotating dashed sacred rune ring
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate((now / 1800) % (Math.PI * 2));
+      ctx.strokeStyle = '#fffbeb';
+      ctx.globalAlpha = fadeAlpha * (isInside ? 0.8 : 0.55) * pulse;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, rPx * 0.84, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 6 orbiting light motes along the sacred ring
+      ctx.fillStyle = '#fffbeb';
+      for (let i = 0; i < 6; i++) {
+        const ang = (i * Math.PI * 2) / 6;
+        ctx.beginPath();
+        ctx.arc(Math.cos(ang) * rPx * 0.84, Math.sin(ang) * rPx * 0.84, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      const secsLeft = Math.max(1, Math.ceil(remainingMs / 1000));
+      const tag = isInside ? `✦ ${aura.name} (${secsLeft}s • ACTIVE)` : `✦ ${aura.name} (${secsLeft}s)`;
+      this.drawWorldLabel(ctx, tag, cx, cy + rPx + 13, isInside ? '#fef08a' : aura.color);
+      ctx.restore();
+    }
+
     // Ground Loot with Unique Item Pixel Sprites & Rarity Pillars
     for (const loot of this.snapshot.loot) {
       const cx = (loot.x + 0.5) * ts;
@@ -2619,6 +2686,9 @@ export class WorldRenderer {
         const nameColor = isSelf ? '#f7e1a0' : isPartyMate ? '#82d7ff' : '#e8dfd0';
         const upgradeSuffix = p.weaponUpgrade > 0 ? ` +${p.weaponUpgrade}` : '';
         this.drawWorldLabel(ctx, `${p.name} [${p.level}]${upgradeSuffix}`, px + ts / 2, barY - 5, nameColor);
+        if (p.guildTag) {
+          this.drawWorldLabel(ctx, `<${p.guildTag}>`, px + ts / 2, barY - 19, p.guildColor ?? '#f59e0b');
+        }
       });
 
       const bubbleKey = this.chatBubbles.has(p.id) ? p.id : this.chatBubbles.has(p.name) ? p.name : null;

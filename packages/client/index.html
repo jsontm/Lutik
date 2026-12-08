@@ -345,6 +345,7 @@
             <button type="button" class="dock-btn" data-modal="spells" id="dock-spells">Abilities</button>
             <button type="button" class="dock-btn" data-modal="forge" id="dock-forge">Forge</button>
             <button type="button" class="dock-btn" data-modal="party" id="dock-party">Party &amp; PQ</button>
+            <button type="button" class="dock-btn" data-modal="guild" id="dock-guild">Guild</button>
             <button type="button" class="dock-btn" data-modal="codex" id="dock-codex">Drops</button>
             <button type="button" class="dock-btn" data-modal="chat" id="dock-chat">Chat</button>
             <button type="button" class="dock-btn" data-modal="settings" id="dock-settings">Settings</button>
@@ -358,8 +359,14 @@
             <button id="btn-leave-pq" class="btn-leave-pq" type="button" hidden>Leave PQ</button>
           </div>
 
-          <!-- Active Food & Spell Buffs Strip -->
-          <div id="hud-buffs" class="hud-buffs-row" hidden></div>
+          <!-- Compact Icon-Only Status Effects Tray (Buffs & Debuffs) + Tap-to-Inspect Popover -->
+          <div class="hud-status-wrap">
+            <div id="hud-buffs" class="hud-buffs-row" role="group" aria-label="Active Status Effects" hidden></div>
+            <div id="buff-popover" class="buff-popover" role="dialog" aria-label="Status Effect Details" hidden></div>
+          </div>
+
+          <!-- Incoming Party / Guild Invite Banner -->
+          <div id="invite-banner" class="invite-banner" role="status" aria-live="polite" hidden></div>
 
           <div id="reconnect-banner" class="reconnect-banner" role="status" aria-live="polite" hidden>
             <span class="reconnect-dot" aria-hidden="true"></span>

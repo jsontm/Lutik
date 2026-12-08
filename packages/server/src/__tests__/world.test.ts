@@ -14,12 +14,15 @@ import {
   getCookingBurnChance,
   getEffectiveItemStats,
   getNpcQuestMarker,
+  getPartyXpPoolMultiplier,
   getPlayerCoreStats,
   getPlayerMoveSpeedMultiplier,
   getPlayerQuestPoints,
   getQuestStatus,
   getQuickConsumableSlots,
   getSkillRank,
+  getSpellsForClass,
+  getSubClassSpells,
   grantCharacterXp,
   hasDiaryPerk,
   hasQuestUnlock,
@@ -29,6 +32,7 @@ import {
   ITEM_TEMPLATES,
   LEGENDARY_ASPECTS,
   MAX_INVENTORY_SIZE,
+  MAX_PARTY_SIZE,
   MemoryCharacterStore,
   MONSTER_TEMPLATES,
   OVERWORLD_BLUEPRINTS,
@@ -2675,6 +2679,319 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.collectionLog?.pq_ribbon_cap).toBe(1);
     const tokensAfterRedeem = hero.inventory.find((i) => i.templateId === 'pq_token')?.quantity ?? 0;
     expect(tokensAfterRedeem).toBe(tokensAfterChests - 6);
+  });
+
+  it('caps parties at 4, supports direct invites/promote/kick, and splits XP with a scaling bonus pool that grows with party size', async () => {
+    expect(MAX_PARTY_SIZE).toBe(4);
+    expect(getPartyXpPoolMultiplier(1)).toBe(1.0);
+    expect(getPartyXpPoolMultiplier(2)).toBe(1.2);
+    expect(getPartyXpPoolMultiplier(3)).toBe(1.45);
+    expect(getPartyXpPoolMultiplier(4)).toBe(1.8);
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.4);
+    const msgsA: ServerMessage[] = [];
+    const msgsB: ServerMessage[] = [];
+    const msgsC: ServerMessage[] = [];
+    const msgsD: ServerMessage[] = [];
+    const msgsE: ServerMessage[] = [];
+
+    const p1 = await world.addPlayer('LeaderOne', 'knight', (m) => msgsA.push(m));
+    const p2 = await world.addPlayer('AllyTwo', 'wizard', (m) => msgsB.push(m));
+    const p3 = await world.addPlayer('AllyThree', 'ranger', (m) => msgsC.push(m));
+    const p4 = await world.addPlayer('AllyFour', 'knight', (m) => msgsD.push(m));
+    const p5 = await world.addPlayer('FifthWheel', 'wizard', (m) => msgsE.push(m));
+
+    // Helper to kill one 28-XP Emerald Slime in Meadows with p1 and measure exact XP granted per member
+    type MeadowsMob = { id: string; templateId: string; hp: number; maxHp: number; x: number; y: number };
+    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, MeadowsMob> }> }).zones.get('meadows')!;
+    const killSlimeAndMeasure = (now: number) => {
+      const slime = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'emerald_slime')!;
+      slime.hp = 1;
+      p1.zoneId = 'meadows';
+      p1.x = slime.x - 1;
+      p1.y = slime.y;
+      world.handleMessage(p1.id, { type: 'target', monsterId: slime.id, hold: false }, now);
+      world.tick(now + 50);
+      // Respawn slime immediately for next size measurement
+      slime.hp = slime.maxHp;
+    };
+
+    p1.zoneId = 'meadows';
+    p1.xp = 0;
+    killSlimeAndMeasure(2000);
+    const soloXp = p1.xp; // 28 * 1.0 / 1 = 28
+    expect(soloXp).toBe(28);
+
+    // Direct invite AllyTwo (auto-creates party!) -> AllyTwo accepts -> 2-player scaling pool (+20% = 33.6 -> 17 each = 34 total!)
+    world.handleMessage(p1.id, { type: 'party_invite', targetName: 'AllyTwo' }, 3000);
+    const latestB = msgsB.filter((m) => m.type === 'state').at(-1);
+    expect(latestB && latestB.type === 'state' && (latestB.pendingPartyInvites?.length ?? 0)).toBe(1);
+    world.handleMessage(p2.id, { type: 'party_respond_invite', partyId: p1.partyId!, accept: true }, 3100);
+    expect(p2.partyId).toBe(p1.partyId);
+
+    p2.zoneId = 'meadows';
+    p1.xp = 0;
+    p2.xp = 0;
+    killSlimeAndMeasure(5000);
+    expect(p1.xp).toBe(Math.round((28 * 1.2) / 2)); // 17
+    expect(p2.xp).toBe(p1.xp);
+    expect(p1.xp * 2).toBeGreaterThan(soloXp); // Total party XP pool > solo XP!
+
+    // Invite AllyThree -> 3-player scaling pool (+45% = 40.6 -> 14 each = 42 total!)
+    world.handleMessage(p1.id, { type: 'party_invite', targetName: 'AllyThree' }, 6000);
+    world.handleMessage(p3.id, { type: 'party_respond_invite', partyId: p1.partyId!, accept: true }, 6100);
+    p3.zoneId = 'meadows';
+    p1.xp = 0;
+    p2.xp = 0;
+    p3.xp = 0;
+    killSlimeAndMeasure(8000);
+    expect(p1.xp).toBe(Math.round((28 * 1.45) / 3)); // 14
+    expect(p3.xp).toBe(p1.xp);
+    expect(p1.xp * 3).toBeGreaterThan(17 * 2); // 3-player bonus pool bigger than 2-player pool!
+
+    // Invite AllyFour -> 4-player max scaling pool (+80% = 50.4 -> 13 each = 52 total!)
+    world.handleMessage(p1.id, { type: 'party_invite', targetName: 'AllyFour' }, 9000);
+    world.handleMessage(p4.id, { type: 'party_respond_invite', partyId: p1.partyId!, accept: true }, 9100);
+    p4.zoneId = 'meadows';
+    p1.xp = 0;
+    p2.xp = 0;
+    p3.xp = 0;
+    p4.xp = 0;
+    killSlimeAndMeasure(11_000);
+    expect(p1.xp).toBe(Math.round((28 * 1.8) / 4)); // 13
+    expect(p4.xp).toBe(p1.xp);
+    expect(p1.xp * 4).toBeGreaterThan(14 * 3); // 4-player bonus pool biggest of all!
+
+    // 5th player cannot join or be invited (hard cap 4/4)
+    world.handleMessage(p1.id, { type: 'party_invite', targetName: 'FifthWheel' }, 12_000);
+    world.handleMessage(p5.id, { type: 'party_join', partyId: p1.partyId! }, 12_100);
+    expect(p5.partyId).toBeNull();
+
+    // Promote AllyTwo to leader & kick AllyFour
+    world.handleMessage(p1.id, { type: 'party_promote', memberId: p2.id }, 12_200);
+    world.handleMessage(p2.id, { type: 'party_kick', memberId: p4.id }, 12_300);
+    expect(p4.partyId).toBeNull();
+  });
+
+  it('applies auto party-wide buffs, positional ground-circle buffs (Circle of Protection), and monster Poison/Chill debuffs', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.15);
+    const kMsgs: ServerMessage[] = [];
+    const wMsgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('WardKnight', 'knight', (m) => kMsgs.push(m));
+    const wiz = await world.addPlayer('PartyMage', 'wizard', (m) => wMsgs.push(m));
+
+    knight.level = 5;
+    knight.mp = 200;
+    knight.maxMp = 200;
+    knight.zoneId = 'meadows';
+    knight.x = 10;
+    knight.y = 10;
+    wiz.level = 5;
+    wiz.zoneId = 'meadows';
+    wiz.x = 11.2; // Inside Knight's 2.8-tile Circle of Protection!
+    wiz.y = 10;
+
+    // Form party
+    world.handleMessage(knight.id, { type: 'party_create', name: 'Aegis Squad' }, 1000);
+    world.handleMessage(wiz.id, { type: 'party_join', partyId: knight.partyId! }, 1050);
+
+    // Bind War Cry (auto party_buff) & Circle of Protection (positional aura_circle)
+    world.handleMessage(
+      knight.id,
+      { type: 'set_action_bars', actionBars: [['knight_war_cry', 'knight_circle_of_protection', 'knight_shield_block']], activeActionBar: 0 },
+      1100
+    );
+
+    const wizStatsBefore = computePlayerStats(wiz, 1200);
+
+    // 1. Cast auto party-wide Valenhold War Cry -> auto-applies to BOTH Knight & Wizard in zone!
+    world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_war_cry' }, 1200);
+    expect(knight.buffs.some((b) => b.id === 'party_war_cry' && b.kind === 'buff')).toBe(true);
+    expect(wiz.buffs.some((b) => b.id === 'party_war_cry' && b.iconKey === 'war_banner')).toBe(true);
+    const wizStatsWarCry = computePlayerStats(wiz, 1250);
+    expect(wizStatsWarCry.defense).toBe(wizStatsBefore.defense + 10);
+
+    // 2. Cast Circle of Protection -> glowing ground circle spawns and buffs allies standing INSIDE!
+    world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_circle_of_protection' }, 1300);
+    world.tick(1350);
+    const stateSnap = wMsgs.filter((m) => m.type === 'state').at(-1);
+    expect(stateSnap && stateSnap.type === 'state' && (stateSnap.snapshot.groundAuras?.length ?? 0)).toBe(1);
+    expect(knight.buffs.some((b) => b.id === 'aura_protection')).toBe(true);
+    expect(wiz.buffs.some((b) => b.id === 'aura_protection')).toBe(true);
+    const wizStatsInside = computePlayerStats(wiz, 1360);
+    expect(wizStatsInside.defense).toBe(wizStatsWarCry.defense + 22);
+    expect(wizStatsInside.damageReductionPct).toBeCloseTo(0.25, 2);
+
+    // Move Wizard OUTSIDE the 2.8-tile circle -> Circle of Protection immediately drops off Wizard while Knight keeps it!
+    wiz.x = 18;
+    wiz.y = 10;
+    world.tick(1500);
+    expect(wiz.buffs.some((b) => b.id === 'aura_protection')).toBe(false);
+    expect(knight.buffs.some((b) => b.id === 'aura_protection')).toBe(true);
+
+    // 3. Negative Debuff: Briar Spider inflicts Venom Poison (DoT) and Crypt Skeleton inflicts Crypt Chill (slow)
+    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; name: string; x: number; y: number; level: number }> }> }).zones.get('meadows')!;
+    const spider = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'briar_spider')!;
+    expect(spider).toBeTruthy();
+    const internalWorld = world as unknown as {
+      players: Map<string, { lastRegenAt: number; lastCombatAt: number }>;
+      applyMonsterHitToPlayer: (mon: unknown, atk: number, sp: unknown, zone: unknown, nowMs: number) => void;
+    };
+    const wizSp = internalWorld.players.get(wiz.id)!;
+    wiz.hp = wiz.maxHp;
+    wiz.shieldHp = 0;
+    internalWorld.applyMonsterHitToPlayer(spider, 24, wizSp, meadows, 2000);
+    const poisonBuff = wiz.buffs.find((b) => b.id === 'debuff_poison');
+    expect(poisonBuff).toBeTruthy();
+    expect(poisonBuff?.kind).toBe('debuff');
+    expect(poisonBuff?.iconKey).toBe('poison');
+    expect((poisonBuff?.dotDamagePerTick ?? 0)).toBeGreaterThan(0);
+
+    // Advance 2s regen tick while in combat -> Poison deals DoT damage!
+    const hpBeforePoisonTick = wiz.hp;
+    wizSp.lastRegenAt = 2000;
+    wizSp.lastCombatAt = 3500;
+    world.tick(4100);
+    expect(wiz.hp).toBeLessThan(hpBeforePoisonTick);
+
+    // Crypt Skeleton hit inflicts Crypt Chill (-25% move speed)
+    const speedBeforeChill = getPlayerMoveSpeedMultiplier(wiz, 4200);
+    const ruins = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; name: string; x: number; y: number; level: number }> }> }).zones.get('ruins')!;
+    const skel = Array.from(ruins.monsters.values()).find((m) => m.templateId === 'crypt_skeleton')!;
+    wiz.zoneId = 'ruins';
+    internalWorld.applyMonsterHitToPlayer(skel, 30, wizSp, ruins, 4200);
+    expect(wiz.buffs.some((b) => b.id === 'debuff_chill' && b.kind === 'debuff')).toBe(true);
+    expect(getPlayerMoveSpeedMultiplier(wiz, 4250)).toBeLessThan(speedBeforeChill);
+  });
+
+  it('persists Guilds with tags, invites, GP leveling, Guild Perks, Rally Banner, ranks, MOTD, and Guild-only chat', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.3);
+    const leaderMsgs: ServerMessage[] = [];
+    const allyMsgs: ServerMessage[] = [];
+    const outsiderMsgs: ServerMessage[] = [];
+
+    const leader = await world.addPlayer('GuildMaster', 'knight', (m) => leaderMsgs.push(m));
+    const ally = await world.addPlayer('GuildRecruit', 'ranger', (m) => allyMsgs.push(m));
+    const outsider = await world.addPlayer('SoloWanderer', 'wizard', (m) => outsiderMsgs.push(m));
+    leader.gold = 300;
+
+    // 1. Found Guild [DAWN] Dawnblades (costs 100g)
+    world.handleMessage(
+      leader.id,
+      { type: 'guild_create', name: 'Dawnblades', tag: 'dawn', emblem: 'crown', color: '#f59e0b' },
+      1000
+    );
+    expect(leader.gold).toBe(200);
+    expect(leader.guildTag).toBe('DAWN');
+    expect(leader.guildLevel).toBe(1);
+
+    // 2. Invite recruit -> recruit accepts -> gets [DAWN] tag & overhead PublicPlayer guildTag
+    world.handleMessage(leader.id, { type: 'guild_invite', targetName: 'GuildRecruit' }, 1100);
+    world.handleMessage(ally.id, { type: 'guild_respond_invite', guildId: leader.guildId!, accept: true }, 1200);
+    expect(ally.guildId).toBe(leader.guildId);
+    expect(ally.guildTag).toBe('DAWN');
+    world.tick(1250);
+    const snap = leaderMsgs.filter((m) => m.type === 'state').at(-1);
+    expect(snap && snap.type === 'state' && snap.snapshot.players.find((p) => p.id === leader.id)?.guildTag).toBe('DAWN');
+
+    // 3. Guild Chat delivers strictly to Guild members, never to outsiders!
+    leaderMsgs.length = 0;
+    allyMsgs.length = 0;
+    outsiderMsgs.length = 0;
+    world.handleMessage(leader.id, { type: 'chat', channel: 'guild', text: 'Rally at Mirrorlake!' }, 1300);
+    expect(leaderMsgs.some((m) => m.type === 'chat' && m.message.channel === 'guild')).toBe(true);
+    expect(allyMsgs.some((m) => m.type === 'chat' && m.message.channel === 'guild')).toBe(true);
+    expect(outsiderMsgs.some((m) => m.type === 'chat' && m.message.channel === 'guild')).toBe(false);
+
+    // 4. Guild Rally Banner buffs guildmates in same zone & enforces 60s cooldown
+    world.handleMessage(leader.id, { type: 'guild_rally' }, 1400);
+    expect(leader.buffs.some((b) => b.id === 'guild_rally_banner' && b.iconKey === 'guild_banner')).toBe(true);
+    expect(ally.buffs.some((b) => b.id === 'guild_rally_banner')).toBe(true);
+    expect(outsider.buffs.some((b) => b.id === 'guild_rally_banner')).toBe(false);
+
+    // 5. Update MOTD, promote recruit to officer, level Guild via GP to Lv.3 -> Guild Armory (+6 ATK/MAG, +35 Max HP)!
+    world.handleMessage(leader.id, { type: 'guild_set_motd', motd: 'Rift Raid tonight at 8pm!' }, 1500);
+    world.handleMessage(leader.id, { type: 'guild_set_rank', memberId: ally.id, rank: 'officer' }, 1600);
+    const statsLv1 = computePlayerStats(leader, 1700);
+    (world as unknown as { awardGuildContribution: (sp: unknown, amt: number, now: number) => void }).awardGuildContribution(
+      (world as unknown as { players: Map<string, unknown> }).players.get(leader.id),
+      1500,
+      1750
+    );
+    expect(leader.guildLevel).toBeGreaterThanOrEqual(3);
+    const statsLv3 = computePlayerStats(leader, 1800);
+    expect(statsLv3.attackPower).toBeGreaterThanOrEqual(statsLv1.attackPower + 6);
+    expect(statsLv3.maxHp).toBeGreaterThanOrEqual(statsLv1.maxHp + 35);
+
+    // 6. Flush & reload into a fresh GameWorld -> Guild persists intact!
+    await world.flushDirtySaves();
+    const world2 = new GameWorld(store, () => 0.3);
+    await world2.init();
+    const reloadedMsgs: ServerMessage[] = [];
+    const reloadedLeader = await world2.addPlayer('GuildMaster', 'knight', (m) => reloadedMsgs.push(m));
+    expect(reloadedLeader.guildTag).toBe('DAWN');
+    expect(reloadedLeader.guildLevel).toBeGreaterThanOrEqual(3);
+    const welcomeMsg = reloadedMsgs.find((m) => m.type === 'welcome');
+    expect(welcomeMsg && welcomeMsg.type === 'welcome' && welcomeMsg.guild?.motd).toBe('Rift Raid tonight at 8pm!');
+  });
+
+  it('unlocks and auto-binds MapleStory-style 2nd Job specialization spells (Fire Mage vs Ice Mage) and blocks rival job spells', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.35);
+    const fireMsgs: ServerMessage[] = [];
+    const iceMsgs: ServerMessage[] = [];
+
+    const fireWiz = await world.addPlayer('PyroWizard', 'wizard', (m) => fireMsgs.push(m));
+    const iceWiz = await world.addPlayer('CryoWizard', 'wizard', (m) => iceMsgs.push(m));
+    fireWiz.level = 10;
+    fireWiz.mp = 250;
+    fireWiz.maxMp = 250;
+    iceWiz.level = 10;
+    iceWiz.mp = 250;
+    iceWiz.maxMp = 250;
+
+    // Before specialization, Wizard only sees base Wizard spells (no pyro/cryo exclusives)
+    expect(getSpellsForClass('wizard').some((s) => s.id === 'pyro_inferno_meteor')).toBe(false);
+    expect(getSubClassSpells('pyromancer').map((s) => s.id)).toEqual(['pyro_inferno_meteor', 'pyro_flame_aura']);
+    expect(getSubClassSpells('cryomancer').map((s) => s.id)).toEqual(['cryo_glacial_blizzard', 'cryo_frost_armor']);
+
+    // 1. Advance PyroWizard to Fire Mage (pyromancer) -> auto-binds Inferno Meteor & Blazing Mantle!
+    world.handleMessage(fireWiz.id, { type: 'choose_subclass', subClass: 'pyromancer' }, 1000);
+    expect(fireWiz.subClass).toBe('pyromancer');
+    const fireFlatBars = (fireWiz.actionBars ?? []).flat();
+    expect(fireFlatBars).toContain('pyro_inferno_meteor');
+    expect(fireFlatBars).toContain('pyro_flame_aura');
+    expect(getSpellsForClass('wizard', fireWiz.subClass).some((s) => s.id === 'pyro_inferno_meteor')).toBe(true);
+
+    // Cast Fire Mage self-buff Blazing Mantle (+26 MAG amplified by Fire Mage +18% MAG passive, +15% Crit)
+    const statsBefore = computePlayerStats(fireWiz, 1100);
+    world.handleMessage(fireWiz.id, { type: 'cast_spell', spellId: 'pyro_flame_aura' }, 1100);
+    expect(fireWiz.buffs.some((b) => b.id === 'self_flame_aura' && b.iconKey === 'flame_aura')).toBe(true);
+    const statsAfter = computePlayerStats(fireWiz, 1150);
+    expect(statsAfter.magicPower).toBeGreaterThanOrEqual(statsBefore.magicPower + 26);
+    expect(statsAfter.critChance).toBe(statsBefore.critChance + 15);
+
+    // Attempting to cast rival Ice Mage spell is rejected!
+    fireMsgs.length = 0;
+    world.handleMessage(fireWiz.id, { type: 'cast_spell', spellId: 'cryo_frost_armor' }, 1200);
+    expect(fireWiz.buffs.some((b) => b.id === 'self_frost_armor')).toBe(false);
+    expect(fireMsgs.some((m) => m.type === 'toast' && m.text.includes('2nd Job Specialization'))).toBe(true);
+
+    // 2. Advance CryoWizard to Ice Mage (cryomancer) -> auto-binds Glacial Blizzard & Permafrost Armor!
+    world.handleMessage(iceWiz.id, { type: 'choose_subclass', subClass: 'cryomancer' }, 1300);
+    expect(iceWiz.subClass).toBe('cryomancer');
+    const iceFlatBars = (iceWiz.actionBars ?? []).flat();
+    expect(iceFlatBars).toContain('cryo_glacial_blizzard');
+    expect(iceFlatBars).toContain('cryo_frost_armor');
+
+    // Cast Ice Mage Permafrost Armor -> grants Shield +20 DEF +18 MAG +15% Damage Reduction!
+    world.handleMessage(iceWiz.id, { type: 'cast_spell', spellId: 'cryo_frost_armor' }, 1400);
+    expect(iceWiz.shieldHp).toBeGreaterThanOrEqual(90);
+    expect(iceWiz.buffs.some((b) => b.id === 'self_frost_armor' && b.iconKey === 'frost_armor')).toBe(true);
+    expect(computePlayerStats(iceWiz, 1450).damageReductionPct).toBeCloseTo(0.15, 2);
   });
 });
 

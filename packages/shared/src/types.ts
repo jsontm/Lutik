@@ -209,9 +209,25 @@ export interface ProjectileState {
   color: string;
 }
 
+export interface SpellBuffSpec {
+  id: string;
+  name: string;
+  iconKey: string;
+  description: string;
+  attackBonus?: number;
+  magicBonus?: number;
+  defenseBonus?: number;
+  critBonus?: number;
+  moveSpeedBonus?: number;
+  hpRegenPerTick?: number;
+  mpRegenPerTick?: number;
+  damageReductionPct?: number;
+}
+
 export interface SpellDef {
   id: string;
   classId: ClassId;
+  requiredSubClass?: SubClassId; // MapleStory-style 2nd Job exclusive ability!
   name: string;
   unlockLevel: number;
   mpCost: number;
@@ -226,6 +242,9 @@ export interface SpellDef {
     | 'shield'
     | 'taunt'
     | 'dash_buff'
+    | 'self_buff'
+    | 'party_buff'
+    | 'aura_circle'
     | 'skillshot'
     | 'aimed_aoe'
     | 'fan_shot'
@@ -238,6 +257,9 @@ export interface SpellDef {
   healAmount?: number;
   shieldAmount?: number;
   buffDurationMs?: number;
+  auraRadius?: number;
+  auraDurationMs?: number;
+  buffSpec?: SpellBuffSpec;
   critBonus?: number;
   projectileStyle?: ProjectileStyle;
   projectileSpeed?: number;
@@ -253,15 +275,37 @@ export interface SpellDef {
 export interface ActiveBuff {
   id: string;
   name: string;
+  kind?: 'buff' | 'debuff'; // defaults to 'buff'; 'debuff' for Poison, Burn, Chill, etc.
   expiresAt: number;
   critBonus?: number;
   defenseBonus?: number;
   attackBonus?: number;
   magicBonus?: number;
-  moveSpeedBonus?: number;
+  moveSpeedBonus?: number; // positive = haste, negative = chill/slow
   hpRegenPerTick?: number;
+  mpRegenPerTick?: number;
+  damageReductionPct?: number; // e.g. 0.25 = 25% incoming damage reduction
+  dotDamagePerTick?: number; // negative effect DoT damage per 2s tick (e.g. Poison, Burn)
   fortuneBonus?: number; // extra drop luck & gold bonus (e.g. Fortune Shrine)
-  icon?: string;
+  icon?: string; // item templateId sprite (for food/whetstones)
+  iconKey?: string; // vector status emblem key (for spell buffs, auras, shrines, debuffs)
+  description?: string; // rich tooltip description when tapped
+  sourceName?: string; // e.g. "Cast by IronSmith" or "Inflicted by Briar Spider"
+}
+
+export interface GroundAuraState {
+  id: string;
+  kind: string;
+  name: string;
+  ownerId: string;
+  ownerName: string;
+  partyId: string | null;
+  x: number;
+  y: number;
+  radius: number;
+  color: string;
+  createdAt: number;
+  expiresAt: number;
 }
 
 export type ActiveSkillKind = 'fishing' | 'woodcutting' | 'cooking' | 'mining' | 'smithing';
@@ -341,6 +385,11 @@ export interface PlayerState {
   spellCooldowns: Record<string, number>; // spellId -> timestamp ms when ready
   targetId: string | null;
   partyId: string | null;
+  guildId?: string | null;
+  guildName?: string | null;
+  guildTag?: string | null;
+  guildColor?: string | null;
+  guildLevel?: number;
   buffs: ActiveBuff[];
   isAttacking: boolean;
   lastAttackAt: number;
@@ -370,6 +419,8 @@ export interface PublicPlayer {
   maxHp: number;
   shieldHp: number;
   partyId: string | null;
+  guildTag?: string | null;
+  guildColor?: string | null;
   weaponUpgrade: number;
   equipped?: EquippedAppearance;
   isAttacking: boolean;
@@ -520,6 +571,7 @@ export interface PartyMemberSummary {
   id: string;
   name: string;
   classId: ClassId;
+  subClass?: SubClassId | null;
   level: number;
   hp: number;
   maxHp: number;
@@ -531,6 +583,69 @@ export interface PartyState {
   name: string;
   leaderId: string;
   members: PartyMemberSummary[];
+}
+
+export interface PendingPartyInvite {
+  partyId: string;
+  partyName: string;
+  inviterId: string;
+  inviterName: string;
+  memberCount: number;
+  sentAt: number;
+}
+
+export type GuildRank = 'leader' | 'officer' | 'member';
+export type GuildEmblem = 'shield' | 'sword' | 'flame' | 'crown' | 'star' | 'leaf';
+
+export interface GuildMember {
+  id: string;
+  name: string;
+  classId: ClassId;
+  subClass?: SubClassId | null;
+  level: number;
+  rank: GuildRank;
+  contributionXp: number;
+  online: boolean;
+  zoneId?: string;
+  joinedAt: number;
+}
+
+export interface GuildState {
+  id: string;
+  name: string;
+  tag: string;
+  emblem: GuildEmblem;
+  color: string;
+  motd: string;
+  level: number;
+  xp: number;
+  xpToNext: number;
+  leaderId: string;
+  members: GuildMember[];
+  lastRallyAt?: number;
+  createdAt: number;
+}
+
+export interface GuildSummary {
+  id: string;
+  name: string;
+  tag: string;
+  emblem: GuildEmblem;
+  color: string;
+  level: number;
+  memberCount: number;
+  maxMembers: number;
+  leaderName: string;
+}
+
+export interface PendingGuildInvite {
+  guildId: string;
+  guildName: string;
+  guildTag: string;
+  guildColor: string;
+  inviterId: string;
+  inviterName: string;
+  sentAt: number;
 }
 
 export interface PqInstanceInfo {
@@ -619,7 +734,7 @@ export interface CombatEffectEvent {
 
 export interface ChatMessage {
   id: string;
-  channel: 'global' | 'party' | 'system' | 'combat';
+  channel: 'global' | 'party' | 'guild' | 'system' | 'combat';
   sender: string;
   senderId?: string;
   text: string;
@@ -663,6 +778,7 @@ export interface ZoneSnapshot {
   obelisks: ObeliskState[];
   shrines?: ShrineState[];
   pqBonusChests?: PqBonusChestState[];
+  groundAuras?: GroundAuraState[];
   resourceNodes: ResourceNodeState[];
   pq: PqInstanceInfo | null;
   rift?: RiftInstanceInfo | null;
@@ -789,14 +905,26 @@ export type ClientMessage =
   | { type: 'use_portal'; portalId: string }
   | { type: 'party_create'; name?: string }
   | { type: 'party_join'; partyId: string }
+  | { type: 'party_invite'; targetName: string }
+  | { type: 'party_respond_invite'; partyId: string; accept: boolean }
+  | { type: 'party_kick'; memberId: string }
+  | { type: 'party_promote'; memberId: string }
   | { type: 'party_leave' }
+  | { type: 'guild_create'; name: string; tag: string; emblem?: GuildEmblem; color?: string }
+  | { type: 'guild_invite'; targetName: string }
+  | { type: 'guild_respond_invite'; guildId: string; accept: boolean }
+  | { type: 'guild_leave' }
+  | { type: 'guild_kick'; memberId: string }
+  | { type: 'guild_set_rank'; memberId: string; rank: 'officer' | 'member' }
+  | { type: 'guild_set_motd'; motd: string }
+  | { type: 'guild_rally' }
   | { type: 'pq_enter'; pqId: string }
   | { type: 'pq_leave' }
   | { type: 'pq_open_chest'; chestId: string }
   | { type: 'pq_buy_reward'; templateId: string }
   | { type: 'rift_enter'; tier: number }
   | { type: 'rift_leave' }
-  | { type: 'chat'; channel: 'global' | 'party'; text: string }
+  | { type: 'chat'; channel: 'global' | 'party' | 'guild'; text: string }
   | { type: 'ping'; clientTime: number };
 
 export type ServerMessage =
@@ -805,6 +933,10 @@ export type ServerMessage =
       player: PlayerState;
       map: ZoneMapData;
       parties: PartyState[];
+      guild?: GuildState | null;
+      guildDirectory?: GuildSummary[];
+      pendingPartyInvites?: PendingPartyInvite[];
+      pendingGuildInvites?: PendingGuildInvite[];
     }
   | {
       type: 'zone_change';
@@ -816,6 +948,10 @@ export type ServerMessage =
       self: PlayerState;
       snapshot: ZoneSnapshot;
       parties: PartyState[];
+      guild?: GuildState | null;
+      guildDirectory?: GuildSummary[];
+      pendingPartyInvites?: PendingPartyInvite[];
+      pendingGuildInvites?: PendingGuildInvite[];
     }
   | {
       type: 'effects';

@@ -107,7 +107,11 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     color: '#ffe07a',
     badge: 'PLD',
     description: 'Sacred guardian who anchors party quests with unbreakable wards and soothing Holy Aura.',
-    perks: ['+25% Shield & +20% Heal Power', '+12 DEF & +65 Max HP', 'Holy Aura (+6 HP every 2s)'],
+    perks: [
+      '+25% Shield & +20% Heal Power',
+      '+12 DEF, +65 Max HP & Holy Aura (+6 HP/2s)',
+      'Exclusive Spells: Holy Smite & Divine Sanctuary Circle'
+    ],
     bonuses: {
       shieldPowerPct: 0.25,
       healPowerPct: 0.2,
@@ -124,7 +128,11 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     color: '#ff6b57',
     badge: 'BSK',
     description: 'Relentless vanguard trading cautious defense for devastating sword crits and battle haste.',
-    perks: ['+22% Attack Power', '+12% Crit Chance & +25% Crit Dmg', '+10% Attack Speed & +8% Move Speed'],
+    perks: [
+      '+22% Attack Power & +12% Crit (+25% Crit Dmg)',
+      '+10% Attack Speed & +8% Move Speed',
+      'Exclusive Spells: Bloodlust Frenzy & Crimson Whirlwind'
+    ],
     bonuses: {
       attackPct: 0.22,
       critFlat: 12,
@@ -136,12 +144,16 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
   pyromancer: {
     id: 'pyromancer',
     classId: 'wizard',
-    name: 'Pyromancer',
+    name: 'Fire Mage (Pyromancer)',
     title: 'Cinder Archmage',
     color: '#ff8a3d',
-    badge: 'PYR',
-    description: 'Glass-cannon evoker who superheats spells into scorching critical detonations.',
-    perks: ['+22% Magic Power', '+12% Crit Chance & +25% Crit Dmg', '-10% All Spell Cooldowns'],
+    badge: 'FIRE',
+    description: 'MapleStory-inspired Fire Archmage who superheats spells into scorching Inferno Meteors and solar auras.',
+    perks: [
+      '+22% Magic Power & +12% Crit (+25% Crit Dmg)',
+      '-10% All Spell Cooldowns',
+      'Exclusive Spells: Inferno Meteor & Blazing Mantle'
+    ],
     bonuses: {
       magicPct: 0.22,
       critFlat: 12,
@@ -152,12 +164,16 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
   cryomancer: {
     id: 'cryomancer',
     classId: 'wizard',
-    name: 'Cryomancer',
+    name: 'Ice Mage (Cryomancer)',
     title: 'Frost Sovereign',
     color: '#7cd8ff',
-    badge: 'CRY',
-    description: 'Master of crystalline wards and sprawling glacial storms with bottomless mana reserves.',
-    perks: ['+16% Magic Power & +100 Max MP', '+25% Shield Power & +12 DEF', '-15% Cooldowns & +0.4 AoE Radius'],
+    badge: 'ICE',
+    description: 'MapleStory-inspired Ice Archmage mastering sprawling Glacial Blizzards and crystalline Permafrost Armor.',
+    perks: [
+      '+16% Magic Power, +100 Max MP & +25% Shield Power',
+      '+12 DEF, -15% Cooldowns & +0.4 AoE Radius',
+      'Exclusive Spells: Glacial Blizzard & Permafrost Armor'
+    ],
     bonuses: {
       magicPct: 0.16,
       maxMpFlat: 100,
@@ -170,12 +186,16 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
   sniper: {
     id: 'sniper',
     classId: 'ranger',
-    name: 'Sniper',
+    name: 'Marksman (Sniper)',
     title: 'Deadeye Marksman',
     color: '#95f27c',
     badge: 'SNP',
-    description: 'Long-range sharpshooter pinning monsters from afar with lethal pinpoint critical hits.',
-    perks: ['+1.6 Tile Attack Range', '+18% Attack Power', '+14% Crit Chance & +30% Crit Dmg'],
+    description: 'Long-range sharpshooter pinning monsters from afar with lethal pinpoint crits & party Sharp Eyes.',
+    perks: [
+      '+1.6 Tile Attack Range & +18% Attack Power',
+      '+14% Crit Chance & +30% Crit Dmg',
+      'Exclusive Spells: Deadeye Snipe & Sharp Eyes (Party)'
+    ],
     bonuses: {
       attackRangeBonus: 1.6,
       attackPct: 0.18,
@@ -186,12 +206,16 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
   warden: {
     id: 'warden',
     classId: 'ranger',
-    name: 'Warden',
+    name: 'Shadow Warden',
     title: 'Wildwood Strider',
     color: '#4de3c1',
     badge: 'WRD',
-    description: 'Swift skirmisher blending rapid volleys, life-leeching crits, and constant repositioning.',
-    perks: ['+12% Move Speed & +14% Atk Speed', '+80 Max HP & -14% Cooldowns', '10% Life Leech on Crits'],
+    description: 'Swift skirmisher blending rapid 7-arrow volleys, life-leeching crits, and sylvan stealth.',
+    perks: [
+      '+12% Move Speed, +14% Atk Speed & -14% Cooldowns',
+      '+80 Max HP & 10% Life Leech on Crits',
+      'Exclusive Spells: Venom Barrage & Shadow Veil'
+    ],
     bonuses: {
       moveSpeedBonus: 0.12,
       speedFlat: 14,

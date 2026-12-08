@@ -87,6 +87,150 @@ export const SPELLS: Record<string, SpellDef> = {
     shieldAmount: 55,
     buffDurationMs: 6000
   },
+  knight_circle_of_protection: {
+    id: 'knight_circle_of_protection',
+    classId: 'knight',
+    name: 'Circle of Protection',
+    unlockLevel: 2,
+    mpCost: 20,
+    cooldownMs: 14000,
+    range: 0,
+    aoeRadius: 2.8,
+    powerMultiplier: 0,
+    kind: 'aura_circle',
+    description:
+      'Consecrates a glowing protective circle for 12s. Party allies standing INSIDE gain +22 DEF, 25% Damage Reduction & +8 HP/2s.',
+    color: '#facc15',
+    icon: 'shield_circle',
+    shieldAmount: 35,
+    auraRadius: 2.8,
+    auraDurationMs: 12000,
+    buffSpec: {
+      id: 'aura_protection',
+      name: 'Circle of Protection',
+      iconKey: 'shield_circle',
+      description: 'Standing inside the Knight’s sacred ward: +22 DEF, 25% Damage Reduction, +8 HP/2s.',
+      defenseBonus: 22,
+      damageReductionPct: 0.25,
+      hpRegenPerTick: 8
+    }
+  },
+  knight_war_cry: {
+    id: 'knight_war_cry',
+    classId: 'knight',
+    name: 'Valenhold War Cry',
+    unlockLevel: 3,
+    mpCost: 22,
+    cooldownMs: 18000,
+    range: 0,
+    aoeRadius: 0,
+    powerMultiplier: 0,
+    kind: 'party_buff',
+    description:
+      'Auto-applies to ALL party members in your zone for 30s: +18 ATK, +10 DEF & +8% Crit Chance.',
+    color: '#fb923c',
+    icon: 'war_banner',
+    buffDurationMs: 30000,
+    buffSpec: {
+      id: 'party_war_cry',
+      name: 'Valenhold War Cry',
+      iconKey: 'war_banner',
+      description: 'Party-wide battle hymn: +18 ATK, +10 DEF, +8% Crit Chance.',
+      attackBonus: 18,
+      defenseBonus: 10,
+      critBonus: 8
+    }
+  },
+  // Knight 2nd Job Exclusives (Paladin & Berserker)
+  paladin_holy_smite: {
+    id: 'paladin_holy_smite',
+    classId: 'knight',
+    requiredSubClass: 'paladin',
+    name: 'Holy Smite',
+    unlockLevel: 10,
+    mpCost: 24,
+    cooldownMs: 6500,
+    range: 3.4,
+    aoeRadius: 2.6,
+    powerMultiplier: 2.2,
+    kind: 'aimed_aoe',
+    description: '[Paladin] Calls a pillar of sacred light for 220% ATK AoE damage and heals nearby party allies.',
+    color: '#fef08a',
+    icon: 'cross',
+    healAmount: 45
+  },
+  paladin_divine_aegis: {
+    id: 'paladin_divine_aegis',
+    classId: 'knight',
+    requiredSubClass: 'paladin',
+    name: 'Divine Sanctuary',
+    unlockLevel: 10,
+    mpCost: 28,
+    cooldownMs: 18000,
+    range: 0,
+    aoeRadius: 3.4,
+    powerMultiplier: 0,
+    kind: 'aura_circle',
+    description:
+      '[Paladin] Creates a radiant 14s Sanctuary Circle (3.4t). Party allies inside gain +30 DEF, 30% Damage Reduction & +14 HP/2s.',
+    color: '#fde047',
+    icon: 'shield_circle',
+    shieldAmount: 65,
+    auraRadius: 3.4,
+    auraDurationMs: 14000,
+    buffSpec: {
+      id: 'aura_divine_sanctuary',
+      name: 'Divine Sanctuary',
+      iconKey: 'shield_circle',
+      description: 'Paladin Grand Sanctuary: +30 DEF, 30% Damage Reduction, +14 HP/2s while inside.',
+      defenseBonus: 30,
+      damageReductionPct: 0.3,
+      hpRegenPerTick: 14
+    }
+  },
+  berserker_bloodlust: {
+    id: 'berserker_bloodlust',
+    classId: 'knight',
+    requiredSubClass: 'berserker',
+    name: 'Bloodlust Frenzy',
+    unlockLevel: 10,
+    mpCost: 20,
+    cooldownMs: 16000,
+    range: 0,
+    aoeRadius: 0,
+    powerMultiplier: 0,
+    kind: 'self_buff',
+    description: '[Berserker] Unleashes crimson rage for 20s: +28 ATK, +20% Move Speed & +18% Crit Chance.',
+    color: '#ef4444',
+    icon: 'flame_aura',
+    buffDurationMs: 20000,
+    buffSpec: {
+      id: 'self_bloodlust',
+      name: 'Bloodlust Frenzy',
+      iconKey: 'flame_aura',
+      description: 'Berserker rage: +28 ATK, +20% Move Speed, +18% Crit Chance.',
+      attackBonus: 28,
+      moveSpeedBonus: 0.2,
+      critBonus: 18
+    }
+  },
+  berserker_whirlwind: {
+    id: 'berserker_whirlwind',
+    classId: 'knight',
+    requiredSubClass: 'berserker',
+    name: 'Crimson Whirlwind',
+    unlockLevel: 10,
+    mpCost: 24,
+    cooldownMs: 5800,
+    range: 2.2,
+    aoeRadius: 2.8,
+    powerMultiplier: 2.35,
+    kind: 'aimed_aoe',
+    description: '[Berserker] Tears through all foes around your slash path in a 235% ATK crimson cyclone.',
+    color: '#f87171',
+    icon: 'cleave',
+    critBonus: 15
+  },
 
   // ==================== WIZARD ====================
   wizard_arcane_bolt: {
@@ -159,6 +303,32 @@ export const SPELLS: Record<string, SpellDef> = {
     shieldAmount: 75,
     healAmount: 25
   },
+  wizard_arcane_brilliance: {
+    id: 'wizard_arcane_brilliance',
+    classId: 'wizard',
+    name: 'Arcane Brilliance',
+    unlockLevel: 3,
+    mpCost: 24,
+    cooldownMs: 20000,
+    range: 0,
+    aoeRadius: 0,
+    powerMultiplier: 0,
+    kind: 'party_buff',
+    description:
+      'Auto-applies to ALL party members in your zone for 35s: +20 MAG, +12 ATK & +8 MP/2s mana regeneration.',
+    color: '#818cf8',
+    icon: 'arcane_brilliance',
+    buffDurationMs: 35000,
+    buffSpec: {
+      id: 'party_arcane_brilliance',
+      name: 'Arcane Brilliance',
+      iconKey: 'arcane_brilliance',
+      description: 'Party-wide arcane insight: +20 MAG, +12 ATK, +8 MP/2s regeneration.',
+      magicBonus: 20,
+      attackBonus: 12,
+      mpRegenPerTick: 8
+    }
+  },
   wizard_starfall: {
     id: 'wizard_starfall',
     classId: 'wizard',
@@ -173,6 +343,121 @@ export const SPELLS: Record<string, SpellDef> = {
     description: 'Calls down twin meteors ahead of where you face for heavy AoE damage.',
     color: '#ffb74d',
     icon: 'meteor'
+  },
+  wizard_mana_well: {
+    id: 'wizard_mana_well',
+    classId: 'wizard',
+    name: 'Starlight Well',
+    unlockLevel: 5,
+    mpCost: 26,
+    cooldownMs: 16000,
+    range: 0,
+    aoeRadius: 2.6,
+    powerMultiplier: 0,
+    kind: 'aura_circle',
+    description:
+      'Conjures a luminous astral circle for 12s. Party allies standing INSIDE gain +18 MAG/ATK, +14 MP/2s & +10% Crit.',
+    color: '#a78bfa',
+    icon: 'arcane_brilliance',
+    auraRadius: 2.6,
+    auraDurationMs: 12000,
+    buffSpec: {
+      id: 'aura_mana_well',
+      name: 'Starlight Well',
+      iconKey: 'arcane_brilliance',
+      description: 'Standing in the Starlight Well: +18 MAG, +18 ATK, +14 MP/2s, +10% Crit.',
+      magicBonus: 18,
+      attackBonus: 18,
+      mpRegenPerTick: 14,
+      critBonus: 10
+    }
+  },
+  // Wizard 2nd Job Exclusives: Fire Mage (Pyromancer) & Ice Mage (Cryomancer)!
+  pyro_inferno_meteor: {
+    id: 'pyro_inferno_meteor',
+    classId: 'wizard',
+    requiredSubClass: 'pyromancer',
+    name: 'Inferno Meteor',
+    unlockLevel: 10,
+    mpCost: 36,
+    cooldownMs: 7500,
+    range: 5.5,
+    aoeRadius: 3.1,
+    powerMultiplier: 2.55,
+    kind: 'aimed_aoe',
+    description: '[Fire Mage] Drops a cataclysmic volcanic meteor for 255% MAG damage (+20% Crit) in a 3.1-tile blast!',
+    color: '#ff6b2b',
+    icon: 'meteor',
+    critBonus: 20
+  },
+  pyro_flame_aura: {
+    id: 'pyro_flame_aura',
+    classId: 'wizard',
+    requiredSubClass: 'pyromancer',
+    name: 'Blazing Mantle',
+    unlockLevel: 10,
+    mpCost: 22,
+    cooldownMs: 18000,
+    range: 0,
+    aoeRadius: 0,
+    powerMultiplier: 0,
+    kind: 'self_buff',
+    description: '[Fire Mage] Wreathes yourself in solar fire for 25s: +26 MAG & +15% Crit Chance.',
+    color: '#fb923c',
+    icon: 'flame_aura',
+    buffDurationMs: 25000,
+    buffSpec: {
+      id: 'self_flame_aura',
+      name: 'Blazing Mantle',
+      iconKey: 'flame_aura',
+      description: 'Fire Mage solar shroud: +26 MAG, +15% Crit Chance.',
+      magicBonus: 26,
+      critBonus: 15
+    }
+  },
+  cryo_glacial_blizzard: {
+    id: 'cryo_glacial_blizzard',
+    classId: 'wizard',
+    requiredSubClass: 'cryomancer',
+    name: 'Glacial Blizzard',
+    unlockLevel: 10,
+    mpCost: 34,
+    cooldownMs: 7200,
+    range: 5.5,
+    aoeRadius: 3.4,
+    powerMultiplier: 2.2,
+    kind: 'aimed_aoe',
+    description: '[Ice Mage] Summons a sweeping 3.4-tile arctic storm dealing 220% MAG frost damage across the battlefield!',
+    color: '#38bdf8',
+    icon: 'frost',
+    critBonus: 10
+  },
+  cryo_frost_armor: {
+    id: 'cryo_frost_armor',
+    classId: 'wizard',
+    requiredSubClass: 'cryomancer',
+    name: 'Permafrost Armor',
+    unlockLevel: 10,
+    mpCost: 22,
+    cooldownMs: 18000,
+    range: 0,
+    aoeRadius: 0,
+    powerMultiplier: 0,
+    kind: 'self_buff',
+    description: '[Ice Mage] Encases you in glacial crystal for 25s: +90 Shield, +20 DEF & +18 MAG.',
+    color: '#7dd3fc',
+    icon: 'frost_armor',
+    shieldAmount: 90,
+    buffDurationMs: 25000,
+    buffSpec: {
+      id: 'self_frost_armor',
+      name: 'Permafrost Armor',
+      iconKey: 'frost_armor',
+      description: 'Ice Mage crystalline ward: +20 DEF, +18 MAG, 15% Damage Reduction.',
+      defenseBonus: 20,
+      magicBonus: 18,
+      damageReductionPct: 0.15
+    }
   },
 
   // ==================== RANGER ====================
@@ -251,6 +536,31 @@ export const SPELLS: Record<string, SpellDef> = {
     critBonus: 15,
     buffDurationMs: 6000
   },
+  ranger_wind_haste: {
+    id: 'ranger_wind_haste',
+    classId: 'ranger',
+    name: 'Windstrider Haste',
+    unlockLevel: 3,
+    mpCost: 20,
+    cooldownMs: 20000,
+    range: 0,
+    aoeRadius: 0,
+    powerMultiplier: 0,
+    kind: 'party_buff',
+    description:
+      'Auto-applies to ALL party members in your zone for 35s: +22% Move Speed & +12% Crit Chance!',
+    color: '#34d399',
+    icon: 'wind_haste',
+    buffDurationMs: 35000,
+    buffSpec: {
+      id: 'party_wind_haste',
+      name: 'Windstrider Haste',
+      iconKey: 'wind_haste',
+      description: 'Party-wide swift gale: +22% Move Speed, +12% Crit Chance.',
+      moveSpeedBonus: 0.22,
+      critBonus: 12
+    }
+  },
   ranger_shadowstep: {
     id: 'ranger_shadowstep',
     classId: 'ranger',
@@ -268,11 +578,114 @@ export const SPELLS: Record<string, SpellDef> = {
     critBonus: 25,
     shieldAmount: 30,
     buffDurationMs: 8000
+  },
+  // Ranger 2nd Job Exclusives: Marksman (Sniper) & Shadow Warden (Warden)
+  sniper_deadeye_shot: {
+    id: 'sniper_deadeye_shot',
+    classId: 'ranger',
+    requiredSubClass: 'sniper',
+    name: 'Deadeye Snipe',
+    unlockLevel: 10,
+    mpCost: 24,
+    cooldownMs: 5600,
+    range: 10.5,
+    aoeRadius: 0,
+    powerMultiplier: 2.75,
+    kind: 'skillshot',
+    description: '[Marksman] Fires an ultra-long 10.5-tile piercing rail-arrow for 275% ATK (+45% Crit Chance)!',
+    color: '#bef264',
+    icon: 'arrow',
+    critBonus: 45,
+    projectileStyle: 'arrow',
+    projectileSpeed: 20.0,
+    projectileRadius: 0.52,
+    pierce: true
+  },
+  sniper_eagle_eye: {
+    id: 'sniper_eagle_eye',
+    classId: 'ranger',
+    requiredSubClass: 'sniper',
+    name: 'Sharp Eyes',
+    unlockLevel: 10,
+    mpCost: 24,
+    cooldownMs: 22000,
+    range: 0,
+    aoeRadius: 0,
+    powerMultiplier: 0,
+    kind: 'party_buff',
+    description:
+      '[Marksman] Iconic party-wide buff for 35s: +20% Crit Chance & +16 ATK/MAG to all party allies in your zone!',
+    color: '#a3e635',
+    icon: 'hawk_eye',
+    buffDurationMs: 35000,
+    buffSpec: {
+      id: 'party_sharp_eyes',
+      name: 'Sharp Eyes',
+      iconKey: 'hawk_eye',
+      description: 'Marksman party-wide precision: +20% Crit Chance, +16 ATK, +16 MAG.',
+      critBonus: 20,
+      attackBonus: 16,
+      magicBonus: 16
+    }
+  },
+  warden_venom_barrage: {
+    id: 'warden_venom_barrage',
+    classId: 'ranger',
+    requiredSubClass: 'warden',
+    name: 'Venom Barrage',
+    unlockLevel: 10,
+    mpCost: 24,
+    cooldownMs: 5800,
+    range: 7.8,
+    aoeRadius: 0,
+    powerMultiplier: 1.45,
+    kind: 'fan_shot',
+    description: '[Shadow Warden] Unleashes a sweeping 7-arrow emerald fan volley (145% ATK per arrow).',
+    color: '#2dd4bf',
+    icon: 'volley',
+    projectileStyle: 'arrow',
+    projectileSpeed: 15.6,
+    projectileRadius: 0.44,
+    fanCount: 7,
+    fanSpreadDeg: 58
+  },
+  warden_shadow_veil: {
+    id: 'warden_shadow_veil',
+    classId: 'ranger',
+    requiredSubClass: 'warden',
+    name: 'Shadow Veil',
+    unlockLevel: 10,
+    mpCost: 20,
+    cooldownMs: 16000,
+    range: 0,
+    aoeRadius: 0,
+    powerMultiplier: 0,
+    kind: 'self_buff',
+    description: '[Shadow Warden] Cloaks in sylvan mist for 18s: +25% Move Speed, +22 ATK, +12 DEF & brief evasion.',
+    color: '#14b8a6',
+    icon: 'wind_haste',
+    invulnDurationMs: 600,
+    buffDurationMs: 18000,
+    buffSpec: {
+      id: 'self_shadow_veil',
+      name: 'Shadow Veil',
+      iconKey: 'wind_haste',
+      description: 'Shadow Warden mist cloak: +25% Move Speed, +22 ATK, +12 DEF.',
+      moveSpeedBonus: 0.25,
+      attackBonus: 22,
+      defenseBonus: 12
+    }
   }
 };
 
-export function getSpellsForClass(classId: ClassId): SpellDef[] {
-  return Object.values(SPELLS).filter((s) => s.classId === classId);
+export function getSpellsForClass(classId: ClassId, subClass?: import('./types.js').SubClassId | null): SpellDef[] {
+  return Object.values(SPELLS).filter(
+    (s) => s.classId === classId && (!s.requiredSubClass || s.requiredSubClass === subClass)
+  );
+}
+
+export function getSubClassSpells(subClass: import('./types.js').SubClassId): SpellDef[] {
+  return Object.values(SPELLS).filter((s) => s.requiredSubClass === subClass);
 }
 
 /**

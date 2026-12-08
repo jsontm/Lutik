@@ -4,6 +4,7 @@ import {
   checkQuestRequirements,
   CLASS_DEFS,
   COLLECTION_LOG_CATEGORIES,
+  computeGuildBonuses,
   computePlayerStats,
   COOKING_RECIPES,
   CORE_STAT_KEYS,
@@ -17,6 +18,8 @@ import {
   getCookingBurnChance,
   getDefaultScrollSlots,
   getEffectiveItemStats,
+  getPartyXpBonusPct,
+  getPartyXpPoolMultiplier,
   getPlayerCoreStats,
   getPlayerQuestPoints,
   getQuestProgress,
@@ -30,14 +33,22 @@ import {
   getSpellsForClass,
   getStageProgressCounts,
   getSubClassesForClass,
+  getSubClassSpells,
   getUpgradeTier,
+  GUILD_COLORS,
+  GUILD_CREATE_COST,
+  GUILD_EMBLEMS,
+  GUILD_PERKS,
+  GUILD_RALLY_COOLDOWN_MS,
   hasDiaryPerk,
   hasQuestUnlock,
   ITEM_TEMPLATES,
   LEGENDARY_ASPECTS,
   MAX_ACTION_BARS,
   MAX_BANK_SIZE,
+  MAX_GUILD_MEMBERS,
   MAX_INVENTORY_SIZE,
+  MAX_PARTY_SIZE,
   MAX_RIFT_TIER,
   MAX_UPGRADE_LEVEL,
   MERCHANT_STOCK,
@@ -64,10 +75,16 @@ import {
   type ClientMessage,
   type CoreStatKey,
   type EquipSlot,
+  type GuildEmblem,
+  type GuildState,
+  type GuildSummary,
   type ItemInstance,
   type NpcDialoguePayload,
   type PartyState,
+  type PendingGuildInvite,
+  type PendingPartyInvite,
   type PlayerState,
+  type PublicPlayer,
   type QuestCompleteEvent,
   type QuestStatus,
   type Rarity,
@@ -100,6 +117,7 @@ export type ModalId =
   | 'smithing'
   | 'skilling_vendor'
   | 'party'
+  | 'guild'
   | 'codex'
   | 'chat'
   | 'merchant'
@@ -112,10 +130,18 @@ export type BankFilterMode = 'all' | 'equipment' | 'material' | 'consumable' | '
 
 let paperDollPose: 'idle' | 'attack' = 'idle';
 let paperDollFlip = false;
+let guildCreateEmblem: GuildEmblem = 'shield';
+let guildCreateColor = GUILD_COLORS[0].hex;
 
 export interface ModalContext {
   player: PlayerState;
   parties: PartyState[];
+  guild: GuildState | null;
+  guildDirectory: GuildSummary[];
+  pendingPartyInvites: PendingPartyInvite[];
+  pendingGuildInvites: PendingGuildInvite[];
+  nearbyPlayers: PublicPlayer[];
+  serverNow: number;
   chatLog: ChatMessage[];
   selectedForgeItemId: string | null;
   selectedActionBarIdx: number;
@@ -157,6 +183,7 @@ export interface ModalContext {
   onChangeMinimapScale: (scale: number) => void;
   onToggleSound: (enabled: boolean) => void;
   onCycleZoom: () => void;
+  onOpenModal?: (modal: ModalId) => void;
   onClose: () => void;
 }
 
@@ -300,10 +327,12 @@ export function getModalTitle(modal: ModalId): string {
       return 'Gathering Tools Outfitter';
     case 'party':
       return 'Parties, Rifts & Dungeon PQs';
+    case 'guild':
+      return 'Guild Hall & Perks';
     case 'codex':
       return 'Rarity & Drop Rate Codex';
     case 'chat':
-      return 'Realm & Party Chat';
+      return 'Realm, Party & Guild Chat';
     case 'merchant':
       return 'Quartermaster Shop';
     case 'settings':
@@ -351,6 +380,9 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
       break;
     case 'party':
       renderPartyAndPq(container, ctx);
+      break;
+    case 'guild':
+      renderGuild(container, ctx);
       break;
     case 'codex':
       renderCodex(container);
@@ -859,7 +891,7 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
 
 function renderSpells(container: HTMLElement, ctx: ModalContext): void {
   const { player } = ctx;
-  const classSpells = getSpellsForClass(player.classId);
+  const classSpells = getSpellsForClass(player.classId, player.subClass);
   const bars = getPlayerActionBars(player);
   const activeBarIdx = Math.max(0, Math.min(bars.length - 1, player.activeActionBar ?? 0));
   const selBar = Math.max(0, Math.min(bars.length - 1, ctx.selectedActionBarIdx));
@@ -940,6 +972,17 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
           : boundElsewhere
             ? 'Bound'
             : `${sp.mpCost} MP • ${(sp.cooldownMs / 1000).toFixed(1)}s`;
+      const kindTag =
+        sp.kind === 'party_buff'
+          ? '<span class="spell-role-tag tag-party">Party Buff</span>'
+          : sp.kind === 'aura_circle'
+            ? '<span class="spell-role-tag tag-circle">Ground Circle</span>'
+            : sp.kind === 'self_buff'
+              ? '<span class="spell-role-tag tag-self">Self Buff</span>'
+              : '';
+      const jobTag = sp.requiredSubClass
+        ? `<span class="spell-role-tag tag-job" style="border-color:${SUBCLASS_DEFS[sp.requiredSubClass].color}88; color:${SUBCLASS_DEFS[sp.requiredSubClass].color}">${esc(SUBCLASS_DEFS[sp.requiredSubClass].badge)} 2nd Job</span>`
+        : '';
 
       return `
         <button
@@ -951,7 +994,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
           <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
           <span class="ab-palette-body">
             <span class="ab-palette-top">
-              <strong style="color:${unlocked ? vis.rim : 'var(--ink-muted)'}">${esc(sp.name)}</strong>
+              <strong style="color:${unlocked ? vis.rim : 'var(--ink-muted)'}">${esc(sp.name)} ${jobTag}${kindTag}</strong>
               <span class="item-rarity-pill">${esc(badgeText)}</span>
             </span>
             <span class="ab-palette-desc">${esc(sp.description)}</span>
@@ -1062,45 +1105,161 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
 }
 
 function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
-  const { player, parties } = ctx;
+  const { player, parties, pendingPartyInvites, nearbyPlayers } = ctx;
   const myParty = parties.find((p) => p.id === player.partyId) ?? null;
+  const isLeader = Boolean(myParty && myParty.leaderId === player.id);
+  const currentSizeInZone = myParty
+    ? myParty.members.filter((m) => m.zoneId === player.zoneId).length
+    : 1;
+  const activeBonusPct = getPartyXpBonusPct(currentSizeInZone);
+
+  const xpScalePills = [1, 2, 3, 4]
+    .map((n) => {
+      const bonus = getPartyXpBonusPct(n);
+      const mult = getPartyXpPoolMultiplier(n);
+      const eachPct = Math.round((mult / n) * 100);
+      const isCurrent = myParty ? currentSizeInZone === n : n === 1;
+      return `
+        <div class="party-xp-tier${isCurrent ? ' is-active' : ''}">
+          <span class="party-xp-size">${n}/${MAX_PARTY_SIZE}</span>
+          <strong class="party-xp-bonus">${bonus === 0 ? 'Base' : `+${bonus}% Pool`}</strong>
+          <span class="party-xp-each">${eachPct}% each</span>
+        </div>`;
+    })
+    .join('');
+
+  const xpScaleCard = `
+    <div class="party-xp-card">
+      <div class="quick-slots-head" style="margin-bottom:6px;">
+        <span style="font-size:0.78rem; font-weight:700; color:var(--gold-bright);">Cooperative Party XP Scaling (Max ${MAX_PARTY_SIZE})</span>
+        <span class="item-rarity-pill" style="color:${activeBonusPct > 0 ? '#4ade80' : 'var(--ink-muted)'};">
+          ${activeBonusPct > 0 ? `Active: +${activeBonusPct}% Pool` : 'Solo (100%)'}
+        </span>
+      </div>
+      <div class="party-xp-grid">${xpScalePills}</div>
+      <div class="item-stats-line" style="margin-top:6px;">
+        XP splits across party allies in the same zone — bigger parties earn a bigger bonus pool and auto-share party buffs!
+      </div>
+    </div>`;
+
+  const incomingInvitesHtml =
+    pendingPartyInvites.length > 0
+      ? `
+        <div class="pq-card" style="border-color:#38bdf8;">
+          <div class="pq-card-head">
+            <strong style="color:#7dd3fc;">Incoming Party Invites (${pendingPartyInvites.length})</strong>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            ${pendingPartyInvites
+              .map(
+                (inv) => `
+                <div class="social-row">
+                  <div>
+                    <strong>${esc(inv.partyName)}</strong>
+                    <div class="item-stats-line">Invited by ${esc(inv.inviterName)} (${inv.memberCount}/${MAX_PARTY_SIZE})</div>
+                  </div>
+                  <div class="item-actions" style="margin:0;">
+                    <button type="button" class="btn-primary btn-xs" data-accept-party="${inv.partyId}">Accept</button>
+                    <button type="button" class="btn-secondary btn-xs" data-decline-party="${inv.partyId}">Decline</button>
+                  </div>
+                </div>`
+              )
+              .join('')}
+          </div>
+        </div>`
+      : '';
+
+  const invitableNearby = nearbyPlayers.filter(
+    (p) => p.id !== player.id && (!myParty || !myParty.members.some((m) => m.id === p.id))
+  );
+  const canInvite = !myParty || (isLeader && myParty.members.length < MAX_PARTY_SIZE);
+  const inviteControlsHtml = canInvite
+    ? `
+      <form id="party-invite-form" class="social-inline-form">
+        <input id="party-invite-input" type="text" maxlength="20" placeholder="Invite player by name..." autocomplete="off" />
+        <button type="submit" class="btn-primary btn-xs">Invite</button>
+      </form>
+      ${
+        invitableNearby.length > 0
+          ? `<div class="nearby-quick-row">
+              <span class="nearby-quick-label">Nearby:</span>
+              ${invitableNearby
+                .slice(0, 6)
+                .map(
+                  (p) =>
+                    `<button type="button" class="btn-secondary btn-xs" data-quick-party-invite="${esc(p.name)}">+ ${esc(p.name)} (Lv.${p.level})</button>`
+                )
+                .join('')}
+            </div>`
+          : ''
+      }`
+    : '';
 
   const partySection = myParty
     ? `
       <div class="pq-card" style="border-color:var(--gold-bright);">
         <div class="pq-card-head">
           <strong>${esc(myParty.name)}</strong>
-          <span class="item-rarity-pill">${myParty.members.length} / 4</span>
+          <span class="item-rarity-pill" style="color:var(--gold-bright);">${myParty.members.length} / ${MAX_PARTY_SIZE}</span>
         </div>
-        <div class="item-stats-line">
+        <div class="social-roster-list">
           ${myParty.members
-            .map((m) => `${esc(m.name)} (Lv.${m.level} ${CLASS_DEFS[m.classId].name})${m.id === myParty.leaderId ? ' ★' : ''}`)
-            .join('<br/>')}
+            .map((m) => {
+              const subName = m.subClass ? SUBCLASS_DEFS[m.subClass]?.name : null;
+              const hpPct = Math.max(0, Math.min(100, Math.round((m.hp / Math.max(1, m.maxHp)) * 100)));
+              const sameZone = m.zoneId === player.zoneId;
+              return `
+                <div class="social-roster-row">
+                  <div class="social-roster-main">
+                    <div class="social-roster-name">
+                      <strong>${esc(m.name)}</strong>
+                      ${m.id === myParty.leaderId ? '<span class="rank-pill rank-leader">★ Leader</span>' : ''}
+                      <span class="item-rarity-pill">Lv.${m.level} ${esc(subName ?? CLASS_DEFS[m.classId].name)}</span>
+                      <span class="zone-sync-pill${sameZone ? ' is-same' : ''}">${sameZone ? 'In Zone' : esc(m.zoneId)}</span>
+                    </div>
+                    <div class="skill-xp-track" style="height:6px; margin-top:4px;">
+                      <div class="skill-xp-fill" style="width:${hpPct}%; background:#4ade80;"></div>
+                    </div>
+                  </div>
+                  ${
+                    isLeader && m.id !== player.id
+                      ? `<div class="item-actions" style="margin:0;">
+                          <button type="button" class="btn-secondary btn-xs" data-party-promote="${m.id}">Promote</button>
+                          <button type="button" class="btn-danger btn-xs" data-party-kick="${m.id}">Kick</button>
+                        </div>`
+                      : ''
+                  }
+                </div>`;
+            })
+            .join('')}
         </div>
-        <div class="item-actions">
-          <button type="button" class="btn-danger" id="btn-party-leave">Leave Party</button>
+        ${inviteControlsHtml}
+        <div class="item-actions" style="margin-top:8px;">
+          <button type="button" class="btn-danger btn-xs" id="btn-party-leave">Leave Party</button>
         </div>
       </div>`
     : `
       <div class="pq-card">
-        <div class="item-stats-line">Hunt together for +15% cooperative XP per extra ally and enter instanced dungeons as a squad!</div>
+        <div class="item-stats-line">Create a party (up to ${MAX_PARTY_SIZE} heroes) or invite an online hero directly to start earning scaling Party XP bonuses!</div>
         <div class="item-actions">
-          <button type="button" class="btn-primary" style="height:38px; padding:0 14px; font-size:0.8rem;" id="btn-party-create">Create Party</button>
+          <button type="button" class="btn-primary" style="height:36px; padding:0 14px; font-size:0.8rem;" id="btn-party-create">Create Party</button>
         </div>
+        ${inviteControlsHtml}
         ${
           parties.length > 0
-            ? `<div style="display:flex; flex-direction:column; gap:6px; margin-top:6px;">
+            ? `<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
+                <div style="font-size:0.74rem; color:var(--ink-muted); font-weight:700;">Open Parties:</div>
                 ${parties
                   .map(
                     (p) => `
-                  <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; background:#14110e; border-radius:8px;">
-                    <span style="font-size:0.78rem;">${esc(p.name)} (${p.members.length}/4)</span>
-                    <button type="button" class="btn-secondary" data-join-party="${p.id}">Join</button>
+                  <div class="social-row">
+                    <span style="font-size:0.78rem;"><strong>${esc(p.name)}</strong> (${p.members.length}/${MAX_PARTY_SIZE})</span>
+                    <button type="button" class="btn-secondary btn-xs" data-join-party="${p.id}" ${p.members.length >= MAX_PARTY_SIZE ? 'disabled' : ''}>${p.members.length >= MAX_PARTY_SIZE ? 'Full' : 'Join'}</button>
                   </div>`
                   )
                   .join('')}
               </div>`
-            : `<div style="font-size:0.74rem; color:var(--ink-muted);">No open parties yet — create one or enter a Party Quest solo!</div>`
+            : `<div style="font-size:0.74rem; color:var(--ink-muted); margin-top:4px;">No open parties yet — create one, invite a friend, or enter a Party Quest solo!</div>`
         }
       </div>`;
 
@@ -1182,6 +1341,8 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
   container.innerHTML = `
     <div>
       <h3 class="section-heading">Your Party</h3>
+      ${incomingInvitesHtml}
+      ${xpScaleCard}
       ${partySection}
     </div>
     <div>
@@ -1209,6 +1370,39 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
   container.querySelectorAll<HTMLButtonElement>('[data-join-party]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'party_join', partyId: btn.dataset.joinParty! }));
   });
+  container.querySelectorAll<HTMLButtonElement>('[data-accept-party]').forEach((btn) => {
+    btn.addEventListener('click', () =>
+      ctx.send({ type: 'party_respond_invite', partyId: btn.dataset.acceptParty!, accept: true })
+    );
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-decline-party]').forEach((btn) => {
+    btn.addEventListener('click', () =>
+      ctx.send({ type: 'party_respond_invite', partyId: btn.dataset.declineParty!, accept: false })
+    );
+  });
+  container.querySelector<HTMLFormElement>('#party-invite-form')?.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const input = container.querySelector<HTMLInputElement>('#party-invite-input');
+    const name = input?.value.trim() ?? '';
+    if (!name) return;
+    ctx.send({ type: 'party_invite', targetName: name });
+    if (input) input.value = '';
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-quick-party-invite]').forEach((btn) => {
+    btn.addEventListener('click', () =>
+      ctx.send({ type: 'party_invite', targetName: btn.dataset.quickPartyInvite! })
+    );
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-party-promote]').forEach((btn) => {
+    btn.addEventListener('click', () =>
+      ctx.send({ type: 'party_promote', memberId: btn.dataset.partyPromote! })
+    );
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-party-kick]').forEach((btn) => {
+    btn.addEventListener('click', () =>
+      ctx.send({ type: 'party_kick', memberId: btn.dataset.partyKick! })
+    );
+  });
   container.querySelectorAll<HTMLButtonElement>('[data-enter-rift]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const tier = Number(btn.dataset.enterRift || 1);
@@ -1226,6 +1420,337 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
     btn.addEventListener('click', () => {
       ctx.send({ type: 'pq_buy_reward', templateId: btn.dataset.pqBuy! });
     });
+  });
+}
+
+function renderGuild(container: HTMLElement, ctx: ModalContext): void {
+  const { player, guild, guildDirectory, pendingGuildInvites, nearbyPlayers, serverNow } = ctx;
+
+  if (!guild) {
+    const invitesHtml =
+      pendingGuildInvites.length > 0
+        ? `
+          <div class="pq-card" style="border-color:#f59e0b;">
+            <div class="pq-card-head">
+              <strong style="color:var(--gold-bright);">Pending Guild Invites (${pendingGuildInvites.length})</strong>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              ${pendingGuildInvites
+                .map(
+                  (inv) => `
+                  <div class="social-row">
+                    <div>
+                      <strong style="color:${esc(inv.guildColor)};">[${esc(inv.guildTag)}] ${esc(inv.guildName)}</strong>
+                      <div class="item-stats-line">Invited by ${esc(inv.inviterName)}</div>
+                    </div>
+                    <div class="item-actions" style="margin:0;">
+                      <button type="button" class="btn-primary btn-xs" data-accept-guild="${inv.guildId}">Join Guild</button>
+                      <button type="button" class="btn-secondary btn-xs" data-decline-guild="${inv.guildId}">Decline</button>
+                    </div>
+                  </div>`
+                )
+                .join('')}
+            </div>
+          </div>`
+        : '';
+
+    const emblemButtons = GUILD_EMBLEMS.map(
+      (e) =>
+        `<button type="button" class="guild-pick-btn${guildCreateEmblem === e.id ? ' active' : ''}" data-guild-emblem="${e.id}" title="${esc(e.label)}">${e.symbol}</button>`
+    ).join('');
+    const colorButtons = GUILD_COLORS.map(
+      (c) =>
+        `<button type="button" class="guild-color-dot${guildCreateColor === c.hex ? ' active' : ''}" data-guild-color="${c.hex}" style="background:${c.hex};" title="${esc(c.label)}" aria-label="${esc(c.label)}"></button>`
+    ).join('');
+
+    const perksPreview = GUILD_PERKS.map(
+      (pk) => `
+        <div class="guild-perk-pill">
+          <span class="guild-perk-lv">Lv.${pk.level}</span>
+          <div>
+            <strong>${esc(pk.name)}</strong>
+            <span>${esc(pk.summary)}</span>
+          </div>
+        </div>`
+    ).join('');
+
+    const directoryHtml =
+      guildDirectory.length > 0
+        ? guildDirectory
+            .map((g) => {
+              const emb = GUILD_EMBLEMS.find((e) => e.id === g.emblem)?.symbol ?? '🛡';
+              return `
+                <div class="social-row">
+                  <div>
+                    <strong style="color:${esc(g.color)};">${emb} [${esc(g.tag)}] ${esc(g.name)}</strong>
+                    <div class="item-stats-line">Guild Lv.${g.level} • Leader: ${esc(g.leaderName)}</div>
+                  </div>
+                  <span class="item-rarity-pill">${g.memberCount}/${g.maxMembers}</span>
+                </div>`;
+            })
+            .join('')
+        : '<div style="font-size:0.76rem; color:var(--ink-muted);">No guilds founded on this realm yet — be the first to raise a banner!</div>';
+
+    container.innerHTML = `
+      ${invitesHtml}
+      <div class="pq-card" style="border-color:var(--gold-bright);">
+        <div class="pq-card-head">
+          <strong>Found a New Guild</strong>
+          <span class="gold-pill">${GUILD_CREATE_COST}g</span>
+        </div>
+        <div class="item-stats-line">
+          Unite adventurers under a shared <strong>[TAG]</strong>, earn Guild Points (GP) from monsters, quests, PQs &amp; Rifts, unlock passive perks, and sound the <strong>Guild Rally Banner</strong>!
+        </div>
+        <form id="guild-create-form" class="guild-create-form">
+          <div class="guild-form-row">
+            <input id="guild-name-input" type="text" maxlength="22" placeholder="Guild Name (e.g. Dawnblades)" autocomplete="off" required />
+            <input id="guild-tag-input" type="text" maxlength="5" placeholder="TAG" style="max-width:96px; text-transform:uppercase;" autocomplete="off" required />
+          </div>
+          <div class="guild-picker-row">
+            <span class="nearby-quick-label">Emblem:</span>
+            <div class="guild-pick-group">${emblemButtons}</div>
+          </div>
+          <div class="guild-picker-row">
+            <span class="nearby-quick-label">Color:</span>
+            <div class="guild-pick-group">${colorButtons}</div>
+          </div>
+          <div class="item-actions" style="margin-top:4px;">
+            <button type="submit" class="btn-primary" id="btn-guild-create" style="height:38px; padding:0 16px;" ${player.gold < GUILD_CREATE_COST ? 'disabled' : ''}>
+              ${player.gold < GUILD_CREATE_COST ? `Need ${GUILD_CREATE_COST}g (Have ${player.gold}g)` : `Found Guild (${GUILD_CREATE_COST}g)`}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div>
+        <h3 class="section-heading">Guild Level Perks</h3>
+        <div class="guild-perks-grid">${perksPreview}</div>
+      </div>
+
+      <div>
+        <h3 class="section-heading">Realm Guild Directory (${guildDirectory.length})</h3>
+        <div style="display:flex; flex-direction:column; gap:6px;">${directoryHtml}</div>
+      </div>
+    `;
+
+    container.querySelectorAll<HTMLButtonElement>('[data-accept-guild]').forEach((btn) => {
+      btn.addEventListener('click', () =>
+        ctx.send({ type: 'guild_respond_invite', guildId: btn.dataset.acceptGuild!, accept: true })
+      );
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-decline-guild]').forEach((btn) => {
+      btn.addEventListener('click', () =>
+        ctx.send({ type: 'guild_respond_invite', guildId: btn.dataset.declineGuild!, accept: false })
+      );
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-guild-emblem]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        guildCreateEmblem = btn.dataset.guildEmblem as GuildEmblem;
+        container.querySelectorAll('.guild-pick-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-guild-color]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        guildCreateColor = btn.dataset.guildColor!;
+        container.querySelectorAll('.guild-color-dot').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+    container.querySelector<HTMLFormElement>('#guild-create-form')?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const nameVal = container.querySelector<HTMLInputElement>('#guild-name-input')?.value.trim() ?? '';
+      const tagVal = container.querySelector<HTMLInputElement>('#guild-tag-input')?.value.trim() ?? '';
+      if (!nameVal || !tagVal) return;
+      ctx.send({
+        type: 'guild_create',
+        name: nameVal,
+        tag: tagVal,
+        emblem: guildCreateEmblem,
+        color: guildCreateColor
+      });
+    });
+    return;
+  }
+
+  // Player IS in a Guild!
+  const emb = GUILD_EMBLEMS.find((e) => e.id === guild.emblem)?.symbol ?? '🛡';
+  const myEntry = guild.members.find((m) => m.id === player.id);
+  const myRank = myEntry?.rank ?? 'member';
+  const isLeader = myRank === 'leader';
+  const isOfficerOrLeader = myRank === 'leader' || myRank === 'officer';
+  const xpPct = Math.max(0, Math.min(100, Math.round((guild.xp / Math.max(1, guild.xpToNext)) * 100)));
+  const rallyWaitMs = guild.lastRallyAt ? Math.max(0, GUILD_RALLY_COOLDOWN_MS - (serverNow - guild.lastRallyAt)) : 0;
+  const rallyReady = rallyWaitMs <= 0;
+  const rallyPower = 10 + guild.level * 2;
+  const bonuses = computeGuildBonuses(guild.level);
+
+  const perksHtml = GUILD_PERKS.map((pk) => {
+    const unlocked = guild.level >= pk.level;
+    return `
+      <div class="guild-perk-pill${unlocked ? ' is-unlocked' : ' is-locked'}">
+        <span class="guild-perk-lv">${unlocked ? '✓' : `Lv.${pk.level}`}</span>
+        <div>
+          <strong>${esc(pk.name)}</strong>
+          <span>${esc(pk.summary)}</span>
+        </div>
+      </div>`;
+  }).join('');
+
+  const sortedMembers = [...guild.members].sort((a, b) => {
+    const rankOrder = { leader: 0, officer: 1, member: 2 };
+    if (rankOrder[a.rank] !== rankOrder[b.rank]) return rankOrder[a.rank] - rankOrder[b.rank];
+    if (a.online !== b.online) return a.online ? -1 : 1;
+    return b.contributionXp - a.contributionXp;
+  });
+
+  const memberRowsHtml = sortedMembers
+    .map((m) => {
+      const subName = m.subClass ? SUBCLASS_DEFS[m.subClass]?.name : null;
+      const canKick = (isLeader && m.id !== player.id) || (myRank === 'officer' && m.rank === 'member');
+      const rankLabel = m.rank === 'leader' ? '★ Leader' : m.rank === 'officer' ? '◆ Officer' : 'Member';
+      return `
+        <div class="social-roster-row">
+          <div class="social-roster-main">
+            <div class="social-roster-name">
+              <span class="online-dot${m.online ? ' is-online' : ''}" title="${m.online ? 'Online' : 'Offline'}"></span>
+              <strong>${esc(m.name)}</strong>
+              <span class="rank-pill rank-${m.rank}">${rankLabel}</span>
+              <span class="item-rarity-pill">Lv.${m.level} ${esc(subName ?? CLASS_DEFS[m.classId].name)}</span>
+            </div>
+            <div class="item-stats-line">
+              ${m.online ? `Online in ${esc(m.zoneId ?? 'valenhold')}` : 'Offline'} • Contributed <strong>${m.contributionXp} GP</strong>
+            </div>
+          </div>
+          <div class="item-actions" style="margin:0;">
+            ${
+              isLeader && m.id !== player.id
+                ? `<button type="button" class="btn-secondary btn-xs" data-guild-rank="${m.id}:${m.rank === 'officer' ? 'member' : 'officer'}">${
+                    m.rank === 'officer' ? 'Demote' : 'Officer'
+                  }</button>`
+                : ''
+            }
+            ${canKick ? `<button type="button" class="btn-danger btn-xs" data-guild-kick="${m.id}">Kick</button>` : ''}
+          </div>
+        </div>`;
+    })
+    .join('');
+
+  const invitableNearby = nearbyPlayers.filter(
+    (p) => p.id !== player.id && !p.guildTag && !guild.members.some((m) => m.id === p.id)
+  );
+
+  container.innerHTML = `
+    <div class="guild-hero-card" style="border-color:${esc(guild.color)}88;">
+      <div class="guild-hero-top">
+        <div class="guild-crest-badge" style="border-color:${esc(guild.color)}; color:${esc(guild.color)};">${emb}</div>
+        <div class="guild-hero-meta">
+          <div class="guild-hero-title">
+            <span style="color:${esc(guild.color)}; font-weight:800;">[${esc(guild.tag)}]</span>
+            <strong>${esc(guild.name)}</strong>
+          </div>
+          <div class="item-stats-line">
+            Guild Level <strong style="color:var(--gold-bright);">${guild.level}</strong> / 10 • ${guild.members.length}/${MAX_GUILD_MEMBERS} Members • ${bonuses.activePerks.length}/${GUILD_PERKS.length} Perks Active
+          </div>
+          <div class="skill-xp-track" style="margin-top:5px;">
+            <div class="skill-xp-fill" style="width:${xpPct}%; background:${esc(guild.color)};"></div>
+          </div>
+          <div class="item-stats-line" style="margin-top:2px;">Guild Points: ${guild.xp} / ${guild.xpToNext} GP</div>
+        </div>
+      </div>
+
+      <div class="guild-motd-box">
+        <div class="item-stats-line" style="color:var(--gold-bright); font-weight:700;">Message of the Day</div>
+        <div style="font-size:0.8rem; color:#f4ecdf; margin-top:2px;">${esc(guild.motd)}</div>
+        ${
+          isOfficerOrLeader
+            ? `<form id="guild-motd-form" class="social-inline-form" style="margin-top:6px;">
+                <input id="guild-motd-input" type="text" maxlength="140" value="${esc(guild.motd)}" placeholder="Update guild announcement..." autocomplete="off" />
+                <button type="submit" class="btn-secondary btn-xs">Save MOTD</button>
+              </form>`
+            : ''
+        }
+      </div>
+
+      <div class="item-actions" style="margin-top:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-primary btn-xs" id="btn-guild-rally" ${rallyReady ? '' : 'disabled'}>
+          ${rallyReady ? `⚑ Sound Rally Banner (+${rallyPower} ATK/MAG, +10% SPD)` : `Rally Cooldown (${Math.ceil(rallyWaitMs / 1000)}s)`}
+        </button>
+        <button type="button" class="btn-secondary btn-xs" id="btn-open-guild-chat">Guild Chat</button>
+        <button type="button" class="btn-danger btn-xs" id="btn-guild-leave">Leave Guild</button>
+      </div>
+    </div>
+
+    <div>
+      <h3 class="section-heading">Guild Perks (Active: ${bonuses.activePerks.length}/${GUILD_PERKS.length})</h3>
+      <div class="guild-perks-grid">${perksHtml}</div>
+    </div>
+
+    ${
+      isOfficerOrLeader && guild.members.length < MAX_GUILD_MEMBERS
+        ? `<div class="pq-card">
+            <div class="pq-card-head"><strong>Recruit Members</strong></div>
+            <form id="guild-invite-form" class="social-inline-form">
+              <input id="guild-invite-input" type="text" maxlength="20" placeholder="Invite online player by name..." autocomplete="off" />
+              <button type="submit" class="btn-primary btn-xs">Invite</button>
+            </form>
+            ${
+              invitableNearby.length > 0
+                ? `<div class="nearby-quick-row">
+                    <span class="nearby-quick-label">Nearby:</span>
+                    ${invitableNearby
+                      .slice(0, 6)
+                      .map(
+                        (p) =>
+                          `<button type="button" class="btn-secondary btn-xs" data-quick-guild-invite="${esc(p.name)}">+ ${esc(p.name)}</button>`
+                      )
+                      .join('')}
+                  </div>`
+                : ''
+            }
+          </div>`
+        : ''
+    }
+
+    <div>
+      <h3 class="section-heading">Guild Roster (${guild.members.length}/${MAX_GUILD_MEMBERS})</h3>
+      <div class="social-roster-list">${memberRowsHtml}</div>
+    </div>
+  `;
+
+  container.querySelector('#btn-guild-rally')?.addEventListener('click', () => ctx.send({ type: 'guild_rally' }));
+  container.querySelector('#btn-open-guild-chat')?.addEventListener('click', () => ctx.onOpenModal?.('chat'));
+  container.querySelector('#btn-guild-leave')?.addEventListener('click', () => ctx.send({ type: 'guild_leave' }));
+  container.querySelector<HTMLFormElement>('#guild-motd-form')?.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const val = container.querySelector<HTMLInputElement>('#guild-motd-input')?.value.trim() ?? '';
+    if (val) ctx.send({ type: 'guild_set_motd', motd: val });
+  });
+  container.querySelector<HTMLFormElement>('#guild-invite-form')?.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const input = container.querySelector<HTMLInputElement>('#guild-invite-input');
+    const name = input?.value.trim() ?? '';
+    if (!name) return;
+    ctx.send({ type: 'guild_invite', targetName: name });
+    if (input) input.value = '';
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-quick-guild-invite]').forEach((btn) => {
+    btn.addEventListener('click', () =>
+      ctx.send({ type: 'guild_invite', targetName: btn.dataset.quickGuildInvite! })
+    );
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-guild-rank]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [memberId, rank] = (btn.dataset.guildRank ?? '').split(':');
+      if (memberId && (rank === 'officer' || rank === 'member')) {
+        ctx.send({ type: 'guild_set_rank', memberId, rank });
+      }
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-guild-kick]').forEach((btn) => {
+    btn.addEventListener('click', () =>
+      ctx.send({ type: 'guild_kick', memberId: btn.dataset.guildKick! })
+    );
   });
 }
 
@@ -1284,8 +1809,22 @@ function renderChat(container: HTMLElement, ctx: ModalContext): void {
   const lines = ctx.chatLog
     .slice(-50)
     .map((m) => {
-      const cls = m.channel === 'system' ? 'chat-line-system' : m.channel === 'party' ? 'chat-line-party' : '';
-      const prefix = m.channel === 'party' ? '[Party] ' : m.channel === 'system' ? '[Realm] ' : '';
+      const cls =
+        m.channel === 'system'
+          ? 'chat-line-system'
+          : m.channel === 'party'
+            ? 'chat-line-party'
+            : m.channel === 'guild'
+              ? 'chat-line-guild'
+              : '';
+      const prefix =
+        m.channel === 'party'
+          ? '[Party] '
+          : m.channel === 'guild'
+            ? '[Guild] '
+            : m.channel === 'system'
+              ? '[Realm] '
+              : '';
       return `<div class="${cls}"><strong>${prefix}${esc(m.sender)}:</strong> ${esc(m.text)}</div>`;
     })
     .join('');
@@ -1296,6 +1835,7 @@ function renderChat(container: HTMLElement, ctx: ModalContext): void {
       <select id="chat-channel">
         <option value="global">Global</option>
         ${ctx.player.partyId ? '<option value="party">Party</option>' : ''}
+        ${ctx.player.guildId ? '<option value="guild">Guild</option>' : ''}
       </select>
       <input id="chat-input" type="text" maxlength="180" placeholder="Say something..." autocomplete="off" />
       <button type="submit" class="btn-secondary">Send</button>
@@ -1309,7 +1849,10 @@ function renderChat(container: HTMLElement, ctx: ModalContext): void {
   form?.addEventListener('submit', (ev) => {
     ev.preventDefault();
     const input = container.querySelector<HTMLInputElement>('#chat-input')!;
-    const chan = (container.querySelector<HTMLSelectElement>('#chat-channel')?.value ?? 'global') as 'global' | 'party';
+    const chan = (container.querySelector<HTMLSelectElement>('#chat-channel')?.value ?? 'global') as
+      | 'global'
+      | 'party'
+      | 'guild';
     const text = input.value.trim();
     if (!text) return;
     ctx.send({ type: 'chat', channel: chan, text });
@@ -2537,6 +3080,30 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
       .map((sc) => {
         const isChosen = player.subClass === sc.id;
         const disabled = !unlocked || Boolean(player.subClass);
+        const exclusiveSpells = getSubClassSpells(sc.id);
+        const exclusiveSpellsHtml =
+          exclusiveSpells.length > 0
+            ? `<div class="subclass-spells-box">
+                <div class="subclass-spells-heading">Exclusive 2nd Job Spells (Auto-Bound on Advance)</div>
+                ${exclusiveSpells
+                  .map((sp) => {
+                    const vis = getAbilityVisual(sp.id);
+                    const orb = vis
+                      ? `<span class="subclass-spell-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>`
+                      : '';
+                    return `
+                      <div class="subclass-spell-row">
+                        ${orb}
+                        <div class="subclass-spell-info">
+                          <strong style="color:${sp.color}">${esc(sp.name)} <span style="color:var(--ink-muted); font-weight:500;">(${sp.mpCost} MP • ${(sp.cooldownMs / 1000).toFixed(1)}s)</span></strong>
+                          <span>${esc(sp.description)}</span>
+                        </div>
+                      </div>`;
+                  })
+                  .join('')}
+              </div>`
+            : '';
+
         return `
           <div class="subclass-card${isChosen ? ' is-chosen' : ''}" style="border-color:${isChosen ? sc.color : `${sc.color}44`}">
             <div class="subclass-card-head">
@@ -2551,6 +3118,7 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
             <ul class="subclass-perks">
               ${sc.perks.map((p) => `<li>${esc(p)}</li>`).join('')}
             </ul>
+            ${exclusiveSpellsHtml}
             <div class="subclass-footer">
               ${
                 isChosen

@@ -12,6 +12,7 @@ import {
   type CharacterSlotSummary,
   type CharacterStore,
   type ClassId,
+  type GuildState,
   type PlayerState
 } from '@lutik/shared';
 import { normalizeEmail } from './auth.js';
@@ -153,6 +154,7 @@ export class MemoryAccountStore implements AccountStore {
   public readonly backend: 'postgres' | 'file' | 'memory' = 'memory';
   protected readonly accounts = new Map<string, AccountRecord>();
   protected readonly characters = new Map<string, StoredCharacterRecord>();
+  protected readonly guilds = new Map<string, GuildState>();
 
   async init(): Promise<void> {}
   async close(): Promise<void> {}
@@ -319,6 +321,17 @@ export class MemoryAccountStore implements AccountStore {
   async save(player: PlayerState): Promise<void> {
     await this.saveCharacterState(player);
   }
+
+  async loadGuilds(): Promise<GuildState[]> {
+    return Array.from(this.guilds.values()).map((g) => structuredClone(g));
+  }
+
+  async saveGuilds(guilds: GuildState[]): Promise<void> {
+    this.guilds.clear();
+    for (const g of guilds) {
+      this.guilds.set(g.id, structuredClone(g));
+    }
+  }
 }
 
 // =============================================================================
@@ -327,6 +340,7 @@ export class MemoryAccountStore implements AccountStore {
 interface FileStorePayload {
   accounts: AccountRecord[];
   characters: StoredCharacterRecord[];
+  guilds?: GuildState[];
 }
 
 export class FileAccountStore extends MemoryAccountStore {
@@ -346,11 +360,15 @@ export class FileAccountStore extends MemoryAccountStore {
       const data = JSON.parse(raw) as Partial<FileStorePayload>;
       this.accounts.clear();
       this.characters.clear();
+      this.guilds.clear();
       for (const acc of data.accounts ?? []) {
         this.accounts.set(acc.id, acc);
       }
       for (const ch of data.characters ?? []) {
         this.characters.set(ch.id, ch);
+      }
+      for (const g of data.guilds ?? []) {
+        this.guilds.set(g.id, g);
       }
     } catch {
       // Fresh database file will be created on first write
@@ -360,7 +378,8 @@ export class FileAccountStore extends MemoryAccountStore {
   private persist(): Promise<void> {
     const payload: FileStorePayload = {
       accounts: Array.from(this.accounts.values()),
-      characters: Array.from(this.characters.values())
+      characters: Array.from(this.characters.values()),
+      guilds: Array.from(this.guilds.values())
     };
     const serialized = JSON.stringify(payload, null, 2);
     this.writeQueue = this.writeQueue
@@ -409,6 +428,11 @@ export class FileAccountStore extends MemoryAccountStore {
 
   override async saveCharacterState(player: PlayerState): Promise<void> {
     await super.saveCharacterState(player);
+    await this.persist();
+  }
+
+  override async saveGuilds(guilds: GuildState[]): Promise<void> {
+    await super.saveGuilds(guilds);
     await this.persist();
   }
 
@@ -495,6 +519,12 @@ export class PostgresAccountStore implements AccountStore {
         ON lutik_characters (LOWER(name));
       CREATE INDEX IF NOT EXISTS idx_lutik_characters_account_id
         ON lutik_characters (account_id);
+
+      CREATE TABLE IF NOT EXISTS lutik_guilds (
+        id TEXT PRIMARY KEY,
+        state_json JSONB NOT NULL,
+        updated_at BIGINT NOT NULL
+      );
     `);
   }
 
@@ -679,5 +709,28 @@ export class PostgresAccountStore implements AccountStore {
 
   async save(player: PlayerState): Promise<void> {
     await this.saveCharacterState(player);
+  }
+
+  async loadGuilds(): Promise<GuildState[]> {
+    const res = await this.pool.query<{ state_json: GuildState }>('SELECT state_json FROM lutik_guilds');
+    return res.rows.map((r) => structuredClone(r.state_json));
+  }
+
+  async saveGuilds(guilds: GuildState[]): Promise<void> {
+    const now = Date.now();
+    const keepIds = guilds.map((g) => g.id);
+    if (keepIds.length === 0) {
+      await this.pool.query('DELETE FROM lutik_guilds');
+      return;
+    }
+    await this.pool.query('DELETE FROM lutik_guilds WHERE NOT (id = ANY($1::text[]))', [keepIds]);
+    for (const g of guilds) {
+      await this.pool.query(
+        `INSERT INTO lutik_guilds (id, state_json, updated_at)
+         VALUES ($1, $2::jsonb, $3)
+         ON CONFLICT (id) DO UPDATE SET state_json = EXCLUDED.state_json, updated_at = EXCLUDED.updated_at`,
+        [g.id, JSON.stringify(g), now]
+      );
+    }
   }
 }
