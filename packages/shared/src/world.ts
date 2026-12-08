@@ -162,6 +162,24 @@ import {
   MOUNT_DEFS,
   MOUNT_DROP_CHANCES
 } from './mounts.js';
+import {
+  WORLD_BOSS_BY_TEMPLATE,
+  WORLD_BOSS_DURATION_MS,
+  WORLD_BOSS_INTERVAL_MS,
+  WORLD_BOSS_MOUNT_DROP_CHANCE,
+  WORLD_BOSS_ROTATION,
+  WORLD_BOSS_TOP3_MOUNT_DROP_CHANCE,
+  WORLD_BOSS_WARNING_MS
+} from './worldBoss.js';
+import {
+  classifyMarketCategory,
+  computeMarketSalePayout,
+  MARKET_MAX_PRICE,
+  MARKET_MIN_PRICE,
+  MAX_MARKET_LISTINGS_PER_PLAYER,
+  MAX_MARKET_RECENT_SALES
+} from './market.js';
+import { computeHiscoresSnapshot, HISCORE_CATEGORIES } from './hiscores.js';
 import type {
   ActiveBuff,
   ChatMessage,
@@ -181,7 +199,14 @@ import type {
   GuildEmblem,
   GuildState,
   GuildSummary,
+  HiscoreCategory,
+  HiscoresSnapshot,
   ItemInstance,
+  MarketListing,
+  MarketMailboxEntry,
+  MarketPersistState,
+  MarketSaleRecord,
+  MarketSnapshot,
   MonsterState,
   MountId,
   NpcState,
@@ -210,6 +235,7 @@ import type {
   TradeSessionState,
   TradeSideState,
   UpgradeResult,
+  WorldBossStatus,
   ZoneMapData,
   ZoneSnapshot
 } from './types.js';
@@ -410,6 +436,10 @@ const TRADE_LOCKED_ACTIONS = new Set<ClientMessage['type']>([
   'bank_deposit',
   'bank_withdraw',
   'bank_deposit_resources',
+  'market_list_item',
+  'market_buy',
+  'market_cancel',
+  'market_claim',
   'toggle_lock_item',
   'pq_buy_reward',
   'slayer_buy_reward',
@@ -426,6 +456,19 @@ export class GameWorld {
   private readonly parties = new Map<string, PartyState>();
   private readonly guilds = new Map<string, GuildState>();
   private guildsDirty = false;
+  private marketListings: MarketListing[] = [];
+  private marketMailbox: MarketMailboxEntry[] = [];
+  private marketRecentSales: MarketSaleRecord[] = [];
+  private marketDirty = false;
+  private worldBossRotationIdx = 0;
+  private worldBossState: 'cooldown' | 'upcoming' | 'active' = 'cooldown';
+  private worldBossNextSpawnAt = Date.now() + 90_000;
+  private worldBossStartsAt = 0;
+  private worldBossExpiresAt = 0;
+  private worldBossMonsterId: string | null = null;
+  private worldBossZoneId: string | null = null;
+  private worldBossWarned = false;
+  private readonly worldBossDamage = new Map<string, { playerId: string; name: string; damage: number }>();
   private readonly pendingPartyInvites = new Map<string, PendingPartyInvite[]>();
   private readonly pendingGuildInvites = new Map<string, PendingGuildInvite[]>();
   private readonly pendingTradeInvites = new Map<string, PendingTradeInvite[]>();
@@ -451,6 +494,12 @@ export class GameWorld {
         g.members = (g.members ?? []).map((m) => ({ ...m, online: false }));
         this.guilds.set(g.id, g);
       }
+    }
+    if (this.store.loadMarket) {
+      const market = await this.store.loadMarket();
+      this.marketListings = Array.isArray(market.listings) ? market.listings : [];
+      this.marketMailbox = Array.isArray(market.mailbox) ? market.mailbox : [];
+      this.marketRecentSales = Array.isArray(market.recentSales) ? market.recentSales : [];
     }
   }
 
@@ -485,6 +534,7 @@ export class GameWorld {
     opts?: {
       isElite?: boolean;
       isSuperior?: boolean;
+      isWorldBoss?: boolean;
       customName?: string;
       affixes?: EliteAffixId[];
       isTreasureGoblin?: boolean;
@@ -497,6 +547,7 @@ export class GameWorld {
     const id = `mon_${generateId().slice(0, 8)}`;
     const isElite = Boolean(opts?.isElite);
     const isSuperior = Boolean(opts?.isSuperior);
+    const isWorldBoss = Boolean(opts?.isWorldBoss);
     const isTreasureGoblin = Boolean(opts?.isTreasureGoblin || templateId === 'treasure_goblin');
     const affixes = opts?.affixes && opts.affixes.length > 0 ? [...opts.affixes] : undefined;
     const hpScale = (opts?.hpScale ?? 1) * (isSuperior ? 2.8 : isElite && !tpl.isBoss ? 1.65 : 1);
@@ -526,7 +577,8 @@ export class GameWorld {
       hp: maxHp,
       maxHp,
       level: tpl.level + (isSuperior ? 2 : 0) + (zone.rift ? Math.max(0, zone.rift.tierConfig.tier - 1) : 0),
-      isBoss: tpl.isBoss,
+      isBoss: tpl.isBoss || isWorldBoss,
+      isWorldBoss: isWorldBoss || undefined,
       isTrainingDummy: Boolean(tpl.isTrainingDummy),
       isElite: isElite || undefined,
       isSuperior: isSuperior || undefined,
@@ -752,6 +804,16 @@ export class GameWorld {
       timestamp: nowMs
     });
 
+    const pendingMail = this.marketMailbox.filter((m) => m.recipientId === state.id);
+    if (pendingMail.length > 0) {
+      sp.send({
+        type: 'toast',
+        text: `Grand Exchange: You have ${pendingMail.length} unclaimed sale/return${pendingMail.length === 1 ? '' : 's'} ready in your Mailbox!`,
+        tone: 'success'
+      });
+      this.sendMarketState(sp);
+    }
+
     this.sendZoneSnapshotToPlayer(sp, nowMs);
     return state;
   }
@@ -940,6 +1002,24 @@ export class GameWorld {
         return;
       case 'bank_deposit_resources':
         this.handleBankDepositResources(sp, nowMs);
+        return;
+      case 'market_query':
+        this.sendMarketState(sp);
+        return;
+      case 'market_list_item':
+        this.handleMarketListItem(sp, msg.itemId, msg.priceGold, msg.quantity, nowMs);
+        return;
+      case 'market_buy':
+        this.handleMarketBuy(sp, msg.listingId, nowMs);
+        return;
+      case 'market_cancel':
+        this.handleMarketCancel(sp, msg.listingId, nowMs);
+        return;
+      case 'market_claim':
+        this.handleMarketClaim(sp, msg.mailboxId, nowMs);
+        return;
+      case 'hiscores_query':
+        void this.handleHiscoresQuery(sp, msg.category, nowMs);
         return;
       case 'set_spells':
         this.handleSetSpells(sp, msg.spellIds);
@@ -2295,6 +2375,9 @@ export class GameWorld {
     }
 
     mon.hp = Math.max(0, mon.hp - remainingDamage);
+    if (mon.isWorldBoss && roll.damage > 0) {
+      this.recordWorldBossDamage(sp, roll.damage);
+    }
     if (!mon.targetPlayerId && !mon.isTrainingDummy) {
       mon.targetPlayerId = sp.state.id;
     }
@@ -2383,6 +2466,9 @@ export class GameWorld {
             rem -= abs;
           }
           other.hp = Math.max(0, other.hp - rem);
+          if (other.isWorldBoss && venomDmg > 0) {
+            this.recordWorldBossDamage(sp, venomDmg);
+          }
           this.emitEffect(zone.id, {
             kind: 'damage',
             fromX: mon.x,
@@ -2455,7 +2541,7 @@ export class GameWorld {
     mon.targetPlayerId = null;
     this.resetMonsterCombatState(mon);
 
-    if (tpl.respawnMs > 0 && !zone.pq && !zone.rift && !mon.isSuperior) {
+    if (tpl.respawnMs > 0 && !zone.pq && !zone.rift && !mon.isSuperior && !mon.isWorldBoss) {
       mon.respawnAt = nowMs + tpl.respawnMs;
     } else {
       zone.monsters.delete(mon.id);
@@ -2681,7 +2767,9 @@ export class GameWorld {
       }
     }
 
-    if (mon.isBoss) {
+    if (mon.isWorldBoss) {
+      this.handleWorldBossDefeat(killer, zone, mon, nowMs);
+    } else if (mon.isBoss) {
       this.tryRollPetDrop(killer, zone, 'mini_rift_fiend', PET_DROP_CHANCES.boss, nowMs);
       this.tryRollMountDrop(killer, zone, 'frost_stag', MOUNT_DROP_CHANCES.boss, mon.name, nowMs);
     }
@@ -4679,6 +4767,9 @@ export class GameWorld {
     if (npc.role === 'explorer') {
       sp.send({ type: 'runecrafting_open', altarName: `${npc.name}'s Runic Altar` });
       return;
+    }
+    if (npc.role === 'exchange_clerk' || npc.role === 'banker') {
+      this.sendMarketState(sp);
     }
     sp.send({ type: 'npc_open', npc });
   }
@@ -8520,6 +8611,8 @@ export class GameWorld {
     const projDtSec = Math.min(1.2, rawDtSec);
     this.lastTickMs = nowMs;
 
+    this.updateWorldBoss(nowMs);
+
     for (const sp of this.players.values()) {
       const zone = this.getZoneForPlayer(sp);
       this.tickPlayer(sp, zone, nowMs, dtSec);
@@ -9973,7 +10066,7 @@ export class GameWorld {
     }
   }
 
-  private buildZoneSnapshot(zone: ZoneRuntime, nowMs: number): ZoneSnapshot {
+  private buildZoneSnapshot(zone: ZoneRuntime, nowMs: number, viewerPlayerId?: string): ZoneSnapshot {
     const players: PublicPlayer[] = [];
     for (const sp of this.players.values()) {
       if (sp.state.zoneId !== zone.id) continue;
@@ -10034,6 +10127,7 @@ export class GameWorld {
         maxHp: mon.maxHp,
         level: mon.level,
         isBoss: mon.isBoss,
+        isWorldBoss: mon.isWorldBoss,
         isTrainingDummy: mon.isTrainingDummy,
         isElite: mon.isElite,
         isSuperior: mon.isSuperior,
@@ -10160,7 +10254,8 @@ export class GameWorld {
       pqBonusChests: zone.pqBonusChests,
       groundAuras,
       pq,
-      rift
+      rift,
+      worldBoss: this.buildWorldBossStatus(viewerPlayerId, nowMs)
     };
   }
 
@@ -10169,7 +10264,7 @@ export class GameWorld {
     sp.send({
       type: 'state',
       self: sp.state,
-      snapshot: this.buildZoneSnapshot(zone, nowMs),
+      snapshot: this.buildZoneSnapshot(zone, nowMs, sp.state.id),
       parties: parties ?? this.listParties(),
       guild: this.getPlayerGuildSnapshot(sp.state),
       guildDirectory: this.listGuildDirectory(),
@@ -10191,6 +10286,661 @@ export class GameWorld {
     if (this.guildsDirty && this.store.saveGuilds) {
       this.guildsDirty = false;
       await this.store.saveGuilds(Array.from(this.guilds.values()));
+    }
+    if (this.marketDirty && this.store.saveMarket) {
+      this.marketDirty = false;
+      await this.store.saveMarket(this.getMarketPersistState());
+    }
+  }
+
+  // =========================================================================
+  // Timed World Bosses
+  // =========================================================================
+
+  private broadcastRealmToast(text: string, tone: 'info' | 'success' | 'warning' | 'danger'): void {
+    for (const sp of this.players.values()) {
+      sp.send({ type: 'toast', text, tone });
+    }
+  }
+
+  private getCurrentWorldBossEntry() {
+    return WORLD_BOSS_ROTATION[this.worldBossRotationIdx % WORLD_BOSS_ROTATION.length];
+  }
+
+  private recordWorldBossDamage(sp: ServerPlayer, damage: number): void {
+    if (damage <= 0) return;
+    const prev = this.worldBossDamage.get(sp.state.id);
+    if (prev) {
+      prev.damage += damage;
+      prev.name = sp.state.name;
+    } else {
+      this.worldBossDamage.set(sp.state.id, {
+        playerId: sp.state.id,
+        name: sp.state.name,
+        damage
+      });
+    }
+  }
+
+  /**
+   * Deterministic helper (used in tests and admin triggers) to start a World Boss countdown or immediate spawn.
+   */
+  triggerWorldBoss(nowMs = Date.now(), rotationIdx?: number, warningMs = 0): ServerMonster | null {
+    if (this.worldBossZoneId && this.worldBossMonsterId) {
+      const prevZone = this.zones.get(this.worldBossZoneId);
+      prevZone?.monsters.delete(this.worldBossMonsterId);
+      this.worldBossMonsterId = null;
+      this.worldBossZoneId = null;
+    }
+    if (typeof rotationIdx === 'number' && Number.isFinite(rotationIdx)) {
+      const len = WORLD_BOSS_ROTATION.length;
+      this.worldBossRotationIdx = ((Math.floor(rotationIdx) % len) + len) % len;
+    }
+    this.worldBossDamage.clear();
+    if (warningMs > 0) {
+      this.worldBossState = 'upcoming';
+      this.worldBossNextSpawnAt = nowMs + warningMs;
+      this.worldBossStartsAt = nowMs + warningMs;
+      this.worldBossExpiresAt = 0;
+      this.worldBossWarned = true;
+      const entry = this.getCurrentWorldBossEntry();
+      const secs = Math.max(1, Math.round(warningMs / 1000));
+      this.broadcastChat({
+        id: generateId(),
+        channel: 'system',
+        sender: 'World Boss',
+        text: `👑 ${entry.name} (${entry.title}, Lv.${entry.level}) is manifesting in ${entry.zoneName} in ${secs}s! Rally via World Map!`,
+        timestamp: nowMs
+      });
+      this.broadcastRealmToast(`👑 World Boss: ${entry.name} arrives in ${entry.zoneName} in ${secs}s!`, 'warning');
+      return null;
+    }
+    return this.spawnActiveWorldBoss(nowMs);
+  }
+
+  private spawnActiveWorldBoss(nowMs: number): ServerMonster | null {
+    const entry = this.getCurrentWorldBossEntry();
+    const zone = this.zones.get(entry.zoneId);
+    if (!zone) return null;
+    const spawned = this.spawnMonsterInZone(zone, entry.templateId, entry.spawnX, entry.spawnY, {
+      isWorldBoss: true,
+      customName: entry.name
+    });
+    if (!spawned) return null;
+    this.worldBossState = 'active';
+    this.worldBossStartsAt = nowMs;
+    this.worldBossExpiresAt = nowMs + WORLD_BOSS_DURATION_MS;
+    this.worldBossNextSpawnAt = nowMs;
+    this.worldBossMonsterId = spawned.id;
+    this.worldBossZoneId = zone.id;
+    this.worldBossWarned = true;
+    this.worldBossDamage.clear();
+
+    this.broadcastChat({
+      id: generateId(),
+      channel: 'system',
+      sender: 'World Boss',
+      text: `👑 WORLD BOSS SPAWNED: ${entry.name} (Lv.${entry.level}) has appeared in ${entry.zoneName}! All contributors earn guaranteed boss loot & a chance at the Mythic Glacier Frost Stag mount!`,
+      timestamp: nowMs
+    });
+    this.broadcastRealmToast(`👑 ${entry.name} has spawned in ${entry.zoneName}!`, 'danger');
+    return spawned;
+  }
+
+  private updateWorldBoss(nowMs: number): void {
+    if (this.worldBossState === 'cooldown') {
+      if (nowMs >= this.worldBossNextSpawnAt) {
+        this.spawnActiveWorldBoss(nowMs);
+      } else if (!this.worldBossWarned && nowMs >= this.worldBossNextSpawnAt - WORLD_BOSS_WARNING_MS) {
+        this.worldBossState = 'upcoming';
+        this.worldBossStartsAt = this.worldBossNextSpawnAt;
+        this.worldBossWarned = true;
+        const entry = this.getCurrentWorldBossEntry();
+        const secs = Math.max(1, Math.round((this.worldBossNextSpawnAt - nowMs) / 1000));
+        this.broadcastChat({
+          id: generateId(),
+          channel: 'system',
+          sender: 'World Boss',
+          text: `👑 ${entry.name} (${entry.title}, Lv.${entry.level}) will awaken in ${entry.zoneName} in ${secs}s!`,
+          timestamp: nowMs
+        });
+        this.broadcastRealmToast(`👑 World Boss: ${entry.name} spawns in ${entry.zoneName} in ${secs}s!`, 'warning');
+      }
+      return;
+    }
+
+    if (this.worldBossState === 'upcoming') {
+      if (nowMs >= this.worldBossNextSpawnAt) {
+        this.spawnActiveWorldBoss(nowMs);
+      }
+      return;
+    }
+
+    // Active state: check expiry or unexpected removal
+    const zone = this.worldBossZoneId ? this.zones.get(this.worldBossZoneId) : null;
+    const boss = zone && this.worldBossMonsterId ? zone.monsters.get(this.worldBossMonsterId) : null;
+    if (!boss || boss.hp <= 0 || nowMs >= this.worldBossExpiresAt) {
+      const entry = this.getCurrentWorldBossEntry();
+      if (zone && boss) {
+        zone.monsters.delete(boss.id);
+        for (const p of this.players.values()) {
+          if (p.state.targetId === boss.id) this.clearTarget(p);
+        }
+        this.broadcastChat({
+          id: generateId(),
+          channel: 'system',
+          sender: 'World Boss',
+          text: `👑 ${entry.name} vanished back into the mist of ${entry.zoneName}.`,
+          timestamp: nowMs
+        });
+      }
+      this.worldBossMonsterId = null;
+      this.worldBossZoneId = null;
+      this.worldBossDamage.clear();
+      this.worldBossRotationIdx = (this.worldBossRotationIdx + 1) % WORLD_BOSS_ROTATION.length;
+      this.worldBossState = 'cooldown';
+      this.worldBossNextSpawnAt = nowMs + WORLD_BOSS_INTERVAL_MS;
+      this.worldBossWarned = false;
+    }
+  }
+
+  private handleWorldBossDefeat(killer: ServerPlayer, zone: ZoneRuntime, mon: ServerMonster, nowMs: number): void {
+    const entry = WORLD_BOSS_BY_TEMPLATE[mon.templateId] ?? this.getCurrentWorldBossEntry();
+    if (!this.worldBossDamage.has(killer.state.id)) {
+      this.recordWorldBossDamage(killer, Math.max(1, mon.maxHp));
+    }
+
+    const ranked = Array.from(this.worldBossDamage.values()).sort((a, b) => b.damage - a.damage);
+    const relicPool = [
+      'moonlit_claymore',
+      'archlich_scepter',
+      'eclipse_warbow',
+      'warden_plate',
+      'crown_of_embers',
+      'signet_of_lutik',
+      'starlight_mantle',
+      'astral_gloves',
+      'starlight_pendant',
+      'scorpion_fang_blade',
+      'sunfire_amulet',
+      'glacier_longstaff',
+      'aurora_greatbow',
+      'frostcrown_mantle'
+    ];
+
+    for (let idx = 0; idx < ranked.length; idx++) {
+      const contrib = ranked[idx];
+      const rank = idx + 1;
+      const contribSp = this.players.get(contrib.playerId);
+      if (!contribSp) continue;
+      const contribZone = this.getZoneForPlayer(contribSp);
+      const top3Bonus = rank <= 3 ? 1.25 : 1;
+      const goldGain = Math.round(entry.rewardGold * top3Bonus);
+      const xpGain = Math.round(entry.rewardXp * top3Bonus);
+
+      contribSp.state.gold += goldGain;
+      const { leveledUp } = grantCharacterXp(contribSp.state, xpGain);
+      if (leveledUp) {
+        this.emitEffect(contribZone.id, {
+          kind: 'levelup',
+          fromX: contribSp.state.x,
+          fromY: contribSp.state.y,
+          toX: contribSp.state.x,
+          toY: contribSp.state.y,
+          text: `LEVEL ${contribSp.state.level}!`,
+          color: '#ffd54f',
+          timestamp: nowMs
+        });
+      }
+
+      const stones = createItemInstance('starlight_stone', { id: generateId(), quantity: rank <= 3 ? 3 : 2 });
+      if (!this.addItemToInventory(contribSp.state, stones)) {
+        this.spawnGroundLoot(
+          contribZone,
+          contribSp.state.x,
+          contribSp.state.y,
+          { item: stones, rarity: 'uncommon', label: `${stones.quantity}x ${stones.name}` },
+          nowMs
+        );
+      }
+
+      const chosenTplId = relicPool[Math.floor(this.rng() * relicPool.length)] ?? 'signet_of_lutik';
+      const minRarity = rank <= 3 ? 'epic' : 'rare';
+      const rar = rollRarity(this.rng, minRarity, 0.7);
+      const relic = createItemInstance(chosenTplId, { id: generateId(), rarity: rar, rng: this.rng });
+      recordCollectionLogItem(contribSp.state, relic.templateId);
+      if (!this.addItemToInventory(contribSp.state, relic)) {
+        this.spawnGroundLoot(
+          contribZone,
+          contribSp.state.x,
+          contribSp.state.y,
+          { item: relic, rarity: relic.rarity, label: `[${RARITY_TABLE[relic.rarity].label}] ${relic.name}` },
+          nowMs
+        );
+      }
+
+      const mountChance = rank <= 3 ? WORLD_BOSS_TOP3_MOUNT_DROP_CHANCE : WORLD_BOSS_MOUNT_DROP_CHANCE;
+      this.tryRollMountDrop(contribSp, contribZone, 'frost_stag', mountChance, entry.name, nowMs);
+      contribSp.dirtySave = true;
+
+      contribSp.send({
+        type: 'toast',
+        text: `👑 ${entry.name} slain! Rank #${rank} (${contrib.damage} dmg): +${goldGain}g, +${xpGain} XP & [${RARITY_TABLE[relic.rarity].label}] ${relic.name}!`,
+        tone: 'success'
+      });
+    }
+
+    const topSummary = ranked
+      .slice(0, 3)
+      .map((c, i) => `#${i + 1} ${c.name} (${c.damage})`)
+      .join(', ');
+
+    this.broadcastChat({
+      id: generateId(),
+      channel: 'system',
+      sender: 'World Boss',
+      text: `👑 ${entry.name} was defeated in ${zone.map.name}! Top Damage: ${topSummary || killer.state.name}.`,
+      timestamp: nowMs
+    });
+
+    this.worldBossMonsterId = null;
+    this.worldBossZoneId = null;
+    this.worldBossDamage.clear();
+    this.worldBossRotationIdx = (this.worldBossRotationIdx + 1) % WORLD_BOSS_ROTATION.length;
+    this.worldBossState = 'cooldown';
+    this.worldBossNextSpawnAt = nowMs + WORLD_BOSS_INTERVAL_MS;
+    this.worldBossWarned = false;
+  }
+
+  getWorldBossStatus(viewerPlayerId?: string, nowMs = Date.now()): WorldBossStatus {
+    return this.buildWorldBossStatus(viewerPlayerId, nowMs);
+  }
+
+  private buildWorldBossStatus(viewerPlayerId: string | undefined, nowMs: number): WorldBossStatus {
+    const entry = this.getCurrentWorldBossEntry();
+    const tpl = MONSTER_TEMPLATES[entry.templateId];
+    let hp = tpl?.maxHp ?? 1000;
+    let maxHp = tpl?.maxHp ?? 1000;
+
+    if (this.worldBossState === 'active' && this.worldBossZoneId && this.worldBossMonsterId) {
+      const zone = this.zones.get(this.worldBossZoneId);
+      const boss = zone?.monsters.get(this.worldBossMonsterId);
+      if (boss) {
+        hp = boss.hp;
+        maxHp = boss.maxHp;
+      }
+    }
+
+    const topContributors = Array.from(this.worldBossDamage.values())
+      .sort((a, b) => b.damage - a.damage)
+      .slice(0, 3)
+      .map((c) => ({ name: c.name, damage: c.damage }));
+
+    const myDamage = viewerPlayerId ? (this.worldBossDamage.get(viewerPlayerId)?.damage ?? 0) : 0;
+
+    return {
+      state: this.worldBossState,
+      bossTemplateId: entry.templateId,
+      bossName: entry.name,
+      bossTitle: entry.title,
+      zoneId: entry.zoneId,
+      zoneName: entry.zoneName,
+      level: entry.level,
+      accentColor: entry.accentColor,
+      hp,
+      maxHp,
+      startsAt: this.worldBossStartsAt || this.worldBossNextSpawnAt,
+      expiresAt: this.worldBossExpiresAt,
+      nextSpawnAt: this.worldBossNextSpawnAt > nowMs ? this.worldBossNextSpawnAt : nowMs,
+      contributorCount: this.worldBossDamage.size,
+      myDamage,
+      topContributors
+    };
+  }
+
+  // =========================================================================
+  // Valenhold Grand Exchange (Player Market)
+  // =========================================================================
+
+  private getMarketPersistState(): MarketPersistState {
+    return {
+      listings: this.marketListings,
+      mailbox: this.marketMailbox,
+      recentSales: this.marketRecentSales
+    };
+  }
+
+  private persistMarket(): void {
+    this.marketDirty = true;
+    if (this.store.saveMarket) {
+      const snapshot = structuredClone(this.getMarketPersistState());
+      this.marketDirty = false;
+      void this.store.saveMarket(snapshot);
+    }
+  }
+
+  private buildMarketSnapshot(playerId: string): MarketSnapshot {
+    const listings = [...this.marketListings].sort((a, b) => b.listedAt - a.listedAt);
+    const myListings = listings.filter((l) => l.sellerId === playerId);
+    const mailbox = this.marketMailbox
+      .filter((m) => m.recipientId === playerId)
+      .sort((a, b) => b.createdAt - a.createdAt);
+    const recentSales = this.marketRecentSales.slice(0, MAX_MARKET_RECENT_SALES);
+    return { listings, myListings, mailbox, recentSales };
+  }
+
+  private sendMarketState(sp: ServerPlayer): void {
+    sp.send({
+      type: 'market_state',
+      market: this.buildMarketSnapshot(sp.state.id)
+    });
+  }
+
+  private handleMarketListItem(
+    sp: ServerPlayer,
+    itemId: string,
+    rawPriceGold: number,
+    rawQuantity: number | undefined,
+    nowMs: number
+  ): void {
+    const priceGold = Math.floor(Number(rawPriceGold));
+    if (!Number.isFinite(priceGold) || priceGold < MARKET_MIN_PRICE || priceGold > MARKET_MAX_PRICE) {
+      sp.send({
+        type: 'toast',
+        text: `Price must be between ${MARKET_MIN_PRICE}g and ${MARKET_MAX_PRICE.toLocaleString()}g.`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const activeCount = this.marketListings.filter((l) => l.sellerId === sp.state.id).length;
+    if (activeCount >= MAX_MARKET_LISTINGS_PER_PLAYER) {
+      sp.send({
+        type: 'toast',
+        text: `Grand Exchange limit reached (${MAX_MARKET_LISTINGS_PER_PLAYER} active listings per hero).`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const invIdx = sp.state.inventory.findIndex((it) => it.id === itemId);
+    if (invIdx < 0) {
+      sp.send({ type: 'toast', text: 'Item not found in your Bag.', tone: 'warning' });
+      return;
+    }
+    const sourceItem = sp.state.inventory[invIdx];
+    if (sourceItem.locked) {
+      sp.send({
+        type: 'toast',
+        text: `${sourceItem.name} is locked! Unlock it in your Bag before listing.`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const tpl = ITEM_TEMPLATES[sourceItem.templateId];
+    const requestedQty =
+      tpl?.stackable && typeof rawQuantity === 'number' && Number.isFinite(rawQuantity)
+        ? Math.max(1, Math.min(sourceItem.quantity, Math.floor(rawQuantity)))
+        : sourceItem.quantity;
+
+    let listedItem: ItemInstance;
+    if (requestedQty < sourceItem.quantity) {
+      sourceItem.quantity -= requestedQty;
+      listedItem = {
+        ...structuredClone(sourceItem),
+        id: generateId(),
+        quantity: requestedQty
+      };
+    } else {
+      listedItem = structuredClone(sourceItem);
+      sp.state.inventory.splice(invIdx, 1);
+    }
+
+    const listing: MarketListing = {
+      id: `mkt_${generateId().slice(0, 10)}`,
+      sellerId: sp.state.id,
+      sellerName: sp.state.name,
+      item: listedItem,
+      priceGold,
+      listedAt: nowMs,
+      category: classifyMarketCategory(listedItem)
+    };
+
+    this.marketListings.unshift(listing);
+    sp.dirtySave = true;
+    this.persistMarket();
+
+    const qtyLabel = listedItem.quantity > 1 ? `${listedItem.quantity}x ` : '';
+    sp.send({
+      type: 'toast',
+      text: `Listed ${qtyLabel}${listedItem.name} on the Grand Exchange for ${priceGold}g.`,
+      tone: 'success'
+    });
+    this.sendMarketState(sp);
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleMarketBuy(sp: ServerPlayer, listingId: string, nowMs: number): void {
+    const idx = this.marketListings.findIndex((l) => l.id === listingId);
+    if (idx < 0) {
+      sp.send({ type: 'toast', text: 'That listing is no longer available.', tone: 'warning' });
+      this.sendMarketState(sp);
+      return;
+    }
+    const listing = this.marketListings[idx];
+    if (listing.sellerId === sp.state.id) {
+      sp.send({ type: 'toast', text: 'You cannot buy your own listing. Cancel it instead.', tone: 'warning' });
+      return;
+    }
+    if (sp.state.gold < listing.priceGold) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${listing.priceGold}g (you have ${sp.state.gold}g).`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (!canFitItemInInventory(sp.state, listing.item)) {
+      sp.send({ type: 'toast', text: 'Your Bag is full! Free a slot before purchasing.', tone: 'warning' });
+      return;
+    }
+
+    // Remove listing atomically before mutating balances
+    this.marketListings.splice(idx, 1);
+    sp.state.gold -= listing.priceGold;
+    const boughtCopy = structuredClone(listing.item);
+    boughtCopy.id = generateId();
+    this.addItemToInventory(sp.state, boughtCopy);
+    sp.dirtySave = true;
+
+    const { feeGold, sellerNetGold } = computeMarketSalePayout(listing.priceGold);
+    const qtyLabel = listing.item.quantity > 1 ? `${listing.item.quantity}x ` : '';
+    const mailEntry: MarketMailboxEntry = {
+      id: `mail_${generateId().slice(0, 10)}`,
+      recipientId: listing.sellerId,
+      kind: 'sale_gold',
+      gold: sellerNetGold,
+      summary: `Sold ${qtyLabel}${listing.item.name} to ${sp.state.name} (${listing.priceGold}g${feeGold > 0 ? ` - ${feeGold}g fee` : ''})`,
+      createdAt: nowMs
+    };
+    this.marketMailbox.unshift(mailEntry);
+
+    this.marketRecentSales.unshift({
+      id: `sale_${generateId().slice(0, 10)}`,
+      itemName: listing.item.name,
+      templateId: listing.item.templateId,
+      rarity: listing.item.rarity,
+      quantity: listing.item.quantity,
+      priceGold: listing.priceGold,
+      buyerName: sp.state.name,
+      sellerName: listing.sellerName,
+      soldAt: nowMs
+    });
+    if (this.marketRecentSales.length > MAX_MARKET_RECENT_SALES) {
+      this.marketRecentSales.length = MAX_MARKET_RECENT_SALES;
+    }
+
+    this.persistMarket();
+
+    sp.send({
+      type: 'toast',
+      text: `Bought ${qtyLabel}${listing.item.name} from ${listing.sellerName} for ${listing.priceGold}g!`,
+      tone: 'success'
+    });
+    this.sendMarketState(sp);
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+
+    const sellerSp = this.players.get(listing.sellerId);
+    if (sellerSp) {
+      sellerSp.send({
+        type: 'toast',
+        text: `Grand Exchange Sale! ${qtyLabel}${listing.item.name} sold to ${sp.state.name} for +${sellerNetGold}g (claim in Mailbox).`,
+        tone: 'success'
+      });
+      this.sendMarketState(sellerSp);
+    }
+  }
+
+  private handleMarketCancel(sp: ServerPlayer, listingId: string, nowMs: number): void {
+    const idx = this.marketListings.findIndex((l) => l.id === listingId && l.sellerId === sp.state.id);
+    if (idx < 0) {
+      sp.send({ type: 'toast', text: 'Listing not found.', tone: 'warning' });
+      this.sendMarketState(sp);
+      return;
+    }
+    const [listing] = this.marketListings.splice(idx, 1);
+    const returnedCopy = structuredClone(listing.item);
+    returnedCopy.id = generateId();
+    const qtyLabel = returnedCopy.quantity > 1 ? `${returnedCopy.quantity}x ` : '';
+
+    if (canFitItemInInventory(sp.state, returnedCopy) && this.addItemToInventory(sp.state, returnedCopy)) {
+      sp.send({
+        type: 'toast',
+        text: `Canceled listing: ${qtyLabel}${returnedCopy.name} returned to your Bag.`,
+        tone: 'info'
+      });
+    } else {
+      this.marketMailbox.unshift({
+        id: `mail_${generateId().slice(0, 10)}`,
+        recipientId: sp.state.id,
+        kind: 'returned_item',
+        item: returnedCopy,
+        summary: `Canceled listing: ${qtyLabel}${returnedCopy.name}`,
+        createdAt: nowMs
+      });
+      sp.send({
+        type: 'toast',
+        text: `Bag full — ${qtyLabel}${returnedCopy.name} sent to your Grand Exchange Mailbox.`,
+        tone: 'info'
+      });
+    }
+
+    sp.dirtySave = true;
+    this.persistMarket();
+    this.sendMarketState(sp);
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleMarketClaim(sp: ServerPlayer, mailboxId: string | undefined, nowMs: number): void {
+    const targets = this.marketMailbox.filter(
+      (m) => m.recipientId === sp.state.id && (!mailboxId || m.id === mailboxId)
+    );
+    if (targets.length === 0) {
+      sp.send({ type: 'toast', text: 'No unclaimed Grand Exchange mail.', tone: 'info' });
+      this.sendMarketState(sp);
+      return;
+    }
+
+    let claimedGold = 0;
+    let claimedItems = 0;
+    let skippedItems = 0;
+    const claimedIds = new Set<string>();
+
+    for (const entry of targets) {
+      if (entry.kind === 'sale_gold') {
+        claimedGold += Math.max(0, entry.gold ?? 0);
+        claimedIds.add(entry.id);
+      } else if (entry.kind === 'returned_item' && entry.item) {
+        if (canFitItemInInventory(sp.state, entry.item)) {
+          const itemCopy = structuredClone(entry.item);
+          itemCopy.id = generateId();
+          if (this.addItemToInventory(sp.state, itemCopy)) {
+            claimedItems += 1;
+            claimedIds.add(entry.id);
+          } else {
+            skippedItems += 1;
+          }
+        } else {
+          skippedItems += 1;
+        }
+      }
+    }
+
+    if (claimedIds.size > 0) {
+      if (claimedGold > 0) sp.state.gold += claimedGold;
+      this.marketMailbox = this.marketMailbox.filter((m) => !claimedIds.has(m.id));
+      sp.dirtySave = true;
+      this.persistMarket();
+      const parts: string[] = [];
+      if (claimedGold > 0) parts.push(`+${claimedGold}g`);
+      if (claimedItems > 0) parts.push(`${claimedItems} item${claimedItems === 1 ? '' : 's'}`);
+      const suffix = skippedItems > 0 ? ` (${skippedItems} item skipped — Bag full)` : '';
+      sp.send({
+        type: 'toast',
+        text: `Claimed from Grand Exchange: ${parts.join(' & ')}${suffix}!`,
+        tone: 'success'
+      });
+    } else if (skippedItems > 0) {
+      sp.send({
+        type: 'toast',
+        text: 'Your Bag is full! Free a slot to claim returned items.',
+        tone: 'warning'
+      });
+    }
+
+    this.sendMarketState(sp);
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  // =========================================================================
+  // Realm Hiscores & Leaderboards
+  // =========================================================================
+
+  async computeHiscores(
+    category: HiscoreCategory = 'overall',
+    selfPlayerId?: string,
+    nowMs = Date.now()
+  ): Promise<HiscoresSnapshot> {
+    const valid = HISCORE_CATEGORIES.some((c) => c.id === category) ? category : 'overall';
+    const byId = new Map<string, PlayerState>();
+    if (this.store.listAllCharacters) {
+      const saved = await this.store.listAllCharacters();
+      for (const p of saved) {
+        byId.set(p.id, p);
+      }
+    }
+    for (const sp of this.players.values()) {
+      byId.set(sp.state.id, sp.state);
+    }
+    return computeHiscoresSnapshot({
+      category: valid,
+      players: Array.from(byId.values()),
+      guilds: Array.from(this.guilds.values()),
+      onlinePlayerIds: new Set(this.players.keys()),
+      selfPlayerId,
+      nowMs
+    });
+  }
+
+  private async handleHiscoresQuery(sp: ServerPlayer, category: HiscoreCategory, nowMs: number): Promise<void> {
+    try {
+      const snapshot = await this.computeHiscores(category, sp.state.id, nowMs);
+      if (this.players.has(sp.state.id)) {
+        sp.send({ type: 'hiscores_data', snapshot });
+      }
+    } catch {
+      sp.send({ type: 'toast', text: 'Failed to load Realm Hiscores.', tone: 'danger' });
     }
   }
 }

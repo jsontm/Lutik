@@ -11,6 +11,7 @@ import {
   type AuthResponse,
   type ClassId,
   type ClientMessage,
+  type HiscoreCategory,
   type ServerMessage,
   type ServerPublicConfig
 } from '@lutik/shared';
@@ -177,6 +178,14 @@ export function createLutikServer(options?: CreateServerOptions) {
           storageBackend: store.backend
         };
         sendJson(res, 200, cfg);
+        return;
+      }
+
+      if (method === 'GET' && urlPath === '/api/hiscores') {
+        const parsedUrl = new URL(req.url ?? '/api/hiscores', 'http://localhost');
+        const rawCategory = (parsedUrl.searchParams.get('category') ?? 'overall') as HiscoreCategory;
+        const snapshot = await world.computeHiscores(rawCategory);
+        sendJson(res, 200, snapshot);
         return;
       }
 

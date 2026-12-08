@@ -267,6 +267,16 @@ function buildValenhold(): ZoneBlueprint {
           y: 7,
           sprite: 'npc_slayer',
           dialogue: 'Hunt the monsters I assign, build your Slayer Streak, and unlock the Black Slayer Helm & Superior Foes!'
+        },
+        {
+          id: 'npc_exchange',
+          name: 'Clerk Aurelia (Grand Exchange)',
+          role: 'exchange_clerk',
+          x: 10,
+          y: 14,
+          sprite: 'npc_exchange',
+          dialogue:
+            'Welcome to the Valenhold Grand Exchange! List gear, scrolls, herbs & elixirs for other adventurers—even while offline!'
         }
       ],
       resourceNodes: [

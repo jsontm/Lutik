@@ -14,7 +14,7 @@ import {
   SUBCLASS_DEFS
 } from './skillTree.js';
 import { getSpellsForClass, SPELLS } from './spells.js';
-import type { ClassId, EquipmentMap, GuildState, PlayerState, SubClassId } from './types.js';
+import type { ClassId, EquipmentMap, GuildState, MarketPersistState, PlayerState, SubClassId } from './types.js';
 
 export const MAX_CHARACTER_SLOTS = 5;
 export const MAX_ACTION_BARS = 8;
@@ -115,6 +115,9 @@ export interface CharacterStore {
   save(player: PlayerState): Promise<void>;
   loadGuilds?(): Promise<GuildState[]>;
   saveGuilds?(guilds: GuildState[]): Promise<void>;
+  loadMarket?(): Promise<MarketPersistState>;
+  saveMarket?(state: MarketPersistState): Promise<void>;
+  listAllCharacters?(): Promise<PlayerState[]>;
 }
 
 let fallbackCounter = 1;
@@ -409,6 +412,7 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
 export class MemoryCharacterStore implements CharacterStore {
   private readonly records = new Map<string, PlayerState>();
   private guilds: GuildState[] = [];
+  private market: MarketPersistState = { listings: [], mailbox: [], recentSales: [] };
 
   async load(name: string): Promise<PlayerState | null> {
     const found = this.records.get(name.toLowerCase());
@@ -425,5 +429,17 @@ export class MemoryCharacterStore implements CharacterStore {
 
   async saveGuilds(guilds: GuildState[]): Promise<void> {
     this.guilds = structuredClone(guilds);
+  }
+
+  async loadMarket(): Promise<MarketPersistState> {
+    return structuredClone(this.market);
+  }
+
+  async saveMarket(state: MarketPersistState): Promise<void> {
+    this.market = structuredClone(state);
+  }
+
+  async listAllCharacters(): Promise<PlayerState[]> {
+    return Array.from(this.records.values()).map((p) => normalizeLoadedPlayer(structuredClone(p)));
   }
 }
