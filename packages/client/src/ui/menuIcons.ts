@@ -14,6 +14,9 @@ export type MenuIconKey =
   | 'bank'
   | 'party'
   | 'guild'
+  | 'friends'
+  | 'trade'
+  | 'inspect'
   | 'codex'
   | 'chat'
   | 'settings'
@@ -535,6 +538,95 @@ const MENU_ICON_SPECS: Record<MenuIconKey, SpriteSpec> = {
       '...gyyrrrrggG...',
       '...gGGGGGGGGd...',
       '....dddddddd....',
+      '................',
+      '................'
+    ]
+  },
+
+  // 18. Friends — Twin Golden & Emerald Companion Silhouettes
+  friends: {
+    palette: {
+      y: '#fef08a',
+      g: '#facc15',
+      G: '#ca8a04',
+      d: '#713f12',
+      e: '#6ee7b7',
+      E: '#10b981',
+      D: '#065f46'
+    },
+    rows: [
+      '................',
+      '................',
+      '....gggg........',
+      '...gyyyyg..eee..',
+      '...gyyyyg.eEEee.',
+      '....gggg..eEEEe.',
+      '..gggggggg.eee..',
+      '.gGGGGGGGGg.....',
+      '.gGggGGggGgeee..',
+      '.gGggggggGeEEEe.',
+      '.gGGGGGGGGeeEEe.',
+      '..dddddddd.DDD..',
+      '................',
+      '................',
+      '................',
+      '................'
+    ]
+  },
+
+  // 19. Trade — Golden Balanced Merchant Scales
+  trade: {
+    palette: {
+      y: '#fef9c3',
+      g: '#facc15',
+      G: '#ca8a04',
+      d: '#78350f'
+    },
+    rows: [
+      '................',
+      '.......gg.......',
+      '......gyyg......',
+      '..gggggggggggg..',
+      '..g..d.gg.d..g..',
+      '.d...d.gg.d...d.',
+      '.d..d..gg..d..d.',
+      'gggggg.gg.gggggg',
+      '.gGGg..gg..gGGg.',
+      '..dd...gg...dd..',
+      '.......gg.......',
+      '......gGGg......',
+      '....ggGGGGgg....',
+      '...dddddddddd...',
+      '................',
+      '................'
+    ]
+  },
+
+  // 20. Inspect — Sapphire-Lens Golden Magnifying Glass
+  inspect: {
+    palette: {
+      w: '#f0f9ff',
+      b: '#7dd3fc',
+      B: '#0284c7',
+      g: '#facc15',
+      G: '#b45309',
+      d: '#78350f'
+    },
+    rows: [
+      '................',
+      '....gggggg......',
+      '...gbbwwbbg.....',
+      '..gbwwbbbbbg....',
+      '..gbwbbbbBBg....',
+      '..gbbbbBBBBg....',
+      '..gbbBBBBBBg....',
+      '...gBBBBBBg.....',
+      '....ggggggG.....',
+      '.........gGG....',
+      '..........gGG...',
+      '...........gGG..',
+      '............dd..',
+      '................',
       '................',
       '................'
     ]

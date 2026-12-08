@@ -432,6 +432,7 @@ export interface PlayerState {
   guildTag?: string | null;
   guildColor?: string | null;
   guildLevel?: number;
+  friends?: string[];
   buffs: ActiveBuff[];
   isAttacking: boolean;
   lastAttackAt: number;
@@ -778,11 +779,80 @@ export interface CombatEffectEvent {
 
 export interface ChatMessage {
   id: string;
-  channel: 'global' | 'party' | 'guild' | 'system' | 'combat';
+  channel: 'global' | 'party' | 'guild' | 'whisper' | 'system' | 'combat';
   sender: string;
   senderId?: string;
+  targetName?: string;
+  targetId?: string;
   text: string;
   timestamp: number;
+}
+
+export interface FriendStatusEntry {
+  name: string;
+  online: boolean;
+  playerId?: string;
+  level?: number;
+  classId?: ClassId;
+  subClass?: SubClassId | null;
+  zoneId?: string;
+  zoneName?: string;
+  guildTag?: string | null;
+  guildColor?: string | null;
+}
+
+export interface PlayerInspectSnapshot {
+  id: string;
+  name: string;
+  classId: ClassId;
+  subClass?: SubClassId | null;
+  level: number;
+  zoneId: string;
+  zoneName: string;
+  hp: number;
+  maxHp: number;
+  mp: number;
+  maxMp: number;
+  attack: number;
+  magic: number;
+  defense: number;
+  critChance: number;
+  questPoints: number;
+  slayerLevel: number;
+  highestRiftTier: number;
+  guildName?: string | null;
+  guildTag?: string | null;
+  guildColor?: string | null;
+  activePetId?: PetId | null;
+  weaponUpgrade: number;
+  equipment: EquipmentMap;
+  equipped?: EquippedAppearance;
+}
+
+export interface PendingTradeInvite {
+  fromPlayerId: string;
+  fromName: string;
+  fromLevel: number;
+  fromClassId: ClassId;
+  sentAt: number;
+}
+
+export interface TradeSideState {
+  playerId: string;
+  name: string;
+  level: number;
+  classId: ClassId;
+  gold: number;
+  items: ItemInstance[];
+  locked: boolean;
+  confirmed: boolean;
+}
+
+export interface TradeSessionState {
+  id: string;
+  revision: number;
+  self: TradeSideState;
+  partner: TradeSideState;
 }
 
 export interface UpgradeResult {
@@ -983,6 +1053,17 @@ export type ClientMessage =
   | { type: 'pet_adopt'; petId: PetId }
   | { type: 'pet_set_active'; petId: PetId | null }
   | { type: 'pet_set_settings'; autoLoot?: boolean; autoFeedThreshold?: number }
+  | { type: 'friend_add'; targetName: string }
+  | { type: 'friend_remove'; targetName: string }
+  | { type: 'whisper'; targetName: string; text: string }
+  | { type: 'inspect_player'; targetId?: string; targetName?: string }
+  | { type: 'trade_request'; targetPlayerId?: string; targetName?: string }
+  | { type: 'trade_respond'; fromPlayerId: string; accept: boolean }
+  | { type: 'trade_set_gold'; gold: number }
+  | { type: 'trade_toggle_item'; itemId: string }
+  | { type: 'trade_lock' }
+  | { type: 'trade_confirm' }
+  | { type: 'trade_cancel' }
   | { type: 'chat'; channel: 'global' | 'party' | 'guild'; text: string }
   | { type: 'ping'; clientTime: number };
 
@@ -996,6 +1077,9 @@ export type ServerMessage =
       guildDirectory?: GuildSummary[];
       pendingPartyInvites?: PendingPartyInvite[];
       pendingGuildInvites?: PendingGuildInvite[];
+      friends?: FriendStatusEntry[];
+      pendingTradeInvites?: PendingTradeInvite[];
+      activeTrade?: TradeSessionState | null;
     }
   | {
       type: 'zone_change';
@@ -1011,6 +1095,13 @@ export type ServerMessage =
       guildDirectory?: GuildSummary[];
       pendingPartyInvites?: PendingPartyInvite[];
       pendingGuildInvites?: PendingGuildInvite[];
+      friends?: FriendStatusEntry[];
+      pendingTradeInvites?: PendingTradeInvite[];
+      activeTrade?: TradeSessionState | null;
+    }
+  | {
+      type: 'player_inspect';
+      snapshot: PlayerInspectSnapshot;
     }
   | {
       type: 'effects';

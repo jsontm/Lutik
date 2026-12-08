@@ -94,6 +94,7 @@ import {
   type CoreStatKey,
   type DamageSkinId,
   type EquipSlot,
+  type FriendStatusEntry,
   type GuildEmblem,
   type GuildState,
   type GuildSummary,
@@ -102,7 +103,9 @@ import {
   type PartyState,
   type PendingGuildInvite,
   type PendingPartyInvite,
+  type PendingTradeInvite,
   type PetId,
+  type PlayerInspectSnapshot,
   type PlayerState,
   type PublicPlayer,
   type QuestCompleteEvent,
@@ -112,6 +115,7 @@ import {
   type SlayerUnlockId,
   type StatBlock,
   type SubClassId,
+  type TradeSessionState,
   type UpgradeResult
 } from '@lutik/shared';
 import { equipmentMapToAppearance, getCharacterSprite } from '../characterSprites';
@@ -144,6 +148,9 @@ export type ModalId =
   | 'skilling_vendor'
   | 'party'
   | 'guild'
+  | 'friends'
+  | 'inspect'
+  | 'trade'
   | 'codex'
   | 'chat'
   | 'merchant'
@@ -161,6 +168,7 @@ let guildCreateColor = GUILD_COLORS[0].hex;
 
 // Compact iPhone tap-to-inspect selection state (keeps icon grids uncluttered until tapped)
 let inspectedEquipSlot: EquipSlot | null = null;
+let inspectedTargetEquipSlot: EquipSlot | null = null;
 let inspectedBagItemId: string | null = null;
 let inspectedQuestPouchId: string | null = null;
 let inspectedBankItem: { source: 'bank' | 'bag'; itemId: string } | null = null;
@@ -189,6 +197,11 @@ export interface ModalContext {
   guildDirectory: GuildSummary[];
   pendingPartyInvites: PendingPartyInvite[];
   pendingGuildInvites: PendingGuildInvite[];
+  friends: FriendStatusEntry[];
+  pendingTradeInvites: PendingTradeInvite[];
+  activeTrade: TradeSessionState | null;
+  inspectedPlayer: PlayerInspectSnapshot | null;
+  chatPrefillText: string;
   nearbyPlayers: PublicPlayer[];
   serverNow: number;
   chatLog: ChatMessage[];
@@ -238,6 +251,8 @@ export interface ModalContext {
   onToggleMusic: (enabled: boolean) => void;
   onChangeMusicVolume: (volume: number) => void;
   onCycleZoom: () => void;
+  onStartWhisper: (targetName: string) => void;
+  onClearChatPrefill: () => void;
   onOpenModal?: (modal: ModalId) => void;
   onClose: () => void;
 }
@@ -440,10 +455,16 @@ export function getModalTitle(modal: ModalId): string {
       return 'Parties, Rifts & Dungeon PQs';
     case 'guild':
       return 'Guild Hall & Perks';
+    case 'friends':
+      return 'Friends & Nearby Heroes';
+    case 'inspect':
+      return 'Inspect Hero';
+    case 'trade':
+      return 'Safe Player Trade';
     case 'codex':
       return 'Rarity & Drop Rate Codex';
     case 'chat':
-      return 'Realm, Party & Guild Chat';
+      return 'Realm, Party, Guild & Whisper Chat';
     case 'merchant':
       return 'Quartermaster Shop';
     case 'settings':
@@ -506,6 +527,15 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
       break;
     case 'guild':
       renderGuild(container, ctx);
+      break;
+    case 'friends':
+      renderFriends(container, ctx);
+      break;
+    case 'inspect':
+      renderInspect(container, ctx);
+      break;
+    case 'trade':
+      renderTrade(container, ctx);
       break;
     case 'codex':
       renderCodex(container);
@@ -2548,6 +2578,12 @@ function renderChat(container: HTMLElement, ctx: ModalContext): void {
   const lines = ctx.chatLog
     .slice(-50)
     .map((m) => {
+      if (m.channel === 'whisper') {
+        const isOutgoing = m.senderId === ctx.player.id;
+        const otherName = isOutgoing ? (m.targetName ?? 'Hero') : m.sender;
+        const label = isOutgoing ? `[To ${otherName}]` : `[From ${m.sender}]`;
+        return `<div class="chat-line-whisper"><button type="button" class="chat-whisper-reply-btn" data-reply-whisper="${esc(otherName)}" title="Reply with /w ${esc(otherName)}"><strong>${esc(label)}:</strong></button> ${esc(m.text)}</div>`;
+      }
       const cls =
         m.channel === 'system'
           ? 'chat-line-system'
@@ -2569,14 +2605,14 @@ function renderChat(container: HTMLElement, ctx: ModalContext): void {
     .join('');
 
   container.innerHTML = `
-    <div id="chat-log-box" class="chat-log">${lines || '<div style="color:var(--ink-muted)">Welcome to Valenhold! Chat with players across the realm.</div>'}</div>
+    <div id="chat-log-box" class="chat-log">${lines || '<div style="color:var(--ink-muted)">Welcome to Valenhold! Chat across the realm or type <code>/w HeroName hi</code> to whisper privately.</div>'}</div>
     <form id="chat-send-form" class="chat-form">
       <select id="chat-channel">
         <option value="global">Global</option>
         ${ctx.player.partyId ? '<option value="party">Party</option>' : ''}
         ${ctx.player.guildId ? '<option value="guild">Guild</option>' : ''}
       </select>
-      <input id="chat-input" type="text" maxlength="180" placeholder="Say something..." autocomplete="off" />
+      <input id="chat-input" type="text" maxlength="180" placeholder="Say something... or /w Name msg" autocomplete="off" />
       <button type="submit" class="btn-secondary">Send</button>
     </form>
   `;
@@ -2584,10 +2620,29 @@ function renderChat(container: HTMLElement, ctx: ModalContext): void {
   const box = container.querySelector('#chat-log-box');
   if (box) box.scrollTop = box.scrollHeight;
 
+  const input = container.querySelector<HTMLInputElement>('#chat-input');
+  if (input && ctx.chatPrefillText) {
+    input.value = ctx.chatPrefillText;
+    ctx.onClearChatPrefill();
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+
+  container.querySelectorAll<HTMLButtonElement>('[data-reply-whisper]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const who = btn.dataset.replyWhisper;
+      if (!who || !input) return;
+      const prefix = who.includes(' ') ? `/w "${who}" ` : `/w ${who} `;
+      input.value = prefix;
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    });
+  });
+
   const form = container.querySelector<HTMLFormElement>('#chat-send-form');
   form?.addEventListener('submit', (ev) => {
     ev.preventDefault();
-    const input = container.querySelector<HTMLInputElement>('#chat-input')!;
+    if (!input) return;
     const chan = (container.querySelector<HTMLSelectElement>('#chat-channel')?.value ?? 'global') as
       | 'global'
       | 'party'
@@ -2596,6 +2651,623 @@ function renderChat(container: HTMLElement, ctx: ModalContext): void {
     if (!text) return;
     ctx.send({ type: 'chat', channel: chan, text });
     input.value = '';
+  });
+}
+
+function renderFriends(container: HTMLElement, ctx: ModalContext): void {
+  const { player, friends, nearbyPlayers, pendingTradeInvites, compactPhone } = ctx;
+  const friendNameSet = new Set(friends.map((f) => f.name.toLowerCase()));
+  const onlineCount = friends.filter((f) => f.online).length;
+  const nearbyOthers = nearbyPlayers.filter((p) => p.id !== player.id);
+
+  const pendingTradeHtml =
+    pendingTradeInvites.length > 0
+      ? `<div class="friends-trade-invites">
+          <div class="friends-section-label">Incoming Trade Requests</div>
+          ${pendingTradeInvites
+            .map((inv) => {
+              const cls = CLASS_DEFS[inv.fromClassId];
+              return `
+                <div class="social-row social-row-trade-invite">
+                  <div class="social-row-info">
+                    <span class="social-dot is-gold"></span>
+                    <div>
+                      <strong>${esc(inv.fromName)}</strong>
+                      <span class="social-meta">Lv.${inv.fromLevel} ${esc(cls.name)} wants to trade</span>
+                    </div>
+                  </div>
+                  <div class="social-row-actions">
+                    <button type="button" class="btn-primary btn-xs" data-trade-accept="${esc(inv.fromPlayerId)}">Accept Trade</button>
+                    <button type="button" class="btn-secondary btn-xs" data-trade-decline="${esc(inv.fromPlayerId)}">Decline</button>
+                  </div>
+                </div>`;
+            })
+            .join('')}
+        </div>`
+      : '';
+
+  const nearbyHtml =
+    nearbyOthers.length > 0
+      ? nearbyOthers
+          .map((p) => {
+            const cls = CLASS_DEFS[p.classId];
+            const sub = p.subClass ? SUBCLASS_DEFS[p.subClass] : null;
+            const alreadyFriend = friendNameSet.has(p.name.toLowerCase());
+            const tag = p.guildTag
+              ? `<span class="social-guild-tag" style="color:${esc(p.guildColor ?? '#f5c85c')}">[${esc(p.guildTag)}]</span> `
+              : '';
+            return `
+              <div class="social-row${compactPhone ? ' is-compact' : ''}">
+                <div class="social-row-info">
+                  <span class="social-dot is-online"></span>
+                  <div>
+                    <div class="social-name-line">${tag}<strong>${esc(p.name)}</strong> <span class="social-lvl">Lv.${p.level}</span></div>
+                    <div class="social-meta">${esc(sub ? sub.name : cls.name)} • Same Zone</div>
+                  </div>
+                </div>
+                <div class="social-row-actions">
+                  <button type="button" class="btn-secondary btn-xs" data-social-inspect-id="${esc(p.id)}">Inspect</button>
+                  <button type="button" class="btn-primary btn-xs" data-social-trade-id="${esc(p.id)}">Trade</button>
+                  <button type="button" class="btn-secondary btn-xs" data-social-whisper="${esc(p.name)}">${compactPhone ? 'Msg' : 'Whisper'}</button>
+                  ${
+                    alreadyFriend
+                      ? '<span class="social-friend-pill">✓ Friend</span>'
+                      : `<button type="button" class="btn-secondary btn-xs" data-social-add-friend="${esc(p.name)}">+Friend</button>`
+                  }
+                  <button type="button" class="btn-secondary btn-xs" data-social-party="${esc(p.name)}">Party</button>
+                </div>
+              </div>`;
+          })
+          .join('')
+      : `<div class="social-empty">No other heroes are standing in this zone right now. Tap any hero on the map anytime to Inspect, Trade, or Whisper!</div>`;
+
+  const friendsHtml =
+    friends.length > 0
+      ? friends
+          .map((f) => {
+            const cls = f.classId ? CLASS_DEFS[f.classId] : null;
+            const sub = f.subClass ? SUBCLASS_DEFS[f.subClass] : null;
+            const sameZone = Boolean(f.online && f.zoneId && f.zoneId === player.zoneId);
+            const tag = f.guildTag
+              ? `<span class="social-guild-tag" style="color:${esc(f.guildColor ?? '#f5c85c')}">[${esc(f.guildTag)}]</span> `
+              : '';
+            const meta = f.online
+              ? `Lv.${f.level ?? 1} ${esc(sub ? sub.name : cls?.name ?? 'Hero')} • ${esc(f.zoneName ?? 'Valenhold')}`
+              : 'Offline';
+            return `
+              <div class="social-row${f.online ? ' is-online-row' : ' is-offline-row'}${compactPhone ? ' is-compact' : ''}">
+                <div class="social-row-info">
+                  <span class="social-dot ${f.online ? 'is-online' : 'is-offline'}"></span>
+                  <div>
+                    <div class="social-name-line">${tag}<strong>${esc(f.name)}</strong></div>
+                    <div class="social-meta">${meta}</div>
+                  </div>
+                </div>
+                <div class="social-row-actions">
+                  ${
+                    f.online
+                      ? `
+                        <button type="button" class="btn-secondary btn-xs" data-social-whisper="${esc(f.name)}">${compactPhone ? 'Msg' : 'Whisper'}</button>
+                        <button type="button" class="btn-secondary btn-xs" data-social-inspect-name="${esc(f.name)}">Inspect</button>
+                        ${sameZone ? `<button type="button" class="btn-primary btn-xs" data-social-trade-name="${esc(f.name)}">Trade</button>` : ''}
+                        <button type="button" class="btn-secondary btn-xs" data-social-party="${esc(f.name)}">Party</button>
+                      `
+                      : ''
+                  }
+                  <button type="button" class="btn-danger btn-xs" data-social-remove-friend="${esc(f.name)}" title="Remove Friend">✕</button>
+                </div>
+              </div>`;
+          })
+          .join('')
+      : `<div class="social-empty">Your Friends list is empty. Add a hero by name above to track when they're online, see their zone, whisper them, or start a quick trade!</div>`;
+
+  container.innerHTML = `
+    <div class="friends-panel">
+      ${pendingTradeHtml}
+
+      <form id="friend-add-form" class="friend-add-form">
+        <input id="friend-add-input" type="text" maxlength="18" placeholder="Add friend by hero name..." autocomplete="off" />
+        <button type="submit" class="btn-primary btn-xs">+ Add Friend</button>
+      </form>
+
+      <div class="friends-section">
+        <div class="friends-section-head">
+          <span class="friends-section-label">Nearby Heroes (${nearbyOthers.length})</span>
+          <span class="friends-tip">Tip: Tap any hero on the map!</span>
+        </div>
+        <div class="social-list">${nearbyHtml}</div>
+      </div>
+
+      <div class="friends-section">
+        <div class="friends-section-head">
+          <span class="friends-section-label">Friends Roster</span>
+          <span class="friends-online-pill">${onlineCount} Online / ${friends.length}</span>
+        </div>
+        <div class="social-list">${friendsHtml}</div>
+      </div>
+    </div>
+  `;
+
+  const addForm = container.querySelector<HTMLFormElement>('#friend-add-form');
+  addForm?.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const input = container.querySelector<HTMLInputElement>('#friend-add-input');
+    const name = input?.value.trim() ?? '';
+    if (!name) return;
+    ctx.send({ type: 'friend_add', targetName: name });
+    if (input) input.value = '';
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-trade-accept]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const fromPlayerId = btn.dataset.tradeAccept;
+      if (fromPlayerId) ctx.send({ type: 'trade_respond', fromPlayerId, accept: true });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-trade-decline]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const fromPlayerId = btn.dataset.tradeDecline;
+      if (fromPlayerId) ctx.send({ type: 'trade_respond', fromPlayerId, accept: false });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-social-inspect-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.dataset.socialInspectId;
+      if (targetId) ctx.send({ type: 'inspect_player', targetId });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-social-inspect-name]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetName = btn.dataset.socialInspectName;
+      if (targetName) ctx.send({ type: 'inspect_player', targetName });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-social-trade-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetPlayerId = btn.dataset.socialTradeId;
+      if (targetPlayerId) ctx.send({ type: 'trade_request', targetPlayerId });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-social-trade-name]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetName = btn.dataset.socialTradeName;
+      if (targetName) ctx.send({ type: 'trade_request', targetName });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-social-whisper]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetName = btn.dataset.socialWhisper;
+      if (targetName) ctx.onStartWhisper(targetName);
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-social-add-friend]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetName = btn.dataset.socialAddFriend;
+      if (targetName) ctx.send({ type: 'friend_add', targetName });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-social-remove-friend]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetName = btn.dataset.socialRemoveFriend;
+      if (targetName) ctx.send({ type: 'friend_remove', targetName });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-social-party]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetName = btn.dataset.socialParty;
+      if (targetName) ctx.send({ type: 'party_invite', targetName });
+    });
+  });
+}
+
+function renderInspect(container: HTMLElement, ctx: ModalContext): void {
+  const snap = ctx.inspectedPlayer;
+  if (!snap) {
+    container.innerHTML = `<div class="social-empty">Tap any hero on the map or inside the Friends roster to inspect their equipment, stats, and progression!</div>`;
+    return;
+  }
+
+  const cls = CLASS_DEFS[snap.classId];
+  const sub = snap.subClass ? SUBCLASS_DEFS[snap.subClass] : null;
+  const isSelf = snap.id === ctx.player.id;
+  const isFriend = ctx.friends.some((f) => f.name.toLowerCase() === snap.name.toLowerCase());
+  const sameZone = snap.zoneId === ctx.player.zoneId;
+  const petDef = snap.activePetId ? PET_DEFS[snap.activePetId] : null;
+  const allSlots: EquipSlot[] = [...LEFT_EQUIP_SLOTS, ...RIGHT_EQUIP_SLOTS];
+
+  const petBadgeHtml = petDef
+    ? `<span class="inspect-pet-pill">
+         <img src="${getPetSpriteDataUrl(petDef.id)}" alt="" class="inspect-pet-sprite" draggable="false" />
+         ${esc(petDef.name)}
+       </span>`
+    : '';
+
+  const guildBadgeHtml = snap.guildTag
+    ? `<span class="inspect-guild-pill" style="border-color:${esc(snap.guildColor ?? '#f5c85c')}88; color:${esc(snap.guildColor ?? '#f5c85c')}">[${esc(snap.guildTag)}] ${esc(snap.guildName ?? '')}</span>`
+    : '';
+
+  const actionsHtml = !isSelf
+    ? `<div class="inspect-actions-bar">
+         <button type="button" class="btn-primary btn-xs" id="btn-inspect-trade" ${sameZone ? '' : 'disabled title="Must be in the same zone to trade"'}>Trade</button>
+         <button type="button" class="btn-secondary btn-xs" id="btn-inspect-whisper">Whisper</button>
+         <button type="button" class="btn-secondary btn-xs" id="btn-inspect-friend">${isFriend ? '✓ Friend' : '+ Friend'}</button>
+         <button type="button" class="btn-secondary btn-xs" id="btn-inspect-party">Party Invite</button>
+       </div>`
+    : '';
+
+  let gearSectionHtml = '';
+  if (ctx.compactPhone) {
+    if (!inspectedTargetEquipSlot) {
+      inspectedTargetEquipSlot = allSlots.find((s) => Boolean(snap.equipment[s])) ?? 'weapon';
+    }
+    const gridHtml = allSlots
+      .map((slot) => {
+        const item = snap.equipment[slot];
+        const selected = inspectedTargetEquipSlot === slot;
+        const rColor = item ? RARITY_TABLE[item.rarity].color : '#5a4a3a';
+        return `
+          <button type="button" class="compact-slot-tile${selected ? ' is-selected' : ''}${item ? '' : ' is-empty'}" data-inspect-slot="${slot}" style="border-color:${selected ? '#facc15' : `${rColor}99`}">
+            ${
+              item
+                ? renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, compact: true })
+                : `<div class="item-icon-tile item-icon-tile-sm is-ghost"><img src="${getItemSpriteDataUrl(SLOT_PLACEHOLDER_ICONS[slot])}" alt="" class="item-sprite-img" draggable="false" /></div>`
+            }
+            <span class="compact-slot-tag">${SHORT_SLOT_TAGS[slot]}</span>
+          </button>`;
+      })
+      .join('');
+
+    const selSlot = inspectedTargetEquipSlot;
+    const selItem = selSlot ? snap.equipment[selSlot] : undefined;
+    const detailHtml = selItem
+      ? (() => {
+          const eff = getEffectiveItemStats(selItem);
+          const r = RARITY_TABLE[selItem.rarity];
+          return `
+            <div class="compact-detail-card" style="border-color:${r.color}88">
+              <div class="compact-detail-head">
+                ${renderItemIconTile(selItem.templateId, selItem.rarity, { upgradeLevel: selItem.upgradeLevel, compact: true })}
+                <div>
+                  <strong style="color:${r.color}">${esc(selItem.name)}${selItem.upgradeLevel > 0 ? ` +${selItem.upgradeLevel}` : ''}</strong>
+                  <div class="social-meta">${SLOT_LABELS[selSlot!]} • ${r.label}${selItem.scrollSuccesses ? ` • Scrolled +${selItem.scrollSuccesses}` : ''}</div>
+                  <div class="inspect-item-stats">${esc(formatStats(eff))}</div>
+                </div>
+              </div>
+              ${!isSelf ? renderEquipCompareHtml(ctx.player, eff, selSlot!, true) : ''}
+            </div>`;
+        })()
+      : `<div class="compact-inspector-hint">${SLOT_LABELS[selSlot!]}: Empty slot.</div>`;
+
+    gearSectionHtml = `
+      <div class="friends-section-label">Worn Equipment (Tap slot to compare vs yours)</div>
+      <div class="compact-equip-grid">${gridHtml}</div>
+      ${detailHtml}
+    `;
+  } else {
+    const cards = allSlots
+      .map((slot) => {
+        const item = snap.equipment[slot];
+        if (!item) {
+          return `
+            <div class="inspect-gear-card is-empty">
+              <div class="item-icon-tile item-icon-tile-sm is-ghost">
+                <img src="${getItemSpriteDataUrl(SLOT_PLACEHOLDER_ICONS[slot])}" alt="" class="item-sprite-img" draggable="false" />
+              </div>
+              <div class="inspect-gear-meta">
+                <div class="inspect-gear-slot">${SLOT_LABELS[slot]}</div>
+                <div class="social-meta">Empty</div>
+              </div>
+            </div>`;
+        }
+        const eff = getEffectiveItemStats(item);
+        const r = RARITY_TABLE[item.rarity];
+        return `
+          <div class="inspect-gear-card" style="border-color:${r.color}77">
+            ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, compact: true })}
+            <div class="inspect-gear-meta">
+              <div class="inspect-gear-slot">${SLOT_LABELS[slot]}${item.scrollSuccesses ? ` • +${item.scrollSuccesses} Scroll` : ''}</div>
+              <strong style="color:${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}</strong>
+              <div class="inspect-item-stats">${esc(formatStats(eff))}</div>
+              ${!isSelf ? renderEquipCompareHtml(ctx.player, eff, slot, true) : ''}
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    gearSectionHtml = `
+      <div class="friends-section-label">Worn Equipment ${!isSelf ? '<span class="friends-tip">(Compared vs your worn gear)</span>' : ''}</div>
+      <div class="inspect-gear-grid">${cards}</div>
+    `;
+  }
+
+  container.innerHTML = `
+    <div class="inspect-panel">
+      <div class="inspect-hero-header">
+        <div class="inspect-doll-box">
+          <canvas id="inspect-paperdoll-canvas" width="92" height="100"></canvas>
+        </div>
+        <div class="inspect-hero-identity">
+          <div class="inspect-name-row">
+            <strong>${esc(snap.name)}</strong>
+            <span class="lvl-tag">Lv.${snap.level}</span>
+            <span class="inspect-class-pill" style="border-color:${sub ? sub.color : cls.accentColor}; color:${sub ? sub.color : cls.accentColor}">
+              ${esc(sub ? sub.name : cls.name)}
+            </span>
+          </div>
+          <div class="inspect-badges-row">
+            <span class="inspect-zone-pill">📍 ${esc(snap.zoneName)}</span>
+            ${guildBadgeHtml}
+            ${petBadgeHtml}
+          </div>
+          ${actionsHtml}
+        </div>
+      </div>
+
+      <div class="inspect-stats-grid">
+        <div class="inspect-stat"><span>HP</span><strong>${snap.maxHp}</strong></div>
+        <div class="inspect-stat"><span>MP</span><strong>${snap.maxMp}</strong></div>
+        <div class="inspect-stat"><span>ATK</span><strong>${snap.attack}</strong></div>
+        <div class="inspect-stat"><span>MAG</span><strong>${snap.magic}</strong></div>
+        <div class="inspect-stat"><span>DEF</span><strong>${snap.defense}</strong></div>
+        <div class="inspect-stat"><span>CRIT</span><strong>${snap.critChance}%</strong></div>
+        <div class="inspect-stat"><span>Quest Pts</span><strong>${snap.questPoints} QP</strong></div>
+        <div class="inspect-stat"><span>Slayer</span><strong>Lv.${snap.slayerLevel}</strong></div>
+        <div class="inspect-stat"><span>Best Rift</span><strong>${snap.highestRiftTier > 0 ? `T${snap.highestRiftTier}` : '—'}</strong></div>
+      </div>
+
+      ${gearSectionHtml}
+    </div>
+  `;
+
+  // Draw live pixel paper-doll of the inspected hero
+  const canvas = container.querySelector<HTMLCanvasElement>('#inspect-paperdoll-canvas');
+  if (canvas) {
+    const c2d = canvas.getContext('2d');
+    if (c2d) {
+      const w = canvas.width;
+      const h = canvas.height;
+      c2d.clearRect(0, 0, w, h);
+      const auraColor =
+        snap.weaponUpgrade >= 8
+          ? 'rgba(255, 213, 79, 0.34)'
+          : snap.weaponUpgrade >= 5
+            ? 'rgba(111, 214, 255, 0.28)'
+            : 'rgba(229, 190, 106, 0.18)';
+      const aura = c2d.createRadialGradient(w * 0.5, h * 0.5, 6, w * 0.5, h * 0.5, w * 0.46);
+      aura.addColorStop(0, auraColor);
+      aura.addColorStop(1, 'rgba(0,0,0,0)');
+      c2d.fillStyle = aura;
+      c2d.fillRect(0, 0, w, h);
+      c2d.fillStyle = 'rgba(0,0,0,0.44)';
+      c2d.beginPath();
+      c2d.ellipse(w * 0.5, h * 0.87, w * 0.32, h * 0.085, 0, 0, Math.PI * 2);
+      c2d.fill();
+      const appearance = snap.equipped ?? equipmentMapToAppearance(snap.equipment);
+      const sprite = getCharacterSprite(snap.classId, 'idle', appearance);
+      const drawSize = Math.round(w * 0.78);
+      c2d.imageSmoothingEnabled = false;
+      c2d.drawImage(sprite, Math.round((w - drawSize) / 2), Math.round(h * 0.86 - drawSize + 4), drawSize, drawSize);
+    }
+  }
+
+  container.querySelector<HTMLButtonElement>('#btn-inspect-trade')?.addEventListener('click', () => {
+    ctx.send({ type: 'trade_request', targetPlayerId: snap.id });
+  });
+  container.querySelector<HTMLButtonElement>('#btn-inspect-whisper')?.addEventListener('click', () => {
+    ctx.onStartWhisper(snap.name);
+  });
+  container.querySelector<HTMLButtonElement>('#btn-inspect-friend')?.addEventListener('click', () => {
+    if (isFriend) {
+      ctx.send({ type: 'friend_remove', targetName: snap.name });
+    } else {
+      ctx.send({ type: 'friend_add', targetName: snap.name });
+    }
+  });
+  container.querySelector<HTMLButtonElement>('#btn-inspect-party')?.addEventListener('click', () => {
+    ctx.send({ type: 'party_invite', targetName: snap.name });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-inspect-slot]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const slot = btn.dataset.inspectSlot as EquipSlot | undefined;
+      if (slot) {
+        inspectedTargetEquipSlot = slot;
+        renderInspect(container, ctx);
+      }
+    });
+  });
+}
+
+function renderTrade(container: HTMLElement, ctx: ModalContext): void {
+  const trade = ctx.activeTrade;
+  if (!trade) {
+    container.innerHTML = `<div class="social-empty">No active trade session right now. Tap a nearby hero or open Friends to send a Trade request!</div>`;
+    return;
+  }
+
+  const { player, compactPhone } = ctx;
+  const bothLocked = trade.self.locked && trade.partner.locked;
+  const offeredIdSet = new Set(trade.self.items.map((it) => it.id));
+
+  const statusPillHtml = bothLocked
+    ? trade.self.confirmed
+      ? `<div class="trade-banner is-ready">✓ You confirmed! Waiting for <strong>${esc(trade.partner.name)}</strong> to Final Confirm…</div>`
+      : `<div class="trade-banner is-ready">🔒 Both offers locked! Verify items &amp; gold carefully, then tap <strong>Final Confirm Trade</strong>.</div>`
+    : `<div class="trade-banner">Step 1: Add items or Gold below &amp; press <strong>Lock Offer</strong>. <span class="trade-safe-note">Any edit resets both locks.</span></div>`;
+
+  const renderSideStatus = (locked: boolean, confirmed: boolean): string => {
+    if (confirmed) return `<span class="trade-state-pill is-confirmed">✓ Confirmed</span>`;
+    if (locked) return `<span class="trade-state-pill is-locked">🔒 Locked</span>`;
+    return `<span class="trade-state-pill">Editing…</span>`;
+  };
+
+  const myOfferedHtml =
+    trade.self.items.length > 0
+      ? trade.self.items
+          .map((item) => {
+            const r = RARITY_TABLE[item.rarity];
+            return `
+              <div class="trade-offer-item" style="border-color:${r.color}77">
+                ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
+                <div class="trade-offer-item-meta">
+                  <strong style="color:${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}</strong>
+                  ${item.quantity > 1 ? `<span class="social-meta">Qty ×${item.quantity}</span>` : ''}
+                </div>
+                <button type="button" class="trade-remove-btn" data-trade-toggle-item="${esc(item.id)}" title="Remove from offer">✕</button>
+              </div>`;
+          })
+          .join('')
+      : `<div class="trade-empty-slot">No items offered yet</div>`;
+
+  const partnerOfferedHtml =
+    trade.partner.items.length > 0
+      ? trade.partner.items
+          .map((item) => {
+            const r = RARITY_TABLE[item.rarity];
+            const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : undefined;
+            const compareHtml =
+              item.kind === 'equipment' && item.slot
+                ? renderEquipCompareHtml(player, eff, item.slot, true)
+                : '';
+            return `
+              <div class="trade-offer-item is-partner-item" style="border-color:${r.color}88">
+                ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
+                <div class="trade-offer-item-meta">
+                  <strong style="color:${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}</strong>
+                  <div class="social-meta">${item.kind === 'equipment' && eff ? esc(formatStats(eff)) : item.quantity > 1 ? `Qty ×${item.quantity}` : esc(ITEM_TEMPLATES[item.templateId]?.description ?? '')}</div>
+                  ${compareHtml}
+                </div>
+              </div>`;
+          })
+          .join('')
+      : `<div class="trade-empty-slot">Partner has not added items yet</div>`;
+
+  const bagPickerHtml =
+    player.inventory.length > 0
+      ? player.inventory
+          .map((item) => {
+            const inTrade = offeredIdSet.has(item.id);
+            const isLockedItem = Boolean(item.locked);
+            const r = RARITY_TABLE[item.rarity];
+            return `
+              <button
+                type="button"
+                class="trade-bag-tile${inTrade ? ' is-in-trade' : ''}${isLockedItem ? ' is-locked-item' : ''}"
+                data-trade-toggle-item="${esc(item.id)}"
+                ${isLockedItem ? 'disabled title="Item is locked in Bag — unlock it before trading"' : `title="${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}"`}
+                style="border-color:${inTrade ? '#4ade80' : `${r.color}88`}"
+              >
+                ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
+                ${inTrade ? '<span class="trade-tile-badge is-in">✓</span>' : ''}
+                ${isLockedItem ? '<span class="trade-tile-badge is-lock">🔒</span>' : ''}
+              </button>`;
+          })
+          .join('')
+      : `<div class="trade-empty-slot">Your backpack is empty.</div>`;
+
+  container.innerHTML = `
+    <div class="trade-panel${compactPhone ? ' is-compact' : ''}">
+      ${statusPillHtml}
+
+      <div class="trade-columns">
+        <div class="trade-pane${trade.self.locked ? ' is-locked-pane' : ''}">
+          <div class="trade-pane-head">
+            <div>
+              <strong>Your Offer</strong>
+              <span class="social-meta">(${trade.self.items.length}/8)</span>
+            </div>
+            ${renderSideStatus(trade.self.locked, trade.self.confirmed)}
+          </div>
+          <div class="trade-gold-box">
+            <form id="trade-gold-form" class="trade-gold-form">
+              <label for="trade-gold-input" class="trade-gold-label">Gold:</label>
+              <input id="trade-gold-input" type="number" min="0" max="${player.gold}" value="${trade.self.gold}" />
+              <button type="submit" class="btn-secondary btn-xs">Set</button>
+            </form>
+            <div class="trade-gold-chips">
+              <button type="button" class="trade-chip-btn" data-trade-gold-add="10">+10g</button>
+              <button type="button" class="trade-chip-btn" data-trade-gold-add="50">+50g</button>
+              <button type="button" class="trade-chip-btn" data-trade-gold-add="250">+250g</button>
+              <button type="button" class="trade-chip-btn" data-trade-gold-set="0">0g</button>
+              <span class="trade-gold-have">Bag: ${player.gold}g</span>
+            </div>
+          </div>
+          <div class="trade-offer-list">${myOfferedHtml}</div>
+        </div>
+
+        <div class="trade-pane${trade.partner.locked ? ' is-locked-pane' : ''}">
+          <div class="trade-pane-head">
+            <div>
+              <strong>${esc(trade.partner.name)}</strong>
+              <span class="social-meta">Lv.${trade.partner.level} (${trade.partner.items.length}/8)</span>
+            </div>
+            ${renderSideStatus(trade.partner.locked, trade.partner.confirmed)}
+          </div>
+          <div class="trade-partner-gold">
+            <span>Partner Gold:</span>
+            <strong class="gold-pill">${trade.partner.gold}g</strong>
+          </div>
+          <div class="trade-offer-list">${partnerOfferedHtml}</div>
+        </div>
+      </div>
+
+      <div class="trade-bag-section">
+        <div class="friends-section-head">
+          <span class="friends-section-label">Tap Backpack Items to Offer (${player.inventory.length}/${MAX_INVENTORY_SIZE})</span>
+          <span class="friends-tip">🔒 Locked items stay protected</span>
+        </div>
+        <div class="trade-bag-grid">${bagPickerHtml}</div>
+      </div>
+
+      <div class="trade-footer-actions">
+        <button type="button" id="btn-trade-cancel" class="btn-danger btn-xs">Cancel Trade</button>
+        <button type="button" id="btn-trade-lock" class="btn-secondary">
+          ${trade.self.locked ? '🔓 Unlock Offer' : '🔒 Step 1: Lock Offer'}
+        </button>
+        <button type="button" id="btn-trade-confirm" class="btn-primary${bothLocked ? ' is-ready-confirm' : ''}" ${!bothLocked || trade.self.confirmed ? 'disabled' : ''}>
+          ${trade.self.confirmed ? '✓ Confirmed (Waiting…)' : '✓ Step 2: Final Confirm'}
+        </button>
+      </div>
+    </div>
+  `;
+
+  const goldForm = container.querySelector<HTMLFormElement>('#trade-gold-form');
+  goldForm?.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const input = container.querySelector<HTMLInputElement>('#trade-gold-input');
+    const val = Math.max(0, Math.min(player.gold, Math.floor(Number(input?.value ?? 0) || 0)));
+    ctx.send({ type: 'trade_set_gold', gold: val });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-trade-gold-add]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const delta = Number(btn.dataset.tradeGoldAdd ?? 0);
+      const next = Math.max(0, Math.min(player.gold, trade.self.gold + delta));
+      ctx.send({ type: 'trade_set_gold', gold: next });
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-trade-gold-set]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = Math.max(0, Math.min(player.gold, Number(btn.dataset.tradeGoldSet ?? 0)));
+      ctx.send({ type: 'trade_set_gold', gold: next });
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-trade-toggle-item]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const itemId = btn.dataset.tradeToggleItem;
+      if (itemId) ctx.send({ type: 'trade_toggle_item', itemId });
+    });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-trade-lock')?.addEventListener('click', () => {
+    ctx.send({ type: 'trade_lock' });
+  });
+  container.querySelector<HTMLButtonElement>('#btn-trade-confirm')?.addEventListener('click', () => {
+    ctx.send({ type: 'trade_confirm' });
+  });
+  container.querySelector<HTMLButtonElement>('#btn-trade-cancel')?.addEventListener('click', () => {
+    ctx.send({ type: 'trade_cancel' });
   });
 }
 
