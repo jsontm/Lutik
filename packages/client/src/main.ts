@@ -12,6 +12,7 @@ import {
   getQuestProgress,
   getQuickConsumableSlots,
   getStageProgressCounts,
+  getZoneSignpostTheme,
   hasQuestUnlock,
   isAimableMovementSpell,
   isAimableSpell,
@@ -51,6 +52,7 @@ import {
   type ScrollResult,
   type ServerMessage,
   type ServerPublicConfig,
+  type SignpostTheme,
   type TradeSessionState,
   type UpgradeResult,
   type ZoneMapData,
@@ -1928,12 +1930,23 @@ function showSignpostPopover(portal: PortalState): void {
     isQuestLocked && portal.lockedHint
       ? `<div class="signpost-pop-lock">🔒 ${escapeHudHtml(portal.lockedHint)}</div>`
       : '';
+  const signTheme: SignpostTheme = currentMap ? getZoneSignpostTheme(currentMap) : 'wood';
+  const themeGlyph: Record<SignpostTheme, string> = {
+    wood: '🪧',
+    driftwood: '⚓',
+    bone: '💀',
+    ice: '❄️',
+    stone: '⛏️',
+    sandstone: '🏜️',
+    starlight: '✨'
+  };
 
+  signpostPopover.dataset.signTheme = signTheme;
   signpostPopover.style.setProperty('--sign-accent', accent);
   signpostPopover.innerHTML = `
     <div class="signpost-pop-head">
       <div class="signpost-pop-title-col">
-        <span class="signpost-pop-kicker">🪧 ${escapeHudHtml(dirLabel)}</span>
+        <span class="signpost-pop-kicker">${themeGlyph[signTheme]} ${escapeHudHtml(dirLabel)}</span>
         <strong class="signpost-pop-name">${escapeHudHtml(zoneName)}</strong>
       </div>
       <button type="button" class="signpost-pop-close" data-signpost-close="1" aria-label="Close">✕</button>

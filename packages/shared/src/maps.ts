@@ -47,6 +47,56 @@ export function distanceToPortal(px: number, py: number, portal: PortalState): n
   return Math.hypot(cx - clampedX, cy - clampedY);
 }
 
+export type SignpostTheme = 'wood' | 'driftwood' | 'bone' | 'ice' | 'stone' | 'sandstone' | 'starlight';
+
+/**
+ * Resolves the visual material theme for roadside portal signposts inside a zone.
+ * Preserves classic weathered wood for the starting town & forest/meadow zones, while
+ * matching ice, skeleton/crypt dungeons, quarry stone, desert sandstone, lakeside driftwood,
+ * and starlight sanctum biomes to their surroundings.
+ */
+export function getZoneSignpostTheme(
+  map: Pick<ZoneMapData, 'id' | 'tiles' | 'isInstance' | 'isProceduralRift'>
+): SignpostTheme {
+  switch (map.id) {
+    case 'valenhold':
+    case 'meadows':
+    case 'whisperwood':
+      return 'wood';
+    case 'mirrorlake':
+      return 'driftwood';
+    case 'ruins':
+      return 'bone';
+    case 'frostpeak_summit':
+      return 'ice';
+    case 'ironpeak':
+      return 'stone';
+    case 'sunscorched_dunes':
+      return 'sandstone';
+    case 'starlight_cove':
+      return 'starlight';
+    default: {
+      let cryptCount = 0;
+      let sanctumCount = 0;
+      let snowIceCount = 0;
+      let sandCount = 0;
+      for (const row of map.tiles) {
+        for (const tile of row) {
+          if (tile === 'floor_crypt') cryptCount++;
+          else if (tile === 'floor_sanctum') sanctumCount++;
+          else if (tile === 'snow' || tile === 'ice') snowIceCount++;
+          else if (tile === 'sand') sandCount++;
+        }
+      }
+      if (snowIceCount > 0 && snowIceCount >= Math.max(cryptCount, sanctumCount, sandCount)) return 'ice';
+      if (cryptCount > 0 && cryptCount >= sanctumCount) return 'bone';
+      if (sanctumCount > 0) return 'starlight';
+      if (sandCount > 0) return 'sandstone';
+      return map.isInstance || map.isProceduralRift ? 'bone' : 'wood';
+    }
+  }
+}
+
 export interface PortalSignpostPos {
   /** World X coordinate in tile units (base center of the roadside signpost) */
   x: number;
@@ -58,7 +108,7 @@ export interface PortalSignpostPos {
 
 /**
  * Computes a clean, deterministic roadside position just beside a zone portal mouth
- * for the tiny tappable wooden signpost — always on a walkable tile outside the
+ * for the tiny tappable themed signpost — always on a walkable tile outside the
  * portal trigger rectangle and clear of NPCs, resource nodes, and blocking border canopies.
  */
 export function getPortalSignpostPos(map: ZoneMapData, portal: PortalState): PortalSignpostPos {

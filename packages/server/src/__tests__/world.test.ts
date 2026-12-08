@@ -7,6 +7,7 @@ import {
   computeMarketSalePayout,
   computePlayerStats,
   createItemInstance,
+  createPqMapTemplate,
   DAILY_BOUNTY_BONUS_REWARD,
   distanceToPortal,
   ensureDailyBountiesState,
@@ -35,6 +36,7 @@ import {
   getSkillRank,
   getSpellsForClass,
   getSubClassSpells,
+  getZoneSignpostTheme,
   grantCharacterXp,
   hasDiaryPerk,
   hasQuestUnlock,
@@ -4857,6 +4859,27 @@ describe('Lutik MMORPG Core Systems', () => {
       world.tick(t);
     }
     expect(traveler.zoneId).toBe('mirrorlake');
+  });
+
+  it('assigns biome-themed signpost materials across forest/starting, ice, bone crypt/ruins, quarry, desert, lake, and sanctum zones', () => {
+    // Classic wood kept for starting town, meadows, and woodland forest
+    expect(getZoneSignpostTheme(OVERWORLD_BLUEPRINTS.valenhold.map)).toBe('wood');
+    expect(getZoneSignpostTheme(OVERWORLD_BLUEPRINTS.meadows.map)).toBe('wood');
+    expect(getZoneSignpostTheme(OVERWORLD_BLUEPRINTS.whisperwood.map)).toBe('wood');
+
+    // Distinct biome materials for ice, skeleton ruins, quarry, desert, lake, and starlight sanctuary
+    expect(getZoneSignpostTheme(OVERWORLD_BLUEPRINTS.frostpeak_summit.map)).toBe('ice');
+    expect(getZoneSignpostTheme(OVERWORLD_BLUEPRINTS.ruins.map)).toBe('bone');
+    expect(getZoneSignpostTheme(OVERWORLD_BLUEPRINTS.ironpeak.map)).toBe('stone');
+    expect(getZoneSignpostTheme(OVERWORLD_BLUEPRINTS.sunscorched_dunes.map)).toBe('sandstone');
+    expect(getZoneSignpostTheme(OVERWORLD_BLUEPRINTS.mirrorlake.map)).toBe('driftwood');
+    expect(getZoneSignpostTheme(OVERWORLD_BLUEPRINTS.starlight_cove.map)).toBe('starlight');
+
+    // Instanced dungeons & procedural rifts inherit bone (skeleton crypts) or starlight (sunken sanctums)
+    expect(getZoneSignpostTheme(createPqMapTemplate('pq_crypt', 'pq_test_crypt').map)).toBe('bone');
+    expect(getZoneSignpostTheme(createPqMapTemplate('pq_sanctum', 'pq_test_sanctum').map)).toBe('starlight');
+    expect(getZoneSignpostTheme(generateProceduralRift('rift_test_1', 1, 42).map)).toBe('bone');
+    expect(getZoneSignpostTheme(generateProceduralRift('rift_test_3', 3, 42).map)).toBe('starlight');
   });
 
   it('makes higher rarity tiers noticeably rarer, cuts regular monster equipment drop rates, and always drops small gold sums', async () => {

@@ -9111,6 +9111,45 @@ button {
   display: none !important;
 }
 
+.signpost-popover[data-sign-theme='ice'] {
+  background: linear-gradient(180deg, rgba(16, 36, 56, 0.95) 0%, rgba(11, 22, 38, 0.97) 100%);
+  border-color: color-mix(in srgb, var(--sign-accent) 55%, #7dd3fc);
+  box-shadow:
+    inset 0 1px 0 rgba(216, 246, 255, 0.3),
+    0 10px 26px rgba(4, 16, 32, 0.78);
+}
+
+.signpost-popover[data-sign-theme='bone'] {
+  background: linear-gradient(180deg, rgba(33, 25, 29, 0.96) 0%, rgba(19, 14, 18, 0.98) 100%);
+  border-color: color-mix(in srgb, var(--sign-accent) 52%, #d9cfb9);
+  box-shadow:
+    inset 0 1px 0 rgba(245, 238, 224, 0.22),
+    0 10px 26px rgba(0, 0, 0, 0.8);
+}
+
+.signpost-popover[data-sign-theme='stone'] {
+  background: linear-gradient(180deg, rgba(32, 36, 44, 0.96) 0%, rgba(18, 21, 27, 0.97) 100%);
+  border-color: color-mix(in srgb, var(--sign-accent) 52%, #9ca3af);
+}
+
+.signpost-popover[data-sign-theme='sandstone'] {
+  background: linear-gradient(180deg, rgba(44, 31, 18, 0.96) 0%, rgba(25, 17, 10, 0.97) 100%);
+  border-color: color-mix(in srgb, var(--sign-accent) 55%, #e5ad5b);
+}
+
+.signpost-popover[data-sign-theme='driftwood'] {
+  background: linear-gradient(180deg, rgba(22, 34, 44, 0.95) 0%, rgba(14, 22, 30, 0.97) 100%);
+  border-color: color-mix(in srgb, var(--sign-accent) 52%, #94a9b8);
+}
+
+.signpost-popover[data-sign-theme='starlight'] {
+  background: linear-gradient(180deg, rgba(31, 22, 54, 0.95) 0%, rgba(17, 13, 34, 0.97) 100%);
+  border-color: color-mix(in srgb, var(--sign-accent) 55%, #c084fc);
+  box-shadow:
+    inset 0 1px 0 rgba(233, 213, 255, 0.26),
+    0 10px 26px rgba(9, 5, 24, 0.8);
+}
+
 .signpost-pop-head {
   display: flex;
   align-items: flex-start;

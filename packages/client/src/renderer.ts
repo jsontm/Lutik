@@ -10,6 +10,7 @@ import {
   getPlayerMoveSpeedMultiplier,
   getPortalRect,
   getPortalSignpostPos,
+  getZoneSignpostTheme,
   hasQuestUnlock,
   isBoxWalkable,
   MINING_ORE_TIERS,
@@ -33,6 +34,7 @@ import {
   type PublicPlayer,
   type ResourceNodeState,
   type ShrineState,
+  type SignpostTheme,
   type TileType,
   type ZoneMapData,
   type ZoneSnapshot
@@ -1558,7 +1560,8 @@ export class WorldRenderer {
       }
     }
 
-    // Tiny tappable wooden roadside signposts beside each zone portal
+    // Tiny tappable biome-themed roadside signposts beside each zone portal
+    const signpostTheme = getZoneSignpostTheme(this.map);
     for (const portal of this.snapshot.portals) {
       const sp = getPortalSignpostPos(this.map, portal);
       const isQuestLocked =
@@ -1569,7 +1572,19 @@ export class WorldRenderer {
       yItems.push({
         sortY: sp.y * ts,
         draw: () => {
-          this.drawPortalSignpost(ctx, sp.x * ts, sp.y * ts, ts, sp.direction, portal, isLocked, isSelected, dist, now);
+          this.drawPortalSignpost(
+            ctx,
+            sp.x * ts,
+            sp.y * ts,
+            ts,
+            sp.direction,
+            signpostTheme,
+            portal,
+            isLocked,
+            isSelected,
+            dist,
+            now
+          );
         }
       });
     }
@@ -4317,9 +4332,14 @@ export class WorldRenderer {
   }
 
   /**
-   * Renders a tiny 16-bit pixel-art wooden roadside signpost beside a zone portal.
-   * Shows a directional arrow-plank (or front-facing board for N/S exits) tinted with a subtle
-   * destination safety/combat gem, plus a warm golden highlight when selected.
+   * Renders a tiny 16-bit pixel-art biome-themed roadside signpost beside a zone portal:
+   * - wood: classic weathered cedar/oak (Valenhold, Meadows, Whisperwood)
+   * - driftwood: silvered dock timber with nautical rope coils (Mirrorlake Shores)
+   * - bone: ivory femur shaft, mini skull finial, crimson leather binding & bone plaque (Ashen Ruins & Crypts)
+   * - ice: faceted glacial ice spire, snowdrift mound & hanging icicles (Frostpeak Summit)
+   * - stone: chiseled granite pillar with forged iron brackets & copper rivets (Ironpeak Quarry)
+   * - sandstone: carved desert obelisk with pyramidion cap & turquoise inlay (Sunscorched Dunes)
+   * - starlight: moonlit silver column with golden star finial & astral indigo tablet (Starlight Cove & Sanctums)
    */
   private drawPortalSignpost(
     ctx: CanvasRenderingContext2D,
@@ -4327,6 +4347,7 @@ export class WorldRenderer {
     y: number,
     ts: number,
     direction: 'north' | 'south' | 'east' | 'west',
+    theme: SignpostTheme,
     portal: PortalState,
     isLocked: boolean,
     isSelected: boolean,
@@ -4340,43 +4361,238 @@ export class WorldRenderer {
     const zoneDef = WORLD_MAP_ZONE_MAP[portal.targetZoneId];
     const accent = isLocked ? '#f59e0b' : (zoneDef?.accentColor ?? '#facc15');
 
+    const palettes: Record<
+      SignpostTheme,
+      {
+        outline: string;
+        postLight: string;
+        postDark: string;
+        postTop: string;
+        boardFace: string;
+        boardTop: string;
+        boardBottom: string;
+        etch: string;
+        chevron: string;
+        selectGlow: string;
+        glintRgb: string;
+      }
+    > = {
+      wood: {
+        outline: '#24140a',
+        postLight: '#8b572e',
+        postDark: '#653a1b',
+        postTop: '#a87042',
+        boardFace: '#c89253',
+        boardTop: '#e5bc82',
+        boardBottom: '#976430',
+        etch: '#513016',
+        chevron: '#3b210e',
+        selectGlow: '#facc15',
+        glintRgb: '255, 250, 214'
+      },
+      driftwood: {
+        outline: '#1c2a35',
+        postLight: '#8e9ea8',
+        postDark: '#60707c',
+        postTop: '#b7c6d0',
+        boardFace: '#b6c3cc',
+        boardTop: '#e0eaf0',
+        boardBottom: '#788a97',
+        etch: '#374754',
+        chevron: '#25333f',
+        selectGlow: '#7dd3fc',
+        glintRgb: '224, 246, 255'
+      },
+      bone: {
+        outline: '#1e151a',
+        postLight: '#f1eadc',
+        postDark: '#c6b89e',
+        postTop: '#fffdf7',
+        boardFace: '#e8dfd0',
+        boardTop: '#fbf8f0',
+        boardBottom: '#b3a287',
+        etch: '#3f2e32',
+        chevron: '#2d1e22',
+        selectGlow: '#fca5a5',
+        glintRgb: '255, 245, 232'
+      },
+      ice: {
+        outline: '#123a5c',
+        postLight: '#c8f1ff',
+        postDark: '#3c9fd6',
+        postTop: '#f0fbff',
+        boardFace: '#7ed5fa',
+        boardTop: '#ecfbff',
+        boardBottom: '#3393cc',
+        etch: '#174d78',
+        chevron: '#123d61',
+        selectGlow: '#7dd3fc',
+        glintRgb: '232, 251, 255'
+      },
+      stone: {
+        outline: '#1b1f28',
+        postLight: '#949ca9',
+        postDark: '#5b6372',
+        postTop: '#c4cbd6',
+        boardFace: '#9ba3b2',
+        boardTop: '#d7dde6',
+        boardBottom: '#616978',
+        etch: '#252a34',
+        chevron: '#1c2029',
+        selectGlow: '#fb923c',
+        glintRgb: '255, 236, 198'
+      },
+      sandstone: {
+        outline: '#361d0b',
+        postLight: '#e5ad5b',
+        postDark: '#b4752e',
+        postTop: '#fae0a6',
+        boardFace: '#e8b86d',
+        boardTop: '#fce5b2',
+        boardBottom: '#b57830',
+        etch: '#5c3312',
+        chevron: '#44240b',
+        selectGlow: '#fde047',
+        glintRgb: '255, 247, 206'
+      },
+      starlight: {
+        outline: '#1d1533',
+        postLight: '#dde4f2',
+        postDark: '#8c99b8',
+        postTop: '#f8fafc',
+        boardFace: '#56458a',
+        boardTop: '#a68fe8',
+        boardBottom: '#34265e',
+        etch: '#ede9fe',
+        chevron: '#fde047',
+        selectGlow: '#c084fc',
+        glintRgb: '245, 235, 255'
+      }
+    };
+
+    const pal = palettes[theme];
+
     ctx.save();
 
     // Subtle ground shadow + active selection ring
     this.drawShadow(ctx, bx, by + r(0.35), ts * 0.18);
     if (isSelected) {
       const pulse = 0.72 + 0.24 * Math.sin(now / 180);
-      ctx.strokeStyle = `rgba(250, 204, 21, ${pulse.toFixed(3)})`;
+      ctx.strokeStyle = pal.selectGlow;
+      ctx.globalAlpha = pulse;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.ellipse(bx, by + r(0.35), ts * 0.26, ts * 0.12, 0, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.globalAlpha = 1;
     }
 
-    // Small mossy stone pebble anchor at post foot
-    ctx.fillStyle = '#3b2b1d';
-    ctx.fillRect(bx - r(2.2), by - r(1.1), r(4.4), r(1.5));
-    ctx.fillStyle = '#73685c';
-    ctx.fillRect(bx - r(1.8), by - r(0.9), r(1.4), r(0.9));
-    ctx.fillRect(bx + r(0.7), by - r(0.8), r(1.1), r(0.8));
+    // 1. Biome-themed ground base anchor
+    if (theme === 'ice') {
+      // Drifted snow pillow piled around the frozen ice spire
+      ctx.fillStyle = '#1b476e';
+      ctx.fillRect(bx - r(3.2), by - r(1.3), r(6.4), r(1.9));
+      ctx.fillStyle = '#9fd7f8';
+      ctx.fillRect(bx - r(2.8), by - r(1.1), r(5.6), r(1.3));
+      ctx.fillStyle = '#edf9ff';
+      ctx.fillRect(bx - r(2.2), by - r(1.4), r(4.2), r(1.0));
+    } else if (theme === 'bone') {
+      // Scorched dark ash pile + bone femur base knuckles + scattered splinter
+      ctx.fillStyle = '#251d21';
+      ctx.fillRect(bx - r(3.0), by - r(1.1), r(6.0), r(1.5));
+      ctx.fillStyle = pal.outline;
+      ctx.fillRect(bx - r(2.4), by - r(2.0), r(4.8), r(1.8));
+      ctx.fillStyle = pal.postLight;
+      ctx.fillRect(bx - r(1.9), by - r(1.6), r(1.5), r(1.0));
+      ctx.fillStyle = pal.postDark;
+      ctx.fillRect(bx + r(0.4), by - r(1.6), r(1.5), r(1.0));
+      // Tiny bone shard on the ground
+      ctx.fillStyle = '#d9cfb9';
+      ctx.fillRect(bx + r(2.3), by - r(0.6), r(1.3), r(0.6));
+    } else if (theme === 'sandstone') {
+      // Sculpted warm desert sand mound
+      ctx.fillStyle = '#7c4c1b';
+      ctx.fillRect(bx - r(3.0), by - r(1.0), r(6.0), r(1.5));
+      ctx.fillStyle = '#d89a48';
+      ctx.fillRect(bx - r(2.6), by - r(1.2), r(5.2), r(1.3));
+      ctx.fillStyle = '#f5cf84';
+      ctx.fillRect(bx - r(1.8), by - r(1.4), r(3.4), r(0.8));
+    } else if (theme === 'stone') {
+      // Quarry slate rubble with a tiny copper ore fleck
+      ctx.fillStyle = '#242933';
+      ctx.fillRect(bx - r(2.8), by - r(1.2), r(5.6), r(1.6));
+      ctx.fillStyle = '#6b7280';
+      ctx.fillRect(bx - r(2.3), by - r(1.0), r(2.0), r(1.0));
+      ctx.fillRect(bx + r(0.5), by - r(0.9), r(1.8), r(0.9));
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(bx - r(1.6), by - r(0.7), r(0.8), r(0.6));
+    } else if (theme === 'starlight') {
+      // Moonstone plinth base
+      ctx.fillStyle = '#251a40';
+      ctx.fillRect(bx - r(2.8), by - r(1.3), r(5.6), r(1.7));
+      ctx.fillStyle = '#8b7cb8';
+      ctx.fillRect(bx - r(2.3), by - r(1.1), r(4.6), r(1.1));
+      ctx.fillStyle = '#e6c267';
+      ctx.fillRect(bx - r(2.1), by - r(1.2), r(4.2), r(0.5));
+    } else if (theme === 'driftwood') {
+      // Smooth river pebbles & subtle aqua spray fleck
+      ctx.fillStyle = '#26343f';
+      ctx.fillRect(bx - r(2.4), by - r(1.1), r(4.8), r(1.5));
+      ctx.fillStyle = '#6f8290';
+      ctx.fillRect(bx - r(1.9), by - r(0.9), r(1.6), r(0.9));
+      ctx.fillRect(bx + r(0.5), by - r(0.8), r(1.4), r(0.8));
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillRect(bx + r(1.8), by - r(0.5), r(0.9), r(0.5));
+    } else {
+      // Classic wood mossy stone pebbles
+      ctx.fillStyle = '#3b2b1d';
+      ctx.fillRect(bx - r(2.2), by - r(1.1), r(4.4), r(1.5));
+      ctx.fillStyle = '#73685c';
+      ctx.fillRect(bx - r(1.8), by - r(0.9), r(1.4), r(0.9));
+      ctx.fillRect(bx + r(0.7), by - r(0.8), r(1.1), r(0.8));
+    }
 
-    // Weathered vertical timber post
-    ctx.fillStyle = '#24140a';
+    // 2. Vertical biome-themed post shaft
+    ctx.fillStyle = pal.outline;
     ctx.fillRect(bx - r(1.5), by - r(11.6), r(3.0), r(11.2));
-    ctx.fillStyle = '#8b572e';
+    ctx.fillStyle = pal.postLight;
     ctx.fillRect(bx - r(0.9), by - r(11.0), r(1.0), r(10.1));
-    ctx.fillStyle = '#653a1b';
+    ctx.fillStyle = pal.postDark;
     ctx.fillRect(bx + r(0.1), by - r(11.0), r(0.8), r(10.1));
-    // Post top bevel highlight
-    ctx.fillStyle = '#a87042';
+    ctx.fillStyle = pal.postTop;
     ctx.fillRect(bx - r(0.9), by - r(11.0), r(1.8), r(0.8));
 
-    // Sign board geometry (directional arrow for E/W, compact beveled tablet for N/S)
+    // Biome shaft details below board (nautical rope coil / iron collar / turquoise band)
+    if (theme === 'driftwood') {
+      ctx.fillStyle = '#8f6224';
+      ctx.fillRect(bx - r(1.5), by - r(4.9), r(3.0), r(1.5));
+      ctx.fillStyle = '#d9a757';
+      ctx.fillRect(bx - r(1.2), by - r(4.7), r(2.4), r(0.6));
+      ctx.fillRect(bx - r(1.2), by - r(3.9), r(2.4), r(0.5));
+    } else if (theme === 'stone') {
+      ctx.fillStyle = '#313745';
+      ctx.fillRect(bx - r(1.6), by - r(4.5), r(3.2), r(1.4));
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(bx - r(0.4), by - r(4.1), r(0.9), r(0.7));
+    } else if (theme === 'sandstone') {
+      ctx.fillStyle = '#0f766e';
+      ctx.fillRect(bx - r(1.2), by - r(4.3), r(2.4), r(1.1));
+      ctx.fillStyle = '#2dd4bf';
+      ctx.fillRect(bx - r(0.9), by - r(4.1), r(1.8), r(0.7));
+    } else if (theme === 'ice') {
+      // Bright crystalline vertical ice edge highlight
+      ctx.fillStyle = '#f0fbff';
+      ctx.fillRect(bx - r(0.9), by - r(11.0), r(0.6), r(9.5));
+    }
+
+    // 3. Sign board geometry (directional arrow for E/W, compact beveled tablet for N/S)
     const boardTop = by - r(10.2);
     const boardH = r(5.2);
+    let boardLeftX = bx - r(5.4);
+    let boardRightX = bx + r(5.4);
 
     if (isSelected) {
-      ctx.shadowColor = '#facc15';
+      ctx.shadowColor = pal.selectGlow;
       ctx.shadowBlur = 7;
     }
 
@@ -4386,9 +4602,11 @@ export class WorldRenderer {
       const neckX = bx + dir * r(4.8);
       const tipX = bx + dir * r(7.2);
       const midY = boardTop + Math.round(boardH / 2);
+      boardLeftX = Math.min(tailX, neckX);
+      boardRightX = Math.max(tailX, neckX);
 
-      // Dark wood outline polygon
-      ctx.fillStyle = isSelected ? '#fde047' : '#24140a';
+      // Outline polygon
+      ctx.fillStyle = isSelected ? pal.selectGlow : pal.outline;
       ctx.beginPath();
       ctx.moveTo(tailX - dir * r(0.7), boardTop - r(0.7));
       ctx.lineTo(neckX, boardTop - r(0.7));
@@ -4399,8 +4617,8 @@ export class WorldRenderer {
       ctx.fill();
       ctx.shadowBlur = 0;
 
-      // Warm cedar plank face
-      ctx.fillStyle = '#c89253';
+      // Primary plank face
+      ctx.fillStyle = pal.boardFace;
       ctx.beginPath();
       ctx.moveTo(tailX, boardTop);
       ctx.lineTo(neckX - dir * r(0.3), boardTop);
@@ -4413,48 +4631,95 @@ export class WorldRenderer {
       // Top sunlight highlight & lower plank shade
       const leftEdge = Math.min(tailX, neckX - dir * r(0.3));
       const plankW = Math.abs(neckX - dir * r(0.3) - tailX);
-      ctx.fillStyle = '#e5bc82';
+      ctx.fillStyle = pal.boardTop;
       ctx.fillRect(leftEdge, boardTop, plankW, r(1.0));
-      ctx.fillStyle = '#976430';
+      ctx.fillStyle = pal.boardBottom;
       ctx.fillRect(leftEdge, boardTop + boardH - r(1.0), plankW, r(1.0));
 
+      // Diagonal frost glint across ice plaques
+      if (theme === 'ice') {
+        ctx.fillStyle = 'rgba(240, 251, 255, 0.72)';
+        ctx.fillRect(bx + dir * r(0.8), boardTop + r(0.8), r(1.3), r(1.4));
+        ctx.fillRect(bx + dir * r(0.2), boardTop + r(2.2), r(1.1), r(1.4));
+      } else if (theme === 'stone') {
+        // Forged iron clamp along the tail edge
+        const clampX = dir === 1 ? tailX : tailX - r(1.3);
+        ctx.fillStyle = '#313745';
+        ctx.fillRect(clampX, boardTop, r(1.3), boardH);
+      } else if (theme === 'starlight') {
+        // Gold corner trim dots
+        ctx.fillStyle = '#f4cb66';
+        ctx.fillRect(leftEdge, boardTop, r(1.0), r(1.0));
+        ctx.fillRect(leftEdge, boardTop + boardH - r(1.0), r(1.0), r(1.0));
+      }
+
       // Tiny carved lettering lines
-      ctx.fillStyle = '#513016';
+      ctx.fillStyle = pal.etch;
       ctx.fillRect(bx - r(1.6), boardTop + r(1.8), r(4.2), r(0.8));
       ctx.fillRect(bx - r(1.2), boardTop + r(3.1), r(3.0), r(0.8));
 
+      // Bone crimson leather cross-lashing tying bone plaque to femur shaft
+      if (theme === 'bone') {
+        ctx.fillStyle = '#6e2121';
+        ctx.fillRect(bx - r(0.9), boardTop - r(0.3), r(1.6), boardH + r(0.6));
+        ctx.fillStyle = '#a33b3b';
+        ctx.fillRect(bx - r(0.5), boardTop + r(0.4), r(0.8), boardH - r(0.8));
+      }
+
       // Tiny zone-color enamel dot/gem near the tail of the sign
       const gemX = bx - dir * r(3.2);
-      ctx.fillStyle = '#24140a';
+      ctx.fillStyle = pal.outline;
       ctx.fillRect(gemX - r(0.8), midY - r(0.9), r(1.8), r(1.8));
       ctx.fillStyle = accent;
       ctx.fillRect(gemX - r(0.5), midY - r(0.6), r(1.2), r(1.2));
     } else {
       const bw = r(10.8);
       const bl = bx - Math.round(bw / 2);
+      boardLeftX = bl;
+      boardRightX = bl + bw;
 
-      // Dark wood outline (warm gold rim when selected)
-      ctx.fillStyle = isSelected ? '#fde047' : '#24140a';
+      // Outline (glowing rim when selected)
+      ctx.fillStyle = isSelected ? pal.selectGlow : pal.outline;
       ctx.fillRect(bl - r(0.7), boardTop - r(0.7), bw + r(1.4), boardH + r(1.4));
       ctx.shadowBlur = 0;
 
-      // Cedar board body + bevels
-      ctx.fillStyle = '#c89253';
+      // Board body + bevels
+      ctx.fillStyle = pal.boardFace;
       ctx.fillRect(bl, boardTop, bw, boardH);
-      ctx.fillStyle = '#e5bc82';
+      ctx.fillStyle = pal.boardTop;
       ctx.fillRect(bl, boardTop, bw, r(1.0));
-      ctx.fillStyle = '#976430';
+      ctx.fillStyle = pal.boardBottom;
       ctx.fillRect(bl, boardTop + boardH - r(1.0), bw, r(1.0));
 
+      // Theme board surface trims
+      if (theme === 'ice') {
+        ctx.fillStyle = 'rgba(240, 251, 255, 0.72)';
+        ctx.fillRect(bl + r(4.6), boardTop + r(0.9), r(1.2), r(1.4));
+        ctx.fillRect(bl + r(4.0), boardTop + r(2.3), r(1.0), r(1.3));
+      } else if (theme === 'stone') {
+        ctx.fillStyle = '#313745';
+        ctx.fillRect(bl, boardTop, r(1.0), boardH);
+        ctx.fillRect(bl + bw - r(1.0), boardTop, r(1.0), boardH);
+      } else if (theme === 'sandstone') {
+        ctx.fillStyle = '#2dd4bf';
+        ctx.fillRect(bl + r(0.6), boardTop + boardH - r(1.1), bw - r(1.2), r(0.6));
+      } else if (theme === 'starlight') {
+        ctx.fillStyle = '#f4cb66';
+        ctx.fillRect(bl, boardTop, r(1.1), r(1.1));
+        ctx.fillRect(bl + bw - r(1.1), boardTop, r(1.1), r(1.1));
+        ctx.fillRect(bl, boardTop + boardH - r(1.1), r(1.1), r(1.1));
+        ctx.fillRect(bl + bw - r(1.1), boardTop + boardH - r(1.1), r(1.1), r(1.1));
+      }
+
       // Tiny etched lettering beside a crisp N/S chevron
-      ctx.fillStyle = '#513016';
-      ctx.fillRect(bl + r(1.5), boardTop + r(1.7), r(3.4), r(0.8));
-      ctx.fillRect(bl + r(1.5), boardTop + r(3.0), r(2.6), r(0.8));
+      ctx.fillStyle = pal.etch;
+      ctx.fillRect(bl + r(1.7), boardTop + r(1.7), r(3.4), r(0.8));
+      ctx.fillRect(bl + r(1.7), boardTop + r(3.0), r(2.6), r(0.8));
 
       // Directional mini-chevron etched on right side of the board
       const chevX = bl + bw - r(3.1);
       const chevY = boardTop + Math.round(boardH / 2);
-      ctx.strokeStyle = '#3b210e';
+      ctx.strokeStyle = pal.chevron;
       ctx.lineWidth = Math.max(1.4, u * 0.85);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -4475,10 +4740,83 @@ export class WorldRenderer {
       ctx.fillRect(bl + r(0.7), boardTop + r(0.6), r(1.2), r(1.2));
     }
 
+    // 4. Signature biome finials & hanging accents above/below the board
+    if (theme === 'ice') {
+      // Pointed glacial crystal crown above board
+      ctx.fillStyle = pal.outline;
+      ctx.beginPath();
+      ctx.moveTo(bx, boardTop - r(3.4));
+      ctx.lineTo(bx + r(1.9), boardTop - r(0.5));
+      ctx.lineTo(bx - r(1.9), boardTop - r(0.5));
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#d8f6ff';
+      ctx.beginPath();
+      ctx.moveTo(bx, boardTop - r(2.7));
+      ctx.lineTo(bx + r(1.2), boardTop - r(0.7));
+      ctx.lineTo(bx - r(1.2), boardTop - r(0.7));
+      ctx.closePath();
+      ctx.fill();
+
+      // 3 jagged hanging icicles dangling beneath the frozen sign board
+      const icicleBaseY = boardTop + boardH + r(0.2);
+      const icicleOffsets = [
+        { ox: boardLeftX + r(1.8), len: r(2.5) },
+        { ox: bx + r(2.6), len: r(1.9) },
+        { ox: boardRightX - r(1.6), len: r(2.3) }
+      ];
+      for (const ic of icicleOffsets) {
+        ctx.fillStyle = '#184e77';
+        ctx.beginPath();
+        ctx.moveTo(ic.ox - r(0.9), icicleBaseY);
+        ctx.lineTo(ic.ox + r(0.9), icicleBaseY);
+        ctx.lineTo(ic.ox, icicleBaseY + ic.len + r(0.5));
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#d8f6ff';
+        ctx.beginPath();
+        ctx.moveTo(ic.ox - r(0.55), icicleBaseY);
+        ctx.lineTo(ic.ox + r(0.55), icicleBaseY);
+        ctx.lineTo(ic.ox, icicleBaseY + ic.len);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (theme === 'bone') {
+      // Mini pixel skull finial perched atop the femur post
+      const skullY = boardTop - r(3.5);
+      ctx.fillStyle = pal.outline;
+      ctx.fillRect(bx - r(2.2), skullY - r(0.4), r(4.4), r(3.4));
+      ctx.fillStyle = '#f5efe2';
+      ctx.fillRect(bx - r(1.6), skullY, r(3.2), r(2.1));
+      ctx.fillStyle = '#d5c8b2';
+      ctx.fillRect(bx - r(1.2), skullY + r(1.9), r(2.4), r(0.8));
+      // Twin dark eye sockets
+      ctx.fillStyle = '#1e151a';
+      ctx.fillRect(bx - r(1.2), skullY + r(0.7), r(0.9), r(0.9));
+      ctx.fillRect(bx + r(0.3), skullY + r(0.7), r(0.9), r(0.9));
+    } else if (theme === 'sandstone') {
+      // Stepped sandstone pyramidion cap above the plaque
+      ctx.fillStyle = pal.outline;
+      ctx.fillRect(bx - r(2.0), boardTop - r(2.0), r(4.0), r(1.4));
+      ctx.fillRect(bx - r(1.2), boardTop - r(3.0), r(2.4), r(1.2));
+      ctx.fillStyle = '#f6d692';
+      ctx.fillRect(bx - r(1.5), boardTop - r(1.7), r(3.0), r(0.9));
+      ctx.fillRect(bx - r(0.8), boardTop - r(2.6), r(1.6), r(0.9));
+    } else if (theme === 'starlight') {
+      // Gleaming golden star diamond finial above the astral tablet
+      ctx.fillStyle = pal.outline;
+      ctx.fillRect(bx - r(1.5), boardTop - r(3.2), r(3.0), r(2.6));
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(bx - r(0.5), boardTop - r(3.0), r(1.0), r(2.2));
+      ctx.fillRect(bx - r(1.1), boardTop - r(2.4), r(2.2), r(1.0));
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(bx - r(0.4), boardTop - r(2.3), r(0.8), r(0.8));
+    }
+
     // Subtle tiny glint pixel when player approaches so the signpost quietly invites tapping
     if (distTiles <= 4.8 || isSelected) {
       const glint = 0.45 + 0.55 * Math.sin(now / 320 + portal.x * 1.3);
-      ctx.fillStyle = `rgba(255, 250, 214, ${(glint * 0.85).toFixed(3)})`;
+      ctx.fillStyle = `rgba(${pal.glintRgb}, ${(glint * 0.88).toFixed(3)})`;
       ctx.fillRect(bx - r(0.4), boardTop - r(0.3), r(1.0), r(1.0));
     }
 
