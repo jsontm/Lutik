@@ -1,11 +1,13 @@
 import {
   CLASS_DEFS,
   DAMAGE_SKINS,
+  distanceToPortal,
   ELITE_AFFIX_META,
   EMOTE_DEFS,
   findFacingTargetMonster,
   getNpcQuestMarker,
   getPlayerMoveSpeedMultiplier,
+  getPortalRect,
   hasQuestUnlock,
   isBoxWalkable,
   MINING_ORE_TIERS,
@@ -699,9 +701,13 @@ export class WorldRenderer {
     }
 
     for (const portal of this.snapshot.portals) {
-      const cx = (portal.x + 0.5) * ts;
-      const cy = (portal.y + 0.5) * ts;
-      if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * 0.74) {
+      const r = getPortalRect(portal);
+      if (
+        worldPxX >= r.minX * ts &&
+        worldPxX <= r.maxX * ts &&
+        worldPxY >= r.minY * ts &&
+        worldPxY <= r.maxY * ts
+      ) {
         return { kind: 'portal', portal };
       }
     }
@@ -737,7 +743,7 @@ export class WorldRenderer {
     // Clear the full physical backing buffer in identity space so stale pixels from a
     // prior orientation or resize transition can never persist or smear into the frame.
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = '#0e0c0a';
+    ctx.fillStyle = '#122132';
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.setTransform(this.canvas.width / viewW, 0, 0, this.canvas.height / viewH, 0, 0);
 
@@ -756,6 +762,9 @@ export class WorldRenderer {
       this.camY += (targetCamY - this.camY) * camBlend;
     }
 
+    // Biome-themed parallax sky, horizon clouds & floating vista behind the island!
+    this.drawZoneBackdrop(ctx, viewW, viewH, now);
+
     let shakeX = 0;
     let shakeY = 0;
     if (now < this.shakeUntil && this.shakeAmp > 0) {
@@ -771,6 +780,9 @@ export class WorldRenderer {
     ctx.save();
     ctx.translate(offsetX, offsetY);
     ctx.imageSmoothingEnabled = false;
+
+    // Floating-island cliff skirt, side-wall depth bevels & soft cloud drop-shadow!
+    this.drawFloatingIslandDepth(ctx, ts, now);
 
     const minTileX = Math.max(0, Math.floor((this.camX - viewW / 2) / ts) - 2);
     const maxTileX = Math.min(this.map.width - 1, Math.ceil((this.camX + viewW / 2) / ts) + 2);
@@ -905,38 +917,134 @@ export class WorldRenderer {
       ctx.stroke();
     }
 
-    // Portals
+    // Seamless Rectangular Path Transition Zones (normal ground when far; soft directional shimmer when nearby!)
     for (const portal of this.snapshot.portals) {
-      const cx = (portal.x + 0.5) * ts;
-      const cy = (portal.y + 0.5) * ts;
-      const pulse = Math.sin(now / 260) * 3;
+      const r = getPortalRect(portal);
       const isQuestLocked =
         Boolean(portal.requiredQuestUnlock) && !hasQuestUnlock(this.self, portal.requiredQuestUnlock!);
+      const isLocked = isQuestLocked || Boolean(portal.locked);
+      const dist = distanceToPortal(selfPos.x, selfPos.y, portal);
+      const revealDist = isLocked ? 5.2 : 4.8;
+      if (dist > revealDist) continue;
 
-      const grad = ctx.createRadialGradient(cx, cy, 3, cx, cy, ts * 0.46 + pulse);
-      if (isQuestLocked || portal.locked) {
-        grad.addColorStop(0, 'rgba(248, 168, 88, 0.78)');
-        grad.addColorStop(0.55, 'rgba(180, 58, 48, 0.55)');
-        grad.addColorStop(1, 'rgba(120, 32, 28, 0)');
+      const prox = Math.max(0, Math.min(1, 1 - (dist - 0.6) / Math.max(0.5, revealDist - 0.6)));
+      const rx = r.minX * ts;
+      const ry = r.minY * ts;
+      const rw = (r.maxX - r.minX) * ts;
+      const rh = (r.maxY - r.minY) * ts;
+      const pulse = 0.8 + 0.2 * Math.sin(now / 280 + portal.x * 0.7);
+      const edge = portal.edge ?? 'west';
+
+      ctx.save();
+      // Directional translucent shimmer gradient brightening toward the open exit edge
+      const gx0 = edge === 'west' ? rx : edge === 'east' ? rx + rw : rx + rw * 0.5;
+      const gy0 = edge === 'north' ? ry : edge === 'south' ? ry + rh : ry + rh * 0.5;
+      const gx1 = edge === 'west' ? rx + rw : edge === 'east' ? rx : rx + rw * 0.5;
+      const gy1 = edge === 'north' ? ry + rh : edge === 'south' ? ry : ry + rh * 0.5;
+      const grad = ctx.createLinearGradient(gx0, gy0, gx1, gy1);
+      if (isLocked) {
+        grad.addColorStop(0, `rgba(245, 158, 11, ${(0.34 * prox * pulse).toFixed(3)})`);
+        grad.addColorStop(0.55, `rgba(217, 119, 6, ${(0.16 * prox * pulse).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(217, 119, 6, 0)');
       } else {
-        grad.addColorStop(0, 'rgba(130, 226, 255, 0.92)');
-        grad.addColorStop(0.55, 'rgba(54, 132, 196, 0.65)');
-        grad.addColorStop(1, 'rgba(54, 132, 196, 0)');
+        grad.addColorStop(0, `rgba(255, 246, 198, ${(0.36 * prox * pulse).toFixed(3)})`);
+        grad.addColorStop(0.48, `rgba(176, 232, 255, ${(0.18 * prox * pulse).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(176, 232, 255, 0)');
       }
       ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, ts * 0.46 + pulse, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(rx, ry, rw, rh);
 
-      ctx.strokeStyle = isQuestLocked || portal.locked ? 'rgba(245, 178, 66, 0.85)' : 'rgba(229, 190, 106, 0.7)';
-      ctx.lineWidth = 1.5;
+      // Soft glowing inner rim along the open transition edge
+      ctx.strokeStyle = isLocked
+        ? `rgba(251, 191, 36, ${(0.55 * prox * pulse).toFixed(3)})`
+        : `rgba(255, 245, 200, ${(0.48 * prox * pulse).toFixed(3)})`;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(cx, cy, ts * 0.32 + pulse * 0.5, 0, Math.PI * 2);
+      if (edge === 'west') {
+        ctx.moveTo(rx + 1.5, ry + 3);
+        ctx.lineTo(rx + 1.5, ry + rh - 3);
+      } else if (edge === 'east') {
+        ctx.moveTo(rx + rw - 1.5, ry + 3);
+        ctx.lineTo(rx + rw - 1.5, ry + rh - 3);
+      } else if (edge === 'north') {
+        ctx.moveTo(rx + 3, ry + 1.5);
+        ctx.lineTo(rx + rw - 3, ry + 1.5);
+      } else {
+        ctx.moveTo(rx + 3, ry + rh - 1.5);
+        ctx.lineTo(rx + rw - 3, ry + rh - 1.5);
+      }
       ctx.stroke();
 
-      const labelText = isQuestLocked || portal.locked ? `🔒 ${portal.label}` : portal.label;
-      const labelColor = isQuestLocked || portal.locked ? '#ffcf86' : '#9ce2ff';
-      this.drawWorldLabel(ctx, labelText, cx, cy - ts * 0.46, labelColor);
+      // Gentle drifting shimmer motes across the rectangular road mouth
+      const moteCount = 6;
+      for (let i = 0; i < moteCount; i++) {
+        const phase = ((now * 0.00055 + i * 0.23 + hash2d(i, Math.floor(portal.x + portal.y), 37) * 0.01) % 1);
+        const lateral = ((i + 0.5) / moteCount) + Math.sin(now * 0.002 + i * 2.1) * 0.06;
+        let mx: number;
+        let my: number;
+        if (edge === 'west') {
+          mx = rx + rw * (1 - phase);
+          my = ry + rh * Math.max(0.08, Math.min(0.92, lateral));
+        } else if (edge === 'east') {
+          mx = rx + rw * phase;
+          my = ry + rh * Math.max(0.08, Math.min(0.92, lateral));
+        } else if (edge === 'north') {
+          mx = rx + rw * Math.max(0.08, Math.min(0.92, lateral));
+          my = ry + rh * (1 - phase);
+        } else {
+          mx = rx + rw * Math.max(0.08, Math.min(0.92, lateral));
+          my = ry + rh * phase;
+        }
+        const mAlpha = Math.sin(phase * Math.PI) * prox * 0.85;
+        ctx.fillStyle = isLocked
+          ? `rgba(253, 224, 71, ${mAlpha.toFixed(3)})`
+          : `rgba(255, 252, 226, ${mAlpha.toFixed(3)})`;
+        ctx.fillRect(Math.round(mx - 1.5), Math.round(my - 1.5), 3, 3);
+      }
+
+      // Subtle directional shimmer chevrons gliding toward the exit edge
+      if (!isLocked && prox > 0.15) {
+        const slide = ((now * 0.0014) % 1);
+        const cAlpha = Math.sin(slide * Math.PI) * prox * 0.62;
+        ctx.strokeStyle = `rgba(255, 248, 210, ${cAlpha.toFixed(3)})`;
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        const cx = rx + rw * 0.5;
+        const cy = ry + rh * 0.5;
+        const chevSize = Math.max(5, ts * 0.16);
+        const shift = (slide - 0.5) * ts * 0.55;
+        ctx.beginPath();
+        if (edge === 'west') {
+          const x = cx - shift;
+          ctx.moveTo(x + chevSize, cy - chevSize);
+          ctx.lineTo(x, cy);
+          ctx.lineTo(x + chevSize, cy + chevSize);
+        } else if (edge === 'east') {
+          const x = cx + shift;
+          ctx.moveTo(x - chevSize, cy - chevSize);
+          ctx.lineTo(x, cy);
+          ctx.lineTo(x - chevSize, cy + chevSize);
+        } else if (edge === 'north') {
+          const y = cy - shift;
+          ctx.moveTo(cx - chevSize, y + chevSize);
+          ctx.lineTo(cx, y);
+          ctx.lineTo(cx + chevSize, y + chevSize);
+        } else {
+          const y = cy + shift;
+          ctx.moveTo(cx - chevSize, y - chevSize);
+          ctx.lineTo(cx, y);
+          ctx.lineTo(cx + chevSize, y - chevSize);
+        }
+        ctx.stroke();
+      }
+
+      // Locked quest crossings show a subtle lock sigil only when standing nearby
+      if (isLocked && prox > 0.2) {
+        ctx.globalAlpha = Math.min(1, prox * 1.1);
+        this.drawWorldLabel(ctx, '🔒 Sealed Path', rx + rw * 0.5, ry + rh * 0.5, '#ffcf86');
+      }
+      ctx.restore();
     }
 
     // Monster Telegraphed AoE Slam zones & Directional Charge Lanes (Wild Boar, Ashen Golem, Bosses)
@@ -2184,6 +2292,12 @@ export class WorldRenderer {
         spriteKey = 'wolf_attack';
       } else if (mon.sprite === 'skeleton' && isAttackAnim && attackStyle === 'melee') {
         spriteKey = 'skeleton_attack';
+      } else if (mon.sprite === 'skeleton_sword' && isAttackAnim && attackStyle === 'melee') {
+        spriteKey = 'skeleton_sword_attack';
+      } else if (mon.sprite === 'goblin_melee' && isAttackAnim && attackStyle === 'melee') {
+        spriteKey = 'goblin_melee_attack';
+      } else if (mon.sprite === 'orc_marauder' && isAttackAnim && attackStyle === 'melee') {
+        spriteKey = 'orc_marauder_attack';
       } else if (
         mon.sprite === 'golem' &&
         (Boolean(mon.telegraph) || (isAttackAnim && attackStyle === 'slam'))
@@ -2191,6 +2305,7 @@ export class WorldRenderer {
         spriteKey = 'golem_slam';
       }
       const img = this.atlas.monsters.get(spriteKey) ?? this.atlas.monsters.get(mon.sprite) ?? this.atlas.monsters.get('slime')!;
+      const hitFlashImg = this.atlas.monsterHitFlashes.get(spriteKey) ?? this.atlas.monsterHitFlashes.get(mon.sprite);
 
       // Compute dynamic animation offset, squash-and-stretch & tilt
       let offsetX = 0;
@@ -2286,6 +2401,70 @@ export class WorldRenderer {
         scaleY = 1 - crash * 0.2;
       }
 
+      // Expressive Hit / Flinch & Big-Crit Stagger Animations!
+      const hitAnimUntil = mon.hitAnimUntil ?? 0;
+      const hitRem = Math.max(0, hitAnimUntil - monsterServerNow);
+      const isHitAnim = hitRem > 0;
+      const isStaggered = monsterServerNow < (mon.staggeredUntil ?? 0);
+      const isTaunted = Boolean(mon.tauntedById) && monsterServerNow < (mon.tauntUntil ?? 0);
+      let hitFlashAlpha = 0;
+
+      if (isHitAnim) {
+        const heavy = Boolean(mon.hitHeavy);
+        const hitDur = heavy ? 380 : 240;
+        const p = Math.min(1, Math.max(0, 1 - hitRem / hitDur));
+        const decay = (1 - p) * (1 - p);
+        const hdx = mon.hitDirX ?? 0;
+        const hdy = mon.hitDirY ?? 0;
+
+        // Bright crisp white hit-flash on the first ~120ms of impact
+        if (p < 0.48) {
+          hitFlashAlpha = (1 - p / 0.48) * (heavy ? 0.88 : 0.68);
+        }
+
+        if (mon.sprite === 'slime') {
+          // Slime flinch: juicy gelatinous squash-and-stretch wobble + knock jiggle!
+          const wobble = Math.cos(p * Math.PI * 3.2) * (1 - p);
+          const amp = heavy ? 0.34 : 0.25;
+          scaleX *= 1 + amp * wobble;
+          scaleY *= 1 - amp * 0.88 * wobble;
+          offsetX += hdx * decay * (heavy ? 8.5 : 5.5);
+          offsetY += hdy * decay * 3.0 + Math.max(0, wobble) * 2.4;
+          if (heavy && p < 0.3 && Math.random() < 0.45) {
+            this.trails.push({
+              x: vp.x + 0.5 + (Math.random() - 0.5) * 0.4,
+              y: vp.y + 0.55,
+              vx: hdx * 1.4 + (Math.random() - 0.5) * 1.2,
+              vy: -1.1 - Math.random() * 0.8,
+              size: 3.4,
+              color: '#7be888',
+              createdAt: now,
+              durationMs: 320
+            });
+          }
+        } else if (mon.isTrainingDummy) {
+          // Training Golem springy pendulum tilt around its wooden stand!
+          const swing = Math.sin(p * Math.PI * 3.2) * (1 - p);
+          const dirSign = hdx >= 0 ? 1 : -1;
+          tiltRad += dirSign * swing * (heavy ? 0.34 : 0.24);
+          offsetX += hdx * decay * 3.0;
+        } else {
+          // Humanoids, skeletons, orcs, knights, beasts: crisp directional knockback recoil + stagger shudder!
+          const recoilPx = (heavy ? 9.5 : 5.8) * decay;
+          const jitter = Math.sin(now * 0.14) * (heavy ? 2.1 : 1.1) * decay;
+          offsetX += hdx * recoilPx + jitter;
+          offsetY += hdy * recoilPx * 0.6 - Math.sin(p * Math.PI) * (heavy ? 3.2 : 1.6);
+          const leanSign = hdx !== 0 ? Math.sign(hdx) : faceLeft ? 1 : -1;
+          tiltRad += leanSign * (heavy ? 0.24 : 0.14) * decay;
+          scaleX *= 1 + (heavy ? 0.13 : 0.08) * decay;
+          scaleY *= 1 - (heavy ? 0.12 : 0.07) * decay;
+        }
+      } else if (isStaggered) {
+        // Dazed shudder while attack is delayed by a big crit!
+        offsetX += Math.sin(now * 0.055) * 1.5;
+        tiltRad += Math.sin(now * 0.03) * 0.07;
+      }
+
       yItems.push({
         sortY: (vp.y + 0.98) * ts,
         draw: () => {
@@ -2311,6 +2490,18 @@ export class WorldRenderer {
             ctx.stroke();
             ctx.fillStyle = `${auraColor}2a`;
             ctx.fill();
+            ctx.restore();
+          }
+          // Glowing amber Knight Provoke ring when taunted!
+          if (isTaunted) {
+            const tr = (mon.isBoss ? ts * 0.62 : ts * 0.45) + Math.sin(now / 130) * 2;
+            ctx.save();
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.92)';
+            ctx.lineWidth = 2.2;
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath();
+            ctx.ellipse(px + ts / 2, py + ts - 3, tr, tr * 0.48, 0, 0, Math.PI * 2);
+            ctx.stroke();
             ctx.restore();
           }
           if (isTargeted) {
@@ -2349,7 +2540,7 @@ export class WorldRenderer {
             ctx.restore();
           }
 
-          // Draw monster sprite anchored at bottom-center with flip, squash-stretch & lunge!
+          // Draw monster sprite anchored at bottom-center with flip, squash-stretch, flinch & white impact flash!
           const anchorX = drawX + drawW / 2 + offsetX;
           const anchorY = drawY + drawH + offsetY;
           ctx.save();
@@ -2357,7 +2548,29 @@ export class WorldRenderer {
           if (tiltRad !== 0) ctx.rotate(tiltRad);
           ctx.scale(faceLeft ? -scaleX : scaleX, scaleY);
           ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+          if (hitFlashAlpha > 0.03 && hitFlashImg) {
+            ctx.globalAlpha = hitFlashAlpha;
+            ctx.drawImage(hitFlashImg, -drawW / 2, -drawH, drawW, drawH);
+          }
           ctx.restore();
+
+          // Orbiting golden Stagger stars above head when a big crit delayed this enemy's attack!
+          if (isStaggered) {
+            const headCx = px + ts / 2 + offsetX * 0.5;
+            const headCy = drawY + 2 + offsetY * 0.4;
+            ctx.save();
+            for (let s = 0; s < 2; s++) {
+              const ang = now * 0.0085 + s * Math.PI;
+              const sx = headCx + Math.cos(ang) * (drawW * 0.34);
+              const sy = headCy + Math.sin(ang) * (drawW * 0.13);
+              ctx.fillStyle = s === 0 ? '#fde047' : '#fb923c';
+              ctx.fillRect(Math.round(sx - 2), Math.round(sy - 0.5), 4, 1.5);
+              ctx.fillRect(Math.round(sx - 0.5), Math.round(sy - 2), 1.5, 4);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(Math.round(sx - 0.5), Math.round(sy - 0.5), 1.5, 1.5);
+            }
+            ctx.restore();
+          }
 
           // Shielded Elite arcane barrier bubble
           if ((mon.eliteShieldHp ?? 0) > 0) {
@@ -2461,19 +2674,33 @@ export class WorldRenderer {
           ctx.fillRect(barX, barY - 3, Math.max(2, barW * shieldPct), 2.5);
         }
 
+        // Subtle aggro dot next to HP bar when this enemy is actively focused on you!
+        if (!mon.isTrainingDummy && mon.targetPlayerId === this.self?.id) {
+          ctx.save();
+          ctx.fillStyle = isTaunted ? '#fbbf24' : '#ef4444';
+          ctx.strokeStyle = '#140c0a';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(barX - 5, barY + 2.5, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const tauntPrefix = isTaunted ? '🛡 ' : '';
         const labelText = mon.isWorldBoss
-          ? `👑 ${mon.name} Lv.${mon.level}`
+          ? `${tauntPrefix}👑 ${mon.name} Lv.${mon.level}`
           : mon.isBoss
-            ? `♛ ${mon.name}`
+            ? `${tauntPrefix}♛ ${mon.name}`
             : mon.isSuperior
-              ? `☠ ${mon.name} Lv.${mon.level}`
+              ? `${tauntPrefix}☠ ${mon.name} Lv.${mon.level}`
               : mon.isTreasureGoblin
                 ? `💰 ${mon.name}`
                 : mon.isElite
-                  ? `★ ${mon.name} Lv.${mon.level}`
+                  ? `${tauntPrefix}★ ${mon.name} Lv.${mon.level}`
                   : isSlayerTarget
-                    ? `☠ ${mon.name} Lv.${mon.level}`
-                    : `${mon.name} Lv.${mon.level}`;
+                    ? `${tauntPrefix}☠ ${mon.name} Lv.${mon.level}`
+                    : `${tauntPrefix}${mon.name} Lv.${mon.level}`;
         const labelColor = mon.isWorldBoss
           ? '#fef08a'
           : mon.isBoss
@@ -4414,11 +4641,13 @@ export class WorldRenderer {
     const isExplored = (tx: number, ty: number) =>
       !isProceduralRift || this.exploredRiftTiles.has(`${Math.round(tx)},${Math.round(ty)}`);
 
-    const portalDot = Math.max(2.5, scale + 1);
-    ctx.fillStyle = '#6fe6ff';
+    ctx.fillStyle = '#fde68a';
     for (const p of this.snapshot.portals) {
       if (!isExplored(p.x, p.y)) continue;
-      ctx.fillRect(x0 + p.x * scale, y0 + p.y * scale, portalDot, portalDot);
+      const r = getPortalRect(p);
+      const pw = Math.max(2.5, (r.maxX - r.minX) * scale);
+      const ph = Math.max(2.5, (r.maxY - r.minY) * scale);
+      ctx.fillRect(x0 + r.minX * scale, y0 + r.minY * scale, pw, ph);
     }
 
     const shrineDot = Math.max(2.6, scale + 0.8);
@@ -4476,6 +4705,471 @@ export class WorldRenderer {
       ctx.fillStyle = pl.id === this.self.id ? '#ffffff' : '#63d988';
       ctx.fillRect(x0 + pl.x * scale - 0.5, y0 + pl.y * scale - 0.5, playerDot, playerDot);
     }
+    ctx.restore();
+  }
+
+  private getBiomeVisualTheme(): {
+    skyTop: string;
+    skyMid: string;
+    skyBot: string;
+    cloudMain: string;
+    cloudShade: string;
+    isletTop: string;
+    isletRock: string;
+    lipTop: string;
+    soilBand: string;
+    cliffLight: string;
+    cliffMid: string;
+    cliffDark: string;
+    vineColor: string | null;
+    moteColor: string;
+    aurora: boolean;
+    stars: boolean;
+  } {
+    const id = this.map?.id ?? 'valenhold';
+    if (id === 'frostpeak_summit') {
+      return {
+        skyTop: '#0b1930',
+        skyMid: '#183761',
+        skyBot: '#2f628f',
+        cloudMain: 'rgba(186, 230, 253, 0.24)',
+        cloudShade: 'rgba(100, 155, 200, 0.16)',
+        isletTop: '#dbeafe',
+        isletRock: '#334e6b',
+        lipTop: '#e0f2fe',
+        soilBand: '#7dd3fc',
+        cliffLight: '#5a8ab0',
+        cliffMid: '#375c7d',
+        cliffDark: '#1d3652',
+        vineColor: '#bae6fd',
+        moteColor: 'rgba(224, 242, 254, 0.72)',
+        aurora: true,
+        stars: true
+      };
+    }
+    if (id === 'sunscorched_dunes') {
+      return {
+        skyTop: '#4c2618',
+        skyMid: '#94522a',
+        skyBot: '#d9964e',
+        cloudMain: 'rgba(254, 215, 170, 0.24)',
+        cloudShade: 'rgba(180, 96, 48, 0.16)',
+        isletTop: '#d4944e',
+        isletRock: '#7a4224',
+        lipTop: '#e8b96b',
+        soilBand: '#b56e35',
+        cliffLight: '#9c5c30',
+        cliffMid: '#754120',
+        cliffDark: '#4d2914',
+        vineColor: null,
+        moteColor: 'rgba(254, 240, 138, 0.48)',
+        aurora: false,
+        stars: false
+      };
+    }
+    if (id === 'ironpeak') {
+      return {
+        skyTop: '#1a2333',
+        skyMid: '#334157',
+        skyBot: '#5b6c82',
+        cloudMain: 'rgba(203, 213, 225, 0.22)',
+        cloudShade: 'rgba(100, 116, 139, 0.16)',
+        isletTop: '#64748b',
+        isletRock: '#334155',
+        lipTop: '#7d8694',
+        soilBand: '#565d69',
+        cliffLight: '#595f6b',
+        cliffMid: '#3f444f',
+        cliffDark: '#262930',
+        vineColor: '#fb923c',
+        moteColor: 'rgba(226, 232, 240, 0.42)',
+        aurora: false,
+        stars: false
+      };
+    }
+    if (id === 'mirrorlake' || id === 'starlight_cove') {
+      return {
+        skyTop: '#102542',
+        skyMid: '#1f4b73',
+        skyBot: '#3d7da1',
+        cloudMain: 'rgba(186, 230, 253, 0.24)',
+        cloudShade: 'rgba(56, 122, 166, 0.18)',
+        isletTop: '#3e7d4b',
+        isletRock: '#384c5e',
+        lipTop: '#4c9452',
+        soilBand: '#6e4f34',
+        cliffLight: '#566473',
+        cliffMid: '#3c4854',
+        cliffDark: '#242d36',
+        vineColor: '#4ade80',
+        moteColor: 'rgba(186, 230, 253, 0.65)',
+        aurora: id === 'starlight_cove',
+        stars: true
+      };
+    }
+    if (id === 'ruins' || id.startsWith('pq_') || id.startsWith('rift_') || id.startsWith('trial_')) {
+      return {
+        skyTop: '#181024',
+        skyMid: '#2d1b36',
+        skyBot: '#4d272c',
+        cloudMain: 'rgba(168, 128, 178, 0.17)',
+        cloudShade: 'rgba(92, 46, 62, 0.16)',
+        isletTop: '#4c3e52',
+        isletRock: '#291e2e',
+        lipTop: '#5c5361',
+        soilBand: '#3f3845',
+        cliffLight: '#494150',
+        cliffMid: '#332c38',
+        cliffDark: '#1d1821',
+        vineColor: '#f97316',
+        moteColor: 'rgba(251, 146, 60, 0.56)',
+        aurora: false,
+        stars: true
+      };
+    }
+    // Default Highland Floating Sanctuary (Valenhold Haven, Whispering Meadows, Whisperwood Grove)
+    return {
+      skyTop: '#1d446b',
+      skyMid: '#387199',
+      skyBot: '#74abc4',
+      cloudMain: 'rgba(240, 248, 255, 0.44)',
+      cloudShade: 'rgba(130, 178, 210, 0.28)',
+      isletTop: '#468249',
+      isletRock: '#4b5563',
+      lipTop: '#4a9140',
+      soilBand: '#704b2d',
+      cliffLight: '#635d56',
+      cliffMid: '#4a4540',
+      cliffDark: '#2e2b27',
+      vineColor: '#48913f',
+      moteColor: 'rgba(255, 248, 200, 0.55)',
+      aurora: false,
+      stars: false
+    };
+  }
+
+  /**
+   * Draws a rich, biome-matched atmospheric parallax sky, distant floating islets,
+   * drifting clouds, and ambient motes around the floating zone instead of black void.
+   */
+  private drawZoneBackdrop(
+    ctx: CanvasRenderingContext2D,
+    viewW: number,
+    viewH: number,
+    now: number
+  ): void {
+    const theme = this.getBiomeVisualTheme();
+    ctx.save();
+
+    // 1. Sky-to-horizon atmospheric gradient
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, viewH);
+    skyGrad.addColorStop(0, theme.skyTop);
+    skyGrad.addColorStop(0.55, theme.skyMid);
+    skyGrad.addColorStop(1, theme.skyBot);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // 2. Subtle twilight stars / high-altitude aurora curtains where biome fits
+    if (theme.stars) {
+      for (let i = 0; i < 36; i++) {
+        const sx = ((hash2d(i, 11, 73) % 1000) / 1000) * viewW;
+        const sy = ((hash2d(i, 29, 97) % 720) / 1000) * viewH;
+        const twinkle = 0.35 + 0.55 * Math.abs(Math.sin(now * 0.0016 + i * 1.9));
+        ctx.fillStyle = `rgba(240, 248, 255, ${twinkle.toFixed(3)})`;
+        const sz = i % 5 === 0 ? 2 : 1.5;
+        ctx.fillRect(Math.round(sx), Math.round(sy), sz, sz);
+      }
+    }
+    if (theme.aurora) {
+      ctx.save();
+      ctx.globalAlpha = 0.16;
+      for (let band = 0; band < 2; band++) {
+        const grad = ctx.createLinearGradient(0, viewH * (0.08 + band * 0.14), viewW, viewH * (0.28 + band * 0.14));
+        grad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+        grad.addColorStop(0.35, band === 0 ? 'rgba(52, 211, 153, 0.85)' : 'rgba(167, 139, 250, 0.75)');
+        grad.addColorStop(0.7, 'rgba(56, 189, 248, 0.8)');
+        grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        const baseY = viewH * (0.14 + band * 0.16);
+        ctx.moveTo(0, baseY);
+        for (let x = 0; x <= viewW; x += 64) {
+          const wave = Math.sin(x * 0.006 + now * 0.0005 + band * 2.1) * 18;
+          ctx.lineTo(x, baseY + wave);
+        }
+        ctx.lineTo(viewW, baseY + 54);
+        ctx.lineTo(0, baseY + 54);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 3. Distant floating mini-islets evenly distributed in the deep parallax vista
+    const wrapW = Math.max(960, viewW + 280);
+    const wrapH = Math.max(640, viewH + 180);
+    const pCamX = this.camX * 0.12;
+    const pCamY = this.camY * 0.09;
+    ctx.save();
+    ctx.globalAlpha = 0.56;
+    const isletCount = 9;
+    for (let i = 0; i < isletCount; i++) {
+      const jitterX = ((hash2d(i, 41, 131) % 100) / 100) * 0.65;
+      const seedX = (i + 0.15 + jitterX) / isletCount;
+      const seedY = ((i * 0.618034 + (hash2d(i, 67, 193) % 100) / 350) % 1);
+      const ix = (((seedX * wrapW - pCamX) % wrapW) + wrapW) % wrapW - 120;
+      const iy = (((seedY * wrapH - pCamY) % wrapH) + wrapH) % wrapH - 60 + Math.sin(now * 0.0008 + i * 1.7) * 4;
+      const iw = 42 + (i % 3) * 24;
+      const ih = 15 + (i % 2) * 9;
+      // Tapered rocky underside
+      ctx.fillStyle = theme.isletRock;
+      ctx.beginPath();
+      ctx.moveTo(ix, iy + 6);
+      ctx.lineTo(ix + iw, iy + 6);
+      ctx.lineTo(ix + iw * 0.74, iy + ih + 15);
+      ctx.lineTo(ix + iw * 0.48, iy + ih + 25);
+      ctx.lineTo(ix + iw * 0.22, iy + ih + 13);
+      ctx.closePath();
+      ctx.fill();
+      // Top terrain cap + tiny silhouette pine tufts on green islets
+      ctx.fillStyle = theme.isletTop;
+      ctx.fillRect(Math.round(ix - 2), Math.round(iy), Math.round(iw + 4), 7);
+      if (i % 2 === 0 && !theme.stars) {
+        ctx.fillRect(Math.round(ix + iw * 0.22), Math.round(iy - 7), 6, 7);
+        ctx.fillRect(Math.round(ix + iw * 0.22 + 2), Math.round(iy - 10), 2, 3);
+        ctx.fillRect(Math.round(ix + iw * 0.65), Math.round(iy - 5), 5, 5);
+      }
+    }
+    ctx.restore();
+
+    // 4. Slow-drifting layered pixel clouds evenly stratified across the sky horizon
+    const cloudDrift = now * 0.008;
+    const cloudCount = 15;
+    for (let i = 0; i < cloudCount; i++) {
+      const jitterX = ((hash2d(i, 3, 53) % 100) / 100) * 0.55;
+      const seedX = (i + 0.2 + jitterX) / cloudCount;
+      const seedY = ((i * 0.381966 + (hash2d(i, 17, 89) % 100) / 400) % 1);
+      const speedMult = 0.65 + (i % 3) * 0.35;
+      const cx = (((seedX * wrapW - this.camX * 0.18 + cloudDrift * speedMult) % wrapW) + wrapW) % wrapW - 150;
+      const cy = (((seedY * wrapH - this.camY * 0.12) % wrapH) + wrapH) % wrapH - 60;
+      const cw = 78 + (i % 4) * 32;
+      const ch = 18 + (i % 3) * 7;
+      ctx.fillStyle = theme.cloudShade;
+      ctx.fillRect(Math.round(cx + 8), Math.round(cy + ch * 0.52), Math.round(cw - 12), Math.round(ch * 0.6));
+      ctx.fillStyle = theme.cloudMain;
+      ctx.fillRect(Math.round(cx), Math.round(cy + 4), Math.round(cw), Math.round(ch * 0.7));
+      ctx.fillRect(Math.round(cx + cw * 0.16), Math.round(cy - 6), Math.round(cw * 0.46), Math.round(ch * 0.8));
+      ctx.fillRect(Math.round(cx + cw * 0.52), Math.round(cy - 3), Math.round(cw * 0.34), Math.round(ch * 0.7));
+    }
+
+    // 5. Drifting ambient atmospheric motes (sunlit pollen / embers / snowflakes)
+    ctx.fillStyle = theme.moteColor;
+    for (let i = 0; i < 24; i++) {
+      const mx = (((hash2d(i, 83, 211) % 1000) / 1000 * viewW + now * (0.01 + (i % 3) * 0.006)) % viewW);
+      const my = (((hash2d(i, 97, 251) % 1000) / 1000 * viewH + Math.sin(now * 0.0015 + i) * 16 + viewH) % viewH);
+      ctx.fillRect(Math.round(mx), Math.round(my), 2, 2);
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Gives every zone a handcrafted floating-island silhouette with layered rocky cliff strata
+   * beneath the south edge, stepped earthy/stone side bevels along west/east/north borders,
+   * soft cloud drop-shadow, and cascading mini-waterfalls where water meets the island rim!
+   */
+  private drawFloatingIslandDepth(ctx: CanvasRenderingContext2D, ts: number, now: number): void {
+    if (!this.map) return;
+    const mapW = this.map.width * ts;
+    const mapH = this.map.height * ts;
+    const theme = this.getBiomeVisualTheme();
+
+    ctx.save();
+
+    // 1. Soft floating-island drop shadow suspended over the clouds below
+    const shadowPad = Math.round(ts * 0.58);
+    ctx.fillStyle = 'rgba(7, 13, 24, 0.34)';
+    ctx.beginPath();
+    ctx.roundRect(-shadowPad * 0.65, ts * 0.5, mapW + shadowPad * 1.3, mapH + ts * 1.95, 24);
+    ctx.fill();
+
+    // 2. North edge subtle overhanging turf/rock cornice so the top border has rounded depth
+    const northThickness = Math.max(9, Math.round(ts * 0.26));
+    for (let x = 0; x < this.map.width; x++) {
+      const topTile = this.map.tiles[0][x];
+      const isOpenRoad = topTile === 'path' || topTile === 'stone' || topTile === 'sand' || topTile === 'snow';
+      const jut = isOpenRoad ? 2 : 4 + (hash2d(x, 0, 41) % 7);
+      ctx.fillStyle = isOpenRoad ? theme.soilBand : theme.cliffDark;
+      ctx.fillRect(x * ts - 1, -northThickness - jut, ts + 2, northThickness + jut + 2);
+      ctx.fillStyle = isOpenRoad ? theme.cliffLight : theme.lipTop;
+      ctx.fillRect(x * ts, -northThickness - jut + 2, ts + 1, Math.max(5, northThickness - 1));
+    }
+
+    // 3. West & East stepped 3D floating-island rocky cliff rims (organic jutting strata & turf lip!)
+    const baseSideW = Math.max(14, Math.round(ts * 0.44));
+    for (let y = 0; y < this.map.height; y++) {
+      const wy = y * ts;
+      const isBottomCorner = y === this.map.height - 1;
+
+      // West border tile
+      const wTile = this.map.tiles[y][0];
+      const wOpen =
+        wTile === 'path' || wTile === 'sand' || wTile === 'snow' || (wTile === 'stone' && this.map.id === 'ruins');
+      const wJut = wOpen ? 0 : 4 + (hash2d(0, y, 59) % 13);
+      const wW = wOpen ? Math.round(baseSideW * 0.52) : baseSideW + wJut;
+      const wDrop = wOpen ? 10 : 14 + (hash2d(3, y, 107) % 12);
+
+      // Deep dark rocky cliff underbelly dropping slightly below each side ledge
+      ctx.fillStyle = theme.cliffDark;
+      ctx.beginPath();
+      ctx.moveTo(-wW, wy + 2);
+      ctx.lineTo(2, wy - 1);
+      ctx.lineTo(2, wy + ts + wDrop);
+      ctx.lineTo(-Math.round(wW * 0.55), wy + ts + wDrop - 3);
+      ctx.lineTo(-wW, wy + ts + 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Layered chiseled stone wall + soil shoulder + overhanging turf/path lip
+      ctx.fillStyle = wOpen ? theme.soilBand : theme.cliffMid;
+      ctx.fillRect(-wW + 3, wy + 1, Math.max(4, wW - 2), ts + Math.round(wDrop * 0.48));
+      if (!wOpen) {
+        ctx.fillStyle = theme.cliffLight;
+        ctx.fillRect(-wW + 4, wy + 4, Math.max(3, Math.round(wW * 0.34)), Math.round(ts * 0.55));
+        ctx.fillStyle = theme.soilBand;
+        ctx.fillRect(-Math.round(wW * 0.58), wy, Math.round(wW * 0.58) + 1, ts + 2);
+        ctx.fillStyle = theme.lipTop;
+        const turfW = Math.round(wW * 0.38) + (hash2d(7, y, 223) % 5);
+        ctx.fillRect(-turfW, wy, turfW + 1, ts + 1);
+      } else {
+        // Subtle open-road stone/earth causeway lip inviting the player outward
+        ctx.fillStyle = theme.cliffLight;
+        ctx.fillRect(-Math.round(wW * 0.55), wy + 1, Math.round(wW * 0.55) + 1, ts - 1);
+      }
+      if (!isBottomCorner && !wOpen && theme.vineColor && hash2d(11, y, 277) % 3 === 0) {
+        ctx.fillStyle = theme.vineColor;
+        ctx.fillRect(-wW + 4, wy + ts - 4, 3, 12 + (hash2d(13, y, 311) % 10));
+      }
+
+      // East border tile
+      const eTile = this.map.tiles[y][this.map.width - 1];
+      const eOpen =
+        eTile === 'path' || eTile === 'sand' || eTile === 'snow' || (eTile === 'stone' && this.map.id === 'ruins');
+      const eJut = eOpen ? 0 : 4 + (hash2d(this.map.width - 1, y, 67) % 13);
+      const eW = eOpen ? Math.round(baseSideW * 0.52) : baseSideW + eJut;
+      const eDrop = eOpen ? 10 : 14 + (hash2d(5, y, 113) % 12);
+
+      ctx.fillStyle = theme.cliffDark;
+      ctx.beginPath();
+      ctx.moveTo(mapW - 2, wy - 1);
+      ctx.lineTo(mapW + eW, wy + 2);
+      ctx.lineTo(mapW + eW, wy + ts + 2);
+      ctx.lineTo(mapW + Math.round(eW * 0.55), wy + ts + eDrop - 3);
+      ctx.lineTo(mapW - 2, wy + ts + eDrop);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = eOpen ? theme.soilBand : theme.cliffMid;
+      ctx.fillRect(mapW, wy + 1, Math.max(4, eW - 3), ts + Math.round(eDrop * 0.48));
+      if (!eOpen) {
+        ctx.fillStyle = theme.cliffLight;
+        ctx.fillRect(mapW + Math.round(eW * 0.45), wy + 4, Math.max(3, Math.round(eW * 0.34)), Math.round(ts * 0.55));
+        ctx.fillStyle = theme.soilBand;
+        ctx.fillRect(mapW, wy, Math.round(eW * 0.58), ts + 2);
+        ctx.fillStyle = theme.lipTop;
+        const turfW = Math.round(eW * 0.38) + (hash2d(9, y, 229) % 5);
+        ctx.fillRect(mapW, wy, turfW, ts + 1);
+      } else {
+        ctx.fillStyle = theme.cliffLight;
+        ctx.fillRect(mapW, wy + 1, Math.round(eW * 0.55), ts - 1);
+      }
+      if (!isBottomCorner && !eOpen && theme.vineColor && hash2d(17, y, 283) % 3 === 0) {
+        ctx.fillStyle = theme.vineColor;
+        ctx.fillRect(mapW + eW - 7, wy + ts - 4, 3, 12 + (hash2d(19, y, 317) % 10));
+      }
+    }
+
+    // 4. Deep layered 3D floating-island cliff skirt along the South edge!
+    const baseCliffH = Math.round(ts * 1.55);
+    const lipH = Math.max(7, Math.round(ts * 0.22));
+    const soilH = Math.max(10, Math.round(ts * 0.3));
+    const bottomRow = this.map.tiles[this.map.height - 1];
+
+    for (let x = 0; x < this.map.width; x++) {
+      const tile = bottomRow[x];
+      const tx = x * ts;
+      const edgeTaper = Math.min(1, Math.min(x + 1, this.map.width - x) / 3.2);
+      const jag = (hash2d(x, 99, 137) % Math.max(10, Math.round(ts * 0.55))) - Math.round(ts * 0.14);
+      const colH = Math.max(Math.round(ts * 0.85), Math.round((baseCliffH + jag) * (0.68 + 0.32 * edgeTaper)));
+
+      // Dark outer cliff crag silhouette tapering to floating stalactite tips
+      ctx.fillStyle = theme.cliffDark;
+      ctx.fillRect(tx - 1, mapH - 1, ts + 2, colH);
+      // Pointed lower crag tip
+      const tipW = Math.round(ts * 0.52);
+      const tipH = 6 + (hash2d(x, 77, 173) % 12);
+      ctx.fillRect(tx + Math.round((ts - tipW) / 2), mapH + colH - 2, tipW, tipH);
+
+      // Chiseled mid-cliff stone body
+      ctx.fillStyle = theme.cliffMid;
+      ctx.fillRect(tx + 1, mapH + lipH + soilH - 2, ts - 2, Math.max(8, colH - lipH - soilH - 4));
+
+      // Sunlit rock facet highlight on left/upper strata
+      const facetW = Math.round(ts * (0.38 + (hash2d(x, 23, 83) % 25) / 100));
+      ctx.fillStyle = theme.cliffLight;
+      ctx.fillRect(tx + 2, mapH + lipH + soilH, facetW, Math.max(6, Math.round((colH - lipH - soilH) * 0.52)));
+
+      // Vertical stone crevice line for handcrafted pixel cliff texture
+      ctx.fillStyle = theme.cliffDark;
+      const crackX = tx + Math.round(ts * 0.62);
+      ctx.fillRect(crackX, mapH + lipH + soilH + 2, 2, Math.max(6, colH - lipH - soilH - 10));
+
+      // Topsoil / weathered stone band right under the overhanging lip
+      ctx.fillStyle = theme.soilBand;
+      ctx.fillRect(tx, mapH + lipH - 2, ts + 1, soilH);
+
+      // Overhanging turf / path / snow / stone top lip
+      const lipColor =
+        tile === 'water'
+          ? '#3b82b8'
+          : tile === 'path'
+            ? '#8c5e35'
+            : tile === 'sand'
+              ? '#e8b96b'
+              : tile === 'snow' || tile === 'ice'
+                ? '#e0f2fe'
+                : theme.lipTop;
+      ctx.fillStyle = lipColor;
+      ctx.fillRect(tx, mapH - 2, ts + 1, lipH);
+      // Crisp shadow tucked right beneath the overhang
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.fillRect(tx, mapH + lipH - 2, ts + 1, 3);
+
+      // Cascading animated pixel waterfall if a water tile touches the island rim!
+      if (tile === 'water') {
+        const wfShift = Math.floor((now / 95) % 12);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(tx + 4, mapH, ts - 8, colH + tipH + 8);
+        ctx.fillStyle = '#bae6fd';
+        for (let wy = wfShift; wy < colH + tipH + 6; wy += 12) {
+          ctx.fillRect(tx + 7, mapH + wy, 4, 5);
+          ctx.fillRect(tx + ts - 12, mapH + ((wy + 6) % (colH + tipH + 6)), 3, 4);
+        }
+        // Misty waterfall foam cloud at the bottom
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(tx + ts * 0.5, mapH + colH + tipH + 8, ts * 0.42, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (theme.vineColor && hash2d(x, 19, 307) % 4 === 0) {
+        // Hanging moss vines / icicles / molten veins dangling down the cliff face
+        const vineLen = 14 + (hash2d(x, 31, 401) % 24);
+        const vx = tx + 6 + (hash2d(x, 43, 503) % Math.max(4, ts - 12));
+        ctx.fillStyle = theme.vineColor;
+        ctx.fillRect(vx, mapH + lipH - 1, 3, vineLen);
+        ctx.fillRect(vx + 3, mapH + lipH + 4, 2, Math.max(6, vineLen - 8));
+      }
+    }
+
     ctx.restore();
   }
 }

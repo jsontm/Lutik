@@ -38,7 +38,7 @@ export const RIFT_TIERS: RiftTierConfig[] = [
     timeLimitMs: 10 * 60 * 1000,
     themeFloor: 'floor_crypt',
     bossTemplateId: 'crypt_warden_boss',
-    mobPool: ['timber_wolf', 'goblin_scout', 'briar_spider']
+    mobPool: ['meadow_skeleton', 'timber_wolf', 'goblin_cutthroat', 'moss_troll', 'briar_spider']
   },
   {
     tier: 2,
@@ -56,7 +56,7 @@ export const RIFT_TIERS: RiftTierConfig[] = [
     timeLimitMs: 10 * 60 * 1000,
     themeFloor: 'floor_crypt',
     bossTemplateId: 'crypt_warden_boss',
-    mobPool: ['crypt_skeleton', 'bone_archer', 'goblin_scout']
+    mobPool: ['crypt_skeleton', 'orc_marauder', 'goblin_cutthroat', 'bone_archer']
   },
   {
     tier: 3,
@@ -74,7 +74,7 @@ export const RIFT_TIERS: RiftTierConfig[] = [
     timeLimitMs: 11 * 60 * 1000,
     themeFloor: 'floor_sanctum',
     bossTemplateId: 'abyssal_archlich_boss',
-    mobPool: ['crypt_skeleton', 'bone_archer', 'iron_golem']
+    mobPool: ['crypt_skeleton', 'orc_marauder', 'dread_knight', 'iron_golem', 'bone_archer']
   },
   {
     tier: 4,
@@ -92,7 +92,7 @@ export const RIFT_TIERS: RiftTierConfig[] = [
     timeLimitMs: 12 * 60 * 1000,
     themeFloor: 'floor_sanctum',
     bossTemplateId: 'abyssal_archlich_boss',
-    mobPool: ['bone_archer', 'iron_golem', 'crypt_skeleton']
+    mobPool: ['dread_knight', 'desert_raider', 'iron_golem', 'crypt_skeleton', 'sand_djinn']
   },
   {
     tier: 5,
@@ -110,7 +110,7 @@ export const RIFT_TIERS: RiftTierConfig[] = [
     timeLimitMs: 12 * 60 * 1000,
     themeFloor: 'floor_sanctum',
     bossTemplateId: 'abyssal_archlich_boss',
-    mobPool: ['iron_golem', 'bone_archer', 'crypt_skeleton']
+    mobPool: ['frost_berserker', 'rime_knight', 'dread_knight', 'iron_golem', 'glacier_wyrm']
   }
 ];
 
@@ -386,7 +386,15 @@ export function generateProceduralRift(
         label: 'Return to Valenhold',
         targetZoneId: 'valenhold',
         targetX: 11,
-        targetY: 10
+        targetY: 10,
+        rect: {
+          minX: entrance.x + 0.4,
+          maxX: entrance.x + 2.2,
+          minY: entrance.y + 0.4,
+          maxY: entrance.y + 2.2
+        },
+        edge: 'north',
+        style: 'path'
       }
     ]
   };

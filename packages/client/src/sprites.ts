@@ -1493,6 +1493,325 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     )
   );
 
+  // Skeleton Swordsman (Meadows): Classic bleached skeleton holding steel sword & cracked wooden buckler!
+  m.set(
+    'skeleton_sword',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Bone legs & rusted shin wraps
+        px(ctx, 11, 22, '#e8e2d5', 3, 7);
+        px(ctx, 18, 22, '#e8e2d5', 3, 7);
+        px(ctx, 10, 28, '#bfb7a8', 4, 2);
+        px(ctx, 18, 28, '#bfb7a8', 4, 2);
+        // Spine & ivory ribcage with worn leather belt
+        px(ctx, 15, 13, '#e8e2d5', 2, 9);
+        for (const ry of [14, 17, 20]) {
+          px(ctx, 11, ry, '#f2ece1', 10, 2);
+          px(ctx, 12, ry, '#ffffff', 6, 1);
+        }
+        px(ctx, 11, 21, '#6e4a2a', 10, 2);
+        px(ctx, 15, 21, '#d9b452', 2, 2);
+        // Left arm with cracked wooden round buckler
+        px(ctx, 8, 15, '#d9d2c5', 3, 6);
+        fillPixelEllipse(ctx, 6, 19, 4, 5, '#6e4726');
+        fillPixelEllipse(ctx, 6, 19, 3, 4, '#8f6036');
+        px(ctx, 5, 18, '#b8c4d4', 2, 2);
+        px(ctx, 4, 16, '#422914', 1, 5); // crack
+        // Right bone arm hoisting a gleaming iron broadsword!
+        px(ctx, 21, 15, '#d9d2c5', 3, 6);
+        px(ctx, 25, 6, '#dbe5f0', 2, 13);
+        px(ctx, 25, 6, '#ffffff', 1, 11);
+        px(ctx, 27, 8, '#8d9cb0', 1, 11);
+        px(ctx, 23, 18, '#c9973e', 6, 2);
+        px(ctx, 25, 20, '#5c3c22', 2, 3);
+        // Grinning skull with glowing ember pinpricks
+        fillPixelEllipse(ctx, 16, 8, 6, 5, '#f2ece1');
+        px(ctx, 13, 4, '#ffffff', 6, 2);
+        px(ctx, 12, 8, '#1a1614', 3, 2);
+        px(ctx, 17, 8, '#1a1614', 3, 2);
+        px(ctx, 13, 8, '#ff784f', 1, 1);
+        px(ctx, 18, 8, '#ff784f', 1, 1);
+        px(ctx, 13, 12, '#cfc8ba', 6, 2);
+      }),
+      '#181617'
+    )
+  );
+  m.set(
+    'skeleton_sword_attack',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Lunging bone stance
+        px(ctx, 9, 22, '#e8e2d5', 3, 7);
+        px(ctx, 19, 22, '#e8e2d5', 3, 7);
+        px(ctx, 8, 28, '#bfb7a8', 4, 2);
+        px(ctx, 19, 28, '#bfb7a8', 4, 2);
+        px(ctx, 14, 13, '#e8e2d5', 2, 9);
+        for (const ry of [14, 17, 20]) {
+          px(ctx, 10, ry, '#f2ece1', 10, 2);
+        }
+        fillPixelEllipse(ctx, 6, 18, 4, 5, '#8f6036');
+        px(ctx, 5, 17, '#b8c4d4', 2, 2);
+        // Skull tilted forward
+        fillPixelEllipse(ctx, 16, 8, 6, 5, '#f2ece1');
+        px(ctx, 13, 8, '#ff784f', 2, 2);
+        px(ctx, 18, 8, '#ff784f', 2, 2);
+        // Forward horizontal sword slash!
+        px(ctx, 20, 16, '#d9d2c5', 4, 3);
+        px(ctx, 22, 13, '#c9973e', 2, 8);
+        px(ctx, 24, 15, '#ffffff', 7, 2);
+        px(ctx, 24, 17, '#9aa8ba', 7, 1);
+      }),
+      '#181617'
+    )
+  );
+
+  // Goblin Footman (Meadows Melee): Spiked iron cap, round shield, heavy notched cleaver!
+  m.set(
+    'goblin_melee',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 11, 23, '#4f8536', 3, 4);
+        px(ctx, 18, 23, '#4f8536', 3, 4);
+        px(ctx, 10, 27, '#422c1b', 4, 3);
+        px(ctx, 18, 27, '#422c1b', 4, 3);
+        // Studded leather jerkin
+        px(ctx, 10, 15, '#593b22', 12, 9);
+        px(ctx, 11, 15, '#7a5230', 8, 5);
+        px(ctx, 10, 20, '#362112', 12, 2);
+        px(ctx, 15, 20, '#e5b94c', 2, 2);
+        // Round spiked iron shield on left
+        fillPixelEllipse(ctx, 7, 19, 4, 5, '#5b6470');
+        fillPixelEllipse(ctx, 7, 19, 3, 4, '#7d8896');
+        px(ctx, 6, 18, '#e2e8f0', 2, 2);
+        // Wide notched cleaver sword on right
+        px(ctx, 22, 16, '#5c9640', 3, 5);
+        px(ctx, 25, 9, '#b8c4d1', 4, 10);
+        px(ctx, 25, 9, '#ffffff', 1, 9);
+        px(ctx, 28, 12, '#3d444d', 1, 2); // blade notch
+        px(ctx, 24, 18, '#6e492b', 4, 2);
+        // Pointed ears + spiked iron cap
+        px(ctx, 5, 10, '#4c8034', 5, 3);
+        px(ctx, 22, 10, '#4c8034', 5, 3);
+        fillPixelEllipse(ctx, 16, 11, 6, 5, '#5c9640');
+        px(ctx, 10, 5, '#5b6470', 12, 4);
+        px(ctx, 11, 5, '#94a3b8', 8, 2);
+        px(ctx, 15, 2, '#cbd5e1', 2, 4); // helmet spike
+        px(ctx, 12, 11, '#facc15', 2, 2);
+        px(ctx, 18, 11, '#facc15', 2, 2);
+      }),
+      '#172112'
+    )
+  );
+  m.set(
+    'goblin_melee_attack',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 10, 23, '#4f8536', 3, 4);
+        px(ctx, 19, 23, '#4f8536', 3, 4);
+        px(ctx, 9, 27, '#422c1b', 4, 3);
+        px(ctx, 19, 27, '#422c1b', 4, 3);
+        px(ctx, 10, 15, '#7a5230', 12, 9);
+        fillPixelEllipse(ctx, 7, 18, 4, 5, '#7d8896');
+        px(ctx, 5, 10, '#4c8034', 5, 3);
+        fillPixelEllipse(ctx, 16, 11, 6, 5, '#5c9640');
+        px(ctx, 10, 5, '#5b6470', 12, 4);
+        px(ctx, 15, 2, '#cbd5e1', 2, 4);
+        px(ctx, 13, 11, '#ff5947', 2, 2);
+        px(ctx, 19, 11, '#ff5947', 2, 2);
+        // Lunging forward cleaver chop!
+        px(ctx, 21, 15, '#5c9640', 4, 3);
+        px(ctx, 24, 13, '#ffffff', 7, 4);
+        px(ctx, 24, 16, '#8d9cb0', 7, 2);
+      }),
+      '#172112'
+    )
+  );
+
+  // Briar Brute (Meadows Heavy Melee): Broad mossy woodland troll wielding a spiked oak club!
+  m.set(
+    'briar_brute',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Thick mossy legs
+        px(ctx, 8, 22, '#3c6134', 6, 8);
+        px(ctx, 18, 22, '#3c6134', 6, 8);
+        px(ctx, 7, 27, '#2a4524', 7, 3);
+        px(ctx, 18, 27, '#2a4524', 7, 3);
+        // Hulking bark-and-moss torso
+        fillPixelEllipse(ctx, 16, 17, 9, 8, '#46733b');
+        fillPixelEllipse(ctx, 15, 15, 7, 5, '#5d944c');
+        px(ctx, 9, 10, '#74b856', 14, 3); // mossy shoulder tufts
+        px(ctx, 10, 21, '#5c3c20', 12, 3); // vine belt
+        // Heavy head & glowing amber eyes + tusks
+        fillPixelEllipse(ctx, 16, 9, 6, 5, '#4c7a40');
+        px(ctx, 12, 8, '#fbbf24', 2, 2);
+        px(ctx, 18, 8, '#fbbf24', 2, 2);
+        px(ctx, 13, 12, '#f5eedc', 2, 2);
+        px(ctx, 17, 12, '#f5eedc', 2, 2);
+        // Massive thorny oak warclub!
+        px(ctx, 23, 14, '#4c7a40', 4, 7);
+        px(ctx, 25, 4, '#6b4222', 5, 16);
+        px(ctx, 26, 5, '#966136', 2, 13);
+        px(ctx, 24, 6, '#e2e8f0', 2, 2); // thorn spike
+        px(ctx, 29, 9, '#e2e8f0', 2, 2);
+      }),
+      '#142111'
+    )
+  );
+
+  // Ashen Orc Marauder (Ruins Melee): Crimson-plated tusked orc warrior with heavy crescent battleaxe!
+  m.set(
+    'orc_marauder',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 10, 22, '#3b2c2a', 5, 8);
+        px(ctx, 17, 22, '#3b2c2a', 5, 8);
+        px(ctx, 9, 27, '#261c1a', 6, 3);
+        px(ctx, 17, 27, '#261c1a', 6, 3);
+        // Iron & crimson warplate torso
+        px(ctx, 8, 13, '#6e2323', 16, 10);
+        px(ctx, 10, 14, '#993232', 12, 6);
+        px(ctx, 6, 12, '#4b5563', 5, 4); // spiked pauldrons
+        px(ctx, 21, 12, '#4b5563', 5, 4);
+        px(ctx, 8, 20, '#362319', 16, 2);
+        px(ctx, 14, 20, '#f59e0b', 4, 2);
+        // Tusked dark-green orc head
+        fillPixelEllipse(ctx, 16, 8, 6, 5, '#476e38');
+        fillPixelEllipse(ctx, 15, 7, 4, 3, '#5d8f49');
+        px(ctx, 12, 8, '#ef4444', 2, 2);
+        px(ctx, 18, 8, '#ef4444', 2, 2);
+        px(ctx, 12, 11, '#f8fafc', 2, 2); // upturned tusks
+        px(ctx, 18, 11, '#f8fafc', 2, 2);
+        // Crescent war battleaxe held upright!
+        px(ctx, 24, 6, '#5c3c22', 2, 18);
+        px(ctx, 26, 6, '#cbd5e1', 5, 8);
+        px(ctx, 29, 7, '#ffffff', 2, 6);
+        px(ctx, 26, 8, '#94a3b8', 3, 4);
+      }),
+      '#1a1111'
+    )
+  );
+  m.set(
+    'orc_marauder_attack',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 9, 22, '#3b2c2a', 5, 8);
+        px(ctx, 18, 22, '#3b2c2a', 5, 8);
+        px(ctx, 8, 13, '#993232', 15, 10);
+        px(ctx, 6, 12, '#4b5563', 5, 4);
+        fillPixelEllipse(ctx, 16, 8, 6, 5, '#476e38');
+        px(ctx, 13, 8, '#ef4444', 2, 2);
+        px(ctx, 19, 8, '#ef4444', 2, 2);
+        px(ctx, 13, 11, '#f8fafc', 2, 2);
+        px(ctx, 19, 11, '#f8fafc', 2, 2);
+        // Sweeping battleaxe cleave forward!
+        px(ctx, 21, 15, '#5c3c22', 6, 2);
+        px(ctx, 25, 10, '#cbd5e1', 6, 10);
+        px(ctx, 29, 11, '#ffffff', 2, 8);
+      }),
+      '#1a1111'
+    )
+  );
+
+  // Crypt Dreadblade (Ruins Heavy Melee): Horned obsidian undead knight with glowing violet greatsword!
+  m.set(
+    'dread_knight',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Dark tattered cloak & obsidian greaves
+        px(ctx, 9, 14, '#241830', 14, 14);
+        px(ctx, 10, 22, '#3b4252', 4, 8);
+        px(ctx, 18, 22, '#3b4252', 4, 8);
+        // Runic dark steel chestplate
+        px(ctx, 9, 13, '#2e3440', 14, 10);
+        px(ctx, 10, 14, '#4c566a', 10, 6);
+        px(ctx, 14, 15, '#c084fc', 4, 4); // cursed chest sigil
+        px(ctx, 7, 12, '#4c566a', 4, 4);
+        px(ctx, 21, 12, '#4c566a', 4, 4);
+        // Horned obsidian helm + violet visor glow
+        px(ctx, 8, 2, '#94a3b8', 3, 5);
+        px(ctx, 21, 2, '#94a3b8', 3, 5);
+        px(ctx, 10, 4, '#2e3440', 12, 9);
+        px(ctx, 11, 5, '#4c566a', 8, 4);
+        px(ctx, 11, 8, '#110c17', 10, 2);
+        px(ctx, 12, 8, '#d8b4fe', 2, 2);
+        px(ctx, 18, 8, '#d8b4fe', 2, 2);
+        // Tall cursed rune greatsword!
+        px(ctx, 26, 2, '#a855f7', 3, 18);
+        px(ctx, 27, 3, '#f3e8ff', 1, 16);
+        px(ctx, 23, 19, '#94a3b8', 8, 2);
+      }),
+      '#120c1c'
+    )
+  );
+
+  // Sunblade Marauder (Sunscorched Dunes Melee): Desert duelist with crimson turban & golden scimitar!
+  m.set(
+    'desert_raider',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 11, 22, '#a16207', 4, 7);
+        px(ctx, 17, 22, '#a16207', 4, 7);
+        px(ctx, 10, 28, '#5c3416', 5, 2);
+        px(ctx, 17, 28, '#5c3416', 5, 2);
+        // Desert silk vest & gilded sash
+        px(ctx, 9, 13, '#b45309', 14, 10);
+        px(ctx, 11, 14, '#f59e0b', 10, 6);
+        px(ctx, 9, 19, '#991b1b', 14, 3);
+        px(ctx, 14, 19, '#fde047', 4, 3);
+        // Wrapped turban & veiled fierce eyes
+        fillPixelEllipse(ctx, 16, 7, 7, 5, '#dc2626');
+        px(ctx, 11, 4, '#f87171', 8, 2);
+        px(ctx, 15, 5, '#fde047', 2, 2); // gold turban jewel
+        px(ctx, 11, 9, '#d9a473', 10, 4);
+        px(ctx, 12, 10, '#1c1917', 2, 2);
+        px(ctx, 18, 10, '#1c1917', 2, 2);
+        px(ctx, 10, 12, '#7c2d12', 12, 2); // face veil
+        // Gleaming curved sun-scimitar!
+        px(ctx, 23, 15, '#d9a473', 3, 5);
+        px(ctx, 25, 6, '#fde68a', 3, 11);
+        px(ctx, 27, 4, '#ffffff', 3, 7);
+        px(ctx, 24, 17, '#f59e0b', 5, 2);
+      }),
+      '#24140a'
+    )
+  );
+
+  // Frostfang Berserker (Frostpeak Summit Melee): Fur-mantled ice barbarian dual-wielding twin frost axes!
+  m.set(
+    'frost_berserker',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 10, 22, '#334155', 4, 7);
+        px(ctx, 18, 22, '#334155', 4, 7);
+        px(ctx, 9, 27, '#475569', 5, 3);
+        px(ctx, 18, 27, '#475569', 5, 3);
+        // Frost-fur mantle & leather harness
+        px(ctx, 8, 12, '#cbd5e1', 16, 4);
+        px(ctx, 9, 12, '#f8fafc', 12, 2);
+        px(ctx, 10, 15, '#1e3a5f', 12, 8);
+        px(ctx, 11, 16, '#38bdf8', 10, 2); // warpaint stripe
+        px(ctx, 10, 20, '#473120', 12, 2);
+        // Horned frost-iron helm & icy beard
+        px(ctx, 8, 3, '#e2e8f0', 3, 4);
+        px(ctx, 21, 3, '#e2e8f0', 3, 4);
+        px(ctx, 11, 4, '#475569', 10, 5);
+        px(ctx, 11, 8, '#e2b89b', 10, 4);
+        px(ctx, 12, 9, '#38bdf8', 2, 2);
+        px(ctx, 18, 9, '#38bdf8', 2, 2);
+        px(ctx, 11, 11, '#94a3b8', 10, 3); // braided frost beard
+        // Twin frost-edged handaxes (left + right!)
+        px(ctx, 4, 10, '#5c3c22', 2, 12);
+        px(ctx, 1, 9, '#7dd3fc', 4, 6);
+        px(ctx, 1, 10, '#ffffff', 1, 4);
+        px(ctx, 26, 10, '#5c3c22', 2, 12);
+        px(ctx, 27, 9, '#7dd3fc', 4, 6);
+        px(ctx, 30, 10, '#ffffff', 1, 4);
+      }),
+      '#0b1626'
+    )
+  );
+
   return m;
 }
 
@@ -1922,6 +2241,7 @@ export class SpriteAtlas {
   public readonly classAttackFrames = new Map<ClassId, HTMLCanvasElement>();
   public readonly knightBlockSprite: HTMLCanvasElement;
   public readonly monsters: Map<string, HTMLCanvasElement>;
+  public readonly monsterHitFlashes = new Map<string, HTMLCanvasElement>();
   public readonly npcs = new Map<string, HTMLCanvasElement>();
   public readonly objects: Map<string, HTMLCanvasElement>;
 
@@ -1970,6 +2290,15 @@ export class SpriteAtlas {
     this.npcs.set('npc_exchange', drawNpc32('exchange'));
 
     this.monsters = buildMonsters32();
+    for (const [key, spriteCanvas] of this.monsters.entries()) {
+      const flash = makeCanvas(spriteCanvas.width, spriteCanvas.height, (ctx) => {
+        ctx.drawImage(spriteCanvas, 0, 0);
+        ctx.globalCompositeOperation = 'source-in';
+        ctx.fillStyle = '#fff9eb';
+        ctx.fillRect(0, 0, spriteCanvas.width, spriteCanvas.height);
+      });
+      this.monsterHitFlashes.set(key, flash);
+    }
     this.objects = buildObjects32();
   }
 }

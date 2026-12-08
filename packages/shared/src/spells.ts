@@ -73,19 +73,28 @@ export const SPELLS: Record<string, SpellDef> = {
   knight_mystic_taunt: {
     id: 'knight_mystic_taunt',
     classId: 'knight',
-    name: 'Mystic Taunt',
-    unlockLevel: 4,
-    mpCost: 14,
-    cooldownMs: 8000,
-    range: 4,
-    aoeRadius: 4,
-    powerMultiplier: 0.7,
+    name: 'Provoking Taunt',
+    unlockLevel: 1,
+    mpCost: 10,
+    cooldownMs: 7000,
+    range: 6.5,
+    aoeRadius: 6.5,
+    powerMultiplier: 0.65,
     kind: 'taunt',
-    description: 'Draws aggro from monsters within 4 tiles and raises an Aegis barrier.',
+    description:
+      'Pulls aggro from all enemies within 6.5 tiles for 6s with massive threat, raising an Aegis barrier & Iron Resolve (+18 DEF, 15% DR, 2× Threat).',
     color: '#f59e0b',
     icon: 'shield',
     shieldAmount: 55,
-    buffDurationMs: 6000
+    buffDurationMs: 6000,
+    buffSpec: {
+      id: 'tank_taunt_resolve',
+      name: 'Iron Resolve',
+      iconKey: 'shield_circle',
+      description: 'Tank Stance: +18 DEF, 15% Damage Reduction & 2× Threat generation.',
+      defenseBonus: 18,
+      damageReductionPct: 0.15
+    }
   },
   knight_circle_of_protection: {
     id: 'knight_circle_of_protection',
