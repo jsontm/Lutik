@@ -115,6 +115,7 @@ const ZOOM_STEPS = [1.0, 1.25, 0.82];
 export class WorldRenderer {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly smoothPos = new Map<string, VisualPos>();
+  private readonly monsterMoveSpeed = new Map<string, number>();
   private readonly petTrailPos = new Map<string, VisualPos>();
   private readonly locomotion = new Map<string, LocomotionTrack>();
   private readonly trails: TrailParticle[] = [];
@@ -421,6 +422,7 @@ export class WorldRenderer {
     this.camY = y * this.tileSize + this.tileSize / 2;
     this.camInitialized = true;
     this.smoothPos.clear();
+    this.monsterMoveSpeed.clear();
     this.locomotion.clear();
     this.trails.length = 0;
     this.localStickVx = 0;
@@ -617,7 +619,7 @@ export class WorldRenderer {
       cur.x = tx;
       cur.y = ty;
     } else {
-      const blend = 1 - Math.exp(-14 * dtSec);
+      const blend = 1 - Math.exp(-16 * dtSec);
       cur.x += dx * blend;
       cur.y += dy * blend;
     }
@@ -2260,7 +2262,15 @@ export class WorldRenderer {
     for (const mon of this.snapshot.monsters) {
       const isCharging = mon.chargeState === 'charging';
       const isChargeWindup = mon.chargeState === 'windup';
+      const prevVp = this.smoothPos.get(mon.id);
+      const prevX = prevVp ? prevVp.x : mon.x;
+      const prevY = prevVp ? prevVp.y : mon.y;
       const vp = this.getInterpolated(mon.id, mon.x, mon.y, isCharging ? dtSec * 2.4 : dtSec);
+      const instantSpeed = dtSec > 0.001 ? Math.hypot(vp.x - prevX, vp.y - prevY) / dtSec : 0;
+      const prevSmoothSpeed = this.monsterMoveSpeed.get(mon.id) ?? 0;
+      const smoothSpeed = prevSmoothSpeed + (instantSpeed - prevSmoothSpeed) * Math.min(1, dtSec * 12);
+      this.monsterMoveSpeed.set(mon.id, smoothSpeed);
+
       const px = vp.x * ts;
       const py = vp.y * ts;
       const scale = mon.isWorldBoss ? 1.65 : mon.isBoss ? 1.45 : mon.isSuperior ? 1.34 : mon.isElite ? 1.15 : 1;
@@ -2309,12 +2319,30 @@ export class WorldRenderer {
       const hitFlashImg = this.atlas.monsterHitFlashes.get(spriteKey) ?? this.atlas.monsterHitFlashes.get(mon.sprite);
 
       // Compute dynamic animation offset, squash-and-stretch & tilt
+      const monSeed = mon.id.charCodeAt(mon.id.length - 1) * 0.73;
       let offsetX = 0;
-      let offsetY = mon.isTrainingDummy ? 0 : Math.sin(now / 240 + mon.x * 2) * 1.4;
+      let offsetY = 0;
       let scaleX = 1;
       let scaleY = 1;
       let tiltRad = 0;
       let muzzleAlpha = 0;
+
+      if (!mon.isTrainingDummy) {
+        if (smoothSpeed >= 1.35) {
+          // Active aggro walking stride
+          const stride = Math.sin(now / 115 + monSeed);
+          offsetY = -Math.abs(stride) * 2.8;
+          tiltRad = stride * 0.06;
+        } else if (smoothSpeed >= 0.22) {
+          // Relaxed idle strolling step
+          const stroll = Math.sin(now / 195 + monSeed);
+          offsetY = -Math.abs(stroll) * 1.65;
+          tiltRad = stroll * 0.032;
+        } else {
+          // Calm standing still breathing
+          offsetY = Math.sin(now / 520 + monSeed) * 0.55;
+        }
+      }
 
       if (isChargeWindup) {
         // Tense crouch + rapid snorting shake + kicking hoof dust!
@@ -2469,9 +2497,9 @@ export class WorldRenderer {
       yItems.push({
         sortY: (vp.y + 0.98) * ts,
         draw: () => {
-          // Diablo Elite Champion / Treasure Goblin / OSRS Superior Slayer / World Boss ground aura rings
+          // Diablo Elite Champion / Treasure Goblin / OSRS Superior Slayer / World Boss outer prestige aura rings
           if (mon.isWorldBoss || mon.isSuperior || mon.isElite || mon.isTreasureGoblin) {
-            const auraPulse = 0.58 + 0.34 * Math.sin(now / 160 + mon.x * 2);
+            const auraPulse = 0.56 + 0.32 * Math.sin(now / 160 + mon.x * 2);
             const auraColor = mon.isWorldBoss
               ? '#facc15'
               : mon.isSuperior
@@ -2481,7 +2509,7 @@ export class WorldRenderer {
                   : mon.isBoss
                     ? '#f59e0b'
                     : '#fbbf24';
-            const rx = mon.isWorldBoss ? ts * 0.84 : mon.isBoss ? ts * 0.68 : mon.isSuperior ? ts * 0.6 : ts * 0.48;
+            const rx = mon.isWorldBoss ? ts * 0.88 : mon.isBoss ? ts * 0.72 : mon.isSuperior ? ts * 0.64 : ts * 0.54;
             ctx.save();
             ctx.globalAlpha = auraPulse;
             ctx.strokeStyle = auraColor;
@@ -2489,15 +2517,57 @@ export class WorldRenderer {
             ctx.beginPath();
             ctx.ellipse(px + ts / 2, py + ts - 3, rx, rx * 0.48, 0, 0, Math.PI * 2);
             ctx.stroke();
-            ctx.fillStyle = `${auraColor}2a`;
+            ctx.fillStyle = `${auraColor}24`;
             ctx.fill();
             ctx.restore();
           }
+
+          // Clear color-coded Aggro Status Circle under every combat monster:
+          // Calm Cool Blue = Unaggroed (idle/wandering), Crimson Red = Aggroed on You, Amber Orange = Aggroed on Ally
+          const aggroBaseR = mon.isWorldBoss ? ts * 0.68 : mon.isBoss ? ts * 0.54 : mon.isSuperior ? ts * 0.48 : ts * 0.39;
+          if (!mon.isTrainingDummy && !mon.isTreasureGoblin) {
+            const isAggroSelf = Boolean(mon.targetPlayerId) && mon.targetPlayerId === this.self?.id;
+            const isAggroOther = Boolean(mon.targetPlayerId) && mon.targetPlayerId !== this.self?.id;
+            const ringR = isAggroSelf
+              ? aggroBaseR + Math.sin(now / 150) * 1.4
+              : isAggroOther
+                ? aggroBaseR + Math.sin(now / 190) * 1.0
+                : aggroBaseR;
+            const ringCy = py + ts - 3;
+            const ringCx = px + ts / 2;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.ellipse(ringCx, ringCy, ringR, ringR * 0.48, 0, 0, Math.PI * 2);
+            ctx.fillStyle = isAggroSelf
+              ? 'rgba(239, 68, 68, 0.22)'
+              : isAggroOther
+                ? 'rgba(249, 115, 22, 0.16)'
+                : 'rgba(125, 211, 252, 0.08)';
+            ctx.fill();
+            // Dark contrast backing so ring pops cleanly on grass, stone, sand, and snow alike
+            ctx.strokeStyle = isAggroSelf
+              ? 'rgba(20, 6, 6, 0.52)'
+              : isAggroOther
+                ? 'rgba(24, 12, 4, 0.45)'
+                : 'rgba(10, 20, 32, 0.38)';
+            ctx.lineWidth = isAggroSelf ? 4.2 : isAggroOther ? 3.8 : 3.2;
+            ctx.stroke();
+            ctx.strokeStyle = isAggroSelf
+              ? 'rgba(239, 68, 68, 0.95)'
+              : isAggroOther
+                ? 'rgba(249, 115, 22, 0.9)'
+                : 'rgba(125, 211, 252, 0.68)';
+            ctx.lineWidth = isAggroSelf ? 2.4 : isAggroOther ? 2.1 : 1.7;
+            ctx.stroke();
+            ctx.restore();
+          }
+
           // Glowing amber Knight Provoke ring when taunted!
           if (isTaunted) {
-            const tr = (mon.isBoss ? ts * 0.62 : ts * 0.45) + Math.sin(now / 130) * 2;
+            const tr = aggroBaseR + 4 + Math.sin(now / 130) * 1.6;
             ctx.save();
-            ctx.strokeStyle = 'rgba(251, 191, 36, 0.92)';
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.94)';
             ctx.lineWidth = 2.2;
             ctx.setLineDash([4, 3]);
             ctx.beginPath();
@@ -2505,13 +2575,20 @@ export class WorldRenderer {
             ctx.stroke();
             ctx.restore();
           }
+          // Outer golden-ivory target selection ring (distinct from inner aggro status color!)
           if (isTargeted) {
-            const r = (mon.isBoss ? ts * 0.58 : ts * 0.42) + Math.sin(now / 150) * 2;
-            ctx.strokeStyle = '#ff6b6b';
-            ctx.lineWidth = 2.5;
+            const r = aggroBaseR + 5.5 + Math.sin(now / 150) * 1.5;
+            ctx.save();
+            ctx.setLineDash([6, 4]);
             ctx.beginPath();
-            ctx.ellipse(px + ts / 2, py + ts - 3, r, r * 0.5, 0, 0, Math.PI * 2);
+            ctx.ellipse(px + ts / 2, py + ts - 3, r, r * 0.49, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(18, 12, 6, 0.55)';
+            ctx.lineWidth = 3.8;
             ctx.stroke();
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 2.0;
+            ctx.stroke();
+            ctx.restore();
           }
           this.drawShadow(
             ctx,

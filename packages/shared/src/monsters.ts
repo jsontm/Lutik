@@ -1,4 +1,7 @@
+import { PLAYER_SPEED_TILES_PER_SEC } from './maps.js';
 import type { ProjectileStyle, Rarity } from './types.js';
+
+export const MONSTER_IDLE_WALK_SPEED = 0.82; // calm slow stroll when unaggroed
 
 export interface LootDropEntry {
   templateId: string;
@@ -52,6 +55,7 @@ export interface MonsterTemplate {
   preferredRange?: number; // ranged skirmishers keep comfortable spacing
   attackCooldownMs: number;
   moveIntervalMs: number;
+  walkSpeed?: number; // continuous aggro walk speed in tiles/sec (defaults to PLAYER_SPEED_TILES_PER_SEC for melee)
   aggroRange: number;
   xpReward: number;
   goldMin: number;
@@ -67,6 +71,19 @@ export interface MonsterTemplate {
   slam?: EnemySlamSpec;
   drops: LootDropEntry[];
   zoneTags: string[];
+}
+
+/**
+ * Returns the monster's continuous aggro walk speed in tiles/sec.
+ * Melee monsters walk smoothly at the same speed as players (PLAYER_SPEED_TILES_PER_SEC),
+ * ranged monsters stroll slightly slower to maintain spacing, and Haste elites move 22% faster.
+ */
+export function getMonsterWalkSpeed(tpl: MonsterTemplate, isHaste = false): number {
+  if (tpl.isTrainingDummy) return 0;
+  const base =
+    tpl.walkSpeed ??
+    (tpl.projectile ? 1.85 : tpl.isBoss ? 2.02 : PLAYER_SPEED_TILES_PER_SEC);
+  return Number((base * (isHaste ? 1.22 : 1)).toFixed(3));
 }
 
 export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
@@ -179,10 +196,10 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     charge: {
       minRange: 1.7,
       maxRange: 5.5,
-      windupMs: 750,
-      speed: 7.8,
+      windupMs: 850,
+      speed: 7.4,
       distance: 5.2,
-      cooldownMs: 4200,
+      cooldownMs: 9500,
       damageMult: 1.45,
       label: 'CHARGE!'
     },
@@ -672,6 +689,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     attackRange: 1.0,
     attackCooldownMs: 2500,
     moveIntervalMs: 680,
+    walkSpeed: 2.55,
     aggroRange: 7.5,
     xpReward: 240,
     goldMin: 180,
@@ -804,18 +822,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     respawnMs: 23_000,
     isBoss: false,
     sprite: 'stalker',
-    combatRole: 'Dune Dash Predator',
+    combatRole: 'Desert Stalker',
     meleeColor: '#fcd34d',
-    charge: {
-      minRange: 1.9,
-      maxRange: 6.0,
-      windupMs: 700,
-      speed: 8.4,
-      distance: 5.6,
-      cooldownMs: 4000,
-      damageMult: 1.5,
-      label: 'MIRAGE DASH!'
-    },
     drops: [
       { templateId: 'starlight_stone', chance: 0.34 },
       { templateId: 'safe_charm', chance: 0.08 },
@@ -950,18 +958,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     respawnMs: 27_000,
     isBoss: false,
     sprite: 'rime_knight',
-    combatRole: 'Glacial Lance Vanguard',
+    combatRole: 'Frostplate Vanguard',
     meleeColor: '#38bdf8',
-    charge: {
-      minRange: 2.0,
-      maxRange: 6.2,
-      windupMs: 720,
-      speed: 8.6,
-      distance: 5.8,
-      cooldownMs: 4400,
-      damageMult: 1.55,
-      label: 'GLACIAL LANCE!'
-    },
     drops: [
       { templateId: 'starlight_stone', chance: 0.42 },
       { templateId: 'safe_charm', chance: 0.12 },
