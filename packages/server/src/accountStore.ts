@@ -13,6 +13,7 @@ import {
   type CharacterStore,
   type ClassId,
   type GuildState,
+  type MarketPersistState,
   type PlayerState
 } from '@lutik/shared';
 import { normalizeEmail } from './auth.js';
@@ -155,6 +156,7 @@ export class MemoryAccountStore implements AccountStore {
   protected readonly accounts = new Map<string, AccountRecord>();
   protected readonly characters = new Map<string, StoredCharacterRecord>();
   protected readonly guilds = new Map<string, GuildState>();
+  protected market: MarketPersistState = { listings: [], mailbox: [], recentSales: [] };
 
   async init(): Promise<void> {}
   async close(): Promise<void> {}
@@ -332,6 +334,18 @@ export class MemoryAccountStore implements AccountStore {
       this.guilds.set(g.id, structuredClone(g));
     }
   }
+
+  async loadMarket(): Promise<MarketPersistState> {
+    return structuredClone(this.market);
+  }
+
+  async saveMarket(state: MarketPersistState): Promise<void> {
+    this.market = structuredClone(state);
+  }
+
+  async listAllCharacters(): Promise<PlayerState[]> {
+    return Array.from(this.characters.values()).map((ch) => normalizeLoadedPlayer(structuredClone(ch.state)));
+  }
 }
 
 // =============================================================================
@@ -341,6 +355,7 @@ interface FileStorePayload {
   accounts: AccountRecord[];
   characters: StoredCharacterRecord[];
   guilds?: GuildState[];
+  market?: MarketPersistState;
 }
 
 export class FileAccountStore extends MemoryAccountStore {
@@ -370,6 +385,11 @@ export class FileAccountStore extends MemoryAccountStore {
       for (const g of data.guilds ?? []) {
         this.guilds.set(g.id, g);
       }
+      this.market = {
+        listings: Array.isArray(data.market?.listings) ? data.market.listings : [],
+        mailbox: Array.isArray(data.market?.mailbox) ? data.market.mailbox : [],
+        recentSales: Array.isArray(data.market?.recentSales) ? data.market.recentSales : []
+      };
     } catch {
       // Fresh database file will be created on first write
     }
@@ -379,7 +399,8 @@ export class FileAccountStore extends MemoryAccountStore {
     const payload: FileStorePayload = {
       accounts: Array.from(this.accounts.values()),
       characters: Array.from(this.characters.values()),
-      guilds: Array.from(this.guilds.values())
+      guilds: Array.from(this.guilds.values()),
+      market: this.market
     };
     const serialized = JSON.stringify(payload, null, 2);
     this.writeQueue = this.writeQueue
@@ -433,6 +454,11 @@ export class FileAccountStore extends MemoryAccountStore {
 
   override async saveGuilds(guilds: GuildState[]): Promise<void> {
     await super.saveGuilds(guilds);
+    await this.persist();
+  }
+
+  override async saveMarket(state: MarketPersistState): Promise<void> {
+    await super.saveMarket(state);
     await this.persist();
   }
 
@@ -521,6 +547,12 @@ export class PostgresAccountStore implements AccountStore {
         ON lutik_characters (account_id);
 
       CREATE TABLE IF NOT EXISTS lutik_guilds (
+        id TEXT PRIMARY KEY,
+        state_json JSONB NOT NULL,
+        updated_at BIGINT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS lutik_market (
         id TEXT PRIMARY KEY,
         state_json JSONB NOT NULL,
         updated_at BIGINT NOT NULL
@@ -732,5 +764,32 @@ export class PostgresAccountStore implements AccountStore {
         [g.id, JSON.stringify(g), now]
       );
     }
+  }
+
+  async loadMarket(): Promise<MarketPersistState> {
+    const res = await this.pool.query<{ state_json: Partial<MarketPersistState> }>(
+      'SELECT state_json FROM lutik_market WHERE id = $1 LIMIT 1',
+      ['global']
+    );
+    const data = res.rows[0]?.state_json;
+    return {
+      listings: Array.isArray(data?.listings) ? structuredClone(data.listings) : [],
+      mailbox: Array.isArray(data?.mailbox) ? structuredClone(data.mailbox) : [],
+      recentSales: Array.isArray(data?.recentSales) ? structuredClone(data.recentSales) : []
+    };
+  }
+
+  async saveMarket(state: MarketPersistState): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO lutik_market (id, state_json, updated_at)
+       VALUES ($1, $2::jsonb, $3)
+       ON CONFLICT (id) DO UPDATE SET state_json = EXCLUDED.state_json, updated_at = EXCLUDED.updated_at`,
+      ['global', JSON.stringify(state), Date.now()]
+    );
+  }
+
+  async listAllCharacters(): Promise<PlayerState[]> {
+    const res = await this.pool.query<PgCharacterRow>('SELECT * FROM lutik_characters');
+    return res.rows.map((r) => this.mapCharacter(r).state);
   }
 }

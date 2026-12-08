@@ -364,7 +364,18 @@ function drawRanger32(pose: WalkPose): HTMLCanvasElement {
 }
 
 function drawNpc32(
-  role: 'blacksmith' | 'pq' | 'healer' | 'merchant' | 'angler' | 'banker' | 'miner' | 'slayer' | 'zahra' | 'eirik'
+  role:
+    | 'blacksmith'
+    | 'pq'
+    | 'healer'
+    | 'merchant'
+    | 'angler'
+    | 'banker'
+    | 'miner'
+    | 'slayer'
+    | 'zahra'
+    | 'eirik'
+    | 'exchange'
 ): HTMLCanvasElement {
   const c = makeCanvas(32, 32, (ctx) => {
     // Grounded boots on bottom row 27..30 (outline on row 31)
@@ -578,6 +589,26 @@ function drawNpc32(
       px(ctx, 18, 9, '#1c1917', 2, 2);
       px(ctx, 10, 12, '#e2e8f0', 12, 4);
       px(ctx, 12, 13, '#f8fafc', 8, 2);
+    } else if (role === 'exchange') {
+      // Clerk Aurelia: Royal burgundy & gold Grand Exchange vestment, crimson feather cap & golden balance scales
+      px(ctx, 8, 14, '#7f1d1d', 16, 11);
+      px(ctx, 10, 14, '#b91c1c', 12, 9);
+      px(ctx, 14, 15, '#facc15', 4, 9); // gold sash
+      px(ctx, 11, 18, '#450a0a', 10, 2);
+      px(ctx, 14, 18, '#fef08a', 4, 2); // guild seal buckle
+      // Golden balance scales held in right hand
+      px(ctx, 24, 12, '#eab308', 2, 11);
+      px(ctx, 21, 13, '#fde047', 8, 2);
+      px(ctx, 21, 15, '#facc15', 2, 3);
+      px(ctx, 27, 15, '#facc15', 2, 3);
+      // Velvet burgundy merchant beret with gold clasp & flowing dark hair
+      px(ctx, 9, 4, '#991b1b', 14, 4);
+      px(ctx, 11, 3, '#dc2626', 9, 2);
+      px(ctx, 19, 4, '#fde047', 3, 2);
+      px(ctx, 9, 7, '#3b2016', 14, 7);
+      px(ctx, 11, 8, '#f5d0b5', 10, 6);
+      px(ctx, 13, 10, '#1e1b18', 2, 2);
+      px(ctx, 18, 10, '#1e1b18', 2, 2);
     }
   });
 
@@ -1334,6 +1365,134 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     )
   );
 
+  // World Boss 1: Elder Blightwood — Towering ancient treant sovereign with glowing emerald rune-heart & thorny antlers
+  m.set(
+    'wb_blightwood',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Massive gnarled root legs
+        px(ctx, 6, 23, '#3f2e1e', 7, 7);
+        px(ctx, 19, 23, '#3f2e1e', 7, 7);
+        px(ctx, 8, 24, '#5c432b', 3, 5);
+        px(ctx, 21, 24, '#5c432b', 3, 5);
+        // Ancient bark torso with glowing emerald heartwood core
+        px(ctx, 7, 10, '#4a3520', 18, 15);
+        px(ctx, 9, 11, '#6b4e31', 14, 12);
+        px(ctx, 13, 14, '#22c55e', 6, 6);
+        px(ctx, 14, 15, '#bbf7d0', 4, 4);
+        // Heavy mossy club arms
+        px(ctx, 2, 12, '#3f2e1e', 5, 12);
+        px(ctx, 25, 12, '#3f2e1e', 5, 12);
+        px(ctx, 2, 11, '#16a34a', 5, 3);
+        px(ctx, 25, 11, '#16a34a', 5, 3);
+        // Canopy crown & horned branches
+        px(ctx, 4, 3, '#15803d', 24, 6);
+        px(ctx, 7, 1, '#22c55e', 18, 4);
+        px(ctx, 11, 2, '#86efac', 10, 2);
+        // Glowing amber-jade eyes carved into bark
+        px(ctx, 11, 10, '#4ade80', 3, 2);
+        px(ctx, 18, 10, '#4ade80', 3, 2);
+      }),
+      '#131f12'
+    )
+  );
+
+  // World Boss 2: Emberforged Titan — Obsidian volcanic colossus crowned in molten brass & magma fissures
+  m.set(
+    'wb_ember_titan',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Volcanic obsidian greaves
+        px(ctx, 7, 22, '#292524', 7, 8);
+        px(ctx, 18, 22, '#292524', 7, 8);
+        px(ctx, 9, 24, '#f97316', 2, 4);
+        px(ctx, 21, 24, '#f97316', 2, 4);
+        // Colossal furnace chest & lava core
+        px(ctx, 5, 10, '#1c1917', 22, 13);
+        px(ctx, 7, 11, '#44403c', 18, 10);
+        px(ctx, 11, 13, '#ea580c', 10, 6);
+        px(ctx, 13, 14, '#fde047', 6, 4);
+        px(ctx, 15, 15, '#ffffff', 2, 2);
+        // Magma pauldrons & burning gauntlets
+        px(ctx, 1, 9, '#9a3412', 6, 6);
+        px(ctx, 25, 9, '#9a3412', 6, 6);
+        px(ctx, 2, 15, '#292524', 4, 9);
+        px(ctx, 26, 15, '#292524', 4, 9);
+        px(ctx, 2, 21, '#fb923c', 4, 3);
+        px(ctx, 26, 21, '#fb923c', 4, 3);
+        // Crowned magma helm
+        px(ctx, 10, 3, '#292524', 12, 8);
+        px(ctx, 9, 1, '#f97316', 3, 4);
+        px(ctx, 15, 1, '#fde047', 2, 4);
+        px(ctx, 20, 1, '#f97316', 3, 4);
+        px(ctx, 12, 6, '#fde047', 3, 2);
+        px(ctx, 17, 6, '#fde047', 3, 2);
+      }),
+      '#1a0b06'
+    )
+  );
+
+  // World Boss 3: Colossus of the Dunes — Gilded pharaoh sand-guardian with solar disk crown & turquoise runes
+  m.set(
+    'wb_dune_colossus',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Sandstone pillar legs
+        px(ctx, 8, 22, '#b45309', 6, 8);
+        px(ctx, 18, 22, '#b45309', 6, 8);
+        px(ctx, 9, 22, '#f59e0b', 4, 6);
+        px(ctx, 19, 22, '#f59e0b', 4, 6);
+        // Broad golden sandstone torso with turquoise scarab core
+        px(ctx, 6, 10, '#92400e', 20, 13);
+        px(ctx, 8, 11, '#d97706', 16, 10);
+        px(ctx, 9, 11, '#facc15', 14, 3);
+        px(ctx, 13, 14, '#0d9488', 6, 6);
+        px(ctx, 14, 15, '#5eead4', 4, 4);
+        // Winged solar pauldrons & sandstone fists
+        px(ctx, 2, 10, '#facc15', 5, 5);
+        px(ctx, 25, 10, '#facc15', 5, 5);
+        px(ctx, 2, 15, '#b45309', 4, 8);
+        px(ctx, 26, 15, '#b45309', 4, 8);
+        // Radiant sun-disk crest & nemes headdress
+        px(ctx, 13, 1, '#fef08a', 6, 4);
+        px(ctx, 9, 4, '#f59e0b', 14, 7);
+        px(ctx, 11, 5, '#0f766e', 10, 2);
+        px(ctx, 12, 8, '#fef08a', 3, 2);
+        px(ctx, 17, 8, '#fef08a', 3, 2);
+      }),
+      '#241405'
+    )
+  );
+
+  // World Boss 4: Glacier Leviathan — Winged crystalline frostcrown apex wyrm radiating aurora ice!
+  m.set(
+    'wb_glacier_leviathan',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Massive crystalline frost wings
+        px(ctx, 1, 7, '#0284c7', 8, 13);
+        px(ctx, 2, 8, '#7dd3fc', 5, 9);
+        px(ctx, 23, 7, '#0284c7', 8, 13);
+        px(ctx, 25, 8, '#7dd3fc', 5, 9);
+        // Coiled serpent wyrm body & glacial tail
+        px(ctx, 10, 22, '#0369a1', 12, 7);
+        px(ctx, 12, 24, '#38bdf8', 8, 4);
+        px(ctx, 8, 12, '#0c4a6e', 16, 11);
+        px(ctx, 10, 13, '#38bdf8', 12, 9);
+        px(ctx, 13, 15, '#e0f2fe', 6, 5);
+        // Crowned dragon wyrm head & glacier horns
+        px(ctx, 9, 2, '#bae6fd', 3, 5);
+        px(ctx, 20, 2, '#bae6fd', 3, 5);
+        px(ctx, 14, 1, '#ffffff', 4, 4);
+        px(ctx, 10, 5, '#0284c7', 12, 8);
+        px(ctx, 11, 6, '#7dd3fc', 10, 5);
+        px(ctx, 12, 8, '#fef08a', 3, 2);
+        px(ctx, 17, 8, '#fef08a', 3, 2);
+      }),
+      '#081526'
+    )
+  );
+
   return m;
 }
 
@@ -1808,6 +1967,7 @@ export class SpriteAtlas {
     this.npcs.set('npc_slayer', drawNpc32('slayer'));
     this.npcs.set('npc_zahra', drawNpc32('zahra'));
     this.npcs.set('npc_eirik', drawNpc32('eirik'));
+    this.npcs.set('npc_exchange', drawNpc32('exchange'));
 
     this.monsters = buildMonsters32();
     this.objects = buildObjects32();

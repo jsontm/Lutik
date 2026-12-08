@@ -29,6 +29,9 @@ import {
   type FriendStatusEntry,
   type GuildState,
   type GuildSummary,
+  type HiscoreCategory,
+  type HiscoresSnapshot,
+  type MarketSnapshot,
   type NpcDialoguePayload,
   type NpcState,
   type PartyState,
@@ -89,6 +92,7 @@ import {
 import { getMenuIconDataUrl, type MenuIconKey } from './ui/menuIcons';
 import {
   dismissEquipTooltip,
+  focusWorldMapZone,
   getModalTitle,
   isEquipTooltipOpen,
   renderModalContent,
@@ -299,6 +303,15 @@ const pqObjective = document.getElementById('pq-objective')!;
 const pqProgressFill = document.getElementById('pq-progress-fill')!;
 const pqProgressText = document.getElementById('pq-progress-text')!;
 
+const worldBossBanner = document.getElementById('world-boss-banner')!;
+const wbBannerTitle = document.getElementById('wb-banner-title')!;
+const wbBannerTimer = document.getElementById('wb-banner-timer')!;
+const wbBannerSub = document.getElementById('wb-banner-sub')!;
+const wbHpWrap = document.getElementById('wb-hp-wrap')!;
+const wbHpFill = document.getElementById('wb-hp-fill')!;
+const wbHpText = document.getElementById('wb-hp-text')!;
+const btnWbMap = document.getElementById('btn-wb-map') as HTMLButtonElement;
+
 const partySidebar = document.getElementById('party-sidebar')!;
 const hudBuffs = document.getElementById('hud-buffs')!;
 const buffPopover = document.getElementById('buff-popover')!;
@@ -463,7 +476,16 @@ let currentFriends: FriendStatusEntry[] = [];
 let pendingTradeInvites: PendingTradeInvite[] = [];
 let activeTrade: TradeSessionState | null = null;
 let inspectedPlayerSnapshot: PlayerInspectSnapshot | null = null;
+let currentMarket: MarketSnapshot | null = null;
+let currentHiscores: HiscoresSnapshot | null = null;
+let hiscoresCategory: HiscoreCategory = 'overall';
 let chatPrefillText = '';
+
+btnWbMap.addEventListener('click', () => {
+  const wbZone = currentSnapshot?.worldBoss?.zoneId;
+  if (wbZone) focusWorldMapZone(wbZone);
+  openGameModal('world_map');
+});
 let actionPopoverPlayer: PublicPlayer | null = null;
 let inspectedBuffId: string | null = null;
 const chatLog: ChatMessage[] = [];
@@ -1223,6 +1245,17 @@ network.subscribe((msg: ServerMessage) => {
       openGameModal('inspect');
       break;
 
+    case 'market_state':
+      currentMarket = msg.market;
+      if (openWindows.has('market')) renderGameWindow('market');
+      if (openWindows.has('bank')) renderGameWindow('bank');
+      break;
+
+    case 'hiscores_data':
+      currentHiscores = msg.snapshot;
+      if (openWindows.has('skills') && skillsTab === 'hiscores') renderGameWindow('skills');
+      break;
+
     case 'effects':
       renderer.pushEffects(msg.events);
       for (const e of msg.events) {
@@ -1293,6 +1326,7 @@ network.subscribe((msg: ServerMessage) => {
       else if (msg.npc.role === 'merchant') openGameModal('merchant');
       else if (msg.npc.role === 'skilling_vendor' || msg.npc.role === 'miner') openGameModal('skilling_vendor');
       else if (msg.npc.role === 'banker') openGameModal('bank');
+      else if (msg.npc.role === 'exchange_clerk') openGameModal('market');
       else if (msg.npc.role === 'slayer_master') openGameModal('slayer');
       break;
 
@@ -2462,6 +2496,7 @@ function getModalIconKey(id: ModalId): MenuIconKey {
     case 'smithing':
       return 'forge';
     case 'bank':
+    case 'market':
     case 'merchant':
       return 'bank';
     case 'party':
@@ -2692,6 +2727,15 @@ function openGameModal(id: ModalId): void {
     releaseAllAttackInputs(true);
     audio.setFloatingActive(false);
   }
+  if (id === 'market') {
+    if (openWindows.has('bank')) closeGameWindow('bank', true);
+    network.send({ type: 'market_query' });
+  } else if (id === 'bank') {
+    if (openWindows.has('market')) closeGameWindow('market', true);
+    network.send({ type: 'market_query' });
+  } else if (id === 'skills' && skillsTab === 'hiscores') {
+    network.send({ type: 'hiscores_query', category: hiscoresCategory });
+  }
 
   const existing = openWindows.get(id);
   if (existing) {
@@ -2872,7 +2916,7 @@ function closeGameModal(): void {
   syncDockActiveStates();
 }
 
-const STATIC_LIVE_SKIP_WINDOWS = new Set<ModalId>(['chat', 'codex', 'settings', 'dialogue', 'quest_complete']);
+const STATIC_LIVE_SKIP_WINDOWS = new Set<ModalId>(['chat', 'codex', 'settings', 'dialogue', 'quest_complete', 'market']);
 
 function refreshOpenModalIfChanged(): void {
   if (openWindows.size === 0 || !selfPlayer) return;
@@ -2894,6 +2938,7 @@ function refreshOpenModalIfChanged(): void {
   }
   if (!hasLiveWindow) return;
 
+  const wb = currentSnapshot?.worldBoss;
   const sig = JSON.stringify({
     wins: Array.from(openWindows.keys()).sort(),
     lvl: selfPlayer.level,
@@ -2914,6 +2959,7 @@ function refreshOpenModalIfChanged(): void {
     discZ: selfPlayer.discoveredZones ?? [],
     homeCd: Math.max(0, Math.ceil(((selfPlayer.homeTeleportReadyAt ?? 0) - (currentSnapshot?.serverTime ?? Date.now())) / 1000)),
     ftCd: Math.max(0, Math.ceil(((selfPlayer.fastTravelReadyAt ?? 0) - (currentSnapshot?.serverTime ?? Date.now())) / 1000)),
+    wb: wb ? `${wb.state}:${wb.zoneId}:${Math.round((wb.hp / Math.max(1, wb.maxHp)) * 20)}` : null,
     pets: selfPlayer.ownedPets ?? [],
     actPet: selfPlayer.activePetId ?? null,
     petLoot: selfPlayer.petAutoLoot ?? true,
@@ -2991,6 +3037,10 @@ function buildModalContext(winId: ModalId): ModalContext {
     pendingTradeInvites,
     activeTrade,
     inspectedPlayer: inspectedPlayerSnapshot,
+    market: currentMarket,
+    hiscores: currentHiscores,
+    hiscoresCategory,
+    worldBoss: currentSnapshot?.worldBoss ?? null,
     chatPrefillText,
     nearbyPlayers: currentSnapshot?.players ?? [],
     serverNow: currentSnapshot?.serverTime ?? Date.now(),
@@ -3059,6 +3109,14 @@ function buildModalContext(winId: ModalId): ModalContext {
       skillsTab = tab;
       const sWin = openWindows.get('skills');
       if (sWin) sWin.bodyEl.scrollTop = 0;
+      if (tab === 'hiscores') {
+        network.send({ type: 'hiscores_query', category: hiscoresCategory });
+      }
+      renderGameWindow('skills');
+    },
+    onSelectHiscoresCategory: (category: HiscoreCategory) => {
+      hiscoresCategory = category;
+      network.send({ type: 'hiscores_query', category });
       renderGameWindow('skills');
     },
     onSetPetsTab: (tab: PetsTabMode) => {
@@ -3731,7 +3789,7 @@ function updateHud(): void {
   if (bestNpc && !hideNpcPill) {
     const questMarker = getNpcQuestMarker(selfPlayer, bestNpc.id);
     const shortName = bestNpc.name
-      .replace(/^(Old |Master Miner |Master |Vaultkeeper |Forester |Sister |Elder |Captain |Nomad Sage |Frostwarden )/i, '')
+      .replace(/^(Old |Master Miner |Master |Vaultkeeper |Forester |Sister |Elder |Captain |Nomad Sage |Frostwarden |Clerk )/i, '')
       .split(/\s+the\s+|\s+/i)[0];
     const roleVerb =
       questMarker === 'turnin'
@@ -3744,17 +3802,19 @@ function updateHud(): void {
               ? 'Forge'
               : bestNpc.role === 'banker'
                 ? 'Bank'
-                : bestNpc.role === 'merchant' || bestNpc.role === 'skilling_vendor' || bestNpc.role === 'miner'
-                  ? 'Shop'
-                  : bestNpc.role === 'pq_guide'
-                    ? 'PQ'
-                    : bestNpc.role === 'slayer_master'
-                      ? 'Slayer'
-                      : bestNpc.role === 'apothecary'
-                        ? 'Brew'
-                        : bestNpc.role === 'explorer'
-                          ? 'Altar'
-                          : 'Talk';
+                : bestNpc.role === 'exchange_clerk'
+                  ? 'Exchange'
+                  : bestNpc.role === 'merchant' || bestNpc.role === 'skilling_vendor' || bestNpc.role === 'miner'
+                    ? 'Shop'
+                    : bestNpc.role === 'pq_guide'
+                      ? 'PQ'
+                      : bestNpc.role === 'slayer_master'
+                        ? 'Slayer'
+                        : bestNpc.role === 'apothecary'
+                          ? 'Brew'
+                          : bestNpc.role === 'explorer'
+                            ? 'Altar'
+                            : 'Talk';
     npcNearbyBadge.textContent =
       questMarker === 'turnin'
         ? '?'
@@ -3762,7 +3822,9 @@ function updateHud(): void {
           ? '!'
           : bestNpc.role === 'slayer_master'
             ? '☠'
-            : '💬';
+            : bestNpc.role === 'exchange_clerk'
+              ? '⚖'
+              : '💬';
     npcNearbyLabel.textContent = `${roleVerb}: ${shortName}`;
     btnNpcNearby.classList.toggle('npc-pill-quest', questMarker === 'turnin' || questMarker === 'available');
     btnNpcNearby.title = `Interact with ${bestNpc.name} (T)`;
@@ -3857,6 +3919,36 @@ function updateHud(): void {
   } else {
     pqBanner.hidden = true;
     btnLeavePq.hidden = true;
+  }
+
+  const wb = currentSnapshot?.worldBoss ?? null;
+  if (wb && !pq && !rift && (wb.state === 'upcoming' || wb.state === 'active')) {
+    worldBossBanner.hidden = false;
+    worldBossBanner.classList.toggle('is-active', wb.state === 'active');
+    worldBossBanner.style.setProperty('--wb-accent', wb.accentColor);
+    if (wb.state === 'upcoming') {
+      const secsLeft = Math.max(0, Math.ceil((wb.startsAt - serverNow) / 1000));
+      const m = String(Math.floor(secsLeft / 60)).padStart(2, '0');
+      const s = String(secsLeft % 60).padStart(2, '0');
+      wbBannerTitle.textContent = `👑 ${wb.bossName} Incoming!`;
+      wbBannerTimer.textContent = `${m}:${s}`;
+      wbBannerSub.textContent = `${wb.zoneName} • Lv.${wb.level}`;
+      wbHpWrap.hidden = true;
+    } else {
+      const secsLeft = Math.max(0, Math.ceil((wb.expiresAt - serverNow) / 1000));
+      const m = String(Math.floor(secsLeft / 60)).padStart(2, '0');
+      const s = String(secsLeft % 60).padStart(2, '0');
+      wbBannerTitle.textContent = `👑 ${wb.bossName}`;
+      wbBannerTimer.textContent = `${m}:${s}`;
+      const myDmgSuffix = wb.myDamage > 0 ? ` • You: ${wb.myDamage}` : '';
+      wbBannerSub.textContent = `${wb.zoneName}${myDmgSuffix}`;
+      wbHpWrap.hidden = false;
+      const pct = Math.max(0, Math.min(100, (wb.hp / Math.max(1, wb.maxHp)) * 100));
+      wbHpFill.style.width = `${pct}%`;
+      wbHpText.textContent = `${wb.hp} / ${wb.maxHp}`;
+    }
+  } else {
+    worldBossBanner.hidden = true;
   }
 
   const myParty = currentParties.find((p) => p.id === selfPlayer!.partyId);

@@ -529,6 +529,7 @@ export interface MonsterState {
   maxHp: number;
   level: number;
   isBoss: boolean;
+  isWorldBoss?: boolean;
   isElite?: boolean;
   isSuperior?: boolean;
   affixes?: EliteAffixId[];
@@ -575,7 +576,8 @@ export interface NpcState {
     | 'miner'
     | 'slayer_master'
     | 'apothecary'
-    | 'explorer';
+    | 'explorer'
+    | 'exchange_clerk';
   x: number;
   y: number;
   sprite: string;
@@ -931,6 +933,103 @@ export interface ScrollResult {
   message: string;
 }
 
+export interface WorldBossStatus {
+  state: 'upcoming' | 'active' | 'cooldown';
+  bossTemplateId: string;
+  bossName: string;
+  bossTitle: string;
+  zoneId: string;
+  zoneName: string;
+  level: number;
+  accentColor: string;
+  hp: number;
+  maxHp: number;
+  startsAt: number;
+  expiresAt: number;
+  nextSpawnAt: number;
+  contributorCount: number;
+  myDamage: number;
+  topContributors: Array<{ name: string; damage: number }>;
+}
+
+export type MarketCategory = 'equipment' | 'consumable' | 'material' | 'scroll' | 'tool';
+
+export interface MarketListing {
+  id: string;
+  sellerId: string;
+  sellerName: string;
+  item: ItemInstance;
+  priceGold: number;
+  listedAt: number;
+  category: MarketCategory;
+}
+
+export interface MarketMailboxEntry {
+  id: string;
+  recipientId: string;
+  kind: 'sale_gold' | 'returned_item';
+  gold?: number;
+  item?: ItemInstance;
+  summary: string;
+  createdAt: number;
+}
+
+export interface MarketSaleRecord {
+  id: string;
+  itemName: string;
+  templateId: string;
+  rarity: Rarity;
+  quantity: number;
+  priceGold: number;
+  buyerName: string;
+  sellerName: string;
+  soldAt: number;
+}
+
+export interface MarketPersistState {
+  listings: MarketListing[];
+  mailbox: MarketMailboxEntry[];
+  recentSales: MarketSaleRecord[];
+}
+
+export interface MarketSnapshot {
+  listings: MarketListing[];
+  myListings: MarketListing[];
+  mailbox: MarketMailboxEntry[];
+  recentSales: MarketSaleRecord[];
+}
+
+export type HiscoreCategory =
+  | 'overall'
+  | 'combat'
+  | 'rift'
+  | 'collection'
+  | 'quests'
+  | 'guilds'
+  | keyof PlayerSkills;
+
+export interface HiscoreEntry {
+  rank: number;
+  id: string;
+  name: string;
+  classId?: ClassId;
+  subClass?: SubClassId | null;
+  guildTag?: string | null;
+  guildColor?: string | null;
+  primaryValue: number;
+  secondaryValue: number;
+  detailText: string;
+  online: boolean;
+}
+
+export interface HiscoresSnapshot {
+  category: HiscoreCategory;
+  updatedAt: number;
+  totalTracked: number;
+  entries: HiscoreEntry[];
+  selfEntry: HiscoreEntry | null;
+}
+
 export interface ZoneSnapshot {
   zoneId: string;
   zoneName: string;
@@ -950,6 +1049,7 @@ export interface ZoneSnapshot {
   resourceNodes: ResourceNodeState[];
   pq: PqInstanceInfo | null;
   rift?: RiftInstanceInfo | null;
+  worldBoss?: WorldBossStatus | null;
 }
 
 export type AuthProvider = 'email' | 'google';
@@ -1045,6 +1145,12 @@ export type ClientMessage =
   | { type: 'bank_deposit'; itemId: string; quantity?: number }
   | { type: 'bank_withdraw'; itemId: string; quantity?: number }
   | { type: 'bank_deposit_resources' }
+  | { type: 'market_query' }
+  | { type: 'market_list_item'; itemId: string; priceGold: number; quantity?: number }
+  | { type: 'market_buy'; listingId: string }
+  | { type: 'market_cancel'; listingId: string }
+  | { type: 'market_claim'; mailboxId?: string }
+  | { type: 'hiscores_query'; category: HiscoreCategory }
   | { type: 'set_spells'; spellIds: string[] }
   | { type: 'set_action_bars'; actionBars: string[][]; activeActionBar?: number }
   | { type: 'set_active_action_bar'; index: number }
@@ -1162,6 +1268,14 @@ export type ServerMessage =
   | {
       type: 'player_inspect';
       snapshot: PlayerInspectSnapshot;
+    }
+  | {
+      type: 'market_state';
+      market: MarketSnapshot;
+    }
+  | {
+      type: 'hiscores_data';
+      snapshot: HiscoresSnapshot;
     }
   | {
       type: 'effects';

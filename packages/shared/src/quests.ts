@@ -1049,6 +1049,8 @@ function getNpcServiceButtonLabel(npc: NpcState): string {
       return 'Brew Elixirs (Herblore Cauldron)';
     case 'explorer':
       return 'Attune Runes (Runic Altar)';
+    case 'exchange_clerk':
+      return 'Open Grand Exchange (Player Market)';
     default:
       return 'Continue';
   }

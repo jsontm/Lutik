@@ -4,6 +4,7 @@ import {
   CLASS_DEFS,
   COLLECTION_LOG_CATEGORIES,
   computeEquipmentComparison,
+  computeMarketSalePayout,
   computePlayerStats,
   createItemInstance,
   evaluateDiaryProgress,
@@ -49,6 +50,7 @@ import {
   SPELLS,
   SUBCLASS_DEFS,
   TOTAL_QUEST_POINTS,
+  WORLD_BOSS_ROTATION,
   WORLD_MAP_ZONES,
   ZONE_DIARIES,
   ZONE_DIARY_MAP,
@@ -3814,6 +3816,254 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(hero, 'quest_crown_of_frostpeak')).toBe('completed');
     expect(hero.inventory.some((i) => i.templateId === 'frostcrown_mantle')).toBe(true);
+  });
+
+  it('spawns Timed World Bosses with countdown, tracks multi-player damage contribution, awards shared loot + Frost Stag, and rotates to next boss', async () => {
+    const store = new MemoryCharacterStore();
+    // Deterministic rng=0.05 guarantees hits land and Mythic frost_stag mount rolls succeed (< 0.08 / 0.16)
+    const world = new GameWorld(store, () => 0.05);
+    await world.init();
+
+    const msgsA: ServerMessage[] = [];
+    const msgsB: ServerMessage[] = [];
+    const alpha = await world.addPlayer('AlphaKnight', 'knight', (m) => msgsA.push(m));
+    const beta = await world.addPlayer('BetaWizard', 'wizard', (m) => msgsB.push(m));
+    alpha.level = 10;
+    beta.level = 10;
+    alpha.zoneId = 'meadows';
+    beta.zoneId = 'meadows';
+
+    const t0 = 50_000;
+    // 1. Trigger 15s upcoming countdown for rotation[0] (Elder Blightwood in Whispering Meadows)
+    world.triggerWorldBoss(t0, 0, 15_000);
+    const upcoming = world.getWorldBossStatus(alpha.id, t0);
+    expect(upcoming.state).toBe('upcoming');
+    expect(upcoming.bossTemplateId).toBe(WORLD_BOSS_ROTATION[0].templateId);
+    expect(upcoming.zoneId).toBe('meadows');
+    expect(msgsA.some((m) => m.type === 'chat' && m.message.sender === 'World Boss')).toBe(true);
+
+    // 2. Advance past countdown -> boss spawns in meadows!
+    world.tick(t0 + 15_100);
+    const active = world.getWorldBossStatus(alpha.id, t0 + 15_100);
+    expect(active.state).toBe('active');
+    expect(active.hp).toBe(active.maxHp);
+
+    const meadows = (
+      world as unknown as {
+        zones: Map<string, { monsters: Map<string, { id: string; templateId: string; hp: number; maxHp: number; isWorldBoss?: boolean; x: number; y: number }> }>;
+      }
+    ).zones.get('meadows')!;
+    const boss = Array.from(meadows.monsters.values()).find((m) => m.isWorldBoss);
+    expect(boss).toBeTruthy();
+
+    // 3. Both players deal damage to the World Boss -> contribution tracked accurately!
+    const spAlpha = (world as unknown as { players: Map<string, unknown> }).players.get(alpha.id)!;
+    const spBeta = (world as unknown as { players: Map<string, unknown> }).players.get(beta.id)!;
+    const applyDmg = (
+      world as unknown as {
+        applyDamageToMonster: (
+          sp: unknown,
+          zone: unknown,
+          mon: unknown,
+          mult: number,
+          extraCrit: number,
+          color: string,
+          nowMs: number
+        ) => number;
+      }
+    ).applyDamageToMonster.bind(world);
+
+    const goldABefore = alpha.gold;
+    const goldBBefore = beta.gold;
+    const dmgA1 = applyDmg(spAlpha, meadows, boss, 3.0, 0, '#fff', t0 + 16_000);
+    const dmgB1 = applyDmg(spBeta, meadows, boss, 1.5, 0, '#fff', t0 + 16_100);
+    expect(dmgA1).toBeGreaterThan(0);
+    expect(dmgB1).toBeGreaterThan(0);
+
+    const midStatus = world.getWorldBossStatus(alpha.id, t0 + 16_200);
+    expect(midStatus.contributorCount).toBe(2);
+    expect(midStatus.myDamage).toBe(dmgA1);
+    expect(midStatus.topContributors[0].name).toBe('AlphaKnight');
+
+    // 4. Finish off World Boss -> BOTH contributors earn Gold, Starlight Stones, Boss Relic & Frost Stag!
+    boss!.hp = 1;
+    applyDmg(spBeta, meadows, boss, 2.0, 0, '#fff', t0 + 16_500);
+
+    expect(alpha.gold).toBeGreaterThan(goldABefore);
+    expect(beta.gold).toBeGreaterThan(goldBBefore);
+    expect(alpha.ownedMounts).toContain('frost_stag');
+    expect(beta.ownedMounts).toContain('frost_stag');
+    expect(Object.keys(alpha.collectionLog ?? {}).length).toBeGreaterThan(0);
+    expect(Object.keys(beta.collectionLog ?? {}).length).toBeGreaterThan(0);
+
+    // 5. Boss transitioned to cooldown and rotated to rotation[1] (Emberforged Titan)
+    const nextStatus = world.getWorldBossStatus(alpha.id, t0 + 16_600);
+    expect(nextStatus.state).toBe('cooldown');
+    expect(nextStatus.bossTemplateId).toBe(WORLD_BOSS_ROTATION[1].templateId);
+  });
+
+  it('supports Valenhold Grand Exchange async player listings, locked-item guard, 5% fee offline payouts, mailbox claiming, cancelation, and persistence', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.4);
+    await world.init();
+
+    const sellerMsgs: ServerMessage[] = [];
+    const buyerMsgs: ServerMessage[] = [];
+    const seller = await world.addPlayer('MarketSeller', 'ranger', (m) => sellerMsgs.push(m));
+    const buyer = await world.addPlayer('MarketBuyer', 'knight', (m) => buyerMsgs.push(m));
+    buyer.gold = 1000;
+
+    // 1. Verify Clerk Aurelia NPC exists in Valenhold and opens Grand Exchange
+    const clerk = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_exchange');
+    expect(clerk?.role).toBe('exchange_clerk');
+    seller.x = clerk!.x;
+    seller.y = clerk!.y + 1;
+    sellerMsgs.length = 0;
+    world.handleMessage(seller.id, { type: 'interact_npc', npcId: 'npc_exchange' }, 1000);
+    expect(sellerMsgs.some((m) => m.type === 'npc_open' && m.npc.role === 'exchange_clerk')).toBe(true);
+    expect(sellerMsgs.some((m) => m.type === 'market_state')).toBe(true);
+
+    // 2. Locked items cannot be listed on Grand Exchange
+    const rareBow = createItemInstance('windrunner_longbow', { id: 'ge_bow_1', rarity: 'rare' });
+    rareBow.locked = true;
+    seller.inventory.push(rareBow);
+    sellerMsgs.length = 0;
+    world.handleMessage(seller.id, { type: 'market_list_item', itemId: rareBow.id, priceGold: 200 }, 1100);
+    expect(seller.inventory.some((i) => i.id === rareBow.id)).toBe(true);
+    expect(sellerMsgs.some((m) => m.type === 'toast' && m.text.includes('locked'))).toBe(true);
+
+    // 3. Unlock & list bow for 200g + partial stack split of Starlight Stones
+    rareBow.locked = false;
+    world.handleMessage(seller.id, { type: 'market_list_item', itemId: rareBow.id, priceGold: 200 }, 1200);
+    expect(seller.inventory.some((i) => i.id === rareBow.id)).toBe(false);
+
+    const stones = seller.inventory.find((i) => i.templateId === 'starlight_stone')!;
+    const stonesBefore = stones.quantity;
+    world.handleMessage(
+      seller.id,
+      { type: 'market_list_item', itemId: stones.id, priceGold: 45, quantity: 1 },
+      1250
+    );
+    expect(stones.quantity).toBe(stonesBefore - 1);
+
+    // Fetch market snapshot
+    buyerMsgs.length = 0;
+    world.handleMessage(buyer.id, { type: 'market_query' }, 1300);
+    const mktMsg = buyerMsgs.find((m) => m.type === 'market_state');
+    expect(mktMsg && mktMsg.type === 'market_state' && mktMsg.market.listings.length).toBe(2);
+    const bowListing =
+      mktMsg && mktMsg.type === 'market_state'
+        ? mktMsg.market.listings.find((l) => l.item.templateId === 'windrunner_longbow')!
+        : null;
+    expect(bowListing).toBeTruthy();
+
+    // 4. Seller disconnects (offline!) -> Buyer purchases the bow for 200g
+    const sellerGoldBeforeOffline = seller.gold;
+    await world.removePlayer(seller.id);
+    world.handleMessage(buyer.id, { type: 'market_buy', listingId: bowListing!.id }, 1400);
+    expect(buyer.gold).toBe(800);
+    expect(buyer.inventory.some((i) => i.templateId === 'windrunner_longbow')).toBe(true);
+    await world.flushDirtySaves();
+
+    // 5. Reboot fresh GameWorld from same store -> remaining listing, mailbox & recentSales persist!
+    const world2 = new GameWorld(store, () => 0.4);
+    await world2.init();
+    const rejoinMsgs: ServerMessage[] = [];
+    const rejoinedSeller = await world2.addPlayer('MarketSeller', 'ranger', (m) => rejoinMsgs.push(m));
+    expect(rejoinMsgs.some((m) => m.type === 'toast' && m.text.includes('unclaimed'))).toBe(true);
+
+    const { feeGold, sellerNetGold } = computeMarketSalePayout(200);
+    expect(feeGold).toBe(10);
+    expect(sellerNetGold).toBe(190);
+
+    // 6. Seller claims mailbox -> receives +190g net payout!
+    world2.handleMessage(rejoinedSeller.id, { type: 'market_claim' }, 2000);
+    expect(rejoinedSeller.gold).toBe(sellerGoldBeforeOffline + 190);
+
+    // 7. Seller cancels remaining Starlight Stone listing -> returned to Bag!
+    const postClaimMkt = rejoinMsgs.filter((m) => m.type === 'market_state').pop();
+    const stoneListing =
+      postClaimMkt && postClaimMkt.type === 'market_state'
+        ? postClaimMkt.market.myListings.find((l) => l.item.templateId === 'starlight_stone')!
+        : null;
+    expect(stoneListing).toBeTruthy();
+    const bagStonesBeforeCancel = rejoinedSeller.inventory.find((i) => i.templateId === 'starlight_stone')?.quantity ?? 0;
+    world2.handleMessage(rejoinedSeller.id, { type: 'market_cancel', listingId: stoneListing!.id }, 2100);
+    const bagStonesAfterCancel = rejoinedSeller.inventory.find((i) => i.templateId === 'starlight_stone')?.quantity ?? 0;
+    expect(bagStonesAfterCancel).toBe(bagStonesBeforeCancel + 1);
+  });
+
+  it('computes live Realm Hiscores across online and offline saved heroes for Overall, Combat, Rift, Skills, and Top Guilds', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    await world.init();
+
+    const msgsA: ServerMessage[] = [];
+    const skiller = await world.addPlayer('GrandSkiller', 'wizard', (m) => msgsA.push(m));
+    const rifter = await world.addPlayer('RiftChampion', 'knight', () => {});
+    const offlineHero = await world.addPlayer('OfflineLegend', 'ranger', () => {});
+
+    // Shape distinct strengths across categories
+    skiller.level = 9;
+    skiller.skills.herblore.level = 15;
+    skiller.skills.herblore.xp = 420;
+    skiller.skills.fishing.level = 12;
+    skiller.gold = 500;
+
+    rifter.level = 14;
+    rifter.highestRiftTier = 5;
+
+    offlineHero.level = 11;
+    offlineHero.skills.runecrafting.level = 18;
+    offlineHero.highestRiftTier = 3;
+
+    // Create a Guild so Top Guilds hiscores is populated too
+    world.handleMessage(
+      skiller.id,
+      { type: 'guild_create', name: 'Valenhold Vanguard', tag: 'VAL', emblem: 'crown', color: '#facc15' },
+      1000
+    );
+
+    // Save & disconnect OfflineLegend so Hiscores must merge saved + live players
+    await world.removePlayer(offlineHero.id);
+
+    // Overall (Total Level): GrandSkiller has +25 extra skill levels -> Rank #1
+    const overall = await world.computeHiscores('overall', rifter.id, 1200);
+    expect(overall.totalTracked).toBe(3);
+    expect(overall.entries[0].name).toBe('GrandSkiller');
+    expect(overall.entries[0].online).toBe(true);
+    expect(overall.entries.find((e) => e.name === 'OfflineLegend')?.online).toBe(false);
+    expect(overall.selfEntry?.name).toBe('RiftChampion');
+
+    // Combat: RiftChampion Lv.14 -> #1, OfflineLegend Lv.11 -> #2, GrandSkiller Lv.9 -> #3
+    const combat = await world.computeHiscores('combat', skiller.id, 1200);
+    expect(combat.entries.map((e) => e.name)).toEqual(['RiftChampion', 'OfflineLegend', 'GrandSkiller']);
+    expect(combat.selfEntry?.rank).toBe(3);
+
+    // Rift: RiftChampion T5 -> #1, OfflineLegend T3 -> #2
+    const riftHs = await world.computeHiscores('rift', rifter.id, 1200);
+    expect(riftHs.entries[0].name).toBe('RiftChampion');
+    expect(riftHs.entries[0].primaryValue).toBe(5);
+    expect(riftHs.entries[1].name).toBe('OfflineLegend');
+
+    // Runecrafting skill: OfflineLegend Lv.18 -> #1 even while offline!
+    const rcHs = await world.computeHiscores('runecrafting', skiller.id, 1200);
+    expect(rcHs.entries[0].name).toBe('OfflineLegend');
+    expect(rcHs.entries[0].primaryValue).toBe(18);
+
+    // Top Guilds
+    const guildHs = await world.computeHiscores('guilds', skiller.id, 1200);
+    expect(guildHs.entries.length).toBe(1);
+    expect(guildHs.entries[0].name).toBe('[VAL] Valenhold Vanguard');
+    expect(guildHs.selfEntry?.rank).toBe(1);
+
+    // WS hiscores_query delivers hiscores_data asynchronously
+    msgsA.length = 0;
+    world.handleMessage(skiller.id, { type: 'hiscores_query', category: 'herblore' }, 1300);
+    await new Promise((r) => setTimeout(r, 15));
+    const hsMsg = msgsA.find((m) => m.type === 'hiscores_data');
+    expect(hsMsg && hsMsg.type === 'hiscores_data' && hsMsg.snapshot.category).toBe('herblore');
+    expect(hsMsg && hsMsg.type === 'hiscores_data' && hsMsg.snapshot.entries[0].name).toBe('GrandSkiller');
   });
 });
 

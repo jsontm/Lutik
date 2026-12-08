@@ -2037,7 +2037,7 @@ export class WorldRenderer {
       const vp = this.getInterpolated(mon.id, mon.x, mon.y, isCharging ? dtSec * 2.4 : dtSec);
       const px = vp.x * ts;
       const py = vp.y * ts;
-      const scale = mon.isBoss ? 1.45 : mon.isSuperior ? 1.34 : mon.isElite ? 1.15 : 1;
+      const scale = mon.isWorldBoss ? 1.65 : mon.isBoss ? 1.45 : mon.isSuperior ? 1.34 : mon.isElite ? 1.15 : 1;
       const drawW = ts * scale;
       const drawH = ts * scale;
       const drawX = px + (ts - drawW) / 2;
@@ -2172,21 +2172,23 @@ export class WorldRenderer {
       yItems.push({
         sortY: (vp.y + 0.98) * ts,
         draw: () => {
-          // Diablo Elite Champion / Treasure Goblin / OSRS Superior Slayer ground aura rings
-          if (mon.isSuperior || mon.isElite || mon.isTreasureGoblin) {
-            const auraPulse = 0.56 + 0.32 * Math.sin(now / 180 + mon.x * 2);
-            const auraColor = mon.isSuperior
-              ? '#e879f9'
-              : mon.isTreasureGoblin
-                ? '#facc15'
-                : mon.isBoss
-                  ? '#f59e0b'
-                  : '#fbbf24';
-            const rx = mon.isBoss ? ts * 0.68 : mon.isSuperior ? ts * 0.6 : ts * 0.48;
+          // Diablo Elite Champion / Treasure Goblin / OSRS Superior Slayer / World Boss ground aura rings
+          if (mon.isWorldBoss || mon.isSuperior || mon.isElite || mon.isTreasureGoblin) {
+            const auraPulse = 0.58 + 0.34 * Math.sin(now / 160 + mon.x * 2);
+            const auraColor = mon.isWorldBoss
+              ? '#facc15'
+              : mon.isSuperior
+                ? '#e879f9'
+                : mon.isTreasureGoblin
+                  ? '#facc15'
+                  : mon.isBoss
+                    ? '#f59e0b'
+                    : '#fbbf24';
+            const rx = mon.isWorldBoss ? ts * 0.84 : mon.isBoss ? ts * 0.68 : mon.isSuperior ? ts * 0.6 : ts * 0.48;
             ctx.save();
             ctx.globalAlpha = auraPulse;
             ctx.strokeStyle = auraColor;
-            ctx.lineWidth = mon.isBoss || mon.isSuperior ? 2.8 : 2.2;
+            ctx.lineWidth = mon.isWorldBoss ? 3.4 : mon.isBoss || mon.isSuperior ? 2.8 : 2.2;
             ctx.beginPath();
             ctx.ellipse(px + ts / 2, py + ts - 3, rx, rx * 0.48, 0, 0, Math.PI * 2);
             ctx.stroke();
@@ -2206,7 +2208,7 @@ export class WorldRenderer {
             ctx,
             px + ts / 2 + offsetX * 0.6,
             py + ts - 2,
-            (mon.isBoss ? ts * 0.45 : ts * 0.3) * scaleX
+            (mon.isWorldBoss ? ts * 0.56 : mon.isBoss ? ts * 0.45 : ts * 0.3) * scaleX
           );
 
           // Speed lines trailing behind a charging boar!
@@ -2309,26 +2311,30 @@ export class WorldRenderer {
           Boolean(this.self?.slayerTask) &&
           this.self!.slayerTask!.monsterTemplateId === mon.templateId &&
           this.self!.slayerTask!.killed < this.self!.slayerTask!.required;
-        const barW = mon.isBoss
-          ? Math.round(ts * 1.3)
-          : mon.isSuperior
-            ? Math.round(ts * 1.18)
-            : mon.isElite
-              ? Math.round(ts * 1.05)
-              : Math.round(ts * 0.84);
+        const barW = mon.isWorldBoss
+          ? Math.round(ts * 1.65)
+          : mon.isBoss
+            ? Math.round(ts * 1.3)
+            : mon.isSuperior
+              ? Math.round(ts * 1.18)
+              : mon.isElite
+                ? Math.round(ts * 1.05)
+                : Math.round(ts * 0.84);
         const barX = px + (ts - barW) / 2;
         const barY = drawY - 7;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
         ctx.fillRect(barX - 1, barY - 1, barW + 2, 7);
-        ctx.fillStyle = mon.isBoss
-          ? '#f59e0b'
-          : mon.isSuperior
-            ? '#e879f9'
-            : mon.isElite
-              ? '#fbbf24'
-              : mon.isTreasureGoblin
-                ? '#facc15'
-                : '#d6453e';
+        ctx.fillStyle = mon.isWorldBoss
+          ? '#facc15'
+          : mon.isBoss
+            ? '#f59e0b'
+            : mon.isSuperior
+              ? '#e879f9'
+              : mon.isElite
+                ? '#fbbf24'
+                : mon.isTreasureGoblin
+                  ? '#facc15'
+                  : '#d6453e';
         ctx.fillRect(barX, barY, Math.max(0, barW * (mon.hp / Math.max(1, mon.maxHp))), 5);
 
         if ((mon.eliteShieldHp ?? 0) > 0) {
@@ -2338,31 +2344,37 @@ export class WorldRenderer {
           ctx.fillRect(barX, barY - 3, Math.max(2, barW * shieldPct), 2.5);
         }
 
-        const labelText = mon.isBoss
-          ? `♛ ${mon.name}`
-          : mon.isSuperior
-            ? `☠ ${mon.name} Lv.${mon.level}`
-            : mon.isTreasureGoblin
-              ? `💰 ${mon.name}`
-              : mon.isElite
-                ? `★ ${mon.name} Lv.${mon.level}`
-                : isSlayerTarget
-                  ? `☠ ${mon.name} Lv.${mon.level}`
-                  : `${mon.name} Lv.${mon.level}`;
-        const labelColor = mon.isBoss
-          ? '#ffd54f'
-          : mon.isSuperior
-            ? '#f0abfc'
-            : mon.isTreasureGoblin
-              ? '#fde047'
-              : mon.isElite
-                ? '#fbbf24'
-                : isSlayerTarget
-                  ? '#fda4af'
-                  : '#f0e6d8';
+        const labelText = mon.isWorldBoss
+          ? `👑 ${mon.name} Lv.${mon.level}`
+          : mon.isBoss
+            ? `♛ ${mon.name}`
+            : mon.isSuperior
+              ? `☠ ${mon.name} Lv.${mon.level}`
+              : mon.isTreasureGoblin
+                ? `💰 ${mon.name}`
+                : mon.isElite
+                  ? `★ ${mon.name} Lv.${mon.level}`
+                  : isSlayerTarget
+                    ? `☠ ${mon.name} Lv.${mon.level}`
+                    : `${mon.name} Lv.${mon.level}`;
+        const labelColor = mon.isWorldBoss
+          ? '#fef08a'
+          : mon.isBoss
+            ? '#ffd54f'
+            : mon.isSuperior
+              ? '#f0abfc'
+              : mon.isTreasureGoblin
+                ? '#fde047'
+                : mon.isElite
+                  ? '#fbbf24'
+                  : isSlayerTarget
+                    ? '#fda4af'
+                    : '#f0e6d8';
         this.drawWorldLabel(ctx, labelText, px + ts / 2, barY - 5, labelColor);
 
-        if (mon.isSuperior) {
+        if (mon.isWorldBoss) {
+          this.drawWorldLabel(ctx, '[👑 WORLD BOSS]', px + ts / 2, barY - 19, '#facc15');
+        } else if (mon.isSuperior) {
           this.drawWorldLabel(ctx, '[★ SUPERIOR FOE]', px + ts / 2, barY - 19, '#e879f9');
         } else if (mon.affixes && mon.affixes.length > 0) {
           const tags = mon.affixes.map((id) => ELITE_AFFIX_META[id]?.label ?? id.toUpperCase()).join(' • ');

@@ -48,13 +48,16 @@ import {
   hasQuestUnlock,
   HERB_PATCH_TIERS,
   HERBLORE_RECIPES,
+  HISCORE_CATEGORIES,
   isDamageSkinUnlocked,
   ITEM_TEMPLATES,
   LEGENDARY_ASPECTS,
+  MARKET_CATEGORY_META,
   MAX_ACTION_BARS,
   MAX_BANK_SIZE,
   MAX_GUILD_MEMBERS,
   MAX_INVENTORY_SIZE,
+  MAX_MARKET_LISTINGS_PER_PLAYER,
   MAX_PARTY_SIZE,
   MAX_RIFT_TIER,
   MAX_UPGRADE_LEVEL,
@@ -94,6 +97,7 @@ import {
   WORLD_MAP_ZONE_MAP,
   WORLD_MAP_ZONES,
   ZONE_DIARIES,
+  computeMarketSalePayout,
   type ChatMessage,
   type ClientMessage,
   type CoreStatKey,
@@ -103,7 +107,11 @@ import {
   type GuildEmblem,
   type GuildState,
   type GuildSummary,
+  type HiscoreCategory,
+  type HiscoresSnapshot,
   type ItemInstance,
+  type MarketCategory,
+  type MarketSnapshot,
   type MountId,
   type NpcDialoguePayload,
   type PartyState,
@@ -122,7 +130,8 @@ import {
   type StatBlock,
   type SubClassId,
   type TradeSessionState,
-  type UpgradeResult
+  type UpgradeResult,
+  type WorldBossStatus
 } from '@lutik/shared';
 import { equipmentMapToAppearance, getCharacterSprite } from '../characterSprites';
 import { getItemSpriteDataUrl } from '../itemSprites';
@@ -140,6 +149,7 @@ export type ModalId =
   | 'character'
   | 'inventory'
   | 'bank'
+  | 'market'
   | 'talents'
   | 'quests'
   | 'dialogue'
@@ -167,14 +177,23 @@ export type ModalId =
 
 export type QuestFilterMode = 'all' | QuestStatus;
 export type TalentsTabMode = 'stats' | 'tree' | 'job';
-export type SkillsTabMode = 'skills' | 'collection' | 'diaries';
+export type SkillsTabMode = 'skills' | 'collection' | 'diaries' | 'hiscores';
 export type PetsTabMode = 'pets' | 'mounts';
 export type BankFilterMode = 'all' | 'equipment' | 'material' | 'consumable' | 'scroll';
+export type MarketTabMode = 'browse' | 'sell' | 'mailbox' | 'recent';
 
 let paperDollPose: 'idle' | 'attack' = 'idle';
 let paperDollFlip = false;
 let guildCreateEmblem: GuildEmblem = 'shield';
 let guildCreateColor = GUILD_COLORS[0].hex;
+
+// Grand Exchange client-side tab/filter/form state
+let marketTab: MarketTabMode = 'browse';
+let marketCategoryFilter: MarketCategory | 'all' = 'all';
+let marketSearchQuery = '';
+let selectedSellItemId: string | null = null;
+let selectedSellPrice = '';
+let selectedSellQty = 1;
 
 // Compact iPhone tap-to-inspect selection state (keeps icon grids uncluttered until tapped)
 let inspectedEquipSlot: EquipSlot | null = null;
@@ -211,6 +230,10 @@ export interface ModalContext {
   pendingTradeInvites: PendingTradeInvite[];
   activeTrade: TradeSessionState | null;
   inspectedPlayer: PlayerInspectSnapshot | null;
+  market: MarketSnapshot | null;
+  hiscores: HiscoresSnapshot | null;
+  hiscoresCategory: HiscoreCategory;
+  worldBoss: WorldBossStatus | null;
   chatPrefillText: string;
   nearbyPlayers: PublicPlayer[];
   serverNow: number;
@@ -251,6 +274,7 @@ export interface ModalContext {
   onSetQuestSearch: (query: string) => void;
   onSetTalentsTab: (tab: TalentsTabMode) => void;
   onSetSkillsTab: (tab: SkillsTabMode) => void;
+  onSelectHiscoresCategory: (category: HiscoreCategory) => void;
   onSetPetsTab: (tab: PetsTabMode) => void;
   onSetBankFilter: (filter: BankFilterMode) => void;
   onQuestDialogueAction: (
@@ -438,7 +462,9 @@ export function getModalTitle(modal: ModalId): string {
     case 'inventory':
       return 'Backpack & Quick Slots';
     case 'bank':
-      return 'Valenhold Bank Vault (60 Slots)';
+      return 'Valenhold Bank Vault & Exchange';
+    case 'market':
+      return 'Valenhold Grand Exchange';
     case 'talents':
       return 'Stats, Ability Tree & 2nd Job';
     case 'quests':
@@ -452,7 +478,7 @@ export function getModalTitle(modal: ModalId): string {
     case 'spells':
       return 'Action Bars & Abilities';
     case 'skills':
-      return 'Skills, Collection Log & Diaries';
+      return 'Skills, Collection, Diaries & Hiscores';
     case 'slayer':
       return 'Slayer Contracts & Rewards';
     case 'world_map':
@@ -500,6 +526,9 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
       break;
     case 'bank':
       renderBank(container, ctx);
+      break;
+    case 'market':
+      renderMarket(container, ctx);
       break;
     case 'talents':
       renderTalents(container, ctx);
@@ -4042,10 +4071,13 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         Skills (12)
       </button>
       <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'collection' ? ' active' : ''}" data-skills-tab="collection" id="tab-skills-collection">
-        Collection Log (${clogSummary.discovered}/${clogSummary.total})
+        C-Log (${clogSummary.discovered}/${clogSummary.total})
       </button>
       <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'diaries' ? ' active' : ''}" data-skills-tab="diaries" id="tab-skills-diaries">
-        Zone Diaries (${claimedCount}/${ZONE_DIARIES.length})${readyDiariesCount > 0 ? ` <span class="tab-badge-gold">${readyDiariesCount} Ready!</span>` : ''}
+        Diaries (${claimedCount}/${ZONE_DIARIES.length})${readyDiariesCount > 0 ? ` <span class="tab-badge-gold">${readyDiariesCount}!</span>` : ''}
+      </button>
+      <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'hiscores' ? ' active' : ''}" data-skills-tab="hiscores" id="tab-skills-hiscores">
+        🏆 Hiscores
       </button>
     </div>
   `;
@@ -4143,6 +4175,94 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         <strong>Zone Achievement Diaries:</strong> Complete every regional task in a zone to unlock permanent account-wide perks and claim its exclusive <strong>Zone Diary Cape</strong>!
       </div>
       <div style="display:flex; flex-direction:column; gap:10px;">${diaryCardsHtml}</div>
+    `;
+  } else if (skillsTab === 'hiscores') {
+    const activeCat = ctx.hiscoresCategory;
+    const catMeta = HISCORE_CATEGORIES.find((c) => c.id === activeCat) ?? HISCORE_CATEGORIES[0];
+    const overviewCats = HISCORE_CATEGORIES.filter((c) => c.group === 'overview');
+    const skillCats = HISCORE_CATEGORIES.filter((c) => c.group === 'skill');
+    const snap = ctx.hiscores && ctx.hiscores.category === activeCat ? ctx.hiscores : null;
+
+    const overviewPills = overviewCats
+      .map(
+        (c) =>
+          `<button type="button" class="hs-cat-pill${activeCat === c.id ? ' active' : ''}" data-hs-cat="${c.id}" style="${activeCat === c.id ? `border-color:${c.accentColor}; color:${c.accentColor};` : ''}">${esc(c.shortLabel)}</button>`
+      )
+      .join('');
+    const skillPills = skillCats
+      .map(
+        (c) =>
+          `<button type="button" class="hs-cat-pill${activeCat === c.id ? ' active' : ''}" data-hs-cat="${c.id}" style="${activeCat === c.id ? `border-color:${c.accentColor}; color:${c.accentColor};` : ''}">${esc(c.shortLabel)}</button>`
+      )
+      .join('');
+
+    const medalFor = (rank: number): string =>
+      rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
+
+    let bodyHtml = `<div class="hs-loading">Loading Realm Hiscores for ${esc(catMeta.label)}...</div>`;
+    if (snap) {
+      const selfStrip = snap.selfEntry
+        ? `
+          <div class="hs-self-banner">
+            <div>
+              <span style="color:var(--ink-muted); font-size:0.7rem;">Your Rank (${esc(catMeta.shortLabel)}):</span>
+              <strong style="color:var(--gold-bright); margin-left:4px;">${medalFor(snap.selfEntry.rank)} #${snap.selfEntry.rank}</strong>
+              <span style="color:var(--ink-muted); font-size:0.72rem; margin-left:6px;">${esc(snap.selfEntry.detailText)}</span>
+            </div>
+            <span style="font-size:0.68rem; color:var(--ink-muted);">${snap.totalTracked} ranked</span>
+          </div>`
+        : `<div class="hs-self-banner"><span>${snap.totalTracked} tracked in ${esc(catMeta.label)}</span></div>`;
+
+      const rowsHtml =
+        snap.entries.length === 0
+          ? `<p style="color:var(--ink-muted); font-size:0.78rem; margin:8px 0;">No entries ranked yet.</p>`
+          : snap.entries
+              .map((entry) => {
+                const isSelf =
+                  activeCat === 'guilds'
+                    ? Boolean(player.guildId && entry.id === player.guildId)
+                    : entry.id === player.id;
+                const clsMeta = entry.classId ? CLASS_DEFS[entry.classId] : null;
+                const clsColor =
+                  entry.classId === 'knight' ? '#f5b041' : entry.classId === 'wizard' ? '#63b3ed' : '#6ee787';
+                const tagHtml =
+                  activeCat !== 'guilds' && entry.guildTag
+                    ? `<span class="hs-guild-tag" style="color:${entry.guildColor ?? '#facc15'};">[${esc(entry.guildTag)}]</span> `
+                    : '';
+                return `
+                  <div class="hs-row${isSelf ? ' is-self' : ''}${entry.rank <= 3 ? ` is-top-${entry.rank}` : ''}">
+                    <span class="hs-rank">${medalFor(entry.rank)}</span>
+                    <div class="hs-name-col">
+                      <div class="hs-name-line">
+                        <span class="hs-online-dot${entry.online ? ' is-online' : ''}" title="${entry.online ? 'Online' : 'Offline'}"></span>
+                        ${tagHtml}<strong>${esc(entry.name)}</strong>
+                        ${clsMeta ? `<span class="hs-class-chip" style="color:${clsColor};">${esc(clsMeta.name)}</span>` : ''}
+                      </div>
+                      <div class="hs-detail">${esc(entry.detailText)}</div>
+                    </div>
+                    <span class="hs-score" style="color:${catMeta.accentColor};">${entry.primaryValue.toLocaleString()}</span>
+                  </div>`;
+              })
+              .join('');
+
+      bodyHtml = `
+        ${selfStrip}
+        <div class="hs-list">${rowsHtml}</div>
+      `;
+    }
+
+    container.innerHTML = `
+      ${tabBarHtml}
+      <div class="hs-header-bar">
+        <div>
+          <strong style="color:${catMeta.accentColor}; font-size:0.86rem;">🏆 ${esc(catMeta.label)}</strong>
+          <div style="font-size:0.68rem; color:var(--ink-muted);">Live rankings across all online &amp; saved Lutik heroes</div>
+        </div>
+        <button type="button" class="btn-secondary btn-xs" id="btn-hs-refresh">Refresh</button>
+      </div>
+      <div class="hs-cat-group">${overviewPills}</div>
+      <div class="hs-cat-group hs-cat-skills">${skillPills}</div>
+      ${bodyHtml}
     `;
   } else {
     const bestPole = getBestToolInInventory(player.inventory, 'fishing_pole', player.skills.fishing.level);
@@ -4393,6 +4513,17 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
     btn.addEventListener('click', () => {
       ctx.send({ type: 'claim_diary', diaryId: btn.dataset.claimDiary! });
     });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-hs-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const cat = btn.dataset.hsCat as HiscoreCategory;
+      if (cat) ctx.onSelectHiscoresCategory(cat);
+    });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-hs-refresh')?.addEventListener('click', () => {
+    ctx.send({ type: 'hiscores_query', category: ctx.hiscoresCategory });
   });
 }
 
@@ -5626,7 +5757,16 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
         ? '<p style="color:var(--ink-muted); font-size:0.74rem; margin:4px 0;">Backpack is empty.</p>'
         : `<div class="compact-icon-grid">${player.inventory.map((i) => renderCompactBankTile(i, 'bag')).join('')}</div>`;
 
+    const mailBadge = ctx.market && ctx.market.mailbox.length > 0 ? ` <span class="tab-badge-gold">${ctx.market.mailbox.length}</span>` : '';
+    const vaultExchangeTabs = `
+      <div class="talents-tabs" style="margin-bottom:6px;">
+        <button type="button" class="talents-tab-btn active" disabled>Vault (${bankItems.length}/${MAX_BANK_SIZE})</button>
+        <button type="button" class="talents-tab-btn" id="btn-switch-to-exchange">⚖ Grand Exchange${mailBadge}</button>
+      </div>
+    `;
+
     container.innerHTML = `
+      ${vaultExchangeTabs}
       <div class="compact-quick-bar">
         <span style="font-size:0.74rem; color:var(--ink-muted);">Vault: <strong style="color:var(--gold-bright)">${bankItems.length}/${MAX_BANK_SIZE}</strong></span>
         <button type="button" class="btn-primary btn-xs" id="btn-bank-deposit-resources" style="margin-left:auto;">Deposit Resources</button>
@@ -5710,7 +5850,16 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
             })
             .join('');
 
+    const mailBadge = ctx.market && ctx.market.mailbox.length > 0 ? ` <span class="tab-badge-gold">${ctx.market.mailbox.length}</span>` : '';
+    const vaultExchangeTabs = `
+      <div class="talents-tabs" style="margin-bottom:6px;">
+        <button type="button" class="talents-tab-btn active" disabled>Bank Vault (${bankItems.length}/${MAX_BANK_SIZE})</button>
+        <button type="button" class="talents-tab-btn" id="btn-switch-to-exchange">⚖ Grand Exchange${mailBadge}</button>
+      </div>
+    `;
+
     container.innerHTML = `
+      ${vaultExchangeTabs}
       <div class="talents-banner">
         <div>
           <div class="talents-banner-title">Vaultkeeper Cedric's Vault: <strong style="color:var(--gold-bright)">${bankItems.length} / ${MAX_BANK_SIZE}</strong> Stacks</div>
@@ -5731,6 +5880,10 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
       </div>
     `;
   }
+
+  container.querySelector<HTMLButtonElement>('#btn-switch-to-exchange')?.addEventListener('click', () => {
+    ctx.onOpenModal?.('market');
+  });
 
   container.querySelector<HTMLButtonElement>('#btn-bank-deposit-resources')?.addEventListener('click', () => {
     ctx.send({ type: 'bank_deposit_resources' });
@@ -5754,6 +5907,353 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
     btn.addEventListener('click', () => {
       const id = btn.dataset.bankDeposit;
       if (id) ctx.send({ type: 'bank_deposit', itemId: id });
+    });
+  });
+}
+
+function renderMarket(container: HTMLElement, ctx: ModalContext): void {
+  const { player, market, compactPhone } = ctx;
+  const listings = market?.listings ?? [];
+  const myListings = market?.myListings ?? [];
+  const mailbox = market?.mailbox ?? [];
+  const recentSales = market?.recentSales ?? [];
+  const bankCount = (player.bank ?? []).length;
+
+  const topSwitchHtml = `
+    <div class="talents-tabs" style="margin-bottom:6px;">
+      <button type="button" class="talents-tab-btn" id="btn-switch-to-bank">Bank Vault (${bankCount}/${MAX_BANK_SIZE})</button>
+      <button type="button" class="talents-tab-btn active" disabled>⚖ Grand Exchange</button>
+    </div>
+  `;
+
+  const subTabsHtml = `
+    <div class="talents-tabs" role="tablist">
+      <button type="button" class="talents-tab-btn${marketTab === 'browse' ? ' active' : ''}" data-ge-tab="browse" id="tab-ge-browse">
+        Browse (${listings.length})
+      </button>
+      <button type="button" class="talents-tab-btn${marketTab === 'sell' ? ' active' : ''}" data-ge-tab="sell" id="tab-ge-sell">
+        Sell (${myListings.length}/${MAX_MARKET_LISTINGS_PER_PLAYER})
+      </button>
+      <button type="button" class="talents-tab-btn${marketTab === 'mailbox' ? ' active' : ''}" data-ge-tab="mailbox" id="tab-ge-mailbox">
+        Mailbox${mailbox.length > 0 ? ` <span class="tab-badge-gold">${mailbox.length}</span>` : ' (0)'}
+      </button>
+      <button type="button" class="talents-tab-btn${marketTab === 'recent' ? ' active' : ''}" data-ge-tab="recent" id="tab-ge-recent">
+        Sales (${recentSales.length})
+      </button>
+    </div>
+  `;
+
+  const renderListingCards = (queryText: string): string => {
+    const q = queryText.trim().toLowerCase();
+    const filtered = listings.filter((l) => {
+      if (marketCategoryFilter !== 'all' && l.category !== marketCategoryFilter) return false;
+      if (q && !l.item.name.toLowerCase().includes(q) && !l.sellerName.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    if (filtered.length === 0) {
+      return `<p style="color:var(--ink-muted); font-size:0.78rem; margin:8px 0;">No active listings match this filter. List an item from your Bag under the Sell tab!</p>`;
+    }
+    return filtered
+      .map((l) => {
+        const item = l.item;
+        const r = RARITY_TABLE[item.rarity];
+        const upg = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
+        const qty = item.quantity > 1 ? ` ×${item.quantity}` : '';
+        const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : undefined;
+        const isMine = l.sellerId === player.id;
+        const canAfford = player.gold >= l.priceGold;
+        const compareHtml =
+          !compactPhone && item.kind === 'equipment' && item.slot
+            ? renderEquipCompareHtml(player, eff, item.slot, true)
+            : '';
+        return `
+          <div class="ge-listing-card" style="border-color:${r.color}55;">
+            ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
+            <div class="ge-listing-info">
+              <strong style="color:${r.color}">${esc(item.name)}${upg}${qty}</strong>
+              <span class="ge-listing-sub">${item.kind === 'equipment' ? formatStats(eff ?? {}) : esc(item.description)}</span>
+              ${compareHtml}
+              <span class="ge-listing-seller">Seller: <strong>${esc(l.sellerName)}</strong>${isMine ? ' (You)' : ''}</span>
+            </div>
+            <div class="ge-listing-actions">
+              <span class="ge-price-tag">${l.priceGold.toLocaleString()}g</span>
+              ${
+                isMine
+                  ? `<button type="button" class="btn-secondary btn-xs" data-ge-cancel="${l.id}">Cancel</button>`
+                  : `<button type="button" class="btn-primary btn-xs" data-ge-buy="${l.id}" ${canAfford ? '' : 'disabled'}>Buy</button>`
+              }
+            </div>
+          </div>`;
+      })
+      .join('');
+  };
+
+  let bodyHtml = '';
+
+  if (marketTab === 'browse') {
+    const catPills = MARKET_CATEGORY_META.map(
+      (c) =>
+        `<button type="button" class="hs-cat-pill${marketCategoryFilter === c.id ? ' active' : ''}" data-ge-cat="${c.id}">${esc(c.label)}</button>`
+    ).join('');
+
+    bodyHtml = `
+      <div class="ge-toolbar">
+        <input id="ge-search-input" class="ge-search-input" type="search" placeholder="Search item or seller..." value="${esc(marketSearchQuery)}" />
+        <button type="button" class="btn-secondary btn-xs" id="btn-ge-refresh">Refresh</button>
+      </div>
+      <div class="hs-cat-group">${catPills}</div>
+      <div id="ge-listings-wrap" class="ge-list">${renderListingCards(marketSearchQuery)}</div>
+    `;
+  } else if (marketTab === 'sell') {
+    const unlockedBag = player.inventory.filter((it) => !it.locked);
+    const selItem = unlockedBag.find((it) => it.id === selectedSellItemId) ?? unlockedBag[0] ?? null;
+    if (selItem && selectedSellItemId !== selItem.id) {
+      selectedSellItemId = selItem.id;
+      selectedSellPrice = String(Math.max(10, selItem.sellValue * 3));
+      selectedSellQty = selItem.quantity;
+    } else if (!selItem) {
+      selectedSellItemId = null;
+    }
+
+    const activeListingsHtml =
+      myListings.length === 0
+        ? `<p style="color:var(--ink-muted); font-size:0.74rem; margin:4px 0;">No active listings yet (${MAX_MARKET_LISTINGS_PER_PLAYER} slots free).</p>`
+        : myListings
+            .map((l) => {
+              const r = RARITY_TABLE[l.item.rarity];
+              const qty = l.item.quantity > 1 ? ` ×${l.item.quantity}` : '';
+              const upg = l.item.upgradeLevel > 0 ? ` +${l.item.upgradeLevel}` : '';
+              return `
+                <div class="ge-listing-card" style="border-color:${r.color}55;">
+                  ${renderItemIconTile(l.item.templateId, l.item.rarity, { upgradeLevel: l.item.upgradeLevel, quantity: l.item.quantity, compact: true })}
+                  <div class="ge-listing-info">
+                    <strong style="color:${r.color}">${esc(l.item.name)}${upg}${qty}</strong>
+                    <span class="ge-listing-sub">Listed for <strong style="color:var(--gold-bright)">${l.priceGold.toLocaleString()}g</strong></span>
+                  </div>
+                  <button type="button" class="btn-secondary btn-xs" data-ge-cancel="${l.id}">Cancel</button>
+                </div>`;
+            })
+            .join('');
+
+    let sellFormHtml = `<p style="color:var(--ink-muted); font-size:0.78rem; margin:6px 0;">No unlocked items in your Backpack to list. Unlock items in Bag to trade them.</p>`;
+    if (selItem) {
+      const tpl = ITEM_TEMPLATES[selItem.templateId];
+      const isStack = Boolean(tpl?.stackable && selItem.quantity > 1);
+      const parsedPrice = Math.max(1, Math.floor(Number(selectedSellPrice) || 1));
+      const { feeGold, sellerNetGold } = computeMarketSalePayout(parsedPrice);
+      const r = RARITY_TABLE[selItem.rarity];
+
+      const bagPickerHtml = unlockedBag
+        .map((it) => {
+          const ir = RARITY_TABLE[it.rarity];
+          const isSel = it.id === selItem.id;
+          return `
+            <button
+              type="button"
+              class="compact-icon-tile${isSel ? ' is-selected' : ''}"
+              data-ge-pick="${it.id}"
+              style="border-color:${isSel ? '#ffe07d' : ir.color};"
+              title="${esc(it.name)}"
+            >
+              <img src="${getItemSpriteDataUrl(it.templateId)}" alt="" class="item-sprite-img" draggable="false" />
+              ${it.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${it.upgradeLevel}</span>` : ''}
+              ${it.quantity > 1 ? `<span class="compact-tile-qty">×${it.quantity}</span>` : ''}
+            </button>`;
+        })
+        .join('');
+
+      sellFormHtml = `
+        <div class="compact-icon-grid" style="margin-bottom:8px;">${bagPickerHtml}</div>
+        <div class="ge-sell-form" style="border-color:${r.color}66;">
+          <div class="ge-sell-head">
+            ${renderItemIconTile(selItem.templateId, selItem.rarity, { upgradeLevel: selItem.upgradeLevel, quantity: selItem.quantity, compact: true })}
+            <div style="flex:1; min-width:0;">
+              <strong style="color:${r.color}; font-size:0.84rem;">${esc(selItem.name)}${selItem.upgradeLevel > 0 ? ` +${selItem.upgradeLevel}` : ''}</strong>
+              <div style="font-size:0.68rem; color:var(--ink-muted);">Vendor value: ${selItem.sellValue}g each • 5% GE fee on sales ≥ 20g</div>
+            </div>
+          </div>
+          <div class="ge-sell-controls">
+            ${
+              isStack
+                ? `<label class="ge-field"><span>Qty (1-${selItem.quantity})</span><input id="ge-sell-qty" type="number" min="1" max="${selItem.quantity}" value="${Math.min(selItem.quantity, Math.max(1, selectedSellQty))}" /></label>`
+                : ''
+            }
+            <label class="ge-field">
+              <span>Total Price (Gold)</span>
+              <input id="ge-sell-price" type="number" min="1" max="9999999" value="${esc(selectedSellPrice)}" />
+            </label>
+            <button type="button" class="btn-primary btn-xs" id="btn-ge-list-submit" ${myListings.length >= MAX_MARKET_LISTINGS_PER_PLAYER ? 'disabled' : ''}>
+              List on Exchange
+            </button>
+          </div>
+          <div id="ge-fee-preview" style="font-size:0.7rem; color:var(--ink-muted);">
+            Estimated payout on sale: <strong style="color:#6ee787;">+${sellerNetGold.toLocaleString()}g</strong>${feeGold > 0 ? ` (after ${feeGold.toLocaleString()}g 5% fee)` : ' (no fee under 20g)'}
+          </div>
+        </div>
+      `;
+    }
+
+    bodyHtml = `
+      <div>
+        <h3 class="section-heading">List Item from Backpack</h3>
+        ${sellFormHtml}
+      </div>
+      <div>
+        <h3 class="section-heading">Your Active Listings (${myListings.length}/${MAX_MARKET_LISTINGS_PER_PLAYER})</h3>
+        <div class="ge-list">${activeListingsHtml}</div>
+      </div>
+    `;
+  } else if (marketTab === 'mailbox') {
+    const mailRows =
+      mailbox.length === 0
+        ? `<p style="color:var(--ink-muted); font-size:0.78rem; margin:8px 0;">Your Grand Exchange Mailbox is empty. Gold from offline &amp; online sales arrives right here!</p>`
+        : mailbox
+            .map((m) => `
+              <div class="ge-listing-card">
+                <div class="ge-listing-info">
+                  <strong style="color:${m.kind === 'sale_gold' ? '#fde047' : '#7dd3fc'};">${m.kind === 'sale_gold' ? `💰 +${(m.gold ?? 0).toLocaleString()}g Sale Payout` : `📦 Returned: ${esc(m.item?.name ?? 'Item')}`}</strong>
+                  <span class="ge-listing-sub">${esc(m.summary)}</span>
+                </div>
+                <button type="button" class="btn-primary btn-xs" data-ge-claim="${m.id}">Claim</button>
+              </div>`)
+            .join('');
+
+    bodyHtml = `
+      <div class="ge-toolbar" style="justify-content:space-between;">
+        <span style="font-size:0.74rem; color:var(--ink-muted);">Sales complete even while you are offline!</span>
+        <button type="button" class="btn-primary btn-xs" id="btn-ge-claim-all" ${mailbox.length === 0 ? 'disabled' : ''}>Claim All (${mailbox.length})</button>
+      </div>
+      <div class="ge-list">${mailRows}</div>
+    `;
+  } else {
+    const salesRows =
+      recentSales.length === 0
+        ? `<p style="color:var(--ink-muted); font-size:0.78rem; margin:8px 0;">No completed Grand Exchange trades recorded yet.</p>`
+        : recentSales
+            .map((s) => {
+              const r = RARITY_TABLE[s.rarity] ?? RARITY_TABLE.common;
+              return `
+                <div class="ge-sale-row">
+                  <img src="${getItemSpriteDataUrl(s.templateId)}" alt="" class="cook-ing-icon" style="width:22px; height:22px;" draggable="false" />
+                  <div style="flex:1; min-width:0;">
+                    <strong style="color:${r.color}; font-size:0.78rem;">${esc(s.itemName)}${s.quantity > 1 ? ` ×${s.quantity}` : ''}</strong>
+                    <div style="font-size:0.66rem; color:var(--ink-muted);">${esc(s.sellerName)} → ${esc(s.buyerName)}</div>
+                  </div>
+                  <span class="ge-price-tag">${s.priceGold.toLocaleString()}g</span>
+                </div>`;
+            })
+            .join('');
+    bodyHtml = `
+      <div class="ge-toolbar" style="justify-content:space-between;">
+        <span style="font-size:0.74rem; color:var(--ink-muted);">Recent completed Realm trades</span>
+        <button type="button" class="btn-secondary btn-xs" id="btn-ge-refresh">Refresh</button>
+      </div>
+      <div class="ge-list">${salesRows}</div>
+    `;
+  }
+
+  container.innerHTML = `
+    ${topSwitchHtml}
+    <div class="ge-gold-strip">
+      <span>⚖ <strong>Clerk Aurelia's Grand Exchange</strong> — Async Player Market</span>
+      <span style="color:var(--gold-bright); font-weight:700;">💰 ${player.gold.toLocaleString()}g</span>
+    </div>
+    ${subTabsHtml}
+    ${bodyHtml}
+  `;
+
+  container.querySelector<HTMLButtonElement>('#btn-switch-to-bank')?.addEventListener('click', () => {
+    ctx.onOpenModal?.('bank');
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-ge-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      marketTab = btn.dataset.geTab as MarketTabMode;
+      renderMarket(container, ctx);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-ge-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      marketCategoryFilter = (btn.dataset.geCat as MarketCategory | 'all') ?? 'all';
+      renderMarket(container, ctx);
+    });
+  });
+
+  const bindListingActions = (root: HTMLElement) => {
+    root.querySelectorAll<HTMLButtonElement>('[data-ge-buy]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const listingId = btn.dataset.geBuy;
+        if (listingId) ctx.send({ type: 'market_buy', listingId });
+      });
+    });
+    root.querySelectorAll<HTMLButtonElement>('[data-ge-cancel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const listingId = btn.dataset.geCancel;
+        if (listingId) ctx.send({ type: 'market_cancel', listingId });
+      });
+    });
+  };
+  bindListingActions(container);
+
+  const searchInput = container.querySelector<HTMLInputElement>('#ge-search-input');
+  searchInput?.addEventListener('input', () => {
+    marketSearchQuery = searchInput.value;
+    const wrap = container.querySelector<HTMLElement>('#ge-listings-wrap');
+    if (wrap) {
+      wrap.innerHTML = renderListingCards(marketSearchQuery);
+      bindListingActions(wrap);
+    }
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-ge-refresh')?.addEventListener('click', () => {
+    ctx.send({ type: 'market_query' });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-ge-pick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.gePick!;
+      const picked = player.inventory.find((i) => i.id === id);
+      if (picked) {
+        selectedSellItemId = picked.id;
+        selectedSellPrice = String(Math.max(10, picked.sellValue * 3));
+        selectedSellQty = picked.quantity;
+        renderMarket(container, ctx);
+      }
+    });
+  });
+
+  const priceInput = container.querySelector<HTMLInputElement>('#ge-sell-price');
+  priceInput?.addEventListener('input', () => {
+    selectedSellPrice = priceInput.value;
+    const preview = container.querySelector<HTMLElement>('#ge-fee-preview');
+    if (preview) {
+      const p = Math.max(1, Math.floor(Number(selectedSellPrice) || 1));
+      const { feeGold, sellerNetGold } = computeMarketSalePayout(p);
+      preview.innerHTML = `Estimated payout on sale: <strong style="color:#6ee787;">+${sellerNetGold.toLocaleString()}g</strong>${feeGold > 0 ? ` (after ${feeGold.toLocaleString()}g 5% fee)` : ' (no fee under 20g)'}`;
+    }
+  });
+
+  const qtyInput = container.querySelector<HTMLInputElement>('#ge-sell-qty');
+  qtyInput?.addEventListener('input', () => {
+    selectedSellQty = Math.max(1, Math.floor(Number(qtyInput.value) || 1));
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-ge-list-submit')?.addEventListener('click', () => {
+    if (!selectedSellItemId) return;
+    const priceGold = Math.floor(Number(priceInput?.value ?? selectedSellPrice));
+    const quantity = qtyInput ? Math.floor(Number(qtyInput.value)) : undefined;
+    ctx.send({ type: 'market_list_item', itemId: selectedSellItemId, priceGold, quantity });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-ge-claim-all')?.addEventListener('click', () => {
+    ctx.send({ type: 'market_claim' });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-ge-claim]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mailboxId = btn.dataset.geClaim;
+      if (mailboxId) ctx.send({ type: 'market_claim', mailboxId });
     });
   });
 }
@@ -5952,8 +6452,14 @@ function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
 
 let selectedWorldMapZoneId: string | null = null;
 
+export function focusWorldMapZone(zoneId: string): void {
+  if (WORLD_MAP_ZONE_MAP[zoneId]) {
+    selectedWorldMapZoneId = zoneId;
+  }
+}
+
 function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
-  const { player, parties, serverNow } = ctx;
+  const { player, parties, serverNow, worldBoss } = ctx;
   const discovered = new Set(player.discoveredZones ?? ['valenhold']);
   discovered.add('valenhold');
   if (WORLD_MAP_ZONE_MAP[player.zoneId]) discovered.add(player.zoneId);
@@ -5979,6 +6485,7 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
 
   const slayerTaskZoneId =
     player.slayerTask && player.slayerTask.killed < player.slayerTask.required ? player.slayerTask.zoneId : null;
+  const wbZoneId = worldBoss && (worldBoss.state === 'active' || worldBoss.state === 'upcoming') ? worldBoss.zoneId : null;
 
   const homeCdSec = Math.max(0, Math.ceil(((player.homeTeleportReadyAt ?? 0) - serverNow) / 1000));
   const fastCdSec = Math.max(0, Math.ceil(((player.fastTravelReadyAt ?? 0) - serverNow) / 1000));
@@ -6001,6 +6508,7 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
     const isQuestLocked = Boolean(z.requiresQuestUnlock && !hasQuestUnlock(player, z.requiresQuestUnlock));
     const partyNames = partyByZone.get(z.id) ?? [];
     const isSlayerZone = slayerTaskZoneId === z.id;
+    const isWorldBossZone = wbZoneId === z.id;
 
     let questBadge = '';
     const blueprint = OVERWORLD_BLUEPRINTS[z.id];
@@ -6017,6 +6525,9 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
     }
 
     const badges = [
+      isWorldBossZone
+        ? `<span class="wm-badge wm-badge-wb" title="World Boss: ${esc(worldBoss!.bossName)} (${worldBoss!.state === 'active' ? 'LIVE!' : 'Spawning soon'})">👑</span>`
+        : '',
       isCurrent ? `<span class="wm-badge wm-badge-you" title="You are here">YOU</span>` : '',
       partyNames.length > 0 ? `<span class="wm-badge wm-badge-party" title="Party: ${esc(partyNames.join(', '))}">P×${partyNames.length}</span>` : '',
       isSlayerZone ? `<span class="wm-badge wm-badge-slayer" title="Active Slayer Task Zone">☠</span>` : '',
@@ -6028,7 +6539,7 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
     return `
       <button
         type="button"
-        class="worldmap-node${isSel ? ' is-selected' : ''}${isCurrent ? ' is-current' : ''}${!isDiscovered || isQuestLocked ? ' is-undiscovered' : ''}"
+        class="worldmap-node${isSel ? ' is-selected' : ''}${isCurrent ? ' is-current' : ''}${isWorldBossZone ? ' is-wb-zone' : ''}${!isDiscovered || isQuestLocked ? ' is-undiscovered' : ''}"
         data-map-zone="${z.id}"
         style="left:${z.mapX}%; top:${z.mapY}%; --zone-accent:${z.accentColor};"
         title="${esc(z.name)} — ${esc(z.levelLabel)}"
@@ -6060,6 +6571,22 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
   else if (fastCdSec > 0) travelBtnLabel = `Waystone (${fastCdSec}s)`;
 
   const selPartyNames = partyByZone.get(selZone.id) ?? [];
+  let wbCalloutHtml = '';
+  if (worldBoss && worldBoss.zoneId === selZone.id) {
+    if (worldBoss.state === 'active') {
+      const remSec = Math.max(0, Math.ceil((worldBoss.expiresAt - serverNow) / 1000));
+      const hpPct = Math.max(0, Math.min(100, Math.round((worldBoss.hp / Math.max(1, worldBoss.maxHp)) * 100)));
+      wbCalloutHtml = `<div class="wm-wb-callout is-active">👑 <strong>WORLD BOSS LIVE:</strong> ${esc(worldBoss.bossName)} (Lv.${worldBoss.level}) • ${hpPct}% HP • ${Math.floor(remSec / 60)}m ${remSec % 60}s left • Shared Boss Loot &amp; Frost Stag drop!</div>`;
+    } else if (worldBoss.state === 'upcoming') {
+      const sec = Math.max(0, Math.ceil((worldBoss.startsAt - serverNow) / 1000));
+      wbCalloutHtml = `<div class="wm-wb-callout">👑 <strong>WORLD BOSS ARRIVING IN ${sec}s:</strong> ${esc(worldBoss.bossName)} (Lv.${worldBoss.level}) — ${esc(worldBoss.bossTitle)}</div>`;
+    } else {
+      const nextSec = Math.max(0, Math.ceil((worldBoss.nextSpawnAt - serverNow) / 1000));
+      const m = Math.floor(nextSec / 60);
+      const s = nextSec % 60;
+      wbCalloutHtml = `<div class="wm-wb-callout" style="opacity:0.85;">👑 Next Scheduled World Boss here: <strong>${esc(worldBoss.bossName)}</strong> in ${m}m ${String(s).padStart(2, '0')}s</div>`;
+    }
+  }
 
   container.innerHTML = `
     <div class="worldmap-top-bar">
@@ -6091,6 +6618,7 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
       <div class="worldmap-activities">
         ${selZone.activities.map((a) => `<span class="worldmap-act-chip">${esc(a)}</span>`).join('')}
       </div>
+      ${wbCalloutHtml}
       ${
         selPartyNames.length > 0
           ? `<div style="font-size:0.68rem; color:#6ee787;">Party Allies Here: <strong>${esc(selPartyNames.join(', '))}</strong></div>`
