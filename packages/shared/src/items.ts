@@ -32,13 +32,13 @@ export const LEGENDARY_ASPECTS: Record<LegendaryAspectId, LegendaryAspectDef> = 
     id: 'aspect_vampiric_edge',
     name: 'Aspect of the Sanguine Reaver',
     shortLabel: 'Sanguine Reaver',
-    description: 'Every attack and spell restores 8% of damage dealt as Health.'
+    description: 'Every attack and ability restores 8% of damage dealt as Health.'
   },
   aspect_arcane_echo: {
     id: 'aspect_arcane_echo',
     name: 'Aspect of Starlight Echo',
     shortLabel: 'Starlight Echo',
-    description: 'Offensive spell casts have a 30% chance to refund 50% MP and cut 1.5s off cooldown.'
+    description: 'Offensive abilities have a 30% chance to refund 50% MP and cut 1.5s off cooldown.'
   },
   aspect_swift_slayer: {
     id: 'aspect_swift_slayer',
@@ -350,24 +350,24 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
   },
   ap_reset_scroll: {
     id: 'ap_reset_scroll',
-    name: 'AP Reset Scroll',
+    name: 'Stat Reset Scroll',
     kind: 'consumable',
     minLevel: 1,
     baseStats: {},
     icon: 'scroll_ap',
-    description: 'Resets STR, DEX, INT, and VIT to base 4 and refunds all spent Ability Points (AP).',
+    description: 'Resets STR, DEX, INT, and VIT to base 4 and refunds all spent Stat Points.',
     sellValue: 60,
     stackable: true,
     defaultRarity: 'rare'
   },
   sp_reset_scroll: {
     id: 'sp_reset_scroll',
-    name: 'SP Reset Scroll',
+    name: 'Ability Reset Scroll',
     kind: 'consumable',
     minLevel: 1,
     baseStats: {},
     icon: 'scroll_sp',
-    description: 'Clears all Skill Tree ranks & Mutator Runes and refunds every spent Skill Point (SP).',
+    description: 'Clears all Ability Tree ranks & Mutator Runes and refunds every spent Ability Point.',
     sellValue: 60,
     stackable: true,
     defaultRarity: 'rare'

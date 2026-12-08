@@ -426,7 +426,7 @@ export function getModalTitle(modal: ModalId): string {
     case 'bank':
       return 'Valenhold Bank Vault (60 Slots)';
     case 'talents':
-      return 'Character Stats, Skill Tree & 2nd Job';
+      return 'Stats, Ability Tree & 2nd Job';
     case 'quests':
       return 'Quest List & Journal';
     case 'dialogue':
@@ -957,14 +957,14 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
         <div class="stat-box"><span>${player.classId === 'wizard' ? 'MAGIC' : 'ATTACK'}</span><strong>${player.classId === 'wizard' ? stats.magicPower : stats.attackPower}</strong></div>
         <div class="stat-box"><span>DEFENSE</span><strong>${stats.defense}</strong></div>
         <div class="stat-box"><span>CRIT</span><strong>${stats.critChance}%</strong></div>
-        <div class="stat-box"><span>SKILL</span><strong>Lv.${stats.primarySkillLevel}</strong></div>
+        <div class="stat-box"><span>${player.classId === 'knight' ? 'MELEE LV' : player.classId === 'wizard' ? 'MAGIC LV' : 'DIST LV'}</span><strong>Lv.${stats.primarySkillLevel}</strong></div>
       </div>
     </div>
     <div class="char-core-strip">
       <div class="stats-summary">${coreStatsRow}</div>
       ${
         (player.unspentAp ?? 0) > 0
-          ? `<button type="button" class="btn-secondary btn-xs char-ap-cta" data-goto-talents="1">Spend ${player.unspentAp} AP in Talents →</button>`
+          ? `<button type="button" class="btn-secondary btn-xs char-ap-cta" data-goto-talents="1">Spend ${player.unspentAp} Stat Pts →</button>`
           : ''
       }
     </div>
@@ -1900,17 +1900,23 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       })
       .join('');
 
+    const unspentSp = Math.max(0, Math.floor(player.unspentSp ?? 0));
     container.innerHTML = `
       <div class="ab-bars-list">${barsHtml}</div>
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-        <button
-          type="button"
-          id="btn-add-action-bar"
-          class="btn-secondary btn-xs"
-          ${bars.length >= MAX_ACTION_BARS ? 'disabled' : ''}
-        >
-          + Bar (${bars.length}/${MAX_ACTION_BARS})
-        </button>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <button
+            type="button"
+            id="btn-add-action-bar"
+            class="btn-secondary btn-xs"
+            ${bars.length >= MAX_ACTION_BARS ? 'disabled' : ''}
+          >
+            + Bar (${bars.length}/${MAX_ACTION_BARS})
+          </button>
+          <button type="button" class="btn-secondary btn-xs" data-goto-ability-tree="1">
+            Ability Tree${unspentSp > 0 ? ` <span class="tab-badge">${unspentSp}</span>` : ''} →
+          </button>
+        </div>
         ${
           currentEntry
             ? '<button type="button" class="ab-remove-btn" data-bind-entry="">Clear Slot</button>'
@@ -2010,19 +2016,25 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       })
       .join('');
 
+    const unspentSp = Math.max(0, Math.floor(player.unspentSp ?? 0));
     container.innerHTML = `
       <div class="ab-editor-intro">
         <p>
           Create as many <strong>3-slot Action Bars</strong> as you need (default 2) and tap the <strong>Swap</strong> button on the combat HUD to toggle between them.
         </p>
-        <button
-          type="button"
-          id="btn-add-action-bar"
-          class="btn-secondary ab-add-bar-btn"
-          ${bars.length >= MAX_ACTION_BARS ? 'disabled' : ''}
-        >
-          + Add Action Bar (${bars.length}/${MAX_ACTION_BARS})
-        </button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; flex-shrink:0;">
+          <button
+            type="button"
+            id="btn-add-action-bar"
+            class="btn-secondary ab-add-bar-btn"
+            ${bars.length >= MAX_ACTION_BARS ? 'disabled' : ''}
+          >
+            + Add Action Bar (${bars.length}/${MAX_ACTION_BARS})
+          </button>
+          <button type="button" class="btn-secondary ab-add-bar-btn" data-goto-ability-tree="1">
+            Ability Tree${unspentSp > 0 ? ` <span class="tab-badge">${unspentSp}</span>` : ''} →
+          </button>
+        </div>
       </div>
 
       <div class="ab-bars-list">${barsHtml}</div>
@@ -2084,6 +2096,11 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       nextBars[selBar][selSlot] = entryId;
       ctx.send({ type: 'set_action_bars', actionBars: nextBars, activeActionBar: selBar });
     });
+  });
+
+  container.querySelector<HTMLButtonElement>('[data-goto-ability-tree]')?.addEventListener('click', () => {
+    ctx.onSetTalentsTab('tree');
+    ctx.onOpenModal?.('talents');
   });
 }
 
@@ -3794,7 +3811,7 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
       <div class="settings-toggle-row">
         <div class="settings-toggle-info">
           <strong>Sound Effects (SFX)</strong>
-          <span class="settings-toggle-desc">Play retro combat, spell cast, loot, and footstep audio.</span>
+          <span class="settings-toggle-desc">Play retro combat, ability, loot, and footstep audio.</span>
         </div>
         <label class="settings-switch" aria-label="Toggle Sound Effects">
           <input id="modal-toggle-sound" type="checkbox" ${ctx.soundEnabled ? 'checked' : ''} />
@@ -5026,10 +5043,10 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
   const tabsHtml = `
     <div class="talents-tabs" role="tablist" aria-label="Character Progression Tabs">
       <button type="button" role="tab" class="talents-tab-btn${talentsTab === 'stats' ? ' active' : ''}" data-talents-tab="stats" id="tab-talents-stats">
-        Stats (AP)${unspentAp > 0 ? ` <span class="tab-badge">${unspentAp}</span>` : ''}
+        Stats${unspentAp > 0 ? ` <span class="tab-badge">${unspentAp}</span>` : ''}
       </button>
       <button type="button" role="tab" class="talents-tab-btn${talentsTab === 'tree' ? ' active' : ''}" data-talents-tab="tree" id="tab-talents-tree">
-        Skill Tree (SP)${unspentSp > 0 ? ` <span class="tab-badge">${unspentSp}</span>` : ''}
+        Ability Tree${unspentSp > 0 ? ` <span class="tab-badge">${unspentSp}</span>` : ''}
       </button>
       <button type="button" role="tab" class="talents-tab-btn${talentsTab === 'job' ? ' active' : ''}" data-talents-tab="job" id="tab-talents-job">
         2nd Job${canAdvanceJob ? ' <span class="tab-badge tab-badge-gold">READY!</span>' : subDef ? ` • ${esc(subDef.badge)}` : ` (Lv.${SUBCLASS_UNLOCK_LEVEL})`}
@@ -5064,12 +5081,12 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
     bodyHtml = `
       <div class="talents-banner">
         <div>
-          <div class="talents-banner-title">Available Ability Points (AP): <strong style="color:var(--gold-bright)">${unspentAp}</strong></div>
-          <div class="talents-banner-sub">+5 AP every level-up • High-tier gear (Lv.5+) checks core stats</div>
+          <div class="talents-banner-title">Available Stat Points: <strong style="color:var(--gold-bright)">${unspentAp}</strong></div>
+          <div class="talents-banner-sub">+5 Stat Points every level-up • High-tier gear (Lv.5+) checks core stats</div>
         </div>
         <div class="talents-banner-actions">
           <button type="button" class="btn-primary btn-xs" id="btn-auto-ap" ${unspentAp <= 0 ? 'disabled' : ''}>Auto-Assign (${unspentAp})</button>
-          ${apScroll ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-ap-reset">Use AP Reset (×${apScroll.quantity})</button>` : ''}
+          ${apScroll ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-ap-reset">Use Stat Reset (×${apScroll.quantity})</button>` : ''}
         </div>
       </div>
 
@@ -5137,7 +5154,7 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
                     : lockedByRival
                       ? '<span class="skill-node-state state-locked">EXCLUSIVE</span>'
                       : `<button type="button" class="btn-primary btn-xs" data-alloc-sp="${node.id}" ${!check.ok ? 'disabled' : ''}>${
-                          node.kind === 'mutator' ? 'Unlock' : '+1 SP'
+                          node.kind === 'mutator' ? 'Unlock' : '+1 Rank'
                         }</button>`
                 }
               </div>
@@ -5152,14 +5169,14 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
                 <strong style="color:${br.accent}">${esc(br.name)}</strong>
                 <span>${esc(br.subtitle)}</span>
               </div>
-              <span class="branch-pts-pill">${spentInBranch} SP</span>
+              <span class="branch-pts-pill">${spentInBranch} pt${spentInBranch === 1 ? '' : 's'}</span>
             </div>
             ${mastery ? renderNodeCard(mastery) : ''}
-            <div class="mutator-pair-label">Choose 1 Mutator Rune (Req 1 SP)</div>
+            <div class="mutator-pair-label">Choose 1 Mutator Rune (Req 1 pt)</div>
             <div class="mutator-pair">
               ${mutators.map((m) => renderNodeCard(m)).join('')}
             </div>
-            ${passive ? `<div class="mutator-pair-label">Synergy Passive (Req 2 SP)</div>${renderNodeCard(passive)}` : ''}
+            ${passive ? `<div class="mutator-pair-label">Synergy Passive (Req 2 pts)</div>${renderNodeCard(passive)}` : ''}
           </div>
         `;
       })
@@ -5168,11 +5185,11 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
     bodyHtml = `
       <div class="talents-banner">
         <div>
-          <div class="talents-banner-title">Skill Points (SP): <strong style="color:#c084fc">${unspentSp}</strong></div>
-          <div class="talents-banner-sub">${esc(cls.name)} Skill Tree • +1 SP per level • Mutator Runes reshape abilities!</div>
+          <div class="talents-banner-title">Ability Points: <strong style="color:#c084fc">${unspentSp}</strong></div>
+          <div class="talents-banner-sub">${esc(cls.name)} Ability Tree • +1 Ability Point per level • Mutator Runes reshape abilities!</div>
         </div>
         <div class="talents-banner-actions">
-          ${spScroll ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-sp-reset">Use SP Reset (×${spScroll.quantity})</button>` : '<span class="talents-hint-pill">SP Reset Scroll at Quartermaster</span>'}
+          ${spScroll ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-sp-reset">Use Ability Reset (×${spScroll.quantity})</button>` : '<span class="talents-hint-pill">Ability Reset Scroll at Quartermaster</span>'}
         </div>
       </div>
       <div class="skill-tree-grid">${branchCols}</div>
@@ -5188,7 +5205,7 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
         const exclusiveSpellsHtml =
           exclusiveSpells.length > 0
             ? `<div class="subclass-spells-box">
-                <div class="subclass-spells-heading">Exclusive 2nd Job Spells (Auto-Bound on Advance)</div>
+                <div class="subclass-spells-heading">Exclusive 2nd Job Abilities (Auto-Bound on Advance)</div>
                 ${exclusiveSpells
                   .map((sp) => {
                     const vis = getAbilityVisual(sp.id);
@@ -5232,7 +5249,7 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
                         ? `Unlocks at Lv.${SUBCLASS_UNLOCK_LEVEL}`
                         : player.subClass
                           ? 'Another Path Chosen'
-                          : `Advance to ${esc(sc.name)} (+2 SP)`
+                          : `Advance to ${esc(sc.name)} (+2 Pts)`
                     }</button>`
               }
             </div>
@@ -5249,7 +5266,7 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
             subDef
               ? `You have mastered the path of the ${subDef.title}.`
               : unlocked
-                ? 'Choose your permanent 2nd Job specialization below! Advancing also awards +2 Bonus SP.'
+                ? 'Choose your permanent 2nd Job specialization below! Advancing also awards +2 Bonus Ability Points.'
                 : `Reach Level ${SUBCLASS_UNLOCK_LEVEL} to specialize your ${cls.name} into an elite 2nd Job.`
           }</div>
         </div>

@@ -1368,7 +1368,7 @@ export class GameWorld {
     const spell = SPELLS[spellId];
     if (!spell) return;
     if (spell.classId !== sp.state.classId) {
-      sp.send({ type: 'toast', text: 'Your class cannot cast that spell.', tone: 'warning' });
+      sp.send({ type: 'toast', text: 'Your class cannot use that ability.', tone: 'warning' });
       return;
     }
     if (spell.requiredSubClass && sp.state.subClass !== spell.requiredSubClass) {
@@ -2993,7 +2993,7 @@ export class GameWorld {
     if (!CORE_STAT_KEYS.includes(stat)) return;
     const avail = Math.max(0, Math.floor(sp.state.unspentAp ?? 0));
     if (avail <= 0) {
-      sp.send({ type: 'toast', text: 'No unspent Ability Points (AP).', tone: 'warning' });
+      sp.send({ type: 'toast', text: 'No unspent Stat Points.', tone: 'warning' });
       return;
     }
     const spend = Math.max(1, Math.min(avail, Math.floor(Number(rawAmount) || 1)));
@@ -3014,7 +3014,7 @@ export class GameWorld {
   private handleAutoAllocateAp(sp: ServerPlayer, nowMs: number): void {
     let avail = Math.max(0, Math.floor(sp.state.unspentAp ?? 0));
     if (avail <= 0) {
-      sp.send({ type: 'toast', text: 'No unspent Ability Points (AP) to assign.', tone: 'warning' });
+      sp.send({ type: 'toast', text: 'No unspent Stat Points to assign.', tone: 'warning' });
       return;
     }
     const core = getPlayerCoreStats(sp.state);
@@ -3041,13 +3041,13 @@ export class GameWorld {
     const summary = CORE_STAT_KEYS.filter((k) => (added[k] ?? 0) > 0)
       .map((k) => `+${added[k]} ${CORE_STAT_META[k].label}`)
       .join(', ');
-    sp.send({ type: 'toast', text: `Auto-Assigned AP: ${summary}!`, tone: 'success' });
+    sp.send({ type: 'toast', text: `Auto-Assigned Stat Points: ${summary}!`, tone: 'success' });
   }
 
   private handleAllocateSp(sp: ServerPlayer, nodeId: string, nowMs: number): void {
     const check = canAllocateSkillNode(sp.state, nodeId);
     if (!check.ok) {
-      sp.send({ type: 'toast', text: check.reason ?? 'Cannot allocate Skill Point.', tone: 'warning' });
+      sp.send({ type: 'toast', text: check.reason ?? 'Cannot allocate Ability Point.', tone: 'warning' });
       return;
     }
     const node = SKILL_NODE_MAP[nodeId];
@@ -3151,7 +3151,7 @@ export class GameWorld {
     const unlockedNames = jobSpells.map((s) => s.name).join(' & ');
     sp.send({
       type: 'toast',
-      text: `Job Advanced to ${def.name} (${def.title})! +2 Bonus SP & unlocked ${unlockedNames}!`,
+      text: `Job Advanced to ${def.name} (${def.title})! +2 Bonus Ability Points & unlocked ${unlockedNames}!`,
       tone: 'success'
     });
     this.broadcastChat({
@@ -3226,11 +3226,11 @@ export class GameWorld {
         fromY: sp.state.y,
         toX: sp.state.x,
         toY: sp.state.y,
-        text: 'AP RESET!',
+        text: 'STATS RESET!',
         color: '#63b8ff',
         timestamp: nowMs
       });
-      sp.send({ type: 'toast', text: `AP Reset! ${refunded} Ability Points refunded.`, tone: 'success' });
+      sp.send({ type: 'toast', text: `Stats Reset! ${refunded} Stat Points refunded.`, tone: 'success' });
       return;
     }
 
@@ -3251,11 +3251,11 @@ export class GameWorld {
         fromY: sp.state.y,
         toX: sp.state.x,
         toY: sp.state.y,
-        text: 'SP RESET!',
+        text: 'ABILITIES RESET!',
         color: '#c084fc',
         timestamp: nowMs
       });
-      sp.send({ type: 'toast', text: `Skill Tree Reset! ${refunded} Skill Points refunded.`, tone: 'success' });
+      sp.send({ type: 'toast', text: `Ability Tree Reset! ${refunded} Ability Points refunded.`, tone: 'success' });
       return;
     }
 
