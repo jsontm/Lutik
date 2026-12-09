@@ -173,7 +173,13 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   if (canBeOnTutorial) {
     const rawStep = parsed.tutorial?.step as string | undefined;
     const normalizedStep =
-      rawStep === 'skills' ? 'gather' : isValidTutorialStepId(rawStep) ? rawStep : 'move';
+      rawStep === 'skills'
+        ? 'gather'
+        : rawStep === 'menu_social_system'
+          ? 'menu_social'
+          : isValidTutorialStepId(rawStep)
+            ? rawStep
+            : 'move';
     const rawVisited = Array.isArray(parsed.tutorial?.visitedMenus) ? parsed.tutorial.visitedMenus : [];
     const visitedMenus = Array.from(new Set(rawVisited.filter((m) => isValidTutorialMenuId(m))));
     parsed.tutorial = {

@@ -11,7 +11,8 @@ export const TUTORIAL_STEP_ORDER: TutorialStepId[] = [
   'menu_gear_bag',
   'menu_adventure',
   'menu_town_codex',
-  'menu_social_system',
+  'menu_social',
+  'menu_system',
   'depart'
 ];
 
@@ -48,7 +49,7 @@ export interface TutorialMenuGuideDef {
 
 /**
  * Complete reference explaining EVERY single button in the 18-item Game Menu Dock.
- * Used by in-window Starfall Guide Banners, Menu Dock hover tips, and the 12-step Tutorial Tracker.
+ * Used by in-window Starfall Guide Banners, Menu Dock hover tips, and the 13-step Tutorial Tracker.
  */
 export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuideDef> = {
   spells: {
@@ -71,7 +72,7 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
     bullets: [
       'Core Stats (AP): Each level grants Attribute Points for STR (Melee ATK), DEX (Distance ATK & Crit), INT (Magic ATK & MP), and VIT (Max HP & DEF).',
       'Ability Tree (SP): Switch to the Ability Tree tab to spend Skill Points — you already start with 1 free SP to empower your skills & passives!',
-      'Jobs Tab: Track your path from Beginner (Lv.1–9) → 1st Job (Lv.10 Knight/Wizard/Bowman) → 2nd Job Specialization (Lv.30) via Valenhold Job Instructors.'
+      'Jobs Tab: Track your path from Beginner (Lv.1–9) → 1st Job (Lv.10 Knight/Wizard/Bowman) → 2nd Job Specialization (Lv.30) via Valenhold’s Class Masters in the Knight Fortress, Arcane Tower & Archery Tower.'
     ]
   },
   skills: {
@@ -192,7 +193,7 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
   party: {
     id: 'party',
     label: 'Party',
-    lessonStep: 'menu_social_system',
+    lessonStep: 'menu_social',
     tagline: 'Form 4-player Parties for bonus XP, Ready Checks, Party Quests, Procedural Rifts & Endless Trials.',
     bullets: [
       'Co-op Combat & XP Bonus: Party members earn bonus XP together — Knights can pull aggro with Taunt while Wizards & Bowmen fire safely.',
@@ -203,7 +204,7 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
   guild: {
     id: 'guild',
     label: 'Guild',
-    lessonStep: 'menu_social_system',
+    lessonStep: 'menu_social',
     tagline: 'Create or join a Guild for Lv.1–10 Realm Perks, Cooperative Milestones, and Guild Chat.',
     bullets: [
       'Guild Perks (Lv.1–10): Level your Guild together to unlock permanent +XP, +Gold, and +10/+20 Bank Vault slot perks.',
@@ -214,7 +215,7 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
   friends: {
     id: 'friends',
     label: 'Friends',
-    lessonStep: 'menu_social_system',
+    lessonStep: 'menu_social',
     tagline: 'Manage your Friends List, spot Nearby Heroes, Inspect builds, Safe Trade, or Duel 1v1.',
     bullets: [
       'Friends & Nearby Heroes: See online friends, their current zone, and send quick Whispers or Party invites.',
@@ -225,7 +226,7 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
   chat: {
     id: 'chat',
     label: 'Chat',
-    lessonStep: 'menu_social_system',
+    lessonStep: 'menu_system',
     tagline: 'Open full Realm, Party, Guild & Whisper chat history alongside animated Pixel Emotes.',
     bullets: [
       'Always-On HUD Chat: Use the collapsible translucent chat box at the bottom-left anytime for Global, Party, Guild, or /w Whispers.',
@@ -236,7 +237,7 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
   settings: {
     id: 'settings',
     label: 'Settings',
-    lessonStep: 'menu_social_system',
+    lessonStep: 'menu_system',
     tagline: 'Customize Music/SFX, Minimap size, Weather, Auto-Gold Pickup, Loot Filter & HUD layout.',
     bullets: [
       'Visual & Audio Controls: Adjust Music/SFX volume, resize or toggle the Minimap, toggle ambient biome Weather, and pick Desktop or Compact HUD.',
@@ -247,7 +248,7 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
   heroes: {
     id: 'heroes',
     label: 'Heroes',
-    lessonStep: 'menu_social_system',
+    lessonStep: 'menu_system',
     tagline: 'Return to your 5-Slot Character Roster anytime to switch classes or forge a new hero.',
     bullets: [
       '5 Character Slots: Keep Knight, Wizard, and Bowman heroes on one account — progress saves automatically before switching.',
@@ -264,7 +265,7 @@ export interface TutorialStepRequirement {
   /** Menus the player must open before they can confirm this step ('all' vs 'any') */
   requiredMenus: TutorialMenuId[];
   requireMode: 'action' | 'all' | 'any';
-  /** If true, step also highlights clicking a Skill card to inspect its OSRS-style Unlock Guide */
+  /** If true, step also highlights clicking a Skill card to inspect its Level Unlock Guide */
   encouragesSkillGuide?: boolean;
 }
 
@@ -285,35 +286,35 @@ export const TUTORIAL_STEP_REQUIREMENTS: Record<TutorialStepId, TutorialStepRequ
   },
   ability: {
     step: 'ability',
-    title: 'Cast a Beginner Ability',
+    title: 'Beginner Abilities',
     featuredMenus: [],
     requiredMenus: [],
     requireMode: 'action'
   },
   menu_abilities: {
     step: 'menu_abilities',
-    title: 'Abilities & Action Bars',
+    title: 'Abilities & Bars',
     featuredMenus: ['spells'],
     requiredMenus: ['spells'],
     requireMode: 'all'
   },
   menu_stats: {
     step: 'menu_stats',
-    title: 'Stats, Ability Tree & Jobs',
+    title: 'Stats & Job Tree',
     featuredMenus: ['talents'],
     requiredMenus: ['talents'],
     requireMode: 'all'
   },
   gather: {
     step: 'gather',
-    title: 'Gathering Life Skills',
+    title: 'Life Skills',
     featuredMenus: [],
     requiredMenus: [],
     requireMode: 'action'
   },
   menu_skills: {
     step: 'menu_skills',
-    title: 'Skills & Unlock Guides',
+    title: 'Skills & Unlocks',
     featuredMenus: ['skills'],
     requiredMenus: ['skills'],
     requireMode: 'all',
@@ -328,28 +329,35 @@ export const TUTORIAL_STEP_REQUIREMENTS: Record<TutorialStepId, TutorialStepRequ
   },
   menu_adventure: {
     step: 'menu_adventure',
-    title: 'World, Quests & Slayer',
+    title: 'World & Quests',
     featuredMenus: ['world_map', 'quests', 'slayer'],
     requiredMenus: ['world_map', 'quests', 'slayer'],
     requireMode: 'any'
   },
   menu_town_codex: {
     step: 'menu_town_codex',
-    title: 'Forge, Bank, Pets & Drops',
+    title: 'Town & Drops',
     featuredMenus: ['forge', 'bank', 'pets', 'codex'],
     requiredMenus: ['forge', 'bank', 'pets', 'codex'],
     requireMode: 'any'
   },
-  menu_social_system: {
-    step: 'menu_social_system',
-    title: 'Social, Chat, Settings & Heroes',
-    featuredMenus: ['party', 'guild', 'friends', 'chat', 'settings', 'heroes'],
-    requiredMenus: ['party', 'guild', 'friends', 'chat', 'settings'],
+  menu_social: {
+    step: 'menu_social',
+    title: 'Social & Guilds',
+    featuredMenus: ['party', 'guild', 'friends'],
+    requiredMenus: ['party', 'guild', 'friends'],
+    requireMode: 'any'
+  },
+  menu_system: {
+    step: 'menu_system',
+    title: 'Chat & Settings',
+    featuredMenus: ['chat', 'settings', 'heroes'],
+    requiredMenus: ['chat', 'settings'],
     requireMode: 'any'
   },
   depart: {
     step: 'depart',
-    title: 'Sail to Valenhold Haven',
+    title: 'Board the Boat',
     featuredMenus: [],
     requiredMenus: [],
     requireMode: 'action'

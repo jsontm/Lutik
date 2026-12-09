@@ -13,6 +13,7 @@ import {
   getPortalSignpostPos,
   getZoneSignpostTheme,
   hasQuestUnlock,
+  INTERIOR_BLUEPRINTS,
   isBoxWalkable,
   meetsLootRarityFilter,
   MINING_ORE_TIERS,
@@ -724,7 +725,7 @@ export class WorldRenderer {
 
     // Check tiny roadside zone signposts BEFORE portal rects so tapping a signpost opens info without warping
     for (const portal of this.snapshot.portals) {
-      if (portal.style === 'door') continue;
+      if (portal.style === 'door' || portal.style === 'boat') continue;
       const sp = getPortalSignpostPos(this.map, portal);
       const sx = sp.x * ts;
       const sy = (sp.y - 0.28) * ts;
@@ -767,7 +768,7 @@ export class WorldRenderer {
   getSignpostScreenPos(portalId: string): { x: number; y: number } | null {
     if (!this.map || !this.snapshot) return null;
     const portal = this.snapshot.portals.find((p) => p.id === portalId);
-    if (!portal || portal.style === 'door') return null;
+    if (!portal || portal.style === 'door' || portal.style === 'boat') return null;
     const sp = getPortalSignpostPos(this.map, portal);
     const ts = this.tileSize;
     const rect = this.canvas.getBoundingClientRect();
@@ -955,14 +956,15 @@ export class WorldRenderer {
       }
     }
 
-    // 2. Ground-Layer Village & Interior Scenery (wildflower patches, ferns, and warm flickering torch brazier light pools)
+    // 2. Ground-Layer Village & Interior Scenery (wildflower patches, arcane floor circles, and flickering torch / crystal light pools)
     const groundProps = isValenhold ? VALENHOLD_PROPS : INTERIOR_PROPS[this.map.id];
     if (groundProps) {
       for (const prop of groundProps) {
         if (prop.groundLayer) {
           const img = sceneryAtlas.props.get(prop.kind);
           if (img) {
-            ctx.drawImage(img, prop.x * ts, prop.y * ts, ts, ts);
+            const span = (prop.scaleTiles ?? 1) * ts;
+            ctx.drawImage(img, prop.x * ts, prop.y * ts, span, span);
           }
         } else if (prop.kind === 'brazier') {
           const cx = (prop.x + 0.5) * ts;
@@ -977,8 +979,33 @@ export class WorldRenderer {
           ctx.beginPath();
           ctx.arc(cx, cy, radius, 0, Math.PI * 2);
           ctx.fill();
+        } else if (prop.kind === 'arcane_crystal') {
+          const cx = (prop.x + 0.5) * ts;
+          const cy = (prop.y + 0.6) * ts;
+          const pulse = 0.9 + 0.1 * Math.sin(now / 260 + prop.x * 2);
+          const radius = ts * (this.map.isInterior ? 1.65 : 1.25) * pulse;
+          const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, radius);
+          grad.addColorStop(0, 'rgba(125, 211, 252, 0.38)');
+          grad.addColorStop(0.5, 'rgba(139, 92, 246, 0.18)');
+          grad.addColorStop(1, 'rgba(139, 92, 246, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
+    }
+
+    // Starfall Isle Moored Valenhold Sailboat Hull & Boarding Deck (drawn beneath player's feet so heroes walk right onto the boat!)
+    const boatBobPx = Math.sin(now / 650) * 1.6;
+    if (this.map.id === 'tutorial_island') {
+      ctx.drawImage(
+        sceneryAtlas.boatHull,
+        23.35 * ts,
+        8.45 * ts + boatBobPx,
+        4.0 * ts,
+        3.0 * ts
+      );
     }
 
     if (this.tapMarker && now < this.tapMarker.expiresAt) {
@@ -992,7 +1019,7 @@ export class WorldRenderer {
       ctx.stroke();
     }
 
-    // Seamless Rectangular Path Transition Zones & Enterable Building Doorways
+    // Seamless Rectangular Path Transition Zones, Moored Boat Deck & Enterable Building Doorways
     for (const portal of this.snapshot.portals) {
       const r = getPortalRect(portal);
       const rx = r.minX * ts;
@@ -1001,6 +1028,35 @@ export class WorldRenderer {
       const rh = (r.maxY - r.minY) * ts;
       const dist = distanceToPortal(selfPos.x, selfPos.y, portal);
       const pulse = 0.8 + 0.2 * Math.sin(now / 280 + portal.x * 0.7);
+
+      if (portal.style === 'boat') {
+        const readyToSail = !this.self?.tutorial || this.self.tutorial.step === 'depart' || this.self.tutorial.completed;
+        if (readyToSail) {
+          ctx.save();
+          const deckGrad = ctx.createRadialGradient(
+            rx + rw * 0.45,
+            ry + rh * 0.5 + boatBobPx,
+            4,
+            rx + rw * 0.45,
+            ry + rh * 0.5 + boatBobPx,
+            Math.max(rw, rh) * 0.72
+          );
+          deckGrad.addColorStop(0, `rgba(254, 240, 138, ${(0.36 * pulse).toFixed(3)})`);
+          deckGrad.addColorStop(0.65, `rgba(251, 191, 36, ${(0.14 * pulse).toFixed(3)})`);
+          deckGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+          ctx.fillStyle = deckGrad;
+          ctx.fillRect(rx - 4, ry - 4 + boatBobPx, rw + 8, rh + 8);
+          for (let i = 0; i < 6; i++) {
+            const ph = (now * 0.00075 + i * 0.17) % 1;
+            const mx = rx + rw * (0.14 + i * 0.14) + Math.sin(now * 0.003 + i * 2) * 3;
+            const my = ry + rh * 0.8 - ph * ts * 0.75 + boatBobPx;
+            ctx.fillStyle = `rgba(254, 249, 195, ${(Math.sin(ph * Math.PI) * 0.88).toFixed(3)})`;
+            ctx.fillRect(Math.round(mx), Math.round(my), 2.5, 2.5);
+          }
+          ctx.restore();
+        }
+        continue;
+      }
 
       if (portal.style === 'door') {
         const isInteriorExit = Boolean(this.map.isInterior);
@@ -1209,7 +1265,11 @@ export class WorldRenderer {
         }
       } else if (step === 'depart') {
         for (const p of this.snapshot.portals) {
-          beacons.push({ x: p.x, y: p.y, color: '#fde047' });
+          beacons.push({
+            x: p.style === 'boat' ? p.x + 0.5 : p.x,
+            y: p.style === 'boat' ? p.y + 0.45 : p.y,
+            color: '#fde047'
+          });
         }
       }
 
@@ -1721,9 +1781,40 @@ export class WorldRenderer {
                 ctx.restore();
               }
             }
+
+            // Floating arcane starlight motes orbiting Archmage Selene's Magical Tower spire!
+            if (b.hasArcaneSparks) {
+              ctx.save();
+              for (let s = 0; s < 5; s++) {
+                const cycle = ((now / 2200 + s * 0.2) % 1);
+                const angle = now * 0.002 + s * 1.25;
+                const sx = drawX + drawW * 0.5 + Math.cos(angle) * ts * (0.45 + 0.25 * (1 - cycle));
+                const sy = drawY + ts * 1.15 - cycle * ts * 1.1;
+                ctx.globalAlpha = Math.sin(cycle * Math.PI) * 0.88;
+                ctx.fillStyle = s % 2 === 0 ? '#7dd3fc' : '#e9d5ff';
+                ctx.fillRect(Math.round(sx - 1.5), Math.round(sy - 1.5), 3, 3);
+              }
+              ctx.restore();
+            }
           }
         });
       }
+    }
+
+    // Starfall Isle Moored Sailboat Foreground Mast & Billowing Sail (Y-sorted behind players walking on y=9..10 deck!)
+    if (this.map.id === 'tutorial_island') {
+      yItems.push({
+        sortY: 8.92 * ts,
+        draw: () => {
+          ctx.drawImage(
+            sceneryAtlas.boatSail,
+            23.35 * ts,
+            5.8 * ts + boatBobPx,
+            4.0 * ts,
+            3.5 * ts
+          );
+        }
+      });
     }
 
     const standingProps = isValenhold ? VALENHOLD_PROPS : INTERIOR_PROPS[this.map.id];
@@ -1746,7 +1837,13 @@ export class WorldRenderer {
               prop.kind === 'rock' ||
               prop.kind === 'coin_chest' ||
               prop.kind === 'supply_crates' ||
-              prop.kind === 'banquet_table'
+              prop.kind === 'banquet_table' ||
+              prop.kind === 'arcane_crystal' ||
+              prop.kind === 'spell_pedestal' ||
+              prop.kind === 'knight_armor_stand' ||
+              prop.kind === 'war_table' ||
+              prop.kind === 'archery_target' ||
+              prop.kind === 'bow_rack'
             ) {
               this.drawShadow(ctx, (prop.x + 0.5) * ts, (prop.y + 0.93) * ts, ts * 0.28);
             }
@@ -1765,18 +1862,55 @@ export class WorldRenderer {
       }
     }
 
-    // Tiny tappable biome-themed roadside signposts beside zone portals + doorway labels for enterable houses
+    // Tiny tappable biome-themed roadside signposts beside zone portals + doorway labels for enterable houses & moored boat
     const signpostTheme = getZoneSignpostTheme(this.map);
     const doorEnterIcon = getPixelIconCanvas('door_enter');
+    const boatSailIcon = getPixelIconCanvas('sail');
     for (const portal of this.snapshot.portals) {
+      if (portal.style === 'boat') {
+        const readyToSail = !this.self?.tutorial || this.self.tutorial.step === 'depart' || this.self.tutorial.completed;
+        const cx = 25.35 * ts;
+        const labelY = 5.65 * ts + boatBobPx;
+        labelDraws.push(() => {
+          ctx.save();
+          ctx.globalAlpha = readyToSail ? 0.98 : 0.78;
+          this.drawWorldLabel(
+            ctx,
+            readyToSail ? 'Board Boat → Valenhold' : 'Valenhold Sailboat',
+            cx,
+            labelY,
+            readyToSail ? '#fde047' : '#e2d7be',
+            boatSailIcon
+          );
+          ctx.restore();
+        });
+        continue;
+      }
       if (portal.style === 'door') {
         const r = getPortalRect(portal);
         const dist = distanceToPortal(selfPos.x, selfPos.y, portal);
         const isInteriorExit = Boolean(this.map.isInterior);
-        if (isInteriorExit || dist <= 6.2) {
+        // Check whether any NPC inside this building has an available or turn-in quest for the hero!
+        let indoorQuestBadge: 'turnin' | 'available' | null = null;
+        if (!isInteriorExit && this.self) {
+          const interiorBp = INTERIOR_BLUEPRINTS[portal.targetZoneId];
+          if (interiorBp) {
+            for (const indoorNpc of interiorBp.map.npcs) {
+              const marker = getNpcQuestMarker(this.self, indoorNpc.id);
+              if (marker === 'turnin') {
+                indoorQuestBadge = 'turnin';
+                break;
+              }
+              if (marker === 'available') {
+                indoorQuestBadge = 'available';
+              }
+            }
+          }
+        }
+        if (isInteriorExit || dist <= 6.2 || indoorQuestBadge) {
           const cx = ((r.minX + r.maxX) / 2) * ts;
           const labelY = isInteriorExit ? r.minY * ts - 4 : r.minY * ts - ts * 0.2;
-          const alpha = isInteriorExit
+          const alpha = isInteriorExit || indoorQuestBadge
             ? 0.96
             : Math.max(0.35, Math.min(1, 1 - (dist - 1.8) / 4.4));
           labelDraws.push(() => {
@@ -1790,6 +1924,18 @@ export class WorldRenderer {
               isInteriorExit ? '#fef08a' : '#ffe8a3',
               doorEnterIcon
             );
+            if (indoorQuestBadge) {
+              const bob = Math.sin(now / 260) * 3;
+              const qx = cx;
+              const qy = labelY - 18 + bob;
+              ctx.font = 'bold 14px var(--font-pixel, monospace)';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillStyle = '#18110b';
+              ctx.fillText(indoorQuestBadge === 'turnin' ? '?' : '!', qx + 1, qy + 1);
+              ctx.fillStyle = indoorQuestBadge === 'turnin' ? '#4ade80' : '#facc15';
+              ctx.fillText(indoorQuestBadge === 'turnin' ? '?' : '!', qx, qy);
+            }
             ctx.restore();
           });
         }
@@ -5899,16 +6045,30 @@ export class WorldRenderer {
       const cy = viewH * 0.5;
       const maxR = Math.max(viewW, viewH) * 0.78;
       const bg = ctx.createRadialGradient(cx, cy, Math.min(viewW, viewH) * 0.12, cx, cy, maxR);
-      const isBank = this.map.id === 'valenhold_bank';
-      const isSalon = this.map.id === 'valenhold_salon';
-      bg.addColorStop(0, isBank ? '#29201a' : isSalon ? '#26182c' : '#261b14');
-      bg.addColorStop(0.65, isBank ? '#171210' : isSalon ? '#170f1d' : '#16100c');
-      bg.addColorStop(1, '#0d0907');
+      const id = this.map.id;
+      const isBank = id === 'valenhold_bank';
+      const isSalon = id === 'valenhold_salon';
+      const isWizard = id === 'valenhold_wizard_tower';
+      const isFortress = id === 'valenhold_knight_fortress';
+      const isArchery = id === 'valenhold_archery_tower';
+      bg.addColorStop(
+        0,
+        isWizard ? '#1d1c3d' : isFortress ? '#23262e' : isArchery ? '#1a291f' : isBank ? '#29201a' : isSalon ? '#26182c' : '#261b14'
+      );
+      bg.addColorStop(
+        0.65,
+        isWizard ? '#111026' : isFortress ? '#14161c' : isArchery ? '#101a14' : isBank ? '#171210' : isSalon ? '#170f1d' : '#16100c'
+      );
+      bg.addColorStop(1, '#0b090d');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, viewW, viewH);
 
-      // Subtle warm floating candle dust motes in the dim rafters around the room
-      ctx.fillStyle = 'rgba(253, 224, 148, 0.24)';
+      // Subtle floating dust / starlight motes in the rafters around the room
+      ctx.fillStyle = isWizard
+        ? 'rgba(125, 211, 252, 0.34)'
+        : isArchery
+          ? 'rgba(134, 239, 172, 0.24)'
+          : 'rgba(253, 224, 148, 0.24)';
       for (let i = 0; i < 16; i++) {
         const mx = (((hash2d(i, 83, 211) % 1000) / 1000) * viewW + Math.sin(now * 0.0008 + i * 2.1) * 14 + viewW) % viewW;
         const my = (((hash2d(i, 97, 251) % 1000) / 1000) * viewH - now * (0.005 + (i % 3) * 0.003) % viewH + viewH) % viewH;
@@ -6047,10 +6207,15 @@ export class WorldRenderer {
       // Crisp 16-bit architectural timber & chiseled stone cutaway frame around building interiors
       const frame = Math.max(10, Math.round(ts * 0.28));
       const plinth = Math.max(14, Math.round(ts * 0.4));
-      const isBank = this.map.id === 'valenhold_bank';
-      const trimOuter = isBank ? '#1c1816' : '#1b110b';
-      const trimMid = isBank ? '#524943' : '#5e381d';
-      const trimGold = isBank ? '#d9a441' : '#9c6533';
+      const id = this.map.id;
+      const isBank = id === 'valenhold_bank';
+      const isWizard = id === 'valenhold_wizard_tower';
+      const isFortress = id === 'valenhold_knight_fortress';
+      const isArchery = id === 'valenhold_archery_tower';
+      const trimOuter = isWizard ? '#131229' : isFortress ? '#151820' : isArchery ? '#142117' : isBank ? '#1c1816' : '#1b110b';
+      const trimMid = isWizard ? '#3a3e6b' : isFortress ? '#4c5461' : isArchery ? '#46543d' : isBank ? '#524943' : '#5e381d';
+      const trimGold = isWizard ? '#818cf8' : isFortress ? '#dc2626' : isArchery ? '#4ade80' : isBank ? '#d9a441' : '#9c6533';
+      const skirtHi = isWizard ? '#5b6199' : isFortress ? '#6c7585' : isArchery ? '#5f7350' : isBank ? '#6b6058' : '#734a28';
       ctx.save();
       // Soft grounding drop shadow beneath the cutaway interior diorama
       ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
@@ -6069,7 +6234,7 @@ export class WorldRenderer {
       // Chiseled dark mortar line separating interior wall from south masonry skirt
       ctx.fillStyle = '#291c14';
       ctx.fillRect(-frame + 2, mapH, mapW + frame * 2 - 4, plinth - 3);
-      ctx.fillStyle = isBank ? '#6b6058' : '#734a28';
+      ctx.fillStyle = skirtHi;
       ctx.fillRect(-frame + 4, mapH + 2, mapW + frame * 2 - 8, 4);
       ctx.restore();
       return;

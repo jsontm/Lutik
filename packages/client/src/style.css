@@ -13207,11 +13207,11 @@ button {
 
 .tutorial-step-title {
   font-family: var(--font-pixel);
-  font-size: 0.62rem;
+  font-size: 0.6rem;
+  line-height: 1.28;
   color: #fef3c7;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  word-break: break-word;
 }
 
 .tutorial-collapse-btn {
@@ -13366,6 +13366,21 @@ button {
 
 .tutorial-next-btn {
   box-shadow: 0 0 10px rgba(250, 204, 21, 0.38);
+}
+
+.tutorial-boat-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px dashed rgba(250, 204, 21, 0.55);
+  color: #fde68a;
+  font-size: 0.62rem;
+  font-weight: 700;
+  pointer-events: none;
+  user-select: none;
 }
 
 /* Menu Dock Interactive Guide Strip & Pulsing Target Highlight */

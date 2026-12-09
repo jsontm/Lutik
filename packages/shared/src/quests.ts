@@ -26,6 +26,12 @@ export const JOB_INSTRUCTOR_NPC_NAMES: Record<ClassId, string> = {
   ranger: 'Huntmaster Cael'
 };
 
+export const JOB_INSTRUCTOR_HALL_NAMES: Record<ClassId, string> = {
+  knight: "Knight's Fortress (SE Valenhold)",
+  wizard: 'Arcane Tower (NE Valenhold)',
+  ranger: 'Archery Tower (SE Valenhold)'
+};
+
 export function getJobInstructorNpcId(classId: ClassId): string {
   return JOB_INSTRUCTOR_NPC_BY_CLASS[classId];
 }
@@ -855,19 +861,19 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     difficulty: 'intermediate',
     questPoints: 2,
     startNpcId: 'npc_job_instructor',
-    startNpcName: 'Valenhold Job Instructor',
+    startNpcName: 'Valenhold Class Master',
     startZoneId: 'valenhold',
-    startLocationHint: 'Valenhold Haven — Hall of Arms (East Courtyard)',
+    startLocationHint: "Valenhold Haven — Knight's Fortress (SE), Arcane Tower (NE), or Archery Tower (SE)",
     startHint:
-      'Speak to your class Job Instructor (Sir Gareth, Archmage Selene, or Huntmaster Cael) in Valenhold\'s east courtyard.',
+      "Enter your Class Master's hall in Valenhold: Sir Gareth's Fortress (SE), Archmage Selene's Arcane Tower (NE), or Huntmaster Cael's Archery Tower (SE).",
     shortSummary:
-      'Prove your readiness at the Valenhold Hall of Arms to graduate from Beginner to 1st Job (Knight, Wizard, or Bowman) with bonus gear & XP.',
+      'Prove your readiness to your Class Master in Valenhold to graduate from Beginner to 1st Job (Knight, Wizard, or Bowman) with bonus gear & XP.',
     requirements: {
       minLevel: 8
     },
     acceptDialogue: {
       greeting:
-        'You have outgrown your Beginner training gear! Step into the Hall of Arms trial—prove your mettle in Whispering Meadows and the Ashen Ruins, and I will personally endorse your 1st Job promotion with tempered gear!',
+        'You have outgrown your Beginner training gear! Step into your 1st Job trial—prove your mettle in Whispering Meadows and the Ashen Ruins, and I will personally endorse your 1st Job promotion with tempered gear!',
       acceptLabel: 'Begin 1st Job Trial: Proof of Mastery',
       acceptedReply:
         'First, clear 5 monsters in Whispering Meadows to sharpen your fundamentals, then brave the Ashen Ruins!'
@@ -876,7 +882,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'meadows_trial',
         journalEntry:
-          'My Valenhold Job Instructor tasked me with defeating 5 monsters in Whispering Meadows to prove Beginner mastery.',
+          'My Valenhold Class Master tasked me with defeating 5 monsters in Whispering Meadows to prove Beginner mastery.',
         objectiveLabel: 'Defeat 5 monsters in Whispering Meadows',
         objective: {
           kind: 'kill_monster',
@@ -900,8 +906,8 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'return_instructor_1st',
         journalEntry:
-          'Both combat trials are complete! I should return to my Valenhold Job Instructor at the Hall of Arms to claim my 1st Job commendation.',
-        objectiveLabel: 'Return to your Job Instructor in Valenhold Haven',
+          'Both combat trials are complete! I should return to my Class Master inside their Valenhold Fortress or Tower to claim my 1st Job commendation.',
+        objectiveLabel: 'Return to your Class Master in Valenhold Haven',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_job_instructor',
@@ -926,7 +932,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       ]
     },
     completionSummary:
-      'You passed the Valenhold Hall of Arms 1st Job Trial, earning a Rare class weapon and official 1st Job endorsement!'
+      'You passed the Valenhold 1st Job Trial, earning a Rare class weapon and official 1st Job endorsement!'
   },
 
   quest_second_job_trial: {
@@ -937,11 +943,11 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     difficulty: 'master',
     questPoints: 3,
     startNpcId: 'npc_job_instructor',
-    startNpcName: 'Valenhold Job Instructor',
+    startNpcName: 'Valenhold Class Master',
     startZoneId: 'valenhold',
-    startLocationHint: 'Valenhold Haven — Hall of Arms (East Courtyard)',
+    startLocationHint: "Valenhold Haven — Knight's Fortress (SE), Arcane Tower (NE), or Archery Tower (SE)",
     startHint:
-      'Return to your class Job Instructor in Valenhold\'s Hall of Arms after reaching Level 24 and completing the First Job Trial.',
+      "Return to your Class Master inside Sir Gareth's Fortress, Archmage Selene's Arcane Tower, or Huntmaster Cael's Archery Tower after Level 24.",
     shortSummary:
       'Conquer the Sunscorched Dunes and Frostpeak Summit to prove yourself worthy of Lv.30 2nd Job Specialization and earn the Epic Ascendant Mastery Signet.',
     requirements: {
@@ -959,7 +965,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'dunes_rite',
         journalEntry:
-          'My Job Instructor challenged me to prove my strength in Sunscorched Dunes by defeating 5 desert monsters.',
+          'My Class Master challenged me to prove my strength in Sunscorched Dunes by defeating 5 desert monsters.',
         objectiveLabel: 'Defeat 5 monsters in Sunscorched Dunes',
         objective: {
           kind: 'kill_monster',
@@ -983,8 +989,8 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       {
         id: 'return_instructor_2nd',
         journalEntry:
-          'Both Outer Realm trials are vanquished! I should return to my Job Instructor at the Hall of Arms to receive the Ascendant Mastery Signet.',
-        objectiveLabel: 'Return to your Job Instructor in Valenhold Haven',
+          'Both Outer Realm trials are vanquished! I should return to my Class Master inside their Valenhold Fortress or Tower to receive the Ascendant Mastery Signet.',
+        objectiveLabel: 'Return to your Class Master in Valenhold Haven',
         objective: {
           kind: 'talk_npc',
           npcId: 'npc_job_instructor',

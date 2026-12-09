@@ -105,6 +105,7 @@ import {
   getRequiredQuestUnlockForTemplate,
   doesQuestNpcMatch,
   hasQuestUnlock,
+  JOB_INSTRUCTOR_HALL_NAMES,
   JOB_INSTRUCTOR_NPC_NAMES,
   QUEST_DEFINITIONS,
   QUEST_UNLOCK_METADATA,
@@ -1362,9 +1363,24 @@ export class GameWorld {
       case 'tutorial_skip':
         this.graduateFromTutorial(sp, true, nowMs);
         return;
-      case 'tutorial_complete':
-        this.graduateFromTutorial(sp, false, nowMs);
+      case 'tutorial_complete': {
+        if (sp.state.zoneId !== TUTORIAL_ISLAND_ZONE_ID) return;
+        const boatPortal = TUTORIAL_ISLAND_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tutorial_to_valenhold');
+        if (
+          boatPortal &&
+          (isPointInPortal(sp.state.x, sp.state.y, boatPortal) ||
+            distanceToPortal(sp.state.x, sp.state.y, boatPortal) <= 1.2)
+        ) {
+          this.graduateFromTutorial(sp, false, nowMs);
+        } else {
+          sp.send({
+            type: 'toast',
+            text: 'Walk east down the Harbor Pier and step aboard the sailboat to journey to Valenhold Haven!',
+            tone: 'info'
+          });
+        }
         return;
+      }
       case 'tutorial_visit_menu':
         if (sp.state.zoneId === TUTORIAL_ISLAND_ZONE_ID && isValidTutorialMenuId(msg.menuId)) {
           const tZone = this.getZoneForPlayer(sp);
@@ -3185,16 +3201,18 @@ export class GameWorld {
         });
         if (member.state.level === FIRST_JOB_UNLOCK_LEVEL && getPlayerJobTier(member.state) < 1) {
           const mentor = JOB_INSTRUCTOR_NPC_NAMES[member.state.classId];
+          const hall = JOB_INSTRUCTOR_HALL_NAMES[member.state.classId];
           member.send({
             type: 'toast',
-            text: `1st Job Ready! Visit ${mentor} in Valenhold's Hall of Arms (or Character → Jobs) to become a ${CLASS_DEFS[member.state.classId].name}!`,
+            text: `1st Job Ready! Visit ${mentor} inside the ${hall} (or Character → Jobs) to become a ${CLASS_DEFS[member.state.classId].name}!`,
             tone: 'success'
           });
         } else if (member.state.level === SUBCLASS_UNLOCK_LEVEL && !member.state.subClass) {
           const mentor = JOB_INSTRUCTOR_NPC_NAMES[member.state.classId];
+          const hall = JOB_INSTRUCTOR_HALL_NAMES[member.state.classId];
           member.send({
             type: 'toast',
-            text: `2nd Job Ready! Visit ${mentor} in Valenhold's Hall of Arms (or Character → Jobs) to pick your Level ${SUBCLASS_UNLOCK_LEVEL} specialization!`,
+            text: `2nd Job Ready! Visit ${mentor} inside the ${hall} (or Character → Jobs) to pick your Level ${SUBCLASS_UNLOCK_LEVEL} specialization!`,
             tone: 'success'
           });
         }
@@ -7574,18 +7592,12 @@ export class GameWorld {
       menu_gear_bag: `Open BOTH Character (C) and Bag (I / B)! Learn how Worn Equipment, Cosmetics/Titles, Gear Loadouts, Bag Auto-Sort, Lock Valuables, Sell All, and Q/E Quick Flasks work together.`,
       menu_adventure: `Open the Adventure menus — World (N), Quests (J), or Slayer — to learn the 17-zone Realm Atlas & Waystone Fast Travel, Story/Tool-unlock Quests & Daily Bounties, and Slayer Master Vex's contracts!`,
       menu_town_codex: `Inspect the Town & Collection menus — Forge (+1 to +10 & Scrolls), Bank (60–80 slot Vault & Grand Exchange), Pets & Mounts (V), and Drops (Monster Bestiary mastery bonuses & Rarity Codex).`,
-      menu_social_system: `Check out the Social & System menus — Party (PQs, Rifts & Endless Trials), Guild (Lv.1–10 Perks), Friends (Inspect, Trade & 1v1 Duels), Chat & Emotes, Settings, and Heroes (5-slot switcher)!`,
-      depart: `Congratulations — you've completed every Starfall Isle Academy lesson! Cross the East Harbor Pier or set sail with me now for Valenhold Haven (+60g & +100 XP). Once you leave, you can never return!`
+      menu_social: `Explore the Social & Guilds menus — Party (PQs, Rifts & Endless Trials), Guild (Lv.1–10 Realm Perks), and Friends (Inspect, Safe Trade & 1v1 Duels)!`,
+      menu_system: `Last menu tour! Check out Chat & Pixel Emotes, Settings (Audio, Minimap, Weather, Loot Filter & HUD layout), and the Heroes 5-slot switcher!`,
+      depart: `Congratulations — you've completed every Starfall Isle Academy lesson! Walk east down the Harbor Pier and physically step aboard the moored sailboat to sail for Valenhold Haven (+60g & +100 XP). Once you board, you can never return!`
     };
     const choices: NpcDialogueChoice[] = [];
-    if (step === 'depart') {
-      choices.push({
-        id: 'tutorial_sail',
-        label: 'Set Sail to Valenhold Haven (+60g & +100 XP)',
-        action: 'tutorial_complete',
-        tone: 'turnin'
-      });
-    } else {
+    if (step !== 'depart') {
       choices.push({
         id: 'tutorial_skip',
         label: 'Skip Tutorial — Sail straight to Valenhold Haven',
@@ -7593,7 +7605,12 @@ export class GameWorld {
         tone: 'secondary'
       });
     }
-    choices.push({ id: 'close', label: 'Keep Practicing', action: 'close', tone: 'primary' });
+    choices.push({
+      id: 'close',
+      label: step === 'depart' ? 'Head to the East Pier Boat' : 'Keep Practicing',
+      action: 'close',
+      tone: 'primary'
+    });
     return {
       npc,
       greeting: tipByStep[step],
@@ -7698,8 +7715,9 @@ export class GameWorld {
         menu_gear_bag: '✓ Skills mastered! Next: open BOTH Character (C) and Bag (I/B) to learn gear, tools & quick slots.',
         menu_adventure: '✓ Gear & Bag mastered! Next: explore World Map (N), Quests (J) & Slayer.',
         menu_town_codex: '✓ Adventure menus mastered! Next: explore Forge, Bank, Pets & Drops (Bestiary/Codex).',
-        menu_social_system: '✓ Town & Drops mastered! Final menu tour: Party, Guild, Friends, Chat, Settings & Heroes.',
-        depart: '✓ All 11 Starfall Isle Academy lessons complete! Cross the East Harbor Pier (or tap Set Sail) for +60g & +100 XP!'
+        menu_social: '✓ Town & Drops mastered! Next: explore Social & Guilds (Party, Guild & Friends).',
+        menu_system: '✓ Social & Guilds mastered! Final menu tour: Chat, Settings & Heroes.',
+        depart: '✓ All 12 Starfall Isle Academy lessons complete! Walk east down the pier and step onto the sailboat for +60g & +100 XP!'
       };
       const bannerByStep: Record<TutorialStepId, string> = {
         move: '',
@@ -7711,9 +7729,10 @@ export class GameWorld {
         menu_skills: 'OPEN SKILLS!',
         menu_gear_bag: 'GEAR & BAG!',
         menu_adventure: 'WORLD & QUESTS!',
-        menu_town_codex: 'FORGE & BANK!',
-        menu_social_system: 'SOCIAL & SYSTEM!',
-        depart: 'READY TO SAIL!'
+        menu_town_codex: 'TOWN & DROPS!',
+        menu_social: 'SOCIAL & GUILDS!',
+        menu_system: 'CHAT & SETTINGS!',
+        depart: 'BOARD THE BOAT!'
       };
       this.emitEffect(zone.id, {
         kind: 'levelup',
@@ -7798,7 +7817,7 @@ export class GameWorld {
           sp.lastLockedPortalNoticeAt = nowMs;
           sp.send({
             type: 'toast',
-            text: 'Finish your current Starfall Isle lesson — or tap Skip — before sailing to Valenhold Haven!',
+            text: 'Finish your current Starfall Isle lesson — or tap Skip — before boarding the boat to Valenhold Haven!',
             tone: 'info'
           });
         }

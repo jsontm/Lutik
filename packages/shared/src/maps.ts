@@ -369,7 +369,9 @@ function buildValenhold(): ZoneBlueprint {
   paintRect(tiles, 29, 9, 30, 14, 'path');
   paintRect(tiles, 28, 4, 30, 5, 'wall');
 
-  // 5. NE Slayer Watchpost (Vex the Slayer Master — spacious rocky watch terrace along NE road)
+  // 5. NE Arcane Spire (Archmage Selene's Magical Tower — 3x2) & Slayer Watchpost (Vex)
+  paintRect(tiles, 36, 5, 40, 6, 'stone');
+  paintRect(tiles, 37, 3, 39, 4, 'wall');
   paintRect(tiles, 36, 8, 40, 10, 'stone');
   paintRect(tiles, 35, 9, 36, 9, 'path');
 
@@ -394,10 +396,15 @@ function buildValenhold(): ZoneBlueprint {
   paintRect(tiles, 22, 22, 26, 22, 'path');
   paintRect(tiles, 27, 19, 29, 20, 'wall');
 
-  // 9. SE Grand Hall of Arms Terrace (Spacious marble martial terrace for all 3 Job Masters!)
-  paintRect(tiles, 34, 19, 41, 27, 'stone');
-  paintRect(tiles, 32, 22, 34, 23, 'path');
-  paintRect(tiles, 37, 17, 38, 18, 'path');
+  // 9. SE Martial Precinct — Knight's Tiny Fortress (4x2) & Bowman's Archery Tower (3x2)
+  paintRect(tiles, 33, 21, 38, 22, 'stone');
+  paintRect(tiles, 34, 19, 37, 20, 'wall');
+  paintRect(tiles, 32, 17, 33, 22, 'path');
+  paintRect(tiles, 31, 22, 33, 22, 'path');
+  // Ranger's Archery Tower terrace & paved trail connecting from the Fortress Courtyard
+  paintRect(tiles, 35, 27, 41, 29, 'stone');
+  paintRect(tiles, 38, 25, 40, 26, 'wall');
+  paintRect(tiles, 34, 23, 35, 28, 'path');
 
   // Decorative park groves & trees framing districts while keeping every avenue wide and open
   const parkTrees: Array<[number, number]> = [
@@ -414,17 +421,16 @@ function buildValenhold(): ZoneBlueprint {
     [25, 2],
     [26, 2],
     [32, 2],
-    [38, 2],
-    [40, 3],
-    [41, 5],
+    [41, 2],
+    [42, 4],
     [41, 12],
     [11, 28],
     [12, 29],
     [17, 29],
     [28, 29],
     [29, 29],
-    [41, 29],
-    [40, 29]
+    [42, 23],
+    [42, 29]
   ];
   for (const [tx, ty] of parkTrees) {
     tiles[ty][tx] = 'tree';
@@ -434,7 +440,7 @@ function buildValenhold(): ZoneBlueprint {
     map: {
       id: 'valenhold',
       name: 'Valenhold Haven',
-      subtitle: 'Grand Capital • Royal Bank, Forge, Sanctuary, Market & Hall of Arms',
+      subtitle: 'Grand Capital • Royal Bank, Forge, Arcane Tower, Fortress & Archery Tower',
       width: w,
       height: h,
       isSafeZone: true,
@@ -509,36 +515,6 @@ function buildValenhold(): ZoneBlueprint {
           y: 22,
           sprite: 'npc_merchant',
           dialogue: 'Potions, Scrolls, Capes, Gloves, and Warding Charms—stock up before heading out!'
-        },
-        {
-          id: 'npc_instructor_knight',
-          name: 'Sir Gareth (Knight Master)',
-          role: 'job_instructor',
-          x: 35,
-          y: 20,
-          sprite: 'npc_instructor_knight',
-          dialogue:
-            'Stand tall, initiate! Reach Level 10 to advance from Beginner to 1st Job Knight, and Level 30 for Paladin or Dark Knight!'
-        },
-        {
-          id: 'npc_instructor_wizard',
-          name: 'Archmage Selene (Wizard Master)',
-          role: 'job_instructor',
-          x: 40,
-          y: 20,
-          sprite: 'npc_instructor_wizard',
-          dialogue:
-            'The arcane obeys discipline. Train to Level 10 for 1st Job Wizard, then master Fire or Ice at Level 30!'
-        },
-        {
-          id: 'npc_instructor_ranger',
-          name: 'Huntmaster Cael (Bowman Master)',
-          role: 'job_instructor',
-          x: 38,
-          y: 25,
-          sprite: 'npc_instructor_ranger',
-          dialogue:
-            'Trade your slingshot for true ashwood at Level 10 1st Job Bowman, and claim Sharpshooter or Windrunner at Level 30!'
         }
       ],
       resourceNodes: [
@@ -683,7 +659,7 @@ function buildValenhold(): ZoneBlueprint {
           edge: 'south',
           style: 'path'
         },
-        // 6 Enterable Building Doorways
+        // 9 Enterable Building Doorways (6 Civic Houses + 3 Iconic Class Master Halls!)
         {
           id: 'portal_enter_valenhold_bank',
           x: 9,
@@ -733,6 +709,18 @@ function buildValenhold(): ZoneBlueprint {
           style: 'door'
         },
         {
+          id: 'portal_enter_valenhold_wizard_tower',
+          x: 38,
+          y: 5,
+          label: "Archmage's Arcane Tower",
+          targetZoneId: 'valenhold_wizard_tower',
+          targetX: 6.5,
+          targetY: 9,
+          rect: { minX: 38.0, maxX: 39.0, minY: 4.95, maxY: 5.55 },
+          edge: 'north',
+          style: 'door'
+        },
+        {
           id: 'portal_enter_valenhold_shop',
           x: 28,
           y: 21,
@@ -753,6 +741,30 @@ function buildValenhold(): ZoneBlueprint {
           targetX: 6.5,
           targetY: 8,
           rect: { minX: 14.0, maxX: 15.0, minY: 22.95, maxY: 23.55 },
+          edge: 'north',
+          style: 'door'
+        },
+        {
+          id: 'portal_enter_valenhold_knight_fortress',
+          x: 35,
+          y: 21,
+          label: "Knight's Fortress",
+          targetZoneId: 'valenhold_knight_fortress',
+          targetX: 7.5,
+          targetY: 9,
+          rect: { minX: 35.3, maxX: 36.7, minY: 20.95, maxY: 21.55 },
+          edge: 'north',
+          style: 'door'
+        },
+        {
+          id: 'portal_enter_valenhold_archery_tower',
+          x: 39,
+          y: 27,
+          label: "Ranger's Archery Tower",
+          targetZoneId: 'valenhold_archery_tower',
+          targetX: 6.5,
+          targetY: 9,
+          rect: { minX: 39.0, maxX: 40.0, minY: 26.95, maxY: 27.55 },
           edge: 'north',
           style: 'door'
         }
@@ -3235,11 +3247,11 @@ function buildCalderaCore(): ZoneBlueprint {
 export const TUTORIAL_ISLAND_ZONE_ID = 'tutorial_island';
 
 function buildTutorialIsland(): ZoneBlueprint {
-  const w = 26;
+  const w = 28;
   const h = 18;
   const tiles = makeGrid(w, h, 'grass', 'tree');
 
-  // Sunlit starter path from west landing glade to east departure pier
+  // Sunlit starter path from west landing glade to east harbor shore
   paintRect(tiles, 2, 9, 20, 10, 'path');
 
   // North-center cobbled Combat Training Yard
@@ -3251,15 +3263,10 @@ function buildTutorialIsland(): ZoneBlueprint {
   paintRect(tiles, 11, 11, 13, 12, 'path');
   paintRect(tiles, 16, 13, 18, 15, 'water');
 
-  // Scenic coastal shore & wooden harbor pier leading east to Valenhold Haven
-  paintRect(tiles, 20, 2, 20, 15, 'sand');
-  paintRect(tiles, 21, 2, 24, 7, 'water');
-  paintRect(tiles, 21, 11, 24, 15, 'water');
-  // Keep dry roadside bank right north of the pier for the wooden signpost
-  tiles[8][21] = 'sand';
-  tiles[8][22] = 'sand';
-  tiles[8][23] = 'sand';
-  tiles[8][24] = 'sand';
+  // Scenic coastal shore, open harbor bay, wooden pier & walkable moored sailboat deck!
+  paintRect(tiles, 20, 1, 20, 16, 'sand');
+  paintRect(tiles, 21, 0, 27, 17, 'water');
+  // Wooden Harbor Pier (x=21..23) + Moored Valenhold Sailboat boarding deck (x=24..25)
   paintRect(tiles, 21, 9, 25, 10, 'bridge');
 
   // Gentle decorative trees keeping plenty of open room
@@ -3288,7 +3295,7 @@ function buildTutorialIsland(): ZoneBlueprint {
           y: 7,
           sprite: 'npc_pq',
           dialogue:
-            'Welcome to Starfall Isle! Practice moving, attacking, casting Beginner abilities, and trying Life Skills — then cross the east pier to sail to Valenhold Haven (or skip anytime).'
+            'Welcome to Starfall Isle! Practice moving, attacking, casting Beginner abilities, and trying Life Skills — then walk east onto the harbor sailboat to journey to Valenhold Haven (or skip anytime).'
         }
       ],
       resourceNodes: [
@@ -3337,13 +3344,13 @@ function buildTutorialIsland(): ZoneBlueprint {
           id: 'portal_tutorial_to_valenhold',
           x: 24,
           y: 9,
-          label: 'Valenhold Haven (Main World)',
+          label: 'Valenhold Sailboat',
           targetZoneId: 'valenhold',
           targetX: 22,
           targetY: 17,
-          rect: { minX: 25.1, maxX: 26, minY: 8.9, maxY: 11.1 },
+          rect: { minX: 24.3, maxX: 26.0, minY: 8.85, maxY: 11.15 },
           edge: 'east',
-          style: 'path'
+          style: 'boat'
         }
       ]
     },
@@ -3535,6 +3542,99 @@ function buildValenholdSalonInterior(): ZoneBlueprint {
   );
 }
 
+function buildValenholdWizardTowerInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'valenhold_wizard_tower',
+    "Archmage's Arcane Tower",
+    'Magical Tower Sanctum • Speak with Archmage Selene for Wizard Mastery',
+    14,
+    12,
+    'floor_sanctum',
+    38,
+    6,
+    (tiles) => {
+      // Starlit stone dais & arcane aisle leading straight up to Archmage Selene
+      paintRect(tiles, 5, 3, 8, 6, 'stone');
+      paintRect(tiles, 6, 7, 7, 10, 'bridge');
+    },
+    [
+      {
+        id: 'npc_instructor_wizard',
+        name: 'Archmage Selene (Wizard Master)',
+        role: 'job_instructor',
+        x: 7,
+        y: 4,
+        sprite: 'npc_instructor_wizard',
+        dialogue:
+          'Welcome to my Arcane Tower! Train to Level 10 for 1st Job Wizard, then master Fire or Ice at Level 30!'
+      }
+    ]
+  );
+}
+
+function buildValenholdKnightFortressInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'valenhold_knight_fortress',
+    "Knight's Fortress",
+    'Valenhold Bastion Keep • Speak with Sir Gareth for Knight Mastery',
+    16,
+    12,
+    'stone',
+    35.5,
+    22,
+    (tiles) => {
+      // Crimson-and-gold martial runner down the stone keep hall + flanking fortified pillars
+      paintRect(tiles, 7, 4, 8, 10, 'bridge');
+      tiles[3][3] = 'wall';
+      tiles[3][12] = 'wall';
+      tiles[8][3] = 'wall';
+      tiles[8][12] = 'wall';
+    },
+    [
+      {
+        id: 'npc_instructor_knight',
+        name: 'Sir Gareth (Knight Master)',
+        role: 'job_instructor',
+        x: 8,
+        y: 4,
+        sprite: 'npc_instructor_knight',
+        dialogue:
+          'Welcome inside the Fortress, initiate! Reach Level 10 to advance from Beginner to 1st Job Knight, and Level 30 for Paladin or Dark Knight!'
+      }
+    ]
+  );
+}
+
+function buildValenholdArcheryTowerInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'valenhold_archery_tower',
+    "Ranger's Archery Tower",
+    'Watchtower Range • Speak with Huntmaster Cael for Bowman Mastery',
+    14,
+    12,
+    'path',
+    39,
+    28,
+    (tiles) => {
+      // Stone archery firing line & timber runner up to Huntmaster Cael
+      paintRect(tiles, 3, 2, 10, 4, 'stone');
+      paintRect(tiles, 6, 5, 7, 10, 'bridge');
+    },
+    [
+      {
+        id: 'npc_instructor_ranger',
+        name: 'Huntmaster Cael (Bowman Master)',
+        role: 'job_instructor',
+        x: 7,
+        y: 4,
+        sprite: 'npc_instructor_ranger',
+        dialogue:
+          'Welcome to the Archery Tower! Trade your slingshot for true ashwood at Level 10 1st Job Bowman, and claim Sharpshooter or Windrunner at Level 30!'
+      }
+    ]
+  );
+}
+
 export const TUTORIAL_ISLAND_BLUEPRINT: ZoneBlueprint = buildTutorialIsland();
 
 export const INTERIOR_BLUEPRINTS: Record<string, ZoneBlueprint> = {
@@ -3543,7 +3643,10 @@ export const INTERIOR_BLUEPRINTS: Record<string, ZoneBlueprint> = {
   valenhold_hall: buildValenholdHallInterior(),
   valenhold_sanctuary: buildValenholdSanctuaryInterior(),
   valenhold_shop: buildValenholdShopInterior(),
-  valenhold_salon: buildValenholdSalonInterior()
+  valenhold_salon: buildValenholdSalonInterior(),
+  valenhold_wizard_tower: buildValenholdWizardTowerInterior(),
+  valenhold_knight_fortress: buildValenholdKnightFortressInterior(),
+  valenhold_archery_tower: buildValenholdArcheryTowerInterior()
 };
 
 export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = {
