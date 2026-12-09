@@ -78,9 +78,9 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
     id: 'skills',
     label: 'Skills',
     lessonStep: 'menu_skills',
-    tagline: 'Track all 12 Combat & Life Skills, open OSRS-style Level Unlock Guides, Collection Log, Diaries & Hiscores.',
+    tagline: 'Track all 12 Combat & Life Skills, open Level Unlock Guides, Collection Log, Diaries & Hiscores.',
     bullets: [
-      'OSRS-Style Unlock Guides: Click any skill card (try Fishing!) to inspect every rod, tool, zone, and recipe unlocked by level.',
+      'Level Unlock Guides: Click any skill card (try Fishing!) to inspect every rod, tool, zone, and recipe unlocked by level.',
       '12 Combat & Life Skills: Melee, Magic, Distance & Defense level through fighting; Fishing, Woodcutting, Cooking, Mining, Smithing, Herblore, Runecrafting & Slayer level through skilling.',
       'More Tabs Above: Track rare drops in Collection Log, earn permanent passives in Zone Diaries, and check Realm Hiscores.'
     ]
@@ -137,9 +137,9 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
     id: 'slayer',
     label: 'Slayer',
     lessonStep: 'menu_adventure',
-    tagline: 'Accept OSRS-style Slayer hunting assignments from Master Kael for Streaks & Slayer Shop rewards.',
+    tagline: 'Accept Slayer hunting assignments from Slayer Master Vex for Streaks & Slayer Shop rewards.',
     bullets: [
-      'Slayer Contracts: Talk to Slayer Master Kael in Valenhold for targeted monster assignments with bonus Slayer XP & damage perks.',
+      'Slayer Contracts: Talk to Slayer Master Vex in Valenhold for targeted monster assignments with bonus Slayer XP & damage perks.',
       'Task Streaks: Completing tasks back-to-back grants big Slayer Point jackpots every 5th and 10th task.',
       'Slayer Rewards Shop: Spend Slayer Points on permanent perks, Slayer Helms, task extensions, and task blocks.'
     ]

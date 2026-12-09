@@ -30,7 +30,7 @@ export const DAMAGE_SKINS: Record<DamageSkinId, DamageSkinDef> = {
   classic: {
     id: 'classic',
     name: 'Classic Gold',
-    tagline: 'Timeless bright white hits & golden MapleStory crits.',
+    tagline: 'Timeless bright white hits & golden critical strikes.',
     unlockLabel: 'Unlocked by default',
     hitColor: '#fff6e0',
     critColor: '#ffd659',

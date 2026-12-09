@@ -178,7 +178,7 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     title: 'Cinder Archmage',
     color: '#ff8a3d',
     badge: 'FIRE',
-    description: 'MapleStory-inspired Fire Archmage who superheats abilities into scorching Inferno Meteors and solar auras.',
+    description: 'Pyromancer Archmage who superheats abilities into scorching Inferno Meteors and solar auras.',
     perks: [
       '+22% Magic Power & +12% Crit (+25% Crit Dmg)',
       '-10% All Ability Cooldowns',
@@ -198,7 +198,7 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     title: 'Frost Sovereign',
     color: '#7cd8ff',
     badge: 'ICE',
-    description: 'MapleStory-inspired Ice Archmage mastering sprawling Glacial Blizzards and crystalline Permafrost Armor.',
+    description: 'Cryomancer Archmage mastering sprawling Glacial Blizzards and crystalline Permafrost Armor.',
     perks: [
       '+16% Magic Power, +100 Max MP & +25% Shield Power',
       '+12 DEF, -15% Cooldowns & +0.4 AoE Radius',

@@ -2053,7 +2053,7 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
       scrollDetail = `
         <div class="forge-panel scroll-slotting-panel">
           <div class="quick-slots-head">
-            <span class="section-heading" style="margin:0;">MapleStory Scroll Slotting (${slotsLeft} Slots Remaining)</span>
+            <span class="section-heading" style="margin:0;">Scroll Slotting (${slotsLeft} Slots Remaining)</span>
             <span class="quick-slots-hint">Buy scrolls at Quartermaster or loot bosses</span>
           </div>
           ${
@@ -2974,13 +2974,13 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
     </div>
     <div>
       <div class="quick-slots-head" style="margin-bottom:6px;">
-        <h3 class="section-heading" style="margin:0;">Procedural Diablo Rifts (Tiers 1–${MAX_RIFT_TIER})</h3>
+        <h3 class="section-heading" style="margin:0;">Procedural Arcane Rifts (Tiers 1–${MAX_RIFT_TIER})</h3>
         <span class="item-rarity-pill" style="color:#f59e0b;">Highest Cleared: Tier ${highestRift} / ${MAX_RIFT_TIER}</span>
       </div>
       <div style="display:flex; flex-direction:column; gap:9px;">${riftCards}</div>
     </div>
     <div>
-      <h3 class="section-heading">Instanced Party Quests (MapleStory-Style)</h3>
+      <h3 class="section-heading">Instanced Party Quests (Co-op Trials)</h3>
       <div style="display:flex; flex-direction:column; gap:9px;">${pqCards}</div>
     </div>
     <div>
@@ -4818,7 +4818,7 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
       <div class="damage-skin-header">
         <div>
           <strong>Combat Damage Skins</strong>
-          <div class="settings-toggle-desc">Customize your floating combat hits &amp; critical strikes (MapleStory style).</div>
+          <div class="settings-toggle-desc">Customize your floating combat hits &amp; critical strikes.</div>
         </div>
         <span class="item-rarity-pill" style="color:var(--gold-bright);">
           ${DAMAGE_SKIN_LIST.filter((s) => isDamageSkinUnlocked(ctx.player, s.id)).length} / ${DAMAGE_SKIN_LIST.length} Unlocked
@@ -5037,7 +5037,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       ${tabBarHtml}
       <div class="skills-guide-banner" style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
         <div>
-          <strong>OSRS Collection Log</strong> — Automatically records unique Boss Relics, Rift Drops, Skilling Catches, Smithed Arms, PQ Exclusives &amp; Diary Capes!
+          <strong>Collection Log</strong> — Automatically records unique Boss Relics, Rift Drops, Skilling Catches, Smithed Arms, PQ Exclusives &amp; Diary Capes!
         </div>
         <span class="item-rarity-pill" style="color:#ffd54f; font-weight:700;">${clogSummary.discovered} / ${clogSummary.total} (${pct}%)</span>
       </div>
@@ -5428,7 +5428,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
           </div>
           <div class="skill-guide-footer">
             <span>Unlocked <strong>${unlockedCount} / ${filtered.length}</strong> in ${esc(catLabelById.get(validCat) ?? 'All')}</span>
-            <span>OSRS-Style Level Unlock Table</span>
+            <span>Level Unlock Table</span>
           </div>
         </div>
       `;
@@ -5442,7 +5442,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
     if (ctx.compactPhone) {
       const skillGuideHtml = selSkill
         ? renderSkillGuidePanel(selSkill.key)
-        : `<div class="compact-inspector-hint">Tap any skill tile below (like <strong>Fishing</strong>) to open its OSRS-style level unlock guide!</div>`;
+        : `<div class="compact-inspector-hint">Tap any skill tile below (like <strong>Fishing</strong>) to open its level unlock guide!</div>`;
 
       const tilesHtml = allSkills
         .map((s) => {
@@ -5518,7 +5518,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         ${tabBarHtml}
         ${guideBoxHtml}
         <div class="skills-guide-banner">
-          <strong>Tip:</strong> Click any skill below (e.g. <strong>Fishing</strong>, <strong>Woodcutting</strong>, <strong>Mining</strong>) to open its OSRS-style <strong>Level Unlock Guide</strong> showing tools, areas, catches &amp; recipes!
+          <strong>Tip:</strong> Click any skill below (e.g. <strong>Fishing</strong>, <strong>Woodcutting</strong>, <strong>Mining</strong>) to open its <strong>Level Unlock Guide</strong> showing tools, areas, catches &amp; recipes!
         </div>
         <div>
           <h3 class="section-heading">Life Skills (Gathering, Cooking &amp; Smithing)</h3>
@@ -8163,7 +8163,7 @@ function renderPets(container: HTMLElement, ctx: ModalContext): void {
         </div>
         <div style="flex:1; min-width:0;">
           <strong style="color:var(--gold-bright); font-size:0.84rem;">No Active Follower Pet</strong>
-          <div style="font-size:0.7rem; color:var(--ink-muted);">Adopt Valen Pup (120g) or hunt rare OSRS trophy pets for Auto-Loot &amp; Auto-Feed!</div>
+          <div style="font-size:0.7rem; color:var(--ink-muted);">Adopt Valen Pup (120g) or hunt rare trophy pets for Auto-Loot &amp; Auto-Feed!</div>
         </div>
       </div>`;
 
@@ -8210,7 +8210,7 @@ function renderPets(container: HTMLElement, ctx: ModalContext): void {
     <div class="pet-perks-card">
       <div class="settings-toggle-row" style="padding:0; border:none;">
         <div class="settings-toggle-info">
-          <strong>MapleStory Auto-Loot</strong>
+          <strong>Companion Auto-Loot</strong>
           <span class="settings-toggle-desc">Summoned pet automatically sweeps nearby coins &amp; loot within 3.2 tiles.</span>
         </div>
         <label class="settings-switch" aria-label="Toggle Pet Auto-Loot">

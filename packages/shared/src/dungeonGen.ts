@@ -366,7 +366,7 @@ export function generateProceduralRift(
   const map: ZoneMapData = {
     id: instanceId,
     name: cfg.name,
-    subtitle: `Procedural Diablo Rift • ${rooms.length} Chambers • Seed #${seed}`,
+    subtitle: `Procedural Arcane Rift • ${rooms.length} Chambers • Seed #${seed}`,
     width,
     height,
     isSafeZone: false,

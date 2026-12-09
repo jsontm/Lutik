@@ -84,13 +84,13 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
   },
   kerning_vault: {
     id: 'kerning_vault',
-    name: 'Kerning Rune Vault PQ',
+    name: 'Runic Vault PQ',
     minLevel: 2,
     recommendedParty: '1–4 Players',
     durationMs: 11 * 60 * 1000,
     mapTemplateId: 'pq_crypt',
     description:
-      'MapleStory Kerning-inspired cooperative trial: collect 5 Vault Coupons, crack the 3-Plate Rune Combination Puzzle, defeat the Boss, and loot the 45s Bonus Room!',
+      'Cooperative dungeon trial: collect 5 Vault Coupons, crack the 3-Plate Rune Combination Puzzle, defeat the Boss, and loot the 45s Bonus Room!',
     rewardXp: 460,
     rewardGold: 260,
     rewardStones: 4,
