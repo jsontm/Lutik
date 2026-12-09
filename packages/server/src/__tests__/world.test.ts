@@ -814,21 +814,29 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(ranger.isAttacking).toBe(false);
   });
 
-  it('uses paced player/enemy movement speeds, boosted monster HP, and doubled enemy respawn durations', async () => {
+  it('uses paced player/enemy movement speeds, boosted monster HP, and slower overworld enemy respawn durations', async () => {
     expect(PLAYER_SPEED_TILES_PER_SEC).toBeCloseTo(2.24, 5);
     expect(MONSTER_TEMPLATES.training_dummy.respawnMs).toBe(6000);
-    expect(MONSTER_TEMPLATES.emerald_slime.maxHp).toBeGreaterThanOrEqual(115);
-    expect(MONSTER_TEMPLATES.wild_boar.maxHp).toBeGreaterThanOrEqual(195);
-    expect(MONSTER_TEMPLATES.crypt_skeleton.maxHp).toBeGreaterThanOrEqual(350);
-    expect(MONSTER_TEMPLATES.iron_golem.maxHp).toBeGreaterThanOrEqual(640);
+    expect(MONSTER_TEMPLATES.emerald_slime.maxHp).toBe(245);
+    expect(MONSTER_TEMPLATES.wild_boar.maxHp).toBe(390);
+    expect(MONSTER_TEMPLATES.crypt_skeleton.maxHp).toBe(715);
+    expect(MONSTER_TEMPLATES.iron_golem.maxHp).toBe(1290);
+    expect(MONSTER_TEMPLATES.caldera_magma_hound.maxHp).toBe(3050);
     expect(MONSTER_TEMPLATES.emerald_slime.moveIntervalMs).toBe(1840);
-    expect(MONSTER_TEMPLATES.emerald_slime.respawnMs).toBe(14000);
+    expect(MONSTER_TEMPLATES.emerald_slime.respawnMs).toBe(17000);
     expect(MONSTER_TEMPLATES.briar_spider.moveIntervalMs).toBe(1560);
-    expect(MONSTER_TEMPLATES.briar_spider.respawnMs).toBe(16000);
+    expect(MONSTER_TEMPLATES.briar_spider.respawnMs).toBe(19500);
     expect(MONSTER_TEMPLATES.goblin_scout.moveIntervalMs).toBe(1440);
-    expect(MONSTER_TEMPLATES.goblin_scout.respawnMs).toBe(18000);
+    expect(MONSTER_TEMPLATES.goblin_scout.respawnMs).toBe(22000);
     expect(MONSTER_TEMPLATES.iron_golem.moveIntervalMs).toBe(1800);
-    expect(MONSTER_TEMPLATES.iron_golem.respawnMs).toBe(24000);
+    expect(MONSTER_TEMPLATES.iron_golem.respawnMs).toBe(29000);
+    expect(MONSTER_TEMPLATES.caldera_magma_hound.respawnMs).toBe(28000);
+    // Every respawning non-dummy combat monster has a relaxed respawn timer (>= 17s)
+    for (const tpl of Object.values(MONSTER_TEMPLATES)) {
+      if (!tpl.isTrainingDummy && tpl.respawnMs > 0) {
+        expect(tpl.respawnMs, `${tpl.id} respawnMs`).toBeGreaterThanOrEqual(17000);
+      }
+    }
 
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
