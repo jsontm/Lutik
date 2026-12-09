@@ -7477,6 +7477,42 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(insideTowerSave.x).toBe(6.5);
     expect(insideTowerSave.y).toBe(8);
   });
+
+  it('suppresses realm World Boss toasts for players on Tutorial Island while delivering them to mainland heroes, and provides concise Option C menu shortTips', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+
+    const tutorialMsgs: ServerMessage[] = [];
+    const mainlandMsgs: ServerMessage[] = [];
+
+    const newcomer = await world.addPlayer('StarfallNewbie', 'knight', (m) => tutorialMsgs.push(m), {
+      startOnTutorial: true
+    });
+    const veteran = await world.addPlayer('ValenholdVet', 'ranger', (m) => mainlandMsgs.push(m));
+
+    expect(newcomer.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
+    expect(veteran.zoneId).toBe('valenhold');
+
+    tutorialMsgs.length = 0;
+    mainlandMsgs.length = 0;
+
+    // Trigger both World Boss warning toast and active spawn toast
+    const now = Date.now();
+    world.triggerWorldBoss(0, 15_000, now);
+    world.triggerWorldBoss(0, 0, now + 15_500);
+
+    const newcomerBossToasts = tutorialMsgs.filter((m) => m.type === 'toast' && m.text.includes('👑'));
+    const veteranBossToasts = mainlandMsgs.filter((m) => m.type === 'toast' && m.text.includes('👑'));
+
+    expect(newcomerBossToasts).toHaveLength(0);
+    expect(veteranBossToasts.length).toBeGreaterThanOrEqual(2);
+
+    // Every menu guide provides a concise shortTip for Option C's single-line checklist rows
+    for (const guide of Object.values(TUTORIAL_MENU_GUIDES)) {
+      expect(guide.shortTip.trim().length, `${guide.id} shortTip`).toBeGreaterThan(4);
+      expect(guide.shortTip.length, `${guide.id} shortTip length`).toBeLessThanOrEqual(42);
+    }
+  });
 });
 
 

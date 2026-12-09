@@ -12926,6 +12926,8 @@ export class GameWorld {
 
   private broadcastRealmToast(text: string, tone: 'info' | 'success' | 'warning' | 'danger'): void {
     for (const sp of this.players.values()) {
+      // Keep Starfall Isle (Tutorial Island) free of distracting mainland World Boss / Buff notifications
+      if (sp.state.zoneId === 'tutorial_island') continue;
       sp.send({ type: 'toast', text, tone });
     }
   }

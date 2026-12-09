@@ -848,6 +848,38 @@
 
         <!-- Non-blocking Viewport Overlay for Starfall Academy Guided Menu Arrows -->
         <div id="tutorial-arrow-layer" class="tutorial-arrow-layer" aria-hidden="true" hidden></div>
+
+        <!-- New-Character Starfall Isle Waking-Up Intro Screen -->
+        <div
+          id="starfall-intro-overlay"
+          class="starfall-intro-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Welcome to Lutik"
+          hidden
+        >
+          <canvas id="starfall-intro-canvas" class="starfall-intro-canvas"></canvas>
+          <div id="starfall-eyelid-top" class="starfall-eyelid starfall-eyelid-top" aria-hidden="true"></div>
+          <div id="starfall-eyelid-bottom" class="starfall-eyelid starfall-eyelid-bottom" aria-hidden="true"></div>
+
+          <button id="btn-starfall-intro-skip" class="starfall-intro-skip" type="button">Skip ›</button>
+
+          <div class="starfall-intro-card-wrap">
+            <div id="starfall-intro-card" class="starfall-intro-card">
+              <div class="starfall-intro-kicker">
+                <span class="starfall-intro-rule" aria-hidden="true"></span>
+                <span>✦ Starfall Isle Dawn ✦</span>
+                <span class="starfall-intro-rule" aria-hidden="true"></span>
+              </div>
+              <h2 class="starfall-intro-title">Welcome to Lutik</h2>
+              <p class="starfall-intro-sub">Your adventure begins here.</p>
+              <p id="starfall-intro-flavor" class="starfall-intro-flavor"></p>
+              <button id="btn-starfall-intro-begin" class="btn-primary starfall-intro-begin" type="button">
+                Begin Adventure →
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
