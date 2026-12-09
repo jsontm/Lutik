@@ -652,6 +652,7 @@ export interface MonsterState {
   isTrainingDummy: boolean;
   sprite: string;
   targetPlayerId: string | null;
+  targetPlayerName?: string | null;
   telegraph?: TelegraphZone | null;
   attackAnimUntil?: number;
   attackDirX?: number;

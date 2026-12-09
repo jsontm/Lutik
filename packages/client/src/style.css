@@ -823,10 +823,50 @@ button {
 }
 
 .target-header #target-name {
+  flex: 1 1 auto;
+  min-width: 0;
   max-width: 136px;
   overflow: hidden;
   text-overflow: ellipsis;
   color: #ffe8e6;
+}
+
+.target-aggro-tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 78px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+.target-aggro-tag[hidden] {
+  display: none;
+}
+
+.target-aggro-tag.is-self {
+  background: rgba(244, 63, 94, 0.26);
+  color: #fecdd3;
+  border: 1px solid rgba(251, 113, 133, 0.58);
+}
+
+.target-aggro-tag.is-taunt {
+  background: rgba(56, 189, 248, 0.24);
+  color: #bae6fd;
+  border: 1px solid rgba(56, 189, 248, 0.58);
+}
+
+.target-aggro-tag.is-other {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+  border: 1px solid rgba(251, 191, 36, 0.5);
 }
 
 .target-header #target-level {
@@ -3749,17 +3789,24 @@ button {
 
   /* Razor-slim 1-line Enemy Target Pill */
   .target-frame {
-    gap: 7px;
-    max-width: min(268px, 100%);
-    padding: 3px 9px;
+    gap: 6px;
+    max-width: min(300px, 100%);
+    padding: 3px 8px;
   }
 
   .target-header {
     font-size: 0.66rem;
+    gap: 4px;
   }
 
   .target-header #target-name {
-    max-width: 112px;
+    max-width: 108px;
+  }
+
+  .target-aggro-tag {
+    max-width: 64px;
+    padding: 1px 4px;
+    font-size: 0.54rem;
   }
 
   .target-header #target-level {
@@ -11298,13 +11345,20 @@ button {
 }
 
 #game-screen.is-tablet-touch .target-frame {
-  gap: 7px;
-  max-width: min(286px, 100%);
+  gap: 6px;
+  max-width: min(320px, 100%);
   padding: 3px 9px;
 }
 
 #game-screen.is-tablet-touch .target-header {
   font-size: 0.68rem;
+  gap: 4px;
+}
+
+#game-screen.is-tablet-touch .target-aggro-tag {
+  max-width: 72px;
+  padding: 1px 4px;
+  font-size: 0.56rem;
 }
 
 #game-screen.is-tablet-touch .bar-target {
