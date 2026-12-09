@@ -62,6 +62,7 @@ import {
 import {
   createPqMapTemplate,
   distanceToPortal,
+  INTERIOR_BLUEPRINTS,
   isBoxWalkable,
   isPointInPortal,
   isTileWalkable,
@@ -631,6 +632,7 @@ export class GameWorld {
   private initOverworldZones(): void {
     const staticBlueprints: Array<[string, ZoneBlueprint]> = [
       ...Object.entries(OVERWORLD_BLUEPRINTS),
+      ...Object.entries(INTERIOR_BLUEPRINTS),
       [TUTORIAL_ISLAND_ZONE_ID, TUTORIAL_ISLAND_BLUEPRINT]
     ];
     for (const [zoneId, bp] of staticBlueprints) {
@@ -3205,7 +3207,7 @@ export class GameWorld {
         if (prevKills === 0) {
           member.send({
             type: 'toast',
-            text: `📖 Bestiary Entry Unlocked: ${tpl.name}! Check Codex → Bestiary for drop intel.`,
+            text: `Bestiary Entry Unlocked: ${tpl.name}! Check Codex → Bestiary for drop intel.`,
             tone: 'info'
           });
         } else {
@@ -3213,7 +3215,7 @@ export class GameWorld {
           if (hitMilestone) {
             member.send({
               type: 'toast',
-              text: `📖 Bestiary Mastery: ${tpl.name} (${hitMilestone.label} — ${nextKills} kills)!`,
+              text: `Bestiary Mastery: ${tpl.name} (${hitMilestone.label} — ${nextKills} kills)!`,
               tone: 'success'
             });
           }
@@ -4082,7 +4084,7 @@ export class GameWorld {
       if (zone.id === TUTORIAL_ISLAND_ZONE_ID) {
         sp.send({
           type: 'toast',
-          text: 'Save your Town Return Scroll for the mainland! Finish Starfall Isle or tap Skip ⏭ to sail.',
+          text: 'Save your Town Return Scroll for the mainland! Finish Starfall Isle or tap Skip to sail.',
           tone: 'info'
         });
         return;
@@ -4709,7 +4711,7 @@ export class GameWorld {
     if (zone.id === TUTORIAL_ISLAND_ZONE_ID) {
       sp.send({
         type: 'toast',
-        text: 'Finish Starfall Isle or tap Skip ⏭ to sail to Valenhold Haven!',
+        text: 'Finish Starfall Isle or tap Skip to sail to Valenhold Haven!',
         tone: 'info'
       });
       return;
@@ -4754,7 +4756,7 @@ export class GameWorld {
         type: 'toast',
         text:
           zone.id === TUTORIAL_ISLAND_ZONE_ID
-            ? 'Finish Starfall Isle or tap Skip ⏭ before using mainland Waystones!'
+            ? 'Finish Starfall Isle or tap Skip before using mainland Waystones!'
             : 'Starfall Isle is a one-way starter island — you cannot travel back once you depart.',
         tone: 'warning'
       });
@@ -4797,7 +4799,8 @@ export class GameWorld {
       sp.send({ type: 'toast', text: `Waystone channeling (${secs}s cooldown).`, tone: 'warning' });
       return;
     }
-    const cost = sp.state.zoneId === 'valenhold' ? 0 : WAYSTONE_WILD_TRAVEL_COST_GOLD;
+    const isValenholdOrigin = sp.state.zoneId === 'valenhold' || Boolean(INTERIOR_BLUEPRINTS[sp.state.zoneId]);
+    const cost = isValenholdOrigin ? 0 : WAYSTONE_WILD_TRAVEL_COST_GOLD;
     if (cost > 0 && sp.state.gold < cost) {
       sp.send({
         type: 'toast',
@@ -7578,14 +7581,14 @@ export class GameWorld {
     if (step === 'depart') {
       choices.push({
         id: 'tutorial_sail',
-        label: '⛵ Set Sail to Valenhold Haven (+60g & +100 XP)',
+        label: 'Set Sail to Valenhold Haven (+60g & +100 XP)',
         action: 'tutorial_complete',
         tone: 'turnin'
       });
     } else {
       choices.push({
         id: 'tutorial_skip',
-        label: '⏭ Skip Tutorial — Sail straight to Valenhold Haven',
+        label: 'Skip Tutorial — Sail straight to Valenhold Haven',
         action: 'tutorial_skip',
         tone: 'secondary'
       });
@@ -7738,7 +7741,7 @@ export class GameWorld {
     if (!skipped && sp.state.tutorial?.step !== 'depart') {
       sp.send({
         type: 'toast',
-        text: 'Finish your remaining Starfall Isle lessons first — or tap Skip ⏭ to sail immediately!',
+        text: 'Finish your remaining Starfall Isle lessons first — or tap Skip to sail immediately!',
         tone: 'info'
       });
       return;
@@ -7795,7 +7798,7 @@ export class GameWorld {
           sp.lastLockedPortalNoticeAt = nowMs;
           sp.send({
             type: 'toast',
-            text: 'Finish your current Starfall Isle lesson — or tap Skip ⏭ — before sailing to Valenhold Haven!',
+            text: 'Finish your current Starfall Isle lesson — or tap Skip — before sailing to Valenhold Haven!',
             tone: 'info'
           });
         }

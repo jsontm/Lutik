@@ -179,6 +179,55 @@ import {
   getPotionQuantity,
   SVG_ICONS
 } from './abilityVisuals';
+import { getNpcRoleIconKey, pixelIconHtml, type PixelIconKey } from './pixelIcons';
+
+function getMiniEventPixelIcon(skill: string): PixelIconKey {
+  switch (skill) {
+    case 'mining':
+      return 'node_pickaxe';
+    case 'fishing':
+      return 'node_fish';
+    case 'herblore':
+      return 'node_herb';
+    case 'woodcutting':
+      return 'node_axe';
+    case 'runecrafting':
+      return 'node_rune';
+    default:
+      return 'sparkle';
+  }
+}
+
+function getGuildEmblemPixelIcon(emblemId: string): PixelIconKey {
+  switch (emblemId) {
+    case 'sword':
+      return 'sword_cross';
+    case 'flame':
+      return 'node_fire';
+    case 'crown':
+      return 'crown';
+    case 'star':
+      return 'star';
+    case 'leaf':
+      return 'node_herb';
+    case 'shield':
+    default:
+      return 'shield';
+  }
+}
+
+function getGuildGlyphPixelIcon(symbol: string): PixelIconKey {
+  if (symbol.includes('⚔')) return 'sword_cross';
+  if (symbol.includes('💀') || symbol.includes('☠')) return 'biome_skull';
+  if (symbol.includes('⛏')) return 'node_pickaxe';
+  if (symbol.includes('📜')) return 'scroll';
+  if (symbol.includes('🪙') || symbol.includes('💰')) return 'coin';
+  if (symbol.includes('🛡')) return 'shield';
+  if (symbol.includes('⚒')) return 'node_anvil';
+  if (symbol.includes('🔥')) return 'node_fire';
+  if (symbol.includes('🚩') || symbol.includes('⚑')) return 'flag';
+  return 'star';
+}
 
 export type ModalId =
   | 'character'
@@ -458,7 +507,7 @@ function renderSellJunkBtnHtml(player: PlayerState, compact = false): string {
     <div class="bag-sell-btns">
       <button type="button" id="btn-sort-bag" class="btn-secondary btn-xs sort-bag-btn" ${player.inventory.length <= 1 ? 'disabled' : ''} title="Sort Bag (Skilling Tools → Equipment → Consumables → Materials) and compact split stacks">⇅ Sort</button>
       <button type="button" id="btn-sell-all-junk" class="btn-secondary btn-xs sell-junk-btn${summary.count > 0 ? ' has-junk' : ''}" ${summary.count === 0 ? 'disabled' : ''} title="Sells unlocked Common (+0, un-scrolled) gear only. Never touches Rare+, upgraded, or locked items.">${junkLabel}</button>
-      <button type="button" id="btn-sell-all-bag" class="btn-secondary btn-xs sell-all-bag-btn${allSummary.count > 0 ? ' has-items' : ''}${isConfirmingAll ? ' is-confirming' : ''}" ${allSummary.count === 0 ? 'disabled' : ''} title="Sells ALL unlocked items in your Bag (gear, materials, potions, tools). Locked (🔒) items are always kept safe.">${allLabel}</button>
+      <button type="button" id="btn-sell-all-bag" class="btn-secondary btn-xs sell-all-bag-btn${allSummary.count > 0 ? ' has-items' : ''}${isConfirmingAll ? ' is-confirming' : ''}" ${allSummary.count === 0 ? 'disabled' : ''} title="Sells ALL unlocked items in your Bag (gear, materials, potions, tools). Locked items are always kept safe.">${allLabel}</button>
     </div>`;
 }
 
@@ -485,10 +534,10 @@ function renderSellAllSafetyBannerHtml(player: PlayerState): string {
   return `
     <div class="sell-all-safety-banner" role="alert">
       <div class="sell-all-safety-text">
-        <strong>⚠ Safety Check:</strong> Sell All includes ${parts.join(' &amp; ')}${examples}.
+        <strong>${pixelIconHtml('warning', 'px-icon-xs')} Safety Check:</strong> Sell All includes ${parts.join(' &amp; ')}${examples}.
       </div>
       <div class="sell-all-safety-actions">
-        <button type="button" id="btn-lock-valuables" class="btn-secondary btn-xs">🔒 Lock Tools &amp; Rare+</button>
+        <button type="button" id="btn-lock-valuables" class="btn-secondary btn-xs">${pixelIconHtml('lock', 'px-icon-xs')} Lock Tools &amp; Rare+</button>
         <button type="button" id="btn-confirm-sell-all-now" class="btn-danger btn-xs">Sell All (${allSummary.totalGold}g)</button>
         <button type="button" id="btn-cancel-sell-all" class="btn-secondary btn-xs">Cancel</button>
       </div>
@@ -1106,8 +1155,8 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
 
   const charTabsHtml = `
     <div class="talents-tabs" role="tablist" style="margin-bottom:8px;">
-      <button type="button" class="talents-tab-btn${characterSubTab === 'gear' ? ' active' : ''}" data-char-subtab="gear">⚔ Gear &amp; Stats</button>
-      <button type="button" class="talents-tab-btn${characterSubTab === 'style' ? ' active' : ''}" data-char-subtab="style">✨ Style &amp; Titles (${unlockedTitleCount}/${PLAYER_TITLES.length})</button>
+      <button type="button" class="talents-tab-btn${characterSubTab === 'gear' ? ' active' : ''}" data-char-subtab="gear">${pixelIconHtml('sword_cross', 'px-icon-xs')} Gear &amp; Stats</button>
+      <button type="button" class="talents-tab-btn${characterSubTab === 'style' ? ' active' : ''}" data-char-subtab="style">${pixelIconHtml('sparkle', 'px-icon-xs')} Style &amp; Titles (${unlockedTitleCount}/${PLAYER_TITLES.length})</button>
     </div>
   `;
 
@@ -1147,7 +1196,7 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
             style="${unlocked ? `border-color:${t.badgeColor}66;` : ''}"
             title="${esc(unlocked ? `${t.label} — Tap to display above your hero` : `Locked: ${t.unlockHint}`)}"
           >
-            <span style="color:${unlocked ? t.badgeColor : 'var(--ink-muted)'}; font-weight:700;">${unlocked ? `«${esc(t.label)}»` : `🔒 ${esc(t.label)}`}</span>
+            <span style="color:${unlocked ? t.badgeColor : 'var(--ink-muted)'}; font-weight:700;">${unlocked ? `«${esc(t.label)}»` : `${pixelIconHtml('lock', 'px-icon-xs')} ${esc(t.label)}`}</span>
             <small>${unlocked ? (active ? 'Equipped ✓' : 'Equip') : esc(t.unlockHint)}</small>
           </button>`;
       })
@@ -1492,7 +1541,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
             ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
             <div class="compact-inspector-meta">
               <div class="compact-inspector-head">
-                <strong class="item-name" style="color:${r.color}">${item.locked ? '🔒 ' : ''}${esc(item.name)}${upgSuffix}${qtySuffix}</strong>
+                <strong class="item-name" style="color:${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upgSuffix}${qtySuffix}</strong>
                 <button type="button" class="compact-inspector-close" data-close-bag-inspect="1" aria-label="Close">✕</button>
               </div>
               <div class="compact-inspector-sub">
@@ -1519,7 +1568,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                 ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
                 : ''
             }
-            <button type="button" class="btn-secondary btn-xs btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to prevent selling or trading'}">${item.locked ? '🔒 Locked' : '🔓 Lock'}</button>
+            <button type="button" class="btn-secondary btn-xs btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to prevent selling or trading'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
             <button type="button" class="btn-danger btn-xs" data-sell="${item.id}" ${item.locked ? 'disabled title="Unlock item first"' : ''}>Sell (${item.sellValue + item.upgradeLevel * 15}g)</button>
           </div>
         </div>`;
@@ -1570,7 +1619,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                 >
                   <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
                   ${boundKey ? `<span class="compact-tile-key">${boundKey}</span>` : reqFail ? `<span class="compact-tile-warn">!</span>` : ''}
-                  ${item.locked ? `<span class="compact-tile-lock" aria-hidden="true">🔒</span>` : ''}
+                  ${item.locked ? `<span class="compact-tile-lock" aria-hidden="true">${pixelIconHtml('lock', 'px-icon-xs')}</span>` : ''}
                   ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
                   ${item.quantity > 1 ? `<span class="compact-tile-qty">×${item.quantity}</span>` : ''}
                 </button>`;
@@ -1731,7 +1780,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                   ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity })}
                   <div class="item-card-content">
                     <div class="item-card-top">
-                      <span class="item-name" style="color: ${r.color}">${item.locked ? '🔒 ' : ''}${esc(item.name)}${upgSuffix}${qtySuffix}</span>
+                      <span class="item-name" style="color: ${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upgSuffix}${qtySuffix}</span>
                       <span class="item-rarity-pill" style="color: ${r.color}">${tagLabel}</span>
                     </div>
                     <div class="item-stats-line">${statLine}</div>
@@ -1753,7 +1802,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                           ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
                           : ''
                       }
-                      <button type="button" class="btn-secondary btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to protect from selling & trading'}">${item.locked ? '🔒 Locked' : '🔓 Lock'}</button>
+                      <button type="button" class="btn-secondary btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to protect from selling & trading'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
                       <button type="button" class="btn-danger" data-sell="${item.id}" ${item.locked ? 'disabled title="Unlock item first"' : ''}>Sell (${item.sellValue + item.upgradeLevel * 15}g)</button>
                     </div>
                   </div>
@@ -1949,7 +1998,7 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
               <strong style="color:${sr.color}; font-size:0.78rem;">${esc(selScrollTpl.name)}</strong>
               <span class="item-rarity-pill">${Math.round(selSpec.successRate * 100)}% • ×${owned}</span>
             </div>
-            <div class="item-stats-line">${formatStats(selSpec.stats)}${selSpec.destroyOnFailChance ? ' • ⚠ 50% Boom on fail' : ''}</div>
+            <div class="item-stats-line">${formatStats(selSpec.stats)}${selSpec.destroyOnFailChance ? ` • ${pixelIconHtml('warning', 'px-icon-xs')} 50% Boom on fail` : ''}</div>
             ${!compatible ? `<div style="font-size:0.68rem; color:#fca5a5;">Only for ${selSpec.targetSlots?.join('/')}</div>` : ''}
             <div class="item-actions">
               <button type="button" class="btn-primary btn-xs" data-apply-scroll="${selScrollTpl.id}" ${canApply ? '' : 'disabled'}>
@@ -1992,7 +2041,7 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
                 <strong style="color:${sr.color}; font-size:0.77rem;">${esc(stpl.name)}</strong>
                 <span class="item-rarity-pill">${Math.round(spec.successRate * 100)}% • ×${owned}</span>
               </div>
-              <div class="item-stats-line">${formatStats(spec.stats)}${spec.destroyOnFailChance ? ' • ⚠ 50% Boom on fail' : ''}</div>
+              <div class="item-stats-line">${formatStats(spec.stats)}${spec.destroyOnFailChance ? ` • ${pixelIconHtml('warning', 'px-icon-xs')} 50% Boom on fail` : ''}</div>
               ${!compatible ? `<div style="font-size:0.67rem; color:#fca5a5;">Only for ${spec.targetSlots?.join('/')}</div>` : ''}
             </div>
             <button type="button" class="btn-secondary btn-xs" data-apply-scroll="${sid}" ${canApply ? '' : 'disabled'}>
@@ -2886,7 +2935,7 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
   const trialCardHtml = `
     <div class="pq-card trial-arena-card">
       <div class="pq-card-head">
-        <strong style="color:#fda4af;">⚔ Endless Trial Arena (Wave Challenge)</strong>
+        <strong style="color:#fda4af;">${pixelIconHtml('sword_cross', 'px-icon-sm')} Endless Trial Arena (Wave Challenge)</strong>
         <span class="item-rarity-pill" style="color:#fde047;">Best Wave: <strong>${bestWave}</strong></span>
       </div>
       <div class="item-stats-line">
@@ -2894,10 +2943,10 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
       </div>
       <div class="trial-milestones-row">
         <span class="trial-milestone-pill${skinUnlocked ? ' is-done' : ''}">
-          ${skinUnlocked ? '✓' : '🔒'} Wave ${TRIAL_SKIN_UNLOCK_WAVE}: ⚔ Gladiator Damage Skin
+          ${skinUnlocked ? '✓' : pixelIconHtml('lock', 'px-icon-xs')} Wave ${TRIAL_SKIN_UNLOCK_WAVE}: ${pixelIconHtml('sword_cross', 'px-icon-xs')} Gladiator Damage Skin
         </span>
         <span class="trial-milestone-pill${mountUnlocked ? ' is-done' : ''}">
-          ${mountUnlocked ? '✓' : '🔒'} Wave ${TRIAL_MOUNT_UNLOCK_WAVE}: 🐎 Gilded Arena Charger
+          ${mountUnlocked ? '✓' : pixelIconHtml('lock', 'px-icon-xs')} Wave ${TRIAL_MOUNT_UNLOCK_WAVE}: ${pixelIconHtml('horse', 'px-icon-xs')} Gilded Arena Charger
         </span>
       </div>
       <div class="trial-mod-list">${trialModChips}</div>
@@ -2906,9 +2955,9 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
           isMultiPartyLeader
             ? `<button type="button" class="btn-primary" style="height:34px; padding:0 14px; font-size:0.78rem;" id="btn-rc-trial">✓ Ready Check &amp; Enter Trial</button>
                <button type="button" class="btn-secondary btn-xs" id="btn-enter-trial">Launch Now</button>`
-            : `<button type="button" class="btn-primary" style="height:34px; padding:0 14px; font-size:0.78rem;" id="btn-enter-trial">⚔ Enter Endless Trial Arena</button>`
+            : `<button type="button" class="btn-primary" style="height:34px; padding:0 14px; font-size:0.78rem;" id="btn-enter-trial">${pixelIconHtml('sword_cross', 'px-icon-xs')} Enter Endless Trial Arena</button>`
         }
-        <button type="button" class="btn-secondary btn-xs" id="btn-trial-hiscores">🏆 Trials Hiscores</button>
+        <button type="button" class="btn-secondary btn-xs" id="btn-trial-hiscores">${pixelIconHtml('trophy', 'px-icon-xs')} Trials Hiscores</button>
       </div>
     </div>`;
 
@@ -3067,7 +3116,7 @@ function renderGuild(container: HTMLElement, ctx: ModalContext): void {
 
     const emblemButtons = GUILD_EMBLEMS.map(
       (e) =>
-        `<button type="button" class="guild-pick-btn${guildCreateEmblem === e.id ? ' active' : ''}" data-guild-emblem="${e.id}" title="${esc(e.label)}">${e.symbol}</button>`
+        `<button type="button" class="guild-pick-btn${guildCreateEmblem === e.id ? ' active' : ''}" data-guild-emblem="${e.id}" title="${esc(e.label)}">${pixelIconHtml(getGuildEmblemPixelIcon(e.id), 'px-icon-sm')}</button>`
     ).join('');
     const colorButtons = GUILD_COLORS.map(
       (c) =>
@@ -3089,7 +3138,7 @@ function renderGuild(container: HTMLElement, ctx: ModalContext): void {
       guildDirectory.length > 0
         ? guildDirectory
             .map((g) => {
-              const emb = GUILD_EMBLEMS.find((e) => e.id === g.emblem)?.symbol ?? '🛡';
+              const emb = pixelIconHtml(getGuildEmblemPixelIcon(g.emblem), 'px-icon-xs');
               return `
                 <div class="social-row">
                   <div>
@@ -3185,7 +3234,7 @@ function renderGuild(container: HTMLElement, ctx: ModalContext): void {
   }
 
   // Player IS in a Guild!
-  const emb = GUILD_EMBLEMS.find((e) => e.id === guild.emblem)?.symbol ?? '🛡';
+  const emb = pixelIconHtml(getGuildEmblemPixelIcon(guild.emblem), 'px-icon-sm');
   const myEntry = guild.members.find((m) => m.id === player.id);
   const myRank = myEntry?.rank ?? 'member';
   const isLeader = myRank === 'leader';
@@ -3200,7 +3249,7 @@ function renderGuild(container: HTMLElement, ctx: ModalContext): void {
     const unlocked = guild.level >= pk.level;
     return `
       <div class="guild-perk-pill${unlocked ? ' is-unlocked' : ' is-locked'}" title="${esc(`${pk.name} (Guild Lv.${pk.level}): ${pk.summary}`)}">
-        <span class="guild-perk-lv">${unlocked ? pk.icon : `Lv.${pk.level}`}</span>
+        <span class="guild-perk-lv">${unlocked ? pixelIconHtml(getGuildGlyphPixelIcon(pk.icon), 'px-icon-xs') : `Lv.${pk.level}`}</span>
         <div>
           <strong>${esc(pk.name)}</strong>
           <span>${esc(pk.summary)}</span>
@@ -3218,7 +3267,7 @@ function renderGuild(container: HTMLElement, ctx: ModalContext): void {
     return `
       <div class="guild-milestone-row${done ? ' is-done' : ''}">
         <div class="guild-milestone-head">
-          <span>${def.icon} <strong>${esc(def.label)}</strong></span>
+          <span>${pixelIconHtml(getGuildGlyphPixelIcon(def.icon), 'px-icon-xs')} <strong>${esc(def.label)}</strong></span>
           <span style="color:${done ? '#86efac' : 'var(--gold-bright)'};">${done ? '✓ Claimed' : `${Math.min(cur, def.goal)}/${def.goal} (+${def.guildXpReward} GP)`}</span>
         </div>
         <div class="skill-xp-track" style="margin-top:3px;"><div class="skill-xp-fill" style="width:${pct}%; background:${done ? '#4ade80' : esc(guild.color)};"></div></div>
@@ -3302,12 +3351,12 @@ function renderGuild(container: HTMLElement, ctx: ModalContext): void {
 
       <div class="item-actions" style="margin-top:8px; flex-wrap:wrap;">
         <button type="button" class="btn-primary btn-xs" id="btn-guild-rally" ${rallyReady ? '' : 'disabled'}>
-          ${rallyReady ? `⚑ Sound Rally Banner (+${rallyPower} ATK/MAG, +10% SPD)` : `Rally Cooldown (${Math.ceil(rallyWaitMs / 1000)}s)`}
+          ${rallyReady ? `${pixelIconHtml('flag', 'px-icon-xs')} Sound Rally Banner (+${rallyPower} ATK/MAG, +10% SPD)` : `Rally Cooldown (${Math.ceil(rallyWaitMs / 1000)}s)`}
         </button>
         ${
           bonuses.unlocksBanner && isOfficerOrLeader
             ? `<button type="button" class="btn-primary btn-xs" id="btn-guild-sovereign-banner" ${bannerReady ? '' : 'disabled'} title="Grant +10% All XP & +10% Gold to all online guildmates for 10m">
-                ${bannerReady ? '🚩 Raise Sovereign Banner (+10% XP/Gold)' : `Sovereign Banner (${Math.ceil(bannerWaitMs / 60_000)}m)`}
+                ${bannerReady ? `${pixelIconHtml('flag', 'px-icon-xs')} Raise Sovereign Banner (+10% XP/Gold)` : `Sovereign Banner (${Math.ceil(bannerWaitMs / 60_000)}m)`}
               </button>`
             : ''
         }
@@ -3404,10 +3453,10 @@ function renderCodex(container: HTMLElement, ctx: ModalContext): void {
   const tabBar = `
     <div class="talents-tabs" role="tablist" style="margin-bottom:8px;">
       <button type="button" class="talents-tab-btn${codexTab === 'bestiary' ? ' active' : ''}" data-codex-tab="bestiary">
-        📖 Bestiary (${summary.discoveredCount}/${summary.totalCount})
+        ${pixelIconHtml('scroll', 'px-icon-xs')} Bestiary (${summary.discoveredCount}/${summary.totalCount})
       </button>
       <button type="button" class="talents-tab-btn${codexTab === 'rates' ? ' active' : ''}" data-codex-tab="rates">
-        🎲 Rarity &amp; Rates
+        ${pixelIconHtml('sparkle', 'px-icon-xs')} Rarity &amp; Rates
       </button>
     </div>
   `;
@@ -3495,7 +3544,7 @@ function renderCodex(container: HTMLElement, ctx: ModalContext): void {
                     <span class="bestiary-style-pill">${esc(selected.combatStyle)}</span>
                   </div>
                   <div class="item-stats-line">
-                    📍 ${esc(selected.zoneLabel)} • ❤️ ${selected.maxHp} HP • ⚔ ${selected.attack} ATK • 🛡 ${selected.defense} DEF • 🪙 ${selected.goldMin}–${selected.goldMax}g • ✨ ${selected.xpReward} XP
+                    ${pixelIconHtml('pin', 'px-icon-xs')} ${esc(selected.zoneLabel)} • ${pixelIconHtml('heart', 'px-icon-xs')} ${selected.maxHp} HP • ${pixelIconHtml('sword_cross', 'px-icon-xs')} ${selected.attack} ATK • ${pixelIconHtml('shield', 'px-icon-xs')} ${selected.defense} DEF • ${pixelIconHtml('coin', 'px-icon-xs')} ${selected.goldMin}–${selected.goldMax}g • ${pixelIconHtml('sparkle', 'px-icon-xs')} ${selected.xpReward} XP
                   </div>
                   <div class="bestiary-mastery-row">
                     <span>Mastery: <strong style="color:var(--gold-bright);">${esc(selected.bonus.tierLabel)}</strong> (${selected.kills}${nextGoal ? ` / ${nextGoal}` : ' MAX'} kills)</span>
@@ -3571,7 +3620,7 @@ function renderCodex(container: HTMLElement, ctx: ModalContext): void {
       const roleBadge = m.combatRole ? ` • ${esc(m.combatRole)}` : '';
       return `
         <tr>
-          <td><strong>${esc(m.name)}</strong>${m.isBoss ? ' ♛' : ''}<br/><span style="color:var(--ink-muted)">Lv.${m.level} • ${m.maxHp} HP • ${m.xpReward} XP${roleBadge}</span></td>
+          <td><strong>${esc(m.name)}</strong>${m.isBoss ? ` ${pixelIconHtml('crown', 'px-icon-xs')}` : ''}<br/><span style="color:var(--ink-muted)">Lv.${m.level} • ${m.maxHp} HP • ${m.xpReward} XP${roleBadge}</span></td>
           <td><div class="codex-drop-list">${drops}</div></td>
         </tr>`;
     })
@@ -3974,7 +4023,7 @@ function renderInspect(container: HTMLElement, ctx: ModalContext): void {
   const actionsHtml = !isSelf
     ? `<div class="inspect-actions-bar">
          <button type="button" class="btn-primary btn-xs" id="btn-inspect-trade" ${sameZone ? '' : 'disabled title="Must be in the same zone to trade"'}>Trade</button>
-         <button type="button" class="btn-secondary btn-xs" id="btn-inspect-duel" ${inValenholdDuelReady ? 'title="Challenge to a friendly 1v1 Valenhold sparring duel"' : 'disabled title="Both heroes must be in Valenhold Haven to duel"'}>⚔ Duel</button>
+         <button type="button" class="btn-secondary btn-xs" id="btn-inspect-duel" ${inValenholdDuelReady ? 'title="Challenge to a friendly 1v1 Valenhold sparring duel"' : 'disabled title="Both heroes must be in Valenhold Haven to duel"'}>${pixelIconHtml('sword_cross', 'px-icon-xs')} Duel</button>
          <button type="button" class="btn-secondary btn-xs" id="btn-inspect-whisper">Whisper</button>
          <button type="button" class="btn-secondary btn-xs" id="btn-inspect-friend">${isFriend ? '✓ Friend' : '+ Friend'}</button>
          <button type="button" class="btn-secondary btn-xs" id="btn-inspect-party">Party Invite</button>
@@ -4060,7 +4109,7 @@ function renderInspect(container: HTMLElement, ctx: ModalContext): void {
             </span>
           </div>
           <div class="inspect-badges-row">
-            <span class="inspect-zone-pill">📍 ${esc(snap.zoneName)}</span>
+            <span class="inspect-zone-pill">${pixelIconHtml('pin', 'px-icon-xs')} ${esc(snap.zoneName)}</span>
             ${titleBadgeHtml}
             ${guildBadgeHtml}
             ${petBadgeHtml}
@@ -4230,12 +4279,12 @@ function renderTrade(container: HTMLElement, ctx: ModalContext): void {
   const statusPillHtml = bothLocked
     ? trade.self.confirmed
       ? `<div class="trade-banner is-ready">✓ You confirmed! Waiting for <strong>${esc(trade.partner.name)}</strong> to Final Confirm…</div>`
-      : `<div class="trade-banner is-ready">🔒 Both offers locked! Verify items &amp; gold carefully, then tap <strong>Final Confirm Trade</strong>.</div>`
+      : `<div class="trade-banner is-ready">${pixelIconHtml('lock', 'px-icon-xs')} Both offers locked! Verify items &amp; gold carefully, then tap <strong>Final Confirm Trade</strong>.</div>`
     : `<div class="trade-banner">Step 1: Add items or Gold below &amp; press <strong>Lock Offer</strong>. <span class="trade-safe-note">Any edit resets both locks.</span></div>`;
 
   const renderSideStatus = (locked: boolean, confirmed: boolean): string => {
     if (confirmed) return `<span class="trade-state-pill is-confirmed">✓ Confirmed</span>`;
-    if (locked) return `<span class="trade-state-pill is-locked">🔒 Locked</span>`;
+    if (locked) return `<span class="trade-state-pill is-locked">${pixelIconHtml('lock', 'px-icon-xs')} Locked</span>`;
     return `<span class="trade-state-pill">Editing…</span>`;
   };
 
@@ -4297,7 +4346,7 @@ function renderTrade(container: HTMLElement, ctx: ModalContext): void {
               >
                 ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
                 ${inTrade ? '<span class="trade-tile-badge is-in">✓</span>' : ''}
-                ${isLockedItem ? '<span class="trade-tile-badge is-lock">🔒</span>' : ''}
+                ${isLockedItem ? `<span class="trade-tile-badge is-lock">${pixelIconHtml('lock', 'px-icon-xs')}</span>` : ''}
               </button>`;
           })
           .join('')
@@ -4352,7 +4401,7 @@ function renderTrade(container: HTMLElement, ctx: ModalContext): void {
       <div class="trade-bag-section">
         <div class="friends-section-head">
           <span class="friends-section-label">Tap Backpack Items to Offer (${player.inventory.length}/${MAX_INVENTORY_SIZE})</span>
-          <span class="friends-tip">🔒 Locked items stay protected</span>
+          <span class="friends-tip">${pixelIconHtml('lock', 'px-icon-xs')} Locked items stay protected</span>
         </div>
         <div class="trade-bag-grid">${bagPickerHtml}</div>
       </div>
@@ -4360,7 +4409,7 @@ function renderTrade(container: HTMLElement, ctx: ModalContext): void {
       <div class="trade-footer-actions">
         <button type="button" id="btn-trade-cancel" class="btn-danger btn-xs">Cancel Trade</button>
         <button type="button" id="btn-trade-lock" class="btn-secondary">
-          ${trade.self.locked ? '🔓 Unlock Offer' : '🔒 Step 1: Lock Offer'}
+          ${trade.self.locked ? `${pixelIconHtml('unlock', 'px-icon-xs')} Unlock Offer` : `${pixelIconHtml('lock', 'px-icon-xs')} Step 1: Lock Offer`}
         </button>
         <button type="button" id="btn-trade-confirm" class="btn-primary${bothLocked ? ' is-ready-confirm' : ''}" ${!bothLocked || trade.self.confirmed ? 'disabled' : ''}>
           ${trade.self.confirmed ? '✓ Confirmed (Waiting…)' : '✓ Step 2: Final Confirm'}
@@ -4463,12 +4512,12 @@ function renderCompactShopGrid(
           ${compareHtml}
           ${
             isLocked && lockMeta
-              ? `<div class="quest-lock-note">🔒 Complete <strong>${esc(lockMeta.questName)}</strong> to unlock</div>`
+              ? `<div class="quest-lock-note">${pixelIconHtml('lock', 'px-icon-xs')} Complete <strong>${esc(lockMeta.questName)}</strong> to unlock</div>`
               : ''
           }
           <div class="item-actions">
             <button type="button" class="btn-primary btn-xs" data-buy="${selectedOffer.templateId}" ${isLocked || player.gold < selectedOffer.price ? 'disabled' : ''}>
-              ${isLocked ? '🔒 Quest Locked' : `Buy (${selectedOffer.price}g)`}
+              ${isLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} Quest Locked` : `Buy (${selectedOffer.price}g)`}
             </button>
           </div>
         </div>`;
@@ -4500,7 +4549,7 @@ function renderCompactShopGrid(
           title="${esc(tpl.name)} (${offer.price}g)"
         >
           <img src="${getItemSpriteDataUrl(offer.templateId)}" alt="" class="item-sprite-img" draggable="false" />
-          ${isLocked ? '<span class="compact-tile-warn">🔒</span>' : owned ? '<span class="compact-tile-key">✓</span>' : ''}
+          ${isLocked ? `<span class="compact-tile-warn">${pixelIconHtml('lock', 'px-icon-xs')}</span>` : owned ? '<span class="compact-tile-key">✓</span>' : ''}
           <span class="compact-shop-price">${offer.price}g</span>
         </button>`;
     })
@@ -4572,12 +4621,12 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
           ${compareHtml}
           ${
             isLocked && lockMeta
-              ? `<div class="quest-lock-note">🔒 Quest Required: <strong>${esc(lockMeta.questName)}</strong></div>`
+              ? `<div class="quest-lock-note">${pixelIconHtml('lock', 'px-icon-xs')} Quest Required: <strong>${esc(lockMeta.questName)}</strong></div>`
               : ''
           }
           <div class="item-actions">
             <button type="button" class="btn-secondary" data-buy="${offer.templateId}" ${isLocked || player.gold < offer.price ? 'disabled' : ''}>
-              ${isLocked ? '🔒 Quest Locked' : `Buy (${offer.price}g)`}
+              ${isLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} Quest Locked` : `Buy (${offer.price}g)`}
             </button>
           </div>
         </div>
@@ -4793,7 +4842,7 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
               </div>
               <div class="damage-skin-meta">
                 <strong>${esc(skin.name)}</strong>
-                <span>${unlocked ? (active ? 'Equipped ✓' : 'Tap to Equip') : `🔒 ${esc(skin.unlockLabel)}`}</span>
+                <span>${unlocked ? (active ? 'Equipped ✓' : 'Tap to Equip') : `${pixelIconHtml('lock', 'px-icon-xs')} ${esc(skin.unlockLabel)}`}</span>
               </div>
             </button>`;
         }).join('')}
@@ -4948,7 +4997,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         Diaries (${claimedCount}/${ZONE_DIARIES.length})${readyDiariesCount > 0 ? ` <span class="tab-badge-gold">${readyDiariesCount}!</span>` : ''}
       </button>
       <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'hiscores' ? ' active' : ''}" data-skills-tab="hiscores" id="tab-skills-hiscores">
-        🏆 Hiscores
+        ${pixelIconHtml('trophy', 'px-icon-xs')} Hiscores
       </button>
     </div>
   `;
@@ -5068,7 +5117,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       .join('');
 
     const medalFor = (rank: number): string =>
-      rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
+      rank === 1 ? pixelIconHtml('medal_gold', 'px-icon-sm') : rank === 2 ? pixelIconHtml('medal_silver', 'px-icon-sm') : rank === 3 ? pixelIconHtml('medal_bronze', 'px-icon-sm') : `#${rank}`;
 
     let bodyHtml = `<div class="hs-loading">Loading Realm Hiscores for ${esc(catMeta.label)}...</div>`;
     if (snap) {
@@ -5136,7 +5185,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       ${tabBarHtml}
       <div class="hs-header-bar">
         <div>
-          <strong style="color:${catMeta.accentColor}; font-size:0.86rem;">🏆 ${esc(catMeta.label)}</strong>
+          <strong style="color:${catMeta.accentColor}; font-size:0.86rem;">${pixelIconHtml('trophy', 'px-icon-sm')} ${esc(catMeta.label)}</strong>
           <div style="font-size:0.68rem; color:var(--ink-muted);">Live rankings across all online &amp; saved Lutik heroes</div>
         </div>
         <button type="button" class="btn-secondary btn-xs" id="btn-hs-refresh">Refresh</button>
@@ -5341,10 +5390,10 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
                   <span class="skill-guide-type-chip">${esc(catTag)}</span>
                 </div>
                 <div class="skill-guide-entry-detail">${esc(entry.detail)}</div>
-                ${entry.location ? `<div class="skill-guide-entry-loc">📍 ${esc(entry.location)}</div>` : ''}
+                ${entry.location ? `<div class="skill-guide-entry-loc">${pixelIconHtml('pin', 'px-icon-xs')} ${esc(entry.location)}</div>` : ''}
               </div>
               <div class="skill-guide-state">
-                ${isUnlocked ? '<span class="skill-guide-check" title="Unlocked">✓</span>' : `<span class="skill-guide-lock" title="Requires Lv.${entry.level}">🔒</span>`}
+                ${isUnlocked ? '<span class="skill-guide-check" title="Unlocked">✓</span>' : `<span class="skill-guide-lock" title="Requires Lv.${entry.level}">${pixelIconHtml('lock', 'px-icon-xs')}</span>`}
               </div>
             </div>`;
         })
@@ -5582,7 +5631,7 @@ function renderCooking(container: HTMLElement, ctx: ModalContext): void {
     const burnBadge = unlocked
       ? burnPct === 0
         ? `<span class="cook-burn-badge safe">0% Burn ✓</span>`
-        : `<span class="cook-burn-badge risk">🔥 ${burnPct}% Burn Risk</span>`
+        : `<span class="cook-burn-badge risk">${pixelIconHtml('node_fire', 'px-icon-xs')} ${burnPct}% Burn Risk</span>`
       : '';
 
     return `
@@ -5624,7 +5673,7 @@ function renderCooking(container: HTMLElement, ctx: ModalContext): void {
   container.innerHTML = `
     <div class="cook-header-card">
       <div>
-        <strong style="color:#ffbe6b;">🔥 ${esc(ctx.cookingCampfireName || 'Campfire Hearth')}</strong>
+        <strong style="color:#ffbe6b;">${pixelIconHtml('node_fire', 'px-icon-sm')} ${esc(ctx.cookingCampfireName || 'Campfire Hearth')}</strong>
         <div class="item-stats-line">Combine caught fish &amp; chopped timber into meals that heal more than potions or grant combat buffs!</div>
         <div style="margin-top:4px;">${hearthBonusNote}</div>
       </div>
@@ -5724,7 +5773,7 @@ function renderSmithing(container: HTMLElement, ctx: ModalContext): void {
   container.innerHTML = `
     <div class="cook-header-card" style="border-color:#fb923c66;">
       <div>
-        <strong style="color:#fb923c;">⚒ ${esc(ctx.smithingAnvilName || 'Ironpeak Furnace & Anvil')}</strong>
+        <strong style="color:#fb923c;">${pixelIconHtml('node_anvil', 'px-icon-sm')} ${esc(ctx.smithingAnvilName || 'Ironpeak Furnace & Anvil')}</strong>
         <div class="item-stats-line">Smelt mined Ironpeak ores into bars, then hammer them into Whetstones, Starlight Stones, Mithril Gear &amp; Scrolls!</div>
         ${
           hasIronpeakDiary
@@ -5814,7 +5863,7 @@ function renderHerblore(container: HTMLElement, ctx: ModalContext): void {
   container.innerHTML = `
     <div class="cook-header-card" style="border-color:#4ade8066;">
       <div>
-        <strong style="color:#4ade80;">⚗ ${esc(ctx.herbloreCauldronName || 'Alchemy Cauldron')}</strong>
+        <strong style="color:#4ade80;">${pixelIconHtml('node_cauldron', 'px-icon-sm')} ${esc(ctx.herbloreCauldronName || 'Alchemy Cauldron')}</strong>
         <div class="item-stats-line">Forage wild herbs across Valenhold, Meadows, Mirrorlake, Dunes &amp; Frostpeak to brew timed Combat &amp; +25% XP Elixirs!</div>
       </div>
       <div class="cook-lvl-box">
@@ -5952,14 +6001,14 @@ function renderSkillingVendor(container: HTMLElement, ctx: ModalContext): void {
           <div class="item-stats-line">${esc(tpl.description)}</div>
           ${
             isLocked && lockMeta
-              ? `<div class="quest-lock-note">🔒 Complete <strong>${esc(lockMeta.questName)}</strong> to unlock</div>`
+              ? `<div class="quest-lock-note">${pixelIconHtml('lock', 'px-icon-xs')} Complete <strong>${esc(lockMeta.questName)}</strong> to unlock</div>`
               : ''
           }
           <div class="item-actions">
             <button type="button" class="btn-secondary" data-buy="${offer.templateId}" ${isLocked || player.gold < offer.price ? 'disabled' : ''}>
               ${
                 isLocked
-                  ? '🔒 Quest Locked'
+                  ? `${pixelIconHtml('lock', 'px-icon-xs')} Quest Locked`
                   : owned
                     ? `Owned • Buy Another (${offer.price}g)`
                     : `Buy (${offer.price}g)`
@@ -6028,13 +6077,13 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
         <div class="mini-event-card${miniEvent.state === 'active' ? ' is-live' : ''}" style="--event-accent:${miniEvent.accentColor};">
           <div class="mini-event-head">
             <strong style="color:${miniEvent.accentColor};">
-              ${miniEvent.icon} ${esc(miniEvent.name)}
+              ${pixelIconHtml(getMiniEventPixelIcon(miniEvent.skill), 'px-icon-sm')} ${esc(miniEvent.name)}
             </strong>
             <span class="mini-event-timer">${miniEvent.state === 'active' ? `LIVE • ${m}:${s}` : `Next in ${m}:${s}`}</span>
           </div>
           <div class="mini-event-desc">${esc(miniEvent.description)}</div>
           <div class="mini-event-foot">
-            <span class="mini-event-zone">📍 ${esc(miniEvent.zoneName)} • +${miniEvent.bonusXpPct}% ${esc(miniEvent.skill.toUpperCase())} XP</span>
+            <span class="mini-event-zone">${pixelIconHtml('pin', 'px-icon-xs')} ${esc(miniEvent.zoneName)} • +${miniEvent.bonusXpPct}% ${esc(miniEvent.skill.toUpperCase())} XP</span>
             <button type="button" class="btn-secondary btn-xs" id="btn-bounty-open-map">Open World Map →</button>
           </div>
         </div>`;
@@ -6081,12 +6130,12 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
           <strong>Daily Bounty Board (${doneCount}/3)</strong>
           <span class="bounty-reset-sub">UTC Day ${esc(bountyBoard.dateKey)} • Resets daily at 00:00 UTC</span>
         </div>
-        <span class="bounty-streak-pill">🔥 Streak: ${bountyBoard.streak}d</span>
+        <span class="bounty-streak-pill">${pixelIconHtml('node_fire', 'px-icon-xs')} Streak: ${bountyBoard.streak}d</span>
       </div>
       <div class="bounty-list">${tasksHtml}</div>
       <div class="bounty-bonus-chest${allDone && !bountyBoard.bonusClaimed ? ' is-ready' : ''}">
         <div class="bounty-bonus-info">
-          <strong>🏆 3/3 Daily Completion Bonus Chest</strong>
+          <strong>${pixelIconHtml('trophy', 'px-icon-sm')} 3/3 Daily Completion Bonus Chest</strong>
           <span>+${DAILY_BOUNTY_BONUS_REWARD.gold}g • +${DAILY_BOUNTY_BONUS_REWARD.xp} XP • ${DAILY_BOUNTY_BONUS_REWARD.starlightStones}× Starlight Stone • ${DAILY_BOUNTY_BONUS_REWARD.wardingCharms}× Warding Charm</span>
         </div>
         <button
@@ -6196,13 +6245,13 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
       .join('');
 
     const unlocksHtml = (q.rewards.unlocks ?? [])
-      .map((u) => `<div class="quest-unlock-pill">🔓 ${esc(getQuestUnlockLabel(u))}</div>`)
+      .map((u) => `<div class="quest-unlock-pill">${pixelIconHtml('unlock', 'px-icon-xs')} ${esc(getQuestUnlockLabel(u))}</div>`)
       .join('');
 
     const isPinned = player.pinnedQuestId === q.id;
     const pinBtnHtml =
       status === 'in_progress'
-        ? `<button type="button" class="btn-secondary btn-xs btn-quest-pin${isPinned ? ' is-pinned' : ''}" data-pin-quest="${q.id}">${isPinned ? '📌 Pinned ✓' : '📌 Pin to HUD'}</button>`
+        ? `<button type="button" class="btn-secondary btn-xs btn-quest-pin${isPinned ? ' is-pinned' : ''}" data-pin-quest="${q.id}">${isPinned ? `${pixelIconHtml('pin', 'px-icon-xs')} Pinned ✓` : `${pixelIconHtml('pin', 'px-icon-xs')} Pin to HUD`}</button>`
         : '';
 
     container.innerHTML = `
@@ -6291,26 +6340,26 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
             const counts = activeStage ? getStageProgressCounts(player, q, rec.stage) : null;
             const isPinned = st === 'in_progress' && player.pinnedQuestId === q.id;
 
-            let subLine = '';
+            let subLineHtml = '';
             if (st === 'in_progress' && activeStage) {
               const prog = counts ? ` (${counts.current}/${counts.target})` : '';
-              subLine = `➤ ${activeStage.objectiveLabel}${prog}`;
+              subLineHtml = `➤ ${esc(activeStage.objectiveLabel)}${esc(prog)}`;
             } else if (st === 'completed') {
               const unlockText = (q.rewards.unlocks ?? []).map((u) => getQuestUnlockLabel(u)).join(', ');
-              subLine = unlockText ? `✓ Unlocked: ${unlockText}` : `✓ ${q.shortSummary}`;
+              subLineHtml = unlockText ? `✓ Unlocked: ${esc(unlockText)}` : `✓ ${esc(q.shortSummary)}`;
             } else if (!reqCheck.met) {
               const unmet = reqCheck.checks
                 .filter((c) => !c.met)
                 .map((c) => c.label)
                 .join(', ');
-              subLine = `🔒 Requires ${unmet}`;
+              subLineHtml = `${pixelIconHtml('lock', 'px-icon-xs')} Requires ${esc(unmet)}`;
             } else {
-              subLine = `Speak to ${q.startNpcName} • ${q.startLocationHint}`;
+              subLineHtml = `Speak to ${esc(q.startNpcName)} • ${esc(q.startLocationHint)}`;
             }
 
             const rowPinBtn =
               st === 'in_progress'
-                ? `<button type="button" class="quest-row-pin-btn${isPinned ? ' is-pinned' : ''}" data-pin-quest="${q.id}" title="${isPinned ? 'Unpin from HUD' : 'Pin to HUD'}">${isPinned ? '📌' : '📍'}</button>`
+                ? `<button type="button" class="quest-row-pin-btn${isPinned ? ' is-pinned' : ''}" data-pin-quest="${q.id}" title="${isPinned ? 'Unpin from HUD' : 'Pin to HUD'}">${pixelIconHtml('pin', 'px-icon-xs')}</button>`
                 : '';
 
             return `
@@ -6325,7 +6374,7 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
                         <span class="quest-qp-tag">${q.questPoints} QP</span>
                       </span>
                     </div>
-                    <div class="quest-row-sub">${esc(subLine)}</div>
+                    <div class="quest-row-sub">${subLineHtml}</div>
                   </div>
                   <span class="quest-row-chevron" aria-hidden="true">›</span>
                 </button>
@@ -6434,7 +6483,7 @@ function renderDialogue(container: HTMLElement, ctx: ModalContext): void {
     <div class="npc-dialogue-card">
       <div class="npc-dialogue-header">
         <div class="npc-portrait-frame">
-          ${portraitUrl ? `<img src="${portraitUrl}" alt="${esc(dlg.npc.name)}" class="npc-portrait-img" draggable="false" />` : '<span>◈</span>'}
+          ${portraitUrl ? `<img src="${portraitUrl}" alt="${esc(dlg.npc.name)}" class="npc-portrait-img" draggable="false" />` : pixelIconHtml(getNpcRoleIconKey(dlg.npc.role), 'px-icon-lg')}
         </div>
         <div class="npc-dialogue-meta">
           <strong class="npc-dialogue-name">${esc(dlg.npc.name)}</strong>
@@ -6489,7 +6538,7 @@ function renderQuestComplete(container: HTMLElement, ctx: ModalContext): void {
   }
 
   const unlocksHtml = ev.unlockLabels
-    .map((label) => `<div class="quest-unlock-pill">🔓 Unlocked: ${esc(label)}</div>`)
+    .map((label) => `<div class="quest-unlock-pill">${pixelIconHtml('unlock', 'px-icon-xs')} Unlocked: ${esc(label)}</div>`)
     .join('');
 
   container.innerHTML = `
@@ -6967,7 +7016,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
             ${renderItemIconTile(selEntry.templateId, selEntry.rarity, { upgradeLevel: selEntry.upgradeLevel, quantity: selEntry.quantity, compact: true })}
             <div class="compact-inspector-meta">
               <div class="compact-inspector-head">
-                <strong class="item-name" style="color:${r.color}">${selEntry.locked ? '🔒 ' : ''}${esc(selEntry.name)}${upg}${qty}</strong>
+                <strong class="item-name" style="color:${r.color}">${selEntry.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(selEntry.name)}${upg}${qty}</strong>
                 <button type="button" class="compact-inspector-close" data-close-bank-inspect="1" aria-label="Close">✕</button>
               </div>
               <div class="item-stats-line">${selEntry.kind === 'equipment' ? formatStats(getEffectiveItemStats(selEntry)) : esc(selEntry.description)}</div>
@@ -6997,7 +7046,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
           title="${esc(item.name)}${item.locked ? ' (Locked)' : ''}"
         >
           <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
-          ${item.locked ? `<span class="compact-tile-lock" aria-hidden="true">🔒</span>` : ''}
+          ${item.locked ? `<span class="compact-tile-lock" aria-hidden="true">${pixelIconHtml('lock', 'px-icon-xs')}</span>` : ''}
           ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
           ${item.quantity > 1 ? `<span class="compact-tile-qty">×${item.quantity}</span>` : ''}
         </button>`;
@@ -7018,7 +7067,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
     const vaultExchangeTabs = `
       <div class="talents-tabs" style="margin-bottom:6px;">
         <button type="button" class="talents-tab-btn active" disabled>Vault (${bankItems.length}/${maxBankSlots})</button>
-        <button type="button" class="talents-tab-btn" id="btn-switch-to-exchange">⚖ Grand Exchange${mailBadge}</button>
+        <button type="button" class="talents-tab-btn" id="btn-switch-to-exchange">${pixelIconHtml('npc_exchange_clerk', 'px-icon-xs')} Grand Exchange${mailBadge}</button>
       </div>
     `;
 
@@ -7028,7 +7077,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
         <span style="font-size:0.72rem; color:var(--ink-muted);">Vault: <strong style="color:var(--gold-bright)">${bankItems.length}/${maxBankSlots}</strong></span>
         <div style="margin-left:auto; display:flex; gap:4px; flex-wrap:wrap;">
           <button type="button" class="btn-secondary btn-xs" id="btn-bank-sort" title="Merge stacks & sort Vault by category">⇅ Sort</button>
-          <button type="button" class="btn-secondary btn-xs" id="btn-bank-quick-stack" title="Deposit unlocked Bag items matching existing Bank stacks">📥 Quick-Stack</button>
+          <button type="button" class="btn-secondary btn-xs" id="btn-bank-quick-stack" title="Deposit unlocked Bag items matching existing Bank stacks">${pixelIconHtml('crate', 'px-icon-xs')} Quick-Stack</button>
           <button type="button" class="btn-primary btn-xs" id="btn-bank-deposit-resources" title="Deposit all unlocked gathering materials">Deposit Mats</button>
         </div>
       </div>
@@ -7077,7 +7126,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
                 <div class="bank-item-card" style="border-color:${r.color}44;">
                   ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
                   <div class="bank-item-info">
-                    <strong style="color:${r.color}">${item.locked ? '🔒 ' : ''}${esc(item.name)}${upg}${qty}</strong>
+                    <strong style="color:${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upg}${qty}</strong>
                     <span>${item.kind === 'equipment' ? formatStats(eff ?? {}) : esc(item.description)}</span>
                     ${compareHtml}
                     ${renderLegendaryAspectCallout(item, true)}
@@ -7102,7 +7151,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
                 <div class="bank-item-card" style="border-color:${r.color}44;">
                   ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
                   <div class="bank-item-info">
-                    <strong style="color:${r.color}">${item.locked ? '🔒 ' : ''}${esc(item.name)}${upg}${qty}</strong>
+                    <strong style="color:${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upg}${qty}</strong>
                     <span>${item.kind === 'equipment' ? formatStats(eff ?? {}) : esc(item.description)}</span>
                     ${compareHtml}
                     ${renderLegendaryAspectCallout(item, true)}
@@ -7116,7 +7165,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
     const vaultExchangeTabs = `
       <div class="talents-tabs" style="margin-bottom:6px;">
         <button type="button" class="talents-tab-btn active" disabled>Bank Vault (${bankItems.length}/${maxBankSlots})</button>
-        <button type="button" class="talents-tab-btn" id="btn-switch-to-exchange">⚖ Grand Exchange${mailBadge}</button>
+        <button type="button" class="talents-tab-btn" id="btn-switch-to-exchange">${pixelIconHtml('npc_exchange_clerk', 'px-icon-xs')} Grand Exchange${mailBadge}</button>
       </div>
     `;
 
@@ -7129,7 +7178,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
         </div>
         <div class="talents-banner-actions" style="display:flex; gap:6px; flex-wrap:wrap;">
           <button type="button" class="btn-secondary btn-xs" id="btn-bank-sort" title="Merge stacks & sort Vault by category">⇅ Sort Bank</button>
-          <button type="button" class="btn-secondary btn-xs" id="btn-bank-quick-stack" title="Deposit unlocked Bag items matching existing Bank stacks">📥 Quick-Stack</button>
+          <button type="button" class="btn-secondary btn-xs" id="btn-bank-quick-stack" title="Deposit unlocked Bag items matching existing Bank stacks">${pixelIconHtml('crate', 'px-icon-xs')} Quick-Stack</button>
           <button type="button" class="btn-primary btn-xs" id="btn-bank-deposit-resources">Deposit All Resources</button>
         </div>
       </div>
@@ -7194,7 +7243,7 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
   const topSwitchHtml = `
     <div class="talents-tabs" style="margin-bottom:6px;">
       <button type="button" class="talents-tab-btn" id="btn-switch-to-bank">Bank Vault (${bankCount}/${MAX_BANK_SIZE})</button>
-      <button type="button" class="talents-tab-btn active" disabled>⚖ Grand Exchange</button>
+      <button type="button" class="talents-tab-btn active" disabled>${pixelIconHtml('npc_exchange_clerk', 'px-icon-xs')} Grand Exchange</button>
     </div>
   `;
 
@@ -7383,7 +7432,7 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
             .map((m) => `
               <div class="ge-listing-card">
                 <div class="ge-listing-info">
-                  <strong style="color:${m.kind === 'sale_gold' ? '#fde047' : '#7dd3fc'};">${m.kind === 'sale_gold' ? `💰 +${(m.gold ?? 0).toLocaleString()}g Sale Payout` : `📦 Returned: ${esc(m.item?.name ?? 'Item')}`}</strong>
+                  <strong style="color:${m.kind === 'sale_gold' ? '#fde047' : '#7dd3fc'};">${m.kind === 'sale_gold' ? `${pixelIconHtml('coin', 'px-icon-xs')} +${(m.gold ?? 0).toLocaleString()}g Sale Payout` : `${pixelIconHtml('crate', 'px-icon-xs')} Returned: ${esc(m.item?.name ?? 'Item')}`}</strong>
                   <span class="ge-listing-sub">${esc(m.summary)}</span>
                 </div>
                 <button type="button" class="btn-primary btn-xs" data-ge-claim="${m.id}">Claim</button>
@@ -7427,8 +7476,8 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
   container.innerHTML = `
     ${topSwitchHtml}
     <div class="ge-gold-strip">
-      <span>⚖ <strong>Clerk Aurelia's Grand Exchange</strong> — Async Player Market</span>
-      <span style="color:var(--gold-bright); font-weight:700;">💰 ${player.gold.toLocaleString()}g</span>
+      <span>${pixelIconHtml('npc_exchange_clerk', 'px-icon-sm')} <strong>Clerk Aurelia's Grand Exchange</strong> — Async Player Market</span>
+      <span style="color:var(--gold-bright); font-weight:700;">${pixelIconHtml('coin', 'px-icon-xs')} ${player.gold.toLocaleString()}g</span>
     </div>
     ${subTabsHtml}
     ${bodyHtml}
@@ -7554,7 +7603,7 @@ function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
         <div class="slayer-task-head">
           <div>
             <span class="slayer-kicker">ACTIVE SLAYER CONTRACT${task.extended ? ' • EXTENDED' : ''}</span>
-            <strong class="slayer-task-title">☠ Slay ${task.required} ${esc(task.monsterName)}</strong>
+            <strong class="slayer-task-title">${pixelIconHtml('npc_slayer_master', 'px-icon-sm')} Slay ${task.required} ${esc(task.monsterName)}</strong>
             <div class="slayer-task-zone">Hunting Ground: <strong>${esc(task.zoneName)}</strong> • ${remaining} remaining</div>
           </div>
           <span class="slayer-count-pill">${task.killed} / ${task.required}</span>
@@ -7564,7 +7613,7 @@ function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
         </div>
         ${
           wearingHelm
-            ? `<div class="slayer-helm-active-note">⚔ Black Slayer Helm Active: <strong>+15% DMG &amp; +10% CRIT</strong> against ${esc(task.monsterName)}!</div>`
+            ? `<div class="slayer-helm-active-note">${pixelIconHtml('sword_cross', 'px-icon-xs')} Black Slayer Helm Active: <strong>+15% DMG &amp; +10% CRIT</strong> against ${esc(task.monsterName)}!</div>`
             : unlocks.has('slayer_helm')
               ? `<div class="slayer-helm-hint-note">Tip: Equip your Black Slayer Helm for +15% DMG &amp; +10% CRIT on this task.</div>`
               : ''
@@ -7650,7 +7699,7 @@ function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
           ${compareHtml}
           <div class="item-actions">
             <button type="button" class="btn-secondary btn-xs" data-slayer-buy="${offer.templateId}" ${canBuy ? '' : 'disabled'}>
-              ${reqLocked ? '🔒 Unlock Mastery First' : `Redeem (${offer.pointCost} pts)`}
+              ${reqLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} Unlock Mastery First` : `Redeem (${offer.pointCost} pts)`}
             </button>
           </div>
         </div>
@@ -7663,7 +7712,7 @@ function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
       <div class="slayer-hero-meta">
         <div class="slayer-hero-top">
           <strong>Slayer Lv.${slayerSkill.level}</strong>
-          <span class="slayer-pts-pill">☠ ${pts} Slayer Pts</span>
+          <span class="slayer-pts-pill">${pixelIconHtml('npc_slayer_master', 'px-icon-xs')} ${pts} Slayer Pts</span>
         </div>
         <div class="skill-xp-track" style="margin:3px 0;">
           <div class="skill-xp-fill" style="width:${xpPct}%; background: linear-gradient(90deg, #be123c, #fb7185);"></div>
@@ -7764,7 +7813,9 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
   const fastCdSec = Math.max(0, Math.ceil(((player.fastTravelReadyAt ?? 0) - serverNow) / 1000));
   const returnScrolls = player.inventory.find((i) => i.templateId === 'town_return_scroll');
   const returnScrollQty = getConsumableQuantity(player, 'town_return_scroll');
-  const inInstance = !WORLD_MAP_ZONE_MAP[player.zoneId];
+  const isValenholdInterior = player.zoneId.startsWith('valenhold_');
+  const effectiveMapZoneId = isValenholdInterior ? 'valenhold' : player.zoneId;
+  const inInstance = !WORLD_MAP_ZONE_MAP[effectiveMapZoneId];
 
   const edgesSvg = WORLD_MAP_EDGES.map(([aId, bId]) => {
     const a = WORLD_MAP_ZONE_MAP[aId];
@@ -7775,7 +7826,7 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
   }).join('');
 
   const nodesHtml = WORLD_MAP_ZONES.map((z) => {
-    const isCurrent = player.zoneId === z.id;
+    const isCurrent = effectiveMapZoneId === z.id;
     const isSel = selectedId === z.id;
     const isDiscovered = discovered.has(z.id);
     const isQuestLocked = Boolean(z.requiresQuestUnlock && !hasQuestUnlock(player, z.requiresQuestUnlock));
@@ -7800,14 +7851,14 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
 
     const badges = [
       isWorldBossZone
-        ? `<span class="wm-badge wm-badge-wb" title="World Boss: ${esc(worldBoss!.bossName)} (${worldBoss!.state === 'active' ? 'LIVE!' : 'Spawning soon'})">👑</span>`
+        ? `<span class="wm-badge wm-badge-wb" title="World Boss: ${esc(worldBoss!.bossName)} (${worldBoss!.state === 'active' ? 'LIVE!' : 'Spawning soon'})">${pixelIconHtml('crown', 'px-icon-xs')}</span>`
         : '',
       isMiniEventZone
-        ? `<span class="wm-badge wm-badge-event" title="World Event: ${esc(miniEvent!.name)} (+${miniEvent!.bonusXpPct}% ${esc(miniEvent!.skill.toUpperCase())} XP)">${miniEvent!.icon}</span>`
+        ? `<span class="wm-badge wm-badge-event" title="World Event: ${esc(miniEvent!.name)} (+${miniEvent!.bonusXpPct}% ${esc(miniEvent!.skill.toUpperCase())} XP)">${pixelIconHtml(getMiniEventPixelIcon(miniEvent!.skill), 'px-icon-xs')}</span>`
         : '',
       isCurrent ? `<span class="wm-badge wm-badge-you" title="You are here">YOU</span>` : '',
       partyNames.length > 0 ? `<span class="wm-badge wm-badge-party" title="Party: ${esc(partyNames.join(', '))}">P×${partyNames.length}</span>` : '',
-      isSlayerZone ? `<span class="wm-badge wm-badge-slayer" title="Active Slayer Task Zone">☠</span>` : '',
+      isSlayerZone ? `<span class="wm-badge wm-badge-slayer" title="Active Slayer Task Zone">${pixelIconHtml('npc_slayer_master', 'px-icon-xs')}</span>` : '',
       questBadge
     ]
       .filter(Boolean)
@@ -7822,7 +7873,7 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
         title="${esc(z.name)} — ${esc(z.levelLabel)}"
       >
         ${badges ? `<span class="worldmap-node-badges">${badges}</span>` : ''}
-        <span class="worldmap-node-name">${isQuestLocked ? '🔒 ' : !isDiscovered ? '? ' : ''}${esc(z.shortName)}</span>
+        <span class="worldmap-node-name">${isQuestLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : !isDiscovered ? '? ' : ''}${esc(z.shortName)}</span>
         <span class="worldmap-node-lvl">${esc(z.levelLabel)}</span>
       </button>`;
   }).join('');
@@ -7831,7 +7882,7 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
   const selDiscovered = discovered.has(selZone.id);
   const selQuestLocked = Boolean(selZone.requiresQuestUnlock && !hasQuestUnlock(player, selZone.requiresQuestUnlock));
   const selCurrent = player.zoneId === selZone.id;
-  const travelCost = player.zoneId === 'valenhold' ? 0 : WAYSTONE_WILD_TRAVEL_COST_GOLD;
+  const travelCost = effectiveMapZoneId === 'valenhold' ? 0 : WAYSTONE_WILD_TRAVEL_COST_GOLD;
   const canTravel =
     !inInstance &&
     !selCurrent &&
@@ -7840,12 +7891,12 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
     fastCdSec === 0 &&
     (travelCost === 0 || player.gold >= travelCost);
 
-  let travelBtnLabel = `Fast Travel (${travelCost === 0 ? 'Free' : `${travelCost}g`})`;
-  if (inInstance) travelBtnLabel = 'Exit Dungeon First';
-  else if (selCurrent) travelBtnLabel = 'Current Zone';
-  else if (selQuestLocked) travelBtnLabel = '🔒 Quest Sealed';
-  else if (!selDiscovered) travelBtnLabel = 'Walk Here Once to Unlock';
-  else if (fastCdSec > 0) travelBtnLabel = `Waystone (${fastCdSec}s)`;
+  let travelBtnHtml = esc(`Fast Travel (${travelCost === 0 ? 'Free' : `${travelCost}g`})`);
+  if (inInstance) travelBtnHtml = 'Exit Dungeon First';
+  else if (selCurrent) travelBtnHtml = 'Current Zone';
+  else if (selQuestLocked) travelBtnHtml = `${pixelIconHtml('lock', 'px-icon-xs')} Quest Sealed`;
+  else if (!selDiscovered) travelBtnHtml = 'Walk Here Once to Unlock';
+  else if (fastCdSec > 0) travelBtnHtml = `Waystone (${fastCdSec}s)`;
 
   const selPartyNames = partyByZone.get(selZone.id) ?? [];
   let wbCalloutHtml = '';
@@ -7853,32 +7904,32 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
     if (worldBoss.state === 'active') {
       const remSec = Math.max(0, Math.ceil((worldBoss.expiresAt - serverNow) / 1000));
       const hpPct = Math.max(0, Math.min(100, Math.round((worldBoss.hp / Math.max(1, worldBoss.maxHp)) * 100)));
-      wbCalloutHtml = `<div class="wm-wb-callout is-active">👑 <strong>WORLD BOSS LIVE:</strong> ${esc(worldBoss.bossName)} (Lv.${worldBoss.level}) • ${hpPct}% HP • ${Math.floor(remSec / 60)}m ${remSec % 60}s left • Shared Boss Loot &amp; Frost Stag drop!</div>`;
+      wbCalloutHtml = `<div class="wm-wb-callout is-active">${pixelIconHtml('crown', 'px-icon-sm')} <strong>WORLD BOSS LIVE:</strong> ${esc(worldBoss.bossName)} (Lv.${worldBoss.level}) • ${hpPct}% HP • ${Math.floor(remSec / 60)}m ${remSec % 60}s left • Shared Boss Loot &amp; Frost Stag drop!</div>`;
     } else if (worldBoss.state === 'upcoming') {
       const sec = Math.max(0, Math.ceil((worldBoss.startsAt - serverNow) / 1000));
-      wbCalloutHtml = `<div class="wm-wb-callout">👑 <strong>WORLD BOSS ARRIVING IN ${sec}s:</strong> ${esc(worldBoss.bossName)} (Lv.${worldBoss.level}) — ${esc(worldBoss.bossTitle)}</div>`;
+      wbCalloutHtml = `<div class="wm-wb-callout">${pixelIconHtml('crown', 'px-icon-sm')} <strong>WORLD BOSS ARRIVING IN ${sec}s:</strong> ${esc(worldBoss.bossName)} (Lv.${worldBoss.level}) — ${esc(worldBoss.bossTitle)}</div>`;
     } else {
       const nextSec = Math.max(0, Math.ceil((worldBoss.nextSpawnAt - serverNow) / 1000));
       const m = Math.floor(nextSec / 60);
       const s = nextSec % 60;
-      wbCalloutHtml = `<div class="wm-wb-callout" style="opacity:0.85;">👑 Next Scheduled World Boss here: <strong>${esc(worldBoss.bossName)}</strong> in ${m}m ${String(s).padStart(2, '0')}s</div>`;
+      wbCalloutHtml = `<div class="wm-wb-callout" style="opacity:0.85;">${pixelIconHtml('crown', 'px-icon-sm')} Next Scheduled World Boss here: <strong>${esc(worldBoss.bossName)}</strong> in ${m}m ${String(s).padStart(2, '0')}s</div>`;
     }
   }
 
   let eventCalloutHtml = '';
   if (miniEvent && miniEvent.state === 'active' && miniEvent.zoneId === selZone.id) {
     const remSec = Math.max(0, Math.ceil((miniEvent.endsAt - serverNow) / 1000));
-    eventCalloutHtml = `<div class="wm-event-callout" style="border-color:${miniEvent.accentColor}88;">${miniEvent.icon} <strong style="color:${miniEvent.accentColor};">${esc(miniEvent.name)} LIVE:</strong> +${miniEvent.bonusXpPct}% ${esc(miniEvent.skill.toUpperCase())} XP &amp; bonus yield • ${Math.floor(remSec / 60)}m ${String(remSec % 60).padStart(2, '0')}s left!</div>`;
+    eventCalloutHtml = `<div class="wm-event-callout" style="border-color:${miniEvent.accentColor}88;">${pixelIconHtml(getMiniEventPixelIcon(miniEvent.skill), 'px-icon-sm')} <strong style="color:${miniEvent.accentColor};">${esc(miniEvent.name)} LIVE:</strong> +${miniEvent.bonusXpPct}% ${esc(miniEvent.skill.toUpperCase())} XP &amp; bonus yield • ${Math.floor(remSec / 60)}m ${String(remSec % 60).padStart(2, '0')}s left!</div>`;
   }
 
   container.innerHTML = `
     <div class="worldmap-top-bar">
       <button type="button" class="btn-primary btn-xs" id="btn-home-teleport" ${inInstance || homeCdSec > 0 || player.zoneId === 'valenhold' ? 'disabled' : ''}>
-        ${player.zoneId === 'valenhold' ? 'In Valenhold ✓' : homeCdSec > 0 ? `Home Teleport (${homeCdSec}s)` : '✦ Home Teleport (Free)'}
+        ${player.zoneId === 'valenhold' ? 'In Valenhold ✓' : homeCdSec > 0 ? `Home Teleport (${homeCdSec}s)` : `${pixelIconHtml('sparkle', 'px-icon-xs')} Home Teleport (Free)`}
       </button>
       ${
         returnScrolls && returnScrollQty > 0
-          ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-return-scroll" ${inInstance || player.zoneId === 'valenhold' ? 'disabled' : ''}>📜 Return Scroll (×${returnScrollQty})</button>`
+          ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-return-scroll" ${inInstance || player.zoneId === 'valenhold' ? 'disabled' : ''}>${pixelIconHtml('scroll', 'px-icon-xs')} Return Scroll (×${returnScrollQty})</button>`
           : `<span style="font-size:0.68rem; color:var(--ink-muted);">Waystones: ${discovered.size}/${WORLD_MAP_ZONES.length}</span>`
       }
     </div>
@@ -7895,7 +7946,7 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
           <div style="font-size:0.7rem; color:var(--ink-muted);">${esc(selZone.subtitle)}</div>
         </div>
         <button type="button" class="btn-primary btn-xs" id="btn-fast-travel" ${canTravel ? '' : 'disabled'}>
-          ${esc(travelBtnLabel)}
+          ${travelBtnHtml}
         </button>
       </div>
       <div class="worldmap-activities">
@@ -7910,7 +7961,7 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
       }
       ${
         slayerTaskZoneId === selZone.id && player.slayerTask
-          ? `<div style="font-size:0.68rem; color:#fda4af;">☠ Active Slayer Target: <strong>${esc(player.slayerTask.monsterName)} (${player.slayerTask.killed}/${player.slayerTask.required})</strong></div>`
+          ? `<div style="font-size:0.68rem; color:#fda4af;">${pixelIconHtml('npc_slayer_master', 'px-icon-xs')} Active Slayer Target: <strong>${esc(player.slayerTask.monsterName)} (${player.slayerTask.killed}/${player.slayerTask.required})</strong></div>`
           : ''
       }
     </div>
@@ -8017,7 +8068,7 @@ function renderPets(container: HTMLElement, ctx: ModalContext): void {
       } else if (mount.adoptCostGold) {
         actionHtml = `<button type="button" class="btn-primary btn-xs" data-mount-adopt="${mount.id}" ${player.gold < mount.adoptCostGold ? 'disabled' : ''}>Adopt (${mount.adoptCostGold}g)</button>`;
       } else {
-        actionHtml = `<span style="font-size:0.64rem; color:var(--ink-muted);">🔒 ${esc(mount.sourceLabel)}</span>`;
+        actionHtml = `<span style="font-size:0.64rem; color:var(--ink-muted);">${pixelIconHtml('lock', 'px-icon-xs')} ${esc(mount.sourceLabel)}</span>`;
       }
 
       return `
@@ -8133,7 +8184,7 @@ function renderPets(container: HTMLElement, ctx: ModalContext): void {
     } else if (pet.adoptCostGold) {
       actionHtml = `<button type="button" class="btn-primary btn-xs" data-pet-adopt="${pet.id}" ${player.gold < pet.adoptCostGold ? 'disabled' : ''}>Adopt (${pet.adoptCostGold}g)</button>`;
     } else {
-      actionHtml = `<span style="font-size:0.64rem; color:var(--ink-muted);">🔒 ${esc(pet.sourceLabel)}</span>`;
+      actionHtml = `<span style="font-size:0.64rem; color:var(--ink-muted);">${pixelIconHtml('lock', 'px-icon-xs')} ${esc(pet.sourceLabel)}</span>`;
     }
 
     return `

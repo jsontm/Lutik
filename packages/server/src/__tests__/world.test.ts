@@ -53,6 +53,7 @@ import {
   getSpellsForClass,
   getSubClassSpells,
   getUnlockedTitleIds,
+  getZoneBlueprintById,
   getZoneSignpostTheme,
   grantCharacterXp,
   GUILD_MILESTONE_DEFS,
@@ -61,10 +62,12 @@ import {
   HAIR_STYLE_OPTIONS,
   hasDiaryPerk,
   hasQuestUnlock,
+  INTERIOR_BLUEPRINTS,
   isAimableAttackSpell,
   isAimableMovementSpell,
   isAimableSpell,
   isBagSellAllItem,
+  isBoxWalkable,
   isDamageSkinUnlocked,
   isJunkSellableItem,
   isPointInPortal,
@@ -370,8 +373,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(ranger.y).toBeGreaterThanOrEqual(0.75); // Never clips into solid y=0 tree row
 
     // Walking smoothly right up to the East edge portal transitions to Whispering Meadows!
-    ranger.x = 22.2;
-    ranger.y = 8;
+    ranger.x = 42.2;
+    ranger.y = 15;
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 1, vy: 0 }, 2000);
     for (let t = 2050; t <= 2250; t += 50) {
       world.tick(t);
@@ -502,8 +505,8 @@ describe('Lutik MMORPG Core Systems', () => {
     // Auto-attack fireball projectile misses if target moves out of flight path!
     // Enter Whispering Meadows and target an Emerald Slime from 4.8 tiles away
     world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 6000);
-    wizard.x = 22;
-    wizard.y = 8;
+    wizard.x = 42;
+    wizard.y = 15;
     world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 6050);
     expect(wizard.zoneId).toBe('meadows');
     world.tick(6100);
@@ -546,8 +549,8 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // Teleport all three to Whispering Meadows
     for (const p of [knight, ranger, wizard]) {
-      p.x = 22;
-      p.y = 8;
+      p.x = 42;
+      p.y = 15;
       world.handleMessage(p.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
     }
     expect(knight.zoneId).toBe('meadows');
@@ -653,8 +656,8 @@ describe('Lutik MMORPG Core Systems', () => {
     };
 
     // Enter Whispering Meadows -> Briarwood Thicket for Briar Spider 2-shot venom V-spread dodge test
-    ranger.x = 22;
-    ranger.y = 8;
+    ranger.x = 42;
+    ranger.y = 15;
     world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 950);
     ranger.x = 26;
     ranger.y = 9;
@@ -743,9 +746,10 @@ describe('Lutik MMORPG Core Systems', () => {
     const snap = st && st.type === 'state' ? st.snapshot : null;
     expect(snap).toBeTruthy();
 
-    // Stand east of Valenhold Training Golem #1 (6, 11) and face west toward it
-    knight.x = 7.4;
-    knight.y = 11;
+    // Stand east of Valenhold Training Golem #1 and face west toward it
+    const dummyTarget = snap!.monsters[0];
+    knight.x = dummyTarget.x + 1.4;
+    knight.y = dummyTarget.y;
     const candidate = findFacingTargetMonster(knight.x, knight.y, -1, 0, snap!.monsters, CLASS_DEFS.knight.attackRange);
     expect(candidate).toBeTruthy();
     world.tick(1000);
@@ -854,8 +858,8 @@ describe('Lutik MMORPG Core Systems', () => {
     };
 
     // 1. Player moves ~1.12 tiles in 500ms at 2.24 tiles/sec, and PublicPlayer includes equipped appearance
-    knight.x = 10;
-    knight.y = 10;
+    knight.x = 18;
+    knight.y = 16;
     world.tick(1000);
     const pubSelf = getSnap()!.players.find((p) => p.id === knight.id);
     expect(pubSelf?.equipped?.weapon).toBe('wooden_stick');
@@ -867,7 +871,7 @@ describe('Lutik MMORPG Core Systems', () => {
       world.tick(t);
     }
     world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 1500);
-    expect(knight.x - 10).toBeCloseTo(1.12, 1);
+    expect(knight.x - 18).toBeCloseTo(1.12, 1);
 
     // 2. Enemy respawn takes 2x as long (Training Golem = 6000ms instead of 3000ms)
     const dummy = getSnap()!.monsters[0];
@@ -1138,8 +1142,8 @@ describe('Lutik MMORPG Core Systems', () => {
     promoteToFirstJob(world, wizard);
 
     // 1. Ranger walks NORTH with movement stick while drag-aiming Dodge Roll EAST -> rolls East perpendicular to movement!
-    ranger.x = 10;
-    ranger.y = 10;
+    ranger.x = 18;
+    ranger.y = 16;
     world.tick(1000);
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: -1 }, 1050);
     world.tick(1100);
@@ -1189,8 +1193,8 @@ describe('Lutik MMORPG Core Systems', () => {
     };
 
     // Enter Whispering Meadows
-    knight.x = 22;
-    knight.y = 8;
+    knight.x = 42;
+    knight.y = 15;
     world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
     world.tick(1050);
 
@@ -1229,8 +1233,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const dodgeWorld = new GameWorld(new MemoryCharacterStore(), () => 0.5);
     const dodgeMsgs: ServerMessage[] = [];
     const dodger = await dodgeWorld.addPlayer('BoarDodger', 'ranger', (m) => dodgeMsgs.push(m));
-    dodger.x = 22;
-    dodger.y = 8;
+    dodger.x = 42;
+    dodger.y = 15;
     dodgeWorld.handleMessage(dodger.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
     dodgeWorld.tick(1050);
 
@@ -1523,7 +1527,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // 2. Portal West from Valenhold -> Mirrorlake Shores (0 monsters, fishing spots + campfire + Barnaby)
     hero.x = 1;
-    hero.y = 8;
+    hero.y = 15;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, 1000);
     expect(hero.zoneId).toBe('mirrorlake');
     world.tick(1050);
@@ -1703,20 +1707,20 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getPlayerMoveSpeedMultiplier(knight, 1350)).toBeCloseTo(1.18, 3);
 
     // Verify boosted move speed physically moves knight ~18% faster per 500ms than base 1.12 tiles
-    knight.x = 10;
-    knight.y = 10;
+    knight.x = 18;
+    knight.y = 16;
     world.tick(2000);
     world.handleMessage(knight.id, { type: 'move_stick', vx: 1, vy: 0 }, 2000);
     for (let t = 2100; t <= 2500; t += 100) {
       world.tick(t);
     }
     world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 2500);
-    expect(knight.x - 10).toBeCloseTo(1.12 * 1.18, 1);
+    expect(knight.x - 18).toBeCloseTo(1.12 * 1.18, 1);
 
     // 4. Golden Carp Feast applies Hearty Vigor (+10 HP/2s Regen) that actively heals EVEN during combat outside safe zones!
     const tBase = Date.now() + 5000;
-    knight.x = 22;
-    knight.y = 8;
+    knight.x = 42;
+    knight.y = 15;
     world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, tBase);
     expect(knight.zoneId).toBe('meadows');
     knight.hp = 120;
@@ -1768,7 +1772,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // 2. QUEST 1: "Line & Lure" — Enter Mirrorlake Shores, verify Starlight Cove portal is sealed, accept at Old Barnaby!
     hero.x = 1;
-    hero.y = 8;
+    hero.y = 15;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, 1100);
     expect(hero.zoneId).toBe('mirrorlake');
 
@@ -1804,8 +1808,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.x = 24;
     hero.y = 8;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_town' }, 1300);
-    hero.x = 22;
-    hero.y = 8;
+    hero.x = 42;
+    hero.y = 15;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1350);
     expect(hero.zoneId).toBe('meadows');
 
@@ -1835,8 +1839,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = 9;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, now);
-    hero.x = 16;
-    hero.y = 14;
+    hero.x = 30;
+    hero.y = 22;
     now += 100;
     world.handleMessage(
       hero.id,
@@ -1848,7 +1852,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // Return to Old Barnaby -> completes Line & Lure! Green status + Ash Fishing Pole + fishing_poles unlock!
     hero.x = 1;
-    hero.y = 8;
+    hero.y = 15;
     now += 100;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, now);
     hero.x = 21;
@@ -1890,7 +1894,7 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = 16;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_whisperwood_town' }, now);
-    hero.x = 7;
+    hero.x = 12;
     hero.y = 7;
     world.handleMessage(
       hero.id,
@@ -1900,8 +1904,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.quests?.quest_woodsmans_edge?.stage).toBe(1);
 
     // Kill 2 Briar Spiders in Briarwood Thicket (stage 1 -> 2)
-    hero.x = 22;
-    hero.y = 8;
+    hero.x = 42;
+    hero.y = 15;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, now);
     hero.x = 26;
@@ -1931,7 +1935,7 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = 9;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, now);
-    hero.x = 18;
+    hero.x = 34;
     hero.y = 1;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_whisperwood' }, now);
@@ -1952,8 +1956,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = 16;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_whisperwood_town' }, now);
-    hero.x = 14;
-    hero.y = 8;
+    hero.x = 31;
+    hero.y = 7;
     world.handleMessage(
       hero.id,
       { type: 'quest_dialogue_action', npcId: 'npc_healer', action: 'accept_quest', questId: 'quest_starlight_cove' },
@@ -1964,8 +1968,8 @@ describe('Lutik MMORPG Core Systems', () => {
     // Stage 0: Equip Wooden Fishing Pole and catch Raw Silver Perch at Valenhold Village Pond (5, 13)
     const poleItem = hero.inventory.find((i) => i.templateId === 'wooden_fishing_pole')!;
     world.handleMessage(hero.id, { type: 'equip_item', itemId: poleItem.id }, now + 100);
-    hero.x = 6;
-    hero.y = 13;
+    hero.x = 10;
+    hero.y = 25;
     msgs.length = 0;
     now += 200;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_valenhold_pond' }, now);
@@ -1979,7 +1983,7 @@ describe('Lutik MMORPG Core Systems', () => {
     // Stage 1: Equip Iron Hatchet and chop Oak Tree in Whisperwood Grove
     const hatchetItem = hero.inventory.find((i) => i.templateId === 'iron_hatchet')!;
     world.handleMessage(hero.id, { type: 'equip_item', itemId: hatchetItem.id }, now + 100);
-    hero.x = 18;
+    hero.x = 34;
     hero.y = 1;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_whisperwood' }, now);
@@ -2004,8 +2008,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = 16;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_whisperwood_town' }, now);
-    hero.x = 14;
-    hero.y = 8;
+    hero.x = 31;
+    hero.y = 7;
     world.handleMessage(
       hero.id,
       { type: 'quest_dialogue_action', npcId: 'npc_healer', action: 'advance_quest', questId: 'quest_starlight_cove' },
@@ -2017,7 +2021,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // Enter Mirrorlake Shores and step through the newly unlocked Starlight Cove portal!
     hero.x = 1;
-    hero.y = 8;
+    hero.y = 15;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, now);
     hero.x = 10;
@@ -2200,9 +2204,13 @@ describe('Lutik MMORPG Core Systems', () => {
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('VaultHero', 'knight', (m) => msgs.push(m));
 
-    // Interact with Vaultkeeper Cedric (npc_banker at x=10, y=11) -> opens Bank Vault
-    hero.x = 10;
-    hero.y = 10;
+    // Enter the Valenhold Royal Bank building and interact with Vaultkeeper Cedric inside!
+    hero.x = 9;
+    hero.y = 12;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_enter_valenhold_bank' }, 900);
+    expect(hero.zoneId).toBe('valenhold_bank');
+    hero.x = 8;
+    hero.y = 6;
     world.handleMessage(hero.id, { type: 'interact_npc', npcId: 'npc_banker' }, 1000);
     expect(msgs.some((m) => m.type === 'npc_open' && m.npc.role === 'banker')).toBe(true);
 
@@ -3732,8 +3740,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.skills.runecrafting.level).toBe(1);
 
     // 1. Accept "Apothecary's Mortar" from Bram the Quartermaster
-    hero.x = 16;
-    hero.y = 13;
+    hero.x = 30;
+    hero.y = 22;
     world.handleMessage(
       hero.id,
       { type: 'quest_dialogue_action', npcId: 'npc_merchant', action: 'accept_quest', questId: 'quest_herbalist_mortar' },
@@ -3742,11 +3750,11 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getQuestStatus(hero, 'quest_herbalist_mortar')).toBe('in_progress');
 
     // 2. Forage 2 Sunleaf Herb patches in Valenhold Haven -> advances quest to Brew Elixir stage
-    hero.x = 3;
-    hero.y = 11;
+    hero.x = 5;
+    hero.y = 20;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'herb_sunleaf_valenhold_1' }, 1200);
-    hero.x = 19;
-    hero.y = 12;
+    hero.x = 32;
+    hero.y = 27;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'herb_sunleaf_valenhold_2' }, 1400);
 
     const sunleafStack = hero.inventory.find((i) => i.templateId === 'sunleaf_herb');
@@ -3754,8 +3762,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.quests?.quest_herbalist_mortar?.stage).toBe(1);
 
     // 3. Interact with Sanctuary Alchemy Cauldron -> receives herblore_open, then brew Elixir of Might
-    hero.x = 14;
-    hero.y = 10;
+    hero.x = 32;
+    hero.y = 9;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'cauldron_valenhold' }, 1600);
     expect(msgs.some((m) => m.type === 'herblore_open')).toBe(true);
@@ -3766,8 +3774,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.quests?.quest_herbalist_mortar?.stage).toBe(2);
 
     // 4. Turn in to Bram -> completes quest, awards Scholar's Elixirs (+25% XP) & Waystone Runes!
-    hero.x = 16;
-    hero.y = 13;
+    hero.x = 30;
+    hero.y = 22;
     world.handleMessage(
       hero.id,
       { type: 'quest_dialogue_action', npcId: 'npc_merchant', action: 'advance_quest', questId: 'quest_herbalist_mortar' },
@@ -3808,8 +3816,8 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_ironpeak_town' }, 1400);
     expect(hero.zoneId).toBe('valenhold');
 
-    hero.x = 9;
-    hero.y = 7;
+    hero.x = 7;
+    hero.y = 6;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'altar_valenhold' }, 1600);
     expect(msgs.some((m) => m.type === 'runecrafting_open')).toBe(true);
@@ -3852,8 +3860,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.skills.melee.level = 45;
 
     // 1. Accept Story Ch.1 ("Sands of the Compass") from Lyra the Gatekeeper in Valenhold
-    hero.x = 11;
-    hero.y = 4;
+    hero.x = 23;
+    hero.y = 6;
     world.handleMessage(
       hero.id,
       { type: 'quest_dialogue_action', npcId: 'npc_pq', action: 'accept_quest', questId: 'quest_sands_of_compass' },
@@ -3862,8 +3870,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getQuestStatus(hero, 'quest_sands_of_compass')).toBe('in_progress');
 
     // 2. Traverse Valenhold -> Ashen Ruins -> Sunscorched Dunes
-    hero.x = 11;
-    hero.y = 16;
+    hero.x = 21;
+    hero.y = 30;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 1100);
     expect(hero.zoneId).toBe('ruins');
     hero.x = 24;
@@ -4667,8 +4675,8 @@ describe('Lutik MMORPG Core Systems', () => {
     knight.maxHp = 500;
 
     // Enter Whispering Meadows and isolate one Emerald Slime
-    knight.x = 22;
-    knight.y = 8;
+    knight.x = 42;
+    knight.y = 15;
     world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
     world.tick(1050);
 
@@ -4810,8 +4818,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const hero = await world.addPlayer('MeleeCheck', 'ranger', (m) => msgs.push(m));
     hero.hp = 500;
     hero.maxHp = 500;
-    hero.x = 11;
-    hero.y = 16;
+    hero.x = 21;
+    hero.y = 30;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
     hero.x = 24;
     hero.y = 3;
@@ -4867,10 +4875,10 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(allBound).toContain('knight_mystic_taunt');
 
     // Move both into Sunken Catacombs and isolate one Skeleton Swordsman
-    knight.x = 11;
-    knight.y = 16;
-    wizard.x = 11;
-    wizard.y = 16;
+    knight.x = 21;
+    knight.y = 30;
+    wizard.x = 21;
+    wizard.y = 30;
     world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
     world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
     knight.x = 24;
@@ -4937,10 +4945,24 @@ describe('Lutik MMORPG Core Systems', () => {
   });
 
   it('uses tight edge-hugging rectangular path transitions, safe landing coords, and valid roadside zone signposts', async () => {
-    // 1. Every overworld portal uses seamless rectangular 'path' style, hugs within 0.95 tiles of its edge,
-    // has safe non-bouncing landing coords, and places a walkable roadside signpost outside the trigger rect!
+    // 1. Every overworld road portal uses seamless rectangular 'path' style, hugs within 0.95 tiles of its edge,
+    // has safe non-bouncing landing coords, and places a walkable roadside signpost outside the trigger rect;
+    // enterable building doorways use style === 'door' and land safely inside INTERIOR_BLUEPRINTS without bounce-back!
     for (const [zoneId, bp] of Object.entries(OVERWORLD_BLUEPRINTS)) {
       for (const portal of bp.map.portals) {
+        if (portal.style === 'door') {
+          const destBp = getZoneBlueprintById(portal.targetZoneId);
+          expect(destBp, `${zoneId}:${portal.id} target interior`).toBeTruthy();
+          expect(destBp!.map.isInterior).toBe(true);
+          expect(isBoxWalkable(destBp!.map, portal.targetX, portal.targetY)).toBe(true);
+          for (const destPortal of destBp!.map.portals) {
+            expect(
+              isPointInPortal(portal.targetX, portal.targetY, destPortal),
+              `${zoneId}:${portal.id} lands inside ${portal.targetZoneId}:${destPortal.id}`
+            ).toBe(false);
+          }
+          continue;
+        }
         expect(portal.style).toBe('path');
         const r = getPortalRect(portal);
         const w = r.maxX - r.minX;
@@ -4989,7 +5011,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(distanceToPortal(10, 8, westPortal)).toBeGreaterThan(5);
 
     traveler.x = 1.0; // center cx = 1.5 (would have teleported immediately under old 1.85-tile rect!)
-    traveler.y = 9.25; // Bottom lane of the 2-tile-tall open dirt road!
+    traveler.y = 15.25; // Open dirt lane of Valenhold's West Royal Road!
     world.tick(1000);
     expect(traveler.zoneId).toBe('valenhold');
 
@@ -5317,8 +5339,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const observer = await idleWorld.addPlayer('CalmWatcher', 'ranger', (m) => idleMsgs.push(m));
     observer.x = 22;
     observer.y = 8;
-    observer.x = 11;
-    observer.y = 16;
+    observer.x = 21;
+    observer.y = 30;
     idleWorld.handleMessage(observer.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
     observer.x = 24;
     observer.y = 3;
@@ -5374,8 +5396,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const runner = await chaseWorld.addPlayer('SmoothChase', 'knight', (m) => chaseMsgs.push(m));
     runner.hp = 500;
     runner.maxHp = 500;
-    runner.x = 11;
-    runner.y = 16;
+    runner.x = 21;
+    runner.y = 30;
     chaseWorld.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
     runner.x = 24;
     runner.y = 3;
@@ -5432,8 +5454,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const hero = await world.addPlayer('HogWatcher', 'knight', (m) => msgs.push(m));
     hero.hp = 800;
     hero.maxHp = 800;
-    hero.x = 22;
-    hero.y = 8;
+    hero.x = 42;
+    hero.y = 15;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
     world.tick(1050);
 
@@ -5498,8 +5520,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const ranger = await world.addPlayer('CarefulPuller', 'ranger', (m) => msgs.push(m));
     ranger.hp = 400;
     ranger.maxHp = 400;
-    ranger.x = 11;
-    ranger.y = 16;
+    ranger.x = 21;
+    ranger.y = 30;
     world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
     ranger.x = 24;
     ranger.y = 3;
@@ -5567,8 +5589,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const wizard = await slimeWorld.addPlayer('SlimeTester', 'wizard', (m) => slimeMsgs.push(m));
     wizard.hp = 500;
     wizard.maxHp = 500;
-    wizard.x = 22;
-    wizard.y = 8;
+    wizard.x = 42;
+    wizard.y = 15;
     slimeWorld.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
     slimeWorld.tick(1050);
 
@@ -5601,8 +5623,8 @@ describe('Lutik MMORPG Core Systems', () => {
     // 2. Briar Spider with rng < rangedHoldChance decides NOT to approach; with rng >= rangedHoldChance stops at preferredRange (4.6)
     const holdSpiderWorld = new GameWorld(new MemoryCharacterStore(), () => 0.1);
     const holdHero = await holdSpiderWorld.addPlayer('SpiderHold', 'ranger', () => {});
-    holdHero.x = 22;
-    holdHero.y = 8;
+    holdHero.x = 42;
+    holdHero.y = 15;
     holdSpiderWorld.handleMessage(holdHero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 950);
     holdHero.x = 26;
     holdHero.y = 9;
@@ -5628,8 +5650,8 @@ describe('Lutik MMORPG Core Systems', () => {
 
     const advanceSpiderWorld = new GameWorld(new MemoryCharacterStore(), () => 0.9);
     const advHero = await advanceSpiderWorld.addPlayer('SpiderAdv', 'ranger', () => {});
-    advHero.x = 22;
-    advHero.y = 8;
+    advHero.x = 42;
+    advHero.y = 15;
     advanceSpiderWorld.handleMessage(advHero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 950);
     advHero.x = 26;
     advHero.y = 9;
@@ -5793,8 +5815,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.maxHp = 600;
 
     // Enter Whispering Meadows
-    hero.x = 22;
-    hero.y = 8;
+    hero.x = 42;
+    hero.y = 15;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
     expect(hero.zoneId).toBe('meadows');
     world.tick(1050);
@@ -5877,8 +5899,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(boar.returningToSpawn).toBe(false);
 
     // 3. Exit & immediately re-enter while a monster is mid-return -> does NOT passively re-aggro at the portal doorway!
-    hero.x = 22;
-    hero.y = 8;
+    hero.x = 42;
+    hero.y = 15;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 15_000);
     expect(hero.zoneId).toBe('meadows');
     skel.x = 3.2;
@@ -5893,8 +5915,8 @@ describe('Lutik MMORPG Core Systems', () => {
     for (let t = 16_100; t <= 16_800; t += 100) world.tick(t);
     expect(skel.returningToSpawn).toBe(true);
 
-    hero.x = 22;
-    hero.y = 8;
+    hero.x = 42;
+    hero.y = 15;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 17_000);
     // Stand right beside the returning skeleton (within 1.5 tiles) -> stays unaggroed and finishes walking home!
     hero.x = Math.max(1.5, skel.x - 1.2);
@@ -5917,8 +5939,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const ally = await world.addPlayer('ZoneAlly', 'ranger', () => {});
     ally.hp = 600;
     ally.maxHp = 600;
-    ally.x = 22;
-    ally.y = 8;
+    ally.x = 42;
+    ally.y = 15;
     world.handleMessage(ally.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 19_000);
     ally.x = skel.x + 2.0;
     ally.y = skel.y;
@@ -5943,8 +5965,8 @@ describe('Lutik MMORPG Core Systems', () => {
     runner.hp = runner.maxHp = 900;
     tank.hp = tank.maxHp = 900;
 
-    runner.x = 11;
-    runner.y = 16;
+    runner.x = 21;
+    runner.y = 30;
     world.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 900);
     runner.x = 24;
     runner.y = 3;
@@ -5990,8 +6012,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(skel.threatTable.has(runner.id)).toBe(true);
 
     // 2. Another player enters the zone and pulls aggro via Knight Provoking Taunt -> switches cleanly!
-    tank.x = 11;
-    tank.y = 16;
+    tank.x = 21;
+    tank.y = 30;
     world.handleMessage(tank.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 4180);
     tank.x = 24;
     tank.y = 3;
@@ -6053,8 +6075,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(origWeaponId).toBeTruthy();
 
     // Stand beside the Valenhold Village Pond fishing spot while still holding combat weapon
-    hero.x = 5;
-    hero.y = 12;
+    hero.x = 10;
+    hero.y = 25;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_valenhold_pond' }, 1000);
 
@@ -6101,9 +6123,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getNpcQuestMarker(wiz, 'npc_instructor_knight')).toBeNull();
     expect(getNpcQuestMarker(wiz, 'npc_instructor_ranger')).toBeNull();
 
-    // Stand beside Archmage Selene (21, 10) and accept 1st Job Trial
-    wiz.x = 21;
-    wiz.y = 11;
+    // Stand beside Archmage Selene (40, 20) and accept 1st Job Trial
+    wiz.x = 40;
+    wiz.y = 21;
     world.handleMessage(
       wiz.id,
       { type: 'quest_dialogue_action', npcId: 'npc_instructor_wizard', action: 'accept_quest', questId: 'quest_first_job_trial' },
@@ -6239,10 +6261,10 @@ describe('Lutik MMORPG Core Systems', () => {
     knight.hp = knight.maxHp = 500;
     wizard.hp = wizard.maxHp = 500;
 
-    knight.x = 11;
-    knight.y = 16;
-    wizard.x = 11;
-    wizard.y = 16;
+    knight.x = 21;
+    knight.y = 30;
+    wizard.x = 21;
+    wizard.y = 30;
     world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 900);
     world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 900);
     knight.x = 24;
@@ -6357,8 +6379,8 @@ describe('Lutik MMORPG Core Systems', () => {
     });
 
     // Enter Meadows and defeat an Emerald Slime to unlock its Bestiary entry
-    hero.x = 22;
-    hero.y = 8;
+    hero.x = 42;
+    hero.y = 15;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
     type MonRef = { id: string; templateId: string; x: number; y: number; hp: number };
     const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, MonRef> }> }).zones.get('meadows')!;
@@ -7134,6 +7156,120 @@ describe('Lutik MMORPG Core Systems', () => {
     });
     expect(promotedKnight.equipment.weapon?.templateId).toBe('iron_runeblade');
     expect(promotedKnight.equipment.offhand?.templateId).toBe('oak_buckler');
+  });
+
+  it('expands Valenhold Haven to 44x32 with generously spaced NPCs, 6 enterable buildings, indoor Royal Bank Vault, and safe legacy save snapping', async () => {
+    const vh = OVERWORLD_BLUEPRINTS.valenhold.map;
+    expect(vh.width).toBe(44);
+    expect(vh.height).toBe(32);
+    expect(isBoxWalkable(vh, vh.spawnX, vh.spawnY)).toBe(true);
+
+    // 1. All outdoor Valenhold NPCs are generously spaced (>= 4.5 tiles apart) and stand on walkable tiles
+    expect(vh.npcs.length).toBe(10);
+    expect(vh.npcs.some((n) => n.id === 'npc_banker')).toBe(false); // Vaultkeeper Cedric now lives INSIDE the Royal Bank!
+    for (let i = 0; i < vh.npcs.length; i++) {
+      expect(isTileWalkable(vh, vh.npcs[i].x + 0.5, vh.npcs[i].y + 0.5)).toBe(true);
+      for (let j = i + 1; j < vh.npcs.length; j++) {
+        const dist = Math.hypot(vh.npcs[i].x - vh.npcs[j].x, vh.npcs[i].y - vh.npcs[j].y);
+        expect(
+          dist,
+          `NPC spacing between ${vh.npcs[i].name} and ${vh.npcs[j].name}`
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+
+    // 2. All 6 enterable Valenhold houses can be entered via doorway portals and exited cleanly without bounce-back
+    const doorPortals = vh.portals.filter((p) => p.style === 'door');
+    expect(doorPortals.length).toBe(6);
+    expect(Object.keys(INTERIOR_BLUEPRINTS).sort()).toEqual([
+      'valenhold_bank',
+      'valenhold_forge',
+      'valenhold_hall',
+      'valenhold_salon',
+      'valenhold_sanctuary',
+      'valenhold_shop'
+    ]);
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.4);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('TownExplorer', 'knight', (m) => msgs.push(m));
+    let now = 1000;
+
+    for (const door of doorPortals) {
+      expect(hero.zoneId).toBe('valenhold');
+      hero.x = door.x;
+      hero.y = door.y;
+      world.handleMessage(hero.id, { type: 'use_portal', portalId: door.id }, now);
+      expect(hero.zoneId).toBe(door.targetZoneId);
+
+      const interior = INTERIOR_BLUEPRINTS[door.targetZoneId]!.map;
+      expect(interior.isInterior).toBe(true);
+      expect(interior.isSafeZone).toBe(true);
+      expect(isBoxWalkable(interior, hero.x, hero.y)).toBe(true);
+
+      // Tick past cooldown while idle — must NOT bounce back out!
+      now += 1200;
+      world.tick(now);
+      expect(hero.zoneId).toBe(door.targetZoneId);
+
+      // Step out through the interior's southern doorway back to Valenhold Haven
+      const exitPortal = interior.portals[0];
+      expect(exitPortal.style).toBe('door');
+      expect(exitPortal.targetZoneId).toBe('valenhold');
+      hero.x = exitPortal.x;
+      hero.y = exitPortal.y;
+      now += 900;
+      world.handleMessage(hero.id, { type: 'use_portal', portalId: exitPortal.id }, now);
+      expect(hero.zoneId).toBe('valenhold');
+      expect(isBoxWalkable(vh, hero.x, hero.y)).toBe(true);
+      // Landing doorstep outside must NOT overlap the entrance doorway trigger rect!
+      expect(isPointInPortal(hero.x, hero.y, door)).toBe(false);
+      now += 900;
+    }
+
+    // 3. Enter Valenhold Royal Bank, speak to Vaultkeeper Cedric inside, deposit & withdraw items!
+    const bankDoor = doorPortals.find((p) => p.targetZoneId === 'valenhold_bank')!;
+    hero.x = bankDoor.x;
+    hero.y = bankDoor.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: bankDoor.id }, now);
+    expect(hero.zoneId).toBe('valenhold_bank');
+
+    const cedric = INTERIOR_BLUEPRINTS.valenhold_bank.map.npcs.find((n) => n.id === 'npc_banker')!;
+    expect(cedric).toBeTruthy();
+    hero.x = cedric.x;
+    hero.y = cedric.y + 2;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_npc', npcId: 'npc_banker' }, now + 100);
+    expect(msgs.some((m) => m.type === 'npc_open' && m.npc.id === 'npc_banker')).toBe(true);
+
+    const gem = createItemInstance('starlight_stone', { id: 'bank_test_stone', quantity: 3 });
+    hero.inventory.push(gem);
+    world.handleMessage(hero.id, { type: 'bank_deposit', itemId: gem.id }, now + 150);
+    expect((hero.bank ?? []).some((b) => b.templateId === 'starlight_stone' && b.quantity === 3)).toBe(true);
+
+    // 4. Legacy character saved inside a new Valenhold building footprint snaps safely to town spawn!
+    const stuckLegacy = normalizeLoadedPlayer({
+      ...structuredClone(hero),
+      zoneId: 'valenhold',
+      x: 9,
+      y: 10 // Solid Royal Bank marble footprint!
+    });
+    expect(stuckLegacy.zoneId).toBe('valenhold');
+    expect(stuckLegacy.x).toBe(vh.spawnX);
+    expect(stuckLegacy.y).toBe(vh.spawnY);
+    expect(isBoxWalkable(vh, stuckLegacy.x, stuckLegacy.y)).toBe(true);
+
+    // Character saved validly inside Valenhold Royal Bank preserves their interior zone & position!
+    const insideBankSave = normalizeLoadedPlayer({
+      ...structuredClone(hero),
+      zoneId: 'valenhold_bank',
+      x: 7.5,
+      y: 8
+    });
+    expect(insideBankSave.zoneId).toBe('valenhold_bank');
+    expect(insideBankSave.x).toBe(7.5);
+    expect(insideBankSave.y).toBe(8);
   });
 });
 

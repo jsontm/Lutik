@@ -2,7 +2,13 @@ import { BEGINNER_STARTER_SPELLS, CLASS_DEFS } from './classes.js';
 import { computePlayerStats, createInitialSkill, xpForNextLevel } from './combat.js';
 import { ensureDailyBountiesState } from './eventsAndBounties.js';
 import { createItemInstance, getDefaultScrollSlots, getItemRequiredJobTier, ITEM_TEMPLATES } from './items.js';
-import { OVERWORLD_BLUEPRINTS, TUTORIAL_ISLAND_BLUEPRINT, TUTORIAL_ISLAND_ZONE_ID } from './maps.js';
+import {
+  INTERIOR_BLUEPRINTS,
+  isTileWalkable,
+  OVERWORLD_BLUEPRINTS,
+  TUTORIAL_ISLAND_BLUEPRINT,
+  TUTORIAL_ISLAND_ZONE_ID
+} from './maps.js';
 import { getQuickConsumableSlots } from './skilling.js';
 import {
   DEFAULT_CORE_STATS,
@@ -189,11 +195,15 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
         step: 'depart'
       };
     }
-    if (!OVERWORLD_BLUEPRINTS[parsed.zoneId]) {
+    const zoneBp = OVERWORLD_BLUEPRINTS[parsed.zoneId] ?? INTERIOR_BLUEPRINTS[parsed.zoneId];
+    if (!zoneBp) {
       const town = OVERWORLD_BLUEPRINTS.valenhold.map;
       parsed.zoneId = 'valenhold';
       parsed.x = town.spawnX;
       parsed.y = town.spawnY;
+    } else if (!Number.isFinite(parsed.x) || !Number.isFinite(parsed.y) || !isTileWalkable(zoneBp.map, parsed.x, parsed.y)) {
+      parsed.x = zoneBp.map.spawnX;
+      parsed.y = zoneBp.map.spawnY;
     }
   }
   const cls = CLASS_DEFS[parsed.classId] ?? CLASS_DEFS.knight;

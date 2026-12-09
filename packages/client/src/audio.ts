@@ -549,6 +549,14 @@ class RetroAudio {
       lfoHz = 0.15;
       lfoDepth = 95;
       targetGain = 0.01;
+    } else if (biome.startsWith('valenhold_')) {
+      // Warm muffled indoor hearth & stone hall room tone
+      filterType = 'lowpass';
+      baseFreq = 260;
+      q = 0.85;
+      lfoHz = 0.14;
+      lfoDepth = 45;
+      targetGain = 0.0055;
     } else {
       // Valenhold / Whispering Meadows / Whisperwood Grove: sunlit gentle leaf breeze
       filterType = 'bandpass';

@@ -864,7 +864,7 @@ export interface PortalState {
   targetY: number;
   rect?: PortalRect;
   edge?: 'north' | 'south' | 'east' | 'west';
-  style?: 'path' | 'orb';
+  style?: 'path' | 'orb' | 'door';
   locked?: boolean;
   requiredQuestUnlock?: QuestUnlockId;
   lockedHint?: string;
@@ -1020,6 +1020,7 @@ export interface ZoneMapData {
   width: number;
   height: number;
   isSafeZone: boolean;
+  isInterior?: boolean;
   isInstance?: boolean;
   isProceduralRift?: boolean;
   riftTier?: number;
