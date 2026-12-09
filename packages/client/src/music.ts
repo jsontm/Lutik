@@ -8,6 +8,13 @@
  * routed through a stereo hall reverb bus with smooth zone crossfading.
  */
 
+import {
+  getSharedAudioContext,
+  onSharedAudioRunning,
+  onSharedAudioStateChange,
+  unlockSharedAudioContext
+} from './audioContext.js';
+
 export type MusicTrackId =
   | 'lobby'
   | 'valenhold'
@@ -67,8 +74,6 @@ interface TrackComposition extends MusicTrackMeta {
   loopBeats: number;
   /** Wet hall reverb blend (0..0.75) */
   reverbMix: number;
-  /** Subtle area ambience bed */
-  ambience?: 'water' | 'forest' | 'desert' | 'cave';
   notes: NoteEvent[];
   perc: PercEvent[];
 }
@@ -505,7 +510,6 @@ function buildMeadowsTrack(): TrackComposition {
     bpm: 104,
     loopBeats: 64,
     reverbMix: 0.44,
-    ambience: 'forest',
     notes,
     perc
   };
@@ -580,7 +584,6 @@ function buildMirrorlakeTrack(): TrackComposition {
     bpm: 90,
     loopBeats: 64,
     reverbMix: 0.58,
-    ambience: 'water',
     notes,
     perc
   };
@@ -654,7 +657,6 @@ function buildStarlightCoveTrack(): TrackComposition {
     bpm: 84,
     loopBeats: 64,
     reverbMix: 0.62,
-    ambience: 'water',
     notes,
     perc
   };
@@ -750,7 +752,6 @@ function buildWhisperwoodTrack(): TrackComposition {
     bpm: 106,
     loopBeats: 64,
     reverbMix: 0.44,
-    ambience: 'forest',
     notes,
     perc
   };
@@ -829,7 +830,6 @@ function buildIronpeakTrack(): TrackComposition {
     bpm: 102,
     loopBeats: 64,
     reverbMix: 0.48,
-    ambience: 'cave',
     notes,
     perc
   };
@@ -918,7 +918,6 @@ function buildRuinsTrack(): TrackComposition {
     bpm: 98,
     loopBeats: 64,
     reverbMix: 0.48,
-    ambience: 'desert',
     notes,
     perc
   };
@@ -998,7 +997,6 @@ function buildDungeonTrack(sunken = false): TrackComposition {
     bpm: sunken ? 104 : 114,
     loopBeats: 64,
     reverbMix: sunken ? 0.58 : 0.46,
-    ambience: sunken ? 'water' : 'cave',
     notes,
     perc
   };
@@ -1080,7 +1078,6 @@ function buildRiftTrack(): TrackComposition {
     bpm: 124,
     loopBeats: 64,
     reverbMix: 0.52,
-    ambience: 'cave',
     notes,
     perc
   };
@@ -1158,7 +1155,6 @@ function buildDesertTrack(): TrackComposition {
     bpm: 112,
     loopBeats: 32,
     reverbMix: 0.42,
-    ambience: 'desert',
     notes,
     perc
   };
@@ -1233,7 +1229,6 @@ function buildFrostpeakTrack(): TrackComposition {
     bpm: 96,
     loopBeats: 32,
     reverbMix: 0.62,
-    ambience: 'cave',
     notes,
     perc
   };
@@ -1296,7 +1291,6 @@ class ZoneMusicEngine {
   private noiseBuffer: AudioBuffer | null = null;
 
   private trackGain: GainNode | null = null;
-  private ambienceNodes: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
 
   private schedulerTimer: number | null = null;
   private currentTrackId: MusicTrackId = 'lobby';
@@ -1326,11 +1320,23 @@ class ZoneMusicEngine {
         // Ignore storage errors in restricted contexts
       }
 
-      const unlock = () => {
-        this.tryResumeAndPlay();
-      };
-      window.addEventListener('pointerdown', unlock, { passive: true });
-      window.addEventListener('keydown', unlock, { passive: true });
+      this.pageHidden = typeof document !== 'undefined' && document.hidden;
+
+      // Wake up automatically the instant the shared AudioContext unlocks (whether from
+      // capture-phase touch/click/key gestures OR from any SFX firing first!).
+      onSharedAudioRunning(() => {
+        if (this.enabled && !this.pageHidden && !this.isPlaying) {
+          this.startTrack(this.currentTrackId, 0.55);
+        }
+      });
+
+      // Handle external browser / iOS Safari 'interrupted' or 'suspended' transitions cleanly
+      // so playback restarts fresh when the context returns to 'running'.
+      onSharedAudioStateChange((st) => {
+        if (st !== 'running' && this.isPlaying) {
+          this.stopPlayback(0);
+        }
+      });
 
       document.addEventListener('visibilitychange', () => {
         this.pageHidden = document.hidden;
@@ -1346,6 +1352,24 @@ class ZoneMusicEngine {
   public getCurrentTrack(): MusicTrackMeta {
     const t = TRACKS[this.currentTrackId];
     return { id: t.id, title: t.title, vibe: t.vibe };
+  }
+
+  public getDebugState(): {
+    enabled: boolean;
+    volume: number;
+    isPlaying: boolean;
+    trackId: MusicTrackId;
+    ctxState: string;
+    currentTime: number;
+  } {
+    return {
+      enabled: this.enabled,
+      volume: this.volume,
+      isPlaying: this.isPlaying,
+      trackId: this.currentTrackId,
+      ctxState: this.ctx?.state ?? 'uninitialized',
+      currentTime: this.ctx ? Number(this.ctx.currentTime.toFixed(3)) : 0
+    };
   }
 
   public setEnabled(next: boolean): void {
@@ -1371,8 +1395,13 @@ class ZoneMusicEngine {
     }
     if (this.ctx && this.masterGain) {
       const now = this.ctx.currentTime;
+      const target = this.effectiveGain();
       this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setTargetAtTime(this.effectiveGain(), now, 0.08);
+      this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
+      this.masterGain.gain.linearRampToValueAtTime(target, now + 0.08);
+    }
+    if (this.enabled && !this.pageHidden && !this.isPlaying) {
+      this.tryResumeAndPlay();
     }
   }
 
@@ -1390,45 +1419,51 @@ class ZoneMusicEngine {
   }
 
   private effectiveGain(): number {
-    return this.enabled && !this.pageHidden ? this.volume * 0.35 : 0.0001;
+    return this.enabled && !this.pageHidden ? Math.max(0.0001, this.volume * 0.62) : 0.0001;
   }
 
   private ensureAudioGraph(): AudioContext | null {
-    if (typeof window === 'undefined') return null;
-    if (!this.ctx) {
-      const AudioCtx =
-        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
+    const ctx = getSharedAudioContext();
+    if (!ctx) return null;
 
-      const masterGain = this.ctx.createGain();
+    if (this.ctx !== ctx) {
+      this.ctx = ctx;
+      this.noiseBuffer = null;
+      this.trackGain = null;
+
+      const masterGain = ctx.createGain();
       masterGain.gain.value = this.effectiveGain();
 
-      const warmFilter = this.ctx.createBiquadFilter();
+      const warmFilter = ctx.createBiquadFilter();
       warmFilter.type = 'lowpass';
-      warmFilter.frequency.value = 6400;
+      warmFilter.frequency.value = 6800;
 
-      const comp = this.ctx.createDynamicsCompressor();
-      comp.threshold.value = -15;
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14;
       comp.ratio.value = 3;
       comp.attack.value = 0.015;
       comp.release.value = 0.24;
 
-      const dryGain = this.ctx.createGain();
-      dryGain.gain.value = 0.8;
+      const dryGain = ctx.createGain();
+      dryGain.gain.value = 0.85;
 
-      const wetGain = this.ctx.createGain();
-      wetGain.gain.value = 0.44;
+      const wetGain = ctx.createGain();
+      wetGain.gain.value = 0.42;
 
-      const reverb = this.ctx.createConvolver();
-      reverb.buffer = this.createHallImpulse(this.ctx, 1.95, 2.35);
+      let reverb: ConvolverNode | null = null;
+      try {
+        reverb = ctx.createConvolver();
+        reverb.buffer = this.createHallImpulse(ctx, 1.95, 2.35);
+        reverb.connect(wetGain);
+        wetGain.connect(warmFilter);
+      } catch {
+        reverb = null;
+      }
 
       dryGain.connect(warmFilter);
-      reverb.connect(wetGain);
-      wetGain.connect(warmFilter);
       warmFilter.connect(comp);
       comp.connect(masterGain);
-      masterGain.connect(this.ctx.destination);
+      masterGain.connect(ctx.destination);
 
       this.masterGain = masterGain;
       this.dryGain = dryGain;
@@ -1478,22 +1513,13 @@ class ZoneMusicEngine {
     const ctx = this.ensureAudioGraph();
     if (!ctx) return;
 
-    if (ctx.state === 'suspended') {
-      void ctx
-        .resume()
-        .then(() => {
-          if (this.enabled && !this.pageHidden && !this.isPlaying) {
-            this.startTrack(this.currentTrackId, 0.7);
-          }
-        })
-        .catch(() => {
-          // Awaiting direct user gesture
-        });
+    if (ctx.state !== 'running') {
+      unlockSharedAudioContext();
       return;
     }
 
-    if (ctx.state === 'running' && !this.isPlaying) {
-      this.startTrack(this.currentTrackId, 0.7);
+    if (!this.isPlaying) {
+      this.startTrack(this.currentTrackId, 0.6);
     }
   }
 
@@ -1501,7 +1527,8 @@ class ZoneMusicEngine {
     if (this.ctx && this.masterGain) {
       const now = this.ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setTargetAtTime(0.0001, now, 0.12);
+      this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
+      this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.16);
     }
     this.stopPlayback(0.2);
   }
@@ -1510,6 +1537,7 @@ class ZoneMusicEngine {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') {
       this.currentTrackId = nextId;
+      this.stopPlayback(0);
       return;
     }
     this.stopPlayback(0.7);
@@ -1525,59 +1553,59 @@ class ZoneMusicEngine {
     const ctx = this.ctx;
     if (ctx && this.trackGain) {
       const oldGain = this.trackGain;
-      const now = ctx.currentTime;
-      oldGain.gain.cancelScheduledValues(now);
-      oldGain.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value), now);
-      oldGain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
-      window.setTimeout(() => {
+      this.trackGain = null;
+      if (fadeSec <= 0 || ctx.state !== 'running') {
         try {
           oldGain.disconnect();
         } catch {
           // Already disconnected
         }
-      }, Math.ceil((fadeSec + 0.25) * 1000));
-      this.trackGain = null;
-    }
-    if (ctx && this.ambienceNodes) {
-      const { src, gain } = this.ambienceNodes;
-      const now = ctx.currentTime;
-      gain.gain.cancelScheduledValues(now);
-      gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
-      gain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
-      try {
-        src.stop(now + fadeSec + 0.1);
-      } catch {
-        // Already stopped
+      } else {
+        const now = ctx.currentTime;
+        oldGain.gain.cancelScheduledValues(now);
+        oldGain.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value), now);
+        oldGain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+        window.setTimeout(() => {
+          try {
+            oldGain.disconnect();
+          } catch {
+            // Already disconnected
+          }
+        }, Math.ceil((fadeSec + 0.25) * 1000));
       }
-      this.ambienceNodes = null;
     }
   }
 
   private startTrack(trackId: MusicTrackId, fadeInSec: number): void {
     const ctx = this.ensureAudioGraph();
-    if (!ctx || ctx.state !== 'running' || !this.dryGain || !this.reverbNode || !this.wetGain || !this.masterGain) {
+    if (!ctx || ctx.state !== 'running' || !this.dryGain || !this.wetGain || !this.masterGain) {
       return;
     }
+    if (this.isPlaying) {
+      this.stopPlayback(0.2);
+    }
+
     const track = TRACKS[trackId];
     const now = ctx.currentTime;
+    const targetMaster = this.effectiveGain();
 
     this.masterGain.gain.cancelScheduledValues(now);
-    this.masterGain.gain.setTargetAtTime(this.effectiveGain(), now, 0.1);
-    this.wetGain.gain.setTargetAtTime(track.reverbMix, now, 0.25);
+    this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
+    this.masterGain.gain.linearRampToValueAtTime(targetMaster, now + Math.min(0.25, fadeInSec));
+    this.wetGain.gain.cancelScheduledValues(now);
+    this.wetGain.gain.setValueAtTime(track.reverbMix, now);
 
     const trackGain = ctx.createGain();
     trackGain.gain.setValueAtTime(0.0001, now);
     trackGain.gain.linearRampToValueAtTime(1.0, now + fadeInSec);
     trackGain.connect(this.dryGain);
-    trackGain.connect(this.reverbNode);
+    if (this.reverbNode) {
+      trackGain.connect(this.reverbNode);
+    }
     this.trackGain = trackGain;
 
-    if (track.ambience) {
-      this.startAmbienceBed(ctx, trackGain, track.ambience, fadeInSec);
-    }
-
     this.isPlaying = true;
-    this.nextLoopStartTime = now + 0.08;
+    this.nextLoopStartTime = now + 0.06;
     this.scheduledUntilBeat = 0;
 
     const tick = () => this.scheduleAhead(track, trackGain);
@@ -1585,73 +1613,22 @@ class ZoneMusicEngine {
     this.schedulerTimer = window.setInterval(tick, 170);
   }
 
-  private startAmbienceBed(
-    ctx: AudioContext,
-    dest: GainNode,
-    kind: NonNullable<TrackComposition['ambience']>,
-    fadeInSec: number
-  ): void {
-    const now = ctx.currentTime;
-    const src = ctx.createBufferSource();
-    src.buffer = this.getNoiseBuffer(ctx);
-    src.loop = true;
-
-    const filter = ctx.createBiquadFilter();
-    const lfo = ctx.createOscillator();
-    const lfoGain = ctx.createGain();
-    const gain = ctx.createGain();
-
-    if (kind === 'water') {
-      filter.type = 'bandpass';
-      filter.frequency.value = 700;
-      filter.Q.value = 1.6;
-      lfo.frequency.value = 0.22;
-      lfoGain.gain.value = 240;
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.044, now + fadeInSec + 0.6);
-    } else if (kind === 'desert') {
-      filter.type = 'bandpass';
-      filter.frequency.value = 460;
-      filter.Q.value = 2.6;
-      lfo.frequency.value = 0.14;
-      lfoGain.gain.value = 180;
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.038, now + fadeInSec + 0.6);
-    } else if (kind === 'forest') {
-      filter.type = 'bandpass';
-      filter.frequency.value = 920;
-      filter.Q.value = 1.2;
-      lfo.frequency.value = 0.18;
-      lfoGain.gain.value = 220;
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.024, now + fadeInSec + 0.6);
-    } else {
-      filter.type = 'lowpass';
-      filter.frequency.value = 260;
-      lfo.frequency.value = 0.11;
-      lfoGain.gain.value = 70;
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.032, now + fadeInSec + 0.6);
-    }
-
-    lfo.connect(lfoGain);
-    lfoGain.connect(filter.frequency);
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(dest);
-
-    src.start(now);
-    lfo.start(now);
-    this.ambienceNodes = { src, gain };
-  }
-
   private scheduleAhead(track: TrackComposition, dest: GainNode): void {
     const ctx = this.ctx;
     if (!ctx || !this.isPlaying || this.trackGain !== dest) return;
+    if (ctx.state !== 'running') return;
 
     const secPerBeat = 60 / track.bpm;
     const lookaheadSec = 0.55;
-    const horizonTime = ctx.currentTime + lookaheadSec;
+    const now = ctx.currentTime;
+    const horizonTime = now + lookaheadSec;
+
+    // If timers were throttled or audio slept briefly, re-anchor cleanly forward so we
+    // never burst-schedule stale notes in the past.
+    if (this.nextLoopStartTime + this.scheduledUntilBeat * secPerBeat < now - 0.15) {
+      this.nextLoopStartTime = now + 0.05;
+      this.scheduledUntilBeat = 0;
+    }
 
     while (this.nextLoopStartTime + this.scheduledUntilBeat * secPerBeat < horizonTime) {
       const windowStartBeat = this.scheduledUntilBeat;
@@ -1659,7 +1636,7 @@ class ZoneMusicEngine {
 
       for (const n of track.notes) {
         if (n.beat >= windowStartBeat && n.beat < windowEndBeat) {
-          const when = this.nextLoopStartTime + n.beat * secPerBeat;
+          const when = Math.max(now + 0.005, this.nextLoopStartTime + n.beat * secPerBeat);
           const durSec = Math.max(0.08, n.dur * secPerBeat);
           this.triggerInstrument(ctx, dest, n.inst, midiToFreq(n.midi), when, durSec, n.vel ?? 0.35);
         }
@@ -1667,7 +1644,7 @@ class ZoneMusicEngine {
 
       for (const p of track.perc) {
         if (p.beat >= windowStartBeat && p.beat < windowEndBeat) {
-          const when = this.nextLoopStartTime + p.beat * secPerBeat;
+          const when = Math.max(now + 0.005, this.nextLoopStartTime + p.beat * secPerBeat);
           this.triggerPerc(ctx, dest, p.kind, when, p.vel ?? 0.2);
         }
       }
