@@ -723,7 +723,7 @@ function buildMeadows(): ZoneBlueprint {
       { templateId: 'timber_wolf', x: 22, y: 4 },
       { templateId: 'timber_wolf', x: 17, y: 12 },
       { templateId: 'goblin_cutthroat', x: 20, y: 13 },
-      { templateId: 'goblin_cutthroat', x: 23, y: 8 },
+      { templateId: 'goblin_cutthroat', x: 20, y: 7 },
       { templateId: 'goblin_cutthroat', x: 12, y: 16 },
       { templateId: 'moss_troll', x: 24, y: 12 },
       { templateId: 'moss_troll', x: 21, y: 16 },
@@ -862,7 +862,7 @@ function buildRuins(): ZoneBlueprint {
       // Ranged enemies (less common)
       { templateId: 'bone_archer', x: 16, y: 5 },
       { templateId: 'bone_archer', x: 17, y: 15 },
-      { templateId: 'ember_imp', x: 22, y: 8 }
+      { templateId: 'ember_imp', x: 19, y: 8 }
     ]
   };
 }

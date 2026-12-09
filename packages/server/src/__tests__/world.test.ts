@@ -5673,6 +5673,155 @@ describe('Lutik MMORPG Core Systems', () => {
       }
     }
   });
+
+  it('immediately unaggros enemies when a player leaves a zone, walks them all the way back to spawn (even in empty zones), and prevents doorway re-aggro clumping', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('ZoneEscaper', 'knight', (m) => msgs.push(m));
+    hero.hp = 600;
+    hero.maxHp = 600;
+
+    // Enter Whispering Meadows
+    hero.x = 22;
+    hero.y = 8;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    expect(hero.zoneId).toBe('meadows');
+    world.tick(1050);
+
+    type ReturnMobDebug = {
+      id: string;
+      templateId: string;
+      x: number;
+      y: number;
+      homeX: number;
+      homeY: number;
+      targetPlayerId: string | null;
+      tauntedById?: string | null;
+      chargeState?: 'windup' | 'charging' | null;
+      threatTable: Map<string, number>;
+      returningToSpawn: boolean;
+    };
+    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, ReturnMobDebug> }> }).zones.get('meadows')!;
+    const skel = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
+    const boar = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'wild_boar')!;
+    expect(skel && boar).toBeTruthy();
+    for (const m of Array.from(meadows.monsters.values())) {
+      if (m.id !== skel.id && m.id !== boar.id) meadows.monsters.delete(m.id);
+    }
+
+    // 1. Simulate both monsters having chased the hero all the way to the west entrance portal (x=3, y=9)
+    skel.x = 3.2;
+    skel.y = 9.0;
+    skel.targetPlayerId = hero.id;
+    skel.tauntedById = hero.id;
+    skel.threatTable.set(hero.id, 120);
+
+    boar.x = 3.8;
+    boar.y = 9.4;
+    boar.targetPlayerId = hero.id;
+    boar.chargeState = 'charging';
+    boar.threatTable.set(hero.id, 90);
+
+    // Advance server tick clock to 2000ms right before exiting so subsequent 100ms ticks measure real 100ms walk steps
+    world.tick(2000);
+    skel.x = 3.2;
+    skel.y = 9.0;
+    boar.x = 3.8;
+    boar.y = 9.4;
+
+    // Hero exits Whispering Meadows back to Valenhold via west portal
+    hero.x = 1.5;
+    hero.y = 9.0;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, 2000);
+    expect(hero.zoneId).toBe('valenhold');
+
+    // IMMEDIATELY on leaving the zone, both monsters must unaggro, drop threat/taunt/charge, and start returning to spawn!
+    expect(skel.targetPlayerId).toBeNull();
+    expect(skel.tauntedById).toBeNull();
+    expect(skel.threatTable.size).toBe(0);
+    expect(skel.returningToSpawn).toBe(true);
+    expect(boar.targetPlayerId).toBeNull();
+    expect(boar.chargeState).toBeNull();
+    expect(boar.threatTable.size).toBe(0);
+    expect(boar.returningToSpawn).toBe(true);
+
+    // 2. Even while Meadows has 0 players, server ticks smoothly walk BOTH monsters all the way back to their exact spawn points!
+    const skelStartDist = Math.hypot(skel.x - skel.homeX, skel.y - skel.homeY);
+    expect(skelStartDist).toBeGreaterThan(4.0);
+    let prevX = skel.x;
+    let prevY = skel.y;
+    let maxReturnStep = 0;
+    for (let t = 2100; t <= 14_000; t += 100) {
+      world.tick(t);
+      const step = Math.hypot(skel.x - prevX, skel.y - prevY);
+      if (step > maxReturnStep) maxReturnStep = step;
+      prevX = skel.x;
+      prevY = skel.y;
+    }
+    expect(maxReturnStep).toBeLessThanOrEqual(0.35); // Smooth walk, never teleporting!
+    expect(Math.hypot(skel.x - skel.homeX, skel.y - skel.homeY)).toBeLessThanOrEqual(0.25);
+    expect(Math.hypot(boar.x - boar.homeX, boar.y - boar.homeY)).toBeLessThanOrEqual(0.25);
+    expect(skel.returningToSpawn).toBe(false);
+    expect(boar.returningToSpawn).toBe(false);
+
+    // 3. Exit & immediately re-enter while a monster is mid-return -> does NOT passively re-aggro at the portal doorway!
+    hero.x = 22;
+    hero.y = 8;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 15_000);
+    expect(hero.zoneId).toBe('meadows');
+    skel.x = 3.2;
+    skel.y = 9.0;
+    skel.targetPlayerId = hero.id;
+    skel.threatTable.set(hero.id, 60);
+
+    // Leave to Valenhold, wait only 800ms (still near entrance while walking back), then step right back in!
+    hero.x = 1.5;
+    hero.y = 9.0;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, 16_000);
+    for (let t = 16_100; t <= 16_800; t += 100) world.tick(t);
+    expect(skel.returningToSpawn).toBe(true);
+
+    hero.x = 22;
+    hero.y = 8;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 17_000);
+    // Stand right beside the returning skeleton (within 1.5 tiles) -> stays unaggroed and finishes walking home!
+    hero.x = Math.max(1.5, skel.x - 1.2);
+    hero.y = skel.y;
+    for (let t = 17_100; t <= 18_500; t += 100) {
+      world.tick(t);
+      expect(skel.targetPlayerId).toBeNull();
+    }
+    expect(Math.hypot(skel.x - skel.homeX, skel.y - skel.homeY)).toBeLessThan(Math.hypot(3.2 - skel.homeX, 9.0 - skel.homeY));
+
+    // Deliberately attacking a returning monster still re-pulls its attention cleanly!
+    hero.x = skel.x - 1.0;
+    hero.y = skel.y;
+    world.handleMessage(hero.id, { type: 'target', monsterId: skel.id, hold: false }, 18_600);
+    world.tick(18_650);
+    expect(skel.returningToSpawn).toBe(false);
+    expect(skel.targetPlayerId).toBe(hero.id);
+
+    // 4. Multi-player handoff: if Player A leaves the zone while Player B also holds threat, monster smoothly switches to Player B!
+    const ally = await world.addPlayer('ZoneAlly', 'ranger', () => {});
+    ally.hp = 600;
+    ally.maxHp = 600;
+    ally.x = 22;
+    ally.y = 8;
+    world.handleMessage(ally.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 19_000);
+    ally.x = skel.x + 2.0;
+    ally.y = skel.y;
+    skel.threatTable.set(hero.id, 200);
+    skel.threatTable.set(ally.id, 80);
+    skel.targetPlayerId = hero.id;
+
+    hero.x = 1.5;
+    hero.y = 9.0;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, 20_000);
+    expect(skel.threatTable.has(hero.id)).toBe(false);
+    expect(skel.targetPlayerId).toBe(ally.id);
+    expect(skel.returningToSpawn).toBe(false);
+  });
 });
 
 
