@@ -589,10 +589,13 @@ export interface PlayerState {
   tutorial?: PlayerTutorialState;
 }
 
+export type TutorialDirection = 'up' | 'down' | 'left' | 'right';
+
 export type TutorialStepId =
   | 'move'
   | 'attack'
-  | 'ability'
+  | 'ability_move'
+  | 'ability_combat'
   | 'menu_abilities'
   | 'menu_stats'
   | 'gather'
@@ -630,7 +633,12 @@ export interface PlayerTutorialState {
   skipped?: boolean;
   step: TutorialStepId;
   movedTiles?: number;
+  movedDirs?: TutorialDirection[];
+  movedDirDist?: Partial<Record<TutorialDirection, number>>;
   attacksLanded?: number;
+  moveAbilityUsed?: boolean;
+  combatAbilityHits?: number;
+  /** @deprecated Legacy flag preserved for backward-compatible save loading */
   abilityUsed?: boolean;
   skillPracticed?: boolean;
   visitedMenus?: TutorialMenuId[];
@@ -1051,6 +1059,7 @@ export interface CombatEffectEvent {
     | 'levelup'
     | 'skillup'
     | 'loot'
+    | 'gold_pickup'
     | 'upgrade'
     | 'warning'
     | 'chop'
@@ -1065,6 +1074,7 @@ export interface CombatEffectEvent {
   color: string;
   radius?: number;
   angle?: number;
+  targetPlayerId?: string;
   timestamp: number;
 }
 

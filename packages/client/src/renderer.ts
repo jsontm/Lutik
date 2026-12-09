@@ -482,7 +482,9 @@ export class WorldRenderer {
                   ? 650
                   : ev.kind === 'levelup' || ev.kind === 'skillup'
                     ? 1350
-                    : 850;
+                    : ev.kind === 'gold_pickup'
+                      ? 920
+                      : 850;
       this.effects.push({ ...ev, createdAt: now, durationMs });
 
       // Tactile combat hit feel: micro camera shake + crisp spark burst on Crits & heavy AoE impacts!
@@ -1245,18 +1247,21 @@ export class WorldRenderer {
     if (this.map.id === 'tutorial_island' && this.self?.tutorial && !this.self.tutorial.completed) {
       const step = this.self.tutorial.step;
       const beacons: Array<{ x: number; y: number; color: string }> = [];
-      if (step === 'attack' || step === 'ability') {
+      if (step === 'attack' || step === 'ability_combat') {
         let bestMon = null as (typeof this.snapshot.monsters)[number] | null;
         let bestDist = Infinity;
         for (const m of this.snapshot.monsters) {
           if (m.hp <= 0) continue;
+          if (step === 'attack' && !m.isTrainingDummy) continue;
           const d = Math.hypot(m.x - selfPos.x, m.y - selfPos.y);
           if (d < bestDist) {
             bestDist = d;
             bestMon = m;
           }
         }
-        if (bestMon) beacons.push({ x: bestMon.x, y: bestMon.y, color: step === 'ability' ? '#38bdf8' : '#fde047' });
+        if (bestMon) {
+          beacons.push({ x: bestMon.x, y: bestMon.y, color: step === 'ability_combat' ? '#38bdf8' : '#fde047' });
+        }
       } else if (step === 'gather') {
         for (const node of this.snapshot.resourceNodes) {
           if (node.depletedUntil <= this.snapshot.serverTime) {
@@ -4358,6 +4363,91 @@ export class WorldRenderer {
         ctx.restore();
         if (fx.text) {
           this.drawFloatingText(ctx, fx.text, cx, cy - 16 - t * 28, fx.color, 1 - t * 0.85, 14);
+        }
+      } else if (fx.kind === 'gold_pickup') {
+        const liveTarget =
+          (fx.targetPlayerId ? this.smoothPos.get(fx.targetPlayerId) : undefined) ?? {
+            x: fx.toX,
+            y: fx.toY
+          };
+        const sx = (fx.fromX + 0.5) * ts;
+        const sy = (fx.fromY + 0.48) * ts;
+        const tx = (liveTarget.x + 0.56) * ts;
+        const ty = (liveTarget.y + 0.58) * ts;
+        const coinSprite = getItemSpriteCanvas('gold');
+        const goldVal = fx.value ?? 1;
+        const coinCount = goldVal >= 25 ? 3 : goldVal >= 8 ? 2 : 1;
+        const flightMs = 320;
+        const staggerMs = 42;
+
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        for (let c = 0; c < coinCount; c++) {
+          const cElapsed = elapsed - c * staggerMs;
+          if (cElapsed < 0 || cElapsed > flightMs) continue;
+          const p = cElapsed / flightMs;
+          const eased = p < 0.32 ? (p / 0.32) * 0.2 : 0.2 + Math.pow((p - 0.32) / 0.68, 1.55) * 0.8;
+          const sideSpread = coinCount > 1 ? (c - (coinCount - 1) * 0.5) * ts * 0.16 * Math.sin(p * Math.PI) : 0;
+          const arcLift = Math.sin(p * Math.PI) * ts * (0.34 + c * 0.05);
+          const cx = sx + (tx - sx) * eased + sideSpread;
+          const cy = sy + (ty - sy) * eased - arcLift;
+
+          // Subtle trailing golden glint pixel
+          const trailP = Math.max(0, p - 0.12);
+          const trailEased =
+            trailP < 0.32 ? (trailP / 0.32) * 0.2 : 0.2 + Math.pow((trailP - 0.32) / 0.68, 1.55) * 0.8;
+          const trx = sx + (tx - sx) * trailEased + sideSpread * 0.7;
+          const tryY = sy + (ty - sy) * trailEased - Math.sin(trailP * Math.PI) * ts * (0.34 + c * 0.05);
+          ctx.globalAlpha = (1 - p) * 0.52;
+          ctx.fillStyle = c % 2 === 0 ? '#fef08a' : '#f59e0b';
+          ctx.fillRect(Math.round(trx - 1.5), Math.round(tryY - 1.5), 3, 3);
+
+          const coinScale = p > 0.68 ? 1 - ((p - 0.68) / 0.32) * 0.5 : 0.92 + Math.sin(p * Math.PI) * 0.12;
+          const drawSz = Math.max(8, Math.round(ts * 0.44 * coinScale));
+          ctx.globalAlpha = p > 0.85 ? (1 - p) / 0.15 : 0.96;
+          ctx.drawImage(coinSprite, Math.round(cx - drawSz * 0.5), Math.round(cy - drawSz * 0.5), drawSz, drawSz);
+        }
+
+        // Subtle satchel shimmer + 4 micro pixel glints as coins tuck into your bag
+        const arriveStart = flightMs - 40;
+        const arriveDur = 230;
+        if (elapsed >= arriveStart && elapsed <= arriveStart + arriveDur) {
+          const ap = (elapsed - arriveStart) / arriveDur;
+          ctx.globalAlpha = (1 - ap) * 0.58;
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(tx, ty, ts * (0.09 + ap * 0.2), 0, Math.PI * 2);
+          ctx.stroke();
+          for (let gIdx = 0; gIdx < 4; gIdx++) {
+            const ang = gIdx * (Math.PI * 0.5) + 0.45;
+            const dist = ts * (0.08 + ap * 0.24);
+            ctx.fillStyle = gIdx % 2 === 0 ? '#fffbeb' : '#fbbf24';
+            ctx.fillRect(
+              Math.round(tx + Math.cos(ang) * dist - 1.5),
+              Math.round(ty + Math.sin(ang) * dist - 1.5),
+              3,
+              3
+            );
+          }
+        }
+        ctx.restore();
+
+        // Crisp +gold float gently rising once the coin reaches your bag
+        const textStart = 210;
+        if (fx.text && elapsed >= textStart) {
+          const tt = Math.min(1, (elapsed - textStart) / Math.max(1, fx.durationMs - textStart));
+          const fadeIn = Math.min(1, tt * 5);
+          const alpha = fadeIn * (1 - tt * 0.88);
+          this.drawFloatingText(
+            ctx,
+            fx.text,
+            (liveTarget.x + 0.5) * ts,
+            liveTarget.y * ts - 4 - tt * 28,
+            fx.color,
+            alpha,
+            13
+          );
         }
       } else {
         const x = (fx.toX + 0.5) * ts;

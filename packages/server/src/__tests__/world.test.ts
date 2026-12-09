@@ -6696,11 +6696,20 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'pickup_loot' }, 1150);
     expect(hero.inventory.some((i) => i.id === 'rd_1')).toBe(false);
 
-    // Turn autoGoldPickup ON -> automatically vacuums pure gold within 2.4 tiles
+    // Turn autoGoldPickup ON -> automatically vacuums pure gold within 1.5 tiles (and leaves gold at 2.0 tiles on the ground!)
+    valZone.loot.set('gold_drop_far', { id: 'gold_drop_far', x: hero.x + 2.0, y: hero.y, gold: 30, createdAt: 1000 });
+    msgs.length = 0;
     world.handleMessage(hero.id, { type: 'set_loot_settings', autoGoldPickup: true, minLootRarity: 'rare' }, 1200);
     world.tick(1250);
     expect(hero.gold).toBe(goldBefore + 45);
     expect(valZone.loot.has('gold_drop_1')).toBe(false);
+    expect(valZone.loot.has('gold_drop_far')).toBe(true);
+    const goldPickupEvt = msgs
+      .flatMap((m) => (m.type === 'effects' ? m.events : []))
+      .find((e) => e.kind === 'gold_pickup');
+    expect(goldPickupEvt).toBeTruthy();
+    expect(goldPickupEvt?.targetPlayerId).toBe(hero.id);
+    expect(goldPickupEvt?.value).toBe(45);
 
     // 2. Guild Perks Lv.1–10 bonuses
     expect(GUILD_PERKS).toHaveLength(10);
@@ -6860,12 +6869,12 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(bestiary.some((b) => b.templateId === 'caldera_infernal_behemoth' && b.primaryZoneTag === 'caldera_core')).toBe(true);
   });
 
-  it('runs the 13-step Starfall Isle Academy (split Social & Chat/Settings lessons, concise titles & mandatory physical boat boarding), supports skipping, and blocks returning forever', async () => {
+  it('runs the 14-step Starfall Isle Academy (4-dir walk, 6 dummy hits, split movement & aimed combat ability tasks, all-subtask menus & physical boat boarding), supports skipping, and blocks returning forever', async () => {
     // 1. Starfall Isle exists as a standalone blueprint and is excluded from the World Map & Bestiary
     expect(TUTORIAL_ISLAND_BLUEPRINT.map.id).toBe(TUTORIAL_ISLAND_ZONE_ID);
     expect(OVERWORLD_BLUEPRINTS[TUTORIAL_ISLAND_ZONE_ID]).toBeUndefined();
     expect(WORLD_MAP_ZONES.some((z) => z.id === TUTORIAL_ISLAND_ZONE_ID)).toBe(false);
-    expect(TUTORIAL_STEP_ORDER.length).toBe(13);
+    expect(TUTORIAL_STEP_ORDER.length).toBe(14);
     for (const stepId of TUTORIAL_STEP_ORDER) {
       expect(TUTORIAL_STEP_REQUIREMENTS[stepId].title.length).toBeLessThanOrEqual(20);
     }
@@ -6914,7 +6923,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const bestiary = getBestiaryEntries(ranger);
     expect(bestiary.some((b) => b.templateId === 'tutorial_dummy' || b.templateId === 'tutorial_slime')).toBe(false);
 
-    // Legacy save migrations: 'skills' -> 'gather' and 'menu_social_system' -> 'menu_social'
+    // Legacy save migrations: 'skills' -> 'gather', 'menu_social_system' -> 'menu_social', 'ability' -> 'ability_move'
     const legacyMidTutorial = normalizeLoadedPlayer({
       ...structuredClone(ranger),
       tutorial: {
@@ -6928,6 +6937,19 @@ describe('Lutik MMORPG Core Systems', () => {
     });
     expect(legacyMidTutorial.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
     expect(legacyMidTutorial.tutorial?.step).toBe('gather');
+
+    const legacyAbilityStep = normalizeLoadedPlayer({
+      ...structuredClone(ranger),
+      tutorial: {
+        completed: false,
+        skipped: false,
+        step: 'ability' as unknown as typeof ranger.tutorial extends { step: infer S } ? S : never,
+        movedTiles: 5,
+        attacksLanded: 6
+      }
+    });
+    expect(legacyAbilityStep.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
+    expect(legacyAbilityStep.tutorial?.step).toBe('ability_move');
 
     const legacySocialSystem = normalizeLoadedPlayer({
       ...structuredClone(ranger),
@@ -6963,41 +6985,109 @@ describe('Lutik MMORPG Core Systems', () => {
     const dlg = [...msgs].reverse().find((m) => m.type === 'npc_dialogue');
     expect(dlg && dlg.type === 'npc_dialogue' && dlg.payload.choices.some((c) => c.action === 'tutorial_skip')).toBe(true);
 
-    // Step 1/13 (move): Walk around Starfall Isle (>= 3.5 tiles) -> advances to 'attack'
+    // Step 1/14 (move): Must walk in ALL 4 directions (right, left, up, down) -> advances to 'attack'
     ranger.x = TUTORIAL_ISLAND_BLUEPRINT.map.spawnX;
     ranger.y = TUTORIAL_ISLAND_BLUEPRINT.map.spawnY;
     let t = 1200;
-    world.handleMessage(ranger.id, { type: 'move_stick', vx: 1, vy: 0 }, t);
-    for (let i = 0; i < 45; i++) {
-      t += 50;
-      world.tick(t);
-    }
-    world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, t);
+    const walkDir = (vx: number, vy: number, ticks = 12) => {
+      world.handleMessage(ranger.id, { type: 'move_stick', vx, vy }, t);
+      for (let i = 0; i < ticks; i++) {
+        t += 50;
+        world.tick(t);
+      }
+      world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, t);
+    };
+    walkDir(1, 0, 15);
+    expect(ranger.tutorial?.step).toBe('move');
+    expect(ranger.tutorial?.movedDirs).toContain('right');
+    walkDir(-1, 0, 15);
+    expect(ranger.tutorial?.step).toBe('move');
+    walkDir(0, -1, 15);
+    expect(ranger.tutorial?.step).toBe('move');
+    walkDir(0, 1, 15);
     expect(ranger.tutorial?.step).toBe('attack');
 
-    // Step 2/13 (attack): Attack a Training Dummy 3 times -> advances to 'ability'
+    // Step 2/14 (attack): Must land 6 basic auto-attack hits on a Training Dummy -> advances to 'ability_move'
     const tutZone = (
       world as unknown as {
         zones: Map<string, { monsters: Map<string, { id: string; templateId: string; x: number; y: number; hp: number }> }>;
       }
     ).zones.get(TUTORIAL_ISLAND_ZONE_ID)!;
     const dummy = Array.from(tutZone.monsters.values()).find((m) => m.templateId === 'tutorial_dummy')!;
+    const tutSlime = Array.from(tutZone.monsters.values()).find((m) => m.templateId === 'tutorial_slime')!;
     expect(dummy).toBeTruthy();
-    ranger.x = dummy.x - 1.5;
-    ranger.y = dummy.y;
-    for (let hit = 0; hit < 4 && ranger.tutorial?.step === 'attack'; hit++) {
-      t += 1200;
-      world.handleMessage(ranger.id, { type: 'target', monsterId: dummy.id, hold: false }, t);
+    expect(tutSlime).toBeTruthy();
+    // Basic attacking a practice slime does NOT satisfy the Training Dummy auto-attack task
+    ranger.x = tutSlime.x - 1.2;
+    ranger.y = tutSlime.y;
+    t += 1200;
+    world.handleMessage(ranger.id, { type: 'target', monsterId: tutSlime.id, hold: false }, t);
+    for (let i = 0; i < 6; i++) {
       t += 50;
       world.tick(t);
     }
-    expect(ranger.tutorial?.step).toBe('ability');
+    expect(ranger.tutorial?.attacksLanded ?? 0).toBe(0);
+    expect(ranger.tutorial?.step).toBe('attack');
 
-    // Step 3/13 (ability): Cast a Beginner Ability -> advances to 'menu_abilities'
+    // Land 6 basic attacks on the Straw Practice Dummy (3 hits is not enough!)
+    ranger.x = dummy.x - 1.5;
+    ranger.y = dummy.y;
+    for (let hit = 0; hit < 6; hit++) {
+      t += 1200;
+      world.handleMessage(ranger.id, { type: 'target', monsterId: dummy.id, hold: false }, t);
+      for (let i = 0; i < 6; i++) {
+        t += 50;
+        world.tick(t);
+      }
+      if (hit === 2) {
+        expect(ranger.tutorial?.step).toBe('attack');
+      }
+    }
+    expect(ranger.tutorial?.attacksLanded).toBeGreaterThanOrEqual(6);
+    expect(ranger.tutorial?.step).toBe('ability_move');
+
+    // Step 3/14 (ability_move): Must cast Movement Ability (Nimble Step) -> advances to 'ability_combat'
     t += 600;
     world.handleMessage(ranger.id, { type: 'cast_spell', spellId: 'beginner_pebble_toss', aimX: 1, aimY: 0 }, t);
     t += 50;
     world.tick(t);
+    expect(ranger.tutorial?.step).toBe('ability_move');
+
+    t += 500;
+    world.handleMessage(ranger.id, { type: 'cast_spell', spellId: 'beginner_nimble_step', aimX: 0, aimY: 1 }, t);
+    for (let i = 0; i < 6; i++) {
+      t += 50;
+      world.tick(t);
+    }
+    expect(ranger.tutorial?.moveAbilityUsed).toBe(true);
+    expect(ranger.tutorial?.step).toBe('ability_combat');
+
+    // Step 4/14 (ability_combat): Must AIM and HIT a target 3 times with Pebble Toss -> advances to 'menu_abilities'
+    // Shooting Pebble Toss away from the dummy (missing!) must NOT count
+    ranger.x = dummy.x - 2.0;
+    ranger.y = dummy.y;
+    t += 3000;
+    world.handleMessage(ranger.id, { type: 'cast_spell', spellId: 'beginner_pebble_toss', aimX: -1, aimY: 0 }, t);
+    for (let i = 0; i < 12; i++) {
+      t += 50;
+      world.tick(t);
+    }
+    expect(ranger.tutorial?.combatAbilityHits ?? 0).toBe(0);
+    expect(ranger.tutorial?.step).toBe('ability_combat');
+
+    // Aimed Pebble Toss hits directly into the Training Dummy count 1/3 -> 2/3 -> 3/3!
+    for (let shot = 0; shot < 3; shot++) {
+      t += 3000;
+      world.handleMessage(ranger.id, { type: 'cast_spell', spellId: 'beginner_pebble_toss', aimX: 1, aimY: 0 }, t);
+      for (let i = 0; i < 8; i++) {
+        t += 50;
+        world.tick(t);
+      }
+      if (shot < 2) {
+        expect(ranger.tutorial?.step).toBe('ability_combat');
+      }
+    }
+    expect(ranger.tutorial?.combatAbilityHits).toBeGreaterThanOrEqual(3);
     expect(ranger.tutorial?.step).toBe('menu_abilities');
 
     // Step 4/13 (menu_abilities): Must open Abilities ('spells') before confirming -> advances to 'menu_stats'

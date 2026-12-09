@@ -32,8 +32,11 @@ import {
   SPELLS,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
+  TUTORIAL_ATTACK_GOAL,
+  TUTORIAL_COMBAT_ABILITY_GOAL,
   TUTORIAL_ISLAND_ZONE_ID,
   TUTORIAL_MENU_GUIDES,
+  TUTORIAL_MOVE_DIRECTIONS,
   TUTORIAL_STEP_ORDER,
   TUTORIAL_STEP_REQUIREMENTS,
   WORLD_MAP_ZONE_MAP,
@@ -809,14 +812,17 @@ function updateTutorialTracker(): void {
   const cls = CLASS_DEFS[selfPlayer.classId];
   const weaponName =
     selfPlayer.equipment.weapon?.name ?? ITEM_TEMPLATES[cls.beginnerWeaponId]?.name ?? 'Training Weapon';
-  const movedDisplay = Math.min(4, Math.floor(tut.movedTiles ?? 0));
-  const hitsDisplay = Math.min(3, tut.attacksLanded ?? 0);
+  const movedDirs = tut.movedDirs ?? [];
+  const movedDirSet = new Set<string>(movedDirs);
+  const dirsDoneCount = TUTORIAL_MOVE_DIRECTIONS.filter((d) => movedDirSet.has(d)).length;
+  const hitsDisplay = Math.min(TUTORIAL_ATTACK_GOAL, tut.attacksLanded ?? 0);
+  const combatHitsDisplay = Math.min(TUTORIAL_COMBAT_ABILITY_GOAL, tut.combatAbilityHits ?? 0);
   const visitedList = tut.visitedMenus ?? [];
   const visitedSet = new Set<string>(visitedList);
   const readyToAck = isTutorialStepReadyToAck(tut, tut.step);
   const skillsOpen = openWindows.has('skills');
 
-  const sig = `${tut.step}|${movedDisplay}|${hitsDisplay}|${weaponName}|${isTouch ? '1' : '0'}|${visitedList.join(',')}|${tut.skillGuideOpened ? '1' : '0'}|${skillsOpen ? '1' : '0'}|${tutorialTrackerCollapsed ? '1' : '0'}|${isMenuDockOpen ? '1' : '0'}`;
+  const sig = `${tut.step}|${movedDirs.join(',')}|${hitsDisplay}|${tut.moveAbilityUsed ? '1' : '0'}|${combatHitsDisplay}|${weaponName}|${isTouch ? '1' : '0'}|${visitedList.join(',')}|${tut.skillGuideOpened ? '1' : '0'}|${skillsOpen ? '1' : '0'}|${tutorialTrackerCollapsed ? '1' : '0'}|${isMenuDockOpen ? '1' : '0'}`;
   if (sig === lastTutorialTrackerSig) return;
   lastTutorialTrackerSig = sig;
 
@@ -879,23 +885,44 @@ function updateTutorialTracker(): void {
   };
 
   switch (tut.step) {
-    case 'move':
+    case 'move': {
+      const dirChips = (
+        [
+          { id: 'up', label: isTouch ? '↑ Up' : '↑ W' },
+          { id: 'down', label: isTouch ? '↓ Down' : '↓ S' },
+          { id: 'left', label: isTouch ? '← Left' : '← A' },
+          { id: 'right', label: isTouch ? '→ Right' : '→ D' }
+        ] as const
+      )
+        .map((d) => {
+          const done = movedDirSet.has(d.id);
+          return `<span class="tutorial-dir-chip${done ? ' is-done' : ''}" data-tutorial-dir="${d.id}">${d.label}${done ? ' ✓' : ''}</span>`;
+        })
+        .join('');
       desc = isTouch
-        ? 'Drag the left Thumbstick (or tap the ground) to walk around Starfall Isle and greet Guide Lyra.'
-        : 'Use WASD / Arrow Keys (or click the ground) to walk around Starfall Isle and explore.';
-      progressText = `${movedDisplay}/4 steps`;
+        ? 'Drag the left Thumbstick (or tap the ground) to walk in all 4 directions around Starfall Isle:'
+        : 'Use WASD / Arrow Keys (or click the ground) to walk in all 4 directions around Starfall Isle:';
+      menuRowsHtml = `<div class="tutorial-dir-grid">${dirChips}</div>`;
+      progressText = `${dirsDoneCount}/4 directions`;
       break;
+    }
     case 'attack':
       desc = isTouch
-        ? `Walk north to the Training Yard & tap ATK to strike a Dummy 3 times with your ${weaponName}.`
-        : `Walk north to the Training Yard & press Space (or click a Dummy) 3 times with your ${weaponName}.`;
-      progressText = `${hitsDisplay}/3 hits`;
+        ? `Walk north to the Training Yard & tap ATK to land ${TUTORIAL_ATTACK_GOAL} basic hits on a Straw Practice Dummy with your ${weaponName}.`
+        : `Walk north to the Training Yard & press Space (or click a Dummy) to land ${TUTORIAL_ATTACK_GOAL} basic hits on a Straw Practice Dummy with your ${weaponName}.`;
+      progressText = `${hitsDisplay}/${TUTORIAL_ATTACK_GOAL} dummy hits`;
       break;
-    case 'ability':
+    case 'ability_move':
       desc = isTouch
-        ? 'Tap any Beginner Ability orb on the right arc (Pebble Toss, Nimble Step, or Quick Patch)!'
-        : 'Press 1, 2, or 3 (or click a radial Ability orb) to cast a Beginner Ability!';
-      progressText = '0/1 cast';
+        ? 'Try your Movement Ability! Tap or drag-aim Nimble Step (slot 2) on the right ability arc to dash swiftly with dodge invulnerability.'
+        : 'Try your Movement Ability! Press 2 (or click Nimble Step on the radial arc) to dash swiftly with brief dodge invulnerability.';
+      progressText = '0/1 Nimble Step';
+      break;
+    case 'ability_combat':
+      desc = isTouch
+        ? `Try your Combat Ability! Aim at a Straw Practice Dummy (or Slime) and tap/drag-aim Pebble Toss (slot 1) to land ${TUTORIAL_COMBAT_ABILITY_GOAL} hits.`
+        : `Try your Combat Ability! Face a Straw Practice Dummy (or Slime) and press 1 (or drag-aim Pebble Toss) to land ${TUTORIAL_COMBAT_ABILITY_GOAL} aimed hits.`;
+      progressText = `${combatHitsDisplay}/${TUTORIAL_COMBAT_ABILITY_GOAL} aimed hits`;
       break;
     case 'menu_abilities':
       desc =
@@ -2602,8 +2629,20 @@ network.subscribe((msg: ServerMessage) => {
           audio.playBlink();
         } else if (e.kind === 'heal') {
           audio.playHeal();
-        } else if (e.kind === 'loot') {
+        } else if (e.kind === 'loot' || e.kind === 'gold_pickup') {
           audio.playLoot();
+          if (e.kind === 'gold_pickup' && (!e.targetPlayerId || e.targetPlayerId === selfPlayer?.id)) {
+            const glintEls = [
+              document.getElementById('dock-inventory'),
+              document.getElementById('dock-gold')
+            ];
+            for (const el of glintEls) {
+              if (!el) continue;
+              el.classList.remove('is-gold-glint');
+              void el.offsetWidth;
+              el.classList.add('is-gold-glint');
+            }
+          }
         } else if (e.kind === 'chop') {
           audio.playChop(e.text?.includes('CRIT') ?? false);
         } else if (e.kind === 'splash') {

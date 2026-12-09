@@ -177,17 +177,39 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
         ? 'gather'
         : rawStep === 'menu_social_system'
           ? 'menu_social'
-          : isValidTutorialStepId(rawStep)
-            ? rawStep
-            : 'move';
+          : rawStep === 'ability'
+            ? 'ability_move'
+            : isValidTutorialStepId(rawStep)
+              ? rawStep
+              : 'move';
     const rawVisited = Array.isArray(parsed.tutorial?.visitedMenus) ? parsed.tutorial.visitedMenus : [];
     const visitedMenus = Array.from(new Set(rawVisited.filter((m) => isValidTutorialMenuId(m))));
+    const validDirs = new Set<string>(['up', 'down', 'left', 'right']);
+    const rawDirs = Array.isArray(parsed.tutorial?.movedDirs) ? parsed.tutorial.movedDirs : [];
+    const movedDirs = Array.from(new Set(rawDirs.filter((d) => validDirs.has(d)))) as (
+      | 'up'
+      | 'down'
+      | 'left'
+      | 'right'
+    )[];
+    const rawDirDist = parsed.tutorial?.movedDirDist ?? {};
+    const movedDirDist: Partial<Record<'up' | 'down' | 'left' | 'right', number>> = {};
+    for (const dir of ['up', 'down', 'left', 'right'] as const) {
+      const val = rawDirDist[dir];
+      if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+        movedDirDist[dir] = Number(val.toFixed(2));
+      }
+    }
     parsed.tutorial = {
       completed: false,
       skipped: false,
       step: normalizedStep,
       movedTiles: parsed.tutorial?.movedTiles ?? 0,
+      movedDirs,
+      movedDirDist,
       attacksLanded: parsed.tutorial?.attacksLanded ?? 0,
+      moveAbilityUsed: Boolean(parsed.tutorial?.moveAbilityUsed),
+      combatAbilityHits: parsed.tutorial?.combatAbilityHits ?? 0,
       abilityUsed: Boolean(parsed.tutorial?.abilityUsed),
       skillPracticed: Boolean(parsed.tutorial?.skillPracticed),
       visitedMenus,
@@ -510,7 +532,11 @@ export function createNewPlayer(
           skipped: false,
           step: 'move',
           movedTiles: 0,
+          movedDirs: [],
+          movedDirDist: {},
           attacksLanded: 0,
+          moveAbilityUsed: false,
+          combatAbilityHits: 0,
           abilityUsed: false,
           skillPracticed: false,
           visitedMenus: [],
