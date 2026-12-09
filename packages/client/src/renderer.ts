@@ -843,8 +843,11 @@ export class WorldRenderer {
     const tileAtlas = this.atlas.tileAtlas;
     const sceneryAtlas = this.atlas.sceneryAtlas;
     const isValenhold = this.map.id === 'valenhold';
-    const isMeadows = this.map.id === 'meadows';
-    const isCaldera = this.map.id === 'obsidian_caldera';
+    const isMeadows =
+      this.map.id === 'meadows' ||
+      this.map.id === 'briarwood_thicket' ||
+      this.map.id === 'goblin_outpost';
+    const isCaldera = this.map.id === 'obsidian_caldera' || this.map.id === 'caldera_core';
     const waterFrame = Math.floor(now / 420) % tileAtlas.waterFrames.length;
     const fountainFrame = Math.floor(now / 320) % tileAtlas.fountainFrames.length;
     const brazierFrame = Math.floor(now / 180) % sceneryAtlas.brazierFrames.length;
@@ -5172,25 +5175,25 @@ export class WorldRenderer {
       if (id === 'valenhold') {
         return { colors: ['#fbcfe8', '#fde68a', '#f9a8d4'], vx: 14, vy: 16, count: 22, glow: false, shape: 'petal' };
       }
-      if (id === 'meadows') {
+      if (id === 'meadows' || id === 'goblin_outpost') {
         return { colors: ['#fef08a', '#dcfce7', '#86efac'], vx: 18, vy: 10, count: 24, glow: false, shape: 'petal' };
       }
       if (id === 'mirrorlake' || id === 'starlight_cove') {
         return { colors: ['#bae6fd', '#7dd3fc', '#fef08a'], vx: 7, vy: -9, count: 24, glow: true, shape: 'sparkle' };
       }
-      if (id === 'whisperwood') {
+      if (id === 'whisperwood' || id === 'briarwood_thicket') {
         return { colors: ['#bef264', '#fde047', '#86efac'], vx: 6, vy: -8, count: 26, glow: true, shape: 'petal' };
       }
       if (id === 'ironpeak') {
         return { colors: ['#fb923c', '#fde047', '#f87171'], vx: 12, vy: -24, count: 24, glow: true, shape: 'ember' };
       }
-      if (id === 'obsidian_caldera') {
+      if (id === 'obsidian_caldera' || id === 'caldera_core') {
         return { colors: ['#ef4444', '#f97316', '#fde047'], vx: 14, vy: -36, count: 38, glow: true, shape: 'ember' };
       }
-      if (id === 'sunscorched_dunes') {
+      if (id === 'sunscorched_dunes' || id === 'mirage_canyon') {
         return { colors: ['#fde68a', '#fbbf24', '#fed7aa'], vx: 52, vy: 11, count: 28, glow: false, shape: 'wisp' };
       }
-      if (id === 'frostpeak_summit') {
+      if (id === 'frostpeak_summit' || id === 'glacier_ridge') {
         return { colors: ['#ffffff', '#e0f2fe', '#bae6fd'], vx: -18, vy: 36, count: 38, glow: false, shape: 'flake' };
       }
       return { colors: ['#c084fc', '#fb923c', '#94a3b8'], vx: 5, vy: -14, count: 22, glow: true, shape: 'ember' };
@@ -5360,7 +5363,7 @@ export class WorldRenderer {
               ? '#1e1924'
               : '#241e1a'
             : t === 'water'
-              ? this.map.id === 'obsidian_caldera'
+              ? this.map.id === 'obsidian_caldera' || this.map.id === 'caldera_core'
                 ? '#ea580c'
                 : '#24527a'
               : t === 'lava_crack'
@@ -5487,7 +5490,7 @@ export class WorldRenderer {
     stars: boolean;
   } {
     const id = this.map?.id ?? 'valenhold';
-    if (id === 'frostpeak_summit') {
+    if (id === 'frostpeak_summit' || id === 'glacier_ridge') {
       return {
         skyTop: '#0b1930',
         skyMid: '#183761',
@@ -5507,7 +5510,7 @@ export class WorldRenderer {
         stars: true
       };
     }
-    if (id === 'sunscorched_dunes') {
+    if (id === 'sunscorched_dunes' || id === 'mirage_canyon') {
       return {
         skyTop: '#4c2618',
         skyMid: '#94522a',
@@ -5567,7 +5570,7 @@ export class WorldRenderer {
         stars: true
       };
     }
-    if (id === 'obsidian_caldera') {
+    if (id === 'obsidian_caldera' || id === 'caldera_core') {
       return {
         skyTop: '#16080b',
         skyMid: '#3b1113',
@@ -5587,7 +5590,14 @@ export class WorldRenderer {
         stars: true
       };
     }
-    if (id === 'ruins' || id.startsWith('pq_') || id.startsWith('rift_') || id.startsWith('trial_')) {
+    if (
+      id === 'ruins' ||
+      id === 'sunken_catacombs' ||
+      id === 'ashen_citadel' ||
+      id.startsWith('pq_') ||
+      id.startsWith('rift_') ||
+      id.startsWith('trial_')
+    ) {
       return {
         skyTop: '#181024',
         skyMid: '#2d1b36',

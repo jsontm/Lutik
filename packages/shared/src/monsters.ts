@@ -152,17 +152,17 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
   meadow_skeleton: {
     id: 'meadow_skeleton',
     name: 'Skeleton Swordsman',
-    level: 2,
-    maxHp: 310,
-    attack: 13,
-    defense: 5,
+    level: 7,
+    maxHp: 490,
+    attack: 20,
+    defense: 8,
     attackRange: 1.65,
     attackCooldownMs: 1380,
     moveIntervalMs: 1320,
     aggroRange: 3.0,
-    xpReward: 46,
-    goldMin: 6,
-    goldMax: 14,
+    xpReward: 145,
+    goldMin: 12,
+    goldMax: 24,
     respawnMs: 15000,
     isBoss: false,
     sprite: 'skeleton_sword',
@@ -175,7 +175,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'oak_buckler', chance: 0.04 },
       { templateId: 'iron_coif', chance: 0.035 }
     ],
-    zoneTags: ['meadows']
+    zoneTags: ['sunken_catacombs', 'pq_crypt']
   },
   wild_boar: {
     id: 'wild_boar',
@@ -219,9 +219,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
   briar_spider: {
     id: 'briar_spider',
     name: 'Briar Spider',
-    level: 2,
-    maxHp: 300,
-    attack: 14,
+    level: 3,
+    maxHp: 320,
+    attack: 15,
     defense: 5,
     attackRange: 5.2,
     preferredRange: 4.6,
@@ -229,9 +229,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     attackCooldownMs: 1550,
     moveIntervalMs: 1560,
     aggroRange: 3.0,
-    xpReward: 50,
-    goldMin: 6,
-    goldMax: 14,
+    xpReward: 62,
+    goldMin: 7,
+    goldMax: 16,
     respawnMs: 16000,
     isBoss: false,
     sprite: 'spider',
@@ -253,7 +253,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'iron_runeblade', chance: 0.035 },
       { templateId: 'signet_of_lutik', chance: 0.02 }
     ],
-    zoneTags: ['meadows']
+    zoneTags: ['briarwood_thicket']
   },
   timber_wolf: {
     id: 'timber_wolf',
@@ -281,22 +281,22 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'ashwood_bow', chance: 0.035 },
       { templateId: 'signet_of_lutik', chance: 0.025 }
     ],
-    zoneTags: ['meadows']
+    zoneTags: ['briarwood_thicket']
   },
   goblin_cutthroat: {
     id: 'goblin_cutthroat',
     name: 'Goblin Footman',
-    level: 3,
-    maxHp: 390,
-    attack: 18,
-    defense: 7,
+    level: 5,
+    maxHp: 440,
+    attack: 19,
+    defense: 8,
     attackRange: 1.6,
     attackCooldownMs: 1280,
     moveIntervalMs: 1260,
     aggroRange: 3.0,
-    xpReward: 74,
-    goldMin: 9,
-    goldMax: 20,
+    xpReward: 108,
+    goldMin: 11,
+    goldMax: 22,
     respawnMs: 17000,
     isBoss: false,
     sprite: 'goblin_melee',
@@ -309,7 +309,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'valen_greatsword', chance: 0.03, luckBoost: 0.1 },
       { templateId: 'signet_of_lutik', chance: 0.025 }
     ],
-    zoneTags: ['meadows']
+    zoneTags: ['goblin_outpost']
   },
   moss_troll: {
     id: 'moss_troll',
@@ -337,24 +337,24 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'aegis_kite', chance: 0.035 },
       { templateId: 'signet_of_lutik', chance: 0.03 }
     ],
-    zoneTags: ['meadows']
+    zoneTags: ['briarwood_thicket']
   },
   goblin_scout: {
     id: 'goblin_scout',
     name: 'Goblin Raider',
-    level: 3,
-    maxHp: 410,
-    attack: 18,
-    defense: 7,
+    level: 6,
+    maxHp: 430,
+    attack: 20,
+    defense: 8,
     attackRange: 6.0,
     preferredRange: 5.2,
     rangedHoldChance: 0.6,
     attackCooldownMs: 1400,
     moveIntervalMs: 1440,
     aggroRange: 3.2,
-    xpReward: 78,
-    goldMin: 10,
-    goldMax: 20,
+    xpReward: 122,
+    goldMin: 12,
+    goldMax: 24,
     respawnMs: 18000,
     isBoss: false,
     sprite: 'goblin',
@@ -375,22 +375,22 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'windrunner_longbow', chance: 0.035, luckBoost: 0.1 },
       { templateId: 'signet_of_lutik', chance: 0.025 }
     ],
-    zoneTags: ['meadows']
+    zoneTags: ['goblin_outpost']
   },
   crypt_skeleton: {
     id: 'crypt_skeleton',
     name: 'Crypt Skeleton',
-    level: 10,
+    level: 8,
     maxHp: 620,
-    attack: 25,
-    defense: 11,
+    attack: 23,
+    defense: 10,
     attackRange: 1.7,
     attackCooldownMs: 1350,
     moveIntervalMs: 1440,
     aggroRange: 3.2,
-    xpReward: 210,
-    goldMin: 18,
-    goldMax: 34,
+    xpReward: 180,
+    goldMin: 16,
+    goldMax: 30,
     respawnMs: 19000,
     isBoss: false,
     sprite: 'skeleton',
@@ -406,12 +406,12 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'crown_of_embers', chance: 0.032, luckBoost: 0.15 },
       { templateId: 'crypt_gauntlets', chance: 0.03, luckBoost: 0.15 }
     ],
-    zoneTags: ['ruins', 'pq_crypt']
+    zoneTags: ['sunken_catacombs', 'pq_crypt']
   },
   orc_marauder: {
     id: 'orc_marauder',
     name: 'Ashen Orc Marauder',
-    level: 11,
+    level: 10,
     maxHp: 780,
     attack: 29,
     defense: 14,
@@ -464,12 +464,12 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'warden_plate', chance: 0.048, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'crown_of_embers', chance: 0.04, minRarity: 'uncommon', luckBoost: 0.22 }
     ],
-    zoneTags: ['ruins', 'pq_sanctum']
+    zoneTags: ['ashen_citadel', 'pq_sanctum']
   },
   bone_archer: {
     id: 'bone_archer',
     name: 'Bone Archer',
-    level: 10,
+    level: 9,
     maxHp: 520,
     attack: 23,
     defense: 9,
@@ -479,7 +479,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     attackCooldownMs: 1500,
     moveIntervalMs: 1500,
     aggroRange: 3.4,
-    xpReward: 220,
+    xpReward: 205,
     goldMin: 18,
     goldMax: 35,
     respawnMs: 19000,
@@ -502,7 +502,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'safe_charm', chance: 0.04 },
       { templateId: 'crown_of_embers', chance: 0.032, luckBoost: 0.15 }
     ],
-    zoneTags: ['ruins']
+    zoneTags: ['sunken_catacombs']
   },
   ember_imp: {
     id: 'ember_imp',
@@ -579,7 +579,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'eclipse_warbow', chance: 0.032, minRarity: 'uncommon', luckBoost: 0.25 },
       { templateId: 'archlich_scepter', chance: 0.032, minRarity: 'uncommon', luckBoost: 0.25 }
     ],
-    zoneTags: ['ruins', 'pq_sanctum']
+    zoneTags: ['ashen_citadel', 'pq_sanctum']
   },
   crypt_warden_boss: {
     id: 'crypt_warden_boss',
@@ -845,7 +845,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'dune_recurve', chance: 0.048, minRarity: 'rare', luckBoost: 0.25 },
       { templateId: 'sunfire_amulet', chance: 0.042, minRarity: 'rare', luckBoost: 0.25 }
     ],
-    zoneTags: ['sunscorched_dunes']
+    zoneTags: ['mirage_canyon']
   },
 
   // === Frostpeak Summit (Lv.22–30) ===
@@ -986,7 +986,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'aurora_greatbow', chance: 0.055, minRarity: 'rare', luckBoost: 0.35 },
       { templateId: 'frostcrown_mantle', chance: 0.05, minRarity: 'rare', luckBoost: 0.35 }
     ],
-    zoneTags: ['frostpeak_summit']
+    zoneTags: ['glacier_ridge']
   },
 
   // === Timed Overworld World Bosses ===
@@ -1319,7 +1319,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'caldera_ashbow', chance: 0.075, minRarity: 'epic', luckBoost: 0.55 },
       { templateId: 'caldera_magma_band', chance: 0.055, minRarity: 'epic', luckBoost: 0.65 }
     ],
-    zoneTags: ['obsidian_caldera']
+    zoneTags: ['caldera_core']
   },
   wb_caldera_wyrm: {
     id: 'wb_caldera_wyrm',

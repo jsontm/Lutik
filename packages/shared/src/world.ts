@@ -3300,9 +3300,14 @@ export class GameWorld {
       this.progressDailyBounty(killer, 'slay_monsters', 1, nowMs);
       if (
         zone.id === 'ruins' ||
+        zone.id === 'ashen_citadel' ||
         zone.id === 'ironpeak' ||
         zone.id === 'sunscorched_dunes' ||
-        zone.id === 'frostpeak_summit'
+        zone.id === 'mirage_canyon' ||
+        zone.id === 'frostpeak_summit' ||
+        zone.id === 'glacier_ridge' ||
+        zone.id === 'obsidian_caldera' ||
+        zone.id === 'caldera_core'
       ) {
         this.progressDailyBounty(killer, 'slay_frontier', 1, nowMs);
       }

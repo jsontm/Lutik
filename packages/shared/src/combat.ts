@@ -42,11 +42,11 @@ export interface DerivedCombatStats {
 
 export function xpForNextLevel(level: number): number {
   if (level <= 10) {
-    return Math.round(90 * Math.pow(level, 1.55) + 30 * level);
+    return Math.round(220 * Math.pow(level, 1.62) + 80 * level);
   }
-  const lv10Base = Math.round(90 * Math.pow(10, 1.55) + 30 * 10); // 3,493
+  const lv10Base = Math.round(220 * Math.pow(10, 1.62) + 80 * 10); // 9,975
   const over = level - 10;
-  return Math.round(lv10Base + over * 380 + Math.pow(over, 1.3) * 45);
+  return Math.round(lv10Base + over * 1050 + Math.pow(over, 1.38) * 140);
 }
 
 export function skillXpForNext(skillLevel: number): number {

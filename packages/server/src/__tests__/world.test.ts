@@ -87,6 +87,7 @@ import {
   OVERWORLD_BLUEPRINTS,
   PLAYER_SPEED_TILES_PER_SEC,
   PLAYER_TITLES,
+  PQ_DEFINITIONS,
   QUEST_LIST,
   RARITY_TABLE,
   rollPlayerDamage,
@@ -646,19 +647,20 @@ describe('Lutik MMORPG Core Systems', () => {
       return st && st.type === 'state' ? st.snapshot : null;
     };
 
-    // Enter Whispering Meadows
+    // Enter Whispering Meadows -> Briarwood Thicket for Briar Spider 2-shot venom V-spread dodge test
     ranger.x = 22;
     ranger.y = 8;
-    world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 950);
+    ranger.x = 26;
+    ranger.y = 9;
+    world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_meadows_briarwood' }, 1000);
     world.tick(1050);
 
     const spider = getSnap()!.monsters.find((m) => m.templateId === 'briar_spider')!;
-    const firstSlime = getSnap()!.monsters.find((m) => m.templateId === 'emerald_slime')!;
     expect(spider).toBeTruthy();
-    expect(firstSlime).toBeTruthy();
-    const meadowsZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string }> }> }).zones.get('meadows')!;
-    for (const m of Array.from(meadowsZone.monsters.values())) {
-      if (m.id !== spider.id && m.id !== firstSlime.id) meadowsZone.monsters.delete(m.id);
+    const briarZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string }> }> }).zones.get('briarwood_thicket')!;
+    for (const m of Array.from(briarZone.monsters.values())) {
+      if (m.id !== spider.id) briarZone.monsters.delete(m.id);
     }
 
     // Stand 2.8 tiles west of Briar Spider (inside its tightened 3.0 aggroRange) so it fires a 2-shot venom V-spread
@@ -687,9 +689,17 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, firedAt + 1400);
     expect(ranger.hp).toBe(hpStart); // Completely dodged!
 
-    // Now stand still in front of an Emerald Slime (inside its tightened 2.6 aggroRange) and verify un-dodged enemy projectiles DO deal damage!
+    // Now return to Whispering Meadows, stand still in front of an Emerald Slime (inside its tightened 2.6 aggroRange), and verify un-dodged enemy projectiles DO deal damage!
+    ranger.x = 1;
+    ranger.y = 9;
+    world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_briarwood_meadows' }, 3950);
+    world.tick(4000);
     const slime = getSnap()!.monsters.find((m) => m.templateId === 'emerald_slime')!;
     expect(slime).toBeTruthy();
+    const meadowsZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string }> }> }).zones.get('meadows')!;
+    for (const m of Array.from(meadowsZone.monsters.values())) {
+      if (m.id !== slime.id) meadowsZone.monsters.delete(m.id);
+    }
     ranger.x = slime.x - 2.3;
     ranger.y = slime.y;
     for (let t = 4050; t <= 8200; t += 50) {
@@ -1241,7 +1251,12 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(soloBoar.x).toBeLessThan(soloBoarStartX - 2.0);
     expect(dodger.hp).toBe(hpBeforeDodge); // Completely sidestepped the Wild Boar charge!
 
-    // 3. Briar Spider shoots themed 'web' balls and sets ranged attack animation fields
+    // 3. Enter Briarwood Thicket: Briar Spider shoots themed 'web' balls and sets ranged attack animation fields
+    knight.x = 26;
+    knight.y = 9;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_meadows_briarwood' }, 4900);
+    world.tick(4950);
+
     const spider = getSnap()!.monsters.find((m) => m.templateId === 'briar_spider')!;
     expect(spider).toBeTruthy();
     knight.x = spider.x - 2.8;
@@ -1290,11 +1305,17 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(sawWolfSlashFx).toBe(true);
     expect(knight.hp).toBeLessThan(hpBeforeWolf);
 
-    // 5. Enter Ashen Ruins: Ashen Golem triggers telegraphed Seismic Slam (zero projectiles!) & Bone Archer shoots cursed bone arrows
-    knight.x = 26;
+    // 5. Enter Ashen Citadel via Meadows -> Ruins -> Ashen Citadel: Ashen Golem triggers telegraphed Seismic Slam (zero projectiles!)
+    knight.x = 1;
     knight.y = 9;
     knight.hp = 400;
-    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_meadows_ruins' }, 9300);
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_briarwood_meadows' }, 9250);
+    knight.x = 14;
+    knight.y = 18;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_meadows_ruins' }, 9280);
+    knight.x = 11;
+    knight.y = 18;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_ruins_citadel' }, 9300);
     world.tick(9350);
 
     const golem = getSnap()!.monsters.find((m) => m.templateId === 'iron_golem')!;
@@ -1321,6 +1342,15 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(sawGolemTelegraph).toBe(true);
     expect(sawGolemSlamAnim).toBe(true);
     expect(knight.hp).toBeLessThan(hpBeforeSlam);
+
+    // 6. Enter Sunken Catacombs via Ruins -> Catacombs: Bone Archer shoots cursed bone arrows
+    knight.x = 13;
+    knight.y = 1;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_citadel_ruins' }, 11620);
+    knight.x = 24;
+    knight.y = 3;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 11650);
+    world.tick(11680);
 
     const archer = getSnap()!.monsters.find((m) => m.templateId === 'bone_archer')!;
     expect(archer).toBeTruthy();
@@ -1856,12 +1886,17 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(hero.quests?.quest_woodsmans_edge?.stage).toBe(1);
 
-    // Kill 2 Briar Spiders in Whispering Meadows (stage 1 -> 2)
+    // Kill 2 Briar Spiders in Briarwood Thicket (stage 1 -> 2)
     hero.x = 22;
     hero.y = 8;
     now += 200;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, now);
-    const spiders = Array.from(meadowsZone.monsters.values()).filter((m) => m.templateId === 'briar_spider').slice(0, 2);
+    hero.x = 26;
+    hero.y = 9;
+    now += 200;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_meadows_briarwood' }, now);
+    const briarwoodZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; hp: number; x: number; y: number }> }> }).zones.get('briarwood_thicket')!;
+    const spiders = Array.from(briarwoodZone.monsters.values()).filter((m) => m.templateId === 'briar_spider').slice(0, 2);
     expect(spiders.length).toBe(2);
     for (const spider of spiders) {
       spider.hp = 1;
@@ -1875,6 +1910,10 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.quests?.quest_woodsmans_edge?.stage).toBe(2);
 
     // Return to Forester Rowan -> completes The Woodsman's Edge + Iron Hatchet + woodcutting_axes unlock!
+    hero.x = 1;
+    hero.y = 9;
+    now += 200;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_briarwood_meadows' }, now);
     hero.x = 1;
     hero.y = 9;
     now += 200;
@@ -2527,10 +2566,10 @@ describe('Lutik MMORPG Core Systems', () => {
       1300
     );
 
-    // Stage 2: Slay 2 Timber Wolves in Whispering Meadows
-    hero.zoneId = 'meadows';
-    const meadowsZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; hp: number; x: number; y: number }> }> }).zones.get('meadows')!;
-    const wolves = Array.from(meadowsZone.monsters.values()).filter((m) => m.templateId === 'timber_wolf');
+    // Stage 2: Slay 2 Timber Wolves in Briarwood Thicket
+    hero.zoneId = 'briarwood_thicket';
+    const briarwoodZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; hp: number; x: number; y: number }> }> }).zones.get('briarwood_thicket')!;
+    const wolves = Array.from(briarwoodZone.monsters.values()).filter((m) => m.templateId === 'timber_wolf');
     expect(wolves.length).toBeGreaterThanOrEqual(2);
     for (let i = 0; i < 2; i++) {
       const w = wolves[i];
@@ -2956,8 +2995,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(knight.buffs.some((b) => b.id === 'aura_protection')).toBe(true);
 
     // 3. Negative Debuff: Briar Spider inflicts Venom Poison (DoT) and Crypt Skeleton inflicts Crypt Chill (slow)
-    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; name: string; x: number; y: number; level: number }> }> }).zones.get('meadows')!;
-    const spider = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'briar_spider')!;
+    const briarwood = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; name: string; x: number; y: number; level: number }> }> }).zones.get('briarwood_thicket')!;
+    const spider = Array.from(briarwood.monsters.values()).find((m) => m.templateId === 'briar_spider')!;
     expect(spider).toBeTruthy();
     const internalWorld = world as unknown as {
       players: Map<string, { lastRegenAt: number; lastCombatAt: number }>;
@@ -2966,7 +3005,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const wizSp = internalWorld.players.get(wiz.id)!;
     wiz.hp = wiz.maxHp;
     wiz.shieldHp = 0;
-    internalWorld.applyMonsterHitToPlayer(spider, 24, wizSp, meadows, 2000);
+    internalWorld.applyMonsterHitToPlayer(spider, 24, wizSp, briarwood, 2000);
     const poisonBuff = wiz.buffs.find((b) => b.id === 'debuff_poison');
     expect(poisonBuff).toBeTruthy();
     expect(poisonBuff?.kind).toBe('debuff');
@@ -2982,10 +3021,10 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // Crypt Skeleton hit inflicts Crypt Chill (-25% move speed)
     const speedBeforeChill = getPlayerMoveSpeedMultiplier(wiz, 4200);
-    const ruins = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; name: string; x: number; y: number; level: number }> }> }).zones.get('ruins')!;
-    const skel = Array.from(ruins.monsters.values()).find((m) => m.templateId === 'crypt_skeleton')!;
-    wiz.zoneId = 'ruins';
-    internalWorld.applyMonsterHitToPlayer(skel, 30, wizSp, ruins, 4200);
+    const catacombs = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string; templateId: string; name: string; x: number; y: number; level: number }> }> }).zones.get('sunken_catacombs')!;
+    const skel = Array.from(catacombs.monsters.values()).find((m) => m.templateId === 'crypt_skeleton')!;
+    wiz.zoneId = 'sunken_catacombs';
+    internalWorld.applyMonsterHitToPlayer(skel, 30, wizSp, catacombs, 4200);
     expect(wiz.buffs.some((b) => b.id === 'debuff_chill' && b.kind === 'debuff')).toBe(true);
     expect(getPlayerMoveSpeedMultiplier(wiz, 4250)).toBeLessThan(speedBeforeChill);
   });
@@ -4722,10 +4761,24 @@ describe('Lutik MMORPG Core Systems', () => {
     }
     expect(MONSTER_TEMPLATES.meadow_skeleton.name).toBe('Skeleton Swordsman');
 
-    // 3. Verify melee enemies are the overwhelming majority (>= 68%) in every combat biome
-    for (const zoneId of ['meadows', 'ruins', 'sunscorched_dunes', 'frostpeak_summit']) {
+    // 3. Verify melee enemies are the clear majority (>= 66%) with relaxed density (6-7 spawns, 2-3 species) across all 12 combat biomes
+    for (const zoneId of [
+      'meadows',
+      'briarwood_thicket',
+      'goblin_outpost',
+      'sunken_catacombs',
+      'ruins',
+      'ashen_citadel',
+      'sunscorched_dunes',
+      'mirage_canyon',
+      'frostpeak_summit',
+      'glacier_ridge',
+      'obsidian_caldera',
+      'caldera_core'
+    ]) {
       const spawns = OVERWORLD_BLUEPRINTS[zoneId].spawns;
-      expect(spawns.length).toBeGreaterThanOrEqual(10);
+      expect(spawns.length, `${zoneId} calm overworld density`).toBeGreaterThanOrEqual(6);
+      expect(spawns.length, `${zoneId} calm overworld density`).toBeLessThanOrEqual(7);
       let meleeCount = 0;
       let rangedCount = 0;
       for (const sp of spawns) {
@@ -4733,28 +4786,31 @@ describe('Lutik MMORPG Core Systems', () => {
         if (tpl.projectile) rangedCount += 1;
         else meleeCount += 1;
       }
-      expect(meleeCount).toBeGreaterThan(rangedCount * 2);
-      expect(meleeCount / (meleeCount + rangedCount)).toBeGreaterThanOrEqual(0.68);
+      expect(meleeCount, `${zoneId} melee dominance`).toBeGreaterThanOrEqual(rangedCount * 2);
+      expect(meleeCount / (meleeCount + rangedCount), `${zoneId} melee ratio`).toBeGreaterThanOrEqual(0.66);
     }
 
-    // 4. Verify Skeleton Swordsman actively walks up to a player and strikes in melee without shooting projectiles
+    // 4. Verify Skeleton Swordsman actively walks up to a player in Sunken Catacombs and strikes in melee without shooting projectiles
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('MeleeCheck', 'ranger', (m) => msgs.push(m));
     hero.hp = 500;
     hero.maxHp = 500;
-    hero.x = 22;
-    hero.y = 8;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    hero.x = 11;
+    hero.y = 16;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
+    hero.x = 24;
+    hero.y = 3;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
     world.tick(1050);
 
     type MonMob = { id: string; templateId: string; x: number; y: number };
-    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, MonMob> }> }).zones.get('meadows')!;
-    const skel = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
+    const catacombs = (world as unknown as { zones: Map<string, { monsters: Map<string, MonMob> }> }).zones.get('sunken_catacombs')!;
+    const skel = Array.from(catacombs.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
     expect(skel).toBeTruthy();
-    for (const m of Array.from(meadows.monsters.values())) {
-      if (m.id !== skel.id) meadows.monsters.delete(m.id);
+    for (const m of Array.from(catacombs.monsters.values())) {
+      if (m.id !== skel.id) catacombs.monsters.delete(m.id);
     }
 
     // Stand 2.8 tiles away (inside tightened 3.0 aggroRange, outside melee range) -> skeleton walks right up and swings!
@@ -4797,13 +4853,19 @@ describe('Lutik MMORPG Core Systems', () => {
     const allBound = (knight.actionBars ?? []).flat();
     expect(allBound).toContain('knight_mystic_taunt');
 
-    // Move both into Whispering Meadows and isolate one Skeleton Swordsman
-    knight.x = 22;
-    knight.y = 8;
-    wizard.x = 22;
-    wizard.y = 8;
-    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
-    world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    // Move both into Sunken Catacombs and isolate one Skeleton Swordsman
+    knight.x = 11;
+    knight.y = 16;
+    wizard.x = 11;
+    wizard.y = 16;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
+    world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
+    knight.x = 24;
+    knight.y = 3;
+    wizard.x = 24;
+    wizard.y = 3;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
+    world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
     world.tick(1050);
 
     type MonAggro = {
@@ -4817,11 +4879,11 @@ describe('Lutik MMORPG Core Systems', () => {
       tauntedById?: string;
       tauntUntil?: number;
     };
-    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, MonAggro> }> }).zones.get('meadows')!;
-    const skel = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
+    const catacombs = (world as unknown as { zones: Map<string, { monsters: Map<string, MonAggro> }> }).zones.get('sunken_catacombs')!;
+    const skel = Array.from(catacombs.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
     expect(skel).toBeTruthy();
-    for (const m of Array.from(meadows.monsters.values())) {
-      if (m.id !== skel.id) meadows.monsters.delete(m.id);
+    for (const m of Array.from(catacombs.monsters.values())) {
+      if (m.id !== skel.id) catacombs.monsters.delete(m.id);
     }
 
     // Place Wizard 4.0 tiles east (attacking from range) and Knight 5.5 tiles west (outside passive aggro initially)
@@ -5242,7 +5304,12 @@ describe('Lutik MMORPG Core Systems', () => {
     const observer = await idleWorld.addPlayer('CalmWatcher', 'ranger', (m) => idleMsgs.push(m));
     observer.x = 22;
     observer.y = 8;
-    idleWorld.handleMessage(observer.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    observer.x = 11;
+    observer.y = 16;
+    idleWorld.handleMessage(observer.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
+    observer.x = 24;
+    observer.y = 3;
+    idleWorld.handleMessage(observer.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
     idleWorld.tick(1050);
 
     type MonDebug = {
@@ -5255,14 +5322,14 @@ describe('Lutik MMORPG Core Systems', () => {
       targetPlayerId: string | null;
       threatTable: Map<string, number>;
     };
-    const idleZone = (idleWorld as unknown as { zones: Map<string, { monsters: Map<string, MonDebug> }> }).zones.get('meadows')!;
+    const idleZone = (idleWorld as unknown as { zones: Map<string, { monsters: Map<string, MonDebug> }> }).zones.get('sunken_catacombs')!;
     const idleSkel = Array.from(idleZone.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
     for (const m of Array.from(idleZone.monsters.values())) {
       if (m.id !== idleSkel.id) idleZone.monsters.delete(m.id);
     }
-    // Stand well outside aggroRange & leashRange (> 18 tiles away) and ensure skeleton starts calmly unaggroed
-    observer.x = 24;
-    observer.y = 16;
+    // Stand well outside aggroRange & leashRange (> 14 tiles away) and ensure skeleton starts calmly unaggroed
+    observer.x = 2;
+    observer.y = 17;
     idleSkel.targetPlayerId = null;
     idleSkel.threatTable.clear();
 
@@ -5294,12 +5361,15 @@ describe('Lutik MMORPG Core Systems', () => {
     const runner = await chaseWorld.addPlayer('SmoothChase', 'knight', (m) => chaseMsgs.push(m));
     runner.hp = 500;
     runner.maxHp = 500;
-    runner.x = 22;
-    runner.y = 8;
-    chaseWorld.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    runner.x = 11;
+    runner.y = 16;
+    chaseWorld.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
+    runner.x = 24;
+    runner.y = 3;
+    chaseWorld.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
     chaseWorld.tick(1050);
 
-    const chaseZone = (chaseWorld as unknown as { zones: Map<string, { monsters: Map<string, MonDebug> }> }).zones.get('meadows')!;
+    const chaseZone = (chaseWorld as unknown as { zones: Map<string, { monsters: Map<string, MonDebug> }> }).zones.get('sunken_catacombs')!;
     const skel = Array.from(chaseZone.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
     for (const m of Array.from(chaseZone.monsters.values())) {
       if (m.id !== skel.id) chaseZone.monsters.delete(m.id);
@@ -5415,9 +5485,12 @@ describe('Lutik MMORPG Core Systems', () => {
     const ranger = await world.addPlayer('CarefulPuller', 'ranger', (m) => msgs.push(m));
     ranger.hp = 400;
     ranger.maxHp = 400;
-    ranger.x = 22;
-    ranger.y = 8;
-    world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    ranger.x = 11;
+    ranger.y = 16;
+    world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
+    ranger.x = 24;
+    ranger.y = 3;
+    world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
     world.tick(1050);
 
     type MobDebug = {
@@ -5429,10 +5502,10 @@ describe('Lutik MMORPG Core Systems', () => {
       targetPlayerId: string | null;
       threatTable: Map<string, number>;
     };
-    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get('meadows')!;
-    const skel = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
-    for (const m of Array.from(meadows.monsters.values())) {
-      if (m.id !== skel.id) meadows.monsters.delete(m.id);
+    const catacombs = (world as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get('sunken_catacombs')!;
+    const skel = Array.from(catacombs.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
+    for (const m of Array.from(catacombs.monsters.values())) {
+      if (m.id !== skel.id) catacombs.monsters.delete(m.id);
     }
     skel.x = 12;
     skel.y = 9;
@@ -5517,9 +5590,12 @@ describe('Lutik MMORPG Core Systems', () => {
     const holdHero = await holdSpiderWorld.addPlayer('SpiderHold', 'ranger', () => {});
     holdHero.x = 22;
     holdHero.y = 8;
-    holdSpiderWorld.handleMessage(holdHero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    holdSpiderWorld.handleMessage(holdHero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 950);
+    holdHero.x = 26;
+    holdHero.y = 9;
+    holdSpiderWorld.handleMessage(holdHero.id, { type: 'use_portal', portalId: 'portal_meadows_briarwood' }, 1000);
     holdSpiderWorld.tick(1050);
-    const hZone = (holdSpiderWorld as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get('meadows')!;
+    const hZone = (holdSpiderWorld as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get('briarwood_thicket')!;
     const holdSpider = Array.from(hZone.monsters.values()).find((m) => m.templateId === 'briar_spider')!;
     for (const m of Array.from(hZone.monsters.values())) {
       if (m.id !== holdSpider.id) hZone.monsters.delete(m.id);
@@ -5541,9 +5617,12 @@ describe('Lutik MMORPG Core Systems', () => {
     const advHero = await advanceSpiderWorld.addPlayer('SpiderAdv', 'ranger', () => {});
     advHero.x = 22;
     advHero.y = 8;
-    advanceSpiderWorld.handleMessage(advHero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    advanceSpiderWorld.handleMessage(advHero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 950);
+    advHero.x = 26;
+    advHero.y = 9;
+    advanceSpiderWorld.handleMessage(advHero.id, { type: 'use_portal', portalId: 'portal_meadows_briarwood' }, 1000);
     advanceSpiderWorld.tick(1050);
-    const aZone = (advanceSpiderWorld as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get('meadows')!;
+    const aZone = (advanceSpiderWorld as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get('briarwood_thicket')!;
     const advSpider = Array.from(aZone.monsters.values()).find((m) => m.templateId === 'briar_spider')!;
     for (const m of Array.from(aZone.monsters.values())) {
       if (m.id !== advSpider.id) aZone.monsters.delete(m.id);
@@ -5721,8 +5800,9 @@ describe('Lutik MMORPG Core Systems', () => {
       returningToSpawn: boolean;
     };
     const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, ReturnMobDebug> }> }).zones.get('meadows')!;
-    const skel = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
-    const boar = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'wild_boar')!;
+    const boars = Array.from(meadows.monsters.values()).filter((m) => m.templateId === 'wild_boar');
+    const skel = boars[0]!;
+    const boar = boars[1]!;
     expect(skel && boar).toBeTruthy();
     for (const m of Array.from(meadows.monsters.values())) {
       if (m.id !== skel.id && m.id !== boar.id) meadows.monsters.delete(m.id);
@@ -5850,10 +5930,13 @@ describe('Lutik MMORPG Core Systems', () => {
     runner.hp = runner.maxHp = 900;
     tank.hp = tank.maxHp = 900;
 
-    runner.x = 22;
-    runner.y = 8;
-    world.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
-    expect(runner.zoneId).toBe('meadows');
+    runner.x = 11;
+    runner.y = 16;
+    world.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 900);
+    runner.x = 24;
+    runner.y = 3;
+    world.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
+    expect(runner.zoneId).toBe('sunken_catacombs');
     world.tick(1050);
 
     type PersistentMob = {
@@ -5869,22 +5952,22 @@ describe('Lutik MMORPG Core Systems', () => {
       threatTable: Map<string, number>;
       returningToSpawn: boolean;
     };
-    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, PersistentMob> }> }).zones.get('meadows')!;
-    const skel = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
+    const catacombs = (world as unknown as { zones: Map<string, { monsters: Map<string, PersistentMob> }> }).zones.get('sunken_catacombs')!;
+    const skel = Array.from(catacombs.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
     expect(skel).toBeTruthy();
-    for (const m of Array.from(meadows.monsters.values())) {
-      if (m.id !== skel.id) meadows.monsters.delete(m.id);
+    for (const m of Array.from(catacombs.monsters.values())) {
+      if (m.id !== skel.id) catacombs.monsters.delete(m.id);
     }
 
-    // 1. Drag skeleton 14 tiles away from spawn AND move player 15+ tiles away across the zone:
+    // 1. Drag skeleton 10 tiles away from spawn AND move player 15+ tiles away across the zone:
     //    aggro must stay locked on KiteRunner without unaggroing or walking back to spawn!
-    skel.x = Math.min(24, skel.homeX + 14.0);
-    skel.y = skel.homeY;
+    skel.x = 24;
+    skel.y = 9;
     skel.hp = Math.floor(skel.maxHp * 0.4);
     skel.targetPlayerId = runner.id;
     skel.threatTable.set(runner.id, 150);
     runner.x = 2.5;
-    runner.y = 14.5;
+    runner.y = 9.5;
 
     for (let t = 1150; t <= 4150; t += 150) {
       world.tick(t);
@@ -5894,9 +5977,12 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(skel.threatTable.has(runner.id)).toBe(true);
 
     // 2. Another player enters the zone and pulls aggro via Knight Provoking Taunt -> switches cleanly!
-    tank.x = 22;
-    tank.y = 8;
-    world.handleMessage(tank.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 4200);
+    tank.x = 11;
+    tank.y = 16;
+    world.handleMessage(tank.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 4180);
+    tank.x = 24;
+    tank.y = 3;
+    world.handleMessage(tank.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 4200);
     tank.x = skel.x - 1.5;
     tank.y = skel.y;
     world.handleMessage(tank.id, { type: 'cast_spell', spellId: 'knight_mystic_taunt' }, 4250);
@@ -5905,13 +5991,13 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(skel.returningToSpawn).toBe(false);
 
     // 3. Both players exit the zone -> monster immediately unaggros, walks back to spawn & regenerates HP!
-    const homePortal = OVERWORLD_BLUEPRINTS.meadows.map.portals.find((p) => p.targetZoneId === 'valenhold')!;
-    runner.x = homePortal.x;
-    runner.y = homePortal.y;
-    tank.x = homePortal.x;
-    tank.y = homePortal.y;
-    world.handleMessage(runner.id, { type: 'use_portal', portalId: homePortal.id }, 4400);
-    world.handleMessage(tank.id, { type: 'use_portal', portalId: homePortal.id }, 4400);
+    const exitPortal = OVERWORLD_BLUEPRINTS.sunken_catacombs.map.portals.find((p) => p.targetZoneId === 'ruins')!;
+    runner.x = exitPortal.x;
+    runner.y = exitPortal.y;
+    tank.x = exitPortal.x;
+    tank.y = exitPortal.y;
+    world.handleMessage(runner.id, { type: 'use_portal', portalId: exitPortal.id }, 4400);
+    world.handleMessage(tank.id, { type: 'use_portal', portalId: exitPortal.id }, 4400);
     expect(skel.targetPlayerId).toBeNull();
     expect(skel.threatTable.size).toBe(0);
     expect(skel.returningToSpawn).toBe(true);
@@ -5927,9 +6013,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(Math.hypot(skel.x - skel.homeX, skel.y - skel.homeY)).toBeLessThanOrEqual(0.25);
 
     // 4. Monster death clears aggro cleanly and respawns calm
-    runner.x = 22;
-    runner.y = 8;
-    world.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 18_100);
+    runner.x = 24;
+    runner.y = 3;
+    world.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 18_100);
     skel.hp = 1;
     skel.targetPlayerId = runner.id;
     skel.threatTable.set(runner.id, 100);
@@ -5988,8 +6074,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(ITEM_TEMPLATES.dune_recurve?.classRestriction).toBe('ranger');
     expect(ITEM_TEMPLATES.glacier_greatsword?.classRestriction).toBe('knight');
     expect(ITEM_TEMPLATES.ascendant_signet?.slot).toBe('ring');
-    expect(xpForNextLevel(10)).toBe(3493);
-    expect(xpForNextLevel(25)).toBeLessThan(12_000);
+    expect(xpForNextLevel(10)).toBe(9971);
+    expect(xpForNextLevel(25)).toBeGreaterThan(25_000);
 
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.3);
@@ -6140,20 +6226,26 @@ describe('Lutik MMORPG Core Systems', () => {
     knight.hp = knight.maxHp = 500;
     wizard.hp = wizard.maxHp = 500;
 
-    knight.x = 22;
-    knight.y = 8;
-    wizard.x = 22;
-    wizard.y = 8;
-    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
-    world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    knight.x = 11;
+    knight.y = 16;
+    wizard.x = 11;
+    wizard.y = 16;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 900);
+    world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 900);
+    knight.x = 24;
+    knight.y = 3;
+    wizard.x = 24;
+    wizard.y = 3;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
+    world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
     world.tick(1050);
 
     type MonRef = { id: string; templateId: string; x: number; y: number };
-    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, MonRef> }> }).zones.get('meadows')!;
-    const skel = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
+    const catacombs = (world as unknown as { zones: Map<string, { monsters: Map<string, MonRef> }> }).zones.get('sunken_catacombs')!;
+    const skel = Array.from(catacombs.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
     expect(skel).toBeTruthy();
-    for (const m of Array.from(meadows.monsters.values())) {
-      if (m.id !== skel.id) meadows.monsters.delete(m.id);
+    for (const m of Array.from(catacombs.monsters.values())) {
+      if (m.id !== skel.id) catacombs.monsters.delete(m.id);
     }
 
     // 1. Calm monster: targetPlayerId/Name are null -> inline micro-tag stays hidden (null)
@@ -6614,6 +6706,110 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'guild_activate_banner' }, 1600);
     expect(hero.buffs.some((b) => b.id === 'guild_sovereign_banner')).toBe(true);
     expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Sovereign Banner'))).toBe(true);
+  });
+
+  it('enforces relaxed overworld density (2-3 enemy types per zone), moves skeletons to Sunken Catacombs, connects all 7 new combat zones, keeps PQ dungeons high-density, and lengthens leveling', async () => {
+    const allCombatZones = [
+      'meadows',
+      'briarwood_thicket',
+      'goblin_outpost',
+      'sunken_catacombs',
+      'ruins',
+      'ashen_citadel',
+      'sunscorched_dunes',
+      'mirage_canyon',
+      'frostpeak_summit',
+      'glacier_ridge',
+      'obsidian_caldera',
+      'caldera_core'
+    ] as const;
+
+    // 1. Every overworld combat zone has relaxed density (6-7 spawns), 2-3 distinct enemy types, and a World Map entry
+    for (const zoneId of allCombatZones) {
+      const bp = OVERWORLD_BLUEPRINTS[zoneId];
+      expect(bp, `Missing blueprint ${zoneId}`).toBeTruthy();
+      expect(WORLD_MAP_ZONE_MAP[zoneId], `Missing World Map entry ${zoneId}`).toBeTruthy();
+      expect(bp.spawns.length, `${zoneId} spawn density`).toBeGreaterThanOrEqual(6);
+      expect(bp.spawns.length, `${zoneId} spawn density`).toBeLessThanOrEqual(7);
+      const species = new Set(bp.spawns.map((s) => s.templateId));
+      expect(species.size, `${zoneId} species variety`).toBeGreaterThanOrEqual(2);
+      expect(species.size, `${zoneId} species variety`).toBeLessThanOrEqual(3);
+    }
+
+    // 2. Whispering Meadows (starter Lv.1-2) has ZERO skeletons and strictly calm density (6 mobs: Slimes & Boars)
+    const meadowSpecies = new Set(OVERWORLD_BLUEPRINTS.meadows.spawns.map((s) => s.templateId));
+    expect(OVERWORLD_BLUEPRINTS.meadows.spawns.length).toBe(6);
+    expect(meadowSpecies.has('meadow_skeleton')).toBe(false);
+    expect(meadowSpecies.has('crypt_skeleton')).toBe(false);
+    expect(meadowSpecies.has('bone_archer')).toBe(false);
+    expect(meadowSpecies.has('emerald_slime')).toBe(true);
+    expect(meadowSpecies.has('wild_boar')).toBe(true);
+
+    // 3. Sunken Catacombs is the dedicated Skeleton Dungeon ('bone' signposts) housing all 3 skeleton types
+    expect(getZoneSignpostTheme(OVERWORLD_BLUEPRINTS.sunken_catacombs.map)).toBe('bone');
+    const catacombSpecies = new Set(OVERWORLD_BLUEPRINTS.sunken_catacombs.spawns.map((s) => s.templateId));
+    expect(catacombSpecies).toEqual(new Set(['meadow_skeleton', 'crypt_skeleton', 'bone_archer']));
+
+    // 4. All 17 overworld zones exist on the World Map with non-overlapping coordinates
+    expect(Object.keys(OVERWORLD_BLUEPRINTS).length).toBe(17);
+    expect(WORLD_MAP_ZONES.length).toBe(17);
+
+    // 5. Cooperative Party Quest Dungeons retain higher enemy density (>= 8 Stage 1 spawns) for multi-player groups
+    for (const pq of Object.values(PQ_DEFINITIONS)) {
+      const stage1 = pq.stages[0];
+      expect(stage1, `${pq.id} stage 1`).toBeTruthy();
+      expect(stage1.spawns.length, `${pq.id} Stage 1 density`).toBeGreaterThanOrEqual(8);
+    }
+
+    // 6. Longer RPG leveling curve: Lv.1->2 requires 300 XP, Lv.10->11 > 9,000 XP, strictly monotonic, and updates saved heroes
+    expect(xpForNextLevel(1)).toBe(300);
+    expect(xpForNextLevel(5)).toBeGreaterThan(3000);
+    expect(xpForNextLevel(10)).toBeGreaterThan(9000);
+    for (let lv = 1; lv < 50; lv++) {
+      expect(xpForNextLevel(lv + 1)).toBeGreaterThan(xpForNextLevel(lv));
+    }
+
+    // 7. Seamless end-to-end overworld traversal through all 7 new combat zones via edge portals!
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const explorer = await world.addPlayer('RealmWalker', 'knight', () => {});
+    const legacyLoaded = normalizeLoadedPlayer({
+      ...structuredClone(explorer),
+      level: 4,
+      xp: 0,
+      xpToNext: 120
+    });
+    expect(legacyLoaded.xpToNext).toBe(xpForNextLevel(4));
+    const chain: Array<{ portalId: string; expectedZone: string }> = [
+      { portalId: 'portal_to_meadows', expectedZone: 'meadows' },
+      { portalId: 'portal_meadows_briarwood', expectedZone: 'briarwood_thicket' },
+      { portalId: 'portal_briarwood_goblin', expectedZone: 'goblin_outpost' },
+      { portalId: 'portal_goblin_catacombs', expectedZone: 'sunken_catacombs' },
+      { portalId: 'portal_catacombs_ruins', expectedZone: 'ruins' },
+      { portalId: 'portal_ruins_citadel', expectedZone: 'ashen_citadel' },
+      { portalId: 'portal_citadel_dunes', expectedZone: 'sunscorched_dunes' },
+      { portalId: 'portal_dunes_mirage', expectedZone: 'mirage_canyon' },
+      { portalId: 'portal_mirage_frostpeak', expectedZone: 'frostpeak_summit' },
+      { portalId: 'portal_frostpeak_glacier', expectedZone: 'glacier_ridge' },
+      { portalId: 'portal_glacier_caldera', expectedZone: 'obsidian_caldera' },
+      { portalId: 'portal_caldera_core', expectedZone: 'caldera_core' }
+    ];
+    let t = 1000;
+    for (const step of chain) {
+      const curBp = OVERWORLD_BLUEPRINTS[explorer.zoneId];
+      const portal = curBp.map.portals.find((p) => p.id === step.portalId);
+      expect(portal, `Missing ${step.portalId} in ${explorer.zoneId}`).toBeTruthy();
+      explorer.x = portal!.x;
+      explorer.y = portal!.y;
+      world.handleMessage(explorer.id, { type: 'use_portal', portalId: step.portalId }, t);
+      t += 200;
+      expect(explorer.zoneId).toBe(step.expectedZone);
+    }
+
+    // Bestiary surfaces entries for new zones including Sunken Catacombs & Caldera Core
+    const bestiary = getBestiaryEntries(explorer);
+    expect(bestiary.some((b) => b.templateId === 'meadow_skeleton' && b.primaryZoneTag === 'sunken_catacombs')).toBe(true);
+    expect(bestiary.some((b) => b.templateId === 'caldera_infernal_behemoth' && b.primaryZoneTag === 'caldera_core')).toBe(true);
   });
 });
 

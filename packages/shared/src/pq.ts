@@ -46,11 +46,14 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
         kind: 'kill_count',
         goal: 5,
         spawns: [
-          { templateId: 'emerald_slime', x: 6, y: 9 },
-          { templateId: 'emerald_slime', x: 15, y: 9 },
-          { templateId: 'briar_spider', x: 9, y: 7 },
-          { templateId: 'briar_spider', x: 13, y: 7 },
-          { templateId: 'goblin_scout', x: 11, y: 5 }
+          { templateId: 'meadow_skeleton', x: 5, y: 10 },
+          { templateId: 'meadow_skeleton', x: 9, y: 9 },
+          { templateId: 'meadow_skeleton', x: 13, y: 9 },
+          { templateId: 'meadow_skeleton', x: 17, y: 10 },
+          { templateId: 'crypt_skeleton', x: 7, y: 7 },
+          { templateId: 'crypt_skeleton', x: 15, y: 7 },
+          { templateId: 'bone_archer', x: 11, y: 5 },
+          { templateId: 'briar_spider', x: 11, y: 11 }
         ]
       },
       {
@@ -59,8 +62,10 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
         kind: 'activate_obelisks',
         goal: 3,
         spawns: [
-          { templateId: 'goblin_scout', x: 5, y: 6 },
-          { templateId: 'crypt_skeleton', x: 16, y: 6 }
+          { templateId: 'meadow_skeleton', x: 5, y: 6 },
+          { templateId: 'crypt_skeleton', x: 16, y: 6 },
+          { templateId: 'meadow_skeleton', x: 8, y: 9 },
+          { templateId: 'bone_archer', x: 14, y: 9 }
         ]
       },
       {
@@ -70,8 +75,9 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
         goal: 1,
         spawns: [
           { templateId: 'crypt_warden_boss', x: 11, y: 5 },
-          { templateId: 'briar_spider', x: 8, y: 6 },
-          { templateId: 'briar_spider', x: 14, y: 6 }
+          { templateId: 'meadow_skeleton', x: 7, y: 6 },
+          { templateId: 'meadow_skeleton', x: 15, y: 6 },
+          { templateId: 'bone_archer', x: 11, y: 9 }
         ]
       }
     ]
@@ -97,12 +103,15 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
         kind: 'coupon_collect',
         goal: 5,
         spawns: [
-          { templateId: 'goblin_scout', x: 6, y: 9 },
-          { templateId: 'goblin_scout', x: 15, y: 9 },
+          { templateId: 'goblin_cutthroat', x: 5, y: 10 },
+          { templateId: 'goblin_cutthroat', x: 17, y: 10 },
+          { templateId: 'goblin_scout', x: 6, y: 8 },
+          { templateId: 'goblin_scout', x: 16, y: 8 },
           { templateId: 'timber_wolf', x: 9, y: 7 },
           { templateId: 'timber_wolf', x: 13, y: 7 },
           { templateId: 'crypt_skeleton', x: 11, y: 6 },
-          { templateId: 'briar_spider', x: 11, y: 9 }
+          { templateId: 'meadow_skeleton', x: 8, y: 10 },
+          { templateId: 'meadow_skeleton', x: 14, y: 10 }
         ]
       },
       {
@@ -111,8 +120,10 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
         kind: 'rune_puzzle',
         goal: 3,
         spawns: [
-          { templateId: 'goblin_scout', x: 5, y: 6 },
-          { templateId: 'bone_archer', x: 16, y: 6 }
+          { templateId: 'goblin_cutthroat', x: 5, y: 6 },
+          { templateId: 'goblin_cutthroat', x: 17, y: 6 },
+          { templateId: 'crypt_skeleton', x: 9, y: 9 },
+          { templateId: 'bone_archer', x: 13, y: 9 }
         ]
       },
       {
@@ -122,8 +133,9 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
         goal: 1,
         spawns: [
           { templateId: 'crypt_warden_boss', x: 11, y: 5 },
-          { templateId: 'crypt_skeleton', x: 8, y: 6 },
-          { templateId: 'bone_archer', x: 14, y: 6 }
+          { templateId: 'crypt_skeleton', x: 7, y: 6 },
+          { templateId: 'crypt_skeleton', x: 15, y: 6 },
+          { templateId: 'bone_archer', x: 11, y: 9 }
         ]
       }
     ]
@@ -150,12 +162,15 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
         goal: 6,
         spawns: [
           { templateId: 'crypt_skeleton', x: 6, y: 12 },
-          { templateId: 'ember_imp', x: 11, y: 12 },
-          { templateId: 'ember_imp', x: 15, y: 11 },
-          { templateId: 'crypt_skeleton', x: 8, y: 9 },
-          { templateId: 'iron_golem', x: 14, y: 9 },
+          { templateId: 'orc_marauder', x: 9, y: 12 },
+          { templateId: 'orc_marauder', x: 13, y: 12 },
+          { templateId: 'ember_imp', x: 16, y: 11 },
+          { templateId: 'dread_knight', x: 7, y: 9 },
+          { templateId: 'iron_golem', x: 15, y: 9 },
+          { templateId: 'crypt_skeleton', x: 11, y: 10 },
           { templateId: 'ember_imp', x: 11, y: 8 },
-          { templateId: 'bone_archer', x: 7, y: 7 }
+          { templateId: 'bone_archer', x: 7, y: 7 },
+          { templateId: 'dread_knight', x: 15, y: 7 }
         ]
       },
       {
@@ -164,8 +179,10 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
         kind: 'rune_puzzle',
         goal: 3,
         spawns: [
-          { templateId: 'ember_imp', x: 6, y: 6 },
-          { templateId: 'iron_golem', x: 15, y: 6 }
+          { templateId: 'dread_knight', x: 6, y: 6 },
+          { templateId: 'iron_golem', x: 16, y: 6 },
+          { templateId: 'orc_marauder', x: 9, y: 9 },
+          { templateId: 'ember_imp', x: 13, y: 9 }
         ]
       },
       {
@@ -175,8 +192,10 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
         goal: 1,
         spawns: [
           { templateId: 'abyssal_archlich_boss', x: 11, y: 5 },
-          { templateId: 'ember_imp', x: 8, y: 5 },
-          { templateId: 'ember_imp', x: 14, y: 5 }
+          { templateId: 'dread_knight', x: 7, y: 6 },
+          { templateId: 'dread_knight', x: 15, y: 6 },
+          { templateId: 'ember_imp', x: 8, y: 9 },
+          { templateId: 'ember_imp', x: 14, y: 9 }
         ]
       }
     ]
