@@ -102,6 +102,9 @@ import {
   TRIAL_SKIN_UNLOCK_WAVE,
   TUTORIAL_ISLAND_BLUEPRINT,
   TUTORIAL_ISLAND_ZONE_ID,
+  TUTORIAL_MENU_GUIDES,
+  TUTORIAL_STEP_ORDER,
+  TUTORIAL_STEP_REQUIREMENTS,
   WORLD_BOSS_INITIAL_DELAY_MS,
   WORLD_BOSS_INTERVAL_MS,
   WORLD_BOSS_ROTATION,
@@ -6822,11 +6825,41 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(bestiary.some((b) => b.templateId === 'caldera_infernal_behemoth' && b.primaryZoneTag === 'caldera_core')).toBe(true);
   });
 
-  it('runs the one-way Starfall Isle Tutorial Island (move -> attack -> ability -> skills -> depart), supports skipping, and blocks returning forever', async () => {
+  it('runs the expanded 12-step Starfall Isle Academy (controls, combat, abilities, stats, gathering, skills & all 18 menus), supports skipping, and blocks returning forever', async () => {
     // 1. Starfall Isle exists as a standalone blueprint and is excluded from the World Map & Bestiary
     expect(TUTORIAL_ISLAND_BLUEPRINT.map.id).toBe(TUTORIAL_ISLAND_ZONE_ID);
     expect(OVERWORLD_BLUEPRINTS[TUTORIAL_ISLAND_ZONE_ID]).toBeUndefined();
     expect(WORLD_MAP_ZONES.some((z) => z.id === TUTORIAL_ISLAND_ZONE_ID)).toBe(false);
+    expect(TUTORIAL_STEP_ORDER.length).toBe(12);
+
+    // 2. Every single one of the 18 Menu Dock entries has complete guide documentation & belongs to a lesson!
+    const all18Menus = [
+      'character',
+      'inventory',
+      'talents',
+      'spells',
+      'skills',
+      'slayer',
+      'world_map',
+      'pets',
+      'quests',
+      'forge',
+      'bank',
+      'party',
+      'guild',
+      'friends',
+      'codex',
+      'chat',
+      'settings',
+      'heroes'
+    ] as const;
+    for (const m of all18Menus) {
+      const g = TUTORIAL_MENU_GUIDES[m];
+      expect(g, `Missing menu guide for ${m}`).toBeTruthy();
+      expect(g.tagline.length).toBeGreaterThan(15);
+      expect(g.bullets.length).toBeGreaterThanOrEqual(2);
+      expect(TUTORIAL_STEP_REQUIREMENTS[g.lessonStep].featuredMenus.includes(m)).toBe(true);
+    }
 
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
@@ -6842,6 +6875,21 @@ describe('Lutik MMORPG Core Systems', () => {
     // Tutorial practice mobs must NEVER pollute the Bestiary (prevents lockout after leaving!)
     const bestiary = getBestiaryEntries(ranger);
     expect(bestiary.some((b) => b.templateId === 'tutorial_dummy' || b.templateId === 'tutorial_slime')).toBe(false);
+
+    // Legacy 5-step save migration: step === 'skills' maps cleanly to 'gather'
+    const legacyMidTutorial = normalizeLoadedPlayer({
+      ...structuredClone(ranger),
+      tutorial: {
+        completed: false,
+        skipped: false,
+        step: 'skills' as unknown as typeof ranger.tutorial extends { step: infer S } ? S : never,
+        movedTiles: 5,
+        attacksLanded: 3,
+        abilityUsed: true
+      }
+    });
+    expect(legacyMidTutorial.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
+    expect(legacyMidTutorial.tutorial?.step).toBe('gather');
 
     // Gate premature departure & teleports while on Starfall Isle
     const eastPier = TUTORIAL_ISLAND_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tutorial_to_valenhold')!;
@@ -6861,7 +6909,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const dlg = [...msgs].reverse().find((m) => m.type === 'npc_dialogue');
     expect(dlg && dlg.type === 'npc_dialogue' && dlg.payload.choices.some((c) => c.action === 'tutorial_skip')).toBe(true);
 
-    // Step 1: Move around Starfall Isle (>= 3.5 tiles) -> advances to 'attack'
+    // Step 1/12 (move): Walk around Starfall Isle (>= 3.5 tiles) -> advances to 'attack'
     ranger.x = TUTORIAL_ISLAND_BLUEPRINT.map.spawnX;
     ranger.y = TUTORIAL_ISLAND_BLUEPRINT.map.spawnY;
     let t = 1200;
@@ -6873,7 +6921,7 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, t);
     expect(ranger.tutorial?.step).toBe('attack');
 
-    // Step 2: Attack a Training Dummy 3 times -> advances to 'ability'
+    // Step 2/12 (attack): Attack a Training Dummy 3 times -> advances to 'ability'
     const tutZone = (
       world as unknown as {
         zones: Map<string, { monsters: Map<string, { id: string; templateId: string; x: number; y: number; hp: number }> }>;
@@ -6891,19 +6939,70 @@ describe('Lutik MMORPG Core Systems', () => {
     }
     expect(ranger.tutorial?.step).toBe('ability');
 
-    // Step 3: Cast a Beginner Ability -> advances to 'skills'
+    // Step 3/12 (ability): Cast a Beginner Ability -> advances to 'menu_abilities'
     t += 600;
     world.handleMessage(ranger.id, { type: 'cast_spell', spellId: 'beginner_pebble_toss', aimX: 1, aimY: 0 }, t);
     t += 50;
     world.tick(t);
-    expect(ranger.tutorial?.step).toBe('skills');
+    expect(ranger.tutorial?.step).toBe('menu_abilities');
 
-    // Step 4: Practice gathering Sunleaf Herbs (or open Skills) -> advances to 'depart'
+    // Step 4/12 (menu_abilities): Must open Abilities ('spells') before confirming -> advances to 'menu_stats'
+    t += 100;
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_abilities' }, t);
+    expect(ranger.tutorial?.step).toBe('menu_abilities'); // blocked until Abilities opened!
+    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'spells' }, t + 50);
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_abilities' }, t + 100);
+    expect(ranger.tutorial?.step).toBe('menu_stats');
+
+    // Step 5/12 (menu_stats): Must open Stats ('talents') before confirming -> advances to 'gather'
+    t += 200;
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_stats' }, t);
+    expect(ranger.tutorial?.step).toBe('menu_stats'); // blocked until Stats opened!
+    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'talents' }, t + 50);
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_stats' }, t + 100);
+    expect(ranger.tutorial?.step).toBe('gather');
+
+    // Step 6/12 (gather): Forage Sunleaf Herbs in South Skilling Glade -> advances to 'menu_skills'
     const herbNode = TUTORIAL_ISLAND_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'tutorial_herb_1')!;
     ranger.x = herbNode.x;
     ranger.y = herbNode.y - 1;
     t += 200;
     world.handleMessage(ranger.id, { type: 'interact_node', nodeId: herbNode.id }, t);
+    expect(ranger.tutorial?.step).toBe('menu_skills');
+
+    // Step 7/12 (menu_skills): Open Skills + inspect a Skill Unlock Guide -> advances to 'menu_gear_bag'
+    t += 150;
+    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'skills' }, t);
+    world.handleMessage(ranger.id, { type: 'tutorial_skill_guide_opened' }, t + 50);
+    expect(ranger.tutorial?.skillGuideOpened).toBe(true);
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_skills' }, t + 100);
+    expect(ranger.tutorial?.step).toBe('menu_gear_bag');
+
+    // Step 8/12 (menu_gear_bag): Must open BOTH Character AND Bag before advancing to 'menu_adventure'
+    t += 200;
+    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'character' }, t);
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_gear_bag' }, t + 50);
+    expect(ranger.tutorial?.step).toBe('menu_gear_bag'); // still waiting for Bag!
+    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'inventory' }, t + 100);
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_gear_bag' }, t + 150);
+    expect(ranger.tutorial?.step).toBe('menu_adventure');
+
+    // Step 9/12 (menu_adventure): Inspect World / Quests / Slayer -> advances to 'menu_town_codex'
+    t += 200;
+    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'world_map' }, t);
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_adventure' }, t + 50);
+    expect(ranger.tutorial?.step).toBe('menu_town_codex');
+
+    // Step 10/12 (menu_town_codex): Inspect Forge / Bank / Pets / Drops -> advances to 'menu_social_system'
+    t += 200;
+    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'forge' }, t);
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_town_codex' }, t + 50);
+    expect(ranger.tutorial?.step).toBe('menu_social_system');
+
+    // Step 11/12 (menu_social_system): Inspect Party / Guild / Friends / Chat / Settings -> advances to 'depart'
+    t += 200;
+    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'party' }, t);
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_social_system' }, t + 50);
     expect(ranger.tutorial?.step).toBe('depart');
 
     // Non-lethal safety net on Starfall Isle: fatal blow clamps HP to >= 20% maxHp
@@ -6914,11 +7013,11 @@ describe('Lutik MMORPG Core Systems', () => {
       500,
       (world as unknown as { players: Map<string, unknown> }).players.get(ranger.id),
       tutZone,
-      t + 50
+      t + 100
     );
     expect(ranger.hp).toBeGreaterThanOrEqual(Math.ceil(ranger.maxHp * 0.2));
 
-    // Step 5: Walk onto East Harbor Pier -> graduates to Valenhold Haven with +40g & +60 XP!
+    // Step 12/12 (depart): Walk onto East Harbor Pier -> graduates to Valenhold Haven with +60g & +100 XP!
     const goldBefore = ranger.gold;
     const xpBefore = ranger.xp;
     ranger.x = eastPier.x;
@@ -6928,8 +7027,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(ranger.zoneId).toBe('valenhold');
     expect(ranger.tutorial?.completed).toBe(true);
     expect(ranger.tutorial?.skipped).toBe(false);
-    expect(ranger.gold).toBe(goldBefore + 40);
-    expect(ranger.xp).toBeGreaterThanOrEqual(xpBefore + 60);
+    expect(ranger.gold).toBe(goldBefore + 60);
+    expect(ranger.xp).toBeGreaterThanOrEqual(xpBefore + 100);
     expect((ranger.discoveredZones ?? []).includes('valenhold')).toBe(true);
     expect((ranger.discoveredZones ?? []).includes(TUTORIAL_ISLAND_ZONE_ID)).toBe(false);
 

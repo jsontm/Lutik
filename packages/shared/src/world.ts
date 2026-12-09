@@ -297,12 +297,20 @@ import {
   type TradeSessionState,
   type TradeSideState,
   type TrialArenaInfo,
+  type TutorialMenuId,
   type TutorialStepId,
   type UpgradeResult,
   type WorldBossStatus,
   type ZoneMapData,
   type ZoneSnapshot
 } from './types.js';
+import {
+  getNextTutorialStep,
+  isTutorialStepReadyToAck,
+  isValidTutorialMenuId,
+  isValidTutorialStepId,
+  TUTORIAL_STEP_REQUIREMENTS
+} from './tutorialGuide.js';
 
 export type SendCallback = (msg: ServerMessage) => void;
 
@@ -1355,10 +1363,31 @@ export class GameWorld {
       case 'tutorial_complete':
         this.graduateFromTutorial(sp, false, nowMs);
         return;
+      case 'tutorial_visit_menu':
+        if (sp.state.zoneId === TUTORIAL_ISLAND_ZONE_ID && isValidTutorialMenuId(msg.menuId)) {
+          const tZone = this.getZoneForPlayer(sp);
+          this.advanceTutorialProgress(sp, tZone, { kind: 'visit_menu', menuId: msg.menuId }, nowMs);
+        }
+        return;
+      case 'tutorial_skill_guide_opened':
+        if (sp.state.zoneId === TUTORIAL_ISLAND_ZONE_ID) {
+          const tZone = this.getZoneForPlayer(sp);
+          this.advanceTutorialProgress(sp, tZone, { kind: 'skill_guide' }, nowMs);
+        }
+        return;
+      case 'tutorial_ack_step':
+        if (sp.state.zoneId === TUTORIAL_ISLAND_ZONE_ID && isValidTutorialStepId(msg.step)) {
+          const tZone = this.getZoneForPlayer(sp);
+          this.advanceTutorialProgress(sp, tZone, { kind: 'ack_step', step: msg.step }, nowMs);
+        }
+        return;
       case 'tutorial_ack_skills':
         if (sp.state.zoneId === TUTORIAL_ISLAND_ZONE_ID) {
           const tZone = this.getZoneForPlayer(sp);
-          this.advanceTutorialProgress(sp, tZone, { kind: 'skills' }, nowMs);
+          this.advanceTutorialProgress(sp, tZone, { kind: 'visit_menu', menuId: 'skills' }, nowMs);
+          if (sp.state.tutorial?.step === 'menu_skills') {
+            this.advanceTutorialProgress(sp, tZone, { kind: 'ack_step', step: 'menu_skills' }, nowMs);
+          }
         }
         return;
       case 'pq_enter':
@@ -7532,17 +7561,24 @@ export class GameWorld {
     const cls = CLASS_DEFS[sp.state.classId] ?? CLASS_DEFS.knight;
     const begWeapon = ITEM_TEMPLATES[cls.beginnerWeaponId]?.name ?? 'training weapon';
     const tipByStep: Record<TutorialStepId, string> = {
-      move: `Welcome to Starfall Isle! First, try walking around (WASD / Arrows on desktop, or drag the left thumbstick on touch). You start as a Beginner holding your ${begWeapon}!`,
+      move: `Welcome to Starfall Isle! First, practice walking around (WASD / Arrows on desktop, or drag the left thumbstick on touch). You begin as a Lv.1 Beginner wielding your ${begWeapon}!`,
       attack: `Head north to the Training Yard and land 3 basic attacks on a Straw Practice Dummy or Practice Moss Slime with your ${begWeapon} (Space / ATK button or drag-aim).`,
-      ability: `Great swings! Now cast any Beginner Ability on your radial slots (1–3: Pebble Toss, Nimble Step, or Quick Patch). You'll unlock 1st Job (${cls.name}) at Lv.10 and 2nd Job at Lv.30!`,
-      skills: `Head south to the Skilling Glade and tap the Sunleaf Herb Patch or Starfall Rune Monolith (or open Skills in the Menu) to learn Life Skills! On the mainland, Fishing Rods, Hatchets & Pickaxes unlock through quests.`,
-      depart: `You've mastered the basics of Lutik! Cross the East Harbor Pier or sail with me now to reach Valenhold Haven. Once you leave Starfall Isle, you cannot return!`
+      ability: `Nice strikes! Now cast any Beginner Ability on your radial slots (1–3: Pebble Toss, Nimble Step, or Quick Patch) to feel active combat & cooldowns.`,
+      menu_abilities: `Open the Abilities menu from the top-left Menu (☰) to see how skills are grouped into Beginner, 1st Job (Lv.10), and 2nd Job (Lv.30) tiers — and how to customize up to 8 radial Action Bars!`,
+      menu_stats: `Open the Stats menu (K) next! Spend Attribute Points (AP) on STR/DEX/INT/VIT, invest Skill Points (SP — you start with 1 free SP!) in the Ability Tree, and preview your Lv.10 & Lv.30 Job Trials.`,
+      gather: `Head south to the Skilling Glade and gather Sunleaf Herbs or Starfall Runes! On the mainland, Fishing Poles, Hatchets & Pickaxes unlock via quests and equip directly in your weapon slot.`,
+      menu_skills: `Open the Skills menu to explore all 12 Combat & Life Skills! Click any skill card (try Fishing!) to open its OSRS-style Level Unlock Guide showing rods, areas, and recipes — plus Collection Log, Zone Diaries & Hiscores.`,
+      menu_gear_bag: `Open BOTH Character (C) and Bag (I / B)! Learn how Worn Equipment, Cosmetics/Titles, Gear Loadouts, Bag Auto-Sort, Lock Valuables, Sell All, and Q/E Quick Flasks work together.`,
+      menu_adventure: `Open the Adventure menus — World (N), Quests (J), or Slayer — to learn the 17-zone Realm Atlas & Waystone Fast Travel, Story/Tool-unlock Quests & Daily Bounties, and Slayer Master Kael's contracts!`,
+      menu_town_codex: `Inspect the Town & Collection menus — Forge (+1 to +10 & Scrolls), Bank (60–80 slot Vault & Grand Exchange), Pets & Mounts (V), and Drops (Monster Bestiary mastery bonuses & Rarity Codex).`,
+      menu_social_system: `Check out the Social & System menus — Party (PQs, Rifts & Endless Trials), Guild (Lv.1–10 Perks), Friends (Inspect, Trade & 1v1 Duels), Chat & Emotes, Settings, and Heroes (5-slot switcher)!`,
+      depart: `Congratulations — you've completed every Starfall Isle Academy lesson! Cross the East Harbor Pier or set sail with me now for Valenhold Haven (+60g & +100 XP). Once you leave, you can never return!`
     };
     const choices: NpcDialogueChoice[] = [];
     if (step === 'depart') {
       choices.push({
         id: 'tutorial_sail',
-        label: '⛵ Set Sail to Valenhold Haven (+40g & +60 XP)',
+        label: '⛵ Set Sail to Valenhold Haven (+60g & +100 XP)',
         action: 'tutorial_complete',
         tone: 'turnin'
       });
@@ -7558,7 +7594,7 @@ export class GameWorld {
     return {
       npc,
       greeting: tipByStep[step],
-      questBadge: step === 'depart' ? 'Ready to Sail!' : 'Starfall Isle Guide',
+      questBadge: step === 'depart' ? 'Academy Graduate!' : 'Starfall Isle Guide',
       choices
     };
   }
@@ -7566,26 +7602,66 @@ export class GameWorld {
   private advanceTutorialProgress(
     sp: ServerPlayer,
     zone: ZoneRuntime,
-    event: { kind: 'move'; tiles: number } | { kind: 'attack' } | { kind: 'ability' } | { kind: 'skills' },
+    event:
+      | { kind: 'move'; tiles: number }
+      | { kind: 'attack' }
+      | { kind: 'ability' }
+      | { kind: 'skills' }
+      | { kind: 'visit_menu'; menuId: TutorialMenuId }
+      | { kind: 'skill_guide' }
+      | { kind: 'ack_step'; step: TutorialStepId },
     nowMs: number
   ): void {
     if (zone.id !== TUTORIAL_ISLAND_ZONE_ID) return;
     const tut = sp.state.tutorial;
     if (!tut || tut.completed) return;
+    if (!Array.isArray(tut.visitedMenus)) tut.visitedMenus = [];
 
     const prevStep = tut.step;
+    let stateChanged = false;
+
     if (event.kind === 'move') {
       tut.movedTiles = Number(((tut.movedTiles ?? 0) + event.tiles).toFixed(2));
     } else if (event.kind === 'attack') {
       tut.attacksLanded = (tut.attacksLanded ?? 0) + 1;
       if ((tut.movedTiles ?? 0) < 3.5) tut.movedTiles = 3.5;
+      stateChanged = true;
     } else if (event.kind === 'ability') {
       tut.abilityUsed = true;
+      stateChanged = true;
     } else if (event.kind === 'skills') {
       tut.skillPracticed = true;
+      stateChanged = true;
+    } else if (event.kind === 'visit_menu') {
+      if (!tut.visitedMenus.includes(event.menuId)) {
+        tut.visitedMenus.push(event.menuId);
+        stateChanged = true;
+      }
+    } else if (event.kind === 'skill_guide') {
+      if (!tut.visitedMenus.includes('skills')) {
+        tut.visitedMenus.push('skills');
+      }
+      if (!tut.skillGuideOpened) {
+        tut.skillGuideOpened = true;
+        stateChanged = true;
+      }
+    } else if (event.kind === 'ack_step') {
+      if (tut.step === event.step && isTutorialStepReadyToAck(tut, event.step)) {
+        tut.step = getNextTutorialStep(event.step);
+        stateChanged = true;
+      } else if (tut.step === event.step) {
+        const req = TUTORIAL_STEP_REQUIREMENTS[event.step];
+        if (req && req.requireMode !== 'action') {
+          sp.send({
+            type: 'toast',
+            text: `Open the highlighted menu${req.requireMode === 'all' && req.requiredMenus.length > 1 ? 's' : ''} first to finish "${req.title}"!`,
+            tone: 'info'
+          });
+        }
+      }
     }
 
-    // Advance sequentially through Move -> Attack -> Ability -> Skills -> Depart
+    // Auto-advance gameplay action steps cleanly (menu steps always wait for player confirmation after opening!)
     while (true) {
       if (tut.step === 'move' && (tut.movedTiles ?? 0) >= 3.5) {
         tut.step = 'attack';
@@ -7596,11 +7672,11 @@ export class GameWorld {
         continue;
       }
       if (tut.step === 'ability' && tut.abilityUsed) {
-        tut.step = 'skills';
+        tut.step = 'menu_abilities';
         continue;
       }
-      if (tut.step === 'skills' && tut.skillPracticed) {
-        tut.step = 'depart';
+      if (tut.step === 'gather' && tut.skillPracticed) {
+        tut.step = 'menu_skills';
         continue;
       }
       break;
@@ -7612,30 +7688,46 @@ export class GameWorld {
         move: '',
         attack: '✓ Movement learned! Next: head north to the Training Yard and land 3 basic attacks.',
         ability: '✓ Combat basics learned! Next: cast any Beginner Ability (slots 1–3).',
-        skills: '✓ Abilities learned! Next: head south to gather a Herb/Rune Monolith or open Skills in the Menu.',
-        depart: '✓ All Starfall Isle lessons complete! Cross the East Harbor Pier (or tap Set Sail) to enter Valenhold Haven!'
+        menu_abilities: '✓ Ability cast! Next: open the Abilities menu to learn Job Tiers & Action Bars.',
+        menu_stats: '✓ Abilities mastered! Next: open Stats (K) to learn AP, Ability Tree SP & Job Trials.',
+        gather: '✓ Stats mastered! Next: head south to the Skilling Glade and gather Sunleaf Herbs or Starfall Runes.',
+        menu_skills: '✓ Gathering learned! Next: open Skills and inspect an OSRS-style Level Unlock Guide.',
+        menu_gear_bag: '✓ Skills mastered! Next: open BOTH Character (C) and Bag (I/B) to learn gear, tools & quick slots.',
+        menu_adventure: '✓ Gear & Bag mastered! Next: explore World Map (N), Quests (J) & Slayer.',
+        menu_town_codex: '✓ Adventure menus mastered! Next: explore Forge, Bank, Pets & Drops (Bestiary/Codex).',
+        menu_social_system: '✓ Town & Drops mastered! Final menu tour: Party, Guild, Friends, Chat, Settings & Heroes.',
+        depart: '✓ All 11 Starfall Isle Academy lessons complete! Cross the East Harbor Pier (or tap Set Sail) for +60g & +100 XP!'
       };
-      const bannerText =
-        tut.step === 'depart'
-          ? 'READY TO SAIL!'
-          : tut.step === 'skills'
-            ? 'TRY LIFE SKILLS!'
-            : tut.step === 'ability'
-              ? 'TRY AN ABILITY!'
-              : 'TRY ATTACKING!';
+      const bannerByStep: Record<TutorialStepId, string> = {
+        move: '',
+        attack: 'TRY ATTACKING!',
+        ability: 'CAST AN ABILITY!',
+        menu_abilities: 'OPEN ABILITIES!',
+        menu_stats: 'OPEN STATS!',
+        gather: 'TRY GATHERING!',
+        menu_skills: 'OPEN SKILLS!',
+        menu_gear_bag: 'GEAR & BAG!',
+        menu_adventure: 'WORLD & QUESTS!',
+        menu_town_codex: 'FORGE & BANK!',
+        menu_social_system: 'SOCIAL & SYSTEM!',
+        depart: 'READY TO SAIL!'
+      };
       this.emitEffect(zone.id, {
         kind: 'levelup',
         fromX: sp.state.x,
         fromY: sp.state.y,
         toX: sp.state.x,
         toY: sp.state.y,
-        text: bannerText,
+        text: bannerByStep[tut.step] || 'LESSON COMPLETE!',
         color: '#fde047',
         timestamp: nowMs
       });
       if (stepToasts[tut.step]) {
         sp.send({ type: 'toast', text: stepToasts[tut.step], tone: 'success' });
       }
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+    } else if (stateChanged) {
+      sp.dirtySave = true;
       this.sendZoneSnapshotToPlayer(sp, nowMs);
     }
   }
@@ -7646,7 +7738,7 @@ export class GameWorld {
     if (!skipped && sp.state.tutorial?.step !== 'depart') {
       sp.send({
         type: 'toast',
-        text: 'Finish your remaining Starfall Isle lesson first — or tap Skip ⏭ to sail immediately!',
+        text: 'Finish your remaining Starfall Isle lessons first — or tap Skip ⏭ to sail immediately!',
         tone: 'info'
       });
       return;
@@ -7659,12 +7751,14 @@ export class GameWorld {
       movedTiles: sp.state.tutorial?.movedTiles ?? 0,
       attacksLanded: sp.state.tutorial?.attacksLanded ?? 0,
       abilityUsed: Boolean(sp.state.tutorial?.abilityUsed),
-      skillPracticed: Boolean(sp.state.tutorial?.skillPracticed)
+      skillPracticed: Boolean(sp.state.tutorial?.skillPracticed),
+      visitedMenus: [...(sp.state.tutorial?.visitedMenus ?? [])],
+      skillGuideOpened: Boolean(sp.state.tutorial?.skillGuideOpened)
     };
 
     if (!skipped) {
-      sp.state.gold += 40;
-      grantCharacterXp(sp.state, 60);
+      sp.state.gold += 60;
+      grantCharacterXp(sp.state, 100);
     }
     sp.state.hp = sp.state.maxHp;
     sp.state.mp = sp.state.maxMp;
@@ -7677,7 +7771,7 @@ export class GameWorld {
       fromY: town.spawnY,
       toX: town.spawnX,
       toY: town.spawnY,
-      text: skipped ? 'WELCOME TO VALENHOLD!' : 'ISLE GRADUATE! +40g',
+      text: skipped ? 'WELCOME TO VALENHOLD!' : 'ISLE GRADUATE! +60g',
       color: '#fde047',
       timestamp: nowMs
     });
@@ -7685,7 +7779,7 @@ export class GameWorld {
       type: 'toast',
       text: skipped
         ? 'Skipped Tutorial Island — welcome to Valenhold Haven! (Starfall Isle is now permanently closed.)'
-        : 'Welcome to Valenhold Haven! Earned +40g & +60 XP for completing Starfall Isle!',
+        : 'Welcome to Valenhold Haven! Earned +60g & +100 XP for graduating Starfall Isle Academy!',
       tone: 'success'
     });
     void this.store.save(sp.state);

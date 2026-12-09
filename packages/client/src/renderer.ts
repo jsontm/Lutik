@@ -1136,7 +1136,7 @@ export class WorldRenderer {
           }
         }
         if (bestMon) beacons.push({ x: bestMon.x, y: bestMon.y, color: step === 'ability' ? '#38bdf8' : '#fde047' });
-      } else if (step === 'skills') {
+      } else if (step === 'gather') {
         for (const node of this.snapshot.resourceNodes) {
           if (node.depletedUntil <= this.snapshot.serverTime) {
             beacons.push({ x: node.x, y: node.y, color: '#4ade80' });
