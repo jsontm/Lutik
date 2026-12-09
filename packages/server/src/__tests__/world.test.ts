@@ -6098,11 +6098,13 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(msgs.some((m) => m.type === 'fishing_start')).toBe(true);
   });
 
-  it('places Valenhold Job Instructors with class-matched Lv.10 & Lv.30 Job Trial Quests and fills the Lv.10-30 gear & XP curve', async () => {
-    const valenholdNpcs = OVERWORLD_BLUEPRINTS.valenhold.map.npcs;
-    expect(valenholdNpcs.some((n) => n.id === 'npc_instructor_knight' && n.role === 'job_instructor')).toBe(true);
-    expect(valenholdNpcs.some((n) => n.id === 'npc_instructor_wizard' && n.role === 'job_instructor')).toBe(true);
-    expect(valenholdNpcs.some((n) => n.id === 'npc_instructor_ranger' && n.role === 'job_instructor')).toBe(true);
+  it('houses Class Masters inside Arcane Tower, Knight Fortress & Archery Tower with class-matched Lv.10 & Lv.30 Job Trial Quests', async () => {
+    const wizardTowerNpcs = INTERIOR_BLUEPRINTS.valenhold_wizard_tower.map.npcs;
+    const knightFortressNpcs = INTERIOR_BLUEPRINTS.valenhold_knight_fortress.map.npcs;
+    const archeryTowerNpcs = INTERIOR_BLUEPRINTS.valenhold_archery_tower.map.npcs;
+    expect(knightFortressNpcs.some((n) => n.id === 'npc_instructor_knight' && n.role === 'job_instructor')).toBe(true);
+    expect(wizardTowerNpcs.some((n) => n.id === 'npc_instructor_wizard' && n.role === 'job_instructor')).toBe(true);
+    expect(archeryTowerNpcs.some((n) => n.id === 'npc_instructor_ranger' && n.role === 'job_instructor')).toBe(true);
 
     // Mid-to-late weapons fill Lv.15 Dunes & Lv.22 Frostpeak for all 3 classes + smoothed post-Lv.10 XP curve
     expect(ITEM_TEMPLATES.solaris_rod?.classRestriction).toBe('wizard');
@@ -6123,9 +6125,20 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getNpcQuestMarker(wiz, 'npc_instructor_knight')).toBeNull();
     expect(getNpcQuestMarker(wiz, 'npc_instructor_ranger')).toBeNull();
 
-    // Stand beside Archmage Selene (40, 20) and accept 1st Job Trial
-    wiz.x = 40;
-    wiz.y = 21;
+    // Enter Archmage Selene's Arcane Tower from Valenhold Haven
+    const wizardDoor = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find(
+      (p) => p.id === 'portal_enter_valenhold_wizard_tower'
+    )!;
+    expect(wizardDoor).toBeTruthy();
+    wiz.x = wizardDoor.x;
+    wiz.y = wizardDoor.y;
+    world.handleMessage(wiz.id, { type: 'use_portal', portalId: wizardDoor.id }, 500);
+    expect(wiz.zoneId).toBe('valenhold_wizard_tower');
+
+    // Stand beside Archmage Selene inside the Arcane Tower and accept 1st Job Trial
+    const selene = wizardTowerNpcs.find((n) => n.id === 'npc_instructor_wizard')!;
+    wiz.x = selene.x;
+    wiz.y = selene.y + 1;
     world.handleMessage(
       wiz.id,
       { type: 'quest_dialogue_action', npcId: 'npc_instructor_wizard', action: 'accept_quest', questId: 'quest_first_job_trial' },
@@ -6847,12 +6860,15 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(bestiary.some((b) => b.templateId === 'caldera_infernal_behemoth' && b.primaryZoneTag === 'caldera_core')).toBe(true);
   });
 
-  it('runs the expanded 12-step Starfall Isle Academy (controls, combat, abilities, stats, gathering, skills & all 18 menus), supports skipping, and blocks returning forever', async () => {
+  it('runs the 13-step Starfall Isle Academy (split Social & Chat/Settings lessons, concise titles & mandatory physical boat boarding), supports skipping, and blocks returning forever', async () => {
     // 1. Starfall Isle exists as a standalone blueprint and is excluded from the World Map & Bestiary
     expect(TUTORIAL_ISLAND_BLUEPRINT.map.id).toBe(TUTORIAL_ISLAND_ZONE_ID);
     expect(OVERWORLD_BLUEPRINTS[TUTORIAL_ISLAND_ZONE_ID]).toBeUndefined();
     expect(WORLD_MAP_ZONES.some((z) => z.id === TUTORIAL_ISLAND_ZONE_ID)).toBe(false);
-    expect(TUTORIAL_STEP_ORDER.length).toBe(12);
+    expect(TUTORIAL_STEP_ORDER.length).toBe(13);
+    for (const stepId of TUTORIAL_STEP_ORDER) {
+      expect(TUTORIAL_STEP_REQUIREMENTS[stepId].title.length).toBeLessThanOrEqual(20);
+    }
 
     // 2. Every single one of the 18 Menu Dock entries has complete guide documentation & belongs to a lesson!
     const all18Menus = [
@@ -6898,7 +6914,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const bestiary = getBestiaryEntries(ranger);
     expect(bestiary.some((b) => b.templateId === 'tutorial_dummy' || b.templateId === 'tutorial_slime')).toBe(false);
 
-    // Legacy 5-step save migration: step === 'skills' maps cleanly to 'gather'
+    // Legacy save migrations: 'skills' -> 'gather' and 'menu_social_system' -> 'menu_social'
     const legacyMidTutorial = normalizeLoadedPlayer({
       ...structuredClone(ranger),
       tutorial: {
@@ -6913,12 +6929,28 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(legacyMidTutorial.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
     expect(legacyMidTutorial.tutorial?.step).toBe('gather');
 
-    // Gate premature departure & teleports while on Starfall Isle
-    const eastPier = TUTORIAL_ISLAND_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tutorial_to_valenhold')!;
-    expect(eastPier).toBeTruthy();
-    ranger.x = eastPier.x;
-    ranger.y = eastPier.y;
-    world.handleMessage(ranger.id, { type: 'use_portal', portalId: eastPier.id }, 1000);
+    const legacySocialSystem = normalizeLoadedPlayer({
+      ...structuredClone(ranger),
+      tutorial: {
+        completed: false,
+        skipped: false,
+        step: 'menu_social_system' as unknown as typeof ranger.tutorial extends { step: infer S } ? S : never,
+        movedTiles: 5,
+        attacksLanded: 3,
+        abilityUsed: true,
+        skillPracticed: true
+      }
+    });
+    expect(legacySocialSystem.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
+    expect(legacySocialSystem.tutorial?.step).toBe('menu_social');
+
+    // Gate premature boat boarding & teleports while on Starfall Isle
+    const harborBoat = TUTORIAL_ISLAND_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tutorial_to_valenhold')!;
+    expect(harborBoat).toBeTruthy();
+    expect(harborBoat.style).toBe('boat');
+    ranger.x = harborBoat.x;
+    ranger.y = harborBoat.y;
+    world.handleMessage(ranger.id, { type: 'use_portal', portalId: harborBoat.id }, 1000);
     expect(ranger.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
     world.handleMessage(ranger.id, { type: 'home_teleport' }, 1050);
     expect(ranger.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
@@ -6931,7 +6963,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const dlg = [...msgs].reverse().find((m) => m.type === 'npc_dialogue');
     expect(dlg && dlg.type === 'npc_dialogue' && dlg.payload.choices.some((c) => c.action === 'tutorial_skip')).toBe(true);
 
-    // Step 1/12 (move): Walk around Starfall Isle (>= 3.5 tiles) -> advances to 'attack'
+    // Step 1/13 (move): Walk around Starfall Isle (>= 3.5 tiles) -> advances to 'attack'
     ranger.x = TUTORIAL_ISLAND_BLUEPRINT.map.spawnX;
     ranger.y = TUTORIAL_ISLAND_BLUEPRINT.map.spawnY;
     let t = 1200;
@@ -6943,7 +6975,7 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, t);
     expect(ranger.tutorial?.step).toBe('attack');
 
-    // Step 2/12 (attack): Attack a Training Dummy 3 times -> advances to 'ability'
+    // Step 2/13 (attack): Attack a Training Dummy 3 times -> advances to 'ability'
     const tutZone = (
       world as unknown as {
         zones: Map<string, { monsters: Map<string, { id: string; templateId: string; x: number; y: number; hp: number }> }>;
@@ -6961,30 +6993,30 @@ describe('Lutik MMORPG Core Systems', () => {
     }
     expect(ranger.tutorial?.step).toBe('ability');
 
-    // Step 3/12 (ability): Cast a Beginner Ability -> advances to 'menu_abilities'
+    // Step 3/13 (ability): Cast a Beginner Ability -> advances to 'menu_abilities'
     t += 600;
     world.handleMessage(ranger.id, { type: 'cast_spell', spellId: 'beginner_pebble_toss', aimX: 1, aimY: 0 }, t);
     t += 50;
     world.tick(t);
     expect(ranger.tutorial?.step).toBe('menu_abilities');
 
-    // Step 4/12 (menu_abilities): Must open Abilities ('spells') before confirming -> advances to 'menu_stats'
+    // Step 4/13 (menu_abilities): Must open Abilities ('spells') before confirming -> advances to 'menu_stats'
     t += 100;
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_abilities' }, t);
-    expect(ranger.tutorial?.step).toBe('menu_abilities'); // blocked until Abilities opened!
+    expect(ranger.tutorial?.step).toBe('menu_abilities');
     world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'spells' }, t + 50);
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_abilities' }, t + 100);
     expect(ranger.tutorial?.step).toBe('menu_stats');
 
-    // Step 5/12 (menu_stats): Must open Stats ('talents') before confirming -> advances to 'gather'
+    // Step 5/13 (menu_stats): Must open Stats ('talents') before confirming -> advances to 'gather'
     t += 200;
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_stats' }, t);
-    expect(ranger.tutorial?.step).toBe('menu_stats'); // blocked until Stats opened!
+    expect(ranger.tutorial?.step).toBe('menu_stats');
     world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'talents' }, t + 50);
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_stats' }, t + 100);
     expect(ranger.tutorial?.step).toBe('gather');
 
-    // Step 6/12 (gather): Forage Sunleaf Herbs in South Skilling Glade -> advances to 'menu_skills'
+    // Step 6/13 (gather): Forage Sunleaf Herbs in South Skilling Glade -> advances to 'menu_skills'
     const herbNode = TUTORIAL_ISLAND_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'tutorial_herb_1')!;
     ranger.x = herbNode.x;
     ranger.y = herbNode.y - 1;
@@ -6992,7 +7024,7 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'interact_node', nodeId: herbNode.id }, t);
     expect(ranger.tutorial?.step).toBe('menu_skills');
 
-    // Step 7/12 (menu_skills): Open Skills + inspect a Skill Unlock Guide -> advances to 'menu_gear_bag'
+    // Step 7/13 (menu_skills): Open Skills + inspect a Skill Unlock Guide -> advances to 'menu_gear_bag'
     t += 150;
     world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'skills' }, t);
     world.handleMessage(ranger.id, { type: 'tutorial_skill_guide_opened' }, t + 50);
@@ -7000,32 +7032,50 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_skills' }, t + 100);
     expect(ranger.tutorial?.step).toBe('menu_gear_bag');
 
-    // Step 8/12 (menu_gear_bag): Must open BOTH Character AND Bag before advancing to 'menu_adventure'
+    // Step 8/13 (menu_gear_bag): Must open BOTH Character AND Bag before advancing to 'menu_adventure'
     t += 200;
     world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'character' }, t);
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_gear_bag' }, t + 50);
-    expect(ranger.tutorial?.step).toBe('menu_gear_bag'); // still waiting for Bag!
+    expect(ranger.tutorial?.step).toBe('menu_gear_bag');
     world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'inventory' }, t + 100);
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_gear_bag' }, t + 150);
     expect(ranger.tutorial?.step).toBe('menu_adventure');
 
-    // Step 9/12 (menu_adventure): Inspect World / Quests / Slayer -> advances to 'menu_town_codex'
+    // Step 9/13 (menu_adventure): Inspect World / Quests / Slayer -> advances to 'menu_town_codex'
     t += 200;
     world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'world_map' }, t);
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_adventure' }, t + 50);
     expect(ranger.tutorial?.step).toBe('menu_town_codex');
 
-    // Step 10/12 (menu_town_codex): Inspect Forge / Bank / Pets / Drops -> advances to 'menu_social_system'
+    // Step 10/13 (menu_town_codex): Inspect Forge / Bank / Pets / Drops -> advances to 'menu_social'
     t += 200;
     world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'forge' }, t);
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_town_codex' }, t + 50);
-    expect(ranger.tutorial?.step).toBe('menu_social_system');
+    expect(ranger.tutorial?.step).toBe('menu_social');
 
-    // Step 11/12 (menu_social_system): Inspect Party / Guild / Friends / Chat / Settings -> advances to 'depart'
+    // Step 11/13 (menu_social): Inspect Party / Guild / Friends -> advances to 'menu_system'
     t += 200;
-    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'party' }, t);
-    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_social_system' }, t + 50);
+    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'guild' }, t);
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_social' }, t + 50);
+    expect(ranger.tutorial?.step).toBe('menu_system');
+
+    // Step 12/13 (menu_system): Inspect Chat / Settings -> advances to 'depart'
+    t += 200;
+    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'settings' }, t);
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_system' }, t + 50);
     expect(ranger.tutorial?.step).toBe('depart');
+
+    // Guide Lyra on 'depart' must NOT offer an instant-teleport 'tutorial_complete' button!
+    ranger.x = lyra.x;
+    ranger.y = lyra.y + 1;
+    msgs.length = 0;
+    world.handleMessage(ranger.id, { type: 'interact_npc', npcId: lyra.id }, t + 60);
+    const departDlg = [...msgs].reverse().find((m) => m.type === 'npc_dialogue');
+    expect(departDlg && departDlg.type === 'npc_dialogue' && departDlg.payload.choices.some((c) => c.action === 'tutorial_complete')).toBe(false);
+
+    // Remote tutorial_complete button press away from the boat must NOT teleport the player!
+    world.handleMessage(ranger.id, { type: 'tutorial_complete' }, t + 80);
+    expect(ranger.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
 
     // Non-lethal safety net on Starfall Isle: fatal blow clamps HP to >= 20% maxHp
     const practiceSlime = Array.from(tutZone.monsters.values()).find((m) => m.templateId === 'tutorial_slime')!;
@@ -7039,13 +7089,18 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(ranger.hp).toBeGreaterThanOrEqual(Math.ceil(ranger.maxHp * 0.2));
 
-    // Step 12/12 (depart): Walk onto East Harbor Pier -> graduates to Valenhold Haven with +60g & +100 XP!
+    // Step 13/13 (depart): Physically walk east off the pier onto the moored boat deck -> graduates to Valenhold Haven!
     const goldBefore = ranger.gold;
     const xpBefore = ranger.xp;
-    ranger.x = eastPier.x;
-    ranger.y = eastPier.y;
-    t += 200;
-    world.handleMessage(ranger.id, { type: 'use_portal', portalId: eastPier.id }, t);
+    ranger.x = 22.5;
+    ranger.y = 9.2;
+    t += 850;
+    world.handleMessage(ranger.id, { type: 'move_stick', vx: 1, vy: 0 }, t);
+    for (let i = 0; i < 30 && ranger.zoneId === TUTORIAL_ISLAND_ZONE_ID; i++) {
+      t += 50;
+      world.tick(t);
+    }
+    world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, t);
     expect(ranger.zoneId).toBe('valenhold');
     expect(ranger.tutorial?.completed).toBe(true);
     expect(ranger.tutorial?.skipped).toBe(false);
@@ -7158,15 +7213,18 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(promotedKnight.equipment.offhand?.templateId).toBe('oak_buckler');
   });
 
-  it('expands Valenhold Haven to 44x32 with generously spaced NPCs, 6 enterable buildings, indoor Royal Bank Vault, and safe legacy save snapping', async () => {
+  it('expands Valenhold Haven to 44x32 with generously spaced NPCs, 9 enterable buildings (incl. Arcane Tower, Knight Fortress, Archery Tower & Royal Bank), and safe legacy save snapping', async () => {
     const vh = OVERWORLD_BLUEPRINTS.valenhold.map;
     expect(vh.width).toBe(44);
     expect(vh.height).toBe(32);
     expect(isBoxWalkable(vh, vh.spawnX, vh.spawnY)).toBe(true);
 
-    // 1. All outdoor Valenhold NPCs are generously spaced (>= 4.5 tiles apart) and stand on walkable tiles
-    expect(vh.npcs.length).toBe(10);
-    expect(vh.npcs.some((n) => n.id === 'npc_banker')).toBe(false); // Vaultkeeper Cedric now lives INSIDE the Royal Bank!
+    // 1. All 7 outdoor Valenhold NPCs are generously spaced (>= 4.5 tiles apart) and stand on walkable tiles
+    expect(vh.npcs.length).toBe(7);
+    expect(vh.npcs.some((n) => n.id === 'npc_banker')).toBe(false); // Vaultkeeper Cedric lives inside the Royal Bank
+    expect(vh.npcs.some((n) => n.id === 'npc_instructor_wizard')).toBe(false); // Archmage Selene lives inside the Arcane Tower
+    expect(vh.npcs.some((n) => n.id === 'npc_instructor_knight')).toBe(false); // Sir Gareth lives inside the Knight's Fortress
+    expect(vh.npcs.some((n) => n.id === 'npc_instructor_ranger')).toBe(false); // Huntmaster Cael lives inside the Archery Tower
     for (let i = 0; i < vh.npcs.length; i++) {
       expect(isTileWalkable(vh, vh.npcs[i].x + 0.5, vh.npcs[i].y + 0.5)).toBe(true);
       for (let j = i + 1; j < vh.npcs.length; j++) {
@@ -7178,16 +7236,19 @@ describe('Lutik MMORPG Core Systems', () => {
       }
     }
 
-    // 2. All 6 enterable Valenhold houses can be entered via doorway portals and exited cleanly without bounce-back
+    // 2. All 9 enterable Valenhold buildings can be entered via doorway portals and exited cleanly without bounce-back
     const doorPortals = vh.portals.filter((p) => p.style === 'door');
-    expect(doorPortals.length).toBe(6);
+    expect(doorPortals.length).toBe(9);
     expect(Object.keys(INTERIOR_BLUEPRINTS).sort()).toEqual([
+      'valenhold_archery_tower',
       'valenhold_bank',
       'valenhold_forge',
       'valenhold_hall',
+      'valenhold_knight_fortress',
       'valenhold_salon',
       'valenhold_sanctuary',
-      'valenhold_shop'
+      'valenhold_shop',
+      'valenhold_wizard_tower'
     ]);
 
     const store = new MemoryCharacterStore();
@@ -7228,7 +7289,42 @@ describe('Lutik MMORPG Core Systems', () => {
       now += 900;
     }
 
-    // 3. Enter Valenhold Royal Bank, speak to Vaultkeeper Cedric inside, deposit & withdraw items!
+    // 3. Verify all 3 Class Masters are reachable & interactive inside their dedicated halls!
+    const masterChecks: Array<{ zoneId: string; npcId: string }> = [
+      { zoneId: 'valenhold_wizard_tower', npcId: 'npc_instructor_wizard' },
+      { zoneId: 'valenhold_knight_fortress', npcId: 'npc_instructor_knight' },
+      { zoneId: 'valenhold_archery_tower', npcId: 'npc_instructor_ranger' }
+    ];
+    for (const chk of masterChecks) {
+      const door = doorPortals.find((p) => p.targetZoneId === chk.zoneId)!;
+      hero.x = door.x;
+      hero.y = door.y;
+      world.handleMessage(hero.id, { type: 'use_portal', portalId: door.id }, now);
+      expect(hero.zoneId).toBe(chk.zoneId);
+      const master = INTERIOR_BLUEPRINTS[chk.zoneId]!.map.npcs.find((n) => n.id === chk.npcId)!;
+      expect(master).toBeTruthy();
+      expect(isTileWalkable(INTERIOR_BLUEPRINTS[chk.zoneId]!.map, master.x + 0.5, master.y + 0.5)).toBe(true);
+      hero.x = master.x;
+      hero.y = master.y + 1;
+      msgs.length = 0;
+      world.handleMessage(hero.id, { type: 'interact_npc', npcId: chk.npcId }, now + 100);
+      expect(
+        msgs.some(
+          (m) =>
+            (m.type === 'npc_open' && m.npc.id === chk.npcId) ||
+            (m.type === 'npc_dialogue' && m.payload.npc.id === chk.npcId)
+        )
+      ).toBe(true);
+      const exitPortal = INTERIOR_BLUEPRINTS[chk.zoneId]!.map.portals[0];
+      hero.x = exitPortal.x;
+      hero.y = exitPortal.y;
+      now += 950;
+      world.handleMessage(hero.id, { type: 'use_portal', portalId: exitPortal.id }, now);
+      expect(hero.zoneId).toBe('valenhold');
+      now += 950;
+    }
+
+    // 4. Enter Valenhold Royal Bank, speak to Vaultkeeper Cedric inside, deposit & withdraw items!
     const bankDoor = doorPortals.find((p) => p.targetZoneId === 'valenhold_bank')!;
     hero.x = bankDoor.x;
     hero.y = bankDoor.y;
@@ -7248,28 +7344,28 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'bank_deposit', itemId: gem.id }, now + 150);
     expect((hero.bank ?? []).some((b) => b.templateId === 'starlight_stone' && b.quantity === 3)).toBe(true);
 
-    // 4. Legacy character saved inside a new Valenhold building footprint snaps safely to town spawn!
+    // 5. Legacy character saved inside a new Valenhold building footprint snaps safely to town spawn!
     const stuckLegacy = normalizeLoadedPlayer({
       ...structuredClone(hero),
       zoneId: 'valenhold',
-      x: 9,
-      y: 10 // Solid Royal Bank marble footprint!
+      x: 35,
+      y: 19 // Solid Knight's Fortress footprint!
     });
     expect(stuckLegacy.zoneId).toBe('valenhold');
     expect(stuckLegacy.x).toBe(vh.spawnX);
     expect(stuckLegacy.y).toBe(vh.spawnY);
     expect(isBoxWalkable(vh, stuckLegacy.x, stuckLegacy.y)).toBe(true);
 
-    // Character saved validly inside Valenhold Royal Bank preserves their interior zone & position!
-    const insideBankSave = normalizeLoadedPlayer({
+    // Character saved validly inside Valenhold Arcane Tower preserves their interior zone & position!
+    const insideTowerSave = normalizeLoadedPlayer({
       ...structuredClone(hero),
-      zoneId: 'valenhold_bank',
-      x: 7.5,
+      zoneId: 'valenhold_wizard_tower',
+      x: 6.5,
       y: 8
     });
-    expect(insideBankSave.zoneId).toBe('valenhold_bank');
-    expect(insideBankSave.x).toBe(7.5);
-    expect(insideBankSave.y).toBe(8);
+    expect(insideTowerSave.zoneId).toBe('valenhold_wizard_tower');
+    expect(insideTowerSave.x).toBe(6.5);
+    expect(insideTowerSave.y).toBe(8);
   });
 });
 

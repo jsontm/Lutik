@@ -6,7 +6,10 @@ export type BuildingKind =
   | 'cottage_sanctuary'
   | 'cottage_shop'
   | 'cottage_bank'
-  | 'cottage_salon';
+  | 'cottage_salon'
+  | 'tower_wizard'
+  | 'fortress_knight'
+  | 'tower_archery';
 
 export interface WorldBuildingPlacement {
   kind: BuildingKind;
@@ -14,11 +17,12 @@ export interface WorldBuildingPlacement {
   x: number;
   /** Topmost tile Y of the solid footprint */
   y: number;
-  /** Width in tiles (3 for cottages, 5 for the Royal Bank) */
+  /** Width in tiles (3 for cottages/towers, 4 for Knight's Fortress, 5 for Royal Bank) */
   w: number;
   /** Height in tiles of solid footprint (always 2) */
   h: number;
   hasChimneySmoke?: boolean;
+  hasArcaneSparks?: boolean;
 }
 
 export type PropKind =
@@ -31,7 +35,7 @@ export type PropKind =
   | 'flowers_red'
   | 'flowers_gold'
   | 'flowers_blue'
-  // Cozy Interior Furniture Props
+  // Cozy Interior & Courtyard Furniture Props
   | 'vault_door'
   | 'bank_counter'
   | 'coin_chest'
@@ -40,7 +44,15 @@ export type PropKind =
   | 'supply_crates'
   | 'vanity_mirror'
   | 'herb_shelf'
-  | 'banquet_table';
+  | 'banquet_table'
+  | 'arcane_circle'
+  | 'arcane_crystal'
+  | 'spell_pedestal'
+  | 'knight_armor_stand'
+  | 'war_table'
+  | 'shield_banner'
+  | 'archery_target'
+  | 'bow_rack';
 
 export interface WorldPropPlacement {
   kind: PropKind;
@@ -48,12 +60,16 @@ export interface WorldPropPlacement {
   y: number;
   /** If true, renders on ground layer beneath characters; if false, Y-sorts with entities */
   groundLayer?: boolean;
+  /** Optional width/height in tiles (defaults to 1x1) */
+  scaleTiles?: number;
 }
 
 export interface SceneryAtlas {
   buildings: Map<BuildingKind, HTMLCanvasElement>;
   brazierFrames: HTMLCanvasElement[];
   props: Map<PropKind, HTMLCanvasElement>;
+  boatHull: HTMLCanvasElement;
+  boatSail: HTMLCanvasElement;
 }
 
 /**
@@ -65,13 +81,16 @@ export const VALENHOLD_BUILDINGS: WorldBuildingPlacement[] = [
   { kind: 'cottage_forge', x: 13, y: 4, w: 3, h: 2, hasChimneySmoke: true },
   { kind: 'cottage_thatch', x: 20, y: 3, w: 3, h: 2 },
   { kind: 'cottage_sanctuary', x: 28, y: 4, w: 3, h: 2 },
+  { kind: 'tower_wizard', x: 37, y: 3, w: 3, h: 2, hasArcaneSparks: true },
   { kind: 'cottage_shop', x: 27, y: 19, w: 3, h: 2 },
-  { kind: 'cottage_salon', x: 13, y: 21, w: 3, h: 2 }
+  { kind: 'cottage_salon', x: 13, y: 21, w: 3, h: 2 },
+  { kind: 'fortress_knight', x: 34, y: 19, w: 4, h: 2 },
+  { kind: 'tower_archery', x: 38, y: 25, w: 3, h: 2 }
 ];
 
 /**
- * Spacious village props framing Grand Valenhold Haven's 6 buildings, Fountain Plaza,
- * Royal Bank Square, Lakeside Park, Sparring Yard, and Hall of Arms.
+ * Spacious village props framing Grand Valenhold Haven's 9 buildings, Fountain Plaza,
+ * Royal Bank Square, Lakeside Park, Sparring Yard, Arcane Spire, Knight's Fortress & Archery Range.
  */
 export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   // Torch braziers lighting the central Fountain Plaza corners
@@ -89,15 +108,22 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   { kind: 'brazier', x: 23.8, y: 4.8 },
   { kind: 'brazier', x: 27.2, y: 5.7 },
   { kind: 'brazier', x: 30.9, y: 5.7 },
-  // Bram's Provisioner Shop, Mira's Boutique, Grand Exchange & Hall of Arms torches
+  // Archmage Selene's Magical Tower glowing sapphire crystal obelisks
+  { kind: 'arcane_crystal', x: 36.1, y: 5.1 },
+  { kind: 'arcane_crystal', x: 40.0, y: 5.1 },
+  // Bram's Provisioner Shop, Mira's Boutique & Grand Exchange torches
   { kind: 'brazier', x: 26.2, y: 20.8 },
   { kind: 'brazier', x: 30.8, y: 20.8 },
   { kind: 'brazier', x: 12.2, y: 22.8 },
   { kind: 'brazier', x: 16.0, y: 22.8 },
   { kind: 'brazier', x: 22.1, y: 24.2 },
   { kind: 'brazier', x: 26.0, y: 24.2 },
-  { kind: 'brazier', x: 34.1, y: 19.1 },
-  { kind: 'brazier', x: 41.0, y: 19.1 },
+  // Knight's Tiny Fortress gate braziers & Archery Tower outdoor targets + braziers
+  { kind: 'brazier', x: 33.2, y: 21.0 },
+  { kind: 'brazier', x: 38.0, y: 21.0 },
+  { kind: 'archery_target', x: 35.3, y: 27.0 },
+  { kind: 'archery_target', x: 36.6, y: 27.0 },
+  { kind: 'brazier', x: 40.9, y: 27.0 },
   { kind: 'brazier', x: 36.1, y: 8.1 },
 
   // Rustic wooden fences framing parks, sparring ring, and gardens
@@ -120,7 +146,7 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   { kind: 'rock', x: 6.1, y: 4.2 },
   { kind: 'rock', x: 9.2, y: 6.3 },
   { kind: 'rock', x: 3.1, y: 18.2 },
-  { kind: 'rock', x: 39.2, y: 6.2 },
+  { kind: 'rock', x: 41.2, y: 6.2 },
   { kind: 'rock', x: 25.8, y: 11.4 },
 
   // Lush wildflower beds & woodland ferns (ground layer)
@@ -136,11 +162,11 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   { kind: 'flowers_gold', x: 10.2, y: 26.8, groundLayer: true },
   { kind: 'flowers_red', x: 17.6, y: 26.4, groundLayer: true },
   { kind: 'flowers_blue', x: 27.6, y: 26.2, groundLayer: true },
-  { kind: 'flowers_gold', x: 35.2, y: 28.1, groundLayer: true },
+  { kind: 'flowers_gold', x: 35.2, y: 29.6, groundLayer: true },
   { kind: 'fern', x: 3.2, y: 12.8, groundLayer: true },
   { kind: 'fern', x: 11.2, y: 4.4, groundLayer: true },
   { kind: 'fern', x: 25.2, y: 4.4, groundLayer: true },
-  { kind: 'fern', x: 36.8, y: 5.4, groundLayer: true },
+  { kind: 'fern', x: 36.1, y: 3.2, groundLayer: true },
   { kind: 'fern', x: 10.2, y: 20.6, groundLayer: true },
   { kind: 'fern', x: 18.6, y: 28.4, groundLayer: true },
   { kind: 'fern', x: 33.4, y: 28.4, groundLayer: true }
@@ -220,6 +246,57 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'bookshelf', x: 11.0, y: 6.2 },
     { kind: 'brazier', x: 4.5, y: 8.0 },
     { kind: 'brazier', x: 8.5, y: 8.0 }
+  ],
+  valenhold_wizard_tower: [
+    // Luminous starlit summoning circle inlaid directly on the sanctum dais
+    { kind: 'arcane_circle', x: 5.5, y: 3.5, groundLayer: true, scaleTiles: 3 },
+    // Floating sapphire mana crystals flanking Archmage Selene
+    { kind: 'arcane_crystal', x: 4.2, y: 2.2 },
+    { kind: 'arcane_crystal', x: 8.8, y: 2.2 },
+    { kind: 'arcane_crystal', x: 4.2, y: 8.4 },
+    { kind: 'arcane_crystal', x: 8.8, y: 8.4 },
+    // Open enchanted grimoire lecterns & stacked arcane libraries
+    { kind: 'spell_pedestal', x: 3.0, y: 5.2 },
+    { kind: 'spell_pedestal', x: 10.0, y: 5.2 },
+    { kind: 'bookshelf', x: 1.5, y: 2.0 },
+    { kind: 'bookshelf', x: 11.5, y: 2.0 },
+    { kind: 'bookshelf', x: 1.5, y: 7.2 },
+    { kind: 'bookshelf', x: 11.5, y: 7.2 },
+    { kind: 'herb_shelf', x: 6.5, y: 1.3 }
+  ],
+  valenhold_knight_fortress: [
+    // Gleaming plate armor stands & crimson Valenhold heraldic banners
+    { kind: 'shield_banner', x: 5.5, y: 1.4 },
+    { kind: 'shield_banner', x: 9.5, y: 1.4 },
+    { kind: 'knight_armor_stand', x: 4.2, y: 2.4 },
+    { kind: 'knight_armor_stand', x: 10.8, y: 2.4 },
+    { kind: 'knight_armor_stand', x: 4.2, y: 8.6 },
+    { kind: 'knight_armor_stand', x: 10.8, y: 8.6 },
+    // Strategic war tables & forged steel racks
+    { kind: 'war_table', x: 2.2, y: 5.4 },
+    { kind: 'war_table', x: 12.8, y: 5.4 },
+    { kind: 'weapon_rack', x: 1.4, y: 2.2 },
+    { kind: 'weapon_rack', x: 13.6, y: 2.2 },
+    // Roaring iron fortress braziers
+    { kind: 'brazier', x: 5.5, y: 4.5 },
+    { kind: 'brazier', x: 9.5, y: 4.5 },
+    { kind: 'brazier', x: 5.5, y: 9.0 },
+    { kind: 'brazier', x: 9.5, y: 9.0 }
+  ],
+  valenhold_archery_tower: [
+    // Indoor bullseye straw targets along the north firing line
+    { kind: 'archery_target', x: 3.2, y: 1.9 },
+    { kind: 'archery_target', x: 9.8, y: 1.9 },
+    // Ashwood recurve bow & quiver racks flanking Huntmaster Cael
+    { kind: 'bow_rack', x: 1.6, y: 3.2 },
+    { kind: 'bow_rack', x: 11.4, y: 3.2 },
+    { kind: 'bow_rack', x: 1.6, y: 7.2 },
+    { kind: 'bow_rack', x: 11.4, y: 7.2 },
+    // Fletching supply crates, hunting charts & warm tower braziers
+    { kind: 'supply_crates', x: 3.2, y: 8.5 },
+    { kind: 'bookshelf', x: 9.8, y: 8.5 },
+    { kind: 'brazier', x: 4.8, y: 4.6 },
+    { kind: 'brazier', x: 8.2, y: 4.6 }
   ]
 };
 
@@ -579,6 +656,307 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
     })
   );
 
+  // 7. Archmage Selene's Magical Tower (96x116, 3x2 footprint): Starry sapphire spire, glowing rune windows & crescent finial!
+  map.set(
+    'tower_wizard',
+    makeCanvas(96, 116, (ctx) => {
+      // Soft ground contact shadow
+      px(ctx, 12, 110, 'rgba(0,0,0,0.32)', 72, 6);
+      // Cylindrical carved moonstone-indigo tower shaft (x=20..76, y=52..111)
+      px(ctx, 18, 50, '#161529', 60, 62);
+      px(ctx, 20, 52, '#4a4e73', 56, 58);
+      // Curved left highlight & right deep stone shadow for cylindrical roundness
+      px(ctx, 20, 52, '#6c72a3', 14, 58);
+      px(ctx, 22, 52, '#8b93c9', 5, 57);
+      px(ctx, 60, 52, '#313452', 16, 58);
+      px(ctx, 68, 52, '#22243b', 8, 58);
+      // Ashlar stone courses
+      for (let ry = 55; ry < 109; ry += 6) {
+        const shift = ((ry - 55) / 6) % 2 === 0 ? 0 : 6;
+        px(ctx, 20, ry + 5, '#292b45', 56, 1);
+        for (let rx = 24 + shift; rx < 72; rx += 12) {
+          px(ctx, rx, ry, '#292b45', 1, 5);
+        }
+      }
+      // Heavy bevelled foundation plinth & carved golden runic belt midway up
+      px(ctx, 16, 106, '#23253b', 64, 6);
+      px(ctx, 18, 107, '#5a6085', 60, 3);
+      px(ctx, 18, 79, '#1c1b33', 60, 5);
+      px(ctx, 20, 80, '#d4af37', 56, 3);
+      px(ctx, 22, 81, '#60a5fa', 4, 1);
+      px(ctx, 34, 81, '#c084fc', 4, 1);
+      px(ctx, 46, 81, '#fef08a', 4, 1);
+      px(ctx, 58, 81, '#c084fc', 4, 1);
+      px(ctx, 70, 81, '#60a5fa', 4, 1);
+
+      // Glowing arched sapphire-violet arcane window on upper story
+      px(ctx, 41, 58, '#19172e', 14, 18);
+      px(ctx, 43, 56, '#19172e', 10, 20);
+      px(ctx, 43, 59, '#38bdf8', 10, 15);
+      px(ctx, 45, 58, '#a855f7', 6, 14);
+      px(ctx, 46, 61, '#e0f2fe', 4, 9);
+      px(ctx, 47, 59, '#19172e', 2, 15);
+      px(ctx, 43, 66, '#19172e', 10, 2);
+      // Flanking glowing mini-runic slit windows
+      px(ctx, 27, 63, '#19172e', 6, 11);
+      px(ctx, 28, 64, '#7dd3fc', 4, 9);
+      px(ctx, 29, 65, '#e0f2fe', 2, 6);
+      px(ctx, 63, 63, '#19172e', 6, 11);
+      px(ctx, 64, 64, '#c084fc', 4, 9);
+      px(ctx, 65, 65, '#f3e8ff', 2, 6);
+
+      // Stone corbel gallery collar supporting the tall wizard spire
+      px(ctx, 14, 47, '#161529', 68, 7);
+      px(ctx, 16, 48, '#737aa8', 64, 3);
+      px(ctx, 16, 51, '#3d4163', 64, 2);
+
+      // Iconic tall pointed starry midnight-blue wizard spire roof (y=10..48)
+      for (let row = 0; row < 39; row++) {
+        const t = row / 38;
+        const halfW = Math.round(3 + t * 38);
+        const y = 10 + row;
+        const left = 48 - halfW;
+        const width = halfW * 2;
+        px(ctx, left - 2, y, '#101326', width + 4, 1);
+        px(ctx, left, y, '#1d336e', width, 1);
+        // Illuminated left slope & shadowed right slope
+        const hiW = Math.max(1, Math.round(width * 0.36));
+        const shW = Math.max(1, Math.round(width * 0.28));
+        px(ctx, left, y, '#2e52a8', hiW, 1);
+        px(ctx, left + 1, y, '#4776db', Math.max(1, Math.round(hiW * 0.4)), 1);
+        px(ctx, left + width - shW, y, '#14224a', shW, 1);
+      }
+      // Golden gilded roof rim & twinkling embroidered golden stars on spire
+      px(ctx, 8, 46, '#d97706', 80, 3);
+      px(ctx, 9, 46, '#fde047', 78, 1);
+      for (const [sx, sy] of [
+        [44, 22],
+        [53, 27],
+        [36, 33],
+        [49, 36],
+        [60, 39],
+        [28, 41]
+      ]) {
+        px(ctx, sx, sy, '#fde047', 2, 2);
+        px(ctx, sx - 1, sy, '#fef08a', 4, 1);
+        px(ctx, sx, sy - 1, '#fef08a', 1, 4);
+      }
+      // Gleaming golden crescent & floating arcane orb spire finial (y=1..11)
+      px(ctx, 47, 5, '#d97706', 2, 6);
+      fillPixelEllipse(ctx, 48, 4, 4, 4, '#2563eb');
+      fillPixelEllipse(ctx, 48, 4, 3, 3, '#7dd3fc');
+      px(ctx, 47, 3, '#ffffff', 2, 2);
+
+      // Ornate arched azure-oak entrance doorway + arcane star plaque
+      drawArchedDoorAndPlaque(ctx, 39, 89, 'window');
+      px(ctx, 41, 81, '#1d1c36', 14, 10);
+      px(ctx, 42, 82, '#312e81', 12, 8);
+      px(ctx, 47, 83, '#fde047', 2, 6);
+      px(ctx, 45, 85, '#fde047', 6, 2);
+      px(ctx, 47, 85, '#ffffff', 2, 2);
+    })
+  );
+
+  // 8. Sir Gareth's Tiny Fortress (128x96, 4x2 footprint): Stone keep, twin crenellated turrets, crimson banners & portcullis!
+  map.set(
+    'fortress_knight',
+    makeCanvas(128, 96, (ctx) => {
+      // Heavy contact shadow
+      px(ctx, 5, 90, 'rgba(0,0,0,0.34)', 118, 6);
+
+      // Central stone fortress keep body (x=28..100, y=38..91)
+      px(ctx, 26, 36, '#1a1d24', 76, 56);
+      px(ctx, 28, 38, '#6e7682', 72, 52);
+      px(ctx, 28, 38, '#8a93a1', 72, 5);
+      px(ctx, 28, 86, '#4c525c', 72, 4);
+      // Ashlar granite blockwork across keep wall
+      for (let ry = 43; ry < 87; ry += 6) {
+        const shift = ((ry - 43) / 6) % 2 === 0 ? 0 : 6;
+        px(ctx, 28, ry + 5, '#3b404a', 72, 1);
+        for (let rx = 32 + shift; rx < 96; rx += 12) {
+          px(ctx, rx, ry, '#3b404a', 1, 5);
+        }
+      }
+      // Central wall crenellations / stone merlons (y=30..38)
+      for (let mx = 30; mx <= 88; mx += 14) {
+        px(ctx, mx - 1, 29, '#1a1d24', 10, 10);
+        px(ctx, mx, 30, '#8f98a6', 8, 8);
+        px(ctx, mx, 30, '#b5bec9', 8, 2);
+      }
+
+      // Twin flanking square stone watch-turrets (left x=6..32, right x=96..122, y=18..91)
+      for (const tx of [6, 96]) {
+        px(ctx, tx, 18, '#181b21', 26, 74);
+        px(ctx, tx + 2, 20, '#78808c', 22, 70);
+        px(ctx, tx + 2, 20, '#9ba4b2', 7, 69);
+        px(ctx, tx + 18, 20, '#505661', 6, 69);
+        for (let ry = 26; ry < 88; ry += 6) {
+          px(ctx, tx + 2, ry + 5, '#3b404a', 22, 1);
+          const ox = ((ry - 26) / 6) % 2 === 0 ? 9 : 15;
+          px(ctx, tx + ox, ry, '#3b404a', 1, 5);
+        }
+        // Turret crenellated merlons crowning the top (y=11..20)
+        for (const mOff of [0, 9, 18]) {
+          px(ctx, tx + mOff - 1, 11, '#181b21', 9, 10);
+          px(ctx, tx + mOff, 12, '#9ba4b2', 7, 8);
+          px(ctx, tx + mOff, 12, '#c5cdd8', 7, 2);
+        }
+        // Turret stone ledge collar
+        px(ctx, tx - 1, 20, '#181b21', 28, 4);
+        px(ctx, tx, 21, '#adb6c4', 26, 2);
+        // Dark narrow vertical arrow slits
+        px(ctx, tx + 11, 33, '#17191f', 4, 13);
+        px(ctx, tx + 10, 38, '#17191f', 6, 3);
+        px(ctx, tx + 11, 58, '#17191f', 4, 12);
+        // Proud crimson & gold Valenhold turret flagpole pennants
+        px(ctx, tx + 12, 2, '#cbd5e1', 2, 10);
+        px(ctx, tx + 14, 3, '#b91c1c', 10, 5);
+        px(ctx, tx + 14, 4, '#ef4444', 8, 2);
+        px(ctx, tx + 16, 5, '#fde047', 4, 1);
+      }
+
+      // Twin royal crimson-and-gold tapestries hanging beside the gatehouse
+      for (const bx of [36, 82]) {
+        px(ctx, bx - 1, 43, '#1c1311', 12, 26);
+        px(ctx, bx, 44, '#991b1b', 10, 22);
+        px(ctx, bx + 1, 45, '#dc2626', 8, 19);
+        px(ctx, bx + 2, 46, '#f59e0b', 6, 2);
+        px(ctx, bx + 4, 49, '#fde047', 2, 10);
+        px(ctx, bx + 2, 52, '#fde047', 6, 2);
+        px(ctx, bx + 2, 65, '#991b1b', 6, 3);
+        px(ctx, bx + 4, 68, '#991b1b', 2, 2);
+      }
+
+      // Heavy iron-bound arched Fortress Portcullis Gate centered at x=52..76 (center 64px!)
+      px(ctx, 49, 60, '#181a20', 30, 32);
+      px(ctx, 51, 57, '#181a20', 26, 35);
+      // Carved stone voussoir arch surround
+      px(ctx, 51, 61, '#949dab', 26, 30);
+      px(ctx, 53, 59, '#949dab', 22, 32);
+      // Deep inviting fortress gate interior
+      px(ctx, 54, 64, '#1b1410', 20, 27);
+      px(ctx, 56, 62, '#1b1410', 16, 29);
+      px(ctx, 56, 66, '#362215', 16, 25);
+      // Raised forged-iron portcullis grille across upper archway
+      for (let gx = 56; gx <= 70; gx += 4) {
+        px(ctx, gx, 62, '#475569', 2, 12);
+        px(ctx, gx, 62, '#94a3b8', 1, 11);
+      }
+      px(ctx, 55, 67, '#64748b', 18, 2);
+      px(ctx, 55, 72, '#475569', 18, 2);
+      // Warm torchlight threshold step
+      px(ctx, 48, 89, '#858e9c', 32, 3);
+      px(ctx, 50, 89, '#b5bec9', 28, 1);
+
+      // Golden-rimmed Knight's Heater Shield & Sword Crest above the gate
+      px(ctx, 57, 42, '#181a20', 14, 15);
+      px(ctx, 58, 43, '#f59e0b', 12, 11);
+      px(ctx, 60, 54, '#f59e0b', 8, 2);
+      px(ctx, 59, 44, '#1e3a8a', 10, 9);
+      px(ctx, 61, 53, '#1e3a8a', 6, 2);
+      px(ctx, 63, 44, '#f8fafc', 2, 10);
+      px(ctx, 60, 47, '#fde047', 8, 2);
+    })
+  );
+
+  // 9. Huntmaster Cael's Archery Tower (96x112, 3x2 footprint): Stone & timber ranger watchtower, battlements, emerald roof & bow crest!
+  map.set(
+    'tower_archery',
+    makeCanvas(96, 112, (ctx) => {
+      // Ground contact shadow
+      px(ctx, 10, 106, 'rgba(0,0,0,0.32)', 76, 6);
+
+      // Sturdy stone-and-timber lower watchtower base (x=18..78, y=68..107)
+      px(ctx, 16, 66, '#1f1914', 64, 42);
+      px(ctx, 18, 68, '#7a746b', 60, 38);
+      px(ctx, 18, 68, '#968f84', 18, 37);
+      px(ctx, 60, 68, '#59544d', 18, 37);
+      for (let ry = 72; ry < 105; ry += 6) {
+        const shift = ((ry - 72) / 6) % 2 === 0 ? 0 : 6;
+        px(ctx, 18, ry + 5, '#423e38', 60, 1);
+        for (let rx = 24 + shift; rx < 74; rx += 12) {
+          px(ctx, rx, ry, '#423e38', 1, 5);
+        }
+      }
+      // Heavy oak vertical corner posts bracing the stone base
+      px(ctx, 18, 68, '#3b2110', 6, 38);
+      px(ctx, 19, 68, '#6e4223', 4, 37);
+      px(ctx, 72, 68, '#3b2110', 6, 38);
+      px(ctx, 73, 68, '#6e4223', 4, 37);
+      // Lower flanking arrow slits
+      px(ctx, 29, 80, '#1c1510', 4, 12);
+      px(ctx, 63, 80, '#1c1510', 4, 12);
+
+      // Flared overhanging timber Archer's Watch Gallery (x=10..86, y=38..69)
+      // Diagonal wooden corbel struts underneath the overhang
+      for (let i = 0; i < 6; i++) {
+        px(ctx, 13 + i, 67 + i, '#4a2b15', 3, 2);
+        px(ctx, 80 - i, 67 + i, '#4a2b15', 3, 2);
+      }
+      px(ctx, 10, 38, '#21130a', 76, 31);
+      px(ctx, 12, 40, '#85532c', 72, 27);
+      px(ctx, 12, 40, '#a66b3c', 22, 26);
+      px(ctx, 62, 40, '#633c1e', 22, 26);
+      // Horizontal timber planking & cross-beams
+      for (let py = 46; py < 66; py += 5) {
+        px(ctx, 12, py, '#4a2b15', 72, 1);
+      }
+      px(ctx, 10, 56, '#2b180c', 76, 4);
+      px(ctx, 12, 57, '#6e4223', 72, 2);
+      // Three shadowed archery watch embrasures / firing windows along the gallery
+      for (const wx of [19, 41, 63]) {
+        px(ctx, wx, 43, '#17100b', 14, 12);
+        px(ctx, wx + 1, 44, '#291c14', 12, 10);
+        // Tiny notched wooden shutter sill
+        px(ctx, wx - 1, 54, '#a66b3c', 16, 2);
+      }
+      // Emerald-and-gold Ranger Banners draped from the watch gallery
+      for (const bx of [21, 65]) {
+        px(ctx, bx, 59, '#132a1b', 10, 18);
+        px(ctx, bx + 1, 60, '#15803d', 8, 15);
+        px(ctx, bx + 2, 61, '#22c55e', 6, 12);
+        px(ctx, bx + 4, 63, '#fde047', 2, 8);
+        px(ctx, bx + 3, 64, '#fde047', 4, 2);
+      }
+
+      // Steep emerald-shingled watchtower hipped roof (y=12..41)
+      for (let row = 0; row < 29; row++) {
+        const t = row / 28;
+        const halfW = Math.round(6 + t * 38);
+        const y = 12 + row;
+        const left = 48 - halfW;
+        const width = halfW * 2;
+        px(ctx, left - 2, y, '#0e2116', width + 4, 1);
+        px(ctx, left, y, '#166534', width, 1);
+        const hiW = Math.max(1, Math.round(width * 0.35));
+        const shW = Math.max(1, Math.round(width * 0.25));
+        px(ctx, left, y, '#228c4a', hiW, 1);
+        px(ctx, left + width - shW, y, '#104726', shW, 1);
+        if (row % 5 === 4) {
+          px(ctx, left + 1, y, '#0d361d', width - 2, 1);
+        }
+      }
+      // Wooden roof ridge beam & fluttering emerald-gold wind pennant at peak
+      px(ctx, 41, 11, '#4a2b15', 14, 3);
+      px(ctx, 47, 2, '#b08968', 2, 10);
+      px(ctx, 49, 3, '#16a34a', 12, 5);
+      px(ctx, 49, 4, '#4ade80', 10, 2);
+      px(ctx, 52, 5, '#fde047', 5, 1);
+
+      // Sturdy oak arched entrance door + wooden Bow & Arrow plaque above
+      drawArchedDoorAndPlaque(ctx, 39, 85, 'window');
+      px(ctx, 41, 76, '#26150b', 14, 10);
+      px(ctx, 42, 77, '#c7b08e', 12, 8);
+      // Crisp pixel recurve bow + golden arrow emblem on plaque
+      px(ctx, 44, 78, '#6b3e1f', 2, 6);
+      px(ctx, 46, 78, '#6b3e1f', 1, 1);
+      px(ctx, 46, 83, '#6b3e1f', 1, 1);
+      px(ctx, 46, 79, '#f5f0e1', 1, 4);
+      px(ctx, 45, 81, '#d97706', 7, 1);
+      px(ctx, 51, 80, '#e2e8f0', 2, 3);
+    })
+  );
+
   return map;
 }
 
@@ -919,13 +1297,371 @@ function buildProps(): Map<PropKind, HTMLCanvasElement> {
     )
   );
 
+  // --- Class Master Hall Props (Arcane Tower, Knight Fortress, Archery Tower) ---
+
+  // Luminous golden-violet inlaid Arcane Floor Circle (64x64 groundLayer)
+  props.set(
+    'arcane_circle',
+    makeCanvas(64, 64, (ctx) => {
+      const cx = 32;
+      const cy = 32;
+      // Outer subtle violet magic aura
+      ctx.strokeStyle = 'rgba(139, 92, 246, 0.55)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 28, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Inner gilded runic circle
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Interlaced 8-point arcane star geometry
+      ctx.strokeStyle = 'rgba(96, 165, 250, 0.72)';
+      ctx.lineWidth = 1.5;
+      for (const rot of [0, Math.PI / 4]) {
+        ctx.beginPath();
+        for (let i = 0; i <= 4; i++) {
+          const a = rot + (i * Math.PI) / 2;
+          const x = cx + Math.cos(a) * 22;
+          const y = cy + Math.sin(a) * 22;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      // Glowing cardinal rune nodes & central star
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        const rx = Math.round(cx + Math.cos(a) * 26);
+        const ry = Math.round(cy + Math.sin(a) * 26);
+        px(ctx, rx - 1, ry - 1, i % 2 === 0 ? '#fde047' : '#7dd3fc', 3, 3);
+      }
+      fillPixelEllipse(ctx, cx, cy, 5, 5, 'rgba(168, 85, 247, 0.55)');
+      px(ctx, cx - 1, cy - 3, '#fef08a', 2, 6);
+      px(ctx, cx - 3, cy - 1, '#fef08a', 6, 2);
+    })
+  );
+
+  // Floating Sapphire-Amethyst Arcane Crystal Obelisk on a carved plinth
+  props.set(
+    'arcane_crystal',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Carved indigo stone pedestal
+        px(ctx, 10, 24, '#475569', 12, 5);
+        px(ctx, 11, 24, '#94a3b8', 8, 2);
+        px(ctx, 12, 20, '#334155', 8, 5);
+        px(ctx, 11, 20, '#d97706', 10, 2);
+        // Hovering faceted arcane crystal
+        px(ctx, 14, 4, '#7dd3fc', 4, 3);
+        px(ctx, 12, 7, '#38bdf8', 8, 6);
+        px(ctx, 13, 7, '#e0f2fe', 3, 5);
+        px(ctx, 12, 13, '#8b5cf6', 8, 4);
+        px(ctx, 14, 17, '#6d28d9', 4, 2);
+        // Tiny orbiting spark pixel
+        px(ctx, 8, 9, '#fef08a', 2, 2);
+        px(ctx, 22, 11, '#bae6fd', 2, 2);
+      }),
+      '#151326'
+    )
+  );
+
+  // Enchanted Open Spellbook Lectern
+  props.set(
+    'spell_pedestal',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Ornate oak & gold lectern base
+        px(ctx, 10, 25, '#5c3419', 12, 4);
+        px(ctx, 13, 15, '#784421', 6, 11);
+        px(ctx, 14, 16, '#d97706', 4, 2);
+        px(ctx, 8, 12, '#6b3b1c', 16, 4);
+        // Open glowing parchment spellbook pages
+        px(ctx, 7, 7, '#4c1d95', 18, 6);
+        px(ctx, 8, 8, '#fef9c3', 7, 4);
+        px(ctx, 17, 8, '#fef9c3', 7, 4);
+        px(ctx, 15, 8, '#9333ea', 2, 5);
+        // Arcane text glints
+        px(ctx, 9, 9, '#38bdf8', 5, 1);
+        px(ctx, 18, 9, '#a855f7', 5, 1);
+        px(ctx, 9, 11, '#6366f1', 4, 1);
+        px(ctx, 18, 11, '#38bdf8', 4, 1);
+      }),
+      '#1a1126'
+    )
+  );
+
+  // Polished Knight Plate Armor Display Stand
+  props.set(
+    'knight_armor_stand',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Wooden stand base & pole
+        px(ctx, 9, 26, '#6b3e1f', 14, 3);
+        px(ctx, 15, 19, '#784421', 2, 8);
+        // Crimson plumed knight helm
+        px(ctx, 13, 3, '#dc2626', 6, 3);
+        px(ctx, 12, 6, '#cbd5e1', 8, 6);
+        px(ctx, 13, 6, '#f8fafc', 3, 4);
+        px(ctx, 13, 9, '#1e293b', 6, 2);
+        // Steel pauldrons & royal-crested breastplate
+        px(ctx, 7, 12, '#94a3b8', 5, 6);
+        px(ctx, 20, 12, '#94a3b8', 5, 6);
+        px(ctx, 11, 12, '#cbd5e1', 10, 10);
+        px(ctx, 12, 13, '#f8fafc', 4, 7);
+        px(ctx, 15, 14, '#f59e0b', 2, 6);
+        px(ctx, 13, 16, '#f59e0b', 6, 2);
+        // Armored faulds
+        px(ctx, 11, 22, '#64748b', 10, 3);
+      }),
+      '#181b24'
+    )
+  );
+
+  // Fortress Strategic War Table with parchment battle map & pawns
+  props.set(
+    'war_table',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Sturdy fortress oak table
+        px(ctx, 3, 9, '#5c3114', 26, 15);
+        px(ctx, 4, 10, '#854d0e', 24, 12);
+        px(ctx, 5, 24, '#45230d', 4, 5);
+        px(ctx, 23, 24, '#45230d', 4, 5);
+        // Unrolled Valenhold parchment battle map
+        px(ctx, 6, 11, '#f5e6c8', 20, 10);
+        px(ctx, 7, 12, '#e3cfa6', 18, 8);
+        // Drawn river & terrain ink lines + red/blue tactical pawns
+        px(ctx, 10, 13, '#38bdf8', 3, 6);
+        px(ctx, 13, 16, '#38bdf8', 6, 2);
+        px(ctx, 8, 13, '#dc2626', 2, 2);
+        px(ctx, 20, 13, '#2563eb', 2, 2);
+        px(ctx, 17, 17, '#dc2626', 2, 2);
+        px(ctx, 21, 18, '#f59e0b', 2, 2);
+      }),
+      '#1e140c'
+    )
+  );
+
+  // Royal Crimson & Gold Fortress Shield Banner Stand
+  props.set(
+    'shield_banner',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Iron banner crossbar & vertical crimson war standard
+        px(ctx, 15, 2, '#94a3b8', 2, 27);
+        px(ctx, 7, 4, '#cbd5e1', 18, 2);
+        px(ctx, 9, 6, '#991b1b', 14, 19);
+        px(ctx, 10, 7, '#dc2626', 12, 16);
+        px(ctx, 11, 24, '#991b1b', 10, 2);
+        px(ctx, 13, 26, '#991b1b', 6, 2);
+        // Golden lion/sword crest & small steel shield boss
+        px(ctx, 15, 9, '#fde047', 2, 10);
+        px(ctx, 12, 12, '#fde047', 8, 2);
+        px(ctx, 10, 7, '#f59e0b', 12, 1);
+      }),
+      '#1c1212'
+    )
+  );
+
+  // Classic Medieval Straw Bullseye Archery Target on Wooden Tripod
+  props.set(
+    'archery_target',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Wooden A-frame easel tripod legs
+        px(ctx, 15, 4, '#6b3e1f', 2, 24);
+        px(ctx, 8, 22, '#6b3e1f', 3, 7);
+        px(ctx, 21, 22, '#6b3e1f', 3, 7);
+        px(ctx, 9, 24, '#8c5527', 14, 2);
+        // Round straw target bale + concentric white/blue/red/gold bullseye rings!
+        fillPixelEllipse(ctx, 16, 15, 10, 10, '#d9a441');
+        fillPixelEllipse(ctx, 16, 15, 8, 8, '#f8fafc');
+        fillPixelEllipse(ctx, 16, 15, 6, 6, '#2563eb');
+        fillPixelEllipse(ctx, 16, 15, 4, 4, '#dc2626');
+        fillPixelEllipse(ctx, 16, 15, 2, 2, '#fde047');
+        // Two feathered arrows stuck proudly into the bullseye!
+        px(ctx, 17, 13, '#78350f', 4, 1);
+        px(ctx, 20, 12, '#78350f', 3, 1);
+        px(ctx, 22, 11, '#ef4444', 3, 2);
+        px(ctx, 16, 16, '#78350f', 5, 1);
+        px(ctx, 21, 16, '#22c55e', 3, 2);
+      }),
+      '#1f150c'
+    )
+  );
+
+  // Ranger Ashwood Bow & Arrow Quiver Rack
+  props.set(
+    'bow_rack',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Timber ranger stand frame
+        px(ctx, 5, 7, '#6b3e1f', 3, 21);
+        px(ctx, 24, 7, '#6b3e1f', 3, 21);
+        px(ctx, 5, 11, '#8c5527', 22, 2);
+        px(ctx, 5, 22, '#8c5527', 22, 3);
+        // Two strung ashwood recurve bows
+        for (const bx of [10, 16]) {
+          px(ctx, bx, 6, '#b45309', 2, 16);
+          px(ctx, bx + 2, 7, '#d97706', 1, 2);
+          px(ctx, bx + 2, 19, '#d97706', 1, 2);
+          px(ctx, bx + 2, 9, '#f1f5f9', 1, 10);
+        }
+        // Leather quiver bristling with emerald-fletched arrows on right
+        px(ctx, 20, 13, '#78350f', 4, 10);
+        px(ctx, 20, 8, '#22c55e', 2, 5);
+        px(ctx, 22, 9, '#fde047', 2, 4);
+      }),
+      '#1a120a'
+    )
+  );
+
   return props;
+}
+
+/**
+ * Ground-layer moored Valenhold Caravel / Sailboat hull, wooden boarding gangplank & open walkable plank deck.
+ * Anchored in Starfall Isle's East Harbor (x=23.4..27.4, y=8.35..11.35) so heroes walk straight from the pier onto the deck!
+ */
+function buildBoatHull(): HTMLCanvasElement {
+  return makeCanvas(128, 96, (ctx) => {
+    // Shimmering white-cyan sea foam & water wake lapping beneath the wooden hull
+    fillPixelEllipse(ctx, 68, 56, 52, 34, 'rgba(186, 230, 253, 0.28)');
+    fillPixelEllipse(ctx, 68, 54, 46, 28, 'rgba(224, 242, 254, 0.22)');
+
+    // Sturdy dark-outlined oak ship hull silhouette pointing east (left stern x=18, right tapered prow x=116)
+    // Outer dark ink hull border
+    fillPixelEllipse(ctx, 64, 52, 48, 28, '#1f1209');
+    // Tapered eastern bow prow & bowsprit beam extending right
+    px(ctx, 96, 44, '#1f1209', 20, 16);
+    px(ctx, 110, 47, '#1f1209', 16, 8);
+    // Rich dark cedar outer hull sides
+    fillPixelEllipse(ctx, 64, 51, 45, 25, '#6b3a19');
+    fillPixelEllipse(ctx, 64, 49, 44, 23, '#854a21');
+    // Highlighted top oak gunwale rim & golden trim stripe
+    fillPixelEllipse(ctx, 64, 48, 42, 21, '#a86532');
+    // Inner recessed walkable honey-oak planked ship deck (right where the player walks!)
+    fillPixelEllipse(ctx, 62, 48, 37, 17, '#c78c52');
+    fillPixelEllipse(ctx, 62, 48, 35, 15, '#d69d62');
+    // Horizontal plank seams across the walkable deck
+    for (let py = 36; py <= 60; py += 4) {
+      px(ctx, 29, py, '#9c6734', 66, 1);
+    }
+    // Vertical deck plank joints & nail dots
+    for (let px0 = 36; px0 <= 86; px0 += 12) {
+      px(ctx, px0, 36, '#9c6734', 1, 24);
+    }
+    // Raised gilded bowsprit timber & golden figurehead star at far right prow
+    px(ctx, 102, 48, '#784421', 21, 5);
+    px(ctx, 103, 48, '#b3743b', 19, 2);
+    px(ctx, 121, 47, '#f59e0b', 4, 6);
+    px(ctx, 122, 48, '#fef08a', 2, 3);
+
+    // Warm stern captain's rail & glowing golden harbor lantern at left-rear corner
+    px(ctx, 18, 33, '#4a2811', 6, 30);
+    px(ctx, 19, 34, '#8c5326', 4, 28);
+    px(ctx, 16, 31, '#f59e0b', 5, 6);
+    px(ctx, 17, 32, '#fef08a', 3, 4);
+
+    // Broad timber Boarding Gangplank bridging seamlessly from the East Harbor Pier (x=0..28) right onto the deck!
+    px(ctx, 0, 38, '#1f1209', 30, 22);
+    px(ctx, 1, 40, '#8f592c', 28, 18);
+    px(ctx, 1, 40, '#c2834a', 28, 3);
+    px(ctx, 1, 55, '#663c1b', 28, 3);
+    for (let gx = 4; gx < 28; gx += 5) {
+      px(ctx, gx, 41, '#573215', 1, 16);
+    }
+    // Twin mooring ropes & brass bollards tying gangplank to deck
+    px(ctx, 24, 36, '#fde047', 3, 3);
+    px(ctx, 24, 59, '#fde047', 3, 3);
+    px(ctx, 4, 37, '#d4b483', 20, 2);
+    px(ctx, 4, 59, '#d4b483', 20, 2);
+
+    // Coiled golden hemp rope on front starboard deck
+    fillPixelEllipse(ctx, 88, 54, 5, 4, '#d9a441');
+    fillPixelEllipse(ctx, 88, 54, 3, 2, '#9c6734');
+  });
+}
+
+/**
+ * Foreground mast, billowing cream canvas sail with Valenhold golden crest & fluttering pennant.
+ * Y-sorted above the northern gunwale so the player stands clearly visible on deck in front of the mast!
+ */
+function buildBoatSail(): HTMLCanvasElement {
+  return makeCanvas(128, 112, (ctx) => {
+    // Tall sturdy central oak mast rising from the northern midship deck (x=64, y=14..102)
+    px(ctx, 60, 12, '#1f1209', 8, 92);
+    px(ctx, 62, 13, '#784421', 4, 90);
+    px(ctx, 62, 13, '#a66533', 2, 88);
+
+    // Rigging shrouds & stays anchoring mast to bow & stern
+    ctx.strokeStyle = 'rgba(218, 198, 160, 0.72)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(64, 18);
+    ctx.lineTo(116, 98);
+    ctx.moveTo(64, 22);
+    ctx.lineTo(24, 96);
+    ctx.stroke();
+
+    // Wooden upper & lower yardarms
+    px(ctx, 30, 24, '#1f1209', 68, 6);
+    px(ctx, 31, 25, '#8c5527', 66, 4);
+    px(ctx, 31, 25, '#b8763e', 66, 1);
+
+    // Billowing cream canvas mainsail curving eastward in the ocean breeze!
+    for (let row = 0; row < 54; row++) {
+      const t = row / 53;
+      const curve = Math.sin(t * Math.PI) * 14;
+      const y = 29 + row;
+      const left = Math.round(34 + curve * 0.45);
+      const right = Math.round(96 + curve);
+      const w = right - left;
+      px(ctx, left - 2, y, '#241a12', w + 4, 1);
+      px(ctx, left, y, '#f5ecd4', w, 1);
+      // Warm sunlit belly highlight & shaded left edge fold
+      px(ctx, left, y, '#d4c39e', Math.max(4, Math.round(w * 0.22)), 1);
+      px(ctx, left + Math.round(w * 0.45), y, '#fffbf0', Math.max(6, Math.round(w * 0.3)), 1);
+      // Subtle horizontal stitched sail panels
+      if (row === 18 || row === 36) {
+        px(ctx, left + 1, y, '#c4b189', w - 2, 1);
+      }
+    }
+    // Lower wooden boom holding the foot of the sail
+    px(ctx, 33, 82, '#1f1209', 66, 5);
+    px(ctx, 34, 83, '#784421', 64, 3);
+
+    // Proud Valenhold Golden Star & Royal Blue Emblem painted on the billowing sail!
+    const ex = 72;
+    const ey = 54;
+    fillPixelEllipse(ctx, ex, ey, 11, 11, '#1e3a8a');
+    fillPixelEllipse(ctx, ex, ey, 9, 9, '#2563eb');
+    px(ctx, ex - 2, ey - 7, '#fde047', 4, 14);
+    px(ctx, ex - 7, ey - 2, '#fde047', 14, 4);
+    px(ctx, ex - 4, ey - 4, '#f59e0b', 8, 8);
+    px(ctx, ex - 2, ey - 2, '#fef9c3', 4, 4);
+
+    // Crow's nest wooden basket & fluttering crimson-gold Valenhold masthead pennant!
+    px(ctx, 56, 19, '#1f1209', 16, 6);
+    px(ctx, 57, 20, '#9c6234', 14, 4);
+    px(ctx, 64, 5, '#1f1209', 24, 9);
+    px(ctx, 65, 6, '#b91c1c', 21, 7);
+    px(ctx, 65, 7, '#ef4444', 18, 3);
+    px(ctx, 68, 8, '#fde047', 10, 2);
+  });
 }
 
 export function buildSceneryAtlas(): SceneryAtlas {
   return {
     buildings: buildBuildings(),
     brazierFrames: buildBrazierFrames(),
-    props: buildProps()
+    props: buildProps(),
+    boatHull: buildBoatHull(),
+    boatSail: buildBoatSail()
   };
 }

@@ -402,6 +402,8 @@ let weaponSwapBackDismissedForToolId: string | null = null;
 let lastToolSwapSig = '';
 let lastReadyCheckSig = '';
 let lastTutorialTrackerSig = '';
+let lastTutorialTrackerStep: TutorialStepId | '' = '';
+let savedTutorialListScrollTop = 0;
 let lastTutorialDockSig = '';
 let tutorialTrackerCollapsed = false;
 let hoveredDockTutorialEntry: TutorialDockEntryId | null = null;
@@ -417,10 +419,23 @@ function isOnActiveTutorial(): boolean {
   );
 }
 
+tutorialTracker.addEventListener(
+  'scroll',
+  (ev) => {
+    const t = ev.target as HTMLElement | null;
+    if (t && t.classList.contains('tutorial-menu-list')) {
+      savedTutorialListScrollTop = t.scrollTop;
+    }
+  },
+  true
+);
+
 tutorialTracker.addEventListener('click', (ev) => {
   const target = ev.target as HTMLElement | null;
   if (!target) return;
   if (target.closest('[data-tutorial-collapse]')) {
+    const listEl = tutorialTracker.querySelector<HTMLElement>('.tutorial-menu-list');
+    if (listEl) savedTutorialListScrollTop = listEl.scrollTop;
     tutorialTrackerCollapsed = !tutorialTrackerCollapsed;
     lastTutorialTrackerSig = '';
     hapticTap(false);
@@ -434,6 +449,8 @@ tutorialTracker.addEventListener('click', (ev) => {
   }
   const openMenuBtn = target.closest<HTMLElement>('[data-tutorial-open-menu]');
   if (openMenuBtn?.dataset.tutorialOpenMenu) {
+    const listEl = tutorialTracker.querySelector<HTMLElement>('.tutorial-menu-list');
+    if (listEl) savedTutorialListScrollTop = listEl.scrollTop;
     const entryId = openMenuBtn.dataset.tutorialOpenMenu as TutorialDockEntryId;
     hapticTap(false);
     if (entryId === 'heroes') {
@@ -454,11 +471,6 @@ tutorialTracker.addEventListener('click', (ev) => {
   if (ackBtn?.dataset.tutorialAckStep) {
     hapticTap(true);
     network.send({ type: 'tutorial_ack_step', step: ackBtn.dataset.tutorialAckStep as TutorialStepId });
-    return;
-  }
-  if (target.closest('[data-tutorial-depart]')) {
-    hapticTap(true);
-    network.send({ type: 'tutorial_complete' });
   }
 });
 
@@ -525,6 +537,7 @@ function renderTutorialWindowGuide(entry: FloatingWindowEntry): void {
 
   const hotkeyBadge = guide.hotkey ? `<span class="tutorial-win-hotkey">${escapeHudHtml(guide.hotkey)}</span>` : '';
   const stepNum = TUTORIAL_STEP_ORDER.indexOf(guide.lessonStep) + 1;
+  const prevGuideScrollTop = entry.tutorialGuideEl.scrollTop;
 
   entry.tutorialGuideEl.hidden = false;
   entry.tutorialGuideEl.classList.toggle('is-collapsed', entry.tutorialGuideCollapsed);
@@ -543,6 +556,9 @@ function renderTutorialWindowGuide(entry: FloatingWindowEntry): void {
         : `<ul class="tutorial-win-guide-list">${bulletsHtml}</ul>${footerHtml}`
     }
   `;
+  if (prevGuideScrollTop > 0) {
+    entry.tutorialGuideEl.scrollTop = prevGuideScrollTop;
+  }
 }
 
 function refreshAllTutorialWindowGuides(): void {
@@ -601,6 +617,8 @@ function updateTutorialTracker(): void {
       tutorialTracker.hidden = true;
       tutorialTracker.innerHTML = '';
       lastTutorialTrackerSig = '';
+      lastTutorialTrackerStep = '';
+      savedTutorialListScrollTop = 0;
       refreshAllTutorialWindowGuides();
     }
     syncTutorialMenuDockUi();
@@ -624,6 +642,20 @@ function updateTutorialTracker(): void {
   const sig = `${tut.step}|${movedDisplay}|${hitsDisplay}|${weaponName}|${isTouch ? '1' : '0'}|${visitedList.join(',')}|${tut.skillGuideOpened ? '1' : '0'}|${tutorialTrackerCollapsed ? '1' : '0'}`;
   if (sig === lastTutorialTrackerSig) return;
   lastTutorialTrackerSig = sig;
+
+  // Preserve the checklist scroll position across re-renders within the same tutorial step;
+  // only reset scroll to top when moving to a brand-new step.
+  const sameStep = lastTutorialTrackerStep === tut.step;
+  const prevMenuList = tutorialTracker.querySelector<HTMLElement>('.tutorial-menu-list');
+  const restoreScrollTop = sameStep
+    ? prevMenuList
+      ? prevMenuList.scrollTop
+      : savedTutorialListScrollTop
+    : 0;
+  if (!sameStep) {
+    savedTutorialListScrollTop = 0;
+  }
+  lastTutorialTrackerStep = tut.step;
 
   const req = TUTORIAL_STEP_REQUIREMENTS[tut.step];
   const title = req.title;
@@ -748,22 +780,31 @@ function updateTutorialTracker(): void {
         : '<button type="button" class="btn-secondary btn-xs" data-tutorial-open-menu="forge">Open Forge</button>';
       break;
     }
-    case 'menu_social_system': {
+    case 'menu_social': {
       const doneCount = req.requiredMenus.filter((m) => visitedSet.has(m)).length;
-      desc = 'Final menu tour — Social, Chat, Settings & Heroes (tap any to inspect):';
+      desc = 'Inspect Co-op & Social menus — Party, Guild & Friends (tap any to inspect):';
       menuRowsHtml = renderMenuChecklist(req.featuredMenus);
-      progressText = `${doneCount}/5 visited (open 1+ to continue)`;
+      progressText = `${doneCount}/3 visited (open 1+ to continue)`;
       actionHtml = readyToAck
-        ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="menu_social_system">✓ Finish Academy →</button>`
+        ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="menu_social">✓ Got It — Next →</button>`
         : '<button type="button" class="btn-secondary btn-xs" data-tutorial-open-menu="party">Open Party</button>';
+      break;
+    }
+    case 'menu_system': {
+      const doneCount = req.requiredMenus.filter((m) => visitedSet.has(m)).length;
+      desc = 'Final menu tour — Chat & Emotes, Settings & Heroes switcher (tap any to inspect):';
+      menuRowsHtml = renderMenuChecklist(req.featuredMenus);
+      progressText = `${doneCount}/2 visited (open 1+ to continue)`;
+      actionHtml = readyToAck
+        ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="menu_system">✓ Finish Academy →</button>`
+        : '<button type="button" class="btn-secondary btn-xs" data-tutorial-open-menu="chat">Open Chat</button>';
       break;
     }
     case 'depart':
       desc =
-        'Academy complete! Step onto the East Harbor Pier (or sail now) to enter Valenhold Haven for +60g & +100 XP. You cannot return to Starfall Isle.';
-      progressText = 'Ready to graduate!';
-      actionHtml =
-        `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-depart>${pixelIconHtml('sail', 'px-icon-sm')} Set Sail (+60g)</button>`;
+        'Academy complete! Walk east down the Harbor Pier and physically step aboard the moored sailboat to depart for Valenhold Haven (+60g & +100 XP). You cannot return to Starfall Isle.';
+      progressText = 'Walk aboard the East Pier boat!';
+      actionHtml = `<span class="tutorial-boat-cue">${pixelIconHtml('sail', 'px-icon-sm')} Walk onto Boat →</span>`;
       break;
   }
 
@@ -792,6 +833,11 @@ function updateTutorialTracker(): void {
         : `<div class="tutorial-tracker-desc">${escapeHudHtml(desc)}</div>${menuRowsHtml}<div class="tutorial-tracker-actions"><span class="tutorial-tracker-progress">${escapeHudHtml(progressText)}</span>${actionHtml}</div>`
     }
   `;
+
+  const nextMenuList = tutorialTracker.querySelector<HTMLElement>('.tutorial-menu-list');
+  if (nextMenuList && restoreScrollTop > 0) {
+    nextMenuList.scrollTop = restoreScrollTop;
+  }
 
   refreshAllTutorialWindowGuides();
   syncTutorialMenuDockUi();
@@ -872,6 +918,9 @@ function triggerZoneTransition(zoneName: string, subtitle?: string, zoneId?: str
     valenhold_sanctuary: 'radial-gradient(circle at 50% 45%, rgba(22, 54, 42, 0.52), rgba(8, 14, 12, 0.9))',
     valenhold_shop: 'radial-gradient(circle at 50% 45%, rgba(58, 36, 20, 0.52), rgba(12, 9, 6, 0.9))',
     valenhold_salon: 'radial-gradient(circle at 50% 45%, rgba(54, 24, 68, 0.52), rgba(12, 7, 16, 0.9))',
+    valenhold_wizard_tower: 'radial-gradient(circle at 50% 45%, rgba(46, 32, 96, 0.56), rgba(10, 9, 24, 0.92))',
+    valenhold_knight_fortress: 'radial-gradient(circle at 50% 45%, rgba(68, 24, 24, 0.54), rgba(12, 13, 18, 0.92))',
+    valenhold_archery_tower: 'radial-gradient(circle at 50% 45%, rgba(22, 58, 36, 0.54), rgba(9, 16, 12, 0.92))',
     meadows: 'radial-gradient(circle at 50% 45%, rgba(22, 48, 30, 0.44), rgba(8, 14, 10, 0.84))',
     briarwood_thicket: 'radial-gradient(circle at 50% 45%, rgba(18, 44, 24, 0.48), rgba(7, 13, 9, 0.86))',
     goblin_outpost: 'radial-gradient(circle at 50% 45%, rgba(44, 46, 18, 0.48), rgba(11, 12, 7, 0.86))',
@@ -2061,6 +2110,8 @@ async function returnToCharacterSelect(): Promise<void> {
   lastToolSwapSig = '';
   lastReadyCheckSig = '';
   lastTutorialTrackerSig = '';
+  lastTutorialTrackerStep = '';
+  savedTutorialListScrollTop = 0;
   lastTutorialDockSig = '';
   tutorialTrackerCollapsed = false;
   hoveredDockTutorialEntry = null;

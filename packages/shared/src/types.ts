@@ -600,7 +600,8 @@ export type TutorialStepId =
   | 'menu_gear_bag'
   | 'menu_adventure'
   | 'menu_town_codex'
-  | 'menu_social_system'
+  | 'menu_social'
+  | 'menu_system'
   | 'depart';
 
 export type TutorialMenuId =
@@ -864,7 +865,7 @@ export interface PortalState {
   targetY: number;
   rect?: PortalRect;
   edge?: 'north' | 'south' | 'east' | 'west';
-  style?: 'path' | 'orb' | 'door';
+  style?: 'path' | 'orb' | 'door' | 'boat';
   locked?: boolean;
   requiredQuestUnlock?: QuestUnlockId;
   lockedHint?: string;

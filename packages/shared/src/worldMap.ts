@@ -109,13 +109,13 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     id: 'valenhold',
     name: 'Valenhold Haven',
     shortName: 'Valenhold',
-    subtitle: 'Central Sanctuary Capital • Hall of Arms, Forge, Bank & Slayer',
+    subtitle: 'Central Sanctuary Capital • Arcane Tower, Fortress, Archery Tower, Forge & Bank',
     levelLabel: 'Safe Capital',
     kind: 'town',
     accentColor: '#facc15',
     mapX: 38,
     mapY: 49,
-    activities: ['Hall of Arms (Lv.10 / Lv.30 Job Trials)', 'Starlight Forge, Bank & Grand Exchange', 'Mira Royal Stylist & Vex Slayer']
+    activities: ['Class Master Halls (Arcane Tower, Fortress & Archery Tower)', 'Starlight Forge, Royal Bank & Grand Exchange', 'Mira Royal Stylist & Vex Slayer']
   },
   {
     id: 'meadows',
