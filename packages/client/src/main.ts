@@ -25,6 +25,7 @@ import {
   MAX_CHARACTER_SLOTS,
   MAX_INVENTORY_SIZE,
   MONSTER_TEMPLATES,
+  MOUNT_DEFS,
   QUEST_DEFINITIONS,
   SPELLS,
   SUBCLASS_DEFS,
@@ -87,7 +88,7 @@ import { hapticNotify, hapticTap, initNativeChrome } from './haptics';
 import { getItemSpriteDataUrl } from './itemSprites';
 import { DynamicJoystick } from './joystick';
 import { readDeviceEnvSnapshot, resolveLayoutMode, type HudLayoutPref } from './layoutMode';
-import { getEmoteSpriteDataUrl } from './mountSprites';
+import { getEmoteSpriteDataUrl, getMountSpriteDataUrl } from './mountSprites';
 import { music } from './music';
 import { GameNetwork } from './network';
 import { WorldRenderer } from './renderer';
@@ -316,6 +317,8 @@ const btnReconnectNow = document.getElementById('btn-reconnect-now') as HTMLButt
 const btnLeavePq = document.getElementById('btn-leave-pq') as HTMLButtonElement;
 const btnZoom = document.getElementById('btn-zoom') as HTMLButtonElement;
 const btnSound = document.getElementById('btn-sound') as HTMLButtonElement;
+const btnHudUnmount = document.getElementById('btn-hud-unmount') as HTMLButtonElement;
+const hudUnmountIcon = document.getElementById('hud-unmount-icon') as HTMLImageElement;
 const dockHeroZone = document.getElementById('dock-hero-zone')!;
 const dockGold = document.getElementById('dock-gold')!;
 const dockPing = document.getElementById('dock-ping')!;
@@ -810,6 +813,13 @@ function triggerQuickMountToggle(): void {
   network.send({ type: 'mount_toggle' });
   hapticTap(false);
 }
+
+btnHudUnmount.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  if (!selfPlayer?.activeMountId) return;
+  network.send({ type: 'mount_toggle', mountId: null });
+  hapticTap(false);
+});
 
 btnHudChatToggle.addEventListener('click', (ev) => {
   ev.stopPropagation();
@@ -4439,6 +4449,18 @@ function updateHud(): void {
     lastKnownMountId = curMountId;
   }
   btnAutoAttack.classList.toggle('is-mounted-locked', Boolean(curMountId));
+  btnHudUnmount.hidden = !curMountId;
+  if (curMountId) {
+    if (btnHudUnmount.dataset.mountId !== curMountId) {
+      btnHudUnmount.dataset.mountId = curMountId;
+      hudUnmountIcon.src = getMountSpriteDataUrl(curMountId);
+      const mountName = MOUNT_DEFS[curMountId]?.name ?? 'Mount';
+      btnHudUnmount.title = `Dismount ${mountName} (V)`;
+      btnHudUnmount.setAttribute('aria-label', `Dismount ${mountName}`);
+    }
+  } else if (btnHudUnmount.dataset.mountId) {
+    delete btnHudUnmount.dataset.mountId;
+  }
   renderHudChatBox();
 
   const hpPct = Math.max(0, Math.min(100, (selfPlayer.hp / Math.max(1, selfPlayer.maxHp)) * 100));
