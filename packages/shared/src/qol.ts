@@ -1,7 +1,16 @@
 import { getCollectionLogSummary, hasDiaryPerk } from './diaries.js';
 import { getEffectiveItemStats, ITEM_TEMPLATES } from './items.js';
 import { getPlayerQuestPoints } from './quests.js';
-import type { DamageSkinId, EquipSlot, ItemInstance, PlayerState, Rarity, StatBlock } from './types.js';
+import type {
+  DamageSkinId,
+  EquipSlot,
+  ItemInstance,
+  MonsterState,
+  PlayerState,
+  PublicPlayer,
+  Rarity,
+  StatBlock
+} from './types.js';
 
 export interface DamageSkinDef {
   id: DamageSkinId;
@@ -368,3 +377,77 @@ export function computeEquipmentComparison(
 
   return deltas;
 }
+
+export type TargetAggroTone = 'self' | 'taunt' | 'other';
+
+export interface TargetAggroBadge {
+  text: string;
+  tone: TargetAggroTone;
+  tooltip: string;
+  targetName: string;
+  isSelf: boolean;
+  isTaunted: boolean;
+}
+
+/**
+ * Computes the Option A inline micro-tag readout for an enemy's current aggro target.
+ * Returns null when the monster is calm (unaggroed) or a training dummy so the target pill stays uncluttered.
+ */
+export function getMonsterAggroBadge(
+  mon: Pick<MonsterState, 'targetPlayerId' | 'targetPlayerName' | 'tauntedById' | 'tauntUntil' | 'isTrainingDummy'>,
+  selfPlayerId: string | null | undefined,
+  serverTime: number,
+  zonePlayers?: ReadonlyArray<Pick<PublicPlayer, 'id' | 'name'>>
+): TargetAggroBadge | null {
+  if (mon.isTrainingDummy || !mon.targetPlayerId) return null;
+
+  const isSelf = Boolean(selfPlayerId) && mon.targetPlayerId === selfPlayerId;
+  const isTaunted =
+    Boolean(mon.tauntedById) &&
+    mon.tauntedById === mon.targetPlayerId &&
+    serverTime < (mon.tauntUntil ?? 0);
+
+  const resolvedName =
+    mon.targetPlayerName?.trim() ||
+    zonePlayers?.find((p) => p.id === mon.targetPlayerId)?.name?.trim() ||
+    (isSelf ? 'You' : 'Ally');
+
+  if (isSelf) {
+    return isTaunted
+      ? {
+          text: '🛡 You',
+          tone: 'taunt',
+          tooltip: 'Taunted by You (forced aggro)',
+          targetName: resolvedName,
+          isSelf: true,
+          isTaunted: true
+        }
+      : {
+          text: '🎯 You',
+          tone: 'self',
+          tooltip: 'Focused on You',
+          targetName: resolvedName,
+          isSelf: true,
+          isTaunted: false
+        };
+  }
+
+  return isTaunted
+    ? {
+        text: `🛡 ${resolvedName}`,
+        tone: 'taunt',
+        tooltip: `Taunted by ${resolvedName}`,
+        targetName: resolvedName,
+        isSelf: false,
+        isTaunted: true
+      }
+    : {
+        text: `🎯 ${resolvedName}`,
+        tone: 'other',
+        tooltip: `Focused on ${resolvedName}`,
+        targetName: resolvedName,
+        isSelf: false,
+        isTaunted: false
+      };
+}
+

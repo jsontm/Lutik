@@ -25,6 +25,7 @@ import {
   getEquippedSkillingTool,
   getFirstJobSpellsForClass,
   getJunkSellSummary,
+  getMonsterAggroBadge,
   getMonsterWalkSpeed,
   getNpcQuestMarker,
   getPartyXpPoolMultiplier,
@@ -6066,6 +6067,109 @@ describe('Lutik MMORPG Core Systems', () => {
     // Selling all now sells only unlocked items while keeping locked Iron Hatchet & Rare Valenhold Longsword safe!
     world.handleMessage(hero.id, { type: 'sell_all_bag' }, 1400);
     expect(hero.inventory.map((i) => i.id).sort()).toEqual(['axe_1', 'rare_sw']);
+  });
+
+  it('exposes targetPlayerName on monster snapshots and formats Option A inline aggro micro-tags for calm, self, ally & tank taunt states', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const kMsgs: ServerMessage[] = [];
+    const wMsgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('TankGareth', 'knight', (m) => kMsgs.push(m));
+    const wizard = await world.addPlayer('AggroWiz', 'wizard', (m) => wMsgs.push(m));
+    promoteToFirstJob(world, knight);
+    promoteToFirstJob(world, wizard);
+    knight.hp = knight.maxHp = 500;
+    wizard.hp = wizard.maxHp = 500;
+
+    knight.x = 22;
+    knight.y = 8;
+    wizard.x = 22;
+    wizard.y = 8;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    world.tick(1050);
+
+    type MonRef = { id: string; templateId: string; x: number; y: number };
+    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, MonRef> }> }).zones.get('meadows')!;
+    const skel = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
+    expect(skel).toBeTruthy();
+    for (const m of Array.from(meadows.monsters.values())) {
+      if (m.id !== skel.id) meadows.monsters.delete(m.id);
+    }
+
+    // 1. Calm monster: targetPlayerId/Name are null -> inline micro-tag stays hidden (null)
+    wizard.x = skel.x + 6.0;
+    wizard.y = skel.y;
+    knight.x = skel.x - 6.0;
+    knight.y = skel.y;
+    wMsgs.length = 0;
+    world.tick(1150);
+    const calmSnap = [...wMsgs].reverse().find((m): m is Extract<ServerMessage, { type: 'state' }> => m.type === 'state')?.snapshot;
+    const calmMon = calmSnap?.monsters.find((m) => m.id === skel.id);
+    expect(calmMon?.targetPlayerId).toBeNull();
+    expect(calmMon?.targetPlayerName).toBeNull();
+    expect(getMonsterAggroBadge(calmMon!, wizard.id, calmSnap!.serverTime, calmSnap!.players)).toBeNull();
+
+    // 2. Wizard pulls aggro with Arcane Bolt -> snapshot carries targetPlayerName='AggroWiz'
+    wizard.x = skel.x + 3.8;
+    knight.x = skel.x - 4.0;
+    world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_arcane_bolt', aimX: -1, aimY: 0 }, 1200);
+    for (let t = 1250; t <= 1850; t += 50) {
+      wMsgs.length = 0;
+      world.tick(t);
+    }
+    const aggroSnap = [...wMsgs].reverse().find((m): m is Extract<ServerMessage, { type: 'state' }> => m.type === 'state')?.snapshot;
+    const aggroMon = aggroSnap?.monsters.find((m) => m.id === skel.id);
+    expect(aggroMon?.targetPlayerId).toBe(wizard.id);
+    expect(aggroMon?.targetPlayerName).toBe('AggroWiz');
+
+    expect(getMonsterAggroBadge(aggroMon!, wizard.id, aggroSnap!.serverTime, aggroSnap!.players)).toMatchObject({
+      text: '🎯 You',
+      tone: 'self',
+      isSelf: true,
+      isTaunted: false
+    });
+    expect(getMonsterAggroBadge(aggroMon!, knight.id, aggroSnap!.serverTime, aggroSnap!.players)).toMatchObject({
+      text: '🎯 AggroWiz',
+      tone: 'other',
+      isSelf: false,
+      isTaunted: false
+    });
+
+    // 3. Knight casts Provoking Taunt -> switches targetPlayerName to 'TankGareth' with taunt shield badge!
+    wMsgs.length = 0;
+    world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_mystic_taunt' }, 2000);
+    world.tick(2050);
+    const tauntSnap = [...wMsgs].reverse().find((m): m is Extract<ServerMessage, { type: 'state' }> => m.type === 'state')?.snapshot;
+    const tauntMon = tauntSnap?.monsters.find((m) => m.id === skel.id);
+    expect(tauntMon?.targetPlayerId).toBe(knight.id);
+    expect(tauntMon?.targetPlayerName).toBe('TankGareth');
+
+    expect(getMonsterAggroBadge(tauntMon!, wizard.id, tauntSnap!.serverTime, tauntSnap!.players)).toMatchObject({
+      text: '🛡 TankGareth',
+      tone: 'taunt',
+      isSelf: false,
+      isTaunted: true
+    });
+    expect(getMonsterAggroBadge(tauntMon!, knight.id, tauntSnap!.serverTime, tauntSnap!.players)).toMatchObject({
+      text: '🛡 You',
+      tone: 'taunt',
+      isSelf: true,
+      isTaunted: true
+    });
+
+    // 4. Training dummies never show an aggro badge
+    expect(
+      getMonsterAggroBadge(
+        {
+          targetPlayerId: wizard.id,
+          targetPlayerName: 'AggroWiz',
+          isTrainingDummy: true
+        },
+        wizard.id,
+        2050
+      )
+    ).toBeNull();
   });
 });
 

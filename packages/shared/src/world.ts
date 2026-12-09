@@ -11597,6 +11597,7 @@ export class GameWorld {
         isTreasureGoblin: mon.isTreasureGoblin,
         sprite: mon.sprite,
         targetPlayerId: mon.targetPlayerId,
+        targetPlayerName: mon.targetPlayerId ? (this.players.get(mon.targetPlayerId)?.state.name ?? null) : null,
         telegraph: mon.telegraph,
         attackAnimUntil: mon.attackAnimUntil,
         attackDirX: mon.attackDirX,

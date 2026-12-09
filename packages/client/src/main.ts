@@ -8,6 +8,7 @@ import {
   FIRST_JOB_UNLOCK_LEVEL,
   getClaimableDailyBountyCount,
   getConsumableQuantity,
+  getMonsterAggroBadge,
   getNpcQuestMarker,
   getPartyXpBonusPct,
   getPlayerJobBadge,
@@ -317,6 +318,7 @@ const barXpText = document.getElementById('bar-xp-text')!;
 
 const targetFrame = document.getElementById('target-frame')!;
 const targetName = document.getElementById('target-name')!;
+const targetAggroTag = document.getElementById('target-aggro-tag')!;
 const targetLevel = document.getElementById('target-level')!;
 const targetHpFill = document.getElementById('target-hp-fill')!;
 const targetHpText = document.getElementById('target-hp-text')!;
@@ -4593,6 +4595,25 @@ function updateHud(): void {
             ? `★ ${targeted.name}${affixNote}`
             : targeted.name;
     targetLevel.textContent = `Lv.${targeted.level}`;
+    const aggroBadge = getMonsterAggroBadge(
+      targeted,
+      selfPlayer.id,
+      currentSnapshot?.serverTime ?? 0,
+      currentSnapshot?.players
+    );
+    if (aggroBadge) {
+      targetAggroTag.hidden = false;
+      targetAggroTag.textContent = aggroBadge.text;
+      targetAggroTag.title = aggroBadge.tooltip;
+      targetAggroTag.classList.toggle('is-self', aggroBadge.tone === 'self');
+      targetAggroTag.classList.toggle('is-taunt', aggroBadge.tone === 'taunt');
+      targetAggroTag.classList.toggle('is-other', aggroBadge.tone === 'other');
+    } else {
+      targetAggroTag.hidden = true;
+      targetAggroTag.textContent = '';
+      targetAggroTag.removeAttribute('title');
+      targetAggroTag.classList.remove('is-self', 'is-taunt', 'is-other');
+    }
     targetHpFill.style.width = `${Math.max(0, (targeted.hp / Math.max(1, targeted.maxHp)) * 100)}%`;
     targetHpText.textContent =
       (targeted.eliteShieldHp ?? 0) > 0
@@ -4600,6 +4621,7 @@ function updateHud(): void {
         : `${targeted.hp} / ${targeted.maxHp}`;
   } else {
     targetFrame.hidden = true;
+    targetAggroTag.hidden = true;
   }
 
   const pq = currentSnapshot?.pq ?? null;
