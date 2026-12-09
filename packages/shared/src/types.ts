@@ -589,7 +589,40 @@ export interface PlayerState {
   tutorial?: PlayerTutorialState;
 }
 
-export type TutorialStepId = 'move' | 'attack' | 'ability' | 'skills' | 'depart';
+export type TutorialStepId =
+  | 'move'
+  | 'attack'
+  | 'ability'
+  | 'menu_abilities'
+  | 'menu_stats'
+  | 'gather'
+  | 'menu_skills'
+  | 'menu_gear_bag'
+  | 'menu_adventure'
+  | 'menu_town_codex'
+  | 'menu_social_system'
+  | 'depart';
+
+export type TutorialMenuId =
+  | 'character'
+  | 'inventory'
+  | 'talents'
+  | 'spells'
+  | 'skills'
+  | 'slayer'
+  | 'world_map'
+  | 'pets'
+  | 'quests'
+  | 'forge'
+  | 'bank'
+  | 'party'
+  | 'guild'
+  | 'friends'
+  | 'codex'
+  | 'chat'
+  | 'settings';
+
+export type TutorialDockEntryId = TutorialMenuId | 'heroes';
 
 export interface PlayerTutorialState {
   completed: boolean;
@@ -599,6 +632,8 @@ export interface PlayerTutorialState {
   attacksLanded?: number;
   abilityUsed?: boolean;
   skillPracticed?: boolean;
+  visitedMenus?: TutorialMenuId[];
+  skillGuideOpened?: boolean;
 }
 
 export type HairStyleId = 'classic' | 'spiky' | 'long' | 'hooded';
@@ -1471,6 +1506,9 @@ export type ClientMessage =
   | { type: 'tutorial_skip' }
   | { type: 'tutorial_complete' }
   | { type: 'tutorial_ack_skills' }
+  | { type: 'tutorial_visit_menu'; menuId: TutorialMenuId }
+  | { type: 'tutorial_ack_step'; step: TutorialStepId }
+  | { type: 'tutorial_skill_guide_opened' }
   | { type: 'chat'; channel: 'global' | 'party' | 'guild'; text: string }
   | { type: 'ping'; clientTime: number };
 

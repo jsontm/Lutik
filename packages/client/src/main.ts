@@ -21,6 +21,8 @@ import {
   hasQuestUnlock,
   isAimableMovementSpell,
   isAimableSpell,
+  isTutorialStepReadyToAck,
+  isValidTutorialMenuId,
   ITEM_TEMPLATES,
   MAX_CHARACTER_SLOTS,
   MAX_INVENTORY_SIZE,
@@ -31,6 +33,9 @@ import {
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
   TUTORIAL_ISLAND_ZONE_ID,
+  TUTORIAL_MENU_GUIDES,
+  TUTORIAL_STEP_ORDER,
+  TUTORIAL_STEP_REQUIREMENTS,
   WORLD_MAP_ZONE_MAP,
   type ActiveBuff,
   type CharacterSlotSummary,
@@ -61,6 +66,8 @@ import {
   type ServerPublicConfig,
   type SignpostTheme,
   type TradeSessionState,
+  type TutorialDockEntryId,
+  type TutorialMenuId,
   type TutorialStepId,
   type UpgradeResult,
   type ZoneMapData,
@@ -394,22 +401,58 @@ let weaponSwapBackDismissedForToolId: string | null = null;
 let lastToolSwapSig = '';
 let lastReadyCheckSig = '';
 let lastTutorialTrackerSig = '';
+let lastTutorialDockSig = '';
+let tutorialTrackerCollapsed = false;
+let hoveredDockTutorialEntry: TutorialDockEntryId | null = null;
 let lastChimingReadyCheckId: string | null = null;
 let zoneFadeHideTimer: number | null = null;
 
-const TUTORIAL_STEP_ORDER: TutorialStepId[] = ['move', 'attack', 'ability', 'skills', 'depart'];
+function isOnActiveTutorial(): boolean {
+  return Boolean(
+    selfPlayer &&
+      selfPlayer.zoneId === TUTORIAL_ISLAND_ZONE_ID &&
+      selfPlayer.tutorial &&
+      !selfPlayer.tutorial.completed
+  );
+}
 
 tutorialTracker.addEventListener('click', (ev) => {
   const target = ev.target as HTMLElement | null;
   if (!target) return;
+  if (target.closest('[data-tutorial-collapse]')) {
+    tutorialTrackerCollapsed = !tutorialTrackerCollapsed;
+    lastTutorialTrackerSig = '';
+    hapticTap(false);
+    updateTutorialTracker();
+    return;
+  }
   if (target.closest('[data-tutorial-skip]')) {
     hapticTap(false);
     network.send({ type: 'tutorial_skip' });
     return;
   }
-  if (target.closest('[data-tutorial-open-skills]')) {
+  const openMenuBtn = target.closest<HTMLElement>('[data-tutorial-open-menu]');
+  if (openMenuBtn?.dataset.tutorialOpenMenu) {
+    const entryId = openMenuBtn.dataset.tutorialOpenMenu as TutorialDockEntryId;
     hapticTap(false);
-    openGameModal('skills');
+    if (entryId === 'heroes') {
+      hoveredDockTutorialEntry = 'heroes';
+      if (!isMenuDockOpen) setMenuDockOpen(true);
+      syncTutorialMenuDockUi(true);
+    } else {
+      openGameModal(entryId as ModalId);
+    }
+    return;
+  }
+  if (target.closest('[data-tutorial-open-dock]')) {
+    hapticTap(false);
+    setMenuDockOpen(true);
+    return;
+  }
+  const ackBtn = target.closest<HTMLElement>('[data-tutorial-ack-step]');
+  if (ackBtn?.dataset.tutorialAckStep) {
+    hapticTap(true);
+    network.send({ type: 'tutorial_ack_step', step: ackBtn.dataset.tutorialAckStep as TutorialStepId });
     return;
   }
   if (target.closest('[data-tutorial-depart]')) {
@@ -418,23 +461,154 @@ tutorialTracker.addEventListener('click', (ev) => {
   }
 });
 
+function renderTutorialWindowGuide(entry: FloatingWindowEntry): void {
+  if (!isOnActiveTutorial() || !selfPlayer?.tutorial) {
+    if (!entry.tutorialGuideEl.hidden) {
+      entry.tutorialGuideEl.hidden = true;
+      entry.tutorialGuideEl.innerHTML = '';
+    }
+    return;
+  }
+  if (!isValidTutorialMenuId(entry.id)) {
+    entry.tutorialGuideEl.hidden = true;
+    entry.tutorialGuideEl.innerHTML = '';
+    return;
+  }
+
+  const guide = TUTORIAL_MENU_GUIDES[entry.id];
+  const tut = selfPlayer.tutorial;
+  const req = TUTORIAL_STEP_REQUIREMENTS[tut.step];
+  const isCurrentLessonMenu = guide.lessonStep === tut.step;
+  const readyToAck = isCurrentLessonMenu && isTutorialStepReadyToAck(tut, tut.step);
+  const visited = new Set(tut.visitedMenus ?? []);
+
+  const bulletsHtml = guide.bullets
+    .map((b) => `<li>${escapeHudHtml(b)}</li>`)
+    .join('');
+
+  let footerHtml = '';
+  if (isCurrentLessonMenu) {
+    const actions: string[] = [];
+    if (tut.step === 'menu_skills' && !tut.skillGuideOpened) {
+      actions.push(
+        '<button type="button" class="btn-secondary btn-xs" data-win-tut-fishing-guide>🐟 Try Fishing Unlock Guide</button>'
+      );
+    } else if (tut.step === 'menu_skills' && tut.skillGuideOpened) {
+      actions.push('<span class="tutorial-win-badge-ok">✓ Unlock Guide Viewed</span>');
+    }
+    if (tut.step === 'menu_gear_bag') {
+      if (!visited.has('inventory')) {
+        actions.push(
+          '<button type="button" class="btn-secondary btn-xs" data-win-tut-open-menu="inventory">Open Bag (I)</button>'
+        );
+      } else if (!visited.has('character')) {
+        actions.push(
+          '<button type="button" class="btn-secondary btn-xs" data-win-tut-open-menu="character">Open Character (C)</button>'
+        );
+      }
+    }
+    if (readyToAck) {
+      actions.push(
+        `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-win-tut-ack="${tut.step}">✓ Got It — Next Lesson →</button>`
+      );
+    } else if (req.requireMode === 'all' && req.requiredMenus.length > 1) {
+      const doneCount = req.requiredMenus.filter((m) => visited.has(m)).length;
+      actions.push(
+        `<span class="tutorial-win-hint">Open both menus (${doneCount}/${req.requiredMenus.length}) to continue</span>`
+      );
+    }
+    if (actions.length > 0) {
+      footerHtml = `<div class="tutorial-win-guide-actions">${actions.join('')}</div>`;
+    }
+  }
+
+  const hotkeyBadge = guide.hotkey ? `<span class="tutorial-win-hotkey">${escapeHudHtml(guide.hotkey)}</span>` : '';
+  const stepNum = TUTORIAL_STEP_ORDER.indexOf(guide.lessonStep) + 1;
+
+  entry.tutorialGuideEl.hidden = false;
+  entry.tutorialGuideEl.classList.toggle('is-collapsed', entry.tutorialGuideCollapsed);
+  entry.tutorialGuideEl.innerHTML = `
+    <div class="tutorial-win-guide-head">
+      <div class="tutorial-win-guide-title">
+        <span class="tutorial-step-pill">★ Guide · ${stepNum}/${TUTORIAL_STEP_ORDER.length}</span>
+        <strong>${escapeHudHtml(guide.label)} Menu</strong>
+        ${hotkeyBadge}
+      </div>
+      <button type="button" class="tutorial-collapse-btn" data-win-tut-toggle aria-label="Toggle Guide" title="${entry.tutorialGuideCollapsed ? 'Expand guide' : 'Minimize guide'}">${entry.tutorialGuideCollapsed ? '▸' : '▾'}</button>
+    </div>
+    ${
+      entry.tutorialGuideCollapsed
+        ? footerHtml
+        : `<ul class="tutorial-win-guide-list">${bulletsHtml}</ul>${footerHtml}`
+    }
+  `;
+}
+
+function refreshAllTutorialWindowGuides(): void {
+  for (const win of openWindows.values()) {
+    renderTutorialWindowGuide(win);
+  }
+}
+
+function syncTutorialMenuDockUi(force = false): void {
+  const active = isOnActiveTutorial() && Boolean(selfPlayer?.tutorial);
+  const tut = selfPlayer?.tutorial;
+  const req = active && tut ? TUTORIAL_STEP_REQUIREMENTS[tut.step] : null;
+  const visitedKey = active && tut ? (tut.visitedMenus ?? []).join(',') : '';
+  const sig = `${active ? '1' : '0'}|${tut?.step ?? ''}|${isMenuDockOpen ? '1' : '0'}|${hoveredDockTutorialEntry ?? ''}|${visitedKey}`;
+  if (!force && sig === lastTutorialDockSig) return;
+  lastTutorialDockSig = sig;
+
+  const isMenuStep = Boolean(active && req && req.requireMode !== 'action');
+  btnMenuToggle.classList.toggle('tutorial-dock-target', isMenuStep && !isMenuDockOpen);
+
+  const featuredSet = new Set<string>(req?.featuredMenus ?? []);
+  const visitedSet = new Set<string>(tut?.visitedMenus ?? []);
+
+  menuDock.querySelectorAll<HTMLButtonElement>('.dock-btn[data-modal]').forEach((btn) => {
+    const mId = btn.dataset.modal ?? '';
+    btn.classList.toggle('tutorial-dock-target', Boolean(active && featuredSet.has(mId)));
+    btn.classList.toggle('is-tutorial-visited', Boolean(active && visitedSet.has(mId)));
+  });
+  const heroesBtn = document.getElementById('dock-switch-char');
+  if (heroesBtn) {
+    heroesBtn.classList.toggle('tutorial-dock-target', Boolean(active && featuredSet.has('heroes')));
+  }
+
+  if (!active || !tut) {
+    dockTutorialTip.hidden = true;
+    dockTutorialTip.innerHTML = '';
+    return;
+  }
+
+  const tipEntryId: TutorialDockEntryId | null =
+    hoveredDockTutorialEntry ?? (req && req.featuredMenus.length > 0 ? req.featuredMenus[0] : null);
+  dockTutorialTip.hidden = false;
+  if (tipEntryId) {
+    const g = TUTORIAL_MENU_GUIDES[tipEntryId];
+    const hk = g.hotkey ? ` (${g.hotkey})` : '';
+    dockTutorialTip.innerHTML = `<strong>★ ${escapeHudHtml(g.label)}${escapeHudHtml(hk)}:</strong> ${escapeHudHtml(g.tagline)}`;
+  } else {
+    dockTutorialTip.innerHTML =
+      '<strong>★ Starfall Menu Guide:</strong> Hover any of the 18 icons below to see what each menu does!';
+  }
+}
+
 function updateTutorialTracker(): void {
-  if (
-    !selfPlayer ||
-    selfPlayer.zoneId !== TUTORIAL_ISLAND_ZONE_ID ||
-    !selfPlayer.tutorial ||
-    selfPlayer.tutorial.completed
-  ) {
+  if (!isOnActiveTutorial() || !selfPlayer?.tutorial) {
     if (!tutorialTracker.hidden) {
       tutorialTracker.hidden = true;
       tutorialTracker.innerHTML = '';
       lastTutorialTrackerSig = '';
+      refreshAllTutorialWindowGuides();
     }
+    syncTutorialMenuDockUi();
     return;
   }
 
   const tut = selfPlayer.tutorial;
   const stepIdx = Math.max(0, TUTORIAL_STEP_ORDER.indexOf(tut.step));
+  const totalSteps = TUTORIAL_STEP_ORDER.length;
   const isTouch =
     gameScreen.classList.contains('is-phone-compact') || window.matchMedia('(pointer: coarse)').matches;
   const cls = CLASS_DEFS[selfPlayer.classId];
@@ -442,77 +616,184 @@ function updateTutorialTracker(): void {
     selfPlayer.equipment.weapon?.name ?? ITEM_TEMPLATES[cls.beginnerWeaponId]?.name ?? 'Training Weapon';
   const movedDisplay = Math.min(4, Math.floor(tut.movedTiles ?? 0));
   const hitsDisplay = Math.min(3, tut.attacksLanded ?? 0);
+  const visitedList = tut.visitedMenus ?? [];
+  const visitedSet = new Set<string>(visitedList);
+  const readyToAck = isTutorialStepReadyToAck(tut, tut.step);
 
-  const sig = `${tut.step}|${movedDisplay}|${hitsDisplay}|${weaponName}|${isTouch ? '1' : '0'}`;
+  const sig = `${tut.step}|${movedDisplay}|${hitsDisplay}|${weaponName}|${isTouch ? '1' : '0'}|${visitedList.join(',')}|${tut.skillGuideOpened ? '1' : '0'}|${tutorialTrackerCollapsed ? '1' : '0'}`;
   if (sig === lastTutorialTrackerSig) return;
   lastTutorialTrackerSig = sig;
 
-  let title = '';
+  const req = TUTORIAL_STEP_REQUIREMENTS[tut.step];
+  const title = req.title;
   let desc = '';
   let progressText = '';
+  let menuRowsHtml = '';
   let actionHtml = '';
+
+  const renderMenuChecklist = (entries: TutorialDockEntryId[]): string => {
+    const rows = entries
+      .map((entryId) => {
+        const g = TUTORIAL_MENU_GUIDES[entryId];
+        const isDone = entryId === 'heroes' ? false : visitedSet.has(entryId);
+        const iconSrc = getMenuIconDataUrl(entryId as MenuIconKey);
+        const hk = g.hotkey ? ` <span class="tutorial-menu-hk">${escapeHudHtml(g.hotkey)}</span>` : '';
+        return `
+          <div class="tutorial-menu-row${isDone ? ' is-done' : ''}">
+            <button
+              type="button"
+              class="tutorial-menu-open-btn"
+              data-tutorial-open-menu="${entryId}"
+              title="Open ${escapeHudHtml(g.label)}"
+            >
+              <img src="${iconSrc}" alt="" class="tutorial-menu-icon" draggable="false" />
+              <span class="tutorial-menu-label">${escapeHudHtml(g.label)}${hk}</span>
+              ${isDone ? '<span class="tutorial-menu-check">✓</span>' : ''}
+            </button>
+            <span class="tutorial-menu-purpose">${escapeHudHtml(g.tagline)}</span>
+          </div>
+        `;
+      })
+      .join('');
+    return `<div class="tutorial-menu-list">${rows}</div>`;
+  };
 
   switch (tut.step) {
     case 'move':
-      title = 'Movement & Controls';
       desc = isTouch
-        ? 'Drag the left Thumbstick (or tap the ground) to explore Starfall Isle.'
-        : 'Use WASD / Arrow Keys (or click the ground) to walk around Starfall Isle.';
+        ? 'Drag the left Thumbstick (or tap the ground) to walk around Starfall Isle and greet Guide Lyra.'
+        : 'Use WASD / Arrow Keys (or click the ground) to walk around Starfall Isle and explore.';
       progressText = `${movedDisplay}/4 steps`;
       break;
     case 'attack':
-      title = 'Basic Attacks';
       desc = isTouch
-        ? `Head north to the Training Yard & tap ATK to strike a Dummy with your ${weaponName}.`
-        : `Head north to the Training Yard & press Space (or click a Dummy) with your ${weaponName}.`;
+        ? `Walk north to the Training Yard & tap ATK to strike a Dummy 3 times with your ${weaponName}.`
+        : `Walk north to the Training Yard & press Space (or click a Dummy) 3 times with your ${weaponName}.`;
       progressText = `${hitsDisplay}/3 hits`;
       break;
     case 'ability':
-      title = 'Beginner Abilities';
       desc = isTouch
-        ? `Tap a Beginner Ability orb on the right arc to unleash a skill! (1st Job unlocks at Lv.${FIRST_JOB_UNLOCK_LEVEL})`
-        : `Press 1, 2, or 3 (or click an Ability slot) to cast a Beginner Ability! (1st Job unlocks at Lv.${FIRST_JOB_UNLOCK_LEVEL})`;
+        ? 'Tap any Beginner Ability orb on the right arc (Pebble Toss, Nimble Step, or Quick Patch)!'
+        : 'Press 1, 2, or 3 (or click a radial Ability orb) to cast a Beginner Ability!';
       progressText = '0/1 cast';
       break;
-    case 'skills':
-      title = 'Gathering & Skills';
-      desc = isTouch
-        ? 'Head south to gather Sunleaf Herbs or Starfall Runes (tap GATHER), or open Skills to inspect unlocks.'
-        : 'Head south to gather Sunleaf Herbs or Starfall Runes (press E), or open Skills (K) to view unlocks.';
-      progressText = 'Gather a node or inspect Skills';
-      actionHtml = '<button type="button" class="btn-secondary btn-xs" data-tutorial-open-skills>Open Skills</button>';
-      break;
-    case 'depart':
-      title = 'Sail to Valenhold Haven';
+    case 'menu_abilities':
       desc =
-        'Training complete! Step onto the East Harbor Pier (or sail now) for +40g & +60 XP. You cannot return to Starfall Isle.';
-      progressText = 'Ready to depart!';
+        'Open the Abilities menu to see Beginner, 1st Job (Lv.10) & 2nd Job (Lv.30) skill sections and customize up to 8 radial Action Bars (swap with Tab).';
+      menuRowsHtml = renderMenuChecklist(req.featuredMenus);
+      progressText = readyToAck ? 'Abilities inspected!' : 'Open Abilities to continue';
+      actionHtml = readyToAck
+        ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="menu_abilities">✓ Got It — Next →</button>`
+        : '<button type="button" class="btn-secondary btn-xs" data-tutorial-open-menu="spells">Open Abilities</button>';
+      break;
+    case 'menu_stats':
+      desc =
+        'Open Stats (K) to learn Core Stats (AP: STR/DEX/INT/VIT), spend Skill Points (SP — you start with 1 free SP!) in the Ability Tree, and preview Job Trials.';
+      menuRowsHtml = renderMenuChecklist(req.featuredMenus);
+      progressText = readyToAck ? 'Stats inspected!' : 'Open Stats (K) to continue';
+      actionHtml = readyToAck
+        ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="menu_stats">✓ Got It — Next →</button>`
+        : '<button type="button" class="btn-secondary btn-xs" data-tutorial-open-menu="talents">Open Stats (K)</button>';
+      break;
+    case 'gather':
+      desc = isTouch
+        ? 'Walk south to the Skilling Glade & tap GATHER on Sunleaf Herbs or Starfall Runes! (Mainland Rods/Axes/Pickaxes equip in your weapon slot.)'
+        : 'Walk south to the Skilling Glade & press G (or click) Sunleaf Herbs or Starfall Runes! (Mainland tools equip in your weapon slot.)';
+      progressText = 'Gather 1 practice node';
+      break;
+    case 'menu_skills':
+      desc =
+        'Open Skills to inspect all 12 Combat & Life Skills! Click any skill card (like Fishing) to see its OSRS-style Level Unlock Guide, plus Collection Log, Diaries & Hiscores.';
+      menuRowsHtml = renderMenuChecklist(req.featuredMenus);
+      progressText = tut.skillGuideOpened
+        ? '✓ Skills & Unlock Guide inspected!'
+        : readyToAck
+          ? 'Tip: Click Fishing to see unlocks!'
+          : 'Open Skills to continue';
+      actionHtml = readyToAck
+        ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="menu_skills">✓ Got It — Next →</button>`
+        : '<button type="button" class="btn-secondary btn-xs" data-tutorial-open-menu="skills">Open Skills</button>';
+      break;
+    case 'menu_gear_bag': {
+      const doneCount = req.requiredMenus.filter((m) => visitedSet.has(m)).length;
+      desc =
+        'Open BOTH Character (C) and Bag (I/B) to see Worn Equipment, Cosmetics/Titles, Gear Loadouts, Bag Auto-Sort, Lock Valuables, Sell All & Q/E Quick Flasks.';
+      menuRowsHtml = renderMenuChecklist(req.featuredMenus);
+      progressText = `${doneCount}/2 opened`;
+      actionHtml = readyToAck
+        ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="menu_gear_bag">✓ Got It — Next →</button>`
+        : !visitedSet.has('character')
+          ? '<button type="button" class="btn-secondary btn-xs" data-tutorial-open-menu="character">Open Character</button>'
+          : '<button type="button" class="btn-secondary btn-xs" data-tutorial-open-menu="inventory">Open Bag</button>';
+      break;
+    }
+    case 'menu_adventure': {
+      const doneCount = req.requiredMenus.filter((m) => visitedSet.has(m)).length;
+      desc = 'Inspect your Adventure menus — tap any below (or in ☰ Menu) to open its full guide:';
+      menuRowsHtml = renderMenuChecklist(req.featuredMenus);
+      progressText = `${doneCount}/3 visited (open 1+ to continue)`;
+      actionHtml = readyToAck
+        ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="menu_adventure">✓ Got It — Next →</button>`
+        : '<button type="button" class="btn-secondary btn-xs" data-tutorial-open-menu="world_map">Open World Map</button>';
+      break;
+    }
+    case 'menu_town_codex': {
+      const doneCount = req.requiredMenus.filter((m) => visitedSet.has(m)).length;
+      desc = 'Inspect Town Services & Collection menus — tap any below to read how each works:';
+      menuRowsHtml = renderMenuChecklist(req.featuredMenus);
+      progressText = `${doneCount}/4 visited (open 1+ to continue)`;
+      actionHtml = readyToAck
+        ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="menu_town_codex">✓ Got It — Next →</button>`
+        : '<button type="button" class="btn-secondary btn-xs" data-tutorial-open-menu="forge">Open Forge</button>';
+      break;
+    }
+    case 'menu_social_system': {
+      const doneCount = req.requiredMenus.filter((m) => visitedSet.has(m)).length;
+      desc = 'Final menu tour — Social, Chat, Settings & Heroes (tap any to inspect):';
+      menuRowsHtml = renderMenuChecklist(req.featuredMenus);
+      progressText = `${doneCount}/5 visited (open 1+ to continue)`;
+      actionHtml = readyToAck
+        ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="menu_social_system">✓ Finish Academy →</button>`
+        : '<button type="button" class="btn-secondary btn-xs" data-tutorial-open-menu="party">Open Party</button>';
+      break;
+    }
+    case 'depart':
+      desc =
+        'Academy complete! Step onto the East Harbor Pier (or sail now) to enter Valenhold Haven for +60g & +100 XP. You cannot return to Starfall Isle.';
+      progressText = 'Ready to graduate!';
       actionHtml =
-        '<button type="button" class="btn-primary btn-xs" data-tutorial-depart>⛵ Set Sail</button>';
+        '<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-depart>⛵ Set Sail (+60g)</button>';
       break;
   }
 
   const dotsHtml = TUTORIAL_STEP_ORDER.map((s, idx) => {
     const clsName = idx < stepIdx ? 'is-done' : idx === stepIdx ? 'is-active' : '';
-    return `<span class="tutorial-dot ${clsName}" title="Step ${idx + 1}: ${s}"></span>`;
+    return `<span class="tutorial-dot ${clsName}" title="Lesson ${idx + 1}: ${TUTORIAL_STEP_REQUIREMENTS[s].title}"></span>`;
   }).join('');
 
   tutorialTracker.hidden = false;
+  tutorialTracker.classList.toggle('is-collapsed', tutorialTrackerCollapsed);
   tutorialTracker.innerHTML = `
     <div class="tutorial-tracker-head">
       <div class="tutorial-tracker-title-row">
-        <span class="tutorial-step-pill">${stepIdx + 1}/5</span>
+        <span class="tutorial-step-pill">${stepIdx + 1}/${totalSteps}</span>
         <span class="tutorial-step-title">${escapeHudHtml(title)}</span>
       </div>
-      <button type="button" class="tutorial-skip-btn" data-tutorial-skip title="Skip Tutorial Island and sail directly to Valenhold Haven">Skip ⏭</button>
+      <div class="tutorial-head-controls">
+        <button type="button" class="tutorial-collapse-btn" data-tutorial-collapse title="${tutorialTrackerCollapsed ? 'Expand guide' : 'Minimize guide'}" aria-label="Toggle Tutorial Guide">${tutorialTrackerCollapsed ? '▸' : '▾'}</button>
+        <button type="button" class="tutorial-skip-btn" data-tutorial-skip title="Skip Tutorial Island and sail directly to Valenhold Haven">Skip ⏭</button>
+      </div>
     </div>
     <div class="tutorial-dots-row" aria-hidden="true">${dotsHtml}</div>
-    <div class="tutorial-tracker-desc">${escapeHudHtml(desc)}</div>
-    <div class="tutorial-tracker-actions">
-      <span class="tutorial-tracker-progress">${escapeHudHtml(progressText)}</span>
-      ${actionHtml}
-    </div>
+    ${
+      tutorialTrackerCollapsed
+        ? `<div class="tutorial-tracker-actions"><span class="tutorial-tracker-progress">${escapeHudHtml(progressText)}</span>${actionHtml}</div>`
+        : `<div class="tutorial-tracker-desc">${escapeHudHtml(desc)}</div>${menuRowsHtml}<div class="tutorial-tracker-actions"><span class="tutorial-tracker-progress">${escapeHudHtml(progressText)}</span>${actionHtml}</div>`
+    }
   `;
+
+  refreshAllTutorialWindowGuides();
+  syncTutorialMenuDockUi();
 }
 let characterSubTab: 'gear' | 'style' = 'gear';
 let pendingDuelInvite: {
@@ -728,6 +1009,29 @@ const menuDock = document.getElementById('menu-dock')!;
 const menuDockHeader = document.getElementById('menu-dock-header')!;
 const dockCloseMenu = document.getElementById('dock-close-menu') as HTMLButtonElement;
 const dockCloseAll = document.getElementById('dock-close-all') as HTMLButtonElement;
+const dockTutorialTip = document.getElementById('dock-tutorial-tip')!;
+
+menuDock.addEventListener('pointerover', (ev) => {
+  if (!isOnActiveTutorial()) return;
+  const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('.dock-btn');
+  if (!btn) return;
+  const entryId: TutorialDockEntryId | null =
+    btn.id === 'dock-switch-char'
+      ? 'heroes'
+      : btn.dataset.modal && isValidTutorialMenuId(btn.dataset.modal)
+        ? btn.dataset.modal
+        : null;
+  if (entryId && hoveredDockTutorialEntry !== entryId) {
+    hoveredDockTutorialEntry = entryId;
+    syncTutorialMenuDockUi();
+  }
+});
+menuDock.addEventListener('pointerleave', () => {
+  if (hoveredDockTutorialEntry !== null) {
+    hoveredDockTutorialEntry = null;
+    syncTutorialMenuDockUi();
+  }
+});
 const lobbyMusicBtn = document.getElementById('lobby-music-btn') as HTMLButtonElement | null;
 const lobbyMusicLabel = document.getElementById('lobby-music-label');
 const btnHpPot = document.getElementById('btn-hp-pot') as HTMLButtonElement;
@@ -1063,6 +1367,8 @@ interface FloatingWindowEntry {
   el: HTMLElement;
   headerEl: HTMLElement;
   titleEl: HTMLElement;
+  tutorialGuideEl: HTMLElement;
+  tutorialGuideCollapsed: boolean;
   bodyEl: HTMLElement;
   companionBtn: HTMLButtonElement;
   zIndex: number;
@@ -1738,6 +2044,10 @@ async function returnToCharacterSelect(): Promise<void> {
   lastToolSwapSig = '';
   lastReadyCheckSig = '';
   lastTutorialTrackerSig = '';
+  lastTutorialDockSig = '';
+  tutorialTrackerCollapsed = false;
+  hoveredDockTutorialEntry = null;
+  syncTutorialMenuDockUi(true);
   music.setZone('lobby');
   audio.setBiomeAmbience('lobby');
   syncMusicUi();
@@ -2828,6 +3138,7 @@ function setMenuDockOpen(open: boolean): void {
     activeSurface = getTopmostWindowId();
     syncActiveSurfaceVisuals();
   }
+  syncTutorialMenuDockUi();
 }
 
 function toggleOrFocusMenuDock(): void {
@@ -3691,18 +4002,11 @@ function openGameModal(id: ModalId): void {
   } else if (id === 'bank') {
     if (openWindows.has('market')) closeGameWindow('market', true);
     network.send({ type: 'market_query' });
-  } else if (id === 'skills') {
-    if (skillsTab === 'hiscores') {
-      network.send({ type: 'hiscores_query', category: hiscoresCategory });
-    }
-    if (
-      selfPlayer?.zoneId === TUTORIAL_ISLAND_ZONE_ID &&
-      selfPlayer.tutorial &&
-      !selfPlayer.tutorial.completed &&
-      selfPlayer.tutorial.step === 'skills'
-    ) {
-      network.send({ type: 'tutorial_ack_skills' });
-    }
+  } else if (id === 'skills' && skillsTab === 'hiscores') {
+    network.send({ type: 'hiscores_query', category: hiscoresCategory });
+  }
+  if (isOnActiveTutorial() && isValidTutorialMenuId(id)) {
+    network.send({ type: 'tutorial_visit_menu', menuId: id });
   }
 
   const existing = openWindows.get(id);
@@ -3764,10 +4068,14 @@ function openGameModal(id: ModalId): void {
   actionsEl.append(companionBtn, closeBtn);
   headerEl.append(titleGroup, actionsEl);
 
+  const tutorialGuideEl = document.createElement('div');
+  tutorialGuideEl.className = 'tutorial-window-guide-slot';
+  tutorialGuideEl.hidden = true;
+
   const bodyEl = document.createElement('div');
   bodyEl.className = 'rpg-window-body modal-body';
 
-  el.append(headerEl, bodyEl);
+  el.append(headerEl, tutorialGuideEl, bodyEl);
 
   const rect = computeInitialWindowRect(id);
   el.style.width = `${rect.width}px`;
@@ -3777,6 +4085,8 @@ function openGameModal(id: ModalId): void {
     el,
     headerEl,
     titleEl,
+    tutorialGuideEl,
+    tutorialGuideCollapsed: false,
     bodyEl,
     companionBtn,
     zIndex: ++topWindowZ,
@@ -3785,6 +4095,55 @@ function openGameModal(id: ModalId): void {
     width: rect.width,
     customMoved: false
   };
+
+  tutorialGuideEl.addEventListener('click', (ev) => {
+    const target = ev.target as HTMLElement | null;
+    if (!target) return;
+    if (target.closest('[data-win-tut-toggle]')) {
+      entry.tutorialGuideCollapsed = !entry.tutorialGuideCollapsed;
+      hapticTap(false);
+      renderTutorialWindowGuide(entry);
+      return;
+    }
+    const ackBtn = target.closest<HTMLElement>('[data-win-tut-ack]');
+    if (ackBtn?.dataset.winTutAck) {
+      const ackStep = ackBtn.dataset.winTutAck as TutorialStepId;
+      hapticTap(true);
+      network.send({ type: 'tutorial_ack_step', step: ackStep });
+      if (ackStep === 'menu_gear_bag') {
+        closeGameWindow('character');
+        closeGameWindow('inventory');
+      } else {
+        closeGameWindow(entry.id);
+      }
+      return;
+    }
+    const openBtn = target.closest<HTMLElement>('[data-win-tut-open-menu]');
+    if (openBtn?.dataset.winTutOpenMenu) {
+      hapticTap(false);
+      openGameModal(openBtn.dataset.winTutOpenMenu as ModalId);
+      return;
+    }
+    if (target.closest('[data-win-tut-fishing-guide]')) {
+      hapticTap(false);
+      const fishBtn = entry.bodyEl.querySelector<HTMLButtonElement>('[data-open-skill-guide="fishing"]');
+      if (fishBtn) {
+        fishBtn.click();
+      } else {
+        network.send({ type: 'tutorial_skill_guide_opened' });
+      }
+    }
+  });
+
+  if (id === 'skills') {
+    bodyEl.addEventListener('click', (ev) => {
+      if (!isOnActiveTutorial()) return;
+      const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-open-skill-guide]');
+      if (btn?.dataset.openSkillGuide) {
+        network.send({ type: 'tutorial_skill_guide_opened' });
+      }
+    });
+  }
 
   el.style.zIndex = String(entry.zIndex);
   applyClampedWindowPos(entry, rect.x, rect.y, false);
@@ -4230,6 +4589,7 @@ function renderGameWindow(id: ModalId): void {
 
   const prevScrollTop = win.bodyEl.scrollTop;
   win.titleEl.textContent = getModalTitle(id);
+  renderTutorialWindowGuide(win);
   renderModalContent(win.bodyEl, id, buildModalContext(id));
   win.bodyEl.scrollTop = prevScrollTop;
 

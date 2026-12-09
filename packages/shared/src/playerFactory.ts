@@ -16,6 +16,7 @@ import {
   SUBCLASS_DEFS
 } from './skillTree.js';
 import { getSpellsForClass, isSpellUnlockedForPlayer, SPELLS } from './spells.js';
+import { isValidTutorialMenuId, isValidTutorialStepId } from './tutorialGuide.js';
 import {
   MAX_GEAR_LOADOUTS,
   type ClassId,
@@ -164,14 +165,21 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   const canBeOnTutorial =
     parsed.zoneId === TUTORIAL_ISLAND_ZONE_ID && Boolean(parsed.tutorial && !parsed.tutorial.completed);
   if (canBeOnTutorial) {
+    const rawStep = parsed.tutorial?.step as string | undefined;
+    const normalizedStep =
+      rawStep === 'skills' ? 'gather' : isValidTutorialStepId(rawStep) ? rawStep : 'move';
+    const rawVisited = Array.isArray(parsed.tutorial?.visitedMenus) ? parsed.tutorial.visitedMenus : [];
+    const visitedMenus = Array.from(new Set(rawVisited.filter((m) => isValidTutorialMenuId(m))));
     parsed.tutorial = {
       completed: false,
       skipped: false,
-      step: parsed.tutorial?.step ?? 'move',
+      step: normalizedStep,
       movedTiles: parsed.tutorial?.movedTiles ?? 0,
       attacksLanded: parsed.tutorial?.attacksLanded ?? 0,
       abilityUsed: Boolean(parsed.tutorial?.abilityUsed),
-      skillPracticed: Boolean(parsed.tutorial?.skillPracticed)
+      skillPracticed: Boolean(parsed.tutorial?.skillPracticed),
+      visitedMenus,
+      skillGuideOpened: Boolean(parsed.tutorial?.skillGuideOpened)
     };
   } else {
     if (!parsed.tutorial || !parsed.tutorial.completed) {
@@ -488,7 +496,9 @@ export function createNewPlayer(
           movedTiles: 0,
           attacksLanded: 0,
           abilityUsed: false,
-          skillPracticed: false
+          skillPracticed: false,
+          visitedMenus: [],
+          skillGuideOpened: false
         }
       : {
           completed: true,
