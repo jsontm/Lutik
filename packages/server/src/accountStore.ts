@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import {
   createNewPlayer,
   generateId,
+  getZoneBlueprintById,
   MAX_CHARACTER_SLOTS,
   normalizeLoadedPlayer,
   OVERWORLD_BLUEPRINTS,
@@ -96,10 +97,7 @@ export function toAccountProfile(rec: AccountRecord): AccountProfile {
 }
 
 export function toCharacterSummary(rec: StoredCharacterRecord): CharacterSlotSummary {
-  const zoneMeta =
-    rec.state.zoneId === TUTORIAL_ISLAND_ZONE_ID
-      ? TUTORIAL_ISLAND_BLUEPRINT
-      : OVERWORLD_BLUEPRINTS[rec.state.zoneId];
+  const zoneMeta = getZoneBlueprintById(rec.state.zoneId);
   return {
     id: rec.id,
     slotIndex: rec.slotIndex,

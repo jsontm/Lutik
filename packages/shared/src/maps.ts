@@ -335,155 +335,187 @@ function paintRect(grid: TileType[][], x0: number, y0: number, x1: number, y1: n
 }
 
 function buildValenhold(): ZoneBlueprint {
-  const w = 24;
-  const h = 18;
+  const w = 44;
+  const h = 32;
   const tiles = makeGrid(w, h, 'grass', 'tree');
 
-  // Organic winding dirt village roads & cottage front yards
-  paintRect(tiles, 11, 4, 12, 16, 'path');
-  paintRect(tiles, 1, 8, 22, 9, 'path');
-  // Forge yard (Orin)
-  paintRect(tiles, 6, 5, 8, 7, 'path');
-  paintRect(tiles, 8, 7, 10, 8, 'path');
-  // Sanctuary yard (Sister Elara)
-  paintRect(tiles, 14, 6, 16, 8, 'path');
-  // Training ground yard, south-east shop yard (Bram) & Hall of Arms Job Masters pavilion
-  paintRect(tiles, 6, 10, 9, 12, 'path');
-  paintRect(tiles, 12, 13, 17, 14, 'path');
-  paintRect(tiles, 18, 10, 22, 13, 'stone');
-  tiles[12][19] = 'grass';
+  // Grand town road network: N-S Avenue, W-E Royal Road, NW Quarry Trail, NE Forest Road
+  paintRect(tiles, 21, 5, 22, 31, 'path');
+  paintRect(tiles, 0, 15, 43, 16, 'path');
+  paintRect(tiles, 4, 0, 5, 15, 'path');
+  paintRect(tiles, 34, 0, 35, 15, 'path');
 
-  // Cozy cobblestone courtyard framing the central healing fountain
-  paintRect(tiles, 10, 7, 13, 9, 'stone');
+  // Central Cobblestone Fountain Plaza (generous open gathering square!)
+  paintRect(tiles, 19, 13, 24, 18, 'stone');
+  tiles[15][21] = 'fountain';
+  tiles[15][22] = 'fountain';
 
-  // Four medieval village cottage footprints (rendered as thatched & crimson-shingle cottages by the client)
-  // 1. Orin's Forge (crimson roof + stone chimney + sword sign)
-  paintRect(tiles, 6, 3, 8, 4, 'wall');
-  // 2. Valenhold Guild Hall (golden thatched roof + round attic window)
-  paintRect(tiles, 10, 2, 12, 3, 'wall');
-  // 3. Sanctuary Apothecary (crimson roof + healing sign)
-  paintRect(tiles, 14, 4, 16, 5, 'wall');
-  // 4. Bram's Provisioner Shop (golden thatched roof + potion sign)
-  paintRect(tiles, 15, 11, 17, 12, 'wall');
+  // 1. Valenhold Royal Bank Quarter (West Plaza — 5x2 grand marble bank hall + stone plaza)
+  paintRect(tiles, 6, 12, 12, 14, 'stone');
+  paintRect(tiles, 5, 13, 6, 14, 'path');
+  paintRect(tiles, 7, 10, 11, 11, 'wall');
 
-  // Central healing fountain
-  tiles[8][11] = 'fountain';
-  tiles[8][12] = 'fountain';
+  // 2. Orin's Grand Forge Quarter (NW Civic Plaza — 3x2 smithy + paved lane south to Royal Road)
+  paintRect(tiles, 12, 6, 16, 8, 'path');
+  paintRect(tiles, 14, 8, 15, 14, 'path');
+  paintRect(tiles, 13, 4, 15, 5, 'wall');
 
-  // Scenic pond in SW corner
-  paintRect(tiles, 2, 13, 5, 15, 'water');
+  // 3. Valenhold Adventurers' Hall Quarter (North Center — 3x2 grand thatched hall + stone terrace)
+  paintRect(tiles, 19, 5, 24, 7, 'stone');
+  paintRect(tiles, 20, 3, 22, 4, 'wall');
 
-  // North-East forest path leading to Whisperwood Grove
-  paintRect(tiles, 18, 1, 19, 8, 'path');
-  tiles[0][18] = 'path';
-  tiles[0][19] = 'path';
+  // 4. Sanctuary Apothecary Quarter (NE Garden — 3x2 apothecary cottage + garden lanes)
+  paintRect(tiles, 27, 6, 33, 9, 'path');
+  paintRect(tiles, 29, 9, 30, 14, 'path');
+  paintRect(tiles, 28, 4, 30, 5, 'wall');
 
-  // North-West rocky trail leading to Ironpeak Quarry
-  paintRect(tiles, 4, 1, 5, 8, 'path');
-  tiles[0][4] = 'path';
-  tiles[0][5] = 'path';
+  // 5. NE Slayer Watchpost (Vex the Slayer Master — spacious rocky watch terrace along NE road)
+  paintRect(tiles, 36, 8, 40, 10, 'stone');
+  paintRect(tiles, 35, 9, 36, 9, 'path');
 
-  // Lush grove trees framing the village edges
-  tiles[2][2] = 'tree';
-  tiles[3][2] = 'tree';
-  tiles[5][2] = 'tree';
-  tiles[2][20] = 'tree';
-  tiles[3][21] = 'tree';
-  tiles[6][21] = 'tree';
-  tiles[14][20] = 'tree';
-  tiles[15][19] = 'tree';
-  tiles[15][20] = 'tree';
+  // 6. SW Sparring Yard (2 spaced Training Golems), Mira's Royal Boutique (3x2) & Scenic Pond Park
+  paintRect(tiles, 11, 17, 16, 19, 'stone');
+  paintRect(tiles, 12, 23, 17, 25, 'path');
+  paintRect(tiles, 17, 24, 20, 24, 'path');
+  paintRect(tiles, 13, 21, 15, 22, 'wall');
+  // Expanded serene lakeside pond + wooden fishing jetty
+  paintRect(tiles, 3, 24, 9, 28, 'water');
+  tiles[25][9] = 'bridge';
+  tiles[25][10] = 'path';
+  tiles[25][11] = 'path';
 
-  // Open West exit gap to Mirrorlake Shores, East exit gap to Meadows & South exit gap to Ruins
-  tiles[8][0] = 'path';
-  tiles[9][0] = 'path';
-  tiles[8][23] = 'path';
-  tiles[9][23] = 'path';
-  tiles[17][11] = 'path';
-  tiles[17][12] = 'path';
+  // 7. South-Central Hearth Courtyard & Grand Exchange Market Square (Clerk Aurelia)
+  paintRect(tiles, 18, 19, 20, 21, 'stone');
+  paintRect(tiles, 22, 24, 26, 28, 'stone');
+
+  // 8. Bram's Provisioner Shop Quarter (SE Market — 3x2 cozy provisioner shop)
+  paintRect(tiles, 26, 21, 31, 24, 'path');
+  paintRect(tiles, 28, 17, 29, 18, 'path');
+  paintRect(tiles, 22, 22, 26, 22, 'path');
+  paintRect(tiles, 27, 19, 29, 20, 'wall');
+
+  // 9. SE Grand Hall of Arms Terrace (Spacious marble martial terrace for all 3 Job Masters!)
+  paintRect(tiles, 34, 19, 41, 27, 'stone');
+  paintRect(tiles, 32, 22, 34, 23, 'path');
+  paintRect(tiles, 37, 17, 38, 18, 'path');
+
+  // Decorative park groves & trees framing districts while keeping every avenue wide and open
+  const parkTrees: Array<[number, number]> = [
+    [2, 2],
+    [2, 3],
+    [2, 6],
+    [2, 11],
+    [2, 19],
+    [2, 22],
+    [10, 2],
+    [11, 2],
+    [17, 2],
+    [18, 2],
+    [25, 2],
+    [26, 2],
+    [32, 2],
+    [38, 2],
+    [40, 3],
+    [41, 5],
+    [41, 12],
+    [11, 28],
+    [12, 29],
+    [17, 29],
+    [28, 29],
+    [29, 29],
+    [41, 29],
+    [40, 29]
+  ];
+  for (const [tx, ty] of parkTrees) {
+    tiles[ty][tx] = 'tree';
+  }
 
   return {
     map: {
       id: 'valenhold',
       name: 'Valenhold Haven',
-      subtitle: 'Safe Town • Hall of Arms, Forge, Hearth & Party Quests',
+      subtitle: 'Grand Capital • Royal Bank, Forge, Sanctuary, Market & Hall of Arms',
       width: w,
       height: h,
       isSafeZone: true,
-      spawnX: 11,
-      spawnY: 10,
+      spawnX: 22,
+      spawnY: 17,
       tiles,
       npcs: [
         {
           id: 'npc_blacksmith',
           name: 'Orin the Forgemaster',
           role: 'blacksmith',
-          x: 7,
-          y: 6,
+          x: 12,
+          y: 7,
           sprite: 'npc_blacksmith',
-          dialogue: 'Bring Starlight Stones and gold. I will temper your gear up to +10!'
+          dialogue:
+            'Bring Starlight Stones and gold. I will temper your gear up to +10—or step inside my Forge for the indoor anvil!'
         },
         {
           id: 'npc_pq',
           name: 'Lyra the Gatekeeper',
           role: 'pq_guide',
-          x: 11,
-          y: 4,
+          x: 23,
+          y: 6,
           sprite: 'npc_pq',
-          dialogue: 'Gather allies—or brave the trials solo! Enter a Party Quest, Procedural Rift, or spend PQ Tokens.'
+          dialogue:
+            'Gather allies—or brave the trials solo! Enter a Party Quest, Procedural Rift, or step inside the Adventurers’ Hall.'
         },
         {
           id: 'npc_healer',
           name: 'Sister Elara',
           role: 'healer',
-          x: 14,
+          x: 31,
           y: 7,
           sprite: 'npc_healer',
-          dialogue: 'Rest by the Sanctuary Fountain. Your wounds and mana are fully restored.'
-        },
-        {
-          id: 'npc_merchant',
-          name: 'Bram the Quartermaster',
-          role: 'merchant',
-          x: 16,
-          y: 13,
-          sprite: 'npc_merchant',
-          dialogue: 'Potions, Scrolls, Capes, Gloves, and Warding Charms—stock up before heading out!'
-        },
-        {
-          id: 'npc_banker',
-          name: 'Vaultkeeper Cedric',
-          role: 'banker',
-          x: 10,
-          y: 11,
-          sprite: 'npc_banker',
-          dialogue: 'Welcome to the Valenhold Vault! Store up to 60 stacks of gear, fish, timber, and scrolls safely.'
+          dialogue: 'Rest by the Sanctuary Fountain or inside our Apothecary. Your wounds and mana are fully restored.'
         },
         {
           id: 'npc_slayer',
           name: 'Vex the Slayer Master',
           role: 'slayer_master',
-          x: 17,
-          y: 7,
+          x: 38,
+          y: 9,
           sprite: 'npc_slayer',
-          dialogue: 'Hunt the monsters I assign, build your Slayer Streak, and unlock the Black Slayer Helm & Superior Foes!'
+          dialogue:
+            'Hunt the monsters I assign, build your Slayer Streak, and unlock the Black Slayer Helm & Superior Foes!'
+        },
+        {
+          id: 'npc_stylist',
+          name: 'Mira the Royal Stylist',
+          role: 'stylist',
+          x: 16,
+          y: 24,
+          sprite: 'npc_stylist',
+          dialogue:
+            'Care for a fresh haircut, dyed cloak trim, or to showcase your hard-earned Titles across Valenhold? Step into my Boutique!'
         },
         {
           id: 'npc_exchange',
           name: 'Clerk Aurelia (Grand Exchange)',
           role: 'exchange_clerk',
-          x: 10,
-          y: 14,
+          x: 24,
+          y: 26,
           sprite: 'npc_exchange',
           dialogue:
             'Welcome to the Valenhold Grand Exchange! List gear, scrolls, herbs & elixirs for other adventurers—even while offline!'
         },
         {
+          id: 'npc_merchant',
+          name: 'Bram the Quartermaster',
+          role: 'merchant',
+          x: 30,
+          y: 22,
+          sprite: 'npc_merchant',
+          dialogue: 'Potions, Scrolls, Capes, Gloves, and Warding Charms—stock up before heading out!'
+        },
+        {
           id: 'npc_instructor_knight',
           name: 'Sir Gareth (Knight Master)',
           role: 'job_instructor',
-          x: 19,
-          y: 10,
+          x: 35,
+          y: 20,
           sprite: 'npc_instructor_knight',
           dialogue:
             'Stand tall, initiate! Reach Level 10 to advance from Beginner to 1st Job Knight, and Level 30 for Paladin or Dark Knight!'
@@ -492,8 +524,8 @@ function buildValenhold(): ZoneBlueprint {
           id: 'npc_instructor_wizard',
           name: 'Archmage Selene (Wizard Master)',
           role: 'job_instructor',
-          x: 21,
-          y: 10,
+          x: 40,
+          y: 20,
           sprite: 'npc_instructor_wizard',
           dialogue:
             'The arcane obeys discipline. Train to Level 10 for 1st Job Wizard, then master Fire or Ice at Level 30!'
@@ -502,21 +534,11 @@ function buildValenhold(): ZoneBlueprint {
           id: 'npc_instructor_ranger',
           name: 'Huntmaster Cael (Bowman Master)',
           role: 'job_instructor',
-          x: 21,
-          y: 12,
+          x: 38,
+          y: 25,
           sprite: 'npc_instructor_ranger',
           dialogue:
             'Trade your slingshot for true ashwood at Level 10 1st Job Bowman, and claim Sharpshooter or Windrunner at Level 30!'
-        },
-        {
-          id: 'npc_stylist',
-          name: 'Mira the Royal Stylist',
-          role: 'stylist',
-          x: 8,
-          y: 13,
-          sprite: 'npc_stylist',
-          dialogue:
-            'Care for a fresh haircut, dyed cloak trim, or to showcase your hard-earned Titles across Valenhold? Step right up!'
         }
       ],
       resourceNodes: [
@@ -525,8 +547,8 @@ function buildValenhold(): ZoneBlueprint {
           kind: 'campfire',
           tierId: 'campfire',
           name: 'Valenhold Cooking Hearth',
-          x: 13,
-          y: 12,
+          x: 19,
+          y: 20,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -538,8 +560,8 @@ function buildValenhold(): ZoneBlueprint {
           kind: 'fishing_spot',
           tierId: 'shallow_fish',
           name: 'Village Pond (Lv.1)',
-          x: 5,
-          y: 13,
+          x: 9,
+          y: 25,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -551,8 +573,8 @@ function buildValenhold(): ZoneBlueprint {
           kind: 'cauldron',
           tierId: 'cauldron',
           name: 'Sanctuary Alchemy Cauldron',
-          x: 14,
-          y: 10,
+          x: 32,
+          y: 9,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -564,8 +586,8 @@ function buildValenhold(): ZoneBlueprint {
           kind: 'rune_altar',
           tierId: 'rune_altar',
           name: 'Valenhold Runic Altar',
-          x: 9,
-          y: 6,
+          x: 7,
+          y: 5,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -577,8 +599,8 @@ function buildValenhold(): ZoneBlueprint {
           kind: 'herb_patch',
           tierId: 'sunleaf_patch',
           name: 'Sunleaf Herb Patch (Lv.1)',
-          x: 3,
-          y: 11,
+          x: 5,
+          y: 20,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -590,8 +612,8 @@ function buildValenhold(): ZoneBlueprint {
           kind: 'herb_patch',
           tierId: 'sunleaf_patch',
           name: 'Sunleaf Herb Patch (Lv.1)',
-          x: 19,
-          y: 12,
+          x: 32,
+          y: 27,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -600,15 +622,16 @@ function buildValenhold(): ZoneBlueprint {
         }
       ],
       portals: [
+        // 5 Overworld Road Transitions
         {
           id: 'portal_to_mirrorlake',
           x: 1,
-          y: 8,
+          y: 15,
           label: 'Mirrorlake Shores (Fishing & Cooking)',
           targetZoneId: 'mirrorlake',
           targetX: 23,
           targetY: 8,
-          rect: { minX: 0, maxX: 0.9, minY: 7.9, maxY: 10.1 },
+          rect: { minX: 0, maxX: 0.9, minY: 14.9, maxY: 17.1 },
           edge: 'west',
           style: 'path'
         },
@@ -626,45 +649,118 @@ function buildValenhold(): ZoneBlueprint {
         },
         {
           id: 'portal_to_whisperwood',
-          x: 18,
+          x: 34,
           y: 1,
           label: 'Whisperwood Grove (Woodcutting)',
           targetZoneId: 'whisperwood',
           targetX: 12,
           targetY: 15,
-          rect: { minX: 17.9, maxX: 20.1, minY: 0, maxY: 0.9 },
+          rect: { minX: 33.9, maxX: 36.1, minY: 0, maxY: 0.9 },
           edge: 'north',
           style: 'path'
         },
         {
           id: 'portal_to_meadows',
-          x: 22,
-          y: 8,
+          x: 42,
+          y: 15,
           label: 'Whispering Meadows (Lv. 1–2)',
           targetZoneId: 'meadows',
           targetX: 2,
           targetY: 9,
-          rect: { minX: 23.1, maxX: 24, minY: 7.9, maxY: 10.1 },
+          rect: { minX: 43.1, maxX: 44, minY: 14.9, maxY: 17.1 },
           edge: 'east',
           style: 'path'
         },
         {
           id: 'portal_to_ruins',
-          x: 11,
-          y: 16,
+          x: 21,
+          y: 30,
           label: 'Ashen Ruins (Lv. 10–12)',
           targetZoneId: 'ruins',
           targetX: 11,
           targetY: 2,
-          rect: { minX: 10.9, maxX: 13.1, minY: 17.1, maxY: 18 },
+          rect: { minX: 20.9, maxX: 23.1, minY: 31.1, maxY: 32 },
           edge: 'south',
           style: 'path'
+        },
+        // 6 Enterable Building Doorways
+        {
+          id: 'portal_enter_valenhold_bank',
+          x: 9,
+          y: 12,
+          label: 'Valenhold Royal Bank',
+          targetZoneId: 'valenhold_bank',
+          targetX: 7.5,
+          targetY: 9,
+          rect: { minX: 9.0, maxX: 10.0, minY: 11.95, maxY: 12.55 },
+          edge: 'north',
+          style: 'door'
+        },
+        {
+          id: 'portal_enter_valenhold_forge',
+          x: 14,
+          y: 6,
+          label: "Orin's Smithy",
+          targetZoneId: 'valenhold_forge',
+          targetX: 6.5,
+          targetY: 8,
+          rect: { minX: 14.0, maxX: 15.0, minY: 5.95, maxY: 6.55 },
+          edge: 'north',
+          style: 'door'
+        },
+        {
+          id: 'portal_enter_valenhold_hall',
+          x: 21,
+          y: 5,
+          label: "Adventurers' Hall",
+          targetZoneId: 'valenhold_hall',
+          targetX: 7.5,
+          targetY: 9,
+          rect: { minX: 21.0, maxX: 22.0, minY: 4.95, maxY: 5.55 },
+          edge: 'north',
+          style: 'door'
+        },
+        {
+          id: 'portal_enter_valenhold_sanctuary',
+          x: 29,
+          y: 6,
+          label: 'Sanctuary Apothecary',
+          targetZoneId: 'valenhold_sanctuary',
+          targetX: 6.5,
+          targetY: 8,
+          rect: { minX: 29.0, maxX: 30.0, minY: 5.95, maxY: 6.55 },
+          edge: 'north',
+          style: 'door'
+        },
+        {
+          id: 'portal_enter_valenhold_shop',
+          x: 28,
+          y: 21,
+          label: "Bram's Provisioner Store",
+          targetZoneId: 'valenhold_shop',
+          targetX: 6.5,
+          targetY: 8,
+          rect: { minX: 28.0, maxX: 29.0, minY: 20.95, maxY: 21.55 },
+          edge: 'north',
+          style: 'door'
+        },
+        {
+          id: 'portal_enter_valenhold_salon',
+          x: 14,
+          y: 23,
+          label: "Mira's Royal Boutique",
+          targetZoneId: 'valenhold_salon',
+          targetX: 6.5,
+          targetY: 8,
+          rect: { minX: 14.0, maxX: 15.0, minY: 22.95, maxY: 23.55 },
+          edge: 'north',
+          style: 'door'
         }
       ]
     },
     spawns: [
-      { templateId: 'training_dummy', x: 6, y: 11 },
-      { templateId: 'training_dummy', x: 8, y: 12 }
+      { templateId: 'training_dummy', x: 12, y: 17 },
+      { templateId: 'training_dummy', x: 12, y: 19 }
     ]
   };
 }
@@ -748,8 +844,8 @@ function buildMeadows(): ZoneBlueprint {
           y: 9,
           label: 'Valenhold Haven (Town)',
           targetZoneId: 'valenhold',
-          targetX: 21,
-          targetY: 8,
+          targetX: 41,
+          targetY: 15,
           rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
           edge: 'west',
           style: 'path'
@@ -876,8 +972,8 @@ function buildRuins(): ZoneBlueprint {
           y: 1,
           label: 'Valenhold Haven (Town)',
           targetZoneId: 'valenhold',
-          targetX: 11,
-          targetY: 15,
+          targetX: 21,
+          targetY: 29,
           rect: { minX: 10.9, maxX: 13.1, minY: 0, maxY: 0.9 },
           edge: 'north',
           style: 'path'
@@ -980,8 +1076,8 @@ function buildPqDungeon(id: string, name: string, floor: TileType): ZoneBlueprin
           y: 14,
           label: 'Return to Valenhold',
           targetZoneId: 'valenhold',
-          targetX: 11,
-          targetY: 5,
+          targetX: 21,
+          targetY: 7,
           rect: { minX: 9.9, maxX: 12.1, minY: 14.1, maxY: 15.0 },
           edge: 'south',
           style: 'path'
@@ -1176,7 +1272,7 @@ function buildMirrorlake(): ZoneBlueprint {
           label: 'Valenhold Haven (Town)',
           targetZoneId: 'valenhold',
           targetX: 2,
-          targetY: 8,
+          targetY: 15,
           rect: { minX: 25.1, maxX: 26, minY: 7.9, maxY: 10.1 },
           edge: 'east',
           style: 'path'
@@ -1445,7 +1541,7 @@ function buildWhisperwood(): ZoneBlueprint {
           y: 16,
           label: 'Valenhold Haven (Town)',
           targetZoneId: 'valenhold',
-          targetX: 18,
+          targetX: 34,
           targetY: 2,
           rect: { minX: 11.9, maxX: 14.1, minY: 17.1, maxY: 18 },
           edge: 'south',
@@ -3243,8 +3339,8 @@ function buildTutorialIsland(): ZoneBlueprint {
           y: 9,
           label: 'Valenhold Haven (Main World)',
           targetZoneId: 'valenhold',
-          targetX: 12,
-          targetY: 9,
+          targetX: 22,
+          targetY: 17,
           rect: { minX: 25.1, maxX: 26, minY: 8.9, maxY: 11.1 },
           edge: 'east',
           style: 'path'
@@ -3259,7 +3355,196 @@ function buildTutorialIsland(): ZoneBlueprint {
   };
 }
 
+function makeInteriorRoom(
+  id: string,
+  name: string,
+  subtitle: string,
+  w: number,
+  h: number,
+  floorTile: TileType,
+  exitX: number,
+  exitY: number,
+  customize?: (tiles: TileType[][]) => void,
+  npcs: ZoneMapData['npcs'] = [],
+  resourceNodes: ZoneMapData['resourceNodes'] = []
+): ZoneBlueprint {
+  const tiles = makeGrid(w, h, floorTile, 'wall');
+  const doorLeft = Math.floor(w / 2) - 1;
+  const doorRight = doorLeft + 1;
+  // Cut open south exit doorway + plush entry carpet runner
+  tiles[h - 1][doorLeft] = 'bridge';
+  tiles[h - 1][doorRight] = 'bridge';
+  paintRect(tiles, doorLeft, Math.max(3, h - 5), doorRight, h - 2, 'bridge');
+  customize?.(tiles);
+  return {
+    map: {
+      id,
+      name,
+      subtitle,
+      width: w,
+      height: h,
+      isSafeZone: true,
+      isInterior: true,
+      spawnX: doorLeft + 0.5,
+      spawnY: h - 3,
+      tiles,
+      npcs,
+      resourceNodes,
+      portals: [
+        {
+          id: `portal_exit_${id}`,
+          x: doorLeft,
+          y: h - 2,
+          label: 'Exit to Valenhold Haven',
+          targetZoneId: 'valenhold',
+          targetX: exitX,
+          targetY: exitY,
+          rect: { minX: doorLeft - 0.1, maxX: doorRight + 1.1, minY: h - 0.9, maxY: h },
+          edge: 'south',
+          style: 'door'
+        }
+      ]
+    },
+    spawns: []
+  };
+}
+
+function buildValenholdBankInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'valenhold_bank',
+    'Valenhold Royal Bank',
+    'Safe Vault • Speak with Vaultkeeper Cedric to Store & Withdraw Items',
+    16,
+    12,
+    'stone',
+    9,
+    13,
+    (tiles) => {
+      // Grand crimson royal runner from south doorway right up to Cedric's teller counter
+      paintRect(tiles, 7, 5, 8, 10, 'bridge');
+      // Solid mahogany teller flank wings (leaving open central teller window at x=7..8 so heroes walk right up!)
+      paintRect(tiles, 4, 5, 6, 5, 'wall');
+      paintRect(tiles, 9, 5, 11, 5, 'wall');
+    },
+    [
+      {
+        id: 'npc_banker',
+        name: 'Vaultkeeper Cedric',
+        role: 'banker',
+        x: 8,
+        y: 4,
+        sprite: 'npc_banker',
+        dialogue:
+          'Welcome inside the Valenhold Royal Bank! Store up to 60 stacks of gear, fish, timber, and scrolls safely in your vault.'
+      }
+    ]
+  );
+}
+
+function buildValenholdForgeInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'valenhold_forge',
+    "Orin's Smithy",
+    'Master Forge Interior • Indoor Anvil & Tempered Blades',
+    14,
+    11,
+    'stone',
+    14,
+    7,
+    (tiles) => {
+      paintRect(tiles, 5, 3, 8, 6, 'path');
+    },
+    [],
+    [
+      {
+        id: 'anvil_valenhold_forge',
+        kind: 'anvil',
+        tierId: 'anvil',
+        name: "Forgemaster's Indoor Anvil",
+        x: 7,
+        y: 4,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 0
+      }
+    ]
+  );
+}
+
+function buildValenholdHallInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'valenhold_hall',
+    "Valenhold Adventurers' Hall",
+    'Guild Hall & Heroes Tavern • Strategy, Stories & Hearth',
+    16,
+    12,
+    'path',
+    21,
+    6,
+    (tiles) => {
+      paintRect(tiles, 6, 3, 9, 9, 'bridge');
+    }
+  );
+}
+
+function buildValenholdSanctuaryInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'valenhold_sanctuary',
+    'Sanctuary Apothecary',
+    'Peaceful Healing Hall • Restoration Basin & Herbs',
+    14,
+    11,
+    'stone',
+    29,
+    7,
+    (tiles) => {
+      tiles[4][6] = 'fountain';
+      tiles[4][7] = 'fountain';
+    }
+  );
+}
+
+function buildValenholdShopInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'valenhold_shop',
+    "Bram's Provisioner Store",
+    'General Store Interior • Potions, Scrolls & Adventuring Supplies',
+    14,
+    11,
+    'path',
+    28,
+    22
+  );
+}
+
+function buildValenholdSalonInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'valenhold_salon',
+    "Mira's Royal Boutique",
+    'Royal Salon Interior • Haircuts, Cloak Dyes & Heraldic Titles',
+    14,
+    11,
+    'path',
+    14,
+    24,
+    (tiles) => {
+      paintRect(tiles, 5, 4, 8, 8, 'bridge');
+    }
+  );
+}
+
 export const TUTORIAL_ISLAND_BLUEPRINT: ZoneBlueprint = buildTutorialIsland();
+
+export const INTERIOR_BLUEPRINTS: Record<string, ZoneBlueprint> = {
+  valenhold_bank: buildValenholdBankInterior(),
+  valenhold_forge: buildValenholdForgeInterior(),
+  valenhold_hall: buildValenholdHallInterior(),
+  valenhold_sanctuary: buildValenholdSanctuaryInterior(),
+  valenhold_shop: buildValenholdShopInterior(),
+  valenhold_salon: buildValenholdSalonInterior()
+};
 
 export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = {
   valenhold: buildValenhold(),
@@ -3280,6 +3565,11 @@ export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = {
   obsidian_caldera: buildObsidianCaldera(),
   caldera_core: buildCalderaCore()
 };
+
+export function getZoneBlueprintById(zoneId: string): ZoneBlueprint | undefined {
+  if (zoneId === TUTORIAL_ISLAND_ZONE_ID) return TUTORIAL_ISLAND_BLUEPRINT;
+  return OVERWORLD_BLUEPRINTS[zoneId] ?? INTERIOR_BLUEPRINTS[zoneId];
+}
 
 export function createPqMapTemplate(templateId: string, instanceId: string): ZoneBlueprint {
   if (templateId === 'pq_sanctum') {

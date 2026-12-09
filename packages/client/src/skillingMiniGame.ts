@@ -281,7 +281,7 @@ export class SkillingMiniGameController {
     this.woodcut = session;
     const isMining = session.mode === 'mining';
     this.wcIcon.src = getItemSpriteDataUrl(session.logTemplateId);
-    this.wcTitle.textContent = isMining ? `⛏ Mining ${session.treeName}` : `Chopping ${session.treeName}`;
+    this.wcTitle.textContent = isMining ? `Mining ${session.treeName}` : `Chopping ${session.treeName}`;
     this.wcHpText.textContent = isMining
       ? `Ore ${session.hp} / ${session.maxHp} • Pick T${session.axeTier}`
       : `Timber ${session.hp} / ${session.maxHp} • Axe T${session.axeTier}`;

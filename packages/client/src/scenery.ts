@@ -1,14 +1,20 @@
 import { applyPixelOutline, fillPixelEllipse, hash2d, makeCanvas, px } from './pixelArt';
 
-export type BuildingKind = 'cottage_forge' | 'cottage_thatch' | 'cottage_sanctuary' | 'cottage_shop';
+export type BuildingKind =
+  | 'cottage_forge'
+  | 'cottage_thatch'
+  | 'cottage_sanctuary'
+  | 'cottage_shop'
+  | 'cottage_bank'
+  | 'cottage_salon';
 
 export interface WorldBuildingPlacement {
   kind: BuildingKind;
-  /** Leftmost tile X of the 3x2 solid footprint */
+  /** Leftmost tile X of the solid footprint */
   x: number;
-  /** Topmost tile Y of the 3x2 solid footprint */
+  /** Topmost tile Y of the solid footprint */
   y: number;
-  /** Width in tiles (always 3) */
+  /** Width in tiles (3 for cottages, 5 for the Royal Bank) */
   w: number;
   /** Height in tiles of solid footprint (always 2) */
   h: number;
@@ -24,7 +30,17 @@ export type PropKind =
   | 'fern'
   | 'flowers_red'
   | 'flowers_gold'
-  | 'flowers_blue';
+  | 'flowers_blue'
+  // Cozy Interior Furniture Props
+  | 'vault_door'
+  | 'bank_counter'
+  | 'coin_chest'
+  | 'bookshelf'
+  | 'weapon_rack'
+  | 'supply_crates'
+  | 'vanity_mirror'
+  | 'herb_shelf'
+  | 'banquet_table';
 
 export interface WorldPropPlacement {
   kind: PropKind;
@@ -41,60 +57,171 @@ export interface SceneryAtlas {
 }
 
 /**
- * Hand-placed Valenhold Haven buildings matching the 3x2 'wall' footprints in maps.ts.
+ * Hand-placed Grand Valenhold Haven (44x32) buildings matching their solid 'wall' footprints in maps.ts.
+ * Every building has an enterable doorway portal right beneath its arched door!
  */
 export const VALENHOLD_BUILDINGS: WorldBuildingPlacement[] = [
-  { kind: 'cottage_forge', x: 6, y: 3, w: 3, h: 2, hasChimneySmoke: true },
-  { kind: 'cottage_thatch', x: 10, y: 2, w: 3, h: 2 },
-  { kind: 'cottage_sanctuary', x: 14, y: 4, w: 3, h: 2 },
-  { kind: 'cottage_shop', x: 15, y: 11, w: 3, h: 2 }
+  { kind: 'cottage_bank', x: 7, y: 10, w: 5, h: 2 },
+  { kind: 'cottage_forge', x: 13, y: 4, w: 3, h: 2, hasChimneySmoke: true },
+  { kind: 'cottage_thatch', x: 20, y: 3, w: 3, h: 2 },
+  { kind: 'cottage_sanctuary', x: 28, y: 4, w: 3, h: 2 },
+  { kind: 'cottage_shop', x: 27, y: 19, w: 3, h: 2 },
+  { kind: 'cottage_salon', x: 13, y: 21, w: 3, h: 2 }
 ];
 
 /**
- * Cozy village props framing Valenhold Haven's cottages, fountain square, and training yard.
- * Placed thoughtfully along building flanks, grass edges, and fence lines so walkways stay open.
+ * Spacious village props framing Grand Valenhold Haven's 6 buildings, Fountain Plaza,
+ * Royal Bank Square, Lakeside Park, Sparring Yard, and Hall of Arms.
  */
 export const VALENHOLD_PROPS: WorldPropPlacement[] = [
-  // Warm flickering torch braziers welcoming travelers around the town & doorways
-  { kind: 'brazier', x: 5.1, y: 4.5 },
-  { kind: 'brazier', x: 9.1, y: 4.4 },
-  { kind: 'brazier', x: 13.1, y: 5.5 },
-  { kind: 'brazier', x: 17.1, y: 5.5 },
-  { kind: 'brazier', x: 10.0, y: 9.2 },
-  { kind: 'brazier', x: 13.0, y: 9.2 },
-  { kind: 'brazier', x: 14.2, y: 12.6 },
+  // Torch braziers lighting the central Fountain Plaza corners
+  { kind: 'brazier', x: 19.0, y: 13.0 },
+  { kind: 'brazier', x: 24.0, y: 13.0 },
+  { kind: 'brazier', x: 19.0, y: 18.0 },
+  { kind: 'brazier', x: 24.0, y: 18.0 },
+  // Royal Bank grand marble plaza torches
+  { kind: 'brazier', x: 6.1, y: 12.1 },
+  { kind: 'brazier', x: 11.9, y: 12.1 },
+  // Orin's Forge, Adventurers' Hall & Sanctuary torches
+  { kind: 'brazier', x: 12.2, y: 5.7 },
+  { kind: 'brazier', x: 15.9, y: 5.7 },
+  { kind: 'brazier', x: 19.2, y: 4.8 },
+  { kind: 'brazier', x: 23.8, y: 4.8 },
+  { kind: 'brazier', x: 27.2, y: 5.7 },
+  { kind: 'brazier', x: 30.9, y: 5.7 },
+  // Bram's Provisioner Shop, Mira's Boutique, Grand Exchange & Hall of Arms torches
+  { kind: 'brazier', x: 26.2, y: 20.8 },
+  { kind: 'brazier', x: 30.8, y: 20.8 },
+  { kind: 'brazier', x: 12.2, y: 22.8 },
+  { kind: 'brazier', x: 16.0, y: 22.8 },
+  { kind: 'brazier', x: 22.1, y: 24.2 },
+  { kind: 'brazier', x: 26.0, y: 24.2 },
+  { kind: 'brazier', x: 34.1, y: 19.1 },
+  { kind: 'brazier', x: 41.0, y: 19.1 },
+  { kind: 'brazier', x: 36.1, y: 8.1 },
 
-  // Rustic wooden post-and-rail fences framing meadows & guild yard
-  { kind: 'fence_h', x: 3.0, y: 4.0 },
-  { kind: 'fence_h', x: 4.0, y: 4.0 },
-  { kind: 'fence_h', x: 3.0, y: 10.2 },
-  { kind: 'fence_h', x: 4.0, y: 10.2 },
-  { kind: 'fence_h', x: 20.0, y: 7.0 },
-  { kind: 'fence_h', x: 21.0, y: 7.0 },
-  { kind: 'fence_h', x: 9.0, y: 2.2 },
-  { kind: 'fence_h', x: 13.0, y: 2.2 },
+  // Rustic wooden fences framing parks, sparring ring, and gardens
+  { kind: 'fence_h', x: 6.0, y: 8.4 },
+  { kind: 'fence_h', x: 7.0, y: 8.4 },
+  { kind: 'fence_h', x: 12.0, y: 17.0 },
+  { kind: 'fence_h', x: 17.0, y: 17.0 },
+  { kind: 'fence_h', x: 3.0, y: 23.0 },
+  { kind: 'fence_h', x: 4.0, y: 23.0 },
+  { kind: 'fence_h', x: 32.0, y: 13.6 },
+  { kind: 'fence_h', x: 33.0, y: 13.6 },
+  { kind: 'fence_h', x: 37.0, y: 13.6 },
+  { kind: 'fence_h', x: 38.0, y: 13.6 },
 
-  // Ancient tree stumps & mossy boulders
-  { kind: 'stump', x: 4.2, y: 6.4 },
-  { kind: 'stump', x: 18.4, y: 14.3 },
-  { kind: 'rock', x: 9.2, y: 3.2 },
-  { kind: 'rock', x: 2.6, y: 12.0 },
-  { kind: 'rock', x: 18.8, y: 9.9 },
+  // Ancient tree stumps & mossy garden boulders
+  { kind: 'stump', x: 3.1, y: 7.4 },
+  { kind: 'stump', x: 18.2, y: 9.2 },
+  { kind: 'stump', x: 32.4, y: 25.4 },
+  { kind: 'stump', x: 10.6, y: 22.4 },
+  { kind: 'rock', x: 6.1, y: 4.2 },
+  { kind: 'rock', x: 9.2, y: 6.3 },
+  { kind: 'rock', x: 3.1, y: 18.2 },
+  { kind: 'rock', x: 39.2, y: 6.2 },
+  { kind: 'rock', x: 25.8, y: 11.4 },
 
-  // Wildflower patches & woodland ferns (ground layer)
-  { kind: 'flowers_red', x: 9.2, y: 6.2, groundLayer: true },
-  { kind: 'flowers_gold', x: 13.2, y: 6.4, groundLayer: true },
-  { kind: 'flowers_blue', x: 13.5, y: 10.6, groundLayer: true },
-  { kind: 'flowers_red', x: 4.6, y: 7.1, groundLayer: true },
-  { kind: 'flowers_gold', x: 10.1, y: 12.4, groundLayer: true },
-  { kind: 'flowers_blue', x: 18.2, y: 13.2, groundLayer: true },
-  { kind: 'flowers_red', x: 17.5, y: 7.0, groundLayer: true },
-  { kind: 'fern', x: 3.2, y: 6.8, groundLayer: true },
-  { kind: 'fern', x: 5.1, y: 12.1, groundLayer: true },
-  { kind: 'fern', x: 13.8, y: 3.1, groundLayer: true },
-  { kind: 'fern', x: 18.2, y: 4.1, groundLayer: true },
-  { kind: 'fern', x: 9.4, y: 14.8, groundLayer: true }
+  // Lush wildflower beds & woodland ferns (ground layer)
+  { kind: 'flowers_gold', x: 17.4, y: 13.6, groundLayer: true },
+  { kind: 'flowers_red', x: 25.4, y: 13.6, groundLayer: true },
+  { kind: 'flowers_blue', x: 17.4, y: 17.4, groundLayer: true },
+  { kind: 'flowers_gold', x: 25.4, y: 17.4, groundLayer: true },
+  { kind: 'flowers_blue', x: 6.2, y: 6.8, groundLayer: true },
+  { kind: 'flowers_red', x: 8.6, y: 4.6, groundLayer: true },
+  { kind: 'flowers_gold', x: 16.8, y: 4.8, groundLayer: true },
+  { kind: 'flowers_red', x: 26.4, y: 5.0, groundLayer: true },
+  { kind: 'flowers_blue', x: 31.8, y: 5.2, groundLayer: true },
+  { kind: 'flowers_gold', x: 10.2, y: 26.8, groundLayer: true },
+  { kind: 'flowers_red', x: 17.6, y: 26.4, groundLayer: true },
+  { kind: 'flowers_blue', x: 27.6, y: 26.2, groundLayer: true },
+  { kind: 'flowers_gold', x: 35.2, y: 28.1, groundLayer: true },
+  { kind: 'fern', x: 3.2, y: 12.8, groundLayer: true },
+  { kind: 'fern', x: 11.2, y: 4.4, groundLayer: true },
+  { kind: 'fern', x: 25.2, y: 4.4, groundLayer: true },
+  { kind: 'fern', x: 36.8, y: 5.4, groundLayer: true },
+  { kind: 'fern', x: 10.2, y: 20.6, groundLayer: true },
+  { kind: 'fern', x: 18.6, y: 28.4, groundLayer: true },
+  { kind: 'fern', x: 33.4, y: 28.4, groundLayer: true }
 ];
+
+/**
+ * Hand-placed interior furniture & warm sconces for each enterable Valenhold building!
+ */
+export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
+  valenhold_bank: [
+    // Massive gilded steel bank vault door centered on the north stone wall
+    { kind: 'vault_door', x: 7.5, y: 0.9 },
+    // Mahogany teller counters flanking Vaultkeeper Cedric's teller window
+    { kind: 'bank_counter', x: 4.0, y: 5.0 },
+    { kind: 'bank_counter', x: 5.0, y: 5.0 },
+    { kind: 'bank_counter', x: 6.0, y: 5.0 },
+    { kind: 'bank_counter', x: 9.0, y: 5.0 },
+    { kind: 'bank_counter', x: 10.0, y: 5.0 },
+    { kind: 'bank_counter', x: 11.0, y: 5.0 },
+    // Gleaming treasure chests & ledgers behind the counter and along the hall
+    { kind: 'coin_chest', x: 2.2, y: 2.2 },
+    { kind: 'coin_chest', x: 3.4, y: 2.2 },
+    { kind: 'coin_chest', x: 12.4, y: 2.2 },
+    { kind: 'coin_chest', x: 13.6, y: 2.2 },
+    { kind: 'bookshelf', x: 1.4, y: 7.0 },
+    { kind: 'bookshelf', x: 13.6, y: 7.0 },
+    // Warm flickering brass braziers lighting the bank foyer
+    { kind: 'brazier', x: 5.0, y: 2.0 },
+    { kind: 'brazier', x: 10.0, y: 2.0 },
+    { kind: 'brazier', x: 5.2, y: 9.0 },
+    { kind: 'brazier', x: 9.8, y: 9.0 }
+  ],
+  valenhold_forge: [
+    { kind: 'brazier', x: 3.0, y: 2.0 },
+    { kind: 'brazier', x: 10.0, y: 2.0 },
+    { kind: 'weapon_rack', x: 2.0, y: 4.5 },
+    { kind: 'weapon_rack', x: 11.0, y: 4.5 },
+    { kind: 'supply_crates', x: 2.0, y: 7.5 },
+    { kind: 'supply_crates', x: 11.0, y: 7.5 }
+  ],
+  valenhold_hall: [
+    { kind: 'banquet_table', x: 4.0, y: 4.0 },
+    { kind: 'banquet_table', x: 11.0, y: 4.0 },
+    { kind: 'bookshelf', x: 2.0, y: 1.8 },
+    { kind: 'bookshelf', x: 13.0, y: 1.8 },
+    { kind: 'weapon_rack', x: 7.5, y: 1.5 },
+    { kind: 'brazier', x: 5.0, y: 2.0 },
+    { kind: 'brazier', x: 10.0, y: 2.0 },
+    { kind: 'brazier', x: 5.0, y: 8.8 },
+    { kind: 'brazier', x: 10.0, y: 8.8 }
+  ],
+  valenhold_sanctuary: [
+    { kind: 'herb_shelf', x: 2.2, y: 2.0 },
+    { kind: 'herb_shelf', x: 10.8, y: 2.0 },
+    { kind: 'bookshelf', x: 2.0, y: 6.2 },
+    { kind: 'bookshelf', x: 11.0, y: 6.2 },
+    { kind: 'brazier', x: 4.5, y: 2.2 },
+    { kind: 'brazier', x: 8.5, y: 2.2 }
+  ],
+  valenhold_shop: [
+    { kind: 'supply_crates', x: 2.2, y: 2.2 },
+    { kind: 'supply_crates', x: 3.4, y: 2.2 },
+    { kind: 'herb_shelf', x: 6.5, y: 1.8 },
+    { kind: 'coin_chest', x: 10.5, y: 2.2 },
+    { kind: 'bank_counter', x: 4.5, y: 4.8 },
+    { kind: 'bank_counter', x: 5.5, y: 4.8 },
+    { kind: 'bank_counter', x: 7.5, y: 4.8 },
+    { kind: 'bank_counter', x: 8.5, y: 4.8 },
+    { kind: 'brazier', x: 2.2, y: 7.8 },
+    { kind: 'brazier', x: 10.8, y: 7.8 }
+  ],
+  valenhold_salon: [
+    { kind: 'vanity_mirror', x: 6.5, y: 1.8 },
+    { kind: 'vanity_mirror', x: 3.2, y: 2.2 },
+    { kind: 'vanity_mirror', x: 9.8, y: 2.2 },
+    { kind: 'herb_shelf', x: 2.0, y: 6.2 },
+    { kind: 'bookshelf', x: 11.0, y: 6.2 },
+    { kind: 'brazier', x: 4.5, y: 8.0 },
+    { kind: 'brazier', x: 8.5, y: 8.0 }
+  ]
+};
 
 function drawArchedDoorAndPlaque(
   ctx: CanvasRenderingContext2D,
@@ -366,6 +493,92 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
     })
   );
 
+  // 5. Valenhold Royal Bank (160x88, 5x2 footprint): Stately marble columns, sapphire-slate roof, golden vault plaque & double brass doors!
+  map.set(
+    'cottage_bank',
+    makeCanvas(160, 88, (ctx) => {
+      // Ground shadow
+      px(ctx, 6, 83, 'rgba(0,0,0,0.32)', 148, 5);
+      // Carved stone/marble facade wall
+      px(ctx, 10, 50, '#242936', 140, 34);
+      px(ctx, 12, 52, '#d6d1c4', 136, 30);
+      px(ctx, 12, 52, '#aba496', 136, 4);
+      px(ctx, 12, 79, '#918a7c', 136, 3);
+      // Four grand fluted marble columns framing the entrance
+      for (const cx of [18, 44, 106, 132]) {
+        px(ctx, cx, 49, '#242936', 10, 34);
+        px(ctx, cx + 1, 50, '#e8e4d8', 8, 32);
+        px(ctx, cx + 2, 50, '#f7f5ee', 3, 30);
+        px(ctx, cx + 7, 50, '#b8b1a3', 2, 31);
+        // Gold capital & plinth
+        px(ctx, cx - 1, 49, '#d9a441', 12, 3);
+        px(ctx, cx - 1, 80, '#807a70', 12, 3);
+      }
+      // Royal navy-slate shingle roof with gold pediment trim!
+      px(ctx, 4, 12, '#151b2b', 152, 41);
+      px(ctx, 6, 14, '#243454', 148, 37);
+      for (let ry = 16; ry < 49; ry += 5) {
+        for (let rx = 8; rx < 150; rx += 8) {
+          const shift = (ry / 5) % 2 === 0 ? 0 : 4;
+          const sx = rx + shift;
+          if (sx + 6 >= 152) continue;
+          px(ctx, sx, ry, '#2f4570', 6, 4);
+          px(ctx, sx, ry, '#456199', 6, 1);
+          px(ctx, sx, ry + 4, '#18233b', 6, 1);
+        }
+      }
+      // Golden roof ridge & classical triangular pediment over the doorway
+      px(ctx, 6, 13, '#f5c542', 148, 3);
+      px(ctx, 6, 13, '#fef08a', 148, 1);
+      px(ctx, 50, 44, '#1b1d26', 60, 10);
+      px(ctx, 52, 45, '#d4af37', 56, 8);
+      px(ctx, 56, 46, '#23304f', 48, 6);
+      // Gleaming gold coin vault emblem centered on pediment
+      px(ctx, 74, 46, '#fde047', 12, 6);
+      px(ctx, 76, 47, '#fef9c3', 8, 4);
+      px(ctx, 79, 48, '#b45309', 2, 2);
+      // Grand arched brass-bound double vault doors at center (x=66..94)
+      px(ctx, 65, 55, '#2b1b0f', 30, 28);
+      px(ctx, 67, 57, '#70441f', 26, 26);
+      px(ctx, 69, 59, '#8c5527', 10, 23);
+      px(ctx, 81, 59, '#8c5527', 10, 23);
+      px(ctx, 79, 57, '#2b1b0f', 2, 26);
+      // Golden door knockers & marble entry steps
+      px(ctx, 75, 69, '#fde047', 3, 3);
+      px(ctx, 82, 69, '#fde047', 3, 3);
+      px(ctx, 60, 82, '#9e978b', 40, 3);
+      px(ctx, 62, 82, '#d6d1c4', 36, 1);
+    })
+  );
+
+  // 6. Mira's Royal Boutique (96x84): Plush royal plum shingles + golden mirror crest!
+  map.set(
+    'cottage_salon',
+    makeCanvas(96, 84, (ctx) => {
+      px(ctx, 8, 79, 'rgba(0,0,0,0.28)', 80, 5);
+      drawTimberWallFacade(ctx, 10, 52, 76, 28);
+      // Plum-violet royal shingle roof
+      px(ctx, 5, 13, '#1f1029', 86, 43);
+      px(ctx, 7, 15, '#5b2178', 82, 39);
+      for (let ry = 17; ry < 51; ry += 5) {
+        for (let rx = 9; rx < 85; rx += 8) {
+          const shift = (ry / 5) % 2 === 0 ? 0 : 4;
+          const sx = rx + shift;
+          if (sx + 6 >= 87) continue;
+          px(ctx, sx, ry, '#7e30a3', 6, 4);
+          px(ctx, sx, ry, '#a855f7', 6, 1);
+          px(ctx, sx, ry + 4, '#3b154f', 6, 1);
+        }
+      }
+      px(ctx, 7, 14, '#f5c542', 82, 2);
+      drawArchedDoorAndPlaque(ctx, 39, 57, 'window');
+      // Subtle gold & plum ribbon sign above arch
+      px(ctx, 43, 50, '#d97706', 10, 5);
+      px(ctx, 44, 51, '#e879f9', 8, 3);
+      px(ctx, 46, 51, '#fef08a', 4, 1);
+    })
+  );
+
   return map;
 }
 
@@ -519,6 +732,192 @@ function buildProps(): Map<PropKind, HTMLCanvasElement> {
   props.set('flowers_red', makeFlowerPatch('#d9485b', '#ff99a6', '#ffe478'));
   props.set('flowers_gold', makeFlowerPatch('#e89e24', '#ffe875', '#fff8d4'));
   props.set('flowers_blue', makeFlowerPatch('#4f9be8', '#b8e2ff', '#fff4a8'));
+
+  // --- Cozy Enterable Interior Furniture Props ---
+  // Massive gilded iron Royal Bank Vault Door
+  props.set(
+    'vault_door',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 3, 2, '#475569', 26, 28);
+        px(ctx, 5, 4, '#64748b', 22, 24);
+        px(ctx, 6, 5, '#94a3b8', 20, 2);
+        // Gold circular locking wheel
+        fillPixelEllipse(ctx, 16, 16, 8, 8, '#b45309');
+        fillPixelEllipse(ctx, 16, 16, 6, 6, '#facc15');
+        fillPixelEllipse(ctx, 16, 16, 3, 3, '#475569');
+        px(ctx, 15, 9, '#fef08a', 2, 14);
+        px(ctx, 9, 15, '#fef08a', 14, 2);
+        // Heavy corner bolts
+        for (const [bx, by] of [
+          [7, 7],
+          [23, 7],
+          [7, 23],
+          [23, 23]
+        ]) {
+          px(ctx, bx, by, '#fde047', 2, 2);
+        }
+      }),
+      '#141218'
+    )
+  );
+
+  // Polished mahogany bank teller counter with brass bars
+  props.set(
+    'bank_counter',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 0, 12, '#6b3e1f', 32, 17);
+        px(ctx, 0, 11, '#a66838', 32, 4);
+        px(ctx, 0, 11, '#cfa06e', 32, 1);
+        px(ctx, 2, 16, '#4a2912', 28, 10);
+        px(ctx, 3, 17, '#7d4a26', 26, 8);
+        // Vertical brass teller grille bars rising above counter
+        for (let bx = 4; bx <= 26; bx += 6) {
+          px(ctx, bx, 4, '#d97706', 2, 8);
+          px(ctx, bx, 4, '#fde047', 1, 7);
+        }
+        px(ctx, 1, 3, '#f59e0b', 30, 2);
+      }),
+      '#1f130b'
+    )
+  );
+
+  // Overflowing Royal Gold Coin Chest
+  props.set(
+    'coin_chest',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 5, 13, '#78350f', 22, 15);
+        px(ctx, 6, 14, '#a16207', 20, 13);
+        px(ctx, 5, 13, '#f59e0b', 22, 2);
+        px(ctx, 5, 25, '#f59e0b', 22, 2);
+        px(ctx, 14, 15, '#fde047', 4, 5);
+        // Pile of gleaming gold coins peeking from lid
+        px(ctx, 7, 10, '#facc15', 18, 4);
+        px(ctx, 9, 8, '#fde047', 14, 3);
+        px(ctx, 11, 9, '#fef9c3', 4, 2);
+      }),
+      '#1f130a'
+    )
+  );
+
+  // Tall oak library / ledger bookshelf
+  props.set(
+    'bookshelf',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 4, 3, '#6b3f1d', 24, 26);
+        px(ctx, 6, 5, '#2b190d', 20, 21);
+        const bookCols = ['#dc2626', '#2563eb', '#16a34a', '#d97706', '#9333ea', '#0284c7'];
+        for (const shelfY of [6, 13, 20]) {
+          for (let bx = 7, i = 0; bx < 24; bx += 3, i++) {
+            px(ctx, bx, shelfY, bookCols[(i + shelfY) % bookCols.length], 2, 5);
+          }
+          px(ctx, 5, shelfY + 5, '#8c5527', 22, 2);
+        }
+      }),
+      '#1b1008'
+    )
+  );
+
+  // Blacksmith & Guild Hall steel weapon rack
+  props.set(
+    'weapon_rack',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 5, 8, '#78350f', 3, 20);
+        px(ctx, 24, 8, '#78350f', 3, 20);
+        px(ctx, 5, 11, '#a16207', 22, 3);
+        px(ctx, 5, 22, '#a16207', 22, 3);
+        // Three gleaming forged swords upright on rack
+        for (const sx of [10, 15, 20]) {
+          px(ctx, sx, 4, '#e2e8f0', 2, 16);
+          px(ctx, sx, 4, '#ffffff', 1, 14);
+          px(ctx, sx - 1, 19, '#f59e0b', 4, 2);
+          px(ctx, sx, 21, '#573216', 2, 4);
+        }
+      }),
+      '#1a120c'
+    )
+  );
+
+  // Stacked merchant supply crates & potion barrels
+  props.set(
+    'supply_crates',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 4, 14, '#854d0e', 13, 14);
+        px(ctx, 5, 15, '#b45309', 11, 12);
+        px(ctx, 5, 20, '#78350f', 11, 2);
+        px(ctx, 16, 12, '#7c2d12', 12, 16);
+        px(ctx, 17, 13, '#9a3412', 10, 14);
+        px(ctx, 16, 16, '#94a3b8', 12, 2);
+        px(ctx, 16, 23, '#94a3b8', 12, 2);
+        // Tiny red potion bottle perched on top
+        px(ctx, 8, 9, '#ef4444', 4, 5);
+        px(ctx, 9, 8, '#e2e8f0', 2, 1);
+      }),
+      '#1e120a'
+    )
+  );
+
+  // Royal Salon ornate gilt vanity mirror
+  props.set(
+    'vanity_mirror',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 8, 3, '#d97706', 16, 18);
+        px(ctx, 10, 5, '#7dd3fc', 12, 14);
+        px(ctx, 11, 6, '#e0f2fe', 4, 9);
+        px(ctx, 6, 21, '#7e22ce', 20, 7);
+        px(ctx, 7, 22, '#a855f7', 18, 2);
+        px(ctx, 10, 23, '#fde047', 12, 1);
+      }),
+      '#1c1026'
+    )
+  );
+
+  // Apothecary emerald herb & potion shelf
+  props.set(
+    'herb_shelf',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 4, 4, '#6b3f1d', 24, 25);
+        px(ctx, 6, 6, '#26180c', 20, 21);
+        for (const sy of [7, 14, 21]) {
+          px(ctx, 7, sy, '#22c55e', 4, 4);
+          px(ctx, 13, sy, '#ef4444', 4, 4);
+          px(ctx, 19, sy, '#38bdf8', 4, 4);
+          px(ctx, 8, sy + 1, '#bbf7d0', 1, 2);
+          px(ctx, 14, sy + 1, '#fecaca', 1, 2);
+          px(ctx, 20, sy + 1, '#e0f2fe', 1, 2);
+          px(ctx, 5, sy + 4, '#925a2b', 22, 2);
+        }
+      }),
+      '#1a1109'
+    )
+  );
+
+  // Adventurers' Hall oak banquet table with mugs & candles
+  props.set(
+    'banquet_table',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 3, 10, '#78350f', 26, 14);
+        px(ctx, 4, 11, '#b45309', 24, 11);
+        px(ctx, 4, 11, '#d97706', 24, 2);
+        px(ctx, 5, 24, '#5c2b0e', 4, 5);
+        px(ctx, 23, 24, '#5c2b0e', 4, 5);
+        // Ale mugs & glowing candle centerpiece
+        px(ctx, 8, 12, '#cbd5e1', 3, 4);
+        px(ctx, 20, 13, '#cbd5e1', 3, 4);
+        px(ctx, 15, 11, '#fef3c7', 2, 5);
+        px(ctx, 15, 9, '#fde047', 2, 2);
+      }),
+      '#1f1209'
+    )
+  );
 
   return props;
 }

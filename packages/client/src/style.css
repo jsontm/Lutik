@@ -13511,6 +13511,54 @@ button {
   padding: 5px 8px;
 }
 
+/* Custom 16-bit pixel-art inline UI icons (replacing out-of-theme OS emojis) */
+.px-icon {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  flex-shrink: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.px-icon-xs {
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+}
+
+.px-icon-sm {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+}
+
+.px-icon-lg {
+  width: 18px;
+  height: 18px;
+  vertical-align: -3px;
+}
+
+.fish-mg-fish .px-icon {
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+}
+
+.hud-chat-title,
+.tutorial-skip-btn,
+.tutorial-next-btn,
+.signpost-pop-kicker,
+.signpost-level-pill,
+.signpost-pop-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 [hidden] {
   display: none !important;
 }

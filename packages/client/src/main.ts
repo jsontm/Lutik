@@ -113,6 +113,7 @@ import {
   SVG_ICONS
 } from './ui/abilityVisuals';
 import { getMenuIconDataUrl, type MenuIconKey } from './ui/menuIcons';
+import { getNpcRoleIconKey, getPixelIconDataUrl, pixelIconHtml, type PixelIconKey } from './ui/pixelIcons';
 import {
   dismissEquipTooltip,
   focusWorldMapZone,
@@ -491,7 +492,7 @@ function renderTutorialWindowGuide(entry: FloatingWindowEntry): void {
     const actions: string[] = [];
     if (tut.step === 'menu_skills' && !tut.skillGuideOpened) {
       actions.push(
-        '<button type="button" class="btn-secondary btn-xs" data-win-tut-fishing-guide>🐟 Try Fishing Unlock Guide</button>'
+        `<button type="button" class="btn-secondary btn-xs" data-win-tut-fishing-guide>${pixelIconHtml('node_fish', 'px-icon-sm')} Try Fishing Unlock Guide</button>`
       );
     } else if (tut.step === 'menu_skills' && tut.skillGuideOpened) {
       actions.push('<span class="tutorial-win-badge-ok">✓ Unlock Guide Viewed</span>');
@@ -762,7 +763,7 @@ function updateTutorialTracker(): void {
         'Academy complete! Step onto the East Harbor Pier (or sail now) to enter Valenhold Haven for +60g & +100 XP. You cannot return to Starfall Isle.';
       progressText = 'Ready to graduate!';
       actionHtml =
-        '<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-depart>⛵ Set Sail (+60g)</button>';
+        `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-depart>${pixelIconHtml('sail', 'px-icon-sm')} Set Sail (+60g)</button>`;
       break;
   }
 
@@ -781,7 +782,7 @@ function updateTutorialTracker(): void {
       </div>
       <div class="tutorial-head-controls">
         <button type="button" class="tutorial-collapse-btn" data-tutorial-collapse title="${tutorialTrackerCollapsed ? 'Expand guide' : 'Minimize guide'}" aria-label="Toggle Tutorial Guide">${tutorialTrackerCollapsed ? '▸' : '▾'}</button>
-        <button type="button" class="tutorial-skip-btn" data-tutorial-skip title="Skip Tutorial Island and sail directly to Valenhold Haven">Skip ⏭</button>
+        <button type="button" class="tutorial-skip-btn" data-tutorial-skip title="Skip Tutorial Island and sail directly to Valenhold Haven">Skip ${pixelIconHtml('skip', 'px-icon-xs')}</button>
       </div>
     </div>
     <div class="tutorial-dots-row" aria-hidden="true">${dotsHtml}</div>
@@ -809,12 +810,13 @@ let activeDuelHud: {
 } | null = null;
 
 function updateDuelBanner(): void {
+  const swordIcon = pixelIconHtml('sword_cross', 'px-icon-sm');
   if (pendingDuelInvite) {
     const inv = pendingDuelInvite;
     duelBanner.hidden = false;
     duelBanner.innerHTML = `
       <div class="ready-check-head">
-        <strong>⚔ Duel Challenge: ${inv.requesterName} (Lv.${inv.requesterLevel})</strong>
+        <strong>${swordIcon} Duel Challenge: ${escapeHudHtml(inv.requesterName)} (Lv.${inv.requesterLevel})</strong>
       </div>
       <div class="ready-check-actions">
         <button type="button" class="btn-primary btn-xs" id="btn-duel-accept">✓ Accept</button>
@@ -836,13 +838,14 @@ function updateDuelBanner(): void {
   if (activeDuelHud) {
     const d = activeDuelHud;
     duelBanner.hidden = false;
-    const statusText =
+    const oppEsc = escapeHudHtml(d.opponentName);
+    const statusHtml =
       d.phase === 'countdown'
-        ? `⚔ Duel vs ${d.opponentName} — Starting in ${d.countdownSec}s...`
-        : `⚔ DUELING ${d.opponentName}! (Non-lethal — ends at 1 HP)`;
+        ? `${swordIcon} Duel vs ${oppEsc} — Starting in ${d.countdownSec}s...`
+        : `${swordIcon} DUELING ${oppEsc}! (Non-lethal — ends at 1 HP)`;
     duelBanner.innerHTML = `
       <div class="ready-check-head">
-        <strong>${statusText}</strong>
+        <strong>${statusHtml}</strong>
         <button type="button" class="btn-danger btn-xs" id="btn-duel-forfeit">Forfeit</button>
       </div>
     `;
@@ -863,6 +866,12 @@ function triggerZoneTransition(zoneName: string, subtitle?: string, zoneId?: str
   const tintMap: Record<string, string> = {
     tutorial_island: 'radial-gradient(circle at 50% 45%, rgba(30, 68, 92, 0.44), rgba(10, 18, 28, 0.84))',
     valenhold: 'radial-gradient(circle at 50% 45%, rgba(42, 34, 18, 0.44), rgba(10, 10, 14, 0.84))',
+    valenhold_bank: 'radial-gradient(circle at 50% 45%, rgba(56, 42, 22, 0.54), rgba(12, 9, 6, 0.9))',
+    valenhold_forge: 'radial-gradient(circle at 50% 45%, rgba(72, 34, 16, 0.54), rgba(14, 8, 6, 0.9))',
+    valenhold_hall: 'radial-gradient(circle at 50% 45%, rgba(54, 38, 22, 0.52), rgba(12, 9, 7, 0.9))',
+    valenhold_sanctuary: 'radial-gradient(circle at 50% 45%, rgba(22, 54, 42, 0.52), rgba(8, 14, 12, 0.9))',
+    valenhold_shop: 'radial-gradient(circle at 50% 45%, rgba(58, 36, 20, 0.52), rgba(12, 9, 6, 0.9))',
+    valenhold_salon: 'radial-gradient(circle at 50% 45%, rgba(54, 24, 68, 0.52), rgba(12, 7, 16, 0.9))',
     meadows: 'radial-gradient(circle at 50% 45%, rgba(22, 48, 30, 0.44), rgba(8, 14, 10, 0.84))',
     briarwood_thicket: 'radial-gradient(circle at 50% 45%, rgba(18, 44, 24, 0.48), rgba(7, 13, 9, 0.86))',
     goblin_outpost: 'radial-gradient(circle at 50% 45%, rgba(44, 46, 18, 0.48), rgba(11, 12, 7, 0.86))',
@@ -1359,6 +1368,14 @@ document.querySelectorAll<HTMLImageElement>('[data-menu-icon]').forEach((img) =>
   const key = img.dataset.menuIcon as MenuIconKey | undefined;
   if (key) {
     img.src = getMenuIconDataUrl(key);
+  }
+});
+
+// Hydrate custom 16×16 pixel-art UI icons across static HUD & Lobby chrome (replacing OS emojis)
+document.querySelectorAll<HTMLImageElement>('[data-px-icon]').forEach((img) => {
+  const key = img.dataset.pxIcon as PixelIconKey | undefined;
+  if (key) {
+    img.src = getPixelIconDataUrl(key);
   }
 });
 
@@ -2699,40 +2716,42 @@ function showSignpostPopover(portal: PortalState): void {
           ? '↑ North Path'
           : '↓ South Path';
 
-  let levelBadge = 'All Levels';
+  let levelBadgeHtml = 'All Levels';
   let kindBadge = '';
   if (zoneDef) {
     if (zoneDef.kind === 'combat') {
       const range = zoneDef.levelLabel.replace(/^Combat\s+/i, '');
-      levelBadge = `⚔ Est. ${range}`;
+      levelBadgeHtml = `${pixelIconHtml('sword_cross', 'px-icon-xs')} Est. ${escapeHudHtml(range)}`;
       kindBadge = 'Combat Zone';
     } else if (zoneDef.kind === 'town') {
-      levelBadge = '🛡 Safe • All Levels';
+      levelBadgeHtml = `${pixelIconHtml('shield', 'px-icon-xs')} Safe • All Levels`;
       kindBadge = 'Safe Capital';
     } else {
-      levelBadge = `✦ ${zoneDef.levelLabel}`;
+      levelBadgeHtml = `${pixelIconHtml('sparkle', 'px-icon-xs')} ${escapeHudHtml(zoneDef.levelLabel)}`;
       kindBadge = 'Safe Zone';
     }
   } else {
     const lvMatch = portal.label.match(/Lv\.?\s*[\d–-]+/i);
-    levelBadge = lvMatch ? `⚔ Est. ${lvMatch[0]}` : 'Zone Transition';
+    levelBadgeHtml = lvMatch
+      ? `${pixelIconHtml('sword_cross', 'px-icon-xs')} Est. ${escapeHudHtml(lvMatch[0])}`
+      : 'Zone Transition';
   }
 
   const subtitle = zoneDef?.subtitle ?? '';
   const lockHtml =
     isQuestLocked && portal.lockedHint
-      ? `<div class="signpost-pop-lock">🔒 ${escapeHudHtml(portal.lockedHint)}</div>`
+      ? `<div class="signpost-pop-lock">${pixelIconHtml('lock', 'px-icon-xs')} ${escapeHudHtml(portal.lockedHint)}</div>`
       : '';
   const signTheme: SignpostTheme = currentMap ? getZoneSignpostTheme(currentMap) : 'wood';
-  const themeGlyph: Record<SignpostTheme, string> = {
-    wood: '🪧',
-    driftwood: '⚓',
-    bone: '💀',
-    ice: '❄️',
-    stone: '⛏️',
-    sandstone: '🏜️',
-    starlight: '✨',
-    obsidian: '🌋'
+  const themeIconKey: Record<SignpostTheme, PixelIconKey> = {
+    wood: 'signpost',
+    driftwood: 'biome_anchor',
+    bone: 'biome_skull',
+    ice: 'biome_ice',
+    stone: 'node_pickaxe',
+    sandstone: 'biome_desert',
+    starlight: 'sparkle',
+    obsidian: 'biome_volcano'
   };
 
   signpostPopover.dataset.signTheme = signTheme;
@@ -2740,13 +2759,13 @@ function showSignpostPopover(portal: PortalState): void {
   signpostPopover.innerHTML = `
     <div class="signpost-pop-head">
       <div class="signpost-pop-title-col">
-        <span class="signpost-pop-kicker">${themeGlyph[signTheme]} ${escapeHudHtml(dirLabel)}</span>
+        <span class="signpost-pop-kicker">${pixelIconHtml(themeIconKey[signTheme], 'px-icon-xs')} ${escapeHudHtml(dirLabel)}</span>
         <strong class="signpost-pop-name">${escapeHudHtml(zoneName)}</strong>
       </div>
       <button type="button" class="signpost-pop-close" data-signpost-close="1" aria-label="Close">✕</button>
     </div>
     <div class="signpost-pop-badges">
-      <span class="signpost-level-pill">${escapeHudHtml(levelBadge)}</span>
+      <span class="signpost-level-pill">${levelBadgeHtml}</span>
       ${kindBadge ? `<span class="signpost-kind-pill">${escapeHudHtml(kindBadge)}</span>` : ''}
     </div>
     ${subtitle ? `<div class="signpost-pop-sub">${escapeHudHtml(subtitle)}</div>` : ''}
@@ -5214,16 +5233,17 @@ function updateHud(): void {
                           : bestNpc.role === 'explorer'
                             ? 'Altar'
                             : 'Talk';
-    npcNearbyBadge.textContent =
-      questMarker === 'turnin'
-        ? '?'
-        : questMarker === 'available'
-          ? '!'
-          : bestNpc.role === 'slayer_master'
-            ? '☠'
-            : bestNpc.role === 'exchange_clerk'
-              ? '⚖'
-              : '💬';
+    const badgeKey = questMarker === 'turnin' ? 'turnin' : questMarker === 'available' ? 'available' : bestNpc.role;
+    if (npcNearbyBadge.dataset.badgeKey !== badgeKey) {
+      npcNearbyBadge.dataset.badgeKey = badgeKey;
+      if (questMarker === 'turnin') {
+        npcNearbyBadge.textContent = '?';
+      } else if (questMarker === 'available') {
+        npcNearbyBadge.textContent = '!';
+      } else {
+        npcNearbyBadge.innerHTML = pixelIconHtml(getNpcRoleIconKey(bestNpc.role), 'px-icon-sm');
+      }
+    }
     npcNearbyLabel.textContent = `${roleVerb}: ${shortName}`;
     btnNpcNearby.classList.toggle('npc-pill-quest', questMarker === 'turnin' || questMarker === 'available');
     btnNpcNearby.title = `Interact with ${bestNpc.name} (T)`;
@@ -5262,15 +5282,27 @@ function updateHud(): void {
       targeted.affixes && targeted.affixes.length > 0
         ? ` [${targeted.affixes.map((a) => a.toUpperCase()).join('•')}]`
         : '';
-    targetName.textContent = targeted.isBoss
-      ? `♛ ${targeted.name}${affixNote}`
+    const targetIconKey: PixelIconKey | null = targeted.isBoss || targeted.isWorldBoss
+      ? 'crown'
       : targeted.isSuperior
-        ? `☠ ${targeted.name} [SUPERIOR]`
+        ? 'npc_slayer_master'
         : targeted.isTreasureGoblin
-          ? `💰 ${targeted.name}`
+          ? 'coin'
           : targeted.isElite
-            ? `★ ${targeted.name}${affixNote}`
-            : targeted.name;
+            ? 'star'
+            : null;
+    const targetLabel = targeted.isSuperior
+      ? `${targeted.name} [SUPERIOR]`
+      : targeted.isTreasureGoblin
+        ? targeted.name
+        : `${targeted.name}${affixNote}`;
+    const targetNameSig = `${targetIconKey ?? ''}|${targetLabel}`;
+    if (targetName.dataset.nameSig !== targetNameSig) {
+      targetName.dataset.nameSig = targetNameSig;
+      targetName.innerHTML = targetIconKey
+        ? `${pixelIconHtml(targetIconKey, 'px-icon-xs')} ${escapeHudHtml(targetLabel)}`
+        : escapeHudHtml(targetLabel);
+    }
     targetLevel.textContent = `Lv.${targeted.level}`;
     const aggroBadge = getMonsterAggroBadge(
       targeted,
@@ -5342,7 +5374,7 @@ function updateHud(): void {
     btnLeavePq.textContent = 'Leave Trial';
     const bossTag = trial.isBossWave ? ' • BOSS WAVE' : '';
     const modTag = trial.modifierId ? ` [${trial.modifierName}]` : '';
-    pqStageTitle.textContent = `⚔ Endless Trial • Wave ${trial.wave}${bossTag}${modTag}`;
+    pqStageTitle.innerHTML = `${pixelIconHtml('sword_cross', 'px-icon-xs')} Endless Trial • Wave ${trial.wave}${escapeHudHtml(bossTag)}${escapeHudHtml(modTag)}`;
     if (trial.failed) {
       pqObjective.textContent = `Time up! Best W${trial.bestWave} • Returning to town...`;
     } else if (trial.nextWaveInMs > 0) {
@@ -5577,7 +5609,7 @@ function updateHud(): void {
       const memberChips = myParty.members
         .map((m) => {
           const st = activeRc.responses[m.id] ?? 'pending';
-          return `<span class="ready-check-chip${st === 'ready' ? ' is-ready' : ''}">${st === 'ready' ? '✓' : '⏳'} ${escapeHudHtml(m.name)}</span>`;
+          return `<span class="ready-check-chip${st === 'ready' ? ' is-ready' : ''}">${st === 'ready' ? '✓' : pixelIconHtml('hourglass', 'px-icon-xs')} ${escapeHudHtml(m.name)}</span>`;
         })
         .join('');
       const actionRow =
