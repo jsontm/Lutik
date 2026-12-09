@@ -59,22 +59,36 @@ export interface BestiaryEntry {
 
 const ZONE_TAG_LABELS: Record<string, string> = {
   meadows: 'Whispering Meadows',
+  briarwood_thicket: 'Briarwood Thicket',
+  goblin_outpost: 'Goblin Outpost',
+  sunken_catacombs: 'Sunken Catacombs',
   ruins: 'Ashen Ruins',
+  ashen_citadel: 'Ashen Citadel',
   sunscorched_dunes: 'Sunscorched Dunes',
+  mirage_canyon: 'Mirage Canyon',
   frostpeak_summit: 'Frostpeak Summit',
+  glacier_ridge: 'Glacier Ridge',
   obsidian_caldera: 'Obsidian Caldera',
+  caldera_core: 'Caldera Core',
   pq: 'Party Quests & Rifts',
   world_boss: 'World Boss'
 };
 
 const ZONE_SORT_ORDER: Record<string, number> = {
   meadows: 1,
-  ruins: 2,
-  sunscorched_dunes: 3,
-  frostpeak_summit: 4,
-  obsidian_caldera: 5,
-  pq: 6,
-  world_boss: 7
+  briarwood_thicket: 2,
+  goblin_outpost: 3,
+  sunken_catacombs: 4,
+  ruins: 5,
+  ashen_citadel: 6,
+  sunscorched_dunes: 7,
+  mirage_canyon: 8,
+  frostpeak_summit: 9,
+  glacier_ridge: 10,
+  obsidian_caldera: 11,
+  caldera_core: 12,
+  pq: 13,
+  world_boss: 14
 };
 
 export function getBestiarySpeciesBonus(

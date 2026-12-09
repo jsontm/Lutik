@@ -330,18 +330,18 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_blacksmith',
           buttonLabel: "[Woodsman's Edge] Request a Tempered Hatchet Head for Rowan",
           npcReply:
-            "Rowan’s apprentice, eh? I just quenched a fine iron head, though the handle needs resinous silk so it won't slip. Clear 2 Briar Spiders in Whispering Meadows for silk-resin wrap!"
+            "Rowan’s apprentice, eh? I just quenched a fine iron head, though the handle needs resinous silk so it won't slip. Clear 2 Briar Spiders in Briarwood Thicket (east of Whispering Meadows) for silk-resin wrap!"
         }
       },
       {
         id: 'spiders',
         journalEntry:
-          'Orin tempered the iron hatchet head! He told me to defeat 2 Briar Spiders in Whispering Meadows to gather silk-resin grip wrap.',
-        objectiveLabel: 'Defeat Briar Spiders in Whispering Meadows',
+          'Orin tempered the iron hatchet head! He told me to defeat 2 Briar Spiders in Briarwood Thicket (east of Whispering Meadows) to gather silk-resin grip wrap.',
+        objectiveLabel: 'Defeat Briar Spiders in Briarwood Thicket',
         objective: {
           kind: 'kill_monster',
           monsterTemplateId: 'briar_spider',
-          zoneId: 'meadows',
+          zoneId: 'briarwood_thicket',
           count: 2,
           targetName: 'Briar Spiders'
         }
@@ -509,18 +509,18 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           npcId: 'npc_blacksmith',
           buttonLabel: '[Pick & Spark] Request Torin’s Quenched Pick Head',
           npcReply:
-            'Torin broke another pick on the deep mithril veins? Take this freshly quenched bronze head—you’ll want tough hide straps from Whispering Meadows to wrap the shaft.'
+            'Torin broke another pick on the deep mithril veins? Take this freshly quenched bronze head—you’ll want tough hide straps from Timber Wolves in Briarwood Thicket to wrap the shaft.'
         }
       },
       {
         id: 'wolves',
         journalEntry:
-          'Orin forged the bronze pick head! Next, I should defeat 2 Timber Wolves in Whispering Meadows (east of Valenhold) to gather tough hide grip wraps.',
-        objectiveLabel: 'Defeat 2 Timber Wolves in Whispering Meadows',
+          'Orin forged the bronze pick head! Next, I should defeat 2 Timber Wolves in Briarwood Thicket (east of Whispering Meadows) to gather tough hide grip wraps.',
+        objectiveLabel: 'Defeat 2 Timber Wolves in Briarwood Thicket',
         objective: {
           kind: 'kill_monster',
           monsterTemplateId: 'timber_wolf',
-          zoneId: 'meadows',
+          zoneId: 'briarwood_thicket',
           count: 2,
           targetName: 'Timber Wolves'
         }

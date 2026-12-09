@@ -459,14 +459,21 @@ function triggerZoneTransition(zoneName: string, subtitle?: string, zoneId?: str
   const tintMap: Record<string, string> = {
     valenhold: 'radial-gradient(circle at 50% 45%, rgba(42, 34, 18, 0.44), rgba(10, 10, 14, 0.84))',
     meadows: 'radial-gradient(circle at 50% 45%, rgba(22, 48, 30, 0.44), rgba(8, 14, 10, 0.84))',
+    briarwood_thicket: 'radial-gradient(circle at 50% 45%, rgba(18, 44, 24, 0.48), rgba(7, 13, 9, 0.86))',
+    goblin_outpost: 'radial-gradient(circle at 50% 45%, rgba(44, 46, 18, 0.48), rgba(11, 12, 7, 0.86))',
+    sunken_catacombs: 'radial-gradient(circle at 50% 45%, rgba(46, 36, 54, 0.52), rgba(10, 8, 14, 0.9))',
     whisperwood: 'radial-gradient(circle at 50% 45%, rgba(18, 46, 28, 0.46), rgba(7, 14, 10, 0.86))',
     mirrorlake: 'radial-gradient(circle at 50% 45%, rgba(16, 46, 66, 0.46), rgba(7, 13, 20, 0.86))',
     starlight_cove: 'radial-gradient(circle at 50% 45%, rgba(44, 24, 72, 0.48), rgba(9, 7, 20, 0.88))',
     ironpeak: 'radial-gradient(circle at 50% 45%, rgba(56, 36, 24, 0.46), rgba(12, 10, 9, 0.86))',
     ruins: 'radial-gradient(circle at 50% 45%, rgba(54, 18, 18, 0.5), rgba(12, 7, 8, 0.88))',
+    ashen_citadel: 'radial-gradient(circle at 50% 45%, rgba(58, 22, 44, 0.52), rgba(12, 7, 12, 0.9))',
     sunscorched_dunes: 'radial-gradient(circle at 50% 45%, rgba(66, 44, 16, 0.46), rgba(16, 11, 6, 0.85))',
+    mirage_canyon: 'radial-gradient(circle at 50% 45%, rgba(78, 38, 16, 0.48), rgba(18, 10, 6, 0.87))',
     frostpeak_summit: 'radial-gradient(circle at 50% 45%, rgba(22, 52, 78, 0.46), rgba(8, 16, 26, 0.86))',
-    obsidian_caldera: 'radial-gradient(circle at 50% 45%, rgba(92, 22, 16, 0.54), rgba(16, 6, 6, 0.9))'
+    glacier_ridge: 'radial-gradient(circle at 50% 45%, rgba(18, 46, 82, 0.5), rgba(7, 14, 28, 0.88))',
+    obsidian_caldera: 'radial-gradient(circle at 50% 45%, rgba(92, 22, 16, 0.54), rgba(16, 6, 6, 0.9))',
+    caldera_core: 'radial-gradient(circle at 50% 45%, rgba(112, 20, 12, 0.58), rgba(18, 5, 5, 0.92))'
   };
   zoneTransitionOverlay.style.background =
     (zoneId && tintMap[zoneId]) || 'radial-gradient(circle at 50% 45%, rgba(20, 22, 32, 0.46), rgba(7, 9, 14, 0.86))';

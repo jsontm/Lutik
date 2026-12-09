@@ -502,7 +502,7 @@ class RetroAudio {
       lfoHz = 0.34;
       lfoDepth = 220;
       targetGain = 0.012;
-    } else if (biome === 'frostpeak_summit') {
+    } else if (biome === 'frostpeak_summit' || biome === 'glacier_ridge') {
       // Crisp high-altitude mountain wind
       filterType = 'bandpass';
       baseFreq = 590;
@@ -510,7 +510,7 @@ class RetroAudio {
       lfoHz = 0.22;
       lfoDepth = 240;
       targetGain = 0.013;
-    } else if (biome === 'sunscorched_dunes') {
+    } else if (biome === 'sunscorched_dunes' || biome === 'mirage_canyon') {
       // Warm arid desert breeze
       filterType = 'bandpass';
       baseFreq = 350;
@@ -518,7 +518,7 @@ class RetroAudio {
       lfoHz = 0.16;
       lfoDepth = 120;
       targetGain = 0.011;
-    } else if (biome === 'obsidian_caldera') {
+    } else if (biome === 'obsidian_caldera' || biome === 'caldera_core') {
       // Deep molten caldera rumble & rising thermal updraft
       filterType = 'lowpass';
       baseFreq = 185;
@@ -526,7 +526,14 @@ class RetroAudio {
       lfoHz = 0.28;
       lfoDepth = 85;
       targetGain = 0.014;
-    } else if (biome === 'ruins' || biome.startsWith('pq_') || biome.startsWith('rift_') || biome.startsWith('trial_')) {
+    } else if (
+      biome === 'ruins' ||
+      biome === 'sunken_catacombs' ||
+      biome === 'ashen_citadel' ||
+      biome.startsWith('pq_') ||
+      biome.startsWith('rift_') ||
+      biome.startsWith('trial_')
+    ) {
       // Hollow subterranean dungeon/ruins draft
       filterType = 'lowpass';
       baseFreq = 210;

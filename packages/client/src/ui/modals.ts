@@ -3417,10 +3417,17 @@ function renderCodex(container: HTMLElement, ctx: ModalContext): void {
     const zoneFilters = [
       { id: 'all', label: 'All' },
       { id: 'meadows', label: 'Meadows' },
+      { id: 'briarwood_thicket', label: 'Briarwood' },
+      { id: 'goblin_outpost', label: 'Goblin Camp' },
+      { id: 'sunken_catacombs', label: 'Catacombs' },
       { id: 'ruins', label: 'Ruins' },
+      { id: 'ashen_citadel', label: 'Citadel' },
       { id: 'sunscorched_dunes', label: 'Dunes' },
+      { id: 'mirage_canyon', label: 'Mirage' },
       { id: 'frostpeak_summit', label: 'Frostpeak' },
+      { id: 'glacier_ridge', label: 'Glacier' },
       { id: 'obsidian_caldera', label: 'Caldera' },
+      { id: 'caldera_core', label: 'Core' },
       { id: 'pq', label: 'Dungeons' },
       { id: 'world_boss', label: 'World Boss' }
     ];

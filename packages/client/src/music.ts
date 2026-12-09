@@ -1259,23 +1259,24 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   if (!zoneId || zoneId === 'lobby') return 'lobby';
   const z = zoneId.toLowerCase();
   if (z === 'valenhold' || z.includes('town') || z.includes('haven')) return 'valenhold';
-  if (z === 'meadows' || z.includes('meadow') || z.includes('plain')) return 'meadows';
+  if (z === 'meadows' || z === 'goblin_outpost' || z.includes('meadow') || z.includes('plain')) return 'meadows';
   if (z === 'mirrorlake' || z.includes('lake') || z.includes('river') || z.includes('shore')) return 'mirrorlake';
   if (z === 'starlight_cove' || z.includes('cove') || z.includes('ocean') || z.includes('sea')) return 'starlight_cove';
-  if (z === 'whisperwood' || z.includes('wood') || z.includes('forest') || z.includes('grove')) return 'whisperwood';
-  if (z === 'frostpeak_summit' || z.includes('frost') || z.includes('snow') || z.includes('glacier') || z.includes('summit')) {
+  if (z === 'whisperwood' || z === 'briarwood_thicket' || z.includes('wood') || z.includes('forest') || z.includes('grove')) return 'whisperwood';
+  if (z === 'frostpeak_summit' || z === 'glacier_ridge' || z.includes('frost') || z.includes('snow') || z.includes('glacier') || z.includes('summit')) {
     return 'frostpeak';
   }
-  if (z === 'sunscorched_dunes' || z.includes('desert') || z.includes('sand') || z.includes('dune') || z.includes('oasis')) {
+  if (z === 'sunscorched_dunes' || z === 'mirage_canyon' || z.includes('desert') || z.includes('sand') || z.includes('dune') || z.includes('mirage') || z.includes('oasis')) {
     return 'desert';
   }
   if (z === 'ironpeak' || z.includes('peak') || z.includes('mine') || z.includes('mountain')) return 'ironpeak';
-  if (z === 'ruins' || z.includes('ash')) {
+  if (z === 'ruins' || z === 'ashen_citadel' || z === 'obsidian_caldera' || z === 'caldera_core' || z.includes('ash') || z.includes('caldera')) {
     return 'ruins';
   }
+  if (z === 'sunken_catacombs') return 'dungeon';
   if (z.includes('sunken')) return 'sunken_sanctum';
   if (z.startsWith('rift') || z.includes('rift')) return 'rift';
-  if (z.startsWith('pq') || z.includes('crypt') || z.includes('vault') || z.includes('dungeon')) return 'dungeon';
+  if (z.startsWith('pq') || z.includes('crypt') || z.includes('vault') || z.includes('catacomb') || z.includes('dungeon')) return 'dungeon';
   return 'meadows';
 }
 

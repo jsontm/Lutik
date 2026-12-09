@@ -166,6 +166,7 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
     parsed.y = town.spawnY;
   }
   const cls = CLASS_DEFS[parsed.classId] ?? CLASS_DEFS.knight;
+  parsed.xpToNext = xpForNextLevel(Math.max(1, parsed.level ?? 1));
   parsed.targetId = null;
   parsed.partyId = null;
   parsed.isAttacking = false;

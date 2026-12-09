@@ -62,20 +62,27 @@ export function getZoneSignpostTheme(
     case 'valenhold':
     case 'meadows':
     case 'whisperwood':
+    case 'briarwood_thicket':
+    case 'goblin_outpost':
       return 'wood';
     case 'mirrorlake':
       return 'driftwood';
     case 'ruins':
+    case 'sunken_catacombs':
+    case 'ashen_citadel':
       return 'bone';
     case 'frostpeak_summit':
+    case 'glacier_ridge':
       return 'ice';
     case 'ironpeak':
       return 'stone';
     case 'sunscorched_dunes':
+    case 'mirage_canyon':
       return 'sandstone';
     case 'starlight_cove':
       return 'starlight';
     case 'obsidian_caldera':
+    case 'caldera_core':
       return 'obsidian';
     default: {
       let cryptCount = 0;
@@ -632,7 +639,7 @@ function buildValenhold(): ZoneBlueprint {
           id: 'portal_to_meadows',
           x: 22,
           y: 8,
-          label: 'Whispering Meadows (Lv. 1–9)',
+          label: 'Whispering Meadows (Lv. 1–2)',
           targetZoneId: 'meadows',
           targetX: 2,
           targetY: 9,
@@ -644,7 +651,7 @@ function buildValenhold(): ZoneBlueprint {
           id: 'portal_to_ruins',
           x: 11,
           y: 16,
-          label: 'Ashen Ruins (Lv. 10–15)',
+          label: 'Ashen Ruins (Lv. 10–12)',
           targetZoneId: 'ruins',
           targetX: 11,
           targetY: 2,
@@ -683,17 +690,21 @@ function buildMeadows(): ZoneBlueprint {
   tiles[5][22] = 'tree';
   tiles[14][23] = 'tree';
 
-  // Open west and east 2-tile-wide road exits
+  // Open west (Valenhold), east (Briarwood Thicket), and south (Ashen Ruins) 2-tile-wide road exits
   tiles[9][0] = 'path';
   tiles[10][0] = 'path';
   tiles[9][27] = 'path';
   tiles[10][27] = 'path';
+  tiles[18][14] = 'path';
+  tiles[18][15] = 'path';
+  tiles[19][14] = 'path';
+  tiles[19][15] = 'path';
 
   return {
     map: {
       id: 'meadows',
       name: 'Whispering Meadows',
-      subtitle: 'Beginner Hunting Grounds • Lv. 1–9',
+      subtitle: 'Beginner Hunting Grounds • Lv. 1–2',
       width: w,
       height: h,
       isSafeZone: false,
@@ -743,40 +754,39 @@ function buildMeadows(): ZoneBlueprint {
           style: 'path'
         },
         {
-          id: 'portal_meadows_ruins',
+          id: 'portal_meadows_briarwood',
           x: 26,
           y: 9,
-          label: 'Ashen Ruins (Lv. 10–15)',
-          targetZoneId: 'ruins',
+          label: 'Briarwood Thicket (Lv. 3–4)',
+          targetZoneId: 'briarwood_thicket',
           targetX: 2,
           targetY: 9,
           rect: { minX: 27.1, maxX: 28, minY: 8.9, maxY: 11.1 },
           edge: 'east',
           style: 'path'
+        },
+        {
+          id: 'portal_meadows_ruins',
+          x: 14,
+          y: 18,
+          label: 'Ashen Ruins (Lv. 10–12)',
+          targetZoneId: 'ruins',
+          targetX: 2,
+          targetY: 9,
+          rect: { minX: 13.9, maxX: 16.1, minY: 19.1, maxY: 20 },
+          edge: 'south',
+          style: 'path'
         }
       ]
     },
     spawns: [
-      // Melee enemies (most common: 13 melee vs 5 ranged)
-      { templateId: 'meadow_skeleton', x: 7, y: 7 },
-      { templateId: 'meadow_skeleton', x: 11, y: 13 },
-      { templateId: 'meadow_skeleton', x: 15, y: 6 },
-      { templateId: 'wild_boar', x: 10, y: 12 },
-      { templateId: 'wild_boar', x: 21, y: 10 },
-      { templateId: 'timber_wolf', x: 15, y: 16 },
-      { templateId: 'timber_wolf', x: 22, y: 4 },
-      { templateId: 'timber_wolf', x: 17, y: 12 },
-      { templateId: 'goblin_cutthroat', x: 20, y: 13 },
-      { templateId: 'goblin_cutthroat', x: 20, y: 7 },
-      { templateId: 'goblin_cutthroat', x: 12, y: 16 },
-      { templateId: 'moss_troll', x: 24, y: 12 },
-      { templateId: 'moss_troll', x: 21, y: 16 },
-      // Ranged enemies (less common)
-      { templateId: 'emerald_slime', x: 6, y: 6 },
-      { templateId: 'emerald_slime', x: 8, y: 14 },
-      { templateId: 'briar_spider', x: 13, y: 5 },
-      { templateId: 'briar_spider', x: 14, y: 14 },
-      { templateId: 'goblin_scout', x: 24, y: 6 }
+      // Relaxed starter meadow density: 2 species (Wild Boars & Emerald Slimes — zero skeletons!)
+      { templateId: 'wild_boar', x: 12, y: 6 },
+      { templateId: 'wild_boar', x: 11, y: 13 },
+      { templateId: 'wild_boar', x: 21, y: 6 },
+      { templateId: 'wild_boar', x: 22, y: 13 },
+      { templateId: 'emerald_slime', x: 6, y: 13 },
+      { templateId: 'emerald_slime', x: 23, y: 9 }
     ]
   };
 }
@@ -801,22 +811,28 @@ function buildRuins(): ZoneBlueprint {
   tiles[15][15] = 'lava_crack';
   tiles[12][21] = 'lava_crack';
 
-  // Open North (Valenhold), West (Meadows), and East (Sunscorched Dunes) passages
+  // Open North (Valenhold), West (Meadows), East-North (Sunken Catacombs), East (Dunes), and South (Ashen Citadel)
   tiles[0][11] = 'stone';
   tiles[0][12] = 'stone';
   tiles[8][0] = 'stone';
   tiles[9][0] = 'stone';
   tiles[10][0] = 'stone';
+  tiles[3][24] = 'stone';
+  tiles[4][24] = 'stone';
+  tiles[3][25] = 'stone';
+  tiles[4][25] = 'stone';
   tiles[8][25] = 'sand';
   tiles[9][25] = 'sand';
   tiles[10][25] = 'sand';
   tiles[9][24] = 'sand';
+  tiles[19][11] = 'stone';
+  tiles[19][12] = 'stone';
 
   return {
     map: {
       id: 'ruins',
       name: 'Ashen Ruins',
-      subtitle: '1st Job Battlegrounds • Lv. 10–15 High-Rarity Drops',
+      subtitle: '1st Job Battlegrounds • Lv. 10–12 Orc Marauders & Ember Imps',
       width: w,
       height: h,
       isSafeZone: false,
@@ -869,44 +885,61 @@ function buildRuins(): ZoneBlueprint {
           id: 'portal_ruins_meadows',
           x: 1,
           y: 9,
-          label: 'Whispering Meadows (Lv. 1–9)',
+          label: 'Whispering Meadows (Lv. 1–2)',
           targetZoneId: 'meadows',
-          targetX: 25,
-          targetY: 9,
+          targetX: 14,
+          targetY: 17,
           rect: { minX: 0, maxX: 0.9, minY: 7.9, maxY: 11.1 },
           edge: 'west',
+          style: 'path'
+        },
+        {
+          id: 'portal_ruins_catacombs',
+          x: 24,
+          y: 3,
+          label: 'Sunken Catacombs (Lv. 7–9)',
+          targetZoneId: 'sunken_catacombs',
+          targetX: 2,
+          targetY: 9,
+          rect: { minX: 25.1, maxX: 26, minY: 2.9, maxY: 5.1 },
+          edge: 'east',
           style: 'path'
         },
         {
           id: 'portal_ruins_dunes',
           x: 24,
           y: 9,
-          label: 'Sunscorched Dunes (Lv. 15–22)',
+          label: 'Sunscorched Dunes (Lv. 15–18)',
           targetZoneId: 'sunscorched_dunes',
           targetX: 2,
           targetY: 10,
           rect: { minX: 25.1, maxX: 26, minY: 7.9, maxY: 11.1 },
           edge: 'east',
           style: 'path'
+        },
+        {
+          id: 'portal_ruins_citadel',
+          x: 11,
+          y: 18,
+          label: 'Ashen Citadel (Lv. 13–14)',
+          targetZoneId: 'ashen_citadel',
+          targetX: 13,
+          targetY: 2,
+          rect: { minX: 10.9, maxX: 13.1, minY: 19.1, maxY: 20 },
+          edge: 'south',
+          style: 'path'
         }
       ]
     },
     spawns: [
-      // Melee enemies (most common: 10 melee vs 3 ranged)
-      { templateId: 'crypt_skeleton', x: 6, y: 7 },
-      { templateId: 'crypt_skeleton', x: 8, y: 13 },
-      { templateId: 'crypt_skeleton', x: 10, y: 5 },
-      { templateId: 'crypt_skeleton', x: 14, y: 12 },
-      { templateId: 'orc_marauder', x: 15, y: 7 },
-      { templateId: 'orc_marauder', x: 19, y: 12 },
-      { templateId: 'dread_knight', x: 20, y: 6 },
-      { templateId: 'dread_knight', x: 14, y: 16 },
-      { templateId: 'iron_golem', x: 21, y: 14 },
-      { templateId: 'iron_golem', x: 12, y: 16 },
-      // Ranged enemies (less common)
-      { templateId: 'bone_archer', x: 16, y: 5 },
-      { templateId: 'bone_archer', x: 17, y: 15 },
-      { templateId: 'ember_imp', x: 19, y: 8 }
+      // Focused 2-type roster (5 melee vs 2 ranged)
+      { templateId: 'orc_marauder', x: 7, y: 6 },
+      { templateId: 'orc_marauder', x: 16, y: 6 },
+      { templateId: 'orc_marauder', x: 7, y: 13 },
+      { templateId: 'orc_marauder', x: 16, y: 13 },
+      { templateId: 'orc_marauder', x: 20, y: 12 },
+      { templateId: 'ember_imp', x: 19, y: 6 },
+      { templateId: 'ember_imp', x: 14, y: 16 }
     ]
   };
 }
@@ -1858,7 +1891,7 @@ function buildIronpeak(): ZoneBlueprint {
           id: 'portal_ironpeak_frostpeak',
           x: 13,
           y: 1,
-          label: 'Frostpeak Summit (Lv. 22–30)',
+          label: 'Frostpeak Summit (Lv. 22–25)',
           targetZoneId: 'frostpeak_summit',
           targetX: 6,
           targetY: 17,
@@ -1899,10 +1932,14 @@ function buildSunscorchedDunes(): ZoneBlueprint {
   tiles[14][21] = 'wall';
   tiles[15][21] = 'wall';
 
-  // Open west canyon & north mountain exits (wide seamless paths)
+  // Open west canyons (Ashen Ruins & Ashen Citadel), east pass (Mirage Canyon), and north alpine pass
   tiles[8][0] = 'sand';
   tiles[9][0] = 'sand';
   tiles[10][0] = 'sand';
+  tiles[15][0] = 'sand';
+  tiles[16][0] = 'sand';
+  tiles[9][27] = 'sand';
+  tiles[10][27] = 'sand';
   tiles[0][13] = 'path';
   tiles[0][14] = 'path';
 
@@ -1910,7 +1947,7 @@ function buildSunscorchedDunes(): ZoneBlueprint {
     map: {
       id: 'sunscorched_dunes',
       name: 'Sunscorched Dunes',
-      subtitle: 'Desert Frontier • Lv. 15–22 Mirage Oasis & Nomad Camp',
+      subtitle: 'Desert Frontier • Lv. 15–18 Mirage Oasis & Nomad Camp',
       width: w,
       height: h,
       isSafeZone: false,
@@ -2040,7 +2077,7 @@ function buildSunscorchedDunes(): ZoneBlueprint {
           id: 'portal_dunes_ruins',
           x: 1,
           y: 10,
-          label: 'Ashen Ruins (Lv. 10–15)',
+          label: 'Ashen Ruins (Lv. 10–12)',
           targetZoneId: 'ruins',
           targetX: 23,
           targetY: 9,
@@ -2049,33 +2086,52 @@ function buildSunscorchedDunes(): ZoneBlueprint {
           style: 'path'
         },
         {
+          id: 'portal_dunes_citadel',
+          x: 1,
+          y: 15,
+          label: 'Ashen Citadel (Lv. 13–14)',
+          targetZoneId: 'ashen_citadel',
+          targetX: 25,
+          targetY: 9,
+          rect: { minX: 0, maxX: 0.9, minY: 14.9, maxY: 17.1 },
+          edge: 'west',
+          style: 'path'
+        },
+        {
           id: 'portal_dunes_frostpeak',
           x: 14,
           y: 1,
-          label: 'Frostpeak Summit (Lv. 22–30)',
+          label: 'Frostpeak Summit (Lv. 22–25)',
           targetZoneId: 'frostpeak_summit',
           targetX: 22,
           targetY: 17,
           rect: { minX: 12.9, maxX: 15.1, minY: 0, maxY: 0.9 },
           edge: 'north',
           style: 'path'
+        },
+        {
+          id: 'portal_dunes_mirage',
+          x: 26,
+          y: 9,
+          label: 'Mirage Canyon (Lv. 19–21)',
+          targetZoneId: 'mirage_canyon',
+          targetX: 2,
+          targetY: 9,
+          rect: { minX: 27.1, maxX: 28, minY: 8.9, maxY: 11.1 },
+          edge: 'east',
+          style: 'path'
         }
       ]
     },
     spawns: [
-      // Melee enemies (most common: 9 melee vs 2 ranged)
-      { templateId: 'dune_scorpion', x: 5, y: 6 },
-      { templateId: 'dune_scorpion', x: 6, y: 15 },
+      // Focused 3-type desert roster (5 melee vs 2 ranged)
+      { templateId: 'dune_scorpion', x: 6, y: 6 },
+      { templateId: 'dune_scorpion', x: 7, y: 16 },
       { templateId: 'dune_scorpion', x: 19, y: 12 },
-      { templateId: 'desert_raider', x: 9, y: 5 },
-      { templateId: 'desert_raider', x: 18, y: 8 },
+      { templateId: 'desert_raider', x: 18, y: 6 },
       { templateId: 'desert_raider', x: 19, y: 16 },
-      { templateId: 'mirage_stalker', x: 24, y: 5 },
-      { templateId: 'mirage_stalker', x: 23, y: 16 },
-      { templateId: 'mirage_stalker', x: 22, y: 11 },
-      // Ranged enemies (less common)
-      { templateId: 'sand_djinn', x: 21, y: 6 },
-      { templateId: 'sand_djinn', x: 25, y: 13 }
+      { templateId: 'sand_djinn', x: 22, y: 6 },
+      { templateId: 'sand_djinn', x: 24, y: 14 }
     ]
   };
 }
@@ -2108,11 +2164,15 @@ function buildFrostpeakSummit(): ZoneBlueprint {
   tiles[4][3] = 'tree';
   tiles[4][24] = 'tree';
 
-  // Open southern passes (2 tiles wide each) & eastern volcanic ridge pass to Obsidian Caldera
+  // Open southern passes (2 tiles wide each), north-east Glacier Ridge pass, & eastern Obsidian Caldera pass
   tiles[19][5] = 'snow';
   tiles[19][6] = 'snow';
   tiles[19][21] = 'snow';
   tiles[19][22] = 'snow';
+  tiles[0][21] = 'snow';
+  tiles[0][22] = 'snow';
+  tiles[1][21] = 'snow';
+  tiles[1][22] = 'snow';
   tiles[9][27] = 'stone';
   tiles[10][27] = 'stone';
   tiles[9][26] = 'stone';
@@ -2122,7 +2182,7 @@ function buildFrostpeakSummit(): ZoneBlueprint {
     map: {
       id: 'frostpeak_summit',
       name: 'Frostpeak Summit',
-      subtitle: 'Alpine Proving Grounds • Lv. 22–30 Glacier Wyrms & Rime Knights',
+      subtitle: 'Alpine Proving Grounds • Lv. 22–25 Frost Yetis & Glacier Wyrms',
       width: w,
       height: h,
       isSafeZone: false,
@@ -2264,7 +2324,7 @@ function buildFrostpeakSummit(): ZoneBlueprint {
           id: 'portal_frostpeak_dunes',
           x: 22,
           y: 18,
-          label: 'Sunscorched Dunes (Lv. 15–22)',
+          label: 'Sunscorched Dunes (Lv. 15–18)',
           targetZoneId: 'sunscorched_dunes',
           targetX: 14,
           targetY: 2,
@@ -2273,10 +2333,22 @@ function buildFrostpeakSummit(): ZoneBlueprint {
           style: 'path'
         },
         {
+          id: 'portal_frostpeak_glacier',
+          x: 21,
+          y: 1,
+          label: 'Glacier Ridge (Lv. 26–29)',
+          targetZoneId: 'glacier_ridge',
+          targetX: 2,
+          targetY: 10,
+          rect: { minX: 20.9, maxX: 23.1, minY: 0, maxY: 0.9 },
+          edge: 'north',
+          style: 'path'
+        },
+        {
           id: 'portal_frostpeak_caldera',
           x: 26,
           y: 10,
-          label: 'Obsidian Caldera (Lv. 30–40)',
+          label: 'Obsidian Caldera (Lv. 30–34)',
           targetZoneId: 'obsidian_caldera',
           targetX: 2,
           targetY: 10,
@@ -2287,17 +2359,12 @@ function buildFrostpeakSummit(): ZoneBlueprint {
       ]
     },
     spawns: [
-      // Melee enemies (most common: 9 melee vs 2 ranged)
+      // Focused 3-type alpine roster (5 melee vs 2 ranged)
       { templateId: 'frost_yeti', x: 5, y: 9 },
       { templateId: 'frost_yeti', x: 9, y: 16 },
       { templateId: 'frost_yeti', x: 19, y: 15 },
       { templateId: 'frost_berserker', x: 8, y: 7 },
       { templateId: 'frost_berserker', x: 19, y: 8 },
-      { templateId: 'frost_berserker', x: 14, y: 15 },
-      { templateId: 'rime_knight', x: 6, y: 4 },
-      { templateId: 'rime_knight', x: 22, y: 4 },
-      { templateId: 'rime_knight', x: 21, y: 12 },
-      // Ranged enemies (less common)
       { templateId: 'glacier_wyrm', x: 12, y: 10 },
       { templateId: 'glacier_wyrm', x: 16, y: 11 }
     ]
@@ -2310,9 +2377,9 @@ function buildObsidianCaldera(): ZoneBlueprint {
   const tiles = makeGrid(w, h, 'floor_crypt', 'wall');
 
   // Volcanic obsidian highway from west entrance across the magma basin
-  paintRect(tiles, 1, 9, 10, 11, 'stone');
+  paintRect(tiles, 1, 9, 26, 11, 'stone');
   paintRect(tiles, 10, 4, 24, 15, 'floor_crypt');
-  paintRect(tiles, 13, 8, 19, 12, 'stone'); // Central Caldera Boss Crucible
+  paintRect(tiles, 13, 8, 19, 12, 'stone'); // Central Caldera Crucible
 
   // Glowing molten magma pools framing the arena (rendered as glowing lava by caldera biome)
   paintRect(tiles, 7, 3, 10, 5, 'water');
@@ -2326,15 +2393,21 @@ function buildObsidianCaldera(): ZoneBlueprint {
   tiles[13][13] = 'wall';
   tiles[13][19] = 'wall';
 
-  // Open west pass back to Frostpeak Summit
+  // Open west pass (Frostpeak), north pass (Glacier Ridge), and east pass (Caldera Core)
   tiles[9][0] = 'stone';
   tiles[10][0] = 'stone';
+  tiles[0][13] = 'stone';
+  tiles[0][14] = 'stone';
+  tiles[1][13] = 'stone';
+  tiles[1][14] = 'stone';
+  tiles[9][27] = 'stone';
+  tiles[10][27] = 'stone';
 
   return {
     map: {
       id: 'obsidian_caldera',
       name: 'Obsidian Caldera',
-      subtitle: '2nd Job Volcanic Endgame • Lv. 30–40 Magma Hounds, Ash Sentinels & Behemoths',
+      subtitle: '2nd Job Volcanic Rim • Lv. 30–34 Magma Hounds & Pyro Acolytes',
       width: w,
       height: h,
       isSafeZone: false,
@@ -2388,8 +2461,660 @@ function buildObsidianCaldera(): ZoneBlueprint {
           id: 'portal_caldera_frostpeak',
           x: 1,
           y: 10,
-          label: 'Frostpeak Summit (Lv. 22–30)',
+          label: 'Frostpeak Summit (Lv. 22–25)',
           targetZoneId: 'frostpeak_summit',
+          targetX: 25,
+          targetY: 10,
+          rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
+          edge: 'west',
+          style: 'path'
+        },
+        {
+          id: 'portal_caldera_glacier',
+          x: 13,
+          y: 1,
+          label: 'Glacier Ridge (Lv. 26–29)',
+          targetZoneId: 'glacier_ridge',
+          targetX: 25,
+          targetY: 10,
+          rect: { minX: 12.9, maxX: 15.1, minY: 0, maxY: 0.9 },
+          edge: 'north',
+          style: 'path'
+        },
+        {
+          id: 'portal_caldera_core',
+          x: 26,
+          y: 10,
+          label: 'Caldera Core (Lv. 35–40)',
+          targetZoneId: 'caldera_core',
+          targetX: 2,
+          targetY: 10,
+          rect: { minX: 27.1, maxX: 28, minY: 8.9, maxY: 11.1 },
+          edge: 'east',
+          style: 'path'
+        }
+      ]
+    },
+    spawns: [
+      // Focused 3-type volcanic rim roster (5 melee vs 2 ranged)
+      { templateId: 'caldera_magma_hound', x: 11, y: 7 },
+      { templateId: 'caldera_magma_hound', x: 12, y: 14 },
+      { templateId: 'caldera_magma_hound', x: 18, y: 6 },
+      { templateId: 'caldera_ash_sentinel', x: 15, y: 10 },
+      { templateId: 'caldera_ash_sentinel', x: 20, y: 13 },
+      { templateId: 'caldera_pyro_acolyte', x: 16, y: 5 },
+      { templateId: 'caldera_pyro_acolyte', x: 23, y: 12 }
+    ]
+  };
+}
+
+// ==================== NEW SEPARATED COMBAT PROGRESSION ZONES ====================
+
+function buildBriarwoodThicket(): ZoneBlueprint {
+  const w = 28;
+  const h = 20;
+  const tiles = makeGrid(w, h, 'grass', 'tree');
+
+  paintRect(tiles, 1, 9, 22, 10, 'path');
+  paintRect(tiles, 13, 9, 14, 18, 'path');
+  paintRect(tiles, 4, 3, 7, 5, 'water'); // Shaded woodland spring
+
+  // Woodland cover clusters
+  tiles[5][11] = 'tree';
+  tiles[5][12] = 'tree';
+  tiles[6][18] = 'tree';
+  tiles[13][8] = 'tree';
+  tiles[14][20] = 'tree';
+  tiles[15][20] = 'tree';
+
+  // Open west (Whispering Meadows) and south (Goblin Outpost) passes
+  tiles[9][0] = 'path';
+  tiles[10][0] = 'path';
+  tiles[19][13] = 'path';
+  tiles[19][14] = 'path';
+
+  return {
+    map: {
+      id: 'briarwood_thicket',
+      name: 'Briarwood Thicket',
+      subtitle: 'Thorny Woodland • Lv. 3–4 Timber Wolves, Briar Spiders & Brutes',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 2,
+      spawnY: 9,
+      tiles,
+      npcs: [],
+      resourceNodes: [
+        {
+          id: 'herb_moonpetal_briar_1',
+          kind: 'herb_patch',
+          tierId: 'moonpetal_patch',
+          name: 'Moonpetal Bloom (Lv.3)',
+          x: 23,
+          y: 5,
+          reqLevel: 3,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 18_000
+        },
+        {
+          id: 'herb_sunleaf_briar_1',
+          kind: 'herb_patch',
+          tierId: 'sunleaf_patch',
+          name: 'Sunleaf Herb Patch (Lv.1)',
+          x: 4,
+          y: 15,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_briarwood_meadows',
+          x: 1,
+          y: 9,
+          label: 'Whispering Meadows (Lv. 1–2)',
+          targetZoneId: 'meadows',
+          targetX: 25,
+          targetY: 9,
+          rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
+          edge: 'west',
+          style: 'path'
+        },
+        {
+          id: 'portal_briarwood_goblin',
+          x: 13,
+          y: 18,
+          label: 'Goblin Outpost (Lv. 5–6)',
+          targetZoneId: 'goblin_outpost',
+          targetX: 13,
+          targetY: 2,
+          rect: { minX: 12.9, maxX: 15.1, minY: 19.1, maxY: 20 },
+          edge: 'south',
+          style: 'path'
+        }
+      ]
+    },
+    spawns: [
+      // Focused 3-type woodland predator roster (4 melee vs 2 ranged)
+      { templateId: 'timber_wolf', x: 8, y: 6 },
+      { templateId: 'timber_wolf', x: 20, y: 6 },
+      { templateId: 'moss_troll', x: 16, y: 13 },
+      { templateId: 'moss_troll', x: 22, y: 14 },
+      { templateId: 'briar_spider', x: 7, y: 14 },
+      { templateId: 'briar_spider', x: 19, y: 11 }
+    ]
+  };
+}
+
+function buildGoblinOutpost(): ZoneBlueprint {
+  const w = 28;
+  const h = 20;
+  const tiles = makeGrid(w, h, 'grass', 'tree');
+
+  // Beaten raider stockade dirt clearing
+  paintRect(tiles, 6, 4, 22, 15, 'path');
+  paintRect(tiles, 13, 1, 14, 15, 'path');
+  paintRect(tiles, 1, 9, 22, 10, 'path');
+  paintRect(tiles, 12, 8, 16, 11, 'stone'); // Central raider firepit plaza
+
+  // Palisade timber barricades
+  tiles[5][9] = 'wall';
+  tiles[5][10] = 'wall';
+  tiles[5][18] = 'wall';
+  tiles[5][19] = 'wall';
+  tiles[14][9] = 'wall';
+  tiles[14][19] = 'wall';
+
+  // Open north (Briarwood Thicket) and west (Sunken Catacombs) exits
+  tiles[0][13] = 'path';
+  tiles[0][14] = 'path';
+  tiles[9][0] = 'path';
+  tiles[10][0] = 'path';
+
+  return {
+    map: {
+      id: 'goblin_outpost',
+      name: 'Goblin Outpost',
+      subtitle: 'Raider Stockade • Lv. 5–6 Goblin Footmen & Raiders',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 13,
+      spawnY: 2,
+      tiles,
+      npcs: [],
+      resourceNodes: [
+        {
+          id: 'campfire_goblin_outpost',
+          kind: 'campfire',
+          tierId: 'campfire',
+          name: 'Raider Campfire',
+          x: 14,
+          y: 9,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_goblin_briarwood',
+          x: 13,
+          y: 1,
+          label: 'Briarwood Thicket (Lv. 3–4)',
+          targetZoneId: 'briarwood_thicket',
+          targetX: 13,
+          targetY: 17,
+          rect: { minX: 12.9, maxX: 15.1, minY: 0, maxY: 0.9 },
+          edge: 'north',
+          style: 'path'
+        },
+        {
+          id: 'portal_goblin_catacombs',
+          x: 1,
+          y: 9,
+          label: 'Sunken Catacombs (Lv. 7–9)',
+          targetZoneId: 'sunken_catacombs',
+          targetX: 25,
+          targetY: 9,
+          rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
+          edge: 'west',
+          style: 'path'
+        }
+      ]
+    },
+    spawns: [
+      // Focused 2-type goblin camp (4 melee vs 2 ranged)
+      { templateId: 'goblin_cutthroat', x: 8, y: 7 },
+      { templateId: 'goblin_cutthroat', x: 19, y: 7 },
+      { templateId: 'goblin_cutthroat', x: 10, y: 13 },
+      { templateId: 'goblin_cutthroat', x: 19, y: 13 },
+      { templateId: 'goblin_scout', x: 23, y: 9 },
+      { templateId: 'goblin_scout', x: 15, y: 15 }
+    ]
+  };
+}
+
+function buildSunkenCatacombs(): ZoneBlueprint {
+  const w = 28;
+  const h = 20;
+  const tiles = makeGrid(w, h, 'floor_crypt', 'wall');
+
+  // Ancient subterranean bone-crypt chambers
+  paintRect(tiles, 1, 9, 26, 10, 'stone');
+  paintRect(tiles, 6, 4, 21, 15, 'floor_crypt');
+  paintRect(tiles, 12, 7, 15, 12, 'stone');
+
+  // Crypt columns
+  tiles[6][9] = 'wall';
+  tiles[6][18] = 'wall';
+  tiles[13][9] = 'wall';
+  tiles[13][18] = 'wall';
+
+  // Open east (Goblin Outpost) and west (Ashen Ruins) dungeon passages
+  tiles[9][27] = 'stone';
+  tiles[10][27] = 'stone';
+  tiles[9][0] = 'stone';
+  tiles[10][0] = 'stone';
+
+  return {
+    map: {
+      id: 'sunken_catacombs',
+      name: 'Sunken Catacombs',
+      subtitle: 'Undead Crypt Dungeon • Lv. 7–9 Skeleton Swordsmen, Crypt Guards & Archers',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 25,
+      spawnY: 9,
+      tiles,
+      npcs: [],
+      resourceNodes: [
+        {
+          id: 'essence_catacombs_1',
+          kind: 'rune_essence_rock',
+          tierId: 'rune_essence_rock',
+          name: 'Catacomb Rune Monolith (Lv.1)',
+          x: 13,
+          y: 16,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 14_000
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_catacombs_goblin',
+          x: 26,
+          y: 9,
+          label: 'Goblin Outpost (Lv. 5–6)',
+          targetZoneId: 'goblin_outpost',
+          targetX: 2,
+          targetY: 9,
+          rect: { minX: 27.1, maxX: 28, minY: 8.9, maxY: 11.1 },
+          edge: 'east',
+          style: 'path'
+        },
+        {
+          id: 'portal_catacombs_ruins',
+          x: 1,
+          y: 9,
+          label: 'Ashen Ruins (Lv. 10–12)',
+          targetZoneId: 'ruins',
+          targetX: 23,
+          targetY: 4,
+          rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
+          edge: 'west',
+          style: 'path'
+        }
+      ]
+    },
+    spawns: [
+      // Dedicated Skeleton Dungeon area (3 skeleton archetypes: 5 melee vs 2 ranged)
+      { templateId: 'meadow_skeleton', x: 14, y: 9 },
+      { templateId: 'meadow_skeleton', x: 7, y: 6 },
+      { templateId: 'meadow_skeleton', x: 20, y: 6 },
+      { templateId: 'crypt_skeleton', x: 10, y: 14 },
+      { templateId: 'crypt_skeleton', x: 21, y: 13 },
+      { templateId: 'bone_archer', x: 15, y: 5 },
+      { templateId: 'bone_archer', x: 18, y: 15 }
+    ]
+  };
+}
+
+function buildAshenCitadel(): ZoneBlueprint {
+  const w = 28;
+  const h = 20;
+  const tiles = makeGrid(w, h, 'floor_sanctum', 'wall');
+
+  paintRect(tiles, 12, 1, 15, 17, 'stone');
+  paintRect(tiles, 5, 8, 26, 11, 'stone');
+
+  // Bastion obsidian columns & scorched fissures
+  tiles[5][8] = 'wall';
+  tiles[5][19] = 'wall';
+  tiles[14][8] = 'wall';
+  tiles[14][19] = 'wall';
+  tiles[7][11] = 'lava_crack';
+  tiles[12][17] = 'lava_crack';
+
+  // Open north (Ashen Ruins) and east (Sunscorched Dunes) gates
+  tiles[0][13] = 'stone';
+  tiles[0][14] = 'stone';
+  tiles[9][27] = 'sand';
+  tiles[10][27] = 'sand';
+
+  return {
+    map: {
+      id: 'ashen_citadel',
+      name: 'Ashen Citadel',
+      subtitle: 'Cursed Sanctum Keep • Lv. 13–14 Crypt Dreadblades & Ashen Golems',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 13,
+      spawnY: 2,
+      tiles,
+      npcs: [],
+      resourceNodes: [
+        {
+          id: 'herb_emberroot_citadel_1',
+          kind: 'herb_patch',
+          tierId: 'emberroot_patch',
+          name: 'Emberroot Cluster (Lv.5)',
+          x: 5,
+          y: 15,
+          reqLevel: 5,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_citadel_ruins',
+          x: 13,
+          y: 1,
+          label: 'Ashen Ruins (Lv. 10–12)',
+          targetZoneId: 'ruins',
+          targetX: 11,
+          targetY: 17,
+          rect: { minX: 12.9, maxX: 15.1, minY: 0, maxY: 0.9 },
+          edge: 'north',
+          style: 'path'
+        },
+        {
+          id: 'portal_citadel_dunes',
+          x: 26,
+          y: 9,
+          label: 'Sunscorched Dunes (Lv. 15–18)',
+          targetZoneId: 'sunscorched_dunes',
+          targetX: 2,
+          targetY: 15,
+          rect: { minX: 27.1, maxX: 28, minY: 8.9, maxY: 11.1 },
+          edge: 'east',
+          style: 'path'
+        }
+      ]
+    },
+    spawns: [
+      // Focused 2-type heavy melee fortress (6 melee)
+      { templateId: 'dread_knight', x: 8, y: 7 },
+      { templateId: 'dread_knight', x: 19, y: 7 },
+      { templateId: 'dread_knight', x: 9, y: 14 },
+      { templateId: 'dread_knight', x: 20, y: 14 },
+      { templateId: 'iron_golem', x: 14, y: 10 },
+      { templateId: 'iron_golem', x: 22, y: 10 }
+    ]
+  };
+}
+
+function buildMirageCanyon(): ZoneBlueprint {
+  const w = 28;
+  const h = 20;
+  const tiles = makeGrid(w, h, 'sand', 'wall');
+
+  paintRect(tiles, 1, 9, 24, 10, 'path');
+  paintRect(tiles, 13, 1, 14, 16, 'path');
+  paintRect(tiles, 4, 13, 7, 15, 'water'); // Desert mirage spring
+
+  // Sandstone spires
+  tiles[5][8] = 'wall';
+  tiles[5][19] = 'wall';
+  tiles[14][18] = 'wall';
+  tiles[14][19] = 'wall';
+
+  // Open west (Sunscorched Dunes) and north (Frostpeak Summit) passes
+  tiles[9][0] = 'sand';
+  tiles[10][0] = 'sand';
+  tiles[0][13] = 'path';
+  tiles[0][14] = 'path';
+
+  return {
+    map: {
+      id: 'mirage_canyon',
+      name: 'Mirage Canyon',
+      subtitle: 'Red-Sand Badlands • Lv. 19–21 Mirage Stalkers & Sand Djinns',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 2,
+      spawnY: 9,
+      tiles,
+      npcs: [],
+      resourceNodes: [
+        {
+          id: 'herb_saffron_mirage_1',
+          kind: 'herb_patch',
+          tierId: 'desert_saffron_patch',
+          name: 'Desert Saffron Blossom (Lv.7)',
+          x: 23,
+          y: 15,
+          reqLevel: 7,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 22_000
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_mirage_dunes',
+          x: 1,
+          y: 9,
+          label: 'Sunscorched Dunes (Lv. 15–18)',
+          targetZoneId: 'sunscorched_dunes',
+          targetX: 25,
+          targetY: 9,
+          rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
+          edge: 'west',
+          style: 'path'
+        },
+        {
+          id: 'portal_mirage_frostpeak',
+          x: 13,
+          y: 1,
+          label: 'Frostpeak Summit (Lv. 22–25)',
+          targetZoneId: 'frostpeak_summit',
+          targetX: 22,
+          targetY: 17,
+          rect: { minX: 12.9, maxX: 15.1, minY: 0, maxY: 0.9 },
+          edge: 'north',
+          style: 'path'
+        }
+      ]
+    },
+    spawns: [
+      // Focused 2-type canyon roster (4 melee vs 2 ranged)
+      { templateId: 'mirage_stalker', x: 8, y: 6 },
+      { templateId: 'mirage_stalker', x: 19, y: 6 },
+      { templateId: 'mirage_stalker', x: 10, y: 14 },
+      { templateId: 'mirage_stalker', x: 20, y: 13 },
+      { templateId: 'sand_djinn', x: 15, y: 11 },
+      { templateId: 'sand_djinn', x: 23, y: 9 }
+    ]
+  };
+}
+
+function buildGlacierRidge(): ZoneBlueprint {
+  const w = 28;
+  const h = 20;
+  const tiles = makeGrid(w, h, 'snow', 'wall');
+
+  paintRect(tiles, 1, 9, 26, 10, 'stone');
+  paintRect(tiles, 9, 6, 18, 13, 'ice');
+  tiles[6][9] = 'snow';
+  tiles[6][18] = 'snow';
+  tiles[13][9] = 'snow';
+  tiles[13][18] = 'snow';
+
+  // Frozen spire cover
+  tiles[4][7] = 'wall';
+  tiles[4][20] = 'wall';
+  tiles[15][7] = 'wall';
+  tiles[15][20] = 'wall';
+
+  // Open west (Frostpeak Summit) and east (Obsidian Caldera) alpine passes
+  tiles[9][0] = 'snow';
+  tiles[10][0] = 'snow';
+  tiles[9][27] = 'stone';
+  tiles[10][27] = 'stone';
+
+  return {
+    map: {
+      id: 'glacier_ridge',
+      name: 'Glacier Ridge',
+      subtitle: 'Frozen Vanguard Pass • Lv. 26–29 Rime Knights & Glacier Wyrms',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 2,
+      spawnY: 10,
+      tiles,
+      npcs: [],
+      resourceNodes: [
+        {
+          id: 'herb_frostbloom_glacier_1',
+          kind: 'herb_patch',
+          tierId: 'frostbloom_patch',
+          name: 'Frostbloom Blossom (Lv.9)',
+          x: 5,
+          y: 15,
+          reqLevel: 9,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 25_000
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_glacier_frostpeak',
+          x: 1,
+          y: 10,
+          label: 'Frostpeak Summit (Lv. 22–25)',
+          targetZoneId: 'frostpeak_summit',
+          targetX: 21,
+          targetY: 2,
+          rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
+          edge: 'west',
+          style: 'path'
+        },
+        {
+          id: 'portal_glacier_caldera',
+          x: 26,
+          y: 10,
+          label: 'Obsidian Caldera (Lv. 30–34)',
+          targetZoneId: 'obsidian_caldera',
+          targetX: 14,
+          targetY: 2,
+          rect: { minX: 27.1, maxX: 28, minY: 8.9, maxY: 11.1 },
+          edge: 'east',
+          style: 'path'
+        }
+      ]
+    },
+    spawns: [
+      // Focused 2-type high-alpine roster (4 melee vs 2 ranged)
+      { templateId: 'rime_knight', x: 8, y: 6 },
+      { templateId: 'rime_knight', x: 19, y: 6 },
+      { templateId: 'rime_knight', x: 9, y: 14 },
+      { templateId: 'rime_knight', x: 20, y: 14 },
+      { templateId: 'glacier_wyrm', x: 14, y: 10 },
+      { templateId: 'glacier_wyrm', x: 22, y: 10 }
+    ]
+  };
+}
+
+function buildCalderaCore(): ZoneBlueprint {
+  const w = 28;
+  const h = 20;
+  const tiles = makeGrid(w, h, 'floor_sanctum', 'wall');
+
+  paintRect(tiles, 1, 9, 22, 11, 'stone');
+  paintRect(tiles, 8, 4, 24, 15, 'floor_crypt');
+  paintRect(tiles, 14, 7, 22, 12, 'stone');
+
+  // Molten lava chasms (rendered as animated magma by caldera biome)
+  paintRect(tiles, 6, 3, 8, 5, 'water');
+  paintRect(tiles, 6, 14, 8, 16, 'water');
+  paintRect(tiles, 23, 3, 25, 5, 'water');
+  paintRect(tiles, 23, 14, 25, 16, 'water');
+
+  tiles[6][12] = 'wall';
+  tiles[13][12] = 'wall';
+  tiles[6][18] = 'lava_crack';
+  tiles[13][18] = 'lava_crack';
+
+  // Open west pass back to Obsidian Caldera
+  tiles[9][0] = 'stone';
+  tiles[10][0] = 'stone';
+
+  return {
+    map: {
+      id: 'caldera_core',
+      name: 'Caldera Core',
+      subtitle: 'Volcanic Apex Lair • Lv. 35–40 Ash Sentinels & Infernal Behemoths',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 2,
+      spawnY: 10,
+      tiles,
+      npcs: [],
+      resourceNodes: [
+        {
+          id: 'ore_starlight_core',
+          kind: 'ore_vein',
+          tierId: 'starlight_vein',
+          name: 'Caldera Core Starlight Vein (Lv.7)',
+          x: 4,
+          y: 7,
+          reqLevel: 7,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 26_000
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_core_caldera',
+          x: 1,
+          y: 10,
+          label: 'Obsidian Caldera (Lv. 30–34)',
+          targetZoneId: 'obsidian_caldera',
           targetX: 25,
           targetY: 10,
           rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
@@ -2399,19 +3124,13 @@ function buildObsidianCaldera(): ZoneBlueprint {
       ]
     },
     spawns: [
-      // Melee & charger pack (dominant melee/charger feel)
-      { templateId: 'caldera_magma_hound', x: 11, y: 7 },
-      { templateId: 'caldera_magma_hound', x: 12, y: 14 },
-      { templateId: 'caldera_magma_hound', x: 18, y: 6 },
-      { templateId: 'caldera_ash_sentinel', x: 14, y: 10 },
-      { templateId: 'caldera_ash_sentinel', x: 19, y: 13 },
-      { templateId: 'caldera_ash_sentinel', x: 23, y: 9 },
-      // Ranged flame casters
-      { templateId: 'caldera_pyro_acolyte', x: 16, y: 5 },
-      { templateId: 'caldera_pyro_acolyte', x: 24, y: 12 },
-      // Elite/Boss volcanic titans
-      { templateId: 'caldera_infernal_behemoth', x: 21, y: 8 },
-      { templateId: 'caldera_infernal_behemoth', x: 17, y: 15 }
+      // Focused 2-type volcanic endgame apex (6 melee)
+      { templateId: 'caldera_ash_sentinel', x: 9, y: 6 },
+      { templateId: 'caldera_ash_sentinel', x: 9, y: 14 },
+      { templateId: 'caldera_ash_sentinel', x: 16, y: 6 },
+      { templateId: 'caldera_ash_sentinel', x: 16, y: 14 },
+      { templateId: 'caldera_infernal_behemoth', x: 19, y: 9 },
+      { templateId: 'caldera_infernal_behemoth', x: 22, y: 12 }
     ]
   };
 }
@@ -2423,10 +3142,17 @@ export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = {
   ironpeak: buildIronpeak(),
   starlight_cove: buildStarlightCove(),
   meadows: buildMeadows(),
+  briarwood_thicket: buildBriarwoodThicket(),
+  goblin_outpost: buildGoblinOutpost(),
+  sunken_catacombs: buildSunkenCatacombs(),
   ruins: buildRuins(),
+  ashen_citadel: buildAshenCitadel(),
   sunscorched_dunes: buildSunscorchedDunes(),
+  mirage_canyon: buildMirageCanyon(),
   frostpeak_summit: buildFrostpeakSummit(),
-  obsidian_caldera: buildObsidianCaldera()
+  glacier_ridge: buildGlacierRidge(),
+  obsidian_caldera: buildObsidianCaldera(),
+  caldera_core: buildCalderaCore()
 };
 
 export function createPqMapTemplate(templateId: string, instanceId: string): ZoneBlueprint {
