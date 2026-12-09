@@ -12409,6 +12409,237 @@ button {
   font-size: 0.64rem;
 }
 
+/* === Bag Auto-Sort & Sell All Safety Banner === */
+.sort-bag-btn {
+  border-color: rgba(148, 163, 184, 0.36);
+  color: #e2e8f0;
+}
+
+.sell-all-safety-banner {
+  margin: 6px 0 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  background: linear-gradient(180deg, rgba(66, 32, 6, 0.88), rgba(38, 18, 5, 0.92));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.75rem;
+  color: #fef3c7;
+}
+
+.sell-all-safety-text strong {
+  color: #fbbf24;
+}
+
+.sell-all-safety-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+/* === Group Ready Check HUD Strip === */
+.ready-check-banner {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 220px;
+  max-width: min(92vw, 370px);
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.58);
+  background: rgba(14, 18, 28, 0.86);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.48);
+  color: #f1f5f9;
+  font-size: 0.74rem;
+}
+
+.ready-check-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ready-check-title {
+  color: #7dd3fc;
+  font-weight: 800;
+  font-size: 0.76rem;
+}
+
+.ready-check-timer {
+  font-family: var(--font-mono, monospace);
+  font-weight: 700;
+  font-size: 0.72rem;
+  color: #fde047;
+}
+
+.ready-check-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ready-check-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.75);
+  color: #cbd5e1;
+}
+
+.ready-check-chip.is-ready {
+  border-color: rgba(74, 222, 128, 0.6);
+  background: rgba(20, 83, 45, 0.55);
+  color: #86efac;
+}
+
+.ready-check-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.ready-check-actions .btn-primary,
+.ready-check-actions .btn-danger {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 0.72rem;
+}
+
+/* === 1-Tap Skilling Tool Swap / Weapon Swap-Back Pill === */
+.tool-swap-pill {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  transform: translateX(-50%);
+  z-index: 42;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 168, 79, 0.55);
+  background: rgba(20, 16, 13, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
+  max-width: min(88vw, 340px);
+}
+
+.tool-swap-pill.is-weapon-return {
+  border-color: rgba(148, 163, 184, 0.45);
+  background: rgba(18, 16, 15, 0.74);
+}
+
+.tool-swap-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: #fef3c7;
+  font-weight: 700;
+  font-size: 0.75rem;
+  cursor: pointer;
+  padding: 2px 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tool-swap-action:hover {
+  color: #fde047;
+}
+
+.tool-swap-icon {
+  width: 20px;
+  height: 20px;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+.tool-swap-dismiss {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-size: 0.68rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.tool-swap-dismiss:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+#game-screen.is-phone-compact .tool-swap-pill {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  padding: 4px 5px 4px 7px;
+}
+
+#game-screen.is-phone-compact .tool-swap-action {
+  font-size: 0.7rem;
+}
+
+/* === Subtle Biome-Tinted Zone Transition Fade Overlay === */
+.zone-transition-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(15, 18, 26, 0.42), rgba(7, 9, 14, 0.84));
+  transition: opacity 220ms ease-out;
+}
+
+.zone-transition-overlay.is-active {
+  opacity: 1;
+  transition: opacity 90ms ease-in;
+}
+
+.zone-transition-title {
+  font-family: var(--font-display, serif);
+  font-size: clamp(1.1rem, 3.2vw, 1.65rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fef3c7;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85), 0 0 22px rgba(250, 204, 21, 0.35);
+  transform: translateY(4px);
+  transition: transform 260ms ease-out;
+}
+
+.zone-transition-overlay.is-active .zone-transition-title {
+  transform: translateY(0);
+}
+
+.zone-transition-sub {
+  margin-top: 3px;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  color: rgba(226, 232, 240, 0.85);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+
 [hidden] {
   display: none !important;
 }

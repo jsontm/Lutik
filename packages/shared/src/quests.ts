@@ -1,5 +1,6 @@
 import { ITEM_TEMPLATES } from './items.js';
 import type {
+  ClassId,
   MountId,
   NpcDialogueChoice,
   NpcDialoguePayload,
@@ -12,6 +13,33 @@ import type {
   QuestStatus,
   QuestUnlockId
 } from './types.js';
+
+export const JOB_INSTRUCTOR_NPC_BY_CLASS: Record<ClassId, string> = {
+  knight: 'npc_instructor_knight',
+  wizard: 'npc_instructor_wizard',
+  ranger: 'npc_instructor_ranger'
+};
+
+export const JOB_INSTRUCTOR_NPC_NAMES: Record<ClassId, string> = {
+  knight: 'Sir Gareth',
+  wizard: 'Archmage Selene',
+  ranger: 'Huntmaster Cael'
+};
+
+export function getJobInstructorNpcId(classId: ClassId): string {
+  return JOB_INSTRUCTOR_NPC_BY_CLASS[classId];
+}
+
+export function doesQuestNpcMatch(
+  player: Pick<PlayerState, 'classId'>,
+  questNpcId: string,
+  actualNpcId: string
+): boolean {
+  if (questNpcId === 'npc_job_instructor') {
+    return actualNpcId === JOB_INSTRUCTOR_NPC_BY_CLASS[player.classId];
+  }
+  return questNpcId === actualNpcId;
+}
 
 export type SkillKey = keyof PlayerSkills;
 
@@ -817,6 +845,172 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     completionSummary:
       'You broke the Frostpeak storm alongside Frostwarden Eirik, stabilizing the alpine Runic Altar and earning the Epic Frostcrown Summit Mantle!'
+  },
+
+  quest_first_job_trial: {
+    id: 'quest_first_job_trial',
+    order: 8,
+    name: 'First Job Trial: Proof of Mastery',
+    category: 'combat',
+    difficulty: 'intermediate',
+    questPoints: 2,
+    startNpcId: 'npc_job_instructor',
+    startNpcName: 'Valenhold Job Instructor',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven — Hall of Arms (East Courtyard)',
+    startHint:
+      'Speak to your class Job Instructor (Sir Gareth, Archmage Selene, or Huntmaster Cael) in Valenhold\'s east courtyard.',
+    shortSummary:
+      'Prove your readiness at the Valenhold Hall of Arms to graduate from Beginner to 1st Job (Knight, Wizard, or Bowman) with bonus gear & XP.',
+    requirements: {
+      minLevel: 8
+    },
+    acceptDialogue: {
+      greeting:
+        'You have outgrown your Beginner training gear! Step into the Hall of Arms trial—prove your mettle in Whispering Meadows and the Ashen Ruins, and I will personally endorse your 1st Job promotion with tempered gear!',
+      acceptLabel: 'Begin 1st Job Trial: Proof of Mastery',
+      acceptedReply:
+        'First, clear 5 monsters in Whispering Meadows to sharpen your fundamentals, then brave the Ashen Ruins!'
+    },
+    stages: [
+      {
+        id: 'meadows_trial',
+        journalEntry:
+          'My Valenhold Job Instructor tasked me with defeating 5 monsters in Whispering Meadows to prove Beginner mastery.',
+        objectiveLabel: 'Defeat 5 monsters in Whispering Meadows',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'meadows',
+          count: 5,
+          targetName: 'Meadows Foes'
+        }
+      },
+      {
+        id: 'ruins_trial',
+        journalEntry:
+          'I proved myself in the Meadows! Next, I must defeat 3 monsters in the Ashen Ruins south of Valenhold.',
+        objectiveLabel: 'Defeat 3 monsters in Ashen Ruins',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'ruins',
+          count: 3,
+          targetName: 'Ashen Ruins Foes'
+        }
+      },
+      {
+        id: 'return_instructor_1st',
+        journalEntry:
+          'Both combat trials are complete! I should return to my Valenhold Job Instructor at the Hall of Arms to claim my 1st Job commendation.',
+        objectiveLabel: 'Return to your Job Instructor in Valenhold Haven',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_job_instructor',
+          buttonLabel: '[1st Job Trial] Complete Proof of Mastery',
+          npcReply:
+            'Well fought, initiate! You have earned your place among the sworn 1st Job vanguard of Valenhold. Wield this tempered gear with honor!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 250,
+      xp: 650,
+      items: [
+        { templateId: 'starlight_stone', quantity: 2 },
+        { templateId: 'health_potion', quantity: 4 }
+      ],
+      summaryLines: [
+        '2 Quest Points & 650 Hero XP',
+        'Rare Lv.10 Class-Tailored 1st Job Weapon (or auto-promotion at Lv.10)',
+        '2× Starlight Stone, 4× Health Potions & 250 Gold'
+      ]
+    },
+    completionSummary:
+      'You passed the Valenhold Hall of Arms 1st Job Trial, earning a Rare class weapon and official 1st Job endorsement!'
+  },
+
+  quest_second_job_trial: {
+    id: 'quest_second_job_trial',
+    order: 9,
+    name: 'Second Job Trial: Ascendant Rite',
+    category: 'combat',
+    difficulty: 'master',
+    questPoints: 3,
+    startNpcId: 'npc_job_instructor',
+    startNpcName: 'Valenhold Job Instructor',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven — Hall of Arms (East Courtyard)',
+    startHint:
+      'Return to your class Job Instructor in Valenhold\'s Hall of Arms after reaching Level 24 and completing the First Job Trial.',
+    shortSummary:
+      'Conquer the Sunscorched Dunes and Frostpeak Summit to prove yourself worthy of Lv.30 2nd Job Specialization and earn the Epic Ascendant Mastery Signet.',
+    requirements: {
+      minLevel: 24,
+      completedQuests: ['quest_first_job_trial']
+    },
+    acceptDialogue: {
+      greeting:
+        'You stand on the threshold of Lv.30 2nd Job Specialization! Few heroes master the Outer Realms. Triumph across both the Sunscorched Dunes and Frostpeak Summit, and claim the Ascendant Mastery Signet!',
+      acceptLabel: 'Begin 2nd Job Trial: Ascendant Rite',
+      acceptedReply:
+        'Head east beyond the Ashen Ruins into Sunscorched Dunes and defeat 5 desert foes first, then ascend to Frostpeak Summit!'
+    },
+    stages: [
+      {
+        id: 'dunes_rite',
+        journalEntry:
+          'My Job Instructor challenged me to prove my strength in Sunscorched Dunes by defeating 5 desert monsters.',
+        objectiveLabel: 'Defeat 5 monsters in Sunscorched Dunes',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'sunscorched_dunes',
+          count: 5,
+          targetName: 'Sunscorched Dunes Foes'
+        }
+      },
+      {
+        id: 'frostpeak_rite',
+        journalEntry:
+          'The Dunes yielded! Now I must climb to Frostpeak Summit and defeat 5 alpine monsters.',
+        objectiveLabel: 'Defeat 5 monsters on Frostpeak Summit',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'frostpeak_summit',
+          count: 5,
+          targetName: 'Frostpeak Summit Foes'
+        }
+      },
+      {
+        id: 'return_instructor_2nd',
+        journalEntry:
+          'Both Outer Realm trials are vanquished! I should return to my Job Instructor at the Hall of Arms to receive the Ascendant Mastery Signet.',
+        objectiveLabel: 'Return to your Job Instructor in Valenhold Haven',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_job_instructor',
+          buttonLabel: '[2nd Job Trial] Claim the Ascendant Mastery Signet',
+          npcReply:
+            'Extraordinary! You have conquered scorching sands and glacial peaks alike. Wear the Ascendant Mastery Signet and claim your 2nd Job Specialization at Level 30!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 900,
+      xp: 2400,
+      items: [
+        { templateId: 'ascendant_signet', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 3 },
+        { templateId: 'safe_charm', quantity: 1 }
+      ],
+      summaryLines: [
+        '3 Quest Points & 2,400 Hero XP',
+        'Epic Ascendant Mastery Signet (Ring)',
+        '3× Starlight Stone, 1× Warding Charm & 900 Gold'
+      ]
+    },
+    completionSummary:
+      'You conquered the Sunscorched Dunes and Frostpeak Summit in the Second Job Trial, earning the Epic Ascendant Mastery Signet!'
   }
 };
 
@@ -989,7 +1183,7 @@ export function getStageProgressCounts(
 export type NpcQuestMarker = 'turnin' | 'available' | 'progress' | null;
 
 export function getNpcQuestMarker(
-  player: Pick<PlayerState, 'level' | 'skills' | 'quests' | 'inventory'>,
+  player: Pick<PlayerState, 'classId' | 'level' | 'skills' | 'quests' | 'inventory'>,
   npcId: string
 ): NpcQuestMarker {
   let hasAvailable = false;
@@ -1002,20 +1196,20 @@ export function getNpcQuestMarker(
       const stage = quest.stages[rec.stage];
       if (!stage) continue;
       const obj = stage.objective;
-      if (obj.kind === 'talk_npc' && obj.npcId === npcId) {
+      if (obj.kind === 'talk_npc' && doesQuestNpcMatch(player, obj.npcId, npcId)) {
         return 'turnin';
       }
-      if (obj.kind === 'deliver_item' && obj.npcId === npcId) {
+      if (obj.kind === 'deliver_item' && doesQuestNpcMatch(player, obj.npcId, npcId)) {
         const owned = player.inventory.reduce(
           (sum, i) => (i.templateId === obj.itemTemplateId ? sum + i.quantity : sum),
           0
         );
         if (owned >= obj.count) return 'turnin';
         hasProgress = true;
-      } else if (quest.startNpcId === npcId) {
+      } else if (doesQuestNpcMatch(player, quest.startNpcId, npcId)) {
         hasProgress = true;
       }
-    } else if (rec.status === 'not_started' && quest.startNpcId === npcId) {
+    } else if (rec.status === 'not_started' && doesQuestNpcMatch(player, quest.startNpcId, npcId)) {
       if (checkQuestRequirements(player, quest).met) {
         hasAvailable = true;
       }
@@ -1051,6 +1245,8 @@ function getNpcServiceButtonLabel(npc: NpcState): string {
       return 'Attune Runes (Runic Altar)';
     case 'exchange_clerk':
       return 'Open Grand Exchange (Player Market)';
+    case 'job_instructor':
+      return 'Open Job Advancement & Abilities';
     default:
       return 'Continue';
   }
@@ -1061,7 +1257,7 @@ function getNpcServiceButtonLabel(npc: NpcState): string {
  * (available quest, active stage turn-in/talk, or quest reminder) before jumping to the NPC's service.
  */
 export function buildNpcDialogue(
-  player: Pick<PlayerState, 'level' | 'skills' | 'quests' | 'inventory'>,
+  player: Pick<PlayerState, 'classId' | 'level' | 'skills' | 'quests' | 'inventory'>,
   npc: NpcState
 ): NpcDialoguePayload | null {
   const choices: NpcDialogueChoice[] = [];
@@ -1076,7 +1272,7 @@ export function buildNpcDialogue(
     if (!stage) continue;
     const obj = stage.objective;
 
-    if (obj.kind === 'talk_npc' && obj.npcId === npc.id) {
+    if (obj.kind === 'talk_npc' && doesQuestNpcMatch(player, obj.npcId, npc.id)) {
       if (!questBadge) {
         questBadge = `Quest Step • ${quest.name}`;
         greeting = stage.journalEntry;
@@ -1088,7 +1284,7 @@ export function buildNpcDialogue(
         questId: quest.id,
         tone: 'turnin'
       });
-    } else if (obj.kind === 'deliver_item' && obj.npcId === npc.id) {
+    } else if (obj.kind === 'deliver_item' && doesQuestNpcMatch(player, obj.npcId, npc.id)) {
       const owned = player.inventory.reduce(
         (sum, i) => (i.templateId === obj.itemTemplateId ? sum + i.quantity : sum),
         0
@@ -1113,7 +1309,7 @@ export function buildNpcDialogue(
   // 2. Unstarted quests offered by this NPC
   for (const quest of QUEST_LIST) {
     const rec = getQuestProgress(player, quest.id);
-    if (rec.status !== 'not_started' || quest.startNpcId !== npc.id) continue;
+    if (rec.status !== 'not_started' || !doesQuestNpcMatch(player, quest.startNpcId, npc.id)) continue;
     const reqCheck = checkQuestRequirements(player, quest);
 
     if (!questBadge && reqCheck.met) {
@@ -1143,7 +1339,7 @@ export function buildNpcDialogue(
   if (choices.length === 0) {
     for (const quest of QUEST_LIST) {
       const rec = getQuestProgress(player, quest.id);
-      if (rec.status === 'in_progress' && quest.startNpcId === npc.id) {
+      if (rec.status === 'in_progress' && doesQuestNpcMatch(player, quest.startNpcId, npc.id)) {
         const stage = quest.stages[rec.stage];
         if (stage) {
           questBadge = `In Progress • ${quest.name}`;
@@ -1161,7 +1357,7 @@ export function buildNpcDialogue(
     return null;
   }
 
-  // Always offer immediate access to the NPC's normal shop/forge/healer/PQ service right from dialogue!
+  // Always offer immediate access to the NPC's normal shop/forge/healer/PQ/job service right from dialogue!
   choices.push({
     id: `svc_${npc.id}`,
     label: getNpcServiceButtonLabel(npc),

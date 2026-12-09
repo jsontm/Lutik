@@ -364,6 +364,9 @@
               <button id="btn-reconnect-now" class="reconnect-retry-btn" type="button">Retry</button>
             </div>
 
+            <!-- Compact Group Ready Check Banner (shown when Party Leader initiates a Ready Check) -->
+            <div id="ready-check-banner" class="ready-check-banner" role="status" aria-live="polite" hidden></div>
+
             <!-- Active Monster Target Frame (1-Line Compact Pill) -->
             <div id="target-frame" class="target-frame" hidden>
               <div class="target-header">
@@ -806,6 +809,15 @@
 
           <!-- Compact Floating Zone Signpost Info Tooltip (shown when tapping a roadside zone signpost) -->
           <div id="signpost-popover" class="signpost-popover" role="dialog" aria-label="Zone Signpost Info" hidden></div>
+
+          <!-- Compact 1-Tap Skilling Tool Equip / Weapon Swap-Back Pill -->
+          <div id="tool-swap-pill" class="tool-swap-pill" role="region" aria-label="Quick Tool Swap" hidden></div>
+
+          <!-- Subtle Biome-Tinted Zone Transition Fade Overlay -->
+          <div id="zone-transition-overlay" class="zone-transition-overlay" aria-hidden="true">
+            <div id="zone-transition-title" class="zone-transition-title"></div>
+            <div id="zone-transition-sub" class="zone-transition-sub"></div>
+          </div>
         </section>
       </div>
     </div>

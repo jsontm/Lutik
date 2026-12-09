@@ -597,6 +597,7 @@ export interface PublicPlayer {
   maxHp: number;
   shieldHp: number;
   partyId: string | null;
+  guildId?: string | null;
   guildTag?: string | null;
   guildColor?: string | null;
   weaponUpgrade: number;
@@ -697,7 +698,8 @@ export interface NpcState {
     | 'slayer_master'
     | 'apothecary'
     | 'explorer'
-    | 'exchange_clerk';
+    | 'exchange_clerk'
+    | 'job_instructor';
   x: number;
   y: number;
   sprite: string;
@@ -806,11 +808,29 @@ export interface PartyMemberSummary {
   zoneId: string;
 }
 
+export type PartyReadyCheckActivity =
+  | { kind: 'general'; label: string }
+  | { kind: 'pq'; pqId: string; label: string }
+  | { kind: 'rift'; tier: number; label: string }
+  | { kind: 'trial'; label: string };
+
+export interface PartyReadyCheckState {
+  id: string;
+  initiatedById: string;
+  initiatedByName: string;
+  activity: PartyReadyCheckActivity;
+  startedAt: number;
+  expiresAt: number;
+  /** memberId -> 'pending' | 'ready' | 'declined' */
+  responses: Record<string, 'pending' | 'ready' | 'declined'>;
+}
+
 export interface PartyState {
   id: string;
   name: string;
   leaderId: string;
   members: PartyMemberSummary[];
+  readyCheck?: PartyReadyCheckState | null;
 }
 
 export interface PendingPartyInvite {
@@ -1308,6 +1328,7 @@ export type ClientMessage =
   | { type: 'interact_obelisk'; obeliskId: string }
   | { type: 'interact_shrine'; shrineId: string }
   | { type: 'interact_node'; nodeId: string }
+  | { type: 'equip_tool_and_interact'; toolItemId: string; nodeId: string }
   | { type: 'fishing_resolve'; sessionId: string; success: boolean; perfect?: boolean }
   | { type: 'fishing_cancel' }
   | { type: 'woodcut_sweetspot'; nodeId: string }
@@ -1325,6 +1346,8 @@ export type ClientMessage =
   | { type: 'party_kick'; memberId: string }
   | { type: 'party_promote'; memberId: string }
   | { type: 'party_leave' }
+  | { type: 'party_ready_check_start'; activity?: PartyReadyCheckActivity }
+  | { type: 'party_ready_check_respond'; ready: boolean }
   | { type: 'guild_create'; name: string; tag: string; emblem?: GuildEmblem; color?: string }
   | { type: 'guild_invite'; targetName: string }
   | { type: 'guild_respond_invite'; guildId: string; accept: boolean }
@@ -1347,6 +1370,8 @@ export type ClientMessage =
   | { type: 'claim_bounty'; bountyId: string }
   | { type: 'claim_bounty_bonus' }
   | { type: 'toggle_lock_item'; itemId: string }
+  | { type: 'lock_valuables' }
+  | { type: 'sort_inventory' }
   | { type: 'sell_all_junk' }
   | { type: 'sell_all_bag' }
   | { type: 'pin_quest'; questId: string | null }
@@ -1488,6 +1513,16 @@ export type ServerMessage =
   | {
       type: 'runecrafting_open';
       altarName: string;
+    }
+  | {
+      type: 'tool_swap_prompt';
+      nodeId: string;
+      nodeName: string;
+      skillLabel: 'Fishing' | 'Woodcutting' | 'Mining';
+      actionLabel: string;
+      toolItemId: string;
+      toolTemplateId: string;
+      toolName: string;
     }
   | {
       type: 'toast';

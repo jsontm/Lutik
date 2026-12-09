@@ -737,14 +737,22 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawCookedFood24('carp');
     case 'scorpion_fang_blade':
       return drawSword24('valen');
+    case 'solaris_rod':
+      return drawStaff24('archlich');
+    case 'dune_recurve':
+      return drawBow24('windrunner');
     case 'sunfire_amulet':
       return drawAmulet24('starlight');
+    case 'glacier_greatsword':
+      return drawSword24('moonlit');
     case 'glacier_longstaff':
       return drawStaff24('frostweave');
     case 'aurora_greatbow':
       return drawBow24('eclipse');
     case 'frostcrown_mantle':
       return drawCape24('starlight');
+    case 'ascendant_signet':
+      return drawRing24();
   }
 
   // Fallback by template icon category

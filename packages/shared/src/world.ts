@@ -92,7 +92,9 @@ import {
   getQuestStatus,
   getQuestUnlockLabel,
   getRequiredQuestUnlockForTemplate,
+  doesQuestNpcMatch,
   hasQuestUnlock,
+  JOB_INSTRUCTOR_NPC_NAMES,
   QUEST_DEFINITIONS,
   QUEST_UNLOCK_METADATA,
   type QuestDefinition,
@@ -141,7 +143,9 @@ import {
   getJunkSellSummary,
   isBagSellAllItem,
   isDamageSkinUnlocked,
-  isJunkSellableItem
+  isJunkSellableItem,
+  isValuableBagItem,
+  sortPlayerInventory
 } from './qol.js';
 import {
   getSlayerTaskPointReward,
@@ -252,6 +256,7 @@ import {
   type MountId,
   type NpcState,
   type ObeliskState,
+  type PartyReadyCheckActivity,
   type PartyState,
   type PendingGuildInvite,
   type PendingPartyInvite,
@@ -311,6 +316,7 @@ interface ServerMonster extends MonsterState {
   movePathGoalY: number;
   rangedHoldGround: boolean | null;
   returningToSpawn: boolean;
+  lastResetRegenAt: number;
 }
 
 interface ServerProjectile extends ProjectileState {
@@ -495,11 +501,18 @@ interface ServerTradeSession {
   createdAt: number;
 }
 
+const MONSTER_HOME_TETHER_RANGE = 11.5;
+const MONSTER_BOSS_HOME_TETHER_RANGE = 14.5;
+const PARTY_READY_CHECK_DURATION_MS = 25_000;
+
 const TRADE_LOCKED_ACTIONS = new Set<ClientMessage['type']>([
   'use_item',
   'equip_item',
+  'equip_tool_and_interact',
   'unequip_slot',
   'apply_loadout',
+  'sort_inventory',
+  'lock_valuables',
   'sell_item',
   'sell_all_junk',
   'sell_all_bag',
@@ -709,7 +722,8 @@ export class GameWorld {
       movePathGoalX: x,
       movePathGoalY: y,
       rangedHoldGround: null,
-      returningToSpawn: false
+      returningToSpawn: false,
+      lastResetRegenAt: 0
     };
     zone.monsters.set(id, mon);
     return mon;
@@ -1037,6 +1051,12 @@ export class GameWorld {
       case 'toggle_lock_item':
         this.handleToggleLockItem(sp, msg.itemId);
         return;
+      case 'lock_valuables':
+        this.handleLockValuables(sp);
+        return;
+      case 'sort_inventory':
+        this.handleSortInventory(sp, nowMs);
+        return;
       case 'sell_all_junk':
         this.handleSellAllJunk(sp);
         return;
@@ -1175,6 +1195,9 @@ export class GameWorld {
       case 'interact_node':
         this.handleInteractNode(sp, msg.nodeId, nowMs);
         return;
+      case 'equip_tool_and_interact':
+        this.handleEquipToolAndInteract(sp, msg.toolItemId, msg.nodeId, nowMs);
+        return;
       case 'fishing_resolve':
         this.handleFishingResolve(sp, msg.sessionId, Boolean(msg.success), Boolean(msg.perfect), nowMs);
         return;
@@ -1226,6 +1249,12 @@ export class GameWorld {
       case 'party_leave':
         this.leavePartyInternal(sp);
         sp.send({ type: 'toast', text: 'You left the party.', tone: 'info' });
+        return;
+      case 'party_ready_check_start':
+        this.handlePartyReadyCheckStart(sp, msg.activity, nowMs);
+        return;
+      case 'party_ready_check_respond':
+        this.handlePartyReadyCheckRespond(sp, Boolean(msg.ready), nowMs);
         return;
       case 'guild_create':
         this.handleGuildCreate(sp, msg.name, msg.tag, msg.emblem, msg.color, nowMs);
@@ -2772,6 +2801,7 @@ export class GameWorld {
     mon.idleTargetY = null;
     mon.movePath.length = 0;
     mon.movePathUpdatedAt = 0;
+    mon.lastResetRegenAt = 0;
     if (!mon.isTrainingDummy && Math.hypot(mon.x - mon.homeX, mon.y - mon.homeY) > 0.28) {
       mon.returningToSpawn = true;
     } else {
@@ -3015,15 +3045,17 @@ export class GameWorld {
           tone: 'success'
         });
         if (member.state.level === FIRST_JOB_UNLOCK_LEVEL && getPlayerJobTier(member.state) < 1) {
+          const mentor = JOB_INSTRUCTOR_NPC_NAMES[member.state.classId];
           member.send({
             type: 'toast',
-            text: `1st Job Ready! Open Character → Jobs to become a ${CLASS_DEFS[member.state.classId].name}!`,
+            text: `1st Job Ready! Visit ${mentor} in Valenhold's Hall of Arms (or Character → Jobs) to become a ${CLASS_DEFS[member.state.classId].name}!`,
             tone: 'success'
           });
         } else if (member.state.level === SUBCLASS_UNLOCK_LEVEL && !member.state.subClass) {
+          const mentor = JOB_INSTRUCTOR_NPC_NAMES[member.state.classId];
           member.send({
             type: 'toast',
-            text: `2nd Job Ready! Open Character → Jobs to pick your Level ${SUBCLASS_UNLOCK_LEVEL} specialization!`,
+            text: `2nd Job Ready! Visit ${mentor} in Valenhold's Hall of Arms (or Character → Jobs) to pick your Level ${SUBCLASS_UNLOCK_LEVEL} specialization!`,
             tone: 'success'
           });
         }
@@ -4175,6 +4207,46 @@ export class GameWorld {
       text: item.locked ? `Locked ${item.name} (protected from selling & trading).` : `Unlocked ${item.name}.`,
       tone: 'info'
     });
+  }
+
+  private handleLockValuables(sp: ServerPlayer): void {
+    let lockedCount = 0;
+    for (const item of sp.state.inventory) {
+      if (!item.locked && isValuableBagItem(item)) {
+        item.locked = true;
+        lockedCount += 1;
+      }
+    }
+    if (lockedCount === 0) {
+      sp.send({
+        type: 'toast',
+        text: 'All skilling tools, Rare+ items, and upgraded gear are already locked!',
+        tone: 'info'
+      });
+      return;
+    }
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: `Locked ${lockedCount} valuable item${lockedCount === 1 ? '' : 's'} (tools, Rare+, or upgraded gear) to keep them safe.`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, Date.now());
+  }
+
+  private handleSortInventory(sp: ServerPlayer, nowMs: number): void {
+    if (sp.state.inventory.length <= 1) {
+      sp.send({ type: 'toast', text: 'Your Bag is already neat and tidy.', tone: 'info' });
+      return;
+    }
+    sp.state.inventory = sortPlayerInventory(sp.state.inventory);
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: 'Sorted Bag (Tools → Equipment → Consumables → Scrolls → Materials).',
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
   private handleSellAllJunk(sp: ServerPlayer): void {
@@ -5387,7 +5459,7 @@ export class GameWorld {
     if (!sp.state.quests) sp.state.quests = {};
 
     if (action === 'accept_quest') {
-      if (quest.startNpcId !== npc.id) return;
+      if (!doesQuestNpcMatch(sp.state, quest.startNpcId, npc.id)) return;
       if (getQuestStatus(sp.state, quest.id) !== 'not_started') return;
       const reqCheck = checkQuestRequirements(sp.state, quest);
       if (!reqCheck.met) {
@@ -5437,7 +5509,7 @@ export class GameWorld {
 
       const obj = stage.objective;
       if (obj.kind === 'talk_npc') {
-        if (obj.npcId !== npc.id) return;
+        if (!doesQuestNpcMatch(sp.state, obj.npcId, npc.id)) return;
         if (rec.stage + 1 >= quest.stages.length) {
           this.completeQuest(sp, zone, quest, nowMs);
         } else {
@@ -5457,7 +5529,7 @@ export class GameWorld {
       }
 
       if (obj.kind === 'deliver_item') {
-        if (obj.npcId !== npc.id) return;
+        if (!doesQuestNpcMatch(sp.state, obj.npcId, npc.id)) return;
         const owned = sp.state.inventory.reduce(
           (sum, item) => (item.templateId === obj.itemTemplateId ? sum + item.quantity : sum),
           0
@@ -5560,6 +5632,43 @@ export class GameWorld {
     }
 
     const unlockLabels = (rw.unlocks ?? []).map((id) => getQuestUnlockLabel(id));
+
+    // Special milestone reward for 1st Job Trial: Rare class-tailored 1st Job weapon + auto-advance if Lv.10+ Beginner!
+    if (quest.id === 'quest_first_job_trial') {
+      const cls = CLASS_DEFS[sp.state.classId];
+      const trialWeaponTplId =
+        sp.state.classId === 'knight'
+          ? 'valen_greatsword'
+          : sp.state.classId === 'wizard'
+            ? 'frostweave_spire'
+            : 'windrunner_longbow';
+      const trialTpl = ITEM_TEMPLATES[trialWeaponTplId];
+      if (trialTpl) {
+        const trialWeapon = createItemInstance(trialWeaponTplId, {
+          id: generateId(),
+          rarity: 'rare',
+          rng: this.rng
+        });
+        const added = this.addItemToInventory(sp.state, trialWeapon);
+        if (!added) {
+          this.spawnGroundLoot(
+            zone,
+            sp.state.x,
+            sp.state.y,
+            { item: trialWeapon, rarity: trialWeapon.rarity, label: trialWeapon.name },
+            nowMs
+          );
+          this.notifyInventoryFull(sp, trialWeapon.name, nowMs, true);
+        }
+        grantedItems.push({ templateId: trialTpl.id, name: `${trialTpl.name} (Rare)`, quantity: 1 });
+      }
+      if (sp.state.level >= FIRST_JOB_UNLOCK_LEVEL && getPlayerJobTier(sp.state) < 1) {
+        this.handleAdvanceFirstJob(sp, nowMs);
+        unlockLabels.push(`Promoted to 1st Job: ${cls.name}!`);
+      } else if (getPlayerJobTier(sp.state) < 1) {
+        unlockLabels.push(`1st Job Endorsed — reach Lv.${FIRST_JOB_UNLOCK_LEVEL} to advance to ${cls.name}!`);
+      }
+    }
     if (rw.rewardMountId) {
       this.grantMountUnlock(sp, zone, rw.rewardMountId, quest.name, nowMs, false);
       const mountDef = MOUNT_DEFS[rw.rewardMountId];
@@ -5958,6 +6067,18 @@ export class GameWorld {
     }
   }
 
+  private handleEquipToolAndInteract(sp: ServerPlayer, toolItemId: string, nodeId: string, nowMs: number): void {
+    const item = sp.state.inventory.find((i) => i.id === toolItemId);
+    if (!item || item.kind !== 'tool') {
+      sp.send({ type: 'toast', text: 'That skilling tool is no longer in your Bag.', tone: 'warning' });
+      return;
+    }
+    this.handleEquipItem(sp, item.id, nowMs);
+    if (sp.state.equipment.weapon?.id === item.id) {
+      this.handleInteractNode(sp, nodeId, nowMs);
+    }
+  }
+
   private executeNodeInteraction(sp: ServerPlayer, zone: ZoneRuntime, node: ResourceNodeState, nowMs: number): void {
     this.setPlayerAim(sp, node.x - sp.state.x, node.y - sp.state.y);
 
@@ -6133,6 +6254,18 @@ export class GameWorld {
               : 'You need an equipped Fishing Pole! Speak to Old Barnaby at Mirrorlake Shores to start "Line & Lure".',
           tone: 'warning'
         });
+        if (bagPole) {
+          sp.send({
+            type: 'tool_swap_prompt',
+            nodeId: node.id,
+            nodeName: node.name,
+            skillLabel: 'Fishing',
+            actionLabel: 'Fish',
+            toolItemId: bagPole.item.id,
+            toolTemplateId: bagPole.item.templateId,
+            toolName: bagPole.item.name
+          });
+        }
         return;
       }
       const spotDef = FISHING_SPOT_TIERS[node.tierId] ?? FISHING_SPOT_TIERS.shallow_fish;
@@ -6213,6 +6346,18 @@ export class GameWorld {
               : 'You need an equipped Woodcutting Axe! Speak to Forester Rowan in Whisperwood Grove to start "The Woodsman\'s Edge".',
           tone: 'warning'
         });
+        if (bagAxe) {
+          sp.send({
+            type: 'tool_swap_prompt',
+            nodeId: node.id,
+            nodeName: node.name,
+            skillLabel: 'Woodcutting',
+            actionLabel: 'Chop',
+            toolItemId: bagAxe.item.id,
+            toolTemplateId: bagAxe.item.templateId,
+            toolName: bagAxe.item.name
+          });
+        }
         return;
       }
       const treeDef = WOODCUTTING_TREE_TIERS[node.tierId] ?? WOODCUTTING_TREE_TIERS.oak_tree;
@@ -6278,6 +6423,18 @@ export class GameWorld {
               : 'You need an equipped Pickaxe! Speak to Master Miner Torin in Ironpeak Quarry to start "Pick & Spark".',
           tone: 'warning'
         });
+        if (bagPick) {
+          sp.send({
+            type: 'tool_swap_prompt',
+            nodeId: node.id,
+            nodeName: node.name,
+            skillLabel: 'Mining',
+            actionLabel: 'Mine',
+            toolItemId: bagPick.item.id,
+            toolTemplateId: bagPick.item.templateId,
+            toolName: bagPick.item.name
+          });
+        }
         return;
       }
       const oreDef = MINING_ORE_TIERS[node.tierId] ?? MINING_ORE_TIERS.copper_vein;
@@ -7419,10 +7576,191 @@ export class GameWorld {
     sp.state.partyId = null;
     if (!party) return;
     party.members = party.members.filter((m) => m.id !== sp.state.id);
+    if (party.readyCheck) {
+      party.readyCheck = null;
+    }
     if (party.members.length === 0) {
       this.parties.delete(party.id);
     } else if (party.leaderId === sp.state.id) {
       party.leaderId = party.members[0].id;
+    }
+  }
+
+  private handlePartyReadyCheckStart(
+    sp: ServerPlayer,
+    rawActivity: PartyReadyCheckActivity | undefined,
+    nowMs: number
+  ): void {
+    if (!sp.state.partyId) {
+      if (rawActivity?.kind === 'pq') {
+        this.handlePqEnter(sp, rawActivity.pqId, nowMs);
+      } else if (rawActivity?.kind === 'rift') {
+        this.handleRiftEnter(sp, rawActivity.tier, nowMs);
+      } else if (rawActivity?.kind === 'trial') {
+        this.handleTrialEnter(sp, nowMs);
+      } else {
+        sp.send({ type: 'toast', text: 'Join or create a Party first to run a Ready Check.', tone: 'warning' });
+      }
+      return;
+    }
+
+    const party = this.parties.get(sp.state.partyId);
+    if (!party) return;
+    if (party.leaderId !== sp.state.id) {
+      sp.send({ type: 'toast', text: 'Only the Party Leader can start a Ready Check.', tone: 'warning' });
+      return;
+    }
+
+    const activity: PartyReadyCheckActivity = rawActivity ?? { kind: 'general', label: 'Party Ready Check' };
+
+    // Validate activity prerequisites before prompting the group
+    if (activity.kind === 'pq') {
+      const def = PQ_DEFINITIONS[activity.pqId];
+      if (!def) {
+        sp.send({ type: 'toast', text: 'Unknown Party Quest.', tone: 'warning' });
+        return;
+      }
+      if (sp.state.level < def.minLevel) {
+        sp.send({ type: 'toast', text: `Requires Level ${def.minLevel} to enter ${def.name}.`, tone: 'warning' });
+        return;
+      }
+    } else if (activity.kind === 'rift') {
+      const tier = Math.max(1, Math.min(MAX_RIFT_TIER, Math.floor(activity.tier || 1)));
+      const maxUnlocked = Math.min(MAX_RIFT_TIER, (sp.state.highestRiftTier ?? 0) + 1);
+      if (tier > maxUnlocked) {
+        sp.send({
+          type: 'toast',
+          text: `Clear Rift Tier ${tier - 1} first to unlock Tier ${tier}!`,
+          tone: 'warning'
+        });
+        return;
+      }
+    }
+
+    // Solo party (1 member): launch right away if tied to an activity
+    if (party.members.length < 2) {
+      if (activity.kind === 'pq') {
+        this.handlePqEnter(sp, activity.pqId, nowMs);
+      } else if (activity.kind === 'rift') {
+        this.handleRiftEnter(sp, activity.tier, nowMs);
+      } else if (activity.kind === 'trial') {
+        this.handleTrialEnter(sp, nowMs);
+      } else {
+        sp.send({ type: 'toast', text: 'Invite another hero to run a group Ready Check!', tone: 'info' });
+      }
+      return;
+    }
+
+    const responses: Record<string, 'pending' | 'ready' | 'declined'> = {};
+    for (const m of party.members) {
+      responses[m.id] = m.id === sp.state.id ? 'ready' : 'pending';
+    }
+    party.readyCheck = {
+      id: `rc_${generateId().slice(0, 8)}`,
+      initiatedById: sp.state.id,
+      initiatedByName: sp.state.name,
+      activity,
+      startedAt: nowMs,
+      expiresAt: nowMs + PARTY_READY_CHECK_DURATION_MS,
+      responses
+    };
+
+    const parties = this.listParties();
+    for (const m of party.members) {
+      const memberSp = this.players.get(m.id);
+      if (!memberSp) continue;
+      memberSp.send({
+        type: 'toast',
+        text:
+          m.id === sp.state.id
+            ? `Ready Check sent to party (${activity.label})...`
+            : `${sp.state.name} started a Ready Check: ${activity.label}!`,
+        tone: 'info'
+      });
+      this.sendZoneSnapshotToPlayer(memberSp, nowMs, parties);
+    }
+  }
+
+  private handlePartyReadyCheckRespond(sp: ServerPlayer, ready: boolean, nowMs: number): void {
+    if (!sp.state.partyId) return;
+    const party = this.parties.get(sp.state.partyId);
+    if (!party || !party.readyCheck) return;
+    const rc = party.readyCheck;
+    if (!(sp.state.id in rc.responses)) return;
+
+    if (!ready) {
+      const label = rc.activity.label;
+      party.readyCheck = null;
+      const parties = this.listParties();
+      for (const m of party.members) {
+        const memberSp = this.players.get(m.id);
+        if (!memberSp) continue;
+        memberSp.send({
+          type: 'toast',
+          text: `Ready Check canceled (${label}) — ${sp.state.name} is not ready.`,
+          tone: 'warning'
+        });
+        this.sendZoneSnapshotToPlayer(memberSp, nowMs, parties);
+      }
+      return;
+    }
+
+    rc.responses[sp.state.id] = 'ready';
+    const allReady = party.members.every((m) => rc.responses[m.id] === 'ready');
+    if (!allReady) {
+      const parties = this.listParties();
+      for (const m of party.members) {
+        const memberSp = this.players.get(m.id);
+        if (memberSp) this.sendZoneSnapshotToPlayer(memberSp, nowMs, parties);
+      }
+      return;
+    }
+
+    const activity = rc.activity;
+    party.readyCheck = null;
+    const parties = this.listParties();
+    for (const m of party.members) {
+      const memberSp = this.players.get(m.id);
+      if (!memberSp) continue;
+      memberSp.send({
+        type: 'toast',
+        text: `All party members are Ready!${activity.kind !== 'general' ? ` Launching ${activity.label}...` : ''}`,
+        tone: 'success'
+      });
+      this.sendZoneSnapshotToPlayer(memberSp, nowMs, parties);
+    }
+
+    const leader = this.players.get(party.leaderId);
+    if (!leader) return;
+    if (activity.kind === 'pq') {
+      this.handlePqEnter(leader, activity.pqId, nowMs);
+    } else if (activity.kind === 'rift') {
+      this.handleRiftEnter(leader, activity.tier, nowMs);
+    } else if (activity.kind === 'trial') {
+      this.handleTrialEnter(leader, nowMs);
+    }
+  }
+
+  private tickPartyReadyChecks(nowMs: number): void {
+    for (const party of this.parties.values()) {
+      const rc = party.readyCheck;
+      if (!rc) continue;
+      if (nowMs >= rc.expiresAt) {
+        const missingNames = party.members
+          .filter((m) => rc.responses[m.id] !== 'ready')
+          .map((m) => m.name);
+        party.readyCheck = null;
+        for (const m of party.members) {
+          this.players.get(m.id)?.send({
+            type: 'toast',
+            text:
+              missingNames.length > 0
+                ? `Ready Check timed out (no response from ${missingNames.join(', ')}).`
+                : 'Ready Check timed out.',
+            tone: 'warning'
+          });
+        }
+      }
     }
   }
 
@@ -9253,6 +9591,7 @@ export class GameWorld {
 
     this.updateWorldBoss(nowMs);
     this.updateMiniWorldEvent(nowMs);
+    this.tickPartyReadyChecks(nowMs);
 
     for (const sp of this.players.values()) {
       const zone = this.getZoneForPlayer(sp);
@@ -9878,7 +10217,8 @@ export class GameWorld {
             movePathGoalX: proj.x,
             movePathGoalY: proj.y,
             rangedHoldGround: null,
-            returningToSpawn: false
+            returningToSpawn: false,
+            lastResetRegenAt: 0
           },
           proj.attackPower,
           sp,
@@ -10105,17 +10445,44 @@ export class GameWorld {
 
   /**
    * Smoothly walks an unaggroed monster all the way back to its original spawn point `(homeX, homeY)`.
-   * Clears `returningToSpawn` cleanly once it reaches spawn.
+   * Regenerates lost HP while walking home (preventing doorway/leash-kiting chip exploits) and
+   * clears `returningToSpawn` cleanly once it reaches spawn.
    */
   private stepMonsterReturnToSpawn(
     zone: ZoneRuntime,
     mon: ServerMonster,
     walkSpeed: number,
     dtSec: number,
-    nowMs: number
+    nowMs: number,
+    hasObservers = false
   ): void {
-    const homeDist = Math.hypot(mon.x - mon.homeX, mon.y - mon.homeY);
-    if (homeDist <= 0.25) {
+    // Out-of-combat reset regeneration while walking back to spawn
+    if (mon.hp > 0 && mon.hp < mon.maxHp && !mon.isTrainingDummy) {
+      const intervalMs = mon.isWorldBoss ? 1000 : 500;
+      if (mon.lastResetRegenAt === 0 || nowMs - mon.lastResetRegenAt >= intervalMs) {
+        mon.lastResetRegenAt = nowMs;
+        const pct = mon.isWorldBoss ? 0.02 : 0.14;
+        const healAmt = Math.max(1, Math.ceil(mon.maxHp * pct));
+        const prevHp = mon.hp;
+        mon.hp = Math.min(mon.maxHp, mon.hp + healAmt);
+        const healed = mon.hp - prevHp;
+        if (healed > 0 && hasObservers) {
+          this.emitEffect(zone.id, {
+            kind: 'heal',
+            fromX: mon.x,
+            fromY: mon.y,
+            toX: mon.x,
+            toY: mon.y - 0.35,
+            value: healed,
+            text: `+${healed}`,
+            color: '#6ee787',
+            timestamp: nowMs
+          });
+        }
+      }
+    }
+
+    const finishReturn = (): void => {
       mon.x = mon.homeX;
       mon.y = mon.homeY;
       mon.returningToSpawn = false;
@@ -10123,7 +10490,30 @@ export class GameWorld {
       mon.movePathUpdatedAt = 0;
       mon.idleTargetX = null;
       mon.idleTargetY = null;
+      mon.lastResetRegenAt = 0;
+      if (mon.hp > 0 && mon.hp < mon.maxHp && !mon.isWorldBoss && !mon.isTrainingDummy) {
+        const healed = mon.maxHp - mon.hp;
+        mon.hp = mon.maxHp;
+        if (healed > 0 && hasObservers) {
+          this.emitEffect(zone.id, {
+            kind: 'heal',
+            fromX: mon.x,
+            fromY: mon.y,
+            toX: mon.x,
+            toY: mon.y - 0.35,
+            value: healed,
+            text: `+${healed}`,
+            color: '#6ee787',
+            timestamp: nowMs
+          });
+        }
+      }
       mon.idleWaitUntil = nowMs + 1400 + Math.floor(this.rng() * 2200);
+    };
+
+    const homeDist = Math.hypot(mon.x - mon.homeX, mon.y - mon.homeY);
+    if (homeDist <= 0.25) {
+      finishReturn();
       return;
     }
 
@@ -10141,11 +10531,7 @@ export class GameWorld {
       { stopDist: 0.12 }
     );
     if (!moved && Math.hypot(mon.x - mon.homeX, mon.y - mon.homeY) <= 0.28) {
-      mon.x = mon.homeX;
-      mon.y = mon.homeY;
-      mon.returningToSpawn = false;
-      mon.movePath.length = 0;
-      mon.idleWaitUntil = nowMs + 1400 + Math.floor(this.rng() * 2200);
+      finishReturn();
     }
   }
 
@@ -10489,14 +10875,21 @@ export class GameWorld {
       }
 
       const hadTargetBefore = Boolean(mon.targetPlayerId);
+      const homeDistNow = Math.hypot(mon.x - mon.homeX, mon.y - mon.homeY);
+      const isInstancedArena = Boolean(zone.pq || zone.rift || zone.trial);
+      const maxHomeTether = mon.isBoss || mon.isWorldBoss ? MONSTER_BOSS_HOME_TETHER_RANGE : MONSTER_HOME_TETHER_RANGE;
+      const exceededHomeTether = !isInstancedArena && homeDistNow > maxHomeTether;
+
       const leashRange = Math.max(tpl.aggroRange + 6.0, 12.0);
       const validPlayerById = new Map<string, ServerPlayer>();
-      for (const p of zonePlayers) {
-        if (Math.hypot(mon.x - p.state.x, mon.y - p.state.y) <= leashRange) {
-          validPlayerById.set(p.state.id, p);
+      if (!exceededHomeTether) {
+        for (const p of zonePlayers) {
+          if (Math.hypot(mon.x - p.state.x, mon.y - p.state.y) <= leashRange) {
+            validPlayerById.set(p.state.id, p);
+          }
         }
       }
-      // Prune players who left, died, or escaped beyond leash distance from the aggro table
+      // Prune players who left, died, escaped beyond leash distance, or pulled monster past its home tether
       for (const pid of Array.from(mon.threatTable.keys())) {
         if (!validPlayerById.has(pid)) {
           mon.threatTable.delete(pid);
@@ -10540,15 +10933,15 @@ export class GameWorld {
         mon.targetPlayerId = targetSp ? targetSp.state.id : null;
       }
 
-      // If the monster just lost its active target (player left zone, died, or outran leash),
-      // unaggro cleanly and send it walking all the way back to its spawn point!
-      if (hadTargetBefore && !targetSp) {
+      // If the monster just lost its active target (player left zone, died, outran leash, or exceeded home tether),
+      // unaggro cleanly and send it walking all the way back to its spawn point while regenerating HP!
+      if ((hadTargetBefore || exceededHomeTether) && !targetSp) {
         this.disengageMonsterToSpawn(mon);
       }
 
       // 3. Fallback proximity aggro when aggro table is empty (skip while returning to spawn so
       // monsters walking back away from zone entrances don't instantly re-clump on returning players!)
-      if (!targetSp && !mon.returningToSpawn) {
+      if (!targetSp && !mon.returningToSpawn && !exceededHomeTether) {
         mon.targetPlayerId = null;
         let closestDist = tpl.aggroRange + 1;
         for (const p of zonePlayers) {
@@ -10572,8 +10965,8 @@ export class GameWorld {
           mon.idleWaitUntil = nowMs + 1000 + Math.floor(this.rng() * 2800);
         }
         if (mon.returningToSpawn) {
-          // Smoothly walk all the way back to original spawn point after unaggroing
-          this.stepMonsterReturnToSpawn(zone, mon, walkSpeed, dtSec, nowMs);
+          // Smoothly walk all the way back to original spawn point after unaggroing (recovering HP)
+          this.stepMonsterReturnToSpawn(zone, mon, walkSpeed, dtSec, nowMs, true);
         } else if (homeDist > 4.2) {
           // Gently stroll back toward home territory if passively displaced
           mon.idleTargetX = null;
@@ -11152,6 +11545,7 @@ export class GameWorld {
         maxHp: sp.state.maxHp,
         shieldHp: sp.state.shieldHp,
         partyId: sp.state.partyId,
+        guildId: sp.state.guildId ?? null,
         guildTag: sp.state.guildTag ?? null,
         guildColor: sp.state.guildColor ?? null,
         weaponUpgrade: sp.state.equipment.weapon?.upgradeLevel ?? 0,

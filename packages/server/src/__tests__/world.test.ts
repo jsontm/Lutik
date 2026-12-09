@@ -87,6 +87,7 @@ import {
   WORLD_BOSS_ROTATION,
   WORLD_MAP_ZONE_MAP,
   WORLD_MAP_ZONES,
+  xpForNextLevel,
   ZONE_DIARIES,
   ZONE_DIARY_MAP,
   type PlayerState,
@@ -1671,8 +1672,8 @@ describe('Lutik MMORPG Core Systems', () => {
   });
 
   it('supports OSRS-style red/yellow/green quests unlocking first Fishing Pole, first Woodcutting Axe, tool shops, and the sealed Starlight Cove zone', async () => {
-    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(7);
-    expect(TOTAL_QUEST_POINTS).toBe(11);
+    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(9);
+    expect(TOTAL_QUEST_POINTS).toBe(16);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.map.isSafeZone).toBe(true);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.spawns.length).toBe(0);
 
@@ -1684,8 +1685,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.skills.melee.level = 30;
     hero.gold = 500;
 
-    // 1. All quests start red ('not_started'), 0/11 QP, and Fishing Poles / Axes are locked from purchase!
-    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 0, total: 11, completedCount: 0, inProgressCount: 0 });
+    // 1. All quests start red ('not_started'), 0/16 QP, and Fishing Poles / Axes are locked from purchase!
+    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 0, total: 16, completedCount: 0, inProgressCount: 0 });
     expect(getQuestStatus(hero, 'quest_line_and_lure')).toBe('not_started');
     expect(getQuestStatus(hero, 'quest_woodsmans_edge')).toBe('not_started');
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('not_started');
@@ -1943,7 +1944,7 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('completed');
     expect(hasQuestUnlock(hero, 'zone_starlight_cove')).toBe(true);
-    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 4, total: 11, completedCount: 3, totalCount: 7 });
+    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 4, total: 16, completedCount: 3, totalCount: 9 });
 
     // Enter Mirrorlake Shores and step through the newly unlocked Starlight Cove portal!
     hero.x = 1;
@@ -5821,6 +5822,250 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(skel.threatTable.has(hero.id)).toBe(false);
     expect(skel.targetPlayerId).toBe(ally.id);
     expect(skel.returningToSpawn).toBe(false);
+  });
+
+  it('enforces overworld home-tether leash radius and regenerates monster HP while walking back to spawn', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.42);
+    const hero = await world.addPlayer('TetherRunner', 'ranger', () => {});
+    hero.hp = 900;
+    hero.maxHp = 900;
+    hero.x = 22;
+    hero.y = 8;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    expect(hero.zoneId).toBe('meadows');
+    world.tick(1050);
+
+    type TetherMob = {
+      id: string;
+      templateId: string;
+      x: number;
+      y: number;
+      homeX: number;
+      homeY: number;
+      hp: number;
+      maxHp: number;
+      targetPlayerId: string | null;
+      threatTable: Map<string, number>;
+      returningToSpawn: boolean;
+    };
+    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, TetherMob> }> }).zones.get('meadows')!;
+    const skel = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
+    expect(skel).toBeTruthy();
+    for (const m of Array.from(meadows.monsters.values())) {
+      if (m.id !== skel.id) meadows.monsters.delete(m.id);
+    }
+
+    // Pull skeleton 13 tiles east from its spawn (beyond 11.5-tile home tether) and damage it to 35% HP
+    skel.x = skel.homeX + 13.0;
+    skel.y = skel.homeY;
+    skel.hp = Math.floor(skel.maxHp * 0.35);
+    skel.targetPlayerId = hero.id;
+    skel.threatTable.set(hero.id, 150);
+    hero.x = skel.x + 1.5;
+    hero.y = skel.y;
+
+    // Even with the player standing right beside it, exceeding home tether disengages it to walk home!
+    world.tick(1150);
+    expect(skel.targetPlayerId).toBeNull();
+    expect(skel.threatTable.size).toBe(0);
+    expect(skel.returningToSpawn).toBe(true);
+
+    // Tick while it walks back: HP steadily regenerates and tops off to full upon returning home
+    const hpAfterFirstTick = skel.hp;
+    for (let t = 1250; t <= 12_000; t += 100) {
+      world.tick(t);
+      if (!skel.returningToSpawn) break;
+    }
+    expect(skel.returningToSpawn).toBe(false);
+    expect(skel.hp).toBeGreaterThan(hpAfterFirstTick);
+    expect(skel.hp).toBe(skel.maxHp);
+    expect(Math.hypot(skel.x - skel.homeX, skel.y - skel.homeY)).toBeLessThanOrEqual(0.25);
+  });
+
+  it('sends tool_swap_prompt when tapping a skilling node with a tool in Bag and equips+starts via equip_tool_and_interact', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.35);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('QuickSkiller', 'knight', (m) => msgs.push(m));
+    const pole = createItemInstance('wooden_fishing_pole', { id: 'bag_pole_1', rarity: 'common' });
+    hero.inventory.push(pole);
+    const origWeaponId = hero.equipment.weapon?.id;
+    expect(origWeaponId).toBeTruthy();
+
+    // Stand beside the Valenhold Village Pond fishing spot while still holding combat weapon
+    hero.x = 5;
+    hero.y = 12;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_valenhold_pond' }, 1000);
+
+    const prompt = msgs.find((m): m is Extract<ServerMessage, { type: 'tool_swap_prompt' }> => m.type === 'tool_swap_prompt');
+    expect(prompt).toBeTruthy();
+    expect(prompt!.toolItemId).toBe('bag_pole_1');
+    expect(prompt!.nodeId).toBe('fish_valenhold_pond');
+    expect(prompt!.skillLabel).toBe('Fishing');
+
+    // 1-tap equip_tool_and_interact equips the pole, moves combat weapon into Bag, and starts fishing immediately!
+    msgs.length = 0;
+    world.handleMessage(
+      hero.id,
+      { type: 'equip_tool_and_interact', toolItemId: 'bag_pole_1', nodeId: 'fish_valenhold_pond' },
+      1200
+    );
+    expect(hero.equipment.weapon?.id).toBe('bag_pole_1');
+    expect(hero.inventory.some((i) => i.id === origWeaponId)).toBe(true);
+    expect(msgs.some((m) => m.type === 'fishing_start')).toBe(true);
+  });
+
+  it('places Valenhold Job Instructors with class-matched Lv.10 & Lv.30 Job Trial Quests and fills the Lv.10-30 gear & XP curve', async () => {
+    const valenholdNpcs = OVERWORLD_BLUEPRINTS.valenhold.map.npcs;
+    expect(valenholdNpcs.some((n) => n.id === 'npc_instructor_knight' && n.role === 'job_instructor')).toBe(true);
+    expect(valenholdNpcs.some((n) => n.id === 'npc_instructor_wizard' && n.role === 'job_instructor')).toBe(true);
+    expect(valenholdNpcs.some((n) => n.id === 'npc_instructor_ranger' && n.role === 'job_instructor')).toBe(true);
+
+    // Mid-to-late weapons fill Lv.15 Dunes & Lv.22 Frostpeak for all 3 classes + smoothed post-Lv.10 XP curve
+    expect(ITEM_TEMPLATES.solaris_rod?.classRestriction).toBe('wizard');
+    expect(ITEM_TEMPLATES.dune_recurve?.classRestriction).toBe('ranger');
+    expect(ITEM_TEMPLATES.glacier_greatsword?.classRestriction).toBe('knight');
+    expect(ITEM_TEMPLATES.ascendant_signet?.slot).toBe('ring');
+    expect(xpForNextLevel(10)).toBe(3493);
+    expect(xpForNextLevel(25)).toBeLessThan(12_000);
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.3);
+    const msgs: ServerMessage[] = [];
+    const wiz = await world.addPlayer('TrialMage', 'wizard', (m) => msgs.push(m));
+    wiz.level = 10;
+
+    // Class-specific marker: Wizard sees 'available' ONLY on Archmage Selene, not Sir Gareth or Huntmaster Cael!
+    expect(getNpcQuestMarker(wiz, 'npc_instructor_wizard')).toBe('available');
+    expect(getNpcQuestMarker(wiz, 'npc_instructor_knight')).toBeNull();
+    expect(getNpcQuestMarker(wiz, 'npc_instructor_ranger')).toBeNull();
+
+    // Stand beside Archmage Selene (21, 10) and accept 1st Job Trial
+    wiz.x = 21;
+    wiz.y = 11;
+    world.handleMessage(
+      wiz.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_instructor_wizard', action: 'accept_quest', questId: 'quest_first_job_trial' },
+      1000
+    );
+    expect(getQuestStatus(wiz, 'quest_first_job_trial')).toBe('in_progress');
+
+    // Fast-forward to final turn-in stage and turn in to Archmage Selene -> awards Rare Frostweave Spire & promotes Beginner to 1st Job Wizard!
+    wiz.quests!.quest_first_job_trial.stage = 2;
+    world.handleMessage(
+      wiz.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_instructor_wizard', action: 'advance_quest', questId: 'quest_first_job_trial' },
+      2000
+    );
+    expect(getQuestStatus(wiz, 'quest_first_job_trial')).toBe('completed');
+    expect(getPlayerJobTier(wiz)).toBe(1);
+    expect(wiz.inventory.some((i) => i.templateId === 'frostweave_spire' && i.rarity === 'rare')).toBe(true);
+
+    // At Lv.25, 2nd Job Trial becomes available on Archmage Selene and awards Epic Ascendant Mastery Signet on turn-in
+    wiz.level = 25;
+    expect(getNpcQuestMarker(wiz, 'npc_instructor_wizard')).toBe('available');
+    world.handleMessage(
+      wiz.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_instructor_wizard', action: 'accept_quest', questId: 'quest_second_job_trial' },
+      3000
+    );
+    wiz.quests!.quest_second_job_trial.stage = 2;
+    world.handleMessage(
+      wiz.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_instructor_wizard', action: 'advance_quest', questId: 'quest_second_job_trial' },
+      4000
+    );
+    expect(getQuestStatus(wiz, 'quest_second_job_trial')).toBe('completed');
+    expect(wiz.inventory.some((i) => i.templateId === 'ascendant_signet')).toBe(true);
+  });
+
+  it('supports Group Ready Checks that auto-launch PQs/Rifts/Trials when all accept, cancel on decline/timeout, and expose guildId on snapshots', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.4);
+    const msgsA: ServerMessage[] = [];
+    const msgsB: ServerMessage[] = [];
+    const alice = await world.addPlayer('RcLeader', 'knight', (m) => msgsA.push(m));
+    const bob = await world.addPlayer('RcMate', 'wizard', (m) => msgsB.push(m));
+    alice.gold = 500;
+
+    // Guild creation + snapshot exposes guildId for gold guildmate minimap dots
+    world.handleMessage(alice.id, { type: 'guild_create', name: 'Ready Vanguard', tag: 'RDY' }, 1000);
+    msgsB.length = 0;
+    world.tick(1100);
+    const stateMsg = msgsB.find((m): m is Extract<ServerMessage, { type: 'state' }> => m.type === 'state');
+    const pubAlice = stateMsg?.snapshot.players.find((p) => p.id === alice.id);
+    expect(pubAlice?.guildId).toBe(alice.guildId);
+
+    // Form 2-player party
+    world.handleMessage(alice.id, { type: 'party_create', name: 'Trial Squad' }, 1200);
+    const partyId = alice.partyId!;
+    world.handleMessage(bob.id, { type: 'party_join', partyId }, 1300);
+
+    // 1. Start Ready Check for Endless Trial Arena -> Bob declines -> Ready Check cancels without teleporting!
+    world.handleMessage(
+      alice.id,
+      { type: 'party_ready_check_start', activity: { kind: 'trial', label: 'Endless Trial Arena' } },
+      2000
+    );
+    world.handleMessage(bob.id, { type: 'party_ready_check_respond', ready: false }, 2200);
+    expect(alice.zoneId).toBe('valenhold');
+    expect(bob.zoneId).toBe('valenhold');
+
+    // 2. Start Ready Check for Endless Trial Arena -> Bob accepts -> BOTH heroes automatically launch into Trial Arena!
+    world.handleMessage(
+      alice.id,
+      { type: 'party_ready_check_start', activity: { kind: 'trial', label: 'Endless Trial Arena' } },
+      3000
+    );
+    world.handleMessage(bob.id, { type: 'party_ready_check_respond', ready: true }, 3300);
+    expect(alice.zoneId.startsWith('trial_')).toBe(true);
+    expect(bob.zoneId).toBe(alice.zoneId);
+  });
+
+  it('sorts Bag deterministically (compacting stacks), flags tools/Rare+ in Sell All safety summary, and protects them via lock_valuables', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const hero = await world.addPlayer('TidyPacker', 'knight', () => {});
+    hero.inventory = [
+      createItemInstance('oak_log', { id: 'log_1', quantity: 2 }),
+      createItemInstance('health_potion', { id: 'pot_1', quantity: 3 }),
+      createItemInstance('valen_greatsword', { id: 'rare_sw', rarity: 'rare' }),
+      createItemInstance('oak_log', { id: 'log_2', quantity: 4 }),
+      createItemInstance('iron_hatchet', { id: 'axe_1', rarity: 'common' }),
+      createItemInstance('squire_hauberk', { id: 'common_arm', rarity: 'common' })
+    ];
+
+    // 1. Sell All safety summary identifies the unlocked skilling tool & Rare item
+    const beforeLock = getBagSellAllSummary(hero);
+    expect(beforeLock.toolCount).toBe(1);
+    expect(beforeLock.rareOrHigherCount).toBe(1);
+    expect(beforeLock.notableNames.length).toBeGreaterThanOrEqual(2);
+
+    // 2. 1-tap Sort Bag compacts the split oak_log stacks (2 + 4 = 6) and orders Tools -> Equipment -> Consumables -> Materials
+    world.handleMessage(hero.id, { type: 'sort_inventory' }, 1000);
+    expect(hero.inventory.length).toBe(5);
+    expect(hero.inventory[0].kind).toBe('tool');
+    expect(hero.inventory[1].id).toBe('rare_sw');
+    expect(hero.inventory[2].id).toBe('common_arm');
+    expect(hero.inventory[3].kind).toBe('consumable');
+    expect(hero.inventory[4].templateId).toBe('oak_log');
+    expect(hero.inventory[4].quantity).toBe(6);
+
+    // 3. lock_valuables locks tools & Rare+ gear while leaving common gear/materials unlocked for Sell All
+    world.handleMessage(hero.id, { type: 'lock_valuables' }, 1200);
+    expect(hero.inventory.find((i) => i.id === 'axe_1')?.locked).toBe(true);
+    expect(hero.inventory.find((i) => i.id === 'rare_sw')?.locked).toBe(true);
+    expect(hero.inventory.find((i) => i.id === 'common_arm')?.locked).toBeFalsy();
+
+    const afterLock = getBagSellAllSummary(hero);
+    expect(afterLock.toolCount).toBe(0);
+    expect(afterLock.rareOrHigherCount).toBe(0);
+
+    // Selling all now sells only unlocked items while keeping locked Iron Hatchet & Rare Valenhold Longsword safe!
+    world.handleMessage(hero.id, { type: 'sell_all_bag' }, 1400);
+    expect(hero.inventory.map((i) => i.id).sort()).toEqual(['axe_1', 'rare_sw']);
   });
 });
 

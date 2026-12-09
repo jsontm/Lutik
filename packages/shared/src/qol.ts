@@ -1,7 +1,7 @@
 import { getCollectionLogSummary, hasDiaryPerk } from './diaries.js';
-import { getEffectiveItemStats } from './items.js';
+import { getEffectiveItemStats, ITEM_TEMPLATES } from './items.js';
 import { getPlayerQuestPoints } from './quests.js';
-import type { DamageSkinId, ItemInstance, PlayerState, StatBlock } from './types.js';
+import type { DamageSkinId, EquipSlot, ItemInstance, PlayerState, Rarity, StatBlock } from './types.js';
 
 export interface DamageSkinDef {
   id: DamageSkinId;
@@ -174,13 +174,65 @@ export function isBagSellAllItem(item: ItemInstance): boolean {
   return !item.locked;
 }
 
+const RARE_OR_HIGHER_RARITIES = new Set<Rarity>(['rare', 'epic', 'mythic']);
+
+const RARITY_SORT_RANK: Record<Rarity, number> = {
+  mythic: 5,
+  epic: 4,
+  rare: 3,
+  uncommon: 2,
+  common: 1
+};
+
+const KIND_SORT_RANK: Record<ItemInstance['kind'], number> = {
+  tool: 0,
+  equipment: 1,
+  consumable: 2,
+  material: 3
+};
+
+const SLOT_SORT_RANK: Record<EquipSlot, number> = {
+  weapon: 0,
+  offhand: 1,
+  helm: 2,
+  armor: 3,
+  cape: 4,
+  gloves: 5,
+  boots: 6,
+  ring: 7,
+  amulet: 8
+};
+
+/**
+ * Identifies items worth protecting before a bulk "Sell All" action:
+ * skilling tools, Rare+ items, upgraded (+1+) gear, or scrolled gear.
+ */
+export function isValuableBagItem(item: ItemInstance): boolean {
+  if (item.kind === 'tool') return true;
+  if (RARE_OR_HIGHER_RARITIES.has(item.rarity)) return true;
+  if (item.upgradeLevel > 0 || (item.scrollSuccesses ?? 0) > 0) return true;
+  return false;
+}
+
 export function getBagSellAllSummary(
   player: Pick<PlayerState, 'inventory' | 'claimedDiaries'>
-): { count: number; totalGold: number; itemIds: string[] } {
+): {
+  count: number;
+  totalGold: number;
+  itemIds: string[];
+  toolCount: number;
+  rareOrHigherCount: number;
+  upgradedCount: number;
+  notableNames: string[];
+} {
   const diaryMult = hasDiaryPerk(player, 'valenhold_sell_bonus') ? 1.15 : 1;
   let count = 0;
   let totalGold = 0;
+  let toolCount = 0;
+  let rareOrHigherCount = 0;
+  let upgradedCount = 0;
   const itemIds: string[] = [];
+  const notableNames: string[] = [];
 
   for (const item of player.inventory) {
     if (!isBagSellAllItem(item)) continue;
@@ -190,9 +242,90 @@ export function getBagSellAllSummary(
     count += qty;
     totalGold += unitVal * qty;
     itemIds.push(item.id);
+
+    let notable = false;
+    if (item.kind === 'tool') {
+      toolCount += qty;
+      notable = true;
+    }
+    if (RARE_OR_HIGHER_RARITIES.has(item.rarity)) {
+      rareOrHigherCount += qty;
+      notable = true;
+    }
+    if (item.upgradeLevel > 0 || (item.scrollSuccesses ?? 0) > 0) {
+      upgradedCount += qty;
+      notable = true;
+    }
+    if (notable && notableNames.length < 3) {
+      notableNames.push(item.upgradeLevel > 0 ? `${item.name} +${item.upgradeLevel}` : item.name);
+    }
   }
 
-  return { count, totalGold, itemIds };
+  return { count, totalGold, itemIds, toolCount, rareOrHigherCount, upgradedCount, notableNames };
+}
+
+/**
+ * Deterministically compacts split stackable items and sorts the player's Bag:
+ * Skilling Tools -> Equipment (by rarity, upgrade, slot) -> Consumables -> Materials/Scrolls.
+ * Locked items sort first inside their category so favorites stay easy to find.
+ */
+export function sortPlayerInventory(inventory: ItemInstance[]): ItemInstance[] {
+  // 1. Compact any split stacks of identical stackable items (preserving locked separation)
+  const merged: ItemInstance[] = [];
+  for (const item of inventory) {
+    const tpl = ITEM_TEMPLATES[item.templateId];
+    if (tpl?.stackable) {
+      const existing = merged.find(
+        (m) =>
+          m.templateId === item.templateId &&
+          m.rarity === item.rarity &&
+          Boolean(m.locked) === Boolean(item.locked)
+      );
+      if (existing) {
+        existing.quantity += Math.max(1, item.quantity);
+      } else {
+        merged.push({ ...item, quantity: Math.max(1, item.quantity) });
+      }
+    } else {
+      merged.push(item);
+    }
+  }
+
+  // 2. Sort cleanly by category -> locked -> rarity/tier/slot -> name
+  merged.sort((a, b) => {
+    const kindDiff = (KIND_SORT_RANK[a.kind] ?? 9) - (KIND_SORT_RANK[b.kind] ?? 9);
+    if (kindDiff !== 0) return kindDiff;
+
+    const lockDiff = (b.locked ? 1 : 0) - (a.locked ? 1 : 0);
+    if (lockDiff !== 0) return lockDiff;
+
+    if (a.kind === 'tool' && b.kind === 'tool') {
+      const tplA = ITEM_TEMPLATES[a.templateId];
+      const tplB = ITEM_TEMPLATES[b.templateId];
+      const toolKindDiff = (tplA?.toolKind ?? '').localeCompare(tplB?.toolKind ?? '');
+      if (toolKindDiff !== 0) return toolKindDiff;
+      const tierDiff = (tplB?.toolTier ?? 0) - (tplA?.toolTier ?? 0);
+      if (tierDiff !== 0) return tierDiff;
+    }
+
+    const rarDiff = (RARITY_SORT_RANK[b.rarity] ?? 0) - (RARITY_SORT_RANK[a.rarity] ?? 0);
+    if (rarDiff !== 0) return rarDiff;
+
+    const upgDiff = (b.upgradeLevel ?? 0) - (a.upgradeLevel ?? 0);
+    if (upgDiff !== 0) return upgDiff;
+
+    if (a.kind === 'equipment' && b.kind === 'equipment') {
+      const slotA = a.slot ? (SLOT_SORT_RANK[a.slot] ?? 99) : 99;
+      const slotB = b.slot ? (SLOT_SORT_RANK[b.slot] ?? 99) : 99;
+      if (slotA !== slotB) return slotA - slotB;
+    }
+
+    const nameDiff = a.name.localeCompare(b.name);
+    if (nameDiff !== 0) return nameDiff;
+    return b.quantity - a.quantity;
+  });
+
+  return merged;
 }
 
 export interface StatDeltaEntry {

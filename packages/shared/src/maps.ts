@@ -337,9 +337,11 @@ function buildValenhold(): ZoneBlueprint {
   paintRect(tiles, 8, 7, 10, 8, 'path');
   // Sanctuary yard (Sister Elara)
   paintRect(tiles, 14, 6, 16, 8, 'path');
-  // Training ground yard & south-east shop yard (Bram)
+  // Training ground yard, south-east shop yard (Bram) & Hall of Arms Job Masters pavilion
   paintRect(tiles, 6, 10, 9, 12, 'path');
   paintRect(tiles, 12, 13, 17, 14, 'path');
+  paintRect(tiles, 18, 10, 22, 13, 'stone');
+  tiles[12][19] = 'grass';
 
   // Cozy cobblestone courtyard framing the central healing fountain
   paintRect(tiles, 10, 7, 13, 9, 'stone');
@@ -394,7 +396,7 @@ function buildValenhold(): ZoneBlueprint {
     map: {
       id: 'valenhold',
       name: 'Valenhold Haven',
-      subtitle: 'Safe Town • Forge, Hearth, Training & Party Quests',
+      subtitle: 'Safe Town • Hall of Arms, Forge, Hearth & Party Quests',
       width: w,
       height: h,
       isSafeZone: true,
@@ -465,6 +467,36 @@ function buildValenhold(): ZoneBlueprint {
           sprite: 'npc_exchange',
           dialogue:
             'Welcome to the Valenhold Grand Exchange! List gear, scrolls, herbs & elixirs for other adventurers—even while offline!'
+        },
+        {
+          id: 'npc_instructor_knight',
+          name: 'Sir Gareth (Knight Master)',
+          role: 'job_instructor',
+          x: 19,
+          y: 10,
+          sprite: 'npc_instructor_knight',
+          dialogue:
+            'Stand tall, initiate! Reach Level 10 to advance from Beginner to 1st Job Knight, and Level 30 for Paladin or Dark Knight!'
+        },
+        {
+          id: 'npc_instructor_wizard',
+          name: 'Archmage Selene (Wizard Master)',
+          role: 'job_instructor',
+          x: 21,
+          y: 10,
+          sprite: 'npc_instructor_wizard',
+          dialogue:
+            'The arcane obeys discipline. Train to Level 10 for 1st Job Wizard, then master Fire or Ice at Level 30!'
+        },
+        {
+          id: 'npc_instructor_ranger',
+          name: 'Huntmaster Cael (Bowman Master)',
+          role: 'job_instructor',
+          x: 21,
+          y: 12,
+          sprite: 'npc_instructor_ranger',
+          dialogue:
+            'Trade your slingshot for true ashwood at Level 10 1st Job Bowman, and claim Sharpshooter or Windrunner at Level 30!'
         }
       ],
       resourceNodes: [
@@ -588,7 +620,7 @@ function buildValenhold(): ZoneBlueprint {
           id: 'portal_to_meadows',
           x: 22,
           y: 8,
-          label: 'Whispering Meadows (Lv. 1–4)',
+          label: 'Whispering Meadows (Lv. 1–9)',
           targetZoneId: 'meadows',
           targetX: 2,
           targetY: 9,
@@ -600,7 +632,7 @@ function buildValenhold(): ZoneBlueprint {
           id: 'portal_to_ruins',
           x: 11,
           y: 16,
-          label: 'Ashen Ruins (Lv. 5–8)',
+          label: 'Ashen Ruins (Lv. 10–15)',
           targetZoneId: 'ruins',
           targetX: 11,
           targetY: 2,
@@ -649,7 +681,7 @@ function buildMeadows(): ZoneBlueprint {
     map: {
       id: 'meadows',
       name: 'Whispering Meadows',
-      subtitle: 'Hunting Grounds • Lv. 1–4',
+      subtitle: 'Beginner Hunting Grounds • Lv. 1–9',
       width: w,
       height: h,
       isSafeZone: false,
@@ -702,7 +734,7 @@ function buildMeadows(): ZoneBlueprint {
           id: 'portal_meadows_ruins',
           x: 26,
           y: 9,
-          label: 'Ashen Ruins (Lv. 5–8)',
+          label: 'Ashen Ruins (Lv. 10–15)',
           targetZoneId: 'ruins',
           targetX: 2,
           targetY: 9,
@@ -772,7 +804,7 @@ function buildRuins(): ZoneBlueprint {
     map: {
       id: 'ruins',
       name: 'Ashen Ruins',
-      subtitle: 'Danger Zone • Lv. 5–8 High-Rarity Drops',
+      subtitle: '1st Job Battlegrounds • Lv. 10–15 High-Rarity Drops',
       width: w,
       height: h,
       isSafeZone: false,
@@ -825,7 +857,7 @@ function buildRuins(): ZoneBlueprint {
           id: 'portal_ruins_meadows',
           x: 1,
           y: 9,
-          label: 'Whispering Meadows',
+          label: 'Whispering Meadows (Lv. 1–9)',
           targetZoneId: 'meadows',
           targetX: 25,
           targetY: 9,
@@ -837,7 +869,7 @@ function buildRuins(): ZoneBlueprint {
           id: 'portal_ruins_dunes',
           x: 24,
           y: 9,
-          label: 'Sunscorched Dunes (Lv. 8–11)',
+          label: 'Sunscorched Dunes (Lv. 15–22)',
           targetZoneId: 'sunscorched_dunes',
           targetX: 2,
           targetY: 10,
@@ -1814,7 +1846,7 @@ function buildIronpeak(): ZoneBlueprint {
           id: 'portal_ironpeak_frostpeak',
           x: 13,
           y: 1,
-          label: 'Frostpeak Summit (Lv. 11–14)',
+          label: 'Frostpeak Summit (Lv. 22–30)',
           targetZoneId: 'frostpeak_summit',
           targetX: 6,
           targetY: 17,
@@ -1866,7 +1898,7 @@ function buildSunscorchedDunes(): ZoneBlueprint {
     map: {
       id: 'sunscorched_dunes',
       name: 'Sunscorched Dunes',
-      subtitle: 'Desert Frontier • Lv. 8–11 Mirage Oasis & Nomad Camp',
+      subtitle: 'Desert Frontier • Lv. 15–22 Mirage Oasis & Nomad Camp',
       width: w,
       height: h,
       isSafeZone: false,
@@ -1996,7 +2028,7 @@ function buildSunscorchedDunes(): ZoneBlueprint {
           id: 'portal_dunes_ruins',
           x: 1,
           y: 10,
-          label: 'Ashen Ruins (Lv. 5–8)',
+          label: 'Ashen Ruins (Lv. 10–15)',
           targetZoneId: 'ruins',
           targetX: 23,
           targetY: 9,
@@ -2008,7 +2040,7 @@ function buildSunscorchedDunes(): ZoneBlueprint {
           id: 'portal_dunes_frostpeak',
           x: 14,
           y: 1,
-          label: 'Frostpeak Summit (Lv. 11–14)',
+          label: 'Frostpeak Summit (Lv. 22–30)',
           targetZoneId: 'frostpeak_summit',
           targetX: 22,
           targetY: 17,
@@ -2074,7 +2106,7 @@ function buildFrostpeakSummit(): ZoneBlueprint {
     map: {
       id: 'frostpeak_summit',
       name: 'Frostpeak Summit',
-      subtitle: 'Alpine Endgame • Lv. 11–14 Glacier Wyrms & Rime Knights',
+      subtitle: 'Alpine Proving Grounds • Lv. 22–30 Glacier Wyrms & Rime Knights',
       width: w,
       height: h,
       isSafeZone: false,
@@ -2216,7 +2248,7 @@ function buildFrostpeakSummit(): ZoneBlueprint {
           id: 'portal_frostpeak_dunes',
           x: 22,
           y: 18,
-          label: 'Sunscorched Dunes (Lv. 8–11)',
+          label: 'Sunscorched Dunes (Lv. 15–22)',
           targetZoneId: 'sunscorched_dunes',
           targetX: 14,
           targetY: 2,
