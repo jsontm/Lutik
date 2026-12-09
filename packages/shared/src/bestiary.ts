@@ -129,7 +129,7 @@ function resolveCombatStyle(tpl: MonsterTemplate, isWorldBoss: boolean): Bestiar
 export function getBestiaryEntries(player: Pick<PlayerState, 'bestiaryKills' | 'collectionLog'>): BestiaryEntry[] {
   const entries: BestiaryEntry[] = [];
   for (const tpl of Object.values(MONSTER_TEMPLATES)) {
-    if (tpl.isTrainingDummy) continue;
+    if (tpl.isTrainingDummy || tpl.zoneTags.includes('tutorial_island')) continue;
     const isWorldBoss = Boolean(WORLD_BOSS_BY_TEMPLATE[tpl.id]);
     const primaryZoneTag = isWorldBoss
       ? 'world_boss'

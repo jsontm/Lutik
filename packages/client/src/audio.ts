@@ -494,8 +494,8 @@ class RetroAudio {
     let lfoDepth = 160;
     let targetGain = 0.009;
 
-    if (biome === 'mirrorlake' || biome === 'starlight_cove') {
-      // Gentle lakeside water lapping shimmer
+    if (biome === 'mirrorlake' || biome === 'starlight_cove' || biome === 'tutorial_island') {
+      // Gentle lakeside / coastal water lapping shimmer
       filterType = 'bandpass';
       baseFreq = 520;
       q = 1.4;

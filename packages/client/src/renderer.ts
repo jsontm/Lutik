@@ -845,6 +845,7 @@ export class WorldRenderer {
     const isValenhold = this.map.id === 'valenhold';
     const isMeadows =
       this.map.id === 'meadows' ||
+      this.map.id === 'tutorial_island' ||
       this.map.id === 'briarwood_thicket' ||
       this.map.id === 'goblin_outpost';
     const isCaldera = this.map.id === 'obsidian_caldera' || this.map.id === 'caldera_core';
@@ -1117,6 +1118,67 @@ export class WorldRenderer {
         this.drawWorldLabel(ctx, '🔒 Sealed Path', rx + rw * 0.5, ry + rh * 0.5, '#ffcf86');
       }
       ctx.restore();
+    }
+
+    // Starfall Isle (Tutorial Island) — Pulsing golden ground beacons for the active step
+    if (this.map.id === 'tutorial_island' && this.self?.tutorial && !this.self.tutorial.completed) {
+      const step = this.self.tutorial.step;
+      const beacons: Array<{ x: number; y: number; color: string }> = [];
+      if (step === 'attack' || step === 'ability') {
+        let bestMon = null as (typeof this.snapshot.monsters)[number] | null;
+        let bestDist = Infinity;
+        for (const m of this.snapshot.monsters) {
+          if (m.hp <= 0) continue;
+          const d = Math.hypot(m.x - selfPos.x, m.y - selfPos.y);
+          if (d < bestDist) {
+            bestDist = d;
+            bestMon = m;
+          }
+        }
+        if (bestMon) beacons.push({ x: bestMon.x, y: bestMon.y, color: step === 'ability' ? '#38bdf8' : '#fde047' });
+      } else if (step === 'skills') {
+        for (const node of this.snapshot.resourceNodes) {
+          if (node.depletedUntil <= this.snapshot.serverTime) {
+            beacons.push({ x: node.x, y: node.y, color: '#4ade80' });
+          }
+        }
+      } else if (step === 'depart') {
+        for (const p of this.snapshot.portals) {
+          beacons.push({ x: p.x, y: p.y, color: '#fde047' });
+        }
+      }
+
+      if (beacons.length > 0) {
+        const pulse = 0.5 + 0.5 * Math.sin(now / 260);
+        const bob = Math.sin(now / 240) * 4;
+        ctx.save();
+        for (const b of beacons) {
+          const bx = (b.x + 0.5) * ts;
+          const by = (b.y + 0.55) * ts;
+          const ringR = ts * (0.48 + pulse * 0.16);
+          ctx.strokeStyle = b.color;
+          ctx.globalAlpha = 0.45 + pulse * 0.4;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(bx, by + ts * 0.18, ringR, ringR * 0.52, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Bobbing downward chevron above the objective
+          const ay = by - ts * 0.85 + bob;
+          ctx.globalAlpha = 0.92;
+          ctx.fillStyle = b.color;
+          ctx.strokeStyle = 'rgba(15, 11, 8, 0.85)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(bx, ay + 7);
+          ctx.lineTo(bx - 6, ay - 2);
+          ctx.lineTo(bx + 6, ay - 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
     }
 
     // Monster Telegraphed AoE Slam zones & Directional Charge Lanes (Wild Boar, Ashen Golem, Bosses)
@@ -5175,6 +5237,9 @@ export class WorldRenderer {
       if (id === 'valenhold') {
         return { colors: ['#fbcfe8', '#fde68a', '#f9a8d4'], vx: 14, vy: 16, count: 22, glow: false, shape: 'petal' };
       }
+      if (id === 'tutorial_island') {
+        return { colors: ['#fef08a', '#bae6fd', '#fbcfe8'], vx: 16, vy: 12, count: 24, glow: true, shape: 'petal' };
+      }
       if (id === 'meadows' || id === 'goblin_outpost') {
         return { colors: ['#fef08a', '#dcfce7', '#86efac'], vx: 18, vy: 10, count: 24, glow: false, shape: 'petal' };
       }
@@ -5546,6 +5611,26 @@ export class WorldRenderer {
         cliffDark: '#262930',
         vineColor: '#fb923c',
         moteColor: 'rgba(226, 232, 240, 0.42)',
+        aurora: false,
+        stars: false
+      };
+    }
+    if (id === 'tutorial_island') {
+      return {
+        skyTop: '#16355c',
+        skyMid: '#2b6b96',
+        skyBot: '#6cb2cf',
+        cloudMain: 'rgba(255, 249, 232, 0.34)',
+        cloudShade: 'rgba(125, 191, 224, 0.22)',
+        isletTop: '#4c9e57',
+        isletRock: '#4b5a69',
+        lipTop: '#5cb362',
+        soilBand: '#7a5838',
+        cliffLight: '#6b7785',
+        cliffMid: '#4c5763',
+        cliffDark: '#2f3842',
+        vineColor: '#86efac',
+        moteColor: 'rgba(254, 240, 138, 0.68)',
         aurora: false,
         stars: false
       };

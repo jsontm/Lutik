@@ -30,6 +30,7 @@ import {
   SPELLS,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
+  TUTORIAL_ISLAND_ZONE_ID,
   WORLD_MAP_ZONE_MAP,
   type ActiveBuff,
   type CharacterSlotSummary,
@@ -60,6 +61,7 @@ import {
   type ServerPublicConfig,
   type SignpostTheme,
   type TradeSessionState,
+  type TutorialStepId,
   type UpgradeResult,
   type ZoneMapData,
   type ZoneSnapshot
@@ -162,6 +164,7 @@ const createSlotLabel = document.getElementById('create-slot-label')!;
 const createCharForm = document.getElementById('create-char-form') as HTMLFormElement;
 const heroNameInput = document.getElementById('hero-name') as HTMLInputElement;
 const classGrid = document.getElementById('class-grid')!;
+const createSkipTutorial = document.getElementById('create-skip-tutorial') as HTMLInputElement;
 const createCharSubmit = document.getElementById('create-char-submit') as HTMLButtonElement;
 const createCharError = document.getElementById('create-char-error')!;
 
@@ -367,6 +370,7 @@ const inviteBanner = document.getElementById('invite-banner')!;
 const readyCheckBanner = document.getElementById('ready-check-banner')!;
 const duelBanner = document.getElementById('duel-banner')!;
 const toolSwapPill = document.getElementById('tool-swap-pill')!;
+const tutorialTracker = document.getElementById('tutorial-tracker')!;
 const zoneTransitionOverlay = document.getElementById('zone-transition-overlay')!;
 const zoneTransitionTitle = document.getElementById('zone-transition-title')!;
 const zoneTransitionSub = document.getElementById('zone-transition-sub')!;
@@ -389,8 +393,127 @@ let prevObservedWeaponKind: string | null = null;
 let weaponSwapBackDismissedForToolId: string | null = null;
 let lastToolSwapSig = '';
 let lastReadyCheckSig = '';
+let lastTutorialTrackerSig = '';
 let lastChimingReadyCheckId: string | null = null;
 let zoneFadeHideTimer: number | null = null;
+
+const TUTORIAL_STEP_ORDER: TutorialStepId[] = ['move', 'attack', 'ability', 'skills', 'depart'];
+
+tutorialTracker.addEventListener('click', (ev) => {
+  const target = ev.target as HTMLElement | null;
+  if (!target) return;
+  if (target.closest('[data-tutorial-skip]')) {
+    hapticTap(false);
+    network.send({ type: 'tutorial_skip' });
+    return;
+  }
+  if (target.closest('[data-tutorial-open-skills]')) {
+    hapticTap(false);
+    openGameModal('skills');
+    return;
+  }
+  if (target.closest('[data-tutorial-depart]')) {
+    hapticTap(true);
+    network.send({ type: 'tutorial_complete' });
+  }
+});
+
+function updateTutorialTracker(): void {
+  if (
+    !selfPlayer ||
+    selfPlayer.zoneId !== TUTORIAL_ISLAND_ZONE_ID ||
+    !selfPlayer.tutorial ||
+    selfPlayer.tutorial.completed
+  ) {
+    if (!tutorialTracker.hidden) {
+      tutorialTracker.hidden = true;
+      tutorialTracker.innerHTML = '';
+      lastTutorialTrackerSig = '';
+    }
+    return;
+  }
+
+  const tut = selfPlayer.tutorial;
+  const stepIdx = Math.max(0, TUTORIAL_STEP_ORDER.indexOf(tut.step));
+  const isTouch =
+    gameScreen.classList.contains('is-phone-compact') || window.matchMedia('(pointer: coarse)').matches;
+  const cls = CLASS_DEFS[selfPlayer.classId];
+  const weaponName =
+    selfPlayer.equipment.weapon?.name ?? ITEM_TEMPLATES[cls.beginnerWeaponId]?.name ?? 'Training Weapon';
+  const movedDisplay = Math.min(4, Math.floor(tut.movedTiles ?? 0));
+  const hitsDisplay = Math.min(3, tut.attacksLanded ?? 0);
+
+  const sig = `${tut.step}|${movedDisplay}|${hitsDisplay}|${weaponName}|${isTouch ? '1' : '0'}`;
+  if (sig === lastTutorialTrackerSig) return;
+  lastTutorialTrackerSig = sig;
+
+  let title = '';
+  let desc = '';
+  let progressText = '';
+  let actionHtml = '';
+
+  switch (tut.step) {
+    case 'move':
+      title = 'Movement & Controls';
+      desc = isTouch
+        ? 'Drag the left Thumbstick (or tap the ground) to explore Starfall Isle.'
+        : 'Use WASD / Arrow Keys (or click the ground) to walk around Starfall Isle.';
+      progressText = `${movedDisplay}/4 steps`;
+      break;
+    case 'attack':
+      title = 'Basic Attacks';
+      desc = isTouch
+        ? `Head north to the Training Yard & tap ATK to strike a Dummy with your ${weaponName}.`
+        : `Head north to the Training Yard & press Space (or click a Dummy) with your ${weaponName}.`;
+      progressText = `${hitsDisplay}/3 hits`;
+      break;
+    case 'ability':
+      title = 'Beginner Abilities';
+      desc = isTouch
+        ? `Tap a Beginner Ability orb on the right arc to unleash a skill! (1st Job unlocks at Lv.${FIRST_JOB_UNLOCK_LEVEL})`
+        : `Press 1, 2, or 3 (or click an Ability slot) to cast a Beginner Ability! (1st Job unlocks at Lv.${FIRST_JOB_UNLOCK_LEVEL})`;
+      progressText = '0/1 cast';
+      break;
+    case 'skills':
+      title = 'Gathering & Skills';
+      desc = isTouch
+        ? 'Head south to gather Sunleaf Herbs or Starfall Runes (tap GATHER), or open Skills to inspect unlocks.'
+        : 'Head south to gather Sunleaf Herbs or Starfall Runes (press E), or open Skills (K) to view unlocks.';
+      progressText = 'Gather a node or inspect Skills';
+      actionHtml = '<button type="button" class="btn-secondary btn-xs" data-tutorial-open-skills>Open Skills</button>';
+      break;
+    case 'depart':
+      title = 'Sail to Valenhold Haven';
+      desc =
+        'Training complete! Step onto the East Harbor Pier (or sail now) for +40g & +60 XP. You cannot return to Starfall Isle.';
+      progressText = 'Ready to depart!';
+      actionHtml =
+        '<button type="button" class="btn-primary btn-xs" data-tutorial-depart>⛵ Set Sail</button>';
+      break;
+  }
+
+  const dotsHtml = TUTORIAL_STEP_ORDER.map((s, idx) => {
+    const clsName = idx < stepIdx ? 'is-done' : idx === stepIdx ? 'is-active' : '';
+    return `<span class="tutorial-dot ${clsName}" title="Step ${idx + 1}: ${s}"></span>`;
+  }).join('');
+
+  tutorialTracker.hidden = false;
+  tutorialTracker.innerHTML = `
+    <div class="tutorial-tracker-head">
+      <div class="tutorial-tracker-title-row">
+        <span class="tutorial-step-pill">${stepIdx + 1}/5</span>
+        <span class="tutorial-step-title">${escapeHudHtml(title)}</span>
+      </div>
+      <button type="button" class="tutorial-skip-btn" data-tutorial-skip title="Skip Tutorial Island and sail directly to Valenhold Haven">Skip ⏭</button>
+    </div>
+    <div class="tutorial-dots-row" aria-hidden="true">${dotsHtml}</div>
+    <div class="tutorial-tracker-desc">${escapeHudHtml(desc)}</div>
+    <div class="tutorial-tracker-actions">
+      <span class="tutorial-tracker-progress">${escapeHudHtml(progressText)}</span>
+      ${actionHtml}
+    </div>
+  `;
+}
 let characterSubTab: 'gear' | 'style' = 'gear';
 let pendingDuelInvite: {
   requesterId: string;
@@ -457,6 +580,7 @@ function triggerZoneTransition(zoneName: string, subtitle?: string, zoneId?: str
     zoneFadeHideTimer = null;
   }
   const tintMap: Record<string, string> = {
+    tutorial_island: 'radial-gradient(circle at 50% 45%, rgba(30, 68, 92, 0.44), rgba(10, 18, 28, 0.84))',
     valenhold: 'radial-gradient(circle at 50% 45%, rgba(42, 34, 18, 0.44), rgba(10, 10, 14, 0.84))',
     meadows: 'radial-gradient(circle at 50% 45%, rgba(22, 48, 30, 0.44), rgba(8, 14, 10, 0.84))',
     briarwood_thicket: 'radial-gradient(circle at 50% 45%, rgba(18, 44, 24, 0.48), rgba(7, 13, 9, 0.86))',
@@ -1371,6 +1495,14 @@ function setupLobbyEvents(): void {
     showLobbyView('characters');
   });
 
+  const syncCreateSubmitLabel = (): void => {
+    createCharSubmit.textContent = createSkipTutorial.checked
+      ? 'Create Character & Enter Valenhold'
+      : 'Create Character & Sail to Starfall Isle';
+  };
+  createSkipTutorial.addEventListener('change', syncCreateSubmitLabel);
+  syncCreateSubmitLabel();
+
   createCharForm.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     if (!activeSession) return;
@@ -1390,7 +1522,8 @@ function setupLobbyEvents(): void {
       const res = await onlineCreateCharacter(activeSession, {
         name,
         classId: selectedClass,
-        slotIndex: pendingCreateSlotIndex
+        slotIndex: pendingCreateSlotIndex,
+        skipTutorial: createSkipTutorial.checked
       });
       activeSession.characters = res.characters;
       heroNameInput.value = '';
@@ -1400,7 +1533,7 @@ function setupLobbyEvents(): void {
       createCharError.hidden = false;
     } finally {
       createCharSubmit.disabled = false;
-      createCharSubmit.textContent = 'Create Character & Enter Valenhold';
+      syncCreateSubmitLabel();
     }
   });
 
@@ -1530,6 +1663,8 @@ function renderCharacterSelect(): void {
         pendingCreateSlotIndex = slot;
         createSlotLabel.textContent = `New Character • Slot ${slot + 1} of ${maxSlots}`;
         heroNameInput.value = '';
+        createSkipTutorial.checked = false;
+        createCharSubmit.textContent = 'Create Character & Sail to Starfall Isle';
         showLobbyView('create');
         heroNameInput.focus();
       });
@@ -1598,8 +1733,11 @@ async function returnToCharacterSelect(): Promise<void> {
   weaponSwapBackDismissedForToolId = null;
   toolSwapPill.hidden = true;
   readyCheckBanner.hidden = true;
+  tutorialTracker.hidden = true;
+  tutorialTracker.innerHTML = '';
   lastToolSwapSig = '';
   lastReadyCheckSig = '';
+  lastTutorialTrackerSig = '';
   music.setZone('lobby');
   audio.setBiomeAmbience('lobby');
   syncMusicUi();
@@ -1627,7 +1765,11 @@ function buildClassPicker(): void {
     card.setAttribute('role', 'radio');
     card.setAttribute('aria-checked', String(cls.id === selectedClass));
 
-    const sprite = atlas.classes.get(cls.id)!;
+    // Render Beginner preview actually holding their Lv.1 training weapon (Wooden Stick / Toy Wand / Slingshot)
+    const sprite = getCharacterSprite(cls.id, 'idle', {
+      weapon: cls.beginnerWeaponId,
+      armor: cls.starterArmorId
+    });
     const preview = document.createElement('canvas');
     preview.width = sprite.width;
     preview.height = sprite.height;
@@ -1641,6 +1783,7 @@ function buildClassPicker(): void {
     top.appendChild(preview);
 
     const begWeaponName = ITEM_TEMPLATES[cls.beginnerWeaponId]?.name ?? 'Training Weapon';
+    const begWeaponIcon = getItemSpriteDataUrl(cls.beginnerWeaponId);
     const titleWrap = document.createElement('div');
     titleWrap.innerHTML = `
       <div class="class-card-name">${cls.name}</div>
@@ -1655,7 +1798,7 @@ function buildClassPicker(): void {
     const stats = document.createElement('div');
     stats.className = 'class-card-stats';
     stats.innerHTML = `
-      <span class="stat-tag">Start: ${begWeaponName}</span>
+      <span class="stat-tag stat-tag-weapon"><img src="${begWeaponIcon}" alt="" class="stat-tag-weapon-icon" />${begWeaponName}</span>
       <span class="stat-tag">HP ${cls.baseHp}</span>
       <span class="stat-tag">RNG ${cls.attackRange}</span>
     `;
@@ -3548,8 +3691,18 @@ function openGameModal(id: ModalId): void {
   } else if (id === 'bank') {
     if (openWindows.has('market')) closeGameWindow('market', true);
     network.send({ type: 'market_query' });
-  } else if (id === 'skills' && skillsTab === 'hiscores') {
-    network.send({ type: 'hiscores_query', category: hiscoresCategory });
+  } else if (id === 'skills') {
+    if (skillsTab === 'hiscores') {
+      network.send({ type: 'hiscores_query', category: hiscoresCategory });
+    }
+    if (
+      selfPlayer?.zoneId === TUTORIAL_ISLAND_ZONE_ID &&
+      selfPlayer.tutorial &&
+      !selfPlayer.tutorial.completed &&
+      selfPlayer.tutorial.step === 'skills'
+    ) {
+      network.send({ type: 'tutorial_ack_skills' });
+    }
   }
 
   const existing = openWindows.get(id);
@@ -3975,10 +4128,22 @@ function buildModalContext(winId: ModalId): ModalContext {
     },
     onQuestDialogueAction: (
       npcId: string,
-      action: 'accept_quest' | 'advance_quest' | 'open_service' | 'close',
+      action: 'accept_quest' | 'advance_quest' | 'open_service' | 'close' | 'tutorial_complete' | 'tutorial_skip',
       questId?: string
     ) => {
       if (action === 'close') {
+        closeGameWindow('dialogue');
+        return;
+      }
+      if (action === 'tutorial_complete') {
+        hapticTap(true);
+        network.send({ type: 'tutorial_complete' });
+        closeGameWindow('dialogue');
+        return;
+      }
+      if (action === 'tutorial_skip') {
+        hapticTap(false);
+        network.send({ type: 'tutorial_skip' });
         closeGameWindow('dialogue');
         return;
       }
@@ -4564,6 +4729,7 @@ function updateHud(): void {
   }
 
   renderInviteBanner();
+  updateTutorialTracker();
 
   // Pinned Mini Quest Tracker Pill (1-line translucent objective HUD)
   const pinnedId = selfPlayer.pinnedQuestId ?? null;

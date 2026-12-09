@@ -585,6 +585,20 @@ export interface PlayerState {
   skillNodeId?: string | null;
   skillTargetX?: number;
   skillTargetY?: number;
+  /** One-way Starfall Isle Tutorial Island progress for newly created heroes */
+  tutorial?: PlayerTutorialState;
+}
+
+export type TutorialStepId = 'move' | 'attack' | 'ability' | 'skills' | 'depart';
+
+export interface PlayerTutorialState {
+  completed: boolean;
+  skipped?: boolean;
+  step: TutorialStepId;
+  movedTiles?: number;
+  attacksLanded?: number;
+  abilityUsed?: boolean;
+  skillPracticed?: boolean;
 }
 
 export type HairStyleId = 'classic' | 'spiky' | 'long' | 'hooded';
@@ -1291,7 +1305,7 @@ export interface ServerPublicConfig {
 export interface NpcDialogueChoice {
   id: string;
   label: string;
-  action: 'accept_quest' | 'advance_quest' | 'open_service' | 'close';
+  action: 'accept_quest' | 'advance_quest' | 'open_service' | 'tutorial_complete' | 'tutorial_skip' | 'close';
   questId?: string;
   tone?: 'primary' | 'quest' | 'turnin' | 'secondary';
   disabled?: boolean;
@@ -1454,6 +1468,9 @@ export type ClientMessage =
   | { type: 'duel_respond'; requesterId: string; accept: boolean }
   | { type: 'duel_forfeit' }
   | { type: 'guild_activate_banner' }
+  | { type: 'tutorial_skip' }
+  | { type: 'tutorial_complete' }
+  | { type: 'tutorial_ack_skills' }
   | { type: 'chat'; channel: 'global' | 'party' | 'guild'; text: string }
   | { type: 'ping'; clientTime: number };
 

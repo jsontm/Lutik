@@ -323,7 +323,7 @@ export interface ModalContext {
   onSetBankFilter: (filter: BankFilterMode) => void;
   onQuestDialogueAction: (
     npcId: string,
-    action: 'accept_quest' | 'advance_quest' | 'open_service' | 'close',
+    action: 'accept_quest' | 'advance_quest' | 'open_service' | 'tutorial_complete' | 'tutorial_skip' | 'close',
     questId?: string
   ) => void;
   onToggleSafeCharm: (checked: boolean) => void;
@@ -6448,7 +6448,13 @@ function renderDialogue(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelectorAll<HTMLButtonElement>('[data-dlg-action]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const action = btn.dataset.dlgAction as 'accept_quest' | 'advance_quest' | 'open_service' | 'close';
+      const action = btn.dataset.dlgAction as
+        | 'accept_quest'
+        | 'advance_quest'
+        | 'open_service'
+        | 'tutorial_complete'
+        | 'tutorial_skip'
+        | 'close';
       const questId = btn.dataset.dlgQuest || undefined;
       ctx.onQuestDialogueAction(dlg.npc.id, action, questId);
     });

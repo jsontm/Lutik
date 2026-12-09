@@ -2,7 +2,7 @@ import { BEGINNER_STARTER_SPELLS, CLASS_DEFS } from './classes.js';
 import { computePlayerStats, createInitialSkill, xpForNextLevel } from './combat.js';
 import { ensureDailyBountiesState } from './eventsAndBounties.js';
 import { createItemInstance, getDefaultScrollSlots, getItemRequiredJobTier, ITEM_TEMPLATES } from './items.js';
-import { OVERWORLD_BLUEPRINTS } from './maps.js';
+import { OVERWORLD_BLUEPRINTS, TUTORIAL_ISLAND_BLUEPRINT, TUTORIAL_ISLAND_ZONE_ID } from './maps.js';
 import { getQuickConsumableSlots } from './skilling.js';
 import {
   DEFAULT_CORE_STATS,
@@ -159,11 +159,34 @@ export function sanitizeName(raw: string): string {
 }
 
 export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
-  if (!OVERWORLD_BLUEPRINTS[parsed.zoneId]) {
-    const town = OVERWORLD_BLUEPRINTS.valenhold.map;
-    parsed.zoneId = 'valenhold';
-    parsed.x = town.spawnX;
-    parsed.y = town.spawnY;
+  // Tutorial Island one-way invariant: only heroes with an active incomplete tutorial may remain on Starfall Isle.
+  // Existing mainland heroes and anyone who graduated/skipped are locked out of returning permanently.
+  const canBeOnTutorial =
+    parsed.zoneId === TUTORIAL_ISLAND_ZONE_ID && Boolean(parsed.tutorial && !parsed.tutorial.completed);
+  if (canBeOnTutorial) {
+    parsed.tutorial = {
+      completed: false,
+      skipped: false,
+      step: parsed.tutorial?.step ?? 'move',
+      movedTiles: parsed.tutorial?.movedTiles ?? 0,
+      attacksLanded: parsed.tutorial?.attacksLanded ?? 0,
+      abilityUsed: Boolean(parsed.tutorial?.abilityUsed),
+      skillPracticed: Boolean(parsed.tutorial?.skillPracticed)
+    };
+  } else {
+    if (!parsed.tutorial || !parsed.tutorial.completed) {
+      parsed.tutorial = {
+        completed: true,
+        skipped: Boolean(parsed.tutorial?.skipped),
+        step: 'depart'
+      };
+    }
+    if (!OVERWORLD_BLUEPRINTS[parsed.zoneId]) {
+      const town = OVERWORLD_BLUEPRINTS.valenhold.map;
+      parsed.zoneId = 'valenhold';
+      parsed.x = town.spawnX;
+      parsed.y = town.spawnY;
+    }
   }
   const cls = CLASS_DEFS[parsed.classId] ?? CLASS_DEFS.knight;
   parsed.xpToNext = xpForNextLevel(Math.max(1, parsed.level ?? 1));
@@ -201,14 +224,18 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   }
   if (!Array.isArray(parsed.slayerBlockedMonsters)) parsed.slayerBlockedMonsters = [];
   if (!Array.isArray(parsed.slayerUnlocks)) parsed.slayerUnlocks = [];
-  if (!Array.isArray(parsed.discoveredZones) || parsed.discoveredZones.length === 0) {
-    parsed.discoveredZones = ['valenhold'];
+  if (!Array.isArray(parsed.discoveredZones)) {
+    parsed.discoveredZones = canBeOnTutorial ? [] : ['valenhold'];
   }
-  if (!parsed.discoveredZones.includes('valenhold')) {
-    parsed.discoveredZones.unshift('valenhold');
-  }
-  if (OVERWORLD_BLUEPRINTS[parsed.zoneId] && !parsed.discoveredZones.includes(parsed.zoneId)) {
-    parsed.discoveredZones.push(parsed.zoneId);
+  // Tutorial Island is never a fast-travel Waystone!
+  parsed.discoveredZones = parsed.discoveredZones.filter((z) => z !== TUTORIAL_ISLAND_ZONE_ID);
+  if (!canBeOnTutorial) {
+    if (!parsed.discoveredZones.includes('valenhold')) {
+      parsed.discoveredZones.unshift('valenhold');
+    }
+    if (OVERWORLD_BLUEPRINTS[parsed.zoneId] && !parsed.discoveredZones.includes(parsed.zoneId)) {
+      parsed.discoveredZones.push(parsed.zoneId);
+    }
   }
   if (!Array.isArray(parsed.ownedPets)) parsed.ownedPets = [];
   if (parsed.activePetId === undefined) parsed.activePetId = null;
@@ -324,6 +351,32 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
     : parsed.jobTier === 1 || parsed.jobTier === 2
       ? parsed.jobTier
       : 0;
+
+  // Migrate legacy Lv.1–9 Beginners who still had 1st-Job weapons/shields equipped from before PR #76:
+  // safely stow their Lv.10 1st-Job gear in Bag/Bank and equip their Wooden Stick / Toy Wand / Slingshot!
+  if (parsed.jobTier === 0) {
+    if (!Array.isArray(parsed.bank)) parsed.bank = [];
+    const stowItem = (item: PlayerState['inventory'][number]) => {
+      if (parsed.inventory.length < 32) parsed.inventory.push(item);
+      else parsed.bank!.push(item);
+    };
+    const heldWep = parsed.equipment.weapon;
+    if (heldWep && heldWep.kind === 'equipment' && getItemRequiredJobTier(heldWep) > 0) {
+      stowItem(heldWep);
+      const existingBegIdx = parsed.inventory.findIndex((i) => i.templateId === cls.beginnerWeaponId);
+      if (existingBegIdx >= 0) {
+        parsed.equipment.weapon = parsed.inventory.splice(existingBegIdx, 1)[0];
+      } else {
+        parsed.equipment.weapon = createItemInstance(cls.beginnerWeaponId, { id: generateId(), rarity: 'common' });
+      }
+    }
+    const heldOff = parsed.equipment.offhand;
+    if (heldOff && heldOff.kind === 'equipment' && getItemRequiredJobTier(heldOff) > 0) {
+      stowItem(heldOff);
+      delete parsed.equipment.offhand;
+    }
+  }
+
   parsed.highestRiftTier =
     typeof parsed.highestRiftTier === 'number' && Number.isFinite(parsed.highestRiftTier)
       ? Math.max(0, Math.min(5, Math.floor(parsed.highestRiftTier)))
@@ -350,9 +403,14 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   return parsed;
 }
 
-export function createNewPlayer(name: string, classId: ClassId): PlayerState {
+export function createNewPlayer(
+  name: string,
+  classId: ClassId,
+  options?: { startOnTutorial?: boolean; skipTutorial?: boolean }
+): PlayerState {
   const cls = CLASS_DEFS[classId] ?? CLASS_DEFS.knight;
-  const town = OVERWORLD_BLUEPRINTS.valenhold.map;
+  const startOnTutorial = Boolean(options?.startOnTutorial && !options?.skipTutorial);
+  const startMap = startOnTutorial ? TUTORIAL_ISLAND_BLUEPRINT.map : OVERWORLD_BLUEPRINTS.valenhold.map;
 
   // Every hero starts Lv.1–9 as a weak Beginner with a training weapon (Wooden Stick, Toy Wand, or Slingshot).
   // Real weapons & Knight shields unlock upon advancing to 1st Job at Level 10!
@@ -377,9 +435,9 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     name,
     classId: cls.id,
     jobTier: 0,
-    zoneId: 'valenhold',
-    x: town.spawnX,
-    y: town.spawnY,
+    zoneId: startMap.id,
+    x: startMap.spawnX,
+    y: startMap.spawnY,
     dir: 'right',
     aimX: 1,
     aimY: 0,
@@ -421,7 +479,22 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     slayerCompletedTotal: 0,
     slayerBlockedMonsters: [],
     slayerUnlocks: [],
-    discoveredZones: ['valenhold'],
+    discoveredZones: startOnTutorial ? [] : ['valenhold'],
+    tutorial: startOnTutorial
+      ? {
+          completed: false,
+          skipped: false,
+          step: 'move',
+          movedTiles: 0,
+          attacksLanded: 0,
+          abilityUsed: false,
+          skillPracticed: false
+        }
+      : {
+          completed: true,
+          skipped: Boolean(options?.skipTutorial),
+          step: 'depart'
+        },
     ownedPets: [],
     activePetId: null,
     petAutoLoot: true,

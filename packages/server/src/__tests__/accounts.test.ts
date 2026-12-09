@@ -394,4 +394,49 @@ describe('Lutik Account Authentication, 5-Slot Roster & Account Reset', () => {
       await lutik.shutdown();
     }
   });
+
+  it('starts newly created online characters on Starfall Isle (Tutorial Island) by default and honors skipTutorial', async () => {
+    const { lutik, baseUrl } = await startTestServer();
+    try {
+      const reg = (await (
+        await fetch(`${baseUrl}/api/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: 'tutorial@lutik.gg', password: 'password123' })
+        })
+      ).json()) as AuthResponse;
+
+      const authHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${reg.token}` };
+
+      // Default creation -> starts on Starfall Isle (tutorial_island) with Beginner starter weapon
+      const resDefault = await fetch(`${baseUrl}/api/account/characters`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({ name: 'IsleNovice', classId: 'ranger' })
+      });
+      expect(resDefault.status).toBe(201);
+      const dataDefault = (await resDefault.json()) as {
+        character: { zoneId: string; zoneName: string; equipped?: { weapon?: string } };
+      };
+      expect(dataDefault.character.zoneId).toBe('tutorial_island');
+      expect(dataDefault.character.zoneName).toBe('Starfall Isle');
+      expect(dataDefault.character.equipped?.weapon).toBe('slingshot');
+
+      // Creation with skipTutorial: true -> starts directly in Valenhold Haven
+      const resSkip = await fetch(`${baseUrl}/api/account/characters`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({ name: 'SkipVeteran', classId: 'knight', skipTutorial: true })
+      });
+      expect(resSkip.status).toBe(201);
+      const dataSkip = (await resSkip.json()) as {
+        character: { zoneId: string; zoneName: string; equipped?: { weapon?: string } };
+      };
+      expect(dataSkip.character.zoneId).toBe('valenhold');
+      expect(dataSkip.character.zoneName).toBe('Valenhold Haven');
+      expect(dataSkip.character.equipped?.weapon).toBe('wooden_stick');
+    } finally {
+      await lutik.shutdown();
+    }
+  });
 });
