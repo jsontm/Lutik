@@ -512,8 +512,6 @@ interface ServerTradeSession {
   createdAt: number;
 }
 
-const MONSTER_HOME_TETHER_RANGE = 11.5;
-const MONSTER_BOSS_HOME_TETHER_RANGE = 14.5;
 const PARTY_READY_CHECK_DURATION_MS = 25_000;
 
 const TRADE_LOCKED_ACTIONS = new Set<ClientMessage['type']>([
@@ -11022,7 +11020,7 @@ export class GameWorld {
     // 2. Obstacle-aware smooth waypoint following when walls/trees/water block straight-line walking
     const goalShifted = Math.hypot(goalX - mon.movePathGoalX, goalY - mon.movePathGoalY) >= 0.85;
     if (mon.movePath.length === 0 || nowMs - mon.movePathUpdatedAt >= 380 || goalShifted) {
-      mon.movePath = findPath(zone.map, mon.x, mon.y, goalX, goalY, 120);
+      mon.movePath = findPath(zone.map, mon.x, mon.y, goalX, goalY, 400);
       mon.movePathUpdatedAt = nowMs;
       mon.movePathGoalX = goalX;
       mon.movePathGoalY = goalY;
@@ -11493,21 +11491,13 @@ export class GameWorld {
       }
 
       const hadTargetBefore = Boolean(mon.targetPlayerId);
-      const homeDistNow = Math.hypot(mon.x - mon.homeX, mon.y - mon.homeY);
-      const isInstancedArena = Boolean(zone.pq || zone.rift || zone.trial);
-      const maxHomeTether = mon.isBoss || mon.isWorldBoss ? MONSTER_BOSS_HOME_TETHER_RANGE : MONSTER_HOME_TETHER_RANGE;
-      const exceededHomeTether = !isInstancedArena && homeDistNow > maxHomeTether;
-
-      const leashRange = Math.max(tpl.aggroRange + 6.0, 12.0);
       const validPlayerById = new Map<string, ServerPlayer>();
-      if (!exceededHomeTether) {
-        for (const p of zonePlayers) {
-          if (Math.hypot(mon.x - p.state.x, mon.y - p.state.y) <= leashRange) {
-            validPlayerById.set(p.state.id, p);
-          }
+      for (const p of zonePlayers) {
+        if (p.state.hp > 0) {
+          validPlayerById.set(p.state.id, p);
         }
       }
-      // Prune players who left, died, escaped beyond leash distance, or pulled monster past its home tether
+      // Prune only players who exited the zone or died (aggro persists anywhere within the same zone!)
       for (const pid of Array.from(mon.threatTable.keys())) {
         if (!validPlayerById.has(pid)) {
           mon.threatTable.delete(pid);
@@ -11551,15 +11541,15 @@ export class GameWorld {
         mon.targetPlayerId = targetSp ? targetSp.state.id : null;
       }
 
-      // If the monster just lost its active target (player left zone, died, outran leash, or exceeded home tether),
+      // If the monster just lost its active target (player exited the zone or died),
       // unaggro cleanly and send it walking all the way back to its spawn point while regenerating HP!
-      if ((hadTargetBefore || exceededHomeTether) && !targetSp) {
+      if (hadTargetBefore && !targetSp) {
         this.disengageMonsterToSpawn(mon);
       }
 
       // 3. Fallback proximity aggro when aggro table is empty (skip while returning to spawn so
       // monsters walking back away from zone entrances don't instantly re-clump on returning players!)
-      if (!targetSp && !mon.returningToSpawn && !exceededHomeTether) {
+      if (!targetSp && !mon.returningToSpawn) {
         mon.targetPlayerId = null;
         let closestDist = tpl.aggroRange + 1;
         for (const p of zonePlayers) {
