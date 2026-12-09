@@ -1,9 +1,21 @@
-import type { PlayerTutorialState, TutorialDockEntryId, TutorialMenuId, TutorialStepId } from './types.js';
+import type {
+  PlayerTutorialState,
+  TutorialDirection,
+  TutorialDockEntryId,
+  TutorialMenuId,
+  TutorialStepId
+} from './types.js';
+
+export const TUTORIAL_MOVE_DIRECTIONS: TutorialDirection[] = ['up', 'down', 'left', 'right'];
+export const TUTORIAL_MOVE_DIR_THRESHOLD = 0.4;
+export const TUTORIAL_ATTACK_GOAL = 6;
+export const TUTORIAL_COMBAT_ABILITY_GOAL = 3;
 
 export const TUTORIAL_STEP_ORDER: TutorialStepId[] = [
   'move',
   'attack',
-  'ability',
+  'ability_move',
+  'ability_combat',
   'menu_abilities',
   'menu_stats',
   'gather',
@@ -284,9 +296,16 @@ export const TUTORIAL_STEP_REQUIREMENTS: Record<TutorialStepId, TutorialStepRequ
     requiredMenus: [],
     requireMode: 'action'
   },
-  ability: {
-    step: 'ability',
-    title: 'Beginner Abilities',
+  ability_move: {
+    step: 'ability_move',
+    title: 'Movement Ability',
+    featuredMenus: [],
+    requiredMenus: [],
+    requireMode: 'action'
+  },
+  ability_combat: {
+    step: 'ability_combat',
+    title: 'Combat Ability',
     featuredMenus: [],
     requiredMenus: [],
     requireMode: 'action'

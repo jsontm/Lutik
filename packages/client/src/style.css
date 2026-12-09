@@ -13423,6 +13423,54 @@ button {
   pointer-events: auto;
 }
 
+.tutorial-dir-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.tutorial-dir-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 3px 4px;
+  border-radius: 6px;
+  background: rgba(24, 19, 14, 0.72);
+  border: 1px dashed rgba(250, 204, 21, 0.36);
+  color: #e5d8bf;
+  font-size: 0.62rem;
+  font-weight: 700;
+  user-select: none;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.tutorial-dir-chip.is-done {
+  border-style: solid;
+  border-color: rgba(74, 222, 128, 0.6);
+  background: rgba(18, 40, 26, 0.86);
+  color: #4ade80;
+}
+
+@keyframes goldBagGlint {
+  0% {
+    box-shadow: 0 0 0 0 rgba(250, 204, 21, 0);
+  }
+  38% {
+    box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.85), 0 0 12px rgba(250, 204, 21, 0.65);
+    filter: brightness(1.18);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(250, 204, 21, 0);
+    filter: brightness(1);
+  }
+}
+
+.is-gold-glint {
+  animation: goldBagGlint 0.36s ease-out;
+}
+
 .tutorial-boat-cue,
 .tutorial-arrow-cue {
   display: inline-flex;

@@ -302,6 +302,7 @@ import {
   type TutorialMenuId,
   type TutorialStepId,
   type UpgradeResult,
+  type TutorialDirection,
   type WorldBossStatus,
   type ZoneMapData,
   type ZoneSnapshot
@@ -311,8 +312,14 @@ import {
   isTutorialStepReadyToAck,
   isValidTutorialMenuId,
   isValidTutorialStepId,
+  TUTORIAL_ATTACK_GOAL,
+  TUTORIAL_COMBAT_ABILITY_GOAL,
+  TUTORIAL_MOVE_DIR_THRESHOLD,
+  TUTORIAL_MOVE_DIRECTIONS,
   TUTORIAL_STEP_REQUIREMENTS
 } from './tutorialGuide.js';
+
+export const AUTO_GOLD_PICKUP_RADIUS = 1.5;
 
 export type SendCallback = (msg: ServerMessage) => void;
 
@@ -356,6 +363,7 @@ interface ServerProjectile extends ProjectileState {
   attackPower: number;
   pierce: boolean;
   hitIds: Set<string>;
+  sourceSpellId?: string;
   explodeAoeRadius?: number;
   explodeColor?: string;
   burstOnHitRadius?: number;
@@ -1648,9 +1656,11 @@ export class GameWorld {
       sp.state.y = destY;
       sp.lastMoveAt = nowMs;
       if (sp.state.zoneId === TUTORIAL_ISLAND_ZONE_ID) {
-        const d = Math.hypot(destX - prevX, destY - prevY);
+        const moveDx = destX - prevX;
+        const moveDy = destY - prevY;
+        const d = Math.hypot(moveDx, moveDy);
         if (d > 0.01) {
-          this.advanceTutorialProgress(sp, zone, { kind: 'move', tiles: d }, nowMs);
+          this.advanceTutorialProgress(sp, zone, { kind: 'move', tiles: d, dx: moveDx, dy: moveDy }, nowMs);
         }
       }
       this.checkPortalStep(sp, zone, nowMs);
@@ -1898,10 +1908,6 @@ export class GameWorld {
       aimY = aimMag >= 0.05 ? sp.state.aimY / aimMag : 0;
     }
 
-    if (zone.id === TUTORIAL_ISLAND_ZONE_ID) {
-      this.advanceTutorialProgress(sp, zone, { kind: 'ability' }, nowMs);
-    }
-
     // 1. Knight Shield Block
     if (spell.kind === 'block') {
       const blockRank = getSkillRank(sp.state, 'kn_block_mastery');
@@ -1983,6 +1989,9 @@ export class GameWorld {
         color: spell.color,
         timestamp: nowMs
       });
+      if (zone.id === TUTORIAL_ISLAND_ZONE_ID) {
+        this.advanceTutorialProgress(sp, zone, { kind: 'move_ability', spellId: spell.id }, nowMs);
+      }
       if (hasMutator(sp.state, 'wz_mut_blink_decoy')) {
         const decoyRadius = 2.2 + stats.aoeRadiusBonus;
         this.emitEffect(zone.id, {
@@ -1999,7 +2008,7 @@ export class GameWorld {
         for (const mon of zone.monsters.values()) {
           if (mon.hp <= 0) continue;
           if (Math.hypot(mon.x - startX, mon.y - startY) <= decoyRadius + (mon.isBoss ? 0.5 : 0.25)) {
-            this.applyDamageToMonster(sp, zone, mon, 1.45, 0, '#8ce3ff', nowMs, false, true);
+            this.applyDamageToMonster(sp, zone, mon, 1.45, 0, '#8ce3ff', nowMs, false, true, false, spell.id);
           }
         }
       }
@@ -2055,6 +2064,9 @@ export class GameWorld {
         color: spell.color,
         timestamp: nowMs
       });
+      if (zone.id === TUTORIAL_ISLAND_ZONE_ID) {
+        this.advanceTutorialProgress(sp, zone, { kind: 'move_ability', spellId: spell.id }, nowMs);
+      }
       if (isRangerRoll && hasMutator(sp.state, 'rg_mut_roll_ambush')) {
         sp.state.buffs = sp.state.buffs.filter((b) => b.id !== 'ambush_reload' && b.expiresAt > nowMs);
         sp.state.buffs.push({
@@ -2427,7 +2439,8 @@ export class GameWorld {
               powerMultiplier: effectivePower * 0.72,
               extraCrit: effectiveExtraCrit,
               attackPower: 0,
-              pierce
+              pierce,
+              sourceSpellId: spell.id
             });
             this.stepSingleProjectile(zone, p, 0.025, nowMs);
           }
@@ -2474,6 +2487,7 @@ export class GameWorld {
         extraCrit: effectiveExtraCrit,
         attackPower: 0,
         pierce,
+        sourceSpellId: spell.id,
         explodeAoeRadius,
         explodeColor,
         burstOnHitRadius,
@@ -2534,7 +2548,8 @@ export class GameWorld {
           powerMultiplier: effectivePower,
           extraCrit: effectiveExtraCrit,
           attackPower: 0,
-          pierce
+          pierce,
+          sourceSpellId: spell.id
         });
       }
       return;
@@ -2586,7 +2601,9 @@ export class GameWorld {
             spell.color,
             nowMs,
             false,
-            true
+            true,
+            false,
+            spell.id
           );
         }
       }
@@ -2687,7 +2704,8 @@ export class GameWorld {
     nowMs: number,
     isFallbackRanged = false,
     keepPlayerDir = false,
-    suppressAspects = false
+    suppressAspects = false,
+    sourceSpellId?: string
   ): number {
     if (mon.hp <= 0) return 0;
     const tpl = MONSTER_TEMPLATES[mon.templateId];
@@ -2734,7 +2752,11 @@ export class GameWorld {
       this.recordWorldBossDamage(sp, roll.damage);
     }
     if (zone.id === TUTORIAL_ISLAND_ZONE_ID && roll.damage > 0) {
-      this.advanceTutorialProgress(sp, zone, { kind: 'attack' }, nowMs);
+      if (sourceSpellId) {
+        this.advanceTutorialProgress(sp, zone, { kind: 'combat_ability_hit', spellId: sourceSpellId }, nowMs);
+      } else {
+        this.advanceTutorialProgress(sp, zone, { kind: 'basic_attack', isDummy: Boolean(mon.isTrainingDummy) }, nowMs);
+      }
     }
 
     // Record directional hit/flinch recoil animation away from attacker
@@ -3706,11 +3728,13 @@ export class GameWorld {
       zone.loot.delete(loot.id);
       sp.dirtySave = true;
       this.emitEffect(zone.id, {
-        kind: 'loot',
+        kind: 'gold_pickup',
         fromX: loot.x,
         fromY: loot.y,
         toX: sp.state.x,
         toY: sp.state.y,
+        value: loot.gold,
+        targetPlayerId: sp.state.id,
         text: `+${loot.gold}g`,
         color: '#ffd54f',
         timestamp: nowMs
@@ -7582,9 +7606,10 @@ export class GameWorld {
     const cls = CLASS_DEFS[sp.state.classId] ?? CLASS_DEFS.knight;
     const begWeapon = ITEM_TEMPLATES[cls.beginnerWeaponId]?.name ?? 'training weapon';
     const tipByStep: Record<TutorialStepId, string> = {
-      move: `Welcome to Starfall Isle! First, practice walking around (WASD / Arrows on desktop, or drag the left thumbstick on touch). You begin as a Lv.1 Beginner wielding your ${begWeapon}!`,
-      attack: `Head north to the Training Yard and land 3 basic attacks on a Straw Practice Dummy or Practice Moss Slime with your ${begWeapon} (Space / ATK button or drag-aim).`,
-      ability: `Nice strikes! Now cast any Beginner Ability on your radial slots (1–3: Pebble Toss, Nimble Step, or Quick Patch) to feel active combat & cooldowns.`,
+      move: `Welcome to Starfall Isle! First, practice walking in every direction — Up, Down, Left, and Right (WASD / Arrows on desktop, or drag the left thumbstick on touch). You begin as a Lv.1 Beginner wielding your ${begWeapon}!`,
+      attack: `Head north to the Training Yard and land ${TUTORIAL_ATTACK_GOAL} basic auto-attacks on a Straw Practice Dummy with your ${begWeapon} (Space / ATK button or drag-aim).`,
+      ability_move: `Great swings! Now try your Movement Ability — cast Nimble Step (slot 2) to dash swiftly with brief dodge invulnerability!`,
+      ability_combat: `Awesome footwork! Now practice aiming your Combat Ability — cast Pebble Toss (slot 1) and land ${TUTORIAL_COMBAT_ABILITY_GOAL} aimed hits on a Straw Practice Dummy or Practice Moss Slime!`,
       menu_abilities: `Open the Abilities menu from the top-left Menu (☰) to see how skills are grouped into Beginner, 1st Job (Lv.10), and 2nd Job (Lv.30) tiers — and how to customize up to 8 radial Action Bars!`,
       menu_stats: `Open the Stats menu (K) next! Spend Attribute Points (AP) on STR/DEX/INT/VIT, invest Skill Points (SP — you start with 1 free SP!) in the Ability Tree, and preview your Lv.10 & Lv.30 Job Trials.`,
       gather: `Head south to the Skilling Glade and gather Sunleaf Herbs or Starfall Runes! On the mainland, Fishing Poles, Hatchets & Pickaxes unlock via quests and equip directly in your weapon slot.`,
@@ -7623,9 +7648,10 @@ export class GameWorld {
     sp: ServerPlayer,
     zone: ZoneRuntime,
     event:
-      | { kind: 'move'; tiles: number }
-      | { kind: 'attack' }
-      | { kind: 'ability' }
+      | { kind: 'move'; tiles: number; dx: number; dy: number }
+      | { kind: 'basic_attack'; isDummy: boolean }
+      | { kind: 'move_ability'; spellId: string }
+      | { kind: 'combat_ability_hit'; spellId: string }
       | { kind: 'skills' }
       | { kind: 'visit_menu'; menuId: TutorialMenuId }
       | { kind: 'skill_guide' }
@@ -7636,19 +7662,46 @@ export class GameWorld {
     const tut = sp.state.tutorial;
     if (!tut || tut.completed) return;
     if (!Array.isArray(tut.visitedMenus)) tut.visitedMenus = [];
+    if (!Array.isArray(tut.movedDirs)) tut.movedDirs = [];
+    if (!tut.movedDirDist) tut.movedDirDist = {};
 
     const prevStep = tut.step;
     let stateChanged = false;
 
     if (event.kind === 'move') {
       tut.movedTiles = Number(((tut.movedTiles ?? 0) + event.tiles).toFixed(2));
-    } else if (event.kind === 'attack') {
-      tut.attacksLanded = (tut.attacksLanded ?? 0) + 1;
-      if ((tut.movedTiles ?? 0) < 3.5) tut.movedTiles = 3.5;
-      stateChanged = true;
-    } else if (event.kind === 'ability') {
-      tut.abilityUsed = true;
-      stateChanged = true;
+      const recordDir = (dir: TutorialDirection, amount: number): void => {
+        if (amount <= 0.015) return;
+        const nextDist = Number(((tut.movedDirDist![dir] ?? 0) + amount).toFixed(2));
+        tut.movedDirDist![dir] = nextDist;
+        if (nextDist >= TUTORIAL_MOVE_DIR_THRESHOLD && !tut.movedDirs!.includes(dir)) {
+          tut.movedDirs!.push(dir);
+          stateChanged = true;
+        }
+      };
+      if (event.dx < -0.015) recordDir('left', Math.abs(event.dx));
+      if (event.dx > 0.015) recordDir('right', Math.abs(event.dx));
+      if (event.dy < -0.015) recordDir('up', Math.abs(event.dy));
+      if (event.dy > 0.015) recordDir('down', Math.abs(event.dy));
+    } else if (event.kind === 'basic_attack') {
+      if (tut.step === 'attack') {
+        if (event.isDummy) {
+          tut.attacksLanded = (tut.attacksLanded ?? 0) + 1;
+          stateChanged = true;
+        }
+      }
+    } else if (event.kind === 'move_ability') {
+      if (tut.step === 'ability_move') {
+        tut.moveAbilityUsed = true;
+        tut.abilityUsed = true;
+        stateChanged = true;
+      }
+    } else if (event.kind === 'combat_ability_hit') {
+      if (tut.step === 'ability_combat') {
+        tut.combatAbilityHits = (tut.combatAbilityHits ?? 0) + 1;
+        tut.abilityUsed = true;
+        stateChanged = true;
+      }
     } else if (event.kind === 'skills') {
       tut.skillPracticed = true;
       stateChanged = true;
@@ -7690,15 +7743,22 @@ export class GameWorld {
 
     // Auto-advance gameplay action steps cleanly (menu steps always wait for player confirmation after opening!)
     while (true) {
-      if (tut.step === 'move' && (tut.movedTiles ?? 0) >= 3.5) {
+      if (
+        tut.step === 'move' &&
+        TUTORIAL_MOVE_DIRECTIONS.every((d) => (tut.movedDirs ?? []).includes(d))
+      ) {
         tut.step = 'attack';
         continue;
       }
-      if (tut.step === 'attack' && (tut.attacksLanded ?? 0) >= 3) {
-        tut.step = 'ability';
+      if (tut.step === 'attack' && (tut.attacksLanded ?? 0) >= TUTORIAL_ATTACK_GOAL) {
+        tut.step = 'ability_move';
         continue;
       }
-      if (tut.step === 'ability' && tut.abilityUsed) {
+      if (tut.step === 'ability_move' && tut.moveAbilityUsed) {
+        tut.step = 'ability_combat';
+        continue;
+      }
+      if (tut.step === 'ability_combat' && (tut.combatAbilityHits ?? 0) >= TUTORIAL_COMBAT_ABILITY_GOAL) {
         tut.step = 'menu_abilities';
         continue;
       }
@@ -7713,9 +7773,10 @@ export class GameWorld {
       sp.dirtySave = true;
       const stepToasts: Record<TutorialStepId, string> = {
         move: '',
-        attack: '✓ Movement learned! Next: head north to the Training Yard and land 3 basic attacks.',
-        ability: '✓ Combat basics learned! Next: cast any Beginner Ability (slots 1–3).',
-        menu_abilities: '✓ Ability cast! Next: open the Abilities menu to learn Job Tiers & Action Bars.',
+        attack: `✓ All 4 directions mastered! Next: head north to the Training Yard and land ${TUTORIAL_ATTACK_GOAL} basic attacks on a Straw Practice Dummy.`,
+        ability_move: '✓ Auto-attack basics mastered! Next: cast Nimble Step (slot 2) to practice your Movement Ability.',
+        ability_combat: `✓ Nimble Step mastered! Next: aim Pebble Toss (slot 1) and land ${TUTORIAL_COMBAT_ABILITY_GOAL} hits on a Training Dummy or Slime.`,
+        menu_abilities: '✓ Aimed combat ability mastered! Next: open the Abilities menu to learn Job Tiers & Action Bars.',
         menu_stats: '✓ Abilities mastered! Next: open Stats (K) to learn AP, Ability Tree SP & Job Trials.',
         gather: '✓ Stats mastered! Next: head south to the Skilling Glade and gather Sunleaf Herbs or Starfall Runes.',
         menu_skills: '✓ Gathering learned! Next: open Skills and inspect a Level Unlock Guide.',
@@ -7724,12 +7785,13 @@ export class GameWorld {
         menu_town_codex: '✓ Adventure menus mastered! Next: explore Forge, Bank, Pets & Drops (Bestiary/Codex).',
         menu_social: '✓ Town & Drops mastered! Next: explore Social & Guilds (Party, Guild & Friends).',
         menu_system: '✓ Social & Guilds mastered! Final menu tour: Chat, Settings & Heroes.',
-        depart: '✓ All 12 Starfall Isle Academy lessons complete! Walk east down the pier and step onto the sailboat for +60g & +100 XP!'
+        depart: '✓ All Starfall Isle Academy lessons complete! Walk east down the pier and step onto the sailboat for +60g & +100 XP!'
       };
       const bannerByStep: Record<TutorialStepId, string> = {
         move: '',
-        attack: 'TRY ATTACKING!',
-        ability: 'CAST AN ABILITY!',
+        attack: 'HIT THE DUMMIES!',
+        ability_move: 'TRY NIMBLE STEP!',
+        ability_combat: 'AIM PEBBLE TOSS!',
         menu_abilities: 'OPEN ABILITIES!',
         menu_stats: 'OPEN STATS!',
         gather: 'TRY GATHERING!',
@@ -7778,7 +7840,10 @@ export class GameWorld {
       skipped,
       step: 'depart',
       movedTiles: sp.state.tutorial?.movedTiles ?? 0,
+      movedDirs: [...(sp.state.tutorial?.movedDirs ?? [])],
       attacksLanded: sp.state.tutorial?.attacksLanded ?? 0,
+      moveAbilityUsed: Boolean(sp.state.tutorial?.moveAbilityUsed),
+      combatAbilityHits: sp.state.tutorial?.combatAbilityHits ?? 0,
       abilityUsed: Boolean(sp.state.tutorial?.abilityUsed),
       skillPracticed: Boolean(sp.state.tutorial?.skillPracticed),
       visitedMenus: [...(sp.state.tutorial?.visitedMenus ?? [])],
@@ -9462,19 +9527,20 @@ export class GameWorld {
   private tickAutoGoldPickup(sp: ServerPlayer, zone: ZoneRuntime, nowMs: number): void {
     if (sp.state.lootSettings?.autoGoldPickup === false) return;
     if (zone.loot.size === 0) return;
-    const AUTO_GOLD_RADIUS = 2.4;
     for (const loot of Array.from(zone.loot.values())) {
       if (!loot.gold || loot.gold <= 0 || loot.item) continue;
-      if (Math.hypot(loot.x - sp.state.x, loot.y - sp.state.y) > AUTO_GOLD_RADIUS) continue;
+      if (Math.hypot(loot.x - sp.state.x, loot.y - sp.state.y) > AUTO_GOLD_PICKUP_RADIUS) continue;
       sp.state.gold += loot.gold;
       zone.loot.delete(loot.id);
       sp.dirtySave = true;
       this.emitEffect(zone.id, {
-        kind: 'loot',
+        kind: 'gold_pickup',
         fromX: loot.x,
         fromY: loot.y,
         toX: sp.state.x,
         toY: sp.state.y,
+        value: loot.gold,
+        targetPlayerId: sp.state.id,
         text: `+${loot.gold}g`,
         color: '#f5cc62',
         timestamp: nowMs
@@ -10717,9 +10783,11 @@ export class GameWorld {
     }
 
     if (sp.state.zoneId === TUTORIAL_ISLAND_ZONE_ID) {
-      const stepDist = Math.hypot(sp.state.x - prevX, sp.state.y - prevY);
+      const moveDx = sp.state.x - prevX;
+      const moveDy = sp.state.y - prevY;
+      const stepDist = Math.hypot(moveDx, moveDy);
       if (stepDist > 0.01) {
-        this.advanceTutorialProgress(sp, zone, { kind: 'move', tiles: stepDist }, nowMs);
+        this.advanceTutorialProgress(sp, zone, { kind: 'move', tiles: stepDist, dx: moveDx, dy: moveDy }, nowMs);
       }
     }
 
@@ -10875,10 +10943,11 @@ export class GameWorld {
     if (nowMs - sp.lastRegenAt >= 2000) {
       sp.lastRegenAt = nowMs;
       const inSafe = zone.map.isSafeZone;
+      const onTutorial = zone.id === TUTORIAL_ISLAND_ZONE_ID;
       const outOfCombat = nowMs - sp.lastCombatAt > 4500;
-      if (inSafe || outOfCombat) {
+      if (inSafe || outOfCombat || onTutorial) {
         const hpTick = inSafe ? Math.ceil(sp.state.maxHp * 0.14) : Math.ceil(sp.state.maxHp * 0.04);
-        const mpTick = inSafe ? Math.ceil(sp.state.maxMp * 0.18) : Math.ceil(sp.state.maxMp * 0.07);
+        const mpTick = inSafe || onTutorial ? Math.ceil(sp.state.maxMp * 0.18) : Math.ceil(sp.state.maxMp * 0.07);
         sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + hpTick);
         sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + mpTick);
       }
@@ -11109,7 +11178,19 @@ export class GameWorld {
             for (const other of zone.monsters.values()) {
               if (other.hp <= 0) continue;
               if (Math.hypot(other.x - mon.x, other.y - mon.y) <= bRadius + (other.isBoss ? 0.5 : 0.25)) {
-                this.applyDamageToMonster(ownerSp, zone, other, bMult, proj.extraCrit, bColor, nowMs, false, true);
+                this.applyDamageToMonster(
+                  ownerSp,
+                  zone,
+                  other,
+                  bMult,
+                  proj.extraCrit,
+                  bColor,
+                  nowMs,
+                  false,
+                  true,
+                  false,
+                  proj.sourceSpellId
+                );
               }
             }
             if (!proj.pierce) {
@@ -11135,7 +11216,9 @@ export class GameWorld {
             proj.color,
             nowMs,
             false,
-            true
+            true,
+            false,
+            proj.sourceSpellId
           );
           if (!proj.pierce) {
             zone.projectiles.delete(proj.id);
@@ -11286,7 +11369,19 @@ export class GameWorld {
     for (const mon of zone.monsters.values()) {
       if (mon.hp <= 0) continue;
       if (Math.hypot(mon.x - proj.x, mon.y - proj.y) <= radius + (mon.isBoss ? 0.5 : 0.25)) {
-        this.applyDamageToMonster(ownerSp, zone, mon, proj.powerMultiplier, proj.extraCrit, color, nowMs, false, true);
+        this.applyDamageToMonster(
+          ownerSp,
+          zone,
+          mon,
+          proj.powerMultiplier,
+          proj.extraCrit,
+          color,
+          nowMs,
+          false,
+          true,
+          false,
+          proj.sourceSpellId
+        );
       }
     }
   }

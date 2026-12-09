@@ -4768,7 +4768,7 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
       <div class="settings-toggle-row">
         <div class="settings-toggle-info">
           <strong>Auto-Pickup Gold Coins</strong>
-          <span class="settings-toggle-desc">Automatically vacuum nearby gold coins dropped by monsters within 2.4 tiles.</span>
+          <span class="settings-toggle-desc">Automatically vacuum nearby gold coins dropped by monsters within 1.5 tiles.</span>
         </div>
         <label class="settings-switch" aria-label="Toggle Auto-Pickup Gold">
           <input id="modal-toggle-auto-gold" type="checkbox" ${ctx.player.lootSettings?.autoGoldPickup !== false ? 'checked' : ''} />
