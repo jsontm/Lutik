@@ -2350,7 +2350,6 @@ async function returnToCharacterSelect(): Promise<void> {
   tutorialArrowLayer.innerHTML = '';
   syncTutorialMenuDockUi(true);
   music.setZone('lobby');
-  audio.setBiomeAmbience('lobby');
   syncMusicUi();
 
   if (activeSession) {
@@ -2514,7 +2513,6 @@ network.subscribe((msg: ServerMessage) => {
       renderer.resize();
       renderer.start();
       music.setZone(msg.map.id);
-      audio.setBiomeAmbience(msg.map.id);
       syncMusicUi();
       updateHud();
       if (!isLiveResume) {
@@ -2538,7 +2536,6 @@ network.subscribe((msg: ServerMessage) => {
       renderer.map = msg.map;
       renderer.resetCamera(msg.player.x, msg.player.y);
       music.setZone(msg.map.id);
-      audio.setBiomeAmbience(msg.map.id);
       audio.playZoneTransition();
       triggerZoneTransition(msg.map.name, msg.map.subtitle, msg.map.id);
       syncMusicUi();
