@@ -59,7 +59,9 @@ export type PixelIconKey =
   | 'biome_volcano'
   | 'biome_desert'
   | 'biome_anchor'
-  | 'biome_skull';
+  | 'biome_skull'
+  | 'arrow_up'
+  | 'arrow_down';
 
 const canvasCache = new Map<PixelIconKey, HTMLCanvasElement>();
 const dataUrlCache = new Map<PixelIconKey, string>();
@@ -579,6 +581,36 @@ function drawIcon(key: PixelIconKey): HTMLCanvasElement {
         px(ctx, 3, 10, '#94a3b8', 10, 3);
         px(ctx, 2, 8, '#cbd5e1', 2, 3);
         px(ctx, 12, 8, '#cbd5e1', 2, 3);
+        break;
+      }
+      case 'arrow_up': {
+        // Bold golden 16-bit pixel arrow pointing UP toward the HUD Menu toggle
+        px(ctx, 7, 1, '#fef9c3', 2, 2);
+        px(ctx, 6, 3, '#fde047', 4, 2);
+        px(ctx, 4, 5, '#fde047', 8, 2);
+        px(ctx, 2, 7, '#f59e0b', 12, 2);
+        px(ctx, 3, 7, '#fde047', 8, 1);
+        px(ctx, 4, 5, '#fef9c3', 3, 2);
+        px(ctx, 6, 3, '#fef9c3', 2, 2);
+        px(ctx, 6, 9, '#f59e0b', 4, 6);
+        px(ctx, 6, 9, '#fde047', 2, 5);
+        px(ctx, 9, 9, '#d97706', 1, 6);
+        break;
+      }
+      case 'arrow_down': {
+        // Bold golden 16-bit pixel arrow pointing DOWN directly at a Menu Dock icon
+        px(ctx, 6, 1, '#f59e0b', 4, 6);
+        px(ctx, 6, 1, '#fde047', 2, 6);
+        px(ctx, 6, 1, '#fef9c3', 2, 2);
+        px(ctx, 9, 1, '#d97706', 1, 6);
+        px(ctx, 2, 7, '#fde047', 12, 2);
+        px(ctx, 2, 7, '#fef9c3', 5, 1);
+        px(ctx, 10, 7, '#d97706', 4, 2);
+        px(ctx, 4, 9, '#fde047', 8, 2);
+        px(ctx, 9, 9, '#d97706', 3, 2);
+        px(ctx, 6, 11, '#f59e0b', 4, 2);
+        px(ctx, 6, 11, '#fde047', 2, 2);
+        px(ctx, 7, 13, '#d97706', 2, 2);
         break;
       }
     }
