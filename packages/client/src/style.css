@@ -483,6 +483,68 @@ button {
     inset 0 1px 0 rgba(255, 240, 195, 0.4);
 }
 
+/* Tiny contextual dismount icon button (shown beside HP/MP only while riding a mount) */
+.hud-unmount-btn {
+  position: relative;
+  pointer-events: auto;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1.5px solid rgba(201, 157, 75, 0.52);
+  background: linear-gradient(180deg, rgba(44, 35, 26, 0.72) 0%, rgba(23, 18, 14, 0.72) 100%);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  opacity: 0.86;
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 232, 175, 0.19);
+  transition: transform 0.08s ease, opacity 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+  touch-action: manipulation;
+}
+
+.hud-unmount-btn:hover,
+.hud-unmount-btn:focus-visible,
+.hud-unmount-btn:active {
+  opacity: 1;
+  border-color: rgba(245, 201, 92, 0.85);
+  background: linear-gradient(180deg, rgba(56, 40, 26, 0.92) 0%, rgba(28, 20, 14, 0.92) 100%);
+}
+
+.hud-unmount-btn:active {
+  transform: scale(0.92);
+}
+
+.hud-unmount-sprite {
+  width: 24px;
+  height: 18px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.hud-unmount-x {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #b91c1c 0%, #7f1d1d 100%);
+  border: 1px solid rgba(254, 226, 226, 0.85);
+  color: #fff5f5;
+  font-size: 0.56rem;
+  font-weight: 900;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
 /* Condensed Translucent Floating Player Pill (matches hamburger button glass background & transparency) */
 .hud-player-strip {
   pointer-events: auto;
@@ -3744,6 +3806,17 @@ button {
     height: 34px;
     border-radius: 9px;
     font-size: 0.96rem;
+  }
+
+  .hud-unmount-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+
+  .hud-unmount-sprite {
+    width: 21px;
+    height: 16px;
   }
 
   /* Frameless translucent floating HP/MP + hairline XP pill (matches hamburger button glass) */
