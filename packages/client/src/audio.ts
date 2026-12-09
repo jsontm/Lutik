@@ -10,6 +10,15 @@ class RetroAudio {
     gain: GainNode;
   } | null = null;
   private floatActive = false;
+  private ambienceBuffer: AudioBuffer | null = null;
+  private ambienceNodes: {
+    source: AudioBufferSourceNode;
+    filter: BiquadFilterNode;
+    lfo: OscillatorNode;
+    lfoGain: GainNode;
+    gain: GainNode;
+  } | null = null;
+  private currentAmbienceBiome: string | null = null;
   public enabled = true;
 
   private ensureContext(): AudioContext | null {
@@ -39,10 +48,35 @@ class RetroAudio {
     return buffer;
   }
 
+  private getAmbienceBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.ambienceBuffer) return this.ambienceBuffer;
+    const len = Math.floor(ctx.sampleRate * 3.0);
+    const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    // Warm pink-tinted noise so biome wind/water beds sound soft and organic
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.95 * b2 + white * 0.048;
+      data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.06) * 2.2));
+    }
+    this.ambienceBuffer = buffer;
+    return buffer;
+  }
+
   setEnabled(next: boolean): void {
     this.enabled = next;
     if (!next) {
       this.setFloatingActive(false);
+      this.stopBiomeAmbience();
+    } else if (this.currentAmbienceBiome) {
+      const biome = this.currentAmbienceBiome;
+      this.currentAmbienceBiome = null;
+      this.setBiomeAmbience(biome);
     }
   }
 
@@ -398,6 +432,168 @@ class RetroAudio {
 
   playEmotePop(): void {
     this.beep(587.3, 0.055, 'sine', 0.045, 880);
+  }
+
+  /**
+   * Soft ethereal whoosh + harmonic chord when crossing between floating-island zones.
+   */
+  playZoneTransition(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.getNoiseBuffer(ctx);
+    noise.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(320, now);
+    filter.frequency.exponentialRampToValueAtTime(980, now + 0.16);
+    filter.frequency.exponentialRampToValueAtTime(420, now + 0.34);
+    filter.Q.setValueAtTime(1.6, now);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0008, now);
+    gain.gain.linearRampToValueAtTime(0.026, now + 0.12);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.36);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.38);
+    this.beep(392, 0.14, 'sine', 0.028, 523.3);
+  }
+
+  playReadyCheckChime(): void {
+    this.beep(523.3, 0.09, 'triangle', 0.06);
+    setTimeout(() => this.beep(659.3, 0.09, 'triangle', 0.06), 85);
+    setTimeout(() => this.beep(784.0, 0.16, 'sine', 0.065), 170);
+  }
+
+  /**
+   * Gentle low-volume biome ambience bed (lake water ripples, alpine wind, desert breeze,
+   * cavern drafts, sunlit forest breeze) that sits warmly beneath music and SFX.
+   */
+  setBiomeAmbience(zoneId: string | null | undefined): void {
+    const biome = zoneId || 'lobby';
+    if (biome === 'lobby') {
+      this.currentAmbienceBiome = null;
+      this.stopBiomeAmbience();
+      return;
+    }
+    this.currentAmbienceBiome = biome;
+    if (!this.enabled) return;
+
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Pick subtle biome-specific spectral filter & breathing LFO
+    let filterType: BiquadFilterType = 'bandpass';
+    let baseFreq = 640;
+    let q = 0.85;
+    let lfoHz = 0.18;
+    let lfoDepth = 160;
+    let targetGain = 0.009;
+
+    if (biome === 'mirrorlake' || biome === 'starlight_cove') {
+      // Gentle lakeside water lapping shimmer
+      filterType = 'bandpass';
+      baseFreq = 520;
+      q = 1.4;
+      lfoHz = 0.34;
+      lfoDepth = 220;
+      targetGain = 0.012;
+    } else if (biome === 'frostpeak_summit') {
+      // Crisp high-altitude mountain wind
+      filterType = 'bandpass';
+      baseFreq = 590;
+      q = 2.1;
+      lfoHz = 0.22;
+      lfoDepth = 240;
+      targetGain = 0.013;
+    } else if (biome === 'sunscorched_dunes') {
+      // Warm arid desert breeze
+      filterType = 'bandpass';
+      baseFreq = 350;
+      q = 1.6;
+      lfoHz = 0.16;
+      lfoDepth = 120;
+      targetGain = 0.011;
+    } else if (biome === 'ruins' || biome.startsWith('pq_') || biome.startsWith('rift_') || biome.startsWith('trial_')) {
+      // Hollow subterranean dungeon/ruins draft
+      filterType = 'lowpass';
+      baseFreq = 210;
+      q = 1.2;
+      lfoHz = 0.12;
+      lfoDepth = 65;
+      targetGain = 0.012;
+    } else if (biome === 'ironpeak') {
+      // Resonant mountain quarry air
+      filterType = 'bandpass';
+      baseFreq = 290;
+      q = 1.5;
+      lfoHz = 0.15;
+      lfoDepth = 95;
+      targetGain = 0.01;
+    } else {
+      // Valenhold / Whispering Meadows / Whisperwood Grove: sunlit gentle leaf breeze
+      filterType = 'bandpass';
+      baseFreq = 760;
+      q = 0.9;
+      lfoHz = 0.21;
+      lfoDepth = 190;
+      targetGain = 0.0085;
+    }
+
+    if (!this.ambienceNodes) {
+      const source = ctx.createBufferSource();
+      source.buffer = this.getAmbienceBuffer(ctx);
+      source.loop = true;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.setValueAtTime(baseFreq, now);
+      filter.Q.setValueAtTime(q, now);
+
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(lfoHz, now);
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.setValueAtTime(lfoDepth, now);
+      lfo.connect(lfoGain);
+      lfoGain.connect(filter.frequency);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      source.start(now);
+      lfo.start(now);
+
+      this.ambienceNodes = { source, filter, lfo, lfoGain, gain };
+    }
+
+    const n = this.ambienceNodes;
+    n.filter.type = filterType;
+    n.filter.frequency.cancelScheduledValues(now);
+    n.filter.frequency.setTargetAtTime(baseFreq, now, 0.25);
+    n.filter.Q.setTargetAtTime(q, now, 0.25);
+    n.lfo.frequency.setTargetAtTime(lfoHz, now, 0.25);
+    n.lfoGain.gain.setTargetAtTime(lfoDepth, now, 0.25);
+    n.gain.gain.cancelScheduledValues(now);
+    n.gain.gain.setValueAtTime(Math.max(0.0001, n.gain.gain.value), now);
+    n.gain.gain.linearRampToValueAtTime(targetGain, now + 0.55);
+  }
+
+  stopBiomeAmbience(): void {
+    if (!this.ambienceNodes || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const g = this.ambienceNodes.gain.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(Math.max(0.0001, g.value), now);
+    g.linearRampToValueAtTime(0.0001, now + 0.3);
   }
 }
 

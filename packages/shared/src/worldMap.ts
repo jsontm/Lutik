@@ -21,12 +21,12 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     name: 'Frostpeak Summit',
     shortName: 'Frostpeak',
     subtitle: 'Frozen Alpine Crags — Frost Yetis, Glacier Wyrms & Rime Knights',
-    levelLabel: 'Combat Lv.11–14',
+    levelLabel: 'Combat Lv.22–30',
     kind: 'combat',
     accentColor: '#7dd3fc',
     mapX: 50,
     mapY: 11,
-    activities: ['Frost Yetis & Glacier Wyrms', 'Rime Knights (Epic Drops)', 'Frostbloom Herbs & Runic Altar']
+    activities: ['Frost Yetis & Glacier Wyrms', 'Rime Knights (Lv.22+ Epic Gear)', 'Frostbloom Herbs & Runic Altar']
   },
   {
     id: 'ironpeak',
@@ -68,20 +68,20 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     id: 'valenhold',
     name: 'Valenhold Haven',
     shortName: 'Valenhold',
-    subtitle: 'Central Sanctuary Capital • Forge, Bank, Alchemy, Altar & Slayer',
+    subtitle: 'Central Sanctuary Capital • Hall of Arms, Forge, Bank & Slayer',
     levelLabel: 'Safe Capital',
     kind: 'town',
     accentColor: '#facc15',
     mapX: 46,
     mapY: 52,
-    activities: ['Starlight Forge & Bank', 'Alchemy Cauldron & Runic Altar', 'Vex Slayer Master & Rifts']
+    activities: ['Hall of Arms (Lv.10 / Lv.30 Job Trials)', 'Starlight Forge, Bank & Grand Exchange', 'Alchemy, Runic Altar & Vex Slayer']
   },
   {
     id: 'meadows',
     name: 'Whispering Meadows',
     shortName: 'Meadows',
-    subtitle: 'Open Hunting Grounds — Slimes, Boars, Spiders & Wolves',
-    levelLabel: 'Combat Lv.1–4',
+    subtitle: 'Beginner Hunting Grounds — Slimes, Boars, Spiders & Wolves',
+    levelLabel: 'Combat Lv.1–9',
     kind: 'combat',
     accentColor: '#86efac',
     mapX: 76,
@@ -105,8 +105,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     id: 'ruins',
     name: 'Ashen Ruins',
     shortName: 'Ashen Ruins',
-    subtitle: 'High-Danger Ancient Ruins — Skeletons, Imps & Golems',
-    levelLabel: 'Combat Lv.5–8',
+    subtitle: '1st Job Battlegrounds — Crypt Skeletons, Dread Knights & Golems',
+    levelLabel: 'Combat Lv.10–15',
     kind: 'combat',
     accentColor: '#f87171',
     mapX: 54,
@@ -118,12 +118,12 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     name: 'Sunscorched Dunes',
     shortName: 'Dunes',
     subtitle: 'Golden Desert Oasis — Dune Scorpions, Sand Djinns & Mirage Stalkers',
-    levelLabel: 'Combat Lv.8–11',
+    levelLabel: 'Combat Lv.15–22',
     kind: 'combat',
     accentColor: '#f59e0b',
     mapX: 86,
     mapY: 82,
-    activities: ['Dune Scorpions & Sand Djinns', 'Desert Saffron & Oasis Koi', 'Nomad Sage Zahra (Story Quest)']
+    activities: ['Dune Scorpions & Sand Djinns', 'Lv.15 Desert Weapons & Oasis Koi', 'Nomad Sage Zahra (Story Quest)']
   }
 ];
 

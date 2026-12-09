@@ -339,7 +339,171 @@ const partySidebar = document.getElementById('party-sidebar')!;
 const hudBuffs = document.getElementById('hud-buffs')!;
 const buffPopover = document.getElementById('buff-popover')!;
 const inviteBanner = document.getElementById('invite-banner')!;
+const readyCheckBanner = document.getElementById('ready-check-banner')!;
+const toolSwapPill = document.getElementById('tool-swap-pill')!;
+const zoneTransitionOverlay = document.getElementById('zone-transition-overlay')!;
+const zoneTransitionTitle = document.getElementById('zone-transition-title')!;
+const zoneTransitionSub = document.getElementById('zone-transition-sub')!;
 const toastStack = document.getElementById('toast-stack')!;
+
+interface PendingToolSwapPrompt {
+  nodeId: string;
+  nodeName: string;
+  skillLabel: 'Fishing' | 'Woodcutting' | 'Mining';
+  actionLabel: string;
+  toolItemId: string;
+  toolTemplateId: string;
+  toolName: string;
+  expiresAt: number;
+}
+let activeToolSwapPrompt: PendingToolSwapPrompt | null = null;
+let lastCombatWeaponId: string | null = null;
+let prevObservedWeaponId: string | null = null;
+let prevObservedWeaponKind: string | null = null;
+let weaponSwapBackDismissedForToolId: string | null = null;
+let lastToolSwapSig = '';
+let lastReadyCheckSig = '';
+let lastChimingReadyCheckId: string | null = null;
+let zoneFadeHideTimer: number | null = null;
+
+function triggerZoneTransition(zoneName: string, subtitle?: string, zoneId?: string): void {
+  if (zoneFadeHideTimer !== null) {
+    window.clearTimeout(zoneFadeHideTimer);
+    zoneFadeHideTimer = null;
+  }
+  const tintMap: Record<string, string> = {
+    valenhold: 'radial-gradient(circle at 50% 45%, rgba(42, 34, 18, 0.44), rgba(10, 10, 14, 0.84))',
+    meadows: 'radial-gradient(circle at 50% 45%, rgba(22, 48, 30, 0.44), rgba(8, 14, 10, 0.84))',
+    whisperwood: 'radial-gradient(circle at 50% 45%, rgba(18, 46, 28, 0.46), rgba(7, 14, 10, 0.86))',
+    mirrorlake: 'radial-gradient(circle at 50% 45%, rgba(16, 46, 66, 0.46), rgba(7, 13, 20, 0.86))',
+    starlight_cove: 'radial-gradient(circle at 50% 45%, rgba(44, 24, 72, 0.48), rgba(9, 7, 20, 0.88))',
+    ironpeak: 'radial-gradient(circle at 50% 45%, rgba(56, 36, 24, 0.46), rgba(12, 10, 9, 0.86))',
+    ruins: 'radial-gradient(circle at 50% 45%, rgba(54, 18, 18, 0.5), rgba(12, 7, 8, 0.88))',
+    sunscorched_dunes: 'radial-gradient(circle at 50% 45%, rgba(66, 44, 16, 0.46), rgba(16, 11, 6, 0.85))',
+    frostpeak_summit: 'radial-gradient(circle at 50% 45%, rgba(22, 52, 78, 0.46), rgba(8, 16, 26, 0.86))'
+  };
+  zoneTransitionOverlay.style.background =
+    (zoneId && tintMap[zoneId]) || 'radial-gradient(circle at 50% 45%, rgba(20, 22, 32, 0.46), rgba(7, 9, 14, 0.86))';
+  zoneTransitionTitle.textContent = zoneName;
+  zoneTransitionSub.textContent = subtitle ?? '';
+  zoneTransitionOverlay.classList.add('is-active');
+  zoneFadeHideTimer = window.setTimeout(() => {
+    zoneTransitionOverlay.classList.remove('is-active');
+    zoneFadeHideTimer = null;
+  }, 420);
+}
+
+function updateToolSwapPill(): void {
+  if (!selfPlayer) {
+    toolSwapPill.hidden = true;
+    lastToolSwapSig = '';
+    return;
+  }
+
+  const held = selfPlayer.equipment.weapon;
+  const heldId = held?.id ?? null;
+  const heldKind = held?.kind ?? null;
+  // Automatically remember the combat weapon swapped out whenever equipping a skilling tool
+  if (heldId !== prevObservedWeaponId) {
+    if (heldKind === 'tool' && prevObservedWeaponKind === 'equipment' && prevObservedWeaponId) {
+      lastCombatWeaponId = prevObservedWeaponId;
+      weaponSwapBackDismissedForToolId = null;
+    } else if (heldKind === 'equipment') {
+      weaponSwapBackDismissedForToolId = null;
+    }
+    prevObservedWeaponId = heldId;
+    prevObservedWeaponKind = heldKind;
+  }
+
+  const now = Date.now();
+  if (activeToolSwapPrompt) {
+    const stillInBag = selfPlayer.inventory.some((i) => i.id === activeToolSwapPrompt!.toolItemId);
+    if (now >= activeToolSwapPrompt.expiresAt || !stillInBag) {
+      activeToolSwapPrompt = null;
+    }
+  }
+
+  if (activeToolSwapPrompt) {
+    const p = activeToolSwapPrompt;
+    const sig = `prompt|${p.toolItemId}|${p.nodeId}`;
+    toolSwapPill.hidden = false;
+    toolSwapPill.classList.remove('is-weapon-return');
+    if (sig !== lastToolSwapSig) {
+      lastToolSwapSig = sig;
+      const iconUrl = getItemSpriteDataUrl(p.toolTemplateId);
+      toolSwapPill.innerHTML = `
+        <button type="button" class="tool-swap-action" data-tool-swap-go="1">
+          <img src="${iconUrl}" alt="" class="tool-swap-icon" draggable="false" />
+          <span>Equip ${escapeHudHtml(p.toolName)} &amp; ${escapeHudHtml(p.actionLabel)}</span>
+        </button>
+        <button type="button" class="tool-swap-dismiss" data-tool-swap-close="1" aria-label="Dismiss">✕</button>`;
+    }
+    return;
+  }
+
+  // Quick 1-tap swap-back chip while holding a skilling tool if previous combat weapon is in the Bag
+  if (held && held.kind === 'tool' && lastCombatWeaponId && weaponSwapBackDismissedForToolId !== held.id) {
+    const prevWeapon = selfPlayer.inventory.find((i) => i.id === lastCombatWeaponId && i.kind === 'equipment');
+    if (prevWeapon) {
+      const sig = `return|${held.id}|${prevWeapon.id}`;
+      toolSwapPill.hidden = false;
+      toolSwapPill.classList.add('is-weapon-return');
+      if (sig !== lastToolSwapSig) {
+        lastToolSwapSig = sig;
+        const iconUrl = getItemSpriteDataUrl(prevWeapon.templateId);
+        toolSwapPill.innerHTML = `
+          <button type="button" class="tool-swap-action" data-weapon-swap-back="${prevWeapon.id}">
+            <img src="${iconUrl}" alt="" class="tool-swap-icon" draggable="false" />
+            <span>Swap back: ${escapeHudHtml(prevWeapon.name)}</span>
+          </button>
+          <button type="button" class="tool-swap-dismiss" data-tool-swap-close="1" aria-label="Dismiss">✕</button>`;
+      }
+      return;
+    }
+  }
+
+  toolSwapPill.hidden = true;
+  lastToolSwapSig = '';
+}
+
+toolSwapPill.addEventListener('click', (ev) => {
+  const target = ev.target as HTMLElement | null;
+  if (!target) return;
+  if (target.closest('[data-tool-swap-close]')) {
+    if (activeToolSwapPrompt) {
+      activeToolSwapPrompt = null;
+    } else if (selfPlayer?.equipment.weapon?.kind === 'tool') {
+      weaponSwapBackDismissedForToolId = selfPlayer.equipment.weapon.id;
+    }
+    updateToolSwapPill();
+    return;
+  }
+  if (target.closest('[data-tool-swap-go]') && activeToolSwapPrompt) {
+    const prompt = activeToolSwapPrompt;
+    if (selfPlayer?.equipment.weapon && selfPlayer.equipment.weapon.kind === 'equipment') {
+      lastCombatWeaponId = selfPlayer.equipment.weapon.id;
+      weaponSwapBackDismissedForToolId = null;
+    }
+    activeToolSwapPrompt = null;
+    network.send({ type: 'equip_tool_and_interact', toolItemId: prompt.toolItemId, nodeId: prompt.nodeId });
+    updateToolSwapPill();
+    return;
+  }
+  const backBtn = target.closest<HTMLButtonElement>('[data-weapon-swap-back]');
+  if (backBtn?.dataset.weaponSwapBack) {
+    network.send({ type: 'equip_item', itemId: backBtn.dataset.weaponSwapBack });
+    weaponSwapBackDismissedForToolId = null;
+    updateToolSwapPill();
+  }
+});
+
+readyCheckBanner.addEventListener('click', (ev) => {
+  const target = ev.target as HTMLElement | null;
+  if (!target) return;
+  const btn = target.closest<HTMLButtonElement>('[data-rc-respond]');
+  if (!btn) return;
+  network.send({ type: 'party_ready_check_respond', ready: btn.dataset.rcRespond === '1' });
+});
 const spellSlotsContainer = document.getElementById('spell-slots')!;
 const btnMenuToggle = document.getElementById('btn-menu-toggle') as HTMLButtonElement;
 const menuToggleIcon = document.getElementById('menu-toggle-icon')!;
@@ -1327,7 +1491,17 @@ async function returnToCharacterSelect(): Promise<void> {
 
   gameScreen.hidden = true;
   authScreen.hidden = false;
+  activeToolSwapPrompt = null;
+  lastCombatWeaponId = null;
+  prevObservedWeaponId = null;
+  prevObservedWeaponKind = null;
+  weaponSwapBackDismissedForToolId = null;
+  toolSwapPill.hidden = true;
+  readyCheckBanner.hidden = true;
+  lastToolSwapSig = '';
+  lastReadyCheckSig = '';
   music.setZone('lobby');
+  audio.setBiomeAmbience('lobby');
   syncMusicUi();
 
   if (activeSession) {
@@ -1486,6 +1660,7 @@ network.subscribe((msg: ServerMessage) => {
       renderer.resize();
       renderer.start();
       music.setZone(msg.map.id);
+      audio.setBiomeAmbience(msg.map.id);
       syncMusicUi();
       updateHud();
       if (!isLiveResume) {
@@ -1502,12 +1677,16 @@ network.subscribe((msg: ServerMessage) => {
       skillingUi.setWoodcutState(null);
       hidePlayerActionPopover();
       hideSignpostPopover();
+      activeToolSwapPrompt = null;
       selfPlayer = msg.player;
       currentMap = msg.map;
       renderer.self = msg.player;
       renderer.map = msg.map;
       renderer.resetCamera(msg.player.x, msg.player.y);
       music.setZone(msg.map.id);
+      audio.setBiomeAmbience(msg.map.id);
+      audio.playZoneTransition();
+      triggerZoneTransition(msg.map.name, msg.map.subtitle, msg.map.id);
       syncMusicUi();
       updateHud();
       showToast(`Entered ${msg.map.name}`, 'info');
@@ -1649,6 +1828,7 @@ network.subscribe((msg: ServerMessage) => {
       else if (msg.npc.role === 'banker') openGameModal('bank');
       else if (msg.npc.role === 'exchange_clerk') openGameModal('market');
       else if (msg.npc.role === 'slayer_master') openGameModal('slayer');
+      else if (msg.npc.role === 'job_instructor') openGameModal('talents');
       break;
 
     case 'npc_dialogue':
@@ -1665,6 +1845,8 @@ network.subscribe((msg: ServerMessage) => {
 
     case 'fishing_start':
       if (openWindows.size > 0) closeGameModal();
+      activeToolSwapPrompt = null;
+      updateToolSwapPill();
       skillingUi.startFishing(msg.session);
       break;
 
@@ -1673,6 +1855,10 @@ network.subscribe((msg: ServerMessage) => {
       break;
 
     case 'woodcut_state':
+      if (msg.session) {
+        activeToolSwapPrompt = null;
+        updateToolSwapPill();
+      }
       skillingUi.setWoodcutState(msg.session);
       break;
 
@@ -1694,6 +1880,20 @@ network.subscribe((msg: ServerMessage) => {
     case 'runecrafting_open':
       runecraftingAltarName = msg.altarName;
       openGameModal('runecrafting');
+      break;
+
+    case 'tool_swap_prompt':
+      activeToolSwapPrompt = {
+        nodeId: msg.nodeId,
+        nodeName: msg.nodeName,
+        skillLabel: msg.skillLabel,
+        actionLabel: msg.actionLabel,
+        toolItemId: msg.toolItemId,
+        toolTemplateId: msg.toolTemplateId,
+        toolName: msg.toolName,
+        expiresAt: Date.now() + 9500
+      };
+      updateToolSwapPill();
       break;
 
     case 'toast':
@@ -4658,6 +4858,50 @@ function updateHud(): void {
     partySidebar.hidden = true;
     lastPartySidebarSig = '';
   }
+
+  // Live Group Ready Check HUD banner (auto-hidden when inactive)
+  const activeRc = myParty?.readyCheck ?? null;
+  if (myParty && activeRc && activeRc.expiresAt > (currentSnapshot?.serverTime ?? Date.now())) {
+    readyCheckBanner.hidden = false;
+    if (lastChimingReadyCheckId !== activeRc.id) {
+      lastChimingReadyCheckId = activeRc.id;
+      audio.playReadyCheckChime();
+    }
+    const nowServer = currentSnapshot?.serverTime ?? Date.now();
+    const secsLeft = Math.max(0, Math.ceil((activeRc.expiresAt - nowServer) / 1000));
+    const myStatus = activeRc.responses[selfPlayer!.id] ?? 'pending';
+    const rcSig = `${activeRc.id}|${secsLeft}|${myStatus}|${myParty.members
+      .map((m) => `${m.id}:${activeRc.responses[m.id] ?? 'pending'}`)
+      .join(',')}`;
+    if (rcSig !== lastReadyCheckSig) {
+      lastReadyCheckSig = rcSig;
+      const memberChips = myParty.members
+        .map((m) => {
+          const st = activeRc.responses[m.id] ?? 'pending';
+          return `<span class="ready-check-chip${st === 'ready' ? ' is-ready' : ''}">${st === 'ready' ? '✓' : '⏳'} ${escapeHudHtml(m.name)}</span>`;
+        })
+        .join('');
+      const actionRow =
+        myStatus === 'pending'
+          ? `<div class="ready-check-actions">
+               <button type="button" class="btn-primary" data-rc-respond="1">✓ Ready</button>
+               <button type="button" class="btn-danger" data-rc-respond="0">✕ Not Ready</button>
+             </div>`
+          : `<div style="font-size:0.68rem; color:#86efac; font-weight:700;">✓ You are Ready — waiting for party...</div>`;
+      readyCheckBanner.innerHTML = `
+        <div class="ready-check-head">
+          <span class="ready-check-title">Ready Check: ${escapeHudHtml(activeRc.activity.label)}</span>
+          <span class="ready-check-timer">${secsLeft}s</span>
+        </div>
+        <div class="ready-check-members">${memberChips}</div>
+        ${actionRow}`;
+    }
+  } else {
+    readyCheckBanner.hidden = true;
+    lastReadyCheckSig = '';
+  }
+
+  updateToolSwapPill();
 
   const bars = getPlayerActionBars(selfPlayer);
   const activeBarIdx = Math.max(0, Math.min(bars.length - 1, selfPlayer.activeActionBar ?? 0));

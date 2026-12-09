@@ -376,6 +376,9 @@ function drawNpc32(
     | 'zahra'
     | 'eirik'
     | 'exchange'
+    | 'instructor_knight'
+    | 'instructor_wizard'
+    | 'instructor_ranger'
 ): HTMLCanvasElement {
   const c = makeCanvas(32, 32, (ctx) => {
     // Grounded boots on bottom row 27..30 (outline on row 31)
@@ -609,6 +612,64 @@ function drawNpc32(
       px(ctx, 11, 8, '#f5d0b5', 10, 6);
       px(ctx, 13, 10, '#1e1b18', 2, 2);
       px(ctx, 18, 10, '#1e1b18', 2, 2);
+    } else if (role === 'instructor_knight') {
+      // Sir Gareth: Polished silver-gold Vanguard plate, crimson-trimmed commander cape & greatsword!
+      px(ctx, 7, 13, '#991b1b', 18, 12); // crimson commander mantle
+      px(ctx, 9, 14, '#cbd5e1', 14, 10); // steel cuirass
+      px(ctx, 11, 15, '#f1f5f9', 8, 6); // specular sheen
+      px(ctx, 14, 15, '#f59e0b', 4, 8); // golden knight crest
+      px(ctx, 10, 20, '#334155', 12, 2);
+      px(ctx, 14, 20, '#fde047', 4, 2);
+      // Tall ceremonial greatsword planted at right side
+      px(ctx, 25, 6, '#e2e8f0', 2, 16);
+      px(ctx, 25, 6, '#ffffff', 1, 14);
+      px(ctx, 23, 21, '#f59e0b', 6, 2);
+      px(ctx, 25, 23, '#78350f', 2, 4);
+      // Open-faced plumed knight helm & resolute face
+      px(ctx, 14, 1, '#dc2626', 4, 3); // crimson crest plume
+      px(ctx, 9, 4, '#94a3b8', 14, 5);
+      px(ctx, 11, 4, '#e2e8f0', 8, 2);
+      px(ctx, 11, 8, '#f0c49e', 10, 5);
+      px(ctx, 13, 9, '#1c1714', 2, 2);
+      px(ctx, 18, 9, '#1c1714', 2, 2);
+    } else if (role === 'instructor_wizard') {
+      // Archmage Selene: Deep astral-sapphire robes, silver starlight sash, pointed witch-sage hat & crystal orb staff
+      px(ctx, 8, 14, '#1e3a8a', 16, 13);
+      px(ctx, 10, 14, '#2563eb', 12, 10);
+      px(ctx, 14, 15, '#93c5fd', 4, 11); // starlight stole
+      px(ctx, 15, 17, '#fef08a', 2, 2); // star sigil
+      // Astral spire staff with glowing sapphire orb
+      px(ctx, 25, 8, '#475569', 2, 20);
+      px(ctx, 23, 4, '#38bdf8', 6, 5);
+      px(ctx, 24, 5, '#e0f2fe', 3, 2);
+      // Pointed archmage brimmed hat & silver hair
+      px(ctx, 13, 1, '#1d4ed8', 6, 3);
+      px(ctx, 11, 3, '#1e40af', 10, 3);
+      px(ctx, 7, 6, '#1e3a8a', 18, 2);
+      px(ctx, 11, 5, '#fde047', 10, 1);
+      px(ctx, 9, 8, '#e2e8f0', 14, 6); // silver hair
+      px(ctx, 11, 8, '#f5d0b5', 10, 5);
+      px(ctx, 13, 10, '#1e1b18', 2, 2);
+      px(ctx, 18, 10, '#1e1b18', 2, 2);
+    } else if (role === 'instructor_ranger') {
+      // Huntmaster Cael: Deep emerald forest cloak, leather brigandine, feathered hood & recurve longbow
+      px(ctx, 7, 13, '#14532d', 18, 12);
+      px(ctx, 10, 14, '#78350f', 12, 9); // stitched leather jerkin
+      px(ctx, 12, 15, '#92400e', 6, 6);
+      px(ctx, 10, 19, '#451a03', 12, 2);
+      px(ctx, 14, 19, '#facc15', 4, 2);
+      // Tall carved longbow slung beside right arm
+      px(ctx, 24, 6, '#b45309', 2, 3);
+      px(ctx, 26, 9, '#92400e', 2, 11);
+      px(ctx, 24, 20, '#b45309', 2, 3);
+      px(ctx, 24, 8, '#e5e7eb', 1, 13); // bowstring
+      // Forest-green ranger hood with golden hawk feather
+      px(ctx, 10, 4, '#166534', 12, 4);
+      px(ctx, 8, 6, '#15803d', 16, 7);
+      px(ctx, 21, 2, '#facc15', 3, 4); // hawk feather
+      px(ctx, 11, 8, '#ecc19c', 10, 5);
+      px(ctx, 13, 10, '#1c1917', 2, 2);
+      px(ctx, 18, 10, '#1c1917', 2, 2);
     }
   });
 
@@ -2288,6 +2349,9 @@ export class SpriteAtlas {
     this.npcs.set('npc_zahra', drawNpc32('zahra'));
     this.npcs.set('npc_eirik', drawNpc32('eirik'));
     this.npcs.set('npc_exchange', drawNpc32('exchange'));
+    this.npcs.set('npc_instructor_knight', drawNpc32('instructor_knight'));
+    this.npcs.set('npc_instructor_wizard', drawNpc32('instructor_wizard'));
+    this.npcs.set('npc_instructor_ranger', drawNpc32('instructor_ranger'));
 
     this.monsters = buildMonsters32();
     for (const [key, spriteCanvas] of this.monsters.entries()) {

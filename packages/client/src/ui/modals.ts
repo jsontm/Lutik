@@ -440,16 +440,70 @@ function renderSellJunkBtnHtml(player: PlayerState, compact = false): string {
         : 'Sell All';
   return `
     <div class="bag-sell-btns">
+      <button type="button" id="btn-sort-bag" class="btn-secondary btn-xs sort-bag-btn" ${player.inventory.length <= 1 ? 'disabled' : ''} title="Sort Bag (Skilling Tools → Equipment → Consumables → Materials) and compact split stacks">⇅ Sort</button>
       <button type="button" id="btn-sell-all-junk" class="btn-secondary btn-xs sell-junk-btn${summary.count > 0 ? ' has-junk' : ''}" ${summary.count === 0 ? 'disabled' : ''} title="Sells unlocked Common (+0, un-scrolled) gear only. Never touches Rare+, upgraded, or locked items.">${junkLabel}</button>
       <button type="button" id="btn-sell-all-bag" class="btn-secondary btn-xs sell-all-bag-btn${allSummary.count > 0 ? ' has-items' : ''}${isConfirmingAll ? ' is-confirming' : ''}" ${allSummary.count === 0 ? 'disabled' : ''} title="Sells ALL unlocked items in your Bag (gear, materials, potions, tools). Locked (🔒) items are always kept safe.">${allLabel}</button>
     </div>`;
 }
 
+function renderSellAllSafetyBannerHtml(player: PlayerState): string {
+  const allSummary = getBagSellAllSummary(player);
+  const isConfirmingAll = allSummary.count > 0 && Date.now() < sellAllBagConfirmUntil;
+  if (!isConfirmingAll) return '';
+  const hasValuables =
+    allSummary.toolCount > 0 || allSummary.rareOrHigherCount > 0 || allSummary.upgradedCount > 0;
+  if (!hasValuables) return '';
+
+  const parts: string[] = [];
+  if (allSummary.toolCount > 0) {
+    parts.push(`${allSummary.toolCount} skilling tool${allSummary.toolCount === 1 ? '' : 's'}`);
+  }
+  if (allSummary.rareOrHigherCount > 0) {
+    parts.push(`${allSummary.rareOrHigherCount} Rare+ item${allSummary.rareOrHigherCount === 1 ? '' : 's'}`);
+  }
+  if (allSummary.upgradedCount > 0) {
+    parts.push(`${allSummary.upgradedCount} upgraded/scrolled item${allSummary.upgradedCount === 1 ? '' : 's'}`);
+  }
+  const examples =
+    allSummary.notableNames.length > 0 ? ` (${allSummary.notableNames.map((n) => esc(n)).join(', ')})` : '';
+  return `
+    <div class="sell-all-safety-banner" role="alert">
+      <div class="sell-all-safety-text">
+        <strong>⚠ Safety Check:</strong> Sell All includes ${parts.join(' &amp; ')}${examples}.
+      </div>
+      <div class="sell-all-safety-actions">
+        <button type="button" id="btn-lock-valuables" class="btn-secondary btn-xs">🔒 Lock Tools &amp; Rare+</button>
+        <button type="button" id="btn-confirm-sell-all-now" class="btn-danger btn-xs">Sell All (${allSummary.totalGold}g)</button>
+        <button type="button" id="btn-cancel-sell-all" class="btn-secondary btn-xs">Cancel</button>
+      </div>
+    </div>`;
+}
+
 function bindBagSellButtons(container: HTMLElement, ctx: ModalContext, rerender: () => void): void {
+  container.querySelector<HTMLButtonElement>('#btn-sort-bag')?.addEventListener('click', () => {
+    sellAllBagConfirmUntil = 0;
+    clearSellAllConfirmTimer();
+    ctx.send({ type: 'sort_inventory' });
+  });
   container.querySelector<HTMLButtonElement>('#btn-sell-all-junk')?.addEventListener('click', () => {
     sellAllBagConfirmUntil = 0;
     clearSellAllConfirmTimer();
     ctx.send({ type: 'sell_all_junk' });
+  });
+  container.querySelector<HTMLButtonElement>('#btn-lock-valuables')?.addEventListener('click', () => {
+    sellAllBagConfirmUntil = 0;
+    clearSellAllConfirmTimer();
+    ctx.send({ type: 'lock_valuables' });
+  });
+  container.querySelector<HTMLButtonElement>('#btn-confirm-sell-all-now')?.addEventListener('click', () => {
+    sellAllBagConfirmUntil = 0;
+    clearSellAllConfirmTimer();
+    ctx.send({ type: 'sell_all_bag' });
+  });
+  container.querySelector<HTMLButtonElement>('#btn-cancel-sell-all')?.addEventListener('click', () => {
+    sellAllBagConfirmUntil = 0;
+    clearSellAllConfirmTimer();
+    rerender();
   });
   container.querySelector<HTMLButtonElement>('#btn-sell-all-bag')?.addEventListener('click', () => {
     const now = Date.now();
@@ -458,14 +512,18 @@ function bindBagSellButtons(container: HTMLElement, ctx: ModalContext, rerender:
       clearSellAllConfirmTimer();
       ctx.send({ type: 'sell_all_bag' });
     } else {
-      sellAllBagConfirmUntil = now + 4500;
+      const allSummary = getBagSellAllSummary(ctx.player);
+      const hasValuables =
+        allSummary.toolCount > 0 || allSummary.rareOrHigherCount > 0 || allSummary.upgradedCount > 0;
+      const confirmWindowMs = hasValuables ? 9000 : 4500;
+      sellAllBagConfirmUntil = now + confirmWindowMs;
       clearSellAllConfirmTimer();
       sellAllBagResetTimer = window.setTimeout(() => {
         sellAllBagResetTimer = null;
         if (container.isConnected) {
           rerender();
         }
-      }, 4550);
+      }, confirmWindowMs + 60);
       rerender();
     }
   });
@@ -1429,6 +1487,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
           </h3>
           ${renderSellJunkBtnHtml(player, true)}
         </div>
+        ${renderSellAllSafetyBannerHtml(player)}
         ${bagTilesHtml}
       </div>
       ${compactQuestPouchHtml}
@@ -1599,6 +1658,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
           </h3>
           ${renderSellJunkBtnHtml(player, false)}
         </div>
+        ${renderSellAllSafetyBannerHtml(player)}
         <div style="display:flex; flex-direction:column; gap:7px;">${bagCards}</div>
       </div>
       ${questPouchHtml}
@@ -2556,6 +2616,11 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
         </div>
         ${inviteControlsHtml}
         <div class="item-actions" style="margin-top:8px;">
+          ${
+            isLeader && myParty.members.length >= 2
+              ? `<button type="button" class="btn-primary btn-xs" id="btn-party-ready-check">✓ Ready Check</button>`
+              : ''
+          }
           <button type="button" class="btn-danger btn-xs" id="btn-party-leave">Leave Party</button>
         </div>
       </div>`
@@ -2584,6 +2649,7 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
         }
       </div>`;
 
+  const isMultiPartyLeader = Boolean(myParty && isLeader && myParty.members.length >= 2);
   const highestRift = player.highestRiftTier ?? 0;
   const maxUnlockedTier = Math.min(MAX_RIFT_TIER, highestRift + 1);
   const riftCards = RIFT_TIERS.map((cfg) => {
@@ -2606,9 +2672,14 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
           <span style="color:${minRarityMeta.color}; font-weight:700;">${minRarityMeta.label}+</span> Gear${cfg.minRewardRarity !== 'rare' ? ' (★ Aspect)' : ''}
         </div>
         <div class="item-actions">
-          <button type="button" class="btn-primary" style="height:36px; padding:0 14px; font-size:0.78rem;" data-enter-rift="${cfg.tier}" ${locked ? 'disabled' : ''}>
-            ${locked ? `Locked (Clear Tier ${cfg.tier - 1})` : myParty ? `Open Rift Tier ${cfg.tier} with Party` : `Enter Rift Tier ${cfg.tier}`}
-          </button>
+          ${
+            isMultiPartyLeader && !locked
+              ? `<button type="button" class="btn-primary" style="height:36px; padding:0 14px; font-size:0.78rem;" data-rc-rift="${cfg.tier}" data-rc-label="${esc(cfg.name)}">✓ Ready Check &amp; Enter Tier ${cfg.tier}</button>
+                 <button type="button" class="btn-secondary btn-xs" data-enter-rift="${cfg.tier}">Launch Now</button>`
+              : `<button type="button" class="btn-primary" style="height:36px; padding:0 14px; font-size:0.78rem;" data-enter-rift="${cfg.tier}" ${locked ? 'disabled' : ''}>
+                   ${locked ? `Locked (Clear Tier ${cfg.tier - 1})` : myParty ? `Open Rift Tier ${cfg.tier} with Party` : `Enter Rift Tier ${cfg.tier}`}
+                 </button>`
+          }
         </div>
       </div>`;
   }).join('');
@@ -2626,9 +2697,14 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
           Rewards: +${pq.rewardXp} XP • +${pq.rewardGold}g • +${pq.rewardTokens} PQ Tokens • +${pq.rewardStones} Stones • Guaranteed ${RARITY_TABLE[pq.guaranteedMinRarity].label}+ Relic
         </div>
         <div class="item-actions">
-          <button type="button" class="btn-primary" style="height:38px; padding:0 14px; font-size:0.8rem;" data-enter-pq="${pq.id}" ${locked ? 'disabled' : ''}>
-            ${locked ? `Requires Lv.${pq.minLevel}` : myParty ? 'Launch PQ with Party' : 'Enter Instanced PQ'}
-          </button>
+          ${
+            isMultiPartyLeader && !locked
+              ? `<button type="button" class="btn-primary" style="height:38px; padding:0 14px; font-size:0.8rem;" data-rc-pq="${pq.id}" data-rc-label="${esc(pq.name)}">✓ Ready Check &amp; Launch PQ</button>
+                 <button type="button" class="btn-secondary btn-xs" data-enter-pq="${pq.id}">Launch Now</button>`
+              : `<button type="button" class="btn-primary" style="height:38px; padding:0 14px; font-size:0.8rem;" data-enter-pq="${pq.id}" ${locked ? 'disabled' : ''}>
+                   ${locked ? `Requires Lv.${pq.minLevel}` : myParty ? 'Launch PQ with Party' : 'Enter Instanced PQ'}
+                 </button>`
+          }
         </div>
       </div>`;
   }).join('');
@@ -2691,9 +2767,12 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
       </div>
       <div class="trial-mod-list">${trialModChips}</div>
       <div class="item-actions" style="margin-top:8px;">
-        <button type="button" class="btn-primary" style="height:34px; padding:0 14px; font-size:0.78rem;" id="btn-enter-trial">
-          ⚔ Enter Endless Trial Arena
-        </button>
+        ${
+          isMultiPartyLeader
+            ? `<button type="button" class="btn-primary" style="height:34px; padding:0 14px; font-size:0.78rem;" id="btn-rc-trial">✓ Ready Check &amp; Enter Trial</button>
+               <button type="button" class="btn-secondary btn-xs" id="btn-enter-trial">Launch Now</button>`
+            : `<button type="button" class="btn-primary" style="height:34px; padding:0 14px; font-size:0.78rem;" id="btn-enter-trial">⚔ Enter Endless Trial Arena</button>`
+        }
         <button type="button" class="btn-secondary btn-xs" id="btn-trial-hiscores">🏆 Trials Hiscores</button>
       </div>
     </div>`;
@@ -2729,6 +2808,13 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
     </div>
   `;
 
+  container.querySelector('#btn-party-ready-check')?.addEventListener('click', () => {
+    ctx.send({ type: 'party_ready_check_start', activity: { kind: 'general', label: 'Party Ready Check' } });
+  });
+  container.querySelector('#btn-rc-trial')?.addEventListener('click', () => {
+    ctx.send({ type: 'party_ready_check_start', activity: { kind: 'trial', label: 'Endless Trial Arena' } });
+    ctx.onClose();
+  });
   container.querySelector('#btn-enter-trial')?.addEventListener('click', () => {
     ctx.send({ type: 'trial_enter' });
     ctx.onClose();
@@ -2777,10 +2863,26 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
       ctx.send({ type: 'party_kick', memberId: btn.dataset.partyKick! })
     );
   });
+  container.querySelectorAll<HTMLButtonElement>('[data-rc-rift]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tier = Number(btn.dataset.rcRift || 1);
+      const label = btn.dataset.rcLabel || `Rift Tier ${tier}`;
+      ctx.send({ type: 'party_ready_check_start', activity: { kind: 'rift', tier, label } });
+      ctx.onClose();
+    });
+  });
   container.querySelectorAll<HTMLButtonElement>('[data-enter-rift]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const tier = Number(btn.dataset.enterRift || 1);
       ctx.send({ type: 'rift_enter', tier });
+      ctx.onClose();
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-rc-pq]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pqId = btn.dataset.rcPq!;
+      const label = btn.dataset.rcLabel || 'Party Quest';
+      ctx.send({ type: 'party_ready_check_start', activity: { kind: 'pq', pqId, label } });
       ctx.onClose();
     });
   });
@@ -4106,7 +4208,7 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
       `<div class="bag-section-bar" style="margin-bottom:2px;">
         <div style="font-size:0.76rem; color:var(--ink-muted);">Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></div>
         ${renderSellJunkBtnHtml(player, true)}
-      </div>`,
+      </div>${renderSellAllSafetyBannerHtml(player)}`,
       () => renderMerchant(container, ctx),
       false
     );
@@ -4153,6 +4255,7 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
       <div style="font-size:0.8rem; color:var(--ink-muted);">Your Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></div>
       ${renderSellJunkBtnHtml(player, false)}
     </div>
+    ${renderSellAllSafetyBannerHtml(player)}
     <div class="shop-grid">${rows}</div>
   `;
 

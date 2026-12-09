@@ -5355,8 +5355,24 @@ export class WorldRenderer {
 
     const playerDot = Math.max(2.8, scale + 1);
     for (const pl of this.snapshot.players) {
-      ctx.fillStyle = pl.id === this.self.id ? '#ffffff' : '#63d988';
-      ctx.fillRect(x0 + pl.x * scale - 0.5, y0 + pl.y * scale - 0.5, playerDot, playerDot);
+      const isSelf = pl.id === this.self.id;
+      const isPartyMate = !isSelf && Boolean(pl.partyId && this.self.partyId && pl.partyId === this.self.partyId);
+      const isGuildMate = !isSelf && !isPartyMate && Boolean(pl.guildId && this.self.guildId && pl.guildId === this.self.guildId);
+      const sz = isSelf || isPartyMate ? playerDot + 0.6 : playerDot;
+      const pxPos = x0 + pl.x * scale - sz * 0.5 + scale * 0.5;
+      const pyPos = y0 + pl.y * scale - sz * 0.5 + scale * 0.5;
+      if (isSelf || isPartyMate || isGuildMate) {
+        ctx.fillStyle = 'rgba(10, 10, 12, 0.85)';
+        ctx.fillRect(pxPos - 0.8, pyPos - 0.8, sz + 1.6, sz + 1.6);
+      }
+      ctx.fillStyle = isSelf
+        ? '#ffffff'
+        : isPartyMate
+          ? '#38bdf8'
+          : isGuildMate
+            ? '#facc15'
+            : '#63d988';
+      ctx.fillRect(pxPos, pyPos, sz, sz);
     }
     ctx.restore();
   }

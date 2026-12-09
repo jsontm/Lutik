@@ -459,9 +459,11 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
       summary: 'Trained by landing sword & stick swings. Grants +2.6 Attack Power per level and +1% Crit every 4 levels.',
       weapons: [
         { level: 1, id: 'wooden_stick', note: 'Beginner training weapon (Lv.1–9)' },
-        { level: FIRST_JOB_UNLOCK_LEVEL, id: 'iron_runeblade', note: '1st Job Knight real blade (Hero Lv.10)' },
-        { level: FIRST_JOB_UNLOCK_LEVEL, id: 'valen_greatsword', note: '1st Job Knight steel longsword' },
-        { level: FIRST_JOB_UNLOCK_LEVEL, id: 'moonlit_claymore', note: 'Moonlit Crypt relic blade (14 STR)' }
+        { level: FIRST_JOB_UNLOCK_LEVEL, id: 'iron_runeblade', note: '1st Job Knight starter blade (Hero Lv.10)' },
+        { level: 12, id: 'valen_greatsword', note: '1st Job Knight steel longsword (Ashen Ruins)' },
+        { level: 14, id: 'moonlit_claymore', note: 'Moonlit Crypt relic blade (14 STR)' },
+        { level: 15, id: 'scorpion_fang_blade', note: 'Sunscorched Dunes scimitar (Hero Lv.15)' },
+        { level: 22, id: 'glacier_greatsword', note: 'Frostpeak Summit claymore (Hero Lv.22)' }
       ]
     },
     magic: {
@@ -471,9 +473,11 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
       summary: 'Trained by casting spells & wand sparks. Grants +2.6 Magic Power per level and +1% Crit every 4 levels.',
       weapons: [
         { level: 1, id: 'toy_wand', note: 'Beginner training weapon (Lv.1–9)' },
-        { level: FIRST_JOB_UNLOCK_LEVEL, id: 'apprentice_staff', note: '1st Job Wizard real staff (Hero Lv.10)' },
-        { level: FIRST_JOB_UNLOCK_LEVEL, id: 'frostweave_spire', note: '1st Job Wizard crystal spire' },
-        { level: FIRST_JOB_UNLOCK_LEVEL, id: 'archlich_scepter', note: 'Sunken Sanctum relic scepter (14 INT)' }
+        { level: FIRST_JOB_UNLOCK_LEVEL, id: 'apprentice_staff', note: '1st Job Wizard starter staff (Hero Lv.10)' },
+        { level: 12, id: 'frostweave_spire', note: '1st Job Wizard crystal spire (Ashen Ruins)' },
+        { level: 14, id: 'archlich_scepter', note: 'Sunken Sanctum relic scepter (14 INT)' },
+        { level: 15, id: 'solaris_rod', note: 'Sunscorched Dunes sun-crystal rod (Hero Lv.15)' },
+        { level: 22, id: 'glacier_longstaff', note: 'Frostpeak Summit frost spire (Hero Lv.22)' }
       ]
     },
     distance: {
@@ -483,9 +487,11 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
       summary: 'Trained by firing slingshot & bow attacks. Grants +2.6 Attack Power per level and +1% Crit every 4 levels.',
       weapons: [
         { level: 1, id: 'slingshot', note: 'Beginner training weapon (Lv.1–9)' },
-        { level: FIRST_JOB_UNLOCK_LEVEL, id: 'ashwood_bow', note: '1st Job Bowman real bow (Hero Lv.10)' },
-        { level: FIRST_JOB_UNLOCK_LEVEL, id: 'windrunner_longbow', note: '1st Job Bowman longbow' },
-        { level: FIRST_JOB_UNLOCK_LEVEL, id: 'eclipse_warbow', note: 'Masterwork warbow (14 DEX)' }
+        { level: FIRST_JOB_UNLOCK_LEVEL, id: 'ashwood_bow', note: '1st Job Bowman starter bow (Hero Lv.10)' },
+        { level: 12, id: 'windrunner_longbow', note: '1st Job Bowman longbow (Ashen Ruins)' },
+        { level: 14, id: 'eclipse_warbow', note: 'Masterwork warbow (14 DEX)' },
+        { level: 15, id: 'dune_recurve', note: 'Sunscorched Dunes horn recurve (Hero Lv.15)' },
+        { level: 22, id: 'aurora_greatbow', note: 'Frostpeak Summit greatbow (Hero Lv.22)' }
       ]
     },
     defense: {
