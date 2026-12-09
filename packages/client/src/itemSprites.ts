@@ -403,6 +403,88 @@ function drawRing24(): HTMLCanvasElement {
   return applyPixelOutline(c, '#1c150f');
 }
 
+function drawWoodenStick24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Gnarled diagonal oak branch from bottom-left (4,20) to top-right (18,5)
+    for (let i = 0; i < 13; i++) {
+      const bx = 4 + i;
+      const by = 18 - i;
+      px(ctx, bx, by, '#b8824a', 2, 1);
+      px(ctx, bx + 1, by + 1, '#7c4f28', 2, 2);
+      px(ctx, bx + 2, by + 2, '#543318', 1, 1);
+    }
+    // Knot and small side twig fork
+    px(ctx, 11, 11, '#543318', 2, 2);
+    px(ctx, 13, 6, '#7c4f28', 2, 3);
+    px(ctx, 12, 5, '#b8824a', 2, 2);
+    // Bright green spring sprout leaves!
+    px(ctx, 17, 4, '#22c55e', 4, 3);
+    px(ctx, 18, 3, '#86efac', 2, 2);
+    px(ctx, 10, 3, '#22c55e', 3, 3);
+    px(ctx, 11, 3, '#86efac', 2, 1);
+    // Rope wrap handle near bottom-left
+    px(ctx, 5, 17, '#d9b37c', 3, 2);
+    px(ctx, 4, 18, '#a67c47', 2, 2);
+  });
+  return applyPixelOutline(c, '#1c150f');
+}
+
+function drawToyWand24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Slender diagonal birch wand handle
+    for (let i = 0; i < 10; i++) {
+      const sx = 5 + i;
+      const sy = 18 - i;
+      px(ctx, sx, sy, '#e0b882', 2, 1);
+      px(ctx, sx + 1, sy + 1, '#a67542', 2, 1);
+    }
+    // Blue cloth ribbon bow wrapped near grip
+    px(ctx, 7, 15, '#3b82f6', 3, 2);
+    px(ctx, 6, 17, '#60a5fa', 2, 2);
+    // Chunky golden painted wooden star at tip!
+    px(ctx, 15, 3, '#f59e0b', 2, 9);
+    px(ctx, 12, 6, '#f59e0b', 8, 3);
+    px(ctx, 13, 5, '#fde047', 6, 5);
+    px(ctx, 15, 4, '#fef08a', 2, 6);
+    px(ctx, 13, 6, '#fef08a', 6, 2);
+    px(ctx, 15, 6, '#ffffff', 2, 2);
+    // Tiny cute sparkle dots
+    px(ctx, 19, 3, '#fef9c3', 1, 1);
+    px(ctx, 11, 4, '#fef08a', 1, 1);
+  });
+  return applyPixelOutline(c, '#1b1612');
+}
+
+function drawSlingshot24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Handle stem at bottom-center
+    px(ctx, 10, 14, '#7c4f28', 4, 7);
+    px(ctx, 10, 14, '#b8824a', 2, 6);
+    px(ctx, 13, 15, '#543318', 1, 6);
+    // Leather grip wrap
+    px(ctx, 10, 16, '#9a3412', 4, 3);
+    px(ctx, 10, 16, '#c2410c', 2, 2);
+    // Y-fork wooden prongs
+    px(ctx, 8, 11, '#7c4f28', 4, 4);
+    px(ctx, 12, 11, '#7c4f28', 4, 4);
+    px(ctx, 6, 7, '#7c4f28', 3, 5);
+    px(ctx, 6, 7, '#b8824a', 1, 5);
+    px(ctx, 15, 7, '#7c4f28', 3, 5);
+    px(ctx, 15, 7, '#b8824a', 1, 5);
+    px(ctx, 5, 5, '#b8824a', 3, 3);
+    px(ctx, 16, 5, '#b8824a', 3, 3);
+    // Stretched reddish elastic band & leather pebble pouch
+    px(ctx, 7, 6, '#dc2626', 3, 2);
+    px(ctx, 14, 6, '#dc2626', 3, 2);
+    px(ctx, 9, 7, '#f87171', 6, 2);
+    px(ctx, 10, 6, '#4a3525', 4, 4);
+    // Smooth round pebble nested in pouch
+    px(ctx, 10, 5, '#cbd5e1', 4, 3);
+    px(ctx, 11, 5, '#f8fafc', 2, 1);
+  });
+  return applyPixelOutline(c, '#1c1510');
+}
+
 function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
   switch (templateId) {
     case 'gold':
@@ -415,6 +497,13 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawStarlightStone24();
     case 'safe_charm':
       return drawSafeCharm24();
+    // Beginner Training Weapons (Lv.1–9)
+    case 'wooden_stick':
+      return drawWoodenStick24();
+    case 'toy_wand':
+      return drawToyWand24();
+    case 'slingshot':
+      return drawSlingshot24();
     case 'iron_runeblade':
       return drawSword24('iron');
     case 'valen_greatsword':

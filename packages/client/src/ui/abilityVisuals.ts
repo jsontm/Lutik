@@ -82,10 +82,47 @@ export const SVG_ICONS = {
   swap:
     '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h14l-3.5-3.5"/><path d="M20 15H6l3.5 3.5"/></svg>',
   plus:
-    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  pebble:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M14.5 5.5c3 0 5.5 2.4 5.5 5.4 0 3.6-2.9 6.6-6.9 6.6-3.3 0-6.1-2-6.1-5.1 0-3.8 3.6-6.9 7.5-6.9z"/><path d="M12.5 8.5c1.5-.4 3.2.2 4 1.3" stroke="#fff7e6" stroke-width="1.8" stroke-linecap="round" fill="none"/><path d="M3 16l3.5-2M2.5 11.5l3-1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  bash:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L16 8"/><path d="M13 6l5 5"/><path d="M16 4l4 4-2 2-4-4 2-2z" fill="currentColor"/><path d="M18 14l3 1M15 18l1 3" opacity="0.8"/></svg>'
 };
 
 const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
+  // === Universal Beginner Starter Abilities (Lv.1–9+) ===
+  beginner_pebble_toss: {
+    short: 'Pebble',
+    bg: '#44403c',
+    bg2: '#78716c',
+    rim: '#e7e5e4',
+    fg: '#fafaf9',
+    iconSvg: SVG_ICONS.pebble
+  },
+  beginner_nimble_step: {
+    short: 'Step',
+    bg: '#134e4a',
+    bg2: '#0d9488',
+    rim: '#99f6e4',
+    fg: '#f0fdfa',
+    iconSvg: SVG_ICONS.roll
+  },
+  beginner_quick_patch: {
+    short: 'Patch',
+    bg: '#14532d',
+    bg2: '#22c55e',
+    rim: '#bbf7d0',
+    fg: '#f0fdf4',
+    iconSvg: SVG_ICONS.leaf
+  },
+  beginner_wild_swing: {
+    short: 'Bash',
+    bg: '#78350f',
+    bg2: '#d97706',
+    rim: '#fde68a',
+    fg: '#fffbeb',
+    iconSvg: SVG_ICONS.bash
+  },
   knight_shield_block: {
     short: 'Block',
     bg: '#1e3a8a',

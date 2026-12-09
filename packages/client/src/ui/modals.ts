@@ -15,8 +15,10 @@ import {
   EMOTE_LIST,
   ensureDailyBountiesState,
   evaluateDiaryProgress,
+  FIRST_JOB_UNLOCK_LEVEL,
   FISHING_SPOT_TIERS,
   getBagSellAllSummary,
+  getBeginnerSpells,
   getBestToolInInventory,
   getBranchPointsSpent,
   getClaimableDailyBountyCount,
@@ -26,18 +28,24 @@ import {
   getDefaultScrollSlots,
   getEffectiveItemStats,
   getEquippedTool,
+  getFirstJobSpellsForClass,
+  getItemRequiredJobTier,
   getJunkSellSummary,
   getNpcQuestMarker,
   getPartyXpBonusPct,
   getPartyXpPoolMultiplier,
   getPlayerCoreStats,
+  getPlayerJobDisplayName,
+  getPlayerJobTier,
   getPlayerQuestPoints,
   getQuestProgress,
   getQuestStatus,
   getQuestUnlockLabel,
   getQuickConsumableSlots,
   getRequiredQuestUnlockForTemplate,
+  getSecondJobSpellsForClass,
   getSkillBranchesForClass,
+  getSkillGuide,
   getSkillNodesForClass,
   getSkillRank,
   getSpellsForClass,
@@ -56,6 +64,7 @@ import {
   HERBLORE_RECIPES,
   HISCORE_CATEGORIES,
   isDamageSkinUnlocked,
+  isSpellUnlockedForPlayer,
   ITEM_TEMPLATES,
   LEGENDARY_ASPECTS,
   MARKET_CATEGORY_META,
@@ -139,7 +148,9 @@ import {
   type QuestStatus,
   type Rarity,
   type ScrollResult,
+  type SkillGuideKey,
   type SlayerUnlockId,
+  type SpellDef,
   type StatBlock,
   type SubClassId,
   type TradeSessionState,
@@ -215,7 +226,8 @@ let inspectedBagItemId: string | null = null;
 let inspectedQuestPouchId: string | null = null;
 let inspectedBankItem: { source: 'bank' | 'bag'; itemId: string } | null = null;
 let inspectedShopOfferId: string | null = null;
-let inspectedSkillKey: string | null = null;
+let inspectedSkillKey: SkillGuideKey | null = null;
+let inspectedSkillGuideCategory = 'all';
 let inspectedSpellEntryId: string | null = null;
 let inspectedForgeScrollId: string | null = null;
 
@@ -535,7 +547,7 @@ export function getModalTitle(modal: ModalId): string {
     case 'market':
       return 'Valenhold Grand Exchange';
     case 'talents':
-      return 'Stats, Ability Tree & 2nd Job';
+      return 'Stats, Ability Tree & Jobs';
     case 'quests':
       return 'Quest List & Journal';
     case 'dialogue':
@@ -1083,7 +1095,13 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
       <div class="paperdoll-stage">
         <div class="paperdoll-stage-head">
           <strong class="paperdoll-hero-name">${player.guildTag ? `<span style="color:var(--gold-bright)">[${esc(player.guildTag)}]</span> ` : ''}${esc(player.name)}</strong>
-          <span class="paperdoll-hero-sub">Lv.${player.level} ${subDef ? `<span style="color:${subDef.color}; font-weight:700;">${esc(subDef.name)}</span>` : esc(cls.name)} • <span style="color:var(--gold-bright)">${player.gold}g</span></span>
+          <span class="paperdoll-hero-sub">Lv.${player.level} ${
+            subDef
+              ? `<span style="color:${subDef.color}; font-weight:700;">${esc(subDef.name)}</span>`
+              : getPlayerJobTier(player) === 0
+                ? `<span style="color:#d6cbb5; font-weight:700;">Beginner</span> <span style="color:var(--ink-muted)">(${esc(cls.name)} path)</span>`
+                : esc(cls.name)
+          } • <span style="color:var(--gold-bright)">${player.gold}g</span></span>
         </div>
         <canvas id="paper-doll-canvas" class="paperdoll-canvas" width="128" height="128" aria-label="Character Equipment Preview"></canvas>
         <div class="paperdoll-controls">
@@ -1244,18 +1262,29 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       const isBoundE = isQuickBindable && slotE === item.templateId;
       const reqStats = item.reqStats ?? tpl?.reqStats;
       const reqCheck = checkItemStatRequirements(player, { reqStats });
+      const reqJobTier = getItemRequiredJobTier(item);
+      const jobReqMet = getPlayerJobTier(player) >= reqJobTier;
       const toolReqSkillKey = item.kind === 'tool' && tpl?.toolKind ? TOOL_SKILL_MAP[tpl.toolKind] : null;
       const toolReqLvl = tpl?.reqSkillLevel ?? 1;
       const toolSkillHave = toolReqSkillKey ? (player.skills[toolReqSkillKey]?.level ?? 1) : 1;
       const toolReqMet = !toolReqSkillKey || toolSkillHave >= toolReqLvl;
+      const jobReqLine =
+        reqJobTier > 0 && !jobReqMet
+          ? `<div class="item-req-line unmet">Req: ${
+              reqJobTier === 1
+                ? `1st Job (${CLASS_DEFS[player.classId].name}, Lv.${FIRST_JOB_UNLOCK_LEVEL})`
+                : `2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL})`
+            }</div>`
+          : '';
       const reqLine =
-        item.kind === 'equipment' && reqStats
+        jobReqLine +
+        (item.kind === 'equipment' && reqStats
           ? `<div class="item-req-line ${reqCheck.ok ? 'met' : 'unmet'}">Req: ${CORE_STAT_KEYS.filter((k) => (reqStats[k] ?? 0) > 0)
               .map((k) => `${reqStats[k]} ${CORE_STAT_META[k].label}`)
               .join(' • ')}${reqCheck.ok ? ' ✓' : ''}</div>`
           : toolReqSkillKey && toolReqLvl > 1
             ? `<div class="item-req-line ${toolReqMet ? 'met' : 'unmet'}">Req: ${toolReqSkillKey[0].toUpperCase() + toolReqSkillKey.slice(1)} Lv.${toolReqLvl}${toolReqMet ? ' ✓' : ''}</div>`
-            : '';
+            : '');
       const sid = item.setId ?? tpl?.setId;
       const setBadge = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)} Set</span>` : '';
       const scrollBadge = getItemScrollBadge(item);
@@ -1473,18 +1502,29 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
               const isBoundE = isQuickBindable && slotE === item.templateId;
               const reqStats = item.reqStats ?? tpl?.reqStats;
               const reqCheck = checkItemStatRequirements(player, { reqStats });
+              const reqJobTier = getItemRequiredJobTier(item);
+              const jobReqMet = getPlayerJobTier(player) >= reqJobTier;
               const toolReqSkillKey = item.kind === 'tool' && tpl?.toolKind ? TOOL_SKILL_MAP[tpl.toolKind] : null;
               const toolReqLvl = tpl?.reqSkillLevel ?? 1;
               const toolSkillHave = toolReqSkillKey ? (player.skills[toolReqSkillKey]?.level ?? 1) : 1;
               const toolReqMet = !toolReqSkillKey || toolSkillHave >= toolReqLvl;
+              const jobReqLine =
+                reqJobTier > 0 && !jobReqMet
+                  ? `<div class="item-req-line unmet">Req: ${
+                      reqJobTier === 1
+                        ? `1st Job (${CLASS_DEFS[player.classId].name}, Lv.${FIRST_JOB_UNLOCK_LEVEL})`
+                        : `2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL})`
+                    }</div>`
+                  : '';
               const reqLine =
-                item.kind === 'equipment' && reqStats
+                jobReqLine +
+                (item.kind === 'equipment' && reqStats
                   ? `<div class="item-req-line ${reqCheck.ok ? 'met' : 'unmet'}">Req: ${CORE_STAT_KEYS.filter((k) => (reqStats[k] ?? 0) > 0)
                       .map((k) => `${reqStats[k]} ${CORE_STAT_META[k].label}`)
                       .join(' • ')}${reqCheck.ok ? ' ✓' : ''}</div>`
                   : toolReqSkillKey && toolReqLvl > 1
                     ? `<div class="item-req-line ${toolReqMet ? 'met' : 'unmet'}">Req: ${toolReqSkillKey[0].toUpperCase() + toolReqSkillKey.slice(1)} Lv.${toolReqLvl}${toolReqMet ? ' ✓' : ''}</div>`
-                    : '';
+                    : '');
               const sid = item.setId ?? tpl?.setId;
               const setBadge = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)} Set</span>` : '';
               const scrollBadge = getItemScrollBadge(item);
@@ -1891,12 +1931,91 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
 
 function renderSpells(container: HTMLElement, ctx: ModalContext): void {
   const { player, compactPhone } = ctx;
-  const classSpells = getSpellsForClass(player.classId, player.subClass);
+  const cls = CLASS_DEFS[player.classId];
+  const jobTier = getPlayerJobTier(player);
+  const subDef = player.subClass ? SUBCLASS_DEFS[player.subClass] : null;
+  const beginnerSpells = getBeginnerSpells();
+  const firstJobSpells = getFirstJobSpellsForClass(player.classId);
+  const secondJobSpells = getSecondJobSpellsForClass(player.classId, player.subClass);
+  const allVisibleSpells: SpellDef[] = [...beginnerSpells, ...firstJobSpells, ...secondJobSpells];
+
   const bars = getPlayerActionBars(player);
   const activeBarIdx = Math.max(0, Math.min(bars.length - 1, player.activeActionBar ?? 0));
   const selBar = Math.max(0, Math.min(bars.length - 1, ctx.selectedActionBarIdx));
   const selSlot = Math.max(0, Math.min(2, ctx.selectedActionSlotIdx));
   const currentEntry = bars[selBar]?.[selSlot] ?? '';
+
+  const getSpellLockReason = (sp: SpellDef): string => {
+    const tier = sp.jobTier ?? (sp.classId === 'beginner' ? 0 : sp.requiredSubClass ? 2 : 1);
+    if (tier === 1 && jobTier < 1) {
+      return `1st Job (${cls.name}) • Lv.${sp.unlockLevel}`;
+    }
+    if (tier === 2 && !player.subClass) {
+      return `2nd Job • Lv.${SUBCLASS_UNLOCK_LEVEL}`;
+    }
+    if (sp.requiredSubClass && sp.requiredSubClass !== player.subClass) {
+      return `${SUBCLASS_DEFS[sp.requiredSubClass].name} 2nd Job`;
+    }
+    return `Unlocks Lv.${sp.unlockLevel}`;
+  };
+
+  const getSpellKindTag = (sp: SpellDef): string =>
+    sp.kind === 'party_buff'
+      ? '<span class="spell-role-tag tag-party">Party Buff</span>'
+      : sp.kind === 'aura_circle'
+        ? '<span class="spell-role-tag tag-circle">Ground Circle</span>'
+        : sp.kind === 'self_buff'
+          ? '<span class="spell-role-tag tag-self">Self Buff</span>'
+          : '';
+
+  const getSpellSubTag = (sp: SpellDef): string =>
+    sp.requiredSubClass
+      ? `<span class="spell-role-tag tag-job" style="border-color:${SUBCLASS_DEFS[sp.requiredSubClass].color}88; color:${SUBCLASS_DEFS[sp.requiredSubClass].color}">${esc(SUBCLASS_DEFS[sp.requiredSubClass].name)}</span>`
+      : '';
+
+  const jobSections: Array<{
+    key: string;
+    title: string;
+    subtitle: string;
+    accent: string;
+    statusHtml: string;
+    spells: SpellDef[];
+  }> = [
+    {
+      key: 'starter',
+      title: 'Starter Abilities',
+      subtitle: 'Beginner • Lv.1+',
+      accent: '#d6cbb5',
+      statusHtml: '<span class="ab-job-pill is-unlocked">Unlocked</span>',
+      spells: beginnerSpells
+    },
+    {
+      key: 'job1',
+      title: `1st Job — ${cls.name}`,
+      subtitle: `Lv.${FIRST_JOB_UNLOCK_LEVEL}+`,
+      accent: cls.accentColor,
+      statusHtml:
+        jobTier >= 1
+          ? '<span class="ab-job-pill is-unlocked">Active Job</span>'
+          : player.level >= FIRST_JOB_UNLOCK_LEVEL
+            ? `<button type="button" class="ab-mini-btn ab-job-cta" data-goto-jobs-tab="1">Advance Now →</button>`
+            : `<span class="ab-job-pill is-locked">Lv.${FIRST_JOB_UNLOCK_LEVEL} Required</span>`,
+      spells: firstJobSpells
+    },
+    {
+      key: 'job2',
+      title: `2nd Job — ${subDef ? subDef.name : 'Specialization'}`,
+      subtitle: `Lv.${SUBCLASS_UNLOCK_LEVEL}+`,
+      accent: subDef ? subDef.color : '#facc15',
+      statusHtml:
+        subDef
+          ? '<span class="ab-job-pill is-unlocked">Mastered</span>'
+          : jobTier >= 1 && player.level >= SUBCLASS_UNLOCK_LEVEL
+            ? `<button type="button" class="ab-mini-btn ab-job-cta" data-goto-jobs-tab="1">Choose 2nd Job →</button>`
+            : `<span class="ab-job-pill is-locked">Lv.${SUBCLASS_UNLOCK_LEVEL} Required</span>`,
+      spells: secondJobSpells
+    }
+  ];
 
   const barsHtml = bars
     .map((bar, bIdx) => {
@@ -1962,30 +2081,21 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
   const bindableConsumables = getAllBindableConsumables();
 
   if (compactPhone) {
-    // Compact 4-column orb icon grid + tap-to-inspect drawer for Abilities & Consumables
-    const inspectedSpell = inspectedSpellEntryId ? classSpells.find((s) => s.id === inspectedSpellEntryId) ?? null : null;
+    // Compact 4-column orb icon grids grouped vertically by Job Tier + tap-to-inspect card
+    const inspectedSpell = inspectedSpellEntryId
+      ? allVisibleSpells.find((s) => s.id === inspectedSpellEntryId) ?? null
+      : null;
     const inspectedPot =
       !inspectedSpell && inspectedSpellEntryId
         ? bindableConsumables.find((p) => p.id === inspectedSpellEntryId) ?? null
         : null;
 
-    let spellInspectorHtml = `<div class="compact-inspector-hint">Tap any ability or potion orb below to inspect &amp; bind to Bar ${selBar + 1} · Slot ${selSlot + 1}.</div>`;
+    let spellInspectorHtml = `<div class="compact-inspector-hint">Scroll down through Starter, 1st Job &amp; 2nd Job abilities — tap any orb to inspect &amp; bind to Bar ${selBar + 1} · Slot ${selSlot + 1}.</div>`;
     if (inspectedSpell) {
       const sp = inspectedSpell;
-      const unlocked = player.level >= sp.unlockLevel;
+      const unlocked = isSpellUnlockedForPlayer(player, sp);
       const vis = getAbilityVisual(sp.id)!;
       const isBoundHere = currentEntry === sp.id;
-      const kindTag =
-        sp.kind === 'party_buff'
-          ? '<span class="spell-role-tag tag-party">Party Buff</span>'
-          : sp.kind === 'aura_circle'
-            ? '<span class="spell-role-tag tag-circle">Ground Circle</span>'
-            : sp.kind === 'self_buff'
-              ? '<span class="spell-role-tag tag-self">Self Buff</span>'
-              : '';
-      const jobTag = sp.requiredSubClass
-        ? `<span class="spell-role-tag tag-job" style="border-color:${SUBCLASS_DEFS[sp.requiredSubClass].color}88; color:${SUBCLASS_DEFS[sp.requiredSubClass].color}">${esc(SUBCLASS_DEFS[sp.requiredSubClass].badge)}</span>`
-        : '';
       spellInspectorHtml = `
         <div class="compact-inspector-card" style="border-color:${vis.rim}99;">
           <div class="compact-inspector-top">
@@ -1997,7 +2107,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
               </div>
               <div class="compact-inspector-sub">
                 <span class="item-rarity-pill">${sp.mpCost} MP • ${(sp.cooldownMs / 1000).toFixed(1)}s</span>
-                ${jobTag}${kindTag}
+                ${getSpellSubTag(sp)}${getSpellKindTag(sp)}
               </div>
               <div class="item-stats-line">${esc(sp.description)}</div>
             </div>
@@ -2008,7 +2118,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
                 ? `<button type="button" class="btn-primary btn-xs" data-bind-entry="${sp.id}">
                      ${isBoundHere ? `Bound on Bar ${selBar + 1} · Slot ${selSlot + 1} ✓` : `Bind to Bar ${selBar + 1} · Slot ${selSlot + 1}`}
                    </button>`
-                : `<span class="item-rarity-pill" style="color:#fca5a5;">Unlocks at Lv.${sp.unlockLevel}</span>`
+                : `<span class="item-rarity-pill" style="color:#fca5a5;">${esc(getSpellLockReason(sp))}</span>`
             }
           </div>
         </div>`;
@@ -2038,23 +2148,38 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
         </div>`;
     }
 
-    const compactSpellTiles = classSpells
-      .map((sp) => {
-        const unlocked = player.level >= sp.unlockLevel;
-        const vis = getAbilityVisual(sp.id)!;
-        const isBoundHere = currentEntry === sp.id;
-        const isSel = inspectedSpellEntryId === sp.id;
+    const compactJobSectionsHtml = jobSections
+      .map((sec) => {
+        const tiles = sec.spells
+          .map((sp) => {
+            const unlocked = isSpellUnlockedForPlayer(player, sp);
+            const vis = getAbilityVisual(sp.id)!;
+            const isBoundHere = currentEntry === sp.id;
+            const isSel = inspectedSpellEntryId === sp.id;
+            return `
+              <button
+                type="button"
+                class="compact-orb-tile${isSel ? ' is-selected' : ''}${isBoundHere ? ' is-bound' : ''}${unlocked ? '' : ' is-dimmed'}"
+                data-inspect-spell="${sp.id}"
+                title="${esc(sp.name)}"
+              >
+                <span class="ab-editor-orb compact-orb-sm" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
+                <span class="compact-orb-label">${esc(vis.short)}</span>
+                <span class="compact-orb-sub">${unlocked ? `${sp.mpCost}m` : `Lv${sp.unlockLevel}`}</span>
+              </button>`;
+          })
+          .join('');
         return `
-          <button
-            type="button"
-            class="compact-orb-tile${isSel ? ' is-selected' : ''}${isBoundHere ? ' is-bound' : ''}${unlocked ? '' : ' is-dimmed'}"
-            data-inspect-spell="${sp.id}"
-            title="${esc(sp.name)}"
-          >
-            <span class="ab-editor-orb compact-orb-sm" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
-            <span class="compact-orb-label">${esc(vis.short)}</span>
-            <span class="compact-orb-sub">${unlocked ? `${sp.mpCost}m` : `Lv${sp.unlockLevel}`}</span>
-          </button>`;
+          <div class="ab-job-section" data-job-section="${sec.key}">
+            <div class="ab-job-section-head" style="border-left-color:${sec.accent};">
+              <div>
+                <strong style="color:${sec.accent}">${esc(sec.title)}</strong>
+                <span class="ab-job-section-sub">${esc(sec.subtitle)}</span>
+              </div>
+              ${sec.statusHtml}
+            </div>
+            <div class="compact-orb-grid">${tiles}</div>
+          </div>`;
       })
       .join('');
 
@@ -2101,12 +2226,14 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
         }
       </div>
       ${spellInspectorHtml}
-      <div>
-        <h3 class="section-heading">Class Abilities</h3>
-        <div class="compact-orb-grid">${compactSpellTiles}</div>
-      </div>
-      <div>
-        <h3 class="section-heading">Consumables</h3>
+      ${compactJobSectionsHtml}
+      <div class="ab-job-section" data-job-section="consumables">
+        <div class="ab-job-section-head" style="border-left-color:#f5b041;">
+          <div>
+            <strong style="color:#f5b041">Consumables</strong>
+            <span class="ab-job-section-sub">Optional Action Bar Bind</span>
+          </div>
+        </div>
         <div class="compact-orb-grid">${compactPotTiles}</div>
       </div>
     `;
@@ -2124,48 +2251,51 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       renderSpells(container, ctx);
     });
   } else {
-    const spellPaletteHtml = classSpells
-      .map((sp) => {
-        const unlocked = player.level >= sp.unlockLevel;
-        const vis = getAbilityVisual(sp.id)!;
-        const isBoundHere = currentEntry === sp.id;
-        const boundElsewhere = !isBoundHere && bars.some((b) => b.includes(sp.id));
-        const badgeText = !unlocked
-          ? `Unlocks Lv.${sp.unlockLevel}`
-          : isBoundHere
-            ? 'Bound Here'
-            : boundElsewhere
-              ? 'Bound'
-              : `${sp.mpCost} MP • ${(sp.cooldownMs / 1000).toFixed(1)}s`;
-        const kindTag =
-          sp.kind === 'party_buff'
-            ? '<span class="spell-role-tag tag-party">Party Buff</span>'
-            : sp.kind === 'aura_circle'
-              ? '<span class="spell-role-tag tag-circle">Ground Circle</span>'
-              : sp.kind === 'self_buff'
-                ? '<span class="spell-role-tag tag-self">Self Buff</span>'
-                : '';
-        const jobTag = sp.requiredSubClass
-          ? `<span class="spell-role-tag tag-job" style="border-color:${SUBCLASS_DEFS[sp.requiredSubClass].color}88; color:${SUBCLASS_DEFS[sp.requiredSubClass].color}">${esc(SUBCLASS_DEFS[sp.requiredSubClass].badge)} 2nd Job</span>`
-          : '';
-
+    const desktopJobSectionsHtml = jobSections
+      .map((sec) => {
+        const cardsHtml = sec.spells
+          .map((sp) => {
+            const unlocked = isSpellUnlockedForPlayer(player, sp);
+            const vis = getAbilityVisual(sp.id)!;
+            const isBoundHere = currentEntry === sp.id;
+            const boundElsewhere = !isBoundHere && bars.some((b) => b.includes(sp.id));
+            const badgeText = !unlocked
+              ? getSpellLockReason(sp)
+              : isBoundHere
+                ? 'Bound Here'
+                : boundElsewhere
+                  ? 'Bound'
+                  : `${sp.mpCost} MP • ${(sp.cooldownMs / 1000).toFixed(1)}s`;
+            return `
+              <button
+                type="button"
+                class="ab-palette-card${isBoundHere ? ' bound-here' : ''}${unlocked ? '' : ' locked'}"
+                data-bind-entry="${sp.id}"
+                ${unlocked ? '' : 'disabled'}
+              >
+                <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
+                <span class="ab-palette-body">
+                  <span class="ab-palette-top">
+                    <strong style="color:${unlocked ? vis.rim : 'var(--ink-muted)'}">${esc(sp.name)} ${getSpellSubTag(sp)}${getSpellKindTag(sp)}</strong>
+                    <span class="item-rarity-pill">${esc(badgeText)}</span>
+                  </span>
+                  <span class="ab-palette-desc">${esc(sp.description)}</span>
+                </span>
+              </button>
+            `;
+          })
+          .join('');
         return `
-          <button
-            type="button"
-            class="ab-palette-card${isBoundHere ? ' bound-here' : ''}${unlocked ? '' : ' locked'}"
-            data-bind-entry="${sp.id}"
-            ${unlocked ? '' : 'disabled'}
-          >
-            <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
-            <span class="ab-palette-body">
-              <span class="ab-palette-top">
-                <strong style="color:${unlocked ? vis.rim : 'var(--ink-muted)'}">${esc(sp.name)} ${jobTag}${kindTag}</strong>
-                <span class="item-rarity-pill">${esc(badgeText)}</span>
-              </span>
-              <span class="ab-palette-desc">${esc(sp.description)}</span>
-            </span>
-          </button>
-        `;
+          <div class="ab-job-section" data-job-section="${sec.key}">
+            <div class="ab-job-section-head" style="border-left-color:${sec.accent};">
+              <div>
+                <strong style="color:${sec.accent}">${esc(sec.title)}</strong>
+                <span class="ab-job-section-sub">${esc(sec.subtitle)}</span>
+              </div>
+              ${sec.statusHtml}
+            </div>
+            <div class="ab-palette-list">${cardsHtml}</div>
+          </div>`;
       })
       .join('');
 
@@ -2197,7 +2327,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
     container.innerHTML = `
       <div class="ab-editor-intro">
         <p>
-          Create as many <strong>3-slot Action Bars</strong> as you need (default 2) and tap the <strong>Swap</strong> button on the combat HUD to toggle between them.
+          Scroll down through your <strong>Starter</strong>, <strong>1st Job (Lv.${FIRST_JOB_UNLOCK_LEVEL})</strong>, and <strong>2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL})</strong> abilities to bind them to any 3-slot Action Bar.
         </p>
         <div style="display:flex; gap:6px; flex-wrap:wrap; flex-shrink:0;">
           <button
@@ -2225,9 +2355,16 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
               : ''
           }
         </div>
-        <div class="ab-palette-list">${spellPaletteHtml}</div>
-        <h3 class="section-heading" style="margin-top:10px;">Consumables (Optional Action Bar Bind)</h3>
-        <div class="ab-palette-grid">${potionCardsHtml}</div>
+        ${desktopJobSectionsHtml}
+        <div class="ab-job-section" data-job-section="consumables" style="margin-top:8px;">
+          <div class="ab-job-section-head" style="border-left-color:#f5b041;">
+            <div>
+              <strong style="color:#f5b041">Consumables</strong>
+              <span class="ab-job-section-sub">Optional Action Bar Bind</span>
+            </div>
+          </div>
+          <div class="ab-palette-grid">${potionCardsHtml}</div>
+        </div>
       </div>
     `;
   }
@@ -2278,6 +2415,13 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
   container.querySelector<HTMLButtonElement>('[data-goto-ability-tree]')?.addEventListener('click', () => {
     ctx.onSetTalentsTab('tree');
     ctx.onOpenModal?.('talents');
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-goto-jobs-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ctx.onSetTalentsTab('job');
+      ctx.onOpenModal?.('talents');
+    });
   });
 }
 
@@ -3482,8 +3626,8 @@ function renderInspect(container: HTMLElement, ctx: ModalContext): void {
           <div class="inspect-name-row">
             <strong>${esc(snap.name)}</strong>
             <span class="lvl-tag">Lv.${snap.level}</span>
-            <span class="inspect-class-pill" style="border-color:${sub ? sub.color : cls.accentColor}; color:${sub ? sub.color : cls.accentColor}">
-              ${esc(sub ? sub.name : cls.name)}
+            <span class="inspect-class-pill" style="border-color:${sub ? sub.color : (snap.jobTier ?? 0) === 0 ? '#d6cbb5' : cls.accentColor}; color:${sub ? sub.color : (snap.jobTier ?? 0) === 0 ? '#d6cbb5' : cls.accentColor}">
+              ${esc(getPlayerJobDisplayName(snap))}
             </span>
           </div>
           <div class="inspect-badges-row">
@@ -4468,7 +4612,17 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
                       <div class="hs-name-line">
                         <span class="hs-online-dot${entry.online ? ' is-online' : ''}" title="${entry.online ? 'Online' : 'Offline'}"></span>
                         ${tagHtml}<strong>${esc(entry.name)}</strong>
-                        ${clsMeta ? `<span class="hs-class-chip" style="color:${clsColor};">${esc(clsMeta.name)}</span>` : ''}
+                        ${
+                          clsMeta
+                            ? `<span class="hs-class-chip" style="color:${entry.jobTier === 0 ? '#d6cbb5' : clsColor};">${esc(
+                                getPlayerJobDisplayName({
+                                  classId: entry.classId!,
+                                  jobTier: entry.jobTier,
+                                  subClass: entry.subClass ?? null
+                                })
+                              )}</span>`
+                            : ''
+                        }
                       </div>
                       <div class="hs-detail">${esc(entry.detailText)}</div>
                     </div>
@@ -4505,6 +4659,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
     const bagPick = getBestToolInInventory(player.inventory, 'pickaxe', player.skills.mining.level);
 
     const lifeCards: Array<{
+      key: SkillGuideKey;
       name: string;
       icon: string;
       color: string;
@@ -4513,6 +4668,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       unlockNote: string;
     }> = [
       {
+        key: 'fishing',
         name: 'Fishing',
         icon: eqPole?.item.templateId ?? bagPole?.item.templateId ?? 'wooden_fishing_pole',
         color: '#63d2ff',
@@ -4527,6 +4683,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
           .join(' • ')
       },
       {
+        key: 'woodcutting',
         name: 'Woodcutting',
         icon: eqAxe?.item.templateId ?? bagAxe?.item.templateId ?? 'iron_hatchet',
         color: '#9ae66e',
@@ -4541,6 +4698,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
           .join(' • ')
       },
       {
+        key: 'cooking',
         name: 'Cooking',
         icon: 'starlight_salmon_stew',
         color: '#ffb84d',
@@ -4549,6 +4707,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         unlockNote: `${COOKING_RECIPES.filter((r) => player.skills.cooking.level >= r.reqLevel).length} / ${COOKING_RECIPES.length} recipes unlocked`
       },
       {
+        key: 'mining',
         name: 'Mining',
         icon: eqPick?.item.templateId ?? bagPick?.item.templateId ?? 'bronze_pickaxe',
         color: '#fb923c',
@@ -4563,6 +4722,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
           .join(' • ')
       },
       {
+        key: 'smithing',
         name: 'Smithing',
         icon: 'mithril_bar',
         color: '#f472b6',
@@ -4571,6 +4731,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         unlockNote: `${SMITHING_RECIPES.filter((r) => player.skills.smithing.level >= r.reqLevel).length} / ${SMITHING_RECIPES.length} recipes unlocked`
       },
       {
+        key: 'herblore',
         name: 'Herblore',
         icon: 'elixir_scholar',
         color: '#4ade80',
@@ -4581,6 +4742,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
           .join(', ')}`
       },
       {
+        key: 'runecrafting',
         name: 'Runecrafting',
         icon: 'waystone_rune',
         color: '#a78bfa',
@@ -4589,6 +4751,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         unlockNote: `${RUNECRAFTING_RECIPES.filter((r) => (player.skills.runecrafting?.level ?? 1) >= r.reqLevel).length} / ${RUNECRAFTING_RECIPES.length} runes unlocked`
       },
       {
+        key: 'slayer',
         name: 'Slayer',
         icon: 'slayer_helm',
         color: '#f43f5e',
@@ -4600,14 +4763,21 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       }
     ];
 
-    const combatCards = [
-      { name: 'Melee', icon: 'iron_runeblade', color: '#f5b041', skill: player.skills.melee },
-      { name: 'Magic', icon: 'apprentice_staff', color: '#63b3ed', skill: player.skills.magic },
-      { name: 'Distance', icon: 'ashwood_bow', color: '#6ee787', skill: player.skills.distance },
-      { name: 'Defense', icon: 'oak_buckler', color: '#cbd5e1', skill: player.skills.defense }
+    const combatCards: Array<{
+      key: SkillGuideKey;
+      name: string;
+      icon: string;
+      color: string;
+      skill: { level: number; xp: number; xpToNext: number };
+    }> = [
+      { key: 'melee', name: 'Melee', icon: 'iron_runeblade', color: '#f5b041', skill: player.skills.melee },
+      { key: 'magic', name: 'Magic', icon: 'apprentice_staff', color: '#63b3ed', skill: player.skills.magic },
+      { key: 'distance', name: 'Distance', icon: 'ashwood_bow', color: '#6ee787', skill: player.skills.distance },
+      { key: 'defense', name: 'Defense', icon: 'oak_buckler', color: '#cbd5e1', skill: player.skills.defense }
     ];
 
     const allSkills: Array<{
+      key: SkillGuideKey;
       name: string;
       shortName: string;
       icon: string;
@@ -4626,48 +4796,121 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       }))
     ];
 
-    if (ctx.compactPhone) {
-      const selSkill = inspectedSkillKey
-        ? allSkills.find((s) => s.name === inspectedSkillKey) ?? null
-        : null;
-      if (!selSkill) inspectedSkillKey = null;
+    const renderSkillGuidePanel = (skillKey: SkillGuideKey): string => {
+      const skillMeta = allSkills.find((s) => s.key === skillKey);
+      if (!skillMeta) return '';
+      const guide = getSkillGuide(skillKey);
+      const curLv = skillMeta.skill.level;
+      const pct = Math.min(100, Math.round((skillMeta.skill.xp / Math.max(1, skillMeta.skill.xpToNext)) * 100));
+      const validCat = guide.categories.some((c) => c.id === inspectedSkillGuideCategory)
+        ? inspectedSkillGuideCategory
+        : 'all';
+      inspectedSkillGuideCategory = validCat;
 
-      let skillInspectorHtml = `<div class="compact-inspector-hint">Tap any skill tile below for XP progress, tools &amp; unlocks.</div>`;
-      if (selSkill) {
-        const pct = Math.min(100, Math.round((selSkill.skill.xp / Math.max(1, selSkill.skill.xpToNext)) * 100));
-        skillInspectorHtml = `
-          <div class="compact-inspector-card" style="border-color:${selSkill.color}99;">
-            <div class="compact-inspector-top">
-              <div class="item-icon-tile item-icon-tile-sm" style="border-color:${selSkill.color}88;">
-                <img src="${getItemSpriteDataUrl(selSkill.icon)}" alt="" class="item-sprite-img" draggable="false" />
+      const filtered =
+        validCat === 'all' ? guide.entries : guide.entries.filter((e) => e.category === validCat);
+      const catLabelById = new Map(guide.categories.map((c) => [c.id, c.label]));
+      const unlockedCount = filtered.filter((e) => curLv >= e.level).length;
+
+      const catTabsHtml = guide.categories
+        .map((c) => {
+          const count = c.id === 'all' ? guide.entries.length : guide.entries.filter((e) => e.category === c.id).length;
+          const isActive = validCat === c.id;
+          return `
+            <button
+              type="button"
+              class="skill-guide-cat-btn${isActive ? ' active' : ''}"
+              data-skill-guide-cat="${esc(c.id)}"
+              style="${isActive ? `border-color:${guide.color}; color:${guide.color};` : ''}"
+            >
+              ${esc(c.label)} <span class="skill-guide-cat-count">${count}</span>
+            </button>`;
+        })
+        .join('');
+
+      const rowsHtml = filtered
+        .map((entry) => {
+          const isUnlocked = curLv >= entry.level;
+          const catTag = catLabelById.get(entry.category) ?? entry.category;
+          return `
+            <div class="skill-guide-row${isUnlocked ? ' is-unlocked' : ' is-locked'}">
+              <div class="skill-guide-lvl-col">
+                <span class="skill-guide-lvl-badge${isUnlocked ? ' is-unlocked' : ''}">Lv.${entry.level}</span>
               </div>
-              <div class="compact-inspector-meta">
-                <div class="compact-inspector-head">
-                  <strong style="color:${selSkill.color}">${esc(selSkill.name)} — Lv.${selSkill.skill.level}</strong>
-                  <button type="button" class="compact-inspector-close" data-close-skill-inspect="1" aria-label="Close">✕</button>
+              <div class="skill-guide-icon-box" style="border-color:${isUnlocked ? `${guide.color}88` : 'rgba(148,163,184,0.28)'};">
+                <img src="${getItemSpriteDataUrl(entry.iconTemplateId)}" alt="" class="item-sprite-img" draggable="false" />
+              </div>
+              <div class="skill-guide-entry-body">
+                <div class="skill-guide-entry-head">
+                  <strong>${esc(entry.name)}</strong>
+                  <span class="skill-guide-type-chip">${esc(catTag)}</span>
                 </div>
-                <div class="item-stats-line">${selSkill.skill.xp} / ${selSkill.skill.xpToNext} XP (${pct}%)</div>
-                <div class="skill-xp-track" style="margin-top:3px;">
-                  <div class="skill-xp-fill" style="width:${pct}%; background:${selSkill.color};"></div>
+                <div class="skill-guide-entry-detail">${esc(entry.detail)}</div>
+                ${entry.location ? `<div class="skill-guide-entry-loc">📍 ${esc(entry.location)}</div>` : ''}
+              </div>
+              <div class="skill-guide-state">
+                ${isUnlocked ? '<span class="skill-guide-check" title="Unlocked">✓</span>' : `<span class="skill-guide-lock" title="Requires Lv.${entry.level}">🔒</span>`}
+              </div>
+            </div>`;
+        })
+        .join('');
+
+      return `
+        <div class="skill-guide-panel" id="skill-guide-panel" style="border-color:${guide.color}aa;" data-guide-skill="${esc(skillKey)}">
+          <div class="skill-guide-head">
+            <div class="skill-guide-title-group">
+              <div class="item-icon-tile item-icon-tile-sm" style="border-color:${guide.color}99;">
+                <img src="${getItemSpriteDataUrl(skillMeta.icon)}" alt="" class="item-sprite-img" draggable="false" />
+              </div>
+              <div>
+                <div class="skill-guide-title-row">
+                  <strong style="color:${guide.color};">${esc(guide.name)} Skill Guide</strong>
+                  <span class="skill-lvl-pill">Lv.${curLv} • ${skillMeta.skill.xp}/${skillMeta.skill.xpToNext} XP (${pct}%)</span>
                 </div>
+                <div class="skill-guide-summary">${esc(guide.summary)}</div>
               </div>
             </div>
-            ${selSkill.subtitle ? `<div class="item-stats-line">${esc(selSkill.subtitle)}</div>` : ''}
-            ${selSkill.unlockNote ? `<div class="skill-unlock-note">${esc(selSkill.unlockNote)}</div>` : ''}
-          </div>`;
-      }
+            <button type="button" class="btn-secondary btn-xs skill-guide-close-btn" data-close-skill-guide="1" aria-label="Close Skill Guide">✕ Close</button>
+          </div>
+          <div class="skill-xp-track" style="margin:2px 0 6px;">
+            <div class="skill-xp-fill" style="width:${pct}%; background:${guide.color};"></div>
+          </div>
+          ${skillMeta.subtitle ? `<div class="skill-guide-status-line">${esc(skillMeta.subtitle)}</div>` : ''}
+          <div class="skill-guide-cats" role="tablist" aria-label="${esc(guide.name)} Unlock Categories">
+            ${catTabsHtml}
+          </div>
+          <div class="skill-guide-list">
+            ${rowsHtml}
+          </div>
+          <div class="skill-guide-footer">
+            <span>Unlocked <strong>${unlockedCount} / ${filtered.length}</strong> in ${esc(catLabelById.get(validCat) ?? 'All')}</span>
+            <span>OSRS-Style Level Unlock Table</span>
+          </div>
+        </div>
+      `;
+    };
+
+    const selSkill = inspectedSkillKey
+      ? allSkills.find((s) => s.key === inspectedSkillKey) ?? null
+      : null;
+    if (!selSkill) inspectedSkillKey = null;
+
+    if (ctx.compactPhone) {
+      const skillGuideHtml = selSkill
+        ? renderSkillGuidePanel(selSkill.key)
+        : `<div class="compact-inspector-hint">Tap any skill tile below (like <strong>Fishing</strong>) to open its OSRS-style level unlock guide!</div>`;
 
       const tilesHtml = allSkills
         .map((s) => {
           const pct = Math.min(100, Math.round((s.skill.xp / Math.max(1, s.skill.xpToNext)) * 100));
-          const isSel = inspectedSkillKey === s.name;
+          const isSel = inspectedSkillKey === s.key;
           return `
             <button
               type="button"
               class="compact-skill-tile${isSel ? ' is-selected' : ''}"
-              data-inspect-skill="${esc(s.name)}"
+              data-open-skill-guide="${s.key}"
               style="border-color:${isSel ? '#ffe07d' : `${s.color}66`};"
-              title="${esc(s.name)} Lv.${s.skill.level}"
+              title="${esc(s.name)} Lv.${s.skill.level} — Tap for level unlocks"
             >
               <div class="compact-skill-top">
                 <img src="${getItemSpriteDataUrl(s.icon)}" alt="" class="compact-skill-img" draggable="false" />
@@ -4683,24 +4926,12 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
 
       container.innerHTML = `
         ${tabBarHtml}
-        ${skillInspectorHtml}
+        ${skillGuideHtml}
         <div class="compact-skill-grid">${tilesHtml}</div>
       `;
-
-      container.querySelectorAll<HTMLButtonElement>('[data-inspect-skill]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const name = btn.dataset.inspectSkill!;
-          inspectedSkillKey = inspectedSkillKey === name ? null : name;
-          renderSkills(container, ctx);
-        });
-      });
-
-      container.querySelector<HTMLButtonElement>('[data-close-skill-inspect]')?.addEventListener('click', () => {
-        inspectedSkillKey = null;
-        renderSkills(container, ctx);
-      });
     } else {
       const renderSkillRow = (
+        key: SkillGuideKey,
         name: string,
         iconTpl: string,
         color: string,
@@ -4709,15 +4940,24 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         unlock?: string
       ) => {
         const pct = Math.min(100, Math.round((sk.xp / Math.max(1, sk.xpToNext)) * 100));
+        const isSelected = inspectedSkillKey === key;
         return `
-          <div class="skill-card">
+          <button
+            type="button"
+            class="skill-card skill-card-btn${isSelected ? ' is-selected' : ''}"
+            data-open-skill-guide="${key}"
+            style="${isSelected ? `border-color:${color};` : ''}"
+          >
             <div class="item-icon-tile item-icon-tile-sm" style="border-color:${color}66;">
               <img src="${getItemSpriteDataUrl(iconTpl)}" alt="" class="item-sprite-img" draggable="false" />
             </div>
             <div class="skill-card-body">
               <div class="skill-card-head">
                 <strong style="color:${color}">${esc(name)}</strong>
-                <span class="skill-lvl-pill">Lv.${sk.level} • ${sk.xp}/${sk.xpToNext} XP (${pct}%)</span>
+                <div class="skill-card-head-right">
+                  <span class="skill-lvl-pill">Lv.${sk.level} • ${sk.xp}/${sk.xpToNext} XP (${pct}%)</span>
+                  <span class="skill-guide-open-pill">${isSelected ? 'Viewing ✓' : 'Unlocks ▸'}</span>
+                </div>
               </div>
               <div class="skill-xp-track">
                 <div class="skill-xp-fill" style="width:${pct}%; background:${color};"></div>
@@ -4725,28 +4965,63 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
               ${sub ? `<div class="item-stats-line">${esc(sub)}</div>` : ''}
               ${unlock ? `<div class="skill-unlock-note">${esc(unlock)}</div>` : ''}
             </div>
-          </div>`;
+          </button>`;
       };
+
+      const guideBoxHtml = selSkill ? renderSkillGuidePanel(selSkill.key) : '';
 
       container.innerHTML = `
         ${tabBarHtml}
+        ${guideBoxHtml}
         <div class="skills-guide-banner">
-          <strong>Peaceful Gathering Zones from Valenhold:</strong> <strong>West</strong> → Mirrorlake Shores (Fishing) • <strong>North-East</strong> → Whisperwood Grove (Woodcutting) • <strong>North-West</strong> → <strong>Ironpeak Quarry (Mining &amp; Smithing Anvil)</strong>.
+          <strong>Tip:</strong> Click any skill below (e.g. <strong>Fishing</strong>, <strong>Woodcutting</strong>, <strong>Mining</strong>) to open its OSRS-style <strong>Level Unlock Guide</strong> showing tools, areas, catches &amp; recipes!
         </div>
         <div>
           <h3 class="section-heading">Life Skills (Gathering, Cooking &amp; Smithing)</h3>
           <div class="skills-list">
-            ${lifeCards.map((c) => renderSkillRow(c.name, c.icon, c.color, c.skill, c.subtitle, c.unlockNote)).join('')}
+            ${lifeCards.map((c) => renderSkillRow(c.key, c.name, c.icon, c.color, c.skill, c.subtitle, c.unlockNote)).join('')}
           </div>
         </div>
         <div>
           <h3 class="section-heading">Combat Proficiencies</h3>
           <div class="skills-grid-2">
-            ${combatCards.map((c) => renderSkillRow(c.name, c.icon, c.color, c.skill)).join('')}
+            ${combatCards.map((c) => renderSkillRow(c.key, c.name, c.icon, c.color, c.skill)).join('')}
           </div>
         </div>
       `;
     }
+
+    container.querySelectorAll<HTMLButtonElement>('[data-open-skill-guide]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.openSkillGuide as SkillGuideKey | undefined;
+        if (!key) return;
+        if (inspectedSkillKey === key) {
+          inspectedSkillKey = null;
+        } else {
+          inspectedSkillKey = key;
+          inspectedSkillGuideCategory = 'all';
+        }
+        renderSkills(container, ctx);
+        if (inspectedSkillKey) {
+          container.scrollTop = 0;
+          container.querySelector('#skill-guide-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      });
+    });
+
+    container.querySelector<HTMLButtonElement>('[data-close-skill-guide]')?.addEventListener('click', () => {
+      inspectedSkillKey = null;
+      renderSkills(container, ctx);
+    });
+
+    container.querySelectorAll<HTMLButtonElement>('[data-skill-guide-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cat = btn.dataset.skillGuideCat;
+        if (!cat) return;
+        inspectedSkillGuideCategory = cat;
+        renderSkills(container, ctx);
+      });
+    });
   }
 
   container.querySelectorAll<HTMLButtonElement>('[data-skills-tab]').forEach((btn) => {
@@ -5749,10 +6024,21 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
   const core = getPlayerCoreStats(player);
   const unspentAp = Math.max(0, Math.floor(player.unspentAp ?? 0));
   const unspentSp = Math.max(0, Math.floor(player.unspentSp ?? 0));
-  const canAdvanceJob = player.level >= SUBCLASS_UNLOCK_LEVEL && !player.subClass;
+  const jobTier = getPlayerJobTier(player);
+  const canAdvanceFirstJob = jobTier < 1 && player.level >= FIRST_JOB_UNLOCK_LEVEL;
+  const canAdvanceSecondJob = jobTier >= 1 && player.level >= SUBCLASS_UNLOCK_LEVEL && !player.subClass;
+  const canAdvanceAnyJob = canAdvanceFirstJob || canAdvanceSecondJob;
   const subDef = player.subClass ? SUBCLASS_DEFS[player.subClass] : null;
   const apScroll = player.inventory.find((i) => i.templateId === 'ap_reset_scroll');
   const spScroll = player.inventory.find((i) => i.templateId === 'sp_reset_scroll');
+
+  const jobTabSuffix = canAdvanceAnyJob
+    ? ' <span class="tab-badge tab-badge-gold">READY!</span>'
+    : subDef
+      ? ` • ${esc(subDef.badge)}`
+      : jobTier === 0
+        ? ` (Lv.${FIRST_JOB_UNLOCK_LEVEL})`
+        : ` (Lv.${SUBCLASS_UNLOCK_LEVEL})`;
 
   const tabsHtml = `
     <div class="talents-tabs" role="tablist" aria-label="Character Progression Tabs">
@@ -5763,7 +6049,7 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
         Ability Tree${unspentSp > 0 ? ` <span class="tab-badge">${unspentSp}</span>` : ''}
       </button>
       <button type="button" role="tab" class="talents-tab-btn${talentsTab === 'job' ? ' active' : ''}" data-talents-tab="job" id="tab-talents-job">
-        2nd Job${canAdvanceJob ? ' <span class="tab-badge tab-badge-gold">READY!</span>' : subDef ? ` • ${esc(subDef.badge)}` : ` (Lv.${SUBCLASS_UNLOCK_LEVEL})`}
+        Jobs${jobTabSuffix}
       </button>
     </div>
   `;
@@ -5910,11 +6196,74 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
     `;
   } else {
     const subs = getSubClassesForClass(player.classId);
-    const unlocked = player.level >= SUBCLASS_UNLOCK_LEVEL;
+    const firstJobDone = jobTier >= 1;
+    const secondJobUnlocked = firstJobDone && player.level >= SUBCLASS_UNLOCK_LEVEL;
+    const starterWeaponTpl = ITEM_TEMPLATES[cls.starterWeaponId];
+    const beginnerWeaponTpl = ITEM_TEMPLATES[cls.beginnerWeaponId];
+    const firstJobCoreSpells = getFirstJobSpellsForClass(player.classId).filter((s) => s.unlockLevel <= FIRST_JOB_UNLOCK_LEVEL);
+
+    const firstJobRewardGear =
+      player.classId === 'knight'
+        ? `${starterWeaponTpl?.name ?? 'Iron Runeblade'} + Oak Buckler`
+        : starterWeaponTpl?.name ?? 'Class Weapon';
+
+    const firstJobSpellsPreview = firstJobCoreSpells
+      .map((sp) => {
+        const vis = getAbilityVisual(sp.id);
+        const orb = vis
+          ? `<span class="subclass-spell-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>`
+          : '';
+        return `
+          <div class="subclass-spell-row">
+            ${orb}
+            <div class="subclass-spell-info">
+              <strong style="color:${sp.color}">${esc(sp.name)} <span style="color:var(--ink-muted); font-weight:500;">(${sp.mpCost} MP • ${(sp.cooldownMs / 1000).toFixed(1)}s)</span></strong>
+              <span>${esc(sp.description)}</span>
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    const firstJobCardHtml = `
+      <div class="first-job-card${firstJobDone ? ' is-chosen' : canAdvanceFirstJob ? ' is-ready' : ''}" style="border-color:${firstJobDone ? cls.accentColor : canAdvanceFirstJob ? '#fde047' : `${cls.accentColor}55`}">
+        <div class="subclass-card-head">
+          <div class="item-icon-tile item-icon-tile-sm" style="border-color:${cls.accentColor}88;">
+            <img src="${getItemSpriteDataUrl(cls.starterWeaponId)}" alt="" class="item-sprite-img" draggable="false" />
+          </div>
+          <div>
+            <h4 style="color:${cls.accentColor}; margin:0;">1st Job — ${esc(cls.name)} (Lv.${FIRST_JOB_UNLOCK_LEVEL})</h4>
+            <span class="subclass-title">${esc(cls.title)} • Upgrades from Beginner (${esc(beginnerWeaponTpl?.name ?? 'Training Gear')})</span>
+          </div>
+          ${firstJobDone ? '<span class="skill-node-state state-active">COMPLETED ✓</span>' : canAdvanceFirstJob ? '<span class="tab-badge tab-badge-gold">READY!</span>' : ''}
+        </div>
+        <p class="subclass-desc">${esc(cls.description)}</p>
+        <ul class="subclass-perks">
+          <li>Unlocks real <strong>${esc(cls.name)} weapons &amp; shields</strong> (grants <strong>${esc(firstJobRewardGear)}</strong> immediately!)</li>
+          <li>Full <strong>${esc(cls.name)}</strong> base stats, full attack range (${cls.attackRange} tiles) &amp; <strong>+2 Bonus Ability Points</strong></li>
+          <li>Unlocks all 1st Job <strong>${esc(cls.name)}</strong> abilities &amp; auto-binds your core Lv.${FIRST_JOB_UNLOCK_LEVEL} skills</li>
+        </ul>
+        <div class="subclass-spells-box">
+          <div class="subclass-spells-heading">Core 1st Job Abilities (Unlocked at Lv.${FIRST_JOB_UNLOCK_LEVEL})</div>
+          ${firstJobSpellsPreview}
+        </div>
+        <div class="subclass-footer">
+          ${
+            firstJobDone
+              ? `<span style="color:#6ee787; font-size:0.78rem; font-weight:700;">★ 1st Job (${esc(cls.name)}) Active</span>`
+              : `<button type="button" class="btn-primary" id="btn-advance-first-job" data-advance-first-job="1" ${canAdvanceFirstJob ? '' : 'disabled'}>${
+                  canAdvanceFirstJob
+                    ? `Advance to 1st Job: ${esc(cls.name)} (+2 Pts)`
+                    : `Unlocks at Lv.${FIRST_JOB_UNLOCK_LEVEL} (${player.level}/${FIRST_JOB_UNLOCK_LEVEL})`
+                }</button>`
+          }
+        </div>
+      </div>
+    `;
+
     const jobCards = subs
       .map((sc) => {
         const isChosen = player.subClass === sc.id;
-        const disabled = !unlocked || Boolean(player.subClass);
+        const disabled = !secondJobUnlocked || Boolean(player.subClass);
         const exclusiveSpells = getSubClassSpells(sc.id);
         const exclusiveSpellsHtml =
           exclusiveSpells.length > 0
@@ -5959,11 +6308,13 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
                 isChosen
                   ? '<span style="color:var(--gold-bright); font-size:0.78rem; font-weight:700;">★ 2nd Job Mastery Active</span>'
                   : `<button type="button" class="btn-primary" data-choose-subclass="${sc.id}" ${disabled ? 'disabled' : ''}>${
-                      !unlocked
-                        ? `Unlocks at Lv.${SUBCLASS_UNLOCK_LEVEL}`
-                        : player.subClass
-                          ? 'Another Path Chosen'
-                          : `Advance to ${esc(sc.name)} (+2 Pts)`
+                      !firstJobDone
+                        ? `Requires 1st Job (Lv.${FIRST_JOB_UNLOCK_LEVEL}) &amp; Lv.${SUBCLASS_UNLOCK_LEVEL}`
+                        : !secondJobUnlocked
+                          ? `Unlocks at Lv.${SUBCLASS_UNLOCK_LEVEL}`
+                          : player.subClass
+                            ? 'Another Path Chosen'
+                            : `Advance to ${esc(sc.name)} (+2 Pts)`
                     }</button>`
               }
             </div>
@@ -5973,18 +6324,43 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
       .join('');
 
     bodyHtml = `
+      <div class="job-roadmap-strip">
+        <div class="job-step${jobTier === 0 ? ' is-current' : ' is-done'}">
+          <span class="job-step-lvl">Lv.1</span>
+          <strong>Beginner</strong>
+        </div>
+        <span class="job-step-arrow">→</span>
+        <div class="job-step${jobTier === 1 ? ' is-current' : jobTier >= 2 ? ' is-done' : canAdvanceFirstJob ? ' is-ready' : ''}">
+          <span class="job-step-lvl">Lv.${FIRST_JOB_UNLOCK_LEVEL}</span>
+          <strong>1st Job: ${esc(cls.name)}</strong>
+        </div>
+        <span class="job-step-arrow">→</span>
+        <div class="job-step${jobTier >= 2 ? ' is-current' : canAdvanceSecondJob ? ' is-ready' : ''}">
+          <span class="job-step-lvl">Lv.${SUBCLASS_UNLOCK_LEVEL}</span>
+          <strong>2nd Job: ${subDef ? esc(subDef.name) : 'Specialization'}</strong>
+        </div>
+      </div>
+
       <div class="talents-banner">
         <div>
-          <div class="talents-banner-title">2nd Job Advancement ${subDef ? `— <span style="color:${subDef.color}">${esc(subDef.name)}</span>` : `(Level ${player.level} / ${SUBCLASS_UNLOCK_LEVEL})`}</div>
+          <div class="talents-banner-title">Current Job: <span style="color:${subDef ? subDef.color : jobTier === 0 ? '#d6cbb5' : cls.accentColor}">${esc(getPlayerJobDisplayName(player))}</span> • Level ${player.level}</div>
           <div class="talents-banner-sub">${
             subDef
-              ? `You have mastered the path of the ${subDef.title}.`
-              : unlocked
-                ? 'Choose your permanent 2nd Job specialization below! Advancing also awards +2 Bonus Ability Points.'
-                : `Reach Level ${SUBCLASS_UNLOCK_LEVEL} to specialize your ${cls.name} into an elite 2nd Job.`
+              ? `You have mastered the 2nd Job path of the ${subDef.title}.`
+              : canAdvanceFirstJob
+                ? `You reached Level ${FIRST_JOB_UNLOCK_LEVEL}! Advance to ${cls.name} below to unlock real weapons, 1st Job abilities & +2 Ability Points.`
+                : jobTier === 0
+                  ? `Train as a Beginner until Level ${FIRST_JOB_UNLOCK_LEVEL} to advance into your 1st Job (${cls.name}), then specialize at Level ${SUBCLASS_UNLOCK_LEVEL}!`
+                  : secondJobUnlocked
+                    ? `Choose your permanent Level ${SUBCLASS_UNLOCK_LEVEL} 2nd Job specialization below (+2 Bonus Ability Points)!`
+                    : `Reach Level ${SUBCLASS_UNLOCK_LEVEL} to specialize your ${cls.name} into an elite 2nd Job.`
           }</div>
         </div>
       </div>
+
+      ${firstJobCardHtml}
+
+      <h3 class="section-heading" style="margin:8px 0 4px;">2nd Job Specializations (Lv.${SUBCLASS_UNLOCK_LEVEL})</h3>
       <div class="subclass-grid">${jobCards}</div>
     `;
   }
@@ -6023,6 +6399,10 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
       const nodeId = btn.dataset.allocSp;
       if (nodeId) ctx.send({ type: 'allocate_sp', nodeId });
     });
+  });
+
+  container.querySelector<HTMLButtonElement>('[data-advance-first-job]')?.addEventListener('click', () => {
+    ctx.send({ type: 'advance_first_job' });
   });
 
   container.querySelectorAll<HTMLButtonElement>('[data-choose-subclass]').forEach((btn) => {

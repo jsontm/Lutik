@@ -99,6 +99,8 @@ export function toCharacterSummary(rec: StoredCharacterRecord): CharacterSlotSum
     slotIndex: rec.slotIndex,
     name: rec.name,
     classId: rec.state.classId,
+    jobTier: rec.state.subClass ? 2 : (rec.state.jobTier ?? 0),
+    subClass: rec.state.subClass ?? null,
     level: rec.state.level,
     zoneId: rec.state.zoneId,
     zoneName: zoneMeta?.map.name ?? 'Valenhold Haven',

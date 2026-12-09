@@ -459,17 +459,62 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     }
   },
 
-  // Knight Weapons & Shields
+  // Beginner Lv.1–9 Training Weapons (weak starter weapons before 1st Job at Lv.10)
+  wooden_stick: {
+    id: 'wooden_stick',
+    name: 'Wooden Stick',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'knight',
+    requiredJobTier: 0,
+    isBeginnerWeapon: true,
+    minLevel: 1,
+    baseStats: { attack: 3, maxHp: 4 },
+    icon: 'sword',
+    description: 'A knobby oak branch for Beginners practicing swings. Advance to 1st Job Knight (Lv.10) to wield real swords!',
+    sellValue: 5
+  },
+  toy_wand: {
+    id: 'toy_wand',
+    name: 'Toy Wand',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'wizard',
+    requiredJobTier: 0,
+    isBeginnerWeapon: true,
+    minLevel: 1,
+    baseStats: { magic: 3, maxMp: 6 },
+    icon: 'staff',
+    description: 'A star-tipped toy wand for Beginners practicing sparks. Advance to 1st Job Wizard (Lv.10) to wield real staves!',
+    sellValue: 5
+  },
+  slingshot: {
+    id: 'slingshot',
+    name: 'Slingshot',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    requiredJobTier: 0,
+    isBeginnerWeapon: true,
+    minLevel: 1,
+    baseStats: { attack: 3, critChance: 2 },
+    icon: 'bow',
+    description: 'A forked Y-branch slingshot for Beginners learning aim. Advance to 1st Job Bowman (Lv.10) to wield real bows!',
+    sellValue: 5
+  },
+
+  // Knight Weapons & Shields (Real Weapons — require 1st Job Lv.10)
   iron_runeblade: {
     id: 'iron_runeblade',
     name: 'Iron Runeblade',
     kind: 'equipment',
     slot: 'weapon',
     classRestriction: 'knight',
+    requiredJobTier: 1,
     minLevel: 1,
     baseStats: { attack: 10, maxHp: 12 },
     icon: 'sword',
-    description: 'Balanced knight blade etched with starter runes.',
+    description: 'Balanced 1st Job Knight blade etched with starter runes.',
     sellValue: 30
   },
   valen_greatsword: {
@@ -1995,6 +2040,26 @@ export function rollRarity(rng: () => number = Math.random, minRarity: Rarity = 
 
 const AFFIX_POOL: Array<keyof StatBlock> = ['attack', 'defense', 'magic', 'maxHp', 'maxMp', 'critChance', 'speed'];
 
+/**
+ * Returns the minimum JobTier required to equip an item:
+ * - Skilling tools (fishing poles, axes, pickaxes) and Lv.1–9 Beginner weapons (Wooden Stick, Toy Wand, Slingshot) -> 0 (Beginner)
+ * - Real combat weapons (swords, staves, bows) and class offhand shields -> 1 (1st Job, Lv.10)
+ * - Shared armor/accessories -> 0 unless explicitly marked with requiredJobTier
+ */
+export function getItemRequiredJobTier(
+  item: Pick<ItemInstance, 'templateId' | 'kind' | 'slot' | 'classRestriction' | 'requiredJobTier'>
+): 0 | 1 | 2 {
+  const tpl = ITEM_TEMPLATES[item.templateId];
+  if (tpl?.isBeginnerWeapon) return 0;
+  if (item.kind !== 'equipment') return 0;
+  if (typeof item.requiredJobTier === 'number') return item.requiredJobTier;
+  if (typeof tpl?.requiredJobTier === 'number') return tpl.requiredJobTier;
+  const slot = item.slot ?? tpl?.slot;
+  if (slot === 'weapon') return 1;
+  if (slot === 'offhand' && (item.classRestriction ?? tpl?.classRestriction)) return 1;
+  return 0;
+}
+
 export function createItemInstance(
   templateId: string,
   options: {
@@ -2049,6 +2114,14 @@ export function createItemInstance(
       ? (options.legendaryAspect ?? (rarity === 'epic' || rarity === 'mythic' ? rollLegendaryAspect(rng) : undefined))
       : undefined;
 
+  const reqJobTier = getItemRequiredJobTier({
+    templateId: tpl.id,
+    kind: tpl.kind,
+    slot: tpl.slot,
+    classRestriction: tpl.classRestriction,
+    requiredJobTier: tpl.requiredJobTier
+  });
+
   return {
     id: options.id,
     templateId: tpl.id,
@@ -2056,6 +2129,7 @@ export function createItemInstance(
     kind: tpl.kind,
     slot: tpl.slot,
     classRestriction: tpl.classRestriction,
+    requiredJobTier: reqJobTier > 0 ? reqJobTier : undefined,
     minLevel: tpl.minLevel,
     reqStats: tpl.reqStats ? { ...tpl.reqStats } : undefined,
     setId: tpl.setId,

@@ -7,6 +7,7 @@ import {
   findFacingTargetMonster,
   getEquippedSkillingTool,
   getNpcQuestMarker,
+  getPlayerJobTier,
   getPlayerMoveSpeedMultiplier,
   getPortalRect,
   getPortalSignpostPos,
@@ -344,7 +345,12 @@ export class WorldRenderer {
     if (!this.self || !this.snapshot) return null;
     const pos = this.smoothPos.get(this.self.id) ?? { x: this.self.x, y: this.self.y };
     const { aimX, aimY } = this.getAimVector();
-    const range = getEquippedSkillingTool(this.self) ? 1.55 : CLASS_DEFS[this.self.classId].attackRange;
+    const clsDef = CLASS_DEFS[this.self.classId];
+    const range = getEquippedSkillingTool(this.self)
+      ? 1.55
+      : getPlayerJobTier(this.self) === 0
+        ? clsDef.beginnerAttackRange
+        : clsDef.attackRange;
     return findFacingTargetMonster(pos.x, pos.y, aimX, aimY, this.snapshot.monsters, range);
   }
 
@@ -2308,7 +2314,12 @@ export class WorldRenderer {
 
     // Determine closest live enemy in the player's current facing cone for the targeting chevron & Auto-Attack button
     const selfAim = this.getAimVector();
-    const selfClassRange = getEquippedSkillingTool(this.self) ? 1.55 : CLASS_DEFS[this.self.classId].attackRange;
+    const selfClsDef = CLASS_DEFS[this.self.classId];
+    const selfClassRange = getEquippedSkillingTool(this.self)
+      ? 1.55
+      : getPlayerJobTier(this.self) === 0
+        ? selfClsDef.beginnerAttackRange
+        : selfClsDef.attackRange;
     const facingCandidate = findFacingTargetMonster(
       selfPos.x,
       selfPos.y,
@@ -3138,7 +3149,9 @@ export class WorldRenderer {
                   : previewSpell.range
                 : this.self && getEquippedSkillingTool(this.self)
                   ? 1.55
-                  : CLASS_DEFS[p.classId].attackRange;
+                  : getPlayerJobTier(p) === 0
+                    ? CLASS_DEFS[p.classId].beginnerAttackRange
+                    : CLASS_DEFS[p.classId].attackRange;
             const clsRange = ringRangeTiles * ts;
             ctx.save();
             ctx.strokeStyle = activeSpellPreview
@@ -3451,7 +3464,8 @@ export class WorldRenderer {
             const originY = py + ts * 0.56;
             const ang = Math.atan2(aimY, aimX);
             const holdingTool = Boolean(this.self && getEquippedSkillingTool(this.self));
-            const clsRange = (holdingTool ? 1.55 : CLASS_DEFS[p.classId].attackRange) * ts;
+            const baseRange = getPlayerJobTier(p) === 0 ? CLASS_DEFS[p.classId].beginnerAttackRange : CLASS_DEFS[p.classId].attackRange;
+            const clsRange = (holdingTool ? 1.55 : baseRange) * ts;
 
             ctx.save();
             ctx.translate(originX, originY);

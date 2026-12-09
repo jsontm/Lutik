@@ -6,6 +6,9 @@ export type CoreStatAllocation = Record<CoreStatKey, number>;
 
 export type SubClassId = 'paladin' | 'berserker' | 'pyromancer' | 'cryomancer' | 'sniper' | 'warden';
 
+/** Job advancement tier: 0 = Beginner (Lv.1–9), 1 = 1st Job (Lv.10+), 2 = 2nd Job (Lv.30+) */
+export type JobTier = 0 | 1 | 2;
+
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'mythic';
 
 export type EquipSlot =
@@ -127,6 +130,10 @@ export interface ItemTemplate {
   toolKind?: ToolKind;
   toolTier?: number; // 1..3
   reqSkillLevel?: number;
+  /** Minimum job tier required to equip (e.g. 1 = 1st Job Lv.10 for real weapons) */
+  requiredJobTier?: JobTier;
+  /** Marks weak Lv.1–9 Beginner training weapons (Wooden Stick, Toy Wand, Slingshot) */
+  isBeginnerWeapon?: boolean;
 }
 
 export interface ItemInstance {
@@ -136,6 +143,7 @@ export interface ItemInstance {
   kind: ItemKind;
   slot?: EquipSlot;
   classRestriction?: ClassId;
+  requiredJobTier?: JobTier;
   minLevel: number;
   reqStats?: Partial<CoreStatAllocation>;
   setId?: SetBonusId;
@@ -360,7 +368,8 @@ export interface SpellBuffSpec {
 
 export interface SpellDef {
   id: string;
-  classId: ClassId;
+  classId: ClassId | 'beginner';
+  jobTier?: JobTier; // 0 = Starter (Beginner), 1 = 1st Job (Lv.10+), 2 = 2nd Job (Lv.30+)
   requiredSubClass?: SubClassId; // MapleStory-style 2nd Job exclusive ability!
   name: string;
   unlockLevel: number;
@@ -506,6 +515,7 @@ export interface PlayerState {
   unspentAp?: number;
   unspentSp?: number;
   skillRanks?: Record<string, number>;
+  jobTier?: JobTier; // 0 = Beginner (Lv.1–9), 1 = 1st Job (Lv.10+), 2 = 2nd Job (Lv.30+)
   subClass?: SubClassId | null;
   highestRiftTier?: number; // deepest procedural Diablo Rift cleared (0..5)
   bestTrialWave?: number; // highest Endless Trial Arena wave cleared
@@ -575,6 +585,7 @@ export interface PublicPlayer {
   id: string;
   name: string;
   classId: ClassId;
+  jobTier?: JobTier;
   subClass?: SubClassId | null;
   x: number;
   y: number;
@@ -787,6 +798,7 @@ export interface PartyMemberSummary {
   id: string;
   name: string;
   classId: ClassId;
+  jobTier?: JobTier;
   subClass?: SubClassId | null;
   level: number;
   hp: number;
@@ -979,6 +991,7 @@ export interface PlayerInspectSnapshot {
   id: string;
   name: string;
   classId: ClassId;
+  jobTier?: JobTier;
   subClass?: SubClassId | null;
   level: number;
   zoneId: string;
@@ -1133,6 +1146,7 @@ export interface HiscoreEntry {
   id: string;
   name: string;
   classId?: ClassId;
+  jobTier?: JobTier;
   subClass?: SubClassId | null;
   guildTag?: string | null;
   guildColor?: string | null;
@@ -1191,6 +1205,8 @@ export interface CharacterSlotSummary {
   slotIndex: number;
   name: string;
   classId: ClassId;
+  jobTier?: JobTier;
+  subClass?: SubClassId | null;
   level: number;
   zoneId: string;
   zoneName: string;
@@ -1280,6 +1296,7 @@ export type ClientMessage =
   | { type: 'allocate_ap'; stat: CoreStatKey; amount?: number }
   | { type: 'auto_allocate_ap' }
   | { type: 'allocate_sp'; nodeId: string }
+  | { type: 'advance_first_job' }
   | { type: 'choose_subclass'; subClass: SubClassId }
   | { type: 'interact_npc'; npcId: string }
   | {

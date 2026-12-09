@@ -8,6 +8,7 @@ import {
   computeTalentModifiers,
   DEFAULT_CORE_STATS,
   getPlayerCoreStats,
+  getPlayerJobTier,
   SP_PER_LEVEL
 } from './skillTree.js';
 import type { CoreStatAllocation, PlayerState, SkillProgress } from './types.js';
@@ -57,6 +58,8 @@ export function createInitialSkill(): SkillProgress {
 
 export function computePlayerStats(player: PlayerState, nowMs = Date.now()): DerivedCombatStats {
   const cls = CLASS_DEFS[player.classId];
+  const jobTier = getPlayerJobTier(player);
+  const isBeginner = jobTier === 0;
   const core = getPlayerCoreStats(player);
   const talents = computeTalentModifiers(player);
   const setBonus = computeActiveSetBonuses(player.equipment);
@@ -114,30 +117,45 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const primarySkill = player.skills[cls.primarySkill];
   const defSkill = player.skills.defense;
 
-  const maxHp = Math.round(cls.baseHp + lvlDelta * cls.hpPerLevel + bonusHp + apHp + talents.maxHpFlat);
-  const maxMp = Math.round(cls.baseMp + lvlDelta * cls.mpPerLevel + bonusMp + apMp + talents.maxMpFlat);
+  // Beginners (jobTier 0, Lv.1–9) are intentionally scrappier & weaker until advancing to 1st Job at Lv.10!
+  const beginnerVitalMult = isBeginner ? 0.85 : 1;
+  const beginnerOffenseMult = isBeginner ? 0.76 : 1;
+  const maxHp = Math.round((cls.baseHp * beginnerVitalMult) + lvlDelta * cls.hpPerLevel + bonusHp + apHp + talents.maxHpFlat);
+  const maxMp = Math.round((cls.baseMp * beginnerVitalMult) + lvlDelta * cls.mpPerLevel + bonusMp + apMp + talents.maxMpFlat);
 
   // Skill training (Mirage Realms style) directly scales offense & defense
   const skillPowerBonus = (primarySkill.level - 1) * 2.6;
   const skillDefenseBonus = (defSkill.level - 1) * 2.1;
 
-  const rawAttack = cls.baseAttack + lvlDelta * 2.2 + skillPowerBonus + bonusAttack + apAttack + talents.attackFlat;
-  const rawMagic = cls.baseMagic + lvlDelta * 2.5 + skillPowerBonus + bonusMagic + apMagic + talents.magicFlat;
+  const rawAttack = cls.baseAttack * beginnerOffenseMult + lvlDelta * 2.2 + skillPowerBonus + bonusAttack + apAttack + talents.attackFlat;
+  const rawMagic = cls.baseMagic * beginnerOffenseMult + lvlDelta * 2.5 + skillPowerBonus + bonusMagic + apMagic + talents.magicFlat;
   const attackPower = Math.round(rawAttack * (1 + talents.attackPct));
   const magicPower = Math.round(rawMagic * (1 + talents.magicPct));
-  const defense = Math.round(cls.baseDefense + lvlDelta * 1.4 + skillDefenseBonus + bonusDefense + apDefense + talents.defenseFlat);
+  const defense = Math.round(
+    cls.baseDefense * (isBeginner ? 0.82 : 1) + lvlDelta * 1.4 + skillDefenseBonus + bonusDefense + apDefense + talents.defenseFlat
+  );
   const critChance = Math.min(
     85,
-    Math.max(2, Math.round(cls.baseCrit + bonusCrit + apCrit + talents.critFlat + Math.floor(primarySkill.level / 4)))
+    Math.max(
+      2,
+      Math.round(
+        (isBeginner ? Math.min(8, cls.baseCrit) : cls.baseCrit) +
+          bonusCrit +
+          apCrit +
+          talents.critFlat +
+          Math.floor(primarySkill.level / 4)
+      )
+    )
   );
   const totalSpeedBonus = bonusSpeed + apSpeed + talents.speedFlat;
-  const speedFactor = Math.max(0.5, 1 - totalSpeedBonus * 0.01);
+  const speedFactor = Math.max(0.5, 1 - totalSpeedBonus * 0.01) * (isBeginner ? 1.08 : 1);
   const attackCooldownMs = Math.round(cls.attackCooldownMs * speedFactor);
   const heldTool = getEquippedSkillingTool(player);
   const isHoldingSkillingTool = Boolean(heldTool);
+  const baseRange = isBeginner ? cls.beginnerAttackRange : cls.attackRange;
   const attackRange = isHoldingSkillingTool
     ? 1.55
-    : Number((cls.attackRange + talents.attackRangeBonus).toFixed(2));
+    : Number((baseRange + talents.attackRangeBonus).toFixed(2));
   const critDamageMultiplier = Number((1.65 + talents.critDamageBonus + setBonus.critDamageBonus).toFixed(2));
   const totalCdr = Math.min(0.45, talents.cooldownReduction + setBonus.cooldownReduction);
   const cooldownMultiplier = Number((1 - totalCdr).toFixed(2));

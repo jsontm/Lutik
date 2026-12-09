@@ -5,10 +5,14 @@ import {
   CLASS_DEFS,
   CLASS_LIST,
   EMOTE_LIST,
+  FIRST_JOB_UNLOCK_LEVEL,
   getClaimableDailyBountyCount,
   getConsumableQuantity,
   getNpcQuestMarker,
   getPartyXpBonusPct,
+  getPlayerJobBadge,
+  getPlayerJobDisplayName,
+  getPlayerJobTier,
   getQuestProgress,
   getQuickConsumableSlots,
   getStageProgressCounts,
@@ -1202,9 +1206,15 @@ function renderCharacterSelect(): void {
       const meta = document.createElement('div');
       meta.className = 'char-slot-meta';
       const upg = ch.weaponUpgrade > 0 ? ` • +${ch.weaponUpgrade}` : '';
+      const jobLabel = getPlayerJobDisplayName({
+        classId: ch.classId,
+        jobTier: ch.jobTier,
+        subClass: ch.subClass ?? null
+      });
+      const jobDisplay = (ch.jobTier ?? 0) === 0 ? `${jobLabel} (${cls.name})` : jobLabel;
       meta.innerHTML = `
         <div class="char-slot-name">${ch.name}</div>
-        <div class="char-slot-sub">Lv.${ch.level} ${cls.name}${upg} • ${ch.zoneName} • ${ch.gold}g</div>
+        <div class="char-slot-sub">Lv.${ch.level} ${jobDisplay}${upg} • ${ch.zoneName} • ${ch.gold}g</div>
       `;
 
       left.append(slotBadge, preview, meta);
@@ -1356,10 +1366,11 @@ function buildClassPicker(): void {
     top.className = 'class-card-top';
     top.appendChild(preview);
 
+    const begWeaponName = ITEM_TEMPLATES[cls.beginnerWeaponId]?.name ?? 'Training Weapon';
     const titleWrap = document.createElement('div');
     titleWrap.innerHTML = `
       <div class="class-card-name">${cls.name}</div>
-      <div class="class-card-role">${cls.title}</div>
+      <div class="class-card-role">Beginner → 1st Job Lv.${FIRST_JOB_UNLOCK_LEVEL}</div>
     `;
     top.appendChild(titleWrap);
 
@@ -1370,8 +1381,8 @@ function buildClassPicker(): void {
     const stats = document.createElement('div');
     stats.className = 'class-card-stats';
     stats.innerHTML = `
+      <span class="stat-tag">Start: ${begWeaponName}</span>
       <span class="stat-tag">HP ${cls.baseHp}</span>
-      <span class="stat-tag">MP ${cls.baseMp}</span>
       <span class="stat-tag">RNG ${cls.attackRange}</span>
     `;
 
@@ -1993,7 +2004,7 @@ function showPlayerActionPopover(target: PublicPlayer): void {
     <div class="player-popover-head">
       <div class="player-popover-identity">
         <div class="player-popover-name">${guildTag}<strong>${escapeHudHtml(target.name)}</strong> <span class="lvl-tag">Lv.${target.level}</span></div>
-        <div class="player-popover-class" style="color:${sub ? sub.color : cls.accentColor}">${escapeHudHtml(sub ? sub.name : cls.name)}</div>
+        <div class="player-popover-class" style="color:${sub ? sub.color : (target.jobTier ?? 0) === 0 ? '#d6cbb5' : cls.accentColor}">${escapeHudHtml(getPlayerJobDisplayName(target))}</div>
       </div>
       <button type="button" class="window-x-btn" data-popover-close="1" aria-label="Close">✕</button>
     </div>
@@ -2690,7 +2701,10 @@ function syncHeldButtonTarget(candidate = renderer.getFacingCandidate()): void {
     lastAutoHoldTargetId = null;
     return;
   }
-  const clsRange = CLASS_DEFS[selfPlayer.classId].attackRange;
+  const clsRange =
+    getPlayerJobTier(selfPlayer) === 0
+      ? CLASS_DEFS[selfPlayer.classId].beginnerAttackRange
+      : CLASS_DEFS[selfPlayer.classId].attackRange;
   const candidateInRange = Math.hypot(candidate.x - selfPlayer.x, candidate.y - selfPlayer.y) <= clsRange;
   const needsNewLock =
     !selfPlayer.targetId ||
@@ -3463,6 +3477,7 @@ function refreshOpenModalIfChanged(): void {
     ap: selfPlayer.unspentAp,
     spPts: selfPlayer.unspentSp,
     sr: selfPlayer.skillRanks,
+    jt: selfPlayer.jobTier,
     sc: selfPlayer.subClass,
     sk: selfPlayer.skills,
     sp: selfPlayer.equippedSpells,
@@ -3976,16 +3991,15 @@ function updateHud(): void {
   const zoneId = currentSnapshot?.zoneId ?? currentMap?.id ?? selfPlayer.zoneId;
   const zoneName = currentSnapshot?.zoneName ?? currentMap?.name ?? 'Valenhold';
   const goldText = `${selfPlayer.gold}g`;
-  hudClassBadge.textContent = subDef
-    ? subDef.badge
-    : selfPlayer.classId === 'knight'
-      ? 'K'
-      : selfPlayer.classId === 'wizard'
-        ? 'W'
-        : 'R';
-  hudClassBadge.style.borderColor = subDef ? subDef.color : cls.accentColor;
-  hudClassBadge.style.color = subDef ? subDef.color : cls.accentColor;
-  hudClassBadge.title = subDef ? `${subDef.name} (${subDef.title})` : `${cls.name} (${cls.title})`;
+  const jobTier = getPlayerJobTier(selfPlayer);
+  hudClassBadge.textContent = getPlayerJobBadge(selfPlayer);
+  hudClassBadge.style.borderColor = subDef ? subDef.color : jobTier === 0 ? '#d6cbb5' : cls.accentColor;
+  hudClassBadge.style.color = subDef ? subDef.color : jobTier === 0 ? '#d6cbb5' : cls.accentColor;
+  hudClassBadge.title = subDef
+    ? `${subDef.name} (${subDef.title})`
+    : jobTier === 0
+      ? `Beginner (${cls.name} path • 1st Job at Lv.${FIRST_JOB_UNLOCK_LEVEL})`
+      : `${cls.name} (${cls.title})`;
   const displayName = selfPlayer.guildTag ? `[${selfPlayer.guildTag}] ${selfPlayer.name}` : selfPlayer.name;
   hudName.textContent = displayName;
   hudLevel.textContent = `Lv.${selfPlayer.level}`;
@@ -4008,7 +4022,9 @@ function updateHud(): void {
   if (dockTalentsBtn && dockBadgeTalents) {
     const pendingPts =
       Math.max(0, Math.floor(selfPlayer.unspentAp ?? 0)) + Math.max(0, Math.floor(selfPlayer.unspentSp ?? 0));
-    const jobReady = selfPlayer.level >= SUBCLASS_UNLOCK_LEVEL && !selfPlayer.subClass;
+    const jobReady =
+      (jobTier < 1 && selfPlayer.level >= FIRST_JOB_UNLOCK_LEVEL) ||
+      (jobTier >= 1 && selfPlayer.level >= SUBCLASS_UNLOCK_LEVEL && !selfPlayer.subClass);
     if (jobReady || pendingPts > 0) {
       dockBadgeTalents.hidden = false;
       dockBadgeTalents.textContent = jobReady ? '★' : `${pendingPts}`;

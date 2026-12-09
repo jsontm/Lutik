@@ -156,9 +156,9 @@ function drawTorsoAndArms(
   const swordBob = pose === 'strideR' ? 1 : 0;
   const isAttack = pose === 'attack';
 
-  // Feathered arrow quiver peeking over left shoulder when wielding a bow (or Ranger class)
+  // Feathered arrow quiver peeking over left shoulder when wielding a bow (or 1st Job Bowman without slingshot)
   const hasBow = weapon === 'ashwood_bow' || weapon === 'windrunner_longbow' || weapon === 'eclipse_warbow';
-  if (hasBow || classId === 'ranger') {
+  if (hasBow || (classId === 'ranger' && weapon !== 'slingshot')) {
     px(ctx, 6, ty - 5, '#8c5a30', 3, 7);
     px(ctx, 5, ty - 7, '#f2ede4', 2, 3);
     px(ctx, 8, ty - 6, weapon === 'eclipse_warbow' ? '#ff6b6b' : weapon === 'windrunner_longbow' ? '#7ef5a8' : '#d9534f', 2, 2);
@@ -454,6 +454,82 @@ function drawWeapon(
   }
 
   if (!weapon) return;
+
+  // === BEGINNER TRAINING WEAPONS (Lv.1–9) ===
+  if (weapon === 'wooden_stick') {
+    if (isAttack) {
+      // Forward whack with gnarled oak branch + leaf!
+      px(ctx, 21, 18, '#7c4f28', 10, 2);
+      px(ctx, 22, 18, '#b8824a', 8, 1);
+      px(ctx, 29, 16, '#22c55e', 3, 2);
+      px(ctx, 30, 16, '#86efac', 1, 1);
+      px(ctx, 22, 19, '#d9b37c', 2, 2);
+    } else {
+      const wy = 16 + dip + swordBob;
+      // Upright gnarled branch with little twig & green sprout leaf
+      px(ctx, 27, wy - 10, '#7c4f28', 2, 14);
+      px(ctx, 27, wy - 9, '#b8824a', 1, 12);
+      px(ctx, 29, wy - 7, '#7c4f28', 1, 3);
+      px(ctx, 26, wy - 11, '#22c55e', 3, 2);
+      px(ctx, 27, wy - 12, '#86efac', 2, 1);
+      px(ctx, 29, wy - 8, '#22c55e', 2, 2);
+      // Grip wrap
+      px(ctx, 27, wy + 1, '#d9b37c', 2, 2);
+    }
+    return;
+  }
+
+  if (weapon === 'toy_wand') {
+    const sx = isAttack ? 28 : 27;
+    const sy = isAttack ? 14 : 15 + dip + swordBob;
+    if (isAttack) {
+      // Forward poke with star-tipped toy wand!
+      px(ctx, 22, 18, '#a67542', 7, 2);
+      px(ctx, 22, 18, '#e0b882', 6, 1);
+      px(ctx, 23, 19, '#3b82f6', 2, 2);
+      // Glowing wooden star tip
+      px(ctx, 28, 16, '#f59e0b', 4, 5);
+      px(ctx, 29, 17, '#fde047', 2, 3);
+      px(ctx, 29, 18, '#ffffff', 2, 1);
+    } else {
+      // Short birch wand with ribbon & yellow star tip
+      px(ctx, sx, sy - 6, '#a67542', 2, 10);
+      px(ctx, sx, sy - 5, '#e0b882', 1, 8);
+      px(ctx, sx, sy + 1, '#3b82f6', 2, 2);
+      // Chunky star topper
+      px(ctx, sx - 1, sy - 9, '#f59e0b', 4, 4);
+      px(ctx, sx, sy - 10, '#fde047', 2, 5);
+      px(ctx, sx - 1, sy - 8, '#fde047', 4, 2);
+      px(ctx, sx, sy - 8, '#ffffff', 1, 1);
+    }
+    return;
+  }
+
+  if (weapon === 'slingshot') {
+    const by = 14 + dip + (pose === 'strideL' ? 1 : 0);
+    if (isAttack) {
+      // Stretched slingshot firing a smooth pebble!
+      px(ctx, 25, by + 3, '#7c4f28', 2, 5);
+      px(ctx, 26, by, '#b8824a', 2, 4);
+      px(ctx, 28, by + 1, '#7c4f28', 2, 4);
+      // Pulled-back crimson elastic & pebble
+      px(ctx, 22, by + 2, '#dc2626', 6, 1);
+      px(ctx, 23, by + 3, '#f87171', 5, 1);
+      px(ctx, 29, by + 1, '#e2e8f0', 3, 2);
+      px(ctx, 30, by + 1, '#ffffff', 1, 1);
+    } else {
+      // Compact Y-fork wooden slingshot held in hand
+      px(ctx, 26, by + 3, '#7c4f28', 2, 5);
+      px(ctx, 26, by + 4, '#9a3412', 2, 2); // leather grip
+      px(ctx, 25, by, '#b8824a', 2, 4); // left prong
+      px(ctx, 28, by, '#7c4f28', 2, 4); // right prong
+      // Elastic band + nested pebble
+      px(ctx, 26, by + 1, '#dc2626', 3, 1);
+      px(ctx, 26, by, '#cbd5e1', 2, 2);
+      px(ctx, 27, by, '#ffffff', 1, 1);
+    }
+    return;
+  }
 
   // === SWORDS ===
   if (weapon === 'iron_runeblade' || weapon === 'valen_greatsword' || weapon === 'moonlit_claymore') {
