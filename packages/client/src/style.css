@@ -13157,21 +13157,16 @@ button {
   font-size: 0.68rem;
 }
 
-/* Starfall Isle (Tutorial Island) — Fixed Top-Center Task Bar (floats above #window-layer:40, below #tutorial-arrow-layer:95) */
+/* Starfall Isle (Tutorial Island) — Compact Translucent Top-Center Guide Card (stays behind #window-layer menus) */
 .tutorial-tracker {
-  position: fixed;
-  top: calc(8px + var(--safe-top));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 90;
   pointer-events: auto;
   width: min(348px, 84vw);
   padding: 7px 10px;
   border-radius: 9px;
-  background: rgba(14, 11, 9, 0.84);
-  border: 1px solid rgba(250, 204, 21, 0.58);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.58);
-  backdrop-filter: blur(6px);
+  background: rgba(14, 11, 9, 0.56);
+  border: 1px solid rgba(250, 204, 21, 0.52);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(5px);
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -13690,17 +13685,9 @@ button {
 }
 
 .is-phone-compact .tutorial-tracker {
-  top: calc(5px + var(--safe-top));
   width: min(315px, 78vw);
   padding: 5px 8px;
   gap: 3px;
-}
-
-@media (max-width: 680px) {
-  #game-screen:not(.is-phone-compact) .tutorial-tracker {
-    top: calc(52px + var(--safe-top));
-    width: min(332px, calc(100vw - 16px));
-  }
 }
 
 .is-phone-compact .tutorial-tracker-desc,

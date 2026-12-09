@@ -668,7 +668,7 @@ function renderTutorialWindowGuide(entry: FloatingWindowEntry): void {
     if (readyToAck) {
       const btnName = tut.step === 'menu_system' ? 'Finish Academy' : 'Got It — Next Lesson';
       actions.push(
-        `<span class="tutorial-win-badge-ok">✓ All subtasks done — click “${btnName}” in the task bar!</span>`
+        `<span class="tutorial-win-badge-ok">✓ All subtasks done — close menus &amp; click “${btnName}” in the task bar!</span>`
       );
     } else if (tut.step === 'menu_skills' && !tut.skillGuideOpened) {
       actions.push(
