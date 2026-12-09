@@ -1,12 +1,87 @@
-import type { ClassId, SpellDef } from './types.js';
+import { getPlayerJobTier } from './skillTree.js';
+import type { ClassId, JobTier, PlayerState, SpellDef, SubClassId } from './types.js';
 
 export const SPELLS: Record<string, SpellDef> = {
-  // ==================== KNIGHT ====================
+  // ==================== STARTER (BEGINNER • Lv.1+) ====================
+  beginner_pebble_toss: {
+    id: 'beginner_pebble_toss',
+    classId: 'beginner',
+    jobTier: 0,
+    name: 'Pebble Toss',
+    unlockLevel: 1,
+    mpCost: 6,
+    cooldownMs: 2600,
+    range: 5.0,
+    aoeRadius: 0,
+    powerMultiplier: 1.25,
+    kind: 'skillshot',
+    description: 'Beginner skill: Tosses a snappy stone straight where you face (125% power). Usable by every Beginner.',
+    color: '#d6cbb5',
+    icon: 'pebble',
+    projectileStyle: 'bolt',
+    projectileSpeed: 12.2,
+    projectileRadius: 0.44
+  },
+  beginner_nimble_step: {
+    id: 'beginner_nimble_step',
+    classId: 'beginner',
+    jobTier: 0,
+    name: 'Nimble Step',
+    unlockLevel: 1,
+    mpCost: 8,
+    cooldownMs: 4600,
+    range: 2.6,
+    aoeRadius: 0,
+    powerMultiplier: 0,
+    kind: 'dodge_roll',
+    description: 'Beginner skill: Hops swiftly 2.6 tiles in your facing direction with brief dodge i-frames.',
+    color: '#a7f3d0',
+    icon: 'feather',
+    dashDistance: 2.6,
+    invulnDurationMs: 320
+  },
+  beginner_quick_patch: {
+    id: 'beginner_quick_patch',
+    classId: 'beginner',
+    jobTier: 0,
+    name: "Beginner's Recovery",
+    unlockLevel: 1,
+    mpCost: 10,
+    cooldownMs: 8500,
+    range: 0,
+    aoeRadius: 0,
+    powerMultiplier: 0,
+    kind: 'heal',
+    description: 'Beginner skill: Bandages scrapes to restore a modest 32 HP and steady your footing for 4s.',
+    color: '#86efac',
+    icon: 'cross',
+    healAmount: 32,
+    buffDurationMs: 4000
+  },
+  beginner_wild_swing: {
+    id: 'beginner_wild_swing',
+    classId: 'beginner',
+    jobTier: 0,
+    name: 'Clumsy Bash',
+    unlockLevel: 4,
+    mpCost: 12,
+    cooldownMs: 5600,
+    range: 2.0,
+    aoeRadius: 1.9,
+    powerMultiplier: 1.35,
+    kind: 'aimed_aoe',
+    description: 'Beginner skill: Swings wildly in a small forward arc (135% power) to knock back nearby monsters.',
+    color: '#f5d08a',
+    icon: 'cleave'
+  },
+
+  // ==================== KNIGHT (1ST JOB • Lv.10+) ====================
   knight_shield_block: {
     id: 'knight_shield_block',
     classId: 'knight',
+    jobTier: 1,
     name: 'Shield Block',
-    unlockLevel: 1,
+    unlockLevel: 10,
     mpCost: 8,
     cooldownMs: 4200,
     range: 0,
@@ -22,8 +97,9 @@ export const SPELLS: Record<string, SpellDef> = {
   knight_aegis_strike: {
     id: 'knight_aegis_strike',
     classId: 'knight',
+    jobTier: 1,
     name: 'Aegis Wave',
-    unlockLevel: 1,
+    unlockLevel: 10,
     mpCost: 10,
     cooldownMs: 3000,
     range: 4.2,
@@ -41,8 +117,9 @@ export const SPELLS: Record<string, SpellDef> = {
   knight_sanctuary_mend: {
     id: 'knight_sanctuary_mend',
     classId: 'knight',
+    jobTier: 1,
     name: 'Sanctuary Mend',
-    unlockLevel: 1,
+    unlockLevel: 10,
     mpCost: 16,
     cooldownMs: 7500,
     range: 0,
@@ -55,26 +132,12 @@ export const SPELLS: Record<string, SpellDef> = {
     healAmount: 55,
     buffDurationMs: 6000
   },
-  knight_radiant_cleave: {
-    id: 'knight_radiant_cleave',
-    classId: 'knight',
-    name: 'Radiant Cleave',
-    unlockLevel: 2,
-    mpCost: 18,
-    cooldownMs: 5200,
-    range: 2.5,
-    aoeRadius: 2.4,
-    powerMultiplier: 1.6,
-    kind: 'aimed_aoe',
-    description: 'Sweeps a wide golden forward arc in the direction you face, hitting all foes caught inside.',
-    color: '#ffcf66',
-    icon: 'cleave'
-  },
   knight_mystic_taunt: {
     id: 'knight_mystic_taunt',
     classId: 'knight',
+    jobTier: 1,
     name: 'Provoking Taunt',
-    unlockLevel: 1,
+    unlockLevel: 10,
     mpCost: 10,
     cooldownMs: 7000,
     range: 6.5,
@@ -96,11 +159,28 @@ export const SPELLS: Record<string, SpellDef> = {
       damageReductionPct: 0.15
     }
   },
+  knight_radiant_cleave: {
+    id: 'knight_radiant_cleave',
+    classId: 'knight',
+    jobTier: 1,
+    name: 'Radiant Cleave',
+    unlockLevel: 14,
+    mpCost: 18,
+    cooldownMs: 5200,
+    range: 2.5,
+    aoeRadius: 2.4,
+    powerMultiplier: 1.6,
+    kind: 'aimed_aoe',
+    description: 'Sweeps a wide golden forward arc in the direction you face, hitting all foes caught inside.',
+    color: '#ffcf66',
+    icon: 'cleave'
+  },
   knight_circle_of_protection: {
     id: 'knight_circle_of_protection',
     classId: 'knight',
+    jobTier: 1,
     name: 'Circle of Protection',
-    unlockLevel: 2,
+    unlockLevel: 18,
     mpCost: 20,
     cooldownMs: 14000,
     range: 0,
@@ -127,8 +207,9 @@ export const SPELLS: Record<string, SpellDef> = {
   knight_war_cry: {
     id: 'knight_war_cry',
     classId: 'knight',
+    jobTier: 1,
     name: 'Valenhold War Cry',
-    unlockLevel: 3,
+    unlockLevel: 22,
     mpCost: 22,
     cooldownMs: 18000,
     range: 0,
@@ -150,13 +231,14 @@ export const SPELLS: Record<string, SpellDef> = {
       critBonus: 8
     }
   },
-  // Knight 2nd Job Exclusives (Paladin & Berserker)
+  // Knight 2nd Job Exclusives (Paladin & Berserker • Lv.30+)
   paladin_holy_smite: {
     id: 'paladin_holy_smite',
     classId: 'knight',
+    jobTier: 2,
     requiredSubClass: 'paladin',
     name: 'Holy Smite',
-    unlockLevel: 10,
+    unlockLevel: 30,
     mpCost: 24,
     cooldownMs: 6500,
     range: 3.4,
@@ -171,9 +253,10 @@ export const SPELLS: Record<string, SpellDef> = {
   paladin_divine_aegis: {
     id: 'paladin_divine_aegis',
     classId: 'knight',
+    jobTier: 2,
     requiredSubClass: 'paladin',
     name: 'Divine Sanctuary',
-    unlockLevel: 10,
+    unlockLevel: 30,
     mpCost: 28,
     cooldownMs: 18000,
     range: 0,
@@ -200,9 +283,10 @@ export const SPELLS: Record<string, SpellDef> = {
   berserker_bloodlust: {
     id: 'berserker_bloodlust',
     classId: 'knight',
+    jobTier: 2,
     requiredSubClass: 'berserker',
     name: 'Bloodlust Frenzy',
-    unlockLevel: 10,
+    unlockLevel: 30,
     mpCost: 20,
     cooldownMs: 16000,
     range: 0,
@@ -226,9 +310,10 @@ export const SPELLS: Record<string, SpellDef> = {
   berserker_whirlwind: {
     id: 'berserker_whirlwind',
     classId: 'knight',
+    jobTier: 2,
     requiredSubClass: 'berserker',
     name: 'Crimson Whirlwind',
-    unlockLevel: 10,
+    unlockLevel: 30,
     mpCost: 24,
     cooldownMs: 5800,
     range: 2.2,
@@ -241,12 +326,13 @@ export const SPELLS: Record<string, SpellDef> = {
     critBonus: 15
   },
 
-  // ==================== WIZARD ====================
+  // ==================== WIZARD (1ST JOB • Lv.10+) ====================
   wizard_arcane_bolt: {
     id: 'wizard_arcane_bolt',
     classId: 'wizard',
+    jobTier: 1,
     name: 'Arcane Bolt',
-    unlockLevel: 1,
+    unlockLevel: 10,
     mpCost: 14,
     cooldownMs: 2400,
     range: 6.8,
@@ -263,8 +349,9 @@ export const SPELLS: Record<string, SpellDef> = {
   wizard_blink: {
     id: 'wizard_blink',
     classId: 'wizard',
+    jobTier: 1,
     name: 'Arcane Blink',
-    unlockLevel: 1,
+    unlockLevel: 10,
     mpCost: 14,
     cooldownMs: 4000,
     range: 3.8,
@@ -280,8 +367,9 @@ export const SPELLS: Record<string, SpellDef> = {
   wizard_frost_nova: {
     id: 'wizard_frost_nova',
     classId: 'wizard',
+    jobTier: 1,
     name: 'Frost Orb',
-    unlockLevel: 1,
+    unlockLevel: 10,
     mpCost: 22,
     cooldownMs: 5200,
     range: 5.8,
@@ -298,8 +386,9 @@ export const SPELLS: Record<string, SpellDef> = {
   wizard_mana_barrier: {
     id: 'wizard_mana_barrier',
     classId: 'wizard',
+    jobTier: 1,
     name: 'Mana Barrier',
-    unlockLevel: 2,
+    unlockLevel: 14,
     mpCost: 22,
     cooldownMs: 9000,
     range: 0,
@@ -315,8 +404,9 @@ export const SPELLS: Record<string, SpellDef> = {
   wizard_arcane_brilliance: {
     id: 'wizard_arcane_brilliance',
     classId: 'wizard',
+    jobTier: 1,
     name: 'Arcane Brilliance',
-    unlockLevel: 3,
+    unlockLevel: 18,
     mpCost: 24,
     cooldownMs: 20000,
     range: 0,
@@ -341,8 +431,9 @@ export const SPELLS: Record<string, SpellDef> = {
   wizard_starfall: {
     id: 'wizard_starfall',
     classId: 'wizard',
+    jobTier: 1,
     name: 'Astral Starfall',
-    unlockLevel: 4,
+    unlockLevel: 22,
     mpCost: 34,
     cooldownMs: 8200,
     range: 4.5,
@@ -356,8 +447,9 @@ export const SPELLS: Record<string, SpellDef> = {
   wizard_mana_well: {
     id: 'wizard_mana_well',
     classId: 'wizard',
+    jobTier: 1,
     name: 'Starlight Well',
-    unlockLevel: 5,
+    unlockLevel: 25,
     mpCost: 26,
     cooldownMs: 16000,
     range: 0,
@@ -381,13 +473,14 @@ export const SPELLS: Record<string, SpellDef> = {
       critBonus: 10
     }
   },
-  // Wizard 2nd Job Exclusives: Fire Mage (Pyromancer) & Ice Mage (Cryomancer)!
+  // Wizard 2nd Job Exclusives: Fire Mage (Pyromancer) & Ice Mage (Cryomancer) • Lv.30+
   pyro_inferno_meteor: {
     id: 'pyro_inferno_meteor',
     classId: 'wizard',
+    jobTier: 2,
     requiredSubClass: 'pyromancer',
     name: 'Inferno Meteor',
-    unlockLevel: 10,
+    unlockLevel: 30,
     mpCost: 36,
     cooldownMs: 7500,
     range: 5.5,
@@ -402,9 +495,10 @@ export const SPELLS: Record<string, SpellDef> = {
   pyro_flame_aura: {
     id: 'pyro_flame_aura',
     classId: 'wizard',
+    jobTier: 2,
     requiredSubClass: 'pyromancer',
     name: 'Blazing Mantle',
-    unlockLevel: 10,
+    unlockLevel: 30,
     mpCost: 22,
     cooldownMs: 18000,
     range: 0,
@@ -427,9 +521,10 @@ export const SPELLS: Record<string, SpellDef> = {
   cryo_glacial_blizzard: {
     id: 'cryo_glacial_blizzard',
     classId: 'wizard',
+    jobTier: 2,
     requiredSubClass: 'cryomancer',
     name: 'Glacial Blizzard',
-    unlockLevel: 10,
+    unlockLevel: 30,
     mpCost: 34,
     cooldownMs: 7200,
     range: 5.5,
@@ -444,9 +539,10 @@ export const SPELLS: Record<string, SpellDef> = {
   cryo_frost_armor: {
     id: 'cryo_frost_armor',
     classId: 'wizard',
+    jobTier: 2,
     requiredSubClass: 'cryomancer',
     name: 'Permafrost Armor',
-    unlockLevel: 10,
+    unlockLevel: 30,
     mpCost: 22,
     cooldownMs: 18000,
     range: 0,
@@ -469,12 +565,13 @@ export const SPELLS: Record<string, SpellDef> = {
     }
   },
 
-  // ==================== RANGER ====================
+  // ==================== BOWMAN (1ST JOB • Lv.10+) ====================
   ranger_piercing_shot: {
     id: 'ranger_piercing_shot',
     classId: 'ranger',
+    jobTier: 1,
     name: 'Piercing Shot',
-    unlockLevel: 1,
+    unlockLevel: 10,
     mpCost: 12,
     cooldownMs: 2600,
     range: 8.5,
@@ -493,8 +590,9 @@ export const SPELLS: Record<string, SpellDef> = {
   ranger_dodge_roll: {
     id: 'ranger_dodge_roll',
     classId: 'ranger',
+    jobTier: 1,
     name: 'Dodge Roll',
-    unlockLevel: 1,
+    unlockLevel: 10,
     mpCost: 10,
     cooldownMs: 3400,
     range: 3.2,
@@ -510,8 +608,9 @@ export const SPELLS: Record<string, SpellDef> = {
   ranger_volley: {
     id: 'ranger_volley',
     classId: 'ranger',
+    jobTier: 1,
     name: 'Arrow Volley',
-    unlockLevel: 1,
+    unlockLevel: 10,
     mpCost: 18,
     cooldownMs: 4800,
     range: 7.4,
@@ -530,8 +629,9 @@ export const SPELLS: Record<string, SpellDef> = {
   ranger_natures_mend: {
     id: 'ranger_natures_mend',
     classId: 'ranger',
+    jobTier: 1,
     name: "Nature's Mend",
-    unlockLevel: 2,
+    unlockLevel: 14,
     mpCost: 16,
     cooldownMs: 7500,
     range: 0,
@@ -548,8 +648,9 @@ export const SPELLS: Record<string, SpellDef> = {
   ranger_wind_haste: {
     id: 'ranger_wind_haste',
     classId: 'ranger',
+    jobTier: 1,
     name: 'Windstrider Haste',
-    unlockLevel: 3,
+    unlockLevel: 18,
     mpCost: 20,
     cooldownMs: 20000,
     range: 0,
@@ -573,8 +674,9 @@ export const SPELLS: Record<string, SpellDef> = {
   ranger_shadowstep: {
     id: 'ranger_shadowstep',
     classId: 'ranger',
+    jobTier: 1,
     name: 'Hawk Focus',
-    unlockLevel: 4,
+    unlockLevel: 22,
     mpCost: 18,
     cooldownMs: 9000,
     range: 0,
@@ -588,13 +690,14 @@ export const SPELLS: Record<string, SpellDef> = {
     shieldAmount: 30,
     buffDurationMs: 8000
   },
-  // Ranger 2nd Job Exclusives: Marksman (Sniper) & Shadow Warden (Warden)
+  // Bowman 2nd Job Exclusives: Marksman (Sniper) & Shadow Warden (Warden) • Lv.30+
   sniper_deadeye_shot: {
     id: 'sniper_deadeye_shot',
     classId: 'ranger',
+    jobTier: 2,
     requiredSubClass: 'sniper',
     name: 'Deadeye Snipe',
-    unlockLevel: 10,
+    unlockLevel: 30,
     mpCost: 24,
     cooldownMs: 5600,
     range: 10.5,
@@ -613,9 +716,10 @@ export const SPELLS: Record<string, SpellDef> = {
   sniper_eagle_eye: {
     id: 'sniper_eagle_eye',
     classId: 'ranger',
+    jobTier: 2,
     requiredSubClass: 'sniper',
     name: 'Sharp Eyes',
-    unlockLevel: 10,
+    unlockLevel: 30,
     mpCost: 24,
     cooldownMs: 22000,
     range: 0,
@@ -640,9 +744,10 @@ export const SPELLS: Record<string, SpellDef> = {
   warden_venom_barrage: {
     id: 'warden_venom_barrage',
     classId: 'ranger',
+    jobTier: 2,
     requiredSubClass: 'warden',
     name: 'Venom Barrage',
-    unlockLevel: 10,
+    unlockLevel: 30,
     mpCost: 24,
     cooldownMs: 5800,
     range: 7.8,
@@ -661,9 +766,10 @@ export const SPELLS: Record<string, SpellDef> = {
   warden_shadow_veil: {
     id: 'warden_shadow_veil',
     classId: 'ranger',
+    jobTier: 2,
     requiredSubClass: 'warden',
     name: 'Shadow Veil',
-    unlockLevel: 10,
+    unlockLevel: 30,
     mpCost: 20,
     cooldownMs: 16000,
     range: 0,
@@ -687,13 +793,57 @@ export const SPELLS: Record<string, SpellDef> = {
   }
 };
 
-export function getSpellsForClass(classId: ClassId, subClass?: import('./types.js').SubClassId | null): SpellDef[] {
-  return Object.values(SPELLS).filter(
-    (s) => s.classId === classId && (!s.requiredSubClass || s.requiredSubClass === subClass)
-  );
+export function getSpellJobTier(spell: SpellDef): JobTier {
+  if (typeof spell.jobTier === 'number') return spell.jobTier;
+  if (spell.classId === 'beginner') return 0;
+  if (spell.requiredSubClass) return 2;
+  return 1;
 }
 
-export function getSubClassSpells(subClass: import('./types.js').SubClassId): SpellDef[] {
+export function isSpellUnlockedForPlayer(
+  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass'>,
+  spell: SpellDef
+): boolean {
+  if (spell.classId !== 'beginner' && spell.classId !== player.classId) return false;
+  const tier = getSpellJobTier(spell);
+  const playerTier = getPlayerJobTier(player);
+  if (playerTier < tier) return false;
+  if (spell.requiredSubClass && player.subClass !== spell.requiredSubClass) return false;
+  return player.level >= spell.unlockLevel;
+}
+
+export function getBeginnerSpells(): SpellDef[] {
+  return Object.values(SPELLS)
+    .filter((s) => getSpellJobTier(s) === 0)
+    .sort((a, b) => a.unlockLevel - b.unlockLevel);
+}
+
+export function getFirstJobSpellsForClass(classId: ClassId): SpellDef[] {
+  return Object.values(SPELLS)
+    .filter((s) => s.classId === classId && getSpellJobTier(s) === 1)
+    .sort((a, b) => a.unlockLevel - b.unlockLevel);
+}
+
+export function getSecondJobSpellsForClass(classId: ClassId, subClass?: SubClassId | null): SpellDef[] {
+  return Object.values(SPELLS)
+    .filter(
+      (s) =>
+        s.classId === classId &&
+        getSpellJobTier(s) === 2 &&
+        (!subClass || s.requiredSubClass === subClass)
+    )
+    .sort((a, b) => a.unlockLevel - b.unlockLevel);
+}
+
+export function getSpellsForClass(classId: ClassId, subClass?: SubClassId | null): SpellDef[] {
+  return [
+    ...getBeginnerSpells(),
+    ...getFirstJobSpellsForClass(classId),
+    ...(subClass ? getSubClassSpells(subClass) : [])
+  ];
+}
+
+export function getSubClassSpells(subClass: SubClassId): SpellDef[] {
   return Object.values(SPELLS).filter((s) => s.requiredSubClass === subClass);
 }
 

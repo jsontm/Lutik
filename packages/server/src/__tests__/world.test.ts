@@ -14,18 +14,23 @@ import {
   evaluateDiaryProgress,
   findFacingTargetMonster,
   findPath,
+  FIRST_JOB_UNLOCK_LEVEL,
   GameWorld,
   generateProceduralRift,
   getBagSellAllSummary,
+  getBeginnerSpells,
   getCollectionLogSummary,
   getCookingBurnChance,
   getEffectiveItemStats,
   getEquippedSkillingTool,
+  getFirstJobSpellsForClass,
   getJunkSellSummary,
   getMonsterWalkSpeed,
   getNpcQuestMarker,
   getPartyXpPoolMultiplier,
   getPlayerCoreStats,
+  getPlayerJobDisplayName,
+  getPlayerJobTier,
   getPlayerMoveSpeedMultiplier,
   getPlayerQuestPoints,
   getPlayerXpMultiplier,
@@ -33,6 +38,8 @@ import {
   getPortalSignpostPos,
   getQuestStatus,
   getQuickConsumableSlots,
+  getSecondJobSpellsForClass,
+  getSkillGuide,
   getSkillRank,
   getSpellsForClass,
   getSubClassSpells,
@@ -70,6 +77,7 @@ import {
   rollRarity,
   SPELLS,
   SUBCLASS_DEFS,
+  SUBCLASS_UNLOCK_LEVEL,
   TOTAL_QUEST_POINTS,
   TRIAL_INTERMISSION_MS,
   TRIAL_MOUNT_UNLOCK_WAVE,
@@ -81,7 +89,9 @@ import {
   WORLD_MAP_ZONES,
   ZONE_DIARIES,
   ZONE_DIARY_MAP,
+  type PlayerState,
   type ServerMessage,
+  type SkillGuideKey,
   type TelegraphZone
 } from '@lutik/shared';
 
@@ -92,6 +102,13 @@ function createDeterministicRng(values: number[]) {
     idx++;
     return v;
   };
+}
+
+function promoteToFirstJob(world: GameWorld, player: PlayerState, level = FIRST_JOB_UNLOCK_LEVEL): void {
+  if (player.level < level) player.level = level;
+  world.handleMessage(player.id, { type: 'advance_first_job' }, 50);
+  player.hp = player.maxHp;
+  player.mp = player.maxMp;
 }
 
 describe('Lutik MMORPG Core Systems', () => {
@@ -118,6 +135,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const wizard = await world.addPlayer('Merlin', 'wizard', (m) => messages.push(m));
     expect(wizard.classId).toBe('wizard');
     expect(wizard.zoneId).toBe('valenhold');
+    promoteToFirstJob(world, wizard);
 
     // Find training dummy in Valenhold and target it
     const welcome = messages.find((m) => m.type === 'state');
@@ -350,6 +368,9 @@ describe('Lutik MMORPG Core Systems', () => {
     const knight = await world.addPlayer('SirK', 'knight', (m) => kMsgs.push(m));
     const wizard = await world.addPlayer('ArchW', 'wizard', (m) => wMsgs.push(m));
     const ranger = await world.addPlayer('LongR', 'ranger', (m) => rMsgs.push(m));
+    promoteToFirstJob(world, knight);
+    promoteToFirstJob(world, wizard);
+    promoteToFirstJob(world, ranger);
 
     const getSnap = (arr: ServerMessage[]) => {
       const st = [...arr].reverse().find((m) => m.type === 'state');
@@ -412,6 +433,8 @@ describe('Lutik MMORPG Core Systems', () => {
     const msgs: ServerMessage[] = [];
     const wizard = await world.addPlayer('AimMage', 'wizard', (m) => msgs.push(m));
     const ranger = await world.addPlayer('AimBow', 'ranger', () => {});
+    promoteToFirstJob(world, wizard);
+    promoteToFirstJob(world, ranger);
 
     const getSnap = () => {
       const st = [...msgs].reverse().find((m) => m.type === 'state');
@@ -493,6 +516,9 @@ describe('Lutik MMORPG Core Systems', () => {
     const knight = await world.addPlayer('TankK', 'knight', (m) => kMsgs.push(m));
     const ranger = await world.addPlayer('RollR', 'ranger', (m) => rMsgs.push(m));
     const wizard = await world.addPlayer('BlinkW', 'wizard', (m) => wMsgs.push(m));
+    promoteToFirstJob(world, knight);
+    promoteToFirstJob(world, ranger);
+    promoteToFirstJob(world, wizard);
 
     // Teleport all three to Whispering Meadows
     for (const p of [knight, ranger, wizard]) {
@@ -729,6 +755,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
     const ranger = await world.addPlayer('TapBow', 'ranger', (m) => msgs.push(m));
+    promoteToFirstJob(world, ranger);
 
     const getSnap = () => {
       const st = [...msgs].reverse().find((m) => m.type === 'state');
@@ -790,9 +817,9 @@ describe('Lutik MMORPG Core Systems', () => {
     knight.y = 10;
     world.tick(1000);
     const pubSelf = getSnap()!.players.find((p) => p.id === knight.id);
-    expect(pubSelf?.equipped?.weapon).toBe('iron_runeblade');
+    expect(pubSelf?.equipped?.weapon).toBe('wooden_stick');
     expect(pubSelf?.equipped?.armor).toBe('squire_hauberk');
-    expect(pubSelf?.equipped?.offhand).toBe('oak_buckler');
+    expect(pubSelf?.equipped?.offhand).toBeUndefined();
 
     world.handleMessage(knight.id, { type: 'move_stick', vx: 1, vy: 0 }, 1000);
     for (let t = 1100; t <= 1500; t += 100) {
@@ -866,14 +893,14 @@ describe('Lutik MMORPG Core Systems', () => {
     const msgs: ServerMessage[] = [];
 
     const wizard = await world.addPlayer('BarMage', 'wizard', (m) => msgs.push(m));
-    // Default 2 bars: Bar 1 has the 3 level-1 starter spells, Bar 2 starts empty ready to customize
+    // Default 2 bars: Bar 1 has the 3 universal Beginner starter abilities, Bar 2 starts empty ready to customize
     expect(wizard.actionBars?.length).toBe(2);
     expect(wizard.activeActionBar).toBe(0);
-    expect(wizard.actionBars?.[0]).toEqual(['wizard_arcane_bolt', 'wizard_blink', 'wizard_frost_nova']);
+    expect(wizard.actionBars?.[0]).toEqual(['beginner_pebble_toss', 'beginner_nimble_step', 'beginner_quick_patch']);
     expect(wizard.actionBars?.[1]).toEqual(['', '', '']);
 
-    // Level up to unlock Mana Barrier (Lv.2) and configure 3 Action Bars including optional potion binds + invalid/locked spell filtering
-    wizard.level = 2;
+    // Advance to 1st Job at Lv.14 to unlock Mana Barrier (Lv.14) and configure 3 Action Bars including optional potion binds + invalid/locked spell filtering
+    promoteToFirstJob(world, wizard, 14);
     world.handleMessage(
       wizard.id,
       {
@@ -881,7 +908,7 @@ describe('Lutik MMORPG Core Systems', () => {
         actionBars: [
           ['wizard_arcane_bolt', 'wizard_blink', 'wizard_frost_nova'],
           ['wizard_mana_barrier', 'item:health_potion', 'item:mana_potion'],
-          ['wizard_starfall', 'knight_shield_block', 'wizard_arcane_bolt'] // starfall is Lv.4 (locked), knight_shield_block is wrong class!
+          ['wizard_starfall', 'knight_shield_block', 'wizard_arcane_bolt'] // starfall is Lv.22 (locked), knight_shield_block is wrong class!
         ],
         activeActionBar: 1
       },
@@ -1014,6 +1041,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const world = new GameWorld(store, () => 0.5);
     const wMsgs: ServerMessage[] = [];
     const wizard = await world.addPlayer('AimWizard', 'wizard', (m) => wMsgs.push(m));
+    promoteToFirstJob(world, wizard);
 
     const getSnap = () => {
       const st = [...wMsgs].reverse().find((m) => m.type === 'state');
@@ -1065,6 +1093,8 @@ describe('Lutik MMORPG Core Systems', () => {
 
     const ranger = await world.addPlayer('SideRoll', 'ranger', (m) => rMsgs.push(m));
     const wizard = await world.addPlayer('BackBlink', 'wizard', (m) => wMsgs.push(m));
+    promoteToFirstJob(world, ranger);
+    promoteToFirstJob(world, wizard);
 
     // 1. Ranger walks NORTH with movement stick while drag-aiming Dodge Roll EAST -> rolls East perpendicular to movement!
     ranger.x = 10;
@@ -1572,14 +1602,14 @@ describe('Lutik MMORPG Core Systems', () => {
       {
         type: 'set_action_bars',
         actionBars: [
-          ['knight_aegis_strike', 'item:grilled_perch', 'item:starlight_salmon_stew'],
+          ['beginner_pebble_toss', 'item:grilled_perch', 'item:starlight_salmon_stew'],
           ['', '', '']
         ],
         activeActionBar: 0
       },
       1100
     );
-    expect(knight.actionBars?.[0]).toEqual(['knight_aegis_strike', 'item:grilled_perch', 'item:starlight_salmon_stew']);
+    expect(knight.actionBars?.[0]).toEqual(['beginner_pebble_toss', 'item:grilled_perch', 'item:starlight_salmon_stew']);
 
     // 2. Cooked food heals more than Crimson Health Potion (95 base vs 70 base, plus level scaling)
     expect(ITEM_TEMPLATES.grilled_perch.healHp!).toBeGreaterThan(ITEM_TEMPLATES.health_potion.healHp!);
@@ -1946,7 +1976,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(knight.unspentAp).toBe(20);
     expect(knight.unspentSp).toBe(5);
 
-    // Give Knight Lv.5 Moonlit Sovereign Blade (requires 14 STR)
+    // Give Knight (1st Job) Lv.5 Moonlit Sovereign Blade (requires 14 STR)
+    knight.jobTier = 1;
     const claymore = createItemInstance('moonlit_claymore', { id: 'test_claymore', rarity: 'rare' });
     knight.inventory.push(claymore);
 
@@ -1986,6 +2017,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
     const ranger = await world.addPlayer('RuneArcher', 'ranger', (m) => msgs.push(m));
+    promoteToFirstJob(world, ranger);
     ranger.unspentSp = 5;
 
     // Cannot pick Mutator Rune before investing 1 SP into branch mastery
@@ -2013,12 +2045,12 @@ describe('Lutik MMORPG Core Systems', () => {
         : 0;
     expect(arrowCount).toBe(7);
 
-    // SP Reset Scroll refunds all SP & lets Ranger switch to rival Focused Hail mutator
+    // SP Reset Scroll refunds all SP & lets Bowman switch to rival Focused Hail mutator
     const spScroll = createItemInstance('sp_reset_scroll', { id: 'scroll_sp_1', quantity: 1 });
     ranger.inventory.push(spScroll);
     world.handleMessage(ranger.id, { type: 'use_item', itemId: spScroll.id }, 1500);
     expect(getSkillRank(ranger, 'rg_mut_volley_seven')).toBe(0);
-    expect(ranger.unspentSp).toBe(1); // Lv.1 earns 1 total SP
+    expect(ranger.unspentSp).toBe(10); // Lv.10 earns 10 total SP
 
     ranger.unspentSp = 2;
     world.handleMessage(ranger.id, { type: 'allocate_sp', nodeId: 'rg_volley_mastery' }, 1600);
@@ -2028,6 +2060,7 @@ describe('Lutik MMORPG Core Systems', () => {
     // Also verify Knight Thorn Riposte counter-wave on projectile block
     const knightMsgs: ServerMessage[] = [];
     const knight = await world.addPlayer('RiposteHero', 'knight', (m) => knightMsgs.push(m));
+    promoteToFirstJob(world, knight);
     knight.unspentSp = 2;
     world.handleMessage(knight.id, { type: 'allocate_sp', nodeId: 'kn_block_mastery' }, 2000);
     world.handleMessage(knight.id, { type: 'allocate_sp', nodeId: 'kn_mut_block_riposte' }, 2050);
@@ -2036,22 +2069,37 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(knight.blockUntil).toBeGreaterThan(2100 + 1800); // Mastery adds +180ms block duration
   });
 
-  it('unlocks 2nd Job Advancement at Level 10, awards +2 Bonus SP, and applies specialization combat perks', async () => {
+  it('unlocks 1st Job at Level 10 and 2nd Job Advancement at Level 30, awards +2 Bonus SP each, and applies specialization combat perks', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
     const ranger = await world.addPlayer('SniperHero', 'ranger', (m) => msgs.push(m));
 
-    // Reject before Lv.10
+    // Reject 2nd Job before Lv.30 & before 1st Job
     world.handleMessage(ranger.id, { type: 'choose_subclass', subClass: 'sniper' }, 1000);
     expect(ranger.subClass).toBeNull();
 
-    // Level up to 10
+    // Level up to 10 -> advance to 1st Job (Bowman)
     let safety = 0;
-    while (ranger.level < 10 && safety++ < 30) {
+    while (ranger.level < FIRST_JOB_UNLOCK_LEVEL && safety++ < 40) {
       grantCharacterXp(ranger, ranger.xpToNext);
     }
-    expect(ranger.level).toBe(10);
+    expect(ranger.level).toBe(FIRST_JOB_UNLOCK_LEVEL);
+    const spBeforeFirst = ranger.unspentSp ?? 0;
+    world.handleMessage(ranger.id, { type: 'advance_first_job' }, 1050);
+    expect(getPlayerJobTier(ranger)).toBe(1);
+    expect(ranger.unspentSp).toBe(spBeforeFirst + 2);
+    expect(ranger.equipment.weapon?.templateId).toBe('ashwood_bow');
+
+    // Still rejected for 2nd Job at Lv.10 (unlocks at Lv.30!)
+    world.handleMessage(ranger.id, { type: 'choose_subclass', subClass: 'sniper' }, 1080);
+    expect(ranger.subClass).toBeNull();
+
+    // Level up to 30
+    while (ranger.level < SUBCLASS_UNLOCK_LEVEL && safety++ < 100) {
+      grantCharacterXp(ranger, ranger.xpToNext);
+    }
+    expect(ranger.level).toBe(SUBCLASS_UNLOCK_LEVEL);
 
     // Reject cross-class specialization (Paladin is Knight-only)
     world.handleMessage(ranger.id, { type: 'choose_subclass', subClass: 'paladin' }, 1100);
@@ -2060,9 +2108,10 @@ describe('Lutik MMORPG Core Systems', () => {
     const spBefore = ranger.unspentSp ?? 0;
     const statsBefore = computePlayerStats(ranger);
 
-    // Advance to Sniper
+    // Advance to Marksman (sniper)
     world.handleMessage(ranger.id, { type: 'choose_subclass', subClass: 'sniper' }, 1200);
     expect(ranger.subClass).toBe('sniper');
+    expect(getPlayerJobTier(ranger)).toBe(2);
     expect(ranger.unspentSp).toBe(spBefore + 2);
 
     const statsAfter = computePlayerStats(ranger);
@@ -2315,7 +2364,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const world = new GameWorld(store, () => 0.05);
     const wMsgs: ServerMessage[] = [];
     const wizard = await world.addPlayer('AspectMage', 'wizard', (m) => wMsgs.push(m));
-    wizard.level = 10;
+    promoteToFirstJob(world, wizard);
     wizard.baseStats = { str: 8, dex: 12, int: 45, vit: 20 };
     wizard.hp = 80;
     wizard.maxHp = 350;
@@ -2839,13 +2888,13 @@ describe('Lutik MMORPG Core Systems', () => {
     const knight = await world.addPlayer('WardKnight', 'knight', (m) => kMsgs.push(m));
     const wiz = await world.addPlayer('PartyMage', 'wizard', (m) => wMsgs.push(m));
 
-    knight.level = 5;
+    promoteToFirstJob(world, knight, 22);
     knight.mp = 200;
     knight.maxMp = 200;
     knight.zoneId = 'meadows';
     knight.x = 10;
     knight.y = 10;
-    wiz.level = 5;
+    wiz.level = 10;
     wiz.zoneId = 'meadows';
     wiz.x = 11.2; // Inside Knight's 2.8-tile Circle of Protection!
     wiz.y = 10;
@@ -3003,10 +3052,10 @@ describe('Lutik MMORPG Core Systems', () => {
 
     const fireWiz = await world.addPlayer('PyroWizard', 'wizard', (m) => fireMsgs.push(m));
     const iceWiz = await world.addPlayer('CryoWizard', 'wizard', (m) => iceMsgs.push(m));
-    fireWiz.level = 10;
+    promoteToFirstJob(world, fireWiz, SUBCLASS_UNLOCK_LEVEL);
     fireWiz.mp = 250;
     fireWiz.maxMp = 250;
-    iceWiz.level = 10;
+    promoteToFirstJob(world, iceWiz, SUBCLASS_UNLOCK_LEVEL);
     iceWiz.mp = 250;
     iceWiz.maxMp = 250;
 
@@ -3520,6 +3569,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('MountRider', 'ranger', (m) => msgs.push(m));
+    promoteToFirstJob(world, hero);
     hero.gold = 300;
 
     // 1. Cannot adopt rare boss-only mounts with gold; can adopt Meadow Pony for 250g
@@ -4275,7 +4325,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('LoadoutKnight', 'knight', (m) => msgs.push(m));
-    hero.level = 10;
+    promoteToFirstJob(world, hero);
 
     // Give hero two distinct weapon sets
     const bossSword = createItemInstance('mithril_warblade', { id: 'w_boss', rarity: 'epic' });
@@ -4542,7 +4592,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
     const knight = await world.addPlayer('StaggerKnight', 'knight', (m) => msgs.push(m));
-    knight.level = 5;
+    promoteToFirstJob(world, knight);
     knight.hp = 500;
     knight.maxHp = 500;
 
@@ -4598,6 +4648,8 @@ describe('Lutik MMORPG Core Systems', () => {
       expiresAt: 20000
     });
     // Arm slime so it would otherwise fire immediately on the very next tick!
+    slime.hp = 260;
+    slime.maxHp = 260;
     slime.lastAttackAt = 0;
     msgs.length = 0;
     world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_aegis_strike', aimX: 1, aimY: 0 }, 3000);
@@ -4705,9 +4757,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.hp).toBeLessThan(hpStart);
   });
 
-  it('supports threat/aggro pulling by damage and Knight Lv.1 Provoking Taunt locking enemy focus onto the tank', async () => {
-    // 1. Knight unlocks Provoking Taunt at Level 1 and starts with it bound on Action Bar 2
-    expect(SPELLS.knight_mystic_taunt.unlockLevel).toBe(1);
+  it('supports threat/aggro pulling by damage and Knight 1st Job Provoking Taunt locking enemy focus onto the tank', async () => {
+    // 1. Knight unlocks Provoking Taunt at 1st Job (Level 10) and auto-binds it on Action Bar 2 upon advancing
+    expect(SPELLS.knight_mystic_taunt.unlockLevel).toBe(FIRST_JOB_UNLOCK_LEVEL);
     expect(SPELLS.knight_mystic_taunt.name).toBe('Provoking Taunt');
 
     const store = new MemoryCharacterStore();
@@ -4716,12 +4768,14 @@ describe('Lutik MMORPG Core Systems', () => {
     const wMsgs: ServerMessage[] = [];
     const knight = await world.addPlayer('TankKnight', 'knight', (m) => kMsgs.push(m));
     const wizard = await world.addPlayer('BlastWizard', 'wizard', (m) => wMsgs.push(m));
+    promoteToFirstJob(world, knight);
+    promoteToFirstJob(world, wizard);
     knight.hp = 500;
     knight.maxHp = 500;
     wizard.hp = 500;
     wizard.maxHp = 500;
 
-    // Verify new Lv.1 Knight automatically has knight_mystic_taunt bound on one of their action bars
+    // Verify 1st Job Knight automatically has knight_mystic_taunt bound on one of their action bars
     const allBound = (knight.actionBars ?? []).flat();
     expect(allBound).toContain('knight_mystic_taunt');
 
@@ -5490,6 +5544,134 @@ describe('Lutik MMORPG Core Systems', () => {
     const finalSpiderDist = Math.hypot(advSpider.x - advHero.x, advSpider.y - advHero.y);
     expect(finalSpiderDist).toBeGreaterThanOrEqual(4.3);
     expect(finalSpiderDist).toBeLessThanOrEqual(4.9);
+  });
+
+  it('starts heroes as Beginner (Lv.1-9) with training weapons & starter abilities, advances to 1st Job (Knight/Wizard/Bowman) at Lv.10, and unlocks 2nd Job at Lv.30', async () => {
+    expect(CLASS_DEFS.ranger.name).toBe('Bowman');
+    expect(FIRST_JOB_UNLOCK_LEVEL).toBe(10);
+    expect(SUBCLASS_UNLOCK_LEVEL).toBe(30);
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const kMsgs: ServerMessage[] = [];
+    const wMsgs: ServerMessage[] = [];
+    const bMsgs: ServerMessage[] = [];
+
+    const knight = await world.addPlayer('NoviceK', 'knight', (m) => kMsgs.push(m));
+    const wizard = await world.addPlayer('NoviceW', 'wizard', (m) => wMsgs.push(m));
+    const bowman = await world.addPlayer('NoviceB', 'ranger', (m) => bMsgs.push(m));
+
+    // 1. All 3 classes start as Beginner (jobTier 0) with Wooden Stick / Toy Wand / Slingshot
+    expect(getPlayerJobTier(knight)).toBe(0);
+    expect(getPlayerJobDisplayName(knight)).toBe('Beginner');
+    expect(knight.equipment.weapon?.templateId).toBe('wooden_stick');
+    expect(knight.equipment.offhand).toBeUndefined();
+
+    expect(getPlayerJobTier(wizard)).toBe(0);
+    expect(getPlayerJobDisplayName(wizard)).toBe('Beginner');
+    expect(wizard.equipment.weapon?.templateId).toBe('toy_wand');
+
+    expect(getPlayerJobTier(bowman)).toBe(0);
+    expect(getPlayerJobDisplayName(bowman)).toBe('Beginner');
+    expect(bowman.equipment.weapon?.templateId).toBe('slingshot');
+
+    // 2. Universal Beginner starter spells are bound on Bar 1 and castable at Lv.1
+    expect(bowman.actionBars?.[0]).toEqual(['beginner_pebble_toss', 'beginner_nimble_step', 'beginner_quick_patch']);
+    const mpBefore = bowman.mp;
+    world.handleMessage(bowman.id, { type: 'cast_spell', spellId: 'beginner_pebble_toss', aimX: 1, aimY: 0 }, 1000);
+    expect(bowman.mp).toBeLessThan(mpBefore);
+
+    // 3. Beginners CANNOT equip real 1st Job weapons/shields or cast 1st Job spells before Lv.10
+    const realBow = createItemInstance('ashwood_bow', { id: 'real_bow_test', rarity: 'common' });
+    bowman.inventory.push(realBow);
+    bMsgs.length = 0;
+    world.handleMessage(bowman.id, { type: 'equip_item', itemId: realBow.id }, 1100);
+    expect(bowman.equipment.weapon?.templateId).toBe('slingshot');
+    expect(bMsgs.some((m) => m.type === 'toast' && m.text.includes('Requires 1st Job (Bowman, Lv.10)'))).toBe(true);
+
+    bMsgs.length = 0;
+    world.handleMessage(bowman.id, { type: 'cast_spell', spellId: 'ranger_piercing_shot', aimX: 1, aimY: 0 }, 1200);
+    expect(bMsgs.some((m) => m.type === 'toast' && m.text.includes('Requires 1st Job (Bowman, Lv.10)'))).toBe(true);
+
+    // Cannot advance to 1st Job before Level 10
+    bowman.level = 9;
+    world.handleMessage(bowman.id, { type: 'advance_first_job' }, 1300);
+    expect(getPlayerJobTier(bowman)).toBe(0);
+
+    // 4. Advance to 1st Job at Lv.10 -> upgrades to Bowman, awards +2 SP, equips Ashwood Shortbow, unlocks 1st Job spells & stronger stats!
+    bowman.level = 10;
+    const beginnerStats = computePlayerStats(bowman);
+    const spBefore = bowman.unspentSp ?? 0;
+    world.handleMessage(bowman.id, { type: 'advance_first_job' }, 1400);
+
+    expect(getPlayerJobTier(bowman)).toBe(1);
+    expect(getPlayerJobDisplayName(bowman)).toBe('Bowman');
+    expect(bowman.unspentSp).toBe(spBefore + 2);
+    expect(bowman.equipment.weapon?.templateId).toBe('ashwood_bow');
+    expect(bowman.actionBars?.[0]).toEqual(['ranger_piercing_shot', 'ranger_dodge_roll', 'ranger_volley']);
+    const firstJobStats = computePlayerStats(bowman);
+    expect(firstJobStats.attackPower).toBeGreaterThan(beginnerStats.attackPower);
+    expect(firstJobStats.attackRange).toBeGreaterThan(beginnerStats.attackRange);
+
+    // Knight 1st Job also awards Iron Runeblade + Oak Buckler
+    knight.level = 10;
+    world.handleMessage(knight.id, { type: 'advance_first_job' }, 1450);
+    expect(knight.equipment.weapon?.templateId).toBe('iron_runeblade');
+    expect(knight.equipment.offhand?.templateId).toBe('oak_buckler');
+    expect(getPlayerJobDisplayName(knight)).toBe('Knight');
+
+    // 5. Abilities cleanly partition into Starter (Beginner), 1st Job (Lv.10+), and 2nd Job (Lv.30+)
+    expect(getBeginnerSpells().length).toBeGreaterThanOrEqual(4);
+    expect(getBeginnerSpells().every((s) => (s.jobTier ?? 0) === 0)).toBe(true);
+    const bow1st = getFirstJobSpellsForClass('ranger');
+    expect(bow1st.length).toBeGreaterThanOrEqual(5);
+    expect(bow1st.every((s) => s.jobTier === 1 && s.unlockLevel >= FIRST_JOB_UNLOCK_LEVEL)).toBe(true);
+    const bow2ndAll = getSecondJobSpellsForClass('ranger', null);
+    expect(bow2ndAll.length).toBe(4); // Previews both Marksman (2) & Shadow Warden (2) before choosing!
+    expect(bow2ndAll.every((s) => s.jobTier === 2 && s.unlockLevel === SUBCLASS_UNLOCK_LEVEL)).toBe(true);
+  });
+
+  it('provides OSRS-style Skill Unlock Guides for Fishing (rods, areas, catches) and all 12 skills sorted by level', () => {
+    const fishing = getSkillGuide('fishing');
+    expect(fishing.name).toBe('Fishing');
+    expect(fishing.categories.map((c) => c.id)).toEqual(['all', 'rods', 'areas', 'catches']);
+
+    const rods = fishing.entries.filter((e) => e.category === 'rods');
+    expect(rods.map((r) => r.iconTemplateId)).toEqual(['wooden_fishing_pole', 'riverwood_rod', 'starlight_rod']);
+    expect(rods.map((r) => r.level)).toEqual([1, 3, 6]);
+
+    const areas = fishing.entries.filter((e) => e.category === 'areas');
+    expect(areas.length).toBeGreaterThanOrEqual(5);
+    expect(areas.some((a) => a.location?.includes('Mirrorlake Shores'))).toBe(true);
+    expect(areas.some((a) => a.location?.includes('Starlight Cove'))).toBe(true);
+
+    const catches = fishing.entries.filter((e) => e.category === 'catches');
+    expect(catches.length).toBeGreaterThanOrEqual(5);
+    expect(catches[0].level).toBe(1);
+
+    // Every single one of the 12 skills has a valid level-sorted unlock guide
+    const allKeys: SkillGuideKey[] = [
+      'fishing',
+      'woodcutting',
+      'cooking',
+      'mining',
+      'smithing',
+      'herblore',
+      'runecrafting',
+      'slayer',
+      'melee',
+      'magic',
+      'distance',
+      'defense'
+    ];
+    for (const key of allKeys) {
+      const guide = getSkillGuide(key);
+      expect(guide.entries.length, `${key} guide should have entries`).toBeGreaterThan(0);
+      expect(guide.categories[0].id).toBe('all');
+      for (let i = 1; i < guide.entries.length; i++) {
+        expect(guide.entries[i].level).toBeGreaterThanOrEqual(guide.entries[i - 1].level);
+      }
+    }
   });
 });
 

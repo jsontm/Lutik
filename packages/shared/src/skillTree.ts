@@ -1,9 +1,39 @@
-import type { ClassId, CoreStatAllocation, CoreStatKey, ItemInstance, ItemTemplate, PlayerState, SubClassId } from './types.js';
+import { CLASS_DEFS } from './classes.js';
+import type { ClassId, CoreStatAllocation, CoreStatKey, ItemInstance, ItemTemplate, JobTier, PlayerState, SubClassId } from './types.js';
 
 export const AP_PER_LEVEL = 5;
 export const SP_PER_LEVEL = 1;
 export const STARTING_SP = 1;
-export const SUBCLASS_UNLOCK_LEVEL = 10;
+export const FIRST_JOB_UNLOCK_LEVEL = 10;
+export const SUBCLASS_UNLOCK_LEVEL = 30;
+
+export function getPlayerJobTier(player: Pick<PlayerState, 'jobTier' | 'subClass'>): JobTier {
+  if (player.subClass) return 2;
+  if (player.jobTier === 1 || player.jobTier === 2) return player.jobTier;
+  return 0;
+}
+
+export function getPlayerJobDisplayName(player: Pick<PlayerState, 'classId' | 'jobTier' | 'subClass'>): string {
+  const tier = getPlayerJobTier(player);
+  if (tier >= 2 && player.subClass && SUBCLASS_DEFS[player.subClass]) {
+    return SUBCLASS_DEFS[player.subClass].name;
+  }
+  if (tier >= 1) {
+    return CLASS_DEFS[player.classId]?.name ?? 'Knight';
+  }
+  return 'Beginner';
+}
+
+export function getPlayerJobBadge(player: Pick<PlayerState, 'classId' | 'jobTier' | 'subClass'>): string {
+  const tier = getPlayerJobTier(player);
+  if (tier >= 2 && player.subClass && SUBCLASS_DEFS[player.subClass]) {
+    return SUBCLASS_DEFS[player.subClass].badge;
+  }
+  if (tier >= 1) {
+    return player.classId === 'knight' ? 'K' : player.classId === 'wizard' ? 'W' : 'B';
+  }
+  return 'BG';
+}
 
 export const DEFAULT_CORE_STATS: CoreStatAllocation = {
   str: 4,
@@ -35,7 +65,7 @@ export const CORE_STAT_META: Record<CoreStatKey, CoreStatMeta> = {
     label: 'DEX',
     fullName: 'Dexterity',
     color: '#6ee787',
-    summary: '+1.6 ATK (+2.2 Ranger), +0.7% Crit, +0.9% Spd per pt'
+    summary: '+1.6 ATK (+2.2 Bowman), +0.7% Crit, +0.9% Spd per pt'
   },
   int: {
     key: 'int',

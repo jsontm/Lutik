@@ -4,6 +4,7 @@ export * from './skillTree.js';
 export * from './spells.js';
 export * from './items.js';
 export * from './skilling.js';
+export * from './skillGuides.js';
 export * from './quests.js';
 export * from './diaries.js';
 export * from './guilds.js';

@@ -353,7 +353,7 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     reqLevel: 5,
     xp: 115,
     ingredients: [{ templateId: 'mithril_bar', quantity: 3 }],
-    summary: 'Forge a Rare+ Lv.5 Ranger Bow (+27 ATK, +9 SPD, +9% Crit).'
+    summary: 'Forge a Rare+ Lv.5 Bowman Bow (+27 ATK, +9 SPD, +9% Crit).'
   },
   {
     id: 'smith_mithril_bastion_plate',

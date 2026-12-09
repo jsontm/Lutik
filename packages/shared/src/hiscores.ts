@@ -1,5 +1,6 @@
 import { getCollectionLogSummary } from './diaries.js';
 import { getPlayerQuestPoints } from './quests.js';
+import { getPlayerJobTier } from './skillTree.js';
 import type {
   GuildState,
   HiscoreCategory,
@@ -187,6 +188,7 @@ export function computeHiscoresSnapshot(params: {
     id: item.player.id,
     name: item.player.name,
     classId: item.player.classId,
+    jobTier: getPlayerJobTier(item.player),
     subClass: item.player.subClass,
     guildTag: item.player.guildTag,
     guildColor: item.player.guildColor,

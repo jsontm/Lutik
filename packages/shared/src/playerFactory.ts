@@ -1,12 +1,13 @@
-import { CLASS_DEFS } from './classes.js';
+import { BEGINNER_STARTER_SPELLS, CLASS_DEFS } from './classes.js';
 import { computePlayerStats, createInitialSkill, xpForNextLevel } from './combat.js';
 import { ensureDailyBountiesState } from './eventsAndBounties.js';
-import { createItemInstance, getDefaultScrollSlots, ITEM_TEMPLATES } from './items.js';
+import { createItemInstance, getDefaultScrollSlots, getItemRequiredJobTier, ITEM_TEMPLATES } from './items.js';
 import { OVERWORLD_BLUEPRINTS } from './maps.js';
 import { getQuickConsumableSlots } from './skilling.js';
 import {
   DEFAULT_CORE_STATS,
   getPlayerCoreStats,
+  getPlayerJobTier,
   getTotalEarnedAp,
   getTotalEarnedSp,
   getTotalSpentAp,
@@ -14,12 +15,13 @@ import {
   STARTING_SP,
   SUBCLASS_DEFS
 } from './skillTree.js';
-import { getSpellsForClass, SPELLS } from './spells.js';
+import { getSpellsForClass, isSpellUnlockedForPlayer, SPELLS } from './spells.js';
 import {
   MAX_GEAR_LOADOUTS,
   type ClassId,
   type EquipmentMap,
   type GuildState,
+  type JobTier,
   type MarketPersistState,
   type PlayerState,
   type SubClassId
@@ -42,33 +44,42 @@ export function isValidActionBarSlot(
   entry: unknown,
   classId: ClassId,
   level: number,
-  subClass?: SubClassId | null
+  subClass?: SubClassId | null,
+  jobTier?: JobTier
 ): entry is string {
   if (typeof entry !== 'string') return false;
   if (entry === '') return true;
   if (BINDABLE_ACTION_ITEMS.has(entry) || isBindableActionItem(entry)) return true;
   const spell = SPELLS[entry];
-  if (!spell || spell.classId !== classId || level < spell.unlockLevel) return false;
-  if (spell.requiredSubClass && spell.requiredSubClass !== subClass) return false;
-  return true;
+  if (!spell) return false;
+  return isSpellUnlockedForPlayer(
+    { classId, level, subClass: subClass ?? null, jobTier: subClass ? 2 : (jobTier ?? 0) },
+    spell
+  );
 }
 
 export function getDefaultActionBars(
   classId: ClassId,
   level: number,
   fallbackEquipped?: string[],
-  subClass?: SubClassId | null
+  subClass?: SubClassId | null,
+  jobTier: JobTier = subClass ? 2 : 0
 ): string[][] {
   const cls = CLASS_DEFS[classId] ?? CLASS_DEFS.knight;
+  const defaultSeed = jobTier >= 1 ? cls.starterSpells : BEGINNER_STARTER_SPELLS;
   const bar1Seed =
-    Array.isArray(fallbackEquipped) && fallbackEquipped.length > 0 ? fallbackEquipped : cls.starterSpells;
+    Array.isArray(fallbackEquipped) && fallbackEquipped.length > 0 ? fallbackEquipped : defaultSeed;
   const bar1 = [0, 1, 2].map((i) => {
     const id = bar1Seed[i] ?? '';
-    return isValidActionBarSlot(id, cls.id, level, subClass) ? id : '';
+    return isValidActionBarSlot(id, cls.id, level, subClass, jobTier) ? id : '';
   });
-  // Bar 2 starts with any additional unlocked class spells (for Lv.2+ characters), leaving remaining slots ready to bind
+  // Bar 2 starts with any additional unlocked abilities, leaving remaining slots ready to bind
   const extraUnlocked = getSpellsForClass(cls.id, subClass)
-    .filter((sp) => level >= sp.unlockLevel && !bar1.includes(sp.id))
+    .filter(
+      (sp) =>
+        isSpellUnlockedForPlayer({ classId: cls.id, level, subClass: subClass ?? null, jobTier }, sp) &&
+        !bar1.includes(sp.id)
+    )
     .map((sp) => sp.id);
   const bar2 = [extraUnlocked[0] ?? '', extraUnlocked[1] ?? '', extraUnlocked[2] ?? ''];
   return [bar1, bar2];
@@ -90,19 +101,22 @@ export function syncEquippedFromActiveBar(player: PlayerState): void {
 
 export function normalizeActionBars(player: PlayerState): string[][] {
   const cls = CLASS_DEFS[player.classId] ?? CLASS_DEFS.knight;
+  const tier = getPlayerJobTier(player);
   if (!Array.isArray(player.actionBars) || player.actionBars.length === 0) {
-    player.actionBars = getDefaultActionBars(cls.id, player.level, player.equippedSpells, player.subClass);
+    player.actionBars = getDefaultActionBars(cls.id, player.level, player.equippedSpells, player.subClass, tier);
     player.activeActionBar = 0;
   } else {
     const cleaned = player.actionBars.slice(0, MAX_ACTION_BARS).map((bar) => {
       const arr = Array.isArray(bar) ? bar : [];
       return [0, 1, 2].map((slotIdx) => {
         const val = arr[slotIdx];
-        return isValidActionBarSlot(val, cls.id, player.level, player.subClass) ? val : '';
+        return isValidActionBarSlot(val, cls.id, player.level, player.subClass, tier) ? val : '';
       });
     });
     player.actionBars =
-      cleaned.length > 0 ? cleaned : getDefaultActionBars(cls.id, player.level, player.equippedSpells, player.subClass);
+      cleaned.length > 0
+        ? cleaned
+        : getDefaultActionBars(cls.id, player.level, player.equippedSpells, player.subClass, tier);
     player.activeActionBar = Math.max(
       0,
       Math.min(player.actionBars.length - 1, Math.floor(Number(player.activeActionBar ?? 0) || 0))
@@ -268,6 +282,9 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
     }
     if (item.kind !== 'equipment') return;
     if (tpl?.setId && !item.setId) item.setId = tpl.setId;
+    const reqTier = getItemRequiredJobTier(item);
+    if (reqTier > 0) item.requiredJobTier = reqTier;
+    else delete item.requiredJobTier;
     if (typeof item.scrollSlotsRemaining !== 'number') {
       item.scrollSlotsRemaining = tpl ? getDefaultScrollSlots(tpl) : 5;
     }
@@ -278,7 +295,7 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   for (const invItem of parsed.inventory) hydrateEquipmentItem(invItem);
   for (const bankItem of parsed.bank) hydrateEquipmentItem(bankItem);
 
-  // Backfill MapleStory AP Core Stats, Diablo Skill Trees & 2nd Job Advancement
+  // Backfill MapleStory AP Core Stats, Diablo Skill Trees & Beginner / 1st / 2nd Job Advancement
   parsed.baseStats = getPlayerCoreStats(parsed);
   if (!parsed.skillRanks || typeof parsed.skillRanks !== 'object') {
     parsed.skillRanks = {};
@@ -301,25 +318,28 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   } else {
     parsed.subClass = null;
   }
+  parsed.jobTier = parsed.subClass
+    ? 2
+    : parsed.jobTier === 1 || parsed.jobTier === 2
+      ? parsed.jobTier
+      : 0;
   parsed.highestRiftTier =
     typeof parsed.highestRiftTier === 'number' && Number.isFinite(parsed.highestRiftTier)
       ? Math.max(0, Math.min(5, Math.floor(parsed.highestRiftTier)))
       : 0;
 
-  // Ensure existing starter characters receive their class's new Level-1 defensive/mobility ability
-  const signatureSpell =
-    cls.id === 'knight'
-      ? 'knight_shield_block'
-      : cls.id === 'wizard'
-        ? 'wizard_blink'
-        : 'ranger_dodge_roll';
+  // Ensure heroes always have valid bound abilities for their current Job Tier
+  const starterSeed = parsed.jobTier >= 1 ? cls.starterSpells : BEGINNER_STARTER_SPELLS;
   if (!Array.isArray(parsed.equippedSpells) || parsed.equippedSpells.length === 0) {
-    parsed.equippedSpells = [...cls.starterSpells];
-  } else if (parsed.level <= 2 && !parsed.equippedSpells.includes(signatureSpell)) {
-    parsed.equippedSpells = [...cls.starterSpells];
+    parsed.equippedSpells = [...starterSeed];
   }
 
   normalizeActionBars(parsed);
+  if (parsed.actionBars && parsed.actionBars.every((bar) => bar.every((slot) => !slot))) {
+    parsed.actionBars = getDefaultActionBars(cls.id, parsed.level, starterSeed, parsed.subClass, parsed.jobTier);
+    parsed.activeActionBar = 0;
+    syncEquippedFromActiveBar(parsed);
+  }
 
   const derived = computePlayerStats(parsed);
   parsed.maxHp = derived.maxHp;
@@ -333,13 +353,12 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
   const cls = CLASS_DEFS[classId] ?? CLASS_DEFS.knight;
   const town = OVERWORLD_BLUEPRINTS.valenhold.map;
 
+  // Every hero starts Lv.1–9 as a weak Beginner with a training weapon (Wooden Stick, Toy Wand, or Slingshot).
+  // Real weapons & Knight shields unlock upon advancing to 1st Job at Level 10!
   const equipment: EquipmentMap = {
-    weapon: createItemInstance(cls.starterWeaponId, { id: generateId(), rarity: 'common' }),
+    weapon: createItemInstance(cls.beginnerWeaponId, { id: generateId(), rarity: 'common' }),
     armor: createItemInstance(cls.starterArmorId, { id: generateId(), rarity: 'common' })
   };
-  if (cls.starterOffhandId) {
-    equipment.offhand = createItemInstance(cls.starterOffhandId, { id: generateId(), rarity: 'common' });
-  }
 
   // First Fishing Pole, Woodcutting Axe & Pickaxe are earned through quests
   const inventory = [
@@ -350,12 +369,13 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     createItemInstance('town_return_scroll', { id: generateId(), quantity: 1 })
   ];
 
-  const defaultBars = getDefaultActionBars(cls.id, 1, cls.starterSpells);
+  const defaultBars = getDefaultActionBars(cls.id, 1, BEGINNER_STARTER_SPELLS, null, 0);
 
   const player: PlayerState = {
     id: generateId(),
     name,
     classId: cls.id,
+    jobTier: 0,
     zoneId: 'valenhold',
     x: town.spawnX,
     y: town.spawnY,
@@ -415,7 +435,7 @@ export function createNewPlayer(name: string, classId: ClassId): PlayerState {
     inventory,
     bank: [],
     questItems: [],
-    equippedSpells: [...cls.starterSpells],
+    equippedSpells: [...BEGINNER_STARTER_SPELLS],
     actionBars: defaultBars,
     activeActionBar: 0,
     quickConsumables: ['health_potion', 'mana_potion'],

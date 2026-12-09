@@ -40,6 +40,7 @@ import {
 import {
   createItemInstance,
   getDefaultScrollSlots,
+  getItemRequiredJobTier,
   getUpgradeTier,
   hasEquippedAspect,
   ITEM_TEMPLATES,
@@ -122,7 +123,10 @@ import {
   CORE_STAT_KEYS,
   CORE_STAT_META,
   DEFAULT_CORE_STATS,
+  FIRST_JOB_UNLOCK_LEVEL,
   getPlayerCoreStats,
+  getPlayerJobDisplayName,
+  getPlayerJobTier,
   getSkillRank,
   getTotalEarnedAp,
   getTotalEarnedSp,
@@ -155,7 +159,13 @@ import {
   SUPERIOR_IMBUED_HEART_CHANCE,
   SUPERIOR_SPAWN_CHANCE
 } from './slayer.js';
-import { getSubClassSpells, SPELLS } from './spells.js';
+import {
+  getFirstJobSpellsForClass,
+  getSpellJobTier,
+  getSubClassSpells,
+  isSpellUnlockedForPlayer,
+  SPELLS
+} from './spells.js';
 import {
   HOME_TELEPORT_COOLDOWN_MS,
   WAYSTONE_TRAVEL_COOLDOWN_MS,
@@ -892,8 +902,8 @@ export class GameWorld {
       channel: 'system',
       sender: 'Realm',
       text: isReturning
-        ? `${state.name} (Lv.${state.level} ${CLASS_DEFS[state.classId].name}) returned to Valenhold.`
-        : `${state.name} joined Lutik as a ${CLASS_DEFS[state.classId].name}!`,
+        ? `${state.name} (Lv.${state.level} ${getPlayerJobDisplayName(state)}) returned to Valenhold.`
+        : `${state.name} joined Lutik as a ${getPlayerJobDisplayName(state)} (${CLASS_DEFS[state.classId].name} path)!`,
       timestamp: nowMs
     });
 
@@ -1137,6 +1147,9 @@ export class GameWorld {
         return;
       case 'allocate_sp':
         this.handleAllocateSp(sp, msg.nodeId, nowMs);
+        return;
+      case 'advance_first_job':
+        this.handleAdvanceFirstJob(sp, nowMs);
         return;
       case 'choose_subclass':
         this.handleChooseSubClass(sp, msg.subClass, nowMs);
@@ -1629,8 +1642,22 @@ export class GameWorld {
     }
     const spell = SPELLS[spellId];
     if (!spell) return;
-    if (spell.classId !== sp.state.classId) {
+    if (spell.classId !== 'beginner' && spell.classId !== sp.state.classId) {
       sp.send({ type: 'toast', text: 'Your class cannot use that ability.', tone: 'warning' });
+      return;
+    }
+    const reqTier = getSpellJobTier(spell);
+    const curTier = getPlayerJobTier(sp.state);
+    if (curTier < reqTier) {
+      const clsName = CLASS_DEFS[sp.state.classId].name;
+      sp.send({
+        type: 'toast',
+        text:
+          reqTier === 1
+            ? `Requires 1st Job (${clsName}, Lv.${FIRST_JOB_UNLOCK_LEVEL}).`
+            : `Requires 2nd Job Specialization (Lv.${SUBCLASS_UNLOCK_LEVEL}).`,
+        tone: 'warning'
+      });
       return;
     }
     if (spell.requiredSubClass && sp.state.subClass !== spell.requiredSubClass) {
@@ -1811,20 +1838,21 @@ export class GameWorld {
       return;
     }
 
-    // 3. Ranger Dodge Roll (fast continuous directional dash with i-frames through bullets!)
+    // 3. Bowman Dodge Roll & Beginner Nimble Step (fast directional dash with i-frames through bullets!)
     if (spell.kind === 'dodge_roll') {
-      const rollRank = getSkillRank(sp.state, 'rg_roll_mastery');
+      const isRangerRoll = spellId === 'ranger_dodge_roll';
+      const rollRank = isRangerRoll ? getSkillRank(sp.state, 'rg_roll_mastery') : 0;
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, rollRank, 0.06);
       const startX = sp.state.x;
       const startY = sp.state.y;
       const dist = (spell.dashDistance ?? 3.2) + rollRank * 0.25;
-      const dashDurationMs = 240;
+      const dashDurationMs = isRangerRoll ? 240 : 210;
       sp.dashVx = aimX;
       sp.dashVy = aimY;
       sp.dashSpeed = dist / (dashDurationMs / 1000);
       sp.dashUntil = nowMs + dashDurationMs;
-      sp.pendingFrostWake = hasEquippedAspect(sp.state.equipment, 'aspect_frost_wake');
+      sp.pendingFrostWake = isRangerRoll && hasEquippedAspect(sp.state.equipment, 'aspect_frost_wake');
       sp.path = [];
       sp.state.invulnUntil = Math.max(
         sp.state.invulnUntil,
@@ -1836,11 +1864,11 @@ export class GameWorld {
         fromY: startY,
         toX: startX + aimX * 1.4,
         toY: startY + aimY * 1.4,
-        text: 'ROLL!',
+        text: isRangerRoll ? 'ROLL!' : 'STEP!',
         color: spell.color,
         timestamp: nowMs
       });
-      if (hasMutator(sp.state, 'rg_mut_roll_ambush')) {
+      if (isRangerRoll && hasMutator(sp.state, 'rg_mut_roll_ambush')) {
         sp.state.buffs = sp.state.buffs.filter((b) => b.id !== 'ambush_reload' && b.expiresAt > nowMs);
         sp.state.buffs.push({
           id: 'ambush_reload',
@@ -2904,6 +2932,19 @@ export class GameWorld {
           text: `Level Up! You reached Level ${member.state.level}!`,
           tone: 'success'
         });
+        if (member.state.level === FIRST_JOB_UNLOCK_LEVEL && getPlayerJobTier(member.state) < 1) {
+          member.send({
+            type: 'toast',
+            text: `1st Job Ready! Open Character → Jobs to become a ${CLASS_DEFS[member.state.classId].name}!`,
+            tone: 'success'
+          });
+        } else if (member.state.level === SUBCLASS_UNLOCK_LEVEL && !member.state.subClass) {
+          member.send({
+            type: 'toast',
+            text: `2nd Job Ready! Open Character → Jobs to pick your Level ${SUBCLASS_UNLOCK_LEVEL} specialization!`,
+            tone: 'success'
+          });
+        }
       }
       this.dispatchQuestEvent(
         member,
@@ -3539,6 +3580,105 @@ export class GameWorld {
     });
   }
 
+  private handleAdvanceFirstJob(sp: ServerPlayer, nowMs: number): void {
+    const cls = CLASS_DEFS[sp.state.classId] ?? CLASS_DEFS.knight;
+    const curTier = getPlayerJobTier(sp.state);
+    if (curTier >= 1) {
+      sp.send({
+        type: 'toast',
+        text: `Already advanced to 1st Job (${cls.name}).`,
+        tone: 'info'
+      });
+      return;
+    }
+    if (sp.state.level < FIRST_JOB_UNLOCK_LEVEL) {
+      sp.send({
+        type: 'toast',
+        text: `1st Job Advancement (${cls.name}) unlocks at Level ${FIRST_JOB_UNLOCK_LEVEL}.`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    sp.state.jobTier = 1;
+    sp.state.unspentSp = (sp.state.unspentSp ?? 0) + 2;
+
+    // Award real 1st Job starter weapon (and Oak Buckler for Knight) — auto-equipping if still holding the Beginner weapon!
+    const firstWeapon = createItemInstance(cls.starterWeaponId, { id: generateId(), rarity: 'common' });
+    const heldWeapon = sp.state.equipment.weapon;
+    if (!heldWeapon || heldWeapon.templateId === cls.beginnerWeaponId) {
+      if (heldWeapon && sp.state.inventory.length < MAX_INVENTORY_SIZE) {
+        sp.state.inventory.push(heldWeapon);
+      }
+      sp.state.equipment.weapon = firstWeapon;
+    } else if (sp.state.inventory.length < MAX_INVENTORY_SIZE) {
+      sp.state.inventory.push(firstWeapon);
+    }
+
+    if (cls.starterOffhandId) {
+      const firstOffhand = createItemInstance(cls.starterOffhandId, { id: generateId(), rarity: 'common' });
+      if (!sp.state.equipment.offhand) {
+        sp.state.equipment.offhand = firstOffhand;
+      } else if (sp.state.inventory.length < MAX_INVENTORY_SIZE) {
+        sp.state.inventory.push(firstOffhand);
+      }
+    }
+
+    // Upgrade Bar 1 to the newly unlocked 1st Job core abilities & tuck any extra Lv.10 1st Job abilities (e.g. Taunt) onto Bar 2
+    const bars = normalizeActionBars(sp.state);
+    const coreFirstJob = cls.starterSpells.filter((id) => {
+      const spell = SPELLS[id];
+      return Boolean(spell && isSpellUnlockedForPlayer(sp.state, spell));
+    });
+    const prevBar1 = [...(bars[0] ?? ['', '', ''])];
+    bars[0] = [coreFirstJob[0] ?? '', coreFirstJob[1] ?? '', coreFirstJob[2] ?? ''];
+
+    const extraFirstJob = getFirstJobSpellsForClass(cls.id)
+      .filter((s) => isSpellUnlockedForPlayer(sp.state, s) && !bars[0].includes(s.id))
+      .map((s) => s.id);
+    const bar2Candidates = [
+      ...extraFirstJob,
+      ...prevBar1.filter((e) => Boolean(e) && !bars[0].includes(e) && !extraFirstJob.includes(e))
+    ];
+    if (bars.length < 2) {
+      bars.push(['', '', '']);
+    }
+    bars[1] = [bar2Candidates[0] ?? '', bar2Candidates[1] ?? '', bar2Candidates[2] ?? ''];
+    sp.state.actionBars = bars;
+    sp.state.activeActionBar = 0;
+    syncEquippedFromActiveBar(sp.state);
+
+    this.recomputeVitals(sp.state, nowMs);
+    sp.state.hp = sp.state.maxHp;
+    sp.state.mp = sp.state.maxMp;
+    sp.dirtySave = true;
+
+    const zone = this.getZoneForPlayer(sp);
+    this.emitEffect(zone.id, {
+      kind: 'levelup',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `1ST JOB: ${cls.name.toUpperCase()}!`,
+      color: cls.accentColor,
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `1st Job Advanced to ${cls.name}! Received ${firstWeapon.name}, +2 Ability Points & unlocked 1st Job abilities!`,
+      tone: 'success'
+    });
+    this.broadcastChat({
+      id: generateId(),
+      channel: 'system',
+      sender: 'Realm',
+      text: `${sp.state.name} graduated from Beginner to 1st Job: ${cls.name}!`,
+      timestamp: nowMs
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
   private handleChooseSubClass(sp: ServerPlayer, subClass: SubClassId, nowMs: number): void {
     const def = SUBCLASS_DEFS[subClass];
     if (!def) return;
@@ -3546,6 +3686,14 @@ export class GameWorld {
       sp.send({
         type: 'toast',
         text: `${def.name} is a ${CLASS_DEFS[def.classId].name} specialization.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (getPlayerJobTier(sp.state) < 1) {
+      sp.send({
+        type: 'toast',
+        text: `Advance to 1st Job (${CLASS_DEFS[sp.state.classId].name}) at Level ${FIRST_JOB_UNLOCK_LEVEL} first!`,
         tone: 'warning'
       });
       return;
@@ -3567,6 +3715,7 @@ export class GameWorld {
       return;
     }
 
+    sp.state.jobTier = 2;
     sp.state.subClass = def.id;
     sp.state.unspentSp = (sp.state.unspentSp ?? 0) + 2;
 
@@ -3826,6 +3975,18 @@ export class GameWorld {
       sp.send({
         type: 'toast',
         text: `Only ${CLASS_DEFS[item.classRestriction].name}s can equip ${item.name}.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const reqJobTier = getItemRequiredJobTier(item);
+    if (reqJobTier > 0 && getPlayerJobTier(sp.state) < reqJobTier) {
+      sp.send({
+        type: 'toast',
+        text:
+          reqJobTier === 1
+            ? `Requires 1st Job (${CLASS_DEFS[sp.state.classId].name}, Lv.${FIRST_JOB_UNLOCK_LEVEL}) to wield ${item.name}.`
+            : `Requires 2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL}) to wield ${item.name}.`,
         tone: 'warning'
       });
       return;
@@ -5018,12 +5179,7 @@ export class GameWorld {
       .filter((id, idx, arr) => arr.indexOf(id) === idx)
       .filter((id) => {
         const s = SPELLS[id];
-        return (
-          s &&
-          s.classId === sp.state.classId &&
-          sp.state.level >= s.unlockLevel &&
-          (!s.requiredSubClass || s.requiredSubClass === sp.state.subClass)
-        );
+        return s ? isSpellUnlockedForPlayer(sp.state, s) : false;
       })
       .slice(0, 3);
 
@@ -5039,11 +5195,12 @@ export class GameWorld {
   private handleSetActionBars(sp: ServerPlayer, rawBars: string[][], activeIndex?: number): void {
     if (!Array.isArray(rawBars) || rawBars.length === 0) return;
 
+    const jobTier = getPlayerJobTier(sp.state);
     const sanitized = rawBars.slice(0, MAX_ACTION_BARS).map((bar) => {
       const arr = Array.isArray(bar) ? bar : [];
       return [0, 1, 2].map((slotIdx) => {
         const entry = arr[slotIdx];
-        return isValidActionBarSlot(entry, sp.state.classId, sp.state.level, sp.state.subClass) ? entry : '';
+        return isValidActionBarSlot(entry, sp.state.classId, sp.state.level, sp.state.subClass, jobTier) ? entry : '';
       });
     });
 
@@ -8413,6 +8570,7 @@ export class GameWorld {
       id: target.state.id,
       name: target.state.name,
       classId: target.state.classId,
+      jobTier: getPlayerJobTier(target.state),
       subClass: target.state.subClass ?? null,
       level: target.state.level,
       zoneId: target.state.zoneId,
@@ -8979,6 +9137,7 @@ export class GameWorld {
       id: p.id,
       name: p.name,
       classId: p.classId,
+      jobTier: getPlayerJobTier(p),
       subClass: p.subClass ?? null,
       level: p.level,
       hp: p.hp,
@@ -9373,6 +9532,7 @@ export class GameWorld {
         }
       }
 
+      const isBeginner = getPlayerJobTier(sp.state) === 0;
       this.emitEffect(zone.id, {
         kind: 'slash',
         fromX: sp.state.x,
@@ -9381,7 +9541,7 @@ export class GameWorld {
         toY: targetMon ? targetMon.y : sp.state.y + ty * stats.attackRange,
         angle: Math.atan2(ty, tx),
         radius: stats.attackRange,
-        color: stats.isHoldingSkillingTool ? '#d6b88d' : '#f5e1a4',
+        color: stats.isHoldingSkillingTool || isBeginner ? '#d6b88d' : '#f5e1a4',
         timestamp: nowMs
       });
 
@@ -9394,9 +9554,10 @@ export class GameWorld {
       return;
     }
 
+    const isBeginner = getPlayerJobTier(sp.state) === 0;
     if (sp.state.classId === 'wizard') {
-      // Wizard medium-range Fireball basic-attack projectile (can miss if enemy moves!)
-      const speed = 10.5;
+      // Wizard medium-range Fireball basic-attack projectile (or Toy Wand spark for Beginner!)
+      const speed = isBeginner ? 9.5 : 10.5;
       const proj = this.spawnProjectile(zone, {
         ownerKind: 'player',
         ownerId: sp.state.id,
@@ -9404,9 +9565,9 @@ export class GameWorld {
         y: sp.state.y + ty * 0.35,
         vx: tx * speed,
         vy: ty * speed,
-        radius: 0.46,
-        style: 'fireball',
-        color: '#ff7b2e',
+        radius: isBeginner ? 0.38 : 0.46,
+        style: isBeginner ? 'bolt' : 'fireball',
+        color: isBeginner ? '#fde047' : '#ff7b2e',
         maxRange: stats.attackRange + 1.2,
         powerMultiplier: 1,
         extraCrit: 0,
@@ -9417,8 +9578,8 @@ export class GameWorld {
       return;
     }
 
-    // Ranger long-range Arrow basic-attack projectile (can miss if enemy moves!)
-    const speed = 13.8;
+    // Bowman long-range Arrow basic-attack projectile (or Slingshot pebble for Beginner!)
+    const speed = isBeginner ? 12.2 : 13.8;
     const proj = this.spawnProjectile(zone, {
       ownerKind: 'player',
       ownerId: sp.state.id,
@@ -9426,9 +9587,9 @@ export class GameWorld {
       y: sp.state.y + ty * 0.35,
       vx: tx * speed,
       vy: ty * speed,
-      radius: 0.42,
-      style: 'arrow',
-      color: '#a8e882',
+      radius: isBeginner ? 0.36 : 0.42,
+      style: isBeginner ? 'orb' : 'arrow',
+      color: isBeginner ? '#d6cbb5' : '#a8e882',
       maxRange: stats.attackRange + 1.4,
       powerMultiplier: 1,
       extraCrit: 0,
@@ -10825,6 +10986,7 @@ export class GameWorld {
         id: sp.state.id,
         name: sp.state.name,
         classId: sp.state.classId,
+        jobTier: getPlayerJobTier(sp.state),
         subClass: sp.state.subClass ?? null,
         x: sp.state.x,
         y: sp.state.y,
