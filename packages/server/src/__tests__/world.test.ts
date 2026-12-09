@@ -7024,9 +7024,11 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'interact_node', nodeId: herbNode.id }, t);
     expect(ranger.tutorial?.step).toBe('menu_skills');
 
-    // Step 7/13 (menu_skills): Open Skills + inspect a Skill Unlock Guide -> advances to 'menu_gear_bag'
+    // Step 7/13 (menu_skills): Must open Skills AND inspect a Skill Unlock Guide before advancing to 'menu_gear_bag'
     t += 150;
     world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'skills' }, t);
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_skills' }, t + 25);
+    expect(ranger.tutorial?.step).toBe('menu_skills');
     world.handleMessage(ranger.id, { type: 'tutorial_skill_guide_opened' }, t + 50);
     expect(ranger.tutorial?.skillGuideOpened).toBe(true);
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_skills' }, t + 100);
@@ -7041,28 +7043,46 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_gear_bag' }, t + 150);
     expect(ranger.tutorial?.step).toBe('menu_adventure');
 
-    // Step 9/13 (menu_adventure): Inspect World / Quests / Slayer -> advances to 'menu_town_codex'
+    // Step 9/13 (menu_adventure): Must open ALL 3 (World, Quests, Slayer) before advancing to 'menu_town_codex'
     t += 200;
     world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'world_map' }, t);
-    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_adventure' }, t + 50);
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_adventure' }, t + 25);
+    expect(ranger.tutorial?.step).toBe('menu_adventure');
+    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'quests' }, t + 50);
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_adventure' }, t + 75);
+    expect(ranger.tutorial?.step).toBe('menu_adventure');
+    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'slayer' }, t + 100);
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_adventure' }, t + 125);
     expect(ranger.tutorial?.step).toBe('menu_town_codex');
 
-    // Step 10/13 (menu_town_codex): Inspect Forge / Bank / Pets / Drops -> advances to 'menu_social'
+    // Step 10/13 (menu_town_codex): Must open ALL 4 (Forge, Bank, Pets, Drops) before advancing to 'menu_social'
     t += 200;
     world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'forge' }, t);
-    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_town_codex' }, t + 50);
+    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'bank' }, t + 20);
+    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'pets' }, t + 40);
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_town_codex' }, t + 60);
+    expect(ranger.tutorial?.step).toBe('menu_town_codex');
+    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'codex' }, t + 80);
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_town_codex' }, t + 100);
     expect(ranger.tutorial?.step).toBe('menu_social');
 
-    // Step 11/13 (menu_social): Inspect Party / Guild / Friends -> advances to 'menu_system'
+    // Step 11/13 (menu_social): Must open ALL 3 (Party, Guild, Friends) before advancing to 'menu_system'
     t += 200;
     world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'guild' }, t);
+    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'party' }, t + 25);
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_social' }, t + 50);
+    expect(ranger.tutorial?.step).toBe('menu_social');
+    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'friends' }, t + 75);
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_social' }, t + 100);
     expect(ranger.tutorial?.step).toBe('menu_system');
 
-    // Step 12/13 (menu_system): Inspect Chat / Settings -> advances to 'depart'
+    // Step 12/13 (menu_system): Must open BOTH Chat AND Settings before advancing to 'depart'
     t += 200;
     world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'settings' }, t);
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_system' }, t + 50);
+    expect(ranger.tutorial?.step).toBe('menu_system');
+    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'chat' }, t + 75);
+    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_system' }, t + 100);
     expect(ranger.tutorial?.step).toBe('depart');
 
     // Guide Lyra on 'depart' must NOT offer an instant-teleport 'tutorial_complete' button!

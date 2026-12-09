@@ -7590,10 +7590,10 @@ export class GameWorld {
       gather: `Head south to the Skilling Glade and gather Sunleaf Herbs or Starfall Runes! On the mainland, Fishing Poles, Hatchets & Pickaxes unlock via quests and equip directly in your weapon slot.`,
       menu_skills: `Open the Skills menu to explore all 12 Combat & Life Skills! Click any skill card (try Fishing!) to open its Level Unlock Guide showing rods, areas, and recipes — plus Collection Log, Zone Diaries & Hiscores.`,
       menu_gear_bag: `Open BOTH Character (C) and Bag (I / B)! Learn how Worn Equipment, Cosmetics/Titles, Gear Loadouts, Bag Auto-Sort, Lock Valuables, Sell All, and Q/E Quick Flasks work together.`,
-      menu_adventure: `Open the Adventure menus — World (N), Quests (J), or Slayer — to learn the 17-zone Realm Atlas & Waystone Fast Travel, Story/Tool-unlock Quests & Daily Bounties, and Slayer Master Vex's contracts!`,
-      menu_town_codex: `Inspect the Town & Collection menus — Forge (+1 to +10 & Scrolls), Bank (60–80 slot Vault & Grand Exchange), Pets & Mounts (V), and Drops (Monster Bestiary mastery bonuses & Rarity Codex).`,
-      menu_social: `Explore the Social & Guilds menus — Party (PQs, Rifts & Endless Trials), Guild (Lv.1–10 Realm Perks), and Friends (Inspect, Safe Trade & 1v1 Duels)!`,
-      menu_system: `Last menu tour! Check out Chat & Pixel Emotes, Settings (Audio, Minimap, Weather, Loot Filter & HUD layout), and the Heroes 5-slot switcher!`,
+      menu_adventure: `Open ALL three Adventure menus — World (N), Quests (J), and Slayer — to learn the 17-zone Realm Atlas & Waystone Fast Travel, Story/Tool-unlock Quests & Daily Bounties, and Slayer Master Vex's contracts!`,
+      menu_town_codex: `Inspect all four Town & Collection menus — Forge (+1 to +10 & Scrolls), Bank (60–80 slot Vault & Grand Exchange), Pets & Mounts (V), and Drops (Monster Bestiary mastery bonuses & Rarity Codex).`,
+      menu_social: `Explore all three Social & Guilds menus — Party (PQs, Rifts & Endless Trials), Guild (Lv.1–10 Realm Perks), and Friends (Inspect, Safe Trade & 1v1 Duels)!`,
+      menu_system: `Last menu tour! Open both Chat & Pixel Emotes and Settings (Audio, Minimap, Weather, Loot Filter & HUD layout) — and note the Heroes 5-slot switcher!`,
       depart: `Congratulations — you've completed every Starfall Isle Academy lesson! Walk east down the Harbor Pier and physically step aboard the moored sailboat to sail for Valenhold Haven (+60g & +100 XP). Once you board, you can never return!`
     };
     const choices: NpcDialogueChoice[] = [];
@@ -7672,9 +7672,16 @@ export class GameWorld {
       } else if (tut.step === event.step) {
         const req = TUTORIAL_STEP_REQUIREMENTS[event.step];
         if (req && req.requireMode !== 'action') {
+          const visited = new Set(tut.visitedMenus ?? []);
+          const needsGuideOnly =
+            Boolean(req.requiresSkillGuide) &&
+            req.requiredMenus.every((m) => visited.has(m)) &&
+            !tut.skillGuideOpened;
           sp.send({
             type: 'toast',
-            text: `Open the highlighted menu${req.requireMode === 'all' && req.requiredMenus.length > 1 ? 's' : ''} first to finish "${req.title}"!`,
+            text: needsGuideOnly
+              ? 'Click any skill card (like Fishing) inside Skills to view its Level Unlock Guide first!'
+              : `Complete all subtasks in "${req.title}" first before advancing!`,
             tone: 'info'
           });
         }
