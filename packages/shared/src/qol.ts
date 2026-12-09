@@ -1,5 +1,6 @@
 import { getCollectionLogSummary, hasDiaryPerk } from './diaries.js';
-import { getEffectiveItemStats, ITEM_TEMPLATES } from './items.js';
+import { computeGuildBonuses } from './guilds.js';
+import { getEffectiveItemStats, ITEM_TEMPLATES, MAX_BANK_SIZE } from './items.js';
 import { getPlayerQuestPoints } from './quests.js';
 import type {
   DamageSkinId,
@@ -450,4 +451,25 @@ export function getMonsterAggroBadge(
         isTaunted: false
       };
 }
+
+const LOOT_RARITY_ORDER: Record<Rarity, number> = {
+  common: 0,
+  uncommon: 1,
+  rare: 2,
+  epic: 3,
+  mythic: 4
+};
+
+/** Returns a player's effective Bank Vault stack capacity (base 60 + Guild Vault perks up to 80). */
+export function getPlayerMaxBankSlots(player: Pick<PlayerState, 'guildLevel'> | null | undefined): number {
+  const bonus = computeGuildBonuses(player?.guildLevel ?? 0).bonusBankSlots;
+  return MAX_BANK_SIZE + bonus;
+}
+
+/** Returns true if an item rarity meets or exceeds the player's configured minimum loot filter rarity. */
+export function meetsLootRarityFilter(rarity: Rarity, minRarity: Rarity | undefined): boolean {
+  if (!minRarity || minRarity === 'common') return true;
+  return (LOOT_RARITY_ORDER[rarity] ?? 0) >= (LOOT_RARITY_ORDER[minRarity] ?? 0);
+}
+
 

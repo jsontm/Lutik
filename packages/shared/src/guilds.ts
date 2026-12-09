@@ -26,6 +26,7 @@ export const GUILD_COLORS: Array<{ hex: string; label: string }> = [
 export interface GuildPerkDef {
   level: number;
   name: string;
+  icon: string;
   summary: string;
   combatXpBonus?: number;
   goldDropBonus?: number;
@@ -35,24 +36,54 @@ export interface GuildPerkDef {
   gatherXpBonus?: number;
   critFlat?: number;
   defenseFlat?: number;
+  bonusBankSlots?: number;
+  travelCooldownReduction?: number;
+  dropLuckBonus?: number;
+  forgeBonus?: number;
+  unlocksBanner?: boolean;
 }
+
+export const GUILD_BANNER_DURATION_MS = 10 * 60_000;
+export const GUILD_BANNER_COOLDOWN_MS = 30 * 60_000;
+export const GUILD_BANNER_XP_BONUS = 0.1;
+export const GUILD_BANNER_GOLD_BONUS = 0.1;
+
+export interface GuildMilestoneDef {
+  id: string;
+  label: string;
+  icon: string;
+  stat: 'monstersSlain' | 'resourcesGathered' | 'questsCompleted';
+  goal: number;
+  guildXpReward: number;
+}
+
+export const GUILD_MILESTONE_DEFS: GuildMilestoneDef[] = [
+  { id: 'guild_slay_25', label: 'Slay 25 Monsters Together', icon: '⚔', stat: 'monstersSlain', goal: 25, guildXpReward: 120 },
+  { id: 'guild_slay_150', label: 'Slay 150 Monsters Together', icon: '💀', stat: 'monstersSlain', goal: 150, guildXpReward: 320 },
+  { id: 'guild_gather_20', label: 'Gather 20 Resources Together', icon: '⛏', stat: 'resourcesGathered', goal: 20, guildXpReward: 110 },
+  { id: 'guild_gather_100', label: 'Gather 100 Resources Together', icon: '🌲', stat: 'resourcesGathered', goal: 100, guildXpReward: 280 },
+  { id: 'guild_quests_5', label: 'Complete 5 Quests Together', icon: '📜', stat: 'questsCompleted', goal: 5, guildXpReward: 220 }
+];
 
 export const GUILD_PERKS: GuildPerkDef[] = [
   {
     level: 1,
     name: 'Guild Fellowship',
+    icon: '⚔',
     summary: '+5% Combat XP for all Guild members',
     combatXpBonus: 0.05
   },
   {
     level: 2,
     name: 'Guild Treasury',
+    icon: '🪙',
     summary: '+8% Gold Drops from monsters & chests',
     goldDropBonus: 0.08
   },
   {
     level: 3,
     name: 'Guild Armory',
+    icon: '🛡',
     summary: '+6 ATK / MAG & +35 Max HP permanently',
     attackFlat: 6,
     magicFlat: 6,
@@ -61,15 +92,56 @@ export const GUILD_PERKS: GuildPerkDef[] = [
   {
     level: 4,
     name: 'Guild Artisans',
-    summary: '+10% Gathering, Cooking & Smithing XP',
-    gatherXpBonus: 0.1
+    icon: '🏦',
+    summary: '+10% Skilling XP & +10 Bank Vault Slots',
+    gatherXpBonus: 0.1,
+    bonusBankSlots: 10
   },
   {
     level: 5,
     name: 'Guild Vanguard',
+    icon: '✦',
     summary: '+5% Crit Chance & +8 Defense permanently',
     critFlat: 5,
     defenseFlat: 8
+  },
+  {
+    level: 6,
+    name: 'Guild Cartographers',
+    icon: '🧭',
+    summary: '-35% Waystone & Home Teleport cooldowns',
+    travelCooldownReduction: 0.35
+  },
+  {
+    level: 7,
+    name: 'Guild Fortune',
+    icon: '🍀',
+    summary: '+10% Rare Equipment Drop Luck',
+    dropLuckBonus: 0.1
+  },
+  {
+    level: 8,
+    name: 'Guild Vaultmasters',
+    icon: '⚒',
+    summary: '+10 Bank Slots (80 max) & +5% Forge Success',
+    bonusBankSlots: 10,
+    forgeBonus: 0.05
+  },
+  {
+    level: 9,
+    name: 'Guild Warcry',
+    icon: '🔥',
+    summary: '+10 ATK / MAG & +65 Max HP permanently',
+    attackFlat: 10,
+    magicFlat: 10,
+    maxHpFlat: 65
+  },
+  {
+    level: 10,
+    name: 'Sovereign Banner',
+    icon: '🚩',
+    summary: 'Unlock Guild Banner Rally (+10% XP & Gold aura)',
+    unlocksBanner: true
   }
 ];
 
@@ -82,6 +154,11 @@ export interface GuildComputedBonuses {
   gatherXpBonus: number;
   critFlat: number;
   defenseFlat: number;
+  bonusBankSlots: number;
+  travelCooldownReduction: number;
+  dropLuckBonus: number;
+  forgeBonus: number;
+  unlocksBanner: boolean;
   activePerks: GuildPerkDef[];
 }
 
@@ -99,6 +176,11 @@ export function computeGuildBonuses(guildLevel: number): GuildComputedBonuses {
     gatherXpBonus: 0,
     critFlat: 0,
     defenseFlat: 0,
+    bonusBankSlots: 0,
+    travelCooldownReduction: 0,
+    dropLuckBonus: 0,
+    forgeBonus: 0,
+    unlocksBanner: false,
     activePerks: []
   };
   if (guildLevel <= 0) return res;
@@ -113,6 +195,11 @@ export function computeGuildBonuses(guildLevel: number): GuildComputedBonuses {
       res.gatherXpBonus += perk.gatherXpBonus ?? 0;
       res.critFlat += perk.critFlat ?? 0;
       res.defenseFlat += perk.defenseFlat ?? 0;
+      res.bonusBankSlots += perk.bonusBankSlots ?? 0;
+      res.travelCooldownReduction = Math.min(0.6, res.travelCooldownReduction + (perk.travelCooldownReduction ?? 0));
+      res.dropLuckBonus += perk.dropLuckBonus ?? 0;
+      res.forgeBonus += perk.forgeBonus ?? 0;
+      if (perk.unlocksBanner) res.unlocksBanner = true;
     }
   }
   return res;

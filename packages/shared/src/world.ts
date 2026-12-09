@@ -1,4 +1,6 @@
+import { BESTIARY_MILESTONES, getBestiarySpeciesBonus } from './bestiary.js';
 import { CLASS_DEFS } from './classes.js';
+import { getEquippedTitleDef, sanitizeCosmeticsUpdate } from './cosmetics.js';
 import {
   chebyshevDistance,
   computePlayerStats,
@@ -26,9 +28,14 @@ import {
   getPartyXpBonusPct,
   getPartyXpPoolMultiplier,
   grantGuildXp,
+  GUILD_BANNER_COOLDOWN_MS,
+  GUILD_BANNER_DURATION_MS,
+  GUILD_BANNER_GOLD_BONUS,
+  GUILD_BANNER_XP_BONUS,
   GUILD_COLORS,
   GUILD_CREATE_COST,
   GUILD_EMBLEMS,
+  GUILD_MILESTONE_DEFS,
   GUILD_RALLY_COOLDOWN_MS,
   guildXpForNext,
   MAX_GUILD_MEMBERS,
@@ -141,10 +148,12 @@ import {
   DAMAGE_SKINS,
   getBagSellAllSummary,
   getJunkSellSummary,
+  getPlayerMaxBankSlots,
   isBagSellAllItem,
   isDamageSkinUnlocked,
   isJunkSellableItem,
   isValuableBagItem,
+  meetsLootRarityFilter,
   sortPlayerInventory
 } from './qol.js';
 import {
@@ -243,6 +252,7 @@ import {
   type GuildEmblem,
   type GuildState,
   type GuildSummary,
+  type HairStyleId,
   type HiscoreCategory,
   type HiscoresSnapshot,
   type ItemInstance,
@@ -269,6 +279,7 @@ import {
   type ProjectileState,
   type PublicPlayer,
   type QuestCompleteEvent,
+  type Rarity,
   type ResourceNodeState,
   type RiftInstanceInfo,
   type ScrollResult,
@@ -522,6 +533,8 @@ const TRADE_LOCKED_ACTIONS = new Set<ClientMessage['type']>([
   'bank_deposit',
   'bank_withdraw',
   'bank_deposit_resources',
+  'bank_sort',
+  'bank_quick_stack',
   'market_list_item',
   'market_buy',
   'market_cancel',
@@ -535,6 +548,14 @@ const TRADE_LOCKED_ACTIONS = new Set<ClientMessage['type']>([
   'craft_rune',
   'pet_adopt'
 ]);
+
+interface ServerDuelSession {
+  id: string;
+  p1Id: string;
+  p2Id: string;
+  startsAt: number;
+  lastCountdownSec: number;
+}
 
 export class GameWorld {
   private readonly zones = new Map<string, ZoneRuntime>();
@@ -563,6 +584,8 @@ export class GameWorld {
   private readonly pendingGuildInvites = new Map<string, PendingGuildInvite[]>();
   private readonly pendingTradeInvites = new Map<string, PendingTradeInvite[]>();
   private readonly activeTradesByPlayer = new Map<string, ServerTradeSession>();
+  private readonly pendingDuelInvites = new Map<string, { requesterId: string; targetId: string; expiresAt: number }>();
+  private readonly activeDuels = new Map<string, ServerDuelSession>();
   private readonly pendingZoneEffects = new Map<string, CombatEffectEvent[]>();
   private tickHandle: ReturnType<typeof setInterval> | null = null;
   private saveHandle: ReturnType<typeof setInterval> | null = null;
@@ -966,6 +989,11 @@ export class GameWorld {
     }
     this.cancelActiveSkilling(sp, false);
     this.cancelTradeForPlayer(playerId, `${sp.state.name} disconnected.`, Date.now());
+    this.forfeitDuelIfActive(sp, 'disconnected', Date.now());
+    this.pendingDuelInvites.delete(playerId);
+    for (const [targetId, inv] of Array.from(this.pendingDuelInvites.entries())) {
+      if (inv.requesterId === playerId) this.pendingDuelInvites.delete(targetId);
+    }
     this.leavePartyInternal(sp);
     this.pendingPartyInvites.delete(playerId);
     this.pendingGuildInvites.delete(playerId);
@@ -1279,6 +1307,30 @@ export class GameWorld {
         return;
       case 'guild_rally':
         this.handleGuildRally(sp, nowMs);
+        return;
+      case 'guild_activate_banner':
+        this.handleGuildActivateBanner(sp, nowMs);
+        return;
+      case 'bank_sort':
+        this.handleBankSort(sp, nowMs);
+        return;
+      case 'bank_quick_stack':
+        this.handleBankQuickStack(sp, nowMs);
+        return;
+      case 'set_cosmetics':
+        this.handleSetCosmetics(sp, msg);
+        return;
+      case 'set_loot_settings':
+        this.handleSetLootSettings(sp, msg);
+        return;
+      case 'duel_request':
+        this.handleDuelRequest(sp, msg.targetPlayerId, msg.targetName, nowMs);
+        return;
+      case 'duel_respond':
+        this.handleDuelRespond(sp, msg.requesterId, msg.accept, nowMs);
+        return;
+      case 'duel_forfeit':
+        this.handleDuelForfeit(sp, nowMs);
         return;
       case 'pq_enter':
         this.handlePqEnter(sp, msg.pqId, nowMs);
@@ -3060,6 +3112,28 @@ export class GameWorld {
           });
         }
       }
+      if (!mon.isTrainingDummy) {
+        if (!member.state.bestiaryKills) member.state.bestiaryKills = {};
+        const prevKills = member.state.bestiaryKills[mon.templateId] ?? 0;
+        const nextKills = prevKills + 1;
+        member.state.bestiaryKills[mon.templateId] = nextKills;
+        if (prevKills === 0) {
+          member.send({
+            type: 'toast',
+            text: `📖 Bestiary Entry Unlocked: ${tpl.name}! Check Codex → Bestiary for drop intel.`,
+            tone: 'info'
+          });
+        } else {
+          const hitMilestone = BESTIARY_MILESTONES.find((m) => m.kills === nextKills);
+          if (hitMilestone) {
+            member.send({
+              type: 'toast',
+              text: `📖 Bestiary Mastery: ${tpl.name} (${hitMilestone.label} — ${nextKills} kills)!`,
+              tone: 'success'
+            });
+          }
+        }
+      }
       this.dispatchQuestEvent(
         member,
         zone,
@@ -3068,14 +3142,26 @@ export class GameWorld {
       );
     }
 
-    // Award Guild Points (GP) to killer's guild on monster defeat
+    // Award Guild Points (GP) & Guild Milestones to killer's guild on monster defeat
     const guildXpReward = Math.max(4, Math.round(tpl.xpReward * 0.25 * (mon.isBoss ? 2.5 : mon.isElite ? 1.5 : 1)));
     this.awardGuildContribution(killer, guildXpReward, nowMs);
+    if (!mon.isTrainingDummy) {
+      this.recordGuildMilestone(killer, 'monstersSlain', 1, nowMs);
+    }
 
     const killerGuildBonuses = computeGuildBonuses(killer.state.guildLevel ?? 0);
+    const bestiaryBonus = getBestiarySpeciesBonus(killer.state, mon.templateId);
+    const hasGuildBanner = killer.state.buffs.some((b) => b.id === 'guild_sovereign_banner' && b.expiresAt > nowMs);
+    const guildBannerGoldMult = hasGuildBanner ? 1 + GUILD_BANNER_GOLD_BONUS : 1;
     const baseGold = tpl.goldMin + this.rng() * (tpl.goldMax - tpl.goldMin);
     const rawGoldDrop = Math.round(
-      baseGold * riftGoldScale * eliteGoldScale * fortuneGoldScale * (1 + killerGuildBonuses.goldDropBonus)
+      baseGold *
+        riftGoldScale *
+        eliteGoldScale *
+        fortuneGoldScale *
+        (1 + killerGuildBonuses.goldDropBonus) *
+        bestiaryBonus.goldMult *
+        guildBannerGoldMult
     );
     // Every combat monster always drops a small sum of gold even when no equipment drops!
     const goldDrop = mon.isTrainingDummy ? 0 : Math.max(1, rawGoldDrop);
@@ -3085,11 +3171,12 @@ export class GameWorld {
 
     let droppedEquipmentCount = 0;
     const maxEquipmentDrops = mon.isBoss ? 2 : 1;
+    const combinedDropLuckMult = (hasFortune ? 1.3 : 1) * bestiaryBonus.dropMult * (1 + killerGuildBonuses.dropLuckBonus);
     for (const entry of tpl.drops) {
       const itemTpl = ITEM_TEMPLATES[entry.templateId];
       if (!itemTpl) continue;
       if (itemTpl.kind === 'equipment' && droppedEquipmentCount >= maxEquipmentDrops) continue;
-      const dropChance = Math.min(1, entry.chance * (hasFortune ? 1.3 : 1));
+      const dropChance = Math.min(1, entry.chance * combinedDropLuckMult);
       if (this.rng() <= dropChance) {
         const rarity =
           itemTpl.kind === 'equipment'
@@ -3461,6 +3548,9 @@ export class GameWorld {
   private tryAutoPickupAdjacent(sp: ServerPlayer, zone: ZoneRuntime, nowMs = Date.now()): void {
     for (const loot of zone.loot.values()) {
       if (chebyshevDistance(sp.state.x, sp.state.y, loot.x, loot.y) <= 1) {
+        if (loot.item && !meetsLootRarityFilter(loot.item.rarity, sp.state.lootSettings?.minLootRarity)) {
+          continue;
+        }
         this.collectLoot(sp, zone, loot, nowMs, false);
       }
     }
@@ -3486,6 +3576,9 @@ export class GameWorld {
 
     for (const loot of zone.loot.values()) {
       if (chebyshevDistance(sp.state.x, sp.state.y, loot.x, loot.y) <= 2) {
+        if (loot.item && !meetsLootRarityFilter(loot.item.rarity, sp.state.lootSettings?.minLootRarity)) {
+          continue;
+        }
         this.collectLoot(sp, zone, loot, nowMs, true);
       }
     }
@@ -4532,7 +4625,8 @@ export class GameWorld {
     const town = OVERWORLD_BLUEPRINTS.valenhold.map;
     const fromX = sp.state.x;
     const fromY = sp.state.y;
-    sp.state.homeTeleportReadyAt = nowMs + HOME_TELEPORT_COOLDOWN_MS;
+    const travelRed = computeGuildBonuses(sp.state.guildLevel ?? 0).travelCooldownReduction;
+    sp.state.homeTeleportReadyAt = nowMs + Math.round(HOME_TELEPORT_COOLDOWN_MS * (1 - travelRed));
     this.teleportPlayer(sp, 'valenhold', town.spawnX, town.spawnY, nowMs);
     this.emitEffect('valenhold', {
       kind: 'blink',
@@ -4598,7 +4692,8 @@ export class GameWorld {
     if (cost > 0) {
       sp.state.gold -= cost;
     }
-    sp.state.fastTravelReadyAt = nowMs + WAYSTONE_TRAVEL_COOLDOWN_MS;
+    const travelRed = computeGuildBonuses(sp.state.guildLevel ?? 0).travelCooldownReduction;
+    sp.state.fastTravelReadyAt = nowMs + Math.round(WAYSTONE_TRAVEL_COOLDOWN_MS * (1 - travelRed));
     this.teleportPlayer(sp, targetZone.id, targetZone.map.spawnX, targetZone.map.spawnY, nowMs);
     this.emitEffect(targetZone.id, {
       kind: 'blink',
@@ -4923,7 +5018,11 @@ export class GameWorld {
             color: '#f5cc62',
             timestamp: nowMs
           });
-        } else if (loot.item && canFitItemInInventory(sp.state, loot.item)) {
+        } else if (
+          loot.item &&
+          meetsLootRarityFilter(loot.item.rarity, sp.state.lootSettings?.minLootRarity) &&
+          canFitItemInInventory(sp.state, loot.item)
+        ) {
           if (this.addItemToInventory(sp.state, loot.item)) {
             zone.loot.delete(loot.id);
             sp.dirtySave = true;
@@ -5038,8 +5137,10 @@ export class GameWorld {
     this.consumeMaterial(sp.state, 'starlight_stone', tier.stoneCost);
 
     const oldLevel = item.upgradeLevel;
+    const guildForgeBonus = computeGuildBonuses(sp.state.guildLevel ?? 0).forgeBonus;
+    const effectiveRate = Math.min(1, tier.successRate + guildForgeBonus);
     const roll = this.rng();
-    const success = roll <= tier.successRate;
+    const success = roll <= effectiveRate;
     let downgraded = false;
 
     if (success) {
@@ -5228,7 +5329,8 @@ export class GameWorld {
         return true;
       }
     }
-    if (player.bank.length >= MAX_BANK_SIZE) {
+    const maxSlots = getPlayerMaxBankSlots(player);
+    if (player.bank.length >= maxSlots) {
       return false;
     }
     player.bank.push(incoming);
@@ -5243,17 +5345,18 @@ export class GameWorld {
     const qty = tpl?.stackable
       ? Math.max(1, Math.min(item.quantity, Math.floor(Number(rawQty ?? item.quantity) || item.quantity)))
       : 1;
+    const maxSlots = getPlayerMaxBankSlots(sp.state);
 
     if (qty < item.quantity && tpl?.stackable) {
       const slice: ItemInstance = { ...structuredClone(item), id: generateId(), quantity: qty };
       if (!this.addItemToBank(sp.state, slice)) {
-        sp.send({ type: 'toast', text: `Bank Vault is full (${MAX_BANK_SIZE}/${MAX_BANK_SIZE})!`, tone: 'warning' });
+        sp.send({ type: 'toast', text: `Bank Vault is full (${maxSlots}/${maxSlots})!`, tone: 'warning' });
         return;
       }
       item.quantity -= qty;
     } else {
       if (!this.addItemToBank(sp.state, item)) {
-        sp.send({ type: 'toast', text: `Bank Vault is full (${MAX_BANK_SIZE}/${MAX_BANK_SIZE})!`, tone: 'warning' });
+        sp.send({ type: 'toast', text: `Bank Vault is full (${maxSlots}/${maxSlots})!`, tone: 'warning' });
         return;
       }
       sp.state.inventory.splice(idx, 1);
@@ -5306,7 +5409,7 @@ export class GameWorld {
     let movedStacks = 0;
     const remaining: ItemInstance[] = [];
     for (const item of sp.state.inventory) {
-      if (item.kind === 'material') {
+      if (item.kind === 'material' && !item.locked) {
         if (this.addItemToBank(sp.state, item)) {
           movedStacks += 1;
           continue;
@@ -5316,7 +5419,7 @@ export class GameWorld {
     }
     sp.state.inventory = remaining;
     if (movedStacks === 0) {
-      sp.send({ type: 'toast', text: 'No gathering materials or scrolls to deposit (or Vault is full).', tone: 'info' });
+      sp.send({ type: 'toast', text: 'No unlocked materials to deposit (or Vault is full).', tone: 'info' });
       return;
     }
     sp.dirtySave = true;
@@ -5324,6 +5427,55 @@ export class GameWorld {
     sp.send({
       type: 'toast',
       text: `Deposited ${movedStacks} resource stack${movedStacks === 1 ? '' : 's'} into Bank Vault!`,
+      tone: 'success'
+    });
+  }
+
+  private handleBankSort(sp: ServerPlayer, nowMs: number): void {
+    if (!sp.state.bank || sp.state.bank.length <= 1) {
+      sp.send({ type: 'toast', text: 'Bank Vault is already tidy.', tone: 'info' });
+      return;
+    }
+    sp.state.bank = sortPlayerInventory(sp.state.bank);
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    sp.send({
+      type: 'toast',
+      text: `Sorted Bank Vault (${sp.state.bank.length}/${getPlayerMaxBankSlots(sp.state)} stacks).`,
+      tone: 'success'
+    });
+  }
+
+  private handleBankQuickStack(sp: ServerPlayer, nowMs: number): void {
+    if (!sp.state.bank) sp.state.bank = [];
+    const existingBankTemplates = new Set(sp.state.bank.map((i) => i.templateId));
+    if (existingBankTemplates.size === 0) {
+      sp.send({ type: 'toast', text: 'Deposit at least one item first so Quick-Stack knows what to match.', tone: 'info' });
+      return;
+    }
+    let movedStacks = 0;
+    let movedUnits = 0;
+    const remaining: ItemInstance[] = [];
+    for (const item of sp.state.inventory) {
+      if (!item.locked && existingBankTemplates.has(item.templateId)) {
+        if (this.addItemToBank(sp.state, item)) {
+          movedStacks += 1;
+          movedUnits += item.quantity;
+          continue;
+        }
+      }
+      remaining.push(item);
+    }
+    sp.state.inventory = remaining;
+    if (movedStacks === 0) {
+      sp.send({ type: 'toast', text: 'No unlocked Bag items matched existing Bank stacks.', tone: 'info' });
+      return;
+    }
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    sp.send({
+      type: 'toast',
+      text: `Quick-stacked ${movedUnits} item${movedUnits === 1 ? '' : 's'} (${movedStacks} stack${movedStacks === 1 ? '' : 's'}) into Bank Vault!`,
       tone: 'success'
     });
   }
@@ -5717,6 +5869,8 @@ export class GameWorld {
     };
 
     sp.send({ type: 'quest_complete', event });
+    this.awardGuildContribution(sp, 25, nowMs);
+    this.recordGuildMilestone(sp, 'questsCompleted', 1, nowMs);
     sp.send({
       type: 'toast',
       text: `Quest Complete: ${quest.name}! (+${quest.questPoints} QP)`,
@@ -5978,6 +6132,8 @@ export class GameWorld {
     const scaledAmount = Math.max(1, Math.round(amount * (1 + guildGatherBonus) * xpBuffMult * eventMult));
     const leveled = grantSkillXp(sp.state.skills[skillKey], scaledAmount);
     sp.dirtySave = true;
+    this.awardGuildContribution(sp, 6, nowMs);
+    this.recordGuildMilestone(sp, 'resourcesGathered', 1, nowMs);
 
     if (activeEvent) {
       this.progressDailyBounty(sp, 'mini_event_actions', 1, nowMs);
@@ -7338,6 +7494,9 @@ export class GameWorld {
 
     this.cancelActiveSkilling(sp, true);
     this.cancelTradeForPlayer(sp.state.id, `${sp.state.name} left the zone.`, nowMs);
+    if (targetZone.id !== 'valenhold') {
+      this.forfeitDuelIfActive(sp, 'left Valenhold', nowMs);
+    }
     sp.state.zoneId = targetZone.id;
     sp.state.x = x;
     sp.state.y = y;
@@ -8782,6 +8941,453 @@ export class GameWorld {
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
+  private recordGuildMilestone(
+    sp: ServerPlayer,
+    stat: 'monstersSlain' | 'resourcesGathered' | 'questsCompleted',
+    delta: number,
+    nowMs: number
+  ): void {
+    if (!sp.state.guildId || delta <= 0) return;
+    const guild = this.guilds.get(sp.state.guildId);
+    if (!guild) return;
+    if (!guild.milestones) {
+      guild.milestones = { monstersSlain: 0, resourcesGathered: 0, questsCompleted: 0, claimedIds: [] };
+    }
+    guild.milestones[stat] += delta;
+    this.guildsDirty = true;
+
+    for (const def of GUILD_MILESTONE_DEFS) {
+      if (def.stat !== stat) continue;
+      if (guild.milestones.claimedIds.includes(def.id)) continue;
+      if (guild.milestones[stat] >= def.goal) {
+        guild.milestones.claimedIds.push(def.id);
+        this.broadcastGuildToast(
+          guild,
+          `${def.icon} Guild Milestone Achieved: ${def.label} (+${def.guildXpReward} Guild XP)!`,
+          'success'
+        );
+        this.awardGuildContribution(sp, def.guildXpReward, nowMs);
+      }
+    }
+  }
+
+  private handleGuildActivateBanner(sp: ServerPlayer, nowMs: number): void {
+    const guild = sp.state.guildId ? this.guilds.get(sp.state.guildId) : undefined;
+    if (!guild) {
+      sp.send({ type: 'toast', text: 'Join a Guild first.', tone: 'warning' });
+      return;
+    }
+    if (!computeGuildBonuses(guild.level).unlocksBanner) {
+      sp.send({ type: 'toast', text: 'Requires Guild Level 10 (Sovereign Banner perk)!', tone: 'warning' });
+      return;
+    }
+    const actor = guild.members.find((m) => m.id === sp.state.id);
+    if (!actor || (actor.rank !== 'leader' && actor.rank !== 'officer')) {
+      sp.send({ type: 'toast', text: 'Only Guild Leaders & Officers can raise the Sovereign Banner.', tone: 'warning' });
+      return;
+    }
+    if (guild.bannerBuffReadyAt && nowMs < guild.bannerBuffReadyAt) {
+      const waitMin = Math.ceil((guild.bannerBuffReadyAt - nowMs) / 60_000);
+      sp.send({ type: 'toast', text: `Sovereign Banner recharges in ~${waitMin}m.`, tone: 'warning' });
+      return;
+    }
+    guild.bannerBuffReadyAt = nowMs + GUILD_BANNER_COOLDOWN_MS;
+    this.guildsDirty = true;
+
+    for (const m of guild.members) {
+      const online = this.players.get(m.id);
+      if (!online) continue;
+      online.state.buffs = online.state.buffs.filter((b) => b.id !== 'guild_sovereign_banner');
+      online.state.buffs.push({
+        id: 'guild_sovereign_banner',
+        name: `[${guild.tag}] Sovereign Banner`,
+        kind: 'buff',
+        iconKey: 'guild_banner',
+        description: `Guild Sovereign Banner: +${Math.round(GUILD_BANNER_XP_BONUS * 100)}% All XP & +${Math.round(GUILD_BANNER_GOLD_BONUS * 100)}% Gold for 10 min.`,
+        xpBonusPct: GUILD_BANNER_XP_BONUS,
+        expiresAt: nowMs + GUILD_BANNER_DURATION_MS
+      });
+      this.recomputeVitals(online.state, nowMs);
+      online.dirtySave = true;
+    }
+    this.broadcastGuildToast(
+      guild,
+      `🚩 ${sp.state.name} raised the [${guild.tag}] Sovereign Banner! +10% All XP & +10% Gold for 10m!`,
+      'success'
+    );
+  }
+
+  private handleSetCosmetics(
+    sp: ServerPlayer,
+    patch: { hairStyle?: HairStyleId; hairColor?: string; cloakTint?: string | null; titleId?: string | null }
+  ): void {
+    sp.state.cosmetics = sanitizeCosmeticsUpdate(sp.state, patch);
+    sp.dirtySave = true;
+    const titleDef = getEquippedTitleDef(sp.state);
+    sp.send({
+      type: 'toast',
+      text: titleDef ? `Style updated! Active Title: "${titleDef.label}".` : 'Character appearance updated!',
+      tone: 'success'
+    });
+  }
+
+  private handleSetLootSettings(
+    sp: ServerPlayer,
+    patch: { autoGoldPickup?: boolean; minLootRarity?: Rarity }
+  ): void {
+    const cur = sp.state.lootSettings ?? { autoGoldPickup: true, minLootRarity: 'common' as Rarity };
+    const nextAutoGold = typeof patch.autoGoldPickup === 'boolean' ? patch.autoGoldPickup : cur.autoGoldPickup ?? true;
+    const validRarities: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'mythic'];
+    const nextRarity =
+      patch.minLootRarity && validRarities.includes(patch.minLootRarity)
+        ? patch.minLootRarity
+        : cur.minLootRarity ?? 'common';
+    sp.state.lootSettings = { autoGoldPickup: nextAutoGold, minLootRarity: nextRarity };
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: `Loot settings saved (Auto-Gold: ${nextAutoGold ? 'ON' : 'OFF'}, Filter: ${nextRarity === 'common' ? 'All' : `${nextRarity.toUpperCase()}+`}).`,
+      tone: 'info'
+    });
+  }
+
+  private tickAutoGoldPickup(sp: ServerPlayer, zone: ZoneRuntime, nowMs: number): void {
+    if (sp.state.lootSettings?.autoGoldPickup === false) return;
+    if (zone.loot.size === 0) return;
+    const AUTO_GOLD_RADIUS = 2.4;
+    for (const loot of Array.from(zone.loot.values())) {
+      if (!loot.gold || loot.gold <= 0 || loot.item) continue;
+      if (Math.hypot(loot.x - sp.state.x, loot.y - sp.state.y) > AUTO_GOLD_RADIUS) continue;
+      sp.state.gold += loot.gold;
+      zone.loot.delete(loot.id);
+      sp.dirtySave = true;
+      this.emitEffect(zone.id, {
+        kind: 'loot',
+        fromX: loot.x,
+        fromY: loot.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: `+${loot.gold}g`,
+        color: '#f5cc62',
+        timestamp: nowMs
+      });
+    }
+  }
+
+  // ==================== FRIENDLY 1V1 PVP DUELS (VALENHOLD SPARRING) ====================
+
+  private handleDuelRequest(
+    sp: ServerPlayer,
+    targetPlayerId: string | undefined,
+    targetName: string | undefined,
+    nowMs: number
+  ): void {
+    if (sp.state.zoneId !== 'valenhold') {
+      sp.send({ type: 'toast', text: 'Friendly 1v1 Duels can only be started in Valenhold Haven!', tone: 'warning' });
+      return;
+    }
+    if (this.activeDuels.has(sp.state.id)) {
+      sp.send({ type: 'toast', text: 'You are already in a duel!', tone: 'warning' });
+      return;
+    }
+    const target =
+      (targetPlayerId ? this.players.get(targetPlayerId) : undefined) ??
+      (targetName ? this.findOnlinePlayerByName(targetName) : undefined);
+    if (!target || target.state.id === sp.state.id) {
+      sp.send({ type: 'toast', text: 'Target hero is not available for a duel.', tone: 'warning' });
+      return;
+    }
+    if (target.state.zoneId !== 'valenhold') {
+      sp.send({ type: 'toast', text: `${target.state.name} must be in Valenhold Haven to duel.`, tone: 'warning' });
+      return;
+    }
+    if (this.activeDuels.has(target.state.id)) {
+      sp.send({ type: 'toast', text: `${target.state.name} is already dueling someone else.`, tone: 'warning' });
+      return;
+    }
+    this.pendingDuelInvites.set(target.state.id, {
+      requesterId: sp.state.id,
+      targetId: target.state.id,
+      expiresAt: nowMs + 30_000
+    });
+    target.send({
+      type: 'duel_invite',
+      requesterId: sp.state.id,
+      requesterName: sp.state.name,
+      requesterLevel: sp.state.level,
+      requesterClassId: sp.state.classId
+    });
+    sp.send({ type: 'toast', text: `⚔ Duel challenge sent to ${target.state.name}!`, tone: 'info' });
+  }
+
+  private handleDuelRespond(sp: ServerPlayer, requesterId: string, accept: boolean, nowMs: number): void {
+    const invite = this.pendingDuelInvites.get(sp.state.id);
+    if (!invite || invite.requesterId !== requesterId || nowMs > invite.expiresAt) {
+      this.pendingDuelInvites.delete(sp.state.id);
+      sp.send({ type: 'toast', text: 'Duel challenge expired.', tone: 'info' });
+      return;
+    }
+    this.pendingDuelInvites.delete(sp.state.id);
+    const requester = this.players.get(requesterId);
+    if (!requester) return;
+
+    if (!accept) {
+      requester.send({ type: 'toast', text: `${sp.state.name} declined your duel challenge.`, tone: 'info' });
+      sp.send({ type: 'toast', text: `Declined duel challenge from ${requester.state.name}.`, tone: 'info' });
+      return;
+    }
+
+    if (
+      sp.state.zoneId !== 'valenhold' ||
+      requester.state.zoneId !== 'valenhold' ||
+      this.activeDuels.has(sp.state.id) ||
+      this.activeDuels.has(requester.state.id)
+    ) {
+      sp.send({ type: 'toast', text: 'Both heroes must be free in Valenhold Haven to start a duel.', tone: 'warning' });
+      return;
+    }
+
+    requester.state.hp = requester.state.maxHp;
+    requester.state.mp = requester.state.maxMp;
+    requester.state.activeMountId = null;
+    sp.state.hp = sp.state.maxHp;
+    sp.state.mp = sp.state.maxMp;
+    sp.state.activeMountId = null;
+
+    const duel: ServerDuelSession = {
+      id: generateId(),
+      p1Id: requester.state.id,
+      p2Id: sp.state.id,
+      startsAt: nowMs + 3000,
+      lastCountdownSec: 3
+    };
+    this.activeDuels.set(duel.p1Id, duel);
+    this.activeDuels.set(duel.p2Id, duel);
+    requester.state.activeDuelOpponentId = sp.state.id;
+    sp.state.activeDuelOpponentId = requester.state.id;
+
+    requester.send({
+      type: 'duel_state',
+      active: true,
+      opponentId: sp.state.id,
+      opponentName: sp.state.name,
+      phase: 'countdown',
+      countdownSec: 3
+    });
+    sp.send({
+      type: 'duel_state',
+      active: true,
+      opponentId: requester.state.id,
+      opponentName: requester.state.name,
+      phase: 'countdown',
+      countdownSec: 3
+    });
+    this.emitEffect('valenhold', {
+      kind: 'aoe',
+      fromX: requester.state.x,
+      fromY: requester.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      radius: 1.4,
+      text: 'DUEL: 3...',
+      color: '#facc15',
+      timestamp: nowMs
+    });
+  }
+
+  private handleDuelForfeit(sp: ServerPlayer, nowMs: number): void {
+    this.forfeitDuelIfActive(sp, 'forfeited', nowMs);
+  }
+
+  private forfeitDuelIfActive(loser: ServerPlayer, reason: string, nowMs: number): void {
+    const duel = this.activeDuels.get(loser.state.id);
+    if (!duel) return;
+    const winnerId = duel.p1Id === loser.state.id ? duel.p2Id : duel.p1Id;
+    const winner = this.players.get(winnerId);
+    this.finishDuel(duel, winner ?? null, loser, `${loser.state.name} ${reason}`, nowMs);
+  }
+
+  private tickDuels(nowMs: number): void {
+    for (const [targetId, inv] of Array.from(this.pendingDuelInvites.entries())) {
+      if (nowMs > inv.expiresAt) this.pendingDuelInvites.delete(targetId);
+    }
+    const visited = new Set<string>();
+    for (const duel of Array.from(this.activeDuels.values())) {
+      if (visited.has(duel.id)) continue;
+      visited.add(duel.id);
+      const p1 = this.players.get(duel.p1Id);
+      const p2 = this.players.get(duel.p2Id);
+      if (!p1 || !p2 || p1.state.zoneId !== 'valenhold' || p2.state.zoneId !== 'valenhold') {
+        this.finishDuel(
+          duel,
+          p1 && p1.state.zoneId === 'valenhold' ? p1 : p2 && p2.state.zoneId === 'valenhold' ? p2 : null,
+          null,
+          'Opponent left Valenhold',
+          nowMs
+        );
+        continue;
+      }
+      if (nowMs < duel.startsAt) {
+        const sec = Math.max(1, Math.ceil((duel.startsAt - nowMs) / 1000));
+        if (sec !== duel.lastCountdownSec) {
+          duel.lastCountdownSec = sec;
+          p1.send({ type: 'duel_state', active: true, opponentId: p2.state.id, opponentName: p2.state.name, phase: 'countdown', countdownSec: sec });
+          p2.send({ type: 'duel_state', active: true, opponentId: p1.state.id, opponentName: p1.state.name, phase: 'countdown', countdownSec: sec });
+        }
+      } else if (duel.lastCountdownSec > 0) {
+        duel.lastCountdownSec = 0;
+        p1.send({ type: 'duel_state', active: true, opponentId: p2.state.id, opponentName: p2.state.name, phase: 'fighting', countdownSec: 0 });
+        p2.send({ type: 'duel_state', active: true, opponentId: p1.state.id, opponentName: p1.state.name, phase: 'fighting', countdownSec: 0 });
+        this.emitEffect('valenhold', {
+          kind: 'levelup',
+          fromX: p1.state.x,
+          fromY: p1.state.y,
+          toX: p2.state.x,
+          toY: p2.state.y,
+          text: '⚔ FIGHT!',
+          color: '#fb923c',
+          timestamp: nowMs
+        });
+      }
+    }
+  }
+
+  private getActiveFightingDuelOpponent(attacker: ServerPlayer, nowMs: number): ServerPlayer | null {
+    const duel = this.activeDuels.get(attacker.state.id);
+    if (!duel || nowMs < duel.startsAt) return null;
+    const oppId = duel.p1Id === attacker.state.id ? duel.p2Id : duel.p1Id;
+    const opp = this.players.get(oppId);
+    if (!opp || opp.state.zoneId !== attacker.state.zoneId || attacker.state.zoneId !== 'valenhold') return null;
+    return opp;
+  }
+
+  private tryApplyDuelMeleeHit(
+    attacker: ServerPlayer,
+    zone: ZoneRuntime,
+    tx: number,
+    ty: number,
+    attackRange: number,
+    nowMs: number
+  ): boolean {
+    const defender = this.getActiveFightingDuelOpponent(attacker, nowMs);
+    if (!defender) return false;
+    const dx = defender.state.x - attacker.state.x;
+    const dy = defender.state.y - attacker.state.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > attackRange + 0.55) return false;
+    const dot = dist <= 0.001 ? 1 : (dx / dist) * tx + (dy / dist) * ty;
+    if (dist > 0.9 && dot < 0.25) return false;
+    this.applyDuelDamage(attacker, defender, zone, 1, 0, nowMs);
+    return true;
+  }
+
+  private tryApplyDuelProjectileHit(
+    attacker: ServerPlayer,
+    zone: ZoneRuntime,
+    proj: ServerProjectile,
+    nowMs: number
+  ): boolean {
+    const defender = this.getActiveFightingDuelOpponent(attacker, nowMs);
+    if (!defender || proj.hitIds.has(defender.state.id)) return false;
+    const hitDist = proj.radius + 0.55;
+    if (Math.hypot(proj.x - defender.state.x, proj.y - defender.state.y) > hitDist) return false;
+    proj.hitIds.add(defender.state.id);
+    this.applyDuelDamage(attacker, defender, zone, proj.powerMultiplier, proj.extraCrit, nowMs);
+    return true;
+  }
+
+  private applyDuelDamage(
+    attacker: ServerPlayer,
+    defender: ServerPlayer,
+    zone: ZoneRuntime,
+    powerMultiplier: number,
+    extraCrit: number,
+    nowMs: number
+  ): void {
+    const duel = this.activeDuels.get(attacker.state.id);
+    if (!duel) return;
+    if (nowMs < defender.state.invulnUntil) return;
+    const defStats = computePlayerStats(defender.state, nowMs);
+    const roll = rollPlayerDamage(attacker.state, defStats.defense, {
+      powerMultiplier: powerMultiplier * 0.65,
+      extraCritChance: extraCrit,
+      rng: this.rng,
+      nowMs
+    });
+    const finalDmg = Math.max(1, Math.round(roll.damage));
+    let rem = finalDmg;
+    if (defender.state.shieldHp > 0) {
+      const absorbed = Math.min(defender.state.shieldHp, rem);
+      defender.state.shieldHp -= absorbed;
+      rem -= absorbed;
+    }
+    const nextHp = defender.state.hp - rem;
+    this.emitEffect(zone.id, {
+      kind: 'damage',
+      fromX: attacker.state.x,
+      fromY: attacker.state.y,
+      toX: defender.state.x,
+      toY: defender.state.y,
+      value: finalDmg,
+      text: roll.isCrit ? `CRIT ${finalDmg}!` : `${finalDmg}`,
+      color: roll.isCrit ? '#ffd54f' : '#fb7185',
+      timestamp: nowMs
+    });
+
+    if (nextHp <= 1) {
+      defender.state.hp = 1;
+      this.finishDuel(duel, attacker, defender, `${attacker.state.name} won the duel!`, nowMs);
+    } else {
+      defender.state.hp = nextHp;
+    }
+  }
+
+  private finishDuel(
+    duel: ServerDuelSession,
+    winner: ServerPlayer | null,
+    loser: ServerPlayer | null,
+    reason: string,
+    nowMs: number
+  ): void {
+    this.activeDuels.delete(duel.p1Id);
+    this.activeDuels.delete(duel.p2Id);
+    const p1 = this.players.get(duel.p1Id);
+    const p2 = this.players.get(duel.p2Id);
+    for (const sp of [p1, p2]) {
+      if (!sp) continue;
+      sp.state.activeDuelOpponentId = null;
+      sp.state.hp = sp.state.maxHp;
+      sp.state.mp = sp.state.maxMp;
+      sp.dirtySave = true;
+    }
+    if (winner && loser && winner.state.id !== loser.state.id) {
+      winner.state.duelWins = (winner.state.duelWins ?? 0) + 1;
+      loser.state.duelLosses = (loser.state.duelLosses ?? 0) + 1;
+    }
+    const winnerName = winner?.state.name;
+    for (const sp of [p1, p2]) {
+      if (!sp) continue;
+      sp.send({ type: 'duel_state', active: false, winnerName, reason });
+      sp.send({
+        type: 'toast',
+        text: winnerName ? `⚔ Duel Finished! ${winnerName} wins! (Both heroes healed to full.)` : `Duel ended: ${reason}`,
+        tone: winnerName && sp.state.id === winner?.state.id ? 'success' : 'info'
+      });
+    }
+    if (winner && winner.state.zoneId === 'valenhold') {
+      this.emitEffect('valenhold', {
+        kind: 'levelup',
+        fromX: winner.state.x,
+        fromY: winner.state.y,
+        toX: winner.state.x,
+        toY: winner.state.y,
+        text: `🏆 ${winner.state.name} WINS!`,
+        color: '#facc15',
+        timestamp: nowMs
+      });
+    }
+  }
+
   private handleChat(sp: ServerPlayer, channel: 'global' | 'party' | 'guild', rawText: string, nowMs: number): void {
     const text = rawText.trim().slice(0, 180);
     if (!text) return;
@@ -9028,7 +9634,11 @@ export class GameWorld {
         cape: target.state.equipment.cape?.templateId,
         gloves: target.state.equipment.gloves?.templateId,
         amulet: target.state.equipment.amulet?.templateId
-      }
+      },
+      cosmetics: target.state.cosmetics ? { ...target.state.cosmetics } : undefined,
+      titleLabel: getEquippedTitleDef(target.state)?.label ?? null,
+      duelWins: target.state.duelWins ?? 0,
+      duelLosses: target.state.duelLosses ?? 0
     };
     sp.send({ type: 'player_inspect', snapshot });
   }
@@ -9592,6 +10202,7 @@ export class GameWorld {
     this.updateWorldBoss(nowMs);
     this.updateMiniWorldEvent(nowMs);
     this.tickPartyReadyChecks(nowMs);
+    this.tickDuels(nowMs);
 
     for (const sp of this.players.values()) {
       const zone = this.getZoneForPlayer(sp);
@@ -9617,6 +10228,7 @@ export class GameWorld {
     if (sp.state.buffs.length > 0) {
       sp.state.buffs = sp.state.buffs.filter((b) => b.expiresAt > nowMs);
     }
+    this.tickAutoGoldPickup(sp, zone, nowMs);
     this.tickCompanionPet(sp, zone, nowMs);
 
     const stickActive = Math.hypot(sp.stickVx, sp.stickVy) >= 0.05;
@@ -9976,6 +10588,8 @@ export class GameWorld {
           sp.state.targetId = targetMon.id;
         }
         this.applyDamageToMonster(sp, zone, targetMon, 1, 0, '#f5efe6', nowMs, false, stickActive);
+      } else {
+        this.tryApplyDuelMeleeHit(sp, zone, tx, ty, stats.attackRange, nowMs);
       }
       return;
     }
@@ -10049,6 +10663,10 @@ export class GameWorld {
     if (proj.ownerKind === 'player') {
       const ownerSp = this.players.get(proj.ownerId);
       if (!ownerSp || ownerSp.state.zoneId !== zone.id) {
+        zone.projectiles.delete(proj.id);
+        return false;
+      }
+      if (this.tryApplyDuelProjectileHit(ownerSp, zone, proj, nowMs)) {
         zone.projectiles.delete(proj.id);
         return false;
       }
@@ -11560,6 +12178,9 @@ export class GameWorld {
           gloves: sp.state.equipment.gloves?.templateId,
           amulet: sp.state.equipment.amulet?.templateId
         },
+        cosmetics: sp.state.cosmetics ? { ...sp.state.cosmetics } : undefined,
+        titleLabel: getEquippedTitleDef(sp.state)?.label ?? null,
+        activeDuelOpponentId: sp.state.activeDuelOpponentId ?? null,
         activePetId: sp.state.activePetId ?? null,
         activeMountId: sp.state.activeMountId ?? null,
         isAttacking: sp.state.isAttacking,

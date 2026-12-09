@@ -463,7 +463,8 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
         { level: 12, id: 'valen_greatsword', note: '1st Job Knight steel longsword (Ashen Ruins)' },
         { level: 14, id: 'moonlit_claymore', note: 'Moonlit Crypt relic blade (14 STR)' },
         { level: 15, id: 'scorpion_fang_blade', note: 'Sunscorched Dunes scimitar (Hero Lv.15)' },
-        { level: 22, id: 'glacier_greatsword', note: 'Frostpeak Summit claymore (Hero Lv.22)' }
+        { level: 22, id: 'glacier_greatsword', note: 'Frostpeak Summit claymore (Hero Lv.22)' },
+        { level: SUBCLASS_UNLOCK_LEVEL, id: 'caldera_sunblade', note: 'Obsidian Caldera 2nd Job greatsword (Hero Lv.30)' }
       ]
     },
     magic: {
@@ -477,7 +478,8 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
         { level: 12, id: 'frostweave_spire', note: '1st Job Wizard crystal spire (Ashen Ruins)' },
         { level: 14, id: 'archlich_scepter', note: 'Sunken Sanctum relic scepter (14 INT)' },
         { level: 15, id: 'solaris_rod', note: 'Sunscorched Dunes sun-crystal rod (Hero Lv.15)' },
-        { level: 22, id: 'glacier_longstaff', note: 'Frostpeak Summit frost spire (Hero Lv.22)' }
+        { level: 22, id: 'glacier_longstaff', note: 'Frostpeak Summit frost spire (Hero Lv.22)' },
+        { level: SUBCLASS_UNLOCK_LEVEL, id: 'caldera_emberstaff', note: 'Obsidian Caldera 2nd Job staff (Hero Lv.30)' }
       ]
     },
     distance: {
@@ -491,7 +493,8 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
         { level: 12, id: 'windrunner_longbow', note: '1st Job Bowman longbow (Ashen Ruins)' },
         { level: 14, id: 'eclipse_warbow', note: 'Masterwork warbow (14 DEX)' },
         { level: 15, id: 'dune_recurve', note: 'Sunscorched Dunes horn recurve (Hero Lv.15)' },
-        { level: 22, id: 'aurora_greatbow', note: 'Frostpeak Summit greatbow (Hero Lv.22)' }
+        { level: 22, id: 'aurora_greatbow', note: 'Frostpeak Summit greatbow (Hero Lv.22)' },
+        { level: SUBCLASS_UNLOCK_LEVEL, id: 'caldera_ashbow', note: 'Obsidian Caldera 2nd Job bow (Hero Lv.30)' }
       ]
     },
     defense: {
@@ -503,7 +506,8 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
         { level: 1, id: 'squire_hauberk', note: 'Starter tunic / robe / jerkin (Beginner usable)' },
         { level: FIRST_JOB_UNLOCK_LEVEL, id: 'oak_buckler', note: '1st Job Knight starter shield (Hero Lv.10)' },
         { level: FIRST_JOB_UNLOCK_LEVEL, id: 'aegis_kite', note: 'Heavy Knight dungeon shield (1st Job)' },
-        { level: 4, id: 'warden_plate', note: 'Crypt Warden Cuirass (Set piece)' }
+        { level: 4, id: 'warden_plate', note: 'Crypt Warden Cuirass (Set piece)' },
+        { level: SUBCLASS_UNLOCK_LEVEL, id: 'caldera_obsidian_plate', note: 'Obsidian Caldera 2nd Job cuirass (Hero Lv.30)' }
       ]
     }
   }[key];
@@ -515,7 +519,12 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
       name: ITEM_TEMPLATES[w.id]?.name ?? w.id,
       iconTemplateId: w.id,
       detail: w.note,
-      location: w.level >= FIRST_JOB_UNLOCK_LEVEL ? `Requires 1st Job (Hero Lv.${FIRST_JOB_UNLOCK_LEVEL})` : 'Available to Beginners'
+      location:
+        w.level >= SUBCLASS_UNLOCK_LEVEL
+          ? `Requires 2nd Job (Hero Lv.${SUBCLASS_UNLOCK_LEVEL})`
+          : w.level >= FIRST_JOB_UNLOCK_LEVEL
+            ? `Requires 1st Job (Hero Lv.${FIRST_JOB_UNLOCK_LEVEL})`
+            : 'Available to Beginners'
     })),
     {
       level: 4,

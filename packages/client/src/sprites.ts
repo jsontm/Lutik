@@ -379,6 +379,7 @@ function drawNpc32(
     | 'instructor_knight'
     | 'instructor_wizard'
     | 'instructor_ranger'
+    | 'stylist'
 ): HTMLCanvasElement {
   const c = makeCanvas(32, 32, (ctx) => {
     // Grounded boots on bottom row 27..30 (outline on row 31)
@@ -670,6 +671,25 @@ function drawNpc32(
       px(ctx, 11, 8, '#ecc19c', 10, 5);
       px(ctx, 13, 10, '#1c1917', 2, 2);
       px(ctx, 18, 10, '#1c1917', 2, 2);
+    } else if (role === 'stylist') {
+      // Mira the Royal Stylist: Plum velvet dress, gold ribbon sash, silver shears & rose-tinted hair
+      px(ctx, 8, 14, '#7e22ce', 16, 12);
+      px(ctx, 10, 14, '#a855f7', 12, 9);
+      px(ctx, 10, 19, '#facc15', 12, 2); // golden ribbon sash
+      px(ctx, 14, 19, '#fef08a', 4, 2);
+      px(ctx, 9, 24, '#581c87', 14, 3);
+      // Silver stylist shears held at right hand
+      px(ctx, 23, 13, '#e2e8f0', 2, 6);
+      px(ctx, 25, 14, '#cbd5e1', 2, 5);
+      px(ctx, 24, 19, '#facc15', 3, 2);
+      // Flowing rose-magenta styled hair & pearl hairpin
+      px(ctx, 9, 4, '#ec4899', 14, 5);
+      px(ctx, 8, 7, '#db2777', 16, 7);
+      px(ctx, 11, 4, '#fbcfe8', 6, 2);
+      px(ctx, 20, 6, '#fef08a', 2, 2); // pearl hairpin
+      px(ctx, 11, 8, '#f7d5b5', 10, 5);
+      px(ctx, 13, 10, '#1f1b18', 2, 2);
+      px(ctx, 18, 10, '#1f1b18', 2, 2);
     }
   });
 
@@ -1554,6 +1574,138 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     )
   );
 
+  // Obsidian Caldera: Magma Hound — Blazing volcanic wolfhound with glowing lava spine
+  m.set(
+    'caldera_magma_hound',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 6, 21, '#292524', 4, 8);
+        px(ctx, 12, 22, '#1c1917', 3, 7);
+        px(ctx, 20, 21, '#292524', 4, 8);
+        px(ctx, 7, 14, '#3f2e2b', 17, 9);
+        px(ctx, 9, 13, '#57362e', 13, 6);
+        // Glowing lava crest along back & blazing tail
+        px(ctx, 9, 11, '#f97316', 11, 3);
+        px(ctx, 11, 10, '#fde047', 6, 2);
+        px(ctx, 3, 11, '#ea580c', 5, 4);
+        px(ctx, 2, 9, '#fef08a', 3, 3);
+        // Snarling obsidian hound head
+        px(ctx, 20, 10, '#292524', 9, 8);
+        px(ctx, 22, 7, '#ea580c', 2, 4);
+        px(ctx, 26, 7, '#ea580c', 2, 4);
+        px(ctx, 25, 12, '#fef08a', 2, 2);
+        px(ctx, 26, 15, '#ef4444', 4, 2);
+      }),
+      '#1a0b08'
+    )
+  );
+
+  // Obsidian Caldera: Ash Sentinel — Basalt-armored knight wielding glowing magma claymore
+  m.set(
+    'caldera_ash_sentinel',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 10, 22, '#27272a', 4, 8);
+        px(ctx, 17, 22, '#27272a', 4, 8);
+        px(ctx, 9, 13, '#18181b', 14, 10);
+        px(ctx, 11, 14, '#3f3f46', 10, 7);
+        // Molten chest fissure
+        px(ctx, 14, 15, '#ef4444', 4, 5);
+        px(ctx, 15, 16, '#fde047', 2, 3);
+        // Spiked obsidian helm & glowing visor
+        px(ctx, 10, 4, '#27272a', 12, 9);
+        px(ctx, 9, 2, '#f97316', 2, 4);
+        px(ctx, 21, 2, '#f97316', 2, 4);
+        px(ctx, 12, 8, '#fde047', 8, 2);
+        // Volcanic magma greatsword
+        px(ctx, 24, 3, '#ef4444', 3, 17);
+        px(ctx, 25, 4, '#fef08a', 1, 14);
+        px(ctx, 22, 19, '#f59e0b', 7, 2);
+      }),
+      '#140909'
+    )
+  );
+
+  // Obsidian Caldera: Pyro Acolyte — Hooded flame cultist channeling floating ember orb
+  m.set(
+    'caldera_pyro_acolyte',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        px(ctx, 9, 13, '#450a0a', 14, 15);
+        px(ctx, 11, 14, '#7f1d1d', 10, 12);
+        px(ctx, 14, 15, '#f59e0b', 4, 11);
+        // Pointed crimson cult hood
+        px(ctx, 12, 3, '#7f1d1d', 8, 4);
+        px(ctx, 9, 6, '#450a0a', 14, 7);
+        px(ctx, 11, 8, '#18181b', 10, 5);
+        px(ctx, 13, 10, '#fde047', 2, 2);
+        px(ctx, 17, 10, '#fde047', 2, 2);
+        // Floating magma spell orb & charred staff
+        px(ctx, 24, 11, '#78350f', 2, 16);
+        px(ctx, 22, 6, '#f97316', 6, 6);
+        px(ctx, 23, 7, '#fef08a', 4, 4);
+      }),
+      '#1a0808'
+    )
+  );
+
+  // Obsidian Caldera: Infernal Behemoth — Towering magma-veined volcanic colossus boss
+  m.set(
+    'caldera_infernal_behemoth',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Massive basalt legs & wide fists
+        px(ctx, 8, 22, '#27272a', 6, 8);
+        px(ctx, 18, 22, '#27272a', 6, 8);
+        px(ctx, 3, 12, '#3f3f46', 6, 12);
+        px(ctx, 23, 12, '#3f3f46', 6, 12);
+        px(ctx, 4, 20, '#f97316', 4, 4);
+        px(ctx, 24, 20, '#f97316', 4, 4);
+        // Hulking magma-cracked torso
+        px(ctx, 7, 8, '#18181b', 18, 15);
+        px(ctx, 9, 10, '#27272a', 14, 11);
+        px(ctx, 12, 11, '#ef4444', 8, 8);
+        px(ctx, 14, 13, '#fde047', 4, 4);
+        // Crowned magma horns & blazing eyes
+        px(ctx, 7, 2, '#ea580c', 4, 6);
+        px(ctx, 21, 2, '#ea580c', 4, 6);
+        px(ctx, 11, 5, '#27272a', 10, 6);
+        px(ctx, 13, 7, '#fef08a', 2, 2);
+        px(ctx, 17, 7, '#fef08a', 2, 2);
+      }),
+      '#170707'
+    )
+  );
+
+  // World Boss 5: Ignis, Caldera Sovereign — Winged crimson-gold molten dragonlord!
+  m.set(
+    'wb_caldera_wyrm',
+    applyPixelOutline(
+      makeCanvas(32, 32, (ctx) => {
+        // Blazing volcanic dragon wings
+        px(ctx, 1, 6, '#991b1b', 9, 14);
+        px(ctx, 2, 8, '#f97316', 6, 9);
+        px(ctx, 22, 6, '#991b1b', 9, 14);
+        px(ctx, 24, 8, '#f97316', 6, 9);
+        // Coiled obsidian-crimson wyrm body & molten core
+        px(ctx, 9, 21, '#7f1d1d', 14, 8);
+        px(ctx, 11, 23, '#f59e0b', 10, 4);
+        px(ctx, 8, 11, '#450a0a', 16, 11);
+        px(ctx, 10, 12, '#dc2626', 12, 9);
+        px(ctx, 13, 14, '#fef08a', 6, 5);
+        // Crowned golden horns & sovereign dragon head
+        px(ctx, 8, 1, '#facc15', 3, 6);
+        px(ctx, 21, 1, '#facc15', 3, 6);
+        px(ctx, 14, 1, '#fb923c', 4, 4);
+        px(ctx, 10, 5, '#991b1b', 12, 8);
+        px(ctx, 11, 6, '#ef4444', 10, 5);
+        px(ctx, 12, 8, '#fef08a', 3, 2);
+        px(ctx, 17, 8, '#fef08a', 3, 2);
+      }),
+      '#1c0606'
+    )
+  );
+
   // Skeleton Swordsman (Meadows): Classic bleached skeleton holding steel sword & cracked wooden buckler!
   m.set(
     'skeleton_sword',
@@ -2305,6 +2457,17 @@ export class SpriteAtlas {
   public readonly monsterHitFlashes = new Map<string, HTMLCanvasElement>();
   public readonly npcs = new Map<string, HTMLCanvasElement>();
   public readonly objects: Map<string, HTMLCanvasElement>;
+  private readonly monsterIconUrlCache = new Map<string, string>();
+
+  getMonsterIconDataUrl(spriteKey: string): string {
+    const cached = this.monsterIconUrlCache.get(spriteKey);
+    if (cached) return cached;
+    const canvas = this.monsters.get(spriteKey) ?? this.monsters.get('slime_green');
+    if (!canvas) return '';
+    const url = canvas.toDataURL();
+    this.monsterIconUrlCache.set(spriteKey, url);
+    return url;
+  }
 
   constructor() {
     this.tileAtlas = buildTileAtlas();
@@ -2352,6 +2515,7 @@ export class SpriteAtlas {
     this.npcs.set('npc_instructor_knight', drawNpc32('instructor_knight'));
     this.npcs.set('npc_instructor_wizard', drawNpc32('instructor_wizard'));
     this.npcs.set('npc_instructor_ranger', drawNpc32('instructor_ranger'));
+    this.npcs.set('npc_stylist', drawNpc32('stylist'));
 
     this.monsters = buildMonsters32();
     for (const [key, spriteCanvas] of this.monsters.entries()) {

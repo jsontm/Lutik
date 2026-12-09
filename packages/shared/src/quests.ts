@@ -1247,6 +1247,8 @@ function getNpcServiceButtonLabel(npc: NpcState): string {
       return 'Open Grand Exchange (Player Market)';
     case 'job_instructor':
       return 'Open Job Advancement & Abilities';
+    case 'stylist':
+      return 'Open Wardrobe & Titles';
     default:
       return 'Continue';
   }

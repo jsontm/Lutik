@@ -518,6 +518,14 @@ class RetroAudio {
       lfoHz = 0.16;
       lfoDepth = 120;
       targetGain = 0.011;
+    } else if (biome === 'obsidian_caldera') {
+      // Deep molten caldera rumble & rising thermal updraft
+      filterType = 'lowpass';
+      baseFreq = 185;
+      q = 1.9;
+      lfoHz = 0.28;
+      lfoDepth = 85;
+      targetGain = 0.014;
     } else if (biome === 'ruins' || biome.startsWith('pq_') || biome.startsWith('rift_') || biome.startsWith('trial_')) {
       // Hollow subterranean dungeon/ruins draft
       filterType = 'lowpass';

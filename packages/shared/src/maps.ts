@@ -47,13 +47,13 @@ export function distanceToPortal(px: number, py: number, portal: PortalState): n
   return Math.hypot(cx - clampedX, cy - clampedY);
 }
 
-export type SignpostTheme = 'wood' | 'driftwood' | 'bone' | 'ice' | 'stone' | 'sandstone' | 'starlight';
+export type SignpostTheme = 'wood' | 'driftwood' | 'bone' | 'ice' | 'stone' | 'sandstone' | 'starlight' | 'obsidian';
 
 /**
  * Resolves the visual material theme for roadside portal signposts inside a zone.
  * Preserves classic weathered wood for the starting town & forest/meadow zones, while
  * matching ice, skeleton/crypt dungeons, quarry stone, desert sandstone, lakeside driftwood,
- * and starlight sanctum biomes to their surroundings.
+ * starlight sanctum, and volcanic obsidian biomes to their surroundings.
  */
 export function getZoneSignpostTheme(
   map: Pick<ZoneMapData, 'id' | 'tiles' | 'isInstance' | 'isProceduralRift'>
@@ -75,6 +75,8 @@ export function getZoneSignpostTheme(
       return 'sandstone';
     case 'starlight_cove':
       return 'starlight';
+    case 'obsidian_caldera':
+      return 'obsidian';
     default: {
       let cryptCount = 0;
       let sanctumCount = 0;
@@ -497,6 +499,16 @@ function buildValenhold(): ZoneBlueprint {
           sprite: 'npc_instructor_ranger',
           dialogue:
             'Trade your slingshot for true ashwood at Level 10 1st Job Bowman, and claim Sharpshooter or Windrunner at Level 30!'
+        },
+        {
+          id: 'npc_stylist',
+          name: 'Mira the Royal Stylist',
+          role: 'stylist',
+          x: 8,
+          y: 13,
+          sprite: 'npc_stylist',
+          dialogue:
+            'Care for a fresh haircut, dyed cloak trim, or to showcase your hard-earned Titles across Valenhold? Step right up!'
         }
       ],
       resourceNodes: [
@@ -2096,11 +2108,15 @@ function buildFrostpeakSummit(): ZoneBlueprint {
   tiles[4][3] = 'tree';
   tiles[4][24] = 'tree';
 
-  // Open southern passes (2 tiles wide each)
+  // Open southern passes (2 tiles wide each) & eastern volcanic ridge pass to Obsidian Caldera
   tiles[19][5] = 'snow';
   tiles[19][6] = 'snow';
   tiles[19][21] = 'snow';
   tiles[19][22] = 'snow';
+  tiles[9][27] = 'stone';
+  tiles[10][27] = 'stone';
+  tiles[9][26] = 'stone';
+  tiles[10][26] = 'stone';
 
   return {
     map: {
@@ -2255,6 +2271,18 @@ function buildFrostpeakSummit(): ZoneBlueprint {
           rect: { minX: 20.9, maxX: 23.1, minY: 19.1, maxY: 20 },
           edge: 'south',
           style: 'path'
+        },
+        {
+          id: 'portal_frostpeak_caldera',
+          x: 26,
+          y: 10,
+          label: 'Obsidian Caldera (Lv. 30–40)',
+          targetZoneId: 'obsidian_caldera',
+          targetX: 2,
+          targetY: 10,
+          rect: { minX: 27.1, maxX: 28, minY: 8.9, maxY: 11.1 },
+          edge: 'east',
+          style: 'path'
         }
       ]
     },
@@ -2276,6 +2304,118 @@ function buildFrostpeakSummit(): ZoneBlueprint {
   };
 }
 
+function buildObsidianCaldera(): ZoneBlueprint {
+  const w = 28;
+  const h = 20;
+  const tiles = makeGrid(w, h, 'floor_crypt', 'wall');
+
+  // Volcanic obsidian highway from west entrance across the magma basin
+  paintRect(tiles, 1, 9, 10, 11, 'stone');
+  paintRect(tiles, 10, 4, 24, 15, 'floor_crypt');
+  paintRect(tiles, 13, 8, 19, 12, 'stone'); // Central Caldera Boss Crucible
+
+  // Glowing molten magma pools framing the arena (rendered as glowing lava by caldera biome)
+  paintRect(tiles, 7, 3, 10, 5, 'water');
+  paintRect(tiles, 7, 14, 10, 16, 'water');
+  paintRect(tiles, 21, 3, 24, 5, 'water');
+  paintRect(tiles, 21, 14, 24, 16, 'water');
+
+  // Basalt pillars providing tactical cover against Pyro Acolyte volleys
+  tiles[6][13] = 'wall';
+  tiles[6][19] = 'wall';
+  tiles[13][13] = 'wall';
+  tiles[13][19] = 'wall';
+
+  // Open west pass back to Frostpeak Summit
+  tiles[9][0] = 'stone';
+  tiles[10][0] = 'stone';
+
+  return {
+    map: {
+      id: 'obsidian_caldera',
+      name: 'Obsidian Caldera',
+      subtitle: '2nd Job Volcanic Endgame • Lv. 30–40 Magma Hounds, Ash Sentinels & Behemoths',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 2,
+      spawnY: 10,
+      tiles,
+      npcs: [],
+      resourceNodes: [
+        {
+          id: 'campfire_caldera',
+          kind: 'campfire',
+          tierId: 'campfire',
+          name: 'Caldera Watch Brazier',
+          x: 4,
+          y: 8,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        },
+        {
+          id: 'ore_starlight_caldera',
+          kind: 'ore_vein',
+          tierId: 'starlight_vein',
+          name: 'Caldera Starlight Vein (Lv.7)',
+          x: 4,
+          y: 13,
+          reqLevel: 7,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 26_000
+        },
+        {
+          id: 'herb_emberroot_caldera',
+          kind: 'herb_patch',
+          tierId: 'emberroot_patch',
+          name: 'Caldera Emberroot Patch (Lv.6)',
+          x: 6,
+          y: 7,
+          reqLevel: 6,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 20_000
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_caldera_frostpeak',
+          x: 1,
+          y: 10,
+          label: 'Frostpeak Summit (Lv. 22–30)',
+          targetZoneId: 'frostpeak_summit',
+          targetX: 25,
+          targetY: 10,
+          rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
+          edge: 'west',
+          style: 'path'
+        }
+      ]
+    },
+    spawns: [
+      // Melee & charger pack (dominant melee/charger feel)
+      { templateId: 'caldera_magma_hound', x: 11, y: 7 },
+      { templateId: 'caldera_magma_hound', x: 12, y: 14 },
+      { templateId: 'caldera_magma_hound', x: 18, y: 6 },
+      { templateId: 'caldera_ash_sentinel', x: 14, y: 10 },
+      { templateId: 'caldera_ash_sentinel', x: 19, y: 13 },
+      { templateId: 'caldera_ash_sentinel', x: 23, y: 9 },
+      // Ranged flame casters
+      { templateId: 'caldera_pyro_acolyte', x: 16, y: 5 },
+      { templateId: 'caldera_pyro_acolyte', x: 24, y: 12 },
+      // Elite/Boss volcanic titans
+      { templateId: 'caldera_infernal_behemoth', x: 21, y: 8 },
+      { templateId: 'caldera_infernal_behemoth', x: 17, y: 15 }
+    ]
+  };
+}
+
 export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = {
   valenhold: buildValenhold(),
   mirrorlake: buildMirrorlake(),
@@ -2285,7 +2425,8 @@ export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = {
   meadows: buildMeadows(),
   ruins: buildRuins(),
   sunscorched_dunes: buildSunscorchedDunes(),
-  frostpeak_summit: buildFrostpeakSummit()
+  frostpeak_summit: buildFrostpeakSummit(),
+  obsidian_caldera: buildObsidianCaldera()
 };
 
 export function createPqMapTemplate(templateId: string, instanceId: string): ZoneBlueprint {

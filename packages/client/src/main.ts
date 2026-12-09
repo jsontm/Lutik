@@ -264,7 +264,27 @@ function setMinimapScalePref(scale: number): void {
   }
 }
 
+const SHOW_WEATHER_STORAGE_KEY = 'lutik.settings.showWeather';
+
+function readShowWeatherPref(): boolean {
+  try {
+    return window.localStorage.getItem(SHOW_WEATHER_STORAGE_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+function setShowWeatherPref(enabled: boolean): void {
+  renderer.showWeather = enabled;
+  try {
+    window.localStorage.setItem(SHOW_WEATHER_STORAGE_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // ignore storage errors
+  }
+}
+
 renderer.showMinimap = readShowMinimapPref();
+renderer.showWeather = readShowWeatherPref();
 renderer.minimapScale = readMinimapScalePref();
 syncLobbyMinimapControls();
 
@@ -342,6 +362,7 @@ const hudBuffs = document.getElementById('hud-buffs')!;
 const buffPopover = document.getElementById('buff-popover')!;
 const inviteBanner = document.getElementById('invite-banner')!;
 const readyCheckBanner = document.getElementById('ready-check-banner')!;
+const duelBanner = document.getElementById('duel-banner')!;
 const toolSwapPill = document.getElementById('tool-swap-pill')!;
 const zoneTransitionOverlay = document.getElementById('zone-transition-overlay')!;
 const zoneTransitionTitle = document.getElementById('zone-transition-title')!;
@@ -367,6 +388,65 @@ let lastToolSwapSig = '';
 let lastReadyCheckSig = '';
 let lastChimingReadyCheckId: string | null = null;
 let zoneFadeHideTimer: number | null = null;
+let characterSubTab: 'gear' | 'style' = 'gear';
+let pendingDuelInvite: {
+  requesterId: string;
+  requesterName: string;
+  requesterLevel: number;
+  requesterClassId: ClassId;
+} | null = null;
+let activeDuelHud: {
+  opponentName: string;
+  phase: 'countdown' | 'fighting';
+  countdownSec: number;
+} | null = null;
+
+function updateDuelBanner(): void {
+  if (pendingDuelInvite) {
+    const inv = pendingDuelInvite;
+    duelBanner.hidden = false;
+    duelBanner.innerHTML = `
+      <div class="ready-check-head">
+        <strong>⚔ Duel Challenge: ${inv.requesterName} (Lv.${inv.requesterLevel})</strong>
+      </div>
+      <div class="ready-check-actions">
+        <button type="button" class="btn-primary btn-xs" id="btn-duel-accept">✓ Accept</button>
+        <button type="button" class="btn-danger btn-xs" id="btn-duel-decline">✕ Decline</button>
+      </div>
+    `;
+    duelBanner.querySelector<HTMLButtonElement>('#btn-duel-accept')?.addEventListener('click', () => {
+      network.send({ type: 'duel_respond', requesterId: inv.requesterId, accept: true });
+      pendingDuelInvite = null;
+      updateDuelBanner();
+    });
+    duelBanner.querySelector<HTMLButtonElement>('#btn-duel-decline')?.addEventListener('click', () => {
+      network.send({ type: 'duel_respond', requesterId: inv.requesterId, accept: false });
+      pendingDuelInvite = null;
+      updateDuelBanner();
+    });
+    return;
+  }
+  if (activeDuelHud) {
+    const d = activeDuelHud;
+    duelBanner.hidden = false;
+    const statusText =
+      d.phase === 'countdown'
+        ? `⚔ Duel vs ${d.opponentName} — Starting in ${d.countdownSec}s...`
+        : `⚔ DUELING ${d.opponentName}! (Non-lethal — ends at 1 HP)`;
+    duelBanner.innerHTML = `
+      <div class="ready-check-head">
+        <strong>${statusText}</strong>
+        <button type="button" class="btn-danger btn-xs" id="btn-duel-forfeit">Forfeit</button>
+      </div>
+    `;
+    duelBanner.querySelector<HTMLButtonElement>('#btn-duel-forfeit')?.addEventListener('click', () => {
+      network.send({ type: 'duel_forfeit' });
+    });
+    return;
+  }
+  duelBanner.hidden = true;
+  duelBanner.innerHTML = '';
+}
 
 function triggerZoneTransition(zoneName: string, subtitle?: string, zoneId?: string): void {
   if (zoneFadeHideTimer !== null) {
@@ -382,7 +462,8 @@ function triggerZoneTransition(zoneName: string, subtitle?: string, zoneId?: str
     ironpeak: 'radial-gradient(circle at 50% 45%, rgba(56, 36, 24, 0.46), rgba(12, 10, 9, 0.86))',
     ruins: 'radial-gradient(circle at 50% 45%, rgba(54, 18, 18, 0.5), rgba(12, 7, 8, 0.88))',
     sunscorched_dunes: 'radial-gradient(circle at 50% 45%, rgba(66, 44, 16, 0.46), rgba(16, 11, 6, 0.85))',
-    frostpeak_summit: 'radial-gradient(circle at 50% 45%, rgba(22, 52, 78, 0.46), rgba(8, 16, 26, 0.86))'
+    frostpeak_summit: 'radial-gradient(circle at 50% 45%, rgba(22, 52, 78, 0.46), rgba(8, 16, 26, 0.86))',
+    obsidian_caldera: 'radial-gradient(circle at 50% 45%, rgba(92, 22, 16, 0.54), rgba(16, 6, 6, 0.9))'
   };
   zoneTransitionOverlay.style.background =
     (zoneId && tintMap[zoneId]) || 'radial-gradient(circle at 50% 45%, rgba(20, 22, 32, 0.46), rgba(7, 9, 14, 0.86))';
@@ -1831,6 +1912,10 @@ network.subscribe((msg: ServerMessage) => {
       else if (msg.npc.role === 'exchange_clerk') openGameModal('market');
       else if (msg.npc.role === 'slayer_master') openGameModal('slayer');
       else if (msg.npc.role === 'job_instructor') openGameModal('talents');
+      else if (msg.npc.role === 'stylist') {
+        characterSubTab = 'style';
+        openGameModal('character');
+      }
       break;
 
     case 'npc_dialogue':
@@ -1896,6 +1981,31 @@ network.subscribe((msg: ServerMessage) => {
         expiresAt: Date.now() + 9500
       };
       updateToolSwapPill();
+      break;
+
+    case 'duel_invite':
+      pendingDuelInvite = {
+        requesterId: msg.requesterId,
+        requesterName: msg.requesterName,
+        requesterLevel: msg.requesterLevel,
+        requesterClassId: msg.requesterClassId
+      };
+      audio.playReadyCheckChime();
+      updateDuelBanner();
+      break;
+
+    case 'duel_state':
+      pendingDuelInvite = null;
+      if (msg.active) {
+        activeDuelHud = {
+          opponentName: msg.opponentName ?? 'Opponent',
+          phase: msg.phase ?? 'countdown',
+          countdownSec: msg.countdownSec ?? 0
+        };
+      } else {
+        activeDuelHud = null;
+      }
+      updateDuelBanner();
       break;
 
     case 'toast':
@@ -2151,7 +2261,8 @@ function showSignpostPopover(portal: PortalState): void {
     ice: '❄️',
     stone: '⛏️',
     sandstone: '🏜️',
-    starlight: '✨'
+    starlight: '✨',
+    obsidian: '🌋'
   };
 
   signpostPopover.dataset.signTheme = signTheme;
@@ -3774,7 +3885,10 @@ function buildModalContext(winId: ModalId): ModalContext {
     currentTrackVibe: track.vibe,
     zoomLabel: btnZoom.textContent || '100%',
     hudLayoutPref,
+    showWeather: renderer.showWeather,
+    characterSubTab,
     getNpcSpriteUrl,
+    getMonsterIconUrl: (spriteKey: string) => renderer.getMonsterIconUrl(spriteKey),
     send: (msg) => network.send(msg),
     onSelectForgeItem: (itemId: string) => {
       selectedForgeItemId = itemId;
@@ -3823,6 +3937,10 @@ function buildModalContext(winId: ModalId): ModalContext {
       }
       renderGameWindow('skills');
     },
+    onSetCharacterSubTab: (tab: 'gear' | 'style') => {
+      characterSubTab = tab;
+      renderGameWindow('character');
+    },
     onSelectHiscoresCategory: (category: HiscoreCategory) => {
       hiscoresCategory = category;
       network.send({ type: 'hiscores_query', category });
@@ -3860,6 +3978,10 @@ function buildModalContext(winId: ModalId): ModalContext {
     },
     onToggleMinimap: (enabled: boolean) => {
       setShowMinimapPref(enabled);
+      hapticTap(false);
+    },
+    onToggleWeather: (enabled: boolean) => {
+      setShowWeatherPref(enabled);
       hapticTap(false);
     },
     onChangeMinimapScale: (scale: number) => {

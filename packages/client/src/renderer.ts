@@ -14,6 +14,7 @@ import {
   getZoneSignpostTheme,
   hasQuestUnlock,
   isBoxWalkable,
+  meetsLootRarityFilter,
   MINING_ORE_TIERS,
   MOUNT_DEFS,
   moveContinuous,
@@ -176,8 +177,13 @@ export class WorldRenderer {
   public snapshot: ZoneSnapshot | null = null;
   public connected = true;
   public showMinimap = true;
+  public showWeather = true;
   public minimapScale = 1.0;
   public onFacingCandidateChange?: (monster: MonsterState | null) => void;
+
+  getMonsterIconUrl(spriteKey: string): string {
+    return this.atlas.getMonsterIconDataUrl(spriteKey);
+  }
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -838,6 +844,7 @@ export class WorldRenderer {
     const sceneryAtlas = this.atlas.sceneryAtlas;
     const isValenhold = this.map.id === 'valenhold';
     const isMeadows = this.map.id === 'meadows';
+    const isCaldera = this.map.id === 'obsidian_caldera';
     const waterFrame = Math.floor(now / 420) % tileAtlas.waterFrames.length;
     const fountainFrame = Math.floor(now / 320) % tileAtlas.fountainFrames.length;
     const brazierFrame = Math.floor(now / 180) % sceneryAtlas.brazierFrames.length;
@@ -886,6 +893,22 @@ export class WorldRenderer {
             ctx.drawImage(stoneVars[hash2d(x, y, 17) % stoneVars.length], x * ts, y * ts, ts + 0.5, ts + 0.5);
           }
           ctx.drawImage(tileAtlas.fountainFrames[fountainFrame], x * ts, y * ts, ts + 0.5, ts + 0.5);
+        } else if (groundTile === 'water' && isCaldera) {
+          // Glowing animated magma pool inside Obsidian Caldera
+          const dx = x * ts;
+          const dy = y * ts;
+          const pulse = 0.5 + 0.5 * Math.sin(now / 520 + (x * 1.1 + y * 0.9));
+          ctx.fillStyle = '#7c2d12';
+          ctx.fillRect(dx, dy, ts + 0.5, ts + 0.5);
+          ctx.fillStyle = '#c2410c';
+          ctx.fillRect(dx + 2, dy + 2, ts - 4, ts - 4);
+          ctx.fillStyle = pulse > 0.5 ? '#f97316' : '#ea580c';
+          const waveY = dy + Math.round(6 + ((now / 140 + x * 5 + y * 3) % (ts - 14)));
+          ctx.fillRect(dx + 4, waveY, ts - 8, 5);
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(dx + 7 + ((x * 7 + y * 5) % 10), waveY + 1, 7, 2);
+          ctx.fillStyle = '#291a16';
+          ctx.fillRect(dx + ((x * 11 + y * 3) % (ts - 8)), dy + ((x * 5 + y * 13) % (ts - 6)), 6, 3);
         } else {
           let tileImg: HTMLCanvasElement | undefined;
           if (groundTile === 'water') {
@@ -906,7 +929,7 @@ export class WorldRenderer {
           drawAutoEdge(x, y, tileAtlas.grassOverDirt, isGrassGround);
         } else if (groundTile === 'stone') {
           drawAutoEdge(x, y, tileAtlas.grassOverStone, isGrassGround);
-        } else if (groundTile === 'water') {
+        } else if (groundTile === 'water' && !isCaldera) {
           drawAutoEdge(x, y, tileAtlas.bankOverWater, (t) => t !== null && t !== 'water' && t !== 'bridge');
         }
 
@@ -1358,7 +1381,11 @@ export class WorldRenderer {
     }
 
     // Ground Loot with Unique Item Pixel Sprites & Diablo-Style Legendary Loot Beams
+    const minLootRarity = this.self?.lootSettings?.minLootRarity;
     for (const loot of this.snapshot.loot) {
+      if (loot.item && !meetsLootRarityFilter(loot.item.rarity, minLootRarity)) {
+        continue;
+      }
       const cx = (loot.x + 0.5) * ts;
       const cy = (loot.y + 0.5) * ts;
       const color = loot.gold ? '#ffd54f' : RARITY_TABLE[loot.rarity].color;
@@ -3055,7 +3082,8 @@ export class WorldRenderer {
         pose = walkPoses[walkFrameIdx % walkPoses.length];
       }
       const equippedLook = isSelf ? equipmentMapToAppearance(this.self.equipment) : p.equipped;
-      const sprite = getCharacterSprite(p.classId, pose, equippedLook);
+      const cosmeticLook = isSelf ? (this.self.cosmetics ?? p.cosmetics) : p.cosmetics;
+      const sprite = getCharacterSprite(p.classId, pose, equippedLook, cosmeticLook);
 
       const drawY = isWizard
         ? py - 8 - Math.sin(now / 280 + vp.x) * 2.6 - (isMoving ? 1.8 : 0)
@@ -3778,13 +3806,27 @@ export class WorldRenderer {
 
         const nameColor = isSelf ? '#f7e1a0' : isPartyMate ? '#82d7ff' : '#e8dfd0';
         const upgradeSuffix = p.weaponUpgrade > 0 ? ` +${p.weaponUpgrade}` : '';
-        this.drawWorldLabel(ctx, `${p.name} [${p.level}]${upgradeSuffix}`, px + ts / 2, barY - 5, nameColor);
+        const isDuelOpp = Boolean(this.self?.activeDuelOpponentId && p.id === this.self.activeDuelOpponentId);
+        const duelPrefix = isDuelOpp ? '⚔ ' : '';
+        this.drawWorldLabel(
+          ctx,
+          `${duelPrefix}${p.name} [${p.level}]${upgradeSuffix}`,
+          px + ts / 2,
+          barY - 5,
+          isDuelOpp ? '#fb923c' : nameColor
+        );
+        let topLabelY = barY - 19;
         if (p.guildTag) {
-          this.drawWorldLabel(ctx, `<${p.guildTag}>`, px + ts / 2, barY - 19, p.guildColor ?? '#f59e0b');
+          this.drawWorldLabel(ctx, `<${p.guildTag}>`, px + ts / 2, topLabelY, p.guildColor ?? '#f59e0b');
+          topLabelY -= 13;
+        }
+        const resolvedTitle = isSelf ? (p.titleLabel ?? null) : (p.titleLabel ?? null);
+        if (resolvedTitle) {
+          this.drawWorldLabel(ctx, `«${resolvedTitle}»`, px + ts / 2, topLabelY, '#fde68a');
         }
       });
 
-      let bubbleAnchorY = barY - (p.guildTag ? 32 : 22);
+      let bubbleAnchorY = barY - (p.guildTag ? 32 : 22) - (p.titleLabel ? 13 : 0);
       const bubbleKey = this.chatBubbles.has(p.id) ? p.id : this.chatBubbles.has(p.name) ? p.name : null;
       if (bubbleKey) {
         const bubble = this.chatBubbles.get(bubbleKey)!;
@@ -4481,6 +4523,19 @@ export class WorldRenderer {
         chevron: '#fde047',
         selectGlow: '#c084fc',
         glintRgb: '245, 235, 255'
+      },
+      obsidian: {
+        outline: '#14080a',
+        postLight: '#4a3a40',
+        postDark: '#261d21',
+        postTop: '#f97316',
+        boardFace: '#2e2428',
+        boardTop: '#fb923c',
+        boardBottom: '#1a1215',
+        etch: '#fde047',
+        chevron: '#ef4444',
+        selectGlow: '#f97316',
+        glintRgb: '254, 215, 170'
       }
     };
 
@@ -5106,32 +5161,39 @@ export class WorldRenderer {
     now: number,
     dtSec: number
   ): void {
+    if (!this.showWeather) return;
     const zoneId = this.map?.id ?? '';
     if (!zoneId) return;
 
-    const getPaletteForZone = (id: string): { colors: string[]; vx: number; vy: number; count: number; glow: boolean } => {
+    type WeatherShape = 'flake' | 'wisp' | 'ember' | 'sparkle' | 'petal';
+    const getPaletteForZone = (
+      id: string
+    ): { colors: string[]; vx: number; vy: number; count: number; glow: boolean; shape: WeatherShape } => {
       if (id === 'valenhold') {
-        return { colors: ['#fbcfe8', '#fde68a', '#f9a8d4'], vx: 14, vy: 18, count: 22, glow: false };
+        return { colors: ['#fbcfe8', '#fde68a', '#f9a8d4'], vx: 14, vy: 16, count: 22, glow: false, shape: 'petal' };
       }
       if (id === 'meadows') {
-        return { colors: ['#fef08a', '#dcfce7', '#ffffff'], vx: 18, vy: 9, count: 24, glow: false };
+        return { colors: ['#fef08a', '#dcfce7', '#86efac'], vx: 18, vy: 10, count: 24, glow: false, shape: 'petal' };
       }
       if (id === 'mirrorlake' || id === 'starlight_cove') {
-        return { colors: ['#bae6fd', '#7dd3fc', '#fef08a'], vx: 8, vy: -10, count: 24, glow: true };
+        return { colors: ['#bae6fd', '#7dd3fc', '#fef08a'], vx: 7, vy: -9, count: 24, glow: true, shape: 'sparkle' };
       }
       if (id === 'whisperwood') {
-        return { colors: ['#bef264', '#fde047', '#86efac'], vx: 6, vy: -8, count: 26, glow: true };
+        return { colors: ['#bef264', '#fde047', '#86efac'], vx: 6, vy: -8, count: 26, glow: true, shape: 'petal' };
       }
       if (id === 'ironpeak') {
-        return { colors: ['#fb923c', '#fde047', '#f87171'], vx: 12, vy: -26, count: 26, glow: true };
+        return { colors: ['#fb923c', '#fde047', '#f87171'], vx: 12, vy: -24, count: 24, glow: true, shape: 'ember' };
+      }
+      if (id === 'obsidian_caldera') {
+        return { colors: ['#ef4444', '#f97316', '#fde047'], vx: 14, vy: -36, count: 38, glow: true, shape: 'ember' };
       }
       if (id === 'sunscorched_dunes') {
-        return { colors: ['#fde68a', '#fbbf24', '#fed7aa'], vx: 36, vy: 8, count: 26, glow: false };
+        return { colors: ['#fde68a', '#fbbf24', '#fed7aa'], vx: 52, vy: 11, count: 28, glow: false, shape: 'wisp' };
       }
       if (id === 'frostpeak_summit') {
-        return { colors: ['#ffffff', '#e0f2fe', '#bae6fd'], vx: -16, vy: 34, count: 32, glow: false };
+        return { colors: ['#ffffff', '#e0f2fe', '#bae6fd'], vx: -18, vy: 36, count: 38, glow: false, shape: 'flake' };
       }
-      return { colors: ['#c084fc', '#86efac', '#94a3b8'], vx: 5, vy: -12, count: 22, glow: true };
+      return { colors: ['#c084fc', '#fb923c', '#94a3b8'], vx: 5, vy: -14, count: 22, glow: true, shape: 'ember' };
     };
 
     const cfg = getPaletteForZone(zoneId);
@@ -5152,17 +5214,44 @@ export class WorldRenderer {
     for (const pt of this.ambientParticles) {
       pt.x += (pt.vx + Math.sin(now / 900 + pt.phase) * 9) * dtSec;
       pt.y += (pt.vy + Math.cos(now / 1100 + pt.phase) * 5) * dtSec;
-      if (pt.x > viewW + 10) pt.x = -8;
-      if (pt.x < -10) pt.x = viewW + 8;
-      if (pt.y > viewH + 10) pt.y = -8;
-      if (pt.y < -10) pt.y = viewH + 8;
+      if (pt.x > viewW + 14) pt.x = -10;
+      if (pt.x < -14) pt.x = viewW + 10;
+      if (pt.y > viewH + 14) pt.y = -10;
+      if (pt.y < -14) pt.y = viewH + 10;
 
       const twinkle = cfg.glow
-        ? 0.32 + 0.45 * (0.5 + 0.5 * Math.sin(now / 380 + pt.phase * 2.1))
-        : 0.42 + 0.25 * (0.5 + 0.5 * Math.sin(now / 620 + pt.phase));
+        ? 0.34 + 0.48 * (0.5 + 0.5 * Math.sin(now / 360 + pt.phase * 2.1))
+        : 0.42 + 0.28 * (0.5 + 0.5 * Math.sin(now / 620 + pt.phase));
+      const rx = Math.round(pt.x);
+      const ry = Math.round(pt.y);
+      const sz = Math.round(pt.size);
       ctx.globalAlpha = twinkle;
       ctx.fillStyle = pt.color;
-      ctx.fillRect(Math.round(pt.x), Math.round(pt.y), Math.round(pt.size), Math.round(pt.size));
+
+      if (cfg.shape === 'flake') {
+        ctx.fillRect(rx, ry, sz, sz);
+        if (sz >= 3) {
+          ctx.globalAlpha = twinkle * 0.65;
+          ctx.fillRect(rx - 1, ry + 1, sz + 2, 1);
+          ctx.fillRect(rx + 1, ry - 1, 1, sz + 2);
+        }
+      } else if (cfg.shape === 'wisp') {
+        ctx.globalAlpha = twinkle * 0.55;
+        ctx.fillRect(rx, ry, sz * 4, Math.max(1, sz - 1));
+      } else if (cfg.shape === 'ember') {
+        ctx.globalAlpha = twinkle * 0.35;
+        ctx.fillRect(rx - 1, ry - 1, sz + 2, sz + 2);
+        ctx.globalAlpha = twinkle;
+        ctx.fillRect(rx, ry, sz, sz);
+      } else if (cfg.shape === 'sparkle') {
+        ctx.fillRect(rx, ry, sz, sz);
+        ctx.globalAlpha = twinkle * 0.55;
+        ctx.fillRect(rx - 2, ry + Math.floor(sz / 2), sz + 4, 1);
+        ctx.fillRect(rx + Math.floor(sz / 2), ry - 2, 1, sz + 4);
+      } else {
+        // Gentle fluttering petal / leaf / firefly
+        ctx.fillRect(rx, ry, sz + 1, Math.max(2, sz - 1));
+      }
     }
     ctx.restore();
   }
@@ -5271,7 +5360,9 @@ export class WorldRenderer {
               ? '#1e1924'
               : '#241e1a'
             : t === 'water'
-              ? '#24527a'
+              ? this.map.id === 'obsidian_caldera'
+                ? '#ea580c'
+                : '#24527a'
               : t === 'lava_crack'
                 ? '#c2410c'
                 : t === 'sand'
@@ -5473,6 +5564,26 @@ export class WorldRenderer {
         vineColor: '#4ade80',
         moteColor: 'rgba(186, 230, 253, 0.65)',
         aurora: id === 'starlight_cove',
+        stars: true
+      };
+    }
+    if (id === 'obsidian_caldera') {
+      return {
+        skyTop: '#16080b',
+        skyMid: '#3b1113',
+        skyBot: '#7c2414',
+        cloudMain: 'rgba(251, 146, 60, 0.22)',
+        cloudShade: 'rgba(127, 29, 29, 0.24)',
+        isletTop: '#33262b',
+        isletRock: '#1c1417',
+        lipTop: '#3f3036',
+        soilBand: '#291e22',
+        cliffLight: '#3f3238',
+        cliffMid: '#261d22',
+        cliffDark: '#140e12',
+        vineColor: '#f97316',
+        moteColor: 'rgba(251, 146, 60, 0.72)',
+        aurora: false,
         stars: true
       };
     }

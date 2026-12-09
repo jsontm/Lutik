@@ -24,7 +24,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     levelLabel: 'Combat Lv.22–30',
     kind: 'combat',
     accentColor: '#7dd3fc',
-    mapX: 50,
+    mapX: 46,
     mapY: 11,
     activities: ['Frost Yetis & Glacier Wyrms', 'Rime Knights (Lv.22+ Epic Gear)', 'Frostbloom Herbs & Runic Altar']
   },
@@ -36,8 +36,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     levelLabel: 'Safe • Mining',
     kind: 'skilling',
     accentColor: '#fb923c',
-    mapX: 20,
-    mapY: 22,
+    mapX: 18,
+    mapY: 24,
     activities: ['Mining (Copper → Starlight)', 'Rune Essence Monoliths', 'North Pass to Frostpeak']
   },
   {
@@ -48,8 +48,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     levelLabel: 'Safe • Woodcut',
     kind: 'skilling',
     accentColor: '#6ee787',
-    mapX: 80,
-    mapY: 22,
+    mapX: 74,
+    mapY: 33,
     activities: ['Woodcutting (Oak → Elderwood)', 'Moonpetal & Emberroot Herbs', 'Campfire Cooking']
   },
   {
@@ -84,8 +84,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     levelLabel: 'Combat Lv.1–9',
     kind: 'combat',
     accentColor: '#86efac',
-    mapX: 76,
-    mapY: 50,
+    mapX: 83,
+    mapY: 57,
     activities: ['Emerald Slimes & Wild Boars', 'Briar Spiders & Timber Wolves', 'Sunleaf Herb Patches']
   },
   {
@@ -122,8 +122,20 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'combat',
     accentColor: '#f59e0b',
     mapX: 86,
-    mapY: 82,
+    mapY: 84,
     activities: ['Dune Scorpions & Sand Djinns', 'Lv.15 Desert Weapons & Oasis Koi', 'Nomad Sage Zahra (Story Quest)']
+  },
+  {
+    id: 'obsidian_caldera',
+    name: 'Obsidian Caldera',
+    shortName: 'Caldera',
+    subtitle: '2nd Job Volcanic Endgame — Magma Hounds, Ash Sentinels & Infernal Behemoths',
+    levelLabel: 'Combat Lv.30–40',
+    kind: 'combat',
+    accentColor: '#ef4444',
+    mapX: 82,
+    mapY: 11,
+    activities: ['Lv.30+ 2nd Job Mythic Gear Drops', 'Infernal Behemoths & Ignis World Boss', 'Starlight Ore & Emberroot Herbs']
   }
 ];
 
@@ -142,7 +154,8 @@ export const WORLD_MAP_EDGES: Array<[string, string]> = [
   ['meadows', 'ruins'],
   ['ruins', 'sunscorched_dunes'],
   ['ironpeak', 'frostpeak_summit'],
-  ['sunscorched_dunes', 'frostpeak_summit']
+  ['sunscorched_dunes', 'frostpeak_summit'],
+  ['frostpeak_summit', 'obsidian_caldera']
 ];
 
 export const HOME_TELEPORT_COOLDOWN_MS = 90_000;
