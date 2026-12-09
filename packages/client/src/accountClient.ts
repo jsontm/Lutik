@@ -201,7 +201,7 @@ export async function onlineRestoreSession(
 
 export async function onlineCreateCharacter(
   session: ActiveAccountSession,
-  input: { name: string; classId: ClassId; slotIndex?: number }
+  input: { name: string; classId: ClassId; slotIndex?: number; skipTutorial?: boolean }
 ): Promise<{ character: CharacterSlotSummary; characters: CharacterSlotSummary[] }> {
   return apiFetch(session.serverBaseUrl, '/api/account/characters', {
     method: 'POST',

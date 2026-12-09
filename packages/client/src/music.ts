@@ -1258,7 +1258,7 @@ const TRACKS: Record<MusicTrackId, TrackComposition> = {
 export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrackId {
   if (!zoneId || zoneId === 'lobby') return 'lobby';
   const z = zoneId.toLowerCase();
-  if (z === 'valenhold' || z.includes('town') || z.includes('haven')) return 'valenhold';
+  if (z === 'valenhold' || z === 'tutorial_island' || z.includes('town') || z.includes('haven')) return 'valenhold';
   if (z === 'meadows' || z === 'goblin_outpost' || z.includes('meadow') || z.includes('plain')) return 'meadows';
   if (z === 'mirrorlake' || z.includes('lake') || z.includes('river') || z.includes('shore')) return 'mirrorlake';
   if (z === 'starlight_cove' || z.includes('cove') || z.includes('ocean') || z.includes('sea')) return 'starlight_cove';

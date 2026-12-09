@@ -7,6 +7,8 @@ import {
   MAX_CHARACTER_SLOTS,
   normalizeLoadedPlayer,
   OVERWORLD_BLUEPRINTS,
+  TUTORIAL_ISLAND_BLUEPRINT,
+  TUTORIAL_ISLAND_ZONE_ID,
   type AccountProfile,
   type AuthProvider,
   type CharacterSlotSummary,
@@ -71,6 +73,7 @@ export interface AccountStore extends CharacterStore {
     name: string;
     classId: ClassId;
     slotIndex?: number;
+    skipTutorial?: boolean;
   }): Promise<StoredCharacterRecord>;
   saveCharacterState(player: PlayerState): Promise<void>;
   deleteCharacter(accountId: string, characterId: string): Promise<boolean>;
@@ -93,7 +96,10 @@ export function toAccountProfile(rec: AccountRecord): AccountProfile {
 }
 
 export function toCharacterSummary(rec: StoredCharacterRecord): CharacterSlotSummary {
-  const zoneMeta = OVERWORLD_BLUEPRINTS[rec.state.zoneId];
+  const zoneMeta =
+    rec.state.zoneId === TUTORIAL_ISLAND_ZONE_ID
+      ? TUTORIAL_ISLAND_BLUEPRINT
+      : OVERWORLD_BLUEPRINTS[rec.state.zoneId];
   return {
     id: rec.id,
     slotIndex: rec.slotIndex,
@@ -251,6 +257,7 @@ export class MemoryAccountStore implements AccountStore {
     name: string;
     classId: ClassId;
     slotIndex?: number;
+    skipTutorial?: boolean;
   }): Promise<StoredCharacterRecord> {
     const acc = this.accounts.get(input.accountId);
     if (!acc) throw new StoreError(404, 'Account not found.');
@@ -265,7 +272,10 @@ export class MemoryAccountStore implements AccountStore {
     const existing = await this.listCharacters(input.accountId);
     const slotIndex = pickAvailableSlot(existing, acc.maxCharacterSlots, input.slotIndex);
     const now = Date.now();
-    const state = createNewPlayer(input.name, input.classId);
+    const state = createNewPlayer(input.name, input.classId, {
+      startOnTutorial: !input.skipTutorial,
+      skipTutorial: Boolean(input.skipTutorial)
+    });
     state.accountId = input.accountId;
     state.slotIndex = slotIndex;
 
@@ -443,6 +453,7 @@ export class FileAccountStore extends MemoryAccountStore {
     name: string;
     classId: ClassId;
     slotIndex?: number;
+    skipTutorial?: boolean;
   }): Promise<StoredCharacterRecord> {
     const res = await super.createCharacter(input);
     await this.persist();
@@ -679,6 +690,7 @@ export class PostgresAccountStore implements AccountStore {
     name: string;
     classId: ClassId;
     slotIndex?: number;
+    skipTutorial?: boolean;
   }): Promise<StoredCharacterRecord> {
     const acc = await this.getAccountById(input.accountId);
     if (!acc) throw new StoreError(404, 'Account not found.');
@@ -686,7 +698,10 @@ export class PostgresAccountStore implements AccountStore {
     const existing = await this.listCharacters(input.accountId);
     const slotIndex = pickAvailableSlot(existing, acc.maxCharacterSlots, input.slotIndex);
     const now = Date.now();
-    const state = createNewPlayer(input.name, input.classId);
+    const state = createNewPlayer(input.name, input.classId, {
+      startOnTutorial: !input.skipTutorial,
+      skipTutorial: Boolean(input.skipTutorial)
+    });
     state.accountId = input.accountId;
     state.slotIndex = slotIndex;
     const clean = cleanStateForSave(state);

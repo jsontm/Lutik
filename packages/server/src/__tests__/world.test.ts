@@ -100,6 +100,8 @@ import {
   TRIAL_INTERMISSION_MS,
   TRIAL_MOUNT_UNLOCK_WAVE,
   TRIAL_SKIN_UNLOCK_WAVE,
+  TUTORIAL_ISLAND_BLUEPRINT,
+  TUTORIAL_ISLAND_ZONE_ID,
   WORLD_BOSS_INITIAL_DELAY_MS,
   WORLD_BOSS_INTERVAL_MS,
   WORLD_BOSS_ROTATION,
@@ -831,9 +833,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(MONSTER_TEMPLATES.iron_golem.moveIntervalMs).toBe(1800);
     expect(MONSTER_TEMPLATES.iron_golem.respawnMs).toBe(29000);
     expect(MONSTER_TEMPLATES.caldera_magma_hound.respawnMs).toBe(28000);
-    // Every respawning non-dummy combat monster has a relaxed respawn timer (>= 17s)
+    // Every respawning non-dummy overworld combat monster has a relaxed respawn timer (>= 17s)
     for (const tpl of Object.values(MONSTER_TEMPLATES)) {
-      if (!tpl.isTrainingDummy && tpl.respawnMs > 0) {
+      if (!tpl.isTrainingDummy && tpl.respawnMs > 0 && !tpl.zoneTags.includes('tutorial_island')) {
         expect(tpl.respawnMs, `${tpl.id} respawnMs`).toBeGreaterThanOrEqual(17000);
       }
     }
@@ -6818,6 +6820,221 @@ describe('Lutik MMORPG Core Systems', () => {
     const bestiary = getBestiaryEntries(explorer);
     expect(bestiary.some((b) => b.templateId === 'meadow_skeleton' && b.primaryZoneTag === 'sunken_catacombs')).toBe(true);
     expect(bestiary.some((b) => b.templateId === 'caldera_infernal_behemoth' && b.primaryZoneTag === 'caldera_core')).toBe(true);
+  });
+
+  it('runs the one-way Starfall Isle Tutorial Island (move -> attack -> ability -> skills -> depart), supports skipping, and blocks returning forever', async () => {
+    // 1. Starfall Isle exists as a standalone blueprint and is excluded from the World Map & Bestiary
+    expect(TUTORIAL_ISLAND_BLUEPRINT.map.id).toBe(TUTORIAL_ISLAND_ZONE_ID);
+    expect(OVERWORLD_BLUEPRINTS[TUTORIAL_ISLAND_ZONE_ID]).toBeUndefined();
+    expect(WORLD_MAP_ZONES.some((z) => z.id === TUTORIAL_ISLAND_ZONE_ID)).toBe(false);
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const ranger = await world.addPlayer('NewArcher', 'ranger', (m) => msgs.push(m), { startOnTutorial: true });
+
+    expect(ranger.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
+    expect(ranger.equipment.weapon?.templateId).toBe('slingshot');
+    expect(ranger.tutorial?.completed).toBe(false);
+    expect(ranger.tutorial?.step).toBe('move');
+    expect((ranger.discoveredZones ?? []).includes(TUTORIAL_ISLAND_ZONE_ID)).toBe(false);
+
+    // Tutorial practice mobs must NEVER pollute the Bestiary (prevents lockout after leaving!)
+    const bestiary = getBestiaryEntries(ranger);
+    expect(bestiary.some((b) => b.templateId === 'tutorial_dummy' || b.templateId === 'tutorial_slime')).toBe(false);
+
+    // Gate premature departure & teleports while on Starfall Isle
+    const eastPier = TUTORIAL_ISLAND_BLUEPRINT.map.portals.find((p) => p.id === 'portal_tutorial_to_valenhold')!;
+    expect(eastPier).toBeTruthy();
+    ranger.x = eastPier.x;
+    ranger.y = eastPier.y;
+    world.handleMessage(ranger.id, { type: 'use_portal', portalId: eastPier.id }, 1000);
+    expect(ranger.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
+    world.handleMessage(ranger.id, { type: 'home_teleport' }, 1050);
+    expect(ranger.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
+
+    // Talking to Guide Lyra surfaces an NPC dialogue with a tutorial_skip option
+    const lyra = TUTORIAL_ISLAND_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tutorial_guide')!;
+    ranger.x = lyra.x;
+    ranger.y = lyra.y + 1;
+    world.handleMessage(ranger.id, { type: 'interact_npc', npcId: lyra.id }, 1100);
+    const dlg = [...msgs].reverse().find((m) => m.type === 'npc_dialogue');
+    expect(dlg && dlg.type === 'npc_dialogue' && dlg.payload.choices.some((c) => c.action === 'tutorial_skip')).toBe(true);
+
+    // Step 1: Move around Starfall Isle (>= 3.5 tiles) -> advances to 'attack'
+    ranger.x = TUTORIAL_ISLAND_BLUEPRINT.map.spawnX;
+    ranger.y = TUTORIAL_ISLAND_BLUEPRINT.map.spawnY;
+    let t = 1200;
+    world.handleMessage(ranger.id, { type: 'move_stick', vx: 1, vy: 0 }, t);
+    for (let i = 0; i < 45; i++) {
+      t += 50;
+      world.tick(t);
+    }
+    world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, t);
+    expect(ranger.tutorial?.step).toBe('attack');
+
+    // Step 2: Attack a Training Dummy 3 times -> advances to 'ability'
+    const tutZone = (
+      world as unknown as {
+        zones: Map<string, { monsters: Map<string, { id: string; templateId: string; x: number; y: number; hp: number }> }>;
+      }
+    ).zones.get(TUTORIAL_ISLAND_ZONE_ID)!;
+    const dummy = Array.from(tutZone.monsters.values()).find((m) => m.templateId === 'tutorial_dummy')!;
+    expect(dummy).toBeTruthy();
+    ranger.x = dummy.x - 1.5;
+    ranger.y = dummy.y;
+    for (let hit = 0; hit < 4 && ranger.tutorial?.step === 'attack'; hit++) {
+      t += 1200;
+      world.handleMessage(ranger.id, { type: 'target', monsterId: dummy.id, hold: false }, t);
+      t += 50;
+      world.tick(t);
+    }
+    expect(ranger.tutorial?.step).toBe('ability');
+
+    // Step 3: Cast a Beginner Ability -> advances to 'skills'
+    t += 600;
+    world.handleMessage(ranger.id, { type: 'cast_spell', spellId: 'beginner_pebble_toss', aimX: 1, aimY: 0 }, t);
+    t += 50;
+    world.tick(t);
+    expect(ranger.tutorial?.step).toBe('skills');
+
+    // Step 4: Practice gathering Sunleaf Herbs (or open Skills) -> advances to 'depart'
+    const herbNode = TUTORIAL_ISLAND_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'tutorial_herb_1')!;
+    ranger.x = herbNode.x;
+    ranger.y = herbNode.y - 1;
+    t += 200;
+    world.handleMessage(ranger.id, { type: 'interact_node', nodeId: herbNode.id }, t);
+    expect(ranger.tutorial?.step).toBe('depart');
+
+    // Non-lethal safety net on Starfall Isle: fatal blow clamps HP to >= 20% maxHp
+    const practiceSlime = Array.from(tutZone.monsters.values()).find((m) => m.templateId === 'tutorial_slime')!;
+    ranger.hp = 5;
+    (world as unknown as { applyMonsterHitToPlayer: (...args: unknown[]) => void }).applyMonsterHitToPlayer(
+      practiceSlime,
+      500,
+      (world as unknown as { players: Map<string, unknown> }).players.get(ranger.id),
+      tutZone,
+      t + 50
+    );
+    expect(ranger.hp).toBeGreaterThanOrEqual(Math.ceil(ranger.maxHp * 0.2));
+
+    // Step 5: Walk onto East Harbor Pier -> graduates to Valenhold Haven with +40g & +60 XP!
+    const goldBefore = ranger.gold;
+    const xpBefore = ranger.xp;
+    ranger.x = eastPier.x;
+    ranger.y = eastPier.y;
+    t += 200;
+    world.handleMessage(ranger.id, { type: 'use_portal', portalId: eastPier.id }, t);
+    expect(ranger.zoneId).toBe('valenhold');
+    expect(ranger.tutorial?.completed).toBe(true);
+    expect(ranger.tutorial?.skipped).toBe(false);
+    expect(ranger.gold).toBe(goldBefore + 40);
+    expect(ranger.xp).toBeGreaterThanOrEqual(xpBefore + 60);
+    expect((ranger.discoveredZones ?? []).includes('valenhold')).toBe(true);
+    expect((ranger.discoveredZones ?? []).includes(TUTORIAL_ISLAND_ZONE_ID)).toBe(false);
+
+    // STRICT ONE-WAY LOCKOUT: can NEVER return to Starfall Isle via fast_travel, teleport, or tampered save!
+    world.handleMessage(ranger.id, { type: 'fast_travel', targetZoneId: TUTORIAL_ISLAND_ZONE_ID }, t + 200);
+    expect(ranger.zoneId).toBe('valenhold');
+    const tamperedLoad = normalizeLoadedPlayer({
+      ...structuredClone(ranger),
+      zoneId: TUTORIAL_ISLAND_ZONE_ID,
+      discoveredZones: ['valenhold', TUTORIAL_ISLAND_ZONE_ID]
+    });
+    expect(tamperedLoad.zoneId).toBe('valenhold');
+    expect((tamperedLoad.discoveredZones ?? []).includes(TUTORIAL_ISLAND_ZONE_ID)).toBe(false);
+
+    // Mid-tutorial skip: Wizard skips directly from Starfall Isle to Valenhold Haven cleanly
+    const wizard = await world.addPlayer('SkipMage', 'wizard', () => {}, { startOnTutorial: true });
+    expect(wizard.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
+    expect(wizard.equipment.weapon?.templateId).toBe('toy_wand');
+    world.handleMessage(wizard.id, { type: 'tutorial_skip' }, t + 400);
+    expect(wizard.zoneId).toBe('valenhold');
+    expect(wizard.tutorial?.completed).toBe(true);
+    expect(wizard.tutorial?.skipped).toBe(true);
+
+    // Creation-time skip: Knight with skipTutorial: true spawns straight into Valenhold Haven
+    const skippedKnight = await world.addPlayer('VeteranK', 'knight', () => {}, {
+      startOnTutorial: true,
+      skipTutorial: true
+    });
+    expect(skippedKnight.zoneId).toBe('valenhold');
+    expect(skippedKnight.equipment.weapon?.templateId).toBe('wooden_stick');
+    expect(skippedKnight.tutorial?.completed).toBe(true);
+    expect(skippedKnight.tutorial?.skipped).toBe(true);
+  });
+
+  it('starts Beginners with Wooden Stick, Toy Wand & Slingshot and migrates legacy Lv.1-9 saves holding Lv.10 1st-Job weapons', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+
+    const k = await world.addPlayer('FreshKnight', 'knight', () => {});
+    const w = await world.addPlayer('FreshWizard', 'wizard', () => {});
+    const r = await world.addPlayer('FreshBowman', 'ranger', () => {});
+
+    expect(k.jobTier).toBe(0);
+    expect(k.equipment.weapon?.templateId).toBe('wooden_stick');
+    expect(k.equipment.offhand).toBeUndefined();
+    expect(w.jobTier).toBe(0);
+    expect(w.equipment.weapon?.templateId).toBe('toy_wand');
+    expect(r.jobTier).toBe(0);
+    expect(r.equipment.weapon?.templateId).toBe('slingshot');
+
+    // Legacy Lv.3 Knight save created before PR #76 still holding Iron Runeblade + Oak Buckler
+    const legacyKnight = normalizeLoadedPlayer({
+      ...structuredClone(k),
+      level: 3,
+      jobTier: 0,
+      equipment: {
+        ...k.equipment,
+        weapon: createItemInstance('iron_runeblade', { id: 'leg-k-wep', rarity: 'common' }),
+        offhand: createItemInstance('oak_buckler', { id: 'leg-k-off', rarity: 'common' })
+      }
+    });
+    expect(legacyKnight.equipment.weapon?.templateId).toBe('wooden_stick');
+    expect(legacyKnight.equipment.offhand).toBeUndefined();
+    expect(legacyKnight.inventory.some((i) => i.templateId === 'iron_runeblade')).toBe(true);
+    expect(legacyKnight.inventory.some((i) => i.templateId === 'oak_buckler')).toBe(true);
+
+    // Legacy Lv.4 Wizard holding Apprentice Staff -> stowed in Bag, equips Toy Wand
+    const legacyWizard = normalizeLoadedPlayer({
+      ...structuredClone(w),
+      level: 4,
+      jobTier: 0,
+      equipment: {
+        ...w.equipment,
+        weapon: createItemInstance('apprentice_staff', { id: 'leg-w-wep', rarity: 'common' })
+      }
+    });
+    expect(legacyWizard.equipment.weapon?.templateId).toBe('toy_wand');
+    expect(legacyWizard.inventory.some((i) => i.templateId === 'apprentice_staff')).toBe(true);
+
+    // Legacy Lv.5 Bowman holding Ashwood Bow -> stowed in Bag, equips Slingshot
+    const legacyBowman = normalizeLoadedPlayer({
+      ...structuredClone(r),
+      level: 5,
+      jobTier: 0,
+      equipment: {
+        ...r.equipment,
+        weapon: createItemInstance('ashwood_bow', { id: 'leg-r-wep', rarity: 'common' })
+      }
+    });
+    expect(legacyBowman.equipment.weapon?.templateId).toBe('slingshot');
+    expect(legacyBowman.inventory.some((i) => i.templateId === 'ashwood_bow')).toBe(true);
+
+    // Existing Lv.12 1st-Job Knight keeps Iron Runeblade + Oak Buckler untouched!
+    const promotedKnight = normalizeLoadedPlayer({
+      ...structuredClone(k),
+      level: 12,
+      jobTier: 1,
+      equipment: {
+        ...k.equipment,
+        weapon: createItemInstance('iron_runeblade', { id: 'pro-k-wep', rarity: 'common' }),
+        offhand: createItemInstance('oak_buckler', { id: 'pro-k-off', rarity: 'common' })
+      }
+    });
+    expect(promotedKnight.equipment.weapon?.templateId).toBe('iron_runeblade');
+    expect(promotedKnight.equipment.offhand?.templateId).toBe('oak_buckler');
   });
 });
 

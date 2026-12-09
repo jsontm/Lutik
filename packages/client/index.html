@@ -174,8 +174,13 @@
               <div class="class-picker-label">Choose Your Class</div>
               <div id="class-grid" class="class-grid" role="radiogroup" aria-label="Character Class"></div>
 
+              <label class="tutorial-skip-toggle" for="create-skip-tutorial">
+                <input id="create-skip-tutorial" type="checkbox" />
+                <span>Skip Tutorial Island <em>(start directly in Valenhold Haven)</em></span>
+              </label>
+
               <button id="create-char-submit" type="submit" class="btn-primary btn-enter">
-                Create Character &amp; Enter Valenhold
+                Create Character &amp; Sail to Starfall Isle
               </button>
               <p id="create-char-error" class="auth-error" hidden></p>
             </form>
@@ -378,6 +383,9 @@
 
             <!-- Compact Group Ready Check Banner (shown when Party Leader initiates a Ready Check) -->
             <div id="ready-check-banner" class="ready-check-banner" role="status" aria-live="polite" hidden></div>
+
+            <!-- Compact Translucent Starfall Isle (Tutorial Island) Guide Card -->
+            <div id="tutorial-tracker" class="tutorial-tracker" role="region" aria-label="Starfall Isle Tutorial" hidden></div>
 
             <!-- Compact Friendly 1v1 Duel Challenge / Active Sparring Pill -->
             <div id="duel-banner" class="ready-check-banner duel-banner" role="status" aria-live="polite" hidden></div>

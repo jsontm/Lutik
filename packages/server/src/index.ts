@@ -291,7 +291,7 @@ export function createLutikServer(options?: CreateServerOptions) {
 
       if (method === 'POST' && urlPath === '/api/account/characters') {
         const account = await requireAuth(req);
-        const body = await readJsonBody<{ name?: string; classId?: string; slotIndex?: number }>(req);
+        const body = await readJsonBody<{ name?: string; classId?: string; slotIndex?: number; skipTutorial?: boolean }>(req);
         const nameCheck = validateCharacterName(String(body.name ?? ''));
         if (!nameCheck.ok) throw new StoreError(400, nameCheck.error);
 
@@ -307,7 +307,8 @@ export function createLutikServer(options?: CreateServerOptions) {
           accountId: account.id,
           name: nameCheck.name,
           classId,
-          slotIndex
+          slotIndex,
+          skipTutorial: Boolean(body.skipTutorial)
         });
         const chars = await store.listCharacters(account.id);
         sendJson(res, 201, {

@@ -60,6 +60,7 @@ export function getZoneSignpostTheme(
 ): SignpostTheme {
   switch (map.id) {
     case 'valenhold':
+    case 'tutorial_island':
     case 'meadows':
     case 'whisperwood':
     case 'briarwood_thicket':
@@ -3134,6 +3135,131 @@ function buildCalderaCore(): ZoneBlueprint {
     ]
   };
 }
+
+export const TUTORIAL_ISLAND_ZONE_ID = 'tutorial_island';
+
+function buildTutorialIsland(): ZoneBlueprint {
+  const w = 26;
+  const h = 18;
+  const tiles = makeGrid(w, h, 'grass', 'tree');
+
+  // Sunlit starter path from west landing glade to east departure pier
+  paintRect(tiles, 2, 9, 20, 10, 'path');
+
+  // North-center cobbled Combat Training Yard
+  paintRect(tiles, 10, 4, 17, 7, 'stone');
+  paintRect(tiles, 12, 8, 14, 8, 'path');
+
+  // South-center Skilling Glade & sparkling tidepool
+  paintRect(tiles, 9, 12, 15, 15, 'grass');
+  paintRect(tiles, 11, 11, 13, 12, 'path');
+  paintRect(tiles, 16, 13, 18, 15, 'water');
+
+  // Scenic coastal shore & wooden harbor pier leading east to Valenhold Haven
+  paintRect(tiles, 20, 2, 20, 15, 'sand');
+  paintRect(tiles, 21, 2, 24, 7, 'water');
+  paintRect(tiles, 21, 11, 24, 15, 'water');
+  // Keep dry roadside bank right north of the pier for the wooden signpost
+  tiles[8][21] = 'sand';
+  tiles[8][22] = 'sand';
+  tiles[8][23] = 'sand';
+  tiles[8][24] = 'sand';
+  paintRect(tiles, 21, 9, 25, 10, 'bridge');
+
+  // Gentle decorative trees keeping plenty of open room
+  tiles[3][5] = 'tree';
+  tiles[4][7] = 'tree';
+  tiles[13][5] = 'tree';
+  tiles[14][6] = 'tree';
+
+  return {
+    map: {
+      id: TUTORIAL_ISLAND_ZONE_ID,
+      name: 'Starfall Isle',
+      subtitle: 'Tutorial Island • Learn Controls, Combat, Abilities & Skills',
+      width: w,
+      height: h,
+      isSafeZone: false,
+      spawnX: 4,
+      spawnY: 9,
+      tiles,
+      npcs: [
+        {
+          id: 'npc_tutorial_guide',
+          name: 'Guide Lyra',
+          role: 'explorer',
+          x: 6,
+          y: 7,
+          sprite: 'npc_pq',
+          dialogue:
+            'Welcome to Starfall Isle! Practice moving, attacking, casting Beginner abilities, and trying Life Skills — then cross the east pier to sail to Valenhold Haven (or skip anytime).'
+        }
+      ],
+      resourceNodes: [
+        {
+          id: 'tutorial_herb_1',
+          kind: 'herb_patch',
+          tierId: 'sunleaf_patch',
+          name: 'Sunleaf Herbs',
+          x: 10,
+          y: 14,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 6_000
+        },
+        {
+          id: 'tutorial_essence_1',
+          kind: 'rune_essence_rock',
+          tierId: 'rune_essence_rock',
+          name: 'Starfall Runes',
+          x: 15,
+          y: 14,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 6_000
+        },
+        {
+          id: 'tutorial_campfire_1',
+          kind: 'campfire',
+          tierId: 'campfire',
+          name: 'Isle Campfire',
+          x: 7,
+          y: 13,
+          reqLevel: 1,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        }
+      ],
+      portals: [
+        {
+          id: 'portal_tutorial_to_valenhold',
+          x: 24,
+          y: 9,
+          label: 'Valenhold Haven (Main World)',
+          targetZoneId: 'valenhold',
+          targetX: 12,
+          targetY: 9,
+          rect: { minX: 25.1, maxX: 26, minY: 8.9, maxY: 11.1 },
+          edge: 'east',
+          style: 'path'
+        }
+      ]
+    },
+    spawns: [
+      { templateId: 'tutorial_dummy', x: 12, y: 5 },
+      { templateId: 'tutorial_dummy', x: 15, y: 5 },
+      { templateId: 'tutorial_slime', x: 15, y: 7 }
+    ]
+  };
+}
+
+export const TUTORIAL_ISLAND_BLUEPRINT: ZoneBlueprint = buildTutorialIsland();
 
 export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = {
   valenhold: buildValenhold(),
