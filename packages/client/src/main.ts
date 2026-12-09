@@ -814,7 +814,6 @@ function renderTutorialWindowGuide(entry: FloatingWindowEntry): void {
 
   const hotkeyBadge = guide.hotkey ? `<span class="tutorial-win-hotkey">${escapeHudHtml(guide.hotkey)}</span>` : '';
   const stepNum = TUTORIAL_STEP_ORDER.indexOf(guide.lessonStep) + 1;
-  const prevGuideScrollTop = entry.tutorialGuideEl.scrollTop;
 
   entry.tutorialGuideEl.hidden = false;
   entry.tutorialGuideEl.classList.toggle('is-collapsed', entry.tutorialGuideCollapsed);
@@ -833,9 +832,6 @@ function renderTutorialWindowGuide(entry: FloatingWindowEntry): void {
         : `<ul class="tutorial-win-guide-list">${bulletsHtml}</ul>${footerHtml}`
     }
   `;
-  if (prevGuideScrollTop > 0) {
-    entry.tutorialGuideEl.scrollTop = prevGuideScrollTop;
-  }
 }
 
 function refreshAllTutorialWindowGuides(): void {
@@ -1062,7 +1058,7 @@ function updateTutorialTracker(): void {
       actionHtml = renderNextLessonBtn('menu_abilities', readyToAck);
       break;
     case 'menu_stats':
-      desc = 'Follow the arrow in ☰ Menu to inspect Stats (AP, free SP & Job Trials):';
+      desc = 'Follow the arrow in ☰ Menu to inspect Stats, Ability Tree & Job Trials:';
       menuRowsHtml = renderMenuChecklist(req.featuredMenus);
       headProgress = readyToAck ? '1/1 ✓' : '0/1';
       progressText = readyToAck
@@ -1808,6 +1804,7 @@ interface FloatingWindowEntry {
   el: HTMLElement;
   headerEl: HTMLElement;
   titleEl: HTMLElement;
+  scrollEl: HTMLElement;
   tutorialGuideEl: HTMLElement;
   tutorialGuideCollapsed: boolean;
   bodyEl: HTMLElement;
@@ -4548,6 +4545,9 @@ function openGameModal(id: ModalId): void {
   actionsEl.append(companionBtn, closeBtn);
   headerEl.append(titleGroup, actionsEl);
 
+  const scrollEl = document.createElement('div');
+  scrollEl.className = 'rpg-window-scroll';
+
   const tutorialGuideEl = document.createElement('div');
   tutorialGuideEl.className = 'tutorial-window-guide-slot';
   tutorialGuideEl.hidden = true;
@@ -4555,7 +4555,8 @@ function openGameModal(id: ModalId): void {
   const bodyEl = document.createElement('div');
   bodyEl.className = 'rpg-window-body modal-body';
 
-  el.append(headerEl, tutorialGuideEl, bodyEl);
+  scrollEl.append(tutorialGuideEl, bodyEl);
+  el.append(headerEl, scrollEl);
 
   const rect = computeInitialWindowRect(id);
   el.style.width = `${rect.width}px`;
@@ -4565,6 +4566,7 @@ function openGameModal(id: ModalId): void {
     el,
     headerEl,
     titleEl,
+    scrollEl,
     tutorialGuideEl,
     tutorialGuideCollapsed: false,
     bodyEl,
@@ -4892,14 +4894,14 @@ function buildModalContext(winId: ModalId): ModalContext {
     onSelectQuest: (questId: string | null) => {
       selectedQuestId = questId;
       const qWin = openWindows.get('quests');
-      if (qWin) qWin.bodyEl.scrollTop = 0;
+      if (qWin) qWin.scrollEl.scrollTop = 0;
       renderGameWindow('quests');
     },
     onSetQuestsTab: (tab: 'quests' | 'bounties') => {
       questsTab = tab;
       selectedQuestId = null;
       const qWin = openWindows.get('quests');
-      if (qWin) qWin.bodyEl.scrollTop = 0;
+      if (qWin) qWin.scrollEl.scrollTop = 0;
       renderGameWindow('quests');
     },
     onSetQuestFilter: (filter: QuestFilterMode) => {
@@ -4913,13 +4915,13 @@ function buildModalContext(winId: ModalId): ModalContext {
     onSetTalentsTab: (tab: TalentsTabMode) => {
       talentsTab = tab;
       const tWin = openWindows.get('talents');
-      if (tWin) tWin.bodyEl.scrollTop = 0;
+      if (tWin) tWin.scrollEl.scrollTop = 0;
       renderGameWindow('talents');
     },
     onSetSkillsTab: (tab: SkillsTabMode) => {
       skillsTab = tab;
       const sWin = openWindows.get('skills');
-      if (sWin) sWin.bodyEl.scrollTop = 0;
+      if (sWin) sWin.scrollEl.scrollTop = 0;
       if (tab === 'hiscores') {
         network.send({ type: 'hiscores_query', category: hiscoresCategory });
       }
@@ -4937,7 +4939,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     onSetPetsTab: (tab: PetsTabMode) => {
       petsTab = tab;
       const pWin = openWindows.get('pets');
-      if (pWin) pWin.bodyEl.scrollTop = 0;
+      if (pWin) pWin.scrollEl.scrollTop = 0;
       renderGameWindow('pets');
     },
     onSetBankFilter: (filter: BankFilterMode) => {
@@ -5046,11 +5048,11 @@ function renderGameWindow(id: ModalId): void {
         }
       : null;
 
-  const prevScrollTop = win.bodyEl.scrollTop;
+  const prevScrollTop = win.scrollEl.scrollTop;
   win.titleEl.textContent = getModalTitle(id);
   renderTutorialWindowGuide(win);
   renderModalContent(win.bodyEl, id, buildModalContext(id));
-  win.bodyEl.scrollTop = prevScrollTop;
+  win.scrollEl.scrollTop = prevScrollTop;
 
   if (focusedSearch) {
     const nextInput = win.bodyEl.querySelector<HTMLInputElement>('#quest-search-input');

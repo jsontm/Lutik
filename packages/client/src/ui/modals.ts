@@ -5547,8 +5547,13 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         }
         renderSkills(container, ctx);
         if (inspectedSkillKey) {
-          container.scrollTop = 0;
-          container.querySelector('#skill-guide-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          const guidePanel = container.querySelector('#skill-guide-panel');
+          if (guidePanel) {
+            guidePanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else {
+            const scroller = container.closest<HTMLElement>('.rpg-window-scroll') ?? container;
+            scroller.scrollTop = 0;
+          }
         }
       });
     });

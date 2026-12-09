@@ -7507,10 +7507,31 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(newcomerBossToasts).toHaveLength(0);
     expect(veteranBossToasts.length).toBeGreaterThanOrEqual(2);
 
-    // Every menu guide provides a concise shortTip for Option C's single-line checklist rows
+    // Every menu guide provides a concise shortTip and strictly avoids AP/SP/Attribute Point/Skill Point terms
+    const forbiddenPointTerms = /\b(AP|SP)\b|Attribute\s+Point|Skill\s+Point/i;
     for (const guide of Object.values(TUTORIAL_MENU_GUIDES)) {
       expect(guide.shortTip.trim().length, `${guide.id} shortTip`).toBeGreaterThan(4);
       expect(guide.shortTip.length, `${guide.id} shortTip length`).toBeLessThanOrEqual(42);
+      expect(guide.shortTip, `${guide.id} shortTip terms`).not.toMatch(forbiddenPointTerms);
+      expect(guide.tagline, `${guide.id} tagline terms`).not.toMatch(forbiddenPointTerms);
+      for (const bullet of guide.bullets) {
+        expect(bullet, `${guide.id} bullet terms`).not.toMatch(forbiddenPointTerms);
+      }
+    }
+
+    // Guide Lyra's menu_stats dialogue also stays completely free of AP/SP jargon
+    newcomer.tutorial!.step = 'menu_stats';
+    const guideNpc = TUTORIAL_ISLAND_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tutorial_guide')!;
+    newcomer.x = guideNpc.x;
+    newcomer.y = guideNpc.y + 1;
+    tutorialMsgs.length = 0;
+    world.handleMessage(newcomer.id, { type: 'interact_npc', npcId: guideNpc.id }, now + 16_000);
+    const dialogueMsg = tutorialMsgs.find((m) => m.type === 'npc_dialogue');
+    expect(dialogueMsg).toBeTruthy();
+    if (dialogueMsg?.type === 'npc_dialogue') {
+      expect(dialogueMsg.payload.greeting).not.toMatch(forbiddenPointTerms);
+      expect(dialogueMsg.payload.greeting).toContain('Stat Points');
+      expect(dialogueMsg.payload.greeting).toContain('Ability Points');
     }
   });
 });
