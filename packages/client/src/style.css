@@ -9197,6 +9197,14 @@ button {
     0 10px 26px rgba(9, 5, 24, 0.8);
 }
 
+.signpost-popover[data-sign-theme='obsidian'] {
+  background: linear-gradient(180deg, rgba(40, 16, 16, 0.96) 0%, rgba(20, 9, 10, 0.98) 100%);
+  border-color: color-mix(in srgb, var(--sign-accent) 55%, #f97316);
+  box-shadow:
+    inset 0 1px 0 rgba(253, 186, 116, 0.28),
+    0 10px 26px rgba(18, 4, 2, 0.85);
+}
+
 .signpost-pop-head {
   display: flex;
   align-items: flex-start;
@@ -12692,6 +12700,331 @@ button {
   letter-spacing: 0.06em;
   color: rgba(226, 232, 240, 0.85);
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+
+/* === Monster Bestiary Codex (Image-Forward Grid & Intel Panel) === */
+.bestiary-summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(18, 15, 12, 0.65);
+  border: 1px solid rgba(201, 157, 75, 0.24);
+  margin-bottom: 6px;
+}
+
+.bestiary-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.bestiary-filter-chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  background: rgba(24, 20, 16, 0.78);
+  border: 1px solid rgba(201, 157, 75, 0.28);
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.bestiary-filter-chip.active {
+  background: rgba(201, 157, 75, 0.25);
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+}
+
+.bestiary-detail-panel {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(22, 18, 14, 0.84);
+  border: 1px solid rgba(201, 157, 75, 0.42);
+  margin-bottom: 9px;
+}
+
+.bestiary-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bestiary-detail-avatar {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: radial-gradient(circle, rgba(201, 157, 75, 0.16), rgba(10, 8, 7, 0.85));
+  border: 1px solid rgba(201, 157, 75, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bestiary-detail-sprite {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+}
+
+.bestiary-detail-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.bestiary-detail-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 0.82rem;
+}
+
+.bestiary-style-pill {
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #bae6fd;
+}
+
+.bestiary-mastery-row {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 0.68rem;
+  margin-top: 3px;
+}
+
+.bestiary-drops-wrap {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.bestiary-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+}
+
+.bestiary-icon-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 5px 5px;
+  border-radius: 8px;
+  background: rgba(20, 16, 13, 0.82);
+  border: 1px solid rgba(201, 157, 75, 0.25);
+  color: var(--ink-main);
+  cursor: pointer;
+  text-align: center;
+}
+
+.bestiary-icon-card.is-selected {
+  border-color: var(--gold-bright);
+  background: rgba(201, 157, 75, 0.18);
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.35);
+}
+
+.bestiary-icon-card.is-undiscovered .bestiary-sprite-img,
+.is-mystery {
+  filter: brightness(0.18) contrast(1.4);
+  opacity: 0.72;
+}
+
+.bestiary-sprite-img {
+  width: 36px;
+  height: 36px;
+  image-rendering: pixelated;
+}
+
+.bestiary-card-lv {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  font-size: 0.56rem;
+  font-family: var(--font-mono);
+  color: var(--gold-bright);
+  opacity: 0.9;
+}
+
+.bestiary-card-name {
+  font-size: 0.64rem;
+  font-weight: 700;
+  line-height: 1.15;
+  max-width: 100%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.bestiary-card-stars {
+  font-size: 0.56rem;
+  color: #fde68a;
+  opacity: 0.88;
+}
+
+/* === Character Wardrobe, Hair/Cloak Dyes & Earned Titles === */
+.wardrobe-hero-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(20, 16, 13, 0.82);
+  border: 1px solid rgba(201, 157, 75, 0.34);
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.wardrobe-hero-info {
+  flex: 1;
+  min-width: 185px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wardrobe-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.wardrobe-label {
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+
+.style-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.style-chip-btn {
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: rgba(26, 21, 17, 0.85);
+  border: 1px solid rgba(201, 157, 75, 0.28);
+  color: var(--ink-main);
+  cursor: pointer;
+}
+
+.style-chip-btn.active {
+  background: rgba(201, 157, 75, 0.28);
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+}
+
+.style-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.style-swatch-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  color: #f8fafc;
+  background: rgba(34, 28, 22, 0.88);
+  padding: 0;
+}
+
+.style-swatch-btn.active {
+  border-color: #fef08a;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45);
+  transform: scale(1.08);
+}
+
+.titles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+  gap: 6px;
+}
+
+.title-badge-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(22, 18, 14, 0.82);
+  border: 1px solid rgba(201, 157, 75, 0.28);
+  color: var(--ink-main);
+  cursor: pointer;
+  text-align: left;
+  font-size: 0.72rem;
+}
+
+.title-badge-btn small {
+  font-size: 0.62rem;
+  color: var(--ink-muted);
+}
+
+.title-badge-btn.active {
+  background: rgba(201, 157, 75, 0.22);
+  border-color: var(--gold-bright) !important;
+}
+
+.title-badge-btn.is-locked {
+  opacity: 0.56;
+  cursor: not-allowed;
+}
+
+/* === Cooperative Guild Milestones & Duel Banner === */
+.guild-milestones-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.guild-milestone-row {
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: rgba(20, 16, 13, 0.76);
+  border: 1px solid rgba(201, 157, 75, 0.24);
+}
+
+.guild-milestone-row.is-done {
+  border-color: rgba(74, 222, 128, 0.42);
+}
+
+.guild-milestone-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+}
+
+.duel-banner {
+  border-color: rgba(249, 115, 22, 0.65);
 }
 
 [hidden] {

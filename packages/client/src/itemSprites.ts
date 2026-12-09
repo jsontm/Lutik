@@ -753,6 +753,16 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawCape24('starlight');
     case 'ascendant_signet':
       return drawRing24();
+    case 'caldera_sunblade':
+      return drawSword24('moonlit');
+    case 'caldera_emberstaff':
+      return drawStaff24('archlich');
+    case 'caldera_ashbow':
+      return drawBow24('eclipse');
+    case 'caldera_obsidian_plate':
+      return drawArmor24('warden');
+    case 'caldera_magma_band':
+      return drawRing24();
   }
 
   // Fallback by template icon category

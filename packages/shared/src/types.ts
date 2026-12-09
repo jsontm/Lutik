@@ -567,6 +567,12 @@ export interface PlayerState {
   guildColor?: string | null;
   guildLevel?: number;
   friends?: string[];
+  bestiaryKills?: Record<string, number>; // Monster Bestiary kill counts (templateId -> total kills)
+  cosmetics?: CharacterCosmetics; // Hair style/color, cloak dye tint, and earned Title
+  lootSettings?: LootSettings; // Auto-gold pickup & ground loot rarity filter
+  duelWins?: number; // Friendly 1v1 Valenhold sparring wins
+  duelLosses?: number; // Friendly 1v1 Valenhold sparring losses
+  activeDuelOpponentId?: string | null; // Active sparring opponent ID while dueling in Valenhold
   buffs: ActiveBuff[];
   isAttacking: boolean;
   lastAttackAt: number;
@@ -579,6 +585,20 @@ export interface PlayerState {
   skillNodeId?: string | null;
   skillTargetX?: number;
   skillTargetY?: number;
+}
+
+export type HairStyleId = 'classic' | 'spiky' | 'long' | 'hooded';
+
+export interface CharacterCosmetics {
+  hairStyle?: HairStyleId;
+  hairColor?: string;
+  cloakTint?: string | null;
+  titleId?: string | null;
+}
+
+export interface LootSettings {
+  autoGoldPickup?: boolean;
+  minLootRarity?: Rarity;
 }
 
 export interface PublicPlayer {
@@ -602,6 +622,9 @@ export interface PublicPlayer {
   guildColor?: string | null;
   weaponUpgrade: number;
   equipped?: EquippedAppearance;
+  cosmetics?: CharacterCosmetics;
+  titleLabel?: string | null;
+  activeDuelOpponentId?: string | null;
   activePetId?: PetId | null;
   activeMountId?: MountId | null;
   isAttacking: boolean;
@@ -700,7 +723,8 @@ export interface NpcState {
     | 'apothecary'
     | 'explorer'
     | 'exchange_clerk'
-    | 'job_instructor';
+    | 'job_instructor'
+    | 'stylist';
   x: number;
   y: number;
   sprite: string;
@@ -859,6 +883,13 @@ export interface GuildMember {
   joinedAt: number;
 }
 
+export interface GuildMilestones {
+  monstersSlain: number;
+  resourcesGathered: number;
+  questsCompleted: number;
+  claimedIds: string[];
+}
+
 export interface GuildState {
   id: string;
   name: string;
@@ -871,6 +902,8 @@ export interface GuildState {
   xpToNext: number;
   leaderId: string;
   members: GuildMember[];
+  milestones?: GuildMilestones;
+  bannerBuffReadyAt?: number;
   lastRallyAt?: number;
   createdAt: number;
 }
@@ -1036,6 +1069,10 @@ export interface PlayerInspectSnapshot {
   weaponUpgrade: number;
   equipment: EquipmentMap;
   equipped?: EquippedAppearance;
+  cosmetics?: CharacterCosmetics;
+  titleLabel?: string | null;
+  duelWins?: number;
+  duelLosses?: number;
 }
 
 export interface PendingTradeInvite {
@@ -1403,6 +1440,20 @@ export type ClientMessage =
   | { type: 'trade_lock' }
   | { type: 'trade_confirm' }
   | { type: 'trade_cancel' }
+  | { type: 'bank_sort' }
+  | { type: 'bank_quick_stack' }
+  | {
+      type: 'set_cosmetics';
+      hairStyle?: HairStyleId;
+      hairColor?: string;
+      cloakTint?: string | null;
+      titleId?: string | null;
+    }
+  | { type: 'set_loot_settings'; autoGoldPickup?: boolean; minLootRarity?: Rarity }
+  | { type: 'duel_request'; targetPlayerId?: string; targetName?: string }
+  | { type: 'duel_respond'; requesterId: string; accept: boolean }
+  | { type: 'duel_forfeit' }
+  | { type: 'guild_activate_banner' }
   | { type: 'chat'; channel: 'global' | 'party' | 'guild'; text: string }
   | { type: 'ping'; clientTime: number };
 
@@ -1524,6 +1575,23 @@ export type ServerMessage =
       toolItemId: string;
       toolTemplateId: string;
       toolName: string;
+    }
+  | {
+      type: 'duel_invite';
+      requesterId: string;
+      requesterName: string;
+      requesterLevel: number;
+      requesterClassId: ClassId;
+    }
+  | {
+      type: 'duel_state';
+      active: boolean;
+      opponentId?: string;
+      opponentName?: string;
+      phase?: 'countdown' | 'fighting';
+      countdownSec?: number;
+      winnerName?: string;
+      reason?: string;
     }
   | {
       type: 'toast';

@@ -67,10 +67,23 @@ export const WORLD_BOSS_ROTATION: WorldBossScheduleEntry[] = [
     zoneName: 'Frostpeak Summit',
     spawnX: 14,
     spawnY: 10,
-    level: 14,
+    level: 28,
     accentColor: '#7dd3fc',
     rewardGold: 520,
     rewardXp: 850
+  },
+  {
+    templateId: 'wb_caldera_wyrm',
+    name: 'Ignis, Caldera Sovereign',
+    title: 'Molten Heart Dragonlord',
+    zoneId: 'obsidian_caldera',
+    zoneName: 'Obsidian Caldera',
+    spawnX: 16,
+    spawnY: 10,
+    level: 38,
+    accentColor: '#ef4444',
+    rewardGold: 780,
+    rewardXp: 1350
   }
 ];
 

@@ -1,4 +1,4 @@
-import type { ClassId, EquipmentMap, EquippedAppearance } from '@lutik/shared';
+import type { CharacterCosmetics, ClassId, EquipmentMap, EquippedAppearance } from '@lutik/shared';
 import { applyPixelOutline, makeCanvas, px } from './pixelArt';
 
 export type CharacterPose = 'idle' | 'strideL' | 'pass' | 'strideR' | 'attack' | 'block' | 'float0' | 'float1';
@@ -272,18 +272,30 @@ function drawTorsoAndArms(
   }
 }
 
+function shadeHex(hex: string, factor: number): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return hex;
+  const r = Math.max(0, Math.min(255, Math.round(parseInt(clean.slice(0, 2), 16) * factor)));
+  const g = Math.max(0, Math.min(255, Math.round(parseInt(clean.slice(2, 4), 16) * factor)));
+  const b = Math.max(0, Math.min(255, Math.round(parseInt(clean.slice(4, 6), 16) * factor)));
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+}
+
 function drawHeadAndHelm(
   ctx: CanvasRenderingContext2D,
   classId: ClassId,
   pose: CharacterPose,
   armor: string | undefined,
-  helm: string | undefined
+  helm: string | undefined,
+  cosmetics?: CharacterCosmetics
 ): void {
   const dip = pose === 'strideL' || pose === 'strideR' || pose === 'block' ? 1 : 0;
   const hy = 3 + dip;
+  const customStyle = cosmetics?.hairStyle;
+  const customColor = cosmetics?.hairColor;
 
   // 1. Equipped Traveler Helm (Plumed Polished Steel Greathelm!)
-  if (helm === 'iron_coif') {
+  if (helm === 'iron_coif' && !customStyle) {
     const steel = '#dce3ee';
     const steelHi = '#f5f9ff';
     const steelMid = '#b8c4d6';
@@ -310,8 +322,8 @@ function drawHeadAndHelm(
     return;
   }
 
-  // 2. Wizard starter iconic pointed sapphire hat (when wearing Initiate Robe & no helm override)
-  if (!helm && classId === 'wizard' && armor === 'initiate_robe') {
+  // 2. Wizard starter iconic pointed sapphire hat (when wearing Initiate Robe & no helm/custom hair override)
+  if (!helm && !customStyle && !customColor && classId === 'wizard' && armor === 'initiate_robe') {
     const sway = pose === 'float1' ? 1 : 0;
     px(ctx, 14 + sway, 1, '#3268ab', 5, 2);
     px(ctx, 16 + sway, 1, '#589be0', 2, 1);
@@ -336,13 +348,19 @@ function drawHeadAndHelm(
     return;
   }
 
-  // 3. Ranger starter iconic forest hood (when wearing Scout Jerkin & no helm override)
-  if (!helm && classId === 'ranger' && armor === 'scout_jerkin') {
-    px(ctx, 11, hy, '#2e6638', 10, 2);
-    px(ctx, 12, hy, '#4ea157', 6, 1);
-    px(ctx, 9, hy + 2, '#3a7d46', 14, 8);
-    px(ctx, 10, hy + 2, '#54ab5e', 7, 3);
-    px(ctx, 20, hy + 3, '#26542f', 3, 6);
+  // 3. Ranger starter iconic forest hood (or custom 'hooded' style with cloak/hair tint!)
+  if (
+    customStyle === 'hooded' ||
+    (!helm && !customStyle && !customColor && classId === 'ranger' && armor === 'scout_jerkin')
+  ) {
+    const hoodBase = cosmetics?.cloakTint ?? '#3a7d46';
+    const hoodHi = shadeHex(hoodBase, 1.28);
+    const hoodDark = shadeHex(hoodBase, 0.72);
+    px(ctx, 11, hy, hoodDark, 10, 2);
+    px(ctx, 12, hy, hoodHi, 6, 1);
+    px(ctx, 9, hy + 2, hoodBase, 14, 8);
+    px(ctx, 10, hy + 2, hoodHi, 7, 3);
+    px(ctx, 20, hy + 3, hoodDark, 3, 6);
     px(ctx, 11, hy + 4, '#ecc39e', 10, 6);
     px(ctx, 11, hy + 4, '#cfa27e', 10, 1);
     px(ctx, 12, hy + 5, '#f7d5b5', 7, 4);
@@ -350,24 +368,41 @@ function drawHeadAndHelm(
     px(ctx, 18, hy + 6, '#1f1b18', 2, 2);
     px(ctx, 13, hy + 6, '#ffffff', 1, 1);
     px(ctx, 18, hy + 6, '#ffffff', 1, 1);
-    px(ctx, 10, hy + 9, '#2b6136', 12, 2);
+    px(ctx, 10, hy + 9, hoodDark, 12, 2);
     px(ctx, 15, hy + 9, '#f0c654', 2, 2);
     return;
   }
 
-  // 4. Bare Head with Class-Styled Hair (plus optional Ashen Circlet / Crown of Embers!)
-  const hair =
-    classId === 'wizard'
+  // 4. Bare Head with Class-Styled or Customized Hair (plus optional Crown of Embers!)
+  const hair = customColor
+    ? { base: customColor, hi: shadeHex(customColor, 1.28), dark: shadeHex(customColor, 0.7) }
+    : classId === 'wizard'
       ? { base: '#b8c4d6', hi: '#e6eef8', dark: '#7e8da3' }
       : classId === 'ranger'
         ? { base: '#6e4226', hi: '#945d38', dark: '#4a2a16' }
         : { base: '#8c5d2e', hi: '#ba8447', dark: '#5e3c1b' };
 
-  // Rounded hair crown & side locks
-  px(ctx, 10, hy + 2, hair.base, 12, 4);
-  px(ctx, 9, hy + 4, hair.base, 14, 4);
-  px(ctx, 11, hy + 2, hair.hi, 6, 2);
-  px(ctx, 20, hy + 4, hair.dark, 3, 4);
+  // Hair crown & style silhouette (classic | spiky | long)
+  if (customStyle === 'spiky') {
+    px(ctx, 10, hy + 2, hair.base, 12, 4);
+    px(ctx, 9, hy + 4, hair.base, 14, 4);
+    px(ctx, 10, hy, hair.hi, 2, 3);
+    px(ctx, 14, hy - 1, hair.hi, 3, 4);
+    px(ctx, 19, hy, hair.base, 3, 3);
+    px(ctx, 8, hy + 2, hair.dark, 2, 3);
+    px(ctx, 22, hy + 2, hair.dark, 2, 3);
+  } else if (customStyle === 'long') {
+    px(ctx, 9, hy + 2, hair.base, 14, 5);
+    px(ctx, 8, hy + 4, hair.base, 16, 10);
+    px(ctx, 11, hy + 2, hair.hi, 7, 2);
+    px(ctx, 8, hy + 9, hair.dark, 3, 6);
+    px(ctx, 21, hy + 9, hair.dark, 3, 6);
+  } else {
+    px(ctx, 10, hy + 2, hair.base, 12, 4);
+    px(ctx, 9, hy + 4, hair.base, 14, 4);
+    px(ctx, 11, hy + 2, hair.hi, 6, 2);
+    px(ctx, 20, hy + 4, hair.dark, 3, 4);
+  }
   // Warm face
   px(ctx, 11, hy + 4, '#ecc39e', 10, 6);
   px(ctx, 12, hy + 5, '#f7d5b5', 7, 4);
@@ -381,7 +416,7 @@ function drawHeadAndHelm(
   const eyeGlint = classId === 'wizard' ? '#5ec8f2' : '#ffffff';
   px(ctx, 13, hy + 6, eyeGlint, 1, 1);
   px(ctx, 18, hy + 6, eyeGlint, 1, 1);
-  if (classId === 'wizard') {
+  if (classId === 'wizard' && !customStyle) {
     px(ctx, 13, hy + 9, '#dbe6f5', 6, 2);
   }
 
@@ -389,12 +424,10 @@ function drawHeadAndHelm(
   if (helm === 'crown_of_embers') {
     px(ctx, 9, hy + 3, '#b87624', 14, 2);
     px(ctx, 10, hy + 3, '#f5c94c', 12, 1);
-    // Golden spikes
     px(ctx, 10, hy + 1, '#e5b94c', 2, 3);
     px(ctx, 20, hy + 1, '#e5b94c', 2, 3);
     px(ctx, 14, hy, '#f7d972', 4, 4);
     px(ctx, 15, hy - 1, '#fff099', 2, 2);
-    // Blazing ember ruby forehead gem!
     px(ctx, 15, hy + 2, '#e6392e', 2, 3);
     px(ctx, 15, hy + 2, '#ff944d', 1, 2);
     px(ctx, 15, hy + 2, '#fff5b8', 1, 1);
@@ -727,10 +760,16 @@ function drawWeapon(
   }
 }
 
-function drawCapeBehind(ctx: CanvasRenderingContext2D, pose: CharacterPose, cape: string | undefined): void {
-  if (!cape) return;
-  const pal =
-    cape === 'starlight_mantle'
+function drawCapeBehind(
+  ctx: CanvasRenderingContext2D,
+  pose: CharacterPose,
+  cape: string | undefined,
+  cloakTint?: string | null
+): void {
+  if (!cape && !cloakTint) return;
+  const pal = cloakTint
+    ? { dark: shadeHex(cloakTint, 0.65), mid: cloakTint, hi: shadeHex(cloakTint, 1.28), trim: '#facc15' }
+    : cape === 'starlight_mantle'
       ? { dark: '#1c2b59', mid: '#3a5ec4', hi: '#7dd3fc', trim: '#fde047' }
       : cape === 'crypt_warden_cloak'
         ? { dark: '#271e2b', mid: '#4b3854', hi: '#8a6899', trim: '#f59e0b' }
@@ -784,25 +823,26 @@ function drawAmuletAndGlovesAccent(
 }
 
 const characterSpriteCache = new Map<string, HTMLCanvasElement>();
-const MAX_CHARACTER_CACHE = 360;
+const MAX_CHARACTER_CACHE = 480;
 
 export function getCharacterSprite(
   classId: ClassId,
   pose: CharacterPose = 'idle',
-  equipped?: EquippedAppearance
+  equipped?: EquippedAppearance,
+  cosmetics?: CharacterCosmetics
 ): HTMLCanvasElement {
   const eq = equipped ?? getShowcaseAppearance(classId);
-  const key = `${classId}|${pose}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}`;
+  const key = `${classId}|${pose}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 
   const outlineColor = classId === 'wizard' ? '#161b26' : classId === 'ranger' ? '#181f16' : '#1c1511';
   const canvas = makeCanvas(32, 32, (ctx) => {
-    drawCapeBehind(ctx, pose, eq.cape);
+    drawCapeBehind(ctx, pose, eq.cape, cosmetics?.cloakTint);
     drawLegsAndBoots(ctx, classId, pose, eq.armor, eq.boots);
     drawTorsoAndArms(ctx, classId, pose, eq.armor, eq.weapon);
     drawAmuletAndGlovesAccent(ctx, pose, eq.amulet, eq.gloves);
-    drawHeadAndHelm(ctx, classId, pose, eq.armor, eq.helm);
+    drawHeadAndHelm(ctx, classId, pose, eq.armor, eq.helm, cosmetics);
     drawOffhandShield(ctx, pose, eq.offhand);
     drawWeapon(ctx, pose, eq.weapon, eq.ring);
   });

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BESTIARY_MILESTONES,
   canFitItemInInventory,
   CLASS_DEFS,
+  CLOAK_DYE_OPTIONS,
   COLLECTION_LOG_CATEGORIES,
   computeEquipmentComparison,
+  computeGuildBonuses,
   computeMarketSalePayout,
   computePlayerStats,
   createItemInstance,
@@ -19,10 +22,14 @@ import {
   generateProceduralRift,
   getBagSellAllSummary,
   getBeginnerSpells,
+  getBestiaryEntries,
+  getBestiarySpeciesBonus,
+  getBestiarySummary,
   getCollectionLogSummary,
   getCookingBurnChance,
   getEffectiveItemStats,
   getEquippedSkillingTool,
+  getEquippedTitleDef,
   getFirstJobSpellsForClass,
   getJunkSellSummary,
   getMonsterAggroBadge,
@@ -32,6 +39,7 @@ import {
   getPlayerCoreStats,
   getPlayerJobDisplayName,
   getPlayerJobTier,
+  getPlayerMaxBankSlots,
   getPlayerMoveSpeedMultiplier,
   getPlayerQuestPoints,
   getPlayerXpMultiplier,
@@ -44,8 +52,13 @@ import {
   getSkillRank,
   getSpellsForClass,
   getSubClassSpells,
+  getUnlockedTitleIds,
   getZoneSignpostTheme,
   grantCharacterXp,
+  GUILD_MILESTONE_DEFS,
+  GUILD_PERKS,
+  HAIR_COLOR_OPTIONS,
+  HAIR_STYLE_OPTIONS,
   hasDiaryPerk,
   hasQuestUnlock,
   isAimableAttackSpell,
@@ -61,6 +74,7 @@ import {
   LEGENDARY_ASPECTS,
   MAX_INVENTORY_SIZE,
   MAX_PARTY_SIZE,
+  meetsLootRarityFilter,
   MemoryCharacterStore,
   MINI_EVENT_ACTIVE_MS,
   MINI_EVENT_COOLDOWN_MS,
@@ -72,10 +86,12 @@ import {
   normalizeLoadedPlayer,
   OVERWORLD_BLUEPRINTS,
   PLAYER_SPEED_TILES_PER_SEC,
+  PLAYER_TITLES,
   QUEST_LIST,
   RARITY_TABLE,
   rollPlayerDamage,
   rollRarity,
+  sanitizeCosmeticsUpdate,
   SPELLS,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
@@ -6170,6 +6186,391 @@ describe('Lutik MMORPG Core Systems', () => {
         2050
       )
     ).toBeNull();
+  });
+
+  it('tracks Monster Bestiary kill counts, species discovery, mastery gold/drop bonuses, and drop codex visibility', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('BestiaryHunter', 'knight', (m) => msgs.push(m));
+    promoteToFirstJob(world, hero);
+    hero.level = 25;
+    hero.hp = hero.maxHp = 800;
+
+    expect(BESTIARY_MILESTONES.map((m) => m.kills)).toEqual([10, 25, 50]);
+    expect(getBestiarySummary(hero).discoveredCount).toBe(0);
+    expect(getBestiarySpeciesBonus(hero, 'emerald_slime')).toMatchObject({
+      kills: 0,
+      tier: 0,
+      tierLabel: 'Undiscovered',
+      goldMult: 1,
+      dropMult: 1,
+      nextKills: 10
+    });
+
+    // Enter Meadows and defeat an Emerald Slime to unlock its Bestiary entry
+    hero.x = 22;
+    hero.y = 8;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    type MonRef = { id: string; templateId: string; x: number; y: number; hp: number };
+    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, MonRef> }> }).zones.get('meadows')!;
+    const slime = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'emerald_slime')!;
+    expect(slime).toBeTruthy();
+    slime.hp = 1;
+    hero.x = slime.x - 1;
+    hero.y = slime.y;
+    world.handleMessage(hero.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, 1100);
+    world.tick(1150);
+    world.handleMessage(hero.id, { type: 'attack_release' }, 1160);
+
+    expect(hero.bestiaryKills?.emerald_slime).toBe(1);
+    const afterOne = getBestiarySummary(hero);
+    expect(afterOne.discoveredCount).toBe(1);
+    expect(afterOne.totalKills).toBe(1);
+
+    // Check Mastery tier scaling (Tracker 10, Hunter 25, Master 50)
+    hero.bestiaryKills = { emerald_slime: 10 };
+    expect(getBestiarySpeciesBonus(hero, 'emerald_slime')).toMatchObject({
+      tier: 1,
+      tierLabel: 'Tracker',
+      goldMult: 1.03,
+      dropMult: 1,
+      nextKills: 25
+    });
+    hero.bestiaryKills = { emerald_slime: 25 };
+    expect(getBestiarySpeciesBonus(hero, 'emerald_slime')).toMatchObject({
+      tier: 2,
+      tierLabel: 'Hunter',
+      goldMult: 1.05,
+      dropMult: 1.05,
+      nextKills: 50
+    });
+    hero.bestiaryKills = { emerald_slime: 50 };
+    expect(getBestiarySpeciesBonus(hero, 'emerald_slime')).toMatchObject({
+      tier: 3,
+      tierLabel: 'Master',
+      goldMult: 1.08,
+      dropMult: 1.1,
+      nextKills: null
+    });
+    expect(getBestiarySummary(hero).masteredCount).toBe(1);
+
+    // Drop codex entries exclude training dummies & reflect collectionLog obtained flags
+    hero.collectionLog = { health_potion: 1 };
+    const entries = getBestiaryEntries(hero);
+    expect(entries.some((e) => e.templateId === 'training_dummy')).toBe(false);
+    const slimeEntry = entries.find((e) => e.templateId === 'emerald_slime')!;
+    expect(slimeEntry.discovered).toBe(true);
+    expect(slimeEntry.drops.length).toBeGreaterThan(0);
+    expect(entries.some((e) => e.primaryZoneTag === 'obsidian_caldera')).toBe(true);
+  });
+
+  it('connects Obsidian Caldera (Lv.30+ Endgame Zone) off Frostpeak Summit with obsidian signposts, 2nd Job gear, and Ignis World Boss', async () => {
+    const calderaBp = OVERWORLD_BLUEPRINTS.obsidian_caldera;
+    expect(calderaBp).toBeTruthy();
+    expect(calderaBp.map.id).toBe('obsidian_caldera');
+    expect(calderaBp.map.isSafeZone).toBe(false);
+    expect(getZoneSignpostTheme(calderaBp.map)).toBe('obsidian');
+    expect(WORLD_MAP_ZONE_MAP.obsidian_caldera).toBeTruthy();
+    expect(OVERWORLD_BLUEPRINTS.frostpeak_summit.map.portals.some((p) => p.targetZoneId === 'obsidian_caldera')).toBe(true);
+
+    // Verify 4 Caldera monsters + Ignis Caldera Sovereign in World Boss rotation
+    expect(MONSTER_TEMPLATES.caldera_magma_hound.level).toBeGreaterThanOrEqual(30);
+    expect(MONSTER_TEMPLATES.caldera_ash_sentinel.level).toBeGreaterThanOrEqual(30);
+    expect(MONSTER_TEMPLATES.caldera_pyro_acolyte.level).toBeGreaterThanOrEqual(30);
+    expect(MONSTER_TEMPLATES.caldera_infernal_behemoth.isBoss).toBe(true);
+    expect(WORLD_BOSS_ROTATION.some((wb) => wb.templateId === 'wb_caldera_wyrm' && wb.zoneId === 'obsidian_caldera')).toBe(true);
+
+    // Verify Lv.30+ 2nd Job Caldera equipment tier
+    for (const id of ['caldera_sunblade', 'caldera_emberstaff', 'caldera_ashbow', 'caldera_obsidian_plate', 'caldera_magma_band']) {
+      expect(ITEM_TEMPLATES[id]).toBeTruthy();
+      expect(ITEM_TEMPLATES[id].minLevel).toBeGreaterThanOrEqual(30);
+      expect(ITEM_TEMPLATES[id].requiredJobTier).toBe(2);
+    }
+
+    // Walk hero through Frostpeak -> Obsidian Caldera portal and back
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('CalderaScout', 'wizard', (m) => msgs.push(m));
+    hero.zoneId = 'frostpeak_summit';
+    const eastPortal = OVERWORLD_BLUEPRINTS.frostpeak_summit.map.portals.find((p) => p.id === 'portal_frostpeak_caldera')!;
+    expect(eastPortal).toBeTruthy();
+    hero.x = eastPortal.x;
+    hero.y = eastPortal.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: eastPortal.id }, 1000);
+    expect(hero.zoneId).toBe('obsidian_caldera');
+    expect(isTileWalkable(calderaBp.map, Math.floor(hero.x), Math.floor(hero.y))).toBe(true);
+
+    const backPortal = calderaBp.map.portals.find((p) => p.targetZoneId === 'frostpeak_summit')!;
+    expect(backPortal).toBeTruthy();
+    hero.x = backPortal.x;
+    hero.y = backPortal.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: backPortal.id }, 1200);
+    expect(hero.zoneId).toBe('frostpeak_summit');
+  });
+
+  it('supports Bank Vault Auto-Sort, Quick-Stack (respecting locked items), and Guild-expanded Vault slots (60 -> 70 -> 80)', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('VaultKeeper', 'knight', (m) => msgs.push(m));
+
+    // Guild-expanded Bank Vault capacity
+    expect(getPlayerMaxBankSlots(hero)).toBe(60);
+    hero.guildLevel = 4;
+    expect(getPlayerMaxBankSlots(hero)).toBe(70);
+    hero.guildLevel = 8;
+    expect(getPlayerMaxBankSlots(hero)).toBe(80);
+
+    // Seed unsorted Bank Vault stacks
+    hero.bank = [
+      createItemInstance('oak_log', { id: 'b_log', quantity: 5 }),
+      createItemInstance('valen_greatsword', { id: 'b_sword', rarity: 'epic' }),
+      createItemInstance('health_potion', { id: 'b_pot', quantity: 3 })
+    ];
+    // Put matching unlocked + locked stacks + non-matching stack in Bag
+    const lockedLog = createItemInstance('oak_log', { id: 'inv_log_locked', quantity: 2 });
+    lockedLog.locked = true;
+    hero.inventory = [
+      createItemInstance('oak_log', { id: 'inv_log_unlocked', quantity: 4 }),
+      lockedLog,
+      createItemInstance('health_potion', { id: 'inv_pot', quantity: 5 }),
+      createItemInstance('iron_ore', { id: 'inv_ore_unmatched', quantity: 3 })
+    ];
+
+    // Quick-Stack moves ONLY unlocked matching stacks (oak_log +4, health_potion +5) into Bank
+    world.handleMessage(hero.id, { type: 'bank_quick_stack' }, 1000);
+    expect(hero.bank.find((i) => i.templateId === 'oak_log')?.quantity).toBe(9);
+    expect(hero.bank.find((i) => i.templateId === 'health_potion')?.quantity).toBe(8);
+    expect(hero.inventory.map((i) => i.id).sort()).toEqual(['inv_log_locked', 'inv_ore_unmatched']);
+
+    // Bank Sort deterministically orders equipment before consumables & materials
+    world.handleMessage(hero.id, { type: 'bank_sort' }, 1100);
+    expect(hero.bank[0].templateId).toBe('valen_greatsword');
+  });
+
+  it('supports Character Customizer (hair/cloak dyes & earned titles), Mira Royal Stylist NPC, and PublicPlayer/Inspect cosmetic snapshots', async () => {
+    const stylistNpc = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_stylist');
+    expect(stylistNpc).toBeTruthy();
+    expect(stylistNpc?.role).toBe('stylist');
+    expect(HAIR_STYLE_OPTIONS.length).toBeGreaterThanOrEqual(4);
+    expect(HAIR_COLOR_OPTIONS.length).toBeGreaterThanOrEqual(8);
+    expect(CLOAK_DYE_OPTIONS.length).toBeGreaterThanOrEqual(8);
+    expect(PLAYER_TITLES.length).toBeGreaterThanOrEqual(10);
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgsA: ServerMessage[] = [];
+    const msgsB: ServerMessage[] = [];
+    const heroA = await world.addPlayer('StylishHero', 'ranger', (m) => msgsA.push(m));
+    const heroB = await world.addPlayer('ObserverHero', 'knight', (m) => msgsB.push(m));
+
+    // Default unlocked title includes valenhold_recruit, NOT ascendant_master
+    expect(getUnlockedTitleIds(heroA)).toContain('valenhold_recruit');
+    expect(getUnlockedTitleIds(heroA)).not.toContain('ascendant_master');
+
+    // Invalid colors & locked titles are sanitized out safely
+    const sanitizedInvalid = sanitizeCosmeticsUpdate(heroA, {
+      hairStyle: 'spiky',
+      hairColor: '#notacolor',
+      cloakTint: '#dc2626',
+      titleId: 'ascendant_master'
+    });
+    expect(sanitizedInvalid.hairStyle).toBe('spiky');
+    expect(sanitizedInvalid.hairColor).toBeUndefined();
+    expect(sanitizedInvalid.cloakTint).toBe('#dc2626');
+    expect(sanitizedInvalid.titleId).toBeUndefined();
+
+    // Valid set_cosmetics persists & broadcasts in PublicPlayer snapshot and Inspect snapshot
+    world.handleMessage(
+      heroA.id,
+      {
+        type: 'set_cosmetics',
+        hairStyle: 'long',
+        hairColor: '#e2b64c',
+        cloakTint: '#2563eb',
+        titleId: 'valenhold_recruit'
+      },
+      1000
+    );
+    expect(heroA.cosmetics).toEqual({
+      hairStyle: 'long',
+      hairColor: '#e2b64c',
+      cloakTint: '#2563eb',
+      titleId: 'valenhold_recruit'
+    });
+    expect(getEquippedTitleDef(heroA)?.label).toBe('Valenhold Recruit');
+
+    msgsB.length = 0;
+    world.tick(1100);
+    const stateSnap = [...msgsB].reverse().find((m): m is Extract<ServerMessage, { type: 'state' }> => m.type === 'state')?.snapshot;
+    const pubA = stateSnap?.players.find((p) => p.id === heroA.id);
+    expect(pubA?.cosmetics?.hairStyle).toBe('long');
+    expect(pubA?.titleLabel).toBe('Valenhold Recruit');
+
+    msgsB.length = 0;
+    world.handleMessage(heroB.id, { type: 'inspect_player', targetId: heroA.id }, 1150);
+    const inspectMsg = msgsB.find((m): m is Extract<ServerMessage, { type: 'player_inspect' }> => m.type === 'player_inspect');
+    expect(inspectMsg?.snapshot.cosmetics?.cloakTint).toBe('#2563eb');
+    expect(inspectMsg?.snapshot.titleLabel).toBe('Valenhold Recruit');
+  });
+
+  it('runs Friendly 1v1 PvP Duels in Valenhold Haven with 3s countdown, non-lethal 1 HP win, instant full heal, W/L record, and Gladiator title', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgsA: ServerMessage[] = [];
+    const msgsB: ServerMessage[] = [];
+    const duelistA = await world.addPlayer('SparringKnight', 'knight', (m) => msgsA.push(m));
+    const duelistB = await world.addPlayer('SparringMage', 'wizard', (m) => msgsB.push(m));
+    promoteToFirstJob(world, duelistA);
+    promoteToFirstJob(world, duelistB);
+    duelistA.level = 15;
+    duelistB.level = 15;
+
+    // Duels are rejected outside Valenhold Haven
+    duelistA.zoneId = 'meadows';
+    msgsA.length = 0;
+    world.handleMessage(duelistA.id, { type: 'duel_request', targetPlayerId: duelistB.id }, 1000);
+    expect(msgsA.some((m) => m.type === 'toast' && m.text.includes('Valenhold'))).toBe(true);
+
+    // Return to Valenhold Haven and start a friendly duel
+    duelistA.zoneId = 'valenhold';
+    duelistA.x = 12;
+    duelistA.y = 10;
+    duelistB.x = 13;
+    duelistB.y = 10;
+    msgsA.length = 0;
+    msgsB.length = 0;
+    world.handleMessage(duelistA.id, { type: 'duel_request', targetPlayerId: duelistB.id }, 1100);
+    expect(msgsB.some((m) => m.type === 'duel_invite' && m.requesterId === duelistA.id)).toBe(true);
+
+    world.handleMessage(duelistB.id, { type: 'duel_respond', requesterId: duelistA.id, accept: true }, 1200);
+    expect(duelistA.activeDuelOpponentId).toBe(duelistB.id);
+    expect(duelistB.activeDuelOpponentId).toBe(duelistA.id);
+    expect(msgsA.some((m) => m.type === 'duel_state' && m.active && m.phase === 'countdown')).toBe(true);
+
+    // Advance past 3s countdown -> transitions to 'fighting'
+    world.tick(4300);
+    expect(msgsA.some((m) => m.type === 'duel_state' && m.active && m.phase === 'fighting')).toBe(true);
+
+    // Drop defender low and land melee hit -> non-lethal win, full heal, 1W/1L recorded, Gladiator title unlocked!
+    duelistB.hp = 5;
+    world.handleMessage(duelistA.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, 4400);
+    world.tick(4450);
+    world.handleMessage(duelistA.id, { type: 'attack_release' }, 4460);
+
+    expect(duelistA.activeDuelOpponentId).toBeNull();
+    expect(duelistB.activeDuelOpponentId).toBeNull();
+    expect(duelistA.duelWins).toBe(1);
+    expect(duelistB.duelLosses).toBe(1);
+    expect(duelistB.hp).toBe(duelistB.maxHp);
+    expect(duelistA.hp).toBe(duelistA.maxHp);
+    expect(getUnlockedTitleIds(duelistA)).toContain('gladiator');
+    expect(msgsA.some((m) => m.type === 'duel_state' && !m.active && m.winnerName === 'SparringKnight')).toBe(true);
+
+    // Test duel_forfeit cleanly awards win to opponent
+    world.handleMessage(duelistA.id, { type: 'duel_request', targetPlayerId: duelistB.id }, 5000);
+    world.handleMessage(duelistB.id, { type: 'duel_respond', requesterId: duelistA.id, accept: true }, 5100);
+    world.handleMessage(duelistA.id, { type: 'duel_forfeit' }, 5200);
+    expect(duelistB.duelWins).toBe(1);
+    expect(duelistA.duelLosses).toBe(1);
+  });
+
+  it('supports Auto-Gold Pickup, Loot Rarity Filter, Guild Perks Lv.1-10, Cooperative Milestones, and Lv.10 Sovereign Banner', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('LootGuildHero', 'knight', (m) => msgs.push(m));
+    hero.gold = 500;
+
+    // 1. Loot rarity filter helper & Auto-Gold Pickup toggle
+    expect(meetsLootRarityFilter('common', 'rare')).toBe(false);
+    expect(meetsLootRarityFilter('rare', 'rare')).toBe(true);
+    expect(meetsLootRarityFilter('mythic', 'epic')).toBe(true);
+
+    type LootBagRef = { id: string; x: number; y: number; gold: number; item?: ReturnType<typeof createItemInstance>; createdAt: number };
+    const valZone = (world as unknown as { zones: Map<string, { loot: Map<string, LootBagRef> }> }).zones.get('valenhold')!;
+
+    // With autoGoldPickup OFF, nearby pure gold stays on the ground
+    world.handleMessage(hero.id, { type: 'set_loot_settings', autoGoldPickup: false, minLootRarity: 'rare' }, 1000);
+    expect(hero.lootSettings).toEqual({ autoGoldPickup: false, minLootRarity: 'rare' });
+    valZone.loot.set('gold_drop_1', { id: 'gold_drop_1', x: hero.x + 1.0, y: hero.y, gold: 45, createdAt: 1000 });
+    valZone.loot.set('common_drop_1', {
+      id: 'common_drop_1',
+      x: hero.x + 0.4,
+      y: hero.y,
+      gold: 0,
+      item: createItemInstance('valen_greatsword', { id: 'rd_1', rarity: 'common' }),
+      createdAt: 1000
+    });
+    const goldBefore = hero.gold;
+    world.tick(1100);
+    expect(hero.gold).toBe(goldBefore);
+    expect(valZone.loot.has('gold_drop_1')).toBe(true);
+
+    // Adjacent manual pickup filters out common item when minLootRarity='rare'
+    world.handleMessage(hero.id, { type: 'pickup_loot' }, 1150);
+    expect(hero.inventory.some((i) => i.id === 'rd_1')).toBe(false);
+
+    // Turn autoGoldPickup ON -> automatically vacuums pure gold within 2.4 tiles
+    world.handleMessage(hero.id, { type: 'set_loot_settings', autoGoldPickup: true, minLootRarity: 'rare' }, 1200);
+    world.tick(1250);
+    expect(hero.gold).toBe(goldBefore + 45);
+    expect(valZone.loot.has('gold_drop_1')).toBe(false);
+
+    // 2. Guild Perks Lv.1–10 bonuses
+    expect(GUILD_PERKS).toHaveLength(10);
+    const lv10 = computeGuildBonuses(10);
+    expect(lv10.bonusBankSlots).toBe(20);
+    expect(lv10.travelCooldownReduction).toBeCloseTo(0.35, 3);
+    expect(lv10.dropLuckBonus).toBeCloseTo(0.1, 3);
+    expect(lv10.forgeBonus).toBeCloseTo(0.05, 3);
+    expect(lv10.attackFlat).toBe(16);
+    expect(lv10.maxHpFlat).toBe(100);
+    expect(lv10.unlocksBanner).toBe(true);
+
+    // 3. Create Guild, verify Cooperative Milestone reward & Lv.10 Sovereign Banner aura
+    world.handleMessage(
+      hero.id,
+      { type: 'guild_create', name: 'Caldera Vanguard', tag: 'CLD', emblem: 'flame', color: '#f97316' },
+      1300
+    );
+    expect(hero.guildId).toBeTruthy();
+
+    // Test cooperative milestone progress via internal world guild state + recordGuildMilestone
+    type GuildRef = {
+      id: string;
+      level: number;
+      xp: number;
+      milestones?: { monstersSlain: number; resourcesGathered: number; questsCompleted: number; claimedIds: string[] };
+    };
+    const guildsMap = (world as unknown as { guilds: Map<string, GuildRef> }).guilds;
+    const guild = guildsMap.get(hero.guildId!)!;
+    const slayGoal = GUILD_MILESTONE_DEFS.find((m) => m.id === 'guild_slay_25')!;
+    guild.milestones = { monstersSlain: slayGoal.goal - 1, resourcesGathered: 0, questsCompleted: 0, claimedIds: [] };
+    const xpBeforeMilestone = guild.xp;
+    const spHero = (world as unknown as { players: Map<string, unknown> }).players.get(hero.id)!;
+    (world as unknown as { recordGuildMilestone: (sp: unknown, stat: 'monstersSlain', amt: number, now: number) => void }).recordGuildMilestone(
+      spHero,
+      'monstersSlain',
+      1,
+      1400
+    );
+    expect(guild.milestones.claimedIds).toContain('guild_slay_25');
+    expect(guild.xp + (guild.level - 1) * 250).toBeGreaterThan(xpBeforeMilestone);
+
+    // Banner is locked below Lv.10, then activates +10% XP/Gold Sovereign Banner buff at Lv.10!
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'guild_activate_banner' }, 1500);
+    expect(hero.buffs.some((b) => b.id === 'guild_sovereign_banner')).toBe(false);
+
+    guild.level = 10;
+    hero.guildLevel = 10;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'guild_activate_banner' }, 1600);
+    expect(hero.buffs.some((b) => b.id === 'guild_sovereign_banner')).toBe(true);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Sovereign Banner'))).toBe(true);
   });
 });
 

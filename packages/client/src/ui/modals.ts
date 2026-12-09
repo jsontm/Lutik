@@ -3,6 +3,7 @@ import {
   checkItemStatRequirements,
   checkQuestRequirements,
   CLASS_DEFS,
+  CLOAK_DYE_OPTIONS,
   COLLECTION_LOG_CATEGORIES,
   computeEquipmentComparison,
   computeGuildBonuses,
@@ -19,6 +20,8 @@ import {
   FISHING_SPOT_TIERS,
   getBagSellAllSummary,
   getBeginnerSpells,
+  getBestiaryEntries,
+  getBestiarySummary,
   getBestToolInInventory,
   getBranchPointsSpent,
   getClaimableDailyBountyCount,
@@ -27,6 +30,7 @@ import {
   getCookingBurnChance,
   getDefaultScrollSlots,
   getEffectiveItemStats,
+  getEquippedTitleDef,
   getEquippedTool,
   getFirstJobSpellsForClass,
   getItemRequiredJobTier,
@@ -37,6 +41,7 @@ import {
   getPlayerCoreStats,
   getPlayerJobDisplayName,
   getPlayerJobTier,
+  getPlayerMaxBankSlots,
   getPlayerQuestPoints,
   getQuestProgress,
   getQuestStatus,
@@ -52,12 +57,16 @@ import {
   getStageProgressCounts,
   getSubClassesForClass,
   getSubClassSpells,
+  getUnlockedTitleIds,
   getUpgradeTier,
   GUILD_COLORS,
   GUILD_CREATE_COST,
   GUILD_EMBLEMS,
+  GUILD_MILESTONE_DEFS,
   GUILD_PERKS,
   GUILD_RALLY_COOLDOWN_MS,
+  HAIR_COLOR_OPTIONS,
+  HAIR_STYLE_OPTIONS,
   hasDiaryPerk,
   hasQuestUnlock,
   HERB_PATCH_TIERS,
@@ -86,6 +95,7 @@ import {
   PET_DEFS,
   PET_FEED_THRESHOLDS,
   PET_LIST,
+  PLAYER_TITLES,
   PQ_LIST,
   PQ_SHOP_STOCK,
   QUEST_DEFINITIONS,
@@ -128,6 +138,7 @@ import {
   type GuildEmblem,
   type GuildState,
   type GuildSummary,
+  type HairStyleId,
   type HiscoreCategory,
   type HiscoresSnapshot,
   type ItemInstance,
@@ -293,7 +304,10 @@ export interface ModalContext {
   currentTrackVibe: string;
   zoomLabel: string;
   hudLayoutPref: 'auto' | 'compact' | 'desktop';
+  showWeather: boolean;
+  characterSubTab: 'gear' | 'style';
   getNpcSpriteUrl: (spriteKey: string) => string | null;
+  getMonsterIconUrl: (spriteKey: string) => string;
   send: (msg: ClientMessage) => void;
   onSelectForgeItem: (itemId: string) => void;
   onSelectActionSlot: (barIdx: number, slotIdx: number) => void;
@@ -303,6 +317,7 @@ export interface ModalContext {
   onSetQuestSearch: (query: string) => void;
   onSetTalentsTab: (tab: TalentsTabMode) => void;
   onSetSkillsTab: (tab: SkillsTabMode) => void;
+  onSetCharacterSubTab: (tab: 'gear' | 'style') => void;
   onSelectHiscoresCategory: (category: HiscoreCategory) => void;
   onSetPetsTab: (tab: PetsTabMode) => void;
   onSetBankFilter: (filter: BankFilterMode) => void;
@@ -313,6 +328,7 @@ export interface ModalContext {
   ) => void;
   onToggleSafeCharm: (checked: boolean) => void;
   onToggleMinimap: (enabled: boolean) => void;
+  onToggleWeather: (enabled: boolean) => void;
   onChangeMinimapScale: (scale: number) => void;
   onToggleSound: (enabled: boolean) => void;
   onToggleMusic: (enabled: boolean) => void;
@@ -579,7 +595,7 @@ function drawPaperDoll(canvas: HTMLCanvasElement, player: PlayerState): void {
   ctx.stroke();
 
   const equipped = equipmentMapToAppearance(player.equipment);
-  const sprite = getCharacterSprite(player.classId, paperDollPose, equipped);
+  const sprite = getCharacterSprite(player.classId, paperDollPose, equipped, player.cosmetics);
   const drawSize = Math.round(w * 0.78);
   const dx = Math.round((w - drawSize) / 2);
   const dy = Math.round(h * 0.86 - drawSize + 4);
@@ -730,7 +746,7 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
       renderTrade(container, ctx);
       break;
     case 'codex':
-      renderCodex(container);
+      renderCodex(container, ctx);
       break;
     case 'chat':
       renderChat(container, ctx);
@@ -1080,11 +1096,123 @@ function showCharacterEquipTooltip(
 }
 
 function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
-  const { player, compactPhone } = ctx;
+  const { player, compactPhone, characterSubTab } = ctx;
   const stats = computePlayerStats(player);
   const cls = CLASS_DEFS[player.classId];
   const subDef = player.subClass ? SUBCLASS_DEFS[player.subClass] : null;
   const baseStats = getPlayerCoreStats(player);
+  const unlockedTitleCount = getUnlockedTitleIds(player).length;
+  const activeTitle = getEquippedTitleDef(player);
+
+  const charTabsHtml = `
+    <div class="talents-tabs" role="tablist" style="margin-bottom:8px;">
+      <button type="button" class="talents-tab-btn${characterSubTab === 'gear' ? ' active' : ''}" data-char-subtab="gear">⚔ Gear &amp; Stats</button>
+      <button type="button" class="talents-tab-btn${characterSubTab === 'style' ? ' active' : ''}" data-char-subtab="style">✨ Style &amp; Titles (${unlockedTitleCount}/${PLAYER_TITLES.length})</button>
+    </div>
+  `;
+
+  if (characterSubTab === 'style') {
+    if (activeEquipTooltipOwner === 'character') dismissEquipTooltip('character');
+    const curHairStyle = player.cosmetics?.hairStyle ?? 'classic';
+    const curHairColor = player.cosmetics?.hairColor ?? '';
+    const curCloakTint = player.cosmetics?.cloakTint ?? null;
+    const curTitleId = player.cosmetics?.titleId ?? null;
+
+    const hairStylesHtml = HAIR_STYLE_OPTIONS.map(
+      (opt) =>
+        `<button type="button" class="style-chip-btn${curHairStyle === opt.id ? ' active' : ''}" data-cosmetic-hair-style="${opt.id}">${esc(opt.label)}</button>`
+    ).join('');
+
+    const hairColorsHtml = HAIR_COLOR_OPTIONS.map(
+      (opt) =>
+        `<button type="button" class="style-swatch-btn${curHairColor === opt.hex ? ' active' : ''}" data-cosmetic-hair-color="${opt.hex ?? ''}" style="background:${opt.hex ?? '#666'};" title="Hair: ${esc(opt.label)}" aria-label="${esc(opt.label)}"></button>`
+    ).join('');
+
+    const cloakDyesHtml = CLOAK_DYE_OPTIONS.map((opt) => {
+      const isAct = (curCloakTint ?? '') === (opt.hex ?? '');
+      return `<button type="button" class="style-swatch-btn${isAct ? ' active' : ''}${opt.hex ? '' : ' is-reset'}" data-cosmetic-cloak="${opt.hex ?? ''}" style="${opt.hex ? `background:${opt.hex};` : ''}" title="Cloak Dye: ${esc(opt.label)}" aria-label="${esc(opt.label)}">${opt.hex ? '' : '↺'}</button>`;
+    }).join('');
+
+    const titlesHtml = [
+      `<button type="button" class="title-badge-btn${!curTitleId ? ' active' : ''}" data-cosmetic-title="">No Title</button>`,
+      ...PLAYER_TITLES.map((t) => {
+        const unlocked = t.isUnlocked(player);
+        const active = curTitleId === t.id;
+        return `
+          <button
+            type="button"
+            class="title-badge-btn${active ? ' active' : ''}${unlocked ? '' : ' is-locked'}"
+            data-cosmetic-title="${t.id}"
+            ${unlocked ? '' : 'disabled'}
+            style="${unlocked ? `border-color:${t.badgeColor}66;` : ''}"
+            title="${esc(unlocked ? `${t.label} — Tap to display above your hero` : `Locked: ${t.unlockHint}`)}"
+          >
+            <span style="color:${unlocked ? t.badgeColor : 'var(--ink-muted)'}; font-weight:700;">${unlocked ? `«${esc(t.label)}»` : `🔒 ${esc(t.label)}`}</span>
+            <small>${unlocked ? (active ? 'Equipped ✓' : 'Equip') : esc(t.unlockHint)}</small>
+          </button>`;
+      })
+    ].join('');
+
+    container.innerHTML = `
+      ${charTabsHtml}
+      <div class="wardrobe-hero-strip">
+        <canvas id="paper-doll-canvas" class="paperdoll-canvas" width="112" height="112" aria-label="Wardrobe Preview"></canvas>
+        <div class="wardrobe-hero-info">
+          <strong>${esc(player.name)}</strong>
+          <div class="item-stats-line">${activeTitle ? `<span style="color:${activeTitle.badgeColor}; font-weight:700;">«${esc(activeTitle.label)}»</span>` : 'No active Title equipped'}</div>
+          <div class="item-stats-line">Duels: <strong>${player.duelWins ?? 0}W - ${player.duelLosses ?? 0}L</strong></div>
+          <div class="wardrobe-control-group">
+            <span class="wardrobe-label">Hair Style</span>
+            <div class="style-chip-row">${hairStylesHtml}</div>
+          </div>
+          <div class="wardrobe-control-group">
+            <span class="wardrobe-label">Hair Color</span>
+            <div class="style-swatch-row">${hairColorsHtml}</div>
+          </div>
+          <div class="wardrobe-control-group">
+            <span class="wardrobe-label">Cloak Dye</span>
+            <div class="style-swatch-row">${cloakDyesHtml}</div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <h3 class="section-heading">Earned Titles (${unlockedTitleCount}/${PLAYER_TITLES.length})</h3>
+        <div class="titles-grid">${titlesHtml}</div>
+      </div>
+    `;
+
+    const dollCanvas = container.querySelector<HTMLCanvasElement>('#paper-doll-canvas');
+    if (dollCanvas) drawPaperDoll(dollCanvas, player);
+
+    container.querySelectorAll<HTMLButtonElement>('[data-char-subtab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ctx.onSetCharacterSubTab(btn.dataset.charSubtab as 'gear' | 'style');
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-cosmetic-hair-style]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ctx.send({ type: 'set_cosmetics', hairStyle: btn.dataset.cosmeticHairStyle as HairStyleId });
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-cosmetic-hair-color]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ctx.send({ type: 'set_cosmetics', hairColor: btn.dataset.cosmeticHairColor });
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-cosmetic-cloak]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.cosmeticCloak;
+        ctx.send({ type: 'set_cosmetics', cloakTint: val ? val : null });
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-cosmetic-title]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.cosmeticTitle;
+        ctx.send({ type: 'set_cosmetics', titleId: val ? val : null });
+      });
+    });
+    return;
+  }
 
   if (!compactPhone && activeEquipTooltipOwner === 'character') {
     dismissEquipTooltip('character');
@@ -1148,6 +1276,7 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
   }).join('');
 
   container.innerHTML = `
+    ${charTabsHtml}
     <div class="${compactPhone ? 'paperdoll-layout-compact' : 'paperdoll-layout'}">
       <div class="${compactPhone ? 'paperdoll-col-compact' : 'paperdoll-col'}">${leftSlots}</div>
       <div class="paperdoll-stage">
@@ -1199,6 +1328,12 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
   if (dollCanvas) {
     drawPaperDoll(dollCanvas, player);
   }
+
+  container.querySelectorAll<HTMLButtonElement>('[data-char-subtab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ctx.onSetCharacterSubTab(btn.dataset.charSubtab as 'gear' | 'style');
+    });
+  });
 
   container.querySelector<HTMLButtonElement>('#btn-paperdoll-pose')?.addEventListener('click', (ev) => {
     paperDollPose = paperDollPose === 'idle' ? 'attack' : 'idle';
@@ -3064,12 +3199,29 @@ function renderGuild(container: HTMLElement, ctx: ModalContext): void {
   const perksHtml = GUILD_PERKS.map((pk) => {
     const unlocked = guild.level >= pk.level;
     return `
-      <div class="guild-perk-pill${unlocked ? ' is-unlocked' : ' is-locked'}">
-        <span class="guild-perk-lv">${unlocked ? '✓' : `Lv.${pk.level}`}</span>
+      <div class="guild-perk-pill${unlocked ? ' is-unlocked' : ' is-locked'}" title="${esc(`${pk.name} (Guild Lv.${pk.level}): ${pk.summary}`)}">
+        <span class="guild-perk-lv">${unlocked ? pk.icon : `Lv.${pk.level}`}</span>
         <div>
           <strong>${esc(pk.name)}</strong>
           <span>${esc(pk.summary)}</span>
         </div>
+      </div>`;
+  }).join('');
+
+  const bannerWaitMs = guild.bannerBuffReadyAt ? Math.max(0, guild.bannerBuffReadyAt - serverNow) : 0;
+  const bannerReady = bonuses.unlocksBanner && isOfficerOrLeader && bannerWaitMs <= 0;
+  const ms = guild.milestones ?? { monstersSlain: 0, resourcesGathered: 0, questsCompleted: 0, claimedIds: [] };
+  const milestonesHtml = GUILD_MILESTONE_DEFS.map((def) => {
+    const cur = ms[def.stat] ?? 0;
+    const done = ms.claimedIds.includes(def.id) || cur >= def.goal;
+    const pct = Math.min(100, Math.round((cur / Math.max(1, def.goal)) * 100));
+    return `
+      <div class="guild-milestone-row${done ? ' is-done' : ''}">
+        <div class="guild-milestone-head">
+          <span>${def.icon} <strong>${esc(def.label)}</strong></span>
+          <span style="color:${done ? '#86efac' : 'var(--gold-bright)'};">${done ? '✓ Claimed' : `${Math.min(cur, def.goal)}/${def.goal} (+${def.guildXpReward} GP)`}</span>
+        </div>
+        <div class="skill-xp-track" style="margin-top:3px;"><div class="skill-xp-fill" style="width:${pct}%; background:${done ? '#4ade80' : esc(guild.color)};"></div></div>
       </div>`;
   }).join('');
 
@@ -3152,6 +3304,13 @@ function renderGuild(container: HTMLElement, ctx: ModalContext): void {
         <button type="button" class="btn-primary btn-xs" id="btn-guild-rally" ${rallyReady ? '' : 'disabled'}>
           ${rallyReady ? `⚑ Sound Rally Banner (+${rallyPower} ATK/MAG, +10% SPD)` : `Rally Cooldown (${Math.ceil(rallyWaitMs / 1000)}s)`}
         </button>
+        ${
+          bonuses.unlocksBanner && isOfficerOrLeader
+            ? `<button type="button" class="btn-primary btn-xs" id="btn-guild-sovereign-banner" ${bannerReady ? '' : 'disabled'} title="Grant +10% All XP & +10% Gold to all online guildmates for 10m">
+                ${bannerReady ? '🚩 Raise Sovereign Banner (+10% XP/Gold)' : `Sovereign Banner (${Math.ceil(bannerWaitMs / 60_000)}m)`}
+              </button>`
+            : ''
+        }
         <button type="button" class="btn-secondary btn-xs" id="btn-open-guild-chat">Guild Chat</button>
         <button type="button" class="btn-danger btn-xs" id="btn-guild-leave">Leave Guild</button>
       </div>
@@ -3160,6 +3319,11 @@ function renderGuild(container: HTMLElement, ctx: ModalContext): void {
     <div>
       <h3 class="section-heading">Guild Perks (Active: ${bonuses.activePerks.length}/${GUILD_PERKS.length})</h3>
       <div class="guild-perks-grid">${perksHtml}</div>
+    </div>
+
+    <div>
+      <h3 class="section-heading">Cooperative Guild Milestones</h3>
+      <div class="guild-milestones-list">${milestonesHtml}</div>
     </div>
 
     ${
@@ -3195,6 +3359,7 @@ function renderGuild(container: HTMLElement, ctx: ModalContext): void {
   `;
 
   container.querySelector('#btn-guild-rally')?.addEventListener('click', () => ctx.send({ type: 'guild_rally' }));
+  container.querySelector('#btn-guild-sovereign-banner')?.addEventListener('click', () => ctx.send({ type: 'guild_activate_banner' }));
   container.querySelector('#btn-open-guild-chat')?.addEventListener('click', () => ctx.onOpenModal?.('chat'));
   container.querySelector('#btn-guild-leave')?.addEventListener('click', () => ctx.send({ type: 'guild_leave' }));
   container.querySelector<HTMLFormElement>('#guild-motd-form')?.addEventListener('submit', (ev) => {
@@ -3230,7 +3395,149 @@ function renderGuild(container: HTMLElement, ctx: ModalContext): void {
   });
 }
 
-function renderCodex(container: HTMLElement): void {
+let codexTab: 'bestiary' | 'rates' = 'bestiary';
+let bestiaryZoneFilter = 'all';
+let selectedBestiaryId: string | null = null;
+
+function renderCodex(container: HTMLElement, ctx: ModalContext): void {
+  const summary = getBestiarySummary(ctx.player);
+  const tabBar = `
+    <div class="talents-tabs" role="tablist" style="margin-bottom:8px;">
+      <button type="button" class="talents-tab-btn${codexTab === 'bestiary' ? ' active' : ''}" data-codex-tab="bestiary">
+        📖 Bestiary (${summary.discoveredCount}/${summary.totalCount})
+      </button>
+      <button type="button" class="talents-tab-btn${codexTab === 'rates' ? ' active' : ''}" data-codex-tab="rates">
+        🎲 Rarity &amp; Rates
+      </button>
+    </div>
+  `;
+
+  if (codexTab === 'bestiary') {
+    const entries = getBestiaryEntries(ctx.player);
+    const zoneFilters = [
+      { id: 'all', label: 'All' },
+      { id: 'meadows', label: 'Meadows' },
+      { id: 'ruins', label: 'Ruins' },
+      { id: 'sunscorched_dunes', label: 'Dunes' },
+      { id: 'frostpeak_summit', label: 'Frostpeak' },
+      { id: 'obsidian_caldera', label: 'Caldera' },
+      { id: 'pq', label: 'Dungeons' },
+      { id: 'world_boss', label: 'World Boss' }
+    ];
+    const filtered = bestiaryZoneFilter === 'all' ? entries : entries.filter((e) => e.primaryZoneTag === bestiaryZoneFilter);
+    const selected =
+      filtered.find((e) => e.templateId === selectedBestiaryId) ??
+      entries.find((e) => e.templateId === selectedBestiaryId) ??
+      filtered[0] ??
+      null;
+
+    const filterHtml = zoneFilters
+      .map(
+        (f) =>
+          `<button type="button" class="bestiary-filter-chip${bestiaryZoneFilter === f.id ? ' active' : ''}" data-bestiary-zone="${f.id}">${f.label}</button>`
+      )
+      .join('');
+
+    const cardsHtml = filtered
+      .map((e) => {
+        const iconUrl = ctx.getMonsterIconUrl(e.sprite);
+        const isSel = selected?.templateId === e.templateId;
+        const stars = '★'.repeat(e.bonus.tier) + '☆'.repeat(Math.max(0, 3 - e.bonus.tier));
+        return `
+          <button
+            type="button"
+            class="bestiary-icon-card${isSel ? ' is-selected' : ''}${e.discovered ? '' : ' is-undiscovered'}"
+            data-bestiary-id="${e.templateId}"
+            title="${esc(e.discovered ? `${e.name} (Lv.${e.level}) • ${e.kills} slain • ${e.bonus.tierLabel}` : `${e.name} (Lv.${e.level}) • Defeat 1 to unlock full intel`)}"
+          >
+            <img src="${iconUrl}" alt="${esc(e.name)}" class="bestiary-sprite-img" draggable="false" />
+            <span class="bestiary-card-lv">Lv.${e.level}</span>
+            <span class="bestiary-card-name">${esc(e.name)}</span>
+            <span class="bestiary-card-stars">${e.discovered ? `${stars} ${e.kills}` : 'Undiscovered'}</span>
+          </button>`;
+      })
+      .join('');
+
+    const detailHtml = selected
+      ? (() => {
+          const iconUrl = ctx.getMonsterIconUrl(selected.sprite);
+          const nextGoal = selected.bonus.nextKills;
+          const pct = nextGoal ? Math.min(100, Math.round((selected.kills / nextGoal) * 100)) : 100;
+          const dropsHtml = selected.drops
+            .map((d) => {
+              const rColor = RARITY_TABLE[d.rarity].color;
+              const itemIcon = getItemSpriteDataUrl(d.templateId);
+              const lockMask = !selected.discovered && d.rarity !== 'common';
+              return `
+                <span class="codex-drop-pill" style="border-color:${rColor}55;" title="${esc(lockMask ? 'Defeat this monster once to reveal rare drop details' : `${d.name} — ${d.chancePct}% drop rate (${RARITY_TABLE[d.rarity].label}+)`)}">
+                  <img src="${itemIcon}" alt="" class="codex-drop-icon${lockMask ? ' is-mystery' : ''}" draggable="false" />
+                  <span>${lockMask ? '???' : esc(d.name)} <strong style="color:${rColor}">${d.chancePct}%</strong>${d.obtainedBefore ? ' ✓' : ''}</span>
+                </span>`;
+            })
+            .join('');
+          return `
+            <div class="bestiary-detail-panel">
+              <div class="bestiary-detail-head">
+                <div class="bestiary-detail-avatar">
+                  <img src="${iconUrl}" alt="${esc(selected.name)}" class="bestiary-detail-sprite${selected.discovered ? '' : ' is-mystery'}" draggable="false" />
+                </div>
+                <div class="bestiary-detail-meta">
+                  <div class="bestiary-detail-title">
+                    <strong>${esc(selected.name)}</strong>
+                    <span class="lvl-tag">Lv.${selected.level}</span>
+                    <span class="bestiary-style-pill">${esc(selected.combatStyle)}</span>
+                  </div>
+                  <div class="item-stats-line">
+                    📍 ${esc(selected.zoneLabel)} • ❤️ ${selected.maxHp} HP • ⚔ ${selected.attack} ATK • 🛡 ${selected.defense} DEF • 🪙 ${selected.goldMin}–${selected.goldMax}g • ✨ ${selected.xpReward} XP
+                  </div>
+                  <div class="bestiary-mastery-row">
+                    <span>Mastery: <strong style="color:var(--gold-bright);">${esc(selected.bonus.tierLabel)}</strong> (${selected.kills}${nextGoal ? ` / ${nextGoal}` : ' MAX'} kills)</span>
+                    <span style="color:#86efac;">${selected.bonus.tier > 0 ? `+${Math.round((selected.bonus.goldMult - 1) * 100)}% Gold${selected.bonus.dropMult > 1 ? ` • +${Math.round((selected.bonus.dropMult - 1) * 100)}% Drop Luck` : ''}` : '10 kills → +3% Gold • 25 → +5% Drops'}</span>
+                  </div>
+                  <div class="skill-xp-track" style="margin-top:3px;"><div class="skill-xp-fill" style="width:${pct}%; background:linear-gradient(90deg,#f59e0b,#fde047);"></div></div>
+                </div>
+              </div>
+              <div class="bestiary-drops-wrap">
+                <div class="item-stats-line" style="font-weight:700; color:var(--gold-bright); margin-bottom:4px;">Drop Table (${selected.drops.length} entries)</div>
+                <div class="codex-drop-list">${dropsHtml || '<span style="color:var(--ink-muted)">Gold coins only</span>'}</div>
+              </div>
+            </div>`;
+        })()
+      : '';
+
+    container.innerHTML = `
+      ${tabBar}
+      <div class="bestiary-summary-strip">
+        <span>Discovered: <strong style="color:var(--gold-bright);">${summary.discoveredCount}/${summary.totalCount}</strong></span>
+        <span>Mastered (50+): <strong style="color:#86efac;">${summary.masteredCount}</strong></span>
+        <span>Total Slain: <strong>${summary.totalKills}</strong></span>
+      </div>
+      <div class="bestiary-filter-row">${filterHtml}</div>
+      ${detailHtml}
+      <div class="bestiary-icon-grid">${cardsHtml}</div>
+    `;
+
+    container.querySelectorAll<HTMLButtonElement>('[data-codex-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        codexTab = btn.dataset.codexTab as 'bestiary' | 'rates';
+        renderCodex(container, ctx);
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-bestiary-zone]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        bestiaryZoneFilter = btn.dataset.bestiaryZone ?? 'all';
+        renderCodex(container, ctx);
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-bestiary-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedBestiaryId = btn.dataset.bestiaryId ?? null;
+        renderCodex(container, ctx);
+      });
+    });
+    return;
+  }
+
   const rarityRows = RARITY_ORDER.map((id) => {
     const r = RARITY_TABLE[id];
     return `
@@ -3264,6 +3571,7 @@ function renderCodex(container: HTMLElement): void {
     .join('');
 
   container.innerHTML = `
+    ${tabBar}
     <div>
       <h3 class="section-heading">Item Rarity Drop Weights</h3>
       <table class="codex-table">
@@ -3279,6 +3587,13 @@ function renderCodex(container: HTMLElement): void {
       </table>
     </div>
   `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-codex-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      codexTab = btn.dataset.codexTab as 'bestiary' | 'rates';
+      renderCodex(container, ctx);
+    });
+  });
 }
 
 function renderChat(container: HTMLElement, ctx: ModalContext): void {
@@ -3645,9 +3960,14 @@ function renderInspect(container: HTMLElement, ctx: ModalContext): void {
     ? `<span class="inspect-guild-pill" style="border-color:${esc(snap.guildColor ?? '#f5c85c')}88; color:${esc(snap.guildColor ?? '#f5c85c')}">[${esc(snap.guildTag)}] ${esc(snap.guildName ?? '')}</span>`
     : '';
 
+  const inValenholdDuelReady = ctx.player.zoneId === 'valenhold' && snap.zoneId === 'valenhold';
+  const titleBadgeHtml = snap.titleLabel
+    ? `<span class="inspect-guild-pill" style="border-color:rgba(250,204,21,0.55); color:#fde68a;">«${esc(snap.titleLabel)}»</span>`
+    : '';
   const actionsHtml = !isSelf
     ? `<div class="inspect-actions-bar">
          <button type="button" class="btn-primary btn-xs" id="btn-inspect-trade" ${sameZone ? '' : 'disabled title="Must be in the same zone to trade"'}>Trade</button>
+         <button type="button" class="btn-secondary btn-xs" id="btn-inspect-duel" ${inValenholdDuelReady ? 'title="Challenge to a friendly 1v1 Valenhold sparring duel"' : 'disabled title="Both heroes must be in Valenhold Haven to duel"'}>⚔ Duel</button>
          <button type="button" class="btn-secondary btn-xs" id="btn-inspect-whisper">Whisper</button>
          <button type="button" class="btn-secondary btn-xs" id="btn-inspect-friend">${isFriend ? '✓ Friend' : '+ Friend'}</button>
          <button type="button" class="btn-secondary btn-xs" id="btn-inspect-party">Party Invite</button>
@@ -3734,6 +4054,7 @@ function renderInspect(container: HTMLElement, ctx: ModalContext): void {
           </div>
           <div class="inspect-badges-row">
             <span class="inspect-zone-pill">📍 ${esc(snap.zoneName)}</span>
+            ${titleBadgeHtml}
             ${guildBadgeHtml}
             ${petBadgeHtml}
             ${mountBadgeHtml}
@@ -3752,6 +4073,7 @@ function renderInspect(container: HTMLElement, ctx: ModalContext): void {
         <div class="inspect-stat"><span>Quest Pts</span><strong>${snap.questPoints} QP</strong></div>
         <div class="inspect-stat"><span>Slayer</span><strong>Lv.${snap.slayerLevel}</strong></div>
         <div class="inspect-stat"><span>Best Rift</span><strong>${snap.highestRiftTier > 0 ? `T${snap.highestRiftTier}` : '—'}</strong></div>
+        <div class="inspect-stat"><span>Duels</span><strong>${snap.duelWins ?? 0}W-${snap.duelLosses ?? 0}L</strong></div>
       </div>
 
       ${gearSectionHtml}
@@ -3782,7 +4104,7 @@ function renderInspect(container: HTMLElement, ctx: ModalContext): void {
       c2d.ellipse(w * 0.5, h * 0.87, w * 0.32, h * 0.085, 0, 0, Math.PI * 2);
       c2d.fill();
       const appearance = snap.equipped ?? equipmentMapToAppearance(snap.equipment);
-      const sprite = getCharacterSprite(snap.classId, 'idle', appearance);
+      const sprite = getCharacterSprite(snap.classId, 'idle', appearance, snap.cosmetics);
       const drawSize = Math.round(w * 0.78);
       c2d.imageSmoothingEnabled = false;
       c2d.drawImage(sprite, Math.round((w - drawSize) / 2), Math.round(h * 0.86 - drawSize + 4), drawSize, drawSize);
@@ -3792,6 +4114,11 @@ function renderInspect(container: HTMLElement, ctx: ModalContext): void {
   container.querySelector<HTMLButtonElement>('#btn-inspect-trade')?.addEventListener('click', () => {
     dismissEquipTooltip('inspect');
     ctx.send({ type: 'trade_request', targetPlayerId: snap.id });
+  });
+  container.querySelector<HTMLButtonElement>('#btn-inspect-duel')?.addEventListener('click', () => {
+    dismissEquipTooltip('inspect');
+    ctx.send({ type: 'duel_request', targetPlayerId: snap.id });
+    ctx.onClose();
   });
   container.querySelector<HTMLButtonElement>('#btn-inspect-whisper')?.addEventListener('click', () => {
     dismissEquipTooltip('inspect');
@@ -4374,6 +4701,43 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
       </div>
       <div class="settings-toggle-row">
         <div class="settings-toggle-info">
+          <strong>Biome Weather Particles</strong>
+          <span class="settings-toggle-desc">Snowflakes, desert sand wisps, volcanic embers, falling petals, and lake sparkles.</span>
+        </div>
+        <label class="settings-switch" aria-label="Toggle Weather Particles">
+          <input id="modal-toggle-weather" type="checkbox" ${ctx.showWeather ? 'checked' : ''} />
+          <span class="settings-switch-slider"></span>
+        </label>
+      </div>
+      <div class="settings-toggle-row">
+        <div class="settings-toggle-info">
+          <strong>Auto-Pickup Gold Coins</strong>
+          <span class="settings-toggle-desc">Automatically vacuum nearby gold coins dropped by monsters within 2.4 tiles.</span>
+        </div>
+        <label class="settings-switch" aria-label="Toggle Auto-Pickup Gold">
+          <input id="modal-toggle-auto-gold" type="checkbox" ${ctx.player.lootSettings?.autoGoldPickup !== false ? 'checked' : ''} />
+          <span class="settings-switch-slider"></span>
+        </label>
+      </div>
+      <div class="settings-range-row">
+        <div class="settings-range-head">
+          <div class="settings-toggle-info">
+            <strong>Loot Display &amp; Auto-Loot Filter</strong>
+            <span class="settings-toggle-desc">Hide ground beams &amp; skip pet auto-loot below your chosen item rarity.</span>
+          </div>
+        </div>
+        <div class="settings-size-presets" role="group" aria-label="Minimum Loot Filter Rarity">
+          ${(['common', 'uncommon', 'rare', 'epic'] as const)
+            .map((rar) => {
+              const curRar = ctx.player.lootSettings?.minLootRarity ?? 'common';
+              const label = rar === 'common' ? 'All' : `${RARITY_TABLE[rar].label}+`;
+              return `<button type="button" class="settings-preset-btn${curRar === rar ? ' active' : ''}" data-loot-filter="${rar}">${label}</button>`;
+            })
+            .join('')}
+        </div>
+      </div>
+      <div class="settings-toggle-row">
+        <div class="settings-toggle-info">
           <strong>Camera Zoom</strong>
           <span class="settings-toggle-desc">Adjust battlefield camera scale (100%, 125%, 82%).</span>
         </div>
@@ -4514,6 +4878,27 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelector<HTMLInputElement>('#modal-toggle-sound')?.addEventListener('change', (ev) => {
     ctx.onToggleSound((ev.currentTarget as HTMLInputElement).checked);
+  });
+
+  container.querySelector<HTMLInputElement>('#modal-toggle-weather')?.addEventListener('change', (ev) => {
+    ctx.onToggleWeather((ev.currentTarget as HTMLInputElement).checked);
+  });
+
+  container.querySelector<HTMLInputElement>('#modal-toggle-auto-gold')?.addEventListener('change', (ev) => {
+    ctx.send({
+      type: 'set_loot_settings',
+      autoGoldPickup: (ev.currentTarget as HTMLInputElement).checked
+    });
+  });
+
+  const lootFilterBtns = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-loot-filter]'));
+  lootFilterBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const rar = btn.dataset.lootFilter as Rarity | undefined;
+      if (!rar) return;
+      lootFilterBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      ctx.send({ type: 'set_loot_settings', minLootRarity: rar });
+    });
   });
 
   container.querySelector<HTMLButtonElement>('#modal-btn-zoom')?.addEventListener('click', () => {
@@ -6615,19 +7000,24 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
         ? '<p style="color:var(--ink-muted); font-size:0.74rem; margin:4px 0;">Backpack is empty.</p>'
         : `<div class="compact-icon-grid">${player.inventory.map((i) => renderCompactBankTile(i, 'bag')).join('')}</div>`;
 
+    const maxBankSlots = getPlayerMaxBankSlots(player);
     const mailBadge = ctx.market && ctx.market.mailbox.length > 0 ? ` <span class="tab-badge-gold">${ctx.market.mailbox.length}</span>` : '';
     const vaultExchangeTabs = `
       <div class="talents-tabs" style="margin-bottom:6px;">
-        <button type="button" class="talents-tab-btn active" disabled>Vault (${bankItems.length}/${MAX_BANK_SIZE})</button>
+        <button type="button" class="talents-tab-btn active" disabled>Vault (${bankItems.length}/${maxBankSlots})</button>
         <button type="button" class="talents-tab-btn" id="btn-switch-to-exchange">⚖ Grand Exchange${mailBadge}</button>
       </div>
     `;
 
     container.innerHTML = `
       ${vaultExchangeTabs}
-      <div class="compact-quick-bar">
-        <span style="font-size:0.74rem; color:var(--ink-muted);">Vault: <strong style="color:var(--gold-bright)">${bankItems.length}/${MAX_BANK_SIZE}</strong></span>
-        <button type="button" class="btn-primary btn-xs" id="btn-bank-deposit-resources" style="margin-left:auto;">Deposit Resources</button>
+      <div class="compact-quick-bar" style="flex-wrap:wrap; gap:5px;">
+        <span style="font-size:0.72rem; color:var(--ink-muted);">Vault: <strong style="color:var(--gold-bright)">${bankItems.length}/${maxBankSlots}</strong></span>
+        <div style="margin-left:auto; display:flex; gap:4px; flex-wrap:wrap;">
+          <button type="button" class="btn-secondary btn-xs" id="btn-bank-sort" title="Merge stacks & sort Vault by category">⇅ Sort</button>
+          <button type="button" class="btn-secondary btn-xs" id="btn-bank-quick-stack" title="Deposit unlocked Bag items matching existing Bank stacks">📥 Quick-Stack</button>
+          <button type="button" class="btn-primary btn-xs" id="btn-bank-deposit-resources" title="Deposit all unlocked gathering materials">Deposit Mats</button>
+        </div>
       </div>
       <div class="talents-tabs">${tabsHtml}</div>
       ${bankInspectorHtml}
@@ -6658,6 +7048,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
       renderBank(container, ctx);
     });
   } else {
+    const maxBankSlots = getPlayerMaxBankSlots(player);
     const bankCards =
       filteredBank.length === 0
         ? '<p style="color:var(--ink-muted); font-size:0.8rem; margin:4px 0;">No items in this vault tab yet. Deposit fish, logs, scrolls, or spare gear below!</p>'
@@ -6711,7 +7102,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
     const mailBadge = ctx.market && ctx.market.mailbox.length > 0 ? ` <span class="tab-badge-gold">${ctx.market.mailbox.length}</span>` : '';
     const vaultExchangeTabs = `
       <div class="talents-tabs" style="margin-bottom:6px;">
-        <button type="button" class="talents-tab-btn active" disabled>Bank Vault (${bankItems.length}/${MAX_BANK_SIZE})</button>
+        <button type="button" class="talents-tab-btn active" disabled>Bank Vault (${bankItems.length}/${maxBankSlots})</button>
         <button type="button" class="talents-tab-btn" id="btn-switch-to-exchange">⚖ Grand Exchange${mailBadge}</button>
       </div>
     `;
@@ -6720,10 +7111,12 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
       ${vaultExchangeTabs}
       <div class="talents-banner">
         <div>
-          <div class="talents-banner-title">Vaultkeeper Cedric's Vault: <strong style="color:var(--gold-bright)">${bankItems.length} / ${MAX_BANK_SIZE}</strong> Stacks</div>
-          <div class="talents-banner-sub">Safely store gathering hauls, spare set pieces, and MapleStory scrolls</div>
+          <div class="talents-banner-title">Vaultkeeper Cedric's Vault: <strong style="color:var(--gold-bright)">${bankItems.length} / ${maxBankSlots}</strong> Stacks</div>
+          <div class="talents-banner-sub">Safely store gathering hauls, spare set pieces, and scrolls${maxBankSlots > MAX_BANK_SIZE ? ` (+${maxBankSlots - MAX_BANK_SIZE} Guild Vault Perk!)` : ''}</div>
         </div>
-        <div class="talents-banner-actions">
+        <div class="talents-banner-actions" style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-secondary btn-xs" id="btn-bank-sort" title="Merge stacks & sort Vault by category">⇅ Sort Bank</button>
+          <button type="button" class="btn-secondary btn-xs" id="btn-bank-quick-stack" title="Deposit unlocked Bag items matching existing Bank stacks">📥 Quick-Stack</button>
           <button type="button" class="btn-primary btn-xs" id="btn-bank-deposit-resources">Deposit All Resources</button>
         </div>
       </div>
@@ -6741,6 +7134,14 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelector<HTMLButtonElement>('#btn-switch-to-exchange')?.addEventListener('click', () => {
     ctx.onOpenModal?.('market');
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-bank-sort')?.addEventListener('click', () => {
+    ctx.send({ type: 'bank_sort' });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-bank-quick-stack')?.addEventListener('click', () => {
+    ctx.send({ type: 'bank_quick_stack' });
   });
 
   container.querySelector<HTMLButtonElement>('#btn-bank-deposit-resources')?.addEventListener('click', () => {
