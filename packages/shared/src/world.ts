@@ -310,6 +310,7 @@ interface ServerMonster extends MonsterState {
   movePathGoalX: number;
   movePathGoalY: number;
   rangedHoldGround: boolean | null;
+  returningToSpawn: boolean;
 }
 
 interface ServerProjectile extends ProjectileState {
@@ -707,7 +708,8 @@ export class GameWorld {
       movePathUpdatedAt: 0,
       movePathGoalX: x,
       movePathGoalY: y,
-      rangedHoldGround: null
+      rangedHoldGround: null,
+      returningToSpawn: false
     };
     zone.monsters.set(id, mon);
     return mon;
@@ -943,6 +945,10 @@ export class GameWorld {
     if (!sp) return;
     if (options?.expectedSend && sp.send !== options.expectedSend) {
       return;
+    }
+    const prevZone = this.zones.get(sp.state.zoneId);
+    if (prevZone) {
+      this.releasePlayerAggroInZone(prevZone, playerId);
     }
     this.cancelActiveSkilling(sp, false);
     this.cancelTradeForPlayer(playerId, `${sp.state.name} disconnected.`, Date.now());
@@ -2737,6 +2743,80 @@ export class GameWorld {
     mon.movePath.length = 0;
     mon.movePathUpdatedAt = 0;
     mon.rangedHoldGround = null;
+    mon.returningToSpawn = false;
+  }
+
+  /**
+   * Unaggros a monster cleanly (canceling active charges/telegraphs and clearing threat)
+   * and marks it to walk smoothly back to its original spawn point.
+   */
+  private disengageMonsterToSpawn(mon: ServerMonster): void {
+    mon.targetPlayerId = null;
+    mon.tauntedById = null;
+    mon.tauntUntil = 0;
+    mon.threatTable.clear();
+    mon.telegraph = null;
+    mon.chargeState = null;
+    mon.chargeStartX = undefined;
+    mon.chargeStartY = undefined;
+    mon.chargeEndX = undefined;
+    mon.chargeEndY = undefined;
+    mon.chargeStartedAt = undefined;
+    mon.chargeWindupUntil = undefined;
+    mon.chargeVx = 0;
+    mon.chargeVy = 0;
+    mon.chargeEndAt = 0;
+    mon.chargeHitIds.clear();
+    mon.rangedHoldGround = null;
+    mon.idleTargetX = null;
+    mon.idleTargetY = null;
+    mon.movePath.length = 0;
+    mon.movePathUpdatedAt = 0;
+    if (!mon.isTrainingDummy && Math.hypot(mon.x - mon.homeX, mon.y - mon.homeY) > 0.28) {
+      mon.returningToSpawn = true;
+    } else {
+      mon.returningToSpawn = false;
+    }
+  }
+
+  /**
+   * Immediately drops a departing player from every monster's aggro/threat table in `zone`.
+   * Monsters with no other valid threat target in that zone immediately unaggro and walk back
+   * to their spawn points instead of lingering/clumping at zone entrances/exits.
+   */
+  private releasePlayerAggroInZone(zone: ZoneRuntime, departingPlayerId: string): void {
+    for (const mon of zone.monsters.values()) {
+      if (mon.hp <= 0 || mon.isTrainingDummy) continue;
+      const hadThreat = mon.threatTable.delete(departingPlayerId);
+      const wasTarget = mon.targetPlayerId === departingPlayerId;
+      const wasTaunter = mon.tauntedById === departingPlayerId;
+      if (wasTaunter) {
+        mon.tauntedById = null;
+        mon.tauntUntil = 0;
+      }
+      if (!hadThreat && !wasTarget && !wasTaunter) continue;
+
+      // Check whether another live player in this zone still holds threat on this monster
+      let nextTargetId: string | null = null;
+      let topThreat = -1;
+      for (const [pid, threat] of Array.from(mon.threatTable.entries())) {
+        const candidate = this.players.get(pid);
+        if (!candidate || candidate.state.zoneId !== zone.id || candidate.state.hp <= 0) {
+          mon.threatTable.delete(pid);
+          continue;
+        }
+        if (threat > topThreat) {
+          topThreat = threat;
+          nextTargetId = pid;
+        }
+      }
+
+      if (nextTargetId) {
+        mon.targetPlayerId = nextTargetId;
+      } else {
+        this.disengageMonsterToSpawn(mon);
+      }
+    }
   }
 
   /**
@@ -2753,6 +2833,8 @@ export class GameWorld {
     opts?: { forceTauntMs?: number }
   ): void {
     if (mon.isTrainingDummy || mon.hp <= 0) return;
+    // Deliberately attacking or taunting a returning monster re-engages it cleanly
+    mon.returningToSpawn = false;
 
     const hasResolve = sp.state.buffs.some((b) => b.id === 'tank_taunt_resolve' && b.expiresAt > nowMs);
     const isBlocking = nowMs < sp.state.blockUntil;
@@ -7092,6 +7174,11 @@ export class GameWorld {
     const targetZone = this.zones.get(targetZoneId);
     if (!targetZone) return;
 
+    const prevZone = this.zones.get(sp.state.zoneId);
+    if (prevZone && prevZone.id !== targetZone.id) {
+      this.releasePlayerAggroInZone(prevZone, sp.state.id);
+    }
+
     this.cancelActiveSkilling(sp, true);
     this.cancelTradeForPlayer(sp.state.id, `${sp.state.name} left the zone.`, nowMs);
     sp.state.zoneId = targetZone.id;
@@ -9790,7 +9877,8 @@ export class GameWorld {
             movePathUpdatedAt: 0,
             movePathGoalX: proj.x,
             movePathGoalY: proj.y,
-            rangedHoldGround: null
+            rangedHoldGround: null,
+            returningToSpawn: false
           },
           proj.attackPower,
           sp,
@@ -10015,6 +10103,52 @@ export class GameWorld {
     return movedAny;
   }
 
+  /**
+   * Smoothly walks an unaggroed monster all the way back to its original spawn point `(homeX, homeY)`.
+   * Clears `returningToSpawn` cleanly once it reaches spawn.
+   */
+  private stepMonsterReturnToSpawn(
+    zone: ZoneRuntime,
+    mon: ServerMonster,
+    walkSpeed: number,
+    dtSec: number,
+    nowMs: number
+  ): void {
+    const homeDist = Math.hypot(mon.x - mon.homeX, mon.y - mon.homeY);
+    if (homeDist <= 0.25) {
+      mon.x = mon.homeX;
+      mon.y = mon.homeY;
+      mon.returningToSpawn = false;
+      mon.movePath.length = 0;
+      mon.movePathUpdatedAt = 0;
+      mon.idleTargetX = null;
+      mon.idleTargetY = null;
+      mon.idleWaitUntil = nowMs + 1400 + Math.floor(this.rng() * 2200);
+      return;
+    }
+
+    mon.idleTargetX = null;
+    mon.idleTargetY = null;
+    const returnSpeed = Math.max(walkSpeed * 0.9, 1.8);
+    const moved = this.moveMonsterSmoothToward(
+      zone,
+      mon,
+      mon.homeX,
+      mon.homeY,
+      returnSpeed,
+      dtSec,
+      nowMs,
+      { stopDist: 0.12 }
+    );
+    if (!moved && Math.hypot(mon.x - mon.homeX, mon.y - mon.homeY) <= 0.28) {
+      mon.x = mon.homeX;
+      mon.y = mon.homeY;
+      mon.returningToSpawn = false;
+      mon.movePath.length = 0;
+      mon.idleWaitUntil = nowMs + 1400 + Math.floor(this.rng() * 2200);
+    }
+  }
+
   private tickZone(zone: ZoneRuntime, nowMs: number, dtSec: number, projDtSec: number): void {
     const zonePlayers: ServerPlayer[] = [];
     for (const sp of this.players.values()) {
@@ -10176,9 +10310,16 @@ export class GameWorld {
       }
 
       if (zonePlayers.length === 0) {
-        mon.targetPlayerId = null;
-        if (mon.chargeState || mon.telegraph) {
-          this.resetMonsterCombatState(mon);
+        if (mon.targetPlayerId || mon.threatTable.size > 0 || mon.tauntedById || mon.chargeState || mon.telegraph) {
+          this.disengageMonsterToSpawn(mon);
+        }
+        // Keep unaggroed/displaced monsters walking smoothly back to their spawn point even after the zone empties
+        if (!mon.isTrainingDummy) {
+          const homeDistEmpty = Math.hypot(mon.x - mon.homeX, mon.y - mon.homeY);
+          if (mon.returningToSpawn || homeDistEmpty > 3.2) {
+            mon.returningToSpawn = true;
+            this.stepMonsterReturnToSpawn(zone, mon, walkSpeed, dtSec, nowMs);
+          }
         }
         continue;
       }
@@ -10347,6 +10488,7 @@ export class GameWorld {
         }
       }
 
+      const hadTargetBefore = Boolean(mon.targetPlayerId);
       const leashRange = Math.max(tpl.aggroRange + 6.0, 12.0);
       const validPlayerById = new Map<string, ServerPlayer>();
       for (const p of zonePlayers) {
@@ -10398,8 +10540,15 @@ export class GameWorld {
         mon.targetPlayerId = targetSp ? targetSp.state.id : null;
       }
 
-      // 3. Fallback proximity aggro when aggro table is empty
-      if (!targetSp) {
+      // If the monster just lost its active target (player left zone, died, or outran leash),
+      // unaggro cleanly and send it walking all the way back to its spawn point!
+      if (hadTargetBefore && !targetSp) {
+        this.disengageMonsterToSpawn(mon);
+      }
+
+      // 3. Fallback proximity aggro when aggro table is empty (skip while returning to spawn so
+      // monsters walking back away from zone entrances don't instantly re-clump on returning players!)
+      if (!targetSp && !mon.returningToSpawn) {
         mon.targetPlayerId = null;
         let closestDist = tpl.aggroRange + 1;
         for (const p of zonePlayers) {
@@ -10422,8 +10571,11 @@ export class GameWorld {
           // Stagger initial idle pause so monsters start calmly standing guard before strolling
           mon.idleWaitUntil = nowMs + 1000 + Math.floor(this.rng() * 2800);
         }
-        if (homeDist > 4.2) {
-          // Smoothly walk back into home territory after leashing
+        if (mon.returningToSpawn) {
+          // Smoothly walk all the way back to original spawn point after unaggroing
+          this.stepMonsterReturnToSpawn(zone, mon, walkSpeed, dtSec, nowMs);
+        } else if (homeDist > 4.2) {
+          // Gently stroll back toward home territory if passively displaced
           mon.idleTargetX = null;
           mon.idleTargetY = null;
           this.moveMonsterSmoothToward(
@@ -10472,7 +10624,9 @@ export class GameWorld {
               const rad = 1.0 + this.rng() * (maxRadius - 1.0);
               const cx = mon.homeX + Math.cos(ang) * rad;
               const cy = mon.homeY + Math.sin(ang) * rad;
+              const nearPortal = zone.map.portals.some((pt) => distanceToPortal(cx, cy, pt) < 2.8);
               if (
+                !nearPortal &&
                 isBoxWalkable(zone.map, cx, cy) &&
                 this.hasClearWalkLine(zone.map, mon.x, mon.y, cx, cy)
               ) {
