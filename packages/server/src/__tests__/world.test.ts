@@ -5841,19 +5841,22 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(skel.returningToSpawn).toBe(false);
   });
 
-  it('enforces overworld home-tether leash radius and regenerates monster HP while walking back to spawn', async () => {
+  it('keeps monster aggro persistently across the entire zone until the player exits the zone, another player pulls aggro, or the monster dies', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.42);
-    const hero = await world.addPlayer('TetherRunner', 'ranger', () => {});
-    hero.hp = 900;
-    hero.maxHp = 900;
-    hero.x = 22;
-    hero.y = 8;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
-    expect(hero.zoneId).toBe('meadows');
+    const runner = await world.addPlayer('KiteRunner', 'ranger', () => {});
+    const tank = await world.addPlayer('AggroTank', 'knight', () => {});
+    promoteToFirstJob(world, tank);
+    runner.hp = runner.maxHp = 900;
+    tank.hp = tank.maxHp = 900;
+
+    runner.x = 22;
+    runner.y = 8;
+    world.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    expect(runner.zoneId).toBe('meadows');
     world.tick(1050);
 
-    type TetherMob = {
+    type PersistentMob = {
       id: string;
       templateId: string;
       x: number;
@@ -5866,38 +5869,78 @@ describe('Lutik MMORPG Core Systems', () => {
       threatTable: Map<string, number>;
       returningToSpawn: boolean;
     };
-    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, TetherMob> }> }).zones.get('meadows')!;
+    const meadows = (world as unknown as { zones: Map<string, { monsters: Map<string, PersistentMob> }> }).zones.get('meadows')!;
     const skel = Array.from(meadows.monsters.values()).find((m) => m.templateId === 'meadow_skeleton')!;
     expect(skel).toBeTruthy();
     for (const m of Array.from(meadows.monsters.values())) {
       if (m.id !== skel.id) meadows.monsters.delete(m.id);
     }
 
-    // Pull skeleton 13 tiles east from its spawn (beyond 11.5-tile home tether) and damage it to 35% HP
-    skel.x = skel.homeX + 13.0;
+    // 1. Drag skeleton 14 tiles away from spawn AND move player 15+ tiles away across the zone:
+    //    aggro must stay locked on KiteRunner without unaggroing or walking back to spawn!
+    skel.x = Math.min(24, skel.homeX + 14.0);
     skel.y = skel.homeY;
-    skel.hp = Math.floor(skel.maxHp * 0.35);
-    skel.targetPlayerId = hero.id;
-    skel.threatTable.set(hero.id, 150);
-    hero.x = skel.x + 1.5;
-    hero.y = skel.y;
+    skel.hp = Math.floor(skel.maxHp * 0.4);
+    skel.targetPlayerId = runner.id;
+    skel.threatTable.set(runner.id, 150);
+    runner.x = 2.5;
+    runner.y = 14.5;
 
-    // Even with the player standing right beside it, exceeding home tether disengages it to walk home!
-    world.tick(1150);
+    for (let t = 1150; t <= 4150; t += 150) {
+      world.tick(t);
+    }
+    expect(skel.targetPlayerId).toBe(runner.id);
+    expect(skel.returningToSpawn).toBe(false);
+    expect(skel.threatTable.has(runner.id)).toBe(true);
+
+    // 2. Another player enters the zone and pulls aggro via Knight Provoking Taunt -> switches cleanly!
+    tank.x = 22;
+    tank.y = 8;
+    world.handleMessage(tank.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 4200);
+    tank.x = skel.x - 1.5;
+    tank.y = skel.y;
+    world.handleMessage(tank.id, { type: 'cast_spell', spellId: 'knight_mystic_taunt' }, 4250);
+    world.tick(4300);
+    expect(skel.targetPlayerId).toBe(tank.id);
+    expect(skel.returningToSpawn).toBe(false);
+
+    // 3. Both players exit the zone -> monster immediately unaggros, walks back to spawn & regenerates HP!
+    const homePortal = OVERWORLD_BLUEPRINTS.meadows.map.portals.find((p) => p.targetZoneId === 'valenhold')!;
+    runner.x = homePortal.x;
+    runner.y = homePortal.y;
+    tank.x = homePortal.x;
+    tank.y = homePortal.y;
+    world.handleMessage(runner.id, { type: 'use_portal', portalId: homePortal.id }, 4400);
+    world.handleMessage(tank.id, { type: 'use_portal', portalId: homePortal.id }, 4400);
     expect(skel.targetPlayerId).toBeNull();
     expect(skel.threatTable.size).toBe(0);
     expect(skel.returningToSpawn).toBe(true);
 
-    // Tick while it walks back: HP steadily regenerates and tops off to full upon returning home
-    const hpAfterFirstTick = skel.hp;
-    for (let t = 1250; t <= 12_000; t += 100) {
+    const hpAfterExit = skel.hp;
+    for (let t = 4500; t <= 18_000; t += 100) {
       world.tick(t);
       if (!skel.returningToSpawn) break;
     }
     expect(skel.returningToSpawn).toBe(false);
-    expect(skel.hp).toBeGreaterThan(hpAfterFirstTick);
+    expect(skel.hp).toBeGreaterThan(hpAfterExit);
     expect(skel.hp).toBe(skel.maxHp);
     expect(Math.hypot(skel.x - skel.homeX, skel.y - skel.homeY)).toBeLessThanOrEqual(0.25);
+
+    // 4. Monster death clears aggro cleanly and respawns calm
+    runner.x = 22;
+    runner.y = 8;
+    world.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 18_100);
+    skel.hp = 1;
+    skel.targetPlayerId = runner.id;
+    skel.threatTable.set(runner.id, 100);
+    runner.x = skel.x - 1;
+    runner.y = skel.y;
+    world.handleMessage(runner.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, 18_200);
+    world.tick(18_250);
+    world.handleMessage(runner.id, { type: 'attack_release' }, 18_260);
+    expect(skel.hp).toBe(0);
+    expect(skel.targetPlayerId).toBeNull();
+    expect(skel.threatTable.size).toBe(0);
   });
 
   it('sends tool_swap_prompt when tapping a skilling node with a tool in Bag and equips+starts via equip_tool_and_interact', async () => {
