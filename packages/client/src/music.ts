@@ -406,7 +406,7 @@ function buildValenholdTrack(): TrackComposition {
   return {
     id: 'valenhold',
     title: 'Floral Square of Valenhold',
-    vibe: 'Sunny Henesys-style flute, pizzicato & bells',
+    vibe: 'Sunny town square flute, pizzicato & bells',
     bpm: 114,
     loopBeats: 64,
     reverbMix: 0.36,
@@ -576,7 +576,7 @@ function buildMirrorlakeTrack(): TrackComposition {
   return {
     id: 'mirrorlake',
     title: 'Silverlake Ripple',
-    vibe: 'Aquaroad waterbells, flute & wave shimmer',
+    vibe: 'Shimmering waterbells, flute & gentle waves',
     bpm: 90,
     loopBeats: 64,
     reverbMix: 0.58,
@@ -650,7 +650,7 @@ function buildStarlightCoveTrack(): TrackComposition {
   return {
     id: 'starlight_cove',
     title: 'Moonbeam Harbor',
-    vibe: 'Ellinia-style emotional piano & starlight chimes',
+    vibe: 'Nostalgic moonlit piano & starlight chimes',
     bpm: 84,
     loopBeats: 64,
     reverbMix: 0.62,
@@ -745,7 +745,7 @@ function buildWhisperwoodTrack(): TrackComposition {
 
   return {
     id: 'whisperwood',
-    title: 'Ellinwood Whispers',
+    title: 'Emerald Canopy Whispers',
     vibe: 'Whimsical forest flute, pizzicato & chimes',
     bpm: 106,
     loopBeats: 64,
@@ -914,7 +914,7 @@ function buildRuinsTrack(): TrackComposition {
   return {
     id: 'ruins',
     title: 'Mirage of the Ashen Dunes',
-    vibe: 'Ariant desert oud, mystic flute & goblet drum',
+    vibe: 'Desert oud, mystic flute & goblet drum',
     bpm: 98,
     loopBeats: 64,
     reverbMix: 0.48,
@@ -994,7 +994,7 @@ function buildDungeonTrack(sunken = false): TrackComposition {
   return {
     id: sunken ? 'sunken_sanctum' : 'dungeon',
     title: sunken ? 'Sunken Sanctum Depths' : 'Shadowed Vault Groove',
-    vibe: sunken ? 'Mysterious aquatic dungeon chimes' : 'Quirky Kerning-style crypt groove & celesta',
+    vibe: sunken ? 'Mysterious aquatic dungeon chimes' : 'Playful crypt groove & sparkling celesta',
     bpm: sunken ? 104 : 114,
     loopBeats: 64,
     reverbMix: sunken ? 0.58 : 0.46,
@@ -1154,7 +1154,7 @@ function buildDesertTrack(): TrackComposition {
   return {
     id: 'desert',
     title: 'Mirage Bazaar of the Dunes',
-    vibe: 'Ariant-inspired desert oud, goblet drums & oasis flute',
+    vibe: 'Sunlit desert oud, goblet drums & oasis flute',
     bpm: 112,
     loopBeats: 32,
     reverbMix: 0.42,
@@ -1229,7 +1229,7 @@ function buildFrostpeakTrack(): TrackComposition {
   return {
     id: 'frostpeak',
     title: 'Aurora Over Frostpeak',
-    vibe: 'El Nath-inspired crystalline celesta, aurora bells & strings',
+    vibe: 'Crystalline celesta, aurora bells & winter strings',
     bpm: 96,
     loopBeats: 32,
     reverbMix: 0.62,

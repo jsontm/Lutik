@@ -1506,7 +1506,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 1,
     baseStats: {},
     icon: 'coupon',
-    description: 'Glowing MapleStory-style Party Quest pass dropped by Vault Guardians.',
+    description: 'Glowing Party Quest pass dropped by Vault Guardians.',
     sellValue: 5,
     stackable: true,
     defaultRarity: 'uncommon'
@@ -1525,7 +1525,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
   },
   pq_ribbon_cap: {
     id: 'pq_ribbon_cap',
-    name: 'Kerning Ribbon Cap',
+    name: 'Vault Ribbon Cap',
     kind: 'equipment',
     slot: 'helm',
     minLevel: 2,
@@ -1595,7 +1595,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 1,
     baseStats: {},
     icon: 'scroll_town',
-    description: 'MapleStory-style Return Scroll. Instantly warps you safely to Valenhold Haven with no cooldown!',
+    description: 'Town Return Scroll. Instantly warps you safely to Valenhold Haven with no cooldown!',
     sellValue: 15,
     stackable: true,
     defaultRarity: 'uncommon'

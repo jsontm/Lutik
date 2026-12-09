@@ -10,7 +10,7 @@ export interface CollectionLogCategoryDef {
 export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
   {
     id: 'boss_and_rifts',
-    name: 'Bosses & Diablo Rifts',
+    name: 'Bosses & Arcane Rifts',
     subtitle: 'Signature relics, sets & high-tier drops from Crypt Warden, Archlich & Rifts',
     templateIds: [
       'moonlit_claymore',

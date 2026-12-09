@@ -704,7 +704,7 @@ function updateTutorialTracker(): void {
       break;
     case 'menu_skills':
       desc =
-        'Open Skills to inspect all 12 Combat & Life Skills! Click any skill card (like Fishing) to see its OSRS-style Level Unlock Guide, plus Collection Log, Diaries & Hiscores.';
+        'Open Skills to inspect all 12 Combat & Life Skills! Click any skill card (like Fishing) to see its Level Unlock Guide, plus Collection Log, Diaries & Hiscores.';
       menuRowsHtml = renderMenuChecklist(req.featuredMenus);
       progressText = tut.skillGuideOpened
         ? '✓ Skills & Unlock Guide inspected!'
