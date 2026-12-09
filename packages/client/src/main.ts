@@ -477,6 +477,14 @@ function renderTutorialGuideArrows(): void {
     targetEntries = [pinnedTutorialArrowMenu];
   } else if (!readyToAck) {
     targetEntries = req.requiredMenus.filter((m) => !visited.has(m));
+    if (
+      targetEntries.length === 0 &&
+      req.requiresSkillGuide &&
+      !tut.skillGuideOpened &&
+      !openWindows.has('skills')
+    ) {
+      targetEntries = ['skills'];
+    }
   }
 
   if (targetEntries.length === 0) {
@@ -610,11 +618,19 @@ tutorialTracker.addEventListener('click', (ev) => {
     syncTutorialMenuDockUi(true);
     return;
   }
-  const ackBtn = target.closest<HTMLElement>('[data-tutorial-ack-step]');
-  if (ackBtn?.dataset.tutorialAckStep) {
+  const ackBtn = target.closest<HTMLButtonElement>('[data-tutorial-ack-step]');
+  if (ackBtn?.dataset.tutorialAckStep && !ackBtn.disabled) {
+    const ackStep = ackBtn.dataset.tutorialAckStep as TutorialStepId;
+    if (!selfPlayer?.tutorial || !isTutorialStepReadyToAck(selfPlayer.tutorial, ackStep)) return;
     hapticTap(true);
     pinnedTutorialArrowMenu = null;
-    network.send({ type: 'tutorial_ack_step', step: ackBtn.dataset.tutorialAckStep as TutorialStepId });
+    network.send({ type: 'tutorial_ack_step', step: ackStep });
+    const req = TUTORIAL_STEP_REQUIREMENTS[ackStep];
+    if (req) {
+      for (const m of req.requiredMenus) {
+        closeGameWindow(m);
+      }
+    }
   }
 });
 
@@ -646,27 +662,25 @@ function renderTutorialWindowGuide(entry: FloatingWindowEntry): void {
   let footerHtml = '';
   if (isCurrentLessonMenu) {
     const actions: string[] = [];
-    if (tut.step === 'menu_skills' && !tut.skillGuideOpened) {
-      actions.push(
-        `<button type="button" class="btn-secondary btn-xs" data-win-tut-fishing-guide>${pixelIconHtml('node_fish', 'px-icon-sm')} Try Fishing Unlock Guide</button>`
-      );
-    } else if (tut.step === 'menu_skills' && tut.skillGuideOpened) {
-      actions.push('<span class="tutorial-win-badge-ok">✓ Unlock Guide Viewed</span>');
-    }
     if (readyToAck) {
+      const btnName = tut.step === 'menu_system' ? 'Finish Academy' : 'Got It — Next Lesson';
       actions.push(
-        `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-win-tut-ack="${tut.step}">✓ Got It — Next Lesson →</button>`
+        `<span class="tutorial-win-badge-ok">✓ All subtasks done — click “${btnName}” in the task bar!</span>`
       );
-    } else if (tut.step === 'menu_gear_bag') {
-      const missingLabel = !visited.has('inventory') ? 'Bag (I)' : 'Character (C)';
+    } else if (tut.step === 'menu_skills' && !tut.skillGuideOpened) {
       actions.push(
-        `<span class="tutorial-win-hint">Next: open ${missingLabel} from the ☰ Menu (follow the arrow!)</span>`
+        '<span class="tutorial-win-hint">Remaining subtask (1/2): Click any skill card below (like Fishing) to view its Level Unlock Guide.</span>'
       );
-    } else if (req.requireMode === 'all' && req.requiredMenus.length > 1) {
-      const doneCount = req.requiredMenus.filter((m) => visited.has(m)).length;
-      actions.push(
-        `<span class="tutorial-win-hint">Open both menus from ☰ Menu (${doneCount}/${req.requiredMenus.length}) to continue</span>`
-      );
+    } else if (req.requiredMenus.length > 1) {
+      const missingLabels = req.requiredMenus
+        .filter((m) => !visited.has(m))
+        .map((m) => TUTORIAL_MENU_GUIDES[m].label);
+      const doneCount = req.requiredMenus.length - missingLabels.length;
+      if (missingLabels.length > 0) {
+        actions.push(
+          `<span class="tutorial-win-hint">Subtasks (${doneCount}/${req.requiredMenus.length}): Open ${escapeHudHtml(missingLabels.join(', '))} from the ☰ Menu.</span>`
+        );
+      }
     }
     if (actions.length > 0) {
       footerHtml = `<div class="tutorial-win-guide-actions">${actions.join('')}</div>`;
@@ -710,7 +724,9 @@ function syncTutorialMenuDockUi(force = false): void {
   const tut = selfPlayer?.tutorial;
   const req = active && tut ? TUTORIAL_STEP_REQUIREMENTS[tut.step] : null;
   const visitedKey = active && tut ? (tut.visitedMenus ?? []).join(',') : '';
-  const sig = `${active ? '1' : '0'}|${tut?.step ?? ''}|${isMenuDockOpen ? '1' : '0'}|${hoveredDockTutorialEntry ?? ''}|${pinnedTutorialArrowMenu ?? ''}|${visitedKey}`;
+  const skillsOpenFlag = openWindows.has('skills') ? '1' : '0';
+  const skillGuideFlag = tut?.skillGuideOpened ? '1' : '0';
+  const sig = `${active ? '1' : '0'}|${tut?.step ?? ''}|${isMenuDockOpen ? '1' : '0'}|${hoveredDockTutorialEntry ?? ''}|${pinnedTutorialArrowMenu ?? ''}|${visitedKey}|${skillGuideFlag}|${skillsOpenFlag}`;
   if (!force && sig === lastTutorialDockSig) {
     scheduleTutorialArrowSync();
     return;
@@ -719,18 +735,22 @@ function syncTutorialMenuDockUi(force = false): void {
 
   const readyToAck = Boolean(active && tut && isTutorialStepReadyToAck(tut, tut.step));
   const isMenuStep = Boolean(active && req && req.requireMode !== 'action');
-  const needsMenuAttention = isMenuStep && (!readyToAck || Boolean(pinnedTutorialArrowMenu));
-  btnMenuToggle.classList.toggle('tutorial-dock-target', needsMenuAttention && !isMenuDockOpen);
-
-  const featuredSet = new Set<string>(req?.featuredMenus ?? []);
+  const requiredSet = new Set<string>(req?.requiredMenus ?? []);
   const visitedSet = new Set<string>(tut?.visitedMenus ?? []);
+  const needsSkillReopen = Boolean(
+    active && req?.requiresSkillGuide && !tut?.skillGuideOpened && !openWindows.has('skills')
+  );
+  const hasUnvisitedRequired = Boolean(req?.requiredMenus.some((m) => !visitedSet.has(m)));
+  const needsMenuAttention =
+    isMenuStep && (Boolean(pinnedTutorialArrowMenu) || (!readyToAck && (hasUnvisitedRequired || needsSkillReopen)));
+  btnMenuToggle.classList.toggle('tutorial-dock-target', needsMenuAttention && !isMenuDockOpen);
 
   menuDock.querySelectorAll<HTMLButtonElement>('.dock-btn[data-modal]').forEach((btn) => {
     const mId = btn.dataset.modal ?? '';
     const isTarget = Boolean(
       active &&
         (pinnedTutorialArrowMenu === mId ||
-          (featuredSet.has(mId) && (!visitedSet.has(mId) || !readyToAck)))
+          (requiredSet.has(mId) && (!visitedSet.has(mId) || (mId === 'skills' && needsSkillReopen))))
     );
     btn.classList.toggle('tutorial-dock-target', isTarget);
     btn.classList.toggle('is-tutorial-visited', Boolean(active && visitedSet.has(mId)));
@@ -739,7 +759,7 @@ function syncTutorialMenuDockUi(force = false): void {
   if (heroesBtn) {
     heroesBtn.classList.toggle(
       'tutorial-dock-target',
-      Boolean(active && (pinnedTutorialArrowMenu === 'heroes' || featuredSet.has('heroes')))
+      Boolean(active && pinnedTutorialArrowMenu === 'heroes')
     );
   }
 
@@ -794,8 +814,9 @@ function updateTutorialTracker(): void {
   const visitedList = tut.visitedMenus ?? [];
   const visitedSet = new Set<string>(visitedList);
   const readyToAck = isTutorialStepReadyToAck(tut, tut.step);
+  const skillsOpen = openWindows.has('skills');
 
-  const sig = `${tut.step}|${movedDisplay}|${hitsDisplay}|${weaponName}|${isTouch ? '1' : '0'}|${visitedList.join(',')}|${tut.skillGuideOpened ? '1' : '0'}|${tutorialTrackerCollapsed ? '1' : '0'}|${isMenuDockOpen ? '1' : '0'}`;
+  const sig = `${tut.step}|${movedDisplay}|${hitsDisplay}|${weaponName}|${isTouch ? '1' : '0'}|${visitedList.join(',')}|${tut.skillGuideOpened ? '1' : '0'}|${skillsOpen ? '1' : '0'}|${tutorialTrackerCollapsed ? '1' : '0'}|${isMenuDockOpen ? '1' : '0'}`;
   if (sig === lastTutorialTrackerSig) return;
   lastTutorialTrackerSig = sig;
 
@@ -821,31 +842,40 @@ function updateTutorialTracker(): void {
   let menuRowsHtml = '';
   let actionHtml = '';
 
-  const menuDirectionCue = (iconHint: string): string =>
-    `<span class="tutorial-arrow-cue">${pixelIconHtml(isMenuDockOpen ? 'arrow_down' : 'arrow_up', 'px-icon-xs')} ${escapeHudHtml(
-      isMenuDockOpen ? `Tap ${iconHint} in Menu` : 'Open ☰ Menu (top-left)'
-    )}</span>`;
+  const renderNextLessonBtn = (step: TutorialStepId, ready: boolean, label = 'Got It — Next Lesson'): string =>
+    ready
+      ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="${step}">✓ ${escapeHudHtml(label)} →</button>`
+      : `<button type="button" class="btn-primary btn-xs tutorial-next-btn is-locked" disabled title="Complete all subtasks above first">${escapeHudHtml(label)}</button>`;
 
-  const renderMenuChecklist = (entries: TutorialDockEntryId[]): string => {
+  const nextMissingMenuLabel = (): string | null => {
+    const missing = req.requiredMenus.find((m) => !visitedSet.has(m));
+    return missing ? TUTORIAL_MENU_GUIDES[missing].label : null;
+  };
+
+  const renderMenuChecklist = (entries: TutorialDockEntryId[], extraRowsHtml = ''): string => {
     const rows = entries
       .map((entryId) => {
         const g = TUTORIAL_MENU_GUIDES[entryId];
-        const isDone = entryId === 'heroes' ? false : visitedSet.has(entryId);
+        const isInfoOnly = entryId === 'heroes';
+        const isDone = !isInfoOnly && visitedSet.has(entryId);
         const iconSrc = getMenuIconDataUrl(entryId as MenuIconKey);
         const hk = g.hotkey ? ` <span class="tutorial-menu-hk">${escapeHudHtml(g.hotkey)}</span>` : '';
+        const rowTitle = isInfoOnly
+          ? 'Info only — clicking Heroes returns to your Character Select roster (click this row to locate its icon)'
+          : `Click to point the arrow at the ${g.label} icon in the ☰ Menu`;
         return `
-          <div class="tutorial-menu-row${isDone ? ' is-done' : ''}" data-tutorial-locate-menu="${entryId}" title="Click to point the arrow at the ${escapeHudHtml(g.label)} icon in the ☰ Menu">
+          <div class="tutorial-menu-row${isDone ? ' is-done' : ''}${isInfoOnly ? ' is-info-only' : ''}" data-tutorial-locate-menu="${entryId}" title="${escapeHudHtml(rowTitle)}">
             <span class="tutorial-menu-chip">
               <img src="${iconSrc}" alt="" class="tutorial-menu-icon" draggable="false" />
               <span class="tutorial-menu-label">${escapeHudHtml(g.label)}${hk}</span>
-              ${isDone ? '<span class="tutorial-menu-check">✓</span>' : ''}
+              ${isDone ? '<span class="tutorial-menu-check">✓</span>' : isInfoOnly ? '<span class="tutorial-menu-info-tag">Info</span>' : ''}
             </span>
             <span class="tutorial-menu-purpose">${escapeHudHtml(g.tagline)}</span>
           </div>
         `;
       })
       .join('');
-    return `<div class="tutorial-menu-list">${rows}</div>`;
+    return `<div class="tutorial-menu-list">${rows}${extraRowsHtml}</div>`;
   };
 
   switch (tut.step) {
@@ -871,19 +901,19 @@ function updateTutorialTracker(): void {
       desc =
         'Follow the arrow to open Abilities from the ☰ Menu — see Beginner, 1st Job (Lv.10) & 2nd Job (Lv.30) sections and up to 8 radial Action Bars.';
       menuRowsHtml = renderMenuChecklist(req.featuredMenus);
-      progressText = readyToAck ? 'Abilities inspected!' : 'Find Abilities in ☰ Menu';
-      actionHtml = readyToAck
-        ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="menu_abilities">✓ Got It — Next →</button>`
-        : menuDirectionCue('Abilities');
+      progressText = readyToAck
+        ? '✓ 1/1 done!'
+        : `0/1 · ${isMenuDockOpen ? 'Tap Abilities' : 'Open ☰ Menu'}`;
+      actionHtml = renderNextLessonBtn('menu_abilities', readyToAck);
       break;
     case 'menu_stats':
       desc =
         'Follow the arrow to open Stats (K) from the ☰ Menu — spend Attribute Points (AP), invest your free Skill Point (SP) in the Ability Tree & preview Job Trials.';
       menuRowsHtml = renderMenuChecklist(req.featuredMenus);
-      progressText = readyToAck ? 'Stats inspected!' : 'Find Stats in ☰ Menu';
-      actionHtml = readyToAck
-        ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="menu_stats">✓ Got It — Next →</button>`
-        : menuDirectionCue('Stats');
+      progressText = readyToAck
+        ? '✓ 1/1 done!'
+        : `0/1 · ${isMenuDockOpen ? 'Tap Stats' : 'Open ☰ Menu'}`;
+      actionHtml = renderNextLessonBtn('menu_stats', readyToAck);
       break;
     case 'gather':
       desc = isTouch
@@ -891,69 +921,86 @@ function updateTutorialTracker(): void {
         : 'Walk south to the Skilling Glade & press G (or click) Sunleaf Herbs or Starfall Runes! (Mainland tools equip in your weapon slot.)';
       progressText = 'Gather 1 practice node';
       break;
-    case 'menu_skills':
+    case 'menu_skills': {
+      const skillsVisited = visitedSet.has('skills');
+      const guideDone = Boolean(tut.skillGuideOpened);
+      const skillGuideRowHtml = `
+        <div class="tutorial-menu-row${guideDone ? ' is-done' : ''}" data-tutorial-locate-menu="skills" title="Open Skills and click any skill card (like Fishing) to view its Level Unlock Guide">
+          <span class="tutorial-menu-chip">
+            ${pixelIconHtml('node_fish', 'tutorial-menu-icon')}
+            <span class="tutorial-menu-label">Unlock Guide</span>
+            ${guideDone ? '<span class="tutorial-menu-check">✓</span>' : ''}
+          </span>
+          <span class="tutorial-menu-purpose">Click any skill card (like Fishing) inside Skills to view its Level Unlock Guide.</span>
+        </div>
+      `;
       desc =
-        'Follow the arrow to open Skills from the ☰ Menu! Click any skill card (like Fishing) to view its Level Unlock Guide, Collection Log, Diaries & Hiscores.';
-      menuRowsHtml = renderMenuChecklist(req.featuredMenus);
-      progressText = tut.skillGuideOpened
-        ? '✓ Skills & Unlock Guide inspected!'
-        : readyToAck
-          ? 'Tip: Click Fishing to see unlocks!'
-          : 'Find Skills in ☰ Menu';
-      actionHtml = readyToAck
-        ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="menu_skills">✓ Got It — Next →</button>`
-        : menuDirectionCue('Skills');
+        'Follow the arrow to open Skills from the ☰ Menu, then click any skill card (like Fishing) to inspect its Level Unlock Guide:';
+      menuRowsHtml = renderMenuChecklist(req.featuredMenus, skillGuideRowHtml);
+      progressText = readyToAck
+        ? '✓ 2/2 done!'
+        : !skillsVisited
+          ? `0/2 · ${isMenuDockOpen ? 'Tap Skills' : 'Open ☰ Menu'}`
+          : skillsOpen
+            ? '1/2 · Click a Skill card'
+            : `1/2 · ${isMenuDockOpen ? 'Tap Skills' : 'Open ☰ Menu'}`;
+      actionHtml = renderNextLessonBtn('menu_skills', readyToAck);
       break;
+    }
     case 'menu_gear_bag': {
       const doneCount = req.requiredMenus.filter((m) => visitedSet.has(m)).length;
-      const nextMissing = !visitedSet.has('character') ? 'Character' : 'Bag';
+      const nextMissing = nextMissingMenuLabel() ?? 'Bag';
       desc =
         'Follow the arrows in the ☰ Menu to open BOTH Character (C) and Bag (I/B) — see Worn Equipment, Cosmetics, Gear Loadouts, Auto-Sort, Lock & Q/E Flasks.';
       menuRowsHtml = renderMenuChecklist(req.featuredMenus);
-      progressText = `${doneCount}/2 opened`;
-      actionHtml = readyToAck
-        ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="menu_gear_bag">✓ Got It — Next →</button>`
-        : menuDirectionCue(nextMissing);
+      progressText = readyToAck
+        ? '✓ 2/2 done!'
+        : `${doneCount}/2 · ${isMenuDockOpen ? `Tap ${nextMissing}` : 'Open ☰ Menu'}`;
+      actionHtml = renderNextLessonBtn('menu_gear_bag', readyToAck);
       break;
     }
     case 'menu_adventure': {
       const doneCount = req.requiredMenus.filter((m) => visitedSet.has(m)).length;
-      desc = 'Follow the arrows in the ☰ Menu to open World (N), Quests (J), or Slayer:';
+      const nextMissing = nextMissingMenuLabel() ?? 'World';
+      desc = 'Follow the arrows in the ☰ Menu to open all 3 menus — World (N), Quests (J), and Slayer:';
       menuRowsHtml = renderMenuChecklist(req.featuredMenus);
-      progressText = `${doneCount}/3 visited (open 1+ to continue)`;
-      actionHtml = readyToAck
-        ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="menu_adventure">✓ Got It — Next →</button>`
-        : menuDirectionCue('a pointed icon');
+      progressText = readyToAck
+        ? '✓ 3/3 done!'
+        : `${doneCount}/3 · ${isMenuDockOpen ? `Tap ${nextMissing}` : 'Open ☰ Menu'}`;
+      actionHtml = renderNextLessonBtn('menu_adventure', readyToAck);
       break;
     }
     case 'menu_town_codex': {
       const doneCount = req.requiredMenus.filter((m) => visitedSet.has(m)).length;
-      desc = 'Follow the arrows in the ☰ Menu to open Forge, Bank, Pets (V), or Drops:';
+      const nextMissing = nextMissingMenuLabel() ?? 'Forge';
+      desc = 'Follow the arrows in the ☰ Menu to open all 4 menus — Forge, Bank, Pets (V), and Drops:';
       menuRowsHtml = renderMenuChecklist(req.featuredMenus);
-      progressText = `${doneCount}/4 visited (open 1+ to continue)`;
-      actionHtml = readyToAck
-        ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="menu_town_codex">✓ Got It — Next →</button>`
-        : menuDirectionCue('a pointed icon');
+      progressText = readyToAck
+        ? '✓ 4/4 done!'
+        : `${doneCount}/4 · ${isMenuDockOpen ? `Tap ${nextMissing}` : 'Open ☰ Menu'}`;
+      actionHtml = renderNextLessonBtn('menu_town_codex', readyToAck);
       break;
     }
     case 'menu_social': {
       const doneCount = req.requiredMenus.filter((m) => visitedSet.has(m)).length;
-      desc = 'Follow the arrows in the ☰ Menu to open Party, Guild, or Friends:';
+      const nextMissing = nextMissingMenuLabel() ?? 'Party';
+      desc = 'Follow the arrows in the ☰ Menu to open all 3 menus — Party, Guild, and Friends:';
       menuRowsHtml = renderMenuChecklist(req.featuredMenus);
-      progressText = `${doneCount}/3 visited (open 1+ to continue)`;
-      actionHtml = readyToAck
-        ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="menu_social">✓ Got It — Next →</button>`
-        : menuDirectionCue('a pointed icon');
+      progressText = readyToAck
+        ? '✓ 3/3 done!'
+        : `${doneCount}/3 · ${isMenuDockOpen ? `Tap ${nextMissing}` : 'Open ☰ Menu'}`;
+      actionHtml = renderNextLessonBtn('menu_social', readyToAck);
       break;
     }
     case 'menu_system': {
       const doneCount = req.requiredMenus.filter((m) => visitedSet.has(m)).length;
-      desc = 'Final tour — follow the arrows in the ☰ Menu to open Chat or Settings (and spot Heroes):';
+      const nextMissing = nextMissingMenuLabel() ?? 'Chat';
+      desc = 'Final tour — follow the arrows in the ☰ Menu to open both Chat and Settings (Heroes switches characters):';
       menuRowsHtml = renderMenuChecklist(req.featuredMenus);
-      progressText = `${doneCount}/2 visited (open 1+ to continue)`;
-      actionHtml = readyToAck
-        ? `<button type="button" class="btn-primary btn-xs tutorial-next-btn" data-tutorial-ack-step="menu_system">✓ Finish Academy →</button>`
-        : menuDirectionCue('Chat or Settings');
+      progressText = readyToAck
+        ? '✓ 2/2 done!'
+        : `${doneCount}/2 · ${isMenuDockOpen ? `Tap ${nextMissing}` : 'Open ☰ Menu'}`;
+      actionHtml = renderNextLessonBtn('menu_system', readyToAck, 'Finish Academy');
       break;
     }
     case 'depart':
@@ -985,8 +1032,8 @@ function updateTutorialTracker(): void {
     <div class="tutorial-dots-row" aria-hidden="true">${dotsHtml}</div>
     ${
       tutorialTrackerCollapsed
-        ? `<div class="tutorial-tracker-actions"><span class="tutorial-tracker-progress">${escapeHudHtml(progressText)}</span>${actionHtml}</div>`
-        : `<div class="tutorial-tracker-desc">${escapeHudHtml(desc)}</div>${menuRowsHtml}<div class="tutorial-tracker-actions"><span class="tutorial-tracker-progress">${escapeHudHtml(progressText)}</span>${actionHtml}</div>`
+        ? `<div class="tutorial-tracker-actions"><span class="tutorial-tracker-progress${readyToAck ? ' is-ready' : ''}">${escapeHudHtml(progressText)}</span>${actionHtml}</div>`
+        : `<div class="tutorial-tracker-desc">${escapeHudHtml(desc)}</div>${menuRowsHtml}<div class="tutorial-tracker-actions"><span class="tutorial-tracker-progress${readyToAck ? ' is-ready' : ''}">${escapeHudHtml(progressText)}</span>${actionHtml}</div>`
     }
   `;
 
@@ -4342,30 +4389,6 @@ function openGameModal(id: ModalId): void {
       entry.tutorialGuideCollapsed = !entry.tutorialGuideCollapsed;
       hapticTap(false);
       renderTutorialWindowGuide(entry);
-      return;
-    }
-    const ackBtn = target.closest<HTMLElement>('[data-win-tut-ack]');
-    if (ackBtn?.dataset.winTutAck) {
-      const ackStep = ackBtn.dataset.winTutAck as TutorialStepId;
-      hapticTap(true);
-      pinnedTutorialArrowMenu = null;
-      network.send({ type: 'tutorial_ack_step', step: ackStep });
-      if (ackStep === 'menu_gear_bag') {
-        closeGameWindow('character');
-        closeGameWindow('inventory');
-      } else {
-        closeGameWindow(entry.id);
-      }
-      return;
-    }
-    if (target.closest('[data-win-tut-fishing-guide]')) {
-      hapticTap(false);
-      const fishBtn = entry.bodyEl.querySelector<HTMLButtonElement>('[data-open-skill-guide="fishing"]');
-      if (fishBtn) {
-        fishBtn.click();
-      } else {
-        network.send({ type: 'tutorial_skill_guide_opened' });
-      }
     }
   });
 
@@ -4419,6 +4442,10 @@ function openGameModal(id: ModalId): void {
   lastModalRenderSig = '';
   syncDockActiveStates();
   renderGameWindow(id);
+  if (isOnActiveTutorial()) {
+    syncTutorialMenuDockUi();
+    if (id === 'skills') updateTutorialTracker();
+  }
 }
 
 function toggleGameWindow(id: ModalId): void {
@@ -4454,6 +4481,10 @@ function closeGameWindow(id: ModalId, fromServer = false): void {
     activeSurface = nextTopId;
   }
   syncDockActiveStates();
+  if (isOnActiveTutorial()) {
+    syncTutorialMenuDockUi();
+    if (id === 'skills') updateTutorialTracker();
+  }
 }
 
 function closeTopmostGameWindow(): void {

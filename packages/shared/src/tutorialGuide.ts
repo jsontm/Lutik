@@ -265,8 +265,8 @@ export interface TutorialStepRequirement {
   /** Menus the player must open before they can confirm this step ('all' vs 'any') */
   requiredMenus: TutorialMenuId[];
   requireMode: 'action' | 'all' | 'any';
-  /** If true, step also highlights clicking a Skill card to inspect its Level Unlock Guide */
-  encouragesSkillGuide?: boolean;
+  /** If true, step also requires clicking a Skill card to inspect its Level Unlock Guide */
+  requiresSkillGuide?: boolean;
 }
 
 export const TUTORIAL_STEP_REQUIREMENTS: Record<TutorialStepId, TutorialStepRequirement> = {
@@ -318,7 +318,7 @@ export const TUTORIAL_STEP_REQUIREMENTS: Record<TutorialStepId, TutorialStepRequ
     featuredMenus: ['skills'],
     requiredMenus: ['skills'],
     requireMode: 'all',
-    encouragesSkillGuide: true
+    requiresSkillGuide: true
   },
   menu_gear_bag: {
     step: 'menu_gear_bag',
@@ -332,28 +332,28 @@ export const TUTORIAL_STEP_REQUIREMENTS: Record<TutorialStepId, TutorialStepRequ
     title: 'World & Quests',
     featuredMenus: ['world_map', 'quests', 'slayer'],
     requiredMenus: ['world_map', 'quests', 'slayer'],
-    requireMode: 'any'
+    requireMode: 'all'
   },
   menu_town_codex: {
     step: 'menu_town_codex',
     title: 'Town & Drops',
     featuredMenus: ['forge', 'bank', 'pets', 'codex'],
     requiredMenus: ['forge', 'bank', 'pets', 'codex'],
-    requireMode: 'any'
+    requireMode: 'all'
   },
   menu_social: {
     step: 'menu_social',
     title: 'Social & Guilds',
     featuredMenus: ['party', 'guild', 'friends'],
     requiredMenus: ['party', 'guild', 'friends'],
-    requireMode: 'any'
+    requireMode: 'all'
   },
   menu_system: {
     step: 'menu_system',
     title: 'Chat & Settings',
     featuredMenus: ['chat', 'settings', 'heroes'],
     requiredMenus: ['chat', 'settings'],
-    requireMode: 'any'
+    requireMode: 'all'
   },
   depart: {
     step: 'depart',
@@ -369,10 +369,13 @@ export function isTutorialStepReadyToAck(tut: PlayerTutorialState | undefined, s
   const req = TUTORIAL_STEP_REQUIREMENTS[step];
   if (!req || req.requireMode === 'action') return false;
   const visited = new Set(tut.visitedMenus ?? []);
-  if (req.requireMode === 'all') {
-    return req.requiredMenus.every((m) => visited.has(m));
-  }
-  return req.requiredMenus.some((m) => visited.has(m));
+  const menusReady =
+    req.requireMode === 'all'
+      ? req.requiredMenus.every((m) => visited.has(m))
+      : req.requiredMenus.some((m) => visited.has(m));
+  if (!menusReady) return false;
+  if (req.requiresSkillGuide && !tut.skillGuideOpened) return false;
+  return true;
 }
 
 export function getNextTutorialStep(step: TutorialStepId): TutorialStepId {
