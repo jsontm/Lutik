@@ -2641,6 +2641,28 @@ button {
     inset 1px 1px 0 rgba(20, 4, 3, 0.85);
 }
 
+.rpg-window-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 236, 200, 0.012) 0px,
+      rgba(255, 236, 200, 0.012) 2px,
+      transparent 2px,
+      transparent 6px
+    ),
+    #26201a;
+  box-shadow:
+    inset 2px 2px 0 rgba(10, 7, 5, 0.68),
+    inset -1px -1px 0 rgba(124, 108, 86, 0.22);
+  scrollbar-width: thin;
+  scrollbar-color: #5e5141 #1a1510;
+}
+
 .rpg-window-body {
   padding: 10px 11px 13px;
   background:
@@ -2657,6 +2679,14 @@ button {
     inset -1px -1px 0 rgba(124, 108, 86, 0.22);
   scrollbar-width: thin;
   scrollbar-color: #5e5141 #1a1510;
+}
+
+.rpg-window-scroll > .rpg-window-body.modal-body {
+  overflow-y: visible;
+  flex: 0 0 auto;
+  min-height: auto;
+  background: transparent;
+  box-shadow: none;
 }
 
 /* Harmonize Inner Cards, Slots, Tabs & Buttons with 16-Bit Pixel-Stone Style */
@@ -13654,7 +13684,7 @@ button {
   pointer-events: none;
 }
 
-/* Sticky In-Window Starfall Academy Guide Banner */
+/* In-Window Starfall Academy Guide Banner (scrolls together with .rpg-window-body inside .rpg-window-scroll) */
 .tutorial-window-guide-slot {
   flex-shrink: 0;
   box-sizing: border-box;
@@ -13664,8 +13694,6 @@ button {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  max-height: 240px;
-  overflow-y: auto;
 }
 
 .tutorial-window-guide-slot.is-collapsed {
@@ -13746,8 +13774,7 @@ button {
 }
 
 .is-phone-compact .tutorial-window-guide-slot {
-  max-height: 132px;
-  padding: 5px 8px;
+  padding: 6px 9px 8px;
 }
 
 /* Custom 16-bit pixel-art inline UI icons (replacing out-of-theme OS emojis) */

@@ -69,10 +69,10 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
     id: 'spells',
     label: 'Abilities',
     lessonStep: 'menu_abilities',
-    shortTip: 'Job skills & radial Action Bars',
+    shortTip: 'Job abilities & radial Action Bars',
     tagline: 'Browse Beginner, 1st Job & 2nd Job abilities and customize your radial Action Bars.',
     bullets: [
-      'Job-Tier Sections: Scroll down to preview your active Beginner abilities now, plus Lv.10 1st Job and Lv.30 2nd Job skills ahead.',
+      'Job-Tier Sections: Scroll down to preview your active Beginner abilities now, plus Lv.10 1st Job and Lv.30 2nd Job abilities ahead.',
       'Custom Radial Bars: Click an ability (or potion/food), then click slot 1, 2, or 3 to bind it. Build up to 8 bars and swap mid-fight with Tab (or ⇄).',
       'Active Combat Roles: Mix burst attacks, movement dodges (to escape red boss telegraphs), and heals or shields.'
     ]
@@ -82,11 +82,11 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
     label: 'Stats',
     hotkey: 'K',
     lessonStep: 'menu_stats',
-    shortTip: 'Attribute/Skill Points & Job Trials',
-    tagline: 'Spend Attribute Points (AP), unlock Ability Tree passives/mutators (SP), and track Job Advancement.',
+    shortTip: 'Stat & Ability Points + Job Trials',
+    tagline: 'Spend Stat Points, unlock Ability Tree upgrades with Ability Points, and track Job Advancement.',
     bullets: [
-      'Core Stats (AP): Each level grants Attribute Points for STR (Melee ATK), DEX (Distance ATK & Crit), INT (Magic ATK & MP), and VIT (Max HP & DEF).',
-      'Ability Tree (SP): Switch to the Ability Tree tab to spend Skill Points — you already start with 1 free SP to empower your skills & passives!',
+      'Stats: Each level grants Stat Points for STR (Melee ATK), DEX (Distance ATK & Crit), INT (Magic ATK & MP), and VIT (Max HP & DEF).',
+      'Ability Tree: Switch to the Ability Tree tab to spend Ability Points — you already start with 1 free Ability Point to empower your abilities & passives!',
       'Jobs Tab: Track your path from Beginner (Lv.1–9) → 1st Job (Lv.10 Knight/Wizard/Bowman) → 2nd Job Specialization (Lv.30) via Valenhold’s Class Masters in the Knight Fortress, Arcane Tower & Archery Tower.'
     ]
   },
