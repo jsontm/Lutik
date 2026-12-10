@@ -1375,18 +1375,6 @@ function updateTutorialTracker(): void {
       actionHtml = renderNextLessonBtn('menu_adventure', readyToAck);
       break;
     }
-    case 'menu_town_codex': {
-      const doneCount = req.requiredMenus.filter((m) => visitedSet.has(m)).length;
-      const nextMissing = nextMissingMenuLabel() ?? 'Forge';
-      desc = 'Follow arrows in ☰ Menu to open Forge, Bank, Pets & Drops:';
-      menuRowsHtml = renderMenuChecklist(req.featuredMenus);
-      headProgress = readyToAck ? '4/4 ✓' : `${doneCount}/4`;
-      progressText = readyToAck
-        ? '✓ 4/4 done!'
-        : `${doneCount}/4 · ${isMenuDockOpen ? `Tap ${nextMissing}` : 'Open ☰ Menu'}`;
-      actionHtml = renderNextLessonBtn('menu_town_codex', readyToAck);
-      break;
-    }
     case 'menu_social': {
       const doneCount = req.requiredMenus.filter((m) => visitedSet.has(m)).length;
       const nextMissing = nextMissingMenuLabel() ?? 'Party';
@@ -1413,7 +1401,7 @@ function updateTutorialTracker(): void {
     }
     case 'depart':
       desc =
-        'Walk east down the Harbor Pier & step aboard the moored sailboat to sail for Valenhold Haven (+60g & +100 XP).';
+        'Walk east onto the sailboat for Valenhold Haven — home to the Royal Bank, Smithy Forge, Pet Sanctuary & Grand Library (+60g & +100 XP).';
       headProgress = 'Sail!';
       progressText = 'Step aboard the East Pier boat!';
       actionHtml = `<span class="tutorial-boat-cue">${pixelIconHtml('sail', 'px-icon-sm')} Walk onto Boat →</span>`;
@@ -1536,6 +1524,8 @@ function triggerZoneTransition(zoneName: string, subtitle?: string, zoneId?: str
     valenhold: 'radial-gradient(circle at 50% 45%, rgba(42, 34, 18, 0.44), rgba(10, 10, 14, 0.84))',
     valenhold_bank: 'radial-gradient(circle at 50% 45%, rgba(56, 42, 22, 0.54), rgba(12, 9, 6, 0.9))',
     valenhold_forge: 'radial-gradient(circle at 50% 45%, rgba(72, 34, 16, 0.54), rgba(14, 8, 6, 0.9))',
+    valenhold_pet_sanctuary: 'radial-gradient(circle at 50% 45%, rgba(22, 62, 34, 0.54), rgba(8, 16, 10, 0.9))',
+    valenhold_library: 'radial-gradient(circle at 50% 45%, rgba(26, 42, 86, 0.56), rgba(8, 11, 24, 0.92))',
     valenhold_hall: 'radial-gradient(circle at 50% 45%, rgba(54, 38, 22, 0.52), rgba(12, 9, 7, 0.9))',
     valenhold_sanctuary: 'radial-gradient(circle at 50% 45%, rgba(22, 54, 42, 0.52), rgba(8, 14, 12, 0.9))',
     valenhold_shop: 'radial-gradient(circle at 50% 45%, rgba(58, 36, 20, 0.52), rgba(12, 9, 6, 0.9))',
@@ -1921,8 +1911,7 @@ function triggerQuickMountToggle(): void {
   if (!selfPlayer) return;
   const ownedMounts = selfPlayer.ownedMounts ?? [];
   if (ownedMounts.length === 0) {
-    petsTab = 'mounts';
-    openGameModal('pets');
+    showToast('No mount owned yet! Visit Keeper Willow inside Valenhold Pet Sanctuary to adopt a steed.', 'warning');
     return;
   }
   network.send({ type: 'mount_toggle' });
@@ -2188,7 +2177,7 @@ const dockBadgeParty = document.getElementById('dock-badge-party');
 const dockBadgeGuild = document.getElementById('dock-badge-guild');
 const dockBadgeFriends = document.getElementById('dock-badge-friends');
 const dockBadgeSlayer = document.getElementById('dock-badge-slayer');
-const dockBadgePets = document.getElementById('dock-badge-pets');
+const dockMountBtn = document.getElementById('dock-mount') as HTMLButtonElement | null;
 const dockBadgeQuests = document.getElementById('dock-badge-quests');
 const playerActionPopover = document.getElementById('player-action-popover') as HTMLDivElement;
 const signpostPopover = document.getElementById('signpost-popover') as HTMLDivElement;
@@ -2945,6 +2934,8 @@ network.subscribe((msg: ServerMessage) => {
       if (sailedFromTutorial) {
         starfallIntro.hideImmediate();
         closeGameModal();
+      } else {
+        closeAllNpcServiceWindows();
       }
       selfPlayer = msg.player;
       currentMap = msg.map;
@@ -2980,6 +2971,7 @@ network.subscribe((msg: ServerMessage) => {
       if (msg.pendingTradeInvites !== undefined) pendingTradeInvites = msg.pendingTradeInvites;
       if (msg.activeTrade !== undefined) activeTrade = msg.activeTrade;
       const nextTradeId = activeTrade?.id ?? null;
+      enforceOpenNpcServiceProximity();
       if (actionPopoverPlayer && !msg.snapshot.players.some((p) => p.id === actionPopoverPlayer?.id)) {
         hidePlayerActionPopover();
       }
@@ -3108,17 +3100,19 @@ network.subscribe((msg: ServerMessage) => {
       break;
 
     case 'npc_open':
-      if (msg.npc.role === 'blacksmith') openGameModal('forge');
-      else if (msg.npc.role === 'pq_guide') openGameModal('party');
-      else if (msg.npc.role === 'merchant') openGameModal('merchant');
-      else if (msg.npc.role === 'skilling_vendor' || msg.npc.role === 'miner') openGameModal('skilling_vendor');
-      else if (msg.npc.role === 'banker') openGameModal('bank');
-      else if (msg.npc.role === 'exchange_clerk') openGameModal('market');
-      else if (msg.npc.role === 'slayer_master') openGameModal('slayer');
-      else if (msg.npc.role === 'job_instructor') openGameModal('talents');
+      if (msg.npc.role === 'blacksmith') openGameModal('forge', true);
+      else if (msg.npc.role === 'pq_guide') openGameModal('party', true);
+      else if (msg.npc.role === 'merchant') openGameModal('merchant', true);
+      else if (msg.npc.role === 'skilling_vendor' || msg.npc.role === 'miner') openGameModal('skilling_vendor', true);
+      else if (msg.npc.role === 'banker') openGameModal('bank', true);
+      else if (msg.npc.role === 'exchange_clerk') openGameModal('market', true);
+      else if (msg.npc.role === 'pet_keeper') openGameModal('pets', true);
+      else if (msg.npc.role === 'librarian') openGameModal('codex', true);
+      else if (msg.npc.role === 'slayer_master') openGameModal('slayer', true);
+      else if (msg.npc.role === 'job_instructor') openGameModal('talents', true);
       else if (msg.npc.role === 'stylist') {
         characterSubTab = 'style';
-        openGameModal('character');
+        openGameModal('character', true);
       }
       break;
 
@@ -4271,6 +4265,12 @@ if (dockSwitchChar) {
   });
 }
 
+if (dockMountBtn) {
+  onInstantTap(dockMountBtn, () => {
+    triggerQuickMountToggle();
+  });
+}
+
 const ABILITY_STICK_DEADZONE_PX = 11;
 
 function getAbilityStickMaxRadius(): number {
@@ -4735,7 +4735,67 @@ function focusWindow(id: ModalId): void {
   }
 }
 
-function openGameModal(id: ModalId): void {
+const NPC_MODAL_REQUIRED_ROLE: Partial<Record<ModalId, { role: NpcState['role']; placeLabel: string }>> = {
+  bank: { role: 'banker', placeLabel: 'Vaultkeeper Cedric inside Valenhold Royal Bank' },
+  forge: { role: 'blacksmith', placeLabel: "Orin the Forgemaster inside Orin's Smithy (Forge)" },
+  pets: { role: 'pet_keeper', placeLabel: 'Keeper Willow inside Valenhold Pet Sanctuary' },
+  codex: { role: 'librarian', placeLabel: 'Archivist Aldous inside Valenhold Grand Library' },
+  market: { role: 'exchange_clerk', placeLabel: 'Clerk Aurelia at the Grand Exchange' }
+};
+
+const NPC_ZONE_CLOSE_MODALS: ModalId[] = [
+  'bank',
+  'forge',
+  'pets',
+  'codex',
+  'market',
+  'merchant',
+  'skilling_vendor',
+  'dialogue',
+  'quest_complete',
+  'smithing',
+  'cooking',
+  'herblore',
+  'runecrafting'
+];
+
+function isNearNpcRole(role: NpcState['role'], maxDist = 5.2): boolean {
+  if (!selfPlayer) return false;
+  const npcs = currentSnapshot?.npcs ?? currentMap?.npcs ?? [];
+  for (const npc of npcs) {
+    if (npc.role !== role) continue;
+    if (Math.hypot(npc.x - selfPlayer.x, npc.y - selfPlayer.y) <= maxDist) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function closeAllNpcServiceWindows(): void {
+  for (const modalId of NPC_ZONE_CLOSE_MODALS) {
+    if (openWindows.has(modalId)) {
+      closeGameWindow(modalId, true);
+    }
+  }
+}
+
+function enforceOpenNpcServiceProximity(): void {
+  if (!selfPlayer || !currentSnapshot) return;
+  for (const [winId, req] of Object.entries(NPC_MODAL_REQUIRED_ROLE) as Array<
+    [ModalId, { role: NpcState['role']; placeLabel: string }]
+  >) {
+    if (openWindows.has(winId) && !isNearNpcRole(req.role, 5.6)) {
+      closeGameWindow(winId, true);
+    }
+  }
+}
+
+function openGameModal(id: ModalId, fromNpc = false): void {
+  const npcReq = NPC_MODAL_REQUIRED_ROLE[id];
+  if (npcReq && !fromNpc && !isNearNpcRole(npcReq.role, 5.2)) {
+    showToast(`Visit ${npcReq.placeLabel} to use this service.`, 'warning');
+    return;
+  }
   if (id === 'dialogue' || id === 'quest_complete') {
     joystick.releaseStick();
     releaseAllAttackInputs(true);
@@ -4746,7 +4806,6 @@ function openGameModal(id: ModalId): void {
     network.send({ type: 'market_query' });
   } else if (id === 'bank') {
     if (openWindows.has('market')) closeGameWindow('market', true);
-    network.send({ type: 'market_query' });
   } else if (id === 'skills' && skillsTab === 'hiscores') {
     network.send({ type: 'hiscores_query', category: hiscoresCategory });
   }
@@ -5178,7 +5237,9 @@ function buildModalContext(winId: ModalId): ModalContext {
       selectedForgeItemId = itemId;
       lastUpgradeResult = null;
       lastScrollResult = null;
-      openGameModal('forge');
+      if (openWindows.has('forge')) {
+        renderGameWindow('forge');
+      }
     },
     onSelectActionSlot: (barIdx: number, slotIdx: number) => {
       selectedActionBarIdx = barIdx;
@@ -5711,15 +5772,6 @@ function updateHud(): void {
       dockBadgeSlayer.hidden = true;
     }
   }
-  if (dockBadgePets) {
-    const ownedCount = (selfPlayer.ownedPets?.length ?? 0) + (selfPlayer.ownedMounts?.length ?? 0);
-    if (ownedCount > 0) {
-      dockBadgePets.hidden = false;
-      dockBadgePets.textContent = selfPlayer.activeMountId || selfPlayer.activePetId ? '★' : `${ownedCount}`;
-    } else {
-      dockBadgePets.hidden = true;
-    }
-  }
   if (dockBadgeQuests) {
     const claimable = getClaimableDailyBountyCount(selfPlayer.dailyBounties);
     if (claimable > 0) {
@@ -5730,8 +5782,19 @@ function updateHud(): void {
     }
   }
 
-  // Play mount/dismount chime on transitions and dim ATK orb while riding
+  // Play mount/dismount chime on transitions, highlight Menu → Mount while riding, and dim ATK orb while riding
   const curMountId = selfPlayer.activeMountId ?? null;
+  if (dockMountBtn) {
+    const hasOwnedMount = (selfPlayer.ownedMounts?.length ?? 0) > 0;
+    const isRiding = Boolean(curMountId);
+    dockMountBtn.classList.toggle('is-open', isRiding);
+    dockMountBtn.classList.toggle('active', isRiding);
+    dockMountBtn.title = isRiding
+      ? 'Dismount Current Steed (V)'
+      : hasOwnedMount
+        ? 'Ride Selected Mount (V)'
+        : 'Adopt a Mount at Valenhold Pet Sanctuary (V)';
+  }
   if (lastKnownMountId !== curMountId) {
     if (lastKnownMountId !== null || curMountId !== null) {
       audio.playMountToggle(Boolean(curMountId));
@@ -5946,7 +6009,7 @@ function updateHud(): void {
   if (bestNpc && !hideNpcPill) {
     const questMarker = getNpcQuestMarker(selfPlayer, bestNpc.id);
     const shortName = bestNpc.name
-      .replace(/^(Old |Master Miner |Master |Vaultkeeper |Forester |Sister |Elder |Captain |Nomad Sage |Frostwarden |Clerk )/i, '')
+      .replace(/^(Old |Master Miner |Master |Vaultkeeper |Keeper |Archivist |Forester |Sister |Elder |Captain |Nomad Sage |Frostwarden |Clerk )/i, '')
       .split(/\s+the\s+|\s+/i)[0];
     const roleVerb =
       questMarker === 'turnin'
@@ -5959,19 +6022,23 @@ function updateHud(): void {
               ? 'Forge'
               : bestNpc.role === 'banker'
                 ? 'Bank'
-                : bestNpc.role === 'exchange_clerk'
-                  ? 'Exchange'
-                  : bestNpc.role === 'merchant' || bestNpc.role === 'skilling_vendor' || bestNpc.role === 'miner'
-                    ? 'Shop'
-                    : bestNpc.role === 'pq_guide'
-                      ? 'PQ'
-                      : bestNpc.role === 'slayer_master'
-                        ? 'Slayer'
-                        : bestNpc.role === 'apothecary'
-                          ? 'Brew'
-                          : bestNpc.role === 'explorer'
-                            ? 'Altar'
-                            : 'Talk';
+                : bestNpc.role === 'pet_keeper'
+                  ? 'Pets'
+                  : bestNpc.role === 'librarian'
+                    ? 'Codex'
+                    : bestNpc.role === 'exchange_clerk'
+                      ? 'Exchange'
+                      : bestNpc.role === 'merchant' || bestNpc.role === 'skilling_vendor' || bestNpc.role === 'miner'
+                        ? 'Shop'
+                        : bestNpc.role === 'pq_guide'
+                          ? 'PQ'
+                          : bestNpc.role === 'slayer_master'
+                            ? 'Slayer'
+                            : bestNpc.role === 'apothecary'
+                              ? 'Brew'
+                              : bestNpc.role === 'explorer'
+                                ? 'Altar'
+                                : 'Talk';
     const badgeKey = questMarker === 'turnin' ? 'turnin' : questMarker === 'available' ? 'available' : bestNpc.role;
     if (npcNearbyBadge.dataset.badgeKey !== badgeKey) {
       npcNearbyBadge.dataset.badgeKey = badgeKey;

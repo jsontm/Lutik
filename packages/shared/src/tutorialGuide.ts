@@ -22,7 +22,6 @@ export const TUTORIAL_STEP_ORDER: TutorialStepId[] = [
   'menu_skills',
   'menu_gear_bag',
   'menu_adventure',
-  'menu_town_codex',
   'menu_social',
   'menu_system',
   'depart'
@@ -36,14 +35,10 @@ export const TUTORIAL_MENU_IDS: TutorialMenuId[] = [
   'skills',
   'slayer',
   'world_map',
-  'pets',
   'quests',
-  'forge',
-  'bank',
   'party',
   'guild',
   'friends',
-  'codex',
   'chat',
   'settings'
 ];
@@ -61,8 +56,8 @@ export interface TutorialMenuGuideDef {
 }
 
 /**
- * Complete reference explaining EVERY single button in the 18-item Game Menu Dock.
- * Used by in-window Starfall Guide Banners, Menu Dock hover tips, and the 14-step Tutorial Tracker.
+ * Complete reference explaining EVERY menu button in the Game Menu Dock.
+ * Used by in-window Starfall Guide Banners, Menu Dock hover tips, and the 13-step Tutorial Tracker.
  */
 export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuideDef> = {
   spells: {
@@ -124,7 +119,7 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
     tagline: 'Manage your 32-slot Backpack, equip skilling tools, bind Q/E flasks, Auto-Sort, Lock & Sell loot.',
     bullets: [
       'Deliberate Tool Equipping: Fishing Poles, Woodcutting Hatchets & Mining Pickaxes must be held in your Weapon slot to gather (and deal tiny damage in combat).',
-      'Quick Flasks & Smart Tools: Bind potions or cooked food to Q / E quick slots, click Auto-Sort to tidy stacks, and Lock Valuables before using Sell All or Sell Junk.',
+      'Quick Flasks & Smart Tools: Bind potions or cooked food to Q / E quick slots, click Auto-Sort to tidy stacks by class, and Lock Valuables before using Sell All or Sell Junk.',
       'Side-by-Side Mode: Click "+ Character" in this titlebar to keep your Bag and Worn Equipment open together!'
     ]
   },
@@ -164,55 +159,6 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
       'Slayer Contracts: Talk to Slayer Master Vex in Valenhold for targeted monster assignments with bonus Slayer XP & damage perks.',
       'Task Streaks: Completing tasks back-to-back grants big Slayer Point jackpots every 5th and 10th task.',
       'Slayer Rewards Shop: Spend Slayer Points on permanent perks, Slayer Helms, task extensions, and task blocks.'
-    ]
-  },
-  forge: {
-    id: 'forge',
-    label: 'Forge',
-    lessonStep: 'menu_town_codex',
-    shortTip: 'Enhance gear +1–10 & Scrolls',
-    tagline: 'Enhance gear up to +10 at Orin the Forgemaster, apply Upgrade Scrolls, and guard with Safe Charms.',
-    bullets: [
-      'Gear Enhancement (+1 to +10): Upgrade weapons and armor using Gold & Enhancement Stones (+14% base stats per level).',
-      'Upgrade Scrolls: Apply 30%, 60%, or 100% Scrolls to spend item scroll slots for permanent extra Attack, Defense, or Crit.',
-      'Safe Charms: Enable a Safe Charm on risky high-level upgrades so a failed attempt never downgrades your gear.'
-    ]
-  },
-  bank: {
-    id: 'bank',
-    label: 'Bank',
-    lessonStep: 'menu_town_codex',
-    shortTip: 'Town Vault & Grand Exchange',
-    tagline: 'Store spare gear & materials in your 60–80 slot Valenhold Vault and browse the Grand Exchange.',
-    bullets: [
-      'Valenhold Bank Vault: Stash tools, potions, crafting ore/logs, and off-spec gear with Auto-Sort and Quick-Stack (respects locked items).',
-      'Guild Vault Expansion: Leveling up a Guild expands your personal vault capacity from 60 → 70 → 80 slots.',
-      'Grand Exchange Market: Buy and sell gear or materials realm-wide with offline mailbox payouts via Clerk Aurelia!'
-    ]
-  },
-  pets: {
-    id: 'pets',
-    label: 'Pets',
-    hotkey: 'V',
-    lessonStep: 'menu_town_codex',
-    shortTip: 'Follower Pets & Collectible Mounts',
-    tagline: 'Summon passive Follower Pets and ride Collectible Mounts for rapid travel across zones.',
-    bullets: [
-      'Follower Pets: Unlock loyal companions through bosses, skilling, and quests for passive bonuses like bonus Gold, XP, or Drop Luck.',
-      'Collectible Mounts: Ride mounts for a big speed boost between zones (combat is locked while mounted; tap the tiny HUD dismount button or press V to hop off).',
-      'Rare Unlocks: Earn prestige mounts from World Bosses, Outer Realms Story Quests, and Endless Trial Wave 10!'
-    ]
-  },
-  codex: {
-    id: 'codex',
-    label: 'Drops',
-    lessonStep: 'menu_town_codex',
-    shortTip: 'Monster Bestiary & Drop Tables',
-    tagline: 'Inspect the Monster Bestiary (species kill mastery bonuses) and Drop Rate & Rarity Codex.',
-    bullets: [
-      'Monster Bestiary: Track kills per enemy species to unlock their exact loot tables and permanent +Gold / +Drop Rate mastery bonuses!',
-      'Rarity Tiers: Review drop odds and stat multipliers from Common → Uncommon → Rare → Epic → Legendary → Mythic.',
-      'Smart Farming: Check which monsters drop specific weapons, scrolls, or skilling rares before setting out.'
     ]
   },
   party: {
@@ -374,10 +320,10 @@ export const TUTORIAL_STEP_REQUIREMENTS: Record<TutorialStepId, TutorialStepRequ
   },
   menu_town_codex: {
     step: 'menu_town_codex',
-    title: 'Town & Drops',
-    featuredMenus: ['forge', 'bank', 'pets', 'codex'],
-    requiredMenus: ['forge', 'bank', 'pets', 'codex'],
-    requireMode: 'all'
+    title: 'Valenhold Masters',
+    featuredMenus: [],
+    requiredMenus: [],
+    requireMode: 'action'
   },
   menu_social: {
     step: 'menu_social',

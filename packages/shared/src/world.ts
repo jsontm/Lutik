@@ -4875,7 +4875,29 @@ export class GameWorld {
     });
   }
 
+  private requireNearNpcRole(
+    sp: ServerPlayer,
+    role: NpcState['role'],
+    placeLabel: string,
+    maxDist = 4.5
+  ): boolean {
+    const zone = this.getZoneForPlayer(sp);
+    const near = zone.map.npcs.some(
+      (n) => n.role === role && chebyshevDistance(sp.state.x, sp.state.y, n.x, n.y) <= maxDist
+    );
+    if (!near) {
+      sp.send({
+        type: 'toast',
+        text: `Visit ${placeLabel} to do that.`,
+        tone: 'warning'
+      });
+      return false;
+    }
+    return true;
+  }
+
   private handlePetAdopt(sp: ServerPlayer, petId: PetId, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'pet_keeper', 'Keeper Willow inside Valenhold Pet Sanctuary')) return;
     const def = PET_DEFS[petId];
     if (!def || !def.adoptCostGold) {
       sp.send({ type: 'toast', text: 'This trophy pet can only be earned from rare drops!', tone: 'warning' });
@@ -4919,6 +4941,7 @@ export class GameWorld {
   }
 
   private handlePetSetActive(sp: ServerPlayer, petId: PetId | null): void {
+    if (!this.requireNearNpcRole(sp, 'pet_keeper', 'Keeper Willow inside Valenhold Pet Sanctuary')) return;
     if (!petId) {
       sp.state.activePetId = null;
       sp.dirtySave = true;
@@ -4936,6 +4959,7 @@ export class GameWorld {
   }
 
   private handlePetSetSettings(sp: ServerPlayer, autoLoot?: boolean, autoFeedThreshold?: number): void {
+    if (!this.requireNearNpcRole(sp, 'pet_keeper', 'Keeper Willow inside Valenhold Pet Sanctuary')) return;
     if (typeof autoLoot === 'boolean') {
       sp.state.petAutoLoot = autoLoot;
     }
@@ -5037,6 +5061,7 @@ export class GameWorld {
   }
 
   private handleMountAdopt(sp: ServerPlayer, mountId: MountId, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'pet_keeper', 'Keeper Willow inside Valenhold Pet Sanctuary')) return;
     const def = MOUNT_DEFS[mountId];
     if (!def || !def.adoptCostGold) {
       sp.send({ type: 'toast', text: 'This rare mount must be earned from quests, diaries, or boss drops!', tone: 'warning' });
@@ -5057,11 +5082,12 @@ export class GameWorld {
     }
     sp.state.gold -= def.adoptCostGold;
     const zone = this.getZoneForPlayer(sp);
-    this.grantMountUnlock(sp, zone, mountId, 'Valenhold Stable', nowMs, false);
+    this.grantMountUnlock(sp, zone, mountId, 'Valenhold Pet Sanctuary', nowMs, false);
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
   private handleMountSelect(sp: ServerPlayer, mountId: MountId, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'pet_keeper', 'Keeper Willow inside Valenhold Pet Sanctuary')) return;
     const def = MOUNT_DEFS[mountId];
     if (!def || !sp.state.ownedMounts?.includes(mountId)) {
       sp.send({ type: 'toast', text: 'You have not unlocked this mount yet.', tone: 'warning' });
@@ -5100,7 +5126,7 @@ export class GameWorld {
     if (!targetId || !owned.includes(targetId)) {
       sp.send({
         type: 'toast',
-        text: 'No mount unlocked yet! Adopt a Meadow Pony in Pets & Mounts or earn rare mounts from Diaries & Bosses.',
+        text: 'No mount unlocked yet! Visit Keeper Willow in Valenhold Pet Sanctuary to adopt a Meadow Pony, or earn rare mounts from Diaries & Bosses.',
         tone: 'info'
       });
       return;
@@ -5263,6 +5289,7 @@ export class GameWorld {
   }
 
   private handleUpgradeItem(sp: ServerPlayer, itemId: string, useSafeCharm: boolean, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'blacksmith', "Orin the Forgemaster inside Orin's Smithy")) return;
     const item = this.findItemAnywhere(sp.state, itemId);
     if (!item || item.kind !== 'equipment') {
       sp.send({ type: 'toast', text: 'Select an equipment piece to upgrade.', tone: 'warning' });
@@ -5370,6 +5397,7 @@ export class GameWorld {
     useSafeCharm: boolean,
     nowMs: number
   ): void {
+    if (!this.requireNearNpcRole(sp, 'blacksmith', "Orin the Forgemaster inside Orin's Smithy")) return;
     const item = this.findItemAnywhere(sp.state, itemId);
     if (!item || item.kind !== 'equipment' || !item.slot) {
       sp.send({ type: 'toast', text: 'Select an equipment piece to scroll.', tone: 'warning' });
@@ -5501,6 +5529,7 @@ export class GameWorld {
   }
 
   private handleBankDeposit(sp: ServerPlayer, itemId: string, rawQty: number | undefined, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
     const idx = sp.state.inventory.findIndex((i) => i.id === itemId);
     if (idx === -1) return;
     const item = sp.state.inventory[idx];
@@ -5535,6 +5564,7 @@ export class GameWorld {
   }
 
   private handleBankWithdraw(sp: ServerPlayer, itemId: string, rawQty: number | undefined, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
     if (!sp.state.bank) sp.state.bank = [];
     const idx = sp.state.bank.findIndex((i) => i.id === itemId);
     if (idx === -1) return;
@@ -5569,6 +5599,7 @@ export class GameWorld {
   }
 
   private handleBankDepositResources(sp: ServerPlayer, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
     let movedStacks = 0;
     const remaining: ItemInstance[] = [];
     for (const item of sp.state.inventory) {
@@ -5595,6 +5626,7 @@ export class GameWorld {
   }
 
   private handleBankSort(sp: ServerPlayer, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
     if (!sp.state.bank || sp.state.bank.length <= 1) {
       sp.send({ type: 'toast', text: 'Bank Vault is already tidy.', tone: 'info' });
       return;
@@ -5610,6 +5642,7 @@ export class GameWorld {
   }
 
   private handleBankQuickStack(sp: ServerPlayer, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
     if (!sp.state.bank) sp.state.bank = [];
     const existingBankTemplates = new Set(sp.state.bank.map((i) => i.templateId));
     if (existingBankTemplates.size === 0) {
@@ -5746,7 +5779,7 @@ export class GameWorld {
       sp.send({ type: 'runecrafting_open', altarName: `${npc.name}'s Runic Altar` });
       return;
     }
-    if (npc.role === 'exchange_clerk' || npc.role === 'banker') {
+    if (npc.role === 'exchange_clerk') {
       this.sendMarketState(sp);
     }
     sp.send({ type: 'npc_open', npc });
@@ -7617,10 +7650,10 @@ export class GameWorld {
       menu_skills: `Open the Skills menu to explore all 12 Combat & Life Skills! Click any skill card (try Fishing!) to open its Level Unlock Guide showing rods, areas, and recipes — plus Collection Log, Zone Diaries & Hiscores.`,
       menu_gear_bag: `Open BOTH Character (C) and Bag (I / B)! Learn how Worn Equipment, Cosmetics/Titles, Gear Loadouts, Bag Auto-Sort, Lock Valuables, Sell All, and Q/E Quick Flasks work together.`,
       menu_adventure: `Open ALL three Adventure menus — World (N), Quests (J), and Slayer — to learn the 17-zone Realm Atlas & Waystone Fast Travel, Story/Tool-unlock Quests & Daily Bounties, and Slayer Master Vex's contracts!`,
-      menu_town_codex: `Inspect all four Town & Collection menus — Forge (+1 to +10 & Scrolls), Bank (60–80 slot Vault & Grand Exchange), Pets & Mounts (V), and Drops (Monster Bestiary mastery bonuses & Rarity Codex).`,
+      menu_town_codex: `When you arrive in Valenhold Haven, visit the Royal Bank (Vaultkeeper Cedric), Orin's Smithy (Forge), Pet Sanctuary (Keeper Willow), and Grand Library (Archivist Aldous) in person!`,
       menu_social: `Explore all three Social & Guilds menus — Party (PQs, Rifts & Endless Trials), Guild (Lv.1–10 Realm Perks), and Friends (Inspect, Safe Trade & 1v1 Duels)!`,
       menu_system: `Last menu tour! Open both Chat & Pixel Emotes and Settings (Audio, Minimap, Weather, Loot Filter & HUD layout) — and note the Heroes 5-slot switcher!`,
-      depart: `Congratulations — you've completed every Starfall Isle Academy lesson! Walk east down the Harbor Pier and physically step aboard the moored sailboat to sail for Valenhold Haven (+60g & +100 XP). Once you board, you can never return!`
+      depart: `Congratulations — you've completed every Starfall Isle Academy lesson! Walk east down the Harbor Pier and step aboard the moored sailboat to sail for Valenhold Haven (+60g & +100 XP). Once you dock, explore Valenhold's Royal Bank, Orin's Smithy (Forge), Pet Sanctuary, and Grand Library!`
     };
     const choices: NpcDialogueChoice[] = [];
     if (step !== 'depart') {
@@ -7783,8 +7816,8 @@ export class GameWorld {
         menu_skills: '✓ Gathering learned! Next: open Skills and inspect a Level Unlock Guide.',
         menu_gear_bag: '✓ Skills mastered! Next: open BOTH Character (C) and Bag (I/B) to learn gear, tools & quick slots.',
         menu_adventure: '✓ Gear & Bag mastered! Next: explore World Map (N), Quests (J) & Slayer.',
-        menu_town_codex: '✓ Adventure menus mastered! Next: explore Forge, Bank, Pets & Drops (Bestiary/Codex).',
-        menu_social: '✓ Town & Drops mastered! Next: explore Social & Guilds (Party, Guild & Friends).',
+        menu_town_codex: '✓ Adventure menus mastered! Next: explore Social & Guilds (Party, Guild & Friends).',
+        menu_social: '✓ Adventure menus mastered! Next: explore Social & Guilds (Party, Guild & Friends).',
         menu_system: '✓ Social & Guilds mastered! Final menu tour: Chat, Settings & Heroes.',
         depart: '✓ All Starfall Isle Academy lessons complete! Walk east down the pier and step onto the sailboat for +60g & +100 XP!'
       };

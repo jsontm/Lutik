@@ -175,7 +175,7 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
     const normalizedStep =
       rawStep === 'skills'
         ? 'gather'
-        : rawStep === 'menu_social_system'
+        : rawStep === 'menu_social_system' || rawStep === 'menu_town_codex'
           ? 'menu_social'
           : rawStep === 'ability'
             ? 'ability_move'

@@ -736,7 +736,7 @@ export function getModalTitle(modal: ModalId): string {
     case 'inventory':
       return 'Backpack & Quick Slots';
     case 'bank':
-      return 'Valenhold Bank Vault & Exchange';
+      return 'Valenhold Royal Bank';
     case 'market':
       return 'Valenhold Grand Exchange';
     case 'talents':
@@ -748,7 +748,7 @@ export function getModalTitle(modal: ModalId): string {
     case 'quest_complete':
       return 'Quest Complete!';
     case 'forge':
-      return 'Blacksmith Forge (+10 & Scroll Slotting)';
+      return "Orin's Starlight Forge (+10 & Scrolls)";
     case 'spells':
       return 'Action Bars & Abilities';
     case 'skills':
@@ -758,7 +758,7 @@ export function getModalTitle(modal: ModalId): string {
     case 'world_map':
       return 'Realm Atlas & Fast Travel';
     case 'pets':
-      return 'Follower Pets & Mounts';
+      return 'Valenhold Pet Sanctuary';
     case 'cooking':
       return 'Campfire Cooking';
     case 'smithing':
@@ -780,7 +780,7 @@ export function getModalTitle(modal: ModalId): string {
     case 'trade':
       return 'Safe Player Trade';
     case 'codex':
-      return 'Rarity & Drop Rate Codex';
+      return 'Grand Library — Bestiary & Drops';
     case 'chat':
       return 'Realm Chat & Emotes';
     case 'merchant':
@@ -941,7 +941,6 @@ function renderEquipSlotCard(player: PlayerState, slot: EquipSlot): string {
         <div class="item-meta-pills">${renderItemClassBadge(item, player.classId)}${getItemScrollBadge(item)}${setTag}</div>
         <div class="item-actions">
           <button type="button" class="btn-secondary btn-xs" data-unequip="${slot}">Unequip</button>
-          ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary btn-xs" data-goto-forge="${item.id}">Forge</button>` : ''}
         </div>
       </div>
     </div>`;
@@ -1184,7 +1183,6 @@ function buildCharacterEquipTooltipHtml(player: PlayerState, slot: EquipSlot): {
       <div class="item-meta-pills">${getItemScrollBadge(item)}${setTag}</div>
       <div class="equip-tip-actions">
         <button type="button" class="btn-secondary btn-xs" data-unequip="${slot}">Unequip</button>
-        ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary btn-xs" data-goto-forge="${item.id}">Forge</button>` : ''}
       </div>`
   };
 }
@@ -1208,11 +1206,6 @@ function showCharacterEquipTooltip(
     tipEl.querySelector<HTMLButtonElement>('[data-unequip]')?.addEventListener('click', () => {
       dismissEquipTooltip('character');
       ctx.send({ type: 'unequip_slot', slot });
-    });
-    tipEl.querySelector<HTMLButtonElement>('[data-goto-forge]')?.addEventListener('click', (ev) => {
-      const itemId = (ev.currentTarget as HTMLButtonElement).dataset.gotoForge;
-      dismissEquipTooltip('character');
-      if (itemId) ctx.onSelectForgeItem(itemId);
     });
   });
   bindEquipTooltipScrollDismiss(container, 'character');
@@ -1516,10 +1509,6 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
     btn.addEventListener('click', () => ctx.send({ type: 'unequip_slot', slot: btn.dataset.unequip as EquipSlot }));
   });
 
-  container.querySelectorAll<HTMLButtonElement>('[data-goto-forge]').forEach((btn) => {
-    btn.addEventListener('click', () => ctx.onSelectForgeItem(btn.dataset.gotoForge!));
-  });
-
   container.querySelector<HTMLButtonElement>('[data-goto-talents]')?.addEventListener('click', () => {
     dismissEquipTooltip('character');
     ctx.onSetTalentsTab('stats');
@@ -1630,7 +1619,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
           ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
           <div class="item-actions">
             ${isEquippable ? `<button type="button" class="btn-primary btn-xs" data-equip="${item.id}">Equip</button>` : ''}
-            ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary btn-xs" data-goto-forge="${item.id}">Forge</button>` : ''}
             ${item.kind === 'consumable' ? `<button type="button" class="btn-primary btn-xs" data-use="${item.id}">Use</button>` : ''}
             ${
               isQuickBindable
@@ -1867,7 +1855,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                     ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
                     <div class="item-actions">
                       ${isEquippable ? `<button type="button" class="btn-secondary" data-equip="${item.id}">Equip</button>` : ''}
-                      ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary" data-goto-forge="${item.id}">Forge</button>` : ''}
                       ${item.kind === 'consumable' ? `<button type="button" class="btn-secondary" data-use="${item.id}">Use</button>` : ''}
                       ${
                         isQuickBindable
@@ -1949,9 +1936,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
   });
   container.querySelectorAll<HTMLButtonElement>('[data-sell]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'sell_item', itemId: btn.dataset.sell! }));
-  });
-  container.querySelectorAll<HTMLButtonElement>('[data-goto-forge]').forEach((btn) => {
-    btn.addEventListener('click', () => ctx.onSelectForgeItem(btn.dataset.gotoForge!));
   });
 }
 
@@ -3537,6 +3521,9 @@ let selectedBestiaryId: string | null = null;
 function renderCodex(container: HTMLElement, ctx: ModalContext): void {
   const summary = getBestiarySummary(ctx.player);
   const tabBar = `
+    <div class="ge-gold-strip" style="margin-bottom:6px;">
+      <span>${pixelIconHtml('npc_librarian', 'px-icon-sm')} <strong>Archivist Aldous's Grand Library</strong> — Bestiary &amp; Drop Archives</span>
+    </div>
     <div class="talents-tabs" role="tablist" style="margin-bottom:8px;">
       <button type="button" class="talents-tab-btn${codexTab === 'bestiary' ? ' active' : ''}" data-codex-tab="bestiary">
         ${pixelIconHtml('scroll', 'px-icon-xs')} Bestiary (${summary.discoveredCount}/${summary.totalCount})
@@ -7182,18 +7169,10 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
         : `<div class="compact-icon-grid">${player.inventory.map((i) => renderCompactBankTile(i, 'bag')).join('')}</div>`;
 
     const maxBankSlots = getPlayerMaxBankSlots(player);
-    const mailBadge = ctx.market && ctx.market.mailbox.length > 0 ? ` <span class="tab-badge-gold">${ctx.market.mailbox.length}</span>` : '';
-    const vaultExchangeTabs = `
-      <div class="talents-tabs" style="margin-bottom:6px;">
-        <button type="button" class="talents-tab-btn active" disabled>Vault (${bankItems.length}/${maxBankSlots})</button>
-        <button type="button" class="talents-tab-btn" id="btn-switch-to-exchange">${pixelIconHtml('npc_exchange_clerk', 'px-icon-xs')} Grand Exchange${mailBadge}</button>
-      </div>
-    `;
 
     container.innerHTML = `
-      ${vaultExchangeTabs}
       <div class="compact-quick-bar" style="flex-wrap:wrap; gap:5px;">
-        <span style="font-size:0.72rem; color:var(--ink-muted);">Vault: <strong style="color:var(--gold-bright)">${bankItems.length}/${maxBankSlots}</strong></span>
+        <span style="font-size:0.72rem; color:var(--ink-muted);">${pixelIconHtml('npc_banker', 'px-icon-xs')} Vault: <strong style="color:var(--gold-bright)">${bankItems.length}/${maxBankSlots}</strong></span>
         <div style="margin-left:auto; display:flex; gap:4px; flex-wrap:wrap;">
           <button type="button" class="btn-secondary btn-xs" id="btn-bank-sort" title="Merge stacks & sort Vault by category and class">⇅ Sort</button>
           <button type="button" class="btn-secondary btn-xs" id="btn-bank-quick-stack" title="Deposit unlocked Bag items matching existing Bank stacks">${pixelIconHtml('crate', 'px-icon-xs')} Quick-Stack</button>
@@ -7286,19 +7265,10 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
             })
             .join('');
 
-    const mailBadge = ctx.market && ctx.market.mailbox.length > 0 ? ` <span class="tab-badge-gold">${ctx.market.mailbox.length}</span>` : '';
-    const vaultExchangeTabs = `
-      <div class="talents-tabs" style="margin-bottom:6px;">
-        <button type="button" class="talents-tab-btn active" disabled>Bank Vault (${bankItems.length}/${maxBankSlots})</button>
-        <button type="button" class="talents-tab-btn" id="btn-switch-to-exchange">${pixelIconHtml('npc_exchange_clerk', 'px-icon-xs')} Grand Exchange${mailBadge}</button>
-      </div>
-    `;
-
     container.innerHTML = `
-      ${vaultExchangeTabs}
       <div class="talents-banner">
         <div>
-          <div class="talents-banner-title">Vaultkeeper Cedric's Vault: <strong style="color:var(--gold-bright)">${bankItems.length} / ${maxBankSlots}</strong> Stacks</div>
+          <div class="talents-banner-title">${pixelIconHtml('npc_banker', 'px-icon-sm')} Vaultkeeper Cedric's Vault: <strong style="color:var(--gold-bright)">${bankItems.length} / ${maxBankSlots}</strong> Stacks</div>
           <div class="talents-banner-sub">Safely store gathering hauls, spare set pieces, and scrolls${maxBankSlots > MAX_BANK_SIZE ? ` (+${maxBankSlots - MAX_BANK_SIZE} Guild Vault Perk!)` : ''}</div>
         </div>
         <div class="talents-banner-actions" style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -7318,10 +7288,6 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
       </div>
     `;
   }
-
-  container.querySelector<HTMLButtonElement>('#btn-switch-to-exchange')?.addEventListener('click', () => {
-    ctx.onOpenModal?.('market');
-  });
 
   container.querySelector<HTMLButtonElement>('#btn-bank-sort')?.addEventListener('click', () => {
     ctx.send({ type: 'bank_sort' });
@@ -7363,14 +7329,6 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
   const myListings = market?.myListings ?? [];
   const mailbox = market?.mailbox ?? [];
   const recentSales = market?.recentSales ?? [];
-  const bankCount = (player.bank ?? []).length;
-
-  const topSwitchHtml = `
-    <div class="talents-tabs" style="margin-bottom:6px;">
-      <button type="button" class="talents-tab-btn" id="btn-switch-to-bank">Bank Vault (${bankCount}/${MAX_BANK_SIZE})</button>
-      <button type="button" class="talents-tab-btn active" disabled>${pixelIconHtml('npc_exchange_clerk', 'px-icon-xs')} Grand Exchange</button>
-    </div>
-  `;
 
   const subTabsHtml = `
     <div class="talents-tabs" role="tablist">
@@ -7609,7 +7567,6 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
   }
 
   container.innerHTML = `
-    ${topSwitchHtml}
     <div class="ge-gold-strip">
       <span>${pixelIconHtml('npc_exchange_clerk', 'px-icon-sm')} <strong>Clerk Aurelia's Grand Exchange</strong> — Async Player Market</span>
       <span style="color:var(--gold-bright); font-weight:700;">${pixelIconHtml('coin', 'px-icon-xs')} ${player.gold.toLocaleString()}g</span>
@@ -7617,10 +7574,6 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
     ${subTabsHtml}
     ${bodyHtml}
   `;
-
-  container.querySelector<HTMLButtonElement>('#btn-switch-to-bank')?.addEventListener('click', () => {
-    ctx.onOpenModal?.('bank');
-  });
 
   container.querySelectorAll<HTMLButtonElement>('[data-ge-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -8136,6 +8089,9 @@ function renderPets(container: HTMLElement, ctx: ModalContext): void {
   const selectedMountId = player.selectedMountId ?? player.ownedMounts?.[0] ?? null;
 
   const tabsHtml = `
+    <div class="ge-gold-strip" style="margin-bottom:6px;">
+      <span>${pixelIconHtml('npc_pet_keeper', 'px-icon-sm')} <strong>Keeper Willow's Pet Sanctuary</strong> — Companions &amp; Royal Stables</span>
+    </div>
     <div class="talents-tabs" role="tablist" aria-label="Pets and Mounts Tabs">
       <button type="button" role="tab" class="talents-tab-btn${petsTab === 'pets' ? ' active' : ''}" data-pets-tab="pets" id="tab-pets-list">
         Pets (${ownedPets.size}/${PET_LIST.length})
@@ -8160,7 +8116,7 @@ function renderPets(container: HTMLElement, ctx: ModalContext): void {
           </div>
           <div style="flex:1; min-width:0;">
             <strong style="color:${activeMountDef.accentColor}; font-size:0.84rem;">★ Riding: ${esc(activeMountDef.name)} (+${Math.round(activeMountDef.speedBonus * 100)}% SPD)</strong>
-            <div style="font-size:0.69rem; color:var(--ink-muted);">Combat &amp; abilities are disabled while mounted. Tap Dismount or press <strong>V</strong> anytime!</div>
+            <div style="font-size:0.69rem; color:var(--ink-muted);">Ride or dismount anytime via <strong>☰ Menu → Mount</strong> or <strong>V</strong>! Combat is disabled while riding.</div>
           </div>
           <button type="button" class="btn-secondary btn-xs" id="btn-mount-dismount">Dismount</button>
         </div>`
@@ -8172,7 +8128,7 @@ function renderPets(container: HTMLElement, ctx: ModalContext): void {
             </div>
             <div style="flex:1; min-width:0;">
               <strong style="color:${selMountDef.accentColor}; font-size:0.84rem;">Ready Steed: ${esc(selMountDef.name)} (+${Math.round(selMountDef.speedBonus * 100)}% SPD)</strong>
-              <div style="font-size:0.69rem; color:var(--ink-muted);">Faster realm travel (+30% to +50% Speed). Cannot attack while riding.</div>
+              <div style="font-size:0.69rem; color:var(--ink-muted);">Summon anytime from <strong>☰ Menu → Mount</strong> or press <strong>V</strong>. Visit Keeper Willow here to adopt or swap steeds.</div>
             </div>
             <button type="button" class="btn-primary btn-xs" id="btn-mount-ride-selected">Mount (V)</button>
           </div>`

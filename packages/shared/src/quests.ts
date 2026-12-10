@@ -1255,6 +1255,10 @@ function getNpcServiceButtonLabel(npc: NpcState): string {
       return 'Open Job Advancement & Abilities';
     case 'stylist':
       return 'Open Wardrobe & Titles';
+    case 'pet_keeper':
+      return 'Open Pet & Mount Sanctuary';
+    case 'librarian':
+      return 'Open Monster Bestiary & Drop Codex';
     default:
       return 'Continue';
   }

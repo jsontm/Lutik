@@ -194,6 +194,12 @@ describe('Lutik MMORPG Core Systems', () => {
     const messages: ServerMessage[] = [];
 
     const knight = await world.addPlayer('Arthur', 'knight', (m) => messages.push(m));
+    knight.x = 14;
+    knight.y = 6;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_enter_valenhold_forge' }, 900);
+    expect(knight.zoneId).toBe('valenhold_forge');
+    knight.x = 6;
+    knight.y = 5;
     const weapon = knight.equipment.weapon!;
     const statsBefore = computePlayerStats(knight);
 
@@ -1891,24 +1897,35 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getQuestStatus(hero, 'quest_woodsmans_edge')).toBe('in_progress');
     expect(getNpcQuestMarker(hero, 'npc_blacksmith')).toBe('turnin');
 
-    // Talk to Orin in Valenhold (stage 0 -> 1)
+    // Talk to Orin inside Orin's Smithy (Forge) (stage 0 -> 1)
     hero.x = 12;
     hero.y = 16;
-    now += 200;
+    now += 900;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_whisperwood_town' }, now);
-    hero.x = 12;
-    hero.y = 7;
+    hero.x = 14;
+    hero.y = 6;
+    now += 900;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_enter_valenhold_forge' }, now);
+    expect(hero.zoneId).toBe('valenhold_forge');
+    hero.x = 6;
+    hero.y = 5;
     world.handleMessage(
       hero.id,
       { type: 'quest_dialogue_action', npcId: 'npc_blacksmith', action: 'advance_quest', questId: 'quest_woodsmans_edge' },
       now + 50
     );
     expect(hero.quests?.quest_woodsmans_edge?.stage).toBe(1);
+    const forgeExit = INTERIOR_BLUEPRINTS.valenhold_forge.map.portals[0];
+    hero.x = forgeExit.x;
+    hero.y = forgeExit.y;
+    now += 900;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: forgeExit.id }, now);
+    expect(hero.zoneId).toBe('valenhold');
 
     // Kill 2 Briar Spiders in Briarwood Thicket (stage 1 -> 2)
     hero.x = 42;
     hero.y = 15;
-    now += 200;
+    now += 900;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, now);
     hero.x = 26;
     hero.y = 9;
@@ -2246,6 +2263,12 @@ describe('Lutik MMORPG Core Systems', () => {
     const world = new GameWorld(store, createDeterministicRng([0.1, 0.9, 0.9, 0.1]));
     const msgs: ServerMessage[] = [];
     const knight = await world.addPlayer('ScrollHero', 'knight', (m) => msgs.push(m));
+    knight.x = 14;
+    knight.y = 6;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_enter_valenhold_forge' }, 900);
+    expect(knight.zoneId).toBe('valenhold_forge');
+    knight.x = 6;
+    knight.y = 5;
 
     const weapon = knight.equipment.weapon!;
     expect(weapon.scrollSlotsRemaining).toBe(5);
@@ -2578,9 +2601,9 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(hero, 'quest_pick_and_spark')).toBe('in_progress');
 
-    // Stage 1: Talk to Orin the Forgemaster in Valenhold
-    hero.zoneId = 'valenhold';
-    const orin = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_blacksmith')!;
+    // Stage 1: Talk to Orin the Forgemaster inside Orin's Smithy (Forge)
+    hero.zoneId = 'valenhold_forge';
+    const orin = INTERIOR_BLUEPRINTS.valenhold_forge.map.npcs.find((n) => n.id === 'npc_blacksmith')!;
     hero.x = orin.x;
     hero.y = orin.y + 1;
     world.handleMessage(
@@ -3430,12 +3453,25 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'use_item', itemId: scroll.id }, 3100);
     expect(hero.zoneId).toBe('valenhold');
 
-    // 4. Adopt Valen Pup (120g) -> auto-summons, visible in PublicPlayer snapshot!
+    // 4. Visit Keeper Willow inside Valenhold Pet Sanctuary to adopt Valen Pup (120g)!
     const goldBeforeAdopt = hero.gold;
+    hero.x = 6;
+    hero.y = 21;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_enter_valenhold_pet_sanctuary' }, 3400);
+    expect(hero.zoneId).toBe('valenhold_pet_sanctuary');
+    hero.x = 8;
+    hero.y = 5;
     world.handleMessage(hero.id, { type: 'pet_adopt', petId: 'valen_pup' }, 3500);
     expect(hero.gold).toBe(goldBeforeAdopt - 120);
     expect(hero.ownedPets).toContain('valen_pup');
     expect(hero.activePetId).toBe('valen_pup');
+
+    // Return outside to Valenhold Haven for overworld auto-loot, auto-feed & cooking checks
+    const petExit = INTERIOR_BLUEPRINTS.valenhold_pet_sanctuary.map.portals[0];
+    hero.x = petExit.x;
+    hero.y = petExit.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: petExit.id }, 4300);
+    expect(hero.zoneId).toBe('valenhold');
 
     // 5. Companion Auto-Loot sweeps ground gold & items within 3.2 tiles on tick!
     const valenZone = (
@@ -3454,14 +3490,14 @@ describe('Lutik MMORPG Core Systems', () => {
       expiresAt: 999999
     });
     const goldBeforeLoot = hero.gold;
-    world.tick(4000);
+    world.tick(4500);
     expect(hero.gold).toBe(goldBeforeLoot + 45);
     expect(valenZone.loot.has(lootId)).toBe(false);
 
     // 6. Companion Auto-Feed automatically uses bound Q-slot Health Potion when HP <= 35%!
     hero.hp = Math.floor(hero.maxHp * 0.25);
     const potsBefore = hero.inventory.find((i) => i.templateId === 'health_potion')!.quantity;
-    world.tick(4200);
+    world.tick(4700);
     expect(hero.hp).toBeGreaterThan(Math.floor(hero.maxHp * 0.25));
     expect(hero.inventory.find((i) => i.templateId === 'health_potion')!.quantity).toBe(potsBefore - 1);
 
@@ -3472,13 +3508,19 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.skills.cooking.level = 5;
     hero.inventory.push(createItemInstance('raw_perch', { id: 'pet_raw_perch', quantity: 1 }));
     hero.inventory.push(createItemInstance('oak_log', { id: 'pet_oak_log', quantity: 1 }));
-    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 4500);
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 5000);
     expect(hero.ownedPets).toContain('hearth_fox');
 
-    // Summon Ember Hearth Fox & toggle Auto-Loot off / Auto-Feed 50%
-    world.handleMessage(hero.id, { type: 'pet_set_active', petId: 'hearth_fox' }, 4600);
+    // Return to Keeper Willow inside Pet Sanctuary to swap companion & toggle Auto-Loot / Auto-Feed!
+    hero.x = 6;
+    hero.y = 21;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_enter_valenhold_pet_sanctuary' }, 5900);
+    expect(hero.zoneId).toBe('valenhold_pet_sanctuary');
+    hero.x = 8;
+    hero.y = 5;
+    world.handleMessage(hero.id, { type: 'pet_set_active', petId: 'hearth_fox' }, 6000);
     expect(hero.activePetId).toBe('hearth_fox');
-    world.handleMessage(hero.id, { type: 'pet_set_settings', autoLoot: false, autoFeedThreshold: 50 }, 4650);
+    world.handleMessage(hero.id, { type: 'pet_set_settings', autoLoot: false, autoFeedThreshold: 50 }, 6050);
     expect(hero.petAutoLoot).toBe(false);
     expect(hero.petAutoFeedThreshold).toBe(50);
   });
@@ -3652,7 +3694,14 @@ describe('Lutik MMORPG Core Systems', () => {
     promoteToFirstJob(world, hero);
     hero.gold = 300;
 
-    // 1. Cannot adopt rare boss-only mounts with gold; can adopt Meadow Pony for 250g
+    // 1. Visit Keeper Willow inside Valenhold Pet Sanctuary to adopt a mount!
+    hero.x = 6;
+    hero.y = 21;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_enter_valenhold_pet_sanctuary' }, 900);
+    expect(hero.zoneId).toBe('valenhold_pet_sanctuary');
+    hero.x = 8;
+    hero.y = 5;
+    // Cannot adopt rare boss-only mounts with gold; can adopt Meadow Pony for 250g
     world.handleMessage(hero.id, { type: 'mount_adopt', mountId: 'rift_drake' }, 1000);
     expect(hero.ownedMounts).toEqual([]);
     world.handleMessage(hero.id, { type: 'mount_adopt', mountId: 'meadow_pony' }, 1050);
@@ -3661,11 +3710,18 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.selectedMountId).toBe('meadow_pony');
     expect(hero.activeMountId).toBeNull();
 
+    // Exit Sanctuary back to Valenhold Haven to ride outdoors!
+    const petExit = INTERIOR_BLUEPRINTS.valenhold_pet_sanctuary.map.portals[0];
+    hero.x = petExit.x;
+    hero.y = petExit.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: petExit.id }, 1850);
+    expect(hero.zoneId).toBe('valenhold');
+
     // 2. Mounting increases move speed multiplier by +30% and broadcasts activeMountId in snapshot
-    const footSpeed = getPlayerMoveSpeedMultiplier(hero, 1100);
-    world.handleMessage(hero.id, { type: 'mount_toggle' }, 1100);
+    const footSpeed = getPlayerMoveSpeedMultiplier(hero, 1900);
+    world.handleMessage(hero.id, { type: 'mount_toggle' }, 1900);
     expect(hero.activeMountId).toBe('meadow_pony');
-    const mountedSpeed = getPlayerMoveSpeedMultiplier(hero, 1100);
+    const mountedSpeed = getPlayerMoveSpeedMultiplier(hero, 1900);
     expect(mountedSpeed).toBeCloseTo(footSpeed + MOUNT_DEFS.meadow_pony.speedBonus, 4);
 
     // 3. Cannot basic-attack or cast abilities while mounted!
@@ -3752,8 +3808,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getQuestStatus(hero, 'quest_herbalist_mortar')).toBe('in_progress');
 
     // 2. Forage 2 Sunleaf Herb patches in Valenhold Haven -> advances quest to Brew Elixir stage
-    hero.x = 5;
-    hero.y = 20;
+    const herb1 = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.id === 'herb_sunleaf_valenhold_1')!;
+    hero.x = herb1.x;
+    hero.y = herb1.y + 1;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'herb_sunleaf_valenhold_1' }, 1200);
     hero.x = 32;
     hero.y = 27;
@@ -6524,6 +6581,14 @@ describe('Lutik MMORPG Core Systems', () => {
       createItemInstance('iron_ore', { id: 'inv_ore_unmatched', quantity: 3 })
     ];
 
+    // Enter Valenhold Royal Bank beside Vaultkeeper Cedric before quick-stacking & sorting!
+    hero.x = 9;
+    hero.y = 12;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_enter_valenhold_bank' }, 900);
+    expect(hero.zoneId).toBe('valenhold_bank');
+    hero.x = 8;
+    hero.y = 6;
+
     // Quick-Stack moves ONLY unlocked matching stacks (oak_log +4, health_potion +5) into Bank
     world.handleMessage(hero.id, { type: 'bank_quick_stack' }, 1000);
     expect(hero.bank.find((i) => i.templateId === 'oak_log')?.quantity).toBe(9);
@@ -6871,18 +6936,18 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(bestiary.some((b) => b.templateId === 'caldera_infernal_behemoth' && b.primaryZoneTag === 'caldera_core')).toBe(true);
   });
 
-  it('runs the 14-step Starfall Isle Academy (4-dir walk, 6 dummy hits, split movement & aimed combat ability tasks, all-subtask menus & physical boat boarding), supports skipping, and blocks returning forever', async () => {
+  it('runs the 13-step Starfall Isle Academy (4-dir walk, 6 dummy hits, split movement & aimed combat ability tasks, all-subtask menus & physical boat boarding), supports skipping, and blocks returning forever', async () => {
     // 1. Starfall Isle exists as a standalone blueprint and is excluded from the World Map & Bestiary
     expect(TUTORIAL_ISLAND_BLUEPRINT.map.id).toBe(TUTORIAL_ISLAND_ZONE_ID);
     expect(OVERWORLD_BLUEPRINTS[TUTORIAL_ISLAND_ZONE_ID]).toBeUndefined();
     expect(WORLD_MAP_ZONES.some((z) => z.id === TUTORIAL_ISLAND_ZONE_ID)).toBe(false);
-    expect(TUTORIAL_STEP_ORDER.length).toBe(14);
+    expect(TUTORIAL_STEP_ORDER.length).toBe(13);
     for (const stepId of TUTORIAL_STEP_ORDER) {
       expect(TUTORIAL_STEP_REQUIREMENTS[stepId].title.length).toBeLessThanOrEqual(20);
     }
 
-    // 2. Every single one of the 18 Menu Dock entries has complete guide documentation & belongs to a lesson!
-    const all18Menus = [
+    // 2. Every single one of the 14 core Menu Dock entries has complete guide documentation & belongs to a lesson!
+    const all14Menus = [
       'character',
       'inventory',
       'talents',
@@ -6890,19 +6955,15 @@ describe('Lutik MMORPG Core Systems', () => {
       'skills',
       'slayer',
       'world_map',
-      'pets',
       'quests',
-      'forge',
-      'bank',
       'party',
       'guild',
       'friends',
-      'codex',
       'chat',
       'settings',
       'heroes'
     ] as const;
-    for (const m of all18Menus) {
+    for (const m of all14Menus) {
       const g = TUTORIAL_MENU_GUIDES[m];
       expect(g, `Missing menu guide for ${m}`).toBeTruthy();
       expect(g.tagline.length).toBeGreaterThan(15);
@@ -7135,7 +7196,7 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_gear_bag' }, t + 150);
     expect(ranger.tutorial?.step).toBe('menu_adventure');
 
-    // Step 9/13 (menu_adventure): Must open ALL 3 (World, Quests, Slayer) before advancing to 'menu_town_codex'
+    // Step 9/13 (menu_adventure): Must open ALL 3 (World, Quests, Slayer) before advancing to 'menu_social'
     t += 200;
     world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'world_map' }, t);
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_adventure' }, t + 25);
@@ -7145,20 +7206,9 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(ranger.tutorial?.step).toBe('menu_adventure');
     world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'slayer' }, t + 100);
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_adventure' }, t + 125);
-    expect(ranger.tutorial?.step).toBe('menu_town_codex');
-
-    // Step 10/13 (menu_town_codex): Must open ALL 4 (Forge, Bank, Pets, Drops) before advancing to 'menu_social'
-    t += 200;
-    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'forge' }, t);
-    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'bank' }, t + 20);
-    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'pets' }, t + 40);
-    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_town_codex' }, t + 60);
-    expect(ranger.tutorial?.step).toBe('menu_town_codex');
-    world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'codex' }, t + 80);
-    world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_town_codex' }, t + 100);
     expect(ranger.tutorial?.step).toBe('menu_social');
 
-    // Step 11/13 (menu_social): Must open ALL 3 (Party, Guild, Friends) before advancing to 'menu_system'
+    // Step 10/13 (menu_social): Must open ALL 3 (Party, Guild, Friends) before advancing to 'menu_system'
     t += 200;
     world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'guild' }, t);
     world.handleMessage(ranger.id, { type: 'tutorial_visit_menu', menuId: 'party' }, t + 25);
@@ -7325,15 +7375,18 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(promotedKnight.equipment.offhand?.templateId).toBe('oak_buckler');
   });
 
-  it('expands Valenhold Haven to 44x32 with generously spaced NPCs, 9 enterable buildings (incl. Arcane Tower, Knight Fortress, Archery Tower & Royal Bank), and safe legacy save snapping', async () => {
+  it('expands Valenhold Haven to 44x32 with generously spaced NPCs, 11 enterable buildings (incl. Royal Bank, Forge, Pet Sanctuary, Grand Library & Class Halls), and safe legacy save snapping', async () => {
     const vh = OVERWORLD_BLUEPRINTS.valenhold.map;
     expect(vh.width).toBe(44);
     expect(vh.height).toBe(32);
     expect(isBoxWalkable(vh, vh.spawnX, vh.spawnY)).toBe(true);
 
-    // 1. All 7 outdoor Valenhold NPCs are generously spaced (>= 4.5 tiles apart) and stand on walkable tiles
-    expect(vh.npcs.length).toBe(7);
+    // 1. All 6 outdoor Valenhold NPCs are generously spaced (>= 4.5 tiles apart) and stand on walkable tiles
+    expect(vh.npcs.length).toBe(6);
     expect(vh.npcs.some((n) => n.id === 'npc_banker')).toBe(false); // Vaultkeeper Cedric lives inside the Royal Bank
+    expect(vh.npcs.some((n) => n.id === 'npc_blacksmith')).toBe(false); // Orin the Forgemaster lives inside Orin's Smithy
+    expect(vh.npcs.some((n) => n.id === 'npc_pet_keeper')).toBe(false); // Keeper Willow lives inside Valenhold Pet Sanctuary
+    expect(vh.npcs.some((n) => n.id === 'npc_librarian')).toBe(false); // Archivist Aldous lives inside Valenhold Grand Library
     expect(vh.npcs.some((n) => n.id === 'npc_instructor_wizard')).toBe(false); // Archmage Selene lives inside the Arcane Tower
     expect(vh.npcs.some((n) => n.id === 'npc_instructor_knight')).toBe(false); // Sir Gareth lives inside the Knight's Fortress
     expect(vh.npcs.some((n) => n.id === 'npc_instructor_ranger')).toBe(false); // Huntmaster Cael lives inside the Archery Tower
@@ -7348,15 +7401,17 @@ describe('Lutik MMORPG Core Systems', () => {
       }
     }
 
-    // 2. All 9 enterable Valenhold buildings can be entered via doorway portals and exited cleanly without bounce-back
+    // 2. All 11 enterable Valenhold buildings can be entered via doorway portals and exited cleanly without bounce-back
     const doorPortals = vh.portals.filter((p) => p.style === 'door');
-    expect(doorPortals.length).toBe(9);
+    expect(doorPortals.length).toBe(11);
     expect(Object.keys(INTERIOR_BLUEPRINTS).sort()).toEqual([
       'valenhold_archery_tower',
       'valenhold_bank',
       'valenhold_forge',
       'valenhold_hall',
       'valenhold_knight_fortress',
+      'valenhold_library',
+      'valenhold_pet_sanctuary',
       'valenhold_salon',
       'valenhold_sanctuary',
       'valenhold_shop',
@@ -7589,6 +7644,140 @@ describe('Lutik MMORPG Core Systems', () => {
     const sortedForRanger = sortPlayerInventory(mixedBag, 'ranger');
     expect(sortedForRanger[0].templateId).toBe('ashwood_bow');
     expect(sortedForRanger[1].templateId).toBe('squire_hauberk');
+  });
+
+  it('enforces dedicated Valenhold places (Bank, Forge, Pet Sanctuary, Grand Library) and blocks remote NPC services', async () => {
+    const vh = OVERWORLD_BLUEPRINTS.valenhold.map;
+    // None of the 4 place-exclusive NPCs should stand outdoors in Valenhold
+    for (const indoorNpcId of ['npc_banker', 'npc_blacksmith', 'npc_pet_keeper', 'npc_librarian']) {
+      expect(vh.npcs.some((n) => n.id === indoorNpcId)).toBe(false);
+    }
+
+    // Each of the 4 places has its dedicated interior NPC
+    expect(INTERIOR_BLUEPRINTS.valenhold_bank.map.npcs.some((n) => n.id === 'npc_banker' && n.role === 'banker')).toBe(
+      true
+    );
+    expect(
+      INTERIOR_BLUEPRINTS.valenhold_forge.map.npcs.some((n) => n.id === 'npc_blacksmith' && n.role === 'blacksmith')
+    ).toBe(true);
+    expect(
+      INTERIOR_BLUEPRINTS.valenhold_pet_sanctuary.map.npcs.some(
+        (n) => n.id === 'npc_pet_keeper' && n.role === 'pet_keeper'
+      )
+    ).toBe(true);
+    expect(
+      INTERIOR_BLUEPRINTS.valenhold_library.map.npcs.some((n) => n.id === 'npc_librarian' && n.role === 'librarian')
+    ).toBe(true);
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.1);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('PlaceGuardian', 'knight', (m) => msgs.push(m));
+    hero.gold = 2000;
+    const weapon = hero.equipment.weapon!;
+    const logItem = createItemInstance('oak_log', { id: 'remote_log', quantity: 2 });
+    const scrollItem = createItemInstance('scroll_100_atk', { id: 'remote_scroll', quantity: 1 });
+    hero.inventory.push(logItem, scrollItem);
+
+    // 1. Remote Bank, Forge, and Pet Sanctuary actions MUST be rejected while standing outdoors in Valenhold!
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'bank_deposit', itemId: logItem.id }, 1000);
+    world.handleMessage(hero.id, { type: 'bank_deposit_resources' }, 1050);
+    world.handleMessage(hero.id, { type: 'bank_sort' }, 1100);
+    world.handleMessage(hero.id, { type: 'bank_quick_stack' }, 1150);
+    expect((hero.bank ?? []).length).toBe(0);
+    expect(hero.inventory.some((i) => i.id === logItem.id)).toBe(true);
+
+    world.handleMessage(hero.id, { type: 'upgrade_item', itemId: weapon.id, useSafeCharm: false }, 1200);
+    world.handleMessage(
+      hero.id,
+      { type: 'apply_scroll', itemId: weapon.id, scrollTemplateId: 'scroll_100_atk' },
+      1250
+    );
+    expect(weapon.upgradeLevel).toBe(0);
+    expect(weapon.scrollSuccesses ?? 0).toBe(0);
+
+    world.handleMessage(hero.id, { type: 'pet_adopt', petId: 'valen_pup' }, 1300);
+    world.handleMessage(hero.id, { type: 'mount_adopt', mountId: 'meadow_pony' }, 1350);
+    expect(hero.ownedPets ?? []).toEqual([]);
+    expect(hero.ownedMounts ?? []).toEqual([]);
+    expect(msgs.filter((m) => m.type === 'toast' && m.tone === 'warning').length).toBeGreaterThanOrEqual(6);
+
+    // 2. Enter Orin's Smithy (Forge) and verify upgrading & scrolling work right beside Orin!
+    const forgeDoor = vh.portals.find((p) => p.targetZoneId === 'valenhold_forge')!;
+    hero.x = forgeDoor.x;
+    hero.y = forgeDoor.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: forgeDoor.id }, 2000);
+    expect(hero.zoneId).toBe('valenhold_forge');
+    const orin = INTERIOR_BLUEPRINTS.valenhold_forge.map.npcs.find((n) => n.id === 'npc_blacksmith')!;
+    hero.x = orin.x;
+    hero.y = orin.y + 1;
+    world.handleMessage(hero.id, { type: 'upgrade_item', itemId: weapon.id, useSafeCharm: false }, 2100);
+    world.handleMessage(
+      hero.id,
+      { type: 'apply_scroll', itemId: weapon.id, scrollTemplateId: 'scroll_100_atk' },
+      2150
+    );
+    expect(weapon.upgradeLevel).toBe(1);
+    expect(weapon.scrollSuccesses).toBe(1);
+    const forgeExit = INTERIOR_BLUEPRINTS.valenhold_forge.map.portals[0];
+    hero.x = forgeExit.x;
+    hero.y = forgeExit.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: forgeExit.id }, 3100);
+    expect(hero.zoneId).toBe('valenhold');
+
+    // 3. Enter Valenhold Pet Sanctuary, talk to Keeper Willow, adopt pet & mount, then ride outdoors!
+    const petDoor = vh.portals.find((p) => p.targetZoneId === 'valenhold_pet_sanctuary')!;
+    hero.x = petDoor.x;
+    hero.y = petDoor.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: petDoor.id }, 4100);
+    expect(hero.zoneId).toBe('valenhold_pet_sanctuary');
+    const willow = INTERIOR_BLUEPRINTS.valenhold_pet_sanctuary.map.npcs.find((n) => n.id === 'npc_pet_keeper')!;
+    hero.x = willow.x;
+    hero.y = willow.y + 1;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_npc', npcId: 'npc_pet_keeper' }, 4150);
+    expect(msgs.some((m) => m.type === 'npc_open' && m.npc.role === 'pet_keeper')).toBe(true);
+    world.handleMessage(hero.id, { type: 'pet_adopt', petId: 'valen_pup' }, 4200);
+    world.handleMessage(hero.id, { type: 'mount_adopt', mountId: 'meadow_pony' }, 4250);
+    expect(hero.ownedPets).toContain('valen_pup');
+    expect(hero.ownedMounts).toContain('meadow_pony');
+
+    // Exit Sanctuary and verify riding an already-owned mount still works outdoors!
+    const petExit = INTERIOR_BLUEPRINTS.valenhold_pet_sanctuary.map.portals[0];
+    hero.x = petExit.x;
+    hero.y = petExit.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: petExit.id }, 5200);
+    expect(hero.zoneId).toBe('valenhold');
+    world.handleMessage(hero.id, { type: 'mount_toggle' }, 5300);
+    expect(hero.activeMountId).toBe('meadow_pony');
+    world.handleMessage(hero.id, { type: 'mount_toggle', mountId: null }, 5350);
+    expect(hero.activeMountId).toBeNull();
+
+    // 4. Enter Valenhold Grand Library and speak with Archivist Aldous to open Bestiary & Drop Codex!
+    const libDoor = vh.portals.find((p) => p.targetZoneId === 'valenhold_library')!;
+    hero.x = libDoor.x;
+    hero.y = libDoor.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: libDoor.id }, 6300);
+    expect(hero.zoneId).toBe('valenhold_library');
+    const aldous = INTERIOR_BLUEPRINTS.valenhold_library.map.npcs.find((n) => n.id === 'npc_librarian')!;
+    hero.x = aldous.x;
+    hero.y = aldous.y + 1;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_npc', npcId: 'npc_librarian' }, 6350);
+    expect(msgs.some((m) => m.type === 'npc_open' && m.npc.role === 'librarian')).toBe(true);
+
+    // 5. Legacy tutorial save on removed 'menu_town_codex' step migrates cleanly to 'menu_social'
+    const migrated = normalizeLoadedPlayer({
+      ...structuredClone(hero),
+      zoneId: TUTORIAL_ISLAND_ZONE_ID,
+      tutorial: {
+        completed: false,
+        step: 'menu_town_codex',
+        visitedMenus: ['spells', 'talents', 'skills', 'character', 'inventory', 'world_map', 'quests', 'slayer']
+      }
+    });
+    expect(migrated.tutorial?.step).toBe('menu_social');
   });
 });
 

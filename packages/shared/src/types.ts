@@ -615,14 +615,10 @@ export type TutorialMenuId =
   | 'skills'
   | 'slayer'
   | 'world_map'
-  | 'pets'
   | 'quests'
-  | 'forge'
-  | 'bank'
   | 'party'
   | 'guild'
   | 'friends'
-  | 'codex'
   | 'chat'
   | 'settings';
 
@@ -782,7 +778,9 @@ export interface NpcState {
     | 'explorer'
     | 'exchange_clerk'
     | 'job_instructor'
-    | 'stylist';
+    | 'stylist'
+    | 'pet_keeper'
+    | 'librarian';
   x: number;
   y: number;
   sprite: string;
