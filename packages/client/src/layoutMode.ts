@@ -98,3 +98,88 @@ export function computeMinimapScale(
   return Math.max(1.2, Math.min(baseScale * userMult, maxScaleW, maxScaleH));
 }
 
+export interface OffscreenCompassLayout {
+  screenX: number;
+  screenY: number;
+  pillCx: number;
+  pillCy: number;
+  tipX: number;
+  tipY: number;
+  angle: number;
+}
+
+/**
+ * Projects a world-space beacon into screen coordinates using the renderer's camera-centered
+ * transform (`sx = viewW / 2 + worldX - camX`, `sy = viewH / 2 + worldY - camY`).
+ * Returns `null` when the beacon is already clearly visible on screen, or the clamped screen-edge
+ * pill + outward directional arrow coordinates pointing directly toward the off-screen target.
+ */
+export function computeOffscreenCompassPointer(params: {
+  worldX: number;
+  worldY: number;
+  camX: number;
+  camY: number;
+  viewW: number;
+  viewH: number;
+  pillW: number;
+  pillH: number;
+  pulse?: number;
+}): OffscreenCompassLayout | null {
+  const { worldX, worldY, camX, camY, viewW, viewH, pillW, pillH } = params;
+  const pulse = Math.max(0, Math.min(1, params.pulse ?? 0));
+
+  const cx = viewW * 0.5;
+  const cy = viewH * 0.5;
+  const sx = cx + (worldX - camX);
+  const sy = cy + (worldY - camY);
+
+  // Hide the off-screen compass whenever the world beacon itself is already visible on screen
+  const visPadX = Math.min(48, viewW * 0.08);
+  const visPadTop = Math.min(58, viewH * 0.13);
+  const visPadBottom = Math.min(62, viewH * 0.14);
+  if (sx >= visPadX && sx <= viewW - visPadX && sy >= visPadTop && sy <= viewH - visPadBottom) {
+    return null;
+  }
+
+  const dx = sx - cx;
+  const dy = sy - cy;
+  const rayAngle = Math.atan2(dy, dx);
+  const cos = Math.cos(rayAngle);
+  const sin = Math.sin(rayAngle);
+
+  const isCompactLandscape = viewH <= 500;
+  const hw = pillW * 0.5;
+  const hh = pillH * 0.5;
+
+  const edgePadX = Math.max(26 + hw, Math.min(84, viewW * 0.12));
+  const edgeTop = isCompactLandscape ? Math.max(82, 24 + hh) : Math.max(108, 28 + hh);
+  const edgeBottom = isCompactLandscape ? viewH - Math.max(66, 24 + hh) : viewH - Math.max(104, 28 + hh);
+
+  const minX = Math.min(cx, edgePadX);
+  const maxX = Math.max(cx, viewW - edgePadX);
+  const minY = Math.min(cy, edgeTop);
+  const maxY = Math.max(cy, edgeBottom);
+
+  const tx = Math.abs(cos) > 1e-4 ? (cos > 0 ? (maxX - cx) / cos : (minX - cx) / cos) : Infinity;
+  const ty = Math.abs(sin) > 1e-4 ? (sin > 0 ? (maxY - cy) / sin : (minY - cy) / sin) : Infinity;
+  const tEdge = Math.max(0, Math.min(tx, ty));
+
+  const pillCx = Math.round(Math.max(minX, Math.min(maxX, cx + cos * tEdge)));
+  const pillCy = Math.round(Math.max(minY, Math.min(maxY, cy + sin * tEdge)));
+
+  // Aim the arrow straight from the clamped pill center toward the true screen-space target
+  const angle = Math.atan2(sy - pillCy, sx - pillCx);
+  const aCos = Math.cos(angle);
+  const aSin = Math.sin(angle);
+  const borderDist = Math.min(
+    Math.abs(aCos) > 1e-4 ? hw / Math.abs(aCos) : Infinity,
+    Math.abs(aSin) > 1e-4 ? hh / Math.abs(aSin) : Infinity
+  );
+  const arrowDist = borderDist + 10 + pulse * 2.5;
+  const tipX = pillCx + aCos * arrowDist;
+  const tipY = pillCy + aSin * arrowDist;
+
+  return { screenX: sx, screenY: sy, pillCx, pillCy, tipX, tipY, angle };
+}
+
+

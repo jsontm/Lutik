@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeMinimapScale,
+  computeOffscreenCompassPointer,
   isTouchTabletOrIpadEnv,
   resolveLayoutMode,
   type DeviceEnvSnapshot
@@ -154,6 +155,106 @@ describe('Responsive iPad & Touch Tablet Layout Detection', () => {
     const desktopStarfall = computeMinimapScale(1280, 800, 28, 20, 1.0);
     expect(phonePortraitStarfall).toBeLessThan(3.0);
     expect(phonePortraitStarfall).toBeLessThan(desktopStarfall);
+  });
+
+  it('hides the Valenhold tutorial compass when the target is on screen and points directly toward off-screen destinations', () => {
+    const ts = 48;
+    // Landscape phone viewport (matches user report screenshots: 852x393)
+    const viewW = 852;
+    const viewH = 393;
+
+    // 1. Standing right beside Keeper Willow (1 tile away) -> beacon is clearly on screen, compass MUST be hidden!
+    const nearWillow = computeOffscreenCompassPointer({
+      worldX: (8 + 0.5) * ts,
+      worldY: (4 + 0.5) * ts,
+      camX: (7 + 0.5) * ts,
+      camY: (4.5 + 0.5) * ts,
+      viewW,
+      viewH,
+      pillW: 132,
+      pillH: 24
+    });
+    expect(nearWillow).toBeNull();
+
+    // 2. Standing 2-3 tiles SW of Valenhold Royal Bank doorway -> doorway is clearly visible on screen, compass MUST be hidden!
+    const nearBank = computeOffscreenCompassPointer({
+      worldX: (9 + 0.5) * ts,
+      worldY: (12 + 0.5) * ts,
+      camX: (7 + 0.5) * ts,
+      camY: (13 + 0.5) * ts,
+      viewW,
+      viewH,
+      pillW: 120,
+      pillH: 24
+    });
+    expect(nearBank).toBeNull();
+
+    // 3. Standing at Harbor Dock (7, 29), Pet Sanctuary is NORTH at (6, 21) -> pill near top edge, arrow pointing UP!
+    const toPetNorth = computeOffscreenCompassPointer({
+      worldX: (6 + 0.5) * ts,
+      worldY: (21 + 0.5) * ts,
+      camX: (7 + 0.5) * ts,
+      camY: (29 + 0.5) * ts,
+      viewW,
+      viewH,
+      pillW: 136,
+      pillH: 24
+    });
+    expect(toPetNorth).not.toBeNull();
+    expect(toPetNorth!.pillCy).toBeLessThan(viewH * 0.35);
+    expect(toPetNorth!.tipY).toBeLessThan(toPetNorth!.pillCy);
+    expect(Math.sin(toPetNorth!.angle)).toBeLessThan(-0.9); // pointing almost straight NORTH (-Y)
+
+    // 4. Standing outside Orin's Forge (14, 6), Grand Library is SOUTHEAST at (29, 28) -> pill bottom-right, arrow pointing DOWN-RIGHT!
+    const toLibrarySE = computeOffscreenCompassPointer({
+      worldX: (29 + 0.5) * ts,
+      worldY: (28 + 0.5) * ts,
+      camX: (14 + 0.5) * ts,
+      camY: (6 + 0.5) * ts,
+      viewW: 1280,
+      viewH: 800,
+      pillW: 140,
+      pillH: 24
+    });
+    expect(toLibrarySE).not.toBeNull();
+    expect(toLibrarySE!.pillCx).toBeGreaterThan(1280 * 0.5);
+    expect(toLibrarySE!.pillCy).toBeGreaterThan(800 * 0.5);
+    expect(toLibrarySE!.tipX).toBeGreaterThan(toLibrarySE!.pillCx);
+    expect(toLibrarySE!.tipY).toBeGreaterThan(toLibrarySE!.pillCy);
+    expect(Math.cos(toLibrarySE!.angle)).toBeGreaterThan(0.4); // EAST (+X)
+    expect(Math.sin(toLibrarySE!.angle)).toBeGreaterThan(0.6); // SOUTH (+Y)
+
+    // 5. Target directly EAST -> pill on right edge, arrow pointing RIGHT (+X, angle ≈ 0)
+    const toEast = computeOffscreenCompassPointer({
+      worldX: (30 + 0.5) * ts,
+      worldY: (15 + 0.5) * ts,
+      camX: (10 + 0.5) * ts,
+      camY: (15 + 0.5) * ts,
+      viewW: 1280,
+      viewH: 800,
+      pillW: 120,
+      pillH: 24
+    });
+    expect(toEast).not.toBeNull();
+    expect(toEast!.pillCx).toBeGreaterThan(1280 * 0.8);
+    expect(toEast!.tipX).toBeGreaterThan(toEast!.pillCx + 60);
+    expect(Math.abs(toEast!.angle)).toBeLessThan(0.05);
+
+    // 6. Target directly WEST -> pill on left edge, arrow pointing LEFT (-X, |angle| ≈ π)
+    const toWest = computeOffscreenCompassPointer({
+      worldX: (2 + 0.5) * ts,
+      worldY: (15 + 0.5) * ts,
+      camX: (22 + 0.5) * ts,
+      camY: (15 + 0.5) * ts,
+      viewW: 1280,
+      viewH: 800,
+      pillW: 120,
+      pillH: 24
+    });
+    expect(toWest).not.toBeNull();
+    expect(toWest!.pillCx).toBeLessThan(1280 * 0.2);
+    expect(toWest!.tipX).toBeLessThan(toWest!.pillCx - 60);
+    expect(Math.abs(Math.abs(toWest!.angle) - Math.PI)).toBeLessThan(0.05);
   });
 });
 
