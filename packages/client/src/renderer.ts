@@ -45,6 +45,7 @@ import {
 import { audio } from './audio';
 import { equipmentMapToAppearance, getCharacterSprite, type CharacterPose } from './characterSprites';
 import { getItemSpriteCanvas } from './itemSprites';
+import { computeMinimapScale } from './layoutMode';
 import { getEmoteSpriteCanvas, getMountSeatLayout, getMountSpriteCanvas } from './mountSprites';
 import { getPetSpriteCanvas } from './petSprites';
 import { hash2d } from './pixelArt';
@@ -998,13 +999,21 @@ export class WorldRenderer {
       }
     }
 
-    // Starfall Isle Moored Valenhold Sailboat Hull & Boarding Deck (drawn beneath player's feet so heroes walk right onto the boat!)
+    // Moored Valenhold Sailboat Hull & Boarding Deck (Starfall Isle East Pier + Valenhold Haven West Harbor Dock!)
     const boatBobPx = Math.sin(now / 650) * 1.6;
     if (this.map.id === 'tutorial_island') {
       ctx.drawImage(
         sceneryAtlas.boatHull,
         23.35 * ts,
         8.45 * ts + boatBobPx,
+        4.0 * ts,
+        3.0 * ts
+      );
+    } else if (isValenhold) {
+      ctx.drawImage(
+        sceneryAtlas.boatHull,
+        1.45 * ts,
+        27.45 * ts + boatBobPx,
         4.0 * ts,
         3.0 * ts
       );
@@ -1806,7 +1815,7 @@ export class WorldRenderer {
       }
     }
 
-    // Starfall Isle Moored Sailboat Foreground Mast & Billowing Sail (Y-sorted behind players walking on y=9..10 deck!)
+    // Moored Sailboat Foreground Mast & Billowing Sail (Starfall Isle East Pier + Valenhold Haven West Harbor Dock!)
     if (this.map.id === 'tutorial_island') {
       yItems.push({
         sortY: 8.92 * ts,
@@ -1815,6 +1824,19 @@ export class WorldRenderer {
             sceneryAtlas.boatSail,
             23.35 * ts,
             5.8 * ts + boatBobPx,
+            4.0 * ts,
+            3.5 * ts
+          );
+        }
+      });
+    } else if (isValenhold) {
+      yItems.push({
+        sortY: 27.92 * ts,
+        draw: () => {
+          ctx.drawImage(
+            sceneryAtlas.boatSail,
+            1.45 * ts,
+            24.8 * ts + boatBobPx,
             4.0 * ts,
             3.5 * ts
           );
@@ -1871,6 +1893,24 @@ export class WorldRenderer {
     const signpostTheme = getZoneSignpostTheme(this.map);
     const doorEnterIcon = getPixelIconCanvas('door_enter');
     const boatSailIcon = getPixelIconCanvas('sail');
+    if (isValenhold) {
+      const harborDist = Math.hypot(selfPos.x - 6.5, selfPos.y - 28.5);
+      if (harborDist <= 14) {
+        labelDraws.push(() => {
+          ctx.save();
+          ctx.globalAlpha = harborDist <= 8 ? 0.92 : 0.65;
+          this.drawWorldLabel(
+            ctx,
+            'Valenhold Harbor Dock',
+            4.25 * ts,
+            24.65 * ts + boatBobPx,
+            '#e9d9b4',
+            boatSailIcon
+          );
+          ctx.restore();
+        });
+      }
+    }
     for (const portal of this.snapshot.portals) {
       if (portal.style === 'boat') {
         const readyToSail = !this.self?.tutorial || this.self.tutorial.step === 'depart' || this.self.tutorial.completed;
@@ -5773,11 +5813,7 @@ export class WorldRenderer {
 
     const isCompactLandscape = viewH <= 500;
     const isTablet = viewW >= 768 && !isCompactLandscape;
-    const baseScale = isCompactLandscape ? 2.6 : isTablet ? 4.5 : 3.5;
-    const userMult = Math.max(0.6, Math.min(1.8, this.minimapScale));
-    const maxScaleW = (viewW * 0.44) / Math.max(1, this.map.width);
-    const maxScaleH = (viewH * 0.42) / Math.max(1, this.map.height);
-    const scale = Math.max(1.4, Math.min(baseScale * userMult, maxScaleW, maxScaleH));
+    const scale = computeMinimapScale(viewW, viewH, this.map.width, this.map.height, this.minimapScale);
     const w = this.map.width * scale;
     const h = this.map.height * scale;
     const pad = isTablet ? 14 : 8;

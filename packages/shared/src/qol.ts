@@ -274,12 +274,18 @@ export function getBagSellAllSummary(
   return { count, totalGold, itemIds, toolCount, rareOrHigherCount, upgradedCount, notableNames };
 }
 
+const CLASS_SORT_RANK: Record<string, number> = {
+  knight: 1,
+  wizard: 2,
+  ranger: 3
+};
+
 /**
  * Deterministically compacts split stackable items and sorts the player's Bag:
- * Skilling Tools -> Equipment (by rarity, upgrade, slot) -> Consumables -> Materials/Scrolls.
+ * Skilling Tools -> Equipment (usable by player's class first, then by rarity, upgrade, slot, class) -> Consumables -> Materials/Scrolls.
  * Locked items sort first inside their category so favorites stay easy to find.
  */
-export function sortPlayerInventory(inventory: ItemInstance[]): ItemInstance[] {
+export function sortPlayerInventory(inventory: ItemInstance[], preferredClassId?: string): ItemInstance[] {
   // 1. Compact any split stacks of identical stackable items (preserving locked separation)
   const merged: ItemInstance[] = [];
   for (const item of inventory) {
@@ -301,7 +307,7 @@ export function sortPlayerInventory(inventory: ItemInstance[]): ItemInstance[] {
     }
   }
 
-  // 2. Sort cleanly by category -> locked -> rarity/tier/slot -> name
+  // 2. Sort cleanly by category -> locked -> class usability -> rarity/tier/slot/class -> name
   merged.sort((a, b) => {
     const kindDiff = (KIND_SORT_RANK[a.kind] ?? 9) - (KIND_SORT_RANK[b.kind] ?? 9);
     if (kindDiff !== 0) return kindDiff;
@@ -318,6 +324,16 @@ export function sortPlayerInventory(inventory: ItemInstance[]): ItemInstance[] {
       if (tierDiff !== 0) return tierDiff;
     }
 
+    if (a.kind === 'equipment' && b.kind === 'equipment') {
+      const clsA = a.classRestriction ?? ITEM_TEMPLATES[a.templateId]?.classRestriction;
+      const clsB = b.classRestriction ?? ITEM_TEMPLATES[b.templateId]?.classRestriction;
+      if (preferredClassId) {
+        const usableA = !clsA || clsA === preferredClassId ? 0 : 1;
+        const usableB = !clsB || clsB === preferredClassId ? 0 : 1;
+        if (usableA !== usableB) return usableA - usableB;
+      }
+    }
+
     const rarDiff = (RARITY_SORT_RANK[b.rarity] ?? 0) - (RARITY_SORT_RANK[a.rarity] ?? 0);
     if (rarDiff !== 0) return rarDiff;
 
@@ -328,6 +344,12 @@ export function sortPlayerInventory(inventory: ItemInstance[]): ItemInstance[] {
       const slotA = a.slot ? (SLOT_SORT_RANK[a.slot] ?? 99) : 99;
       const slotB = b.slot ? (SLOT_SORT_RANK[b.slot] ?? 99) : 99;
       if (slotA !== slotB) return slotA - slotB;
+
+      const clsA = a.classRestriction ?? ITEM_TEMPLATES[a.templateId]?.classRestriction;
+      const clsB = b.classRestriction ?? ITEM_TEMPLATES[b.templateId]?.classRestriction;
+      const clsRankA = clsA ? (CLASS_SORT_RANK[clsA] ?? 9) : 0;
+      const clsRankB = clsB ? (CLASS_SORT_RANK[clsB] ?? 9) : 0;
+      if (clsRankA !== clsRankB) return clsRankA - clsRankB;
     }
 
     const nameDiff = a.name.localeCompare(b.name);

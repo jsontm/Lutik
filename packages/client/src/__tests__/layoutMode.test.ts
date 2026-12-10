@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isTouchTabletOrIpadEnv, resolveLayoutMode, type DeviceEnvSnapshot } from '../layoutMode';
+import {
+  computeMinimapScale,
+  isTouchTabletOrIpadEnv,
+  resolveLayoutMode,
+  type DeviceEnvSnapshot
+} from '../layoutMode';
 
 describe('Responsive iPad & Touch Tablet Layout Detection', () => {
   it('activates horizontal-iPhone compact + tablet-touch UX on modern iPadOS Safari (MacIntel + touch)', () => {
@@ -130,4 +135,25 @@ describe('Responsive iPad & Touch Tablet Layout Detection', () => {
       tabletTouch: false
     });
   });
+
+  it('sizes the minimap slightly smaller in portrait orientation than landscape', () => {
+    // Phone portrait (390x844) renders smaller than desktop (1280x800) and fits well within 34% width
+    const phonePortraitValenhold = computeMinimapScale(390, 844, 44, 36, 1.0);
+    const desktopValenhold = computeMinimapScale(1280, 800, 44, 36, 1.0);
+    expect(phonePortraitValenhold).toBeLessThan(3.0);
+    expect(phonePortraitValenhold * 44).toBeLessThanOrEqual(390 * 0.34 + 1);
+    expect(phonePortraitValenhold).toBeLessThan(desktopValenhold);
+
+    // Tablet portrait (768x1024) is also smaller than tablet landscape (1024x768)
+    const ipadPortrait = computeMinimapScale(768, 1024, 44, 36, 1.0);
+    const ipadLandscape = computeMinimapScale(1024, 768, 44, 36, 1.0);
+    expect(ipadPortrait).toBeLessThan(ipadLandscape);
+
+    // Small zones (Starfall Isle 28x20) also stay compact in portrait vs desktop
+    const phonePortraitStarfall = computeMinimapScale(390, 844, 28, 20, 1.0);
+    const desktopStarfall = computeMinimapScale(1280, 800, 28, 20, 1.0);
+    expect(phonePortraitStarfall).toBeLessThan(3.0);
+    expect(phonePortraitStarfall).toBeLessThan(desktopStarfall);
+  });
 });
+

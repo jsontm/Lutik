@@ -334,6 +334,9 @@ function paintRect(grid: TileType[][], x0: number, y0: number, x1: number, y1: n
   }
 }
 
+/** Walkable wooden Harbor Dock landing point on Valenhold Haven's southwest pier (where Starfall Isle boats dock). */
+export const VALENHOLD_HARBOR_SPAWN = { x: 7, y: 28 } as const;
+
 function buildValenhold(): ZoneBlueprint {
   const w = 44;
   const h = 32;
@@ -375,16 +378,20 @@ function buildValenhold(): ZoneBlueprint {
   paintRect(tiles, 36, 8, 40, 10, 'stone');
   paintRect(tiles, 35, 9, 36, 9, 'path');
 
-  // 6. SW Sparring Yard (2 spaced Training Golems), Mira's Royal Boutique (3x2) & Scenic Pond Park
+  // 6. SW Sparring Yard (2 spaced Training Golems), Mira's Royal Boutique (3x2) & Valenhold Harbor Cove
   paintRect(tiles, 11, 17, 16, 19, 'stone');
   paintRect(tiles, 12, 23, 17, 25, 'path');
   paintRect(tiles, 17, 24, 20, 24, 'path');
   paintRect(tiles, 13, 21, 15, 22, 'wall');
-  // Expanded serene lakeside pond + wooden fishing jetty
-  paintRect(tiles, 3, 24, 9, 28, 'water');
+  // Southwest Harbor Cove opening to the western sea + Fishing Jetty + Starfall Arrival Harbor Dock
+  paintRect(tiles, 0, 24, 9, 31, 'water');
+  tiles[30][10] = 'sand';
+  tiles[31][10] = 'sand';
+  // Northern fishing jetty (Village Pond Lv.1 spot)
   tiles[25][9] = 'bridge';
-  tiles[25][10] = 'path';
-  tiles[25][11] = 'path';
+  // Valenhold Harbor Dock (wooden pier at x=5..10, y=28..29) + coastal avenue up to Boutique & Plaza
+  paintRect(tiles, 5, 28, 10, 29, 'bridge');
+  paintRect(tiles, 10, 25, 11, 29, 'path');
 
   // 7. South-Central Hearth Courtyard & Grand Exchange Market Square (Clerk Aurelia)
   paintRect(tiles, 18, 19, 20, 21, 'stone');
@@ -424,7 +431,7 @@ function buildValenhold(): ZoneBlueprint {
     [41, 2],
     [42, 4],
     [41, 12],
-    [11, 28],
+    [13, 29],
     [12, 29],
     [17, 29],
     [28, 29],
@@ -3346,8 +3353,8 @@ function buildTutorialIsland(): ZoneBlueprint {
           y: 9,
           label: 'Valenhold Sailboat',
           targetZoneId: 'valenhold',
-          targetX: 22,
-          targetY: 17,
+          targetX: VALENHOLD_HARBOR_SPAWN.x,
+          targetY: VALENHOLD_HARBOR_SPAWN.y,
           rect: { minX: 24.3, maxX: 26.0, minY: 8.85, maxY: 11.15 },
           edge: 'east',
           style: 'boat'

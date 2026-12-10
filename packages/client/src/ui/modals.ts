@@ -129,6 +129,7 @@ import {
   ZONE_DIARIES,
   computeMarketSalePayout,
   type ChatMessage,
+  type ClassId,
   type ClientMessage,
   type CoreStatKey,
   type DamageSkinId,
@@ -142,6 +143,7 @@ import {
   type HiscoreCategory,
   type HiscoresSnapshot,
   type ItemInstance,
+  type ItemTemplate,
   type MarketCategory,
   type MarketSnapshot,
   type MiniWorldEventStatus,
@@ -505,7 +507,7 @@ function renderSellJunkBtnHtml(player: PlayerState, compact = false): string {
         : 'Sell All';
   return `
     <div class="bag-sell-btns">
-      <button type="button" id="btn-sort-bag" class="btn-secondary btn-xs sort-bag-btn" ${player.inventory.length <= 1 ? 'disabled' : ''} title="Sort Bag (Skilling Tools → Equipment → Consumables → Materials) and compact split stacks">⇅ Sort</button>
+      <button type="button" id="btn-sort-bag" class="btn-secondary btn-xs sort-bag-btn" ${player.inventory.length <= 1 ? 'disabled' : ''} title="Sort Bag by category & class (your class gear first, then off-class gear grouped by class) and compact stacks">⇅ Sort</button>
       <button type="button" id="btn-sell-all-junk" class="btn-secondary btn-xs sell-junk-btn${summary.count > 0 ? ' has-junk' : ''}" ${summary.count === 0 ? 'disabled' : ''} title="Sells unlocked Common (+0, un-scrolled) gear only. Never touches Rare+, upgraded, or locked items.">${junkLabel}</button>
       <button type="button" id="btn-sell-all-bag" class="btn-secondary btn-xs sell-all-bag-btn${allSummary.count > 0 ? ' has-items' : ''}${isConfirmingAll ? ' is-confirming' : ''}" ${allSummary.count === 0 ? 'disabled' : ''} title="Sells ALL unlocked items in your Bag (gear, materials, potions, tools). Locked items are always kept safe.">${allLabel}</button>
     </div>`;
@@ -594,18 +596,86 @@ function bindBagSellButtons(container: HTMLElement, ctx: ModalContext, rerender:
   });
 }
 
+interface ItemClassBadgeMeta {
+  classId: ClassId | null;
+  label: string;
+  short: string;
+  cssMod: 'is-knight' | 'is-wizard' | 'is-ranger' | 'is-all';
+  title: string;
+}
+
+function getItemClassBadgeMeta(
+  itemOrTemplateId:
+    | string
+    | Pick<ItemInstance, 'templateId' | 'classRestriction'>
+    | Pick<ItemTemplate, 'id' | 'classRestriction'>
+): ItemClassBadgeMeta {
+  let clsId: ClassId | undefined;
+  if (typeof itemOrTemplateId === 'string') {
+    clsId = ITEM_TEMPLATES[itemOrTemplateId]?.classRestriction;
+  } else if ('templateId' in itemOrTemplateId) {
+    clsId = itemOrTemplateId.classRestriction ?? ITEM_TEMPLATES[itemOrTemplateId.templateId]?.classRestriction;
+  } else {
+    clsId = itemOrTemplateId.classRestriction;
+  }
+  if (clsId === 'knight') {
+    return { classId: 'knight', label: 'Knight', short: 'KN', cssMod: 'is-knight', title: 'Class: Knight only' };
+  }
+  if (clsId === 'wizard') {
+    return { classId: 'wizard', label: 'Wizard', short: 'WZ', cssMod: 'is-wizard', title: 'Class: Wizard only' };
+  }
+  if (clsId === 'ranger') {
+    return { classId: 'ranger', label: 'Bowman', short: 'BW', cssMod: 'is-ranger', title: 'Class: Bowman only' };
+  }
+  return { classId: null, label: 'All Classes', short: 'ALL', cssMod: 'is-all', title: 'Class: Usable by all classes' };
+}
+
+function renderItemClassBadge(
+  itemOrTemplateId:
+    | string
+    | Pick<ItemInstance, 'templateId' | 'classRestriction'>
+    | Pick<ItemTemplate, 'id' | 'classRestriction'>,
+  viewerClassId?: ClassId,
+  opts: { mini?: boolean } = {}
+): string {
+  const meta = getItemClassBadgeMeta(itemOrTemplateId);
+  const isOther = Boolean(viewerClassId && meta.classId && meta.classId !== viewerClassId);
+  const title =
+    isOther && viewerClassId
+      ? `${meta.label} only (your hero is ${CLASS_DEFS[viewerClassId]?.name ?? viewerClassId})`
+      : meta.title;
+  const text = opts.mini ? meta.short : meta.label;
+  return `<span class="item-class-pill ${meta.cssMod}${isOther ? ' is-other-class' : ''}${opts.mini ? ' is-mini' : ''}" data-item-class="${meta.classId ?? 'all'}" title="${esc(title)}">${esc(text)}</span>`;
+}
+
+function renderItemClassCornerPip(
+  itemOrTemplateId:
+    | string
+    | Pick<ItemInstance, 'templateId' | 'classRestriction'>
+    | Pick<ItemTemplate, 'id' | 'classRestriction'>,
+  viewerClassId?: ClassId,
+  extraCls = ''
+): string {
+  const meta = getItemClassBadgeMeta(itemOrTemplateId);
+  if (!meta.classId) return '';
+  const isOther = Boolean(viewerClassId && meta.classId !== viewerClassId);
+  return `<span class="item-tile-cls-pip ${meta.cssMod}${isOther ? ' is-other-class' : ''}${extraCls ? ` ${extraCls}` : ''}" aria-hidden="true">${meta.short}</span>`;
+}
+
 function renderItemIconTile(
   templateId: string,
   rarity: Rarity,
-  opts: { upgradeLevel?: number; quantity?: number; compact?: boolean } = {}
+  opts: { upgradeLevel?: number; quantity?: number; compact?: boolean; viewerClassId?: ClassId } = {}
 ): string {
   const color = RARITY_TABLE[rarity].color;
   const src = getItemSpriteDataUrl(templateId);
   const upg = opts.upgradeLevel && opts.upgradeLevel > 0 ? `<span class="item-icon-upg">+${opts.upgradeLevel}</span>` : '';
   const qty = opts.quantity && opts.quantity > 1 ? `<span class="item-icon-qty">×${opts.quantity}</span>` : '';
+  const clsPip = renderItemClassCornerPip(templateId, opts.viewerClassId);
   return `
     <div class="item-icon-tile${opts.compact ? ' item-icon-tile-sm' : ''}" style="border-color:${color}88; box-shadow: inset 0 0 12px ${color}24;">
       <img src="${src}" alt="" class="item-sprite-img" draggable="false" />
+      ${clsPip}
       ${upg}
       ${qty}
     </div>`;
@@ -860,7 +930,7 @@ function renderEquipSlotCard(player: PlayerState, slot: EquipSlot): string {
   const setTag = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)}</span>` : '';
   return `
     <div class="equip-slot-card" data-slot="${slot}" style="border-color: ${r.color}66">
-      ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, compact: true })}
+      ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, compact: true, viewerClassId: player.classId })}
       <div class="equip-slot-body">
         <div class="equip-slot-head">
           <span class="item-name" style="color: ${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}</span>
@@ -868,7 +938,7 @@ function renderEquipSlotCard(player: PlayerState, slot: EquipSlot): string {
         </div>
         <div class="item-stats-line">${item.kind === 'tool' ? esc(item.description) : formatStats(eff)}</div>
         ${renderLegendaryAspectCallout(item, true)}
-        <div class="item-meta-pills">${getItemScrollBadge(item)}${setTag}</div>
+        <div class="item-meta-pills">${renderItemClassBadge(item, player.classId)}${getItemScrollBadge(item)}${setTag}</div>
         <div class="item-actions">
           <button type="button" class="btn-secondary btn-xs" data-unequip="${slot}">Unequip</button>
           ${item.kind === 'equipment' ? `<button type="button" class="btn-secondary btn-xs" data-goto-forge="${item.id}">Forge</button>` : ''}
@@ -1049,6 +1119,7 @@ function renderCompactEquipSlotBtn(player: PlayerState, slot: EquipSlot, isSelec
       </button>`;
   }
   const r = RARITY_TABLE[item.rarity];
+  const clsMeta = getItemClassBadgeMeta(item);
   return `
     <button
       type="button"
@@ -1056,10 +1127,11 @@ function renderCompactEquipSlotBtn(player: PlayerState, slot: EquipSlot, isSelec
       data-inspect-slot="${slot}"
       data-base-border-color="${r.color}"
       style="border-color: ${isSelected ? '#ffe07d' : r.color};"
-      title="${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}"
-      aria-label="${esc(item.name)}"
+      title="${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''} • ${esc(clsMeta.label)}"
+      aria-label="${esc(item.name)} (${esc(clsMeta.label)})"
     >
       <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
+      ${renderItemClassCornerPip(item, player.classId)}
       ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
     </button>`;
 }
@@ -1092,6 +1164,7 @@ function buildCharacterEquipTooltipHtml(player: PlayerState, slot: EquipSlot): {
       <div class="equip-tip-top">
         <div class="equip-tip-icon" style="border-color:${r.color}99;">
           <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
+          ${renderItemClassCornerPip(item, player.classId)}
           ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
         </div>
         <div class="equip-tip-meta">
@@ -1101,6 +1174,7 @@ function buildCharacterEquipTooltipHtml(player: PlayerState, slot: EquipSlot): {
           </div>
           <div class="equip-tip-sub">
             <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
+            ${renderItemClassBadge(item, player.classId)}
             <span class="equip-slot-tag">${SLOT_LABELS[slot]}</span>
           </div>
         </div>
@@ -1495,8 +1569,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       const statLine = item.kind === 'equipment' ? formatStats(eff) : esc(item.description);
       const qtySuffix = item.quantity > 1 ? ` ×${item.quantity}` : '';
       const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
-      const classNote = item.classRestriction ? ` (${CLASS_DEFS[item.classRestriction].name})` : '';
-      const tagLabel = item.kind === 'tool' ? 'Tool • Weapon' : `${r.label}${classNote}`;
+      const tagLabel = item.kind === 'tool' ? 'Tool • Weapon' : r.label;
       const tpl = ITEM_TEMPLATES[item.templateId];
       const isQuickBindable =
         item.kind === 'consumable' && Boolean(tpl?.healHp || tpl?.healMp || tpl?.foodBuff);
@@ -1538,13 +1611,14 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       inspectorHtml = `
         <div class="compact-inspector-card" style="border-color:${r.color}99;">
           <div class="compact-inspector-top">
-            ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
+            ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
             <div class="compact-inspector-meta">
               <div class="compact-inspector-head">
                 <strong class="item-name" style="color:${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upgSuffix}${qtySuffix}</strong>
                 <button type="button" class="compact-inspector-close" data-close-bag-inspect="1" aria-label="Close">✕</button>
               </div>
               <div class="compact-inspector-sub">
+                ${renderItemClassBadge(item, player.classId)}
                 <span class="item-rarity-pill" style="color:${r.color}">${tagLabel}</span>
               </div>
               <div class="item-stats-line">${statLine}</div>
@@ -1597,6 +1671,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
             .map((item) => {
               const r = RARITY_TABLE[item.rarity];
               const tpl = ITEM_TEMPLATES[item.templateId];
+              const clsMeta = getItemClassBadgeMeta(item);
               const isQuickBindable =
                 item.kind === 'consumable' && Boolean(tpl?.healHp || tpl?.healMp || tpl?.foodBuff);
               const boundKey =
@@ -1614,14 +1689,14 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                   class="compact-icon-tile${isSel ? ' is-selected' : ''}${item.locked ? ' is-item-locked' : ''}"
                   data-inspect-bag="${item.id}"
                   style="border-color:${isSel ? '#ffe07d' : r.color};"
-                  title="${esc(item.name)}${item.locked ? ' (Locked)' : ''}"
-                  aria-label="${esc(item.name)}"
+                  title="${esc(item.name)} • ${esc(clsMeta.label)}${item.locked ? ' (Locked)' : ''}"
+                  aria-label="${esc(item.name)} (${esc(clsMeta.label)})"
                 >
                   <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
                   ${boundKey ? `<span class="compact-tile-key">${boundKey}</span>` : reqFail ? `<span class="compact-tile-warn">!</span>` : ''}
                   ${item.locked ? `<span class="compact-tile-lock" aria-hidden="true">${pixelIconHtml('lock', 'px-icon-xs')}</span>` : ''}
                   ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
-                  ${item.quantity > 1 ? `<span class="compact-tile-qty">×${item.quantity}</span>` : ''}
+                  ${item.quantity > 1 ? `<span class="compact-tile-qty">×${item.quantity}</span>` : renderItemClassCornerPip(item, player.classId, 'is-br')}
                 </button>`;
             })
             .join('')}</div>`;
@@ -1736,8 +1811,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
               const statLine = item.kind === 'equipment' ? formatStats(eff) : esc(item.description);
               const qtySuffix = item.quantity > 1 ? ` ×${item.quantity}` : '';
               const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
-              const classNote = item.classRestriction ? ` (${CLASS_DEFS[item.classRestriction].name})` : '';
-              const tagLabel = item.kind === 'tool' ? 'Tool • Weapon' : `${r.label}${classNote}`;
+              const tagLabel = item.kind === 'tool' ? 'Tool • Weapon' : r.label;
               const tpl = ITEM_TEMPLATES[item.templateId];
               const isQuickBindable =
                 item.kind === 'consumable' && Boolean(tpl?.healHp || tpl?.healMp || tpl?.foodBuff);
@@ -1777,11 +1851,14 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                 item.kind === 'equipment' || (item.kind === 'tool' && Boolean(item.slot ?? tpl?.slot));
               return `
                 <div class="item-card item-card-with-sprite${item.locked ? ' item-card-locked' : ''}" style="border-color: ${r.color}44">
-                  ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity })}
+                  ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, viewerClassId: player.classId })}
                   <div class="item-card-content">
                     <div class="item-card-top">
                       <span class="item-name" style="color: ${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upgSuffix}${qtySuffix}</span>
-                      <span class="item-rarity-pill" style="color: ${r.color}">${tagLabel}</span>
+                      <span class="item-card-pills">
+                        ${renderItemClassBadge(item, player.classId)}
+                        <span class="item-rarity-pill" style="color: ${r.color}">${tagLabel}</span>
+                      </span>
                     </div>
                     <div class="item-stats-line">${statLine}</div>
                     ${compareHtml}
@@ -1922,13 +1999,16 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
     forgeDetail = `
       <div class="forge-panel">
         <div class="item-card-with-sprite" style="align-items:center;">
-          ${renderItemIconTile(selected.templateId, selected.rarity, { upgradeLevel: selected.upgradeLevel, compact: compactPhone })}
+          ${renderItemIconTile(selected.templateId, selected.rarity, { upgradeLevel: selected.upgradeLevel, compact: compactPhone, viewerClassId: player.classId })}
           <div class="item-card-content">
             <div class="item-card-top">
               <span class="item-name" style="color:${r.color}; font-size:${compactPhone ? '0.84rem' : '0.95rem'};">
                 ${esc(selected.name)} +${selected.upgradeLevel} ${tier ? `→ +${tier.targetLevel}` : '(MAX)'}
               </span>
-              <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
+              <span class="item-card-pills">
+                ${renderItemClassBadge(selected, player.classId)}
+                <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
+              </span>
             </div>
             <div class="item-stats-line"><strong>Current:</strong> ${formatStats(currentStats)}</div>
             ${tier ? `<div class="item-stats-line" style="color:#8ae69a;"><strong>Next (+${tier.targetLevel}):</strong> ${formatStats(nextPreview)}</div>` : ''}
@@ -2104,11 +2184,14 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
               const active = selected?.id === item.id;
               return `
                 <button type="button" class="item-card item-card-with-sprite" data-pick-forge="${item.id}" style="text-align:left; cursor:pointer; border-color:${active ? 'var(--gold-bright)' : r.color + '44'}">
-                  ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, compact: true })}
+                  ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, compact: true, viewerClassId: player.classId })}
                   <div class="item-card-content">
                     <div class="item-card-top">
                       <span class="item-name" style="color:${r.color}">${esc(item.name)} +${item.upgradeLevel}</span>
-                      <span class="item-rarity-pill">${equipped ? 'Equipped' : 'Bag'}</span>
+                      <span class="item-card-pills">
+                        ${renderItemClassBadge(item, player.classId)}
+                        <span class="item-rarity-pill">${equipped ? 'Equipped' : 'Bag'}</span>
+                      </span>
                     </div>
                     <div class="item-stats-line">${formatStats(getEffectiveItemStats(item))}</div>
                   </div>
@@ -2906,11 +2989,14 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
         : '';
     return `
       <div class="item-card item-card-with-sprite" style="border-color:${r.color}55;">
-        ${renderItemIconTile(offer.templateId, rarity, { compact: true })}
+        ${renderItemIconTile(offer.templateId, rarity, { compact: true, viewerClassId: player.classId })}
         <div class="item-card-content">
           <div class="item-card-top">
             <span class="item-name" style="color:${r.color}">${esc(tpl.name)}</span>
-            <span class="item-rarity-pill" style="color:#38bdf8;">${offer.tokenCost} PQ Tokens</span>
+            <span class="item-card-pills">
+              ${renderItemClassBadge(tpl, player.classId)}
+              <span class="item-rarity-pill" style="color:#38bdf8;">${offer.tokenCost} PQ Tokens</span>
+            </span>
           </div>
           <div class="item-stats-line">${esc(offer.note)}</div>
           ${compareHtml}
@@ -3524,10 +3610,12 @@ function renderCodex(container: HTMLElement, ctx: ModalContext): void {
               const rColor = RARITY_TABLE[d.rarity].color;
               const itemIcon = getItemSpriteDataUrl(d.templateId);
               const lockMask = !selected.discovered && d.rarity !== 'common';
+              const clsMeta = getItemClassBadgeMeta(d.templateId);
               return `
-                <span class="codex-drop-pill" style="border-color:${rColor}55;" title="${esc(lockMask ? 'Defeat this monster once to reveal rare drop details' : `${d.name} — ${d.chancePct}% drop rate (${RARITY_TABLE[d.rarity].label}+)`)}">
+                <span class="codex-drop-pill" style="border-color:${rColor}55;" title="${esc(lockMask ? 'Defeat this monster once to reveal rare drop details' : `${d.name} (${clsMeta.label}) — ${d.chancePct}% drop rate (${RARITY_TABLE[d.rarity].label}+)`)}">
                   <img src="${itemIcon}" alt="" class="codex-drop-icon${lockMask ? ' is-mystery' : ''}" draggable="false" />
                   <span>${lockMask ? '???' : esc(d.name)} <strong style="color:${rColor}">${d.chancePct}%</strong>${d.obtainedBefore ? ' ✓' : ''}</span>
+                  ${lockMask ? '' : renderItemClassBadge(d.templateId, ctx.player.classId, { mini: true })}
                 </span>`;
             })
             .join('');
@@ -3614,7 +3702,7 @@ function renderCodex(container: HTMLElement, ctx: ModalContext): void {
           const minR = d.minRarity ? ` (${RARITY_TABLE[d.minRarity].label}+)` : '';
           const rColor = d.minRarity ? RARITY_TABLE[d.minRarity].color : '#e2d7c5';
           const iconUrl = getItemSpriteDataUrl(d.templateId);
-          return `<span class="codex-drop-pill" style="border-color:${rColor}44;"><img src="${iconUrl}" alt="" class="codex-drop-icon" draggable="false" /><span>${esc(tpl?.name ?? d.templateId)} <strong style="color:${rColor}">${Math.round(d.chance * 100)}%</strong>${minR}</span></span>`;
+          return `<span class="codex-drop-pill" style="border-color:${rColor}44;"><img src="${iconUrl}" alt="" class="codex-drop-icon" draggable="false" /><span>${esc(tpl?.name ?? d.templateId)} <strong style="color:${rColor}">${Math.round(d.chance * 100)}%</strong>${minR}</span>${renderItemClassBadge(d.templateId, ctx.player.classId, { mini: true })}</span>`;
         })
         .join('');
       const roleBadge = m.combatRole ? ` • ${esc(m.combatRole)}` : '';
@@ -4202,6 +4290,7 @@ function renderInspect(container: HTMLElement, ctx: ModalContext): void {
             <div class="equip-tip-top">
               <div class="equip-tip-icon" style="border-color:${r.color}99;">
                 <img src="${getItemSpriteDataUrl(selItem.templateId)}" alt="" class="item-sprite-img" draggable="false" />
+                ${renderItemClassCornerPip(selItem, ctx.player.classId)}
                 ${selItem.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${selItem.upgradeLevel}</span>` : ''}
               </div>
               <div class="equip-tip-meta">
@@ -4211,6 +4300,7 @@ function renderInspect(container: HTMLElement, ctx: ModalContext): void {
                 </div>
                 <div class="equip-tip-sub">
                   <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
+                  ${renderItemClassBadge(selItem, ctx.player.classId)}
                   <span class="equip-slot-tag">${SLOT_LABELS[slot]}</span>
                   ${selItem.scrollSuccesses ? `<span class="scroll-slot-pill">+${selItem.scrollSuccesses} Scroll</span>` : ''}
                 </div>
@@ -4295,9 +4385,12 @@ function renderTrade(container: HTMLElement, ctx: ModalContext): void {
             const r = RARITY_TABLE[item.rarity];
             return `
               <div class="trade-offer-item" style="border-color:${r.color}77">
-                ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
+                ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
                 <div class="trade-offer-item-meta">
-                  <strong style="color:${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}</strong>
+                  <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
+                    <strong style="color:${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}</strong>
+                    ${renderItemClassBadge(item, player.classId, { mini: true })}
+                  </div>
                   ${item.quantity > 1 ? `<span class="social-meta">Qty ×${item.quantity}</span>` : ''}
                 </div>
                 <button type="button" class="trade-remove-btn" data-trade-toggle-item="${esc(item.id)}" title="Remove from offer">✕</button>
@@ -4318,9 +4411,12 @@ function renderTrade(container: HTMLElement, ctx: ModalContext): void {
                 : '';
             return `
               <div class="trade-offer-item is-partner-item" style="border-color:${r.color}88">
-                ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
+                ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
                 <div class="trade-offer-item-meta">
-                  <strong style="color:${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}</strong>
+                  <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
+                    <strong style="color:${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}</strong>
+                    ${renderItemClassBadge(item, player.classId, { mini: true })}
+                  </div>
                   <div class="social-meta">${item.kind === 'equipment' && eff ? esc(formatStats(eff)) : item.quantity > 1 ? `Qty ×${item.quantity}` : esc(ITEM_TEMPLATES[item.templateId]?.description ?? '')}</div>
                   ${compareHtml}
                 </div>
@@ -4336,15 +4432,16 @@ function renderTrade(container: HTMLElement, ctx: ModalContext): void {
             const inTrade = offeredIdSet.has(item.id);
             const isLockedItem = Boolean(item.locked);
             const r = RARITY_TABLE[item.rarity];
+            const clsMeta = getItemClassBadgeMeta(item);
             return `
               <button
                 type="button"
                 class="trade-bag-tile${inTrade ? ' is-in-trade' : ''}${isLockedItem ? ' is-locked-item' : ''}"
                 data-trade-toggle-item="${esc(item.id)}"
-                ${isLockedItem ? 'disabled title="Item is locked in Bag — unlock it before trading"' : `title="${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}"`}
+                ${isLockedItem ? 'disabled title="Item is locked in Bag — unlock it before trading"' : `title="${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''} • ${esc(clsMeta.label)}"`}
                 style="border-color:${inTrade ? '#4ade80' : `${r.color}88`}"
               >
-                ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
+                ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
                 ${inTrade ? '<span class="trade-tile-badge is-in">✓</span>' : ''}
                 ${isLockedItem ? `<span class="trade-tile-badge is-lock">${pixelIconHtml('lock', 'px-icon-xs')}</span>` : ''}
               </button>`;
@@ -4496,13 +4593,14 @@ function renderCompactShopGrid(
       inspectorHtml = `
         <div class="compact-inspector-card" style="border-color:${r.color}99;">
           <div class="compact-inspector-top">
-            ${renderItemIconTile(selectedOffer.templateId, rarity, { compact: true })}
+            ${renderItemIconTile(selectedOffer.templateId, rarity, { compact: true, viewerClassId: player.classId })}
             <div class="compact-inspector-meta">
               <div class="compact-inspector-head">
                 <strong class="item-name" style="color:${r.color}">${esc(tpl.name)}</strong>
                 <button type="button" class="compact-inspector-close" data-close-shop-inspect="1" aria-label="Close">✕</button>
               </div>
               <div class="compact-inspector-sub">
+                ${renderItemClassBadge(tpl, player.classId)}
                 <span class="gold-pill">${selectedOffer.price}g</span>
                 ${owned ? '<span class="item-rarity-pill" style="color:#6ee787;">Owned</span>' : ''}
               </div>
@@ -4540,16 +4638,18 @@ function renderCompactShopGrid(
       const isLocked = Boolean(reqUnlock && !hasQuestUnlock(player, reqUnlock));
       const owned = showOwnedTag && player.inventory.some((i) => i.templateId === offer.templateId);
       const isSel = inspectedShopOfferId === offer.templateId;
+      const clsMeta = getItemClassBadgeMeta(tpl);
       return `
         <button
           type="button"
           class="compact-shop-tile${isSel ? ' is-selected' : ''}${isLocked ? ' is-dimmed' : ''}"
           data-inspect-shop="${offer.templateId}"
           style="border-color:${isSel ? '#ffe07d' : r.color};"
-          title="${esc(tpl.name)} (${offer.price}g)"
+          title="${esc(tpl.name)} • ${esc(clsMeta.label)} (${offer.price}g)"
         >
           <img src="${getItemSpriteDataUrl(offer.templateId)}" alt="" class="item-sprite-img" draggable="false" />
           ${isLocked ? `<span class="compact-tile-warn">${pixelIconHtml('lock', 'px-icon-xs')}</span>` : owned ? '<span class="compact-tile-key">✓</span>' : ''}
+          ${renderItemClassCornerPip(tpl, player.classId, 'is-tr')}
           <span class="compact-shop-price">${offer.price}g</span>
         </button>`;
     })
@@ -4565,8 +4665,8 @@ function renderCompactShopGrid(
 
   container.querySelectorAll<HTMLButtonElement>('[data-inspect-shop]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const id = btn.dataset.inspectShop!;
-      inspectedShopOfferId = inspectedShopOfferId === id ? null : id;
+      const tid = btn.dataset.inspectShop!;
+      inspectedShopOfferId = inspectedShopOfferId === tid ? null : tid;
       rerender();
     });
   });
@@ -4611,11 +4711,14 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
         : '';
     return `
       <div class="item-card item-card-with-sprite${isLocked ? ' shop-item-locked' : ''}">
-        ${renderItemIconTile(offer.templateId, shopRarity, { compact: true })}
+        ${renderItemIconTile(offer.templateId, shopRarity, { compact: true, viewerClassId: player.classId })}
         <div class="item-card-content">
           <div class="item-card-top">
             <span class="item-name">${esc(tpl.name)}</span>
-            <span class="gold-pill">${offer.price}g</span>
+            <span class="item-card-pills">
+              ${renderItemClassBadge(tpl, player.classId)}
+              <span class="gold-pill">${offer.price}g</span>
+            </span>
           </div>
           <div class="item-stats-line">${esc(tpl.description)}</div>
           ${compareHtml}
@@ -5750,12 +5853,15 @@ function renderSmithing(container: HTMLElement, ctx: ModalContext): void {
 
     return `
       <div class="item-card item-card-with-sprite${unlocked ? '' : ' cook-locked'}" style="border-color:${r.color}55">
-        ${renderItemIconTile(rec.outputTemplateId, rarity, { quantity: ownedOut > 0 ? ownedOut : undefined })}
+        ${renderItemIconTile(rec.outputTemplateId, rarity, { quantity: ownedOut > 0 ? ownedOut : undefined, viewerClassId: player.classId })}
         <div class="item-card-content">
           <div class="item-card-top">
             <span class="item-name" style="color:${r.color}">${esc(outTpl?.name ?? rec.outputTemplateId)}${qtyLabel}</span>
-            <span class="item-rarity-pill" style="color:${unlocked ? '#f472b6' : 'var(--ink-muted)'}">
-              ${unlocked ? `Smith Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Smith Lv.${rec.reqLevel}`}
+            <span class="item-card-pills">
+              ${outTpl ? renderItemClassBadge(outTpl, player.classId) : ''}
+              <span class="item-rarity-pill" style="color:${unlocked ? '#f472b6' : 'var(--ink-muted)'}">
+                ${unlocked ? `Smith Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Smith Lv.${rec.reqLevel}`}
+              </span>
             </span>
           </div>
           <div class="item-stats-line">${esc(rec.summary)}</div>
@@ -5997,11 +6103,14 @@ function renderSkillingVendor(container: HTMLElement, ctx: ModalContext): void {
     const lockMeta = reqUnlock ? QUEST_UNLOCK_METADATA[reqUnlock] : null;
     return `
       <div class="item-card item-card-with-sprite${isLocked ? ' shop-item-locked' : ''}" style="border-color:${r.color}44">
-        ${renderItemIconTile(offer.templateId, rarity, { compact: true })}
+        ${renderItemIconTile(offer.templateId, rarity, { compact: true, viewerClassId: player.classId })}
         <div class="item-card-content">
           <div class="item-card-top">
             <span class="item-name" style="color:${r.color}">${esc(tpl.name)}</span>
-            <span class="gold-pill">${offer.price}g</span>
+            <span class="item-card-pills">
+              ${renderItemClassBadge(tpl, player.classId)}
+              <span class="gold-pill">${offer.price}g</span>
+            </span>
           </div>
           <div class="item-stats-line">${esc(tpl.description)}</div>
           ${
@@ -7018,11 +7127,15 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
       bankInspectorHtml = `
         <div class="compact-inspector-card" style="border-color:${r.color}99;">
           <div class="compact-inspector-top">
-            ${renderItemIconTile(selEntry.templateId, selEntry.rarity, { upgradeLevel: selEntry.upgradeLevel, quantity: selEntry.quantity, compact: true })}
+            ${renderItemIconTile(selEntry.templateId, selEntry.rarity, { upgradeLevel: selEntry.upgradeLevel, quantity: selEntry.quantity, compact: true, viewerClassId: player.classId })}
             <div class="compact-inspector-meta">
               <div class="compact-inspector-head">
                 <strong class="item-name" style="color:${r.color}">${selEntry.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(selEntry.name)}${upg}${qty}</strong>
                 <button type="button" class="compact-inspector-close" data-close-bank-inspect="1" aria-label="Close">✕</button>
+              </div>
+              <div class="compact-inspector-sub">
+                ${renderItemClassBadge(selEntry, player.classId)}
+                <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
               </div>
               <div class="item-stats-line">${selEntry.kind === 'equipment' ? formatStats(getEffectiveItemStats(selEntry)) : esc(selEntry.description)}</div>
             </div>
@@ -7041,6 +7154,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
 
     const renderCompactBankTile = (item: ItemInstance, source: 'bank' | 'bag'): string => {
       const r = RARITY_TABLE[item.rarity];
+      const clsMeta = getItemClassBadgeMeta(item);
       const isSel = inspectedBankItem?.source === source && inspectedBankItem.itemId === item.id;
       return `
         <button
@@ -7048,12 +7162,12 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
           class="compact-icon-tile${isSel ? ' is-selected' : ''}${item.locked ? ' is-item-locked' : ''}"
           data-inspect-bank="${source}:${item.id}"
           style="border-color:${isSel ? '#ffe07d' : r.color};"
-          title="${esc(item.name)}${item.locked ? ' (Locked)' : ''}"
+          title="${esc(item.name)} • ${esc(clsMeta.label)}${item.locked ? ' (Locked)' : ''}"
         >
           <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
           ${item.locked ? `<span class="compact-tile-lock" aria-hidden="true">${pixelIconHtml('lock', 'px-icon-xs')}</span>` : ''}
           ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
-          ${item.quantity > 1 ? `<span class="compact-tile-qty">×${item.quantity}</span>` : ''}
+          ${item.quantity > 1 ? `<span class="compact-tile-qty">×${item.quantity}</span>` : renderItemClassCornerPip(item, player.classId, 'is-br')}
         </button>`;
     };
 
@@ -7081,7 +7195,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
       <div class="compact-quick-bar" style="flex-wrap:wrap; gap:5px;">
         <span style="font-size:0.72rem; color:var(--ink-muted);">Vault: <strong style="color:var(--gold-bright)">${bankItems.length}/${maxBankSlots}</strong></span>
         <div style="margin-left:auto; display:flex; gap:4px; flex-wrap:wrap;">
-          <button type="button" class="btn-secondary btn-xs" id="btn-bank-sort" title="Merge stacks & sort Vault by category">⇅ Sort</button>
+          <button type="button" class="btn-secondary btn-xs" id="btn-bank-sort" title="Merge stacks & sort Vault by category and class">⇅ Sort</button>
           <button type="button" class="btn-secondary btn-xs" id="btn-bank-quick-stack" title="Deposit unlocked Bag items matching existing Bank stacks">${pixelIconHtml('crate', 'px-icon-xs')} Quick-Stack</button>
           <button type="button" class="btn-primary btn-xs" id="btn-bank-deposit-resources" title="Deposit all unlocked gathering materials">Deposit Mats</button>
         </div>
@@ -7129,9 +7243,12 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
                 item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, true) : '';
               return `
                 <div class="bank-item-card" style="border-color:${r.color}44;">
-                  ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
+                  ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
                   <div class="bank-item-info">
-                    <strong style="color:${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upg}${qty}</strong>
+                    <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                      <strong style="color:${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upg}${qty}</strong>
+                      ${renderItemClassBadge(item, player.classId)}
+                    </div>
                     <span>${item.kind === 'equipment' ? formatStats(eff ?? {}) : esc(item.description)}</span>
                     ${compareHtml}
                     ${renderLegendaryAspectCallout(item, true)}
@@ -7154,9 +7271,12 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
                 item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, true) : '';
               return `
                 <div class="bank-item-card" style="border-color:${r.color}44;">
-                  ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
+                  ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
                   <div class="bank-item-info">
-                    <strong style="color:${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upg}${qty}</strong>
+                    <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                      <strong style="color:${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upg}${qty}</strong>
+                      ${renderItemClassBadge(item, player.classId)}
+                    </div>
                     <span>${item.kind === 'equipment' ? formatStats(eff ?? {}) : esc(item.description)}</span>
                     ${compareHtml}
                     ${renderLegendaryAspectCallout(item, true)}
@@ -7182,7 +7302,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
           <div class="talents-banner-sub">Safely store gathering hauls, spare set pieces, and scrolls${maxBankSlots > MAX_BANK_SIZE ? ` (+${maxBankSlots - MAX_BANK_SIZE} Guild Vault Perk!)` : ''}</div>
         </div>
         <div class="talents-banner-actions" style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="btn-secondary btn-xs" id="btn-bank-sort" title="Merge stacks & sort Vault by category">⇅ Sort Bank</button>
+          <button type="button" class="btn-secondary btn-xs" id="btn-bank-sort" title="Merge stacks & sort Vault by category and class">⇅ Sort Bank</button>
           <button type="button" class="btn-secondary btn-xs" id="btn-bank-quick-stack" title="Deposit unlocked Bag items matching existing Bank stacks">${pixelIconHtml('crate', 'px-icon-xs')} Quick-Stack</button>
           <button type="button" class="btn-primary btn-xs" id="btn-bank-deposit-resources">Deposit All Resources</button>
         </div>
@@ -7294,9 +7414,12 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
             : '';
         return `
           <div class="ge-listing-card" style="border-color:${r.color}55;">
-            ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true })}
+            ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
             <div class="ge-listing-info">
-              <strong style="color:${r.color}">${esc(item.name)}${upg}${qty}</strong>
+              <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                <strong style="color:${r.color}">${esc(item.name)}${upg}${qty}</strong>
+                ${renderItemClassBadge(item, player.classId)}
+              </div>
               <span class="ge-listing-sub">${item.kind === 'equipment' ? formatStats(eff ?? {}) : esc(item.description)}</span>
               ${compareHtml}
               <span class="ge-listing-seller">Seller: <strong>${esc(l.sellerName)}</strong>${isMine ? ' (You)' : ''}</span>
@@ -7351,9 +7474,12 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
               const upg = l.item.upgradeLevel > 0 ? ` +${l.item.upgradeLevel}` : '';
               return `
                 <div class="ge-listing-card" style="border-color:${r.color}55;">
-                  ${renderItemIconTile(l.item.templateId, l.item.rarity, { upgradeLevel: l.item.upgradeLevel, quantity: l.item.quantity, compact: true })}
+                  ${renderItemIconTile(l.item.templateId, l.item.rarity, { upgradeLevel: l.item.upgradeLevel, quantity: l.item.quantity, compact: true, viewerClassId: player.classId })}
                   <div class="ge-listing-info">
-                    <strong style="color:${r.color}">${esc(l.item.name)}${upg}${qty}</strong>
+                    <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                      <strong style="color:${r.color}">${esc(l.item.name)}${upg}${qty}</strong>
+                      ${renderItemClassBadge(l.item, player.classId)}
+                    </div>
                     <span class="ge-listing-sub">Listed for <strong style="color:var(--gold-bright)">${l.priceGold.toLocaleString()}g</strong></span>
                   </div>
                   <button type="button" class="btn-secondary btn-xs" data-ge-cancel="${l.id}">Cancel</button>
@@ -7372,6 +7498,7 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
       const bagPickerHtml = unlockedBag
         .map((it) => {
           const ir = RARITY_TABLE[it.rarity];
+          const clsMeta = getItemClassBadgeMeta(it);
           const isSel = it.id === selItem.id;
           return `
             <button
@@ -7379,11 +7506,11 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
               class="compact-icon-tile${isSel ? ' is-selected' : ''}"
               data-ge-pick="${it.id}"
               style="border-color:${isSel ? '#ffe07d' : ir.color};"
-              title="${esc(it.name)}"
+              title="${esc(it.name)} • ${esc(clsMeta.label)}"
             >
               <img src="${getItemSpriteDataUrl(it.templateId)}" alt="" class="item-sprite-img" draggable="false" />
               ${it.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${it.upgradeLevel}</span>` : ''}
-              ${it.quantity > 1 ? `<span class="compact-tile-qty">×${it.quantity}</span>` : ''}
+              ${it.quantity > 1 ? `<span class="compact-tile-qty">×${it.quantity}</span>` : renderItemClassCornerPip(it, player.classId, 'is-br')}
             </button>`;
         })
         .join('');
@@ -7392,9 +7519,12 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
         <div class="compact-icon-grid" style="margin-bottom:8px;">${bagPickerHtml}</div>
         <div class="ge-sell-form" style="border-color:${r.color}66;">
           <div class="ge-sell-head">
-            ${renderItemIconTile(selItem.templateId, selItem.rarity, { upgradeLevel: selItem.upgradeLevel, quantity: selItem.quantity, compact: true })}
+            ${renderItemIconTile(selItem.templateId, selItem.rarity, { upgradeLevel: selItem.upgradeLevel, quantity: selItem.quantity, compact: true, viewerClassId: player.classId })}
             <div style="flex:1; min-width:0;">
-              <strong style="color:${r.color}; font-size:0.84rem;">${esc(selItem.name)}${selItem.upgradeLevel > 0 ? ` +${selItem.upgradeLevel}` : ''}</strong>
+              <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                <strong style="color:${r.color}; font-size:0.84rem;">${esc(selItem.name)}${selItem.upgradeLevel > 0 ? ` +${selItem.upgradeLevel}` : ''}</strong>
+                ${renderItemClassBadge(selItem, player.classId)}
+              </div>
               <div style="font-size:0.68rem; color:var(--ink-muted);">Vendor value: ${selItem.sellValue}g each • 5% GE fee on sales ≥ 20g</div>
             </div>
           </div>
@@ -7694,11 +7824,14 @@ function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
         : '';
     return `
       <div class="item-card item-card-with-sprite" style="border-color:${r.color}55;">
-        ${renderItemIconTile(offer.templateId, rarity, { compact: true })}
+        ${renderItemIconTile(offer.templateId, rarity, { compact: true, viewerClassId: player.classId })}
         <div class="item-card-content">
           <div class="item-card-top">
             <span class="item-name" style="color:${r.color}">${esc(tpl.name)}</span>
-            <span class="item-rarity-pill" style="color:#fb7185;">${offer.pointCost} Pts</span>
+            <span class="item-card-pills">
+              ${renderItemClassBadge(tpl, player.classId)}
+              <span class="item-rarity-pill" style="color:#fb7185;">${offer.pointCost} Pts</span>
+            </span>
           </div>
           <div class="item-stats-line">${esc(offer.note)}</div>
           ${compareHtml}
