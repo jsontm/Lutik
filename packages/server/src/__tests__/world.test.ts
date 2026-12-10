@@ -7867,6 +7867,61 @@ describe('Lutik MMORPG Core Systems', () => {
     });
     expect(migrated.tutorial?.step).toBe('menu_social');
   });
+
+  it('supports atomic bank_deposit_batch, bank_deposit_all (preserving locked items), and bank_withdraw_batch only beside Vaultkeeper Cedric', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.42);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('VaultBatchHero', 'knight', (m) => msgs.push(m));
+    hero.inventory = [];
+    hero.bank = [];
+
+    const sword = createItemInstance('iron_runeblade', { id: 'b_sword', rarity: 'rare' });
+    sword.locked = true; // Locked gear must remain in Bag!
+    const bow = createItemInstance('ashwood_bow', { id: 'b_bow', rarity: 'uncommon' });
+    const logs = createItemInstance('oak_log', { id: 'b_logs', quantity: 5 });
+    const ore = createItemInstance('copper_ore', { id: 'b_ore', quantity: 4 });
+    hero.inventory.push(sword, bow, logs, ore);
+
+    // 1. Outdoors in Valenhold (away from Vaultkeeper Cedric) -> all batch bank ops are rejected!
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'bank_deposit_batch', itemIds: [bow.id, logs.id] }, 1000);
+    world.handleMessage(hero.id, { type: 'bank_deposit_all' }, 1050);
+    expect(hero.bank.length).toBe(0);
+    expect(hero.inventory.length).toBe(4);
+    expect(msgs.some((m) => m.type === 'toast' && m.tone === 'warning')).toBe(true);
+
+    // 2. Enter Valenhold Royal Bank & stand beside Vaultkeeper Cedric
+    const bankDoor = OVERWORLD_BLUEPRINTS.valenhold.map.portals.find((p) => p.targetZoneId === 'valenhold_bank')!;
+    hero.x = bankDoor.x;
+    hero.y = bankDoor.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: bankDoor.id }, 1100);
+    expect(hero.zoneId).toBe('valenhold_bank');
+    const cedric = INTERIOR_BLUEPRINTS.valenhold_bank.map.npcs.find((n) => n.role === 'banker')!;
+    hero.x = cedric.x;
+    hero.y = cedric.y + 1;
+
+    // 3. Batch deposit [sword (locked), bow, logs] -> deposits bow & logs, keeps locked sword in Bag!
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'bank_deposit_batch', itemIds: [sword.id, bow.id, logs.id] }, 1200);
+    expect(hero.bank.map((i) => i.id).sort()).toEqual(['b_bow', 'b_logs']);
+    expect(hero.inventory.map((i) => i.id).sort()).toEqual(['b_ore', 'b_sword']);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Deposited 2 stacks'))).toBe(true);
+
+    // 4. Deposit All -> moves remaining unlocked ore into Bank while keeping locked sword safe!
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'bank_deposit_all' }, 1300);
+    expect(hero.bank.length).toBe(3);
+    expect(hero.inventory.map((i) => i.id)).toEqual(['b_sword']);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('1 locked kept in Bag'))).toBe(true);
+
+    // 5. Batch withdraw [bow, ore] back into Backpack
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'bank_withdraw_batch', itemIds: ['b_bow', 'b_ore'] }, 1400);
+    expect(hero.bank.map((i) => i.id)).toEqual(['b_logs']);
+    expect(hero.inventory.map((i) => i.id).sort()).toEqual(['b_bow', 'b_ore', 'b_sword']);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Withdrew 2 stacks'))).toBe(true);
+  });
 });
 
 

@@ -125,6 +125,7 @@ import {
 import { getMenuIconDataUrl, type MenuIconKey } from './ui/menuIcons';
 import { getNpcRoleIconKey, getPixelIconDataUrl, pixelIconHtml, type PixelIconKey } from './ui/pixelIcons';
 import {
+  clearBankMultiSelection,
   dismissEquipTooltip,
   focusWorldMapZone,
   getModalTitle,
@@ -4639,7 +4640,11 @@ function syncDockActiveStates(): void {
   }
   const bagWin = openWindows.get('inventory');
   if (bagWin) {
-    bagWin.companionBtn.hidden = openWindows.has('character');
+    bagWin.companionBtn.hidden = openWindows.has('character') || openWindows.has('bank');
+  }
+  const bankWin = openWindows.get('bank');
+  if (bankWin) {
+    bankWin.companionBtn.hidden = openWindows.has('inventory');
   }
   syncActiveSurfaceVisuals();
 }
@@ -4720,12 +4725,50 @@ function applyClampedWindowPos(win: FloatingWindowEntry, x: number, y: number, m
   scheduleTutorialArrowSync();
 }
 
+function arrangeBankAndBagSideBySide(force = false): void {
+  const bankWin = openWindows.get('bank');
+  const bagWin = openWindows.get('inventory');
+  if (!bankWin || !bagWin) return;
+  if (!force && (bankWin.customMoved || bagWin.customMoved)) return;
+
+  const vw = window.innerWidth;
+  const isNarrow = vw <= 680;
+  const gap = isNarrow ? 6 : vw < 920 ? 8 : 10;
+  const padX = isNarrow ? 6 : vw < 920 ? 8 : 14;
+  const minLeft = !isNarrow && isMenuDockOpen && vw >= 1080 ? 114 : padX;
+  const avail = Math.max(300, vw - minLeft - padX);
+  const eachW = isNarrow
+    ? Math.max(150, Math.floor((avail - gap) / 2))
+    : Math.min(460, Math.max(260, Math.floor((avail - gap) / 2)));
+  const totalW = eachW * 2 + gap;
+  const startX = isNarrow
+    ? Math.max(padX, Math.round((vw - totalW) / 2))
+    : Math.max(minLeft, Math.min(vw - totalW - padX, Math.round((vw - totalW) / 2)));
+  const topY = isNarrow ? 48 : 52;
+
+  bankWin.width = eachW;
+  bankWin.el.style.width = `${eachW}px`;
+  bagWin.width = eachW;
+  bagWin.el.style.width = `${eachW}px`;
+  bankWin.el.classList.add('is-bank-paired');
+  bagWin.el.classList.add('is-bank-paired');
+  bagWin.companionBtn.hidden = true;
+  bankWin.companionBtn.hidden = true;
+
+  bankWin.customMoved = false;
+  bagWin.customMoved = false;
+  applyClampedWindowPos(bankWin, startX, topY, false);
+  applyClampedWindowPos(bagWin, startX + eachW + gap, topY, false);
+}
+
 function clampAllFloatingSurfacesToViewport(): void {
   if (isMenuDockOpen && menuDockCustomPos) {
     applyClampedMenuDockPos(menuDockCustomPos.x, menuDockCustomPos.y);
   }
   const vw = window.innerWidth;
+  const bankPaired = openWindows.has('bank') && openWindows.has('inventory');
   for (const win of openWindows.values()) {
+    if (bankPaired && (win.id === 'bank' || win.id === 'inventory')) continue;
     const preferredW = getPreferredWindowWidth(win.id, vw);
     const fittedW = Math.min(preferredW, Math.max(260, vw - 12));
     if (fittedW !== win.width) {
@@ -4733,6 +4776,9 @@ function clampAllFloatingSurfacesToViewport(): void {
       win.el.style.width = `${fittedW}px`;
     }
     applyClampedWindowPos(win, win.x, win.y, false);
+  }
+  if (bankPaired) {
+    arrangeBankAndBagSideBySide(false);
   }
   scheduleTutorialArrowSync();
 }
@@ -4919,6 +4965,7 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     network.send({ type: 'market_query' });
   } else if (id === 'bank') {
     if (openWindows.has('market')) closeGameWindow('market', true);
+    if (openWindows.has('character')) closeGameWindow('character', true);
   } else if (id === 'skills' && skillsTab === 'hiscores') {
     network.send({ type: 'hiscores_query', category: hiscoresCategory });
   }
@@ -4935,6 +4982,16 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     existing.titleEl.textContent = getModalTitle(id);
     focusWindow(id);
     renderGameWindow(id);
+    if (id === 'bank') {
+      if (!openWindows.has('inventory')) {
+        openGameModal('inventory', true);
+      } else {
+        arrangeBankAndBagSideBySide(true);
+        renderGameWindow('inventory');
+      }
+    } else if (id === 'inventory' && openWindows.has('bank')) {
+      arrangeBankAndBagSideBySide(true);
+    }
     return;
   }
 
@@ -4969,9 +5026,9 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   const companionBtn = document.createElement('button');
   companionBtn.type = 'button';
   companionBtn.className = 'rpg-window-companion-btn';
-  if (id === 'character') {
+  if (id === 'character' || id === 'bank') {
     companionBtn.textContent = '+ Bag';
-    companionBtn.title = 'Open Backpack alongside Character (I / B)';
+    companionBtn.title = id === 'bank' ? 'Open Backpack alongside Bank (I / B)' : 'Open Backpack alongside Character (I / B)';
   } else if (id === 'inventory') {
     companionBtn.textContent = '+ Character';
     companionBtn.title = 'Open Character alongside Backpack (C)';
@@ -4994,6 +5051,7 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   scrollEl.addEventListener(
     'scroll',
     () => {
+      dismissEquipTooltip(id);
       if (isOnActiveTutorial()) {
         scheduleTutorialArrowSync();
       }
@@ -5090,10 +5148,10 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     closeGameWindow(id);
   });
 
-  if (id === 'character' || id === 'inventory') {
+  if (id === 'character' || id === 'inventory' || id === 'bank') {
     onInstantTap(companionBtn, () => {
       hapticTap(false);
-      openGameModal(id === 'character' ? 'inventory' : 'character');
+      openGameModal(id === 'inventory' ? 'character' : 'inventory');
     });
   }
 
@@ -5104,6 +5162,19 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   lastModalRenderSig = '';
   syncDockActiveStates();
   renderGameWindow(id);
+  if (id === 'bank') {
+    clearBankMultiSelection();
+    if (!openWindows.has('inventory')) {
+      openGameModal('inventory', true);
+    } else {
+      arrangeBankAndBagSideBySide(true);
+      renderGameWindow('inventory');
+    }
+    focusWindow('bank');
+  } else if (id === 'inventory' && openWindows.has('bank')) {
+    arrangeBankAndBagSideBySide(true);
+    renderGameWindow('inventory');
+  }
   if (isOnActiveTutorial()) {
     syncTutorialMenuDockUi();
     if (id === 'skills') updateTutorialTracker();
@@ -5128,14 +5199,35 @@ function closeGameWindow(id: ModalId, fromServer = false): void {
   if (id === 'slayer') {
     slayerNpcSessionActive = false;
   }
-  if (id === 'character' || id === 'inspect') {
-    dismissEquipTooltip(id);
+  dismissEquipTooltip(id);
+  if (id === 'bank') {
+    clearBankMultiSelection();
   }
   if (!fromServer && id === 'trade' && activeTrade) {
     network.send({ type: 'trade_cancel' });
   }
   win.el.remove();
   openWindows.delete(id);
+
+  if (id === 'bank') {
+    const bagWin = openWindows.get('inventory');
+    if (bagWin) {
+      bagWin.el.classList.remove('is-bank-paired');
+      bagWin.companionBtn.hidden = false;
+      const vw = window.innerWidth;
+      const fittedW = Math.min(getPreferredWindowWidth('inventory', vw), Math.max(260, vw - 12));
+      bagWin.width = fittedW;
+      bagWin.el.style.width = `${fittedW}px`;
+      applyClampedWindowPos(bagWin, bagWin.x, bagWin.y, false);
+      renderGameWindow('inventory');
+    }
+  } else if (id === 'inventory') {
+    const bankWin = openWindows.get('bank');
+    if (bankWin) {
+      bankWin.el.classList.remove('is-bank-paired');
+      bankWin.companionBtn.hidden = false;
+    }
+  }
 
   const nextTopId = getTopmostWindowId();
   lastFocusedWindowId = nextTopId;
@@ -5161,6 +5253,7 @@ function closeTopmostGameWindow(): void {
 
 function closeGameModal(): void {
   slayerNpcSessionActive = false;
+  clearBankMultiSelection();
   dismissEquipTooltip();
   if (openWindows.has('trade') && activeTrade) {
     network.send({ type: 'trade_cancel' });
@@ -5327,6 +5420,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     skillsTab,
     petsTab,
     bankFilter,
+    isBankOpen: openWindows.has('bank'),
     activeDialogue,
     questCompleteEvent,
     useSafeCharm,
