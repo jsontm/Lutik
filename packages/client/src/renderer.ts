@@ -15,6 +15,7 @@ import {
   hasQuestUnlock,
   INTERIOR_BLUEPRINTS,
   isBoxWalkable,
+  isValenholdTutorialStep,
   meetsLootRarityFilter,
   MINING_ORE_TIERS,
   MOUNT_DEFS,
@@ -22,6 +23,7 @@ import {
   PLAYER_SPEED_TILES_PER_SEC,
   RARITY_TABLE,
   SPELLS,
+  TUTORIAL_TOWN_STOP_BY_STEP,
   WORLD_MAP_ZONE_MAP,
   type ChatMessage,
   type CombatEffectEvent,
@@ -1252,38 +1254,45 @@ export class WorldRenderer {
       ctx.restore();
     }
 
-    // Starfall Isle (Tutorial Island) — Pulsing golden ground beacons for the active step
-    if (this.map.id === 'tutorial_island' && this.self?.tutorial && !this.self.tutorial.completed) {
+    // Starfall Isle & Valenhold Town Tour — Pulsing ground beacons + bobbing chevron for the active tutorial objective
+    if (this.self?.tutorial && !this.self.tutorial.completed) {
       const step = this.self.tutorial.step;
       const beacons: Array<{ x: number; y: number; color: string }> = [];
-      if (step === 'attack' || step === 'ability_combat') {
-        let bestMon = null as (typeof this.snapshot.monsters)[number] | null;
-        let bestDist = Infinity;
-        for (const m of this.snapshot.monsters) {
-          if (m.hp <= 0) continue;
-          if (step === 'attack' && !m.isTrainingDummy) continue;
-          const d = Math.hypot(m.x - selfPos.x, m.y - selfPos.y);
-          if (d < bestDist) {
-            bestDist = d;
-            bestMon = m;
+      if (this.map.id === 'tutorial_island') {
+        if (step === 'attack' || step === 'ability_combat') {
+          let bestMon = null as (typeof this.snapshot.monsters)[number] | null;
+          let bestDist = Infinity;
+          for (const m of this.snapshot.monsters) {
+            if (m.hp <= 0) continue;
+            if (step === 'attack' && !m.isTrainingDummy) continue;
+            const d = Math.hypot(m.x - selfPos.x, m.y - selfPos.y);
+            if (d < bestDist) {
+              bestDist = d;
+              bestMon = m;
+            }
+          }
+          if (bestMon) {
+            beacons.push({ x: bestMon.x, y: bestMon.y, color: step === 'ability_combat' ? '#38bdf8' : '#fde047' });
+          }
+        } else if (step === 'gather') {
+          for (const node of this.snapshot.resourceNodes) {
+            if (node.depletedUntil <= this.snapshot.serverTime) {
+              beacons.push({ x: node.x, y: node.y, color: '#4ade80' });
+            }
+          }
+        } else if (step === 'depart') {
+          for (const p of this.snapshot.portals) {
+            beacons.push({
+              x: p.style === 'boat' ? p.x + 0.5 : p.x,
+              y: p.style === 'boat' ? p.y + 0.45 : p.y,
+              color: '#fde047'
+            });
           }
         }
-        if (bestMon) {
-          beacons.push({ x: bestMon.x, y: bestMon.y, color: step === 'ability_combat' ? '#38bdf8' : '#fde047' });
-        }
-      } else if (step === 'gather') {
-        for (const node of this.snapshot.resourceNodes) {
-          if (node.depletedUntil <= this.snapshot.serverTime) {
-            beacons.push({ x: node.x, y: node.y, color: '#4ade80' });
-          }
-        }
-      } else if (step === 'depart') {
-        for (const p of this.snapshot.portals) {
-          beacons.push({
-            x: p.style === 'boat' ? p.x + 0.5 : p.x,
-            y: p.style === 'boat' ? p.y + 0.45 : p.y,
-            color: '#fde047'
-          });
+      } else if (isValenholdTutorialStep(step)) {
+        const townBeacon = this.getValenholdTourBeacon();
+        if (townBeacon) {
+          beacons.push({ x: townBeacon.x, y: townBeacon.y, color: townBeacon.color });
         }
       }
 
@@ -4523,10 +4532,148 @@ export class WorldRenderer {
     ctx.restore();
 
     this.drawAmbientBiomeParticles(ctx, viewW, viewH, now, dtSec);
+    this.drawValenholdTourCompassPointer(ctx, viewW, viewH, ts, now, selfPos);
 
     if (this.showMinimap) {
       this.renderMinimap(ctx, viewW, viewH);
     }
+  }
+
+  private getValenholdTourBeacon(): { x: number; y: number; label: string; color: string } | null {
+    if (!this.map || !this.snapshot || !this.self?.tutorial || this.self.tutorial.completed) return null;
+    const step = this.self.tutorial.step;
+    if (!isValenholdTutorialStep(step)) return null;
+    const stop = TUTORIAL_TOWN_STOP_BY_STEP[step];
+    if (!stop) return null;
+
+    // 1. Inside the exact target building -> highlight the NPC!
+    if (this.map.id === stop.interiorZoneId) {
+      const npc = this.snapshot.npcs.find((n) => n.id === stop.npcId) ?? this.map.npcs.find((n) => n.id === stop.npcId);
+      if (npc) {
+        return { x: npc.x, y: npc.y, label: stop.npcName, color: stop.accentColor };
+      }
+      return null;
+    }
+
+    // 2. Outdoors in Valenhold Haven -> highlight the target building's doorway portal!
+    if (this.map.id === 'valenhold') {
+      const portal =
+        this.snapshot.portals.find((p) => p.id === stop.portalId) ??
+        this.map.portals.find((p) => p.id === stop.portalId);
+      if (portal) {
+        return { x: portal.x, y: portal.y, label: stop.shortLabel, color: stop.accentColor };
+      }
+      return null;
+    }
+
+    // 3. Inside any other interior -> point to the south exit door back to Valenhold Haven!
+    if (this.map.isInterior) {
+      const exitPortal =
+        this.snapshot.portals.find((p) => p.targetZoneId === 'valenhold') ?? this.map.portals[0];
+      if (exitPortal) {
+        return { x: exitPortal.x, y: exitPortal.y, label: 'Exit to Valenhold', color: '#fde047' };
+      }
+      return null;
+    }
+
+    // 4. Wandered to an adjacent overworld zone -> point back to Valenhold portal if present
+    const townPortal = this.snapshot.portals.find((p) => p.targetZoneId === 'valenhold');
+    if (townPortal) {
+      return { x: townPortal.x, y: townPortal.y, label: 'Valenhold Haven', color: '#fde047' };
+    }
+    return null;
+  }
+
+  private drawValenholdTourCompassPointer(
+    ctx: CanvasRenderingContext2D,
+    viewW: number,
+    viewH: number,
+    ts: number,
+    now: number,
+    selfPos: VisualPos
+  ): void {
+    const beacon = this.getValenholdTourBeacon();
+    if (!beacon || !this.self) return;
+
+    const worldX = (beacon.x + 0.5) * ts;
+    const worldY = (beacon.y + 0.5) * ts;
+    const sx = worldX - this.camX;
+    const sy = worldY - this.camY;
+
+    // Only draw the screen-edge compass arrow when the pulsing ground beacon is off-screen (or near screen edge)
+    const padX = 72;
+    const padTop = 104;
+    const padBottom = 116;
+    if (sx >= padX && sx <= viewW - padX && sy >= padTop && sy <= viewH - padBottom) {
+      return;
+    }
+
+    const cx = viewW * 0.5;
+    const cy = viewH * 0.5;
+    const dx = sx - cx;
+    const dy = sy - cy;
+    const angle = Math.atan2(dy, dx);
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+
+    // Ray-box intersection against the safe inner HUD viewport
+    const minX = padX;
+    const maxX = Math.max(padX + 20, viewW - padX);
+    const minY = padTop;
+    const maxY = Math.max(padTop + 20, viewH - padBottom);
+    const tx = Math.abs(cos) > 1e-4 ? (cos > 0 ? (maxX - cx) / cos : (minX - cx) / cos) : Infinity;
+    const ty = Math.abs(sin) > 1e-4 ? (sin > 0 ? (maxY - cy) / sin : (minY - cy) / sin) : Infinity;
+    const tEdge = Math.max(0, Math.min(tx, ty));
+    const pxPos = Math.round(cx + cos * tEdge);
+    const pyPos = Math.round(cy + sin * tEdge);
+
+    const distTiles = Math.max(1, Math.round(Math.hypot(beacon.x - selfPos.x, beacon.y - selfPos.y)));
+    const pulse = 0.5 + 0.5 * Math.sin(now / 260);
+    const text = `★ ${beacon.label} · ${distTiles}m`;
+
+    ctx.save();
+    ctx.font = '700 11px Inter, system-ui, sans-serif';
+    const textW = Math.ceil(ctx.measureText(text).width);
+    const pillW = textW + 18;
+    const pillH = 24;
+
+    // Offset pill slightly inward from the directional arrow tip so it never clips outside the canvas
+    const tipDist = 14 + pulse * 3;
+    const tipX = pxPos + cos * tipDist;
+    const tipY = pyPos + sin * tipDist;
+    const pillCx = Math.max(pillW * 0.5 + 10, Math.min(viewW - pillW * 0.5 - 10, pxPos - cos * 16));
+    const pillCy = Math.max(pillH * 0.5 + 64, Math.min(viewH - pillH * 0.5 - 86, pyPos - sin * 14));
+
+    // Pill backing
+    ctx.fillStyle = 'rgba(18, 13, 10, 0.9)';
+    ctx.strokeStyle = beacon.color;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(pillCx - pillW * 0.5, pillCy - pillH * 0.5, pillW, pillH, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Label text
+    ctx.fillStyle = '#fef3c7';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, pillCx, pillCy + 0.5);
+
+    // Directional glowing arrow pointing directly toward the building doorway
+    ctx.translate(tipX, tipY);
+    ctx.rotate(angle);
+    ctx.fillStyle = beacon.color;
+    ctx.strokeStyle = 'rgba(15, 11, 8, 0.92)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(8, 0);
+    ctx.lineTo(-5, -6);
+    ctx.lineTo(-2.5, 0);
+    ctx.lineTo(-5, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   private drawProjectile(
@@ -5964,6 +6111,21 @@ export class WorldRenderer {
             ? '#facc15'
             : '#63d988';
       ctx.fillRect(pxPos, pyPos, sz, sz);
+    }
+
+    // Active Valenhold Town Tour pulsing waypoint marker on the minimap
+    const tourBeacon = this.getValenholdTourBeacon();
+    if (tourBeacon) {
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 240);
+      const bx = x0 + (tourBeacon.x + 0.5) * scale;
+      const by = y0 + (tourBeacon.y + 0.5) * scale;
+      ctx.strokeStyle = tourBeacon.color;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(bx, by, 3.2 + pulse * 2.4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#fef9c3';
+      ctx.fillRect(bx - 1.5, by - 1.5, 3, 3);
     }
     ctx.restore();
   }

@@ -17,11 +17,13 @@ import {
   getQuestProgress,
   getQuickConsumableSlots,
   getStageProgressCounts,
+  getTutorialTownGuideByModal,
   getZoneSignpostTheme,
   hasQuestUnlock,
   isAimableMovementSpell,
   isAimableSpell,
   isTutorialStepReadyToAck,
+  isValenholdTutorialStep,
   isValidTutorialMenuId,
   ITEM_TEMPLATES,
   MAX_CHARACTER_SLOTS,
@@ -39,6 +41,8 @@ import {
   TUTORIAL_MOVE_DIRECTIONS,
   TUTORIAL_STEP_ORDER,
   TUTORIAL_STEP_REQUIREMENTS,
+  TUTORIAL_TOWN_STOP_BY_STEP,
+  TUTORIAL_TOWN_TOUR_STOPS,
   WORLD_MAP_ZONE_MAP,
   type ActiveBuff,
   type CharacterSlotSummary,
@@ -461,12 +465,9 @@ function isOnTutorialIsland(): boolean {
 }
 
 function isOnActiveTutorial(): boolean {
-  return Boolean(
-    selfPlayer &&
-      selfPlayer.zoneId === TUTORIAL_ISLAND_ZONE_ID &&
-      selfPlayer.tutorial &&
-      !selfPlayer.tutorial.completed
-  );
+  if (!selfPlayer?.tutorial || selfPlayer.tutorial.completed) return false;
+  if (selfPlayer.zoneId === TUTORIAL_ISLAND_ZONE_ID) return true;
+  return isValenholdTutorialStep(selfPlayer.tutorial.step);
 }
 
 function clampTutorialTrackerPosition(): void {
@@ -1017,6 +1018,44 @@ function renderTutorialWindowGuide(entry: FloatingWindowEntry): void {
     }
     return;
   }
+
+  const tut = selfPlayer.tutorial;
+  if (isValenholdTutorialStep(tut.step)) {
+    const stop = getTutorialTownGuideByModal(entry.id);
+    if (!stop) {
+      entry.tutorialGuideEl.hidden = true;
+      entry.tutorialGuideEl.innerHTML = '';
+      return;
+    }
+    const visitedTown = new Set(tut.visitedTownNpcs ?? []);
+    const isVisited = visitedTown.has(stop.npcId);
+    const nextStop = TUTORIAL_TOWN_STOP_BY_STEP[tut.step];
+    const stepNum = TUTORIAL_STEP_ORDER.indexOf(stop.step) + 1;
+    const bulletsHtml = stop.bullets.map((b) => `<li>${escapeHudHtml(b)}</li>`).join('');
+    const nextCue =
+      isVisited && nextStop && nextStop.step !== stop.step
+        ? `<div class="tutorial-win-guide-actions"><span class="tutorial-win-badge-ok">✓ ${escapeHudHtml(stop.shortLabel)} visited — close this window &amp; exit south toward ${escapeHudHtml(nextStop.placeName)}!</span></div>`
+        : '';
+
+    entry.tutorialGuideEl.hidden = false;
+    entry.tutorialGuideEl.classList.toggle('is-collapsed', entry.tutorialGuideCollapsed);
+    entry.tutorialGuideEl.innerHTML = `
+      <div class="tutorial-win-guide-head">
+        <div class="tutorial-win-guide-title">
+          <span class="tutorial-step-pill">★ Tour · ${stepNum}/${TUTORIAL_STEP_ORDER.length}</span>
+          <strong>${escapeHudHtml(stop.placeName)}</strong>
+        </div>
+        <button type="button" class="tutorial-collapse-btn" data-win-tut-toggle aria-label="Toggle Guide" title="${entry.tutorialGuideCollapsed ? 'Expand guide' : 'Minimize guide'}">${entry.tutorialGuideCollapsed ? '▸' : '▾'}</button>
+      </div>
+      ${
+        entry.tutorialGuideCollapsed
+          ? nextCue
+          : `<ul class="tutorial-win-guide-list">${bulletsHtml}</ul>${nextCue}`
+      }
+    `;
+    return;
+  }
+
   if (!isValidTutorialMenuId(entry.id)) {
     entry.tutorialGuideEl.hidden = true;
     entry.tutorialGuideEl.innerHTML = '';
@@ -1024,7 +1063,6 @@ function renderTutorialWindowGuide(entry: FloatingWindowEntry): void {
   }
 
   const guide = TUTORIAL_MENU_GUIDES[entry.id];
-  const tut = selfPlayer.tutorial;
   const req = TUTORIAL_STEP_REQUIREMENTS[tut.step];
   const isCurrentLessonMenu = guide.lessonStep === tut.step;
   const readyToAck = isCurrentLessonMenu && isTutorialStepReadyToAck(tut, tut.step);
@@ -1091,7 +1129,7 @@ function refreshAllTutorialWindowGuides(): void {
 }
 
 function syncTutorialMenuDockUi(force = false): void {
-  const active = isOnActiveTutorial() && Boolean(selfPlayer?.tutorial);
+  const active = isOnTutorialIsland() && isOnActiveTutorial() && Boolean(selfPlayer?.tutorial);
   const tut = selfPlayer?.tutorial;
   const req = active && tut ? TUTORIAL_STEP_REQUIREMENTS[tut.step] : null;
   const visitedKey = active && tut ? (tut.visitedMenus ?? []).join(',') : '';
@@ -1152,7 +1190,7 @@ function syncTutorialMenuDockUi(force = false): void {
     dockTutorialTip.innerHTML = `<strong>★ ${escapeHudHtml(g.label)}${escapeHudHtml(hk)}:</strong> ${escapeHudHtml(g.tagline)}`;
   } else {
     dockTutorialTip.innerHTML =
-      '<strong>★ Starfall Menu Guide:</strong> Hover any of the 18 icons below to see what each menu does!';
+      '<strong>★ Starfall Menu Guide:</strong> Hover any menu icon below to see what each menu does!';
   }
   scheduleTutorialArrowSync(true);
 }
@@ -1188,10 +1226,13 @@ function updateTutorialTracker(): void {
   const combatHitsDisplay = Math.min(TUTORIAL_COMBAT_ABILITY_GOAL, tut.combatAbilityHits ?? 0);
   const visitedList = tut.visitedMenus ?? [];
   const visitedSet = new Set<string>(visitedList);
+  const visitedTownList = tut.visitedTownNpcs ?? [];
+  const visitedTownSet = new Set<string>(visitedTownList);
   const readyToAck = isTutorialStepReadyToAck(tut, tut.step);
   const skillsOpen = openWindows.has('skills');
+  const curZoneId = currentMap?.id ?? selfPlayer.zoneId;
 
-  const sig = `${tut.step}|${movedDirs.join(',')}|${hitsDisplay}|${tut.moveAbilityUsed ? '1' : '0'}|${combatHitsDisplay}|${weaponName}|${isTouch ? '1' : '0'}|${visitedList.join(',')}|${tut.skillGuideOpened ? '1' : '0'}|${skillsOpen ? '1' : '0'}|${tutorialTrackerCollapsed ? '1' : '0'}|${isMenuDockOpen ? '1' : '0'}`;
+  const sig = `${tut.step}|${curZoneId}|${movedDirs.join(',')}|${hitsDisplay}|${tut.moveAbilityUsed ? '1' : '0'}|${combatHitsDisplay}|${weaponName}|${isTouch ? '1' : '0'}|${visitedList.join(',')}|${visitedTownList.join(',')}|${tut.skillGuideOpened ? '1' : '0'}|${skillsOpen ? '1' : '0'}|${tutorialTrackerCollapsed ? '1' : '0'}|${isMenuDockOpen ? '1' : '0'}`;
   if (sig === lastTutorialTrackerSig) return;
   lastTutorialTrackerSig = sig;
 
@@ -1401,11 +1442,50 @@ function updateTutorialTracker(): void {
     }
     case 'depart':
       desc =
-        'Walk east onto the sailboat for Valenhold Haven — home to the Royal Bank, Smithy Forge, Pet Sanctuary & Grand Library (+60g & +100 XP).';
+        'Walk east onto the sailboat to sail for Valenhold Haven (+60g & +100 XP) and begin your Valenhold Town Tour!';
       headProgress = 'Sail!';
       progressText = 'Step aboard the East Pier boat!';
       actionHtml = `<span class="tutorial-boat-cue">${pixelIconHtml('sail', 'px-icon-sm')} Walk onto Boat →</span>`;
       break;
+    case 'town_pet_sanctuary':
+    case 'town_bank':
+    case 'town_forge':
+    case 'town_library': {
+      const activeStop = TUTORIAL_TOWN_STOP_BY_STEP[tut.step]!;
+      const visitedCount = TUTORIAL_TOWN_TOUR_STOPS.filter((s) => visitedTownSet.has(s.npcId)).length;
+      const inTargetBuilding = curZoneId === activeStop.interiorZoneId;
+      const inWrongInterior = Boolean(currentMap?.isInterior && !inTargetBuilding);
+      if (inTargetBuilding) {
+        desc = `Inside ${activeStop.placeName} — approach ${activeStop.npcName} and tap Talk (T)!`;
+      } else if (inWrongInterior) {
+        desc = `Step south out the door to Valenhold Haven, then follow the beacon to ${activeStop.placeName}.`;
+      } else {
+        desc = `${activeStop.directionHint} Enter and talk to ${activeStop.npcName}!`;
+      }
+      const stopRows = TUTORIAL_TOWN_TOUR_STOPS.map((stop) => {
+        const isDone = visitedTownSet.has(stop.npcId);
+        const isCurrent = stop.step === tut.step;
+        return `
+          <div class="tutorial-menu-row${isDone ? ' is-done' : ''}${isCurrent ? ' is-active-stop' : ''}" data-tutorial-town-stop="${stop.step}">
+            <span class="tutorial-menu-chip">
+              ${pixelIconHtml(stop.iconKey, 'tutorial-menu-icon')}
+              <span class="tutorial-menu-label">${escapeHudHtml(stop.shortLabel)}</span>
+              ${isDone ? '<span class="tutorial-menu-check">✓</span>' : isCurrent ? '<span class="tutorial-menu-info-tag">Next</span>' : ''}
+            </span>
+            <span class="tutorial-menu-purpose">— ${escapeHudHtml(stop.shortTip)}</span>
+          </div>
+        `;
+      }).join('');
+      menuRowsHtml = `<div class="tutorial-menu-list">${stopRows}</div>`;
+      headProgress = `${visitedCount}/${TUTORIAL_TOWN_TOUR_STOPS.length}`;
+      progressText = inTargetBuilding
+        ? `Talk to ${activeStop.npcShortName} (T)`
+        : inWrongInterior
+          ? 'Exit south to Valenhold'
+          : `Follow ★ ${activeStop.shortLabel}`;
+      actionHtml = `<span class="tutorial-boat-cue">${pixelIconHtml(activeStop.iconKey, 'px-icon-sm')} ${inTargetBuilding ? `Talk: ${escapeHudHtml(activeStop.npcShortName)}` : escapeHudHtml(activeStop.shortLabel)}</span>`;
+      break;
+    }
   }
 
   const dotsHtml = TUTORIAL_STEP_ORDER.map((s, idx) => {
@@ -2934,6 +3014,7 @@ network.subscribe((msg: ServerMessage) => {
       if (sailedFromTutorial) {
         starfallIntro.hideImmediate();
         closeGameModal();
+        tutorialTrackerCollapsed = false;
       } else {
         closeAllNpcServiceWindows();
       }
