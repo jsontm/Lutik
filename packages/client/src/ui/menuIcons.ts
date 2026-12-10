@@ -9,6 +9,7 @@ export type MenuIconKey =
   | 'slayer'
   | 'world_map'
   | 'pets'
+  | 'mount'
   | 'quests'
   | 'forge'
   | 'bank'
@@ -628,6 +629,38 @@ const MENU_ICON_SPECS: Record<MenuIconKey, SpriteSpec> = {
       '............dd..',
       '................',
       '................',
+      '................'
+    ]
+  },
+
+  // 21. Mount — Chestnut Steed with Crimson Bridle & Golden Stirrup Crest
+  mount: {
+    palette: {
+      c: '#d98a4a',
+      C: '#a65d28',
+      d: '#6b3612',
+      m: '#3d1e0a',
+      r: '#e04f44',
+      g: '#facc15',
+      w: '#fef9c3',
+      k: '#1c1510'
+    },
+    rows: [
+      '................',
+      '.......mm.......',
+      '......mCmm......',
+      '.....mCCCm......',
+      '....mCwkCCm.....',
+      '...cCCCCrCm.....',
+      '..ccCCCrggm.....',
+      '..ccCCrrCCm.....',
+      '....drCCCGm.....',
+      '.....cCCCCm.....',
+      '....cCCCCCCm....',
+      '...cCCggggCCm...',
+      '...cCCrrrrCCm...',
+      '...CCdddddCC....',
+      '....ddddddd.....',
       '................'
     ]
   }

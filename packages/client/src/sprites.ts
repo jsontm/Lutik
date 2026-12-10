@@ -380,6 +380,8 @@ function drawNpc32(
     | 'instructor_wizard'
     | 'instructor_ranger'
     | 'stylist'
+    | 'pet_keeper'
+    | 'librarian'
 ): HTMLCanvasElement {
   const c = makeCanvas(32, 32, (ctx) => {
     // Grounded boots on bottom row 27..30 (outline on row 31)
@@ -690,6 +692,54 @@ function drawNpc32(
       px(ctx, 11, 8, '#f7d5b5', 10, 5);
       px(ctx, 13, 10, '#1f1b18', 2, 2);
       px(ctx, 18, 10, '#1f1b18', 2, 2);
+    } else if (role === 'pet_keeper') {
+      // Keeper Willow: Warm emerald-sage Sanctuary cloak, fawn leather tunic, golden paw brooch, lantern-crook & chestnut braid
+      px(ctx, 7, 13, '#166534', 18, 13);
+      px(ctx, 10, 14, '#a16207', 12, 9);
+      px(ctx, 11, 15, '#ca8a04', 8, 5);
+      px(ctx, 14, 15, '#fef08a', 4, 2); // golden paw clasp
+      px(ctx, 10, 20, '#451a03', 12, 2);
+      px(ctx, 14, 20, '#facc15', 4, 2);
+      // Warm carved shepherd's lantern crook at right hand
+      px(ctx, 24, 7, '#78350f', 2, 20);
+      px(ctx, 23, 6, '#92400e', 5, 2);
+      px(ctx, 26, 8, '#f59e0b', 3, 4);
+      px(ctx, 27, 9, '#fef08a', 1, 2);
+      // Chestnut braided hair with emerald leaf ribbon & warm smile
+      px(ctx, 9, 4, '#7c2d12', 14, 5);
+      px(ctx, 8, 7, '#9a3412', 16, 7);
+      px(ctx, 11, 4, '#22c55e', 10, 2); // leaf headband
+      px(ctx, 19, 3, '#4ade80', 3, 2);
+      px(ctx, 11, 8, '#f5d0b5', 10, 5);
+      px(ctx, 13, 10, '#1f1b18', 2, 2);
+      px(ctx, 18, 10, '#1f1b18', 2, 2);
+    } else if (role === 'librarian') {
+      // Archivist Aldous: Royal sapphire-indigo scholar robes, gold trim, silver hair & beard, spectacles & open Bestiary tome
+      px(ctx, 7, 14, '#1e3a8a', 18, 13);
+      px(ctx, 9, 14, '#1d4ed8', 14, 11);
+      px(ctx, 14, 14, '#eab308', 4, 12); // gilded scholar stole
+      px(ctx, 15, 16, '#fef08a', 2, 8);
+      // Open illuminated Bestiary tome held in right hand
+      px(ctx, 21, 14, '#78350f', 9, 8);
+      px(ctx, 22, 15, '#fef9c3', 3, 6);
+      px(ctx, 26, 15, '#fef9c3', 3, 6);
+      px(ctx, 25, 15, '#b45309', 1, 6);
+      px(ctx, 23, 17, '#dc2626', 2, 1);
+      px(ctx, 27, 17, '#2563eb', 2, 1);
+      // Velvet scholar cap, silver hair, spectacles & scholarly beard
+      px(ctx, 9, 3, '#312e81', 14, 4);
+      px(ctx, 10, 5, '#facc15', 12, 1);
+      px(ctx, 9, 7, '#cbd5e1', 14, 6);
+      px(ctx, 11, 7, '#f2c9a8', 10, 5);
+      // Brass reading spectacles
+      px(ctx, 12, 8, '#facc15', 3, 3);
+      px(ctx, 17, 8, '#facc15', 3, 3);
+      px(ctx, 15, 9, '#facc15', 2, 1);
+      px(ctx, 13, 9, '#0f172a', 1, 1);
+      px(ctx, 18, 9, '#0f172a', 1, 1);
+      // Neat silver beard
+      px(ctx, 12, 12, '#e2e8f0', 8, 4);
+      px(ctx, 13, 15, '#cbd5e1', 6, 2);
     }
   });
 
@@ -2516,6 +2566,8 @@ export class SpriteAtlas {
     this.npcs.set('npc_instructor_wizard', drawNpc32('instructor_wizard'));
     this.npcs.set('npc_instructor_ranger', drawNpc32('instructor_ranger'));
     this.npcs.set('npc_stylist', drawNpc32('stylist'));
+    this.npcs.set('npc_pet_keeper', drawNpc32('pet_keeper'));
+    this.npcs.set('npc_librarian', drawNpc32('librarian'));
 
     this.monsters = buildMonsters32();
     for (const [key, spriteCanvas] of this.monsters.entries()) {

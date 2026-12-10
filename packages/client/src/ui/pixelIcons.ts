@@ -16,6 +16,8 @@ export type PixelIconKey =
   | 'npc_exchange_clerk'
   | 'npc_job_instructor'
   | 'npc_stylist'
+  | 'npc_pet_keeper'
+  | 'npc_librarian'
   // World Resource Nodes & Enterable Doorways
   | 'node_fish'
   | 'node_fire'
@@ -240,6 +242,33 @@ function drawIcon(key: PixelIconKey): HTMLCanvasElement {
         px(ctx, 5, 13, '#f59e0b', 6, 1);
         // Sparkle star top-right
         px(ctx, 12, 2, '#fef08a', 2, 2);
+        break;
+      }
+      case 'npc_pet_keeper': {
+        // Golden & Emerald Companion Paw Crest
+        px(ctx, 2, 5, '#22c55e', 3, 3);
+        px(ctx, 5, 2, '#4ade80', 3, 3);
+        px(ctx, 9, 2, '#4ade80', 3, 3);
+        px(ctx, 11, 5, '#22c55e', 3, 3);
+        px(ctx, 4, 7, '#f59e0b', 8, 6);
+        px(ctx, 5, 6, '#facc15', 6, 6);
+        px(ctx, 6, 8, '#fef08a', 4, 3);
+        break;
+      }
+      case 'npc_librarian': {
+        // Illuminated Royal Sapphire & Gold Open Bestiary Tome
+        px(ctx, 1, 4, '#1e3a8a', 14, 10);
+        px(ctx, 2, 3, '#3b82f6', 6, 9);
+        px(ctx, 8, 3, '#3b82f6', 6, 9);
+        px(ctx, 3, 4, '#fef9c3', 4, 7);
+        px(ctx, 9, 4, '#fef9c3', 4, 7);
+        px(ctx, 7, 3, '#f59e0b', 2, 10);
+        // Tiny crimson & indigo ink lines on pages
+        px(ctx, 4, 5, '#dc2626', 2, 1);
+        px(ctx, 4, 7, '#64748b', 3, 1);
+        px(ctx, 9, 5, '#2563eb', 3, 1);
+        px(ctx, 9, 7, '#64748b', 3, 1);
+        px(ctx, 10, 9, '#f59e0b', 2, 1);
         break;
       }
       case 'node_fish': {
@@ -670,6 +699,10 @@ export function getNpcRoleIconKey(role: NpcState['role']): PixelIconKey {
       return 'npc_job_instructor';
     case 'stylist':
       return 'npc_stylist';
+    case 'pet_keeper':
+      return 'npc_pet_keeper';
+    case 'librarian':
+      return 'npc_librarian';
     default:
       return 'npc_explorer';
   }

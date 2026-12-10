@@ -7,6 +7,8 @@ export type BuildingKind =
   | 'cottage_shop'
   | 'cottage_bank'
   | 'cottage_salon'
+  | 'cottage_pet_sanctuary'
+  | 'cottage_library'
   | 'tower_wizard'
   | 'fortress_knight'
   | 'tower_archery';
@@ -82,15 +84,18 @@ export const VALENHOLD_BUILDINGS: WorldBuildingPlacement[] = [
   { kind: 'cottage_thatch', x: 20, y: 3, w: 3, h: 2 },
   { kind: 'cottage_sanctuary', x: 28, y: 4, w: 3, h: 2 },
   { kind: 'tower_wizard', x: 37, y: 3, w: 3, h: 2, hasArcaneSparks: true },
+  { kind: 'cottage_pet_sanctuary', x: 5, y: 19, w: 3, h: 2 },
   { kind: 'cottage_shop', x: 27, y: 19, w: 3, h: 2 },
   { kind: 'cottage_salon', x: 13, y: 21, w: 3, h: 2 },
+  { kind: 'cottage_library', x: 28, y: 26, w: 3, h: 2 },
   { kind: 'fortress_knight', x: 34, y: 19, w: 4, h: 2 },
   { kind: 'tower_archery', x: 38, y: 25, w: 3, h: 2 }
 ];
 
 /**
- * Spacious village props framing Grand Valenhold Haven's 9 buildings, Fountain Plaza,
- * Royal Bank Square, Lakeside Park, Sparring Yard, Arcane Spire, Knight's Fortress & Archery Range.
+ * Spacious village props framing Grand Valenhold Haven's 11 buildings, Fountain Plaza,
+ * Royal Bank Square, Pet Sanctuary, Grand Library, Lakeside Park, Sparring Yard,
+ * Arcane Spire, Knight's Fortress & Archery Range.
  */
 export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   // Torch braziers lighting the central Fountain Plaza corners
@@ -111,13 +116,18 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   // Archmage Selene's Magical Tower glowing sapphire crystal obelisks
   { kind: 'arcane_crystal', x: 36.1, y: 5.1 },
   { kind: 'arcane_crystal', x: 40.0, y: 5.1 },
-  // Bram's Provisioner Shop, Mira's Boutique & Grand Exchange torches
+  // Valenhold Pet Sanctuary welcoming courtyard braziers
+  { kind: 'brazier', x: 4.2, y: 20.9 },
+  { kind: 'brazier', x: 7.9, y: 20.9 },
+  // Bram's Provisioner Shop, Mira's Boutique, Grand Exchange & Grand Library torches
   { kind: 'brazier', x: 26.2, y: 20.8 },
   { kind: 'brazier', x: 30.8, y: 20.8 },
   { kind: 'brazier', x: 12.2, y: 22.8 },
   { kind: 'brazier', x: 16.0, y: 22.8 },
   { kind: 'brazier', x: 22.1, y: 24.2 },
   { kind: 'brazier', x: 26.0, y: 24.2 },
+  { kind: 'brazier', x: 27.2, y: 27.8 },
+  { kind: 'brazier', x: 31.0, y: 27.8 },
   // Knight's Tiny Fortress gate braziers & Archery Tower outdoor targets + braziers
   { kind: 'brazier', x: 33.2, y: 21.0 },
   { kind: 'brazier', x: 38.0, y: 21.0 },
@@ -148,7 +158,7 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   { kind: 'stump', x: 10.6, y: 22.4 },
   { kind: 'rock', x: 6.1, y: 4.2 },
   { kind: 'rock', x: 9.2, y: 6.3 },
-  { kind: 'rock', x: 3.1, y: 18.2 },
+  { kind: 'rock', x: 2.2, y: 16.5 },
   { kind: 'rock', x: 41.2, y: 6.2 },
   { kind: 'rock', x: 25.8, y: 11.4 },
 
@@ -162,9 +172,11 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   { kind: 'flowers_gold', x: 16.8, y: 4.8, groundLayer: true },
   { kind: 'flowers_red', x: 26.4, y: 5.0, groundLayer: true },
   { kind: 'flowers_blue', x: 31.8, y: 5.2, groundLayer: true },
+  { kind: 'flowers_gold', x: 4.4, y: 18.3, groundLayer: true },
+  { kind: 'flowers_blue', x: 8.5, y: 18.4, groundLayer: true },
   { kind: 'flowers_gold', x: 10.2, y: 26.8, groundLayer: true },
   { kind: 'flowers_red', x: 17.6, y: 26.4, groundLayer: true },
-  { kind: 'flowers_blue', x: 27.6, y: 26.2, groundLayer: true },
+  { kind: 'flowers_blue', x: 26.8, y: 25.4, groundLayer: true },
   { kind: 'flowers_gold', x: 35.2, y: 29.6, groundLayer: true },
   { kind: 'fern', x: 3.2, y: 12.8, groundLayer: true },
   { kind: 'fern', x: 11.2, y: 4.4, groundLayer: true },
@@ -300,6 +312,50 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'bookshelf', x: 9.8, y: 8.5 },
     { kind: 'brazier', x: 4.8, y: 4.6 },
     { kind: 'brazier', x: 8.2, y: 4.6 }
+  ],
+  valenhold_pet_sanctuary: [
+    // Lush companion playpen flowerbeds & cozy wooden pen rails
+    { kind: 'flowers_gold', x: 2.5, y: 4.4, groundLayer: true },
+    { kind: 'flowers_blue', x: 3.8, y: 6.8, groundLayer: true },
+    { kind: 'flowers_red', x: 11.6, y: 4.6, groundLayer: true },
+    { kind: 'flowers_gold', x: 12.8, y: 6.9, groundLayer: true },
+    { kind: 'fence_h', x: 2.0, y: 8.9 },
+    { kind: 'fence_h', x: 3.0, y: 8.9 },
+    { kind: 'fence_h', x: 4.0, y: 8.9 },
+    { kind: 'fence_h', x: 11.0, y: 8.9 },
+    { kind: 'fence_h', x: 12.0, y: 8.9 },
+    { kind: 'fence_h', x: 13.0, y: 8.9 },
+    // Companion care herbs, royal stable tack & warm sanctuary braziers
+    { kind: 'herb_shelf', x: 5.5, y: 1.7 },
+    { kind: 'herb_shelf', x: 10.5, y: 1.7 },
+    { kind: 'supply_crates', x: 2.0, y: 2.1 },
+    { kind: 'supply_crates', x: 13.6, y: 2.1 },
+    { kind: 'brazier', x: 5.4, y: 4.2 },
+    { kind: 'brazier', x: 10.6, y: 4.2 },
+    { kind: 'brazier', x: 5.6, y: 9.2 },
+    { kind: 'brazier', x: 10.4, y: 9.2 }
+  ],
+  valenhold_library: [
+    // Floor-to-ceiling illuminated archive bookshelves lining the Grand Library
+    { kind: 'bookshelf', x: 2.0, y: 1.6 },
+    { kind: 'bookshelf', x: 4.0, y: 1.6 },
+    { kind: 'bookshelf', x: 12.0, y: 1.6 },
+    { kind: 'bookshelf', x: 14.0, y: 1.6 },
+    { kind: 'bookshelf', x: 1.5, y: 4.5 },
+    { kind: 'bookshelf', x: 1.5, y: 7.4 },
+    { kind: 'bookshelf', x: 14.5, y: 4.5 },
+    { kind: 'bookshelf', x: 14.5, y: 7.4 },
+    // Illuminated Bestiary codex pedestals flanking Archivist Aldous
+    { kind: 'spell_pedestal', x: 5.4, y: 3.8 },
+    { kind: 'spell_pedestal', x: 10.6, y: 3.8 },
+    // Quiet oak reading tables in the west & east study alcoves
+    { kind: 'banquet_table', x: 3.8, y: 6.4 },
+    { kind: 'banquet_table', x: 12.2, y: 6.4 },
+    // Warm brass reading braziers lighting the scholar aisle
+    { kind: 'brazier', x: 6.0, y: 2.1 },
+    { kind: 'brazier', x: 10.0, y: 2.1 },
+    { kind: 'brazier', x: 5.6, y: 9.2 },
+    { kind: 'brazier', x: 10.4, y: 9.2 }
   ]
 };
 
@@ -957,6 +1013,105 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
       px(ctx, 46, 79, '#f5f0e1', 1, 4);
       px(ctx, 45, 81, '#d97706', 7, 1);
       px(ctx, 51, 80, '#e2e8f0', 2, 3);
+    })
+  );
+
+  // 10. Valenhold Pet Sanctuary (96x84, 3x2 footprint): Forest-emerald shingled lodge, cozy timber facade & golden paw crest!
+  map.set(
+    'cottage_pet_sanctuary',
+    makeCanvas(96, 84, (ctx) => {
+      px(ctx, 8, 79, 'rgba(0,0,0,0.28)', 80, 5);
+      drawTimberWallFacade(ctx, 10, 52, 76, 28);
+      // Warm woodland-emerald shingle roof with cedar ridge
+      px(ctx, 5, 13, '#0e2416', 86, 43);
+      px(ctx, 7, 15, '#166534', 82, 39);
+      for (let ry = 17; ry < 51; ry += 5) {
+        for (let rx = 9; rx < 85; rx += 8) {
+          const shift = (ry / 5) % 2 === 0 ? 0 : 4;
+          const sx = rx + shift;
+          if (sx + 6 >= 87) continue;
+          px(ctx, sx, ry, '#15803d', 6, 4);
+          px(ctx, sx, ry, '#4ade80', 6, 1);
+          px(ctx, sx, ry + 4, '#0f3d21', 6, 1);
+        }
+      }
+      // Carved golden-cedar ridge & hanging lantern dormer
+      px(ctx, 7, 14, '#d97706', 82, 2);
+      px(ctx, 8, 14, '#fde047', 80, 1);
+      // Warm glowing side cottage windows with emerald flowerboxes
+      for (const wx of [18, 66]) {
+        px(ctx, wx, 58, '#2b180d', 12, 11);
+        px(ctx, wx + 1, 59, '#fbbf24', 10, 9);
+        px(ctx, wx + 2, 60, '#fef08a', 4, 4);
+        px(ctx, wx + 5, 59, '#2b180d', 2, 9);
+        px(ctx, wx + 1, 63, '#2b180d', 10, 2);
+        px(ctx, wx - 1, 69, '#166534', 14, 3);
+        px(ctx, wx + 1, 68, '#facc15', 2, 2);
+        px(ctx, wx + 6, 68, '#f472b6', 2, 2);
+        px(ctx, wx + 10, 68, '#4ade80', 2, 2);
+      }
+      drawArchedDoorAndPlaque(ctx, 39, 57, 'window');
+      // Crisp golden paw print sanctuary crest plaque above the arched door
+      px(ctx, 41, 47, '#1b140d', 14, 11);
+      px(ctx, 42, 48, '#14532d', 12, 9);
+      px(ctx, 43, 50, '#fde047', 2, 2);
+      px(ctx, 46, 49, '#fef08a', 2, 2);
+      px(ctx, 49, 49, '#fef08a', 2, 2);
+      px(ctx, 51, 50, '#fde047', 2, 2);
+      px(ctx, 45, 52, '#f59e0b', 6, 4);
+      px(ctx, 46, 52, '#fde047', 4, 2);
+    })
+  );
+
+  // 11. Valenhold Grand Library (96x84, 3x2 footprint): Royal sapphire-indigo roof, scholarly stone columns & illuminated tome crest!
+  map.set(
+    'cottage_library',
+    makeCanvas(96, 84, (ctx) => {
+      px(ctx, 8, 79, 'rgba(0,0,0,0.30)', 80, 5);
+      // Dressed scholar limestone facade with twin fluted stone pilasters
+      px(ctx, 10, 52, '#1a2033', 76, 28);
+      px(ctx, 12, 53, '#c8c5ba', 72, 26);
+      px(ctx, 12, 53, '#9c988c', 72, 3);
+      px(ctx, 12, 76, '#878377', 72, 3);
+      for (const cx of [14, 31, 59, 76]) {
+        px(ctx, cx, 52, '#1f2538', 6, 27);
+        px(ctx, cx + 1, 53, '#e3e0d5', 4, 25);
+        px(ctx, cx + 1, 53, '#f5f2e8', 2, 24);
+        px(ctx, cx, 52, '#d9a441', 6, 2);
+      }
+      // Tall arched candlelit library windows between pilasters
+      for (const wx of [22, 67]) {
+        px(ctx, wx, 57, '#1a2033', 7, 14);
+        px(ctx, wx + 1, 58, '#38bdf8', 5, 12);
+        px(ctx, wx + 2, 59, '#fef08a', 3, 9);
+        px(ctx, wx + 1, 64, '#1a2033', 5, 1);
+      }
+      // Royal sapphire-indigo pitched shingle roof with gilded archive ridge
+      px(ctx, 5, 13, '#0f172a', 86, 42);
+      px(ctx, 7, 15, '#1e3a8a', 82, 38);
+      for (let ry = 17; ry < 50; ry += 5) {
+        for (let rx = 9; rx < 85; rx += 8) {
+          const shift = (ry / 5) % 2 === 0 ? 0 : 4;
+          const sx = rx + shift;
+          if (sx + 6 >= 87) continue;
+          px(ctx, sx, ry, '#2546a8', 6, 4);
+          px(ctx, sx, ry, '#60a5fa', 6, 1);
+          px(ctx, sx, ry + 4, '#142559', 6, 1);
+        }
+      }
+      // Gilded cresting & triangular classical scholarly pediment
+      px(ctx, 7, 14, '#f5c542', 82, 2);
+      px(ctx, 8, 14, '#fef08a', 80, 1);
+      drawArchedDoorAndPlaque(ctx, 39, 57, 'window');
+      // Illuminated golden Open Tome crest plaque centered above the archway
+      px(ctx, 40, 46, '#141b30', 16, 12);
+      px(ctx, 41, 47, '#d4af37', 14, 10);
+      px(ctx, 42, 48, '#1e3a8a', 12, 8);
+      px(ctx, 43, 49, '#fef9c3', 4, 6);
+      px(ctx, 49, 49, '#fef9c3', 4, 6);
+      px(ctx, 47, 49, '#f59e0b', 2, 6);
+      px(ctx, 44, 51, '#dc2626', 2, 1);
+      px(ctx, 50, 51, '#2563eb', 2, 1);
     })
   );
 

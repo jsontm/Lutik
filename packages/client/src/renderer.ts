@@ -6177,13 +6177,35 @@ export class WorldRenderer {
       const isWizard = id === 'valenhold_wizard_tower';
       const isFortress = id === 'valenhold_knight_fortress';
       const isArchery = id === 'valenhold_archery_tower';
+      const isPetSanctuary = id === 'valenhold_pet_sanctuary';
+      const isLibrary = id === 'valenhold_library';
       bg.addColorStop(
         0,
-        isWizard ? '#1d1c3d' : isFortress ? '#23262e' : isArchery ? '#1a291f' : isBank ? '#29201a' : isSalon ? '#26182c' : '#261b14'
+        isWizard || isLibrary
+          ? '#1d1c3d'
+          : isFortress
+            ? '#23262e'
+            : isArchery || isPetSanctuary
+              ? '#1a291f'
+              : isBank
+                ? '#29201a'
+                : isSalon
+                  ? '#26182c'
+                  : '#261b14'
       );
       bg.addColorStop(
         0.65,
-        isWizard ? '#111026' : isFortress ? '#14161c' : isArchery ? '#101a14' : isBank ? '#171210' : isSalon ? '#170f1d' : '#16100c'
+        isWizard || isLibrary
+          ? '#111026'
+          : isFortress
+            ? '#14161c'
+            : isArchery || isPetSanctuary
+              ? '#101a14'
+              : isBank
+                ? '#171210'
+                : isSalon
+                  ? '#170f1d'
+                  : '#16100c'
       );
       bg.addColorStop(1, '#0b090d');
       ctx.fillStyle = bg;
@@ -6192,9 +6214,11 @@ export class WorldRenderer {
       // Subtle floating dust / starlight motes in the rafters around the room
       ctx.fillStyle = isWizard
         ? 'rgba(125, 211, 252, 0.34)'
-        : isArchery
-          ? 'rgba(134, 239, 172, 0.24)'
-          : 'rgba(253, 224, 148, 0.24)';
+        : isLibrary
+          ? 'rgba(253, 224, 71, 0.28)'
+          : isArchery || isPetSanctuary
+            ? 'rgba(134, 239, 172, 0.28)'
+            : 'rgba(253, 224, 148, 0.24)';
       for (let i = 0; i < 16; i++) {
         const mx = (((hash2d(i, 83, 211) % 1000) / 1000) * viewW + Math.sin(now * 0.0008 + i * 2.1) * 14 + viewW) % viewW;
         const my = (((hash2d(i, 97, 251) % 1000) / 1000) * viewH - now * (0.005 + (i % 3) * 0.003) % viewH + viewH) % viewH;
@@ -6338,10 +6362,58 @@ export class WorldRenderer {
       const isWizard = id === 'valenhold_wizard_tower';
       const isFortress = id === 'valenhold_knight_fortress';
       const isArchery = id === 'valenhold_archery_tower';
-      const trimOuter = isWizard ? '#131229' : isFortress ? '#151820' : isArchery ? '#142117' : isBank ? '#1c1816' : '#1b110b';
-      const trimMid = isWizard ? '#3a3e6b' : isFortress ? '#4c5461' : isArchery ? '#46543d' : isBank ? '#524943' : '#5e381d';
-      const trimGold = isWizard ? '#818cf8' : isFortress ? '#dc2626' : isArchery ? '#4ade80' : isBank ? '#d9a441' : '#9c6533';
-      const skirtHi = isWizard ? '#5b6199' : isFortress ? '#6c7585' : isArchery ? '#5f7350' : isBank ? '#6b6058' : '#734a28';
+      const isPetSanctuary = id === 'valenhold_pet_sanctuary';
+      const isLibrary = id === 'valenhold_library';
+      const trimOuter = isWizard
+        ? '#131229'
+        : isLibrary
+          ? '#11182c'
+          : isFortress
+            ? '#151820'
+            : isArchery || isPetSanctuary
+              ? '#142117'
+              : isBank
+                ? '#1c1816'
+                : '#1b110b';
+      const trimMid = isWizard
+        ? '#3a3e6b'
+        : isLibrary
+          ? '#263a66'
+          : isFortress
+            ? '#4c5461'
+            : isPetSanctuary
+              ? '#34593c'
+              : isArchery
+                ? '#46543d'
+                : isBank
+                  ? '#524943'
+                  : '#5e381d';
+      const trimGold = isWizard
+        ? '#818cf8'
+        : isLibrary
+          ? '#f5c542'
+          : isFortress
+            ? '#dc2626'
+            : isPetSanctuary
+              ? '#86efac'
+              : isArchery
+                ? '#4ade80'
+                : isBank
+                  ? '#d9a441'
+                  : '#9c6533';
+      const skirtHi = isWizard
+        ? '#5b6199'
+        : isLibrary
+          ? '#3b5791'
+          : isFortress
+            ? '#6c7585'
+            : isPetSanctuary
+              ? '#4f7a58'
+              : isArchery
+                ? '#5f7350'
+                : isBank
+                  ? '#6b6058'
+                  : '#734a28';
       ctx.save();
       // Soft grounding drop shadow beneath the cutaway interior diorama
       ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';

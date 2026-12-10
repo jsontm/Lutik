@@ -378,8 +378,12 @@ function buildValenhold(): ZoneBlueprint {
   paintRect(tiles, 36, 8, 40, 10, 'stone');
   paintRect(tiles, 35, 9, 36, 9, 'path');
 
-  // 6. SW Sparring Yard (2 spaced Training Golems), Mira's Royal Boutique (3x2) & Valenhold Harbor Cove
+  // 6. SW Sparring Yard (2 spaced Training Golems), Valenhold Pet Sanctuary (3x2), Mira's Royal Boutique (3x2) & Valenhold Harbor Cove
   paintRect(tiles, 11, 17, 16, 19, 'stone');
+  // Valenhold Pet & Mount Sanctuary (SW Lakeside Meadow — 3x2 timber lodge + garden lane north to West Royal Road)
+  paintRect(tiles, 4, 21, 8, 22, 'path');
+  paintRect(tiles, 6, 17, 7, 18, 'path');
+  paintRect(tiles, 5, 19, 7, 20, 'wall');
   paintRect(tiles, 12, 23, 17, 25, 'path');
   paintRect(tiles, 17, 24, 20, 24, 'path');
   paintRect(tiles, 13, 21, 15, 22, 'wall');
@@ -397,11 +401,15 @@ function buildValenhold(): ZoneBlueprint {
   paintRect(tiles, 18, 19, 20, 21, 'stone');
   paintRect(tiles, 22, 24, 26, 28, 'stone');
 
-  // 8. Bram's Provisioner Shop Quarter (SE Market — 3x2 cozy provisioner shop)
+  // 8. Bram's Provisioner Shop Quarter (SE Market — 3x2) & Valenhold Grand Library (3x2)
   paintRect(tiles, 26, 21, 31, 24, 'path');
   paintRect(tiles, 28, 17, 29, 18, 'path');
   paintRect(tiles, 22, 22, 26, 22, 'path');
   paintRect(tiles, 27, 19, 29, 20, 'wall');
+  // Valenhold Grand Library (SE Scholar Square — 3x2 library hall + marble courtyard + west lane to Grand Exchange)
+  paintRect(tiles, 27, 28, 31, 29, 'stone');
+  paintRect(tiles, 29, 25, 29, 25, 'path');
+  paintRect(tiles, 28, 26, 30, 27, 'wall');
 
   // 9. SE Martial Precinct — Knight's Tiny Fortress (4x2) & Bowman's Archery Tower (3x2)
   paintRect(tiles, 33, 21, 38, 22, 'stone');
@@ -434,8 +442,6 @@ function buildValenhold(): ZoneBlueprint {
     [13, 29],
     [12, 29],
     [17, 29],
-    [28, 29],
-    [29, 29],
     [42, 23],
     [42, 29]
   ];
@@ -447,7 +453,7 @@ function buildValenhold(): ZoneBlueprint {
     map: {
       id: 'valenhold',
       name: 'Valenhold Haven',
-      subtitle: 'Grand Capital • Royal Bank, Forge, Arcane Tower, Fortress & Archery Tower',
+      subtitle: 'Grand Capital • Royal Bank, Forge, Pet Sanctuary, Library & Class Halls',
       width: w,
       height: h,
       isSafeZone: true,
@@ -455,16 +461,6 @@ function buildValenhold(): ZoneBlueprint {
       spawnY: 17,
       tiles,
       npcs: [
-        {
-          id: 'npc_blacksmith',
-          name: 'Orin the Forgemaster',
-          role: 'blacksmith',
-          x: 12,
-          y: 7,
-          sprite: 'npc_blacksmith',
-          dialogue:
-            'Bring Starlight Stones and gold. I will temper your gear up to +10—or step inside my Forge for the indoor anvil!'
-        },
         {
           id: 'npc_pq',
           name: 'Lyra the Gatekeeper',
@@ -582,8 +578,8 @@ function buildValenhold(): ZoneBlueprint {
           kind: 'herb_patch',
           tierId: 'sunleaf_patch',
           name: 'Sunleaf Herb Patch (Lv.1)',
-          x: 5,
-          y: 20,
+          x: 3,
+          y: 18,
           reqLevel: 1,
           hp: 1,
           maxHp: 1,
@@ -666,7 +662,7 @@ function buildValenhold(): ZoneBlueprint {
           edge: 'south',
           style: 'path'
         },
-        // 9 Enterable Building Doorways (6 Civic Houses + 3 Iconic Class Master Halls!)
+        // 11 Enterable Building Doorways (Bank, Forge, Pet Sanctuary, Grand Library, Civic Houses & 3 Class Master Halls!)
         {
           id: 'portal_enter_valenhold_bank',
           x: 9,
@@ -683,7 +679,7 @@ function buildValenhold(): ZoneBlueprint {
           id: 'portal_enter_valenhold_forge',
           x: 14,
           y: 6,
-          label: "Orin's Smithy",
+          label: "Orin's Smithy (Forge)",
           targetZoneId: 'valenhold_forge',
           targetX: 6.5,
           targetY: 8,
@@ -728,6 +724,18 @@ function buildValenhold(): ZoneBlueprint {
           style: 'door'
         },
         {
+          id: 'portal_enter_valenhold_pet_sanctuary',
+          x: 6,
+          y: 21,
+          label: 'Valenhold Pet Sanctuary',
+          targetZoneId: 'valenhold_pet_sanctuary',
+          targetX: 7.5,
+          targetY: 9,
+          rect: { minX: 6.0, maxX: 7.0, minY: 20.95, maxY: 21.55 },
+          edge: 'north',
+          style: 'door'
+        },
+        {
           id: 'portal_enter_valenhold_shop',
           x: 28,
           y: 21,
@@ -736,6 +744,18 @@ function buildValenhold(): ZoneBlueprint {
           targetX: 6.5,
           targetY: 8,
           rect: { minX: 28.0, maxX: 29.0, minY: 20.95, maxY: 21.55 },
+          edge: 'north',
+          style: 'door'
+        },
+        {
+          id: 'portal_enter_valenhold_library',
+          x: 29,
+          y: 28,
+          label: 'Valenhold Grand Library',
+          targetZoneId: 'valenhold_library',
+          targetX: 7.5,
+          targetY: 9,
+          rect: { minX: 29.0, maxX: 30.0, minY: 27.95, maxY: 28.55 },
           edge: 'north',
           style: 'door'
         },
@@ -3458,8 +3478,8 @@ function buildValenholdBankInterior(): ZoneBlueprint {
 function buildValenholdForgeInterior(): ZoneBlueprint {
   return makeInteriorRoom(
     'valenhold_forge',
-    "Orin's Smithy",
-    'Master Forge Interior • Indoor Anvil & Tempered Blades',
+    "Orin's Smithy (Forge)",
+    'Master Forge Interior • Speak with Orin to Enhance Gear (+10) & Apply Scrolls',
     14,
     11,
     'stone',
@@ -3467,21 +3487,94 @@ function buildValenholdForgeInterior(): ZoneBlueprint {
     7,
     (tiles) => {
       paintRect(tiles, 5, 3, 8, 6, 'path');
+      paintRect(tiles, 6, 7, 7, 9, 'bridge');
     },
-    [],
+    [
+      {
+        id: 'npc_blacksmith',
+        name: 'Orin the Forgemaster',
+        role: 'blacksmith',
+        x: 6,
+        y: 4,
+        sprite: 'npc_blacksmith',
+        dialogue:
+          'Welcome to my Smithy! Bring Starlight Stones, Scrolls, and gold—I will temper your gear up to +10 right beside my anvil.'
+      }
+    ],
     [
       {
         id: 'anvil_valenhold_forge',
         kind: 'anvil',
         tierId: 'anvil',
         name: "Forgemaster's Indoor Anvil",
-        x: 7,
+        x: 8,
         y: 4,
         reqLevel: 1,
         hp: 1,
         maxHp: 1,
         depletedUntil: 0,
         respawnMs: 0
+      }
+    ]
+  );
+}
+
+function buildValenholdPetSanctuaryInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'valenhold_pet_sanctuary',
+    'Valenhold Pet Sanctuary',
+    'Companion Lodge & Royal Stables • Speak with Keeper Willow for Pets & Mounts',
+    16,
+    12,
+    'path',
+    6,
+    22,
+    (tiles) => {
+      // Sunlit grassy companion playpens flanking a warm timber runner to Keeper Willow
+      paintRect(tiles, 2, 3, 4, 8, 'grass');
+      paintRect(tiles, 11, 3, 13, 8, 'grass');
+      paintRect(tiles, 7, 5, 8, 10, 'bridge');
+    },
+    [
+      {
+        id: 'npc_pet_keeper',
+        name: 'Keeper Willow (Pet Sanctuary)',
+        role: 'pet_keeper',
+        x: 8,
+        y: 4,
+        sprite: 'npc_pet_keeper',
+        dialogue:
+          'Welcome to the Valenhold Pet Sanctuary! Adopt loyal Follower Pets, configure Auto-Loot & Auto-Feed, or choose your steed from the Royal Stables.'
+      }
+    ]
+  );
+}
+
+function buildValenholdLibraryInterior(): ZoneBlueprint {
+  return makeInteriorRoom(
+    'valenhold_library',
+    'Valenhold Grand Library',
+    'Archives of Lutik • Speak with Archivist Aldous for Monster Bestiary & Drop Rates',
+    16,
+    12,
+    'stone',
+    29,
+    29,
+    (tiles) => {
+      // Royal scholar runner leading north to Archivist Aldous's illuminated codex lectern
+      paintRect(tiles, 7, 5, 8, 10, 'bridge');
+      paintRect(tiles, 5, 3, 10, 4, 'path');
+    },
+    [
+      {
+        id: 'npc_librarian',
+        name: 'Archivist Aldous (Grand Librarian)',
+        role: 'librarian',
+        x: 8,
+        y: 4,
+        sprite: 'npc_librarian',
+        dialogue:
+          'Step quietly, scholar! Consult my illuminated Monster Bestiary & Drop Rate Codex to study enemy loot tables, rarities, and species mastery bonuses.'
       }
     ]
   );
@@ -3647,6 +3740,8 @@ export const TUTORIAL_ISLAND_BLUEPRINT: ZoneBlueprint = buildTutorialIsland();
 export const INTERIOR_BLUEPRINTS: Record<string, ZoneBlueprint> = {
   valenhold_bank: buildValenholdBankInterior(),
   valenhold_forge: buildValenholdForgeInterior(),
+  valenhold_pet_sanctuary: buildValenholdPetSanctuaryInterior(),
+  valenhold_library: buildValenholdLibraryInterior(),
   valenhold_hall: buildValenholdHallInterior(),
   valenhold_sanctuary: buildValenholdSanctuaryInterior(),
   valenhold_shop: buildValenholdShopInterior(),
