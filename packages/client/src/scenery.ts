@@ -125,6 +125,9 @@ export const VALENHOLD_PROPS: WorldPropPlacement[] = [
   { kind: 'archery_target', x: 36.6, y: 27.0 },
   { kind: 'brazier', x: 40.9, y: 27.0 },
   { kind: 'brazier', x: 36.1, y: 8.1 },
+  // Valenhold Southwest Harbor Dock warm lantern brazier & dockside crates
+  { kind: 'brazier', x: 10.2, y: 27.6 },
+  { kind: 'supply_crates', x: 10.5, y: 29.3 },
 
   // Rustic wooden fences framing parks, sparring ring, and gardens
   { kind: 'fence_h', x: 6.0, y: 8.4 },

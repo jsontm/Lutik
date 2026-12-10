@@ -96,6 +96,7 @@ import {
   rollPlayerDamage,
   rollRarity,
   sanitizeCosmeticsUpdate,
+  sortPlayerInventory,
   SPELLS,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
@@ -108,6 +109,7 @@ import {
   TUTORIAL_MENU_GUIDES,
   TUTORIAL_STEP_ORDER,
   TUTORIAL_STEP_REQUIREMENTS,
+  VALENHOLD_HARBOR_SPAWN,
   WORLD_BOSS_INITIAL_DELAY_MS,
   WORLD_BOSS_INTERVAL_MS,
   WORLD_BOSS_ROTATION,
@@ -7534,7 +7536,62 @@ describe('Lutik MMORPG Core Systems', () => {
       expect(dialogueMsg.payload.greeting).toContain('Ability Points');
     }
   });
+
+  it('lands Tutorial Island graduates on Valenhold Harbor Dock and sorts inventory gear by class', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+
+    const sailor = await world.addPlayer('HarborSailor', 'knight', (m) => msgs.push(m), {
+      startOnTutorial: true
+    });
+    expect(sailor.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
+
+    // Graduate from Starfall Isle and verify arrival at Valenhold's Southwest Harbor Dock
+    msgs.length = 0;
+    world.handleMessage(sailor.id, { type: 'tutorial_skip' }, 1_000);
+
+    const zoneChange = msgs.find((m) => m.type === 'zone_change');
+    expect(zoneChange).toBeTruthy();
+    if (zoneChange?.type === 'zone_change') {
+      expect(zoneChange.map.id).toBe('valenhold');
+      expect(zoneChange.player.x).toBe(VALENHOLD_HARBOR_SPAWN.x);
+      expect(zoneChange.player.y).toBe(VALENHOLD_HARBOR_SPAWN.y);
+      expect(zoneChange.map.tiles[VALENHOLD_HARBOR_SPAWN.y][VALENHOLD_HARBOR_SPAWN.x]).toBe('bridge');
+      expect(zoneChange.map.tiles[VALENHOLD_HARBOR_SPAWN.y][2]).toBe('water');
+      expect(isBoxWalkable(zoneChange.map, zoneChange.player.x, zoneChange.player.y)).toBe(true);
+      // Verify pathing from Harbor Dock north into Valenhold town center succeeds cleanly
+      const dockToTown = findPath(
+        zoneChange.map,
+        VALENHOLD_HARBOR_SPAWN.x,
+        VALENHOLD_HARBOR_SPAWN.y,
+        zoneChange.map.spawnX,
+        zoneChange.map.spawnY
+      );
+      expect(dockToTown.length).toBeGreaterThan(5);
+    }
+
+    // Class-aware Auto-Sort puts the player's own class & universal gear before off-class drops
+    const mixedBag = [
+      createItemInstance('apprentice_staff', { id: 'it-wand', rarity: 'rare' }), // wizard-only
+      createItemInstance('ashwood_bow', { id: 'it-bow', rarity: 'rare' }), // ranger-only
+      createItemInstance('squire_hauberk', { id: 'it-vest', rarity: 'common' }), // universal All Classes
+      createItemInstance('iron_runeblade', { id: 'it-sword', rarity: 'uncommon' }) // knight-only
+    ];
+    const sortedForKnight = sortPlayerInventory(mixedBag, 'knight');
+    expect(sortedForKnight.map((it) => it.templateId)).toEqual([
+      'iron_runeblade',
+      'squire_hauberk',
+      'apprentice_staff',
+      'ashwood_bow'
+    ]);
+
+    const sortedForRanger = sortPlayerInventory(mixedBag, 'ranger');
+    expect(sortedForRanger[0].templateId).toBe('ashwood_bow');
+    expect(sortedForRanger[1].templateId).toBe('squire_hauberk');
+  });
 });
+
 
 
 

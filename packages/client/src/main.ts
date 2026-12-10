@@ -107,6 +107,7 @@ import { WorldRenderer } from './renderer';
 import { SkillingMiniGameController } from './skillingMiniGame';
 import { SpriteAtlas } from './sprites';
 import { StarfallIntroOverlay } from './starfallIntro';
+import { StarfallSailCutsceneOverlay } from './starfallSailCutscene';
 import {
   getAbilityVisual,
   getClassBasicAttackIcon,
@@ -402,6 +403,15 @@ const starfallIntro = new StarfallIntroOverlay({
   skipBtn: document.getElementById('btn-starfall-intro-skip') as HTMLButtonElement
 });
 
+const starfallSailCutscene = new StarfallSailCutsceneOverlay({
+  overlay: document.getElementById('starfall-sail-overlay')!,
+  canvas: document.getElementById('starfall-sail-canvas') as HTMLCanvasElement,
+  kickerEl: document.getElementById('starfall-sail-kicker')!,
+  titleEl: document.getElementById('starfall-sail-title')!,
+  subEl: document.getElementById('starfall-sail-sub')!,
+  skipBtn: document.getElementById('btn-starfall-sail-skip') as HTMLButtonElement
+});
+
 interface PendingToolSwapPrompt {
   nodeId: string;
   nodeName: string;
@@ -437,6 +447,7 @@ let tutorialTrackerDragState: {
 } | null = null;
 let hoveredDockTutorialEntry: TutorialDockEntryId | null = null;
 let pinnedTutorialArrowMenu: TutorialDockEntryId | null = null;
+let tutorialAbilitiesInspected = false;
 let tutorialArrowRafId: number | null = null;
 let tutorialArrowFollowupTimer: number | null = null;
 let lastChimingReadyCheckId: string | null = null;
@@ -503,7 +514,39 @@ function isDockButtonCoveredByWindow(rect: DOMRect): boolean {
   return false;
 }
 
+function clearTutorialInWinTargets(): void {
+  document.querySelectorAll('.tutorial-inwin-target').forEach((el) => {
+    el.classList.remove('tutorial-inwin-target');
+  });
+}
+
+function isRectCoveredByAnyWindow(rect: DOMRect, ignoreWindowId?: ModalId): boolean {
+  const cx = rect.left + rect.width * 0.5;
+  const cy = rect.top + rect.height * 0.5;
+  for (const win of openWindows.values()) {
+    if (ignoreWindowId && win.id === ignoreWindowId) continue;
+    const wr = win.el.getBoundingClientRect();
+    if (cx >= wr.left && cx <= wr.right && cy >= wr.top && cy <= wr.bottom) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isPointCoveredByHigherWindow(win: FloatingWindowEntry, cx: number, cy: number): boolean {
+  for (const other of openWindows.values()) {
+    if (other.id === win.id || other.zIndex <= win.zIndex) continue;
+    const wr = other.el.getBoundingClientRect();
+    if (cx >= wr.left && cx <= wr.right && cy >= wr.top && cy <= wr.bottom) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function renderTutorialGuideArrows(): void {
+  clearTutorialInWinTargets();
+
   if (!isOnActiveTutorial() || !selfPlayer?.tutorial) {
     if (!tutorialArrowLayer.hidden || tutorialArrowLayer.innerHTML) {
       tutorialArrowLayer.hidden = true;
@@ -532,80 +575,283 @@ function renderTutorialGuideArrows(): void {
     pinnedTutorialArrowMenu = null;
   }
 
-  let targetEntries: TutorialDockEntryId[] = [];
-  if (pinnedTutorialArrowMenu) {
-    targetEntries = [pinnedTutorialArrowMenu];
-  } else if (!readyToAck) {
-    targetEntries = req.requiredMenus.filter((m) => !visited.has(m));
-    if (
-      targetEntries.length === 0 &&
-      req.requiresSkillGuide &&
-      !tut.skillGuideOpened &&
-      !openWindows.has('skills')
-    ) {
-      targetEntries = ['skills'];
-    }
-  }
-
-  if (targetEntries.length === 0) {
-    if (!tutorialArrowLayer.hidden || tutorialArrowLayer.innerHTML) {
-      tutorialArrowLayer.hidden = true;
-      tutorialArrowLayer.innerHTML = '';
-    }
-    return;
-  }
-
   const arrowUpUrl = getPixelIconDataUrl('arrow_up');
   const arrowDownUrl = getPixelIconDataUrl('arrow_down');
+  const vw = window.innerWidth || 800;
+  const vh = window.innerHeight || 600;
   const fragments: string[] = [];
 
-  const addMenuToggleArrow = (tagText: string): void => {
-    const r = btnMenuToggle.getBoundingClientRect();
-    if (r.width <= 0 || r.height <= 0) return;
-    const x = Math.round(r.left + r.width * 0.5);
-    const y = Math.round(r.bottom + 5);
+  const clampArrowX = (x: number): number => Math.round(Math.max(58, Math.min(vw - 58, x)));
+
+  const pushDownArrow = (x: number, y: number, tagText: string, targetKey: string, extraCls = ''): void => {
+    const cx = clampArrowX(x);
+    const cy = Math.round(Math.max(44, Math.min(vh - 14, y)));
     fragments.push(`
-      <div class="tutorial-guide-arrow is-up" data-arrow-target="menu-toggle" style="left:${x}px;top:${y}px;">
-        <img src="${arrowUpUrl}" alt="" class="tutorial-arrow-img" draggable="false" />
-        <span class="tutorial-arrow-tag">${escapeHudHtml(tagText)}</span>
+      <div class="tutorial-guide-arrow is-down${extraCls ? ` ${extraCls}` : ''}" data-arrow-target="${escapeHudHtml(targetKey)}" style="left:${cx}px;top:${cy}px;">
+        ${tagText ? `<span class="tutorial-arrow-tag">${escapeHudHtml(tagText)}</span>` : ''}
+        <img src="${arrowDownUrl}" alt="" class="tutorial-arrow-img" draggable="false" />
       </div>
     `);
   };
 
-  if (!isMenuDockOpen) {
-    const firstGuide = TUTORIAL_MENU_GUIDES[targetEntries[0]];
-    const label = targetEntries.length === 1 ? `Menu → ${firstGuide.label}` : 'Open ☰ Menu';
-    addMenuToggleArrow(label);
-  } else {
-    const visibleTargets: Array<{ entryId: TutorialDockEntryId; rect: DOMRect }> = [];
-    let anyCovered = false;
-    for (const entryId of targetEntries) {
-      const btn = getDockButtonForTutorialEntry(entryId);
-      if (!btn) continue;
-      const r = btn.getBoundingClientRect();
-      if (r.width <= 0 || r.height <= 0) continue;
-      if (isDockButtonCoveredByWindow(r)) {
-        anyCovered = true;
-        continue;
+  const pushUpArrow = (x: number, y: number, tagText: string, targetKey: string, extraCls = ''): void => {
+    const cx = clampArrowX(x);
+    const cy = Math.round(Math.max(8, Math.min(vh - 54, y)));
+    fragments.push(`
+      <div class="tutorial-guide-arrow is-up${extraCls ? ` ${extraCls}` : ''}" data-arrow-target="${escapeHudHtml(targetKey)}" style="left:${cx}px;top:${cy}px;">
+        <img src="${arrowUpUrl}" alt="" class="tutorial-arrow-img" draggable="false" />
+        ${tagText ? `<span class="tutorial-arrow-tag">${escapeHudHtml(tagText)}</span>` : ''}
+      </div>
+    `);
+  };
+
+  const addElementArrow = (
+    el: HTMLElement,
+    tagText: string,
+    targetKey: string,
+    scrollContainer?: HTMLElement,
+    scrollDownTag?: string,
+    ownerWin?: FloatingWindowEntry
+  ): boolean => {
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return false;
+    el.classList.add('tutorial-inwin-target');
+
+    if (scrollContainer) {
+      const sr = scrollContainer.getBoundingClientRect();
+      if (sr.width <= 0 || sr.height <= 0) return false;
+      const visibleTop = Math.max(r.top, sr.top);
+      const visibleBottom = Math.min(r.bottom, sr.bottom);
+      const visibleH = visibleBottom - visibleTop;
+
+      if (r.top >= sr.bottom - 10 || (visibleH < Math.min(18, r.height * 0.4) && r.top > sr.top)) {
+        const sx = sr.left + sr.width * 0.5;
+        const sy = sr.bottom - 10;
+        if (ownerWin && isPointCoveredByHigherWindow(ownerWin, sx, sy)) return false;
+        pushDownArrow(sx, sy, scrollDownTag ?? 'Scroll Down ↓', `${targetKey}-scroll-down`, 'is-inwin is-spotlight');
+        return true;
       }
-      visibleTargets.push({ entryId, rect: r });
+      if (r.bottom <= sr.top + 10 || (visibleH < Math.min(18, r.height * 0.4) && r.bottom < sr.bottom)) {
+        const sx = sr.left + sr.width * 0.5;
+        const sy = sr.top + 8;
+        if (ownerWin && isPointCoveredByHigherWindow(ownerWin, sx, sy)) return false;
+        pushUpArrow(sx, sy, 'Scroll Up ↑', `${targetKey}-scroll-up`, 'is-inwin is-spotlight');
+        return true;
+      }
     }
 
-    if (visibleTargets.length === 0 && anyCovered) {
-      addMenuToggleArrow('Show ☰ Menu');
+    const cx = r.left + r.width * 0.5;
+    const cy = r.top + r.height * 0.5;
+    if (ownerWin && isPointCoveredByHigherWindow(ownerWin, cx, cy)) return false;
+
+    const minTopHeadroom = scrollContainer ? Math.max(54, scrollContainer.getBoundingClientRect().top + 38) : 56;
+    if (r.top >= minTopHeadroom) {
+      pushDownArrow(cx, r.top + 4, tagText, targetKey, 'is-inwin is-spotlight');
     } else {
-      for (const { entryId, rect } of visibleTargets) {
-        const x = Math.round(rect.left + rect.width * 0.5);
-        const y = Math.round(rect.top + 8);
-        const isSpotlight = pinnedTutorialArrowMenu === entryId;
-        const showHereTag = isSpotlight && rect.top >= 46;
-        const tagText = `${TUTORIAL_MENU_GUIDES[entryId].label}!`;
-        fragments.push(`
-          <div class="tutorial-guide-arrow is-down${isSpotlight ? ' is-spotlight' : ''}" data-arrow-target="${entryId}" style="left:${x}px;top:${y}px;">
-            ${showHereTag ? `<span class="tutorial-arrow-tag">${escapeHudHtml(tagText)}</span>` : ''}
-            <img src="${arrowDownUrl}" alt="" class="tutorial-arrow-img" draggable="false" />
-          </div>
-        `);
+      pushUpArrow(cx, r.bottom + 4, tagText, targetKey, 'is-inwin is-spotlight');
+    }
+    return true;
+  };
+
+  // 1. In-Menu Interactive Button Guides (when user hasn't pinned a specific Dock icon)
+  let inMenuGuided = false;
+  if (!pinnedTutorialArrowMenu) {
+    if (tut.step === 'menu_skills' && !tut.skillGuideOpened) {
+      const skillsWin = openWindows.get('skills');
+      if (skillsWin) {
+        if (skillsTab !== 'skills') {
+          const tabBtn = skillsWin.bodyEl.querySelector<HTMLElement>('#tab-skills-main');
+          if (tabBtn) {
+            inMenuGuided = addElementArrow(tabBtn, 'Skills Tab!', 'inwin-skills-tab', undefined, undefined, skillsWin);
+          }
+        } else {
+          const fishingCard =
+            skillsWin.bodyEl.querySelector<HTMLElement>('[data-open-skill-guide="fishing"]') ??
+            skillsWin.bodyEl.querySelector<HTMLElement>('[data-open-skill-guide]');
+          if (fishingCard) {
+            const isFishing = fishingCard.dataset.openSkillGuide === 'fishing';
+            inMenuGuided = addElementArrow(
+              fishingCard,
+              isFishing ? 'Tap Fishing!' : 'Tap a Skill!',
+              'inwin-skill-guide',
+              skillsWin.scrollEl,
+              isFishing ? 'Scroll to Fishing ↓' : 'Scroll to Skills ↓',
+              skillsWin
+            );
+          }
+        }
+      }
+    } else if (tut.step === 'menu_stats') {
+      const talentsWin = openWindows.get('talents');
+      if (talentsWin) {
+        if ((selfPlayer.unspentSp ?? 0) > 0) {
+          if (talentsTab !== 'tree') {
+            const treeTab = talentsWin.bodyEl.querySelector<HTMLElement>('#tab-talents-tree');
+            if (treeTab) {
+              inMenuGuided = addElementArrow(treeTab, 'Ability Tree!', 'inwin-ability-tree-tab', undefined, undefined, talentsWin);
+            }
+          } else {
+            const allocBtn = talentsWin.bodyEl.querySelector<HTMLElement>('[data-alloc-sp]:not([disabled])');
+            if (allocBtn) {
+              inMenuGuided = addElementArrow(
+                allocBtn,
+                'Spend Free Pt!',
+                'inwin-alloc-ability',
+                talentsWin.scrollEl,
+                'Scroll to Upgrade ↓',
+                talentsWin
+              );
+            }
+          }
+        } else if ((selfPlayer.unspentAp ?? 0) > 0) {
+          if (talentsTab !== 'stats') {
+            const statsTab = talentsWin.bodyEl.querySelector<HTMLElement>('#tab-talents-stats');
+            if (statsTab) {
+              inMenuGuided = addElementArrow(statsTab, 'Stats Tab!', 'inwin-stats-tab', undefined, undefined, talentsWin);
+            }
+          } else {
+            const statBtn =
+              talentsWin.bodyEl.querySelector<HTMLElement>('[data-alloc-ap]:not([disabled])') ??
+              talentsWin.bodyEl.querySelector<HTMLElement>('#btn-auto-ap:not([disabled])');
+            if (statBtn) {
+              inMenuGuided = addElementArrow(
+                statBtn,
+                'Spend Stat Pt!',
+                'inwin-alloc-stat',
+                talentsWin.scrollEl,
+                'Scroll to Stats ↓',
+                talentsWin
+              );
+            }
+          }
+        }
+      }
+    } else if (tut.step === 'menu_abilities' && !tutorialAbilitiesInspected) {
+      const spellsWin = openWindows.get('spells');
+      if (spellsWin) {
+        const abilityCard = spellsWin.bodyEl.querySelector<HTMLElement>(
+          '.ab-palette-card:not(.locked):not([disabled]), [data-inspect-spell]:not(.is-dimmed)'
+        );
+        if (abilityCard) {
+          inMenuGuided = addElementArrow(
+            abilityCard,
+            'Tap an Ability!',
+            'inwin-ability-card',
+            spellsWin.scrollEl,
+            'Scroll to Abilities ↓',
+            spellsWin
+          );
+        }
+      }
+    } else if (tut.step === 'menu_gear_bag') {
+      const invWin = openWindows.get('inventory');
+      const charWin = openWindows.get('character');
+      if (invWin && !visited.has('character') && !invWin.companionBtn.hidden) {
+        inMenuGuided = addElementArrow(
+          invWin.companionBtn,
+          'Tap + Character!',
+          'inwin-companion-character',
+          undefined,
+          undefined,
+          invWin
+        );
+      } else if (charWin && !visited.has('inventory') && !charWin.companionBtn.hidden) {
+        inMenuGuided = addElementArrow(
+          charWin.companionBtn,
+          'Tap + Bag!',
+          'inwin-companion-bag',
+          undefined,
+          undefined,
+          charWin
+        );
+      }
+    }
+  }
+
+  // 2. Menu Dock Discovery Arrows (unvisited menus or pinned icon)
+  if (!inMenuGuided) {
+    let targetEntries: TutorialDockEntryId[] = [];
+    if (pinnedTutorialArrowMenu) {
+      targetEntries = [pinnedTutorialArrowMenu];
+    } else if (!readyToAck) {
+      targetEntries = req.requiredMenus.filter((m) => !visited.has(m));
+      if (
+        targetEntries.length === 0 &&
+        req.requiresSkillGuide &&
+        !tut.skillGuideOpened &&
+        !openWindows.has('skills')
+      ) {
+        targetEntries = ['skills'];
+      }
+    }
+
+    const addMenuToggleArrow = (tagText: string): void => {
+      const r = btnMenuToggle.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return;
+      const x = Math.round(r.left + r.width * 0.5);
+      const y = Math.round(r.bottom + 5);
+      fragments.push(`
+        <div class="tutorial-guide-arrow is-up" data-arrow-target="menu-toggle" style="left:${x}px;top:${y}px;">
+          <img src="${arrowUpUrl}" alt="" class="tutorial-arrow-img" draggable="false" />
+          <span class="tutorial-arrow-tag">${escapeHudHtml(tagText)}</span>
+        </div>
+      `);
+    };
+
+    if (targetEntries.length > 0) {
+      if (!isMenuDockOpen) {
+        const firstGuide = TUTORIAL_MENU_GUIDES[targetEntries[0]];
+        const label = targetEntries.length === 1 ? `Menu → ${firstGuide.label}` : 'Open ☰ Menu';
+        addMenuToggleArrow(label);
+      } else {
+        const visibleTargets: Array<{ entryId: TutorialDockEntryId; rect: DOMRect }> = [];
+        let anyCovered = false;
+        for (const entryId of targetEntries) {
+          const btn = getDockButtonForTutorialEntry(entryId);
+          if (!btn) continue;
+          const r = btn.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) continue;
+          if (isDockButtonCoveredByWindow(r)) {
+            anyCovered = true;
+            continue;
+          }
+          visibleTargets.push({ entryId, rect: r });
+        }
+
+        if (visibleTargets.length === 0 && anyCovered) {
+          addMenuToggleArrow('Show ☰ Menu');
+        } else {
+          for (const { entryId, rect } of visibleTargets) {
+            const x = Math.round(rect.left + rect.width * 0.5);
+            const y = Math.round(rect.top + 8);
+            const isSpotlight = pinnedTutorialArrowMenu === entryId;
+            const showHereTag = isSpotlight && rect.top >= 46;
+            const tagText = `${TUTORIAL_MENU_GUIDES[entryId].label}!`;
+            fragments.push(`
+              <div class="tutorial-guide-arrow is-down${isSpotlight ? ' is-spotlight' : ''}" data-arrow-target="${entryId}" style="left:${x}px;top:${y}px;">
+                ${showHereTag ? `<span class="tutorial-arrow-tag">${escapeHudHtml(tagText)}</span>` : ''}
+                <img src="${arrowDownUrl}" alt="" class="tutorial-arrow-img" draggable="false" />
+              </div>
+            `);
+          }
+        }
+      }
+    } else if (readyToAck) {
+      // 3. All subtasks complete — guide user to close blocking menu or tap Next Lesson!
+      const ackBtn = tutorialTracker.querySelector<HTMLButtonElement>('[data-tutorial-ack-step]:not([disabled])');
+      if (ackBtn) {
+        const ackRect = ackBtn.getBoundingClientRect();
+        const trackerCovered = ackRect.width <= 0 || ackRect.height <= 0 || isRectCoveredByAnyWindow(ackRect);
+        if (trackerCovered) {
+          const topId = getTopmostWindowId();
+          const topWin = topId ? openWindows.get(topId) : null;
+          const closeBtn = topWin?.el.querySelector<HTMLElement>('.window-x-btn');
+          if (closeBtn) {
+            addElementArrow(closeBtn, 'Close Menu!', 'inwin-close-menu', undefined, undefined, topWin ?? undefined);
+          }
+        } else {
+          addElementArrow(ackBtn, 'Next Lesson!', 'tracker-next-lesson');
+        }
       }
     }
   }
@@ -696,12 +942,14 @@ window.addEventListener('pointermove', (ev) => {
   tutorialTrackerDragPos = { left: nextLeft, top: nextTop };
   tutorialTracker.style.left = `${nextLeft}px`;
   tutorialTracker.style.top = `${nextTop}px`;
+  scheduleTutorialArrowSync();
 });
 
 const finishTutorialTrackerDrag = (ev: PointerEvent): void => {
   if (!tutorialTrackerDragState || ev.pointerId !== tutorialTrackerDragState.pointerId) return;
   tutorialTrackerDragState = null;
   tutorialTracker.classList.remove('is-dragging');
+  scheduleTutorialArrowSync();
 };
 window.addEventListener('pointerup', finishTutorialTrackerDrag);
 window.addEventListener('pointercancel', finishTutorialTrackerDrag);
@@ -712,11 +960,13 @@ tutorialTracker.addEventListener('dblclick', (ev) => {
   if (target.closest('[data-tutorial-drag-handle]') && tutorialTrackerDragPos) {
     ev.stopPropagation();
     resetTutorialTrackerPosition();
+    scheduleTutorialArrowSync();
   }
 });
 
 window.addEventListener('resize', () => {
   clampTutorialTrackerPosition();
+  scheduleTutorialArrowSync();
 });
 
 tutorialTracker.addEventListener('click', (ev) => {
@@ -957,6 +1207,7 @@ function updateTutorialTracker(): void {
   if (!sameStep) {
     savedTutorialListScrollTop = 0;
     pinnedTutorialArrowMenu = null;
+    tutorialAbilitiesInspected = false;
   }
   lastTutorialTrackerStep = tut.step;
 
@@ -2484,6 +2735,7 @@ async function returnToCharacterSelect(): Promise<void> {
   tutorialTracker.innerHTML = '';
   resetTutorialTrackerPosition();
   starfallIntro.hideImmediate();
+  starfallSailCutscene.hideImmediate();
   pendingStarfallIntroCharId = null;
   lastToolSwapSig = '';
   lastReadyCheckSig = '';
@@ -2494,6 +2746,8 @@ async function returnToCharacterSelect(): Promise<void> {
   tutorialTrackerCollapsed = false;
   hoveredDockTutorialEntry = null;
   pinnedTutorialArrowMenu = null;
+  tutorialAbilitiesInspected = false;
+  clearTutorialInWinTargets();
   tutorialArrowLayer.hidden = true;
   tutorialArrowLayer.innerHTML = '';
   syncTutorialMenuDockUi(true);
@@ -2679,12 +2933,19 @@ network.subscribe((msg: ServerMessage) => {
       break;
     }
 
-    case 'zone_change':
+    case 'zone_change': {
+      const prevZoneId = currentMap?.id ?? selfPlayer?.zoneId ?? null;
+      const sailedFromTutorial =
+        prevZoneId === TUTORIAL_ISLAND_ZONE_ID && msg.map.id === 'valenhold';
       skillingUi.hideFishing();
       skillingUi.setWoodcutState(null);
       hidePlayerActionPopover();
       hideSignpostPopover();
       activeToolSwapPrompt = null;
+      if (sailedFromTutorial) {
+        starfallIntro.hideImmediate();
+        closeGameModal();
+      }
       selfPlayer = msg.player;
       currentMap = msg.map;
       renderer.self = msg.player;
@@ -2692,11 +2953,19 @@ network.subscribe((msg: ServerMessage) => {
       renderer.resetCamera(msg.player.x, msg.player.y);
       music.setZone(msg.map.id);
       audio.playZoneTransition();
-      triggerZoneTransition(msg.map.name, msg.map.subtitle, msg.map.id);
+      if (sailedFromTutorial) {
+        starfallSailCutscene.show(msg.player);
+      } else {
+        triggerZoneTransition(msg.map.name, msg.map.subtitle, msg.map.id);
+      }
       syncMusicUi();
       updateHud();
-      showToast(`Entered ${msg.map.name}`, 'info');
+      showToast(
+        sailedFromTutorial ? 'Arrived at Valenhold Haven Harbor!' : `Entered ${msg.map.name}`,
+        'info'
+      );
       break;
+    }
 
     case 'state': {
       const prevTradeId = activeTrade?.id ?? null;
@@ -3359,7 +3628,7 @@ function useQuickConsumable(slotIndex: 0 | 1): void {
 }
 
 window.addEventListener('keydown', (ev) => {
-  if (!selfPlayer || starfallIntro.isActive()) return;
+  if (!selfPlayer || starfallIntro.isActive() || starfallSailCutscene.isActive()) return;
   if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT') return;
 
   const key = ev.key.toLowerCase();
@@ -4461,6 +4730,9 @@ function focusWindow(id: ModalId): void {
   activeSurface = id;
   lastFocusedWindowId = id;
   syncDockActiveStates();
+  if (isOnActiveTutorial()) {
+    scheduleTutorialArrowSync();
+  }
 }
 
 function openGameModal(id: ModalId): void {
@@ -4547,6 +4819,15 @@ function openGameModal(id: ModalId): void {
 
   const scrollEl = document.createElement('div');
   scrollEl.className = 'rpg-window-scroll';
+  scrollEl.addEventListener(
+    'scroll',
+    () => {
+      if (isOnActiveTutorial()) {
+        scheduleTutorialArrowSync();
+      }
+    },
+    { passive: true }
+  );
 
   const tutorialGuideEl = document.createElement('div');
   tutorialGuideEl.className = 'tutorial-window-guide-slot';
@@ -4585,6 +4866,7 @@ function openGameModal(id: ModalId): void {
       entry.tutorialGuideCollapsed = !entry.tutorialGuideCollapsed;
       hapticTap(false);
       renderTutorialWindowGuide(entry);
+      scheduleTutorialArrowSync();
     }
   });
 
@@ -4594,6 +4876,18 @@ function openGameModal(id: ModalId): void {
       const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-open-skill-guide]');
       if (btn?.dataset.openSkillGuide) {
         network.send({ type: 'tutorial_skill_guide_opened' });
+        scheduleTutorialArrowSync();
+      }
+    });
+  } else if (id === 'spells') {
+    bodyEl.addEventListener('click', (ev) => {
+      if (!isOnActiveTutorial() || tutorialAbilitiesInspected) return;
+      const card = (ev.target as HTMLElement | null)?.closest<HTMLElement>(
+        '.ab-palette-card, [data-inspect-spell]'
+      );
+      if (card) {
+        tutorialAbilitiesInspected = true;
+        scheduleTutorialArrowSync();
       }
     });
   }
@@ -5071,6 +5365,9 @@ function renderGameWindow(id: ModalId): void {
         nextChat.setSelectionRange(preservedChat.start, preservedChat.end);
       }
     }
+  }
+  if (isOnActiveTutorial()) {
+    scheduleTutorialArrowSync();
   }
 }
 

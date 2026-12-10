@@ -71,6 +71,7 @@ import {
   PLAYER_SPEED_TILES_PER_SEC,
   TUTORIAL_ISLAND_BLUEPRINT,
   TUTORIAL_ISLAND_ZONE_ID,
+  VALENHOLD_HARBOR_SPAWN,
   type ZoneBlueprint
 } from './maps.js';
 import { getMonsterWalkSpeed, MONSTER_IDLE_WALK_SPEED, MONSTER_TEMPLATES } from './monsters.js';
@@ -4474,7 +4475,7 @@ export class GameWorld {
       sp.send({ type: 'toast', text: 'Your Bag is already neat and tidy.', tone: 'info' });
       return;
     }
-    sp.state.inventory = sortPlayerInventory(sp.state.inventory);
+    sp.state.inventory = sortPlayerInventory(sp.state.inventory, sp.state.classId);
     sp.dirtySave = true;
     sp.send({
       type: 'toast',
@@ -5598,7 +5599,7 @@ export class GameWorld {
       sp.send({ type: 'toast', text: 'Bank Vault is already tidy.', tone: 'info' });
       return;
     }
-    sp.state.bank = sortPlayerInventory(sp.state.bank);
+    sp.state.bank = sortPlayerInventory(sp.state.bank, sp.state.classId);
     sp.dirtySave = true;
     this.recomputeVitals(sp.state, nowMs);
     sp.send({
@@ -7857,14 +7858,15 @@ export class GameWorld {
     sp.state.hp = sp.state.maxHp;
     sp.state.mp = sp.state.maxMp;
 
-    const town = OVERWORLD_BLUEPRINTS.valenhold.map;
-    this.teleportPlayer(sp, 'valenhold', town.spawnX, town.spawnY, nowMs);
+    const dockX = VALENHOLD_HARBOR_SPAWN.x;
+    const dockY = VALENHOLD_HARBOR_SPAWN.y;
+    this.teleportPlayer(sp, 'valenhold', dockX, dockY, nowMs);
     this.emitEffect('valenhold', {
       kind: 'levelup',
-      fromX: town.spawnX,
-      fromY: town.spawnY,
-      toX: town.spawnX,
-      toY: town.spawnY,
+      fromX: dockX,
+      fromY: dockY,
+      toX: dockX,
+      toY: dockY,
       text: skipped ? 'WELCOME TO VALENHOLD!' : 'ISLE GRADUATE! +60g',
       color: '#fde047',
       timestamp: nowMs
