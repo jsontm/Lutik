@@ -22,7 +22,12 @@ import {
   SUBCLASS_DEFS
 } from './skillTree.js';
 import { getSpellsForClass, isSpellUnlockedForPlayer, SPELLS } from './spells.js';
-import { isValidTutorialMenuId, isValidTutorialStepId } from './tutorialGuide.js';
+import {
+  isTutorialTownNpcId,
+  isValenholdTutorialStep,
+  isValidTutorialMenuId,
+  isValidTutorialStepId
+} from './tutorialGuide.js';
 import {
   MAX_GEAR_LOADOUTS,
   type ClassId,
@@ -166,12 +171,17 @@ export function sanitizeName(raw: string): string {
 }
 
 export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
-  // Tutorial Island one-way invariant: only heroes with an active incomplete tutorial may remain on Starfall Isle.
-  // Existing mainland heroes and anyone who graduated/skipped are locked out of returning permanently.
-  const canBeOnTutorial =
-    parsed.zoneId === TUTORIAL_ISLAND_ZONE_ID && Boolean(parsed.tutorial && !parsed.tutorial.completed);
-  if (canBeOnTutorial) {
-    const rawStep = parsed.tutorial?.step as string | undefined;
+  // Tutorial Island one-way invariant: only heroes with an active incomplete Starfall Isle step may remain on Starfall Isle.
+  // Once a hero sails to Valenhold Haven, they continue with the Valenhold Town Tour (town_* steps) while permanently locked out of Starfall Isle.
+  const rawStep = parsed.tutorial?.step as string | undefined;
+  const isIncomplete = Boolean(parsed.tutorial && !parsed.tutorial.completed);
+  const rawTownVisited = Array.isArray(parsed.tutorial?.visitedTownNpcs) ? parsed.tutorial.visitedTownNpcs : [];
+  const visitedTownNpcs = Array.from(new Set(rawTownVisited.filter((id) => isTutorialTownNpcId(id))));
+  const canBeOnTutorialIsland =
+    parsed.zoneId === TUTORIAL_ISLAND_ZONE_ID && isIncomplete && !isValenholdTutorialStep(rawStep);
+  const isOnValenholdTownTour = isIncomplete && isValenholdTutorialStep(rawStep);
+
+  if (canBeOnTutorialIsland) {
     const normalizedStep =
       rawStep === 'skills'
         ? 'gather'
@@ -213,10 +223,29 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
       abilityUsed: Boolean(parsed.tutorial?.abilityUsed),
       skillPracticed: Boolean(parsed.tutorial?.skillPracticed),
       visitedMenus,
-      skillGuideOpened: Boolean(parsed.tutorial?.skillGuideOpened)
+      skillGuideOpened: Boolean(parsed.tutorial?.skillGuideOpened),
+      visitedTownNpcs
     };
   } else {
-    if (!parsed.tutorial || !parsed.tutorial.completed) {
+    if (isOnValenholdTownTour && isValidTutorialStepId(rawStep)) {
+      parsed.tutorial = {
+        completed: false,
+        skipped: false,
+        step: rawStep,
+        movedTiles: parsed.tutorial?.movedTiles ?? 0,
+        movedDirs: Array.isArray(parsed.tutorial?.movedDirs) ? [...parsed.tutorial.movedDirs] : [],
+        attacksLanded: parsed.tutorial?.attacksLanded ?? 0,
+        moveAbilityUsed: Boolean(parsed.tutorial?.moveAbilityUsed),
+        combatAbilityHits: parsed.tutorial?.combatAbilityHits ?? 0,
+        abilityUsed: Boolean(parsed.tutorial?.abilityUsed),
+        skillPracticed: Boolean(parsed.tutorial?.skillPracticed),
+        visitedMenus: Array.isArray(parsed.tutorial?.visitedMenus)
+          ? parsed.tutorial.visitedMenus.filter((m) => isValidTutorialMenuId(m))
+          : [],
+        skillGuideOpened: Boolean(parsed.tutorial?.skillGuideOpened),
+        visitedTownNpcs
+      };
+    } else if (!parsed.tutorial || !parsed.tutorial.completed) {
       parsed.tutorial = {
         completed: true,
         skipped: Boolean(parsed.tutorial?.skipped),
@@ -271,11 +300,11 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   if (!Array.isArray(parsed.slayerBlockedMonsters)) parsed.slayerBlockedMonsters = [];
   if (!Array.isArray(parsed.slayerUnlocks)) parsed.slayerUnlocks = [];
   if (!Array.isArray(parsed.discoveredZones)) {
-    parsed.discoveredZones = canBeOnTutorial ? [] : ['valenhold'];
+    parsed.discoveredZones = canBeOnTutorialIsland ? [] : ['valenhold'];
   }
   // Tutorial Island is never a fast-travel Waystone!
   parsed.discoveredZones = parsed.discoveredZones.filter((z) => z !== TUTORIAL_ISLAND_ZONE_ID);
-  if (!canBeOnTutorial) {
+  if (!canBeOnTutorialIsland) {
     if (!parsed.discoveredZones.includes('valenhold')) {
       parsed.discoveredZones.unshift('valenhold');
     }
@@ -540,7 +569,8 @@ export function createNewPlayer(
           abilityUsed: false,
           skillPracticed: false,
           visitedMenus: [],
-          skillGuideOpened: false
+          skillGuideOpened: false,
+          visitedTownNpcs: []
         }
       : {
           completed: true,

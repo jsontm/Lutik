@@ -302,6 +302,7 @@ import {
   type TrialArenaInfo,
   type TutorialMenuId,
   type TutorialStepId,
+  type TutorialTownNpcId,
   type UpgradeResult,
   type TutorialDirection,
   type WorldBossStatus,
@@ -311,13 +312,18 @@ import {
 import {
   getNextTutorialStep,
   isTutorialStepReadyToAck,
+  isTutorialTownNpcId,
+  isValenholdTutorialStep,
   isValidTutorialMenuId,
   isValidTutorialStepId,
   TUTORIAL_ATTACK_GOAL,
   TUTORIAL_COMBAT_ABILITY_GOAL,
   TUTORIAL_MOVE_DIR_THRESHOLD,
   TUTORIAL_MOVE_DIRECTIONS,
-  TUTORIAL_STEP_REQUIREMENTS
+  TUTORIAL_STEP_REQUIREMENTS,
+  TUTORIAL_TOWN_STOP_BY_NPC,
+  TUTORIAL_TOWN_STOP_BY_STEP,
+  TUTORIAL_TOWN_TOUR_STOPS
 } from './tutorialGuide.js';
 
 export const AUTO_GOLD_PICKUP_RADIUS = 1.5;
@@ -5749,9 +5755,13 @@ export class GameWorld {
     const dialogue = buildNpcDialogue(sp.state, npc);
     if (dialogue) {
       sp.send({ type: 'npc_dialogue', payload: dialogue });
-      return;
+    } else {
+      this.executeNpcService(sp, npc, nowMs);
     }
-    this.executeNpcService(sp, npc, nowMs);
+    if (isTutorialTownNpcId(npc.id)) {
+      const zone = this.getZoneForPlayer(sp);
+      this.advanceTutorialProgress(sp, zone, { kind: 'visit_town_npc', npcId: npc.id }, nowMs);
+    }
   }
 
   private executeNpcService(sp: ServerPlayer, npc: NpcState, nowMs: number): void {
@@ -7653,7 +7663,11 @@ export class GameWorld {
       menu_town_codex: `When you arrive in Valenhold Haven, visit the Royal Bank (Vaultkeeper Cedric), Orin's Smithy (Forge), Pet Sanctuary (Keeper Willow), and Grand Library (Archivist Aldous) in person!`,
       menu_social: `Explore all three Social & Guilds menus — Party (PQs, Rifts & Endless Trials), Guild (Lv.1–10 Realm Perks), and Friends (Inspect, Safe Trade & 1v1 Duels)!`,
       menu_system: `Last menu tour! Open both Chat & Pixel Emotes and Settings (Audio, Minimap, Weather, Loot Filter & HUD layout) — and note the Heroes 5-slot switcher!`,
-      depart: `Congratulations — you've completed every Starfall Isle Academy lesson! Walk east down the Harbor Pier and step aboard the moored sailboat to sail for Valenhold Haven (+60g & +100 XP). Once you dock, explore Valenhold's Royal Bank, Orin's Smithy (Forge), Pet Sanctuary, and Grand Library!`
+      depart: `Congratulations — you've completed every Starfall Isle Academy lesson! Walk east down the Harbor Pier and step aboard the moored sailboat to sail for Valenhold Haven (+60g & +100 XP), where a quick town tour awaits at the Pet Sanctuary, Royal Bank, Orin's Forge & Grand Library!`,
+      town_pet_sanctuary: `Walk north from Valenhold Harbor Dock to the Pet Sanctuary and speak with Keeper Willow!`,
+      town_bank: `Visit Vaultkeeper Cedric inside Valenhold Royal Bank!`,
+      town_forge: `Visit Orin the Forgemaster inside Orin's Smithy (Forge)!`,
+      town_library: `Visit Archivist Aldous inside Valenhold Grand Library!`
     };
     const choices: NpcDialogueChoice[] = [];
     if (step !== 'depart') {
@@ -7689,12 +7703,113 @@ export class GameWorld {
       | { kind: 'skills' }
       | { kind: 'visit_menu'; menuId: TutorialMenuId }
       | { kind: 'skill_guide' }
-      | { kind: 'ack_step'; step: TutorialStepId },
+      | { kind: 'ack_step'; step: TutorialStepId }
+      | { kind: 'visit_town_npc'; npcId: TutorialTownNpcId },
     nowMs: number
   ): void {
-    if (zone.id !== TUTORIAL_ISLAND_ZONE_ID) return;
     const tut = sp.state.tutorial;
     if (!tut || tut.completed) return;
+
+    // Part 2: Valenhold Haven Town Tour (Pet Sanctuary -> Royal Bank -> Orin's Forge -> Grand Library)
+    if (event.kind === 'visit_town_npc') {
+      if (!isValenholdTutorialStep(tut.step)) return;
+      if (!Array.isArray(tut.visitedTownNpcs)) tut.visitedTownNpcs = [];
+      const prevStep = tut.step;
+      let addedNew = false;
+      if (!tut.visitedTownNpcs.includes(event.npcId)) {
+        tut.visitedTownNpcs.push(event.npcId);
+        addedNew = true;
+      }
+
+      // Advance cleanly through sequential stops (auto-skipping any stops already visited early!)
+      let finishedTour = false;
+      while (isValenholdTutorialStep(tut.step)) {
+        const curStop = TUTORIAL_TOWN_STOP_BY_STEP[tut.step];
+        if (!curStop || !tut.visitedTownNpcs.includes(curStop.npcId)) break;
+        const nextStep = getNextTutorialStep(tut.step);
+        if (nextStep === tut.step) {
+          finishedTour = true;
+          break;
+        }
+        tut.step = nextStep;
+      }
+
+      if (finishedTour || TUTORIAL_TOWN_TOUR_STOPS.every((s) => tut.visitedTownNpcs!.includes(s.npcId))) {
+        tut.completed = true;
+        tut.step = 'town_library';
+        sp.state.gold += 100;
+        const leveledUp = grantCharacterXp(sp.state, 100);
+        sp.state.hp = sp.state.maxHp;
+        sp.state.mp = sp.state.maxMp;
+        sp.dirtySave = true;
+        this.emitEffect(zone.id, {
+          kind: 'levelup',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          text: 'TOWN TOUR COMPLETE! +100g',
+          color: '#fde047',
+          timestamp: nowMs
+        });
+        sp.send({
+          type: 'toast',
+          text: '★ Valenhold Town Tour complete! Earned +100g & +100 XP — you know every corner of Valenhold Haven. Good luck on your adventure!',
+          tone: 'success'
+        });
+        if (leveledUp) {
+          sp.send({ type: 'toast', text: `Level Up! Now Level ${sp.state.level}!`, tone: 'success' });
+        }
+        this.sendZoneSnapshotToPlayer(sp, nowMs);
+        void this.store.save(sp.state);
+        return;
+      }
+
+      if (tut.step !== prevStep) {
+        const nextStop = TUTORIAL_TOWN_STOP_BY_STEP[tut.step];
+        const doneStop = TUTORIAL_TOWN_STOP_BY_NPC[event.npcId];
+        sp.dirtySave = true;
+        this.emitEffect(zone.id, {
+          kind: 'levelup',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          text: nextStop ? `NEXT: ${nextStop.shortLabel.toUpperCase()}!` : 'STOP VISITED!',
+          color: nextStop?.accentColor ?? '#fde047',
+          timestamp: nowMs
+        });
+        sp.send({
+          type: 'toast',
+          text: nextStop
+            ? `✓ ${doneStop.placeName} visited (${tut.visitedTownNpcs.length}/${TUTORIAL_TOWN_TOUR_STOPS.length})! Next: exit south and visit ${nextStop.npcName} inside ${nextStop.placeName}.`
+            : `✓ ${doneStop.placeName} visited!`,
+          tone: 'success'
+        });
+        this.sendZoneSnapshotToPlayer(sp, nowMs);
+        void this.store.save(sp.state);
+        return;
+      }
+
+      if (addedNew) {
+        const visitedStop = TUTORIAL_TOWN_STOP_BY_NPC[event.npcId];
+        const curStop = TUTORIAL_TOWN_STOP_BY_STEP[tut.step];
+        sp.dirtySave = true;
+        sp.send({
+          type: 'toast',
+          text: curStop
+            ? `✓ ${visitedStop.placeName} checked off early (${tut.visitedTownNpcs.length}/${TUTORIAL_TOWN_TOUR_STOPS.length})! Next stop: ${curStop.npcName} at ${curStop.placeName}.`
+            : `✓ ${visitedStop.placeName} checked off!`,
+          tone: 'success'
+        });
+        this.sendZoneSnapshotToPlayer(sp, nowMs);
+        void this.store.save(sp.state);
+      }
+      return;
+    }
+
+    // Part 1: Starfall Isle Academy steps only progress while on Starfall Isle
+    if (zone.id !== TUTORIAL_ISLAND_ZONE_ID) return;
     if (!Array.isArray(tut.visitedMenus)) tut.visitedMenus = [];
     if (!Array.isArray(tut.movedDirs)) tut.movedDirs = [];
     if (!tut.movedDirDist) tut.movedDirDist = {};
@@ -7818,8 +7933,12 @@ export class GameWorld {
         menu_adventure: '✓ Gear & Bag mastered! Next: explore World Map (N), Quests (J) & Slayer.',
         menu_town_codex: '✓ Adventure menus mastered! Next: explore Social & Guilds (Party, Guild & Friends).',
         menu_social: '✓ Adventure menus mastered! Next: explore Social & Guilds (Party, Guild & Friends).',
-        menu_system: '✓ Social & Guilds mastered! Final menu tour: Chat, Settings & Heroes.',
-        depart: '✓ All Starfall Isle Academy lessons complete! Walk east down the pier and step onto the sailboat for +60g & +100 XP!'
+        menu_system: '✓ Social & Guilds mastered! Final Starfall menu tour: Chat, Settings & Heroes.',
+        depart: '✓ Starfall Isle Academy lessons complete! Walk east down the pier and step onto the sailboat for Valenhold Haven (+60g & +100 XP)!',
+        town_pet_sanctuary: '✓ Welcome to Valenhold Haven! Follow the golden beacon north to visit Keeper Willow at the Pet Sanctuary.',
+        town_bank: '✓ Pet Sanctuary visited! Next: walk north to Vaultkeeper Cedric inside Valenhold Royal Bank.',
+        town_forge: "✓ Royal Bank visited! Next: walk northeast to Orin the Forgemaster inside Orin's Smithy (Forge).",
+        town_library: '✓ Orin’s Forge visited! Final stop: cross Fountain Plaza southeast to Archivist Aldous inside Valenhold Grand Library.'
       };
       const bannerByStep: Record<TutorialStepId, string> = {
         move: '',
@@ -7835,7 +7954,11 @@ export class GameWorld {
         menu_town_codex: 'TOWN & DROPS!',
         menu_social: 'SOCIAL & GUILDS!',
         menu_system: 'CHAT & SETTINGS!',
-        depart: 'BOARD THE BOAT!'
+        depart: 'BOARD THE BOAT!',
+        town_pet_sanctuary: 'VISIT PET SANCTUARY!',
+        town_bank: 'VISIT ROYAL BANK!',
+        town_forge: "VISIT ORIN'S FORGE!",
+        town_library: 'VISIT GRAND LIBRARY!'
       };
       this.emitEffect(zone.id, {
         kind: 'levelup',
@@ -7858,8 +7981,20 @@ export class GameWorld {
   }
 
   private graduateFromTutorial(sp: ServerPlayer, skipped: boolean, nowMs: number): void {
-    if (sp.state.zoneId !== TUTORIAL_ISLAND_ZONE_ID) return;
     if (sp.state.tutorial?.completed) return;
+    if (skipped && sp.state.zoneId !== TUTORIAL_ISLAND_ZONE_ID && isValenholdTutorialStep(sp.state.tutorial?.step)) {
+      sp.state.tutorial = {
+        ...sp.state.tutorial!,
+        completed: true,
+        skipped: true
+      };
+      sp.dirtySave = true;
+      sp.send({ type: 'toast', text: 'Valenhold Town Tour skipped — explore freely!', tone: 'info' });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      void this.store.save(sp.state);
+      return;
+    }
+    if (sp.state.zoneId !== TUTORIAL_ISLAND_ZONE_ID) return;
     if (!skipped && sp.state.tutorial?.step !== 'depart') {
       sp.send({
         type: 'toast',
@@ -7870,9 +8005,9 @@ export class GameWorld {
     }
 
     sp.state.tutorial = {
-      completed: true,
+      completed: skipped,
       skipped,
-      step: 'depart',
+      step: skipped ? 'depart' : 'town_pet_sanctuary',
       movedTiles: sp.state.tutorial?.movedTiles ?? 0,
       movedDirs: [...(sp.state.tutorial?.movedDirs ?? [])],
       attacksLanded: sp.state.tutorial?.attacksLanded ?? 0,
@@ -7881,7 +8016,8 @@ export class GameWorld {
       abilityUsed: Boolean(sp.state.tutorial?.abilityUsed),
       skillPracticed: Boolean(sp.state.tutorial?.skillPracticed),
       visitedMenus: [...(sp.state.tutorial?.visitedMenus ?? [])],
-      skillGuideOpened: Boolean(sp.state.tutorial?.skillGuideOpened)
+      skillGuideOpened: Boolean(sp.state.tutorial?.skillGuideOpened),
+      visitedTownNpcs: []
     };
 
     if (!skipped) {
@@ -7908,7 +8044,7 @@ export class GameWorld {
       type: 'toast',
       text: skipped
         ? 'Skipped Tutorial Island — welcome to Valenhold Haven! (Starfall Isle is now permanently closed.)'
-        : 'Welcome to Valenhold Haven! Earned +60g & +100 XP for graduating Starfall Isle Academy!',
+        : 'Welcome to Valenhold Haven! (+60g & +100 XP) Follow the golden beacon north to tour the Pet Sanctuary, Royal Bank, Forge & Grand Library!',
       tone: 'success'
     });
     void this.store.save(sp.state);

@@ -605,7 +605,13 @@ export type TutorialStepId =
   | 'menu_town_codex'
   | 'menu_social'
   | 'menu_system'
-  | 'depart';
+  | 'depart'
+  | 'town_pet_sanctuary'
+  | 'town_bank'
+  | 'town_forge'
+  | 'town_library';
+
+export type TutorialTownNpcId = 'npc_pet_keeper' | 'npc_banker' | 'npc_blacksmith' | 'npc_librarian';
 
 export type TutorialMenuId =
   | 'character'
@@ -639,6 +645,8 @@ export interface PlayerTutorialState {
   skillPracticed?: boolean;
   visitedMenus?: TutorialMenuId[];
   skillGuideOpened?: boolean;
+  /** Valenhold Haven Town Tour NPCs already visited after sailing from Starfall Isle */
+  visitedTownNpcs?: TutorialTownNpcId[];
 }
 
 export type HairStyleId = 'classic' | 'spiky' | 'long' | 'hooded';

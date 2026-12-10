@@ -6936,12 +6936,12 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(bestiary.some((b) => b.templateId === 'caldera_infernal_behemoth' && b.primaryZoneTag === 'caldera_core')).toBe(true);
   });
 
-  it('runs the 13-step Starfall Isle Academy (4-dir walk, 6 dummy hits, split movement & aimed combat ability tasks, all-subtask menus & physical boat boarding), supports skipping, and blocks returning forever', async () => {
+  it('runs the 17-step Starfall Isle + Valenhold Town Tour tutorial (4-dir walk, combat, menus, boat boarding & 4 town NPCs), supports skipping, and blocks returning forever', async () => {
     // 1. Starfall Isle exists as a standalone blueprint and is excluded from the World Map & Bestiary
     expect(TUTORIAL_ISLAND_BLUEPRINT.map.id).toBe(TUTORIAL_ISLAND_ZONE_ID);
     expect(OVERWORLD_BLUEPRINTS[TUTORIAL_ISLAND_ZONE_ID]).toBeUndefined();
     expect(WORLD_MAP_ZONES.some((z) => z.id === TUTORIAL_ISLAND_ZONE_ID)).toBe(false);
-    expect(TUTORIAL_STEP_ORDER.length).toBe(13);
+    expect(TUTORIAL_STEP_ORDER.length).toBe(17);
     for (const stepId of TUTORIAL_STEP_ORDER) {
       expect(TUTORIAL_STEP_REQUIREMENTS[stepId].title.length).toBeLessThanOrEqual(20);
     }
@@ -7264,14 +7264,15 @@ describe('Lutik MMORPG Core Systems', () => {
     }
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, t);
     expect(ranger.zoneId).toBe('valenhold');
-    expect(ranger.tutorial?.completed).toBe(true);
+    expect(ranger.tutorial?.completed).toBe(false);
     expect(ranger.tutorial?.skipped).toBe(false);
+    expect(ranger.tutorial?.step).toBe('town_pet_sanctuary');
     expect(ranger.gold).toBe(goldBefore + 60);
     expect(ranger.xp).toBeGreaterThanOrEqual(xpBefore + 100);
     expect((ranger.discoveredZones ?? []).includes('valenhold')).toBe(true);
     expect((ranger.discoveredZones ?? []).includes(TUTORIAL_ISLAND_ZONE_ID)).toBe(false);
 
-    // STRICT ONE-WAY LOCKOUT: can NEVER return to Starfall Isle via fast_travel, teleport, or tampered save!
+    // STRICT ONE-WAY LOCKOUT (even while Valenhold Town Tour is still active!): can NEVER return to Starfall Isle!
     world.handleMessage(ranger.id, { type: 'fast_travel', targetZoneId: TUTORIAL_ISLAND_ZONE_ID }, t + 200);
     expect(ranger.zoneId).toBe('valenhold');
     const tamperedLoad = normalizeLoadedPlayer({
@@ -7280,9 +7281,67 @@ describe('Lutik MMORPG Core Systems', () => {
       discoveredZones: ['valenhold', TUTORIAL_ISLAND_ZONE_ID]
     });
     expect(tamperedLoad.zoneId).toBe('valenhold');
+    expect(tamperedLoad.tutorial?.completed).toBe(false);
+    expect(tamperedLoad.tutorial?.step).toBe('town_pet_sanctuary');
     expect((tamperedLoad.discoveredZones ?? []).includes(TUTORIAL_ISLAND_ZONE_ID)).toBe(false);
 
-    // Mid-tutorial skip: Wizard skips directly from Starfall Isle to Valenhold Haven cleanly
+    // Part 2 — Valenhold Haven Town Tour (Steps 14-17: Pet Sanctuary, Royal Bank, Orin's Forge, Grand Library)
+    const vh = OVERWORLD_BLUEPRINTS.valenhold.map;
+    const visitTownStop = (targetZoneId: string, npcId: string): void => {
+      const door = vh.portals.find((p) => p.targetZoneId === targetZoneId)!;
+      expect(door, `Missing Valenhold door to ${targetZoneId}`).toBeTruthy();
+      ranger.x = door.x;
+      ranger.y = door.y;
+      t += 900;
+      world.handleMessage(ranger.id, { type: 'use_portal', portalId: door.id }, t);
+      expect(ranger.zoneId).toBe(targetZoneId);
+      const npc = INTERIOR_BLUEPRINTS[targetZoneId]!.map.npcs.find((n) => n.id === npcId)!;
+      expect(npc, `Missing NPC ${npcId} in ${targetZoneId}`).toBeTruthy();
+      ranger.x = npc.x;
+      ranger.y = npc.y + 1;
+      t += 100;
+      world.handleMessage(ranger.id, { type: 'interact_npc', npcId }, t);
+      const exitDoor = INTERIOR_BLUEPRINTS[targetZoneId]!.map.portals[0];
+      ranger.x = exitDoor.x;
+      ranger.y = exitDoor.y;
+      t += 900;
+      world.handleMessage(ranger.id, { type: 'use_portal', portalId: exitDoor.id }, t);
+      expect(ranger.zoneId).toBe('valenhold');
+    };
+
+    // Out-of-order check: visiting Royal Bank early records npc_banker while keeping current step on Pet Sanctuary
+    visitTownStop('valenhold_bank', 'npc_banker');
+    expect(ranger.tutorial?.completed).toBe(false);
+    expect(ranger.tutorial?.step).toBe('town_pet_sanctuary');
+    expect(ranger.tutorial?.visitedTownNpcs).toContain('npc_banker');
+
+    // Visiting Keeper Willow inside Pet Sanctuary completes Pet Sanctuary AND auto-skips already-visited Royal Bank -> Orin's Forge!
+    visitTownStop('valenhold_pet_sanctuary', 'npc_pet_keeper');
+    expect(ranger.tutorial?.completed).toBe(false);
+    expect(ranger.tutorial?.step).toBe('town_forge');
+    expect(ranger.tutorial?.visitedTownNpcs).toEqual(expect.arrayContaining(['npc_banker', 'npc_pet_keeper']));
+
+    // Save/reload persistence mid-Town-Tour preserves step='town_forge' and visitedTownNpcs!
+    const reloadedMidTour = normalizeLoadedPlayer(structuredClone(ranger));
+    expect(reloadedMidTour.tutorial?.completed).toBe(false);
+    expect(reloadedMidTour.tutorial?.step).toBe('town_forge');
+    expect(reloadedMidTour.tutorial?.visitedTownNpcs).toEqual(expect.arrayContaining(['npc_banker', 'npc_pet_keeper']));
+
+    // Step 16/17: Visit Orin inside Orin's Smithy (Forge) -> advances to Grand Library
+    visitTownStop('valenhold_forge', 'npc_blacksmith');
+    expect(ranger.tutorial?.completed).toBe(false);
+    expect(ranger.tutorial?.step).toBe('town_library');
+
+    // Step 17/17: Visit Archivist Aldous inside Valenhold Grand Library -> completes entire Tutorial (+100g & +100 XP)!
+    const goldBeforeTourEnd = ranger.gold;
+    const totalXpBeforeTourEnd = ranger.xp + (ranger.level > 1 ? 300 : 0);
+    visitTownStop('valenhold_library', 'npc_librarian');
+    expect(ranger.tutorial?.completed).toBe(true);
+    expect(ranger.tutorial?.skipped).toBe(false);
+    expect(ranger.gold).toBe(goldBeforeTourEnd + 100);
+    expect(ranger.xp + (ranger.level > 1 ? 300 : 0)).toBeGreaterThanOrEqual(totalXpBeforeTourEnd + 100);
+
+    // Mid-tutorial skip: Wizard skips directly from Starfall Isle to Valenhold Haven cleanly (skips Town Tour too)
     const wizard = await world.addPlayer('SkipMage', 'wizard', () => {}, { startOnTutorial: true });
     expect(wizard.zoneId).toBe(TUTORIAL_ISLAND_ZONE_ID);
     expect(wizard.equipment.weapon?.templateId).toBe('toy_wand');

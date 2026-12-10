@@ -3,13 +3,23 @@ import type {
   TutorialDirection,
   TutorialDockEntryId,
   TutorialMenuId,
-  TutorialStepId
+  TutorialStepId,
+  TutorialTownNpcId
 } from './types.js';
 
 export const TUTORIAL_MOVE_DIRECTIONS: TutorialDirection[] = ['up', 'down', 'left', 'right'];
 export const TUTORIAL_MOVE_DIR_THRESHOLD = 0.4;
 export const TUTORIAL_ATTACK_GOAL = 6;
 export const TUTORIAL_COMBAT_ABILITY_GOAL = 3;
+
+export const VALENHOLD_TUTORIAL_STEPS: TutorialStepId[] = [
+  'town_pet_sanctuary',
+  'town_bank',
+  'town_forge',
+  'town_library'
+];
+
+export const VALENHOLD_TUTORIAL_STEP_SET = new Set<string>(VALENHOLD_TUTORIAL_STEPS);
 
 export const TUTORIAL_STEP_ORDER: TutorialStepId[] = [
   'move',
@@ -24,8 +34,134 @@ export const TUTORIAL_STEP_ORDER: TutorialStepId[] = [
   'menu_adventure',
   'menu_social',
   'menu_system',
-  'depart'
+  'depart',
+  'town_pet_sanctuary',
+  'town_bank',
+  'town_forge',
+  'town_library'
 ];
+
+export interface TutorialTownStopDef {
+  step: 'town_pet_sanctuary' | 'town_bank' | 'town_forge' | 'town_library';
+  npcId: TutorialTownNpcId;
+  npcName: string;
+  npcShortName: string;
+  placeName: string;
+  shortLabel: string;
+  interiorZoneId: string;
+  portalId: string;
+  modalId: 'pets' | 'bank' | 'forge' | 'codex';
+  iconKey: 'npc_pet_keeper' | 'npc_banker' | 'npc_blacksmith' | 'npc_librarian';
+  accentColor: string;
+  directionHint: string;
+  shortTip: string;
+  bullets: string[];
+}
+
+export const TUTORIAL_TOWN_TOUR_STOPS: TutorialTownStopDef[] = [
+  {
+    step: 'town_pet_sanctuary',
+    npcId: 'npc_pet_keeper',
+    npcName: 'Keeper Willow',
+    npcShortName: 'Willow',
+    placeName: 'Valenhold Pet Sanctuary',
+    shortLabel: 'Pet Sanctuary',
+    interiorZoneId: 'valenhold_pet_sanctuary',
+    portalId: 'portal_enter_valenhold_pet_sanctuary',
+    modalId: 'pets',
+    iconKey: 'npc_pet_keeper',
+    accentColor: '#4ade80',
+    directionHint: 'Walk north from the Harbor Dock to the emerald-roofed Pet Sanctuary.',
+    shortTip: 'Follower Pets & Royal Mounts',
+    bullets: [
+      'Follower Pets: Adopt loyal companions from Keeper Willow that automatically pick up loot and feed you your Q-slot potion when HP drops low.',
+      'Royal Stables: Adopt or swap steeds here for +30% to +50% movement speed across the realm.',
+      'Quick Ride Anywhere: Once you own a steed, mount or dismount anywhere via ☰ Menu → Mount (or press V).'
+    ]
+  },
+  {
+    step: 'town_bank',
+    npcId: 'npc_banker',
+    npcName: 'Vaultkeeper Cedric',
+    npcShortName: 'Cedric',
+    placeName: 'Valenhold Royal Bank',
+    shortLabel: 'Royal Bank',
+    interiorZoneId: 'valenhold_bank',
+    portalId: 'portal_enter_valenhold_bank',
+    modalId: 'bank',
+    iconKey: 'npc_banker',
+    accentColor: '#facc15',
+    directionHint: 'Head north past the west plaza to the grand marble Valenhold Royal Bank.',
+    shortTip: '60-slot Vault storage & Quick-Stack',
+    bullets: [
+      'Safe Vault Storage: Deposit spare class gear, scrolls, fish, ores, and herbs in your 60-slot vault (expandable to 80 slots via Guild Perks).',
+      'Quick-Stack & Auto-Sort: Click Quick-Stack to deposit matching stacks in one tap, or Sort Bank to organize gear by category and class.',
+      'In-Person Service: Return to Vaultkeeper Cedric inside the Royal Bank whenever you want to store or withdraw items.'
+    ]
+  },
+  {
+    step: 'town_forge',
+    npcId: 'npc_blacksmith',
+    npcName: 'Orin the Forgemaster',
+    npcShortName: 'Orin',
+    placeName: "Orin's Smithy (Forge)",
+    shortLabel: "Orin's Forge",
+    interiorZoneId: 'valenhold_forge',
+    portalId: 'portal_enter_valenhold_forge',
+    modalId: 'forge',
+    iconKey: 'npc_blacksmith',
+    accentColor: '#fb923c',
+    directionHint: "Walk northeast from the Bank to Orin's smoking red-roofed Smithy.",
+    shortTip: 'Temper gear to +10 & slot Scrolls',
+    bullets: [
+      'Starlight Tempering: Spend Starlight Stones and gold with Orin to upgrade weapons and armor up to +10 for major combat stats.',
+      'Scroll Slotting: Apply Upgrade Scrolls to boost ATK, DEF, Crit, or Magic Power — use a Warding Charm on risky Dark Scrolls to protect your item.',
+      'Indoor Anvil: Orin also keeps a glowing Smithing Anvil right beside him for forging bars into new equipment.'
+    ]
+  },
+  {
+    step: 'town_library',
+    npcId: 'npc_librarian',
+    npcName: 'Archivist Aldous',
+    npcShortName: 'Aldous',
+    placeName: 'Valenhold Grand Library',
+    shortLabel: 'Grand Library',
+    interiorZoneId: 'valenhold_library',
+    portalId: 'portal_enter_valenhold_library',
+    modalId: 'codex',
+    iconKey: 'npc_librarian',
+    accentColor: '#60a5fa',
+    directionHint: 'Cross Fountain Plaza southeast to the sapphire-roofed Valenhold Grand Library.',
+    shortTip: 'Monster Bestiary & Drop Rates',
+    bullets: [
+      'Monster Bestiary: Track every monster and boss you have discovered across Lutik, plus species Mastery tiers (10 / 25 / 50 kills) for permanent Gold & Drop Rate bonuses.',
+      'Rarity & Drop Rates: Switch to the Rarity & Rates tab to check exact drop percentages, minimum rarities, and class gear badges for every foe.',
+      'Scholar Archives: Return to Archivist Aldous anytime to plan your next gear hunt!'
+    ]
+  }
+];
+
+export const TUTORIAL_TOWN_STOP_BY_STEP: Partial<Record<TutorialStepId, TutorialTownStopDef>> = Object.fromEntries(
+  TUTORIAL_TOWN_TOUR_STOPS.map((s) => [s.step, s])
+);
+
+export const TUTORIAL_TOWN_STOP_BY_NPC: Record<TutorialTownNpcId, TutorialTownStopDef> = Object.fromEntries(
+  TUTORIAL_TOWN_TOUR_STOPS.map((s) => [s.npcId, s])
+) as Record<TutorialTownNpcId, TutorialTownStopDef>;
+
+export const TUTORIAL_TOWN_NPC_ID_SET = new Set<string>(TUTORIAL_TOWN_TOUR_STOPS.map((s) => s.npcId));
+
+export function isValenholdTutorialStep(raw: unknown): boolean {
+  return typeof raw === 'string' && VALENHOLD_TUTORIAL_STEP_SET.has(raw);
+}
+
+export function isTutorialTownNpcId(raw: unknown): raw is TutorialTownNpcId {
+  return typeof raw === 'string' && TUTORIAL_TOWN_NPC_ID_SET.has(raw);
+}
+
+export function getTutorialTownGuideByModal(modalId: string): TutorialTownStopDef | undefined {
+  return TUTORIAL_TOWN_TOUR_STOPS.find((s) => s.modalId === modalId);
+}
 
 export const TUTORIAL_MENU_IDS: TutorialMenuId[] = [
   'character',
@@ -345,6 +481,34 @@ export const TUTORIAL_STEP_REQUIREMENTS: Record<TutorialStepId, TutorialStepRequ
     featuredMenus: [],
     requiredMenus: [],
     requireMode: 'action'
+  },
+  town_pet_sanctuary: {
+    step: 'town_pet_sanctuary',
+    title: 'Pet Sanctuary',
+    featuredMenus: [],
+    requiredMenus: [],
+    requireMode: 'action'
+  },
+  town_bank: {
+    step: 'town_bank',
+    title: 'Royal Bank',
+    featuredMenus: [],
+    requiredMenus: [],
+    requireMode: 'action'
+  },
+  town_forge: {
+    step: 'town_forge',
+    title: "Orin's Forge",
+    featuredMenus: [],
+    requiredMenus: [],
+    requireMode: 'action'
+  },
+  town_library: {
+    step: 'town_library',
+    title: 'Grand Library',
+    featuredMenus: [],
+    requiredMenus: [],
+    requireMode: 'action'
   }
 };
 
@@ -364,7 +528,9 @@ export function isTutorialStepReadyToAck(tut: PlayerTutorialState | undefined, s
 
 export function getNextTutorialStep(step: TutorialStepId): TutorialStepId {
   const idx = TUTORIAL_STEP_ORDER.indexOf(step);
-  if (idx < 0 || idx >= TUTORIAL_STEP_ORDER.length - 1) return 'depart';
+  if (idx < 0 || idx >= TUTORIAL_STEP_ORDER.length - 1) {
+    return TUTORIAL_STEP_ORDER[TUTORIAL_STEP_ORDER.length - 1];
+  }
   return TUTORIAL_STEP_ORDER[idx + 1];
 }
 
