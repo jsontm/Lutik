@@ -320,7 +320,7 @@
                   <div id="bar-mp-fill" class="bar-fill"></div>
                   <span id="bar-mp-text" class="bar-label">MP 50/50</span>
                 </div>
-                <div class="bar-wrap bar-xp">
+                <div id="bar-xp-wrap" class="bar-wrap bar-xp">
                   <div id="bar-xp-fill" class="bar-fill"></div>
                   <span id="bar-xp-text" class="bar-label">XP 0/120</span>
                 </div>
@@ -330,6 +330,28 @@
                 <div id="hud-gold" class="gold-pill">85g</div>
                 <button id="btn-zoom" class="icon-mini-btn" type="button" title="Cycle Camera Zoom">100%</button>
                 <button id="btn-sound" class="icon-mini-btn" type="button" title="Toggle Sound">SFX</button>
+              </div>
+
+              <!-- Animated +XP pop anchor right beside the existing main character XP bar -->
+              <div id="char-xp-pop-anchor" class="hud-xp-pop-anchor" aria-hidden="true"></div>
+
+              <!-- Option 1: Minimal Dynamic Skilling XP Strip (pixel icon + thin bar, shown only while skilling) -->
+              <div id="hud-skilling-bar-wrap" class="hud-skilling-bar-wrap" hidden>
+                <button
+                  id="hud-skilling-bar"
+                  class="hud-skilling-bar"
+                  type="button"
+                  aria-label="Active Skilling Progress"
+                  aria-expanded="false"
+                  title="Tap to inspect skill XP"
+                >
+                  <img id="hud-skilling-icon" class="hud-skilling-icon" alt="" draggable="false" />
+                  <div id="hud-skilling-track" class="hud-skilling-track">
+                    <div id="hud-skilling-fill" class="hud-skilling-fill"></div>
+                  </div>
+                </button>
+                <div id="hud-skilling-pop-anchor" class="hud-xp-pop-anchor is-skill-pop" aria-hidden="true"></div>
+                <div id="hud-skilling-tooltip" class="hud-skilling-tooltip" role="tooltip" hidden></div>
               </div>
             </div>
 

@@ -31,6 +31,7 @@ import {
   MONSTER_TEMPLATES,
   MOUNT_DEFS,
   QUEST_DEFINITIONS,
+  skillXpForNext,
   SPELLS,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL,
@@ -43,6 +44,7 @@ import {
   TUTORIAL_STEP_REQUIREMENTS,
   TUTORIAL_TOWN_STOP_BY_STEP,
   WORLD_MAP_ZONE_MAP,
+  xpForNextLevel,
   type ActiveBuff,
   type CharacterSlotSummary,
   type ChatMessage,
@@ -102,7 +104,7 @@ import { getCharacterSprite } from './characterSprites';
 import { hapticNotify, hapticTap, initNativeChrome } from './haptics';
 import { getItemSpriteDataUrl } from './itemSprites';
 import { DynamicJoystick } from './joystick';
-import { readDeviceEnvSnapshot, resolveLayoutMode, type HudLayoutPref } from './layoutMode';
+import { computeXpGainDelta, readDeviceEnvSnapshot, resolveLayoutMode, type HudLayoutPref } from './layoutMode';
 import { getEmoteSpriteDataUrl, getMountSpriteDataUrl } from './mountSprites';
 import { music } from './music';
 import { GameNetwork } from './network';
@@ -355,8 +357,17 @@ const barHpFill = document.getElementById('bar-hp-fill')!;
 const barHpText = document.getElementById('bar-hp-text')!;
 const barMpFill = document.getElementById('bar-mp-fill')!;
 const barMpText = document.getElementById('bar-mp-text')!;
+const barXpWrap = document.getElementById('bar-xp-wrap')!;
 const barXpFill = document.getElementById('bar-xp-fill')!;
 const barXpText = document.getElementById('bar-xp-text')!;
+const charXpPopAnchor = document.getElementById('char-xp-pop-anchor')!;
+const hudSkillingBarWrap = document.getElementById('hud-skilling-bar-wrap')!;
+const hudSkillingBar = document.getElementById('hud-skilling-bar') as HTMLButtonElement;
+const hudSkillingIcon = document.getElementById('hud-skilling-icon') as HTMLImageElement;
+const hudSkillingTrack = document.getElementById('hud-skilling-track')!;
+const hudSkillingFill = document.getElementById('hud-skilling-fill')!;
+const hudSkillingPopAnchor = document.getElementById('hud-skilling-pop-anchor')!;
+const hudSkillingTooltip = document.getElementById('hud-skilling-tooltip')!;
 
 const targetFrame = document.getElementById('target-frame')!;
 const targetName = document.getElementById('target-name')!;
@@ -2802,6 +2813,7 @@ async function returnToCharacterSelect(): Promise<void> {
   starfallIntro.hideImmediate();
   starfallSailCutscene.hideImmediate();
   pendingStarfallIntroCharId = null;
+  resetXpHudTracking(null);
   lastToolSwapSig = '';
   lastReadyCheckSig = '';
   lastTutorialTrackerSig = '';
@@ -2981,6 +2993,7 @@ network.subscribe((msg: ServerMessage) => {
       renderer.start();
       music.setZone(msg.map.id);
       syncMusicUi();
+      resetXpHudTracking(msg.player);
       updateHud();
       const shouldPlayStarfallIntro =
         !isLiveResume &&
@@ -3210,10 +3223,12 @@ network.subscribe((msg: ServerMessage) => {
       activeToolSwapPrompt = null;
       updateToolSwapPill();
       skillingUi.startFishing(msg.session);
+      showActiveSkillingBar('fishing');
       break;
 
     case 'fishing_end':
       skillingUi.endFishing(msg.reason, msg.fishName, msg.xp);
+      scheduleSkillingBarAutoHide();
       break;
 
     case 'woodcut_state':
@@ -3222,6 +3237,11 @@ network.subscribe((msg: ServerMessage) => {
         updateToolSwapPill();
       }
       skillingUi.setWoodcutState(msg.session);
+      if (msg.session) {
+        showActiveSkillingBar('woodcutting');
+      } else {
+        scheduleSkillingBarAutoHide();
+      }
       break;
 
     case 'cooking_open':
@@ -5766,6 +5786,295 @@ function renderInviteBanner(): void {
   }
 }
 
+type LifeSkillBarKey =
+  | 'fishing'
+  | 'woodcutting'
+  | 'mining'
+  | 'cooking'
+  | 'smithing'
+  | 'herblore'
+  | 'runecrafting';
+
+const LIFE_SKILL_BAR_KEYS: LifeSkillBarKey[] = [
+  'fishing',
+  'woodcutting',
+  'mining',
+  'cooking',
+  'smithing',
+  'herblore',
+  'runecrafting'
+];
+
+const LIFE_SKILL_BAR_META: Record<
+  LifeSkillBarKey,
+  { label: string; iconKey: PixelIconKey; gradient: string; color: string; border: string }
+> = {
+  fishing: {
+    label: 'Fishing',
+    iconKey: 'node_fish',
+    gradient: 'linear-gradient(90deg, #0284c7, #38bdf8, #7dd3fc)',
+    color: '#7dd3fc',
+    border: 'rgba(125, 211, 252, 0.55)'
+  },
+  woodcutting: {
+    label: 'Woodcutting',
+    iconKey: 'node_axe',
+    gradient: 'linear-gradient(90deg, #15803d, #4ade80, #bef264)',
+    color: '#86efac',
+    border: 'rgba(134, 239, 172, 0.55)'
+  },
+  mining: {
+    label: 'Mining',
+    iconKey: 'node_pickaxe',
+    gradient: 'linear-gradient(90deg, #c2410c, #fb923c, #fde68a)',
+    color: '#fdba74',
+    border: 'rgba(251, 146, 60, 0.55)'
+  },
+  cooking: {
+    label: 'Cooking',
+    iconKey: 'node_fire',
+    gradient: 'linear-gradient(90deg, #b45309, #f59e0b, #fde047)',
+    color: '#fcd34d',
+    border: 'rgba(251, 191, 36, 0.55)'
+  },
+  smithing: {
+    label: 'Smithing',
+    iconKey: 'node_anvil',
+    gradient: 'linear-gradient(90deg, #be185d, #f472b6, #fbcfe8)',
+    color: '#f9a8d4',
+    border: 'rgba(244, 114, 182, 0.55)'
+  },
+  herblore: {
+    label: 'Herblore',
+    iconKey: 'node_herb',
+    gradient: 'linear-gradient(90deg, #047857, #34d399, #a7f3d0)',
+    color: '#6ee7b7',
+    border: 'rgba(52, 211, 153, 0.55)'
+  },
+  runecrafting: {
+    label: 'Runecrafting',
+    iconKey: 'node_rune',
+    gradient: 'linear-gradient(90deg, #6d28d9, #a78bfa, #ddd6fe)',
+    color: '#c4b5fd',
+    border: 'rgba(167, 139, 250, 0.55)'
+  }
+};
+
+const SKILLING_BAR_IDLE_MS = 10_000;
+let trackedXpCharId: string | null = null;
+let trackedHeroXp: { level: number; xp: number; xpToNext: number } | null = null;
+let trackedLifeSkills: Partial<Record<LifeSkillBarKey, { level: number; xp: number; xpToNext: number }>> = {};
+let activeSkillingBarKey: LifeSkillBarKey | null = null;
+let lastSkillingXpGain: Partial<Record<LifeSkillBarKey, number>> = {};
+let skillingTooltipOpen = false;
+let skillingBarHideTimer: number | null = null;
+let skillingBarFadeTimer: number | null = null;
+
+function clearSkillingBarTimers(): void {
+  if (skillingBarHideTimer !== null) {
+    window.clearTimeout(skillingBarHideTimer);
+    skillingBarHideTimer = null;
+  }
+  if (skillingBarFadeTimer !== null) {
+    window.clearTimeout(skillingBarFadeTimer);
+    skillingBarFadeTimer = null;
+  }
+}
+
+function hideSkillingBarImmediate(): void {
+  clearSkillingBarTimers();
+  activeSkillingBarKey = null;
+  skillingTooltipOpen = false;
+  hudSkillingBarWrap.hidden = true;
+  hudSkillingBarWrap.classList.remove('is-fading');
+  hudSkillingTooltip.hidden = true;
+  hudSkillingBar.setAttribute('aria-expanded', 'false');
+  hudSkillingPopAnchor.innerHTML = '';
+}
+
+function resetXpHudTracking(player: PlayerState | null): void {
+  hideSkillingBarImmediate();
+  charXpPopAnchor.innerHTML = '';
+  lastSkillingXpGain = {};
+  if (!player) {
+    trackedXpCharId = null;
+    trackedHeroXp = null;
+    trackedLifeSkills = {};
+    return;
+  }
+  trackedXpCharId = player.id;
+  trackedHeroXp = { level: player.level, xp: player.xp, xpToNext: player.xpToNext };
+  trackedLifeSkills = {};
+  for (const key of LIFE_SKILL_BAR_KEYS) {
+    const sk = player.skills[key];
+    if (sk) {
+      trackedLifeSkills[key] = { level: sk.level, xp: sk.xp, xpToNext: sk.xpToNext };
+    }
+  }
+}
+
+function flashXpTrack(trackEl: HTMLElement, color?: string): void {
+  if (color) trackEl.style.color = color;
+  trackEl.classList.remove('is-xp-flash');
+  void trackEl.offsetWidth;
+  trackEl.classList.add('is-xp-flash');
+}
+
+function spawnHudXpSidePop(anchorEl: HTMLElement, text: string, color: string, isLevelUp = false): void {
+  // Keep rapid bursts clean and readable by staggering vertically and capping concurrent pops
+  while (anchorEl.childElementCount >= 4 && anchorEl.firstElementChild) {
+    anchorEl.firstElementChild.remove();
+  }
+  const staggerPx = -anchorEl.childElementCount * 13;
+  const pop = document.createElement('span');
+  pop.className = `hud-xp-side-pop${isLevelUp ? ' is-levelup' : ''}`;
+  pop.style.color = color;
+  pop.style.setProperty('--xp-stagger', `${staggerPx}px`);
+  pop.textContent = text;
+  anchorEl.appendChild(pop);
+  window.setTimeout(() => {
+    pop.remove();
+  }, 1100);
+}
+
+function renderActiveSkillingBar(): void {
+  if (!selfPlayer || !activeSkillingBarKey) return;
+  const meta = LIFE_SKILL_BAR_META[activeSkillingBarKey];
+  const sk = selfPlayer.skills[activeSkillingBarKey];
+  if (!sk) return;
+
+  const pct = Math.max(0, Math.min(100, (sk.xp / Math.max(1, sk.xpToNext)) * 100));
+  const remaining = Math.max(0, sk.xpToNext - sk.xp);
+  const lastGain = lastSkillingXpGain[activeSkillingBarKey];
+
+  hudSkillingBarWrap.style.setProperty('--skilling-border', meta.border);
+  hudSkillingBarWrap.style.setProperty('--skilling-color', meta.color);
+  hudSkillingBarWrap.style.setProperty('--skilling-grad', meta.gradient);
+  if (hudSkillingIcon.dataset.iconKey !== meta.iconKey) {
+    hudSkillingIcon.dataset.iconKey = meta.iconKey;
+    hudSkillingIcon.src = getPixelIconDataUrl(meta.iconKey);
+  }
+  hudSkillingFill.style.width = `${pct}%`;
+  hudSkillingBar.setAttribute('aria-label', `${meta.label} Level ${sk.level} (${Math.round(pct)}%)`);
+  hudSkillingBar.setAttribute('aria-expanded', String(skillingTooltipOpen));
+
+  if (skillingTooltipOpen) {
+    const ratePart = lastGain ? ` · +${lastGain}/act` : '';
+    hudSkillingTooltip.innerHTML = `<strong style="color:${meta.color}">${meta.label} Lv.${sk.level}</strong> · ${sk.xp}/${sk.xpToNext} XP <span style="color:#fde68a">(${remaining} to Lv.${sk.level + 1}${ratePart})</span>`;
+    hudSkillingTooltip.hidden = false;
+  } else {
+    hudSkillingTooltip.hidden = true;
+  }
+}
+
+function scheduleSkillingBarAutoHide(): void {
+  clearSkillingBarTimers();
+  if (!activeSkillingBarKey) return;
+  skillingBarHideTimer = window.setTimeout(() => {
+    skillingBarHideTimer = null;
+    if (skillingUi.isFishingActive() || skillingUi.isWoodcuttingActive()) {
+      scheduleSkillingBarAutoHide();
+      return;
+    }
+    skillingTooltipOpen = false;
+    hudSkillingTooltip.hidden = true;
+    hudSkillingBar.setAttribute('aria-expanded', 'false');
+    hudSkillingBarWrap.classList.add('is-fading');
+    skillingBarFadeTimer = window.setTimeout(() => {
+      skillingBarFadeTimer = null;
+      hudSkillingBarWrap.hidden = true;
+      hudSkillingBarWrap.classList.remove('is-fading');
+      activeSkillingBarKey = null;
+    }, 260);
+  }, SKILLING_BAR_IDLE_MS);
+}
+
+function showActiveSkillingBar(skillKey: LifeSkillBarKey): void {
+  const switchedSkill = activeSkillingBarKey !== skillKey;
+  activeSkillingBarKey = skillKey;
+  if (switchedSkill) {
+    skillingTooltipOpen = false;
+  }
+  clearSkillingBarTimers();
+  hudSkillingBarWrap.classList.remove('is-fading');
+  hudSkillingBarWrap.hidden = false;
+  renderActiveSkillingBar();
+  scheduleSkillingBarAutoHide();
+}
+
+function syncHudXpAndSkillingBar(player: PlayerState): void {
+  if (trackedXpCharId !== player.id || !trackedHeroXp) {
+    resetXpHudTracking(player);
+    return;
+  }
+
+  // 1. Main character XP side-pop right next to the existing slim XP bar
+  const heroDelta = computeXpGainDelta({
+    prevLevel: trackedHeroXp.level,
+    prevXp: trackedHeroXp.xp,
+    prevXpToNext: trackedHeroXp.xpToNext,
+    nextLevel: player.level,
+    nextXp: player.xp,
+    xpForLevel: xpForNextLevel
+  });
+  const heroLeveled = player.level > trackedHeroXp.level;
+  trackedHeroXp = { level: player.level, xp: player.xp, xpToNext: player.xpToNext };
+  if (heroDelta > 0) {
+    const popColor = heroLeveled ? '#fde047' : '#86efac';
+    const popLabel = heroLeveled ? `+${heroDelta} XP ★ Lv.${player.level}` : `+${heroDelta} XP`;
+    flashXpTrack(barXpWrap, popColor);
+    spawnHudXpSidePop(charXpPopAnchor, popLabel, popColor, heroLeveled);
+  }
+
+  // 2. Dynamic minimal skilling XP bar & side-pop for all 7 life skills
+  for (const key of LIFE_SKILL_BAR_KEYS) {
+    const cur = player.skills[key];
+    if (!cur) continue;
+    const prev = trackedLifeSkills[key];
+    if (prev) {
+      const skillDelta = computeXpGainDelta({
+        prevLevel: prev.level,
+        prevXp: prev.xp,
+        prevXpToNext: prev.xpToNext,
+        nextLevel: cur.level,
+        nextXp: cur.xp,
+        xpForLevel: skillXpForNext
+      });
+      if (skillDelta > 0) {
+        const meta = LIFE_SKILL_BAR_META[key];
+        const skillLeveled = cur.level > prev.level;
+        const popColor = skillLeveled ? '#fde047' : meta.color;
+        const popLabel = skillLeveled ? `+${skillDelta} XP ★ Lv.${cur.level}` : `+${skillDelta} XP`;
+        lastSkillingXpGain[key] = skillDelta;
+        showActiveSkillingBar(key);
+        flashXpTrack(hudSkillingTrack, popColor);
+        spawnHudXpSidePop(hudSkillingPopAnchor, popLabel, popColor, skillLeveled);
+      }
+    }
+    trackedLifeSkills[key] = { level: cur.level, xp: cur.xp, xpToNext: cur.xpToNext };
+  }
+
+  if (activeSkillingBarKey && !hudSkillingBarWrap.hidden) {
+    renderActiveSkillingBar();
+  }
+}
+
+hudSkillingBar.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  if (!activeSkillingBarKey) return;
+  skillingTooltipOpen = !skillingTooltipOpen;
+  renderActiveSkillingBar();
+  scheduleSkillingBarAutoHide();
+});
+
+document.addEventListener('pointerdown', (ev) => {
+  if (!skillingTooltipOpen) return;
+  const target = ev.target as Node | null;
+  if (target && hudSkillingBarWrap.contains(target)) return;
+  skillingTooltipOpen = false;
+  renderActiveSkillingBar();
+});
+
 function updateHud(): void {
   if (!selfPlayer) return;
   const cls = CLASS_DEFS[selfPlayer.classId];
@@ -5924,6 +6233,7 @@ function updateHud(): void {
   barMpText.textContent = `MP ${selfPlayer.mp}/${selfPlayer.maxMp}`;
   barXpFill.style.width = `${xpPct}%`;
   barXpText.textContent = `XP ${selfPlayer.xp}/${selfPlayer.xpToNext}`;
+  syncHudXpAndSkillingBar(selfPlayer);
 
   // Show Fishing/Cooking in Mirrorlake, Woodcutting/Cooking in Whisperwood, and Combat Skills everywhere else!
   let chip1Text: string;

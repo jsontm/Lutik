@@ -182,4 +182,26 @@ export function computeOffscreenCompassPointer(params: {
   return { screenX: sx, screenY: sy, pillCx, pillCy, tipX, tipY, angle };
 }
 
-
+/**
+ * Computes exact XP gained between two snapshots, including across single or multiple level-ups.
+ */
+export function computeXpGainDelta(params: {
+  prevLevel: number;
+  prevXp: number;
+  prevXpToNext: number;
+  nextLevel: number;
+  nextXp: number;
+  xpForLevel: (level: number) => number;
+}): number {
+  const { prevLevel, prevXp, prevXpToNext, nextLevel, nextXp, xpForLevel } = params;
+  if (nextLevel < prevLevel) return 0;
+  if (nextLevel === prevLevel) {
+    return Math.max(0, nextXp - prevXp);
+  }
+  let delta = Math.max(0, prevXpToNext - prevXp);
+  for (let lv = prevLevel + 1; lv < nextLevel; lv += 1) {
+    delta += Math.max(0, xpForLevel(lv));
+  }
+  delta += Math.max(0, nextXp);
+  return delta;
+}
