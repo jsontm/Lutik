@@ -1407,6 +1407,9 @@ export type ClientMessage =
   | { type: 'apply_scroll'; itemId: string; scrollTemplateId: string; useSafeCharm?: boolean }
   | { type: 'bank_deposit'; itemId: string; quantity?: number }
   | { type: 'bank_withdraw'; itemId: string; quantity?: number }
+  | { type: 'bank_deposit_batch'; itemIds: string[] }
+  | { type: 'bank_withdraw_batch'; itemIds: string[] }
+  | { type: 'bank_deposit_all' }
   | { type: 'bank_deposit_resources' }
   | { type: 'market_query' }
   | { type: 'market_list_item'; itemId: string; priceGold: number; quantity?: number }

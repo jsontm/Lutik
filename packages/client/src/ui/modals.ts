@@ -281,17 +281,28 @@ let selectedSellItemId: string | null = null;
 let selectedSellPrice = '';
 let selectedSellQty = 1;
 
-// Compact iPhone tap-to-inspect selection state (keeps icon grids uncluttered until tapped)
+// Compact tap-to-inspect selection & anchored tooltip state across all menus
 let inspectedEquipSlot: EquipSlot | null = null;
 let inspectedTargetEquipSlot: EquipSlot | null = null;
 let inspectedBagItemId: string | null = null;
 let inspectedQuestPouchId: string | null = null;
-let inspectedBankItem: { source: 'bank' | 'bag'; itemId: string } | null = null;
 let inspectedShopOfferId: string | null = null;
 let inspectedSkillKey: SkillGuideKey | null = null;
 let inspectedSkillGuideCategory = 'all';
 let inspectedSpellEntryId: string | null = null;
 let inspectedForgeScrollId: string | null = null;
+let pendingFocusWorldMapTooltip = false;
+
+// Flow A side-by-side Bank + Bag multi-select state
+const selectedBagDepositIds = new Set<string>();
+const selectedVaultWithdrawIds = new Set<string>();
+
+export function clearBankMultiSelection(): void {
+  selectedBagDepositIds.clear();
+  selectedVaultWithdrawIds.clear();
+  dismissEquipTooltip('bank');
+  dismissEquipTooltip('inventory');
+}
 
 const SHORT_SLOT_TAGS: Record<EquipSlot, string> = {
   weapon: 'WPN',
@@ -337,6 +348,7 @@ export interface ModalContext {
   skillsTab: SkillsTabMode;
   petsTab: PetsTabMode;
   bankFilter: BankFilterMode;
+  isBankOpen: boolean;
   activeDialogue: NpcDialoguePayload | null;
   questCompleteEvent: QuestCompleteEvent | null;
   useSafeCharm: boolean;
@@ -948,39 +960,56 @@ function renderEquipSlotCard(player: PlayerState, slot: EquipSlot): string {
 }
 
 let activeEquipTooltipEl: HTMLDivElement | null = null;
-let activeEquipTooltipOwner: 'character' | 'inspect' | null = null;
+let activeEquipTooltipOwner: ModalId | null = null;
+let activeEquipTooltipKey: string | null = null;
 let equipTooltipGlobalBound = false;
 
 export function isEquipTooltipOpen(): boolean {
   return Boolean(activeEquipTooltipEl && activeEquipTooltipEl.isConnected);
 }
 
-export function dismissEquipTooltip(owner?: 'character' | 'inspect'): void {
+export function dismissEquipTooltip(owner?: ModalId): void {
   if (owner && activeEquipTooltipOwner && activeEquipTooltipOwner !== owner) {
     return;
   }
+  const clearedOwner = owner ?? activeEquipTooltipOwner;
   if (activeEquipTooltipEl) {
     activeEquipTooltipEl.remove();
     activeEquipTooltipEl = null;
   }
-  if (!owner || owner === 'character') {
-    inspectedEquipSlot = null;
+  if (!owner || owner === 'character') inspectedEquipSlot = null;
+  if (!owner || owner === 'inspect') inspectedTargetEquipSlot = null;
+  if (!owner || owner === 'inventory') {
+    inspectedBagItemId = null;
+    inspectedQuestPouchId = null;
   }
-  if (!owner || owner === 'inspect') {
-    inspectedTargetEquipSlot = null;
+  if (!owner || owner === 'spells') inspectedSpellEntryId = null;
+  if (!owner || owner === 'skills') inspectedSkillKey = null;
+  if (!owner || owner === 'forge') inspectedForgeScrollId = null;
+  if (!owner || owner === 'merchant' || owner === 'skilling_vendor') inspectedShopOfferId = null;
+  if (!owner || owner === 'codex') selectedBestiaryId = null;
+  if (!owner || owner === 'world_map') {
+    selectedWorldMapZoneId = null;
+    pendingFocusWorldMapTooltip = false;
   }
+  if (!owner || owner === 'market') selectedSellItemId = null;
+
   activeEquipTooltipOwner = null;
-  document
-    .querySelectorAll<HTMLElement>('.equip-icon-btn.is-selected, .compact-slot-tile.is-selected')
-    .forEach((el) => {
-      el.classList.remove('is-selected');
-      const baseBorder = el.dataset.baseBorderColor;
-      if (baseBorder) {
-        el.style.borderColor = baseBorder;
-      } else {
-        el.style.removeProperty('border-color');
-      }
-    });
+  activeEquipTooltipKey = null;
+
+  const selQuery =
+    clearedOwner && clearedOwner !== 'character' && clearedOwner !== 'inspect'
+      ? `[data-tt-owner="${clearedOwner}"].is-selected`
+      : '.equip-icon-btn.is-selected, .compact-slot-tile.is-selected, [data-tt-anchor].is-selected';
+  document.querySelectorAll<HTMLElement>(selQuery).forEach((el) => {
+    el.classList.remove('is-selected');
+    const baseBorder = el.dataset.baseBorderColor;
+    if (baseBorder) {
+      el.style.borderColor = baseBorder;
+    } else if (el.classList.contains('equip-icon-btn') || el.classList.contains('compact-slot-tile')) {
+      el.style.removeProperty('border-color');
+    }
+  });
 }
 
 function ensureEquipTooltipGlobalListeners(): void {
@@ -990,7 +1019,7 @@ function ensureEquipTooltipGlobalListeners(): void {
     if (!activeEquipTooltipEl) return;
     const target = ev.target as HTMLElement | null;
     if (target?.closest('#equip-stat-tooltip')) return;
-    if (target?.closest('[data-inspect-slot], [data-inspect-target-slot]')) return;
+    if (target?.closest('[data-inspect-slot], [data-inspect-target-slot], [data-tt-anchor]')) return;
     dismissEquipTooltip();
   });
   window.addEventListener('resize', () => dismissEquipTooltip());
@@ -1004,10 +1033,13 @@ function positionEquipTooltip(
   const rect = anchorEl.getBoundingClientRect();
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const tw = tooltipEl.offsetWidth;
-  const th = tooltipEl.offsetHeight;
   const pad = 8;
   const gap = 8;
+  const maxH = Math.max(160, vh - pad * 2);
+  tooltipEl.style.maxHeight = `${maxH}px`;
+  tooltipEl.classList.toggle('is-scrollable', tooltipEl.scrollHeight > maxH + 2);
+  const tw = tooltipEl.offsetWidth;
+  const th = tooltipEl.offsetHeight;
 
   tooltipEl.classList.remove('arrow-left', 'arrow-right', 'arrow-top', 'arrow-bottom');
 
@@ -1047,6 +1079,73 @@ function positionEquipTooltip(
   tooltipEl.style.top = `${Math.round(top)}px`;
 }
 
+function mountAnchoredTooltip(opts: {
+  owner: ModalId;
+  key: string;
+  anchorEl: HTMLElement;
+  html: string;
+  borderColor: string;
+  preferredSide?: 'right' | 'left' | 'vertical';
+  wide?: boolean;
+  ariaLabel?: string;
+  highlightAnchor?: boolean;
+  bindEvents?: (tooltipEl: HTMLDivElement) => void;
+}): void {
+  ensureEquipTooltipGlobalListeners();
+
+  // Clear highlight on any previously selected anchor for this owner or previous tooltip owner
+  const clearOwners = new Set<ModalId>([opts.owner]);
+  if (activeEquipTooltipOwner) clearOwners.add(activeEquipTooltipOwner);
+  clearOwners.forEach((own) => {
+    document.querySelectorAll<HTMLElement>(`[data-tt-owner="${own}"].is-selected`).forEach((other) => {
+      other.classList.remove('is-selected');
+      if (other.dataset.baseBorderColor) {
+        other.style.borderColor = other.dataset.baseBorderColor;
+      }
+    });
+  });
+
+  if (activeEquipTooltipEl) {
+    activeEquipTooltipEl.remove();
+    activeEquipTooltipEl = null;
+  }
+
+  if (opts.highlightAnchor !== false) {
+    opts.anchorEl.classList.add('is-selected');
+  }
+
+  const host = document.getElementById('window-layer') ?? document.body;
+  const el = document.createElement('div');
+  el.id = 'equip-stat-tooltip';
+  el.className = `equip-stat-tooltip${opts.wide ? ' is-wide' : ''}`;
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', opts.ariaLabel ?? 'Details');
+  el.dataset.tooltipOwner = opts.owner;
+  el.style.borderColor = opts.borderColor;
+  el.innerHTML = opts.html;
+
+  const ownerWindow = opts.anchorEl.closest<HTMLElement>('.rpg-window');
+  const allWinZ = Array.from(document.querySelectorAll<HTMLElement>('.rpg-window')).reduce(
+    (max, w) => Math.max(max, parseInt(w.style.zIndex || '50', 10) || 50),
+    50
+  );
+  const ownerZ = ownerWindow ? parseInt(ownerWindow.style.zIndex || '50', 10) || 50 : 50;
+  el.style.zIndex = String(Math.max(allWinZ, ownerZ) + 25);
+
+  el.style.visibility = 'hidden';
+  el.style.left = '8px';
+  el.style.top = '8px';
+  host.appendChild(el);
+
+  positionEquipTooltip(el, opts.anchorEl, opts.preferredSide ?? 'right');
+  el.style.visibility = 'visible';
+
+  opts.bindEvents?.(el);
+  activeEquipTooltipEl = el;
+  activeEquipTooltipOwner = opts.owner;
+  activeEquipTooltipKey = opts.key;
+}
+
 function mountEquipTooltip(
   owner: 'character' | 'inspect',
   anchorEl: HTMLElement,
@@ -1055,43 +1154,24 @@ function mountEquipTooltip(
   preferredSide: 'right' | 'left' | 'vertical',
   bindEvents: (tooltipEl: HTMLDivElement) => void
 ): void {
-  ensureEquipTooltipGlobalListeners();
-
-  if (activeEquipTooltipEl) {
-    activeEquipTooltipEl.remove();
-    activeEquipTooltipEl = null;
-  }
-
-  const host = document.getElementById('window-layer') ?? document.body;
-  const el = document.createElement('div');
-  el.id = 'equip-stat-tooltip';
-  el.className = 'equip-stat-tooltip';
-  el.setAttribute('role', 'dialog');
-  el.setAttribute('aria-label', 'Equipment Stats');
-  el.style.borderColor = borderColor;
-  el.innerHTML = html;
-
-  const ownerWindow = anchorEl.closest<HTMLElement>('.rpg-window');
-  const ownerZ = ownerWindow ? parseInt(ownerWindow.style.zIndex || '50', 10) || 50 : 50;
-  el.style.zIndex = String(ownerZ + 20);
-
-  el.style.visibility = 'hidden';
-  el.style.left = '8px';
-  el.style.top = '8px';
-  host.appendChild(el);
-
-  positionEquipTooltip(el, anchorEl, preferredSide);
-  el.style.visibility = 'visible';
-
-  bindEvents(el);
-  activeEquipTooltipEl = el;
-  activeEquipTooltipOwner = owner;
+  mountAnchoredTooltip({
+    owner,
+    key: `${owner}:${anchorEl.dataset.inspectSlot ?? anchorEl.dataset.inspectTargetSlot ?? ''}`,
+    anchorEl,
+    html,
+    borderColor,
+    preferredSide,
+    ariaLabel: 'Equipment Stats',
+    highlightAnchor: false,
+    bindEvents
+  });
 }
 
-function bindEquipTooltipScrollDismiss(container: HTMLElement, owner: 'character' | 'inspect'): void {
-  if (container.dataset.equipScrollBound === owner) return;
-  container.dataset.equipScrollBound = owner;
-  container.addEventListener(
+function bindEquipTooltipScrollDismiss(container: HTMLElement, owner: ModalId): void {
+  const scroller = container.closest<HTMLElement>('.rpg-window-scroll') ?? container;
+  if (scroller.dataset.equipScrollBound === owner) return;
+  scroller.dataset.equipScrollBound = owner;
+  scroller.addEventListener(
     'scroll',
     () => {
       if (activeEquipTooltipOwner === owner) {
@@ -1532,7 +1612,7 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
 }
 
 function renderBag(container: HTMLElement, ctx: ModalContext): void {
-  const { player, compactPhone } = ctx;
+  const { player, compactPhone, isBankOpen } = ctx;
   const [slotQ, slotE] = getQuickConsumableSlots(player);
   const tplQ = ITEM_TEMPLATES[slotQ];
   const tplE = ITEM_TEMPLATES[slotE];
@@ -1540,20 +1620,215 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
   const qtyE = getConsumableQuantity(player, slotE);
   const questPouch = player.questItems ?? [];
 
+  if (isBankOpen) {
+    // Prune stale or newly locked items from Flow A multi-select batch set
+    const unlockedBagIdSet = new Set(player.inventory.filter((i) => !i.locked).map((i) => i.id));
+    for (const sid of Array.from(selectedBagDepositIds)) {
+      if (!unlockedBagIdSet.has(sid)) selectedBagDepositIds.delete(sid);
+    }
+
+    const openBankBagItemTooltip = (item: ItemInstance, anchorEl: HTMLElement): void => {
+      const r = RARITY_TABLE[item.rarity];
+      const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : {};
+      const statLine = item.kind === 'equipment' ? formatStats(eff) : esc(item.description);
+      const qtySuffix = item.quantity > 1 ? ` ×${item.quantity}` : '';
+      const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
+      const compareHtml =
+        item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, true) : '';
+      const tooltipHtml = `
+        <div class="equip-tooltip-head">
+          ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
+          <div class="equip-tooltip-title-col">
+            <div class="equip-tooltip-title-row">
+              <strong style="color:${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upgSuffix}${qtySuffix}</strong>
+              <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+            </div>
+            <div class="equip-tooltip-badges">
+              ${renderItemClassBadge(item, player.classId)}
+              <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
+            </div>
+          </div>
+        </div>
+        <div class="equip-tooltip-stats">${statLine}</div>
+        ${compareHtml}
+        ${renderLegendaryAspectCallout(item, true)}
+        ${
+          item.locked
+            ? `<div class="bank-tt-lock-note">Locked in Bag — unlock to deposit.</div>
+               <div class="equip-tooltip-actions">
+                 <button type="button" class="btn-secondary btn-xs" data-tt-unlock="${item.id}">${pixelIconHtml('unlock', 'px-icon-xs')} Unlock</button>
+               </div>`
+            : `<div class="equip-tooltip-actions" style="align-items:center; justify-content:space-between;">
+                 <div style="display:flex; gap:4px; align-items:center;">
+                   <button type="button" class="btn-primary btn-xs" data-tt-deposit="${item.id}">Deposit${item.quantity > 1 ? ` ×${item.quantity}` : ''}</button>
+                   <button type="button" class="btn-secondary btn-xs" data-tt-lock="${item.id}" title="Lock item so Deposit All keeps it safe">${pixelIconHtml('lock', 'px-icon-xs')}</button>
+                 </div>
+                 <span class="bank-tt-batch-hint">Tap more to batch</span>
+               </div>`
+        }
+      `;
+      mountAnchoredTooltip({
+        owner: 'inventory',
+        key: `bank-bag:${item.id}`,
+        anchorEl,
+        html: tooltipHtml,
+        borderColor: r.color,
+        preferredSide: 'vertical',
+        ariaLabel: item.name,
+        highlightAnchor: Boolean(item.locked),
+        bindEvents: (tooltipEl) => {
+          tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+            selectedBagDepositIds.delete(item.id);
+            dismissEquipTooltip('inventory');
+            renderBag(container, ctx);
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('[data-tt-deposit]')?.addEventListener('click', () => {
+            selectedBagDepositIds.delete(item.id);
+            dismissEquipTooltip('inventory');
+            ctx.send({ type: 'bank_deposit', itemId: item.id });
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('[data-tt-unlock], [data-tt-lock]')?.addEventListener('click', () => {
+            selectedBagDepositIds.delete(item.id);
+            dismissEquipTooltip('inventory');
+            ctx.send({ type: 'toggle_lock_item', itemId: item.id });
+          });
+        }
+      });
+    };
+
+    const bagTilesHtml =
+      player.inventory.length === 0
+        ? '<p style="color:var(--ink-muted); font-size:0.76rem; margin:8px 0;">Your Backpack is empty.</p>'
+        : `<div class="compact-icon-grid bank-dual-grid">${player.inventory
+            .map((item) => {
+              const r = RARITY_TABLE[item.rarity];
+              const clsMeta = getItemClassBadgeMeta(item);
+              const isPicked = selectedBagDepositIds.has(item.id);
+              return `
+                <button
+                  type="button"
+                  class="compact-icon-tile${isPicked ? ' is-bank-picked' : ''}${item.locked ? ' is-item-locked' : ''}"
+                  data-bank-bag-tile="${item.id}"
+                  data-tt-anchor="1"
+                  data-tt-owner="inventory"
+                  data-base-border-color="${r.color}"
+                  style="border-color:${isPicked ? '#4ade80' : r.color};"
+                  title="${esc(item.name)} • ${esc(clsMeta.label)}${item.locked ? ' (Locked)' : ''}"
+                  aria-label="${esc(item.name)} (${esc(clsMeta.label)})"
+                >
+                  <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
+                  ${isPicked ? '<span class="bank-pick-check" aria-hidden="true">✓</span>' : ''}
+                  ${item.locked ? `<span class="compact-tile-lock" aria-hidden="true">${pixelIconHtml('lock', 'px-icon-xs')}</span>` : ''}
+                  ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
+                  ${item.quantity > 1 ? `<span class="compact-tile-qty">×${item.quantity}</span>` : renderItemClassCornerPip(item, player.classId, 'is-br')}
+                </button>`;
+            })
+            .join('')}</div>`;
+
+    const selCount = selectedBagDepositIds.size;
+    const unlockedCount = unlockedBagIdSet.size;
+
+    container.innerHTML = `
+      <div class="bank-mode-strip">
+        <span class="bank-mode-pill">Banking Mode</span>
+        <span class="bank-mode-meta">${player.inventory.length}/${MAX_INVENTORY_SIZE} • ${pixelIconHtml('lock', 'px-icon-xs')} Locked kept safe</span>
+      </div>
+      ${bagTilesHtml}
+      <div class="bank-batch-bar">
+        <span class="bank-batch-status">${selCount > 0 ? `<strong>${selCount}</strong> selected` : 'Tap 1 or multiple items'}</span>
+        <div class="bank-batch-actions">
+          ${selCount > 0 ? '<button type="button" class="btn-secondary btn-xs" id="btn-bag-bank-clear">Clear</button>' : ''}
+          <button type="button" class="btn-primary btn-xs bank-btn-emerald" id="btn-bag-deposit-selected" ${selCount === 0 ? 'disabled' : ''}>
+            ${selCount > 0 ? `Deposit (${selCount})` : 'Deposit Selected'}
+          </button>
+          <button type="button" class="btn-primary btn-xs" id="btn-bag-deposit-all" ${unlockedCount === 0 ? 'disabled' : ''} title="Deposit all unlocked items from Backpack into Bank Vault">
+            Deposit All (${unlockedCount})
+          </button>
+        </div>
+      </div>
+    `;
+
+    bindEquipTooltipScrollDismiss(container, 'inventory');
+
+    container.querySelectorAll<HTMLButtonElement>('[data-bank-bag-tile]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.bankBagTile!;
+        const item = player.inventory.find((i) => i.id === id);
+        if (!item) return;
+
+        if (item.locked) {
+          if (activeEquipTooltipOwner === 'inventory' && activeEquipTooltipKey === `bank-bag:${id}`) {
+            dismissEquipTooltip('inventory');
+          } else {
+            openBankBagItemTooltip(item, btn);
+          }
+          return;
+        }
+
+        if (selectedBagDepositIds.has(id)) {
+          selectedBagDepositIds.delete(id);
+        } else {
+          selectedBagDepositIds.add(id);
+        }
+
+        const scroller = container.closest<HTMLElement>('.rpg-window-scroll');
+        const prevScroll = scroller?.scrollTop ?? 0;
+        renderBag(container, ctx);
+        if (scroller) scroller.scrollTop = prevScroll;
+
+        if (selectedBagDepositIds.size === 1) {
+          const [onlyId] = Array.from(selectedBagDepositIds);
+          const onlyItem = player.inventory.find((i) => i.id === onlyId);
+          const freshAnchor = container.querySelector<HTMLButtonElement>(`[data-bank-bag-tile="${onlyId}"]`);
+          if (onlyItem && freshAnchor) {
+            openBankBagItemTooltip(onlyItem, freshAnchor);
+          }
+        } else {
+          dismissEquipTooltip('inventory');
+        }
+      });
+    });
+
+    container.querySelector<HTMLButtonElement>('#btn-bag-bank-clear')?.addEventListener('click', () => {
+      selectedBagDepositIds.clear();
+      dismissEquipTooltip('inventory');
+      renderBag(container, ctx);
+    });
+
+    container.querySelector<HTMLButtonElement>('#btn-bag-deposit-selected')?.addEventListener('click', () => {
+      const ids = Array.from(selectedBagDepositIds);
+      if (ids.length === 0) return;
+      selectedBagDepositIds.clear();
+      dismissEquipTooltip('inventory');
+      if (ids.length === 1) {
+        ctx.send({ type: 'bank_deposit', itemId: ids[0] });
+      } else {
+        ctx.send({ type: 'bank_deposit_batch', itemIds: ids });
+      }
+    });
+
+    container.querySelector<HTMLButtonElement>('#btn-bag-deposit-all')?.addEventListener('click', () => {
+      selectedBagDepositIds.clear();
+      dismissEquipTooltip('inventory');
+      ctx.send({ type: 'bank_deposit_all' });
+    });
+
+    // If a single-item Bank Bag tooltip was already open before a live snapshot refresh, re-anchor cleanly
+    if (activeEquipTooltipOwner === 'inventory' && activeEquipTooltipKey?.startsWith('bank-bag:')) {
+      const openId = activeEquipTooltipKey.slice('bank-bag:'.length);
+      const liveItem = player.inventory.find((i) => i.id === openId);
+      const anchor = liveItem ? container.querySelector<HTMLButtonElement>(`[data-bank-bag-tile="${openId}"]`) : null;
+      if (liveItem && anchor && (liveItem.locked || selectedBagDepositIds.size === 1)) {
+        openBankBagItemTooltip(liveItem, anchor);
+      } else {
+        dismissEquipTooltip('inventory');
+      }
+    }
+    return;
+  }
+
   if (compactPhone) {
-    const inspectedItem = inspectedBagItemId
-      ? player.inventory.find((i) => i.id === inspectedBagItemId) ?? null
-      : null;
-    if (!inspectedItem) inspectedBagItemId = null;
-
-    const inspectedQi = inspectedQuestPouchId
-      ? questPouch.find((qi) => qi.id === inspectedQuestPouchId) ?? null
-      : null;
-    if (!inspectedQi) inspectedQuestPouchId = null;
-
-    let inspectorHtml = `<div class="compact-inspector-hint">Tap any item icon below to view stats &amp; actions.</div>`;
-    if (inspectedItem) {
-      const item = inspectedItem;
+    const openCompactBagTooltip = (item: ItemInstance, anchorEl: HTMLElement): void => {
       const r = RARITY_TABLE[item.rarity];
       const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : {};
       const statLine = item.kind === 'equipment' ? formatStats(eff) : esc(item.description);
@@ -1598,60 +1873,119 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       const isEquippable =
         item.kind === 'equipment' || (item.kind === 'tool' && Boolean(item.slot ?? tpl?.slot));
 
-      inspectorHtml = `
-        <div class="compact-inspector-card" style="border-color:${r.color}99;">
-          <div class="compact-inspector-top">
-            ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
-            <div class="compact-inspector-meta">
-              <div class="compact-inspector-head">
-                <strong class="item-name" style="color:${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upgSuffix}${qtySuffix}</strong>
-                <button type="button" class="compact-inspector-close" data-close-bag-inspect="1" aria-label="Close">✕</button>
-              </div>
-              <div class="compact-inspector-sub">
-                ${renderItemClassBadge(item, player.classId)}
-                <span class="item-rarity-pill" style="color:${r.color}">${tagLabel}</span>
-              </div>
-              <div class="item-stats-line">${statLine}</div>
+      const html = `
+        <div class="equip-tooltip-head">
+          ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
+          <div class="equip-tooltip-title-col">
+            <div class="equip-tooltip-title-row">
+              <strong style="color:${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upgSuffix}${qtySuffix}</strong>
+              <button type="button" class="equip-tooltip-close" data-close-bag-inspect="1" aria-label="Close">✕</button>
+            </div>
+            <div class="equip-tooltip-badges">
+              ${renderItemClassBadge(item, player.classId)}
+              <span class="item-rarity-pill" style="color:${r.color}">${tagLabel}</span>
             </div>
           </div>
-          ${compareHtml}
-          ${renderLegendaryAspectCallout(item, false)}
-          ${reqLine}
-          ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
-          <div class="item-actions">
-            ${isEquippable ? `<button type="button" class="btn-primary btn-xs" data-equip="${item.id}">Equip</button>` : ''}
-            ${item.kind === 'consumable' ? `<button type="button" class="btn-primary btn-xs" data-use="${item.id}">Use</button>` : ''}
-            ${
-              isQuickBindable
-                ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-bind-quick="0:${item.templateId}">${isBoundQ ? 'Slot Q ✓' : 'Bind Q'}</button>`
-                : ''
-            }
-            ${
-              isQuickBindable
-                ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
-                : ''
-            }
-            <button type="button" class="btn-secondary btn-xs btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to prevent selling or trading'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
-            <button type="button" class="btn-danger btn-xs" data-sell="${item.id}" ${item.locked ? 'disabled title="Unlock item first"' : ''}>Sell (${item.sellValue + item.upgradeLevel * 15}g)</button>
+        </div>
+        <div class="equip-tooltip-stats">${statLine}</div>
+        ${compareHtml}
+        ${renderLegendaryAspectCallout(item, false)}
+        ${reqLine}
+        ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
+        <div class="equip-tooltip-actions">
+          ${isEquippable ? `<button type="button" class="btn-primary btn-xs" data-equip="${item.id}">Equip</button>` : ''}
+          ${item.kind === 'consumable' ? `<button type="button" class="btn-primary btn-xs" data-use="${item.id}">Use</button>` : ''}
+          ${
+            isQuickBindable
+              ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-bind-quick="0:${item.templateId}">${isBoundQ ? 'Slot Q ✓' : 'Bind Q'}</button>`
+              : ''
+          }
+          ${
+            isQuickBindable
+              ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
+              : ''
+          }
+          <button type="button" class="btn-secondary btn-xs btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to prevent selling or trading'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
+          <button type="button" class="btn-danger btn-xs" data-sell="${item.id}" ${item.locked ? 'disabled title="Unlock item first"' : ''}>Sell (${item.sellValue + item.upgradeLevel * 15}g)</button>
+        </div>
+      `;
+
+      inspectedQuestPouchId = null;
+      inspectedBagItemId = item.id;
+      mountAnchoredTooltip({
+        owner: 'inventory',
+        key: `bag:${item.id}`,
+        anchorEl,
+        html,
+        borderColor: r.color,
+        preferredSide: 'left',
+        ariaLabel: item.name,
+        bindEvents: (tooltipEl) => {
+          tooltipEl.querySelector<HTMLButtonElement>('[data-close-bag-inspect]')?.addEventListener('click', () => {
+            dismissEquipTooltip('inventory');
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('[data-equip]')?.addEventListener('click', () => {
+            dismissEquipTooltip('inventory');
+            ctx.send({ type: 'equip_item', itemId: item.id });
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('[data-use]')?.addEventListener('click', () => {
+            ctx.send({ type: 'use_item', itemId: item.id });
+          });
+          tooltipEl.querySelectorAll<HTMLButtonElement>('[data-bind-quick]').forEach((b) => {
+            b.addEventListener('click', () => {
+              const [slotIdxStr, tplId] = b.dataset.bindQuick!.split(':');
+              const idx = Number(slotIdxStr);
+              const next: [string, string] = [...getQuickConsumableSlots(player)] as [string, string];
+              if (idx === 0 || idx === 1) {
+                next[idx] = tplId;
+                ctx.send({ type: 'set_quick_consumables', slots: next });
+              }
+            });
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('[data-toggle-lock]')?.addEventListener('click', () => {
+            ctx.send({ type: 'toggle_lock_item', itemId: item.id });
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('[data-sell]')?.addEventListener('click', () => {
+            dismissEquipTooltip('inventory');
+            ctx.send({ type: 'sell_item', itemId: item.id });
+          });
+        }
+      });
+    };
+
+    const openCompactQuestItemTooltip = (qi: (typeof questPouch)[number], anchorEl: HTMLElement): void => {
+      const html = `
+        <div class="equip-tooltip-head">
+          <div class="item-icon-tile item-icon-tile-sm" style="border-color:#d6a84c;">
+            <img src="${getItemSpriteDataUrl(qi.icon)}" alt="" class="item-sprite-img" draggable="false" />
           </div>
-        </div>`;
-    } else if (inspectedQi) {
-      inspectorHtml = `
-        <div class="compact-inspector-card" style="border-color:#d6a84c;">
-          <div class="compact-inspector-top">
-            <div class="item-icon-tile item-icon-tile-sm" style="border-color:#d6a84c;">
-              <img src="${getItemSpriteDataUrl(inspectedQi.icon)}" alt="" class="item-sprite-img" draggable="false" />
+          <div class="equip-tooltip-title-col">
+            <div class="equip-tooltip-title-row">
+              <strong style="color:var(--gold-bright)">${esc(qi.name)}</strong>
+              <button type="button" class="equip-tooltip-close" data-close-bag-inspect="1" aria-label="Close">✕</button>
             </div>
-            <div class="compact-inspector-meta">
-              <div class="compact-inspector-head">
-                <strong class="item-name" style="color:var(--gold-bright)">${esc(inspectedQi.name)}</strong>
-                <button type="button" class="compact-inspector-close" data-close-bag-inspect="1" aria-label="Close">✕</button>
-              </div>
-              <div class="item-stats-line">${esc(inspectedQi.description)}</div>
-            </div>
+            <div class="equip-tooltip-badges"><span class="item-rarity-pill" style="color:#fde68a;">Quest Keepsake</span></div>
           </div>
-        </div>`;
-    }
+        </div>
+        <div class="equip-tooltip-stats">${esc(qi.description)}</div>
+      `;
+      inspectedBagItemId = null;
+      inspectedQuestPouchId = qi.id;
+      mountAnchoredTooltip({
+        owner: 'inventory',
+        key: `qp:${qi.id}`,
+        anchorEl,
+        html,
+        borderColor: '#d6a84c',
+        preferredSide: 'left',
+        ariaLabel: qi.name,
+        bindEvents: (tooltipEl) => {
+          tooltipEl.querySelector<HTMLButtonElement>('[data-close-bag-inspect]')?.addEventListener('click', () => {
+            dismissEquipTooltip('inventory');
+          });
+        }
+      });
+    };
 
     const bagTilesHtml =
       player.inventory.length === 0
@@ -1671,12 +2005,15 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                     : '';
               const reqStats = item.reqStats ?? tpl?.reqStats;
               const reqFail = item.kind === 'equipment' && reqStats && !checkItemStatRequirements(player, { reqStats }).ok;
-              const isSel = inspectedBagItemId === item.id;
+              const isSel = inspectedBagItemId === item.id && activeEquipTooltipOwner === 'inventory';
               return `
                 <button
                   type="button"
                   class="compact-icon-tile${isSel ? ' is-selected' : ''}${item.locked ? ' is-item-locked' : ''}"
                   data-inspect-bag="${item.id}"
+                  data-tt-anchor="1"
+                  data-tt-owner="inventory"
+                  data-base-border-color="${r.color}"
                   style="border-color:${isSel ? '#ffe07d' : r.color};"
                   title="${esc(item.name)} • ${esc(clsMeta.label)}${item.locked ? ' (Locked)' : ''}"
                   aria-label="${esc(item.name)} (${esc(clsMeta.label)})"
@@ -1701,8 +2038,10 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                   (qi) => `
                     <button
                       type="button"
-                      class="compact-icon-tile compact-icon-tile-xs${inspectedQuestPouchId === qi.id ? ' is-selected' : ''}"
+                      class="compact-icon-tile compact-icon-tile-xs${inspectedQuestPouchId === qi.id && activeEquipTooltipOwner === 'inventory' ? ' is-selected' : ''}"
                       data-inspect-qp="${qi.id}"
+                      data-tt-anchor="1"
+                      data-tt-owner="inventory"
                       title="${esc(qi.name)}"
                     >
                       <img src="${getItemSpriteDataUrl(qi.icon)}" alt="" class="item-sprite-img" draggable="false" />
@@ -1727,7 +2066,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         </div>
         <span class="gold-pill" style="margin-left:auto;">${player.gold}g</span>
       </div>
-      ${inspectorHtml}
       <div>
         <div class="bag-section-bar">
           <h3 class="section-heading" style="margin:0;">
@@ -1741,29 +2079,46 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       ${compactQuestPouchHtml}
     `;
 
+    bindEquipTooltipScrollDismiss(container, 'inventory');
+
     container.querySelectorAll<HTMLButtonElement>('[data-inspect-bag]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.inspectBag!;
-        inspectedQuestPouchId = null;
-        inspectedBagItemId = inspectedBagItemId === id ? null : id;
-        renderBag(container, ctx);
+        if (activeEquipTooltipOwner === 'inventory' && activeEquipTooltipKey === `bag:${id}`) {
+          dismissEquipTooltip('inventory');
+          return;
+        }
+        const item = player.inventory.find((i) => i.id === id);
+        if (item) openCompactBagTooltip(item, btn);
       });
     });
 
     container.querySelectorAll<HTMLButtonElement>('[data-inspect-qp]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.inspectQp!;
-        inspectedBagItemId = null;
-        inspectedQuestPouchId = inspectedQuestPouchId === id ? null : id;
-        renderBag(container, ctx);
+        if (activeEquipTooltipOwner === 'inventory' && activeEquipTooltipKey === `qp:${id}`) {
+          dismissEquipTooltip('inventory');
+          return;
+        }
+        const qi = questPouch.find((q) => q.id === id);
+        if (qi) openCompactQuestItemTooltip(qi, btn);
       });
     });
 
-    container.querySelector<HTMLButtonElement>('[data-close-bag-inspect]')?.addEventListener('click', () => {
-      inspectedBagItemId = null;
-      inspectedQuestPouchId = null;
-      renderBag(container, ctx);
-    });
+    // Re-sync live tooltip after inventory snapshot update (e.g. Lock toggle or Bind Q/E)
+    if (activeEquipTooltipOwner === 'inventory') {
+      if (inspectedBagItemId) {
+        const live = player.inventory.find((i) => i.id === inspectedBagItemId);
+        const anchor = live ? container.querySelector<HTMLButtonElement>(`[data-inspect-bag="${live.id}"]`) : null;
+        if (live && anchor) openCompactBagTooltip(live, anchor);
+        else dismissEquipTooltip('inventory');
+      } else if (inspectedQuestPouchId) {
+        const liveQi = questPouch.find((q) => q.id === inspectedQuestPouchId);
+        const anchor = liveQi ? container.querySelector<HTMLButtonElement>(`[data-inspect-qp="${liveQi.id}"]`) : null;
+        if (liveQi && anchor) openCompactQuestItemTooltip(liveQi, anchor);
+        else dismissEquipTooltip('inventory');
+      }
+    }
   } else {
     const questPouchHtml = `
       <div class="quest-pouch-card">
@@ -2026,6 +2381,62 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
         }
       </div>`;
 
+    const openForgeScrollTooltip = (sid: string, anchorEl: HTMLElement): void => {
+      const stpl = ITEM_TEMPLATES[sid];
+      const spec = stpl?.scrollSpec;
+      if (!stpl || !spec) return;
+      const owned = player.inventory.find((i) => i.templateId === sid)?.quantity ?? 0;
+      const compatible = !spec.targetSlots || (selected.slot ? spec.targetSlots.includes(selected.slot) : false);
+      const canApply = compatible && slotsLeft > 0 && owned > 0;
+      const sr = RARITY_TABLE[stpl.defaultRarity ?? 'common'];
+      inspectedForgeScrollId = sid;
+      const html = `
+        <div class="equip-tooltip-head">
+          ${renderItemIconTile(stpl.id, stpl.defaultRarity ?? 'common', { quantity: owned > 0 ? owned : undefined, compact: true })}
+          <div class="equip-tooltip-title-col">
+            <div class="equip-tooltip-title-row">
+              <strong style="color:${sr.color}">${esc(stpl.name)}</strong>
+              <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+            </div>
+            <div class="equip-tooltip-badges">
+              <span class="item-rarity-pill">${Math.round(spec.successRate * 100)}% Success</span>
+              <span class="item-rarity-pill">Owned ×${owned}</span>
+            </div>
+          </div>
+        </div>
+        <div class="equip-tooltip-stats">${formatStats(spec.stats)}${spec.destroyOnFailChance ? ` • ${pixelIconHtml('warning', 'px-icon-xs')} 50% Boom on fail` : ''}</div>
+        ${!compatible ? `<div style="font-size:0.68rem; color:#fca5a5;">Only for ${spec.targetSlots?.join('/')}</div>` : ''}
+        ${slotsLeft <= 0 ? `<div style="font-size:0.68rem; color:#fca5a5;">No scroll slots left on this item.</div>` : ''}
+        <div class="equip-tooltip-actions">
+          <button type="button" class="btn-primary btn-xs" data-tt-apply-scroll="${stpl.id}" ${canApply ? '' : 'disabled'}>
+            Apply Scroll
+          </button>
+        </div>`;
+      mountAnchoredTooltip({
+        owner: 'forge',
+        key: `forge-scroll:${sid}`,
+        anchorEl,
+        html,
+        borderColor: sr.color,
+        preferredSide: 'right',
+        ariaLabel: stpl.name,
+        bindEvents: (tooltipEl) => {
+          tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+            dismissEquipTooltip('forge');
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('[data-tt-apply-scroll]')?.addEventListener('click', () => {
+            const charmEl = container.querySelector<HTMLInputElement>('#scroll-charm-toggle');
+            ctx.send({
+              type: 'apply_scroll',
+              itemId: selected.id,
+              scrollTemplateId: sid,
+              useSafeCharm: Boolean(charmEl?.checked ?? ctx.useSafeCharm)
+            });
+          });
+        }
+      });
+    };
+
     if (compactPhone) {
       const scrollTiles = SCROLL_TEMPLATE_IDS.map((sid) => {
         const stpl = ITEM_TEMPLATES[sid];
@@ -2034,12 +2445,15 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
         const owned = player.inventory.find((i) => i.templateId === sid)?.quantity ?? 0;
         const compatible = !spec.targetSlots || (selected.slot ? spec.targetSlots.includes(selected.slot) : false);
         const sr = RARITY_TABLE[stpl.defaultRarity ?? 'common'];
-        const isSel = inspectedForgeScrollId === sid;
+        const isSel = activeEquipTooltipOwner === 'forge' && inspectedForgeScrollId === sid;
         return `
           <button
             type="button"
             class="compact-icon-tile${isSel ? ' is-selected' : ''}${!compatible || owned === 0 ? ' is-dimmed' : ''}"
             data-inspect-scroll="${sid}"
+            data-tt-anchor="1"
+            data-tt-owner="forge"
+            data-base-border-color="${sr.color}"
             style="border-color:${isSel ? '#ffe07d' : sr.color};"
             title="${esc(stpl.name)}"
           >
@@ -2049,34 +2463,11 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
           </button>`;
       }).join('');
 
-      const selScrollTpl = inspectedForgeScrollId ? ITEM_TEMPLATES[inspectedForgeScrollId] : null;
-      const selSpec = selScrollTpl?.scrollSpec;
-      let scrollInspectorHtml = `<div class="compact-inspector-hint">Tap a scroll icon to inspect bonuses &amp; apply.</div>`;
-      if (selScrollTpl && selSpec) {
-        const owned = player.inventory.find((i) => i.templateId === selScrollTpl.id)?.quantity ?? 0;
-        const compatible = !selSpec.targetSlots || (selected.slot ? selSpec.targetSlots.includes(selected.slot) : false);
-        const canApply = compatible && slotsLeft > 0 && owned > 0;
-        const sr = RARITY_TABLE[selScrollTpl.defaultRarity ?? 'common'];
-        scrollInspectorHtml = `
-          <div class="compact-inspector-card" style="border-color:${sr.color}99;">
-            <div class="compact-inspector-head">
-              <strong style="color:${sr.color}; font-size:0.78rem;">${esc(selScrollTpl.name)}</strong>
-              <span class="item-rarity-pill">${Math.round(selSpec.successRate * 100)}% • ×${owned}</span>
-            </div>
-            <div class="item-stats-line">${formatStats(selSpec.stats)}${selSpec.destroyOnFailChance ? ` • ${pixelIconHtml('warning', 'px-icon-xs')} 50% Boom on fail` : ''}</div>
-            ${!compatible ? `<div style="font-size:0.68rem; color:#fca5a5;">Only for ${selSpec.targetSlots?.join('/')}</div>` : ''}
-            <div class="item-actions">
-              <button type="button" class="btn-primary btn-xs" data-apply-scroll="${selScrollTpl.id}" ${canApply ? '' : 'disabled'}>
-                Apply Scroll
-              </button>
-            </div>
-          </div>`;
-      }
-
       scrollDetail = `
         <div class="forge-panel scroll-slotting-panel">
           <div class="quick-slots-head">
             <span class="section-heading" style="margin:0;">Scroll Slotting (${slotsLeft} Left)</span>
+            <span class="quick-slots-hint">Tap scroll to apply</span>
           </div>
           ${
             charms > 0
@@ -2086,7 +2477,6 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
                 </label>`
               : ''
           }
-          ${scrollInspectorHtml}
           <div class="compact-icon-grid">${scrollTiles}</div>
         </div>`;
     } else {
@@ -2132,59 +2522,37 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
           <div class="scroll-apply-grid">${scrollCards}</div>
         </div>`;
     }
+
+    // Store reference on container dataset via closure helper below
+    (container as HTMLElement & { __openForgeScrollTooltip?: (sid: string, el: HTMLElement) => void }).__openForgeScrollTooltip =
+      openForgeScrollTooltip;
   }
 
-  const gearPickerHtml = compactPhone
-    ? `
-      <div>
-        <h3 class="section-heading">Pick Gear (${allGear.length})</h3>
-        <div class="compact-icon-grid">
-          ${allGear
-            .map(({ item, equipped }) => {
-              const r = RARITY_TABLE[item.rarity];
-              const active = selected?.id === item.id;
-              return `
-                <button
-                  type="button"
-                  class="compact-icon-tile${active ? ' is-selected' : ''}"
-                  data-pick-forge="${item.id}"
-                  style="border-color:${active ? '#ffe07d' : r.color};"
-                  title="${esc(item.name)} +${item.upgradeLevel}"
-                >
-                  <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
-                  ${equipped ? '<span class="compact-tile-key">EQ</span>' : ''}
-                  ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
-                </button>`;
-            })
-            .join('')}
-        </div>
-      </div>`
-    : `
-      <div>
-        <h3 class="section-heading">Select Equipment to Enhance or Scroll</h3>
-        <div class="equip-grid">
-          ${allGear
-            .map(({ item, equipped }) => {
-              const r = RARITY_TABLE[item.rarity];
-              const active = selected?.id === item.id;
-              return `
-                <button type="button" class="item-card item-card-with-sprite" data-pick-forge="${item.id}" style="text-align:left; cursor:pointer; border-color:${active ? 'var(--gold-bright)' : r.color + '44'}">
-                  ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, compact: true, viewerClassId: player.classId })}
-                  <div class="item-card-content">
-                    <div class="item-card-top">
-                      <span class="item-name" style="color:${r.color}">${esc(item.name)} +${item.upgradeLevel}</span>
-                      <span class="item-card-pills">
-                        ${renderItemClassBadge(item, player.classId)}
-                        <span class="item-rarity-pill">${equipped ? 'Equipped' : 'Bag'}</span>
-                      </span>
-                    </div>
-                    <div class="item-stats-line">${formatStats(getEffectiveItemStats(item))}</div>
-                  </div>
-                </button>`;
-            })
-            .join('')}
-        </div>
-      </div>`;
+  const gearPickerHtml = `
+    <div>
+      <h3 class="section-heading">${compactPhone ? `Pick Gear (${allGear.length})` : `Select Equipment (${allGear.length})`}</h3>
+      <div class="compact-icon-grid">
+        ${allGear
+          .map(({ item, equipped }) => {
+            const r = RARITY_TABLE[item.rarity];
+            const active = selected?.id === item.id;
+            return `
+              <button
+                type="button"
+                class="compact-icon-tile${active ? ' is-selected' : ''}"
+                data-pick-forge="${item.id}"
+                style="border-color:${active ? '#ffe07d' : r.color};"
+                title="${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}${equipped ? ' (Equipped)' : ' (Bag)'}"
+              >
+                <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
+                ${equipped ? '<span class="compact-tile-key">EQ</span>' : ''}
+                ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
+                ${renderItemClassCornerPip(item, player.classId, 'is-br')}
+              </button>`;
+          })
+          .join('')}
+      </div>
+    </div>`;
 
   container.innerHTML = `
     <div style="display:flex; justify-content:space-between; font-size:0.76rem; color:var(--ink-muted);">
@@ -2194,11 +2562,12 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
     </div>
     ${resultBanner}
     ${scrollBanner}
-    ${compactPhone ? gearPickerHtml : ''}
+    ${gearPickerHtml}
     ${forgeDetail}
     ${scrollDetail}
-    ${compactPhone ? '' : gearPickerHtml}
   `;
+
+  bindEquipTooltipScrollDismiss(container, 'forge');
 
   const charmCheckbox = container.querySelector<HTMLInputElement>('#forge-charm-toggle');
   const scrollCharmCheckbox = container.querySelector<HTMLInputElement>('#scroll-charm-toggle');
@@ -2214,11 +2583,18 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
     });
   });
 
+  const openScrollTt = (
+    container as HTMLElement & { __openForgeScrollTooltip?: (sid: string, el: HTMLElement) => void }
+  ).__openForgeScrollTooltip;
+
   container.querySelectorAll<HTMLButtonElement>('[data-inspect-scroll]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const sid = btn.dataset.inspectScroll!;
-      inspectedForgeScrollId = inspectedForgeScrollId === sid ? null : sid;
-      renderForge(container, ctx);
+      if (activeEquipTooltipOwner === 'forge' && activeEquipTooltipKey === `forge-scroll:${sid}`) {
+        dismissEquipTooltip('forge');
+      } else {
+        openScrollTt?.(sid, btn);
+      }
     });
   });
 
@@ -2237,8 +2613,20 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
   });
 
   container.querySelectorAll<HTMLButtonElement>('[data-pick-forge]').forEach((btn) => {
-    btn.addEventListener('click', () => ctx.onSelectForgeItem(btn.dataset.pickForge!));
+    btn.addEventListener('click', () => {
+      dismissEquipTooltip('forge');
+      ctx.onSelectForgeItem(btn.dataset.pickForge!);
+    });
   });
+
+  if (compactPhone && activeEquipTooltipOwner === 'forge' && inspectedForgeScrollId && openScrollTt) {
+    const anchor = container.querySelector<HTMLButtonElement>(`[data-inspect-scroll="${inspectedForgeScrollId}"]`);
+    if (anchor) {
+      openScrollTt(inspectedForgeScrollId, anchor);
+    } else {
+      dismissEquipTooltip('forge');
+    }
+  }
 }
 
 function renderSpells(container: HTMLElement, ctx: ModalContext): void {
@@ -2393,72 +2781,97 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
   const bindableConsumables = getAllBindableConsumables();
 
   if (compactPhone) {
-    // Compact 4-column orb icon grids grouped vertically by Job Tier + tap-to-inspect card
-    const inspectedSpell = inspectedSpellEntryId
-      ? allVisibleSpells.find((s) => s.id === inspectedSpellEntryId) ?? null
-      : null;
-    const inspectedPot =
-      !inspectedSpell && inspectedSpellEntryId
-        ? bindableConsumables.find((p) => p.id === inspectedSpellEntryId) ?? null
-        : null;
+    const openCompactSpellTooltip = (entryId: string, anchorEl: HTMLElement): void => {
+      const sp = allVisibleSpells.find((s) => s.id === entryId) ?? null;
+      const pot = !sp ? bindableConsumables.find((p) => p.id === entryId) ?? null : null;
+      if (!sp && !pot) return;
+      inspectedSpellEntryId = entryId;
 
-    let spellInspectorHtml = `<div class="compact-inspector-hint">Scroll down through Starter, 1st Job &amp; 2nd Job abilities — tap any orb to inspect &amp; bind to Bar ${selBar + 1} · Slot ${selSlot + 1}.</div>`;
-    if (inspectedSpell) {
-      const sp = inspectedSpell;
-      const unlocked = isSpellUnlockedForPlayer(player, sp);
-      const vis = getAbilityVisual(sp.id)!;
-      const isBoundHere = currentEntry === sp.id;
-      spellInspectorHtml = `
-        <div class="compact-inspector-card" style="border-color:${vis.rim}99;">
-          <div class="compact-inspector-top">
+      let html = '';
+      let borderColor = '#e5b864';
+      let ariaLabel = 'Ability Details';
+
+      if (sp) {
+        const unlocked = isSpellUnlockedForPlayer(player, sp);
+        const vis = getAbilityVisual(sp.id)!;
+        const isBoundHere = currentEntry === sp.id;
+        borderColor = vis.rim;
+        ariaLabel = sp.name;
+        html = `
+          <div class="equip-tooltip-head">
             <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
-            <div class="compact-inspector-meta">
-              <div class="compact-inspector-head">
+            <div class="equip-tooltip-title-col">
+              <div class="equip-tooltip-title-row">
                 <strong style="color:${unlocked ? vis.rim : 'var(--ink-muted)'}">${esc(sp.name)}</strong>
-                <button type="button" class="compact-inspector-close" data-close-spell-inspect="1" aria-label="Close">✕</button>
+                <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
               </div>
-              <div class="compact-inspector-sub">
+              <div class="equip-tooltip-badges">
                 <span class="item-rarity-pill">${sp.mpCost} MP • ${(sp.cooldownMs / 1000).toFixed(1)}s</span>
                 ${getSpellSubTag(sp)}${getSpellKindTag(sp)}
               </div>
-              <div class="item-stats-line">${esc(sp.description)}</div>
             </div>
           </div>
-          <div class="item-actions">
+          <div class="equip-tooltip-stats">${esc(sp.description)}</div>
+          <div class="equip-tooltip-actions">
             ${
               unlocked
-                ? `<button type="button" class="btn-primary btn-xs" data-bind-entry="${sp.id}">
+                ? `<button type="button" class="btn-primary btn-xs" data-tt-bind-entry="${sp.id}">
                      ${isBoundHere ? `Bound on Bar ${selBar + 1} · Slot ${selSlot + 1} ✓` : `Bind to Bar ${selBar + 1} · Slot ${selSlot + 1}`}
                    </button>`
                 : `<span class="item-rarity-pill" style="color:#fca5a5;">${esc(getSpellLockReason(sp))}</span>`
             }
-          </div>
-        </div>`;
-    } else if (inspectedPot) {
-      const pot = inspectedPot;
-      const qty = pot.itemId ? getPotionQuantity(player, pot.itemId) : 0;
-      const tpl = pot.itemId ? ITEM_TEMPLATES[pot.itemId] : undefined;
-      const isBoundHere = currentEntry === pot.id;
-      spellInspectorHtml = `
-        <div class="compact-inspector-card" style="border-color:${pot.rim}99;">
-          <div class="compact-inspector-top">
+          </div>`;
+      } else if (pot) {
+        const qty = pot.itemId ? getPotionQuantity(player, pot.itemId) : 0;
+        const tpl = pot.itemId ? ITEM_TEMPLATES[pot.itemId] : undefined;
+        const isBoundHere = currentEntry === pot.id;
+        borderColor = pot.rim;
+        ariaLabel = pot.name;
+        html = `
+          <div class="equip-tooltip-head">
             <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${pot.bg2}, ${pot.bg} 82%); border-color:${pot.rim}; color:${pot.fg};">${pot.iconSvg}</span>
-            <div class="compact-inspector-meta">
-              <div class="compact-inspector-head">
+            <div class="equip-tooltip-title-col">
+              <div class="equip-tooltip-title-row">
                 <strong style="color:${pot.rim}">${esc(pot.name)}</strong>
-                <button type="button" class="compact-inspector-close" data-close-spell-inspect="1" aria-label="Close">✕</button>
+                <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
               </div>
-              <div class="compact-inspector-sub"><span class="item-rarity-pill">Owned ×${qty}</span></div>
-              <div class="item-stats-line">${esc(tpl?.description ?? 'Consumable item')}</div>
+              <div class="equip-tooltip-badges">
+                <span class="item-rarity-pill">Owned ×${qty}</span>
+              </div>
             </div>
           </div>
-          <div class="item-actions">
-            <button type="button" class="btn-primary btn-xs" data-bind-entry="${pot.id}">
+          <div class="equip-tooltip-stats">${esc(tpl?.description ?? 'Consumable item')}</div>
+          <div class="equip-tooltip-actions">
+            <button type="button" class="btn-primary btn-xs" data-tt-bind-entry="${pot.id}">
               ${isBoundHere ? `Bound Here ✓` : `Bind to Bar ${selBar + 1} · Slot ${selSlot + 1}`}
             </button>
-          </div>
-        </div>`;
-    }
+          </div>`;
+      }
+
+      mountAnchoredTooltip({
+        owner: 'spells',
+        key: `spell:${entryId}`,
+        anchorEl,
+        html,
+        borderColor,
+        preferredSide: 'right',
+        ariaLabel,
+        bindEvents: (tooltipEl) => {
+          tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+            dismissEquipTooltip('spells');
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('[data-tt-bind-entry]')?.addEventListener('click', () => {
+            const nextBars = bars.map((b) => [...b]);
+            nextBars[selBar][selSlot] = entryId;
+            ctx.send({
+              type: 'set_action_bars',
+              actionBars: nextBars,
+              activeActionBar: selBar
+            });
+          });
+        }
+      });
+    };
 
     const compactJobSectionsHtml = jobSections
       .map((sec) => {
@@ -2467,12 +2880,14 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
             const unlocked = isSpellUnlockedForPlayer(player, sp);
             const vis = getAbilityVisual(sp.id)!;
             const isBoundHere = currentEntry === sp.id;
-            const isSel = inspectedSpellEntryId === sp.id;
+            const isSel = activeEquipTooltipOwner === 'spells' && inspectedSpellEntryId === sp.id;
             return `
               <button
                 type="button"
                 class="compact-orb-tile${isSel ? ' is-selected' : ''}${isBoundHere ? ' is-bound' : ''}${unlocked ? '' : ' is-dimmed'}"
                 data-inspect-spell="${sp.id}"
+                data-tt-anchor="1"
+                data-tt-owner="spells"
                 title="${esc(sp.name)}"
               >
                 <span class="ab-editor-orb compact-orb-sm" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
@@ -2499,12 +2914,14 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       .map((pot) => {
         const qty = pot.itemId ? getPotionQuantity(player, pot.itemId) : 0;
         const isBoundHere = currentEntry === pot.id;
-        const isSel = inspectedSpellEntryId === pot.id;
+        const isSel = activeEquipTooltipOwner === 'spells' && inspectedSpellEntryId === pot.id;
         return `
           <button
             type="button"
             class="compact-orb-tile${isSel ? ' is-selected' : ''}${isBoundHere ? ' is-bound' : ''}${qty === 0 ? ' is-dimmed' : ''}"
             data-inspect-spell="${pot.id}"
+            data-tt-anchor="1"
+            data-tt-owner="spells"
             title="${esc(pot.name)}"
           >
             <span class="ab-editor-orb compact-orb-sm" style="background:radial-gradient(circle at 30% 25%, ${pot.bg2}, ${pot.bg} 82%); border-color:${pot.rim}; color:${pot.fg};">${pot.iconSvg}</span>
@@ -2537,7 +2954,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
             : ''
         }
       </div>
-      ${spellInspectorHtml}
+      <div class="compact-inspector-hint">Tap any ability orb below to inspect &amp; bind to Bar ${selBar + 1} · Slot ${selSlot + 1}.</div>
       ${compactJobSectionsHtml}
       <div class="ab-job-section" data-job-section="consumables">
         <div class="ab-job-section-head" style="border-left-color:#f5b041;">
@@ -2550,18 +2967,27 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       </div>
     `;
 
+    bindEquipTooltipScrollDismiss(container, 'spells');
+
     container.querySelectorAll<HTMLButtonElement>('[data-inspect-spell]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.inspectSpell!;
-        inspectedSpellEntryId = inspectedSpellEntryId === id ? null : id;
-        renderSpells(container, ctx);
+        if (activeEquipTooltipOwner === 'spells' && activeEquipTooltipKey === `spell:${id}`) {
+          dismissEquipTooltip('spells');
+        } else {
+          openCompactSpellTooltip(id, btn);
+        }
       });
     });
 
-    container.querySelector<HTMLButtonElement>('[data-close-spell-inspect]')?.addEventListener('click', () => {
-      inspectedSpellEntryId = null;
-      renderSpells(container, ctx);
-    });
+    if (activeEquipTooltipOwner === 'spells' && inspectedSpellEntryId) {
+      const anchor = container.querySelector<HTMLButtonElement>(`[data-inspect-spell="${inspectedSpellEntryId}"]`);
+      if (anchor) {
+        openCompactSpellTooltip(inspectedSpellEntryId, anchor);
+      } else {
+        dismissEquipTooltip('spells');
+      }
+    }
   } else {
     const desktopJobSectionsHtml = jobSections
       .map((sec) => {
@@ -3555,11 +3981,74 @@ function renderCodex(container: HTMLElement, ctx: ModalContext): void {
       { id: 'world_boss', label: 'World Boss' }
     ];
     const filtered = bestiaryZoneFilter === 'all' ? entries : entries.filter((e) => e.primaryZoneTag === bestiaryZoneFilter);
-    const selected =
-      filtered.find((e) => e.templateId === selectedBestiaryId) ??
-      entries.find((e) => e.templateId === selectedBestiaryId) ??
-      filtered[0] ??
-      null;
+
+    const openBestiaryTooltip = (templateId: string, anchorEl: HTMLElement): void => {
+      const entry = entries.find((e) => e.templateId === templateId);
+      if (!entry) return;
+      selectedBestiaryId = templateId;
+      const iconUrl = ctx.getMonsterIconUrl(entry.sprite);
+      const nextGoal = entry.bonus.nextKills;
+      const pct = nextGoal ? Math.min(100, Math.round((entry.kills / nextGoal) * 100)) : 100;
+      const dropsHtml = entry.drops
+        .map((d) => {
+          const rColor = RARITY_TABLE[d.rarity].color;
+          const itemIcon = getItemSpriteDataUrl(d.templateId);
+          const lockMask = !entry.discovered && d.rarity !== 'common';
+          const clsMeta = getItemClassBadgeMeta(d.templateId);
+          return `
+            <span class="codex-drop-pill" style="border-color:${rColor}55;" title="${esc(lockMask ? 'Defeat this monster once to reveal rare drop details' : `${d.name} (${clsMeta.label}) — ${d.chancePct}% drop rate (${RARITY_TABLE[d.rarity].label}+)`)}">
+              <img src="${itemIcon}" alt="" class="codex-drop-icon${lockMask ? ' is-mystery' : ''}" draggable="false" />
+              <span>${lockMask ? '???' : esc(d.name)} <strong style="color:${rColor}">${d.chancePct}%</strong>${d.obtainedBefore ? ' ✓' : ''}</span>
+              ${lockMask ? '' : renderItemClassBadge(d.templateId, ctx.player.classId, { mini: true })}
+            </span>`;
+        })
+        .join('');
+
+      const html = `
+        <div class="equip-tooltip-head" style="align-items:flex-start;">
+          <div class="bestiary-detail-avatar" style="width:44px; height:44px; flex-shrink:0;">
+            <img src="${iconUrl}" alt="${esc(entry.name)}" class="bestiary-detail-sprite${entry.discovered ? '' : ' is-mystery'}" draggable="false" />
+          </div>
+          <div class="equip-tooltip-title-col">
+            <div class="equip-tooltip-title-row">
+              <strong style="color:var(--gold-bright);">${esc(entry.name)}</strong>
+              <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+            </div>
+            <div class="equip-tooltip-badges">
+              <span class="lvl-tag">Lv.${entry.level}</span>
+              <span class="bestiary-style-pill">${esc(entry.combatStyle)}</span>
+            </div>
+          </div>
+        </div>
+        <div class="equip-tooltip-stats">
+          ${pixelIconHtml('pin', 'px-icon-xs')} ${esc(entry.zoneLabel)} • ${pixelIconHtml('heart', 'px-icon-xs')} ${entry.maxHp} HP • ${pixelIconHtml('sword_cross', 'px-icon-xs')} ${entry.attack} ATK • ${pixelIconHtml('shield', 'px-icon-xs')} ${entry.defense} DEF • ${pixelIconHtml('coin', 'px-icon-xs')} ${entry.goldMin}–${entry.goldMax}g • ${pixelIconHtml('sparkle', 'px-icon-xs')} ${entry.xpReward} XP
+        </div>
+        <div class="bestiary-mastery-row" style="font-size:0.66rem;">
+          <span>Mastery: <strong style="color:var(--gold-bright);">${esc(entry.bonus.tierLabel)}</strong> (${entry.kills}${nextGoal ? ` / ${nextGoal}` : ' MAX'})</span>
+          <span style="color:#86efac;">${entry.bonus.tier > 0 ? `+${Math.round((entry.bonus.goldMult - 1) * 100)}% Gold${entry.bonus.dropMult > 1 ? ` • +${Math.round((entry.bonus.dropMult - 1) * 100)}% Drops` : ''}` : '10 → +3% Gold • 25 → +5% Drops'}</span>
+        </div>
+        <div class="skill-xp-track" style="margin:2px 0 4px;"><div class="skill-xp-fill" style="width:${pct}%; background:linear-gradient(90deg,#f59e0b,#fde047);"></div></div>
+        <div class="bestiary-drops-wrap" style="margin-top:2px;">
+          <div class="item-stats-line" style="font-weight:700; color:var(--gold-bright); margin-bottom:4px;">Drop Table (${entry.drops.length} entries)</div>
+          <div class="codex-drop-list">${dropsHtml || '<span style="color:var(--ink-muted)">Gold coins only</span>'}</div>
+        </div>`;
+
+      mountAnchoredTooltip({
+        owner: 'codex',
+        key: `bestiary:${templateId}`,
+        anchorEl,
+        html,
+        borderColor: '#e5b864',
+        preferredSide: 'right',
+        wide: true,
+        ariaLabel: entry.name,
+        bindEvents: (tooltipEl) => {
+          tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+            dismissEquipTooltip('codex');
+          });
+        }
+      });
+    };
 
     const filterHtml = zoneFilters
       .map(
@@ -3571,13 +4060,15 @@ function renderCodex(container: HTMLElement, ctx: ModalContext): void {
     const cardsHtml = filtered
       .map((e) => {
         const iconUrl = ctx.getMonsterIconUrl(e.sprite);
-        const isSel = selected?.templateId === e.templateId;
+        const isSel = activeEquipTooltipOwner === 'codex' && selectedBestiaryId === e.templateId;
         const stars = '★'.repeat(e.bonus.tier) + '☆'.repeat(Math.max(0, 3 - e.bonus.tier));
         return `
           <button
             type="button"
             class="bestiary-icon-card${isSel ? ' is-selected' : ''}${e.discovered ? '' : ' is-undiscovered'}"
             data-bestiary-id="${e.templateId}"
+            data-tt-anchor="1"
+            data-tt-owner="codex"
             title="${esc(e.discovered ? `${e.name} (Lv.${e.level}) • ${e.kills} slain • ${e.bonus.tierLabel}` : `${e.name} (Lv.${e.level}) • Defeat 1 to unlock full intel`)}"
           >
             <img src="${iconUrl}" alt="${esc(e.name)}" class="bestiary-sprite-img" draggable="false" />
@@ -3588,55 +4079,6 @@ function renderCodex(container: HTMLElement, ctx: ModalContext): void {
       })
       .join('');
 
-    const detailHtml = selected
-      ? (() => {
-          const iconUrl = ctx.getMonsterIconUrl(selected.sprite);
-          const nextGoal = selected.bonus.nextKills;
-          const pct = nextGoal ? Math.min(100, Math.round((selected.kills / nextGoal) * 100)) : 100;
-          const dropsHtml = selected.drops
-            .map((d) => {
-              const rColor = RARITY_TABLE[d.rarity].color;
-              const itemIcon = getItemSpriteDataUrl(d.templateId);
-              const lockMask = !selected.discovered && d.rarity !== 'common';
-              const clsMeta = getItemClassBadgeMeta(d.templateId);
-              return `
-                <span class="codex-drop-pill" style="border-color:${rColor}55;" title="${esc(lockMask ? 'Defeat this monster once to reveal rare drop details' : `${d.name} (${clsMeta.label}) — ${d.chancePct}% drop rate (${RARITY_TABLE[d.rarity].label}+)`)}">
-                  <img src="${itemIcon}" alt="" class="codex-drop-icon${lockMask ? ' is-mystery' : ''}" draggable="false" />
-                  <span>${lockMask ? '???' : esc(d.name)} <strong style="color:${rColor}">${d.chancePct}%</strong>${d.obtainedBefore ? ' ✓' : ''}</span>
-                  ${lockMask ? '' : renderItemClassBadge(d.templateId, ctx.player.classId, { mini: true })}
-                </span>`;
-            })
-            .join('');
-          return `
-            <div class="bestiary-detail-panel">
-              <div class="bestiary-detail-head">
-                <div class="bestiary-detail-avatar">
-                  <img src="${iconUrl}" alt="${esc(selected.name)}" class="bestiary-detail-sprite${selected.discovered ? '' : ' is-mystery'}" draggable="false" />
-                </div>
-                <div class="bestiary-detail-meta">
-                  <div class="bestiary-detail-title">
-                    <strong>${esc(selected.name)}</strong>
-                    <span class="lvl-tag">Lv.${selected.level}</span>
-                    <span class="bestiary-style-pill">${esc(selected.combatStyle)}</span>
-                  </div>
-                  <div class="item-stats-line">
-                    ${pixelIconHtml('pin', 'px-icon-xs')} ${esc(selected.zoneLabel)} • ${pixelIconHtml('heart', 'px-icon-xs')} ${selected.maxHp} HP • ${pixelIconHtml('sword_cross', 'px-icon-xs')} ${selected.attack} ATK • ${pixelIconHtml('shield', 'px-icon-xs')} ${selected.defense} DEF • ${pixelIconHtml('coin', 'px-icon-xs')} ${selected.goldMin}–${selected.goldMax}g • ${pixelIconHtml('sparkle', 'px-icon-xs')} ${selected.xpReward} XP
-                  </div>
-                  <div class="bestiary-mastery-row">
-                    <span>Mastery: <strong style="color:var(--gold-bright);">${esc(selected.bonus.tierLabel)}</strong> (${selected.kills}${nextGoal ? ` / ${nextGoal}` : ' MAX'} kills)</span>
-                    <span style="color:#86efac;">${selected.bonus.tier > 0 ? `+${Math.round((selected.bonus.goldMult - 1) * 100)}% Gold${selected.bonus.dropMult > 1 ? ` • +${Math.round((selected.bonus.dropMult - 1) * 100)}% Drop Luck` : ''}` : '10 kills → +3% Gold • 25 → +5% Drops'}</span>
-                  </div>
-                  <div class="skill-xp-track" style="margin-top:3px;"><div class="skill-xp-fill" style="width:${pct}%; background:linear-gradient(90deg,#f59e0b,#fde047);"></div></div>
-                </div>
-              </div>
-              <div class="bestiary-drops-wrap">
-                <div class="item-stats-line" style="font-weight:700; color:var(--gold-bright); margin-bottom:4px;">Drop Table (${selected.drops.length} entries)</div>
-                <div class="codex-drop-list">${dropsHtml || '<span style="color:var(--ink-muted)">Gold coins only</span>'}</div>
-              </div>
-            </div>`;
-        })()
-      : '';
-
     container.innerHTML = `
       ${tabBar}
       <div class="bestiary-summary-strip">
@@ -3645,28 +4087,46 @@ function renderCodex(container: HTMLElement, ctx: ModalContext): void {
         <span>Total Slain: <strong>${summary.totalKills}</strong></span>
       </div>
       <div class="bestiary-filter-row">${filterHtml}</div>
-      ${detailHtml}
+      <div class="compact-inspector-hint">Tap any monster card to view its stats, mastery &amp; drop table.</div>
       <div class="bestiary-icon-grid">${cardsHtml}</div>
     `;
 
+    bindEquipTooltipScrollDismiss(container, 'codex');
+
     container.querySelectorAll<HTMLButtonElement>('[data-codex-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        dismissEquipTooltip('codex');
         codexTab = btn.dataset.codexTab as 'bestiary' | 'rates';
         renderCodex(container, ctx);
       });
     });
     container.querySelectorAll<HTMLButtonElement>('[data-bestiary-zone]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        dismissEquipTooltip('codex');
         bestiaryZoneFilter = btn.dataset.bestiaryZone ?? 'all';
         renderCodex(container, ctx);
       });
     });
     container.querySelectorAll<HTMLButtonElement>('[data-bestiary-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        selectedBestiaryId = btn.dataset.bestiaryId ?? null;
-        renderCodex(container, ctx);
+        const id = btn.dataset.bestiaryId ?? '';
+        if (!id) return;
+        if (activeEquipTooltipOwner === 'codex' && activeEquipTooltipKey === `bestiary:${id}`) {
+          dismissEquipTooltip('codex');
+        } else {
+          openBestiaryTooltip(id, btn);
+        }
       });
     });
+
+    if (activeEquipTooltipOwner === 'codex' && selectedBestiaryId) {
+      const anchor = container.querySelector<HTMLButtonElement>(`[data-bestiary-id="${selectedBestiaryId}"]`);
+      if (anchor) {
+        openBestiaryTooltip(selectedBestiaryId, anchor);
+      } else {
+        dismissEquipTooltip('codex');
+      }
+    }
     return;
   }
 
@@ -4547,68 +5007,81 @@ function renderTrade(container: HTMLElement, ctx: ModalContext): void {
 function renderCompactShopGrid(
   container: HTMLElement,
   ctx: ModalContext,
+  owner: 'merchant' | 'skilling_vendor',
   offers: ReadonlyArray<{ templateId: string; price: number }>,
   headerHtml: string,
   rerender: () => void,
   showOwnedTag = false
 ): void {
   const { player } = ctx;
-  const selectedOffer = inspectedShopOfferId
-    ? offers.find((o) => o.templateId === inspectedShopOfferId) ?? null
-    : null;
-  if (!selectedOffer) inspectedShopOfferId = null;
 
-  let inspectorHtml = `<div class="compact-inspector-hint">Tap any shop item icon below to view details &amp; buy.</div>`;
-  if (selectedOffer) {
-    const tpl = ITEM_TEMPLATES[selectedOffer.templateId];
-    if (tpl) {
-      const rarity: Rarity =
-        tpl.defaultRarity ??
-        (selectedOffer.templateId === 'safe_charm'
-          ? 'rare'
-          : selectedOffer.templateId === 'starlight_stone'
-            ? 'uncommon'
-            : 'common');
-      const r = RARITY_TABLE[rarity];
-      const owned = showOwnedTag && player.inventory.some((i) => i.templateId === selectedOffer.templateId);
-      const reqUnlock = getRequiredQuestUnlockForTemplate(selectedOffer.templateId);
-      const isLocked = Boolean(reqUnlock && !hasQuestUnlock(player, reqUnlock));
-      const lockMeta = reqUnlock ? QUEST_UNLOCK_METADATA[reqUnlock] : null;
-      const compareHtml =
-        tpl.kind === 'equipment' && tpl.slot && tpl.baseStats
-          ? renderEquipCompareHtml(player, tpl.baseStats, tpl.slot, true)
-          : '';
-      inspectorHtml = `
-        <div class="compact-inspector-card" style="border-color:${r.color}99;">
-          <div class="compact-inspector-top">
-            ${renderItemIconTile(selectedOffer.templateId, rarity, { compact: true, viewerClassId: player.classId })}
-            <div class="compact-inspector-meta">
-              <div class="compact-inspector-head">
-                <strong class="item-name" style="color:${r.color}">${esc(tpl.name)}</strong>
-                <button type="button" class="compact-inspector-close" data-close-shop-inspect="1" aria-label="Close">✕</button>
-              </div>
-              <div class="compact-inspector-sub">
-                ${renderItemClassBadge(tpl, player.classId)}
-                <span class="gold-pill">${selectedOffer.price}g</span>
-                ${owned ? '<span class="item-rarity-pill" style="color:#6ee787;">Owned</span>' : ''}
-              </div>
-              <div class="item-stats-line">${esc(tpl.description)}</div>
-            </div>
+  const openShopOfferTooltip = (offer: { templateId: string; price: number }, anchorEl: HTMLElement): void => {
+    const tpl = ITEM_TEMPLATES[offer.templateId];
+    if (!tpl) return;
+    inspectedShopOfferId = offer.templateId;
+    const rarity: Rarity =
+      tpl.defaultRarity ??
+      (offer.templateId === 'safe_charm'
+        ? 'rare'
+        : offer.templateId === 'starlight_stone'
+          ? 'uncommon'
+          : 'common');
+    const r = RARITY_TABLE[rarity];
+    const owned = showOwnedTag && player.inventory.some((i) => i.templateId === offer.templateId);
+    const reqUnlock = getRequiredQuestUnlockForTemplate(offer.templateId);
+    const isLocked = Boolean(reqUnlock && !hasQuestUnlock(player, reqUnlock));
+    const lockMeta = reqUnlock ? QUEST_UNLOCK_METADATA[reqUnlock] : null;
+    const compareHtml =
+      tpl.kind === 'equipment' && tpl.slot && tpl.baseStats
+        ? renderEquipCompareHtml(player, tpl.baseStats, tpl.slot, true)
+        : '';
+
+    const html = `
+      <div class="equip-tooltip-head">
+        ${renderItemIconTile(offer.templateId, rarity, { compact: true, viewerClassId: player.classId })}
+        <div class="equip-tooltip-title-col">
+          <div class="equip-tooltip-title-row">
+            <strong style="color:${r.color}">${esc(tpl.name)}</strong>
+            <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
           </div>
-          ${compareHtml}
-          ${
-            isLocked && lockMeta
-              ? `<div class="quest-lock-note">${pixelIconHtml('lock', 'px-icon-xs')} Complete <strong>${esc(lockMeta.questName)}</strong> to unlock</div>`
-              : ''
-          }
-          <div class="item-actions">
-            <button type="button" class="btn-primary btn-xs" data-buy="${selectedOffer.templateId}" ${isLocked || player.gold < selectedOffer.price ? 'disabled' : ''}>
-              ${isLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} Quest Locked` : `Buy (${selectedOffer.price}g)`}
-            </button>
+          <div class="equip-tooltip-badges">
+            ${renderItemClassBadge(tpl, player.classId)}
+            <span class="gold-pill">${offer.price}g</span>
+            ${owned ? '<span class="item-rarity-pill" style="color:#6ee787;">Owned</span>' : ''}
           </div>
-        </div>`;
-    }
-  }
+        </div>
+      </div>
+      <div class="equip-tooltip-stats">${esc(tpl.description)}</div>
+      ${compareHtml}
+      ${
+        isLocked && lockMeta
+          ? `<div class="quest-lock-note">${pixelIconHtml('lock', 'px-icon-xs')} Complete <strong>${esc(lockMeta.questName)}</strong> to unlock</div>`
+          : ''
+      }
+      <div class="equip-tooltip-actions">
+        <button type="button" class="btn-primary btn-xs" data-tt-buy="${offer.templateId}" ${isLocked || player.gold < offer.price ? 'disabled' : ''}>
+          ${isLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} Quest Locked` : `Buy (${offer.price}g)`}
+        </button>
+      </div>`;
+
+    mountAnchoredTooltip({
+      owner,
+      key: `shop:${offer.templateId}`,
+      anchorEl,
+      html,
+      borderColor: r.color,
+      preferredSide: 'right',
+      ariaLabel: tpl.name,
+      bindEvents: (tooltipEl) => {
+        tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+          dismissEquipTooltip(owner);
+        });
+        tooltipEl.querySelector<HTMLButtonElement>('[data-tt-buy]')?.addEventListener('click', () => {
+          ctx.send({ type: 'buy_item', templateId: offer.templateId });
+        });
+      }
+    });
+  };
 
   const tilesHtml = offers
     .map((offer) => {
@@ -4625,13 +5098,16 @@ function renderCompactShopGrid(
       const reqUnlock = getRequiredQuestUnlockForTemplate(offer.templateId);
       const isLocked = Boolean(reqUnlock && !hasQuestUnlock(player, reqUnlock));
       const owned = showOwnedTag && player.inventory.some((i) => i.templateId === offer.templateId);
-      const isSel = inspectedShopOfferId === offer.templateId;
+      const isSel = activeEquipTooltipOwner === owner && inspectedShopOfferId === offer.templateId;
       const clsMeta = getItemClassBadgeMeta(tpl);
       return `
         <button
           type="button"
           class="compact-shop-tile${isSel ? ' is-selected' : ''}${isLocked ? ' is-dimmed' : ''}"
           data-inspect-shop="${offer.templateId}"
+          data-tt-anchor="1"
+          data-tt-owner="${owner}"
+          data-base-border-color="${r.color}"
           style="border-color:${isSel ? '#ffe07d' : r.color};"
           title="${esc(tpl.name)} • ${esc(clsMeta.label)} (${offer.price}g)"
         >
@@ -4645,28 +5121,37 @@ function renderCompactShopGrid(
 
   container.innerHTML = `
     ${headerHtml}
-    ${inspectorHtml}
+    <div class="compact-inspector-hint">Tap any shop item icon below to inspect &amp; buy.</div>
     <div class="compact-shop-grid">${tilesHtml}</div>
   `;
 
+  bindEquipTooltipScrollDismiss(container, owner);
   bindBagSellButtons(container, ctx, rerender);
 
   container.querySelectorAll<HTMLButtonElement>('[data-inspect-shop]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const tid = btn.dataset.inspectShop!;
-      inspectedShopOfferId = inspectedShopOfferId === tid ? null : tid;
-      rerender();
+      const offer = offers.find((o) => o.templateId === tid);
+      if (!offer) return;
+      if (activeEquipTooltipOwner === owner && activeEquipTooltipKey === `shop:${tid}`) {
+        dismissEquipTooltip(owner);
+      } else {
+        openShopOfferTooltip(offer, btn);
+      }
     });
   });
 
-  container.querySelector<HTMLButtonElement>('[data-close-shop-inspect]')?.addEventListener('click', () => {
-    inspectedShopOfferId = null;
-    rerender();
-  });
-
-  container.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((btn) => {
-    btn.addEventListener('click', () => ctx.send({ type: 'buy_item', templateId: btn.dataset.buy! }));
-  });
+  if (activeEquipTooltipOwner === owner && inspectedShopOfferId) {
+    const liveOffer = offers.find((o) => o.templateId === inspectedShopOfferId);
+    const anchor = liveOffer
+      ? container.querySelector<HTMLButtonElement>(`[data-inspect-shop="${inspectedShopOfferId}"]`)
+      : null;
+    if (liveOffer && anchor) {
+      openShopOfferTooltip(liveOffer, anchor);
+    } else {
+      dismissEquipTooltip(owner);
+    }
+  }
 }
 
 function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
@@ -4675,6 +5160,7 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
     renderCompactShopGrid(
       container,
       ctx,
+      'merchant',
       MERCHANT_STOCK,
       `<div class="bag-section-bar" style="margin-bottom:2px;">
         <div style="font-size:0.76rem; color:var(--ink-muted);">Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></div>
@@ -5431,9 +5917,10 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       }))
     ];
 
-    const renderSkillGuidePanel = (skillKey: SkillGuideKey): string => {
+    const openSkillGuideTooltip = (skillKey: SkillGuideKey, anchorEl: HTMLElement): void => {
       const skillMeta = allSkills.find((s) => s.key === skillKey);
-      if (!skillMeta) return '';
+      if (!skillMeta) return;
+      inspectedSkillKey = skillKey;
       const guide = getSkillGuide(skillKey);
       const curLv = skillMeta.skill.level;
       const pct = Math.min(100, Math.round((skillMeta.skill.xp / Math.max(1, skillMeta.skill.xpToNext)) * 100));
@@ -5490,26 +5977,26 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         })
         .join('');
 
-      return `
-        <div class="skill-guide-panel" id="skill-guide-panel" style="border-color:${guide.color}aa;" data-guide-skill="${esc(skillKey)}">
-          <div class="skill-guide-head">
-            <div class="skill-guide-title-group">
-              <div class="item-icon-tile item-icon-tile-sm" style="border-color:${guide.color}99;">
-                <img src="${getItemSpriteDataUrl(skillMeta.icon)}" alt="" class="item-sprite-img" draggable="false" />
+      const html = `
+        <div class="skill-guide-tooltip-inner" id="skill-guide-panel" data-guide-skill="${esc(skillKey)}">
+          <div class="equip-tooltip-head" style="align-items:flex-start;">
+            <div class="item-icon-tile item-icon-tile-sm" style="border-color:${guide.color}99; flex-shrink:0;">
+              <img src="${getItemSpriteDataUrl(skillMeta.icon)}" alt="" class="item-sprite-img" draggable="false" />
+            </div>
+            <div class="equip-tooltip-title-col">
+              <div class="equip-tooltip-title-row">
+                <strong style="color:${guide.color};">${esc(guide.name)} Skill Guide</strong>
+                <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close Skill Guide">✕</button>
               </div>
-              <div>
-                <div class="skill-guide-title-row">
-                  <strong style="color:${guide.color};">${esc(guide.name)} Skill Guide</strong>
-                  <span class="skill-lvl-pill">Lv.${curLv} • ${skillMeta.skill.xp}/${skillMeta.skill.xpToNext} XP (${pct}%)</span>
-                </div>
-                <div class="skill-guide-summary">${esc(guide.summary)}</div>
+              <div class="equip-tooltip-badges">
+                <span class="skill-lvl-pill">Lv.${curLv} • ${skillMeta.skill.xp}/${skillMeta.skill.xpToNext} XP (${pct}%)</span>
               </div>
             </div>
-            <button type="button" class="btn-secondary btn-xs skill-guide-close-btn" data-close-skill-guide="1" aria-label="Close Skill Guide">✕ Close</button>
           </div>
-          <div class="skill-xp-track" style="margin:2px 0 6px;">
+          <div class="skill-xp-track" style="margin:2px 0 4px;">
             <div class="skill-xp-fill" style="width:${pct}%; background:${guide.color};"></div>
           </div>
+          <div class="skill-guide-summary">${esc(guide.summary)}</div>
           ${skillMeta.subtitle ? `<div class="skill-guide-status-line">${esc(skillMeta.subtitle)}</div>` : ''}
           <div class="skill-guide-cats" role="tablist" aria-label="${esc(guide.name)} Unlock Categories">
             ${catTabsHtml}
@@ -5521,30 +6008,48 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
             <span>Unlocked <strong>${unlockedCount} / ${filtered.length}</strong> in ${esc(catLabelById.get(validCat) ?? 'All')}</span>
             <span>Level Unlock Table</span>
           </div>
-        </div>
-      `;
+        </div>`;
+
+      mountAnchoredTooltip({
+        owner: 'skills',
+        key: `skill:${skillKey}`,
+        anchorEl,
+        html,
+        borderColor: guide.color,
+        preferredSide: 'right',
+        wide: true,
+        ariaLabel: `${guide.name} Skill Guide`,
+        bindEvents: (tooltipEl) => {
+          tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+            dismissEquipTooltip('skills');
+          });
+          tooltipEl.querySelectorAll<HTMLButtonElement>('[data-skill-guide-cat]').forEach((catBtn) => {
+            catBtn.addEventListener('click', () => {
+              const cat = catBtn.dataset.skillGuideCat;
+              if (!cat) return;
+              inspectedSkillGuideCategory = cat;
+              openSkillGuideTooltip(skillKey, anchorEl);
+            });
+          });
+        }
+      });
     };
 
-    const selSkill = inspectedSkillKey
-      ? allSkills.find((s) => s.key === inspectedSkillKey) ?? null
-      : null;
-    if (!selSkill) inspectedSkillKey = null;
-
     if (ctx.compactPhone) {
-      const skillGuideHtml = selSkill
-        ? renderSkillGuidePanel(selSkill.key)
-        : `<div class="compact-inspector-hint">Tap any skill tile below (like <strong>Fishing</strong>) to open its level unlock guide!</div>`;
-
       const tilesHtml = allSkills
         .map((s) => {
           const pct = Math.min(100, Math.round((s.skill.xp / Math.max(1, s.skill.xpToNext)) * 100));
-          const isSel = inspectedSkillKey === s.key;
+          const isSel = activeEquipTooltipOwner === 'skills' && inspectedSkillKey === s.key;
+          const baseBorder = `${s.color}66`;
           return `
             <button
               type="button"
               class="compact-skill-tile${isSel ? ' is-selected' : ''}"
               data-open-skill-guide="${s.key}"
-              style="border-color:${isSel ? '#ffe07d' : `${s.color}66`};"
+              data-tt-anchor="1"
+              data-tt-owner="skills"
+              data-base-border-color="${baseBorder}"
+              style="border-color:${isSel ? '#ffe07d' : baseBorder};"
               title="${esc(s.name)} Lv.${s.skill.level} — Tap for level unlocks"
             >
               <div class="compact-skill-top">
@@ -5561,7 +6066,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
 
       container.innerHTML = `
         ${tabBarHtml}
-        ${skillGuideHtml}
+        <div class="compact-inspector-hint">Tap any skill tile below (like <strong>Fishing</strong>) to open its level unlock guide!</div>
         <div class="compact-skill-grid">${tilesHtml}</div>
       `;
     } else {
@@ -5575,12 +6080,14 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         unlock?: string
       ) => {
         const pct = Math.min(100, Math.round((sk.xp / Math.max(1, sk.xpToNext)) * 100));
-        const isSelected = inspectedSkillKey === key;
+        const isSelected = activeEquipTooltipOwner === 'skills' && inspectedSkillKey === key;
         return `
           <button
             type="button"
             class="skill-card skill-card-btn${isSelected ? ' is-selected' : ''}"
             data-open-skill-guide="${key}"
+            data-tt-anchor="1"
+            data-tt-owner="skills"
             style="${isSelected ? `border-color:${color};` : ''}"
           >
             <div class="item-icon-tile item-icon-tile-sm" style="border-color:${color}66;">
@@ -5591,7 +6098,7 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
                 <strong style="color:${color}">${esc(name)}</strong>
                 <div class="skill-card-head-right">
                   <span class="skill-lvl-pill">Lv.${sk.level} • ${sk.xp}/${sk.xpToNext} XP (${pct}%)</span>
-                  <span class="skill-guide-open-pill">${isSelected ? 'Viewing ✓' : 'Unlocks ▸'}</span>
+                  <span class="skill-guide-open-pill">Unlocks ▸</span>
                 </div>
               </div>
               <div class="skill-xp-track">
@@ -5603,13 +6110,10 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
           </button>`;
       };
 
-      const guideBoxHtml = selSkill ? renderSkillGuidePanel(selSkill.key) : '';
-
       container.innerHTML = `
         ${tabBarHtml}
-        ${guideBoxHtml}
         <div class="skills-guide-banner">
-          <strong>Tip:</strong> Click any skill below (e.g. <strong>Fishing</strong>, <strong>Woodcutting</strong>, <strong>Mining</strong>) to open its <strong>Level Unlock Guide</strong> showing tools, areas, catches &amp; recipes!
+          <strong>Tip:</strong> Tap any skill below (e.g. <strong>Fishing</strong>, <strong>Woodcutting</strong>, <strong>Mining</strong>) to pop open its <strong>Level Unlock Guide</strong> right beside it!
         </div>
         <div>
           <h3 class="section-heading">Life Skills (Gathering, Cooking &amp; Smithing)</h3>
@@ -5626,46 +6130,34 @@ function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       `;
     }
 
+    bindEquipTooltipScrollDismiss(container, 'skills');
+
     container.querySelectorAll<HTMLButtonElement>('[data-open-skill-guide]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.openSkillGuide as SkillGuideKey | undefined;
         if (!key) return;
-        if (inspectedSkillKey === key) {
-          inspectedSkillKey = null;
+        if (activeEquipTooltipOwner === 'skills' && activeEquipTooltipKey === `skill:${key}`) {
+          dismissEquipTooltip('skills');
         } else {
-          inspectedSkillKey = key;
           inspectedSkillGuideCategory = 'all';
-        }
-        renderSkills(container, ctx);
-        if (inspectedSkillKey) {
-          const guidePanel = container.querySelector('#skill-guide-panel');
-          if (guidePanel) {
-            guidePanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          } else {
-            const scroller = container.closest<HTMLElement>('.rpg-window-scroll') ?? container;
-            scroller.scrollTop = 0;
-          }
+          openSkillGuideTooltip(key, btn);
         }
       });
     });
 
-    container.querySelector<HTMLButtonElement>('[data-close-skill-guide]')?.addEventListener('click', () => {
-      inspectedSkillKey = null;
-      renderSkills(container, ctx);
-    });
-
-    container.querySelectorAll<HTMLButtonElement>('[data-skill-guide-cat]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const cat = btn.dataset.skillGuideCat;
-        if (!cat) return;
-        inspectedSkillGuideCategory = cat;
-        renderSkills(container, ctx);
-      });
-    });
+    if (activeEquipTooltipOwner === 'skills' && inspectedSkillKey) {
+      const anchor = container.querySelector<HTMLButtonElement>(`[data-open-skill-guide="${inspectedSkillKey}"]`);
+      if (anchor) {
+        openSkillGuideTooltip(inspectedSkillKey, anchor);
+      } else {
+        dismissEquipTooltip('skills');
+      }
+    }
   }
 
   container.querySelectorAll<HTMLButtonElement>('[data-skills-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      dismissEquipTooltip('skills');
       const tab = btn.dataset.skillsTab as SkillsTabMode;
       ctx.onSetSkillsTab(tab);
     });
@@ -6069,6 +6561,7 @@ function renderSkillingVendor(container: HTMLElement, ctx: ModalContext): void {
     renderCompactShopGrid(
       container,
       ctx,
+      'skilling_vendor',
       SKILLING_VENDOR_STOCK,
       `<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px; font-size:0.74rem; color:var(--ink-muted);">
         <span>Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></span>
@@ -7066,8 +7559,15 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
 }
 
 function renderBank(container: HTMLElement, ctx: ModalContext): void {
-  const { player, bankFilter, compactPhone } = ctx;
+  const { player, bankFilter } = ctx;
   const bankItems = player.bank ?? [];
+  const maxBankSlots = getPlayerMaxBankSlots(player);
+
+  // Prune withdrawn items from Flow A vault multi-select set
+  const bankIdSet = new Set(bankItems.map((i) => i.id));
+  for (const sid of Array.from(selectedVaultWithdrawIds)) {
+    if (!bankIdSet.has(sid)) selectedVaultWithdrawIds.delete(sid);
+  }
 
   const matchesFilter = (item: ItemInstance): boolean => {
     if (bankFilter === 'all') return true;
@@ -7094,234 +7594,200 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
     )
     .join('');
 
-  if (compactPhone) {
-    const selEntry = inspectedBankItem
-      ? inspectedBankItem.source === 'bank'
-        ? bankItems.find((i) => i.id === inspectedBankItem!.itemId) ?? null
-        : player.inventory.find((i) => i.id === inspectedBankItem!.itemId) ?? null
-      : null;
-    if (!selEntry) inspectedBankItem = null;
+  const openBankVaultItemTooltip = (item: ItemInstance, anchorEl: HTMLElement): void => {
+    const r = RARITY_TABLE[item.rarity];
+    const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : {};
+    const statLine = item.kind === 'equipment' ? formatStats(eff) : esc(item.description);
+    const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
+    const qtySuffix = item.quantity > 1 ? ` ×${item.quantity}` : '';
+    const compareHtml =
+      item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, true) : '';
 
-    let bankInspectorHtml = `<div class="compact-inspector-hint">Tap any vault or backpack icon below to inspect &amp; move.</div>`;
-    if (selEntry && inspectedBankItem) {
-      const r = RARITY_TABLE[selEntry.rarity];
-      const upg = selEntry.upgradeLevel > 0 ? ` +${selEntry.upgradeLevel}` : '';
-      const qty = selEntry.quantity > 1 ? ` ×${selEntry.quantity}` : '';
-      const isFromBank = inspectedBankItem.source === 'bank';
-      const compareHtml =
-        selEntry.kind === 'equipment' && selEntry.slot
-          ? renderEquipCompareHtml(player, getEffectiveItemStats(selEntry), selEntry.slot, true)
-          : '';
-      bankInspectorHtml = `
-        <div class="compact-inspector-card" style="border-color:${r.color}99;">
-          <div class="compact-inspector-top">
-            ${renderItemIconTile(selEntry.templateId, selEntry.rarity, { upgradeLevel: selEntry.upgradeLevel, quantity: selEntry.quantity, compact: true, viewerClassId: player.classId })}
-            <div class="compact-inspector-meta">
-              <div class="compact-inspector-head">
-                <strong class="item-name" style="color:${r.color}">${selEntry.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(selEntry.name)}${upg}${qty}</strong>
-                <button type="button" class="compact-inspector-close" data-close-bank-inspect="1" aria-label="Close">✕</button>
-              </div>
-              <div class="compact-inspector-sub">
-                ${renderItemClassBadge(selEntry, player.classId)}
-                <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
-              </div>
-              <div class="item-stats-line">${selEntry.kind === 'equipment' ? formatStats(getEffectiveItemStats(selEntry)) : esc(selEntry.description)}</div>
-            </div>
+    const tooltipHtml = `
+      <div class="equip-tooltip-head">
+        ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
+        <div class="equip-tooltip-title-col">
+          <div class="equip-tooltip-title-row">
+            <strong style="color:${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upgSuffix}${qtySuffix}</strong>
+            <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
           </div>
-          ${compareHtml}
-          ${renderLegendaryAspectCallout(selEntry, true)}
-          <div class="item-actions">
-            ${
-              isFromBank
-                ? `<button type="button" class="btn-primary btn-xs" data-bank-withdraw="${selEntry.id}">Withdraw to Bag</button>`
-                : `<button type="button" class="btn-primary btn-xs" data-bank-deposit="${selEntry.id}">Deposit to Vault</button>`
-            }
+          <div class="equip-tooltip-badges">
+            ${renderItemClassBadge(item, player.classId)}
+            <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
           </div>
-        </div>`;
-    }
-
-    const renderCompactBankTile = (item: ItemInstance, source: 'bank' | 'bag'): string => {
-      const r = RARITY_TABLE[item.rarity];
-      const clsMeta = getItemClassBadgeMeta(item);
-      const isSel = inspectedBankItem?.source === source && inspectedBankItem.itemId === item.id;
-      return `
-        <button
-          type="button"
-          class="compact-icon-tile${isSel ? ' is-selected' : ''}${item.locked ? ' is-item-locked' : ''}"
-          data-inspect-bank="${source}:${item.id}"
-          style="border-color:${isSel ? '#ffe07d' : r.color};"
-          title="${esc(item.name)} • ${esc(clsMeta.label)}${item.locked ? ' (Locked)' : ''}"
-        >
-          <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
-          ${item.locked ? `<span class="compact-tile-lock" aria-hidden="true">${pixelIconHtml('lock', 'px-icon-xs')}</span>` : ''}
-          ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
-          ${item.quantity > 1 ? `<span class="compact-tile-qty">×${item.quantity}</span>` : renderItemClassCornerPip(item, player.classId, 'is-br')}
-        </button>`;
-    };
-
-    const vaultGridHtml =
-      filteredBank.length === 0
-        ? '<p style="color:var(--ink-muted); font-size:0.74rem; margin:4px 0;">Empty vault tab.</p>'
-        : `<div class="compact-icon-grid">${filteredBank.map((i) => renderCompactBankTile(i, 'bank')).join('')}</div>`;
-
-    const bagGridHtml =
-      player.inventory.length === 0
-        ? '<p style="color:var(--ink-muted); font-size:0.74rem; margin:4px 0;">Backpack is empty.</p>'
-        : `<div class="compact-icon-grid">${player.inventory.map((i) => renderCompactBankTile(i, 'bag')).join('')}</div>`;
-
-    const maxBankSlots = getPlayerMaxBankSlots(player);
-
-    container.innerHTML = `
-      <div class="compact-quick-bar" style="flex-wrap:wrap; gap:5px;">
-        <span style="font-size:0.72rem; color:var(--ink-muted);">${pixelIconHtml('npc_banker', 'px-icon-xs')} Vault: <strong style="color:var(--gold-bright)">${bankItems.length}/${maxBankSlots}</strong></span>
-        <div style="margin-left:auto; display:flex; gap:4px; flex-wrap:wrap;">
-          <button type="button" class="btn-secondary btn-xs" id="btn-bank-sort" title="Merge stacks & sort Vault by category and class">⇅ Sort</button>
-          <button type="button" class="btn-secondary btn-xs" id="btn-bank-quick-stack" title="Deposit unlocked Bag items matching existing Bank stacks">${pixelIconHtml('crate', 'px-icon-xs')} Quick-Stack</button>
-          <button type="button" class="btn-primary btn-xs" id="btn-bank-deposit-resources" title="Deposit all unlocked gathering materials">Deposit Mats</button>
         </div>
       </div>
-      <div class="talents-tabs">${tabsHtml}</div>
-      ${bankInspectorHtml}
-      <div>
-        <h3 class="section-heading">Bank Vault (${filteredBank.length})</h3>
-        ${vaultGridHtml}
-      </div>
-      <div>
-        <h3 class="section-heading">Backpack (${player.inventory.length}/${MAX_INVENTORY_SIZE})</h3>
-        ${bagGridHtml}
-      </div>
-    `;
+      <div class="equip-tooltip-stats">${statLine}</div>
+      ${compareHtml}
+      ${renderLegendaryAspectCallout(item, true)}
+      <div class="equip-tooltip-actions" style="align-items:center; justify-content:space-between;">
+        <button type="button" class="btn-primary btn-xs" data-tt-withdraw="${item.id}">
+          Withdraw${item.quantity > 1 ? ` ×${item.quantity}` : ''}
+        </button>
+        <span class="bank-tt-batch-hint">Tap more to batch</span>
+      </div>`;
 
-    container.querySelectorAll<HTMLButtonElement>('[data-inspect-bank]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const [source, itemId] = btn.dataset.inspectBank!.split(':') as ['bank' | 'bag', string];
-        if (inspectedBankItem?.source === source && inspectedBankItem.itemId === itemId) {
-          inspectedBankItem = null;
-        } else {
-          inspectedBankItem = { source, itemId };
-        }
-        renderBank(container, ctx);
-      });
+    mountAnchoredTooltip({
+      owner: 'bank',
+      key: `bank-vault:${item.id}`,
+      anchorEl,
+      html: tooltipHtml,
+      borderColor: r.color,
+      preferredSide: 'vertical',
+      ariaLabel: item.name,
+      highlightAnchor: false,
+      bindEvents: (tooltipEl) => {
+        tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+          selectedVaultWithdrawIds.delete(item.id);
+          dismissEquipTooltip('bank');
+          renderBank(container, ctx);
+        });
+        tooltipEl.querySelector<HTMLButtonElement>('[data-tt-withdraw]')?.addEventListener('click', () => {
+          selectedVaultWithdrawIds.delete(item.id);
+          dismissEquipTooltip('bank');
+          ctx.send({ type: 'bank_withdraw', itemId: item.id });
+        });
+      }
     });
+  };
 
-    container.querySelector<HTMLButtonElement>('[data-close-bank-inspect]')?.addEventListener('click', () => {
-      inspectedBankItem = null;
+  const vaultGridHtml =
+    filteredBank.length === 0
+      ? '<p style="color:var(--ink-muted); font-size:0.76rem; margin:8px 0;">Empty vault tab. Select items from your Backpack beside this window to deposit!</p>'
+      : `<div class="compact-icon-grid bank-dual-grid">${filteredBank
+          .map((item) => {
+            const r = RARITY_TABLE[item.rarity];
+            const clsMeta = getItemClassBadgeMeta(item);
+            const isPicked = selectedVaultWithdrawIds.has(item.id);
+            return `
+              <button
+                type="button"
+                class="compact-icon-tile${isPicked ? ' is-bank-picked' : ''}${item.locked ? ' is-item-locked' : ''}"
+                data-bank-vault-tile="${item.id}"
+                data-tt-anchor="1"
+                data-tt-owner="bank"
+                data-base-border-color="${r.color}"
+                style="border-color:${isPicked ? '#4ade80' : r.color};"
+                title="${esc(item.name)} • ${esc(clsMeta.label)}${item.locked ? ' (Locked)' : ''}"
+                aria-label="${esc(item.name)} (${esc(clsMeta.label)})"
+              >
+                <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
+                ${isPicked ? '<span class="bank-pick-check" aria-hidden="true">✓</span>' : ''}
+                ${item.locked ? `<span class="compact-tile-lock" aria-hidden="true">${pixelIconHtml('lock', 'px-icon-xs')}</span>` : ''}
+                ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
+                ${item.quantity > 1 ? `<span class="compact-tile-qty">×${item.quantity}</span>` : renderItemClassCornerPip(item, player.classId, 'is-br')}
+              </button>`;
+          })
+          .join('')}</div>`;
+
+  const selCount = selectedVaultWithdrawIds.size;
+
+  container.innerHTML = `
+    <div class="compact-quick-bar" style="flex-wrap:wrap; gap:5px;">
+      <span style="font-size:0.72rem; color:var(--ink-muted);">${pixelIconHtml('npc_banker', 'px-icon-xs')} Vault: <strong style="color:var(--gold-bright)">${bankItems.length}/${maxBankSlots}</strong>${maxBankSlots > MAX_BANK_SIZE ? ` <span style="color:#86efac;">(+${maxBankSlots - MAX_BANK_SIZE} Guild)</span>` : ''}</span>
+      <div style="margin-left:auto; display:flex; gap:4px; flex-wrap:wrap;">
+        <button type="button" class="btn-secondary btn-xs" id="btn-bank-sort" title="Merge stacks &amp; sort Vault by category and class">⇅ Sort</button>
+        <button type="button" class="btn-secondary btn-xs" id="btn-bank-quick-stack" title="Deposit unlocked Bag items matching existing Bank stacks">${pixelIconHtml('crate', 'px-icon-xs')} Quick-Stack</button>
+        <button type="button" class="btn-secondary btn-xs" id="btn-bank-deposit-resources" title="Deposit all unlocked gathering materials">Deposit Mats</button>
+      </div>
+    </div>
+    <div class="talents-tabs">${tabsHtml}</div>
+    ${vaultGridHtml}
+    <div class="bank-batch-bar">
+      <span class="bank-batch-status">${selCount > 0 ? `<strong>${selCount}</strong> selected` : 'Tap 1 or multiple items'}</span>
+      <div class="bank-batch-actions">
+        ${selCount > 0 ? '<button type="button" class="btn-secondary btn-xs" id="btn-bank-vault-clear">Clear</button>' : ''}
+        <button type="button" class="btn-primary btn-xs bank-btn-emerald" id="btn-bank-withdraw-selected" ${selCount === 0 ? 'disabled' : ''}>
+          ${selCount > 0 ? `Withdraw (${selCount})` : 'Withdraw Selected'}
+        </button>
+      </div>
+    </div>
+  `;
+
+  bindEquipTooltipScrollDismiss(container, 'bank');
+
+  container.querySelectorAll<HTMLButtonElement>('[data-bank-vault-tile]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.bankVaultTile!;
+      const item = bankItems.find((i) => i.id === id);
+      if (!item) return;
+
+      if (selectedVaultWithdrawIds.has(id)) {
+        selectedVaultWithdrawIds.delete(id);
+      } else {
+        selectedVaultWithdrawIds.add(id);
+      }
+
+      const scroller = container.closest<HTMLElement>('.rpg-window-scroll');
+      const prevScroll = scroller?.scrollTop ?? 0;
       renderBank(container, ctx);
+      if (scroller) scroller.scrollTop = prevScroll;
+
+      if (selectedVaultWithdrawIds.size === 1) {
+        const [onlyId] = Array.from(selectedVaultWithdrawIds);
+        const onlyItem = bankItems.find((i) => i.id === onlyId);
+        const freshAnchor = container.querySelector<HTMLButtonElement>(`[data-bank-vault-tile="${onlyId}"]`);
+        if (onlyItem && freshAnchor) {
+          openBankVaultItemTooltip(onlyItem, freshAnchor);
+        }
+      } else {
+        dismissEquipTooltip('bank');
+      }
     });
-  } else {
-    const maxBankSlots = getPlayerMaxBankSlots(player);
-    const bankCards =
-      filteredBank.length === 0
-        ? '<p style="color:var(--ink-muted); font-size:0.8rem; margin:4px 0;">No items in this vault tab yet. Deposit fish, logs, scrolls, or spare gear below!</p>'
-        : filteredBank
-            .map((item) => {
-              const r = RARITY_TABLE[item.rarity];
-              const upg = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
-              const qty = item.quantity > 1 ? ` ×${item.quantity}` : '';
-              const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : undefined;
-              const compareHtml =
-                item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, true) : '';
-              return `
-                <div class="bank-item-card" style="border-color:${r.color}44;">
-                  ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
-                  <div class="bank-item-info">
-                    <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-                      <strong style="color:${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upg}${qty}</strong>
-                      ${renderItemClassBadge(item, player.classId)}
-                    </div>
-                    <span>${item.kind === 'equipment' ? formatStats(eff ?? {}) : esc(item.description)}</span>
-                    ${compareHtml}
-                    ${renderLegendaryAspectCallout(item, true)}
-                  </div>
-                  <button type="button" class="btn-secondary btn-xs" data-bank-withdraw="${item.id}">Withdraw</button>
-                </div>`;
-            })
-            .join('');
+  });
 
-    const bagCards =
-      player.inventory.length === 0
-        ? '<p style="color:var(--ink-muted); font-size:0.8rem; margin:4px 0;">Backpack is empty.</p>'
-        : player.inventory
-            .map((item) => {
-              const r = RARITY_TABLE[item.rarity];
-              const upg = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
-              const qty = item.quantity > 1 ? ` ×${item.quantity}` : '';
-              const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : undefined;
-              const compareHtml =
-                item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, true) : '';
-              return `
-                <div class="bank-item-card" style="border-color:${r.color}44;">
-                  ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
-                  <div class="bank-item-info">
-                    <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-                      <strong style="color:${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upg}${qty}</strong>
-                      ${renderItemClassBadge(item, player.classId)}
-                    </div>
-                    <span>${item.kind === 'equipment' ? formatStats(eff ?? {}) : esc(item.description)}</span>
-                    ${compareHtml}
-                    ${renderLegendaryAspectCallout(item, true)}
-                  </div>
-                  <button type="button" class="btn-primary btn-xs" data-bank-deposit="${item.id}">Deposit</button>
-                </div>`;
-            })
-            .join('');
+  container.querySelector<HTMLButtonElement>('#btn-bank-vault-clear')?.addEventListener('click', () => {
+    selectedVaultWithdrawIds.clear();
+    dismissEquipTooltip('bank');
+    renderBank(container, ctx);
+  });
 
-    container.innerHTML = `
-      <div class="talents-banner">
-        <div>
-          <div class="talents-banner-title">${pixelIconHtml('npc_banker', 'px-icon-sm')} Vaultkeeper Cedric's Vault: <strong style="color:var(--gold-bright)">${bankItems.length} / ${maxBankSlots}</strong> Stacks</div>
-          <div class="talents-banner-sub">Safely store gathering hauls, spare set pieces, and scrolls${maxBankSlots > MAX_BANK_SIZE ? ` (+${maxBankSlots - MAX_BANK_SIZE} Guild Vault Perk!)` : ''}</div>
-        </div>
-        <div class="talents-banner-actions" style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="btn-secondary btn-xs" id="btn-bank-sort" title="Merge stacks & sort Vault by category and class">⇅ Sort Bank</button>
-          <button type="button" class="btn-secondary btn-xs" id="btn-bank-quick-stack" title="Deposit unlocked Bag items matching existing Bank stacks">${pixelIconHtml('crate', 'px-icon-xs')} Quick-Stack</button>
-          <button type="button" class="btn-primary btn-xs" id="btn-bank-deposit-resources">Deposit All Resources</button>
-        </div>
-      </div>
-      <div class="talents-tabs">${tabsHtml}</div>
-      <div>
-        <h3 class="section-heading">Bank Vault (${filteredBank.length} shown)</h3>
-        <div class="bank-grid">${bankCards}</div>
-      </div>
-      <div>
-        <h3 class="section-heading">Your Backpack (${player.inventory.length} / ${MAX_INVENTORY_SIZE})</h3>
-        <div class="bank-grid">${bagCards}</div>
-      </div>
-    `;
-  }
+  container.querySelector<HTMLButtonElement>('#btn-bank-withdraw-selected')?.addEventListener('click', () => {
+    const ids = Array.from(selectedVaultWithdrawIds);
+    if (ids.length === 0) return;
+    selectedVaultWithdrawIds.clear();
+    dismissEquipTooltip('bank');
+    if (ids.length === 1) {
+      ctx.send({ type: 'bank_withdraw', itemId: ids[0] });
+    } else {
+      ctx.send({ type: 'bank_withdraw_batch', itemIds: ids });
+    }
+  });
 
   container.querySelector<HTMLButtonElement>('#btn-bank-sort')?.addEventListener('click', () => {
+    dismissEquipTooltip('bank');
     ctx.send({ type: 'bank_sort' });
   });
 
   container.querySelector<HTMLButtonElement>('#btn-bank-quick-stack')?.addEventListener('click', () => {
+    dismissEquipTooltip('bank');
     ctx.send({ type: 'bank_quick_stack' });
   });
 
   container.querySelector<HTMLButtonElement>('#btn-bank-deposit-resources')?.addEventListener('click', () => {
+    dismissEquipTooltip('bank');
     ctx.send({ type: 'bank_deposit_resources' });
   });
 
   container.querySelectorAll<HTMLButtonElement>('[data-bank-filter]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      dismissEquipTooltip('bank');
       const f = btn.dataset.bankFilter as BankFilterMode;
       if (f) ctx.onSetBankFilter(f);
     });
   });
 
-  container.querySelectorAll<HTMLButtonElement>('[data-bank-withdraw]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.bankWithdraw;
-      if (id) ctx.send({ type: 'bank_withdraw', itemId: id });
-    });
-  });
-
-  container.querySelectorAll<HTMLButtonElement>('[data-bank-deposit]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.bankDeposit;
-      if (id) ctx.send({ type: 'bank_deposit', itemId: id });
-    });
-  });
+  // Re-anchor live Vault single-item tooltip across snapshot refreshes
+  if (activeEquipTooltipOwner === 'bank' && activeEquipTooltipKey?.startsWith('bank-vault:')) {
+    const openId = activeEquipTooltipKey.slice('bank-vault:'.length);
+    const liveItem = bankItems.find((i) => i.id === openId);
+    const anchor = liveItem ? container.querySelector<HTMLButtonElement>(`[data-bank-vault-tile="${openId}"]`) : null;
+    if (liveItem && anchor && selectedVaultWithdrawIds.size === 1) {
+      openBankVaultItemTooltip(liveItem, anchor);
+    } else {
+      dismissEquipTooltip('bank');
+    }
+  }
 }
 
 function renderMarket(container: HTMLElement, ctx: ModalContext): void {
@@ -7398,6 +7864,8 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
 
   let bodyHtml = '';
 
+  let openGeSellTooltip: ((item: ItemInstance, anchorEl: HTMLElement) => void) | null = null;
+
   if (marketTab === 'browse') {
     const catPills = MARKET_CATEGORY_META.map(
       (c) =>
@@ -7414,14 +7882,89 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
     `;
   } else if (marketTab === 'sell') {
     const unlockedBag = player.inventory.filter((it) => !it.locked);
-    const selItem = unlockedBag.find((it) => it.id === selectedSellItemId) ?? unlockedBag[0] ?? null;
-    if (selItem && selectedSellItemId !== selItem.id) {
-      selectedSellItemId = selItem.id;
-      selectedSellPrice = String(Math.max(10, selItem.sellValue * 3));
-      selectedSellQty = selItem.quantity;
-    } else if (!selItem) {
-      selectedSellItemId = null;
-    }
+
+    openGeSellTooltip = (item: ItemInstance, anchorEl: HTMLElement): void => {
+      if (selectedSellItemId !== item.id) {
+        selectedSellItemId = item.id;
+        selectedSellPrice = String(Math.max(10, item.sellValue * 3));
+        selectedSellQty = item.quantity;
+      }
+      const tpl = ITEM_TEMPLATES[item.templateId];
+      const isStack = Boolean(tpl?.stackable && item.quantity > 1);
+      const parsedPrice = Math.max(1, Math.floor(Number(selectedSellPrice) || 1));
+      const { feeGold, sellerNetGold } = computeMarketSalePayout(parsedPrice);
+      const r = RARITY_TABLE[item.rarity];
+      const html = `
+        <div class="equip-tooltip-head">
+          ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
+          <div class="equip-tooltip-title-col">
+            <div class="equip-tooltip-title-row">
+              <strong style="color:${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}</strong>
+              <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+            </div>
+            <div class="equip-tooltip-badges">
+              ${renderItemClassBadge(item, player.classId)}
+              <span class="item-rarity-pill">Vendor ${item.sellValue}g</span>
+            </div>
+          </div>
+        </div>
+        <div style="font-size:0.66rem; color:var(--ink-muted);">5% GE fee on sales ≥ 20g</div>
+        <div class="ge-sell-controls" style="margin-top:2px;">
+          ${
+            isStack
+              ? `<label class="ge-field"><span>Qty (1-${item.quantity})</span><input id="ge-sell-qty" type="number" min="1" max="${item.quantity}" value="${Math.min(item.quantity, Math.max(1, selectedSellQty))}" /></label>`
+              : ''
+          }
+          <label class="ge-field">
+            <span>Total Price (Gold)</span>
+            <input id="ge-sell-price" type="number" min="1" max="9999999" value="${esc(selectedSellPrice)}" />
+          </label>
+        </div>
+        <div id="ge-fee-preview" style="font-size:0.68rem; color:var(--ink-muted);">
+          Estimated payout: <strong style="color:#6ee787;">+${sellerNetGold.toLocaleString()}g</strong>${feeGold > 0 ? ` (after ${feeGold.toLocaleString()}g 5% fee)` : ' (no fee under 20g)'}
+        </div>
+        <div class="equip-tooltip-actions">
+          <button type="button" class="btn-primary btn-xs" id="btn-ge-list-submit" ${myListings.length >= MAX_MARKET_LISTINGS_PER_PLAYER ? 'disabled' : ''}>
+            List on Exchange
+          </button>
+        </div>`;
+
+      mountAnchoredTooltip({
+        owner: 'market',
+        key: `ge-sell:${item.id}`,
+        anchorEl,
+        html,
+        borderColor: r.color,
+        preferredSide: 'right',
+        wide: true,
+        ariaLabel: `List ${item.name}`,
+        bindEvents: (tooltipEl) => {
+          tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+            dismissEquipTooltip('market');
+          });
+          const priceInput = tooltipEl.querySelector<HTMLInputElement>('#ge-sell-price');
+          priceInput?.addEventListener('input', () => {
+            selectedSellPrice = priceInput.value;
+            const preview = tooltipEl.querySelector<HTMLElement>('#ge-fee-preview');
+            if (preview) {
+              const p = Math.max(1, Math.floor(Number(selectedSellPrice) || 1));
+              const payout = computeMarketSalePayout(p);
+              preview.innerHTML = `Estimated payout: <strong style="color:#6ee787;">+${payout.sellerNetGold.toLocaleString()}g</strong>${payout.feeGold > 0 ? ` (after ${payout.feeGold.toLocaleString()}g 5% fee)` : ' (no fee under 20g)'}`;
+            }
+          });
+          const qtyInput = tooltipEl.querySelector<HTMLInputElement>('#ge-sell-qty');
+          qtyInput?.addEventListener('input', () => {
+            selectedSellQty = Math.max(1, Math.floor(Number(qtyInput.value) || 1));
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('#btn-ge-list-submit')?.addEventListener('click', () => {
+            const priceGold = Math.floor(Number(priceInput?.value ?? selectedSellPrice));
+            const quantity = qtyInput ? Math.floor(Number(qtyInput.value)) : undefined;
+            dismissEquipTooltip('market');
+            ctx.send({ type: 'market_list_item', itemId: item.id, priceGold, quantity });
+          });
+        }
+      });
+    };
 
     const activeListingsHtml =
       myListings.length === 0
@@ -7446,67 +7989,35 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
             })
             .join('');
 
-    let sellFormHtml = `<p style="color:var(--ink-muted); font-size:0.78rem; margin:6px 0;">No unlocked items in your Backpack to list. Unlock items in Bag to trade them.</p>`;
-    if (selItem) {
-      const tpl = ITEM_TEMPLATES[selItem.templateId];
-      const isStack = Boolean(tpl?.stackable && selItem.quantity > 1);
-      const parsedPrice = Math.max(1, Math.floor(Number(selectedSellPrice) || 1));
-      const { feeGold, sellerNetGold } = computeMarketSalePayout(parsedPrice);
-      const r = RARITY_TABLE[selItem.rarity];
-
-      const bagPickerHtml = unlockedBag
-        .map((it) => {
-          const ir = RARITY_TABLE[it.rarity];
-          const clsMeta = getItemClassBadgeMeta(it);
-          const isSel = it.id === selItem.id;
-          return `
-            <button
-              type="button"
-              class="compact-icon-tile${isSel ? ' is-selected' : ''}"
-              data-ge-pick="${it.id}"
-              style="border-color:${isSel ? '#ffe07d' : ir.color};"
-              title="${esc(it.name)} • ${esc(clsMeta.label)}"
-            >
-              <img src="${getItemSpriteDataUrl(it.templateId)}" alt="" class="item-sprite-img" draggable="false" />
-              ${it.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${it.upgradeLevel}</span>` : ''}
-              ${it.quantity > 1 ? `<span class="compact-tile-qty">×${it.quantity}</span>` : renderItemClassCornerPip(it, player.classId, 'is-br')}
-            </button>`;
-        })
-        .join('');
-
-      sellFormHtml = `
-        <div class="compact-icon-grid" style="margin-bottom:8px;">${bagPickerHtml}</div>
-        <div class="ge-sell-form" style="border-color:${r.color}66;">
-          <div class="ge-sell-head">
-            ${renderItemIconTile(selItem.templateId, selItem.rarity, { upgradeLevel: selItem.upgradeLevel, quantity: selItem.quantity, compact: true, viewerClassId: player.classId })}
-            <div style="flex:1; min-width:0;">
-              <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-                <strong style="color:${r.color}; font-size:0.84rem;">${esc(selItem.name)}${selItem.upgradeLevel > 0 ? ` +${selItem.upgradeLevel}` : ''}</strong>
-                ${renderItemClassBadge(selItem, player.classId)}
-              </div>
-              <div style="font-size:0.68rem; color:var(--ink-muted);">Vendor value: ${selItem.sellValue}g each • 5% GE fee on sales ≥ 20g</div>
-            </div>
-          </div>
-          <div class="ge-sell-controls">
-            ${
-              isStack
-                ? `<label class="ge-field"><span>Qty (1-${selItem.quantity})</span><input id="ge-sell-qty" type="number" min="1" max="${selItem.quantity}" value="${Math.min(selItem.quantity, Math.max(1, selectedSellQty))}" /></label>`
-                : ''
-            }
-            <label class="ge-field">
-              <span>Total Price (Gold)</span>
-              <input id="ge-sell-price" type="number" min="1" max="9999999" value="${esc(selectedSellPrice)}" />
-            </label>
-            <button type="button" class="btn-primary btn-xs" id="btn-ge-list-submit" ${myListings.length >= MAX_MARKET_LISTINGS_PER_PLAYER ? 'disabled' : ''}>
-              List on Exchange
-            </button>
-          </div>
-          <div id="ge-fee-preview" style="font-size:0.7rem; color:var(--ink-muted);">
-            Estimated payout on sale: <strong style="color:#6ee787;">+${sellerNetGold.toLocaleString()}g</strong>${feeGold > 0 ? ` (after ${feeGold.toLocaleString()}g 5% fee)` : ' (no fee under 20g)'}
-          </div>
-        </div>
-      `;
-    }
+    const sellFormHtml =
+      unlockedBag.length === 0
+        ? `<p style="color:var(--ink-muted); font-size:0.78rem; margin:6px 0;">No unlocked items in your Backpack to list. Unlock items in Bag to trade them.</p>`
+        : `
+          <div class="compact-inspector-hint" style="margin-bottom:6px;">Tap any unlocked Backpack item below to set a price &amp; list it.</div>
+          <div class="compact-icon-grid" style="margin-bottom:8px;">
+            ${unlockedBag
+              .map((it) => {
+                const ir = RARITY_TABLE[it.rarity];
+                const clsMeta = getItemClassBadgeMeta(it);
+                const isSel = activeEquipTooltipOwner === 'market' && selectedSellItemId === it.id;
+                return `
+                  <button
+                    type="button"
+                    class="compact-icon-tile${isSel ? ' is-selected' : ''}"
+                    data-ge-pick="${it.id}"
+                    data-tt-anchor="1"
+                    data-tt-owner="market"
+                    data-base-border-color="${ir.color}"
+                    style="border-color:${isSel ? '#ffe07d' : ir.color};"
+                    title="${esc(it.name)} • ${esc(clsMeta.label)}"
+                  >
+                    <img src="${getItemSpriteDataUrl(it.templateId)}" alt="" class="item-sprite-img" draggable="false" />
+                    ${it.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${it.upgradeLevel}</span>` : ''}
+                    ${it.quantity > 1 ? `<span class="compact-tile-qty">×${it.quantity}</span>` : renderItemClassCornerPip(it, player.classId, 'is-br')}
+                  </button>`;
+              })
+              .join('')}
+          </div>`;
 
     bodyHtml = `
       <div>
@@ -7576,8 +8087,11 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
     ${bodyHtml}
   `;
 
+  bindEquipTooltipScrollDismiss(container, 'market');
+
   container.querySelectorAll<HTMLButtonElement>('[data-ge-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      dismissEquipTooltip('market');
       marketTab = btn.dataset.geTab as MarketTabMode;
       renderMarket(container, ctx);
     });
@@ -7623,37 +8137,14 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
   container.querySelectorAll<HTMLButtonElement>('[data-ge-pick]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.gePick!;
-      const picked = player.inventory.find((i) => i.id === id);
-      if (picked) {
-        selectedSellItemId = picked.id;
-        selectedSellPrice = String(Math.max(10, picked.sellValue * 3));
-        selectedSellQty = picked.quantity;
-        renderMarket(container, ctx);
+      const picked = player.inventory.find((i) => i.id === id && !i.locked);
+      if (!picked || !openGeSellTooltip) return;
+      if (activeEquipTooltipOwner === 'market' && activeEquipTooltipKey === `ge-sell:${id}`) {
+        dismissEquipTooltip('market');
+      } else {
+        openGeSellTooltip(picked, btn);
       }
     });
-  });
-
-  const priceInput = container.querySelector<HTMLInputElement>('#ge-sell-price');
-  priceInput?.addEventListener('input', () => {
-    selectedSellPrice = priceInput.value;
-    const preview = container.querySelector<HTMLElement>('#ge-fee-preview');
-    if (preview) {
-      const p = Math.max(1, Math.floor(Number(selectedSellPrice) || 1));
-      const { feeGold, sellerNetGold } = computeMarketSalePayout(p);
-      preview.innerHTML = `Estimated payout on sale: <strong style="color:#6ee787;">+${sellerNetGold.toLocaleString()}g</strong>${feeGold > 0 ? ` (after ${feeGold.toLocaleString()}g 5% fee)` : ' (no fee under 20g)'}`;
-    }
-  });
-
-  const qtyInput = container.querySelector<HTMLInputElement>('#ge-sell-qty');
-  qtyInput?.addEventListener('input', () => {
-    selectedSellQty = Math.max(1, Math.floor(Number(qtyInput.value) || 1));
-  });
-
-  container.querySelector<HTMLButtonElement>('#btn-ge-list-submit')?.addEventListener('click', () => {
-    if (!selectedSellItemId) return;
-    const priceGold = Math.floor(Number(priceInput?.value ?? selectedSellPrice));
-    const quantity = qtyInput ? Math.floor(Number(qtyInput.value)) : undefined;
-    ctx.send({ type: 'market_list_item', itemId: selectedSellItemId, priceGold, quantity });
   });
 
   container.querySelector<HTMLButtonElement>('#btn-ge-claim-all')?.addEventListener('click', () => {
@@ -7666,6 +8157,22 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
       if (mailboxId) ctx.send({ type: 'market_claim', mailboxId });
     });
   });
+
+  // Preserve typing focus if user is currently editing price/qty inside the open sell tooltip
+  if (marketTab === 'sell' && activeEquipTooltipOwner === 'market' && selectedSellItemId && openGeSellTooltip) {
+    const typingInTooltip = Boolean(document.activeElement?.closest('#equip-stat-tooltip'));
+    const liveItem = player.inventory.find((i) => i.id === selectedSellItemId && !i.locked);
+    if (!liveItem) {
+      dismissEquipTooltip('market');
+    } else if (!typingInTooltip) {
+      const anchor = container.querySelector<HTMLButtonElement>(`[data-ge-pick="${selectedSellItemId}"]`);
+      if (anchor) {
+        openGeSellTooltip(liveItem, anchor);
+      } else {
+        dismissEquipTooltip('market');
+      }
+    }
+  }
 }
 
 function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
@@ -7886,6 +8393,7 @@ let selectedWorldMapZoneId: string | null = null;
 export function focusWorldMapZone(zoneId: string): void {
   if (WORLD_MAP_ZONE_MAP[zoneId]) {
     selectedWorldMapZoneId = zoneId;
+    pendingFocusWorldMapTooltip = true;
   }
 }
 
@@ -7894,14 +8402,6 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
   const discovered = new Set(player.discoveredZones ?? ['valenhold']);
   discovered.add('valenhold');
   if (WORLD_MAP_ZONE_MAP[player.zoneId]) discovered.add(player.zoneId);
-
-  const selectedId =
-    selectedWorldMapZoneId && WORLD_MAP_ZONE_MAP[selectedWorldMapZoneId]
-      ? selectedWorldMapZoneId
-      : WORLD_MAP_ZONE_MAP[player.zoneId]
-        ? player.zoneId
-        : 'valenhold';
-  selectedWorldMapZoneId = selectedId;
 
   const myParty = player.partyId ? parties.find((p) => p.id === player.partyId) ?? null : null;
   const partyByZone = new Map<string, string[]>();
@@ -7927,6 +8427,105 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
   const effectiveMapZoneId = isValenholdInterior ? 'valenhold' : player.zoneId;
   const inInstance = !WORLD_MAP_ZONE_MAP[effectiveMapZoneId];
 
+  const openWorldMapZoneTooltip = (zoneId: string, anchorEl: HTMLElement): void => {
+    const zone = WORLD_MAP_ZONE_MAP[zoneId];
+    if (!zone) return;
+    selectedWorldMapZoneId = zoneId;
+    const isDiscovered = discovered.has(zone.id);
+    const isQuestLocked = Boolean(zone.requiresQuestUnlock && !hasQuestUnlock(player, zone.requiresQuestUnlock));
+    const isCurrent = player.zoneId === zone.id;
+    const travelCost = effectiveMapZoneId === 'valenhold' ? 0 : WAYSTONE_WILD_TRAVEL_COST_GOLD;
+    const canTravel =
+      !inInstance &&
+      !isCurrent &&
+      isDiscovered &&
+      !isQuestLocked &&
+      fastCdSec === 0 &&
+      (travelCost === 0 || player.gold >= travelCost);
+
+    let travelBtnHtml = esc(`Fast Travel (${travelCost === 0 ? 'Free' : `${travelCost}g`})`);
+    if (inInstance) travelBtnHtml = 'Exit Dungeon First';
+    else if (isCurrent) travelBtnHtml = 'Current Zone';
+    else if (isQuestLocked) travelBtnHtml = `${pixelIconHtml('lock', 'px-icon-xs')} Quest Sealed`;
+    else if (!isDiscovered) travelBtnHtml = 'Walk Here Once to Unlock';
+    else if (fastCdSec > 0) travelBtnHtml = `Waystone (${fastCdSec}s)`;
+
+    const selPartyNames = partyByZone.get(zone.id) ?? [];
+    let wbCalloutHtml = '';
+    if (worldBoss && worldBoss.zoneId === zone.id) {
+      if (worldBoss.state === 'active') {
+        const remSec = Math.max(0, Math.ceil((worldBoss.expiresAt - serverNow) / 1000));
+        const hpPct = Math.max(0, Math.min(100, Math.round((worldBoss.hp / Math.max(1, worldBoss.maxHp)) * 100)));
+        wbCalloutHtml = `<div class="wm-wb-callout is-active">${pixelIconHtml('crown', 'px-icon-sm')} <strong>WORLD BOSS LIVE:</strong> ${esc(worldBoss.bossName)} (Lv.${worldBoss.level}) • ${hpPct}% HP • ${Math.floor(remSec / 60)}m ${remSec % 60}s left</div>`;
+      } else if (worldBoss.state === 'upcoming') {
+        const sec = Math.max(0, Math.ceil((worldBoss.startsAt - serverNow) / 1000));
+        wbCalloutHtml = `<div class="wm-wb-callout">${pixelIconHtml('crown', 'px-icon-sm')} <strong>WORLD BOSS ARRIVING IN ${sec}s:</strong> ${esc(worldBoss.bossName)} (Lv.${worldBoss.level})</div>`;
+      } else {
+        const nextSec = Math.max(0, Math.ceil((worldBoss.nextSpawnAt - serverNow) / 1000));
+        const m = Math.floor(nextSec / 60);
+        const s = nextSec % 60;
+        wbCalloutHtml = `<div class="wm-wb-callout" style="opacity:0.85;">${pixelIconHtml('crown', 'px-icon-sm')} Next World Boss: <strong>${esc(worldBoss.bossName)}</strong> in ${m}m ${String(s).padStart(2, '0')}s</div>`;
+      }
+    }
+
+    let eventCalloutHtml = '';
+    if (miniEvent && miniEvent.state === 'active' && miniEvent.zoneId === zone.id) {
+      const remSec = Math.max(0, Math.ceil((miniEvent.endsAt - serverNow) / 1000));
+      eventCalloutHtml = `<div class="wm-event-callout" style="border-color:${miniEvent.accentColor}88;">${pixelIconHtml(getMiniEventPixelIcon(miniEvent.skill), 'px-icon-sm')} <strong style="color:${miniEvent.accentColor};">${esc(miniEvent.name)} LIVE:</strong> +${miniEvent.bonusXpPct}% ${esc(miniEvent.skill.toUpperCase())} XP • ${Math.floor(remSec / 60)}m ${String(remSec % 60).padStart(2, '0')}s left</div>`;
+    }
+
+    const html = `
+      <div class="equip-tooltip-title-row">
+        <strong style="color:${zone.accentColor}; font-size:0.84rem;">${esc(zone.name)}</strong>
+        <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+      </div>
+      <div class="equip-tooltip-badges">
+        <span class="item-rarity-pill">${esc(zone.levelLabel)}</span>
+        ${isCurrent ? '<span class="item-rarity-pill" style="color:#6ee787;">You Are Here</span>' : ''}
+      </div>
+      <div class="equip-tooltip-stats">${esc(zone.subtitle)}</div>
+      <div class="worldmap-activities" style="margin:2px 0;">
+        ${zone.activities.map((a) => `<span class="worldmap-act-chip">${esc(a)}</span>`).join('')}
+      </div>
+      ${wbCalloutHtml}
+      ${eventCalloutHtml}
+      ${
+        selPartyNames.length > 0
+          ? `<div style="font-size:0.68rem; color:#6ee787;">Party Allies Here: <strong>${esc(selPartyNames.join(', '))}</strong></div>`
+          : ''
+      }
+      ${
+        slayerTaskZoneId === zone.id && player.slayerTask
+          ? `<div style="font-size:0.68rem; color:#fda4af;">${pixelIconHtml('npc_slayer_master', 'px-icon-xs')} Active Slayer Target: <strong>${esc(player.slayerTask.monsterName)} (${player.slayerTask.killed}/${player.slayerTask.required})</strong></div>`
+          : ''
+      }
+      <div class="equip-tooltip-actions">
+        <button type="button" class="btn-primary btn-xs" id="btn-fast-travel" ${canTravel ? '' : 'disabled'}>
+          ${travelBtnHtml}
+        </button>
+      </div>`;
+
+    mountAnchoredTooltip({
+      owner: 'world_map',
+      key: `worldmap:${zoneId}`,
+      anchorEl,
+      html,
+      borderColor: zone.accentColor,
+      preferredSide: 'right',
+      wide: true,
+      ariaLabel: zone.name,
+      bindEvents: (tooltipEl) => {
+        tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+          dismissEquipTooltip('world_map');
+        });
+        tooltipEl.querySelector<HTMLButtonElement>('#btn-fast-travel')?.addEventListener('click', () => {
+          dismissEquipTooltip('world_map');
+          ctx.send({ type: 'fast_travel', targetZoneId: zone.id });
+        });
+      }
+    });
+  };
+
   const edgesSvg = WORLD_MAP_EDGES.map(([aId, bId]) => {
     const a = WORLD_MAP_ZONE_MAP[aId];
     const b = WORLD_MAP_ZONE_MAP[bId];
@@ -7937,7 +8536,7 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
 
   const nodesHtml = WORLD_MAP_ZONES.map((z) => {
     const isCurrent = effectiveMapZoneId === z.id;
-    const isSel = selectedId === z.id;
+    const isSel = activeEquipTooltipOwner === 'world_map' && selectedWorldMapZoneId === z.id;
     const isDiscovered = discovered.has(z.id);
     const isQuestLocked = Boolean(z.requiresQuestUnlock && !hasQuestUnlock(player, z.requiresQuestUnlock));
     const partyNames = partyByZone.get(z.id) ?? [];
@@ -7979,6 +8578,8 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
         type="button"
         class="worldmap-node${isSel ? ' is-selected' : ''}${isCurrent ? ' is-current' : ''}${isWorldBossZone ? ' is-wb-zone' : ''}${isMiniEventZone ? ' is-event-zone' : ''}${!isDiscovered || isQuestLocked ? ' is-undiscovered' : ''}"
         data-map-zone="${z.id}"
+        data-tt-anchor="1"
+        data-tt-owner="world_map"
         style="left:${z.mapX}%; top:${z.mapY}%; --zone-accent:${z.accentColor};"
         title="${esc(z.name)} — ${esc(z.levelLabel)}"
       >
@@ -7988,50 +8589,6 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
       </button>`;
   }).join('');
 
-  const selZone = WORLD_MAP_ZONE_MAP[selectedId] ?? WORLD_MAP_ZONE_MAP.valenhold;
-  const selDiscovered = discovered.has(selZone.id);
-  const selQuestLocked = Boolean(selZone.requiresQuestUnlock && !hasQuestUnlock(player, selZone.requiresQuestUnlock));
-  const selCurrent = player.zoneId === selZone.id;
-  const travelCost = effectiveMapZoneId === 'valenhold' ? 0 : WAYSTONE_WILD_TRAVEL_COST_GOLD;
-  const canTravel =
-    !inInstance &&
-    !selCurrent &&
-    selDiscovered &&
-    !selQuestLocked &&
-    fastCdSec === 0 &&
-    (travelCost === 0 || player.gold >= travelCost);
-
-  let travelBtnHtml = esc(`Fast Travel (${travelCost === 0 ? 'Free' : `${travelCost}g`})`);
-  if (inInstance) travelBtnHtml = 'Exit Dungeon First';
-  else if (selCurrent) travelBtnHtml = 'Current Zone';
-  else if (selQuestLocked) travelBtnHtml = `${pixelIconHtml('lock', 'px-icon-xs')} Quest Sealed`;
-  else if (!selDiscovered) travelBtnHtml = 'Walk Here Once to Unlock';
-  else if (fastCdSec > 0) travelBtnHtml = `Waystone (${fastCdSec}s)`;
-
-  const selPartyNames = partyByZone.get(selZone.id) ?? [];
-  let wbCalloutHtml = '';
-  if (worldBoss && worldBoss.zoneId === selZone.id) {
-    if (worldBoss.state === 'active') {
-      const remSec = Math.max(0, Math.ceil((worldBoss.expiresAt - serverNow) / 1000));
-      const hpPct = Math.max(0, Math.min(100, Math.round((worldBoss.hp / Math.max(1, worldBoss.maxHp)) * 100)));
-      wbCalloutHtml = `<div class="wm-wb-callout is-active">${pixelIconHtml('crown', 'px-icon-sm')} <strong>WORLD BOSS LIVE:</strong> ${esc(worldBoss.bossName)} (Lv.${worldBoss.level}) • ${hpPct}% HP • ${Math.floor(remSec / 60)}m ${remSec % 60}s left • Shared Boss Loot &amp; Frost Stag drop!</div>`;
-    } else if (worldBoss.state === 'upcoming') {
-      const sec = Math.max(0, Math.ceil((worldBoss.startsAt - serverNow) / 1000));
-      wbCalloutHtml = `<div class="wm-wb-callout">${pixelIconHtml('crown', 'px-icon-sm')} <strong>WORLD BOSS ARRIVING IN ${sec}s:</strong> ${esc(worldBoss.bossName)} (Lv.${worldBoss.level}) — ${esc(worldBoss.bossTitle)}</div>`;
-    } else {
-      const nextSec = Math.max(0, Math.ceil((worldBoss.nextSpawnAt - serverNow) / 1000));
-      const m = Math.floor(nextSec / 60);
-      const s = nextSec % 60;
-      wbCalloutHtml = `<div class="wm-wb-callout" style="opacity:0.85;">${pixelIconHtml('crown', 'px-icon-sm')} Next Scheduled World Boss here: <strong>${esc(worldBoss.bossName)}</strong> in ${m}m ${String(s).padStart(2, '0')}s</div>`;
-    }
-  }
-
-  let eventCalloutHtml = '';
-  if (miniEvent && miniEvent.state === 'active' && miniEvent.zoneId === selZone.id) {
-    const remSec = Math.max(0, Math.ceil((miniEvent.endsAt - serverNow) / 1000));
-    eventCalloutHtml = `<div class="wm-event-callout" style="border-color:${miniEvent.accentColor}88;">${pixelIconHtml(getMiniEventPixelIcon(miniEvent.skill), 'px-icon-sm')} <strong style="color:${miniEvent.accentColor};">${esc(miniEvent.name)} LIVE:</strong> +${miniEvent.bonusXpPct}% ${esc(miniEvent.skill.toUpperCase())} XP &amp; bonus yield • ${Math.floor(remSec / 60)}m ${String(remSec % 60).padStart(2, '0')}s left!</div>`;
-  }
-
   container.innerHTML = `
     <div class="worldmap-top-bar">
       <button type="button" class="btn-primary btn-xs" id="btn-home-teleport" ${inInstance || homeCdSec > 0 || player.zoneId === 'valenhold' ? 'disabled' : ''}>
@@ -8040,7 +8597,7 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
       ${
         returnScrolls && returnScrollQty > 0
           ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-return-scroll" ${inInstance || player.zoneId === 'valenhold' ? 'disabled' : ''}>${pixelIconHtml('scroll', 'px-icon-xs')} Return Scroll (×${returnScrollQty})</button>`
-          : `<span style="font-size:0.68rem; color:var(--ink-muted);">Waystones: ${discovered.size}/${WORLD_MAP_ZONES.length}</span>`
+          : `<span style="font-size:0.68rem; color:var(--ink-muted);">Waystones: ${discovered.size}/${WORLD_MAP_ZONES.length} • Tap a zone for Fast Travel</span>`
       }
     </div>
 
@@ -8048,55 +8605,50 @@ function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
       <svg class="worldmap-edges-svg" aria-hidden="true">${edgesSvg}</svg>
       ${nodesHtml}
     </div>
-
-    <div class="worldmap-detail-card" style="border-color:${selZone.accentColor}88;">
-      <div class="worldmap-detail-head">
-        <div>
-          <strong style="color:${selZone.accentColor}; font-size:0.88rem;">${esc(selZone.name)}</strong>
-          <div style="font-size:0.7rem; color:var(--ink-muted);">${esc(selZone.subtitle)}</div>
-        </div>
-        <button type="button" class="btn-primary btn-xs" id="btn-fast-travel" ${canTravel ? '' : 'disabled'}>
-          ${travelBtnHtml}
-        </button>
-      </div>
-      <div class="worldmap-activities">
-        ${selZone.activities.map((a) => `<span class="worldmap-act-chip">${esc(a)}</span>`).join('')}
-      </div>
-      ${wbCalloutHtml}
-      ${eventCalloutHtml}
-      ${
-        selPartyNames.length > 0
-          ? `<div style="font-size:0.68rem; color:#6ee787;">Party Allies Here: <strong>${esc(selPartyNames.join(', '))}</strong></div>`
-          : ''
-      }
-      ${
-        slayerTaskZoneId === selZone.id && player.slayerTask
-          ? `<div style="font-size:0.68rem; color:#fda4af;">${pixelIconHtml('npc_slayer_master', 'px-icon-xs')} Active Slayer Target: <strong>${esc(player.slayerTask.monsterName)} (${player.slayerTask.killed}/${player.slayerTask.required})</strong></div>`
-          : ''
-      }
-    </div>
   `;
+
+  bindEquipTooltipScrollDismiss(container, 'world_map');
 
   container.querySelectorAll<HTMLButtonElement>('[data-map-zone]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      selectedWorldMapZoneId = btn.dataset.mapZone ?? 'valenhold';
-      renderWorldMap(container, ctx);
+      const zoneId = btn.dataset.mapZone ?? 'valenhold';
+      if (activeEquipTooltipOwner === 'world_map' && activeEquipTooltipKey === `worldmap:${zoneId}`) {
+        dismissEquipTooltip('world_map');
+      } else {
+        openWorldMapZoneTooltip(zoneId, btn);
+      }
     });
   });
 
   container.querySelector<HTMLButtonElement>('#btn-home-teleport')?.addEventListener('click', () => {
+    dismissEquipTooltip('world_map');
     ctx.send({ type: 'home_teleport' });
   });
 
   container.querySelector<HTMLButtonElement>('#btn-use-return-scroll')?.addEventListener('click', () => {
     if (returnScrolls) {
+      dismissEquipTooltip('world_map');
       ctx.send({ type: 'use_item', itemId: returnScrolls.id });
     }
   });
 
-  container.querySelector<HTMLButtonElement>('#btn-fast-travel')?.addEventListener('click', () => {
-    ctx.send({ type: 'fast_travel', targetZoneId: selZone.id });
-  });
+  if (pendingFocusWorldMapTooltip && selectedWorldMapZoneId) {
+    const focusId = selectedWorldMapZoneId;
+    pendingFocusWorldMapTooltip = false;
+    requestAnimationFrame(() => {
+      const anchor = container.querySelector<HTMLButtonElement>(`[data-map-zone="${focusId}"]`);
+      if (anchor && anchor.isConnected) {
+        openWorldMapZoneTooltip(focusId, anchor);
+      }
+    });
+  } else if (activeEquipTooltipOwner === 'world_map' && selectedWorldMapZoneId) {
+    const anchor = container.querySelector<HTMLButtonElement>(`[data-map-zone="${selectedWorldMapZoneId}"]`);
+    if (anchor) {
+      openWorldMapZoneTooltip(selectedWorldMapZoneId, anchor);
+    } else {
+      dismissEquipTooltip('world_map');
+    }
+  }
 }
 
 function renderPets(container: HTMLElement, ctx: ModalContext): void {

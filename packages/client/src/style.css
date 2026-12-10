@@ -14441,6 +14441,306 @@ button {
   }
 }
 
+/* ==================== UNIFIED ANCHORED MENU TOOLTIPS & SIDE-BY-SIDE FLOW A BANKING ==================== */
+.equip-stat-tooltip.is-wide {
+  width: min(336px, calc(100vw - 16px));
+}
+
+.equip-stat-tooltip.is-scrollable {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.equip-tooltip-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.equip-tooltip-title-col {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.equip-tooltip-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.equip-tooltip-title-row strong {
+  font-size: 0.78rem;
+  line-height: 1.2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.equip-tooltip-close {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 3px;
+  border: 1px solid rgba(190, 165, 125, 0.38);
+  background: rgba(18, 14, 10, 0.72);
+  color: #e6dcc7;
+  font-size: 0.68rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.equip-tooltip-close:hover {
+  border-color: #facc15;
+  color: #ffe07d;
+}
+
+.equip-tooltip-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.equip-tooltip-stats {
+  font-size: 0.71rem;
+  line-height: 1.32;
+  color: #f3e6cf;
+  padding: 5px 6px;
+  border-radius: 3px;
+  background: rgba(15, 12, 9, 0.74);
+  border: 1px solid rgba(154, 130, 96, 0.3);
+}
+
+.equip-tooltip-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.skill-guide-tooltip-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.equip-stat-tooltip .skill-guide-list {
+  max-height: min(210px, calc(100vh - 195px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.equip-stat-tooltip .codex-drop-list {
+  max-height: min(145px, calc(100vh - 210px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.equip-stat-tooltip .ge-sell-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.equip-stat-tooltip .ge-field {
+  flex: 1 1 95px;
+  min-width: 0;
+}
+
+.equip-stat-tooltip .ge-field input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Side-by-side Royal Bank Vault + Backpack (Flow A) */
+.rpg-window.is-bank-paired {
+  min-width: 150px;
+}
+
+.rpg-window.is-bank-paired .rpg-window-header {
+  padding: 6px 8px;
+}
+
+.rpg-window.is-bank-paired .rpg-window-body {
+  padding: 7px 8px 8px;
+  gap: 7px;
+}
+
+.rpg-window.is-bank-paired .talents-tabs {
+  flex-wrap: nowrap;
+  gap: 3px;
+}
+
+.rpg-window.is-bank-paired .talents-tab-btn {
+  padding: 4px 6px;
+  font-size: 0.67rem;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.bank-mode-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.16) 0%, rgba(28, 23, 18, 0.88) 100%);
+  border: 1px solid rgba(74, 222, 128, 0.36);
+}
+
+.bank-mode-pill {
+  font-size: 0.64rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #86efac;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(20, 83, 45, 0.72);
+  border: 1px solid rgba(74, 222, 128, 0.55);
+}
+
+.bank-mode-meta {
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.bank-dual-grid {
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 5px;
+}
+
+.compact-icon-tile.is-bank-picked {
+  border-color: #4ade80 !important;
+  background: linear-gradient(180deg, rgba(22, 78, 48, 0.58) 0%, rgba(16, 36, 24, 0.92) 100%);
+  box-shadow:
+    0 0 0 1px rgba(13, 18, 14, 0.95),
+    0 0 8px rgba(74, 222, 128, 0.45),
+    inset 0 0 0 1px rgba(134, 239, 172, 0.4);
+}
+
+.bank-pick-check {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  background: #22c55e;
+  color: #052e16;
+  font-size: 0.65rem;
+  font-weight: 900;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.bank-batch-bar {
+  position: sticky;
+  bottom: -1px;
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(212, 175, 55, 0.34);
+  background: linear-gradient(180deg, rgba(35, 28, 21, 0.96) 0%, rgba(20, 16, 12, 0.98) 100%);
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.45);
+  z-index: 4;
+}
+
+.bank-batch-status {
+  font-size: 0.69rem;
+  color: var(--ink-muted);
+}
+
+.bank-batch-status strong {
+  color: #86efac;
+}
+
+.bank-batch-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.bank-btn-emerald:not(:disabled) {
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+  border-color: #86efac;
+  color: #052e16;
+  text-shadow: none;
+}
+
+.bank-btn-emerald:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+
+.bank-tt-batch-hint {
+  font-size: 0.63rem;
+  color: #a7f3d0;
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
+.bank-tt-lock-note {
+  font-size: 0.68rem;
+  color: #fde68a;
+  background: rgba(120, 53, 15, 0.35);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  border-radius: 4px;
+  padding: 4px 6px;
+}
+
+@media (max-width: 680px) {
+  .rpg-window.is-bank-paired .rpg-window-title {
+    font-size: 0.68rem;
+  }
+
+  .rpg-window.is-bank-paired .bank-dual-grid {
+    grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+    gap: 4px;
+  }
+
+  .rpg-window.is-bank-paired .compact-icon-tile {
+    height: 40px;
+  }
+
+  .rpg-window.is-bank-paired .bank-batch-bar {
+    padding: 5px 6px;
+    gap: 4px;
+  }
+
+  .rpg-window.is-bank-paired .talents-tab-btn {
+    padding: 3px 5px;
+    font-size: 0.63rem;
+  }
+}
+
 [hidden] {
   display: none !important;
 }

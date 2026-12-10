@@ -561,6 +561,9 @@ const TRADE_LOCKED_ACTIONS = new Set<ClientMessage['type']>([
   'apply_scroll',
   'bank_deposit',
   'bank_withdraw',
+  'bank_deposit_batch',
+  'bank_withdraw_batch',
+  'bank_deposit_all',
   'bank_deposit_resources',
   'bank_sort',
   'bank_quick_stack',
@@ -1198,6 +1201,15 @@ export class GameWorld {
         return;
       case 'bank_withdraw':
         this.handleBankWithdraw(sp, msg.itemId, msg.quantity, nowMs);
+        return;
+      case 'bank_deposit_batch':
+        this.handleBankDepositBatch(sp, msg.itemIds, nowMs);
+        return;
+      case 'bank_withdraw_batch':
+        this.handleBankWithdrawBatch(sp, msg.itemIds, nowMs);
+        return;
+      case 'bank_deposit_all':
+        this.handleBankDepositAll(sp, nowMs);
         return;
       case 'bank_deposit_resources':
         this.handleBankDepositResources(sp, nowMs);
@@ -5603,6 +5615,161 @@ export class GameWorld {
       type: 'toast',
       text: `Withdrew ${item.name}${qty > 1 ? ` ×${qty}` : ''} to Backpack.`,
       tone: 'info'
+    });
+  }
+
+  private handleBankDepositBatch(sp: ServerPlayer, rawIds: string[], nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
+    if (!Array.isArray(rawIds) || rawIds.length === 0) return;
+    const idSet = new Set(rawIds.filter((id): id is string => typeof id === 'string' && id.length > 0));
+    if (idSet.size === 0) return;
+
+    let movedStacks = 0;
+    let movedUnits = 0;
+    let skippedLocked = 0;
+    let vaultFull = false;
+    const remaining: ItemInstance[] = [];
+
+    for (const item of sp.state.inventory) {
+      if (!idSet.has(item.id)) {
+        remaining.push(item);
+        continue;
+      }
+      if (item.locked) {
+        skippedLocked += 1;
+        remaining.push(item);
+        continue;
+      }
+      if (this.addItemToBank(sp.state, item)) {
+        movedStacks += 1;
+        movedUnits += item.quantity;
+      } else {
+        vaultFull = true;
+        remaining.push(item);
+      }
+    }
+
+    sp.state.inventory = remaining;
+    if (movedStacks === 0) {
+      const maxSlots = getPlayerMaxBankSlots(sp.state);
+      sp.send({
+        type: 'toast',
+        text: vaultFull
+          ? `Bank Vault is full (${maxSlots}/${maxSlots})!`
+          : skippedLocked > 0
+            ? 'Selected items are locked — unlock them in Bag first.'
+            : 'No selected items found to deposit.',
+        tone: 'warning'
+      });
+      return;
+    }
+
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    const suffixParts: string[] = [];
+    if (skippedLocked > 0) suffixParts.push(`${skippedLocked} locked kept`);
+    if (vaultFull) suffixParts.push('Vault full');
+    const suffix = suffixParts.length > 0 ? ` (${suffixParts.join(', ')})` : '';
+    sp.send({
+      type: 'toast',
+      text: `Deposited ${movedStacks} stack${movedStacks === 1 ? '' : 's'}${movedUnits > movedStacks ? ` (${movedUnits} items)` : ''} into Bank Vault${suffix}!`,
+      tone: vaultFull ? 'info' : 'success'
+    });
+  }
+
+  private handleBankDepositAll(sp: ServerPlayer, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
+    let movedStacks = 0;
+    let movedUnits = 0;
+    let lockedKept = 0;
+    let vaultFull = false;
+    const remaining: ItemInstance[] = [];
+
+    for (const item of sp.state.inventory) {
+      if (item.locked) {
+        lockedKept += 1;
+        remaining.push(item);
+        continue;
+      }
+      if (this.addItemToBank(sp.state, item)) {
+        movedStacks += 1;
+        movedUnits += item.quantity;
+      } else {
+        vaultFull = true;
+        remaining.push(item);
+      }
+    }
+
+    sp.state.inventory = remaining;
+    if (movedStacks === 0) {
+      const maxSlots = getPlayerMaxBankSlots(sp.state);
+      sp.send({
+        type: 'toast',
+        text: vaultFull
+          ? `Bank Vault is full (${maxSlots}/${maxSlots})!`
+          : lockedKept > 0
+            ? `All ${lockedKept} Bag item${lockedKept === 1 ? ' is' : 's are'} locked.`
+            : 'Your Backpack is already empty.',
+        tone: 'info'
+      });
+      return;
+    }
+
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    const suffixParts: string[] = [];
+    if (lockedKept > 0) suffixParts.push(`${lockedKept} locked kept in Bag`);
+    if (vaultFull) suffixParts.push('Vault full');
+    const suffix = suffixParts.length > 0 ? ` (${suffixParts.join(', ')})` : '';
+    sp.send({
+      type: 'toast',
+      text: `Deposited ${movedStacks} stack${movedStacks === 1 ? '' : 's'}${movedUnits > movedStacks ? ` (${movedUnits} items)` : ''} into Bank Vault${suffix}!`,
+      tone: vaultFull ? 'info' : 'success'
+    });
+  }
+
+  private handleBankWithdrawBatch(sp: ServerPlayer, rawIds: string[], nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
+    if (!Array.isArray(rawIds) || rawIds.length === 0) return;
+    if (!sp.state.bank) sp.state.bank = [];
+    const idSet = new Set(rawIds.filter((id): id is string => typeof id === 'string' && id.length > 0));
+    if (idSet.size === 0) return;
+
+    let movedStacks = 0;
+    let movedUnits = 0;
+    let bagFull = false;
+    const remaining: ItemInstance[] = [];
+
+    for (const item of sp.state.bank) {
+      if (!idSet.has(item.id)) {
+        remaining.push(item);
+        continue;
+      }
+      if (this.addItemToInventory(sp.state, item)) {
+        movedStacks += 1;
+        movedUnits += item.quantity;
+      } else {
+        bagFull = true;
+        remaining.push(item);
+      }
+    }
+
+    sp.state.bank = remaining;
+    if (movedStacks === 0) {
+      sp.send({
+        type: 'toast',
+        text: bagFull ? 'Your Backpack is full!' : 'No selected Vault items found to withdraw.',
+        tone: 'warning'
+      });
+      return;
+    }
+
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    sp.send({
+      type: 'toast',
+      text: `Withdrew ${movedStacks} stack${movedStacks === 1 ? '' : 's'}${movedUnits > movedStacks ? ` (${movedUnits} items)` : ''} to Backpack${bagFull ? ' (Backpack full)' : ''}!`,
+      tone: bagFull ? 'info' : 'success'
     });
   }
 
