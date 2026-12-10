@@ -8917,6 +8917,20 @@ button {
   flex-wrap: wrap;
 }
 
+.slayer-npc-required-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 3px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #fde68a;
+  background: rgba(84, 34, 42, 0.58);
+  border: 1px solid rgba(244, 63, 94, 0.48);
+  white-space: nowrap;
+}
+
 .slayer-kicker {
   display: block;
   font-family: var(--font-pixel);

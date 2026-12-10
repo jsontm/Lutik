@@ -3397,9 +3397,38 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(meadowsZone.monsters.has(superior!.id)).toBe(false);
     expect(Array.from(meadowsZone.loot.values()).some((l) => l.item?.templateId === 'imbued_heart_charm')).toBe(true);
 
-    // 6. Test Skip (preserves streak!) & Block / Unblock
+    // 6. Verify starting a Slayer task while away from Vex (in Whispering Meadows) is rejected!
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'slayer_assign_task' }, 3050);
+    expect(hero.slayerTask).toBeNull();
+    expect(msgs.some((m) => m.type === 'toast' && m.tone === 'warning' && m.text.includes('Vex'))).toBe(true);
+
+    // Return to Valenhold Haven beside Vex the Slayer Master to get & skip tasks
+    const backToTown = OVERWORLD_BLUEPRINTS.meadows.map.portals.find((p) => p.targetZoneId === 'valenhold')!;
+    hero.x = backToTown.x;
+    hero.y = backToTown.y;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: backToTown.id }, 3080);
+    expect(hero.zoneId).toBe('valenhold');
+    hero.x = vex.x;
+    hero.y = vex.y + 1;
+
     world.handleMessage(hero.id, { type: 'slayer_assign_task' }, 3100);
+    expect(hero.slayerTask).toBeTruthy();
     const taskBeforeSkip = hero.slayerTask!.monsterTemplateId;
+
+    // Stepping far away from Vex rejects skipping into a new task (preserves task & points)
+    const ptsBeforeBlockedSkip = hero.slayerPoints!;
+    hero.x = 4;
+    hero.y = 28;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'slayer_skip_task' }, 3120);
+    expect(hero.slayerTask!.monsterTemplateId).toBe(taskBeforeSkip);
+    expect(hero.slayerPoints).toBe(ptsBeforeBlockedSkip);
+    expect(msgs.some((m) => m.type === 'toast' && m.tone === 'warning' && m.text.includes('Vex'))).toBe(true);
+
+    // Standing beside Vex allows skipping (preserves streak!) & Block / Unblock
+    hero.x = vex.x;
+    hero.y = vex.y + 1;
     world.handleMessage(hero.id, { type: 'slayer_skip_task' }, 3150);
     expect(hero.slayerStreak).toBe(5); // Streak preserved!
     expect(hero.slayerTask!.monsterTemplateId).not.toBe(taskBeforeSkip);
