@@ -4836,6 +4836,8 @@ const NPC_ZONE_CLOSE_MODALS: ModalId[] = [
   'runecrafting'
 ];
 
+let slayerNpcSessionActive = false;
+
 function isNearNpcRole(role: NpcState['role'], maxDist = 5.2): boolean {
   if (!selfPlayer) return false;
   const npcs = currentSnapshot?.npcs ?? currentMap?.npcs ?? [];
@@ -4849,10 +4851,15 @@ function isNearNpcRole(role: NpcState['role'], maxDist = 5.2): boolean {
 }
 
 function closeAllNpcServiceWindows(): void {
+  const hadSlayerNpcSession = slayerNpcSessionActive;
+  slayerNpcSessionActive = false;
   for (const modalId of NPC_ZONE_CLOSE_MODALS) {
     if (openWindows.has(modalId)) {
       closeGameWindow(modalId, true);
     }
+  }
+  if (hadSlayerNpcSession && openWindows.has('slayer')) {
+    renderGameWindow('slayer');
   }
 }
 
@@ -4865,6 +4872,12 @@ function enforceOpenNpcServiceProximity(): void {
       closeGameWindow(winId, true);
     }
   }
+  if (slayerNpcSessionActive && !isNearNpcRole('slayer_master', 5.6)) {
+    slayerNpcSessionActive = false;
+    if (openWindows.has('slayer')) {
+      renderGameWindow('slayer');
+    }
+  }
 }
 
 function openGameModal(id: ModalId, fromNpc = false): void {
@@ -4872,6 +4885,9 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   if (npcReq && !fromNpc && !isNearNpcRole(npcReq.role, 5.2)) {
     showToast(`Visit ${npcReq.placeLabel} to use this service.`, 'warning');
     return;
+  }
+  if (id === 'slayer') {
+    slayerNpcSessionActive = fromNpc && isNearNpcRole('slayer_master', 5.6);
   }
   if (id === 'dialogue' || id === 'quest_complete') {
     joystick.releaseStick();
@@ -5089,6 +5105,9 @@ function toggleGameWindow(id: ModalId): void {
 function closeGameWindow(id: ModalId, fromServer = false): void {
   const win = openWindows.get(id);
   if (!win) return;
+  if (id === 'slayer') {
+    slayerNpcSessionActive = false;
+  }
   if (id === 'character' || id === 'inspect') {
     dismissEquipTooltip(id);
   }
@@ -5121,6 +5140,7 @@ function closeTopmostGameWindow(): void {
 }
 
 function closeGameModal(): void {
+  slayerNpcSessionActive = false;
   dismissEquipTooltip();
   if (openWindows.has('trade') && activeTrade) {
     network.send({ type: 'trade_cancel' });
@@ -5307,6 +5327,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     hudLayoutPref,
     showWeather: renderer.showWeather,
     characterSubTab,
+    canAssignSlayerTask: slayerNpcSessionActive && isNearNpcRole('slayer_master', 5.6),
     getNpcSpriteUrl,
     getMonsterIconUrl: (spriteKey: string) => renderer.getMonsterIconUrl(spriteKey),
     send: (msg) => network.send(msg),

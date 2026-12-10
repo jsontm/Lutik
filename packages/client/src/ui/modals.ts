@@ -357,6 +357,7 @@ export interface ModalContext {
   hudLayoutPref: 'auto' | 'compact' | 'desktop';
   showWeather: boolean;
   characterSubTab: 'gear' | 'style';
+  canAssignSlayerTask: boolean;
   getNpcSpriteUrl: (spriteKey: string) => string | null;
   getMonsterIconUrl: (spriteKey: string) => string;
   send: (msg: ClientMessage) => void;
@@ -7668,7 +7669,7 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
 }
 
 function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
-  const { player, compactPhone } = ctx;
+  const { player, compactPhone, canAssignSlayerTask } = ctx;
   const slayerSkill = player.skills.slayer ?? { level: 1, xp: 0, xpToNext: 100 };
   const xpPct = Math.min(100, Math.round((slayerSkill.xp / Math.max(1, slayerSkill.xpToNext)) * 100));
   const pts = player.slayerPoints ?? 0;
@@ -7707,8 +7708,18 @@ function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
               : ''
         }
         <div class="item-actions" style="margin-top:6px;">
-          <button type="button" class="btn-secondary btn-xs" id="btn-slayer-skip" ${pts < SLAYER_SKIP_COST ? 'disabled' : ''} title="Reroll task without breaking your streak">
-            Skip Task (${SLAYER_SKIP_COST} pts)
+          <button
+            type="button"
+            class="btn-secondary btn-xs"
+            id="btn-slayer-skip"
+            ${!canAssignSlayerTask || pts < SLAYER_SKIP_COST ? 'disabled' : ''}
+            title="${
+              canAssignSlayerTask
+                ? 'Reroll task without breaking your streak'
+                : 'Talk to Vex the Slayer Master in Valenhold Haven to skip and receive a new task'
+            }"
+          >
+            ${canAssignSlayerTask ? `Skip Task (${SLAYER_SKIP_COST} pts)` : 'Skip Task (Talk to Vex)'}
           </button>
           <button type="button" class="btn-danger btn-xs" id="btn-slayer-block" ${pts < SLAYER_BLOCK_COST || blocked.length >= SLAYER_MAX_BLOCKS ? 'disabled' : ''} title="Permanently block this monster from future assignments">
             Block Monster (${SLAYER_BLOCK_COST} pts)
@@ -7721,10 +7732,18 @@ function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
         <div class="slayer-task-head">
           <div>
             <span class="slayer-kicker">NO ACTIVE CONTRACT</span>
-            <strong class="slayer-task-title">Ready for your next hunt?</strong>
-            <div class="slayer-task-zone">Vex assigns monsters scaled to your Hero &amp; Slayer level.</div>
+            <strong class="slayer-task-title">${canAssignSlayerTask ? 'Ready for your next hunt?' : 'Visit Vex the Slayer Master'}</strong>
+            <div class="slayer-task-zone">${
+              canAssignSlayerTask
+                ? 'Vex assigns monsters scaled to your Hero &amp; Slayer level.'
+                : 'Speak with Vex the Slayer Master in Valenhold Haven to start a new Slayer task.'
+            }</div>
           </div>
-          <button type="button" class="btn-primary" id="btn-slayer-assign">Get Slayer Task</button>
+          ${
+            canAssignSlayerTask
+              ? '<button type="button" class="btn-primary" id="btn-slayer-assign">Get Slayer Task</button>'
+              : `<span class="slayer-npc-required-pill" title="Talk to Vex the Slayer Master in Valenhold Haven to get tasks">${pixelIconHtml('npc_slayer_master', 'px-icon-xs')} Talk to Vex in Valenhold</span>`
+          }
         </div>
       </div>`;
   }

@@ -4582,6 +4582,7 @@ export class GameWorld {
   }
 
   private handleSlayerAssignTask(sp: ServerPlayer, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'slayer_master', 'Vex the Slayer Master in Valenhold Haven')) return;
     if (sp.state.slayerTask && sp.state.slayerTask.killed < sp.state.slayerTask.required) {
       sp.send({
         type: 'toast',
@@ -4602,6 +4603,7 @@ export class GameWorld {
   }
 
   private handleSlayerSkipTask(sp: ServerPlayer, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'slayer_master', 'Vex the Slayer Master in Valenhold Haven')) return;
     const current = sp.state.slayerTask;
     if (!current) {
       sp.send({ type: 'toast', text: 'You have no active Slayer task to skip.', tone: 'warning' });
