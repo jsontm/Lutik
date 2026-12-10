@@ -42,7 +42,6 @@ import {
   TUTORIAL_STEP_ORDER,
   TUTORIAL_STEP_REQUIREMENTS,
   TUTORIAL_TOWN_STOP_BY_STEP,
-  TUTORIAL_TOWN_TOUR_STOPS,
   WORLD_MAP_ZONE_MAP,
   type ActiveBuff,
   type CharacterSlotSummary,
@@ -1452,7 +1451,7 @@ function updateTutorialTracker(): void {
     case 'town_forge':
     case 'town_library': {
       const activeStop = TUTORIAL_TOWN_STOP_BY_STEP[tut.step]!;
-      const visitedCount = TUTORIAL_TOWN_TOUR_STOPS.filter((s) => visitedTownSet.has(s.npcId)).length;
+      const isActiveDone = visitedTownSet.has(activeStop.npcId);
       const inTargetBuilding = curZoneId === activeStop.interiorZoneId;
       const inWrongInterior = Boolean(currentMap?.isInterior && !inTargetBuilding);
       if (inTargetBuilding) {
@@ -1462,22 +1461,19 @@ function updateTutorialTracker(): void {
       } else {
         desc = `${activeStop.directionHint} Enter and talk to ${activeStop.npcName}!`;
       }
-      const stopRows = TUTORIAL_TOWN_TOUR_STOPS.map((stop) => {
-        const isDone = visitedTownSet.has(stop.npcId);
-        const isCurrent = stop.step === tut.step;
-        return `
-          <div class="tutorial-menu-row${isDone ? ' is-done' : ''}${isCurrent ? ' is-active-stop' : ''}" data-tutorial-town-stop="${stop.step}">
+      menuRowsHtml = `
+        <div class="tutorial-menu-list">
+          <div class="tutorial-menu-row${isActiveDone ? ' is-done' : ''} is-active-stop" data-tutorial-town-stop="${activeStop.step}">
             <span class="tutorial-menu-chip">
-              ${pixelIconHtml(stop.iconKey, 'tutorial-menu-icon')}
-              <span class="tutorial-menu-label">${escapeHudHtml(stop.shortLabel)}</span>
-              ${isDone ? '<span class="tutorial-menu-check">✓</span>' : isCurrent ? '<span class="tutorial-menu-info-tag">Next</span>' : ''}
+              ${pixelIconHtml(activeStop.iconKey, 'tutorial-menu-icon')}
+              <span class="tutorial-menu-label">${escapeHudHtml(activeStop.shortLabel)}</span>
+              ${isActiveDone ? '<span class="tutorial-menu-check">✓</span>' : ''}
             </span>
-            <span class="tutorial-menu-purpose">— ${escapeHudHtml(stop.shortTip)}</span>
+            <span class="tutorial-menu-purpose">— ${escapeHudHtml(activeStop.shortTip)}</span>
           </div>
-        `;
-      }).join('');
-      menuRowsHtml = `<div class="tutorial-menu-list">${stopRows}</div>`;
-      headProgress = `${visitedCount}/${TUTORIAL_TOWN_TOUR_STOPS.length}`;
+        </div>
+      `;
+      headProgress = isActiveDone ? '1/1 ✓' : '0/1';
       progressText = inTargetBuilding
         ? `Talk to ${activeStop.npcShortName} (T)`
         : inWrongInterior
