@@ -47,7 +47,7 @@ import {
 import { audio } from './audio';
 import { equipmentMapToAppearance, getCharacterSprite, type CharacterPose } from './characterSprites';
 import { getItemSpriteCanvas } from './itemSprites';
-import { computeMinimapScale } from './layoutMode';
+import { computeMinimapScale, computeOffscreenCompassPointer } from './layoutMode';
 import { getEmoteSpriteCanvas, getMountSeatLayout, getMountSpriteCanvas } from './mountSprites';
 import { getPetSpriteCanvas } from './petSprites';
 import { hash2d } from './pixelArt';
@@ -4597,36 +4597,6 @@ export class WorldRenderer {
 
     const worldX = (beacon.x + 0.5) * ts;
     const worldY = (beacon.y + 0.5) * ts;
-    const sx = worldX - this.camX;
-    const sy = worldY - this.camY;
-
-    // Only draw the screen-edge compass arrow when the pulsing ground beacon is off-screen (or near screen edge)
-    const padX = 72;
-    const padTop = 104;
-    const padBottom = 116;
-    if (sx >= padX && sx <= viewW - padX && sy >= padTop && sy <= viewH - padBottom) {
-      return;
-    }
-
-    const cx = viewW * 0.5;
-    const cy = viewH * 0.5;
-    const dx = sx - cx;
-    const dy = sy - cy;
-    const angle = Math.atan2(dy, dx);
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-
-    // Ray-box intersection against the safe inner HUD viewport
-    const minX = padX;
-    const maxX = Math.max(padX + 20, viewW - padX);
-    const minY = padTop;
-    const maxY = Math.max(padTop + 20, viewH - padBottom);
-    const tx = Math.abs(cos) > 1e-4 ? (cos > 0 ? (maxX - cx) / cos : (minX - cx) / cos) : Infinity;
-    const ty = Math.abs(sin) > 1e-4 ? (sin > 0 ? (maxY - cy) / sin : (minY - cy) / sin) : Infinity;
-    const tEdge = Math.max(0, Math.min(tx, ty));
-    const pxPos = Math.round(cx + cos * tEdge);
-    const pyPos = Math.round(cy + sin * tEdge);
-
     const distTiles = Math.max(1, Math.round(Math.hypot(beacon.x - selfPos.x, beacon.y - selfPos.y)));
     const pulse = 0.5 + 0.5 * Math.sin(now / 260);
     const text = `★ ${beacon.label} · ${distTiles}m`;
@@ -4637,12 +4607,23 @@ export class WorldRenderer {
     const pillW = textW + 18;
     const pillH = 24;
 
-    // Offset pill slightly inward from the directional arrow tip so it never clips outside the canvas
-    const tipDist = 14 + pulse * 3;
-    const tipX = pxPos + cos * tipDist;
-    const tipY = pyPos + sin * tipDist;
-    const pillCx = Math.max(pillW * 0.5 + 10, Math.min(viewW - pillW * 0.5 - 10, pxPos - cos * 16));
-    const pillCy = Math.max(pillH * 0.5 + 64, Math.min(viewH - pillH * 0.5 - 86, pyPos - sin * 14));
+    const layout = computeOffscreenCompassPointer({
+      worldX,
+      worldY,
+      camX: this.camX,
+      camY: this.camY,
+      viewW,
+      viewH,
+      pillW,
+      pillH,
+      pulse
+    });
+    if (!layout) {
+      ctx.restore();
+      return;
+    }
+
+    const { pillCx, pillCy, tipX, tipY, angle } = layout;
 
     // Pill backing
     ctx.fillStyle = 'rgba(18, 13, 10, 0.9)';
@@ -4659,7 +4640,7 @@ export class WorldRenderer {
     ctx.textBaseline = 'middle';
     ctx.fillText(text, pillCx, pillCy + 0.5);
 
-    // Directional glowing arrow pointing directly toward the building doorway
+    // Directional glowing arrow pointing directly toward the off-screen building doorway / NPC
     ctx.translate(tipX, tipY);
     ctx.rotate(angle);
     ctx.fillStyle = beacon.color;
