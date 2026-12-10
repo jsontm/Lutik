@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeMinimapScale,
   computeOffscreenCompassPointer,
+  computeXpGainDelta,
   isTouchTabletOrIpadEnv,
   resolveLayoutMode,
   type DeviceEnvSnapshot
@@ -255,6 +256,70 @@ describe('Responsive iPad & Touch Tablet Layout Detection', () => {
     expect(toWest!.pillCx).toBeLessThan(1280 * 0.2);
     expect(toWest!.tipX).toBeLessThan(toWest!.pillCx - 60);
     expect(Math.abs(Math.abs(toWest!.angle) - Math.PI)).toBeLessThan(0.05);
+  });
+
+  it('computes exact XP gain deltas across normal gains, single level-ups, and multi-level-ups', () => {
+    const xpCurve = (lv: number) => lv * 100;
+
+    // Same level gain (+24 XP from monster kill)
+    expect(
+      computeXpGainDelta({
+        prevLevel: 3,
+        prevXp: 120,
+        prevXpToNext: 300,
+        nextLevel: 3,
+        nextXp: 144,
+        xpForLevel: xpCurve
+      })
+    ).toBe(24);
+
+    // No XP change -> 0
+    expect(
+      computeXpGainDelta({
+        prevLevel: 3,
+        prevXp: 144,
+        prevXpToNext: 300,
+        nextLevel: 3,
+        nextXp: 144,
+        xpForLevel: xpCurve
+      })
+    ).toBe(0);
+
+    // Single level-up (285/300 + 24 XP -> Lv.4 with 9 XP)
+    expect(
+      computeXpGainDelta({
+        prevLevel: 3,
+        prevXp: 285,
+        prevXpToNext: 300,
+        nextLevel: 4,
+        nextXp: 9,
+        xpForLevel: xpCurve
+      })
+    ).toBe(24);
+
+    // Multi-level-up (Lv.1 80/100 -> Lv.3 35/300 => (100 - 80) + 200 + 35 = 255 XP)
+    expect(
+      computeXpGainDelta({
+        prevLevel: 1,
+        prevXp: 80,
+        prevXpToNext: 100,
+        nextLevel: 3,
+        nextXp: 35,
+        xpForLevel: xpCurve
+      })
+    ).toBe(255);
+
+    // Safety on level decrease (e.g. character switch) -> 0
+    expect(
+      computeXpGainDelta({
+        prevLevel: 5,
+        prevXp: 100,
+        prevXpToNext: 500,
+        nextLevel: 1,
+        nextXp: 0,
+        xpForLevel: xpCurve
+      })
+    ).toBe(0);
   });
 });
 
