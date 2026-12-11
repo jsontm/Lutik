@@ -14751,6 +14751,7 @@ button {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 7px;
+  padding-bottom: 6px;
 }
 
 .ability-tree-branch {
@@ -14789,7 +14790,7 @@ button {
 .ability-tree-stage {
   position: relative;
   width: 100%;
-  height: 226px;
+  height: 238px;
   background-image:
     radial-gradient(rgba(255, 232, 184, 0.07) 1px, transparent 1px);
   background-size: 14px 14px;
@@ -15051,9 +15052,10 @@ button {
 
 .tree-node-label {
   margin-top: 3px;
+  padding-bottom: 1px;
   font-size: 0.58rem;
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.25;
   color: #e6dcc7;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
   max-width: 64px;
@@ -15143,7 +15145,7 @@ button {
 }
 
 #game-screen.is-phone-compact .ability-tree-stage {
-  height: 164px;
+  height: 190px;
 }
 
 #game-screen.is-phone-compact .tree-or-pill {
@@ -15168,7 +15170,7 @@ button {
 
 #game-screen.is-phone-compact .tree-node-label {
   font-size: 0.52rem;
-  max-width: 54px;
+  max-width: 56px;
 }
 
 @media (max-width: 420px) {
@@ -15177,7 +15179,7 @@ button {
   }
 
   .ability-tree-stage {
-    height: 186px;
+    height: 202px;
   }
 
   .tree-node-socket,
