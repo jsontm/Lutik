@@ -341,7 +341,7 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
     tagline: 'Open full Realm, Party, Guild & Whisper chat history alongside animated Pixel Emotes.',
     bullets: [
       'Always-On HUD Chat: Use the collapsible translucent chat box at the bottom-left anytime for Global, Party, Guild, or /w Whispers.',
-      'Full History Window: Open this window (or click ⤢ on the HUD chat box) for deeper message logs and channel tabs.',
+      'Full History Window: Click ⤢ on the bottom-left HUD chat box anytime for deeper message logs and channel tabs.',
       'Pixel Emotes: Trigger animated character emotes (/wave, /gg, /cheer, /heart, /star) from the emote tray or slash commands!'
     ]
   },
