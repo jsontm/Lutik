@@ -3389,6 +3389,26 @@ export class WorldRenderer {
           ctx.restore();
         }
 
+        // Compact elemental primer / vulnerability dots on the right end of monster HP bar
+        const statusDots: string[] = [];
+        if (mon.chilledUntil && mon.chilledUntil > monsterServerNow) statusDots.push('#38bdf8');
+        if (mon.burningUntil && mon.burningUntil > monsterServerNow) statusDots.push('#fb923c');
+        if (mon.poisonedUntil && mon.poisonedUntil > monsterServerNow) statusDots.push('#4ade80');
+        if (mon.vulnerableUntil && mon.vulnerableUntil > monsterServerNow) statusDots.push('#facc15');
+        if (statusDots.length > 0) {
+          ctx.save();
+          for (let di = 0; di < statusDots.length; di++) {
+            ctx.fillStyle = statusDots[di];
+            ctx.strokeStyle = '#140c0a';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.arc(barX + barW + 5 + di * 6.5, barY + 2.5, 2.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
         const labelIcons: HTMLCanvasElement[] = [];
         if (isTaunted) labelIcons.push(getPixelIconCanvas('shield'));
         if (mon.isWorldBoss || mon.isBoss) {

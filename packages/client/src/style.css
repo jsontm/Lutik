@@ -15909,6 +15909,16 @@ button {
 .lfg-activity-pill.is-world_boss { border-color: #ef4444; color: #fecaca; background: rgba(153, 27, 27, 0.32); }
 .lfg-activity-pill.is-open_world { border-color: #4ade80; color: #bbf7d0; background: rgba(22, 101, 52, 0.3); }
 
+/* Interruptible Boss Cast Bar highlight */
+.target-cast-wrap.is-interruptible {
+  border-color: #38bdf8;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+}
+
+.target-cast-wrap.is-interruptible .target-cast-fill {
+  background: linear-gradient(90deg, #0284c7, #38bdf8, #fde047);
+}
+
 [hidden] {
   display: none !important;
 }

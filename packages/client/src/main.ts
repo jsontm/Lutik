@@ -6949,11 +6949,14 @@ function updateHud(): void {
           : targeted.isElite
             ? 'star'
             : null;
+    const snapNow = currentSnapshot?.serverTime ?? Date.now();
+    const phaseTag = targeted.bossPhase === 2 ? ' [P2]' : '';
+    const vulnTag = targeted.vulnerableUntil && targeted.vulnerableUntil > snapNow ? ' [VULN +25%]' : '';
     const targetLabel = targeted.isSuperior
-      ? `${targeted.name} [SUPERIOR]`
+      ? `${targeted.name} [SUPERIOR]${vulnTag}`
       : targeted.isTreasureGoblin
         ? targeted.name
-        : `${targeted.name}${affixNote}`;
+        : `${targeted.name}${affixNote}${phaseTag}${vulnTag}`;
     const targetNameSig = `${targetIconKey ?? ''}|${targetLabel}`;
     if (targetName.dataset.nameSig !== targetNameSig) {
       targetName.dataset.nameSig = targetNameSig;
@@ -6987,7 +6990,6 @@ function updateHud(): void {
         ? `${targeted.hp}/${targeted.maxHp} (+${targeted.eliteShieldHp} Ward)`
         : `${targeted.hp} / ${targeted.maxHp}`;
 
-    const snapNow = currentSnapshot?.serverTime ?? Date.now();
     const tel = targeted.telegraph;
     if (tel && tel.triggersAt > snapNow) {
       const totalMs = Math.max(200, tel.triggersAt - tel.startedAt);
@@ -6995,8 +6997,11 @@ function updateHud(): void {
       const pct = Math.min(100, Math.max(4, (elapsedMs / totalMs) * 100));
       const remSec = Math.max(0.1, (tel.triggersAt - snapNow) / 1000).toFixed(1);
       targetCastWrap.hidden = false;
+      targetCastWrap.classList.toggle('is-interruptible', Boolean(tel.interruptible));
       targetCastFill.style.width = `${pct.toFixed(1)}%`;
-      targetCastText.textContent = `${tel.label || 'Casting'} · ${remSec}s`;
+      targetCastText.textContent = tel.interruptible
+        ? `⚡ INTERRUPT: ${tel.label || 'Casting'} · ${remSec}s`
+        : `${tel.label || 'Casting'} · ${remSec}s`;
     } else if (
       targeted.chargeState === 'windup' &&
       targeted.chargeWindupUntil &&
@@ -7008,15 +7013,18 @@ function updateHud(): void {
       const pct = Math.min(100, Math.max(4, (elapsedMs / totalMs) * 100));
       const remSec = Math.max(0.1, (targeted.chargeWindupUntil - snapNow) / 1000).toFixed(1);
       targetCastWrap.hidden = false;
+      targetCastWrap.classList.remove('is-interruptible');
       targetCastFill.style.width = `${pct.toFixed(1)}%`;
       targetCastText.textContent = `Charge · ${remSec}s`;
     } else {
       targetCastWrap.hidden = true;
+      targetCastWrap.classList.remove('is-interruptible');
     }
   } else {
     targetFrame.hidden = true;
     targetAggroTag.hidden = true;
     targetCastWrap.hidden = true;
+    targetCastWrap.classList.remove('is-interruptible');
   }
 
   const pq = currentSnapshot?.pq ?? null;

@@ -742,6 +742,7 @@ export interface TelegraphZone {
   triggersAt: number;
   startedAt: number;
   label: string;
+  interruptible?: boolean;
 }
 
 export interface MonsterState {
@@ -784,6 +785,11 @@ export interface MonsterState {
   staggeredUntil?: number;
   tauntedById?: string | null;
   tauntUntil?: number;
+  bossPhase?: 1 | 2;
+  vulnerableUntil?: number;
+  chilledUntil?: number;
+  burningUntil?: number;
+  poisonedUntil?: number;
 }
 
 export interface GroundLoot {

@@ -8231,6 +8231,140 @@ describe('Lutik MMORPG Core Systems', () => {
         : 'missing'
     ).toBeNull();
   });
+
+  it('triggers Boss Phase 2 at 50% HP with Ward Shield and allows interrupting channeled boss casts for +25% vulnerability', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('Breaker', 'knight', (m) => msgs.push(m));
+    let s = 0;
+    while (knight.level < 15 && s++ < 50) grantCharacterXp(knight, knight.xpToNext);
+    world.handleMessage(knight.id, { type: 'advance_first_job' }, 1000);
+
+    // Move knight to meadows and spawn a boss right beside them
+    const zonesMap = (world as unknown as { zones: Map<string, any> }).zones;
+    const meadows = zonesMap.get('meadows');
+    knight.zoneId = 'meadows';
+    knight.x = 12;
+    knight.y = 12;
+
+    const boss = (world as unknown as { spawnMonsterInZone: Function }).spawnMonsterInZone(
+      meadows,
+      'crypt_warden_boss',
+      13,
+      12,
+      {
+        isBoss: true,
+        hpScale: 1
+      }
+    );
+    expect(boss.bossPhase).toBe(1);
+
+    // Put boss into an interruptible channeled cast
+    boss.telegraph = {
+      x: boss.x,
+      y: boss.y,
+      radius: 4.1,
+      innerRadius: 1.65,
+      shape: 'ring',
+      color: '#38bdf8',
+      startedAt: 2000,
+      triggersAt: 3600,
+      label: 'Frostwave Ring',
+      interruptible: true
+    };
+    world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_mystic_taunt' }, 2200);
+    expect(boss.telegraph).toBeNull();
+    expect(boss.vulnerableUntil).toBeGreaterThan(2200);
+    expect(boss.staggeredUntil).toBeGreaterThan(2200);
+
+    // Drop boss below 50% HP -> triggers Phase 2 with bonus Ward shield!
+    boss.hp = Math.floor(boss.maxHp * 0.52);
+    boss.eliteShieldHp = 0;
+    const sp = (world as unknown as { players: Map<string, any> }).players.get(knight.id);
+    (world as unknown as { applyDamageToMonster: Function }).applyDamageToMonster(
+      sp,
+      meadows,
+      boss,
+      2.5,
+      0,
+      '#fff',
+      2500,
+      false,
+      true,
+      false,
+      'knight_radiant_cleave'
+    );
+    expect(boss.bossPhase).toBe(2);
+    expect(boss.eliteShieldHp).toBeGreaterThanOrEqual(40);
+  });
+
+  it('triggers Thermal Shatter, Venom Rupture, and Radiant Retribution elemental/class party combos', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.01); // low rng guarantees crit for Venom Rupture!
+    const events: Array<{ text?: string }> = [];
+    const mage = await world.addPlayer('ComboMage', 'wizard', (m) => {
+      if (m.type === 'effects') events.push(...m.events);
+    });
+    const knight = await world.addPlayer('ComboTank', 'knight', () => {});
+    const ranger = await world.addPlayer('ComboBow', 'ranger', () => {});
+
+    for (const p of [mage, knight, ranger]) {
+      let s = 0;
+      while (p.level < 30 && s++ < 120) grantCharacterXp(p, p.xpToNext);
+    }
+    world.handleMessage(mage.id, { type: 'advance_first_job' }, 1000);
+    world.handleMessage(knight.id, { type: 'advance_first_job' }, 1000);
+    world.handleMessage(ranger.id, { type: 'advance_first_job' }, 1000);
+    world.handleMessage(knight.id, { type: 'choose_subclass', subClass: 'paladin' }, 1010);
+
+    // Put all 3 in a party inside meadows
+    world.handleMessage(knight.id, { type: 'party_create' }, 1020);
+    world.handleMessage(mage.id, { type: 'party_join', partyId: knight.partyId! }, 1030);
+    world.handleMessage(ranger.id, { type: 'party_join', partyId: knight.partyId! }, 1040);
+
+    const zonesMap = (world as unknown as { zones: Map<string, any> }).zones;
+    const playersMap = (world as unknown as { players: Map<string, any> }).players;
+    const meadows = zonesMap.get('meadows');
+    for (const p of [mage, knight, ranger]) {
+      p.zoneId = 'meadows';
+      p.x = 12;
+      p.y = 12;
+    }
+    const target = (world as unknown as { spawnMonsterInZone: Function }).spawnMonsterInZone(
+      meadows,
+      'crypt_warden_boss',
+      13,
+      12,
+      {
+        isBoss: true,
+        hpScale: 5
+      }
+    );
+    const applyDmg = (world as unknown as { applyDamageToMonster: Function }).applyDamageToMonster.bind(world);
+
+    // 1) Thermal Shatter: Frost primes Chill, Fire detonates Thermal Shatter!
+    applyDmg(playersMap.get(mage.id), meadows, target, 1, 0, '#38bdf8', 2000, false, true, false, 'wizard_frost_nova');
+    expect(target.chilledUntil).toBeGreaterThan(2000);
+    applyDmg(playersMap.get(mage.id), meadows, target, 1, 0, '#f97316', 3300, false, true, false, 'pyro_inferno_meteor');
+    world.tick(3350);
+    expect(events.some((e) => e.text?.includes('THERMAL SHATTER!'))).toBe(true);
+
+    // 2) Venom Rupture: Poison primes target, Crit detonates Venom Rupture!
+    target.poisonedUntil = 12000;
+    applyDmg(playersMap.get(ranger.id), meadows, target, 1, 1.0, '#4ade80', 5000, false, true, false, 'ranger_piercing_shot');
+    world.tick(5050);
+    expect(events.some((e) => e.text?.includes('VENOM RUPTURE!'))).toBe(true);
+
+    // 3) Radiant Retribution: Taunted target hit by Smite heals party!
+    mage.hp = Math.floor(mage.maxHp * 0.5);
+    const mageHpBefore = mage.hp;
+    target.tauntUntil = 12000;
+    applyDmg(playersMap.get(knight.id), meadows, target, 1, 0, '#fde047', 6500, false, true, false, 'paladin_holy_smite');
+    world.tick(6550);
+    expect(events.some((e) => e.text?.includes('RADIANT RETRIBUTION!'))).toBe(true);
+    expect(mage.hp).toBeGreaterThan(mageHpBefore);
+  });
 });
 
 
