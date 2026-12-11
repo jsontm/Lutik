@@ -3,6 +3,7 @@ import {
   BASIC_ATTACKS,
   BESTIARY_MILESTONES,
   canFitItemInInventory,
+  checkItemEquipRequirements,
   CLASS_DEFS,
   CLOAK_DYE_OPTIONS,
   COLLECTION_LOG_CATEGORIES,
@@ -8106,6 +8107,58 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(knight.id, { type: 'advance_first_job' }, 2000);
     expect(knight.equipment.weapon?.templateId).toBe('iron_runeblade');
     expect(knight.equipment.offhand?.templateId).toBe('oak_buckler');
+  });
+
+  it('reports exact class, job tier, level, skill, and stat requirements via checkItemEquipRequirements and handleEquipItem', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('GlacierKnight', 'knight', (m) => msgs.push(m));
+    let s = 0;
+    while (knight.level < 19 && s++ < 60) grantCharacterXp(knight, knight.xpToNext);
+    world.handleMessage(knight.id, { type: 'advance_first_job' }, 1000);
+    expect(knight.level).toBe(19);
+    expect(getPlayerJobTier(knight)).toBe(1);
+
+    // Glacier Vanguard Greatsword requires Knight + 1st Job + Lv.22 -> Lv.19 Knight gets clear level error!
+    const glacierSword = createItemInstance('glacier_greatsword', { id: 'test_glacier_1', rarity: 'rare' });
+    knight.inventory.push(glacierSword);
+    const check19 = checkItemEquipRequirements(knight, glacierSword);
+    expect(check19.ok).toBe(false);
+    expect(check19.classMet).toBe(true);
+    expect(check19.jobMet).toBe(true);
+    expect(check19.levelMet).toBe(false);
+    expect(check19.minLevel).toBe(22);
+    expect(check19.requiredJobTier).toBe(1);
+    expect(check19.reasons[0]).toContain('Requires Character Level 22 (you are Level 19)');
+
+    msgs.length = 0;
+    world.handleMessage(knight.id, { type: 'equip_item', itemId: glacierSword.id }, 1100);
+    expect(knight.equipment.weapon?.id).not.toBe(glacierSword.id);
+    expect(
+      msgs.some(
+        (m) =>
+          m.type === 'toast' &&
+          m.tone === 'warning' &&
+          m.text.includes('Cannot equip Glacier Vanguard Greatsword') &&
+          m.text.includes('Requires Character Level 22 (you are Level 19)')
+      )
+    ).toBe(true);
+
+    // Reaching Level 22 allows equipping Glacier Vanguard Greatsword cleanly!
+    while (knight.level < 22 && s++ < 80) grantCharacterXp(knight, knight.xpToNext);
+    expect(checkItemEquipRequirements(knight, glacierSword).ok).toBe(true);
+    world.handleMessage(knight.id, { type: 'equip_item', itemId: glacierSword.id }, 1200);
+    expect(knight.equipment.weapon?.id).toBe(glacierSword.id);
+
+    // Lv.1 Beginner Bowman trying to equip Glacier Vanguard Greatsword sees ALL 3 reasons (class, 1st Job, Level)!
+    const newbieBow = await world.addPlayer('NewbieBow', 'ranger', () => {});
+    const multiCheck = checkItemEquipRequirements(newbieBow, glacierSword);
+    expect(multiCheck.ok).toBe(false);
+    expect(multiCheck.classMet).toBe(false);
+    expect(multiCheck.jobMet).toBe(false);
+    expect(multiCheck.levelMet).toBe(false);
+    expect(multiCheck.reasons.length).toBe(3);
   });
 });
 

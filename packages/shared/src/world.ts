@@ -3,6 +3,7 @@ import { CLASS_DEFS } from './classes.js';
 import { getEquippedTitleDef, sanitizeCosmeticsUpdate } from './cosmetics.js';
 import {
   chebyshevDistance,
+  checkItemEquipRequirements,
   computePlayerStats,
   getPlayerMoveSpeedMultiplier,
   getPlayerXpMultiplier,
@@ -4739,52 +4740,13 @@ export class GameWorld {
     if ((item.kind !== 'equipment' && item.kind !== 'tool') || !slot) return;
     item.slot = slot;
 
-    if (item.classRestriction && item.classRestriction !== sp.state.classId) {
+    const equipCheck = checkItemEquipRequirements(sp.state, item);
+    if (!equipCheck.ok) {
       sp.send({
         type: 'toast',
-        text: `Only ${CLASS_DEFS[item.classRestriction].name}s can equip ${item.name}.`,
+        text: `Cannot equip ${item.name}: ${equipCheck.reasons.join(' ')}`,
         tone: 'warning'
       });
-      return;
-    }
-    const reqJobTier = getItemRequiredJobTier(item);
-    if (reqJobTier > 0 && getPlayerJobTier(sp.state) < reqJobTier) {
-      sp.send({
-        type: 'toast',
-        text:
-          reqJobTier === 1
-            ? `Requires 1st Job (${CLASS_DEFS[sp.state.classId].name}, Lv.${FIRST_JOB_UNLOCK_LEVEL}) to wield ${item.name}.`
-            : `Requires 2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL}) to wield ${item.name}.`,
-        tone: 'warning'
-      });
-      return;
-    }
-    if (sp.state.level < item.minLevel) {
-      sp.send({ type: 'toast', text: `Requires Level ${item.minLevel}.`, tone: 'warning' });
-      return;
-    }
-    if (item.kind === 'tool' && tpl?.toolKind && (tpl.reqSkillLevel ?? 1) > 1) {
-      const skillKey = TOOL_SKILL_MAP[tpl.toolKind];
-      const haveLvl = sp.state.skills[skillKey]?.level ?? 1;
-      const reqLvl = tpl.reqSkillLevel ?? 1;
-      if (haveLvl < reqLvl) {
-        const skillLabel = skillKey[0].toUpperCase() + skillKey.slice(1);
-        sp.send({
-          type: 'toast',
-          text: `Requires ${skillLabel} Lv.${reqLvl} to equip ${item.name} (you are Lv.${haveLvl}).`,
-          tone: 'warning'
-        });
-        return;
-      }
-    }
-    const statCheck = checkItemStatRequirements(sp.state, {
-      reqStats: item.reqStats ?? tpl?.reqStats
-    });
-    if (!statCheck.ok) {
-      const reqText = statCheck.missing
-        .map((m) => `${m.need} ${CORE_STAT_META[m.stat].label} (have ${m.have})`)
-        .join(', ');
-      sp.send({ type: 'toast', text: `Requires ${reqText}.`, tone: 'warning' });
       return;
     }
 

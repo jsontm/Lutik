@@ -1,18 +1,36 @@
 import { CLASS_DEFS } from './classes.js';
 import { computeGuildBonuses } from './guilds.js';
-import { computeActiveSetBonuses, getEffectiveItemStats, type ActiveSetSummary } from './items.js';
+import {
+  computeActiveSetBonuses,
+  getEffectiveItemStats,
+  getItemRequiredJobTier,
+  ITEM_TEMPLATES,
+  type ActiveSetSummary
+} from './items.js';
 import { MOUNT_DEFS } from './mounts.js';
-import { getEquippedSkillingTool } from './skilling.js';
+import { getEquippedSkillingTool, TOOL_SKILL_MAP } from './skilling.js';
 import {
   AP_PER_LEVEL,
+  checkItemStatRequirements,
   computeTalentModifiers,
+  CORE_STAT_META,
   DEFAULT_CORE_STATS,
+  FIRST_JOB_UNLOCK_LEVEL,
   getPlayerCoreStats,
   getPlayerJobTier,
-  SP_PER_LEVEL
+  SP_PER_LEVEL,
+  SUBCLASS_UNLOCK_LEVEL
 } from './skillTree.js';
 import { getEquippedBasicAttack } from './spells.js';
-import type { CoreStatAllocation, PlayerState, SkillProgress } from './types.js';
+import type {
+  ClassId,
+  CoreStatAllocation,
+  CoreStatKey,
+  ItemInstance,
+  ItemTemplate,
+  PlayerState,
+  SkillProgress
+} from './types.js';
 
 export interface DerivedCombatStats {
   maxHp: number;
@@ -395,4 +413,130 @@ export function findFacingTargetMonster<T extends FacingCandidateTarget>(
   }
 
   return best;
+}
+
+export interface ItemEquipRequirementCheck {
+  ok: boolean;
+  reasons: string[];
+  isEquippable: boolean;
+  requiredClass: ClassId | null;
+  requiredJobTier: 0 | 1 | 2;
+  minLevel: number;
+  requiredSkill: { key: keyof PlayerState['skills']; label: string; level: number; have: number } | null;
+  missingStats: Array<{ stat: CoreStatKey; need: number; have: number }>;
+  classMet: boolean;
+  jobMet: boolean;
+  levelMet: boolean;
+  skillMet: boolean;
+  statsMet: boolean;
+}
+
+/**
+ * Unified equip requirement checker used by both server validation and client UI tags/popups.
+ * Evaluates class, job tier (Beginner/1st Job/2nd Job), character level, skilling tool level,
+ * and core stat requirements, returning every unmet reason clearly.
+ */
+export function checkItemEquipRequirements(
+  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'baseStats' | 'skills'>,
+  itemOrTpl:
+    | string
+    | Pick<ItemInstance, 'templateId' | 'name' | 'kind' | 'slot' | 'classRestriction' | 'requiredJobTier' | 'minLevel' | 'reqStats'>
+    | ItemTemplate
+): ItemEquipRequirementCheck {
+  const tpl: ItemTemplate | undefined =
+    typeof itemOrTpl === 'string'
+      ? ITEM_TEMPLATES[itemOrTpl]
+      : 'templateId' in itemOrTpl
+        ? ITEM_TEMPLATES[itemOrTpl.templateId]
+        : itemOrTpl;
+
+  const templateId =
+    typeof itemOrTpl === 'string'
+      ? itemOrTpl
+      : 'templateId' in itemOrTpl
+        ? itemOrTpl.templateId
+        : itemOrTpl.id;
+  const kind = typeof itemOrTpl === 'string' ? (tpl?.kind ?? 'material') : itemOrTpl.kind;
+  const slot = typeof itemOrTpl === 'string' ? tpl?.slot : (itemOrTpl.slot ?? tpl?.slot);
+  const name = typeof itemOrTpl === 'string' ? (tpl?.name ?? templateId) : itemOrTpl.name;
+  const classRestriction =
+    typeof itemOrTpl === 'string' ? tpl?.classRestriction : (itemOrTpl.classRestriction ?? tpl?.classRestriction);
+  const minLevel = Math.max(
+    1,
+    typeof itemOrTpl === 'string' ? (tpl?.minLevel ?? 1) : (itemOrTpl.minLevel ?? tpl?.minLevel ?? 1)
+  );
+  const reqStats = typeof itemOrTpl === 'string' ? tpl?.reqStats : (itemOrTpl.reqStats ?? tpl?.reqStats);
+  const rawReqJobTier =
+    typeof itemOrTpl === 'string' ? tpl?.requiredJobTier : (itemOrTpl.requiredJobTier ?? tpl?.requiredJobTier);
+  const requiredJobTier = getItemRequiredJobTier({
+    templateId,
+    kind,
+    slot,
+    classRestriction,
+    requiredJobTier: rawReqJobTier
+  });
+
+  const isEquippable = (kind === 'equipment' || kind === 'tool') && Boolean(slot);
+  const reasons: string[] = [];
+
+  const classMet = !classRestriction || classRestriction === player.classId;
+  if (isEquippable && !classMet && classRestriction) {
+    reasons.push(
+      `Only ${CLASS_DEFS[classRestriction].name}s can equip ${name} (you are a ${CLASS_DEFS[player.classId].name}).`
+    );
+  }
+
+  const jobMet = requiredJobTier === 0 || getPlayerJobTier(player) >= requiredJobTier;
+  if (isEquippable && !jobMet) {
+    const jobClassName = CLASS_DEFS[classRestriction ?? player.classId].name;
+    reasons.push(
+      requiredJobTier === 1
+        ? `Requires 1st Job (${jobClassName}, Lv.${FIRST_JOB_UNLOCK_LEVEL}) — advance in Menu → Jobs.`
+        : `Requires 2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL}) — specialize in Menu → Jobs.`
+    );
+  }
+
+  const levelMet = kind !== 'equipment' || player.level >= minLevel;
+  if (isEquippable && !levelMet) {
+    reasons.push(`Requires Character Level ${minLevel} (you are Level ${player.level}).`);
+  }
+
+  let requiredSkill: ItemEquipRequirementCheck['requiredSkill'] = null;
+  let skillMet = true;
+  if (kind === 'tool' && tpl?.toolKind) {
+    const skillKey = TOOL_SKILL_MAP[tpl.toolKind];
+    const reqLvl = Math.max(1, tpl.reqSkillLevel ?? 1);
+    const haveLvl = player.skills[skillKey]?.level ?? 1;
+    const label = skillKey[0].toUpperCase() + skillKey.slice(1);
+    requiredSkill = { key: skillKey, label, level: reqLvl, have: haveLvl };
+    if (haveLvl < reqLvl) {
+      skillMet = false;
+      reasons.push(`Requires ${label} Lv.${reqLvl} (you are Lv.${haveLvl}).`);
+    }
+  }
+
+  const statCheck = checkItemStatRequirements(player, { reqStats });
+  const statsMet = kind !== 'equipment' || statCheck.ok;
+  if (isEquippable && !statsMet) {
+    const reqText = statCheck.missing
+      .map((m) => `${m.need} ${CORE_STAT_META[m.stat].label} (have ${m.have})`)
+      .join(', ');
+    reasons.push(`Requires ${reqText}.`);
+  }
+
+  return {
+    ok: reasons.length === 0,
+    reasons,
+    isEquippable,
+    requiredClass: classRestriction ?? null,
+    requiredJobTier,
+    minLevel,
+    requiredSkill,
+    missingStats: statCheck.missing,
+    classMet,
+    jobMet,
+    levelMet,
+    skillMet,
+    statsMet
+  };
 }

@@ -133,6 +133,7 @@ import {
   getModalTitle,
   isEquipTooltipOpen,
   renderModalContent,
+  showEquipErrorPopup,
   type BankFilterMode,
   type ModalContext,
   type ModalId,
@@ -3319,7 +3320,13 @@ network.subscribe((msg: ServerMessage) => {
       break;
 
     case 'toast':
-      showToast(msg.text, msg.tone);
+      if (msg.tone === 'warning' && msg.text.startsWith('Cannot equip ')) {
+        const colonIdx = msg.text.indexOf(':');
+        const detail = colonIdx >= 0 ? msg.text.slice(colonIdx + 1).trim() : msg.text;
+        showEquipErrorPopup(null, [detail]);
+      } else {
+        showToast(msg.text, msg.tone);
+      }
       break;
 
     case 'error':
