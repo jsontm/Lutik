@@ -5623,9 +5623,11 @@ export class WorldRenderer {
   }
 
   /**
-   * Renders a compact, tappable building-themed 16-bit signpost right outside an outdoor
-   * building doorway (zero floating text!). Each Valenhold building gets its own matching
-   * post material, finial ornament, and crisp pixel-art emblem on the hanging signboard.
+   * Renders a compact, tappable material-themed 16-bit signpost right outside an outdoor
+   * building doorway. Shares the exact silhouette, proportions, and etched-line look of
+   * roadside zone signposts (no images/icons on the board), styled in each building's
+   * signature architectural material (marble & gold, forged iron, moonstone, rosewood,
+   * mossy cedar, limestone, fortress granite, rustic oak, etc.).
    */
   private drawBuildingSignpost(
     ctx: CanvasRenderingContext2D,
@@ -5642,7 +5644,21 @@ export class WorldRenderer {
     const u = Math.max(1.5, ts / 26);
     const r = (n: number) => Math.round(n * u);
 
-    type BuildingSignStyle = {
+    type BuildingMaterial =
+      | 'marble'
+      | 'iron'
+      | 'guild_oak'
+      | 'ash_sage'
+      | 'moonstone'
+      | 'mossy_cedar'
+      | 'oak'
+      | 'rosewood'
+      | 'limestone'
+      | 'granite'
+      | 'pine';
+
+    type BuildingSignPalette = {
+      material: BuildingMaterial;
       outline: string;
       postLight: string;
       postDark: string;
@@ -5650,173 +5666,184 @@ export class WorldRenderer {
       boardFace: string;
       boardTop: string;
       boardBottom: string;
-      trim: string;
+      etch: string;
+      rivet: string;
       selectGlow: string;
       glintRgb: string;
-      kind:
-        | 'bank'
-        | 'forge'
-        | 'hall'
-        | 'sanctuary'
-        | 'arcane'
-        | 'pets'
-        | 'shop'
-        | 'salon'
-        | 'library'
-        | 'fortress'
-        | 'archery';
     };
 
-    const STYLES: Record<string, BuildingSignStyle> = {
+    const PALETTES: Record<string, BuildingSignPalette> = {
+      // Royal Bank: fluted marble post, navy-slate board with gilded trim
       valenhold_bank: {
+        material: 'marble',
         outline: '#161b29',
-        postLight: '#edeae0',
-        postDark: '#b3aba0',
+        postLight: '#efece3',
+        postDark: '#b8b0a2',
         postTop: '#f5c542',
-        boardFace: '#233357',
-        boardTop: '#f5c542',
-        boardBottom: '#162038',
-        trim: '#fde047',
+        boardFace: '#27385c',
+        boardTop: '#e8c15a',
+        boardBottom: '#18243d',
+        etch: '#d4b464',
+        rivet: '#fde047',
         selectGlow: '#f5c542',
-        glintRgb: '254, 240, 138',
-        kind: 'bank'
+        glintRgb: '254, 240, 138'
       },
+      // Orin's Forge: dark forged iron post & soot-slate board with iron clamps and copper rivets
       valenhold_forge: {
-        outline: '#181414',
-        postLight: '#68717d',
-        postDark: '#3f454f',
-        postTop: '#fb923c',
-        boardFace: '#3b3d46',
-        boardTop: '#767c8a',
-        boardBottom: '#23252b',
-        trim: '#f97316',
+        material: 'iron',
+        outline: '#171414',
+        postLight: '#737c8a',
+        postDark: '#444b57',
+        postTop: '#a4aebd',
+        boardFace: '#4c515c',
+        boardTop: '#828a99',
+        boardBottom: '#2d3138',
+        etch: '#202229',
+        rivet: '#fb923c',
         selectGlow: '#fb923c',
-        glintRgb: '254, 215, 170',
-        kind: 'forge'
+        glintRgb: '254, 215, 170'
       },
+      // Adventurers' Hall: warm guild oak post & plank with subtle crimson trim
       valenhold_hall: {
+        material: 'guild_oak',
         outline: '#24140a',
-        postLight: '#8b572e',
-        postDark: '#5e3518',
-        postTop: '#f5c542',
-        boardFace: '#8f1d1d',
-        boardTop: '#c9342c',
-        boardBottom: '#591010',
-        trim: '#fde047',
+        postLight: '#915c31',
+        postDark: '#63391a',
+        postTop: '#b87c4a',
+        boardFace: '#c48f50',
+        boardTop: '#e3b97f',
+        boardBottom: '#8f5f2b',
+        etch: '#4f2e15',
+        rivet: '#dc2626',
         selectGlow: '#fde68a',
-        glintRgb: '254, 243, 199',
-        kind: 'hall'
+        glintRgb: '254, 243, 199'
       },
+      // Sanctuary Apothecary: pale ashwood post & smooth ivory-parchment board with sage trim
       valenhold_sanctuary: {
-        outline: '#1a2820',
+        material: 'ash_sage',
+        outline: '#1b2920',
         postLight: '#e3dfd3',
-        postDark: '#afa896',
-        postTop: '#4ade80',
-        boardFace: '#ede7d5',
-        boardTop: '#ffffff',
-        boardBottom: '#bfb7a2',
-        trim: '#22c55e',
+        postDark: '#b0a997',
+        postTop: '#f7f5ee',
+        boardFace: '#e4decb',
+        boardTop: '#fbf8f0',
+        boardBottom: '#b0a78e',
+        etch: '#3b5743',
+        rivet: '#4ade80',
         selectGlow: '#6ee787',
-        glintRgb: '220, 252, 231',
-        kind: 'sanctuary'
+        glintRgb: '220, 252, 231'
       },
+      // Archmage's Arcane Tower: moonstone-indigo column & starry indigo tablet with gold corners
       valenhold_wizard_tower: {
+        material: 'moonstone',
         outline: '#141226',
-        postLight: '#6c72a3',
-        postDark: '#414670',
-        postTop: '#7dd3fc',
-        boardFace: '#252654',
-        boardTop: '#4b4e99',
-        boardBottom: '#161636',
-        trim: '#a78bfa',
+        postLight: '#7a82b5',
+        postDark: '#474d7a',
+        postTop: '#b7c2f0',
+        boardFace: '#2d3066',
+        boardTop: '#5b61ad',
+        boardBottom: '#1a1c40',
+        etch: '#a5b4fc',
+        rivet: '#7dd3fc',
         selectGlow: '#a78bfa',
-        glintRgb: '224, 242, 254',
-        kind: 'arcane'
+        glintRgb: '224, 242, 254'
       },
+      // Valenhold Pet Sanctuary: warm mossy cedar post & natural timber plank with green vine edge
       valenhold_pet_sanctuary: {
-        outline: '#1c2416',
+        material: 'mossy_cedar',
+        outline: '#1e2416',
         postLight: '#8c6036',
         postDark: '#5d3d1f',
-        postTop: '#4ade80',
-        boardFace: '#c8a66c',
-        boardTop: '#e6c993',
-        boardBottom: '#8f6e3d',
-        trim: '#22c55e',
+        postTop: '#ab7a4b',
+        boardFace: '#bf9358',
+        boardTop: '#deb981',
+        boardBottom: '#856032',
+        etch: '#453017',
+        rivet: '#4ade80',
         selectGlow: '#86efac',
-        glintRgb: '220, 252, 231',
-        kind: 'pets'
+        glintRgb: '220, 252, 231'
       },
+      // Bram's Provisioner Store: classic warm rustic oak matching Valenhold's thatched cottages
       valenhold_shop: {
+        material: 'oak',
         outline: '#24140a',
-        postLight: '#945d31',
-        postDark: '#633919',
-        postTop: '#e5b94c',
-        boardFace: '#d4ba94',
-        boardTop: '#efe0c6',
-        boardBottom: '#9e815c',
-        trim: '#d9362e',
+        postLight: '#8b572e',
+        postDark: '#653a1b',
+        postTop: '#a87042',
+        boardFace: '#c89253',
+        boardTop: '#e5bc82',
+        boardBottom: '#976430',
+        etch: '#513016',
+        rivet: '#e5b94c',
         selectGlow: '#fbbf24',
-        glintRgb: '255, 247, 214',
-        kind: 'shop'
+        glintRgb: '255, 247, 214'
       },
+      // Mira's Royal Boutique: lacquered plum-rosewood post & royal plum plaque with gilded trim
       valenhold_salon: {
+        material: 'rosewood',
         outline: '#1f1029',
-        postLight: '#7d3a68',
-        postDark: '#4e2042',
-        postTop: '#f5c542',
-        boardFace: '#5b2178',
-        boardTop: '#a855f7',
-        boardBottom: '#39134d',
-        trim: '#f472b6',
+        postLight: '#8a4273',
+        postDark: '#562447',
+        postTop: '#b86ca0',
+        boardFace: '#662885',
+        boardTop: '#a453cc',
+        boardBottom: '#3e1654',
+        etch: '#e9c2f5',
+        rivet: '#f5c542',
         selectGlow: '#f472b6',
-        glintRgb: '252, 231, 243',
-        kind: 'salon'
+        glintRgb: '252, 231, 243'
       },
+      // Valenhold Grand Library: carved scholar limestone column & parchment stone tablet
       valenhold_library: {
+        material: 'limestone',
         outline: '#182130',
-        postLight: '#d8d4c8',
-        postDark: '#9e998c',
-        postTop: '#60a5fa',
-        boardFace: '#e6dec8',
-        boardTop: '#faf5e8',
-        boardBottom: '#b0a68d',
-        trim: '#3b82f6',
+        postLight: '#dedad0',
+        postDark: '#a6a094',
+        postTop: '#f5f2ea',
+        boardFace: '#dcd5c0',
+        boardTop: '#f5f0e1',
+        boardBottom: '#a69d85',
+        etch: '#2b3e5e',
+        rivet: '#60a5fa',
         selectGlow: '#7dd3fc',
-        glintRgb: '224, 242, 254',
-        kind: 'library'
+        glintRgb: '224, 242, 254'
       },
+      // Knight's Fortress: chiseled granite pillar & steel-banded dark stone signboard
       valenhold_knight_fortress: {
+        material: 'granite',
         outline: '#191b22',
-        postLight: '#8e96a3',
-        postDark: '#555c69',
-        postTop: '#cbd5e1',
-        boardFace: '#7a1f24',
-        boardTop: '#b8323a',
-        boardBottom: '#4a1115',
-        trim: '#cbd5e1',
+        postLight: '#949ca9',
+        postDark: '#5b6372',
+        postTop: '#c4cbd6',
+        boardFace: '#858d9c',
+        boardTop: '#c2c8d4',
+        boardBottom: '#555d6b',
+        etch: '#2a2f3a',
+        rivet: '#ef4444',
         selectGlow: '#f87171',
-        glintRgb: '254, 226, 226',
-        kind: 'fortress'
+        glintRgb: '254, 226, 226'
       },
+      // Ranger's Archery Tower: dark pinewood post & hunter-green painted timber board
       valenhold_archery_tower: {
+        material: 'pine',
         outline: '#152417',
         postLight: '#7c5934',
         postDark: '#52381e',
-        postTop: '#4ade80',
-        boardFace: '#2e5936',
-        boardTop: '#4c8c56',
-        boardBottom: '#1c3b22',
-        trim: '#86efac',
+        postTop: '#9c7347',
+        boardFace: '#3b6e44',
+        boardTop: '#63a36d',
+        boardBottom: '#23472a',
+        etch: '#d8f0dc',
+        rivet: '#eab308',
         selectGlow: '#4ade80',
-        glintRgb: '220, 252, 231',
-        kind: 'archery'
+        glintRgb: '220, 252, 231'
       }
     };
 
-    const st = STYLES[portal.targetZoneId] ?? STYLES.valenhold_shop;
+    const pal = PALETTES[portal.targetZoneId] ?? PALETTES.valenhold_shop;
     ctx.save();
 
-    // 1. Ground contact shadow
+    // 1. Ground contact shadow (matches roadside zone signposts)
     ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
     ctx.beginPath();
     ctx.ellipse(bx, by + r(0.7), Math.max(5, r(4.8)), Math.max(2.5, r(2.2)), 0, 0, Math.PI * 2);
@@ -5826,7 +5853,7 @@ export class WorldRenderer {
     if (isSelected) {
       const pulse = 0.55 + 0.45 * Math.sin(now / 190);
       ctx.save();
-      ctx.strokeStyle = st.selectGlow;
+      ctx.strokeStyle = pal.selectGlow;
       ctx.globalAlpha = 0.48 + pulse * 0.42;
       ctx.lineWidth = Math.max(1.5, u * 0.85);
       ctx.beginPath();
@@ -5835,238 +5862,166 @@ export class WorldRenderer {
       ctx.restore();
     }
 
-    // 2. Vertical themed post & base plinth
-    const postW = r(2.5);
-    const postH = r(12.2);
-    const postX = bx - Math.floor(postW / 2);
-    const postTop = by - postH;
-
-    // Base plinth / turf anchor
-    if (st.kind === 'bank' || st.kind === 'library' || st.kind === 'fortress' || st.kind === 'arcane') {
-      ctx.fillStyle = st.outline;
-      ctx.fillRect(bx - r(3.0), by - r(2.0), r(6.0), r(2.6));
-      ctx.fillStyle = st.postLight;
-      ctx.fillRect(bx - r(2.3), by - r(1.5), r(4.6), r(1.5));
-    } else if (st.kind === 'pets' || st.kind === 'archery' || st.kind === 'sanctuary') {
-      ctx.fillStyle = '#1f4d28';
-      ctx.fillRect(bx - r(3.0), by - r(1.5), r(6.0), r(1.9));
+    // Material-matched base footing (matching drawPortalSignpost scale)
+    if (pal.material === 'marble' || pal.material === 'limestone') {
+      // Carved classical stone plinth
+      ctx.fillStyle = pal.outline;
+      ctx.fillRect(bx - r(2.7), by - r(1.4), r(5.4), r(1.8));
+      ctx.fillStyle = pal.postLight;
+      ctx.fillRect(bx - r(2.2), by - r(1.1), r(4.4), r(1.1));
+    } else if (pal.material === 'iron' || pal.material === 'granite') {
+      // Heavy iron / granite socket collar
+      ctx.fillStyle = pal.outline;
+      ctx.fillRect(bx - r(2.6), by - r(1.5), r(5.2), r(1.9));
+      ctx.fillStyle = pal.postDark;
+      ctx.fillRect(bx - r(2.1), by - r(1.2), r(4.2), r(1.2));
+      ctx.fillStyle = pal.postLight;
+      ctx.fillRect(bx - r(1.9), by - r(1.2), r(3.8), r(0.5));
+    } else if (pal.material === 'moonstone') {
+      // Moonstone arcane pedestal with thin gold trim
+      ctx.fillStyle = '#251a40';
+      ctx.fillRect(bx - r(2.7), by - r(1.3), r(5.4), r(1.7));
+      ctx.fillStyle = '#6c72a3';
+      ctx.fillRect(bx - r(2.2), by - r(1.1), r(4.4), r(1.1));
+      ctx.fillStyle = '#e6c267';
+      ctx.fillRect(bx - r(2.0), by - r(1.2), r(4.0), r(0.45));
+    } else if (pal.material === 'mossy_cedar' || pal.material === 'pine' || pal.material === 'ash_sage') {
+      // Small mossy grass & pebble footing
+      ctx.fillStyle = '#1f4226';
+      ctx.fillRect(bx - r(2.5), by - r(1.2), r(5.0), r(1.6));
       ctx.fillStyle = '#4ade80';
-      ctx.fillRect(bx - r(2.2), by - r(1.3), r(4.4), r(1.0));
+      ctx.fillRect(bx - r(2.0), by - r(1.0), r(1.7), r(0.9));
+      ctx.fillRect(bx + r(0.4), by - r(0.9), r(1.5), r(0.8));
     } else {
-      ctx.fillStyle = st.outline;
-      ctx.fillRect(bx - r(2.6), by - r(1.8), r(5.2), r(2.3));
-      ctx.fillStyle = st.postDark;
-      ctx.fillRect(bx - r(2.0), by - r(1.3), r(4.0), r(1.3));
+      // Classic cobblestone pebbles (same as wood zone signs)
+      ctx.fillStyle = '#3b2b1d';
+      ctx.fillRect(bx - r(2.2), by - r(1.1), r(4.4), r(1.5));
+      ctx.fillStyle = '#73685c';
+      ctx.fillRect(bx - r(1.8), by - r(0.9), r(1.4), r(0.9));
+      ctx.fillRect(bx + r(0.7), by - r(0.8), r(1.1), r(0.8));
     }
 
-    // Post shaft
-    ctx.fillStyle = st.outline;
-    ctx.fillRect(postX - r(0.6), postTop - r(0.5), postW + r(1.2), postH + r(0.8));
-    ctx.fillStyle = st.postDark;
-    ctx.fillRect(postX, postTop, postW, postH);
-    ctx.fillStyle = st.postLight;
-    ctx.fillRect(postX, postTop, Math.max(1, Math.floor(postW * 0.56)), postH);
+    // 2. Vertical material-themed post shaft (exact same proportions as drawPortalSignpost)
+    ctx.fillStyle = pal.outline;
+    ctx.fillRect(bx - r(1.5), by - r(11.6), r(3.0), r(11.2));
+    ctx.fillStyle = pal.postLight;
+    ctx.fillRect(bx - r(0.9), by - r(11.0), r(1.0), r(10.1));
+    ctx.fillStyle = pal.postDark;
+    ctx.fillRect(bx + r(0.1), by - r(11.0), r(0.8), r(10.1));
+    ctx.fillStyle = pal.postTop;
+    ctx.fillRect(bx - r(0.9), by - r(11.0), r(1.8), r(0.8));
 
-    // 3. Compact pixel-art signboard mounted across the upper post
-    const boardW = r(10.6);
-    const boardH = r(7.8);
-    const bl = Math.round(bx - boardW / 2);
-    const boardTop = postTop + r(0.8);
-
-    ctx.fillStyle = st.outline;
-    ctx.fillRect(bl - r(0.8), boardTop - r(0.8), boardW + r(1.6), boardH + r(1.6));
-    ctx.fillStyle = st.boardFace;
-    ctx.fillRect(bl, boardTop, boardW, boardH);
-    ctx.fillStyle = st.boardTop;
-    ctx.fillRect(bl, boardTop, boardW, Math.max(1, r(1.0)));
-    ctx.fillStyle = st.boardBottom;
-    ctx.fillRect(bl, boardTop + boardH - Math.max(1, r(1.0)), boardW, Math.max(1, r(1.0)));
-
-    // 4. Centered icon-only emblem matching each building's theme (zero text!)
-    const ex = Math.round(bx);
-    const ey = Math.round(boardTop + boardH * 0.5);
-
-    switch (st.kind) {
-      case 'bank': {
-        // Gleaming gold coin
-        ctx.fillStyle = '#92400e';
-        ctx.fillRect(ex - r(2.4), ey - r(2.2), r(4.8), r(4.4));
-        ctx.fillStyle = '#fde047';
-        ctx.fillRect(ex - r(1.9), ey - r(1.8), r(3.8), r(3.6));
-        ctx.fillStyle = '#fef9c3';
-        ctx.fillRect(ex - r(1.3), ey - r(1.2), r(1.4), r(2.2));
-        ctx.fillStyle = '#b45309';
-        ctx.fillRect(ex - r(0.3), ey - r(1.0), r(0.7), r(2.0));
-        break;
-      }
-      case 'forge': {
-        // Steel anvil + glowing ember spark
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(ex - r(2.8), ey - r(0.8), r(5.4), r(1.3));
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillRect(ex - r(1.4), ey + r(0.4), r(2.8), r(1.2));
-        ctx.fillRect(ex - r(2.2), ey + r(1.5), r(4.4), r(0.9));
-        ctx.fillStyle = '#fb923c';
-        ctx.fillRect(ex + r(0.8), ey - r(2.3), r(1.3), r(1.3));
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(ex + r(1.1), ey - r(2.1), r(0.7), r(0.7));
-        break;
-      }
-      case 'hall': {
-        // Radiant golden guild star
-        ctx.fillStyle = '#fde047';
-        ctx.fillRect(ex - r(0.7), ey - r(2.3), r(1.4), r(4.6));
-        ctx.fillRect(ex - r(2.3), ey - r(0.7), r(4.6), r(1.4));
-        ctx.fillStyle = '#f59e0b';
-        ctx.fillRect(ex - r(1.4), ey - r(1.4), r(2.8), r(2.8));
-        ctx.fillStyle = '#fffbeb';
-        ctx.fillRect(ex - r(0.7), ey - r(0.7), r(1.4), r(1.4));
-        break;
-      }
-      case 'sanctuary': {
-        // Emerald healing cross
-        ctx.fillStyle = '#15803d';
-        ctx.fillRect(ex - r(1.0), ey - r(2.3), r(2.0), r(4.6));
-        ctx.fillRect(ex - r(2.3), ey - r(1.0), r(4.6), r(2.0));
-        ctx.fillStyle = '#4ade80';
-        ctx.fillRect(ex - r(0.6), ey - r(1.8), r(1.2), r(3.6));
-        ctx.fillRect(ex - r(1.8), ey - r(0.6), r(3.6), r(1.2));
-        break;
-      }
-      case 'arcane': {
-        // Luminous cyan-violet 4-point arcane star
-        ctx.fillStyle = '#7dd3fc';
-        ctx.fillRect(ex - r(0.6), ey - r(2.4), r(1.2), r(4.8));
-        ctx.fillRect(ex - r(2.4), ey - r(0.6), r(4.8), r(1.2));
-        ctx.fillStyle = '#e0f2fe';
-        ctx.fillRect(ex - r(1.1), ey - r(1.1), r(2.2), r(2.2));
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(ex - r(0.5), ey - r(0.5), r(1.0), r(1.0));
-        break;
-      }
-      case 'pets': {
-        // Golden companion paw print
-        ctx.fillStyle = '#5c340b';
-        ctx.fillRect(ex - r(1.6), ey - r(0.2), r(3.2), r(2.3));
-        ctx.fillStyle = '#fde047';
-        ctx.fillRect(ex - r(1.3), ey + r(0.1), r(2.6), r(1.8));
-        // 3 tiny toe beans above pad
-        ctx.fillRect(ex - r(2.2), ey - r(1.5), r(1.1), r(1.1));
-        ctx.fillRect(ex - r(0.55), ey - r(2.1), r(1.1), r(1.1));
-        ctx.fillRect(ex + r(1.1), ey - r(1.5), r(1.1), r(1.1));
-        break;
-      }
-      case 'shop': {
-        // Iconic ruby health potion bottle
-        ctx.fillStyle = '#87542c';
-        ctx.fillRect(ex - r(0.8), ey - r(2.4), r(1.6), r(0.8));
-        ctx.fillStyle = '#e8f4fa';
-        ctx.fillRect(ex - r(1.2), ey - r(1.7), r(2.4), r(0.9));
-        ctx.fillStyle = '#d9362e';
-        ctx.fillRect(ex - r(2.1), ey - r(0.8), r(4.2), r(3.1));
-        ctx.fillStyle = '#ff7d73';
-        ctx.fillRect(ex - r(1.4), ey - r(0.3), r(1.3), r(1.5));
-        break;
-      }
-      case 'salon': {
-        // Gilded oval vanity mirror with sparkle
-        ctx.fillStyle = '#fde047';
-        ctx.fillRect(ex - r(2.1), ey - r(2.2), r(4.2), r(4.4));
-        ctx.fillStyle = '#f5d0fe';
-        ctx.fillRect(ex - r(1.4), ey - r(1.5), r(2.8), r(3.0));
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(ex - r(1.1), ey - r(1.2), r(1.2), r(1.2));
-        ctx.fillStyle = '#e879f9';
-        ctx.fillRect(ex + r(0.1), ey + r(0.1), r(1.0), r(1.0));
-        break;
-      }
-      case 'library': {
-        // Open illuminated book
-        ctx.fillStyle = '#1e3a8a';
-        ctx.fillRect(ex - r(2.8), ey - r(1.9), r(5.6), r(3.8));
-        ctx.fillStyle = '#fffbeb';
-        ctx.fillRect(ex - r(2.3), ey - r(1.5), r(2.1), r(3.0));
-        ctx.fillRect(ex + r(0.2), ey - r(1.5), r(2.1), r(3.0));
-        ctx.fillStyle = '#93c5fd';
-        ctx.fillRect(ex - r(1.9), ey - r(0.8), r(1.3), r(0.6));
-        ctx.fillRect(ex + r(0.6), ey - r(0.8), r(1.3), r(0.6));
-        ctx.fillRect(ex - r(1.9), ey + r(0.3), r(1.3), r(0.6));
-        ctx.fillRect(ex + r(0.6), ey + r(0.3), r(1.3), r(0.6));
-        break;
-      }
-      case 'fortress': {
-        // Steel-rimmed knight heater shield
-        ctx.fillStyle = '#e2e8f0';
-        ctx.fillRect(ex - r(2.1), ey - r(2.1), r(4.2), r(2.8));
-        ctx.fillRect(ex - r(1.3), ey + r(0.6), r(2.6), r(1.2));
-        ctx.fillRect(ex - r(0.6), ey + r(1.6), r(1.2), r(0.7));
-        ctx.fillStyle = '#ef4444';
-        ctx.fillRect(ex - r(1.4), ey - r(1.5), r(2.8), r(2.0));
-        ctx.fillStyle = '#fde047';
-        ctx.fillRect(ex - r(0.4), ey - r(1.4), r(0.8), r(2.4));
-        break;
-      }
-      case 'archery': {
-        // Bullseye archery target
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(ex - r(2.3), ey - r(2.3), r(4.6), r(4.6));
-        ctx.fillStyle = '#dc2626';
-        ctx.fillRect(ex - r(1.6), ey - r(1.6), r(3.2), r(3.2));
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(ex - r(1.0), ey - r(1.0), r(2.0), r(2.0));
-        ctx.fillStyle = '#eab308';
-        ctx.fillRect(ex - r(0.5), ey - r(0.5), r(1.0), r(1.0));
-        break;
-      }
+    // Subtle material shaft accent below the signboard
+    if (pal.material === 'iron' || pal.material === 'granite') {
+      ctx.fillStyle = '#2d3240';
+      ctx.fillRect(bx - r(1.6), by - r(4.5), r(3.2), r(1.3));
+      ctx.fillStyle = pal.rivet;
+      ctx.fillRect(bx - r(0.4), by - r(4.1), r(0.8), r(0.6));
+    } else if (pal.material === 'marble' || pal.material === 'rosewood') {
+      ctx.fillStyle = '#d4af37';
+      ctx.fillRect(bx - r(1.2), by - r(4.4), r(2.4), r(0.9));
+    } else if (pal.material === 'mossy_cedar') {
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(bx - r(1.1), by - r(4.6), r(1.4), r(0.9));
+      ctx.fillRect(bx + r(0.1), by - r(3.5), r(1.0), r(0.8));
     }
 
-    // 5. Building-themed finial perched cleanly above the sign
-    const finY = boardTop - r(2.6);
-    if (st.kind === 'arcane') {
-      // Glowing sapphire crystal diamond
-      ctx.fillStyle = st.outline;
-      ctx.beginPath();
-      ctx.moveTo(bx, finY - r(0.8));
-      ctx.lineTo(bx + r(1.8), boardTop - r(0.8));
-      ctx.lineTo(bx - r(1.8), boardTop - r(0.8));
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#7dd3fc';
-      ctx.beginPath();
-      ctx.moveTo(bx, finY - r(0.2));
-      ctx.lineTo(bx + r(1.1), boardTop - r(1.0));
-      ctx.lineTo(bx - r(1.1), boardTop - r(1.0));
-      ctx.closePath();
-      ctx.fill();
-    } else if (st.kind === 'fortress') {
-      // Iron battlement merlons
-      ctx.fillStyle = st.outline;
-      ctx.fillRect(bx - r(2.6), boardTop - r(2.2), r(5.2), r(1.6));
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(bx - r(2.2), boardTop - r(1.9), r(1.2), r(1.1));
-      ctx.fillRect(bx - r(0.5), boardTop - r(1.9), r(1.0), r(1.1));
-      ctx.fillRect(bx + r(1.0), boardTop - r(1.9), r(1.2), r(1.1));
-    } else if (st.kind === 'bank' || st.kind === 'salon' || st.kind === 'hall') {
-      // Gilded crown / finial orb
-      ctx.fillStyle = st.outline;
-      ctx.fillRect(bx - r(1.8), finY + r(0.2), r(3.6), r(2.0));
+    // 3. Compact beveled signboard (exact same 10.8 x 5.2 dimensions as N/S zone signposts — ZERO icons/images!)
+    const boardTop = by - r(10.2);
+    const boardH = r(5.2);
+    const bw = r(10.8);
+    const bl = bx - Math.round(bw / 2);
+
+    if (isSelected) {
+      ctx.shadowColor = pal.selectGlow;
+      ctx.shadowBlur = 7;
+    }
+
+    // Outline (glowing rim when selected)
+    ctx.fillStyle = isSelected ? pal.selectGlow : pal.outline;
+    ctx.fillRect(bl - r(0.7), boardTop - r(0.7), bw + r(1.4), boardH + r(1.4));
+    ctx.shadowBlur = 0;
+
+    // Board body + top sunlight bevel + lower shade
+    ctx.fillStyle = pal.boardFace;
+    ctx.fillRect(bl, boardTop, bw, boardH);
+    ctx.fillStyle = pal.boardTop;
+    ctx.fillRect(bl, boardTop, bw, r(1.0));
+    ctx.fillStyle = pal.boardBottom;
+    ctx.fillRect(bl, boardTop + boardH - r(1.0), bw, r(1.0));
+
+    // Material-specific border trims (pure architectural craft, zero pictograms)
+    if (pal.material === 'iron' || pal.material === 'granite') {
+      // Forged iron / steel side clamps
+      ctx.fillStyle = '#2c313d';
+      ctx.fillRect(bl, boardTop, r(1.1), boardH);
+      ctx.fillRect(bl + bw - r(1.1), boardTop, r(1.1), boardH);
+    } else if (pal.material === 'marble' || pal.material === 'moonstone' || pal.material === 'rosewood') {
+      // Gilded corner studs
+      ctx.fillStyle = '#f4cb66';
+      ctx.fillRect(bl, boardTop, r(1.0), r(1.0));
+      ctx.fillRect(bl + bw - r(1.0), boardTop, r(1.0), r(1.0));
+      ctx.fillRect(bl, boardTop + boardH - r(1.0), r(1.0), r(1.0));
+      ctx.fillRect(bl + bw - r(1.0), boardTop + boardH - r(1.0), r(1.0), r(1.0));
+    } else if (pal.material === 'limestone') {
+      // Scholar sapphire vertical side borders
+      ctx.fillStyle = '#3b82f6';
+      ctx.fillRect(bl, boardTop + r(0.6), r(0.9), boardH - r(1.2));
+      ctx.fillRect(bl + bw - r(0.9), boardTop + r(0.6), r(0.9), boardH - r(1.2));
+    } else if (pal.material === 'guild_oak') {
+      // Subtle crimson cloth trim line along bottom edge
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(bl + r(0.6), boardTop + boardH - r(1.0), bw - r(1.2), r(0.7));
+    } else if (pal.material === 'ash_sage') {
+      // Soft emerald-sage bottom trim
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(bl + r(0.6), boardTop + boardH - r(1.0), bw - r(1.2), r(0.65));
+    } else if (pal.material === 'mossy_cedar') {
+      // Tiny moss tuft clinging to top-right corner
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(bl + bw - r(2.6), boardTop - r(0.2), r(2.4), r(1.0));
+      ctx.fillStyle = '#86efac';
+      ctx.fillRect(bl + bw - r(2.2), boardTop - r(0.2), r(1.2), r(0.5));
+    }
+
+    // Etched lettering lines (matching roadside zone signs — clean stylized text grooves, no images!)
+    ctx.fillStyle = pal.etch;
+    ctx.fillRect(bl + r(2.0), boardTop + r(1.7), r(6.8), r(0.8));
+    ctx.fillRect(bl + r(2.0), boardTop + r(3.0), r(4.8), r(0.8));
+
+    // Tiny accent nail/pin on top-left corner (matching zone signposts' enamel dot)
+    ctx.fillStyle = pal.rivet;
+    ctx.fillRect(bl + r(0.7), boardTop + r(0.6), r(1.0), r(1.0));
+
+    // 4. Subtle material cap above top of post (matching zone signposts' clean finials)
+    if (pal.material === 'moonstone') {
+      // Tiny astral star diamond cap
+      ctx.fillStyle = pal.outline;
+      ctx.fillRect(bx - r(1.4), boardTop - r(2.6), r(2.8), r(2.1));
       ctx.fillStyle = '#fde047';
-      ctx.fillRect(bx - r(1.2), finY + r(0.5), r(2.4), r(1.3));
-      ctx.fillStyle = '#fffbeb';
-      ctx.fillRect(bx - r(0.6), finY + r(0.6), r(0.8), r(0.7));
-    } else {
-      // Compact themed cap matching building accent (ember, sprout, brass, fletching, sapphire)
-      ctx.fillStyle = st.outline;
-      ctx.fillRect(bx - r(1.6), finY + r(0.5), r(3.2), r(1.7));
-      ctx.fillStyle = st.postTop;
-      ctx.fillRect(bx - r(1.0), finY + r(0.8), r(2.0), r(1.0));
+      ctx.fillRect(bx - r(0.5), boardTop - r(2.4), r(1.0), r(1.8));
+      ctx.fillRect(bx - r(1.0), boardTop - r(1.9), r(2.0), r(0.8));
+    } else if (pal.material === 'granite') {
+      // Chiseled mini stone battlement cap
+      ctx.fillStyle = pal.outline;
+      ctx.fillRect(bx - r(2.2), boardTop - r(2.0), r(4.4), r(1.4));
+      ctx.fillStyle = '#c4cbd6';
+      ctx.fillRect(bx - r(1.8), boardTop - r(1.7), r(1.0), r(0.9));
+      ctx.fillRect(bx - r(0.4), boardTop - r(1.7), r(0.8), r(0.9));
+      ctx.fillRect(bx + r(0.8), boardTop - r(1.7), r(1.0), r(0.9));
+    } else if (pal.material === 'marble') {
+      // Classical gold pediment cap
+      ctx.fillStyle = pal.outline;
+      ctx.fillRect(bx - r(2.0), boardTop - r(1.9), r(4.0), r(1.3));
+      ctx.fillStyle = '#f5c542';
+      ctx.fillRect(bx - r(1.5), boardTop - r(1.6), r(3.0), r(0.8));
     }
 
     // Subtle approach glint quietly inviting tapping
-    if (distTiles <= 4.2 || isSelected) {
+    if (distTiles <= 4.5 || isSelected) {
       const glint = 0.45 + 0.55 * Math.sin(now / 320 + portal.x * 1.7);
-      ctx.fillStyle = `rgba(${st.glintRgb}, ${(glint * 0.88).toFixed(3)})`;
-      ctx.fillRect(bx - r(0.4), boardTop - r(0.2), r(1.0), r(1.0));
+      ctx.fillStyle = `rgba(${pal.glintRgb}, ${(glint * 0.88).toFixed(3)})`;
+      ctx.fillRect(bx - r(0.4), boardTop - r(0.3), r(1.0), r(1.0));
     }
 
     ctx.restore();
