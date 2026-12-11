@@ -653,7 +653,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     category: 'story',
     questPoints: 2,
     shortSummary:
-      'Chapter I of the Outer Realms saga: cross east from Ashen Ruins into the Sunscorched Dunes, aid Nomad Sage Zahra, and earn the Sunrunner Strider mount!',
+      'Chapter I of the Outer Realms saga: journey through Ashen Ruins and Ashen Citadel into the Sunscorched Dunes, aid Nomad Sage Zahra, and earn the Sunrunner Strider mount!',
     startNpcId: 'npc_pq',
     startNpcName: 'Lyra the Gatekeeper',
     startZoneId: 'valenhold',
@@ -665,16 +665,16 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     acceptDialogue: {
       greeting:
-        'A desert courier arrived at dawn from beyond the Ashen Ruins! Nomad Sage Zahra reports that the Sunfire Compass of the Mirage Oasis has been fractured by Dune Scorpions and rogue Sand Djinns.',
+        'A desert courier arrived at dawn from beyond the Ashen Citadel! Nomad Sage Zahra reports that the Sunfire Compass of the Mirage Oasis has been fractured by Dune Scorpions and rogue Sand Djinns.',
       acceptLabel: 'Start Story Quest: Sands of the Compass',
       acceptedReply:
-        'Travel south to Ashen Ruins and push east through the canyon gate into Sunscorched Dunes. Find Nomad Sage Zahra at the Mirage Oasis!'
+        'Travel south through Ashen Ruins and Ashen Citadel, then cross east into Sunscorched Dunes. Find Nomad Sage Zahra at the Mirage Oasis!'
     },
     stages: [
       {
         id: 'meet_zahra',
         journalEntry:
-          'Lyra the Gatekeeper asked me to cross east from Ashen Ruins into Sunscorched Dunes and meet Nomad Sage Zahra at the Mirage Oasis.',
+          'Lyra the Gatekeeper asked me to travel through Ashen Citadel into Sunscorched Dunes and meet Nomad Sage Zahra at the Mirage Oasis.',
         objectiveLabel: 'Speak to Nomad Sage Zahra in Sunscorched Dunes',
         objective: {
           kind: 'talk_npc',
@@ -739,7 +739,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
       ]
     },
     completionSummary:
-      'You restored the Sunfire Compass for Nomad Sage Zahra, unlocking the swift Sunrunner Strider mount and revealing the trail north to Frostpeak Summit!'
+      'You restored the Sunfire Compass for Nomad Sage Zahra, unlocking the swift Sunrunner Strider mount and pointing the way north to Frostpeak Summit!'
   },
 
   quest_crown_of_frostpeak: {
@@ -762,16 +762,16 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     acceptDialogue: {
       greeting:
-        'Look at the Sunfire Compass—its needle trembles toward the northern pass! A glacial storm gathers atop Frostpeak Summit. Frostwarden Eirik needs a champion to break the wyrm blockade and seal the alpine altar.',
+        'Look at the Sunfire Compass—its needle trembles toward the northern peaks! A glacial storm gathers atop Frostpeak Summit. Frostwarden Eirik needs a champion to break the wyrm blockade and seal the alpine altar.',
       acceptLabel: 'Start Story Quest: Crown of Frostpeak',
       acceptedReply:
-        'Take the northern mountain pass out of Sunscorched Dunes—or climb north from Ironpeak Quarry—and speak to Frostwarden Eirik on Frostpeak Summit!'
+        'Climb north from Ironpeak Quarry up the alpine pass and speak to Frostwarden Eirik on Frostpeak Summit!'
     },
     stages: [
       {
         id: 'meet_eirik',
         journalEntry:
-          'Nomad Sage Zahra sent me north to Frostpeak Summit to meet Frostwarden Eirik at the Alpine Watch.',
+          'Nomad Sage Zahra sent me north via Ironpeak Quarry to Frostpeak Summit to meet Frostwarden Eirik at the Alpine Watch.',
         objectiveLabel: 'Speak to Frostwarden Eirik on Frostpeak Summit',
         objective: {
           kind: 'talk_npc',
@@ -959,7 +959,7 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
         'You stand on the threshold of Lv.30 2nd Job Specialization! Few heroes master the Outer Realms. Triumph across both the Sunscorched Dunes and Frostpeak Summit, and claim the Ascendant Mastery Signet!',
       acceptLabel: 'Begin 2nd Job Trial: Ascendant Rite',
       acceptedReply:
-        'Head east beyond the Ashen Ruins into Sunscorched Dunes and defeat 5 desert foes first, then ascend to Frostpeak Summit!'
+        'Journey south through Ashen Citadel into Sunscorched Dunes and defeat 5 desert foes first, then climb north from Ironpeak Quarry to Frostpeak Summit!'
     },
     stages: [
       {
