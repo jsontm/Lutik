@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SKILL_BRANCHES, SKILL_TREE_NODES } from '@lutik/shared';
+import { SKILL_BRANCHES, SKILL_TREE_NODES, SPELLS } from '@lutik/shared';
 import { getSkillNodeVisual } from '../ui/abilityVisuals';
 
 describe('Ability Tree visual emblems & graph structure', () => {
@@ -16,9 +16,11 @@ describe('Ability Tree visual emblems & graph structure', () => {
     }
   });
 
-  it('gives every branch a complete 4-node diamond graph (1 mastery, 2 exclusive mutators, 1 passive)', () => {
+  it('gives every branch a complete 4-node diamond graph titled directly by its ability name', () => {
     expect(SKILL_BRANCHES.length).toBe(9);
     for (const br of SKILL_BRANCHES) {
+      expect(SPELLS[br.spellId]).toBeDefined();
+      expect(br.name).toBe(SPELLS[br.spellId].name);
       const nodes = SKILL_TREE_NODES.filter((n) => n.branchId === br.id);
       expect(nodes.filter((n) => n.kind === 'mastery')).toHaveLength(1);
       expect(nodes.filter((n) => n.kind === 'mutator')).toHaveLength(2);
