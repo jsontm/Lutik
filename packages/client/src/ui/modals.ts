@@ -179,6 +179,7 @@ import {
   getAllBindableConsumables,
   getPlayerActionBars,
   getPotionQuantity,
+  getSkillNodeVisual,
   SVG_ICONS
 } from './abilityVisuals';
 import { getNpcRoleIconKey, pixelIconHtml, type PixelIconKey } from './pixelIcons';
@@ -291,6 +292,7 @@ let inspectedSkillKey: SkillGuideKey | null = null;
 let inspectedSkillGuideCategory = 'all';
 let inspectedSpellEntryId: string | null = null;
 let inspectedForgeScrollId: string | null = null;
+let inspectedTreeNodeId: string | null = null;
 let pendingFocusWorldMapTooltip = false;
 
 // Flow A side-by-side Bank + Bag multi-select state
@@ -993,6 +995,7 @@ export function dismissEquipTooltip(owner?: ModalId): void {
     pendingFocusWorldMapTooltip = false;
   }
   if (!owner || owner === 'market') selectedSellItemId = null;
+  if (!owner || owner === 'talents') inspectedTreeNodeId = null;
 
   activeEquipTooltipOwner = null;
   activeEquipTooltipKey = null;
@@ -7255,15 +7258,143 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
     const branches = getSkillBranchesForClass(player.classId);
     const allNodes = getSkillNodesForClass(player.classId);
 
+    const openTreeNodeTooltip = (nodeId: string, anchorEl: HTMLElement): void => {
+      const node = allNodes.find((n) => n.id === nodeId);
+      if (!node) return;
+      const br = branches.find((b) => b.id === node.branchId);
+      const accent = br?.accent ?? '#f2c15a';
+      const vis = getSkillNodeVisual(node.id, accent);
+      const rank = getSkillRank(player, node.id);
+      const check = canAllocateSkillNode(player, node.id);
+      const maxed = rank >= node.maxRank;
+      const rival = node.exclusiveGroup
+        ? allNodes.find((other) => other.id !== node.id && other.exclusiveGroup === node.exclusiveGroup)
+        : undefined;
+      const lockedByRival = Boolean(rival && rank === 0 && getSkillRank(player, rival.id) > 0);
+      const spentInBranch = getBranchPointsSpent(player, node.branchId);
+      const kindLabel = node.kind === 'mutator' ? 'MUTATOR RUNE' : node.kind === 'passive' ? 'PASSIVE' : 'MASTERY';
+      const pips = Array.from(
+        { length: node.maxRank },
+        (_, i) => `<span class="rank-pip${i < rank ? ' filled' : ''}"></span>`
+      ).join('');
+      inspectedTreeNodeId = nodeId;
+
+      const html = `
+        <div class="equip-tooltip-head">
+          <span class="tree-node-socket tree-tt-socket is-${node.kind}" style="--node-bg:${vis.bg}; --node-bg2:${vis.bg2}; --node-rim:${vis.rim}; --node-fg:${vis.fg};">
+            ${vis.iconSvg}
+          </span>
+          <div class="equip-tooltip-title-col">
+            <div class="equip-tooltip-title-row">
+              <strong style="color:${accent}">${esc(node.name)}</strong>
+              <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+            </div>
+            <div class="equip-tooltip-badges">
+              <span class="item-rarity-pill" style="color:${node.kind === 'mutator' ? '#f4b860' : node.kind === 'passive' ? '#7dd3fc' : '#fde68a'};">${kindLabel}</span>
+              <span class="item-rarity-pill">Rank ${rank}/${node.maxRank}</span>
+              ${br ? `<span class="item-rarity-pill">${esc(br.name)}</span>` : ''}
+            </div>
+          </div>
+        </div>
+        <div class="tree-tt-pips-row">
+          <div class="rank-pips">${pips}</div>
+          ${node.reqBranchPoints > 0 ? `<span class="tree-tt-req${spentInBranch >= node.reqBranchPoints ? ' is-met' : ''}">Req ${node.reqBranchPoints} pt${node.reqBranchPoints === 1 ? '' : 's'} (${spentInBranch}/${node.reqBranchPoints})</span>` : '<span class="tree-tt-req is-met">Base Tier</span>'}
+        </div>
+        <div class="equip-tooltip-stats">${esc(node.description)}</div>
+        ${rival ? `<div class="tree-tt-exclusive-note">Exclusive choice with <strong>${esc(rival.name)}</strong></div>` : ''}
+        <div class="equip-tooltip-actions">
+          ${
+            maxed
+              ? '<span class="skill-node-state state-active">MAX RANK ACTIVE ✓</span>'
+              : lockedByRival
+                ? `<span class="skill-node-state state-locked">EXCLUSIVE • LOCKED</span>`
+                : check.ok
+                  ? `<button type="button" class="btn-primary btn-xs" data-alloc-sp="${node.id}">${
+                      node.kind === 'mutator' ? 'Unlock Mutator (1 Pt)' : `+1 Rank (${unspentSp} pt${unspentSp === 1 ? '' : 's'} left)`
+                    }</button>`
+                  : `<span class="tree-tt-lock-reason">${esc(check.reason ?? 'Requirements not met')}</span>`
+          }
+        </div>`;
+
+      mountAnchoredTooltip({
+        owner: 'talents',
+        key: `tree-node:${nodeId}`,
+        anchorEl,
+        html,
+        borderColor: maxed ? '#4ade80' : accent,
+        preferredSide: 'right',
+        ariaLabel: node.name,
+        bindEvents: (tooltipEl) => {
+          tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+            dismissEquipTooltip('talents');
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('[data-alloc-sp]')?.addEventListener('click', () => {
+            ctx.send({ type: 'allocate_sp', nodeId: node.id });
+          });
+        }
+      });
+    };
+
+    (container as HTMLElement & { __openTreeNodeTooltip?: (nodeId: string, el: HTMLElement) => void }).__openTreeNodeTooltip =
+      openTreeNodeTooltip;
+
     const branchCols = branches
       .map((br) => {
         const spentInBranch = getBranchPointsSpent(player, br.id);
         const nodes = allNodes.filter((n) => n.branchId === br.id);
         const mastery = nodes.find((n) => n.kind === 'mastery');
         const mutators = nodes.filter((n) => n.kind === 'mutator');
+        const mutLeft = mutators[0];
+        const mutRight = mutators[1];
         const passive = nodes.find((n) => n.kind === 'passive');
 
-        const renderNodeCard = (node: (typeof nodes)[number]): string => {
+        const masteryRank = mastery ? getSkillRank(player, mastery.id) : 0;
+        const mutLeftRank = mutLeft ? getSkillRank(player, mutLeft.id) : 0;
+        const mutRightRank = mutRight ? getSkillRank(player, mutRight.id) : 0;
+        const passiveRank = passive ? getSkillRank(player, passive.id) : 0;
+
+        const stemTopState = masteryRank > 0 ? 'is-active' : 'is-locked';
+        const forkLeftState =
+          mutLeftRank > 0
+            ? 'is-active'
+            : mutRightRank > 0
+              ? 'is-rival'
+              : spentInBranch >= 1
+                ? 'is-ready'
+                : 'is-locked';
+        const forkRightState =
+          mutRightRank > 0
+            ? 'is-active'
+            : mutLeftRank > 0
+              ? 'is-rival'
+              : spentInBranch >= 1
+                ? 'is-ready'
+                : 'is-locked';
+        const mergeLeftState =
+          mutLeftRank > 0 && passiveRank > 0
+            ? 'is-active'
+            : mutLeftRank > 0 && spentInBranch >= 2
+              ? 'is-ready'
+              : mutRightRank > 0
+                ? 'is-rival'
+                : 'is-locked';
+        const mergeRightState =
+          mutRightRank > 0 && passiveRank > 0
+            ? 'is-active'
+            : mutRightRank > 0 && spentInBranch >= 2
+              ? 'is-ready'
+              : mutLeftRank > 0
+                ? 'is-rival'
+                : 'is-locked';
+        const spineBypassState =
+          spentInBranch >= 2 && mutLeftRank === 0 && mutRightRank === 0
+            ? passiveRank > 0
+              ? 'is-active'
+              : 'is-ready'
+            : 'is-hidden';
+        const stemBottomState = passiveRank > 0 ? 'is-active' : spentInBranch >= 2 ? 'is-ready' : 'is-locked';
+
+        const renderTreeNode = (node: (typeof nodes)[number], leftPct: number, topPct: number): string => {
           const rank = getSkillRank(player, node.id);
           const check = canAllocateSkillNode(player, node.id);
           const maxed = rank >= node.maxRank;
@@ -7273,71 +7404,85 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
             allNodes.some(
               (other) => other.id !== node.id && other.exclusiveGroup === node.exclusiveGroup && getSkillRank(player, other.id) > 0
             );
-          const pips = Array.from({ length: node.maxRank }, (_, i) => `<span class="rank-pip${i < rank ? ' filled' : ''}"></span>`).join('');
-          const kindLabel = node.kind === 'mutator' ? 'MUTATOR RUNE' : node.kind === 'passive' ? 'PASSIVE' : 'MASTERY';
+          const vis = getSkillNodeVisual(node.id, br.accent);
+          const isSel = activeEquipTooltipOwner === 'talents' && inspectedTreeNodeId === node.id;
           const statusClass = maxed
             ? 'is-maxed'
             : lockedByRival
               ? 'is-rival-locked'
-              : check.ok
-                ? 'is-available'
-                : 'is-locked';
+              : rank > 0
+                ? check.ok
+                  ? 'is-invested is-available'
+                  : 'is-invested'
+                : check.ok
+                  ? 'is-available'
+                  : 'is-locked';
 
           return `
-            <div class="skill-node-card ${statusClass}" data-node-kind="${node.kind}">
-              <div class="skill-node-top">
-                <span class="skill-node-kind">${kindLabel}</span>
-                <span class="skill-node-rank">${rank}/${node.maxRank}</span>
-              </div>
-              <div class="skill-node-name">${esc(node.name)}</div>
-              <p class="skill-node-desc">${esc(node.description)}</p>
-              <div class="skill-node-footer">
-                <div class="rank-pips">${pips}</div>
-                ${
-                  maxed
-                    ? '<span class="skill-node-state state-active">ACTIVE</span>'
-                    : lockedByRival
-                      ? '<span class="skill-node-state state-locked">EXCLUSIVE</span>'
-                      : `<button type="button" class="btn-primary btn-xs" data-alloc-sp="${node.id}" ${!check.ok ? 'disabled' : ''}>${
-                          node.kind === 'mutator' ? 'Unlock' : '+1 Rank'
-                        }</button>`
-                }
-              </div>
-            </div>
-          `;
+            <button
+              type="button"
+              class="tree-node-btn ${statusClass}${isSel ? ' is-selected' : ''}"
+              data-tree-node="${node.id}"
+              data-node-kind="${node.kind}"
+              data-tt-anchor="1"
+              data-tt-owner="talents"
+              style="left:${leftPct}%; top:${topPct}%; --node-bg:${vis.bg}; --node-bg2:${vis.bg2}; --node-rim:${vis.rim}; --node-fg:${vis.fg}; --branch-accent:${br.accent};"
+              title="${esc(node.name)} (${rank}/${node.maxRank})"
+              aria-label="${esc(node.name)} (${rank}/${node.maxRank})"
+            >
+              <span class="tree-node-socket is-${node.kind}">
+                ${vis.iconSvg}
+                ${check.ok && !maxed ? '<span class="tree-node-plus" aria-hidden="true">+</span>' : ''}
+                ${lockedByRival ? '<span class="tree-node-rival-x" aria-hidden="true">✕</span>' : ''}
+                <span class="tree-node-rank-pill">${rank}/${node.maxRank}</span>
+              </span>
+              <span class="tree-node-label">${esc(vis.short)}</span>
+            </button>`;
         };
 
         return `
-          <div class="skill-branch-col" style="border-top-color:${br.accent}">
-            <div class="skill-branch-head">
-              <div>
+          <div class="ability-tree-branch" style="--branch-accent:${br.accent};">
+            <div class="ability-tree-branch-head">
+              <div class="ability-tree-branch-titles">
                 <strong style="color:${br.accent}">${esc(br.name)}</strong>
                 <span>${esc(br.subtitle)}</span>
               </div>
-              <span class="branch-pts-pill">${spentInBranch} pt${spentInBranch === 1 ? '' : 's'}</span>
+              <span class="branch-pts-pill">${spentInBranch}</span>
             </div>
-            ${mastery ? renderNodeCard(mastery) : ''}
-            <div class="mutator-pair-label">Choose 1 Mutator Rune (Req 1 pt)</div>
-            <div class="mutator-pair">
-              ${mutators.map((m) => renderNodeCard(m)).join('')}
+            <div class="ability-tree-stage">
+              <svg class="ability-tree-edges" viewBox="0 0 160 206" preserveAspectRatio="none" aria-hidden="true">
+                <path class="tree-edge ${stemTopState}" d="M 80 28 L 80 71" />
+                <path class="tree-edge ${forkLeftState}" d="M 80 71 C 80 86, 40 78, 40 103" />
+                <path class="tree-edge ${forkRightState}" d="M 80 71 C 80 86, 120 78, 120 103" />
+                <line class="tree-edge-or-line" x1="60" y1="103" x2="100" y2="103" />
+                <path class="tree-edge tree-edge-bypass ${spineBypassState}" d="M 80 71 L 80 140" />
+                <path class="tree-edge ${mergeLeftState}" d="M 40 103 C 40 130, 80 124, 80 140" />
+                <path class="tree-edge ${mergeRightState}" d="M 120 103 C 120 130, 80 124, 80 140" />
+                <path class="tree-edge ${stemBottomState}" d="M 80 140 L 80 176" />
+              </svg>
+              <span class="tree-gate-pill${spentInBranch >= 1 ? ' is-met' : ''}" style="left:50%; top:35.5%;">1pt</span>
+              <span class="tree-or-pill" style="left:50%; top:50%;">OR</span>
+              <span class="tree-gate-pill${spentInBranch >= 2 ? ' is-met' : ''}" style="left:50%; top:68%;">2pt</span>
+              ${mastery ? renderTreeNode(mastery, 50, 13.5) : ''}
+              ${mutLeft ? renderTreeNode(mutLeft, 25, 50) : ''}
+              ${mutRight ? renderTreeNode(mutRight, 75, 50) : ''}
+              ${passive ? renderTreeNode(passive, 50, 85.5) : ''}
             </div>
-            ${passive ? `<div class="mutator-pair-label">Synergy Passive (Req 2 pts)</div>${renderNodeCard(passive)}` : ''}
-          </div>
-        `;
+          </div>`;
       })
       .join('');
 
     bodyHtml = `
-      <div class="talents-banner">
+      <div class="talents-banner ability-tree-top-bar">
         <div>
           <div class="talents-banner-title">Ability Points: <strong style="color:#c084fc">${unspentSp}</strong></div>
-          <div class="talents-banner-sub">${esc(cls.name)} Ability Tree • +1 Ability Point per level • Mutator Runes reshape abilities!</div>
+          <div class="talents-banner-sub">${esc(cls.name)} Ability Graph • Tap any node logo to inspect &amp; allocate</div>
         </div>
         <div class="talents-banner-actions">
-          ${spScroll ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-sp-reset">Use Ability Reset (×${spScroll.quantity})</button>` : '<span class="talents-hint-pill">Ability Reset Scroll at Quartermaster</span>'}
+          ${spScroll ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-sp-reset">Reset (×${spScroll.quantity})</button>` : '<span class="talents-hint-pill">Reset Scroll at Quartermaster</span>'}
         </div>
       </div>
-      <div class="skill-tree-grid">${branchCols}</div>
+      <div class="ability-tree-grid">${branchCols}</div>
     `;
   } else {
     const subs = getSubClassesForClass(player.classId);
@@ -7512,8 +7657,11 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
 
   container.innerHTML = `${tabsHtml}<div class="talents-body">${bodyHtml}</div>`;
 
+  bindEquipTooltipScrollDismiss(container, 'talents');
+
   container.querySelectorAll<HTMLButtonElement>('[data-talents-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      dismissEquipTooltip('talents');
       const next = btn.dataset.talentsTab as TalentsTabMode;
       if (next) ctx.onSetTalentsTab(next);
     });
@@ -7536,15 +7684,38 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
   });
 
   container.querySelector<HTMLButtonElement>('#btn-use-sp-reset')?.addEventListener('click', () => {
-    if (spScroll) ctx.send({ type: 'use_item', itemId: spScroll.id });
+    if (spScroll) {
+      dismissEquipTooltip('talents');
+      ctx.send({ type: 'use_item', itemId: spScroll.id });
+    }
   });
 
-  container.querySelectorAll<HTMLButtonElement>('[data-alloc-sp]').forEach((btn) => {
+  const openTreeTt = (
+    container as HTMLElement & { __openTreeNodeTooltip?: (nodeId: string, el: HTMLElement) => void }
+  ).__openTreeNodeTooltip;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-tree-node]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const nodeId = btn.dataset.allocSp;
-      if (nodeId) ctx.send({ type: 'allocate_sp', nodeId });
+      const nodeId = btn.dataset.treeNode;
+      if (!nodeId || !openTreeTt) return;
+      if (activeEquipTooltipOwner === 'talents' && activeEquipTooltipKey === `tree-node:${nodeId}`) {
+        dismissEquipTooltip('talents');
+      } else {
+        openTreeTt(nodeId, btn);
+      }
     });
   });
+
+  if (talentsTab === 'tree' && activeEquipTooltipOwner === 'talents' && inspectedTreeNodeId && openTreeTt) {
+    const anchor = container.querySelector<HTMLButtonElement>(`[data-tree-node="${inspectedTreeNodeId}"]`);
+    if (anchor) {
+      openTreeTt(inspectedTreeNodeId, anchor);
+    } else {
+      dismissEquipTooltip('talents');
+    }
+  } else if (talentsTab !== 'tree' && activeEquipTooltipOwner === 'talents') {
+    dismissEquipTooltip('talents');
+  }
 
   container.querySelector<HTMLButtonElement>('[data-advance-first-job]')?.addEventListener('click', () => {
     ctx.send({ type: 'advance_first_job' });

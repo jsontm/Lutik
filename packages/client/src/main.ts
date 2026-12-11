@@ -703,14 +703,26 @@ function renderTutorialGuideArrows(): void {
               inMenuGuided = addElementArrow(treeTab, 'Ability Tree!', 'inwin-ability-tree-tab', undefined, undefined, talentsWin);
             }
           } else {
-            const allocBtn = talentsWin.bodyEl.querySelector<HTMLElement>('[data-alloc-sp]:not([disabled])');
-            if (allocBtn) {
+            const tooltipAllocBtn = document.querySelector<HTMLElement>(
+              '#equip-stat-tooltip [data-alloc-sp]:not([disabled])'
+            );
+            const nodeBtn = talentsWin.bodyEl.querySelector<HTMLElement>('[data-tree-node].is-available');
+            if (tooltipAllocBtn) {
               inMenuGuided = addElementArrow(
-                allocBtn,
+                tooltipAllocBtn,
                 'Spend Free Pt!',
                 'inwin-alloc-ability',
+                undefined,
+                undefined,
+                talentsWin
+              );
+            } else if (nodeBtn) {
+              inMenuGuided = addElementArrow(
+                nodeBtn,
+                'Tap a Node!',
+                'inwin-alloc-ability-node',
                 talentsWin.scrollEl,
-                'Scroll to Upgrade ↓',
+                'Scroll to Tree ↓',
                 talentsWin
               );
             }
@@ -4681,6 +4693,8 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
       case 'trade':
       case 'world_map':
         return Math.min(520, vw - 24);
+      case 'talents':
+        return Math.min(480, vw - 20);
       case 'dialogue':
       case 'quest_complete':
         return Math.min(480, vw - 28);
@@ -5118,6 +5132,13 @@ function openGameModal(id: ModalId, fromNpc = false): void {
       if (card) {
         tutorialAbilitiesInspected = true;
         scheduleTutorialArrowSync();
+      }
+    });
+  } else if (id === 'talents') {
+    bodyEl.addEventListener('click', (ev) => {
+      if (!isOnActiveTutorial()) return;
+      if ((ev.target as HTMLElement | null)?.closest('[data-tree-node]')) {
+        scheduleTutorialArrowSync(true);
       }
     });
   }
