@@ -936,7 +936,7 @@ export function getModalTitle(modal: ModalId): string {
     case 'forge':
       return "Orin's Starlight Forge (+10 & Scrolls)";
     case 'spells':
-      return 'Abilities & Ability Tree';
+      return 'Abilities';
     case 'skills':
       return 'Skills, Collection, Diaries & Hiscores';
     case 'slayer':

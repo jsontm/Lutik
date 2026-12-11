@@ -8217,7 +8217,7 @@ export class GameWorld {
       menu_adventure: `Open ALL three Adventure menus — World (N), Quests (J), and Slayer — to learn the 17-zone Realm Atlas & Waystone Fast Travel, Story/Tool-unlock Quests & Daily Bounties, and Slayer Master Vex's contracts!`,
       menu_town_codex: `When you arrive in Valenhold Haven, visit the Royal Bank (Vaultkeeper Cedric), Orin's Smithy (Forge), Pet Sanctuary (Keeper Willow), and Grand Library (Archivist Aldous) in person!`,
       menu_social: `Explore all three Social & Guilds menus — Party (PQs, Rifts & Endless Trials), Guild (Lv.1–10 Realm Perks), and Friends (Inspect, Safe Trade & 1v1 Duels)!`,
-      menu_system: `Last menu tour! Open both Chat & Pixel Emotes and Settings (Audio, Minimap, Weather, Loot Filter & HUD layout) — and note the Heroes 5-slot switcher!`,
+      menu_system: `Last menu tour! Open Full Chat via the ⤢ button on your bottom-left Chat box, and open Settings (Audio, Minimap, Weather, Loot Filter & HUD layout) in the ☰ Menu — plus note the Heroes 5-slot switcher!`,
       depart: `Congratulations — you've completed every Starfall Isle Academy lesson! Walk east down the Harbor Pier and step aboard the moored sailboat to sail for Valenhold Haven (+60g & +100 XP), where a quick town tour awaits at the Pet Sanctuary, Royal Bank, Orin's Forge & Grand Library!`,
       town_pet_sanctuary: `Walk north from Valenhold Harbor Dock to the Pet Sanctuary and speak with Keeper Willow!`,
       town_bank: `Visit Vaultkeeper Cedric inside Valenhold Royal Bank!`,

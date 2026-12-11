@@ -513,6 +513,9 @@ function getDockButtonForTutorialEntry(entryId: TutorialDockEntryId): HTMLButton
   if (entryId === 'heroes') {
     return document.getElementById('dock-switch-char') as HTMLButtonElement | null;
   }
+  if (entryId === 'chat') {
+    return document.getElementById('btn-hud-chat-popout') as HTMLButtonElement | null;
+  }
   return menuDock.querySelector<HTMLButtonElement>(`.dock-btn[data-modal="${entryId}"]`);
 }
 
@@ -826,40 +829,62 @@ function renderTutorialGuideArrows(): void {
     };
 
     if (targetEntries.length > 0) {
-      if (!isMenuDockOpen) {
-        const firstGuide = TUTORIAL_MENU_GUIDES[targetEntries[0]];
-        const label = targetEntries.length === 1 ? `Menu → ${firstGuide.label}` : 'Open ☰ Menu';
-        addMenuToggleArrow(label);
-      } else {
-        const visibleTargets: Array<{ entryId: TutorialDockEntryId; rect: DOMRect }> = [];
-        let anyCovered = false;
-        for (const entryId of targetEntries) {
-          const btn = getDockButtonForTutorialEntry(entryId);
-          if (!btn) continue;
-          const r = btn.getBoundingClientRect();
-          if (r.width <= 0 || r.height <= 0) continue;
-          if (isDockButtonCoveredByWindow(r)) {
-            anyCovered = true;
-            continue;
-          }
-          visibleTargets.push({ entryId, rect: r });
-        }
+      const hasChatTarget = targetEntries.includes('chat');
+      const dockTargets = targetEntries.filter((e) => e !== 'chat');
 
-        if (visibleTargets.length === 0 && anyCovered) {
-          addMenuToggleArrow('Show ☰ Menu');
-        } else {
-          for (const { entryId, rect } of visibleTargets) {
-            const x = Math.round(rect.left + rect.width * 0.5);
-            const y = Math.round(rect.top + 8);
-            const isSpotlight = pinnedTutorialArrowMenu === entryId;
-            const showHereTag = isSpotlight && rect.top >= 46;
-            const tagText = `${TUTORIAL_MENU_GUIDES[entryId].label}!`;
+      if (hasChatTarget) {
+        const chatPopoutBtn = getDockButtonForTutorialEntry('chat');
+        if (chatPopoutBtn) {
+          const r = chatPopoutBtn.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 && !isRectCoveredByAnyWindow(r)) {
+            const x = Math.round(r.left + r.width * 0.5);
+            const y = Math.round(r.top + 4);
             fragments.push(`
-              <div class="tutorial-guide-arrow is-down${isSpotlight ? ' is-spotlight' : ''}" data-arrow-target="${entryId}" style="left:${x}px;top:${y}px;">
-                ${showHereTag ? `<span class="tutorial-arrow-tag">${escapeHudHtml(tagText)}</span>` : ''}
+              <div class="tutorial-guide-arrow is-down is-spotlight" data-arrow-target="chat" style="left:${x}px;top:${y}px;">
+                <span class="tutorial-arrow-tag">Chat ⤢!</span>
                 <img src="${arrowDownUrl}" alt="" class="tutorial-arrow-img" draggable="false" />
               </div>
             `);
+          }
+        }
+      }
+
+      if (dockTargets.length > 0) {
+        if (!isMenuDockOpen) {
+          const firstGuide = TUTORIAL_MENU_GUIDES[dockTargets[0]];
+          const label = dockTargets.length === 1 ? `Menu → ${firstGuide.label}` : 'Open ☰ Menu';
+          addMenuToggleArrow(label);
+        } else {
+          const visibleTargets: Array<{ entryId: TutorialDockEntryId; rect: DOMRect }> = [];
+          let anyCovered = false;
+          for (const entryId of dockTargets) {
+            const btn = getDockButtonForTutorialEntry(entryId);
+            if (!btn) continue;
+            const r = btn.getBoundingClientRect();
+            if (r.width <= 0 || r.height <= 0) continue;
+            if (isDockButtonCoveredByWindow(r)) {
+              anyCovered = true;
+              continue;
+            }
+            visibleTargets.push({ entryId, rect: r });
+          }
+
+          if (visibleTargets.length === 0 && anyCovered) {
+            addMenuToggleArrow('Show ☰ Menu');
+          } else {
+            for (const { entryId, rect } of visibleTargets) {
+              const x = Math.round(rect.left + rect.width * 0.5);
+              const y = Math.round(rect.top + 8);
+              const isSpotlight = pinnedTutorialArrowMenu === entryId;
+              const showHereTag = isSpotlight && rect.top >= 46;
+              const tagText = `${TUTORIAL_MENU_GUIDES[entryId].label}!`;
+              fragments.push(`
+                <div class="tutorial-guide-arrow is-down${isSpotlight ? ' is-spotlight' : ''}" data-arrow-target="${entryId}" style="left:${x}px;top:${y}px;">
+                  ${showHereTag ? `<span class="tutorial-arrow-tag">${escapeHudHtml(tagText)}</span>` : ''}
+                  <img src="${arrowDownUrl}" alt="" class="tutorial-arrow-img" draggable="false" />
+                </div>
+              `);
+            }
           }
         }
       }
@@ -1175,9 +1200,10 @@ function syncTutorialMenuDockUi(force = false): void {
   const needsSkillReopen = Boolean(
     active && req?.requiresSkillGuide && !tut?.skillGuideOpened && !openWindows.has('skills')
   );
-  const hasUnvisitedRequired = Boolean(req?.requiredMenus.some((m) => !visitedSet.has(m)));
+  const hasUnvisitedDockRequired = Boolean(req?.requiredMenus.some((m) => m !== 'chat' && !visitedSet.has(m)));
+  const hasPinnedDockMenu = Boolean(pinnedTutorialArrowMenu && pinnedTutorialArrowMenu !== 'chat');
   const needsMenuAttention =
-    isMenuStep && (Boolean(pinnedTutorialArrowMenu) || (!readyToAck && (hasUnvisitedRequired || needsSkillReopen)));
+    isMenuStep && (hasPinnedDockMenu || (!readyToAck && (hasUnvisitedDockRequired || needsSkillReopen)));
   btnMenuToggle.classList.toggle('tutorial-dock-target', needsMenuAttention && !isMenuDockOpen);
 
   menuDock.querySelectorAll<HTMLButtonElement>('.dock-btn[data-modal]').forEach((btn) => {
@@ -1190,6 +1216,13 @@ function syncTutorialMenuDockUi(force = false): void {
     btn.classList.toggle('tutorial-dock-target', isTarget);
     btn.classList.toggle('is-tutorial-visited', Boolean(active && visitedSet.has(mId)));
   });
+  const chatPopoutTargetBtn = document.getElementById('btn-hud-chat-popout');
+  if (chatPopoutTargetBtn) {
+    const isChatTarget = Boolean(
+      active && (pinnedTutorialArrowMenu === 'chat' || (requiredSet.has('chat') && !visitedSet.has('chat')))
+    );
+    chatPopoutTargetBtn.classList.toggle('tutorial-dock-target', isChatTarget);
+  }
   const heroesBtn = document.getElementById('dock-switch-char');
   if (heroesBtn) {
     heroesBtn.classList.toggle(
@@ -1457,12 +1490,14 @@ function updateTutorialTracker(): void {
     case 'menu_system': {
       const doneCount = req.requiredMenus.filter((m) => visitedSet.has(m)).length;
       const nextMissing = nextMissingMenuLabel() ?? 'Chat';
-      desc = 'Final tour — open Chat & Settings from ☰ Menu:';
+      desc = 'Final tour — tap ⤢ on Chat (bottom-left) & open Settings in ☰ Menu:';
       menuRowsHtml = renderMenuChecklist(req.featuredMenus);
       headProgress = readyToAck ? '2/2 ✓' : `${doneCount}/2`;
       progressText = readyToAck
         ? '✓ 2/2 done!'
-        : `${doneCount}/2 · ${isMenuDockOpen ? `Tap ${nextMissing}` : 'Open ☰ Menu'}`;
+        : nextMissing === 'Chat'
+          ? `${doneCount}/2 · Tap ⤢ on Chat`
+          : `${doneCount}/2 · ${isMenuDockOpen ? `Tap ${nextMissing}` : 'Open ☰ Menu'}`;
       actionHtml = renderNextLessonBtn('menu_system', readyToAck, 'Finish Academy');
       break;
     }
