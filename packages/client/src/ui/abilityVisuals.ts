@@ -604,3 +604,146 @@ export function getPotionQuantity(player: PlayerState, itemId: string): number {
   }
   return total;
 }
+
+export interface SkillNodeVisual {
+  short: string;
+  bg: string;
+  bg2: string;
+  rim: string;
+  fg: string;
+  iconSvg: string;
+}
+
+const TREE_NODE_SVGS = {
+  // Knight - Vanguard
+  sovereign_cleaver:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h16"/><path d="M14 7l6 5-6 5"/><path d="M6 8l3 4-3 4" opacity="0.72"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg>',
+  solar_slam:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="12" cy="12" r="4.4"/><path d="M12 2v3.6M12 18.4V22M2 12h3.6M18.4 12H22M4.9 4.9l2.6 2.6M16.5 16.5l2.6 2.6M19.1 4.9l-2.6 2.6M7.5 16.5l-2.6 2.6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><circle cx="12" cy="12" r="2" fill="#fff7d6"/></svg>',
+  titans_might:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 4l6-1.8L18 4l2 4.5-2.6 2.4L16.8 20H7.2L6.6 10.9 4 8.5 6 4z"/><path d="M9.5 8h5l-.8 7.5h-3.4L9.5 8z" fill="#451a03" opacity="0.48"/><path d="M12 6.5v10" stroke="#fef3c7" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  // Knight - Bastion
+  thorn_riposte:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3L4.5 5.8v4.8c0 4.2 2.7 7.9 6.5 9.1 3.8-1.2 6.5-4.9 6.5-9.1V5.8L11 3z" fill="currentColor" fill-opacity="0.28"/><path d="M11 13l9-8"/><path d="M15.5 5H20v4.5"/><path d="M8.5 10.5l5 5"/></svg>',
+  sanctuary_ward:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 2.5L4.5 5.8v5.4c0 4.8 3.2 9.1 7.5 10.3 4.3-1.2 7.5-5.5 7.5-10.3V5.8L12 2.5z" opacity="0.32"/><path d="M12 2.5L4.5 5.8v5.4c0 4.8 3.2 9.1 7.5 10.3 4.3-1.2 7.5-5.5 7.5-10.3V5.8L12 2.5z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.7 7.5h2.6v3.2h3.2v2.6h-3.2v3.2h-2.6v-3.2H7.5v-2.6h3.2V7.5z"/></svg>',
+  ironwall_discipline:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M4 5h3v3h3V5h4v3h3V5h3v15H4V5z"/><rect x="9.5" y="13" width="5" height="7" rx="2.5" fill="#172554"/><path d="M4 11h16" stroke="#1e3a8a" stroke-width="1.5"/></svg>',
+  // Knight - Zeal
+  tempest_360:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M19.5 11A7.5 7.5 0 0 0 6.2 6.8"/><path d="M5.5 4.5l.5 3.3 3.2-.5"/><path d="M4.5 13a7.5 7.5 0 0 0 13.3 4.2"/><path d="M18.5 19.5l-.5-3.3-3.2.5"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>',
+  bloodletter:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 2.5C12 2.5 5.8 9.8 5.8 14.3a6.2 6.2 0 1 0 12.4 0C18.2 9.8 12 2.5 12 2.5z"/><path d="M9.6 15.2c0-1.6.9-3.2 2.4-4.7 1.5 1.5 2.4 3.1 2.4 4.7a2.4 2.4 0 1 1-4.8 0z" fill="#fef2f2" opacity="0.45"/><path d="M15.8 6.2l4-3.2-2.6 4.6" fill="none" stroke="#fecaca" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  crusaders_zeal:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M4 16l2-8 4 3.5L12 5l2 6.5L18 8l2 8H4z"/><rect x="5" y="17.5" width="14" height="2.6" rx="1"/><circle cx="12" cy="12.5" r="1.4" fill="#78350f"/></svg>',
+  // Wizard - Arcana
+  arcane_twinbolt:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M9.5 2L3.5 12.5H8L7 21l7-10.5H9.5V2z"/><path d="M17.5 3l-5.5 9.5h4.2L15.2 22 21.5 12h-4.2l.2-9z" opacity="0.82"/></svg>',
+  inferno_lance:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5L17 7"/><path d="M12 5.5c2.2-.3 5-.2 7.5-1.5-1.3 2.5-1.2 5.3-1.5 7.5l-6-6z" fill="currentColor"/><path d="M5 13.5l5.5 5.5" opacity="0.7"/><circle cx="16.2" cy="7.8" r="1.5" fill="#fffbeb" stroke="none"/></svg>',
+  spellweaver:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><polygon points="12 2.5 14.8 9.2 21.5 12 14.8 14.8 12 21.5 9.2 14.8 2.5 12 9.2 9.2" fill="currentColor" fill-opacity="0.28"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>',
+  // Wizard - Rime
+  glacial_barrage:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><polygon points="12 2 14.8 10 12 14.5 9.2 10"/><polygon points="6 6.5 8.5 14 6 18 3.5 14" opacity="0.82"/><polygon points="18 6.5 20.5 14 18 18 15.5 14" opacity="0.82"/><path d="M12 16v6M6 19.5v2.5M18 19.5v2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  rime_aegis:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 20 6.8 20 17.2 12 22 4 17.2 4 6.8" fill="currentColor" fill-opacity="0.25"/><path d="M12 6.5v11M7.5 9.5l9 5M16.5 9.5l-9 5" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  astral_manafont:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 11h12l-1.5 6.5a3.5 3.5 0 0 1-3.4 2.7h-2.2a3.5 3.5 0 0 1-3.4-2.7L6 11z"/><path d="M12 3c1.6 2 2.4 3.5 2.4 4.8a2.4 2.4 0 1 1-4.8 0C9.6 6.5 10.4 5 12 3z"/><path d="M7.5 8.5c-.8-1.2-.5-2.6.8-3.5M16.5 8.5c.8-1.2.5-2.6-.8-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  // Wizard - Phase
+  frost_decoy:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="12" cy="6.5" r="2.8"/><path d="M7 18.5c.4-4 2.3-6.5 5-6.5s4.6 2.5 5 6.5H7z" opacity="0.45"/><path d="M12 11.5v9M8 15.5l8 3M16 15.5l-8 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  phase_surge:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 2l2 6.5L20.5 7 15.8 12l4.7 5-6.5-1.5L12 22l-2-6.5L3.5 17l4.7-5L3.5 7 10 8.5 12 2z"/><circle cx="12" cy="12" r="2.6" fill="#faf5ff"/></svg>',
+  astral_focus:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2.5 12s3.8-5.5 9.5-5.5 9.5 5.5 9.5 5.5-3.8 5.5-9.5 5.5-9.5-5.5-9.5-5.5z" fill="currentColor" fill-opacity="0.22"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 2.5v2.2M12 19.3v2.2M4.5 5.5l1.6 1.6M19.5 5.5l-1.6 1.6"/></svg>',
+  // Ranger - Marksman
+  railshot:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>',
+  splinterburst:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 3l1.6 5.4L19 6l-3.8 4.8L21 13l-5.6 1.2L17 20l-5-3.8L7 20l1.6-5.8L3 13l5.8-2.2L5 6l5.4 2.4L12 3z" fill="currentColor" fill-opacity="0.3"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>',
+  // Ranger - Tempest
+  seven_arrow_storm:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M9.5 6.5L12 4l2.5 2.5"/><path d="M12 20L5 6.5M4.5 9.5L5 6.5l3 .6"/><path d="M12 20l7-13.5M16 7.1l3-.6.5 3"/><path d="M12 20L3 13M12 20l9-7" opacity="0.68"/></svg>',
+  focused_hail:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19L19 4M13.5 4H19v5.5"/><path d="M3 13.5L12.5 4" opacity="0.72"/><path d="M10.5 21L20 11.5" opacity="0.72"/></svg>',
+  quicksilver_draw:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M3 8h10a3 3 0 1 0-2.5-4.5"/><path d="M2 13h15a2.8 2.8 0 1 1-2.4 4.2"/><path d="M15 9l5 3-5 3" fill="currentColor" stroke="none"/></svg>',
+  // Ranger - Wildcraft
+  ambush_reload:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a8 8 0 1 0 7.4 11"/><path d="M19.5 9.5V15H14"/><path d="M9.5 14.5l5.5-5.5M11.5 9H15v3.5"/></svg>',
+  thorn_caltrops:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><polygon points="12 3 14.2 9.5 20.5 11.5 14.2 13.5 12 20 9.8 13.5 3.5 11.5 9.8 9.5"/><circle cx="12" cy="11.5" r="2.2" fill="#052e16"/><path d="M6 5l2.5 2.5M18 5l-2.5 2.5M6 18l2.5-2.5M18 18l-2.5-2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  predators_vigor:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 20.5S4 15.2 4 9.5A4.6 4.6 0 0 1 12 6.4a4.6 4.6 0 0 1 8 3.1c0 5.7-8 11-8 11z"/><path d="M8.5 10.5l2 3.5 1.5-2.2 1.5 2.2 2-3.5" fill="none" stroke="#052e16" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+
+const SKILL_NODE_VISUALS: Record<string, SkillNodeVisual> = {
+  // Knight - Vanguard
+  kn_aegis_mastery: { short: 'Aegis', bg: '#78350f', bg2: '#d97706', rim: '#fcd34d', fg: '#fffbeb', iconSvg: SVG_ICONS.wave },
+  kn_mut_wave_pierce: { short: 'Cleaver', bg: '#713f12', bg2: '#eab308', rim: '#fef08a', fg: '#fefce8', iconSvg: TREE_NODE_SVGS.sovereign_cleaver },
+  kn_mut_wave_nova: { short: 'Solar', bg: '#7c2d12', bg2: '#f97316', rim: '#fed7aa', fg: '#fff7ed', iconSvg: TREE_NODE_SVGS.solar_slam },
+  kn_pass_titan: { short: 'Titan', bg: '#5c3409', bg2: '#ca8a04', rim: '#fde68a', fg: '#fffbeb', iconSvg: TREE_NODE_SVGS.titans_might },
+
+  // Knight - Bastion
+  kn_block_mastery: { short: 'Bastion', bg: '#1e3a8a', bg2: '#3b82f6', rim: '#93c5fd', fg: '#eff6ff', iconSvg: SVG_ICONS.shield },
+  kn_mut_block_riposte: { short: 'Riposte', bg: '#0c4a6e', bg2: '#0ea5e9', rim: '#bae6fd', fg: '#f0f9ff', iconSvg: TREE_NODE_SVGS.thorn_riposte },
+  kn_mut_block_ward: { short: 'Ward', bg: '#065f46', bg2: '#10b981', rim: '#a7f3d0', fg: '#ecfdf5', iconSvg: TREE_NODE_SVGS.sanctuary_ward },
+  kn_pass_ironwall: { short: 'Ironwall', bg: '#1e3a5f', bg2: '#2563eb', rim: '#bfdbfe', fg: '#eff6ff', iconSvg: TREE_NODE_SVGS.ironwall_discipline },
+
+  // Knight - Zeal
+  kn_cleave_mastery: { short: 'Cleave', bg: '#7c2d12', bg2: '#ea580c', rim: '#fdba74', fg: '#fff7ed', iconSvg: SVG_ICONS.cleave },
+  kn_mut_cleave_whirl: { short: 'Tempest', bg: '#9a3412', bg2: '#fb923c', rim: '#ffedd5', fg: '#fff7ed', iconSvg: TREE_NODE_SVGS.tempest_360 },
+  kn_mut_cleave_leech: { short: 'Blood', bg: '#7f1d1d', bg2: '#dc2626', rim: '#fca5a5', fg: '#fef2f2', iconSvg: TREE_NODE_SVGS.bloodletter },
+  kn_pass_crusader: { short: 'Zeal', bg: '#78350f', bg2: '#f59e0b', rim: '#fef08a', fg: '#fffbeb', iconSvg: TREE_NODE_SVGS.crusaders_zeal },
+
+  // Wizard - Arcana
+  wz_bolt_mastery: { short: 'Arcane', bg: '#0c4a6e', bg2: '#0284c7', rim: '#7dd3fc', fg: '#e0f2fe', iconSvg: SVG_ICONS.bolt },
+  wz_mut_bolt_twin: { short: 'Twinbolt', bg: '#075985', bg2: '#38bdf8', rim: '#bae6fd', fg: '#f0f9ff', iconSvg: TREE_NODE_SVGS.arcane_twinbolt },
+  wz_mut_bolt_inferno: { short: 'Inferno', bg: '#7c2d12', bg2: '#f97316', rim: '#fed7aa', fg: '#fff7ed', iconSvg: TREE_NODE_SVGS.inferno_lance },
+  wz_pass_spellweave: { short: 'Weave', bg: '#312e81', bg2: '#6366f1', rim: '#c7d2fe', fg: '#eef2ff', iconSvg: TREE_NODE_SVGS.spellweaver },
+
+  // Wizard - Rime
+  wz_frost_mastery: { short: 'Frost', bg: '#1e3a5f', bg2: '#38bdf8', rim: '#bae6fd', fg: '#f0f9ff', iconSvg: SVG_ICONS.frost },
+  wz_mut_frost_pierce: { short: 'Glacial', bg: '#155e75', bg2: '#06b6d4', rim: '#a5f3fc', fg: '#ecfeff', iconSvg: TREE_NODE_SVGS.glacial_barrage },
+  wz_mut_frost_aegis: { short: 'Rime', bg: '#1e3a8a', bg2: '#3b82f6', rim: '#bfdbfe', fg: '#eff6ff', iconSvg: TREE_NODE_SVGS.rime_aegis },
+  wz_pass_manafont: { short: 'Manafont', bg: '#3730a3', bg2: '#6366f1', rim: '#c7d2fe', fg: '#eef2ff', iconSvg: TREE_NODE_SVGS.astral_manafont },
+
+  // Wizard - Phase
+  wz_blink_mastery: { short: 'Blink', bg: '#4c1d95', bg2: '#9333ea', rim: '#e9d5ff', fg: '#faf5ff', iconSvg: SVG_ICONS.blink },
+  wz_mut_blink_decoy: { short: 'Decoy', bg: '#164e63', bg2: '#22d3ee', rim: '#cffafe', fg: '#ecfeff', iconSvg: TREE_NODE_SVGS.frost_decoy },
+  wz_mut_blink_surge: { short: 'Surge', bg: '#581c87', bg2: '#a855f7', rim: '#f3e8ff', fg: '#faf5ff', iconSvg: TREE_NODE_SVGS.phase_surge },
+  wz_pass_astral: { short: 'Astral', bg: '#701a75', bg2: '#d946ef', rim: '#f5d0fe', fg: '#fdf4ff', iconSvg: TREE_NODE_SVGS.astral_focus },
+
+  // Ranger - Marksman
+  rg_pierce_mastery: { short: 'Pierce', bg: '#14532d', bg2: '#22c55e', rim: '#86efac', fg: '#f0fdf4', iconSvg: SVG_ICONS.arrow },
+  rg_mut_pierce_sniper: { short: 'Railshot', bg: '#166534', bg2: '#4ade80', rim: '#dcfce7', fg: '#f0fdf4', iconSvg: TREE_NODE_SVGS.railshot },
+  rg_mut_pierce_ricochet: { short: 'Splinter', bg: '#365314', bg2: '#84cc16', rim: '#d9f99d', fg: '#f7fee7', iconSvg: TREE_NODE_SVGS.splinterburst },
+  rg_pass_deadeye: { short: 'Deadeye', bg: '#3f6212', bg2: '#65a30d', rim: '#fef08a', fg: '#fefce8', iconSvg: SVG_ICONS.hawk_eye },
+
+  // Ranger - Tempest
+  rg_volley_mastery: { short: 'Volley', bg: '#365314', bg2: '#84cc16', rim: '#d9f99d', fg: '#f7fee7', iconSvg: SVG_ICONS.volley },
+  rg_mut_volley_seven: { short: '7-Storm', bg: '#3f6212', bg2: '#a3e635', rim: '#ecfccb', fg: '#f7fee7', iconSvg: TREE_NODE_SVGS.seven_arrow_storm },
+  rg_mut_volley_pierce: { short: 'Hail', bg: '#065f46', bg2: '#10b981', rim: '#a7f3d0', fg: '#ecfdf5', iconSvg: TREE_NODE_SVGS.focused_hail },
+  rg_pass_quiver: { short: 'Quiver', bg: '#064e3b', bg2: '#34d399', rim: '#d1fae5', fg: '#ecfdf5', iconSvg: TREE_NODE_SVGS.quicksilver_draw },
+
+  // Ranger - Wildcraft
+  rg_roll_mastery: { short: 'Roll', bg: '#134e4a', bg2: '#14b8a6', rim: '#99f6e4', fg: '#f0fdfa', iconSvg: SVG_ICONS.roll },
+  rg_mut_roll_ambush: { short: 'Ambush', bg: '#115e59', bg2: '#2dd4bf', rim: '#ccfbf1', fg: '#f0fdfa', iconSvg: TREE_NODE_SVGS.ambush_reload },
+  rg_mut_roll_caltrops: { short: 'Caltrops', bg: '#14532d', bg2: '#22c55e', rim: '#bbf7d0', fg: '#f0fdf4', iconSvg: TREE_NODE_SVGS.thorn_caltrops },
+  rg_pass_predator: { short: 'Predator', bg: '#166534', bg2: '#4ade80', rim: '#bbf7d0', fg: '#f0fdf4', iconSvg: TREE_NODE_SVGS.predators_vigor }
+};
+
+export function getSkillNodeVisual(nodeId: string, fallbackAccent = '#f2c15a'): SkillNodeVisual {
+  const found = SKILL_NODE_VISUALS[nodeId];
+  if (found) return found;
+  return {
+    short: 'Node',
+    bg: '#2a221b',
+    bg2: fallbackAccent,
+    rim: fallbackAccent,
+    fg: '#fff8ec',
+    iconSvg: SVG_ICONS.arcane_brilliance
+  };
+}
+
