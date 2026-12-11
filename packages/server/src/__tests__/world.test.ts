@@ -4951,9 +4951,9 @@ describe('Lutik MMORPG Core Systems', () => {
   });
 
   it('supports threat/aggro pulling by damage and Knight 1st Job Provoking Taunt locking enemy focus onto the tank', async () => {
-    // 1. Knight unlocks Provoking Taunt at 1st Job (Level 10) and auto-binds it on Action Bar 2 upon advancing
+    // 1. Knight unlocks Taunt at 1st Job (Level 10) and auto-binds it on Action Bar 2 upon advancing
     expect(SPELLS.knight_mystic_taunt.unlockLevel).toBe(FIRST_JOB_UNLOCK_LEVEL);
-    expect(SPELLS.knight_mystic_taunt.name).toBe('Provoking Taunt');
+    expect(SPELLS.knight_mystic_taunt.name).toBe('Taunt');
 
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
@@ -7674,7 +7674,7 @@ describe('Lutik MMORPG Core Systems', () => {
       }
     }
 
-    // Guide Lyra's menu_stats dialogue also stays completely free of AP/SP jargon
+    // Guide Lyra's menu_stats & menu_abilities dialogues stay completely free of AP/SP jargon
     newcomer.tutorial!.step = 'menu_stats';
     const guideNpc = TUTORIAL_ISLAND_BLUEPRINT.map.npcs.find((n) => n.id === 'npc_tutorial_guide')!;
     newcomer.x = guideNpc.x;
@@ -7686,7 +7686,17 @@ describe('Lutik MMORPG Core Systems', () => {
     if (dialogueMsg?.type === 'npc_dialogue') {
       expect(dialogueMsg.payload.greeting).not.toMatch(forbiddenPointTerms);
       expect(dialogueMsg.payload.greeting).toContain('Stat Points');
-      expect(dialogueMsg.payload.greeting).toContain('Ability Points');
+    }
+
+    newcomer.tutorial!.step = 'menu_abilities';
+    tutorialMsgs.length = 0;
+    world.handleMessage(newcomer.id, { type: 'interact_npc', npcId: guideNpc.id }, now + 17_000);
+    const abDialogueMsg = tutorialMsgs.find((m) => m.type === 'npc_dialogue');
+    expect(abDialogueMsg).toBeTruthy();
+    if (abDialogueMsg?.type === 'npc_dialogue') {
+      expect(abDialogueMsg.payload.greeting).not.toMatch(forbiddenPointTerms);
+      expect(abDialogueMsg.payload.greeting).toContain('Ability Points');
+      expect(abDialogueMsg.payload.greeting).toContain('Ability Tree');
     }
   });
 

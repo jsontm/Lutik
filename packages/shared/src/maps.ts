@@ -3699,7 +3699,7 @@ function buildValenholdKnightFortressInterior(): ZoneBlueprint {
         y: 4,
         sprite: 'npc_instructor_knight',
         dialogue:
-          'Welcome inside the Fortress, initiate! Reach Level 10 to advance from Beginner to 1st Job Knight, and Level 30 for Paladin or Dark Knight!'
+          'Welcome inside the Fortress, initiate! Reach Level 10 to advance from Beginner to 1st Job Knight, and Level 30 for Paladin or Berserker!'
       }
     ]
   );
@@ -3729,7 +3729,7 @@ function buildValenholdArcheryTowerInterior(): ZoneBlueprint {
         y: 4,
         sprite: 'npc_instructor_ranger',
         dialogue:
-          'Welcome to the Archery Tower! Trade your slingshot for true ashwood at Level 10 1st Job Bowman, and claim Sharpshooter or Windrunner at Level 30!'
+          'Welcome to the Archery Tower! Trade your slingshot for true ashwood at Level 10 1st Job Bowman, and claim Marksman or Shadow Warden at Level 30!'
       }
     ]
   );

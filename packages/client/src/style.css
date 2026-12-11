@@ -2603,6 +2603,12 @@ button {
   color: #fffbeb;
 }
 
+.dock-badge-sp {
+  background: linear-gradient(180deg, #7e22ce 0%, #4c1d95 100%);
+  border-color: #e9d5ff;
+  color: #faf5ff;
+}
+
 .dock-badge-warn {
   background: #8f241f;
   border-color: #fca5a5;
@@ -15109,17 +15115,22 @@ button {
   line-height: 1.25;
 }
 
-/* Compact phone landscape & portrait fit for 3-column Ability Tree */
-#game-screen.is-phone-compact .rpg-window-talents .rpg-window-body {
+/* Compact phone landscape & portrait fit for 3-column Ability Tree (inside Abilities & Stats windows) */
+#game-screen.is-phone-compact .rpg-window-talents .rpg-window-body,
+#game-screen.is-phone-compact .rpg-window-spells .rpg-window-body,
+#game-screen.is-phone-compact .rpg-window-jobs .rpg-window-body {
   padding: 6px 8px;
   gap: 5px;
 }
 
-#game-screen.is-phone-compact .rpg-window-talents .talents-body {
+#game-screen.is-phone-compact .rpg-window-talents .talents-body,
+#game-screen.is-phone-compact .rpg-window-spells .talents-body,
+#game-screen.is-phone-compact .rpg-window-jobs .talents-body {
   gap: 5px;
 }
 
-#game-screen.is-phone-compact .rpg-window-talents .talents-tab-btn {
+#game-screen.is-phone-compact .rpg-window-talents .talents-tab-btn,
+#game-screen.is-phone-compact .rpg-window-spells .talents-tab-btn {
   padding: 5px 8px;
 }
 
@@ -15280,7 +15291,7 @@ button {
   gap: 5px;
   padding: 5px 8px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(18, 15, 22, 0.88);
   color: var(--ink-muted);
   font-size: 0.72rem;
@@ -15289,7 +15300,7 @@ button {
   transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
-.ability-tree-tier-btn:hover {
+.ability-tree-tier-btn:hover:not(:disabled) {
   border-color: rgba(242, 193, 90, 0.45);
   color: var(--ink-ivory);
 }
@@ -15301,11 +15312,29 @@ button {
   box-shadow: inset 0 1px 0 rgba(233, 213, 255, 0.22);
 }
 
-.ability-tree-tier-btn.is-tier-locked {
-  opacity: 0.68;
+.ability-tree-tier-btn.is-tier-locked,
+.ability-tree-tier-btn:disabled {
+  opacity: 0.42;
+  filter: grayscale(0.9);
+  background: rgba(24, 24, 28, 0.78);
+  border-color: rgba(148, 163, 184, 0.18);
+  color: #94a3b8;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.ability-tree-tier-lock-icon {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin-right: 2px;
+  opacity: 0.85;
 }
 
 .ability-tree-tier-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   font-family: var(--font-mono);
   font-size: 0.63rem;
   font-weight: 800;
@@ -15313,6 +15342,74 @@ button {
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.35);
   color: inherit;
+}
+
+.job-instructor-hero {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(250, 204, 21, 0.38);
+  background: linear-gradient(135deg, rgba(44, 34, 20, 0.9) 0%, rgba(20, 17, 14, 0.96) 100%);
+}
+
+.job-instructor-portrait {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 1.5px solid rgba(250, 204, 21, 0.5);
+  background: radial-gradient(circle at 50% 35%, rgba(92, 69, 36, 0.65), rgba(16, 13, 10, 0.94));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.job-instructor-portrait img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.job-instructor-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.job-instructor-name {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--gold-bright);
+  line-height: 1.2;
+}
+
+.job-instructor-quote {
+  font-size: 0.72rem;
+  color: var(--ink-ivory);
+  line-height: 1.35;
+  opacity: 0.92;
+}
+
+.job-instructor-preview-note {
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  background: rgba(66, 48, 18, 0.42);
+  color: #fde68a;
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.ab-job-pill.is-ready-instructor {
+  background: rgba(161, 98, 7, 0.32);
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  color: #fef08a;
 }
 
 .ability-tree-grid.is-cols-2 {
@@ -15361,6 +15458,21 @@ button {
 #game-screen.is-phone-compact .branch-pts-pill {
   padding: 1px 5px;
   font-size: 0.6rem;
+}
+
+#game-screen.is-phone-compact .job-instructor-hero {
+  padding: 7px 9px;
+  gap: 8px;
+}
+
+#game-screen.is-phone-compact .job-instructor-portrait {
+  width: 40px;
+  height: 40px;
+}
+
+#game-screen.is-phone-compact .job-instructor-portrait img {
+  width: 34px;
+  height: 34px;
 }
 
 /* ==================== ITEM REQUIREMENT TAGS & CANNOT EQUIP POPUP ==================== */

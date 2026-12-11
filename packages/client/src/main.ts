@@ -134,13 +134,13 @@ import {
   isEquipTooltipOpen,
   renderModalContent,
   showEquipErrorPopup,
+  type AbilitiesTabMode,
   type BankFilterMode,
   type ModalContext,
   type ModalId,
   type PetsTabMode,
   type QuestFilterMode,
-  type SkillsTabMode,
-  type TalentsTabMode
+  type SkillsTabMode
 } from './ui/modals';
 
 const atlas = new SpriteAtlas();
@@ -698,18 +698,42 @@ function renderTutorialGuideArrows(): void {
       }
     } else if (tut.step === 'menu_stats') {
       const talentsWin = openWindows.get('talents');
-      if (talentsWin) {
+      if (talentsWin && (selfPlayer.unspentAp ?? 0) > 0) {
+        const statBtn =
+          talentsWin.bodyEl.querySelector<HTMLElement>('[data-alloc-ap]:not([disabled])') ??
+          talentsWin.bodyEl.querySelector<HTMLElement>('#btn-auto-ap:not([disabled])');
+        if (statBtn) {
+          inMenuGuided = addElementArrow(
+            statBtn,
+            'Spend Stat Pt!',
+            'inwin-alloc-stat',
+            talentsWin.scrollEl,
+            'Scroll to Stats ↓',
+            talentsWin
+          );
+        }
+      }
+    } else if (tut.step === 'menu_abilities') {
+      const spellsWin = openWindows.get('spells');
+      if (spellsWin) {
         if ((selfPlayer.unspentSp ?? 0) > 0) {
-          if (talentsTab !== 'tree') {
-            const treeTab = talentsWin.bodyEl.querySelector<HTMLElement>('#tab-talents-tree');
+          if (abilitiesTab !== 'tree') {
+            const treeTab = spellsWin.bodyEl.querySelector<HTMLElement>('#tab-abilities-tree');
             if (treeTab) {
-              inMenuGuided = addElementArrow(treeTab, 'Ability Tree!', 'inwin-ability-tree-tab', undefined, undefined, talentsWin);
+              inMenuGuided = addElementArrow(
+                treeTab,
+                'Ability Tree!',
+                'inwin-ability-tree-tab',
+                undefined,
+                undefined,
+                spellsWin
+              );
             }
           } else {
             const tooltipAllocBtn = document.querySelector<HTMLElement>(
               '#equip-stat-tooltip [data-alloc-sp]:not([disabled])'
             );
-            const nodeBtn = talentsWin.bodyEl.querySelector<HTMLElement>('[data-tree-node].is-available');
+            const nodeBtn = spellsWin.bodyEl.querySelector<HTMLElement>('[data-tree-node].is-available');
             if (tooltipAllocBtn) {
               inMenuGuided = addElementArrow(
                 tooltipAllocBtn,
@@ -717,57 +741,33 @@ function renderTutorialGuideArrows(): void {
                 'inwin-alloc-ability',
                 undefined,
                 undefined,
-                talentsWin
+                spellsWin
               );
             } else if (nodeBtn) {
               inMenuGuided = addElementArrow(
                 nodeBtn,
                 'Tap a Node!',
                 'inwin-alloc-ability-node',
-                talentsWin.scrollEl,
+                spellsWin.scrollEl,
                 'Scroll to Tree ↓',
-                talentsWin
+                spellsWin
               );
             }
           }
-        } else if ((selfPlayer.unspentAp ?? 0) > 0) {
-          if (talentsTab !== 'stats') {
-            const statsTab = talentsWin.bodyEl.querySelector<HTMLElement>('#tab-talents-stats');
-            if (statsTab) {
-              inMenuGuided = addElementArrow(statsTab, 'Stats Tab!', 'inwin-stats-tab', undefined, undefined, talentsWin);
-            }
-          } else {
-            const statBtn =
-              talentsWin.bodyEl.querySelector<HTMLElement>('[data-alloc-ap]:not([disabled])') ??
-              talentsWin.bodyEl.querySelector<HTMLElement>('#btn-auto-ap:not([disabled])');
-            if (statBtn) {
-              inMenuGuided = addElementArrow(
-                statBtn,
-                'Spend Stat Pt!',
-                'inwin-alloc-stat',
-                talentsWin.scrollEl,
-                'Scroll to Stats ↓',
-                talentsWin
-              );
-            }
-          }
-        }
-      }
-    } else if (tut.step === 'menu_abilities' && !tutorialAbilitiesInspected) {
-      const spellsWin = openWindows.get('spells');
-      if (spellsWin) {
-        const abilityCard = spellsWin.bodyEl.querySelector<HTMLElement>(
-          '.ab-palette-card:not(.locked):not([disabled]), [data-inspect-spell]:not(.is-dimmed)'
-        );
-        if (abilityCard) {
-          inMenuGuided = addElementArrow(
-            abilityCard,
-            'Tap an Ability!',
-            'inwin-ability-card',
-            spellsWin.scrollEl,
-            'Scroll to Abilities ↓',
-            spellsWin
+        } else if (!tutorialAbilitiesInspected) {
+          const abilityCard = spellsWin.bodyEl.querySelector<HTMLElement>(
+            '.ab-palette-card:not(.locked):not([disabled]), [data-inspect-spell]:not(.is-dimmed)'
           );
+          if (abilityCard) {
+            inMenuGuided = addElementArrow(
+              abilityCard,
+              'Tap an Ability!',
+              'inwin-ability-card',
+              spellsWin.scrollEl,
+              'Scroll to Abilities ↓',
+              spellsWin
+            );
+          }
         }
       }
     } else if (tut.step === 'menu_gear_bag') {
@@ -2265,17 +2265,20 @@ let selectedQuestId: string | null = null;
 let questsTab: 'quests' | 'bounties' = 'quests';
 let questFilter: QuestFilterMode = 'all';
 let questSearch = '';
-let talentsTab: TalentsTabMode = 'stats';
+let abilitiesTab: AbilitiesTabMode = 'bars';
+let activeJobInstructor: NpcState | null = null;
 let skillsTab: SkillsTabMode = 'skills';
 let petsTab: PetsTabMode = 'pets';
 let bankFilter: BankFilterMode = 'all';
 const dockInventoryBtn = document.getElementById('dock-inventory') as HTMLButtonElement | null;
 const dockTalentsBtn = document.getElementById('dock-talents') as HTMLButtonElement | null;
+const dockSpellsBtn = document.getElementById('dock-spells') as HTMLButtonElement | null;
 const dockGuildBtn = document.getElementById('dock-guild') as HTMLButtonElement | null;
 const dockPartyBtn = document.getElementById('dock-party') as HTMLButtonElement | null;
 const dockFriendsBtn = document.getElementById('dock-friends') as HTMLButtonElement | null;
 const dockBadgeInventory = document.getElementById('dock-badge-inventory');
 const dockBadgeTalents = document.getElementById('dock-badge-talents');
+const dockBadgeSpells = document.getElementById('dock-badge-spells');
 const dockBadgeParty = document.getElementById('dock-badge-party');
 const dockBadgeGuild = document.getElementById('dock-badge-guild');
 const dockBadgeFriends = document.getElementById('dock-badge-friends');
@@ -3215,7 +3218,10 @@ network.subscribe((msg: ServerMessage) => {
       else if (msg.npc.role === 'pet_keeper') openGameModal('pets', true);
       else if (msg.npc.role === 'librarian') openGameModal('codex', true);
       else if (msg.npc.role === 'slayer_master') openGameModal('slayer', true);
-      else if (msg.npc.role === 'job_instructor') openGameModal('talents', true);
+      else if (msg.npc.role === 'job_instructor') {
+        activeJobInstructor = msg.npc;
+        openGameModal('jobs', true);
+      }
       else if (msg.npc.role === 'stylist') {
         characterSubTab = 'style';
         openGameModal('character', true);
@@ -4583,6 +4589,7 @@ function getModalIconKey(id: ModalId): MenuIconKey {
     case 'inventory':
       return 'inventory';
     case 'talents':
+    case 'jobs':
       return 'talents';
     case 'spells':
       return 'spells';
@@ -4702,7 +4709,8 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
       case 'trade':
       case 'world_map':
         return Math.min(520, vw - 24);
-      case 'talents':
+      case 'spells':
+      case 'jobs':
         return Math.min(480, vw - 20);
       case 'dialogue':
       case 'quest_complete':
@@ -4719,7 +4727,8 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
     case 'chat':
     case 'settings':
       return Math.min(450, vw - 36);
-    case 'talents':
+    case 'spells':
+    case 'jobs':
     case 'trade':
       return Math.min(560, vw - 24);
     case 'dialogue':
@@ -4906,7 +4915,8 @@ const NPC_MODAL_REQUIRED_ROLE: Partial<Record<ModalId, { role: NpcState['role'];
   forge: { role: 'blacksmith', placeLabel: "Orin the Forgemaster inside Orin's Smithy (Forge)" },
   pets: { role: 'pet_keeper', placeLabel: 'Keeper Willow inside Valenhold Pet Sanctuary' },
   codex: { role: 'librarian', placeLabel: 'Archivist Aldous inside Valenhold Grand Library' },
-  market: { role: 'exchange_clerk', placeLabel: 'Clerk Aurelia at the Grand Exchange' }
+  market: { role: 'exchange_clerk', placeLabel: 'Clerk Aurelia at the Grand Exchange' },
+  jobs: { role: 'job_instructor', placeLabel: 'your Class Master in Valenhold Haven' }
 };
 
 const NPC_ZONE_CLOSE_MODALS: ModalId[] = [
@@ -4915,6 +4925,7 @@ const NPC_ZONE_CLOSE_MODALS: ModalId[] = [
   'pets',
   'codex',
   'market',
+  'jobs',
   'merchant',
   'skilling_vendor',
   'dialogue',
@@ -5134,20 +5145,17 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     });
   } else if (id === 'spells') {
     bodyEl.addEventListener('click', (ev) => {
-      if (!isOnActiveTutorial() || tutorialAbilitiesInspected) return;
-      const card = (ev.target as HTMLElement | null)?.closest<HTMLElement>(
-        '.ab-palette-card, [data-inspect-spell]'
-      );
-      if (card) {
-        tutorialAbilitiesInspected = true;
-        scheduleTutorialArrowSync();
-      }
-    });
-  } else if (id === 'talents') {
-    bodyEl.addEventListener('click', (ev) => {
       if (!isOnActiveTutorial()) return;
-      if ((ev.target as HTMLElement | null)?.closest('[data-tree-node]')) {
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest('[data-tree-node]')) {
         scheduleTutorialArrowSync(true);
+      }
+      if (!tutorialAbilitiesInspected) {
+        const card = target?.closest<HTMLElement>('.ab-palette-card, [data-inspect-spell]');
+        if (card) {
+          tutorialAbilitiesInspected = true;
+          scheduleTutorialArrowSync();
+        }
       }
     });
   }
@@ -5229,6 +5237,9 @@ function closeGameWindow(id: ModalId, fromServer = false): void {
   if (id === 'slayer') {
     slayerNpcSessionActive = false;
   }
+  if (id === 'jobs') {
+    activeJobInstructor = null;
+  }
   dismissEquipTooltip(id);
   if (id === 'bank') {
     clearBankMultiSelection();
@@ -5283,6 +5294,7 @@ function closeTopmostGameWindow(): void {
 
 function closeGameModal(): void {
   slayerNpcSessionActive = false;
+  activeJobInstructor = null;
   clearBankMultiSelection();
   dismissEquipTooltip();
   if (openWindows.has('trade') && activeTrade) {
@@ -5359,7 +5371,8 @@ function refreshOpenModalIfChanged(): void {
     qTab: questsTab,
     qFilt: questFilter,
     qSrch: questSearch,
-    tTab: talentsTab,
+    aTab: abilitiesTab,
+    jobNpc: activeJobInstructor?.id ?? null,
     sTab: skillsTab,
     pTab: petsTab,
     bFilt: bankFilter,
@@ -5447,7 +5460,8 @@ function buildModalContext(winId: ModalId): ModalContext {
     questsTab,
     questFilter,
     questSearch,
-    talentsTab,
+    abilitiesTab,
+    activeJobInstructor,
     skillsTab,
     petsTab,
     bankFilter,
@@ -5510,11 +5524,14 @@ function buildModalContext(winId: ModalId): ModalContext {
       questSearch = query;
       renderGameWindow('quests');
     },
-    onSetTalentsTab: (tab: TalentsTabMode) => {
-      talentsTab = tab;
-      const tWin = openWindows.get('talents');
-      if (tWin) tWin.scrollEl.scrollTop = 0;
-      renderGameWindow('talents');
+    onSetAbilitiesTab: (tab: AbilitiesTabMode) => {
+      abilitiesTab = tab;
+      const sWin = openWindows.get('spells');
+      if (sWin) sWin.scrollEl.scrollTop = 0;
+      renderGameWindow('spells');
+      if (isOnActiveTutorial()) {
+        scheduleTutorialArrowSync(true);
+      }
     },
     onSetSkillsTab: (tab: SkillsTabMode) => {
       skillsTab = tab;
@@ -6237,18 +6254,24 @@ function updateHud(): void {
     }
   }
   if (dockTalentsBtn && dockBadgeTalents) {
-    const pendingPts =
-      Math.max(0, Math.floor(selfPlayer.unspentAp ?? 0)) + Math.max(0, Math.floor(selfPlayer.unspentSp ?? 0));
-    const jobReady =
-      (jobTier < 1 && selfPlayer.level >= FIRST_JOB_UNLOCK_LEVEL) ||
-      (jobTier >= 1 && selfPlayer.level >= SUBCLASS_UNLOCK_LEVEL && !selfPlayer.subClass);
-    if (jobReady || pendingPts > 0) {
+    const pendingAp = Math.max(0, Math.floor(selfPlayer.unspentAp ?? 0));
+    if (pendingAp > 0) {
       dockBadgeTalents.hidden = false;
-      dockBadgeTalents.textContent = jobReady ? '★' : `${pendingPts}`;
+      dockBadgeTalents.textContent = `${pendingAp}`;
     } else {
       dockBadgeTalents.hidden = true;
     }
-    dockTalentsBtn.classList.toggle('has-points', pendingPts > 0 || jobReady);
+    dockTalentsBtn.classList.toggle('has-points', pendingAp > 0);
+  }
+  if (dockSpellsBtn && dockBadgeSpells) {
+    const pendingSp = Math.max(0, Math.floor(selfPlayer.unspentSp ?? 0));
+    if (pendingSp > 0) {
+      dockBadgeSpells.hidden = false;
+      dockBadgeSpells.textContent = `${pendingSp}`;
+    } else {
+      dockBadgeSpells.hidden = true;
+    }
+    dockSpellsBtn.classList.toggle('has-points', pendingSp > 0);
   }
   if (dockGuildBtn && dockBadgeGuild) {
     const hasGuildInvite = pendingGuildInvites.length > 0;
