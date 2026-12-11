@@ -158,6 +158,7 @@ import {
   type MiniWorldEventStatus,
   type MountId,
   type NpcDialoguePayload,
+  type NpcState,
   type PartyState,
   type PendingGuildInvite,
   type PendingPartyInvite,
@@ -248,6 +249,7 @@ export type ModalId =
   | 'bank'
   | 'market'
   | 'talents'
+  | 'jobs'
   | 'quests'
   | 'dialogue'
   | 'quest_complete'
@@ -273,7 +275,7 @@ export type ModalId =
   | 'settings';
 
 export type QuestFilterMode = 'all' | QuestStatus;
-export type TalentsTabMode = 'stats' | 'tree' | 'job';
+export type AbilitiesTabMode = 'bars' | 'tree';
 export type SkillsTabMode = 'skills' | 'collection' | 'diaries' | 'hiscores';
 export type PetsTabMode = 'pets' | 'mounts';
 export type BankFilterMode = 'all' | 'equipment' | 'material' | 'consumable' | 'scroll';
@@ -358,7 +360,8 @@ export interface ModalContext {
   questsTab: 'quests' | 'bounties';
   questFilter: QuestFilterMode;
   questSearch: string;
-  talentsTab: TalentsTabMode;
+  abilitiesTab: AbilitiesTabMode;
+  activeJobInstructor: NpcState | null;
   skillsTab: SkillsTabMode;
   petsTab: PetsTabMode;
   bankFilter: BankFilterMode;
@@ -393,7 +396,7 @@ export interface ModalContext {
   onSetQuestsTab: (tab: 'quests' | 'bounties') => void;
   onSetQuestFilter: (filter: QuestFilterMode) => void;
   onSetQuestSearch: (query: string) => void;
-  onSetTalentsTab: (tab: TalentsTabMode) => void;
+  onSetAbilitiesTab: (tab: AbilitiesTabMode) => void;
   onSetSkillsTab: (tab: SkillsTabMode) => void;
   onSetCharacterSubTab: (tab: 'gear' | 'style') => void;
   onSelectHiscoresCategory: (category: HiscoreCategory) => void;
@@ -921,7 +924,9 @@ export function getModalTitle(modal: ModalId): string {
     case 'market':
       return 'Valenhold Grand Exchange';
     case 'talents':
-      return 'Stats, Ability Tree & Jobs';
+      return 'Character Stats';
+    case 'jobs':
+      return 'Job Instructor — Job Paths';
     case 'quests':
       return 'Quest List & Journal';
     case 'dialogue':
@@ -931,7 +936,7 @@ export function getModalTitle(modal: ModalId): string {
     case 'forge':
       return "Orin's Starlight Forge (+10 & Scrolls)";
     case 'spells':
-      return 'Action Bars & Abilities';
+      return 'Abilities & Ability Tree';
     case 'skills':
       return 'Skills, Collection, Diaries & Hiscores';
     case 'slayer':
@@ -987,6 +992,9 @@ export function renderModalContent(container: HTMLElement, modal: ModalId, ctx: 
       break;
     case 'talents':
       renderTalents(container, ctx);
+      break;
+    case 'jobs':
+      renderJobInstructor(container, ctx);
       break;
     case 'quests':
       renderQuests(container, ctx);
@@ -1761,7 +1769,6 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelector<HTMLButtonElement>('[data-goto-talents]')?.addEventListener('click', () => {
     dismissEquipTooltip('character');
-    ctx.onSetTalentsTab('stats');
     ctx.onOpenModal?.('talents');
   });
 
@@ -2784,11 +2791,58 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
   }
 }
 
+const JOB_INSTRUCTOR_INFO: Record<ClassId, { npcId: string; name: string; shortName: string; hall: string }> = {
+  knight: {
+    npcId: 'npc_instructor_knight',
+    name: 'Sir Gareth (Knight Master)',
+    shortName: 'Sir Gareth',
+    hall: 'Knight Fortress'
+  },
+  wizard: {
+    npcId: 'npc_instructor_wizard',
+    name: 'Archmage Selene (Wizard Master)',
+    shortName: 'Archmage Selene',
+    hall: 'Arcane Tower'
+  },
+  ranger: {
+    npcId: 'npc_instructor_ranger',
+    name: 'Huntmaster Cael (Bowman Master)',
+    shortName: 'Huntmaster Cael',
+    hall: 'Archery Tower'
+  }
+};
+
+const TREE_TIER_LOCK_SVG =
+  '<span class="ability-tree-tier-lock-icon" aria-hidden="true"><svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7.2" width="9" height="6.8" rx="1.5"/><path d="M5.5 7.2V5.2a2.5 2.5 0 0 1 5 0v2"/></svg></span>';
+
 function renderSpells(container: HTMLElement, ctx: ModalContext): void {
-  const { player, compactPhone } = ctx;
+  const { player, compactPhone, abilitiesTab } = ctx;
   const cls = CLASS_DEFS[player.classId];
+  const instructor = JOB_INSTRUCTOR_INFO[player.classId];
   const jobTier = getPlayerJobTier(player);
   const subDef = player.subClass ? SUBCLASS_DEFS[player.subClass] : null;
+  const unspentSp = Math.max(0, Math.floor(player.unspentSp ?? 0));
+
+  const tabsHtml = `
+    <div class="talents-tabs" role="tablist" aria-label="Abilities Tabs">
+      <button type="button" role="tab" class="talents-tab-btn${abilitiesTab === 'bars' ? ' active' : ''}" data-abilities-tab="bars" id="tab-abilities-bars">
+        Abilities &amp; Bars
+      </button>
+      <button type="button" role="tab" class="talents-tab-btn${abilitiesTab === 'tree' ? ' active' : ''}" data-abilities-tab="tree" id="tab-abilities-tree">
+        Ability Tree${unspentSp > 0 ? ` <span class="tab-badge">${unspentSp}</span>` : ''}
+      </button>
+    </div>
+  `;
+
+  if (abilitiesTab === 'tree') {
+    renderAbilityTreeView(container, ctx, tabsHtml);
+    return;
+  }
+
+  if (activeEquipTooltipOwner === 'spells' && activeEquipTooltipKey?.startsWith('tree-node:')) {
+    dismissEquipTooltip('spells');
+  }
+
   const beginnerSpells = getBeginnerSpells();
   const firstJobSpells = getFirstJobSpellsForClass(player.classId);
   const secondJobSpells = getSecondJobSpellsForClass(player.classId, player.subClass);
@@ -2890,7 +2944,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
         jobTier >= 1
           ? '<span class="ab-job-pill is-unlocked">Active Job</span>'
           : player.level >= FIRST_JOB_UNLOCK_LEVEL
-            ? `<button type="button" class="ab-mini-btn ab-job-cta" data-goto-jobs-tab="1">Advance Now →</button>`
+            ? `<span class="ab-job-pill is-ready-instructor" title="Visit ${esc(instructor.name)} inside Valenhold's ${esc(instructor.hall)} to advance!">Visit ${esc(instructor.shortName)}</span>`
             : `<span class="ab-job-pill is-locked">Lv.${FIRST_JOB_UNLOCK_LEVEL} Required</span>`,
       basicAttacks: classBasicAttacks.filter((a) => a.jobTier === 1),
       spells: firstJobSpells
@@ -2904,7 +2958,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
         subDef
           ? '<span class="ab-job-pill is-unlocked">Mastered</span>'
           : jobTier >= 1 && player.level >= SUBCLASS_UNLOCK_LEVEL
-            ? `<button type="button" class="ab-mini-btn ab-job-cta" data-goto-jobs-tab="1">Choose 2nd Job →</button>`
+            ? `<span class="ab-job-pill is-ready-instructor" title="Visit ${esc(instructor.name)} inside Valenhold's ${esc(instructor.hall)} to choose your 2nd Job!">Visit ${esc(instructor.shortName)}</span>`
             : `<span class="ab-job-pill is-locked">Lv.${SUBCLASS_UNLOCK_LEVEL} Required</span>`,
       basicAttacks: classBasicAttacks.filter((a) => a.jobTier === 2),
       spells: secondJobSpells
@@ -3184,24 +3238,19 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       })
       .join('');
 
-    const unspentSp = Math.max(0, Math.floor(player.unspentSp ?? 0));
     container.innerHTML = `
+      ${tabsHtml}
       ${mainAttackBarHtml}
       <div class="ab-bars-list">${barsHtml}</div>
       <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-          <button
-            type="button"
-            id="btn-add-action-bar"
-            class="btn-secondary btn-xs"
-            ${bars.length >= MAX_ACTION_BARS ? 'disabled' : ''}
-          >
-            + Bar (${bars.length}/${MAX_ACTION_BARS})
-          </button>
-          <button type="button" class="btn-secondary btn-xs" data-goto-ability-tree="1">
-            Ability Tree${unspentSp > 0 ? ` <span class="tab-badge">${unspentSp}</span>` : ''} →
-          </button>
-        </div>
+        <button
+          type="button"
+          id="btn-add-action-bar"
+          class="btn-secondary btn-xs"
+          ${bars.length >= MAX_ACTION_BARS ? 'disabled' : ''}
+        >
+          + Bar (${bars.length}/${MAX_ACTION_BARS})
+        </button>
         ${
           currentEntry
             ? '<button type="button" class="ab-remove-btn" data-bind-entry="">Clear Slot</button>'
@@ -3344,25 +3393,20 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       })
       .join('');
 
-    const unspentSp = Math.max(0, Math.floor(player.unspentSp ?? 0));
     container.innerHTML = `
+      ${tabsHtml}
       <div class="ab-editor-intro">
         <p>
           Swap your <strong>Main Attack</strong> across <strong>Starter</strong>, <strong>1st Job (Lv.${FIRST_JOB_UNLOCK_LEVEL})</strong>, and <strong>2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL})</strong>, or bind abilities to any 3-slot Action Bar.
         </p>
-        <div style="display:flex; gap:6px; flex-wrap:wrap; flex-shrink:0;">
-          <button
-            type="button"
-            id="btn-add-action-bar"
-            class="btn-secondary ab-add-bar-btn"
-            ${bars.length >= MAX_ACTION_BARS ? 'disabled' : ''}
-          >
-            + Add Action Bar (${bars.length}/${MAX_ACTION_BARS})
-          </button>
-          <button type="button" class="btn-secondary ab-add-bar-btn" data-goto-ability-tree="1">
-            Ability Tree${unspentSp > 0 ? ` <span class="tab-badge">${unspentSp}</span>` : ''} →
-          </button>
-        </div>
+        <button
+          type="button"
+          id="btn-add-action-bar"
+          class="btn-secondary ab-add-bar-btn"
+          ${bars.length >= MAX_ACTION_BARS ? 'disabled' : ''}
+        >
+          + Add Action Bar (${bars.length}/${MAX_ACTION_BARS})
+        </button>
       </div>
 
       ${mainAttackBarHtml}
@@ -3391,6 +3435,14 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       </div>
     `;
   }
+
+  container.querySelectorAll<HTMLButtonElement>('[data-abilities-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      dismissEquipTooltip('spells');
+      const next = btn.dataset.abilitiesTab as AbilitiesTabMode;
+      if (next) ctx.onSetAbilitiesTab(next);
+    });
+  });
 
   container.querySelectorAll<HTMLButtonElement>('[data-select-slot]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -3441,18 +3493,374 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       if (attackId) ctx.send({ type: 'set_basic_attack', attackId });
     });
   });
+}
 
-  container.querySelector<HTMLButtonElement>('[data-goto-ability-tree]')?.addEventListener('click', () => {
-    ctx.onSetTalentsTab('tree');
-    ctx.onOpenModal?.('talents');
-  });
+function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHtml: string): void {
+  const { player } = ctx;
+  const cls = CLASS_DEFS[player.classId];
+  const instructor = JOB_INSTRUCTOR_INFO[player.classId];
+  const unspentSp = Math.max(0, Math.floor(player.unspentSp ?? 0));
+  const jobTier = getPlayerJobTier(player);
+  const subDef = player.subClass ? SUBCLASS_DEFS[player.subClass] : null;
+  const spScroll = player.inventory.find((i) => i.templateId === 'sp_reset_scroll');
 
-  container.querySelectorAll<HTMLButtonElement>('[data-goto-jobs-tab]').forEach((btn) => {
+  if (lastTreePlayerId !== player.id) {
+    lastTreePlayerId = player.id;
+    treeTierTab = null;
+  }
+
+  const tier1Locked = jobTier < 1;
+  const tier2Locked = jobTier < 2 || !subDef;
+  const maxUnlockedTier: JobTier = !tier2Locked ? 2 : !tier1Locked ? 1 : 0;
+  const rawTier: JobTier = treeTierTab ?? maxUnlockedTier;
+  const activeTreeTier: JobTier = (rawTier > maxUnlockedTier ? maxUnlockedTier : rawTier) as JobTier;
+  if (treeTierTab !== null && treeTierTab > maxUnlockedTier) {
+    treeTierTab = maxUnlockedTier;
+  }
+
+  if (activeEquipTooltipOwner === 'spells' && activeEquipTooltipKey && !activeEquipTooltipKey.startsWith('tree-node:')) {
+    dismissEquipTooltip('spells');
+  }
+
+  const starterBranches = getSkillBranchesForTier(player.classId, 0);
+  const firstJobBranches = getSkillBranchesForTier(player.classId, 1);
+  const secondJobBranches = getSkillBranchesForTier(player.classId, 2, player.subClass);
+  const allVisibleBranches = [...starterBranches, ...firstJobBranches, ...secondJobBranches];
+  const tierBranches =
+    activeTreeTier === 0 ? starterBranches : activeTreeTier === 1 ? firstJobBranches : secondJobBranches;
+  const allNodes = getSkillNodesForClass(player.classId, player.subClass);
+
+  const spent0 = getTierPointsSpent(player, 0);
+  const max0 = getTierMaxPoints(player.classId, 0);
+  const spent1 = getTierPointsSpent(player, 1);
+  const max1 = getTierMaxPoints(player.classId, 1);
+  const spent2 = getTierPointsSpent(player, 2);
+  const max2 = subDef ? getTierMaxPoints(player.classId, 2, subDef.id) : 14;
+
+  const openTreeNodeTooltip = (nodeId: string, anchorEl: HTMLElement): void => {
+    const node = allNodes.find((n) => n.id === nodeId);
+    if (!node) return;
+    const br = allVisibleBranches.find((b) => b.id === node.branchId);
+    const accent = br?.accent ?? '#f2c15a';
+    const vis = getSkillNodeVisual(node.id, accent);
+    const rank = getSkillRank(player, node.id);
+    const check = canAllocateSkillNode(player, node.id);
+    const maxed = rank >= node.maxRank;
+    const rival = node.exclusiveGroup
+      ? allNodes.find((other) => other.id !== node.id && other.exclusiveGroup === node.exclusiveGroup)
+      : undefined;
+    const lockedByRival = Boolean(rival && rank === 0 && getSkillRank(player, rival.id) > 0);
+    const spentInBranch = getBranchPointsSpent(player, node.branchId);
+    const kindLabel = node.kind === 'mutator' ? 'MUTATOR RUNE' : node.kind === 'passive' ? 'PASSIVE' : 'MASTERY';
+    const pips = Array.from(
+      { length: node.maxRank },
+      (_, i) => `<span class="rank-pip${i < rank ? ' filled' : ''}"></span>`
+    ).join('');
+    inspectedTreeNodeId = nodeId;
+
+    const html = `
+      <div class="equip-tooltip-head">
+        <span class="tree-node-socket tree-tt-socket is-${node.kind}" style="--node-bg:${vis.bg}; --node-bg2:${vis.bg2}; --node-rim:${vis.rim}; --node-fg:${vis.fg};">
+          ${vis.iconSvg}
+        </span>
+        <div class="equip-tooltip-title-col">
+          <div class="equip-tooltip-title-row">
+            <strong style="color:${accent}">${esc(node.name)}</strong>
+            <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+          </div>
+          <div class="equip-tooltip-badges">
+            <span class="item-rarity-pill" style="color:${node.kind === 'mutator' ? '#f4b860' : node.kind === 'passive' ? '#7dd3fc' : '#fde68a'};">${kindLabel}</span>
+            <span class="item-rarity-pill">Rank ${rank}/${node.maxRank}</span>
+            ${br ? `<span class="item-rarity-pill">${esc(br.name)}</span>` : ''}
+          </div>
+        </div>
+      </div>
+      <div class="tree-tt-pips-row">
+        <div class="rank-pips">${pips}</div>
+        <span class="tree-tt-req${spentInBranch >= node.reqBranchPoints ? ' is-met' : ''}">${
+          node.reqBranchPoints > 0
+            ? `1 pt/rank • Req ${node.reqBranchPoints} pt${node.reqBranchPoints === 1 ? '' : 's'} (${spentInBranch}/${node.reqBranchPoints})`
+            : '1 pt/rank • Base Tier'
+        }</span>
+      </div>
+      <div class="equip-tooltip-stats">${esc(node.description)}</div>
+      ${rival ? `<div class="tree-tt-exclusive-note">Exclusive choice with <strong>${esc(rival.name)}</strong></div>` : ''}
+      <div class="equip-tooltip-actions">
+        ${
+          maxed
+            ? '<span class="skill-node-state state-active">MAX RANK ACTIVE ✓</span>'
+            : lockedByRival
+              ? `<span class="skill-node-state state-locked">EXCLUSIVE • LOCKED</span>`
+              : check.ok
+                ? `<button type="button" class="btn-primary btn-xs" data-alloc-sp="${node.id}">${
+                    node.kind === 'mutator' ? 'Unlock Mutator (1 Pt)' : `+1 Rank • 1 Pt (${unspentSp} left)`
+                  }</button>`
+                : `<span class="tree-tt-lock-reason">${esc(check.reason ?? 'Requirements not met')}</span>`
+        }
+      </div>`;
+
+    mountAnchoredTooltip({
+      owner: 'spells',
+      key: `tree-node:${nodeId}`,
+      anchorEl,
+      html,
+      borderColor: maxed ? '#4ade80' : accent,
+      preferredSide: 'right',
+      ariaLabel: node.name,
+      bindEvents: (tooltipEl) => {
+        tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+          dismissEquipTooltip('spells');
+        });
+        tooltipEl.querySelector<HTMLButtonElement>('[data-alloc-sp]')?.addEventListener('click', () => {
+          ctx.send({ type: 'allocate_sp', nodeId: node.id });
+        });
+      }
+    });
+  };
+
+  const branchCols = tierBranches
+    .map((br) => {
+      const spentInBranch = getBranchPointsSpent(player, br.id);
+      const maxInBranch = getBranchMaxPoints(br.id);
+      const nodes = allNodes.filter((n) => n.branchId === br.id);
+      const mastery = nodes.find((n) => n.kind === 'mastery');
+      const mutators = nodes.filter((n) => n.kind === 'mutator');
+      const mutLeft = mutators[0];
+      const mutRight = mutators[1];
+      const passive = nodes.find((n) => n.kind === 'passive');
+
+      const lockedByJob = br.jobTier > jobTier;
+      const lockedBySub = Boolean(br.requiredSubClass && br.requiredSubClass !== player.subClass);
+      const lockedByLevel = (br.unlockLevel ?? 1) > player.level;
+      const branchLocked = lockedByJob || lockedBySub || lockedByLevel;
+
+      const branchPillHtml = lockedByJob
+        ? `<span class="branch-pts-pill is-locked">${br.jobTier === 1 ? '1st Job' : '2nd Job'}</span>`
+        : lockedBySub && br.requiredSubClass
+          ? `<span class="branch-pts-pill is-locked">${esc(SUBCLASS_DEFS[br.requiredSubClass].badge)}</span>`
+          : lockedByLevel
+            ? `<span class="branch-pts-pill is-locked">Lv.${br.unlockLevel}</span>`
+            : `<span class="branch-pts-pill${spentInBranch >= maxInBranch ? ' is-maxed' : ''}">${spentInBranch}/${maxInBranch}</span>`;
+
+      const masteryRank = mastery ? getSkillRank(player, mastery.id) : 0;
+      const mutLeftRank = mutLeft ? getSkillRank(player, mutLeft.id) : 0;
+      const mutRightRank = mutRight ? getSkillRank(player, mutRight.id) : 0;
+      const passiveRank = passive ? getSkillRank(player, passive.id) : 0;
+
+      const stemTopState = masteryRank > 0 ? 'is-active' : 'is-locked';
+      const forkLeftState =
+        mutLeftRank > 0
+          ? 'is-active'
+          : mutRightRank > 0
+            ? 'is-rival'
+            : spentInBranch >= 1
+              ? 'is-ready'
+              : 'is-locked';
+      const forkRightState =
+        mutRightRank > 0
+          ? 'is-active'
+          : mutLeftRank > 0
+            ? 'is-rival'
+            : spentInBranch >= 1
+              ? 'is-ready'
+              : 'is-locked';
+      const mergeLeftState =
+        mutLeftRank > 0 && passiveRank > 0
+          ? 'is-active'
+          : mutLeftRank > 0 && spentInBranch >= 2
+            ? 'is-ready'
+            : mutRightRank > 0
+              ? 'is-rival'
+              : 'is-locked';
+      const mergeRightState =
+        mutRightRank > 0 && passiveRank > 0
+          ? 'is-active'
+          : mutRightRank > 0 && spentInBranch >= 2
+            ? 'is-ready'
+            : mutLeftRank > 0
+              ? 'is-rival'
+              : 'is-locked';
+      const spineBypassState =
+        spentInBranch >= 2 && mutLeftRank === 0 && mutRightRank === 0
+          ? passiveRank > 0
+            ? 'is-active'
+            : 'is-ready'
+          : 'is-hidden';
+      const stemBottomState = passiveRank > 0 ? 'is-active' : spentInBranch >= 2 ? 'is-ready' : 'is-locked';
+
+      const renderTreeNode = (node: (typeof nodes)[number], leftPct: number, topPct: number): string => {
+        const rank = getSkillRank(player, node.id);
+        const check = canAllocateSkillNode(player, node.id);
+        const maxed = rank >= node.maxRank;
+        const lockedByRival =
+          Boolean(node.exclusiveGroup) &&
+          rank === 0 &&
+          allNodes.some(
+            (other) => other.id !== node.id && other.exclusiveGroup === node.exclusiveGroup && getSkillRank(player, other.id) > 0
+          );
+        const vis = getSkillNodeVisual(node.id, br.accent);
+        const isSel = activeEquipTooltipOwner === 'spells' && inspectedTreeNodeId === node.id;
+        const statusClass = maxed
+          ? 'is-maxed'
+          : lockedByRival
+            ? 'is-rival-locked'
+            : rank > 0
+              ? check.ok
+                ? 'is-invested is-available'
+                : 'is-invested'
+              : check.ok
+                ? 'is-available'
+                : 'is-locked';
+
+        return `
+          <button
+            type="button"
+            class="tree-node-btn ${statusClass}${isSel ? ' is-selected' : ''}"
+            data-tree-node="${node.id}"
+            data-node-kind="${node.kind}"
+            data-tt-anchor="1"
+            data-tt-owner="spells"
+            style="left:${leftPct}%; top:${topPct}%; --node-bg:${vis.bg}; --node-bg2:${vis.bg2}; --node-rim:${vis.rim}; --node-fg:${vis.fg}; --branch-accent:${br.accent};"
+            title="${esc(node.name)} (${rank}/${node.maxRank})"
+            aria-label="${esc(node.name)} (${rank}/${node.maxRank})"
+          >
+            <span class="tree-node-socket is-${node.kind}">
+              ${vis.iconSvg}
+              ${check.ok && !maxed ? '<span class="tree-node-plus" aria-hidden="true">+</span>' : ''}
+              ${lockedByRival ? '<span class="tree-node-rival-x" aria-hidden="true">✕</span>' : ''}
+              <span class="tree-node-rank-pill">${rank}/${node.maxRank}</span>
+            </span>
+            <span class="tree-node-label">${esc(vis.short)}</span>
+          </button>`;
+      };
+
+      return `
+        <div class="ability-tree-branch${branchLocked ? ' is-branch-locked' : ''}" style="--branch-accent:${br.accent};">
+          <div class="ability-tree-branch-head">
+            <strong class="ability-tree-branch-title" style="color:${br.accent}">${esc(br.name)}</strong>
+            ${branchPillHtml}
+          </div>
+          <div class="ability-tree-stage">
+            <svg class="ability-tree-edges" viewBox="0 0 160 220" preserveAspectRatio="none" aria-hidden="true">
+              <path class="tree-edge ${stemTopState}" d="M 80 29 L 80 72" />
+              <path class="tree-edge ${forkLeftState}" d="M 80 72 C 80 86, 40 78, 40 100" />
+              <path class="tree-edge ${forkRightState}" d="M 80 72 C 80 86, 120 78, 120 100" />
+              <line class="tree-edge-or-line" x1="60" y1="100" x2="100" y2="100" />
+              <path class="tree-edge tree-edge-bypass ${spineBypassState}" d="M 80 72 L 80 138" />
+              <path class="tree-edge ${mergeLeftState}" d="M 40 100 C 40 126, 80 122, 80 138" />
+              <path class="tree-edge ${mergeRightState}" d="M 120 100 C 120 126, 80 122, 80 138" />
+              <path class="tree-edge ${stemBottomState}" d="M 80 138 L 80 170" />
+            </svg>
+            <span class="tree-or-pill" style="left:50%; top:45.5%;">OR</span>
+            ${mastery ? renderTreeNode(mastery, 50, 16.5) : ''}
+            ${mutLeft ? renderTreeNode(mutLeft, 25, 49) : ''}
+            ${mutRight ? renderTreeNode(mutRight, 75, 49) : ''}
+            ${passive ? renderTreeNode(passive, 50, 81) : ''}
+          </div>
+        </div>`;
+    })
+    .join('');
+
+  const gridColsClass = tierBranches.length <= 2 || tierBranches.length === 4 ? ' is-cols-2' : '';
+  const tierSubtitle =
+    activeTreeTier === 0
+      ? 'Starter Trees (Lv.1–9) • 20 pts max'
+      : activeTreeTier === 1
+        ? `${cls.name} 1st Job Trees (Lv.10–29) • 42 pts max`
+        : `${subDef ? subDef.name : '2nd Job'} Trees (Lv.30+) • ${max2} pts max`;
+
+  container.innerHTML = `
+    ${tabsHtml}
+    <div class="talents-body">
+      <div class="talents-banner ability-tree-top-bar">
+        <div>
+          <div class="talents-banner-title">Ability Points: <strong style="color:#c084fc">${unspentSp}</strong></div>
+          <div class="talents-banner-sub">${esc(tierSubtitle)} • +2 pts every level</div>
+        </div>
+        <div class="talents-banner-actions">
+          ${spScroll ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-sp-reset">Reset (×${spScroll.quantity})</button>` : '<span class="talents-hint-pill">Reset Scroll at Quartermaster</span>'}
+        </div>
+      </div>
+      <div class="ability-tree-tier-tabs" role="tablist" aria-label="Ability Tree Job Tier">
+        <button type="button" role="tab" class="ability-tree-tier-btn${activeTreeTier === 0 ? ' active' : ''}" data-tree-tier="0">
+          <span>Starter</span>
+          <span class="ability-tree-tier-count">${spent0}/${max0}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="ability-tree-tier-btn${activeTreeTier === 1 ? ' active' : ''}${tier1Locked ? ' is-tier-locked' : ''}"
+          data-tree-tier="1"
+          ${tier1Locked ? `disabled aria-disabled="true" title="Unlock 1st Job (${esc(cls.name)}) at Lv.${FIRST_JOB_UNLOCK_LEVEL} via ${esc(instructor.shortName)} in ${esc(instructor.hall)}"` : ''}
+        >
+          <span>1st Job</span>
+          <span class="ability-tree-tier-count">${tier1Locked ? `${TREE_TIER_LOCK_SVG}Lv.${FIRST_JOB_UNLOCK_LEVEL}` : `${spent1}/${max1}`}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="ability-tree-tier-btn${activeTreeTier === 2 ? ' active' : ''}${tier2Locked ? ' is-tier-locked' : ''}"
+          data-tree-tier="2"
+          ${tier2Locked ? `disabled aria-disabled="true" title="Unlock 2nd Job at Lv.${SUBCLASS_UNLOCK_LEVEL} via ${esc(instructor.shortName)} in ${esc(instructor.hall)}"` : ''}
+        >
+          <span>2nd Job</span>
+          <span class="ability-tree-tier-count">${tier2Locked ? `${TREE_TIER_LOCK_SVG}Lv.${SUBCLASS_UNLOCK_LEVEL}` : `${spent2}/${max2}`}</span>
+        </button>
+      </div>
+      <div class="ability-tree-grid${gridColsClass}">${branchCols}</div>
+    </div>
+  `;
+
+  bindEquipTooltipScrollDismiss(container, 'spells');
+
+  container.querySelectorAll<HTMLButtonElement>('[data-abilities-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      ctx.onSetTalentsTab('job');
-      ctx.onOpenModal?.('talents');
+      dismissEquipTooltip('spells');
+      const next = btn.dataset.abilitiesTab as AbilitiesTabMode;
+      if (next) ctx.onSetAbilitiesTab(next);
     });
   });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-tree-tier]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.disabled) return;
+      const nextTier = Number(btn.dataset.treeTier) as JobTier;
+      if (nextTier > maxUnlockedTier) return;
+      dismissEquipTooltip('spells');
+      if (nextTier === 0 || nextTier === 1 || nextTier === 2) {
+        treeTierTab = nextTier;
+        renderSpells(container, ctx);
+      }
+    });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-use-sp-reset')?.addEventListener('click', () => {
+    if (spScroll) {
+      dismissEquipTooltip('spells');
+      ctx.send({ type: 'use_item', itemId: spScroll.id });
+    }
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-tree-node]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nodeId = btn.dataset.treeNode;
+      if (!nodeId) return;
+      if (activeEquipTooltipOwner === 'spells' && activeEquipTooltipKey === `tree-node:${nodeId}`) {
+        dismissEquipTooltip('spells');
+      } else {
+        openTreeNodeTooltip(nodeId, btn);
+      }
+    });
+  });
+
+  if (activeEquipTooltipOwner === 'spells' && inspectedTreeNodeId) {
+    const anchor = container.querySelector<HTMLButtonElement>(`[data-tree-node="${inspectedTreeNodeId}"]`);
+    if (anchor) {
+      openTreeNodeTooltip(inspectedTreeNodeId, anchor);
+    } else {
+      dismissEquipTooltip('spells');
+    }
+  }
 }
 
 function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
@@ -7455,67 +7863,35 @@ function renderQuestComplete(container: HTMLElement, ctx: ModalContext): void {
 }
 
 function renderTalents(container: HTMLElement, ctx: ModalContext): void {
-  const { player, talentsTab } = ctx;
-  const cls = CLASS_DEFS[player.classId];
+  const { player } = ctx;
   const stats = computePlayerStats(player);
   const core = getPlayerCoreStats(player);
   const unspentAp = Math.max(0, Math.floor(player.unspentAp ?? 0));
-  const unspentSp = Math.max(0, Math.floor(player.unspentSp ?? 0));
-  const jobTier = getPlayerJobTier(player);
-  const canAdvanceFirstJob = jobTier < 1 && player.level >= FIRST_JOB_UNLOCK_LEVEL;
-  const canAdvanceSecondJob = jobTier >= 1 && player.level >= SUBCLASS_UNLOCK_LEVEL && !player.subClass;
-  const canAdvanceAnyJob = canAdvanceFirstJob || canAdvanceSecondJob;
-  const subDef = player.subClass ? SUBCLASS_DEFS[player.subClass] : null;
   const apScroll = player.inventory.find((i) => i.templateId === 'ap_reset_scroll');
-  const spScroll = player.inventory.find((i) => i.templateId === 'sp_reset_scroll');
 
-  const jobTabSuffix = canAdvanceAnyJob
-    ? ' <span class="tab-badge tab-badge-gold">READY!</span>'
-    : subDef
-      ? ` • ${esc(subDef.badge)}`
-      : jobTier === 0
-        ? ` (Lv.${FIRST_JOB_UNLOCK_LEVEL})`
-        : ` (Lv.${SUBCLASS_UNLOCK_LEVEL})`;
-
-  const tabsHtml = `
-    <div class="talents-tabs" role="tablist" aria-label="Character Progression Tabs">
-      <button type="button" role="tab" class="talents-tab-btn${talentsTab === 'stats' ? ' active' : ''}" data-talents-tab="stats" id="tab-talents-stats">
-        Stats${unspentAp > 0 ? ` <span class="tab-badge">${unspentAp}</span>` : ''}
-      </button>
-      <button type="button" role="tab" class="talents-tab-btn${talentsTab === 'tree' ? ' active' : ''}" data-talents-tab="tree" id="tab-talents-tree">
-        Ability Tree${unspentSp > 0 ? ` <span class="tab-badge">${unspentSp}</span>` : ''}
-      </button>
-      <button type="button" role="tab" class="talents-tab-btn${talentsTab === 'job' ? ' active' : ''}" data-talents-tab="job" id="tab-talents-job">
-        Jobs${jobTabSuffix}
-      </button>
-    </div>
-  `;
-
-  let bodyHtml = '';
-
-  if (talentsTab === 'stats') {
-    const statRows = CORE_STAT_KEYS.map((key) => {
-      const meta = CORE_STAT_META[key];
-      const val = core[key];
-      return `
-        <div class="ap-stat-row">
-          <div class="ap-stat-left">
-            <span class="ap-stat-tag" style="border-color:${meta.color}66; color:${meta.color}">${meta.label}</span>
-            <div class="ap-stat-info">
-              <strong>${meta.fullName}</strong>
-              <span>${meta.summary}</span>
-            </div>
-          </div>
-          <div class="ap-stat-right">
-            <strong class="ap-stat-val" style="color:${meta.color}">${val}</strong>
-            <button type="button" class="btn-secondary btn-xs" data-alloc-ap="${key}:1" ${unspentAp < 1 ? 'disabled' : ''}>+1</button>
-            <button type="button" class="btn-secondary btn-xs" data-alloc-ap="${key}:5" ${unspentAp < 5 ? 'disabled' : ''}>+5</button>
+  const statRows = CORE_STAT_KEYS.map((key) => {
+    const meta = CORE_STAT_META[key];
+    const val = core[key];
+    return `
+      <div class="ap-stat-row">
+        <div class="ap-stat-left">
+          <span class="ap-stat-tag" style="border-color:${meta.color}66; color:${meta.color}">${meta.label}</span>
+          <div class="ap-stat-info">
+            <strong>${meta.fullName}</strong>
+            <span>${meta.summary}</span>
           </div>
         </div>
-      `;
-    }).join('');
+        <div class="ap-stat-right">
+          <strong class="ap-stat-val" style="color:${meta.color}">${val}</strong>
+          <button type="button" class="btn-secondary btn-xs" data-alloc-ap="${key}:1" ${unspentAp < 1 ? 'disabled' : ''}>+1</button>
+          <button type="button" class="btn-secondary btn-xs" data-alloc-ap="${key}:5" ${unspentAp < 5 ? 'disabled' : ''}>+5</button>
+        </div>
+      </div>
+    `;
+  }).join('');
 
-    bodyHtml = `
+  container.innerHTML = `
+    <div class="talents-body">
       <div class="talents-banner">
         <div>
           <div class="talents-banner-title">Available Stat Points: <strong style="color:var(--gold-bright)">${unspentAp}</strong></div>
@@ -7542,431 +7918,218 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
           <div class="stat-box"><span>MAX HP / MP</span><strong>${stats.maxHp} / ${stats.maxMp}</strong></div>
         </div>
       </div>
-    `;
-  } else if (talentsTab === 'tree') {
-    if (lastTreePlayerId !== player.id) {
-      lastTreePlayerId = player.id;
-      treeTierTab = null;
-    }
-    const activeTreeTier: JobTier = treeTierTab ?? jobTier;
-    const starterBranches = getSkillBranchesForTier(player.classId, 0);
-    const firstJobBranches = getSkillBranchesForTier(player.classId, 1);
-    const secondJobBranches = getSkillBranchesForTier(player.classId, 2, player.subClass);
-    const allVisibleBranches = [...starterBranches, ...firstJobBranches, ...secondJobBranches];
-    const tierBranches =
-      activeTreeTier === 0 ? starterBranches : activeTreeTier === 1 ? firstJobBranches : secondJobBranches;
-    const allNodes = getSkillNodesForClass(player.classId, player.subClass);
+    </div>
+  `;
 
-    const spent0 = getTierPointsSpent(player, 0);
-    const max0 = getTierMaxPoints(player.classId, 0);
-    const spent1 = getTierPointsSpent(player, 1);
-    const max1 = getTierMaxPoints(player.classId, 1);
-    const spent2 = getTierPointsSpent(player, 2);
-    const max2 = subDef ? getTierMaxPoints(player.classId, 2, subDef.id) : 14;
+  container.querySelectorAll<HTMLButtonElement>('[data-alloc-ap]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [stat, amtStr] = (btn.dataset.allocAp ?? '').split(':');
+      if (!stat) return;
+      ctx.send({ type: 'allocate_ap', stat: stat as CoreStatKey, amount: Number(amtStr) || 1 });
+    });
+  });
 
-    const openTreeNodeTooltip = (nodeId: string, anchorEl: HTMLElement): void => {
-      const node = allNodes.find((n) => n.id === nodeId);
-      if (!node) return;
-      const br = allVisibleBranches.find((b) => b.id === node.branchId);
-      const accent = br?.accent ?? '#f2c15a';
-      const vis = getSkillNodeVisual(node.id, accent);
-      const rank = getSkillRank(player, node.id);
-      const check = canAllocateSkillNode(player, node.id);
-      const maxed = rank >= node.maxRank;
-      const rival = node.exclusiveGroup
-        ? allNodes.find((other) => other.id !== node.id && other.exclusiveGroup === node.exclusiveGroup)
-        : undefined;
-      const lockedByRival = Boolean(rival && rank === 0 && getSkillRank(player, rival.id) > 0);
-      const spentInBranch = getBranchPointsSpent(player, node.branchId);
-      const kindLabel = node.kind === 'mutator' ? 'MUTATOR RUNE' : node.kind === 'passive' ? 'PASSIVE' : 'MASTERY';
-      const pips = Array.from(
-        { length: node.maxRank },
-        (_, i) => `<span class="rank-pip${i < rank ? ' filled' : ''}"></span>`
-      ).join('');
-      inspectedTreeNodeId = nodeId;
+  container.querySelector<HTMLButtonElement>('#btn-auto-ap')?.addEventListener('click', () => {
+    ctx.send({ type: 'auto_allocate_ap' });
+  });
 
-      const html = `
-        <div class="equip-tooltip-head">
-          <span class="tree-node-socket tree-tt-socket is-${node.kind}" style="--node-bg:${vis.bg}; --node-bg2:${vis.bg2}; --node-rim:${vis.rim}; --node-fg:${vis.fg};">
-            ${vis.iconSvg}
-          </span>
-          <div class="equip-tooltip-title-col">
-            <div class="equip-tooltip-title-row">
-              <strong style="color:${accent}">${esc(node.name)}</strong>
-              <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
-            </div>
-            <div class="equip-tooltip-badges">
-              <span class="item-rarity-pill" style="color:${node.kind === 'mutator' ? '#f4b860' : node.kind === 'passive' ? '#7dd3fc' : '#fde68a'};">${kindLabel}</span>
-              <span class="item-rarity-pill">Rank ${rank}/${node.maxRank}</span>
-              ${br ? `<span class="item-rarity-pill">${esc(br.name)}</span>` : ''}
-            </div>
-          </div>
-        </div>
-        <div class="tree-tt-pips-row">
-          <div class="rank-pips">${pips}</div>
-          <span class="tree-tt-req${spentInBranch >= node.reqBranchPoints ? ' is-met' : ''}">${
-            node.reqBranchPoints > 0
-              ? `1 pt/rank • Req ${node.reqBranchPoints} pt${node.reqBranchPoints === 1 ? '' : 's'} (${spentInBranch}/${node.reqBranchPoints})`
-              : '1 pt/rank • Base Tier'
-          }</span>
-        </div>
-        <div class="equip-tooltip-stats">${esc(node.description)}</div>
-        ${rival ? `<div class="tree-tt-exclusive-note">Exclusive choice with <strong>${esc(rival.name)}</strong></div>` : ''}
-        <div class="equip-tooltip-actions">
-          ${
-            maxed
-              ? '<span class="skill-node-state state-active">MAX RANK ACTIVE ✓</span>'
-              : lockedByRival
-                ? `<span class="skill-node-state state-locked">EXCLUSIVE • LOCKED</span>`
-                : check.ok
-                  ? `<button type="button" class="btn-primary btn-xs" data-alloc-sp="${node.id}">${
-                      node.kind === 'mutator' ? 'Unlock Mutator (1 Pt)' : `+1 Rank • 1 Pt (${unspentSp} left)`
-                    }</button>`
-                  : `<span class="tree-tt-lock-reason">${esc(check.reason ?? 'Requirements not met')}</span>`
-          }
-        </div>`;
+  container.querySelector<HTMLButtonElement>('#btn-use-ap-reset')?.addEventListener('click', () => {
+    if (apScroll) ctx.send({ type: 'use_item', itemId: apScroll.id });
+  });
+}
 
-      mountAnchoredTooltip({
-        owner: 'talents',
-        key: `tree-node:${nodeId}`,
-        anchorEl,
-        html,
-        borderColor: maxed ? '#4ade80' : accent,
-        preferredSide: 'right',
-        ariaLabel: node.name,
-        bindEvents: (tooltipEl) => {
-          tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
-            dismissEquipTooltip('talents');
-          });
-          tooltipEl.querySelector<HTMLButtonElement>('[data-alloc-sp]')?.addEventListener('click', () => {
-            ctx.send({ type: 'allocate_sp', nodeId: node.id });
-          });
-        }
-      });
-    };
+function getClassIdForJobInstructor(npc: NpcState | null, fallbackClass: ClassId): ClassId {
+  if (!npc) return fallbackClass;
+  if (npc.id === 'npc_instructor_knight' || npc.sprite === 'npc_instructor_knight') return 'knight';
+  if (npc.id === 'npc_instructor_wizard' || npc.sprite === 'npc_instructor_wizard') return 'wizard';
+  if (npc.id === 'npc_instructor_ranger' || npc.sprite === 'npc_instructor_ranger') return 'ranger';
+  return fallbackClass;
+}
 
-    (container as HTMLElement & { __openTreeNodeTooltip?: (nodeId: string, el: HTMLElement) => void }).__openTreeNodeTooltip =
-      openTreeNodeTooltip;
+function renderJobInstructor(container: HTMLElement, ctx: ModalContext): void {
+  const { player, activeJobInstructor } = ctx;
+  const viewClassId = getClassIdForJobInstructor(activeJobInstructor, player.classId);
+  const isOwnClass = viewClassId === player.classId;
+  const cls = CLASS_DEFS[viewClassId];
+  const ownCls = CLASS_DEFS[player.classId];
+  const ownInstructor = JOB_INSTRUCTOR_INFO[player.classId];
+  const viewInstructor = JOB_INSTRUCTOR_INFO[viewClassId];
+  const jobTier = getPlayerJobTier(player);
+  const subDef = player.subClass ? SUBCLASS_DEFS[player.subClass] : null;
+  const canAdvanceFirstJob = isOwnClass && jobTier < 1 && player.level >= FIRST_JOB_UNLOCK_LEVEL;
+  const canAdvanceSecondJob =
+    isOwnClass && jobTier >= 1 && player.level >= SUBCLASS_UNLOCK_LEVEL && !player.subClass;
+  const firstJobDone = isOwnClass && jobTier >= 1;
+  const secondJobUnlocked = isOwnClass && firstJobDone && player.level >= SUBCLASS_UNLOCK_LEVEL;
 
-    const branchCols = tierBranches
-      .map((br) => {
-        const spentInBranch = getBranchPointsSpent(player, br.id);
-        const maxInBranch = getBranchMaxPoints(br.id);
-        const nodes = allNodes.filter((n) => n.branchId === br.id);
-        const mastery = nodes.find((n) => n.kind === 'mastery');
-        const mutators = nodes.filter((n) => n.kind === 'mutator');
-        const mutLeft = mutators[0];
-        const mutRight = mutators[1];
-        const passive = nodes.find((n) => n.kind === 'passive');
+  const npcSpriteKey = activeJobInstructor?.sprite ?? viewInstructor.npcId;
+  const npcPortraitUrl = ctx.getNpcSpriteUrl(npcSpriteKey);
+  const npcName = activeJobInstructor?.name ?? viewInstructor.name;
+  const npcQuote =
+    activeJobInstructor?.dialogue ??
+    `Train hard to unlock your Level ${FIRST_JOB_UNLOCK_LEVEL} 1st Job and Level ${SUBCLASS_UNLOCK_LEVEL} 2nd Job specialization!`;
 
-        const lockedByJob = br.jobTier > jobTier;
-        const lockedBySub = Boolean(br.requiredSubClass && br.requiredSubClass !== player.subClass);
-        const lockedByLevel = (br.unlockLevel ?? 1) > player.level;
-        const branchLocked = lockedByJob || lockedBySub || lockedByLevel;
-
-        const branchPillHtml = lockedByJob
-          ? `<span class="branch-pts-pill is-locked">${br.jobTier === 1 ? '1st Job' : '2nd Job'}</span>`
-          : lockedBySub && br.requiredSubClass
-            ? `<span class="branch-pts-pill is-locked">${esc(SUBCLASS_DEFS[br.requiredSubClass].badge)}</span>`
-            : lockedByLevel
-              ? `<span class="branch-pts-pill is-locked">Lv.${br.unlockLevel}</span>`
-              : `<span class="branch-pts-pill${spentInBranch >= maxInBranch ? ' is-maxed' : ''}">${spentInBranch}/${maxInBranch}</span>`;
-
-        const masteryRank = mastery ? getSkillRank(player, mastery.id) : 0;
-        const mutLeftRank = mutLeft ? getSkillRank(player, mutLeft.id) : 0;
-        const mutRightRank = mutRight ? getSkillRank(player, mutRight.id) : 0;
-        const passiveRank = passive ? getSkillRank(player, passive.id) : 0;
-
-        const stemTopState = masteryRank > 0 ? 'is-active' : 'is-locked';
-        const forkLeftState =
-          mutLeftRank > 0
-            ? 'is-active'
-            : mutRightRank > 0
-              ? 'is-rival'
-              : spentInBranch >= 1
-                ? 'is-ready'
-                : 'is-locked';
-        const forkRightState =
-          mutRightRank > 0
-            ? 'is-active'
-            : mutLeftRank > 0
-              ? 'is-rival'
-              : spentInBranch >= 1
-                ? 'is-ready'
-                : 'is-locked';
-        const mergeLeftState =
-          mutLeftRank > 0 && passiveRank > 0
-            ? 'is-active'
-            : mutLeftRank > 0 && spentInBranch >= 2
-              ? 'is-ready'
-              : mutRightRank > 0
-                ? 'is-rival'
-                : 'is-locked';
-        const mergeRightState =
-          mutRightRank > 0 && passiveRank > 0
-            ? 'is-active'
-            : mutRightRank > 0 && spentInBranch >= 2
-              ? 'is-ready'
-              : mutLeftRank > 0
-                ? 'is-rival'
-                : 'is-locked';
-        const spineBypassState =
-          spentInBranch >= 2 && mutLeftRank === 0 && mutRightRank === 0
-            ? passiveRank > 0
-              ? 'is-active'
-              : 'is-ready'
-            : 'is-hidden';
-        const stemBottomState = passiveRank > 0 ? 'is-active' : spentInBranch >= 2 ? 'is-ready' : 'is-locked';
-
-        const renderTreeNode = (node: (typeof nodes)[number], leftPct: number, topPct: number): string => {
-          const rank = getSkillRank(player, node.id);
-          const check = canAllocateSkillNode(player, node.id);
-          const maxed = rank >= node.maxRank;
-          const lockedByRival =
-            Boolean(node.exclusiveGroup) &&
-            rank === 0 &&
-            allNodes.some(
-              (other) => other.id !== node.id && other.exclusiveGroup === node.exclusiveGroup && getSkillRank(player, other.id) > 0
-            );
-          const vis = getSkillNodeVisual(node.id, br.accent);
-          const isSel = activeEquipTooltipOwner === 'talents' && inspectedTreeNodeId === node.id;
-          const statusClass = maxed
-            ? 'is-maxed'
-            : lockedByRival
-              ? 'is-rival-locked'
-              : rank > 0
-                ? check.ok
-                  ? 'is-invested is-available'
-                  : 'is-invested'
-                : check.ok
-                  ? 'is-available'
-                  : 'is-locked';
-
-          return `
-            <button
-              type="button"
-              class="tree-node-btn ${statusClass}${isSel ? ' is-selected' : ''}"
-              data-tree-node="${node.id}"
-              data-node-kind="${node.kind}"
-              data-tt-anchor="1"
-              data-tt-owner="talents"
-              style="left:${leftPct}%; top:${topPct}%; --node-bg:${vis.bg}; --node-bg2:${vis.bg2}; --node-rim:${vis.rim}; --node-fg:${vis.fg}; --branch-accent:${br.accent};"
-              title="${esc(node.name)} (${rank}/${node.maxRank})"
-              aria-label="${esc(node.name)} (${rank}/${node.maxRank})"
-            >
-              <span class="tree-node-socket is-${node.kind}">
-                ${vis.iconSvg}
-                ${check.ok && !maxed ? '<span class="tree-node-plus" aria-hidden="true">+</span>' : ''}
-                ${lockedByRival ? '<span class="tree-node-rival-x" aria-hidden="true">✕</span>' : ''}
-                <span class="tree-node-rank-pill">${rank}/${node.maxRank}</span>
-              </span>
-              <span class="tree-node-label">${esc(vis.short)}</span>
-            </button>`;
-        };
-
-        return `
-          <div class="ability-tree-branch${branchLocked ? ' is-branch-locked' : ''}" style="--branch-accent:${br.accent};">
-            <div class="ability-tree-branch-head">
-              <strong class="ability-tree-branch-title" style="color:${br.accent}">${esc(br.name)}</strong>
-              ${branchPillHtml}
-            </div>
-            <div class="ability-tree-stage">
-              <svg class="ability-tree-edges" viewBox="0 0 160 220" preserveAspectRatio="none" aria-hidden="true">
-                <path class="tree-edge ${stemTopState}" d="M 80 29 L 80 72" />
-                <path class="tree-edge ${forkLeftState}" d="M 80 72 C 80 86, 40 78, 40 100" />
-                <path class="tree-edge ${forkRightState}" d="M 80 72 C 80 86, 120 78, 120 100" />
-                <line class="tree-edge-or-line" x1="60" y1="100" x2="100" y2="100" />
-                <path class="tree-edge tree-edge-bypass ${spineBypassState}" d="M 80 72 L 80 138" />
-                <path class="tree-edge ${mergeLeftState}" d="M 40 100 C 40 126, 80 122, 80 138" />
-                <path class="tree-edge ${mergeRightState}" d="M 120 100 C 120 126, 80 122, 80 138" />
-                <path class="tree-edge ${stemBottomState}" d="M 80 138 L 80 170" />
-              </svg>
-              <span class="tree-or-pill" style="left:50%; top:45.5%;">OR</span>
-              ${mastery ? renderTreeNode(mastery, 50, 16.5) : ''}
-              ${mutLeft ? renderTreeNode(mutLeft, 25, 49) : ''}
-              ${mutRight ? renderTreeNode(mutRight, 75, 49) : ''}
-              ${passive ? renderTreeNode(passive, 50, 81) : ''}
-            </div>
-          </div>`;
-      })
-      .join('');
-
-    const gridColsClass = tierBranches.length <= 2 || tierBranches.length === 4 ? ' is-cols-2' : '';
-    const tierSubtitle =
-      activeTreeTier === 0
-        ? 'Starter Trees (Lv.1–9) • 20 pts max'
-        : activeTreeTier === 1
-          ? `${cls.name} 1st Job Trees (Lv.10–29) • 42 pts max`
-          : `${subDef ? subDef.name : '2nd Job'} Trees (Lv.30+) • ${max2} pts max`;
-
-    bodyHtml = `
-      <div class="talents-banner ability-tree-top-bar">
-        <div>
-          <div class="talents-banner-title">Ability Points: <strong style="color:#c084fc">${unspentSp}</strong></div>
-          <div class="talents-banner-sub">${esc(tierSubtitle)} • +2 pts every level</div>
-        </div>
-        <div class="talents-banner-actions">
-          ${spScroll ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-sp-reset">Reset (×${spScroll.quantity})</button>` : '<span class="talents-hint-pill">Reset Scroll at Quartermaster</span>'}
-        </div>
+  const heroHtml = `
+    <div class="job-instructor-hero" style="border-color:${cls.accentColor}66;">
+      <div class="job-instructor-portrait" style="border-color:${cls.accentColor}88;">
+        ${npcPortraitUrl ? `<img src="${npcPortraitUrl}" alt="" draggable="false" />` : ''}
       </div>
-      <div class="ability-tree-tier-tabs" role="tablist" aria-label="Ability Tree Job Tier">
-        <button type="button" role="tab" class="ability-tree-tier-btn${activeTreeTier === 0 ? ' active' : ''}" data-tree-tier="0">
-          <span>Starter</span>
-          <span class="ability-tree-tier-count">${spent0}/${max0}</span>
-        </button>
-        <button type="button" role="tab" class="ability-tree-tier-btn${activeTreeTier === 1 ? ' active' : ''}${jobTier < 1 ? ' is-tier-locked' : ''}" data-tree-tier="1">
-          <span>1st Job</span>
-          <span class="ability-tree-tier-count">${spent1}/${max1}</span>
-        </button>
-        <button type="button" role="tab" class="ability-tree-tier-btn${activeTreeTier === 2 ? ' active' : ''}${!subDef ? ' is-tier-locked' : ''}" data-tree-tier="2">
-          <span>2nd Job</span>
-          <span class="ability-tree-tier-count">${spent2}/${max2}</span>
-        </button>
+      <div class="job-instructor-meta">
+        <div class="job-instructor-name" style="color:${cls.accentColor}">${esc(npcName)}</div>
+        <div class="job-instructor-quote">${esc(npcQuote)}</div>
       </div>
-      <div class="ability-tree-grid${gridColsClass}">${branchCols}</div>
-    `;
-  } else {
-    const subs = getSubClassesForClass(player.classId);
-    const firstJobDone = jobTier >= 1;
-    const secondJobUnlocked = firstJobDone && player.level >= SUBCLASS_UNLOCK_LEVEL;
-    const starterWeaponTpl = ITEM_TEMPLATES[cls.starterWeaponId];
-    const beginnerWeaponTpl = ITEM_TEMPLATES[cls.beginnerWeaponId];
-    const firstJobCoreSpells = getFirstJobSpellsForClass(player.classId).filter((s) => s.unlockLevel <= FIRST_JOB_UNLOCK_LEVEL);
-    const firstJobBasic = getBasicAttacksForClass(player.classId).find((a) => a.jobTier === 1);
+    </div>
+  `;
 
-    const firstJobRewardGear =
-      player.classId === 'knight'
-        ? `${starterWeaponTpl?.name ?? 'Iron Runeblade'} + Oak Buckler`
-        : starterWeaponTpl?.name ?? 'Class Weapon';
+  const previewNoteHtml = !isOwnClass
+    ? `<div class="job-instructor-preview-note">
+         Previewing <strong>${esc(cls.name)}</strong> job paths. To advance your <strong>${esc(ownCls.name)}</strong>, visit <strong>${esc(ownInstructor.shortName)}</strong> inside Valenhold's ${esc(ownInstructor.hall)}.
+       </div>`
+    : '';
 
-    const firstJobBasicPreview = firstJobBasic
-      ? (() => {
-          const vis = getBasicAttackVisual(firstJobBasic.id);
-          return `
-            <div class="subclass-spell-row">
-              <span class="subclass-spell-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
-              <div class="subclass-spell-info">
-                <strong style="color:${vis.rim}">${esc(firstJobBasic.name)} <span class="spell-role-tag tag-main-atk">Main Attack</span> <span style="color:var(--ink-muted); font-weight:500;">(Range ${firstJobBasic.range}t)</span></strong>
-                <span>${esc(firstJobBasic.description)}</span>
-              </div>
-            </div>`;
-        })()
-      : '';
+  const subs = getSubClassesForClass(viewClassId);
+  const starterWeaponTpl = ITEM_TEMPLATES[cls.starterWeaponId];
+  const beginnerWeaponTpl = ITEM_TEMPLATES[cls.beginnerWeaponId];
+  const firstJobCoreSpells = getFirstJobSpellsForClass(viewClassId).filter((s) => s.unlockLevel <= FIRST_JOB_UNLOCK_LEVEL);
+  const firstJobBasic = getBasicAttacksForClass(viewClassId).find((a) => a.jobTier === 1);
 
-    const firstJobSpellsPreview = firstJobCoreSpells
-      .map((sp) => {
-        const vis = getAbilityVisual(sp.id);
-        const orb = vis
-          ? `<span class="subclass-spell-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>`
-          : '';
+  const firstJobRewardGear =
+    viewClassId === 'knight'
+      ? `${starterWeaponTpl?.name ?? 'Iron Runeblade'} + Oak Buckler`
+      : starterWeaponTpl?.name ?? 'Class Weapon';
+
+  const firstJobBasicPreview = firstJobBasic
+    ? (() => {
+        const vis = getBasicAttackVisual(firstJobBasic.id);
         return `
           <div class="subclass-spell-row">
-            ${orb}
+            <span class="subclass-spell-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
             <div class="subclass-spell-info">
-              <strong style="color:${sp.color}">${esc(sp.name)} <span style="color:var(--ink-muted); font-weight:500;">(${sp.mpCost} MP • ${(sp.cooldownMs / 1000).toFixed(1)}s)</span></strong>
-              <span>${esc(sp.description)}</span>
+              <strong style="color:${vis.rim}">${esc(firstJobBasic.name)} <span class="spell-role-tag tag-main-atk">Main Attack</span> <span style="color:var(--ink-muted); font-weight:500;">(Range ${firstJobBasic.range}t)</span></strong>
+              <span>${esc(firstJobBasic.description)}</span>
             </div>
           </div>`;
-      })
-      .join('');
+      })()
+    : '';
 
-    const firstJobCardHtml = `
-      <div class="first-job-card${firstJobDone ? ' is-chosen' : canAdvanceFirstJob ? ' is-ready' : ''}" style="border-color:${firstJobDone ? cls.accentColor : canAdvanceFirstJob ? '#fde047' : `${cls.accentColor}55`}">
-        <div class="subclass-card-head">
-          <div class="item-icon-tile item-icon-tile-sm" style="border-color:${cls.accentColor}88;">
-            <img src="${getItemSpriteDataUrl(cls.starterWeaponId)}" alt="" class="item-sprite-img" draggable="false" />
+  const firstJobSpellsPreview = firstJobCoreSpells
+    .map((sp) => {
+      const vis = getAbilityVisual(sp.id);
+      const orb = vis
+        ? `<span class="subclass-spell-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>`
+        : '';
+      return `
+        <div class="subclass-spell-row">
+          ${orb}
+          <div class="subclass-spell-info">
+            <strong style="color:${sp.color}">${esc(sp.name)} <span style="color:var(--ink-muted); font-weight:500;">(${sp.mpCost} MP • ${(sp.cooldownMs / 1000).toFixed(1)}s)</span></strong>
+            <span>${esc(sp.description)}</span>
           </div>
-          <div>
-            <h4 style="color:${cls.accentColor}; margin:0;">1st Job — ${esc(cls.name)} (Lv.${FIRST_JOB_UNLOCK_LEVEL})</h4>
-            <span class="subclass-title">${esc(cls.title)} • Upgrades from Beginner (${esc(beginnerWeaponTpl?.name ?? 'Training Gear')})</span>
-          </div>
-          ${firstJobDone ? '<span class="skill-node-state state-active">COMPLETED ✓</span>' : canAdvanceFirstJob ? '<span class="tab-badge tab-badge-gold">READY!</span>' : ''}
+        </div>`;
+    })
+    .join('');
+
+  const firstJobCardHtml = `
+    <div class="first-job-card${firstJobDone ? ' is-chosen' : canAdvanceFirstJob ? ' is-ready' : ''}" style="border-color:${firstJobDone ? cls.accentColor : canAdvanceFirstJob ? '#fde047' : `${cls.accentColor}55`}">
+      <div class="subclass-card-head">
+        <div class="item-icon-tile item-icon-tile-sm" style="border-color:${cls.accentColor}88;">
+          <img src="${getItemSpriteDataUrl(cls.starterWeaponId)}" alt="" class="item-sprite-img" draggable="false" />
         </div>
-        <p class="subclass-desc">${esc(cls.description)}</p>
-        <ul class="subclass-perks">
-          <li>Unlocks real <strong>${esc(cls.name)} weapons &amp; shields</strong> (grants <strong>${esc(firstJobRewardGear)}</strong> immediately!)</li>
-          <li>Upgrades your Main Attack to <strong>${esc(firstJobBasic?.name ?? `${cls.name} Attack`)}</strong> &amp; grants <strong>+2 Bonus Ability Points</strong></li>
-          <li>Unlocks your full 1st Job <strong>${esc(cls.name)}</strong> Ability Trees across Lv.10–20 (enough points to max all by Lv.30!)</li>
-        </ul>
-        <div class="subclass-spells-box">
-          <div class="subclass-spells-heading">Core 1st Job Abilities &amp; Main Attack (Lv.${FIRST_JOB_UNLOCK_LEVEL})</div>
-          ${firstJobBasicPreview}${firstJobSpellsPreview}
+        <div>
+          <h4 style="color:${cls.accentColor}; margin:0;">1st Job — ${esc(cls.name)} (Lv.${FIRST_JOB_UNLOCK_LEVEL})</h4>
+          <span class="subclass-title">${esc(cls.title)} • Upgrades from Beginner (${esc(beginnerWeaponTpl?.name ?? 'Training Gear')})</span>
         </div>
-        <div class="subclass-footer">
-          ${
-            firstJobDone
+        ${firstJobDone ? '<span class="skill-node-state state-active">COMPLETED ✓</span>' : canAdvanceFirstJob ? '<span class="tab-badge tab-badge-gold">READY!</span>' : ''}
+      </div>
+      <p class="subclass-desc">${esc(cls.description)}</p>
+      <ul class="subclass-perks">
+        <li>Unlocks real <strong>${esc(cls.name)} weapons &amp; shields</strong> (grants <strong>${esc(firstJobRewardGear)}</strong> immediately!)</li>
+        <li>Upgrades your Main Attack to <strong>${esc(firstJobBasic?.name ?? `${cls.name} Attack`)}</strong> &amp; grants <strong>+2 Bonus Ability Points</strong></li>
+        <li>Unlocks your full 1st Job <strong>${esc(cls.name)}</strong> Ability Trees across Lv.10–20 (enough points to max all by Lv.30!)</li>
+      </ul>
+      <div class="subclass-spells-box">
+        <div class="subclass-spells-heading">Core 1st Job Abilities &amp; Main Attack (Lv.${FIRST_JOB_UNLOCK_LEVEL})</div>
+        ${firstJobBasicPreview}${firstJobSpellsPreview}
+      </div>
+      <div class="subclass-footer">
+        ${
+          !isOwnClass
+            ? `<span style="color:var(--ink-muted); font-size:0.74rem;">${esc(cls.name)} 1st Job Path</span>`
+            : firstJobDone
               ? `<span style="color:#6ee787; font-size:0.78rem; font-weight:700;">★ 1st Job (${esc(cls.name)}) Active</span>`
               : `<button type="button" class="btn-primary" id="btn-advance-first-job" data-advance-first-job="1" ${canAdvanceFirstJob ? '' : 'disabled'}>${
                   canAdvanceFirstJob
                     ? `Advance to 1st Job: ${esc(cls.name)} (+2 Pts)`
                     : `Unlocks at Lv.${FIRST_JOB_UNLOCK_LEVEL} (${player.level}/${FIRST_JOB_UNLOCK_LEVEL})`
                 }</button>`
-          }
-        </div>
+        }
       </div>
-    `;
+    </div>
+  `;
 
-    const jobCards = subs
-      .map((sc) => {
-        const isChosen = player.subClass === sc.id;
-        const disabled = !secondJobUnlocked || Boolean(player.subClass);
-        const exclusiveSpells = getSubClassSpells(sc.id);
-        const subBasic = getBasicAttacksForClass(player.classId, sc.id).find((a) => a.jobTier === 2);
-        const subBasicHtml = subBasic
-          ? (() => {
-              const vis = getBasicAttackVisual(subBasic.id);
-              return `
-                <div class="subclass-spell-row">
-                  <span class="subclass-spell-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
-                  <div class="subclass-spell-info">
-                    <strong style="color:${vis.rim}">${esc(subBasic.name)} <span class="spell-role-tag tag-main-atk">Main Attack</span> <span style="color:var(--ink-muted); font-weight:500;">(Range ${subBasic.range}t)</span></strong>
-                    <span>${esc(subBasic.description)}</span>
-                  </div>
-                </div>`;
-            })()
+  const jobCards = subs
+    .map((sc) => {
+      const isChosen = isOwnClass && player.subClass === sc.id;
+      const disabled = !secondJobUnlocked || Boolean(player.subClass);
+      const exclusiveSpells = getSubClassSpells(sc.id);
+      const subBasic = getBasicAttacksForClass(viewClassId, sc.id).find((a) => a.jobTier === 2);
+      const subBasicHtml = subBasic
+        ? (() => {
+            const vis = getBasicAttackVisual(subBasic.id);
+            return `
+              <div class="subclass-spell-row">
+                <span class="subclass-spell-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
+                <div class="subclass-spell-info">
+                  <strong style="color:${vis.rim}">${esc(subBasic.name)} <span class="spell-role-tag tag-main-atk">Main Attack</span> <span style="color:var(--ink-muted); font-weight:500;">(Range ${subBasic.range}t)</span></strong>
+                  <span>${esc(subBasic.description)}</span>
+                </div>
+              </div>`;
+          })()
+        : '';
+      const exclusiveSpellsHtml =
+        exclusiveSpells.length > 0 || subBasicHtml
+          ? `<div class="subclass-spells-box">
+              <div class="subclass-spells-heading">Exclusive 2nd Job Main Attack &amp; Abilities</div>
+              ${subBasicHtml}
+              ${exclusiveSpells
+                .map((sp) => {
+                  const vis = getAbilityVisual(sp.id);
+                  const orb = vis
+                    ? `<span class="subclass-spell-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>`
+                    : '';
+                  return `
+                    <div class="subclass-spell-row">
+                      ${orb}
+                      <div class="subclass-spell-info">
+                        <strong style="color:${sp.color}">${esc(sp.name)} <span style="color:var(--ink-muted); font-weight:500;">(${sp.mpCost} MP • ${(sp.cooldownMs / 1000).toFixed(1)}s)</span></strong>
+                        <span>${esc(sp.description)}</span>
+                      </div>
+                    </div>`;
+                })
+                .join('')}
+            </div>`
           : '';
-        const exclusiveSpellsHtml =
-          exclusiveSpells.length > 0 || subBasicHtml
-            ? `<div class="subclass-spells-box">
-                <div class="subclass-spells-heading">Exclusive 2nd Job Main Attack &amp; Abilities</div>
-                ${subBasicHtml}
-                ${exclusiveSpells
-                  .map((sp) => {
-                    const vis = getAbilityVisual(sp.id);
-                    const orb = vis
-                      ? `<span class="subclass-spell-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>`
-                      : '';
-                    return `
-                      <div class="subclass-spell-row">
-                        ${orb}
-                        <div class="subclass-spell-info">
-                          <strong style="color:${sp.color}">${esc(sp.name)} <span style="color:var(--ink-muted); font-weight:500;">(${sp.mpCost} MP • ${(sp.cooldownMs / 1000).toFixed(1)}s)</span></strong>
-                          <span>${esc(sp.description)}</span>
-                        </div>
-                      </div>`;
-                  })
-                  .join('')}
-              </div>`
-            : '';
 
-        return `
-          <div class="subclass-card${isChosen ? ' is-chosen' : ''}" style="border-color:${isChosen ? sc.color : `${sc.color}44`}">
-            <div class="subclass-card-head">
-              <span class="subclass-badge" style="border-color:${sc.color}; color:${sc.color}">${esc(sc.badge)}</span>
-              <div>
-                <h4 style="color:${sc.color}; margin:0;">${esc(sc.name)}</h4>
-                <span class="subclass-title">${esc(sc.title)}</span>
-              </div>
-              ${isChosen ? '<span class="skill-node-state state-active">ACTIVE JOB</span>' : ''}
+      return `
+        <div class="subclass-card${isChosen ? ' is-chosen' : ''}" style="border-color:${isChosen ? sc.color : `${sc.color}44`}">
+          <div class="subclass-card-head">
+            <span class="subclass-badge" style="border-color:${sc.color}; color:${sc.color}">${esc(sc.badge)}</span>
+            <div>
+              <h4 style="color:${sc.color}; margin:0;">${esc(sc.name)}</h4>
+              <span class="subclass-title">${esc(sc.title)}</span>
             </div>
-            <p class="subclass-desc">${esc(sc.description)}</p>
-            <ul class="subclass-perks">
-              ${sc.perks.map((p) => `<li>${esc(p)}</li>`).join('')}
-            </ul>
-            ${exclusiveSpellsHtml}
-            <div class="subclass-footer">
-              ${
-                isChosen
+            ${isChosen ? '<span class="skill-node-state state-active">ACTIVE JOB</span>' : ''}
+          </div>
+          <p class="subclass-desc">${esc(sc.description)}</p>
+          <ul class="subclass-perks">
+            ${sc.perks.map((p) => `<li>${esc(p)}</li>`).join('')}
+          </ul>
+          ${exclusiveSpellsHtml}
+          <div class="subclass-footer">
+            ${
+              !isOwnClass
+                ? `<span style="color:var(--ink-muted); font-size:0.74rem;">${esc(cls.name)} 2nd Job Path</span>`
+                : isChosen
                   ? '<span style="color:var(--gold-bright); font-size:0.78rem; font-weight:700;">★ 2nd Job Mastery Active</span>'
                   : `<button type="button" class="btn-primary" data-choose-subclass="${sc.id}" ${disabled ? 'disabled' : ''}>${
                       !firstJobDone
@@ -7977,14 +8140,15 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
                             ? 'Another Path Chosen'
                             : `Advance to ${esc(sc.name)} (+2 Pts)`
                     }</button>`
-              }
-            </div>
+            }
           </div>
-        `;
-      })
-      .join('');
+        </div>
+      `;
+    })
+    .join('');
 
-    bodyHtml = `
+  const roadmapHtml = isOwnClass
+    ? `
       <div class="job-roadmap-strip">
         <div class="job-step${jobTier === 0 ? ' is-current' : ' is-done'}">
           <span class="job-step-lvl">Lv.1</span>
@@ -8018,97 +8182,32 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
           }</div>
         </div>
       </div>
+    `
+    : '';
 
+  container.innerHTML = `
+    <div class="talents-body">
+      ${heroHtml}
+      ${previewNoteHtml}
+      ${roadmapHtml}
       ${firstJobCardHtml}
-
       <h3 class="section-heading" style="margin:8px 0 4px;">2nd Job Specializations (Lv.${SUBCLASS_UNLOCK_LEVEL})</h3>
       <div class="subclass-grid">${jobCards}</div>
-    `;
+    </div>
+  `;
+
+  if (isOwnClass) {
+    container.querySelector<HTMLButtonElement>('[data-advance-first-job]')?.addEventListener('click', () => {
+      ctx.send({ type: 'advance_first_job' });
+    });
+
+    container.querySelectorAll<HTMLButtonElement>('[data-choose-subclass]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sc = btn.dataset.chooseSubclass as SubClassId;
+        if (sc) ctx.send({ type: 'choose_subclass', subClass: sc });
+      });
+    });
   }
-
-  container.innerHTML = `${tabsHtml}<div class="talents-body">${bodyHtml}</div>`;
-
-  bindEquipTooltipScrollDismiss(container, 'talents');
-
-  container.querySelectorAll<HTMLButtonElement>('[data-talents-tab]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      dismissEquipTooltip('talents');
-      const next = btn.dataset.talentsTab as TalentsTabMode;
-      if (next) ctx.onSetTalentsTab(next);
-    });
-  });
-
-  container.querySelectorAll<HTMLButtonElement>('[data-tree-tier]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      dismissEquipTooltip('talents');
-      const nextTier = Number(btn.dataset.treeTier) as JobTier;
-      if (nextTier === 0 || nextTier === 1 || nextTier === 2) {
-        treeTierTab = nextTier;
-        renderTalents(container, ctx);
-      }
-    });
-  });
-
-  container.querySelectorAll<HTMLButtonElement>('[data-alloc-ap]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const [stat, amtStr] = (btn.dataset.allocAp ?? '').split(':');
-      if (!stat) return;
-      ctx.send({ type: 'allocate_ap', stat: stat as CoreStatKey, amount: Number(amtStr) || 1 });
-    });
-  });
-
-  container.querySelector<HTMLButtonElement>('#btn-auto-ap')?.addEventListener('click', () => {
-    ctx.send({ type: 'auto_allocate_ap' });
-  });
-
-  container.querySelector<HTMLButtonElement>('#btn-use-ap-reset')?.addEventListener('click', () => {
-    if (apScroll) ctx.send({ type: 'use_item', itemId: apScroll.id });
-  });
-
-  container.querySelector<HTMLButtonElement>('#btn-use-sp-reset')?.addEventListener('click', () => {
-    if (spScroll) {
-      dismissEquipTooltip('talents');
-      ctx.send({ type: 'use_item', itemId: spScroll.id });
-    }
-  });
-
-  const openTreeTt = (
-    container as HTMLElement & { __openTreeNodeTooltip?: (nodeId: string, el: HTMLElement) => void }
-  ).__openTreeNodeTooltip;
-
-  container.querySelectorAll<HTMLButtonElement>('[data-tree-node]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const nodeId = btn.dataset.treeNode;
-      if (!nodeId || !openTreeTt) return;
-      if (activeEquipTooltipOwner === 'talents' && activeEquipTooltipKey === `tree-node:${nodeId}`) {
-        dismissEquipTooltip('talents');
-      } else {
-        openTreeTt(nodeId, btn);
-      }
-    });
-  });
-
-  if (talentsTab === 'tree' && activeEquipTooltipOwner === 'talents' && inspectedTreeNodeId && openTreeTt) {
-    const anchor = container.querySelector<HTMLButtonElement>(`[data-tree-node="${inspectedTreeNodeId}"]`);
-    if (anchor) {
-      openTreeTt(inspectedTreeNodeId, anchor);
-    } else {
-      dismissEquipTooltip('talents');
-    }
-  } else if (talentsTab !== 'tree' && activeEquipTooltipOwner === 'talents') {
-    dismissEquipTooltip('talents');
-  }
-
-  container.querySelector<HTMLButtonElement>('[data-advance-first-job]')?.addEventListener('click', () => {
-    ctx.send({ type: 'advance_first_job' });
-  });
-
-  container.querySelectorAll<HTMLButtonElement>('[data-choose-subclass]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const sc = btn.dataset.chooseSubclass as SubClassId;
-      if (sc) ctx.send({ type: 'choose_subclass', subClass: sc });
-    });
-  });
 }
 
 function renderBank(container: HTMLElement, ctx: ModalContext): void {

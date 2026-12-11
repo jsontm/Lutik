@@ -2046,13 +2046,13 @@ export class GameWorld {
         sp.state.buffs = sp.state.buffs.filter((b) => b.id !== 'phase_surge' && b.expiresAt > nowMs);
         sp.state.buffs.push({
           id: 'phase_surge',
-          name: 'Phase Surge',
+          name: 'Surge',
           kind: 'buff',
           expiresAt: nowMs + 4500,
           critBonus: 22,
           magicBonus: 15,
           iconKey: 'arcane_brilliance',
-          description: 'Arcane Blink surge: +22% Crit Chance, +15 MAG.',
+          description: 'Blink surge: +22% Crit Chance, +15 MAG.',
           sourceName: `Cast by ${sp.state.name}`
         });
       }
@@ -2064,7 +2064,7 @@ export class GameWorld {
       return;
     }
 
-    // 3. Bowman Dodge Roll & Beginner Nimble Step (fast directional dash with i-frames through bullets!)
+    // 3. Bowman Roll & Beginner Step (fast directional dash with i-frames through bullets!)
     if (spell.kind === 'dodge_roll') {
       const isRangerRoll = spellId === 'ranger_dodge_roll';
       const isBeginnerStep = spellId === 'beginner_nimble_step';
@@ -2107,12 +2107,12 @@ export class GameWorld {
         sp.state.buffs = sp.state.buffs.filter((b) => b.id !== 'fleet_footwork' && b.expiresAt > nowMs);
         sp.state.buffs.push({
           id: 'fleet_footwork',
-          name: 'Fleet Footwork',
+          name: 'Fleet',
           kind: 'buff',
           expiresAt: nowMs + 3000,
           moveSpeedBonus: 0.18,
           iconKey: 'wind_haste',
-          description: 'Nimble Step rune: +18% Move Speed for 3s.',
+          description: 'Step rune: +18% Move Speed for 3s.',
           sourceName: `Cast by ${sp.state.name}`
         });
       }
@@ -2124,13 +2124,13 @@ export class GameWorld {
         sp.state.buffs = sp.state.buffs.filter((b) => b.id !== 'ambush_reload' && b.expiresAt > nowMs);
         sp.state.buffs.push({
           id: 'ambush_reload',
-          name: 'Ambush Reload',
+          name: 'Ambush',
           kind: 'buff',
           expiresAt: nowMs + 4000,
           critBonus: 30,
           attackBonus: 16,
           iconKey: 'hawk_eye',
-          description: 'Dodge Roll ambush: +30% Crit Chance, +16 ATK.',
+          description: 'Roll ambush: +30% Crit Chance, +16 ATK.',
           sourceName: `Cast by ${sp.state.name}`
         });
         if (sp.state.spellCooldowns.ranger_piercing_shot) {
@@ -8207,10 +8207,10 @@ export class GameWorld {
     const tipByStep: Record<TutorialStepId, string> = {
       move: `Welcome to Starfall Isle! First, practice walking in every direction — Up, Down, Left, and Right (WASD / Arrows on desktop, or drag the left thumbstick on touch). You begin as a Lv.1 Beginner wielding your ${begWeapon}!`,
       attack: `Head north to the Training Yard and land ${TUTORIAL_ATTACK_GOAL} basic auto-attacks on a Straw Practice Dummy with your ${begWeapon} (Space / ATK button or drag-aim).`,
-      ability_move: `Great swings! Now try your Movement Ability — cast Nimble Step (slot 2) to dash swiftly with brief dodge invulnerability!`,
-      ability_combat: `Awesome footwork! Now practice aiming your Combat Ability — cast Pebble Toss (slot 1) and land ${TUTORIAL_COMBAT_ABILITY_GOAL} aimed hits on a Straw Practice Dummy or Practice Moss Slime!`,
-      menu_abilities: `Open the Abilities menu from the top-left Menu (☰) to see how abilities are grouped into Beginner, 1st Job (Lv.10), and 2nd Job (Lv.30) tiers — and how to customize up to 8 radial Action Bars!`,
-      menu_stats: `Open the Stats menu (K) next! Spend Stat Points on STR/DEX/INT/VIT, invest Ability Points (you start with 1 free Ability Point!) in the Ability Tree, and preview your Lv.10 & Lv.30 Job Trials.`,
+      ability_move: `Great swings! Now try your Movement Ability — cast Step (slot 2) to dash swiftly with brief dodge invulnerability!`,
+      ability_combat: `Awesome footwork! Now practice aiming your Combat Ability — cast Pebble (slot 1) and land ${TUTORIAL_COMBAT_ABILITY_GOAL} aimed hits on a Straw Practice Dummy or Practice Moss Slime!`,
+      menu_abilities: `Open the Abilities menu from the top-left Menu (☰) to customize up to 8 radial Action Bars, swap your Main Attack, and spend your free Ability Points in the Ability Tree tab!`,
+      menu_stats: `Open the Stats menu (K) next! Spend Stat Points on STR, DEX, INT, or VIT and check your derived combat power. Visit Valenhold's Class Masters later for Lv.10 1st Job & Lv.30 2nd Job paths.`,
       gather: `Head south to the Skilling Glade and gather Sunleaf Herbs or Starfall Runes! On the mainland, Fishing Poles, Hatchets & Pickaxes unlock via quests and equip directly in your weapon slot.`,
       menu_skills: `Open the Skills menu to explore all 12 Combat & Life Skills! Click any skill card (try Fishing!) to open its Level Unlock Guide showing rods, areas, and recipes — plus Collection Log, Zone Diaries & Hiscores.`,
       menu_gear_bag: `Open BOTH Character (C) and Bag (I / B)! Learn how Worn Equipment, Cosmetics/Titles, Gear Loadouts, Bag Auto-Sort, Lock Valuables, Sell All, and Q/E Quick Flasks work together.`,
@@ -8478,10 +8478,10 @@ export class GameWorld {
       const stepToasts: Record<TutorialStepId, string> = {
         move: '',
         attack: `✓ All 4 directions mastered! Next: head north to the Training Yard and land ${TUTORIAL_ATTACK_GOAL} basic attacks on a Straw Practice Dummy.`,
-        ability_move: '✓ Auto-attack basics mastered! Next: cast Nimble Step (slot 2) to practice your Movement Ability.',
-        ability_combat: `✓ Nimble Step mastered! Next: aim Pebble Toss (slot 1) and land ${TUTORIAL_COMBAT_ABILITY_GOAL} hits on a Training Dummy or Slime.`,
-        menu_abilities: '✓ Aimed combat ability mastered! Next: open the Abilities menu to learn Job Tiers & Action Bars.',
-        menu_stats: '✓ Abilities mastered! Next: open Stats (K) to learn Stats, Ability Tree & Job Trials.',
+        ability_move: '✓ Auto-attack basics mastered! Next: cast Step (slot 2) to practice your Movement Ability.',
+        ability_combat: `✓ Step mastered! Next: aim Pebble (slot 1) and land ${TUTORIAL_COMBAT_ABILITY_GOAL} hits on a Training Dummy or Slime.`,
+        menu_abilities: '✓ Aimed combat ability mastered! Next: open Abilities to learn Action Bars & the Ability Tree.',
+        menu_stats: '✓ Abilities & Tree mastered! Next: open Stats (K) to allocate Core Stats & inspect Combat Power.',
         gather: '✓ Stats mastered! Next: head south to the Skilling Glade and gather Sunleaf Herbs or Starfall Runes.',
         menu_skills: '✓ Gathering learned! Next: open Skills and inspect a Level Unlock Guide.',
         menu_gear_bag: '✓ Skills mastered! Next: open BOTH Character (C) and Bag (I/B) to learn gear, tools & quick slots.',
@@ -8498,8 +8498,8 @@ export class GameWorld {
       const bannerByStep: Record<TutorialStepId, string> = {
         move: '',
         attack: 'HIT THE DUMMIES!',
-        ability_move: 'TRY NIMBLE STEP!',
-        ability_combat: 'AIM PEBBLE TOSS!',
+        ability_move: 'TRY STEP!',
+        ability_combat: 'AIM PEBBLE!',
         menu_abilities: 'OPEN ABILITIES!',
         menu_stats: 'OPEN STATS!',
         gather: 'TRY GATHERING!',

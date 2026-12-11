@@ -200,12 +200,12 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
     id: 'spells',
     label: 'Abilities',
     lessonStep: 'menu_abilities',
-    shortTip: 'Job abilities & radial Action Bars',
-    tagline: 'Browse Beginner, 1st Job & 2nd Job abilities and customize your radial Action Bars.',
+    shortTip: 'Action Bars, Main Attack & Ability Tree',
+    tagline: 'Customize your Action Bars, swap your Main Attack, and invest Ability Points in the Ability Tree.',
     bullets: [
-      'Job-Tier Sections: Scroll down to preview your active Beginner abilities now, plus Lv.10 1st Job and Lv.30 2nd Job abilities ahead.',
-      'Custom Radial Bars: Click an ability (or potion/food), then click slot 1, 2, or 3 to bind it. Build up to 8 bars and swap mid-fight with Tab (or ⇄).',
-      'Active Combat Roles: Mix burst attacks, movement dodges (to escape red boss telegraphs), and heals or shields.'
+      'Abilities & Bars: Scroll Beginner, 1st Job & 2nd Job abilities, swap your Main Attack, and bind slots 1–3 across up to 8 radial bars (swap with Tab or ⇄).',
+      'Ability Tree Tab: Switch to the Ability Tree tab to spend Ability Points — you start with free points to empower your abilities & unlock mutators!',
+      'Unlocking Higher Trees: Higher job Ability Trees unlock once you visit your Class Master in Valenhold Haven for your Lv.10 1st Job and Lv.30 2nd Job.'
     ]
   },
   talents: {
@@ -213,12 +213,12 @@ export const TUTORIAL_MENU_GUIDES: Record<TutorialDockEntryId, TutorialMenuGuide
     label: 'Stats',
     hotkey: 'K',
     lessonStep: 'menu_stats',
-    shortTip: 'Stat & Ability Points + Job Trials',
-    tagline: 'Spend Stat Points, unlock Ability Tree upgrades with Ability Points, and track Job Advancement.',
+    shortTip: 'Core Stats & Derived Combat Power',
+    tagline: 'Spend Stat Points on STR, DEX, INT & VIT and inspect your live derived combat stats.',
     bullets: [
-      'Stats: Each level grants Stat Points for STR (Melee ATK), DEX (Distance ATK & Crit), INT (Magic ATK & MP), and VIT (Max HP & DEF).',
-      'Ability Tree: Switch to the Ability Tree tab to spend Ability Points — you already start with 1 free Ability Point to empower your abilities & passives!',
-      'Jobs Tab: Track your path from Beginner (Lv.1–9) → 1st Job (Lv.10 Knight/Wizard/Bowman) → 2nd Job Specialization (Lv.30) via Valenhold’s Class Masters in the Knight Fortress, Arcane Tower & Archery Tower.'
+      'Core Stats: Each level grants +5 Stat Points for STR (Melee ATK), DEX (Distance ATK & Crit), INT (Magic ATK & MP), and VIT (Max HP & DEF).',
+      'Auto-Assign & Reset: Use Auto-Assign for a class-tuned spread or grab a Stat Reset Scroll from the Quartermaster anytime.',
+      'Job Advancement: Visit Valenhold’s Class Masters (Knight Fortress, Arcane Tower & Archery Tower) to preview & unlock your Lv.10 1st Job and Lv.30 2nd Job!'
     ]
   },
   skills: {
@@ -413,14 +413,14 @@ export const TUTORIAL_STEP_REQUIREMENTS: Record<TutorialStepId, TutorialStepRequ
   },
   menu_abilities: {
     step: 'menu_abilities',
-    title: 'Abilities & Bars',
+    title: 'Abilities & Tree',
     featuredMenus: ['spells'],
     requiredMenus: ['spells'],
     requireMode: 'all'
   },
   menu_stats: {
     step: 'menu_stats',
-    title: 'Stats & Job Tree',
+    title: 'Character Stats',
     featuredMenus: ['talents'],
     requiredMenus: ['talents'],
     requireMode: 'all'

@@ -20,7 +20,7 @@ export const LEGENDARY_ASPECTS: Record<LegendaryAspectId, LegendaryAspectDef> = 
     id: 'aspect_frost_wake',
     name: "Aspect of Rimewalker's Wake",
     shortLabel: "Rimewalker's Wake",
-    description: 'Arcane Blink and Dodge Roll shatter a 135% frost nova at your landing tile (2.3t radius).'
+    description: 'Blink and Roll shatter a 135% frost nova at your landing tile (2.3t radius).'
   },
   aspect_venom_crits: {
     id: 'aspect_venom_crits',

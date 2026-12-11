@@ -9,15 +9,16 @@ import {
   SPELLS,
   type ClassId
 } from '@lutik/shared';
-import { getBasicAttackVisual, getSkillNodeVisual } from '../ui/abilityVisuals';
+import { getAbilityVisual, getBasicAttackVisual, getSkillNodeVisual } from '../ui/abilityVisuals';
 
-describe('Ability Tree visual emblems, Main Attacks & exact Lv.30 SP math', () => {
-  it('provides a dedicated SVG logo and short label for every Ability Tree node across all tiers and classes', () => {
+describe('Ability Tree visual emblems, Main Attacks, short-name parity & exact Lv.30 SP math', () => {
+  it('provides a dedicated SVG logo and exact unified short name for every Ability Tree node', () => {
     expect(SKILL_TREE_NODES.length).toBe(144);
     for (const node of SKILL_TREE_NODES) {
       const vis = getSkillNodeVisual(node.id);
       expect(vis.short.length).toBeGreaterThan(0);
       expect(vis.short).not.toBe('Node');
+      expect(node.name).toBe(vis.short);
       expect(vis.iconSvg).toContain('<svg');
       expect(vis.bg).toMatch(/^#/);
       expect(vis.bg2).toMatch(/^#/);
@@ -25,13 +26,24 @@ describe('Ability Tree visual emblems, Main Attacks & exact Lv.30 SP math', () =
     }
   });
 
-  it('gives every branch a complete 4-node diamond graph titled directly by its ability name', () => {
+  it('gives every spell and branch the exact unified short name across HUD, tooltips, and trees', () => {
+    const allSpells = Object.values(SPELLS);
+    expect(allSpells.length).toBe(36);
+    for (const sp of allSpells) {
+      const vis = getAbilityVisual(sp.id);
+      expect(vis).not.toBeNull();
+      expect(sp.name).toBe(vis!.short);
+      expect(vis!.name).toBe(vis!.short);
+    }
+
     expect(SKILL_BRANCHES.length).toBe(36);
     for (const br of SKILL_BRANCHES) {
       expect(SPELLS[br.spellId]).toBeDefined();
       expect(br.name).toBe(SPELLS[br.spellId].name);
       const nodes = SKILL_TREE_NODES.filter((n) => n.branchId === br.id);
-      expect(nodes.filter((n) => n.kind === 'mastery')).toHaveLength(1);
+      const mastery = nodes.filter((n) => n.kind === 'mastery');
+      expect(mastery).toHaveLength(1);
+      expect(mastery[0].name).toBe(br.name);
       expect(nodes.filter((n) => n.kind === 'mutator')).toHaveLength(2);
       expect(nodes.filter((n) => n.kind === 'passive')).toHaveLength(1);
     }
@@ -55,13 +67,15 @@ describe('Ability Tree visual emblems, Main Attacks & exact Lv.30 SP math', () =
     }
   });
 
-  it('provides a dedicated visual emblem and icon for all 12 replaceable job Main Attacks', () => {
+  it('provides a dedicated visual emblem and exact unified short name for all 12 replaceable Main Attacks', () => {
     const allBasics = Object.values(BASIC_ATTACKS);
     expect(allBasics.length).toBe(12);
     for (const atk of allBasics) {
       const vis = getBasicAttackVisual(atk.id);
       expect(vis.id).toBe(atk.id);
       expect(vis.short.length).toBeGreaterThan(0);
+      expect(atk.name).toBe(atk.shortName);
+      expect(vis.name).toBe(vis.short);
       expect(vis.iconSvg).toContain('<svg');
     }
   });
