@@ -3444,21 +3444,8 @@ network.subscribe((msg: ServerMessage) => {
         hidePlayerActionPopover();
       }
       renderer.setSnapshot(msg.self, msg.snapshot);
-      if (activeSignpostPortal) {
-        const livePortal = msg.snapshot.portals.find((p) => p.id === activeSignpostPortal?.id);
-        const pt = livePortal ? renderer.getSignpostScreenPos(livePortal.id) : null;
-        if (
-          !livePortal ||
-          !pt ||
-          pt.x < -36 ||
-          pt.x > window.innerWidth + 36 ||
-          pt.y < -36 ||
-          pt.y > window.innerHeight + 36
-        ) {
-          hideSignpostPopover();
-        } else {
-          positionSignpostPopover();
-        }
+      if (activeSignpostPortal && !msg.snapshot.portals.some((p) => p.id === activeSignpostPortal?.id)) {
+        hideSignpostPopover();
       }
       updateHud();
       if (!prevTradeId && nextTradeId) {
@@ -3861,8 +3848,16 @@ function startWhisperTo(targetName: string): void {
   openGameModal('chat');
 }
 
+let signpostPopW = 248;
+let signpostPopH = 104;
+let signpostPopPlacement: 'above' | 'below' = 'above';
+let signpostLastX = Number.NaN;
+let signpostLastY = Number.NaN;
+
 function hideSignpostPopover(): void {
   activeSignpostPortal = null;
+  signpostLastX = Number.NaN;
+  signpostLastY = Number.NaN;
   renderer.setSelectedSignpostPortalId(null);
   if (signpostPopover) {
     signpostPopover.hidden = true;
@@ -3870,22 +3865,56 @@ function hideSignpostPopover(): void {
   }
 }
 
-function positionSignpostPopover(): void {
+function measureSignpostPopoverSize(): void {
+  if (!signpostPopover || signpostPopover.hidden) return;
+  signpostPopW = signpostPopover.offsetWidth || 248;
+  signpostPopH = signpostPopover.offsetHeight || 104;
+}
+
+function positionSignpostPopover(force = false): void {
   if (!activeSignpostPortal || !signpostPopover || signpostPopover.hidden) return;
   const pt = renderer.getSignpostScreenPos(activeSignpostPortal.id);
-  if (!pt) return;
-  const popW = signpostPopover.offsetWidth || 248;
-  const popH = signpostPopover.offsetHeight || 104;
-  const margin = 12;
-  const left = Math.max(margin, Math.min(window.innerWidth - popW - margin, Math.round(pt.x - popW / 2)));
-  let top = Math.round(pt.y - popH - 12);
-  if (top < 64) {
-    top = Math.round(pt.y + 42);
+  const viewW = window.innerWidth;
+  const viewH = window.innerHeight;
+  if (!pt || pt.x < -36 || pt.x > viewW + 36 || pt.y < -36 || pt.y > viewH + 36) {
+    hideSignpostPopover();
+    return;
   }
-  top = Math.max(58, Math.min(window.innerHeight - popH - 16, top));
-  signpostPopover.style.left = `${left}px`;
-  signpostPopover.style.top = `${top}px`;
+  const margin = 12;
+  const left = Math.max(margin, Math.min(viewW - signpostPopW - margin, pt.x - signpostPopW * 0.5));
+  const aboveTop = pt.y - signpostPopH - 12;
+  const belowTop = pt.y + 42;
+  // Use a 20px hysteresis band so walking near the top HUD bar never flickers above <-> below
+  if (signpostPopPlacement === 'above') {
+    if (aboveTop < 56 && belowTop + signpostPopH <= viewH - 12) {
+      signpostPopPlacement = 'below';
+    }
+  } else if (aboveTop >= 76) {
+    signpostPopPlacement = 'above';
+  }
+  const rawTop = signpostPopPlacement === 'above' ? aboveTop : belowTop;
+  const top = Math.max(58, Math.min(viewH - signpostPopH - 16, rawTop));
+
+  if (!force && Math.abs(left - signpostLastX) < 0.05 && Math.abs(top - signpostLastY) < 0.05) {
+    return;
+  }
+  signpostLastX = left;
+  signpostLastY = top;
+  signpostPopover.style.transform = `translate3d(${left.toFixed(2)}px, ${top.toFixed(2)}px, 0)`;
 }
+
+renderer.setOnFrameRendered(() => {
+  if (activeSignpostPortal) {
+    positionSignpostPopover(false);
+  }
+});
+
+window.addEventListener('resize', () => {
+  if (activeSignpostPortal && signpostPopover && !signpostPopover.hidden) {
+    measureSignpostPopoverSize();
+    positionSignpostPopover(true);
+  }
+});
 
 function showSignpostPopover(portal: PortalState): void {
   if (!signpostPopover) return;
@@ -4031,7 +4060,10 @@ function showSignpostPopover(portal: PortalState): void {
     `;
     signpostPopover.hidden = false;
     signpostPopover.style.zIndex = String(++topWindowZ);
-    positionSignpostPopover();
+    measureSignpostPopoverSize();
+    const initialPt = renderer.getSignpostScreenPos(portal.id);
+    signpostPopPlacement = initialPt && initialPt.y - signpostPopH - 12 < 64 ? 'below' : 'above';
+    positionSignpostPopover(true);
     return;
   }
 
@@ -4108,7 +4140,10 @@ function showSignpostPopover(portal: PortalState): void {
   `;
   signpostPopover.hidden = false;
   signpostPopover.style.zIndex = String(++topWindowZ);
-  positionSignpostPopover();
+  measureSignpostPopoverSize();
+  const initialPt = renderer.getSignpostScreenPos(portal.id);
+  signpostPopPlacement = initialPt && initialPt.y - signpostPopH - 12 < 64 ? 'below' : 'above';
+  positionSignpostPopover(true);
 }
 
 signpostPopover?.addEventListener('click', (ev) => {
