@@ -32,11 +32,14 @@ import {
   getConsumableQuantity,
   getCookingBurnChance,
   getDefaultScrollSlots,
+  FORGE_IMBUE_GOLD_COST,
+  FORGE_REFORGE_GOLD_COST,
   getEffectiveItemStats,
   getEquippedBasicAttack,
   getEquippedTitleDef,
   getEquippedTool,
   getFirstJobSpellsForClass,
+  RUNE_IMBUE_DEFS,
   getItemRequiredJobTier,
   getJunkSellSummary,
   getNpcQuestMarker,
@@ -389,6 +392,7 @@ export interface ModalContext {
   damageTextScale: 'compact' | 'normal' | 'large';
   colorblindMode: boolean;
   leftHandedHud: boolean;
+  showCombatMeter: boolean;
   actionBarNames: string[];
   characterSubTab: 'gear' | 'style';
   canAssignSlayerTask: boolean;
@@ -420,6 +424,7 @@ export interface ModalContext {
   onChangeDamageTextScale: (scale: 'compact' | 'normal' | 'large') => void;
   onToggleColorblindMode: (enabled: boolean) => void;
   onToggleLeftHandedHud: (enabled: boolean) => void;
+  onToggleCombatMeter: (enabled: boolean) => void;
   onChangeMinimapScale: (scale: number) => void;
   onToggleSound: (enabled: boolean) => void;
   onToggleMusic: (enabled: boolean) => void;
@@ -2571,6 +2576,11 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
             ${renderLegendaryAspectCallout(selected, compactPhone)}
             <div class="item-meta-pills" style="margin-top:3px;">
               <span class="scroll-slot-pill">Scroll Slots Left: ${slotsLeft}${scrollPassedCount > 0 ? ` • Passed ×${scrollPassedCount}` : ''}</span>
+              ${
+                selected.imbuedRune
+                  ? `<span class="rune-imbue-pill" style="border-color:${selected.imbuedRune.color}; color:${selected.imbuedRune.color};">◆ ${esc(selected.imbuedRune.name)} (${formatStats(selected.imbuedRune.stats)})</span>`
+                  : ''
+              }
             </div>
           </div>
         </div>
@@ -2595,6 +2605,33 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
           </button>`
             : `<div style="color:var(--gold-bright); font-weight:700;">Max Enhancement (+${MAX_UPGRADE_LEVEL}) Achieved!</div>`
         }
+        ${(() => {
+          const canReforgeRarity = selected.rarity === 'rare' || selected.rarity === 'epic' || selected.rarity === 'mythic';
+          const canAffordReforge = canReforgeRarity && player.gold >= FORGE_REFORGE_GOLD_COST && stones >= 1;
+          const rcLv = player.skills?.runecrafting?.level ?? 1;
+          const runeButtons = Object.values(RUNE_IMBUE_DEFS)
+            .map((def) => {
+              const owned = player.inventory.find((i) => i.templateId === def.templateId)?.quantity ?? 0;
+              const ok = owned > 0 && rcLv >= def.reqRunecraftingLevel && player.gold >= FORGE_IMBUE_GOLD_COST;
+              return `<button type="button" class="btn-secondary btn-xs" data-forge-imbue="${def.templateId}" ${ok ? '' : 'disabled'} title="${esc(def.summary)} • Requires Runecrafting Lv.${def.reqRunecraftingLevel} & ${FORGE_IMBUE_GOLD_COST}g">
+                ◆ ${esc(def.name)} (×${owned})
+              </button>`;
+            })
+            .join('');
+          return `
+            <div style="border-top:1px solid rgba(255,215,130,0.16); padding-top:8px; margin-top:8px;">
+              <div style="font-size:0.7rem; font-weight:700; color:var(--gold-bright); margin-bottom:4px;">Skilling Gear Craft — Smithing Reforge &amp; Rune Imbue</div>
+              <div class="forge-endgame-row">
+                <button type="button" class="btn-secondary btn-xs" id="btn-forge-reforge" ${canAffordReforge ? '' : 'disabled'} title="Reroll Rare+ bonus affixes safely for 1 Stone + ${FORGE_REFORGE_GOLD_COST}g (+35 Smithing XP)">
+                  ⚒ Reforge Affixes (${FORGE_REFORGE_GOLD_COST}g + 1 Stone)
+                </button>
+                ${runeButtons}
+              </div>
+              <div style="font-size:0.65rem; color:var(--ink-muted); margin-top:4px;">
+                ${canReforgeRarity ? 'Reforge rerolls bonus stats safely without downgrading.' : 'Reforge requires Rare, Epic, or Mythic gear.'} Rune Imbues cost ${FORGE_IMBUE_GOLD_COST}g + 1 crafted Rune (RC Lv.3/5/8).
+              </div>
+            </div>`;
+        })()}
       </div>`;
 
     const openForgeScrollTooltip = (sid: string, anchorEl: HTMLElement): void => {
@@ -2796,6 +2833,20 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
       type: 'upgrade_item',
       itemId: selected.id,
       useSafeCharm: Boolean(charmCheckbox?.checked ?? ctx.useSafeCharm)
+    });
+  });
+
+  container.querySelector('#btn-forge-reforge')?.addEventListener('click', () => {
+    if (!selected) return;
+    ctx.send({ type: 'forge_reforge_item', itemId: selected.id });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-forge-imbue]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!selected) return;
+      const runeTemplateId = btn.dataset.forgeImbue;
+      if (!runeTemplateId) return;
+      ctx.send({ type: 'forge_imbue_rune', itemId: selected.id, runeTemplateId });
     });
   });
 
@@ -6362,6 +6413,16 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
           <span class="settings-switch-slider"></span>
         </label>
       </div>
+      <div class="settings-toggle-row">
+        <div class="settings-toggle-info">
+          <strong>Live Combat Meter (DPS / HPS)</strong>
+          <span class="settings-toggle-desc">Show a compact tappable DPS, HPS &amp; ability breakdown pill during combat and Training Dummy parses.</span>
+        </div>
+        <label class="settings-switch" aria-label="Toggle Live Combat Meter">
+          <input id="modal-toggle-combat-meter" type="checkbox" ${ctx.showCombatMeter ? 'checked' : ''} />
+          <span class="settings-switch-slider"></span>
+        </label>
+      </div>
     </div>
 
     <div class="settings-summary-card damage-skin-card">
@@ -6538,6 +6599,10 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelector<HTMLInputElement>('#modal-toggle-left-handed')?.addEventListener('change', (ev) => {
     ctx.onToggleLeftHandedHud((ev.currentTarget as HTMLInputElement).checked);
+  });
+
+  container.querySelector<HTMLInputElement>('#modal-toggle-combat-meter')?.addEventListener('change', (ev) => {
+    ctx.onToggleCombatMeter((ev.currentTarget as HTMLInputElement).checked);
   });
 
   container.querySelectorAll<HTMLButtonElement>('[data-damage-skin]').forEach((btn) => {

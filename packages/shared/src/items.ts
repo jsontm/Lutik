@@ -2383,8 +2383,76 @@ export function createItemInstance(
   };
 }
 
+export interface RuneImbueDef {
+  templateId: string;
+  name: string;
+  reqRunecraftingLevel: number;
+  color: string;
+  stats: StatBlock;
+  summary: string;
+}
+
+export const FORGE_IMBUE_GOLD_COST = 120;
+export const FORGE_REFORGE_GOLD_COST = 180;
+
+export const RUNE_IMBUE_DEFS: Record<string, RuneImbueDef> = {
+  ember_surge_rune: {
+    templateId: 'ember_surge_rune',
+    name: 'Ember Imbue',
+    reqRunecraftingLevel: 3,
+    color: '#fb923c',
+    stats: { attack: 6, magic: 6, critChance: 3 },
+    summary: '+6 ATK, +6 MAG, +3% Crit'
+  },
+  aegis_ward_rune: {
+    templateId: 'aegis_ward_rune',
+    name: 'Aegis Imbue',
+    reqRunecraftingLevel: 5,
+    color: '#38bdf8',
+    stats: { defense: 10, maxHp: 45 },
+    summary: '+10 DEF, +45 HP'
+  },
+  astral_overcharge_rune: {
+    templateId: 'astral_overcharge_rune',
+    name: 'Astral Imbue',
+    reqRunecraftingLevel: 8,
+    color: '#c084fc',
+    stats: { attack: 9, magic: 9, critChance: 5, maxMp: 30 },
+    summary: '+9 ATK, +9 MAG, +5% Crit, +30 MP'
+  }
+};
+
+export function rollReforgedBonusStats(item: ItemInstance, rng: () => number = Math.random): StatBlock {
+  const meta = RARITY_TABLE[item.rarity];
+  const bonusCount = item.rarity === 'mythic' ? 4 : item.rarity === 'epic' ? 3 : 2;
+  const pool: Array<keyof StatBlock> =
+    item.classRestriction === 'wizard'
+      ? ['magic', 'maxMp', 'critChance', 'defense', 'maxHp', 'speed']
+      : item.classRestriction === 'ranger'
+        ? ['attack', 'critChance', 'speed', 'maxHp', 'defense']
+        : ['attack', 'defense', 'maxHp', 'critChance', 'speed'];
+  const rolled: StatBlock = {};
+  const tierScale = Math.max(1, Math.round((item.minLevel + 6) / 6));
+  const used = new Set<keyof StatBlock>();
+  for (let i = 0; i < bonusCount; i++) {
+    const avail = pool.filter((k) => !used.has(k));
+    const pick = avail.length > 0 ? avail[Math.floor(rng() * avail.length)] : pool[i % pool.length];
+    used.add(pick);
+    const val =
+      pick === 'maxHp'
+        ? Math.round((14 + rng() * 14) * tierScale * meta.statMultiplier)
+        : pick === 'maxMp'
+          ? Math.round((10 + rng() * 10) * tierScale * meta.statMultiplier)
+          : pick === 'critChance' || pick === 'speed'
+            ? Math.max(1, Math.round((1 + rng() * 3) * meta.statMultiplier))
+            : Math.max(2, Math.round((2 + rng() * 4) * tierScale * meta.statMultiplier));
+    rolled[pick] = (rolled[pick] ?? 0) + val;
+  }
+  return rolled;
+}
+
 /**
- * Computes effective stats for an item taking its enhancement level (+0..+10) and MapleStory Scroll bonuses into account.
+ * Computes effective stats for an item taking enhancement level (+0..+10), scroll bonuses, and socketed rune imbues into account.
  * Each enhancement level grants +14% to base stats and +1 flat bonus to primary stats.
  */
 export function getEffectiveItemStats(item: ItemInstance): StatBlock {
@@ -2405,6 +2473,14 @@ export function getEffectiveItemStats(item: ItemInstance): StatBlock {
   }
   if (item.scrollStats) {
     for (const [k, v] of Object.entries(item.scrollStats)) {
+      if (typeof v === 'number') {
+        const key = k as keyof StatBlock;
+        result[key] = (result[key] ?? 0) + v;
+      }
+    }
+  }
+  if (item.imbuedRune?.stats) {
+    for (const [k, v] of Object.entries(item.imbuedRune.stats)) {
       if (typeof v === 'number') {
         const key = k as keyof StatBlock;
         result[key] = (result[key] ?? 0) + v;

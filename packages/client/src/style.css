@@ -15919,6 +15919,133 @@ button {
   background: linear-gradient(90deg, #0284c7, #38bdf8, #fde047);
 }
 
+/* Live Combat Meter Pill & Breakdown Popover */
+.hud-dps-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: auto;
+}
+
+.hud-dps-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 215, 130, 0.34);
+  background: rgba(18, 14, 10, 0.78);
+  color: #fde68a;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+
+.hud-dps-pill:hover {
+  border-color: #f5c542;
+}
+
+.hud-dps-popover {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(260px, 82vw);
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 215, 130, 0.42);
+  background: rgba(16, 12, 9, 0.94);
+  color: #f5efe0;
+  font-size: 0.7rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+  z-index: 42;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dps-pop-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  color: #f5c542;
+}
+
+.dps-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  text-align: center;
+}
+
+.dps-stat-cell {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 5px;
+  padding: 3px 4px;
+}
+
+.dps-stat-cell span {
+  display: block;
+  font-size: 0.58rem;
+  color: #b5aea0;
+  text-transform: uppercase;
+}
+
+.dps-stat-cell strong {
+  font-size: 0.72rem;
+  color: #fff8e7;
+}
+
+.dps-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dps-bar-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.65rem;
+}
+
+.dps-bar-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.dps-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #fde047);
+}
+
+.rune-imbue-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  border: 1px solid rgba(167, 139, 250, 0.5);
+  background: rgba(88, 28, 135, 0.28);
+  color: #e9d5ff;
+}
+
+.forge-endgame-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
 [hidden] {
   display: none !important;
 }

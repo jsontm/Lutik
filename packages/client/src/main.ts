@@ -52,6 +52,7 @@ import {
   type ClassId,
   type EmoteId,
   type FriendStatusEntry,
+  type CombatEffectEvent,
   type GuildState,
   type GuildSummary,
   type HiscoreCategory,
@@ -490,6 +491,166 @@ const targetHpText = document.getElementById('target-hp-text')!;
 const targetCastWrap = document.getElementById('target-cast-wrap')!;
 const targetCastFill = document.getElementById('target-cast-fill')!;
 const targetCastText = document.getElementById('target-cast-text')!;
+
+const hudDpsWrap = document.getElementById('hud-dps-wrap')!;
+const btnHudDps = document.getElementById('btn-hud-dps') as HTMLButtonElement;
+const hudDpsSummary = document.getElementById('hud-dps-summary')!;
+const hudDpsPopover = document.getElementById('hud-dps-popover')!;
+
+const SHOW_COMBAT_METER_KEY = 'lutik_show_combat_meter';
+let showCombatMeter = (() => {
+  try {
+    return window.localStorage.getItem(SHOW_COMBAT_METER_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+})();
+let dpsPopoverOpen = false;
+interface CombatMeterEntry {
+  at: number;
+  amount: number;
+  kind: 'dmg' | 'heal';
+  isCrit: boolean;
+  source: string;
+}
+let combatMeterLog: CombatMeterEntry[] = [];
+let combatMeterPeak = 0;
+let combatMeterLastAt = 0;
+
+function resetCombatMeter(): void {
+  combatMeterLog = [];
+  combatMeterPeak = 0;
+  combatMeterLastAt = 0;
+  refreshCombatMeterUi();
+}
+
+function recordCombatMeterEvents(events: CombatEffectEvent[]): void {
+  if (!selfPlayer) return;
+  const now = performance.now();
+  let changed = false;
+  for (const e of events) {
+    if (e.sourcePlayerId !== selfPlayer.id) continue;
+    const val = typeof e.value === 'number' && e.value > 0 ? e.value : 0;
+    if (val <= 0) continue;
+    if (e.kind === 'damage' || e.kind === 'crit' || (e.kind === 'aoe' && e.sourceLabel)) {
+      if (now - combatMeterLastAt > 12_000) {
+        combatMeterLog = [];
+        combatMeterPeak = 0;
+      }
+      combatMeterLog.push({
+        at: now,
+        amount: val,
+        kind: 'dmg',
+        isCrit: e.kind === 'crit',
+        source: e.sourceLabel || 'Attack'
+      });
+      if (val > combatMeterPeak) combatMeterPeak = val;
+      combatMeterLastAt = now;
+      changed = true;
+    } else if (e.kind === 'heal') {
+      if (now - combatMeterLastAt > 12_000) {
+        combatMeterLog = [];
+        combatMeterPeak = 0;
+      }
+      combatMeterLog.push({
+        at: now,
+        amount: val,
+        kind: 'heal',
+        isCrit: false,
+        source: e.sourceLabel || 'Heal'
+      });
+      combatMeterLastAt = now;
+      changed = true;
+    }
+  }
+  if (changed) refreshCombatMeterUi();
+}
+
+function refreshCombatMeterUi(): void {
+  const now = performance.now();
+  const isActive = now - combatMeterLastAt <= 10_000 && combatMeterLog.length > 0;
+  if (!showCombatMeter || !isActive || selfPlayer?.zoneId === TUTORIAL_ISLAND_ZONE_ID) {
+    hudDpsWrap.hidden = true;
+    if (!isActive) {
+      dpsPopoverOpen = false;
+      hudDpsPopover.hidden = true;
+    }
+    return;
+  }
+  // Rolling 10s parse window
+  combatMeterLog = combatMeterLog.filter((e) => now - e.at <= 10_000);
+  if (combatMeterLog.length === 0) {
+    hudDpsWrap.hidden = true;
+    hudDpsPopover.hidden = true;
+    return;
+  }
+  const spanSec = Math.max(1.0, (now - combatMeterLog[0].at) / 1000);
+  let totalDmg = 0;
+  let totalHeal = 0;
+  let hits = 0;
+  let crits = 0;
+  const bySource = new Map<string, number>();
+  for (const entry of combatMeterLog) {
+    if (entry.kind === 'dmg') {
+      totalDmg += entry.amount;
+      hits += 1;
+      if (entry.isCrit) crits += 1;
+      bySource.set(entry.source, (bySource.get(entry.source) ?? 0) + entry.amount);
+    } else {
+      totalHeal += entry.amount;
+    }
+  }
+  const dps = Math.round(totalDmg / spanSec);
+  const hps = Math.round(totalHeal / spanSec);
+  const critPct = hits > 0 ? Math.round((crits / hits) * 100) : 0;
+
+  hudDpsWrap.hidden = false;
+  hudDpsSummary.textContent =
+    hps > 0 ? `DPS ${dps} · HPS ${hps} · Crit ${critPct}%` : `DPS ${dps} · Crit ${critPct}% · Peak ${combatMeterPeak}`;
+
+  hudDpsPopover.hidden = !dpsPopoverOpen;
+  if (!dpsPopoverOpen) return;
+
+  const topSources = Array.from(bySource.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5);
+  const barsHtml = topSources
+    .map(([label, dmg]) => {
+      const pct = totalDmg > 0 ? Math.round((dmg / totalDmg) * 100) : 0;
+      return `
+        <div class="dps-bar-row">
+          <div class="dps-bar-label">
+            <span>${escapeHudHtml(label)}</span>
+            <strong>${dmg.toLocaleString()} (${pct}%)</strong>
+          </div>
+          <div class="dps-bar-track"><div class="dps-bar-fill" style="width:${pct}%"></div></div>
+        </div>`;
+    })
+    .join('');
+
+  hudDpsPopover.innerHTML = `
+    <div class="dps-pop-head">
+      <span>Combat Breakdown (10s)</span>
+      <button type="button" class="btn-secondary btn-xs" id="btn-dps-reset">Reset</button>
+    </div>
+    <div class="dps-stat-grid">
+      <div class="dps-stat-cell"><span>DPS</span><strong>${dps}</strong></div>
+      <div class="dps-stat-cell"><span>HPS</span><strong style="color:#6ee787;">${hps}</strong></div>
+      <div class="dps-stat-cell"><span>Peak / Crit</span><strong style="color:#fde047;">${combatMeterPeak} (${critPct}%)</strong></div>
+    </div>
+    ${barsHtml || '<div style="color:#b5aea0;">Deal damage to inspect per-ability shares.</div>'}
+  `;
+  hudDpsPopover.querySelector('#btn-dps-reset')?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    resetCombatMeter();
+  });
+}
+
+btnHudDps.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  dpsPopoverOpen = !dpsPopoverOpen;
+  refreshCombatMeterUi();
+});
 
 const pqBanner = document.getElementById('pq-banner')!;
 const pqStageTitle = document.getElementById('pq-stage-title')!;
@@ -3327,6 +3488,7 @@ network.subscribe((msg: ServerMessage) => {
 
     case 'effects':
       renderer.pushEffects(msg.events);
+      recordCombatMeterEvents(msg.events);
       for (const e of msg.events) {
         if (e.kind === 'levelup') {
           audio.playLevelUp();
@@ -5541,7 +5703,7 @@ function refreshOpenModalIfChanged(): void {
     let s = String(items.length);
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
-      s += `|${it.id}:${it.quantity}:${it.upgradeLevel}:${it.locked ? 1 : 0}`;
+      s += `|${it.id}:${it.quantity}:${it.upgradeLevel}:${it.locked ? 1 : 0}:${it.imbuedRune?.id ?? ''}:${Object.values(it.bonusStats ?? {}).join('.')}`;
     }
     return s;
   };
@@ -5753,6 +5915,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     damageTextScale: renderer.damageTextScale,
     colorblindMode: renderer.colorblindMode,
     leftHandedHud,
+    showCombatMeter,
     actionBarNames,
     characterSubTab,
     canAssignSlayerTask: slayerNpcSessionActive && isNearNpcRole('slayer_master', 5.6),
@@ -5888,6 +6051,16 @@ function buildModalContext(winId: ModalId): ModalContext {
     },
     onToggleLeftHandedHud: (enabled: boolean) => {
       setLeftHandedPref(enabled);
+      hapticTap(false);
+    },
+    onToggleCombatMeter: (enabled: boolean) => {
+      showCombatMeter = enabled;
+      try {
+        window.localStorage.setItem(SHOW_COMBAT_METER_KEY, enabled ? 'true' : 'false');
+      } catch {
+        // ignore storage errors
+      }
+      refreshCombatMeterUi();
       hapticTap(false);
     },
     onChangeMinimapScale: (scale: number) => {
@@ -7332,6 +7505,7 @@ function updateHud(): void {
   }
 
   updateToolSwapPill();
+  refreshCombatMeterUi();
 
   const bars = getPlayerActionBars(selfPlayer);
   const activeBarIdx = Math.max(0, Math.min(bars.length - 1, selfPlayer.activeActionBar ?? 0));
