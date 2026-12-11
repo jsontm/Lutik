@@ -15652,6 +15652,202 @@ button {
   padding-top: 2px;
 }
 
+/* ==================== BATCH 1: COMPARE BADGES, CAST BAR, READINESS CUES & ACCESSIBILITY ==================== */
+.cmp-net-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+}
+
+.cmp-net-badge.is-up {
+  background: rgba(20, 83, 45, 0.7);
+  border: 1px solid rgba(74, 222, 128, 0.65);
+  color: #bbf7d0;
+}
+
+.cmp-net-badge.is-down {
+  background: rgba(127, 29, 29, 0.65);
+  border: 1px solid rgba(248, 113, 113, 0.6);
+  color: #fecaca;
+}
+
+.cmp-net-badge.is-mixed {
+  background: rgba(113, 63, 18, 0.65);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fef08a;
+}
+
+/* Boss / Elite Cast Bar beneath Target HP bar */
+.target-cast-wrap {
+  position: relative;
+  height: 13px;
+  margin-top: 3px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgba(20, 12, 10, 0.88);
+  border: 1px solid rgba(251, 146, 60, 0.72);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+.target-cast-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0%;
+  background: linear-gradient(90deg, #ea580c 0%, #f59e0b 55%, #fef08a 100%);
+  transition: width 0.08s linear;
+}
+
+.target-cast-wrap.is-imminent {
+  border-color: #fef08a;
+  box-shadow: 0 0 8px rgba(251, 146, 60, 0.65);
+}
+
+.target-cast-text {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 800;
+  line-height: 11px;
+  color: #fffbeb;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 4px;
+}
+
+/* Out-of-MP tint & Cooldown Ready Flash on HUD Radial Ability Buttons */
+.radial-ability-btn.is-oom {
+  filter: saturate(0.45) brightness(0.76);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.75), inset 0 0 0 2px rgba(56, 189, 248, 0.72) !important;
+}
+
+.radial-ability-btn.is-oom .radial-cost-badge {
+  background: #0c4a6e;
+  border-color: #7dd3fc;
+  color: #e0f2fe;
+}
+
+@keyframes cdReadyFlash {
+  0% {
+    transform: scale(1);
+    filter: brightness(1.65);
+  }
+  45% {
+    transform: scale(1.1);
+    filter: brightness(1.45);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+.radial-ability-btn.cd-ready-flash {
+  animation: cdReadyFlash 0.36s ease-out;
+}
+
+/* Action Bar inline label editor */
+.ab-bar-name-input {
+  width: 84px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(14, 12, 10, 0.72);
+  color: var(--ink-ivory);
+  font-size: 0.68rem;
+  font-weight: 700;
+  outline: none;
+}
+
+.ab-bar-name-input:focus {
+  border-color: var(--gold-bright);
+  background: rgba(28, 22, 14, 0.9);
+}
+
+/* Colorblind-friendly HUD palette overrides (Okabe-Ito Blue / Amber / Vermilion) */
+#game-screen.is-colorblind .target-aggro-tag.is-self {
+  background: rgba(213, 94, 0, 0.34);
+  border-color: #f59e0b;
+  color: #fffbeb;
+}
+
+#game-screen.is-colorblind .target-aggro-tag.is-other {
+  background: rgba(0, 114, 178, 0.36);
+  border-color: #56b4e9;
+  color: #e0f2fe;
+}
+
+#game-screen.is-colorblind .target-aggro-tag.is-taunt {
+  background: rgba(204, 121, 167, 0.36);
+  border-color: #f0abfc;
+  color: #fdf4ff;
+}
+
+#game-screen.is-colorblind .target-cast-fill {
+  background: linear-gradient(90deg, #0072b2 0%, #56b4e9 65%, #e0f2fe 100%);
+}
+
+#game-screen.is-colorblind .target-cast-wrap {
+  border-color: #56b4e9;
+}
+
+#game-screen.is-colorblind .cmp-chip.cmp-up,
+#game-screen.is-colorblind .cmp-net-badge.is-up {
+  background: rgba(0, 114, 178, 0.4);
+  border-color: #56b4e9;
+  color: #e0f2fe;
+}
+
+#game-screen.is-colorblind .cmp-chip.cmp-down,
+#game-screen.is-colorblind .cmp-net-badge.is-down {
+  background: rgba(213, 94, 0, 0.42);
+  border-color: #e69f00;
+  color: #fff7ed;
+}
+
+/* Left-Handed Touch Layout: mirror bottom-left joystick/chat & bottom-right combat cluster */
+#game-screen.is-left-handed #hud-bottom {
+  justify-content: flex-start;
+}
+
+#game-screen.is-left-handed .combat-cluster {
+  margin-left: 0;
+  margin-right: auto;
+  transform: scaleX(-1);
+}
+
+#game-screen.is-left-handed .combat-cluster > * {
+  transform: scaleX(-1);
+}
+
+#game-screen.is-left-handed .radial-spell-slots {
+  transform: none;
+}
+
+#game-screen.is-left-handed .radial-ability-btn {
+  transform: scaleX(-1);
+}
+
+#game-screen.is-left-handed .joystick-hint {
+  left: auto;
+  right: calc(22px + var(--safe-right));
+}
+
+#game-screen.is-left-handed .hud-chat-box {
+  left: auto;
+  right: calc(10px + var(--safe-right));
+}
+
 [hidden] {
   display: none !important;
 }

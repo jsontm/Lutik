@@ -385,6 +385,11 @@ export interface ModalContext {
   zoomLabel: string;
   hudLayoutPref: 'auto' | 'compact' | 'desktop';
   showWeather: boolean;
+  reducedScreenShake: boolean;
+  damageTextScale: 'compact' | 'normal' | 'large';
+  colorblindMode: boolean;
+  leftHandedHud: boolean;
+  actionBarNames: string[];
   characterSubTab: 'gear' | 'style';
   canAssignSlayerTask: boolean;
   getNpcSpriteUrl: (spriteKey: string) => string | null;
@@ -392,6 +397,7 @@ export interface ModalContext {
   send: (msg: ClientMessage) => void;
   onSelectForgeItem: (itemId: string) => void;
   onSelectActionSlot: (barIdx: number, slotIdx: number) => void;
+  onRenameActionBar: (barIdx: number, name: string) => void;
   onSelectQuest: (questId: string | null) => void;
   onSetQuestsTab: (tab: 'quests' | 'bounties') => void;
   onSetQuestFilter: (filter: QuestFilterMode) => void;
@@ -410,6 +416,10 @@ export interface ModalContext {
   onToggleSafeCharm: (checked: boolean) => void;
   onToggleMinimap: (enabled: boolean) => void;
   onToggleWeather: (enabled: boolean) => void;
+  onToggleReducedShake: (enabled: boolean) => void;
+  onChangeDamageTextScale: (scale: 'compact' | 'normal' | 'large') => void;
+  onToggleColorblindMode: (enabled: boolean) => void;
+  onToggleLeftHandedHud: (enabled: boolean) => void;
   onChangeMinimapScale: (scale: number) => void;
   onToggleSound: (enabled: boolean) => void;
   onToggleMusic: (enabled: boolean) => void;
@@ -484,11 +494,22 @@ function renderEquipCompareHtml(
       .join('');
     return `
       <div class="equip-compare-row${compact ? ' is-compact' : ''}">
+        <span class="cmp-net-badge is-up">▲ Upgrade</span>
         <span class="compare-label">Empty ${SLOT_LABELS[slot]}:</span>
         ${chips || '<span class="cmp-chip cmp-up">New Slot</span>'}
       </div>`;
   }
   const eqName = `${equipped.name}${equipped.upgradeLevel > 0 ? ` +${equipped.upgradeLevel}` : ''}`;
+  const upCount = deltas.filter((d) => d.delta > 0).length;
+  const downCount = deltas.filter((d) => d.delta < 0).length;
+  const netBadge =
+    upCount > 0 && downCount === 0
+      ? '<span class="cmp-net-badge is-up">▲ Upgrade</span>'
+      : downCount > 0 && upCount === 0
+        ? '<span class="cmp-net-badge is-down">▼ Lower</span>'
+        : upCount > 0 && downCount > 0
+          ? '<span class="cmp-net-badge is-mixed">≈ Tradeoff</span>'
+          : '';
   const chips =
     deltas.length > 0
       ? deltas
@@ -500,6 +521,7 @@ function renderEquipCompareHtml(
       : '<span class="cmp-chip cmp-same">= Same Stats</span>';
   return `
     <div class="equip-compare-row${compact ? ' is-compact' : ''}">
+      ${netBadge}
       <span class="compare-label">vs ${esc(eqName)}:</span>
       ${chips}
     </div>`;
@@ -1212,6 +1234,22 @@ function positionEquipTooltip(
   const vh = window.innerHeight;
   const pad = 8;
   const gap = 8;
+  const ownerWin = anchorEl.closest<HTMLElement>('.rpg-window');
+
+  // Collect protected top navigation bars inside the owner window so tooltips never block tab switching
+  let protectedBottom = pad;
+  if (ownerWin) {
+    const protectedEls = ownerWin.querySelectorAll<HTMLElement>(
+      '.rpg-window-titlebar, .talents-tabs, .ability-tree-tier-tabs'
+    );
+    protectedEls.forEach((pEl) => {
+      const pr = pEl.getBoundingClientRect();
+      if (pr.width > 0 && pr.height > 0 && pr.bottom > protectedBottom && pr.bottom < vh * 0.68) {
+        protectedBottom = Math.max(protectedBottom, pr.bottom + 4);
+      }
+    });
+  }
+
   const maxH = Math.max(160, vh - pad * 2);
   tooltipEl.style.maxHeight = `${maxH}px`;
   tooltipEl.classList.toggle('is-scrollable', tooltipEl.scrollHeight > maxH + 2);
@@ -1223,9 +1261,19 @@ function positionEquipTooltip(
   const canRight = rect.right + gap + tw <= vw - pad;
   const canLeft = rect.left - gap - tw >= pad;
 
+  // On compact landscape screens, if right-side overlaps protected tabs inside the same window
+  // while left-side sits cleanly outside or away from the tabs, prefer left!
+  const ownerRect = ownerWin?.getBoundingClientRect() ?? null;
   let chosenMode: 'right' | 'left' | 'vertical' = preferredSide;
   if (preferredSide === 'right') {
-    chosenMode = canRight ? 'right' : canLeft ? 'left' : 'vertical';
+    const rightInsideWin = ownerRect ? rect.right + gap < ownerRect.right - 8 : false;
+    const leftOutsideWin = ownerRect ? rect.left - gap - tw <= ownerRect.left + 8 : false;
+    const wouldOverlapProtected = protectedBottom > pad + 20 && rect.top - 4 < protectedBottom;
+    if (canLeft && wouldOverlapProtected && rightInsideWin && leftOutsideWin) {
+      chosenMode = 'left';
+    } else {
+      chosenMode = canRight ? 'right' : canLeft ? 'left' : 'vertical';
+    }
   } else if (preferredSide === 'left') {
     chosenMode = canLeft ? 'left' : canRight ? 'right' : 'vertical';
   }
@@ -1236,16 +1284,21 @@ function positionEquipTooltip(
   if (chosenMode === 'right' || chosenMode === 'left') {
     left = chosenMode === 'right' ? rect.right + gap : rect.left - gap - tw;
     left = Math.max(pad, Math.min(vw - tw - pad, left));
-    top = Math.max(pad, Math.min(vh - th - pad, rect.top - 4));
+    const overlapsOwnerHoriz =
+      ownerRect ? left < ownerRect.right - 4 && left + tw > ownerRect.left + 4 : false;
+    const safeMinTop =
+      overlapsOwnerHoriz && vh - th - pad >= protectedBottom ? protectedBottom : pad;
+    top = Math.max(safeMinTop, Math.min(vh - th - pad, rect.top - 4));
     const arrowY = Math.max(14, Math.min(th - 14, rect.top + rect.height / 2 - top));
     tooltipEl.classList.add(chosenMode === 'right' ? 'arrow-left' : 'arrow-right');
     tooltipEl.style.setProperty('--arrow-pos', `${Math.round(arrowY)}px`);
   } else {
     const canBelow = rect.bottom + gap + th <= vh - pad;
-    const canAbove = rect.top - gap - th >= pad;
+    const canAbove = rect.top - gap - th >= protectedBottom;
     const placeBelow = canBelow || !canAbove;
     top = placeBelow ? rect.bottom + gap : rect.top - gap - th;
-    top = Math.max(pad, Math.min(vh - th - pad, top));
+    const safeMinTop = vh - th - pad >= protectedBottom ? protectedBottom : pad;
+    top = Math.max(safeMinTop, Math.min(vh - th - pad, top));
     left = Math.max(pad, Math.min(vw - tw - pad, rect.left + rect.width / 2 - tw / 2));
     const arrowX = Math.max(14, Math.min(tw - 14, rect.left + rect.width / 2 - left));
     tooltipEl.classList.add(placeBelow ? 'arrow-top' : 'arrow-bottom');
@@ -2514,6 +2567,7 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
             </div>
             <div class="item-stats-line"><strong>Current:</strong> ${formatStats(currentStats)}</div>
             ${tier ? `<div class="item-stats-line" style="color:#8ae69a;"><strong>Next (+${tier.targetLevel}):</strong> ${formatStats(nextPreview)}</div>` : ''}
+            ${selected.slot && player.equipment[selected.slot]?.id !== selected.id ? renderEquipCompareHtml(player, currentStats, selected.slot, compactPhone) : ''}
             ${renderLegendaryAspectCallout(selected, compactPhone)}
             <div class="item-meta-pills" style="margin-top:3px;">
               <span class="scroll-slot-pill">Scroll Slots Left: ${slotsLeft}${scrollPassedCount > 0 ? ` • Passed ×${scrollPassedCount}` : ''}</span>
@@ -3003,11 +3057,21 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
         })
         .join('');
 
+      const customName = (ctx.actionBarNames?.[bIdx] ?? '').trim();
       return `
         <div class="ab-bar-card${isActive ? ' active-bar' : ''}">
           <div class="ab-bar-header">
             <div class="ab-bar-title-group">
               <strong>Bar ${bIdx + 1}</strong>
+              <input
+                type="text"
+                class="ab-bar-name-input"
+                data-bar-name="${bIdx}"
+                maxlength="12"
+                placeholder="${bIdx === 0 ? 'Solo' : bIdx === 1 ? 'Boss' : 'Label...'}"
+                value="${esc(customName)}"
+                aria-label="Label for Action Bar ${bIdx + 1}"
+              />
               ${
                 isActive
                   ? '<span class="ab-active-pill">Active</span>'
@@ -3484,6 +3548,15 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       const nextBars = bars.map((b) => [...b]);
       nextBars[selBar][selSlot] = entryId;
       ctx.send({ type: 'set_action_bars', actionBars: nextBars, activeActionBar: selBar });
+    });
+  });
+
+  container.querySelectorAll<HTMLInputElement>('[data-bar-name]').forEach((inp) => {
+    inp.addEventListener('change', () => {
+      const idx = Number(inp.dataset.barName);
+      if (Number.isFinite(idx)) {
+        ctx.onRenameActionBar(idx, inp.value.trim().slice(0, 12));
+      }
     });
   });
 
@@ -6089,6 +6162,49 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
           <button type="button" class="settings-preset-btn${ctx.hudLayoutPref === 'desktop' ? ' active' : ''}" data-hud-layout="desktop">Desktop</button>
         </div>
       </div>
+      <div class="settings-toggle-row">
+        <div class="settings-toggle-info">
+          <strong>Reduced Screen Shake</strong>
+          <span class="settings-toggle-desc">Dampen heavy critical hit and boss-slam camera shake.</span>
+        </div>
+        <label class="settings-switch" aria-label="Toggle Reduced Screen Shake">
+          <input id="modal-toggle-reduced-shake" type="checkbox" ${ctx.reducedScreenShake ? 'checked' : ''} />
+          <span class="settings-switch-slider"></span>
+        </label>
+      </div>
+      <div class="settings-range-row">
+        <div class="settings-range-head">
+          <div class="settings-toggle-info">
+            <strong>Floating Damage Text Size</strong>
+            <span class="settings-toggle-desc">Scale floating damage numbers and combat callouts on the battlefield.</span>
+          </div>
+        </div>
+        <div class="settings-size-presets" role="group" aria-label="Floating Damage Text Size">
+          <button type="button" class="settings-preset-btn${ctx.damageTextScale === 'compact' ? ' active' : ''}" data-dmg-text-scale="compact">Compact</button>
+          <button type="button" class="settings-preset-btn${ctx.damageTextScale === 'normal' ? ' active' : ''}" data-dmg-text-scale="normal">Normal</button>
+          <button type="button" class="settings-preset-btn${ctx.damageTextScale === 'large' ? ' active' : ''}" data-dmg-text-scale="large">Large</button>
+        </div>
+      </div>
+      <div class="settings-toggle-row">
+        <div class="settings-toggle-info">
+          <strong>Colorblind-Friendly Aggro &amp; Telegraphs</strong>
+          <span class="settings-toggle-desc">Use high-contrast amber, vermilion, and sky-blue hues for boss telegraphs, aggro rings, and status tags.</span>
+        </div>
+        <label class="settings-switch" aria-label="Toggle Colorblind-Friendly Palette">
+          <input id="modal-toggle-colorblind" type="checkbox" ${ctx.colorblindMode ? 'checked' : ''} />
+          <span class="settings-switch-slider"></span>
+        </label>
+      </div>
+      <div class="settings-toggle-row">
+        <div class="settings-toggle-info">
+          <strong>Left-Handed Touch Layout</strong>
+          <span class="settings-toggle-desc">Mirror the touch movement stick to the bottom-right and combat buttons to the bottom-left.</span>
+        </div>
+        <label class="settings-switch" aria-label="Toggle Left-Handed Touch Layout">
+          <input id="modal-toggle-left-handed" type="checkbox" ${ctx.leftHandedHud ? 'checked' : ''} />
+          <span class="settings-switch-slider"></span>
+        </label>
+      </div>
     </div>
 
     <div class="settings-summary-card damage-skin-card">
@@ -6243,6 +6359,28 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
       const pref = btn.dataset.hudLayout as 'auto' | 'compact' | 'desktop' | undefined;
       if (pref) ctx.onChangeHudLayout(pref);
     });
+  });
+
+  container.querySelector<HTMLInputElement>('#modal-toggle-reduced-shake')?.addEventListener('change', (ev) => {
+    ctx.onToggleReducedShake((ev.currentTarget as HTMLInputElement).checked);
+  });
+
+  const dmgScaleBtns = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-dmg-text-scale]'));
+  dmgScaleBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const scale = btn.dataset.dmgTextScale as 'compact' | 'normal' | 'large' | undefined;
+      if (!scale) return;
+      dmgScaleBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      ctx.onChangeDamageTextScale(scale);
+    });
+  });
+
+  container.querySelector<HTMLInputElement>('#modal-toggle-colorblind')?.addEventListener('change', (ev) => {
+    ctx.onToggleColorblindMode((ev.currentTarget as HTMLInputElement).checked);
+  });
+
+  container.querySelector<HTMLInputElement>('#modal-toggle-left-handed')?.addEventListener('change', (ev) => {
+    ctx.onToggleLeftHandedHud((ev.currentTarget as HTMLInputElement).checked);
   });
 
   container.querySelectorAll<HTMLButtonElement>('[data-damage-skin]').forEach((btn) => {
@@ -8546,6 +8684,11 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
       const parsedPrice = Math.max(1, Math.floor(Number(selectedSellPrice) || 1));
       const { feeGold, sellerNetGold } = computeMarketSalePayout(parsedPrice);
       const r = RARITY_TABLE[item.rarity];
+      const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : undefined;
+      const compareHtml =
+        item.kind === 'equipment' && item.slot
+          ? renderEquipCompareHtml(player, eff, item.slot, true)
+          : '';
       const html = `
         <div class="equip-tooltip-head">
           ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
@@ -8560,6 +8703,8 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
             </div>
           </div>
         </div>
+        ${eff ? `<div class="equip-tooltip-stats">${formatStats(eff)}</div>` : ''}
+        ${compareHtml}
         <div style="font-size:0.66rem; color:var(--ink-muted);">5% GE fee on sales ≥ 20g</div>
         <div class="ge-sell-controls" style="margin-top:2px;">
           ${

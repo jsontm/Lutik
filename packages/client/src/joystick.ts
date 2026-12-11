@@ -84,11 +84,20 @@ export class DynamicJoystick {
     return window.innerWidth >= 768 ? 48 : 40;
   }
 
+  private leftHanded = false;
+
+  public setLeftHanded(enabled: boolean): void {
+    this.leftHanded = enabled;
+  }
+
   public isInCornerZone(clientX: number, clientY: number): boolean {
     const w = window.innerWidth;
     const h = window.innerHeight;
     const zoneW = w >= 768 ? Math.min(w * 0.42, 420) : Math.min(w * 0.54, 230);
     const zoneTop = w >= 768 ? h * 0.38 : h * 0.44;
+    if (this.leftHanded) {
+      return clientX >= w - zoneW && clientY >= zoneTop;
+    }
     return clientX <= zoneW && clientY >= zoneTop;
   }
 

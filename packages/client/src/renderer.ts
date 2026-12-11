@@ -184,6 +184,9 @@ export class WorldRenderer {
   public showMinimap = true;
   public showWeather = true;
   public minimapScale = 1.0;
+  public reducedScreenShake = false;
+  public damageTextScale: 'compact' | 'normal' | 'large' = 'normal';
+  public colorblindMode = false;
   public onFacingCandidateChange?: (monster: MonsterState | null) => void;
 
   getMonsterIconUrl(spriteKey: string): string {
@@ -460,6 +463,7 @@ export class WorldRenderer {
   }
 
   triggerCameraShake(amplitude: number, durationMs: number): void {
+    if (this.reducedScreenShake) return;
     const now = performance.now();
     if (amplitude >= this.shakeAmp || now >= this.shakeUntil) {
       this.shakeAmp = Math.min(6, amplitude);
@@ -1342,7 +1346,7 @@ export class WorldRenderer {
           Math.max(0, (groundServerNow - tg.startedAt) / Math.max(1, tg.triggersAt - tg.startedAt))
         );
         const shape = tg.shape ?? 'circle';
-        const baseColor = tg.color ?? '#ef4444';
+        const baseColor = this.colorblindMode ? '#e69f00' : (tg.color ?? '#ef4444');
         const remainingMs = Math.max(0, tg.triggersAt - groundServerNow);
         const flashBoost = remainingMs < 260 ? 0.22 * (1 + Math.sin(now / 35)) : 0;
 
@@ -3039,27 +3043,46 @@ export class WorldRenderer {
             ctx.save();
             ctx.beginPath();
             ctx.ellipse(ringCx, ringCy, ringR, ringR * 0.48, 0, 0, Math.PI * 2);
-            ctx.fillStyle = isAggroSelf
-              ? 'rgba(239, 68, 68, 0.22)'
-              : isAggroOther
-                ? 'rgba(249, 115, 22, 0.16)'
-                : 'rgba(125, 211, 252, 0.08)';
-            ctx.fill();
-            // Dark contrast backing so ring pops cleanly on grass, stone, sand, and snow alike
-            ctx.strokeStyle = isAggroSelf
-              ? 'rgba(20, 6, 6, 0.52)'
-              : isAggroOther
-                ? 'rgba(24, 12, 4, 0.45)'
-                : 'rgba(10, 20, 32, 0.38)';
-            ctx.lineWidth = isAggroSelf ? 4.2 : isAggroOther ? 3.8 : 3.2;
-            ctx.stroke();
-            ctx.strokeStyle = isAggroSelf
-              ? 'rgba(239, 68, 68, 0.95)'
-              : isAggroOther
-                ? 'rgba(249, 115, 22, 0.9)'
-                : 'rgba(125, 211, 252, 0.68)';
-            ctx.lineWidth = isAggroSelf ? 2.4 : isAggroOther ? 2.1 : 1.7;
-            ctx.stroke();
+            if (this.colorblindMode) {
+              ctx.fillStyle = isAggroSelf
+                ? 'rgba(213, 94, 0, 0.28)'
+                : isAggroOther
+                  ? 'rgba(0, 114, 178, 0.24)'
+                  : 'rgba(204, 214, 226, 0.08)';
+              ctx.fill();
+              ctx.strokeStyle = 'rgba(10, 12, 18, 0.6)';
+              ctx.lineWidth = isAggroSelf ? 4.4 : isAggroOther ? 3.8 : 3.2;
+              ctx.stroke();
+              ctx.strokeStyle = isAggroSelf
+                ? 'rgba(230, 159, 0, 0.98)'
+                : isAggroOther
+                  ? 'rgba(86, 180, 233, 0.95)'
+                  : 'rgba(204, 214, 226, 0.65)';
+              ctx.lineWidth = isAggroSelf ? 2.6 : isAggroOther ? 2.2 : 1.7;
+              ctx.stroke();
+            } else {
+              ctx.fillStyle = isAggroSelf
+                ? 'rgba(239, 68, 68, 0.22)'
+                : isAggroOther
+                  ? 'rgba(249, 115, 22, 0.16)'
+                  : 'rgba(125, 211, 252, 0.08)';
+              ctx.fill();
+              // Dark contrast backing so ring pops cleanly on grass, stone, sand, and snow alike
+              ctx.strokeStyle = isAggroSelf
+                ? 'rgba(20, 6, 6, 0.52)'
+                : isAggroOther
+                  ? 'rgba(24, 12, 4, 0.45)'
+                  : 'rgba(10, 20, 32, 0.38)';
+              ctx.lineWidth = isAggroSelf ? 4.2 : isAggroOther ? 3.8 : 3.2;
+              ctx.stroke();
+              ctx.strokeStyle = isAggroSelf
+                ? 'rgba(239, 68, 68, 0.95)'
+                : isAggroOther
+                  ? 'rgba(249, 115, 22, 0.9)'
+                  : 'rgba(125, 211, 252, 0.68)';
+              ctx.lineWidth = isAggroSelf ? 2.4 : isAggroOther ? 2.1 : 1.7;
+              ctx.stroke();
+            }
             ctx.restore();
           }
 
@@ -4510,7 +4533,9 @@ export class WorldRenderer {
           const isCrit = fx.kind === 'crit';
           const displayText = isCrit ? `${skin.critPrefix}${rawText}` : rawText;
           const popScale = isCrit ? 1 + Math.max(0, 1 - t * 3.5) * 0.28 : 1;
-          const fontSize = Math.round((isCrit ? 17 : 14) * popScale);
+          const sizeMult =
+            this.damageTextScale === 'compact' ? 0.82 : this.damageTextScale === 'large' ? 1.24 : 1;
+          const fontSize = Math.round((isCrit ? 17 : 14) * popScale * sizeMult);
           this.drawFloatingText(
             ctx,
             displayText,
@@ -4523,7 +4548,11 @@ export class WorldRenderer {
             skin.fontFamily
           );
         } else {
-          const fontSize = fx.kind === 'crit' || fx.kind === 'levelup' || fx.kind === 'warning' ? 16 : 14;
+          const sizeMult =
+            this.damageTextScale === 'compact' ? 0.86 : this.damageTextScale === 'large' ? 1.18 : 1;
+          const fontSize = Math.round(
+            (fx.kind === 'crit' || fx.kind === 'levelup' || fx.kind === 'warning' ? 16 : 14) * sizeMult
+          );
           this.drawFloatingText(ctx, rawText, x, y, fx.color, 1 - t * 0.85, fontSize);
         }
       }
