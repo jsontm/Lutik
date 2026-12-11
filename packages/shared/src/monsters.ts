@@ -198,9 +198,11 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     drops: [
       { templateId: 'health_potion', chance: 0.16 },
       { templateId: 'starlight_stone', chance: 0.12 },
-      { templateId: 'iron_coif', chance: 0.04 },
-      { templateId: 'strider_boots', chance: 0.04 },
-      { templateId: 'oak_buckler', chance: 0.03 }
+      { templateId: 'wooden_stick', chance: 0.045, luckBoost: 0.08 },
+      { templateId: 'toy_wand', chance: 0.045, luckBoost: 0.08 },
+      { templateId: 'slingshot', chance: 0.045, luckBoost: 0.08 },
+      { templateId: 'iron_coif', chance: 0.035 },
+      { templateId: 'strider_boots', chance: 0.035 }
     ],
     zoneTags: ['meadows']
   },
@@ -226,8 +228,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     drops: [
       { templateId: 'health_potion', chance: 0.16 },
       { templateId: 'starlight_stone', chance: 0.14 },
-      { templateId: 'iron_runeblade', chance: 0.035 },
-      { templateId: 'oak_buckler', chance: 0.04 },
+      { templateId: 'ironbark_stick', chance: 0.045, luckBoost: 0.16 },
+      { templateId: 'catacomb_slingshot', chance: 0.04, luckBoost: 0.16 },
+      { templateId: 'iron_runeblade', chance: 0.03, luckBoost: 0.12 },
       { templateId: 'iron_coif', chance: 0.035 }
     ],
     zoneTags: ['sunken_catacombs', 'pq_crypt']
@@ -264,10 +267,12 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     drops: [
       { templateId: 'health_potion', chance: 0.18 },
       { templateId: 'starlight_stone', chance: 0.14 },
-      { templateId: 'oak_buckler', chance: 0.04 },
-      { templateId: 'iron_coif', chance: 0.04 },
-      { templateId: 'strider_boots', chance: 0.035 },
-      { templateId: 'iron_runeblade', chance: 0.03 }
+      { templateId: 'wooden_stick', chance: 0.045, luckBoost: 0.12 },
+      { templateId: 'toy_wand', chance: 0.04, luckBoost: 0.12 },
+      { templateId: 'slingshot', chance: 0.04, luckBoost: 0.12 },
+      { templateId: 'pot_lid_buckler', chance: 0.04, luckBoost: 0.1 },
+      { templateId: 'iron_coif', chance: 0.035 },
+      { templateId: 'strider_boots', chance: 0.035 }
     ],
     zoneTags: ['meadows']
   },
@@ -303,9 +308,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     drops: [
       { templateId: 'mana_potion', chance: 0.16 },
       { templateId: 'starlight_stone', chance: 0.15 },
-      { templateId: 'ashwood_bow', chance: 0.035 },
-      { templateId: 'apprentice_staff', chance: 0.035 },
-      { templateId: 'iron_runeblade', chance: 0.035 },
+      { templateId: 'sparkler_toy_wand', chance: 0.045, luckBoost: 0.12 },
+      { templateId: 'oak_slingshot', chance: 0.045, luckBoost: 0.12 },
+      { templateId: 'gnarled_oak_branch', chance: 0.04, luckBoost: 0.12 },
       { templateId: 'signet_of_lutik', chance: 0.02 }
     ],
     zoneTags: ['briarwood_thicket']
@@ -333,7 +338,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'health_potion', chance: 0.16 },
       { templateId: 'starlight_stone', chance: 0.16 },
       { templateId: 'strider_boots', chance: 0.045 },
-      { templateId: 'ashwood_bow', chance: 0.035 },
+      { templateId: 'oak_slingshot', chance: 0.045, luckBoost: 0.12 },
+      { templateId: 'gnarled_oak_branch', chance: 0.045, luckBoost: 0.12 },
       { templateId: 'signet_of_lutik', chance: 0.025 }
     ],
     zoneTags: ['briarwood_thicket']
@@ -360,8 +366,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     drops: [
       { templateId: 'health_potion', chance: 0.18 },
       { templateId: 'starlight_stone', chance: 0.18 },
-      { templateId: 'iron_runeblade', chance: 0.04 },
-      { templateId: 'valen_greatsword', chance: 0.03, luckBoost: 0.1 },
+      { templateId: 'gnarled_oak_branch', chance: 0.045, luckBoost: 0.14 },
+      { templateId: 'ironbark_stick', chance: 0.038, luckBoost: 0.16 },
+      { templateId: 'pot_lid_buckler', chance: 0.04, luckBoost: 0.12 },
       { templateId: 'signet_of_lutik', chance: 0.025 }
     ],
     zoneTags: ['goblin_outpost']
@@ -388,8 +395,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     drops: [
       { templateId: 'health_potion', chance: 0.2 },
       { templateId: 'starlight_stone', chance: 0.2 },
-      { templateId: 'valen_greatsword', chance: 0.04, luckBoost: 0.12 },
-      { templateId: 'aegis_kite', chance: 0.035 },
+      { templateId: 'gnarled_oak_branch', chance: 0.05, luckBoost: 0.15 },
+      { templateId: 'sparkler_toy_wand', chance: 0.04, luckBoost: 0.15 },
+      { templateId: 'pot_lid_buckler', chance: 0.045, luckBoost: 0.12 },
       { templateId: 'signet_of_lutik', chance: 0.03 }
     ],
     zoneTags: ['briarwood_thicket']
@@ -425,9 +433,10 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     },
     drops: [
       { templateId: 'starlight_stone', chance: 0.18 },
-      { templateId: 'valen_greatsword', chance: 0.035, luckBoost: 0.1 },
-      { templateId: 'frostweave_spire', chance: 0.035, luckBoost: 0.1 },
-      { templateId: 'windrunner_longbow', chance: 0.035, luckBoost: 0.1 },
+      { templateId: 'sparkler_toy_wand', chance: 0.04, luckBoost: 0.14 },
+      { templateId: 'moonbeam_toy_wand', chance: 0.038, luckBoost: 0.16 },
+      { templateId: 'oak_slingshot', chance: 0.04, luckBoost: 0.14 },
+      { templateId: 'catacomb_slingshot', chance: 0.038, luckBoost: 0.16 },
       { templateId: 'signet_of_lutik', chance: 0.025 }
     ],
     zoneTags: ['goblin_outpost']
@@ -456,7 +465,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'safe_charm', chance: 0.04 },
       { templateId: 'scroll_60_atk', chance: 0.07 },
       { templateId: 'scroll_60_armor', chance: 0.07 },
-      { templateId: 'aegis_kite', chance: 0.04, luckBoost: 0.15 },
+      { templateId: 'ironbark_stick', chance: 0.045, luckBoost: 0.18 },
+      { templateId: 'moonbeam_toy_wand', chance: 0.04, luckBoost: 0.18 },
+      { templateId: 'oak_buckler', chance: 0.035, luckBoost: 0.15 },
       { templateId: 'warden_plate', chance: 0.032, luckBoost: 0.15 },
       { templateId: 'crown_of_embers', chance: 0.032, luckBoost: 0.15 },
       { templateId: 'crypt_gauntlets', chance: 0.03, luckBoost: 0.15 }
@@ -486,7 +497,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'health_potion', chance: 0.2 },
       { templateId: 'starlight_stone', chance: 0.26 },
       { templateId: 'scroll_60_atk', chance: 0.08 },
+      { templateId: 'iron_runeblade', chance: 0.04, luckBoost: 0.18 },
       { templateId: 'valen_greatsword', chance: 0.045, luckBoost: 0.18 },
+      { templateId: 'aegis_kite', chance: 0.035, luckBoost: 0.16 },
       { templateId: 'warden_plate', chance: 0.04, luckBoost: 0.18 },
       { templateId: 'crypt_gauntlets', chance: 0.035, luckBoost: 0.18 }
     ],
@@ -553,7 +566,10 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     drops: [
       { templateId: 'mana_potion', chance: 0.18 },
       { templateId: 'starlight_stone', chance: 0.24 },
-      { templateId: 'windrunner_longbow', chance: 0.042, luckBoost: 0.15 },
+      { templateId: 'catacomb_slingshot', chance: 0.045, luckBoost: 0.18 },
+      { templateId: 'moonbeam_toy_wand', chance: 0.04, luckBoost: 0.18 },
+      { templateId: 'ashwood_bow', chance: 0.03, luckBoost: 0.15 },
+      { templateId: 'apprentice_staff', chance: 0.03, luckBoost: 0.15 },
       { templateId: 'safe_charm', chance: 0.04 },
       { templateId: 'crown_of_embers', chance: 0.032, luckBoost: 0.15 }
     ],

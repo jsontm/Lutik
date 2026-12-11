@@ -15197,6 +15197,170 @@ button {
   }
 }
 
+/* ==================== JOB MAIN ATTACK SLOT & TIERED ABILITY TREES ==================== */
+.ab-main-attack-bar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(250, 204, 21, 0.45);
+  background: linear-gradient(135deg, rgba(46, 34, 18, 0.85) 0%, rgba(20, 16, 13, 0.94) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 175, 0.14);
+}
+
+.ab-main-attack-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ab-main-attack-title-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+}
+
+.ab-main-attack-sub {
+  font-size: 0.66rem;
+  color: var(--ink-muted);
+  line-height: 1.25;
+}
+
+.spell-role-tag.tag-main-atk {
+  margin-left: 0;
+  background: rgba(245, 158, 11, 0.22);
+  border-color: rgba(251, 191, 36, 0.68);
+  color: #fde68a;
+  letter-spacing: 0.03em;
+}
+
+.ab-basic-attack-card {
+  border-color: rgba(251, 191, 36, 0.35);
+  background: linear-gradient(180deg, rgba(39, 29, 17, 0.78) 0%, #17130f 100%);
+}
+
+.compact-orb-tile.is-basic-attack {
+  position: relative;
+  border-color: rgba(251, 191, 36, 0.55);
+  background: linear-gradient(180deg, #43321b 0%, #241b11 100%);
+}
+
+.compact-orb-main-tag {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 1px 3px;
+  border-radius: 2px;
+  background: rgba(245, 158, 11, 0.92);
+  color: #1c1407;
+  font-family: var(--font-mono);
+  font-size: 0.45rem;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.03em;
+}
+
+.ability-tree-tier-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.ability-tree-tier-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(18, 15, 22, 0.88);
+  color: var(--ink-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.ability-tree-tier-btn:hover {
+  border-color: rgba(242, 193, 90, 0.45);
+  color: var(--ink-ivory);
+}
+
+.ability-tree-tier-btn.active {
+  border-color: rgba(192, 132, 252, 0.85);
+  background: linear-gradient(180deg, rgba(64, 34, 98, 0.72) 0%, rgba(30, 18, 48, 0.92) 100%);
+  color: #f5d0fe;
+  box-shadow: inset 0 1px 0 rgba(233, 213, 255, 0.22);
+}
+
+.ability-tree-tier-btn.is-tier-locked {
+  opacity: 0.68;
+}
+
+.ability-tree-tier-count {
+  font-family: var(--font-mono);
+  font-size: 0.63rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  color: inherit;
+}
+
+.ability-tree-grid.is-cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ability-tree-branch.is-branch-locked {
+  opacity: 0.72;
+}
+
+.branch-pts-pill.is-locked {
+  color: #fca5a5;
+  background: rgba(127, 29, 29, 0.35);
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.branch-pts-pill.is-maxed {
+  color: #86efac;
+  background: rgba(20, 83, 45, 0.45);
+  border-color: rgba(74, 222, 128, 0.55);
+}
+
+#game-screen.is-phone-compact .ab-main-attack-bar {
+  padding: 5px 8px;
+  gap: 7px;
+}
+
+#game-screen.is-phone-compact .ab-main-attack-title-row {
+  font-size: 0.72rem;
+}
+
+#game-screen.is-phone-compact .ab-main-attack-sub {
+  font-size: 0.6rem;
+}
+
+#game-screen.is-phone-compact .ability-tree-tier-btn {
+  padding: 4px 6px;
+  font-size: 0.65rem;
+}
+
+#game-screen.is-phone-compact .ability-tree-tier-count {
+  font-size: 0.58rem;
+  padding: 1px 4px;
+}
+
+#game-screen.is-phone-compact .branch-pts-pill {
+  padding: 1px 5px;
+  font-size: 0.6rem;
+}
+
 [hidden] {
   display: none !important;
 }

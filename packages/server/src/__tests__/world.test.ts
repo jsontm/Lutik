@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BASIC_ATTACKS,
   BESTIARY_MILESTONES,
   canFitItemInInventory,
   CLASS_DEFS,
@@ -28,6 +29,7 @@ import {
   getCollectionLogSummary,
   getCookingBurnChance,
   getEffectiveItemStats,
+  getEquippedBasicAttack,
   getEquippedSkillingTool,
   getEquippedTitleDef,
   getFirstJobSpellsForClass,
@@ -48,10 +50,13 @@ import {
   getQuestStatus,
   getQuickConsumableSlots,
   getSecondJobSpellsForClass,
+  getSkillBranchesForTier,
   getSkillGuide,
   getSkillRank,
   getSpellsForClass,
   getSubClassSpells,
+  getTierMaxPoints,
+  getTotalEarnedSp,
   getUnlockedTitleIds,
   getZoneBlueprintById,
   getZoneSignpostTheme,
@@ -2050,7 +2055,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.zoneId).toBe('starlight_cove');
   });
 
-  it('awards +5 AP & +1 SP per level, enforces reqStats on Lv.5 weapons, and supports Auto-Assign & AP Reset Scroll', async () => {
+  it('awards +5 AP & +2 SP per level, enforces reqStats on Lv.5 weapons, and supports Auto-Assign & AP Reset Scroll', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
@@ -2058,16 +2063,16 @@ describe('Lutik MMORPG Core Systems', () => {
 
     expect(getPlayerCoreStats(knight)).toEqual({ str: 4, dex: 4, int: 4, vit: 4 });
     expect(knight.unspentAp).toBe(0);
-    expect(knight.unspentSp).toBe(1);
+    expect(knight.unspentSp).toBe(2);
 
-    // Level up from 1 -> 5 (4 level-ups => +20 AP, +4 SP => 5 total SP)
+    // Level up from 1 -> 5 (4 level-ups => +20 AP, +8 SP => 10 total SP)
     let safety = 0;
     while (knight.level < 5 && safety++ < 20) {
       grantCharacterXp(knight, knight.xpToNext);
     }
     expect(knight.level).toBe(5);
     expect(knight.unspentAp).toBe(20);
-    expect(knight.unspentSp).toBe(5);
+    expect(knight.unspentSp).toBe(10);
 
     // Give Knight (1st Job) Lv.5 Moonlit Sovereign Blade (requires 14 STR)
     knight.jobTier = 1;
@@ -2143,7 +2148,7 @@ describe('Lutik MMORPG Core Systems', () => {
     ranger.inventory.push(spScroll);
     world.handleMessage(ranger.id, { type: 'use_item', itemId: spScroll.id }, 1500);
     expect(getSkillRank(ranger, 'rg_mut_volley_seven')).toBe(0);
-    expect(ranger.unspentSp).toBe(10); // Lv.10 earns 10 total SP
+    expect(ranger.unspentSp).toBe(22); // Lv.10 + 1st Job earns 20 + 2 = 22 total SP
 
     ranger.unspentSp = 2;
     world.handleMessage(ranger.id, { type: 'allocate_sp', nodeId: 'rg_volley_mastery' }, 1600);
@@ -2208,7 +2213,11 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(ranger.unspentSp).toBe(spBefore + 2);
 
     const statsAfter = computePlayerStats(ranger);
-    expect(statsAfter.attackRange).toBeCloseTo(statsBefore.attackRange + (SUBCLASS_DEFS.sniper.bonuses.attackRangeBonus ?? 0), 2);
+    const basicRangeDelta = BASIC_ATTACKS.basic_sniper_deadeye.range - BASIC_ATTACKS.basic_ranger_arrow.range;
+    expect(statsAfter.attackRange).toBeCloseTo(
+      statsBefore.attackRange + basicRangeDelta + (SUBCLASS_DEFS.sniper.bonuses.attackRangeBonus ?? 0),
+      2
+    );
     expect(statsAfter.attackPower).toBeGreaterThan(statsBefore.attackPower);
     expect(statsAfter.critDamageMultiplier).toBeCloseTo(1.95, 2);
 
@@ -7921,6 +7930,182 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.bank.map((i) => i.id)).toEqual(['b_logs']);
     expect(hero.inventory.map((i) => i.id).sort()).toEqual(['b_bow', 'b_ore', 'b_sword']);
     expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Withdrew 2 stacks'))).toBe(true);
+  });
+
+  it('supports Starter (Lv.1-9) Ability Trees, gates 1st Job trees by job & level, and balances exact 62 SP by Lv.30', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const novice = await world.addPlayer('NoviceTree', 'ranger', (m) => msgs.push(m));
+
+    // Lv.1 Beginner starts with 2 Ability Points and can invest immediately in Starter Ability Trees
+    expect(novice.level).toBe(1);
+    expect(getPlayerJobTier(novice)).toBe(0);
+    expect(novice.unspentSp).toBe(2);
+
+    // 1st Job nodes are locked before 1st Job advancement
+    world.handleMessage(novice.id, { type: 'allocate_sp', nodeId: 'rg_pierce_mastery' }, 1000);
+    expect(getSkillRank(novice, 'rg_pierce_mastery')).toBe(0);
+
+    // Allocate Starter Recovery Mastery + Shielding Patch mutator at Lv.1
+    world.handleMessage(novice.id, { type: 'allocate_sp', nodeId: 'bg_patch_mastery' }, 1100);
+    world.handleMessage(novice.id, { type: 'allocate_sp', nodeId: 'bg_mut_patch_shield' }, 1200);
+    expect(getSkillRank(novice, 'bg_patch_mastery')).toBe(1);
+    expect(getSkillRank(novice, 'bg_mut_patch_shield')).toBe(1);
+    expect(novice.unspentSp).toBe(0);
+
+    // Cast Beginner's Recovery -> Shielding Patch mutator grants a damage shield!
+    novice.hp = Math.max(1, novice.maxHp - 30);
+    world.handleMessage(novice.id, { type: 'cast_spell', spellId: 'beginner_quick_patch' }, 1300);
+    expect(novice.shieldHp ?? 0).toBeGreaterThanOrEqual(32);
+
+    // Advance to Lv.10 1st Job Bowman -> Lv.10 trees unlock, Lv.20 Wind/Hawk Focus trees remain gated until Lv.20
+    let safety = 0;
+    while (novice.level < FIRST_JOB_UNLOCK_LEVEL && safety++ < 40) {
+      grantCharacterXp(novice, novice.xpToNext);
+    }
+    world.handleMessage(novice.id, { type: 'advance_first_job' }, 1400);
+    expect(getSkillBranchesForTier('ranger', 1).length).toBe(6);
+    expect(getSkillBranchesForTier('knight', 1).length).toBe(7);
+    expect(getSkillBranchesForTier('wizard', 1).length).toBe(7);
+
+    // Cannot invest in Lv.20 Hawk Focus tree at Lv.10
+    world.handleMessage(novice.id, { type: 'allocate_sp', nodeId: 'rg_focus_mastery' }, 1500);
+    expect(getSkillRank(novice, 'rg_focus_mastery')).toBe(0);
+
+    // Reach Lv.20 -> Lv.20 1st Job tree unlocks!
+    while (novice.level < 20 && safety++ < 80) {
+      grantCharacterXp(novice, novice.xpToNext);
+    }
+    world.handleMessage(novice.id, { type: 'allocate_sp', nodeId: 'rg_focus_mastery' }, 1600);
+    expect(getSkillRank(novice, 'rg_focus_mastery')).toBe(1);
+
+    // Exact Lv.30 SP math: Starter (20) + 1st Job (42) === 62 total earned by Lv.30 (1st Job)
+    expect(getTotalEarnedSp(30, 1)).toBe(62);
+    for (const cid of ['knight', 'wizard', 'ranger'] as const) {
+      expect(getTierMaxPoints(cid, 0) + getTierMaxPoints(cid, 1)).toBe(getTotalEarnedSp(30, 1));
+    }
+  });
+
+  it('auto-upgrades job Main Attacks on 1st & 2nd Job and lets players swap unlocked Main Attacks via set_basic_attack', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const archer = await world.addPlayer('SlingToBow', 'ranger', (m) => msgs.push(m));
+
+    // Beginner Bowman starts with Slingshot Shot (5.4t orb projectile)
+    expect(getEquippedBasicAttack(archer).id).toBe('basic_ranger_slingshot');
+    expect(computePlayerStats(archer).attackRange).toBeCloseTo(BASIC_ATTACKS.basic_ranger_slingshot.range, 2);
+
+    // Reject swapping to locked 1st Job Swift Arrow as Lv.1 Beginner
+    world.handleMessage(archer.id, { type: 'set_basic_attack', attackId: 'basic_ranger_arrow' }, 1000);
+    expect(getEquippedBasicAttack(archer).id).toBe('basic_ranger_slingshot');
+
+    // Level to 10 & advance to 1st Job Bowman -> auto-replaces Main Attack with Swift Arrow (7.2t arrow)
+    let safety = 0;
+    while (archer.level < FIRST_JOB_UNLOCK_LEVEL && safety++ < 40) {
+      grantCharacterXp(archer, archer.xpToNext);
+    }
+    world.handleMessage(archer.id, { type: 'advance_first_job' }, 1100);
+    expect(getEquippedBasicAttack(archer).id).toBe('basic_ranger_arrow');
+    expect(computePlayerStats(archer).attackRange).toBeCloseTo(BASIC_ATTACKS.basic_ranger_arrow.range, 2);
+
+    // Can manually swap back to Slingshot Shot and fire a pebble ('orb') instead of an 'arrow'!
+    world.handleMessage(archer.id, { type: 'set_basic_attack', attackId: 'basic_ranger_slingshot' }, 1200);
+    expect(getEquippedBasicAttack(archer).id).toBe('basic_ranger_slingshot');
+    expect(computePlayerStats(archer).attackRange).toBeCloseTo(BASIC_ATTACKS.basic_ranger_slingshot.range, 2);
+
+    world.tick(2000);
+    world.handleMessage(archer.id, { type: 'attack_aim', aimX: 0, aimY: 1, active: true }, 2010);
+    world.tick(2030);
+    world.handleMessage(archer.id, { type: 'attack_aim', aimX: 0, aimY: 1, active: false }, 2040);
+    const slingState = [...msgs].reverse().find((m) => m.type === 'state');
+    const slingProj =
+      slingState && slingState.type === 'state'
+        ? slingState.snapshot.projectiles.find((p) => p.ownerId === archer.id)
+        : undefined;
+    expect(slingProj?.style).toBe('orb');
+
+    // Swap back to Swift Arrow -> fires an 'arrow'!
+    world.handleMessage(archer.id, { type: 'set_basic_attack', attackId: 'basic_ranger_arrow' }, 3000);
+    world.tick(3050);
+    world.handleMessage(archer.id, { type: 'attack_aim', aimX: 0, aimY: 1, active: true }, 3080);
+    world.tick(3100);
+    world.handleMessage(archer.id, { type: 'attack_aim', aimX: 0, aimY: 1, active: false }, 3110);
+    const arrowState = [...msgs].reverse().find((m) => m.type === 'state');
+    const arrowProj =
+      arrowState && arrowState.type === 'state'
+        ? arrowState.snapshot.projectiles.find((p) => p.ownerId === archer.id && p.style === 'arrow')
+        : undefined;
+    expect(arrowProj?.style).toBe('arrow');
+
+    // Level to 30 & choose Marksman -> auto-replaces Main Attack with Deadeye Arrow!
+    while (archer.level < SUBCLASS_UNLOCK_LEVEL && safety++ < 120) {
+      grantCharacterXp(archer, archer.xpToNext);
+    }
+    world.handleMessage(archer.id, { type: 'choose_subclass', subClass: 'sniper' }, 4000);
+    expect(getEquippedBasicAttack(archer).id).toBe('basic_sniper_deadeye');
+  });
+
+  it('provides tiered Lv.1-9 Beginner Sticks, Toy Wands, and Slingshots in early monster drops and equips them at jobTier 0', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const knight = await world.addPlayer('StickKnight', 'knight', () => {});
+    const wizard = await world.addPlayer('ToyMage', 'wizard', () => {});
+    const ranger = await world.addPlayer('SlingScout', 'ranger', () => {});
+
+    // Verify Lv.1-9 monsters drop upgraded Beginner Sticks, Toy Wands, Slingshots & Training Lid
+    const earlyDropIds = new Set<string>();
+    for (const monId of ['emerald_slime', 'wild_boar', 'briar_spider', 'timber_wolf', 'goblin_cutthroat', 'goblin_scout', 'meadow_skeleton', 'crypt_skeleton', 'bone_archer']) {
+      for (const drop of MONSTER_TEMPLATES[monId].drops) {
+        earlyDropIds.add(drop.templateId);
+      }
+    }
+    for (const tplId of [
+      'gnarled_oak_branch',
+      'ironbark_stick',
+      'pot_lid_buckler',
+      'sparkler_toy_wand',
+      'moonbeam_toy_wand',
+      'oak_slingshot',
+      'catacomb_slingshot'
+    ]) {
+      expect(earlyDropIds.has(tplId)).toBe(true);
+      expect(ITEM_TEMPLATES[tplId]?.requiredJobTier).toBe(0);
+    }
+
+    // Level Beginners to Lv.7 so they can equip rare/epic Lv.4 & Lv.7 Beginner weapons while still jobTier 0
+    for (const p of [knight, wizard, ranger]) {
+      let s = 0;
+      while (p.level < 7 && s++ < 25) grantCharacterXp(p, p.xpToNext);
+      expect(getPlayerJobTier(p)).toBe(0);
+    }
+
+    const epicStick = createItemInstance('ironbark_stick', { id: 'rare_stick_1', rarity: 'epic' });
+    const lid = createItemInstance('pot_lid_buckler', { id: 'rare_lid_1', rarity: 'rare' });
+    const epicWand = createItemInstance('moonbeam_toy_wand', { id: 'rare_wand_1', rarity: 'epic' });
+    const epicSling = createItemInstance('catacomb_slingshot', { id: 'rare_sling_1', rarity: 'epic' });
+    knight.inventory.push(epicStick, lid);
+    wizard.inventory.push(epicWand);
+    ranger.inventory.push(epicSling);
+
+    world.handleMessage(knight.id, { type: 'equip_item', itemId: epicStick.id }, 1000);
+    world.handleMessage(knight.id, { type: 'equip_item', itemId: lid.id }, 1020);
+    world.handleMessage(wizard.id, { type: 'equip_item', itemId: epicWand.id }, 1040);
+    world.handleMessage(ranger.id, { type: 'equip_item', itemId: epicSling.id }, 1060);
+
+    expect(knight.equipment.weapon?.templateId).toBe('ironbark_stick');
+    expect(knight.equipment.weapon?.rarity).toBe('epic');
+    expect(knight.equipment.offhand?.templateId).toBe('pot_lid_buckler');
+    expect(wizard.equipment.weapon?.templateId).toBe('moonbeam_toy_wand');
+    expect(ranger.equipment.weapon?.templateId).toBe('catacomb_slingshot');
+
+    // Advancing Knight to 1st Job at Lv.10 replaces Beginner Stick & Training Lid with real 1st Job gear!
+    let s = 0;
+    while (knight.level < FIRST_JOB_UNLOCK_LEVEL && s++ < 25) grantCharacterXp(knight, knight.xpToNext);
+    world.handleMessage(knight.id, { type: 'advance_first_job' }, 2000);
+    expect(knight.equipment.weapon?.templateId).toBe('iron_runeblade');
+    expect(knight.equipment.offhand?.templateId).toBe('oak_buckler');
   });
 });
 

@@ -415,6 +415,32 @@ export interface SpellDef {
   blockDurationMs?: number;
 }
 
+export interface BasicAttackDef {
+  id: string;
+  classId: ClassId;
+  jobTier: JobTier; // 0 = Beginner (Lv.1–9), 1 = 1st Job (Lv.10–29), 2 = 2nd Job (Lv.30+)
+  requiredSubClass?: SubClassId;
+  unlockLevel: number;
+  name: string;
+  shortName: string;
+  description: string;
+  mode: 'melee' | 'projectile';
+  range: number;
+  powerMultiplier: number;
+  extraCrit?: number;
+  color: string;
+  icon: string;
+  projectileStyle?: ProjectileStyle;
+  projectileSpeed?: number;
+  projectileRadius?: number;
+  pierce?: boolean;
+  multiShotCount?: number;
+  splashRadius?: number;
+  cleaveTargets?: number;
+  onHitHeal?: number;
+  onHitShield?: number;
+}
+
 export interface ActiveBuff {
   id: string;
   name: string;
@@ -536,6 +562,7 @@ export interface PlayerState {
   bank?: ItemInstance[]; // 60-slot Valenhold Bank Vault
   questItems?: QuestPouchItem[]; // dedicated Quest Item Pouch (never clogs backpack)
   equippedSpells: string[]; // active bar spell IDs (synced with actionBars[activeActionBar])
+  basicAttackId?: string; // equipped Main Attack (auto-attack) ability ID (Starter -> 1st Job -> 2nd Job)
   actionBars?: string[][]; // configurable 3-slot action bars (default 2; slots hold spell ID, 'item:<templateId>', or '')
   activeActionBar?: number; // 0-based active index into actionBars
   quickConsumables?: [string, string]; // [Q slot templateId, E slot templateId], defaults to ['health_potion', 'mana_potion']
@@ -1418,6 +1445,7 @@ export type ClientMessage =
   | { type: 'market_claim'; mailboxId?: string }
   | { type: 'hiscores_query'; category: HiscoreCategory }
   | { type: 'set_spells'; spellIds: string[] }
+  | { type: 'set_basic_attack'; attackId: string }
   | { type: 'set_action_bars'; actionBars: string[][]; activeActionBar?: number }
   | { type: 'set_active_action_bar'; index: number }
   | { type: 'set_quick_consumables'; slots: [string, string] }

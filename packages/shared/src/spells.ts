@@ -1,5 +1,5 @@
 import { getPlayerJobTier } from './skillTree.js';
-import type { ClassId, JobTier, PlayerState, SpellDef, SubClassId } from './types.js';
+import type { BasicAttackDef, ClassId, JobTier, PlayerState, SpellDef, SubClassId } from './types.js';
 
 export const SPELLS: Record<string, SpellDef> = {
   // ==================== STARTER (BEGINNER • Lv.1+) ====================
@@ -180,7 +180,7 @@ export const SPELLS: Record<string, SpellDef> = {
     classId: 'knight',
     jobTier: 1,
     name: 'Circle of Protection',
-    unlockLevel: 18,
+    unlockLevel: 17,
     mpCost: 20,
     cooldownMs: 14000,
     range: 0,
@@ -209,7 +209,7 @@ export const SPELLS: Record<string, SpellDef> = {
     classId: 'knight',
     jobTier: 1,
     name: 'Valenhold War Cry',
-    unlockLevel: 22,
+    unlockLevel: 20,
     mpCost: 22,
     cooldownMs: 18000,
     range: 0,
@@ -406,7 +406,7 @@ export const SPELLS: Record<string, SpellDef> = {
     classId: 'wizard',
     jobTier: 1,
     name: 'Arcane Brilliance',
-    unlockLevel: 18,
+    unlockLevel: 16,
     mpCost: 24,
     cooldownMs: 20000,
     range: 0,
@@ -433,7 +433,7 @@ export const SPELLS: Record<string, SpellDef> = {
     classId: 'wizard',
     jobTier: 1,
     name: 'Astral Starfall',
-    unlockLevel: 22,
+    unlockLevel: 18,
     mpCost: 34,
     cooldownMs: 8200,
     range: 4.5,
@@ -449,7 +449,7 @@ export const SPELLS: Record<string, SpellDef> = {
     classId: 'wizard',
     jobTier: 1,
     name: 'Starlight Well',
-    unlockLevel: 25,
+    unlockLevel: 20,
     mpCost: 26,
     cooldownMs: 16000,
     range: 0,
@@ -650,7 +650,7 @@ export const SPELLS: Record<string, SpellDef> = {
     classId: 'ranger',
     jobTier: 1,
     name: 'Windstrider Haste',
-    unlockLevel: 18,
+    unlockLevel: 17,
     mpCost: 20,
     cooldownMs: 20000,
     range: 0,
@@ -676,7 +676,7 @@ export const SPELLS: Record<string, SpellDef> = {
     classId: 'ranger',
     jobTier: 1,
     name: 'Hawk Focus',
-    unlockLevel: 22,
+    unlockLevel: 20,
     mpCost: 18,
     cooldownMs: 9000,
     range: 0,
@@ -878,3 +878,275 @@ export function isAimableMovementSpell(spell: SpellDef | undefined | null): bool
 export function isAimableSpell(spell: SpellDef | undefined | null): boolean {
   return isAimableAttackSpell(spell) || isAimableMovementSpell(spell);
 }
+
+// ==================== REPLACEABLE MAIN ATTACKS (BEGINNER -> 1ST JOB -> 2ND JOB) ====================
+export const BASIC_ATTACKS: Record<string, BasicAttackDef> = {
+  // --- Beginner (Lv.1–9) ---
+  basic_knight_stick: {
+    id: 'basic_knight_stick',
+    classId: 'knight',
+    jobTier: 0,
+    unlockLevel: 1,
+    name: 'Wooden Whack',
+    shortName: 'Whack',
+    description: 'Beginner Main Attack: Swings your wooden stick in a quick forward arc (100% ATK, 1.75t range).',
+    mode: 'melee',
+    range: 1.75,
+    powerMultiplier: 1.0,
+    color: '#d6b88d',
+    icon: 'stick'
+  },
+  basic_wizard_wand: {
+    id: 'basic_wizard_wand',
+    classId: 'wizard',
+    jobTier: 0,
+    unlockLevel: 1,
+    name: 'Toy Wand Spark',
+    shortName: 'Spark',
+    description: 'Beginner Main Attack: Flicks a bright golden spark from your toy wand (100% MAG, 4.3t range).',
+    mode: 'projectile',
+    range: 4.3,
+    powerMultiplier: 1.0,
+    color: '#fde047',
+    icon: 'wand',
+    projectileStyle: 'bolt',
+    projectileSpeed: 9.5,
+    projectileRadius: 0.38
+  },
+  basic_ranger_slingshot: {
+    id: 'basic_ranger_slingshot',
+    classId: 'ranger',
+    jobTier: 0,
+    unlockLevel: 1,
+    name: 'Slingshot Shot',
+    shortName: 'Sling',
+    description: 'Beginner Main Attack: Snaps a smooth pebble straight from your slingshot (100% ATK, 5.4t range).',
+    mode: 'projectile',
+    range: 5.4,
+    powerMultiplier: 1.0,
+    color: '#d6cbb5',
+    icon: 'slingshot',
+    projectileStyle: 'orb',
+    projectileSpeed: 12.2,
+    projectileRadius: 0.36
+  },
+
+  // --- 1st Job (Lv.10–29) ---
+  basic_knight_blade: {
+    id: 'basic_knight_blade',
+    classId: 'knight',
+    jobTier: 1,
+    unlockLevel: 10,
+    name: 'Runeblade Slash',
+    shortName: 'Slash',
+    description: '1st Job Main Attack: Replaces your stick swing with tempered blade strikes (112% ATK, +4% Crit, 1.95t range).',
+    mode: 'melee',
+    range: 1.95,
+    powerMultiplier: 1.12,
+    extraCrit: 4,
+    color: '#f5e1a4',
+    icon: 'sword'
+  },
+  basic_wizard_firebolt: {
+    id: 'basic_wizard_firebolt',
+    classId: 'wizard',
+    jobTier: 1,
+    unlockLevel: 10,
+    name: 'Arcane Firebolt',
+    shortName: 'Firebolt',
+    description: '1st Job Main Attack: Replaces toy sparks with a blazing staff firebolt (112% MAG, 5.4t range).',
+    mode: 'projectile',
+    range: 5.4,
+    powerMultiplier: 1.12,
+    color: '#ff7b2e',
+    icon: 'fireball',
+    projectileStyle: 'fireball',
+    projectileSpeed: 11.0,
+    projectileRadius: 0.46
+  },
+  basic_ranger_arrow: {
+    id: 'basic_ranger_arrow',
+    classId: 'ranger',
+    jobTier: 1,
+    unlockLevel: 10,
+    name: 'Swift Arrow',
+    shortName: 'Arrow',
+    description: '1st Job Main Attack: Replaces slingshot pebbles with true fletched arrows (112% ATK, +4% Crit, 7.2t range).',
+    mode: 'projectile',
+    range: 7.2,
+    powerMultiplier: 1.12,
+    extraCrit: 4,
+    color: '#a8e882',
+    icon: 'bow',
+    projectileStyle: 'arrow',
+    projectileSpeed: 14.2,
+    projectileRadius: 0.42
+  },
+
+  // --- 2nd Job (Lv.30+) ---
+  basic_paladin_smite: {
+    id: 'basic_paladin_smite',
+    classId: 'knight',
+    jobTier: 2,
+    requiredSubClass: 'paladin',
+    unlockLevel: 30,
+    name: 'Radiant Strike',
+    shortName: 'Radiant',
+    description: '[Paladin] 2nd Job Main Attack: Holy blade strike for 122% ATK (2.15t range) that mends 6 HP on hit.',
+    mode: 'melee',
+    range: 2.15,
+    powerMultiplier: 1.22,
+    extraCrit: 6,
+    onHitHeal: 6,
+    color: '#fde047',
+    icon: 'sword'
+  },
+  basic_berserker_cleave: {
+    id: 'basic_berserker_cleave',
+    classId: 'knight',
+    jobTier: 2,
+    requiredSubClass: 'berserker',
+    unlockLevel: 30,
+    name: 'Crimson Cleave',
+    shortName: 'Cleave',
+    description: '[Berserker] 2nd Job Main Attack: Savage wide-arc slash for 126% ATK (+10% Crit, 2.15t range) hitting up to 2 foes.',
+    mode: 'melee',
+    range: 2.15,
+    powerMultiplier: 1.26,
+    extraCrit: 10,
+    cleaveTargets: 2,
+    color: '#f87171',
+    icon: 'cleave'
+  },
+  basic_pyro_flare: {
+    id: 'basic_pyro_flare',
+    classId: 'wizard',
+    jobTier: 2,
+    requiredSubClass: 'pyromancer',
+    unlockLevel: 30,
+    name: 'Solar Flarebolt',
+    shortName: 'Flare',
+    description: '[Fire Mage] 2nd Job Main Attack: Blazing solar bolt for 124% MAG (5.8t range) that splashes embers in 1.45t.',
+    mode: 'projectile',
+    range: 5.8,
+    powerMultiplier: 1.24,
+    extraCrit: 6,
+    splashRadius: 1.45,
+    color: '#ff6b2b',
+    icon: 'meteor',
+    projectileStyle: 'fireball',
+    projectileSpeed: 12.2,
+    projectileRadius: 0.48
+  },
+  basic_cryo_lance: {
+    id: 'basic_cryo_lance',
+    classId: 'wizard',
+    jobTier: 2,
+    requiredSubClass: 'cryomancer',
+    unlockLevel: 30,
+    name: 'Glacier Shard',
+    shortName: 'Shard',
+    description: '[Ice Mage] 2nd Job Main Attack: Razor frost shard for 120% MAG (+10% Crit, 5.8t range) granting +10 Frost Ward on hit.',
+    mode: 'projectile',
+    range: 5.8,
+    powerMultiplier: 1.2,
+    extraCrit: 10,
+    onHitShield: 10,
+    color: '#7dd3fc',
+    icon: 'frost',
+    projectileStyle: 'frost_orb',
+    projectileSpeed: 12.4,
+    projectileRadius: 0.44
+  },
+  basic_sniper_deadeye: {
+    id: 'basic_sniper_deadeye',
+    classId: 'ranger',
+    jobTier: 2,
+    requiredSubClass: 'sniper',
+    unlockLevel: 30,
+    name: 'Deadeye Arrow',
+    shortName: 'Deadeye',
+    description: '[Marksman] 2nd Job Main Attack: High-velocity arrow for 126% ATK (+12% Crit, 8.6t range) that pierces enemies in line.',
+    mode: 'projectile',
+    range: 8.6,
+    powerMultiplier: 1.26,
+    extraCrit: 12,
+    pierce: true,
+    color: '#bef264',
+    icon: 'arrow',
+    projectileStyle: 'arrow',
+    projectileSpeed: 17.5,
+    projectileRadius: 0.44
+  },
+  basic_warden_twinshot: {
+    id: 'basic_warden_twinshot',
+    classId: 'ranger',
+    jobTier: 2,
+    requiredSubClass: 'warden',
+    unlockLevel: 30,
+    name: 'Sylvan Twin-Shot',
+    shortName: 'Twinshot',
+    description: '[Shadow Warden] 2nd Job Main Attack: Looses twin parallel arrows (2 × 68% ATK, 7.6t range) in one rapid volley.',
+    mode: 'projectile',
+    range: 7.6,
+    powerMultiplier: 0.68,
+    extraCrit: 6,
+    multiShotCount: 2,
+    color: '#2dd4bf',
+    icon: 'volley',
+    projectileStyle: 'arrow',
+    projectileSpeed: 15.8,
+    projectileRadius: 0.4
+  }
+};
+
+export function getDefaultBasicAttackId(
+  classId: ClassId,
+  jobTier: JobTier = 0,
+  subClass?: SubClassId | null
+): string {
+  if (jobTier >= 2 && subClass) {
+    const subAtk = Object.values(BASIC_ATTACKS).find(
+      (a) => a.classId === classId && a.jobTier === 2 && a.requiredSubClass === subClass
+    );
+    if (subAtk) return subAtk.id;
+  }
+  if (jobTier >= 1) {
+    const firstAtk = Object.values(BASIC_ATTACKS).find((a) => a.classId === classId && a.jobTier === 1);
+    if (firstAtk) return firstAtk.id;
+  }
+  const begAtk = Object.values(BASIC_ATTACKS).find((a) => a.classId === classId && a.jobTier === 0);
+  return begAtk?.id ?? 'basic_knight_stick';
+}
+
+export function getBasicAttacksForClass(classId: ClassId, subClass?: SubClassId | null): BasicAttackDef[] {
+  return Object.values(BASIC_ATTACKS)
+    .filter((a) => a.classId === classId && (a.jobTier < 2 || !subClass || a.requiredSubClass === subClass))
+    .sort((a, b) => a.jobTier - b.jobTier || a.unlockLevel - b.unlockLevel);
+}
+
+export function isBasicAttackUnlockedForPlayer(
+  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass'>,
+  atk: BasicAttackDef
+): boolean {
+  if (atk.classId !== player.classId) return false;
+  const playerTier = getPlayerJobTier(player);
+  if (playerTier < atk.jobTier) return false;
+  if (atk.requiredSubClass && player.subClass !== atk.requiredSubClass) return false;
+  return player.level >= atk.unlockLevel;
+}
+
+export function getEquippedBasicAttack(
+  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'basicAttackId'>
+): BasicAttackDef {
+  if (player.basicAttackId) {
+    const cur = BASIC_ATTACKS[player.basicAttackId];
+    if (cur && isBasicAttackUnlockedForPlayer(player, cur)) {
+      return cur;
+    }
+  }
+  const tier = getPlayerJobTier(player);
+  const fallbackId = getDefaultBasicAttackId(player.classId, tier, player.subClass);
+  return BASIC_ATTACKS[fallbackId] ?? BASIC_ATTACKS.basic_knight_stick;
+}
+

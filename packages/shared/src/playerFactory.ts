@@ -18,10 +18,17 @@ import {
   getTotalEarnedSp,
   getTotalSpentAp,
   getTotalSpentSp,
+  SKILL_NODE_MAP,
   STARTING_SP,
   SUBCLASS_DEFS
 } from './skillTree.js';
-import { getSpellsForClass, isSpellUnlockedForPlayer, SPELLS } from './spells.js';
+import {
+  getDefaultBasicAttackId,
+  getEquippedBasicAttack,
+  getSpellsForClass,
+  isSpellUnlockedForPlayer,
+  SPELLS
+} from './spells.js';
 import {
   isTutorialTownNpcId,
   isValenholdTutorialStep,
@@ -398,21 +405,23 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   for (const invItem of parsed.inventory) hydrateEquipmentItem(invItem);
   for (const bankItem of parsed.bank) hydrateEquipmentItem(bankItem);
 
-  // Backfill MapleStory AP Core Stats, Diablo Skill Trees & Beginner / 1st / 2nd Job Advancement
+  // Backfill Core Stats, Ability Trees, Replaceable Main Attack & Beginner / 1st / 2nd Job Advancement
   parsed.baseStats = getPlayerCoreStats(parsed);
   if (!parsed.skillRanks || typeof parsed.skillRanks !== 'object') {
     parsed.skillRanks = {};
+  } else {
+    // Clamp any legacy ranks that exceed updated per-node maxRank caps so excess points refund cleanly
+    for (const [nodeId, rawRank] of Object.entries(parsed.skillRanks)) {
+      const nodeDef = SKILL_NODE_MAP[nodeId];
+      if (!nodeDef || typeof rawRank !== 'number' || !Number.isFinite(rawRank) || rawRank <= 0) {
+        delete parsed.skillRanks[nodeId];
+      } else if (rawRank > nodeDef.maxRank) {
+        parsed.skillRanks[nodeId] = nodeDef.maxRank;
+      } else {
+        parsed.skillRanks[nodeId] = Math.floor(rawRank);
+      }
+    }
   }
-  const expectedAp = Math.max(0, getTotalEarnedAp(parsed.level) - getTotalSpentAp(parsed));
-  parsed.unspentAp =
-    typeof parsed.unspentAp === 'number' && Number.isFinite(parsed.unspentAp)
-      ? Math.max(0, Math.floor(parsed.unspentAp))
-      : expectedAp;
-  const expectedSp = Math.max(0, getTotalEarnedSp(parsed.level) - getTotalSpentSp(parsed));
-  parsed.unspentSp =
-    typeof parsed.unspentSp === 'number' && Number.isFinite(parsed.unspentSp)
-      ? Math.max(0, Math.floor(parsed.unspentSp))
-      : expectedSp;
   if (parsed.subClass) {
     const subDef = SUBCLASS_DEFS[parsed.subClass];
     if (!subDef || subDef.classId !== cls.id) {
@@ -426,6 +435,20 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
     : parsed.jobTier === 1 || parsed.jobTier === 2
       ? parsed.jobTier
       : 0;
+  const expectedAp = Math.max(0, getTotalEarnedAp(parsed.level) - getTotalSpentAp(parsed));
+  parsed.unspentAp =
+    typeof parsed.unspentAp === 'number' && Number.isFinite(parsed.unspentAp)
+      ? Math.max(0, Math.floor(parsed.unspentAp))
+      : expectedAp;
+  const spentSp = getTotalSpentSp(parsed);
+  const expectedSp = Math.max(0, getTotalEarnedSp(parsed.level, parsed.jobTier) - spentSp);
+  const savedSp =
+    typeof parsed.unspentSp === 'number' && Number.isFinite(parsed.unspentSp)
+      ? Math.max(0, Math.floor(parsed.unspentSp))
+      : expectedSp;
+  // Auto-top-up saved characters when SP progression expands so existing Lv.10-30 heroes never miss points
+  parsed.unspentSp = Math.max(savedSp, expectedSp);
+  parsed.basicAttackId = getEquippedBasicAttack(parsed).id;
 
   // Migrate legacy Lv.1–9 Beginners who still had 1st-Job weapons/shields equipped from before PR #76:
   // safely stow their Lv.10 1st-Job gear in Bag/Bank and equip their Wooden Stick / Toy Wand / Slingshot!
@@ -592,6 +615,7 @@ export function createNewPlayer(
     bank: [],
     questItems: [],
     equippedSpells: [...BEGINNER_STARTER_SPELLS],
+    basicAttackId: getDefaultBasicAttackId(cls.id, 0, null),
     actionBars: defaultBars,
     activeActionBar: 0,
     quickConsumables: ['health_potion', 'mana_potion'],
