@@ -8170,6 +8170,256 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(multiCheck.levelMet).toBe(false);
     expect(multiCheck.reasons.length).toBe(3);
   });
+
+  it('supports Party Finder (LFG) posting with auto-party creation, min-level gating, 1-tap join, and unlisting', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const leaderMsgs: ServerMessage[] = [];
+    const lowMsgs: ServerMessage[] = [];
+    const highMsgs: ServerMessage[] = [];
+
+    const leader = await world.addPlayer('LfgLeader', 'knight', (m) => leaderMsgs.push(m));
+    const lowHero = await world.addPlayer('LfgLow', 'wizard', (m) => lowMsgs.push(m));
+    const highHero = await world.addPlayer('LfgHigh', 'ranger', (m) => highMsgs.push(m));
+
+    let s = 0;
+    while (leader.level < 12 && s++ < 40) grantCharacterXp(leader, leader.xpToNext);
+    while (highHero.level < 12 && s++ < 80) grantCharacterXp(highHero, highHero.xpToNext);
+
+    // Solo player posting to Party Finder auto-creates a party and publishes the LFG listing
+    world.handleMessage(
+      leader.id,
+      { type: 'party_set_lfg', lfg: { activity: 'rift', minLevel: 10, note: 'Fast Tier 1 Rift' } },
+      5000
+    );
+    expect(leader.partyId).toBeTruthy();
+    const postedState = [...leaderMsgs].reverse().find((m) => m.type === 'state');
+    const listedParty =
+      postedState && postedState.type === 'state'
+        ? postedState.parties.find((p) => p.id === leader.partyId)
+        : undefined;
+    expect(listedParty?.lfg?.activity).toBe('rift');
+    expect(listedParty?.lfg?.minLevel).toBe(10);
+    expect(listedParty?.lfg?.note).toBe('Fast Tier 1 Rift');
+
+    // Lv.1 player is blocked from joining a Lv.10+ LFG listing
+    world.handleMessage(lowHero.id, { type: 'party_join', partyId: leader.partyId! }, 5100);
+    expect(lowHero.partyId).toBeNull();
+    expect(
+      lowMsgs.some((m) => m.type === 'toast' && m.text.includes('requires Lv.10+'))
+    ).toBe(true);
+
+    // Lv.12 player joins seamlessly via 1-tap party_join
+    world.handleMessage(highHero.id, { type: 'party_join', partyId: leader.partyId! }, 5200);
+    expect(highHero.partyId).toBe(leader.partyId);
+
+    // Non-leader cannot unlist; leader can unlist cleanly
+    world.handleMessage(highHero.id, { type: 'party_set_lfg', lfg: null }, 5300);
+    world.tick(5350);
+    const stillListed = [...leaderMsgs].reverse().find((m) => m.type === 'state');
+    expect(
+      stillListed && stillListed.type === 'state'
+        ? stillListed.parties.find((p) => p.id === leader.partyId)?.lfg?.activity
+        : null
+    ).toBe('rift');
+
+    world.handleMessage(leader.id, { type: 'party_set_lfg', lfg: null }, 5400);
+    const unlistedState = [...leaderMsgs].reverse().find((m) => m.type === 'state');
+    expect(
+      unlistedState && unlistedState.type === 'state'
+        ? unlistedState.parties.find((p) => p.id === leader.partyId)?.lfg
+        : 'missing'
+    ).toBeNull();
+  });
+
+  it('triggers Boss Phase 2 at 50% HP with Ward Shield and allows interrupting channeled boss casts for +25% vulnerability', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('Breaker', 'knight', (m) => msgs.push(m));
+    let s = 0;
+    while (knight.level < 15 && s++ < 50) grantCharacterXp(knight, knight.xpToNext);
+    world.handleMessage(knight.id, { type: 'advance_first_job' }, 1000);
+
+    // Move knight to meadows and spawn a boss right beside them
+    const zonesMap = (world as unknown as { zones: Map<string, any> }).zones;
+    const meadows = zonesMap.get('meadows');
+    knight.zoneId = 'meadows';
+    knight.x = 12;
+    knight.y = 12;
+
+    const boss = (world as unknown as { spawnMonsterInZone: Function }).spawnMonsterInZone(
+      meadows,
+      'crypt_warden_boss',
+      13,
+      12,
+      {
+        isBoss: true,
+        hpScale: 1
+      }
+    );
+    expect(boss.bossPhase).toBe(1);
+
+    // Put boss into an interruptible channeled cast
+    boss.telegraph = {
+      x: boss.x,
+      y: boss.y,
+      radius: 4.1,
+      innerRadius: 1.65,
+      shape: 'ring',
+      color: '#38bdf8',
+      startedAt: 2000,
+      triggersAt: 3600,
+      label: 'Frostwave Ring',
+      interruptible: true
+    };
+    world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_mystic_taunt' }, 2200);
+    expect(boss.telegraph).toBeNull();
+    expect(boss.vulnerableUntil).toBeGreaterThan(2200);
+    expect(boss.staggeredUntil).toBeGreaterThan(2200);
+
+    // Drop boss below 50% HP -> triggers Phase 2 with bonus Ward shield!
+    boss.hp = Math.floor(boss.maxHp * 0.52);
+    boss.eliteShieldHp = 0;
+    const sp = (world as unknown as { players: Map<string, any> }).players.get(knight.id);
+    (world as unknown as { applyDamageToMonster: Function }).applyDamageToMonster(
+      sp,
+      meadows,
+      boss,
+      2.5,
+      0,
+      '#fff',
+      2500,
+      false,
+      true,
+      false,
+      'knight_radiant_cleave'
+    );
+    expect(boss.bossPhase).toBe(2);
+    expect(boss.eliteShieldHp).toBeGreaterThanOrEqual(40);
+  });
+
+  it('triggers Thermal Shatter, Venom Rupture, and Radiant Retribution elemental/class party combos', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.01); // low rng guarantees crit for Venom Rupture!
+    const events: Array<{ text?: string; sourcePlayerId?: string; sourceLabel?: string }> = [];
+    const mage = await world.addPlayer('ComboMage', 'wizard', (m) => {
+      if (m.type === 'effects') events.push(...m.events);
+    });
+    const knight = await world.addPlayer('ComboTank', 'knight', () => {});
+    const ranger = await world.addPlayer('ComboBow', 'ranger', () => {});
+
+    for (const p of [mage, knight, ranger]) {
+      let s = 0;
+      while (p.level < 30 && s++ < 120) grantCharacterXp(p, p.xpToNext);
+    }
+    world.handleMessage(mage.id, { type: 'advance_first_job' }, 1000);
+    world.handleMessage(knight.id, { type: 'advance_first_job' }, 1000);
+    world.handleMessage(ranger.id, { type: 'advance_first_job' }, 1000);
+    world.handleMessage(knight.id, { type: 'choose_subclass', subClass: 'paladin' }, 1010);
+
+    // Put all 3 in a party inside meadows
+    world.handleMessage(knight.id, { type: 'party_create' }, 1020);
+    world.handleMessage(mage.id, { type: 'party_join', partyId: knight.partyId! }, 1030);
+    world.handleMessage(ranger.id, { type: 'party_join', partyId: knight.partyId! }, 1040);
+
+    const zonesMap = (world as unknown as { zones: Map<string, any> }).zones;
+    const playersMap = (world as unknown as { players: Map<string, any> }).players;
+    const meadows = zonesMap.get('meadows');
+    for (const p of [mage, knight, ranger]) {
+      p.zoneId = 'meadows';
+      p.x = 12;
+      p.y = 12;
+    }
+    const target = (world as unknown as { spawnMonsterInZone: Function }).spawnMonsterInZone(
+      meadows,
+      'crypt_warden_boss',
+      13,
+      12,
+      {
+        isBoss: true,
+        hpScale: 5
+      }
+    );
+    const applyDmg = (world as unknown as { applyDamageToMonster: Function }).applyDamageToMonster.bind(world);
+
+    // 1) Thermal Shatter: Frost primes Chill, Fire detonates Thermal Shatter!
+    applyDmg(playersMap.get(mage.id), meadows, target, 1, 0, '#38bdf8', 2000, false, true, false, 'wizard_frost_nova');
+    expect(target.chilledUntil).toBeGreaterThan(2000);
+    applyDmg(playersMap.get(mage.id), meadows, target, 1, 0, '#f97316', 3300, false, true, false, 'pyro_inferno_meteor');
+    world.tick(3350);
+    expect(events.some((e) => e.text?.includes('THERMAL SHATTER!'))).toBe(true);
+
+    // 2) Venom Rupture: Poison primes target, Crit detonates Venom Rupture!
+    target.poisonedUntil = 12000;
+    applyDmg(playersMap.get(ranger.id), meadows, target, 1, 1.0, '#4ade80', 5000, false, true, false, 'ranger_piercing_shot');
+    world.tick(5050);
+    expect(events.some((e) => e.text?.includes('VENOM RUPTURE!'))).toBe(true);
+
+    // 3) Radiant Retribution: Taunted target hit by Smite heals party!
+    mage.hp = Math.floor(mage.maxHp * 0.5);
+    const mageHpBefore = mage.hp;
+    target.tauntUntil = 12000;
+    applyDmg(playersMap.get(knight.id), meadows, target, 1, 0, '#fde047', 6500, false, true, false, 'paladin_holy_smite');
+    world.tick(6550);
+    expect(events.some((e) => e.text?.includes('RADIANT RETRIBUTION!'))).toBe(true);
+    expect(mage.hp).toBeGreaterThan(mageHpBefore);
+    expect(
+      events.some((e) => e.sourcePlayerId === mage.id && e.sourceLabel === 'Thermal Shatter')
+    ).toBe(true);
+    expect(
+      events.some((e) => e.sourcePlayerId === knight.id && e.sourceLabel === 'Radiant Retribution')
+    ).toBe(true);
+  });
+
+  it('supports Endgame Skilling Gear Loop: Rune Imbue socketing, Smithing Rare+ Reforging, and 10m Well-Fed / Boss Elixirs', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.42);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('MasterCrafter', 'knight', (m) => msgs.push(m));
+
+    // Place hero inside Orin's Forge beside Orin the Forgemaster
+    hero.zoneId = 'valenhold_forge';
+    const forgeMap = (world as unknown as { zones: Map<string, any> }).zones.get('valenhold_forge').map;
+    const orin = forgeMap.npcs.find((n: any) => n.role === 'blacksmith');
+    hero.x = orin.x;
+    hero.y = orin.y + 1;
+    hero.gold = 2000;
+    hero.skills.runecrafting.level = 5;
+
+    const rareBlade = createItemInstance('moonlit_claymore', { id: 'rare_blade_1', rarity: 'rare' });
+    rareBlade.bonusStats = { attack: 1 };
+    const emberRune = createItemInstance('ember_surge_rune', { id: 'rune_1', quantity: 1 });
+    const stone = createItemInstance('starlight_stone', { id: 'stone_1', quantity: 2 });
+    const elixir = createItemInstance('elixir_might', { id: 'elix_1', quantity: 1 });
+    const meal = createItemInstance('starlight_salmon_stew', { id: 'meal_1', quantity: 1 });
+    hero.inventory.push(rareBlade, emberRune, stone, elixir, meal);
+
+    const atkBefore = getEffectiveItemStats(rareBlade).attack ?? 0;
+
+    // 1) Socket Runecrafting Ember Imbue into rareBlade -> adds +6 ATK/+6 MAG/+3% Crit and +40 RC XP
+    world.handleMessage(
+      hero.id,
+      { type: 'forge_imbue_rune', itemId: rareBlade.id, runeTemplateId: 'ember_surge_rune' },
+      3000
+    );
+    expect(rareBlade.imbuedRune?.id).toBe('ember_surge_rune');
+    expect((getEffectiveItemStats(rareBlade).attack ?? 0) - atkBefore).toBe(6);
+
+    // 2) Reforge Rare+ bonus affixes via Smithing -> updates bonusStats safely & grants Smithing XP
+    const smithXpBefore = hero.skills.smithing.xp;
+    world.handleMessage(hero.id, { type: 'forge_reforge_item', itemId: rareBlade.id }, 3100);
+    expect(hero.skills.smithing.xp).toBeGreaterThan(smithXpBefore);
+    expect(Object.keys(rareBlade.bonusStats).length).toBeGreaterThanOrEqual(2);
+
+    // 3) Cooked meals & Herblore Elixirs grant full 10-minute (600,000ms) Well-Fed / Boss Elixir duration
+    world.handleMessage(hero.id, { type: 'use_item', itemId: elixir.id }, 4000);
+    world.handleMessage(hero.id, { type: 'use_item', itemId: meal.id }, 4100);
+    const elixirBuff = hero.buffs.find((b) => b.icon === 'elixir_might');
+    const mealBuff = hero.buffs.find((b) => b.icon === 'starlight_salmon_stew');
+    expect(elixirBuff && elixirBuff.expiresAt - 4000).toBeGreaterThanOrEqual(600_000);
+    expect(mealBuff && mealBuff.expiresAt - 4100).toBeGreaterThanOrEqual(600_000);
+  });
 });
 
 

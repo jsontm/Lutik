@@ -139,7 +139,7 @@ export class WorldRenderer {
   private shakeAmp = 0;
   private shakeUntil = 0;
   private shakeDuration = 1;
-  private dummyHits: Array<{ amount: number; at: number }> = [];
+  private dummyHits: Array<{ amount: number; at: number; isCrit?: boolean }> = [];
   private dummyPeak = 0;
   private dummyLastHitAt = 0;
   private ambientParticles: AmbientBiomeParticle[] = [];
@@ -188,6 +188,13 @@ export class WorldRenderer {
   public damageTextScale: 'compact' | 'normal' | 'large' = 'normal';
   public colorblindMode = false;
   public onFacingCandidateChange?: (monster: MonsterState | null) => void;
+
+  private terrainCacheCanvas: HTMLCanvasElement | null = null;
+  private terrainCacheKey = '';
+  private terrainCachePadX = 0;
+  private terrainCachePadTop = 0;
+  private terrainAnimatedTiles: Array<{ x: number; y: number; tile: TileType }> = [];
+  private terrainWaterfalls: Array<{ tx: number; mapH: number; colH: number; tipH: number }> = [];
 
   getMonsterIconUrl(spriteKey: string): string {
     return this.atlas.getMonsterIconDataUrl(spriteKey);
@@ -530,7 +537,7 @@ export class WorldRenderer {
             this.dummyHits = [];
             this.dummyPeak = 0;
           }
-          this.dummyHits.push({ amount: cleanNum, at: now });
+          this.dummyHits.push({ amount: cleanNum, at: now, isCrit: ev.kind === 'crit' });
           if (cleanNum > this.dummyPeak) this.dummyPeak = cleanNum;
           this.dummyLastHitAt = now;
         }
@@ -844,8 +851,11 @@ export class WorldRenderer {
     ctx.translate(offsetX, offsetY);
     ctx.imageSmoothingEnabled = false;
 
-    // Floating-island cliff skirt, side-wall depth bevels & soft cloud drop-shadow!
-    this.drawFloatingIslandDepth(ctx, ts, now);
+    // 1. Static Floating-Island Rim + Ground Tiles + Autotile Edges + Ground Props (cached per zone+zoom!)
+    this.ensureTerrainCache(ts);
+    if (this.terrainCacheCanvas) {
+      ctx.drawImage(this.terrainCacheCanvas, -this.terrainCachePadX, -this.terrainCachePadTop);
+    }
 
     const minTileX = Math.max(0, Math.floor((this.camX - viewW / 2) / ts) - 2);
     const maxTileX = Math.min(this.map.width - 1, Math.ceil((this.camX + viewW / 2) / ts) + 2);
@@ -855,62 +865,62 @@ export class WorldRenderer {
     const tileAtlas = this.atlas.tileAtlas;
     const sceneryAtlas = this.atlas.sceneryAtlas;
     const isValenhold = this.map.id === 'valenhold';
-    const isMeadows =
-      this.map.id === 'meadows' ||
-      this.map.id === 'tutorial_island' ||
-      this.map.id === 'briarwood_thicket' ||
-      this.map.id === 'goblin_outpost';
     const isCaldera = this.map.id === 'obsidian_caldera' || this.map.id === 'caldera_core';
     const waterFrame = Math.floor(now / 420) % tileAtlas.waterFrames.length;
     const fountainFrame = Math.floor(now / 320) % tileAtlas.fountainFrames.length;
     const brazierFrame = Math.floor(now / 180) % sceneryAtlas.brazierFrames.length;
 
-    const tileAt = (gx: number, gy: number): TileType | null => {
-      if (!this.map || gy < 0 || gy >= this.map.height || gx < 0 || gx >= this.map.width) return null;
-      return this.map.tiles[gy][gx];
-    };
-    const isGrassGround = (t: TileType | null): boolean => t === 'grass' || t === 'tree';
+    // Animated rim waterfalls (collected during static terrain bake)
+    if (this.terrainWaterfalls.length > 0) {
+      const wfShift = Math.floor((now / 95) % 12);
+      for (const wf of this.terrainWaterfalls) {
+        const { tx, mapH, colH, tipH } = wf;
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(tx + 4, mapH, ts - 8, colH + tipH + 8);
+        ctx.fillStyle = '#bae6fd';
+        for (let wy = wfShift; wy < colH + tipH + 6; wy += 12) {
+          ctx.fillRect(tx + 7, mapH + wy, 4, 5);
+          ctx.fillRect(tx + ts - 12, mapH + ((wy + 6) % (colH + tipH + 6)), 3, 4);
+        }
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(tx + ts * 0.5, mapH + colH + tipH + 8, ts * 0.42, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
 
-    const drawAutoEdge = (
-      x: number,
-      y: number,
-      overlays: EdgeOverlaySet,
-      matches: (neighbor: TileType | null) => boolean
-    ): void => {
-      const n = matches(tileAt(x, y - 1));
-      const s = matches(tileAt(x, y + 1));
-      const w = matches(tileAt(x - 1, y));
-      const e = matches(tileAt(x + 1, y));
-      const dx = x * ts;
-      const dy = y * ts;
-      const dw = ts + 0.5;
-      if (n) ctx.drawImage(overlays.n, dx, dy, dw, dw);
-      if (s) ctx.drawImage(overlays.s, dx, dy, dw, dw);
-      if (w) ctx.drawImage(overlays.w, dx, dy, dw, dw);
-      if (e) ctx.drawImage(overlays.e, dx, dy, dw, dw);
-      if (!n && !w && matches(tileAt(x - 1, y - 1))) ctx.drawImage(overlays.nw, dx, dy, dw, dw);
-      if (!n && !e && matches(tileAt(x + 1, y - 1))) ctx.drawImage(overlays.ne, dx, dy, dw, dw);
-      if (!s && !w && matches(tileAt(x - 1, y + 1))) ctx.drawImage(overlays.sw, dx, dy, dw, dw);
-      if (!s && !e && matches(tileAt(x + 1, y + 1))) ctx.drawImage(overlays.se, dx, dy, dw, dw);
-    };
+    // Animated water / caldera magma / fountain tiles only (typically a small fraction of the map)
+    if (this.terrainAnimatedTiles.length > 0) {
+      const tileAt = (gx: number, gy: number): TileType | null => {
+        if (!this.map || gy < 0 || gy >= this.map.height || gx < 0 || gx >= this.map.width) return null;
+        return this.map.tiles[gy][gx];
+      };
+      const drawWaterBankEdge = (x: number, y: number): void => {
+        const overlays = tileAtlas.bankOverWater;
+        const matches = (t: TileType | null) => t !== null && t !== 'water' && t !== 'bridge';
+        const n = matches(tileAt(x, y - 1));
+        const s = matches(tileAt(x, y + 1));
+        const w = matches(tileAt(x - 1, y));
+        const e = matches(tileAt(x + 1, y));
+        const dx = x * ts;
+        const dy = y * ts;
+        const dw = ts + 0.5;
+        if (n) ctx.drawImage(overlays.n, dx, dy, dw, dw);
+        if (s) ctx.drawImage(overlays.s, dx, dy, dw, dw);
+        if (w) ctx.drawImage(overlays.w, dx, dy, dw, dw);
+        if (e) ctx.drawImage(overlays.e, dx, dy, dw, dw);
+        if (!n && !w && matches(tileAt(x - 1, y - 1))) ctx.drawImage(overlays.nw, dx, dy, dw, dw);
+        if (!n && !e && matches(tileAt(x + 1, y - 1))) ctx.drawImage(overlays.ne, dx, dy, dw, dw);
+        if (!s && !w && matches(tileAt(x - 1, y + 1))) ctx.drawImage(overlays.sw, dx, dy, dw, dw);
+        if (!s && !e && matches(tileAt(x + 1, y + 1))) ctx.drawImage(overlays.se, dx, dy, dw, dw);
+      };
 
-    // 1. Base Ground Tiles (multi-variant 32x32 + animated water/fountains + organic scalloped edges, NO grid lines!)
-    for (let y = minTileY; y <= maxTileY; y++) {
-      const row = this.map.tiles[y];
-      for (let x = minTileX; x <= maxTileX; x++) {
-        const rawTile = row[x];
-        // In Valenhold Haven, 'wall' tiles serve as solid footprints beneath our handcrafted timber cottages
-        const groundTile: TileType = isValenhold && rawTile === 'wall' ? 'grass' : rawTile;
-
-        if (groundTile === 'fountain') {
-          // Draw courtyard flagstones underneath the transparent carved stone fountain basin
-          const stoneVars = tileAtlas.variants.get('stone');
-          if (stoneVars && stoneVars.length > 0) {
-            ctx.drawImage(stoneVars[hash2d(x, y, 17) % stoneVars.length], x * ts, y * ts, ts + 0.5, ts + 0.5);
-          }
+      for (const entry of this.terrainAnimatedTiles) {
+        const { x, y, tile } = entry;
+        if (x < minTileX || x > maxTileX || y < minTileY || y > maxTileY) continue;
+        if (tile === 'fountain') {
           ctx.drawImage(tileAtlas.fountainFrames[fountainFrame], x * ts, y * ts, ts + 0.5, ts + 0.5);
-        } else if (groundTile === 'water' && isCaldera) {
-          // Glowing animated magma pool inside Obsidian Caldera
+        } else if (tile === 'water' && isCaldera) {
           const dx = x * ts;
           const dy = y * ts;
           const pulse = 0.5 + 0.5 * Math.sin(now / 520 + (x * 1.1 + y * 0.9));
@@ -925,57 +935,19 @@ export class WorldRenderer {
           ctx.fillRect(dx + 7 + ((x * 7 + y * 5) % 10), waveY + 1, 7, 2);
           ctx.fillStyle = '#291a16';
           ctx.fillRect(dx + ((x * 11 + y * 3) % (ts - 8)), dy + ((x * 5 + y * 13) % (ts - 6)), 6, 3);
-        } else {
-          let tileImg: HTMLCanvasElement | undefined;
-          if (groundTile === 'water') {
-            tileImg = tileAtlas.waterFrames[waterFrame];
-          } else {
-            const variants = tileAtlas.variants.get(groundTile);
-            if (variants && variants.length > 0) {
-              tileImg = variants[hash2d(x, y, 17) % variants.length];
-            }
-          }
-          if (tileImg) {
-            ctx.drawImage(tileImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
-          }
-        }
-
-        // Organic scalloped edge transitions so dirt roads, stone plazas & pond shorelines blend naturally!
-        if (groundTile === 'path') {
-          drawAutoEdge(x, y, tileAtlas.grassOverDirt, isGrassGround);
-        } else if (groundTile === 'stone') {
-          drawAutoEdge(x, y, tileAtlas.grassOverStone, isGrassGround);
-        } else if (groundTile === 'water' && !isCaldera) {
-          drawAutoEdge(x, y, tileAtlas.bankOverWater, (t) => t !== null && t !== 'water' && t !== 'bridge');
-        }
-
-        // Extra subtle woodland ferns & wildflowers in Whispering Meadows
-        if (isMeadows && rawTile === 'grass') {
-          const decoRoll = hash2d(x, y, 919) % 100;
-          if (decoRoll < 5) {
-            const fern = sceneryAtlas.props.get('fern');
-            if (fern) ctx.drawImage(fern, x * ts, y * ts, ts, ts);
-          } else if (decoRoll < 9) {
-            const flw = sceneryAtlas.props.get(
-              decoRoll === 5 ? 'flowers_red' : decoRoll === 6 ? 'flowers_gold' : 'flowers_blue'
-            );
-            if (flw) ctx.drawImage(flw, x * ts, y * ts, ts, ts);
-          }
+        } else if (tile === 'water') {
+          ctx.drawImage(tileAtlas.waterFrames[waterFrame], x * ts, y * ts, ts + 0.5, ts + 0.5);
+          drawWaterBankEdge(x, y);
         }
       }
     }
 
-    // 2. Ground-Layer Village & Interior Scenery (wildflower patches, arcane floor circles, and flickering torch / crystal light pools)
+    // 2. Animated Torch / Crystal Light Pools (static groundLayer props are already baked into terrainCacheCanvas!)
     const groundProps = isValenhold ? VALENHOLD_PROPS : INTERIOR_PROPS[this.map.id];
     if (groundProps) {
       for (const prop of groundProps) {
-        if (prop.groundLayer) {
-          const img = sceneryAtlas.props.get(prop.kind);
-          if (img) {
-            const span = (prop.scaleTiles ?? 1) * ts;
-            ctx.drawImage(img, prop.x * ts, prop.y * ts, span, span);
-          }
-        } else if (prop.kind === 'brazier') {
+        if (prop.groundLayer) continue;
+        if (prop.kind === 'brazier') {
           const cx = (prop.x + 0.5) * ts;
           const cy = (prop.y + 0.72) * ts;
           const flicker = 0.92 + 0.08 * Math.sin(now / 110 + prop.x * 3);
@@ -1823,6 +1795,135 @@ export class WorldRenderer {
               }
               ctx.restore();
             }
+
+            // Crisp hanging building plaque so Valenhold landmarks are immediately legible
+            if (b.signLabel) {
+              ctx.save();
+              const fontSize = Math.max(9, Math.round(ts * 0.22));
+              ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
+              const textW = ctx.measureText(b.signLabel).width;
+              const padX = Math.max(6, Math.round(ts * 0.14));
+              const boxW = Math.ceil(textW + padX * 2);
+              const boxH = Math.ceil(fontSize + 7);
+              const cx = drawX + drawW * 0.5;
+              const bx = Math.round(cx - boxW / 2);
+              const by = Math.round(drawY - boxH * 0.35);
+              ctx.fillStyle = 'rgba(18, 13, 10, 0.84)';
+              ctx.beginPath();
+              ctx.roundRect(bx, by, boxW, boxH, 5);
+              ctx.fill();
+              ctx.strokeStyle = b.signAccent ?? '#f5c542';
+              ctx.lineWidth = 1.25;
+              ctx.stroke();
+              ctx.fillStyle = '#fff8e7';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(b.signLabel, Math.round(cx), Math.round(by + boxH / 2 + 0.5));
+              ctx.restore();
+            }
+          }
+        });
+      }
+
+      // Subtle Fountain Plaza mist & water sparkles
+      yItems.push({
+        sortY: 16.6 * ts,
+        draw: () => {
+          ctx.save();
+          for (let i = 0; i < 8; i++) {
+            const cycle = (now / 1550 + i * 0.125) % 1;
+            const ang = i * 0.785 + Math.sin(now * 0.0014 + i) * 0.25;
+            const rad = ts * (0.18 + cycle * 0.52);
+            const sx = 22.0 * ts + Math.cos(ang) * rad;
+            const sy = 15.85 * ts - Math.sin(cycle * Math.PI) * ts * 0.48 + Math.sin(ang) * rad * 0.35;
+            ctx.globalAlpha = Math.sin(cycle * Math.PI) * 0.82;
+            ctx.fillStyle = i % 2 === 0 ? '#e0f2fe' : '#7dd3fc';
+            const sz = i % 3 === 0 ? 3 : 2;
+            ctx.fillRect(Math.round(sx), Math.round(sy), sz, sz);
+          }
+          ctx.restore();
+        }
+      });
+
+      // Ambient patrolling Valenhold Town Guards walking peaceful loops around Fountain Plaza & Royal Bank Square
+      const patrolLoops: Array<{
+        waypoints: Array<[number, number]>;
+        periodMs: number;
+        phaseOffset: number;
+        cloak: string;
+      }> = [
+        {
+          waypoints: [
+            [18.4, 13.4],
+            [25.6, 13.4],
+            [25.6, 18.6],
+            [18.4, 18.6]
+          ],
+          periodMs: 26_000,
+          phaseOffset: 0,
+          cloak: '#b91c1c'
+        },
+        {
+          waypoints: [
+            [6.4, 13.2],
+            [12.8, 13.2],
+            [12.8, 17.6],
+            [6.4, 17.6]
+          ],
+          periodMs: 22_000,
+          phaseOffset: 0.45,
+          cloak: '#1d4ed8'
+        }
+      ];
+      for (const patrol of patrolLoops) {
+        const pts = patrol.waypoints;
+        const tNorm = ((now / patrol.periodMs + patrol.phaseOffset) % 1) * pts.length;
+        const segIdx = Math.floor(tNorm) % pts.length;
+        const segT = tNorm - Math.floor(tNorm);
+        const p0 = pts[segIdx];
+        const p1 = pts[(segIdx + 1) % pts.length];
+        // Brief 12% pause at each corner before turning
+        const moveT = segT < 0.12 ? 0 : (segT - 0.12) / 0.88;
+        const gx = p0[0] + (p1[0] - p0[0]) * moveT;
+        const gy = p0[1] + (p1[1] - p0[1]) * moveT;
+        const isWalking = segT >= 0.12;
+        const facingLeft = p1[0] < p0[0] - 0.05;
+        yItems.push({
+          sortY: (gy + 0.85) * ts,
+          draw: () => {
+            const px = gx * ts;
+            const py = gy * ts;
+            const bob = isWalking ? Math.abs(Math.sin(now * 0.011)) * 2.5 : 0;
+            const s = ts / 48;
+            this.drawShadow(ctx, px + ts * 0.5, py + ts * 0.88, ts * 0.27);
+            ctx.save();
+            ctx.translate(px + ts * 0.5, py + ts * 0.84 - bob);
+            if (facingLeft) ctx.scale(-1, 1);
+            // Cloak & steel breastplate
+            ctx.fillStyle = patrol.cloak;
+            ctx.fillRect(-7 * s, -18 * s, 14 * s, 13 * s);
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(-5.5 * s, -17 * s, 11 * s, 10 * s);
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(-5.5 * s, -11 * s, 11 * s, 4 * s);
+            // Boots
+            const stride = isWalking ? Math.sin(now * 0.011) * 2.2 * s : 0;
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(-4.5 * s + stride, -5 * s, 3.5 * s, 5 * s);
+            ctx.fillRect(1 * s - stride, -5 * s, 3.5 * s, 5 * s);
+            // Plumed steel helm
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(-5 * s, -26 * s, 10 * s, 9 * s);
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(-2 * s, -22 * s, 6 * s, 2.5 * s);
+            ctx.fillStyle = '#f5c542';
+            ctx.fillRect(-2 * s, -29 * s, 4 * s, 3.5 * s);
+            // Upright spear / halberd
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(6.5 * s, -30 * s, 2 * s, 28 * s);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(5.5 * s, -34 * s, 4 * s, 6 * s);
+            ctx.restore();
           }
         });
       }
@@ -3288,6 +3389,26 @@ export class WorldRenderer {
           ctx.restore();
         }
 
+        // Compact elemental primer / vulnerability dots on the right end of monster HP bar
+        const statusDots: string[] = [];
+        if (mon.chilledUntil && mon.chilledUntil > monsterServerNow) statusDots.push('#38bdf8');
+        if (mon.burningUntil && mon.burningUntil > monsterServerNow) statusDots.push('#fb923c');
+        if (mon.poisonedUntil && mon.poisonedUntil > monsterServerNow) statusDots.push('#4ade80');
+        if (mon.vulnerableUntil && mon.vulnerableUntil > monsterServerNow) statusDots.push('#facc15');
+        if (statusDots.length > 0) {
+          ctx.save();
+          for (let di = 0; di < statusDots.length; di++) {
+            ctx.fillStyle = statusDots[di];
+            ctx.strokeStyle = '#140c0a';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.arc(barX + barW + 5 + di * 6.5, barY + 2.5, 2.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
         const labelIcons: HTMLCanvasElement[] = [];
         if (isTaunted) labelIcons.push(getPixelIconCanvas('shield'));
         if (mon.isWorldBoss || mon.isBoss) {
@@ -3328,9 +3449,11 @@ export class WorldRenderer {
           this.dummyHits = this.dummyHits.filter((h) => now - h.at <= 5000);
           if (this.dummyHits.length > 0) {
             const totalDmg = this.dummyHits.reduce((sum, h) => sum + h.amount, 0);
+            const critCount = this.dummyHits.reduce((sum, h) => sum + (h.isCrit ? 1 : 0), 0);
+            const critPct = Math.round((critCount / this.dummyHits.length) * 100);
             const spanSec = Math.max(1.0, (now - this.dummyHits[0].at) / 1000);
             const dps = Math.round(totalDmg / spanSec);
-            const dpsText = `DPS ${dps}  •  PEAK ${this.dummyPeak}`;
+            const dpsText = `DPS ${dps}  •  CRIT ${critPct}%  •  PEAK ${this.dummyPeak}`;
             ctx.save();
             ctx.font = '700 11px "JetBrains Mono", monospace';
             const tw = Math.ceil(ctx.measureText(dpsText).width) + 14;
@@ -6520,7 +6643,141 @@ export class WorldRenderer {
    * beneath the south edge, stepped earthy/stone side bevels along west/east/north borders,
    * soft cloud drop-shadow, and cascading mini-waterfalls where water meets the island rim!
    */
-  private drawFloatingIslandDepth(ctx: CanvasRenderingContext2D, ts: number, now: number): void {
+  private ensureTerrainCache(ts: number): void {
+    if (!this.map) return;
+    const key = `${this.map.id}|${this.map.width}|${this.map.height}|${ts}`;
+    if (this.terrainCacheCanvas && this.terrainCacheKey === key) return;
+
+    const mapW = this.map.width * ts;
+    const mapH = this.map.height * ts;
+    const padX = Math.max(48, Math.ceil(ts * 1.4));
+    const padTop = Math.max(40, Math.ceil(ts * 1.2));
+    const padBottom = Math.max(96, Math.ceil(ts * 2.8));
+
+    const canvas = this.terrainCacheCanvas ?? document.createElement('canvas');
+    canvas.width = mapW + padX * 2;
+    canvas.height = mapH + padTop + padBottom;
+    const cctx = canvas.getContext('2d');
+    if (!cctx) return;
+
+    cctx.clearRect(0, 0, canvas.width, canvas.height);
+    cctx.save();
+    cctx.translate(padX, padTop);
+    cctx.imageSmoothingEnabled = false;
+
+    this.terrainAnimatedTiles = [];
+    this.terrainWaterfalls = [];
+
+    // Bake static floating-island rim / interior cutaway frame (deferring animated waterfalls)
+    this.drawFloatingIslandDepth(cctx, ts, 0, true);
+
+    const tileAtlas = this.atlas.tileAtlas;
+    const sceneryAtlas = this.atlas.sceneryAtlas;
+    const isValenhold = this.map.id === 'valenhold';
+    const isMeadows =
+      this.map.id === 'meadows' ||
+      this.map.id === 'tutorial_island' ||
+      this.map.id === 'briarwood_thicket' ||
+      this.map.id === 'goblin_outpost';
+
+    const tileAt = (gx: number, gy: number): TileType | null => {
+      if (!this.map || gy < 0 || gy >= this.map.height || gx < 0 || gx >= this.map.width) return null;
+      return this.map.tiles[gy][gx];
+    };
+    const isGrassGround = (t: TileType | null): boolean => t === 'grass' || t === 'tree';
+
+    const drawAutoEdge = (
+      x: number,
+      y: number,
+      overlays: EdgeOverlaySet,
+      matches: (neighbor: TileType | null) => boolean
+    ): void => {
+      const n = matches(tileAt(x, y - 1));
+      const s = matches(tileAt(x, y + 1));
+      const w = matches(tileAt(x - 1, y));
+      const e = matches(tileAt(x + 1, y));
+      const dx = x * ts;
+      const dy = y * ts;
+      const dw = ts + 0.5;
+      if (n) cctx.drawImage(overlays.n, dx, dy, dw, dw);
+      if (s) cctx.drawImage(overlays.s, dx, dy, dw, dw);
+      if (w) cctx.drawImage(overlays.w, dx, dy, dw, dw);
+      if (e) cctx.drawImage(overlays.e, dx, dy, dw, dw);
+      if (!n && !w && matches(tileAt(x - 1, y - 1))) cctx.drawImage(overlays.nw, dx, dy, dw, dw);
+      if (!n && !e && matches(tileAt(x + 1, y - 1))) cctx.drawImage(overlays.ne, dx, dy, dw, dw);
+      if (!s && !w && matches(tileAt(x - 1, y + 1))) cctx.drawImage(overlays.sw, dx, dy, dw, dw);
+      if (!s && !e && matches(tileAt(x + 1, y + 1))) cctx.drawImage(overlays.se, dx, dy, dw, dw);
+    };
+
+    for (let y = 0; y < this.map.height; y++) {
+      const row = this.map.tiles[y];
+      for (let x = 0; x < this.map.width; x++) {
+        const rawTile = row[x];
+        const groundTile: TileType = isValenhold && rawTile === 'wall' ? 'grass' : rawTile;
+
+        if (groundTile === 'fountain') {
+          const stoneVars = tileAtlas.variants.get('stone');
+          if (stoneVars && stoneVars.length > 0) {
+            cctx.drawImage(stoneVars[hash2d(x, y, 17) % stoneVars.length], x * ts, y * ts, ts + 0.5, ts + 0.5);
+          }
+          this.terrainAnimatedTiles.push({ x, y, tile: 'fountain' });
+        } else if (groundTile === 'water') {
+          this.terrainAnimatedTiles.push({ x, y, tile: 'water' });
+        } else {
+          const variants = tileAtlas.variants.get(groundTile);
+          if (variants && variants.length > 0) {
+            const tileImg = variants[hash2d(x, y, 17) % variants.length];
+            cctx.drawImage(tileImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
+          }
+        }
+
+        if (groundTile === 'path') {
+          drawAutoEdge(x, y, tileAtlas.grassOverDirt, isGrassGround);
+        } else if (groundTile === 'stone') {
+          drawAutoEdge(x, y, tileAtlas.grassOverStone, isGrassGround);
+        }
+
+        if (isMeadows && rawTile === 'grass') {
+          const decoRoll = hash2d(x, y, 919) % 100;
+          if (decoRoll < 5) {
+            const fern = sceneryAtlas.props.get('fern');
+            if (fern) cctx.drawImage(fern, x * ts, y * ts, ts, ts);
+          } else if (decoRoll < 9) {
+            const flw = sceneryAtlas.props.get(
+              decoRoll === 5 ? 'flowers_red' : decoRoll === 6 ? 'flowers_gold' : 'flowers_blue'
+            );
+            if (flw) cctx.drawImage(flw, x * ts, y * ts, ts, ts);
+          }
+        }
+      }
+    }
+
+    // Bake static groundLayer props (wildflower patches, arcane floor circles, courtyard carpets)
+    const groundProps = isValenhold ? VALENHOLD_PROPS : INTERIOR_PROPS[this.map.id];
+    if (groundProps) {
+      for (const prop of groundProps) {
+        if (!prop.groundLayer) continue;
+        const img = sceneryAtlas.props.get(prop.kind);
+        if (img) {
+          const span = (prop.scaleTiles ?? 1) * ts;
+          cctx.drawImage(img, prop.x * ts, prop.y * ts, span, span);
+        }
+      }
+    }
+
+    cctx.restore();
+    this.terrainCacheCanvas = canvas;
+    this.terrainCacheKey = key;
+    this.terrainCachePadX = padX;
+    this.terrainCachePadTop = padTop;
+  }
+
+  private drawFloatingIslandDepth(
+    ctx: CanvasRenderingContext2D,
+    ts: number,
+    now: number,
+    bakeMode = false
+  ): void {
     if (!this.map) return;
     const mapW = this.map.width * ts;
     const mapH = this.map.height * ts;
@@ -6775,19 +7032,23 @@ export class WorldRenderer {
 
       // Cascading animated pixel waterfall if a water tile touches the island rim!
       if (tile === 'water') {
-        const wfShift = Math.floor((now / 95) % 12);
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(tx + 4, mapH, ts - 8, colH + tipH + 8);
-        ctx.fillStyle = '#bae6fd';
-        for (let wy = wfShift; wy < colH + tipH + 6; wy += 12) {
-          ctx.fillRect(tx + 7, mapH + wy, 4, 5);
-          ctx.fillRect(tx + ts - 12, mapH + ((wy + 6) % (colH + tipH + 6)), 3, 4);
+        if (bakeMode) {
+          this.terrainWaterfalls.push({ tx, mapH, colH, tipH });
+        } else {
+          const wfShift = Math.floor((now / 95) % 12);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(tx + 4, mapH, ts - 8, colH + tipH + 8);
+          ctx.fillStyle = '#bae6fd';
+          for (let wy = wfShift; wy < colH + tipH + 6; wy += 12) {
+            ctx.fillRect(tx + 7, mapH + wy, 4, 5);
+            ctx.fillRect(tx + ts - 12, mapH + ((wy + 6) % (colH + tipH + 6)), 3, 4);
+          }
+          // Misty waterfall foam cloud at the bottom
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.55)';
+          ctx.beginPath();
+          ctx.ellipse(tx + ts * 0.5, mapH + colH + tipH + 8, ts * 0.42, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
         }
-        // Misty waterfall foam cloud at the bottom
-        ctx.fillStyle = 'rgba(224, 242, 254, 0.55)';
-        ctx.beginPath();
-        ctx.ellipse(tx + ts * 0.5, mapH + colH + tipH + 8, ts * 0.42, 6, 0, 0, Math.PI * 2);
-        ctx.fill();
       } else if (theme.vineColor && hash2d(x, 19, 307) % 4 === 0) {
         // Hanging moss vines / icicles / molten veins dangling down the cliff face
         const vineLen = 14 + (hash2d(x, 31, 401) % 24);

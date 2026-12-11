@@ -52,6 +52,7 @@ import {
   type ClassId,
   type EmoteId,
   type FriendStatusEntry,
+  type CombatEffectEvent,
   type GuildState,
   type GuildSummary,
   type HiscoreCategory,
@@ -112,8 +113,8 @@ import { GameNetwork } from './network';
 import { WorldRenderer } from './renderer';
 import { SkillingMiniGameController } from './skillingMiniGame';
 import { SpriteAtlas } from './sprites';
-import { StarfallIntroOverlay } from './starfallIntro';
-import { StarfallSailCutsceneOverlay } from './starfallSailCutscene';
+import type { StarfallIntroOverlay } from './starfallIntro';
+import type { StarfallSailCutsceneOverlay } from './starfallSailCutscene';
 import {
   getAbilityVisual,
   getBasicAttackVisual,
@@ -491,6 +492,166 @@ const targetCastWrap = document.getElementById('target-cast-wrap')!;
 const targetCastFill = document.getElementById('target-cast-fill')!;
 const targetCastText = document.getElementById('target-cast-text')!;
 
+const hudDpsWrap = document.getElementById('hud-dps-wrap')!;
+const btnHudDps = document.getElementById('btn-hud-dps') as HTMLButtonElement;
+const hudDpsSummary = document.getElementById('hud-dps-summary')!;
+const hudDpsPopover = document.getElementById('hud-dps-popover')!;
+
+const SHOW_COMBAT_METER_KEY = 'lutik_show_combat_meter';
+let showCombatMeter = (() => {
+  try {
+    return window.localStorage.getItem(SHOW_COMBAT_METER_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+})();
+let dpsPopoverOpen = false;
+interface CombatMeterEntry {
+  at: number;
+  amount: number;
+  kind: 'dmg' | 'heal';
+  isCrit: boolean;
+  source: string;
+}
+let combatMeterLog: CombatMeterEntry[] = [];
+let combatMeterPeak = 0;
+let combatMeterLastAt = 0;
+
+function resetCombatMeter(): void {
+  combatMeterLog = [];
+  combatMeterPeak = 0;
+  combatMeterLastAt = 0;
+  refreshCombatMeterUi();
+}
+
+function recordCombatMeterEvents(events: CombatEffectEvent[]): void {
+  if (!selfPlayer) return;
+  const now = performance.now();
+  let changed = false;
+  for (const e of events) {
+    if (e.sourcePlayerId !== selfPlayer.id) continue;
+    const val = typeof e.value === 'number' && e.value > 0 ? e.value : 0;
+    if (val <= 0) continue;
+    if (e.kind === 'damage' || e.kind === 'crit' || (e.kind === 'aoe' && e.sourceLabel)) {
+      if (now - combatMeterLastAt > 12_000) {
+        combatMeterLog = [];
+        combatMeterPeak = 0;
+      }
+      combatMeterLog.push({
+        at: now,
+        amount: val,
+        kind: 'dmg',
+        isCrit: e.kind === 'crit',
+        source: e.sourceLabel || 'Attack'
+      });
+      if (val > combatMeterPeak) combatMeterPeak = val;
+      combatMeterLastAt = now;
+      changed = true;
+    } else if (e.kind === 'heal') {
+      if (now - combatMeterLastAt > 12_000) {
+        combatMeterLog = [];
+        combatMeterPeak = 0;
+      }
+      combatMeterLog.push({
+        at: now,
+        amount: val,
+        kind: 'heal',
+        isCrit: false,
+        source: e.sourceLabel || 'Heal'
+      });
+      combatMeterLastAt = now;
+      changed = true;
+    }
+  }
+  if (changed) refreshCombatMeterUi();
+}
+
+function refreshCombatMeterUi(): void {
+  const now = performance.now();
+  const isActive = now - combatMeterLastAt <= 10_000 && combatMeterLog.length > 0;
+  if (!showCombatMeter || !isActive || selfPlayer?.zoneId === TUTORIAL_ISLAND_ZONE_ID) {
+    hudDpsWrap.hidden = true;
+    if (!isActive) {
+      dpsPopoverOpen = false;
+      hudDpsPopover.hidden = true;
+    }
+    return;
+  }
+  // Rolling 10s parse window
+  combatMeterLog = combatMeterLog.filter((e) => now - e.at <= 10_000);
+  if (combatMeterLog.length === 0) {
+    hudDpsWrap.hidden = true;
+    hudDpsPopover.hidden = true;
+    return;
+  }
+  const spanSec = Math.max(1.0, (now - combatMeterLog[0].at) / 1000);
+  let totalDmg = 0;
+  let totalHeal = 0;
+  let hits = 0;
+  let crits = 0;
+  const bySource = new Map<string, number>();
+  for (const entry of combatMeterLog) {
+    if (entry.kind === 'dmg') {
+      totalDmg += entry.amount;
+      hits += 1;
+      if (entry.isCrit) crits += 1;
+      bySource.set(entry.source, (bySource.get(entry.source) ?? 0) + entry.amount);
+    } else {
+      totalHeal += entry.amount;
+    }
+  }
+  const dps = Math.round(totalDmg / spanSec);
+  const hps = Math.round(totalHeal / spanSec);
+  const critPct = hits > 0 ? Math.round((crits / hits) * 100) : 0;
+
+  hudDpsWrap.hidden = false;
+  hudDpsSummary.textContent =
+    hps > 0 ? `DPS ${dps} · HPS ${hps} · Crit ${critPct}%` : `DPS ${dps} · Crit ${critPct}% · Peak ${combatMeterPeak}`;
+
+  hudDpsPopover.hidden = !dpsPopoverOpen;
+  if (!dpsPopoverOpen) return;
+
+  const topSources = Array.from(bySource.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5);
+  const barsHtml = topSources
+    .map(([label, dmg]) => {
+      const pct = totalDmg > 0 ? Math.round((dmg / totalDmg) * 100) : 0;
+      return `
+        <div class="dps-bar-row">
+          <div class="dps-bar-label">
+            <span>${escapeHudHtml(label)}</span>
+            <strong>${dmg.toLocaleString()} (${pct}%)</strong>
+          </div>
+          <div class="dps-bar-track"><div class="dps-bar-fill" style="width:${pct}%"></div></div>
+        </div>`;
+    })
+    .join('');
+
+  hudDpsPopover.innerHTML = `
+    <div class="dps-pop-head">
+      <span>Combat Breakdown (10s)</span>
+      <button type="button" class="btn-secondary btn-xs" id="btn-dps-reset">Reset</button>
+    </div>
+    <div class="dps-stat-grid">
+      <div class="dps-stat-cell"><span>DPS</span><strong>${dps}</strong></div>
+      <div class="dps-stat-cell"><span>HPS</span><strong style="color:#6ee787;">${hps}</strong></div>
+      <div class="dps-stat-cell"><span>Peak / Crit</span><strong style="color:#fde047;">${combatMeterPeak} (${critPct}%)</strong></div>
+    </div>
+    ${barsHtml || '<div style="color:#b5aea0;">Deal damage to inspect per-ability shares.</div>'}
+  `;
+  hudDpsPopover.querySelector('#btn-dps-reset')?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    resetCombatMeter();
+  });
+}
+
+btnHudDps.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  dpsPopoverOpen = !dpsPopoverOpen;
+  refreshCombatMeterUi();
+});
+
 const pqBanner = document.getElementById('pq-banner')!;
 const pqStageTitle = document.getElementById('pq-stage-title')!;
 const pqTimer = document.getElementById('pq-timer')!;
@@ -521,25 +682,75 @@ const zoneTransitionSub = document.getElementById('zone-transition-sub')!;
 const tutorialArrowLayer = document.getElementById('tutorial-arrow-layer')!;
 const toastStack = document.getElementById('toast-stack')!;
 
-const starfallIntro = new StarfallIntroOverlay({
-  overlay: document.getElementById('starfall-intro-overlay')!,
-  canvas: document.getElementById('starfall-intro-canvas') as HTMLCanvasElement,
-  eyelidTop: document.getElementById('starfall-eyelid-top')!,
-  eyelidBottom: document.getElementById('starfall-eyelid-bottom')!,
-  card: document.getElementById('starfall-intro-card')!,
-  flavorEl: document.getElementById('starfall-intro-flavor')!,
-  beginBtn: document.getElementById('btn-starfall-intro-begin') as HTMLButtonElement,
-  skipBtn: document.getElementById('btn-starfall-intro-skip') as HTMLButtonElement
-});
+let starfallIntroInstance: StarfallIntroOverlay | null = null;
+let starfallIntroLoadSeq = 0;
+const starfallIntro = {
+  show(player: PlayerState): void {
+    const seq = ++starfallIntroLoadSeq;
+    if (starfallIntroInstance) {
+      starfallIntroInstance.show(player);
+      return;
+    }
+    void import('./starfallIntro').then(({ StarfallIntroOverlay }) => {
+      if (!starfallIntroInstance) {
+        starfallIntroInstance = new StarfallIntroOverlay({
+          overlay: document.getElementById('starfall-intro-overlay')!,
+          canvas: document.getElementById('starfall-intro-canvas') as HTMLCanvasElement,
+          eyelidTop: document.getElementById('starfall-eyelid-top')!,
+          eyelidBottom: document.getElementById('starfall-eyelid-bottom')!,
+          card: document.getElementById('starfall-intro-card')!,
+          flavorEl: document.getElementById('starfall-intro-flavor')!,
+          beginBtn: document.getElementById('btn-starfall-intro-begin') as HTMLButtonElement,
+          skipBtn: document.getElementById('btn-starfall-intro-skip') as HTMLButtonElement
+        });
+      }
+      if (seq === starfallIntroLoadSeq) {
+        starfallIntroInstance.show(player);
+      }
+    });
+  },
+  hideImmediate(): void {
+    starfallIntroLoadSeq++;
+    starfallIntroInstance?.hideImmediate();
+  },
+  isActive(): boolean {
+    return starfallIntroInstance?.isActive() ?? false;
+  }
+};
 
-const starfallSailCutscene = new StarfallSailCutsceneOverlay({
-  overlay: document.getElementById('starfall-sail-overlay')!,
-  canvas: document.getElementById('starfall-sail-canvas') as HTMLCanvasElement,
-  kickerEl: document.getElementById('starfall-sail-kicker')!,
-  titleEl: document.getElementById('starfall-sail-title')!,
-  subEl: document.getElementById('starfall-sail-sub')!,
-  skipBtn: document.getElementById('btn-starfall-sail-skip') as HTMLButtonElement
-});
+let starfallSailInstance: StarfallSailCutsceneOverlay | null = null;
+let starfallSailLoadSeq = 0;
+const starfallSailCutscene = {
+  show(player: PlayerState): void {
+    const seq = ++starfallSailLoadSeq;
+    if (starfallSailInstance) {
+      starfallSailInstance.show(player);
+      return;
+    }
+    void import('./starfallSailCutscene').then(({ StarfallSailCutsceneOverlay }) => {
+      if (!starfallSailInstance) {
+        starfallSailInstance = new StarfallSailCutsceneOverlay({
+          overlay: document.getElementById('starfall-sail-overlay')!,
+          canvas: document.getElementById('starfall-sail-canvas') as HTMLCanvasElement,
+          kickerEl: document.getElementById('starfall-sail-kicker')!,
+          titleEl: document.getElementById('starfall-sail-title')!,
+          subEl: document.getElementById('starfall-sail-sub')!,
+          skipBtn: document.getElementById('btn-starfall-sail-skip') as HTMLButtonElement
+        });
+      }
+      if (seq === starfallSailLoadSeq) {
+        starfallSailInstance.show(player);
+      }
+    });
+  },
+  hideImmediate(): void {
+    starfallSailLoadSeq++;
+    starfallSailInstance?.hideImmediate();
+  },
+  isActive(): boolean {
+    return starfallSailInstance?.isActive() ?? false;
+  }
+};
 
 interface PendingToolSwapPrompt {
   nodeId: string;
@@ -3277,6 +3488,7 @@ network.subscribe((msg: ServerMessage) => {
 
     case 'effects':
       renderer.pushEffects(msg.events);
+      recordCombatMeterEvents(msg.events);
       for (const e of msg.events) {
         if (e.kind === 'levelup') {
           audio.playLevelUp();
@@ -5479,99 +5691,165 @@ function refreshOpenModalIfChanged(): void {
   }
   if (!hasLiveWindow) return;
 
-  const wb = currentSnapshot?.worldBoss;
-  const me = currentSnapshot?.miniEvent;
-  const meTick = me
-    ? Math.floor(
-        ((me.state === 'active' ? me.endsAt : me.nextStartsAt) - (currentSnapshot?.serverTime ?? Date.now())) / 5000
-      )
-    : 0;
-  const sig = JSON.stringify({
-    wins: Array.from(openWindows.keys()).sort(),
-    lvl: selfPlayer.level,
-    gold: selfPlayer.gold,
-    eq: selfPlayer.equipment,
-    inv: selfPlayer.inventory,
-    bnk: selfPlayer.bank,
-    qi: selfPlayer.questItems,
-    qc: selfPlayer.quickConsumables,
-    qu: selfPlayer.quests,
-    pinQ: selfPlayer.pinnedQuestId ?? null,
-    slTask: selfPlayer.slayerTask ?? null,
-    slPts: selfPlayer.slayerPoints ?? 0,
-    slStr: selfPlayer.slayerStreak ?? 0,
-    slBlk: selfPlayer.slayerBlockedMonsters ?? [],
-    slUnl: selfPlayer.slayerUnlocks ?? [],
-    zn: selfPlayer.zoneId,
-    discZ: selfPlayer.discoveredZones ?? [],
-    homeCd: Math.max(0, Math.ceil(((selfPlayer.homeTeleportReadyAt ?? 0) - (currentSnapshot?.serverTime ?? Date.now())) / 1000)),
-    ftCd: Math.max(0, Math.ceil(((selfPlayer.fastTravelReadyAt ?? 0) - (currentSnapshot?.serverTime ?? Date.now())) / 1000)),
-    wb: wb ? `${wb.state}:${wb.zoneId}:${Math.round((wb.hp / Math.max(1, wb.maxHp)) * 20)}` : null,
-    me: me ? `${me.state}:${me.id}:${me.zoneId}:${meTick}` : null,
-    loadouts: selfPlayer.loadouts ?? [],
-    bestTrial: selfPlayer.bestTrialWave ?? 0,
-    bounties: selfPlayer.dailyBounties ?? null,
-    pets: selfPlayer.ownedPets ?? [],
-    actPet: selfPlayer.activePetId ?? null,
-    petLoot: selfPlayer.petAutoLoot ?? true,
-    petFeed: selfPlayer.petAutoFeedThreshold ?? 35,
-    selQ: selectedQuestId,
-    qTab: questsTab,
-    qFilt: questFilter,
-    qSrch: questSearch,
-    aTab: abilitiesTab,
-    jobNpc: activeJobInstructor?.id ?? null,
-    sTab: skillsTab,
-    pTab: petsTab,
-    bFilt: bankFilter,
-    oMnt: selfPlayer.ownedMounts,
-    sMnt: selfPlayer.selectedMountId,
-    aMnt: selfPlayer.activeMountId,
-    clog: selfPlayer.collectionLog,
-    cd: selfPlayer.claimedDiaries,
-    ds: selfPlayer.diaryStats,
-    bs: selfPlayer.baseStats,
-    ap: selfPlayer.unspentAp,
-    spPts: selfPlayer.unspentSp,
-    sr: selfPlayer.skillRanks,
-    jt: selfPlayer.jobTier,
-    sc: selfPlayer.subClass,
-    sk: selfPlayer.skills,
-    sp: selfPlayer.equippedSpells,
-    ba: selfPlayer.basicAttackId,
-    bars: selfPlayer.actionBars,
-    actBar: selfPlayer.activeActionBar,
-    selBar: selectedActionBarIdx,
-    selSlot: selectedActionSlotIdx,
-    pty: selfPlayer.partyId,
-    parties: currentParties,
-    gld: currentGuild,
-    gldDir: currentGuildDirectory,
-    pInv: pendingPartyInvites,
-    gInv: pendingGuildInvites,
-    frd: currentFriends,
-    tInv: pendingTradeInvites,
-    trd: activeTrade
-      ? {
-          id: activeTrade.id,
-          rev: activeTrade.revision,
-          sg: activeTrade.self.gold,
-          pg: activeTrade.partner.gold,
-          sl: activeTrade.self.locked,
-          sc: activeTrade.self.confirmed,
-          pl: activeTrade.partner.locked,
-          pc: activeTrade.partner.confirmed,
-          si: activeTrade.self.items.length,
-          pi: activeTrade.partner.items.length
-        }
-      : null,
-    insp: inspectedPlayerSnapshot?.id ?? null,
-    near: (currentSnapshot?.players ?? []).map((p) => `${p.id}:${p.guildTag ?? ''}`),
-    forgeSel: selectedForgeItemId,
-    charm: useSafeCharm,
-    res: lastUpgradeResult,
-    sRes: lastScrollResult
-  });
+  const openIds = Array.from(openWindows.keys()).sort();
+  const has = (id: ModalId): boolean => openWindows.has(id);
+  const nowServer = currentSnapshot?.serverTime ?? Date.now();
+  const parts: string[] = [
+    openIds.join(','),
+    `${selfPlayer.level}|${selfPlayer.gold}|${selfPlayer.zoneId}|${selfPlayer.jobTier}|${selfPlayer.subClass ?? ''}`
+  ];
+
+  const sigItems = (items: PlayerState['inventory']): string => {
+    let s = String(items.length);
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      s += `|${it.id}:${it.quantity}:${it.upgradeLevel}:${it.locked ? 1 : 0}:${it.imbuedRune?.id ?? ''}:${Object.values(it.bonusStats ?? {}).join('.')}`;
+    }
+    return s;
+  };
+
+  if (
+    has('character') ||
+    has('inventory') ||
+    has('forge') ||
+    has('merchant') ||
+    has('skilling_vendor') ||
+    has('bank') ||
+    has('market') ||
+    has('cooking') ||
+    has('smithing') ||
+    has('herblore') ||
+    has('runecrafting') ||
+    has('trade')
+  ) {
+    parts.push('inv:' + sigItems(selfPlayer.inventory));
+  }
+  if (has('character') || has('inventory') || has('forge') || has('merchant') || has('skilling_vendor') || has('market')) {
+    const eq = selfPlayer.equipment;
+    parts.push(
+      'eq:' +
+        [eq.weapon, eq.armor, eq.helm, eq.boots, eq.ring, eq.cape, eq.gloves, eq.amulet]
+          .map((it) => (it ? `${it.id}:${it.upgradeLevel}` : ''))
+          .join(',')
+    );
+    parts.push('qc:' + JSON.stringify(selfPlayer.quickConsumables ?? {}));
+    parts.push(
+      'ld:' +
+        (selfPlayer.loadouts?.length ?? 0) +
+        ':' +
+        (selfPlayer.loadouts ?? []).map((l) => (l ? l.name : '')).join(',')
+    );
+    parts.push('cos:' + JSON.stringify(selfPlayer.cosmetics ?? null));
+    parts.push('sub:' + characterSubTab);
+  }
+  if (has('bank')) {
+    parts.push('bnk:' + bankFilter + ':' + sigItems(selfPlayer.bank ?? []));
+  }
+  if (has('forge')) {
+    parts.push(
+      `frg:${selectedForgeItemId ?? ''}:${useSafeCharm ? 1 : 0}:${JSON.stringify(lastUpgradeResult)}:${JSON.stringify(lastScrollResult)}`
+    );
+  }
+  if (has('quests')) {
+    const questsMap = selfPlayer.quests ?? {};
+    const qKeys = Object.keys(questsMap).sort();
+    parts.push(
+      'q:' +
+        questsTab +
+        ':' +
+        questFilter +
+        ':' +
+        questSearch +
+        ':' +
+        (selectedQuestId ?? '') +
+        ':' +
+        (selfPlayer.pinnedQuestId ?? '') +
+        ':' +
+        qKeys
+          .map((k) => {
+            const q = questsMap[k];
+            const cnt = q?.counters ? Object.values(q.counters).join('.') : '';
+            return q ? `${k}:${q.status}:${q.stage}:${cnt}` : k;
+          })
+          .join(',')
+    );
+    parts.push('qi:' + Object.entries(selfPlayer.questItems ?? {}).map(([k, v]) => `${k}=${v}`).join(','));
+    parts.push('bnt:' + JSON.stringify(selfPlayer.dailyBounties ?? null));
+  }
+  if (has('slayer')) {
+    const sl = selfPlayer.slayerTask;
+    parts.push(
+      `sl:${sl ? `${sl.monsterTemplateId}:${sl.killed}/${sl.required}:${sl.extended ? 1 : 0}` : 'none'}:${selfPlayer.slayerPoints ?? 0}:${selfPlayer.slayerStreak ?? 0}:${(selfPlayer.slayerBlockedMonsters ?? []).join(',')}:${(selfPlayer.slayerUnlocks ?? []).join(',')}`
+    );
+  }
+  if (has('world_map')) {
+    const wb = currentSnapshot?.worldBoss;
+    const me = currentSnapshot?.miniEvent;
+    const meTick = me
+      ? Math.floor(((me.state === 'active' ? me.endsAt : me.nextStartsAt) - nowServer) / 5000)
+      : 0;
+    const homeCd = Math.max(0, Math.ceil(((selfPlayer.homeTeleportReadyAt ?? 0) - nowServer) / 1000));
+    const ftCd = Math.max(0, Math.ceil(((selfPlayer.fastTravelReadyAt ?? 0) - nowServer) / 1000));
+    parts.push(
+      `map:${(selfPlayer.discoveredZones ?? []).length}:${homeCd}:${ftCd}:${wb ? `${wb.state}:${wb.zoneId}:${Math.round((wb.hp / Math.max(1, wb.maxHp)) * 20)}` : ''}:${me ? `${me.state}:${me.id}:${me.zoneId}:${meTick}` : ''}`
+    );
+  }
+  if (has('talents') || has('spells') || has('jobs')) {
+    const bs = selfPlayer.baseStats;
+    parts.push(
+      `ab:${abilitiesTab}:${activeJobInstructor?.id ?? ''}:${selfPlayer.unspentAp}:${selfPlayer.unspentSp}:${bs ? `${bs.str},${bs.dex},${bs.int},${bs.vit}` : ''}:${selfPlayer.basicAttackId ?? ''}:${selfPlayer.activeActionBar ?? 0}:${selectedActionBarIdx}:${selectedActionSlotIdx}`
+    );
+    parts.push('sr:' + Object.entries(selfPlayer.skillRanks ?? {}).map(([k, v]) => `${k}=${v}`).join(','));
+    parts.push('bars:' + (selfPlayer.actionBars ?? []).map((b) => b.join(',')).join('/'));
+    parts.push('bn:' + actionBarNames.join(','));
+  }
+  if (has('skills') || has('cooking') || has('smithing') || has('herblore') || has('runecrafting') || has('codex')) {
+    parts.push(
+      'sk:' +
+        skillsTab +
+        ':' +
+        Object.entries(selfPlayer.skills ?? {})
+          .map(([k, v]) => `${k}:${v.level}:${v.xp}`)
+          .join(',')
+    );
+    parts.push('cl:' + Object.keys(selfPlayer.collectionLog ?? {}).length);
+    parts.push('di:' + (selfPlayer.claimedDiaries ?? []).length + ':' + JSON.stringify(selfPlayer.diaryStats ?? {}));
+  }
+  if (has('pets')) {
+    parts.push(
+      `pet:${petsTab}:${(selfPlayer.ownedPets ?? []).length}:${selfPlayer.activePetId ?? ''}:${selfPlayer.petAutoLoot !== false ? 1 : 0}:${selfPlayer.petAutoFeedThreshold ?? 35}:${(selfPlayer.ownedMounts ?? []).length}:${selfPlayer.selectedMountId ?? ''}:${selfPlayer.activeMountId ?? ''}`
+    );
+  }
+  if (has('party')) {
+    parts.push(
+      `pty:${selfPlayer.partyId ?? ''}:${selfPlayer.bestTrialWave ?? 0}:${currentParties.map((p) => `${p.id}:${p.members.length}:${p.readyCheck?.expiresAt ?? 0}:${p.lfg ? `${p.lfg.activity}:${p.lfg.minLevel}:${p.lfg.postedAt}` : ''}`).join(',')}:${pendingPartyInvites.length}:${(currentSnapshot?.players ?? []).map((p) => p.id).join(',')}`
+    );
+  }
+  if (has('guild')) {
+    parts.push(
+      `gld:${currentGuild ? `${currentGuild.id}:${currentGuild.level}:${currentGuild.xp}:${currentGuild.members.length}:${currentGuild.motd}:${currentGuild.bannerBuffReadyAt ?? 0}` : 'none'}:${currentGuildDirectory.length}:${pendingGuildInvites.length}:${(currentSnapshot?.players ?? []).map((p) => `${p.id}:${p.guildTag ?? ''}`).join(',')}`
+    );
+  }
+  if (has('friends')) {
+    parts.push(
+      'frd:' +
+        currentFriends.map((f) => `${f.name}:${f.online ? 1 : 0}:${f.zoneId ?? ''}:${f.level ?? 0}`).join(',') +
+        ':' +
+        pendingTradeInvites.length
+    );
+  }
+  if (has('trade')) {
+    parts.push(
+      activeTrade
+        ? `trd:${activeTrade.id}:${activeTrade.revision}:${activeTrade.self.gold}:${activeTrade.partner.gold}:${activeTrade.self.locked ? 1 : 0}:${activeTrade.self.confirmed ? 1 : 0}:${activeTrade.partner.locked ? 1 : 0}:${activeTrade.partner.confirmed ? 1 : 0}:${activeTrade.self.items.length}:${activeTrade.partner.items.length}`
+        : 'trd:none'
+    );
+  }
+  if (has('inspect')) {
+    parts.push('insp:' + (inspectedPlayerSnapshot?.id ?? ''));
+  }
+
+  const sig = parts.join('\n');
   if (sig !== lastModalRenderSig) {
     lastModalRenderSig = sig;
     renderOpenModal(false);
@@ -5637,6 +5915,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     damageTextScale: renderer.damageTextScale,
     colorblindMode: renderer.colorblindMode,
     leftHandedHud,
+    showCombatMeter,
     actionBarNames,
     characterSubTab,
     canAssignSlayerTask: slayerNpcSessionActive && isNearNpcRole('slayer_master', 5.6),
@@ -5772,6 +6051,16 @@ function buildModalContext(winId: ModalId): ModalContext {
     },
     onToggleLeftHandedHud: (enabled: boolean) => {
       setLeftHandedPref(enabled);
+      hapticTap(false);
+    },
+    onToggleCombatMeter: (enabled: boolean) => {
+      showCombatMeter = enabled;
+      try {
+        window.localStorage.setItem(SHOW_COMBAT_METER_KEY, enabled ? 'true' : 'false');
+      } catch {
+        // ignore storage errors
+      }
+      refreshCombatMeterUi();
       hapticTap(false);
     },
     onChangeMinimapScale: (scale: number) => {
@@ -6833,11 +7122,14 @@ function updateHud(): void {
           : targeted.isElite
             ? 'star'
             : null;
+    const snapNow = currentSnapshot?.serverTime ?? Date.now();
+    const phaseTag = targeted.bossPhase === 2 ? ' [P2]' : '';
+    const vulnTag = targeted.vulnerableUntil && targeted.vulnerableUntil > snapNow ? ' [VULN +25%]' : '';
     const targetLabel = targeted.isSuperior
-      ? `${targeted.name} [SUPERIOR]`
+      ? `${targeted.name} [SUPERIOR]${vulnTag}`
       : targeted.isTreasureGoblin
         ? targeted.name
-        : `${targeted.name}${affixNote}`;
+        : `${targeted.name}${affixNote}${phaseTag}${vulnTag}`;
     const targetNameSig = `${targetIconKey ?? ''}|${targetLabel}`;
     if (targetName.dataset.nameSig !== targetNameSig) {
       targetName.dataset.nameSig = targetNameSig;
@@ -6871,7 +7163,6 @@ function updateHud(): void {
         ? `${targeted.hp}/${targeted.maxHp} (+${targeted.eliteShieldHp} Ward)`
         : `${targeted.hp} / ${targeted.maxHp}`;
 
-    const snapNow = currentSnapshot?.serverTime ?? Date.now();
     const tel = targeted.telegraph;
     if (tel && tel.triggersAt > snapNow) {
       const totalMs = Math.max(200, tel.triggersAt - tel.startedAt);
@@ -6879,8 +7170,11 @@ function updateHud(): void {
       const pct = Math.min(100, Math.max(4, (elapsedMs / totalMs) * 100));
       const remSec = Math.max(0.1, (tel.triggersAt - snapNow) / 1000).toFixed(1);
       targetCastWrap.hidden = false;
+      targetCastWrap.classList.toggle('is-interruptible', Boolean(tel.interruptible));
       targetCastFill.style.width = `${pct.toFixed(1)}%`;
-      targetCastText.textContent = `${tel.label || 'Casting'} · ${remSec}s`;
+      targetCastText.textContent = tel.interruptible
+        ? `⚡ INTERRUPT: ${tel.label || 'Casting'} · ${remSec}s`
+        : `${tel.label || 'Casting'} · ${remSec}s`;
     } else if (
       targeted.chargeState === 'windup' &&
       targeted.chargeWindupUntil &&
@@ -6892,15 +7186,18 @@ function updateHud(): void {
       const pct = Math.min(100, Math.max(4, (elapsedMs / totalMs) * 100));
       const remSec = Math.max(0.1, (targeted.chargeWindupUntil - snapNow) / 1000).toFixed(1);
       targetCastWrap.hidden = false;
+      targetCastWrap.classList.remove('is-interruptible');
       targetCastFill.style.width = `${pct.toFixed(1)}%`;
       targetCastText.textContent = `Charge · ${remSec}s`;
     } else {
       targetCastWrap.hidden = true;
+      targetCastWrap.classList.remove('is-interruptible');
     }
   } else {
     targetFrame.hidden = true;
     targetAggroTag.hidden = true;
     targetCastWrap.hidden = true;
+    targetCastWrap.classList.remove('is-interruptible');
   }
 
   const pq = currentSnapshot?.pq ?? null;
@@ -7208,6 +7505,7 @@ function updateHud(): void {
   }
 
   updateToolSwapPill();
+  refreshCombatMeterUi();
 
   const bars = getPlayerActionBars(selfPlayer);
   const activeBarIdx = Math.max(0, Math.min(bars.length - 1, selfPlayer.activeActionBar ?? 0));

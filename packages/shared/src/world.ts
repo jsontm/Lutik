@@ -47,6 +47,8 @@ import {
 } from './guilds.js';
 import {
   createItemInstance,
+  FORGE_IMBUE_GOLD_COST,
+  FORGE_REFORGE_GOLD_COST,
   getDefaultScrollSlots,
   getItemRequiredJobTier,
   getUpgradeTier,
@@ -58,6 +60,8 @@ import {
   PQ_SHOP_STOCK,
   RARITY_TABLE,
   rollRarity,
+  rollReforgedBonusStats,
+  RUNE_IMBUE_DEFS,
   SCROLL_TEMPLATE_IDS
 } from './items.js';
 import {
@@ -253,6 +257,7 @@ import {
   type CoreStatKey,
   type DailyBountyMetric,
   type DamageSkinId,
+  type LfgActivityId,
   type DiaryStats,
   type Direction,
   type EliteAffixId,
@@ -365,7 +370,42 @@ interface ServerMonster extends MonsterState {
   rangedHoldGround: boolean | null;
   returningToSpawn: boolean;
   lastResetRegenAt: number;
+  lastComboAt?: number;
 }
+
+const INTERRUPT_SPELLS = new Set<string>([
+  'beginner_wild_swing',
+  'knight_mystic_taunt',
+  'knight_aegis_strike',
+  'wizard_frost_nova',
+  'ranger_piercing_shot',
+  'paladin_holy_smite'
+]);
+
+const FIRE_COMBO_SPELLS = new Set<string>([
+  'pyro_inferno_meteor',
+  'wizard_starfall',
+  'basic_wizard_firebolt',
+  'basic_pyro_flare'
+]);
+
+const FROST_COMBO_SPELLS = new Set<string>([
+  'wizard_frost_nova',
+  'cryo_blizzard',
+  'basic_cryo_lance'
+]);
+
+const POISON_COMBO_SPELLS = new Set<string>([
+  'warden_venom_barrage',
+  'ranger_volley',
+  'basic_warden_twinshot'
+]);
+
+const RADIANT_COMBO_SPELLS = new Set<string>([
+  'paladin_holy_smite',
+  'knight_radiant_cleave',
+  'basic_paladin_smite'
+]);
 
 interface ServerProjectile extends ProjectileState {
   startX: number;
@@ -513,6 +553,7 @@ interface ServerPlayer {
   lastMountWarnAt: number;
   lastEmoteAt: number;
   dirtySave: boolean;
+  lastSentGuildDirRev?: number;
 }
 
 export const MAX_INVENTORY_SIZE = 32;
@@ -603,6 +644,9 @@ export class GameWorld {
   private readonly parties = new Map<string, PartyState>();
   private readonly guilds = new Map<string, GuildState>();
   private guildsDirty = false;
+  private guildDirectoryRevision = 1;
+  private guildDirectoryFingerprint = '';
+  private cachedGuildDirectory: GuildSummary[] = [];
   private marketListings: MarketListing[] = [];
   private marketMailbox: MarketMailboxEntry[] = [];
   private marketRecentSales: MarketSaleRecord[] = [];
@@ -791,7 +835,9 @@ export class GameWorld {
       movePathGoalY: y,
       rangedHoldGround: null,
       returningToSpawn: false,
-      lastResetRegenAt: 0
+      lastResetRegenAt: 0,
+      bossPhase: isBoss ? 1 : undefined,
+      lastComboAt: 0
     };
     zone.monsters.set(id, mon);
     return mon;
@@ -1204,6 +1250,12 @@ export class GameWorld {
       case 'apply_scroll':
         this.handleApplyScroll(sp, msg.itemId, msg.scrollTemplateId, Boolean(msg.useSafeCharm), nowMs);
         return;
+      case 'forge_imbue_rune':
+        this.handleForgeImbueRune(sp, msg.itemId, msg.runeTemplateId, nowMs);
+        return;
+      case 'forge_reforge_item':
+        this.handleForgeReforgeItem(sp, msg.itemId, nowMs);
+        return;
       case 'bank_deposit':
         this.handleBankDeposit(sp, msg.itemId, msg.quantity, nowMs);
         return;
@@ -1345,6 +1397,9 @@ export class GameWorld {
         return;
       case 'party_ready_check_respond':
         this.handlePartyReadyCheckRespond(sp, Boolean(msg.ready), nowMs);
+        return;
+      case 'party_set_lfg':
+        this.handlePartySetLfg(sp, msg.lfg, nowMs);
         return;
       case 'guild_create':
         this.handleGuildCreate(sp, msg.name, msg.tag, msg.emblem, msg.color, nowMs);
@@ -2639,7 +2694,7 @@ export class GameWorld {
             color: '#fbbf24',
             timestamp: nowMs
           });
-          this.applyDamageToMonster(sp, zone, mon, tauntDmgMult, spell.critBonus ?? 0, spell.color, nowMs, false, true);
+          this.applyDamageToMonster(sp, zone, mon, tauntDmgMult, spell.critBonus ?? 0, spell.color, nowMs, false, true, false, spell.id);
         }
       }
       if (pulledCount > 0) {
@@ -3104,7 +3159,8 @@ export class GameWorld {
     if (mon.hp <= 0) return 0;
     const tpl = MONSTER_TEMPLATES[mon.templateId];
     const hasHelmTaskBonus = hasSlayerHelmBonus(sp.state, mon.templateId);
-    const effectivePower = hasHelmTaskBonus ? powerMultiplier * SLAYER_HELM_DMG_MULT : powerMultiplier;
+    const vulnMult = mon.vulnerableUntil && mon.vulnerableUntil > nowMs ? 1.25 : 1;
+    const effectivePower = (hasHelmTaskBonus ? powerMultiplier * SLAYER_HELM_DMG_MULT : powerMultiplier) * vulnMult;
     const effectiveExtraCrit = hasHelmTaskBonus ? extraCrit + SLAYER_HELM_CRIT_BONUS : extraCrit;
     const roll = rollPlayerDamage(sp.state, tpl.defense, {
       powerMultiplier: effectivePower,
@@ -3167,6 +3223,237 @@ export class GameWorld {
       this.addMonsterThreat(mon, sp, roll.damage, nowMs, zone);
     }
 
+    // Interruptible Boss Casts: Bash, Taunt, Aegis, Frost, Pierce, or Smite interrupts channeled casts -> stun + 25% vuln window!
+    if (
+      mon.hp > 0 &&
+      !mon.isTrainingDummy &&
+      mon.telegraph?.interruptible &&
+      mon.telegraph.triggersAt > nowMs &&
+      sourceSpellId &&
+      INTERRUPT_SPELLS.has(sourceSpellId)
+    ) {
+      const brokenName = mon.telegraph.label || 'Channel';
+      mon.telegraph = null;
+      mon.staggeredUntil = Math.max(mon.staggeredUntil ?? 0, nowMs + 2200);
+      mon.vulnerableUntil = Math.max(mon.vulnerableUntil ?? 0, nowMs + 6000);
+      mon.hitHeavy = true;
+      mon.hitAnimUntil = nowMs + 420;
+      this.emitEffect(zone.id, {
+        kind: 'warning',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: mon.x,
+        toY: mon.y - 0.55,
+        text: 'INTERRUPTED! +25% DMG',
+        color: '#38bdf8',
+        timestamp: nowMs
+      });
+      for (const zp of this.players.values()) {
+        if (zp.state.zoneId === zone.id) {
+          zp.send({
+            type: 'toast',
+            text: `⚡ ${sp.state.name} interrupted ${mon.name}'s ${brokenName}! (+25% damage for 6s)`,
+            tone: 'success'
+          });
+        }
+      }
+    }
+
+    // Boss 50% HP Phase Shift: Phase 2 Ward Shield, faster tempo, and summoned adds!
+    if (
+      remainingDamage > 0 &&
+      mon.hp > 0 &&
+      !mon.isTrainingDummy &&
+      (mon.isBoss || mon.isWorldBoss) &&
+      (mon.bossPhase ?? 1) < 2 &&
+      mon.hp <= mon.maxHp * 0.5
+    ) {
+      mon.bossPhase = 2;
+      const wardAmount = Math.max(40, Math.round(mon.maxHp * 0.14));
+      mon.eliteShieldHp = (mon.eliteShieldHp ?? 0) + wardAmount;
+      this.emitEffect(zone.id, {
+        kind: 'warning',
+        fromX: mon.x,
+        fromY: mon.y,
+        toX: mon.x,
+        toY: mon.y - 0.65,
+        text: `PHASE 2! +${wardAmount} WARD`,
+        color: '#f97316',
+        timestamp: nowMs
+      });
+      // Summon up to 2 helper adds around the boss if the zone isn't already crowded
+      let liveCount = 0;
+      for (const other of zone.monsters.values()) {
+        if (other.hp > 0) liveCount += 1;
+      }
+      if (liveCount < 20) {
+        const addTemplateId =
+          mon.level >= 24 ? 'ember_imp' : mon.level >= 12 ? 'crypt_skeleton' : 'meadow_skeleton';
+        if (MONSTER_TEMPLATES[addTemplateId]) {
+          for (const offset of [
+            [-1.6, 0.8],
+            [1.6, -0.8]
+          ] as const) {
+            const ax = Math.max(2, Math.min(zone.map.width - 3, Math.round(mon.x + offset[0])));
+            const ay = Math.max(2, Math.min(zone.map.height - 3, Math.round(mon.y + offset[1])));
+            if (isTileWalkable(zone.map, ax, ay)) {
+              const spawnedAdd = this.spawnMonsterInZone(zone, addTemplateId, ax, ay, { hpScale: 0.72, atkScale: 0.85 });
+              if (spawnedAdd) {
+                spawnedAdd.respawnAt = null;
+                this.addMonsterThreat(spawnedAdd, sp, 40, nowMs, zone);
+              }
+            }
+          }
+        }
+      }
+      for (const zp of this.players.values()) {
+        if (zp.state.zoneId === zone.id) {
+          zp.send({
+            type: 'toast',
+            text: `🔥 ${mon.name} enters Phase 2! Break its ${wardAmount} Ward & interrupt channeled casts!`,
+            tone: 'warning'
+          });
+        }
+      }
+    }
+
+    // Elemental & Class Party Combos (Thermal Shatter, Venom Rupture, Radiant Retribution)
+    if (!suppressAspects && roll.damage > 0 && mon.hp > 0) {
+      const actionKey = sourceSpellId ?? getEquippedBasicAttack(sp.state).id;
+      const isFire = FIRE_COMBO_SPELLS.has(actionKey);
+      const isFrost = FROST_COMBO_SPELLS.has(actionKey);
+      const isPoison = POISON_COMBO_SPELLS.has(actionKey);
+      const isRadiant = RADIANT_COMBO_SPELLS.has(actionKey);
+      const comboReady = nowMs - (mon.lastComboAt ?? 0) >= 1100;
+
+      let triggeredCombo = false;
+      if (comboReady && ((isFire && (mon.chilledUntil ?? 0) > nowMs) || (isFrost && (mon.burningUntil ?? 0) > nowMs))) {
+        // Combo 1: Fire + Chill -> THERMAL SHATTER!
+        triggeredCombo = true;
+        mon.lastComboAt = nowMs;
+        mon.chilledUntil = 0;
+        mon.burningUntil = 0;
+        const shatterDmg = Math.max(18, Math.round(roll.damage * 0.45));
+        mon.hp = Math.max(0, mon.hp - shatterDmg);
+        if (mon.isWorldBoss) this.recordWorldBossDamage(sp, shatterDmg);
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: mon.x,
+          fromY: mon.y,
+          toX: mon.x,
+          toY: mon.y - 0.35,
+          radius: 2.3,
+          value: shatterDmg,
+          text: `THERMAL SHATTER! -${shatterDmg}`,
+          color: '#38bdf8',
+          sourcePlayerId: sp.state.id,
+          sourceLabel: 'Thermal Shatter',
+          timestamp: nowMs
+        });
+        const splashDmg = Math.max(8, Math.round(shatterDmg * 0.5));
+        for (const other of zone.monsters.values()) {
+          if (other.id === mon.id || other.hp <= 0 || other.isTrainingDummy) continue;
+          if (Math.hypot(other.x - mon.x, other.y - mon.y) <= 2.4) {
+            other.hp = Math.max(0, other.hp - splashDmg);
+            this.emitEffect(zone.id, {
+              kind: 'damage',
+              fromX: mon.x,
+              fromY: mon.y,
+              toX: other.x,
+              toY: other.y,
+              value: splashDmg,
+              text: `${splashDmg}`,
+              color: '#7dd3fc',
+              sourcePlayerId: sp.state.id,
+              sourceLabel: 'Thermal Shatter',
+              timestamp: nowMs
+            });
+            if (other.hp <= 0) this.handleMonsterDeath(sp, zone, other, nowMs);
+          }
+        }
+      } else if (comboReady && roll.isCrit && (mon.poisonedUntil ?? 0) > nowMs) {
+        // Combo 2: Poison + Crit -> VENOM RUPTURE!
+        triggeredCombo = true;
+        mon.lastComboAt = nowMs;
+        mon.poisonedUntil = 0;
+        const ruptureDmg = Math.max(15, Math.round(roll.damage * 0.35));
+        mon.hp = Math.max(0, mon.hp - ruptureDmg);
+        if (mon.isWorldBoss) this.recordWorldBossDamage(sp, ruptureDmg);
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: mon.x,
+          fromY: mon.y,
+          toX: mon.x,
+          toY: mon.y - 0.35,
+          radius: 2.2,
+          value: ruptureDmg,
+          text: `VENOM RUPTURE! -${ruptureDmg}`,
+          color: '#4ade80',
+          sourcePlayerId: sp.state.id,
+          sourceLabel: 'Venom Rupture',
+          timestamp: nowMs
+        });
+        for (const other of zone.monsters.values()) {
+          if (other.id === mon.id || other.hp <= 0 || other.isTrainingDummy) continue;
+          if (Math.hypot(other.x - mon.x, other.y - mon.y) <= 2.2) {
+            other.poisonedUntil = Math.max(other.poisonedUntil ?? 0, nowMs + 6000);
+          }
+        }
+      } else if (comboReady && isRadiant && (mon.tauntUntil ?? 0) > nowMs) {
+        // Combo 3: Taunted + Smite/Radiant -> RADIANT RETRIBUTION! (Bonus holy hit + party heal!)
+        triggeredCombo = true;
+        mon.lastComboAt = nowMs;
+        const holyDmg = Math.max(14, Math.round(roll.damage * 0.3));
+        mon.hp = Math.max(0, mon.hp - holyDmg);
+        if (mon.isWorldBoss) this.recordWorldBossDamage(sp, holyDmg);
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: mon.x,
+          toY: mon.y - 0.35,
+          radius: 2.5,
+          value: holyDmg,
+          text: `RADIANT RETRIBUTION! -${holyDmg}`,
+          color: '#fde047',
+          sourcePlayerId: sp.state.id,
+          sourceLabel: 'Radiant Retribution',
+          timestamp: nowMs
+        });
+        for (const ally of this.players.values()) {
+          if (ally.state.zoneId !== zone.id) continue;
+          const isSelfOrParty =
+            ally.state.id === sp.state.id ||
+            (Boolean(sp.state.partyId) && ally.state.partyId === sp.state.partyId);
+          if (!isSelfOrParty) continue;
+          if (Math.hypot(ally.state.x - mon.x, ally.state.y - mon.y) <= 7.5) {
+            const healAmt = Math.max(12, Math.round(ally.state.maxHp * 0.12));
+            ally.state.hp = Math.min(ally.state.maxHp, ally.state.hp + healAmt);
+            this.emitEffect(zone.id, {
+              kind: 'heal',
+              fromX: mon.x,
+              fromY: mon.y,
+              toX: ally.state.x,
+              toY: ally.state.y,
+              value: healAmt,
+              text: `+${healAmt}`,
+              color: '#86efac',
+              sourcePlayerId: sp.state.id,
+              sourceLabel: 'Radiant Retribution',
+              timestamp: nowMs
+            });
+          }
+        }
+      }
+
+      // Apply elemental primers when not consumed by a detonation on this hit
+      if (!triggeredCombo && mon.hp > 0) {
+        if (isFire) mon.burningUntil = Math.max(mon.burningUntil ?? 0, nowMs + 6000);
+        if (isFrost) mon.chilledUntil = Math.max(mon.chilledUntil ?? 0, nowMs + 6000);
+        if (isPoison) mon.poisonedUntil = Math.max(mon.poisonedUntil ?? 0, nowMs + 7000);
+      }
+    }
+
     // Big-Crit Stagger: heavy critical hits visibly stagger the enemy and delay its next attack!
     if (roll.isCrit && mon.hp > 0 && !mon.isTrainingDummy) {
       const tpl = MONSTER_TEMPLATES[mon.templateId];
@@ -3211,6 +3498,9 @@ export class GameWorld {
           ? `${roll.damage}!`
           : `${roll.damage}`;
     const hitColor = shieldAbsorbed > 0 && remainingDamage === 0 ? '#c084fc' : roll.isCrit ? '#ffd54f' : color;
+    const hitSourceLabel = sourceSpellId
+      ? (SPELLS[sourceSpellId]?.name ?? sourceSpellId)
+      : getEquippedBasicAttack(sp.state).name;
 
     this.emitEffect(zone.id, {
       kind: roll.isCrit ? 'crit' : 'damage',
@@ -3221,6 +3511,8 @@ export class GameWorld {
       value: roll.damage,
       text: hitText,
       color: hitColor,
+      sourcePlayerId: sp.state.id,
+      sourceLabel: hitSourceLabel,
       timestamp: nowMs
     });
 
@@ -3238,6 +3530,8 @@ export class GameWorld {
           value: leech,
           text: `+${leech}`,
           color: '#7ef0a6',
+          sourcePlayerId: sp.state.id,
+          sourceLabel: 'Crit Leech',
           timestamp: nowMs
         });
       }
@@ -4689,12 +4983,16 @@ export class GameWorld {
     if (tpl.foodBuff) {
       const fb = tpl.foodBuff;
       sp.state.buffs = sp.state.buffs.filter((b) => b.id !== fb.id && b.expiresAt > nowMs);
-      const sourcePrefix = tpl.icon === 'elixir' ? 'Elixir' : tpl.icon === 'rune' ? 'Rune' : 'Food';
+      const sourcePrefix = tpl.icon === 'elixir' ? 'Elixir' : tpl.icon === 'rune' ? 'Rune' : 'Well-Fed';
+      const effectiveDurationMs =
+        sourcePrefix === 'Well-Fed' || sourcePrefix === 'Elixir'
+          ? Math.max(fb.durationMs, 600_000)
+          : fb.durationMs;
       sp.state.buffs.push({
         id: fb.id,
         name: fb.name,
         kind: 'buff',
-        expiresAt: nowMs + fb.durationMs,
+        expiresAt: nowMs + effectiveDurationMs,
         attackBonus: fb.attackBonus,
         magicBonus: fb.magicBonus,
         defenseBonus: fb.defenseBonus,
@@ -4705,7 +5003,7 @@ export class GameWorld {
         xpBonusPct: fb.xpBonusPct,
         icon: tpl.id,
         description: tpl.description,
-        sourceName: `${sourcePrefix} • ${tpl.name}`
+        sourceName: `${sourcePrefix} (10m) • ${tpl.name}`
       });
       if (fb.shieldHp && fb.shieldHp > 0) {
         sp.state.shieldHp = Math.max(sp.state.shieldHp, Math.round(fb.shieldHp + sp.state.level * 10));
@@ -5770,6 +6068,123 @@ export class GameWorld {
       }
     }
     return false;
+  }
+
+  private handleForgeImbueRune(sp: ServerPlayer, itemId: string, runeTemplateId: string, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'blacksmith', "Orin the Forgemaster inside Orin's Smithy")) return;
+    const item = this.findItemAnywhere(sp.state, itemId);
+    if (!item || item.kind !== 'equipment' || !item.slot) {
+      sp.send({ type: 'toast', text: 'Select an equipment piece to imbue.', tone: 'warning' });
+      return;
+    }
+    const def = RUNE_IMBUE_DEFS[runeTemplateId];
+    if (!def) {
+      sp.send({ type: 'toast', text: 'Unsupported rune imbue.', tone: 'warning' });
+      return;
+    }
+    const rcLevel = sp.state.skills?.runecrafting?.level ?? 1;
+    if (rcLevel < def.reqRunecraftingLevel) {
+      sp.send({
+        type: 'toast',
+        text: `${def.name} requires Runecrafting Lv.${def.reqRunecraftingLevel} (you are Lv.${rcLevel}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (sp.state.gold < FORGE_IMBUE_GOLD_COST) {
+      sp.send({ type: 'toast', text: `Need ${FORGE_IMBUE_GOLD_COST}g to socket ${def.name}.`, tone: 'warning' });
+      return;
+    }
+    const runeStack = sp.state.inventory.find((i) => i.templateId === runeTemplateId && i.quantity > 0);
+    if (!runeStack) {
+      sp.send({ type: 'toast', text: `Craft a ${ITEM_TEMPLATES[runeTemplateId]?.name ?? runeTemplateId} first via Runecrafting.`, tone: 'warning' });
+      return;
+    }
+
+    sp.state.gold -= FORGE_IMBUE_GOLD_COST;
+    runeStack.quantity -= 1;
+    if (runeStack.quantity <= 0) {
+      sp.state.inventory = sp.state.inventory.filter((i) => i.id !== runeStack.id);
+    }
+    item.imbuedRune = {
+      id: def.templateId,
+      name: def.name,
+      stats: { ...def.stats },
+      color: def.color
+    };
+    if (sp.state.skills?.runecrafting) {
+      grantSkillXp(sp.state.skills.runecrafting, 40);
+    }
+    this.recomputeVitals(sp.state, nowMs);
+    sp.dirtySave = true;
+    const zone = this.getZoneForPlayer(sp);
+    this.emitEffect(zone.id, {
+      kind: 'upgrade',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `${def.name.toUpperCase()}!`,
+      color: def.color,
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Imbued ${item.name} with ${def.name} (${def.summary})! +40 Runecrafting XP`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleForgeReforgeItem(sp: ServerPlayer, itemId: string, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'blacksmith', "Orin the Forgemaster inside Orin's Smithy")) return;
+    const item = this.findItemAnywhere(sp.state, itemId);
+    if (!item || item.kind !== 'equipment' || !item.slot) {
+      sp.send({ type: 'toast', text: 'Select an equipment piece to reforge.', tone: 'warning' });
+      return;
+    }
+    if (item.rarity !== 'rare' && item.rarity !== 'epic' && item.rarity !== 'mythic') {
+      sp.send({ type: 'toast', text: 'Only Rare, Epic, or Mythic gear can have bonus affixes reforged.', tone: 'warning' });
+      return;
+    }
+    if (sp.state.gold < FORGE_REFORGE_GOLD_COST) {
+      sp.send({ type: 'toast', text: `Need ${FORGE_REFORGE_GOLD_COST}g to reforge affixes.`, tone: 'warning' });
+      return;
+    }
+    const stoneStack = sp.state.inventory.find((i) => i.templateId === 'starlight_stone' && i.quantity > 0);
+    if (!stoneStack) {
+      sp.send({ type: 'toast', text: 'Need 1× Starlight Stone to reforge bonus affixes.', tone: 'warning' });
+      return;
+    }
+
+    sp.state.gold -= FORGE_REFORGE_GOLD_COST;
+    stoneStack.quantity -= 1;
+    if (stoneStack.quantity <= 0) {
+      sp.state.inventory = sp.state.inventory.filter((i) => i.id !== stoneStack.id);
+    }
+    item.bonusStats = rollReforgedBonusStats(item, this.rng);
+    if (sp.state.skills?.smithing) {
+      grantSkillXp(sp.state.skills.smithing, 35);
+    }
+    this.recomputeVitals(sp.state, nowMs);
+    sp.dirtySave = true;
+    const zone = this.getZoneForPlayer(sp);
+    this.emitEffect(zone.id, {
+      kind: 'upgrade',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: 'REFORGED!',
+      color: '#f5c542',
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Reforged ${item.name}'s bonus affixes! +35 Smithing XP`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
   private handleApplyScroll(
@@ -8745,7 +9160,7 @@ export class GameWorld {
     sp.send({ type: 'toast', text: `Created party "${name}".`, tone: 'success' });
   }
 
-  private handlePartyJoin(sp: ServerPlayer, partyId: string): void {
+  private handlePartyJoin(sp: ServerPlayer, partyId: string, bypassMinLevel = false): void {
     const party = this.parties.get(partyId);
     if (!party) {
       sp.send({ type: 'toast', text: 'Party no longer exists.', tone: 'warning' });
@@ -8756,6 +9171,14 @@ export class GameWorld {
     }
     if (party.members.length >= MAX_PARTY_SIZE) {
       sp.send({ type: 'toast', text: `Party is full (${MAX_PARTY_SIZE}/${MAX_PARTY_SIZE}).`, tone: 'warning' });
+      return;
+    }
+    if (!bypassMinLevel && party.lfg && sp.state.level < party.lfg.minLevel) {
+      sp.send({
+        type: 'toast',
+        text: `This Party Finder listing requires Lv.${party.lfg.minLevel}+ (you are Lv.${sp.state.level}).`,
+        tone: 'warning'
+      });
       return;
     }
     this.leavePartyInternal(sp);
@@ -8775,6 +9198,56 @@ export class GameWorld {
         tone: 'info'
       });
     }
+  }
+
+  private handlePartySetLfg(
+    sp: ServerPlayer,
+    lfg: { activity: LfgActivityId; minLevel?: number; note?: string } | null,
+    nowMs: number
+  ): void {
+    const validActivities = new Set<LfgActivityId>(['pq', 'rift', 'trial', 'world_boss', 'open_world']);
+    if (!lfg) {
+      const party = sp.state.partyId ? this.parties.get(sp.state.partyId) : undefined;
+      if (!party) return;
+      if (party.leaderId !== sp.state.id) {
+        sp.send({ type: 'toast', text: 'Only the Party Leader can remove the Party Finder listing.', tone: 'warning' });
+        return;
+      }
+      party.lfg = null;
+      sp.send({ type: 'toast', text: 'Removed group from Party Finder.', tone: 'info' });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+
+    if (!validActivities.has(lfg.activity)) {
+      sp.send({ type: 'toast', text: 'Choose a valid Party Finder activity.', tone: 'warning' });
+      return;
+    }
+
+    if (!sp.state.partyId || !this.parties.has(sp.state.partyId)) {
+      this.handlePartyCreate(sp);
+    }
+    const party = sp.state.partyId ? this.parties.get(sp.state.partyId) : undefined;
+    if (!party) return;
+    if (party.leaderId !== sp.state.id) {
+      sp.send({ type: 'toast', text: 'Only the Party Leader can post to Party Finder.', tone: 'warning' });
+      return;
+    }
+
+    const minLevel = Math.max(1, Math.min(60, Math.floor(Number(lfg.minLevel) || 1)));
+    const note = String(lfg.note ?? '')
+      .replace(/[\r\n]+/g, ' ')
+      .trim()
+      .slice(0, 60);
+
+    party.lfg = {
+      activity: lfg.activity,
+      minLevel,
+      note,
+      postedAt: nowMs
+    };
+    sp.send({ type: 'toast', text: `Listed "${party.name}" on Party Finder!`, tone: 'success' });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
   private findOnlinePlayerByName(rawName: string): ServerPlayer | null {
@@ -8881,7 +9354,7 @@ export class GameWorld {
       return;
     }
 
-    this.handlePartyJoin(sp, partyId);
+    this.handlePartyJoin(sp, partyId, true);
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
@@ -9719,9 +10192,18 @@ export class GameWorld {
   }
 
   private listGuildDirectory(): GuildSummary[] {
-    return Array.from(this.guilds.values())
-      .map((g) => toGuildSummary(g))
-      .sort((a, b) => b.level - a.level || b.memberCount - a.memberCount);
+    let fp = `${this.guilds.size}`;
+    for (const g of this.guilds.values()) {
+      fp += `|${g.id}:${g.name}:${g.tag}:${g.level}:${g.members.length}:${g.leaderId}`;
+    }
+    if (fp !== this.guildDirectoryFingerprint) {
+      this.guildDirectoryFingerprint = fp;
+      this.guildDirectoryRevision += 1;
+      this.cachedGuildDirectory = Array.from(this.guilds.values())
+        .map((g) => toGuildSummary(g))
+        .sort((a, b) => b.level - a.level || b.memberCount - a.memberCount);
+    }
+    return this.cachedGuildDirectory;
   }
 
   private getPendingGuildInvites(playerId: string, nowMs: number): PendingGuildInvite[] {
@@ -11414,8 +11896,13 @@ export class GameWorld {
     }
 
     const parties = this.listParties();
+    const guildDirectory = this.listGuildDirectory();
+    const zoneBaseCache = new Map<string, ZoneSnapshot>();
     for (const sp of this.players.values()) {
-      this.sendZoneSnapshotToPlayer(sp, nowMs, parties);
+      this.sendZoneSnapshotToPlayer(sp, nowMs, parties, {
+        guildDirectory,
+        zoneBaseCache
+      });
       const events = this.pendingZoneEffects.get(sp.state.zoneId);
       if (events && events.length > 0) {
         sp.send({ type: 'effects', events });
@@ -12983,7 +13470,9 @@ export class GameWorld {
 
       // Telegraphed Ground Slam & Boss Multi-Shape Mechanics (Impact Circle, Safe-Center Ring, Cone Sweep, Arcane Cross!)
       const bossHasTelegraph = mon.isBoss || mon.isWorldBoss;
-      const slamCooldown = tpl.slam?.cooldownMs ?? (bossHasTelegraph ? 5200 : 0);
+      const baseSlamCooldown = tpl.slam?.cooldownMs ?? (bossHasTelegraph ? 5200 : 0);
+      const slamCooldown =
+        bossHasTelegraph && mon.bossPhase === 2 ? Math.round(baseSlamCooldown * 0.78) : baseSlamCooldown;
       const slamRange = tpl.slam?.range ?? (bossHasTelegraph ? 7.5 : 0);
       if (
         !isStaggered &&
@@ -13001,7 +13490,7 @@ export class GameWorld {
           const windup = Math.max(1150, tpl.slam?.windupMs ?? 1300);
           const aimAng = Math.atan2(targetSp.state.y - mon.y, targetSp.state.x - mon.x);
           if (pattern === 1) {
-            // Frost / Flame Outer Ring — dash INSIDE the inner ring or outside the outer ring!
+            // Frost / Flame Outer Ring — dash INSIDE the inner ring, outside the outer ring, or INTERRUPT!
             mon.telegraph = {
               x: mon.x,
               y: mon.y,
@@ -13010,8 +13499,9 @@ export class GameWorld {
               shape: 'ring',
               color: '#38bdf8',
               startedAt: nowMs,
-              triggersAt: nowMs + windup + 120,
-              label: 'Frostwave Ring'
+              triggersAt: nowMs + windup + 320,
+              label: 'Frostwave Ring',
+              interruptible: true
             };
           } else if (pattern === 2) {
             // Directional Breath / Cleave Cone toward target
@@ -13028,7 +13518,7 @@ export class GameWorld {
               label: 'Tempest Cone'
             };
           } else if (pattern === 3) {
-            // Arcane / Magma Cross Beams
+            // Arcane / Magma Cross Beams — dodge diagonals or INTERRUPT!
             mon.telegraph = {
               x: mon.x,
               y: mon.y,
@@ -13038,8 +13528,9 @@ export class GameWorld {
               shape: 'cross',
               color: '#c084fc',
               startedAt: nowMs,
-              triggersAt: nowMs + windup + 150,
-              label: 'Arcane Cross'
+              triggersAt: nowMs + windup + 350,
+              label: 'Arcane Cross',
+              interruptible: true
             };
           } else {
             const anchorSelf = Boolean(tpl.slam?.anchorOnSelf);
@@ -13503,7 +13994,12 @@ export class GameWorld {
         hitHeavy: mon.hitHeavy,
         staggeredUntil: mon.staggeredUntil,
         tauntedById: mon.tauntedById,
-        tauntUntil: mon.tauntUntil
+        tauntUntil: mon.tauntUntil,
+        bossPhase: mon.bossPhase,
+        vulnerableUntil: mon.vulnerableUntil,
+        chilledUntil: mon.chilledUntil,
+        burningUntil: mon.burningUntil,
+        poisonedUntil: mon.poisonedUntil
       });
     }
 
@@ -13642,15 +14138,52 @@ export class GameWorld {
     };
   }
 
-  private sendZoneSnapshotToPlayer(sp: ServerPlayer, nowMs: number, parties?: PartyState[]): void {
+  private sendZoneSnapshotToPlayer(
+    sp: ServerPlayer,
+    nowMs: number,
+    parties?: PartyState[],
+    tickCache?: {
+      guildDirectory: GuildSummary[];
+      zoneBaseCache: Map<string, ZoneSnapshot>;
+    }
+  ): void {
     const zone = this.getZoneForPlayer(sp);
+    let snapshot: ZoneSnapshot;
+    if (tickCache) {
+      let base = tickCache.zoneBaseCache.get(zone.id);
+      if (!base) {
+        base = this.buildZoneSnapshot(zone, nowMs, undefined);
+        tickCache.zoneBaseCache.set(zone.id, base);
+      }
+      const trial =
+        base.trial && zone.trial
+          ? {
+              ...base.trial,
+              bestWave: Math.max(sp.state.bestTrialWave ?? 0, Math.max(0, zone.trial.wave - 1))
+            }
+          : base.trial;
+      snapshot = {
+        ...base,
+        trial,
+        worldBoss: this.buildWorldBossStatus(sp.state.id, nowMs)
+      };
+    } else {
+      snapshot = this.buildZoneSnapshot(zone, nowMs, sp.state.id);
+    }
+
+    const dirList = tickCache ? tickCache.guildDirectory : this.listGuildDirectory();
+    const shouldSendGuildDir = sp.lastSentGuildDirRev !== this.guildDirectoryRevision;
+    if (shouldSendGuildDir) {
+      sp.lastSentGuildDirRev = this.guildDirectoryRevision;
+    }
+
     sp.send({
       type: 'state',
       self: sp.state,
-      snapshot: this.buildZoneSnapshot(zone, nowMs, sp.state.id),
+      snapshot,
       parties: parties ?? this.listParties(),
       guild: this.getPlayerGuildSnapshot(sp.state),
-      guildDirectory: this.listGuildDirectory(),
+      ...(shouldSendGuildDir ? { guildDirectory: dirList } : {}),
       pendingPartyInvites: this.getPendingPartyInvites(sp.state.id, nowMs),
       pendingGuildInvites: this.getPendingGuildInvites(sp.state.id, nowMs),
       friends: this.buildFriendsList(sp),

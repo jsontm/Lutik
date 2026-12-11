@@ -18,6 +18,25 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     target: 'es2022',
-    sourcemap: false
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/packages/shared/') || id.includes('@lutik/shared')) return 'shared';
+          if (id.includes('/src/ui/modals')) return 'modals';
+          if (id.includes('/src/renderer')) return 'renderer';
+          if (
+            id.includes('/src/sprites') ||
+            id.includes('/src/itemSprites') ||
+            id.includes('/src/pixelIcons') ||
+            id.includes('/src/scenery')
+          ) {
+            return 'sprites';
+          }
+          if (id.includes('/src/music') || id.includes('/src/audio')) return 'audio';
+          return undefined;
+        }
+      }
+    }
   }
 });
