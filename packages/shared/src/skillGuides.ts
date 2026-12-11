@@ -458,7 +458,9 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
       icon: 'iron_runeblade',
       summary: 'Trained by landing sword & stick swings. Grants +2.6 Attack Power per level and +1% Crit every 4 levels.',
       weapons: [
-        { level: 1, id: 'wooden_stick', note: 'Beginner training weapon (Lv.1–9)' },
+        { level: 1, id: 'wooden_stick', note: 'Beginner stick (Lv.1–9 • drops in Meadows in all rarities)' },
+        { level: 4, id: 'gnarled_oak_branch', note: 'Beginner oak stick (Lv.4–9 • Briarwood & Goblin Outpost)' },
+        { level: 7, id: 'ironbark_stick', note: 'Beginner ironbark stick (Lv.7–9 • Outpost & Catacombs)' },
         { level: FIRST_JOB_UNLOCK_LEVEL, id: 'iron_runeblade', note: '1st Job Knight starter blade (Hero Lv.10)' },
         { level: 12, id: 'valen_greatsword', note: '1st Job Knight steel longsword (Ashen Ruins)' },
         { level: 14, id: 'moonlit_claymore', note: 'Moonlit Crypt relic blade (14 STR)' },
@@ -473,7 +475,9 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
       icon: 'apprentice_staff',
       summary: 'Trained by casting spells & wand sparks. Grants +2.6 Magic Power per level and +1% Crit every 4 levels.',
       weapons: [
-        { level: 1, id: 'toy_wand', note: 'Beginner training weapon (Lv.1–9)' },
+        { level: 1, id: 'toy_wand', note: 'Beginner toy wand (Lv.1–9 • drops in Meadows in all rarities)' },
+        { level: 4, id: 'sparkler_toy_wand', note: 'Beginner starspark wand (Lv.4–9 • Briarwood & Goblin Outpost)' },
+        { level: 7, id: 'moonbeam_toy_wand', note: 'Beginner moonbeam wand (Lv.7–9 • Outpost & Catacombs)' },
         { level: FIRST_JOB_UNLOCK_LEVEL, id: 'apprentice_staff', note: '1st Job Wizard starter staff (Hero Lv.10)' },
         { level: 12, id: 'frostweave_spire', note: '1st Job Wizard crystal spire (Ashen Ruins)' },
         { level: 14, id: 'archlich_scepter', note: 'Sunken Sanctum relic scepter (14 INT)' },
@@ -488,7 +492,9 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
       icon: 'ashwood_bow',
       summary: 'Trained by firing slingshot & bow attacks. Grants +2.6 Attack Power per level and +1% Crit every 4 levels.',
       weapons: [
-        { level: 1, id: 'slingshot', note: 'Beginner training weapon (Lv.1–9)' },
+        { level: 1, id: 'slingshot', note: 'Beginner slingshot (Lv.1–9 • drops in Meadows in all rarities)' },
+        { level: 4, id: 'oak_slingshot', note: 'Beginner oak slingshot (Lv.4–9 • Briarwood & Goblin Outpost)' },
+        { level: 7, id: 'catacomb_slingshot', note: 'Beginner horn slingshot (Lv.7–9 • Outpost & Catacombs)' },
         { level: FIRST_JOB_UNLOCK_LEVEL, id: 'ashwood_bow', note: '1st Job Bowman starter bow (Hero Lv.10)' },
         { level: 12, id: 'windrunner_longbow', note: '1st Job Bowman longbow (Ashen Ruins)' },
         { level: 14, id: 'eclipse_warbow', note: 'Masterwork warbow (14 DEX)' },
@@ -504,9 +510,10 @@ function buildCombatSkillGuide(key: 'melee' | 'magic' | 'distance' | 'defense'):
       summary: 'Trained by taking and blocking hits in combat. Grants +2.1 Defense per level against all monster attacks.',
       weapons: [
         { level: 1, id: 'squire_hauberk', note: 'Starter tunic / robe / jerkin (Beginner usable)' },
+        { level: 4, id: 'pot_lid_buckler', note: 'Beginner Knight training lid offhand (Lv.4–9)' },
+        { level: 4, id: 'warden_plate', note: 'Crypt Warden Cuirass (Set piece)' },
         { level: FIRST_JOB_UNLOCK_LEVEL, id: 'oak_buckler', note: '1st Job Knight starter shield (Hero Lv.10)' },
         { level: FIRST_JOB_UNLOCK_LEVEL, id: 'aegis_kite', note: 'Heavy Knight dungeon shield (1st Job)' },
-        { level: 4, id: 'warden_plate', note: 'Crypt Warden Cuirass (Set piece)' },
         { level: SUBCLASS_UNLOCK_LEVEL, id: 'caldera_obsidian_plate', note: 'Obsidian Caldera 2nd Job cuirass (Hero Lv.30)' }
       ]
     }

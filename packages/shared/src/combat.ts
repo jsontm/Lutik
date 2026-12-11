@@ -11,6 +11,7 @@ import {
   getPlayerJobTier,
   SP_PER_LEVEL
 } from './skillTree.js';
+import { getEquippedBasicAttack } from './spells.js';
 import type { CoreStatAllocation, PlayerState, SkillProgress } from './types.js';
 
 export interface DerivedCombatStats {
@@ -157,7 +158,8 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const attackCooldownMs = Math.round(cls.attackCooldownMs * speedFactor);
   const heldTool = getEquippedSkillingTool(player);
   const isHoldingSkillingTool = Boolean(heldTool);
-  const baseRange = isBeginner ? cls.beginnerAttackRange : cls.attackRange;
+  const equippedBasic = getEquippedBasicAttack(player);
+  const baseRange = equippedBasic.range;
   const attackRange = isHoldingSkillingTool
     ? 1.55
     : Number((baseRange + talents.attackRangeBonus).toFixed(2));

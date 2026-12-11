@@ -138,6 +138,7 @@ import {
   CORE_STAT_KEYS,
   CORE_STAT_META,
   DEFAULT_CORE_STATS,
+  FIRST_JOB_BONUS_SP,
   FIRST_JOB_UNLOCK_LEVEL,
   getPlayerCoreStats,
   getPlayerJobDisplayName,
@@ -146,6 +147,7 @@ import {
   getTotalEarnedAp,
   getTotalEarnedSp,
   hasMutator,
+  SECOND_JOB_BONUS_SP,
   SKILL_NODE_MAP,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL
@@ -179,9 +181,13 @@ import {
   SUPERIOR_SPAWN_CHANCE
 } from './slayer.js';
 import {
+  BASIC_ATTACKS,
+  getDefaultBasicAttackId,
+  getEquippedBasicAttack,
   getFirstJobSpellsForClass,
   getSpellJobTier,
   getSubClassSpells,
+  isBasicAttackUnlockedForPlayer,
   isSpellUnlockedForPlayer,
   SPELLS
 } from './spells.js';
@@ -376,6 +382,7 @@ interface ServerProjectile extends ProjectileState {
   burstOnHitRadius?: number;
   burstOnHitColor?: string;
   burstOnHitMultiplier?: number;
+  onHitShield?: number;
 }
 
 interface PqRuntime {
@@ -1235,6 +1242,9 @@ export class GameWorld {
       case 'set_spells':
         this.handleSetSpells(sp, msg.spellIds);
         return;
+      case 'set_basic_attack':
+        this.handleSetBasicAttack(sp, msg.attackId, nowMs);
+        return;
       case 'set_action_bars':
         this.handleSetActionBars(sp, msg.actionBars, msg.activeActionBar);
         return;
@@ -2056,12 +2066,17 @@ export class GameWorld {
     // 3. Bowman Dodge Roll & Beginner Nimble Step (fast directional dash with i-frames through bullets!)
     if (spell.kind === 'dodge_roll') {
       const isRangerRoll = spellId === 'ranger_dodge_roll';
-      const rollRank = isRangerRoll ? getSkillRank(sp.state, 'rg_roll_mastery') : 0;
+      const isBeginnerStep = spellId === 'beginner_nimble_step';
+      const rollRank = isRangerRoll
+        ? getSkillRank(sp.state, 'rg_roll_mastery')
+        : isBeginnerStep
+          ? getSkillRank(sp.state, 'bg_step_mastery')
+          : 0;
       sp.state.mp -= spell.mpCost;
-      sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, rollRank, 0.06);
+      sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, rollRank, isRangerRoll ? 0.07 : 0.08);
       const startX = sp.state.x;
       const startY = sp.state.y;
-      const dist = (spell.dashDistance ?? 3.2) + rollRank * 0.25;
+      const dist = (spell.dashDistance ?? 3.2) + rollRank * (isRangerRoll ? 0.3 : 0.25);
       const dashDurationMs = isRangerRoll ? 240 : 210;
       sp.dashVx = aimX;
       sp.dashVy = aimY;
@@ -2069,9 +2084,10 @@ export class GameWorld {
       sp.dashUntil = nowMs + dashDurationMs;
       sp.pendingFrostWake = isRangerRoll && hasEquippedAspect(sp.state.equipment, 'aspect_frost_wake');
       sp.path = [];
+      const extraStepInvuln = isBeginnerStep && hasMutator(sp.state, 'bg_mut_step_guard') ? 120 : 0;
       sp.state.invulnUntil = Math.max(
         sp.state.invulnUntil,
-        nowMs + (spell.invulnDurationMs ?? 450) + rollRank * 50
+        nowMs + (spell.invulnDurationMs ?? 450) + rollRank * (isRangerRoll ? 60 : 30) + extraStepInvuln
       );
       this.emitEffect(zone.id, {
         kind: 'dodge',
@@ -2085,6 +2101,23 @@ export class GameWorld {
       });
       if (zone.id === TUTORIAL_ISLAND_ZONE_ID) {
         this.advanceTutorialProgress(sp, zone, { kind: 'move_ability', spellId: spell.id }, nowMs);
+      }
+      if (isBeginnerStep && hasMutator(sp.state, 'bg_mut_step_swift')) {
+        sp.state.buffs = sp.state.buffs.filter((b) => b.id !== 'fleet_footwork' && b.expiresAt > nowMs);
+        sp.state.buffs.push({
+          id: 'fleet_footwork',
+          name: 'Fleet Footwork',
+          kind: 'buff',
+          expiresAt: nowMs + 3000,
+          moveSpeedBonus: 0.18,
+          iconKey: 'wind_haste',
+          description: 'Nimble Step rune: +18% Move Speed for 3s.',
+          sourceName: `Cast by ${sp.state.name}`
+        });
+      }
+      if (isBeginnerStep && hasMutator(sp.state, 'bg_mut_step_guard')) {
+        const stepWard = Math.round(24 * (1 + stats.shieldPowerPct));
+        sp.state.shieldHp = Math.max(sp.state.shieldHp, stepWard);
       }
       if (isRangerRoll && hasMutator(sp.state, 'rg_mut_roll_ambush')) {
         sp.state.buffs = sp.state.buffs.filter((b) => b.id !== 'ambush_reload' && b.expiresAt > nowMs);
@@ -2106,7 +2139,7 @@ export class GameWorld {
           );
         }
       }
-      if (hasMutator(sp.state, 'rg_mut_roll_caltrops')) {
+      if (isRangerRoll && hasMutator(sp.state, 'rg_mut_roll_caltrops')) {
         const trapRadius = 2.1 + stats.aoeRadiusBonus;
         this.emitEffect(zone.id, {
           kind: 'aoe',
@@ -2131,11 +2164,24 @@ export class GameWorld {
 
     // 4. Self heals, shields, and combat buffs
     if (spell.kind === 'heal' || spell.kind === 'shield' || spell.kind === 'dash_buff') {
+      const utilMasteryMap: Record<string, { nodeId: string; cdPerRank: number; powerPerRank: number }> = {
+        beginner_quick_patch: { nodeId: 'bg_patch_mastery', cdPerRank: 0.08, powerPerRank: 0.18 },
+        knight_sanctuary_mend: { nodeId: 'kn_mend_mastery', cdPerRank: 0.08, powerPerRank: 0.18 },
+        wizard_mana_barrier: { nodeId: 'wz_barrier_mastery', cdPerRank: 0.07, powerPerRank: 0.18 },
+        ranger_natures_mend: { nodeId: 'rg_mend_mastery', cdPerRank: 0.06, powerPerRank: 0.16 },
+        ranger_shadowstep: { nodeId: 'rg_focus_mastery', cdPerRank: 0.06, powerPerRank: 0.15 }
+      };
+      const um = utilMasteryMap[spell.id];
+      const uRank = um ? getSkillRank(sp.state, um.nodeId) : 0;
+      const uScale = 1 + uRank * (um?.powerPerRank ?? 0);
+
       sp.state.mp -= spell.mpCost;
-      sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, 0);
+      sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, uRank, um?.cdPerRank ?? 0.05);
 
       if (spell.healAmount) {
-        const heal = Math.round((spell.healAmount + stats.magicPower * 0.8 + sp.state.level * 5) * (1 + stats.healPowerPct));
+        const heal = Math.round(
+          (spell.healAmount * uScale + stats.magicPower * 0.8 + sp.state.level * 5) * (1 + stats.healPowerPct)
+        );
         sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + heal);
         this.emitEffect(zone.id, {
           kind: 'heal',
@@ -2148,10 +2194,40 @@ export class GameWorld {
           color: spell.color,
           timestamp: nowMs
         });
+        // Knight Sanctuary Mend — Beacon of Light heals nearby party allies!
+        if (spell.id === 'knight_sanctuary_mend' && hasMutator(sp.state, 'kn_mut_mend_beacon')) {
+          const allyHeal = Math.max(1, Math.round(heal * 0.65));
+          for (const ally of this.getXpRecipients(sp, zone.id)) {
+            if (ally.state.id === sp.state.id) continue;
+            if (Math.hypot(ally.state.x - sp.state.x, ally.state.y - sp.state.y) <= 5.5) {
+              ally.state.hp = Math.min(ally.state.maxHp, ally.state.hp + allyHeal);
+              this.emitEffect(zone.id, {
+                kind: 'heal',
+                fromX: ally.state.x,
+                fromY: ally.state.y,
+                toX: ally.state.x,
+                toY: ally.state.y,
+                value: allyHeal,
+                text: `+${allyHeal} HP`,
+                color: '#7be08a',
+                timestamp: nowMs
+              });
+            }
+          }
+        }
       }
-      if (spell.shieldAmount) {
+
+      let bonusShield = 0;
+      if (spell.id === 'beginner_quick_patch' && hasMutator(sp.state, 'bg_mut_patch_shield')) bonusShield += 32;
+      if (spell.id === 'knight_sanctuary_mend' && hasMutator(sp.state, 'kn_mut_mend_aegis')) bonusShield += 48;
+      if (spell.id === 'wizard_mana_barrier' && hasMutator(sp.state, 'wz_mut_barrier_mirror')) bonusShield += 30;
+      if (spell.id === 'ranger_natures_mend' && hasMutator(sp.state, 'rg_mut_mend_ward')) bonusShield += 50;
+      if (spell.id === 'ranger_shadowstep') bonusShield += uRank * 10;
+
+      if (spell.shieldAmount || bonusShield > 0) {
+        const baseWard = (spell.shieldAmount ?? 0) * uScale + bonusShield;
         const shield = Math.round(
-          (spell.shieldAmount + stats.defense * 1.1 + stats.magicPower * 0.5) * (1 + stats.shieldPowerPct)
+          (baseWard + stats.defense * 1.1 + stats.magicPower * 0.5) * (1 + stats.shieldPowerPct)
         );
         sp.state.shieldHp = Math.max(sp.state.shieldHp, shield);
         this.emitEffect(zone.id, {
@@ -2166,16 +2242,58 @@ export class GameWorld {
           timestamp: nowMs
         });
       }
+
+      // Utility mutators granting MP, bursts, or CD trims
+      let bonusMp = 0;
+      if (spell.id === 'beginner_quick_patch' && hasMutator(sp.state, 'bg_mut_patch_mana')) bonusMp += 16;
+      if (spell.id === 'wizard_mana_barrier' && hasMutator(sp.state, 'wz_mut_barrier_mirror')) bonusMp += 24;
+      if (spell.id === 'ranger_natures_mend' && hasMutator(sp.state, 'rg_mut_mend_spring')) bonusMp += 24;
+      if (bonusMp > 0) {
+        sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + bonusMp);
+      }
+      if (spell.id === 'wizard_mana_barrier' && hasMutator(sp.state, 'wz_mut_barrier_burst')) {
+        const burstRadius = 2.4 + stats.aoeRadiusBonus;
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          radius: burstRadius,
+          text: 'RUNIC PULSE!',
+          color: '#73b3ff',
+          timestamp: nowMs
+        });
+        for (const mon of zone.monsters.values()) {
+          if (mon.hp <= 0) continue;
+          if (Math.hypot(mon.x - sp.state.x, mon.y - sp.state.y) <= burstRadius + (mon.isBoss ? 0.5 : 0.25)) {
+            this.applyDamageToMonster(sp, zone, mon, 1.35, 0, '#73b3ff', nowMs, false, true, false, spell.id);
+          }
+        }
+      }
+      if (spell.id === 'ranger_shadowstep' && hasMutator(sp.state, 'rg_mut_focus_tempo')) {
+        for (const cdKey of ['ranger_piercing_shot', 'ranger_volley']) {
+          if (sp.state.spellCooldowns[cdKey]) {
+            sp.state.spellCooldowns[cdKey] = Math.max(nowMs, sp.state.spellCooldowns[cdKey] - 2000);
+          }
+        }
+      }
+
       if (spell.buffDurationMs) {
+        const extraDuration = spell.id === 'ranger_shadowstep' ? uRank * 1500 : 0;
+        const extraCrit = spell.id === 'ranger_shadowstep' && hasMutator(sp.state, 'rg_mut_focus_eagle') ? 15 : 0;
+        const extraAtk = spell.id === 'ranger_shadowstep' && hasMutator(sp.state, 'rg_mut_focus_eagle') ? 14 : 0;
+        const extraMove = spell.id === 'ranger_natures_mend' && hasMutator(sp.state, 'rg_mut_mend_spring') ? 0.15 : undefined;
         sp.state.buffs = sp.state.buffs.filter((b) => b.id !== spell.id && b.expiresAt > nowMs);
         sp.state.buffs.push({
           id: spell.id,
           name: spell.name,
           kind: 'buff',
-          expiresAt: nowMs + spell.buffDurationMs,
-          critBonus: spell.critBonus,
+          expiresAt: nowMs + spell.buffDurationMs + extraDuration,
+          critBonus: (spell.critBonus ?? 0) + extraCrit || undefined,
           defenseBonus: spell.kind === 'heal' ? 6 : undefined,
-          attackBonus: spell.kind === 'dash_buff' ? 8 : undefined,
+          attackBonus: spell.kind === 'dash_buff' ? 8 + extraAtk : undefined,
+          moveSpeedBonus: extraMove,
           iconKey: spell.icon,
           description: spell.description,
           sourceName: `Cast by ${sp.state.name}`
@@ -2186,24 +2304,76 @@ export class GameWorld {
 
     // 4b. Dedicated Self-Buff Abilities (2nd Job mantles, armors, veils, frenzies)
     if (spell.kind === 'self_buff' && spell.buffSpec) {
+      const selfMasteryMap: Record<string, { nodeId: string; extraDurMsPerRank: number }> = {
+        berserker_bloodlust: { nodeId: 'bsk_bloodlust_mastery', extraDurMsPerRank: 3000 },
+        pyro_flame_aura: { nodeId: 'pyro_mantle_mastery', extraDurMsPerRank: 4000 },
+        cryo_frost_armor: { nodeId: 'cryo_armor_mastery', extraDurMsPerRank: 3000 },
+        warden_shadow_veil: { nodeId: 'wrd_veil_mastery', extraDurMsPerRank: 3000 }
+      };
+      const sm = selfMasteryMap[spell.id];
+      const sRank = sm ? getSkillRank(sp.state, sm.nodeId) : 0;
+
       sp.state.mp -= spell.mpCost;
-      sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, 0);
-      if (spell.shieldAmount) {
+      sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, sRank, 0.06);
+
+      let extraShield = 0;
+      let extraHeal = 0;
+      let extraMp = 0;
+      if (spell.id === 'berserker_bloodlust' && hasMutator(sp.state, 'bsk_mut_bloodlust_siphon')) {
+        extraHeal += 65;
+        extraShield += 55;
+      }
+      if (spell.id === 'pyro_flame_aura' && hasMutator(sp.state, 'pyro_mut_mantle_ward')) extraShield += 65;
+      if (spell.id === 'cryo_frost_armor' && hasMutator(sp.state, 'cryo_mut_armor_crystal')) {
+        extraShield += 50;
+        extraMp += 28;
+      }
+      if (spell.id === 'warden_shadow_veil' && hasMutator(sp.state, 'wrd_mut_veil_bloom')) {
+        extraShield += 65;
+        extraHeal += 45;
+      }
+      if (spell.id === 'warden_shadow_veil' && hasMutator(sp.state, 'wrd_mut_veil_ambush')) {
+        if (sp.state.spellCooldowns.warden_venom_barrage) {
+          sp.state.spellCooldowns.warden_venom_barrage = Math.max(
+            nowMs,
+            sp.state.spellCooldowns.warden_venom_barrage - 2000
+          );
+        }
+      }
+
+      if (spell.shieldAmount || extraShield > 0) {
+        const shieldMult = spell.id === 'cryo_frost_armor' ? 1 + sRank * 0.15 : 1;
         const shield = Math.round(
-          (spell.shieldAmount + stats.defense * 0.8 + stats.magicPower * 0.5) * (1 + stats.shieldPowerPct)
+          ((spell.shieldAmount ?? 0) * shieldMult + extraShield + stats.defense * 0.8 + stats.magicPower * 0.5) *
+            (1 + stats.shieldPowerPct)
         );
         sp.state.shieldHp = Math.max(sp.state.shieldHp, shield);
+      }
+      if (extraHeal > 0) {
+        const healed = Math.round(extraHeal * (1 + stats.healPowerPct));
+        sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + healed);
+      }
+      if (extraMp > 0) {
+        sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + extraMp);
       }
       if (spell.invulnDurationMs) {
         sp.state.invulnUntil = Math.max(sp.state.invulnUntil, nowMs + spell.invulnDurationMs);
       }
-      this.applySpellBuffToPlayer(
-        sp,
-        spell.buffSpec,
-        spell.buffDurationMs ?? 20_000,
-        `Cast by ${sp.state.name}`,
-        nowMs
-      );
+
+      const spec = { ...spell.buffSpec };
+      if (spell.id === 'berserker_bloodlust' && hasMutator(sp.state, 'bsk_mut_bloodlust_fury')) {
+        spec.attackBonus = (spec.attackBonus ?? 0) + 16;
+        spec.critBonus = (spec.critBonus ?? 0) + 10;
+      }
+      if (spell.id === 'pyro_flame_aura' && hasMutator(sp.state, 'pyro_mut_mantle_ward')) {
+        spec.magicBonus = (spec.magicBonus ?? 0) + 14;
+      }
+      if (spell.id === 'warden_shadow_veil' && hasMutator(sp.state, 'wrd_mut_veil_ambush')) {
+        spec.critBonus = (spec.critBonus ?? 0) + 18;
+      }
+
+      const durMs = (spell.buffDurationMs ?? 20_000) + sRank * (sm?.extraDurMsPerRank ?? 0);
+      this.applySpellBuffToPlayer(sp, spec, durMs, `Cast by ${sp.state.name}`, nowMs);
       this.recomputeVitals(sp.state, nowMs);
       this.emitEffect(zone.id, {
         kind: 'aoe',
@@ -2216,24 +2386,89 @@ export class GameWorld {
         color: spell.color,
         timestamp: nowMs
       });
+
+      // AoE burst mutators on self-buff cast (Sunfire Nova / Glacier Shatter)
+      if (
+        (spell.id === 'pyro_flame_aura' && hasMutator(sp.state, 'pyro_mut_mantle_flare')) ||
+        (spell.id === 'cryo_frost_armor' && hasMutator(sp.state, 'cryo_mut_armor_shatter'))
+      ) {
+        const bRadius = 2.6 + stats.aoeRadiusBonus;
+        const bMult = spell.id === 'pyro_flame_aura' ? 1.65 : 1.55;
+        for (const mon of zone.monsters.values()) {
+          if (mon.hp <= 0) continue;
+          if (Math.hypot(mon.x - sp.state.x, mon.y - sp.state.y) <= bRadius + (mon.isBoss ? 0.5 : 0.25)) {
+            this.applyDamageToMonster(sp, zone, mon, bMult, 0, spell.color, nowMs, false, true, false, spell.id);
+          }
+        }
+      }
+
       sp.send({ type: 'toast', text: `${spell.name} active!`, tone: 'success' });
       return;
     }
 
     // 4c. Auto-Applied Party-Wide Buff Abilities (applies to ALL party members in the same zone!)
     if (spell.kind === 'party_buff' && spell.buffSpec) {
+      const partyMasteryMap: Record<string, { nodeId: string; extraDurMsPerRank: number; cdPerRank: number }> = {
+        knight_war_cry: { nodeId: 'kn_warcry_mastery', extraDurMsPerRank: 5000, cdPerRank: 0.07 },
+        wizard_arcane_brilliance: { nodeId: 'wz_brilliance_mastery', extraDurMsPerRank: 5000, cdPerRank: 0.07 },
+        ranger_wind_haste: { nodeId: 'rg_haste_mastery', extraDurMsPerRank: 4000, cdPerRank: 0.06 },
+        sniper_eagle_eye: { nodeId: 'snp_eyes_mastery', extraDurMsPerRank: 5000, cdPerRank: 0.06 }
+      };
+      const pm = partyMasteryMap[spell.id];
+      const pRank = pm ? getSkillRank(sp.state, pm.nodeId) : 0;
+
       sp.state.mp -= spell.mpCost;
-      sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, 0);
+      sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, pRank, pm?.cdPerRank ?? 0.06);
+
+      const spec = { ...spell.buffSpec };
+      if (spell.id === 'knight_war_cry' && hasMutator(sp.state, 'kn_mut_warcry_valor')) {
+        spec.attackBonus = (spec.attackBonus ?? 0) + 10;
+        spec.critBonus = (spec.critBonus ?? 0) + 6;
+      }
+      if (spell.id === 'wizard_arcane_brilliance' && hasMutator(sp.state, 'wz_mut_brilliance_surge')) {
+        spec.magicBonus = (spec.magicBonus ?? 0) + 12;
+        spec.critBonus = (spec.critBonus ?? 0) + 6;
+      }
+      if (spell.id === 'ranger_wind_haste' && hasMutator(sp.state, 'rg_mut_haste_gale')) {
+        spec.moveSpeedBonus = (spec.moveSpeedBonus ?? 0) + 0.1;
+        spec.attackBonus = (spec.attackBonus ?? 0) + 10;
+      }
+      if (spell.id === 'ranger_wind_haste' && hasMutator(sp.state, 'rg_mut_haste_zephyr')) {
+        spec.critBonus = (spec.critBonus ?? 0) + 8;
+        sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + 20);
+      }
+      if (spell.id === 'sniper_eagle_eye' && hasMutator(sp.state, 'snp_mut_eyes_apex')) {
+        spec.critBonus = (spec.critBonus ?? 0) + 10;
+        spec.attackBonus = (spec.attackBonus ?? 0) + 10;
+        spec.magicBonus = (spec.magicBonus ?? 0) + 10;
+      }
+      if (spell.id === 'sniper_eagle_eye' && hasMutator(sp.state, 'snp_mut_eyes_refresh')) {
+        sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + 20);
+        if (sp.state.spellCooldowns.sniper_deadeye_shot) {
+          sp.state.spellCooldowns.sniper_deadeye_shot = Math.max(
+            nowMs,
+            sp.state.spellCooldowns.sniper_deadeye_shot - 2500
+          );
+        }
+      }
+
       const recipients = this.getXpRecipients(sp, zone.id);
-      const durationMs = spell.buffDurationMs ?? 30_000;
+      const durationMs = (spell.buffDurationMs ?? 30_000) + pRank * (pm?.extraDurMsPerRank ?? 0);
       for (const ally of recipients) {
         this.applySpellBuffToPlayer(
           ally,
-          spell.buffSpec,
+          spec,
           durationMs,
           `Party Buff • ${sp.state.name}`,
           nowMs
         );
+        if (spell.id === 'knight_war_cry' && hasMutator(sp.state, 'kn_mut_warcry_rally')) {
+          ally.state.hp = Math.min(ally.state.maxHp, ally.state.hp + 40);
+          ally.state.mp = Math.min(ally.state.maxMp, ally.state.mp + 16);
+        }
+        if (spell.id === 'wizard_arcane_brilliance' && hasMutator(sp.state, 'wz_mut_brilliance_clarity')) {
+          ally.state.mp = Math.min(ally.state.maxMp, ally.state.mp + 30);
+        }
         this.recomputeVitals(ally.state, nowMs);
         this.emitEffect(zone.id, {
           kind: 'aoe',
@@ -2268,16 +2503,49 @@ export class GameWorld {
 
     // 4d. Positional Ground-Circle Aura Abilities (teammates must stand INSIDE the glowing circle!)
     if (spell.kind === 'aura_circle' && spell.buffSpec) {
+      const auraMasteryMap: Record<string, { nodeId: string; cdPerRank: number }> = {
+        knight_circle_of_protection: { nodeId: 'kn_circle_mastery', cdPerRank: 0.07 },
+        wizard_mana_well: { nodeId: 'wz_well_mastery', cdPerRank: 0.07 },
+        paladin_divine_aegis: { nodeId: 'pld_aegis_mastery', cdPerRank: 0.06 }
+      };
+      const am = auraMasteryMap[spell.id];
+      const aRank = am ? getSkillRank(sp.state, am.nodeId) : 0;
+
       sp.state.mp -= spell.mpCost;
-      sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, 0);
-      if (spell.shieldAmount) {
+      sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, aRank, am?.cdPerRank ?? 0.06);
+
+      let extraRadius = 0;
+      let extraShield = 0;
+      let pulseDmgMult = 0;
+      if (spell.id === 'knight_circle_of_protection') {
+        if (hasMutator(sp.state, 'kn_mut_circle_wide')) {
+          extraRadius += 0.8;
+          extraShield += 35;
+        }
+        if (hasMutator(sp.state, 'kn_mut_circle_pulse')) pulseDmgMult = 1.4;
+      } else if (spell.id === 'wizard_mana_well') {
+        if (hasMutator(sp.state, 'wz_mut_well_wide')) {
+          extraRadius += 0.7;
+          extraShield += 45;
+        }
+        if (hasMutator(sp.state, 'wz_mut_well_nova')) pulseDmgMult = 1.45;
+      } else if (spell.id === 'paladin_divine_aegis') {
+        if (hasMutator(sp.state, 'pld_mut_aegis_bastion')) {
+          extraRadius += 0.9;
+          extraShield += 60;
+        }
+        if (hasMutator(sp.state, 'pld_mut_aegis_wrath')) pulseDmgMult = 1.8;
+      }
+
+      if (spell.shieldAmount || extraShield > 0) {
         const shield = Math.round(
-          (spell.shieldAmount + stats.defense * 0.7) * (1 + stats.shieldPowerPct)
+          ((spell.shieldAmount ?? 0) * (1 + aRank * 0.12) + extraShield + stats.defense * 0.7) *
+            (1 + stats.shieldPowerPct)
         );
         sp.state.shieldHp = Math.max(sp.state.shieldHp, shield);
       }
-      const auraRadius = Number(((spell.auraRadius ?? 2.8) + stats.aoeRadiusBonus * 0.5).toFixed(2));
-      const auraDurationMs = spell.auraDurationMs ?? 12_000;
+      const auraRadius = Number(((spell.auraRadius ?? 2.8) + extraRadius + stats.aoeRadiusBonus * 0.5).toFixed(2));
+      const auraDurationMs = (spell.auraDurationMs ?? 12_000) + aRank * 2000;
       zone.groundAuras = zone.groundAuras.filter(
         (a) => !(a.ownerId === sp.state.id && a.kind === spell.id)
       );
@@ -2307,6 +2575,14 @@ export class GameWorld {
         color: spell.color,
         timestamp: nowMs
       });
+      if (pulseDmgMult > 0) {
+        for (const mon of zone.monsters.values()) {
+          if (mon.hp <= 0) continue;
+          if (Math.hypot(mon.x - sp.state.x, mon.y - sp.state.y) <= auraRadius + (mon.isBoss ? 0.5 : 0.25)) {
+            this.applyDamageToMonster(sp, zone, mon, pulseDmgMult, 0, spell.color, nowMs, false, true, false, spell.id);
+          }
+        }
+      }
       this.applyGroundAurasToZone(zone, nowMs);
       this.broadcastZoneToast(
         zone.id,
@@ -2317,17 +2593,23 @@ export class GameWorld {
     }
 
     if (spell.kind === 'taunt') {
+      const tauntRank = getSkillRank(sp.state, 'kn_taunt_mastery');
+      const hasBulwark = hasMutator(sp.state, 'kn_mut_taunt_bulwark');
+      const hasVengeful = hasMutator(sp.state, 'kn_mut_taunt_shock');
       sp.state.mp -= spell.mpCost;
-      sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, 0);
+      sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, tauntRank, 0.08);
       if (spell.shieldAmount) {
-        const tauntShield = Math.round((spell.shieldAmount + sp.state.level * 6) * (1 + stats.shieldPowerPct));
+        const tauntShield = Math.round(
+          (spell.shieldAmount * (1 + tauntRank * 0.18) + (hasBulwark ? 40 : 0) + sp.state.level * 6) *
+            (1 + stats.shieldPowerPct)
+        );
         sp.state.shieldHp = Math.max(sp.state.shieldHp, tauntShield);
       }
+      const tauntDurationMs = Math.round((spell.buffDurationMs ?? 6000) * (1 + tauntRank * 0.18));
       if (spell.buffSpec) {
-        this.applySpellBuffToPlayer(sp, spell.buffSpec, spell.buffDurationMs ?? 6000, spell.name, nowMs);
+        this.applySpellBuffToPlayer(sp, spell.buffSpec, tauntDurationMs, spell.name, nowMs);
       }
-      const tauntRadius = spell.aoeRadius + stats.aoeRadiusBonus;
-      const tauntDurationMs = spell.buffDurationMs ?? 6000;
+      const tauntRadius = spell.aoeRadius + (hasBulwark ? 1.8 : 0) + stats.aoeRadiusBonus;
       this.emitEffect(zone.id, {
         kind: 'aoe',
         fromX: sp.state.x,
@@ -2340,6 +2622,7 @@ export class GameWorld {
         timestamp: nowMs
       });
       let pulledCount = 0;
+      const tauntDmgMult = hasVengeful ? 1.35 : spell.powerMultiplier;
       for (const mon of zone.monsters.values()) {
         if (mon.hp <= 0 || mon.isTrainingDummy) continue;
         if (Math.hypot(mon.x - sp.state.x, mon.y - sp.state.y) <= tauntRadius) {
@@ -2355,7 +2638,7 @@ export class GameWorld {
             color: '#fbbf24',
             timestamp: nowMs
           });
-          this.applyDamageToMonster(sp, zone, mon, spell.powerMultiplier, spell.critBonus ?? 0, spell.color, nowMs, false, true);
+          this.applyDamageToMonster(sp, zone, mon, tauntDmgMult, spell.critBonus ?? 0, spell.color, nowMs, false, true);
         }
       }
       if (pulledCount > 0) {
@@ -2370,21 +2653,30 @@ export class GameWorld {
 
     // 5. Aimed Directional Skillshots, Fan Volleys & Forward AoE Abilities!
     // Must be aimed where the character is facing — projectiles must physically connect to deal damage!
-    const masteryNodeForSpell: Record<string, string> = {
-      knight_aegis_strike: 'kn_aegis_mastery',
-      knight_radiant_cleave: 'kn_cleave_mastery',
-      wizard_arcane_bolt: 'wz_bolt_mastery',
-      wizard_frost_nova: 'wz_frost_mastery',
-      ranger_piercing_shot: 'rg_pierce_mastery',
-      ranger_volley: 'rg_volley_mastery'
+    const masteryNodeForSpell: Record<string, { nodeId: string; powerPerRank: number; cdPerRank: number }> = {
+      beginner_pebble_toss: { nodeId: 'bg_pebble_mastery', powerPerRank: 0.14, cdPerRank: 0.06 },
+      beginner_wild_swing: { nodeId: 'bg_bash_mastery', powerPerRank: 0.15, cdPerRank: 0.06 },
+      knight_aegis_strike: { nodeId: 'kn_aegis_mastery', powerPerRank: 0.14, cdPerRank: 0.06 },
+      knight_radiant_cleave: { nodeId: 'kn_cleave_mastery', powerPerRank: 0.16, cdPerRank: 0.06 },
+      wizard_arcane_bolt: { nodeId: 'wz_bolt_mastery', powerPerRank: 0.14, cdPerRank: 0.06 },
+      wizard_frost_nova: { nodeId: 'wz_frost_mastery', powerPerRank: 0.15, cdPerRank: 0.06 },
+      wizard_starfall: { nodeId: 'wz_starfall_mastery', powerPerRank: 0.15, cdPerRank: 0.06 },
+      ranger_piercing_shot: { nodeId: 'rg_pierce_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
+      ranger_volley: { nodeId: 'rg_volley_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
+      paladin_holy_smite: { nodeId: 'pld_smite_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
+      berserker_whirlwind: { nodeId: 'bsk_whirl_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
+      pyro_inferno_meteor: { nodeId: 'pyro_meteor_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
+      cryo_glacial_blizzard: { nodeId: 'cryo_blizzard_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
+      sniper_deadeye_shot: { nodeId: 'snp_deadeye_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
+      warden_venom_barrage: { nodeId: 'wrd_barrage_mastery', powerPerRank: 0.12, cdPerRank: 0.05 }
     };
-    const masteryRank = masteryNodeForSpell[spell.id] ? getSkillRank(sp.state, masteryNodeForSpell[spell.id]) : 0;
-    const perRankPower = spell.id === 'knight_radiant_cleave' ? 0.12 : spell.id === 'wizard_frost_nova' ? 0.11 : 0.1;
-    const effectivePower = spell.powerMultiplier * (1 + masteryRank * perRankPower);
+    const mCfg = masteryNodeForSpell[spell.id];
+    const masteryRank = mCfg ? getSkillRank(sp.state, mCfg.nodeId) : 0;
+    let effectivePower = spell.powerMultiplier * (1 + masteryRank * (mCfg?.powerPerRank ?? 0.1));
     let effectiveExtraCrit = spell.critBonus ?? 0;
 
     sp.state.mp -= spell.mpCost;
-    sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, masteryRank, 0.04);
+    sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, masteryRank, mCfg?.cdPerRank ?? 0.05);
     if (hasEquippedAspect(sp.state.equipment, 'aspect_arcane_echo') && this.rng() < 0.3) {
       const refundMp = Math.max(1, Math.round(spell.mpCost * 0.5));
       sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + refundMp);
@@ -2406,7 +2698,7 @@ export class GameWorld {
     sp.state.attackDirX = aimX;
     sp.state.attackDirY = aimY;
     if (spell.shieldAmount) {
-      const baseShield = spell.shieldAmount * (1 + masteryRank * 0.1);
+      const baseShield = spell.shieldAmount * (1 + masteryRank * 0.14);
       sp.state.shieldHp = Math.max(sp.state.shieldHp, Math.round(baseShield * (1 + stats.shieldPowerPct)));
     }
     this.grantPrimarySkillXp(sp, zone, 2, nowMs);
@@ -2417,7 +2709,7 @@ export class GameWorld {
       let pierce = Boolean(spell.pierce);
       let explodeAoeRadius =
         spell.aoeRadius > 0
-          ? spell.aoeRadius + (spell.id === 'wizard_frost_nova' ? masteryRank * 0.18 : 0) + stats.aoeRadiusBonus
+          ? spell.aoeRadius + (spell.id === 'wizard_frost_nova' ? masteryRank * 0.24 : 0) + stats.aoeRadiusBonus
           : undefined;
       let explodeColor = explodeAoeRadius ? spell.color : undefined;
       let burstOnHitRadius: number | undefined;
@@ -2425,7 +2717,17 @@ export class GameWorld {
       let burstOnHitMultiplier: number | undefined;
       let color = spell.color;
 
-      if (spell.id === 'knight_aegis_strike') {
+      if (spell.id === 'beginner_pebble_toss') {
+        if (hasMutator(sp.state, 'bg_mut_pebble_skip')) {
+          pierce = true;
+          maxRange += 1.5;
+        }
+        if (hasMutator(sp.state, 'bg_mut_pebble_heavy')) {
+          effectivePower *= 1.35;
+          explodeAoeRadius = 1.4 + stats.aoeRadiusBonus;
+          explodeColor = '#e7d7bd';
+        }
+      } else if (spell.id === 'knight_aegis_strike') {
         if (hasMutator(sp.state, 'kn_mut_wave_pierce')) {
           pierce = true;
           maxRange += 1.6;
@@ -2478,7 +2780,7 @@ export class GameWorld {
           burstOnHitMultiplier = effectivePower;
         }
       } else if (spell.id === 'ranger_piercing_shot') {
-        effectiveExtraCrit += masteryRank * 4;
+        effectiveExtraCrit += masteryRank * 5;
         if (hasMutator(sp.state, 'rg_mut_pierce_sniper')) {
           maxRange += 3.0;
           speed *= 1.25;
@@ -2488,6 +2790,16 @@ export class GameWorld {
           burstOnHitRadius = 1.8 + stats.aoeRadiusBonus;
           burstOnHitColor = '#95f27c';
           burstOnHitMultiplier = effectivePower * 0.6;
+        }
+      } else if (spell.id === 'sniper_deadeye_shot') {
+        if (hasMutator(sp.state, 'snp_mut_deadeye_rail')) {
+          maxRange += 3.0;
+          effectiveExtraCrit += 25;
+        }
+        if (hasMutator(sp.state, 'snp_mut_deadeye_burst')) {
+          burstOnHitRadius = 2.0 + stats.aoeRadiusBonus;
+          burstOnHitColor = '#bef264';
+          burstOnHitMultiplier = effectivePower * 0.55;
         }
       }
 
@@ -2544,6 +2856,15 @@ export class GameWorld {
           spreadDeg = 26;
           pierce = true;
         }
+      } else if (spell.id === 'warden_venom_barrage') {
+        if (hasMutator(sp.state, 'wrd_mut_barrage_fan')) {
+          count = 9;
+          spreadDeg = 68;
+        }
+        if (hasMutator(sp.state, 'wrd_mut_barrage_pierce')) {
+          pierce = true;
+          effectiveExtraCrit += 15;
+        }
       }
       const spreadRad = (spreadDeg * Math.PI) / 180;
       const baseAngle = Math.atan2(aimY, aimX);
@@ -2575,12 +2896,62 @@ export class GameWorld {
     }
 
     if (spell.kind === 'aimed_aoe' || spell.kind === 'aoe') {
-      const isWhirl = spell.id === 'knight_radiant_cleave' && hasMutator(sp.state, 'kn_mut_cleave_whirl');
+      const isWhirl =
+        (spell.id === 'knight_radiant_cleave' && hasMutator(sp.state, 'kn_mut_cleave_whirl')) ||
+        (spell.id === 'beginner_wild_swing' && hasMutator(sp.state, 'bg_mut_bash_wide'));
       const isBloodletter = spell.id === 'knight_radiant_cleave' && hasMutator(sp.state, 'kn_mut_cleave_leech');
+      const isBloodReaver = spell.id === 'berserker_whirlwind' && hasMutator(sp.state, 'bsk_mut_whirl_reave');
+      let extraRadius = isWhirl ? 0.7 : 0;
+
+      if (spell.id === 'beginner_wild_swing' && hasMutator(sp.state, 'bg_mut_bash_crushing')) {
+        effectiveExtraCrit += 25;
+        effectivePower *= 1.22;
+      } else if (spell.id === 'wizard_starfall') {
+        if (hasMutator(sp.state, 'wz_mut_starfall_shower')) {
+          extraRadius += 0.7;
+          effectiveExtraCrit += 18;
+        }
+        if (hasMutator(sp.state, 'wz_mut_starfall_nova')) {
+          effectivePower *= 1.28;
+          sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + 18);
+        }
+      } else if (spell.id === 'paladin_holy_smite') {
+        if (hasMutator(sp.state, 'pld_mut_smite_pillar')) {
+          extraRadius += 0.8;
+          effectiveExtraCrit += 18;
+        }
+        if (hasMutator(sp.state, 'pld_mut_smite_grace')) {
+          const graceWard = Math.round(60 * (1 + stats.shieldPowerPct));
+          sp.state.shieldHp = Math.max(sp.state.shieldHp, graceWard);
+        }
+      } else if (spell.id === 'berserker_whirlwind' && hasMutator(sp.state, 'bsk_mut_whirl_vortex')) {
+        extraRadius += 0.9;
+        effectiveExtraCrit += 20;
+      } else if (spell.id === 'pyro_inferno_meteor') {
+        if (hasMutator(sp.state, 'pyro_mut_meteor_cataclysm')) {
+          extraRadius += 0.9;
+          effectiveExtraCrit += 15;
+        }
+        if (hasMutator(sp.state, 'pyro_mut_meteor_refund')) {
+          effectivePower *= 1.25;
+          sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + 22);
+        }
+      } else if (spell.id === 'cryo_glacial_blizzard') {
+        if (hasMutator(sp.state, 'cryo_mut_blizzard_whiteout')) {
+          extraRadius += 0.9;
+          effectiveExtraCrit += 18;
+        }
+        if (hasMutator(sp.state, 'cryo_mut_blizzard_chill')) {
+          const chillWard = Math.round(55 * (1 + stats.shieldPowerPct));
+          sp.state.shieldHp = Math.max(sp.state.shieldHp, chillWard);
+          sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + 20);
+        }
+      }
+
       const castDist = isWhirl ? 0 : spell.range <= 2.6 ? 1.1 : Math.min(3.5, spell.range);
       const centerX = sp.state.x + aimX * castDist;
       const centerY = sp.state.y + aimY * castDist;
-      const aoeRadius = spell.aoeRadius + (isWhirl ? 0.7 : 0) + stats.aoeRadiusBonus;
+      const aoeRadius = spell.aoeRadius + extraRadius + stats.aoeRadiusBonus;
       if (isBloodletter) {
         effectiveExtraCrit += 20;
       }
@@ -2607,11 +2978,11 @@ export class GameWorld {
         color: spell.color,
         timestamp: nowMs
       });
-      let totalBloodletterDmg = 0;
+      let totalLeechDmg = 0;
       for (const mon of zone.monsters.values()) {
         if (mon.hp <= 0) continue;
         if (Math.hypot(mon.x - centerX, mon.y - centerY) <= aoeRadius + (mon.isBoss ? 0.5 : 0.25)) {
-          totalBloodletterDmg += this.applyDamageToMonster(
+          totalLeechDmg += this.applyDamageToMonster(
             sp,
             zone,
             mon,
@@ -2626,8 +2997,9 @@ export class GameWorld {
           );
         }
       }
-      if (isBloodletter && totalBloodletterDmg > 0) {
-        const leechHeal = Math.max(1, Math.round(totalBloodletterDmg * 0.18 * (1 + stats.healPowerPct)));
+      if ((isBloodletter || isBloodReaver) && totalLeechDmg > 0) {
+        const leechPct = isBloodReaver ? 0.2 : 0.18;
+        const leechHeal = Math.max(1, Math.round(totalLeechDmg * leechPct * (1 + stats.healPowerPct)));
         sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + leechHeal);
         this.emitEffect(zone.id, {
           kind: 'heal',
@@ -2642,8 +3014,10 @@ export class GameWorld {
         });
       }
       if (spell.id === 'paladin_holy_smite' && spell.healAmount) {
+        const extraGraceHeal = hasMutator(sp.state, 'pld_mut_smite_grace') ? 35 : 0;
         const allyHeal = Math.round(
-          (spell.healAmount + stats.attackPower * 0.45 + sp.state.level * 3) * (1 + stats.healPowerPct)
+          (spell.healAmount * (1 + masteryRank * 0.12) + extraGraceHeal + stats.attackPower * 0.45 + sp.state.level * 3) *
+            (1 + stats.healPowerPct)
         );
         const allies = this.getXpRecipients(sp, zone.id);
         for (const ally of allies) {
@@ -3355,19 +3729,33 @@ export class GameWorld {
     // Elite Champion bonus gear (45% chance) + scroll chance
     if (mon.isElite && !mon.isBoss) {
       if (this.rng() < 0.45) {
-        const elitePool = [
-          'valen_greatsword',
-          'frostweave_spire',
-          'windrunner_longbow',
-          'warden_plate',
-          'crown_of_embers',
-          'signet_of_lutik',
-          'crypt_warden_cloak',
-          'crypt_gauntlets',
-          'starlight_mantle',
-          'astral_gloves',
-          'starlight_pendant'
-        ];
+        const elitePool =
+          mon.level < FIRST_JOB_UNLOCK_LEVEL
+            ? [
+                'gnarled_oak_branch',
+                'ironbark_stick',
+                'sparkler_toy_wand',
+                'moonbeam_toy_wand',
+                'oak_slingshot',
+                'catacomb_slingshot',
+                'pot_lid_buckler',
+                'iron_coif',
+                'strider_boots',
+                'signet_of_lutik'
+              ]
+            : [
+                'valen_greatsword',
+                'frostweave_spire',
+                'windrunner_longbow',
+                'warden_plate',
+                'crown_of_embers',
+                'signet_of_lutik',
+                'crypt_warden_cloak',
+                'crypt_gauntlets',
+                'starlight_mantle',
+                'astral_gloves',
+                'starlight_pendant'
+              ];
         const bonusTpl = elitePool[Math.floor(this.rng() * elitePool.length)];
         const minRar = zone.rift && zone.rift.tierConfig.tier >= 4 ? 'rare' : 'uncommon';
         const rar = rollRarity(this.rng, minRar, 0.45 + fortuneLuckBoost);
@@ -3961,12 +4349,19 @@ export class GameWorld {
     }
 
     sp.state.jobTier = 1;
-    sp.state.unspentSp = (sp.state.unspentSp ?? 0) + 2;
+    sp.state.unspentSp = (sp.state.unspentSp ?? 0) + FIRST_JOB_BONUS_SP;
+    const firstJobBasicId = getDefaultBasicAttackId(cls.id, 1, null);
+    sp.state.basicAttackId = firstJobBasicId;
+    const firstJobBasicName = BASIC_ATTACKS[firstJobBasicId]?.name ?? 'Main Attack';
 
-    // Award real 1st Job starter weapon (and Oak Buckler for Knight) — auto-equipping if still holding the Beginner weapon!
+    // Award real 1st Job starter weapon (and Oak Buckler for Knight) — auto-equipping if still holding any Beginner weapon/lid!
     const firstWeapon = createItemInstance(cls.starterWeaponId, { id: generateId(), rarity: 'common' });
     const heldWeapon = sp.state.equipment.weapon;
-    if (!heldWeapon || heldWeapon.templateId === cls.beginnerWeaponId) {
+    const isHoldingBeginnerWep = Boolean(
+      heldWeapon &&
+        (heldWeapon.templateId === cls.beginnerWeaponId || ITEM_TEMPLATES[heldWeapon.templateId]?.isBeginnerWeapon)
+    );
+    if (!heldWeapon || isHoldingBeginnerWep) {
       if (heldWeapon && sp.state.inventory.length < MAX_INVENTORY_SIZE) {
         sp.state.inventory.push(heldWeapon);
       }
@@ -3977,7 +4372,11 @@ export class GameWorld {
 
     if (cls.starterOffhandId) {
       const firstOffhand = createItemInstance(cls.starterOffhandId, { id: generateId(), rarity: 'common' });
-      if (!sp.state.equipment.offhand) {
+      const heldOffhand = sp.state.equipment.offhand;
+      if (!heldOffhand || heldOffhand.templateId === 'pot_lid_buckler') {
+        if (heldOffhand && sp.state.inventory.length < MAX_INVENTORY_SIZE) {
+          sp.state.inventory.push(heldOffhand);
+        }
         sp.state.equipment.offhand = firstOffhand;
       } else if (sp.state.inventory.length < MAX_INVENTORY_SIZE) {
         sp.state.inventory.push(firstOffhand);
@@ -4026,7 +4425,7 @@ export class GameWorld {
     });
     sp.send({
       type: 'toast',
-      text: `1st Job Advanced to ${cls.name}! Received ${firstWeapon.name}, +2 Ability Points & unlocked 1st Job abilities!`,
+      text: `1st Job Advanced to ${cls.name}! Received ${firstWeapon.name}, ${firstJobBasicName} Main Attack, +${FIRST_JOB_BONUS_SP} Ability Points & 1st Job abilities!`,
       tone: 'success'
     });
     this.broadcastChat({
@@ -4077,7 +4476,9 @@ export class GameWorld {
 
     sp.state.jobTier = 2;
     sp.state.subClass = def.id;
-    sp.state.unspentSp = (sp.state.unspentSp ?? 0) + 2;
+    sp.state.unspentSp = (sp.state.unspentSp ?? 0) + SECOND_JOB_BONUS_SP;
+    const secondJobBasicId = getDefaultBasicAttackId(sp.state.classId, 2, def.id);
+    sp.state.basicAttackId = secondJobBasicId;
 
     // Auto-bind newly unlocked 2nd Job specialization spells into open Action Bar slots!
     const jobSpells = getSubClassSpells(def.id);
@@ -4212,8 +4613,7 @@ export class GameWorld {
     }
 
     if (tpl.id === 'sp_reset_scroll') {
-      const bonusSubClassSp = sp.state.subClass ? 2 : 0;
-      const refunded = getTotalEarnedSp(sp.state.level) + bonusSubClassSp;
+      const refunded = getTotalEarnedSp(sp.state.level, getPlayerJobTier(sp.state));
       sp.state.skillRanks = {};
       sp.state.unspentSp = refunded;
       this.recomputeVitals(sp.state, nowMs);
@@ -5867,6 +6267,30 @@ export class GameWorld {
     syncEquippedFromActiveBar(sp.state);
     sp.dirtySave = true;
     sp.send({ type: 'toast', text: 'Updated your combat action bar.', tone: 'success' });
+  }
+
+  private handleSetBasicAttack(sp: ServerPlayer, attackId: string, nowMs: number): void {
+    const atk = BASIC_ATTACKS[attackId];
+    if (!atk) {
+      sp.send({ type: 'toast', text: 'Unknown main attack ability.', tone: 'warning' });
+      return;
+    }
+    if (!isBasicAttackUnlockedForPlayer(sp.state, atk)) {
+      const reqLabel =
+        atk.jobTier === 2
+          ? `2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL})`
+          : atk.jobTier === 1
+            ? `1st Job (Lv.${FIRST_JOB_UNLOCK_LEVEL})`
+            : `Level ${atk.unlockLevel}`;
+      sp.send({ type: 'toast', text: `${atk.name} requires ${reqLabel}.`, tone: 'warning' });
+      return;
+    }
+    if (sp.state.basicAttackId === atk.id) return;
+    sp.state.basicAttackId = atk.id;
+    this.recomputeVitals(sp.state, nowMs);
+    sp.dirtySave = true;
+    sp.send({ type: 'toast', text: `Main Attack set to ${atk.name}!`, tone: 'success' });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
   private handleSetActionBars(sp: ServerPlayer, rawBars: string[][], activeIndex?: number): void {
@@ -11359,6 +11783,7 @@ export class GameWorld {
     nowMs: number
   ): void {
     const stats = computePlayerStats(sp.state, nowMs);
+    const basicAtk = getEquippedBasicAttack(sp.state);
     sp.state.lastAttackAt = nowMs;
     sp.pendingAttack = false;
     sp.pendingAttackExpiresAt = 0;
@@ -11369,19 +11794,20 @@ export class GameWorld {
       this.setPlayerAim(sp, tx, ty);
     }
 
-    if (sp.state.classId === 'knight' || stats.isHoldingSkillingTool) {
-      // Short-range melee swing arc (Knight blade or any class swinging an equipped skilling tool!)
-      let targetMon: ServerMonster | null = null;
+    if (basicAtk.mode === 'melee' || stats.isHoldingSkillingTool) {
+      // Short-range melee swing arc (Knight Main Attack or any class swinging an equipped skilling tool!)
+      const maxTargets = stats.isHoldingSkillingTool ? 1 : Math.max(1, basicAtk.cleaveTargets ?? 1);
+      const hitList: ServerMonster[] = [];
       if (explicitMon && explicitMon.hp > 0) {
         const dist = Math.hypot(explicitMon.x - sp.state.x, explicitMon.y - sp.state.y);
         if (dist <= stats.attackRange + (explicitMon.isBoss ? 0.45 : 0.25)) {
-          targetMon = explicitMon;
+          hitList.push(explicitMon);
         }
-      } else {
-        // Free-aim cleave/whack: hit closest live enemy inside the forward swing cone
-        let bestDist = Infinity;
+      }
+      if (hitList.length < maxTargets) {
+        const candidates: Array<{ mon: ServerMonster; dist: number }> = [];
         for (const mon of zone.monsters.values()) {
-          if (mon.hp <= 0) continue;
+          if (mon.hp <= 0 || hitList.includes(mon)) continue;
           const mdx = mon.x - sp.state.x;
           const mdy = mon.y - sp.state.y;
           const dist = Math.hypot(mdx, mdy);
@@ -11389,80 +11815,103 @@ export class GameWorld {
           if (dist > reach) continue;
           const dot = dist <= 0.001 ? 1 : (mdx / dist) * tx + (mdy / dist) * ty;
           if (dist > 0.85 && dot < 0.35) continue;
-          if (dist < bestDist) {
-            bestDist = dist;
-            targetMon = mon;
-          }
+          candidates.push({ mon, dist });
+        }
+        candidates.sort((a, b) => a.dist - b.dist);
+        for (const c of candidates) {
+          if (hitList.length >= maxTargets) break;
+          hitList.push(c.mon);
         }
       }
 
-      const isBeginner = getPlayerJobTier(sp.state) === 0;
+      const primaryMon = hitList[0] ?? null;
+      const slashColor = stats.isHoldingSkillingTool ? '#d6b88d' : basicAtk.color;
       this.emitEffect(zone.id, {
         kind: 'slash',
         fromX: sp.state.x,
         fromY: sp.state.y,
-        toX: targetMon ? targetMon.x : sp.state.x + tx * stats.attackRange,
-        toY: targetMon ? targetMon.y : sp.state.y + ty * stats.attackRange,
+        toX: primaryMon ? primaryMon.x : sp.state.x + tx * stats.attackRange,
+        toY: primaryMon ? primaryMon.y : sp.state.y + ty * stats.attackRange,
         angle: Math.atan2(ty, tx),
         radius: stats.attackRange,
-        color: stats.isHoldingSkillingTool || isBeginner ? '#d6b88d' : '#f5e1a4',
+        color: slashColor,
         timestamp: nowMs
       });
 
-      if (targetMon) {
-        if (sp.manualAimActive) {
-          sp.state.targetId = targetMon.id;
+      if (hitList.length > 0) {
+        if (sp.manualAimActive && primaryMon) {
+          sp.state.targetId = primaryMon.id;
         }
-        this.applyDamageToMonster(sp, zone, targetMon, 1, 0, '#f5efe6', nowMs, false, stickActive);
+        const dmgMult = stats.isHoldingSkillingTool ? 1 : basicAtk.powerMultiplier;
+        const extraCrit = stats.isHoldingSkillingTool ? 0 : basicAtk.extraCrit ?? 0;
+        let landedAny = false;
+        for (const mon of hitList) {
+          const dealt = this.applyDamageToMonster(
+            sp,
+            zone,
+            mon,
+            dmgMult,
+            extraCrit,
+            stats.isHoldingSkillingTool ? '#f5efe6' : basicAtk.color,
+            nowMs,
+            false,
+            stickActive
+          );
+          if (dealt > 0) landedAny = true;
+        }
+        if (landedAny && !stats.isHoldingSkillingTool && basicAtk.onHitHeal) {
+          const healAmt = Math.max(1, Math.round(basicAtk.onHitHeal * (1 + stats.healPowerPct)));
+          sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + healAmt);
+          this.emitEffect(zone.id, {
+            kind: 'heal',
+            fromX: sp.state.x,
+            fromY: sp.state.y,
+            toX: sp.state.x,
+            toY: sp.state.y,
+            value: healAmt,
+            text: `+${healAmt}`,
+            color: '#fef08a',
+            timestamp: nowMs
+          });
+        }
       } else {
         this.tryApplyDuelMeleeHit(sp, zone, tx, ty, stats.attackRange, nowMs);
       }
       return;
     }
 
-    const isBeginner = getPlayerJobTier(sp.state) === 0;
-    if (sp.state.classId === 'wizard') {
-      // Wizard medium-range Fireball basic-attack projectile (or Toy Wand spark for Beginner!)
-      const speed = isBeginner ? 9.5 : 10.5;
+    // Projectile Main Attack (Wizard Toy Wand Spark / Arcane Firebolt / Solar Flare / Glacier Shard,
+    // or Bowman Slingshot Shot / Swift Arrow / Deadeye Arrow / Sylvan Twin-Shot!)
+    const speed = basicAtk.projectileSpeed ?? 12.2;
+    const style = basicAtk.projectileStyle ?? 'bolt';
+    const radius = basicAtk.projectileRadius ?? 0.4;
+    const maxRange = stats.attackRange + (sp.state.classId === 'wizard' ? 1.2 : 1.4);
+    const shotCount = Math.max(1, basicAtk.multiShotCount ?? 1);
+    const perpX = -ty;
+    const perpY = tx;
+    for (let i = 0; i < shotCount; i++) {
+      const lateral = shotCount === 1 ? 0 : (i / (shotCount - 1) - 0.5) * 0.46;
       const proj = this.spawnProjectile(zone, {
         ownerKind: 'player',
         ownerId: sp.state.id,
-        x: sp.state.x + tx * 0.35,
-        y: sp.state.y + ty * 0.35,
+        x: sp.state.x + tx * 0.35 + perpX * lateral,
+        y: sp.state.y + ty * 0.35 + perpY * lateral,
         vx: tx * speed,
         vy: ty * speed,
-        radius: isBeginner ? 0.38 : 0.46,
-        style: isBeginner ? 'bolt' : 'fireball',
-        color: isBeginner ? '#fde047' : '#ff7b2e',
-        maxRange: stats.attackRange + 1.2,
-        powerMultiplier: 1,
-        extraCrit: 0,
+        radius,
+        style,
+        color: basicAtk.color,
+        maxRange,
+        powerMultiplier: basicAtk.powerMultiplier,
+        extraCrit: basicAtk.extraCrit ?? 0,
         attackPower: 0,
-        pierce: false
+        pierce: Boolean(basicAtk.pierce),
+        explodeAoeRadius: basicAtk.splashRadius ? basicAtk.splashRadius + stats.aoeRadiusBonus * 0.4 : undefined,
+        explodeColor: basicAtk.splashRadius ? basicAtk.color : undefined,
+        onHitShield: basicAtk.onHitShield
       });
       this.stepSingleProjectile(zone, proj, 0.02, nowMs);
-      return;
     }
-
-    // Bowman long-range Arrow basic-attack projectile (or Slingshot pebble for Beginner!)
-    const speed = isBeginner ? 12.2 : 13.8;
-    const proj = this.spawnProjectile(zone, {
-      ownerKind: 'player',
-      ownerId: sp.state.id,
-      x: sp.state.x + tx * 0.35,
-      y: sp.state.y + ty * 0.35,
-      vx: tx * speed,
-      vy: ty * speed,
-      radius: isBeginner ? 0.36 : 0.42,
-      style: isBeginner ? 'orb' : 'arrow',
-      color: isBeginner ? '#d6cbb5' : '#a8e882',
-      maxRange: stats.attackRange + 1.4,
-      powerMultiplier: 1,
-      extraCrit: 0,
-      attackPower: 0,
-      pierce: false
-    });
-    this.stepSingleProjectile(zone, proj, 0.02, nowMs);
   }
 
   private stepSingleProjectile(
@@ -11547,7 +11996,7 @@ export class GameWorld {
           if (ownerSp.manualAimActive) {
             ownerSp.state.targetId = mon.id;
           }
-          this.applyDamageToMonster(
+          const dealt = this.applyDamageToMonster(
             ownerSp,
             zone,
             mon,
@@ -11560,6 +12009,11 @@ export class GameWorld {
             false,
             proj.sourceSpellId
           );
+          if (dealt > 0 && proj.onHitShield) {
+            const ownerStats = computePlayerStats(ownerSp.state, nowMs);
+            const wardGain = Math.max(1, Math.round(proj.onHitShield * (1 + ownerStats.shieldPowerPct)));
+            ownerSp.state.shieldHp = Math.min(ownerStats.maxHp, ownerSp.state.shieldHp + wardGain);
+          }
           if (!proj.pierce) {
             zone.projectiles.delete(proj.id);
             return false;

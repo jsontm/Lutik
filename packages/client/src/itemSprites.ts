@@ -403,84 +403,115 @@ function drawRing24(): HTMLCanvasElement {
   return applyPixelOutline(c, '#1c150f');
 }
 
-function drawWoodenStick24(): HTMLCanvasElement {
+function drawWoodenStick24(tier: 'basic' | 'oak' | 'ironbark' = 'basic'): HTMLCanvasElement {
+  const pal =
+    tier === 'ironbark'
+      ? { hi: '#8c6d53', mid: '#5a4332', dark: '#36271d', leaf: '#38bdf8', leafHi: '#bae6fd', wrap: '#f59e0b', wrapDark: '#b45309' }
+      : tier === 'oak'
+        ? { hi: '#c98a42', mid: '#8a5524', dark: '#543213', leaf: '#84cc16', leafHi: '#d9f99d', wrap: '#b45309', wrapDark: '#78350f' }
+        : { hi: '#b8824a', mid: '#7c4f28', dark: '#543318', leaf: '#22c55e', leafHi: '#86efac', wrap: '#d9b37c', wrapDark: '#a67c47' };
   const c = makeCanvas(24, 24, (ctx) => {
-    // Gnarled diagonal oak branch from bottom-left (4,20) to top-right (18,5)
     for (let i = 0; i < 13; i++) {
       const bx = 4 + i;
       const by = 18 - i;
-      px(ctx, bx, by, '#b8824a', 2, 1);
-      px(ctx, bx + 1, by + 1, '#7c4f28', 2, 2);
-      px(ctx, bx + 2, by + 2, '#543318', 1, 1);
+      px(ctx, bx, by, pal.hi, 2, 1);
+      px(ctx, bx + 1, by + 1, pal.mid, 2, 2);
+      px(ctx, bx + 2, by + 2, pal.dark, 1, 1);
     }
-    // Knot and small side twig fork
-    px(ctx, 11, 11, '#543318', 2, 2);
-    px(ctx, 13, 6, '#7c4f28', 2, 3);
-    px(ctx, 12, 5, '#b8824a', 2, 2);
-    // Bright green spring sprout leaves!
-    px(ctx, 17, 4, '#22c55e', 4, 3);
-    px(ctx, 18, 3, '#86efac', 2, 2);
-    px(ctx, 10, 3, '#22c55e', 3, 3);
-    px(ctx, 11, 3, '#86efac', 2, 1);
-    // Rope wrap handle near bottom-left
-    px(ctx, 5, 17, '#d9b37c', 3, 2);
-    px(ctx, 4, 18, '#a67c47', 2, 2);
+    px(ctx, 11, 11, pal.dark, 2, 2);
+    px(ctx, 13, 6, pal.mid, 2, 3);
+    px(ctx, 12, 5, pal.hi, 2, 2);
+    px(ctx, 17, 4, pal.leaf, 4, 3);
+    px(ctx, 18, 3, pal.leafHi, 2, 2);
+    px(ctx, 10, 3, pal.leaf, 3, 3);
+    px(ctx, 11, 3, pal.leafHi, 2, 1);
+    px(ctx, 5, 17, pal.wrap, 3, 2);
+    px(ctx, 4, 18, pal.wrapDark, 2, 2);
+    if (tier === 'ironbark') {
+      // Iron nail bands around clubbed tip
+      px(ctx, 15, 7, '#cbd5e1', 3, 2);
+      px(ctx, 16, 7, '#ffffff', 1, 1);
+    }
   });
   return applyPixelOutline(c, '#1c150f');
 }
 
-function drawToyWand24(): HTMLCanvasElement {
+function drawPotLid24(): HTMLCanvasElement {
   const c = makeCanvas(24, 24, (ctx) => {
-    // Slender diagonal birch wand handle
+    // Round plank barrel lid with iron rim & wooden knob handle
+    px(ctx, 6, 4, '#9a6738', 12, 16);
+    px(ctx, 4, 6, '#9a6738', 16, 12);
+    px(ctx, 6, 5, '#b8824a', 10, 13);
+    px(ctx, 5, 7, '#b8824a', 14, 9);
+    // Plank seam lines
+    px(ctx, 5, 10, '#6e4521', 14, 1);
+    px(ctx, 5, 14, '#6e4521', 14, 1);
+    // Iron rivet strap across middle
+    px(ctx, 11, 5, '#94a3b8', 2, 14);
+    px(ctx, 10, 10, '#cbd5e1', 4, 4);
+    px(ctx, 11, 11, '#f8fafc', 2, 2);
+  });
+  return applyPixelOutline(c, '#1c150f');
+}
+
+function drawToyWand24(tier: 'basic' | 'sparkler' | 'moonbeam' = 'basic'): HTMLCanvasElement {
+  const pal =
+    tier === 'moonbeam'
+      ? { wood: '#cbd5e1', woodDark: '#64748b', rib: '#8b5cf6', ribHi: '#c4b5fd', starOut: '#6366f1', starMid: '#a5b4fc', starHi: '#e0e7ff' }
+      : tier === 'sparkler'
+        ? { wood: '#f59e0b', woodDark: '#b45309', rib: '#ec4899', ribHi: '#f9a8d4', starOut: '#ea580c', starMid: '#fb923c', starHi: '#fef08a' }
+        : { wood: '#e0b882', woodDark: '#a67542', rib: '#3b82f6', ribHi: '#60a5fa', starOut: '#f59e0b', starMid: '#fde047', starHi: '#fef08a' };
+  const c = makeCanvas(24, 24, (ctx) => {
     for (let i = 0; i < 10; i++) {
       const sx = 5 + i;
       const sy = 18 - i;
-      px(ctx, sx, sy, '#e0b882', 2, 1);
-      px(ctx, sx + 1, sy + 1, '#a67542', 2, 1);
+      px(ctx, sx, sy, pal.wood, 2, 1);
+      px(ctx, sx + 1, sy + 1, pal.woodDark, 2, 1);
     }
-    // Blue cloth ribbon bow wrapped near grip
-    px(ctx, 7, 15, '#3b82f6', 3, 2);
-    px(ctx, 6, 17, '#60a5fa', 2, 2);
-    // Chunky golden painted wooden star at tip!
-    px(ctx, 15, 3, '#f59e0b', 2, 9);
-    px(ctx, 12, 6, '#f59e0b', 8, 3);
-    px(ctx, 13, 5, '#fde047', 6, 5);
-    px(ctx, 15, 4, '#fef08a', 2, 6);
-    px(ctx, 13, 6, '#fef08a', 6, 2);
+    px(ctx, 7, 15, pal.rib, 3, 2);
+    px(ctx, 6, 17, pal.ribHi, 2, 2);
+    px(ctx, 15, 3, pal.starOut, 2, 9);
+    px(ctx, 12, 6, pal.starOut, 8, 3);
+    px(ctx, 13, 5, pal.starMid, 6, 5);
+    px(ctx, 15, 4, pal.starHi, 2, 6);
+    px(ctx, 13, 6, pal.starHi, 6, 2);
     px(ctx, 15, 6, '#ffffff', 2, 2);
-    // Tiny cute sparkle dots
-    px(ctx, 19, 3, '#fef9c3', 1, 1);
-    px(ctx, 11, 4, '#fef08a', 1, 1);
+    px(ctx, 19, 3, '#ffffff', 1, 1);
+    px(ctx, 11, 4, pal.starHi, 1, 1);
+    if (tier !== 'basic') {
+      px(ctx, 19, 10, pal.starHi, 1, 1);
+    }
   });
   return applyPixelOutline(c, '#1b1612');
 }
 
-function drawSlingshot24(): HTMLCanvasElement {
+function drawSlingshot24(tier: 'basic' | 'oak' | 'horn' = 'basic'): HTMLCanvasElement {
+  const pal =
+    tier === 'horn'
+      ? { wood: '#e2d6be', hi: '#f8f3e6', dark: '#8c7a5b', grip: '#1e293b', gripHi: '#475569', band: '#22c55e', bandHi: '#86efac', stone: '#38bdf8' }
+      : tier === 'oak'
+        ? { wood: '#92400e', hi: '#d97706', dark: '#542507', grip: '#14532d', gripHi: '#15803d', band: '#f59e0b', bandHi: '#fde047', stone: '#e2e8f0' }
+        : { wood: '#7c4f28', hi: '#b8824a', dark: '#543318', grip: '#9a3412', gripHi: '#c2410c', band: '#dc2626', bandHi: '#f87171', stone: '#cbd5e1' };
   const c = makeCanvas(24, 24, (ctx) => {
-    // Handle stem at bottom-center
-    px(ctx, 10, 14, '#7c4f28', 4, 7);
-    px(ctx, 10, 14, '#b8824a', 2, 6);
-    px(ctx, 13, 15, '#543318', 1, 6);
-    // Leather grip wrap
-    px(ctx, 10, 16, '#9a3412', 4, 3);
-    px(ctx, 10, 16, '#c2410c', 2, 2);
-    // Y-fork wooden prongs
-    px(ctx, 8, 11, '#7c4f28', 4, 4);
-    px(ctx, 12, 11, '#7c4f28', 4, 4);
-    px(ctx, 6, 7, '#7c4f28', 3, 5);
-    px(ctx, 6, 7, '#b8824a', 1, 5);
-    px(ctx, 15, 7, '#7c4f28', 3, 5);
-    px(ctx, 15, 7, '#b8824a', 1, 5);
-    px(ctx, 5, 5, '#b8824a', 3, 3);
-    px(ctx, 16, 5, '#b8824a', 3, 3);
-    // Stretched reddish elastic band & leather pebble pouch
-    px(ctx, 7, 6, '#dc2626', 3, 2);
-    px(ctx, 14, 6, '#dc2626', 3, 2);
-    px(ctx, 9, 7, '#f87171', 6, 2);
+    px(ctx, 10, 14, pal.wood, 4, 7);
+    px(ctx, 10, 14, pal.hi, 2, 6);
+    px(ctx, 13, 15, pal.dark, 1, 6);
+    px(ctx, 10, 16, pal.grip, 4, 3);
+    px(ctx, 10, 16, pal.gripHi, 2, 2);
+    px(ctx, 8, 11, pal.wood, 4, 4);
+    px(ctx, 12, 11, pal.wood, 4, 4);
+    px(ctx, 6, 7, pal.wood, 3, 5);
+    px(ctx, 6, 7, pal.hi, 1, 5);
+    px(ctx, 15, 7, pal.wood, 3, 5);
+    px(ctx, 15, 7, pal.hi, 1, 5);
+    px(ctx, 5, 5, pal.hi, 3, 3);
+    px(ctx, 16, 5, pal.hi, 3, 3);
+    px(ctx, 7, 6, pal.band, 3, 2);
+    px(ctx, 14, 6, pal.band, 3, 2);
+    px(ctx, 9, 7, pal.bandHi, 6, 2);
     px(ctx, 10, 6, '#4a3525', 4, 4);
-    // Smooth round pebble nested in pouch
-    px(ctx, 10, 5, '#cbd5e1', 4, 3);
-    px(ctx, 11, 5, '#f8fafc', 2, 1);
+    px(ctx, 10, 5, pal.stone, 4, 3);
+    px(ctx, 11, 5, '#ffffff', 2, 1);
   });
   return applyPixelOutline(c, '#1c1510');
 }
@@ -497,13 +528,27 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawStarlightStone24();
     case 'safe_charm':
       return drawSafeCharm24();
-    // Beginner Training Weapons (Lv.1–9)
+    // Beginner Training Weapons & Offhand (Lv.1–9)
     case 'wooden_stick':
-      return drawWoodenStick24();
+      return drawWoodenStick24('basic');
+    case 'gnarled_oak_branch':
+      return drawWoodenStick24('oak');
+    case 'ironbark_stick':
+      return drawWoodenStick24('ironbark');
+    case 'pot_lid_buckler':
+      return drawPotLid24();
     case 'toy_wand':
-      return drawToyWand24();
+      return drawToyWand24('basic');
+    case 'sparkler_toy_wand':
+      return drawToyWand24('sparkler');
+    case 'moonbeam_toy_wand':
+      return drawToyWand24('moonbeam');
     case 'slingshot':
-      return drawSlingshot24();
+      return drawSlingshot24('basic');
+    case 'oak_slingshot':
+      return drawSlingshot24('oak');
+    case 'catacomb_slingshot':
+      return drawSlingshot24('horn');
     case 'iron_runeblade':
       return drawSword24('iron');
     case 'valen_greatsword':

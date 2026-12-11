@@ -459,7 +459,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     }
   },
 
-  // Beginner Lv.1–9 Training Weapons (weak starter weapons before 1st Job at Lv.10)
+  // Beginner Lv.1–9 Training Weapons (Sticks, Toy Wands & Slingshots — roll all rarities before 1st Job at Lv.10!)
   wooden_stick: {
     id: 'wooden_stick',
     name: 'Wooden Stick',
@@ -471,8 +471,49 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 1,
     baseStats: { attack: 3, maxHp: 4 },
     icon: 'sword',
-    description: 'A knobby oak branch for Beginners practicing swings. Advance to 1st Job Knight (Lv.10) to wield real swords!',
+    description: 'A knobby oak stick for Beginners practicing swings. Higher-rarity sticks drop in early zones until 1st Job Knight (Lv.10)!',
     sellValue: 5
+  },
+  gnarled_oak_branch: {
+    id: 'gnarled_oak_branch',
+    name: 'Gnarled Oak Stick',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'knight',
+    requiredJobTier: 0,
+    isBeginnerWeapon: true,
+    minLevel: 4,
+    baseStats: { attack: 6, defense: 1, maxHp: 10 },
+    icon: 'sword',
+    description: 'Dense briarwood walking stick prized by Lv.4+ Knight Beginners before earning real blades at Lv.10.',
+    sellValue: 16
+  },
+  ironbark_stick: {
+    id: 'ironbark_stick',
+    name: 'Ironbark Stick',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'knight',
+    requiredJobTier: 0,
+    isBeginnerWeapon: true,
+    minLevel: 7,
+    baseStats: { attack: 9, defense: 2, maxHp: 16, critChance: 2 },
+    icon: 'sword',
+    description: 'Hardened ancient ironbark club-stick for seasoned Lv.7–9 Knight Beginners preparing for 1st Job.',
+    sellValue: 32
+  },
+  pot_lid_buckler: {
+    id: 'pot_lid_buckler',
+    name: 'Wooden Training Lid',
+    kind: 'equipment',
+    slot: 'offhand',
+    classRestriction: 'knight',
+    requiredJobTier: 0,
+    minLevel: 4,
+    baseStats: { defense: 3, maxHp: 8 },
+    icon: 'shield',
+    description: 'Banded wooden barrel lid strapped as a Beginner Knight offhand until unlocking real shields at Lv.10.',
+    sellValue: 14
   },
   toy_wand: {
     id: 'toy_wand',
@@ -485,8 +526,36 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 1,
     baseStats: { magic: 3, maxMp: 6 },
     icon: 'staff',
-    description: 'A star-tipped toy wand for Beginners practicing sparks. Advance to 1st Job Wizard (Lv.10) to wield real staves!',
+    description: 'A star-tipped toy wand for Beginners practicing sparks. Higher-rarity toy wands drop in early zones until 1st Job Wizard (Lv.10)!',
     sellValue: 5
+  },
+  sparkler_toy_wand: {
+    id: 'sparkler_toy_wand',
+    name: 'Starspark Toy Wand',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'wizard',
+    requiredJobTier: 0,
+    isBeginnerWeapon: true,
+    minLevel: 4,
+    baseStats: { magic: 6, maxMp: 14, critChance: 2 },
+    icon: 'staff',
+    description: 'Glittering brass-star toy wand brimming with bright sparks for Lv.4+ Wizard Beginners.',
+    sellValue: 16
+  },
+  moonbeam_toy_wand: {
+    id: 'moonbeam_toy_wand',
+    name: 'Moonbeam Toy Wand',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'wizard',
+    requiredJobTier: 0,
+    isBeginnerWeapon: true,
+    minLevel: 7,
+    baseStats: { magic: 9, maxMp: 22, critChance: 4 },
+    icon: 'staff',
+    description: 'Crescent-tipped glowing toy wand coveted by Lv.7–9 Wizard Beginners ahead of 1st Job.',
+    sellValue: 32
   },
   slingshot: {
     id: 'slingshot',
@@ -499,8 +568,36 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 1,
     baseStats: { attack: 3, critChance: 2 },
     icon: 'bow',
-    description: 'A forked Y-branch slingshot for Beginners learning aim. Advance to 1st Job Bowman (Lv.10) to wield real bows!',
+    description: 'A forked Y-branch slingshot for Beginners learning aim. Higher-rarity slingshots drop in early zones until 1st Job Bowman (Lv.10)!',
     sellValue: 5
+  },
+  oak_slingshot: {
+    id: 'oak_slingshot',
+    name: 'Oakwood Slingshot',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    requiredJobTier: 0,
+    isBeginnerWeapon: true,
+    minLevel: 4,
+    baseStats: { attack: 6, critChance: 4, speed: 2 },
+    icon: 'bow',
+    description: 'Supple cured-oak slingshot with taut sinew bands for Lv.4+ Bowman Beginners.',
+    sellValue: 16
+  },
+  catacomb_slingshot: {
+    id: 'catacomb_slingshot',
+    name: 'Horn-Bound Slingshot',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    requiredJobTier: 0,
+    isBeginnerWeapon: true,
+    minLevel: 7,
+    baseStats: { attack: 9, critChance: 6, speed: 4 },
+    icon: 'bow',
+    description: 'Master-carved horn-wrapped slingshot firing high-speed pebbles for Lv.7–9 Bowman Beginners.',
+    sellValue: 32
   },
 
   // Knight Weapons & Shields (Real Weapons — require 1st Job Lv.10)

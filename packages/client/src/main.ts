@@ -8,6 +8,7 @@ import {
   FIRST_JOB_UNLOCK_LEVEL,
   getClaimableDailyBountyCount,
   getConsumableQuantity,
+  getEquippedBasicAttack,
   getMonsterAggroBadge,
   getNpcQuestMarker,
   getPartyXpBonusPct,
@@ -115,6 +116,7 @@ import { StarfallIntroOverlay } from './starfallIntro';
 import { StarfallSailCutsceneOverlay } from './starfallSailCutscene';
 import {
   getAbilityVisual,
+  getBasicAttackVisual,
   getClassBasicAttackIcon,
   getConsumableTheme,
   getPlayerActionBars,
@@ -5368,6 +5370,7 @@ function refreshOpenModalIfChanged(): void {
     sc: selfPlayer.subClass,
     sk: selfPlayer.skills,
     sp: selfPlayer.equippedSpells,
+    ba: selfPlayer.basicAttackId,
     bars: selfPlayer.actionBars,
     actBar: selfPlayer.activeActionBar,
     selBar: selectedActionBarIdx,
@@ -6593,9 +6596,16 @@ function updateHud(): void {
     }
   }
 
-  if (autoAttackIcon.dataset.classId !== selfPlayer.classId) {
-    autoAttackIcon.dataset.classId = selfPlayer.classId;
-    autoAttackIcon.innerHTML = getClassBasicAttackIcon(selfPlayer.classId);
+  const equippedBasic = getEquippedBasicAttack(selfPlayer);
+  if (autoAttackIcon.dataset.attackId !== equippedBasic.id) {
+    autoAttackIcon.dataset.attackId = equippedBasic.id;
+    const bVis = getBasicAttackVisual(equippedBasic.id);
+    autoAttackIcon.innerHTML = bVis.iconSvg || getClassBasicAttackIcon(selfPlayer.classId);
+    const atkLabelEl = btnAutoAttack.querySelector<HTMLElement>('.auto-attack-label');
+    if (atkLabelEl) {
+      atkLabelEl.textContent = bVis.short.toUpperCase();
+    }
+    btnAutoAttack.title = `Main Attack: ${equippedBasic.name} — Tap or Drag to aim`;
   }
   btnAutoAttack.classList.toggle('is-attacking', Boolean(selfPlayer.targetId && selfPlayer.isAttacking));
   btnAutoAttack.classList.toggle('has-target', Boolean(renderer.getFacingCandidate()));

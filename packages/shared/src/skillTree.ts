@@ -2,8 +2,10 @@ import { CLASS_DEFS } from './classes.js';
 import type { ClassId, CoreStatAllocation, CoreStatKey, ItemInstance, ItemTemplate, JobTier, PlayerState, SubClassId } from './types.js';
 
 export const AP_PER_LEVEL = 5;
-export const SP_PER_LEVEL = 1;
-export const STARTING_SP = 1;
+export const SP_PER_LEVEL = 2;
+export const STARTING_SP = 2;
+export const FIRST_JOB_BONUS_SP = 2;
+export const SECOND_JOB_BONUS_SP = 2;
 export const FIRST_JOB_UNLOCK_LEVEL = 10;
 export const SUBCLASS_UNLOCK_LEVEL = 30;
 
@@ -258,32 +260,74 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
 
 export interface SkillBranchMeta {
   id: string;
-  classId: ClassId;
+  classId: ClassId | 'beginner';
+  jobTier: JobTier;
+  requiredSubClass?: SubClassId;
+  unlockLevel: number;
   name: string;
   accent: string;
   spellId: string;
 }
 
 export const SKILL_BRANCHES: SkillBranchMeta[] = [
-  // Knight
-  { id: 'kn_vanguard', classId: 'knight', name: 'Aegis Wave', accent: '#f2c15a', spellId: 'knight_aegis_strike' },
-  { id: 'kn_bastion', classId: 'knight', name: 'Shield Block', accent: '#6bb8ff', spellId: 'knight_shield_block' },
-  { id: 'kn_zeal', classId: 'knight', name: 'Radiant Cleave', accent: '#ff8a5b', spellId: 'knight_radiant_cleave' },
-  // Wizard
-  { id: 'wz_arcana', classId: 'wizard', name: 'Arcane Bolt', accent: '#63b8ff', spellId: 'wizard_arcane_bolt' },
-  { id: 'wz_rime', classId: 'wizard', name: 'Frost Orb', accent: '#8ce3ff', spellId: 'wizard_frost_nova' },
-  { id: 'wz_phase', classId: 'wizard', name: 'Arcane Blink', accent: '#c084fc', spellId: 'wizard_blink' },
-  // Ranger
-  { id: 'rg_marksman', classId: 'ranger', name: 'Piercing Shot', accent: '#7ae08f', spellId: 'ranger_piercing_shot' },
-  { id: 'rg_tempest', classId: 'ranger', name: 'Arrow Volley', accent: '#a3e670', spellId: 'ranger_volley' },
-  { id: 'rg_wildcraft', classId: 'ranger', name: 'Dodge Roll', accent: '#4de3c1', spellId: 'ranger_dodge_roll' }
+  // ==================== STARTER / BEGINNER (Lv.1–9 • 4 × 5 pts = 20 pts) ====================
+  { id: 'bg_pebble', classId: 'beginner', jobTier: 0, unlockLevel: 1, name: 'Pebble Toss', accent: '#d6cbb5', spellId: 'beginner_pebble_toss' },
+  { id: 'bg_step', classId: 'beginner', jobTier: 0, unlockLevel: 1, name: 'Nimble Step', accent: '#6ee7b7', spellId: 'beginner_nimble_step' },
+  { id: 'bg_patch', classId: 'beginner', jobTier: 0, unlockLevel: 1, name: "Beginner's Recovery", accent: '#86efac', spellId: 'beginner_quick_patch' },
+  { id: 'bg_bash', classId: 'beginner', jobTier: 0, unlockLevel: 4, name: 'Clumsy Bash', accent: '#f5d08a', spellId: 'beginner_wild_swing' },
+
+  // ==================== KNIGHT 1ST JOB (Lv.10–29 • 7 × 6 pts = 42 pts) ====================
+  { id: 'kn_vanguard', classId: 'knight', jobTier: 1, unlockLevel: 10, name: 'Aegis Wave', accent: '#f2c15a', spellId: 'knight_aegis_strike' },
+  { id: 'kn_bastion', classId: 'knight', jobTier: 1, unlockLevel: 10, name: 'Shield Block', accent: '#6bb8ff', spellId: 'knight_shield_block' },
+  { id: 'kn_taunt', classId: 'knight', jobTier: 1, unlockLevel: 10, name: 'Provoking Taunt', accent: '#f59e0b', spellId: 'knight_mystic_taunt' },
+  { id: 'kn_mend', classId: 'knight', jobTier: 1, unlockLevel: 10, name: 'Sanctuary Mend', accent: '#7be08a', spellId: 'knight_sanctuary_mend' },
+  { id: 'kn_zeal', classId: 'knight', jobTier: 1, unlockLevel: 14, name: 'Radiant Cleave', accent: '#ff8a5b', spellId: 'knight_radiant_cleave' },
+  { id: 'kn_circle', classId: 'knight', jobTier: 1, unlockLevel: 17, name: 'Circle of Protection', accent: '#facc15', spellId: 'knight_circle_of_protection' },
+  { id: 'kn_warcry', classId: 'knight', jobTier: 1, unlockLevel: 20, name: 'Valenhold War Cry', accent: '#fb923c', spellId: 'knight_war_cry' },
+
+  // ==================== WIZARD 1ST JOB (Lv.10–29 • 7 × 6 pts = 42 pts) ====================
+  { id: 'wz_arcana', classId: 'wizard', jobTier: 1, unlockLevel: 10, name: 'Arcane Bolt', accent: '#63b8ff', spellId: 'wizard_arcane_bolt' },
+  { id: 'wz_rime', classId: 'wizard', jobTier: 1, unlockLevel: 10, name: 'Frost Orb', accent: '#8ce3ff', spellId: 'wizard_frost_nova' },
+  { id: 'wz_phase', classId: 'wizard', jobTier: 1, unlockLevel: 10, name: 'Arcane Blink', accent: '#c084fc', spellId: 'wizard_blink' },
+  { id: 'wz_barrier', classId: 'wizard', jobTier: 1, unlockLevel: 14, name: 'Mana Barrier', accent: '#73b3ff', spellId: 'wizard_mana_barrier' },
+  { id: 'wz_brilliance', classId: 'wizard', jobTier: 1, unlockLevel: 16, name: 'Arcane Brilliance', accent: '#818cf8', spellId: 'wizard_arcane_brilliance' },
+  { id: 'wz_starfall', classId: 'wizard', jobTier: 1, unlockLevel: 18, name: 'Astral Starfall', accent: '#ffb74d', spellId: 'wizard_starfall' },
+  { id: 'wz_well', classId: 'wizard', jobTier: 1, unlockLevel: 20, name: 'Starlight Well', accent: '#a78bfa', spellId: 'wizard_mana_well' },
+
+  // ==================== BOWMAN 1ST JOB (Lv.10–29 • 6 × 7 pts = 42 pts) ====================
+  { id: 'rg_marksman', classId: 'ranger', jobTier: 1, unlockLevel: 10, name: 'Piercing Shot', accent: '#7ae08f', spellId: 'ranger_piercing_shot' },
+  { id: 'rg_tempest', classId: 'ranger', jobTier: 1, unlockLevel: 10, name: 'Arrow Volley', accent: '#a3e670', spellId: 'ranger_volley' },
+  { id: 'rg_wildcraft', classId: 'ranger', jobTier: 1, unlockLevel: 10, name: 'Dodge Roll', accent: '#4de3c1', spellId: 'ranger_dodge_roll' },
+  { id: 'rg_mend', classId: 'ranger', jobTier: 1, unlockLevel: 14, name: "Nature's Mend", accent: '#63d988', spellId: 'ranger_natures_mend' },
+  { id: 'rg_haste', classId: 'ranger', jobTier: 1, unlockLevel: 17, name: 'Windstrider Haste', accent: '#34d399', spellId: 'ranger_wind_haste' },
+  { id: 'rg_focus', classId: 'ranger', jobTier: 1, unlockLevel: 20, name: 'Hawk Focus', accent: '#2dd4bf', spellId: 'ranger_shadowstep' },
+
+  // ==================== 2ND JOB (Lv.30+ • 2 × 7 pts = 14 pts per specialization) ====================
+  { id: 'pld_smite', classId: 'knight', jobTier: 2, requiredSubClass: 'paladin', unlockLevel: 30, name: 'Holy Smite', accent: '#fef08a', spellId: 'paladin_holy_smite' },
+  { id: 'pld_aegis', classId: 'knight', jobTier: 2, requiredSubClass: 'paladin', unlockLevel: 30, name: 'Divine Sanctuary', accent: '#fde047', spellId: 'paladin_divine_aegis' },
+  { id: 'bsk_bloodlust', classId: 'knight', jobTier: 2, requiredSubClass: 'berserker', unlockLevel: 30, name: 'Bloodlust Frenzy', accent: '#ef4444', spellId: 'berserker_bloodlust' },
+  { id: 'bsk_whirl', classId: 'knight', jobTier: 2, requiredSubClass: 'berserker', unlockLevel: 30, name: 'Crimson Whirlwind', accent: '#f87171', spellId: 'berserker_whirlwind' },
+
+  { id: 'pyro_meteor', classId: 'wizard', jobTier: 2, requiredSubClass: 'pyromancer', unlockLevel: 30, name: 'Inferno Meteor', accent: '#ff6b2b', spellId: 'pyro_inferno_meteor' },
+  { id: 'pyro_mantle', classId: 'wizard', jobTier: 2, requiredSubClass: 'pyromancer', unlockLevel: 30, name: 'Blazing Mantle', accent: '#fb923c', spellId: 'pyro_flame_aura' },
+  { id: 'cryo_blizzard', classId: 'wizard', jobTier: 2, requiredSubClass: 'cryomancer', unlockLevel: 30, name: 'Glacial Blizzard', accent: '#38bdf8', spellId: 'cryo_glacial_blizzard' },
+  { id: 'cryo_armor', classId: 'wizard', jobTier: 2, requiredSubClass: 'cryomancer', unlockLevel: 30, name: 'Permafrost Armor', accent: '#7dd3fc', spellId: 'cryo_frost_armor' },
+
+  { id: 'snp_deadeye', classId: 'ranger', jobTier: 2, requiredSubClass: 'sniper', unlockLevel: 30, name: 'Deadeye Snipe', accent: '#bef264', spellId: 'sniper_deadeye_shot' },
+  { id: 'snp_eyes', classId: 'ranger', jobTier: 2, requiredSubClass: 'sniper', unlockLevel: 30, name: 'Sharp Eyes', accent: '#a3e635', spellId: 'sniper_eagle_eye' },
+  { id: 'wrd_barrage', classId: 'ranger', jobTier: 2, requiredSubClass: 'warden', unlockLevel: 30, name: 'Venom Barrage', accent: '#2dd4bf', spellId: 'warden_venom_barrage' },
+  { id: 'wrd_veil', classId: 'ranger', jobTier: 2, requiredSubClass: 'warden', unlockLevel: 30, name: 'Shadow Veil', accent: '#14b8a6', spellId: 'warden_shadow_veil' }
 ];
+
+export const SKILL_BRANCH_MAP: Record<string, SkillBranchMeta> = Object.fromEntries(
+  SKILL_BRANCHES.map((b) => [b.id, b])
+);
 
 export type SkillNodeKind = 'mastery' | 'mutator' | 'passive';
 
 export interface SkillNodeDef {
   id: string;
-  classId: ClassId;
+  classId: ClassId | 'beginner';
   branchId: string;
   tier: 0 | 1 | 2; // 0 = Active Mastery, 1 = Exclusive Mutator Rune pair, 2 = Passive Synergy
   kind: SkillNodeKind;
@@ -297,8 +341,229 @@ export interface SkillNodeDef {
 }
 
 export const SKILL_TREE_NODES: SkillNodeDef[] = [
-  // ==================== KNIGHT ====================
-  // Branch 1: Vanguard (Aegis Wave)
+  // ==================== STARTER / BEGINNER (Lv.1–9) ====================
+  // Pebble Toss (5 pts)
+  {
+    id: 'bg_pebble_mastery',
+    classId: 'beginner',
+    branchId: 'bg_pebble',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Pebble Toss Mastery',
+    icon: 'pebble',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'beginner_pebble_toss',
+    description: '+14% Pebble Toss damage and -6% cooldown per rank.'
+  },
+  {
+    id: 'bg_mut_pebble_skip',
+    classId: 'beginner',
+    branchId: 'bg_pebble',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Skipping Stone',
+    icon: 'arrow',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'bg_pebble_mut',
+    spellId: 'beginner_pebble_toss',
+    description: 'Rune: Pebble Toss pierces straight through foes and flies +1.5 tiles further.'
+  },
+  {
+    id: 'bg_mut_pebble_heavy',
+    classId: 'beginner',
+    branchId: 'bg_pebble',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Heavy Cobble',
+    icon: 'pebble',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'bg_pebble_mut',
+    spellId: 'beginner_pebble_toss',
+    description: 'Rune: Pebble Toss deals +35% damage and bursts in a 1.4-tile shockwave.'
+  },
+  {
+    id: 'bg_pass_pebble',
+    classId: 'beginner',
+    branchId: 'bg_pebble',
+    tier: 2,
+    kind: 'passive',
+    name: 'Keen Aim',
+    icon: 'hawk_eye',
+    maxRank: 1,
+    reqBranchPoints: 2,
+    description: 'Passive: +4 Attack Power, +4 Magic Power, and +3% Crit Chance.'
+  },
+
+  // Nimble Step (5 pts)
+  {
+    id: 'bg_step_mastery',
+    classId: 'beginner',
+    branchId: 'bg_step',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Nimble Step Mastery',
+    icon: 'feather',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'beginner_nimble_step',
+    description: '+0.25 tile hop distance and -8% cooldown per rank.'
+  },
+  {
+    id: 'bg_mut_step_swift',
+    classId: 'beginner',
+    branchId: 'bg_step',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Fleet Footwork',
+    icon: 'wind_haste',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'bg_step_mut',
+    spellId: 'beginner_nimble_step',
+    description: 'Rune: Hopping grants +18% Move Speed for 3s.'
+  },
+  {
+    id: 'bg_mut_step_guard',
+    classId: 'beginner',
+    branchId: 'bg_step',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Tumble Guard',
+    icon: 'shield',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'bg_step_mut',
+    spellId: 'beginner_nimble_step',
+    description: 'Rune: Hopping grants a +24 Barrier and +120ms extra dodge i-frames.'
+  },
+  {
+    id: 'bg_pass_step',
+    classId: 'beginner',
+    branchId: 'bg_step',
+    tier: 2,
+    kind: 'passive',
+    name: 'Trail Runner',
+    icon: 'boots',
+    maxRank: 1,
+    reqBranchPoints: 2,
+    description: 'Passive: +4% Move Speed and +4% Attack Speed.'
+  },
+
+  // Beginner's Recovery (5 pts)
+  {
+    id: 'bg_patch_mastery',
+    classId: 'beginner',
+    branchId: 'bg_patch',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Recovery Mastery',
+    icon: 'cross',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'beginner_quick_patch',
+    description: "+18% Beginner's Recovery healing and -8% cooldown per rank."
+  },
+  {
+    id: 'bg_mut_patch_shield',
+    classId: 'beginner',
+    branchId: 'bg_patch',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Sturdy Bandage',
+    icon: 'shield',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'bg_patch_mut',
+    spellId: 'beginner_quick_patch',
+    description: "Rune: Casting Beginner's Recovery also grants a +32 HP protective ward."
+  },
+  {
+    id: 'bg_mut_patch_mana',
+    classId: 'beginner',
+    branchId: 'bg_patch',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Calm Breath',
+    icon: 'mp_pot',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'bg_patch_mut',
+    spellId: 'beginner_quick_patch',
+    description: "Rune: Casting Beginner's Recovery also restores +16 MP."
+  },
+  {
+    id: 'bg_pass_patch',
+    classId: 'beginner',
+    branchId: 'bg_patch',
+    tier: 2,
+    kind: 'passive',
+    name: 'Resilient Spirit',
+    icon: 'leaf',
+    maxRank: 1,
+    reqBranchPoints: 2,
+    description: 'Passive: +25 Max HP and +2 HP/2s passive regeneration.'
+  },
+
+  // Clumsy Bash (5 pts)
+  {
+    id: 'bg_bash_mastery',
+    classId: 'beginner',
+    branchId: 'bg_bash',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Clumsy Bash Mastery',
+    icon: 'bash',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'beginner_wild_swing',
+    description: '+15% Clumsy Bash damage and -6% cooldown per rank.'
+  },
+  {
+    id: 'bg_mut_bash_wide',
+    classId: 'beginner',
+    branchId: 'bg_bash',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Wild Spin',
+    icon: 'cleave',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'bg_bash_mut',
+    spellId: 'beginner_wild_swing',
+    description: 'Rune: Swings in a full circle around you with +0.7 tile radius.'
+  },
+  {
+    id: 'bg_mut_bash_crushing',
+    classId: 'beginner',
+    branchId: 'bg_bash',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Lucky Bonk',
+    icon: 'bash',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'bg_bash_mut',
+    spellId: 'beginner_wild_swing',
+    description: 'Rune: Clumsy Bash gains +25% Crit Chance and +22% bonus damage.'
+  },
+  {
+    id: 'bg_pass_bash',
+    classId: 'beginner',
+    branchId: 'bg_bash',
+    tier: 2,
+    kind: 'passive',
+    name: 'Scrappy Grit',
+    icon: 'armor',
+    maxRank: 1,
+    reqBranchPoints: 2,
+    description: 'Passive: +4 Defense and +18 Max HP.'
+  },
+
+  // ==================== KNIGHT 1ST JOB (7 × 6 pts = 42 pts) ====================
+  // 1. Aegis Wave
   {
     id: 'kn_aegis_mastery',
     classId: 'knight',
@@ -307,10 +572,10 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'mastery',
     name: 'Aegis Wave Mastery',
     icon: 'sword',
-    maxRank: 5,
+    maxRank: 3,
     reqBranchPoints: 0,
     spellId: 'knight_aegis_strike',
-    description: '+10% Aegis Wave damage & ward, -4% cooldown per rank.'
+    description: '+14% Aegis Wave damage & ward, -6% cooldown per rank.'
   },
   {
     id: 'kn_mut_wave_pierce',
@@ -348,24 +613,24 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'passive',
     name: "Titan's Might",
     icon: 'armor',
-    maxRank: 3,
+    maxRank: 2,
     reqBranchPoints: 2,
-    description: 'Passive: +5 Attack Power and +25 Max HP per rank.'
+    description: 'Passive: +7 Attack Power and +32 Max HP per rank.'
   },
 
-  // Branch 2: Bastion (Shield Block)
+  // 2. Shield Block
   {
     id: 'kn_block_mastery',
     classId: 'knight',
     branchId: 'kn_bastion',
     tier: 0,
     kind: 'mastery',
-    name: 'Bastion Guard Mastery',
+    name: 'Shield Block Mastery',
     icon: 'shield',
-    maxRank: 5,
+    maxRank: 3,
     reqBranchPoints: 0,
     spellId: 'knight_shield_block',
-    description: '+180ms Block duration, +12 Ward, and -5% cooldown per rank.'
+    description: '+240ms Block duration, +18 Ward, and -7% cooldown per rank.'
   },
   {
     id: 'kn_mut_block_riposte',
@@ -403,12 +668,122 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'passive',
     name: 'Ironwall Discipline',
     icon: 'shield',
-    maxRank: 3,
+    maxRank: 2,
     reqBranchPoints: 2,
-    description: 'Passive: +5 Defense and +30 Max HP per rank.'
+    description: 'Passive: +7 Defense and +40 Max HP per rank.'
   },
 
-  // Branch 3: Zeal (Radiant Cleave)
+  // 3. Provoking Taunt
+  {
+    id: 'kn_taunt_mastery',
+    classId: 'knight',
+    branchId: 'kn_taunt',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Provoking Taunt Mastery',
+    icon: 'shield_circle',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'knight_mystic_taunt',
+    description: '+18% Taunt barrier & duration, -8% cooldown per rank.'
+  },
+  {
+    id: 'kn_mut_taunt_bulwark',
+    classId: 'knight',
+    branchId: 'kn_taunt',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Bulwark Roar',
+    icon: 'shield',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'kn_taunt_mut',
+    spellId: 'knight_mystic_taunt',
+    description: 'Rune: Provoking Taunt reaches +1.8 tiles wider and grants +40 extra Aegis Barrier.'
+  },
+  {
+    id: 'kn_mut_taunt_shock',
+    classId: 'knight',
+    branchId: 'kn_taunt',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Vengeful Shout',
+    icon: 'cleave',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'kn_taunt_mut',
+    spellId: 'knight_mystic_taunt',
+    description: 'Rune: Taunting unleashes a 135% ATK shockwave hitting every taunted foe.'
+  },
+  {
+    id: 'kn_pass_stalwart',
+    classId: 'knight',
+    branchId: 'kn_taunt',
+    tier: 2,
+    kind: 'passive',
+    name: 'Stalwart Heart',
+    icon: 'armor',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +6 Defense and +35 Max HP per rank.'
+  },
+
+  // 4. Sanctuary Mend
+  {
+    id: 'kn_mend_mastery',
+    classId: 'knight',
+    branchId: 'kn_mend',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Sanctuary Mend Mastery',
+    icon: 'cross',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'knight_sanctuary_mend',
+    description: '+18% Sanctuary Mend healing and -8% cooldown per rank.'
+  },
+  {
+    id: 'kn_mut_mend_aegis',
+    classId: 'knight',
+    branchId: 'kn_mend',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Sacred Aegis',
+    icon: 'shield',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'kn_mend_mut',
+    spellId: 'knight_sanctuary_mend',
+    description: 'Rune: Sanctuary Mend also weaves a +48 HP golden shield around you.'
+  },
+  {
+    id: 'kn_mut_mend_beacon',
+    classId: 'knight',
+    branchId: 'kn_mend',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Beacon of Light',
+    icon: 'cross',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'kn_mend_mut',
+    spellId: 'knight_sanctuary_mend',
+    description: 'Rune: Sanctuary Mend also heals nearby party allies within 5.5 tiles for 65% power.'
+  },
+  {
+    id: 'kn_pass_devotion',
+    classId: 'knight',
+    branchId: 'kn_mend',
+    tier: 2,
+    kind: 'passive',
+    name: 'Devoted Vitality',
+    icon: 'leaf',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +10% Heal Power and +4 HP/2s passive regeneration per rank.'
+  },
+
+  // 5. Radiant Cleave
   {
     id: 'kn_cleave_mastery',
     classId: 'knight',
@@ -417,10 +792,10 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'mastery',
     name: 'Radiant Cleave Mastery',
     icon: 'cleave',
-    maxRank: 5,
+    maxRank: 3,
     reqBranchPoints: 0,
     spellId: 'knight_radiant_cleave',
-    description: '+12% Radiant Cleave damage and -4% cooldown per rank.'
+    description: '+16% Radiant Cleave damage and -6% cooldown per rank.'
   },
   {
     id: 'kn_mut_cleave_whirl',
@@ -428,7 +803,7 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     branchId: 'kn_zeal',
     tier: 1,
     kind: 'mutator',
-    name: '360° Tempest',
+    name: '360° Whirlwind',
     icon: 'cleave',
     maxRank: 1,
     reqBranchPoints: 1,
@@ -458,13 +833,123 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'passive',
     name: "Crusader's Zeal",
     icon: 'ring',
-    maxRank: 3,
+    maxRank: 2,
     reqBranchPoints: 2,
-    description: 'Passive: +4% Crit Chance and +5% Attack Speed per rank.'
+    description: 'Passive: +5% Crit Chance and +6% Attack Speed per rank.'
   },
 
-  // ==================== WIZARD ====================
-  // Branch 1: Arcana (Arcane Bolt)
+  // 6. Circle of Protection
+  {
+    id: 'kn_circle_mastery',
+    classId: 'knight',
+    branchId: 'kn_circle',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Circle of Protection Mastery',
+    icon: 'shield_circle',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'knight_circle_of_protection',
+    description: '+2s Circle duration, +12% ward, and -7% cooldown per rank.'
+  },
+  {
+    id: 'kn_mut_circle_wide',
+    classId: 'knight',
+    branchId: 'kn_circle',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Sanctified Ground',
+    icon: 'shield_circle',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'kn_circle_mut',
+    spellId: 'knight_circle_of_protection',
+    description: 'Rune: Expands Circle radius by +0.8 tiles and grants +35 extra Shield on cast.'
+  },
+  {
+    id: 'kn_mut_circle_pulse',
+    classId: 'knight',
+    branchId: 'kn_circle',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Consecrated Pulse',
+    icon: 'sword',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'kn_circle_mut',
+    spellId: 'knight_circle_of_protection',
+    description: 'Rune: Placing the Circle blasts enemies inside for 140% ATK sacred damage.'
+  },
+  {
+    id: 'kn_pass_guardian',
+    classId: 'knight',
+    branchId: 'kn_circle',
+    tier: 2,
+    kind: 'passive',
+    name: 'Guardian Oath',
+    icon: 'shield',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +10% Shield Power and +5 Defense per rank.'
+  },
+
+  // 7. Valenhold War Cry
+  {
+    id: 'kn_warcry_mastery',
+    classId: 'knight',
+    branchId: 'kn_warcry',
+    tier: 0,
+    kind: 'mastery',
+    name: 'War Cry Mastery',
+    icon: 'war_banner',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'knight_war_cry',
+    description: '+5s War Cry duration and -7% cooldown per rank.'
+  },
+  {
+    id: 'kn_mut_warcry_valor',
+    classId: 'knight',
+    branchId: 'kn_warcry',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Banner of Valor',
+    icon: 'war_banner',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'kn_warcry_mut',
+    spellId: 'knight_war_cry',
+    description: 'Rune: War Cry grants an extra +10 ATK and +6% Crit Chance to the whole party.'
+  },
+  {
+    id: 'kn_mut_warcry_rally',
+    classId: 'knight',
+    branchId: 'kn_warcry',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Rallying Horn',
+    icon: 'cross',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'kn_warcry_mut',
+    spellId: 'knight_war_cry',
+    description: 'Rune: Casting War Cry instantly restores +40 HP and +16 MP to all party allies in zone.'
+  },
+  {
+    id: 'kn_pass_commander',
+    classId: 'knight',
+    branchId: 'kn_warcry',
+    tier: 2,
+    kind: 'passive',
+    name: "Commander's Might",
+    icon: 'sword',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +6 Attack Power and +4% Crit Chance per rank.'
+  },
+
+  // ==================== WIZARD 1ST JOB (7 × 6 pts = 42 pts) ====================
+  // 1. Arcane Bolt
   {
     id: 'wz_bolt_mastery',
     classId: 'wizard',
@@ -473,10 +958,10 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'mastery',
     name: 'Arcane Bolt Mastery',
     icon: 'bolt',
-    maxRank: 5,
+    maxRank: 3,
     reqBranchPoints: 0,
     spellId: 'wizard_arcane_bolt',
-    description: '+10% Arcane Bolt damage and -4% cooldown per rank.'
+    description: '+14% Arcane Bolt damage and -6% cooldown per rank.'
   },
   {
     id: 'wz_mut_bolt_twin',
@@ -514,12 +999,12 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'passive',
     name: 'Spellweaver',
     icon: 'staff',
-    maxRank: 3,
+    maxRank: 2,
     reqBranchPoints: 2,
-    description: 'Passive: +6 Magic Power and +3% Crit Chance per rank.'
+    description: 'Passive: +8 Magic Power and +4% Crit Chance per rank.'
   },
 
-  // Branch 2: Rime (Frost Orb)
+  // 2. Frost Orb
   {
     id: 'wz_frost_mastery',
     classId: 'wizard',
@@ -528,10 +1013,10 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'mastery',
     name: 'Frost Orb Mastery',
     icon: 'frost',
-    maxRank: 5,
+    maxRank: 3,
     reqBranchPoints: 0,
     spellId: 'wizard_frost_nova',
-    description: '+11% Frost Orb damage, +0.18 AoE radius, and -4% cooldown per rank.'
+    description: '+15% Frost Orb damage, +0.24 AoE radius, and -6% cooldown per rank.'
   },
   {
     id: 'wz_mut_frost_pierce',
@@ -569,12 +1054,12 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'passive',
     name: 'Astral Manafont',
     icon: 'mp_pot',
-    maxRank: 3,
+    maxRank: 2,
     reqBranchPoints: 2,
-    description: 'Passive: +35 Max MP and -4% All Cooldowns per rank.'
+    description: 'Passive: +45 Max MP and -5% All Cooldowns per rank.'
   },
 
-  // Branch 3: Phase (Arcane Blink)
+  // 3. Arcane Blink
   {
     id: 'wz_blink_mastery',
     classId: 'wizard',
@@ -583,10 +1068,10 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'mastery',
     name: 'Arcane Blink Mastery',
     icon: 'orb',
-    maxRank: 5,
+    maxRank: 3,
     reqBranchPoints: 0,
     spellId: 'wizard_blink',
-    description: '+0.30 tile Blink range and -6% cooldown per rank.'
+    description: '+0.40 tile Blink range and -8% cooldown per rank.'
   },
   {
     id: 'wz_mut_blink_decoy',
@@ -624,13 +1109,233 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'passive',
     name: 'Astral Focus',
     icon: 'boots',
-    maxRank: 3,
+    maxRank: 2,
     reqBranchPoints: 2,
-    description: 'Passive: +12% Crit Damage and +4% Move Speed per rank.'
+    description: 'Passive: +14% Crit Damage and +5% Move Speed per rank.'
   },
 
-  // ==================== RANGER ====================
-  // Branch 1: Marksman (Piercing Shot)
+  // 4. Mana Barrier
+  {
+    id: 'wz_barrier_mastery',
+    classId: 'wizard',
+    branchId: 'wz_barrier',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Mana Barrier Mastery',
+    icon: 'barrier',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'wizard_mana_barrier',
+    description: '+18% Mana Barrier shield & heal, -7% cooldown per rank.'
+  },
+  {
+    id: 'wz_mut_barrier_mirror',
+    classId: 'wizard',
+    branchId: 'wz_barrier',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Arcane Mirror',
+    icon: 'barrier',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'wz_barrier_mut',
+    spellId: 'wizard_mana_barrier',
+    description: 'Rune: Mana Barrier grants +30 extra Shield and restores +24 MP on cast.'
+  },
+  {
+    id: 'wz_mut_barrier_burst',
+    classId: 'wizard',
+    branchId: 'wz_barrier',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Runic Pulse',
+    icon: 'bolt',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'wz_barrier_mut',
+    spellId: 'wizard_mana_barrier',
+    description: 'Rune: Casting Mana Barrier blasts nearby foes (2.4t) for 135% MAG damage.'
+  },
+  {
+    id: 'wz_pass_aether',
+    classId: 'wizard',
+    branchId: 'wz_barrier',
+    tier: 2,
+    kind: 'passive',
+    name: 'Aether Ward',
+    icon: 'shield',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +10% Shield Power and +35 Max MP per rank.'
+  },
+
+  // 5. Arcane Brilliance
+  {
+    id: 'wz_brilliance_mastery',
+    classId: 'wizard',
+    branchId: 'wz_brilliance',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Brilliance Mastery',
+    icon: 'arcane_brilliance',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'wizard_arcane_brilliance',
+    description: '+5s Arcane Brilliance duration and -7% cooldown per rank.'
+  },
+  {
+    id: 'wz_mut_brilliance_surge',
+    classId: 'wizard',
+    branchId: 'wz_brilliance',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Luminous Surge',
+    icon: 'arcane_brilliance',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'wz_brilliance_mut',
+    spellId: 'wizard_arcane_brilliance',
+    description: 'Rune: Arcane Brilliance adds an extra +12 MAG and +6% Crit to all party allies.'
+  },
+  {
+    id: 'wz_mut_brilliance_clarity',
+    classId: 'wizard',
+    branchId: 'wz_brilliance',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Crystal Clarity',
+    icon: 'mp_pot',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'wz_brilliance_mut',
+    spellId: 'wizard_arcane_brilliance',
+    description: 'Rune: Casting Arcane Brilliance instantly restores +30 MP to every party ally in zone.'
+  },
+  {
+    id: 'wz_pass_insight',
+    classId: 'wizard',
+    branchId: 'wz_brilliance',
+    tier: 2,
+    kind: 'passive',
+    name: "Sage's Insight",
+    icon: 'staff',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +6 Magic Power and -4% All Cooldowns per rank.'
+  },
+
+  // 6. Astral Starfall
+  {
+    id: 'wz_starfall_mastery',
+    classId: 'wizard',
+    branchId: 'wz_starfall',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Astral Starfall Mastery',
+    icon: 'meteor',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'wizard_starfall',
+    description: '+15% Astral Starfall damage and -6% cooldown per rank.'
+  },
+  {
+    id: 'wz_mut_starfall_shower',
+    classId: 'wizard',
+    branchId: 'wz_starfall',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Meteor Shower',
+    icon: 'meteor',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'wz_starfall_mut',
+    spellId: 'wizard_starfall',
+    description: 'Rune: Expands Starfall blast radius by +0.7 tiles and adds +18% Crit Chance.'
+  },
+  {
+    id: 'wz_mut_starfall_nova',
+    classId: 'wizard',
+    branchId: 'wz_starfall',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Supernova Core',
+    icon: 'flame_aura',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'wz_starfall_mut',
+    spellId: 'wizard_starfall',
+    description: 'Rune: Starfall hits for +28% bonus damage and refunds 18 MP on cast.'
+  },
+  {
+    id: 'wz_pass_celestial',
+    classId: 'wizard',
+    branchId: 'wz_starfall',
+    tier: 2,
+    kind: 'passive',
+    name: 'Celestial Power',
+    icon: 'meteor',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +7 Magic Power and +12% Crit Damage per rank.'
+  },
+
+  // 7. Starlight Well
+  {
+    id: 'wz_well_mastery',
+    classId: 'wizard',
+    branchId: 'wz_well',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Starlight Well Mastery',
+    icon: 'arcane_brilliance',
+    maxRank: 3,
+    reqBranchPoints: 0,
+    spellId: 'wizard_mana_well',
+    description: '+2s Starlight Well duration and -7% cooldown per rank.'
+  },
+  {
+    id: 'wz_mut_well_wide',
+    classId: 'wizard',
+    branchId: 'wz_well',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Astral Sanctuary',
+    icon: 'barrier',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'wz_well_mut',
+    spellId: 'wizard_mana_well',
+    description: 'Rune: Expands Starlight Well radius by +0.7 tiles and grants +45 Shield on cast.'
+  },
+  {
+    id: 'wz_mut_well_nova',
+    classId: 'wizard',
+    branchId: 'wz_well',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Cosmic Nova',
+    icon: 'bolt',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'wz_well_mut',
+    spellId: 'wizard_mana_well',
+    description: 'Rune: Conjuring Starlight Well blasts enemies inside for 145% MAG damage.'
+  },
+  {
+    id: 'wz_pass_conduit',
+    classId: 'wizard',
+    branchId: 'wz_well',
+    tier: 2,
+    kind: 'passive',
+    name: 'Archmage Conduit',
+    icon: 'orb',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +40 Max MP and +4% Crit Chance per rank.'
+  },
+
+  // ==================== BOWMAN 1ST JOB (6 × 7 pts = 42 pts) ====================
+  // 1. Piercing Shot
   {
     id: 'rg_pierce_mastery',
     classId: 'ranger',
@@ -639,10 +1344,10 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'mastery',
     name: 'Piercing Shot Mastery',
     icon: 'arrow',
-    maxRank: 5,
+    maxRank: 4,
     reqBranchPoints: 0,
     spellId: 'ranger_piercing_shot',
-    description: '+10% Piercing Shot dmg, +4% crit, and -4% cooldown per rank.'
+    description: '+12% Piercing Shot dmg, +5% crit, and -5% cooldown per rank.'
   },
   {
     id: 'rg_mut_pierce_sniper',
@@ -680,12 +1385,12 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'passive',
     name: 'Deadeye Sight',
     icon: 'bow',
-    maxRank: 3,
+    maxRank: 2,
     reqBranchPoints: 2,
-    description: 'Passive: +5 Attack Power and +4% Crit Chance per rank.'
+    description: 'Passive: +7 Attack Power and +5% Crit Chance per rank.'
   },
 
-  // Branch 2: Tempest (Arrow Volley)
+  // 2. Arrow Volley
   {
     id: 'rg_volley_mastery',
     classId: 'ranger',
@@ -694,10 +1399,10 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'mastery',
     name: 'Arrow Volley Mastery',
     icon: 'volley',
-    maxRank: 5,
+    maxRank: 4,
     reqBranchPoints: 0,
     spellId: 'ranger_volley',
-    description: '+10% Arrow Volley damage and -4% cooldown per rank.'
+    description: '+12% Arrow Volley damage and -5% cooldown per rank.'
   },
   {
     id: 'rg_mut_volley_seven',
@@ -735,12 +1440,12 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'passive',
     name: 'Quicksilver Draw',
     icon: 'boots',
-    maxRank: 3,
+    maxRank: 2,
     reqBranchPoints: 2,
-    description: 'Passive: +6% Attack Speed and +4% Move Speed per rank.'
+    description: 'Passive: +8% Attack Speed and +5% Move Speed per rank.'
   },
 
-  // Branch 3: Wildcraft (Dodge Roll)
+  // 3. Dodge Roll
   {
     id: 'rg_roll_mastery',
     classId: 'ranger',
@@ -749,10 +1454,10 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'mastery',
     name: 'Dodge Roll Mastery',
     icon: 'feather',
-    maxRank: 5,
+    maxRank: 4,
     reqBranchPoints: 0,
     spellId: 'ranger_dodge_roll',
-    description: '+0.25 tile roll distance, +50ms i-frames, and -6% cooldown per rank.'
+    description: '+0.30 tile roll distance, +60ms i-frames, and -7% cooldown per rank.'
   },
   {
     id: 'rg_mut_roll_ambush',
@@ -790,9 +1495,835 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     kind: 'passive',
     name: "Predator's Vigor",
     icon: 'leaf',
-    maxRank: 3,
+    maxRank: 2,
     reqBranchPoints: 2,
-    description: 'Passive: +4% Life Leech on Crits and +22 Max HP per rank.'
+    description: 'Passive: +5% Life Leech on Crits and +30 Max HP per rank.'
+  },
+
+  // 4. Nature's Mend
+  {
+    id: 'rg_mend_mastery',
+    classId: 'ranger',
+    branchId: 'rg_mend',
+    tier: 0,
+    kind: 'mastery',
+    name: "Nature's Mend Mastery",
+    icon: 'leaf',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'ranger_natures_mend',
+    description: "+16% Nature's Mend healing and -6% cooldown per rank."
+  },
+  {
+    id: 'rg_mut_mend_ward',
+    classId: 'ranger',
+    branchId: 'rg_mend',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Bloom Ward',
+    icon: 'shield',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'rg_mend_mut',
+    spellId: 'ranger_natures_mend',
+    description: "Rune: Nature's Mend also wraps you in a +50 HP living briar shield."
+  },
+  {
+    id: 'rg_mut_mend_spring',
+    classId: 'ranger',
+    branchId: 'rg_mend',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Forest Spring',
+    icon: 'mp_pot',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'rg_mend_mut',
+    spellId: 'ranger_natures_mend',
+    description: "Rune: Nature's Mend also restores +24 MP and grants +15% Move Speed for 4s."
+  },
+  {
+    id: 'rg_pass_verdant',
+    classId: 'ranger',
+    branchId: 'rg_mend',
+    tier: 2,
+    kind: 'passive',
+    name: 'Verdant Pulse',
+    icon: 'leaf',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +32 Max HP and +10% Heal Power per rank.'
+  },
+
+  // 5. Windstrider Haste
+  {
+    id: 'rg_haste_mastery',
+    classId: 'ranger',
+    branchId: 'rg_haste',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Windstrider Mastery',
+    icon: 'wind_haste',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'ranger_wind_haste',
+    description: '+4s Windstrider Haste duration and -6% cooldown per rank.'
+  },
+  {
+    id: 'rg_mut_haste_gale',
+    classId: 'ranger',
+    branchId: 'rg_haste',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Tailwind Gale',
+    icon: 'wind_haste',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'rg_haste_mut',
+    spellId: 'ranger_wind_haste',
+    description: 'Rune: Windstrider Haste adds +10% extra Move Speed and +10 ATK to the party.'
+  },
+  {
+    id: 'rg_mut_haste_zephyr',
+    classId: 'ranger',
+    branchId: 'rg_haste',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Zephyr Surge',
+    icon: 'feather',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'rg_haste_mut',
+    spellId: 'ranger_wind_haste',
+    description: 'Rune: Casting Windstrider Haste restores +20 MP and adds +8% extra Crit Chance.'
+  },
+  {
+    id: 'rg_pass_windborn',
+    classId: 'ranger',
+    branchId: 'rg_haste',
+    tier: 2,
+    kind: 'passive',
+    name: 'Windborn',
+    icon: 'boots',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +4% Move Speed and -5% All Cooldowns per rank.'
+  },
+
+  // 6. Hawk Focus
+  {
+    id: 'rg_focus_mastery',
+    classId: 'ranger',
+    branchId: 'rg_focus',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Hawk Focus Mastery',
+    icon: 'hawk_eye',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'ranger_shadowstep',
+    description: '+1.5s Hawk Focus duration, +10 Barrier, and -6% cooldown per rank.'
+  },
+  {
+    id: 'rg_mut_focus_eagle',
+    classId: 'ranger',
+    branchId: 'rg_focus',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Eagle Precision',
+    icon: 'hawk_eye',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'rg_focus_mut',
+    spellId: 'ranger_shadowstep',
+    description: 'Rune: Hawk Focus grants an extra +15% Crit Chance and +14 ATK while active.'
+  },
+  {
+    id: 'rg_mut_focus_tempo',
+    classId: 'ranger',
+    branchId: 'rg_focus',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Predator Tempo',
+    icon: 'arrow',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'rg_focus_mut',
+    spellId: 'ranger_shadowstep',
+    description: 'Rune: Activating Hawk Focus trims Piercing Shot & Arrow Volley cooldowns by 2.0s.'
+  },
+  {
+    id: 'rg_pass_hawkeye',
+    classId: 'ranger',
+    branchId: 'rg_focus',
+    tier: 2,
+    kind: 'passive',
+    name: "Sharpshooter's Eye",
+    icon: 'bow',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +6 Attack Power and +14% Crit Damage per rank.'
+  },
+
+  // ==================== 2ND JOB (Lv.30+ • 2 × 7 pts = 14 pts each) ====================
+  // Paladin — Holy Smite
+  {
+    id: 'pld_smite_mastery',
+    classId: 'knight',
+    branchId: 'pld_smite',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Holy Smite Mastery',
+    icon: 'cross',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'paladin_holy_smite',
+    description: '+12% Holy Smite damage & heal, -5% cooldown per rank.'
+  },
+  {
+    id: 'pld_mut_smite_pillar',
+    classId: 'knight',
+    branchId: 'pld_smite',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Radiant Pillar',
+    icon: 'cross',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'pld_smite_mut',
+    spellId: 'paladin_holy_smite',
+    description: 'Rune: Expands Holy Smite radius by +0.8 tiles and adds +18% Crit Chance.'
+  },
+  {
+    id: 'pld_mut_smite_grace',
+    classId: 'knight',
+    branchId: 'pld_smite',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Graceful Ward',
+    icon: 'shield',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'pld_smite_mut',
+    spellId: 'paladin_holy_smite',
+    description: 'Rune: Holy Smite grants a +60 HP radiant ward and heals +35 extra HP.'
+  },
+  {
+    id: 'pld_pass_light',
+    classId: 'knight',
+    branchId: 'pld_smite',
+    tier: 2,
+    kind: 'passive',
+    name: 'Templar Conviction',
+    icon: 'sword',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +8 Attack Power and +12% Heal Power per rank.'
+  },
+
+  // Paladin — Divine Sanctuary
+  {
+    id: 'pld_aegis_mastery',
+    classId: 'knight',
+    branchId: 'pld_aegis',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Divine Sanctuary Mastery',
+    icon: 'shield_circle',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'paladin_divine_aegis',
+    description: '+2s Sanctuary duration, +12% ward, and -6% cooldown per rank.'
+  },
+  {
+    id: 'pld_mut_aegis_bastion',
+    classId: 'knight',
+    branchId: 'pld_aegis',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Eternal Bastion',
+    icon: 'shield_circle',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'pld_aegis_mut',
+    spellId: 'paladin_divine_aegis',
+    description: 'Rune: Sanctuary expands +0.9 tiles wider and grants +60 extra Shield on cast.'
+  },
+  {
+    id: 'pld_mut_aegis_wrath',
+    classId: 'knight',
+    branchId: 'pld_aegis',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Sanctuary Wrath',
+    icon: 'cross',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'pld_aegis_mut',
+    spellId: 'paladin_divine_aegis',
+    description: 'Rune: Summoning Divine Sanctuary blasts foes inside for 180% ATK holy damage.'
+  },
+  {
+    id: 'pld_pass_bulwark',
+    classId: 'knight',
+    branchId: 'pld_aegis',
+    tier: 2,
+    kind: 'passive',
+    name: 'Sacred Bulwark',
+    icon: 'shield',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +10 Defense and +60 Max HP per rank.'
+  },
+
+  // Berserker — Bloodlust Frenzy
+  {
+    id: 'bsk_bloodlust_mastery',
+    classId: 'knight',
+    branchId: 'bsk_bloodlust',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Bloodlust Mastery',
+    icon: 'flame_aura',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'berserker_bloodlust',
+    description: '+3s Bloodlust duration and -6% cooldown per rank.'
+  },
+  {
+    id: 'bsk_mut_bloodlust_fury',
+    classId: 'knight',
+    branchId: 'bsk_bloodlust',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Unchained Fury',
+    icon: 'flame_aura',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'bsk_bloodlust_mut',
+    spellId: 'berserker_bloodlust',
+    description: 'Rune: Bloodlust grants an extra +16 ATK and +10% Crit Chance.'
+  },
+  {
+    id: 'bsk_mut_bloodlust_siphon',
+    classId: 'knight',
+    branchId: 'bsk_bloodlust',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Crimson Surge',
+    icon: 'hp_pot',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'bsk_bloodlust_mut',
+    spellId: 'berserker_bloodlust',
+    description: 'Rune: Activating Bloodlust heals +65 HP and grants +55 Shield.'
+  },
+  {
+    id: 'bsk_pass_rage',
+    classId: 'knight',
+    branchId: 'bsk_bloodlust',
+    tier: 2,
+    kind: 'passive',
+    name: 'Warborn Fury',
+    icon: 'sword',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +10 Attack Power and +14% Crit Damage per rank.'
+  },
+
+  // Berserker — Crimson Whirlwind
+  {
+    id: 'bsk_whirl_mastery',
+    classId: 'knight',
+    branchId: 'bsk_whirl',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Whirlwind Mastery',
+    icon: 'cleave',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'berserker_whirlwind',
+    description: '+12% Crimson Whirlwind damage and -5% cooldown per rank.'
+  },
+  {
+    id: 'bsk_mut_whirl_vortex',
+    classId: 'knight',
+    branchId: 'bsk_whirl',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Ravager Vortex',
+    icon: 'cleave',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'bsk_whirl_mut',
+    spellId: 'berserker_whirlwind',
+    description: 'Rune: Expands Whirlwind radius by +0.9 tiles and adds +20% Crit Chance.'
+  },
+  {
+    id: 'bsk_mut_whirl_reave',
+    classId: 'knight',
+    branchId: 'bsk_whirl',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Blood Reaver',
+    icon: 'hp_pot',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'bsk_whirl_mut',
+    spellId: 'berserker_whirlwind',
+    description: 'Rune: Crimson Whirlwind heals you for 20% of all damage dealt.'
+  },
+  {
+    id: 'bsk_pass_carnage',
+    classId: 'knight',
+    branchId: 'bsk_whirl',
+    tier: 2,
+    kind: 'passive',
+    name: 'Relentless Cleaver',
+    icon: 'ring',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +6% Crit Chance and +8% Attack Speed per rank.'
+  },
+
+  // Fire Mage (Pyromancer) — Inferno Meteor
+  {
+    id: 'pyro_meteor_mastery',
+    classId: 'wizard',
+    branchId: 'pyro_meteor',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Inferno Meteor Mastery',
+    icon: 'meteor',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'pyro_inferno_meteor',
+    description: '+12% Inferno Meteor damage and -5% cooldown per rank.'
+  },
+  {
+    id: 'pyro_mut_meteor_cataclysm',
+    classId: 'wizard',
+    branchId: 'pyro_meteor',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Caldera Cataclysm',
+    icon: 'meteor',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'pyro_meteor_mut',
+    spellId: 'pyro_inferno_meteor',
+    description: 'Rune: Expands Inferno Meteor blast radius by +0.9 tiles and +15% Crit.'
+  },
+  {
+    id: 'pyro_mut_meteor_refund',
+    classId: 'wizard',
+    branchId: 'pyro_meteor',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Solar Conduit',
+    icon: 'flame_aura',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'pyro_meteor_mut',
+    spellId: 'pyro_inferno_meteor',
+    description: 'Rune: Inferno Meteor deals +25% bonus damage and restores +22 MP on cast.'
+  },
+  {
+    id: 'pyro_pass_cinder',
+    classId: 'wizard',
+    branchId: 'pyro_meteor',
+    tier: 2,
+    kind: 'passive',
+    name: 'Cinder Archmage',
+    icon: 'staff',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +10 Magic Power and +14% Crit Damage per rank.'
+  },
+
+  // Fire Mage (Pyromancer) — Blazing Mantle
+  {
+    id: 'pyro_mantle_mastery',
+    classId: 'wizard',
+    branchId: 'pyro_mantle',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Blazing Mantle Mastery',
+    icon: 'flame_aura',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'pyro_flame_aura',
+    description: '+4s Blazing Mantle duration and -6% cooldown per rank.'
+  },
+  {
+    id: 'pyro_mut_mantle_flare',
+    classId: 'wizard',
+    branchId: 'pyro_mantle',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Sunfire Nova',
+    icon: 'meteor',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'pyro_mantle_mut',
+    spellId: 'pyro_flame_aura',
+    description: 'Rune: Igniting Blazing Mantle blasts nearby foes (2.6t) for 165% MAG fire damage.'
+  },
+  {
+    id: 'pyro_mut_mantle_ward',
+    classId: 'wizard',
+    branchId: 'pyro_mantle',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Flame Barrier',
+    icon: 'barrier',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'pyro_mantle_mut',
+    spellId: 'pyro_flame_aura',
+    description: 'Rune: Blazing Mantle also grants +65 Shield and +14 extra MAG.'
+  },
+  {
+    id: 'pyro_pass_ignite',
+    classId: 'wizard',
+    branchId: 'pyro_mantle',
+    tier: 2,
+    kind: 'passive',
+    name: 'Solar Intensity',
+    icon: 'flame_aura',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +6% Crit Chance and -5% All Cooldowns per rank.'
+  },
+
+  // Ice Mage (Cryomancer) — Glacial Blizzard
+  {
+    id: 'cryo_blizzard_mastery',
+    classId: 'wizard',
+    branchId: 'cryo_blizzard',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Glacial Blizzard Mastery',
+    icon: 'frost',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'cryo_glacial_blizzard',
+    description: '+12% Glacial Blizzard damage and -5% cooldown per rank.'
+  },
+  {
+    id: 'cryo_mut_blizzard_whiteout',
+    classId: 'wizard',
+    branchId: 'cryo_blizzard',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Arctic Whiteout',
+    icon: 'frost',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'cryo_blizzard_mut',
+    spellId: 'cryo_glacial_blizzard',
+    description: 'Rune: Expands Blizzard radius by +0.9 tiles and adds +18% Crit Chance.'
+  },
+  {
+    id: 'cryo_mut_blizzard_chill',
+    classId: 'wizard',
+    branchId: 'cryo_blizzard',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Frostbite Surge',
+    icon: 'orb',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'cryo_blizzard_mut',
+    spellId: 'cryo_glacial_blizzard',
+    description: 'Rune: Casting Glacial Blizzard grants +55 Frost Shield and restores +20 MP.'
+  },
+  {
+    id: 'cryo_pass_winter',
+    classId: 'wizard',
+    branchId: 'cryo_blizzard',
+    tier: 2,
+    kind: 'passive',
+    name: 'Winter Sovereign',
+    icon: 'frost',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +10 Magic Power and +0.25 AoE Radius per rank.'
+  },
+
+  // Ice Mage (Cryomancer) — Permafrost Armor
+  {
+    id: 'cryo_armor_mastery',
+    classId: 'wizard',
+    branchId: 'cryo_armor',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Permafrost Armor Mastery',
+    icon: 'frost_armor',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'cryo_frost_armor',
+    description: '+15% Permafrost Shield, +3s duration, and -6% cooldown per rank.'
+  },
+  {
+    id: 'cryo_mut_armor_shatter',
+    classId: 'wizard',
+    branchId: 'cryo_armor',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Glacier Shatter',
+    icon: 'frost',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'cryo_armor_mut',
+    spellId: 'cryo_frost_armor',
+    description: 'Rune: Casting Permafrost Armor blasts nearby foes (2.6t) for 155% MAG frost damage.'
+  },
+  {
+    id: 'cryo_mut_armor_crystal',
+    classId: 'wizard',
+    branchId: 'cryo_armor',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Crystal Bastion',
+    icon: 'frost_armor',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'cryo_armor_mut',
+    spellId: 'cryo_frost_armor',
+    description: 'Rune: Permafrost Armor grants +50 extra Shield and restores +28 MP on cast.'
+  },
+  {
+    id: 'cryo_pass_glacier',
+    classId: 'wizard',
+    branchId: 'cryo_armor',
+    tier: 2,
+    kind: 'passive',
+    name: 'Glacial Shell',
+    icon: 'shield',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +12% Shield Power and +55 Max MP per rank.'
+  },
+
+  // Marksman (Sniper) — Deadeye Snipe
+  {
+    id: 'snp_deadeye_mastery',
+    classId: 'ranger',
+    branchId: 'snp_deadeye',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Deadeye Snipe Mastery',
+    icon: 'arrow',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'sniper_deadeye_shot',
+    description: '+12% Deadeye Snipe damage and -5% cooldown per rank.'
+  },
+  {
+    id: 'snp_mut_deadeye_rail',
+    classId: 'ranger',
+    branchId: 'snp_deadeye',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Horizon Rail',
+    icon: 'bow',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'snp_deadeye_mut',
+    spellId: 'sniper_deadeye_shot',
+    description: 'Rune: +3.0 tile range and +25% bonus Crit Chance on Deadeye Snipe.'
+  },
+  {
+    id: 'snp_mut_deadeye_burst',
+    classId: 'ranger',
+    branchId: 'snp_deadeye',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Shockhead Arrow',
+    icon: 'volley',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'snp_deadeye_mut',
+    spellId: 'sniper_deadeye_shot',
+    description: 'Rune: Deadeye Snipe bursts a 2.0-tile shockwave around every foe pierced.'
+  },
+  {
+    id: 'snp_pass_precision',
+    classId: 'ranger',
+    branchId: 'snp_deadeye',
+    tier: 2,
+    kind: 'passive',
+    name: 'Lethal Precision',
+    icon: 'bow',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +10 Attack Power and +15% Crit Damage per rank.'
+  },
+
+  // Marksman (Sniper) — Sharp Eyes
+  {
+    id: 'snp_eyes_mastery',
+    classId: 'ranger',
+    branchId: 'snp_eyes',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Sharp Eyes Mastery',
+    icon: 'hawk_eye',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'sniper_eagle_eye',
+    description: '+5s Sharp Eyes duration and -6% cooldown per rank.'
+  },
+  {
+    id: 'snp_mut_eyes_apex',
+    classId: 'ranger',
+    branchId: 'snp_eyes',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Apex Focus',
+    icon: 'hawk_eye',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'snp_eyes_mut',
+    spellId: 'sniper_eagle_eye',
+    description: 'Rune: Sharp Eyes adds an extra +10% Crit Chance and +10 ATK/MAG to the party.'
+  },
+  {
+    id: 'snp_mut_eyes_refresh',
+    classId: 'ranger',
+    branchId: 'snp_eyes',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Hawk Tempo',
+    icon: 'wind_haste',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'snp_eyes_mut',
+    spellId: 'sniper_eagle_eye',
+    description: 'Rune: Casting Sharp Eyes trims Deadeye Snipe CD by 2.5s and restores +20 MP.'
+  },
+  {
+    id: 'snp_pass_reach',
+    classId: 'ranger',
+    branchId: 'snp_eyes',
+    tier: 2,
+    kind: 'passive',
+    name: 'Farstrider Sight',
+    icon: 'hawk_eye',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +0.4 tile Attack Range and +5% Crit Chance per rank.'
+  },
+
+  // Shadow Warden — Venom Barrage
+  {
+    id: 'wrd_barrage_mastery',
+    classId: 'ranger',
+    branchId: 'wrd_barrage',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Venom Barrage Mastery',
+    icon: 'volley',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'warden_venom_barrage',
+    description: '+12% Venom Barrage damage and -5% cooldown per rank.'
+  },
+  {
+    id: 'wrd_mut_barrage_fan',
+    classId: 'ranger',
+    branchId: 'wrd_barrage',
+    tier: 1,
+    kind: 'mutator',
+    name: '9-Arrow Tempest',
+    icon: 'volley',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'wrd_barrage_mut',
+    spellId: 'warden_venom_barrage',
+    description: 'Rune: Expands Venom Barrage from 7 to 9 sweeping emerald arrows.'
+  },
+  {
+    id: 'wrd_mut_barrage_pierce',
+    classId: 'ranger',
+    branchId: 'wrd_barrage',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Piercing Fangs',
+    icon: 'arrow',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'wrd_barrage_mut',
+    spellId: 'warden_venom_barrage',
+    description: 'Rune: Every Venom Barrage arrow pierces enemies and gains +15% Crit.'
+  },
+  {
+    id: 'wrd_pass_venom',
+    classId: 'ranger',
+    branchId: 'wrd_barrage',
+    tier: 2,
+    kind: 'passive',
+    name: 'Sylvan Fletching',
+    icon: 'boots',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +8% Attack Speed and +8 Attack Power per rank.'
+  },
+
+  // Shadow Warden — Shadow Veil
+  {
+    id: 'wrd_veil_mastery',
+    classId: 'ranger',
+    branchId: 'wrd_veil',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Shadow Veil Mastery',
+    icon: 'wind_haste',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'warden_shadow_veil',
+    description: '+3s Shadow Veil duration and -6% cooldown per rank.'
+  },
+  {
+    id: 'wrd_mut_veil_ambush',
+    classId: 'ranger',
+    branchId: 'wrd_veil',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Mist Ambush',
+    icon: 'feather',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'wrd_veil_mut',
+    spellId: 'warden_shadow_veil',
+    description: 'Rune: Shadow Veil adds +18% Crit Chance and trims Venom Barrage CD by 2.0s.'
+  },
+  {
+    id: 'wrd_mut_veil_bloom',
+    classId: 'ranger',
+    branchId: 'wrd_veil',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Briar Mist',
+    icon: 'leaf',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'wrd_veil_mut',
+    spellId: 'warden_shadow_veil',
+    description: 'Rune: Activating Shadow Veil grants +65 Shield and heals +45 HP.'
+  },
+  {
+    id: 'wrd_pass_stalker',
+    classId: 'ranger',
+    branchId: 'wrd_veil',
+    tier: 2,
+    kind: 'passive',
+    name: 'Shadow Strider',
+    icon: 'leaf',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +5% Move Speed and +5% Life Leech on Crits per rank.'
   }
 ];
 
@@ -800,12 +2331,66 @@ export const SKILL_NODE_MAP: Record<string, SkillNodeDef> = Object.fromEntries(
   SKILL_TREE_NODES.map((n) => [n.id, n])
 );
 
-export function getSkillBranchesForClass(classId: ClassId): SkillBranchMeta[] {
-  return SKILL_BRANCHES.filter((b) => b.classId === classId);
+export function getSkillBranchesForTier(
+  classId: ClassId,
+  tier: JobTier,
+  subClass?: SubClassId | null
+): SkillBranchMeta[] {
+  if (tier === 0) {
+    return SKILL_BRANCHES.filter((b) => b.jobTier === 0);
+  }
+  if (tier === 1) {
+    return SKILL_BRANCHES.filter((b) => b.jobTier === 1 && b.classId === classId);
+  }
+  return SKILL_BRANCHES.filter(
+    (b) => b.jobTier === 2 && b.classId === classId && (!subClass || b.requiredSubClass === subClass)
+  );
 }
 
-export function getSkillNodesForClass(classId: ClassId): SkillNodeDef[] {
-  return SKILL_TREE_NODES.filter((n) => n.classId === classId);
+export function getSkillBranchesForClass(classId: ClassId, subClass?: SubClassId | null): SkillBranchMeta[] {
+  return [
+    ...getSkillBranchesForTier(classId, 0),
+    ...getSkillBranchesForTier(classId, 1),
+    ...(subClass ? getSkillBranchesForTier(classId, 2, subClass) : [])
+  ];
+}
+
+export function getSkillNodesForClass(classId: ClassId, subClass?: SubClassId | null): SkillNodeDef[] {
+  const branchIds = new Set(
+    [
+      ...getSkillBranchesForTier(classId, 0),
+      ...getSkillBranchesForTier(classId, 1),
+      ...getSkillBranchesForTier(classId, 2, subClass)
+    ].map((b) => b.id)
+  );
+  return SKILL_TREE_NODES.filter((n) => branchIds.has(n.branchId));
+}
+
+export function getBranchMaxPoints(branchId: string): number {
+  const nodes = SKILL_TREE_NODES.filter((n) => n.branchId === branchId);
+  let total = 0;
+  const countedGroups = new Set<string>();
+  for (const n of nodes) {
+    if (n.exclusiveGroup) {
+      if (countedGroups.has(n.exclusiveGroup)) continue;
+      countedGroups.add(n.exclusiveGroup);
+    }
+    total += n.maxRank;
+  }
+  return total;
+}
+
+export function getTierMaxPoints(classId: ClassId, tier: JobTier, subClass?: SubClassId | null): number {
+  const branches = getSkillBranchesForTier(classId, tier, subClass);
+  return branches.reduce((sum, b) => sum + getBranchMaxPoints(b.id), 0);
+}
+
+export function getTierPointsSpent(
+  player: Pick<PlayerState, 'classId' | 'subClass' | 'skillRanks'>,
+  tier: JobTier
+): number {
+  const branches = getSkillBranchesForTier(player.classId, tier, player.subClass);
+  return branches.reduce((sum, b) => sum + getBranchPointsSpent(player, b.id), 0);
 }
 
 export function getSubClassesForClass(classId: ClassId): SubClassDef[] {
@@ -836,8 +2421,11 @@ export function getTotalEarnedAp(level: number): number {
   return Math.max(0, Math.floor(level) - 1) * AP_PER_LEVEL;
 }
 
-export function getTotalEarnedSp(level: number): number {
-  return STARTING_SP + Math.max(0, Math.floor(level) - 1) * SP_PER_LEVEL;
+export function getTotalEarnedSp(level: number, jobTier: JobTier = 0): number {
+  const base = STARTING_SP + Math.max(0, Math.floor(level) - 1) * SP_PER_LEVEL;
+  const bonus1 = jobTier >= 1 ? FIRST_JOB_BONUS_SP : 0;
+  const bonus2 = jobTier >= 2 ? SECOND_JOB_BONUS_SP : 0;
+  return base + bonus1 + bonus2;
 }
 
 export function getTotalSpentSp(player: Pick<PlayerState, 'skillRanks'>): number {
@@ -869,12 +2457,37 @@ export function getBranchPointsSpent(player: Pick<PlayerState, 'skillRanks'>, br
 }
 
 export function canAllocateSkillNode(
-  player: Pick<PlayerState, 'classId' | 'skillRanks' | 'unspentSp'>,
+  player: Pick<PlayerState, 'classId' | 'skillRanks' | 'unspentSp'> &
+    Partial<Pick<PlayerState, 'level' | 'jobTier' | 'subClass'>>,
   nodeId: string
 ): { ok: boolean; reason?: string } {
   const node = SKILL_NODE_MAP[nodeId];
   if (!node) return { ok: false, reason: 'Unknown ability node.' };
-  if (node.classId !== player.classId) return { ok: false, reason: 'This upgrade belongs to another class.' };
+  if (node.classId !== 'beginner' && node.classId !== player.classId) {
+    return { ok: false, reason: 'This upgrade belongs to another class.' };
+  }
+
+  const branch = SKILL_BRANCH_MAP[node.branchId];
+  if (branch) {
+    const playerTier = getPlayerJobTier({ jobTier: player.jobTier, subClass: player.subClass });
+    if (branch.jobTier > playerTier) {
+      return {
+        ok: false,
+        reason:
+          branch.jobTier === 1
+            ? `Requires 1st Job Advancement (Lv.${FIRST_JOB_UNLOCK_LEVEL}).`
+            : `Requires 2nd Job Advancement (Lv.${SUBCLASS_UNLOCK_LEVEL}).`
+      };
+    }
+    if (branch.requiredSubClass && player.subClass !== branch.requiredSubClass) {
+      const subName = SUBCLASS_DEFS[branch.requiredSubClass]?.name ?? '2nd Job';
+      return { ok: false, reason: `Requires ${subName} 2nd Job.` };
+    }
+    if (typeof player.level === 'number' && player.level < branch.unlockLevel) {
+      return { ok: false, reason: `Unlocks at Level ${branch.unlockLevel}.` };
+    }
+  }
+
   if ((player.unspentSp ?? 0) <= 0) return { ok: false, reason: 'No Ability Points available.' };
 
   const currentRank = getSkillRank(player, nodeId);
@@ -962,55 +2575,195 @@ export function computeTalentModifiers(
     passiveHpRegen: 0
   };
 
-  // Knight passives
+  // Starter / Beginner passives
+  const bgPebble = getSkillRank(player, 'bg_pass_pebble');
+  if (bgPebble > 0) {
+    mods.attackFlat += bgPebble * 4;
+    mods.magicFlat += bgPebble * 4;
+    mods.critFlat += bgPebble * 3;
+  }
+  const bgStep = getSkillRank(player, 'bg_pass_step');
+  if (bgStep > 0) {
+    mods.moveSpeedBonus += bgStep * 0.04;
+    mods.speedFlat += bgStep * 4;
+  }
+  const bgPatch = getSkillRank(player, 'bg_pass_patch');
+  if (bgPatch > 0) {
+    mods.maxHpFlat += bgPatch * 25;
+    mods.passiveHpRegen += bgPatch * 2;
+  }
+  const bgBash = getSkillRank(player, 'bg_pass_bash');
+  if (bgBash > 0) {
+    mods.defenseFlat += bgBash * 4;
+    mods.maxHpFlat += bgBash * 18;
+  }
+
+  // Knight 1st Job passives
   const titan = getSkillRank(player, 'kn_pass_titan');
   if (titan > 0) {
-    mods.attackFlat += titan * 5;
-    mods.maxHpFlat += titan * 25;
+    mods.attackFlat += titan * 7;
+    mods.maxHpFlat += titan * 32;
   }
   const ironwall = getSkillRank(player, 'kn_pass_ironwall');
   if (ironwall > 0) {
-    mods.defenseFlat += ironwall * 5;
-    mods.maxHpFlat += ironwall * 30;
+    mods.defenseFlat += ironwall * 7;
+    mods.maxHpFlat += ironwall * 40;
+  }
+  const stalwart = getSkillRank(player, 'kn_pass_stalwart');
+  if (stalwart > 0) {
+    mods.defenseFlat += stalwart * 6;
+    mods.maxHpFlat += stalwart * 35;
+  }
+  const devotion = getSkillRank(player, 'kn_pass_devotion');
+  if (devotion > 0) {
+    mods.healPowerPct += devotion * 0.1;
+    mods.passiveHpRegen += devotion * 4;
   }
   const crusader = getSkillRank(player, 'kn_pass_crusader');
   if (crusader > 0) {
-    mods.critFlat += crusader * 4;
-    mods.speedFlat += crusader * 5;
+    mods.critFlat += crusader * 5;
+    mods.speedFlat += crusader * 6;
+  }
+  const guardian = getSkillRank(player, 'kn_pass_guardian');
+  if (guardian > 0) {
+    mods.shieldPowerPct += guardian * 0.1;
+    mods.defenseFlat += guardian * 5;
+  }
+  const commander = getSkillRank(player, 'kn_pass_commander');
+  if (commander > 0) {
+    mods.attackFlat += commander * 6;
+    mods.critFlat += commander * 4;
   }
 
-  // Wizard passives
+  // Wizard 1st Job passives
   const spellweave = getSkillRank(player, 'wz_pass_spellweave');
   if (spellweave > 0) {
-    mods.magicFlat += spellweave * 6;
-    mods.critFlat += spellweave * 3;
+    mods.magicFlat += spellweave * 8;
+    mods.critFlat += spellweave * 4;
   }
   const manafont = getSkillRank(player, 'wz_pass_manafont');
   if (manafont > 0) {
-    mods.maxMpFlat += manafont * 35;
-    mods.cooldownReduction += manafont * 0.04;
+    mods.maxMpFlat += manafont * 45;
+    mods.cooldownReduction += manafont * 0.05;
   }
   const astral = getSkillRank(player, 'wz_pass_astral');
   if (astral > 0) {
-    mods.critDamageBonus += astral * 0.12;
-    mods.moveSpeedBonus += astral * 0.04;
+    mods.critDamageBonus += astral * 0.14;
+    mods.moveSpeedBonus += astral * 0.05;
+  }
+  const aether = getSkillRank(player, 'wz_pass_aether');
+  if (aether > 0) {
+    mods.shieldPowerPct += aether * 0.1;
+    mods.maxMpFlat += aether * 35;
+  }
+  const insight = getSkillRank(player, 'wz_pass_insight');
+  if (insight > 0) {
+    mods.magicFlat += insight * 6;
+    mods.cooldownReduction += insight * 0.04;
+  }
+  const celestial = getSkillRank(player, 'wz_pass_celestial');
+  if (celestial > 0) {
+    mods.magicFlat += celestial * 7;
+    mods.critDamageBonus += celestial * 0.12;
+  }
+  const conduit = getSkillRank(player, 'wz_pass_conduit');
+  if (conduit > 0) {
+    mods.maxMpFlat += conduit * 40;
+    mods.critFlat += conduit * 4;
   }
 
-  // Ranger passives
+  // Bowman 1st Job passives
   const deadeye = getSkillRank(player, 'rg_pass_deadeye');
   if (deadeye > 0) {
-    mods.attackFlat += deadeye * 5;
-    mods.critFlat += deadeye * 4;
+    mods.attackFlat += deadeye * 7;
+    mods.critFlat += deadeye * 5;
   }
   const quiver = getSkillRank(player, 'rg_pass_quiver');
   if (quiver > 0) {
-    mods.speedFlat += quiver * 6;
-    mods.moveSpeedBonus += quiver * 0.04;
+    mods.speedFlat += quiver * 8;
+    mods.moveSpeedBonus += quiver * 0.05;
   }
   const predator = getSkillRank(player, 'rg_pass_predator');
   if (predator > 0) {
-    mods.lifeLeechOnCrit += predator * 0.04;
-    mods.maxHpFlat += predator * 22;
+    mods.lifeLeechOnCrit += predator * 0.05;
+    mods.maxHpFlat += predator * 30;
+  }
+  const verdant = getSkillRank(player, 'rg_pass_verdant');
+  if (verdant > 0) {
+    mods.maxHpFlat += verdant * 32;
+    mods.healPowerPct += verdant * 0.1;
+  }
+  const windborn = getSkillRank(player, 'rg_pass_windborn');
+  if (windborn > 0) {
+    mods.moveSpeedBonus += windborn * 0.04;
+    mods.cooldownReduction += windborn * 0.05;
+  }
+  const hawkeye = getSkillRank(player, 'rg_pass_hawkeye');
+  if (hawkeye > 0) {
+    mods.attackFlat += hawkeye * 6;
+    mods.critDamageBonus += hawkeye * 0.14;
+  }
+
+  // 2nd Job passives
+  const pldLight = getSkillRank(player, 'pld_pass_light');
+  if (pldLight > 0) {
+    mods.attackFlat += pldLight * 8;
+    mods.healPowerPct += pldLight * 0.12;
+  }
+  const pldBulwark = getSkillRank(player, 'pld_pass_bulwark');
+  if (pldBulwark > 0) {
+    mods.defenseFlat += pldBulwark * 10;
+    mods.maxHpFlat += pldBulwark * 60;
+  }
+  const bskRage = getSkillRank(player, 'bsk_pass_rage');
+  if (bskRage > 0) {
+    mods.attackFlat += bskRage * 10;
+    mods.critDamageBonus += bskRage * 0.14;
+  }
+  const bskCarnage = getSkillRank(player, 'bsk_pass_carnage');
+  if (bskCarnage > 0) {
+    mods.critFlat += bskCarnage * 6;
+    mods.speedFlat += bskCarnage * 8;
+  }
+  const pyroCinder = getSkillRank(player, 'pyro_pass_cinder');
+  if (pyroCinder > 0) {
+    mods.magicFlat += pyroCinder * 10;
+    mods.critDamageBonus += pyroCinder * 0.14;
+  }
+  const pyroIgnite = getSkillRank(player, 'pyro_pass_ignite');
+  if (pyroIgnite > 0) {
+    mods.critFlat += pyroIgnite * 6;
+    mods.cooldownReduction += pyroIgnite * 0.05;
+  }
+  const cryoWinter = getSkillRank(player, 'cryo_pass_winter');
+  if (cryoWinter > 0) {
+    mods.magicFlat += cryoWinter * 10;
+    mods.aoeRadiusBonus += cryoWinter * 0.25;
+  }
+  const cryoGlacier = getSkillRank(player, 'cryo_pass_glacier');
+  if (cryoGlacier > 0) {
+    mods.shieldPowerPct += cryoGlacier * 0.12;
+    mods.maxMpFlat += cryoGlacier * 55;
+  }
+  const snpPrec = getSkillRank(player, 'snp_pass_precision');
+  if (snpPrec > 0) {
+    mods.attackFlat += snpPrec * 10;
+    mods.critDamageBonus += snpPrec * 0.15;
+  }
+  const snpReach = getSkillRank(player, 'snp_pass_reach');
+  if (snpReach > 0) {
+    mods.attackRangeBonus += snpReach * 0.4;
+    mods.critFlat += snpReach * 5;
+  }
+  const wrdVenom = getSkillRank(player, 'wrd_pass_venom');
+  if (wrdVenom > 0) {
+    mods.speedFlat += wrdVenom * 8;
+    mods.attackFlat += wrdVenom * 8;
+  }
+  const wrdStalker = getSkillRank(player, 'wrd_pass_stalker');
+  if (wrdStalker > 0) {
+    mods.moveSpeedBonus += wrdStalker * 0.05;
+    mods.lifeLeechOnCrit += wrdStalker * 0.05;
   }
 
   // 2nd Job Advancement bonuses
@@ -1038,3 +2791,4 @@ export function computeTalentModifiers(
   mods.cooldownReduction = Math.min(0.45, Math.max(0, mods.cooldownReduction));
   return mods;
 }
+
