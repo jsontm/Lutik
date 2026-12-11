@@ -7631,21 +7631,21 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
               ${branchPillHtml}
             </div>
             <div class="ability-tree-stage">
-              <svg class="ability-tree-edges" viewBox="0 0 160 206" preserveAspectRatio="none" aria-hidden="true">
-                <path class="tree-edge ${stemTopState}" d="M 80 28 L 80 71" />
-                <path class="tree-edge ${forkLeftState}" d="M 80 71 C 80 86, 40 78, 40 103" />
-                <path class="tree-edge ${forkRightState}" d="M 80 71 C 80 86, 120 78, 120 103" />
-                <line class="tree-edge-or-line" x1="60" y1="103" x2="100" y2="103" />
-                <path class="tree-edge tree-edge-bypass ${spineBypassState}" d="M 80 71 L 80 140" />
-                <path class="tree-edge ${mergeLeftState}" d="M 40 103 C 40 130, 80 124, 80 140" />
-                <path class="tree-edge ${mergeRightState}" d="M 120 103 C 120 130, 80 124, 80 140" />
-                <path class="tree-edge ${stemBottomState}" d="M 80 140 L 80 176" />
+              <svg class="ability-tree-edges" viewBox="0 0 160 220" preserveAspectRatio="none" aria-hidden="true">
+                <path class="tree-edge ${stemTopState}" d="M 80 29 L 80 72" />
+                <path class="tree-edge ${forkLeftState}" d="M 80 72 C 80 86, 40 78, 40 100" />
+                <path class="tree-edge ${forkRightState}" d="M 80 72 C 80 86, 120 78, 120 100" />
+                <line class="tree-edge-or-line" x1="60" y1="100" x2="100" y2="100" />
+                <path class="tree-edge tree-edge-bypass ${spineBypassState}" d="M 80 72 L 80 138" />
+                <path class="tree-edge ${mergeLeftState}" d="M 40 100 C 40 126, 80 122, 80 138" />
+                <path class="tree-edge ${mergeRightState}" d="M 120 100 C 120 126, 80 122, 80 138" />
+                <path class="tree-edge ${stemBottomState}" d="M 80 138 L 80 170" />
               </svg>
-              <span class="tree-or-pill" style="left:50%; top:50%;">OR</span>
-              ${mastery ? renderTreeNode(mastery, 50, 13.5) : ''}
-              ${mutLeft ? renderTreeNode(mutLeft, 25, 50) : ''}
-              ${mutRight ? renderTreeNode(mutRight, 75, 50) : ''}
-              ${passive ? renderTreeNode(passive, 50, 85.5) : ''}
+              <span class="tree-or-pill" style="left:50%; top:45.5%;">OR</span>
+              ${mastery ? renderTreeNode(mastery, 50, 16.5) : ''}
+              ${mutLeft ? renderTreeNode(mutLeft, 25, 49) : ''}
+              ${mutRight ? renderTreeNode(mutRight, 75, 49) : ''}
+              ${passive ? renderTreeNode(passive, 50, 81) : ''}
             </div>
           </div>`;
       })
