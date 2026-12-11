@@ -7298,7 +7298,11 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
         </div>
         <div class="tree-tt-pips-row">
           <div class="rank-pips">${pips}</div>
-          ${node.reqBranchPoints > 0 ? `<span class="tree-tt-req${spentInBranch >= node.reqBranchPoints ? ' is-met' : ''}">Req ${node.reqBranchPoints} pt${node.reqBranchPoints === 1 ? '' : 's'} (${spentInBranch}/${node.reqBranchPoints})</span>` : '<span class="tree-tt-req is-met">Base Tier</span>'}
+          <span class="tree-tt-req${spentInBranch >= node.reqBranchPoints ? ' is-met' : ''}">${
+            node.reqBranchPoints > 0
+              ? `1 pt/rank • Req ${node.reqBranchPoints} pt${node.reqBranchPoints === 1 ? '' : 's'} (${spentInBranch}/${node.reqBranchPoints})`
+              : '1 pt/rank • Base Tier'
+          }</span>
         </div>
         <div class="equip-tooltip-stats">${esc(node.description)}</div>
         ${rival ? `<div class="tree-tt-exclusive-note">Exclusive choice with <strong>${esc(rival.name)}</strong></div>` : ''}
@@ -7310,7 +7314,7 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
                 ? `<span class="skill-node-state state-locked">EXCLUSIVE • LOCKED</span>`
                 : check.ok
                   ? `<button type="button" class="btn-primary btn-xs" data-alloc-sp="${node.id}">${
-                      node.kind === 'mutator' ? 'Unlock Mutator (1 Pt)' : `+1 Rank (${unspentSp} pt${unspentSp === 1 ? '' : 's'} left)`
+                      node.kind === 'mutator' ? 'Unlock Mutator (1 Pt)' : `+1 Rank • 1 Pt (${unspentSp} left)`
                     }</button>`
                   : `<span class="tree-tt-lock-reason">${esc(check.reason ?? 'Requirements not met')}</span>`
           }
@@ -7460,9 +7464,7 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
                 <path class="tree-edge ${mergeRightState}" d="M 120 103 C 120 130, 80 124, 80 140" />
                 <path class="tree-edge ${stemBottomState}" d="M 80 140 L 80 176" />
               </svg>
-              <span class="tree-gate-pill${spentInBranch >= 1 ? ' is-met' : ''}" style="left:50%; top:35.5%;">1pt</span>
               <span class="tree-or-pill" style="left:50%; top:50%;">OR</span>
-              <span class="tree-gate-pill${spentInBranch >= 2 ? ' is-met' : ''}" style="left:50%; top:68%;">2pt</span>
               ${mastery ? renderTreeNode(mastery, 50, 13.5) : ''}
               ${mutLeft ? renderTreeNode(mutLeft, 25, 50) : ''}
               ${mutRight ? renderTreeNode(mutRight, 75, 50) : ''}
