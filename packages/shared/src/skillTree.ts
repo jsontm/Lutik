@@ -260,24 +260,23 @@ export interface SkillBranchMeta {
   id: string;
   classId: ClassId;
   name: string;
-  subtitle: string;
   accent: string;
   spellId: string;
 }
 
 export const SKILL_BRANCHES: SkillBranchMeta[] = [
   // Knight
-  { id: 'kn_vanguard', classId: 'knight', name: 'Vanguard', subtitle: 'Aegis Wave', accent: '#f2c15a', spellId: 'knight_aegis_strike' },
-  { id: 'kn_bastion', classId: 'knight', name: 'Bastion', subtitle: 'Shield Block', accent: '#6bb8ff', spellId: 'knight_shield_block' },
-  { id: 'kn_zeal', classId: 'knight', name: 'Zeal', subtitle: 'Radiant Cleave', accent: '#ff8a5b', spellId: 'knight_radiant_cleave' },
+  { id: 'kn_vanguard', classId: 'knight', name: 'Aegis Wave', accent: '#f2c15a', spellId: 'knight_aegis_strike' },
+  { id: 'kn_bastion', classId: 'knight', name: 'Shield Block', accent: '#6bb8ff', spellId: 'knight_shield_block' },
+  { id: 'kn_zeal', classId: 'knight', name: 'Radiant Cleave', accent: '#ff8a5b', spellId: 'knight_radiant_cleave' },
   // Wizard
-  { id: 'wz_arcana', classId: 'wizard', name: 'Arcana', subtitle: 'Arcane Bolt', accent: '#63b8ff', spellId: 'wizard_arcane_bolt' },
-  { id: 'wz_rime', classId: 'wizard', name: 'Rime', subtitle: 'Frost Orb', accent: '#8ce3ff', spellId: 'wizard_frost_nova' },
-  { id: 'wz_phase', classId: 'wizard', name: 'Phase', subtitle: 'Arcane Blink', accent: '#c084fc', spellId: 'wizard_blink' },
+  { id: 'wz_arcana', classId: 'wizard', name: 'Arcane Bolt', accent: '#63b8ff', spellId: 'wizard_arcane_bolt' },
+  { id: 'wz_rime', classId: 'wizard', name: 'Frost Orb', accent: '#8ce3ff', spellId: 'wizard_frost_nova' },
+  { id: 'wz_phase', classId: 'wizard', name: 'Arcane Blink', accent: '#c084fc', spellId: 'wizard_blink' },
   // Ranger
-  { id: 'rg_marksman', classId: 'ranger', name: 'Marksman', subtitle: 'Piercing Shot', accent: '#7ae08f', spellId: 'ranger_piercing_shot' },
-  { id: 'rg_tempest', classId: 'ranger', name: 'Tempest', subtitle: 'Arrow Volley', accent: '#a3e670', spellId: 'ranger_volley' },
-  { id: 'rg_wildcraft', classId: 'ranger', name: 'Wildcraft', subtitle: 'Dodge Roll', accent: '#4de3c1', spellId: 'ranger_dodge_roll' }
+  { id: 'rg_marksman', classId: 'ranger', name: 'Piercing Shot', accent: '#7ae08f', spellId: 'ranger_piercing_shot' },
+  { id: 'rg_tempest', classId: 'ranger', name: 'Arrow Volley', accent: '#a3e670', spellId: 'ranger_volley' },
+  { id: 'rg_wildcraft', classId: 'ranger', name: 'Dodge Roll', accent: '#4de3c1', spellId: 'ranger_dodge_roll' }
 ];
 
 export type SkillNodeKind = 'mastery' | 'mutator' | 'passive';

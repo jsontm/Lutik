@@ -14776,24 +14776,11 @@ button {
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 
-.ability-tree-branch-titles {
+.ability-tree-branch-title {
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-}
-
-.ability-tree-branch-titles strong {
   font-size: 0.74rem;
   letter-spacing: 0.02em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ability-tree-branch-titles span {
-  font-size: 0.61rem;
-  color: var(--ink-muted);
+  line-height: 1.2;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -15148,15 +15135,11 @@ button {
 }
 
 #game-screen.is-phone-compact .ability-tree-branch-head {
-  padding: 3px 6px;
+  padding: 4px 6px;
 }
 
-#game-screen.is-phone-compact .ability-tree-branch-titles strong {
-  font-size: 0.68rem;
-}
-
-#game-screen.is-phone-compact .ability-tree-branch-titles span {
-  font-size: 0.55rem;
+#game-screen.is-phone-compact .ability-tree-branch-title {
+  font-size: 0.66rem;
 }
 
 #game-screen.is-phone-compact .ability-tree-stage {

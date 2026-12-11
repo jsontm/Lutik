@@ -7447,10 +7447,7 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
         return `
           <div class="ability-tree-branch" style="--branch-accent:${br.accent};">
             <div class="ability-tree-branch-head">
-              <div class="ability-tree-branch-titles">
-                <strong style="color:${br.accent}">${esc(br.name)}</strong>
-                <span>${esc(br.subtitle)}</span>
-              </div>
+              <strong class="ability-tree-branch-title" style="color:${br.accent}">${esc(br.name)}</strong>
               <span class="branch-pts-pill">${spentInBranch}</span>
             </div>
             <div class="ability-tree-stage">
