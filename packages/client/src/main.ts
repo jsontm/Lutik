@@ -5660,7 +5660,7 @@ function refreshOpenModalIfChanged(): void {
   }
   if (has('party')) {
     parts.push(
-      `pty:${selfPlayer.partyId ?? ''}:${selfPlayer.bestTrialWave ?? 0}:${currentParties.map((p) => `${p.id}:${p.members.length}:${p.readyCheck?.expiresAt ?? 0}`).join(',')}:${pendingPartyInvites.length}:${(currentSnapshot?.players ?? []).map((p) => p.id).join(',')}`
+      `pty:${selfPlayer.partyId ?? ''}:${selfPlayer.bestTrialWave ?? 0}:${currentParties.map((p) => `${p.id}:${p.members.length}:${p.readyCheck?.expiresAt ?? 0}:${p.lfg ? `${p.lfg.activity}:${p.lfg.minLevel}:${p.lfg.postedAt}` : ''}`).join(',')}:${pendingPartyInvites.length}:${(currentSnapshot?.players ?? []).map((p) => p.id).join(',')}`
     );
   }
   if (has('guild')) {

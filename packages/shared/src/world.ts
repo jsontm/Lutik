@@ -253,6 +253,7 @@ import {
   type CoreStatKey,
   type DailyBountyMetric,
   type DamageSkinId,
+  type LfgActivityId,
   type DiaryStats,
   type Direction,
   type EliteAffixId,
@@ -1349,6 +1350,9 @@ export class GameWorld {
         return;
       case 'party_ready_check_respond':
         this.handlePartyReadyCheckRespond(sp, Boolean(msg.ready), nowMs);
+        return;
+      case 'party_set_lfg':
+        this.handlePartySetLfg(sp, msg.lfg, nowMs);
         return;
       case 'guild_create':
         this.handleGuildCreate(sp, msg.name, msg.tag, msg.emblem, msg.color, nowMs);
@@ -8749,7 +8753,7 @@ export class GameWorld {
     sp.send({ type: 'toast', text: `Created party "${name}".`, tone: 'success' });
   }
 
-  private handlePartyJoin(sp: ServerPlayer, partyId: string): void {
+  private handlePartyJoin(sp: ServerPlayer, partyId: string, bypassMinLevel = false): void {
     const party = this.parties.get(partyId);
     if (!party) {
       sp.send({ type: 'toast', text: 'Party no longer exists.', tone: 'warning' });
@@ -8760,6 +8764,14 @@ export class GameWorld {
     }
     if (party.members.length >= MAX_PARTY_SIZE) {
       sp.send({ type: 'toast', text: `Party is full (${MAX_PARTY_SIZE}/${MAX_PARTY_SIZE}).`, tone: 'warning' });
+      return;
+    }
+    if (!bypassMinLevel && party.lfg && sp.state.level < party.lfg.minLevel) {
+      sp.send({
+        type: 'toast',
+        text: `This Party Finder listing requires Lv.${party.lfg.minLevel}+ (you are Lv.${sp.state.level}).`,
+        tone: 'warning'
+      });
       return;
     }
     this.leavePartyInternal(sp);
@@ -8779,6 +8791,56 @@ export class GameWorld {
         tone: 'info'
       });
     }
+  }
+
+  private handlePartySetLfg(
+    sp: ServerPlayer,
+    lfg: { activity: LfgActivityId; minLevel?: number; note?: string } | null,
+    nowMs: number
+  ): void {
+    const validActivities = new Set<LfgActivityId>(['pq', 'rift', 'trial', 'world_boss', 'open_world']);
+    if (!lfg) {
+      const party = sp.state.partyId ? this.parties.get(sp.state.partyId) : undefined;
+      if (!party) return;
+      if (party.leaderId !== sp.state.id) {
+        sp.send({ type: 'toast', text: 'Only the Party Leader can remove the Party Finder listing.', tone: 'warning' });
+        return;
+      }
+      party.lfg = null;
+      sp.send({ type: 'toast', text: 'Removed group from Party Finder.', tone: 'info' });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+
+    if (!validActivities.has(lfg.activity)) {
+      sp.send({ type: 'toast', text: 'Choose a valid Party Finder activity.', tone: 'warning' });
+      return;
+    }
+
+    if (!sp.state.partyId || !this.parties.has(sp.state.partyId)) {
+      this.handlePartyCreate(sp);
+    }
+    const party = sp.state.partyId ? this.parties.get(sp.state.partyId) : undefined;
+    if (!party) return;
+    if (party.leaderId !== sp.state.id) {
+      sp.send({ type: 'toast', text: 'Only the Party Leader can post to Party Finder.', tone: 'warning' });
+      return;
+    }
+
+    const minLevel = Math.max(1, Math.min(60, Math.floor(Number(lfg.minLevel) || 1)));
+    const note = String(lfg.note ?? '')
+      .replace(/[\r\n]+/g, ' ')
+      .trim()
+      .slice(0, 60);
+
+    party.lfg = {
+      activity: lfg.activity,
+      minLevel,
+      note,
+      postedAt: nowMs
+    };
+    sp.send({ type: 'toast', text: `Listed "${party.name}" on Party Finder!`, tone: 'success' });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
   private findOnlinePlayerByName(rawName: string): ServerPlayer | null {
@@ -8885,7 +8947,7 @@ export class GameWorld {
       return;
     }
 
-    this.handlePartyJoin(sp, partyId);
+    this.handlePartyJoin(sp, partyId, true);
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 

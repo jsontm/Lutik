@@ -15848,6 +15848,67 @@ button {
   right: calc(10px + var(--safe-right));
 }
 
+/* Party Finder (LFG Board) */
+.lfg-form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lfg-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.lfg-select,
+.lfg-level-input,
+.lfg-note-input {
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 215, 130, 0.28);
+  background: rgba(12, 10, 8, 0.72);
+  color: var(--ink-main, #f5efe0);
+  font-size: 0.74rem;
+  padding: 0 8px;
+  outline: none;
+}
+
+.lfg-select:focus,
+.lfg-level-input:focus,
+.lfg-note-input:focus {
+  border-color: var(--gold-bright, #f5c542);
+}
+
+.lfg-level-input {
+  width: 68px;
+}
+
+.lfg-note-input {
+  flex: 1 1 160px;
+  min-width: 120px;
+}
+
+.lfg-activity-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(30, 41, 59, 0.78);
+  color: #e2e8f0;
+}
+
+.lfg-activity-pill.is-pq { border-color: #38bdf8; color: #7dd3fc; background: rgba(14, 116, 144, 0.28); }
+.lfg-activity-pill.is-rift { border-color: #a855f7; color: #e9d5ff; background: rgba(107, 33, 168, 0.3); }
+.lfg-activity-pill.is-trial { border-color: #f97316; color: #fed7aa; background: rgba(154, 52, 18, 0.32); }
+.lfg-activity-pill.is-world_boss { border-color: #ef4444; color: #fecaca; background: rgba(153, 27, 27, 0.32); }
+.lfg-activity-pill.is-open_world { border-color: #4ade80; color: #bbf7d0; background: rgba(22, 101, 52, 0.3); }
+
 [hidden] {
   display: none !important;
 }

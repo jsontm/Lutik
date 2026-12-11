@@ -941,12 +941,22 @@ export interface PartyReadyCheckState {
   responses: Record<string, 'pending' | 'ready' | 'declined'>;
 }
 
+export type LfgActivityId = 'pq' | 'rift' | 'trial' | 'world_boss' | 'open_world';
+
+export interface PartyLfgListing {
+  activity: LfgActivityId;
+  minLevel: number;
+  note: string;
+  postedAt: number;
+}
+
 export interface PartyState {
   id: string;
   name: string;
   leaderId: string;
   members: PartyMemberSummary[];
   readyCheck?: PartyReadyCheckState | null;
+  lfg?: PartyLfgListing | null;
 }
 
 export interface PendingPartyInvite {
@@ -1484,6 +1494,10 @@ export type ClientMessage =
   | { type: 'party_leave' }
   | { type: 'party_ready_check_start'; activity?: PartyReadyCheckActivity }
   | { type: 'party_ready_check_respond'; ready: boolean }
+  | {
+      type: 'party_set_lfg';
+      lfg: { activity: LfgActivityId; minLevel?: number; note?: string } | null;
+    }
   | { type: 'guild_create'; name: string; tag: string; emblem?: GuildEmblem; color?: string }
   | { type: 'guild_invite'; targetName: string }
   | { type: 'guild_respond_invite'; guildId: string; accept: boolean }

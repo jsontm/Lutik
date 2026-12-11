@@ -25,6 +25,8 @@ export interface WorldBuildingPlacement {
   h: number;
   hasChimneySmoke?: boolean;
   hasArcaneSparks?: boolean;
+  signLabel?: string;
+  signAccent?: string;
 }
 
 export type PropKind =
@@ -79,17 +81,17 @@ export interface SceneryAtlas {
  * Every building has an enterable doorway portal right beneath its arched door!
  */
 export const VALENHOLD_BUILDINGS: WorldBuildingPlacement[] = [
-  { kind: 'cottage_bank', x: 7, y: 10, w: 5, h: 2 },
-  { kind: 'cottage_forge', x: 13, y: 4, w: 3, h: 2, hasChimneySmoke: true },
-  { kind: 'cottage_thatch', x: 20, y: 3, w: 3, h: 2 },
-  { kind: 'cottage_sanctuary', x: 28, y: 4, w: 3, h: 2 },
-  { kind: 'tower_wizard', x: 37, y: 3, w: 3, h: 2, hasArcaneSparks: true },
-  { kind: 'cottage_pet_sanctuary', x: 5, y: 19, w: 3, h: 2 },
-  { kind: 'cottage_shop', x: 27, y: 19, w: 3, h: 2 },
-  { kind: 'cottage_salon', x: 13, y: 21, w: 3, h: 2 },
-  { kind: 'cottage_library', x: 28, y: 26, w: 3, h: 2 },
-  { kind: 'fortress_knight', x: 34, y: 19, w: 4, h: 2 },
-  { kind: 'tower_archery', x: 38, y: 25, w: 3, h: 2 }
+  { kind: 'cottage_bank', x: 7, y: 10, w: 5, h: 2, signLabel: 'Royal Bank', signAccent: '#f5c542' },
+  { kind: 'cottage_forge', x: 13, y: 4, w: 3, h: 2, hasChimneySmoke: true, signLabel: 'Forge', signAccent: '#fb923c' },
+  { kind: 'cottage_thatch', x: 20, y: 3, w: 3, h: 2, hasChimneySmoke: true, signLabel: 'Guild Hall', signAccent: '#fde68a' },
+  { kind: 'cottage_sanctuary', x: 28, y: 4, w: 3, h: 2, signLabel: 'Healer', signAccent: '#6ee787' },
+  { kind: 'tower_wizard', x: 37, y: 3, w: 3, h: 2, hasArcaneSparks: true, signLabel: 'Arcane Tower', signAccent: '#a78bfa' },
+  { kind: 'cottage_pet_sanctuary', x: 5, y: 19, w: 3, h: 2, signLabel: 'Pet Sanctuary', signAccent: '#86efac' },
+  { kind: 'cottage_shop', x: 27, y: 19, w: 3, h: 2, hasChimneySmoke: true, signLabel: 'Provisioner', signAccent: '#fbbf24' },
+  { kind: 'cottage_salon', x: 13, y: 21, w: 3, h: 2, signLabel: 'Boutique', signAccent: '#f472b6' },
+  { kind: 'cottage_library', x: 28, y: 26, w: 3, h: 2, signLabel: 'Grand Library', signAccent: '#7dd3fc' },
+  { kind: 'fortress_knight', x: 34, y: 19, w: 4, h: 2, signLabel: 'Knight Fortress', signAccent: '#f87171' },
+  { kind: 'tower_archery', x: 38, y: 25, w: 3, h: 2, signLabel: 'Archery Tower', signAccent: '#4ade80' }
 ];
 
 /**

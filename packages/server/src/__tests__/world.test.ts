@@ -8170,6 +8170,67 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(multiCheck.levelMet).toBe(false);
     expect(multiCheck.reasons.length).toBe(3);
   });
+
+  it('supports Party Finder (LFG) posting with auto-party creation, min-level gating, 1-tap join, and unlisting', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const leaderMsgs: ServerMessage[] = [];
+    const lowMsgs: ServerMessage[] = [];
+    const highMsgs: ServerMessage[] = [];
+
+    const leader = await world.addPlayer('LfgLeader', 'knight', (m) => leaderMsgs.push(m));
+    const lowHero = await world.addPlayer('LfgLow', 'wizard', (m) => lowMsgs.push(m));
+    const highHero = await world.addPlayer('LfgHigh', 'ranger', (m) => highMsgs.push(m));
+
+    let s = 0;
+    while (leader.level < 12 && s++ < 40) grantCharacterXp(leader, leader.xpToNext);
+    while (highHero.level < 12 && s++ < 80) grantCharacterXp(highHero, highHero.xpToNext);
+
+    // Solo player posting to Party Finder auto-creates a party and publishes the LFG listing
+    world.handleMessage(
+      leader.id,
+      { type: 'party_set_lfg', lfg: { activity: 'rift', minLevel: 10, note: 'Fast Tier 1 Rift' } },
+      5000
+    );
+    expect(leader.partyId).toBeTruthy();
+    const postedState = [...leaderMsgs].reverse().find((m) => m.type === 'state');
+    const listedParty =
+      postedState && postedState.type === 'state'
+        ? postedState.parties.find((p) => p.id === leader.partyId)
+        : undefined;
+    expect(listedParty?.lfg?.activity).toBe('rift');
+    expect(listedParty?.lfg?.minLevel).toBe(10);
+    expect(listedParty?.lfg?.note).toBe('Fast Tier 1 Rift');
+
+    // Lv.1 player is blocked from joining a Lv.10+ LFG listing
+    world.handleMessage(lowHero.id, { type: 'party_join', partyId: leader.partyId! }, 5100);
+    expect(lowHero.partyId).toBeNull();
+    expect(
+      lowMsgs.some((m) => m.type === 'toast' && m.text.includes('requires Lv.10+'))
+    ).toBe(true);
+
+    // Lv.12 player joins seamlessly via 1-tap party_join
+    world.handleMessage(highHero.id, { type: 'party_join', partyId: leader.partyId! }, 5200);
+    expect(highHero.partyId).toBe(leader.partyId);
+
+    // Non-leader cannot unlist; leader can unlist cleanly
+    world.handleMessage(highHero.id, { type: 'party_set_lfg', lfg: null }, 5300);
+    world.tick(5350);
+    const stillListed = [...leaderMsgs].reverse().find((m) => m.type === 'state');
+    expect(
+      stillListed && stillListed.type === 'state'
+        ? stillListed.parties.find((p) => p.id === leader.partyId)?.lfg?.activity
+        : null
+    ).toBe('rift');
+
+    world.handleMessage(leader.id, { type: 'party_set_lfg', lfg: null }, 5400);
+    const unlistedState = [...leaderMsgs].reverse().find((m) => m.type === 'state');
+    expect(
+      unlistedState && unlistedState.type === 'state'
+        ? unlistedState.parties.find((p) => p.id === leader.partyId)?.lfg
+        : 'missing'
+    ).toBeNull();
+  });
 });
 
 

@@ -1795,6 +1795,135 @@ export class WorldRenderer {
               }
               ctx.restore();
             }
+
+            // Crisp hanging building plaque so Valenhold landmarks are immediately legible
+            if (b.signLabel) {
+              ctx.save();
+              const fontSize = Math.max(9, Math.round(ts * 0.22));
+              ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
+              const textW = ctx.measureText(b.signLabel).width;
+              const padX = Math.max(6, Math.round(ts * 0.14));
+              const boxW = Math.ceil(textW + padX * 2);
+              const boxH = Math.ceil(fontSize + 7);
+              const cx = drawX + drawW * 0.5;
+              const bx = Math.round(cx - boxW / 2);
+              const by = Math.round(drawY - boxH * 0.35);
+              ctx.fillStyle = 'rgba(18, 13, 10, 0.84)';
+              ctx.beginPath();
+              ctx.roundRect(bx, by, boxW, boxH, 5);
+              ctx.fill();
+              ctx.strokeStyle = b.signAccent ?? '#f5c542';
+              ctx.lineWidth = 1.25;
+              ctx.stroke();
+              ctx.fillStyle = '#fff8e7';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(b.signLabel, Math.round(cx), Math.round(by + boxH / 2 + 0.5));
+              ctx.restore();
+            }
+          }
+        });
+      }
+
+      // Subtle Fountain Plaza mist & water sparkles
+      yItems.push({
+        sortY: 16.6 * ts,
+        draw: () => {
+          ctx.save();
+          for (let i = 0; i < 8; i++) {
+            const cycle = (now / 1550 + i * 0.125) % 1;
+            const ang = i * 0.785 + Math.sin(now * 0.0014 + i) * 0.25;
+            const rad = ts * (0.18 + cycle * 0.52);
+            const sx = 22.0 * ts + Math.cos(ang) * rad;
+            const sy = 15.85 * ts - Math.sin(cycle * Math.PI) * ts * 0.48 + Math.sin(ang) * rad * 0.35;
+            ctx.globalAlpha = Math.sin(cycle * Math.PI) * 0.82;
+            ctx.fillStyle = i % 2 === 0 ? '#e0f2fe' : '#7dd3fc';
+            const sz = i % 3 === 0 ? 3 : 2;
+            ctx.fillRect(Math.round(sx), Math.round(sy), sz, sz);
+          }
+          ctx.restore();
+        }
+      });
+
+      // Ambient patrolling Valenhold Town Guards walking peaceful loops around Fountain Plaza & Royal Bank Square
+      const patrolLoops: Array<{
+        waypoints: Array<[number, number]>;
+        periodMs: number;
+        phaseOffset: number;
+        cloak: string;
+      }> = [
+        {
+          waypoints: [
+            [18.4, 13.4],
+            [25.6, 13.4],
+            [25.6, 18.6],
+            [18.4, 18.6]
+          ],
+          periodMs: 26_000,
+          phaseOffset: 0,
+          cloak: '#b91c1c'
+        },
+        {
+          waypoints: [
+            [6.4, 13.2],
+            [12.8, 13.2],
+            [12.8, 17.6],
+            [6.4, 17.6]
+          ],
+          periodMs: 22_000,
+          phaseOffset: 0.45,
+          cloak: '#1d4ed8'
+        }
+      ];
+      for (const patrol of patrolLoops) {
+        const pts = patrol.waypoints;
+        const tNorm = ((now / patrol.periodMs + patrol.phaseOffset) % 1) * pts.length;
+        const segIdx = Math.floor(tNorm) % pts.length;
+        const segT = tNorm - Math.floor(tNorm);
+        const p0 = pts[segIdx];
+        const p1 = pts[(segIdx + 1) % pts.length];
+        // Brief 12% pause at each corner before turning
+        const moveT = segT < 0.12 ? 0 : (segT - 0.12) / 0.88;
+        const gx = p0[0] + (p1[0] - p0[0]) * moveT;
+        const gy = p0[1] + (p1[1] - p0[1]) * moveT;
+        const isWalking = segT >= 0.12;
+        const facingLeft = p1[0] < p0[0] - 0.05;
+        yItems.push({
+          sortY: (gy + 0.85) * ts,
+          draw: () => {
+            const px = gx * ts;
+            const py = gy * ts;
+            const bob = isWalking ? Math.abs(Math.sin(now * 0.011)) * 2.5 : 0;
+            const s = ts / 48;
+            this.drawShadow(ctx, px + ts * 0.5, py + ts * 0.88, ts * 0.27);
+            ctx.save();
+            ctx.translate(px + ts * 0.5, py + ts * 0.84 - bob);
+            if (facingLeft) ctx.scale(-1, 1);
+            // Cloak & steel breastplate
+            ctx.fillStyle = patrol.cloak;
+            ctx.fillRect(-7 * s, -18 * s, 14 * s, 13 * s);
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(-5.5 * s, -17 * s, 11 * s, 10 * s);
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(-5.5 * s, -11 * s, 11 * s, 4 * s);
+            // Boots
+            const stride = isWalking ? Math.sin(now * 0.011) * 2.2 * s : 0;
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(-4.5 * s + stride, -5 * s, 3.5 * s, 5 * s);
+            ctx.fillRect(1 * s - stride, -5 * s, 3.5 * s, 5 * s);
+            // Plumed steel helm
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(-5 * s, -26 * s, 10 * s, 9 * s);
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(-2 * s, -22 * s, 6 * s, 2.5 * s);
+            ctx.fillStyle = '#f5c542';
+            ctx.fillRect(-2 * s, -29 * s, 4 * s, 3.5 * s);
+            // Upright spear / halberd
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(6.5 * s, -30 * s, 2 * s, 28 * s);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(5.5 * s, -34 * s, 4 * s, 6 * s);
+            ctx.restore();
           }
         });
       }

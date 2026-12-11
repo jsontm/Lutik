@@ -3936,10 +3936,159 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
   }
 }
 
+let partyModalTab: 'party' | 'lfg' = 'party';
+type LfgActivityKey = 'pq' | 'rift' | 'trial' | 'world_boss' | 'open_world';
+let lfgActivityFilter: 'all' | LfgActivityKey = 'all';
+
+const LFG_ACTIVITY_META: Array<{ id: LfgActivityKey; label: string }> = [
+  { id: 'pq', label: 'Party Quests' },
+  { id: 'rift', label: 'Arcane Rifts' },
+  { id: 'trial', label: 'Endless Trial' },
+  { id: 'world_boss', label: 'World Boss' },
+  { id: 'open_world', label: 'Open World' }
+];
+
 function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
   const { player, parties, pendingPartyInvites, nearbyPlayers } = ctx;
   const myParty = parties.find((p) => p.id === player.partyId) ?? null;
   const isLeader = Boolean(myParty && myParty.leaderId === player.id);
+  const lfgParties = parties
+    .filter((p) => Boolean(p.lfg))
+    .sort((a, b) => (b.lfg?.postedAt ?? 0) - (a.lfg?.postedAt ?? 0));
+
+  const partyTabBarHtml = `
+    <div class="talents-tabs" role="tablist">
+      <button type="button" role="tab" class="talents-tab-btn${partyModalTab === 'party' ? ' active' : ''}" data-party-tab="party">
+        Party &amp; Dungeons
+      </button>
+      <button type="button" role="tab" class="talents-tab-btn${partyModalTab === 'lfg' ? ' active' : ''}" data-party-tab="lfg">
+        Party Finder (${lfgParties.length})
+      </button>
+    </div>
+  `;
+
+  if (partyModalTab === 'lfg') {
+    const canPost = !myParty || isLeader;
+    const myLfg = myParty?.lfg ?? null;
+    const filterPillsHtml = [
+      `<button type="button" class="hs-cat-pill${lfgActivityFilter === 'all' ? ' active' : ''}" data-lfg-filter="all">All (${lfgParties.length})</button>`,
+      ...LFG_ACTIVITY_META.map((a) => {
+        const count = lfgParties.filter((p) => p.lfg?.activity === a.id).length;
+        return `<button type="button" class="hs-cat-pill${lfgActivityFilter === a.id ? ' active' : ''}" data-lfg-filter="${a.id}">${esc(a.label)}${count > 0 ? ` (${count})` : ''}</button>`;
+      })
+    ].join('');
+
+    const visibleListings =
+      lfgActivityFilter === 'all'
+        ? lfgParties
+        : lfgParties.filter((p) => p.lfg?.activity === lfgActivityFilter);
+
+    const listingsHtml =
+      visibleListings.length === 0
+        ? `<div class="pq-card" style="color:var(--ink-muted); font-size:0.78rem;">No open listings match this filter yet. Post your own group above so nearby and online heroes can 1-tap join!</div>`
+        : visibleListings
+            .map((p) => {
+              const lfg = p.lfg!;
+              const actLabel = LFG_ACTIVITY_META.find((a) => a.id === lfg.activity)?.label ?? lfg.activity;
+              const isMine = myParty?.id === p.id;
+              const isFull = p.members.length >= MAX_PARTY_SIZE;
+              const tooLow = !isMine && player.level < lfg.minLevel;
+              const membersPills = p.members
+                .map((m) => {
+                  const subName = m.subClass ? SUBCLASS_DEFS[m.subClass]?.name : CLASS_DEFS[m.classId].name;
+                  return `<span class="item-rarity-pill">${m.id === p.leaderId ? '★ ' : ''}${esc(m.name)} Lv.${m.level} ${esc(subName)}</span>`;
+                })
+                .join('');
+              return `
+                <div class="pq-card" style="border-color:${isMine ? 'var(--gold-bright)' : 'rgba(255,215,130,0.22)'};">
+                  <div class="pq-card-head">
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                      <span class="lfg-activity-pill is-${lfg.activity}">${esc(actLabel)}</span>
+                      <strong>${esc(p.name)}</strong>
+                    </div>
+                    <span class="item-rarity-pill" style="color:${isFull ? '#f87171' : '#6ee787'};">${p.members.length}/${MAX_PARTY_SIZE} • Lv.${lfg.minLevel}+</span>
+                  </div>
+                  ${lfg.note ? `<div class="item-stats-line" style="color:var(--ink-main);">“${esc(lfg.note)}”</div>` : ''}
+                  <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">${membersPills}</div>
+                  <div class="item-actions" style="margin-top:8px;">
+                    ${
+                      isMine
+                        ? isLeader
+                          ? `<button type="button" class="btn-danger btn-xs" id="btn-lfg-unlist-inline">Remove Listing</button>`
+                          : `<span class="item-rarity-pill" style="color:var(--gold-bright);">Your Current Party</span>`
+                        : `<button type="button" class="btn-primary btn-xs" data-lfg-join="${p.id}" ${isFull || tooLow ? 'disabled' : ''}>
+                             ${isFull ? 'Party Full' : tooLow ? `Requires Lv.${lfg.minLevel}+` : 'Join Group'}
+                           </button>`
+                    }
+                  </div>
+                </div>`;
+            })
+            .join('');
+
+    container.innerHTML = `
+      ${partyTabBarHtml}
+      <div class="pq-card lfg-form-card">
+        <div class="pq-card-head">
+          <strong>${myLfg ? 'Manage Your Party Finder Listing' : 'Post a Group to Party Finder'}</strong>
+          ${myLfg ? `<span class="item-rarity-pill" style="color:#6ee787;">Live</span>` : ''}
+        </div>
+        ${
+          canPost
+            ? `
+          <form id="lfg-post-form" class="lfg-form-card">
+            <div class="lfg-form-row">
+              <select id="lfg-activity-select" class="lfg-select" aria-label="Activity">
+                ${LFG_ACTIVITY_META.map(
+                  (a) =>
+                    `<option value="${a.id}"${(myLfg?.activity ?? 'pq') === a.id ? ' selected' : ''}>${esc(a.label)}</option>`
+                ).join('')}
+              </select>
+              <input id="lfg-min-level" class="lfg-level-input" type="number" min="1" max="60" value="${myLfg?.minLevel ?? Math.max(1, player.level - 3)}" title="Minimum Level" placeholder="Min Lv" />
+              <input id="lfg-note-input" class="lfg-note-input" type="text" maxlength="60" placeholder="Note (e.g. Fast Rift Tier 2, Need Tank)..." value="${esc(myLfg?.note ?? '')}" />
+            </div>
+            <div class="item-actions" style="margin:0;">
+              <button type="submit" class="btn-primary btn-xs">${myLfg ? 'Update Listing' : 'Post to Party Finder'}</button>
+              ${myLfg ? `<button type="button" class="btn-danger btn-xs" id="btn-lfg-unlist">Unlist</button>` : ''}
+            </div>
+          </form>`
+            : `<div class="item-stats-line">Only the Party Leader can post or update your party’s listing.</div>`
+        }
+      </div>
+      <div class="hs-cat-group">${filterPillsHtml}</div>
+      <div style="display:flex; flex-direction:column; gap:8px;">${listingsHtml}</div>
+    `;
+
+    container.querySelectorAll<HTMLButtonElement>('[data-party-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        partyModalTab = btn.dataset.partyTab === 'lfg' ? 'lfg' : 'party';
+        renderPartyAndPq(container, ctx);
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-lfg-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        lfgActivityFilter = (btn.dataset.lfgFilter as 'all' | LfgActivityKey) ?? 'all';
+        renderPartyAndPq(container, ctx);
+      });
+    });
+    container.querySelector<HTMLFormElement>('#lfg-post-form')?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const actEl = container.querySelector<HTMLSelectElement>('#lfg-activity-select');
+      const lvEl = container.querySelector<HTMLInputElement>('#lfg-min-level');
+      const noteEl = container.querySelector<HTMLInputElement>('#lfg-note-input');
+      const activity = (actEl?.value as LfgActivityKey) ?? 'pq';
+      const minLevel = Math.max(1, Math.min(60, Math.floor(Number(lvEl?.value) || 1)));
+      const note = noteEl?.value.trim() ?? '';
+      ctx.send({ type: 'party_set_lfg', lfg: { activity, minLevel, note } });
+    });
+    const unlistHandler = () => ctx.send({ type: 'party_set_lfg', lfg: null });
+    container.querySelector('#btn-lfg-unlist')?.addEventListener('click', unlistHandler);
+    container.querySelector('#btn-lfg-unlist-inline')?.addEventListener('click', unlistHandler);
+    container.querySelectorAll<HTMLButtonElement>('[data-lfg-join]').forEach((btn) => {
+      btn.addEventListener('click', () => ctx.send({ type: 'party_join', partyId: btn.dataset.lfgJoin! }));
+    });
+    return;
+  }
+
   const currentSizeInZone = myParty
     ? myParty.members.filter((m) => m.zoneId === player.zoneId).length
     : 1;
@@ -4232,6 +4381,7 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
     </div>`;
 
   container.innerHTML = `
+    ${partyTabBarHtml}
     <div>
       <h3 class="section-heading">Your Party</h3>
       ${incomingInvitesHtml}
@@ -4261,6 +4411,13 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
       <div class="shop-grid">${pqShopHtml}</div>
     </div>
   `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-party-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      partyModalTab = btn.dataset.partyTab === 'lfg' ? 'lfg' : 'party';
+      renderPartyAndPq(container, ctx);
+    });
+  });
 
   container.querySelector('#btn-party-ready-check')?.addEventListener('click', () => {
     ctx.send({ type: 'party_ready_check_start', activity: { kind: 'general', label: 'Party Ready Check' } });
