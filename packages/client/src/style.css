@@ -9555,8 +9555,9 @@ button {
 .signpost-popover {
   --sign-accent: #facc15;
   position: fixed;
-  left: 50%;
-  top: 76px;
+  left: 0;
+  top: 0;
+  will-change: transform;
   width: min(256px, calc(100vw - 24px));
   pointer-events: auto;
   padding: 8px 10px;

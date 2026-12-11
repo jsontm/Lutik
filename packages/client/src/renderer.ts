@@ -176,6 +176,12 @@ export class WorldRenderer {
   private localFacing: 'left' | 'right' | null = null;
   private facingCandidateId: string | null = null;
   private selectedSignpostPortalId: string | null = null;
+  private lastCanvasLeft = 0;
+  private lastCanvasTop = 0;
+  private lastOffsetX = 0;
+  private lastOffsetY = 0;
+  private hasRenderTransform = false;
+  private onFrameRendered: (() => void) | null = null;
 
   public map: ZoneMapData | null = null;
   public self: PlayerState | null = null;
@@ -571,11 +577,16 @@ export class WorldRenderer {
     audio.playEmotePop();
   }
 
+  setOnFrameRendered(cb: (() => void) | null): void {
+    this.onFrameRendered = cb;
+  }
+
   start(): void {
     if (this.rafId !== null) return;
     this.lastFrameTime = performance.now();
     const loop = (now: number) => {
       this.render(now);
+      this.onFrameRendered?.();
       this.rafId = requestAnimationFrame(loop);
     };
     this.rafId = requestAnimationFrame(loop);
@@ -787,9 +798,15 @@ export class WorldRenderer {
     if (!portal || portal.style === 'boat' || (portal.style === 'door' && this.map.isInterior)) return null;
     const sp = getPortalSignpostPos(this.map, portal);
     const ts = this.tileSize;
+    const worldPxX = Math.round(sp.x * ts);
+    const worldPxY = Math.round(sp.y * ts) - 0.55 * ts;
+    if (this.hasRenderTransform) {
+      return {
+        x: this.lastCanvasLeft + worldPxX + this.lastOffsetX,
+        y: this.lastCanvasTop + worldPxY + this.lastOffsetY
+      };
+    }
     const rect = this.canvas.getBoundingClientRect();
-    const worldPxX = sp.x * ts;
-    const worldPxY = (sp.y - 0.55) * ts;
     return {
       x: rect.left + worldPxX - (this.camX - rect.width / 2),
       y: rect.top + worldPxY - (this.camY - rect.height / 2)
@@ -846,6 +863,11 @@ export class WorldRenderer {
 
     const offsetX = viewW / 2 - this.camX + shakeX;
     const offsetY = viewH / 2 - this.camY + shakeY;
+    this.lastCanvasLeft = rect.left;
+    this.lastCanvasTop = rect.top;
+    this.lastOffsetX = offsetX;
+    this.lastOffsetY = offsetY;
+    this.hasRenderTransform = true;
 
     ctx.save();
     ctx.translate(offsetX, offsetY);
