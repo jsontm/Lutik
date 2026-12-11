@@ -14858,7 +14858,6 @@ button {
   stroke-dasharray: 3 3;
 }
 
-.tree-gate-pill,
 .tree-or-pill {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -14870,21 +14869,6 @@ button {
   padding: 2px 4px;
   border-radius: 99px;
   z-index: 2;
-}
-
-.tree-gate-pill {
-  color: rgba(203, 213, 225, 0.72);
-  background: rgba(16, 14, 22, 0.94);
-  border: 1px solid rgba(148, 163, 184, 0.35);
-}
-
-.tree-gate-pill.is-met {
-  color: #86efac;
-  background: rgba(16, 52, 30, 0.96);
-  border-color: rgba(74, 222, 128, 0.65);
-}
-
-.tree-or-pill {
   color: #f4b860;
   background: rgba(34, 22, 14, 0.96);
   border: 1px solid rgba(244, 184, 96, 0.5);
@@ -15179,7 +15163,6 @@ button {
   height: 164px;
 }
 
-#game-screen.is-phone-compact .tree-gate-pill,
 #game-screen.is-phone-compact .tree-or-pill {
   font-size: 0.48rem;
   padding: 1px 4px;
