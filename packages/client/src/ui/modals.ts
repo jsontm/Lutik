@@ -1,7 +1,7 @@
 import {
   BASIC_ATTACKS,
   canAllocateSkillNode,
-  checkItemStatRequirements,
+  checkItemEquipRequirements,
   checkQuestRequirements,
   CLASS_DEFS,
   CLOAK_DYE_OPTIONS,
@@ -660,11 +660,13 @@ function getItemClassBadgeMeta(
 function renderItemClassBadge(
   itemOrTemplateId:
     | string
-    | Pick<ItemInstance, 'templateId' | 'classRestriction'>
-    | Pick<ItemTemplate, 'id' | 'classRestriction'>,
-  viewerClassId?: ClassId,
+    | Pick<ItemInstance, 'templateId' | 'kind' | 'slot' | 'classRestriction' | 'requiredJobTier' | 'minLevel' | 'reqStats'>
+    | Pick<ItemTemplate, 'id' | 'kind' | 'slot' | 'classRestriction' | 'requiredJobTier' | 'minLevel' | 'reqStats' | 'toolKind' | 'reqSkillLevel'>,
+  viewer?: ClassId | Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'baseStats' | 'skills'>,
   opts: { mini?: boolean } = {}
 ): string {
+  const viewerClassId = typeof viewer === 'string' ? viewer : viewer?.classId;
+  const viewerPlayer = typeof viewer === 'object' && viewer ? viewer : undefined;
   const meta = getItemClassBadgeMeta(itemOrTemplateId);
   const isOther = Boolean(viewerClassId && meta.classId && meta.classId !== viewerClassId);
   const title =
@@ -672,7 +674,159 @@ function renderItemClassBadge(
       ? `${meta.label} only (your hero is ${CLASS_DEFS[viewerClassId]?.name ?? viewerClassId})`
       : meta.title;
   const text = opts.mini ? meta.short : meta.label;
-  return `<span class="item-class-pill ${meta.cssMod}${isOther ? ' is-other-class' : ''}${opts.mini ? ' is-mini' : ''}" data-item-class="${meta.classId ?? 'all'}" title="${esc(title)}">${esc(text)}</span>`;
+  const classPill = `<span class="item-class-pill ${meta.cssMod}${isOther ? ' is-other-class' : ''}${opts.mini ? ' is-mini' : ''}" data-item-class="${meta.classId ?? 'all'}" title="${esc(title)}">${esc(text)}</span>`;
+
+  const tpl =
+    typeof itemOrTemplateId === 'string'
+      ? ITEM_TEMPLATES[itemOrTemplateId]
+      : 'templateId' in itemOrTemplateId
+        ? ITEM_TEMPLATES[itemOrTemplateId.templateId]
+        : ITEM_TEMPLATES[itemOrTemplateId.id];
+  const templateId =
+    typeof itemOrTemplateId === 'string'
+      ? itemOrTemplateId
+      : 'templateId' in itemOrTemplateId
+        ? itemOrTemplateId.templateId
+        : itemOrTemplateId.id;
+  const kind = typeof itemOrTemplateId === 'string' ? tpl?.kind : (itemOrTemplateId.kind ?? tpl?.kind);
+  const slot = typeof itemOrTemplateId === 'string' ? tpl?.slot : (itemOrTemplateId.slot ?? tpl?.slot);
+
+  if (!slot || (kind !== 'equipment' && kind !== 'tool')) {
+    return classPill;
+  }
+
+  const rawReqTier =
+    typeof itemOrTemplateId === 'string' ? tpl?.requiredJobTier : (itemOrTemplateId.requiredJobTier ?? tpl?.requiredJobTier);
+  const reqJobTier = getItemRequiredJobTier({
+    templateId,
+    kind,
+    slot,
+    classRestriction: meta.classId ?? undefined,
+    requiredJobTier: rawReqTier
+  });
+  const minLevel = Math.max(
+    1,
+    typeof itemOrTemplateId === 'string' ? (tpl?.minLevel ?? 1) : (itemOrTemplateId.minLevel ?? tpl?.minLevel ?? 1)
+  );
+
+  if (kind === 'tool') {
+    const toolKind = tpl?.toolKind;
+    const skillKey = toolKind ? TOOL_SKILL_MAP[toolKind] : null;
+    const reqSkillLvl = Math.max(1, tpl?.reqSkillLevel ?? 1);
+    const skillLabel = skillKey ? skillKey[0].toUpperCase() + skillKey.slice(1) : 'Skill';
+    const haveSkillLvl = viewerPlayer && skillKey ? (viewerPlayer.skills[skillKey]?.level ?? 1) : null;
+    const skillUnmet = haveSkillLvl !== null && haveSkillLvl < reqSkillLvl;
+    const skillStateCls = skillUnmet ? ' is-req-unmet' : haveSkillLvl !== null ? ' is-req-met' : '';
+    if (opts.mini) {
+      return `${classPill}<span class="item-req-pill is-lvl is-mini${skillStateCls}" title="${esc(`${skillLabel} Lv.${reqSkillLvl} required`)}">Lv.${reqSkillLvl}</span>`;
+    }
+    const jobPill = `<span class="item-req-pill is-job is-job-0" title="Job: Any job can equip skilling tools">Any Job</span>`;
+    const lvlPill = `<span class="item-req-pill is-lvl${skillStateCls}" title="${esc(
+      skillUnmet
+        ? `Requires ${skillLabel} Lv.${reqSkillLvl} (you are Lv.${haveSkillLvl})`
+        : `Requires ${skillLabel} Lv.${reqSkillLvl}`
+    )}">${esc(`${skillLabel} Lv.${reqSkillLvl}`)}</span>`;
+    return `${classPill}${jobPill}${lvlPill}`;
+  }
+
+  const playerJobTier = viewerPlayer ? getPlayerJobTier(viewerPlayer) : null;
+  const jobUnmet = playerJobTier !== null && playerJobTier < reqJobTier;
+  const levelUnmet = viewerPlayer !== undefined && viewerPlayer.level < minLevel;
+  const jobStateCls = jobUnmet ? ' is-req-unmet' : '';
+  const levelStateCls = levelUnmet ? ' is-req-unmet' : viewerPlayer ? ' is-req-met' : '';
+
+  if (opts.mini) {
+    const miniJob =
+      reqJobTier > 0
+        ? `<span class="item-req-pill is-job is-job-${reqJobTier} is-mini${jobStateCls}" title="${reqJobTier === 1 ? '1st Job required' : '2nd Job required'}">${reqJobTier === 1 ? '1st' : '2nd'}</span>`
+        : '';
+    const miniLvl = `<span class="item-req-pill is-lvl is-mini${levelStateCls}" title="Character Level ${minLevel} required">Lv.${minLevel}</span>`;
+    return `${classPill}${miniJob}${miniLvl}`;
+  }
+
+  const jobLabel = reqJobTier === 2 ? '2nd Job' : reqJobTier === 1 ? '1st Job' : 'Beginner+';
+  const jobTitle =
+    reqJobTier === 2
+      ? `Requires 2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL}+)`
+      : reqJobTier === 1
+        ? `Requires 1st Job (${meta.classId ? meta.label : 'Class'}, Lv.${FIRST_JOB_UNLOCK_LEVEL}+)`
+        : 'Usable by Beginner (Lv.1+) and higher jobs';
+  const lvlTitle = levelUnmet
+    ? `Requires Character Level ${minLevel} (you are Level ${viewerPlayer?.level ?? 1})`
+    : `Requires Character Level ${minLevel}`;
+
+  const jobPill = `<span class="item-req-pill is-job is-job-${reqJobTier}${jobStateCls}" title="${esc(jobTitle)}">${jobLabel}</span>`;
+  const lvlPill = `<span class="item-req-pill is-lvl${levelStateCls}" title="${esc(lvlTitle)}">Lv.${minLevel}</span>`;
+  return `${classPill}${jobPill}${lvlPill}`;
+}
+
+export function dismissEquipErrorPopup(): void {
+  document.getElementById('equip-error-popup')?.remove();
+}
+
+export function showEquipErrorPopup(
+  item: Pick<ItemInstance, 'templateId' | 'name' | 'rarity' | 'upgradeLevel'> | null,
+  reasons: string[]
+): void {
+  dismissEquipErrorPopup();
+  const cleanReasons = reasons.filter((r) => r.trim().length > 0);
+  if (cleanReasons.length === 0) return;
+
+  const overlay = document.createElement('div');
+  overlay.id = 'equip-error-popup';
+  overlay.className = 'equip-error-overlay';
+  overlay.setAttribute('role', 'alertdialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-label', 'Cannot Equip Item');
+
+  const rarityColor = item ? RARITY_TABLE[item.rarity].color : '#fca5a5';
+  const upg = item && item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
+  const itemRow = item
+    ? `
+      <div class="equip-error-item-row">
+        ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, compact: true })}
+        <div class="equip-error-item-meta">
+          <strong style="color:${rarityColor}">${esc(item.name)}${upg}</strong>
+          <span>Equip requirements not met</span>
+        </div>
+      </div>`
+    : '';
+
+  overlay.innerHTML = `
+    <div class="equip-error-dialog">
+      <div class="equip-error-head">
+        <span class="equip-error-badge" aria-hidden="true">!</span>
+        <strong>Cannot Equip</strong>
+        <button type="button" class="equip-tooltip-close" data-close-equip-err="1" aria-label="Close">✕</button>
+      </div>
+      ${itemRow}
+      <ul class="equip-error-reasons">
+        ${cleanReasons.map((reason) => `<li>${esc(reason)}</li>`).join('')}
+      </ul>
+      <div class="equip-error-actions">
+        <button type="button" class="btn-primary btn-xs" data-close-equip-err="1">Got It</button>
+      </div>
+    </div>
+  `;
+
+  const close = () => {
+    window.removeEventListener('keydown', onKey);
+    overlay.remove();
+  };
+  const onKey = (ev: KeyboardEvent) => {
+    if (ev.key === 'Escape' || ev.key === 'Enter') {
+      ev.preventDefault();
+      close();
+    }
+  };
+  overlay.addEventListener('click', (ev) => {
+    if (ev.target === overlay) close();
+  });
+  overlay.querySelectorAll<HTMLButtonElement>('[data-close-equip-err]').forEach((btn) => {
+    btn.addEventListener('click', close);
+  });
+  window.addEventListener('keydown', onKey);
+  document.body.appendChild(overlay);
 }
 
 function renderItemClassCornerPip(
@@ -965,7 +1119,7 @@ function renderEquipSlotCard(player: PlayerState, slot: EquipSlot): string {
         </div>
         <div class="item-stats-line">${item.kind === 'tool' ? esc(item.description) : formatStats(eff)}</div>
         ${renderLegendaryAspectCallout(item, true)}
-        <div class="item-meta-pills">${renderItemClassBadge(item, player.classId)}${getItemScrollBadge(item)}${setTag}</div>
+        <div class="item-meta-pills">${renderItemClassBadge(item, player)}${getItemScrollBadge(item)}${setTag}</div>
         <div class="item-actions">
           <button type="button" class="btn-secondary btn-xs" data-unequip="${slot}">Unequip</button>
         </div>
@@ -1269,7 +1423,7 @@ function buildCharacterEquipTooltipHtml(player: PlayerState, slot: EquipSlot): {
           </div>
           <div class="equip-tip-sub">
             <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
-            ${renderItemClassBadge(item, player.classId)}
+            ${renderItemClassBadge(item, player)}
             <span class="equip-slot-tag">${SLOT_LABELS[slot]}</span>
           </div>
         </div>
@@ -1659,7 +1813,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
               <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
             </div>
             <div class="equip-tooltip-badges">
-              ${renderItemClassBadge(item, player.classId)}
+              ${renderItemClassBadge(item, player)}
               <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
             </div>
           </div>
@@ -1856,37 +2010,22 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       const isBoundQ = isQuickBindable && slotQ === item.templateId;
       const isBoundE = isQuickBindable && slotE === item.templateId;
       const reqStats = item.reqStats ?? tpl?.reqStats;
-      const reqCheck = checkItemStatRequirements(player, { reqStats });
-      const reqJobTier = getItemRequiredJobTier(item);
-      const jobReqMet = getPlayerJobTier(player) >= reqJobTier;
-      const toolReqSkillKey = item.kind === 'tool' && tpl?.toolKind ? TOOL_SKILL_MAP[tpl.toolKind] : null;
-      const toolReqLvl = tpl?.reqSkillLevel ?? 1;
-      const toolSkillHave = toolReqSkillKey ? (player.skills[toolReqSkillKey]?.level ?? 1) : 1;
-      const toolReqMet = !toolReqSkillKey || toolSkillHave >= toolReqLvl;
-      const jobReqLine =
-        reqJobTier > 0 && !jobReqMet
-          ? `<div class="item-req-line unmet">Req: ${
-              reqJobTier === 1
-                ? `1st Job (${CLASS_DEFS[player.classId].name}, Lv.${FIRST_JOB_UNLOCK_LEVEL})`
-                : `2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL})`
-            }</div>`
-          : '';
-      const reqLine =
-        jobReqLine +
-        (item.kind === 'equipment' && reqStats
-          ? `<div class="item-req-line ${reqCheck.ok ? 'met' : 'unmet'}">Req: ${CORE_STAT_KEYS.filter((k) => (reqStats[k] ?? 0) > 0)
+      const equipCheck = checkItemEquipRequirements(player, item);
+      const reqStatMetLine =
+        equipCheck.ok && item.kind === 'equipment' && reqStats
+          ? `<div class="item-req-line met">Req: ${CORE_STAT_KEYS.filter((k) => (reqStats[k] ?? 0) > 0)
               .map((k) => `${reqStats[k]} ${CORE_STAT_META[k].label}`)
-              .join(' • ')}${reqCheck.ok ? ' ✓' : ''}</div>`
-          : toolReqSkillKey && toolReqLvl > 1
-            ? `<div class="item-req-line ${toolReqMet ? 'met' : 'unmet'}">Req: ${toolReqSkillKey[0].toUpperCase() + toolReqSkillKey.slice(1)} Lv.${toolReqLvl}${toolReqMet ? ' ✓' : ''}</div>`
-            : '');
+              .join(' • ')} ✓</div>`
+          : '';
+      const reqLine = !equipCheck.ok
+        ? equipCheck.reasons.map((reason) => `<div class="item-req-line unmet">! ${esc(reason)}</div>`).join('')
+        : reqStatMetLine;
       const sid = item.setId ?? tpl?.setId;
       const setBadge = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)} Set</span>` : '';
       const scrollBadge = getItemScrollBadge(item);
       const compareHtml =
         item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, true) : '';
-      const isEquippable =
-        item.kind === 'equipment' || (item.kind === 'tool' && Boolean(item.slot ?? tpl?.slot));
+      const isEquippable = equipCheck.isEquippable;
 
       const html = `
         <div class="equip-tooltip-head">
@@ -1897,7 +2036,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
               <button type="button" class="equip-tooltip-close" data-close-bag-inspect="1" aria-label="Close">✕</button>
             </div>
             <div class="equip-tooltip-badges">
-              ${renderItemClassBadge(item, player.classId)}
+              ${renderItemClassBadge(item, player)}
               <span class="item-rarity-pill" style="color:${r.color}">${tagLabel}</span>
             </div>
           </div>
@@ -1908,7 +2047,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         ${reqLine}
         ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
         <div class="equip-tooltip-actions">
-          ${isEquippable ? `<button type="button" class="btn-primary btn-xs" data-equip="${item.id}">Equip</button>` : ''}
+          ${isEquippable ? `<button type="button" class="btn-primary btn-xs${equipCheck.ok ? '' : ' is-equip-blocked'}" data-equip="${item.id}">Equip</button>` : ''}
           ${item.kind === 'consumable' ? `<button type="button" class="btn-primary btn-xs" data-use="${item.id}">Use</button>` : ''}
           ${
             isQuickBindable
@@ -1940,6 +2079,11 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
             dismissEquipTooltip('inventory');
           });
           tooltipEl.querySelector<HTMLButtonElement>('[data-equip]')?.addEventListener('click', () => {
+            const check = checkItemEquipRequirements(player, item);
+            if (!check.ok) {
+              showEquipErrorPopup(item, check.reasons);
+              return;
+            }
             dismissEquipTooltip('inventory');
             ctx.send({ type: 'equip_item', itemId: item.id });
           });
@@ -2018,8 +2162,8 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                   : isQuickBindable && slotE === item.templateId
                     ? 'E'
                     : '';
-              const reqStats = item.reqStats ?? tpl?.reqStats;
-              const reqFail = item.kind === 'equipment' && reqStats && !checkItemStatRequirements(player, { reqStats }).ok;
+              const equipCheck = checkItemEquipRequirements(player, item);
+              const reqFail = equipCheck.isEquippable && !equipCheck.ok;
               const isSel = inspectedBagItemId === item.id && activeEquipTooltipOwner === 'inventory';
               return `
                 <button
@@ -2177,37 +2321,22 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
               const isBoundQ = isQuickBindable && slotQ === item.templateId;
               const isBoundE = isQuickBindable && slotE === item.templateId;
               const reqStats = item.reqStats ?? tpl?.reqStats;
-              const reqCheck = checkItemStatRequirements(player, { reqStats });
-              const reqJobTier = getItemRequiredJobTier(item);
-              const jobReqMet = getPlayerJobTier(player) >= reqJobTier;
-              const toolReqSkillKey = item.kind === 'tool' && tpl?.toolKind ? TOOL_SKILL_MAP[tpl.toolKind] : null;
-              const toolReqLvl = tpl?.reqSkillLevel ?? 1;
-              const toolSkillHave = toolReqSkillKey ? (player.skills[toolReqSkillKey]?.level ?? 1) : 1;
-              const toolReqMet = !toolReqSkillKey || toolSkillHave >= toolReqLvl;
-              const jobReqLine =
-                reqJobTier > 0 && !jobReqMet
-                  ? `<div class="item-req-line unmet">Req: ${
-                      reqJobTier === 1
-                        ? `1st Job (${CLASS_DEFS[player.classId].name}, Lv.${FIRST_JOB_UNLOCK_LEVEL})`
-                        : `2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL})`
-                    }</div>`
-                  : '';
-              const reqLine =
-                jobReqLine +
-                (item.kind === 'equipment' && reqStats
-                  ? `<div class="item-req-line ${reqCheck.ok ? 'met' : 'unmet'}">Req: ${CORE_STAT_KEYS.filter((k) => (reqStats[k] ?? 0) > 0)
+              const equipCheck = checkItemEquipRequirements(player, item);
+              const reqStatMetLine =
+                equipCheck.ok && item.kind === 'equipment' && reqStats
+                  ? `<div class="item-req-line met">Req: ${CORE_STAT_KEYS.filter((k) => (reqStats[k] ?? 0) > 0)
                       .map((k) => `${reqStats[k]} ${CORE_STAT_META[k].label}`)
-                      .join(' • ')}${reqCheck.ok ? ' ✓' : ''}</div>`
-                  : toolReqSkillKey && toolReqLvl > 1
-                    ? `<div class="item-req-line ${toolReqMet ? 'met' : 'unmet'}">Req: ${toolReqSkillKey[0].toUpperCase() + toolReqSkillKey.slice(1)} Lv.${toolReqLvl}${toolReqMet ? ' ✓' : ''}</div>`
-                    : '');
+                      .join(' • ')} ✓</div>`
+                  : '';
+              const reqLine = !equipCheck.ok
+                ? equipCheck.reasons.map((reason) => `<div class="item-req-line unmet">! ${esc(reason)}</div>`).join('')
+                : reqStatMetLine;
               const sid = item.setId ?? tpl?.setId;
               const setBadge = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)} Set</span>` : '';
               const scrollBadge = getItemScrollBadge(item);
               const compareHtml =
                 item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, false) : '';
-              const isEquippable =
-                item.kind === 'equipment' || (item.kind === 'tool' && Boolean(item.slot ?? tpl?.slot));
+              const isEquippable = equipCheck.isEquippable;
               return `
                 <div class="item-card item-card-with-sprite${item.locked ? ' item-card-locked' : ''}" style="border-color: ${r.color}44">
                   ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, viewerClassId: player.classId })}
@@ -2215,7 +2344,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                     <div class="item-card-top">
                       <span class="item-name" style="color: ${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upgSuffix}${qtySuffix}</span>
                       <span class="item-card-pills">
-                        ${renderItemClassBadge(item, player.classId)}
+                        ${renderItemClassBadge(item, player)}
                         <span class="item-rarity-pill" style="color: ${r.color}">${tagLabel}</span>
                       </span>
                     </div>
@@ -2225,7 +2354,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                     ${reqLine}
                     ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
                     <div class="item-actions">
-                      ${isEquippable ? `<button type="button" class="btn-secondary" data-equip="${item.id}">Equip</button>` : ''}
+                      ${isEquippable ? `<button type="button" class="btn-secondary${equipCheck.ok ? '' : ' is-equip-blocked'}" data-equip="${item.id}">Equip</button>` : ''}
                       ${item.kind === 'consumable' ? `<button type="button" class="btn-secondary" data-use="${item.id}">Use</button>` : ''}
                       ${
                         isQuickBindable
@@ -2289,7 +2418,18 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
     btn.addEventListener('click', () => ctx.send({ type: 'toggle_lock_item', itemId: btn.dataset.toggleLock! }));
   });
   container.querySelectorAll<HTMLButtonElement>('[data-equip]').forEach((btn) => {
-    btn.addEventListener('click', () => ctx.send({ type: 'equip_item', itemId: btn.dataset.equip! }));
+    btn.addEventListener('click', () => {
+      const targetId = btn.dataset.equip!;
+      const targetItem = player.inventory.find((i) => i.id === targetId);
+      if (targetItem) {
+        const check = checkItemEquipRequirements(player, targetItem);
+        if (!check.ok) {
+          showEquipErrorPopup(targetItem, check.reasons);
+          return;
+        }
+      }
+      ctx.send({ type: 'equip_item', itemId: targetId });
+    });
   });
   container.querySelectorAll<HTMLButtonElement>('[data-use]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'use_item', itemId: btn.dataset.use! }));
@@ -2361,7 +2501,7 @@ function renderForge(container: HTMLElement, ctx: ModalContext): void {
                 ${esc(selected.name)} +${selected.upgradeLevel} ${tier ? `→ +${tier.targetLevel}` : '(MAX)'}
               </span>
               <span class="item-card-pills">
-                ${renderItemClassBadge(selected, player.classId)}
+                ${renderItemClassBadge(selected, player)}
                 <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
               </span>
             </div>
@@ -3557,7 +3697,7 @@ function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): void {
           <div class="item-card-top">
             <span class="item-name" style="color:${r.color}">${esc(tpl.name)}</span>
             <span class="item-card-pills">
-              ${renderItemClassBadge(tpl, player.classId)}
+              ${renderItemClassBadge(tpl, player)}
               <span class="item-rarity-pill" style="color:#38bdf8;">${offer.tokenCost} PQ Tokens</span>
             </span>
           </div>
@@ -4151,7 +4291,7 @@ function renderCodex(container: HTMLElement, ctx: ModalContext): void {
             <span class="codex-drop-pill" style="border-color:${rColor}55;" title="${esc(lockMask ? 'Defeat this monster once to reveal rare drop details' : `${d.name} (${clsMeta.label}) — ${d.chancePct}% drop rate (${RARITY_TABLE[d.rarity].label}+)`)}">
               <img src="${itemIcon}" alt="" class="codex-drop-icon${lockMask ? ' is-mystery' : ''}" draggable="false" />
               <span>${lockMask ? '???' : esc(d.name)} <strong style="color:${rColor}">${d.chancePct}%</strong>${d.obtainedBefore ? ' ✓' : ''}</span>
-              ${lockMask ? '' : renderItemClassBadge(d.templateId, ctx.player.classId, { mini: true })}
+              ${lockMask ? '' : renderItemClassBadge(d.templateId, ctx.player, { mini: true })}
             </span>`;
         })
         .join('');
@@ -4302,7 +4442,7 @@ function renderCodex(container: HTMLElement, ctx: ModalContext): void {
           const minR = d.minRarity ? ` (${RARITY_TABLE[d.minRarity].label}+)` : '';
           const rColor = d.minRarity ? RARITY_TABLE[d.minRarity].color : '#e2d7c5';
           const iconUrl = getItemSpriteDataUrl(d.templateId);
-          return `<span class="codex-drop-pill" style="border-color:${rColor}44;"><img src="${iconUrl}" alt="" class="codex-drop-icon" draggable="false" /><span>${esc(tpl?.name ?? d.templateId)} <strong style="color:${rColor}">${Math.round(d.chance * 100)}%</strong>${minR}</span>${renderItemClassBadge(d.templateId, ctx.player.classId, { mini: true })}</span>`;
+          return `<span class="codex-drop-pill" style="border-color:${rColor}44;"><img src="${iconUrl}" alt="" class="codex-drop-icon" draggable="false" /><span>${esc(tpl?.name ?? d.templateId)} <strong style="color:${rColor}">${Math.round(d.chance * 100)}%</strong>${minR}</span>${renderItemClassBadge(d.templateId, ctx.player, { mini: true })}</span>`;
         })
         .join('');
       const roleBadge = m.combatRole ? ` • ${esc(m.combatRole)}` : '';
@@ -4900,7 +5040,7 @@ function renderInspect(container: HTMLElement, ctx: ModalContext): void {
                 </div>
                 <div class="equip-tip-sub">
                   <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
-                  ${renderItemClassBadge(selItem, ctx.player.classId)}
+                  ${renderItemClassBadge(selItem, ctx.player)}
                   <span class="equip-slot-tag">${SLOT_LABELS[slot]}</span>
                   ${selItem.scrollSuccesses ? `<span class="scroll-slot-pill">+${selItem.scrollSuccesses} Scroll</span>` : ''}
                 </div>
@@ -4989,7 +5129,7 @@ function renderTrade(container: HTMLElement, ctx: ModalContext): void {
                 <div class="trade-offer-item-meta">
                   <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
                     <strong style="color:${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}</strong>
-                    ${renderItemClassBadge(item, player.classId, { mini: true })}
+                    ${renderItemClassBadge(item, player, { mini: true })}
                   </div>
                   ${item.quantity > 1 ? `<span class="social-meta">Qty ×${item.quantity}</span>` : ''}
                 </div>
@@ -5015,7 +5155,7 @@ function renderTrade(container: HTMLElement, ctx: ModalContext): void {
                 <div class="trade-offer-item-meta">
                   <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
                     <strong style="color:${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}</strong>
-                    ${renderItemClassBadge(item, player.classId, { mini: true })}
+                    ${renderItemClassBadge(item, player, { mini: true })}
                   </div>
                   <div class="social-meta">${item.kind === 'equipment' && eff ? esc(formatStats(eff)) : item.quantity > 1 ? `Qty ×${item.quantity}` : esc(ITEM_TEMPLATES[item.templateId]?.description ?? '')}</div>
                   ${compareHtml}
@@ -5197,7 +5337,7 @@ function renderCompactShopGrid(
             <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
           </div>
           <div class="equip-tooltip-badges">
-            ${renderItemClassBadge(tpl, player.classId)}
+            ${renderItemClassBadge(tpl, player)}
             <span class="gold-pill">${offer.price}g</span>
             ${owned ? '<span class="item-rarity-pill" style="color:#6ee787;">Owned</span>' : ''}
           </div>
@@ -5342,7 +5482,7 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
           <div class="item-card-top">
             <span class="item-name">${esc(tpl.name)}</span>
             <span class="item-card-pills">
-              ${renderItemClassBadge(tpl, player.classId)}
+              ${renderItemClassBadge(tpl, player)}
               <span class="gold-pill">${offer.price}g</span>
             </span>
           </div>
@@ -6490,7 +6630,7 @@ function renderSmithing(container: HTMLElement, ctx: ModalContext): void {
           <div class="item-card-top">
             <span class="item-name" style="color:${r.color}">${esc(outTpl?.name ?? rec.outputTemplateId)}${qtyLabel}</span>
             <span class="item-card-pills">
-              ${outTpl ? renderItemClassBadge(outTpl, player.classId) : ''}
+              ${outTpl ? renderItemClassBadge(outTpl, player) : ''}
               <span class="item-rarity-pill" style="color:${unlocked ? '#f472b6' : 'var(--ink-muted)'}">
                 ${unlocked ? `Smith Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Smith Lv.${rec.reqLevel}`}
               </span>
@@ -6741,7 +6881,7 @@ function renderSkillingVendor(container: HTMLElement, ctx: ModalContext): void {
           <div class="item-card-top">
             <span class="item-name" style="color:${r.color}">${esc(tpl.name)}</span>
             <span class="item-card-pills">
-              ${renderItemClassBadge(tpl, player.classId)}
+              ${renderItemClassBadge(tpl, player)}
               <span class="gold-pill">${offer.price}g</span>
             </span>
           </div>
@@ -8025,7 +8165,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
             <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
           </div>
           <div class="equip-tooltip-badges">
-            ${renderItemClassBadge(item, player.classId)}
+            ${renderItemClassBadge(item, player)}
             <span class="item-rarity-pill" style="color:${r.color}">${r.label}</span>
           </div>
         </div>
@@ -8256,7 +8396,7 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
             <div class="ge-listing-info">
               <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
                 <strong style="color:${r.color}">${esc(item.name)}${upg}${qty}</strong>
-                ${renderItemClassBadge(item, player.classId)}
+                ${renderItemClassBadge(item, player)}
               </div>
               <span class="ge-listing-sub">${item.kind === 'equipment' ? formatStats(eff ?? {}) : esc(item.description)}</span>
               ${compareHtml}
@@ -8316,7 +8456,7 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
               <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
             </div>
             <div class="equip-tooltip-badges">
-              ${renderItemClassBadge(item, player.classId)}
+              ${renderItemClassBadge(item, player)}
               <span class="item-rarity-pill">Vendor ${item.sellValue}g</span>
             </div>
           </div>
@@ -8393,7 +8533,7 @@ function renderMarket(container: HTMLElement, ctx: ModalContext): void {
                   <div class="ge-listing-info">
                     <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
                       <strong style="color:${r.color}">${esc(l.item.name)}${upg}${qty}</strong>
-                      ${renderItemClassBadge(l.item, player.classId)}
+                      ${renderItemClassBadge(l.item, player)}
                     </div>
                     <span class="ge-listing-sub">Listed for <strong style="color:var(--gold-bright)">${l.priceGold.toLocaleString()}g</strong></span>
                   </div>
@@ -8721,7 +8861,7 @@ function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
           <div class="item-card-top">
             <span class="item-name" style="color:${r.color}">${esc(tpl.name)}</span>
             <span class="item-card-pills">
-              ${renderItemClassBadge(tpl, player.classId)}
+              ${renderItemClassBadge(tpl, player)}
               <span class="item-rarity-pill" style="color:#fb7185;">${offer.pointCost} Pts</span>
             </span>
           </div>
