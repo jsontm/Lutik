@@ -25,8 +25,6 @@ export interface WorldBuildingPlacement {
   h: number;
   hasChimneySmoke?: boolean;
   hasArcaneSparks?: boolean;
-  signLabel?: string;
-  signAccent?: string;
 }
 
 export type PropKind =
@@ -78,20 +76,20 @@ export interface SceneryAtlas {
 
 /**
  * Hand-placed Grand Valenhold Haven (44x32) buildings matching their solid 'wall' footprints in maps.ts.
- * Every building has an enterable doorway portal right beneath its arched door!
+ * Every building has an enterable doorway portal right beneath its arched door and a themed tappable signpost!
  */
 export const VALENHOLD_BUILDINGS: WorldBuildingPlacement[] = [
-  { kind: 'cottage_bank', x: 7, y: 10, w: 5, h: 2, signLabel: 'Royal Bank', signAccent: '#f5c542' },
-  { kind: 'cottage_forge', x: 13, y: 4, w: 3, h: 2, hasChimneySmoke: true, signLabel: 'Forge', signAccent: '#fb923c' },
-  { kind: 'cottage_thatch', x: 20, y: 3, w: 3, h: 2, hasChimneySmoke: true, signLabel: 'Guild Hall', signAccent: '#fde68a' },
-  { kind: 'cottage_sanctuary', x: 28, y: 4, w: 3, h: 2, signLabel: 'Healer', signAccent: '#6ee787' },
-  { kind: 'tower_wizard', x: 37, y: 3, w: 3, h: 2, hasArcaneSparks: true, signLabel: 'Arcane Tower', signAccent: '#a78bfa' },
-  { kind: 'cottage_pet_sanctuary', x: 5, y: 19, w: 3, h: 2, signLabel: 'Pet Sanctuary', signAccent: '#86efac' },
-  { kind: 'cottage_shop', x: 27, y: 19, w: 3, h: 2, hasChimneySmoke: true, signLabel: 'Provisioner', signAccent: '#fbbf24' },
-  { kind: 'cottage_salon', x: 13, y: 21, w: 3, h: 2, signLabel: 'Boutique', signAccent: '#f472b6' },
-  { kind: 'cottage_library', x: 28, y: 26, w: 3, h: 2, signLabel: 'Grand Library', signAccent: '#7dd3fc' },
-  { kind: 'fortress_knight', x: 34, y: 19, w: 4, h: 2, signLabel: 'Knight Fortress', signAccent: '#f87171' },
-  { kind: 'tower_archery', x: 38, y: 25, w: 3, h: 2, signLabel: 'Archery Tower', signAccent: '#4ade80' }
+  { kind: 'cottage_bank', x: 7, y: 10, w: 5, h: 2 },
+  { kind: 'cottage_forge', x: 13, y: 4, w: 3, h: 2, hasChimneySmoke: true },
+  { kind: 'cottage_thatch', x: 20, y: 3, w: 3, h: 2, hasChimneySmoke: true },
+  { kind: 'cottage_sanctuary', x: 28, y: 4, w: 3, h: 2 },
+  { kind: 'tower_wizard', x: 37, y: 3, w: 3, h: 2, hasArcaneSparks: true },
+  { kind: 'cottage_pet_sanctuary', x: 5, y: 19, w: 3, h: 2 },
+  { kind: 'cottage_shop', x: 27, y: 19, w: 3, h: 2, hasChimneySmoke: true },
+  { kind: 'cottage_salon', x: 13, y: 21, w: 3, h: 2 },
+  { kind: 'cottage_library', x: 28, y: 26, w: 3, h: 2 },
+  { kind: 'fortress_knight', x: 34, y: 19, w: 4, h: 2 },
+  { kind: 'tower_archery', x: 38, y: 25, w: 3, h: 2 }
 ];
 
 /**
@@ -365,7 +363,7 @@ function drawArchedDoorAndPlaque(
   ctx: CanvasRenderingContext2D,
   doorX: number,
   doorY: number,
-  signType: 'window' | 'sword' | 'cross' | 'potion'
+  signType: 'window' | 'sword' | 'cross' | 'potion' | 'guild' | 'mirror'
 ): void {
   // Timber doorframe arch
   px(ctx, doorX - 2, doorY + 4, '#2b180d', 22, 19);
@@ -396,10 +394,12 @@ function drawArchedDoorAndPlaque(
     px(ctx, doorX + 8, doorY - 9, '#6b4122', 2, 8);
     px(ctx, doorX + 5, doorY - 6, '#6b4122', 8, 2);
   } else {
-    // Wooden sign plaque
+    // Wooden sign plaque (or gilded royal plaque for guild/mirror)
+    const frameFill = signType === 'mirror' ? '#d97706' : signType === 'guild' ? '#7c1d18' : '#c7b08e';
+    const frameHi = signType === 'mirror' ? '#fde047' : signType === 'guild' ? '#b91c1c' : '#e3d2b6';
     px(ctx, doorX + 3, doorY - 8, '#26150b', 12, 10);
-    px(ctx, doorX + 4, doorY - 7, '#c7b08e', 10, 8);
-    px(ctx, doorX + 4, doorY - 7, '#e3d2b6', 10, 1);
+    px(ctx, doorX + 4, doorY - 7, frameFill, 10, 8);
+    px(ctx, doorX + 4, doorY - 7, frameHi, 10, 1);
     if (signType === 'sword') {
       // Gleaming pixel sword emblem
       px(ctx, doorX + 8, doorY - 6, '#f2f7ff', 2, 4);
@@ -416,6 +416,19 @@ function drawArchedDoorAndPlaque(
       px(ctx, doorX + 7, doorY - 5, '#e8f4fa', 4, 1);
       px(ctx, doorX + 6, doorY - 4, '#d9362e', 6, 4);
       px(ctx, doorX + 7, doorY - 3, '#ff7369', 2, 2);
+    } else if (signType === 'guild') {
+      // Radiant golden guild star crest on crimson banner plaque
+      px(ctx, doorX + 8, doorY - 6, '#fde047', 2, 6);
+      px(ctx, doorX + 6, doorY - 4, '#fde047', 6, 2);
+      px(ctx, doorX + 7, doorY - 5, '#f59e0b', 4, 4);
+      px(ctx, doorX + 8, doorY - 4, '#fffbeb', 2, 2);
+    } else if (signType === 'mirror') {
+      // Royal plum vanity mirror plaque with gilded oval frame & pink sparkle
+      px(ctx, doorX + 5, doorY - 6, '#4c1d63', 8, 6);
+      px(ctx, doorX + 6, doorY - 6, '#fde047', 6, 6);
+      px(ctx, doorX + 7, doorY - 5, '#f5d0fe', 4, 4);
+      px(ctx, doorX + 7, doorY - 5, '#ffffff', 2, 2);
+      px(ctx, doorX + 9, doorY - 3, '#e879f9', 2, 2);
     }
   }
 }
@@ -595,7 +608,7 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
     })
   );
 
-  // 2. Valenhold Guild Hall (96x84): Curved golden thatched gable roof + round attic window!
+  // 2. Valenhold Guild Hall (96x84): Curved golden thatched gable roof + crimson-gold guild crest plaque!
   map.set(
     'cottage_thatch',
     makeCanvas(96, 84, (ctx) => {
@@ -605,7 +618,7 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
       // Curved timber gable arch under the thatched peak
       px(ctx, 26, 44, '#361f0f', 44, 10);
       px(ctx, 28, 46, '#d4c4a8', 40, 8);
-      drawArchedDoorAndPlaque(ctx, 39, 57, 'window');
+      drawArchedDoorAndPlaque(ctx, 39, 57, 'guild');
     })
   );
 
@@ -689,7 +702,7 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
     })
   );
 
-  // 6. Mira's Royal Boutique (96x84): Plush royal plum shingles + golden mirror crest!
+  // 6. Mira's Royal Boutique (96x84): Plush royal plum shingles + gilded vanity mirror crest!
   map.set(
     'cottage_salon',
     makeCanvas(96, 84, (ctx) => {
@@ -709,11 +722,7 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         }
       }
       px(ctx, 7, 14, '#f5c542', 82, 2);
-      drawArchedDoorAndPlaque(ctx, 39, 57, 'window');
-      // Subtle gold & plum ribbon sign above arch
-      px(ctx, 43, 50, '#d97706', 10, 5);
-      px(ctx, 44, 51, '#e879f9', 8, 3);
-      px(ctx, 46, 51, '#fef08a', 4, 1);
+      drawArchedDoorAndPlaque(ctx, 39, 57, 'mirror');
     })
   );
 

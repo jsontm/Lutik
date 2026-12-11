@@ -126,7 +126,14 @@ export function getPortalSignpostPos(map: ZoneMapData, portal: PortalState): Por
   const edge = portal.edge ?? 'west';
 
   const candidates: Array<{ x: number; y: number }> = [];
-  if (edge === 'west') {
+  if (portal.style === 'door') {
+    candidates.push(
+      { x: r.maxX + 0.48, y: r.minY + 0.58 },
+      { x: r.minX - 0.48, y: r.minY + 0.58 },
+      { x: r.maxX + 0.56, y: r.maxY + 0.25 },
+      { x: r.minX - 0.56, y: r.maxY + 0.25 }
+    );
+  } else if (edge === 'west') {
     candidates.push(
       { x: r.maxX + 0.48, y: r.minY - 0.34 },
       { x: r.maxX + 0.48, y: r.maxY + 0.34 },
