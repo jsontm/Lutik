@@ -16,7 +16,7 @@ export interface WorldMapZoneDef {
 }
 
 export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
-  // Row 1 (y = 10): Alpine & Volcanic Endgame (Lv.22–40)
+  // Row 1 (y = 12): Alpine & Volcanic Endgame (Lv.22–40)
   {
     id: 'frostpeak_summit',
     name: 'Frostpeak Summit',
@@ -26,8 +26,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'combat',
     accentColor: '#7dd3fc',
     mapX: 14,
-    mapY: 10,
-    activities: ['Frost Yetis & Berserkers', 'Glacier Wyrms & Frostbloom Herbs', 'Alpine Runic Altar']
+    mapY: 12,
+    activities: ['Frost Yetis & Berserkers', 'Glacier Wyrms & Frostbloom Herbs', 'East Pass to Glacier Ridge']
   },
   {
     id: 'glacier_ridge',
@@ -38,7 +38,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'combat',
     accentColor: '#38bdf8',
     mapX: 38,
-    mapY: 10,
+    mapY: 12,
     activities: ['Rime Knights (Lv.26+ Gear)', 'Glacier Wyrms & Frostbloom', 'East Pass to Obsidian Caldera']
   },
   {
@@ -50,7 +50,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'combat',
     accentColor: '#f97316',
     mapX: 62,
-    mapY: 10,
+    mapY: 12,
     activities: ['Lv.30+ 2nd Job Gear Drops', 'Ignis World Boss Arena', 'Starlight Ore & Emberroot']
   },
   {
@@ -62,11 +62,11 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'combat',
     accentColor: '#ef4444',
     mapX: 86,
-    mapY: 10,
+    mapY: 12,
     activities: ['Infernal Behemoth Bosses', 'Apex Lv.30+ Mythic Drops', 'Core Starlight Ore Vein']
   },
 
-  // Row 2 (y = 29): Northern Safe Skilling Zones
+  // Row 2 (y = 31): Northern Safe Skilling Zones
   {
     id: 'ironpeak',
     name: 'Ironpeak Quarry',
@@ -76,7 +76,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'skilling',
     accentColor: '#fb923c',
     mapX: 14,
-    mapY: 29,
+    mapY: 31,
     activities: ['Mining (Copper → Starlight)', 'Rune Essence Monoliths', 'North Pass to Frostpeak']
   },
   {
@@ -88,11 +88,11 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'skilling',
     accentColor: '#6ee787',
     mapX: 38,
-    mapY: 29,
+    mapY: 31,
     activities: ['Woodcutting (Oak → Elderwood)', 'Moonpetal & Emberroot Herbs', 'Campfire Cooking']
   },
 
-  // Row 3 (y = 49): Central Heartland & Early Forest Trail (Lv.1–4)
+  // Row 3 (y = 50): Central Heartland & Early Forest Trail (Lv.1–4)
   {
     id: 'mirrorlake',
     name: 'Mirrorlake Shores',
@@ -102,7 +102,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'skilling',
     accentColor: '#38bdf8',
     mapX: 14,
-    mapY: 49,
+    mapY: 50,
     activities: ['Fishing (Shallow → Deep)', 'Old Barnaby the Angler', 'Lakeside Campfire']
   },
   {
@@ -114,7 +114,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'town',
     accentColor: '#facc15',
     mapX: 38,
-    mapY: 49,
+    mapY: 50,
     activities: ['Class Master Halls (Arcane Tower, Fortress & Archery Tower)', 'Starlight Forge, Royal Bank & Grand Exchange', 'Mira Royal Stylist & Vex Slayer']
   },
   {
@@ -126,7 +126,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'combat',
     accentColor: '#86efac',
     mapX: 62,
-    mapY: 49,
+    mapY: 50,
     activities: ['Emerald Slimes & Wild Boars', 'Relaxed Starter Density', 'East Road to Briarwood Thicket']
   },
   {
@@ -138,11 +138,11 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'combat',
     accentColor: '#4ade80',
     mapX: 86,
-    mapY: 49,
+    mapY: 50,
     activities: ['Timber Wolves & Briar Spiders', 'Briar Brutes & Moonpetal Herbs', 'South Trail to Goblin Outpost']
   },
 
-  // Row 4 (y = 70): Undead Dungeons, Goblin Stockade & Starlight Cove (Lv.5–12)
+  // Row 4 (y = 69): Undead Dungeons, Goblin Stockade & Starlight Cove (Lv.5–12)
   {
     id: 'starlight_cove',
     name: 'Starlight Cove',
@@ -152,7 +152,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'skilling',
     accentColor: '#c084fc',
     mapX: 14,
-    mapY: 70,
+    mapY: 69,
     activities: ['Moonfin & Starlight Salmon', '0% Burn Consecrated Hearth'],
     requiresQuestUnlock: 'zone_starlight_cove'
   },
@@ -165,7 +165,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'combat',
     accentColor: '#f87171',
     mapX: 38,
-    mapY: 70,
+    mapY: 69,
     activities: ['Ashen Orc Marauders & Ember Imps', 'Emberroot Herbs & Rune Monolith', 'South Gate to Ashen Citadel']
   },
   {
@@ -177,7 +177,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'combat',
     accentColor: '#cbd5e1',
     mapX: 62,
-    mapY: 70,
+    mapY: 69,
     activities: ['Skeleton Swordsmen & Crypt Skeletons', 'Bone Archers & Rune Monolith', 'West Passage to Ashen Ruins']
   },
   {
@@ -189,11 +189,11 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'combat',
     accentColor: '#a3e635',
     mapX: 86,
-    mapY: 70,
+    mapY: 69,
     activities: ['Goblin Footmen & Goblin Raiders', 'Raider Campfire Hearth', 'West Descent to Catacombs']
   },
 
-  // Row 5 (y = 90): Deep Sanctum & Desert Frontier (Lv.13–21)
+  // Row 5 (y = 88): Deep Sanctum & Desert Frontier (Lv.13–21)
   {
     id: 'ashen_citadel',
     name: 'Ashen Citadel',
@@ -203,7 +203,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'combat',
     accentColor: '#c084fc',
     mapX: 38,
-    mapY: 90,
+    mapY: 88,
     activities: ['Crypt Dreadblades & Ashen Golems', 'High-Rarity Midgame Gear', 'East Gate to Sunscorched Dunes']
   },
   {
@@ -215,7 +215,7 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'combat',
     accentColor: '#f59e0b',
     mapX: 62,
-    mapY: 90,
+    mapY: 88,
     activities: ['Dune Scorpions & Sand Djinns', 'Oasis Koi & Nomad Sage Zahra', 'East Pass to Mirage Canyon']
   },
   {
@@ -227,8 +227,8 @@ export const WORLD_MAP_ZONES: WorldMapZoneDef[] = [
     kind: 'combat',
     accentColor: '#fbbf24',
     mapX: 86,
-    mapY: 90,
-    activities: ['Mirage Stalkers & Desert Saffron', 'Lv.19–21 Desert Weapons', 'North Pass to Frostpeak Summit']
+    mapY: 88,
+    activities: ['Mirage Stalkers & Desert Saffron', 'Lv.19–21 Desert Weapons', 'Deep Desert Oasis Spring']
   }
 ];
 
@@ -237,27 +237,26 @@ export const WORLD_MAP_ZONE_MAP: Record<string, WorldMapZoneDef> = Object.fromEn
 );
 
 export const WORLD_MAP_EDGES: Array<[string, string]> = [
+  // Valenhold Haven Capital Roads
   ['valenhold', 'ironpeak'],
   ['valenhold', 'whisperwood'],
   ['valenhold', 'mirrorlake'],
   ['valenhold', 'meadows'],
   ['valenhold', 'ruins'],
+  // Western Fishing & Secret Cove Spur
   ['mirrorlake', 'starlight_cove'],
-  ['mirrorlake', 'whisperwood'],
+  // Early-to-Mid Combat Loop (Lv.1–12)
   ['meadows', 'briarwood_thicket'],
-  ['meadows', 'ruins'],
   ['briarwood_thicket', 'goblin_outpost'],
   ['goblin_outpost', 'sunken_catacombs'],
   ['sunken_catacombs', 'ruins'],
+  // Southern Midgame & Desert Frontier Chain (Lv.13–21)
   ['ruins', 'ashen_citadel'],
-  ['ruins', 'sunscorched_dunes'],
   ['ashen_citadel', 'sunscorched_dunes'],
   ['sunscorched_dunes', 'mirage_canyon'],
-  ['sunscorched_dunes', 'frostpeak_summit'],
-  ['mirage_canyon', 'frostpeak_summit'],
+  // Northern Alpine & Volcanic Endgame Chain (Lv.22–40)
   ['ironpeak', 'frostpeak_summit'],
   ['frostpeak_summit', 'glacier_ridge'],
-  ['frostpeak_summit', 'obsidian_caldera'],
   ['glacier_ridge', 'obsidian_caldera'],
   ['obsidian_caldera', 'caldera_core']
 ];

@@ -833,15 +833,11 @@ function buildMeadows(): ZoneBlueprint {
   tiles[5][22] = 'tree';
   tiles[14][23] = 'tree';
 
-  // Open west (Valenhold), east (Briarwood Thicket), and south (Ashen Ruins) 2-tile-wide road exits
+  // Open west (Valenhold) and east (Briarwood Thicket) 2-tile-wide road exits
   tiles[9][0] = 'path';
   tiles[10][0] = 'path';
   tiles[9][27] = 'path';
   tiles[10][27] = 'path';
-  tiles[18][14] = 'path';
-  tiles[18][15] = 'path';
-  tiles[19][14] = 'path';
-  tiles[19][15] = 'path';
 
   return {
     map: {
@@ -907,18 +903,6 @@ function buildMeadows(): ZoneBlueprint {
           rect: { minX: 27.1, maxX: 28, minY: 8.9, maxY: 11.1 },
           edge: 'east',
           style: 'path'
-        },
-        {
-          id: 'portal_meadows_ruins',
-          x: 14,
-          y: 18,
-          label: 'Ashen Ruins (Lv. 10–12)',
-          targetZoneId: 'ruins',
-          targetX: 2,
-          targetY: 9,
-          rect: { minX: 13.9, maxX: 16.1, minY: 19.1, maxY: 20 },
-          edge: 'south',
-          style: 'path'
         }
       ]
     },
@@ -954,20 +938,12 @@ function buildRuins(): ZoneBlueprint {
   tiles[15][15] = 'lava_crack';
   tiles[12][21] = 'lava_crack';
 
-  // Open North (Valenhold), West (Meadows), East-North (Sunken Catacombs), East (Dunes), and South (Ashen Citadel)
+  // Open North (Valenhold), East (Sunken Catacombs), and South (Ashen Citadel) gates
   tiles[0][11] = 'stone';
   tiles[0][12] = 'stone';
-  tiles[8][0] = 'stone';
-  tiles[9][0] = 'stone';
-  tiles[10][0] = 'stone';
-  tiles[3][24] = 'stone';
-  tiles[4][24] = 'stone';
-  tiles[3][25] = 'stone';
-  tiles[4][25] = 'stone';
-  tiles[8][25] = 'sand';
-  tiles[9][25] = 'sand';
-  tiles[10][25] = 'sand';
-  tiles[9][24] = 'sand';
+  tiles[8][25] = 'stone';
+  tiles[9][25] = 'stone';
+  tiles[10][25] = 'stone';
   tiles[19][11] = 'stone';
   tiles[19][12] = 'stone';
 
@@ -1025,37 +1001,13 @@ function buildRuins(): ZoneBlueprint {
           style: 'path'
         },
         {
-          id: 'portal_ruins_meadows',
-          x: 1,
-          y: 9,
-          label: 'Whispering Meadows (Lv. 1–2)',
-          targetZoneId: 'meadows',
-          targetX: 14,
-          targetY: 17,
-          rect: { minX: 0, maxX: 0.9, minY: 7.9, maxY: 11.1 },
-          edge: 'west',
-          style: 'path'
-        },
-        {
           id: 'portal_ruins_catacombs',
           x: 24,
-          y: 3,
+          y: 9,
           label: 'Sunken Catacombs (Lv. 7–9)',
           targetZoneId: 'sunken_catacombs',
           targetX: 2,
           targetY: 9,
-          rect: { minX: 25.1, maxX: 26, minY: 2.9, maxY: 5.1 },
-          edge: 'east',
-          style: 'path'
-        },
-        {
-          id: 'portal_ruins_dunes',
-          x: 24,
-          y: 9,
-          label: 'Sunscorched Dunes (Lv. 15–18)',
-          targetZoneId: 'sunscorched_dunes',
-          targetX: 2,
-          targetY: 10,
           rect: { minX: 25.1, maxX: 26, minY: 7.9, maxY: 11.1 },
           edge: 'east',
           style: 'path'
@@ -1154,10 +1106,9 @@ function buildMirrorlake(): ZoneBlueprint {
   tiles[4][18] = 'grass';
   tiles[14][18] = 'grass';
 
-  // Scenic dirt trails from East entrance (Valenhold) & North entrance (Whisperwood)
+  // Scenic dirt trails from East entrance (Valenhold) around the shoreline
   paintRect(tiles, 19, 8, 25, 9, 'path');
   paintRect(tiles, 19, 2, 20, 14, 'path');
-  paintRect(tiles, 11, 1, 12, 3, 'path');
   paintRect(tiles, 11, 2, 19, 3, 'path');
   paintRect(tiles, 9, 15, 20, 15, 'path');
 
@@ -1169,11 +1120,9 @@ function buildMirrorlake(): ZoneBlueprint {
   paintRect(tiles, 11, 4, 12, 6, 'bridge'); // North Cove Pier
   paintRect(tiles, 9, 12, 10, 14, 'bridge'); // South Lilypad Pier
 
-  // Open portal gaps
+  // Open East portal gap (Valenhold)
   tiles[8][25] = 'path';
   tiles[9][25] = 'path';
-  tiles[0][11] = 'path';
-  tiles[0][12] = 'path';
 
   // Decorative pines along west shore
   tiles[2][3] = 'tree';
@@ -1324,18 +1273,6 @@ function buildMirrorlake(): ZoneBlueprint {
           style: 'path'
         },
         {
-          id: 'portal_mirrorlake_wood',
-          x: 11,
-          y: 1,
-          label: 'Whisperwood Grove (Woodcutting)',
-          targetZoneId: 'whisperwood',
-          targetX: 2,
-          targetY: 10,
-          rect: { minX: 10.9, maxX: 13.1, minY: 0, maxY: 0.9 },
-          edge: 'north',
-          style: 'path'
-        },
-        {
           id: 'portal_mirrorlake_starlight',
           x: 10,
           y: 12,
@@ -1361,7 +1298,7 @@ function buildWhisperwood(): ZoneBlueprint {
   const tiles = makeGrid(w, h, 'grass', 'tree');
 
   // Winding sunlit woodland trails
-  paintRect(tiles, 1, 9, 23, 10, 'path');
+  paintRect(tiles, 2, 9, 23, 10, 'path');
   paintRect(tiles, 12, 2, 13, 16, 'path');
   // Central woodcutter clearing
   paintRect(tiles, 10, 7, 15, 11, 'path');
@@ -1370,11 +1307,9 @@ function buildWhisperwood(): ZoneBlueprint {
   // Small tranquil forest brook in NW corner
   paintRect(tiles, 2, 2, 5, 4, 'water');
 
-  // Open South exit to Valenhold & West exit to Mirrorlake Shores
+  // Open South exit to Valenhold
   tiles[17][12] = 'path';
   tiles[17][13] = 'path';
-  tiles[9][0] = 'path';
-  tiles[10][0] = 'path';
 
   // Scenic non-harvestable border pines
   tiles[2][16] = 'tree';
@@ -1591,18 +1526,6 @@ function buildWhisperwood(): ZoneBlueprint {
           targetY: 2,
           rect: { minX: 11.9, maxX: 14.1, minY: 17.1, maxY: 18 },
           edge: 'south',
-          style: 'path'
-        },
-        {
-          id: 'portal_whisperwood_lake',
-          x: 1,
-          y: 10,
-          label: 'Mirrorlake Shores (Fishing)',
-          targetZoneId: 'mirrorlake',
-          targetX: 11,
-          targetY: 2,
-          rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
-          edge: 'west',
           style: 'path'
         }
       ]
@@ -2053,9 +1976,8 @@ function buildSunscorchedDunes(): ZoneBlueprint {
   const h = 20;
   const tiles = makeGrid(w, h, 'sand', 'wall');
 
-  // Golden desert caravan road & north alpine trail
+  // Golden desert caravan road
   paintRect(tiles, 1, 8, 25, 10, 'path');
-  paintRect(tiles, 13, 1, 15, 8, 'path');
 
   // Nomad Oasis Sanctuary stone terrace
   paintRect(tiles, 10, 6, 16, 9, 'stone');
@@ -2075,16 +1997,12 @@ function buildSunscorchedDunes(): ZoneBlueprint {
   tiles[14][21] = 'wall';
   tiles[15][21] = 'wall';
 
-  // Open west canyons (Ashen Ruins & Ashen Citadel), east pass (Mirage Canyon), and north alpine pass
+  // Open west canyon (Ashen Citadel) and east pass (Mirage Canyon)
   tiles[8][0] = 'sand';
   tiles[9][0] = 'sand';
   tiles[10][0] = 'sand';
-  tiles[15][0] = 'sand';
-  tiles[16][0] = 'sand';
   tiles[9][27] = 'sand';
   tiles[10][27] = 'sand';
-  tiles[0][13] = 'path';
-  tiles[0][14] = 'path';
 
   return {
     map: {
@@ -2095,7 +2013,7 @@ function buildSunscorchedDunes(): ZoneBlueprint {
       height: h,
       isSafeZone: false,
       spawnX: 2,
-      spawnY: 10,
+      spawnY: 9,
       tiles,
       npcs: [
         {
@@ -2217,39 +2135,15 @@ function buildSunscorchedDunes(): ZoneBlueprint {
       ],
       portals: [
         {
-          id: 'portal_dunes_ruins',
-          x: 1,
-          y: 10,
-          label: 'Ashen Ruins (Lv. 10–12)',
-          targetZoneId: 'ruins',
-          targetX: 23,
-          targetY: 9,
-          rect: { minX: 0, maxX: 0.9, minY: 7.9, maxY: 11.1 },
-          edge: 'west',
-          style: 'path'
-        },
-        {
           id: 'portal_dunes_citadel',
           x: 1,
-          y: 15,
+          y: 9,
           label: 'Ashen Citadel (Lv. 13–14)',
           targetZoneId: 'ashen_citadel',
           targetX: 25,
           targetY: 9,
-          rect: { minX: 0, maxX: 0.9, minY: 14.9, maxY: 17.1 },
+          rect: { minX: 0, maxX: 0.9, minY: 7.9, maxY: 11.1 },
           edge: 'west',
-          style: 'path'
-        },
-        {
-          id: 'portal_dunes_frostpeak',
-          x: 14,
-          y: 1,
-          label: 'Frostpeak Summit (Lv. 22–25)',
-          targetZoneId: 'frostpeak_summit',
-          targetX: 22,
-          targetY: 17,
-          rect: { minX: 12.9, maxX: 15.1, minY: 0, maxY: 0.9 },
-          edge: 'north',
           style: 'path'
         },
         {
@@ -2294,9 +2188,8 @@ function buildFrostpeakSummit(): ZoneBlueprint {
   // Summit Watch Stone Terrace (North Sanctuary overlook)
   paintRect(tiles, 11, 3, 16, 6, 'stone');
 
-  // Snow-dusted stone trails ascending from Ironpeak (SW) & Dunes (SE)
+  // Snow-dusted stone trail ascending from Ironpeak Quarry (South)
   paintRect(tiles, 5, 14, 7, 18, 'stone');
-  paintRect(tiles, 21, 14, 23, 18, 'stone');
   paintRect(tiles, 7, 14, 21, 15, 'snow');
 
   // Alpine crags & pine silhouettes framing the battlefield
@@ -2307,19 +2200,13 @@ function buildFrostpeakSummit(): ZoneBlueprint {
   tiles[4][3] = 'tree';
   tiles[4][24] = 'tree';
 
-  // Open southern passes (2 tiles wide each), north-east Glacier Ridge pass, & eastern Obsidian Caldera pass
+  // Open south pass (Ironpeak Quarry) and east alpine pass (Glacier Ridge)
   tiles[19][5] = 'snow';
   tiles[19][6] = 'snow';
-  tiles[19][21] = 'snow';
-  tiles[19][22] = 'snow';
-  tiles[0][21] = 'snow';
-  tiles[0][22] = 'snow';
-  tiles[1][21] = 'snow';
-  tiles[1][22] = 'snow';
-  tiles[9][27] = 'stone';
-  tiles[10][27] = 'stone';
-  tiles[9][26] = 'stone';
-  tiles[10][26] = 'stone';
+  tiles[9][27] = 'snow';
+  tiles[10][27] = 'snow';
+  tiles[9][26] = 'snow';
+  tiles[10][26] = 'snow';
 
   return {
     map: {
@@ -2464,35 +2351,11 @@ function buildFrostpeakSummit(): ZoneBlueprint {
           style: 'path'
         },
         {
-          id: 'portal_frostpeak_dunes',
-          x: 22,
-          y: 18,
-          label: 'Sunscorched Dunes (Lv. 15–18)',
-          targetZoneId: 'sunscorched_dunes',
-          targetX: 14,
-          targetY: 2,
-          rect: { minX: 20.9, maxX: 23.1, minY: 19.1, maxY: 20 },
-          edge: 'south',
-          style: 'path'
-        },
-        {
           id: 'portal_frostpeak_glacier',
-          x: 21,
-          y: 1,
-          label: 'Glacier Ridge (Lv. 26–29)',
-          targetZoneId: 'glacier_ridge',
-          targetX: 2,
-          targetY: 10,
-          rect: { minX: 20.9, maxX: 23.1, minY: 0, maxY: 0.9 },
-          edge: 'north',
-          style: 'path'
-        },
-        {
-          id: 'portal_frostpeak_caldera',
           x: 26,
           y: 10,
-          label: 'Obsidian Caldera (Lv. 30–34)',
-          targetZoneId: 'obsidian_caldera',
+          label: 'Glacier Ridge (Lv. 26–29)',
+          targetZoneId: 'glacier_ridge',
           targetX: 2,
           targetY: 10,
           rect: { minX: 27.1, maxX: 28, minY: 8.9, maxY: 11.1 },
@@ -2536,13 +2399,9 @@ function buildObsidianCaldera(): ZoneBlueprint {
   tiles[13][13] = 'wall';
   tiles[13][19] = 'wall';
 
-  // Open west pass (Frostpeak), north pass (Glacier Ridge), and east pass (Caldera Core)
+  // Open west pass (Glacier Ridge) and east pass (Caldera Core)
   tiles[9][0] = 'stone';
   tiles[10][0] = 'stone';
-  tiles[0][13] = 'stone';
-  tiles[0][14] = 'stone';
-  tiles[1][13] = 'stone';
-  tiles[1][14] = 'stone';
   tiles[9][27] = 'stone';
   tiles[10][27] = 'stone';
 
@@ -2601,27 +2460,15 @@ function buildObsidianCaldera(): ZoneBlueprint {
       ],
       portals: [
         {
-          id: 'portal_caldera_frostpeak',
+          id: 'portal_caldera_glacier',
           x: 1,
           y: 10,
-          label: 'Frostpeak Summit (Lv. 22–25)',
-          targetZoneId: 'frostpeak_summit',
-          targetX: 25,
-          targetY: 10,
-          rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
-          edge: 'west',
-          style: 'path'
-        },
-        {
-          id: 'portal_caldera_glacier',
-          x: 13,
-          y: 1,
           label: 'Glacier Ridge (Lv. 26–29)',
           targetZoneId: 'glacier_ridge',
           targetX: 25,
           targetY: 10,
-          rect: { minX: 12.9, maxX: 15.1, minY: 0, maxY: 0.9 },
-          edge: 'north',
+          rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
+          edge: 'west',
           style: 'path'
         },
         {
@@ -2915,7 +2762,7 @@ function buildSunkenCatacombs(): ZoneBlueprint {
           label: 'Ashen Ruins (Lv. 10–12)',
           targetZoneId: 'ruins',
           targetX: 23,
-          targetY: 4,
+          targetY: 9,
           rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
           edge: 'west',
           style: 'path'
@@ -3004,7 +2851,7 @@ function buildAshenCitadel(): ZoneBlueprint {
           label: 'Sunscorched Dunes (Lv. 15–18)',
           targetZoneId: 'sunscorched_dunes',
           targetX: 2,
-          targetY: 15,
+          targetY: 9,
           rect: { minX: 27.1, maxX: 28, minY: 8.9, maxY: 11.1 },
           edge: 'east',
           style: 'path'
@@ -3029,7 +2876,7 @@ function buildMirageCanyon(): ZoneBlueprint {
   const tiles = makeGrid(w, h, 'sand', 'wall');
 
   paintRect(tiles, 1, 9, 24, 10, 'path');
-  paintRect(tiles, 13, 1, 14, 16, 'path');
+  paintRect(tiles, 13, 3, 14, 16, 'path');
   paintRect(tiles, 4, 13, 7, 15, 'water'); // Desert mirage spring
 
   // Sandstone spires
@@ -3038,11 +2885,9 @@ function buildMirageCanyon(): ZoneBlueprint {
   tiles[14][18] = 'wall';
   tiles[14][19] = 'wall';
 
-  // Open west (Sunscorched Dunes) and north (Frostpeak Summit) passes
+  // Open west pass back to Sunscorched Dunes
   tiles[9][0] = 'sand';
   tiles[10][0] = 'sand';
-  tiles[0][13] = 'path';
-  tiles[0][14] = 'path';
 
   return {
     map: {
@@ -3082,18 +2927,6 @@ function buildMirageCanyon(): ZoneBlueprint {
           targetY: 9,
           rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
           edge: 'west',
-          style: 'path'
-        },
-        {
-          id: 'portal_mirage_frostpeak',
-          x: 13,
-          y: 1,
-          label: 'Frostpeak Summit (Lv. 22–25)',
-          targetZoneId: 'frostpeak_summit',
-          targetX: 22,
-          targetY: 17,
-          rect: { minX: 12.9, maxX: 15.1, minY: 0, maxY: 0.9 },
-          edge: 'north',
           style: 'path'
         }
       ]
@@ -3168,8 +3001,8 @@ function buildGlacierRidge(): ZoneBlueprint {
           y: 10,
           label: 'Frostpeak Summit (Lv. 22–25)',
           targetZoneId: 'frostpeak_summit',
-          targetX: 21,
-          targetY: 2,
+          targetX: 25,
+          targetY: 10,
           rect: { minX: 0, maxX: 0.9, minY: 8.9, maxY: 11.1 },
           edge: 'west',
           style: 'path'
@@ -3180,8 +3013,8 @@ function buildGlacierRidge(): ZoneBlueprint {
           y: 10,
           label: 'Obsidian Caldera (Lv. 30–34)',
           targetZoneId: 'obsidian_caldera',
-          targetX: 14,
-          targetY: 2,
+          targetX: 2,
+          targetY: 10,
           rect: { minX: 27.1, maxX: 28, minY: 8.9, maxY: 11.1 },
           edge: 'east',
           style: 'path'

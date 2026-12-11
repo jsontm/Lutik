@@ -120,6 +120,7 @@ import {
   WORLD_BOSS_INTERVAL_MS,
   WORLD_BOSS_ROTATION,
   WORLD_MAP_ZONE_MAP,
+  WORLD_MAP_EDGES,
   WORLD_MAP_ZONES,
   xpForNextLevel,
   ZONE_DIARIES,
@@ -1336,14 +1337,17 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(sawWolfSlashFx).toBe(true);
     expect(knight.hp).toBeLessThan(hpBeforeWolf);
 
-    // 5. Enter Ashen Citadel via Meadows -> Ruins -> Ashen Citadel: Ashen Golem triggers telegraphed Seismic Slam (zero projectiles!)
+    // 5. Enter Ashen Citadel via Briarwood -> Meadows -> Valenhold -> Ruins -> Ashen Citadel: Ashen Golem triggers telegraphed Seismic Slam (zero projectiles!)
     knight.x = 1;
     knight.y = 9;
     knight.hp = 400;
     world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_briarwood_meadows' }, 9250);
-    knight.x = 14;
-    knight.y = 18;
-    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_meadows_ruins' }, 9280);
+    knight.x = 1;
+    knight.y = 9;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_meadows_town' }, 9265);
+    knight.x = 21;
+    knight.y = 30;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 9280);
     knight.x = 11;
     knight.y = 18;
     world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_ruins_citadel' }, 9300);
@@ -1379,7 +1383,7 @@ describe('Lutik MMORPG Core Systems', () => {
     knight.y = 1;
     world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_citadel_ruins' }, 11620);
     knight.x = 24;
-    knight.y = 3;
+    knight.y = 9;
     world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 11650);
     world.tick(11680);
 
@@ -1590,10 +1594,14 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'buy_item', templateId: 'riverwood_rod' }, 3600);
     expect(hero.inventory.some((i) => i.templateId === 'riverwood_rod')).toBe(true);
 
-    // 4. Travel North to Whisperwood Grove (0 monsters, 10 trees, campfire)
-    hero.x = 11;
+    // 4. Travel to Whisperwood Grove via Valenhold Haven (0 monsters, 10 trees, campfire)
+    hero.x = 24;
+    hero.y = 8;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_town' }, 3650);
+    expect(hero.zoneId).toBe('valenhold');
+    hero.x = 34;
     hero.y = 1;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_wood' }, 3700);
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_whisperwood' }, 3700);
     expect(hero.zoneId).toBe('whisperwood');
     world.tick(3750);
     const woodSnap = getSnap()!;
@@ -1888,10 +1896,15 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.inventory.some((i) => i.templateId === 'riverwood_rod')).toBe(true);
 
     // 3. QUEST 2: "The Woodsman's Edge" — Accept at Forester Rowan -> Orin -> 2 Briar Spiders -> Rowan!
-    hero.x = 11;
+    hero.x = 24;
+    hero.y = 8;
+    now += 100;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_town' }, now);
+    expect(hero.zoneId).toBe('valenhold');
+    hero.x = 34;
     hero.y = 1;
-    now += 200;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_wood' }, now);
+    now += 100;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_whisperwood' }, now);
     expect(hero.zoneId).toBe('whisperwood');
     hero.x = 14;
     hero.y = 9;
@@ -3967,14 +3980,18 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(hero, 'quest_sands_of_compass')).toBe('in_progress');
 
-    // 2. Traverse Valenhold -> Ashen Ruins -> Sunscorched Dunes
+    // 2. Traverse Valenhold -> Ashen Ruins -> Ashen Citadel -> Sunscorched Dunes
     hero.x = 21;
     hero.y = 30;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 1100);
     expect(hero.zoneId).toBe('ruins');
-    hero.x = 24;
+    hero.x = 11;
+    hero.y = 18;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_ruins_citadel' }, 1150);
+    expect(hero.zoneId).toBe('ashen_citadel');
+    hero.x = 26;
     hero.y = 9;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_ruins_dunes' }, 1200);
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_citadel_dunes' }, 1200);
     expect(hero.zoneId).toBe('sunscorched_dunes');
 
     // 3. Speak with Nomad Sage Zahra at Mirage Oasis
@@ -4026,7 +4043,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.ownedMounts).toContain('sand_strider');
     expect(hero.inventory.some((i) => i.templateId === 'sunfire_amulet')).toBe(true);
 
-    // 6. Accept Story Ch.2 ("Crown of Frostpeak") from Zahra & ascend north to Frostpeak Summit
+    // 6. Accept Story Ch.2 ("Crown of Frostpeak") from Zahra, return to Valenhold & ascend via Ironpeak Quarry to Frostpeak Summit
     world.handleMessage(
       hero.id,
       { type: 'quest_dialogue_action', npcId: 'npc_zahra', action: 'accept_quest', questId: 'quest_crown_of_frostpeak' },
@@ -4034,9 +4051,15 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(hero, 'quest_crown_of_frostpeak')).toBe('in_progress');
 
-    hero.x = 14;
+    world.handleMessage(hero.id, { type: 'home_teleport' }, 1920);
+    expect(hero.zoneId).toBe('valenhold');
+    hero.x = 4;
     hero.y = 1;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_dunes_frostpeak' }, 2000);
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_ironpeak' }, 1960);
+    expect(hero.zoneId).toBe('ironpeak');
+    hero.x = 13;
+    hero.y = 1;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_ironpeak_frostpeak' }, 2000);
     expect(hero.zoneId).toBe('frostpeak_summit');
 
     // Speak to Frostwarden Eirik, defeat 3 Frost Yetis & 2 Glacier Wyrms, craft 1 rune, turn in!
@@ -4920,7 +4943,7 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = 30;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
     hero.x = 24;
-    hero.y = 3;
+    hero.y = 9;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
     world.tick(1050);
 
@@ -4980,9 +5003,9 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
     world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
     knight.x = 24;
-    knight.y = 3;
+    knight.y = 9;
     wizard.x = 24;
-    wizard.y = 3;
+    wizard.y = 9;
     world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
     world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
     world.tick(1050);
@@ -5454,7 +5477,7 @@ describe('Lutik MMORPG Core Systems', () => {
     observer.y = 30;
     idleWorld.handleMessage(observer.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
     observer.x = 24;
-    observer.y = 3;
+    observer.y = 9;
     idleWorld.handleMessage(observer.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
     idleWorld.tick(1050);
 
@@ -5511,7 +5534,7 @@ describe('Lutik MMORPG Core Systems', () => {
     runner.y = 30;
     chaseWorld.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
     runner.x = 24;
-    runner.y = 3;
+    runner.y = 9;
     chaseWorld.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
     chaseWorld.tick(1050);
 
@@ -5635,7 +5658,7 @@ describe('Lutik MMORPG Core Systems', () => {
     ranger.y = 30;
     world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 950);
     ranger.x = 24;
-    ranger.y = 3;
+    ranger.y = 9;
     world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
     world.tick(1050);
 
@@ -6080,7 +6103,7 @@ describe('Lutik MMORPG Core Systems', () => {
     runner.y = 30;
     world.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 900);
     runner.x = 24;
-    runner.y = 3;
+    runner.y = 9;
     world.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
     expect(runner.zoneId).toBe('sunken_catacombs');
     world.tick(1050);
@@ -6127,7 +6150,7 @@ describe('Lutik MMORPG Core Systems', () => {
     tank.y = 30;
     world.handleMessage(tank.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 4180);
     tank.x = 24;
-    tank.y = 3;
+    tank.y = 9;
     world.handleMessage(tank.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 4200);
     tank.x = skel.x - 1.5;
     tank.y = skel.y;
@@ -6160,7 +6183,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // 4. Monster death clears aggro cleanly and respawns calm
     runner.x = 24;
-    runner.y = 3;
+    runner.y = 9;
     world.handleMessage(runner.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 18_100);
     skel.hp = 1;
     skel.targetPlayerId = runner.id;
@@ -6392,9 +6415,9 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 900);
     world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_ruins' }, 900);
     knight.x = 24;
-    knight.y = 3;
+    knight.y = 9;
     wizard.x = 24;
-    wizard.y = 3;
+    wizard.y = 9;
     world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
     world.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_ruins_catacombs' }, 1000);
     world.tick(1050);
@@ -6559,14 +6582,14 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(entries.some((e) => e.primaryZoneTag === 'obsidian_caldera')).toBe(true);
   });
 
-  it('connects Obsidian Caldera (Lv.30+ Endgame Zone) off Frostpeak Summit with obsidian signposts, 2nd Job gear, and Ignis World Boss', async () => {
+  it('connects Obsidian Caldera (Lv.30+ Endgame Zone) off Glacier Ridge with obsidian signposts, 2nd Job gear, and Ignis World Boss', async () => {
     const calderaBp = OVERWORLD_BLUEPRINTS.obsidian_caldera;
     expect(calderaBp).toBeTruthy();
     expect(calderaBp.map.id).toBe('obsidian_caldera');
     expect(calderaBp.map.isSafeZone).toBe(false);
     expect(getZoneSignpostTheme(calderaBp.map)).toBe('obsidian');
     expect(WORLD_MAP_ZONE_MAP.obsidian_caldera).toBeTruthy();
-    expect(OVERWORLD_BLUEPRINTS.frostpeak_summit.map.portals.some((p) => p.targetZoneId === 'obsidian_caldera')).toBe(true);
+    expect(OVERWORLD_BLUEPRINTS.glacier_ridge.map.portals.some((p) => p.targetZoneId === 'obsidian_caldera')).toBe(true);
 
     // Verify 4 Caldera monsters + Ignis Caldera Sovereign in World Boss rotation
     expect(MONSTER_TEMPLATES.caldera_magma_hound.level).toBeGreaterThanOrEqual(30);
@@ -6582,13 +6605,13 @@ describe('Lutik MMORPG Core Systems', () => {
       expect(ITEM_TEMPLATES[id].requiredJobTier).toBe(2);
     }
 
-    // Walk hero through Frostpeak -> Obsidian Caldera portal and back
+    // Walk hero through Glacier Ridge -> Obsidian Caldera portal and back
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('CalderaScout', 'wizard', (m) => msgs.push(m));
-    hero.zoneId = 'frostpeak_summit';
-    const eastPortal = OVERWORLD_BLUEPRINTS.frostpeak_summit.map.portals.find((p) => p.id === 'portal_frostpeak_caldera')!;
+    hero.zoneId = 'glacier_ridge';
+    const eastPortal = OVERWORLD_BLUEPRINTS.glacier_ridge.map.portals.find((p) => p.id === 'portal_glacier_caldera')!;
     expect(eastPortal).toBeTruthy();
     hero.x = eastPortal.x;
     hero.y = eastPortal.y;
@@ -6596,12 +6619,12 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.zoneId).toBe('obsidian_caldera');
     expect(isTileWalkable(calderaBp.map, Math.floor(hero.x), Math.floor(hero.y))).toBe(true);
 
-    const backPortal = calderaBp.map.portals.find((p) => p.targetZoneId === 'frostpeak_summit')!;
+    const backPortal = calderaBp.map.portals.find((p) => p.targetZoneId === 'glacier_ridge')!;
     expect(backPortal).toBeTruthy();
     hero.x = backPortal.x;
     hero.y = backPortal.y;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: backPortal.id }, 1200);
-    expect(hero.zoneId).toBe('frostpeak_summit');
+    expect(hero.zoneId).toBe('glacier_ridge');
   });
 
   it('supports Bank Vault Auto-Sort, Quick-Stack (respecting locked items), and Guild-expanded Vault slots (60 -> 70 -> 80)', async () => {
@@ -6945,7 +6968,7 @@ describe('Lutik MMORPG Core Systems', () => {
       expect(xpForNextLevel(lv + 1)).toBeGreaterThan(xpForNextLevel(lv));
     }
 
-    // 7. Seamless end-to-end overworld traversal through all 7 new combat zones via edge portals!
+    // 7. Seamless end-to-end overworld traversal through both simplified combat progression branches!
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
     const explorer = await world.addPlayer('RealmWalker', 'knight', () => {});
@@ -6956,7 +6979,8 @@ describe('Lutik MMORPG Core Systems', () => {
       xpToNext: 120
     });
     expect(legacyLoaded.xpToNext).toBe(xpForNextLevel(4));
-    const chain: Array<{ portalId: string; expectedZone: string }> = [
+
+    const desertBranch: Array<{ portalId: string; expectedZone: string }> = [
       { portalId: 'portal_to_meadows', expectedZone: 'meadows' },
       { portalId: 'portal_meadows_briarwood', expectedZone: 'briarwood_thicket' },
       { portalId: 'portal_briarwood_goblin', expectedZone: 'goblin_outpost' },
@@ -6964,14 +6988,10 @@ describe('Lutik MMORPG Core Systems', () => {
       { portalId: 'portal_catacombs_ruins', expectedZone: 'ruins' },
       { portalId: 'portal_ruins_citadel', expectedZone: 'ashen_citadel' },
       { portalId: 'portal_citadel_dunes', expectedZone: 'sunscorched_dunes' },
-      { portalId: 'portal_dunes_mirage', expectedZone: 'mirage_canyon' },
-      { portalId: 'portal_mirage_frostpeak', expectedZone: 'frostpeak_summit' },
-      { portalId: 'portal_frostpeak_glacier', expectedZone: 'glacier_ridge' },
-      { portalId: 'portal_glacier_caldera', expectedZone: 'obsidian_caldera' },
-      { portalId: 'portal_caldera_core', expectedZone: 'caldera_core' }
+      { portalId: 'portal_dunes_mirage', expectedZone: 'mirage_canyon' }
     ];
     let t = 1000;
-    for (const step of chain) {
+    for (const step of desertBranch) {
       const curBp = OVERWORLD_BLUEPRINTS[explorer.zoneId];
       const portal = curBp.map.portals.find((p) => p.id === step.portalId);
       expect(portal, `Missing ${step.portalId} in ${explorer.zoneId}`).toBeTruthy();
@@ -6981,6 +7001,77 @@ describe('Lutik MMORPG Core Systems', () => {
       t += 200;
       expect(explorer.zoneId).toBe(step.expectedZone);
     }
+
+    // Return to Valenhold & traverse the Northern Alpine -> Volcanic Endgame Chain (Lv.22-40)
+    world.handleMessage(explorer.id, { type: 'home_teleport' }, t);
+    t += 200;
+    expect(explorer.zoneId).toBe('valenhold');
+    const alpineBranch: Array<{ portalId: string; expectedZone: string }> = [
+      { portalId: 'portal_to_ironpeak', expectedZone: 'ironpeak' },
+      { portalId: 'portal_ironpeak_frostpeak', expectedZone: 'frostpeak_summit' },
+      { portalId: 'portal_frostpeak_glacier', expectedZone: 'glacier_ridge' },
+      { portalId: 'portal_glacier_caldera', expectedZone: 'obsidian_caldera' },
+      { portalId: 'portal_caldera_core', expectedZone: 'caldera_core' }
+    ];
+    for (const step of alpineBranch) {
+      const curBp = OVERWORLD_BLUEPRINTS[explorer.zoneId];
+      const portal = curBp.map.portals.find((p) => p.id === step.portalId);
+      expect(portal, `Missing ${step.portalId} in ${explorer.zoneId}`).toBeTruthy();
+      explorer.x = portal!.x;
+      explorer.y = portal!.y;
+      world.handleMessage(explorer.id, { type: 'use_portal', portalId: step.portalId }, t);
+      t += 200;
+      expect(explorer.zoneId).toBe(step.expectedZone);
+    }
+
+    // 8. Strict Overworld Graph Invariants: 100% bidirectional, opposite cardinal edges, simplified degree, 1:1 WORLD_MAP_EDGES parity, full connectivity
+    const oppositeEdge: Record<string, string> = {
+      north: 'south',
+      south: 'north',
+      east: 'west',
+      west: 'east'
+    };
+    const portalEdgeKeys = new Set<string>();
+    const adj = new Map<string, Set<string>>();
+    for (const [zoneId, bp] of Object.entries(OVERWORLD_BLUEPRINTS)) {
+      const roadPortals = bp.map.portals.filter((p) => p.style !== 'door' && p.style !== 'boat');
+      if (zoneId !== 'valenhold') {
+        expect(roadPortals.length, `${zoneId} should stay simplified (<= 3 links)`).toBeLessThanOrEqual(3);
+      }
+      if (!adj.has(zoneId)) adj.set(zoneId, new Set());
+      for (const p of roadPortals) {
+        const targetBp = OVERWORLD_BLUEPRINTS[p.targetZoneId];
+        expect(targetBp, `${zoneId}:${p.id} target exists`).toBeTruthy();
+        const rev = targetBp.map.portals.find(
+          (rp) => rp.style !== 'door' && rp.style !== 'boat' && rp.targetZoneId === zoneId
+        );
+        expect(rev, `${zoneId} -> ${p.targetZoneId} must have a reciprocal return portal`).toBeTruthy();
+        expect(rev!.edge, `${zoneId} (${p.edge}) <-> ${p.targetZoneId} (${rev!.edge}) must use opposite cardinal edges`).toBe(
+          oppositeEdge[p.edge ?? '']
+        );
+        adj.get(zoneId)!.add(p.targetZoneId);
+        portalEdgeKeys.add([zoneId, p.targetZoneId].sort().join('::'));
+      }
+    }
+    // Verify Frostpeak <-> Mirage Canyon shortcut is completely removed
+    expect(portalEdgeKeys.has(['frostpeak_summit', 'mirage_canyon'].sort().join('::'))).toBe(false);
+    // Verify WORLD_MAP_EDGES matches the exact portal graph 1-to-1 with no duplicates
+    const mapEdgeKeys = new Set(WORLD_MAP_EDGES.map(([a, b]) => [a, b].sort().join('::')));
+    expect(mapEdgeKeys.size).toBe(WORLD_MAP_EDGES.length);
+    expect(mapEdgeKeys).toEqual(portalEdgeKeys);
+    // Verify all 17 overworld zones are reachable from Valenhold Haven
+    const visited = new Set<string>(['valenhold']);
+    const queue = ['valenhold'];
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      for (const next of adj.get(cur) ?? []) {
+        if (!visited.has(next)) {
+          visited.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    expect(visited.size).toBe(Object.keys(OVERWORLD_BLUEPRINTS).length);
 
     // Bestiary surfaces entries for new zones including Sunken Catacombs & Caldera Core
     const bestiary = getBestiaryEntries(explorer);
