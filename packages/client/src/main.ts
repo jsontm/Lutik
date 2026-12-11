@@ -309,9 +309,117 @@ function setShowWeatherPref(enabled: boolean): void {
   }
 }
 
+const REDUCED_SHAKE_STORAGE_KEY = 'lutik.settings.reducedShake';
+const DMG_TEXT_SCALE_STORAGE_KEY = 'lutik.settings.damageTextScale';
+const COLORBLIND_STORAGE_KEY = 'lutik.settings.colorblindMode';
+const LEFT_HANDED_STORAGE_KEY = 'lutik.settings.leftHandedHud';
+const ACTION_BAR_NAMES_STORAGE_KEY = 'lutik.hud.actionBarNames';
+
+function readReducedShakePref(): boolean {
+  try {
+    return window.localStorage.getItem(REDUCED_SHAKE_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function readDamageTextScalePref(): 'compact' | 'normal' | 'large' {
+  try {
+    const raw = window.localStorage.getItem(DMG_TEXT_SCALE_STORAGE_KEY);
+    return raw === 'compact' || raw === 'large' ? raw : 'normal';
+  } catch {
+    return 'normal';
+  }
+}
+
+function readColorblindPref(): boolean {
+  try {
+    return window.localStorage.getItem(COLORBLIND_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function readLeftHandedPref(): boolean {
+  try {
+    return window.localStorage.getItem(LEFT_HANDED_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function readActionBarNamesPref(): string[] {
+  try {
+    const raw = window.localStorage.getItem(ACTION_BAR_NAMES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map((v) => String(v ?? '').slice(0, 12)) : [];
+  } catch {
+    return [];
+  }
+}
+
+let actionBarNames: string[] = readActionBarNamesPref();
+let leftHandedHud = readLeftHandedPref();
+
+function setReducedShakePref(enabled: boolean): void {
+  renderer.reducedScreenShake = enabled;
+  try {
+    window.localStorage.setItem(REDUCED_SHAKE_STORAGE_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function setDamageTextScalePref(scale: 'compact' | 'normal' | 'large'): void {
+  renderer.damageTextScale = scale;
+  try {
+    window.localStorage.setItem(DMG_TEXT_SCALE_STORAGE_KEY, scale);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function setColorblindPref(enabled: boolean): void {
+  renderer.colorblindMode = enabled;
+  gameScreen.classList.toggle('is-colorblind', enabled);
+  try {
+    window.localStorage.setItem(COLORBLIND_STORAGE_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function setLeftHandedPref(enabled: boolean): void {
+  leftHandedHud = enabled;
+  gameScreen.classList.toggle('is-left-handed', enabled);
+  joystick.setLeftHanded(enabled);
+  try {
+    window.localStorage.setItem(LEFT_HANDED_STORAGE_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function setActionBarName(barIdx: number, name: string): void {
+  const clean = name.trim().slice(0, 12);
+  while (actionBarNames.length <= barIdx) actionBarNames.push('');
+  actionBarNames[barIdx] = clean;
+  try {
+    window.localStorage.setItem(ACTION_BAR_NAMES_STORAGE_KEY, JSON.stringify(actionBarNames));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 renderer.showMinimap = readShowMinimapPref();
 renderer.showWeather = readShowWeatherPref();
 renderer.minimapScale = readMinimapScalePref();
+renderer.reducedScreenShake = readReducedShakePref();
+renderer.damageTextScale = readDamageTextScalePref();
+renderer.colorblindMode = readColorblindPref();
+gameScreen.classList.toggle('is-colorblind', renderer.colorblindMode);
+gameScreen.classList.toggle('is-left-handed', leftHandedHud);
 syncLobbyMinimapControls();
 
 lobbyToggleMinimap.addEventListener('change', () => {
@@ -379,6 +487,9 @@ const targetAggroTag = document.getElementById('target-aggro-tag')!;
 const targetLevel = document.getElementById('target-level')!;
 const targetHpFill = document.getElementById('target-hp-fill')!;
 const targetHpText = document.getElementById('target-hp-text')!;
+const targetCastWrap = document.getElementById('target-cast-wrap')!;
+const targetCastFill = document.getElementById('target-cast-fill')!;
+const targetCastText = document.getElementById('target-cast-text')!;
 
 const pqBanner = document.getElementById('pq-banner')!;
 const pqStageTitle = document.getElementById('pq-stage-title')!;
@@ -2362,6 +2473,7 @@ const spellSlotRefs: Array<{
   btn: HTMLButtonElement;
   cd: HTMLSpanElement;
   costBadge: HTMLSpanElement | null;
+  wasOnCooldown: boolean;
 }> = [];
 
 void initNativeChrome();
@@ -3527,6 +3639,7 @@ const joystick = new DynamicJoystick({
     return false;
   }
 });
+joystick.setLeftHanded(leftHandedHud);
 
 function startWhisperTo(targetName: string): void {
   const clean = targetName.trim();
@@ -5520,6 +5633,11 @@ function buildModalContext(winId: ModalId): ModalContext {
     zoomLabel: btnZoom.textContent || '100%',
     hudLayoutPref,
     showWeather: renderer.showWeather,
+    reducedScreenShake: renderer.reducedScreenShake,
+    damageTextScale: renderer.damageTextScale,
+    colorblindMode: renderer.colorblindMode,
+    leftHandedHud,
+    actionBarNames,
     characterSubTab,
     canAssignSlayerTask: slayerNpcSessionActive && isNearNpcRole('slayer_master', 5.6),
     getNpcSpriteUrl,
@@ -5537,6 +5655,10 @@ function buildModalContext(winId: ModalId): ModalContext {
       selectedActionBarIdx = barIdx;
       selectedActionSlotIdx = slotIdx;
       renderGameWindow('spells');
+    },
+    onRenameActionBar: (barIdx: number, name: string) => {
+      setActionBarName(barIdx, name);
+      updateHud();
     },
     onSelectQuest: (questId: string | null) => {
       selectedQuestId = questId;
@@ -5634,6 +5756,22 @@ function buildModalContext(winId: ModalId): ModalContext {
     },
     onToggleWeather: (enabled: boolean) => {
       setShowWeatherPref(enabled);
+      hapticTap(false);
+    },
+    onToggleReducedShake: (enabled: boolean) => {
+      setReducedShakePref(enabled);
+      hapticTap(false);
+    },
+    onChangeDamageTextScale: (scale: 'compact' | 'normal' | 'large') => {
+      setDamageTextScalePref(scale);
+      hapticTap(false);
+    },
+    onToggleColorblindMode: (enabled: boolean) => {
+      setColorblindPref(enabled);
+      hapticTap(false);
+    },
+    onToggleLeftHandedHud: (enabled: boolean) => {
+      setLeftHandedPref(enabled);
       hapticTap(false);
     },
     onChangeMinimapScale: (scale: number) => {
@@ -6732,9 +6870,37 @@ function updateHud(): void {
       (targeted.eliteShieldHp ?? 0) > 0
         ? `${targeted.hp}/${targeted.maxHp} (+${targeted.eliteShieldHp} Ward)`
         : `${targeted.hp} / ${targeted.maxHp}`;
+
+    const snapNow = currentSnapshot?.serverTime ?? Date.now();
+    const tel = targeted.telegraph;
+    if (tel && tel.triggersAt > snapNow) {
+      const totalMs = Math.max(200, tel.triggersAt - tel.startedAt);
+      const elapsedMs = Math.max(0, snapNow - tel.startedAt);
+      const pct = Math.min(100, Math.max(4, (elapsedMs / totalMs) * 100));
+      const remSec = Math.max(0.1, (tel.triggersAt - snapNow) / 1000).toFixed(1);
+      targetCastWrap.hidden = false;
+      targetCastFill.style.width = `${pct.toFixed(1)}%`;
+      targetCastText.textContent = `${tel.label || 'Casting'} · ${remSec}s`;
+    } else if (
+      targeted.chargeState === 'windup' &&
+      targeted.chargeWindupUntil &&
+      targeted.chargeWindupUntil > snapNow
+    ) {
+      const started = targeted.chargeStartedAt ?? snapNow - 300;
+      const totalMs = Math.max(200, targeted.chargeWindupUntil - started);
+      const elapsedMs = Math.max(0, snapNow - started);
+      const pct = Math.min(100, Math.max(4, (elapsedMs / totalMs) * 100));
+      const remSec = Math.max(0.1, (targeted.chargeWindupUntil - snapNow) / 1000).toFixed(1);
+      targetCastWrap.hidden = false;
+      targetCastFill.style.width = `${pct.toFixed(1)}%`;
+      targetCastText.textContent = `Charge · ${remSec}s`;
+    } else {
+      targetCastWrap.hidden = true;
+    }
   } else {
     targetFrame.hidden = true;
     targetAggroTag.hidden = true;
+    targetCastWrap.hidden = true;
   }
 
   const pq = currentSnapshot?.pq ?? null;
@@ -7048,7 +7214,11 @@ function updateHud(): void {
   const activeBar = bars[activeBarIdx] ?? ['', '', ''];
 
   btnBarSwap.hidden = bars.length <= 1;
-  barSwapCount.textContent = `${activeBarIdx + 1}/${bars.length}`;
+  const activeBarCustomName = actionBarNames[activeBarIdx]?.trim() || '';
+  barSwapCount.textContent = activeBarCustomName ? activeBarCustomName.slice(0, 6) : `${activeBarIdx + 1}/${bars.length}`;
+  btnBarSwap.title = activeBarCustomName
+    ? `Action Bar ${activeBarIdx + 1}: ${activeBarCustomName} (Tap to switch)`
+    : `Action Bar ${activeBarIdx + 1}/${bars.length} (Tap to switch)`;
 
   const now = currentSnapshot?.serverTime ?? Date.now();
   const spellSig = `${activeBarIdx}|${activeBar.join(',')}`;
@@ -7167,7 +7337,8 @@ function updateHud(): void {
       }
 
       spellSlotsContainer.appendChild(btn);
-      spellSlotRefs.push({ entryId, btn, cd, costBadge });
+      const initRemMs = entryId && !entryId.startsWith('item:') ? Math.max(0, (selfPlayer.spellCooldowns[entryId] ?? 0) - now) : 0;
+      spellSlotRefs.push({ entryId, btn, cd, costBadge, wasOnCooldown: initRemMs > 0 });
     }
   }
 
@@ -7178,18 +7349,28 @@ function updateHud(): void {
       const qty = getPotionQuantity(selfPlayer, itemId);
       if (ref.costBadge) ref.costBadge.textContent = `×${qty}`;
       ref.btn.classList.toggle('on-cooldown', qty <= 0);
+      ref.btn.classList.remove('is-oom');
       ref.cd.hidden = true;
       continue;
     }
+    const sp = SPELLS[ref.entryId];
     const readyAt = selfPlayer.spellCooldowns[ref.entryId] ?? 0;
     const remMs = Math.max(0, readyAt - now);
-    ref.btn.classList.toggle('on-cooldown', remMs > 0);
-    if (remMs > 0) {
+    const onCd = remMs > 0;
+    ref.btn.classList.toggle('on-cooldown', onCd);
+    ref.btn.classList.toggle('is-oom', !onCd && Boolean(sp && selfPlayer.mp < sp.mpCost));
+    if (onCd) {
       ref.cd.hidden = false;
       ref.cd.textContent = (remMs / 1000).toFixed(1);
     } else {
       ref.cd.hidden = true;
+      if (ref.wasOnCooldown) {
+        ref.btn.classList.remove('cd-ready-flash');
+        void ref.btn.offsetWidth;
+        ref.btn.classList.add('cd-ready-flash');
+      }
     }
+    ref.wasOnCooldown = onCd;
   }
 }
 
