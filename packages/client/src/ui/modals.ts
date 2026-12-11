@@ -6416,7 +6416,7 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
       <div class="settings-toggle-row">
         <div class="settings-toggle-info">
           <strong>Live Combat Meter (DPS / HPS)</strong>
-          <span class="settings-toggle-desc">Show a compact tappable DPS, HPS &amp; ability breakdown pill during combat and Training Dummy parses.</span>
+          <span class="settings-toggle-desc">Off by default (Advanced): show a compact tappable DPS, HPS &amp; ability breakdown pill during combat and Training Dummy parses.</span>
         </div>
         <label class="settings-switch" aria-label="Toggle Live Combat Meter">
           <input id="modal-toggle-combat-meter" type="checkbox" ${ctx.showCombatMeter ? 'checked' : ''} />

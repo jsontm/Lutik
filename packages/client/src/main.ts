@@ -21,6 +21,7 @@ import {
   getTutorialTownGuideByModal,
   getZoneSignpostTheme,
   hasQuestUnlock,
+  INTERIOR_BLUEPRINTS,
   isAimableMovementSpell,
   isAimableSpell,
   isTutorialStepReadyToAck,
@@ -500,9 +501,9 @@ const hudDpsPopover = document.getElementById('hud-dps-popover')!;
 const SHOW_COMBAT_METER_KEY = 'lutik_show_combat_meter';
 let showCombatMeter = (() => {
   try {
-    return window.localStorage.getItem(SHOW_COMBAT_METER_KEY) !== 'false';
+    return window.localStorage.getItem(SHOW_COMBAT_METER_KEY) === 'true';
   } catch {
-    return true;
+    return false;
   }
 })();
 let dpsPopoverOpen = false;
@@ -3895,6 +3896,144 @@ function showSignpostPopover(portal: PortalState): void {
   hidePlayerActionPopover();
   activeSignpostPortal = portal;
   renderer.setSelectedSignpostPortalId(portal.id);
+
+  if (portal.style === 'door') {
+    const BUILDING_SIGN_META: Record<
+      string,
+      {
+        theme: string;
+        accent: string;
+        icon: PixelIconKey;
+        kicker: string;
+        service: string;
+        desc: string;
+      }
+    > = {
+      valenhold_bank: {
+        theme: 'bank',
+        accent: '#f5c542',
+        icon: 'npc_banker',
+        kicker: 'Royal Treasury',
+        service: 'Vault Storage',
+        desc: 'Store items & gold safely across adventures inside the Royal Vault.'
+      },
+      valenhold_forge: {
+        theme: 'forge',
+        accent: '#fb923c',
+        icon: 'npc_blacksmith',
+        kicker: 'Blacksmith & Forge',
+        service: 'Upgrades & Crafting',
+        desc: 'Upgrade gear, smelt bars, and craft weapons at the anvil.'
+      },
+      valenhold_hall: {
+        theme: 'wood',
+        accent: '#fde68a',
+        icon: 'npc_pq_guide',
+        kicker: 'Guild & Quests',
+        service: 'Bounties & Slayer',
+        desc: 'Meet guild officers, Slayer trainers, and Party Quest guides.'
+      },
+      valenhold_sanctuary: {
+        theme: 'sanctuary',
+        accent: '#6ee787',
+        icon: 'npc_healer',
+        kicker: 'Healer & Alchemy',
+        service: 'Healing & Potions',
+        desc: 'Restore your health and brew restorative elixirs & herbs.'
+      },
+      valenhold_wizard_tower: {
+        theme: 'starlight',
+        accent: '#a78bfa',
+        icon: 'sparkle',
+        kicker: 'Wizard Job Hall',
+        service: 'Arcane Mastery',
+        desc: 'Consult Archmage Selene for 1st & 2nd Job Wizard advancement.'
+      },
+      valenhold_pet_sanctuary: {
+        theme: 'pets',
+        accent: '#86efac',
+        icon: 'npc_pet_keeper',
+        kicker: 'Companion Care',
+        service: 'Follower Pets',
+        desc: 'Adopt, rename, and care for loyal companion pets.'
+      },
+      valenhold_shop: {
+        theme: 'wood',
+        accent: '#fbbf24',
+        icon: 'npc_merchant',
+        kicker: 'General Goods',
+        service: 'Potions & Tools',
+        desc: 'Buy potions, gathering tools, and sell extra adventure loot.'
+      },
+      valenhold_salon: {
+        theme: 'salon',
+        accent: '#f472b6',
+        icon: 'npc_stylist',
+        kicker: 'Wardrobe & Style',
+        service: 'Appearances',
+        desc: 'Customize your hairstyle, cosmetics, and royal outfits.'
+      },
+      valenhold_library: {
+        theme: 'library',
+        accent: '#7dd3fc',
+        icon: 'npc_librarian',
+        kicker: 'Archives & Lore',
+        service: 'Bestiary & Drops',
+        desc: 'Inspect monster codex entries, drop rates, and realm lore.'
+      },
+      valenhold_knight_fortress: {
+        theme: 'fortress',
+        accent: '#f87171',
+        icon: 'shield',
+        kicker: 'Knight Job Hall',
+        service: 'Martial Mastery',
+        desc: 'Train with Sir Aldric for 1st & 2nd Job Knight advancement.'
+      },
+      valenhold_archery_tower: {
+        theme: 'archery',
+        accent: '#4ade80',
+        icon: 'target',
+        kicker: 'Bowman Job Hall',
+        service: 'Ranger Mastery',
+        desc: 'Train with Ranger Lyra for 1st & 2nd Job Bowman advancement.'
+      }
+    };
+
+    const meta = BUILDING_SIGN_META[portal.targetZoneId] ?? {
+      theme: 'wood',
+      accent: '#facc15',
+      icon: 'door_enter' as PixelIconKey,
+      kicker: 'Town Building',
+      service: 'Interior',
+      desc: 'Step through the doorway to explore inside.'
+    };
+    const interiorBp = INTERIOR_BLUEPRINTS[portal.targetZoneId];
+    const buildingName = interiorBp?.map.name ?? portal.label;
+    const npcNames = (interiorBp?.map.npcs ?? []).map((n) => n.name).slice(0, 3);
+    const residentsLine = npcNames.length > 0 ? `Inside: ${npcNames.join(', ')}` : '';
+
+    signpostPopover.dataset.signTheme = meta.theme;
+    signpostPopover.style.setProperty('--sign-accent', meta.accent);
+    signpostPopover.innerHTML = `
+      <div class="signpost-pop-head">
+        <div class="signpost-pop-title-col">
+          <span class="signpost-pop-kicker">${pixelIconHtml(meta.icon, 'px-icon-xs')} ${escapeHudHtml(meta.kicker)}</span>
+          <strong class="signpost-pop-name">${escapeHudHtml(buildingName)}</strong>
+        </div>
+        <button type="button" class="signpost-pop-close" data-signpost-close="1" aria-label="Close">✕</button>
+      </div>
+      <div class="signpost-pop-badges">
+        <span class="signpost-level-pill">${pixelIconHtml('door_enter', 'px-icon-xs')} ${escapeHudHtml(meta.service)}</span>
+        <span class="signpost-kind-pill">Walk In</span>
+      </div>
+      <div class="signpost-pop-sub">${escapeHudHtml(meta.desc)}</div>
+      ${residentsLine ? `<div class="signpost-pop-sub" style="opacity:0.86;">${escapeHudHtml(residentsLine)}</div>` : ''}
+    `;
+    signpostPopover.hidden = false;
+    signpostPopover.style.zIndex = String(++topWindowZ);
+    positionSignpostPopover();
+    return;
+  }
 
   const zoneDef = WORLD_MAP_ZONE_MAP[portal.targetZoneId];
   const isQuestLocked = Boolean(

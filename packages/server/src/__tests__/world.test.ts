@@ -5099,6 +5099,19 @@ describe('Lutik MMORPG Core Systems', () => {
       }
     }
 
+    // 1b. Every outdoor Valenhold building doorway gets a walkable, non-overlapping signpost beside its door
+    const valenholdBp = OVERWORLD_BLUEPRINTS.valenhold;
+    const doorPortals = valenholdBp.map.portals.filter((p) => p.style === 'door');
+    expect(doorPortals.length).toBe(11);
+    for (const portal of doorPortals) {
+      const r = getPortalRect(portal);
+      const sp = getPortalSignpostPos(valenholdBp.map, portal);
+      expect(isTileWalkable(valenholdBp.map, sp.x, sp.y), `valenhold:${portal.id} building signpost walkable`).toBe(true);
+      const insideDoor = sp.x >= r.minX && sp.x <= r.maxX && sp.y >= r.minY && sp.y <= r.maxY;
+      expect(insideDoor, `valenhold:${portal.id} building signpost must stay outside door rect`).toBe(false);
+      expect(Math.hypot(sp.x - (r.minX + r.maxX) * 0.5, sp.y - (r.minY + r.maxY) * 0.5)).toBeLessThan(1.7);
+    }
+
     // 2. Standing 1.5 tiles inside Valenhold's West road (x=1.0, center cx=1.5) must NOT prematurely teleport;
     // walking closer onto the very edge tile (cx <= 0.9) triggers Mirrorlake Shores with zero bounce-back!
     const store = new MemoryCharacterStore();
