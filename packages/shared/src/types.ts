@@ -153,6 +153,12 @@ export interface ItemInstance {
   scrollSlotsRemaining?: number;
   scrollSuccesses?: number;
   scrollStats?: StatBlock;
+  imbuedRune?: {
+    id: string;
+    name: string;
+    stats: StatBlock;
+    color: string;
+  } | null;
   baseStats: StatBlock;
   bonusStats: StatBlock;
   quantity: number;
@@ -1124,6 +1130,8 @@ export interface CombatEffectEvent {
   radius?: number;
   angle?: number;
   targetPlayerId?: string;
+  sourcePlayerId?: string;
+  sourceLabel?: string;
   timestamp: number;
 }
 
@@ -1504,6 +1512,8 @@ export type ClientMessage =
       type: 'party_set_lfg';
       lfg: { activity: LfgActivityId; minLevel?: number; note?: string } | null;
     }
+  | { type: 'forge_imbue_rune'; itemId: string; runeTemplateId: string }
+  | { type: 'forge_reforge_item'; itemId: string }
   | { type: 'guild_create'; name: string; tag: string; emblem?: GuildEmblem; color?: string }
   | { type: 'guild_invite'; targetName: string }
   | { type: 'guild_respond_invite'; guildId: string; accept: boolean }

@@ -8302,7 +8302,7 @@ describe('Lutik MMORPG Core Systems', () => {
   it('triggers Thermal Shatter, Venom Rupture, and Radiant Retribution elemental/class party combos', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.01); // low rng guarantees crit for Venom Rupture!
-    const events: Array<{ text?: string }> = [];
+    const events: Array<{ text?: string; sourcePlayerId?: string; sourceLabel?: string }> = [];
     const mage = await world.addPlayer('ComboMage', 'wizard', (m) => {
       if (m.type === 'effects') events.push(...m.events);
     });
@@ -8364,6 +8364,61 @@ describe('Lutik MMORPG Core Systems', () => {
     world.tick(6550);
     expect(events.some((e) => e.text?.includes('RADIANT RETRIBUTION!'))).toBe(true);
     expect(mage.hp).toBeGreaterThan(mageHpBefore);
+    expect(
+      events.some((e) => e.sourcePlayerId === mage.id && e.sourceLabel === 'Thermal Shatter')
+    ).toBe(true);
+    expect(
+      events.some((e) => e.sourcePlayerId === knight.id && e.sourceLabel === 'Radiant Retribution')
+    ).toBe(true);
+  });
+
+  it('supports Endgame Skilling Gear Loop: Rune Imbue socketing, Smithing Rare+ Reforging, and 10m Well-Fed / Boss Elixirs', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.42);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('MasterCrafter', 'knight', (m) => msgs.push(m));
+
+    // Place hero inside Orin's Forge beside Orin the Forgemaster
+    hero.zoneId = 'valenhold_forge';
+    const forgeMap = (world as unknown as { zones: Map<string, any> }).zones.get('valenhold_forge').map;
+    const orin = forgeMap.npcs.find((n: any) => n.role === 'blacksmith');
+    hero.x = orin.x;
+    hero.y = orin.y + 1;
+    hero.gold = 2000;
+    hero.skills.runecrafting.level = 5;
+
+    const rareBlade = createItemInstance('moonlit_claymore', { id: 'rare_blade_1', rarity: 'rare' });
+    rareBlade.bonusStats = { attack: 1 };
+    const emberRune = createItemInstance('ember_surge_rune', { id: 'rune_1', quantity: 1 });
+    const stone = createItemInstance('starlight_stone', { id: 'stone_1', quantity: 2 });
+    const elixir = createItemInstance('elixir_might', { id: 'elix_1', quantity: 1 });
+    const meal = createItemInstance('starlight_salmon_stew', { id: 'meal_1', quantity: 1 });
+    hero.inventory.push(rareBlade, emberRune, stone, elixir, meal);
+
+    const atkBefore = getEffectiveItemStats(rareBlade).attack ?? 0;
+
+    // 1) Socket Runecrafting Ember Imbue into rareBlade -> adds +6 ATK/+6 MAG/+3% Crit and +40 RC XP
+    world.handleMessage(
+      hero.id,
+      { type: 'forge_imbue_rune', itemId: rareBlade.id, runeTemplateId: 'ember_surge_rune' },
+      3000
+    );
+    expect(rareBlade.imbuedRune?.id).toBe('ember_surge_rune');
+    expect((getEffectiveItemStats(rareBlade).attack ?? 0) - atkBefore).toBe(6);
+
+    // 2) Reforge Rare+ bonus affixes via Smithing -> updates bonusStats safely & grants Smithing XP
+    const smithXpBefore = hero.skills.smithing.xp;
+    world.handleMessage(hero.id, { type: 'forge_reforge_item', itemId: rareBlade.id }, 3100);
+    expect(hero.skills.smithing.xp).toBeGreaterThan(smithXpBefore);
+    expect(Object.keys(rareBlade.bonusStats).length).toBeGreaterThanOrEqual(2);
+
+    // 3) Cooked meals & Herblore Elixirs grant full 10-minute (600,000ms) Well-Fed / Boss Elixir duration
+    world.handleMessage(hero.id, { type: 'use_item', itemId: elixir.id }, 4000);
+    world.handleMessage(hero.id, { type: 'use_item', itemId: meal.id }, 4100);
+    const elixirBuff = hero.buffs.find((b) => b.icon === 'elixir_might');
+    const mealBuff = hero.buffs.find((b) => b.icon === 'starlight_salmon_stew');
+    expect(elixirBuff && elixirBuff.expiresAt - 4000).toBeGreaterThanOrEqual(600_000);
+    expect(mealBuff && mealBuff.expiresAt - 4100).toBeGreaterThanOrEqual(600_000);
   });
 });
 

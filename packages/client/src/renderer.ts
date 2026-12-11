@@ -139,7 +139,7 @@ export class WorldRenderer {
   private shakeAmp = 0;
   private shakeUntil = 0;
   private shakeDuration = 1;
-  private dummyHits: Array<{ amount: number; at: number }> = [];
+  private dummyHits: Array<{ amount: number; at: number; isCrit?: boolean }> = [];
   private dummyPeak = 0;
   private dummyLastHitAt = 0;
   private ambientParticles: AmbientBiomeParticle[] = [];
@@ -537,7 +537,7 @@ export class WorldRenderer {
             this.dummyHits = [];
             this.dummyPeak = 0;
           }
-          this.dummyHits.push({ amount: cleanNum, at: now });
+          this.dummyHits.push({ amount: cleanNum, at: now, isCrit: ev.kind === 'crit' });
           if (cleanNum > this.dummyPeak) this.dummyPeak = cleanNum;
           this.dummyLastHitAt = now;
         }
@@ -3449,9 +3449,11 @@ export class WorldRenderer {
           this.dummyHits = this.dummyHits.filter((h) => now - h.at <= 5000);
           if (this.dummyHits.length > 0) {
             const totalDmg = this.dummyHits.reduce((sum, h) => sum + h.amount, 0);
+            const critCount = this.dummyHits.reduce((sum, h) => sum + (h.isCrit ? 1 : 0), 0);
+            const critPct = Math.round((critCount / this.dummyHits.length) * 100);
             const spanSec = Math.max(1.0, (now - this.dummyHits[0].at) / 1000);
             const dps = Math.round(totalDmg / spanSec);
-            const dpsText = `DPS ${dps}  •  PEAK ${this.dummyPeak}`;
+            const dpsText = `DPS ${dps}  •  CRIT ${critPct}%  •  PEAK ${this.dummyPeak}`;
             ctx.save();
             ctx.font = '700 11px "JetBrains Mono", monospace';
             const tw = Math.ceil(ctx.measureText(dpsText).width) + 14;

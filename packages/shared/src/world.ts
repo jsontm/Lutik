@@ -47,6 +47,8 @@ import {
 } from './guilds.js';
 import {
   createItemInstance,
+  FORGE_IMBUE_GOLD_COST,
+  FORGE_REFORGE_GOLD_COST,
   getDefaultScrollSlots,
   getItemRequiredJobTier,
   getUpgradeTier,
@@ -58,6 +60,8 @@ import {
   PQ_SHOP_STOCK,
   RARITY_TABLE,
   rollRarity,
+  rollReforgedBonusStats,
+  RUNE_IMBUE_DEFS,
   SCROLL_TEMPLATE_IDS
 } from './items.js';
 import {
@@ -1245,6 +1249,12 @@ export class GameWorld {
         return;
       case 'apply_scroll':
         this.handleApplyScroll(sp, msg.itemId, msg.scrollTemplateId, Boolean(msg.useSafeCharm), nowMs);
+        return;
+      case 'forge_imbue_rune':
+        this.handleForgeImbueRune(sp, msg.itemId, msg.runeTemplateId, nowMs);
+        return;
+      case 'forge_reforge_item':
+        this.handleForgeReforgeItem(sp, msg.itemId, nowMs);
         return;
       case 'bank_deposit':
         this.handleBankDeposit(sp, msg.itemId, msg.quantity, nowMs);
@@ -3336,6 +3346,8 @@ export class GameWorld {
           value: shatterDmg,
           text: `THERMAL SHATTER! -${shatterDmg}`,
           color: '#38bdf8',
+          sourcePlayerId: sp.state.id,
+          sourceLabel: 'Thermal Shatter',
           timestamp: nowMs
         });
         const splashDmg = Math.max(8, Math.round(shatterDmg * 0.5));
@@ -3352,6 +3364,8 @@ export class GameWorld {
               value: splashDmg,
               text: `${splashDmg}`,
               color: '#7dd3fc',
+              sourcePlayerId: sp.state.id,
+              sourceLabel: 'Thermal Shatter',
               timestamp: nowMs
             });
             if (other.hp <= 0) this.handleMonsterDeath(sp, zone, other, nowMs);
@@ -3375,6 +3389,8 @@ export class GameWorld {
           value: ruptureDmg,
           text: `VENOM RUPTURE! -${ruptureDmg}`,
           color: '#4ade80',
+          sourcePlayerId: sp.state.id,
+          sourceLabel: 'Venom Rupture',
           timestamp: nowMs
         });
         for (const other of zone.monsters.values()) {
@@ -3400,6 +3416,8 @@ export class GameWorld {
           value: holyDmg,
           text: `RADIANT RETRIBUTION! -${holyDmg}`,
           color: '#fde047',
+          sourcePlayerId: sp.state.id,
+          sourceLabel: 'Radiant Retribution',
           timestamp: nowMs
         });
         for (const ally of this.players.values()) {
@@ -3420,6 +3438,8 @@ export class GameWorld {
               value: healAmt,
               text: `+${healAmt}`,
               color: '#86efac',
+              sourcePlayerId: sp.state.id,
+              sourceLabel: 'Radiant Retribution',
               timestamp: nowMs
             });
           }
@@ -3478,6 +3498,9 @@ export class GameWorld {
           ? `${roll.damage}!`
           : `${roll.damage}`;
     const hitColor = shieldAbsorbed > 0 && remainingDamage === 0 ? '#c084fc' : roll.isCrit ? '#ffd54f' : color;
+    const hitSourceLabel = sourceSpellId
+      ? (SPELLS[sourceSpellId]?.name ?? sourceSpellId)
+      : getEquippedBasicAttack(sp.state).name;
 
     this.emitEffect(zone.id, {
       kind: roll.isCrit ? 'crit' : 'damage',
@@ -3488,6 +3511,8 @@ export class GameWorld {
       value: roll.damage,
       text: hitText,
       color: hitColor,
+      sourcePlayerId: sp.state.id,
+      sourceLabel: hitSourceLabel,
       timestamp: nowMs
     });
 
@@ -3505,6 +3530,8 @@ export class GameWorld {
           value: leech,
           text: `+${leech}`,
           color: '#7ef0a6',
+          sourcePlayerId: sp.state.id,
+          sourceLabel: 'Crit Leech',
           timestamp: nowMs
         });
       }
@@ -4956,12 +4983,16 @@ export class GameWorld {
     if (tpl.foodBuff) {
       const fb = tpl.foodBuff;
       sp.state.buffs = sp.state.buffs.filter((b) => b.id !== fb.id && b.expiresAt > nowMs);
-      const sourcePrefix = tpl.icon === 'elixir' ? 'Elixir' : tpl.icon === 'rune' ? 'Rune' : 'Food';
+      const sourcePrefix = tpl.icon === 'elixir' ? 'Elixir' : tpl.icon === 'rune' ? 'Rune' : 'Well-Fed';
+      const effectiveDurationMs =
+        sourcePrefix === 'Well-Fed' || sourcePrefix === 'Elixir'
+          ? Math.max(fb.durationMs, 600_000)
+          : fb.durationMs;
       sp.state.buffs.push({
         id: fb.id,
         name: fb.name,
         kind: 'buff',
-        expiresAt: nowMs + fb.durationMs,
+        expiresAt: nowMs + effectiveDurationMs,
         attackBonus: fb.attackBonus,
         magicBonus: fb.magicBonus,
         defenseBonus: fb.defenseBonus,
@@ -4972,7 +5003,7 @@ export class GameWorld {
         xpBonusPct: fb.xpBonusPct,
         icon: tpl.id,
         description: tpl.description,
-        sourceName: `${sourcePrefix} • ${tpl.name}`
+        sourceName: `${sourcePrefix} (10m) • ${tpl.name}`
       });
       if (fb.shieldHp && fb.shieldHp > 0) {
         sp.state.shieldHp = Math.max(sp.state.shieldHp, Math.round(fb.shieldHp + sp.state.level * 10));
@@ -6037,6 +6068,123 @@ export class GameWorld {
       }
     }
     return false;
+  }
+
+  private handleForgeImbueRune(sp: ServerPlayer, itemId: string, runeTemplateId: string, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'blacksmith', "Orin the Forgemaster inside Orin's Smithy")) return;
+    const item = this.findItemAnywhere(sp.state, itemId);
+    if (!item || item.kind !== 'equipment' || !item.slot) {
+      sp.send({ type: 'toast', text: 'Select an equipment piece to imbue.', tone: 'warning' });
+      return;
+    }
+    const def = RUNE_IMBUE_DEFS[runeTemplateId];
+    if (!def) {
+      sp.send({ type: 'toast', text: 'Unsupported rune imbue.', tone: 'warning' });
+      return;
+    }
+    const rcLevel = sp.state.skills?.runecrafting?.level ?? 1;
+    if (rcLevel < def.reqRunecraftingLevel) {
+      sp.send({
+        type: 'toast',
+        text: `${def.name} requires Runecrafting Lv.${def.reqRunecraftingLevel} (you are Lv.${rcLevel}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (sp.state.gold < FORGE_IMBUE_GOLD_COST) {
+      sp.send({ type: 'toast', text: `Need ${FORGE_IMBUE_GOLD_COST}g to socket ${def.name}.`, tone: 'warning' });
+      return;
+    }
+    const runeStack = sp.state.inventory.find((i) => i.templateId === runeTemplateId && i.quantity > 0);
+    if (!runeStack) {
+      sp.send({ type: 'toast', text: `Craft a ${ITEM_TEMPLATES[runeTemplateId]?.name ?? runeTemplateId} first via Runecrafting.`, tone: 'warning' });
+      return;
+    }
+
+    sp.state.gold -= FORGE_IMBUE_GOLD_COST;
+    runeStack.quantity -= 1;
+    if (runeStack.quantity <= 0) {
+      sp.state.inventory = sp.state.inventory.filter((i) => i.id !== runeStack.id);
+    }
+    item.imbuedRune = {
+      id: def.templateId,
+      name: def.name,
+      stats: { ...def.stats },
+      color: def.color
+    };
+    if (sp.state.skills?.runecrafting) {
+      grantSkillXp(sp.state.skills.runecrafting, 40);
+    }
+    this.recomputeVitals(sp.state, nowMs);
+    sp.dirtySave = true;
+    const zone = this.getZoneForPlayer(sp);
+    this.emitEffect(zone.id, {
+      kind: 'upgrade',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `${def.name.toUpperCase()}!`,
+      color: def.color,
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Imbued ${item.name} with ${def.name} (${def.summary})! +40 Runecrafting XP`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleForgeReforgeItem(sp: ServerPlayer, itemId: string, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'blacksmith', "Orin the Forgemaster inside Orin's Smithy")) return;
+    const item = this.findItemAnywhere(sp.state, itemId);
+    if (!item || item.kind !== 'equipment' || !item.slot) {
+      sp.send({ type: 'toast', text: 'Select an equipment piece to reforge.', tone: 'warning' });
+      return;
+    }
+    if (item.rarity !== 'rare' && item.rarity !== 'epic' && item.rarity !== 'mythic') {
+      sp.send({ type: 'toast', text: 'Only Rare, Epic, or Mythic gear can have bonus affixes reforged.', tone: 'warning' });
+      return;
+    }
+    if (sp.state.gold < FORGE_REFORGE_GOLD_COST) {
+      sp.send({ type: 'toast', text: `Need ${FORGE_REFORGE_GOLD_COST}g to reforge affixes.`, tone: 'warning' });
+      return;
+    }
+    const stoneStack = sp.state.inventory.find((i) => i.templateId === 'starlight_stone' && i.quantity > 0);
+    if (!stoneStack) {
+      sp.send({ type: 'toast', text: 'Need 1× Starlight Stone to reforge bonus affixes.', tone: 'warning' });
+      return;
+    }
+
+    sp.state.gold -= FORGE_REFORGE_GOLD_COST;
+    stoneStack.quantity -= 1;
+    if (stoneStack.quantity <= 0) {
+      sp.state.inventory = sp.state.inventory.filter((i) => i.id !== stoneStack.id);
+    }
+    item.bonusStats = rollReforgedBonusStats(item, this.rng);
+    if (sp.state.skills?.smithing) {
+      grantSkillXp(sp.state.skills.smithing, 35);
+    }
+    this.recomputeVitals(sp.state, nowMs);
+    sp.dirtySave = true;
+    const zone = this.getZoneForPlayer(sp);
+    this.emitEffect(zone.id, {
+      kind: 'upgrade',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: 'REFORGED!',
+      color: '#f5c542',
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Reforged ${item.name}'s bonus affixes! +35 Smithing XP`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
   private handleApplyScroll(
