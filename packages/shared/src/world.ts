@@ -513,6 +513,7 @@ interface ServerPlayer {
   lastMountWarnAt: number;
   lastEmoteAt: number;
   dirtySave: boolean;
+  lastSentGuildDirRev?: number;
 }
 
 export const MAX_INVENTORY_SIZE = 32;
@@ -603,6 +604,9 @@ export class GameWorld {
   private readonly parties = new Map<string, PartyState>();
   private readonly guilds = new Map<string, GuildState>();
   private guildsDirty = false;
+  private guildDirectoryRevision = 1;
+  private guildDirectoryFingerprint = '';
+  private cachedGuildDirectory: GuildSummary[] = [];
   private marketListings: MarketListing[] = [];
   private marketMailbox: MarketMailboxEntry[] = [];
   private marketRecentSales: MarketSaleRecord[] = [];
@@ -9719,9 +9723,18 @@ export class GameWorld {
   }
 
   private listGuildDirectory(): GuildSummary[] {
-    return Array.from(this.guilds.values())
-      .map((g) => toGuildSummary(g))
-      .sort((a, b) => b.level - a.level || b.memberCount - a.memberCount);
+    let fp = `${this.guilds.size}`;
+    for (const g of this.guilds.values()) {
+      fp += `|${g.id}:${g.name}:${g.tag}:${g.level}:${g.members.length}:${g.leaderId}`;
+    }
+    if (fp !== this.guildDirectoryFingerprint) {
+      this.guildDirectoryFingerprint = fp;
+      this.guildDirectoryRevision += 1;
+      this.cachedGuildDirectory = Array.from(this.guilds.values())
+        .map((g) => toGuildSummary(g))
+        .sort((a, b) => b.level - a.level || b.memberCount - a.memberCount);
+    }
+    return this.cachedGuildDirectory;
   }
 
   private getPendingGuildInvites(playerId: string, nowMs: number): PendingGuildInvite[] {
@@ -11414,8 +11427,13 @@ export class GameWorld {
     }
 
     const parties = this.listParties();
+    const guildDirectory = this.listGuildDirectory();
+    const zoneBaseCache = new Map<string, ZoneSnapshot>();
     for (const sp of this.players.values()) {
-      this.sendZoneSnapshotToPlayer(sp, nowMs, parties);
+      this.sendZoneSnapshotToPlayer(sp, nowMs, parties, {
+        guildDirectory,
+        zoneBaseCache
+      });
       const events = this.pendingZoneEffects.get(sp.state.zoneId);
       if (events && events.length > 0) {
         sp.send({ type: 'effects', events });
@@ -13642,15 +13660,52 @@ export class GameWorld {
     };
   }
 
-  private sendZoneSnapshotToPlayer(sp: ServerPlayer, nowMs: number, parties?: PartyState[]): void {
+  private sendZoneSnapshotToPlayer(
+    sp: ServerPlayer,
+    nowMs: number,
+    parties?: PartyState[],
+    tickCache?: {
+      guildDirectory: GuildSummary[];
+      zoneBaseCache: Map<string, ZoneSnapshot>;
+    }
+  ): void {
     const zone = this.getZoneForPlayer(sp);
+    let snapshot: ZoneSnapshot;
+    if (tickCache) {
+      let base = tickCache.zoneBaseCache.get(zone.id);
+      if (!base) {
+        base = this.buildZoneSnapshot(zone, nowMs, undefined);
+        tickCache.zoneBaseCache.set(zone.id, base);
+      }
+      const trial =
+        base.trial && zone.trial
+          ? {
+              ...base.trial,
+              bestWave: Math.max(sp.state.bestTrialWave ?? 0, Math.max(0, zone.trial.wave - 1))
+            }
+          : base.trial;
+      snapshot = {
+        ...base,
+        trial,
+        worldBoss: this.buildWorldBossStatus(sp.state.id, nowMs)
+      };
+    } else {
+      snapshot = this.buildZoneSnapshot(zone, nowMs, sp.state.id);
+    }
+
+    const dirList = tickCache ? tickCache.guildDirectory : this.listGuildDirectory();
+    const shouldSendGuildDir = sp.lastSentGuildDirRev !== this.guildDirectoryRevision;
+    if (shouldSendGuildDir) {
+      sp.lastSentGuildDirRev = this.guildDirectoryRevision;
+    }
+
     sp.send({
       type: 'state',
       self: sp.state,
-      snapshot: this.buildZoneSnapshot(zone, nowMs, sp.state.id),
+      snapshot,
       parties: parties ?? this.listParties(),
       guild: this.getPlayerGuildSnapshot(sp.state),
-      guildDirectory: this.listGuildDirectory(),
+      ...(shouldSendGuildDir ? { guildDirectory: dirList } : {}),
       pendingPartyInvites: this.getPendingPartyInvites(sp.state.id, nowMs),
       pendingGuildInvites: this.getPendingGuildInvites(sp.state.id, nowMs),
       friends: this.buildFriendsList(sp),
