@@ -479,6 +479,17 @@
                 >
                   <img id="realm-buff-icon" class="realm-event-sprite" alt="" draggable="false" />
                 </button>
+                <button
+                  id="btn-realm-market"
+                  class="realm-event-icon-btn realm-event-market"
+                  type="button"
+                  aria-expanded="false"
+                  aria-label="Grand Exchange Sales Notification"
+                  hidden
+                >
+                  <img class="realm-event-sprite" data-px-icon="coin" alt="" draggable="false" />
+                  <span id="realm-market-badge" class="realm-event-badge">1</span>
+                </button>
               </div>
               <div
                 id="realm-event-popover"
@@ -490,6 +501,25 @@
             </div>
           </div>
         </header>
+
+        <!-- Death Recap Card & Revive Protection Overlay -->
+        <div id="death-recap-overlay" class="death-recap-overlay" role="dialog" aria-modal="true" aria-label="Defeated — Death Recap" hidden>
+          <div class="death-recap-card">
+            <div class="death-recap-head">
+              <img class="px-icon px-icon-md" data-px-icon="biome_skull" alt="" draggable="false" />
+              <div>
+                <h2 class="death-recap-title">You Were Defeated</h2>
+                <div id="death-recap-sub" class="death-recap-sub">Slain by Unknown Foe</div>
+              </div>
+            </div>
+            <div class="death-recap-section-label">Last 3 Hits Taken</div>
+            <div id="death-recap-hits" class="death-recap-hits"></div>
+            <div class="death-recap-grace-note">Reviving restores full HP/MP and grants 5s of Sanctuary Grace protection.</div>
+            <button id="btn-death-revive" class="btn-primary death-recap-revive-btn" type="button">
+              Revive in Valenhold Sanctuary
+            </button>
+          </div>
+        </div>
 
         <!-- Party Member Sidebar -->
         <aside id="party-sidebar" class="party-sidebar" hidden></aside>

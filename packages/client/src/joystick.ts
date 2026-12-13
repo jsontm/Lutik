@@ -19,7 +19,7 @@ export interface DynamicJoystickOptions {
   onMonsterPressStart?: (monster: MonsterState) => void;
   onMonsterPressEnd?: () => void;
   onMonsterTapOnce?: (monster: MonsterState) => void;
-  onGroundTap?: () => boolean;
+  onGroundTap?: (tile?: { x: number; y: number }) => boolean;
   onStickActivate?: () => void;
 }
 
@@ -120,7 +120,7 @@ export class DynamicJoystick {
             this.opts.onEntityTap(hit);
           }
         } else if (!inCorner) {
-          this.opts.onGroundTap?.();
+          this.opts.onGroundTap?.(hit?.kind === 'tile' ? { x: hit.x, y: hit.y } : undefined);
         }
         return;
       }
@@ -174,7 +174,7 @@ export class DynamicJoystick {
           this.opts.onEntityTap(hit);
         }
       } else {
-        const handled = this.opts.onGroundTap?.() ?? false;
+        const handled = this.opts.onGroundTap?.(hit?.kind === 'tile' ? { x: hit.x, y: hit.y } : undefined) ?? false;
         if (!handled) {
           this.pulseHint();
         }

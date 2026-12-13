@@ -20,6 +20,15 @@ export const PET_DEFS: Record<PetId, PetDef> = {
     sourceLabel: 'Adopt in Valenhold (120g)',
     adoptCostGold: 120
   },
+  wheaten_terrier: {
+    id: 'wheaten_terrier',
+    name: 'Wheaten Terrier',
+    rarity: 'rare',
+    accentColor: '#e8c484',
+    tagline: 'Fluffy Soft Coated Wheaten Terrier with a honey-gold beard and joyful bounce. Loves greeting everyone in Valenhold!',
+    sourceLabel: 'Adopt in Valenhold (260g)',
+    adoptCostGold: 260
+  },
   silver_heron: {
     id: 'silver_heron',
     name: 'Silver Heron',
@@ -72,6 +81,7 @@ export const PET_DEFS: Record<PetId, PetDef> = {
 
 export const PET_LIST: PetDef[] = [
   PET_DEFS.valen_pup,
+  PET_DEFS.wheaten_terrier,
   PET_DEFS.silver_heron,
   PET_DEFS.timber_beaver,
   PET_DEFS.quarry_golem,

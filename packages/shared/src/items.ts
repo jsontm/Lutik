@@ -2394,6 +2394,64 @@ export interface RuneImbueDef {
 
 export const FORGE_IMBUE_GOLD_COST = 120;
 export const FORGE_REFORGE_GOLD_COST = 180;
+export const MAX_SHARED_BANK_SIZE = 30;
+export const MAX_SHOP_BUYBACK_ITEMS = 10;
+
+export const SHARED_VAULT_TRANSFER_FEE_BY_RARITY: Record<Rarity, number> = {
+  common: 25,
+  uncommon: 50,
+  rare: 100,
+  epic: 250,
+  mythic: 500
+};
+
+export function getSharedVaultTransferFee(
+  item: Pick<ItemInstance, 'rarity' | 'upgradeLevel'>,
+  quantity = 1
+): number {
+  const base = SHARED_VAULT_TRANSFER_FEE_BY_RARITY[item.rarity] ?? 25;
+  const upgradeExtra = Math.max(0, item.upgradeLevel || 0) * 25;
+  const stackExtra = quantity > 1 ? Math.min(250, (quantity - 1) * 5) : 0;
+  return base + upgradeExtra + stackExtra;
+}
+
+export interface EquipmentSalvageYield {
+  stones: number;
+  essence: number;
+  gold: number;
+  smithingXp: number;
+}
+
+export function getEquipmentSalvageYield(
+  item: Pick<ItemInstance, 'rarity' | 'upgradeLevel' | 'sellValue'>
+): EquipmentSalvageYield | null {
+  if (item.rarity !== 'rare' && item.rarity !== 'epic' && item.rarity !== 'mythic') {
+    return null;
+  }
+  const upg = Math.max(0, item.upgradeLevel || 0);
+  if (item.rarity === 'mythic') {
+    return {
+      stones: 4 + Math.floor(upg / 2),
+      essence: 10 + upg,
+      gold: Math.max(75, Math.round(item.sellValue * 0.45)),
+      smithingXp: 80
+    };
+  }
+  if (item.rarity === 'epic') {
+    return {
+      stones: 2 + Math.floor(upg / 2),
+      essence: 5 + Math.floor(upg / 2),
+      gold: Math.max(35, Math.round(item.sellValue * 0.4)),
+      smithingXp: 45
+    };
+  }
+  return {
+    stones: 1 + Math.floor(upg / 3),
+    essence: 2 + Math.floor(upg / 3),
+    gold: Math.max(15, Math.round(item.sellValue * 0.35)),
+    smithingXp: 25
+  };
+}
 
 export const RUNE_IMBUE_DEFS: Record<string, RuneImbueDef> = {
   ember_surge_rune: {

@@ -5,6 +5,7 @@ import {
   CLASS_DEFS,
   CLASS_LIST,
   EMOTE_LIST,
+  findPath,
   FIRST_JOB_UNLOCK_LEVEL,
   getClaimableDailyBountyCount,
   getConsumableQuantity,
@@ -24,6 +25,7 @@ import {
   INTERIOR_BLUEPRINTS,
   isAimableMovementSpell,
   isAimableSpell,
+  isTileWalkable,
   isTutorialStepReadyToAck,
   isValenholdTutorialStep,
   isValidTutorialMenuId,
@@ -134,10 +136,13 @@ import {
   focusWorldMapZone,
   getModalTitle,
   isEquipTooltipOpen,
+  prefetchHeavyModalPanels,
   renderModalContent,
+  replaceEmojisWithPixelIcons,
   showEquipErrorPopup,
   type AbilitiesTabMode,
   type BankFilterMode,
+  type BankVaultTabMode,
   type ModalContext,
   type ModalId,
   type PetsTabMode,
@@ -665,7 +670,14 @@ const btnRealmWb = document.getElementById('btn-realm-wb') as HTMLButtonElement;
 const realmWbIcon = document.getElementById('realm-wb-icon') as HTMLImageElement;
 const btnRealmBuff = document.getElementById('btn-realm-buff') as HTMLButtonElement;
 const realmBuffIcon = document.getElementById('realm-buff-icon') as HTMLImageElement;
+const btnRealmMarket = document.getElementById('btn-realm-market') as HTMLButtonElement;
+const realmMarketBadge = document.getElementById('realm-market-badge')!;
 const realmEventPopover = document.getElementById('realm-event-popover')!;
+
+const deathRecapOverlay = document.getElementById('death-recap-overlay')!;
+const deathRecapSub = document.getElementById('death-recap-sub')!;
+const deathRecapHits = document.getElementById('death-recap-hits')!;
+const btnDeathRevive = document.getElementById('btn-death-revive') as HTMLButtonElement;
 
 const partySidebar = document.getElementById('party-sidebar')!;
 const hudBuffs = document.getElementById('hud-buffs')!;
@@ -2331,7 +2343,7 @@ function renderHudChatBox(force = false): void {
         const isOutgoing = selfPlayer && m.senderId === selfPlayer.id;
         const otherName = isOutgoing ? (m.targetName ?? 'Hero') : m.sender;
         const label = isOutgoing ? `To ${otherName}` : `From ${m.sender}`;
-        return `<div class="hud-chat-line chat-line-whisper"><button type="button" class="chat-whisper-reply-btn" data-hud-reply="${escapeHudHtml(otherName)}"><strong>[${escapeHudHtml(label)}]:</strong></button> ${escapeHudHtml(m.text)}</div>`;
+        return `<div class="hud-chat-line chat-line-whisper"><button type="button" class="chat-whisper-reply-btn" data-hud-reply="${escapeHudHtml(otherName)}"><strong>[${escapeHudHtml(label)}]:</strong></button> ${replaceEmojisWithPixelIcons(escapeHudHtml(m.text))}</div>`;
       }
       const cls =
         m.channel === 'system'
@@ -2349,7 +2361,7 @@ function renderHudChatBox(force = false): void {
             : m.channel === 'system'
               ? '[Realm] '
               : '';
-      return `<div class="hud-chat-line ${cls}"><strong>${prefix}${escapeHudHtml(m.sender)}:</strong> ${escapeHudHtml(m.text)}</div>`;
+      return `<div class="hud-chat-line ${cls}"><strong>${prefix}${escapeHudHtml(m.sender)}:</strong> ${replaceEmojisWithPixelIcons(escapeHudHtml(m.text))}</div>`;
     })
     .join('');
 
@@ -2559,8 +2571,240 @@ const MINI_EVENT_ITEM_ICON: Record<MiniWorldEventId, string> = {
   leyline_surge: 'rune_essence'
 };
 
-let inspectedRealmEvent: 'wb' | 'buff' | null = null;
+let inspectedRealmEvent: 'wb' | 'buff' | 'market' | null = null;
 let lastRealmPopoverSig = '';
+let lastMarketSaleSummary = '';
+let bankVaultTab: BankVaultTabMode = 'personal';
+const TAP_GROUND_WALK_KEY = 'lutik.tapGroundToWalk';
+let tapGroundToWalk = (() => {
+  try {
+    return window.localStorage.getItem(TAP_GROUND_WALK_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
+
+function setTapGroundToWalkPref(enabled: boolean): void {
+  tapGroundToWalk = enabled;
+  try {
+    window.localStorage.setItem(TAP_GROUND_WALK_KEY, enabled ? '1' : '0');
+  } catch {
+    // Ignore storage errors
+  }
+  if (!enabled) cancelAutoApproach(false);
+}
+
+// #3: ~220ms Ability Input Buffer so pressing an ability just before cooldown clears queues it cleanly
+interface BufferedSpellEntry {
+  entryId: string;
+  aimX?: number;
+  aimY?: number;
+  expiresAt: number;
+}
+let bufferedSpell: BufferedSpellEntry | null = null;
+
+// #5: Smooth Tap-to-Approach & Optional Tap-Ground-to-Walk auto-steering
+interface AutoApproachGoal {
+  path: Array<{ x: number; y: number }>;
+  targetX: number;
+  targetY: number;
+  interactRange: number;
+  onArrive?: () => void;
+  startedAt: number;
+}
+let autoApproach: AutoApproachGoal | null = null;
+let autoApproachMoving = false;
+
+function cancelAutoApproach(sendZero = true): void {
+  if (!autoApproach && !autoApproachMoving) return;
+  autoApproach = null;
+  if (autoApproachMoving) {
+    autoApproachMoving = false;
+    renderer.setLocalStick(0, 0);
+    if (sendZero) {
+      network.send({ type: 'move_stick', vx: 0, vy: 0 });
+    }
+  }
+}
+
+function startAutoApproach(
+  targetX: number,
+  targetY: number,
+  interactRange: number,
+  onArrive?: () => void
+): boolean {
+  if (!selfPlayer || !currentMap || selfPlayer.deathRecap) return false;
+  const distNow = Math.hypot(selfPlayer.x - targetX, selfPlayer.y - targetY);
+  if (distNow <= interactRange) {
+    cancelAutoApproach(true);
+    onArrive?.();
+    return true;
+  }
+  const startTileX = Math.round(selfPlayer.x);
+  const startTileY = Math.round(selfPlayer.y);
+  let goalTileX = Math.round(targetX);
+  let goalTileY = Math.round(targetY);
+
+  // If the target tile itself is solid (e.g. tree / ore vein / wall-side NPC), pick nearest adjacent walkable tile
+  if (!isTileWalkable(currentMap, goalTileX, goalTileY)) {
+    let bestTile: { x: number; y: number } | null = null;
+    let bestDist = Infinity;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        const cx = goalTileX + dx;
+        const cy = goalTileY + dy;
+        if (!isTileWalkable(currentMap, cx, cy)) continue;
+        const d = Math.hypot(cx - selfPlayer.x, cy - selfPlayer.y);
+        if (d < bestDist) {
+          bestDist = d;
+          bestTile = { x: cx, y: cy };
+        }
+      }
+    }
+    if (!bestTile) return false;
+    goalTileX = bestTile.x;
+    goalTileY = bestTile.y;
+  }
+
+  const path = findPath(currentMap, startTileX, startTileY, goalTileX, goalTileY, 64);
+  if (path.length === 0 && (goalTileX !== startTileX || goalTileY !== startTileY)) {
+    return false;
+  }
+  autoApproach = {
+    path,
+    targetX,
+    targetY,
+    interactRange,
+    onArrive,
+    startedAt: Date.now()
+  };
+  return true;
+}
+
+function stepAutoApproachAndBuffer(): void {
+  const now = Date.now();
+  if (bufferedSpell) {
+    if (!selfPlayer || selfPlayer.deathRecap || now > bufferedSpell.expiresAt) {
+      bufferedSpell = null;
+    } else if (SPELLS[bufferedSpell.entryId]) {
+      const serverNow = currentSnapshot?.serverTime ?? now;
+      const readyAt = selfPlayer.spellCooldowns[bufferedSpell.entryId] ?? 0;
+      if (serverNow >= readyAt) {
+        const queued = bufferedSpell;
+        bufferedSpell = null;
+        if (typeof queued.aimX === 'number' && typeof queued.aimY === 'number') {
+          triggerSpell(queued.entryId, queued.aimX, queued.aimY);
+        } else {
+          triggerActionEntry(queued.entryId);
+        }
+      }
+    } else {
+      bufferedSpell = null;
+    }
+  }
+
+  if (!autoApproach) return;
+  if (!selfPlayer || !currentMap || selfPlayer.deathRecap || now - autoApproach.startedAt > 12_000) {
+    cancelAutoApproach(true);
+    return;
+  }
+
+  const distToTarget = Math.hypot(selfPlayer.x - autoApproach.targetX, selfPlayer.y - autoApproach.targetY);
+  if (distToTarget <= autoApproach.interactRange) {
+    const arriveCb = autoApproach.onArrive;
+    cancelAutoApproach(true);
+    arriveCb?.();
+    return;
+  }
+
+  while (
+    autoApproach.path.length > 0 &&
+    Math.hypot(autoApproach.path[0].x - selfPlayer.x, autoApproach.path[0].y - selfPlayer.y) <= 0.34
+  ) {
+    autoApproach.path.shift();
+  }
+
+  const nextWp = autoApproach.path[0] ?? { x: autoApproach.targetX, y: autoApproach.targetY };
+  const dx = nextWp.x - selfPlayer.x;
+  const dy = nextWp.y - selfPlayer.y;
+  const len = Math.hypot(dx, dy);
+  if (len <= 0.16) {
+    const arriveCb = autoApproach.onArrive;
+    cancelAutoApproach(true);
+    arriveCb?.();
+    return;
+  }
+  const vx = dx / len;
+  const vy = dy / len;
+  autoApproachMoving = true;
+  renderer.setLocalStick(vx, vy);
+  network.send({ type: 'move_stick', vx, vy });
+}
+
+window.setInterval(stepAutoApproachAndBuffer, 50);
+
+// #3: Quick Target-Cycle Key (R) — cycles living nearby monsters sorted by distance
+function cycleNearbyTarget(): void {
+  if (!selfPlayer || !currentSnapshot || selfPlayer.deathRecap) return;
+  const living = currentSnapshot.monsters
+    .filter((m) => m.hp > 0 && Math.hypot(m.x - selfPlayer!.x, m.y - selfPlayer!.y) <= 11.5)
+    .sort((a, b) => {
+      const da = Math.hypot(a.x - selfPlayer!.x, a.y - selfPlayer!.y);
+      const db = Math.hypot(b.x - selfPlayer!.x, b.y - selfPlayer!.y);
+      return da - db;
+    });
+  if (living.length === 0) return;
+  const nonDummies = living.filter((m) => !m.isTrainingDummy);
+  const pool = nonDummies.length > 0 ? nonDummies : living;
+  const curIdx = pool.findIndex((m) => m.id === selfPlayer!.targetId);
+  const nextMon = pool[(curIdx + 1) % pool.length];
+  if (!nextMon) return;
+  hapticTap(false);
+  renderer.facePoint(nextMon.x, nextMon.y);
+  network.send({ type: 'target', monsterId: nextMon.id, hold: false });
+}
+
+// #4: Death Recap Card Overlay
+let lastDeathRecapSig = '';
+function updateDeathRecapOverlay(): void {
+  const recap = selfPlayer?.deathRecap ?? null;
+  if (!recap) {
+    if (!deathRecapOverlay.hidden) {
+      deathRecapOverlay.hidden = true;
+      lastDeathRecapSig = '';
+    }
+    return;
+  }
+  cancelAutoApproach(false);
+  bufferedSpell = null;
+  const sig = `${recap.diedAt}|${recap.killerName}|${recap.recentHits.length}`;
+  if (deathRecapOverlay.hidden || sig !== lastDeathRecapSig) {
+    lastDeathRecapSig = sig;
+    deathRecapOverlay.hidden = false;
+    deathRecapSub.textContent = `Slain by ${recap.killerName} in ${recap.zoneName}`;
+    if (recap.recentHits.length === 0) {
+      deathRecapHits.innerHTML =
+        '<div class="death-recap-hit-row"><span class="death-recap-hit-src">Overwhelming blow</span><span class="death-recap-hit-dmg">FATAL</span></div>';
+    } else {
+      deathRecapHits.innerHTML = recap.recentHits
+        .map(
+          (h) => `
+          <div class="death-recap-hit-row">
+            <span><span class="death-recap-hit-src">${escapeHudHtml(h.sourceName)}</span><span class="death-recap-hit-kind">${escapeHudHtml(h.kind)}</span></span>
+            <span class="death-recap-hit-dmg">-${h.amount}</span>
+          </div>`
+        )
+        .join('');
+    }
+  }
+}
+
+btnDeathRevive.addEventListener('click', () => {
+  if (!selfPlayer?.deathRecap) return;
+  hapticTap(true);
+  network.send({ type: 'revive_in_town' });
+});
 
 function closeRealmEventPopover(): void {
   if (!inspectedRealmEvent && realmEventPopover.hidden) return;
@@ -2572,6 +2816,8 @@ function closeRealmEventPopover(): void {
   btnRealmWb.setAttribute('aria-expanded', 'false');
   btnRealmBuff.classList.remove('is-open');
   btnRealmBuff.setAttribute('aria-expanded', 'false');
+  btnRealmMarket.classList.remove('is-open');
+  btnRealmMarket.setAttribute('aria-expanded', 'false');
 }
 
 btnRealmWb.addEventListener('click', (ev) => {
@@ -2585,6 +2831,14 @@ btnRealmWb.addEventListener('click', (ev) => {
 btnRealmBuff.addEventListener('click', (ev) => {
   ev.stopPropagation();
   inspectedRealmEvent = inspectedRealmEvent === 'buff' ? null : 'buff';
+  lastRealmPopoverSig = '';
+  hapticTap(false);
+  updateHud();
+});
+
+btnRealmMarket.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  inspectedRealmEvent = inspectedRealmEvent === 'market' ? null : 'market';
   lastRealmPopoverSig = '';
   hapticTap(false);
   updateHud();
@@ -3369,10 +3623,13 @@ network.subscribe((msg: ServerMessage) => {
       gameScreen.hidden = false;
       renderer.resize();
       renderer.start();
-      music.setZone(msg.map.id);
+      music.setZone(msg.map.id, Boolean(msg.map.isInterior));
       syncMusicUi();
+      cancelAutoApproach(false);
+      prefetchHeavyModalPanels();
       resetXpHudTracking(msg.player);
       updateHud();
+      updateDeathRecapOverlay();
       const shouldPlayStarfallIntro =
         !isLiveResume &&
         msg.map.id === TUTORIAL_ISLAND_ZONE_ID &&
@@ -3393,6 +3650,8 @@ network.subscribe((msg: ServerMessage) => {
       const prevZoneId = currentMap?.id ?? selfPlayer?.zoneId ?? null;
       const sailedFromTutorial =
         prevZoneId === TUTORIAL_ISLAND_ZONE_ID && msg.map.id === 'valenhold';
+      cancelAutoApproach(false);
+      bufferedSpell = null;
       skillingUi.hideFishing();
       skillingUi.setWoodcutState(null);
       hidePlayerActionPopover();
@@ -3410,7 +3669,7 @@ network.subscribe((msg: ServerMessage) => {
       renderer.self = msg.player;
       renderer.map = msg.map;
       renderer.resetCamera(msg.player.x, msg.player.y);
-      music.setZone(msg.map.id);
+      music.setZone(msg.map.id, Boolean(msg.map.isInterior));
       audio.playZoneTransition();
       if (sailedFromTutorial) {
         starfallSailCutscene.show(msg.player);
@@ -3419,6 +3678,7 @@ network.subscribe((msg: ServerMessage) => {
       }
       syncMusicUi();
       updateHud();
+      updateDeathRecapOverlay();
       showToast(
         sailedFromTutorial ? 'Arrived at Valenhold Haven Harbor!' : `Entered ${msg.map.name}`,
         'info'
@@ -3672,6 +3932,26 @@ network.subscribe((msg: ServerMessage) => {
       updateDuelBanner();
       break;
 
+    case 'friend_online':
+      audio.playReadyCheckChime();
+      showToast(
+        `${msg.friendName} (Lv.${msg.level}) came online in ${msg.zoneName}!`,
+        'info'
+      );
+      break;
+
+    case 'market_sale_alert':
+      lastMarketSaleSummary =
+        msg.netGold > 0
+          ? `${msg.itemName} sold (+${msg.netGold}g ready to claim)`
+          : `${msg.itemName} ready in Grand Exchange Mailbox`;
+      if (selfPlayer) {
+        selfPlayer.unreadMarketMailCount = msg.unreadCount;
+      }
+      audio.playLoot();
+      updateHud();
+      break;
+
     case 'toast':
       if (msg.tone === 'warning' && msg.text.startsWith('Cannot equip ')) {
         const colonIdx = msg.text.indexOf(':');
@@ -3752,22 +4032,29 @@ function releaseAllAttackInputs(notifyServer = true): void {
   }
 }
 
-// Brawl Stars-style Dynamic Analog Stick (bottom-left corner) + Click/Hold-to-Attack & Interact anywhere
+// Brawl Stars-style Dynamic Analog Stick (bottom-left corner) + Click/Hold-to-Attack & Tap-to-Approach
 const joystick = new DynamicJoystick({
   canvas,
   baseEl: joystickBase,
   knobEl: joystickKnob,
   hintEl: joystickHint,
-  isBlocked: () => hasBlockingModal() || !selfPlayer,
+  isBlocked: () => hasBlockingModal() || !selfPlayer || Boolean(selfPlayer.deathRecap),
   pickEntity: (clientX, clientY) => renderer.pickAtScreen(clientX, clientY),
-  onStickActivate: () => hapticTap(false),
+  onStickActivate: () => {
+    cancelAutoApproach(false);
+    hapticTap(false);
+  },
   onStickInput: ({ vx, vy }) => {
+    if (Math.abs(vx) > 0.01 || Math.abs(vy) > 0.01) {
+      cancelAutoApproach(false);
+    }
     renderer.setLocalStick(vx, vy);
   },
   onStickNetwork: ({ vx, vy }) => {
     network.send({ type: 'move_stick', vx, vy });
   },
   onMonsterPressStart: (monster) => {
+    cancelAutoApproach(true);
     hapticTap(true);
     canvasMonsterHeld = true;
     renderer.facePoint(monster.x, monster.y);
@@ -3781,6 +4068,7 @@ const joystick = new DynamicJoystick({
     }
   },
   onMonsterTapOnce: (monster) => {
+    cancelAutoApproach(true);
     hapticTap(true);
     renderer.facePoint(monster.x, monster.y);
     network.send({ type: 'target', monsterId: monster.id, hold: false });
@@ -3791,25 +4079,71 @@ const joystick = new DynamicJoystick({
     if (hit.kind !== 'signpost') hideSignpostPopover();
     switch (hit.kind) {
       case 'monster':
+        cancelAutoApproach(true);
         renderer.facePoint(hit.monster.x, hit.monster.y);
         network.send({ type: 'target', monsterId: hit.monster.id, hold: false });
         break;
       case 'npc':
+        if (
+          selfPlayer &&
+          Math.hypot(selfPlayer.x - hit.npc.x, selfPlayer.y - hit.npc.y) > 2.35 &&
+          startAutoApproach(hit.npc.x, hit.npc.y, 2.2, () => {
+            network.send({ type: 'interact_npc', npcId: hit.npc.id });
+          })
+        ) {
+          break;
+        }
         network.send({ type: 'interact_npc', npcId: hit.npc.id });
         break;
       case 'player':
         showPlayerActionPopover(hit.player);
         break;
       case 'obelisk':
+        if (
+          selfPlayer &&
+          Math.hypot(selfPlayer.x - hit.obelisk.x, selfPlayer.y - hit.obelisk.y) > 2.1 &&
+          startAutoApproach(hit.obelisk.x, hit.obelisk.y, 1.9, () => {
+            network.send({ type: 'interact_obelisk', obeliskId: hit.obelisk.id });
+          })
+        ) {
+          break;
+        }
         network.send({ type: 'interact_obelisk', obeliskId: hit.obelisk.id });
         break;
       case 'shrine':
+        if (
+          selfPlayer &&
+          Math.hypot(selfPlayer.x - hit.shrine.x, selfPlayer.y - hit.shrine.y) > 2.1 &&
+          startAutoApproach(hit.shrine.x, hit.shrine.y, 1.9, () => {
+            network.send({ type: 'interact_shrine', shrineId: hit.shrine.id });
+          })
+        ) {
+          break;
+        }
         network.send({ type: 'interact_shrine', shrineId: hit.shrine.id });
         break;
       case 'pq_chest':
+        if (
+          selfPlayer &&
+          Math.hypot(selfPlayer.x - hit.chest.x, selfPlayer.y - hit.chest.y) > 2.1 &&
+          startAutoApproach(hit.chest.x, hit.chest.y, 1.85, () => {
+            network.send({ type: 'pq_open_chest', chestId: hit.chest.id });
+          })
+        ) {
+          break;
+        }
         network.send({ type: 'pq_open_chest', chestId: hit.chest.id });
         break;
       case 'node':
+        if (
+          selfPlayer &&
+          Math.hypot(selfPlayer.x - hit.node.x, selfPlayer.y - hit.node.y) > 2.25 &&
+          startAutoApproach(hit.node.x, hit.node.y, 2.05, () => {
+            network.send({ type: 'interact_node', nodeId: hit.node.id });
+          })
+        ) {
+          break;
+        }
         network.send({ type: 'interact_node', nodeId: hit.node.id });
         break;
       case 'signpost':
@@ -3819,11 +4153,20 @@ const joystick = new DynamicJoystick({
         network.send({ type: 'use_portal', portalId: hit.portal.id });
         break;
       case 'loot':
+        if (
+          selfPlayer &&
+          Math.hypot(selfPlayer.x - hit.loot.x, selfPlayer.y - hit.loot.y) > 2.1 &&
+          startAutoApproach(hit.loot.x, hit.loot.y, 1.8, () => {
+            network.send({ type: 'pickup_loot', lootId: hit.loot.id });
+          })
+        ) {
+          break;
+        }
         network.send({ type: 'pickup_loot', lootId: hit.loot.id });
         break;
     }
   },
-  onGroundTap: () => {
+  onGroundTap: (tile) => {
     if (activeSignpostPortal) {
       hideSignpostPopover();
       return true;
@@ -3831,6 +4174,11 @@ const joystick = new DynamicJoystick({
     if (actionPopoverPlayer) {
       hidePlayerActionPopover();
       return true;
+    }
+    if (tapGroundToWalk && tile && currentMap && isTileWalkable(currentMap, tile.x, tile.y)) {
+      if (startAutoApproach(tile.x, tile.y, 0.25)) {
+        return true;
+      }
     }
     if (selfPlayer?.targetId) {
       network.send({ type: 'target', monsterId: null });
@@ -4285,16 +4633,31 @@ window.addEventListener('keydown', (ev) => {
   if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT') return;
 
   const key = ev.key.toLowerCase();
+  if (selfPlayer.deathRecap) {
+    if ((key === 'enter' || key === ' ') && !ev.repeat) {
+      ev.preventDefault();
+      network.send({ type: 'revive_in_town' });
+    }
+    return;
+  }
   if (MOVE_KEY_MAP[key]) {
     ev.preventDefault();
+    cancelAutoApproach(false);
     if (!heldMoveKeys.has(key)) {
       heldMoveKeys.add(key);
       syncKeyboardMoveVector();
     }
     return;
   }
+  if (key === 'r') {
+    if (!ev.repeat && !hasBlockingModal()) {
+      cycleNearbyTarget();
+    }
+    return;
+  }
   if (key === ' ') {
     ev.preventDefault();
+    cancelAutoApproach(true);
     if (!hasBlockingModal() && skillingUi.handleSpaceDown()) {
       return;
     }
@@ -4967,6 +5330,16 @@ function startAbilityAim(ev: PointerEvent, spellId: string, btn: HTMLButtonEleme
   const now = currentSnapshot?.serverTime ?? Date.now();
   const readyAt = selfPlayer.spellCooldowns[spellId] ?? 0;
   if (now < readyAt) {
+    const remMs = readyAt - now;
+    if (remMs <= 260) {
+      const bufferedAim = getAbilityTapAimVector(spellId);
+      bufferedSpell = {
+        entryId: spellId,
+        aimX: bufferedAim.aimX,
+        aimY: bufferedAim.aimY,
+        expiresAt: Date.now() + 260
+      };
+    }
     hapticTap(false);
     return;
   }
@@ -5078,7 +5451,7 @@ function cycleActionBar(): void {
 }
 
 function triggerActionEntry(entryId: string): void {
-  if (!entryId) return;
+  if (!entryId || selfPlayer?.deathRecap) return;
   if (entryId.startsWith('item:')) {
     const templateId = entryId.slice('item:'.length);
     if (templateId) {
@@ -5089,6 +5462,24 @@ function triggerActionEntry(entryId: string): void {
   }
   if (SPELLS[entryId]) {
     const sp = SPELLS[entryId];
+    if (selfPlayer) {
+      const serverNow = currentSnapshot?.serverTime ?? Date.now();
+      const readyAt = selfPlayer.spellCooldowns[entryId] ?? 0;
+      if (serverNow < readyAt) {
+        const remMs = readyAt - serverNow;
+        if (remMs <= 260) {
+          const aim = isAimableSpell(sp) ? getAbilityTapAimVector(entryId) : null;
+          bufferedSpell = {
+            entryId,
+            aimX: aim?.aimX,
+            aimY: aim?.aimY,
+            expiresAt: Date.now() + 260
+          };
+        }
+        return;
+      }
+    }
+    cancelAutoApproach(true);
     if (isAimableSpell(sp)) {
       const aim = getAbilityTapAimVector(entryId);
       triggerSpell(entryId, aim.aimX, aim.aimY);
@@ -5916,8 +6307,14 @@ function refreshOpenModalIfChanged(): void {
     parts.push('cos:' + JSON.stringify(selfPlayer.cosmetics ?? null));
     parts.push('sub:' + characterSubTab);
   }
-  if (has('bank')) {
-    parts.push('bnk:' + bankFilter + ':' + sigItems(selfPlayer.bank ?? []));
+  if (has('bank') || has('inventory')) {
+    parts.push('bnk:' + bankFilter + ':' + bankVaultTab + ':' + sigItems(selfPlayer.bank ?? []) + ':' + sigItems(selfPlayer.sharedBank ?? []));
+  }
+  if (has('merchant')) {
+    parts.push('bb:' + (selfPlayer.buybackItems ?? []).map((e) => `${e.item.id}:${e.soldPrice}`).join(','));
+  }
+  if (has('settings')) {
+    parts.push(`set:${tapGroundToWalk ? 1 : 0}:${showCombatMeter ? 1 : 0}`);
   }
   if (has('forge')) {
     parts.push(
@@ -6065,6 +6462,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     skillsTab,
     petsTab,
     bankFilter,
+    bankVaultTab,
     isBankOpen: openWindows.has('bank'),
     activeDialogue,
     questCompleteEvent,
@@ -6090,6 +6488,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     colorblindMode: renderer.colorblindMode,
     leftHandedHud,
     showCombatMeter,
+    tapGroundToWalk,
     actionBarNames,
     characterSubTab,
     canAssignSlayerTask: slayerNpcSessionActive && isNearNpcRole('slayer_master', 5.6),
@@ -6171,6 +6570,13 @@ function buildModalContext(winId: ModalId): ModalContext {
       bankFilter = filter;
       renderGameWindow('bank');
     },
+    onSetBankVaultTab: (tab: BankVaultTabMode) => {
+      bankVaultTab = tab;
+      const bWin = openWindows.get('bank');
+      if (bWin) bWin.scrollEl.scrollTop = 0;
+      if (openWindows.has('bank')) renderGameWindow('bank');
+      if (openWindows.has('inventory')) renderGameWindow('inventory');
+    },
     onQuestDialogueAction: (
       npcId: string,
       action: 'accept_quest' | 'advance_quest' | 'open_service' | 'close' | 'tutorial_complete' | 'tutorial_skip',
@@ -6236,6 +6642,11 @@ function buildModalContext(winId: ModalId): ModalContext {
       }
       refreshCombatMeterUi();
       hapticTap(false);
+    },
+    onToggleTapGroundToWalk: (enabled: boolean) => {
+      setTapGroundToWalkPref(enabled);
+      hapticTap(false);
+      renderGameWindow('settings');
     },
     onChangeMinimapScale: (scale: number) => {
       setMinimapScalePref(scale);
@@ -7444,15 +7855,19 @@ function updateHud(): void {
     btnLeavePq.hidden = true;
   }
 
+  updateDeathRecapOverlay();
+
   const onTutorialIsland = isOnTutorialIsland();
   const wb = currentSnapshot?.worldBoss ?? null;
   const miniEvent = currentSnapshot?.miniEvent ?? null;
+  const unreadMarketCount = selfPlayer!.unreadMarketMailCount ?? 0;
   const showWbIcon = Boolean(
     !onTutorialIsland && wb && !pq && !rift && !trial && (wb.state === 'upcoming' || wb.state === 'active')
   );
   const showBuffIcon = Boolean(
     !onTutorialIsland && miniEvent && !pq && !rift && !trial && miniEvent.state === 'active'
   );
+  const showMarketIcon = Boolean(!onTutorialIsland && unreadMarketCount > 0 && !pq && !rift && !trial);
 
   if (!showWbIcon && inspectedRealmEvent === 'wb') {
     closeRealmEventPopover();
@@ -7460,8 +7875,11 @@ function updateHud(): void {
   if (!showBuffIcon && inspectedRealmEvent === 'buff') {
     closeRealmEventPopover();
   }
+  if (!showMarketIcon && inspectedRealmEvent === 'market') {
+    closeRealmEventPopover();
+  }
 
-  realmEventsWrap.hidden = !showWbIcon && !showBuffIcon;
+  realmEventsWrap.hidden = !showWbIcon && !showBuffIcon && !showMarketIcon;
 
   if (showWbIcon && wb) {
     btnRealmWb.hidden = false;
@@ -7500,6 +7918,18 @@ function updateHud(): void {
     btnRealmBuff.hidden = true;
     btnRealmBuff.classList.remove('is-open');
     btnRealmBuff.setAttribute('aria-expanded', 'false');
+  }
+
+  if (showMarketIcon) {
+    btnRealmMarket.hidden = false;
+    btnRealmMarket.classList.toggle('is-open', inspectedRealmEvent === 'market');
+    btnRealmMarket.setAttribute('aria-expanded', inspectedRealmEvent === 'market' ? 'true' : 'false');
+    realmMarketBadge.textContent = unreadMarketCount > 9 ? '9+' : String(unreadMarketCount);
+    btnRealmMarket.title = `${unreadMarketCount} unclaimed Grand Exchange ${unreadMarketCount === 1 ? 'payout' : 'payouts'} (Tap for details)`;
+  } else {
+    btnRealmMarket.hidden = true;
+    btnRealmMarket.classList.remove('is-open');
+    btnRealmMarket.setAttribute('aria-expanded', 'false');
   }
 
   if (inspectedRealmEvent === 'wb' && showWbIcon && wb) {
@@ -7575,6 +8005,35 @@ function updateHud(): void {
         <div class="realm-pop-footer">
           <span class="realm-pop-reward">${escapeHudHtml(miniEvent.zoneName)} • +${miniEvent.bonusXpPct}% ${escapeHudHtml(skillLabel)} XP</span>
           <button type="button" class="btn-wb-map" data-open-realm-map="1" data-zone-id="${escapeHudHtml(miniEvent.zoneId)}">Map</button>
+        </div>
+      `;
+    }
+  } else if (inspectedRealmEvent === 'market' && showMarketIcon) {
+    const sig = `market|${unreadMarketCount}|${lastMarketSaleSummary}`;
+    if (sig !== lastRealmPopoverSig) {
+      lastRealmPopoverSig = sig;
+      const coinUrl = getPixelIconDataUrl('coin');
+      const desc = lastMarketSaleSummary
+        ? `${lastMarketSaleSummary} Visit Clerk Astrid in Valenhold Haven to claim your mailbox.`
+        : `You have ${unreadMarketCount} unclaimed Grand Exchange ${unreadMarketCount === 1 ? 'delivery' : 'deliveries'} waiting with Clerk Astrid in Valenhold Haven.`;
+      realmEventPopover.hidden = false;
+      realmEventPopover.className = 'realm-event-popover is-world-buff';
+      realmEventPopover.style.setProperty('--realm-accent', '#f5c762');
+      realmEventPopover.innerHTML = `
+        <div class="realm-pop-head">
+          <span class="realm-pop-icon"><img src="${coinUrl}" alt="" draggable="false" /></span>
+          <div class="realm-pop-title-col">
+            <strong class="realm-pop-name">Grand Exchange Mail</strong>
+            <div class="realm-pop-badges">
+              <span class="realm-pop-pill is-buff">${unreadMarketCount} UNCLAIMED</span>
+            </div>
+          </div>
+          <button type="button" class="realm-pop-close" data-close-realm-pop="1" aria-label="Close">✕</button>
+        </div>
+        <div class="realm-pop-desc">${escapeHudHtml(desc)}</div>
+        <div class="realm-pop-footer">
+          <span class="realm-pop-reward">Claim gold &amp; items at Valenhold Exchange</span>
+          <button type="button" class="btn-wb-map" data-open-realm-map="1" data-zone-id="valenhold">Map</button>
         </div>
       `;
     }
@@ -7857,8 +8316,10 @@ function showToast(text: string, tone: 'info' | 'success' | 'warning' | 'danger'
     (node) => (node as HTMLElement).dataset.toastKey === dedupeKey
   ) as HTMLElement | undefined;
 
+  const renderedHtml = replaceEmojisWithPixelIcons(escapeHudHtml(text));
+
   if (existing) {
-    existing.textContent = text;
+    existing.innerHTML = renderedHtml;
     existing.classList.remove('toast-pulse');
     void existing.offsetWidth;
     existing.classList.add('toast-pulse');
@@ -7876,7 +8337,7 @@ function showToast(text: string, tone: 'info' | 'success' | 'warning' | 'danger'
   const el = document.createElement('div');
   el.className = `toast toast-${tone}`;
   el.dataset.toastKey = dedupeKey;
-  el.textContent = text;
+  el.innerHTML = renderedHtml;
   toastStack.appendChild(el);
   while (toastStack.children.length > MAX_VISIBLE_TOASTS) {
     const oldest = toastStack.firstChild as HTMLElement | null;

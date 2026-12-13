@@ -1,0 +1,1326 @@
+import {
+  BASIC_ATTACKS,
+  canAllocateSkillNode,
+  checkItemEquipRequirements,
+  checkQuestRequirements,
+  CLASS_DEFS,
+  CLOAK_DYE_OPTIONS,
+  COLLECTION_LOG_CATEGORIES,
+  computeEquipmentComparison,
+  computeGuildBonuses,
+  computePlayerStats,
+  COOKING_RECIPES,
+  CORE_STAT_KEYS,
+  CORE_STAT_META,
+  DAILY_BOUNTY_BONUS_REWARD,
+  DAMAGE_SKIN_LIST,
+  EMOTE_LIST,
+  ensureDailyBountiesState,
+  evaluateDiaryProgress,
+  FIRST_JOB_UNLOCK_LEVEL,
+  FISHING_SPOT_TIERS,
+  getBagSellAllSummary,
+  getBasicAttacksForClass,
+  getBeginnerSpells,
+  getBestiaryEntries,
+  getBestiarySummary,
+  getBestToolInInventory,
+  getBranchMaxPoints,
+  getBranchPointsSpent,
+  getClaimableDailyBountyCount,
+  getCollectionLogSummary,
+  getConsumableQuantity,
+  getCookingBurnChance,
+  getDefaultScrollSlots,
+  FORGE_IMBUE_GOLD_COST,
+  FORGE_REFORGE_GOLD_COST,
+  getEffectiveItemStats,
+  getEquipmentSalvageYield,
+  getEquippedBasicAttack,
+  getEquippedTitleDef,
+  getEquippedTool,
+  getFirstJobSpellsForClass,
+  getSharedVaultTransferFee,
+  MAX_SHARED_BANK_SIZE,
+  RUNE_IMBUE_DEFS,
+  SHARED_VAULT_TRANSFER_FEE_BY_RARITY,
+  getItemRequiredJobTier,
+  getJunkSellSummary,
+  getNpcQuestMarker,
+  getPartyXpBonusPct,
+  getPartyXpPoolMultiplier,
+  getPlayerCoreStats,
+  getPlayerJobDisplayName,
+  getPlayerJobTier,
+  getPlayerMaxBankSlots,
+  getPlayerQuestPoints,
+  getQuestProgress,
+  getQuestStatus,
+  getQuestUnlockLabel,
+  getQuickConsumableSlots,
+  getRequiredQuestUnlockForTemplate,
+  getSecondJobSpellsForClass,
+  getSkillBranchesForTier,
+  getSkillGuide,
+  getSkillNodesForClass,
+  getSkillRank,
+  getSpellsForClass,
+  getStageProgressCounts,
+  getSubClassesForClass,
+  getSubClassSpells,
+  getTierMaxPoints,
+  getTierPointsSpent,
+  getUnlockedTitleIds,
+  getUpgradeTier,
+  GUILD_COLORS,
+  GUILD_CREATE_COST,
+  GUILD_EMBLEMS,
+  GUILD_MILESTONE_DEFS,
+  GUILD_PERKS,
+  GUILD_RALLY_COOLDOWN_MS,
+  HAIR_COLOR_OPTIONS,
+  HAIR_STYLE_OPTIONS,
+  hasDiaryPerk,
+  hasQuestUnlock,
+  HERB_PATCH_TIERS,
+  HERBLORE_RECIPES,
+  HISCORE_CATEGORIES,
+  isBasicAttackUnlockedForPlayer,
+  isDamageSkinUnlocked,
+  isSpellUnlockedForPlayer,
+  ITEM_TEMPLATES,
+  LEGENDARY_ASPECTS,
+  MARKET_CATEGORY_META,
+  MAX_ACTION_BARS,
+  MAX_BANK_SIZE,
+  MAX_GEAR_LOADOUTS,
+  MAX_GUILD_MEMBERS,
+  MAX_INVENTORY_SIZE,
+  MAX_MARKET_LISTINGS_PER_PLAYER,
+  MAX_PARTY_SIZE,
+  MAX_RIFT_TIER,
+  MAX_UPGRADE_LEVEL,
+  MERCHANT_STOCK,
+  MINING_ORE_TIERS,
+  MONSTER_TEMPLATES,
+  MOUNT_DEFS,
+  MOUNT_LIST,
+  OVERWORLD_BLUEPRINTS,
+  PET_DEFS,
+  PET_FEED_THRESHOLDS,
+  PET_LIST,
+  PLAYER_TITLES,
+  PQ_LIST,
+  PQ_SHOP_STOCK,
+  QUEST_DEFINITIONS,
+  QUEST_LIST,
+  QUEST_UNLOCK_METADATA,
+  RARITY_ORDER,
+  RARITY_TABLE,
+  RIFT_TIERS,
+  RUNECRAFTING_RECIPES,
+  SCROLL_TEMPLATE_IDS,
+  SET_BONUS_DEFS,
+  SKILLING_VENDOR_STOCK,
+  SLAYER_BLOCK_COST,
+  SLAYER_MAX_BLOCKS,
+  SLAYER_SHOP_STOCK,
+  SLAYER_SKIP_COST,
+  SLAYER_UNLOCK_LIST,
+  SMITHING_RECIPES,
+  SPELLS,
+  SUBCLASS_DEFS,
+  SUBCLASS_UNLOCK_LEVEL,
+  TOOL_SKILL_MAP,
+  TRIAL_MODIFIER_LIST,
+  TRIAL_MOUNT_UNLOCK_WAVE,
+  TRIAL_SKIN_UNLOCK_WAVE,
+  WAYSTONE_WILD_TRAVEL_COST_GOLD,
+  WOODCUTTING_TREE_TIERS,
+  WORLD_MAP_EDGES,
+  WORLD_MAP_ZONE_MAP,
+  WORLD_MAP_ZONES,
+  ZONE_DIARIES,
+  computeMarketSalePayout,
+  type BasicAttackDef,
+  type ChatMessage,
+  type ClassId,
+  type ClientMessage,
+  type CoreStatKey,
+  type DamageSkinId,
+  type EmoteId,
+  type EquipSlot,
+  type FriendStatusEntry,
+  type GuildEmblem,
+  type GuildState,
+  type GuildSummary,
+  type HairStyleId,
+  type HiscoreCategory,
+  type HiscoresSnapshot,
+  type ItemInstance,
+  type ItemTemplate,
+  type JobTier,
+  type MarketCategory,
+  type MarketSnapshot,
+  type MiniWorldEventStatus,
+  type MountId,
+  type NpcDialoguePayload,
+  type NpcState,
+  type PartyState,
+  type PendingGuildInvite,
+  type PendingPartyInvite,
+  type PendingTradeInvite,
+  type PetId,
+  type PlayerInspectSnapshot,
+  type PlayerState,
+  type PublicPlayer,
+  type QuestCompleteEvent,
+  type QuestStatus,
+  type Rarity,
+  type ScrollResult,
+  type SkillGuideKey,
+  type SlayerUnlockId,
+  type SpellDef,
+  type StatBlock,
+  type SubClassId,
+  type TradeSessionState,
+  type UpgradeResult,
+  type WorldBossStatus
+} from '@lutik/shared';
+import { equipmentMapToAppearance, getCharacterSprite } from '../../characterSprites';
+import { getItemSpriteDataUrl } from '../../itemSprites';
+import { getEmoteSpriteDataUrl, getMountSpriteDataUrl } from '../../mountSprites';
+import { getPetSpriteDataUrl } from '../../petSprites';
+import {
+  getAbilityVisual,
+  getAllBindableConsumables,
+  getBasicAttackVisual,
+  getPlayerActionBars,
+  getPotionQuantity,
+  getSkillNodeVisual,
+  SVG_ICONS
+} from '../abilityVisuals';
+import { getNpcRoleIconKey, pixelIconHtml, type PixelIconKey } from '../pixelIcons';
+
+
+import {
+  bindBagSellButtons,
+  bindEquipTooltipScrollDismiss,
+  dismissEquipTooltip,
+  drawPaperDoll,
+  esc,
+  formatStats,
+  getGuildEmblemPixelIcon,
+  getGuildGlyphPixelIcon,
+  getItemClassBadgeMeta,
+  getItemScrollBadge,
+  getMiniEventPixelIcon,
+  modalUiState,
+  mountAnchoredTooltip,
+  mountEquipTooltip,
+  renderCompactShopGrid,
+  renderEquipCompareHtml,
+  renderEquipSlotCard,
+  renderItemClassBadge,
+  renderItemClassCornerPip,
+  renderItemIconTile,
+  renderLegendaryAspectCallout,
+  renderSellAllSafetyBannerHtml,
+  renderSellJunkBtnHtml,
+  replaceEmojisWithPixelIcons,
+  SHORT_SLOT_TAGS,
+  SLOT_LABELS,
+  type AbilitiesTabMode,
+  type BankFilterMode,
+  type BankVaultTabMode,
+  type MarketTabMode,
+  type ModalContext,
+  type ModalId,
+  type PetsTabMode,
+  type QuestFilterMode,
+  type SkillsTabMode
+} from '../modalShared';
+
+let inspectedSkillGuideCategory = 'all';
+
+export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
+  const { player, skillsTab } = ctx;
+  const clogSummary = getCollectionLogSummary(player);
+  const claimedCount = ZONE_DIARIES.filter((d) => player.claimedDiaries?.includes(d.id)).length;
+  const readyDiariesCount = ZONE_DIARIES.filter((d) => {
+    const p = evaluateDiaryProgress(player, d);
+    return p.allDone && !p.claimed;
+  }).length;
+
+  const tabBarHtml = `
+    <div class="talents-tabs" role="tablist">
+      <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'skills' ? ' active' : ''}" data-skills-tab="skills" id="tab-skills-main">
+        Skills (12)
+      </button>
+      <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'collection' ? ' active' : ''}" data-skills-tab="collection" id="tab-skills-collection">
+        C-Log (${clogSummary.discovered}/${clogSummary.total})
+      </button>
+      <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'diaries' ? ' active' : ''}" data-skills-tab="diaries" id="tab-skills-diaries">
+        Diaries (${claimedCount}/${ZONE_DIARIES.length})${readyDiariesCount > 0 ? ` <span class="tab-badge-gold">${readyDiariesCount}!</span>` : ''}
+      </button>
+      <button type="button" role="tab" class="talents-tab-btn${skillsTab === 'hiscores' ? ' active' : ''}" data-skills-tab="hiscores" id="tab-skills-hiscores">
+        ${pixelIconHtml('trophy', 'px-icon-xs')} Hiscores
+      </button>
+    </div>
+  `;
+
+  if (skillsTab === 'collection') {
+    const log = player.collectionLog ?? {};
+    const pct = clogSummary.total > 0 ? Math.round((clogSummary.discovered / clogSummary.total) * 100) : 0;
+    const catHtml = COLLECTION_LOG_CATEGORIES.map((cat) => {
+      const catFound = cat.templateIds.filter((id) => (log[id] ?? 0) > 0).length;
+      const tiles = cat.templateIds
+        .map((id) => {
+          const tpl = ITEM_TEMPLATES[id];
+          const count = log[id] ?? 0;
+          const found = count > 0;
+          const rarity: Rarity = tpl?.defaultRarity ?? 'common';
+          const r = RARITY_TABLE[rarity];
+          return `
+            <div class="clog-tile${found ? ' is-found' : ' is-missing'}" title="${esc(tpl?.name ?? id)}${found ? ` (Obtained ×${count})` : ' (Undiscovered)'}" style="${found ? `border-color:${r.color}88;` : ''}">
+              <img src="${getItemSpriteDataUrl(id)}" alt="${esc(tpl?.name ?? id)}" class="clog-tile-img" draggable="false" />
+              <span class="clog-tile-name">${esc(tpl?.name ?? id)}</span>
+              ${found ? `<span class="clog-tile-count" style="color:${r.color};">×${count}</span>` : `<span class="clog-tile-count">???</span>`}
+            </div>`;
+        })
+        .join('');
+      return `
+        <div class="clog-category-card">
+          <div class="quick-slots-head" style="margin-bottom:4px;">
+            <strong style="color:var(--gold-bright); font-size:0.86rem;">${esc(cat.name)}</strong>
+            <span class="item-rarity-pill" style="color:${catFound === cat.templateIds.length ? '#6ee787' : '#e2d7c5'};">${catFound} / ${cat.templateIds.length}</span>
+          </div>
+          <div class="item-stats-line" style="margin-bottom:8px;">${esc(cat.subtitle)}</div>
+          <div class="clog-grid">${tiles}</div>
+        </div>`;
+    }).join('');
+
+    container.innerHTML = `
+      ${tabBarHtml}
+      <div class="skills-guide-banner" style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div>
+          <strong>Collection Log</strong> — Automatically records unique Boss Relics, Rift Drops, Skilling Catches, Smithed Arms, PQ Exclusives &amp; Diary Capes!
+        </div>
+        <span class="item-rarity-pill" style="color:#ffd54f; font-weight:700;">${clogSummary.discovered} / ${clogSummary.total} (${pct}%)</span>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px;">${catHtml}</div>
+    `;
+  } else if (skillsTab === 'diaries') {
+    const diaryCardsHtml = ZONE_DIARIES.map((diary) => {
+      const prog = evaluateDiaryProgress(player, diary);
+      const capeTpl = ITEM_TEMPLATES[diary.rewardCapeTemplateId];
+      const tasksHtml = prog.tasks
+        .map(
+          (t) => `
+          <div class="diary-task-row${t.done ? ' is-done' : ''}">
+            <span class="diary-task-check">${t.done ? '✓' : '○'}</span>
+            <span class="diary-task-label">${esc(t.label)}</span>
+            <span class="diary-task-prog">${t.current}/${t.goal}</span>
+          </div>`
+        )
+        .join('');
+      const barPct = Math.round((prog.completedCount / Math.max(1, prog.totalTasks)) * 100);
+      return `
+        <div class="diary-card${prog.claimed ? ' is-claimed' : prog.allDone ? ' is-ready' : ''}" style="border-color:${diary.color}66;">
+          <div class="diary-card-head">
+            <div>
+              <strong style="color:${diary.color}; font-size:0.9rem;">${esc(diary.name)}</strong>
+              <div class="diary-perk-line">✦ Permanent Perk: <strong>${esc(diary.perkLabel)}</strong></div>
+            </div>
+            <span class="item-rarity-pill" style="color:${prog.claimed ? '#6ee787' : prog.allDone ? '#fde047' : diary.color};">
+              ${prog.claimed ? 'Claimed ✓' : prog.allDone ? 'Ready to Claim!' : `${prog.completedCount} / ${prog.totalTasks}`}
+            </span>
+          </div>
+          <div class="skill-xp-track" style="margin:4px 0 6px;">
+            <div class="skill-xp-fill" style="width:${barPct}%; background:${diary.color};"></div>
+          </div>
+          <div class="diary-task-list">${tasksHtml}</div>
+          <div class="diary-reward-footer">
+            <div class="diary-cape-preview">
+              <img src="${getItemSpriteDataUrl(diary.rewardCapeTemplateId)}" alt="" class="cook-ing-icon" style="width:24px; height:24px;" draggable="false" />
+              <span>Reward: <strong>${esc(capeTpl?.name ?? diary.rewardCapeTemplateId)}</strong> + ${diary.rewardGold}g + ${diary.rewardXp} XP</span>
+            </div>
+            ${
+              prog.claimed
+                ? `<span class="diary-claimed-tag">Perk Active ✓</span>`
+                : `<button type="button" class="btn-primary btn-xs" data-claim-diary="${diary.id}" ${prog.allDone ? '' : 'disabled'}>
+                    ${prog.allDone ? 'Claim Diary Reward' : `Complete ${prog.totalTasks - prog.completedCount} More`}
+                  </button>`
+            }
+          </div>
+        </div>`;
+    }).join('');
+
+    container.innerHTML = `
+      ${tabBarHtml}
+      <div class="skills-guide-banner">
+        <strong>Zone Achievement Diaries:</strong> Complete every regional task in a zone to unlock permanent account-wide perks and claim its exclusive <strong>Zone Diary Cape</strong>!
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px;">${diaryCardsHtml}</div>
+    `;
+  } else if (skillsTab === 'hiscores') {
+    const activeCat = ctx.hiscoresCategory;
+    const catMeta = HISCORE_CATEGORIES.find((c) => c.id === activeCat) ?? HISCORE_CATEGORIES[0];
+    const overviewCats = HISCORE_CATEGORIES.filter((c) => c.group === 'overview');
+    const skillCats = HISCORE_CATEGORIES.filter((c) => c.group === 'skill');
+    const snap = ctx.hiscores && ctx.hiscores.category === activeCat ? ctx.hiscores : null;
+
+    const overviewPills = overviewCats
+      .map(
+        (c) =>
+          `<button type="button" class="hs-cat-pill${activeCat === c.id ? ' active' : ''}" data-hs-cat="${c.id}" style="${activeCat === c.id ? `border-color:${c.accentColor}; color:${c.accentColor};` : ''}">${esc(c.shortLabel)}</button>`
+      )
+      .join('');
+    const skillPills = skillCats
+      .map(
+        (c) =>
+          `<button type="button" class="hs-cat-pill${activeCat === c.id ? ' active' : ''}" data-hs-cat="${c.id}" style="${activeCat === c.id ? `border-color:${c.accentColor}; color:${c.accentColor};` : ''}">${esc(c.shortLabel)}</button>`
+      )
+      .join('');
+
+    const medalFor = (rank: number): string =>
+      rank === 1 ? pixelIconHtml('medal_gold', 'px-icon-sm') : rank === 2 ? pixelIconHtml('medal_silver', 'px-icon-sm') : rank === 3 ? pixelIconHtml('medal_bronze', 'px-icon-sm') : `#${rank}`;
+
+    let bodyHtml = `<div class="hs-loading">Loading Realm Hiscores for ${esc(catMeta.label)}...</div>`;
+    if (snap) {
+      const selfStrip = snap.selfEntry
+        ? `
+          <div class="hs-self-banner">
+            <div>
+              <span style="color:var(--ink-muted); font-size:0.7rem;">Your Rank (${esc(catMeta.shortLabel)}):</span>
+              <strong style="color:var(--gold-bright); margin-left:4px;">${medalFor(snap.selfEntry.rank)} #${snap.selfEntry.rank}</strong>
+              <span style="color:var(--ink-muted); font-size:0.72rem; margin-left:6px;">${esc(snap.selfEntry.detailText)}</span>
+            </div>
+            <span style="font-size:0.68rem; color:var(--ink-muted);">${snap.totalTracked} ranked</span>
+          </div>`
+        : `<div class="hs-self-banner"><span>${snap.totalTracked} tracked in ${esc(catMeta.label)}</span></div>`;
+
+      const rowsHtml =
+        snap.entries.length === 0
+          ? `<p style="color:var(--ink-muted); font-size:0.78rem; margin:8px 0;">No entries ranked yet.</p>`
+          : snap.entries
+              .map((entry) => {
+                const isSelf =
+                  activeCat === 'guilds'
+                    ? Boolean(player.guildId && entry.id === player.guildId)
+                    : entry.id === player.id;
+                const clsMeta = entry.classId ? CLASS_DEFS[entry.classId] : null;
+                const clsColor =
+                  entry.classId === 'knight' ? '#f5b041' : entry.classId === 'wizard' ? '#63b3ed' : '#6ee787';
+                const tagHtml =
+                  activeCat !== 'guilds' && entry.guildTag
+                    ? `<span class="hs-guild-tag" style="color:${entry.guildColor ?? '#facc15'};">[${esc(entry.guildTag)}]</span> `
+                    : '';
+                return `
+                  <div class="hs-row${isSelf ? ' is-self' : ''}${entry.rank <= 3 ? ` is-top-${entry.rank}` : ''}">
+                    <span class="hs-rank">${medalFor(entry.rank)}</span>
+                    <div class="hs-name-col">
+                      <div class="hs-name-line">
+                        <span class="hs-online-dot${entry.online ? ' is-online' : ''}" title="${entry.online ? 'Online' : 'Offline'}"></span>
+                        ${tagHtml}<strong>${esc(entry.name)}</strong>
+                        ${
+                          clsMeta
+                            ? `<span class="hs-class-chip" style="color:${entry.jobTier === 0 ? '#d6cbb5' : clsColor};">${esc(
+                                getPlayerJobDisplayName({
+                                  classId: entry.classId!,
+                                  jobTier: entry.jobTier,
+                                  subClass: entry.subClass ?? null
+                                })
+                              )}</span>`
+                            : ''
+                        }
+                      </div>
+                      <div class="hs-detail">${esc(entry.detailText)}</div>
+                    </div>
+                    <span class="hs-score" style="color:${catMeta.accentColor};">${entry.primaryValue.toLocaleString()}</span>
+                  </div>`;
+              })
+              .join('');
+
+      bodyHtml = `
+        ${selfStrip}
+        <div class="hs-list">${rowsHtml}</div>
+      `;
+    }
+
+    container.innerHTML = `
+      ${tabBarHtml}
+      <div class="hs-header-bar">
+        <div>
+          <strong style="color:${catMeta.accentColor}; font-size:0.86rem;">${pixelIconHtml('trophy', 'px-icon-sm')} ${esc(catMeta.label)}</strong>
+          <div style="font-size:0.68rem; color:var(--ink-muted);">Live rankings across all online &amp; saved Lutik heroes</div>
+        </div>
+        <button type="button" class="btn-secondary btn-xs" id="btn-hs-refresh">Refresh</button>
+      </div>
+      <div class="hs-cat-group">${overviewPills}</div>
+      <div class="hs-cat-group hs-cat-skills">${skillPills}</div>
+      ${bodyHtml}
+    `;
+  } else {
+    const eqPole = getEquippedTool(player, 'fishing_pole', player.skills.fishing.level);
+    const eqAxe = getEquippedTool(player, 'axe', player.skills.woodcutting.level);
+    const eqPick = getEquippedTool(player, 'pickaxe', player.skills.mining.level);
+    const bagPole = getBestToolInInventory(player.inventory, 'fishing_pole', player.skills.fishing.level);
+    const bagAxe = getBestToolInInventory(player.inventory, 'axe', player.skills.woodcutting.level);
+    const bagPick = getBestToolInInventory(player.inventory, 'pickaxe', player.skills.mining.level);
+
+    const lifeCards: Array<{
+      key: SkillGuideKey;
+      name: string;
+      icon: string;
+      color: string;
+      skill: { level: number; xp: number; xpToNext: number };
+      subtitle: string;
+      unlockNote: string;
+    }> = [
+      {
+        key: 'fishing',
+        name: 'Fishing',
+        icon: eqPole?.item.templateId ?? bagPole?.item.templateId ?? 'wooden_fishing_pole',
+        color: '#63d2ff',
+        skill: player.skills.fishing,
+        subtitle: eqPole
+          ? `Equipped: ${eqPole.item.name} (T${eqPole.tier}) ✓`
+          : bagPole
+            ? `In Bag: ${bagPole.item.name} — Equip in Weapon slot to fish!`
+            : 'No Fishing Pole — Equip one to fish',
+        unlockNote: Object.values(FISHING_SPOT_TIERS)
+          .map((s) => `${s.name} (Lv.${s.reqLevel})`)
+          .join(' • ')
+      },
+      {
+        key: 'woodcutting',
+        name: 'Woodcutting',
+        icon: eqAxe?.item.templateId ?? bagAxe?.item.templateId ?? 'iron_hatchet',
+        color: '#9ae66e',
+        skill: player.skills.woodcutting,
+        subtitle: eqAxe
+          ? `Equipped: ${eqAxe.item.name} (T${eqAxe.tier}) ✓`
+          : bagAxe
+            ? `In Bag: ${bagAxe.item.name} — Equip in Weapon slot to chop!`
+            : 'No Axe — Equip one to chop timber',
+        unlockNote: Object.values(WOODCUTTING_TREE_TIERS)
+          .map((t) => `${t.name} (Lv.${t.reqLevel})`)
+          .join(' • ')
+      },
+      {
+        key: 'cooking',
+        name: 'Cooking',
+        icon: 'starlight_salmon_stew',
+        color: '#ffb84d',
+        skill: player.skills.cooking,
+        subtitle: 'Cook raw fish + timber logs at any Campfire Hearth (0% burn at Starlight Cove!)',
+        unlockNote: `${COOKING_RECIPES.filter((r) => player.skills.cooking.level >= r.reqLevel).length} / ${COOKING_RECIPES.length} recipes unlocked`
+      },
+      {
+        key: 'mining',
+        name: 'Mining',
+        icon: eqPick?.item.templateId ?? bagPick?.item.templateId ?? 'bronze_pickaxe',
+        color: '#fb923c',
+        skill: player.skills.mining,
+        subtitle: eqPick
+          ? `Equipped: ${eqPick.item.name} (T${eqPick.tier}) ✓`
+          : bagPick
+            ? `In Bag: ${bagPick.item.name} — Equip in Weapon slot to mine!`
+            : 'No Pickaxe — Equip one to mine in Ironpeak Quarry',
+        unlockNote: Object.values(MINING_ORE_TIERS)
+          .map((o) => `${o.name} (Lv.${o.reqLevel})`)
+          .join(' • ')
+      },
+      {
+        key: 'smithing',
+        name: 'Smithing',
+        icon: 'mithril_bar',
+        color: '#f472b6',
+        skill: player.skills.smithing,
+        subtitle: 'Smelt mined ores & forge Mithril weapons, armor, Warding Charms & Scrolls at Ironpeak Anvil',
+        unlockNote: `${SMITHING_RECIPES.filter((r) => player.skills.smithing.level >= r.reqLevel).length} / ${SMITHING_RECIPES.length} recipes unlocked`
+      },
+      {
+        key: 'herblore',
+        name: 'Herblore',
+        icon: 'elixir_scholar',
+        color: '#4ade80',
+        skill: player.skills.herblore ?? { level: 1, xp: 0, xpToNext: 100 },
+        subtitle: 'Forage wild herbs across all biomes & brew timed Combat/XP Elixirs at Alchemy Cauldrons',
+        unlockNote: `${HERBLORE_RECIPES.filter((r) => (player.skills.herblore?.level ?? 1) >= r.reqLevel).length} / ${HERBLORE_RECIPES.length} elixirs • ${Object.values(HERB_PATCH_TIERS)
+          .map((h) => `${h.name.split(' ')[0]} Lv.${h.reqLevel}`)
+          .join(', ')}`
+      },
+      {
+        key: 'runecrafting',
+        name: 'Runecrafting',
+        icon: 'waystone_rune',
+        color: '#a78bfa',
+        skill: player.skills.runecrafting ?? { level: 1, xp: 0, xpToNext: 100 },
+        subtitle: 'Harvest Rune Essence Monoliths & attune Waystone, Combat & Aegis Ward Runes at Runic Altars',
+        unlockNote: `${RUNECRAFTING_RECIPES.filter((r) => (player.skills.runecrafting?.level ?? 1) >= r.reqLevel).length} / ${RUNECRAFTING_RECIPES.length} runes unlocked`
+      },
+      {
+        key: 'slayer',
+        name: 'Slayer',
+        icon: 'slayer_helm',
+        color: '#f43f5e',
+        skill: player.skills.slayer ?? { level: 1, xp: 0, xpToNext: 100 },
+        subtitle: player.slayerTask
+          ? `Active Task: ${player.slayerTask.killed}/${player.slayerTask.required} ${player.slayerTask.monsterName} (${player.slayerTask.zoneName})`
+          : `Speak to Vex the Slayer Master in Valenhold • ${player.slayerPoints ?? 0} Slayer Pts`,
+        unlockNote: `Streak: ${player.slayerStreak ?? 0} • Completed: ${player.slayerCompletedTotal ?? 0} • Unlocks: ${player.slayerUnlocks?.length ?? 0}/3`
+      }
+    ];
+
+    const combatCards: Array<{
+      key: SkillGuideKey;
+      name: string;
+      icon: string;
+      color: string;
+      skill: { level: number; xp: number; xpToNext: number };
+    }> = [
+      { key: 'melee', name: 'Melee', icon: 'iron_runeblade', color: '#f5b041', skill: player.skills.melee },
+      { key: 'magic', name: 'Magic', icon: 'apprentice_staff', color: '#63b3ed', skill: player.skills.magic },
+      { key: 'distance', name: 'Distance', icon: 'ashwood_bow', color: '#6ee787', skill: player.skills.distance },
+      { key: 'defense', name: 'Defense', icon: 'oak_buckler', color: '#cbd5e1', skill: player.skills.defense }
+    ];
+
+    const allSkills: Array<{
+      key: SkillGuideKey;
+      name: string;
+      shortName: string;
+      icon: string;
+      color: string;
+      skill: { level: number; xp: number; xpToNext: number };
+      subtitle?: string;
+      unlockNote?: string;
+    }> = [
+      ...lifeCards.map((c) => ({
+        ...c,
+        shortName: c.name === 'Woodcutting' ? 'Woodcut' : c.name === 'Runecrafting' ? 'Runecraft' : c.name
+      })),
+      ...combatCards.map((c) => ({
+        ...c,
+        shortName: c.name
+      }))
+    ];
+
+    const openSkillGuideTooltip = (skillKey: SkillGuideKey, anchorEl: HTMLElement): void => {
+      const skillMeta = allSkills.find((s) => s.key === skillKey);
+      if (!skillMeta) return;
+      modalUiState.inspectedSkillKey = skillKey;
+      const guide = getSkillGuide(skillKey);
+      const curLv = skillMeta.skill.level;
+      const pct = Math.min(100, Math.round((skillMeta.skill.xp / Math.max(1, skillMeta.skill.xpToNext)) * 100));
+      const validCat = guide.categories.some((c) => c.id === modalUiState.inspectedSkillGuideCategory)
+        ? inspectedSkillGuideCategory
+        : 'all';
+      modalUiState.inspectedSkillGuideCategory = validCat;
+
+      const filtered =
+        validCat === 'all' ? guide.entries : guide.entries.filter((e) => e.category === validCat);
+      const catLabelById = new Map(guide.categories.map((c) => [c.id, c.label]));
+      const unlockedCount = filtered.filter((e) => curLv >= e.level).length;
+
+      const catTabsHtml = guide.categories
+        .map((c) => {
+          const count = c.id === 'all' ? guide.entries.length : guide.entries.filter((e) => e.category === c.id).length;
+          const isActive = validCat === c.id;
+          return `
+            <button
+              type="button"
+              class="skill-guide-cat-btn${isActive ? ' active' : ''}"
+              data-skill-guide-cat="${esc(c.id)}"
+              style="${isActive ? `border-color:${guide.color}; color:${guide.color};` : ''}"
+            >
+              ${esc(c.label)} <span class="skill-guide-cat-count">${count}</span>
+            </button>`;
+        })
+        .join('');
+
+      const rowsHtml = filtered
+        .map((entry) => {
+          const isUnlocked = curLv >= entry.level;
+          const catTag = catLabelById.get(entry.category) ?? entry.category;
+          return `
+            <div class="skill-guide-row${isUnlocked ? ' is-unlocked' : ' is-locked'}">
+              <div class="skill-guide-lvl-col">
+                <span class="skill-guide-lvl-badge${isUnlocked ? ' is-unlocked' : ''}">Lv.${entry.level}</span>
+              </div>
+              <div class="skill-guide-icon-box" style="border-color:${isUnlocked ? `${guide.color}88` : 'rgba(148,163,184,0.28)'};">
+                <img src="${getItemSpriteDataUrl(entry.iconTemplateId)}" alt="" class="item-sprite-img" draggable="false" />
+              </div>
+              <div class="skill-guide-entry-body">
+                <div class="skill-guide-entry-head">
+                  <strong>${esc(entry.name)}</strong>
+                  <span class="skill-guide-type-chip">${esc(catTag)}</span>
+                </div>
+                <div class="skill-guide-entry-detail">${esc(entry.detail)}</div>
+                ${entry.location ? `<div class="skill-guide-entry-loc">${pixelIconHtml('pin', 'px-icon-xs')} ${esc(entry.location)}</div>` : ''}
+              </div>
+              <div class="skill-guide-state">
+                ${isUnlocked ? '<span class="skill-guide-check" title="Unlocked">✓</span>' : `<span class="skill-guide-lock" title="Requires Lv.${entry.level}">${pixelIconHtml('lock', 'px-icon-xs')}</span>`}
+              </div>
+            </div>`;
+        })
+        .join('');
+
+      const html = `
+        <div class="skill-guide-tooltip-inner" id="skill-guide-panel" data-guide-skill="${esc(skillKey)}">
+          <div class="equip-tooltip-head" style="align-items:flex-start;">
+            <div class="item-icon-tile item-icon-tile-sm" style="border-color:${guide.color}99; flex-shrink:0;">
+              <img src="${getItemSpriteDataUrl(skillMeta.icon)}" alt="" class="item-sprite-img" draggable="false" />
+            </div>
+            <div class="equip-tooltip-title-col">
+              <div class="equip-tooltip-title-row">
+                <strong style="color:${guide.color};">${esc(guide.name)} Skill Guide</strong>
+                <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close Skill Guide">✕</button>
+              </div>
+              <div class="equip-tooltip-badges">
+                <span class="skill-lvl-pill">Lv.${curLv} • ${skillMeta.skill.xp}/${skillMeta.skill.xpToNext} XP (${pct}%)</span>
+              </div>
+            </div>
+          </div>
+          <div class="skill-xp-track" style="margin:2px 0 4px;">
+            <div class="skill-xp-fill" style="width:${pct}%; background:${guide.color};"></div>
+          </div>
+          <div class="skill-guide-summary">${esc(guide.summary)}</div>
+          ${skillMeta.subtitle ? `<div class="skill-guide-status-line">${esc(skillMeta.subtitle)}</div>` : ''}
+          <div class="skill-guide-cats" role="tablist" aria-label="${esc(guide.name)} Unlock Categories">
+            ${catTabsHtml}
+          </div>
+          <div class="skill-guide-list">
+            ${rowsHtml}
+          </div>
+          <div class="skill-guide-footer">
+            <span>Unlocked <strong>${unlockedCount} / ${filtered.length}</strong> in ${esc(catLabelById.get(validCat) ?? 'All')}</span>
+            <span>Level Unlock Table</span>
+          </div>
+        </div>`;
+
+      mountAnchoredTooltip({
+        owner: 'skills',
+        key: `skill:${skillKey}`,
+        anchorEl,
+        html,
+        borderColor: guide.color,
+        preferredSide: 'right',
+        wide: true,
+        ariaLabel: `${guide.name} Skill Guide`,
+        bindEvents: (tooltipEl) => {
+          tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+            dismissEquipTooltip('skills');
+          });
+          tooltipEl.querySelectorAll<HTMLButtonElement>('[data-skill-guide-cat]').forEach((catBtn) => {
+            catBtn.addEventListener('click', () => {
+              const cat = catBtn.dataset.skillGuideCat;
+              if (!cat) return;
+              modalUiState.inspectedSkillGuideCategory = cat;
+              openSkillGuideTooltip(skillKey, anchorEl);
+            });
+          });
+        }
+      });
+    };
+
+    if (ctx.compactPhone) {
+      const tilesHtml = allSkills
+        .map((s) => {
+          const pct = Math.min(100, Math.round((s.skill.xp / Math.max(1, s.skill.xpToNext)) * 100));
+          const isSel = modalUiState.activeEquipTooltipOwner === 'skills' && modalUiState.inspectedSkillKey === s.key;
+          const baseBorder = `${s.color}66`;
+          return `
+            <button
+              type="button"
+              class="compact-skill-tile${isSel ? ' is-selected' : ''}"
+              data-open-skill-guide="${s.key}"
+              data-tt-anchor="1"
+              data-tt-owner="skills"
+              data-base-border-color="${baseBorder}"
+              style="border-color:${isSel ? '#ffe07d' : baseBorder};"
+              title="${esc(s.name)} Lv.${s.skill.level} — Tap for level unlocks"
+            >
+              <div class="compact-skill-top">
+                <img src="${getItemSpriteDataUrl(s.icon)}" alt="" class="compact-skill-img" draggable="false" />
+                <strong class="compact-skill-lvl" style="color:${s.color}">${s.skill.level}</strong>
+              </div>
+              <span class="compact-skill-name">${esc(s.shortName)}</span>
+              <div class="compact-skill-bar">
+                <div class="compact-skill-bar-fill" style="width:${pct}%; background:${s.color};"></div>
+              </div>
+            </button>`;
+        })
+        .join('');
+
+      container.innerHTML = `
+        ${tabBarHtml}
+        <div class="compact-inspector-hint">Tap any skill tile below (like <strong>Fishing</strong>) to open its level unlock guide!</div>
+        <div class="compact-skill-grid">${tilesHtml}</div>
+      `;
+    } else {
+      const renderSkillRow = (
+        key: SkillGuideKey,
+        name: string,
+        iconTpl: string,
+        color: string,
+        sk: { level: number; xp: number; xpToNext: number },
+        sub?: string,
+        unlock?: string
+      ) => {
+        const pct = Math.min(100, Math.round((sk.xp / Math.max(1, sk.xpToNext)) * 100));
+        const isSelected = modalUiState.activeEquipTooltipOwner === 'skills' && modalUiState.inspectedSkillKey === key;
+        return `
+          <button
+            type="button"
+            class="skill-card skill-card-btn${isSelected ? ' is-selected' : ''}"
+            data-open-skill-guide="${key}"
+            data-tt-anchor="1"
+            data-tt-owner="skills"
+            style="${isSelected ? `border-color:${color};` : ''}"
+          >
+            <div class="item-icon-tile item-icon-tile-sm" style="border-color:${color}66;">
+              <img src="${getItemSpriteDataUrl(iconTpl)}" alt="" class="item-sprite-img" draggable="false" />
+            </div>
+            <div class="skill-card-body">
+              <div class="skill-card-head">
+                <strong style="color:${color}">${esc(name)}</strong>
+                <div class="skill-card-head-right">
+                  <span class="skill-lvl-pill">Lv.${sk.level} • ${sk.xp}/${sk.xpToNext} XP (${pct}%)</span>
+                  <span class="skill-guide-open-pill">Unlocks ▸</span>
+                </div>
+              </div>
+              <div class="skill-xp-track">
+                <div class="skill-xp-fill" style="width:${pct}%; background:${color};"></div>
+              </div>
+              ${sub ? `<div class="item-stats-line">${esc(sub)}</div>` : ''}
+              ${unlock ? `<div class="skill-unlock-note">${esc(unlock)}</div>` : ''}
+            </div>
+          </button>`;
+      };
+
+      container.innerHTML = `
+        ${tabBarHtml}
+        <div class="skills-guide-banner">
+          <strong>Tip:</strong> Tap any skill below (e.g. <strong>Fishing</strong>, <strong>Woodcutting</strong>, <strong>Mining</strong>) to pop open its <strong>Level Unlock Guide</strong> right beside it!
+        </div>
+        <div>
+          <h3 class="section-heading">Life Skills (Gathering, Cooking &amp; Smithing)</h3>
+          <div class="skills-list">
+            ${lifeCards.map((c) => renderSkillRow(c.key, c.name, c.icon, c.color, c.skill, c.subtitle, c.unlockNote)).join('')}
+          </div>
+        </div>
+        <div>
+          <h3 class="section-heading">Combat Proficiencies</h3>
+          <div class="skills-grid-2">
+            ${combatCards.map((c) => renderSkillRow(c.key, c.name, c.icon, c.color, c.skill)).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    bindEquipTooltipScrollDismiss(container, 'skills');
+
+    container.querySelectorAll<HTMLButtonElement>('[data-open-skill-guide]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.openSkillGuide as SkillGuideKey | undefined;
+        if (!key) return;
+        if (modalUiState.activeEquipTooltipOwner === 'skills' && modalUiState.activeEquipTooltipKey === `skill:${key}`) {
+          dismissEquipTooltip('skills');
+        } else {
+          modalUiState.inspectedSkillGuideCategory = 'all';
+          openSkillGuideTooltip(key, btn);
+        }
+      });
+    });
+
+    if (modalUiState.activeEquipTooltipOwner === 'skills' && modalUiState.inspectedSkillKey) {
+      const anchor = container.querySelector<HTMLButtonElement>(`[data-open-skill-guide="${modalUiState.inspectedSkillKey}"]`);
+      if (anchor) {
+        openSkillGuideTooltip(modalUiState.inspectedSkillKey, anchor);
+      } else {
+        dismissEquipTooltip('skills');
+      }
+    }
+  }
+
+  container.querySelectorAll<HTMLButtonElement>('[data-skills-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      dismissEquipTooltip('skills');
+      const tab = btn.dataset.skillsTab as SkillsTabMode;
+      ctx.onSetSkillsTab(tab);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-claim-diary]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ctx.send({ type: 'claim_diary', diaryId: btn.dataset.claimDiary! });
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-hs-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const cat = btn.dataset.hsCat as HiscoreCategory;
+      if (cat) ctx.onSelectHiscoresCategory(cat);
+    });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-hs-refresh')?.addEventListener('click', () => {
+    ctx.send({ type: 'hiscores_query', category: ctx.hiscoresCategory });
+  });
+}
+
+export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
+  const { player } = ctx;
+  const cookSk = player.skills.cooking;
+  const cookPct = Math.min(100, Math.round((cookSk.xp / Math.max(1, cookSk.xpToNext)) * 100));
+  const [slotQ, slotE] = getQuickConsumableSlots(player);
+  const hasMirrorlakeDiary = hasDiaryPerk(player, 'mirrorlake_fish_and_hearth');
+  const isStarlightHearth = player.zoneId === 'starlight_cove';
+
+  const recipeHtml = COOKING_RECIPES.map((rec) => {
+    const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
+    const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
+    const r = RARITY_TABLE[rarity];
+    const unlocked = cookSk.level >= rec.reqLevel;
+    const burnChance = getCookingBurnChance(cookSk.level, rec.reqLevel, player.zoneId, hasMirrorlakeDiary);
+    const burnPct = Math.round(burnChance * 100);
+
+    let maxCraft = 999;
+    const ingChips = rec.ingredients
+      .map((ing) => {
+        const owned = getConsumableQuantity(player, ing.templateId);
+        maxCraft = Math.min(maxCraft, Math.floor(owned / ing.quantity));
+        const ok = owned >= ing.quantity;
+        const ingName = ITEM_TEMPLATES[ing.templateId]?.name ?? ing.templateId;
+        return `
+          <span class="cook-ing-chip${ok ? ' ok' : ' missing'}">
+            <img src="${getItemSpriteDataUrl(ing.templateId)}" alt="" class="cook-ing-icon" draggable="false" />
+            ${esc(ingName)} (${owned}/${ing.quantity})
+          </span>`;
+      })
+      .join('');
+
+    const ownedOut = getConsumableQuantity(player, rec.outputTemplateId);
+    const canCook = unlocked && maxCraft >= 1;
+    const isBoundQ = slotQ === rec.outputTemplateId;
+    const isBoundE = slotE === rec.outputTemplateId;
+    const burnBadge = unlocked
+      ? burnPct === 0
+        ? `<span class="cook-burn-badge safe">0% Burn ✓</span>`
+        : `<span class="cook-burn-badge risk">${pixelIconHtml('node_fire', 'px-icon-xs')} ${burnPct}% Burn Risk</span>`
+      : '';
+
+    return `
+      <div class="item-card item-card-with-sprite${unlocked ? '' : ' cook-locked'}" style="border-color:${r.color}55">
+        ${renderItemIconTile(rec.outputTemplateId, rarity, { quantity: ownedOut > 0 ? ownedOut : undefined })}
+        <div class="item-card-content">
+          <div class="item-card-top">
+            <span class="item-name" style="color:${r.color}">${esc(outTpl?.name ?? rec.outputTemplateId)}</span>
+            <span class="item-rarity-pill" style="color:${unlocked ? '#ffb84d' : 'var(--ink-muted)'}">
+              ${unlocked ? `Cook Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Cook Lv.${rec.reqLevel}`}
+            </span>
+          </div>
+          <div class="item-stats-line">${esc(rec.summary)} ${burnBadge}</div>
+          <div class="cook-ing-row">${ingChips}</div>
+          <div class="item-actions">
+            <button type="button" class="btn-primary btn-xs" data-cook="${rec.id}:1" ${canCook ? '' : 'disabled'}>Cook 1</button>
+            ${
+              maxCraft > 1
+                ? `<button type="button" class="btn-secondary btn-xs" data-cook="${rec.id}:${Math.min(20, maxCraft)}" ${canCook ? '' : 'disabled'}>Cook All (${Math.min(20, maxCraft)})</button>`
+                : ''
+            }
+            ${
+              ownedOut > 0
+                ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-cook-bind="0:${rec.outputTemplateId}">${isBoundQ ? 'Slot Q ✓' : 'Bind Q'}</button>
+                   <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-cook-bind="1:${rec.outputTemplateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  const hearthBonusNote = isStarlightHearth
+    ? '<span class="cook-burn-badge safe">✦ Starlight Cove Hearth: 0% Burn Bonus Active!</span>'
+    : hasMirrorlakeDiary
+      ? '<span class="cook-burn-badge safe">✦ Mirrorlake Diary: -50% Burn Risk Active!</span>'
+      : '<span style="font-size:0.72rem; color:var(--ink-muted);">Master recipes (+4 Cooking levels above req) or cook at Starlight Cove for 0% burn.</span>';
+
+  container.innerHTML = `
+    <div class="cook-header-card">
+      <div>
+        <strong style="color:#ffbe6b;">${pixelIconHtml('node_fire', 'px-icon-sm')} ${esc(ctx.cookingCampfireName || 'Campfire Hearth')}</strong>
+        <div class="item-stats-line">Combine caught fish &amp; chopped timber into meals that heal more than potions or grant combat buffs!</div>
+        <div style="margin-top:4px;">${hearthBonusNote}</div>
+      </div>
+      <div class="cook-lvl-box">
+        <strong>Cooking Lv.${cookSk.level}</strong>
+        <div class="skill-xp-track" style="width:120px;">
+          <div class="skill-xp-fill" style="width:${cookPct}%; background:#ffb84d;"></div>
+        </div>
+        <span>${cookSk.xp}/${cookSk.xpToNext} XP</span>
+      </div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px;">${recipeHtml}</div>
+  `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-cook]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [recipeId, countStr] = btn.dataset.cook!.split(':');
+      ctx.send({ type: 'cook_recipe', recipeId, count: Number(countStr) || 1 });
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-cook-bind]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [slotStr, tplId] = btn.dataset.cookBind!.split(':');
+      const idx = Number(slotStr);
+      const next: [string, string] = [...getQuickConsumableSlots(player)] as [string, string];
+      if (idx === 0 || idx === 1) {
+        next[idx] = tplId;
+        ctx.send({ type: 'set_quick_consumables', slots: next });
+      }
+    });
+  });
+}
+
+export function renderSmithing(container: HTMLElement, ctx: ModalContext): void {
+  const { player } = ctx;
+  const smithSk = player.skills.smithing;
+  const smithPct = Math.min(100, Math.round((smithSk.xp / Math.max(1, smithSk.xpToNext)) * 100));
+  const hasIronpeakDiary = hasDiaryPerk(player, 'ironpeak_double_bars');
+
+  const renderRecipeCard = (rec: (typeof SMITHING_RECIPES)[number]) => {
+    const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
+    const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
+    const r = RARITY_TABLE[rarity];
+    const unlocked = smithSk.level >= rec.reqLevel;
+
+    let maxCraft = 999;
+    const ingChips = rec.ingredients
+      .map((ing) => {
+        const owned = getConsumableQuantity(player, ing.templateId);
+        maxCraft = Math.min(maxCraft, Math.floor(owned / ing.quantity));
+        const ok = owned >= ing.quantity;
+        const ingName = ITEM_TEMPLATES[ing.templateId]?.name ?? ing.templateId;
+        return `
+          <span class="cook-ing-chip${ok ? ' ok' : ' missing'}">
+            <img src="${getItemSpriteDataUrl(ing.templateId)}" alt="" class="cook-ing-icon" draggable="false" />
+            ${esc(ingName)} (${owned}/${ing.quantity})
+          </span>`;
+      })
+      .join('');
+
+    const ownedOut = outTpl?.stackable
+      ? getConsumableQuantity(player, rec.outputTemplateId)
+      : player.inventory.filter((i) => i.templateId === rec.outputTemplateId).length;
+    const canSmith = unlocked && maxCraft >= 1;
+    const verb = rec.category === 'smelt' ? 'Smelt' : 'Forge';
+    const qtyLabel = rec.outputQuantity && rec.outputQuantity > 1 ? ` ×${rec.outputQuantity}` : '';
+    const batchCap = outTpl?.stackable ? 20 : 5;
+
+    return `
+      <div class="item-card item-card-with-sprite${unlocked ? '' : ' cook-locked'}" style="border-color:${r.color}55">
+        ${renderItemIconTile(rec.outputTemplateId, rarity, { quantity: ownedOut > 0 ? ownedOut : undefined, viewerClassId: player.classId })}
+        <div class="item-card-content">
+          <div class="item-card-top">
+            <span class="item-name" style="color:${r.color}">${esc(outTpl?.name ?? rec.outputTemplateId)}${qtyLabel}</span>
+            <span class="item-card-pills">
+              ${outTpl ? renderItemClassBadge(outTpl, player) : ''}
+              <span class="item-rarity-pill" style="color:${unlocked ? '#f472b6' : 'var(--ink-muted)'}">
+                ${unlocked ? `Smith Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Smith Lv.${rec.reqLevel}`}
+              </span>
+            </span>
+          </div>
+          <div class="item-stats-line">${esc(rec.summary)}</div>
+          <div class="cook-ing-row">${ingChips}</div>
+          <div class="item-actions">
+            <button type="button" class="btn-primary btn-xs" data-smith="${rec.id}:1" ${canSmith ? '' : 'disabled'}>${verb} 1</button>
+            ${
+              maxCraft > 1
+                ? `<button type="button" class="btn-secondary btn-xs" data-smith="${rec.id}:${Math.min(batchCap, maxCraft)}" ${canSmith ? '' : 'disabled'}>${verb} All (${Math.min(batchCap, maxCraft)})</button>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>`;
+  };
+
+  const smeltRecipes = SMITHING_RECIPES.filter((r) => r.category === 'smelt');
+  const forgeRecipes = SMITHING_RECIPES.filter((r) => r.category === 'forge');
+
+  container.innerHTML = `
+    <div class="cook-header-card" style="border-color:#fb923c66;">
+      <div>
+        <strong style="color:#fb923c;">${pixelIconHtml('node_anvil', 'px-icon-sm')} ${esc(ctx.smithingAnvilName || 'Ironpeak Furnace & Anvil')}</strong>
+        <div class="item-stats-line">Smelt mined Ironpeak ores into bars, then hammer them into Whetstones, Starlight Stones, Mithril Gear &amp; Scrolls!</div>
+        ${
+          hasIronpeakDiary
+            ? `<div style="margin-top:4px;"><span class="cook-burn-badge safe">✦ Ironpeak Diary Active: +20% Double Ingot Smelting Yield!</span></div>`
+            : ''
+        }
+      </div>
+      <div class="cook-lvl-box">
+        <strong>Smithing Lv.${smithSk.level}</strong>
+        <div class="skill-xp-track" style="width:120px;">
+          <div class="skill-xp-fill" style="width:${smithPct}%; background:#f472b6;"></div>
+        </div>
+        <span>${smithSk.xp}/${smithSk.xpToNext} XP</span>
+      </div>
+    </div>
+    <div>
+      <h3 class="section-heading">Smelting Furnace (Ore → Bars)</h3>
+      <div style="display:flex; flex-direction:column; gap:8px;">${smeltRecipes.map(renderRecipeCard).join('')}</div>
+    </div>
+    <div>
+      <h3 class="section-heading">Anvil Forging (Bars → Gear, Charms &amp; Scrolls)</h3>
+      <div style="display:flex; flex-direction:column; gap:8px;">${forgeRecipes.map(renderRecipeCard).join('')}</div>
+    </div>
+  `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-smith]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [recipeId, countStr] = btn.dataset.smith!.split(':');
+      ctx.send({ type: 'smith_recipe', recipeId, count: Number(countStr) || 1 });
+    });
+  });
+}
+
+export function renderHerblore(container: HTMLElement, ctx: ModalContext): void {
+  const { player } = ctx;
+  const herbSk = player.skills.herblore ?? { level: 1, xp: 0, xpToNext: 55 };
+  const herbPct = Math.min(100, Math.round((herbSk.xp / Math.max(1, herbSk.xpToNext)) * 100));
+
+  const cardsHtml = HERBLORE_RECIPES.map((rec) => {
+    const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
+    const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
+    const r = RARITY_TABLE[rarity];
+    const unlocked = herbSk.level >= rec.reqLevel;
+
+    let maxCraft = 999;
+    const ingChips = rec.ingredients
+      .map((ing) => {
+        const owned = getConsumableQuantity(player, ing.templateId);
+        maxCraft = Math.min(maxCraft, Math.floor(owned / ing.quantity));
+        const ok = owned >= ing.quantity;
+        const ingName = ITEM_TEMPLATES[ing.templateId]?.name ?? ing.templateId;
+        return `
+          <span class="cook-ing-chip${ok ? ' ok' : ' missing'}">
+            <img src="${getItemSpriteDataUrl(ing.templateId)}" alt="" class="cook-ing-icon" draggable="false" />
+            ${esc(ingName)} (${owned}/${ing.quantity})
+          </span>`;
+      })
+      .join('');
+
+    const ownedOut = getConsumableQuantity(player, rec.outputTemplateId);
+    const canBrew = unlocked && maxCraft >= 1;
+
+    return `
+      <div class="item-card item-card-with-sprite${unlocked ? '' : ' cook-locked'}" style="border-color:${r.color}55">
+        ${renderItemIconTile(rec.outputTemplateId, rarity, { quantity: ownedOut > 0 ? ownedOut : undefined })}
+        <div class="item-card-content">
+          <div class="item-card-top">
+            <span class="item-name" style="color:${r.color}">${esc(outTpl?.name ?? rec.outputTemplateId)}</span>
+            <span class="item-rarity-pill" style="color:${unlocked ? '#4ade80' : 'var(--ink-muted)'}">
+              ${unlocked ? `Herblore Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Herblore Lv.${rec.reqLevel}`}
+            </span>
+          </div>
+          <div class="item-stats-line">${esc(rec.summary)}</div>
+          <div class="cook-ing-row">${ingChips}</div>
+          <div class="item-actions">
+            <button type="button" class="btn-primary btn-xs" data-brew="${rec.id}:1" ${canBrew ? '' : 'disabled'}>Brew 1</button>
+            ${
+              maxCraft > 1
+                ? `<button type="button" class="btn-secondary btn-xs" data-brew="${rec.id}:${Math.min(20, maxCraft)}" ${canBrew ? '' : 'disabled'}>Brew All (${Math.min(20, maxCraft)})</button>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="cook-header-card" style="border-color:#4ade8066;">
+      <div>
+        <strong style="color:#4ade80;">${pixelIconHtml('node_cauldron', 'px-icon-sm')} ${esc(ctx.herbloreCauldronName || 'Alchemy Cauldron')}</strong>
+        <div class="item-stats-line">Forage wild herbs across Valenhold, Meadows, Mirrorlake, Dunes &amp; Frostpeak to brew timed Combat &amp; +25% XP Elixirs!</div>
+      </div>
+      <div class="cook-lvl-box">
+        <strong>Herblore Lv.${herbSk.level}</strong>
+        <div class="skill-xp-track" style="width:120px;">
+          <div class="skill-xp-fill" style="width:${herbPct}%; background:#4ade80;"></div>
+        </div>
+        <span>${herbSk.xp}/${herbSk.xpToNext} XP</span>
+      </div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px;">${cardsHtml}</div>
+  `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-brew]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [recipeId, countStr] = btn.dataset.brew!.split(':');
+      ctx.send({ type: 'brew_elixir', recipeId, count: Number(countStr) || 1 });
+    });
+  });
+}
+
+export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): void {
+  const { player } = ctx;
+  const rcSk = player.skills.runecrafting ?? { level: 1, xp: 0, xpToNext: 55 };
+  const rcPct = Math.min(100, Math.round((rcSk.xp / Math.max(1, rcSk.xpToNext)) * 100));
+
+  const cardsHtml = RUNECRAFTING_RECIPES.map((rec) => {
+    const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
+    const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
+    const r = RARITY_TABLE[rarity];
+    const unlocked = rcSk.level >= rec.reqLevel;
+
+    let maxCraft = 999;
+    const ingChips = rec.ingredients
+      .map((ing) => {
+        const owned = getConsumableQuantity(player, ing.templateId);
+        maxCraft = Math.min(maxCraft, Math.floor(owned / ing.quantity));
+        const ok = owned >= ing.quantity;
+        const ingName = ITEM_TEMPLATES[ing.templateId]?.name ?? ing.templateId;
+        return `
+          <span class="cook-ing-chip${ok ? ' ok' : ' missing'}">
+            <img src="${getItemSpriteDataUrl(ing.templateId)}" alt="" class="cook-ing-icon" draggable="false" />
+            ${esc(ingName)} (${owned}/${ing.quantity})
+          </span>`;
+      })
+      .join('');
+
+    const ownedOut = getConsumableQuantity(player, rec.outputTemplateId);
+    const canCraft = unlocked && maxCraft >= 1;
+    const qtyLabel = rec.outputQuantity && rec.outputQuantity > 1 ? ` ×${rec.outputQuantity}` : '';
+
+    return `
+      <div class="item-card item-card-with-sprite${unlocked ? '' : ' cook-locked'}" style="border-color:${r.color}55">
+        ${renderItemIconTile(rec.outputTemplateId, rarity, { quantity: ownedOut > 0 ? ownedOut : undefined })}
+        <div class="item-card-content">
+          <div class="item-card-top">
+            <span class="item-name" style="color:${r.color}">${esc(outTpl?.name ?? rec.outputTemplateId)}${qtyLabel}</span>
+            <span class="item-rarity-pill" style="color:${unlocked ? '#c084fc' : 'var(--ink-muted)'}">
+              ${unlocked ? `Runecraft Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Runecraft Lv.${rec.reqLevel}`}
+            </span>
+          </div>
+          <div class="item-stats-line">${esc(rec.summary)}</div>
+          <div class="cook-ing-row">${ingChips}</div>
+          <div class="item-actions">
+            <button type="button" class="btn-primary btn-xs" data-craft-rune="${rec.id}:1" ${canCraft ? '' : 'disabled'}>Attune 1</button>
+            ${
+              maxCraft > 1
+                ? `<button type="button" class="btn-secondary btn-xs" data-craft-rune="${rec.id}:${Math.min(20, maxCraft)}" ${canCraft ? '' : 'disabled'}>Attune All (${Math.min(20, maxCraft)})</button>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="cook-header-card" style="border-color:#a78bfa66;">
+      <div>
+        <strong style="color:#c4b5fd;">✦ ${esc(ctx.runecraftingAltarName || 'Runic Altar')}</strong>
+        <div class="item-stats-line">Harvest Rune Essence Monoliths in Ironpeak, Ashen Ruins, Sunscorched Dunes &amp; Frostpeak to attune Travel, Barrier &amp; Combat Runes!</div>
+      </div>
+      <div class="cook-lvl-box">
+        <strong>Runecraft Lv.${rcSk.level}</strong>
+        <div class="skill-xp-track" style="width:120px;">
+          <div class="skill-xp-fill" style="width:${rcPct}%; background:#a78bfa;"></div>
+        </div>
+        <span>${rcSk.xp}/${rcSk.xpToNext} XP</span>
+      </div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px;">${cardsHtml}</div>
+  `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-craft-rune]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [recipeId, countStr] = btn.dataset.craftRune!.split(':');
+      ctx.send({ type: 'craft_rune', recipeId, count: Number(countStr) || 1 });
+    });
+  });
+}
+
+export function renderSkillingVendor(container: HTMLElement, ctx: ModalContext): void {
+  const { player, compactPhone } = ctx;
+  if (compactPhone) {
+    renderCompactShopGrid(
+      container,
+      ctx,
+      'skilling_vendor',
+      SKILLING_VENDOR_STOCK,
+      `<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px; font-size:0.74rem; color:var(--ink-muted);">
+        <span>Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></span>
+        <span>Fish ${player.skills.fishing.level} • WC ${player.skills.woodcutting.level} • Mine ${player.skills.mining.level}</span>
+      </div>`,
+      () => renderSkillingVendor(container, ctx),
+      true
+    );
+    return;
+  }
+
+  const rows = SKILLING_VENDOR_STOCK.map((offer) => {
+    const tpl = ITEM_TEMPLATES[offer.templateId];
+    if (!tpl) return '';
+    const rarity: Rarity = tpl.defaultRarity ?? 'common';
+    const r = RARITY_TABLE[rarity];
+    const owned = player.inventory.some((i) => i.templateId === offer.templateId);
+    const reqUnlock = getRequiredQuestUnlockForTemplate(offer.templateId);
+    const isLocked = Boolean(reqUnlock && !hasQuestUnlock(player, reqUnlock));
+    const lockMeta = reqUnlock ? QUEST_UNLOCK_METADATA[reqUnlock] : null;
+    return `
+      <div class="item-card item-card-with-sprite${isLocked ? ' shop-item-locked' : ''}" style="border-color:${r.color}44">
+        ${renderItemIconTile(offer.templateId, rarity, { compact: true, viewerClassId: player.classId })}
+        <div class="item-card-content">
+          <div class="item-card-top">
+            <span class="item-name" style="color:${r.color}">${esc(tpl.name)}</span>
+            <span class="item-card-pills">
+              ${renderItemClassBadge(tpl, player)}
+              <span class="gold-pill">${offer.price}g</span>
+            </span>
+          </div>
+          <div class="item-stats-line">${esc(tpl.description)}</div>
+          ${
+            isLocked && lockMeta
+              ? `<div class="quest-lock-note">${pixelIconHtml('lock', 'px-icon-xs')} Complete <strong>${esc(lockMeta.questName)}</strong> to unlock</div>`
+              : ''
+          }
+          <div class="item-actions">
+            <button type="button" class="btn-secondary" data-buy="${offer.templateId}" ${isLocked || player.gold < offer.price ? 'disabled' : ''}>
+              ${
+                isLocked
+                  ? `${pixelIconHtml('lock', 'px-icon-xs')} Quest Locked`
+                  : owned
+                    ? `Owned • Buy Another (${offer.price}g)`
+                    : `Buy (${offer.price}g)`
+              }
+            </button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:0.8rem; color:var(--ink-muted);">
+      <span>Your Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></span>
+      <span>Fishing Lv.${player.skills.fishing.level} • Woodcutting Lv.${player.skills.woodcutting.level} • Mining Lv.${player.skills.mining.level}</span>
+    </div>
+    <div class="shop-grid">${rows}</div>
+  `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((btn) => {
+    btn.addEventListener('click', () => ctx.send({ type: 'buy_item', templateId: btn.dataset.buy! }));
+  });
+}
+
+const QUEST_DIFF_LABEL: Record<string, string> = {
+  novice: 'Novice',
+  intermediate: 'Intermediate',
+  experienced: 'Experienced',
+  master: 'Master'
+};
+

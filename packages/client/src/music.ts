@@ -22,8 +22,10 @@ export type MusicTrackId =
   | 'mirrorlake'
   | 'starlight_cove'
   | 'whisperwood'
+  | 'briarwood'
   | 'ironpeak'
   | 'ruins'
+  | 'caldera'
   | 'desert'
   | 'frostpeak'
   | 'dungeon'
@@ -1234,6 +1236,160 @@ function buildFrostpeakTrack(): TrackComposition {
   };
 }
 
+function buildBriarwoodTrack(): TrackComposition {
+  const notes: NoteEvent[] = [];
+  const perc: PercEvent[] = [];
+  // Mysterious twilight forest patrol in D Dorian (Briarwood Thicket & Goblin Outpost)
+  const chords = [
+    { b: 38, m: [50, 53, 57, 62] }, // Dm
+    { b: 43, m: [55, 59, 62, 67] }, // G (Dorian IV)
+    { b: 41, m: [53, 57, 60, 65] }, // F
+    { b: 45, m: [57, 60, 64, 69] }, // Am
+    { b: 46, m: [58, 62, 65, 70] }, // Bb
+    { b: 48, m: [55, 60, 64, 67] }, // C
+    { b: 38, m: [50, 53, 57, 60] }, // Dm7
+    { b: 45, m: [57, 61, 64, 69] }  // A (tension turnaround)
+  ];
+
+  chords.forEach((ch, bar) => {
+    addBarArp(notes, bar, ch.m, 'pizz', [0, 2, 1, 3, 2, 1, 0, 2], 0.5, 0.42, 0.34);
+    addBarArp(notes, bar, ch.m, 'guitar', [0, 1, 2, 3], 1, 1.35, 0.28);
+    addBarStrings(notes, bar, [ch.m[0], ch.m[2]], 0.16, 4.2);
+    notes.push({ beat: bar * 4, midi: ch.b, dur: 1.8, vel: 0.36, inst: 'bass' });
+    notes.push({ beat: bar * 4 + 2, midi: ch.b + 7, dur: 1.4, vel: 0.28, inst: 'bass' });
+
+    perc.push({ beat: bar * 4, kind: 'kick', vel: 0.24 });
+    perc.push({ beat: bar * 4 + 1.5, kind: 'wood', vel: 0.22 });
+    perc.push({ beat: bar * 4 + 2.5, kind: 'tamb', vel: 0.16 });
+    if (bar % 2 === 1) perc.push({ beat: bar * 4 + 3.5, kind: 'wood', vel: 0.18 });
+  });
+
+  // Nimble woodland flute & celesta motif
+  addPhrase(
+    notes,
+    0,
+    'flute',
+    [
+      [74, 1], [77, 0.5], [79, 0.5], [81, 1.5], [79, 0.5],
+      [77, 1], [74, 0.5], [76, 1.5], [74, 1],
+      [72, 1], [74, 0.5], [77, 0.5], [76, 1.5], [72, 0.5],
+      [69, 2.5], [null, 1.5],
+      [77, 1], [79, 0.5], [81, 0.5], [82, 1.5], [81, 0.5],
+      [79, 1], [76, 1], [72, 1], [76, 1],
+      [74, 1.5], [72, 0.5], [69, 1], [74, 1],
+      [73, 2.5], [null, 1.5]
+    ],
+    0.42
+  );
+
+  addPhrase(
+    notes,
+    0,
+    'celesta',
+    [
+      [null, 2], [86, 1], [81, 1],
+      [null, 2], [83, 1], [79, 1],
+      [null, 2], [81, 1], [77, 1],
+      [81, 1.5], [76, 1.5], [null, 1],
+      [null, 2], [86, 1], [82, 1],
+      [null, 2], [84, 1], [79, 1],
+      [null, 2], [81, 1], [77, 1],
+      [81, 2], [null, 2]
+    ],
+    0.26
+  );
+
+  return {
+    id: 'briarwood',
+    title: 'Shadowed Briarwood Patrol',
+    vibe: 'Dorian pizzicato strings, woodland flute & forest percussion',
+    bpm: 114,
+    loopBeats: 32,
+    reverbMix: 0.46,
+    notes,
+    perc
+  };
+}
+
+function buildCalderaTrack(): TrackComposition {
+  const notes: NoteEvent[] = [];
+  const perc: PercEvent[] = [];
+  // Driving volcanic Phrygian march in E minor / E Phrygian (Obsidian Caldera & Ashen Citadel)
+  const chords = [
+    { b: 40, m: [52, 55, 59, 64] }, // Em
+    { b: 41, m: [53, 57, 60, 65] }, // F (Phrygian bII!)
+    { b: 40, m: [52, 55, 59, 64] }, // Em
+    { b: 38, m: [50, 53, 57, 62] }, // Dm
+    { b: 36, m: [48, 52, 55, 60] }, // C
+    { b: 38, m: [50, 53, 57, 62] }, // Dm
+    { b: 41, m: [53, 57, 60, 64] }, // Fmaj7
+    { b: 35, m: [47, 51, 54, 59] }  // B7 tension
+  ];
+
+  chords.forEach((ch, bar) => {
+    addBarArp(notes, bar, ch.m, 'oud', [0, 1, 2, 1, 3, 2, 1, 0], 0.5, 0.55, 0.38);
+    addBarArp(notes, bar, ch.m, 'piano', [0, 2, 3, 2], 1, 0.9, 0.3);
+    addBarStrings(notes, bar, [ch.m[0], ch.m[1], ch.m[3]], 0.25, 4.3);
+    notes.push({ beat: bar * 4, midi: ch.b, dur: 1.5, vel: 0.48, inst: 'bass' });
+    notes.push({ beat: bar * 4 + 1.5, midi: ch.b, dur: 0.5, vel: 0.34, inst: 'bass' });
+    notes.push({ beat: bar * 4 + 2, midi: ch.b + 7, dur: 1.5, vel: 0.42, inst: 'bass' });
+
+    // Heavy caldera war drums + volcanic forge anvil hits
+    perc.push({ beat: bar * 4, kind: 'kick', vel: 0.44 });
+    perc.push({ beat: bar * 4 + 1, kind: 'goblet', vel: 0.24 });
+    perc.push({ beat: bar * 4 + 2, kind: 'anvil', vel: 0.28 });
+    perc.push({ beat: bar * 4 + 2.5, kind: 'kick', vel: 0.34 });
+    perc.push({ beat: bar * 4 + 3, kind: 'snare', vel: 0.26 });
+    perc.push({ beat: bar * 4 + 3.5, kind: 'goblet', vel: 0.22 });
+  });
+
+  // Heroic fiery Phrygian theme on strings & glockenspiel accents
+  addPhrase(
+    notes,
+    0,
+    'strings',
+    [
+      [76, 1.5], [77, 0.5], [79, 1], [76, 1],
+      [77, 1.5], [76, 0.5], [72, 2],
+      [76, 1], [79, 1], [81, 1], [79, 1],
+      [77, 2], [74, 2],
+      [72, 1.5], [74, 0.5], [76, 1], [79, 1],
+      [77, 1.5], [76, 0.5], [74, 2],
+      [77, 1], [81, 1], [79, 1], [77, 1],
+      [75, 2.5], [76, 1.5]
+    ],
+    0.44
+  );
+
+  addPhrase(
+    notes,
+    0,
+    'glock',
+    [
+      [88, 0.5], [null, 1.5], [89, 0.5], [null, 1.5],
+      [88, 0.5], [null, 1.5], [84, 0.5], [null, 1.5],
+      [88, 0.5], [null, 1.5], [91, 0.5], [null, 1.5],
+      [89, 1], [86, 1], [null, 2],
+      [84, 0.5], [null, 1.5], [88, 0.5], [null, 1.5],
+      [86, 0.5], [null, 1.5], [81, 0.5], [null, 1.5],
+      [89, 1], [88, 1], [86, 1], [84, 1],
+      [83, 2], [null, 2]
+    ],
+    0.26
+  );
+
+  return {
+    id: 'caldera',
+    title: 'Forge of the Obsidian Caldera',
+    vibe: 'Volcanic Phrygian strings, forge anvils & blazing oud',
+    bpm: 122,
+    loopBeats: 32,
+    reverbMix: 0.52,
+    notes,
+    perc
+  };
+}
+
 const TRACKS: Record<MusicTrackId, TrackComposition> = {
   lobby: buildLobbyTrack(),
   valenhold: buildValenholdTrack(),
@@ -1241,8 +1397,10 @@ const TRACKS: Record<MusicTrackId, TrackComposition> = {
   mirrorlake: buildMirrorlakeTrack(),
   starlight_cove: buildStarlightCoveTrack(),
   whisperwood: buildWhisperwoodTrack(),
+  briarwood: buildBriarwoodTrack(),
   ironpeak: buildIronpeakTrack(),
   ruins: buildRuinsTrack(),
+  caldera: buildCalderaTrack(),
   desert: buildDesertTrack(),
   frostpeak: buildFrostpeakTrack(),
   dungeon: buildDungeonTrack(false),
@@ -1261,10 +1419,13 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
     z.includes('haven')
   )
     return 'valenhold';
-  if (z === 'meadows' || z === 'goblin_outpost' || z.includes('meadow') || z.includes('plain')) return 'meadows';
+  if (z === 'briarwood_thicket' || z === 'goblin_outpost' || z.includes('briar') || z.includes('outpost')) {
+    return 'briarwood';
+  }
+  if (z === 'meadows' || z.includes('meadow') || z.includes('plain')) return 'meadows';
   if (z === 'mirrorlake' || z.includes('lake') || z.includes('river') || z.includes('shore')) return 'mirrorlake';
   if (z === 'starlight_cove' || z.includes('cove') || z.includes('ocean') || z.includes('sea')) return 'starlight_cove';
-  if (z === 'whisperwood' || z === 'briarwood_thicket' || z.includes('wood') || z.includes('forest') || z.includes('grove')) return 'whisperwood';
+  if (z === 'whisperwood' || z.includes('wood') || z.includes('forest') || z.includes('grove')) return 'whisperwood';
   if (z === 'frostpeak_summit' || z === 'glacier_ridge' || z.includes('frost') || z.includes('snow') || z.includes('glacier') || z.includes('summit')) {
     return 'frostpeak';
   }
@@ -1272,7 +1433,10 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
     return 'desert';
   }
   if (z === 'ironpeak' || z.includes('peak') || z.includes('mine') || z.includes('mountain')) return 'ironpeak';
-  if (z === 'ruins' || z === 'ashen_citadel' || z === 'obsidian_caldera' || z === 'caldera_core' || z.includes('ash') || z.includes('caldera')) {
+  if (z === 'obsidian_caldera' || z === 'caldera_core' || z === 'ashen_citadel' || z.includes('caldera') || z.includes('crucible') || z.includes('ash')) {
+    return 'caldera';
+  }
+  if (z === 'ruins') {
     return 'ruins';
   }
   if (z === 'sunken_catacombs') return 'dungeon';
@@ -1285,6 +1449,7 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
 class ZoneMusicEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private warmFilter: BiquadFilterNode | null = null;
   private dryGain: GainNode | null = null;
   private wetGain: GainNode | null = null;
   private reverbNode: ConvolverNode | null = null;
@@ -1294,6 +1459,7 @@ class ZoneMusicEngine {
 
   private schedulerTimer: number | null = null;
   private currentTrackId: MusicTrackId = 'lobby';
+  private interiorAcoustics = false;
   private nextLoopStartTime = 0;
   private scheduledUntilBeat = 0;
   private isPlaying = false;
@@ -1354,11 +1520,16 @@ class ZoneMusicEngine {
     return { id: t.id, title: t.title, vibe: t.vibe };
   }
 
+  public isInteriorAcousticsActive(): boolean {
+    return this.interiorAcoustics;
+  }
+
   public getDebugState(): {
     enabled: boolean;
     volume: number;
     isPlaying: boolean;
     trackId: MusicTrackId;
+    interiorAcoustics: boolean;
     ctxState: string;
     currentTime: number;
   } {
@@ -1367,6 +1538,7 @@ class ZoneMusicEngine {
       volume: this.volume,
       isPlaying: this.isPlaying,
       trackId: this.currentTrackId,
+      interiorAcoustics: this.interiorAcoustics,
       ctxState: this.ctx?.state ?? 'uninitialized',
       currentTime: this.ctx ? Number(this.ctx.currentTime.toFixed(3)) : 0
     };
@@ -1393,22 +1565,45 @@ class ZoneMusicEngine {
     } catch {
       // Ignore storage errors
     }
-    if (this.ctx && this.masterGain) {
-      const now = this.ctx.currentTime;
-      const target = this.effectiveGain();
-      this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
-      this.masterGain.gain.linearRampToValueAtTime(target, now + 0.08);
-    }
+    this.applyAcousticsRamp(0.08);
     if (this.enabled && !this.pageHidden && !this.isPlaying) {
       this.tryResumeAndPlay();
     }
   }
 
-  public setZone(zoneId: string | null | undefined): MusicTrackMeta {
+  public setInteriorAcoustics(isInterior: boolean): void {
+    const next = Boolean(isInterior);
+    if (this.interiorAcoustics === next) return;
+    this.interiorAcoustics = next;
+    this.applyAcousticsRamp(0.35);
+  }
+
+  private applyAcousticsRamp(durationSec: number): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (this.warmFilter) {
+      const targetFreq = this.interiorAcoustics ? 2150 : 6800;
+      this.warmFilter.frequency.cancelScheduledValues(now);
+      this.warmFilter.frequency.setValueAtTime(this.warmFilter.frequency.value, now);
+      this.warmFilter.frequency.exponentialRampToValueAtTime(targetFreq, now + durationSec);
+    }
+    if (this.masterGain) {
+      const targetGain = this.effectiveGain();
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
+      this.masterGain.gain.linearRampToValueAtTime(targetGain, now + durationSec);
+    }
+  }
+
+  public setZone(zoneId: string | null | undefined, isInterior?: boolean): MusicTrackMeta {
     const nextId = resolveZoneTrackId(zoneId);
     const changed = nextId !== this.currentTrackId;
     this.currentTrackId = nextId;
+    const inferredInterior =
+      typeof isInterior === 'boolean'
+        ? isInterior
+        : Boolean(zoneId && zoneId.toLowerCase().startsWith('valenhold_'));
+    this.setInteriorAcoustics(inferredInterior);
 
     if (changed && this.isPlaying) {
       this.crossfadeTo(nextId);
@@ -1419,7 +1614,9 @@ class ZoneMusicEngine {
   }
 
   private effectiveGain(): number {
-    return this.enabled && !this.pageHidden ? Math.max(0.0001, this.volume * 0.62) : 0.0001;
+    if (!this.enabled || this.pageHidden) return 0.0001;
+    const indoorMult = this.interiorAcoustics ? 0.84 : 1;
+    return Math.max(0.0001, this.volume * 0.62 * indoorMult);
   }
 
   private ensureAudioGraph(): AudioContext | null {
@@ -1436,7 +1633,7 @@ class ZoneMusicEngine {
 
       const warmFilter = ctx.createBiquadFilter();
       warmFilter.type = 'lowpass';
-      warmFilter.frequency.value = 6800;
+      warmFilter.frequency.value = this.interiorAcoustics ? 2150 : 6800;
 
       const comp = ctx.createDynamicsCompressor();
       comp.threshold.value = -14;
@@ -1466,6 +1663,7 @@ class ZoneMusicEngine {
       masterGain.connect(ctx.destination);
 
       this.masterGain = masterGain;
+      this.warmFilter = warmFilter;
       this.dryGain = dryGain;
       this.wetGain = wetGain;
       this.reverbNode = reverb;

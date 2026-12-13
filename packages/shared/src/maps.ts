@@ -3620,5 +3620,11 @@ export function createPqMapTemplate(templateId: string, instanceId: string): Zon
   if (templateId === 'pq_sanctum') {
     return buildPqDungeon(instanceId, 'Sunken Sanctum (PQ)', 'floor_sanctum');
   }
+  if (templateId === 'pq_desert_temple') {
+    return buildPqDungeon(instanceId, 'Sunlit Temple (PQ)', 'sand');
+  }
+  if (templateId === 'pq_obsidian_crucible') {
+    return buildPqDungeon(instanceId, 'Obsidian Crucible (PQ)', 'lava_crack');
+  }
   return buildPqDungeon(instanceId, 'Moonlit Crypt (PQ)', 'floor_crypt');
 }

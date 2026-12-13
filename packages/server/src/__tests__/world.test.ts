@@ -12,6 +12,7 @@ import {
   computeMarketSalePayout,
   computePlayerStats,
   createItemInstance,
+  createNewPlayer,
   createPqMapTemplate,
   DAILY_BOUNTY_BONUS_REWARD,
   distanceToPortal,
@@ -30,6 +31,7 @@ import {
   getCollectionLogSummary,
   getCookingBurnChance,
   getEffectiveItemStats,
+  getEquipmentSalvageYield,
   getEquippedBasicAttack,
   getEquippedSkillingTool,
   getEquippedTitleDef,
@@ -51,6 +53,7 @@ import {
   getQuestStatus,
   getQuickConsumableSlots,
   getSecondJobSpellsForClass,
+  getSharedVaultTransferFee,
   getSkillBranchesForTier,
   getSkillGuide,
   getSkillRank,
@@ -83,6 +86,8 @@ import {
   LEGENDARY_ASPECTS,
   MAX_INVENTORY_SIZE,
   MAX_PARTY_SIZE,
+  MAX_SHARED_BANK_SIZE,
+  MAX_SHOP_BUYBACK_ITEMS,
   meetsLootRarityFilter,
   MemoryCharacterStore,
   MINI_EVENT_ACTIVE_MS,
@@ -94,9 +99,12 @@ import {
   MOUNT_LIST,
   normalizeLoadedPlayer,
   OVERWORLD_BLUEPRINTS,
+  PET_DEFS,
+  PET_LIST,
   PLAYER_SPEED_TILES_PER_SEC,
   PLAYER_TITLES,
   PQ_DEFINITIONS,
+  PQ_LIST,
   QUEST_LIST,
   RARITY_TABLE,
   rollPlayerDamage,
@@ -8523,6 +8531,305 @@ describe('Lutik MMORPG Core Systems', () => {
     const mealBuff = hero.buffs.find((b) => b.icon === 'starlight_salmon_stew');
     expect(elixirBuff && elixirBuff.expiresAt - 4000).toBeGreaterThanOrEqual(600_000);
     expect(mealBuff && mealBuff.expiresAt - 4100).toBeGreaterThanOrEqual(600_000);
+  });
+
+  it('populates Death Recap on defeat, blocks actions while downed, and revives in Valenhold with 5s Sanctuary Grace invulnerability', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.45);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('RecapKnight', 'knight', (m) => msgs.push(m));
+
+    // Place hero in Meadows right beside a live monster
+    const meadows = (world as unknown as { zones: Map<string, any> }).zones.get('meadows');
+    const playersMap = (world as unknown as { players: Map<string, any> }).players;
+    const sp = playersMap.get(hero.id);
+    hero.zoneId = 'meadows';
+    const mon = Array.from(meadows.monsters.values())[0] as any;
+    hero.x = mon.x;
+    hero.y = mon.y;
+    hero.hp = 12;
+
+    const applyHit = (world as unknown as { applyMonsterHitToPlayer: Function }).applyMonsterHitToPlayer.bind(world);
+    applyHit(mon, 200, sp, meadows, 5000, false, 'melee');
+
+    // Hero is downed with a populated Death Recap instead of an abrupt teleport
+    expect(hero.hp).toBe(0);
+    expect(hero.deathRecap).toBeTruthy();
+    expect(hero.deathRecap?.killerName).toBe(mon.name);
+    expect(hero.deathRecap?.recentHits.length).toBeGreaterThan(0);
+    expect(hero.zoneId).toBe('meadows');
+
+    // Movement and attacks are ignored while downed
+    const downedX = hero.x;
+    world.handleMessage(hero.id, { type: 'move_vec', dx: 1, dy: 0 }, 5100);
+    world.tick(5250);
+    expect(hero.x).toBe(downedX);
+
+    // Reviving warps back to Valenhold at full HP/MP and grants 5s Sanctuary Grace invulnerability
+    world.handleMessage(hero.id, { type: 'revive_in_town' }, 6000);
+    expect(hero.deathRecap).toBeNull();
+    expect(hero.zoneId).toBe('valenhold');
+    expect(hero.hp).toBe(hero.maxHp);
+    expect(hero.mp).toBe(hero.maxMp);
+    expect(hero.invulnUntil).toBe(11000);
+    const graceBuff = hero.buffs.find((b) => b.id === 'sanctuary_grace');
+    expect(graceBuff).toBeTruthy();
+    expect(graceBuff?.expiresAt).toBe(11000);
+
+    // Incoming monster damage is blocked during the 5s Sanctuary Grace window
+    const hpBeforeGraceHit = hero.hp;
+    applyHit(mon, 200, sp, meadows, 7500, false, 'melee');
+    expect(hero.hp).toBe(hpBeforeGraceHit);
+  });
+
+  it('registers Lv.15+ Sunlit Temple PQ and Lv.30+ Obsidian Crucible PQ with level gating and themed instanced maps', async () => {
+    expect(PQ_LIST.some((p) => p.id === 'desert_temple' && p.minLevel === 15)).toBe(true);
+    expect(PQ_LIST.some((p) => p.id === 'obsidian_crucible' && p.minLevel === 30)).toBe(true);
+    expect(
+      PQ_DEFINITIONS.desert_temple.stages.some((s) => s.spawns.some((sp) => sp.templateId === 'pharaoh_archon_boss'))
+    ).toBe(true);
+    expect(
+      PQ_DEFINITIONS.obsidian_crucible.stages.some((s) =>
+        s.spawns.some((sp) => sp.templateId === 'obsidian_overlord_boss')
+      )
+    ).toBe(true);
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.4);
+    const msgs: ServerMessage[] = [];
+    const leader = await world.addPlayer('PqHero', 'knight', (m) => msgs.push(m));
+    leader.zoneId = 'valenhold';
+    world.handleMessage(leader.id, { type: 'party_create', name: 'Raiders' }, 1000);
+
+    // Lv.14 cannot enter Lv.15+ Sunlit Temple PQ
+    leader.level = 14;
+    world.handleMessage(leader.id, { type: 'pq_enter', pqId: 'desert_temple' }, 1100);
+    expect(leader.zoneId).toBe('valenhold');
+
+    // Lv.15 enters Sunlit Temple PQ cleanly
+    leader.level = 15;
+    world.handleMessage(leader.id, { type: 'pq_enter', pqId: 'desert_temple' }, 1200);
+    expect(leader.zoneId).toContain('pq_desert_temple');
+    world.handleMessage(leader.id, { type: 'pq_leave' }, 1300);
+    expect(leader.zoneId).toBe('valenhold');
+
+    // Lv.29 cannot enter Lv.30+ Obsidian Crucible PQ, Lv.30 succeeds
+    leader.level = 29;
+    world.handleMessage(leader.id, { type: 'pq_enter', pqId: 'obsidian_crucible' }, 1400);
+    expect(leader.zoneId).toBe('valenhold');
+
+    leader.level = 30;
+    world.handleMessage(leader.id, { type: 'pq_enter', pqId: 'obsidian_crucible' }, 1500);
+    expect(leader.zoneId).toContain('pq_obsidian_crucible');
+  });
+
+  it('salvages Rare+ equipment at Orins Forge into Starlight Stones, Rune Essence, gold, and Smithing XP while rejecting Common/locked/remote items', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('Salvager', 'knight', (m) => msgs.push(m));
+
+    const commonSword = createItemInstance('iron_runeblade', { id: 'salv_common', rarity: 'common' });
+    const lockedEpic = createItemInstance('moonlit_claymore', { id: 'salv_locked', rarity: 'epic' });
+    lockedEpic.locked = true;
+    const epicBlade = createItemInstance('moonlit_claymore', { id: 'salv_epic', rarity: 'epic' });
+    epicBlade.upgradeLevel = 3;
+    hero.inventory.push(commonSword, lockedEpic, epicBlade);
+
+    // Remote salvage outside Orin's Forge is rejected
+    hero.zoneId = 'valenhold';
+    world.handleMessage(hero.id, { type: 'forge_salvage_item', itemId: epicBlade.id }, 1000);
+    expect(hero.inventory.some((i) => i.id === epicBlade.id)).toBe(true);
+
+    // Walk into Orin's Forge beside Orin
+    hero.zoneId = 'valenhold_forge';
+    const forgeMap = (world as unknown as { zones: Map<string, any> }).zones.get('valenhold_forge').map;
+    const orin = forgeMap.npcs.find((n: any) => n.role === 'blacksmith');
+    hero.x = orin.x;
+    hero.y = orin.y + 1;
+
+    // Common and locked items cannot be salvaged
+    world.handleMessage(hero.id, { type: 'forge_salvage_item', itemId: commonSword.id }, 1100);
+    world.handleMessage(hero.id, { type: 'forge_salvage_item', itemId: lockedEpic.id }, 1200);
+    expect(hero.inventory.some((i) => i.id === commonSword.id)).toBe(true);
+    expect(hero.inventory.some((i) => i.id === lockedEpic.id)).toBe(true);
+
+    // Epic +3 blade salvages cleanly for exact expected materials, gold, and Smithing XP
+    const expected = getEquipmentSalvageYield(epicBlade)!;
+    expect(expected).toBeTruthy();
+    const goldBefore = hero.gold;
+    const smithXpBefore = hero.skills.smithing.xp;
+    const stonesBefore = hero.inventory.find((i) => i.templateId === 'starlight_stone')?.quantity ?? 0;
+    const essenceBefore = hero.inventory.find((i) => i.templateId === 'rune_essence')?.quantity ?? 0;
+    world.handleMessage(hero.id, { type: 'forge_salvage_item', itemId: epicBlade.id }, 1300);
+
+    expect(hero.inventory.some((i) => i.id === epicBlade.id)).toBe(false);
+    expect(hero.gold).toBe(goldBefore + expected.gold);
+    expect(hero.skills.smithing.xp).toBeGreaterThanOrEqual(smithXpBefore + expected.smithingXp);
+    const stonesAfter = hero.inventory.find((i) => i.templateId === 'starlight_stone')?.quantity ?? 0;
+    const essenceAfter = hero.inventory.find((i) => i.templateId === 'rune_essence')?.quantity ?? 0;
+    expect(stonesAfter - stonesBefore).toBe(expected.stones);
+    expect(essenceAfter - essenceBefore).toBe(expected.essence);
+  });
+
+  it('tracks recent merchant sales up to MAX_SHOP_BUYBACK_ITEMS and restores sold gear via buyback_item beside Bram', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.4);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('BuybackHero', 'ranger', (m) => msgs.push(m));
+
+    hero.zoneId = 'valenhold';
+    const townMap = (world as unknown as { zones: Map<string, any> }).zones.get('valenhold').map;
+    const bram = townMap.npcs.find((n: any) => n.role === 'merchant');
+    hero.x = bram.x;
+    hero.y = bram.y + 1;
+
+    const rareBow = createItemInstance('windrunner_longbow', { id: 'bb_bow_1', rarity: 'rare' });
+    rareBow.upgradeLevel = 2;
+    rareBow.bonusStats = { attack: 9, critChance: 4 };
+    hero.inventory.push(rareBow);
+
+    const goldBeforeSell = hero.gold;
+    world.handleMessage(hero.id, { type: 'sell_item', itemId: rareBow.id }, 1000);
+    expect(hero.inventory.some((i) => i.id === rareBow.id)).toBe(false);
+    const soldPrice = hero.gold - goldBeforeSell;
+    expect(soldPrice).toBeGreaterThan(0);
+    expect(hero.buybackItems?.length).toBe(1);
+    const buybackEntry = hero.buybackItems![0];
+    expect(buybackEntry.item.templateId).toBe('windrunner_longbow');
+    expect(buybackEntry.soldPrice).toBe(soldPrice);
+
+    // Buyback restores exact upgraded item & bonus stats at exact sold price
+    world.handleMessage(hero.id, { type: 'buyback_item', itemId: buybackEntry.item.id }, 1100);
+    expect(hero.gold).toBe(goldBeforeSell);
+    expect(hero.buybackItems?.length).toBe(0);
+    const restored = hero.inventory.find((i) => i.templateId === 'windrunner_longbow' && i.upgradeLevel === 2);
+    expect(restored?.upgradeLevel).toBe(2);
+    expect(restored?.bonusStats.attack).toBe(9);
+
+    // Cap buyback history at MAX_SHOP_BUYBACK_ITEMS (10)
+    for (let i = 0; i < MAX_SHOP_BUYBACK_ITEMS + 3; i++) {
+      const it = createItemInstance('iron_runeblade', { id: `bb_cap_${i}`, rarity: 'common' });
+      hero.inventory.push(it);
+      world.handleMessage(hero.id, { type: 'sell_item', itemId: it.id }, 1200 + i * 10);
+    }
+    expect(hero.buybackItems?.length).toBe(MAX_SHOP_BUYBACK_ITEMS);
+  });
+
+  it('enforces a gold Royal Transfer Fee on Shared Account Vault deposits/withdrawals and shares stored items across characters on the same account', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.4);
+    const bankMap = (world as unknown as { zones: Map<string, any> }).zones.get('valenhold_bank').map;
+    const cedric = bankMap.npcs.find((n: any) => n.role === 'banker');
+
+    const msgsA: ServerMessage[] = [];
+    const stateA = createNewPlayer('VaultAlpha', 'knight', { skipTutorial: true });
+    stateA.accountId = 'acct_royal_vault_test';
+    stateA.zoneId = 'valenhold_bank';
+    stateA.x = cedric.x;
+    stateA.y = cedric.y + 1;
+    const rareArmor = createItemInstance('squire_hauberk', { id: 'shared_armor_1', rarity: 'rare' });
+    rareArmor.upgradeLevel = 2;
+    stateA.inventory.push(rareArmor);
+    const expectedFee = getSharedVaultTransferFee(rareArmor, 1);
+    expect(expectedFee).toBe(150); // Rare base 100g + 2 * 25g upgrade = 150g
+
+    // Insufficient gold blocks Shared Account Vault deposit
+    stateA.gold = expectedFee - 1;
+    const charA = await world.addLoadedPlayer(stateA, (m) => msgsA.push(m));
+    world.handleMessage(charA.id, { type: 'shared_bank_deposit', itemId: rareArmor.id }, 1000);
+    expect(charA.sharedBank?.length ?? 0).toBe(0);
+    expect(charA.inventory.some((i) => i.id === rareArmor.id)).toBe(true);
+
+    // Sufficient gold deposits item & deducts exact Royal Transfer Fee
+    charA.gold = 500;
+    world.handleMessage(charA.id, { type: 'shared_bank_deposit', itemId: rareArmor.id }, 1100);
+    expect(charA.gold).toBe(500 - expectedFee);
+    expect(charA.inventory.some((i) => i.id === rareArmor.id)).toBe(false);
+    expect(charA.sharedBank?.length).toBe(1);
+    expect(charA.sharedBank?.length).toBeLessThanOrEqual(MAX_SHARED_BANK_SIZE);
+    await world.removePlayer(charA.id);
+
+    // Second character on the SAME account sees the item in Shared Account Vault and pays fee to withdraw it
+    const msgsB: ServerMessage[] = [];
+    const stateB = createNewPlayer('VaultBeta', 'wizard', { skipTutorial: true });
+    stateB.accountId = 'acct_royal_vault_test';
+    stateB.zoneId = 'valenhold_bank';
+    stateB.x = cedric.x;
+    stateB.y = cedric.y + 1;
+    stateB.gold = 400;
+    const charB = await world.addLoadedPlayer(stateB, (m) => msgsB.push(m));
+    const vaulted = charB.sharedBank?.find((i) => i.templateId === 'squire_hauberk' && i.upgradeLevel === 2);
+    expect(vaulted).toBeTruthy();
+
+    world.handleMessage(charB.id, { type: 'shared_bank_withdraw', itemId: vaulted!.id }, 2000);
+    expect(charB.gold).toBe(400 - expectedFee);
+    expect(charB.sharedBank?.length).toBe(0);
+    expect(charB.inventory.some((i) => i.templateId === 'squire_hauberk' && i.upgradeLevel === 2)).toBe(true);
+  });
+
+  it('adds Wheaten Terrier to Valenhold Pet Sanctuary and delivers Grand Exchange sale alerts & friend-online notifications', async () => {
+    // 1. Wheaten Terrier definition & Sanctuary adoption
+    expect(PET_DEFS.wheaten_terrier).toBeTruthy();
+    expect(PET_DEFS.wheaten_terrier.name).toBe('Wheaten Terrier');
+    expect(PET_DEFS.wheaten_terrier.adoptCostGold).toBe(260);
+    expect(PET_LIST.some((p) => p.id === 'wheaten_terrier')).toBe(true);
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.4);
+    const petMap = (world as unknown as { zones: Map<string, any> }).zones.get('valenhold_pet_sanctuary').map;
+    const willow = petMap.npcs.find((n: any) => n.role === 'pet_keeper');
+
+    const msgsSeller: ServerMessage[] = [];
+    const seller = await world.addPlayer('PetLover', 'ranger', (m) => msgsSeller.push(m));
+    seller.zoneId = 'valenhold_pet_sanctuary';
+    seller.x = willow.x;
+    seller.y = willow.y + 1;
+    seller.gold = 600;
+
+    world.handleMessage(seller.id, { type: 'pet_adopt', petId: 'wheaten_terrier' }, 1000);
+    expect(seller.ownedPets).toContain('wheaten_terrier');
+    expect(seller.gold).toBe(340);
+    world.handleMessage(seller.id, { type: 'pet_set_active', petId: 'wheaten_terrier' }, 1100);
+    expect(seller.activePetId).toBe('wheaten_terrier');
+
+    // 2. Online friend receives friend_online notification on login
+    const msgsBuyer: ServerMessage[] = [];
+    const buyer = await world.addPlayer('BuddyHero', 'knight', (m) => msgsBuyer.push(m));
+    world.handleMessage(seller.id, { type: 'friend_add', targetName: 'BuddyHero' }, 1200);
+    await world.removePlayer(buyer.id);
+
+    msgsSeller.length = 0;
+    const buyerRejoined = await world.addPlayer('BuddyHero', 'knight', (m) => msgsBuyer.push(m));
+    expect(
+      msgsSeller.some((m) => m.type === 'friend_online' && m.friendName === 'BuddyHero')
+    ).toBe(true);
+
+    // 3. Online Grand Exchange sale emits market_sale_alert and updates unreadMarketMailCount
+    const geMap = (world as unknown as { zones: Map<string, any> }).zones.get('valenhold').map;
+    const clerk = geMap.npcs.find((n: any) => n.role === 'exchange_clerk');
+    seller.zoneId = 'valenhold';
+    seller.x = clerk.x;
+    seller.y = clerk.y + 1;
+    buyerRejoined.zoneId = 'valenhold';
+    buyerRejoined.x = clerk.x + 1;
+    buyerRejoined.y = clerk.y + 1;
+    buyerRejoined.gold = 500;
+
+    const listedSword = createItemInstance('iron_runeblade', { id: 'ge_alert_sword', rarity: 'rare' });
+    seller.inventory.push(listedSword);
+    world.handleMessage(seller.id, { type: 'market_list_item', itemId: listedSword.id, priceGold: 100 }, 2000);
+    const mktMsg = msgsSeller.filter((m) => m.type === 'market_state').pop();
+    const listingId = mktMsg && mktMsg.type === 'market_state' ? mktMsg.market.listings[0]?.id : '';
+    expect(listingId).toBeTruthy();
+
+    msgsSeller.length = 0;
+    world.handleMessage(buyerRejoined.id, { type: 'market_buy', listingId }, 2100);
+    expect(msgsSeller.some((m) => m.type === 'market_sale_alert' && m.unreadCount === 1)).toBe(true);
+    expect(seller.unreadMarketMailCount).toBe(1);
+
+    world.handleMessage(seller.id, { type: 'market_claim' }, 2200);
+    expect(seller.unreadMarketMailCount).toBe(0);
   });
 });
 

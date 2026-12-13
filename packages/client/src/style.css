@@ -16082,6 +16082,149 @@ button {
   margin-top: 6px;
 }
 
+/* ==================== GRAND EXCHANGE SALE MICRO-NOTIFICATION PIP ==================== */
+.realm-event-market {
+  --realm-accent: #facc15;
+  position: relative;
+}
+
+.realm-event-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  border: 1.5px solid #18130e;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+}
+
+/* ==================== DEATH RECAP CARD & REVIVE PROTECTION ==================== */
+.death-recap-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: radial-gradient(circle at 50% 45%, rgba(45, 12, 16, 0.72), rgba(10, 8, 12, 0.88));
+  backdrop-filter: blur(4px);
+}
+
+.death-recap-card {
+  width: min(360px, 94vw);
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #211518 0%, #151014 100%);
+  border: 2px solid rgba(239, 68, 68, 0.72);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72), 0 0 26px rgba(239, 68, 68, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.death-recap-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.death-recap-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  color: #fca5a5;
+}
+
+.death-recap-sub {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.death-recap-section-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--gold-soft);
+}
+
+.death-recap-hits {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.death-recap-hit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: rgba(15, 11, 14, 0.85);
+  border: 1px solid rgba(248, 113, 113, 0.28);
+  font-size: 0.76rem;
+}
+
+.death-recap-hit-src {
+  color: var(--ink-ivory);
+  font-weight: 600;
+}
+
+.death-recap-hit-kind {
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--ink-muted);
+  margin-left: 6px;
+}
+
+.death-recap-hit-dmg {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  color: #f87171;
+}
+
+.death-recap-grace-note {
+  font-size: 0.71rem;
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  border-radius: 7px;
+  padding: 6px 9px;
+  text-align: center;
+}
+
+.death-recap-revive-btn {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.toast .px-icon {
+  flex-shrink: 0;
+  vertical-align: -2px;
+}
+
 [hidden] {
   display: none !important;
 }

@@ -23,7 +23,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('/packages/shared/') || id.includes('@lutik/shared')) return 'shared';
-          if (id.includes('/src/ui/modals')) return 'modals';
+          if (id.includes('/src/ui/modals.ts') || id.includes('/src/ui/modalShared')) return 'modals';
           if (id.includes('/src/renderer')) return 'renderer';
           if (
             id.includes('/src/sprites') ||

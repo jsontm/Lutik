@@ -38,6 +38,37 @@ const PET_SPRITE_SPECS: Record<PetId, PetSpriteSpec> = {
     ]
   },
 
+  // 1b. Wheaten Terrier — Fluffy honey-cream Soft Coated Wheaten Terrier with bearded muzzle, floppy ears & jaunty upright tail
+  wheaten_terrier: {
+    palette: {
+      c: '#fff7e2',
+      w: '#f0d8a5',
+      h: '#d8b474',
+      s: '#b0884a',
+      d: '#86622e',
+      k: '#1e1612',
+      g: '#22c55e'
+    },
+    rows: [
+      '................',
+      '................',
+      '.....ccwcc......',
+      '...ddwwcwwdd....',
+      '..dhhcwwwchhd...',
+      '..dhwkwcwkwhd...',
+      '...hwwckcwwh....',
+      '...hccwwwcch....',
+      '....hhccchh.....',
+      '.cc..ggggg......',
+      '.wwhwwwwwwh.....',
+      '..hwwwwwwwwh....',
+      '...hwwhhwwh.....',
+      '...hhw..whh.....',
+      '...ss....ss.....',
+      '................'
+    ]
+  },
+
   // 2. Silver Heron — Graceful lakeside azure-white heron with golden beak & crest
   silver_heron: {
     palette: {

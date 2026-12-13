@@ -1,0 +1,1631 @@
+import {
+  BASIC_ATTACKS,
+  canAllocateSkillNode,
+  checkItemEquipRequirements,
+  checkQuestRequirements,
+  CLASS_DEFS,
+  CLOAK_DYE_OPTIONS,
+  COLLECTION_LOG_CATEGORIES,
+  computeEquipmentComparison,
+  computeGuildBonuses,
+  computePlayerStats,
+  COOKING_RECIPES,
+  CORE_STAT_KEYS,
+  CORE_STAT_META,
+  DAILY_BOUNTY_BONUS_REWARD,
+  DAMAGE_SKIN_LIST,
+  EMOTE_LIST,
+  ensureDailyBountiesState,
+  evaluateDiaryProgress,
+  FIRST_JOB_UNLOCK_LEVEL,
+  FISHING_SPOT_TIERS,
+  getBagSellAllSummary,
+  getBasicAttacksForClass,
+  getBeginnerSpells,
+  getBestiaryEntries,
+  getBestiarySummary,
+  getBestToolInInventory,
+  getBranchMaxPoints,
+  getBranchPointsSpent,
+  getClaimableDailyBountyCount,
+  getCollectionLogSummary,
+  getConsumableQuantity,
+  getCookingBurnChance,
+  getDefaultScrollSlots,
+  FORGE_IMBUE_GOLD_COST,
+  FORGE_REFORGE_GOLD_COST,
+  getEffectiveItemStats,
+  getEquipmentSalvageYield,
+  getEquippedBasicAttack,
+  getEquippedTitleDef,
+  getEquippedTool,
+  getFirstJobSpellsForClass,
+  getSharedVaultTransferFee,
+  MAX_SHARED_BANK_SIZE,
+  RUNE_IMBUE_DEFS,
+  SHARED_VAULT_TRANSFER_FEE_BY_RARITY,
+  getItemRequiredJobTier,
+  getJunkSellSummary,
+  getNpcQuestMarker,
+  getPartyXpBonusPct,
+  getPartyXpPoolMultiplier,
+  getPlayerCoreStats,
+  getPlayerJobDisplayName,
+  getPlayerJobTier,
+  getPlayerMaxBankSlots,
+  getPlayerQuestPoints,
+  getQuestProgress,
+  getQuestStatus,
+  getQuestUnlockLabel,
+  getQuickConsumableSlots,
+  getRequiredQuestUnlockForTemplate,
+  getSecondJobSpellsForClass,
+  getSkillBranchesForTier,
+  getSkillGuide,
+  getSkillNodesForClass,
+  getSkillRank,
+  getSpellsForClass,
+  getStageProgressCounts,
+  getSubClassesForClass,
+  getSubClassSpells,
+  getTierMaxPoints,
+  getTierPointsSpent,
+  getUnlockedTitleIds,
+  getUpgradeTier,
+  GUILD_COLORS,
+  GUILD_CREATE_COST,
+  GUILD_EMBLEMS,
+  GUILD_MILESTONE_DEFS,
+  GUILD_PERKS,
+  GUILD_RALLY_COOLDOWN_MS,
+  HAIR_COLOR_OPTIONS,
+  HAIR_STYLE_OPTIONS,
+  hasDiaryPerk,
+  hasQuestUnlock,
+  HERB_PATCH_TIERS,
+  HERBLORE_RECIPES,
+  HISCORE_CATEGORIES,
+  isBasicAttackUnlockedForPlayer,
+  isDamageSkinUnlocked,
+  isSpellUnlockedForPlayer,
+  ITEM_TEMPLATES,
+  LEGENDARY_ASPECTS,
+  MARKET_CATEGORY_META,
+  MAX_ACTION_BARS,
+  MAX_BANK_SIZE,
+  MAX_GEAR_LOADOUTS,
+  MAX_GUILD_MEMBERS,
+  MAX_INVENTORY_SIZE,
+  MAX_MARKET_LISTINGS_PER_PLAYER,
+  MAX_PARTY_SIZE,
+  MAX_RIFT_TIER,
+  MAX_UPGRADE_LEVEL,
+  MERCHANT_STOCK,
+  MINING_ORE_TIERS,
+  MONSTER_TEMPLATES,
+  MOUNT_DEFS,
+  MOUNT_LIST,
+  OVERWORLD_BLUEPRINTS,
+  PET_DEFS,
+  PET_FEED_THRESHOLDS,
+  PET_LIST,
+  PLAYER_TITLES,
+  PQ_LIST,
+  PQ_SHOP_STOCK,
+  QUEST_DEFINITIONS,
+  QUEST_LIST,
+  QUEST_UNLOCK_METADATA,
+  RARITY_ORDER,
+  RARITY_TABLE,
+  RIFT_TIERS,
+  RUNECRAFTING_RECIPES,
+  SCROLL_TEMPLATE_IDS,
+  SET_BONUS_DEFS,
+  SKILLING_VENDOR_STOCK,
+  SLAYER_BLOCK_COST,
+  SLAYER_MAX_BLOCKS,
+  SLAYER_SHOP_STOCK,
+  SLAYER_SKIP_COST,
+  SLAYER_UNLOCK_LIST,
+  SMITHING_RECIPES,
+  SPELLS,
+  SUBCLASS_DEFS,
+  SUBCLASS_UNLOCK_LEVEL,
+  TOOL_SKILL_MAP,
+  TRIAL_MODIFIER_LIST,
+  TRIAL_MOUNT_UNLOCK_WAVE,
+  TRIAL_SKIN_UNLOCK_WAVE,
+  WAYSTONE_WILD_TRAVEL_COST_GOLD,
+  WOODCUTTING_TREE_TIERS,
+  WORLD_MAP_EDGES,
+  WORLD_MAP_ZONE_MAP,
+  WORLD_MAP_ZONES,
+  ZONE_DIARIES,
+  computeMarketSalePayout,
+  type BasicAttackDef,
+  type ChatMessage,
+  type ClassId,
+  type ClientMessage,
+  type CoreStatKey,
+  type DamageSkinId,
+  type EmoteId,
+  type EquipSlot,
+  type FriendStatusEntry,
+  type GuildEmblem,
+  type GuildState,
+  type GuildSummary,
+  type HairStyleId,
+  type HiscoreCategory,
+  type HiscoresSnapshot,
+  type ItemInstance,
+  type ItemTemplate,
+  type JobTier,
+  type MarketCategory,
+  type MarketSnapshot,
+  type MiniWorldEventStatus,
+  type MountId,
+  type NpcDialoguePayload,
+  type NpcState,
+  type PartyState,
+  type PendingGuildInvite,
+  type PendingPartyInvite,
+  type PendingTradeInvite,
+  type PetId,
+  type PlayerInspectSnapshot,
+  type PlayerState,
+  type PublicPlayer,
+  type QuestCompleteEvent,
+  type QuestStatus,
+  type Rarity,
+  type ScrollResult,
+  type SkillGuideKey,
+  type SlayerUnlockId,
+  type SpellDef,
+  type StatBlock,
+  type SubClassId,
+  type TradeSessionState,
+  type UpgradeResult,
+  type WorldBossStatus
+} from '@lutik/shared';
+import { equipmentMapToAppearance, getCharacterSprite } from '../../characterSprites';
+import { getItemSpriteDataUrl } from '../../itemSprites';
+import { getEmoteSpriteDataUrl, getMountSpriteDataUrl } from '../../mountSprites';
+import { getPetSpriteDataUrl } from '../../petSprites';
+import {
+  getAbilityVisual,
+  getAllBindableConsumables,
+  getBasicAttackVisual,
+  getPlayerActionBars,
+  getPotionQuantity,
+  getSkillNodeVisual,
+  SVG_ICONS
+} from '../abilityVisuals';
+import { getNpcRoleIconKey, pixelIconHtml, type PixelIconKey } from '../pixelIcons';
+
+
+import {
+  bindBagSellButtons,
+  bindEquipTooltipScrollDismiss,
+  dismissEquipTooltip,
+  drawPaperDoll,
+  esc,
+  formatStats,
+  getGuildEmblemPixelIcon,
+  getGuildGlyphPixelIcon,
+  getItemClassBadgeMeta,
+  getItemScrollBadge,
+  getMiniEventPixelIcon,
+  modalUiState,
+  mountAnchoredTooltip,
+  mountEquipTooltip,
+  renderCompactShopGrid,
+  renderEquipCompareHtml,
+  renderEquipSlotCard,
+  renderItemClassBadge,
+  renderItemClassCornerPip,
+  renderItemIconTile,
+  renderLegendaryAspectCallout,
+  renderSellAllSafetyBannerHtml,
+  renderSellJunkBtnHtml,
+  replaceEmojisWithPixelIcons,
+  SHORT_SLOT_TAGS,
+  SLOT_LABELS,
+  type AbilitiesTabMode,
+  type BankFilterMode,
+  type BankVaultTabMode,
+  type MarketTabMode,
+  type ModalContext,
+  type ModalId,
+  type PetsTabMode,
+  type QuestFilterMode,
+  type SkillsTabMode
+} from '../modalShared';
+
+let bestiaryZoneFilter = 'all';
+
+export function renderCodex(container: HTMLElement, ctx: ModalContext): void {
+  const summary = getBestiarySummary(ctx.player);
+  const tabBar = `
+    <div class="ge-gold-strip" style="margin-bottom:6px;">
+      <span>${pixelIconHtml('npc_librarian', 'px-icon-sm')} <strong>Archivist Aldous's Grand Library</strong> — Bestiary &amp; Drop Archives</span>
+    </div>
+    <div class="talents-tabs" role="tablist" style="margin-bottom:8px;">
+      <button type="button" class="talents-tab-btn${modalUiState.codexTab === 'bestiary' ? ' active' : ''}" data-codex-tab="bestiary">
+        ${pixelIconHtml('scroll', 'px-icon-xs')} Bestiary (${summary.discoveredCount}/${summary.totalCount})
+      </button>
+      <button type="button" class="talents-tab-btn${modalUiState.codexTab === 'rates' ? ' active' : ''}" data-codex-tab="rates">
+        ${pixelIconHtml('sparkle', 'px-icon-xs')} Rarity &amp; Rates
+      </button>
+    </div>
+  `;
+
+  if (modalUiState.codexTab === 'bestiary') {
+    const entries = getBestiaryEntries(ctx.player);
+    const zoneFilters = [
+      { id: 'all', label: 'All' },
+      { id: 'meadows', label: 'Meadows' },
+      { id: 'briarwood_thicket', label: 'Briarwood' },
+      { id: 'goblin_outpost', label: 'Goblin Camp' },
+      { id: 'sunken_catacombs', label: 'Catacombs' },
+      { id: 'ruins', label: 'Ruins' },
+      { id: 'ashen_citadel', label: 'Citadel' },
+      { id: 'sunscorched_dunes', label: 'Dunes' },
+      { id: 'mirage_canyon', label: 'Mirage' },
+      { id: 'frostpeak_summit', label: 'Frostpeak' },
+      { id: 'glacier_ridge', label: 'Glacier' },
+      { id: 'obsidian_caldera', label: 'Caldera' },
+      { id: 'caldera_core', label: 'Core' },
+      { id: 'pq', label: 'Dungeons' },
+      { id: 'world_boss', label: 'World Boss' }
+    ];
+    const filtered = bestiaryZoneFilter === 'all' ? entries : entries.filter((e) => e.primaryZoneTag === bestiaryZoneFilter);
+
+    const openBestiaryTooltip = (templateId: string, anchorEl: HTMLElement): void => {
+      const entry = entries.find((e) => e.templateId === templateId);
+      if (!entry) return;
+      modalUiState.selectedBestiaryId = templateId;
+      const iconUrl = ctx.getMonsterIconUrl(entry.sprite);
+      const nextGoal = entry.bonus.nextKills;
+      const pct = nextGoal ? Math.min(100, Math.round((entry.kills / nextGoal) * 100)) : 100;
+      const dropsHtml = entry.drops
+        .map((d) => {
+          const rColor = RARITY_TABLE[d.rarity].color;
+          const itemIcon = getItemSpriteDataUrl(d.templateId);
+          const lockMask = !entry.discovered && d.rarity !== 'common';
+          const clsMeta = getItemClassBadgeMeta(d.templateId);
+          return `
+            <span class="codex-drop-pill" style="border-color:${rColor}55;" title="${esc(lockMask ? 'Defeat this monster once to reveal rare drop details' : `${d.name} (${clsMeta.label}) — ${d.chancePct}% drop rate (${RARITY_TABLE[d.rarity].label}+)`)}">
+              <img src="${itemIcon}" alt="" class="codex-drop-icon${lockMask ? ' is-mystery' : ''}" draggable="false" />
+              <span>${lockMask ? '???' : esc(d.name)} <strong style="color:${rColor}">${d.chancePct}%</strong>${d.obtainedBefore ? ' ✓' : ''}</span>
+              ${lockMask ? '' : renderItemClassBadge(d.templateId, ctx.player, { mini: true })}
+            </span>`;
+        })
+        .join('');
+
+      const html = `
+        <div class="equip-tooltip-head" style="align-items:flex-start;">
+          <div class="bestiary-detail-avatar" style="width:44px; height:44px; flex-shrink:0;">
+            <img src="${iconUrl}" alt="${esc(entry.name)}" class="bestiary-detail-sprite${entry.discovered ? '' : ' is-mystery'}" draggable="false" />
+          </div>
+          <div class="equip-tooltip-title-col">
+            <div class="equip-tooltip-title-row">
+              <strong style="color:var(--gold-bright);">${esc(entry.name)}</strong>
+              <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+            </div>
+            <div class="equip-tooltip-badges">
+              <span class="lvl-tag">Lv.${entry.level}</span>
+              <span class="bestiary-style-pill">${esc(entry.combatStyle)}</span>
+            </div>
+          </div>
+        </div>
+        <div class="equip-tooltip-stats">
+          ${pixelIconHtml('pin', 'px-icon-xs')} ${esc(entry.zoneLabel)} • ${pixelIconHtml('heart', 'px-icon-xs')} ${entry.maxHp} HP • ${pixelIconHtml('sword_cross', 'px-icon-xs')} ${entry.attack} ATK • ${pixelIconHtml('shield', 'px-icon-xs')} ${entry.defense} DEF • ${pixelIconHtml('coin', 'px-icon-xs')} ${entry.goldMin}–${entry.goldMax}g • ${pixelIconHtml('sparkle', 'px-icon-xs')} ${entry.xpReward} XP
+        </div>
+        <div class="bestiary-mastery-row" style="font-size:0.66rem;">
+          <span>Mastery: <strong style="color:var(--gold-bright);">${esc(entry.bonus.tierLabel)}</strong> (${entry.kills}${nextGoal ? ` / ${nextGoal}` : ' MAX'})</span>
+          <span style="color:#86efac;">${entry.bonus.tier > 0 ? `+${Math.round((entry.bonus.goldMult - 1) * 100)}% Gold${entry.bonus.dropMult > 1 ? ` • +${Math.round((entry.bonus.dropMult - 1) * 100)}% Drops` : ''}` : '10 → +3% Gold • 25 → +5% Drops'}</span>
+        </div>
+        <div class="skill-xp-track" style="margin:2px 0 4px;"><div class="skill-xp-fill" style="width:${pct}%; background:linear-gradient(90deg,#f59e0b,#fde047);"></div></div>
+        <div class="bestiary-drops-wrap" style="margin-top:2px;">
+          <div class="item-stats-line" style="font-weight:700; color:var(--gold-bright); margin-bottom:4px;">Drop Table (${entry.drops.length} entries)</div>
+          <div class="codex-drop-list">${dropsHtml || '<span style="color:var(--ink-muted)">Gold coins only</span>'}</div>
+        </div>`;
+
+      mountAnchoredTooltip({
+        owner: 'codex',
+        key: `bestiary:${templateId}`,
+        anchorEl,
+        html,
+        borderColor: '#e5b864',
+        preferredSide: 'right',
+        wide: true,
+        ariaLabel: entry.name,
+        bindEvents: (tooltipEl) => {
+          tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+            dismissEquipTooltip('codex');
+          });
+        }
+      });
+    };
+
+    const filterHtml = zoneFilters
+      .map(
+        (f) =>
+          `<button type="button" class="bestiary-filter-chip${bestiaryZoneFilter === f.id ? ' active' : ''}" data-bestiary-zone="${f.id}">${f.label}</button>`
+      )
+      .join('');
+
+    const cardsHtml = filtered
+      .map((e) => {
+        const iconUrl = ctx.getMonsterIconUrl(e.sprite);
+        const isSel = modalUiState.activeEquipTooltipOwner === 'codex' && modalUiState.selectedBestiaryId === e.templateId;
+        const stars = '★'.repeat(e.bonus.tier) + '☆'.repeat(Math.max(0, 3 - e.bonus.tier));
+        return `
+          <button
+            type="button"
+            class="bestiary-icon-card${isSel ? ' is-selected' : ''}${e.discovered ? '' : ' is-undiscovered'}"
+            data-bestiary-id="${e.templateId}"
+            data-tt-anchor="1"
+            data-tt-owner="codex"
+            title="${esc(e.discovered ? `${e.name} (Lv.${e.level}) • ${e.kills} slain • ${e.bonus.tierLabel}` : `${e.name} (Lv.${e.level}) • Defeat 1 to unlock full intel`)}"
+          >
+            <img src="${iconUrl}" alt="${esc(e.name)}" class="bestiary-sprite-img" draggable="false" />
+            <span class="bestiary-card-lv">Lv.${e.level}</span>
+            <span class="bestiary-card-name">${esc(e.name)}</span>
+            <span class="bestiary-card-stars">${e.discovered ? `${stars} ${e.kills}` : 'Undiscovered'}</span>
+          </button>`;
+      })
+      .join('');
+
+    container.innerHTML = `
+      ${tabBar}
+      <div class="bestiary-summary-strip">
+        <span>Discovered: <strong style="color:var(--gold-bright);">${summary.discoveredCount}/${summary.totalCount}</strong></span>
+        <span>Mastered (50+): <strong style="color:#86efac;">${summary.masteredCount}</strong></span>
+        <span>Total Slain: <strong>${summary.totalKills}</strong></span>
+      </div>
+      <div class="bestiary-filter-row">${filterHtml}</div>
+      <div class="compact-inspector-hint">Tap any monster card to view its stats, mastery &amp; drop table.</div>
+      <div class="bestiary-icon-grid">${cardsHtml}</div>
+    `;
+
+    bindEquipTooltipScrollDismiss(container, 'codex');
+
+    container.querySelectorAll<HTMLButtonElement>('[data-codex-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        dismissEquipTooltip('codex');
+        modalUiState.codexTab = btn.dataset.codexTab as 'bestiary' | 'rates';
+        renderCodex(container, ctx);
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-bestiary-zone]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        dismissEquipTooltip('codex');
+        bestiaryZoneFilter = btn.dataset.bestiaryZone ?? 'all';
+        renderCodex(container, ctx);
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-bestiary-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.bestiaryId ?? '';
+        if (!id) return;
+        if (modalUiState.activeEquipTooltipOwner === 'codex' && modalUiState.activeEquipTooltipKey === `bestiary:${id}`) {
+          dismissEquipTooltip('codex');
+        } else {
+          openBestiaryTooltip(id, btn);
+        }
+      });
+    });
+
+    if (modalUiState.activeEquipTooltipOwner === 'codex' && modalUiState.selectedBestiaryId) {
+      const anchor = container.querySelector<HTMLButtonElement>(`[data-bestiary-id="${modalUiState.selectedBestiaryId}"]`);
+      if (anchor) {
+        openBestiaryTooltip(modalUiState.selectedBestiaryId, anchor);
+      } else {
+        dismissEquipTooltip('codex');
+      }
+    }
+    return;
+  }
+
+  const rarityRows = RARITY_ORDER.map((id) => {
+    const r = RARITY_TABLE[id];
+    return `
+      <tr>
+        <td style="color:${r.color}; font-weight:700;">${r.label}</td>
+        <td>${r.weight}%</td>
+        <td>${Math.round(r.statMultiplier * 100)}%</td>
+        <td>+${r.bonusAffixCount} random affixes</td>
+      </tr>`;
+  }).join('');
+
+  const monsterRows = Object.values(MONSTER_TEMPLATES)
+    .filter((m) => !m.isTrainingDummy)
+    .map((m) => {
+      const drops = m.drops
+        .map((d) => {
+          const tpl = ITEM_TEMPLATES[d.templateId];
+          const minR = d.minRarity ? ` (${RARITY_TABLE[d.minRarity].label}+)` : '';
+          const rColor = d.minRarity ? RARITY_TABLE[d.minRarity].color : '#e2d7c5';
+          const iconUrl = getItemSpriteDataUrl(d.templateId);
+          return `<span class="codex-drop-pill" style="border-color:${rColor}44;"><img src="${iconUrl}" alt="" class="codex-drop-icon" draggable="false" /><span>${esc(tpl?.name ?? d.templateId)} <strong style="color:${rColor}">${Math.round(d.chance * 100)}%</strong>${minR}</span>${renderItemClassBadge(d.templateId, ctx.player, { mini: true })}</span>`;
+        })
+        .join('');
+      const roleBadge = m.combatRole ? ` • ${esc(m.combatRole)}` : '';
+      return `
+        <tr>
+          <td><strong>${esc(m.name)}</strong>${m.isBoss ? ` ${pixelIconHtml('crown', 'px-icon-xs')}` : ''}<br/><span style="color:var(--ink-muted)">Lv.${m.level} • ${m.maxHp} HP • ${m.xpReward} XP${roleBadge}</span></td>
+          <td><div class="codex-drop-list">${drops}</div></td>
+        </tr>`;
+    })
+    .join('');
+
+  container.innerHTML = `
+    ${tabBar}
+    <div>
+      <h3 class="section-heading">Item Rarity Drop Weights</h3>
+      <table class="codex-table">
+        <thead><tr><th>Rarity</th><th>Base Weight</th><th>Stat Scale</th><th>Bonus Rolls</th></tr></thead>
+        <tbody>${rarityRows}</tbody>
+      </table>
+    </div>
+    <div>
+      <h3 class="section-heading">Monster &amp; Boss Drop Rates</h3>
+      <table class="codex-table">
+        <thead><tr><th>Creature</th><th>Drop Table</th></tr></thead>
+        <tbody>${monsterRows}</tbody>
+      </table>
+    </div>
+  `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-codex-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modalUiState.codexTab = btn.dataset.codexTab as 'bestiary' | 'rates';
+      renderCodex(container, ctx);
+    });
+  });
+}
+
+
+export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
+  const { player, market, compactPhone } = ctx;
+  const listings = market?.listings ?? [];
+  const myListings = market?.myListings ?? [];
+  const mailbox = market?.mailbox ?? [];
+  const recentSales = market?.recentSales ?? [];
+
+  const subTabsHtml = `
+    <div class="talents-tabs" role="tablist">
+      <button type="button" class="talents-tab-btn${modalUiState.marketTab === 'browse' ? ' active' : ''}" data-ge-tab="browse" id="tab-ge-browse">
+        Browse (${listings.length})
+      </button>
+      <button type="button" class="talents-tab-btn${modalUiState.marketTab === 'sell' ? ' active' : ''}" data-ge-tab="sell" id="tab-ge-sell">
+        Sell (${myListings.length}/${MAX_MARKET_LISTINGS_PER_PLAYER})
+      </button>
+      <button type="button" class="talents-tab-btn${modalUiState.marketTab === 'mailbox' ? ' active' : ''}" data-ge-tab="mailbox" id="tab-ge-mailbox">
+        Mailbox${mailbox.length > 0 ? ` <span class="tab-badge-gold">${mailbox.length}</span>` : ' (0)'}
+      </button>
+      <button type="button" class="talents-tab-btn${modalUiState.marketTab === 'recent' ? ' active' : ''}" data-ge-tab="recent" id="tab-ge-recent">
+        Sales (${recentSales.length})
+      </button>
+    </div>
+  `;
+
+  const renderListingCards = (queryText: string): string => {
+    const q = queryText.trim().toLowerCase();
+    const filtered = listings.filter((l) => {
+      if (modalUiState.marketCategoryFilter !== 'all' && l.category !== modalUiState.marketCategoryFilter) return false;
+      if (q && !l.item.name.toLowerCase().includes(q) && !l.sellerName.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    if (filtered.length === 0) {
+      return `<p style="color:var(--ink-muted); font-size:0.78rem; margin:8px 0;">No active listings match this filter. List an item from your Bag under the Sell tab!</p>`;
+    }
+    return filtered
+      .map((l) => {
+        const item = l.item;
+        const r = RARITY_TABLE[item.rarity];
+        const upg = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
+        const qty = item.quantity > 1 ? ` ×${item.quantity}` : '';
+        const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : undefined;
+        const isMine = l.sellerId === player.id;
+        const canAfford = player.gold >= l.priceGold;
+        const compareHtml =
+          !compactPhone && item.kind === 'equipment' && item.slot
+            ? renderEquipCompareHtml(player, eff, item.slot, true)
+            : '';
+        return `
+          <div class="ge-listing-card" style="border-color:${r.color}55;">
+            ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
+            <div class="ge-listing-info">
+              <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                <strong style="color:${r.color}">${esc(item.name)}${upg}${qty}</strong>
+                ${renderItemClassBadge(item, player)}
+              </div>
+              <span class="ge-listing-sub">${item.kind === 'equipment' ? formatStats(eff ?? {}) : esc(item.description)}</span>
+              ${compareHtml}
+              <span class="ge-listing-seller">Seller: <strong>${esc(l.sellerName)}</strong>${isMine ? ' (You)' : ''}</span>
+            </div>
+            <div class="ge-listing-actions">
+              <span class="ge-price-tag">${l.priceGold.toLocaleString()}g</span>
+              ${
+                isMine
+                  ? `<button type="button" class="btn-secondary btn-xs" data-ge-cancel="${l.id}">Cancel</button>`
+                  : `<button type="button" class="btn-primary btn-xs" data-ge-buy="${l.id}" ${canAfford ? '' : 'disabled'}>Buy</button>`
+              }
+            </div>
+          </div>`;
+      })
+      .join('');
+  };
+
+  let bodyHtml = '';
+
+  let openGeSellTooltip: ((item: ItemInstance, anchorEl: HTMLElement) => void) | null = null;
+
+  if (modalUiState.marketTab === 'browse') {
+    const catPills = MARKET_CATEGORY_META.map(
+      (c) =>
+        `<button type="button" class="hs-cat-pill${modalUiState.marketCategoryFilter === c.id ? ' active' : ''}" data-ge-cat="${c.id}">${esc(c.label)}</button>`
+    ).join('');
+
+    bodyHtml = `
+      <div class="ge-toolbar">
+        <input id="ge-search-input" class="ge-search-input" type="search" placeholder="Search item or seller..." value="${esc(modalUiState.marketSearchQuery)}" />
+        <button type="button" class="btn-secondary btn-xs" id="btn-ge-refresh">Refresh</button>
+      </div>
+      <div class="hs-cat-group">${catPills}</div>
+      <div id="ge-listings-wrap" class="ge-list">${renderListingCards(modalUiState.marketSearchQuery)}</div>
+    `;
+  } else if (modalUiState.marketTab === 'sell') {
+    const unlockedBag = player.inventory.filter((it) => !it.locked);
+
+    openGeSellTooltip = (item: ItemInstance, anchorEl: HTMLElement): void => {
+      if (modalUiState.selectedSellItemId !== item.id) {
+        modalUiState.selectedSellItemId = item.id;
+        modalUiState.selectedSellPrice = String(Math.max(10, item.sellValue * 3));
+        modalUiState.selectedSellQty = item.quantity;
+      }
+      const tpl = ITEM_TEMPLATES[item.templateId];
+      const isStack = Boolean(tpl?.stackable && item.quantity > 1);
+      const parsedPrice = Math.max(1, Math.floor(Number(modalUiState.selectedSellPrice) || 1));
+      const { feeGold, sellerNetGold } = computeMarketSalePayout(parsedPrice);
+      const r = RARITY_TABLE[item.rarity];
+      const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : undefined;
+      const compareHtml =
+        item.kind === 'equipment' && item.slot
+          ? renderEquipCompareHtml(player, eff, item.slot, true)
+          : '';
+      const html = `
+        <div class="equip-tooltip-head">
+          ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
+          <div class="equip-tooltip-title-col">
+            <div class="equip-tooltip-title-row">
+              <strong style="color:${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}</strong>
+              <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+            </div>
+            <div class="equip-tooltip-badges">
+              ${renderItemClassBadge(item, player)}
+              <span class="item-rarity-pill">Vendor ${item.sellValue}g</span>
+            </div>
+          </div>
+        </div>
+        ${eff ? `<div class="equip-tooltip-stats">${formatStats(eff)}</div>` : ''}
+        ${compareHtml}
+        <div style="font-size:0.66rem; color:var(--ink-muted);">5% GE fee on sales ≥ 20g</div>
+        <div class="ge-sell-controls" style="margin-top:2px;">
+          ${
+            isStack
+              ? `<label class="ge-field"><span>Qty (1-${item.quantity})</span><input id="ge-sell-qty" type="number" min="1" max="${item.quantity}" value="${Math.min(item.quantity, Math.max(1, modalUiState.selectedSellQty))}" /></label>`
+              : ''
+          }
+          <label class="ge-field">
+            <span>Total Price (Gold)</span>
+            <input id="ge-sell-price" type="number" min="1" max="9999999" value="${esc(modalUiState.selectedSellPrice)}" />
+          </label>
+        </div>
+        <div id="ge-fee-preview" style="font-size:0.68rem; color:var(--ink-muted);">
+          Estimated payout: <strong style="color:#6ee787;">+${sellerNetGold.toLocaleString()}g</strong>${feeGold > 0 ? ` (after ${feeGold.toLocaleString()}g 5% fee)` : ' (no fee under 20g)'}
+        </div>
+        <div class="equip-tooltip-actions">
+          <button type="button" class="btn-primary btn-xs" id="btn-ge-list-submit" ${myListings.length >= MAX_MARKET_LISTINGS_PER_PLAYER ? 'disabled' : ''}>
+            List on Exchange
+          </button>
+        </div>`;
+
+      mountAnchoredTooltip({
+        owner: 'market',
+        key: `ge-sell:${item.id}`,
+        anchorEl,
+        html,
+        borderColor: r.color,
+        preferredSide: 'right',
+        wide: true,
+        ariaLabel: `List ${item.name}`,
+        bindEvents: (tooltipEl) => {
+          tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+            dismissEquipTooltip('market');
+          });
+          const priceInput = tooltipEl.querySelector<HTMLInputElement>('#ge-sell-price');
+          priceInput?.addEventListener('input', () => {
+            modalUiState.selectedSellPrice = priceInput.value;
+            const preview = tooltipEl.querySelector<HTMLElement>('#ge-fee-preview');
+            if (preview) {
+              const p = Math.max(1, Math.floor(Number(modalUiState.selectedSellPrice) || 1));
+              const payout = computeMarketSalePayout(p);
+              preview.innerHTML = `Estimated payout: <strong style="color:#6ee787;">+${payout.sellerNetGold.toLocaleString()}g</strong>${payout.feeGold > 0 ? ` (after ${payout.feeGold.toLocaleString()}g 5% fee)` : ' (no fee under 20g)'}`;
+            }
+          });
+          const qtyInput = tooltipEl.querySelector<HTMLInputElement>('#ge-sell-qty');
+          qtyInput?.addEventListener('input', () => {
+            modalUiState.selectedSellQty = Math.max(1, Math.floor(Number(qtyInput.value) || 1));
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('#btn-ge-list-submit')?.addEventListener('click', () => {
+            const priceGold = Math.floor(Number(priceInput?.value ?? modalUiState.selectedSellPrice));
+            const quantity = qtyInput ? Math.floor(Number(qtyInput.value)) : undefined;
+            dismissEquipTooltip('market');
+            ctx.send({ type: 'market_list_item', itemId: item.id, priceGold, quantity });
+          });
+        }
+      });
+    };
+
+    const activeListingsHtml =
+      myListings.length === 0
+        ? `<p style="color:var(--ink-muted); font-size:0.74rem; margin:4px 0;">No active listings yet (${MAX_MARKET_LISTINGS_PER_PLAYER} slots free).</p>`
+        : myListings
+            .map((l) => {
+              const r = RARITY_TABLE[l.item.rarity];
+              const qty = l.item.quantity > 1 ? ` ×${l.item.quantity}` : '';
+              const upg = l.item.upgradeLevel > 0 ? ` +${l.item.upgradeLevel}` : '';
+              return `
+                <div class="ge-listing-card" style="border-color:${r.color}55;">
+                  ${renderItemIconTile(l.item.templateId, l.item.rarity, { upgradeLevel: l.item.upgradeLevel, quantity: l.item.quantity, compact: true, viewerClassId: player.classId })}
+                  <div class="ge-listing-info">
+                    <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                      <strong style="color:${r.color}">${esc(l.item.name)}${upg}${qty}</strong>
+                      ${renderItemClassBadge(l.item, player)}
+                    </div>
+                    <span class="ge-listing-sub">Listed for <strong style="color:var(--gold-bright)">${l.priceGold.toLocaleString()}g</strong></span>
+                  </div>
+                  <button type="button" class="btn-secondary btn-xs" data-ge-cancel="${l.id}">Cancel</button>
+                </div>`;
+            })
+            .join('');
+
+    const sellFormHtml =
+      unlockedBag.length === 0
+        ? `<p style="color:var(--ink-muted); font-size:0.78rem; margin:6px 0;">No unlocked items in your Backpack to list. Unlock items in Bag to trade them.</p>`
+        : `
+          <div class="compact-inspector-hint" style="margin-bottom:6px;">Tap any unlocked Backpack item below to set a price &amp; list it.</div>
+          <div class="compact-icon-grid" style="margin-bottom:8px;">
+            ${unlockedBag
+              .map((it) => {
+                const ir = RARITY_TABLE[it.rarity];
+                const clsMeta = getItemClassBadgeMeta(it);
+                const isSel = modalUiState.activeEquipTooltipOwner === 'market' && modalUiState.selectedSellItemId === it.id;
+                return `
+                  <button
+                    type="button"
+                    class="compact-icon-tile${isSel ? ' is-selected' : ''}"
+                    data-ge-pick="${it.id}"
+                    data-tt-anchor="1"
+                    data-tt-owner="market"
+                    data-base-border-color="${ir.color}"
+                    style="border-color:${isSel ? '#ffe07d' : ir.color};"
+                    title="${esc(it.name)} • ${esc(clsMeta.label)}"
+                  >
+                    <img src="${getItemSpriteDataUrl(it.templateId)}" alt="" class="item-sprite-img" draggable="false" />
+                    ${it.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${it.upgradeLevel}</span>` : ''}
+                    ${it.quantity > 1 ? `<span class="compact-tile-qty">×${it.quantity}</span>` : renderItemClassCornerPip(it, player.classId, 'is-br')}
+                  </button>`;
+              })
+              .join('')}
+          </div>`;
+
+    bodyHtml = `
+      <div>
+        <h3 class="section-heading">List Item from Backpack</h3>
+        ${sellFormHtml}
+      </div>
+      <div>
+        <h3 class="section-heading">Your Active Listings (${myListings.length}/${MAX_MARKET_LISTINGS_PER_PLAYER})</h3>
+        <div class="ge-list">${activeListingsHtml}</div>
+      </div>
+    `;
+  } else if (modalUiState.marketTab === 'mailbox') {
+    const mailRows =
+      mailbox.length === 0
+        ? `<p style="color:var(--ink-muted); font-size:0.78rem; margin:8px 0;">Your Grand Exchange Mailbox is empty. Gold from offline &amp; online sales arrives right here!</p>`
+        : mailbox
+            .map((m) => `
+              <div class="ge-listing-card">
+                <div class="ge-listing-info">
+                  <strong style="color:${m.kind === 'sale_gold' ? '#fde047' : '#7dd3fc'};">${m.kind === 'sale_gold' ? `${pixelIconHtml('coin', 'px-icon-xs')} +${(m.gold ?? 0).toLocaleString()}g Sale Payout` : `${pixelIconHtml('crate', 'px-icon-xs')} Returned: ${esc(m.item?.name ?? 'Item')}`}</strong>
+                  <span class="ge-listing-sub">${esc(m.summary)}</span>
+                </div>
+                <button type="button" class="btn-primary btn-xs" data-ge-claim="${m.id}">Claim</button>
+              </div>`)
+            .join('');
+
+    bodyHtml = `
+      <div class="ge-toolbar" style="justify-content:space-between;">
+        <span style="font-size:0.74rem; color:var(--ink-muted);">Sales complete even while you are offline!</span>
+        <button type="button" class="btn-primary btn-xs" id="btn-ge-claim-all" ${mailbox.length === 0 ? 'disabled' : ''}>Claim All (${mailbox.length})</button>
+      </div>
+      <div class="ge-list">${mailRows}</div>
+    `;
+  } else {
+    const salesRows =
+      recentSales.length === 0
+        ? `<p style="color:var(--ink-muted); font-size:0.78rem; margin:8px 0;">No completed Grand Exchange trades recorded yet.</p>`
+        : recentSales
+            .map((s) => {
+              const r = RARITY_TABLE[s.rarity] ?? RARITY_TABLE.common;
+              return `
+                <div class="ge-sale-row">
+                  <img src="${getItemSpriteDataUrl(s.templateId)}" alt="" class="cook-ing-icon" style="width:22px; height:22px;" draggable="false" />
+                  <div style="flex:1; min-width:0;">
+                    <strong style="color:${r.color}; font-size:0.78rem;">${esc(s.itemName)}${s.quantity > 1 ? ` ×${s.quantity}` : ''}</strong>
+                    <div style="font-size:0.66rem; color:var(--ink-muted);">${esc(s.sellerName)} → ${esc(s.buyerName)}</div>
+                  </div>
+                  <span class="ge-price-tag">${s.priceGold.toLocaleString()}g</span>
+                </div>`;
+            })
+            .join('');
+    bodyHtml = `
+      <div class="ge-toolbar" style="justify-content:space-between;">
+        <span style="font-size:0.74rem; color:var(--ink-muted);">Recent completed Realm trades</span>
+        <button type="button" class="btn-secondary btn-xs" id="btn-ge-refresh">Refresh</button>
+      </div>
+      <div class="ge-list">${salesRows}</div>
+    `;
+  }
+
+  container.innerHTML = `
+    <div class="ge-gold-strip">
+      <span>${pixelIconHtml('npc_exchange_clerk', 'px-icon-sm')} <strong>Clerk Aurelia's Grand Exchange</strong> — Async Player Market</span>
+      <span style="color:var(--gold-bright); font-weight:700;">${pixelIconHtml('coin', 'px-icon-xs')} ${player.gold.toLocaleString()}g</span>
+    </div>
+    ${subTabsHtml}
+    ${bodyHtml}
+  `;
+
+  bindEquipTooltipScrollDismiss(container, 'market');
+
+  container.querySelectorAll<HTMLButtonElement>('[data-ge-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      dismissEquipTooltip('market');
+      modalUiState.marketTab = btn.dataset.geTab as MarketTabMode;
+      renderMarket(container, ctx);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-ge-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modalUiState.marketCategoryFilter = (btn.dataset.geCat as MarketCategory | 'all') ?? 'all';
+      renderMarket(container, ctx);
+    });
+  });
+
+  const bindListingActions = (root: HTMLElement) => {
+    root.querySelectorAll<HTMLButtonElement>('[data-ge-buy]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const listingId = btn.dataset.geBuy;
+        if (listingId) ctx.send({ type: 'market_buy', listingId });
+      });
+    });
+    root.querySelectorAll<HTMLButtonElement>('[data-ge-cancel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const listingId = btn.dataset.geCancel;
+        if (listingId) ctx.send({ type: 'market_cancel', listingId });
+      });
+    });
+  };
+  bindListingActions(container);
+
+  const searchInput = container.querySelector<HTMLInputElement>('#ge-search-input');
+  searchInput?.addEventListener('input', () => {
+    modalUiState.marketSearchQuery = searchInput.value;
+    const wrap = container.querySelector<HTMLElement>('#ge-listings-wrap');
+    if (wrap) {
+      wrap.innerHTML = renderListingCards(modalUiState.marketSearchQuery);
+      bindListingActions(wrap);
+    }
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-ge-refresh')?.addEventListener('click', () => {
+    ctx.send({ type: 'market_query' });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-ge-pick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.gePick!;
+      const picked = player.inventory.find((i) => i.id === id && !i.locked);
+      if (!picked || !openGeSellTooltip) return;
+      if (modalUiState.activeEquipTooltipOwner === 'market' && modalUiState.activeEquipTooltipKey === `ge-sell:${id}`) {
+        dismissEquipTooltip('market');
+      } else {
+        openGeSellTooltip(picked, btn);
+      }
+    });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-ge-claim-all')?.addEventListener('click', () => {
+    ctx.send({ type: 'market_claim' });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-ge-claim]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mailboxId = btn.dataset.geClaim;
+      if (mailboxId) ctx.send({ type: 'market_claim', mailboxId });
+    });
+  });
+
+  // Preserve typing focus if user is currently editing price/qty inside the open sell tooltip
+  if (modalUiState.marketTab === 'sell' && modalUiState.activeEquipTooltipOwner === 'market' && modalUiState.selectedSellItemId && openGeSellTooltip) {
+    const typingInTooltip = Boolean(document.activeElement?.closest('#equip-stat-tooltip'));
+    const liveItem = player.inventory.find((i) => i.id === modalUiState.selectedSellItemId && !i.locked);
+    if (!liveItem) {
+      dismissEquipTooltip('market');
+    } else if (!typingInTooltip) {
+      const anchor = container.querySelector<HTMLButtonElement>(`[data-ge-pick="${modalUiState.selectedSellItemId}"]`);
+      if (anchor) {
+        openGeSellTooltip(liveItem, anchor);
+      } else {
+        dismissEquipTooltip('market');
+      }
+    }
+  }
+}
+
+export function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
+  const { player, compactPhone, canAssignSlayerTask } = ctx;
+  const slayerSkill = player.skills.slayer ?? { level: 1, xp: 0, xpToNext: 100 };
+  const xpPct = Math.min(100, Math.round((slayerSkill.xp / Math.max(1, slayerSkill.xpToNext)) * 100));
+  const pts = player.slayerPoints ?? 0;
+  const streak = player.slayerStreak ?? 0;
+  const completedTotal = player.slayerCompletedTotal ?? 0;
+  const blocked = player.slayerBlockedMonsters ?? [];
+  const unlocks = new Set(player.slayerUnlocks ?? []);
+  const task = player.slayerTask ?? null;
+  const wearingHelm = player.equipment.helm?.templateId === 'slayer_helm';
+
+  const vexPortrait = ctx.getNpcSpriteUrl('npc_slayer');
+  const nextMilestone = streak % 10 === 9 ? 'Next task: 5× Streak Bonus!' : streak % 5 === 4 ? 'Next task: 3× Streak Bonus!' : `5th task = 3× • 10th task = 5× Pts`;
+
+  let taskCardHtml = '';
+  if (task) {
+    const taskPct = Math.min(100, Math.round((task.killed / Math.max(1, task.required)) * 100));
+    const remaining = Math.max(0, task.required - task.killed);
+    taskCardHtml = `
+      <div class="slayer-task-card is-active">
+        <div class="slayer-task-head">
+          <div>
+            <span class="slayer-kicker">ACTIVE SLAYER CONTRACT${task.extended ? ' • EXTENDED' : ''}</span>
+            <strong class="slayer-task-title">${pixelIconHtml('npc_slayer_master', 'px-icon-sm')} Slay ${task.required} ${esc(task.monsterName)}</strong>
+            <div class="slayer-task-zone">Hunting Ground: <strong>${esc(task.zoneName)}</strong> • ${remaining} remaining</div>
+          </div>
+          <span class="slayer-count-pill">${task.killed} / ${task.required}</span>
+        </div>
+        <div class="skill-xp-track" style="margin:6px 0;">
+          <div class="skill-xp-fill" style="width:${taskPct}%; background: linear-gradient(90deg, #e11d48, #fb7185);"></div>
+        </div>
+        ${
+          wearingHelm
+            ? `<div class="slayer-helm-active-note">${pixelIconHtml('sword_cross', 'px-icon-xs')} Black Slayer Helm Active: <strong>+15% DMG &amp; +10% CRIT</strong> against ${esc(task.monsterName)}!</div>`
+            : unlocks.has('slayer_helm')
+              ? `<div class="slayer-helm-hint-note">Tip: Equip your Black Slayer Helm for +15% DMG &amp; +10% CRIT on this task.</div>`
+              : ''
+        }
+        <div class="item-actions" style="margin-top:6px;">
+          <button
+            type="button"
+            class="btn-secondary btn-xs"
+            id="btn-slayer-skip"
+            ${!canAssignSlayerTask || pts < SLAYER_SKIP_COST ? 'disabled' : ''}
+            title="${
+              canAssignSlayerTask
+                ? 'Reroll task without breaking your streak'
+                : 'Talk to Vex the Slayer Master in Valenhold Haven to skip and receive a new task'
+            }"
+          >
+            ${canAssignSlayerTask ? `Skip Task (${SLAYER_SKIP_COST} pts)` : 'Skip Task (Talk to Vex)'}
+          </button>
+          <button type="button" class="btn-danger btn-xs" id="btn-slayer-block" ${pts < SLAYER_BLOCK_COST || blocked.length >= SLAYER_MAX_BLOCKS ? 'disabled' : ''} title="Permanently block this monster from future assignments">
+            Block Monster (${SLAYER_BLOCK_COST} pts)
+          </button>
+        </div>
+      </div>`;
+  } else {
+    taskCardHtml = `
+      <div class="slayer-task-card is-empty">
+        <div class="slayer-task-head">
+          <div>
+            <span class="slayer-kicker">NO ACTIVE CONTRACT</span>
+            <strong class="slayer-task-title">${canAssignSlayerTask ? 'Ready for your next hunt?' : 'Visit Vex the Slayer Master'}</strong>
+            <div class="slayer-task-zone">${
+              canAssignSlayerTask
+                ? 'Vex assigns monsters scaled to your Hero &amp; Slayer level.'
+                : 'Speak with Vex the Slayer Master in Valenhold Haven to start a new Slayer task.'
+            }</div>
+          </div>
+          ${
+            canAssignSlayerTask
+              ? '<button type="button" class="btn-primary" id="btn-slayer-assign">Get Slayer Task</button>'
+              : `<span class="slayer-npc-required-pill" title="Talk to Vex the Slayer Master in Valenhold Haven to get tasks">${pixelIconHtml('npc_slayer_master', 'px-icon-xs')} Talk to Vex in Valenhold</span>`
+          }
+        </div>
+      </div>`;
+  }
+
+  const blockedHtml =
+    blocked.length > 0
+      ? `
+        <div class="slayer-block-bar">
+          <span class="section-heading" style="margin:0;">Blocked List (${blocked.length}/${SLAYER_MAX_BLOCKS})</span>
+          <div class="slayer-block-chips">
+            ${blocked
+              .map((mid) => {
+                const name = MONSTER_TEMPLATES[mid]?.name ?? mid;
+                return `<button type="button" class="slayer-block-chip" data-slayer-unblock="${mid}" title="Click to unblock ${esc(name)}">${esc(name)} ✕</button>`;
+              })
+              .join('')}
+          </div>
+        </div>`
+      : '';
+
+  const unlocksHtml = SLAYER_UNLOCK_LIST.map((u) => {
+    const owned = unlocks.has(u.id);
+    return `
+      <div class="slayer-unlock-card${owned ? ' is-owned' : ''}">
+        <div class="slayer-unlock-top">
+          <div>
+            <strong>${esc(u.name)}</strong>
+            <span class="slayer-unlock-badge">${esc(u.badge)}</span>
+          </div>
+          ${
+            owned
+              ? `<span class="diary-claimed-tag">Unlocked ✓</span>`
+              : `<button type="button" class="btn-primary btn-xs" data-slayer-unlock="${u.id}" ${pts < u.cost ? 'disabled' : ''}>Unlock (${u.cost} pts)</button>`
+          }
+        </div>
+        ${compactPhone ? '' : `<div class="item-stats-line">${esc(u.description)}</div>`}
+      </div>`;
+  }).join('');
+
+  const rewardsHtml = SLAYER_SHOP_STOCK.map((offer) => {
+    const tpl = ITEM_TEMPLATES[offer.templateId];
+    if (!tpl) return '';
+    const rarity: Rarity = tpl.defaultRarity ?? (offer.templateId === 'safe_charm' ? 'rare' : 'uncommon');
+    const r = RARITY_TABLE[rarity];
+    const reqLocked = Boolean(offer.requiresUnlock && !unlocks.has(offer.requiresUnlock));
+    const canBuy = !reqLocked && pts >= offer.pointCost;
+    const compareHtml =
+      tpl.kind === 'equipment' && tpl.slot && tpl.baseStats
+        ? renderEquipCompareHtml(player, tpl.baseStats, tpl.slot, compactPhone)
+        : '';
+    return `
+      <div class="item-card item-card-with-sprite" style="border-color:${r.color}55;">
+        ${renderItemIconTile(offer.templateId, rarity, { compact: true, viewerClassId: player.classId })}
+        <div class="item-card-content">
+          <div class="item-card-top">
+            <span class="item-name" style="color:${r.color}">${esc(tpl.name)}</span>
+            <span class="item-card-pills">
+              ${renderItemClassBadge(tpl, player)}
+              <span class="item-rarity-pill" style="color:#fb7185;">${offer.pointCost} Pts</span>
+            </span>
+          </div>
+          <div class="item-stats-line">${esc(offer.note)}</div>
+          ${compareHtml}
+          <div class="item-actions">
+            <button type="button" class="btn-secondary btn-xs" data-slayer-buy="${offer.templateId}" ${canBuy ? '' : 'disabled'}>
+              ${reqLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} Unlock Mastery First` : `Redeem (${offer.pointCost} pts)`}
+            </button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="slayer-hero-banner">
+      ${vexPortrait ? `<img src="${vexPortrait}" alt="Vex" class="slayer-vex-portrait" draggable="false" />` : ''}
+      <div class="slayer-hero-meta">
+        <div class="slayer-hero-top">
+          <strong>Slayer Lv.${slayerSkill.level}</strong>
+          <span class="slayer-pts-pill">${pixelIconHtml('npc_slayer_master', 'px-icon-xs')} ${pts} Slayer Pts</span>
+        </div>
+        <div class="skill-xp-track" style="margin:3px 0;">
+          <div class="skill-xp-fill" style="width:${xpPct}%; background: linear-gradient(90deg, #be123c, #fb7185);"></div>
+        </div>
+        <div class="slayer-stats-sub">
+          <span>XP ${slayerSkill.xp}/${slayerSkill.xpToNext}</span>
+          <span>•</span>
+          <span>Streak: <strong>${streak}</strong></span>
+          <span>•</span>
+          <span>Done: <strong>${completedTotal}</strong></span>
+        </div>
+        ${compactPhone ? '' : `<div class="slayer-milestone-hint">${nextMilestone}</div>`}
+      </div>
+    </div>
+
+    ${taskCardHtml}
+    ${blockedHtml}
+
+    <div>
+      <h3 class="section-heading">Slayer Mastery Unlocks</h3>
+      <div style="display:flex; flex-direction:column; gap:6px;">${unlocksHtml}</div>
+    </div>
+
+    <div>
+      <h3 class="section-heading">Vex's Slayer Point Rewards</h3>
+      <div style="display:flex; flex-direction:column; gap:7px;">${rewardsHtml}</div>
+    </div>
+  `;
+
+  container.querySelector<HTMLButtonElement>('#btn-slayer-assign')?.addEventListener('click', () => {
+    ctx.send({ type: 'slayer_assign_task' });
+  });
+  container.querySelector<HTMLButtonElement>('#btn-slayer-skip')?.addEventListener('click', () => {
+    ctx.send({ type: 'slayer_skip_task' });
+  });
+  container.querySelector<HTMLButtonElement>('#btn-slayer-block')?.addEventListener('click', () => {
+    ctx.send({ type: 'slayer_block_task' });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-slayer-unblock]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mid = btn.dataset.slayerUnblock;
+      if (mid) ctx.send({ type: 'slayer_unblock_monster', monsterTemplateId: mid });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-slayer-unlock]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const uid = btn.dataset.slayerUnlock as SlayerUnlockId | undefined;
+      if (uid) ctx.send({ type: 'slayer_buy_unlock', unlockId: uid });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-slayer-buy]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tplId = btn.dataset.slayerBuy;
+      if (tplId) ctx.send({ type: 'slayer_buy_reward', templateId: tplId });
+    });
+  });
+}
+
+
+export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void {
+  const { player, parties, serverNow, worldBoss, miniEvent } = ctx;
+  const discovered = new Set(player.discoveredZones ?? ['valenhold']);
+  discovered.add('valenhold');
+  if (WORLD_MAP_ZONE_MAP[player.zoneId]) discovered.add(player.zoneId);
+
+  const myParty = player.partyId ? parties.find((p) => p.id === player.partyId) ?? null : null;
+  const partyByZone = new Map<string, string[]>();
+  if (myParty) {
+    for (const m of myParty.members) {
+      if (m.id === player.id) continue;
+      const list = partyByZone.get(m.zoneId) ?? [];
+      list.push(m.name);
+      partyByZone.set(m.zoneId, list);
+    }
+  }
+
+  const slayerTaskZoneId =
+    player.slayerTask && player.slayerTask.killed < player.slayerTask.required ? player.slayerTask.zoneId : null;
+  const wbZoneId = worldBoss && (worldBoss.state === 'active' || worldBoss.state === 'upcoming') ? worldBoss.zoneId : null;
+  const miniEventZoneId = miniEvent && miniEvent.state === 'active' ? miniEvent.zoneId : null;
+
+  const homeCdSec = Math.max(0, Math.ceil(((player.homeTeleportReadyAt ?? 0) - serverNow) / 1000));
+  const fastCdSec = Math.max(0, Math.ceil(((player.fastTravelReadyAt ?? 0) - serverNow) / 1000));
+  const returnScrolls = player.inventory.find((i) => i.templateId === 'town_return_scroll');
+  const returnScrollQty = getConsumableQuantity(player, 'town_return_scroll');
+  const isValenholdInterior = player.zoneId.startsWith('valenhold_');
+  const effectiveMapZoneId = isValenholdInterior ? 'valenhold' : player.zoneId;
+  const inInstance = !WORLD_MAP_ZONE_MAP[effectiveMapZoneId];
+
+  const openWorldMapZoneTooltip = (zoneId: string, anchorEl: HTMLElement): void => {
+    const zone = WORLD_MAP_ZONE_MAP[zoneId];
+    if (!zone) return;
+    modalUiState.selectedWorldMapZoneId = zoneId;
+    const isDiscovered = discovered.has(zone.id);
+    const isQuestLocked = Boolean(zone.requiresQuestUnlock && !hasQuestUnlock(player, zone.requiresQuestUnlock));
+    const isCurrent = player.zoneId === zone.id;
+    const travelCost = effectiveMapZoneId === 'valenhold' ? 0 : WAYSTONE_WILD_TRAVEL_COST_GOLD;
+    const canTravel =
+      !inInstance &&
+      !isCurrent &&
+      isDiscovered &&
+      !isQuestLocked &&
+      fastCdSec === 0 &&
+      (travelCost === 0 || player.gold >= travelCost);
+
+    let travelBtnHtml = esc(`Fast Travel (${travelCost === 0 ? 'Free' : `${travelCost}g`})`);
+    if (inInstance) travelBtnHtml = 'Exit Dungeon First';
+    else if (isCurrent) travelBtnHtml = 'Current Zone';
+    else if (isQuestLocked) travelBtnHtml = `${pixelIconHtml('lock', 'px-icon-xs')} Quest Sealed`;
+    else if (!isDiscovered) travelBtnHtml = 'Walk Here Once to Unlock';
+    else if (fastCdSec > 0) travelBtnHtml = `Waystone (${fastCdSec}s)`;
+
+    const selPartyNames = partyByZone.get(zone.id) ?? [];
+    let wbCalloutHtml = '';
+    if (worldBoss && worldBoss.zoneId === zone.id) {
+      if (worldBoss.state === 'active') {
+        const remSec = Math.max(0, Math.ceil((worldBoss.expiresAt - serverNow) / 1000));
+        const hpPct = Math.max(0, Math.min(100, Math.round((worldBoss.hp / Math.max(1, worldBoss.maxHp)) * 100)));
+        wbCalloutHtml = `<div class="wm-wb-callout is-active">${pixelIconHtml('crown', 'px-icon-sm')} <strong>WORLD BOSS LIVE:</strong> ${esc(worldBoss.bossName)} (Lv.${worldBoss.level}) • ${hpPct}% HP • ${Math.floor(remSec / 60)}m ${remSec % 60}s left</div>`;
+      } else if (worldBoss.state === 'upcoming') {
+        const sec = Math.max(0, Math.ceil((worldBoss.startsAt - serverNow) / 1000));
+        wbCalloutHtml = `<div class="wm-wb-callout">${pixelIconHtml('crown', 'px-icon-sm')} <strong>WORLD BOSS ARRIVING IN ${sec}s:</strong> ${esc(worldBoss.bossName)} (Lv.${worldBoss.level})</div>`;
+      } else {
+        const nextSec = Math.max(0, Math.ceil((worldBoss.nextSpawnAt - serverNow) / 1000));
+        const m = Math.floor(nextSec / 60);
+        const s = nextSec % 60;
+        wbCalloutHtml = `<div class="wm-wb-callout" style="opacity:0.85;">${pixelIconHtml('crown', 'px-icon-sm')} Next World Boss: <strong>${esc(worldBoss.bossName)}</strong> in ${m}m ${String(s).padStart(2, '0')}s</div>`;
+      }
+    }
+
+    let eventCalloutHtml = '';
+    if (miniEvent && miniEvent.state === 'active' && miniEvent.zoneId === zone.id) {
+      const remSec = Math.max(0, Math.ceil((miniEvent.endsAt - serverNow) / 1000));
+      eventCalloutHtml = `<div class="wm-event-callout" style="border-color:${miniEvent.accentColor}88;">${pixelIconHtml(getMiniEventPixelIcon(miniEvent.skill), 'px-icon-sm')} <strong style="color:${miniEvent.accentColor};">${esc(miniEvent.name)} LIVE:</strong> +${miniEvent.bonusXpPct}% ${esc(miniEvent.skill.toUpperCase())} XP • ${Math.floor(remSec / 60)}m ${String(remSec % 60).padStart(2, '0')}s left</div>`;
+    }
+
+    const html = `
+      <div class="equip-tooltip-title-row">
+        <strong style="color:${zone.accentColor}; font-size:0.84rem;">${esc(zone.name)}</strong>
+        <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+      </div>
+      <div class="equip-tooltip-badges">
+        <span class="item-rarity-pill">${esc(zone.levelLabel)}</span>
+        ${isCurrent ? '<span class="item-rarity-pill" style="color:#6ee787;">You Are Here</span>' : ''}
+      </div>
+      <div class="equip-tooltip-stats">${esc(zone.subtitle)}</div>
+      <div class="worldmap-activities" style="margin:2px 0;">
+        ${zone.activities.map((a) => `<span class="worldmap-act-chip">${esc(a)}</span>`).join('')}
+      </div>
+      ${wbCalloutHtml}
+      ${eventCalloutHtml}
+      ${
+        selPartyNames.length > 0
+          ? `<div style="font-size:0.68rem; color:#6ee787;">Party Allies Here: <strong>${esc(selPartyNames.join(', '))}</strong></div>`
+          : ''
+      }
+      ${
+        slayerTaskZoneId === zone.id && player.slayerTask
+          ? `<div style="font-size:0.68rem; color:#fda4af;">${pixelIconHtml('npc_slayer_master', 'px-icon-xs')} Active Slayer Target: <strong>${esc(player.slayerTask.monsterName)} (${player.slayerTask.killed}/${player.slayerTask.required})</strong></div>`
+          : ''
+      }
+      <div class="equip-tooltip-actions">
+        <button type="button" class="btn-primary btn-xs" id="btn-fast-travel" ${canTravel ? '' : 'disabled'}>
+          ${travelBtnHtml}
+        </button>
+      </div>`;
+
+    mountAnchoredTooltip({
+      owner: 'world_map',
+      key: `worldmap:${zoneId}`,
+      anchorEl,
+      html,
+      borderColor: zone.accentColor,
+      preferredSide: 'right',
+      wide: true,
+      ariaLabel: zone.name,
+      bindEvents: (tooltipEl) => {
+        tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+          dismissEquipTooltip('world_map');
+        });
+        tooltipEl.querySelector<HTMLButtonElement>('#btn-fast-travel')?.addEventListener('click', () => {
+          dismissEquipTooltip('world_map');
+          ctx.send({ type: 'fast_travel', targetZoneId: zone.id });
+        });
+      }
+    });
+  };
+
+  const edgesSvg = WORLD_MAP_EDGES.map(([aId, bId]) => {
+    const a = WORLD_MAP_ZONE_MAP[aId];
+    const b = WORLD_MAP_ZONE_MAP[bId];
+    if (!a || !b) return '';
+    const bothDiscovered = discovered.has(aId) && discovered.has(bId);
+    return `<line x1="${a.mapX}%" y1="${a.mapY}%" x2="${b.mapX}%" y2="${b.mapY}%" stroke="${bothDiscovered ? 'rgba(229, 190, 106, 0.58)' : 'rgba(130, 114, 90, 0.28)'}" stroke-width="${bothDiscovered ? 2.2 : 1.5}" stroke-dasharray="${bothDiscovered ? '5 4' : '3 5'}" />`;
+  }).join('');
+
+  const nodesHtml = WORLD_MAP_ZONES.map((z) => {
+    const isCurrent = effectiveMapZoneId === z.id;
+    const isSel = modalUiState.activeEquipTooltipOwner === 'world_map' && modalUiState.selectedWorldMapZoneId === z.id;
+    const isDiscovered = discovered.has(z.id);
+    const isQuestLocked = Boolean(z.requiresQuestUnlock && !hasQuestUnlock(player, z.requiresQuestUnlock));
+    const partyNames = partyByZone.get(z.id) ?? [];
+    const isSlayerZone = slayerTaskZoneId === z.id;
+    const isWorldBossZone = wbZoneId === z.id;
+    const isMiniEventZone = miniEventZoneId === z.id;
+
+    let questBadge = '';
+    const blueprint = OVERWORLD_BLUEPRINTS[z.id];
+    if (blueprint) {
+      let hasTurnin = false;
+      let hasAvail = false;
+      for (const npc of blueprint.map.npcs) {
+        const mk = getNpcQuestMarker(player, npc.id);
+        if (mk === 'turnin') hasTurnin = true;
+        else if (mk === 'available') hasAvail = true;
+      }
+      if (hasTurnin) questBadge = `<span class="wm-badge wm-badge-turnin" title="Quest Turn-In Ready">?</span>`;
+      else if (hasAvail) questBadge = `<span class="wm-badge wm-badge-quest" title="Quest Available">!</span>`;
+    }
+
+    const badges = [
+      isWorldBossZone
+        ? `<span class="wm-badge wm-badge-wb" title="World Boss: ${esc(worldBoss!.bossName)} (${worldBoss!.state === 'active' ? 'LIVE!' : 'Spawning soon'})">${pixelIconHtml('crown', 'px-icon-xs')}</span>`
+        : '',
+      isMiniEventZone
+        ? `<span class="wm-badge wm-badge-event" title="World Event: ${esc(miniEvent!.name)} (+${miniEvent!.bonusXpPct}% ${esc(miniEvent!.skill.toUpperCase())} XP)">${pixelIconHtml(getMiniEventPixelIcon(miniEvent!.skill), 'px-icon-xs')}</span>`
+        : '',
+      isCurrent ? `<span class="wm-badge wm-badge-you" title="You are here">YOU</span>` : '',
+      partyNames.length > 0 ? `<span class="wm-badge wm-badge-party" title="Party: ${esc(partyNames.join(', '))}">P×${partyNames.length}</span>` : '',
+      isSlayerZone ? `<span class="wm-badge wm-badge-slayer" title="Active Slayer Task Zone">${pixelIconHtml('npc_slayer_master', 'px-icon-xs')}</span>` : '',
+      questBadge
+    ]
+      .filter(Boolean)
+      .join('');
+
+    return `
+      <button
+        type="button"
+        class="worldmap-node${isSel ? ' is-selected' : ''}${isCurrent ? ' is-current' : ''}${isWorldBossZone ? ' is-wb-zone' : ''}${isMiniEventZone ? ' is-event-zone' : ''}${!isDiscovered || isQuestLocked ? ' is-undiscovered' : ''}"
+        data-map-zone="${z.id}"
+        data-tt-anchor="1"
+        data-tt-owner="world_map"
+        style="left:${z.mapX}%; top:${z.mapY}%; --zone-accent:${z.accentColor};"
+        title="${esc(z.name)} — ${esc(z.levelLabel)}"
+      >
+        ${badges ? `<span class="worldmap-node-badges">${badges}</span>` : ''}
+        <span class="worldmap-node-name">${isQuestLocked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : !isDiscovered ? '? ' : ''}${esc(z.shortName)}</span>
+        <span class="worldmap-node-lvl">${esc(z.levelLabel)}</span>
+      </button>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="worldmap-top-bar">
+      <button type="button" class="btn-primary btn-xs" id="btn-home-teleport" ${inInstance || homeCdSec > 0 || player.zoneId === 'valenhold' ? 'disabled' : ''}>
+        ${player.zoneId === 'valenhold' ? 'In Valenhold ✓' : homeCdSec > 0 ? `Home Teleport (${homeCdSec}s)` : `${pixelIconHtml('sparkle', 'px-icon-xs')} Home Teleport (Free)`}
+      </button>
+      ${
+        returnScrolls && returnScrollQty > 0
+          ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-return-scroll" ${inInstance || player.zoneId === 'valenhold' ? 'disabled' : ''}>${pixelIconHtml('scroll', 'px-icon-xs')} Return Scroll (×${returnScrollQty})</button>`
+          : `<span style="font-size:0.68rem; color:var(--ink-muted);">Waystones: ${discovered.size}/${WORLD_MAP_ZONES.length} • Tap a zone for Fast Travel</span>`
+      }
+    </div>
+
+    <div class="worldmap-canvas" role="region" aria-label="Realm of Lutik World Map">
+      <svg class="worldmap-edges-svg" aria-hidden="true">${edgesSvg}</svg>
+      ${nodesHtml}
+    </div>
+  `;
+
+  bindEquipTooltipScrollDismiss(container, 'world_map');
+
+  container.querySelectorAll<HTMLButtonElement>('[data-map-zone]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const zoneId = btn.dataset.mapZone ?? 'valenhold';
+      if (modalUiState.activeEquipTooltipOwner === 'world_map' && modalUiState.activeEquipTooltipKey === `worldmap:${zoneId}`) {
+        dismissEquipTooltip('world_map');
+      } else {
+        openWorldMapZoneTooltip(zoneId, btn);
+      }
+    });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-home-teleport')?.addEventListener('click', () => {
+    dismissEquipTooltip('world_map');
+    ctx.send({ type: 'home_teleport' });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-use-return-scroll')?.addEventListener('click', () => {
+    if (returnScrolls) {
+      dismissEquipTooltip('world_map');
+      ctx.send({ type: 'use_item', itemId: returnScrolls.id });
+    }
+  });
+
+  if (modalUiState.pendingFocusWorldMapTooltip && modalUiState.selectedWorldMapZoneId) {
+    const focusId = modalUiState.selectedWorldMapZoneId;
+    modalUiState.pendingFocusWorldMapTooltip = false;
+    requestAnimationFrame(() => {
+      const anchor = container.querySelector<HTMLButtonElement>(`[data-map-zone="${focusId}"]`);
+      if (anchor && anchor.isConnected) {
+        openWorldMapZoneTooltip(focusId, anchor);
+      }
+    });
+  } else if (modalUiState.activeEquipTooltipOwner === 'world_map' && modalUiState.selectedWorldMapZoneId) {
+    const anchor = container.querySelector<HTMLButtonElement>(`[data-map-zone="${modalUiState.selectedWorldMapZoneId}"]`);
+    if (anchor) {
+      openWorldMapZoneTooltip(modalUiState.selectedWorldMapZoneId, anchor);
+    } else {
+      dismissEquipTooltip('world_map');
+    }
+  }
+}
+
+export function renderPets(container: HTMLElement, ctx: ModalContext): void {
+  const { player, petsTab } = ctx;
+  const ownedPets = new Set(player.ownedPets ?? []);
+  const ownedMounts = new Set(player.ownedMounts ?? []);
+  const activePetId = player.activePetId ?? null;
+  const activeMountId = player.activeMountId ?? null;
+  const selectedMountId = player.selectedMountId ?? player.ownedMounts?.[0] ?? null;
+
+  const tabsHtml = `
+    <div class="ge-gold-strip" style="margin-bottom:6px;">
+      <span>${pixelIconHtml('npc_pet_keeper', 'px-icon-sm')} <strong>Keeper Willow's Pet Sanctuary</strong> — Companions &amp; Royal Stables</span>
+    </div>
+    <div class="talents-tabs" role="tablist" aria-label="Pets and Mounts Tabs">
+      <button type="button" role="tab" class="talents-tab-btn${petsTab === 'pets' ? ' active' : ''}" data-pets-tab="pets" id="tab-pets-list">
+        Pets (${ownedPets.size}/${PET_LIST.length})
+      </button>
+      <button type="button" role="tab" class="talents-tab-btn${petsTab === 'mounts' ? ' active' : ''}" data-pets-tab="mounts" id="tab-mounts-list">
+        Mounts (${ownedMounts.size}/${MOUNT_LIST.length})${activeMountId ? ' <span class="tab-badge tab-badge-gold">RIDING</span>' : ''}
+      </button>
+    </div>
+  `;
+
+  if (petsTab === 'mounts') {
+    const activeMountDef = activeMountId ? MOUNT_DEFS[activeMountId] : null;
+    const selMountDef = selectedMountId ? MOUNT_DEFS[selectedMountId] : null;
+    const bannerMount = activeMountDef ?? selMountDef ?? MOUNT_DEFS.meadow_pony;
+    const bannerOwned = Boolean(activeMountDef || selMountDef);
+
+    const mountBannerHtml = activeMountDef
+      ? `
+        <div class="pet-active-banner" style="border-color:${activeMountDef.accentColor}99;">
+          <div class="pet-portrait-box mount-portrait-box" style="border-color:${activeMountDef.accentColor};">
+            <img src="${getMountSpriteDataUrl(activeMountDef.id)}" alt="${esc(activeMountDef.name)}" class="mount-portrait-img" draggable="false" />
+          </div>
+          <div style="flex:1; min-width:0;">
+            <strong style="color:${activeMountDef.accentColor}; font-size:0.84rem;">★ Riding: ${esc(activeMountDef.name)} (+${Math.round(activeMountDef.speedBonus * 100)}% SPD)</strong>
+            <div style="font-size:0.69rem; color:var(--ink-muted);">Ride or dismount anytime via <strong>☰ Menu → Mount</strong> or <strong>V</strong>! Combat is disabled while riding.</div>
+          </div>
+          <button type="button" class="btn-secondary btn-xs" id="btn-mount-dismount">Dismount</button>
+        </div>`
+      : bannerOwned && selMountDef
+        ? `
+          <div class="pet-active-banner" style="border-color:${selMountDef.accentColor}66;">
+            <div class="pet-portrait-box mount-portrait-box" style="border-color:${selMountDef.accentColor};">
+              <img src="${getMountSpriteDataUrl(selMountDef.id)}" alt="${esc(selMountDef.name)}" class="mount-portrait-img" draggable="false" />
+            </div>
+            <div style="flex:1; min-width:0;">
+              <strong style="color:${selMountDef.accentColor}; font-size:0.84rem;">Ready Steed: ${esc(selMountDef.name)} (+${Math.round(selMountDef.speedBonus * 100)}% SPD)</strong>
+              <div style="font-size:0.69rem; color:var(--ink-muted);">Summon anytime from <strong>☰ Menu → Mount</strong> or press <strong>V</strong>. Visit Keeper Willow here to adopt or swap steeds.</div>
+            </div>
+            <button type="button" class="btn-primary btn-xs" id="btn-mount-ride-selected">Mount (V)</button>
+          </div>`
+        : `
+          <div class="pet-active-banner">
+            <div class="pet-portrait-box mount-portrait-box">
+              <img src="${getMountSpriteDataUrl(bannerMount.id)}" alt="Mount" class="mount-portrait-img" style="opacity:0.45;" draggable="false" />
+            </div>
+            <div style="flex:1; min-width:0;">
+              <strong style="color:var(--gold-bright); font-size:0.84rem;">Collectible Realm Mounts</strong>
+              <div style="font-size:0.69rem; color:var(--ink-muted);">Adopt a Valenhold Meadow Pony (250g) or earn rare mounts from Diaries, Slayer, Bosses &amp; Rifts! Boosts speed (+30%–50%), no attacking while mounted.</div>
+            </div>
+          </div>`;
+
+    const mountCardsHtml = MOUNT_LIST.map((mount) => {
+      const isOwned = ownedMounts.has(mount.id);
+      const isRiding = activeMountId === mount.id;
+      const isSelected = selectedMountId === mount.id;
+      const r = RARITY_TABLE[mount.rarity];
+      const spdPct = Math.round(mount.speedBonus * 100);
+
+      let actionHtml = '';
+      if (isRiding) {
+        actionHtml = `<button type="button" class="btn-secondary btn-xs" data-mount-dismount="1">Dismount</button>`;
+      } else if (isOwned) {
+        actionHtml = `
+          <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn-primary btn-xs" data-mount-ride="${mount.id}">Ride (+${spdPct}%)</button>
+            ${isSelected ? '<span class="diary-claimed-tag">Default ✓</span>' : `<button type="button" class="btn-secondary btn-xs" data-mount-select="${mount.id}">Set Default</button>`}
+          </div>`;
+      } else if (mount.adoptCostGold) {
+        actionHtml = `<button type="button" class="btn-primary btn-xs" data-mount-adopt="${mount.id}" ${player.gold < mount.adoptCostGold ? 'disabled' : ''}>Adopt (${mount.adoptCostGold}g)</button>`;
+      } else {
+        actionHtml = `<span style="font-size:0.64rem; color:var(--ink-muted);">${pixelIconHtml('lock', 'px-icon-xs')} ${esc(mount.sourceLabel)}</span>`;
+      }
+
+      return `
+        <div class="pet-card mount-card${isRiding ? ' is-active' : ''}${isOwned ? '' : ' is-locked'}" style="border-color:${isRiding ? '#facc15' : isOwned ? `${mount.accentColor}77` : 'rgba(130, 114, 90, 0.36)'};">
+          <div class="pet-portrait-box mount-portrait-box" style="width:48px; height:42px; border-color:${isOwned ? mount.accentColor : 'rgba(130,114,90,0.4)'};">
+            <img src="${getMountSpriteDataUrl(mount.id)}" alt="${esc(mount.name)}" class="mount-portrait-img" draggable="false" />
+          </div>
+          <div class="pet-card-body">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:wrap;">
+              <strong style="font-size:0.78rem; color:${isOwned ? mount.accentColor : 'var(--ink)'};">${esc(mount.name)}</strong>
+              <div style="display:flex; gap:4px; align-items:center;">
+                <span class="mount-speed-pill">+${spdPct}% SPD</span>
+                <span class="item-rarity-pill" style="color:${r.color};">${r.label}</span>
+              </div>
+            </div>
+            <div style="font-size:0.65rem; color:var(--ink-muted);">${esc(mount.tagline)}</div>
+            <div style="margin-top:4px;">${actionHtml}</div>
+          </div>
+        </div>`;
+    }).join('');
+
+    container.innerHTML = `
+      ${tabsHtml}
+      ${mountBannerHtml}
+      <div>
+        <div class="bag-section-bar">
+          <h3 class="section-heading" style="margin:0;">Royal Stable (${ownedMounts.size} / ${MOUNT_LIST.length})</h3>
+          <span class="gold-pill">${player.gold}g</span>
+        </div>
+        <div class="pet-grid">${mountCardsHtml}</div>
+      </div>
+    `;
+
+    container.querySelectorAll<HTMLButtonElement>('[data-pets-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.petsTab as PetsTabMode;
+        if (next) ctx.onSetPetsTab(next);
+      });
+    });
+    container.querySelector<HTMLButtonElement>('#btn-mount-dismount')?.addEventListener('click', () => {
+      ctx.send({ type: 'mount_toggle', mountId: null });
+    });
+    container.querySelector<HTMLButtonElement>('#btn-mount-ride-selected')?.addEventListener('click', () => {
+      ctx.send({ type: 'mount_toggle' });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-mount-dismount]').forEach((btn) => {
+      btn.addEventListener('click', () => ctx.send({ type: 'mount_toggle', mountId: null }));
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-mount-ride]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mid = btn.dataset.mountRide as MountId | undefined;
+        if (mid) ctx.send({ type: 'mount_toggle', mountId: mid });
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-mount-select]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mid = btn.dataset.mountSelect as MountId | undefined;
+        if (mid) ctx.send({ type: 'mount_select', mountId: mid });
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-mount-adopt]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mid = btn.dataset.mountAdopt as MountId | undefined;
+        if (mid) ctx.send({ type: 'mount_adopt', mountId: mid });
+      });
+    });
+    return;
+  }
+
+  const activeDef = activePetId ? PET_DEFS[activePetId] : null;
+  const autoLoot = player.petAutoLoot !== false;
+  const feedThreshold = player.petAutoFeedThreshold ?? 35;
+  const [qSlotTplId] = getQuickConsumableSlots(player);
+  const qSlotName = ITEM_TEMPLATES[qSlotTplId]?.name ?? qSlotTplId;
+
+  const activeBannerHtml = activeDef
+    ? `
+      <div class="pet-active-banner" style="border-color:${activeDef.accentColor}88;">
+        <div class="pet-portrait-box" style="border-color:${activeDef.accentColor};">
+          <img src="${getPetSpriteDataUrl(activeDef.id)}" alt="${esc(activeDef.name)}" class="pet-portrait-img" draggable="false" />
+        </div>
+        <div style="flex:1; min-width:0;">
+          <strong style="color:${activeDef.accentColor}; font-size:0.86rem;">★ Active Companion: ${esc(activeDef.name)}</strong>
+          <div style="font-size:0.7rem; color:var(--ink-muted);">${esc(activeDef.tagline)}</div>
+        </div>
+        <button type="button" class="btn-secondary btn-xs" id="btn-pet-dismiss">Dismiss</button>
+      </div>`
+    : `
+      <div class="pet-active-banner">
+        <div class="pet-portrait-box">
+          <img src="${getPetSpriteDataUrl('valen_pup')}" alt="Pet" class="pet-portrait-img" style="opacity:0.45;" draggable="false" />
+        </div>
+        <div style="flex:1; min-width:0;">
+          <strong style="color:var(--gold-bright); font-size:0.84rem;">No Active Follower Pet</strong>
+          <div style="font-size:0.7rem; color:var(--ink-muted);">Adopt Valen Pup (120g) or Wheaten Terrier (260g), or hunt rare trophy pets for Auto-Loot &amp; Auto-Feed!</div>
+        </div>
+      </div>`;
+
+  const feedBtns = PET_FEED_THRESHOLDS.map(
+    (pct) =>
+      `<button type="button" class="settings-preset-btn${feedThreshold === pct ? ' active' : ''}" data-pet-feed="${pct}">${pct === 0 ? 'Off' : `≤ ${pct}% HP`}</button>`
+  ).join('');
+
+  const cardsHtml = PET_LIST.map((pet) => {
+    const isOwned = ownedPets.has(pet.id);
+    const isActive = activePetId === pet.id;
+    const r = RARITY_TABLE[pet.rarity];
+    let actionHtml = '';
+    if (isActive) {
+      actionHtml = `<span class="diary-claimed-tag">Following ✓</span>`;
+    } else if (isOwned) {
+      actionHtml = `<button type="button" class="btn-primary btn-xs" data-pet-summon="${pet.id}">Summon</button>`;
+    } else if (pet.adoptCostGold) {
+      actionHtml = `<button type="button" class="btn-primary btn-xs" data-pet-adopt="${pet.id}" ${player.gold < pet.adoptCostGold ? 'disabled' : ''}>Adopt (${pet.adoptCostGold}g)</button>`;
+    } else {
+      actionHtml = `<span style="font-size:0.64rem; color:var(--ink-muted);">${pixelIconHtml('lock', 'px-icon-xs')} ${esc(pet.sourceLabel)}</span>`;
+    }
+
+    return `
+      <div class="pet-card${isActive ? ' is-active' : ''}${isOwned ? '' : ' is-locked'}" style="border-color:${isActive ? '#facc15' : isOwned ? `${pet.accentColor}77` : 'rgba(130, 114, 90, 0.36)'};">
+        <div class="pet-portrait-box" style="width:42px; height:42px; border-color:${isOwned ? pet.accentColor : 'rgba(130,114,90,0.4)'};">
+          <img src="${getPetSpriteDataUrl(pet.id)}" alt="${esc(pet.name)}" class="pet-portrait-img" style="width:32px; height:32px;" draggable="false" />
+        </div>
+        <div class="pet-card-body">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
+            <strong style="font-size:0.78rem; color:${isOwned ? pet.accentColor : 'var(--ink)'};">${esc(pet.name)}</strong>
+            <span class="item-rarity-pill" style="color:${r.color};">${r.label}</span>
+          </div>
+          <div style="font-size:0.65rem; color:var(--ink-muted);">${esc(pet.tagline)}</div>
+          <div style="margin-top:4px;">${actionHtml}</div>
+        </div>
+      </div>`;
+  }).join('');
+
+  container.innerHTML = `
+    ${tabsHtml}
+    ${activeBannerHtml}
+
+    <div class="pet-perks-card">
+      <div class="settings-toggle-row" style="padding:0; border:none;">
+        <div class="settings-toggle-info">
+          <strong>Companion Auto-Loot</strong>
+          <span class="settings-toggle-desc">Summoned pet automatically sweeps nearby coins &amp; loot within 3.2 tiles.</span>
+        </div>
+        <label class="settings-switch" aria-label="Toggle Pet Auto-Loot">
+          <input id="toggle-pet-autoloot" type="checkbox" ${autoLoot ? 'checked' : ''} />
+          <span class="settings-switch-slider"></span>
+        </label>
+      </div>
+      <div class="pet-threshold-row">
+        <div class="settings-toggle-info">
+          <strong>Auto-Feed (Q Slot: ${esc(qSlotName)})</strong>
+          <span class="settings-toggle-desc">Automatically feeds your Q-slot healing potion/food below HP%.</span>
+        </div>
+        <div class="settings-size-presets" style="margin:0;">${feedBtns}</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="bag-section-bar">
+        <h3 class="section-heading" style="margin:0;">Follower Menagerie (${ownedPets.size} / ${PET_LIST.length})</h3>
+        <span class="gold-pill">${player.gold}g</span>
+      </div>
+      <div class="pet-grid">${cardsHtml}</div>
+    </div>
+  `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-pets-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.petsTab as PetsTabMode;
+      if (next) ctx.onSetPetsTab(next);
+    });
+  });
+  container.querySelector<HTMLButtonElement>('#btn-pet-dismiss')?.addEventListener('click', () => {
+    ctx.send({ type: 'pet_set_active', petId: null });
+  });
+  container.querySelector<HTMLInputElement>('#toggle-pet-autoloot')?.addEventListener('change', (ev) => {
+    ctx.send({ type: 'pet_set_settings', autoLoot: (ev.currentTarget as HTMLInputElement).checked });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-pet-feed]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ctx.send({ type: 'pet_set_settings', autoFeedThreshold: Number(btn.dataset.petFeed) });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-pet-adopt]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pid = btn.dataset.petAdopt as PetId | undefined;
+      if (pid) ctx.send({ type: 'pet_adopt', petId: pid });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-pet-summon]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pid = btn.dataset.petSummon as PetId | undefined;
+      if (pid) ctx.send({ type: 'pet_set_active', petId: pid });
+    });
+  });
+}
+
+

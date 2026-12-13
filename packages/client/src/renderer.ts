@@ -202,6 +202,20 @@ export class WorldRenderer {
   private terrainAnimatedTiles: Array<{ x: number; y: number; tile: TileType }> = [];
   private terrainWaterfalls: Array<{ tx: number; mapH: number; colH: number; tipH: number }> = [];
 
+  // Per-frame performance caches (eliminates forced layout/style reads & per-frame gradient/tile allocations)
+  private canvasRectLeft = 0;
+  private canvasRectTop = 0;
+  private canvasRectW = 0;
+  private canvasRectH = 0;
+  private hudSafeRight = 0;
+  private hudSafeTop = 0;
+  private minimapCacheCanvas: HTMLCanvasElement | null = null;
+  private minimapCacheKey = '';
+  private glowSpriteCache = new Map<string, HTMLCanvasElement>();
+  private labelWidthCache = new Map<string, number>();
+  private backdropCacheCanvas: HTMLCanvasElement | null = null;
+  private backdropCacheKey = '';
+
   getMonsterIconUrl(spriteKey: string): string {
     return this.atlas.getMonsterIconDataUrl(spriteKey);
   }
@@ -453,7 +467,37 @@ export class WorldRenderer {
     const rect = this.canvas.getBoundingClientRect();
     const w = rect.width >= 1 ? rect.width : window.visualViewport?.width || window.innerWidth || 320;
     const h = rect.height >= 1 ? rect.height : window.visualViewport?.height || window.innerHeight || 320;
+    this.canvasRectLeft = rect.left;
+    this.canvasRectTop = rect.top;
+    this.canvasRectW = w;
+    this.canvasRectH = h;
+    const hudBottomEl = document.getElementById('hud-bottom');
+    const hudTopEl = document.getElementById('hud-top');
+    this.hudSafeRight = hudBottomEl ? Math.max(0, Math.round(w - hudBottomEl.getBoundingClientRect().right)) : 0;
+    const topPad = hudTopEl ? Math.max(0, parseFloat(getComputedStyle(hudTopEl).paddingTop) || 0) : 0;
+    this.hudSafeTop = Math.max(0, Math.round(topPad - 4));
     this.syncCanvasSize(w, h, dpr, force);
+  }
+
+  private getGlowSprite(key: string, stops: Array<[number, string]>): HTMLCanvasElement {
+    const existing = this.glowSpriteCache.get(key);
+    if (existing) return existing;
+    const size = 96;
+    const half = size / 2;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const gctx = c.getContext('2d');
+    if (gctx) {
+      const grad = gctx.createRadialGradient(half, half, 2, half, half, half);
+      for (const [stop, color] of stops) {
+        grad.addColorStop(stop, color);
+      }
+      gctx.fillStyle = grad;
+      gctx.fillRect(0, 0, size, size);
+    }
+    this.glowSpriteCache.set(key, c);
+    return c;
   }
 
   resetCamera(x: number, y: number): void {
@@ -821,9 +865,11 @@ export class WorldRenderer {
 
     const ctx = this.ctx;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const rect = this.canvas.getBoundingClientRect();
-    const viewW = rect.width >= 1 ? rect.width : window.visualViewport?.width || window.innerWidth || 320;
-    const viewH = rect.height >= 1 ? rect.height : window.visualViewport?.height || window.innerHeight || 320;
+    if (this.canvasRectW < 1 || this.canvasRectH < 1) {
+      this.resize();
+    }
+    const viewW = this.canvasRectW >= 1 ? this.canvasRectW : window.visualViewport?.width || window.innerWidth || 320;
+    const viewH = this.canvasRectH >= 1 ? this.canvasRectH : window.visualViewport?.height || window.innerHeight || 320;
     this.syncCanvasSize(viewW, viewH, dpr);
     const ts = this.tileSize;
 
@@ -863,8 +909,8 @@ export class WorldRenderer {
 
     const offsetX = viewW / 2 - this.camX + shakeX;
     const offsetY = viewH / 2 - this.camY + shakeY;
-    this.lastCanvasLeft = rect.left;
-    this.lastCanvasTop = rect.top;
+    this.lastCanvasLeft = this.canvasRectLeft;
+    this.lastCanvasTop = this.canvasRectTop;
     this.lastOffsetX = offsetX;
     this.lastOffsetY = offsetY;
     this.hasRenderTransform = true;
@@ -964,9 +1010,23 @@ export class WorldRenderer {
       }
     }
 
-    // 2. Animated Torch / Crystal Light Pools (static groundLayer props are already baked into terrainCacheCanvas!)
+    // 2. Animated Torch / Crystal Light Pools (frustum-culled cached glow sprites — zero per-frame gradient allocations!)
     const groundProps = isValenhold ? VALENHOLD_PROPS : INTERIOR_PROPS[this.map.id];
     if (groundProps) {
+      const viewMinX = this.camX - viewW / 2;
+      const viewMaxX = this.camX + viewW / 2;
+      const viewMinY = this.camY - viewH / 2;
+      const viewMaxY = this.camY + viewH / 2;
+      const brazierGlow = this.getGlowSprite(this.map.isInterior ? 'brazier_in' : 'brazier_out', [
+        [0, this.map.isInterior ? 'rgba(255, 210, 108, 0.44)' : 'rgba(255, 206, 98, 0.38)'],
+        [0.5, 'rgba(235, 130, 38, 0.16)'],
+        [1, 'rgba(235, 130, 38, 0)']
+      ]);
+      const crystalGlow = this.getGlowSprite('crystal', [
+        [0, 'rgba(125, 211, 252, 0.38)'],
+        [0.5, 'rgba(139, 92, 246, 0.18)'],
+        [1, 'rgba(139, 92, 246, 0)']
+      ]);
       for (const prop of groundProps) {
         if (prop.groundLayer) continue;
         if (prop.kind === 'brazier') {
@@ -974,27 +1034,19 @@ export class WorldRenderer {
           const cy = (prop.y + 0.72) * ts;
           const flicker = 0.92 + 0.08 * Math.sin(now / 110 + prop.x * 3);
           const radius = ts * (this.map.isInterior ? 1.55 : 1.25) * flicker;
-          const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, radius);
-          grad.addColorStop(0, this.map.isInterior ? 'rgba(255, 210, 108, 0.44)' : 'rgba(255, 206, 98, 0.38)');
-          grad.addColorStop(0.5, 'rgba(235, 130, 38, 0.16)');
-          grad.addColorStop(1, 'rgba(235, 130, 38, 0)');
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-          ctx.fill();
+          if (cx + radius < viewMinX || cx - radius > viewMaxX || cy + radius < viewMinY || cy - radius > viewMaxY) {
+            continue;
+          }
+          ctx.drawImage(brazierGlow, cx - radius, cy - radius, radius * 2, radius * 2);
         } else if (prop.kind === 'arcane_crystal') {
           const cx = (prop.x + 0.5) * ts;
           const cy = (prop.y + 0.6) * ts;
           const pulse = 0.9 + 0.1 * Math.sin(now / 260 + prop.x * 2);
           const radius = ts * (this.map.isInterior ? 1.65 : 1.25) * pulse;
-          const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, radius);
-          grad.addColorStop(0, 'rgba(125, 211, 252, 0.38)');
-          grad.addColorStop(0.5, 'rgba(139, 92, 246, 0.18)');
-          grad.addColorStop(1, 'rgba(139, 92, 246, 0)');
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-          ctx.fill();
+          if (cx + radius < viewMinX || cx - radius > viewMaxX || cy + radius < viewMinY || cy - radius > viewMaxY) {
+            continue;
+          }
+          ctx.drawImage(crystalGlow, cx - radius, cy - radius, radius * 2, radius * 2);
         }
       }
     }
@@ -6072,7 +6124,13 @@ export class WorldRenderer {
     const iconSize = this.tileSize >= 54 ? 14 : 13;
     const gap = 3;
     const iconsTotalW = iconList.length * (iconSize + gap);
-    const textW = ctx.measureText(text).width;
+    const cacheKey = `${size}:${text}`;
+    let textW = this.labelWidthCache.get(cacheKey);
+    if (textW === undefined) {
+      textW = ctx.measureText(text).width;
+      if (this.labelWidthCache.size > 512) this.labelWidthCache.clear();
+      this.labelWidthCache.set(cacheKey, textW);
+    }
     const totalW = iconsTotalW + textW;
     const startX = Math.round(x - totalW / 2);
     const iconY = Math.round(y - iconSize + 1);
@@ -6512,11 +6570,8 @@ export class WorldRenderer {
       x0 = Math.max(pad, viewW - w - pad);
       y0 = hasSideGutter ? 14 : hasTopBanner ? 210 : 124;
     } else {
-      const hudBottomEl = document.getElementById('hud-bottom');
-      const hudTopEl = document.getElementById('hud-top');
-      const safeRight = hudBottomEl ? Math.max(0, Math.round(viewW - hudBottomEl.getBoundingClientRect().right)) : 0;
-      const topPad = hudTopEl ? Math.max(0, parseFloat(getComputedStyle(hudTopEl).paddingTop) || 0) : 0;
-      const safeTop = Math.max(0, Math.round(topPad - 4));
+      const safeRight = this.hudSafeRight;
+      const safeTop = this.hudSafeTop;
       x0 = Math.max(pad, viewW - w - (safeRight + pad));
       if (isCompactLandscape) {
         y0 = Math.max(8, safeTop + 6);
@@ -6532,40 +6587,55 @@ export class WorldRenderer {
     ctx.fillRect(x0 - 3, y0 - 3, w + 6, h + 6);
     ctx.strokeRect(x0 - 3, y0 - 3, w + 6, h + 6);
 
-    for (let y = 0; y < this.map.height; y++) {
-      for (let x = 0; x < this.map.width; x++) {
-        if (isProceduralRift && !this.exploredRiftTiles.has(`${x},${y}`)) {
-          ctx.fillStyle = '#0a090d';
-          ctx.fillRect(x0 + x * scale, y0 + y * scale, scale + 0.25, scale + 0.25);
-          continue;
+    const mmKey = `${this.map.id}:${this.map.width}x${this.map.height}:${scale.toFixed(3)}:${isProceduralRift ? this.exploredRiftTiles.size : 'full'}`;
+    if (!this.minimapCacheCanvas || this.minimapCacheKey !== mmKey) {
+      const mc = this.minimapCacheCanvas ?? document.createElement('canvas');
+      mc.width = Math.max(1, Math.ceil(w + 1));
+      mc.height = Math.max(1, Math.ceil(h + 1));
+      const mctx = mc.getContext('2d');
+      if (mctx) {
+        mctx.clearRect(0, 0, mc.width, mc.height);
+        for (let y = 0; y < this.map.height; y++) {
+          for (let x = 0; x < this.map.width; x++) {
+            if (isProceduralRift && !this.exploredRiftTiles.has(`${x},${y}`)) {
+              mctx.fillStyle = '#0a090d';
+              mctx.fillRect(x * scale, y * scale, scale + 0.25, scale + 0.25);
+              continue;
+            }
+            const t = this.map.tiles[y][x];
+            mctx.fillStyle =
+              t === 'wall' || t === 'tree'
+                ? isProceduralRift
+                  ? '#1e1924'
+                  : '#241e1a'
+                : t === 'water'
+                  ? this.map.id === 'obsidian_caldera' || this.map.id === 'caldera_core'
+                    ? '#ea580c'
+                    : '#24527a'
+                  : t === 'lava_crack'
+                    ? '#c2410c'
+                    : t === 'sand'
+                      ? '#cfa25d'
+                      : t === 'snow'
+                        ? '#d2e4f2'
+                        : t === 'ice'
+                          ? '#6db6db'
+                          : t === 'floor_crypt'
+                            ? '#5c4e48'
+                            : t === 'floor_sanctum'
+                              ? '#4d415c'
+                              : t === 'path' || t === 'stone' || t === 'bridge'
+                                ? '#6c5c48'
+                                : '#355436';
+            mctx.fillRect(x * scale, y * scale, scale + 0.25, scale + 0.25);
+          }
         }
-        const t = this.map.tiles[y][x];
-        ctx.fillStyle =
-          t === 'wall' || t === 'tree'
-            ? isProceduralRift
-              ? '#1e1924'
-              : '#241e1a'
-            : t === 'water'
-              ? this.map.id === 'obsidian_caldera' || this.map.id === 'caldera_core'
-                ? '#ea580c'
-                : '#24527a'
-              : t === 'lava_crack'
-                ? '#c2410c'
-                : t === 'sand'
-                  ? '#cfa25d'
-                  : t === 'snow'
-                    ? '#d2e4f2'
-                    : t === 'ice'
-                      ? '#6db6db'
-                      : t === 'floor_crypt'
-                        ? '#5c4e48'
-                        : t === 'floor_sanctum'
-                          ? '#4d415c'
-                          : t === 'path' || t === 'stone' || t === 'bridge'
-                            ? '#6c5c48'
-                            : '#355436';
-        ctx.fillRect(x0 + x * scale, y0 + y * scale, scale + 0.25, scale + 0.25);
       }
+      this.minimapCacheCanvas = mc;
+      this.minimapCacheKey = mmKey;
+    }
+    if (this.minimapCacheCanvas) {
+      ctx.drawImage(this.minimapCacheCanvas, x0, y0);
     }
 
     const isExplored = (tx: number, ty: number) =>
@@ -6868,10 +6938,6 @@ export class WorldRenderer {
   ): void {
     if (this.map?.isInterior) {
       ctx.save();
-      const cx = viewW * 0.5;
-      const cy = viewH * 0.5;
-      const maxR = Math.max(viewW, viewH) * 0.78;
-      const bg = ctx.createRadialGradient(cx, cy, Math.min(viewW, viewH) * 0.12, cx, cy, maxR);
       const id = this.map.id;
       const isBank = id === 'valenhold_bank';
       const isSalon = id === 'valenhold_salon';
@@ -6880,37 +6946,50 @@ export class WorldRenderer {
       const isArchery = id === 'valenhold_archery_tower';
       const isPetSanctuary = id === 'valenhold_pet_sanctuary';
       const isLibrary = id === 'valenhold_library';
-      bg.addColorStop(
-        0,
-        isWizard || isLibrary
-          ? '#1d1c3d'
-          : isFortress
-            ? '#23262e'
-            : isArchery || isPetSanctuary
-              ? '#1a291f'
-              : isBank
-                ? '#29201a'
-                : isSalon
-                  ? '#26182c'
-                  : '#261b14'
-      );
-      bg.addColorStop(
-        0.65,
-        isWizard || isLibrary
-          ? '#111026'
-          : isFortress
-            ? '#14161c'
-            : isArchery || isPetSanctuary
-              ? '#101a14'
-              : isBank
-                ? '#171210'
-                : isSalon
-                  ? '#170f1d'
-                  : '#16100c'
-      );
-      bg.addColorStop(1, '#0b090d');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, viewW, viewH);
+      const bgKey = `in:${id}`;
+      if (!this.backdropCacheCanvas || this.backdropCacheKey !== bgKey) {
+        const bc = this.backdropCacheCanvas ?? document.createElement('canvas');
+        bc.width = 256;
+        bc.height = 256;
+        const bctx = bc.getContext('2d');
+        if (bctx) {
+          const bg = bctx.createRadialGradient(128, 128, 30, 128, 128, 180);
+          bg.addColorStop(
+            0,
+            isWizard || isLibrary
+              ? '#1d1c3d'
+              : isFortress
+                ? '#23262e'
+                : isArchery || isPetSanctuary
+                  ? '#1a291f'
+                  : isBank
+                    ? '#29201a'
+                    : isSalon
+                      ? '#26182c'
+                      : '#261b14'
+          );
+          bg.addColorStop(
+            0.65,
+            isWizard || isLibrary
+              ? '#111026'
+              : isFortress
+                ? '#14161c'
+                : isArchery || isPetSanctuary
+                  ? '#101a14'
+                  : isBank
+                    ? '#171210'
+                    : isSalon
+                      ? '#170f1d'
+                      : '#16100c'
+          );
+          bg.addColorStop(1, '#0b090d');
+          bctx.fillStyle = bg;
+          bctx.fillRect(0, 0, 256, 256);
+        }
+        this.backdropCacheCanvas = bc;
+        this.backdropCacheKey = bgKey;
+      }
+      ctx.drawImage(this.backdropCacheCanvas, 0, 0, viewW, viewH);
 
       // Subtle floating dust / starlight motes in the rafters around the room
       ctx.fillStyle = isWizard
@@ -6932,13 +7011,25 @@ export class WorldRenderer {
     const theme = this.getBiomeVisualTheme();
     ctx.save();
 
-    // 1. Sky-to-horizon atmospheric gradient
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, viewH);
-    skyGrad.addColorStop(0, theme.skyTop);
-    skyGrad.addColorStop(0.55, theme.skyMid);
-    skyGrad.addColorStop(1, theme.skyBot);
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, viewW, viewH);
+    // 1. Sky-to-horizon atmospheric gradient (cached 1x256 vertical ramp — zero per-frame gradient allocations!)
+    const skyKey = `sky:${theme.skyTop}:${theme.skyMid}:${theme.skyBot}`;
+    if (!this.backdropCacheCanvas || this.backdropCacheKey !== skyKey) {
+      const bc = this.backdropCacheCanvas ?? document.createElement('canvas');
+      bc.width = 4;
+      bc.height = 256;
+      const bctx = bc.getContext('2d');
+      if (bctx) {
+        const skyGrad = bctx.createLinearGradient(0, 0, 0, 256);
+        skyGrad.addColorStop(0, theme.skyTop);
+        skyGrad.addColorStop(0.55, theme.skyMid);
+        skyGrad.addColorStop(1, theme.skyBot);
+        bctx.fillStyle = skyGrad;
+        bctx.fillRect(0, 0, 4, 256);
+      }
+      this.backdropCacheCanvas = bc;
+      this.backdropCacheKey = skyKey;
+    }
+    ctx.drawImage(this.backdropCacheCanvas, 0, 0, viewW, viewH);
 
     // 2. Subtle twilight stars / high-altitude aurora curtains where biome fits
     if (theme.stars) {

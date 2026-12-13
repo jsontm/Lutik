@@ -40,6 +40,7 @@ import {
   type ClassId,
   type EquipmentMap,
   type GuildState,
+  type ItemInstance,
   type JobTier,
   type MarketPersistState,
   type PlayerState,
@@ -159,6 +160,8 @@ export interface CharacterStore {
   saveGuilds?(guilds: GuildState[]): Promise<void>;
   loadMarket?(): Promise<MarketPersistState>;
   saveMarket?(state: MarketPersistState): Promise<void>;
+  loadSharedBank?(accountId: string): Promise<ItemInstance[]>;
+  saveSharedBank?(accountId: string, items: ItemInstance[]): Promise<void>;
   listAllCharacters?(): Promise<PlayerState[]>;
 }
 
@@ -648,6 +651,7 @@ export class MemoryCharacterStore implements CharacterStore {
   private readonly records = new Map<string, PlayerState>();
   private guilds: GuildState[] = [];
   private market: MarketPersistState = { listings: [], mailbox: [], recentSales: [] };
+  private readonly sharedBanks = new Map<string, ItemInstance[]>();
 
   async load(name: string): Promise<PlayerState | null> {
     const found = this.records.get(name.toLowerCase());
@@ -672,6 +676,14 @@ export class MemoryCharacterStore implements CharacterStore {
 
   async saveMarket(state: MarketPersistState): Promise<void> {
     this.market = structuredClone(state);
+  }
+
+  async loadSharedBank(accountId: string): Promise<ItemInstance[]> {
+    return structuredClone(this.sharedBanks.get(accountId) ?? []);
+  }
+
+  async saveSharedBank(accountId: string, items: ItemInstance[]): Promise<void> {
+    this.sharedBanks.set(accountId, structuredClone(items));
   }
 
   async listAllCharacters(): Promise<PlayerState[]> {
