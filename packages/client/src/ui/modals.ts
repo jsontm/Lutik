@@ -3543,6 +3543,7 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
 function renderSettings(container: HTMLElement, ctx: ModalContext): void {
   const pct = Math.round(ctx.minimapScale * 100);
   const musicPct = Math.round(ctx.musicVolume * 100);
+  const sfxPct = Math.round(ctx.sfxVolume * 100);
   const presets = [
     { label: 'S · 75%', scale: 0.75 },
     { label: 'M · 100%', scale: 1.0 },
@@ -3565,6 +3566,18 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
     .map(
       (p) =>
         `<button type="button" class="settings-preset-btn${Math.abs(ctx.musicVolume - p.vol) < 0.04 ? ' active' : ''}" data-music-preset="${p.vol}" ${ctx.musicEnabled ? '' : 'disabled'}>${p.label}</button>`
+    )
+    .join('');
+
+  const sfxPresets = [
+    { label: 'Soft · 35%', vol: 0.35 },
+    { label: 'Cozy · 75%', vol: 0.75 },
+    { label: 'Full · 100%', vol: 1.0 }
+  ];
+  const sfxPresetHtml = sfxPresets
+    .map(
+      (p) =>
+        `<button type="button" class="settings-preset-btn${Math.abs(ctx.sfxVolume - p.vol) < 0.04 ? ' active' : ''}" data-sfx-preset="${p.vol}" ${ctx.soundEnabled ? '' : 'disabled'}>${p.label}</button>`
     )
     .join('');
 
@@ -3607,12 +3620,35 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
       <div class="settings-toggle-row">
         <div class="settings-toggle-info">
           <strong>Sound Effects (SFX)</strong>
-          <span class="settings-toggle-desc">Play retro combat, ability, loot, and footstep audio.</span>
+          <span class="settings-toggle-desc">Play spatialized retro combat, ability, loot, pet, and terrain footstep audio.</span>
         </div>
         <label class="settings-switch" aria-label="Toggle Sound Effects">
           <input id="modal-toggle-sound" type="checkbox" ${ctx.soundEnabled ? 'checked' : ''} />
           <span class="settings-switch-slider"></span>
         </label>
+      </div>
+      <div id="modal-sfx-vol-row" class="settings-range-row${ctx.soundEnabled ? '' : ' settings-row-disabled'}">
+        <div class="settings-range-head">
+          <div class="settings-toggle-info">
+            <strong>SFX Volume</strong>
+            <span class="settings-toggle-desc">Master gain for combat hits, crits, chimes, and footsteps (0%–100%).</span>
+          </div>
+          <span id="modal-sfx-vol-value" class="settings-range-value">${sfxPct}%</span>
+        </div>
+        <input
+          id="modal-sfx-vol-slider"
+          class="settings-range-slider"
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          value="${sfxPct}"
+          aria-label="SFX Volume Percentage"
+          ${ctx.soundEnabled ? '' : 'disabled'}
+        />
+        <div class="settings-size-presets" role="group" aria-label="SFX Volume Presets">
+          ${sfxPresetHtml}
+        </div>
       </div>
       <div class="settings-toggle-row">
         <div class="settings-toggle-info">
@@ -3654,6 +3690,16 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
         </div>
         <label class="settings-switch" aria-label="Toggle Weather Particles">
           <input id="modal-toggle-weather" type="checkbox" ${ctx.showWeather ? 'checked' : ''} />
+          <span class="settings-switch-slider"></span>
+        </label>
+      </div>
+      <div class="settings-toggle-row">
+        <div class="settings-toggle-info">
+          <strong>Day / Night Atmosphere</strong>
+          <span class="settings-toggle-desc">Optional 24-minute outdoor dawn, golden dusk, and starlit twilight lighting with glowing lanterns &amp; fireflies.</span>
+        </div>
+        <label class="settings-switch" aria-label="Toggle Day/Night Atmosphere">
+          <input id="modal-toggle-day-night" type="checkbox" ${ctx.dayNightCycle ? 'checked' : ''} />
           <span class="settings-switch-slider"></span>
         </label>
       </div>
@@ -3702,6 +3748,19 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
           <button type="button" class="settings-preset-btn${ctx.hudLayoutPref === 'auto' ? ' active' : ''}" data-hud-layout="auto">Auto</button>
           <button type="button" class="settings-preset-btn${ctx.hudLayoutPref === 'compact' ? ' active' : ''}" data-hud-layout="compact">Mobile &amp; iPad</button>
           <button type="button" class="settings-preset-btn${ctx.hudLayoutPref === 'desktop' ? ' active' : ''}" data-hud-layout="desktop">Desktop</button>
+        </div>
+      </div>
+      <div class="settings-range-row">
+        <div class="settings-range-head">
+          <div class="settings-toggle-info">
+            <strong>UI Font Scale</strong>
+            <span class="settings-toggle-desc">Increase menu, tooltip, and chat text legibility across screens.</span>
+          </div>
+        </div>
+        <div class="settings-size-presets" role="group" aria-label="UI Font Scale">
+          <button type="button" class="settings-preset-btn${ctx.uiFontScale === 1 ? ' active' : ''}" data-ui-font-scale="1">100%</button>
+          <button type="button" class="settings-preset-btn${ctx.uiFontScale === 1.15 ? ' active' : ''}" data-ui-font-scale="1.15">115%</button>
+          <button type="button" class="settings-preset-btn${ctx.uiFontScale === 1.3 ? ' active' : ''}" data-ui-font-scale="1.3">130%</button>
         </div>
       </div>
       <div class="settings-toggle-row">
@@ -3871,6 +3930,26 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
     });
   };
 
+  const sfxVolRow = container.querySelector<HTMLElement>('#modal-sfx-vol-row');
+  const sfxVolVal = container.querySelector<HTMLElement>('#modal-sfx-vol-value');
+  const sfxVolSlider = container.querySelector<HTMLInputElement>('#modal-sfx-vol-slider');
+  const sfxPresetBtns = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-sfx-preset]'));
+
+  const syncSfxVolUi = (vol: number, enabled: boolean) => {
+    const nextPct = Math.round(vol * 100);
+    if (sfxVolVal) sfxVolVal.textContent = `${nextPct}%`;
+    if (sfxVolSlider) {
+      sfxVolSlider.value = String(nextPct);
+      sfxVolSlider.disabled = !enabled;
+    }
+    if (sfxVolRow) sfxVolRow.classList.toggle('settings-row-disabled', !enabled);
+    sfxPresetBtns.forEach((btn) => {
+      const v = Number(btn.dataset.sfxPreset);
+      btn.classList.toggle('active', Math.abs(vol - v) < 0.04);
+      btn.disabled = !enabled;
+    });
+  };
+
   container.querySelector<HTMLInputElement>('#modal-toggle-music')?.addEventListener('change', (ev) => {
     const enabled = (ev.currentTarget as HTMLInputElement).checked;
     ctx.onToggleMusic(enabled);
@@ -3914,11 +3993,32 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
   });
 
   container.querySelector<HTMLInputElement>('#modal-toggle-sound')?.addEventListener('change', (ev) => {
-    ctx.onToggleSound((ev.currentTarget as HTMLInputElement).checked);
+    const enabled = (ev.currentTarget as HTMLInputElement).checked;
+    ctx.onToggleSound(enabled);
+    const curVol = sfxVolSlider ? Number(sfxVolSlider.value) / 100 : ctx.sfxVolume;
+    syncSfxVolUi(curVol, enabled);
+  });
+
+  sfxVolSlider?.addEventListener('input', () => {
+    const vol = Number(sfxVolSlider.value) / 100;
+    ctx.onChangeSfxVolume(vol);
+    syncSfxVolUi(vol, true);
+  });
+
+  sfxPresetBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const vol = Number(btn.dataset.sfxPreset);
+      ctx.onChangeSfxVolume(vol);
+      syncSfxVolUi(vol, true);
+    });
   });
 
   container.querySelector<HTMLInputElement>('#modal-toggle-weather')?.addEventListener('change', (ev) => {
     ctx.onToggleWeather((ev.currentTarget as HTMLInputElement).checked);
+  });
+
+  container.querySelector<HTMLInputElement>('#modal-toggle-day-night')?.addEventListener('change', (ev) => {
+    ctx.onToggleDayNightCycle((ev.currentTarget as HTMLInputElement).checked);
   });
 
   container.querySelector<HTMLInputElement>('#modal-toggle-auto-gold')?.addEventListener('change', (ev) => {
@@ -3946,6 +4046,16 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
     btn.addEventListener('click', () => {
       const pref = btn.dataset.hudLayout as 'auto' | 'compact' | 'desktop' | undefined;
       if (pref) ctx.onChangeHudLayout(pref);
+    });
+  });
+
+  const fontScaleBtns = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-ui-font-scale]'));
+  fontScaleBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const raw = Number(btn.dataset.uiFontScale);
+      const scale: 1 | 1.15 | 1.3 = raw === 1.3 ? 1.3 : raw === 1.15 ? 1.15 : 1;
+      fontScaleBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      ctx.onChangeUiFontScale(scale);
     });
   });
 

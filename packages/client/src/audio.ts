@@ -1,9 +1,30 @@
 import type { TileType } from '@lutik/shared';
 import { unlockSharedAudioContext } from './audioContext.js';
 
+const SFX_VOLUME_STORAGE_KEY = 'lutik.settings.sfxVolume';
+
+export interface SpatialCoords {
+  worldX: number;
+  worldY: number;
+  listenerX: number;
+  listenerY: number;
+}
+
+export function computeSpatialMix(spatial?: SpatialCoords): { pan: number; atten: number } {
+  if (!spatial) return { pan: 0, atten: 1 };
+  const dx = spatial.worldX - spatial.listenerX;
+  const dy = spatial.worldY - spatial.listenerY;
+  const dist = Math.hypot(dx, dy);
+  const pan = Math.max(-0.85, Math.min(0.85, dx / 10));
+  const atten = Math.max(0.16, Math.min(1, 1 - dist / 18));
+  return { pan, atten };
+}
+
 class RetroAudio {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
+  private lastPlayedAt = new Map<string, number>();
   private floatNodes: {
     osc1: OscillatorNode;
     osc2: OscillatorNode;
@@ -12,18 +33,81 @@ class RetroAudio {
   } | null = null;
   private floatActive = false;
   public enabled = true;
+  public volume = 0.75;
+
+  constructor() {
+    this.volume = this.readSavedVolume();
+  }
+
+  private readSavedVolume(): number {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return 0.75;
+      const raw = window.localStorage.getItem(SFX_VOLUME_STORAGE_KEY);
+      if (raw === null) return 0.75;
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed)) {
+        return Math.max(0, Math.min(1, parsed));
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 0.75;
+  }
+
+  setVolume(next: number): void {
+    const clamped = Math.max(0, Math.min(1, next));
+    this.volume = clamped;
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this.enabled ? clamped : 0, this.ctx.currentTime, 0.02);
+    }
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(SFX_VOLUME_STORAGE_KEY, clamped.toFixed(2));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   private ensureContext(): AudioContext | null {
-    if (!this.enabled) return null;
+    if (!this.enabled || this.volume <= 0.001) return null;
     const ctx = unlockSharedAudioContext();
     if (!ctx) return null;
     if (this.ctx !== ctx) {
       this.ctx = ctx;
+      this.masterGain = ctx.createGain();
+      this.masterGain.gain.setValueAtTime(this.enabled ? this.volume : 0, ctx.currentTime);
+      this.masterGain.connect(ctx.destination);
       this.noiseBuffer = null;
       this.floatNodes = null;
       this.floatActive = false;
+    } else if (this.masterGain) {
+      this.masterGain.gain.setValueAtTime(this.enabled ? this.volume : 0, ctx.currentTime);
     }
     return ctx;
+  }
+
+  private getOutputNode(ctx: AudioContext, pan = 0): AudioNode {
+    const dest = this.masterGain ?? ctx.destination;
+    if (Math.abs(pan) > 0.03 && typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), ctx.currentTime);
+      panner.connect(dest);
+      return panner;
+    }
+    return dest;
+  }
+
+  private canPlay(tag: string, cooldownMs = 50): boolean {
+    const now = Date.now();
+    const prev = this.lastPlayedAt.get(tag) ?? 0;
+    if (now - prev < cooldownMs) return false;
+    this.lastPlayedAt.set(tag, now);
+    return true;
+  }
+
+  private jitter(freq: number, pct = 0.06): number {
+    return freq * (1 + (Math.random() * 2 - 1) * pct);
   }
 
   private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
@@ -40,63 +124,105 @@ class RetroAudio {
 
   setEnabled(next: boolean): void {
     this.enabled = next;
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(next ? this.volume : 0, this.ctx.currentTime, 0.02);
+    }
     if (!next) {
       this.setFloatingActive(false);
     }
   }
 
-  private beep(freq: number, duration: number, type: OscillatorType = 'square', gainVal = 0.06, slideTo?: number): void {
+  private beepAt(
+    freq: number,
+    duration: number,
+    type: OscillatorType = 'square',
+    gainVal = 0.06,
+    slideTo?: number,
+    delaySec = 0,
+    spatial?: SpatialCoords
+  ): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    const now = ctx.currentTime;
+    const { pan, atten } = computeSpatialMix(spatial);
+    const startAt = ctx.currentTime + Math.max(0, delaySec);
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.setValueAtTime(Math.max(20, freq), startAt);
     if (slideTo) {
-      osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), startAt + duration);
     }
-    gain.gain.setValueAtTime(gainVal, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    const peakGain = Math.max(0.002, gainVal * atten);
+    gain.gain.setValueAtTime(peakGain, startAt);
+    gain.gain.exponentialRampToValueAtTime(0.0008, startAt + duration);
     osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + duration);
+    gain.connect(this.getOutputNode(ctx, pan));
+    osc.start(startAt);
+    osc.stop(startAt + duration + 0.005);
   }
 
   /**
-   * Subtle terrain-aware footstep SFX for grounded classes (Knight & Ranger).
+   * Subtle terrain-aware footstep SFX for grounded classes (Knight & Bowman) with ±6% organic pitch jitter.
    */
   playFootstep(tile: TileType = 'stone', stepParity = 0): void {
+    if (!this.canPlay('footstep', 45)) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
+    const out = this.getOutputNode(ctx, 0);
 
     // 1. Soft filtered noise scuff tailored to ground surface
     const noise = ctx.createBufferSource();
     noise.buffer = this.getNoiseBuffer(ctx);
     const filter = ctx.createBiquadFilter();
     const nGain = ctx.createGain();
+    let thumpBase = stepParity % 2 === 0 ? 128 : 112;
+    let thumpGain = 0.028;
 
     if (tile === 'grass') {
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(stepParity % 2 === 0 ? 520 : 460, now);
+      filter.frequency.setValueAtTime(this.jitter(stepParity % 2 === 0 ? 520 : 460), now);
       nGain.gain.setValueAtTime(0.032, now);
-    } else if (tile === 'stone' || tile === 'floor_crypt' || tile === 'floor_sanctum') {
+    } else if (tile === 'sand') {
       filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(stepParity % 2 === 0 ? 1050 : 920, now);
+      filter.frequency.setValueAtTime(this.jitter(stepParity % 2 === 0 ? 1650 : 1480), now);
+      filter.Q.setValueAtTime(0.9, now);
+      nGain.gain.setValueAtTime(0.034, now);
+      thumpBase = stepParity % 2 === 0 ? 96 : 86;
+      thumpGain = 0.018;
+    } else if (tile === 'snow') {
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(this.jitter(stepParity % 2 === 0 ? 390 : 340), now);
+      nGain.gain.setValueAtTime(0.038, now);
+      thumpBase = stepParity % 2 === 0 ? 88 : 78;
+      thumpGain = 0.022;
+    } else if (tile === 'ice') {
+      filter.type = 'highpass';
+      filter.frequency.setValueAtTime(this.jitter(stepParity % 2 === 0 ? 2200 : 1950), now);
+      nGain.gain.setValueAtTime(0.026, now);
+      thumpBase = stepParity % 2 === 0 ? 210 : 186;
+      thumpGain = 0.02;
+    } else if (tile === 'bridge') {
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(this.jitter(stepParity % 2 === 0 ? 640 : 580), now);
+      filter.Q.setValueAtTime(1.8, now);
+      nGain.gain.setValueAtTime(0.034, now);
+      thumpBase = stepParity % 2 === 0 ? 156 : 140;
+      thumpGain = 0.034;
+    } else if (tile === 'stone' || tile === 'floor_crypt' || tile === 'floor_sanctum' || tile === 'lava_crack') {
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(this.jitter(stepParity % 2 === 0 ? 1050 : 920), now);
       filter.Q.setValueAtTime(1.4, now);
       nGain.gain.setValueAtTime(0.036, now);
     } else {
-      // Dirt path / timber bridge
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(stepParity % 2 === 0 ? 740 : 650, now);
+      filter.frequency.setValueAtTime(this.jitter(stepParity % 2 === 0 ? 740 : 650), now);
       nGain.gain.setValueAtTime(0.034, now);
     }
     nGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.055);
     noise.connect(filter);
     filter.connect(nGain);
-    nGain.connect(ctx.destination);
+    nGain.connect(out);
     noise.start(now);
     noise.stop(now + 0.06);
 
@@ -104,13 +230,12 @@ class RetroAudio {
     const thump = ctx.createOscillator();
     const tGain = ctx.createGain();
     thump.type = 'triangle';
-    const baseFreq = stepParity % 2 === 0 ? 128 : 112;
-    thump.frequency.setValueAtTime(baseFreq, now);
+    thump.frequency.setValueAtTime(this.jitter(thumpBase), now);
     thump.frequency.exponentialRampToValueAtTime(52, now + 0.05);
-    tGain.gain.setValueAtTime(0.028, now);
+    tGain.gain.setValueAtTime(thumpGain, now);
     tGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.055);
     thump.connect(tGain);
-    tGain.connect(ctx.destination);
+    tGain.connect(out);
     thump.start(now);
     thump.stop(now + 0.06);
   }
@@ -119,7 +244,7 @@ class RetroAudio {
    * Smooth ethereal arcane levitation hum/shimmer while the Wizard floats across the world.
    */
   setFloatingActive(active: boolean): void {
-    const shouldPlay = active && this.enabled;
+    const shouldPlay = active && this.enabled && this.volume > 0.001;
     if (shouldPlay === this.floatActive) return;
     this.floatActive = shouldPlay;
 
@@ -139,9 +264,9 @@ class RetroAudio {
         const gain = ctx.createGain();
 
         osc1.type = 'sine';
-        osc1.frequency.setValueAtTime(293.66, now); // D4 ethereal base
+        osc1.frequency.setValueAtTime(293.66, now);
         osc2.type = 'triangle';
-        osc2.frequency.setValueAtTime(441.2, now); // Slightly detuned A4 harmonic shimmer
+        osc2.frequency.setValueAtTime(441.2, now);
 
         lfo.type = 'sine';
         lfo.frequency.setValueAtTime(4.2, now);
@@ -157,7 +282,7 @@ class RetroAudio {
         osc1.connect(filter);
         osc2.connect(filter);
         filter.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.masterGain ?? ctx.destination);
 
         osc1.start(now);
         osc2.start(now);
@@ -179,43 +304,49 @@ class RetroAudio {
     }
   }
 
-  playSwordSwing(): void {
+  playSwordSwing(spatial?: SpatialCoords): void {
+    if (!this.canPlay('swing', 50)) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
+    const { pan, atten } = computeSpatialMix(spatial);
     const now = ctx.currentTime;
     const noise = ctx.createBufferSource();
     noise.buffer = this.getNoiseBuffer(ctx);
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1600, now);
+    filter.frequency.setValueAtTime(this.jitter(1600), now);
     filter.frequency.exponentialRampToValueAtTime(520, now + 0.08);
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.055, now);
+    gain.gain.setValueAtTime(Math.max(0.002, 0.055 * atten), now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
     noise.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.getOutputNode(ctx, pan));
     noise.start(now);
     noise.stop(now + 0.09);
-    this.beep(360, 0.07, 'triangle', 0.04, 180);
+    this.beepAt(this.jitter(360), 0.07, 'triangle', 0.04, 180, 0, spatial);
   }
 
-  playBowShot(): void {
-    this.beep(620, 0.055, 'triangle', 0.055, 290);
-    setTimeout(() => this.beep(920, 0.04, 'sine', 0.03, 1280), 20);
+  playBowShot(spatial?: SpatialCoords): void {
+    if (!this.canPlay('bow', 50)) return;
+    this.beepAt(this.jitter(620), 0.055, 'triangle', 0.055, 290, 0, spatial);
+    this.beepAt(this.jitter(920), 0.04, 'sine', 0.03, 1280, 0.02, spatial);
   }
 
-  playFireballShot(): void {
-    this.beep(280, 0.11, 'sawtooth', 0.045, 110);
-    setTimeout(() => this.beep(480, 0.08, 'triangle', 0.035, 240), 25);
+  playFireballShot(spatial?: SpatialCoords): void {
+    if (!this.canPlay('fireball', 50)) return;
+    this.beepAt(this.jitter(280), 0.11, 'sawtooth', 0.045, 110, 0, spatial);
+    this.beepAt(this.jitter(480), 0.08, 'triangle', 0.035, 240, 0.025, spatial);
   }
 
-  playShieldBlock(): void {
-    this.beep(780, 0.09, 'square', 0.055, 520);
-    setTimeout(() => this.beep(1120, 0.11, 'triangle', 0.05, 860), 30);
+  playShieldBlock(spatial?: SpatialCoords): void {
+    if (!this.canPlay('block', 50)) return;
+    this.beepAt(this.jitter(780), 0.09, 'square', 0.055, 520, 0, spatial);
+    this.beepAt(this.jitter(1120), 0.11, 'triangle', 0.05, 860, 0.03, spatial);
   }
 
   playDodgeRoll(): void {
+    if (!this.canPlay('dodge', 50)) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -223,108 +354,139 @@ class RetroAudio {
     noise.buffer = this.getNoiseBuffer(ctx);
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(900, now);
+    filter.frequency.setValueAtTime(this.jitter(900), now);
     filter.frequency.exponentialRampToValueAtTime(260, now + 0.09);
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.06, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
     noise.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.getOutputNode(ctx, 0));
     noise.start(now);
     noise.stop(now + 0.1);
-    this.beep(240, 0.08, 'sine', 0.04, 420);
+    this.beepAt(this.jitter(240), 0.08, 'sine', 0.04, 420);
   }
 
   playBlink(): void {
-    this.beep(580, 0.09, 'sine', 0.06, 1240);
-    setTimeout(() => this.beep(980, 0.1, 'triangle', 0.05, 1480), 40);
+    if (!this.canPlay('blink', 50)) return;
+    this.beepAt(580, 0.09, 'sine', 0.06, 1240, 0);
+    this.beepAt(980, 0.1, 'triangle', 0.05, 1480, 0.04);
   }
 
-  playHit(isCrit = false): void {
+  playHit(isCrit = false, spatial?: SpatialCoords): void {
+    if (!this.canPlay(isCrit ? 'crit' : 'hit', 50)) return;
     if (isCrit) {
-      this.beep(520, 0.08, 'sawtooth', 0.07, 780);
-      setTimeout(() => this.beep(880, 0.09, 'square', 0.06, 620), 45);
+      this.beepAt(this.jitter(520), 0.08, 'sawtooth', 0.07, 780, 0, spatial);
+      this.beepAt(this.jitter(880), 0.09, 'square', 0.06, 620, 0.045, spatial);
     } else {
-      this.beep(260, 0.06, 'triangle', 0.06, 130);
+      this.beepAt(this.jitter(260), 0.06, 'triangle', 0.06, 130, 0, spatial);
     }
   }
 
-  playSpell(): void {
-    this.beep(420, 0.14, 'sine', 0.07, 860);
+  playSpell(spatial?: SpatialCoords): void {
+    if (!this.canPlay('spell', 50)) return;
+    this.beepAt(this.jitter(420), 0.14, 'sine', 0.07, 860, 0, spatial);
   }
 
-  playHeal(): void {
-    this.beep(520, 0.1, 'sine', 0.06, 660);
-    setTimeout(() => this.beep(660, 0.12, 'sine', 0.06, 880), 80);
+  playHeal(spatial?: SpatialCoords): void {
+    if (!this.canPlay('heal', 50)) return;
+    this.beepAt(520, 0.1, 'sine', 0.06, 660, 0, spatial);
+    this.beepAt(660, 0.12, 'sine', 0.06, 880, 0.08, spatial);
   }
 
-  playLoot(): void {
-    this.beep(680, 0.07, 'triangle', 0.06, 980);
+  playLoot(spatial?: SpatialCoords): void {
+    if (!this.canPlay('loot', 50)) return;
+    this.beepAt(this.jitter(680), 0.07, 'triangle', 0.06, 980, 0, spatial);
   }
 
   playLevelUp(): void {
     const notes = [440, 554, 659, 880];
     notes.forEach((n, i) => {
-      setTimeout(() => this.beep(n, 0.13, 'triangle', 0.07), i * 85);
+      this.beepAt(n, 0.13, 'triangle', 0.07, undefined, i * 0.085);
     });
   }
 
   playUpgrade(success: boolean): void {
     if (success) {
-      this.beep(500, 0.09, 'triangle', 0.07, 750);
-      setTimeout(() => this.beep(750, 0.16, 'triangle', 0.08, 1050), 90);
+      this.beepAt(500, 0.09, 'triangle', 0.07, 750, 0);
+      this.beepAt(750, 0.16, 'triangle', 0.08, 1050, 0.09);
     } else {
-      this.beep(240, 0.14, 'sawtooth', 0.06, 110);
+      this.beepAt(240, 0.14, 'sawtooth', 0.06, 110, 0);
     }
   }
 
-  playWarning(): void {
-    this.beep(240, 0.08, 'triangle', 0.065, 190);
-    setTimeout(() => this.beep(185, 0.11, 'triangle', 0.06, 145), 75);
+  playWarning(spatial?: SpatialCoords): void {
+    if (!this.canPlay('warning', 80)) return;
+    this.beepAt(240, 0.08, 'triangle', 0.065, 190, 0, spatial);
+    this.beepAt(185, 0.11, 'triangle', 0.06, 145, 0.075, spatial);
   }
 
-  playSplash(): void {
+  /**
+   * Deep double-horn warning chime when a boss telegraphs a lethal phase/slam attack.
+   */
+  playBossWarning(spatial?: SpatialCoords): void {
+    if (!this.canPlay('boss_warn', 180)) return;
+    this.beepAt(146.8, 0.16, 'sawtooth', 0.055, 130.8, 0, spatial);
+    this.beepAt(220.0, 0.16, 'triangle', 0.045, 196.0, 0, spatial);
+    this.beepAt(130.8, 0.24, 'sawtooth', 0.06, 110.0, 0.17, spatial);
+    this.beepAt(196.0, 0.24, 'triangle', 0.05, 164.8, 0.17, spatial);
+  }
+
+  /**
+   * Bright affectionate chime when tapping your follower pet in the world.
+   */
+  playPetChime(): void {
+    if (!this.canPlay('pet', 90)) return;
+    this.beepAt(this.jitter(784, 0.04), 0.07, 'sine', 0.05, 988, 0);
+    this.beepAt(this.jitter(1046.5, 0.04), 0.11, 'triangle', 0.055, 1318.5, 0.065);
+  }
+
+  playSplash(spatial?: SpatialCoords): void {
+    if (!this.canPlay('splash', 50)) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
+    const { pan, atten } = computeSpatialMix(spatial);
     const now = ctx.currentTime;
     const noise = ctx.createBufferSource();
     noise.buffer = this.getNoiseBuffer(ctx);
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1100, now);
+    filter.frequency.setValueAtTime(this.jitter(1100), now);
     filter.frequency.exponentialRampToValueAtTime(380, now + 0.09);
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.setValueAtTime(Math.max(0.002, 0.06 * atten), now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
     noise.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.getOutputNode(ctx, pan));
     noise.start(now);
     noise.stop(now + 0.11);
-    this.beep(480, 0.07, 'sine', 0.045, 290);
+    this.beepAt(this.jitter(480), 0.07, 'sine', 0.045, 290, 0, spatial);
   }
 
   playReelTick(pitch = 0): void {
-    this.beep(520 + Math.min(340, pitch * 260), 0.032, 'triangle', 0.03);
+    this.beepAt(520 + Math.min(340, pitch * 260), 0.032, 'triangle', 0.03);
   }
 
   playCatch(): void {
-    this.beep(523, 0.08, 'triangle', 0.065);
-    setTimeout(() => this.beep(659, 0.09, 'triangle', 0.065), 70);
-    setTimeout(() => this.beep(784, 0.15, 'triangle', 0.075), 145);
+    this.beepAt(523, 0.08, 'triangle', 0.065, undefined, 0);
+    this.beepAt(659, 0.09, 'triangle', 0.065, undefined, 0.07);
+    this.beepAt(784, 0.15, 'triangle', 0.075, undefined, 0.145);
   }
 
-  playChop(isCrit = false): void {
-    this.beep(isCrit ? 220 : 165, 0.065, 'triangle', 0.075, 78);
+  playChop(isCrit = false, spatial?: SpatialCoords): void {
+    if (!this.canPlay('chop', 50)) return;
+    this.beepAt(this.jitter(isCrit ? 220 : 165), 0.065, 'triangle', 0.075, 78, 0, spatial);
     if (isCrit) {
-      setTimeout(() => this.beep(640, 0.07, 'triangle', 0.055, 860), 35);
+      this.beepAt(this.jitter(640), 0.07, 'triangle', 0.055, 860, 0.035, spatial);
     }
   }
 
-  playCook(): void {
+  playCook(spatial?: SpatialCoords): void {
+    if (!this.canPlay('cook', 50)) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
+    const { pan, atten } = computeSpatialMix(spatial);
     const now = ctx.currentTime;
     const noise = ctx.createBufferSource();
     noise.buffer = this.getNoiseBuffer(ctx);
@@ -332,84 +494,76 @@ class RetroAudio {
     filter.type = 'highpass';
     filter.frequency.setValueAtTime(2200, now);
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.setValueAtTime(Math.max(0.002, 0.045 * atten), now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
     noise.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.getOutputNode(ctx, pan));
     noise.start(now);
     noise.stop(now + 0.12);
-    setTimeout(() => this.beep(587, 0.1, 'sine', 0.055, 784), 60);
+    this.beepAt(587, 0.1, 'sine', 0.055, 784, 0.06, spatial);
   }
 
   playQuestAccept(): void {
-    this.beep(440, 0.08, 'triangle', 0.06);
-    setTimeout(() => this.beep(554, 0.09, 'triangle', 0.06), 75);
-    setTimeout(() => this.beep(659, 0.14, 'triangle', 0.07), 150);
+    this.beepAt(440, 0.08, 'triangle', 0.06, undefined, 0);
+    this.beepAt(554, 0.09, 'triangle', 0.06, undefined, 0.075);
+    this.beepAt(659, 0.14, 'triangle', 0.07, undefined, 0.15);
   }
 
   playQuestComplete(): void {
     const notes = [523, 659, 784, 1046];
     notes.forEach((freq, idx) => {
-      setTimeout(() => {
-        this.beep(freq, idx === notes.length - 1 ? 0.28 : 0.11, 'triangle', 0.08);
-      }, idx * 95);
+      this.beepAt(freq, idx === notes.length - 1 ? 0.28 : 0.11, 'triangle', 0.08, undefined, idx * 0.095);
     });
   }
 
   /**
-   * Diablo/OSRS-inspired rarity chime when Rare, Epic, or Mythic loot drops on the ground.
+   * Rare / Epic / Mythic ground drop arpeggio chime scheduled accurately on the Web Audio clock.
    */
   playLootBeamChime(rarity: 'rare' | 'epic' | 'mythic'): void {
     if (rarity === 'mythic') {
       const notes = [587.3, 880, 1174.7, 1568, 1760];
       notes.forEach((freq, idx) => {
-        setTimeout(() => {
-          this.beep(freq, idx === notes.length - 1 ? 0.42 : 0.14, 'sine', 0.075);
-          if (idx === 0 || idx === notes.length - 1) {
-            this.beep(freq * 0.5, 0.26, 'triangle', 0.045);
-          }
-        }, idx * 70);
+        const delay = idx * 0.07;
+        this.beepAt(freq, idx === notes.length - 1 ? 0.42 : 0.14, 'sine', 0.075, undefined, delay);
+        if (idx === 0 || idx === notes.length - 1) {
+          this.beepAt(freq * 0.5, 0.26, 'triangle', 0.045, undefined, delay);
+        }
       });
     } else if (rarity === 'epic') {
       const notes = [523.3, 784, 1046.5, 1318.5];
       notes.forEach((freq, idx) => {
-        setTimeout(() => {
-          this.beep(freq, idx === notes.length - 1 ? 0.28 : 0.1, 'triangle', 0.065);
-        }, idx * 65);
+        this.beepAt(freq, idx === notes.length - 1 ? 0.28 : 0.1, 'triangle', 0.065, undefined, idx * 0.065);
       });
     } else {
-      this.beep(659.3, 0.09, 'triangle', 0.052);
-      setTimeout(() => this.beep(987.8, 0.16, 'sine', 0.055), 65);
+      this.beepAt(659.3, 0.09, 'triangle', 0.052, undefined, 0);
+      this.beepAt(987.8, 0.16, 'sine', 0.055, undefined, 0.065);
     }
   }
 
   playMountToggle(mounting: boolean): void {
     if (mounting) {
-      this.beep(293.7, 0.07, 'triangle', 0.06, 392);
-      setTimeout(() => this.beep(440, 0.09, 'triangle', 0.065, 587.3), 65);
-      setTimeout(() => this.beep(587.3, 0.14, 'sine', 0.06), 135);
+      this.beepAt(293.7, 0.07, 'triangle', 0.06, 392, 0);
+      this.beepAt(440, 0.09, 'triangle', 0.065, 587.3, 0.065);
+      this.beepAt(587.3, 0.14, 'sine', 0.06, undefined, 0.135);
     } else {
-      this.beep(440, 0.08, 'triangle', 0.055, 293.7);
-      setTimeout(() => this.beep(261.6, 0.1, 'triangle', 0.045, 196), 65);
+      this.beepAt(440, 0.08, 'triangle', 0.055, 293.7, 0);
+      this.beepAt(261.6, 0.1, 'triangle', 0.045, 196, 0.065);
     }
   }
 
   playEmotePop(): void {
-    this.beep(587.3, 0.055, 'sine', 0.045, 880);
+    this.beepAt(587.3, 0.055, 'sine', 0.045, 880);
   }
 
-  /**
-   * Soft harmonic chime when crossing between zones.
-   */
   playZoneTransition(): void {
-    this.beep(392, 0.14, 'sine', 0.028, 523.3);
+    this.beepAt(392, 0.14, 'sine', 0.028, 523.3);
   }
 
   playReadyCheckChime(): void {
-    this.beep(523.3, 0.09, 'triangle', 0.06);
-    setTimeout(() => this.beep(659.3, 0.09, 'triangle', 0.06), 85);
-    setTimeout(() => this.beep(784.0, 0.16, 'sine', 0.065), 170);
+    this.beepAt(523.3, 0.09, 'triangle', 0.06, undefined, 0);
+    this.beepAt(659.3, 0.09, 'triangle', 0.06, undefined, 0.085);
+    this.beepAt(784.0, 0.16, 'sine', 0.065, undefined, 0.17);
   }
 }
 

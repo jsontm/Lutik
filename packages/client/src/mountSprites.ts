@@ -1141,25 +1141,101 @@ export function getMountSeatLayout(mountId: MountId): MountSeatLayout {
   return MOUNT_SEAT_LAYOUTS[mountId] ?? MOUNT_SEAT_LAYOUTS.meadow_pony;
 }
 
-const mountCanvasCache = new Map<MountId, HTMLCanvasElement>();
+const mountCanvasCache = new Map<string, HTMLCanvasElement>();
 const mountUrlCache = new Map<MountId, string>();
 const emoteCanvasCache = new Map<string, HTMLCanvasElement>();
 const emoteUrlCache = new Map<string, string>();
 
-export function getMountSpriteCanvas(mountId: MountId): HTMLCanvasElement {
-  const existing = mountCanvasCache.get(mountId);
+function buildMountStrideRows(mountId: MountId, rows: string[]): string[] {
+  const h = rows.length;
+  const w = rows[0]?.length ?? 24;
+  const grid = rows.map((r) => r.split(''));
+
+  const shiftRowSegment = (rowIdx: number, colStart: number, colEnd: number, dx: number) => {
+    if (rowIdx < 0 || rowIdx >= h) return;
+    const orig = grid[rowIdx].slice();
+    for (let c = colStart; c <= colEnd && c < w; c++) {
+      grid[rowIdx][c] = '.';
+    }
+    for (let c = colStart; c <= colEnd && c < w; c++) {
+      const ch = orig[c];
+      if (ch === '.') continue;
+      const nc = c + dx;
+      if (nc >= 0 && nc < w) grid[rowIdx][nc] = ch;
+    }
+  };
+
+  if (mountId === 'rift_drake') {
+    // Wing-beat downstroke: drop wing tips on left half (cols 0..13, rows 0..5) down by 1-2px
+    const next = rows.map((r) => r.split(''));
+    for (let r = 0; r <= 5 && r < h; r++) {
+      for (let c = 0; c <= 13 && c < w; c++) {
+        next[r][c] = '.';
+      }
+    }
+    for (let r = 0; r <= 5 && r < h; r++) {
+      for (let c = 0; c <= 13 && c < w; c++) {
+        const ch = grid[r][c];
+        if (ch === '.') continue;
+        const nr = Math.min(h - 2, r + (c < 7 ? 2 : 1));
+        if (next[nr][c] === '.') next[nr][c] = ch;
+      }
+    }
+    // Slight claw kick on rows 11..14
+    for (let r = 11; r <= 14 && r < h; r++) {
+      const orig = next[r].slice();
+      for (let c = 5; c <= 15 && c < w; c++) next[r][c] = '.';
+      for (let c = 5; c <= 10 && c < w; c++) if (orig[c] !== '.') next[r][Math.max(0, c - 1)] = orig[c];
+      for (let c = 11; c <= 15 && c < w; c++) if (orig[c] !== '.') next[r][Math.min(w - 1, c + 1)] = orig[c];
+    }
+    return next.map((r) => r.join(''));
+  }
+
+  if (mountId === 'reef_turtle') {
+    // Flipper glide stroke on rows 11..14
+    for (let r = 11; r <= 14 && r < h; r++) {
+      shiftRowSegment(r, 1, 10, 1);
+      shiftRowSegment(r, 12, 22, -1);
+    }
+    return grid.map((r) => r.join(''));
+  }
+
+  if (mountId === 'sand_strider') {
+    // Alternating running bird stride on rows 12..16
+    for (let r = 12; r <= 16 && r < h; r++) {
+      shiftRowSegment(r, 3, 9, 2);
+      shiftRowSegment(r, 10, 17, -1);
+    }
+    return grid.map((r) => r.join(''));
+  }
+
+  // Quadruped gallop stride (meadow_pony, iron_ram, frost_stag, arena_charger):
+  // splay rear legs backward & front legs forward on rows 13..16
+  for (let r = 13; r <= 16 && r < h; r++) {
+    const step = r >= 15 ? 2 : 1;
+    shiftRowSegment(r, 4, 11, -step);
+    shiftRowSegment(r, 12, 21, step);
+  }
+  return grid.map((r) => r.join(''));
+}
+
+export function getMountSpriteCanvas(mountId: MountId, frame: 0 | 1 = 0): HTMLCanvasElement {
+  const frameIdx: 0 | 1 = frame === 1 ? 1 : 0;
+  const key = `${mountId}:${frameIdx}`;
+  const existing = mountCanvasCache.get(key);
   if (existing) return existing;
   const spec = MOUNT_SPRITE_SPECS[mountId] ?? MOUNT_SPRITE_SPECS.meadow_pony;
-  const canvas = bakeSprite(spec.rows, spec.palette);
+  const rows = frameIdx === 1 ? buildMountStrideRows(mountId, spec.rows) : spec.rows;
+  const canvas = bakeSprite(rows, spec.palette);
   applyPixelOutline(canvas, '#140f0c');
-  mountCanvasCache.set(mountId, canvas);
+  mountCanvasCache.set(key, canvas);
   return canvas;
 }
 
 export function getMountSpriteDataUrl(mountId: MountId): string {
   const existing = mountUrlCache.get(mountId);
   if (existing) return existing;
-  const url = getMountSpriteCanvas(mountId).toDataURL('image/png');
+  const url = getMountSpriteCanvas(mountId, 0).toDataURL('image/png');
   mountUrlCache.set(mountId, url);
   return url;
 }

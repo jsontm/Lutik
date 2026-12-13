@@ -537,12 +537,58 @@ function setActionBarName(barIdx: number, name: string): void {
   }
 }
 
+const DAY_NIGHT_STORAGE_KEY = 'lutik.settings.dayNightCycle';
+const UI_FONT_SCALE_STORAGE_KEY = 'lutik.settings.uiFontScale';
+
+function readDayNightPref(): boolean {
+  try {
+    return window.localStorage.getItem(DAY_NIGHT_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function setDayNightPref(enabled: boolean): void {
+  renderer.dayNightCycle = enabled;
+  try {
+    window.localStorage.setItem(DAY_NIGHT_STORAGE_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readUiFontScalePref(): 1 | 1.15 | 1.3 {
+  try {
+    const raw = Number(window.localStorage.getItem(UI_FONT_SCALE_STORAGE_KEY));
+    if (raw === 1.3) return 1.3;
+    if (raw === 1.15) return 1.15;
+  } catch {
+    // ignore storage errors
+  }
+  return 1;
+}
+
+let uiFontScale: 1 | 1.15 | 1.3 = readUiFontScalePref();
+
+function applyUiFontScale(scale: 1 | 1.15 | 1.3): void {
+  uiFontScale = scale;
+  document.documentElement.style.setProperty('--ui-font-scale', String(scale));
+  document.documentElement.style.fontSize = scale === 1 ? '' : `${(16 * scale).toFixed(1)}px`;
+  try {
+    window.localStorage.setItem(UI_FONT_SCALE_STORAGE_KEY, String(scale));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 renderer.showMinimap = readShowMinimapPref();
 renderer.showWeather = readShowWeatherPref();
+renderer.dayNightCycle = readDayNightPref();
 renderer.minimapScale = readMinimapScalePref();
 renderer.reducedScreenShake = readReducedShakePref();
 renderer.damageTextScale = readDamageTextScalePref();
 renderer.colorblindMode = readColorblindPref();
+applyUiFontScale(uiFontScale);
 gameScreen.classList.toggle('is-colorblind', renderer.colorblindMode);
 gameScreen.classList.toggle('is-left-handed', leftHandedHud);
 syncLobbyMinimapControls();
@@ -572,6 +618,7 @@ const hudPing = document.getElementById('hud-ping')!;
 const reconnectBanner = document.getElementById('reconnect-banner')!;
 const reconnectStatusText = document.getElementById('reconnect-status-text')!;
 const btnReconnectNow = document.getElementById('btn-reconnect-now') as HTMLButtonElement;
+const btnReconnectLobby = document.getElementById('btn-reconnect-lobby') as HTMLButtonElement | null;
 const btnLeavePq = document.getElementById('btn-leave-pq') as HTMLButtonElement;
 const btnZoom = document.getElementById('btn-zoom') as HTMLButtonElement;
 const btnSound = document.getElementById('btn-sound') as HTMLButtonElement;
@@ -3675,8 +3722,18 @@ function syncClassCardSelection(): void {
 
 // Connection health & automatic mobile/PWA resume reconciliation
 let wasReconnecting = false;
+let reconnectLobbyTimer: number | null = null;
+function clearReconnectLobbyTimer(): void {
+  if (reconnectLobbyTimer !== null) {
+    window.clearTimeout(reconnectLobbyTimer);
+    reconnectLobbyTimer = null;
+  }
+  if (btnReconnectLobby) btnReconnectLobby.hidden = true;
+}
+
 network.subscribeStatus((status, detail) => {
   if (status === 'reconnecting') {
+    const firstDrop = !wasReconnecting;
     wasReconnecting = true;
     renderer.connected = false;
     joystick.releaseStick();
@@ -3686,6 +3743,19 @@ network.subscribeStatus((status, detail) => {
       renderer.setLocalStick(0, 0);
     }
     reconnectBanner.hidden = false;
+    if (btnReconnectLobby) {
+      if (detail.attempt >= 3) {
+        btnReconnectLobby.hidden = false;
+      } else if (firstDrop && reconnectLobbyTimer === null) {
+        btnReconnectLobby.hidden = true;
+        reconnectLobbyTimer = window.setTimeout(() => {
+          reconnectLobbyTimer = null;
+          if (wasReconnecting && !reconnectBanner.hidden && btnReconnectLobby) {
+            btnReconnectLobby.hidden = false;
+          }
+        }, 8000);
+      }
+    }
     reconnectStatusText.textContent =
       detail.reason && detail.reason.toLowerCase().includes('network')
         ? detail.reason
@@ -3700,6 +3770,7 @@ network.subscribeStatus((status, detail) => {
   }
 
   if (status === 'connected') {
+    clearReconnectLobbyTimer();
     renderer.connected = true;
     reconnectBanner.hidden = true;
     const pingText = network.latencyMs > 0 ? `${network.latencyMs}ms` : 'Online';
@@ -3715,6 +3786,7 @@ network.subscribeStatus((status, detail) => {
   }
 
   if (status === 'disconnected') {
+    clearReconnectLobbyTimer();
     wasReconnecting = false;
     renderer.connected = true;
     reconnectBanner.hidden = true;
@@ -3889,6 +3961,9 @@ network.subscribe((msg: ServerMessage) => {
         renderGameWindow('chat');
       }
       for (const e of msg.events) {
+        const spatial = selfPlayer
+          ? { worldX: e.toX, worldY: e.toY, listenerX: selfPlayer.x, listenerY: selfPlayer.y }
+          : undefined;
         if (e.kind === 'levelup') {
           audio.playLevelUp();
           hapticNotify(true);
@@ -3896,21 +3971,21 @@ network.subscribe((msg: ServerMessage) => {
           audio.playLevelUp();
           hapticNotify(true);
         } else if (e.kind === 'crit') {
-          audio.playHit(true);
+          audio.playHit(true, spatial);
           hapticTap(true);
         } else if (e.kind === 'damage') {
-          audio.playHit(false);
+          audio.playHit(false, spatial);
         } else if (e.kind === 'block') {
-          audio.playShieldBlock();
+          audio.playShieldBlock(spatial);
           hapticTap(false);
         } else if (e.kind === 'dodge') {
           audio.playDodgeRoll();
         } else if (e.kind === 'blink') {
           audio.playBlink();
         } else if (e.kind === 'heal') {
-          audio.playHeal();
+          audio.playHeal(spatial);
         } else if (e.kind === 'loot' || e.kind === 'gold_pickup') {
-          audio.playLoot();
+          audio.playLoot(spatial);
           if (e.kind === 'gold_pickup' && (!e.targetPlayerId || e.targetPlayerId === selfPlayer?.id)) {
             const glintEls = [
               document.getElementById('dock-inventory'),
@@ -3924,14 +3999,22 @@ network.subscribe((msg: ServerMessage) => {
             }
           }
         } else if (e.kind === 'chop') {
-          audio.playChop(e.text?.includes('CRIT') ?? false);
+          audio.playChop(e.text?.includes('CRIT') ?? false, spatial);
         } else if (e.kind === 'splash') {
-          audio.playSplash();
+          audio.playSplash(spatial);
         } else if (e.kind === 'cook') {
-          audio.playCook();
+          audio.playCook(spatial);
         } else if (e.kind === 'warning') {
-          audio.playWarning();
-          hapticNotify(false);
+          const isBossTelegraph =
+            (e.radius !== undefined && e.radius >= 2.2) ||
+            /boss|slam|enrage|meteor|nova|breath|cataclysm|phase/i.test(e.text ?? '');
+          if (isBossTelegraph) {
+            audio.playBossWarning(spatial);
+            hapticNotify(true);
+          } else {
+            audio.playWarning(spatial);
+            hapticNotify(false);
+          }
         }
       }
       break;
@@ -4247,6 +4330,10 @@ const joystick = new DynamicJoystick({
           break;
         }
         network.send({ type: 'interact_npc', npcId: hit.npc.id });
+        break;
+      case 'pet':
+        renderer.triggerPetHeart(hit.ownerId, hit.petId);
+        audio.playPetChime();
         break;
       case 'player':
         showPlayerActionPopover(hit.player);
@@ -5326,6 +5413,14 @@ onInstantTap(btnReconnectNow, () => {
   network.retryNow();
 });
 
+if (btnReconnectLobby) {
+  onInstantTap(btnReconnectLobby, () => {
+    hapticTap(false);
+    clearReconnectLobbyTimer();
+    void returnToCharacterSelect();
+  });
+}
+
 onInstantTap(btnMenuToggle, () => {
   hapticTap(false);
   toggleOrFocusMenuDock();
@@ -6398,6 +6493,11 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     });
   }
 
+  if (openWindows.size === 0) {
+    const active = document.activeElement as HTMLElement | null;
+    preModalFocusEl = active && active !== document.body && !windowLayer.contains(active) ? active : null;
+  }
+  el.tabIndex = -1;
   openWindows.set(id, entry);
   windowLayer.appendChild(el);
   activeSurface = id;
@@ -6405,6 +6505,10 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   lastModalRenderSig = '';
   syncDockActiveStates();
   renderGameWindow(id);
+  const activeNow = document.activeElement as HTMLElement | null;
+  if (!activeNow || !el.contains(activeNow)) {
+    el.focus({ preventScroll: true });
+  }
   if (id === 'bank') {
     clearBankMultiSelection();
     if (!openWindows.has('inventory')) {
@@ -6423,6 +6527,8 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     if (id === 'skills') updateTutorialTracker();
   }
 }
+
+let preModalFocusEl: HTMLElement | null = null;
 
 function toggleGameWindow(id: ModalId): void {
   if (openWindows.has(id)) {
@@ -6487,6 +6593,14 @@ function closeGameWindow(id: ModalId, fromServer = false): void {
     activeSurface = 'menu';
   } else {
     activeSurface = nextTopId;
+  }
+  if (nextTopWin) {
+    nextTopWin.el.focus({ preventScroll: true });
+  } else if (openWindows.size === 0 && preModalFocusEl) {
+    if (preModalFocusEl.isConnected && !preModalFocusEl.hidden) {
+      preModalFocusEl.focus({ preventScroll: true });
+    }
+    preModalFocusEl = null;
   }
   syncDockActiveStates();
   if (isOnActiveTutorial()) {
@@ -6768,6 +6882,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     showMinimap: renderer.showMinimap,
     minimapScale: renderer.minimapScale,
     soundEnabled: audio.enabled,
+    sfxVolume: audio.volume,
     musicEnabled: music.enabled,
     musicVolume: music.volume,
     currentTrackTitle: track.title,
@@ -6775,8 +6890,10 @@ function buildModalContext(winId: ModalId): ModalContext {
     zoomLabel: btnZoom.textContent || '100%',
     hudLayoutPref,
     showWeather: renderer.showWeather,
+    dayNightCycle: renderer.dayNightCycle,
     reducedScreenShake: renderer.reducedScreenShake,
     damageTextScale: renderer.damageTextScale,
+    uiFontScale,
     colorblindMode: renderer.colorblindMode,
     leftHandedHud,
     showCombatMeter,
@@ -6909,12 +7026,20 @@ function buildModalContext(winId: ModalId): ModalContext {
       setShowWeatherPref(enabled);
       hapticTap(false);
     },
+    onToggleDayNightCycle: (enabled: boolean) => {
+      setDayNightPref(enabled);
+      hapticTap(false);
+    },
     onToggleReducedShake: (enabled: boolean) => {
       setReducedShakePref(enabled);
       hapticTap(false);
     },
     onChangeDamageTextScale: (scale: 'compact' | 'normal' | 'large') => {
       setDamageTextScalePref(scale);
+      hapticTap(false);
+    },
+    onChangeUiFontScale: (scale: 1 | 1.15 | 1.3) => {
+      applyUiFontScale(scale);
       hapticTap(false);
     },
     onToggleColorblindMode: (enabled: boolean) => {
@@ -6946,6 +7071,9 @@ function buildModalContext(winId: ModalId): ModalContext {
     onToggleSound: (enabled: boolean) => {
       audio.setEnabled(enabled);
       syncSoundButtons();
+    },
+    onChangeSfxVolume: (volume: number) => {
+      audio.setVolume(volume);
     },
     onToggleMusic: (enabled: boolean) => {
       music.setEnabled(enabled);
@@ -8707,4 +8835,13 @@ function showToast(text: string, tone: 'info' | 'success' | 'warning' | 'danger'
       el.remove();
     }, ttlMs)
   );
+}
+
+// Register lightweight offline app-shell Service Worker in production PWA builds
+if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // ignore service worker registration errors in embedded webviews
+    });
+  });
 }

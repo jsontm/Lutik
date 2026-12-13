@@ -459,6 +459,7 @@ export interface ModalContext {
   showMinimap: boolean;
   minimapScale: number;
   soundEnabled: boolean;
+  sfxVolume: number;
   musicEnabled: boolean;
   musicVolume: number;
   currentTrackTitle: string;
@@ -466,8 +467,10 @@ export interface ModalContext {
   zoomLabel: string;
   hudLayoutPref: 'auto' | 'compact' | 'desktop';
   showWeather: boolean;
+  dayNightCycle: boolean;
   reducedScreenShake: boolean;
   damageTextScale: 'compact' | 'normal' | 'large';
+  uiFontScale: 1 | 1.15 | 1.3;
   colorblindMode: boolean;
   leftHandedHud: boolean;
   showCombatMeter: boolean;
@@ -500,14 +503,17 @@ export interface ModalContext {
   onToggleSafeCharm: (checked: boolean) => void;
   onToggleMinimap: (enabled: boolean) => void;
   onToggleWeather: (enabled: boolean) => void;
+  onToggleDayNightCycle: (enabled: boolean) => void;
   onToggleReducedShake: (enabled: boolean) => void;
   onChangeDamageTextScale: (scale: 'compact' | 'normal' | 'large') => void;
+  onChangeUiFontScale: (scale: 1 | 1.15 | 1.3) => void;
   onToggleColorblindMode: (enabled: boolean) => void;
   onToggleLeftHandedHud: (enabled: boolean) => void;
   onToggleCombatMeter: (enabled: boolean) => void;
   onToggleTapGroundToWalk: (enabled: boolean) => void;
   onChangeMinimapScale: (scale: number) => void;
   onToggleSound: (enabled: boolean) => void;
+  onChangeSfxVolume: (volume: number) => void;
   onToggleMusic: (enabled: boolean) => void;
   onChangeMusicVolume: (volume: number) => void;
   onCycleZoom: () => void;

@@ -16434,6 +16434,42 @@ button {
   color: #bae6fd;
 }
 
+/* ===== Wave 3 M5: Accessibility (Reduced Motion & Focus) & Prolonged Disconnect Escape ===== */
+.reconnect-lobby-btn {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(252, 165, 165, 0.55);
+  background: rgba(127, 29, 29, 0.72);
+  color: #fee2e2;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.reconnect-lobby-btn:hover {
+  background: rgba(153, 27, 27, 0.88);
+}
+
+.rpg-window:focus {
+  outline: none;
+}
+
+.rpg-window:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 [hidden] {
   display: none !important;
 }
