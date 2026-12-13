@@ -103,6 +103,30 @@ export const PET_DEFS: Record<PetId, PetDef> = {
     accentColor: '#f43f5e',
     tagline: 'Mischievous horned hunter familiar pried from vanquished Superior Slayer Monsters.',
     sourceLabel: 'Rare Superior Slayer Monster Drop'
+  },
+  forge_sprite: {
+    id: 'forge_sprite',
+    name: 'Ember Forge Sprite',
+    rarity: 'mythic',
+    accentColor: '#f97316',
+    tagline: 'Tiny molten anvil spirit born from sparks while hammering masterwork alloys.',
+    sourceLabel: 'Rare Smithing Trophy Drop'
+  },
+  dewdrop_frog: {
+    id: 'dewdrop_frog',
+    name: 'Dewdrop Alchemy Frog',
+    rarity: 'mythic',
+    accentColor: '#4ade80',
+    tagline: 'Emerald apothecary frog wearing a tiny leaf crown, drawn to freshly brewed elixirs.',
+    sourceLabel: 'Rare Herblore Trophy Drop'
+  },
+  rune_owl: {
+    id: 'rune_owl',
+    name: 'Astral Rune Owl',
+    rarity: 'mythic',
+    accentColor: '#a78bfa',
+    tagline: 'Silent violet owl with glowing glyph eyes that perches beside attuned leyline altars.',
+    sourceLabel: 'Rare Runecrafting Trophy Drop'
   }
 };
 
@@ -116,6 +140,9 @@ export const PET_LIST: PetDef[] = [
   PET_DEFS.timber_beaver,
   PET_DEFS.quarry_golem,
   PET_DEFS.hearth_fox,
+  PET_DEFS.forge_sprite,
+  PET_DEFS.dewdrop_frog,
+  PET_DEFS.rune_owl,
   PET_DEFS.mini_rift_fiend,
   PET_DEFS.slayer_imp
 ];
@@ -129,6 +156,9 @@ export const PET_DROP_CHANCES = {
   woodcutting: 0.015,
   mining: 0.015,
   cooking: 0.012,
+  smithing: 0.015,
+  herblore: 0.015,
+  runecrafting: 0.015,
   boss: 0.12,
   superior: 0.18
 } as const;

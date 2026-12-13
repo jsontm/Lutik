@@ -13,7 +13,7 @@ import {
   getPortalSignpostPos,
   getZoneSignpostTheme,
   hasQuestUnlock,
-  INTERIOR_BLUEPRINTS,
+  ZONE_METADATA,
   isBoxWalkable,
   isValenholdTutorialStep,
   meetsLootRarityFilter,
@@ -32,6 +32,7 @@ import {
   type MonsterState,
   type NpcState,
   type ObeliskState,
+  type PetId,
   type PlayerState,
   type PortalState,
   type PqBonusChestState,
@@ -91,6 +92,9 @@ interface ActiveChatBubble {
   channel: 'global' | 'party' | 'guild';
   createdAt: number;
   durationMs: number;
+  wrappedLines?: string[];
+  wrappedFontSize?: number;
+  wrappedTextW?: number;
 }
 
 interface ActiveEmoteBubble {
@@ -109,9 +113,17 @@ interface AmbientBiomeParticle {
   color: string;
 }
 
+interface PetReactionState {
+  text: string;
+  createdAt: number;
+  durationMs: number;
+  hearts: Array<{ dx: number; dy: number; speed: number; delay: number }>;
+}
+
 export type TapPickResult =
   | { kind: 'monster'; monster: MonsterState }
   | { kind: 'npc'; npc: NpcState }
+  | { kind: 'pet'; petId: PetId; ownerId: string }
   | { kind: 'player'; player: PublicPlayer }
   | { kind: 'obelisk'; obelisk: ObeliskState }
   | { kind: 'shrine'; shrine: ShrineState }
@@ -129,6 +141,8 @@ export class WorldRenderer {
   private readonly smoothPos = new Map<string, VisualPos>();
   private readonly monsterMoveSpeed = new Map<string, number>();
   private readonly petTrailPos = new Map<string, VisualPos>();
+  private readonly petReactions = new Map<string, PetReactionState>();
+  private readonly playerIdleState = new Map<string, { x: number; y: number; since: number }>();
   private readonly locomotion = new Map<string, LocomotionTrack>();
   private readonly trails: TrailParticle[] = [];
   private readonly effects: ActiveVisualEffect[] = [];
@@ -189,6 +203,7 @@ export class WorldRenderer {
   public connected = true;
   public showMinimap = true;
   public showWeather = true;
+  public dayNightCycle = false;
   public minimapScale = 1.0;
   public reducedScreenShake = false;
   public damageTextScale: 'compact' | 'normal' | 'large' = 'normal';
@@ -550,6 +565,9 @@ export class WorldRenderer {
                       ? 920
                       : 850;
       this.effects.push({ ...ev, createdAt: now, durationMs });
+      if (this.effects.length > 120) {
+        this.effects.splice(0, this.effects.length - 120);
+      }
 
       // Tactile combat hit feel: micro camera shake + crisp spark burst on Crits & heavy AoE impacts!
       if (ev.kind === 'crit') {
@@ -567,6 +585,9 @@ export class WorldRenderer {
             createdAt: now,
             durationMs: 280
           });
+        }
+        if (this.trails.length > 160) {
+          this.trails.splice(0, this.trails.length - 160);
         }
       } else if (ev.kind === 'aoe' && (ev.radius ?? 0) >= 2.2) {
         this.triggerCameraShake(4.0, 175);
@@ -717,6 +738,35 @@ export class WorldRenderer {
     return cur;
   }
 
+  triggerPetHeart(ownerId: string, petId: PetId): void {
+    const PET_SPEECH: Record<PetId, string> = {
+      valen_pup: '*woof!*',
+      wheaten_terrier: '*arf!*',
+      balinese_cat: '*purr!*',
+      orange_cat: '*mrrp!*',
+      cornish_rex: '*purr!*',
+      silver_heron: '*chirp!*',
+      timber_beaver: '*chomp!*',
+      quarry_golem: '*clink!*',
+      hearth_fox: '*yip!*',
+      forge_sprite: '*crackle!*',
+      dewdrop_frog: '*ribbit!*',
+      rune_owl: '*hoot!*',
+      mini_rift_fiend: '*zzt!*',
+      slayer_imp: '*hehe!*'
+    };
+    this.petReactions.set(ownerId, {
+      text: PET_SPEECH[petId] ?? '*happy!*',
+      createdAt: performance.now(),
+      durationMs: 1700,
+      hearts: [
+        { dx: -9, dy: -6, speed: 24, delay: 0 },
+        { dx: 8, dy: -10, speed: 28, delay: 110 },
+        { dx: 0, dy: -4, speed: 32, delay: 220 }
+      ]
+    });
+  }
+
   pickAtScreen(clientX: number, clientY: number): TapPickResult | null {
     if (!this.map || !this.snapshot) return null;
     const ts = this.tileSize;
@@ -746,6 +796,18 @@ export class WorldRenderer {
       const cy = (npc.y + 0.5) * ts;
       if (Math.hypot(worldPxX - cx, worldPxY - cy) <= ts * 0.74) {
         return { kind: 'npc', npc };
+      }
+    }
+
+    // Tap your active follower pet to pet it!
+    if (this.self?.activePetId) {
+      const petPos = this.petTrailPos.get(this.self.id);
+      if (petPos) {
+        const pcx = (petPos.x + 0.47) * ts;
+        const pcy = (petPos.y + 0.65) * ts;
+        if (Math.hypot(worldPxX - pcx, worldPxY - pcy) <= ts * 0.52) {
+          return { kind: 'pet', petId: this.self.activePetId, ownerId: this.self.id };
+        }
       }
     }
 
@@ -1005,12 +1067,33 @@ export class WorldRenderer {
           ctx.fillRect(dx + ((x * 11 + y * 3) % (ts - 8)), dy + ((x * 5 + y * 13) % (ts - 6)), 6, 3);
         } else if (tile === 'water') {
           ctx.drawImage(tileAtlas.waterFrames[waterFrame], x * ts, y * ts, ts + 0.5, ts + 0.5);
+          // Subtle animated sunlight / moonlight reflection glint ripples
+          const phase = now / 900 + x * 0.73 + y * 1.19;
+          const glintAlpha = 0.12 + 0.1 * Math.sin(phase);
+          if (glintAlpha > 0.08) {
+            const dx = x * ts;
+            const dy = y * ts;
+            const shiftX = Math.round(Math.sin(phase * 0.8) * 3);
+            ctx.fillStyle = `rgba(224, 242, 254, ${glintAlpha.toFixed(2)})`;
+            ctx.fillRect(dx + 7 + shiftX, dy + Math.round(ts * 0.28), Math.round(ts * 0.28), 2);
+            ctx.fillRect(dx + Math.round(ts * 0.45) - shiftX, dy + Math.round(ts * 0.66), Math.round(ts * 0.22), 2);
+          }
           drawWaterBankEdge(x, y);
+        } else if (tile === 'lava_crack') {
+          const dx = x * ts;
+          const dy = y * ts;
+          const pulse = 0.45 + 0.55 * Math.sin(now / 430 + x * 1.3 + y * 0.85);
+          ctx.fillStyle = `rgba(251, 146, 60, ${(0.22 + pulse * 0.34).toFixed(2)})`;
+          ctx.fillRect(dx + Math.round(ts * 0.22), dy + Math.round(ts * 0.36), Math.round(ts * 0.54), 3);
+          ctx.fillRect(dx + Math.round(ts * 0.44), dy + Math.round(ts * 0.2), 3, Math.round(ts * 0.58));
+          ctx.fillStyle = `rgba(254, 240, 138, ${(0.18 + pulse * 0.42).toFixed(2)})`;
+          ctx.fillRect(dx + Math.round(ts * 0.34), dy + Math.round(ts * 0.42), Math.round(ts * 0.3), 2);
         }
       }
     }
 
     // 2. Animated Torch / Crystal Light Pools (frustum-culled cached glow sprites — zero per-frame gradient allocations!)
+    const dayNightNightWeight = this.getOutdoorNightWeight();
     const groundProps = isValenhold ? VALENHOLD_PROPS : INTERIOR_PROPS[this.map.id];
     if (groundProps) {
       const viewMinX = this.camX - viewW / 2;
@@ -1027,13 +1110,14 @@ export class WorldRenderer {
         [0.5, 'rgba(139, 92, 246, 0.18)'],
         [1, 'rgba(139, 92, 246, 0)']
       ]);
+      const nightRadiusBoost = 1 + dayNightNightWeight * 0.35;
       for (const prop of groundProps) {
         if (prop.groundLayer) continue;
         if (prop.kind === 'brazier') {
           const cx = (prop.x + 0.5) * ts;
           const cy = (prop.y + 0.72) * ts;
           const flicker = 0.92 + 0.08 * Math.sin(now / 110 + prop.x * 3);
-          const radius = ts * (this.map.isInterior ? 1.55 : 1.25) * flicker;
+          const radius = ts * (this.map.isInterior ? 1.55 : 1.25) * flicker * nightRadiusBoost;
           if (cx + radius < viewMinX || cx - radius > viewMaxX || cy + radius < viewMinY || cy - radius > viewMaxY) {
             continue;
           }
@@ -1042,7 +1126,7 @@ export class WorldRenderer {
           const cx = (prop.x + 0.5) * ts;
           const cy = (prop.y + 0.6) * ts;
           const pulse = 0.9 + 0.1 * Math.sin(now / 260 + prop.x * 2);
-          const radius = ts * (this.map.isInterior ? 1.65 : 1.25) * pulse;
+          const radius = ts * (this.map.isInterior ? 1.65 : 1.25) * pulse * nightRadiusBoost;
           if (cx + radius < viewMinX || cx - radius > viewMaxX || cy + radius < viewMinY || cy - radius > viewMaxY) {
             continue;
           }
@@ -1601,25 +1685,25 @@ export class WorldRenderer {
       ctx.save();
       ctx.globalAlpha = fadeAlpha * (isFriendly ? 1 : 0.45);
 
-      // Soft radiant ground fill
-      const grad = ctx.createRadialGradient(cx, cy, rPx * 0.15, cx, cy, rPx);
-      grad.addColorStop(0, `${aura.color}18`);
-      grad.addColorStop(0.7, `${aura.color}${isInside ? '38' : '24'}`);
-      grad.addColorStop(1, `${aura.color}0a`);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
-      ctx.fill();
+      // Soft radiant ground fill via cached glow sprite (zero per-frame gradient allocation!)
+      const auraGlow = this.getGlowSprite(`aura:${aura.color}:${isInside ? 1 : 0}`, [
+        [0, `${aura.color}18`],
+        [0.7, `${aura.color}${isInside ? '38' : '24'}`],
+        [1, `${aura.color}00`]
+      ]);
+      ctx.drawImage(auraGlow, cx - rPx, cy - rPx, rPx * 2, rPx * 2);
 
-      // Outer glowing rim
-      ctx.strokeStyle = aura.color;
-      ctx.lineWidth = isInside ? 3.2 : 2.2;
-      ctx.shadowColor = aura.color;
-      ctx.shadowBlur = isInside ? 12 : 6;
+      // Outer glowing rim (crisp soft halo + core stroke without expensive shadowBlur)
+      ctx.strokeStyle = `${aura.color}44`;
+      ctx.lineWidth = isInside ? 7.5 : 5.0;
       ctx.beginPath();
       ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.shadowBlur = 0;
+      ctx.strokeStyle = aura.color;
+      ctx.lineWidth = isInside ? 3.0 : 2.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+      ctx.stroke();
 
       // Rotating dashed sacred rune ring
       ctx.save();
@@ -2111,9 +2195,9 @@ export class WorldRenderer {
         // plus a tiny tappable building-themed signpost planted beside the doorway.
         let indoorQuestBadge: 'turnin' | 'available' | null = null;
         if (this.self) {
-          const interiorBp = INTERIOR_BLUEPRINTS[portal.targetZoneId];
-          if (interiorBp) {
-            for (const indoorNpc of interiorBp.map.npcs) {
+          const interiorMeta = ZONE_METADATA[portal.targetZoneId];
+          if (interiorMeta) {
+            for (const indoorNpc of interiorMeta.npcs) {
               const marker = getNpcQuestMarker(this.self, indoorNpc.id);
               if (marker === 'turnin') {
                 indoorQuestBadge = 'turnin';
@@ -2480,18 +2564,20 @@ export class WorldRenderer {
             ? 'tree_birch'
             : node.tierId === 'willow_tree'
               ? 'tree_willow'
-              : node.tierId === 'elderwood_tree'
+              : node.tierId === 'elderwood_tree' || node.tierId === 'ashen_tree'
                 ? 'tree_elderwood'
                 : 'tree_oak';
         const spriteImg = this.atlas.objects.get(isDepleted ? 'tree_stump' : speciesKey);
         const labelColor =
-          node.tierId === 'elderwood_tree'
-            ? '#d6a6ff'
-            : node.tierId === 'willow_tree'
-              ? '#78e3ad'
-              : node.tierId === 'birch_tree'
-                ? '#e8f582'
-                : '#a6e68a';
+          node.tierId === 'ashen_tree'
+            ? '#fb923c'
+            : node.tierId === 'elderwood_tree'
+              ? '#d6a6ff'
+              : node.tierId === 'willow_tree'
+                ? '#78e3ad'
+                : node.tierId === 'birch_tree'
+                  ? '#e8f582'
+                  : '#a6e68a';
 
         yItems.push({
           sortY: (node.y + 0.96) * ts,
@@ -2664,15 +2750,17 @@ export class WorldRenderer {
       } else if (node.kind === 'herb_patch') {
         const isDepleted = node.depletedUntil > serverNowForNodes || node.hp <= 0;
         const herbColor =
-          node.tierId === 'frostbloom_patch'
-            ? '#67e8f9'
-            : node.tierId === 'saffron_patch'
-              ? '#facc15'
-              : node.tierId === 'emberroot_patch'
-                ? '#fb923c'
-                : node.tierId === 'moonpetal_patch'
-                  ? '#7dd3fc'
-                  : '#86efac';
+          node.tierId === 'emberbloom_patch'
+            ? '#f97316'
+            : node.tierId === 'frostbloom_patch'
+              ? '#67e8f9'
+              : node.tierId === 'saffron_patch'
+                ? '#facc15'
+                : node.tierId === 'emberroot_patch'
+                  ? '#fb923c'
+                  : node.tierId === 'moonpetal_patch'
+                    ? '#7dd3fc'
+                    : '#86efac';
         yItems.push({
           sortY: (node.y + 0.88) * ts,
           draw: () => {
@@ -3555,13 +3643,13 @@ export class WorldRenderer {
           ctx.lineTo(5.2, -5.2);
           ctx.lineTo(9, -2.5);
           ctx.closePath();
-          ctx.shadowColor = isActivelyAttacking ? 'rgba(255, 92, 56, 0.7)' : 'rgba(255, 213, 79, 0.65)';
-          ctx.shadowBlur = 7;
-          ctx.strokeStyle = '#140f0a';
-          ctx.lineWidth = 3.6;
+          ctx.strokeStyle = isActivelyAttacking ? 'rgba(255, 92, 56, 0.45)' : 'rgba(255, 213, 79, 0.42)';
+          ctx.lineWidth = 6.2;
           ctx.lineJoin = 'round';
           ctx.stroke();
-          ctx.shadowBlur = 0;
+          ctx.strokeStyle = '#140f0a';
+          ctx.lineWidth = 3.4;
+          ctx.stroke();
           ctx.fillStyle = chevFill;
           ctx.fill();
           ctx.restore();
@@ -3683,7 +3771,15 @@ export class WorldRenderer {
         ? py - 8 - Math.sin(now / 280 + vp.x) * 2.6 - (isMoving ? 1.8 : 0)
         : py;
 
-      // Render active Follower Pet (OSRS trophy companion / Valen Pup) trotting smoothly behind the player!
+      // Track player idle duration for companion idle sit / nap pose
+      let idleTrack = this.playerIdleState.get(p.id);
+      if (!idleTrack || Math.hypot(vp.x - idleTrack.x, vp.y - idleTrack.y) > 0.08 || isMoving || isAttackAnim) {
+        idleTrack = { x: vp.x, y: vp.y, since: now };
+        this.playerIdleState.set(p.id, idleTrack);
+      }
+      const isPlayerIdleLong = now - idleTrack.since > 6000;
+
+      // Render active Follower Pet trotting smoothly behind the player (with idle curl/nap & tap-to-pet hearts!)
       const activePetId = isSelf ? (this.self.activePetId ?? p.activePetId) : p.activePetId;
       if (activePetId) {
         const followOffX = (p.dir === 'left' ? 0.72 : -0.72);
@@ -3702,30 +3798,109 @@ export class WorldRenderer {
         const petDx = targetPetX - petPos.x;
         const petDist = Math.hypot(petDx, targetPetY - petPos.y);
         const petFaceLeft = Math.abs(petDx) > 0.04 ? petDx < 0 : p.dir === 'left';
-        const isFloatPet = activePetId === 'mini_rift_fiend' || activePetId === 'slayer_imp';
-        const petBob = isFloatPet
-          ? Math.sin(now / 210 + petPos.x) * 3.2 + 4
-          : petDist > 0.08
-            ? Math.abs(Math.sin(now / 95 + petPos.x * 2)) * 3.8
-            : Math.sin(now / 360 + petPos.x) * 0.9;
+        const isFloatPet = activePetId === 'mini_rift_fiend' || activePetId === 'slayer_imp' || activePetId === 'forge_sprite';
+
+        let reaction = this.petReactions.get(p.id) ?? null;
+        if (reaction && now - reaction.createdAt >= reaction.durationMs) {
+          this.petReactions.delete(p.id);
+          reaction = null;
+        }
+        const isExcited = Boolean(reaction && now - reaction.createdAt < 1050);
+        const isNapping = !isFloatPet && !isExcited && isPlayerIdleLong && petDist <= 0.1;
+
+        const petBob = isExcited
+          ? Math.abs(Math.sin((now - reaction!.createdAt) / 95)) * 7.5
+          : isFloatPet
+            ? Math.sin(now / 210 + petPos.x) * 3.2 + 4
+            : isNapping
+              ? Math.sin(now / 650 + petPos.x) * 0.6
+              : petDist > 0.08
+                ? Math.abs(Math.sin(now / 95 + petPos.x * 2)) * 3.8
+                : Math.sin(now / 360 + petPos.x) * 0.9;
         const petCanvas = getPetSpriteCanvas(activePetId);
-        const petDrawX = petPos.x * ts + ts * 0.16;
-        const petDrawY = petPos.y * ts + ts * 0.34 - petBob;
         const petSize = Math.round(ts * 0.62);
+        const petDrawX = petPos.x * ts + ts * 0.16;
+        const petDrawY = petPos.y * ts + ts * 0.34 - petBob + (isNapping ? 3 : 0);
+        const capturedReaction = reaction;
         yItems.push({
           sortY: (petPos.y + 0.94) * ts,
           draw: () => {
-            this.drawShadow(ctx, petDrawX + petSize / 2, petPos.y * ts + ts * 0.94, ts * 0.19);
+            this.drawShadow(ctx, petDrawX + petSize / 2, petPos.y * ts + ts * 0.94, ts * (isNapping ? 0.22 : 0.19));
             ctx.save();
             ctx.imageSmoothingEnabled = false;
+            const scaleY = isNapping ? 0.85 : 1;
+            const drawH = Math.round(petSize * scaleY);
+            const drawTop = petDrawY + (petSize - drawH);
             if (petFaceLeft) {
-              ctx.translate(petDrawX + petSize, petDrawY);
+              ctx.translate(petDrawX + petSize, drawTop);
               ctx.scale(-1, 1);
-              ctx.drawImage(petCanvas, 0, 0, petSize, petSize);
+              ctx.drawImage(petCanvas, 0, 0, petSize, drawH);
             } else {
-              ctx.drawImage(petCanvas, petDrawX, petDrawY, petSize, petSize);
+              ctx.drawImage(petCanvas, petDrawX, drawTop, petSize, drawH);
             }
             ctx.restore();
+
+            // Subtle floating 'z' indicator when resting/napping idle
+            if (isNapping) {
+              const zPhase = (now / 1400) % 1;
+              const zAlpha = Math.sin(zPhase * Math.PI) * 0.78;
+              if (zAlpha > 0.08) {
+                ctx.save();
+                ctx.globalAlpha = zAlpha;
+                ctx.font = '700 10px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#bae6fd';
+                ctx.fillText(zPhase > 0.5 ? 'Z' : 'z', petDrawX + petSize * 0.72 + Math.sin(zPhase * 6) * 2, drawTop - 2 - zPhase * 12);
+                ctx.restore();
+              }
+            }
+
+            // Tap-to-pet pixel hearts + charming species reaction bubble!
+            if (capturedReaction) {
+              const elapsed = now - capturedReaction.createdAt;
+              const centerX = petDrawX + petSize / 2;
+              for (const h of capturedReaction.hearts) {
+                const he = elapsed - h.delay;
+                if (he < 0 || he > 1100) continue;
+                const ht = he / 1100;
+                const hx = Math.round(centerX + h.dx + Math.sin(ht * 6) * 2.5);
+                const hy = Math.round(drawTop + h.dy - ht * h.speed);
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, 1 - ht * 1.05);
+                ctx.fillStyle = '#fb7185';
+                ctx.fillRect(hx - 3, hy - 2, 2, 2);
+                ctx.fillRect(hx + 1, hy - 2, 2, 2);
+                ctx.fillRect(hx - 4, hy, 8, 2);
+                ctx.fillRect(hx - 3, hy + 2, 6, 2);
+                ctx.fillRect(hx - 1, hy + 4, 2, 2);
+                ctx.fillStyle = '#ffe4e6';
+                ctx.fillRect(hx - 2, hy - 1, 1, 1);
+                ctx.restore();
+              }
+              const bAlpha = elapsed > capturedReaction.durationMs - 320
+                ? Math.max(0, (capturedReaction.durationMs - elapsed) / 320)
+                : 1;
+              if (bAlpha > 0.05) {
+                ctx.save();
+                ctx.globalAlpha = bAlpha;
+                ctx.font = '700 10px "Inter", sans-serif';
+                const tw = Math.ceil(ctx.measureText(capturedReaction.text).width);
+                const bw = tw + 10;
+                const bh = 16;
+                const bx = Math.round(centerX - bw / 2);
+                const by = Math.round(drawTop - 22);
+                ctx.fillStyle = 'rgba(20, 16, 12, 0.88)';
+                ctx.strokeStyle = '#fb7185';
+                ctx.lineWidth = 1.2;
+                ctx.fillRect(bx, by, bw, bh);
+                ctx.strokeRect(bx, by, bw, bh);
+                ctx.fillStyle = '#ffe4e6';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(capturedReaction.text, centerX, by + bh / 2);
+                ctx.restore();
+              }
+            }
           }
         });
       }
@@ -4217,7 +4392,15 @@ export class WorldRenderer {
             const gallopBob = isMoving
               ? Math.abs(Math.sin(now / 88 + vp.x * 2.4)) * 3.6
               : Math.sin(now / 380 + vp.x) * 1.1;
-            const mountCanvas = getMountSpriteCanvas(activeMount.id);
+            const mountFrame: 0 | 1 =
+              activeMount.id === 'rift_drake'
+                ? Math.floor(now / (isMoving ? 150 : 280)) % 2 === 1
+                  ? 1
+                  : 0
+                : isMoving && Math.floor(now / 150) % 2 === 1
+                  ? 1
+                  : 0;
+            const mountCanvas = getMountSpriteCanvas(activeMount.id, mountFrame);
             const seat = getMountSeatLayout(activeMount.id);
             const mountW = Math.round(ts * seat.scale);
             const mountH = Math.round(mountW * (mountCanvas.height / Math.max(1, mountCanvas.width)));
@@ -4379,6 +4562,41 @@ export class WorldRenderer {
             ctx.rotate(-0.55 + swingPhase * 0.55);
             const axeSz = Math.round(ts * 0.58);
             ctx.drawImage(axeSprite, -axeSz * 0.25, -axeSz * 0.75, axeSz, axeSz);
+            ctx.restore();
+          }
+
+          // Live Herblore / Runecrafting circular progress ring around active node!
+          if (
+            (p.activeSkill === 'herblore' || p.activeSkill === 'runecrafting') &&
+            typeof p.skillTargetX === 'number' &&
+            typeof p.skillTargetY === 'number'
+          ) {
+            const isHerblore = p.activeSkill === 'herblore';
+            const ringColor = isHerblore ? '#4ade80' : '#c084fc';
+            const glowColor = isHerblore ? 'rgba(74, 222, 128, 0.28)' : 'rgba(192, 132, 252, 0.3)';
+            const targetCx = (p.skillTargetX + 0.5) * ts;
+            const targetCy = (p.skillTargetY + 0.54) * ts;
+            const cycleProgress = ((now / 1350) % 1);
+            const ringR = ts * 0.44;
+            ctx.save();
+            ctx.strokeStyle = glowColor;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(targetCx, targetCy, ringR, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.strokeStyle = ringColor;
+            ctx.lineWidth = 2.6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(targetCx, targetCy, ringR, -Math.PI / 2, -Math.PI / 2 + cycleProgress * Math.PI * 2);
+            ctx.stroke();
+
+            const tipAng = -Math.PI / 2 + cycleProgress * Math.PI * 2;
+            ctx.fillStyle = '#fef9c3';
+            ctx.beginPath();
+            ctx.arc(targetCx + Math.cos(tipAng) * ringR, targetCy + Math.sin(tipAng) * ringR, 2.6, 0, Math.PI * 2);
+            ctx.fill();
             ctx.restore();
           }
         }
@@ -4736,11 +4954,100 @@ export class WorldRenderer {
 
     ctx.restore();
 
+    this.drawDayNightAtmosphere(ctx, viewW, viewH, now);
     this.drawAmbientBiomeParticles(ctx, viewW, viewH, now, dtSec);
     this.drawValenholdTourCompassPointer(ctx, viewW, viewH, ts, now, selfPos);
 
     if (this.showMinimap) {
       this.renderMinimap(ctx, viewW, viewH);
+    }
+  }
+
+  private getOutdoorNightWeight(): number {
+    if (!this.dayNightCycle || !this.map || this.map.isInterior) return 0;
+    const id = this.map.id;
+    if (
+      id.startsWith('pq_') ||
+      id.startsWith('rift_') ||
+      id.startsWith('trial_') ||
+      id.startsWith('crypt') ||
+      id.includes('caldera') ||
+      id === 'sanctum'
+    ) {
+      return 0;
+    }
+    // 24-minute smooth real-time cycle: 0.00-0.12 dawn, 0.12-0.58 day, 0.58-0.74 dusk, 0.74-1.00 night
+    const phase = ((Date.now() / 1000) % 1440) / 1440;
+    if (phase >= 0.74) return Math.min(1, (phase - 0.74) / 0.08);
+    if (phase < 0.06) return Math.max(0, 1 - phase / 0.06);
+    if (phase >= 0.64 && phase < 0.74) return ((phase - 0.64) / 0.1) * 0.5;
+    return 0;
+  }
+
+  private drawDayNightAtmosphere(
+    ctx: CanvasRenderingContext2D,
+    viewW: number,
+    viewH: number,
+    now: number
+  ): void {
+    if (!this.dayNightCycle || !this.map || this.map.isInterior) return;
+    const id = this.map.id;
+    if (
+      id.startsWith('pq_') ||
+      id.startsWith('rift_') ||
+      id.startsWith('trial_') ||
+      id.startsWith('crypt') ||
+      id.includes('caldera') ||
+      id === 'sanctum'
+    ) {
+      return;
+    }
+    const phase = ((Date.now() / 1000) % 1440) / 1440;
+    let tint: string | null = null;
+    let fireflyAlpha = 0;
+
+    if (phase < 0.12) {
+      // Dawn: soft rose-gold morning warmth
+      const w = Math.sin((phase / 0.12) * Math.PI);
+      tint = `rgba(255, 178, 108, ${(0.08 * w).toFixed(3)})`;
+    } else if (phase >= 0.58 && phase < 0.74) {
+      // Golden dusk
+      const t = (phase - 0.58) / 0.16;
+      const w = Math.sin(t * Math.PI);
+      tint = `rgba(235, 118, 62, ${(0.14 * w).toFixed(3)})`;
+      fireflyAlpha = Math.max(0, (t - 0.4) * 0.8);
+    } else if (phase >= 0.74) {
+      // Moonlit twilight / starlit night
+      const t = Math.min(1, (phase - 0.74) / 0.08);
+      const fadeOut = phase > 0.94 ? (1 - phase) / 0.06 : 1;
+      const w = t * fadeOut;
+      tint = `rgba(14, 24, 58, ${(0.28 * w).toFixed(3)})`;
+      fireflyAlpha = 0.85 * w;
+    }
+
+    if (tint) {
+      ctx.save();
+      ctx.fillStyle = tint;
+      ctx.fillRect(0, 0, viewW, viewH);
+      ctx.restore();
+    }
+
+    // Gentle warm golden fireflies drifting over outdoor zones at dusk & night
+    if (fireflyAlpha > 0.08 && this.showWeather) {
+      ctx.save();
+      const count = 14;
+      for (let i = 0; i < count; i++) {
+        const seed = i * 97.3;
+        const fx = ((Math.sin(now / 4200 + seed) * 0.5 + 0.5) * viewW + ((i * 73) % Math.max(1, viewW))) % Math.max(1, viewW);
+        const fy = ((Math.cos(now / 3600 + seed * 1.3) * 0.5 + 0.5) * viewH + ((i * 59) % Math.max(1, viewH))) % Math.max(1, viewH);
+        const blink = 0.35 + 0.65 * Math.max(0, Math.sin(now / 520 + seed));
+        ctx.globalAlpha = fireflyAlpha * blink;
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(Math.round(fx), Math.round(fy), 2, 2);
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.35)';
+        ctx.fillRect(Math.round(fx) - 1, Math.round(fy) - 1, 4, 4);
+      }
+      ctx.restore();
     }
   }
 
@@ -5465,8 +5772,11 @@ export class WorldRenderer {
     let boardRightX = bx + r(5.4);
 
     if (isSelected) {
-      ctx.shadowColor = pal.selectGlow;
-      ctx.shadowBlur = 7;
+      const signGlow = this.getGlowSprite(`sign:${pal.selectGlow}`, [
+        [0, `${pal.selectGlow}66`],
+        [1, `${pal.selectGlow}00`]
+      ]);
+      ctx.drawImage(signGlow, bx - r(11), boardTop - r(5.5), r(22), boardH + r(11));
     }
 
     if (direction === 'east' || direction === 'west') {
@@ -5488,7 +5798,6 @@ export class WorldRenderer {
       ctx.lineTo(tailX - dir * r(0.7), boardTop + boardH + r(0.7));
       ctx.closePath();
       ctx.fill();
-      ctx.shadowBlur = 0;
 
       // Primary plank face
       ctx.fillStyle = pal.boardFace;
@@ -5554,7 +5863,6 @@ export class WorldRenderer {
       // Outline (glowing rim when selected)
       ctx.fillStyle = isSelected ? pal.selectGlow : pal.outline;
       ctx.fillRect(bl - r(0.7), boardTop - r(0.7), bw + r(1.4), boardH + r(1.4));
-      ctx.shadowBlur = 0;
 
       // Board body + bevels
       ctx.fillStyle = pal.boardFace;
@@ -6007,14 +6315,16 @@ export class WorldRenderer {
     const bl = bx - Math.round(bw / 2);
 
     if (isSelected) {
-      ctx.shadowColor = pal.selectGlow;
-      ctx.shadowBlur = 7;
+      const signGlow = this.getGlowSprite(`sign:${pal.selectGlow}`, [
+        [0, `${pal.selectGlow}66`],
+        [1, `${pal.selectGlow}00`]
+      ]);
+      ctx.drawImage(signGlow, bx - r(11), boardTop - r(5.5), r(22), boardH + r(11));
     }
 
     // Outline (glowing rim when selected)
     ctx.fillStyle = isSelected ? pal.selectGlow : pal.outline;
     ctx.fillRect(bl - r(0.7), boardTop - r(0.7), bw + r(1.4), boardH + r(1.4));
-    ctx.shadowBlur = 0;
 
     // Board body + top sunlight bevel + lower shade
     ctx.fillStyle = pal.boardFace;
@@ -6227,15 +6537,21 @@ export class WorldRenderer {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.font = `700 ${fontSize}px "JetBrains Mono", monospace`;
-    const lines = this.wrapChatText(ctx, bubble.text, maxTextW, 3);
+    let lines = bubble.wrappedLines;
+    let textW = bubble.wrappedTextW ?? 0;
+    if (!lines || bubble.wrappedFontSize !== fontSize) {
+      lines = this.wrapChatText(ctx, bubble.text, maxTextW, 3);
+      textW = 0;
+      for (const line of lines) {
+        textW = Math.max(textW, ctx.measureText(line).width);
+      }
+      bubble.wrappedLines = lines;
+      bubble.wrappedFontSize = fontSize;
+      bubble.wrappedTextW = textW;
+    }
     if (lines.length === 0) {
       ctx.restore();
       return;
-    }
-
-    let textW = 0;
-    for (const line of lines) {
-      textW = Math.max(textW, ctx.measureText(line).width);
     }
     const boxW = Math.max(40, Math.ceil(textW) + padX * 2);
     const boxH = lines.length * lineH + padY * 2 - 2;
@@ -7225,6 +7541,9 @@ export class WorldRenderer {
           if (variants && variants.length > 0) {
             const tileImg = variants[hash2d(x, y, 17) % variants.length];
             cctx.drawImage(tileImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
+          }
+          if (groundTile === 'lava_crack') {
+            this.terrainAnimatedTiles.push({ x, y, tile: 'lava_crack' });
           }
         }
 

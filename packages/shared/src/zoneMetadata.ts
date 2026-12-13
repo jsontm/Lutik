@@ -1,0 +1,519 @@
+import type { NpcState, PortalRect, PortalState, TileType, ZoneMapData } from './types.js';
+
+export interface ZoneNpcMetadata {
+  id: string;
+  name: string;
+  role: NpcState['role'];
+}
+
+export interface ZoneMetadataEntry {
+  id: string;
+  name: string;
+  subtitle: string;
+  isSafeZone: boolean;
+  isInterior: boolean;
+  npcs: ZoneNpcMetadata[];
+}
+
+export const TUTORIAL_ISLAND_ZONE_ID = 'tutorial_island';
+export const PLAYER_SPEED_TILES_PER_SEC = 2.24;
+export const VALENHOLD_HARBOR_SPAWN = { x: 7, y: 28 } as const;
+
+export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
+  valenhold: {
+    id: 'valenhold',
+    name: 'Valenhold Haven',
+    subtitle: 'Grand Capital • Royal Bank, Forge, Pet Sanctuary, Library & Class Halls',
+    isSafeZone: true,
+    isInterior: false,
+    npcs: [
+      { id: 'npc_pq', name: 'Lyra the Gatekeeper', role: 'pq_guide' },
+      { id: 'npc_healer', name: 'Sister Elara', role: 'healer' },
+      { id: 'npc_slayer', name: 'Vex the Slayer Master', role: 'slayer_master' },
+      { id: 'npc_stylist', name: 'Mira the Royal Stylist', role: 'stylist' },
+      { id: 'npc_exchange', name: 'Clerk Aurelia (Grand Exchange)', role: 'exchange_clerk' },
+      { id: 'npc_merchant', name: 'Bram the Quartermaster', role: 'merchant' }
+    ]
+  },
+  mirrorlake: {
+    id: 'mirrorlake',
+    name: 'Mirrorlake Shores',
+    subtitle: 'Peaceful Zone • Fishing Piers & Lakeside Hearth',
+    isSafeZone: true,
+    isInterior: false,
+    npcs: [{ id: 'npc_angler', name: 'Old Barnaby the Angler', role: 'skilling_vendor' }]
+  },
+  whisperwood: {
+    id: 'whisperwood',
+    name: 'Whisperwood Grove',
+    subtitle: 'Peaceful Zone • Timber Groves & Woodcutter Camp',
+    isSafeZone: true,
+    isInterior: false,
+    npcs: [{ id: 'npc_woodsman', name: 'Forester Rowan', role: 'skilling_vendor' }]
+  },
+  ironpeak: {
+    id: 'ironpeak',
+    name: 'Ironpeak Quarry',
+    subtitle: 'Peaceful Zone • Ore Veins, Rune Essence & Smithing Anvil',
+    isSafeZone: true,
+    isInterior: false,
+    npcs: [{ id: 'npc_miner', name: 'Master Miner Torin', role: 'miner' }]
+  },
+  starlight_cove: {
+    id: 'starlight_cove',
+    name: 'Starlight Cove',
+    subtitle: 'Quest-Unlocked Sanctuary • Deep Waters & Ancient Elderwoods',
+    isSafeZone: true,
+    isInterior: false,
+    npcs: []
+  },
+  meadows: {
+    id: 'meadows',
+    name: 'Whispering Meadows',
+    subtitle: 'Beginner Hunting Grounds • Lv. 1–2',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: []
+  },
+  briarwood_thicket: {
+    id: 'briarwood_thicket',
+    name: 'Briarwood Thicket',
+    subtitle: 'Thorny Woodland • Lv. 3–4 Timber Wolves, Briar Spiders & Brutes',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: []
+  },
+  goblin_outpost: {
+    id: 'goblin_outpost',
+    name: 'Goblin Outpost',
+    subtitle: 'Raider Stockade • Lv. 5–6 Goblin Footmen & Raiders',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: []
+  },
+  sunken_catacombs: {
+    id: 'sunken_catacombs',
+    name: 'Sunken Catacombs',
+    subtitle: 'Undead Crypt Dungeon • Lv. 7–9 Skeleton Swordsmen, Crypt Guards & Archers',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: []
+  },
+  ruins: {
+    id: 'ruins',
+    name: 'Ashen Ruins',
+    subtitle: '1st Job Battlegrounds • Lv. 10–12 Orc Marauders & Ember Imps',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: []
+  },
+  ashen_citadel: {
+    id: 'ashen_citadel',
+    name: 'Ashen Citadel',
+    subtitle: 'Cursed Sanctum Keep • Lv. 13–14 Crypt Dreadblades & Ashen Golems',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: []
+  },
+  sunscorched_dunes: {
+    id: 'sunscorched_dunes',
+    name: 'Sunscorched Dunes',
+    subtitle: 'Desert Frontier • Lv. 15–18 Mirage Oasis & Nomad Camp',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: [{ id: 'npc_zahra', name: 'Nomad Sage Zahra', role: 'apothecary' }]
+  },
+  mirage_canyon: {
+    id: 'mirage_canyon',
+    name: 'Mirage Canyon',
+    subtitle: 'Red-Sand Badlands • Lv. 19–21 Mirage Stalkers & Sand Djinns',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: []
+  },
+  frostpeak_summit: {
+    id: 'frostpeak_summit',
+    name: 'Frostpeak Summit',
+    subtitle: 'Alpine Proving Grounds • Lv. 22–25 Frost Yetis & Glacier Wyrms',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: [{ id: 'npc_eirik', name: 'Frostwarden Eirik', role: 'explorer' }]
+  },
+  glacier_ridge: {
+    id: 'glacier_ridge',
+    name: 'Glacier Ridge',
+    subtitle: 'Frozen Vanguard Pass • Lv. 26–29 Rime Knights & Glacier Wyrms',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: []
+  },
+  obsidian_caldera: {
+    id: 'obsidian_caldera',
+    name: 'Obsidian Caldera',
+    subtitle: '2nd Job Volcanic Rim • Lv. 30–34 Magma Hounds & Pyro Acolytes',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: []
+  },
+  caldera_core: {
+    id: 'caldera_core',
+    name: 'Caldera Core',
+    subtitle: 'Volcanic Apex Lair • Lv. 35–40 Ash Sentinels & Infernal Behemoths',
+    isSafeZone: false,
+    isInterior: false,
+    npcs: []
+  },
+  valenhold_bank: {
+    id: 'valenhold_bank',
+    name: 'Valenhold Royal Bank',
+    subtitle: 'Safe Vault • Speak with Vaultkeeper Cedric to Store & Withdraw Items',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [{ id: 'npc_banker', name: 'Vaultkeeper Cedric', role: 'banker' }]
+  },
+  valenhold_forge: {
+    id: 'valenhold_forge',
+    name: "Orin's Smithy (Forge)",
+    subtitle: 'Master Forge Interior • Speak with Orin to Enhance Gear (+10) & Apply Scrolls',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [{ id: 'npc_blacksmith', name: 'Orin the Forgemaster', role: 'blacksmith' }]
+  },
+  valenhold_pet_sanctuary: {
+    id: 'valenhold_pet_sanctuary',
+    name: 'Valenhold Pet Sanctuary',
+    subtitle: 'Companion Lodge & Royal Stables • Speak with Keeper Willow for Pets & Mounts',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [{ id: 'npc_pet_keeper', name: 'Keeper Willow (Pet Sanctuary)', role: 'pet_keeper' }]
+  },
+  valenhold_library: {
+    id: 'valenhold_library',
+    name: 'Valenhold Grand Library',
+    subtitle: 'Archives of Lutik • Speak with Archivist Aldous for Monster Bestiary & Drop Rates',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [{ id: 'npc_librarian', name: 'Archivist Aldous (Grand Librarian)', role: 'librarian' }]
+  },
+  valenhold_hall: {
+    id: 'valenhold_hall',
+    name: "Valenhold Adventurers' Hall",
+    subtitle: 'Guild Hall & Heroes Tavern • Strategy, Stories & Hearth',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: []
+  },
+  valenhold_sanctuary: {
+    id: 'valenhold_sanctuary',
+    name: 'Sanctuary Apothecary',
+    subtitle: 'Peaceful Healing Hall • Restoration Basin & Herbs',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: []
+  },
+  valenhold_shop: {
+    id: 'valenhold_shop',
+    name: "Bram's Provisioner Store",
+    subtitle: 'General Store Interior • Potions, Scrolls & Adventuring Supplies',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: []
+  },
+  valenhold_salon: {
+    id: 'valenhold_salon',
+    name: "Mira's Royal Boutique",
+    subtitle: 'Royal Salon Interior • Haircuts, Cloak Dyes & Heraldic Titles',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: []
+  },
+  valenhold_wizard_tower: {
+    id: 'valenhold_wizard_tower',
+    name: "Archmage's Arcane Tower",
+    subtitle: 'Magical Tower Sanctum • Speak with Archmage Selene for Wizard Mastery',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [{ id: 'npc_instructor_wizard', name: 'Archmage Selene (Wizard Master)', role: 'job_instructor' }]
+  },
+  valenhold_knight_fortress: {
+    id: 'valenhold_knight_fortress',
+    name: "Knight's Fortress",
+    subtitle: 'Valenhold Bastion Keep • Speak with Sir Gareth for Knight Mastery',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [{ id: 'npc_instructor_knight', name: 'Sir Gareth (Knight Master)', role: 'job_instructor' }]
+  },
+  valenhold_archery_tower: {
+    id: 'valenhold_archery_tower',
+    name: "Ranger's Archery Tower",
+    subtitle: 'Watchtower Range • Speak with Huntmaster Cael for Bowman Mastery',
+    isSafeZone: true,
+    isInterior: true,
+    npcs: [{ id: 'npc_instructor_ranger', name: 'Huntmaster Cael (Bowman Master)', role: 'job_instructor' }]
+  }
+};
+
+export function getPortalRect(portal: PortalState): PortalRect {
+  if (portal.rect) return portal.rect;
+  return {
+    minX: portal.x - 0.1,
+    minY: portal.y - 0.1,
+    maxX: portal.x + 1.1,
+    maxY: portal.y + 1.1
+  };
+}
+
+export function isPointInPortal(px: number, py: number, portal: PortalState): boolean {
+  if (portal.rect) {
+    const cx = px + 0.5;
+    const cy = py + 0.5;
+    return cx >= portal.rect.minX && cx <= portal.rect.maxX && cy >= portal.rect.minY && cy <= portal.rect.maxY;
+  }
+  return Math.hypot(portal.x - px, portal.y - py) <= 0.62;
+}
+
+export function distanceToPortal(px: number, py: number, portal: PortalState): number {
+  const r = getPortalRect(portal);
+  const cx = px + 0.5;
+  const cy = py + 0.5;
+  const clampedX = Math.max(r.minX, Math.min(r.maxX, cx));
+  const clampedY = Math.max(r.minY, Math.min(r.maxY, cy));
+  return Math.hypot(cx - clampedX, cy - clampedY);
+}
+
+export type SignpostTheme = 'wood' | 'driftwood' | 'bone' | 'ice' | 'stone' | 'sandstone' | 'starlight' | 'obsidian';
+
+export function getZoneSignpostTheme(
+  map: Pick<ZoneMapData, 'id' | 'tiles' | 'isInstance' | 'isProceduralRift'>
+): SignpostTheme {
+  switch (map.id) {
+    case 'valenhold':
+    case 'tutorial_island':
+    case 'meadows':
+    case 'whisperwood':
+    case 'briarwood_thicket':
+    case 'goblin_outpost':
+      return 'wood';
+    case 'mirrorlake':
+      return 'driftwood';
+    case 'ruins':
+    case 'sunken_catacombs':
+    case 'ashen_citadel':
+      return 'bone';
+    case 'frostpeak_summit':
+    case 'glacier_ridge':
+      return 'ice';
+    case 'ironpeak':
+      return 'stone';
+    case 'sunscorched_dunes':
+    case 'mirage_canyon':
+      return 'sandstone';
+    case 'starlight_cove':
+      return 'starlight';
+    case 'obsidian_caldera':
+    case 'caldera_core':
+      return 'obsidian';
+    default: {
+      let cryptCount = 0;
+      let sanctumCount = 0;
+      let snowIceCount = 0;
+      let sandCount = 0;
+      for (const row of map.tiles) {
+        for (const tile of row) {
+          if (tile === 'floor_crypt') cryptCount++;
+          else if (tile === 'floor_sanctum') sanctumCount++;
+          else if (tile === 'snow' || tile === 'ice') snowIceCount++;
+          else if (tile === 'sand') sandCount++;
+        }
+      }
+      if (snowIceCount > 0 && snowIceCount >= Math.max(cryptCount, sanctumCount, sandCount)) return 'ice';
+      if (cryptCount > 0 && cryptCount >= sanctumCount) return 'bone';
+      if (sanctumCount > 0) return 'starlight';
+      if (sandCount > 0) return 'sandstone';
+      return map.isInstance || map.isProceduralRift ? 'bone' : 'wood';
+    }
+  }
+}
+
+export interface PortalSignpostPos {
+  x: number;
+  y: number;
+  direction: 'north' | 'south' | 'east' | 'west';
+}
+
+const SOLID_TILES = new Set<TileType>(['water', 'wall', 'tree', 'fountain']);
+const PLAYER_HALF_BOX = 0.28;
+
+export function isTileWalkable(map: ZoneMapData, x: number, y: number): boolean {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  if (ix < 0 || iy < 0 || ix >= map.width || iy >= map.height) return false;
+  return !SOLID_TILES.has(map.tiles[iy][ix]);
+}
+
+export function isBoxWalkable(map: ZoneMapData, x: number, y: number): boolean {
+  const cx = x + 0.5;
+  const cy = y + 0.5;
+  const minX = cx - PLAYER_HALF_BOX;
+  const maxX = cx + PLAYER_HALF_BOX;
+  const minY = cy - PLAYER_HALF_BOX;
+  const maxY = cy + PLAYER_HALF_BOX;
+  return (
+    isTileWalkable(map, minX, minY) &&
+    isTileWalkable(map, maxX, minY) &&
+    isTileWalkable(map, minX, maxY) &&
+    isTileWalkable(map, maxX, maxY)
+  );
+}
+
+export function getPortalSignpostPos(map: ZoneMapData, portal: PortalState): PortalSignpostPos {
+  const r = getPortalRect(portal);
+  const edge = portal.edge ?? 'west';
+
+  const candidates: Array<{ x: number; y: number }> = [];
+  if (portal.style === 'door') {
+    candidates.push(
+      { x: r.maxX + 0.48, y: r.minY + 0.58 },
+      { x: r.minX - 0.48, y: r.minY + 0.58 },
+      { x: r.maxX + 0.56, y: r.maxY + 0.25 },
+      { x: r.minX - 0.56, y: r.maxY + 0.25 }
+    );
+  } else if (edge === 'west') {
+    candidates.push(
+      { x: r.maxX + 0.48, y: r.minY - 0.34 },
+      { x: r.maxX + 0.48, y: r.maxY + 0.34 },
+      { x: r.maxX + 0.42, y: r.minY + 0.32 },
+      { x: r.maxX + 0.42, y: r.maxY - 0.32 }
+    );
+  } else if (edge === 'east') {
+    candidates.push(
+      { x: r.minX - 0.48, y: r.minY - 0.34 },
+      { x: r.minX - 0.48, y: r.maxY + 0.34 },
+      { x: r.minX - 0.42, y: r.minY + 0.32 },
+      { x: r.minX - 0.42, y: r.maxY - 0.32 }
+    );
+  } else if (edge === 'north') {
+    candidates.push(
+      { x: r.minX - 0.38, y: r.maxY + 0.48 },
+      { x: r.maxX + 0.38, y: r.maxY + 0.48 },
+      { x: r.maxX - 0.28, y: r.maxY + 0.48 },
+      { x: r.minX + 0.28, y: r.maxY + 0.48 }
+    );
+  } else {
+    candidates.push(
+      { x: r.maxX + 0.38, y: r.minY - 0.62 },
+      { x: r.minX - 0.38, y: r.minY - 0.62 },
+      { x: r.maxX - 0.38, y: r.minY - 0.55 },
+      { x: r.minX + 0.38, y: r.minY - 0.55 }
+    );
+  }
+
+  const isInsideRect = (x: number, y: number): boolean =>
+    x >= r.minX - 0.05 && x <= r.maxX + 0.05 && y >= r.minY - 0.05 && y <= r.maxY + 0.05;
+
+  const isBlockedByEntity = (x: number, y: number): boolean => {
+    for (const npc of map.npcs) {
+      if (Math.hypot(x - (npc.x + 0.5), y - (npc.y + 0.5)) < 0.75) return true;
+    }
+    for (const node of map.resourceNodes ?? []) {
+      if (Math.hypot(x - (node.x + 0.5), y - (node.y + 0.5)) < 0.75) return true;
+    }
+    return false;
+  };
+
+  let best: { x: number; y: number; score: number } | null = null;
+  for (let i = 0; i < candidates.length; i++) {
+    const c = candidates[i];
+    if (c.x < 0.45 || c.x > map.width - 0.45 || c.y < 0.45 || c.y > map.height - 0.45) continue;
+    if (isInsideRect(c.x, c.y)) continue;
+    if (!isTileWalkable(map, c.x, c.y)) continue;
+    if (isBlockedByEntity(c.x, c.y)) continue;
+
+    const southClear = isTileWalkable(map, c.x, Math.min(map.height - 0.1, c.y + 0.65)) ? 1 : 0;
+    const score = (candidates.length - i) * 2 + southClear;
+    if (!best || score > best.score) {
+      best = { x: c.x, y: c.y, score };
+    }
+  }
+
+  if (best) {
+    return { x: best.x, y: best.y, direction: edge };
+  }
+
+  const cx = (r.minX + r.maxX) * 0.5;
+  const cy = (r.minY + r.maxY) * 0.5;
+  const fx =
+    edge === 'west'
+      ? Math.min(map.width - 0.5, r.maxX + 0.5)
+      : edge === 'east'
+        ? Math.max(0.5, r.minX - 0.5)
+        : cx;
+  const fy =
+    edge === 'north'
+      ? Math.min(map.height - 0.5, r.maxY + 0.5)
+      : edge === 'south'
+        ? Math.max(0.5, r.minY - 0.5)
+        : cy;
+  return { x: fx, y: fy, direction: edge };
+}
+
+export function moveContinuous(
+  map: ZoneMapData,
+  x: number,
+  y: number,
+  vx: number,
+  vy: number,
+  dtSec: number,
+  speed = PLAYER_SPEED_TILES_PER_SEC
+): { x: number; y: number } {
+  const mag = Math.hypot(vx, vy);
+  if (mag < 0.001 || dtSec <= 0) return { x, y };
+
+  const clampedMag = Math.min(1, mag);
+  const nx = (vx / mag) * clampedMag;
+  const ny = (vy / mag) * clampedMag;
+  const stepDist = speed * dtSec;
+
+  const steps = Math.max(1, Math.ceil(stepDist / 0.22));
+  const subDx = (nx * stepDist) / steps;
+  const subDy = (ny * stepDist) / steps;
+
+  let curX = x;
+  let curY = y;
+
+  for (let i = 0; i < steps; i++) {
+    if (subDx !== 0) {
+      const candX = curX + subDx;
+      if (isBoxWalkable(map, candX, curY)) {
+        curX = candX;
+      } else if (Math.abs(subDy) < 0.001) {
+        const nudge = Math.min(0.12, Math.abs(subDx) * 0.9);
+        if (isBoxWalkable(map, candX, curY + nudge)) {
+          curY += nudge;
+          curX = candX;
+        } else if (isBoxWalkable(map, candX, curY - nudge)) {
+          curY -= nudge;
+          curX = candX;
+        }
+      }
+    }
+
+    if (subDy !== 0) {
+      const candY = curY + subDy;
+      if (isBoxWalkable(map, curX, candY)) {
+        curY = candY;
+      } else if (Math.abs(subDx) < 0.001) {
+        const nudge = Math.min(0.12, Math.abs(subDy) * 0.9);
+        if (isBoxWalkable(map, curX + nudge, candY)) {
+          curX += nudge;
+          curY = candY;
+        } else if (isBoxWalkable(map, curX - nudge, candY)) {
+          curX -= nudge;
+          curY = candY;
+        }
+      }
+    }
+  }
+
+  return { x: curX, y: curY };
+}

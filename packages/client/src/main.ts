@@ -22,7 +22,6 @@ import {
   getTutorialTownGuideByModal,
   getZoneSignpostTheme,
   hasQuestUnlock,
-  INTERIOR_BLUEPRINTS,
   isAimableMovementSpell,
   isAimableSpell,
   isTileWalkable,
@@ -49,10 +48,12 @@ import {
   TUTORIAL_TOWN_STOP_BY_STEP,
   WORLD_MAP_ZONE_MAP,
   xpForNextLevel,
+  ZONE_METADATA,
   type ActiveBuff,
   type CharacterSlotSummary,
   type ChatMessage,
   type ClassId,
+  type DuelRules,
   type EmoteId,
   type FriendStatusEntry,
   type CombatEffectEvent,
@@ -69,6 +70,7 @@ import {
   type PendingPartyInvite,
   type PendingTradeInvite,
   type PlayerInspectSnapshot,
+  type PlayerMailEntry,
   type PlayerState,
   type PortalState,
   type PublicPlayer,
@@ -132,10 +134,12 @@ import { getMenuIconDataUrl, type MenuIconKey } from './ui/menuIcons';
 import { getNpcRoleIconKey, getPixelIconDataUrl, pixelIconHtml, type PixelIconKey } from './ui/pixelIcons';
 import {
   clearBankMultiSelection,
+  DEFAULT_KEYBINDS,
   dismissEquipTooltip,
   focusWorldMapZone,
   getModalTitle,
   isEquipTooltipOpen,
+  modalUiState,
   prefetchHeavyModalPanels,
   renderModalContent,
   replaceEmojisWithPixelIcons,
@@ -143,6 +147,8 @@ import {
   type AbilitiesTabMode,
   type BankFilterMode,
   type BankVaultTabMode,
+  type CombatLogEntry,
+  type KeybindActionId,
   type ModalContext,
   type ModalId,
   type PetsTabMode,
@@ -366,6 +372,118 @@ function readActionBarNamesPref(): string[] {
   }
 }
 
+const KEYBINDS_STORAGE_KEY = 'lutik.settings.keybinds.v1';
+
+function readCustomKeybinds(): Record<KeybindActionId, string> {
+  const base: Record<KeybindActionId, string> = { ...DEFAULT_KEYBINDS };
+  try {
+    const raw = window.localStorage.getItem(KEYBINDS_STORAGE_KEY);
+    if (!raw) return base;
+    const parsed = JSON.parse(raw) as Partial<Record<KeybindActionId, unknown>>;
+    if (parsed && typeof parsed === 'object') {
+      for (const action of Object.keys(DEFAULT_KEYBINDS) as KeybindActionId[]) {
+        const val = parsed[action];
+        if (typeof val === 'string' && val.trim().length > 0 && val.length <= 16) {
+          base[action] = val.toLowerCase();
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return base;
+}
+
+function saveCustomKeybinds(binds: Record<KeybindActionId, string>): void {
+  try {
+    window.localStorage.setItem(KEYBINDS_STORAGE_KEY, JSON.stringify(binds));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+let customKeybinds: Record<KeybindActionId, string> = readCustomKeybinds();
+
+const MAX_COMBAT_LOG_ENTRIES = 120;
+const combatLog: CombatLogEntry[] = [];
+let combatLogSeq = 0;
+
+function recordCombatLogEntries(events: CombatEffectEvent[]): boolean {
+  if (!selfPlayer || events.length === 0) return false;
+  const selfId = selfPlayer.id;
+  const now = Date.now();
+  let added = false;
+
+  const pushEntry = (category: CombatLogEntry['category'], text: string, color: string) => {
+    combatLog.push({
+      id: `cl_${++combatLogSeq}`,
+      category,
+      text,
+      color,
+      timestamp: now
+    });
+    if (combatLog.length > MAX_COMBAT_LOG_ENTRIES) {
+      combatLog.shift();
+    }
+    added = true;
+  };
+
+  for (const ev of events) {
+    const label = ev.text?.trim() ?? '';
+    if (ev.kind === 'crit' || ev.kind === 'damage') {
+      if (ev.sourcePlayerId === selfId) {
+        const amt = ev.value ?? (label ? Number.parseInt(label.replace(/[^\d]/g, ''), 10) : 0);
+        const abilityPart = ev.sourceLabel ? ` (${ev.sourceLabel})` : '';
+        const text =
+          ev.kind === 'crit'
+            ? `CRIT hit for ${amt > 0 ? amt : label || 'damage'}${abilityPart}!`
+            : `Hit for ${amt > 0 ? amt : label || 'damage'}${abilityPart}.`;
+        pushEntry('outgoing', text, ev.kind === 'crit' ? '#fde047' : '#e2e8f0');
+      } else if (ev.targetPlayerId === selfId) {
+        const amt = ev.value ?? (label ? Number.parseInt(label.replace(/[^\d]/g, ''), 10) : 0);
+        const srcPart = ev.sourceLabel ? ` from ${ev.sourceLabel}` : '';
+        pushEntry(
+          'incoming',
+          `Took ${amt > 0 ? amt : label || 'damage'} damage${srcPart}${ev.kind === 'crit' ? ' (CRIT)' : ''}.`,
+          '#fca5a5'
+        );
+      }
+    } else if (ev.kind === 'heal' && (ev.targetPlayerId === selfId || ev.sourcePlayerId === selfId)) {
+      const amt = ev.value ?? (label ? Number.parseInt(label.replace(/[^\d]/g, ''), 10) : 0);
+      if (amt > 0 || label) {
+        pushEntry('incoming', `Healed +${amt > 0 ? amt : label}.`, '#86efac');
+      }
+    } else if (ev.kind === 'block' && ev.targetPlayerId === selfId) {
+      pushEntry('incoming', label || 'Blocked incoming attack.', '#93c5fd');
+    } else if (ev.kind === 'loot' || ev.kind === 'gold_pickup') {
+      if (!ev.targetPlayerId || ev.targetPlayerId === selfId) {
+        pushEntry('loot', label || (ev.kind === 'gold_pickup' ? 'Picked up gold.' : 'Looted item.'), '#fcd34d');
+      }
+    } else if (ev.kind === 'levelup' || ev.kind === 'skillup') {
+      if (!ev.targetPlayerId || ev.targetPlayerId === selfId) {
+        pushEntry('xp', label || (ev.kind === 'levelup' ? 'Leveled up!' : 'Skill leveled up!'), '#c4b5fd');
+      }
+    }
+  }
+  return added;
+}
+
+const hudTextCache = new WeakMap<HTMLElement, string>();
+function setTextIfChanged(el: HTMLElement | null | undefined, value: string): void {
+  if (!el) return;
+  if (hudTextCache.get(el) === value) return;
+  hudTextCache.set(el, value);
+  el.textContent = value;
+}
+
+const hudWidthCache = new WeakMap<HTMLElement, string>();
+function setStyleWidthIfChanged(el: HTMLElement | null | undefined, value: string): void {
+  if (!el) return;
+  if (hudWidthCache.get(el) === value) return;
+  hudWidthCache.set(el, value);
+  el.style.width = value;
+}
+
 let actionBarNames: string[] = readActionBarNamesPref();
 let leftHandedHud = readLeftHandedPref();
 
@@ -419,12 +537,58 @@ function setActionBarName(barIdx: number, name: string): void {
   }
 }
 
+const DAY_NIGHT_STORAGE_KEY = 'lutik.settings.dayNightCycle';
+const UI_FONT_SCALE_STORAGE_KEY = 'lutik.settings.uiFontScale';
+
+function readDayNightPref(): boolean {
+  try {
+    return window.localStorage.getItem(DAY_NIGHT_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function setDayNightPref(enabled: boolean): void {
+  renderer.dayNightCycle = enabled;
+  try {
+    window.localStorage.setItem(DAY_NIGHT_STORAGE_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readUiFontScalePref(): 1 | 1.15 | 1.3 {
+  try {
+    const raw = Number(window.localStorage.getItem(UI_FONT_SCALE_STORAGE_KEY));
+    if (raw === 1.3) return 1.3;
+    if (raw === 1.15) return 1.15;
+  } catch {
+    // ignore storage errors
+  }
+  return 1;
+}
+
+let uiFontScale: 1 | 1.15 | 1.3 = readUiFontScalePref();
+
+function applyUiFontScale(scale: 1 | 1.15 | 1.3): void {
+  uiFontScale = scale;
+  document.documentElement.style.setProperty('--ui-font-scale', String(scale));
+  document.documentElement.style.fontSize = scale === 1 ? '' : `${(16 * scale).toFixed(1)}px`;
+  try {
+    window.localStorage.setItem(UI_FONT_SCALE_STORAGE_KEY, String(scale));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 renderer.showMinimap = readShowMinimapPref();
 renderer.showWeather = readShowWeatherPref();
+renderer.dayNightCycle = readDayNightPref();
 renderer.minimapScale = readMinimapScalePref();
 renderer.reducedScreenShake = readReducedShakePref();
 renderer.damageTextScale = readDamageTextScalePref();
 renderer.colorblindMode = readColorblindPref();
+applyUiFontScale(uiFontScale);
 gameScreen.classList.toggle('is-colorblind', renderer.colorblindMode);
 gameScreen.classList.toggle('is-left-handed', leftHandedHud);
 syncLobbyMinimapControls();
@@ -454,6 +618,7 @@ const hudPing = document.getElementById('hud-ping')!;
 const reconnectBanner = document.getElementById('reconnect-banner')!;
 const reconnectStatusText = document.getElementById('reconnect-status-text')!;
 const btnReconnectNow = document.getElementById('btn-reconnect-now') as HTMLButtonElement;
+const btnReconnectLobby = document.getElementById('btn-reconnect-lobby') as HTMLButtonElement | null;
 const btnLeavePq = document.getElementById('btn-leave-pq') as HTMLButtonElement;
 const btnZoom = document.getElementById('btn-zoom') as HTMLButtonElement;
 const btnSound = document.getElementById('btn-sound') as HTMLButtonElement;
@@ -1921,17 +2086,29 @@ function updateTutorialTracker(): void {
   syncTutorialMenuDockUi();
 }
 let characterSubTab: 'gear' | 'style' = 'gear';
+let currentPlayerMail: PlayerMailEntry[] = [];
 let pendingDuelInvite: {
   requesterId: string;
   requesterName: string;
   requesterLevel: number;
   requesterClassId: ClassId;
+  rules?: DuelRules;
 } | null = null;
 let activeDuelHud: {
   opponentName: string;
   phase: 'countdown' | 'fighting';
   countdownSec: number;
+  rules?: DuelRules;
 } | null = null;
+
+function formatDuelRulesTags(rules?: DuelRules): string {
+  if (!rules) return '';
+  const bits: string[] = [];
+  if (rules.noPotions) bits.push('No Potions');
+  if (rules.equalized) bits.push('Equalized');
+  if (rules.wagerGold && rules.wagerGold > 0) bits.push(`${rules.wagerGold.toLocaleString()}g Wager`);
+  return bits.length > 0 ? ` <span class="item-rarity-pill" style="color:#fde68a; border-color:rgba(250,204,21,0.45);">${bits.join(' • ')}</span>` : '';
+}
 
 function updateDuelBanner(): void {
   if (isOnTutorialIsland()) {
@@ -1945,7 +2122,7 @@ function updateDuelBanner(): void {
     duelBanner.hidden = false;
     duelBanner.innerHTML = `
       <div class="ready-check-head">
-        <strong>${swordIcon} Duel Challenge: ${escapeHudHtml(inv.requesterName)} (Lv.${inv.requesterLevel})</strong>
+        <strong>${swordIcon} Duel Challenge: ${escapeHudHtml(inv.requesterName)} (Lv.${inv.requesterLevel})${formatDuelRulesTags(inv.rules)}</strong>
       </div>
       <div class="ready-check-actions">
         <button type="button" class="btn-primary btn-xs" id="btn-duel-accept">✓ Accept</button>
@@ -1968,10 +2145,11 @@ function updateDuelBanner(): void {
     const d = activeDuelHud;
     duelBanner.hidden = false;
     const oppEsc = escapeHudHtml(d.opponentName);
+    const rulesHtml = formatDuelRulesTags(d.rules);
     const statusHtml =
       d.phase === 'countdown'
-        ? `${swordIcon} Duel vs ${oppEsc} — Starting in ${d.countdownSec}s...`
-        : `${swordIcon} DUELING ${oppEsc}! (Non-lethal — ends at 1 HP)`;
+        ? `${swordIcon} Duel vs ${oppEsc} — Starting in ${d.countdownSec}s...${rulesHtml}`
+        : `${swordIcon} DUELING ${oppEsc}! (Non-lethal — ends at 1 HP)${rulesHtml}`;
     duelBanner.innerHTML = `
       <div class="ready-check-head">
         <strong>${statusHtml}</strong>
@@ -3544,8 +3722,18 @@ function syncClassCardSelection(): void {
 
 // Connection health & automatic mobile/PWA resume reconciliation
 let wasReconnecting = false;
+let reconnectLobbyTimer: number | null = null;
+function clearReconnectLobbyTimer(): void {
+  if (reconnectLobbyTimer !== null) {
+    window.clearTimeout(reconnectLobbyTimer);
+    reconnectLobbyTimer = null;
+  }
+  if (btnReconnectLobby) btnReconnectLobby.hidden = true;
+}
+
 network.subscribeStatus((status, detail) => {
   if (status === 'reconnecting') {
+    const firstDrop = !wasReconnecting;
     wasReconnecting = true;
     renderer.connected = false;
     joystick.releaseStick();
@@ -3555,6 +3743,19 @@ network.subscribeStatus((status, detail) => {
       renderer.setLocalStick(0, 0);
     }
     reconnectBanner.hidden = false;
+    if (btnReconnectLobby) {
+      if (detail.attempt >= 3) {
+        btnReconnectLobby.hidden = false;
+      } else if (firstDrop && reconnectLobbyTimer === null) {
+        btnReconnectLobby.hidden = true;
+        reconnectLobbyTimer = window.setTimeout(() => {
+          reconnectLobbyTimer = null;
+          if (wasReconnecting && !reconnectBanner.hidden && btnReconnectLobby) {
+            btnReconnectLobby.hidden = false;
+          }
+        }, 8000);
+      }
+    }
     reconnectStatusText.textContent =
       detail.reason && detail.reason.toLowerCase().includes('network')
         ? detail.reason
@@ -3569,6 +3770,7 @@ network.subscribeStatus((status, detail) => {
   }
 
   if (status === 'connected') {
+    clearReconnectLobbyTimer();
     renderer.connected = true;
     reconnectBanner.hidden = true;
     const pingText = network.latencyMs > 0 ? `${network.latencyMs}ms` : 'Online';
@@ -3584,6 +3786,7 @@ network.subscribeStatus((status, detail) => {
   }
 
   if (status === 'disconnected') {
+    clearReconnectLobbyTimer();
     wasReconnecting = false;
     renderer.connected = true;
     reconnectBanner.hidden = true;
@@ -3621,6 +3824,7 @@ network.subscribe((msg: ServerMessage) => {
       renderer.resetCamera(msg.player.x, msg.player.y);
       authScreen.hidden = true;
       gameScreen.hidden = false;
+      atlas.ensureLoaded();
       renderer.resize();
       renderer.start();
       music.setZone(msg.map.id, Boolean(msg.map.isInterior));
@@ -3688,9 +3892,16 @@ network.subscribe((msg: ServerMessage) => {
 
     case 'state': {
       const prevTradeId = activeTrade?.id ?? null;
-      selfPlayer = msg.self;
+      const mergedSelf: PlayerState =
+        msg.selfDelta && selfPlayer && selfPlayer.id === msg.self.id
+          ? {
+              ...selfPlayer,
+              ...msg.self
+            }
+          : msg.self;
+      selfPlayer = mergedSelf;
       currentSnapshot = msg.snapshot;
-      currentParties = msg.parties;
+      if (msg.parties !== undefined) currentParties = msg.parties;
       if (msg.guild !== undefined) currentGuild = msg.guild;
       if (msg.guildDirectory !== undefined) currentGuildDirectory = msg.guildDirectory;
       if (msg.pendingPartyInvites !== undefined) pendingPartyInvites = msg.pendingPartyInvites;
@@ -3703,7 +3914,7 @@ network.subscribe((msg: ServerMessage) => {
       if (actionPopoverPlayer && !msg.snapshot.players.some((p) => p.id === actionPopoverPlayer?.id)) {
         hidePlayerActionPopover();
       }
-      renderer.setSnapshot(msg.self, msg.snapshot);
+      renderer.setSnapshot(mergedSelf, msg.snapshot);
       if (activeSignpostPortal && !msg.snapshot.portals.some((p) => p.id === activeSignpostPortal?.id)) {
         hideSignpostPopover();
       }
@@ -3729,6 +3940,15 @@ network.subscribe((msg: ServerMessage) => {
       if (openWindows.has('bank')) renderGameWindow('bank');
       break;
 
+    case 'mail_inbox':
+      currentPlayerMail = msg.inbox;
+      if (selfPlayer) {
+        selfPlayer.unreadPlayerMailCount = msg.inbox.filter((m) => !m.claimed).length;
+      }
+      if (openWindows.has('friends')) renderGameWindow('friends');
+      updateHud();
+      break;
+
     case 'hiscores_data':
       currentHiscores = msg.snapshot;
       if (openWindows.has('skills') && skillsTab === 'hiscores') renderGameWindow('skills');
@@ -3737,7 +3957,13 @@ network.subscribe((msg: ServerMessage) => {
     case 'effects':
       renderer.pushEffects(msg.events);
       recordCombatMeterEvents(msg.events);
+      if (recordCombatLogEntries(msg.events) && openWindows.has('chat') && modalUiState.chatModalTab === 'combat') {
+        renderGameWindow('chat');
+      }
       for (const e of msg.events) {
+        const spatial = selfPlayer
+          ? { worldX: e.toX, worldY: e.toY, listenerX: selfPlayer.x, listenerY: selfPlayer.y }
+          : undefined;
         if (e.kind === 'levelup') {
           audio.playLevelUp();
           hapticNotify(true);
@@ -3745,21 +3971,21 @@ network.subscribe((msg: ServerMessage) => {
           audio.playLevelUp();
           hapticNotify(true);
         } else if (e.kind === 'crit') {
-          audio.playHit(true);
+          audio.playHit(true, spatial);
           hapticTap(true);
         } else if (e.kind === 'damage') {
-          audio.playHit(false);
+          audio.playHit(false, spatial);
         } else if (e.kind === 'block') {
-          audio.playShieldBlock();
+          audio.playShieldBlock(spatial);
           hapticTap(false);
         } else if (e.kind === 'dodge') {
           audio.playDodgeRoll();
         } else if (e.kind === 'blink') {
           audio.playBlink();
         } else if (e.kind === 'heal') {
-          audio.playHeal();
+          audio.playHeal(spatial);
         } else if (e.kind === 'loot' || e.kind === 'gold_pickup') {
-          audio.playLoot();
+          audio.playLoot(spatial);
           if (e.kind === 'gold_pickup' && (!e.targetPlayerId || e.targetPlayerId === selfPlayer?.id)) {
             const glintEls = [
               document.getElementById('dock-inventory'),
@@ -3773,14 +3999,22 @@ network.subscribe((msg: ServerMessage) => {
             }
           }
         } else if (e.kind === 'chop') {
-          audio.playChop(e.text?.includes('CRIT') ?? false);
+          audio.playChop(e.text?.includes('CRIT') ?? false, spatial);
         } else if (e.kind === 'splash') {
-          audio.playSplash();
+          audio.playSplash(spatial);
         } else if (e.kind === 'cook') {
-          audio.playCook();
+          audio.playCook(spatial);
         } else if (e.kind === 'warning') {
-          audio.playWarning();
-          hapticNotify(false);
+          const isBossTelegraph =
+            (e.radius !== undefined && e.radius >= 2.2) ||
+            /boss|slam|enrage|meteor|nova|breath|cataclysm|phase/i.test(e.text ?? '');
+          if (isBossTelegraph) {
+            audio.playBossWarning(spatial);
+            hapticNotify(true);
+          } else {
+            audio.playWarning(spatial);
+            hapticNotify(false);
+          }
         }
       }
       break;
@@ -3912,7 +4146,8 @@ network.subscribe((msg: ServerMessage) => {
         requesterId: msg.requesterId,
         requesterName: msg.requesterName,
         requesterLevel: msg.requesterLevel,
-        requesterClassId: msg.requesterClassId
+        requesterClassId: msg.requesterClassId,
+        rules: msg.rules
       };
       audio.playReadyCheckChime();
       updateDuelBanner();
@@ -3924,7 +4159,8 @@ network.subscribe((msg: ServerMessage) => {
         activeDuelHud = {
           opponentName: msg.opponentName ?? 'Opponent',
           phase: msg.phase ?? 'countdown',
-          countdownSec: msg.countdownSec ?? 0
+          countdownSec: msg.countdownSec ?? 0,
+          rules: msg.rules
         };
       } else {
         activeDuelHud = null;
@@ -4094,6 +4330,10 @@ const joystick = new DynamicJoystick({
           break;
         }
         network.send({ type: 'interact_npc', npcId: hit.npc.id });
+        break;
+      case 'pet':
+        renderer.triggerPetHeart(hit.ownerId, hit.petId);
+        audio.playPetChime();
         break;
       case 'player':
         showPlayerActionPopover(hit.player);
@@ -4384,9 +4624,9 @@ function showSignpostPopover(portal: PortalState): void {
       service: 'Interior',
       desc: 'Step through the doorway to explore inside.'
     };
-    const interiorBp = INTERIOR_BLUEPRINTS[portal.targetZoneId];
-    const buildingName = interiorBp?.map.name ?? portal.label;
-    const npcNames = (interiorBp?.map.npcs ?? []).map((n) => n.name).slice(0, 3);
+    const interiorMeta = ZONE_METADATA[portal.targetZoneId];
+    const buildingName = interiorMeta?.name ?? portal.label;
+    const npcNames = (interiorMeta?.npcs ?? []).map((n) => n.name).slice(0, 3);
     const residentsLine = npcNames.length > 0 ? `Inside: ${npcNames.join(', ')}` : '';
 
     signpostPopover.dataset.signTheme = meta.theme;
@@ -4628,11 +4868,80 @@ function useQuickConsumable(slotIndex: 0 | 1): void {
   network.send({ type: 'use_item', itemId: templateId });
 }
 
+const RESERVED_KEYBIND_KEYS = new Set([
+  'w',
+  'a',
+  's',
+  'd',
+  'arrowup',
+  'arrowdown',
+  'arrowleft',
+  'arrowright',
+  '1',
+  '2',
+  '3',
+  'q',
+  'e',
+  ' ',
+  'tab',
+  'enter',
+  'shift',
+  'control',
+  'alt',
+  'meta'
+]);
+
 window.addEventListener('keydown', (ev) => {
   if (!selfPlayer || starfallIntro.isActive() || starfallSailCutscene.isActive()) return;
-  if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT') return;
+
+  const activeEl = document.activeElement as HTMLElement | null;
+  if (
+    activeEl?.tagName === 'INPUT' ||
+    activeEl?.tagName === 'SELECT' ||
+    activeEl?.tagName === 'TEXTAREA' ||
+    activeEl?.isContentEditable
+  ) {
+    return;
+  }
 
   const key = ev.key.toLowerCase();
+
+  // Keybind rebinding capture inside Settings modal
+  if (modalUiState.capturingKeybindAction) {
+    if (!openWindows.has('settings')) {
+      modalUiState.capturingKeybindAction = null;
+    } else {
+      ev.preventDefault();
+      if (key === 'escape') {
+        modalUiState.capturingKeybindAction = null;
+        renderGameWindow('settings');
+        return;
+      }
+      if (RESERVED_KEYBIND_KEYS.has(key) || key.length > 16) {
+        if (!['shift', 'control', 'alt', 'meta'].includes(key)) {
+          showToast('That key is reserved for movement or combat controls.', 'warning');
+        }
+        return;
+      }
+      const action = modalUiState.capturingKeybindAction;
+      const nextBinds: Record<KeybindActionId, string> = { ...customKeybinds };
+      // Swap out any duplicate action sharing the chosen key
+      const prevKeyForAction = nextBinds[action];
+      for (const other of Object.keys(nextBinds) as KeybindActionId[]) {
+        if (other !== action && nextBinds[other] === key) {
+          nextBinds[other] = prevKeyForAction;
+        }
+      }
+      nextBinds[action] = key;
+      customKeybinds = nextBinds;
+      saveCustomKeybinds(customKeybinds);
+      modalUiState.capturingKeybindAction = null;
+      renderGameWindow('settings');
+      showToast(`Shortcut updated to [${key.toUpperCase()}].`, 'success');
+      return;
+    }
+  }
+
   if (selfPlayer.deathRecap) {
     if ((key === 'enter' || key === ' ') && !ev.repeat) {
       ev.preventDefault();
@@ -4646,12 +4955,6 @@ window.addEventListener('keydown', (ev) => {
     if (!heldMoveKeys.has(key)) {
       heldMoveKeys.add(key);
       syncKeyboardMoveVector();
-    }
-    return;
-  }
-  if (key === 'r') {
-    if (!ev.repeat && !hasBlockingModal()) {
-      cycleNearbyTarget();
     }
     return;
   }
@@ -4694,49 +4997,76 @@ window.addEventListener('keydown', (ev) => {
     useQuickConsumable(1);
     return;
   }
-  if (key === 'g') {
-    if (!hasBlockingModal() && nearestSkillNode) {
-      flashButtonUse(btnSkillNearby);
-      network.send({ type: 'interact_node', nodeId: nearestSkillNode.id });
+
+  // Customizable shortcuts (Settings -> Keyboard Shortcuts)
+  if (!ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+    if (key === customKeybinds.target) {
+      if (!ev.repeat && !hasBlockingModal()) {
+        cycleNearbyTarget();
+      }
+      return;
     }
-    return;
-  }
-  if (key === 't') {
-    if (!hasBlockingModal() && nearestNpc) {
-      flashButtonUse(btnNpcNearby);
-      network.send({ type: 'interact_npc', npcId: nearestNpc.id });
+    if (key === customKeybinds.interact_node) {
+      if (!hasBlockingModal() && nearestSkillNode) {
+        flashButtonUse(btnSkillNearby);
+        network.send({ type: 'interact_node', nodeId: nearestSkillNode.id });
+      }
+      return;
     }
-    return;
+    if (key === customKeybinds.interact_npc) {
+      if (!hasBlockingModal() && nearestNpc) {
+        flashButtonUse(btnNpcNearby);
+        network.send({ type: 'interact_npc', npcId: nearestNpc.id });
+      }
+      return;
+    }
+    if (key === customKeybinds.loot) {
+      flashButtonUse(btnLootNearby);
+      network.send({ type: 'pickup_loot' });
+      return;
+    }
+    if (key === customKeybinds.world_map) {
+      toggleGameWindow('world_map');
+      return;
+    }
+    if (key === customKeybinds.skills) {
+      toggleGameWindow('skills');
+      return;
+    }
+    if (key === customKeybinds.abilities) {
+      toggleGameWindow('spells');
+      return;
+    }
+    if (key === customKeybinds.pets) {
+      toggleGameWindow('pets');
+      return;
+    }
+    if (key === customKeybinds.inventory) {
+      toggleGameWindow('inventory');
+      return;
+    }
+    if (key === customKeybinds.character) {
+      toggleGameWindow('character');
+      return;
+    }
+    if (key === customKeybinds.quests) {
+      toggleGameWindow('quests');
+      return;
+    }
+    if (key === customKeybinds.talents) {
+      toggleGameWindow('talents');
+      return;
+    }
+    if (key === customKeybinds.menu) {
+      toggleOrFocusMenuDock();
+      return;
+    }
+    if (key === customKeybinds.mount) {
+      triggerQuickMountToggle();
+      return;
+    }
   }
-  if (key === 'f') {
-    flashButtonUse(btnLootNearby);
-    network.send({ type: 'pickup_loot' });
-    return;
-  }
-  if (key === 'm') {
-    toggleOrFocusMenuDock();
-    return;
-  }
-  if (key === 'c') {
-    toggleGameWindow('character');
-    return;
-  }
-  if (key === 'i' || key === 'b') {
-    toggleGameWindow('inventory');
-    return;
-  }
-  if (key === 'j') {
-    toggleGameWindow('quests');
-    return;
-  }
-  if (key === 'k') {
-    toggleGameWindow('talents');
-    return;
-  }
-  if (key === 'v') {
-    triggerQuickMountToggle();
-    return;
-  }
+
   if (key === 'enter' && !hasBlockingModal()) {
     ev.preventDefault();
     if (hudChatCollapsed) setHudChatCollapsed(false);
@@ -5082,6 +5412,14 @@ onInstantTap(btnReconnectNow, () => {
   hapticTap(false);
   network.retryNow();
 });
+
+if (btnReconnectLobby) {
+  onInstantTap(btnReconnectLobby, () => {
+    hapticTap(false);
+    clearReconnectLobbyTimer();
+    void returnToCharacterSelect();
+  });
+}
 
 onInstantTap(btnMenuToggle, () => {
   hapticTap(false);
@@ -5689,6 +6027,41 @@ function arrangeBankAndBagSideBySide(force = false): void {
   if (!force && (bankWin.customMoved || bagWin.customMoved)) return;
 
   const vw = window.innerWidth;
+  const vh = window.innerHeight;
+
+  // On portrait phones (<540px), stack Bank on top and Backpack below at full usable width
+  if (vw < 540) {
+    const padX = 6;
+    const topY = 48;
+    const stackGap = 6;
+    const bottomReserve = 14;
+    const fullW = Math.max(260, vw - padX * 2);
+    const eachMaxH = Math.max(175, Math.floor((vh - topY - bottomReserve - stackGap) / 2));
+
+    bankWin.width = fullW;
+    bagWin.width = fullW;
+    bankWin.el.style.width = `${fullW}px`;
+    bagWin.el.style.width = `${fullW}px`;
+    bankWin.el.style.maxHeight = `${eachMaxH}px`;
+    bagWin.el.style.maxHeight = `${eachMaxH}px`;
+    bankWin.el.classList.add('is-bank-paired', 'is-bank-stacked');
+    bagWin.el.classList.add('is-bank-paired', 'is-bank-stacked');
+    bagWin.companionBtn.hidden = true;
+    bankWin.companionBtn.hidden = true;
+
+    bankWin.customMoved = false;
+    bagWin.customMoved = false;
+    const startX = Math.max(padX, Math.round((vw - fullW) / 2));
+    applyClampedWindowPos(bankWin, startX, topY, false);
+    applyClampedWindowPos(bagWin, startX, topY + eachMaxH + stackGap, false);
+    return;
+  }
+
+  bankWin.el.style.maxHeight = '';
+  bagWin.el.style.maxHeight = '';
+  bankWin.el.classList.remove('is-bank-stacked');
+  bagWin.el.classList.remove('is-bank-stacked');
+
   const isNarrow = vw <= 680;
   const gap = isNarrow ? 6 : vw < 920 ? 8 : 10;
   const padX = isNarrow ? 6 : vw < 920 ? 8 : 14;
@@ -5927,6 +6300,8 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     if (openWindows.has('character')) closeGameWindow('character', true);
   } else if (id === 'skills' && skillsTab === 'hiscores') {
     network.send({ type: 'hiscores_query', category: hiscoresCategory });
+  } else if (id === 'friends') {
+    network.send({ type: 'mail_query' });
   }
   if (isOnActiveTutorial() && isValidTutorialMenuId(id)) {
     if (pinnedTutorialArrowMenu === id) {
@@ -6118,6 +6493,11 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     });
   }
 
+  if (openWindows.size === 0) {
+    const active = document.activeElement as HTMLElement | null;
+    preModalFocusEl = active && active !== document.body && !windowLayer.contains(active) ? active : null;
+  }
+  el.tabIndex = -1;
   openWindows.set(id, entry);
   windowLayer.appendChild(el);
   activeSurface = id;
@@ -6125,6 +6505,10 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   lastModalRenderSig = '';
   syncDockActiveStates();
   renderGameWindow(id);
+  const activeNow = document.activeElement as HTMLElement | null;
+  if (!activeNow || !el.contains(activeNow)) {
+    el.focus({ preventScroll: true });
+  }
   if (id === 'bank') {
     clearBankMultiSelection();
     if (!openWindows.has('inventory')) {
@@ -6143,6 +6527,8 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     if (id === 'skills') updateTutorialTracker();
   }
 }
+
+let preModalFocusEl: HTMLElement | null = null;
 
 function toggleGameWindow(id: ModalId): void {
   if (openWindows.has(id)) {
@@ -6169,6 +6555,9 @@ function closeGameWindow(id: ModalId, fromServer = false): void {
   if (id === 'bank') {
     clearBankMultiSelection();
   }
+  if (id === 'settings') {
+    modalUiState.capturingKeybindAction = null;
+  }
   if (!fromServer && id === 'trade' && activeTrade) {
     network.send({ type: 'trade_cancel' });
   }
@@ -6178,7 +6567,8 @@ function closeGameWindow(id: ModalId, fromServer = false): void {
   if (id === 'bank') {
     const bagWin = openWindows.get('inventory');
     if (bagWin) {
-      bagWin.el.classList.remove('is-bank-paired');
+      bagWin.el.classList.remove('is-bank-paired', 'is-bank-stacked');
+      bagWin.el.style.maxHeight = '';
       bagWin.companionBtn.hidden = false;
       const vw = window.innerWidth;
       const fittedW = Math.min(getPreferredWindowWidth('inventory', vw), Math.max(260, vw - 12));
@@ -6190,7 +6580,8 @@ function closeGameWindow(id: ModalId, fromServer = false): void {
   } else if (id === 'inventory') {
     const bankWin = openWindows.get('bank');
     if (bankWin) {
-      bankWin.el.classList.remove('is-bank-paired');
+      bankWin.el.classList.remove('is-bank-paired', 'is-bank-stacked');
+      bankWin.el.style.maxHeight = '';
       bankWin.companionBtn.hidden = false;
     }
   }
@@ -6202,6 +6593,14 @@ function closeGameWindow(id: ModalId, fromServer = false): void {
     activeSurface = 'menu';
   } else {
     activeSurface = nextTopId;
+  }
+  if (nextTopWin) {
+    nextTopWin.el.focus({ preventScroll: true });
+  } else if (openWindows.size === 0 && preModalFocusEl) {
+    if (preModalFocusEl.isConnected && !preModalFocusEl.hidden) {
+      preModalFocusEl.focus({ preventScroll: true });
+    }
+    preModalFocusEl = null;
   }
   syncDockActiveStates();
   if (isOnActiveTutorial()) {
@@ -6398,7 +6797,7 @@ function refreshOpenModalIfChanged(): void {
   }
   if (has('guild')) {
     parts.push(
-      `gld:${currentGuild ? `${currentGuild.id}:${currentGuild.level}:${currentGuild.xp}:${currentGuild.members.length}:${currentGuild.motd}:${currentGuild.bannerBuffReadyAt ?? 0}` : 'none'}:${currentGuildDirectory.length}:${pendingGuildInvites.length}:${(currentSnapshot?.players ?? []).map((p) => `${p.id}:${p.guildTag ?? ''}`).join(',')}`
+      `gld:${currentGuild ? `${currentGuild.id}:${currentGuild.level}:${currentGuild.xp}:${currentGuild.members.length}:${currentGuild.motd}:${currentGuild.bannerBuffReadyAt ?? 0}:${currentGuild.treasuryGold ?? 0}:${(currentGuild.bank ?? []).map((b) => `${b.id}:${b.quantity}`).join(',')}:${currentGuild.lastBrazierAt ?? 0}:${(currentGuild.weeklyBounties?.bounties ?? []).map((b) => `${b.progress}:${b.claimed ? 1 : 0}`).join(',')}` : 'none'}:${currentGuildDirectory.length}:${pendingGuildInvites.length}:${(currentSnapshot?.players ?? []).map((p) => `${p.id}:${p.guildTag ?? ''}`).join(',')}`
     );
   }
   if (has('friends')) {
@@ -6406,7 +6805,11 @@ function refreshOpenModalIfChanged(): void {
       'frd:' +
         currentFriends.map((f) => `${f.name}:${f.online ? 1 : 0}:${f.zoneId ?? ''}:${f.level ?? 0}`).join(',') +
         ':' +
-        pendingTradeInvites.length
+        pendingTradeInvites.length +
+        ':' +
+        (selfPlayer.blockedNames ?? []).join(',') +
+        ':' +
+        currentPlayerMail.map((m) => `${m.id}:${m.claimed ? 1 : 0}`).join(',')
     );
   }
   if (has('trade')) {
@@ -6417,7 +6820,7 @@ function refreshOpenModalIfChanged(): void {
     );
   }
   if (has('inspect')) {
-    parts.push('insp:' + (inspectedPlayerSnapshot?.id ?? ''));
+    parts.push('insp:' + (inspectedPlayerSnapshot?.id ?? '') + ':' + (selfPlayer.blockedNames ?? []).join(','));
   }
 
   const sig = parts.join('\n');
@@ -6438,6 +6841,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     pendingPartyInvites,
     pendingGuildInvites,
     friends: currentFriends,
+    playerMail: currentPlayerMail,
     pendingTradeInvites,
     activeTrade,
     inspectedPlayer: inspectedPlayerSnapshot,
@@ -6450,6 +6854,8 @@ function buildModalContext(winId: ModalId): ModalContext {
     nearbyPlayers: currentSnapshot?.players ?? [],
     serverNow: currentSnapshot?.serverTime ?? Date.now(),
     chatLog,
+    combatLog,
+    keybinds: customKeybinds,
     selectedForgeItemId,
     selectedActionBarIdx,
     selectedActionSlotIdx,
@@ -6476,6 +6882,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     showMinimap: renderer.showMinimap,
     minimapScale: renderer.minimapScale,
     soundEnabled: audio.enabled,
+    sfxVolume: audio.volume,
     musicEnabled: music.enabled,
     musicVolume: music.volume,
     currentTrackTitle: track.title,
@@ -6483,8 +6890,10 @@ function buildModalContext(winId: ModalId): ModalContext {
     zoomLabel: btnZoom.textContent || '100%',
     hudLayoutPref,
     showWeather: renderer.showWeather,
+    dayNightCycle: renderer.dayNightCycle,
     reducedScreenShake: renderer.reducedScreenShake,
     damageTextScale: renderer.damageTextScale,
+    uiFontScale,
     colorblindMode: renderer.colorblindMode,
     leftHandedHud,
     showCombatMeter,
@@ -6617,12 +7026,20 @@ function buildModalContext(winId: ModalId): ModalContext {
       setShowWeatherPref(enabled);
       hapticTap(false);
     },
+    onToggleDayNightCycle: (enabled: boolean) => {
+      setDayNightPref(enabled);
+      hapticTap(false);
+    },
     onToggleReducedShake: (enabled: boolean) => {
       setReducedShakePref(enabled);
       hapticTap(false);
     },
     onChangeDamageTextScale: (scale: 'compact' | 'normal' | 'large') => {
       setDamageTextScalePref(scale);
+      hapticTap(false);
+    },
+    onChangeUiFontScale: (scale: 1 | 1.15 | 1.3) => {
+      applyUiFontScale(scale);
       hapticTap(false);
     },
     onToggleColorblindMode: (enabled: boolean) => {
@@ -6655,6 +7072,9 @@ function buildModalContext(winId: ModalId): ModalContext {
       audio.setEnabled(enabled);
       syncSoundButtons();
     },
+    onChangeSfxVolume: (volume: number) => {
+      audio.setVolume(volume);
+    },
     onToggleMusic: (enabled: boolean) => {
       music.setEnabled(enabled);
       syncMusicUi();
@@ -6678,6 +7098,21 @@ function buildModalContext(winId: ModalId): ModalContext {
     onClearChatPrefill: () => {
       chatPrefillText = '';
     },
+    onClearCombatLog: () => {
+      combatLog.length = 0;
+      if (openWindows.has('chat')) renderGameWindow('chat');
+    },
+    onChangeKeybind: (action: KeybindActionId, key: string) => {
+      customKeybinds = { ...customKeybinds, [action]: key.toLowerCase() };
+      saveCustomKeybinds(customKeybinds);
+      if (openWindows.has('settings')) renderGameWindow('settings');
+    },
+    onResetKeybinds: () => {
+      customKeybinds = { ...DEFAULT_KEYBINDS };
+      saveCustomKeybinds(customKeybinds);
+      if (openWindows.has('settings')) renderGameWindow('settings');
+      showToast('Keyboard shortcuts reset to defaults.', 'info');
+    },
     onOpenModal: (nextModal: ModalId) => {
       openGameModal(nextModal);
     },
@@ -6690,13 +7125,21 @@ function renderGameWindow(id: ModalId): void {
   if (!win || !selfPlayer) return;
 
   const activeEl = document.activeElement;
-  const focusedSearch =
-    id === 'quests' && activeEl?.id === 'quest-search-input' && win.bodyEl.contains(activeEl)
-      ? {
-          start: (activeEl as HTMLInputElement).selectionStart ?? questSearch.length,
-          end: (activeEl as HTMLInputElement).selectionEnd ?? questSearch.length
-        }
+  const preservedSearchId =
+    activeEl &&
+    win.bodyEl.contains(activeEl) &&
+    (activeEl.id === 'quest-search-input' ||
+      activeEl.id === 'bank-search-input' ||
+      activeEl.id === 'bag-search-input')
+      ? activeEl.id
       : null;
+  const focusedSearch = preservedSearchId
+    ? {
+        id: preservedSearchId,
+        start: (activeEl as HTMLInputElement).selectionStart ?? (activeEl as HTMLInputElement).value.length,
+        end: (activeEl as HTMLInputElement).selectionEnd ?? (activeEl as HTMLInputElement).value.length
+      }
+    : null;
 
   const hadChatPrefill = id === 'chat' && Boolean(chatPrefillText);
   const existingChatInput = id === 'chat' ? win.bodyEl.querySelector<HTMLInputElement>('#chat-input') : null;
@@ -6717,7 +7160,7 @@ function renderGameWindow(id: ModalId): void {
   win.scrollEl.scrollTop = prevScrollTop;
 
   if (focusedSearch) {
-    const nextInput = win.bodyEl.querySelector<HTMLInputElement>('#quest-search-input');
+    const nextInput = win.bodyEl.querySelector<HTMLInputElement>(`#${focusedSearch.id}`);
     if (nextInput) {
       nextInput.focus();
       nextInput.setSelectionRange(focusedSearch.start, focusedSearch.end);
@@ -7208,11 +7651,21 @@ function syncHudXpAndSkillingBar(player: PlayerState): void {
   });
   const heroLeveled = player.level > trackedHeroXp.level;
   trackedHeroXp = { level: player.level, xp: player.xp, xpToNext: player.xpToNext };
+  let xpLogged = false;
   if (heroDelta > 0) {
     const popColor = heroLeveled ? '#fde047' : '#86efac';
     const popLabel = heroLeveled ? `+${heroDelta} XP ★ Lv.${player.level}` : `+${heroDelta} XP`;
     flashXpTrack(barXpWrap, popColor);
     spawnHudXpSidePop(charXpPopAnchor, popLabel, popColor, heroLeveled);
+    combatLog.push({
+      id: `cl_${++combatLogSeq}`,
+      category: 'xp',
+      text: heroLeveled ? `Gained +${heroDelta} XP — reached Lv.${player.level}!` : `Gained +${heroDelta} XP.`,
+      color: popColor,
+      timestamp: Date.now()
+    });
+    if (combatLog.length > MAX_COMBAT_LOG_ENTRIES) combatLog.shift();
+    xpLogged = true;
   }
 
   // 2. Dynamic minimal skilling XP bar & side-pop for all 7 life skills
@@ -7238,9 +7691,24 @@ function syncHudXpAndSkillingBar(player: PlayerState): void {
         showActiveSkillingBar(key);
         flashXpTrack(hudSkillingTrack, popColor);
         spawnHudXpSidePop(hudSkillingPopAnchor, popLabel, popColor, skillLeveled);
+        combatLog.push({
+          id: `cl_${++combatLogSeq}`,
+          category: 'xp',
+          text: skillLeveled
+            ? `+${skillDelta} ${meta.label} XP — Lv.${cur.level}!`
+            : `+${skillDelta} ${meta.label} XP.`,
+          color: popColor,
+          timestamp: Date.now()
+        });
+        if (combatLog.length > MAX_COMBAT_LOG_ENTRIES) combatLog.shift();
+        xpLogged = true;
       }
     }
     trackedLifeSkills[key] = { level: cur.level, xp: cur.xp, xpToNext: cur.xpToNext };
+  }
+
+  if (xpLogged && openWindows.has('chat') && modalUiState.chatModalTab === 'combat') {
+    renderGameWindow('chat');
   }
 
   if (activeSkillingBarKey && !hudSkillingBarWrap.hidden) {
@@ -7273,28 +7741,33 @@ function updateHud(): void {
   const zoneName = currentSnapshot?.zoneName ?? currentMap?.name ?? 'Valenhold';
   const goldText = `${selfPlayer.gold}g`;
   const jobTier = getPlayerJobTier(selfPlayer);
-  hudClassBadge.textContent = getPlayerJobBadge(selfPlayer);
-  hudClassBadge.style.borderColor = subDef ? subDef.color : jobTier === 0 ? '#d6cbb5' : cls.accentColor;
-  hudClassBadge.style.color = subDef ? subDef.color : jobTier === 0 ? '#d6cbb5' : cls.accentColor;
-  hudClassBadge.title = subDef
+  const badgeColor = subDef ? subDef.color : jobTier === 0 ? '#d6cbb5' : cls.accentColor;
+  setTextIfChanged(hudClassBadge, getPlayerJobBadge(selfPlayer));
+  if (hudClassBadge.dataset.badgeColor !== badgeColor) {
+    hudClassBadge.dataset.badgeColor = badgeColor;
+    hudClassBadge.style.borderColor = badgeColor;
+    hudClassBadge.style.color = badgeColor;
+  }
+  const badgeTitle = subDef
     ? `${subDef.name} (${subDef.title})`
     : jobTier === 0
       ? `Beginner (${cls.name} path • 1st Job at Lv.${FIRST_JOB_UNLOCK_LEVEL})`
       : `${cls.name} (${cls.title})`;
+  if (hudClassBadge.title !== badgeTitle) hudClassBadge.title = badgeTitle;
   const displayName = selfPlayer.guildTag ? `[${selfPlayer.guildTag}] ${selfPlayer.name}` : selfPlayer.name;
-  hudName.textContent = displayName;
-  hudLevel.textContent = `Lv.${selfPlayer.level}`;
-  hudZone.textContent = zoneName;
-  hudGold.textContent = goldText;
-  dockHeroZone.textContent = `${displayName} • ${zoneName}`;
-  dockGold.textContent = goldText;
+  setTextIfChanged(hudName, displayName);
+  setTextIfChanged(hudLevel, `Lv.${selfPlayer.level}`);
+  setTextIfChanged(hudZone, zoneName);
+  setTextIfChanged(hudGold, goldText);
+  setTextIfChanged(dockHeroZone, `${displayName} • ${zoneName}`);
+  setTextIfChanged(dockGold, goldText);
 
   if (dockInventoryBtn && dockBadgeInventory) {
     const invCount = selfPlayer.inventory.length;
     const isFull = invCount >= MAX_INVENTORY_SIZE;
     if (invCount > 0) {
       dockBadgeInventory.hidden = false;
-      dockBadgeInventory.textContent = isFull ? 'FULL' : `${invCount}`;
+      setTextIfChanged(dockBadgeInventory, isFull ? 'FULL' : `${invCount}`);
       dockBadgeInventory.classList.toggle('dock-badge-warn', isFull);
     } else {
       dockBadgeInventory.hidden = true;
@@ -7304,7 +7777,7 @@ function updateHud(): void {
     const pendingAp = Math.max(0, Math.floor(selfPlayer.unspentAp ?? 0));
     if (pendingAp > 0) {
       dockBadgeTalents.hidden = false;
-      dockBadgeTalents.textContent = `${pendingAp}`;
+      setTextIfChanged(dockBadgeTalents, `${pendingAp}`);
     } else {
       dockBadgeTalents.hidden = true;
     }
@@ -7314,7 +7787,7 @@ function updateHud(): void {
     const pendingSp = Math.max(0, Math.floor(selfPlayer.unspentSp ?? 0));
     if (pendingSp > 0) {
       dockBadgeSpells.hidden = false;
-      dockBadgeSpells.textContent = `${pendingSp}`;
+      setTextIfChanged(dockBadgeSpells, `${pendingSp}`);
     } else {
       dockBadgeSpells.hidden = true;
     }
@@ -7324,11 +7797,11 @@ function updateHud(): void {
     const hasGuildInvite = pendingGuildInvites.length > 0;
     if (hasGuildInvite) {
       dockBadgeGuild.hidden = false;
-      dockBadgeGuild.textContent = `${pendingGuildInvites.length}!`;
+      setTextIfChanged(dockBadgeGuild, `${pendingGuildInvites.length}!`);
       dockBadgeGuild.classList.add('dock-badge-gold');
     } else if (selfPlayer.guildTag) {
       dockBadgeGuild.hidden = false;
-      dockBadgeGuild.textContent = selfPlayer.guildTag;
+      setTextIfChanged(dockBadgeGuild, selfPlayer.guildTag);
       dockBadgeGuild.classList.remove('dock-badge-gold');
     } else {
       dockBadgeGuild.hidden = true;
@@ -7339,7 +7812,7 @@ function updateHud(): void {
     const hasPartyInvite = pendingPartyInvites.length > 0;
     if (hasPartyInvite) {
       dockBadgeParty.hidden = false;
-      dockBadgeParty.textContent = `${pendingPartyInvites.length}!`;
+      setTextIfChanged(dockBadgeParty, `${pendingPartyInvites.length}!`);
       dockBadgeParty.classList.add('dock-badge-gold');
     } else {
       dockBadgeParty.hidden = true;
@@ -7348,28 +7821,33 @@ function updateHud(): void {
   }
   if (dockFriendsBtn && dockBadgeFriends) {
     const hasTradeInv = pendingTradeInvites.length > 0;
+    const unreadMail = selfPlayer.unreadPlayerMailCount ?? 0;
     const onlineFriends = currentFriends.filter((f) => f.online).length;
     if (hasTradeInv) {
       dockBadgeFriends.hidden = false;
-      dockBadgeFriends.textContent = `${pendingTradeInvites.length}!`;
+      setTextIfChanged(dockBadgeFriends, `${pendingTradeInvites.length}!`);
+      dockBadgeFriends.classList.add('dock-badge-gold');
+    } else if (unreadMail > 0) {
+      dockBadgeFriends.hidden = false;
+      setTextIfChanged(dockBadgeFriends, `${unreadMail}✉`);
       dockBadgeFriends.classList.add('dock-badge-gold');
     } else if (onlineFriends > 0) {
       dockBadgeFriends.hidden = false;
-      dockBadgeFriends.textContent = `${onlineFriends}`;
+      setTextIfChanged(dockBadgeFriends, `${onlineFriends}`);
       dockBadgeFriends.classList.remove('dock-badge-gold');
     } else {
       dockBadgeFriends.hidden = true;
     }
-    dockFriendsBtn.classList.toggle('has-points', hasTradeInv);
+    dockFriendsBtn.classList.toggle('has-points', hasTradeInv || unreadMail > 0);
   }
   if (dockBadgeSlayer) {
     const task = selfPlayer.slayerTask;
     if (task && task.killed < task.required) {
       dockBadgeSlayer.hidden = false;
-      dockBadgeSlayer.textContent = `${task.killed}/${task.required}`;
+      setTextIfChanged(dockBadgeSlayer, `${task.killed}/${task.required}`);
     } else if ((selfPlayer.slayerPoints ?? 0) >= 25) {
       dockBadgeSlayer.hidden = false;
-      dockBadgeSlayer.textContent = `${selfPlayer.slayerPoints}p`;
+      setTextIfChanged(dockBadgeSlayer, `${selfPlayer.slayerPoints}p`);
     } else {
       dockBadgeSlayer.hidden = true;
     }
@@ -7378,7 +7856,7 @@ function updateHud(): void {
     const claimable = getClaimableDailyBountyCount(selfPlayer.dailyBounties);
     if (claimable > 0) {
       dockBadgeQuests.hidden = false;
-      dockBadgeQuests.textContent = `${claimable}!`;
+      setTextIfChanged(dockBadgeQuests, `${claimable}!`);
     } else {
       dockBadgeQuests.hidden = true;
     }
@@ -7391,11 +7869,13 @@ function updateHud(): void {
     const isRiding = Boolean(curMountId);
     dockMountBtn.classList.toggle('is-open', isRiding);
     dockMountBtn.classList.toggle('active', isRiding);
-    dockMountBtn.title = isRiding
-      ? 'Dismount Current Steed (V)'
+    const mountKey = (customKeybinds.mount ?? 'v').toUpperCase();
+    const nextTitle = isRiding
+      ? `Dismount Current Steed (${mountKey})`
       : hasOwnedMount
-        ? 'Ride Selected Mount (V)'
-        : 'Adopt a Mount at Valenhold Pet Sanctuary (V)';
+        ? `Ride Selected Mount (${mountKey})`
+        : `Adopt a Mount at Valenhold Pet Sanctuary (${mountKey})`;
+    if (dockMountBtn.title !== nextTitle) dockMountBtn.title = nextTitle;
   }
   if (lastKnownMountId !== curMountId) {
     if (lastKnownMountId !== null || curMountId !== null) {
@@ -7410,7 +7890,7 @@ function updateHud(): void {
       btnHudUnmount.dataset.mountId = curMountId;
       hudUnmountIcon.src = getMountSpriteDataUrl(curMountId);
       const mountName = MOUNT_DEFS[curMountId]?.name ?? 'Mount';
-      btnHudUnmount.title = `Dismount ${mountName} (V)`;
+      btnHudUnmount.title = `Dismount ${mountName} (${(customKeybinds.mount ?? 'v').toUpperCase()})`;
       btnHudUnmount.setAttribute('aria-label', `Dismount ${mountName}`);
     }
   } else if (btnHudUnmount.dataset.mountId) {
@@ -7422,12 +7902,15 @@ function updateHud(): void {
   const mpPct = Math.max(0, Math.min(100, (selfPlayer.mp / Math.max(1, selfPlayer.maxMp)) * 100));
   const xpPct = Math.max(0, Math.min(100, (selfPlayer.xp / Math.max(1, selfPlayer.xpToNext)) * 100));
 
-  barHpFill.style.width = `${hpPct}%`;
-  barHpText.textContent = `HP ${selfPlayer.hp}/${selfPlayer.maxHp}${selfPlayer.shieldHp > 0 ? ` (+${selfPlayer.shieldHp})` : ''}`;
-  barMpFill.style.width = `${mpPct}%`;
-  barMpText.textContent = `MP ${selfPlayer.mp}/${selfPlayer.maxMp}`;
-  barXpFill.style.width = `${xpPct}%`;
-  barXpText.textContent = `XP ${selfPlayer.xp}/${selfPlayer.xpToNext}`;
+  setStyleWidthIfChanged(barHpFill, `${hpPct.toFixed(1)}%`);
+  setTextIfChanged(
+    barHpText,
+    `HP ${selfPlayer.hp}/${selfPlayer.maxHp}${selfPlayer.shieldHp > 0 ? ` (+${selfPlayer.shieldHp})` : ''}`
+  );
+  setStyleWidthIfChanged(barMpFill, `${mpPct.toFixed(1)}%`);
+  setTextIfChanged(barMpText, `MP ${selfPlayer.mp}/${selfPlayer.maxMp}`);
+  setStyleWidthIfChanged(barXpFill, `${xpPct.toFixed(1)}%`);
+  setTextIfChanged(barXpText, `XP ${selfPlayer.xp}/${selfPlayer.xpToNext}`);
   syncHudXpAndSkillingBar(selfPlayer);
 
   // Show Fishing/Cooking in Mirrorlake, Woodcutting/Cooking in Whisperwood, and Combat Skills everywhere else!
@@ -7459,12 +7942,12 @@ function updateHud(): void {
       : network.latencyMs > 0
         ? `${network.latencyMs}ms`
         : 'Online';
-  hudSkillOffense.textContent = chip1Text;
-  hudSkillDefense.textContent = chip2Text;
-  hudPing.textContent = pingText;
-  dockSkillOffense.textContent = chip1Text;
-  dockSkillDefense.textContent = chip2Text;
-  dockPing.textContent = pingText;
+  setTextIfChanged(hudSkillOffense, chip1Text);
+  setTextIfChanged(hudSkillDefense, chip2Text);
+  setTextIfChanged(hudPing, pingText);
+  setTextIfChanged(dockSkillOffense, chip1Text);
+  setTextIfChanged(dockSkillDefense, chip2Text);
+  setTextIfChanged(dockPing, pingText);
 
   // Compact Icon-Only Status Tray (Positive Buffs & Negative Debuffs — NO words until tapped!)
   const serverNow = currentSnapshot?.serverTime ?? Date.now();
@@ -8185,7 +8668,7 @@ function updateHud(): void {
 
         const sp = SPELLS[entryId];
         if (vis.isPotion && vis.itemId) {
-          const qty = getPotionQuantity(selfPlayer, vis.itemId);
+          const qty = getConsumableQuantity(selfPlayer, vis.itemId);
           btn.title = `${vis.name} (×${qty})`;
           btn.innerHTML = `
             <span class="radial-key-hint">${idx + 1}</span>
@@ -8275,9 +8758,9 @@ function updateHud(): void {
 
   for (const ref of spellSlotRefs) {
     if (!ref.entryId) continue;
-    if (ref.entryId === 'item:health_potion' || ref.entryId === 'item:mana_potion') {
-      const itemId = ref.entryId === 'item:health_potion' ? 'health_potion' : 'mana_potion';
-      const qty = getPotionQuantity(selfPlayer, itemId);
+    if (ref.entryId.startsWith('item:')) {
+      const itemId = ref.entryId.slice(5);
+      const qty = getConsumableQuantity(selfPlayer, itemId);
       if (ref.costBadge) ref.costBadge.textContent = `×${qty}`;
       ref.btn.classList.toggle('on-cooldown', qty <= 0);
       ref.btn.classList.remove('is-oom');
@@ -8352,4 +8835,13 @@ function showToast(text: string, tone: 'info' | 'success' | 'warning' | 'danger'
       el.remove();
     }, ttlMs)
   );
+}
+
+// Register lightweight offline app-shell Service Worker in production PWA builds
+if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // ignore service worker registration errors in embedded webviews
+    });
+  });
 }

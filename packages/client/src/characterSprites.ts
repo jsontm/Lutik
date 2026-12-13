@@ -686,13 +686,20 @@ function drawWeapon(
   }
 
   // === FISHING POLES ===
-  if (weapon === 'wooden_fishing_pole' || weapon === 'riverwood_rod' || weapon === 'starlight_rod') {
+  if (
+    weapon === 'wooden_fishing_pole' ||
+    weapon === 'riverwood_rod' ||
+    weapon === 'starlight_rod' ||
+    weapon === 'starlight_fishing_rod'
+  ) {
     const pal =
-      weapon === 'starlight_rod'
-        ? { shaft: '#4b3b75', hi: '#c084fc', reel: '#fde047', line: '#bae6fd', bobber: '#38bdf8' }
-        : weapon === 'riverwood_rod'
-          ? { shaft: '#6e4526', hi: '#c48a47', reel: '#e2e8f0', line: '#e0f2fe', bobber: '#fb7185' }
-          : { shaft: '#7c4f28', hi: '#b8824a', reel: '#d9a441', line: '#e2e8f0', bobber: '#ef4444' };
+      weapon === 'starlight_fishing_rod'
+        ? { shaft: '#2e1065', hi: '#f0abfc', reel: '#fef08a', line: '#e0f2fe', bobber: '#fbbf24' }
+        : weapon === 'starlight_rod'
+          ? { shaft: '#4b3b75', hi: '#c084fc', reel: '#fde047', line: '#bae6fd', bobber: '#38bdf8' }
+          : weapon === 'riverwood_rod'
+            ? { shaft: '#6e4526', hi: '#c48a47', reel: '#e2e8f0', line: '#e0f2fe', bobber: '#fb7185' }
+            : { shaft: '#7c4f28', hi: '#b8824a', reel: '#d9a441', line: '#e2e8f0', bobber: '#ef4444' };
 
     if (isAttack) {
       // Forward whip/bonk with the fishing pole!
@@ -719,13 +726,20 @@ function drawWeapon(
   }
 
   // === WOODCUTTING AXES ===
-  if (weapon === 'iron_hatchet' || weapon === 'steel_woodaxe' || weapon === 'runic_lumberaxe') {
+  if (
+    weapon === 'iron_hatchet' ||
+    weapon === 'steel_woodaxe' ||
+    weapon === 'runic_lumberaxe' ||
+    weapon === 'starlight_axe'
+  ) {
     const pal =
-      weapon === 'runic_lumberaxe'
-        ? { haft: '#4b2d5e', blade: '#93c5fd', edge: '#f0f9ff', dark: '#1d4ed8', trim: '#fde047' }
-        : weapon === 'steel_woodaxe'
-          ? { haft: '#6b4222', blade: '#cbd5e1', edge: '#ffffff', dark: '#475569', trim: '#e5b94c' }
-          : { haft: '#7a4f2b', blade: '#9ca3af', edge: '#e5e7eb', dark: '#4b5563', trim: '#92400e' };
+      weapon === 'starlight_axe'
+        ? { haft: '#2e1065', blade: '#c084fc', edge: '#fae8ff', dark: '#581c87', trim: '#fde047' }
+        : weapon === 'runic_lumberaxe'
+          ? { haft: '#4b2d5e', blade: '#93c5fd', edge: '#f0f9ff', dark: '#1d4ed8', trim: '#fde047' }
+          : weapon === 'steel_woodaxe'
+            ? { haft: '#6b4222', blade: '#cbd5e1', edge: '#ffffff', dark: '#475569', trim: '#e5b94c' }
+            : { haft: '#7a4f2b', blade: '#9ca3af', edge: '#e5e7eb', dark: '#4b5563', trim: '#92400e' };
 
     if (isAttack) {
       // Forward woodchop swing!

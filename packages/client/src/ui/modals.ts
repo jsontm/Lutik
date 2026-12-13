@@ -105,7 +105,6 @@ import {
   MONSTER_TEMPLATES,
   MOUNT_DEFS,
   MOUNT_LIST,
-  OVERWORLD_BLUEPRINTS,
   PET_DEFS,
   PET_FEED_THRESHOLDS,
   PET_LIST,
@@ -207,6 +206,7 @@ import {
   bindBagSellButtons,
   bindEquipTooltipScrollDismiss,
   clearBankMultiSelection,
+  DEFAULT_KEYBINDS,
   dismissEquipErrorPopup,
   dismissEquipTooltip,
   drawPaperDoll,
@@ -219,6 +219,7 @@ import {
   getItemScrollBadge,
   getMiniEventPixelIcon,
   isEquipTooltipOpen,
+  KEYBIND_LABELS,
   LEFT_EQUIP_SLOTS,
   modalUiState,
   mountAnchoredTooltip,
@@ -244,6 +245,8 @@ import {
   type AbilitiesTabMode,
   type BankFilterMode,
   type BankVaultTabMode,
+  type CombatLogEntry,
+  type KeybindActionId,
   type MarketTabMode,
   type ModalContext,
   type ModalId,
@@ -254,15 +257,20 @@ import {
 
 export {
   clearBankMultiSelection,
+  DEFAULT_KEYBINDS,
   dismissEquipErrorPopup,
   dismissEquipTooltip,
   focusWorldMapZone,
   isEquipTooltipOpen,
+  KEYBIND_LABELS,
+  modalUiState,
   replaceEmojisWithPixelIcons,
   showEquipErrorPopup,
   type AbilitiesTabMode,
   type BankFilterMode,
   type BankVaultTabMode,
+  type CombatLogEntry,
+  type KeybindActionId,
   type MarketTabMode,
   type ModalContext,
   type ModalId,
@@ -270,6 +278,42 @@ export {
   type QuestFilterMode,
   type SkillsTabMode
 };
+
+const bankSplitQtyByItemId = new Map<string, number>();
+
+function getStackSplitOptions(maxQty: number): Array<{ label: string; qty: number }> {
+  const opts: Array<{ label: string; qty: number }> = [{ label: '×1', qty: 1 }];
+  if (maxQty > 5) opts.push({ label: '×5', qty: 5 });
+  if (maxQty > 10) opts.push({ label: '×10', qty: 10 });
+  const half = Math.floor(maxQty / 2);
+  if (maxQty >= 3 && !opts.some((o) => o.qty === half)) {
+    opts.push({ label: `Half (${half})`, qty: half });
+  }
+  opts.push({ label: `All (${maxQty})`, qty: maxQty });
+  return opts;
+}
+
+function renderStackSplitRowHtml(maxQty: number, selectedQty: number): string {
+  if (maxQty <= 1) return '';
+  const opts = getStackSplitOptions(maxQty);
+  return `
+    <div class="bank-split-row" role="group" aria-label="Split Stack Quantity">
+      <span class="bank-split-label">Qty:</span>
+      ${opts
+        .map(
+          (o) =>
+            `<button type="button" class="bank-split-chip${selectedQty === o.qty ? ' active' : ''}" data-split-qty="${o.qty}">${o.label}</button>`
+        )
+        .join('')}
+    </div>`;
+}
+
+function formatKeybindDisplay(key: string): string {
+  if (!key) return '—';
+  if (key === ' ') return 'SPACE';
+  if (key.length === 1) return key.toUpperCase();
+  return key.toUpperCase();
+}
 
 const QUEST_DIFF_LABEL: Record<string, string> = {
   novice: 'Novice',
@@ -965,6 +1009,21 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
   const qtyQ = getConsumableQuantity(player, slotQ);
   const qtyE = getConsumableQuantity(player, slotE);
   const questPouch = player.questItems ?? [];
+  const bagQuery = modalUiState.bagSearchQuery.trim().toLowerCase();
+
+  const matchesBagItem = (item: ItemInstance, includeRarity: boolean): boolean => {
+    if (includeRarity && modalUiState.bagRarityFilter !== 'all') {
+      const minIdx = RARITY_ORDER.indexOf(modalUiState.bagRarityFilter);
+      const itemIdx = RARITY_ORDER.indexOf(item.rarity);
+      if (itemIdx < minIdx) return false;
+    }
+    if (!bagQuery) return true;
+    return (
+      item.name.toLowerCase().includes(bagQuery) ||
+      item.description.toLowerCase().includes(bagQuery) ||
+      item.rarity.toLowerCase().includes(bagQuery)
+    );
+  };
 
   if (isBankOpen) {
     const isSharedMode = ctx.bankVaultTab === 'shared';
@@ -982,7 +1041,12 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
       const compareHtml =
         item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, true) : '';
-      const transferFee = isSharedMode ? getSharedVaultTransferFee(item, item.quantity) : 0;
+      const initialSplit = Math.max(
+        1,
+        Math.min(item.quantity, bankSplitQtyByItemId.get(`bag:${item.id}`) ?? item.quantity)
+      );
+      bankSplitQtyByItemId.set(`bag:${item.id}`, initialSplit);
+      const transferFee = isSharedMode ? getSharedVaultTransferFee(item, initialSplit) : 0;
       const canAffordFee = !isSharedMode || player.gold >= transferFee;
       const tooltipHtml = `
         <div class="equip-tooltip-head">
@@ -1001,9 +1065,10 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         <div class="equip-tooltip-stats">${statLine}</div>
         ${compareHtml}
         ${renderLegendaryAspectCallout(item, true)}
+        ${!item.locked ? renderStackSplitRowHtml(item.quantity, initialSplit) : ''}
         ${
           isSharedMode && !item.locked
-            ? `<div style="font-size:0.68rem; color:${canAffordFee ? '#fde68a' : '#fca5a5'}; margin-top:4px;">${pixelIconHtml('coin', 'px-icon-xs')} Account Transfer Fee: <strong>${transferFee}g</strong>${canAffordFee ? '' : ` (Have ${player.gold}g)`}</div>`
+            ? `<div data-tt-fee-line="1" style="font-size:0.68rem; color:${canAffordFee ? '#fde68a' : '#fca5a5'}; margin-top:4px;">${pixelIconHtml('coin', 'px-icon-xs')} Account Transfer Fee: <strong>${transferFee}g</strong>${canAffordFee ? '' : ` (Have ${player.gold}g)`}</div>`
             : ''
         }
         ${
@@ -1015,12 +1080,12 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
             : isSharedMode
               ? `<div class="equip-tooltip-actions" style="align-items:center; justify-content:space-between;">
                    <button type="button" class="btn-primary btn-xs" data-tt-shared-deposit="${item.id}" ${canAffordFee ? '' : 'disabled'}>
-                     Send to Shared Vault (-${transferFee}g)
+                     Send${item.quantity > 1 ? ` ×${initialSplit}` : ''} to Shared Vault (-${transferFee}g)
                    </button>
                  </div>`
               : `<div class="equip-tooltip-actions" style="align-items:center; justify-content:space-between;">
                    <div style="display:flex; gap:4px; align-items:center;">
-                     <button type="button" class="btn-primary btn-xs" data-tt-deposit="${item.id}">Deposit${item.quantity > 1 ? ` ×${item.quantity}` : ''}</button>
+                     <button type="button" class="btn-primary btn-xs" data-tt-deposit="${item.id}">Deposit${item.quantity > 1 ? ` ×${initialSplit}` : ''}</button>
                      <button type="button" class="btn-secondary btn-xs" data-tt-lock="${item.id}" title="Lock item so Deposit All keeps it safe">${pixelIconHtml('lock', 'px-icon-xs')}</button>
                    </div>
                    <span class="bank-tt-batch-hint">Tap more to batch</span>
@@ -1037,6 +1102,39 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         ariaLabel: item.name,
         highlightAnchor: Boolean(item.locked || isSharedMode),
         bindEvents: (tooltipEl) => {
+          let chosenQty = initialSplit;
+          const syncSplitUi = (nextQty: number) => {
+            chosenQty = Math.max(1, Math.min(item.quantity, nextQty));
+            bankSplitQtyByItemId.set(`bag:${item.id}`, chosenQty);
+            tooltipEl.querySelectorAll<HTMLButtonElement>('[data-split-qty]').forEach((chip) => {
+              chip.classList.toggle('active', Number(chip.dataset.splitQty) === chosenQty);
+            });
+            if (isSharedMode) {
+              const fee = getSharedVaultTransferFee(item, chosenQty);
+              const afford = player.gold >= fee;
+              const feeLine = tooltipEl.querySelector<HTMLElement>('[data-tt-fee-line]');
+              if (feeLine) {
+                feeLine.style.color = afford ? '#fde68a' : '#fca5a5';
+                feeLine.innerHTML = `${pixelIconHtml('coin', 'px-icon-xs')} Account Transfer Fee: <strong>${fee}g</strong>${afford ? '' : ` (Have ${player.gold}g)`}`;
+              }
+              const sharedBtn = tooltipEl.querySelector<HTMLButtonElement>('[data-tt-shared-deposit]');
+              if (sharedBtn) {
+                sharedBtn.disabled = !afford;
+                sharedBtn.textContent = `Send${item.quantity > 1 ? ` ×${chosenQty}` : ''} to Shared Vault (-${fee}g)`;
+              }
+            } else {
+              const depBtn = tooltipEl.querySelector<HTMLButtonElement>('[data-tt-deposit]');
+              if (depBtn) {
+                depBtn.textContent = `Deposit${item.quantity > 1 ? ` ×${chosenQty}` : ''}`;
+              }
+            }
+          };
+
+          tooltipEl.querySelectorAll<HTMLButtonElement>('[data-split-qty]').forEach((chip) => {
+            chip.addEventListener('click', () => {
+              syncSplitUi(Number(chip.dataset.splitQty));
+            });
+          });
           tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
             selectedBagDepositIds.delete(item.id);
             dismissEquipTooltip('inventory');
@@ -1044,13 +1142,15 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
           });
           tooltipEl.querySelector<HTMLButtonElement>('[data-tt-deposit]')?.addEventListener('click', () => {
             selectedBagDepositIds.delete(item.id);
+            bankSplitQtyByItemId.delete(`bag:${item.id}`);
             dismissEquipTooltip('inventory');
-            ctx.send({ type: 'bank_deposit', itemId: item.id });
+            ctx.send({ type: 'bank_deposit', itemId: item.id, quantity: chosenQty });
           });
           tooltipEl.querySelector<HTMLButtonElement>('[data-tt-shared-deposit]')?.addEventListener('click', () => {
             selectedBagDepositIds.delete(item.id);
+            bankSplitQtyByItemId.delete(`bag:${item.id}`);
             dismissEquipTooltip('inventory');
-            ctx.send({ type: 'shared_bank_deposit', itemId: item.id });
+            ctx.send({ type: 'shared_bank_deposit', itemId: item.id, quantity: chosenQty });
           });
           tooltipEl.querySelector<HTMLButtonElement>('[data-tt-unlock], [data-tt-lock]')?.addEventListener('click', () => {
             selectedBagDepositIds.delete(item.id);
@@ -1061,35 +1161,38 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       });
     };
 
+    const visibleBagItems = player.inventory.filter((it) => matchesBagItem(it, false));
     const bagTilesHtml =
       player.inventory.length === 0
         ? '<p style="color:var(--ink-muted); font-size:0.76rem; margin:8px 0;">Your Backpack is empty.</p>'
-        : `<div class="compact-icon-grid bank-dual-grid">${player.inventory
-            .map((item) => {
-              const r = RARITY_TABLE[item.rarity];
-              const clsMeta = getItemClassBadgeMeta(item);
-              const isPicked = !isSharedMode && selectedBagDepositIds.has(item.id);
-              const feeHint = isSharedMode ? ` • Transfer Fee ${getSharedVaultTransferFee(item, item.quantity)}g` : '';
-              return `
-                <button
-                  type="button"
-                  class="compact-icon-tile${isPicked ? ' is-bank-picked' : ''}${item.locked ? ' is-item-locked' : ''}"
-                  data-bank-bag-tile="${item.id}"
-                  data-tt-anchor="1"
-                  data-tt-owner="inventory"
-                  data-base-border-color="${r.color}"
-                  style="border-color:${isPicked ? '#4ade80' : r.color};"
-                  title="${esc(item.name)} • ${esc(clsMeta.label)}${feeHint}${item.locked ? ' (Locked)' : ''}"
-                  aria-label="${esc(item.name)} (${esc(clsMeta.label)})"
-                >
-                  <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
-                  ${isPicked ? '<span class="bank-pick-check" aria-hidden="true">✓</span>' : ''}
-                  ${item.locked ? `<span class="compact-tile-lock" aria-hidden="true">${pixelIconHtml('lock', 'px-icon-xs')}</span>` : ''}
-                  ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
-                  ${item.quantity > 1 ? `<span class="compact-tile-qty">×${item.quantity}</span>` : renderItemClassCornerPip(item, player.classId, 'is-br')}
-                </button>`;
-            })
-            .join('')}</div>`;
+        : visibleBagItems.length === 0
+          ? `<p style="color:var(--ink-muted); font-size:0.76rem; margin:8px 0;">No items match "${esc(modalUiState.bagSearchQuery)}".</p>`
+          : `<div class="compact-icon-grid bank-dual-grid">${visibleBagItems
+              .map((item) => {
+                const r = RARITY_TABLE[item.rarity];
+                const clsMeta = getItemClassBadgeMeta(item);
+                const isPicked = !isSharedMode && selectedBagDepositIds.has(item.id);
+                const feeHint = isSharedMode ? ` • Transfer Fee ${getSharedVaultTransferFee(item, item.quantity)}g` : '';
+                return `
+                  <button
+                    type="button"
+                    class="compact-icon-tile${isPicked ? ' is-bank-picked' : ''}${item.locked ? ' is-item-locked' : ''}"
+                    data-bank-bag-tile="${item.id}"
+                    data-tt-anchor="1"
+                    data-tt-owner="inventory"
+                    data-base-border-color="${r.color}"
+                    style="border-color:${isPicked ? '#4ade80' : r.color};"
+                    title="${esc(item.name)} • ${esc(clsMeta.label)}${feeHint}${item.locked ? ' (Locked)' : ''}"
+                    aria-label="${esc(item.name)} (${esc(clsMeta.label)})"
+                  >
+                    <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
+                    ${isPicked ? '<span class="bank-pick-check" aria-hidden="true">✓</span>' : ''}
+                    ${item.locked ? `<span class="compact-tile-lock" aria-hidden="true">${pixelIconHtml('lock', 'px-icon-xs')}</span>` : ''}
+                    ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
+                    ${item.quantity > 1 ? `<span class="compact-tile-qty">×${item.quantity}</span>` : renderItemClassCornerPip(item, player.classId, 'is-br')}
+                  </button>`;
+              })
+              .join('')}</div>`;
 
     const selCount = selectedBagDepositIds.size;
     const unlockedCount = unlockedBagIdSet.size;
@@ -1098,6 +1201,17 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       <div class="bank-mode-strip">
         <span class="bank-mode-pill">${isSharedMode ? 'Shared Vault Transfer' : 'Banking Mode'}</span>
         <span class="bank-mode-meta">${player.inventory.length}/${MAX_INVENTORY_SIZE} • ${isSharedMode ? `${pixelIconHtml('coin', 'px-icon-xs')} ${player.gold}g (Fee per item)` : `${pixelIconHtml('lock', 'px-icon-xs')} Locked kept safe`}</span>
+      </div>
+      <div class="bag-search-bar">
+        <input
+          id="bag-search-input"
+          class="bag-search-input"
+          type="text"
+          placeholder="Search backpack..."
+          value="${esc(modalUiState.bagSearchQuery)}"
+          aria-label="Search Backpack"
+        />
+        ${modalUiState.bagSearchQuery ? '<button type="button" class="btn-secondary btn-xs" id="btn-bag-search-clear" aria-label="Clear search">✕</button>' : ''}
       </div>
       ${bagTilesHtml}
       ${
@@ -1121,6 +1235,24 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
     `;
 
     bindEquipTooltipScrollDismiss(container, 'inventory');
+
+    const bagSearchEl = container.querySelector<HTMLInputElement>('#bag-search-input');
+    bagSearchEl?.addEventListener('input', () => {
+      const start = bagSearchEl.selectionStart ?? bagSearchEl.value.length;
+      modalUiState.bagSearchQuery = bagSearchEl.value;
+      dismissEquipTooltip('inventory');
+      renderBag(container, ctx);
+      const nextInput = container.querySelector<HTMLInputElement>('#bag-search-input');
+      if (nextInput) {
+        nextInput.focus();
+        nextInput.setSelectionRange(start, start);
+      }
+    });
+    container.querySelector<HTMLButtonElement>('#btn-bag-search-clear')?.addEventListener('click', () => {
+      modalUiState.bagSearchQuery = '';
+      dismissEquipTooltip('inventory');
+      renderBag(container, ctx);
+    });
 
     container.querySelectorAll<HTMLButtonElement>('[data-bank-bag-tile]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1349,45 +1481,73 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       });
     };
 
+    const bagFilterBarHtml = `
+      <div class="bag-filter-controls">
+        <div class="bag-search-bar">
+          <input
+            id="bag-search-input"
+            class="bag-search-input"
+            type="text"
+            placeholder="Search backpack..."
+            value="${esc(modalUiState.bagSearchQuery)}"
+            aria-label="Search Backpack"
+          />
+          ${modalUiState.bagSearchQuery ? '<button type="button" class="btn-secondary btn-xs" id="btn-bag-search-clear" aria-label="Clear search">✕</button>' : ''}
+        </div>
+        <div class="bag-rarity-pills" role="group" aria-label="Filter Backpack by Rarity">
+          ${(['all', 'uncommon', 'rare', 'epic'] as const)
+            .map((rf) => {
+              const lbl = rf === 'all' ? 'All' : `${RARITY_TABLE[rf].label}+`;
+              return `<button type="button" class="bag-rarity-pill${modalUiState.bagRarityFilter === rf ? ' active' : ''}" data-bag-rarity-filter="${rf}">${lbl}</button>`;
+            })
+            .join('')}
+        </div>
+      </div>
+    `;
+
+    const visibleBagItems = player.inventory.filter((it) => matchesBagItem(it, true));
+
     const bagTilesHtml =
       player.inventory.length === 0
         ? '<p style="color:var(--ink-muted); font-size:0.78rem; margin:4px 0;">Your bag is empty.</p>'
-        : `<div class="compact-icon-grid">${player.inventory
-            .map((item) => {
-              const r = RARITY_TABLE[item.rarity];
-              const tpl = ITEM_TEMPLATES[item.templateId];
-              const clsMeta = getItemClassBadgeMeta(item);
-              const isQuickBindable =
-                item.kind === 'consumable' && Boolean(tpl?.healHp || tpl?.healMp || tpl?.foodBuff);
-              const boundKey =
-                isQuickBindable && slotQ === item.templateId
-                  ? 'Q'
-                  : isQuickBindable && slotE === item.templateId
-                    ? 'E'
-                    : '';
-              const equipCheck = checkItemEquipRequirements(player, item);
-              const reqFail = equipCheck.isEquippable && !equipCheck.ok;
-              const isSel = modalUiState.inspectedBagItemId === item.id && modalUiState.activeEquipTooltipOwner === 'inventory';
-              return `
-                <button
-                  type="button"
-                  class="compact-icon-tile${isSel ? ' is-selected' : ''}${item.locked ? ' is-item-locked' : ''}"
-                  data-inspect-bag="${item.id}"
-                  data-tt-anchor="1"
-                  data-tt-owner="inventory"
-                  data-base-border-color="${r.color}"
-                  style="border-color:${isSel ? '#ffe07d' : r.color};"
-                  title="${esc(item.name)} • ${esc(clsMeta.label)}${item.locked ? ' (Locked)' : ''}"
-                  aria-label="${esc(item.name)} (${esc(clsMeta.label)})"
-                >
-                  <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
-                  ${boundKey ? `<span class="compact-tile-key">${boundKey}</span>` : reqFail ? `<span class="compact-tile-warn">!</span>` : ''}
-                  ${item.locked ? `<span class="compact-tile-lock" aria-hidden="true">${pixelIconHtml('lock', 'px-icon-xs')}</span>` : ''}
-                  ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
-                  ${item.quantity > 1 ? `<span class="compact-tile-qty">×${item.quantity}</span>` : renderItemClassCornerPip(item, player.classId, 'is-br')}
-                </button>`;
-            })
-            .join('')}</div>`;
+        : visibleBagItems.length === 0
+          ? '<p style="color:var(--ink-muted); font-size:0.78rem; margin:4px 0;">No backpack items match the current search or rarity filter.</p>'
+          : `<div class="compact-icon-grid">${visibleBagItems
+              .map((item) => {
+                const r = RARITY_TABLE[item.rarity];
+                const tpl = ITEM_TEMPLATES[item.templateId];
+                const clsMeta = getItemClassBadgeMeta(item);
+                const isQuickBindable =
+                  item.kind === 'consumable' && Boolean(tpl?.healHp || tpl?.healMp || tpl?.foodBuff);
+                const boundKey =
+                  isQuickBindable && slotQ === item.templateId
+                    ? 'Q'
+                    : isQuickBindable && slotE === item.templateId
+                      ? 'E'
+                      : '';
+                const equipCheck = checkItemEquipRequirements(player, item);
+                const reqFail = equipCheck.isEquippable && !equipCheck.ok;
+                const isSel = modalUiState.inspectedBagItemId === item.id && modalUiState.activeEquipTooltipOwner === 'inventory';
+                return `
+                  <button
+                    type="button"
+                    class="compact-icon-tile${isSel ? ' is-selected' : ''}${item.locked ? ' is-item-locked' : ''}"
+                    data-inspect-bag="${item.id}"
+                    data-tt-anchor="1"
+                    data-tt-owner="inventory"
+                    data-base-border-color="${r.color}"
+                    style="border-color:${isSel ? '#ffe07d' : r.color};"
+                    title="${esc(item.name)} • ${esc(clsMeta.label)}${item.locked ? ' (Locked)' : ''}"
+                    aria-label="${esc(item.name)} (${esc(clsMeta.label)})"
+                  >
+                    <img src="${getItemSpriteDataUrl(item.templateId)}" alt="" class="item-sprite-img" draggable="false" />
+                    ${boundKey ? `<span class="compact-tile-key">${boundKey}</span>` : reqFail ? `<span class="compact-tile-warn">!</span>` : ''}
+                    ${item.locked ? `<span class="compact-tile-lock" aria-hidden="true">${pixelIconHtml('lock', 'px-icon-xs')}</span>` : ''}
+                    ${item.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${item.upgradeLevel}</span>` : ''}
+                    ${item.quantity > 1 ? `<span class="compact-tile-qty">×${item.quantity}</span>` : renderItemClassCornerPip(item, player.classId, 'is-br')}
+                  </button>`;
+              })
+              .join('')}</div>`;
 
     const compactQuestPouchHtml =
       questPouch.length > 0
@@ -1435,6 +1595,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
           </h3>
           ${renderSellJunkBtnHtml(player, true)}
         </div>
+        ${bagFilterBarHtml}
         ${renderSellAllSafetyBannerHtml(player)}
         ${bagTilesHtml}
       </div>
@@ -1482,6 +1643,30 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       }
     }
   } else {
+    const bagFilterBarHtml = `
+      <div class="bag-filter-controls">
+        <div class="bag-search-bar">
+          <input
+            id="bag-search-input"
+            class="bag-search-input"
+            type="text"
+            placeholder="Search backpack..."
+            value="${esc(modalUiState.bagSearchQuery)}"
+            aria-label="Search Backpack"
+          />
+          ${modalUiState.bagSearchQuery ? '<button type="button" class="btn-secondary btn-xs" id="btn-bag-search-clear" aria-label="Clear search">✕</button>' : ''}
+        </div>
+        <div class="bag-rarity-pills" role="group" aria-label="Filter Backpack by Rarity">
+          ${(['all', 'uncommon', 'rare', 'epic'] as const)
+            .map((rf) => {
+              const lbl = rf === 'all' ? 'All' : `${RARITY_TABLE[rf].label}+`;
+              return `<button type="button" class="bag-rarity-pill${modalUiState.bagRarityFilter === rf ? ' active' : ''}" data-bag-rarity-filter="${rf}">${lbl}</button>`;
+            })
+            .join('')}
+        </div>
+      </div>
+    `;
+
     const questPouchHtml = `
       <div class="quest-pouch-card">
         <div class="quick-slots-head">
@@ -1507,75 +1692,78 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       </div>
     `;
 
+    const visibleBagItems = player.inventory.filter((it) => matchesBagItem(it, true));
     const bagCards =
       player.inventory.length === 0
         ? '<p style="color: var(--ink-muted); font-size: 0.82rem;">Your bag is empty. Hunt monsters, fish at Mirrorlake Shores, or chop timber in Whisperwood Grove!</p>'
-        : player.inventory
-            .map((item) => {
-              const r = RARITY_TABLE[item.rarity];
-              const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : {};
-              const statLine = item.kind === 'equipment' ? formatStats(eff) : esc(item.description);
-              const qtySuffix = item.quantity > 1 ? ` ×${item.quantity}` : '';
-              const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
-              const tagLabel = item.kind === 'tool' ? 'Tool • Weapon' : r.label;
-              const tpl = ITEM_TEMPLATES[item.templateId];
-              const isQuickBindable =
-                item.kind === 'consumable' && Boolean(tpl?.healHp || tpl?.healMp || tpl?.foodBuff);
-              const isBoundQ = isQuickBindable && slotQ === item.templateId;
-              const isBoundE = isQuickBindable && slotE === item.templateId;
-              const reqStats = item.reqStats ?? tpl?.reqStats;
-              const equipCheck = checkItemEquipRequirements(player, item);
-              const reqStatMetLine =
-                equipCheck.ok && item.kind === 'equipment' && reqStats
-                  ? `<div class="item-req-line met">Req: ${CORE_STAT_KEYS.filter((k) => (reqStats[k] ?? 0) > 0)
-                      .map((k) => `${reqStats[k]} ${CORE_STAT_META[k].label}`)
-                      .join(' • ')} ✓</div>`
-                  : '';
-              const reqLine = !equipCheck.ok
-                ? equipCheck.reasons.map((reason) => `<div class="item-req-line unmet">! ${esc(reason)}</div>`).join('')
-                : reqStatMetLine;
-              const sid = item.setId ?? tpl?.setId;
-              const setBadge = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)} Set</span>` : '';
-              const scrollBadge = getItemScrollBadge(item);
-              const compareHtml =
-                item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, false) : '';
-              const isEquippable = equipCheck.isEquippable;
-              return `
-                <div class="item-card item-card-with-sprite${item.locked ? ' item-card-locked' : ''}" style="border-color: ${r.color}44">
-                  ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, viewerClassId: player.classId })}
-                  <div class="item-card-content">
-                    <div class="item-card-top">
-                      <span class="item-name" style="color: ${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upgSuffix}${qtySuffix}</span>
-                      <span class="item-card-pills">
-                        ${renderItemClassBadge(item, player)}
-                        <span class="item-rarity-pill" style="color: ${r.color}">${tagLabel}</span>
-                      </span>
+        : visibleBagItems.length === 0
+          ? '<p style="color: var(--ink-muted); font-size: 0.82rem;">No backpack items match the current search or rarity filter.</p>'
+          : visibleBagItems
+              .map((item) => {
+                const r = RARITY_TABLE[item.rarity];
+                const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : {};
+                const statLine = item.kind === 'equipment' ? formatStats(eff) : esc(item.description);
+                const qtySuffix = item.quantity > 1 ? ` ×${item.quantity}` : '';
+                const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
+                const tagLabel = item.kind === 'tool' ? 'Tool • Weapon' : r.label;
+                const tpl = ITEM_TEMPLATES[item.templateId];
+                const isQuickBindable =
+                  item.kind === 'consumable' && Boolean(tpl?.healHp || tpl?.healMp || tpl?.foodBuff);
+                const isBoundQ = isQuickBindable && slotQ === item.templateId;
+                const isBoundE = isQuickBindable && slotE === item.templateId;
+                const reqStats = item.reqStats ?? tpl?.reqStats;
+                const equipCheck = checkItemEquipRequirements(player, item);
+                const reqStatMetLine =
+                  equipCheck.ok && item.kind === 'equipment' && reqStats
+                    ? `<div class="item-req-line met">Req: ${CORE_STAT_KEYS.filter((k) => (reqStats[k] ?? 0) > 0)
+                        .map((k) => `${reqStats[k]} ${CORE_STAT_META[k].label}`)
+                        .join(' • ')} ✓</div>`
+                    : '';
+                const reqLine = !equipCheck.ok
+                  ? equipCheck.reasons.map((reason) => `<div class="item-req-line unmet">! ${esc(reason)}</div>`).join('')
+                  : reqStatMetLine;
+                const sid = item.setId ?? tpl?.setId;
+                const setBadge = sid ? `<span class="set-tag-pill" style="color:${SET_BONUS_DEFS[sid].color}">${esc(SET_BONUS_DEFS[sid].name)} Set</span>` : '';
+                const scrollBadge = getItemScrollBadge(item);
+                const compareHtml =
+                  item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, false) : '';
+                const isEquippable = equipCheck.isEquippable;
+                return `
+                  <div class="item-card item-card-with-sprite${item.locked ? ' item-card-locked' : ''}" style="border-color: ${r.color}44">
+                    ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, viewerClassId: player.classId })}
+                    <div class="item-card-content">
+                      <div class="item-card-top">
+                        <span class="item-name" style="color: ${r.color}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} ` : ''}${esc(item.name)}${upgSuffix}${qtySuffix}</span>
+                        <span class="item-card-pills">
+                          ${renderItemClassBadge(item, player)}
+                          <span class="item-rarity-pill" style="color: ${r.color}">${tagLabel}</span>
+                        </span>
+                      </div>
+                      <div class="item-stats-line">${statLine}</div>
+                      ${compareHtml}
+                      ${renderLegendaryAspectCallout(item)}
+                      ${reqLine}
+                      ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
+                      <div class="item-actions">
+                        ${isEquippable ? `<button type="button" class="btn-secondary${equipCheck.ok ? '' : ' is-equip-blocked'}" data-equip="${item.id}">Equip</button>` : ''}
+                        ${item.kind === 'consumable' ? `<button type="button" class="btn-secondary" data-use="${item.id}">Use</button>` : ''}
+                        ${
+                          isQuickBindable
+                            ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-bind-quick="0:${item.templateId}">${isBoundQ ? 'Slot Q ✓' : 'Bind Q'}</button>`
+                            : ''
+                        }
+                        ${
+                          isQuickBindable
+                            ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
+                            : ''
+                        }
+                        <button type="button" class="btn-secondary btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to protect from selling & trading'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
+                        <button type="button" class="btn-danger" data-sell="${item.id}" ${item.locked ? 'disabled title="Unlock item first"' : ''}>Sell (${item.sellValue + item.upgradeLevel * 15}g)</button>
+                      </div>
                     </div>
-                    <div class="item-stats-line">${statLine}</div>
-                    ${compareHtml}
-                    ${renderLegendaryAspectCallout(item)}
-                    ${reqLine}
-                    ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
-                    <div class="item-actions">
-                      ${isEquippable ? `<button type="button" class="btn-secondary${equipCheck.ok ? '' : ' is-equip-blocked'}" data-equip="${item.id}">Equip</button>` : ''}
-                      ${item.kind === 'consumable' ? `<button type="button" class="btn-secondary" data-use="${item.id}">Use</button>` : ''}
-                      ${
-                        isQuickBindable
-                          ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-bind-quick="0:${item.templateId}">${isBoundQ ? 'Slot Q ✓' : 'Bind Q'}</button>`
-                          : ''
-                      }
-                      ${
-                        isQuickBindable
-                          ? `<button type="button" class="btn-secondary btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-bind-quick="1:${item.templateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
-                          : ''
-                      }
-                      <button type="button" class="btn-secondary btn-lock-item${item.locked ? ' is-locked' : ''}" data-toggle-lock="${item.id}" title="${item.locked ? 'Unlock item' : 'Lock item to protect from selling & trading'}">${item.locked ? `${pixelIconHtml('lock', 'px-icon-xs')} Locked` : `${pixelIconHtml('unlock', 'px-icon-xs')} Lock`}</button>
-                      <button type="button" class="btn-danger" data-sell="${item.id}" ${item.locked ? 'disabled title="Unlock item first"' : ''}>Sell (${item.sellValue + item.upgradeLevel * 15}g)</button>
-                    </div>
-                  </div>
-                </div>`;
-            })
-            .join('');
+                  </div>`;
+              })
+              .join('');
 
     container.innerHTML = `
       <div class="quick-slots-card">
@@ -1609,12 +1797,40 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
           </h3>
           ${renderSellJunkBtnHtml(player, false)}
         </div>
+        ${bagFilterBarHtml}
         ${renderSellAllSafetyBannerHtml(player)}
         <div style="display:flex; flex-direction:column; gap:7px;">${bagCards}</div>
       </div>
       ${questPouchHtml}
     `;
   }
+
+  const bagSearchEl = container.querySelector<HTMLInputElement>('#bag-search-input');
+  bagSearchEl?.addEventListener('input', () => {
+    const start = bagSearchEl.selectionStart ?? bagSearchEl.value.length;
+    modalUiState.bagSearchQuery = bagSearchEl.value;
+    dismissEquipTooltip('inventory');
+    renderBag(container, ctx);
+    const nextInput = container.querySelector<HTMLInputElement>('#bag-search-input');
+    if (nextInput) {
+      nextInput.focus();
+      nextInput.setSelectionRange(start, start);
+    }
+  });
+  container.querySelector<HTMLButtonElement>('#btn-bag-search-clear')?.addEventListener('click', () => {
+    modalUiState.bagSearchQuery = '';
+    dismissEquipTooltip('inventory');
+    renderBag(container, ctx);
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-bag-rarity-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const rf = btn.dataset.bagRarityFilter as 'all' | 'uncommon' | 'rare' | 'epic' | undefined;
+      if (!rf) return;
+      modalUiState.bagRarityFilter = rf;
+      dismissEquipTooltip('inventory');
+      renderBag(container, ctx);
+    });
+  });
 
   bindBagSellButtons(container, ctx, () => renderBag(container, ctx));
   container.querySelectorAll<HTMLButtonElement>('[data-toggle-lock]').forEach((btn) => {
@@ -3327,6 +3543,7 @@ function renderMerchant(container: HTMLElement, ctx: ModalContext): void {
 function renderSettings(container: HTMLElement, ctx: ModalContext): void {
   const pct = Math.round(ctx.minimapScale * 100);
   const musicPct = Math.round(ctx.musicVolume * 100);
+  const sfxPct = Math.round(ctx.sfxVolume * 100);
   const presets = [
     { label: 'S · 75%', scale: 0.75 },
     { label: 'M · 100%', scale: 1.0 },
@@ -3349,6 +3566,18 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
     .map(
       (p) =>
         `<button type="button" class="settings-preset-btn${Math.abs(ctx.musicVolume - p.vol) < 0.04 ? ' active' : ''}" data-music-preset="${p.vol}" ${ctx.musicEnabled ? '' : 'disabled'}>${p.label}</button>`
+    )
+    .join('');
+
+  const sfxPresets = [
+    { label: 'Soft · 35%', vol: 0.35 },
+    { label: 'Cozy · 75%', vol: 0.75 },
+    { label: 'Full · 100%', vol: 1.0 }
+  ];
+  const sfxPresetHtml = sfxPresets
+    .map(
+      (p) =>
+        `<button type="button" class="settings-preset-btn${Math.abs(ctx.sfxVolume - p.vol) < 0.04 ? ' active' : ''}" data-sfx-preset="${p.vol}" ${ctx.soundEnabled ? '' : 'disabled'}>${p.label}</button>`
     )
     .join('');
 
@@ -3391,12 +3620,35 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
       <div class="settings-toggle-row">
         <div class="settings-toggle-info">
           <strong>Sound Effects (SFX)</strong>
-          <span class="settings-toggle-desc">Play retro combat, ability, loot, and footstep audio.</span>
+          <span class="settings-toggle-desc">Play spatialized retro combat, ability, loot, pet, and terrain footstep audio.</span>
         </div>
         <label class="settings-switch" aria-label="Toggle Sound Effects">
           <input id="modal-toggle-sound" type="checkbox" ${ctx.soundEnabled ? 'checked' : ''} />
           <span class="settings-switch-slider"></span>
         </label>
+      </div>
+      <div id="modal-sfx-vol-row" class="settings-range-row${ctx.soundEnabled ? '' : ' settings-row-disabled'}">
+        <div class="settings-range-head">
+          <div class="settings-toggle-info">
+            <strong>SFX Volume</strong>
+            <span class="settings-toggle-desc">Master gain for combat hits, crits, chimes, and footsteps (0%–100%).</span>
+          </div>
+          <span id="modal-sfx-vol-value" class="settings-range-value">${sfxPct}%</span>
+        </div>
+        <input
+          id="modal-sfx-vol-slider"
+          class="settings-range-slider"
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          value="${sfxPct}"
+          aria-label="SFX Volume Percentage"
+          ${ctx.soundEnabled ? '' : 'disabled'}
+        />
+        <div class="settings-size-presets" role="group" aria-label="SFX Volume Presets">
+          ${sfxPresetHtml}
+        </div>
       </div>
       <div class="settings-toggle-row">
         <div class="settings-toggle-info">
@@ -3438,6 +3690,16 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
         </div>
         <label class="settings-switch" aria-label="Toggle Weather Particles">
           <input id="modal-toggle-weather" type="checkbox" ${ctx.showWeather ? 'checked' : ''} />
+          <span class="settings-switch-slider"></span>
+        </label>
+      </div>
+      <div class="settings-toggle-row">
+        <div class="settings-toggle-info">
+          <strong>Day / Night Atmosphere</strong>
+          <span class="settings-toggle-desc">Optional 24-minute outdoor dawn, golden dusk, and starlit twilight lighting with glowing lanterns &amp; fireflies.</span>
+        </div>
+        <label class="settings-switch" aria-label="Toggle Day/Night Atmosphere">
+          <input id="modal-toggle-day-night" type="checkbox" ${ctx.dayNightCycle ? 'checked' : ''} />
           <span class="settings-switch-slider"></span>
         </label>
       </div>
@@ -3486,6 +3748,19 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
           <button type="button" class="settings-preset-btn${ctx.hudLayoutPref === 'auto' ? ' active' : ''}" data-hud-layout="auto">Auto</button>
           <button type="button" class="settings-preset-btn${ctx.hudLayoutPref === 'compact' ? ' active' : ''}" data-hud-layout="compact">Mobile &amp; iPad</button>
           <button type="button" class="settings-preset-btn${ctx.hudLayoutPref === 'desktop' ? ' active' : ''}" data-hud-layout="desktop">Desktop</button>
+        </div>
+      </div>
+      <div class="settings-range-row">
+        <div class="settings-range-head">
+          <div class="settings-toggle-info">
+            <strong>UI Font Scale</strong>
+            <span class="settings-toggle-desc">Increase menu, tooltip, and chat text legibility across screens.</span>
+          </div>
+        </div>
+        <div class="settings-size-presets" role="group" aria-label="UI Font Scale">
+          <button type="button" class="settings-preset-btn${ctx.uiFontScale === 1 ? ' active' : ''}" data-ui-font-scale="1">100%</button>
+          <button type="button" class="settings-preset-btn${ctx.uiFontScale === 1.15 ? ' active' : ''}" data-ui-font-scale="1.15">115%</button>
+          <button type="button" class="settings-preset-btn${ctx.uiFontScale === 1.3 ? ' active' : ''}" data-ui-font-scale="1.3">130%</button>
         </div>
       </div>
       <div class="settings-toggle-row">
@@ -3587,6 +3862,32 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
         }).join('')}
       </div>
     </div>
+
+    <div class="settings-summary-card keybinds-card">
+      <div class="damage-skin-header">
+        <div>
+          <strong>Keyboard Shortcuts</strong>
+          <div class="settings-toggle-desc">Tap any shortcut to assign a new key (Esc cancels).</div>
+        </div>
+        <button type="button" class="btn-secondary btn-xs" id="btn-reset-keybinds">Reset Defaults</button>
+      </div>
+      <div class="keybinds-grid">
+        ${KEYBIND_LABELS.map((entry) => {
+          const isCapturing = modalUiState.capturingKeybindAction === entry.id;
+          const boundKey = ctx.keybinds[entry.id] ?? DEFAULT_KEYBINDS[entry.id];
+          return `
+            <div class="keybind-row">
+              <span class="keybind-label">${esc(entry.label)}</span>
+              <button
+                type="button"
+                class="keybind-cap-btn${isCapturing ? ' is-capturing' : ''}"
+                data-rebind-action="${entry.id}"
+                aria-label="Rebind ${esc(entry.label)}"
+              >${isCapturing ? 'Press key...' : esc(formatKeybindDisplay(boundKey))}</button>
+            </div>`;
+        }).join('')}
+      </div>
+    </div>
   `;
 
   const sizeRow = container.querySelector<HTMLElement>('#modal-minimap-size-row');
@@ -3624,6 +3925,26 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
     if (musicVolRow) musicVolRow.classList.toggle('settings-row-disabled', !enabled);
     musicPresetBtns.forEach((btn) => {
       const v = Number(btn.dataset.musicPreset);
+      btn.classList.toggle('active', Math.abs(vol - v) < 0.04);
+      btn.disabled = !enabled;
+    });
+  };
+
+  const sfxVolRow = container.querySelector<HTMLElement>('#modal-sfx-vol-row');
+  const sfxVolVal = container.querySelector<HTMLElement>('#modal-sfx-vol-value');
+  const sfxVolSlider = container.querySelector<HTMLInputElement>('#modal-sfx-vol-slider');
+  const sfxPresetBtns = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-sfx-preset]'));
+
+  const syncSfxVolUi = (vol: number, enabled: boolean) => {
+    const nextPct = Math.round(vol * 100);
+    if (sfxVolVal) sfxVolVal.textContent = `${nextPct}%`;
+    if (sfxVolSlider) {
+      sfxVolSlider.value = String(nextPct);
+      sfxVolSlider.disabled = !enabled;
+    }
+    if (sfxVolRow) sfxVolRow.classList.toggle('settings-row-disabled', !enabled);
+    sfxPresetBtns.forEach((btn) => {
+      const v = Number(btn.dataset.sfxPreset);
       btn.classList.toggle('active', Math.abs(vol - v) < 0.04);
       btn.disabled = !enabled;
     });
@@ -3672,11 +3993,32 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
   });
 
   container.querySelector<HTMLInputElement>('#modal-toggle-sound')?.addEventListener('change', (ev) => {
-    ctx.onToggleSound((ev.currentTarget as HTMLInputElement).checked);
+    const enabled = (ev.currentTarget as HTMLInputElement).checked;
+    ctx.onToggleSound(enabled);
+    const curVol = sfxVolSlider ? Number(sfxVolSlider.value) / 100 : ctx.sfxVolume;
+    syncSfxVolUi(curVol, enabled);
+  });
+
+  sfxVolSlider?.addEventListener('input', () => {
+    const vol = Number(sfxVolSlider.value) / 100;
+    ctx.onChangeSfxVolume(vol);
+    syncSfxVolUi(vol, true);
+  });
+
+  sfxPresetBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const vol = Number(btn.dataset.sfxPreset);
+      ctx.onChangeSfxVolume(vol);
+      syncSfxVolUi(vol, true);
+    });
   });
 
   container.querySelector<HTMLInputElement>('#modal-toggle-weather')?.addEventListener('change', (ev) => {
     ctx.onToggleWeather((ev.currentTarget as HTMLInputElement).checked);
+  });
+
+  container.querySelector<HTMLInputElement>('#modal-toggle-day-night')?.addEventListener('change', (ev) => {
+    ctx.onToggleDayNightCycle((ev.currentTarget as HTMLInputElement).checked);
   });
 
   container.querySelector<HTMLInputElement>('#modal-toggle-auto-gold')?.addEventListener('change', (ev) => {
@@ -3704,6 +4046,16 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
     btn.addEventListener('click', () => {
       const pref = btn.dataset.hudLayout as 'auto' | 'compact' | 'desktop' | undefined;
       if (pref) ctx.onChangeHudLayout(pref);
+    });
+  });
+
+  const fontScaleBtns = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-ui-font-scale]'));
+  fontScaleBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const raw = Number(btn.dataset.uiFontScale);
+      const scale: 1 | 1.15 | 1.3 = raw === 1.3 ? 1.3 : raw === 1.15 ? 1.15 : 1;
+      fontScaleBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      ctx.onChangeUiFontScale(scale);
     });
   });
 
@@ -3742,6 +4094,20 @@ function renderSettings(container: HTMLElement, ctx: ModalContext): void {
       const skinId = btn.dataset.damageSkin as DamageSkinId | undefined;
       if (skinId) ctx.send({ type: 'set_damage_skin', skinId });
     });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-rebind-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const action = btn.dataset.rebindAction as KeybindActionId | undefined;
+      if (!action) return;
+      modalUiState.capturingKeybindAction = modalUiState.capturingKeybindAction === action ? null : action;
+      renderSettings(container, ctx);
+    });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-reset-keybinds')?.addEventListener('click', () => {
+    modalUiState.capturingKeybindAction = null;
+    ctx.onResetKeybinds();
   });
 }
 
@@ -4543,15 +4909,19 @@ function renderJobInstructor(container: HTMLElement, ctx: ModalContext): void {
                 ? `<span style="color:var(--ink-muted); font-size:0.74rem;">${esc(cls.name)} 2nd Job Path</span>`
                 : isChosen
                   ? '<span style="color:var(--gold-bright); font-size:0.78rem; font-weight:700;">★ 2nd Job Mastery Active</span>'
-                  : `<button type="button" class="btn-primary" data-choose-subclass="${sc.id}" ${disabled ? 'disabled' : ''}>${
-                      !firstJobDone
-                        ? `Requires 1st Job (Lv.${FIRST_JOB_UNLOCK_LEVEL}) &amp; Lv.${SUBCLASS_UNLOCK_LEVEL}`
-                        : !secondJobUnlocked
-                          ? `Unlocks at Lv.${SUBCLASS_UNLOCK_LEVEL}`
-                          : player.subClass
-                            ? 'Another Path Chosen'
+                  : player.subClass
+                    ? `<button type="button" class="btn-secondary" data-respec-subclass="${sc.id}">Switch to ${esc(sc.name)} (${
+                        player.inventory.some((i) => i.templateId === 'subclass_respec_scroll')
+                          ? 'Use Tome'
+                          : '1,500g'
+                      })</button>`
+                    : `<button type="button" class="btn-primary" data-choose-subclass="${sc.id}" ${disabled ? 'disabled' : ''}>${
+                        !firstJobDone
+                          ? `Requires 1st Job (Lv.${FIRST_JOB_UNLOCK_LEVEL}) &amp; Lv.${SUBCLASS_UNLOCK_LEVEL}`
+                          : !secondJobUnlocked
+                            ? `Unlocks at Lv.${SUBCLASS_UNLOCK_LEVEL}`
                             : `Advance to ${esc(sc.name)} (+2 Pts)`
-                    }</button>`
+                      }</button>`
             }
           </div>
         </div>
@@ -4583,13 +4953,13 @@ function renderJobInstructor(container: HTMLElement, ctx: ModalContext): void {
           <div class="talents-banner-title">Current Job: <span style="color:${subDef ? subDef.color : jobTier === 0 ? '#d6cbb5' : cls.accentColor}">${esc(getPlayerJobDisplayName(player))}</span> • Level ${player.level}</div>
           <div class="talents-banner-sub">${
             subDef
-              ? `You have mastered the 2nd Job path of the ${subDef.title}.`
+              ? `You have mastered the 2nd Job path of the ${subDef.title}. You may switch paths below with a Tome of Reawakening or 1,500g.`
               : canAdvanceFirstJob
                 ? `You reached Level ${FIRST_JOB_UNLOCK_LEVEL}! Advance to ${cls.name} below to unlock real weapons, 1st Job abilities & +2 Ability Points.`
                 : jobTier === 0
                   ? `Train as a Beginner until Level ${FIRST_JOB_UNLOCK_LEVEL} to advance into your 1st Job (${cls.name}), then specialize at Level ${SUBCLASS_UNLOCK_LEVEL}!`
                   : secondJobUnlocked
-                    ? `Choose your permanent Level ${SUBCLASS_UNLOCK_LEVEL} 2nd Job specialization below (+2 Bonus Ability Points)!`
+                    ? `Choose your Level ${SUBCLASS_UNLOCK_LEVEL} 2nd Job specialization below (+2 Bonus Ability Points)!`
                     : `Reach Level ${SUBCLASS_UNLOCK_LEVEL} to specialize your ${cls.name} into an elite 2nd Job.`
           }</div>
         </div>
@@ -4617,6 +4987,13 @@ function renderJobInstructor(container: HTMLElement, ctx: ModalContext): void {
       btn.addEventListener('click', () => {
         const sc = btn.dataset.chooseSubclass as SubClassId;
         if (sc) ctx.send({ type: 'choose_subclass', subClass: sc });
+      });
+    });
+
+    container.querySelectorAll<HTMLButtonElement>('[data-respec-subclass]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sc = btn.dataset.respecSubclass as SubClassId;
+        if (sc) ctx.send({ type: 'respec_subclass', subClass: sc });
       });
     });
   }
@@ -4650,7 +5027,15 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
       </button>
     </div>`;
 
+  const bankQuery = modalUiState.bankSearchQuery.trim().toLowerCase();
   const matchesFilter = (item: ItemInstance): boolean => {
+    if (bankQuery) {
+      const hit =
+        item.name.toLowerCase().includes(bankQuery) ||
+        item.description.toLowerCase().includes(bankQuery) ||
+        item.rarity.toLowerCase().includes(bankQuery);
+      if (!hit) return false;
+    }
     if (bankFilter === 'all') return true;
     const tpl = ITEM_TEMPLATES[item.templateId];
     if (bankFilter === 'scroll') return Boolean(tpl?.scrollSpec || item.templateId.includes('reset_scroll'));
@@ -4683,7 +5068,12 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
     const qtySuffix = item.quantity > 1 ? ` ×${item.quantity}` : '';
     const compareHtml =
       item.kind === 'equipment' && item.slot ? renderEquipCompareHtml(player, eff, item.slot, true) : '';
-    const transferFee = isSharedTab ? getSharedVaultTransferFee(item, item.quantity) : 0;
+    const initialSplit = Math.max(
+      1,
+      Math.min(item.quantity, bankSplitQtyByItemId.get(`vault:${item.id}`) ?? item.quantity)
+    );
+    bankSplitQtyByItemId.set(`vault:${item.id}`, initialSplit);
+    const transferFee = isSharedTab ? getSharedVaultTransferFee(item, initialSplit) : 0;
     const canAffordFee = !isSharedTab || player.gold >= transferFee;
 
     const tooltipHtml = `
@@ -4703,17 +5093,18 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
       <div class="equip-tooltip-stats">${statLine}</div>
       ${compareHtml}
       ${renderLegendaryAspectCallout(item, true)}
+      ${renderStackSplitRowHtml(item.quantity, initialSplit)}
       ${
         isSharedTab
-          ? `<div style="font-size:0.68rem; color:${canAffordFee ? '#fde68a' : '#fca5a5'}; margin-top:4px;">${pixelIconHtml('coin', 'px-icon-xs')} Royal Transfer Fee: <strong>${transferFee}g</strong>${canAffordFee ? '' : ` (Have ${player.gold}g)`}</div>
+          ? `<div data-tt-fee-line="1" style="font-size:0.68rem; color:${canAffordFee ? '#fde68a' : '#fca5a5'}; margin-top:4px;">${pixelIconHtml('coin', 'px-icon-xs')} Royal Transfer Fee: <strong>${transferFee}g</strong>${canAffordFee ? '' : ` (Have ${player.gold}g)`}</div>
              <div class="equip-tooltip-actions">
                <button type="button" class="btn-primary btn-xs" data-tt-shared-withdraw="${item.id}" ${canAffordFee ? '' : 'disabled'}>
-                 Withdraw to Bag (-${transferFee}g)
+                 Withdraw${item.quantity > 1 ? ` ×${initialSplit}` : ''} to Bag (-${transferFee}g)
                </button>
              </div>`
           : `<div class="equip-tooltip-actions" style="align-items:center; justify-content:space-between;">
                <button type="button" class="btn-primary btn-xs" data-tt-withdraw="${item.id}">
-                 Withdraw${item.quantity > 1 ? ` ×${item.quantity}` : ''}
+                 Withdraw${item.quantity > 1 ? ` ×${initialSplit}` : ''}
                </button>
                <span class="bank-tt-batch-hint">Tap more to batch</span>
              </div>`
@@ -4729,6 +5120,39 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
       ariaLabel: item.name,
       highlightAnchor: isSharedTab,
       bindEvents: (tooltipEl) => {
+        let chosenQty = initialSplit;
+        const syncSplitUi = (nextQty: number) => {
+          chosenQty = Math.max(1, Math.min(item.quantity, nextQty));
+          bankSplitQtyByItemId.set(`vault:${item.id}`, chosenQty);
+          tooltipEl.querySelectorAll<HTMLButtonElement>('[data-split-qty]').forEach((chip) => {
+            chip.classList.toggle('active', Number(chip.dataset.splitQty) === chosenQty);
+          });
+          if (isSharedTab) {
+            const fee = getSharedVaultTransferFee(item, chosenQty);
+            const afford = player.gold >= fee;
+            const feeLine = tooltipEl.querySelector<HTMLElement>('[data-tt-fee-line]');
+            if (feeLine) {
+              feeLine.style.color = afford ? '#fde68a' : '#fca5a5';
+              feeLine.innerHTML = `${pixelIconHtml('coin', 'px-icon-xs')} Royal Transfer Fee: <strong>${fee}g</strong>${afford ? '' : ` (Have ${player.gold}g)`}`;
+            }
+            const sharedBtn = tooltipEl.querySelector<HTMLButtonElement>('[data-tt-shared-withdraw]');
+            if (sharedBtn) {
+              sharedBtn.disabled = !afford;
+              sharedBtn.textContent = `Withdraw${item.quantity > 1 ? ` ×${chosenQty}` : ''} to Bag (-${fee}g)`;
+            }
+          } else {
+            const wBtn = tooltipEl.querySelector<HTMLButtonElement>('[data-tt-withdraw]');
+            if (wBtn) {
+              wBtn.textContent = `Withdraw${item.quantity > 1 ? ` ×${chosenQty}` : ''}`;
+            }
+          }
+        };
+
+        tooltipEl.querySelectorAll<HTMLButtonElement>('[data-split-qty]').forEach((chip) => {
+          chip.addEventListener('click', () => {
+            syncSplitUi(Number(chip.dataset.splitQty));
+          });
+        });
         tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
           selectedVaultWithdrawIds.delete(item.id);
           dismissEquipTooltip('bank');
@@ -4736,12 +5160,14 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
         });
         tooltipEl.querySelector<HTMLButtonElement>('[data-tt-withdraw]')?.addEventListener('click', () => {
           selectedVaultWithdrawIds.delete(item.id);
+          bankSplitQtyByItemId.delete(`vault:${item.id}`);
           dismissEquipTooltip('bank');
-          ctx.send({ type: 'bank_withdraw', itemId: item.id });
+          ctx.send({ type: 'bank_withdraw', itemId: item.id, quantity: chosenQty });
         });
         tooltipEl.querySelector<HTMLButtonElement>('[data-tt-shared-withdraw]')?.addEventListener('click', () => {
+          bankSplitQtyByItemId.delete(`vault:${item.id}`);
           dismissEquipTooltip('bank');
-          ctx.send({ type: 'shared_bank_withdraw', itemId: item.id });
+          ctx.send({ type: 'shared_bank_withdraw', itemId: item.id, quantity: chosenQty });
         });
       }
     });
@@ -4749,9 +5175,11 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
 
   const vaultGridHtml =
     filteredBank.length === 0
-      ? isSharedTab
-        ? '<p style="color:var(--ink-muted); font-size:0.76rem; margin:8px 0;">Account Shared Vault is empty. Tap any unlocked item in your Backpack beside this window to transfer items across your 5 character slots (gold transfer fee applies).</p>'
-        : '<p style="color:var(--ink-muted); font-size:0.76rem; margin:8px 0;">Empty vault tab. Select items from your Backpack beside this window to deposit!</p>'
+      ? bankQuery
+        ? `<p style="color:var(--ink-muted); font-size:0.76rem; margin:8px 0;">No vault items match "${esc(modalUiState.bankSearchQuery)}".</p>`
+        : isSharedTab
+          ? '<p style="color:var(--ink-muted); font-size:0.76rem; margin:8px 0;">Account Shared Vault is empty. Tap any unlocked item in your Backpack beside this window to transfer items across your 5 character slots (gold transfer fee applies).</p>'
+          : '<p style="color:var(--ink-muted); font-size:0.76rem; margin:8px 0;">Empty vault tab. Select items from your Backpack beside this window to deposit!</p>'
       : `<div class="compact-icon-grid bank-dual-grid">${filteredBank
           .map((item) => {
             const r = RARITY_TABLE[item.rarity];
@@ -4799,6 +5227,17 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
              </div>
            </div>`
     }
+    <div class="bag-search-bar">
+      <input
+        id="bank-search-input"
+        class="bag-search-input"
+        type="text"
+        placeholder="Search vault..."
+        value="${esc(modalUiState.bankSearchQuery)}"
+        aria-label="Search Bank Vault"
+      />
+      ${modalUiState.bankSearchQuery ? '<button type="button" class="btn-secondary btn-xs" id="btn-bank-search-clear" aria-label="Clear search">✕</button>' : ''}
+    </div>
     <div class="talents-tabs">${tabsHtml}</div>
     ${vaultGridHtml}
     ${
@@ -4819,6 +5258,24 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
   `;
 
   bindEquipTooltipScrollDismiss(container, 'bank');
+
+  const bankSearchEl = container.querySelector<HTMLInputElement>('#bank-search-input');
+  bankSearchEl?.addEventListener('input', () => {
+    const start = bankSearchEl.selectionStart ?? bankSearchEl.value.length;
+    modalUiState.bankSearchQuery = bankSearchEl.value;
+    dismissEquipTooltip('bank');
+    renderBank(container, ctx);
+    const nextInput = container.querySelector<HTMLInputElement>('#bank-search-input');
+    if (nextInput) {
+      nextInput.focus();
+      nextInput.setSelectionRange(start, start);
+    }
+  });
+  container.querySelector<HTMLButtonElement>('#btn-bank-search-clear')?.addEventListener('click', () => {
+    modalUiState.bankSearchQuery = '';
+    dismissEquipTooltip('bank');
+    renderBank(container, ctx);
+  });
 
   container.querySelectorAll<HTMLButtonElement>('[data-bank-vault-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {

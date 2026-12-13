@@ -142,6 +142,32 @@ export function createLutikServer(options?: CreateServerOptions) {
     return account;
   }
 
+  // Simple in-memory IP sliding-window limiter for expensive scrypt auth routes
+  const authRateMap = new Map<string, number[]>();
+  const AUTH_RATE_WINDOW_MS = 60_000;
+  const AUTH_RATE_MAX = 30;
+  function enforceAuthRateLimit(req: IncomingMessage): void {
+    const rawFwd = req.headers['x-forwarded-for'];
+    const ip =
+      (Array.isArray(rawFwd) ? rawFwd[0] : rawFwd)?.split(',')[0]?.trim() ||
+      req.socket.remoteAddress ||
+      'unknown';
+    // Skip loopback rate limiting in automated test harnesses / local single-host QA
+    if (ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1') return;
+    const now = Date.now();
+    const bucket = (authRateMap.get(ip) ?? []).filter((ts) => now - ts < AUTH_RATE_WINDOW_MS);
+    if (bucket.length >= AUTH_RATE_MAX) {
+      throw new StoreError(429, 'Too many authentication attempts. Please wait a minute and try again.');
+    }
+    bucket.push(now);
+    authRateMap.set(ip, bucket);
+    if (authRateMap.size > 2000) {
+      for (const [k, v] of authRateMap.entries()) {
+        if (v.length === 0 || now - v[v.length - 1] >= AUTH_RATE_WINDOW_MS) authRateMap.delete(k);
+      }
+    }
+  }
+
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const urlPath = (req.url ?? '/').split('?')[0];
     const method = (req.method ?? 'GET').toUpperCase();
@@ -191,6 +217,7 @@ export function createLutikServer(options?: CreateServerOptions) {
 
       // 1. Email + Password Registration (no guest accounts)
       if (method === 'POST' && urlPath === '/api/auth/register') {
+        enforceAuthRateLimit(req);
         const body = await readJsonBody<{ email?: string; password?: string; displayName?: string }>(req);
         const email = validateEmail(String(body.email ?? ''));
         if (!email) throw new StoreError(400, 'Please enter a valid email address.');
@@ -217,6 +244,7 @@ export function createLutikServer(options?: CreateServerOptions) {
 
       // 2. Email + Password Login
       if (method === 'POST' && urlPath === '/api/auth/login') {
+        enforceAuthRateLimit(req);
         const body = await readJsonBody<{ email?: string; password?: string }>(req);
         const email = validateEmail(String(body.email ?? ''));
         if (!email || typeof body.password !== 'string' || !body.password) {
@@ -246,6 +274,7 @@ export function createLutikServer(options?: CreateServerOptions) {
 
       // 3. Google Single Sign-In (verifies Google ID token, creates or links account)
       if (method === 'POST' && urlPath === '/api/auth/google') {
+        enforceAuthRateLimit(req);
         const body = await readJsonBody<{ idToken?: string }>(req);
         if (!body.idToken || typeof body.idToken !== 'string') {
           throw new StoreError(400, 'Google ID token is required.');
@@ -345,6 +374,7 @@ export function createLutikServer(options?: CreateServerOptions) {
           throw new StoreError(400, 'Confirmation required: send { "confirm": "RESET" } to reset your account.');
         }
         await world.disconnectAccount(account.id, 'Your account was reset from Settings.', { skipSave: true });
+        world.evictSharedBank(account.id);
         const { deletedCount } = await store.resetAccount(account.id);
         sendJson(res, 200, {
           ok: true,
@@ -401,7 +431,7 @@ export function createLutikServer(options?: CreateServerOptions) {
     }
   });
 
-  const wss = new WebSocketServer({ server, path: '/ws' });
+  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
   const wsAlive = new WeakMap<WebSocket, boolean>();
 
   // Detect half-open / dead mobile sockets (e.g. phone sleep or lost cellular signal)
@@ -424,6 +454,9 @@ export function createLutikServer(options?: CreateServerOptions) {
   wss.on('connection', (ws: WebSocket) => {
     let boundPlayerId: string | null = null;
     wsAlive.set(ws, true);
+    let msgWindowStart = Date.now();
+    let msgWindowCount = 0;
+    let lastHeavyQueryAt = 0;
 
     ws.on('pong', () => {
       wsAlive.set(ws, true);
@@ -443,9 +476,27 @@ export function createLutikServer(options?: CreateServerOptions) {
 
     ws.on('message', async (raw) => {
       wsAlive.set(ws, true);
+      const now = Date.now();
+      if (now - msgWindowStart >= 1000) {
+        msgWindowStart = now;
+        msgWindowCount = 0;
+      }
+      msgWindowCount += 1;
+      if (msgWindowCount > 60) {
+        if (msgWindowCount === 61) {
+          send({ type: 'toast', text: 'Slow down! Sending too many actions per second.', tone: 'warning' });
+        }
+        return;
+      }
+
       let msg: ClientMessage;
       try {
-        msg = JSON.parse(raw.toString()) as ClientMessage;
+        const parsed: unknown = JSON.parse(raw.toString());
+        if (!parsed || typeof parsed !== 'object' || typeof (parsed as { type?: unknown }).type !== 'string') {
+          send({ type: 'error', message: 'Malformed message payload' });
+          return;
+        }
+        msg = parsed as ClientMessage;
       } catch {
         send({ type: 'error', message: 'Invalid JSON payload' });
         return;
@@ -463,6 +514,11 @@ export function createLutikServer(options?: CreateServerOptions) {
       if (msg.type === 'auth_token') {
         try {
           await ready;
+          if (typeof msg.token !== 'string' || typeof msg.characterId !== 'string') {
+            send({ type: 'error', message: 'Invalid authentication payload.' });
+            ws.close(4401, 'Invalid auth payload');
+            return;
+          }
           const claims = verifyAuthToken(msg.token, jwtSecret);
           if (!claims) {
             send({ type: 'error', message: 'Invalid or expired session token. Please sign in again.' });
@@ -498,7 +554,17 @@ export function createLutikServer(options?: CreateServerOptions) {
         return;
       }
 
-      world.handleMessage(boundPlayerId, msg);
+      if (msg.type === 'hiscores_query' || msg.type === 'market_query') {
+        if (now - lastHeavyQueryAt < 250) return;
+        lastHeavyQueryAt = now;
+      }
+
+      try {
+        world.handleMessage(boundPlayerId, msg);
+      } catch (err) {
+        console.error(`[Lutik Server] Error handling WS message (${msg.type}):`, err);
+        send({ type: 'toast', text: 'Action could not be processed. Please try again.', tone: 'warning' });
+      }
     });
 
     ws.on('close', () => {
@@ -512,15 +578,25 @@ export function createLutikServer(options?: CreateServerOptions) {
 
   const port = options?.port ?? PORT;
 
+  let shutdownPromise: Promise<void> | null = null;
   async function shutdown(): Promise<void> {
-    clearInterval(heartbeatTimer);
-    world.stop();
-    await new Promise<void>((resolve) => {
-      wss.close(() => {
-        server.close(() => resolve());
+    if (shutdownPromise) return shutdownPromise;
+    shutdownPromise = (async () => {
+      clearInterval(heartbeatTimer);
+      world.stop();
+      try {
+        await world.flushDirtySaves();
+      } catch (err) {
+        console.error('[Lutik Server] Error flushing dirty saves during shutdown:', err);
+      }
+      await new Promise<void>((resolve) => {
+        wss.close(() => {
+          server.close(() => resolve());
+        });
       });
-    });
-    await store.close();
+      await store.close();
+    })();
+    return shutdownPromise;
   }
 
   return { server, wss, world, store, port, ready, shutdown };
@@ -529,6 +605,19 @@ export function createLutikServer(options?: CreateServerOptions) {
 // Only auto-start when executed directly
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const lutik = createLutikServer();
+  const handleSignal = (sig: NodeJS.Signals) => {
+    console.log(`[Lutik Server] Received ${sig}; flushing saves and shutting down cleanly...`);
+    void lutik
+      .shutdown()
+      .then(() => process.exit(0))
+      .catch((err) => {
+        console.error('[Lutik Server] Clean shutdown error:', err);
+        process.exit(1);
+      });
+  };
+  process.once('SIGINT', handleSignal);
+  process.once('SIGTERM', handleSignal);
+
   void lutik.ready.then(() => {
     lutik.server.listen(lutik.port, '0.0.0.0', () => {
       console.log(

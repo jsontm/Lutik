@@ -76,6 +76,15 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
       { templateId: 'raw_oasis_koi', reqLevel: 5, xp: 118, weight: 50, difficulty: 0.78, rarity: 'rare' },
       { templateId: 'raw_starlight_salmon', reqLevel: 7, xp: 150, weight: 22, difficulty: 0.88, rarity: 'epic' }
     ]
+  },
+  caldera_fish: {
+    tierId: 'caldera_fish',
+    name: 'Caldera Thermal Vent',
+    reqLevel: 9,
+    catches: [
+      { templateId: 'raw_starlight_salmon', reqLevel: 7, xp: 160, weight: 32, difficulty: 0.86, rarity: 'epic' },
+      { templateId: 'raw_cinderfish', reqLevel: 9, xp: 245, weight: 68, difficulty: 0.92, rarity: 'epic' }
+    ]
   }
 };
 
@@ -119,6 +128,16 @@ export const WOODCUTTING_TREE_TIERS: Record<string, WoodcuttingTreeTierDef> = {
     maxHp: 5,
     respawnMs: 28_000,
     baseChopMs: 1200
+  },
+  ashen_tree: {
+    tierId: 'ashen_tree',
+    name: 'Ashen Ironwood',
+    logTemplateId: 'ashen_log',
+    reqLevel: 9,
+    xp: 195,
+    maxHp: 6,
+    respawnMs: 30_000,
+    baseChopMs: 1260
   }
 };
 
@@ -199,6 +218,17 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
       { templateId: 'elderwood_log', quantity: 1 }
     ],
     summary: 'Restores 230 HP & 140 MP + Starlight Rush (+18% Move Speed, +18 ATK/MAG, +10 DEF for 75s).'
+  },
+  {
+    id: 'cook_cinderfish_feast',
+    outputTemplateId: 'cinderfish_feast',
+    reqLevel: 9,
+    xp: 265,
+    ingredients: [
+      { templateId: 'raw_cinderfish', quantity: 1 },
+      { templateId: 'ashen_log', quantity: 1 }
+    ],
+    summary: 'Restores 360 HP & 180 MP + Caldera Vigor (+26 ATK/MAG, +18 DEF, +16 HP/2s Regen for 90s).'
   }
 ];
 
@@ -269,6 +299,28 @@ export const MINING_ORE_TIERS: Record<string, MiningOreTierDef> = {
     respawnMs: 28_000,
     baseMineMs: 1200,
     veinColor: '#c084fc'
+  },
+  magma_vein: {
+    tierId: 'magma_vein',
+    name: 'Magma Ore Vein',
+    oreTemplateId: 'magma_ore',
+    reqLevel: 9,
+    xp: 205,
+    maxHp: 5,
+    respawnMs: 28_000,
+    baseMineMs: 1240,
+    veinColor: '#fb923c'
+  },
+  obsidian_vein: {
+    tierId: 'obsidian_vein',
+    name: 'Obsidian Heart Vein',
+    oreTemplateId: 'obsidian_ore',
+    reqLevel: 11,
+    xp: 295,
+    maxHp: 6,
+    respawnMs: 30_000,
+    baseMineMs: 1300,
+    veinColor: '#f43f5e'
   }
 };
 
@@ -308,6 +360,24 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     xp: 125,
     ingredients: [{ templateId: 'starlight_ore', quantity: 2 }],
     summary: 'Smelt 2 Starlight Ore into luminous Starlight Bullion.'
+  },
+  {
+    id: 'smelt_magma_bar',
+    category: 'smelt',
+    outputTemplateId: 'magma_bar',
+    reqLevel: 9,
+    xp: 195,
+    ingredients: [{ templateId: 'magma_ore', quantity: 2 }],
+    summary: 'Smelt 2 Magma Ore into an incandescent Magma Bar.'
+  },
+  {
+    id: 'smelt_obsidian_bar',
+    category: 'smelt',
+    outputTemplateId: 'obsidian_bar',
+    reqLevel: 11,
+    xp: 285,
+    ingredients: [{ templateId: 'obsidian_ore', quantity: 2 }],
+    summary: 'Smelt 2 Obsidian Heart Ore into a masterwork Obsidian Bar.'
   },
   {
     id: 'smith_whetstone',
@@ -381,6 +451,75 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
     xp: 175,
     ingredients: [{ templateId: 'starlight_bar', quantity: 2 }],
     summary: 'Inscribe a 60% Scroll for Weapon Power (+3 ATK/MAG per slot).'
+  },
+  {
+    id: 'smith_sunsteel_longsword',
+    category: 'forge',
+    outputTemplateId: 'sunsteel_longsword',
+    reqLevel: 9,
+    xp: 240,
+    ingredients: [{ templateId: 'magma_bar', quantity: 3 }],
+    summary: 'Forge a Lv.18 Knight Sunsteel Bastard Sword (+42 ATK, +10 DEF, +11% Crit).'
+  },
+  {
+    id: 'smith_sunsteel_staff',
+    category: 'forge',
+    outputTemplateId: 'sunsteel_staff',
+    reqLevel: 9,
+    xp: 240,
+    ingredients: [{ templateId: 'magma_bar', quantity: 3 }],
+    summary: 'Forge a Lv.18 Wizard Sunsteel Conduit Staff (+45 MAG, +95 MP, +11% Crit).'
+  },
+  {
+    id: 'smith_sunsteel_longbow',
+    category: 'forge',
+    outputTemplateId: 'sunsteel_longbow',
+    reqLevel: 9,
+    xp: 240,
+    ingredients: [{ templateId: 'magma_bar', quantity: 3 }],
+    summary: 'Forge a Lv.18 Bowman Sunsteel Warbow (+41 ATK, +14% Crit, +12 SPD).'
+  },
+  {
+    id: 'smith_sunsteel_plate',
+    category: 'forge',
+    outputTemplateId: 'sunsteel_plate',
+    reqLevel: 10,
+    xp: 280,
+    ingredients: [{ templateId: 'magma_bar', quantity: 4 }],
+    summary: 'Forge an Epic Lv.18 Sunsteel Vanguard Plate (+29 DEF, +165 HP).'
+  },
+  {
+    id: 'smith_frostguard_helm',
+    category: 'forge',
+    outputTemplateId: 'frostguard_helm',
+    reqLevel: 10,
+    xp: 295,
+    ingredients: [
+      { templateId: 'magma_bar', quantity: 3 },
+      { templateId: 'starlight_bar', quantity: 2 }
+    ],
+    summary: 'Forge the Lv.22 Frostguard Greathelm (Frostguard Regalia set piece).'
+  },
+  {
+    id: 'smith_caldera_cinder_gauntlets',
+    category: 'forge',
+    outputTemplateId: 'caldera_cinder_gauntlets',
+    reqLevel: 11,
+    xp: 365,
+    ingredients: [{ templateId: 'obsidian_bar', quantity: 3 }],
+    summary: 'Forge Epic Lv.32 Cinderflame Gauntlets (Caldera Sovereign set piece).'
+  },
+  {
+    id: 'smith_caldera_obsidian_helm',
+    category: 'forge',
+    outputTemplateId: 'caldera_obsidian_helm',
+    reqLevel: 12,
+    xp: 430,
+    ingredients: [
+      { templateId: 'obsidian_bar', quantity: 4 },
+      { templateId: 'magma_bar', quantity: 2 }
+    ],
+    summary: 'Forge the Lv.30 Obsidian Sovereign Crown (Caldera Sovereign set piece).'
   }
 ];
 
@@ -471,6 +610,15 @@ export const HERB_PATCH_TIERS: Record<string, HerbPatchTierDef> = {
     xp: 158,
     respawnMs: 25_000,
     accentColor: '#a5f3fc'
+  },
+  emberbloom_patch: {
+    tierId: 'emberbloom_patch',
+    name: 'Emberbloom Caldera Blossom',
+    herbTemplateId: 'emberbloom_herb',
+    reqLevel: 10,
+    xp: 235,
+    respawnMs: 26_000,
+    accentColor: '#f97316'
   }
 };
 
@@ -495,6 +643,18 @@ export const HERBLORE_RECIPES: HerbloreRecipeDef[] = [
     summary: '+14 MAG & +12 MP/2s Regen for 90s.'
   },
   {
+    id: 'brew_cleanse_draught',
+    outputTemplateId: 'cleanse_draught',
+    outputQuantity: 2,
+    reqLevel: 3,
+    xp: 66,
+    ingredients: [
+      { templateId: 'moonpetal_leaf', quantity: 1 },
+      { templateId: 'sunleaf_herb', quantity: 1 }
+    ],
+    summary: 'Purges Poison, Burn & Chill, heals 120 HP, and grants 3s Purity Ward.'
+  },
+  {
     id: 'brew_elixir_ironbark',
     outputTemplateId: 'elixir_ironbark',
     reqLevel: 4,
@@ -504,6 +664,27 @@ export const HERBLORE_RECIPES: HerbloreRecipeDef[] = [
       { templateId: 'sunleaf_herb', quantity: 1 }
     ],
     summary: '+18 DEF & +12 HP/2s Regen for 90s.'
+  },
+  {
+    id: 'brew_greater_health_potion',
+    outputTemplateId: 'greater_health_potion',
+    outputQuantity: 2,
+    reqLevel: 5,
+    xp: 98,
+    ingredients: [
+      { templateId: 'emberroot', quantity: 1 },
+      { templateId: 'moonpetal_leaf', quantity: 1 }
+    ],
+    summary: 'Brew 2 Greater Crimson Potions (+220 HP instantly).'
+  },
+  {
+    id: 'brew_greater_mana_potion',
+    outputTemplateId: 'greater_mana_potion',
+    outputQuantity: 2,
+    reqLevel: 5,
+    xp: 98,
+    ingredients: [{ templateId: 'moonpetal_leaf', quantity: 2 }],
+    summary: 'Brew 2 Greater Azure Potions (+165 MP instantly).'
   },
   {
     id: 'brew_elixir_swiftfoot',
@@ -537,6 +718,41 @@ export const HERBLORE_RECIPES: HerbloreRecipeDef[] = [
       { templateId: 'desert_saffron', quantity: 1 }
     ],
     summary: '+24 ATK/MAG, +16 DEF, +14% Crit & +14% Move Speed for 105s.'
+  },
+  {
+    id: 'brew_supreme_health_potion',
+    outputTemplateId: 'supreme_health_potion',
+    outputQuantity: 2,
+    reqLevel: 9,
+    xp: 235,
+    ingredients: [
+      { templateId: 'frostbloom', quantity: 1 },
+      { templateId: 'emberroot', quantity: 2 }
+    ],
+    summary: 'Brew 2 Supreme Caldera Potions (+420 HP instantly).'
+  },
+  {
+    id: 'brew_supreme_mana_potion',
+    outputTemplateId: 'supreme_mana_potion',
+    outputQuantity: 2,
+    reqLevel: 9,
+    xp: 235,
+    ingredients: [
+      { templateId: 'frostbloom', quantity: 1 },
+      { templateId: 'moonpetal_leaf', quantity: 2 }
+    ],
+    summary: 'Brew 2 Supreme Astral Potions (+310 MP instantly).'
+  },
+  {
+    id: 'brew_elixir_caldera',
+    outputTemplateId: 'elixir_caldera',
+    reqLevel: 10,
+    xp: 315,
+    ingredients: [
+      { templateId: 'emberbloom_herb', quantity: 2 },
+      { templateId: 'frostbloom', quantity: 1 }
+    ],
+    summary: '+34 ATK/MAG, +22 DEF, +18% Crit & +16% Move Speed for 120s!'
   }
 ];
 
@@ -562,6 +778,17 @@ export const RUNE_ESSENCE_TIERS: Record<string, RuneEssenceTierDef> = {
     xp: 72,
     respawnMs: 18_000,
     accentColor: '#38bdf8'
+  },
+  caldera_essence_rock: {
+    tierId: 'caldera_essence_rock',
+    name: 'Caldera Ley-Monolith',
+    essenceTemplateId: 'rune_essence',
+    yieldMin: 5,
+    yieldMax: 8,
+    reqLevel: 9,
+    xp: 175,
+    respawnMs: 24_000,
+    accentColor: '#fb923c'
   }
 };
 
@@ -622,6 +849,30 @@ export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
       { templateId: 'frostbloom', quantity: 1 }
     ],
     summary: 'Restores 120 MP + grants +26 ATK/MAG, +16% Crit & +20% XP for 60s!'
+  },
+  {
+    id: 'craft_frostbite_ward_rune',
+    outputTemplateId: 'frostbite_ward_rune',
+    outputQuantity: 2,
+    reqLevel: 9,
+    xp: 265,
+    ingredients: [
+      { templateId: 'rune_essence', quantity: 6 },
+      { templateId: 'frostbloom', quantity: 2 }
+    ],
+    summary: 'Grants 240 HP Shield & +24 DEF for 60s, or imbue at the Forge for +16 DEF / +85 HP.'
+  },
+  {
+    id: 'craft_obsidian_wrath_rune',
+    outputTemplateId: 'obsidian_wrath_rune',
+    outputQuantity: 2,
+    reqLevel: 11,
+    xp: 360,
+    ingredients: [
+      { templateId: 'rune_essence', quantity: 8 },
+      { templateId: 'emberbloom_herb', quantity: 2 }
+    ],
+    summary: 'Restores 180 MP + +34 ATK/MAG & +20% Crit for 60s, or imbue at Forge for +14 ATK/MAG, +7% Crit!'
   }
 ];
 
@@ -629,16 +880,24 @@ export const SKILLING_VENDOR_STOCK: Array<{ templateId: string; price: number }>
   { templateId: 'wooden_fishing_pole', price: 30 },
   { templateId: 'riverwood_rod', price: 180 },
   { templateId: 'starlight_rod', price: 450 },
+  { templateId: 'starlight_fishing_rod', price: 950 },
   { templateId: 'iron_hatchet', price: 30 },
   { templateId: 'steel_woodaxe', price: 180 },
   { templateId: 'runic_lumberaxe', price: 450 },
+  { templateId: 'starlight_axe', price: 950 },
   { templateId: 'bronze_pickaxe', price: 30 },
   { templateId: 'iron_pickaxe', price: 180 },
   { templateId: 'mithril_pickaxe', price: 450 },
   { templateId: 'starlight_pickaxe', price: 950 },
   { templateId: 'angler_cape', price: 170 },
   { templateId: 'woodsman_grips', price: 160 },
-  { templateId: 'harvesters_charm', price: 185 }
+  { templateId: 'harvesters_charm', price: 185 },
+  { templateId: 'prospector_helm', price: 280 },
+  { templateId: 'forgehand_apron', price: 300 },
+  { templateId: 'smelter_gauntlets', price: 270 },
+  { templateId: 'herbalist_hood', price: 280 },
+  { templateId: 'runescribe_gloves', price: 270 },
+  { templateId: 'alchemist_satchel', price: 300 }
 ];
 
 /**

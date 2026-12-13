@@ -435,7 +435,11 @@ export class SkillingMiniGameController {
         this.wcStrikeBtn.textContent = this.wcFeedbackText;
         this.wcStrikeBtn.classList.toggle('sweet-miss', !this.wcFeedbackOk);
       } else {
-        this.wcStrikeBtn.textContent = inSweet ? 'STRIKE NOW!' : 'CRIT CHOP (SPC)';
+        this.wcStrikeBtn.textContent = inSweet
+          ? 'STRIKE NOW!'
+          : this.woodcut.mode === 'mining'
+            ? 'CRIT STRIKE (SPC)'
+            : 'CRIT CHOP (SPC)';
         this.wcStrikeBtn.classList.remove('sweet-miss');
       }
     }

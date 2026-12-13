@@ -105,7 +105,6 @@ import {
   MONSTER_TEMPLATES,
   MOUNT_DEFS,
   MOUNT_LIST,
-  OVERWORLD_BLUEPRINTS,
   PET_DEFS,
   PET_FEED_THRESHOLDS,
   PET_LIST,
@@ -172,6 +171,7 @@ import {
   type PendingTradeInvite,
   type PetId,
   type PlayerInspectSnapshot,
+  type PlayerMailEntry,
   type PlayerState,
   type PublicPlayer,
   type QuestCompleteEvent,
@@ -321,7 +321,7 @@ export type SkillsTabMode = 'skills' | 'collection' | 'diaries' | 'hiscores';
 export type PetsTabMode = 'pets' | 'mounts';
 export type BankFilterMode = 'all' | 'equipment' | 'material' | 'consumable' | 'scroll';
 export type BankVaultTabMode = 'personal' | 'shared';
-export type MarketTabMode = 'browse' | 'sell' | 'mailbox' | 'recent';
+export type MarketTabMode = 'browse' | 'buy_orders' | 'sell' | 'mailbox' | 'recent';
 
 
 // Grand Exchange client-side tab/filter/form state
@@ -351,6 +351,64 @@ export const SHORT_SLOT_TAGS: Record<EquipSlot, string> = {
   ring: 'RNG'
 };
 
+export interface CombatLogEntry {
+  id: string;
+  category: 'outgoing' | 'incoming' | 'loot' | 'xp';
+  text: string;
+  color: string;
+  timestamp: number;
+}
+
+export type KeybindActionId =
+  | 'world_map'
+  | 'skills'
+  | 'abilities'
+  | 'pets'
+  | 'inventory'
+  | 'character'
+  | 'quests'
+  | 'talents'
+  | 'menu'
+  | 'mount'
+  | 'target'
+  | 'loot'
+  | 'interact_node'
+  | 'interact_npc';
+
+export const DEFAULT_KEYBINDS: Record<KeybindActionId, string> = {
+  world_map: 'm',
+  skills: 'k',
+  abilities: 'b',
+  pets: 'p',
+  inventory: 'i',
+  character: 'c',
+  quests: 'j',
+  talents: 'n',
+  menu: 'u',
+  mount: 'v',
+  target: 'r',
+  loot: 'f',
+  interact_node: 'g',
+  interact_npc: 't'
+};
+
+export const KEYBIND_LABELS: Array<{ id: KeybindActionId; label: string }> = [
+  { id: 'world_map', label: 'World Map' },
+  { id: 'skills', label: 'Skills & Guides' },
+  { id: 'abilities', label: 'Abilities & Tree' },
+  { id: 'pets', label: 'Pets & Mounts' },
+  { id: 'inventory', label: 'Backpack' },
+  { id: 'character', label: 'Character & Gear' },
+  { id: 'quests', label: 'Quests & Bounties' },
+  { id: 'talents', label: 'Core Stats' },
+  { id: 'menu', label: 'Menu Dock' },
+  { id: 'mount', label: 'Mount / Dismount' },
+  { id: 'target', label: 'Cycle Target' },
+  { id: 'loot', label: 'Pickup Loot' },
+  { id: 'interact_node', label: 'Gather / Skill Node' },
+  { id: 'interact_npc', label: 'Talk to NPC' }
+];
+
 export interface ModalContext {
   player: PlayerState;
   compactPhone: boolean;
@@ -360,6 +418,7 @@ export interface ModalContext {
   pendingPartyInvites: PendingPartyInvite[];
   pendingGuildInvites: PendingGuildInvite[];
   friends: FriendStatusEntry[];
+  playerMail: PlayerMailEntry[];
   pendingTradeInvites: PendingTradeInvite[];
   activeTrade: TradeSessionState | null;
   inspectedPlayer: PlayerInspectSnapshot | null;
@@ -372,6 +431,8 @@ export interface ModalContext {
   nearbyPlayers: PublicPlayer[];
   serverNow: number;
   chatLog: ChatMessage[];
+  combatLog: CombatLogEntry[];
+  keybinds: Record<KeybindActionId, string>;
   selectedForgeItemId: string | null;
   selectedActionBarIdx: number;
   selectedActionSlotIdx: number;
@@ -398,6 +459,7 @@ export interface ModalContext {
   showMinimap: boolean;
   minimapScale: number;
   soundEnabled: boolean;
+  sfxVolume: number;
   musicEnabled: boolean;
   musicVolume: number;
   currentTrackTitle: string;
@@ -405,8 +467,10 @@ export interface ModalContext {
   zoomLabel: string;
   hudLayoutPref: 'auto' | 'compact' | 'desktop';
   showWeather: boolean;
+  dayNightCycle: boolean;
   reducedScreenShake: boolean;
   damageTextScale: 'compact' | 'normal' | 'large';
+  uiFontScale: 1 | 1.15 | 1.3;
   colorblindMode: boolean;
   leftHandedHud: boolean;
   showCombatMeter: boolean;
@@ -439,20 +503,26 @@ export interface ModalContext {
   onToggleSafeCharm: (checked: boolean) => void;
   onToggleMinimap: (enabled: boolean) => void;
   onToggleWeather: (enabled: boolean) => void;
+  onToggleDayNightCycle: (enabled: boolean) => void;
   onToggleReducedShake: (enabled: boolean) => void;
   onChangeDamageTextScale: (scale: 'compact' | 'normal' | 'large') => void;
+  onChangeUiFontScale: (scale: 1 | 1.15 | 1.3) => void;
   onToggleColorblindMode: (enabled: boolean) => void;
   onToggleLeftHandedHud: (enabled: boolean) => void;
   onToggleCombatMeter: (enabled: boolean) => void;
   onToggleTapGroundToWalk: (enabled: boolean) => void;
   onChangeMinimapScale: (scale: number) => void;
   onToggleSound: (enabled: boolean) => void;
+  onChangeSfxVolume: (volume: number) => void;
   onToggleMusic: (enabled: boolean) => void;
   onChangeMusicVolume: (volume: number) => void;
   onCycleZoom: () => void;
   onChangeHudLayout: (pref: 'auto' | 'compact' | 'desktop') => void;
   onStartWhisper: (targetName: string) => void;
   onClearChatPrefill: () => void;
+  onClearCombatLog: () => void;
+  onChangeKeybind: (action: KeybindActionId, key: string) => void;
+  onResetKeybinds: () => void;
   onOpenModal?: (modal: ModalId) => void;
   onClose: () => void;
 }
@@ -987,6 +1057,22 @@ export const modalUiState = {
   marketTab: 'browse' as MarketTabMode,
   marketCategoryFilter: 'all' as MarketCategory | 'all',
   marketSearchQuery: '',
+  marketBuyOrderTemplateId: 'iron_bar' as string,
+  marketBuyOrderQty: 1,
+  marketBuyOrderPrice: '50',
+  marketBuyOrderSearch: '',
+  guildTab: 'overview' as 'overview' | 'vault' | 'bounties',
+  friendsTab: 'friends' as 'friends' | 'mail' | 'blocked',
+  mailComposeTo: '',
+  duelRuleNoPotions: false,
+  duelRuleEqualized: false,
+  duelRuleWager: '',
+  bankSearchQuery: '',
+  bagSearchQuery: '',
+  bagRarityFilter: 'all' as 'all' | 'uncommon' | 'rare' | 'epic',
+  chatModalTab: 'chat' as 'chat' | 'combat',
+  combatLogFilter: 'all' as 'all' | 'outgoing' | 'incoming' | 'loot' | 'xp',
+  capturingKeybindAction: null as KeybindActionId | null,
   codexTab: 'bestiary' as 'bestiary' | 'rates',
   guildCreateEmblem: 'shield' as GuildEmblem,
   guildCreateColor: GUILD_COLORS[0].hex as string

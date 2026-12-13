@@ -1,6 +1,6 @@
 import type { EliteAffixId, ShrineKind, ShrineState, TileType, ZoneMapData } from './types.js';
 
-export const MAX_RIFT_TIER = 5;
+export const MAX_RIFT_TIER = 10;
 
 export interface RiftTierConfig {
   tier: number;
@@ -16,8 +16,8 @@ export interface RiftTierConfig {
   rewardXp: number;
   rewardStones: number;
   timeLimitMs: number;
-  themeFloor: 'floor_crypt' | 'floor_sanctum';
-  bossTemplateId: 'crypt_warden_boss' | 'abyssal_archlich_boss';
+  themeFloor: 'floor_crypt' | 'floor_sanctum' | 'sand' | 'snow' | 'lava_crack';
+  bossTemplateId: 'crypt_warden_boss' | 'abyssal_archlich_boss' | 'pharaoh_archon_boss' | 'obsidian_overlord_boss';
   mobPool: string[];
 }
 
@@ -97,20 +97,110 @@ export const RIFT_TIERS: RiftTierConfig[] = [
   {
     tier: 5,
     name: 'Tier V — Abyssal Mythic Rift',
-    recommendedLevel: 11,
-    hpScale: 2.9,
-    atkScale: 1.95,
-    xpScale: 3.5,
-    goldScale: 3.5,
+    recommendedLevel: 12,
+    hpScale: 2.8,
+    atkScale: 1.85,
+    xpScale: 3.4,
+    goldScale: 3.4,
     eliteAffixCount: 2,
     minRewardRarity: 'mythic',
-    rewardGold: 1200,
-    rewardXp: 2100,
-    rewardStones: 12,
+    rewardGold: 1150,
+    rewardXp: 2000,
+    rewardStones: 10,
     timeLimitMs: 12 * 60 * 1000,
     themeFloor: 'floor_sanctum',
     bossTemplateId: 'abyssal_archlich_boss',
-    mobPool: ['frost_berserker', 'rime_knight', 'dread_knight', 'iron_golem', 'glacier_wyrm']
+    mobPool: ['dread_knight', 'desert_raider', 'sand_djinn', 'iron_golem', 'bone_archer']
+  },
+  {
+    tier: 6,
+    name: 'Tier VI — Sunlit Sands Rift',
+    recommendedLevel: 16,
+    hpScale: 1.15,
+    atkScale: 1.1,
+    xpScale: 1.6,
+    goldScale: 1.65,
+    eliteAffixCount: 2,
+    minRewardRarity: 'epic',
+    rewardGold: 1450,
+    rewardXp: 2800,
+    rewardStones: 12,
+    timeLimitMs: 12 * 60 * 1000,
+    themeFloor: 'sand',
+    bossTemplateId: 'pharaoh_archon_boss',
+    mobPool: ['dune_scorpion', 'desert_raider', 'sand_djinn']
+  },
+  {
+    tier: 7,
+    name: 'Tier VII — Mirage Obelisk Vault',
+    recommendedLevel: 21,
+    hpScale: 1.45,
+    atkScale: 1.25,
+    xpScale: 2.0,
+    goldScale: 2.05,
+    eliteAffixCount: 2,
+    minRewardRarity: 'epic',
+    rewardGold: 1850,
+    rewardXp: 3900,
+    rewardStones: 14,
+    timeLimitMs: 13 * 60 * 1000,
+    themeFloor: 'sand',
+    bossTemplateId: 'pharaoh_archon_boss',
+    mobPool: ['desert_raider', 'sand_djinn', 'frost_yeti', 'frost_berserker']
+  },
+  {
+    tier: 8,
+    name: 'Tier VIII — Glacial Spire Rift',
+    recommendedLevel: 26,
+    hpScale: 1.35,
+    atkScale: 1.25,
+    xpScale: 2.2,
+    goldScale: 2.3,
+    eliteAffixCount: 2,
+    minRewardRarity: 'epic',
+    rewardGold: 2350,
+    rewardXp: 5200,
+    rewardStones: 16,
+    timeLimitMs: 13 * 60 * 1000,
+    themeFloor: 'snow',
+    bossTemplateId: 'pharaoh_archon_boss',
+    mobPool: ['frost_yeti', 'frost_berserker', 'glacier_wyrm', 'rime_knight']
+  },
+  {
+    tier: 9,
+    name: 'Tier IX — Ashen Crucible Rift',
+    recommendedLevel: 31,
+    hpScale: 1.2,
+    atkScale: 1.15,
+    xpScale: 2.4,
+    goldScale: 2.6,
+    eliteAffixCount: 2,
+    minRewardRarity: 'mythic',
+    rewardGold: 3000,
+    rewardXp: 7000,
+    rewardStones: 18,
+    timeLimitMs: 14 * 60 * 1000,
+    themeFloor: 'lava_crack',
+    bossTemplateId: 'obsidian_overlord_boss',
+    mobPool: ['caldera_magma_hound', 'caldera_ash_sentinel', 'caldera_pyro_acolyte']
+  },
+  {
+    tier: 10,
+    name: 'Tier X — Obsidian Singularity',
+    recommendedLevel: 36,
+    hpScale: 1.55,
+    atkScale: 1.35,
+    xpScale: 3.0,
+    goldScale: 3.2,
+    eliteAffixCount: 2,
+    minRewardRarity: 'mythic',
+    rewardGold: 4200,
+    rewardXp: 9800,
+    rewardStones: 24,
+    timeLimitMs: 15 * 60 * 1000,
+    themeFloor: 'lava_crack',
+    bossTemplateId: 'obsidian_overlord_boss',
+    mobPool: ['caldera_magma_hound', 'caldera_ash_sentinel', 'caldera_pyro_acolyte', 'caldera_infernal_behemoth']
   }
 ];
 

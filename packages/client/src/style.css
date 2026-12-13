@@ -16225,6 +16225,251 @@ button {
   vertical-align: -2px;
 }
 
+/* ===== Wave 3 M4: Bank/Bag Split & Search, Portrait Stack, Combat Log, Keybinds ===== */
+.bank-split-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.bank-split-label {
+  font-size: 0.66rem;
+  color: var(--ink-muted);
+  font-weight: 700;
+  margin-right: 2px;
+}
+
+.bank-split-chip {
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-stone);
+  background: #17130e;
+  color: var(--ink-ivory);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bank-split-chip.active {
+  border-color: var(--gold-bright);
+  background: rgba(250, 204, 21, 0.18);
+  color: var(--gold-bright);
+}
+
+.bag-filter-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 6px 0 7px;
+}
+
+.bag-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 4px 0 6px;
+}
+
+.bag-filter-controls .bag-search-bar {
+  margin: 0;
+}
+
+.bag-search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-stone);
+  background: #120f0c;
+  color: var(--ink-ivory);
+  font-size: 0.74rem;
+}
+
+.bag-search-input:focus {
+  outline: none;
+  border-color: var(--gold-bright);
+}
+
+.bag-rarity-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.bag-rarity-pill {
+  padding: 3px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border-stone);
+  background: #15110d;
+  color: var(--ink-muted);
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bag-rarity-pill.active {
+  border-color: var(--gold-bright);
+  background: rgba(250, 204, 21, 0.16);
+  color: var(--gold-bright);
+}
+
+.rpg-window.is-bank-stacked {
+  display: flex;
+  flex-direction: column;
+}
+
+.rpg-window.is-bank-stacked .rpg-window-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.combat-log-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.combat-log-list {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.combat-log-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  line-height: 1.35;
+}
+
+.combat-log-time {
+  color: var(--ink-muted);
+  font-size: 0.62rem;
+  flex-shrink: 0;
+}
+
+.combat-log-tag {
+  font-size: 0.58rem;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+}
+
+.combat-log-tag.is-outgoing {
+  background: rgba(250, 204, 21, 0.16);
+  color: #fde047;
+}
+
+.combat-log-tag.is-incoming {
+  background: rgba(248, 113, 113, 0.18);
+  color: #fca5a5;
+}
+
+.combat-log-tag.is-loot {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+}
+
+.combat-log-tag.is-xp {
+  background: rgba(167, 139, 250, 0.18);
+  color: #c4b5fd;
+}
+
+.combat-log-text {
+  word-break: break-word;
+}
+
+.keybinds-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.keybind-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: #14100c;
+  border: 1px solid rgba(214, 168, 76, 0.22);
+}
+
+.keybind-label {
+  font-size: 0.72rem;
+  color: var(--ink-ivory);
+}
+
+.keybind-cap-btn {
+  min-width: 46px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border-stone);
+  background: #1e1812;
+  color: var(--gold-bright);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.keybind-cap-btn.is-capturing {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.18);
+  color: #bae6fd;
+}
+
+/* ===== Wave 3 M5: Accessibility (Reduced Motion & Focus) & Prolonged Disconnect Escape ===== */
+.reconnect-lobby-btn {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(252, 165, 165, 0.55);
+  background: rgba(127, 29, 29, 0.72);
+  color: #fee2e2;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.reconnect-lobby-btn:hover {
+  background: rgba(153, 27, 27, 0.88);
+}
+
+.rpg-window:focus {
+  outline: none;
+}
+
+.rpg-window:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 [hidden] {
   display: none !important;
 }

@@ -134,6 +134,100 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
         doubleGatherChance: 0.25
       }
     ]
+  },
+  frostguard_regalia: {
+    id: 'frostguard_regalia',
+    name: 'Frostguard Regalia',
+    color: '#7dd3fc',
+    pieceIds: ['frostguard_helm', 'frostguard_boots', 'frostguard_gauntlets', 'frostcrown_mantle'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+20 DEF, +120 Max HP, +6% Crit',
+        stats: { defense: 20, maxHp: 120, critChance: 6 }
+      },
+      {
+        pieces: 3,
+        label: '+22 ATK/MAG, -12% Cooldowns, +15% Shield Power',
+        stats: { attack: 22, magic: 22 },
+        cooldownReduction: 0.12,
+        shieldPowerPct: 0.15
+      }
+    ]
+  },
+  caldera_sovereign: {
+    id: 'caldera_sovereign',
+    name: 'Caldera Sovereign',
+    color: '#fb923c',
+    pieceIds: [
+      'caldera_obsidian_plate',
+      'caldera_obsidian_helm',
+      'caldera_magma_greaves',
+      'caldera_cinder_gauntlets',
+      'caldera_ash_mantle'
+    ],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+28 ATK/MAG, +24 DEF, +160 Max HP',
+        stats: { attack: 28, magic: 28, defense: 24, maxHp: 160 }
+      },
+      {
+        pieces: 3,
+        label: '+14% Crit, +22% Crit Dmg, -12% Cooldowns',
+        stats: { critChance: 14 },
+        critDamageBonus: 0.22,
+        cooldownReduction: 0.12
+      },
+      {
+        pieces: 4,
+        label: '+32 ATK/MAG, +220 Max HP, +8% Move Speed',
+        stats: { attack: 32, magic: 32, maxHp: 220 },
+        moveSpeedBonus: 0.08
+      }
+    ]
+  },
+  ironpeak_artisan: {
+    id: 'ironpeak_artisan',
+    name: 'Ironpeak Artisan',
+    color: '#f59e0b',
+    pieceIds: ['prospector_helm', 'forgehand_apron', 'smelter_gauntlets'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+20% Mining/Smithing XP, +12 DEF',
+        stats: { defense: 12 },
+        gatherXpBonus: 0.2
+      },
+      {
+        pieces: 3,
+        label: '+25% Double Ore/Craft Chance, +18% Extra Skilling XP',
+        stats: { maxHp: 65 },
+        gatherXpBonus: 0.18,
+        doubleGatherChance: 0.25
+      }
+    ]
+  },
+  mystic_artisan: {
+    id: 'mystic_artisan',
+    name: 'Mystic Artisan',
+    color: '#c084fc',
+    pieceIds: ['herbalist_hood', 'runescribe_gloves', 'alchemist_satchel'],
+    tiers: [
+      {
+        pieces: 2,
+        label: '+20% Herblore/Runecrafting XP, +60 Max MP',
+        stats: { maxMp: 60 },
+        gatherXpBonus: 0.2
+      },
+      {
+        pieces: 3,
+        label: '+25% Double Herb/Essence Chance, +18% Extra Skilling XP',
+        stats: { magic: 12 },
+        gatherXpBonus: 0.18,
+        doubleGatherChance: 0.25
+      }
+    ]
   }
 };
 
@@ -2114,6 +2208,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'cape',
     minLevel: 8,
+    setId: 'frostguard_regalia',
     baseStats: { defense: 14, attack: 14, magic: 14, maxHp: 90, critChance: 8, speed: 8 },
     icon: 'cape',
     description: 'Royal frost-trimmed expedition mantle awarded for "Crown of Frostpeak" or dropped by Alpine Knights.',
@@ -2130,7 +2225,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 24,
     baseStats: { attack: 18, magic: 18, defense: 10, maxHp: 110, maxMp: 65, critChance: 9, speed: 6 },
     icon: 'ring',
-    description: 'Seal of Valenhold\'s Hall of Arms awarded upon completing the Second Job Trial.',
+    description: "Seal of Valenhold's Hall of Arms awarded upon completing the Second Job Trial.",
     sellValue: 640,
     stackable: false,
     defaultRarity: 'epic'
@@ -2190,6 +2285,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     slot: 'armor',
     requiredJobTier: 2,
     minLevel: 30,
+    setId: 'caldera_sovereign',
     baseStats: { defense: 44, maxHp: 240, attack: 16, magic: 16, critChance: 6 },
     icon: 'armor',
     description: 'Endgame 2nd Job basalt armor etched with molten gold wards from the Obsidian Caldera.',
@@ -2206,9 +2302,778 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 32,
     baseStats: { attack: 26, magic: 26, defense: 14, maxHp: 135, maxMp: 80, critChance: 12, speed: 8 },
     icon: 'ring',
-    description: 'Mythic ring tempered in Ignis\'s caldera heart. Coveted by 2nd Job veterans.',
+    description: "Mythic ring tempered in Ignis's caldera heart. Coveted by 2nd Job veterans.",
     sellValue: 1320,
     stackable: false,
+    defaultRarity: 'mythic'
+  },
+
+  // === Lv.10–14 First-Job Vanguard Slot Fills ===
+  vanguard_helm: {
+    id: 'vanguard_helm',
+    name: 'Vanguard Crested Helm',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 10,
+    baseStats: { defense: 13, attack: 7, magic: 7, maxHp: 58 },
+    icon: 'helm',
+    description: 'Tempered steel helm forged for 1st Job adventurers pushing beyond Ashenridge.',
+    sellValue: 210,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  vanguard_greaves: {
+    id: 'vanguard_greaves',
+    name: 'Vanguard Strider Greaves',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 10,
+    baseStats: { defense: 11, maxHp: 46, speed: 6 },
+    icon: 'boots',
+    description: 'Reinforced marching greaves worn by patrols of the Northern Frontier.',
+    sellValue: 205,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  vanguard_gauntlets: {
+    id: 'vanguard_gauntlets',
+    name: 'Vanguard War Gauntlets',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 12,
+    baseStats: { attack: 11, magic: 11, defense: 9, critChance: 5 },
+    icon: 'gloves',
+    description: 'Articulated ironclad gloves steadying strikes and spellweaving.',
+    sellValue: 245,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  vanguard_cloak: {
+    id: 'vanguard_cloak',
+    name: 'Vanguard Banner Cloak',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 12,
+    baseStats: { defense: 12, maxHp: 64, attack: 8, magic: 8 },
+    icon: 'cape',
+    description: 'Heavy woolen battle-cloak stitched with Valenhold silver thread.',
+    sellValue: 255,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  sunforged_bulwark: {
+    id: 'sunforged_bulwark',
+    name: 'Sunforged Kite Shield',
+    kind: 'equipment',
+    slot: 'offhand',
+    classRestriction: 'knight',
+    requiredJobTier: 1,
+    minLevel: 14,
+    baseStats: { defense: 22, maxHp: 115, attack: 8 },
+    icon: 'shield',
+    description: 'Gilded knight kite shield crafted to turn aside dune predators and dungeon bosses.',
+    sellValue: 330,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  runic_grimoire: {
+    id: 'runic_grimoire',
+    name: 'Runic Ley-Grimoire',
+    kind: 'equipment',
+    slot: 'offhand',
+    classRestriction: 'wizard',
+    requiredJobTier: 1,
+    minLevel: 14,
+    baseStats: { magic: 22, maxMp: 95, critChance: 7, defense: 6 },
+    icon: 'orb',
+    description: 'Bound spellbook humming with starlight formulae for 1st Job Wizards.',
+    sellValue: 330,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  gale_quiver: {
+    id: 'gale_quiver',
+    name: 'Galewind Quiver',
+    kind: 'equipment',
+    slot: 'offhand',
+    classRestriction: 'ranger',
+    requiredJobTier: 1,
+    minLevel: 14,
+    baseStats: { attack: 18, critChance: 10, speed: 10, maxHp: 45 },
+    icon: 'quiver',
+    description: 'Feather-trimmed quiver steeped in canyon wind charms for rapid draws.',
+    sellValue: 330,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  desert_nomad_amulet: {
+    id: 'desert_nomad_amulet',
+    name: 'Nomad Wayfarer Amulet',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 14,
+    baseStats: { attack: 11, magic: 11, defense: 9, maxHp: 72, maxMp: 45, critChance: 6 },
+    icon: 'amulet',
+    description: 'Turquoise desert charm guarding travelers across Sunscorched Dunes.',
+    sellValue: 320,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+
+  // === Lv.16–22 Sunsteel & Dune Expedition Gear ===
+  sunsteel_longsword: {
+    id: 'sunsteel_longsword',
+    name: 'Sunsteel Bastard Sword',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'knight',
+    requiredJobTier: 1,
+    minLevel: 18,
+    baseStats: { attack: 42, defense: 10, maxHp: 85, critChance: 11 },
+    icon: 'sword',
+    description: 'Magma-tempered desert longsword smithed from refined Magma Bars.',
+    sellValue: 490,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  sunsteel_staff: {
+    id: 'sunsteel_staff',
+    name: 'Sunsteel Conduit Staff',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'wizard',
+    requiredJobTier: 1,
+    minLevel: 18,
+    baseStats: { magic: 45, maxMp: 95, critChance: 11, speed: 5 },
+    icon: 'staff',
+    description: 'Radiant volcanic-glass conduit staff channeling intense elemental beams.',
+    sellValue: 490,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  sunsteel_longbow: {
+    id: 'sunsteel_longbow',
+    name: 'Sunsteel Warbow',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    requiredJobTier: 1,
+    minLevel: 18,
+    baseStats: { attack: 41, critChance: 14, speed: 12, maxHp: 55 },
+    icon: 'bow',
+    description: 'Heavy-draw warbow reinforced with flexible magma-forged laminations.',
+    sellValue: 490,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  sunsteel_plate: {
+    id: 'sunsteel_plate',
+    name: 'Sunsteel Vanguard Plate',
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 18,
+    baseStats: { defense: 29, maxHp: 165, attack: 10, magic: 10 },
+    icon: 'armor',
+    description: 'Heat-treated breastplate bridging Sunscorched Dunes and Frostpeak Summit.',
+    sellValue: 495,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  dune_sunhelm: {
+    id: 'dune_sunhelm',
+    name: 'Dune Suncrest Helm',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 16,
+    baseStats: { defense: 18, attack: 11, magic: 11, maxHp: 85, critChance: 5 },
+    icon: 'helm',
+    description: 'Gilded bronze desert helm deflecting blinding sun glare and stinger strikes.',
+    sellValue: 390,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  dune_strider_boots: {
+    id: 'dune_strider_boots',
+    name: 'Mirage Strider Boots',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 18,
+    baseStats: { defense: 16, maxHp: 78, speed: 10, critChance: 5 },
+    icon: 'boots',
+    description: 'Sand-woven expedition boots granting nimble footing over dunes and canyons.',
+    sellValue: 415,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+
+  // === Lv.22–28 Frostguard Regalia Set & Offhands ===
+  frostguard_helm: {
+    id: 'frostguard_helm',
+    name: 'Frostguard Greathelm',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 22,
+    setId: 'frostguard_regalia',
+    baseStats: { defense: 24, maxHp: 125, attack: 13, magic: 13, critChance: 6 },
+    icon: 'helm',
+    description: 'Glacier-forged visored helm worn by Frostpeak guardians.',
+    sellValue: 590,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  frostguard_boots: {
+    id: 'frostguard_boots',
+    name: 'Frostguard Ice-Treads',
+    kind: 'equipment',
+    slot: 'boots',
+    minLevel: 24,
+    setId: 'frostguard_regalia',
+    baseStats: { defense: 22, maxHp: 110, speed: 11, critChance: 6 },
+    icon: 'boots',
+    description: 'Cleated permafrost greaves steady even across sheer glacier sheets.',
+    sellValue: 615,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  frostguard_gauntlets: {
+    id: 'frostguard_gauntlets',
+    name: 'Frostguard War-Gauntlets',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 24,
+    setId: 'frostguard_regalia',
+    baseStats: { attack: 18, magic: 18, defense: 18, critChance: 9, speed: 6 },
+    icon: 'gloves',
+    description: 'Rime-etched battle gauntlets amplifying lethal precision.',
+    sellValue: 620,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  glacial_aegis: {
+    id: 'glacial_aegis',
+    name: 'Glacial Starlight Aegis',
+    kind: 'equipment',
+    slot: 'offhand',
+    requiredJobTier: 1,
+    minLevel: 25,
+    baseStats: { defense: 28, attack: 16, magic: 18, maxHp: 145, maxMp: 80, critChance: 8 },
+    icon: 'shield',
+    description: 'Crystalline offhand focus cherished by all 1st Job champions scaling Frostpeak Summit.',
+    sellValue: 690,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  frostheart_amulet: {
+    id: 'frostheart_amulet',
+    name: 'Frostheart Crest Amulet',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 26,
+    baseStats: { attack: 20, magic: 20, defense: 14, maxHp: 120, maxMp: 75, critChance: 10 },
+    icon: 'amulet',
+    description: 'Frozen starlight talisman harvested from the summit glacier.',
+    sellValue: 720,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+
+  // === Lv.30–36 Caldera Sovereign Set & Apex Offhand/Amulet ===
+  caldera_obsidian_helm: {
+    id: 'caldera_obsidian_helm',
+    name: 'Obsidian Sovereign Crown',
+    kind: 'equipment',
+    slot: 'helm',
+    requiredJobTier: 2,
+    minLevel: 30,
+    setId: 'caldera_sovereign',
+    baseStats: { defense: 32, maxHp: 175, attack: 20, magic: 20, critChance: 9 },
+    icon: 'helm',
+    description: 'Volcanic basalt helm crowned with glowing magma filigree for 2nd Job heroes.',
+    sellValue: 1020,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  caldera_magma_greaves: {
+    id: 'caldera_magma_greaves',
+    name: 'Magma-Strider Greaves',
+    kind: 'equipment',
+    slot: 'boots',
+    requiredJobTier: 2,
+    minLevel: 30,
+    setId: 'caldera_sovereign',
+    baseStats: { defense: 28, maxHp: 155, speed: 14, critChance: 8, attack: 14, magic: 14 },
+    icon: 'boots',
+    description: 'Obsidian-shod warboots that glide unfazed across molten ash and lava cracks.',
+    sellValue: 990,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  caldera_cinder_gauntlets: {
+    id: 'caldera_cinder_gauntlets',
+    name: 'Cinderflame Gauntlets',
+    kind: 'equipment',
+    slot: 'gloves',
+    requiredJobTier: 2,
+    minLevel: 32,
+    setId: 'caldera_sovereign',
+    baseStats: { attack: 26, magic: 26, defense: 22, critChance: 12, speed: 8 },
+    icon: 'gloves',
+    description: 'Masterwork Caldera gauntlets smithed from pure Obsidian Bars.',
+    sellValue: 1120,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  caldera_ash_mantle: {
+    id: 'caldera_ash_mantle',
+    name: 'Ashfire Sovereign Mantle',
+    kind: 'equipment',
+    slot: 'cape',
+    requiredJobTier: 2,
+    minLevel: 30,
+    setId: 'caldera_sovereign',
+    baseStats: { defense: 26, attack: 22, magic: 22, maxHp: 150, critChance: 10, speed: 9 },
+    icon: 'cape',
+    description: 'Ember-edged cloak of the Caldera Vanguard awarded for conquering Caldera Core.',
+    sellValue: 1060,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  caldera_bulwark: {
+    id: 'caldera_bulwark',
+    name: 'Caldera Obsidian Focus',
+    kind: 'equipment',
+    slot: 'offhand',
+    requiredJobTier: 2,
+    minLevel: 32,
+    baseStats: { defense: 38, attack: 26, magic: 28, maxHp: 210, maxMp: 110, critChance: 11 },
+    icon: 'shield',
+    description: 'Endgame offhand relic balancing volcanic might and impenetrable warding.',
+    sellValue: 1240,
+    stackable: false,
+    defaultRarity: 'mythic'
+  },
+  caldera_heart_amulet: {
+    id: 'caldera_heart_amulet',
+    name: 'Heart of the Caldera',
+    kind: 'equipment',
+    slot: 'amulet',
+    requiredJobTier: 2,
+    minLevel: 32,
+    baseStats: { attack: 28, magic: 28, defense: 18, maxHp: 165, maxMp: 95, critChance: 14, speed: 7 },
+    icon: 'amulet',
+    description: 'Pulsing volcanic gem amulet prized by Apex Slayers and Caldera conquerors.',
+    sellValue: 1280,
+    stackable: false,
+    defaultRarity: 'mythic'
+  },
+
+  // === Outer Realm Zone Achievement Diary Capes ===
+  dunes_diary_cape: {
+    id: 'dunes_diary_cape',
+    name: 'Sunscorched Nomad Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 12,
+    baseStats: { defense: 15, attack: 14, magic: 14, maxHp: 95, speed: 8 },
+    icon: 'cape',
+    description: 'Awarded for completing the Sunscorched Dunes Achievement Diary.',
+    sellValue: 460,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  frostpeak_diary_cape: {
+    id: 'frostpeak_diary_cape',
+    name: 'Frostpeak Sentinel Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 20,
+    baseStats: { defense: 20, attack: 19, magic: 19, maxHp: 130, critChance: 9 },
+    icon: 'cape',
+    description: 'Awarded for completing the Frostpeak Summit Achievement Diary.',
+    sellValue: 680,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  caldera_diary_cape: {
+    id: 'caldera_diary_cape',
+    name: 'Caldera Sovereign Cape',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 28,
+    baseStats: { defense: 28, attack: 26, magic: 26, maxHp: 180, critChance: 11, speed: 9 },
+    icon: 'cape',
+    description: 'Awarded for completing the Obsidian Caldera Achievement Diary.',
+    sellValue: 980,
+    stackable: false,
+    defaultRarity: 'mythic'
+  },
+
+  // === Tier-4 Epic Skilling Tools & Artisan Skilling Outfits ===
+  starlight_fishing_rod: {
+    id: 'starlight_fishing_rod',
+    name: 'Starlight Astral Rod',
+    kind: 'tool',
+    slot: 'weapon',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'fishing_pole',
+    description: 'Masterwork Tier 4 Fishing Pole (Req Fishing Lv.8). Maximum catch bar & rare fish luck.',
+    sellValue: 480,
+    stackable: false,
+    toolKind: 'fishing_pole',
+    toolTier: 4,
+    reqSkillLevel: 8,
+    defaultRarity: 'epic'
+  },
+  starlight_axe: {
+    id: 'starlight_axe',
+    name: 'Starlight Astral Axe',
+    kind: 'tool',
+    slot: 'weapon',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'axe',
+    description: 'Masterwork Tier 4 Woodcutting Axe (Req Woodcutting Lv.8). Maximum chop speed & bonus log yield.',
+    sellValue: 480,
+    stackable: false,
+    toolKind: 'axe',
+    toolTier: 4,
+    reqSkillLevel: 8,
+    defaultRarity: 'epic'
+  },
+  prospector_helm: {
+    id: 'prospector_helm',
+    name: "Prospector's Lantern Helm",
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 1,
+    setId: 'ironpeak_artisan',
+    baseStats: { defense: 8, maxHp: 32 },
+    icon: 'helm',
+    description: 'Brass-lit quarry helmet part of the Ironpeak Artisan Mining & Smithing outfit.',
+    sellValue: 135,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  forgehand_apron: {
+    id: 'forgehand_apron',
+    name: "Forgehand's Leather Apron",
+    kind: 'equipment',
+    slot: 'armor',
+    minLevel: 1,
+    setId: 'ironpeak_artisan',
+    baseStats: { defense: 11, maxHp: 45 },
+    icon: 'armor',
+    description: 'Heatproof smithing apron part of the Ironpeak Artisan Mining & Smithing outfit.',
+    sellValue: 145,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  smelter_gauntlets: {
+    id: 'smelter_gauntlets',
+    name: "Smelter's Cinder Gloves",
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 1,
+    setId: 'ironpeak_artisan',
+    baseStats: { defense: 7, attack: 6, speed: 4 },
+    icon: 'gloves',
+    description: 'Quilted forge gauntlets part of the Ironpeak Artisan Mining & Smithing outfit.',
+    sellValue: 130,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  herbalist_hood: {
+    id: 'herbalist_hood',
+    name: "Herbalist's Dew Hood",
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 1,
+    setId: 'mystic_artisan',
+    baseStats: { defense: 6, maxMp: 40, magic: 6 },
+    icon: 'helm',
+    description: 'Botanist cowl part of the Mystic Artisan Herblore & Runecrafting outfit.',
+    sellValue: 135,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  runescribe_gloves: {
+    id: 'runescribe_gloves',
+    name: "Runescribe's Silk Gloves",
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 1,
+    setId: 'mystic_artisan',
+    baseStats: { magic: 8, maxMp: 35, speed: 4 },
+    icon: 'gloves',
+    description: 'Glyph-threaded gloves part of the Mystic Artisan Herblore & Runecrafting outfit.',
+    sellValue: 130,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  alchemist_satchel: {
+    id: 'alchemist_satchel',
+    name: "Alchemist's Cape Satchel",
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 1,
+    setId: 'mystic_artisan',
+    baseStats: { defense: 7, maxHp: 28, maxMp: 45 },
+    icon: 'cape',
+    description: 'Vial-lined traveler cloak part of the Mystic Artisan Herblore & Runecrafting outfit.',
+    sellValue: 145,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+
+  // === Endgame Potions, Cleanse Draught & 2nd-Job Subclass Respec Tome ===
+  cleanse_draught: {
+    id: 'cleanse_draught',
+    name: 'Purity Cleanse Draught',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Instantly purges Poison, Burn, & Chill debuffs, restores 120 HP, and grants 3s Purity Ward!',
+    sellValue: 45,
+    stackable: true,
+    healHp: 120,
+    cleanseDebuffs: true,
+    defaultRarity: 'uncommon'
+  },
+  greater_health_potion: {
+    id: 'greater_health_potion',
+    name: 'Greater Crimson Potion',
+    kind: 'consumable',
+    minLevel: 10,
+    baseStats: {},
+    icon: 'potion_hp',
+    description: 'Potent 1st Job restorative vial recovering 220 HP instantly.',
+    sellValue: 42,
+    stackable: true,
+    healHp: 220,
+    defaultRarity: 'uncommon'
+  },
+  greater_mana_potion: {
+    id: 'greater_mana_potion',
+    name: 'Greater Azure Potion',
+    kind: 'consumable',
+    minLevel: 10,
+    baseStats: {},
+    icon: 'potion_mp',
+    description: 'Potent 1st Job arcane vial recovering 165 MP instantly.',
+    sellValue: 42,
+    stackable: true,
+    healMp: 165,
+    defaultRarity: 'uncommon'
+  },
+  supreme_health_potion: {
+    id: 'supreme_health_potion',
+    name: 'Supreme Caldera Potion',
+    kind: 'consumable',
+    minLevel: 24,
+    baseStats: {},
+    icon: 'potion_hp',
+    description: 'Masterwork crimson elixir recovering 420 HP instantly for endgame raids and Caldera delves.',
+    sellValue: 95,
+    stackable: true,
+    healHp: 420,
+    defaultRarity: 'rare'
+  },
+  supreme_mana_potion: {
+    id: 'supreme_mana_potion',
+    name: 'Supreme Astral Potion',
+    kind: 'consumable',
+    minLevel: 24,
+    baseStats: {},
+    icon: 'potion_mp',
+    description: 'Masterwork azure elixir recovering 310 MP instantly for prolonged endgame combat.',
+    sellValue: 95,
+    stackable: true,
+    healMp: 310,
+    defaultRarity: 'rare'
+  },
+  subclass_respec_scroll: {
+    id: 'subclass_respec_scroll',
+    name: 'Tome of Reawakening',
+    kind: 'consumable',
+    minLevel: 30,
+    baseStats: {},
+    icon: 'scroll',
+    description: 'Present to your Class Master in Valenhold to switch your 2nd Job specialization and refund 2nd Job ability points.',
+    sellValue: 260,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+
+  // === Lv.9–12 Endgame Caldera Materials, Food, Elixir & Runes ===
+  magma_ore: {
+    id: 'magma_ore',
+    name: 'Magma Ore',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'ore',
+    description: 'Glowing volcanic ore mined in Obsidian Caldera (Mining Lv.9). Smelts into Magma Bars.',
+    sellValue: 135,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  obsidian_ore: {
+    id: 'obsidian_ore',
+    name: 'Obsidian Heart Ore',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'ore',
+    description: 'Apex volcanic crystal mined in Caldera Core (Mining Lv.11). Smelts into Obsidian Bars.',
+    sellValue: 210,
+    stackable: true,
+    defaultRarity: 'mythic'
+  },
+  magma_bar: {
+    id: 'magma_bar',
+    name: 'Magma Bar',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'bar',
+    description: 'Incandescent smelted ingot used to forge Sunsteel and Frostguard equipment.',
+    sellValue: 280,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  obsidian_bar: {
+    id: 'obsidian_bar',
+    name: 'Obsidian Bar',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'bar',
+    description: 'Masterwork volcanic alloy ingot forged into Caldera Sovereign armor and gear.',
+    sellValue: 440,
+    stackable: true,
+    defaultRarity: 'mythic'
+  },
+  raw_cinderfish: {
+    id: 'raw_cinderfish',
+    name: 'Raw Caldera Cinderfish',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'fish',
+    description: 'Heat-scaled lava fish caught from thermal vents in Obsidian Caldera (Fishing Lv.9).',
+    sellValue: 140,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  ashen_log: {
+    id: 'ashen_log',
+    name: 'Ashen Ironwood Log',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'log',
+    description: 'Charred iron-hard volcanic timber felled in Obsidian Caldera (Woodcutting Lv.9).',
+    sellValue: 115,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  emberbloom_herb: {
+    id: 'emberbloom_herb',
+    name: 'Emberbloom Petal',
+    kind: 'material',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'herb',
+    description: 'Radiant caldera blossom harvested in Obsidian Caldera (Herblore Lv.10).',
+    sellValue: 155,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  cinderfish_feast: {
+    id: 'cinderfish_feast',
+    name: 'Caldera Cinderfish Feast',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'food',
+    description: 'Restores 360 HP & 180 MP + Caldera Vigor (+26 ATK/MAG, +18 DEF, +16 HP/2s Regen for 90s).',
+    sellValue: 295,
+    stackable: true,
+    healHp: 360,
+    healMp: 180,
+    foodBuff: {
+      id: 'food_buff',
+      name: 'Caldera Vigor',
+      durationMs: 90_000,
+      attackBonus: 26,
+      magicBonus: 26,
+      defenseBonus: 18,
+      hpRegenPerTick: 16
+    },
+    defaultRarity: 'epic'
+  },
+  elixir_caldera: {
+    id: 'elixir_caldera',
+    name: 'Caldera Fury Elixir',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'elixir',
+    description: 'Apex Emberbloom alchemy: +34 ATK/MAG, +22 DEF, +18% Crit & +16% Move Speed for 120s!',
+    sellValue: 320,
+    stackable: true,
+    foodBuff: {
+      id: 'elixir_buff',
+      name: 'Caldera Fury',
+      durationMs: 120_000,
+      attackBonus: 34,
+      magicBonus: 34,
+      defenseBonus: 22,
+      critBonus: 18,
+      moveSpeedBonus: 0.16
+    },
+    defaultRarity: 'mythic'
+  },
+  frostbite_ward_rune: {
+    id: 'frostbite_ward_rune',
+    name: 'Frostbite Ward Rune',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'rune',
+    description: 'Glacial barrier rune: grants 240 HP Shield & +24 DEF for 60s, or imbue at the Forge (RC Lv.9).',
+    sellValue: 230,
+    stackable: true,
+    foodBuff: {
+      id: 'rune_buff',
+      name: 'Frostbite Ward',
+      durationMs: 60_000,
+      defenseBonus: 24,
+      shieldHp: 240
+    },
+    defaultRarity: 'epic'
+  },
+  obsidian_wrath_rune: {
+    id: 'obsidian_wrath_rune',
+    name: 'Obsidian Wrath Rune',
+    kind: 'consumable',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'rune',
+    description: 'Apex volcanic rune: restores 180 MP & grants +34 ATK/MAG, +20% Crit for 60s, or imbue at the Forge (RC Lv.11).',
+    sellValue: 360,
+    stackable: true,
+    healMp: 180,
+    foodBuff: {
+      id: 'rune_buff',
+      name: 'Obsidian Wrath',
+      durationMs: 60_000,
+      attackBonus: 34,
+      magicBonus: 34,
+      critBonus: 20
+    },
     defaultRarity: 'mythic'
   }
 };
@@ -2217,6 +3082,10 @@ export const PQ_SHOP_STOCK: Array<{ templateId: string; tokenCost: number; note:
   { templateId: 'pq_ribbon_cap', tokenCost: 6, note: 'Epic PQ Helm (+★ Aspect)' },
   { templateId: 'pq_guardian_ring', tokenCost: 8, note: 'Epic PQ Ring (+★ Aspect)' },
   { templateId: 'pq_wing_cloak', tokenCost: 10, note: 'Epic PQ Cape (+★ Aspect)' },
+  { templateId: 'frostguard_helm', tokenCost: 14, note: 'Lv.22 Frostguard Set Helm' },
+  { templateId: 'glacial_aegis', tokenCost: 16, note: 'Lv.25 Epic Offhand Aegis' },
+  { templateId: 'caldera_magma_greaves', tokenCost: 22, note: 'Lv.30 Caldera Set Greaves' },
+  { templateId: 'subclass_respec_scroll', tokenCost: 12, note: 'Switch 2nd Job specialization' },
   { templateId: 'scroll_10_legend', tokenCost: 5, note: '10% Masterwork Scroll (+6 ATK/MAG)' },
   { templateId: 'safe_charm', tokenCost: 3, note: 'Prevents Forge/Dark Scroll loss' }
 ];
@@ -2232,6 +3101,11 @@ export const SCROLL_TEMPLATE_IDS = [
 export const MERCHANT_STOCK: Array<{ templateId: string; price: number }> = [
   { templateId: 'health_potion', price: 25 },
   { templateId: 'mana_potion', price: 25 },
+  { templateId: 'greater_health_potion', price: 95 },
+  { templateId: 'greater_mana_potion', price: 95 },
+  { templateId: 'supreme_health_potion', price: 220 },
+  { templateId: 'supreme_mana_potion', price: 220 },
+  { templateId: 'cleanse_draught', price: 105 },
   { templateId: 'town_return_scroll', price: 35 },
   { templateId: 'wooden_fishing_pole', price: 30 },
   { templateId: 'iron_hatchet', price: 30 },
@@ -2245,6 +3119,7 @@ export const MERCHANT_STOCK: Array<{ templateId: string; price: number }> = [
   { templateId: 'scroll_10_legend', price: 260 },
   { templateId: 'ap_reset_scroll', price: 120 },
   { templateId: 'sp_reset_scroll', price: 120 },
+  { templateId: 'subclass_respec_scroll', price: 1500 },
   { templateId: 'iron_coif', price: 95 },
   { templateId: 'strider_boots', price: 100 },
   { templateId: 'traveler_cloak', price: 110 },
@@ -2477,6 +3352,22 @@ export const RUNE_IMBUE_DEFS: Record<string, RuneImbueDef> = {
     color: '#c084fc',
     stats: { attack: 9, magic: 9, critChance: 5, maxMp: 30 },
     summary: '+9 ATK, +9 MAG, +5% Crit, +30 MP'
+  },
+  frostbite_ward_rune: {
+    templateId: 'frostbite_ward_rune',
+    name: 'Frostbite Imbue',
+    reqRunecraftingLevel: 9,
+    color: '#67e8f9',
+    stats: { defense: 16, maxHp: 85, speed: 4 },
+    summary: '+16 DEF, +85 HP, +4% Speed'
+  },
+  obsidian_wrath_rune: {
+    templateId: 'obsidian_wrath_rune',
+    name: 'Obsidian Wrath Imbue',
+    reqRunecraftingLevel: 11,
+    color: '#f97316',
+    stats: { attack: 14, magic: 14, critChance: 7, maxHp: 60 },
+    summary: '+14 ATK, +14 MAG, +7% Crit, +60 HP'
   }
 };
 

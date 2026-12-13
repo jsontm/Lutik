@@ -76,6 +76,7 @@ import {
   GUILD_CREATE_COST,
   GUILD_EMBLEMS,
   GUILD_MILESTONE_DEFS,
+  GUILD_HALL_BRAZIER_COOLDOWN_MS,
   GUILD_PERKS,
   GUILD_RALLY_COOLDOWN_MS,
   HAIR_COLOR_OPTIONS,
@@ -94,6 +95,7 @@ import {
   MAX_ACTION_BARS,
   MAX_BANK_SIZE,
   MAX_GEAR_LOADOUTS,
+  MAX_GUILD_BANK_SIZE,
   MAX_GUILD_MEMBERS,
   MAX_INVENTORY_SIZE,
   MAX_MARKET_LISTINGS_PER_PLAYER,
@@ -105,10 +107,10 @@ import {
   MONSTER_TEMPLATES,
   MOUNT_DEFS,
   MOUNT_LIST,
-  OVERWORLD_BLUEPRINTS,
   PET_DEFS,
   PET_FEED_THRESHOLDS,
   PET_LIST,
+  PLAYER_MAIL_POSTAGE_FEE,
   PLAYER_TITLES,
   PQ_LIST,
   PQ_SHOP_STOCK,
@@ -148,6 +150,7 @@ import {
   type ClientMessage,
   type CoreStatKey,
   type DamageSkinId,
+  type DuelRules,
   type EmoteId,
   type EquipSlot,
   type FriendStatusEntry,
@@ -236,6 +239,7 @@ import {
   type AbilitiesTabMode,
   type BankFilterMode,
   type BankVaultTabMode,
+  type CombatLogEntry,
   type MarketTabMode,
   type ModalContext,
   type ModalId,
@@ -1052,6 +1056,187 @@ export function renderGuild(container: HTMLElement, ctx: ModalContext): void {
     (p) => p.id !== player.id && !p.guildTag && !guild.members.some((m) => m.id === p.id)
   );
 
+  const inGuildHall = player.zoneId === `guild_hall_${guild.id}`;
+  const brazierWaitMs = guild.lastBrazierAt
+    ? Math.max(0, GUILD_HALL_BRAZIER_COOLDOWN_MS - (serverNow - guild.lastBrazierAt))
+    : 0;
+  const brazierReady = inGuildHall && brazierWaitMs <= 0;
+  const guildBank = guild.bank ?? [];
+  const treasuryGold = guild.treasuryGold ?? 0;
+  const weeklyBounties = guild.weeklyBounties?.bounties ?? [];
+  const claimableWeeklyCount = weeklyBounties.filter((b) => !b.claimed && b.progress >= b.target).length;
+  const unlockedBag = player.inventory.filter((it) => !it.locked);
+
+  const guildSubTabsHtml = `
+    <div class="talents-tabs" role="tablist" style="margin:6px 0 8px;">
+      <button type="button" class="talents-tab-btn${modalUiState.guildTab === 'overview' ? ' active' : ''}" data-guild-tab="overview">
+        Overview
+      </button>
+      <button type="button" class="talents-tab-btn${modalUiState.guildTab === 'vault' ? ' active' : ''}" data-guild-tab="vault">
+        Vault &amp; Hall (${guildBank.length}/${MAX_GUILD_BANK_SIZE})
+      </button>
+      <button type="button" class="talents-tab-btn${modalUiState.guildTab === 'bounties' ? ' active' : ''}" data-guild-tab="bounties">
+        Bounties${claimableWeeklyCount > 0 ? ` <span class="tab-badge-gold">${claimableWeeklyCount}</span>` : ''}
+      </button>
+    </div>
+  `;
+
+  let guildTabBodyHtml = '';
+  if (modalUiState.guildTab === 'vault') {
+    const vaultItemsHtml =
+      guildBank.length === 0
+        ? `<div class="social-empty">Guild Vault is empty. Tap any unlocked item from your Bag below to donate it to [${esc(guild.tag)}]!</div>`
+        : `<div class="compact-icon-grid">
+            ${guildBank
+              .map((it) => {
+                const r = RARITY_TABLE[it.rarity] ?? RARITY_TABLE.common;
+                return `
+                  <button type="button" class="compact-icon-tile" data-guild-bank-withdraw="${it.id}" style="border-color:${r.color};" ${isOfficerOrLeader ? '' : 'disabled'} title="${esc(it.name)}${it.quantity > 1 ? ` ×${it.quantity}` : ''}${isOfficerOrLeader ? ' — Click to withdraw' : ' — Officers & Leader withdraw only'}">
+                    <img src="${getItemSpriteDataUrl(it.templateId)}" alt="" class="item-sprite-img" draggable="false" />
+                    ${it.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${it.upgradeLevel}</span>` : ''}
+                    ${it.quantity > 1 ? `<span class="compact-tile-qty">×${it.quantity}</span>` : ''}
+                  </button>`;
+              })
+              .join('')}
+          </div>`;
+
+    const bagDonateHtml =
+      unlockedBag.length === 0
+        ? `<div style="font-size:0.74rem; color:var(--ink-muted);">No unlocked Bag items available to deposit.</div>`
+        : `<div class="compact-icon-grid">
+            ${unlockedBag
+              .map((it) => {
+                const r = RARITY_TABLE[it.rarity] ?? RARITY_TABLE.common;
+                return `
+                  <button type="button" class="compact-icon-tile" data-guild-bank-deposit="${it.id}" style="border-color:${r.color};" title="Deposit ${esc(it.name)}${it.quantity > 1 ? ` ×${it.quantity}` : ''} into Guild Vault">
+                    <img src="${getItemSpriteDataUrl(it.templateId)}" alt="" class="item-sprite-img" draggable="false" />
+                    ${it.upgradeLevel > 0 ? `<span class="compact-tile-upg">+${it.upgradeLevel}</span>` : ''}
+                    ${it.quantity > 1 ? `<span class="compact-tile-qty">×${it.quantity}</span>` : ''}
+                  </button>`;
+              })
+              .join('')}
+          </div>`;
+
+    guildTabBodyHtml = `
+      <div class="pq-card" style="border-color:${esc(guild.color)}88;">
+        <div class="pq-card-head">
+          <strong>Private Guild Hall</strong>
+          <span class="item-rarity-pill">${inGuildHall ? 'Inside Hall' : 'Instanced Sanctuary'}</span>
+        </div>
+        <div class="item-stats-line">
+          Gather with guildmates around your Hearth Brazier, craft at the Hall Anvil &amp; Campfire, and test rotations on the Guild Sparring Dummy.
+        </div>
+        <div class="item-actions" style="margin-top:6px; flex-wrap:wrap;">
+          ${
+            inGuildHall
+              ? `<button type="button" class="btn-primary btn-xs" id="btn-guild-brazier" ${brazierReady ? '' : 'disabled'}>
+                   ${brazierReady ? `${pixelIconHtml('flame', 'px-icon-xs')} Light Hearth Brazier (+8% XP & +10 Stats)` : `Brazier Ready in ~${Math.ceil(brazierWaitMs / 60_000)}m`}
+                 </button>
+                 <button type="button" class="btn-secondary btn-xs" id="btn-guild-leave-hall">Return to Valenhold</button>`
+              : `<button type="button" class="btn-primary btn-xs" id="btn-guild-enter-hall">${pixelIconHtml('door_enter', 'px-icon-xs')} Enter Guild Hall</button>`
+          }
+        </div>
+      </div>
+
+      <div class="pq-card">
+        <div class="pq-card-head">
+          <strong>Guild Treasury</strong>
+          <span class="gold-pill">${pixelIconHtml('coin', 'px-icon-xs')} ${treasuryGold.toLocaleString()}g</span>
+        </div>
+        <div class="item-stats-line">Any member may donate gold; Officers &amp; Leader may withdraw treasury funds.</div>
+        <form id="guild-gold-form" class="social-inline-form" style="margin-top:6px;">
+          <input id="guild-gold-input" type="number" min="1" max="10000000" placeholder="Gold amount..." />
+          <button type="button" class="btn-primary btn-xs" id="btn-guild-gold-deposit">Deposit</button>
+          ${isOfficerOrLeader ? `<button type="button" class="btn-secondary btn-xs" id="btn-guild-gold-withdraw">Withdraw</button>` : ''}
+        </form>
+      </div>
+
+      <div>
+        <h3 class="section-heading">Guild Vault (${guildBank.length}/${MAX_GUILD_BANK_SIZE}) ${isOfficerOrLeader ? '— Tap item to withdraw' : '— Officer+ withdraw'}</h3>
+        ${vaultItemsHtml}
+      </div>
+
+      <div>
+        <h3 class="section-heading">Deposit from Your Bag (Tap item to donate)</h3>
+        ${bagDonateHtml}
+      </div>
+    `;
+  } else if (modalUiState.guildTab === 'bounties') {
+    const weeklyHtml =
+      weeklyBounties.length === 0
+        ? `<div class="social-empty">Weekly Guild Bounties refresh automatically!</div>`
+        : weeklyBounties
+            .map((b) => {
+              const pct = Math.min(100, Math.round((b.progress / Math.max(1, b.target)) * 100));
+              const canClaim = !b.claimed && b.progress >= b.target;
+              return `
+                <div class="guild-milestone-row${b.claimed ? ' is-done' : ''}">
+                  <div class="guild-milestone-head">
+                    <span><strong>${esc(b.title)}</strong> <span style="font-size:0.68rem; color:var(--ink-muted);">(${Math.min(b.progress, b.target)}/${b.target})</span></span>
+                    <span style="display:flex; align-items:center; gap:6px;">
+                      <span style="color:var(--gold-bright); font-size:0.7rem;">+${b.rewardGuildXp} GP • +${b.rewardTreasuryGold}g</span>
+                      ${
+                        b.claimed
+                          ? `<span style="color:#86efac; font-size:0.7rem;">✓ Claimed</span>`
+                          : `<button type="button" class="btn-primary btn-xs" data-guild-claim-weekly="${b.id}" ${canClaim ? '' : 'disabled'}>Claim</button>`
+                      }
+                    </span>
+                  </div>
+                  <div class="skill-xp-track" style="margin-top:4px;"><div class="skill-xp-fill" style="width:${pct}%; background:${b.claimed ? '#4ade80' : esc(guild.color)};"></div></div>
+                </div>`;
+            })
+            .join('');
+
+    guildTabBodyHtml = `
+      <div>
+        <h3 class="section-heading">Weekly Guild Bounties (${esc(guild.weeklyBounties?.weekKey ?? 'This Week')})</h3>
+        <div class="guild-milestones-list">${weeklyHtml}</div>
+      </div>
+      <div>
+        <h3 class="section-heading">Lifetime Cooperative Milestones</h3>
+        <div class="guild-milestones-list">${milestonesHtml}</div>
+      </div>
+    `;
+  } else {
+    guildTabBodyHtml = `
+      <div>
+        <h3 class="section-heading">Guild Perks (Active: ${bonuses.activePerks.length}/${GUILD_PERKS.length})</h3>
+        <div class="guild-perks-grid">${perksHtml}</div>
+      </div>
+
+      ${
+        isOfficerOrLeader && guild.members.length < MAX_GUILD_MEMBERS
+          ? `<div class="pq-card">
+              <div class="pq-card-head"><strong>Recruit Members</strong></div>
+              <form id="guild-invite-form" class="social-inline-form">
+                <input id="guild-invite-input" type="text" maxlength="20" placeholder="Invite online player by name..." autocomplete="off" />
+                <button type="submit" class="btn-primary btn-xs">Invite</button>
+              </form>
+              ${
+                invitableNearby.length > 0
+                  ? `<div class="nearby-quick-row">
+                      <span class="nearby-quick-label">Nearby:</span>
+                      ${invitableNearby
+                        .slice(0, 6)
+                        .map(
+                          (p) =>
+                            `<button type="button" class="btn-secondary btn-xs" data-quick-guild-invite="${esc(p.name)}">+ ${esc(p.name)}</button>`
+                        )
+                        .join('')}
+                    </div>`
+                  : ''
+              }
+            </div>`
+          : ''
+      }
+
+      <div>
+        <h3 class="section-heading">Guild Roster (${guild.members.length}/${MAX_GUILD_MEMBERS})</h3>
+        <div class="social-roster-list">${memberRowsHtml}</div>
+      </div>
+    `;
+  }
+
   container.innerHTML = `
     <div class="guild-hero-card" style="border-color:${esc(guild.color)}88;">
       <div class="guild-hero-top">
@@ -1062,7 +1247,7 @@ export function renderGuild(container: HTMLElement, ctx: ModalContext): void {
             <strong>${esc(guild.name)}</strong>
           </div>
           <div class="item-stats-line">
-            Guild Level <strong style="color:var(--gold-bright);">${guild.level}</strong> / 10 • ${guild.members.length}/${MAX_GUILD_MEMBERS} Members • ${bonuses.activePerks.length}/${GUILD_PERKS.length} Perks Active
+            Guild Lv.<strong style="color:var(--gold-bright);">${guild.level}</strong>/10 • ${guild.members.length}/${MAX_GUILD_MEMBERS} Members • Treasury <strong style="color:var(--gold-bright);">${treasuryGold.toLocaleString()}g</strong>
           </div>
           <div class="skill-xp-track" style="margin-top:5px;">
             <div class="skill-xp-fill" style="width:${xpPct}%; background:${esc(guild.color)};"></div>
@@ -1086,12 +1271,20 @@ export function renderGuild(container: HTMLElement, ctx: ModalContext): void {
 
       <div class="item-actions" style="margin-top:8px; flex-wrap:wrap;">
         <button type="button" class="btn-primary btn-xs" id="btn-guild-rally" ${rallyReady ? '' : 'disabled'}>
-          ${rallyReady ? `${pixelIconHtml('flag', 'px-icon-xs')} Sound Rally Banner (+${rallyPower} ATK/MAG, +10% SPD)` : `Rally Cooldown (${Math.ceil(rallyWaitMs / 1000)}s)`}
+          ${rallyReady ? `${pixelIconHtml('flag', 'px-icon-xs')} Rally Banner (+${rallyPower} ATK/MAG)` : `Rally (${Math.ceil(rallyWaitMs / 1000)}s)`}
         </button>
+        ${
+          inGuildHall
+            ? `<button type="button" class="btn-primary btn-xs" id="btn-guild-brazier-top" ${brazierReady ? '' : 'disabled'}>
+                 ${brazierReady ? `${pixelIconHtml('flame', 'px-icon-xs')} Hearth Brazier` : `Brazier (${Math.ceil(brazierWaitMs / 60_000)}m)`}
+               </button>
+               <button type="button" class="btn-secondary btn-xs" id="btn-guild-leave-hall-top">Exit Hall</button>`
+            : `<button type="button" class="btn-secondary btn-xs" id="btn-guild-enter-hall-top">${pixelIconHtml('door_enter', 'px-icon-xs')} Guild Hall</button>`
+        }
         ${
           bonuses.unlocksBanner && isOfficerOrLeader
             ? `<button type="button" class="btn-primary btn-xs" id="btn-guild-sovereign-banner" ${bannerReady ? '' : 'disabled'} title="Grant +10% All XP & +10% Gold to all online guildmates for 10m">
-                ${bannerReady ? `${pixelIconHtml('flag', 'px-icon-xs')} Raise Sovereign Banner (+10% XP/Gold)` : `Sovereign Banner (${Math.ceil(bannerWaitMs / 60_000)}m)`}
+                ${bannerReady ? `${pixelIconHtml('flag', 'px-icon-xs')} Sovereign Banner` : `Sovereign (${Math.ceil(bannerWaitMs / 60_000)}m)`}
               </button>`
             : ''
         }
@@ -1100,52 +1293,67 @@ export function renderGuild(container: HTMLElement, ctx: ModalContext): void {
       </div>
     </div>
 
-    <div>
-      <h3 class="section-heading">Guild Perks (Active: ${bonuses.activePerks.length}/${GUILD_PERKS.length})</h3>
-      <div class="guild-perks-grid">${perksHtml}</div>
-    </div>
-
-    <div>
-      <h3 class="section-heading">Cooperative Guild Milestones</h3>
-      <div class="guild-milestones-list">${milestonesHtml}</div>
-    </div>
-
-    ${
-      isOfficerOrLeader && guild.members.length < MAX_GUILD_MEMBERS
-        ? `<div class="pq-card">
-            <div class="pq-card-head"><strong>Recruit Members</strong></div>
-            <form id="guild-invite-form" class="social-inline-form">
-              <input id="guild-invite-input" type="text" maxlength="20" placeholder="Invite online player by name..." autocomplete="off" />
-              <button type="submit" class="btn-primary btn-xs">Invite</button>
-            </form>
-            ${
-              invitableNearby.length > 0
-                ? `<div class="nearby-quick-row">
-                    <span class="nearby-quick-label">Nearby:</span>
-                    ${invitableNearby
-                      .slice(0, 6)
-                      .map(
-                        (p) =>
-                          `<button type="button" class="btn-secondary btn-xs" data-quick-guild-invite="${esc(p.name)}">+ ${esc(p.name)}</button>`
-                      )
-                      .join('')}
-                  </div>`
-                : ''
-            }
-          </div>`
-        : ''
-    }
-
-    <div>
-      <h3 class="section-heading">Guild Roster (${guild.members.length}/${MAX_GUILD_MEMBERS})</h3>
-      <div class="social-roster-list">${memberRowsHtml}</div>
-    </div>
+    ${guildSubTabsHtml}
+    ${guildTabBodyHtml}
   `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-guild-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modalUiState.guildTab = btn.dataset.guildTab as 'overview' | 'vault' | 'bounties';
+      renderGuild(container, ctx);
+    });
+  });
 
   container.querySelector('#btn-guild-rally')?.addEventListener('click', () => ctx.send({ type: 'guild_rally' }));
   container.querySelector('#btn-guild-sovereign-banner')?.addEventListener('click', () => ctx.send({ type: 'guild_activate_banner' }));
+  container.querySelector('#btn-guild-enter-hall')?.addEventListener('click', () => {
+    ctx.send({ type: 'guild_enter_hall' });
+    ctx.onClose();
+  });
+  container.querySelector('#btn-guild-enter-hall-top')?.addEventListener('click', () => {
+    ctx.send({ type: 'guild_enter_hall' });
+    ctx.onClose();
+  });
+  container.querySelector('#btn-guild-leave-hall')?.addEventListener('click', () => {
+    ctx.send({ type: 'guild_leave_hall' });
+    ctx.onClose();
+  });
+  container.querySelector('#btn-guild-leave-hall-top')?.addEventListener('click', () => {
+    ctx.send({ type: 'guild_leave_hall' });
+    ctx.onClose();
+  });
+  container.querySelector('#btn-guild-brazier')?.addEventListener('click', () => ctx.send({ type: 'guild_hall_brazier' }));
+  container.querySelector('#btn-guild-brazier-top')?.addEventListener('click', () => ctx.send({ type: 'guild_hall_brazier' }));
   container.querySelector('#btn-open-guild-chat')?.addEventListener('click', () => ctx.onOpenModal?.('chat'));
   container.querySelector('#btn-guild-leave')?.addEventListener('click', () => ctx.send({ type: 'guild_leave' }));
+
+  container.querySelector('#btn-guild-gold-deposit')?.addEventListener('click', () => {
+    const amt = Math.floor(Number(container.querySelector<HTMLInputElement>('#guild-gold-input')?.value));
+    if (amt > 0) ctx.send({ type: 'guild_gold_deposit', amount: amt });
+  });
+  container.querySelector('#btn-guild-gold-withdraw')?.addEventListener('click', () => {
+    const amt = Math.floor(Number(container.querySelector<HTMLInputElement>('#guild-gold-input')?.value));
+    if (amt > 0) ctx.send({ type: 'guild_gold_withdraw', amount: amt });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-guild-bank-deposit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const itemId = btn.dataset.guildBankDeposit;
+      if (itemId) ctx.send({ type: 'guild_bank_deposit', itemId });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-guild-bank-withdraw]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const itemId = btn.dataset.guildBankWithdraw;
+      if (itemId) ctx.send({ type: 'guild_bank_withdraw', itemId });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-guild-claim-weekly]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const bountyId = btn.dataset.guildClaimWeekly;
+      if (bountyId) ctx.send({ type: 'guild_claim_weekly_bounty', bountyId });
+    });
+  });
+
   container.querySelector<HTMLFormElement>('#guild-motd-form')?.addEventListener('submit', (ev) => {
     ev.preventDefault();
     const val = container.querySelector<HTMLInputElement>('#guild-motd-input')?.value.trim() ?? '';
@@ -1181,6 +1389,96 @@ export function renderGuild(container: HTMLElement, ctx: ModalContext): void {
 
 
 export function renderChat(container: HTMLElement, ctx: ModalContext): void {
+  const activeTab = modalUiState.chatModalTab;
+  const subTabsHtml = `
+    <div class="talents-tabs" role="tablist" style="margin-bottom:8px;">
+      <button type="button" class="talents-tab-btn${activeTab === 'chat' ? ' active' : ''}" data-chat-modal-tab="chat" id="tab-chat-feed">
+        Chat (${ctx.chatLog.length})
+      </button>
+      <button type="button" class="talents-tab-btn${activeTab === 'combat' ? ' active' : ''}" data-chat-modal-tab="combat" id="tab-chat-combat-log">
+        ${pixelIconHtml('sword_cross', 'px-icon-xs')} Combat Log (${ctx.combatLog.length})
+      </button>
+    </div>
+  `;
+
+  if (activeTab === 'combat') {
+    const filter = modalUiState.combatLogFilter;
+    const filtered =
+      filter === 'all' ? ctx.combatLog : ctx.combatLog.filter((entry) => entry.category === filter);
+    const fmtTime = (ts: number): string => {
+      const d = new Date(ts);
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      const ss = String(d.getSeconds()).padStart(2, '0');
+      return `${hh}:${mm}:${ss}`;
+    };
+    const catBadge: Record<CombatLogEntry['category'], string> = {
+      outgoing: 'OUT',
+      incoming: 'IN',
+      loot: 'LOOT',
+      xp: 'XP'
+    };
+    const filterDefs: Array<{ id: typeof modalUiState.combatLogFilter; label: string }> = [
+      { id: 'all', label: 'All' },
+      { id: 'outgoing', label: 'Outgoing' },
+      { id: 'incoming', label: 'Incoming' },
+      { id: 'loot', label: 'Loot' },
+      { id: 'xp', label: 'XP' }
+    ];
+    const rowsHtml =
+      filtered.length === 0
+        ? '<div style="color:var(--ink-muted); padding:8px 0;">No combat events logged yet. Attack monsters, loot drops, or train skills to populate your Combat Log!</div>'
+        : filtered
+            .slice(-80)
+            .map(
+              (entry) => `
+                <div class="combat-log-row is-${entry.category}">
+                  <span class="combat-log-time">${fmtTime(entry.timestamp)}</span>
+                  <span class="combat-log-tag is-${entry.category}">${catBadge[entry.category]}</span>
+                  <span class="combat-log-text" style="color:${entry.color}">${esc(entry.text)}</span>
+                </div>`
+            )
+            .join('');
+
+    container.innerHTML = `
+      ${subTabsHtml}
+      <div class="combat-log-toolbar">
+        <div class="bag-rarity-pills" role="group" aria-label="Combat Log Filter">
+          ${filterDefs
+            .map(
+              (f) =>
+                `<button type="button" class="bag-rarity-pill${filter === f.id ? ' active' : ''}" data-combat-filter="${f.id}">${f.label}</button>`
+            )
+            .join('')}
+        </div>
+        <button type="button" class="btn-secondary btn-xs" id="btn-clear-combat-log" ${ctx.combatLog.length === 0 ? 'disabled' : ''}>Clear</button>
+      </div>
+      <div id="combat-log-box" class="chat-log combat-log-list">${rowsHtml}</div>
+    `;
+
+    const cbox = container.querySelector('#combat-log-box');
+    if (cbox) cbox.scrollTop = cbox.scrollHeight;
+
+    container.querySelectorAll<HTMLButtonElement>('[data-chat-modal-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modalUiState.chatModalTab = btn.dataset.chatModalTab === 'combat' ? 'combat' : 'chat';
+        renderChat(container, ctx);
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-combat-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.combatFilter as typeof modalUiState.combatLogFilter | undefined;
+        if (!next) return;
+        modalUiState.combatLogFilter = next;
+        renderChat(container, ctx);
+      });
+    });
+    container.querySelector<HTMLButtonElement>('#btn-clear-combat-log')?.addEventListener('click', () => {
+      ctx.onClearCombatLog();
+    });
+    return;
+  }
+
   const lines = ctx.chatLog
     .slice(-50)
     .map((m) => {
@@ -1230,6 +1528,7 @@ export function renderChat(container: HTMLElement, ctx: ModalContext): void {
   }).join('');
 
   container.innerHTML = `
+    ${subTabsHtml}
     <div id="chat-log-box" class="chat-log">${lines || '<div style="color:var(--ink-muted)">Welcome to Valenhold! Chat across the realm, tap a Pixel Emote below, or type <code>/w HeroName hi</code> to whisper.</div>'}</div>
     <div class="chat-emote-shelf" role="group" aria-label="Pixel Emotes">
       <div class="chat-emote-shelf-head">
@@ -1251,6 +1550,13 @@ export function renderChat(container: HTMLElement, ctx: ModalContext): void {
 
   const box = container.querySelector('#chat-log-box');
   if (box) box.scrollTop = box.scrollHeight;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-chat-modal-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modalUiState.chatModalTab = btn.dataset.chatModalTab === 'combat' ? 'combat' : 'chat';
+      renderChat(container, ctx);
+    });
+  });
 
   const input = container.querySelector<HTMLInputElement>('#chat-input');
   if (input && ctx.chatPrefillText) {
@@ -1305,10 +1611,190 @@ export function renderChat(container: HTMLElement, ctx: ModalContext): void {
 }
 
 export function renderFriends(container: HTMLElement, ctx: ModalContext): void {
-  const { player, friends, nearbyPlayers, pendingTradeInvites, compactPhone } = ctx;
+  const { player, friends, playerMail, nearbyPlayers, pendingTradeInvites, compactPhone } = ctx;
   const friendNameSet = new Set(friends.map((f) => f.name.toLowerCase()));
   const onlineCount = friends.filter((f) => f.online).length;
   const nearbyOthers = nearbyPlayers.filter((p) => p.id !== player.id);
+  const blockedNames = player.blockedNames ?? [];
+  const unreadMail = playerMail.filter((m) => !m.claimed).length || (player.unreadPlayerMailCount ?? 0);
+
+  const subTabsHtml = `
+    <div class="talents-tabs" role="tablist" style="margin-bottom:8px;">
+      <button type="button" class="talents-tab-btn${modalUiState.friendsTab === 'friends' ? ' active' : ''}" data-social-tab="friends" id="tab-social-friends">
+        Friends (${onlineCount}/${friends.length})
+      </button>
+      <button type="button" class="talents-tab-btn${modalUiState.friendsTab === 'mail' ? ' active' : ''}" data-social-tab="mail" id="tab-social-mail">
+        Mail${unreadMail > 0 ? ` <span class="tab-badge-gold">${unreadMail}</span>` : ` (${playerMail.length})`}
+      </button>
+      <button type="button" class="talents-tab-btn${modalUiState.friendsTab === 'blocked' ? ' active' : ''}" data-social-tab="blocked" id="tab-social-blocked">
+        Blocked (${blockedNames.length})
+      </button>
+    </div>
+  `;
+
+  if (modalUiState.friendsTab === 'mail') {
+    const unlockedBag = player.inventory.filter((it) => !it.locked);
+    const inboxHtml =
+      playerMail.length === 0
+        ? `<div class="social-empty">Your mailbox is empty. Send letters, gold, or gear to online or offline heroes below!</div>`
+        : playerMail
+            .map((m) => {
+              const hasAttachment = (m.gold ?? 0) > 0 || Boolean(m.item);
+              const attachBits: string[] = [];
+              if (m.gold && m.gold > 0) attachBits.push(`<strong style="color:var(--gold-bright);">+${m.gold.toLocaleString()}g</strong>`);
+              if (m.item) {
+                const r = RARITY_TABLE[m.item.rarity] ?? RARITY_TABLE.common;
+                attachBits.push(`<strong style="color:${r.color};">${esc(m.item.name)}${m.item.quantity > 1 ? ` ×${m.item.quantity}` : ''}</strong>`);
+              }
+              return `
+                <div class="pq-card" style="padding:8px 10px; ${!m.claimed ? 'border-color:rgba(245,197,92,0.55);' : 'opacity:0.85;'}">
+                  <div class="pq-card-head" style="margin-bottom:3px;">
+                    <span><strong>${esc(m.subject)}</strong> <span style="font-size:0.7rem; color:var(--ink-muted);">from ${esc(m.senderName)}</span></span>
+                    <span style="display:flex; gap:5px; align-items:center;">
+                      ${
+                        !m.claimed
+                          ? `<button type="button" class="btn-primary btn-xs" data-mail-claim="${m.id}">${hasAttachment ? 'Claim' : 'Read'}</button>`
+                          : `<span style="font-size:0.68rem; color:#86efac;">✓ Read</span>`
+                      }
+                      <button type="button" class="btn-secondary btn-xs" data-mail-delete="${m.id}" ${!m.claimed && hasAttachment ? 'disabled title="Claim attachment first"' : ''}>✕</button>
+                    </span>
+                  </div>
+                  ${m.body ? `<div style="font-size:0.75rem; color:#f4ecdf; margin-bottom:4px;">${esc(m.body)}</div>` : ''}
+                  ${attachBits.length > 0 ? `<div style="font-size:0.72rem; color:var(--ink-muted);">Attached: ${attachBits.join(' • ')}</div>` : ''}
+                </div>`;
+            })
+            .join('');
+
+    container.innerHTML = `
+      <div class="friends-panel">
+        ${subTabsHtml}
+        <div class="friends-section">
+          <div class="friends-section-head">
+            <span class="friends-section-label">Inbox (${playerMail.length})</span>
+            <button type="button" class="btn-secondary btn-xs" id="btn-mail-refresh">Refresh</button>
+          </div>
+          <div class="social-list">${inboxHtml}</div>
+        </div>
+
+        <div class="pq-card" style="margin-top:8px;">
+          <div class="pq-card-head">
+            <strong>Compose Mail (Offline Delivery)</strong>
+            <span class="gold-pill">${PLAYER_MAIL_POSTAGE_FEE}g postage</span>
+          </div>
+          <form id="player-mail-form" style="display:flex; flex-direction:column; gap:6px; margin-top:6px;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <input id="mail-to-input" type="text" maxlength="18" placeholder="Recipient hero name..." value="${esc(modalUiState.mailComposeTo)}" style="flex:1; min-width:120px;" required />
+              <input id="mail-subject-input" type="text" maxlength="48" placeholder="Subject..." style="flex:1; min-width:120px;" />
+            </div>
+            <textarea id="mail-body-input" rows="2" maxlength="240" placeholder="Write a message (delivered even if recipient is offline)..." style="width:100%; padding:6px 8px; border-radius:6px; background:rgba(16,13,10,0.85); border:1px solid rgba(229,190,106,0.3); color:#f4ecdf; font-size:0.76rem; resize:vertical;"></textarea>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <input id="mail-gold-input" type="number" min="0" max="1000000" placeholder="Attach Gold (0)" style="width:120px;" />
+              <select id="mail-item-select" style="flex:1; min-width:140px; padding:5px 7px; border-radius:6px; background:rgba(16,13,10,0.85); border:1px solid rgba(229,190,106,0.3); color:#f4ecdf; font-size:0.74rem;">
+                <option value="">No Item Attachment</option>
+                ${unlockedBag
+                  .map(
+                    (it) =>
+                      `<option value="${esc(it.id)}">${esc(it.name)}${it.upgradeLevel > 0 ? ` +${it.upgradeLevel}` : ''}${it.quantity > 1 ? ` ×${it.quantity}` : ''}</option>`
+                  )
+                  .join('')}
+              </select>
+              <button type="submit" class="btn-primary btn-xs" ${player.gold < PLAYER_MAIL_POSTAGE_FEE ? 'disabled' : ''}>Send Mail (${PLAYER_MAIL_POSTAGE_FEE}g)</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+
+    container.querySelectorAll<HTMLButtonElement>('[data-social-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modalUiState.friendsTab = btn.dataset.socialTab as 'friends' | 'mail' | 'blocked';
+        if (modalUiState.friendsTab === 'mail') ctx.send({ type: 'mail_query' });
+        renderFriends(container, ctx);
+      });
+    });
+    container.querySelector('#btn-mail-refresh')?.addEventListener('click', () => ctx.send({ type: 'mail_query' }));
+    container.querySelectorAll<HTMLButtonElement>('[data-mail-claim]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mailId = btn.dataset.mailClaim;
+        if (mailId) ctx.send({ type: 'mail_claim', mailId });
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-mail-delete]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mailId = btn.dataset.mailDelete;
+        if (mailId) ctx.send({ type: 'mail_delete', mailId });
+      });
+    });
+    container.querySelector<HTMLFormElement>('#player-mail-form')?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const to = container.querySelector<HTMLInputElement>('#mail-to-input')?.value.trim() ?? '';
+      const subject = container.querySelector<HTMLInputElement>('#mail-subject-input')?.value.trim() ?? '';
+      const body = container.querySelector<HTMLTextAreaElement>('#mail-body-input')?.value.trim() ?? '';
+      const gold = Math.max(0, Math.floor(Number(container.querySelector<HTMLInputElement>('#mail-gold-input')?.value) || 0));
+      const itemId = container.querySelector<HTMLSelectElement>('#mail-item-select')?.value || undefined;
+      if (!to) return;
+      modalUiState.mailComposeTo = '';
+      ctx.send({ type: 'mail_send', recipientName: to, subject, body, gold, itemId });
+    });
+    return;
+  }
+
+  if (modalUiState.friendsTab === 'blocked') {
+    const blockedRowsHtml =
+      blockedNames.length === 0
+        ? `<div class="social-empty">No heroes blocked. Blocked players cannot message, whisper, invite, duel, or mail you.</div>`
+        : blockedNames
+            .map(
+              (name) => `
+                <div class="social-row">
+                  <div class="social-row-info">
+                    <span class="social-dot is-offline"></span>
+                    <strong>${esc(name)}</strong>
+                  </div>
+                  <button type="button" class="btn-secondary btn-xs" data-unblock-name="${esc(name)}">Unblock</button>
+                </div>`
+            )
+            .join('');
+
+    container.innerHTML = `
+      <div class="friends-panel">
+        ${subTabsHtml}
+        <form id="player-block-form" class="friend-add-form">
+          <input id="player-block-input" type="text" maxlength="18" placeholder="Block hero by name..." autocomplete="off" />
+          <button type="submit" class="btn-danger btn-xs">Block</button>
+        </form>
+        <div class="friends-section">
+          <div class="friends-section-head">
+            <span class="friends-section-label">Blocked Heroes (${blockedNames.length}/50)</span>
+          </div>
+          <div class="social-list">${blockedRowsHtml}</div>
+        </div>
+      </div>
+    `;
+
+    container.querySelectorAll<HTMLButtonElement>('[data-social-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modalUiState.friendsTab = btn.dataset.socialTab as 'friends' | 'mail' | 'blocked';
+        if (modalUiState.friendsTab === 'mail') ctx.send({ type: 'mail_query' });
+        renderFriends(container, ctx);
+      });
+    });
+    container.querySelector<HTMLFormElement>('#player-block-form')?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const input = container.querySelector<HTMLInputElement>('#player-block-input');
+      const name = input?.value.trim() ?? '';
+      if (!name) return;
+      ctx.send({ type: 'player_block', targetName: name });
+      if (input) input.value = '';
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-unblock-name]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const name = btn.dataset.unblockName;
+        if (name) ctx.send({ type: 'player_unblock', targetName: name });
+      });
+    });
+    return;
+  }
 
   const pendingTradeHtml =
     pendingTradeInvites.length > 0
@@ -1404,15 +1890,17 @@ export function renderFriends(container: HTMLElement, ctx: ModalContext): void {
                       `
                       : ''
                   }
+                  <button type="button" class="btn-secondary btn-xs" data-social-mail="${esc(f.name)}">Mail</button>
                   <button type="button" class="btn-danger btn-xs" data-social-remove-friend="${esc(f.name)}" title="Remove Friend">✕</button>
                 </div>
               </div>`;
           })
           .join('')
-      : `<div class="social-empty">Your Friends list is empty. Add a hero by name above to track when they're online, see their zone, whisper them, or start a quick trade!</div>`;
+      : `<div class="social-empty">Your Friends list is empty. Add a hero by name above to track when they're online, see their zone, whisper them, or send offline mail!</div>`;
 
   container.innerHTML = `
     <div class="friends-panel">
+      ${subTabsHtml}
       ${pendingTradeHtml}
 
       <form id="friend-add-form" class="friend-add-form">
@@ -1437,6 +1925,14 @@ export function renderFriends(container: HTMLElement, ctx: ModalContext): void {
       </div>
     </div>
   `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-social-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modalUiState.friendsTab = btn.dataset.socialTab as 'friends' | 'mail' | 'blocked';
+      if (modalUiState.friendsTab === 'mail') ctx.send({ type: 'mail_query' });
+      renderFriends(container, ctx);
+    });
+  });
 
   const addForm = container.querySelector<HTMLFormElement>('#friend-add-form');
   addForm?.addEventListener('submit', (ev) => {
@@ -1488,6 +1984,16 @@ export function renderFriends(container: HTMLElement, ctx: ModalContext): void {
     btn.addEventListener('click', () => {
       const targetName = btn.dataset.socialWhisper;
       if (targetName) ctx.onStartWhisper(targetName);
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-social-mail]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetName = btn.dataset.socialMail;
+      if (!targetName) return;
+      modalUiState.mailComposeTo = targetName;
+      modalUiState.friendsTab = 'mail';
+      ctx.send({ type: 'mail_query' });
+      renderFriends(container, ctx);
     });
   });
   container.querySelectorAll<HTMLButtonElement>('[data-social-add-friend]').forEach((btn) => {
@@ -1548,14 +2054,26 @@ export function renderInspect(container: HTMLElement, ctx: ModalContext): void {
   const titleBadgeHtml = snap.titleLabel
     ? `<span class="inspect-guild-pill" style="border-color:rgba(250,204,21,0.55); color:#fde68a;">«${esc(snap.titleLabel)}»</span>`
     : '';
+  const isBlocked = (ctx.player.blockedNames ?? []).some((n) => n.toLowerCase() === snap.name.toLowerCase());
   const actionsHtml = !isSelf
     ? `<div class="inspect-actions-bar">
          <button type="button" class="btn-primary btn-xs" id="btn-inspect-trade" ${sameZone ? '' : 'disabled title="Must be in the same zone to trade"'}>Trade</button>
-         <button type="button" class="btn-secondary btn-xs" id="btn-inspect-duel" ${inValenholdDuelReady ? 'title="Challenge to a friendly 1v1 Valenhold sparring duel"' : 'disabled title="Both heroes must be in Valenhold Haven to duel"'}>${pixelIconHtml('sword_cross', 'px-icon-xs')} Duel</button>
+         <button type="button" class="btn-secondary btn-xs" id="btn-inspect-duel" ${inValenholdDuelReady ? 'title="Challenge to a 1v1 Valenhold duel with selected rules"' : 'disabled title="Both heroes must be in Valenhold Haven to duel"'}>${pixelIconHtml('sword_cross', 'px-icon-xs')} Duel</button>
          <button type="button" class="btn-secondary btn-xs" id="btn-inspect-whisper">Whisper</button>
          <button type="button" class="btn-secondary btn-xs" id="btn-inspect-friend">${isFriend ? '✓ Friend' : '+ Friend'}</button>
          <button type="button" class="btn-secondary btn-xs" id="btn-inspect-party">Party Invite</button>
-       </div>`
+         <button type="button" class="btn-danger btn-xs" id="btn-inspect-block">${isBlocked ? 'Unblock' : 'Block'}</button>
+       </div>
+       ${
+         inValenholdDuelReady
+           ? `<div class="duel-rules-bar" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:5px; padding:5px 7px; border-radius:6px; background:rgba(16,13,10,0.55); border:1px solid rgba(229,190,106,0.22); font-size:0.68rem;">
+                <span style="color:var(--gold-bright); font-weight:700;">Duel Rules:</span>
+                <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="chk-duel-nopot" ${modalUiState.duelRuleNoPotions ? 'checked' : ''} /> No Potions</label>
+                <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="chk-duel-eq" ${modalUiState.duelRuleEqualized ? 'checked' : ''} /> Equalized</label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">Wager: <input type="number" id="inp-duel-wager" min="0" max="500000" placeholder="0g" value="${esc(modalUiState.duelRuleWager)}" style="width:66px; padding:2px 5px; font-size:0.68rem;" /></label>
+              </div>`
+           : ''
+       }`
     : '';
 
   let gearSectionHtml = '';
@@ -1695,14 +2213,43 @@ export function renderInspect(container: HTMLElement, ctx: ModalContext): void {
     }
   }
 
+  const chkNoPot = container.querySelector<HTMLInputElement>('#chk-duel-nopot');
+  chkNoPot?.addEventListener('change', () => {
+    modalUiState.duelRuleNoPotions = chkNoPot.checked;
+  });
+  const chkEq = container.querySelector<HTMLInputElement>('#chk-duel-eq');
+  chkEq?.addEventListener('change', () => {
+    modalUiState.duelRuleEqualized = chkEq.checked;
+  });
+  const inpWager = container.querySelector<HTMLInputElement>('#inp-duel-wager');
+  inpWager?.addEventListener('input', () => {
+    modalUiState.duelRuleWager = inpWager.value;
+  });
+
   container.querySelector<HTMLButtonElement>('#btn-inspect-trade')?.addEventListener('click', () => {
     dismissEquipTooltip('inspect');
     ctx.send({ type: 'trade_request', targetPlayerId: snap.id });
   });
   container.querySelector<HTMLButtonElement>('#btn-inspect-duel')?.addEventListener('click', () => {
     dismissEquipTooltip('inspect');
-    ctx.send({ type: 'duel_request', targetPlayerId: snap.id });
+    const wagerGold = Math.max(0, Math.floor(Number(inpWager?.value ?? modalUiState.duelRuleWager) || 0));
+    const rules: DuelRules | undefined =
+      modalUiState.duelRuleNoPotions || modalUiState.duelRuleEqualized || wagerGold > 0
+        ? {
+            noPotions: modalUiState.duelRuleNoPotions,
+            equalized: modalUiState.duelRuleEqualized,
+            wagerGold
+          }
+        : undefined;
+    ctx.send({ type: 'duel_request', targetPlayerId: snap.id, rules });
     ctx.onClose();
+  });
+  container.querySelector<HTMLButtonElement>('#btn-inspect-block')?.addEventListener('click', () => {
+    if (isBlocked) {
+      ctx.send({ type: 'player_unblock', targetName: snap.name });
+    } else {
+      ctx.send({ type: 'player_block', targetName: snap.name });
+    }
   });
   container.querySelector<HTMLButtonElement>('#btn-inspect-whisper')?.addEventListener('click', () => {
     dismissEquipTooltip('inspect');
