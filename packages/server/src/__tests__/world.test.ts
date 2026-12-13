@@ -8831,6 +8831,48 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(seller.id, { type: 'market_claim' }, 2200);
     expect(seller.unreadMarketMailCount).toBe(0);
   });
+
+  it('adds Balinese Cat, Orange Cat, and Cornish Rex to Valenhold Pet Sanctuary for adoption and summoning', async () => {
+    expect(PET_DEFS.balinese_cat).toBeTruthy();
+    expect(PET_DEFS.balinese_cat.name).toBe('Balinese Cat');
+    expect(PET_DEFS.balinese_cat.adoptCostGold).toBe(240);
+
+    expect(PET_DEFS.orange_cat).toBeTruthy();
+    expect(PET_DEFS.orange_cat.name).toBe('Orange Cat');
+    expect(PET_DEFS.orange_cat.adoptCostGold).toBe(140);
+
+    expect(PET_DEFS.cornish_rex).toBeTruthy();
+    expect(PET_DEFS.cornish_rex.name).toBe('Cornish Rex');
+    expect(PET_DEFS.cornish_rex.adoptCostGold).toBe(280);
+
+    expect(PET_LIST.some((p) => p.id === 'balinese_cat')).toBe(true);
+    expect(PET_LIST.some((p) => p.id === 'orange_cat')).toBe(true);
+    expect(PET_LIST.some((p) => p.id === 'cornish_rex')).toBe(true);
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.4);
+    const petMap = (world as unknown as { zones: Map<string, any> }).zones.get('valenhold_pet_sanctuary').map;
+    const willow = petMap.npcs.find((n: any) => n.role === 'pet_keeper');
+
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('CatCollector', 'wizard', (m) => msgs.push(m));
+    hero.zoneId = 'valenhold_pet_sanctuary';
+    hero.x = willow.x;
+    hero.y = willow.y + 1;
+    hero.gold = 1000;
+
+    world.handleMessage(hero.id, { type: 'pet_adopt', petId: 'balinese_cat' }, 1000);
+    world.handleMessage(hero.id, { type: 'pet_adopt', petId: 'orange_cat' }, 1100);
+    world.handleMessage(hero.id, { type: 'pet_adopt', petId: 'cornish_rex' }, 1200);
+
+    expect(hero.ownedPets).toContain('balinese_cat');
+    expect(hero.ownedPets).toContain('orange_cat');
+    expect(hero.ownedPets).toContain('cornish_rex');
+    expect(hero.gold).toBe(1000 - 240 - 140 - 280);
+
+    world.handleMessage(hero.id, { type: 'pet_set_active', petId: 'cornish_rex' }, 1300);
+    expect(hero.activePetId).toBe('cornish_rex');
+  });
 });
 
 

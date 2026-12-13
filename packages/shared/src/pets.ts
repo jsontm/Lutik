@@ -29,6 +29,33 @@ export const PET_DEFS: Record<PetId, PetDef> = {
     sourceLabel: 'Adopt in Valenhold (260g)',
     adoptCostGold: 260
   },
+  balinese_cat: {
+    id: 'balinese_cat',
+    name: 'Balinese Cat',
+    rarity: 'rare',
+    accentColor: '#7dd3fc',
+    tagline: 'Graceful seal-point Balinese cat with silky ivory fur, piercing sapphire eyes, and a flowing plumed tail.',
+    sourceLabel: 'Adopt in Valenhold (240g)',
+    adoptCostGold: 240
+  },
+  orange_cat: {
+    id: 'orange_cat',
+    name: 'Orange Cat',
+    rarity: 'uncommon',
+    accentColor: '#f59233',
+    tagline: 'Cheerful marmalade tabby with white mittens and boundless curiosity. Always first to pounce on shiny coins!',
+    sourceLabel: 'Adopt in Valenhold (140g)',
+    adoptCostGold: 140
+  },
+  cornish_rex: {
+    id: 'cornish_rex',
+    name: 'Cornish Rex',
+    rarity: 'rare',
+    accentColor: '#c4d64f',
+    tagline: 'Sleek tuxedo Cornish Rex with huge ears, velvety wavy black-and-white curls, and luminous yellow-green eyes.',
+    sourceLabel: 'Adopt in Valenhold (280g)',
+    adoptCostGold: 280
+  },
   silver_heron: {
     id: 'silver_heron',
     name: 'Silver Heron',
@@ -82,6 +109,9 @@ export const PET_DEFS: Record<PetId, PetDef> = {
 export const PET_LIST: PetDef[] = [
   PET_DEFS.valen_pup,
   PET_DEFS.wheaten_terrier,
+  PET_DEFS.balinese_cat,
+  PET_DEFS.orange_cat,
+  PET_DEFS.cornish_rex,
   PET_DEFS.silver_heron,
   PET_DEFS.timber_beaver,
   PET_DEFS.quarry_golem,

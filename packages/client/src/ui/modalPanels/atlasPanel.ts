@@ -1524,7 +1524,7 @@ export function renderPets(container: HTMLElement, ctx: ModalContext): void {
         </div>
         <div style="flex:1; min-width:0;">
           <strong style="color:var(--gold-bright); font-size:0.84rem;">No Active Follower Pet</strong>
-          <div style="font-size:0.7rem; color:var(--ink-muted);">Adopt Valen Pup (120g) or Wheaten Terrier (260g), or hunt rare trophy pets for Auto-Loot &amp; Auto-Feed!</div>
+          <div style="font-size:0.7rem; color:var(--ink-muted);">Adopt a Valenhold Sanctuary dog or cat below, or hunt rare trophy pets for Auto-Loot &amp; Auto-Feed!</div>
         </div>
       </div>`;
 
@@ -1548,14 +1548,15 @@ export function renderPets(container: HTMLElement, ctx: ModalContext): void {
       actionHtml = `<span style="font-size:0.64rem; color:var(--ink-muted);">${pixelIconHtml('lock', 'px-icon-xs')} ${esc(pet.sourceLabel)}</span>`;
     }
 
+    const isLockedTrophy = !isOwned && !pet.adoptCostGold;
     return `
-      <div class="pet-card${isActive ? ' is-active' : ''}${isOwned ? '' : ' is-locked'}" style="border-color:${isActive ? '#facc15' : isOwned ? `${pet.accentColor}77` : 'rgba(130, 114, 90, 0.36)'};">
-        <div class="pet-portrait-box" style="width:42px; height:42px; border-color:${isOwned ? pet.accentColor : 'rgba(130,114,90,0.4)'};">
+      <div class="pet-card${isActive ? ' is-active' : ''}${isLockedTrophy ? ' is-locked' : ''}" style="border-color:${isActive ? '#facc15' : isOwned ? `${pet.accentColor}77` : pet.adoptCostGold ? `${pet.accentColor}55` : 'rgba(130, 114, 90, 0.36)'};">
+        <div class="pet-portrait-box" style="width:42px; height:42px; border-color:${isOwned || pet.adoptCostGold ? pet.accentColor : 'rgba(130,114,90,0.4)'};">
           <img src="${getPetSpriteDataUrl(pet.id)}" alt="${esc(pet.name)}" class="pet-portrait-img" style="width:32px; height:32px;" draggable="false" />
         </div>
         <div class="pet-card-body">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
-            <strong style="font-size:0.78rem; color:${isOwned ? pet.accentColor : 'var(--ink)'};">${esc(pet.name)}</strong>
+            <strong style="font-size:0.78rem; color:${isOwned || pet.adoptCostGold ? pet.accentColor : 'var(--ink)'};">${esc(pet.name)}</strong>
             <span class="item-rarity-pill" style="color:${r.color};">${r.label}</span>
           </div>
           <div style="font-size:0.65rem; color:var(--ink-muted);">${esc(pet.tagline)}</div>
