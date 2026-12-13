@@ -1206,7 +1206,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         <input
           id="bag-search-input"
           class="bag-search-input"
-          type="search"
+          type="text"
           placeholder="Search backpack..."
           value="${esc(modalUiState.bagSearchQuery)}"
           aria-label="Search Backpack"
@@ -1487,7 +1487,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
           <input
             id="bag-search-input"
             class="bag-search-input"
-            type="search"
+            type="text"
             placeholder="Search backpack..."
             value="${esc(modalUiState.bagSearchQuery)}"
             aria-label="Search Backpack"
@@ -1649,7 +1649,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
           <input
             id="bag-search-input"
             class="bag-search-input"
-            type="search"
+            type="text"
             placeholder="Search backpack..."
             value="${esc(modalUiState.bagSearchQuery)}"
             aria-label="Search Backpack"
@@ -5231,7 +5231,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
       <input
         id="bank-search-input"
         class="bag-search-input"
-        type="search"
+        type="text"
         placeholder="Search vault..."
         value="${esc(modalUiState.bankSearchQuery)}"
         aria-label="Search Bank Vault"
