@@ -67,7 +67,9 @@ export interface RiftInstanceInfo {
   failed: boolean;
 }
 
-export type ItemKind = 'equipment' | 'consumable' | 'material' | 'tool';
+export type ItemKind = 'equipment' | 'consumable' | 'material' | 'tool' | 'quest';
+
+export const MAX_QUEST_INVENTORY_SIZE = 100;
 
 export type ToolKind = 'fishing_pole' | 'axe' | 'pickaxe';
 
@@ -92,6 +94,8 @@ export interface ScrollSpec {
 
 export interface QuestPouchItem {
   id: string;
+  templateId?: string;
+  questId?: string;
   name: string;
   description: string;
   icon: string;

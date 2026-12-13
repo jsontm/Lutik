@@ -1455,8 +1455,23 @@ export function checkQuestRequirements(
   };
 }
 
+export function getOwnedQuestOrBagItemCount(
+  player: Pick<PlayerState, 'inventory' | 'questItems'>,
+  templateId: string
+): number {
+  const fromBag = player.inventory.reduce(
+    (sum, item) => (item.templateId === templateId ? sum + item.quantity : sum),
+    0
+  );
+  const fromQuest = (player.questItems ?? []).reduce(
+    (sum, item) => (item.templateId === templateId || item.id === templateId ? sum + item.quantity : sum),
+    0
+  );
+  return fromBag + fromQuest;
+}
+
 export function getStageProgressCounts(
-  player: Pick<PlayerState, 'inventory' | 'quests'>,
+  player: Pick<PlayerState, 'inventory' | 'quests' | 'questItems'>,
   quest: QuestDefinition,
   stageIndex: number
 ): { current: number; target: number } | null {
@@ -1479,10 +1494,7 @@ export function getStageProgressCounts(
     return { current: Math.min(obj.count, cur), target: obj.count };
   }
   if (obj.kind === 'deliver_item') {
-    const owned = player.inventory.reduce(
-      (sum, item) => (item.templateId === obj.itemTemplateId ? sum + item.quantity : sum),
-      0
-    );
+    const owned = getOwnedQuestOrBagItemCount(player, obj.itemTemplateId);
     return { current: Math.min(obj.count, owned), target: obj.count };
   }
   return null;
@@ -1491,7 +1503,7 @@ export function getStageProgressCounts(
 export type NpcQuestMarker = 'turnin' | 'available' | 'progress' | null;
 
 export function getNpcQuestMarker(
-  player: Pick<PlayerState, 'classId' | 'level' | 'skills' | 'quests' | 'inventory'>,
+  player: Pick<PlayerState, 'classId' | 'level' | 'skills' | 'quests' | 'inventory' | 'questItems'>,
   npcId: string
 ): NpcQuestMarker {
   let hasAvailable = false;
@@ -1508,10 +1520,7 @@ export function getNpcQuestMarker(
         return 'turnin';
       }
       if (obj.kind === 'deliver_item' && doesQuestNpcMatch(player, obj.npcId, npcId)) {
-        const owned = player.inventory.reduce(
-          (sum, i) => (i.templateId === obj.itemTemplateId ? sum + i.quantity : sum),
-          0
-        );
+        const owned = getOwnedQuestOrBagItemCount(player, obj.itemTemplateId);
         if (owned >= obj.count) return 'turnin';
         hasProgress = true;
       } else if (doesQuestNpcMatch(player, quest.startNpcId, npcId)) {
@@ -1567,11 +1576,11 @@ function getNpcServiceButtonLabel(npc: NpcState): string {
 }
 
 /**
- * Checks whether interacting with an NPC should open an OSRS-style Quest Dialogue modal
+ * Checks whether interacting with an NPC should open a Quest Dialogue modal
  * (available quest, active stage turn-in/talk, or quest reminder) before jumping to the NPC's service.
  */
 export function buildNpcDialogue(
-  player: Pick<PlayerState, 'classId' | 'level' | 'skills' | 'quests' | 'inventory'>,
+  player: Pick<PlayerState, 'classId' | 'level' | 'skills' | 'quests' | 'inventory' | 'questItems'>,
   npc: NpcState
 ): NpcDialoguePayload | null {
   const choices: NpcDialogueChoice[] = [];
@@ -1599,10 +1608,7 @@ export function buildNpcDialogue(
         tone: 'turnin'
       });
     } else if (obj.kind === 'deliver_item' && doesQuestNpcMatch(player, obj.npcId, npc.id)) {
-      const owned = player.inventory.reduce(
-        (sum, i) => (i.templateId === obj.itemTemplateId ? sum + i.quantity : sum),
-        0
-      );
+      const owned = getOwnedQuestOrBagItemCount(player, obj.itemTemplateId);
       const ready = owned >= obj.count;
       if (!questBadge) {
         questBadge = `Quest Turn-In • ${quest.name}`;

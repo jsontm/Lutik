@@ -1068,6 +1068,7 @@ export const modalUiState = {
   duelRuleEqualized: false,
   duelRuleWager: '',
   bankSearchQuery: '',
+  bagSubTab: 'backpack' as 'backpack' | 'quest',
   bagSearchQuery: '',
   bagRarityFilter: 'all' as 'all' | 'uncommon' | 'rare' | 'epic',
   chatModalTab: 'chat' as 'chat' | 'combat',

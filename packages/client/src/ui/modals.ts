@@ -54,6 +54,7 @@ import {
   getPlayerJobTier,
   getPlayerMaxBankSlots,
   getPlayerQuestPoints,
+  getPriorTierPointGate,
   getQuestProgress,
   getQuestStatus,
   getQuestUnlockLabel,
@@ -1010,8 +1011,212 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
   const qtyE = getConsumableQuantity(player, slotE);
   const questPouch = player.questItems ?? [];
   const bagQuery = modalUiState.bagSearchQuery.trim().toLowerCase();
+  const activeBagSubTab = modalUiState.bagSubTab;
+
+  const bagInventoryTabsHtml = `
+    <div class="bag-inventory-tabs" role="tablist" aria-label="Inventory Sections">
+      <button
+        type="button"
+        role="tab"
+        aria-selected="${activeBagSubTab === 'backpack' ? 'true' : 'false'}"
+        class="bag-inv-tab-btn${activeBagSubTab === 'backpack' ? ' active' : ''}"
+        data-bag-subtab="backpack"
+      >
+        <span>Backpack</span>
+        <span class="bag-inv-tab-pill">${player.inventory.length}/${MAX_INVENTORY_SIZE}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected="${activeBagSubTab === 'quest' ? 'true' : 'false'}"
+        class="bag-inv-tab-btn${activeBagSubTab === 'quest' ? ' active' : ''}"
+        data-bag-subtab="quest"
+      >
+        <span>${pixelIconHtml('scroll', 'px-icon-xs')} Quest Items</span>
+        ${questPouch.length > 0 ? `<span class="bag-inv-tab-pill">${questPouch.length}</span>` : ''}
+      </button>
+    </div>
+  `;
+
+  const bindBagSubTabButtons = (): void => {
+    container.querySelectorAll<HTMLButtonElement>('[data-bag-subtab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.bagSubtab as 'backpack' | 'quest' | undefined;
+        if (!next || next === modalUiState.bagSubTab) return;
+        modalUiState.bagSubTab = next;
+        dismissEquipTooltip('inventory');
+        renderBag(container, ctx);
+      });
+    });
+  };
+
+  if (activeBagSubTab === 'quest') {
+    const visibleQuestItems = questPouch.filter((qi) => {
+      if (!bagQuery) return true;
+      return (
+        qi.name.toLowerCase().includes(bagQuery) ||
+        qi.description.toLowerCase().includes(bagQuery)
+      );
+    });
+
+    const openQuestItemTooltip = (qi: (typeof questPouch)[number], anchorEl: HTMLElement): void => {
+      const qtySuffix = qi.quantity > 1 ? ` ×${qi.quantity}` : '';
+      const html = `
+        <div class="equip-tooltip-head">
+          <div class="item-icon-tile item-icon-tile-sm" style="border-color:#d6a84c;">
+            <img src="${getItemSpriteDataUrl(qi.icon)}" alt="" class="item-sprite-img" draggable="false" />
+          </div>
+          <div class="equip-tooltip-title-col">
+            <div class="equip-tooltip-title-row">
+              <strong style="color:var(--gold-bright)">${esc(qi.name)}${qtySuffix}</strong>
+              <button type="button" class="equip-tooltip-close" data-close-bag-inspect="1" aria-label="Close">✕</button>
+            </div>
+            <div class="equip-tooltip-badges">
+              <span class="item-rarity-pill" style="color:#fde68a;">Quest Item</span>
+              <span class="item-rarity-pill" style="color:#fca5a5;">Cannot Be Banked</span>
+            </div>
+          </div>
+        </div>
+        <div class="equip-tooltip-stats">${esc(qi.description)}</div>
+      `;
+      modalUiState.inspectedBagItemId = null;
+      modalUiState.inspectedQuestPouchId = qi.id;
+      mountAnchoredTooltip({
+        owner: 'inventory',
+        key: `qp:${qi.id}`,
+        anchorEl,
+        html,
+        borderColor: '#d6a84c',
+        preferredSide: 'left',
+        ariaLabel: qi.name,
+        bindEvents: (tooltipEl) => {
+          tooltipEl.querySelector<HTMLButtonElement>('[data-close-bag-inspect]')?.addEventListener('click', () => {
+            dismissEquipTooltip('inventory');
+          });
+        }
+      });
+    };
+
+    const questItemsBodyHtml =
+      questPouch.length === 0
+        ? `<div class="quest-inv-empty">
+             No quest items yet.<br />
+             Items collected during quests and completed quest seals are kept safely here without taking up Backpack space.
+           </div>`
+        : visibleQuestItems.length === 0
+          ? `<div class="quest-inv-empty">No quest items match "${esc(modalUiState.bagSearchQuery)}".</div>`
+          : compactPhone || isBankOpen
+            ? `<div class="compact-icon-grid">${visibleQuestItems
+                .map((qi) => {
+                  const isSel =
+                    modalUiState.inspectedQuestPouchId === qi.id &&
+                    modalUiState.activeEquipTooltipOwner === 'inventory';
+                  return `
+                    <button
+                      type="button"
+                      class="compact-icon-tile${isSel ? ' is-selected' : ''}"
+                      data-inspect-qp="${qi.id}"
+                      data-tt-anchor="1"
+                      data-tt-owner="inventory"
+                      data-base-border-color="#d6a84c"
+                      style="border-color:${isSel ? '#ffe07d' : '#d6a84c'};"
+                      title="${esc(qi.name)} • Quest Item (Cannot be banked)"
+                      aria-label="${esc(qi.name)} (Quest Item)"
+                    >
+                      <img src="${getItemSpriteDataUrl(qi.icon)}" alt="" class="item-sprite-img" draggable="false" />
+                      ${qi.quantity > 1 ? `<span class="compact-tile-qty">×${qi.quantity}</span>` : ''}
+                    </button>`;
+                })
+                .join('')}</div>`
+            : `<div class="quest-inv-list">${visibleQuestItems
+                .map(
+                  (qi) => `
+                    <div class="quest-inv-card" title="${esc(qi.description)}">
+                      <div class="item-icon-tile item-icon-tile-sm" style="border-color:#d6a84c;">
+                        <img src="${getItemSpriteDataUrl(qi.icon)}" alt="" class="item-sprite-img" draggable="false" />
+                      </div>
+                      <div class="quest-inv-card-body">
+                        <div class="quest-inv-card-head">
+                          <strong>${esc(qi.name)}${qi.quantity > 1 ? ` ×${qi.quantity}` : ''}</strong>
+                          <span class="item-rarity-pill" style="color:#fde68a;">Quest Item</span>
+                        </div>
+                        <div class="quest-inv-card-desc">${esc(qi.description)}</div>
+                      </div>
+                    </div>`
+                )
+                .join('')}</div>`;
+
+    container.innerHTML = `
+      ${bagInventoryTabsHtml}
+      ${
+        isBankOpen
+          ? `<div class="quest-inv-nonbank-banner" role="status">
+               ${pixelIconHtml('lock', 'px-icon-xs')}
+               <span>Quest items stay in your dedicated Quest Inventory and cannot be banked.</span>
+             </div>`
+          : `<div class="quest-inv-header">
+               <h3 class="section-heading" style="margin:0;">Quest Items</h3>
+               <span class="quest-inv-note">Separate from Backpack • Cannot be banked, sold, or traded</span>
+             </div>`
+      }
+      <div class="bag-search-bar" style="margin-bottom:8px;">
+        <input
+          id="bag-search-input"
+          class="bag-search-input"
+          type="text"
+          placeholder="Search quest items..."
+          value="${esc(modalUiState.bagSearchQuery)}"
+          aria-label="Search Quest Items"
+        />
+        ${modalUiState.bagSearchQuery ? '<button type="button" class="btn-secondary btn-xs" id="btn-bag-search-clear" aria-label="Clear search">✕</button>' : ''}
+      </div>
+      ${questItemsBodyHtml}
+    `;
+
+    bindBagSubTabButtons();
+    bindEquipTooltipScrollDismiss(container, 'inventory');
+
+    const questSearchEl = container.querySelector<HTMLInputElement>('#bag-search-input');
+    questSearchEl?.addEventListener('input', () => {
+      const start = questSearchEl.selectionStart ?? questSearchEl.value.length;
+      modalUiState.bagSearchQuery = questSearchEl.value;
+      dismissEquipTooltip('inventory');
+      renderBag(container, ctx);
+      const nextInput = container.querySelector<HTMLInputElement>('#bag-search-input');
+      if (nextInput) {
+        nextInput.focus();
+        nextInput.setSelectionRange(start, start);
+      }
+    });
+    container.querySelector<HTMLButtonElement>('#btn-bag-search-clear')?.addEventListener('click', () => {
+      modalUiState.bagSearchQuery = '';
+      dismissEquipTooltip('inventory');
+      renderBag(container, ctx);
+    });
+
+    container.querySelectorAll<HTMLButtonElement>('[data-inspect-qp]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.inspectQp!;
+        if (modalUiState.activeEquipTooltipOwner === 'inventory' && modalUiState.activeEquipTooltipKey === `qp:${id}`) {
+          dismissEquipTooltip('inventory');
+          return;
+        }
+        const qi = questPouch.find((q) => q.id === id);
+        if (qi) openQuestItemTooltip(qi, btn);
+      });
+    });
+
+    if (modalUiState.activeEquipTooltipOwner === 'inventory' && modalUiState.inspectedQuestPouchId) {
+      const liveQi = questPouch.find((q) => q.id === modalUiState.inspectedQuestPouchId);
+      const anchor = liveQi ? container.querySelector<HTMLButtonElement>(`[data-inspect-qp="${liveQi.id}"]`) : null;
+      if (liveQi && anchor) openQuestItemTooltip(liveQi, anchor);
+      else dismissEquipTooltip('inventory');
+    }
+    return;
+  }
 
   const matchesBagItem = (item: ItemInstance, includeRarity: boolean): boolean => {
+    if (item.kind === 'quest') return false;
     if (includeRarity && modalUiState.bagRarityFilter !== 'all') {
       const minIdx = RARITY_ORDER.indexOf(modalUiState.bagRarityFilter);
       const itemIdx = RARITY_ORDER.indexOf(item.rarity);
@@ -1028,7 +1233,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
   if (isBankOpen) {
     const isSharedMode = ctx.bankVaultTab === 'shared';
     // Prune stale or newly locked items from Flow A multi-select batch set
-    const unlockedBagIdSet = new Set(player.inventory.filter((i) => !i.locked).map((i) => i.id));
+    const unlockedBagIdSet = new Set(player.inventory.filter((i) => !i.locked && i.kind !== 'quest').map((i) => i.id));
     for (const sid of Array.from(selectedBagDepositIds)) {
       if (!unlockedBagIdSet.has(sid)) selectedBagDepositIds.delete(sid);
     }
@@ -1198,6 +1403,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
     const unlockedCount = unlockedBagIdSet.size;
 
     container.innerHTML = `
+      ${bagInventoryTabsHtml}
       <div class="bank-mode-strip">
         <span class="bank-mode-pill">${isSharedMode ? 'Shared Vault Transfer' : 'Banking Mode'}</span>
         <span class="bank-mode-meta">${player.inventory.length}/${MAX_INVENTORY_SIZE} • ${isSharedMode ? `${pixelIconHtml('coin', 'px-icon-xs')} ${player.gold}g (Fee per item)` : `${pixelIconHtml('lock', 'px-icon-xs')} Locked kept safe`}</span>
@@ -1234,6 +1440,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       }
     `;
 
+    bindBagSubTabButtons();
     bindEquipTooltipScrollDismiss(container, 'inventory');
 
     const bagSearchEl = container.querySelector<HTMLInputElement>('#bag-search-input');
@@ -1447,40 +1654,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       });
     };
 
-    const openCompactQuestItemTooltip = (qi: (typeof questPouch)[number], anchorEl: HTMLElement): void => {
-      const html = `
-        <div class="equip-tooltip-head">
-          <div class="item-icon-tile item-icon-tile-sm" style="border-color:#d6a84c;">
-            <img src="${getItemSpriteDataUrl(qi.icon)}" alt="" class="item-sprite-img" draggable="false" />
-          </div>
-          <div class="equip-tooltip-title-col">
-            <div class="equip-tooltip-title-row">
-              <strong style="color:var(--gold-bright)">${esc(qi.name)}</strong>
-              <button type="button" class="equip-tooltip-close" data-close-bag-inspect="1" aria-label="Close">✕</button>
-            </div>
-            <div class="equip-tooltip-badges"><span class="item-rarity-pill" style="color:#fde68a;">Quest Keepsake</span></div>
-          </div>
-        </div>
-        <div class="equip-tooltip-stats">${esc(qi.description)}</div>
-      `;
-      modalUiState.inspectedBagItemId = null;
-      modalUiState.inspectedQuestPouchId = qi.id;
-      mountAnchoredTooltip({
-        owner: 'inventory',
-        key: `qp:${qi.id}`,
-        anchorEl,
-        html,
-        borderColor: '#d6a84c',
-        preferredSide: 'left',
-        ariaLabel: qi.name,
-        bindEvents: (tooltipEl) => {
-          tooltipEl.querySelector<HTMLButtonElement>('[data-close-bag-inspect]')?.addEventListener('click', () => {
-            dismissEquipTooltip('inventory');
-          });
-        }
-      });
-    };
-
     const bagFilterBarHtml = `
       <div class="bag-filter-controls">
         <div class="bag-search-bar">
@@ -1549,32 +1722,8 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
               })
               .join('')}</div>`;
 
-    const compactQuestPouchHtml =
-      questPouch.length > 0
-        ? `
-          <div class="compact-pouch-bar">
-            <span class="section-heading" style="margin:0;">Keepsakes (${questPouch.length})</span>
-            <div class="compact-pouch-icons">
-              ${questPouch
-                .map(
-                  (qi) => `
-                    <button
-                      type="button"
-                      class="compact-icon-tile compact-icon-tile-xs${modalUiState.inspectedQuestPouchId === qi.id && modalUiState.activeEquipTooltipOwner === 'inventory' ? ' is-selected' : ''}"
-                      data-inspect-qp="${qi.id}"
-                      data-tt-anchor="1"
-                      data-tt-owner="inventory"
-                      title="${esc(qi.name)}"
-                    >
-                      <img src="${getItemSpriteDataUrl(qi.icon)}" alt="" class="item-sprite-img" draggable="false" />
-                    </button>`
-                )
-                .join('')}
-            </div>
-          </div>`
-        : '';
-
     container.innerHTML = `
+      ${bagInventoryTabsHtml}
       <div class="compact-quick-bar">
         <div class="compact-quick-pill" title="${esc(tplQ?.name ?? slotQ)}">
           <span class="quick-slot-key">Q</span>
@@ -1599,7 +1748,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         ${renderSellAllSafetyBannerHtml(player)}
         ${bagTilesHtml}
       </div>
-      ${compactQuestPouchHtml}
     `;
 
     bindEquipTooltipScrollDismiss(container, 'inventory');
@@ -1616,31 +1764,12 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       });
     });
 
-    container.querySelectorAll<HTMLButtonElement>('[data-inspect-qp]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = btn.dataset.inspectQp!;
-        if (modalUiState.activeEquipTooltipOwner === 'inventory' && modalUiState.activeEquipTooltipKey === `qp:${id}`) {
-          dismissEquipTooltip('inventory');
-          return;
-        }
-        const qi = questPouch.find((q) => q.id === id);
-        if (qi) openCompactQuestItemTooltip(qi, btn);
-      });
-    });
-
     // Re-sync live tooltip after inventory snapshot update (e.g. Lock toggle or Bind Q/E)
-    if (modalUiState.activeEquipTooltipOwner === 'inventory') {
-      if (modalUiState.inspectedBagItemId) {
-        const live = player.inventory.find((i) => i.id === modalUiState.inspectedBagItemId);
-        const anchor = live ? container.querySelector<HTMLButtonElement>(`[data-inspect-bag="${live.id}"]`) : null;
-        if (live && anchor) openCompactBagTooltip(live, anchor);
-        else dismissEquipTooltip('inventory');
-      } else if (modalUiState.inspectedQuestPouchId) {
-        const liveQi = questPouch.find((q) => q.id === modalUiState.inspectedQuestPouchId);
-        const anchor = liveQi ? container.querySelector<HTMLButtonElement>(`[data-inspect-qp="${liveQi.id}"]`) : null;
-        if (liveQi && anchor) openCompactQuestItemTooltip(liveQi, anchor);
-        else dismissEquipTooltip('inventory');
-      }
+    if (modalUiState.activeEquipTooltipOwner === 'inventory' && modalUiState.inspectedBagItemId) {
+      const live = player.inventory.find((i) => i.id === modalUiState.inspectedBagItemId);
+      const anchor = live ? container.querySelector<HTMLButtonElement>(`[data-inspect-bag="${live.id}"]`) : null;
+      if (live && anchor) openCompactBagTooltip(live, anchor);
+      else dismissEquipTooltip('inventory');
     }
   } else {
     const bagFilterBarHtml = `
@@ -1664,31 +1793,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
             })
             .join('')}
         </div>
-      </div>
-    `;
-
-    const questPouchHtml = `
-      <div class="quest-pouch-card">
-        <div class="quick-slots-head">
-          <span class="section-heading" style="margin:0;">Quest Item Pouch (${questPouch.length})</span>
-          <span class="quick-slots-hint">Keepsakes never use backpack slots</span>
-        </div>
-        ${
-          questPouch.length === 0
-            ? '<div style="font-size:0.74rem; color:var(--ink-muted);">Complete quests to earn keepsake seals stored permanently here.</div>'
-            : `<div class="quest-pouch-grid">${questPouch
-                .map(
-                  (qi) => `
-                    <div class="quest-pouch-chip" title="${esc(qi.description)}">
-                      <img src="${getItemSpriteDataUrl(qi.icon)}" alt="" class="item-sprite-img quick-slot-img" draggable="false" />
-                      <div>
-                        <strong>${esc(qi.name)}</strong>
-                        <span>${esc(qi.description)}</span>
-                      </div>
-                    </div>`
-                )
-                .join('')}</div>`
-        }
       </div>
     `;
 
@@ -1766,6 +1870,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
               .join('');
 
     container.innerHTML = `
+      ${bagInventoryTabsHtml}
       <div class="quick-slots-card">
         <div class="quick-slots-head">
           <span class="section-heading" style="margin:0;">Quick Consumable Slots (HUD Q / E)</span>
@@ -1801,9 +1906,10 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         ${renderSellAllSafetyBannerHtml(player)}
         <div style="display:flex; flex-direction:column; gap:7px;">${bagCards}</div>
       </div>
-      ${questPouchHtml}
     `;
   }
+
+  bindBagSubTabButtons();
 
   const bagSearchEl = container.querySelector<HTMLInputElement>('#bag-search-input');
   bagSearchEl?.addEventListener('input', () => {
@@ -3048,6 +3154,9 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
   const max1 = getTierMaxPoints(player.classId, 1);
   const spent2 = getTierPointsSpent(player, 2);
   const max2 = subDef ? getTierMaxPoints(player.classId, 2, subDef.id) : 14;
+  const tier1PointGate = !tier1Locked ? getPriorTierPointGate(player, 1) : { blocked: false };
+  const tier2PointGate = !tier2Locked ? getPriorTierPointGate(player, 2) : { blocked: false };
+  const activeTierGate = getPriorTierPointGate(player, activeTreeTier);
 
   const openTreeNodeTooltip = (nodeId: string, anchorEl: HTMLElement): void => {
     const node = allNodes.find((n) => n.id === nodeId);
@@ -3068,6 +3177,20 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
       { length: node.maxRank },
       (_, i) => `<span class="rank-pip${i < rank ? ' filled' : ''}"></span>`
     ).join('');
+    const isFirstNode = node.kind === 'mastery' || node.reqBranchPoints === 0;
+    const linkedSpell = isFirstNode ? (SPELLS[node.spellId ?? br?.spellId ?? ''] ?? null) : null;
+    const abilityDescHtml = linkedSpell
+      ? `
+        <div class="tree-tt-ability-box">
+          <div class="tree-tt-ability-head">
+            <span class="tree-tt-ability-tag">ABILITY</span>
+            <span class="tree-tt-ability-meta">${linkedSpell.mpCost > 0 ? `${linkedSpell.mpCost} MP` : '0 MP'} • ${(linkedSpell.cooldownMs / 1000).toFixed(1)}s CD${linkedSpell.range > 0 ? ` • ${linkedSpell.range}t` : ''}</span>
+          </div>
+          <div class="tree-tt-ability-desc">${esc(linkedSpell.description)}</div>
+        </div>
+        <div class="tree-tt-mastery-label">Mastery Upgrade</div>
+      `
+      : '';
     modalUiState.inspectedTreeNodeId = nodeId;
 
     const html = `
@@ -3095,6 +3218,7 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
             : '1 pt/rank • Base Tier'
         }</span>
       </div>
+      ${abilityDescHtml}
       <div class="equip-tooltip-stats">${esc(node.description)}</div>
       ${rival ? `<div class="tree-tt-exclusive-note">Exclusive choice with <strong>${esc(rival.name)}</strong></div>` : ''}
       <div class="equip-tooltip-actions">
@@ -3144,7 +3268,7 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
       const lockedByJob = br.jobTier > jobTier;
       const lockedBySub = Boolean(br.requiredSubClass && br.requiredSubClass !== player.subClass);
       const lockedByLevel = (br.unlockLevel ?? 1) > player.level;
-      const branchLocked = lockedByJob || lockedBySub || lockedByLevel;
+      const branchLocked = lockedByJob || lockedBySub || lockedByLevel || activeTierGate.blocked;
 
       const branchPillHtml = lockedByJob
         ? `<span class="branch-pts-pill is-locked">${br.jobTier === 1 ? '1st Job' : '2nd Job'}</span>`
@@ -3235,6 +3359,7 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
             style="left:${leftPct}%; top:${topPct}%; --node-bg:${vis.bg}; --node-bg2:${vis.bg2}; --node-rim:${vis.rim}; --node-fg:${vis.fg}; --branch-accent:${br.accent};"
             title="${esc(node.name)} (${rank}/${node.maxRank})"
             aria-label="${esc(node.name)} (${rank}/${node.maxRank})"
+            ${activeTierGate.blocked ? 'tabindex="-1" aria-disabled="true"' : ''}
           >
             <span class="tree-node-socket is-${node.kind}">
               ${vis.iconSvg}
@@ -3281,6 +3406,20 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
         ? `${cls.name} 1st Job Trees (Lv.10–29) • 42 pts max`
         : `${subDef ? subDef.name : '2nd Job'} Trees (Lv.30+) • ${max2} pts max`;
 
+  const gateOverlayHtml = activeTierGate.blocked
+    ? `
+      <div class="ability-tree-gate-overlay" role="status" aria-live="polite">
+        <div class="ability-tree-gate-card">
+          <div class="ability-tree-gate-icon" aria-hidden="true">${TREE_TIER_LOCK_SVG}</div>
+          <div class="ability-tree-gate-title">${esc(activeTierGate.targetTierLabel ?? 'Job')} Ability Tree Locked</div>
+          <p class="ability-tree-gate-msg">${esc(activeTierGate.message ?? '')}</p>
+          <button type="button" class="btn-primary btn-xs" data-goto-tree-tier="${activeTierGate.requiredTier ?? 0}">
+            Go to ${esc(activeTierGate.requiredTierLabel ?? 'Beginner')} Abilities (${activeTierGate.remaining} left)
+          </button>
+        </div>
+      </div>`
+    : '';
+
   container.innerHTML = `
     ${tabsHtml}
     <div class="talents-body">
@@ -3295,31 +3434,34 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
       </div>
       <div class="ability-tree-tier-tabs" role="tablist" aria-label="Ability Tree Job Tier">
         <button type="button" role="tab" class="ability-tree-tier-btn${activeTreeTier === 0 ? ' active' : ''}" data-tree-tier="0">
-          <span>Starter</span>
+          <span>Beginner</span>
           <span class="ability-tree-tier-count">${spent0}/${max0}</span>
         </button>
         <button
           type="button"
           role="tab"
-          class="ability-tree-tier-btn${activeTreeTier === 1 ? ' active' : ''}${tier1Locked ? ' is-tier-locked' : ''}"
+          class="ability-tree-tier-btn${activeTreeTier === 1 ? ' active' : ''}${tier1Locked ? ' is-tier-locked' : tier1PointGate.blocked ? ' is-tier-point-gated' : ''}"
           data-tree-tier="1"
-          ${tier1Locked ? `disabled aria-disabled="true" title="Unlock 1st Job (${esc(cls.name)}) at Lv.${FIRST_JOB_UNLOCK_LEVEL} via ${esc(instructor.shortName)} in ${esc(instructor.hall)}"` : ''}
+          ${tier1Locked ? `disabled aria-disabled="true" title="Unlock 1st Job (${esc(cls.name)}) at Lv.${FIRST_JOB_UNLOCK_LEVEL} via ${esc(instructor.shortName)} in ${esc(instructor.hall)}"` : tier1PointGate.blocked ? `title="${esc(tier1PointGate.message ?? '')}"` : ''}
         >
           <span>1st Job</span>
-          <span class="ability-tree-tier-count">${tier1Locked ? `${TREE_TIER_LOCK_SVG}Lv.${FIRST_JOB_UNLOCK_LEVEL}` : `${spent1}/${max1}`}</span>
+          <span class="ability-tree-tier-count">${tier1Locked ? `${TREE_TIER_LOCK_SVG}Lv.${FIRST_JOB_UNLOCK_LEVEL}` : tier1PointGate.blocked ? `${TREE_TIER_LOCK_SVG}${spent1}/${max1}` : `${spent1}/${max1}`}</span>
         </button>
         <button
           type="button"
           role="tab"
-          class="ability-tree-tier-btn${activeTreeTier === 2 ? ' active' : ''}${tier2Locked ? ' is-tier-locked' : ''}"
+          class="ability-tree-tier-btn${activeTreeTier === 2 ? ' active' : ''}${tier2Locked ? ' is-tier-locked' : tier2PointGate.blocked ? ' is-tier-point-gated' : ''}"
           data-tree-tier="2"
-          ${tier2Locked ? `disabled aria-disabled="true" title="Unlock 2nd Job at Lv.${SUBCLASS_UNLOCK_LEVEL} via ${esc(instructor.shortName)} in ${esc(instructor.hall)}"` : ''}
+          ${tier2Locked ? `disabled aria-disabled="true" title="Unlock 2nd Job at Lv.${SUBCLASS_UNLOCK_LEVEL} via ${esc(instructor.shortName)} in ${esc(instructor.hall)}"` : tier2PointGate.blocked ? `title="${esc(tier2PointGate.message ?? '')}"` : ''}
         >
           <span>2nd Job</span>
-          <span class="ability-tree-tier-count">${tier2Locked ? `${TREE_TIER_LOCK_SVG}Lv.${SUBCLASS_UNLOCK_LEVEL}` : `${spent2}/${max2}`}</span>
+          <span class="ability-tree-tier-count">${tier2Locked ? `${TREE_TIER_LOCK_SVG}Lv.${SUBCLASS_UNLOCK_LEVEL}` : tier2PointGate.blocked ? `${TREE_TIER_LOCK_SVG}${spent2}/${max2}` : `${spent2}/${max2}`}</span>
         </button>
       </div>
-      <div class="ability-tree-grid${gridColsClass}">${branchCols}</div>
+      <div class="ability-tree-grid-wrap${activeTierGate.blocked ? ' is-tier-point-gated' : ''}">
+        <div class="ability-tree-grid${gridColsClass}"${activeTierGate.blocked ? ' aria-hidden="true"' : ''}>${branchCols}</div>
+        ${gateOverlayHtml}
+      </div>
     </div>
   `;
 
@@ -3333,10 +3475,11 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
     });
   });
 
-  container.querySelectorAll<HTMLButtonElement>('[data-tree-tier]').forEach((btn) => {
+  container.querySelectorAll<HTMLButtonElement>('[data-tree-tier], [data-goto-tree-tier]').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (btn.disabled) return;
-      const nextTier = Number(btn.dataset.treeTier) as JobTier;
+      const raw = btn.dataset.treeTier ?? btn.dataset.gotoTreeTier;
+      const nextTier = Number(raw) as JobTier;
       if (nextTier > maxUnlockedTier) return;
       dismissEquipTooltip('spells');
       if (nextTier === 0 || nextTier === 1 || nextTier === 2) {
@@ -3352,6 +3495,11 @@ function renderAbilityTreeView(container: HTMLElement, ctx: ModalContext, tabsHt
       ctx.send({ type: 'use_item', itemId: spScroll.id });
     }
   });
+
+  if (activeTierGate.blocked) {
+    dismissEquipTooltip('spells');
+    return;
+  }
 
   container.querySelectorAll<HTMLButtonElement>('[data-tree-node]').forEach((btn) => {
     btn.addEventListener('click', () => {

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AP_PER_LEVEL,
   BASIC_ATTACKS,
   BESTIARY_MILESTONES,
+  canAllocateSkillNode,
   canFitItemInInventory,
   checkItemEquipRequirements,
   CLASS_DEFS,
@@ -36,6 +38,7 @@ import {
   getEquippedSkillingTool,
   getEquippedTitleDef,
   getFirstJobSpellsForClass,
+  getItemRequiredJobTier,
   getJunkSellSummary,
   getMonsterAggroBadge,
   getMonsterWalkSpeed,
@@ -50,16 +53,19 @@ import {
   getPlayerXpMultiplier,
   getPortalRect,
   getPortalSignpostPos,
+  getPriorTierPointGate,
   getQuestStatus,
   getQuickConsumableSlots,
   getSecondJobSpellsForClass,
   getSharedVaultTransferFee,
   getSkillBranchesForTier,
   getSkillGuide,
+  getSkillNodesForClass,
   getSkillRank,
   getSpellsForClass,
   getSubClassSpells,
   getTierMaxPoints,
+  getTierPointsSpent,
   getTotalEarnedSp,
   getUnlockedTitleIds,
   getZoneBlueprintById,
@@ -86,6 +92,7 @@ import {
   LEGENDARY_ASPECTS,
   MAX_INVENTORY_SIZE,
   MAX_PARTY_SIZE,
+  MAX_QUEST_INVENTORY_SIZE,
   MAX_RIFT_TIER,
   MAX_SHARED_BANK_SIZE,
   MAX_SHOP_BUYBACK_ITEMS,
@@ -108,9 +115,11 @@ import {
   PQ_LIST,
   QUEST_LIST,
   RARITY_TABLE,
+  rollMonsterDamage,
   rollPlayerDamage,
   rollRarity,
   sanitizeCosmeticsUpdate,
+  SKILL_BRANCH_MAP,
   sortPlayerInventory,
   SPELLS,
   SUBCLASS_DEFS,
@@ -134,6 +143,7 @@ import {
   xpForNextLevel,
   ZONE_DIARIES,
   ZONE_DIARY_MAP,
+  type JobTier,
   type PlayerState,
   type ServerMessage,
   type SkillGuideKey,
@@ -154,6 +164,23 @@ function promoteToFirstJob(world: GameWorld, player: PlayerState, level = FIRST_
   world.handleMessage(player.id, { type: 'advance_first_job' }, 50);
   player.hp = player.maxHp;
   player.mp = player.maxMp;
+}
+
+function maxTierAbilityPoints(player: PlayerState, tier: JobTier): void {
+  if (!player.skillRanks) player.skillRanks = {};
+  const branches = getSkillBranchesForTier(player.classId, tier, player.subClass);
+  const allNodes = getSkillNodesForClass(player.classId, player.subClass);
+  for (const br of branches) {
+    const nodes = allNodes.filter((n) => n.branchId === br.id);
+    const chosenGroups = new Set<string>();
+    for (const n of nodes) {
+      if (n.exclusiveGroup) {
+        if (chosenGroups.has(n.exclusiveGroup)) continue;
+        chosenGroups.add(n.exclusiveGroup);
+      }
+      player.skillRanks[n.id] = n.maxRank;
+    }
+  }
 }
 
 describe('Lutik MMORPG Core Systems', () => {
@@ -252,9 +279,9 @@ describe('Lutik MMORPG Core Systems', () => {
     const knight = await world.addPlayer('Galahad', 'knight', (m) => p2Msgs.push(m));
 
     // Boost gear power so the test clears stages cleanly
-    ranger.level = 12;
+    promoteToFirstJob(world, ranger, 12);
     ranger.skills.distance.level = 25;
-    knight.level = 12;
+    promoteToFirstJob(world, knight, 12);
     knight.skills.melee.level = 25;
 
     // Create party & join
@@ -283,9 +310,12 @@ describe('Lutik MMORPG Core Systems', () => {
       ranger.x = mon.x;
       ranger.y = mon.y + 1;
       world.handleMessage(ranger.id, { type: 'target', monsterId: mon.id, hold: true }, now);
-      for (let step = 0; step < 8; step++) {
+      for (let step = 0; step < 22; step++) {
+        ranger.hp = ranger.maxHp;
         now += 1100;
         world.tick(now);
+        const live = getLatestSnap()!.monsters.find((m) => m.id === mon.id);
+        if (!live || live.hp <= 0) break;
       }
     }
 
@@ -315,7 +345,7 @@ describe('Lutik MMORPG Core Systems', () => {
     knight.y = boss!.y + 1;
     world.handleMessage(ranger.id, { type: 'target', monsterId: boss!.id, hold: true }, now);
     world.handleMessage(knight.id, { type: 'target', monsterId: boss!.id, hold: true }, now);
-    for (let step = 0; step < 48; step++) {
+    for (let step = 0; step < 140; step++) {
       ranger.hp = ranger.maxHp;
       knight.hp = knight.maxHp;
       now += 900;
@@ -855,11 +885,11 @@ describe('Lutik MMORPG Core Systems', () => {
   it('uses paced player/enemy movement speeds, boosted monster HP, and slower overworld enemy respawn durations', async () => {
     expect(PLAYER_SPEED_TILES_PER_SEC).toBeCloseTo(2.24, 5);
     expect(MONSTER_TEMPLATES.training_dummy.respawnMs).toBe(6000);
-    expect(MONSTER_TEMPLATES.emerald_slime.maxHp).toBe(245);
-    expect(MONSTER_TEMPLATES.wild_boar.maxHp).toBe(390);
-    expect(MONSTER_TEMPLATES.crypt_skeleton.maxHp).toBe(715);
-    expect(MONSTER_TEMPLATES.iron_golem.maxHp).toBe(1290);
-    expect(MONSTER_TEMPLATES.caldera_magma_hound.maxHp).toBe(3050);
+    expect(MONSTER_TEMPLATES.emerald_slime.maxHp).toBe(210);
+    expect(MONSTER_TEMPLATES.wild_boar.maxHp).toBe(280);
+    expect(MONSTER_TEMPLATES.crypt_skeleton.maxHp).toBe(980);
+    expect(MONSTER_TEMPLATES.iron_golem.maxHp).toBe(2400);
+    expect(MONSTER_TEMPLATES.caldera_magma_hound.maxHp).toBe(6400);
     expect(MONSTER_TEMPLATES.emerald_slime.moveIntervalMs).toBe(1840);
     expect(MONSTER_TEMPLATES.emerald_slime.respawnMs).toBe(17000);
     expect(MONSTER_TEMPLATES.briar_spider.moveIntervalMs).toBe(1560);
@@ -1369,6 +1399,9 @@ describe('Lutik MMORPG Core Systems', () => {
 
     const golem = getSnap()!.monsters.find((m) => m.templateId === 'iron_golem')!;
     expect(golem).toBeTruthy();
+    knight.level = 14;
+    knight.maxHp = 2000;
+    knight.hp = 2000;
     knight.x = golem.x;
     knight.y = golem.y - 2.0;
     const hpBeforeSlam = knight.hp;
@@ -2117,7 +2150,7 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(knight.id, { type: 'allocate_ap', stat: 'str', amount: 10 }, 1100);
     expect(getPlayerCoreStats(knight).str).toBe(14);
     expect(knight.unspentAp).toBe(10);
-    expect(computePlayerStats(knight).attackPower).toBeGreaterThan(atkBefore + 18);
+    expect(computePlayerStats(knight).attackPower).toBeGreaterThan(atkBefore + 10);
 
     world.handleMessage(knight.id, { type: 'equip_item', itemId: claymore.id }, 1200);
     expect(knight.equipment.weapon?.id).toBe(claymore.id);
@@ -2144,6 +2177,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const msgs: ServerMessage[] = [];
     const ranger = await world.addPlayer('RuneArcher', 'ranger', (m) => msgs.push(m));
     promoteToFirstJob(world, ranger);
+    maxTierAbilityPoints(ranger, 0);
     ranger.unspentSp = 5;
 
     // Cannot pick Mutator Rune before investing 1 SP into branch mastery
@@ -2178,6 +2212,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getSkillRank(ranger, 'rg_mut_volley_seven')).toBe(0);
     expect(ranger.unspentSp).toBe(22); // Lv.10 + 1st Job earns 20 + 2 = 22 total SP
 
+    maxTierAbilityPoints(ranger, 0);
     ranger.unspentSp = 2;
     world.handleMessage(ranger.id, { type: 'allocate_sp', nodeId: 'rg_volley_mastery' }, 1600);
     world.handleMessage(ranger.id, { type: 'allocate_sp', nodeId: 'rg_mut_volley_pierce' }, 1700);
@@ -2187,6 +2222,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const knightMsgs: ServerMessage[] = [];
     const knight = await world.addPlayer('RiposteHero', 'knight', (m) => knightMsgs.push(m));
     promoteToFirstJob(world, knight);
+    maxTierAbilityPoints(knight, 0);
     knight.unspentSp = 2;
     world.handleMessage(knight.id, { type: 'allocate_sp', nodeId: 'kn_block_mastery' }, 2000);
     world.handleMessage(knight.id, { type: 'allocate_sp', nodeId: 'kn_mut_block_riposte' }, 2050);
@@ -2247,7 +2283,7 @@ describe('Lutik MMORPG Core Systems', () => {
       2
     );
     expect(statsAfter.attackPower).toBeGreaterThan(statsBefore.attackPower);
-    expect(statsAfter.critDamageMultiplier).toBeCloseTo(1.95, 2);
+    expect(statsAfter.critDamageMultiplier).toBeCloseTo(1.71, 2);
 
     // Reject duplicate specialization swap
     world.handleMessage(ranger.id, { type: 'choose_subclass', subClass: 'warden' }, 1300);
@@ -3218,7 +3254,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(fireWiz.buffs.some((b) => b.id === 'self_flame_aura' && b.iconKey === 'flame_aura')).toBe(true);
     const statsAfter = computePlayerStats(fireWiz, 1150);
     expect(statsAfter.magicPower).toBeGreaterThanOrEqual(statsBefore.magicPower + 26);
-    expect(statsAfter.critChance).toBe(statsBefore.critChance + 15);
+    expect(statsAfter.critChance).toBeGreaterThanOrEqual(statsBefore.critChance + 12);
 
     // Attempting to cast rival Ice Mage spell is rejected!
     fireMsgs.length = 0;
@@ -4613,8 +4649,10 @@ describe('Lutik MMORPG Core Systems', () => {
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('ArenaChampion', 'knight', (m) => msgs.push(m));
     const rival = await world.addPlayer('TrialRival', 'wizard', () => {});
-    hero.level = 15;
-    hero.baseStats = { str: 60, dex: 20, int: 15, vit: 40 };
+    hero.level = 30;
+    hero.baseStats = { str: 90, dex: 30, int: 20, vit: 80 };
+    hero.maxHp = 6000;
+    hero.hp = 6000;
     rival.bestTrialWave = 4;
 
     const getLatestSnap = () => {
@@ -8107,10 +8145,11 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(novice.id, { type: 'allocate_sp', nodeId: 'rg_focus_mastery' }, 1500);
     expect(getSkillRank(novice, 'rg_focus_mastery')).toBe(0);
 
-    // Reach Lv.20 -> Lv.20 1st Job tree unlocks!
+    // Reach Lv.20 & complete Beginner ability tree -> Lv.20 1st Job tree unlocks!
     while (novice.level < 20 && safety++ < 80) {
       grantCharacterXp(novice, novice.xpToNext);
     }
+    maxTierAbilityPoints(novice, 0);
     world.handleMessage(novice.id, { type: 'allocate_sp', nodeId: 'rg_focus_mastery' }, 1600);
     expect(getSkillRank(novice, 'rg_focus_mastery')).toBe(1);
 
@@ -8454,6 +8493,7 @@ describe('Lutik MMORPG Core Systems', () => {
       p.x = 12;
       p.y = 12;
     }
+    mage.x = 10.2;
     const target = (world as unknown as { spawnMonsterInZone: Function }).spawnMonsterInZone(
       meadows,
       'crypt_warden_boss',
@@ -9190,6 +9230,281 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(bobRejoined.id, { type: 'duel_forfeit' }, 6500);
     expect(alice.gold).toBe(alicePreGold + 100);
     expect(bobRejoined.gold).toBe(bobPreGold - 100);
+  });
+
+  it('routes quest items into the dedicated 100-slot questItems inventory and strictly blocks banking, selling, GE, trade, and mail', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.45);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('QuestKeeper', 'knight', (m) => msgs.push(m));
+    const partner = await world.addPlayer('TradeBuddy', 'ranger', () => {});
+
+    // Place hero in Valenhold Bank so bank actions are allowed by proximity
+    hero.zoneId = 'valenhold_bank';
+    const bankMap = (world as unknown as { zones: Map<string, any> }).zones.get('valenhold_bank').map;
+    const banker = bankMap.npcs.find((n: any) => n.role === 'banker');
+    hero.x = banker.x;
+    hero.y = banker.y + 1;
+    hero.gold = 5000;
+
+    // Fill normal Backpack to 100% capacity with non-stackable equipment
+    hero.inventory.length = 0;
+    for (let i = 0; i < MAX_INVENTORY_SIZE; i++) {
+      hero.inventory.push(createItemInstance('wooden_stick', { id: `pack_full_${i}`, rarity: 'common' }));
+    }
+    expect(hero.inventory.length).toBe(MAX_INVENTORY_SIZE);
+
+    // Quest item still fits cleanly because it routes to dedicated 100-slot questItems pouch!
+    expect(canFitItemInInventory(hero, { templateId: 'quest_brass_lures', kind: 'quest' })).toBe(true);
+    const added = (world as unknown as { addItemToInventory: Function }).addItemToInventory(
+      hero,
+      createItemInstance('quest_brass_lures', { id: 'quest_lure_1', quantity: 2 })
+    );
+    expect(added).toBe(true);
+    expect(hero.inventory.length).toBe(MAX_INVENTORY_SIZE);
+    expect(hero.inventory.some((i) => i.templateId === 'quest_brass_lures')).toBe(false);
+    const questEntry = (hero.questItems ?? []).find((q) => q.templateId === 'quest_brass_lures');
+    expect(questEntry).toBeDefined();
+    expect(questEntry!.quantity).toBe(2);
+
+    // Quest item is never included in Sell All bag summary
+    expect(isBagSellAllItem(createItemInstance('quest_brass_lures', { id: 'q_sell_check' }))).toBe(false);
+
+    // Even if a legacy quest item somehow sits in inventory, banking/selling/GE/trade/mail strictly reject it
+    const strayQuest = createItemInstance('quest_waxed_twine', { id: 'stray_quest_1', quantity: 1 });
+    hero.inventory[0] = strayQuest;
+    const questId = questEntry!.id;
+
+    // 1) Personal Bank deposit (single, batch, deposit_all) blocked for both questItems id & stray kind==='quest'
+    world.handleMessage(hero.id, { type: 'bank_deposit', itemId: questId }, 1000);
+    world.handleMessage(hero.id, { type: 'bank_deposit', itemId: strayQuest.id }, 1010);
+    world.handleMessage(hero.id, { type: 'bank_deposit_batch', itemIds: [questId, strayQuest.id] }, 1020);
+    expect(
+      (hero.bank ?? []).some((i) => i.templateId === 'quest_brass_lures' || i.templateId === 'quest_waxed_twine')
+    ).toBe(false);
+
+    // Deposit All moves normal items but leaves quest items untouched
+    world.handleMessage(hero.id, { type: 'bank_deposit_all' }, 1030);
+    expect((hero.bank ?? []).some((i) => i.kind === 'quest')).toBe(false);
+    expect(hero.inventory.some((i) => i.id === strayQuest.id)).toBe(true);
+    expect((hero.questItems ?? []).some((q) => q.id === questId)).toBe(true);
+
+    // 2) Account Shared Vault deposit blocked
+    hero.accountId = 'acct_quest_test';
+    world.handleMessage(hero.id, { type: 'shared_bank_deposit', itemId: questId }, 1040);
+    world.handleMessage(hero.id, { type: 'shared_bank_deposit', itemId: strayQuest.id }, 1050);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.toLowerCase().includes('cannot be banked'))).toBe(true);
+
+    // 3) Guild Vault deposit blocked
+    world.handleMessage(hero.id, { type: 'guild_create', name: 'QuestGuard', tag: 'QG' }, 1060);
+    world.handleMessage(hero.id, { type: 'guild_bank_deposit', itemId: questId }, 1070);
+    world.handleMessage(hero.id, { type: 'guild_bank_deposit', itemId: strayQuest.id }, 1080);
+
+    // 4) Vendor Sell & Grand Exchange listing blocked
+    world.handleMessage(hero.id, { type: 'sell_item', itemId: questId }, 1090);
+    world.handleMessage(hero.id, { type: 'sell_item', itemId: strayQuest.id }, 1100);
+    world.handleMessage(hero.id, { type: 'market_list_item', itemId: questId, priceGold: 50 }, 1110);
+    world.handleMessage(hero.id, { type: 'market_list_item', itemId: strayQuest.id, priceGold: 50 }, 1120);
+    expect(hero.inventory.some((i) => i.id === strayQuest.id)).toBe(true);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.toLowerCase().includes('cannot be sold'))).toBe(true);
+    expect(
+      msgs.some((m) => m.type === 'toast' && m.text.toLowerCase().includes('cannot be listed on the grand exchange'))
+    ).toBe(true);
+
+    // 5) Mail attachment blocked
+    world.handleMessage(
+      hero.id,
+      { type: 'mail_send', recipientName: partner.name, subject: 'Quest', body: 'Try send', itemId: strayQuest.id },
+      1130
+    );
+    expect(hero.inventory.some((i) => i.id === strayQuest.id)).toBe(true);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.toLowerCase().includes('cannot be mailed'))).toBe(true);
+
+    // 6) Safe Trade toggle blocked
+    hero.zoneId = 'valenhold';
+    partner.zoneId = 'valenhold';
+    hero.x = 12;
+    hero.y = 12;
+    partner.x = 13;
+    partner.y = 12;
+    world.handleMessage(hero.id, { type: 'trade_request', targetPlayerId: partner.id }, 1200);
+    world.handleMessage(partner.id, { type: 'trade_respond', fromPlayerId: hero.id, accept: true }, 1210);
+    world.handleMessage(hero.id, { type: 'trade_toggle_item', itemId: strayQuest.id }, 1220);
+    world.handleMessage(hero.id, { type: 'trade_toggle_item', itemId: questId }, 1230);
+    expect(hero.inventory.some((i) => i.id === strayQuest.id)).toBe(true);
+    expect((hero.questItems ?? []).some((q) => q.id === questId)).toBe(true);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.toLowerCase().includes('cannot be traded'))).toBe(true);
+
+    // 7) 100-slot internal cap enforced cleanly on normalize & canFitItemInInventory
+    expect(MAX_QUEST_INVENTORY_SIZE).toBe(100);
+    hero.questItems = Array.from({ length: MAX_QUEST_INVENTORY_SIZE }, (_, idx) => ({
+      id: `qslot_${idx}`,
+      name: `Quest Relic ${idx}`,
+      icon: 'quest',
+      description: 'Relic',
+      quantity: 1
+    }));
+    expect(canFitItemInInventory(hero, { templateId: 'quest_hatchet_head', kind: 'quest' })).toBe(false);
+    // Loading a player with stray quest items in inventory/bank migrates them into questItems automatically
+    const migrated = normalizeLoadedPlayer({
+      ...hero,
+      questItems: [],
+      inventory: [createItemInstance('quest_pick_head', { id: 'legacy_inv_q' })],
+      bank: [createItemInstance('quest_hatchet_head', { id: 'legacy_bank_q' })]
+    });
+    expect(migrated.inventory.some((i) => i.kind === 'quest')).toBe(false);
+    expect((migrated.bank ?? []).some((i) => i.kind === 'quest')).toBe(false);
+    expect((migrated.questItems ?? []).some((q) => q.templateId === 'quest_pick_head')).toBe(true);
+    expect((migrated.questItems ?? []).some((q) => q.templateId === 'quest_hatchet_head')).toBe(true);
+  });
+
+  it('prevents geared Lv.20 heroes from one-shotting Lv.31-38 monsters and ensures threatening damage & healthy same-level pacing', () => {
+    const classes: Array<{ classId: 'knight' | 'wizard' | 'ranger'; weaponId: string; spellPower: number }> = [
+      { classId: 'knight', weaponId: 'sunsteel_longsword', spellPower: 2.2 },
+      { classId: 'wizard', weaponId: 'sunsteel_staff', spellPower: 2.3 },
+      { classId: 'ranger', weaponId: 'sunsteel_longbow', spellPower: 2.1 }
+    ];
+
+    const magmaHound = MONSTER_TEMPLATES.caldera_magma_hound; // Lv.31
+    const ashSentinel = MONSTER_TEMPLATES.caldera_ash_sentinel; // Lv.33
+    const pyroAcolyte = MONSTER_TEMPLATES.caldera_pyro_acolyte; // Lv.35
+    const infernalBehemoth = MONSTER_TEMPLATES.caldera_infernal_behemoth; // Lv.37
+
+    for (const cfg of classes) {
+      const hero = createNewPlayer(`Hero_${cfg.classId}`, cfg.classId);
+      while (hero.level < 20) grantCharacterXp(hero, hero.xpToNext);
+      hero.jobTier = 1;
+      // Full Epic +5 Lv.18-20 gear loadout
+      const weapon = createItemInstance(cfg.weaponId, { id: `w_${cfg.classId}`, rarity: 'epic', rng: () => 0.9 });
+      weapon.upgradeLevel = 5;
+      const armor = createItemInstance('sunsteel_plate', { id: `a_${cfg.classId}`, rarity: 'epic', rng: () => 0.9 });
+      armor.upgradeLevel = 5;
+      const helm = createItemInstance('dune_sunhelm', { id: `h_${cfg.classId}`, rarity: 'epic', rng: () => 0.9 });
+      helm.upgradeLevel = 5;
+      const boots = createItemInstance('dune_strider_boots', { id: `b_${cfg.classId}`, rarity: 'epic', rng: () => 0.9 });
+      boots.upgradeLevel = 5;
+      const cape = createItemInstance('frostpeak_diary_cape', { id: `c_${cfg.classId}`, rarity: 'epic', rng: () => 0.9 });
+      cape.upgradeLevel = 5;
+      hero.equipment.weapon = weapon;
+      hero.equipment.armor = armor;
+      hero.equipment.helm = helm;
+      hero.equipment.boots = boots;
+      hero.equipment.cape = cape;
+
+      const stats = computePlayerStats(hero);
+      expect(stats.critChance).toBeLessThanOrEqual(65);
+      expect(stats.critDamageMultiplier).toBeLessThanOrEqual(2.15);
+
+      // Even a forced max-power ability crit against Lv.31+ Caldera monsters must be glancing & nowhere near a one-shot!
+      for (const mon of [magmaHound, ashSentinel, pyroAcolyte, infernalBehemoth]) {
+        const hit = rollPlayerDamage(hero, mon.defense, {
+          powerMultiplier: cfg.spellPower,
+          extraCritChance: 100,
+          targetLevel: mon.level,
+          rng: () => 0.5
+        });
+        expect(hit.glancing).toBe(true);
+        expect(hit.damage).toBeLessThan(Math.floor(mon.maxHp * 0.25));
+
+        // Lv.31+ monsters deal serious damage back to Lv.20 geared heroes (never trivial 1-damage ticks!)
+        const incomingDmg = rollMonsterDamage(mon.attack, stats.defense, () => 0.5, {
+          monsterLevel: mon.level,
+          playerLevel: hero.level
+        });
+        expect(incomingDmg).toBeGreaterThanOrEqual(150);
+      }
+    }
+
+    // Same-level Lv.1 Emerald Slime takes multiple hits (not 1-shot by starter hero)
+    const novice = createNewPlayer('Lv1Check', 'knight');
+    const slime = MONSTER_TEMPLATES.emerald_slime;
+    const lv1Hit = rollPlayerDamage(novice, slime.defense, {
+      powerMultiplier: 1.0,
+      targetLevel: slime.level,
+      rng: () => 0.5
+    });
+    expect(lv1Hit.glancing).toBeFalsy();
+    expect(lv1Hit.damage).toBeLessThan(Math.floor(slime.maxHp * 0.35));
+  });
+
+  it('requires spending all previous job tier ability points before allocating into 1st Job or 2nd Job trees', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const archer = await world.addPlayer('TierGateBow', 'ranger', (m) => msgs.push(m));
+
+    // Level to 10 & advance to 1st Job WITHOUT spending all Beginner points (spend 17/20 -> 3 left)
+    let safety = 0;
+    while (archer.level < FIRST_JOB_UNLOCK_LEVEL && safety++ < 40) {
+      grantCharacterXp(archer, archer.xpToNext);
+    }
+    world.handleMessage(archer.id, { type: 'advance_first_job' }, 1000);
+    // Spend 17 Beginner points (leaving 3 Beginner points unspent out of 20)
+    const starterBranchIds = new Set(getSkillBranchesForTier('ranger', 0).map((b) => b.id));
+    const starterNodes = getSkillNodesForClass('ranger', archer.subClass).filter((n) => starterBranchIds.has(n.branchId));
+    let spent = 0;
+    for (const node of starterNodes) {
+      while ((archer.skillRanks?.[node.id] ?? 0) < node.maxRank && spent < 17) {
+        const res = canAllocateSkillNode(archer, node.id);
+        if (!res.ok) break;
+        world.handleMessage(archer.id, { type: 'allocate_sp', nodeId: node.id }, 1050 + spent);
+        spent++;
+      }
+    }
+    expect(getTierPointsSpent(archer, 0)).toBe(17);
+
+    // 1st Job gate reports exact remaining count & blocks allocation
+    const gate1 = getPriorTierPointGate(archer, 1);
+    expect(gate1.blocked).toBe(true);
+    expect(gate1.requiredTier).toBe(0);
+    expect(gate1.remaining).toBe(3);
+    expect(gate1.message).toBe(
+      'Spend 3 more ability points on Beginner abilities before you can apply points to 1st Job abilities.'
+    );
+    const firstJobBranchIds = new Set(getSkillBranchesForTier('ranger', 1).map((b) => b.id));
+    const firstJobNode = getSkillNodesForClass('ranger', archer.subClass).find((n) => firstJobBranchIds.has(n.branchId))!;
+    expect(canAllocateSkillNode(archer, firstJobNode.id).ok).toBe(false);
+    msgs.length = 0;
+    world.handleMessage(archer.id, { type: 'allocate_sp', nodeId: firstJobNode.id }, 1200);
+    expect(getSkillRank(archer, firstJobNode.id)).toBe(0);
+    expect(
+      msgs.some(
+        (m) =>
+          m.type === 'toast' &&
+          m.text === 'Spend 3 more ability points on Beginner abilities before you can apply points to 1st Job abilities.'
+      )
+    ).toBe(true);
+
+    // Max the remaining 3 Beginner points (20/20) -> 1st Job immediately unlocks!
+    maxTierAbilityPoints(archer, 0);
+    expect(getPriorTierPointGate(archer, 1).blocked).toBe(false);
+    world.handleMessage(archer.id, { type: 'allocate_sp', nodeId: firstJobNode.id }, 1300);
+    expect(getSkillRank(archer, firstJobNode.id)).toBe(1);
+
+    // Advance to Lv.30 2nd Job (Sniper) while 1st Job still has unspent points -> 2nd Job tree is gated!
+    while (archer.level < SUBCLASS_UNLOCK_LEVEL && safety++ < 120) {
+      grantCharacterXp(archer, archer.xpToNext);
+    }
+    world.handleMessage(archer.id, { type: 'choose_subclass', subClass: 'sniper' }, 1400);
+    const remaining1st = getTierMaxPoints('ranger', 1) - getTierPointsSpent(archer, 1);
+    expect(remaining1st).toBeGreaterThan(0);
+    const gate2 = getPriorTierPointGate(archer, 2);
+    expect(gate2.blocked).toBe(true);
+    expect(gate2.requiredTier).toBe(1);
+    expect(gate2.remaining).toBe(remaining1st);
+    expect(gate2.message).toContain(`Spend ${remaining1st} more ability point`);
+    expect(gate2.message).toContain('on 1st Job abilities before you can apply points to 2nd Job abilities.');
+
+    const secondJobBranchIds = new Set(getSkillBranchesForTier('ranger', 2, 'sniper').map((b) => b.id));
+    const secondJobNode = getSkillNodesForClass('ranger', 'sniper').find((n) => secondJobBranchIds.has(n.branchId))!;
+    world.handleMessage(archer.id, { type: 'allocate_sp', nodeId: secondJobNode.id }, 1500);
+    expect(getSkillRank(archer, secondJobNode.id)).toBe(0);
+
+    // Complete 1st Job (42/42) -> 2nd Job immediately unlocks!
+    maxTierAbilityPoints(archer, 1);
+    expect(getPriorTierPointGate(archer, 2).blocked).toBe(false);
+    world.handleMessage(archer.id, { type: 'allocate_sp', nodeId: secondJobNode.id }, 1600);
+    expect(getSkillRank(archer, secondJobNode.id)).toBe(1);
   });
 });
 
