@@ -23,6 +23,8 @@ export const HISCORE_CATEGORIES: HiscoreCategoryMeta[] = [
   { id: 'combat', label: 'Combat Level', shortLabel: 'Combat', group: 'overview', accentColor: '#f87171' },
   { id: 'rift', label: 'Highest Rift Tier', shortLabel: 'Rifts', group: 'overview', accentColor: '#c084fc' },
   { id: 'trials', label: 'Endless Trial Arena', shortLabel: 'Trials', group: 'overview', accentColor: '#fb7185' },
+  { id: 'trials_solo', label: 'Solo Trial Arena', shortLabel: 'Solo Trial', group: 'overview', accentColor: '#f43f5e' },
+  { id: 'duels', label: 'PvP Duel Arena', shortLabel: 'Duels', group: 'overview', accentColor: '#f59e0b' },
   { id: 'collection', label: 'Collection Log', shortLabel: 'C-Log', group: 'overview', accentColor: '#38bdf8' },
   { id: 'quests', label: 'Quest Points', shortLabel: 'Quests', group: 'overview', accentColor: '#4ade80' },
   { id: 'guilds', label: 'Top Guilds', shortLabel: 'Guilds', group: 'overview', accentColor: '#fb923c' },
@@ -147,6 +149,16 @@ export function computeHiscoresSnapshot(params: {
       primaryValue = p.bestTrialWave ?? 0;
       secondaryValue = p.level;
       detailText = primaryValue > 0 ? `Wave ${primaryValue} • Lv.${p.level}` : `No Trial Clear • Lv.${p.level}`;
+    } else if (category === 'trials_solo') {
+      primaryValue = p.bestSoloTrialWave ?? 0;
+      secondaryValue = p.level;
+      detailText = primaryValue > 0 ? `Solo Wave ${primaryValue} • Lv.${p.level}` : `No Solo Clear • Lv.${p.level}`;
+    } else if (category === 'duels') {
+      const wins = p.duelWins ?? 0;
+      const losses = p.duelLosses ?? 0;
+      primaryValue = wins;
+      secondaryValue = Math.max(0, wins - losses) * 100 + p.level;
+      detailText = `${wins}W-${losses}L • Lv.${p.level}`;
     } else if (category === 'collection') {
       const clog = getCollectionLogSummary(p);
       primaryValue = clog.discovered;

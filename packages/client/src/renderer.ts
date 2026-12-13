@@ -2480,18 +2480,20 @@ export class WorldRenderer {
             ? 'tree_birch'
             : node.tierId === 'willow_tree'
               ? 'tree_willow'
-              : node.tierId === 'elderwood_tree'
+              : node.tierId === 'elderwood_tree' || node.tierId === 'ashen_tree'
                 ? 'tree_elderwood'
                 : 'tree_oak';
         const spriteImg = this.atlas.objects.get(isDepleted ? 'tree_stump' : speciesKey);
         const labelColor =
-          node.tierId === 'elderwood_tree'
-            ? '#d6a6ff'
-            : node.tierId === 'willow_tree'
-              ? '#78e3ad'
-              : node.tierId === 'birch_tree'
-                ? '#e8f582'
-                : '#a6e68a';
+          node.tierId === 'ashen_tree'
+            ? '#fb923c'
+            : node.tierId === 'elderwood_tree'
+              ? '#d6a6ff'
+              : node.tierId === 'willow_tree'
+                ? '#78e3ad'
+                : node.tierId === 'birch_tree'
+                  ? '#e8f582'
+                  : '#a6e68a';
 
         yItems.push({
           sortY: (node.y + 0.96) * ts,
@@ -2664,15 +2666,17 @@ export class WorldRenderer {
       } else if (node.kind === 'herb_patch') {
         const isDepleted = node.depletedUntil > serverNowForNodes || node.hp <= 0;
         const herbColor =
-          node.tierId === 'frostbloom_patch'
-            ? '#67e8f9'
-            : node.tierId === 'saffron_patch'
-              ? '#facc15'
-              : node.tierId === 'emberroot_patch'
-                ? '#fb923c'
-                : node.tierId === 'moonpetal_patch'
-                  ? '#7dd3fc'
-                  : '#86efac';
+          node.tierId === 'emberbloom_patch'
+            ? '#f97316'
+            : node.tierId === 'frostbloom_patch'
+              ? '#67e8f9'
+              : node.tierId === 'saffron_patch'
+                ? '#facc15'
+                : node.tierId === 'emberroot_patch'
+                  ? '#fb923c'
+                  : node.tierId === 'moonpetal_patch'
+                    ? '#7dd3fc'
+                    : '#86efac';
         yItems.push({
           sortY: (node.y + 0.88) * ts,
           draw: () => {

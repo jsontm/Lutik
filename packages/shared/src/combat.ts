@@ -158,6 +158,7 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const defense = Math.round(
     cls.baseDefense * (isBeginner ? 0.82 : 1) + lvlDelta * 1.4 + skillDefenseBonus + bonusDefense + apDefense + talents.defenseFlat
   );
+  const hasFrostpeakDiary = (player.claimedDiaries ?? []).includes('diary_frostpeak');
   const critChance = Math.min(
     85,
     Math.max(
@@ -167,7 +168,8 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
           bonusCrit +
           apCrit +
           talents.critFlat +
-          Math.floor(primarySkill.level / 4)
+          Math.floor(primarySkill.level / 4) +
+          (hasFrostpeakDiary ? 4 : 0)
       )
     )
   );
@@ -181,7 +183,9 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const attackRange = isHoldingSkillingTool
     ? 1.55
     : Number((baseRange + talents.attackRangeBonus).toFixed(2));
-  const critDamageMultiplier = Number((1.65 + talents.critDamageBonus + setBonus.critDamageBonus).toFixed(2));
+  const critDamageMultiplier = Number(
+    (1.65 + talents.critDamageBonus + setBonus.critDamageBonus + (hasFrostpeakDiary ? 0.08 : 0)).toFixed(2)
+  );
   const totalCdr = Math.min(0.45, talents.cooldownReduction + setBonus.cooldownReduction);
   const cooldownMultiplier = Number((1 - totalCdr).toFixed(2));
 

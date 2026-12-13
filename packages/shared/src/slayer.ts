@@ -167,6 +167,39 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     maxCount: 7,
     xpPerKill: 280,
     superiorName: 'Frostcrown Dreadlord'
+  },
+  {
+    monsterTemplateId: 'caldera_magma_hound',
+    zoneId: 'obsidian_caldera',
+    zoneName: 'Obsidian Caldera',
+    minHeroLevel: 30,
+    minSlayerLevel: 9,
+    minCount: 5,
+    maxCount: 8,
+    xpPerKill: 340,
+    superiorName: 'Infernal Alpha Hellhound'
+  },
+  {
+    monsterTemplateId: 'caldera_ash_sentinel',
+    zoneId: 'obsidian_caldera',
+    zoneName: 'Obsidian Caldera',
+    minHeroLevel: 32,
+    minSlayerLevel: 10,
+    minCount: 4,
+    maxCount: 7,
+    xpPerKill: 390,
+    superiorName: 'Cinderplate Warden'
+  },
+  {
+    monsterTemplateId: 'caldera_pyro_acolyte',
+    zoneId: 'caldera_core',
+    zoneName: 'Caldera Core',
+    minHeroLevel: 34,
+    minSlayerLevel: 11,
+    minCount: 4,
+    maxCount: 7,
+    xpPerKill: 450,
+    superiorName: 'Arch-Pyromancer of Ignis'
   }
 ];
 
@@ -234,6 +267,21 @@ export const SLAYER_SHOP_STOCK: Array<{ templateId: string; pointCost: number; n
     templateId: 'imbued_heart_charm',
     pointCost: 120,
     note: 'Mythic Slayer Amulet (Also drops from Superior Foes!)'
+  },
+  {
+    templateId: 'caldera_heart_amulet',
+    pointCost: 140,
+    note: 'Lv.31 Epic Caldera Amulet (+20 ATK/MAG, +10% Crit)'
+  },
+  {
+    templateId: 'obsidian_wrath_rune',
+    pointCost: 45,
+    note: 'Endgame Runecrafting Imbue (+14 ATK/MAG, +7% Crit)'
+  },
+  {
+    templateId: 'subclass_respec_scroll',
+    pointCost: 50,
+    note: 'Tome of Reawakening — Change your 2nd Job specialization'
   },
   {
     templateId: 'starlight_stone',

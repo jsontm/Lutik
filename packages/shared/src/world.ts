@@ -157,6 +157,7 @@ import {
   getTotalEarnedSp,
   hasMutator,
   SECOND_JOB_BONUS_SP,
+  SKILL_BRANCH_MAP,
   SKILL_NODE_MAP,
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL
@@ -376,6 +377,32 @@ interface ServerMonster extends MonsterState {
   returningToSpawn: boolean;
   lastResetRegenAt: number;
   lastComboAt?: number;
+  lastStatusDotAt?: number;
+  burnSourcePlayerId?: string | null;
+  burnDamage?: number;
+  poisonSourcePlayerId?: string | null;
+  poisonDamage?: number;
+  worldBossBaseMaxHp?: number;
+}
+
+const SUBCLASS_RESPEC_GOLD_COST = 1500;
+
+const FRONTIER_EXPEDITION_ZONES = new Set<string>([
+  'sunscorched_dunes',
+  'mirage_canyon',
+  'frostpeak_summit',
+  'glacier_ridge',
+  'obsidian_caldera',
+  'caldera_core'
+]);
+
+function getGroupHpMultiplier(participantCount: number): number {
+  const n = Math.max(1, Math.floor(participantCount));
+  if (n <= 1) return 1;
+  if (n === 2) return 1.45;
+  if (n === 3) return 1.85;
+  if (n === 4) return 2.2;
+  return Math.min(3.8, Number((2.2 + (n - 4) * 0.3).toFixed(2)));
 }
 
 const INTERRUPT_SPELLS = new Set<string>([
@@ -436,6 +463,7 @@ interface PqRuntime {
   instanceId: string;
   partyId: string | null;
   ownerPlayerId: string;
+  participantCount: number;
   stageIndex: number;
   progress: number;
   expiresAt: number;
@@ -454,6 +482,7 @@ interface RiftRuntime {
   roomsCount: number;
   partyId: string | null;
   ownerPlayerId: string;
+  participantCount: number;
   kills: number;
   killsRequired: number;
   bossDefeated: boolean;
@@ -468,6 +497,8 @@ interface TrialRuntime {
   instanceId: string;
   partyId: string | null;
   ownerPlayerId: string;
+  participantCount: number;
+  isSolo: boolean;
   wave: number;
   enemiesTotal: number;
   isBossWave: boolean;
@@ -1461,6 +1492,9 @@ export class GameWorld {
         return;
       case 'choose_subclass':
         this.handleChooseSubClass(sp, msg.subClass, nowMs);
+        return;
+      case 'respec_subclass':
+        this.handleRespecSubClass(sp, msg.subClass, nowMs);
         return;
       case 'interact_npc':
         this.handleInteractNpc(sp, msg.npcId, nowMs);
@@ -3598,9 +3632,19 @@ export class GameWorld {
 
       // Apply elemental primers when not consumed by a detonation on this hit
       if (!triggeredCombo && mon.hp > 0) {
-        if (isFire) mon.burningUntil = Math.max(mon.burningUntil ?? 0, nowMs + 6000);
-        if (isFrost) mon.chilledUntil = Math.max(mon.chilledUntil ?? 0, nowMs + 6000);
-        if (isPoison) mon.poisonedUntil = Math.max(mon.poisonedUntil ?? 0, nowMs + 7000);
+        if (isFire) {
+          mon.burningUntil = Math.max(mon.burningUntil ?? 0, nowMs + 6000);
+          mon.burnSourcePlayerId = sp.state.id;
+          mon.burnDamage = Math.max(mon.burnDamage ?? 0, Math.max(6, Math.round(roll.damage * 0.14)));
+        }
+        if (isFrost) {
+          mon.chilledUntil = Math.max(mon.chilledUntil ?? 0, nowMs + 6000);
+        }
+        if (isPoison) {
+          mon.poisonedUntil = Math.max(mon.poisonedUntil ?? 0, nowMs + 7000);
+          mon.poisonSourcePlayerId = sp.state.id;
+          mon.poisonDamage = Math.max(mon.poisonDamage ?? 0, Math.max(6, Math.round(roll.damage * 0.12)));
+        }
       }
     }
 
@@ -3788,6 +3832,106 @@ export class GameWorld {
     mon.movePathUpdatedAt = 0;
     mon.rangedHoldGround = null;
     mon.returningToSpawn = false;
+    mon.chilledUntil = 0;
+    mon.burningUntil = 0;
+    mon.poisonedUntil = 0;
+    mon.lastStatusDotAt = 0;
+    mon.burnSourcePlayerId = null;
+    mon.burnDamage = 0;
+    mon.poisonSourcePlayerId = null;
+    mon.poisonDamage = 0;
+  }
+
+  private pickTieredEndgameRelic(tierLevel: number, classId: ClassId, classWeaponBias = 0.45): string {
+    if (tierLevel >= 30) {
+      const classWeapon =
+        classId === 'knight'
+          ? 'caldera_sunblade'
+          : classId === 'wizard'
+            ? 'caldera_emberstaff'
+            : 'caldera_ashbow';
+      const pool = [
+        'caldera_sunblade',
+        'caldera_emberstaff',
+        'caldera_ashbow',
+        'caldera_obsidian_plate',
+        'caldera_obsidian_helm',
+        'caldera_magma_greaves',
+        'caldera_cinder_gauntlets',
+        'caldera_ash_mantle',
+        'caldera_bulwark',
+        'caldera_heart_amulet',
+        'caldera_magma_band'
+      ];
+      return this.rng() < classWeaponBias ? classWeapon : pool[Math.floor(this.rng() * pool.length)];
+    }
+    if (tierLevel >= 22) {
+      const classWeapon =
+        classId === 'knight'
+          ? 'glacier_greatsword'
+          : classId === 'wizard'
+            ? 'glacier_longstaff'
+            : 'aurora_greatbow';
+      const pool = [
+        'glacier_greatsword',
+        'glacier_longstaff',
+        'aurora_greatbow',
+        'frostguard_helm',
+        'frostguard_boots',
+        'frostguard_gauntlets',
+        'frostcrown_mantle',
+        'glacial_aegis',
+        'frostheart_amulet',
+        'ascendant_signet'
+      ];
+      return this.rng() < classWeaponBias ? classWeapon : pool[Math.floor(this.rng() * pool.length)];
+    }
+    if (tierLevel >= 14) {
+      const classWeapon =
+        classId === 'knight'
+          ? 'scorpion_fang_blade'
+          : classId === 'wizard'
+            ? 'solaris_rod'
+            : 'dune_recurve';
+      const pool = [
+        'scorpion_fang_blade',
+        'solaris_rod',
+        'dune_recurve',
+        'sunsteel_plate',
+        'dune_sunhelm',
+        'dune_strider_boots',
+        'sunforged_bulwark',
+        'runic_grimoire',
+        'gale_quiver',
+        'desert_nomad_amulet',
+        'sunfire_amulet',
+        'vanguard_gauntlets',
+        'vanguard_cloak'
+      ];
+      return this.rng() < classWeaponBias ? classWeapon : pool[Math.floor(this.rng() * pool.length)];
+    }
+    const classWeapon =
+      classId === 'knight'
+        ? 'moonlit_claymore'
+        : classId === 'wizard'
+          ? 'archlich_scepter'
+          : 'eclipse_warbow';
+    const pool = [
+      'moonlit_claymore',
+      'archlich_scepter',
+      'eclipse_warbow',
+      'warden_plate',
+      'crown_of_embers',
+      'signet_of_lutik',
+      'starlight_mantle',
+      'astral_gloves',
+      'starlight_pendant',
+      'crypt_warden_cloak',
+      'crypt_gauntlets',
+      'vanguard_helm',
+      'vanguard_greaves'
+    ];
+    return this.rng() < classWeaponBias ? classWeapon : pool[Math.floor(this.rng() * pool.length)];
   }
 
   /**
@@ -4037,10 +4181,16 @@ export class GameWorld {
     const partyBonus = getPartyXpPoolMultiplier(recipients.length);
     const baseXpEach = (tpl.xpReward * riftXpScale * eliteXpScale * partyBonus) / recipients.length;
 
+    const isFrontierZone = FRONTIER_EXPEDITION_ZONES.has(zone.id);
     for (const member of recipients) {
       const guildBonuses = computeGuildBonuses(member.state.guildLevel ?? 0);
       const xpBuffMult = getPlayerXpMultiplier(member.state, nowMs);
-      const xpEach = Math.max(1, Math.round(baseXpEach * (1 + guildBonuses.combatXpBonus) * xpBuffMult));
+      const frontierDiaryXpMult =
+        isFrontierZone && hasDiaryPerk(member.state, 'dunes_desert_bounty') ? 1.15 : 1;
+      const xpEach = Math.max(
+        1,
+        Math.round(baseXpEach * (1 + guildBonuses.combatXpBonus) * xpBuffMult * frontierDiaryXpMult)
+      );
       const { leveledUp } = grantCharacterXp(member.state, xpEach);
       member.dirtySave = true;
       if (leveledUp) {
@@ -4118,6 +4268,8 @@ export class GameWorld {
     const bestiaryBonus = getBestiarySpeciesBonus(killer.state, mon.templateId);
     const hasGuildBanner = killer.state.buffs.some((b) => b.id === 'guild_sovereign_banner' && b.expiresAt > nowMs);
     const guildBannerGoldMult = hasGuildBanner ? 1 + GUILD_BANNER_GOLD_BONUS : 1;
+    const dunesGoldMult = hasDiaryPerk(killer.state, 'dunes_desert_bounty') ? 1.15 : 1;
+    const calderaDropLuckMult = hasDiaryPerk(killer.state, 'caldera_endgame_fortune') ? 1.2 : 1;
     const baseGold = tpl.goldMin + this.rng() * (tpl.goldMax - tpl.goldMin);
     const rawGoldDrop = Math.round(
       baseGold *
@@ -4126,7 +4278,8 @@ export class GameWorld {
         fortuneGoldScale *
         (1 + killerGuildBonuses.goldDropBonus) *
         bestiaryBonus.goldMult *
-        guildBannerGoldMult
+        guildBannerGoldMult *
+        dunesGoldMult
     );
     // Every combat monster always drops a small sum of gold even when no equipment drops!
     const goldDrop = mon.isTrainingDummy ? 0 : Math.max(1, rawGoldDrop);
@@ -4136,7 +4289,8 @@ export class GameWorld {
 
     let droppedEquipmentCount = 0;
     const maxEquipmentDrops = mon.isBoss ? 2 : 1;
-    const combinedDropLuckMult = (hasFortune ? 1.3 : 1) * bestiaryBonus.dropMult * (1 + killerGuildBonuses.dropLuckBonus);
+    const combinedDropLuckMult =
+      (hasFortune ? 1.3 : 1) * bestiaryBonus.dropMult * (1 + killerGuildBonuses.dropLuckBonus) * calderaDropLuckMult;
     for (const entry of tpl.drops) {
       const itemTpl = ITEM_TEMPLATES[entry.templateId];
       if (!itemTpl) continue;
@@ -4174,7 +4328,7 @@ export class GameWorld {
     // Elite Champion bonus gear (45% chance) + scroll chance
     if (mon.isElite && !mon.isBoss) {
       if (this.rng() < 0.45) {
-        const elitePool =
+        const bonusTpl =
           mon.level < FIRST_JOB_UNLOCK_LEVEL
             ? [
                 'gnarled_oak_branch',
@@ -4187,21 +4341,8 @@ export class GameWorld {
                 'iron_coif',
                 'strider_boots',
                 'signet_of_lutik'
-              ]
-            : [
-                'valen_greatsword',
-                'frostweave_spire',
-                'windrunner_longbow',
-                'warden_plate',
-                'crown_of_embers',
-                'signet_of_lutik',
-                'crypt_warden_cloak',
-                'crypt_gauntlets',
-                'starlight_mantle',
-                'astral_gloves',
-                'starlight_pendant'
-              ];
-        const bonusTpl = elitePool[Math.floor(this.rng() * elitePool.length)];
+              ][Math.floor(this.rng() * 10)]
+            : this.pickTieredEndgameRelic(mon.level, killer.state.classId, 0.35);
         const minRar = zone.rift && zone.rift.tierConfig.tier >= 4 ? 'rare' : 'uncommon';
         const rar = rollRarity(this.rng, minRar, 0.45 + fortuneLuckBoost);
         const gear = createItemInstance(bonusTpl, { id: generateId(), rarity: rar, rng: this.rng });
@@ -4979,6 +5120,125 @@ export class GameWorld {
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
+  private handleRespecSubClass(sp: ServerPlayer, subClass: SubClassId, nowMs: number): void {
+    const def = SUBCLASS_DEFS[subClass];
+    if (!def) return;
+    if (def.classId !== sp.state.classId) {
+      sp.send({
+        type: 'toast',
+        text: `${def.name} is a ${CLASS_DEFS[def.classId].name} specialization.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (getPlayerJobTier(sp.state) < 2 || !sp.state.subClass) {
+      sp.send({
+        type: 'toast',
+        text: `Reach Level ${SUBCLASS_UNLOCK_LEVEL} and advance to a 2nd Job first before respecializing.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const prevSubClass = sp.state.subClass;
+    if (prevSubClass === def.id) {
+      sp.send({ type: 'toast', text: `You are already a ${def.name}.`, tone: 'info' });
+      return;
+    }
+
+    const tomeItem = sp.state.inventory.find((i) => i.templateId === 'subclass_respec_scroll');
+    let paidLabel = '';
+    if (tomeItem) {
+      tomeItem.quantity -= 1;
+      if (tomeItem.quantity <= 0) {
+        sp.state.inventory = sp.state.inventory.filter((i) => i.id !== tomeItem.id);
+      }
+      paidLabel = 'Tome of Reawakening';
+    } else {
+      if (sp.state.gold < SUBCLASS_RESPEC_GOLD_COST) {
+        sp.send({
+          type: 'toast',
+          text: `Need a Tome of Reawakening or ${SUBCLASS_RESPEC_GOLD_COST.toLocaleString()}g to switch 2nd Job.`,
+          tone: 'warning'
+        });
+        return;
+      }
+      sp.state.gold -= SUBCLASS_RESPEC_GOLD_COST;
+      paidLabel = `${SUBCLASS_RESPEC_GOLD_COST.toLocaleString()}g`;
+    }
+
+    // Refund ability points invested exclusively in the previous 2nd Job's nodes
+    let refundedSp = 0;
+    const ranks = sp.state.skillRanks ?? {};
+    for (const node of Object.values(SKILL_NODE_MAP)) {
+      if (SKILL_BRANCH_MAP[node.branchId]?.requiredSubClass === prevSubClass) {
+        const pts = ranks[node.id] ?? 0;
+        if (pts > 0) {
+          refundedSp += pts;
+          delete ranks[node.id];
+        }
+      }
+    }
+    sp.state.skillRanks = ranks;
+    sp.state.unspentSp = (sp.state.unspentSp ?? 0) + refundedSp;
+
+    // Swap out old subclass spells on action bars for the new subclass's spells
+    const oldSpellIds = new Set(getSubClassSpells(prevSubClass).map((s) => s.id));
+    const newSpells = getSubClassSpells(def.id);
+    const bars = normalizeActionBars(sp.state);
+    let newSpellCursor = 0;
+    for (const bar of bars) {
+      for (let idx = 0; idx < bar.length; idx++) {
+        if (oldSpellIds.has(bar[idx])) {
+          bar[idx] = newSpells[newSpellCursor]?.id ?? '';
+          newSpellCursor += 1;
+        }
+      }
+    }
+    for (; newSpellCursor < newSpells.length; newSpellCursor++) {
+      const nextSpell = newSpells[newSpellCursor];
+      if (!nextSpell || bars.some((b) => b.includes(nextSpell.id))) continue;
+      for (const bar of bars) {
+        const emptyIdx = bar.findIndex((entry) => !entry);
+        if (emptyIdx !== -1) {
+          bar[emptyIdx] = nextSpell.id;
+          break;
+        }
+      }
+    }
+    sp.state.actionBars = bars;
+
+    // Update main attack if the hero had the previous 2nd-job main attack equipped
+    const prevDefaultBasic = getDefaultBasicAttackId(sp.state.classId, 2, prevSubClass);
+    if (!sp.state.basicAttackId || sp.state.basicAttackId === prevDefaultBasic) {
+      sp.state.basicAttackId = getDefaultBasicAttackId(sp.state.classId, 2, def.id);
+    }
+
+    sp.state.subClass = def.id;
+    syncEquippedFromActiveBar(sp.state);
+    this.recomputeVitals(sp.state, nowMs);
+    sp.state.hp = sp.state.maxHp;
+    sp.state.mp = sp.state.maxMp;
+    sp.dirtySave = true;
+
+    const zone = this.getZoneForPlayer(sp);
+    this.emitEffect(zone.id, {
+      kind: 'levelup',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: `RESPEC: ${def.name.toUpperCase()}!`,
+      color: def.color,
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Reawakened as ${def.name} (${paidLabel})!${refundedSp > 0 ? ` Refunded ${refundedSp} Ability Point${refundedSp === 1 ? '' : 's'}.` : ''}`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
   private handleUseItem(sp: ServerPlayer, itemId: string, nowMs: number): void {
     const item = sp.state.inventory.find((i) => i.id === itemId || i.templateId === itemId);
     if (!item || item.kind !== 'consumable') return;
@@ -4986,6 +5246,17 @@ export class GameWorld {
     if (!tpl) return;
 
     const zone = this.getZoneForPlayer(sp);
+
+    if (tpl.id === 'subclass_respec_scroll') {
+      const mentor = JOB_INSTRUCTOR_NPC_NAMES[sp.state.classId];
+      const hall = JOB_INSTRUCTOR_HALL_NAMES[sp.state.classId];
+      sp.send({
+        type: 'toast',
+        text: `Bring your Tome of Reawakening to ${mentor} in the ${hall} to switch your 2nd Job specialization!`,
+        tone: 'info'
+      });
+      return;
+    }
 
     if (tpl.id === 'town_return_scroll') {
       if (zone.id === TUTORIAL_ISLAND_ZONE_ID) {
@@ -5079,6 +5350,30 @@ export class GameWorld {
       });
       sp.send({ type: 'toast', text: `Ability Tree Reset! ${refunded} Ability Points refunded.`, tone: 'success' });
       return;
+    }
+
+    if (tpl.cleanseDebuffs) {
+      sp.state.buffs = sp.state.buffs.filter((b) => b.kind !== 'debuff' && b.id !== 'buff_purity_ward' && b.expiresAt > nowMs);
+      sp.state.buffs.push({
+        id: 'buff_purity_ward',
+        name: 'Purity Ward',
+        kind: 'buff',
+        expiresAt: nowMs + 3000,
+        icon: tpl.id,
+        iconKey: 'shield',
+        description: 'Immune to Poison, Burn, and Chill for 3s.',
+        sourceName: tpl.name
+      });
+      this.emitEffect(zone.id, {
+        kind: 'heal',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: 'CLEANSED!',
+        color: '#67e8f9',
+        timestamp: nowMs
+      });
     }
 
     if (tpl.healHp) {
@@ -8703,11 +8998,17 @@ export class GameWorld {
       this.consumeMaterial(sp.state, ing.templateId, ing.quantity * maxCraftable);
     }
 
+    const smithStats = computePlayerStats(sp.state, nowMs);
     const perCraftQty = recipe.outputQuantity ?? 1;
     let bonusBars = 0;
     if (recipe.category === 'smelt' && hasDiaryPerk(sp.state, 'ironpeak_double_bars')) {
       for (let i = 0; i < maxCraftable; i++) {
         if (this.rng() < 0.2) bonusBars += 1;
+      }
+    }
+    if (outTpl.stackable && smithStats.doubleGatherChance > 0) {
+      for (let i = 0; i < maxCraftable; i++) {
+        if (this.rng() < smithStats.doubleGatherChance) bonusBars += perCraftQty;
       }
     }
     const totalProduced = perCraftQty * maxCraftable + bonusBars;
@@ -8735,10 +9036,10 @@ export class GameWorld {
       }
     }
 
-    const smithStats = computePlayerStats(sp.state, nowMs);
     const totalXp = Math.round(recipe.xp * maxCraftable * smithStats.gatherXpMultiplier);
     this.grantLifeSkillXp(sp, zone, 'smithing', totalXp, nowMs);
     this.incrementDiaryStat(sp.state, 'barsSmithed', totalProduced);
+    this.tryRollPetDrop(sp, zone, 'forge_sprite', Math.min(0.35, PET_DROP_CHANCES.smithing * maxCraftable), nowMs);
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -8751,7 +9052,7 @@ export class GameWorld {
       color: '#f472b6',
       timestamp: nowMs
     });
-    const bonusSuffix = bonusBars > 0 ? ` (+${bonusBars} Diary Bonus!)` : '';
+    const bonusSuffix = bonusBars > 0 ? ` (+${bonusBars} Bonus!)` : '';
     sp.send({
       type: 'toast',
       text: `${recipe.category === 'smelt' ? 'Smelted' : 'Forged'} ${totalProduced}× ${outTpl.name}${forgedAspectText}${bonusSuffix}! (+${totalXp} Smithing XP)`,
@@ -8831,8 +9132,15 @@ export class GameWorld {
       this.consumeMaterial(sp.state, ing.templateId, ing.quantity * maxCraftable);
     }
 
+    const brewStats = computePlayerStats(sp.state, nowMs);
     const perCraftQty = recipe.outputQuantity ?? 1;
-    const totalProduced = perCraftQty * maxCraftable;
+    let bonusVials = 0;
+    if (brewStats.doubleGatherChance > 0) {
+      for (let i = 0; i < maxCraftable; i++) {
+        if (this.rng() < brewStats.doubleGatherChance) bonusVials += perCraftQty;
+      }
+    }
+    const totalProduced = perCraftQty * maxCraftable + bonusVials;
     const inst = createItemInstance(recipe.outputTemplateId, {
       id: generateId(),
       quantity: totalProduced,
@@ -8840,10 +9148,10 @@ export class GameWorld {
     });
     this.addItemToInventory(sp.state, inst);
 
-    const brewStats = computePlayerStats(sp.state, nowMs);
     const totalXp = Math.round(recipe.xp * maxCraftable * brewStats.gatherXpMultiplier);
     this.grantLifeSkillXp(sp, zone, 'herblore', totalXp, nowMs);
     this.incrementDiaryStat(sp.state, 'elixirsBrewed', totalProduced);
+    this.tryRollPetDrop(sp, zone, 'dewdrop_frog', Math.min(0.35, PET_DROP_CHANCES.herblore * maxCraftable), nowMs);
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -8935,8 +9243,15 @@ export class GameWorld {
       this.consumeMaterial(sp.state, ing.templateId, ing.quantity * maxCraftable);
     }
 
+    const rcStats = computePlayerStats(sp.state, nowMs);
     const perCraftQty = recipe.outputQuantity ?? 1;
-    const totalProduced = perCraftQty * maxCraftable;
+    let bonusRunes = 0;
+    if (rcStats.doubleGatherChance > 0) {
+      for (let i = 0; i < maxCraftable; i++) {
+        if (this.rng() < rcStats.doubleGatherChance) bonusRunes += perCraftQty;
+      }
+    }
+    const totalProduced = perCraftQty * maxCraftable + bonusRunes;
     const inst = createItemInstance(recipe.outputTemplateId, {
       id: generateId(),
       quantity: totalProduced,
@@ -8944,10 +9259,10 @@ export class GameWorld {
     });
     this.addItemToInventory(sp.state, inst);
 
-    const rcStats = computePlayerStats(sp.state, nowMs);
     const totalXp = Math.round(recipe.xp * maxCraftable * rcStats.gatherXpMultiplier);
     this.grantLifeSkillXp(sp, zone, 'runecrafting', totalXp, nowMs);
     this.incrementDiaryStat(sp.state, 'runesCrafted', totalProduced);
+    this.tryRollPetDrop(sp, zone, 'rune_owl', Math.min(0.35, PET_DROP_CHANCES.runecrafting * maxCraftable), nowMs);
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -10088,6 +10403,7 @@ export class GameWorld {
         instanceId,
         partyId: sp.state.partyId,
         ownerPlayerId: sp.state.id,
+        participantCount: participants.length,
         stageIndex: 0,
         progress: 0,
         expiresAt: nowMs + def.durationMs,
@@ -10102,8 +10418,9 @@ export class GameWorld {
       trial: null
     };
 
+    const pqGroupHpScale = getGroupHpMultiplier(participants.length);
     for (const spawn of def.stages[0].spawns) {
-      this.spawnMonsterInZone(runtime, spawn.templateId, spawn.x, spawn.y);
+      this.spawnMonsterInZone(runtime, spawn.templateId, spawn.x, spawn.y, { hpScale: pqGroupHpScale });
     }
 
     this.zones.set(instanceId, runtime);
@@ -10154,8 +10471,9 @@ export class GameWorld {
       zone.pq.runeHint = `${initialMatches} of ${zone.obelisks.length} runes aligned! Tap plates to cycle.`;
     }
 
+    const pqGroupHpScale = getGroupHpMultiplier(zone.pq.participantCount);
     for (const sp of nextStage.spawns) {
-      this.spawnMonsterInZone(zone, sp.templateId, sp.x, sp.y);
+      this.spawnMonsterInZone(zone, sp.templateId, sp.x, sp.y, { hpScale: pqGroupHpScale });
     }
 
     this.broadcastZoneToast(zone.id, `${nextStage.title}: ${nextStage.objectiveText}`, 'success');
@@ -10174,7 +10492,7 @@ export class GameWorld {
     zone.pq.bonusRoomActive = true;
     zone.pq.returnAt = nowMs + 45_000;
 
-    // Spawn 6 MapleStory-style 45s Bonus Treasure Room Golden Chests!
+    // Spawn 6 45s Bonus Treasure Room Golden Chests!
     const chestCoords: Array<[number, number]> = [
       [6, 5],
       [15, 5],
@@ -10191,14 +10509,18 @@ export class GameWorld {
       label: `Golden Vault Chest #${idx + 1}`
     }));
 
-    const relicPool = ['moonlit_claymore', 'archlich_scepter', 'eclipse_warbow', 'warden_plate', 'crown_of_embers', 'signet_of_lutik'];
+    const pqTierLevel = zone.pq.def.minLevel;
 
     for (const sp of this.players.values()) {
       if (sp.state.zoneId !== zone.id) continue;
 
       const { leveledUp } = grantCharacterXp(sp.state, zone.pq.def.rewardXp);
       sp.state.gold += zone.pq.def.rewardGold;
-      const stones = createItemInstance('starlight_stone', { id: generateId(), quantity: zone.pq.def.rewardStones });
+      const bonusStone = hasDiaryPerk(sp.state, 'caldera_endgame_fortune') ? 1 : 0;
+      const stones = createItemInstance('starlight_stone', {
+        id: generateId(),
+        quantity: zone.pq.def.rewardStones + bonusStone
+      });
       const stonesAdded = this.addItemToInventory(sp.state, stones);
       if (!stonesAdded) {
         this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: stones, rarity: stones.rarity, label: stones.name }, nowMs);
@@ -10211,15 +10533,10 @@ export class GameWorld {
         this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: tokens, rarity: tokens.rarity, label: tokens.name }, nowMs);
       }
 
-      const classWeapon =
-        sp.state.classId === 'knight'
-          ? 'moonlit_claymore'
-          : sp.state.classId === 'wizard'
-            ? 'archlich_scepter'
-            : 'eclipse_warbow';
-      const chosenTemplate = this.rng() < 0.55 ? classWeapon : relicPool[Math.floor(this.rng() * relicPool.length)];
+      const chosenTemplate = this.pickTieredEndgameRelic(pqTierLevel, sp.state.classId, 0.55);
       const relicRarity = rollRarity(this.rng, zone.pq.def.guaranteedMinRarity, 0.9);
       const relic = createItemInstance(chosenTemplate, { id: generateId(), rarity: relicRarity, rng: this.rng });
+      recordCollectionLogItem(sp.state, relic.templateId);
       const relicAdded = this.addItemToInventory(sp.state, relic);
       if (!relicAdded) {
         this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: relic, rarity: relic.rarity, label: relic.name }, nowMs);
@@ -10411,6 +10728,7 @@ export class GameWorld {
         roomsCount: gen.rooms.length,
         partyId: sp.state.partyId,
         ownerPlayerId: sp.state.id,
+        participantCount: participants.length,
         kills: 0,
         killsRequired: gen.killsRequired,
         bossDefeated: false,
@@ -10423,12 +10741,13 @@ export class GameWorld {
       trial: null
     };
 
+    const riftGroupHpScale = getGroupHpMultiplier(participants.length);
     for (const spawn of gen.spawns) {
       this.spawnMonsterInZone(runtime, spawn.templateId, spawn.x, spawn.y, {
         isElite: spawn.isElite,
         affixes: spawn.affixes,
         isTreasureGoblin: spawn.isTreasureGoblin,
-        hpScale: gen.tierConfig.hpScale,
+        hpScale: Number((gen.tierConfig.hpScale * riftGroupHpScale).toFixed(2)),
         atkScale: gen.tierConfig.atkScale
       });
     }
@@ -10467,20 +10786,6 @@ export class GameWorld {
     zone.rift.returnAt = nowMs + 12_000;
     const cfg = zone.rift.tierConfig;
 
-    const riftRelicPool = [
-      'moonlit_claymore',
-      'archlich_scepter',
-      'eclipse_warbow',
-      'warden_plate',
-      'crown_of_embers',
-      'signet_of_lutik',
-      'starlight_mantle',
-      'astral_gloves',
-      'starlight_pendant',
-      'crypt_warden_cloak',
-      'crypt_gauntlets'
-    ];
-
     for (const sp of this.players.values()) {
       if (sp.state.zoneId !== zone.id) continue;
 
@@ -10491,7 +10796,11 @@ export class GameWorld {
       const { leveledUp } = grantCharacterXp(sp.state, cfg.rewardXp);
       sp.state.gold += cfg.rewardGold;
 
-      const stones = createItemInstance('starlight_stone', { id: generateId(), quantity: cfg.rewardStones });
+      const bonusStone = hasDiaryPerk(sp.state, 'caldera_endgame_fortune') ? 1 : 0;
+      const stones = createItemInstance('starlight_stone', {
+        id: generateId(),
+        quantity: cfg.rewardStones + bonusStone
+      });
       if (!this.addItemToInventory(sp.state, stones)) {
         this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: stones, rarity: stones.rarity, label: stones.name }, nowMs);
       }
@@ -10507,16 +10816,11 @@ export class GameWorld {
         this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: scroll, rarity: scroll.rarity, label: scroll.name }, nowMs);
       }
 
-      const classWeapon =
-        sp.state.classId === 'knight'
-          ? 'moonlit_claymore'
-          : sp.state.classId === 'wizard'
-            ? 'archlich_scepter'
-            : 'eclipse_warbow';
-      const chosenTpl = this.rng() < 0.45 ? classWeapon : riftRelicPool[Math.floor(this.rng() * riftRelicPool.length)];
+      const chosenTpl = this.pickTieredEndgameRelic(cfg.recommendedLevel, sp.state.classId, 0.45);
       const minRar = cfg.minRewardRarity;
       const rar = rollRarity(this.rng, minRar, 0.8 + cfg.tier * 0.2);
       const relic = createItemInstance(chosenTpl, { id: generateId(), rarity: rar, rng: this.rng });
+      recordCollectionLogItem(sp.state, relic.templateId);
       if (!this.addItemToInventory(sp.state, relic)) {
         this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: relic, rarity: relic.rarity, label: relic.name }, nowMs);
       }
@@ -13540,10 +13844,67 @@ export class GameWorld {
         continue;
       }
 
+      if (!mon.isTrainingDummy) {
+        const burnActive = (mon.burningUntil ?? 0) > nowMs;
+        const poisonActive = (mon.poisonedUntil ?? 0) > nowMs;
+        if ((burnActive || poisonActive) && nowMs - (mon.lastStatusDotAt ?? 0) >= 1000) {
+          mon.lastStatusDotAt = nowMs;
+          let dotKiller: ServerPlayer | undefined;
+          if (burnActive && mon.hp > 0) {
+            const dmg = Math.max(4, mon.burnDamage ?? Math.round(6 + mon.level * 1.1));
+            mon.hp = Math.max(0, mon.hp - dmg);
+            const src = mon.burnSourcePlayerId ? this.players.get(mon.burnSourcePlayerId) : undefined;
+            if (src && mon.isWorldBoss) this.recordWorldBossDamage(src, dmg);
+            if (src) dotKiller = src;
+            this.emitEffect(zone.id, {
+              kind: 'damage',
+              fromX: mon.x,
+              fromY: mon.y,
+              toX: mon.x,
+              toY: mon.y - 0.15,
+              value: dmg,
+              text: `${dmg} BURN`,
+              color: '#fb923c',
+              sourcePlayerId: src?.state.id,
+              sourceLabel: 'Burn DoT',
+              timestamp: nowMs
+            });
+          }
+          if (poisonActive && mon.hp > 0) {
+            const dmg = Math.max(4, mon.poisonDamage ?? Math.round(5 + mon.level * 1.0));
+            mon.hp = Math.max(0, mon.hp - dmg);
+            const src = mon.poisonSourcePlayerId ? this.players.get(mon.poisonSourcePlayerId) : undefined;
+            if (src && mon.isWorldBoss) this.recordWorldBossDamage(src, dmg);
+            if (src) dotKiller = src;
+            this.emitEffect(zone.id, {
+              kind: 'damage',
+              fromX: mon.x,
+              fromY: mon.y,
+              toX: mon.x,
+              toY: mon.y + 0.12,
+              value: dmg,
+              text: `${dmg} POISON`,
+              color: '#4ade80',
+              sourcePlayerId: src?.state.id,
+              sourceLabel: 'Poison DoT',
+              timestamp: nowMs
+            });
+          }
+          if (mon.hp <= 0) {
+            const fallback = dotKiller ?? aliveZonePlayers[0];
+            if (fallback) {
+              this.handleMonsterDeath(fallback, zone, mon, nowMs);
+            }
+            continue;
+          }
+        }
+      }
+
       const isHaste = Boolean(mon.affixes?.includes('haste'));
+      const isChilled = (mon.chilledUntil ?? 0) > nowMs;
       const hasteFactor = isHaste ? 0.68 : 1;
-      const walkSpeed = getMonsterWalkSpeed(tpl, isHaste);
-      const effAtkCooldown = Math.max(450, Math.round(tpl.attackCooldownMs * hasteFactor));
+      const walkSpeed = getMonsterWalkSpeed(tpl, isHaste) * (isChilled ? 0.65 : 1);
+      const effAtkCooldown = Math.max(450, Math.round(tpl.attackCooldownMs * hasteFactor * (isChilled ? 1.2 : 1)));
       const scaledBaseAtk = Math.round(tpl.attack * (mon.atkScale ?? 1));
 
       if (mon.telegraph && nowMs >= mon.telegraph.triggersAt) {
@@ -14324,9 +14685,17 @@ export class GameWorld {
     nowMs: number
   ): void {
     if (mon.isTrainingDummy) return;
+    if (sp.state.buffs.some((b) => b.id === 'buff_purity_ward' && b.expiresAt > nowMs)) return;
     let debuff: ActiveBuff | null = null;
 
-    if (mon.templateId === 'briar_spider' || (mon.templateId === 'emerald_slime' && this.rng() < 0.5) || (mon.templateId === 'goblin_scout' && this.rng() < 0.45)) {
+    if (
+      mon.templateId === 'briar_spider' ||
+      mon.templateId === 'dune_scorpion' ||
+      mon.templateId === 'wb_blightwood_elder' ||
+      (mon.templateId === 'mirage_stalker' && this.rng() < 0.45) ||
+      (mon.templateId === 'emerald_slime' && this.rng() < 0.5) ||
+      (mon.templateId === 'goblin_scout' && this.rng() < 0.45)
+    ) {
       const tickDmg = Math.max(4, Math.round(4 + mon.level * 0.7));
       debuff = {
         id: 'debuff_poison',
@@ -14340,6 +14709,14 @@ export class GameWorld {
       };
     } else if (
       mon.templateId === 'ember_imp' ||
+      mon.templateId === 'caldera_magma_hound' ||
+      mon.templateId === 'caldera_pyro_acolyte' ||
+      mon.templateId === 'caldera_infernal_behemoth' ||
+      mon.templateId === 'wb_ember_titan' ||
+      mon.templateId === 'wb_caldera_wyrm' ||
+      mon.templateId === 'obsidian_overlord_boss' ||
+      (mon.templateId === 'caldera_ash_sentinel' && this.rng() < 0.5) ||
+      (mon.templateId === 'pharaoh_archon_boss' && this.rng() < 0.5) ||
       mon.affixes?.includes('molten') ||
       (mon.templateId === 'iron_golem' && this.rng() < 0.5)
     ) {
@@ -14357,11 +14734,16 @@ export class GameWorld {
     } else if (
       mon.templateId === 'crypt_skeleton' ||
       mon.templateId === 'abyssal_archlich_boss' ||
+      mon.templateId === 'frost_berserker' ||
+      mon.templateId === 'glacier_wyrm' ||
+      mon.templateId === 'rime_knight' ||
+      mon.templateId === 'wb_glacier_leviathan' ||
+      (mon.templateId === 'frost_yeti' && this.rng() < 0.45) ||
       (mon.templateId === 'crypt_warden_boss' && this.rng() < 0.65)
     ) {
       debuff = {
         id: 'debuff_chill',
-        name: 'Crypt Chill',
+        name: 'Frostbite Chill',
         kind: 'debuff',
         expiresAt: nowMs + 5000,
         moveSpeedBonus: -0.25,
@@ -14968,6 +15350,22 @@ export class GameWorld {
         damage
       });
       this.progressDailyBounty(sp, 'boss_activity', 1);
+      // Dynamically scale World Boss max HP as additional contributors join the fight (preserving % HP)
+      if (this.worldBossDamage.size > 1 && this.worldBossZoneId && this.worldBossMonsterId) {
+        const wbZone = this.zones.get(this.worldBossZoneId);
+        const boss = wbZone?.monsters.get(this.worldBossMonsterId);
+        if (boss && boss.hp > 0) {
+          const baseMax = boss.worldBossBaseMaxHp ?? boss.maxHp;
+          boss.worldBossBaseMaxHp = baseMax;
+          const mult = Math.min(4.0, 1 + (this.worldBossDamage.size - 1) * 0.35);
+          const nextMax = Math.round(baseMax * mult);
+          if (nextMax > boss.maxHp) {
+            const hpRatio = Math.max(0.01, Math.min(1, boss.hp / Math.max(1, boss.maxHp)));
+            boss.maxHp = nextMax;
+            boss.hp = Math.max(1, Math.round(nextMax * hpRatio));
+          }
+        }
+      }
     }
   }
 
@@ -15016,6 +15414,7 @@ export class GameWorld {
       customName: entry.name
     });
     if (!spawned) return null;
+    spawned.worldBossBaseMaxHp = spawned.maxHp;
     this.worldBossState = 'active';
     this.worldBossStartsAt = nowMs;
     this.worldBossExpiresAt = nowMs + WORLD_BOSS_DURATION_MS;
@@ -15100,22 +15499,6 @@ export class GameWorld {
     }
 
     const ranked = Array.from(this.worldBossDamage.values()).sort((a, b) => b.damage - a.damage);
-    const relicPool = [
-      'moonlit_claymore',
-      'archlich_scepter',
-      'eclipse_warbow',
-      'warden_plate',
-      'crown_of_embers',
-      'signet_of_lutik',
-      'starlight_mantle',
-      'astral_gloves',
-      'starlight_pendant',
-      'scorpion_fang_blade',
-      'sunfire_amulet',
-      'glacier_longstaff',
-      'aurora_greatbow',
-      'frostcrown_mantle'
-    ];
 
     for (let idx = 0; idx < ranked.length; idx++) {
       const contrib = ranked[idx];
@@ -15142,7 +15525,11 @@ export class GameWorld {
         });
       }
 
-      const stones = createItemInstance('starlight_stone', { id: generateId(), quantity: rank <= 3 ? 3 : 2 });
+      const bonusStone = hasDiaryPerk(contribSp.state, 'caldera_endgame_fortune') ? 1 : 0;
+      const stones = createItemInstance('starlight_stone', {
+        id: generateId(),
+        quantity: (rank <= 3 ? 3 : 2) + bonusStone
+      });
       if (!this.addItemToInventory(contribSp.state, stones)) {
         this.spawnGroundLoot(
           contribZone,
@@ -15153,7 +15540,7 @@ export class GameWorld {
         );
       }
 
-      const chosenTplId = relicPool[Math.floor(this.rng() * relicPool.length)] ?? 'signet_of_lutik';
+      const chosenTplId = this.pickTieredEndgameRelic(entry.level, contribSp.state.classId, 0.4);
       const minRarity = rank <= 3 ? 'epic' : 'rare';
       const rar = rollRarity(this.rng, minRarity, 0.7);
       const relic = createItemInstance(chosenTplId, { id: generateId(), rarity: rar, rng: this.rng });
@@ -15883,6 +16270,8 @@ export class GameWorld {
         instanceId,
         partyId: sp.state.partyId,
         ownerPlayerId: sp.state.id,
+        participantCount: participants.length,
+        isSolo: participants.length === 1,
         wave: 0,
         enemiesTotal: 0,
         isBossWave: false,
@@ -15944,12 +16333,13 @@ export class GameWorld {
     zone.trial.waveExpiresAt = nowMs + TRIAL_WAVE_TIME_LIMIT_MS;
     zone.trial.nextWaveAt = null;
 
+    const trialGroupHpScale = getGroupHpMultiplier(zone.trial.participantCount);
     for (const spawn of cfg.spawns) {
       this.spawnMonsterInZone(zone, spawn.templateId, spawn.x, spawn.y, {
         isElite: spawn.isElite,
         isBoss: spawn.isBoss,
         affixes: spawn.affixes,
-        hpScale: spawn.hpScale,
+        hpScale: Number((spawn.hpScale * trialGroupHpScale).toFixed(2)),
         atkScale: spawn.atkScale
       });
     }
@@ -15974,18 +16364,7 @@ export class GameWorld {
     zone.trial.nextWaveAt = nowMs + TRIAL_INTERMISSION_MS;
     zone.trial.waveExpiresAt = nowMs + TRIAL_INTERMISSION_MS + TRIAL_WAVE_TIME_LIMIT_MS;
 
-    const trialRelicPool = [
-      'moonlit_claymore',
-      'archlich_scepter',
-      'eclipse_warbow',
-      'warden_plate',
-      'crown_of_embers',
-      'signet_of_lutik',
-      'scorpion_fang_blade',
-      'sunfire_amulet',
-      'glacier_longstaff',
-      'aurora_greatbow'
-    ];
+    const waveTierLevel = Math.min(36, 8 + clearedWave * 2);
 
     for (const sp of this.players.values()) {
       if (sp.state.zoneId !== zone.id) continue;
@@ -15994,6 +16373,9 @@ export class GameWorld {
       const isNewBest = clearedWave > prevBest;
       if (isNewBest) {
         sp.state.bestTrialWave = clearedWave;
+      }
+      if (zone.trial.isSolo && clearedWave > (sp.state.bestSoloTrialWave ?? 0)) {
+        sp.state.bestSoloTrialWave = clearedWave;
       }
 
       // Award wave gold, XP, and a 25% HP/MP breather recovery between waves
@@ -16023,11 +16405,12 @@ export class GameWorld {
 
       // Boss waves drop Starlight Stones & guaranteed rare+ gear
       if (cfg.isBossWave) {
-        const stones = createItemInstance('starlight_stone', { id: generateId(), quantity: 2 });
+        const bonusStone = hasDiaryPerk(sp.state, 'caldera_endgame_fortune') ? 1 : 0;
+        const stones = createItemInstance('starlight_stone', { id: generateId(), quantity: 2 + bonusStone });
         if (!this.addItemToInventory(sp.state, stones)) {
-          this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: stones, rarity: 'uncommon', label: '2x Starlight Stone' }, nowMs);
+          this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: stones, rarity: 'uncommon', label: `${stones.quantity}x Starlight Stone` }, nowMs);
         }
-        const tplId = trialRelicPool[Math.floor(this.rng() * trialRelicPool.length)] ?? 'signet_of_lutik';
+        const tplId = this.pickTieredEndgameRelic(waveTierLevel, sp.state.classId, 0.45);
         const minRar = clearedWave >= 9 ? 'epic' : 'rare';
         const rar = rollRarity(this.rng, minRar, 0.55);
         const gear = createItemInstance(tplId, { id: generateId(), rarity: rar, rng: this.rng });

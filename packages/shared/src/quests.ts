@@ -1017,6 +1017,308 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     completionSummary:
       'You conquered the Sunscorched Dunes and Frostpeak Summit in the Second Job Trial, earning the Epic Ascendant Mastery Signet!'
+  },
+  quest_goblin_raiders: {
+    id: 'quest_goblin_raiders',
+    order: 10,
+    name: 'Raiders of the Outpost',
+    category: 'combat',
+    difficulty: 'intermediate',
+    questPoints: 2,
+    startNpcId: 'npc_slayer',
+    startNpcName: 'Vex the Slayer Master',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven — Slayer Lodge (East Square)',
+    startHint: 'Speak to Vex the Slayer Master in Valenhold Haven at Level 10+.',
+    shortSummary:
+      'Push into Goblin Outpost beyond Briarwood Thicket and drive back the cutthroat warband threatening trade caravans.',
+    requirements: { minLevel: 10 },
+    acceptDialogue: {
+      greeting:
+        'Now that you have reached First Job strength, Goblin Cutthroats are fortifying the Outpost east of Briarwood Thicket. March in and clear 6 raiders so trade routes stay open!',
+      acceptLabel: 'Accept: Raiders of the Outpost',
+      acceptedReply: 'Sharp blades, hero! Clear 6 foes inside Goblin Outpost and report back to me.'
+    },
+    stages: [
+      {
+        id: 'clear_outpost',
+        journalEntry: 'Vex asked me to travel to Goblin Outpost and defeat 6 raiders.',
+        objectiveLabel: 'Defeat 6 monsters in Goblin Outpost',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'goblin_outpost',
+          count: 6,
+          targetName: 'Goblin Outpost Foes'
+        }
+      },
+      {
+        id: 'report_vex_outpost',
+        journalEntry: 'The Goblin Outpost raiders are scattered. I should report back to Vex in Valenhold.',
+        objectiveLabel: 'Return to Vex the Slayer Master in Valenhold',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_slayer',
+          buttonLabel: '[Quest] Report Goblin Outpost cleared',
+          npcReply: 'Clean work! Take this Vanguard Helm and gold bounty — you are ready for deeper dungeons.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 420,
+      xp: 950,
+      items: [
+        { templateId: 'vanguard_helm', quantity: 1 },
+        { templateId: 'greater_health_potion', quantity: 3 }
+      ],
+      summaryLines: ['2 Quest Points & 950 Hero XP', 'Lv.10 Vanguard Crested Helm', '3× Greater Crimson Potion & 420 Gold']
+    },
+    completionSummary: 'You broke the Goblin Outpost raid and claimed a Vanguard Crested Helm!'
+  },
+  quest_catacomb_seals: {
+    id: 'quest_catacomb_seals',
+    order: 11,
+    name: 'Seals of the Sunken Catacombs',
+    category: 'combat',
+    difficulty: 'intermediate',
+    questPoints: 2,
+    startNpcId: 'npc_healer',
+    startNpcName: 'Sister Elara',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven — Sanctuary Fountain',
+    startHint: 'Speak to Sister Elara beside Valenhold Fountain at Level 13+.',
+    shortSummary:
+      'Descend into the Sunken Catacombs beneath Ashen Ruins to quiet restless skeletons and bone archers.',
+    requirements: { minLevel: 13 },
+    acceptDialogue: {
+      greeting:
+        'A cold tremor rises from the Sunken Catacombs beyond Ashen Ruins. Ancient wards keeping the dead at peace are fraying. Please put 8 undead foes to rest so I can reconsecrate the seals!',
+      acceptLabel: 'Accept: Seals of the Sunken Catacombs',
+      acceptedReply: 'Walk in the light. Banish 8 foes in Sunken Catacombs and return safely.'
+    },
+    stages: [
+      {
+        id: 'purge_catacombs',
+        journalEntry: 'Sister Elara asked me to defeat 8 undead foes inside Sunken Catacombs.',
+        objectiveLabel: 'Defeat 8 monsters in Sunken Catacombs',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'sunken_catacombs',
+          count: 8,
+          targetName: 'Sunken Catacombs Foes'
+        }
+      },
+      {
+        id: 'return_elara_catacombs',
+        journalEntry: 'The Catacombs grow quiet again. I should return to Sister Elara in Valenhold.',
+        objectiveLabel: 'Return to Sister Elara in Valenhold',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_healer',
+          buttonLabel: '[Quest] Report the Catacombs quieted',
+          npcReply: 'Bless you, traveler. Take these Cleanse Draughts and a Nomad Wayfarer Amulet for the road south!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 580,
+      xp: 1450,
+      items: [
+        { templateId: 'desert_nomad_amulet', quantity: 1 },
+        { templateId: 'cleanse_draught', quantity: 4 }
+      ],
+      summaryLines: ['2 Quest Points & 1,450 Hero XP', 'Rare Lv.14 Nomad Wayfarer Amulet', '4× Purity Cleanse Draught & 580 Gold']
+    },
+    completionSummary: 'You restored the wards of Sunken Catacombs and received the Nomad Wayfarer Amulet!'
+  },
+  quest_canyon_mirage: {
+    id: 'quest_canyon_mirage',
+    order: 12,
+    name: 'Echoes of Mirage Canyon',
+    category: 'exploration',
+    difficulty: 'experienced',
+    questPoints: 2,
+    startNpcId: 'npc_zahra',
+    startNpcName: 'Nomad Sage Zahra',
+    startZoneId: 'sunscorched_dunes',
+    startLocationHint: 'Sunscorched Dunes — Desert Oasis Camp',
+    startHint: 'Visit Nomad Sage Zahra in Sunscorched Dunes at Level 18+.',
+    shortSummary:
+      'Venture deeper from Sunscorched Dunes into Mirage Canyon to quell Sand Djinns and mirage stalkers.',
+    requirements: { minLevel: 18 },
+    acceptDialogue: {
+      greeting:
+        'The shimmering cliffs of Mirage Canyon hide furious Sand Djinns whipping dust storms toward our oasis. Cross into Mirage Canyon and defeat 8 enemies there before the mirage swallows our trail markers!',
+      acceptLabel: 'Accept: Echoes of Mirage Canyon',
+      acceptedReply: 'Keep water and Cleanse Draughts close! Defeat 8 foes in Mirage Canyon and return to me.'
+    },
+    stages: [
+      {
+        id: 'clear_mirage_canyon',
+        journalEntry: 'Nomad Sage Zahra asked me to defeat 8 foes inside Mirage Canyon.',
+        objectiveLabel: 'Defeat 8 monsters in Mirage Canyon',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'mirage_canyon',
+          count: 8,
+          targetName: 'Mirage Canyon Foes'
+        }
+      },
+      {
+        id: 'return_zahra_canyon',
+        journalEntry: 'The dust storms in Mirage Canyon have calmed. I should return to Nomad Sage Zahra.',
+        objectiveLabel: 'Return to Nomad Sage Zahra in Sunscorched Dunes',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_zahra',
+          buttonLabel: '[Quest] Report Mirage Canyon pacified',
+          npcReply: 'May the desert stars guard you! Wear these Mirage Strider Boots with honor.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 840,
+      xp: 2400,
+      items: [
+        { templateId: 'dune_strider_boots', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 3 }
+      ],
+      summaryLines: ['2 Quest Points & 2,400 Hero XP', 'Rare Lv.18 Mirage Strider Boots', '3× Starlight Stone & 840 Gold']
+    },
+    completionSummary: 'You pacified Mirage Canyon and earned the Mirage Strider Boots!'
+  },
+  quest_glacier_watch: {
+    id: 'quest_glacier_watch',
+    order: 13,
+    name: 'Watch on Glacier Ridge',
+    category: 'exploration',
+    difficulty: 'experienced',
+    questPoints: 2,
+    startNpcId: 'npc_pq',
+    startNpcName: 'Lyra the Gatekeeper',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven — North Gatehouse',
+    startHint: 'Speak to Lyra the Gatekeeper in Valenhold Haven at Level 23+.',
+    shortSummary:
+      'Scout the frozen pass of Glacier Ridge before the Obsidian Caldera gate and thin out the Rime Knights.',
+    requirements: { minLevel: 23 },
+    acceptDialogue: {
+      greeting:
+        'Our scouts report Rime Knights and Glacier Wyrms blocking the high pass on Glacier Ridge leading to Obsidian Caldera. Climb past Frostpeak Summit onto Glacier Ridge and defeat 8 alpine veterans!',
+      acceptLabel: 'Accept: Watch on Glacier Ridge',
+      acceptedReply: 'Bundle up! Defeat 8 monsters on Glacier Ridge and return to me in Valenhold.'
+    },
+    stages: [
+      {
+        id: 'clear_glacier_ridge',
+        journalEntry: 'Lyra asked me to defeat 8 monsters along Glacier Ridge.',
+        objectiveLabel: 'Defeat 8 monsters in Glacier Ridge',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'glacier_ridge',
+          count: 8,
+          targetName: 'Glacier Ridge Foes'
+        }
+      },
+      {
+        id: 'return_lyra_glacier',
+        journalEntry: 'The Glacier Ridge pass is open! I should return to Lyra the Gatekeeper in Valenhold.',
+        objectiveLabel: 'Return to Lyra the Gatekeeper in Valenhold',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_pq',
+          buttonLabel: '[Quest] Report Glacier Ridge secured',
+          npcReply: 'Outstanding! Take these Frostguard War-Gauntlets — the road to Obsidian Caldera is now open to you.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 1150,
+      xp: 3600,
+      items: [
+        { templateId: 'frostguard_gauntlets', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 4 }
+      ],
+      summaryLines: ['2 Quest Points & 3,600 Hero XP', 'Epic Lv.24 Frostguard War-Gauntlets', '4× Starlight Stone & 1,150 Gold']
+    },
+    completionSummary: 'You broke through Glacier Ridge and earned the Epic Frostguard War-Gauntlets!'
+  },
+  quest_caldera_reckoning: {
+    id: 'quest_caldera_reckoning',
+    order: 14,
+    name: 'Reckoning of the Obsidian Caldera',
+    category: 'story',
+    difficulty: 'master',
+    questPoints: 3,
+    startNpcId: 'npc_slayer',
+    startNpcName: 'Vex the Slayer Master',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven — Slayer Lodge (East Square)',
+    startHint: 'Speak to Vex the Slayer Master in Valenhold Haven at Level 30+.',
+    shortSummary:
+      "Lead a 2nd-Job assault across Obsidian Caldera and into Caldera Core to shatter Ignis's volcanic vanguard.",
+    requirements: { minLevel: 30 },
+    acceptDialogue: {
+      greeting:
+        "You stand among Valenhold's finest. Beyond Glacier Ridge lies Obsidian Caldera — and deeper still, the searing Caldera Core. Slay 8 volcanic foes in Obsidian Caldera, then defeat 6 defenders in Caldera Core!",
+      acceptLabel: 'Accept: Reckoning of the Obsidian Caldera',
+      acceptedReply: 'Bring Supreme Potions and Cleanse Draughts! Break the Caldera vanguard and claim a Sovereign relic.'
+    },
+    stages: [
+      {
+        id: 'caldera_outer',
+        journalEntry: 'Vex challenged me to defeat 8 volcanic foes in Obsidian Caldera.',
+        objectiveLabel: 'Defeat 8 monsters in Obsidian Caldera',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'obsidian_caldera',
+          count: 8,
+          targetName: 'Obsidian Caldera Foes'
+        }
+      },
+      {
+        id: 'caldera_inner',
+        journalEntry: 'Now I must enter Caldera Core to the east and defeat 6 volcanic guardians.',
+        objectiveLabel: 'Defeat 6 monsters in Caldera Core',
+        objective: {
+          kind: 'kill_monster',
+          zoneId: 'caldera_core',
+          count: 6,
+          targetName: 'Caldera Core Foes'
+        }
+      },
+      {
+        id: 'return_vex_caldera',
+        journalEntry: 'The Caldera vanguard is broken! I should return to Vex the Slayer Master in Valenhold.',
+        objectiveLabel: 'Return to Vex the Slayer Master in Valenhold',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_slayer',
+          buttonLabel: '[Quest] Claim the Ashfire Sovereign Mantle',
+          npcReply: 'Legendary! Few return from Caldera Core unscathed. Wear this Ashfire Sovereign Mantle — you have earned it!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 2400,
+      xp: 7200,
+      items: [
+        { templateId: 'caldera_ash_mantle', quantity: 1 },
+        { templateId: 'subclass_respec_scroll', quantity: 1 },
+        { templateId: 'safe_charm', quantity: 2 }
+      ],
+      summaryLines: [
+        '3 Quest Points & 7,200 Hero XP',
+        'Epic Lv.30 Ashfire Sovereign Mantle (Caldera Sovereign Set)',
+        '1× Tome of Reawakening (2nd Job Respec), 2× Warding Charm & 2,400 Gold'
+      ]
+    },
+    completionSummary:
+      'You conquered Obsidian Caldera and Caldera Core, claiming the Epic Ashfire Sovereign Mantle and a Tome of Reawakening!'
   }
 };
 
@@ -1318,23 +1620,17 @@ export function buildNpcDialogue(
     }
   }
 
-  // 2. Unstarted quests offered by this NPC
+  // 2. Unstarted eligible quests offered by this NPC (skip locked quests so normal NPC services stay 1-tap!)
   for (const quest of QUEST_LIST) {
     const rec = getQuestProgress(player, quest.id);
     if (rec.status !== 'not_started' || !doesQuestNpcMatch(player, quest.startNpcId, npc.id)) continue;
     const reqCheck = checkQuestRequirements(player, quest);
+    if (!reqCheck.met) continue;
 
-    if (!questBadge && reqCheck.met) {
+    if (!questBadge) {
       questBadge = `New Quest • ${quest.name} (${quest.questPoints} QP)`;
       greeting = quest.acceptDialogue.greeting;
-    } else if (!questBadge && !reqCheck.met) {
-      questBadge = `Locked Quest • ${quest.name}`;
     }
-
-    const unmetNames = reqCheck.checks
-      .filter((c) => !c.met)
-      .map((c) => c.label)
-      .join(', ');
 
     choices.push({
       id: `acc_${quest.id}`,
@@ -1342,8 +1638,8 @@ export function buildNpcDialogue(
       action: 'accept_quest',
       questId: quest.id,
       tone: 'quest',
-      disabled: !reqCheck.met,
-      hint: reqCheck.met ? `Rewards: ${quest.rewards.summaryLines.slice(0, 2).join(' • ')}` : `Requires: ${unmetNames}`
+      disabled: false,
+      hint: `Rewards: ${quest.rewards.summaryLines.slice(0, 2).join(' • ')}`
     });
   }
 

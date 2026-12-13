@@ -2432,30 +2432,56 @@ function buildObsidianCaldera(): ZoneBlueprint {
           respawnMs: 0
         },
         {
-          id: 'ore_starlight_caldera',
+          id: 'ore_magma_caldera',
           kind: 'ore_vein',
-          tierId: 'starlight_vein',
-          name: 'Caldera Starlight Vein (Lv.7)',
+          tierId: 'magma_vein',
+          name: 'Magma Ore Vein (Lv.9)',
           x: 4,
           y: 13,
-          reqLevel: 7,
+          reqLevel: 9,
           hp: 5,
           maxHp: 5,
           depletedUntil: 0,
-          respawnMs: 26_000
+          respawnMs: 28_000
         },
         {
-          id: 'herb_emberroot_caldera',
+          id: 'herb_emberbloom_caldera',
           kind: 'herb_patch',
-          tierId: 'emberroot_patch',
-          name: 'Caldera Emberroot Patch (Lv.6)',
+          tierId: 'emberbloom_patch',
+          name: 'Emberbloom Blossom (Lv.10)',
           x: 6,
           y: 7,
-          reqLevel: 6,
+          reqLevel: 10,
           hp: 1,
           maxHp: 1,
           depletedUntil: 0,
-          respawnMs: 20_000
+          respawnMs: 22_000
+        },
+        {
+          id: 'tree_ashen_caldera',
+          kind: 'tree',
+          tierId: 'ashen_tree',
+          name: 'Ashen Ironwood (Lv.9)',
+          x: 5,
+          y: 4,
+          reqLevel: 9,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 30_000
+        },
+        {
+          id: 'fish_cinder_caldera',
+          kind: 'fishing_spot',
+          tierId: 'caldera_fish',
+          name: 'Thermal Cinder Pool (Lv.9)',
+          x: 3,
+          y: 16,
+          reqLevel: 9,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
         }
       ],
       portals: [
@@ -3071,17 +3097,30 @@ function buildCalderaCore(): ZoneBlueprint {
       npcs: [],
       resourceNodes: [
         {
-          id: 'ore_starlight_core',
+          id: 'ore_obsidian_core',
           kind: 'ore_vein',
-          tierId: 'starlight_vein',
-          name: 'Caldera Core Starlight Vein (Lv.7)',
+          tierId: 'obsidian_vein',
+          name: 'Obsidian Heart Vein (Lv.11)',
           x: 4,
           y: 7,
-          reqLevel: 7,
-          hp: 5,
-          maxHp: 5,
+          reqLevel: 11,
+          hp: 6,
+          maxHp: 6,
           depletedUntil: 0,
-          respawnMs: 26_000
+          respawnMs: 30_000
+        },
+        {
+          id: 'essence_caldera_core',
+          kind: 'rune_essence_rock',
+          tierId: 'caldera_essence_rock',
+          name: 'Caldera Ley-Monolith (Lv.9)',
+          x: 4,
+          y: 13,
+          reqLevel: 9,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 24_000
         }
       ],
       portals: [

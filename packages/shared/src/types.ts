@@ -22,7 +22,14 @@ export type EquipSlot =
   | 'gloves'
   | 'amulet';
 
-export type SetBonusId = 'crypt_warden' | 'starlight_arcana' | 'master_gatherer';
+export type SetBonusId =
+  | 'crypt_warden'
+  | 'starlight_arcana'
+  | 'master_gatherer'
+  | 'frostguard_regalia'
+  | 'caldera_sovereign'
+  | 'ironpeak_artisan'
+  | 'mystic_artisan';
 
 export type LegendaryAspectId =
   | 'aspect_counter_wave'
@@ -124,6 +131,7 @@ export interface ItemTemplate {
   stackable?: boolean;
   healHp?: number;
   healMp?: number;
+  cleanseDebuffs?: boolean;
   foodBuff?: FoodBuffSpec;
   clearTeleportCooldowns?: boolean;
   defaultRarity?: Rarity;
@@ -305,6 +313,9 @@ export type PetId =
   | 'timber_beaver'
   | 'quarry_golem'
   | 'hearth_fox'
+  | 'forge_sprite'
+  | 'dewdrop_frog'
+  | 'rune_owl'
   | 'mini_rift_fiend'
   | 'slayer_imp';
 
@@ -574,8 +585,9 @@ export interface PlayerState {
   skillRanks?: Record<string, number>;
   jobTier?: JobTier; // 0 = Beginner (Lv.1–9), 1 = 1st Job (Lv.10+), 2 = 2nd Job (Lv.30+)
   subClass?: SubClassId | null;
-  highestRiftTier?: number; // deepest procedural Diablo Rift cleared (0..5)
+  highestRiftTier?: number; // deepest procedural Rift cleared (0..10)
   bestTrialWave?: number; // highest Endless Trial Arena wave cleared
+  bestSoloTrialWave?: number; // highest Solo Endless Trial Arena wave cleared
   loadouts?: Array<GearLoadoutPreset | null>; // 3 saved 1-tap Gear + Action-Bar loadout presets
   dailyBounties?: PlayerDailyBountyState; // rotating 3-task daily bounty board + streak
   collectionLog?: Record<string, number>; // OSRS Collection Log: templateId -> total obtained
@@ -1341,6 +1353,8 @@ export type HiscoreCategory =
   | 'combat'
   | 'rift'
   | 'trials'
+  | 'trials_solo'
+  | 'duels'
   | 'collection'
   | 'quests'
   | 'guilds'
@@ -1507,6 +1521,7 @@ export type ClientMessage =
   | { type: 'allocate_sp'; nodeId: string }
   | { type: 'advance_first_job' }
   | { type: 'choose_subclass'; subClass: SubClassId }
+  | { type: 'respec_subclass'; subClass: SubClassId }
   | { type: 'interact_npc'; npcId: string }
   | {
       type: 'quest_dialogue_action';

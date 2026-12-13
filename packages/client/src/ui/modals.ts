@@ -4543,15 +4543,19 @@ function renderJobInstructor(container: HTMLElement, ctx: ModalContext): void {
                 ? `<span style="color:var(--ink-muted); font-size:0.74rem;">${esc(cls.name)} 2nd Job Path</span>`
                 : isChosen
                   ? '<span style="color:var(--gold-bright); font-size:0.78rem; font-weight:700;">★ 2nd Job Mastery Active</span>'
-                  : `<button type="button" class="btn-primary" data-choose-subclass="${sc.id}" ${disabled ? 'disabled' : ''}>${
-                      !firstJobDone
-                        ? `Requires 1st Job (Lv.${FIRST_JOB_UNLOCK_LEVEL}) &amp; Lv.${SUBCLASS_UNLOCK_LEVEL}`
-                        : !secondJobUnlocked
-                          ? `Unlocks at Lv.${SUBCLASS_UNLOCK_LEVEL}`
-                          : player.subClass
-                            ? 'Another Path Chosen'
+                  : player.subClass
+                    ? `<button type="button" class="btn-secondary" data-respec-subclass="${sc.id}">Switch to ${esc(sc.name)} (${
+                        player.inventory.some((i) => i.templateId === 'subclass_respec_scroll')
+                          ? 'Use Tome'
+                          : '1,500g'
+                      })</button>`
+                    : `<button type="button" class="btn-primary" data-choose-subclass="${sc.id}" ${disabled ? 'disabled' : ''}>${
+                        !firstJobDone
+                          ? `Requires 1st Job (Lv.${FIRST_JOB_UNLOCK_LEVEL}) &amp; Lv.${SUBCLASS_UNLOCK_LEVEL}`
+                          : !secondJobUnlocked
+                            ? `Unlocks at Lv.${SUBCLASS_UNLOCK_LEVEL}`
                             : `Advance to ${esc(sc.name)} (+2 Pts)`
-                    }</button>`
+                      }</button>`
             }
           </div>
         </div>
@@ -4583,13 +4587,13 @@ function renderJobInstructor(container: HTMLElement, ctx: ModalContext): void {
           <div class="talents-banner-title">Current Job: <span style="color:${subDef ? subDef.color : jobTier === 0 ? '#d6cbb5' : cls.accentColor}">${esc(getPlayerJobDisplayName(player))}</span> • Level ${player.level}</div>
           <div class="talents-banner-sub">${
             subDef
-              ? `You have mastered the 2nd Job path of the ${subDef.title}.`
+              ? `You have mastered the 2nd Job path of the ${subDef.title}. You may switch paths below with a Tome of Reawakening or 1,500g.`
               : canAdvanceFirstJob
                 ? `You reached Level ${FIRST_JOB_UNLOCK_LEVEL}! Advance to ${cls.name} below to unlock real weapons, 1st Job abilities & +2 Ability Points.`
                 : jobTier === 0
                   ? `Train as a Beginner until Level ${FIRST_JOB_UNLOCK_LEVEL} to advance into your 1st Job (${cls.name}), then specialize at Level ${SUBCLASS_UNLOCK_LEVEL}!`
                   : secondJobUnlocked
-                    ? `Choose your permanent Level ${SUBCLASS_UNLOCK_LEVEL} 2nd Job specialization below (+2 Bonus Ability Points)!`
+                    ? `Choose your Level ${SUBCLASS_UNLOCK_LEVEL} 2nd Job specialization below (+2 Bonus Ability Points)!`
                     : `Reach Level ${SUBCLASS_UNLOCK_LEVEL} to specialize your ${cls.name} into an elite 2nd Job.`
           }</div>
         </div>
@@ -4617,6 +4621,13 @@ function renderJobInstructor(container: HTMLElement, ctx: ModalContext): void {
       btn.addEventListener('click', () => {
         const sc = btn.dataset.chooseSubclass as SubClassId;
         if (sc) ctx.send({ type: 'choose_subclass', subClass: sc });
+      });
+    });
+
+    container.querySelectorAll<HTMLButtonElement>('[data-respec-subclass]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sc = btn.dataset.respecSubclass as SubClassId;
+        if (sc) ctx.send({ type: 'respec_subclass', subClass: sc });
       });
     });
   }

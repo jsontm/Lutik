@@ -104,7 +104,37 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'sunfire_amulet',
       'glacier_longstaff',
       'aurora_greatbow',
-      'frostcrown_mantle'
+      'frostcrown_mantle',
+      'frostguard_helm',
+      'frostguard_boots',
+      'frostguard_gauntlets'
+    ]
+  },
+  {
+    id: 'obsidian_caldera_endgame',
+    name: 'Obsidian Caldera & Endgame Relics',
+    subtitle: '2nd Job volcanic weaponry, Obsidian Sovereign armor set, Caldera materials & endgame runes',
+    templateIds: [
+      'caldera_sunblade',
+      'caldera_emberstaff',
+      'caldera_ashbow',
+      'caldera_obsidian_plate',
+      'caldera_obsidian_helm',
+      'caldera_magma_greaves',
+      'caldera_cinder_gauntlets',
+      'caldera_ash_mantle',
+      'caldera_bulwark',
+      'caldera_heart_amulet',
+      'caldera_magma_band',
+      'magma_ore',
+      'obsidian_ore',
+      'raw_cinderfish',
+      'ashen_log',
+      'emberbloom_herb',
+      'obsidian_wrath_rune',
+      'dunes_diary_cape',
+      'frostpeak_diary_cape',
+      'caldera_diary_cape'
     ]
   }
 ];
@@ -117,7 +147,10 @@ export type DiaryPerkId =
   | 'valenhold_sell_bonus'
   | 'mirrorlake_fish_and_hearth'
   | 'whisperwood_double_logs'
-  | 'ironpeak_double_bars';
+  | 'ironpeak_double_bars'
+  | 'dunes_desert_bounty'
+  | 'frostpeak_crit_mastery'
+  | 'caldera_endgame_fortune';
 
 export interface DiaryTaskDef {
   id: string;
@@ -269,6 +302,110 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
         label: 'Smelt or Smith 2 Items at the Ironpeak Anvil',
         goal: 2,
         current: (p) => p.diaryStats?.barsSmithed ?? 0
+      }
+    ]
+  },
+  {
+    id: 'diary_dunes',
+    zoneId: 'sunscorched_dunes',
+    name: 'Sunscorched Dunes Diary',
+    color: '#facc15',
+    perkId: 'dunes_desert_bounty',
+    perkLabel: '+12% Monster Gold & +10% Herblore/Runecrafting XP permanently',
+    rewardGold: 550,
+    rewardXp: 1200,
+    rewardCapeTemplateId: 'dunes_diary_cape',
+    tasks: [
+      {
+        id: 'dn_level',
+        label: 'Reach Character Level 15',
+        goal: 15,
+        current: (p) => p.level
+      },
+      {
+        id: 'dn_quest',
+        label: 'Complete "Sands of the Star Compass"',
+        goal: 1,
+        current: (p) => (p.quests?.quest_sands_of_compass?.status === 'completed' ? 1 : 0)
+      },
+      {
+        id: 'dn_slay',
+        label: 'Defeat 10 Desert monsters (Scorpions, Raiders, or Djinns)',
+        goal: 10,
+        current: (p) =>
+          (p.bestiaryKills?.dune_scorpion ?? 0) +
+          (p.bestiaryKills?.desert_raider ?? 0) +
+          (p.bestiaryKills?.sand_djinn ?? 0)
+      }
+    ]
+  },
+  {
+    id: 'diary_frostpeak',
+    zoneId: 'frostpeak_summit',
+    name: 'Frostpeak Summit Diary',
+    color: '#7dd3fc',
+    perkId: 'frostpeak_crit_mastery',
+    perkLabel: '+4% Permanent Crit Chance & +15% Slayer XP',
+    rewardGold: 850,
+    rewardXp: 2400,
+    rewardCapeTemplateId: 'frostpeak_diary_cape',
+    tasks: [
+      {
+        id: 'fp_level',
+        label: 'Reach Character Level 22',
+        goal: 22,
+        current: (p) => p.level
+      },
+      {
+        id: 'fp_quest',
+        label: 'Complete "Crown of Frostpeak"',
+        goal: 1,
+        current: (p) => (p.quests?.quest_crown_of_frostpeak?.status === 'completed' ? 1 : 0)
+      },
+      {
+        id: 'fp_slay',
+        label: 'Defeat 12 Frostpeak or Glacier Ridge monsters',
+        goal: 12,
+        current: (p) =>
+          (p.bestiaryKills?.frost_yeti ?? 0) +
+          (p.bestiaryKills?.frost_berserker ?? 0) +
+          (p.bestiaryKills?.glacier_wyrm ?? 0) +
+          (p.bestiaryKills?.rime_knight ?? 0)
+      }
+    ]
+  },
+  {
+    id: 'diary_caldera',
+    zoneId: 'obsidian_caldera',
+    name: 'Obsidian Caldera Diary',
+    color: '#ef4444',
+    perkId: 'caldera_endgame_fortune',
+    perkLabel: '+15% Rare+ Drop Luck & +10% Character XP permanently',
+    rewardGold: 1500,
+    rewardXp: 4800,
+    rewardCapeTemplateId: 'caldera_diary_cape',
+    tasks: [
+      {
+        id: 'cal_level',
+        label: 'Reach Character Level 30 & Claim 2nd Job',
+        goal: 30,
+        current: (p) => (p.subClass ? p.level : Math.min(29, p.level))
+      },
+      {
+        id: 'cal_slay',
+        label: 'Defeat 15 Obsidian Caldera or Caldera Core foes',
+        goal: 15,
+        current: (p) =>
+          (p.bestiaryKills?.caldera_magma_hound ?? 0) +
+          (p.bestiaryKills?.caldera_ash_sentinel ?? 0) +
+          (p.bestiaryKills?.caldera_pyro_acolyte ?? 0) +
+          (p.bestiaryKills?.caldera_infernal_behemoth ?? 0)
+      },
+      {
+        id: 'cal_clog',
+        label: 'Unlock 20 unique Collection Log entries',
+        goal: 20,
+        current: (p) => uniqueCollectionCount(p)
       }
     ]
   }

@@ -86,6 +86,7 @@ import {
   LEGENDARY_ASPECTS,
   MAX_INVENTORY_SIZE,
   MAX_PARTY_SIZE,
+  MAX_RIFT_TIER,
   MAX_SHARED_BANK_SIZE,
   MAX_SHOP_BUYBACK_ITEMS,
   meetsLootRarityFilter,
@@ -306,12 +307,17 @@ describe('Lutik MMORPG Core Systems', () => {
     const boss = snap.monsters.find((m) => m.isBoss);
     expect(boss).toBeTruthy();
 
-    // Stage 3: Defeat Crypt Warden Boss
+    // Stage 3: Defeat Crypt Warden Boss (with both party members engaging the scaled 2-player boss!)
     const bagBefore = ranger.inventory.length;
     ranger.x = boss!.x;
     ranger.y = boss!.y + 2;
+    knight.x = boss!.x;
+    knight.y = boss!.y + 1;
     world.handleMessage(ranger.id, { type: 'target', monsterId: boss!.id, hold: true }, now);
-    for (let step = 0; step < 30; step++) {
+    world.handleMessage(knight.id, { type: 'target', monsterId: boss!.id, hold: true }, now);
+    for (let step = 0; step < 48; step++) {
+      ranger.hp = ranger.maxHp;
+      knight.hp = knight.maxHp;
       now += 900;
       world.tick(now);
       if (getLatestSnap()?.pq?.completed) break;
@@ -1766,8 +1772,8 @@ describe('Lutik MMORPG Core Systems', () => {
   });
 
   it('supports OSRS-style red/yellow/green quests unlocking first Fishing Pole, first Woodcutting Axe, tool shops, and the sealed Starlight Cove zone', async () => {
-    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(9);
-    expect(TOTAL_QUEST_POINTS).toBe(16);
+    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(14);
+    expect(TOTAL_QUEST_POINTS).toBe(27);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.map.isSafeZone).toBe(true);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.spawns.length).toBe(0);
 
@@ -1779,8 +1785,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.skills.melee.level = 30;
     hero.gold = 500;
 
-    // 1. All quests start red ('not_started'), 0/16 QP, and Fishing Poles / Axes are locked from purchase!
-    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 0, total: 16, completedCount: 0, inProgressCount: 0 });
+    // 1. All quests start red ('not_started'), 0/27 QP, and Fishing Poles / Axes are locked from purchase!
+    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 0, total: 27, completedCount: 0, inProgressCount: 0 });
     expect(getQuestStatus(hero, 'quest_line_and_lure')).toBe('not_started');
     expect(getQuestStatus(hero, 'quest_woodsmans_edge')).toBe('not_started');
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('not_started');
@@ -2063,7 +2069,7 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('completed');
     expect(hasQuestUnlock(hero, 'zone_starlight_cove')).toBe(true);
-    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 4, total: 16, completedCount: 3, totalCount: 9 });
+    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 4, total: 27, completedCount: 3, totalCount: 14 });
 
     // Enter Mirrorlake Shores and step through the newly unlocked Starlight Cove portal!
     hero.x = 1;
@@ -2745,8 +2751,8 @@ describe('Lutik MMORPG Core Systems', () => {
   });
 
   it('tracks OSRS Collection Log entries and rewards Zone Achievement Diaries with Capes & permanent passive perks', async () => {
-    expect(COLLECTION_LOG_CATEGORIES.length).toBe(5);
-    expect(ZONE_DIARIES.length).toBe(4);
+    expect(COLLECTION_LOG_CATEGORIES.length).toBe(6);
+    expect(ZONE_DIARIES.length).toBe(7);
 
     const store = new MemoryCharacterStore();
     // rng=0.1 triggers the 20% Ironpeak Diary Double Ingot perk!
@@ -5911,8 +5917,13 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(fishing.categories.map((c) => c.id)).toEqual(['all', 'rods', 'areas', 'catches']);
 
     const rods = fishing.entries.filter((e) => e.category === 'rods');
-    expect(rods.map((r) => r.iconTemplateId)).toEqual(['wooden_fishing_pole', 'riverwood_rod', 'starlight_rod']);
-    expect(rods.map((r) => r.level)).toEqual([1, 3, 6]);
+    expect(rods.map((r) => r.iconTemplateId)).toEqual([
+      'wooden_fishing_pole',
+      'riverwood_rod',
+      'starlight_rod',
+      'starlight_fishing_rod'
+    ]);
+    expect(rods.map((r) => r.level)).toEqual([1, 3, 6, 8]);
 
     const areas = fishing.entries.filter((e) => e.category === 'areas');
     expect(areas.length).toBeGreaterThanOrEqual(5);
@@ -8872,6 +8883,107 @@ describe('Lutik MMORPG Core Systems', () => {
 
     world.handleMessage(hero.id, { type: 'pet_set_active', petId: 'cornish_rex' }, 1300);
     expect(hero.activePetId).toBe('cornish_rex');
+  });
+
+  it('activates monster Burn/Poison DoTs & Chill slow, Cleanse Draught Purity Ward, and 2nd-Job Subclass Respec (#4)', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const wiz = await world.addPlayer('ArchMageRespec', 'wizard', (m) => msgs.push(m));
+    wiz.level = 32;
+    wiz.jobTier = 2;
+    wiz.subClass = 'pyromancer';
+    wiz.skillRanks = { pyro_meteor_mastery: 2 };
+    wiz.unspentSp = 0;
+    wiz.actionBars = [['pyro_inferno_meteor', 'pyro_flame_aura', 'wizard_frost_nova']];
+    wiz.activeActionBar = 0;
+    wiz.inventory.push(createItemInstance('subclass_respec_scroll', { id: 'tome_1', quantity: 1 }));
+    wiz.inventory.push(createItemInstance('cleanse_draught', { id: 'cleanse_1', quantity: 1 }));
+
+    // 1. Cleanse Draught purges debuffs & grants 3s Purity Ward
+    wiz.buffs.push({
+      id: 'debuff_burn',
+      name: 'Searing Burn',
+      kind: 'debuff',
+      expiresAt: 10_000,
+      dotDamagePerTick: 25
+    });
+    world.handleMessage(wiz.id, { type: 'use_item', itemId: 'cleanse_1' }, 2000);
+    expect(wiz.buffs.some((b) => b.kind === 'debuff')).toBe(false);
+    expect(wiz.buffs.some((b) => b.id === 'buff_purity_ward' && b.expiresAt === 5000)).toBe(true);
+
+    // 2. Monster Burn DoT ticks damage every 1s in tickZone
+    const meadows = (world as unknown as { zones: Map<string, any> }).zones.get('meadows');
+    wiz.zoneId = 'meadows';
+    const targetMon = Array.from(meadows.monsters.values())[0] as any;
+    expect(targetMon).toBeTruthy();
+    const hpBeforeDot = targetMon.hp;
+    targetMon.burningUntil = 9000;
+    targetMon.burnSourcePlayerId = wiz.id;
+    targetMon.burnDamage = 35;
+    targetMon.lastStatusDotAt = 0;
+    world.tick(3000);
+    expect(targetMon.hp).toBe(hpBeforeDot - 35);
+
+    // 3. 2nd-Job Subclass Respec consumes Tome of Reawakening, refunds old subclass points & swaps spells
+    world.handleMessage(wiz.id, { type: 'respec_subclass', subClass: 'cryomancer' }, 3100);
+    expect(wiz.subClass).toBe('cryomancer');
+    expect(wiz.unspentSp).toBe(2);
+    expect(wiz.skillRanks?.pyro_meteor_mastery).toBeUndefined();
+    expect(wiz.inventory.some((i) => i.templateId === 'subclass_respec_scroll')).toBe(false);
+    expect(wiz.actionBars?.[0]).toContain('cryo_glacial_blizzard');
+  });
+
+  it('scales Trial/Rift HP dynamically for groups, tracks bestSoloTrialWave, and supports Rift Tiers 6–10 & Lv.9–12 Caldera skilling (#2, #3, #5)', async () => {
+    expect(MAX_RIFT_TIER).toBe(10);
+    const t10 = generateProceduralRift('rift_t10_test', 10, 424242);
+    expect(t10.tierConfig.tier).toBe(10);
+    expect(t10.tierConfig.bossTemplateId).toBe('obsidian_overlord_boss');
+    expect(PET_DEFS.forge_sprite).toBeTruthy();
+    expect(PET_DEFS.dewdrop_frog).toBeTruthy();
+    expect(PET_DEFS.rune_owl).toBeTruthy();
+    expect(ITEM_TEMPLATES.caldera_obsidian_helm.setId).toBe('caldera_sovereign');
+    expect(ITEM_TEMPLATES.frostguard_helm.setId).toBe('frostguard_regalia');
+    expect(ITEM_TEMPLATES.prospector_helm.setId).toBe('ironpeak_artisan');
+    expect(ITEM_TEMPLATES.herbalist_hood.setId).toBe('mystic_artisan');
+
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.01);
+    const msgsA: ServerMessage[] = [];
+    const msgsB: ServerMessage[] = [];
+    const soloHero = await world.addPlayer('SoloChamp', 'knight', (m) => msgsA.push(m));
+    const duoLeader = await world.addPlayer('DuoLeader', 'knight', (m) => msgsB.push(m));
+    const duoMate = await world.addPlayer('DuoMate', 'wizard', () => {});
+
+    // Solo Trial Arena HP vs 2-player Party Trial Arena HP
+    world.handleMessage(soloHero.id, { type: 'trial_enter' }, 1000);
+    const soloZone = (world as unknown as { zones: Map<string, any> }).zones.get(soloHero.zoneId);
+    const soloMonHp = (Array.from(soloZone.monsters.values())[0] as any).maxHp;
+
+    world.handleMessage(duoLeader.id, { type: 'party_create', name: 'DuoTrial' }, 1100);
+    world.handleMessage(duoLeader.id, { type: 'party_invite', targetName: duoMate.name }, 1120);
+    const invitePartyId = duoLeader.partyId!;
+    world.handleMessage(duoMate.id, { type: 'party_respond_invite', partyId: invitePartyId, accept: true }, 1140);
+    world.handleMessage(duoLeader.id, { type: 'trial_enter' }, 1200);
+    const duoZone = (world as unknown as { zones: Map<string, any> }).zones.get(duoLeader.zoneId);
+    const duoMonHp = (Array.from(duoZone.monsters.values())[0] as any).maxHp;
+
+    expect(duoMonHp).toBeGreaterThan(soloMonHp);
+
+    // Clear Solo Trial Wave 1 -> records bestSoloTrialWave = 1
+    for (const m of soloZone.monsters.values()) {
+      m.hp = 0;
+    }
+    (world as unknown as { checkTrialWaveCleared: (z: any, now: number) => void }).checkTrialWaveCleared(soloZone, 1500);
+    expect(soloHero.bestTrialWave).toBe(1);
+    expect(soloHero.bestSoloTrialWave).toBe(1);
+
+    // Frostpeak Diary grants +4% Crit Chance & +0.08 Crit Damage
+    const statsBefore = computePlayerStats(soloHero, 1600);
+    soloHero.claimedDiaries = ['diary_frostpeak'];
+    const statsAfter = computePlayerStats(soloHero, 1600);
+    expect(statsAfter.critChance).toBe(statsBefore.critChance + 4);
+    expect(statsAfter.critDamageMultiplier).toBeCloseTo(statsBefore.critDamageMultiplier + 0.08, 2);
   });
 });
 

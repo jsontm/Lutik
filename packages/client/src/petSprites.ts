@@ -342,6 +342,97 @@ const PET_SPRITE_SPECS: Record<PetId, PetSpriteSpec> = {
       '................',
       '................'
     ]
+  },
+
+  // 8. Ember Forge Sprite — Glowing molten hearth flame spirit hovering with sparks
+  forge_sprite: {
+    palette: {
+      y: '#fef08a',
+      o: '#fb923c',
+      r: '#ea580c',
+      d: '#7c2d12',
+      k: '#1c100a'
+    },
+    rows: [
+      '................',
+      '.......y........',
+      '......oyo.......',
+      '.....ooyoo......',
+      '....royyyor.....',
+      '....rokykor.....',
+      '...drooyoord....',
+      '...drrooorrd....',
+      '....drroord.....',
+      '....ddrrrdd.....',
+      '.....ddddd......',
+      '....o..d..o.....',
+      '.......o........',
+      '................',
+      '................',
+      '................'
+    ]
+  },
+
+  // 9. Dewdrop Alchemy Frog — Cheerful emerald apothecary frog with a leaf sprout crown
+  dewdrop_frog: {
+    palette: {
+      g: '#4ade80',
+      G: '#16a34a',
+      d: '#14532d',
+      c: '#dcfce7',
+      y: '#fde047',
+      k: '#0f172a',
+      p: '#f472b6'
+    },
+    rows: [
+      '................',
+      '................',
+      '......gG........',
+      '.....ggG........',
+      '....yg..gy......',
+      '...ykGggGky.....',
+      '...gggggggg.....',
+      '...gpggggpg.....',
+      '...GggccggG.....',
+      '..GGgccccgGG....',
+      '..gGgccccgGg....',
+      '...GGggggGG.....',
+      '...Ggg..ggG.....',
+      '..ddd....ddd....',
+      '................',
+      '................'
+    ]
+  },
+
+  // 10. Astral Rune Owl — Velvet violet owl with glowing cyan rune eyes & starry belly
+  rune_owl: {
+    palette: {
+      p: '#a78bfa',
+      P: '#6d28d9',
+      d: '#3b0764',
+      c: '#38bdf8',
+      w: '#e0e7ff',
+      y: '#facc15',
+      k: '#0f172a'
+    },
+    rows: [
+      '................',
+      '................',
+      '...PP....PP.....',
+      '...PppPPppP.....',
+      '...pppppppp.....',
+      '...pckppkcp.....',
+      '...pppyyppp.....',
+      '..PPppwwppPP....',
+      '..PpPwwwwPpP....',
+      '..PpPwcpwPpP....',
+      '..PPppwwppPP....',
+      '...PppppppP.....',
+      '....dPppPd......',
+      '....yy..yy......',
+      '................',
+      '................'
+    ]
   }
 };
 
