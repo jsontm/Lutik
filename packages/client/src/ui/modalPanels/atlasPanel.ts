@@ -96,6 +96,7 @@ import {
   MAX_GEAR_LOADOUTS,
   MAX_GUILD_MEMBERS,
   MAX_INVENTORY_SIZE,
+  MAX_MARKET_BUY_ORDERS_PER_PLAYER,
   MAX_MARKET_LISTINGS_PER_PLAYER,
   MAX_PARTY_SIZE,
   MAX_RIFT_TIER,
@@ -488,16 +489,35 @@ export function renderCodex(container: HTMLElement, ctx: ModalContext): void {
 
 
 export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
-  const { player, market, compactPhone } = ctx;
+  const { player, market, compactPhone, serverNow } = ctx;
   const listings = market?.listings ?? [];
   const myListings = market?.myListings ?? [];
+  const buyOrders = market?.buyOrders ?? [];
+  const myBuyOrders = market?.myBuyOrders ?? [];
   const mailbox = market?.mailbox ?? [];
   const recentSales = market?.recentSales ?? [];
+  const priceStats = market?.priceStats ?? {};
+
+  const formatExpiry = (expiresAt: number | undefined): string => {
+    if (!expiresAt) return '72h';
+    const remMs = Math.max(0, expiresAt - serverNow);
+    const hrs = Math.ceil(remMs / 3_600_000);
+    return hrs <= 1 ? '<1h left' : `${hrs}h left`;
+  };
+
+  const renderPriceGuidePill = (templateId: string): string => {
+    const stat = priceStats[templateId];
+    if (!stat) return '';
+    return `<span class="item-rarity-pill" style="color:#93c5fd; border-color:rgba(147,197,253,0.4);" title="Rolling 60-sale median ${stat.medianUnitPrice.toLocaleString()}g, avg ${stat.avgUnitPrice.toLocaleString()}g (${stat.volume} sold)">Med ${stat.medianUnitPrice.toLocaleString()}g</span>`;
+  };
 
   const subTabsHtml = `
     <div class="talents-tabs" role="tablist">
       <button type="button" class="talents-tab-btn${modalUiState.marketTab === 'browse' ? ' active' : ''}" data-ge-tab="browse" id="tab-ge-browse">
         Browse (${listings.length})
+      </button>
+      <button type="button" class="talents-tab-btn${modalUiState.marketTab === 'buy_orders' ? ' active' : ''}" data-ge-tab="buy_orders" id="tab-ge-buy-orders">
+        Buy Orders (${buyOrders.length})
       </button>
       <button type="button" class="talents-tab-btn${modalUiState.marketTab === 'sell' ? ' active' : ''}" data-ge-tab="sell" id="tab-ge-sell">
         Sell (${myListings.length}/${MAX_MARKET_LISTINGS_PER_PLAYER})
@@ -519,7 +539,7 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
       return true;
     });
     if (filtered.length === 0) {
-      return `<p style="color:var(--ink-muted); font-size:0.78rem; margin:8px 0;">No active listings match this filter. List an item from your Bag under the Sell tab!</p>`;
+      return `<p style="color:var(--ink-muted); font-size:0.78rem; margin:8px 0;">No active listings match this filter. List an item under Sell or post a Buy Order!</p>`;
     }
     return filtered
       .map((l) => {
@@ -541,10 +561,11 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
               <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
                 <strong style="color:${r.color}">${esc(item.name)}${upg}${qty}</strong>
                 ${renderItemClassBadge(item, player)}
+                ${renderPriceGuidePill(item.templateId)}
               </div>
               <span class="ge-listing-sub">${item.kind === 'equipment' ? formatStats(eff ?? {}) : esc(item.description)}</span>
               ${compareHtml}
-              <span class="ge-listing-seller">Seller: <strong>${esc(l.sellerName)}</strong>${isMine ? ' (You)' : ''}</span>
+              <span class="ge-listing-seller">Seller: <strong>${esc(l.sellerName)}</strong>${isMine ? ' (You)' : ''} • ${formatExpiry(l.expiresAt)}</span>
             </div>
             <div class="ge-listing-actions">
               <span class="ge-price-tag">${l.priceGold.toLocaleString()}g</span>
@@ -577,13 +598,125 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
       <div class="hs-cat-group">${catPills}</div>
       <div id="ge-listings-wrap" class="ge-list">${renderListingCards(modalUiState.marketSearchQuery)}</div>
     `;
+  } else if (modalUiState.marketTab === 'buy_orders') {
+    const allTemplates = Object.values(ITEM_TEMPLATES)
+      .filter((t) => t.kind !== ('quest' as string))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const q = modalUiState.marketBuyOrderSearch.trim().toLowerCase();
+    const filteredTemplates = q
+      ? allTemplates.filter((t) => t.name.toLowerCase().includes(q) || t.id.toLowerCase().includes(q))
+      : allTemplates;
+    const selectedTpl =
+      ITEM_TEMPLATES[modalUiState.marketBuyOrderTemplateId] ??
+      filteredTemplates[0] ??
+      allTemplates[0];
+    if (selectedTpl && modalUiState.marketBuyOrderTemplateId !== selectedTpl.id && !ITEM_TEMPLATES[modalUiState.marketBuyOrderTemplateId]) {
+      modalUiState.marketBuyOrderTemplateId = selectedTpl.id;
+    }
+    const selStat = selectedTpl ? priceStats[selectedTpl.id] : undefined;
+    const boQty = selectedTpl?.stackable ? Math.max(1, Math.min(99, modalUiState.marketBuyOrderQty)) : 1;
+    const boUnit = Math.max(1, Math.floor(Number(modalUiState.marketBuyOrderPrice) || 1));
+    const boTotal = boQty * boUnit;
+    const canPostOrder =
+      Boolean(selectedTpl) &&
+      myBuyOrders.length < MAX_MARKET_BUY_ORDERS_PER_PLAYER &&
+      player.gold >= boTotal;
+
+    const myOrdersHtml =
+      myBuyOrders.length === 0
+        ? `<p style="color:var(--ink-muted); font-size:0.74rem; margin:4px 0;">No active Buy Orders (${MAX_MARKET_BUY_ORDERS_PER_PLAYER} slots free).</p>`
+        : myBuyOrders
+            .map((o) => {
+              const r = RARITY_TABLE[o.rarity] ?? RARITY_TABLE.common;
+              return `
+                <div class="ge-listing-card" style="border-color:${r.color}55;">
+                  ${renderItemIconTile(o.templateId, o.rarity, { quantity: o.quantity - o.filledQuantity, compact: true, viewerClassId: player.classId })}
+                  <div class="ge-listing-info">
+                    <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                      <strong style="color:${r.color}">${esc(o.itemName)}</strong>
+                      <span class="item-rarity-pill">${o.filledQuantity}/${o.quantity} filled</span>
+                    </div>
+                    <span class="ge-listing-sub">Max <strong style="color:var(--gold-bright)">${o.maxUnitPrice.toLocaleString()}g</strong> ea • Escrow: ${o.escrowedGold.toLocaleString()}g • ${formatExpiry(o.expiresAt)}</span>
+                  </div>
+                  <button type="button" class="btn-secondary btn-xs" data-ge-cancel-order="${o.id}">Cancel</button>
+                </div>`;
+            })
+            .join('');
+
+    const realmOrdersHtml =
+      buyOrders.length === 0
+        ? `<p style="color:var(--ink-muted); font-size:0.74rem; margin:4px 0;">No standing Buy Orders yet. Post a bid above — matching listings auto-fill instantly!</p>`
+        : buyOrders
+            .slice(0, 20)
+            .map((o) => {
+              const r = RARITY_TABLE[o.rarity] ?? RARITY_TABLE.common;
+              const rem = Math.max(1, o.quantity - o.filledQuantity);
+              return `
+                <div class="ge-sale-row">
+                  <img src="${getItemSpriteDataUrl(o.templateId)}" alt="" class="cook-ing-icon" style="width:22px; height:22px;" draggable="false" />
+                  <div style="flex:1; min-width:0;">
+                    <strong style="color:${r.color}; font-size:0.76rem;">${esc(o.itemName)} ×${rem}</strong>
+                    <div style="font-size:0.65rem; color:var(--ink-muted);">Buyer: ${esc(o.buyerName)} • ${formatExpiry(o.expiresAt)}</div>
+                  </div>
+                  <span class="ge-price-tag">${o.maxUnitPrice.toLocaleString()}g/ea</span>
+                </div>`;
+            })
+            .join('');
+
+    bodyHtml = `
+      <div class="pq-card" style="margin-bottom:8px;">
+        <div class="pq-card-head">
+          <strong>Post Buy Order (72h Escrow)</strong>
+          <span class="item-rarity-pill">${myBuyOrders.length}/${MAX_MARKET_BUY_ORDERS_PER_PLAYER}</span>
+        </div>
+        <div style="font-size:0.7rem; color:var(--ink-muted); margin-bottom:6px;">
+          Matches cheaper Sell listings immediately and refunds any price savings! Unfilled bids auto-refund after 72h.
+        </div>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <input id="ge-bo-search" class="ge-search-input" type="search" placeholder="Filter item catalog..." value="${esc(modalUiState.marketBuyOrderSearch)}" />
+          <select id="ge-bo-select" style="width:100%; padding:6px 8px; border-radius:6px; background:rgba(16,13,10,0.85); border:1px solid rgba(229,190,106,0.35); color:#f4ecdf; font-size:0.78rem;">
+            ${filteredTemplates
+              .slice(0, 120)
+              .map(
+                (t) =>
+                  `<option value="${esc(t.id)}"${selectedTpl?.id === t.id ? ' selected' : ''}>${esc(t.name)}${priceStats[t.id] ? ` (Med ${priceStats[t.id].medianUnitPrice}g)` : ''}</option>`
+              )
+              .join('')}
+          </select>
+          <div class="ge-sell-controls">
+            <label class="ge-field">
+              <span>Qty${selectedTpl?.stackable ? ' (1-99)' : ' (1)'}</span>
+              <input id="ge-bo-qty" type="number" min="1" max="${selectedTpl?.stackable ? 99 : 1}" value="${boQty}" ${selectedTpl?.stackable ? '' : 'disabled'} />
+            </label>
+            <label class="ge-field">
+              <span>Max Gold / Unit</span>
+              <input id="ge-bo-price" type="number" min="1" max="9999999" value="${esc(modalUiState.marketBuyOrderPrice)}" />
+            </label>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; font-size:0.7rem; color:var(--ink-muted);">
+            <span id="ge-bo-escrow-preview">Escrow Total: <strong style="color:var(--gold-bright);">${boTotal.toLocaleString()}g</strong>${selStat ? ` • Recent Med: ${selStat.medianUnitPrice.toLocaleString()}g` : ''}</span>
+            <button type="button" class="btn-primary btn-xs" id="btn-ge-post-buy-order" ${canPostOrder ? '' : 'disabled'}>Post Buy Order</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <h3 class="section-heading">Your Buy Orders (${myBuyOrders.length}/${MAX_MARKET_BUY_ORDERS_PER_PLAYER})</h3>
+        <div class="ge-list">${myOrdersHtml}</div>
+      </div>
+      <div>
+        <h3 class="section-heading">Realm Open Bids (${buyOrders.length})</h3>
+        <div class="ge-list">${realmOrdersHtml}</div>
+      </div>
+    `;
   } else if (modalUiState.marketTab === 'sell') {
     const unlockedBag = player.inventory.filter((it) => !it.locked);
 
     openGeSellTooltip = (item: ItemInstance, anchorEl: HTMLElement): void => {
+      const stat = priceStats[item.templateId];
       if (modalUiState.selectedSellItemId !== item.id) {
         modalUiState.selectedSellItemId = item.id;
-        modalUiState.selectedSellPrice = String(Math.max(10, item.sellValue * 3));
+        const suggestedUnit = stat?.medianUnitPrice ?? Math.max(10, item.sellValue * 3);
+        modalUiState.selectedSellPrice = String(suggestedUnit * Math.max(1, item.quantity));
         modalUiState.selectedSellQty = item.quantity;
       }
       const tpl = ITEM_TEMPLATES[item.templateId];
@@ -596,6 +729,9 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
         item.kind === 'equipment' && item.slot
           ? renderEquipCompareHtml(player, eff, item.slot, true)
           : '';
+      const topBid = buyOrders
+        .filter((o) => o.templateId === item.templateId && o.buyerId !== player.id)
+        .sort((a, b) => b.maxUnitPrice - a.maxUnitPrice)[0];
       const html = `
         <div class="equip-tooltip-head">
           ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
@@ -607,12 +743,14 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
             <div class="equip-tooltip-badges">
               ${renderItemClassBadge(item, player)}
               <span class="item-rarity-pill">Vendor ${item.sellValue}g</span>
+              ${stat ? `<span class="item-rarity-pill" style="color:#93c5fd;">Med ${stat.medianUnitPrice.toLocaleString()}g (${stat.volume} sold)</span>` : ''}
             </div>
           </div>
         </div>
         ${eff ? `<div class="equip-tooltip-stats">${formatStats(eff)}</div>` : ''}
         ${compareHtml}
-        <div style="font-size:0.66rem; color:var(--ink-muted);">5% GE fee on sales ≥ 20g</div>
+        ${topBid ? `<div style="font-size:0.68rem; color:#86efac; margin-top:2px;">Top Buy Order: <strong>${topBid.maxUnitPrice.toLocaleString()}g/ea</strong> (×${topBid.quantity - topBid.filledQuantity}) — pricing ≤ that fills instantly!</div>` : ''}
+        <div style="font-size:0.66rem; color:var(--ink-muted);">5% GE fee on sales ≥ 20g • Expires in 72h</div>
         <div class="ge-sell-controls" style="margin-top:2px;">
           ${
             isStack
@@ -628,6 +766,7 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
           Estimated payout: <strong style="color:#6ee787;">+${sellerNetGold.toLocaleString()}g</strong>${feeGold > 0 ? ` (after ${feeGold.toLocaleString()}g 5% fee)` : ' (no fee under 20g)'}
         </div>
         <div class="equip-tooltip-actions">
+          ${stat ? `<button type="button" class="btn-secondary btn-xs" id="btn-ge-match-median">Match Med</button>` : ''}
           <button type="button" class="btn-primary btn-xs" id="btn-ge-list-submit" ${myListings.length >= MAX_MARKET_LISTINGS_PER_PLAYER ? 'disabled' : ''}>
             List on Exchange
           </button>
@@ -647,18 +786,29 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
             dismissEquipTooltip('market');
           });
           const priceInput = tooltipEl.querySelector<HTMLInputElement>('#ge-sell-price');
-          priceInput?.addEventListener('input', () => {
-            modalUiState.selectedSellPrice = priceInput.value;
+          const updateFeePreview = () => {
             const preview = tooltipEl.querySelector<HTMLElement>('#ge-fee-preview');
             if (preview) {
               const p = Math.max(1, Math.floor(Number(modalUiState.selectedSellPrice) || 1));
               const payout = computeMarketSalePayout(p);
               preview.innerHTML = `Estimated payout: <strong style="color:#6ee787;">+${payout.sellerNetGold.toLocaleString()}g</strong>${payout.feeGold > 0 ? ` (after ${payout.feeGold.toLocaleString()}g 5% fee)` : ' (no fee under 20g)'}`;
             }
+          };
+          priceInput?.addEventListener('input', () => {
+            modalUiState.selectedSellPrice = priceInput.value;
+            updateFeePreview();
           });
           const qtyInput = tooltipEl.querySelector<HTMLInputElement>('#ge-sell-qty');
           qtyInput?.addEventListener('input', () => {
             modalUiState.selectedSellQty = Math.max(1, Math.floor(Number(qtyInput.value) || 1));
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('#btn-ge-match-median')?.addEventListener('click', () => {
+            if (!stat || !priceInput) return;
+            const qty = qtyInput ? Math.max(1, Math.floor(Number(qtyInput.value) || 1)) : item.quantity;
+            const matched = Math.max(1, stat.medianUnitPrice * qty);
+            modalUiState.selectedSellPrice = String(matched);
+            priceInput.value = String(matched);
+            updateFeePreview();
           });
           tooltipEl.querySelector<HTMLButtonElement>('#btn-ge-list-submit')?.addEventListener('click', () => {
             const priceGold = Math.floor(Number(priceInput?.value ?? modalUiState.selectedSellPrice));
@@ -686,7 +836,7 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
                       <strong style="color:${r.color}">${esc(l.item.name)}${upg}${qty}</strong>
                       ${renderItemClassBadge(l.item, player)}
                     </div>
-                    <span class="ge-listing-sub">Listed for <strong style="color:var(--gold-bright)">${l.priceGold.toLocaleString()}g</strong></span>
+                    <span class="ge-listing-sub">Listed for <strong style="color:var(--gold-bright)">${l.priceGold.toLocaleString()}g</strong> • ${formatExpiry(l.expiresAt)}</span>
                   </div>
                   <button type="button" class="btn-secondary btn-xs" data-ge-cancel="${l.id}">Cancel</button>
                 </div>`;
@@ -697,7 +847,7 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
       unlockedBag.length === 0
         ? `<p style="color:var(--ink-muted); font-size:0.78rem; margin:6px 0;">No unlocked items in your Backpack to list. Unlock items in Bag to trade them.</p>`
         : `
-          <div class="compact-inspector-hint" style="margin-bottom:6px;">Tap any unlocked Backpack item below to set a price &amp; list it.</div>
+          <div class="compact-inspector-hint" style="margin-bottom:6px;">Tap any unlocked Backpack item below to see Price Guide &amp; list it.</div>
           <div class="compact-icon-grid" style="margin-bottom:8px;">
             ${unlockedBag
               .map((it) => {
@@ -736,21 +886,32 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
   } else if (modalUiState.marketTab === 'mailbox') {
     const mailRows =
       mailbox.length === 0
-        ? `<p style="color:var(--ink-muted); font-size:0.78rem; margin:8px 0;">Your Grand Exchange Mailbox is empty. Gold from offline &amp; online sales arrives right here!</p>`
+        ? `<p style="color:var(--ink-muted); font-size:0.78rem; margin:8px 0;">Your Grand Exchange Mailbox is empty. Gold from sales, filled Buy Orders &amp; 72h returns arrive here!</p>`
         : mailbox
-            .map((m) => `
-              <div class="ge-listing-card">
-                <div class="ge-listing-info">
-                  <strong style="color:${m.kind === 'sale_gold' ? '#fde047' : '#7dd3fc'};">${m.kind === 'sale_gold' ? `${pixelIconHtml('coin', 'px-icon-xs')} +${(m.gold ?? 0).toLocaleString()}g Sale Payout` : `${pixelIconHtml('crate', 'px-icon-xs')} Returned: ${esc(m.item?.name ?? 'Item')}`}</strong>
-                  <span class="ge-listing-sub">${esc(m.summary)}</span>
-                </div>
-                <button type="button" class="btn-primary btn-xs" data-ge-claim="${m.id}">Claim</button>
-              </div>`)
+            .map((m) => {
+              const isGold = m.kind === 'sale_gold' || m.kind === 'buy_order_refund';
+              const titleHtml =
+                m.kind === 'sale_gold'
+                  ? `${pixelIconHtml('coin', 'px-icon-xs')} +${(m.gold ?? 0).toLocaleString()}g Sale Payout`
+                  : m.kind === 'buy_order_refund'
+                    ? `${pixelIconHtml('coin', 'px-icon-xs')} +${(m.gold ?? 0).toLocaleString()}g Buy Order Refund`
+                    : m.kind === 'buy_order_item'
+                      ? `${pixelIconHtml('crate', 'px-icon-xs')} Bought: ${esc(m.item?.name ?? 'Item')}${(m.item?.quantity ?? 1) > 1 ? ` ×${m.item!.quantity}` : ''}`
+                      : `${pixelIconHtml('crate', 'px-icon-xs')} Returned: ${esc(m.item?.name ?? 'Item')}`;
+              return `
+                <div class="ge-listing-card">
+                  <div class="ge-listing-info">
+                    <strong style="color:${isGold ? '#fde047' : '#7dd3fc'};">${titleHtml}</strong>
+                    <span class="ge-listing-sub">${esc(m.summary)}</span>
+                  </div>
+                  <button type="button" class="btn-primary btn-xs" data-ge-claim="${m.id}">Claim</button>
+                </div>`;
+            })
             .join('');
 
     bodyHtml = `
       <div class="ge-toolbar" style="justify-content:space-between;">
-        <span style="font-size:0.74rem; color:var(--ink-muted);">Sales complete even while you are offline!</span>
+        <span style="font-size:0.74rem; color:var(--ink-muted);">Sales &amp; Buy Orders complete even while offline!</span>
         <button type="button" class="btn-primary btn-xs" id="btn-ge-claim-all" ${mailbox.length === 0 ? 'disabled' : ''}>Claim All (${mailbox.length})</button>
       </div>
       <div class="ge-list">${mailRows}</div>
@@ -775,7 +936,7 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
             .join('');
     bodyHtml = `
       <div class="ge-toolbar" style="justify-content:space-between;">
-        <span style="font-size:0.74rem; color:var(--ink-muted);">Recent completed Realm trades</span>
+        <span style="font-size:0.74rem; color:var(--ink-muted);">Recent completed Realm trades (powers Price Guide)</span>
         <button type="button" class="btn-secondary btn-xs" id="btn-ge-refresh">Refresh</button>
       </div>
       <div class="ge-list">${salesRows}</div>
@@ -784,7 +945,7 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
 
   container.innerHTML = `
     <div class="ge-gold-strip">
-      <span>${pixelIconHtml('npc_exchange_clerk', 'px-icon-sm')} <strong>Clerk Aurelia's Grand Exchange</strong> — Async Player Market</span>
+      <span>${pixelIconHtml('npc_exchange_clerk', 'px-icon-sm')} <strong>Clerk Aurelia's Grand Exchange</strong></span>
       <span style="color:var(--gold-bright); font-weight:700;">${pixelIconHtml('coin', 'px-icon-xs')} ${player.gold.toLocaleString()}g</span>
     </div>
     ${subTabsHtml}
@@ -832,6 +993,57 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
       wrap.innerHTML = renderListingCards(modalUiState.marketSearchQuery);
       bindListingActions(wrap);
     }
+  });
+
+  // Buy Order tab bindings
+  const boSearch = container.querySelector<HTMLInputElement>('#ge-bo-search');
+  boSearch?.addEventListener('input', () => {
+    modalUiState.marketBuyOrderSearch = boSearch.value;
+    renderMarket(container, ctx);
+    const nextSearch = container.querySelector<HTMLInputElement>('#ge-bo-search');
+    if (nextSearch) {
+      nextSearch.focus();
+      nextSearch.setSelectionRange(nextSearch.value.length, nextSearch.value.length);
+    }
+  });
+  const boSelect = container.querySelector<HTMLSelectElement>('#ge-bo-select');
+  boSelect?.addEventListener('change', () => {
+    modalUiState.marketBuyOrderTemplateId = boSelect.value;
+    const stat = priceStats[boSelect.value];
+    if (stat) modalUiState.marketBuyOrderPrice = String(stat.medianUnitPrice);
+    renderMarket(container, ctx);
+  });
+  const updateBoPreview = () => {
+    const qtyEl = container.querySelector<HTMLInputElement>('#ge-bo-qty');
+    const priceEl = container.querySelector<HTMLInputElement>('#ge-bo-price');
+    const prevEl = container.querySelector<HTMLElement>('#ge-bo-escrow-preview');
+    const submitBtn = container.querySelector<HTMLButtonElement>('#btn-ge-post-buy-order');
+    const qVal = Math.max(1, Math.min(99, Math.floor(Number(qtyEl?.value) || 1)));
+    const pVal = Math.max(1, Math.floor(Number(priceEl?.value) || 1));
+    modalUiState.marketBuyOrderQty = qVal;
+    modalUiState.marketBuyOrderPrice = priceEl?.value ?? String(pVal);
+    const total = qVal * pVal;
+    const stat = priceStats[modalUiState.marketBuyOrderTemplateId];
+    if (prevEl) {
+      prevEl.innerHTML = `Escrow Total: <strong style="color:var(--gold-bright);">${total.toLocaleString()}g</strong>${stat ? ` • Recent Med: ${stat.medianUnitPrice.toLocaleString()}g` : ''}`;
+    }
+    if (submitBtn) {
+      submitBtn.disabled = myBuyOrders.length >= MAX_MARKET_BUY_ORDERS_PER_PLAYER || player.gold < total;
+    }
+  };
+  container.querySelector<HTMLInputElement>('#ge-bo-qty')?.addEventListener('input', updateBoPreview);
+  container.querySelector<HTMLInputElement>('#ge-bo-price')?.addEventListener('input', updateBoPreview);
+  container.querySelector<HTMLButtonElement>('#btn-ge-post-buy-order')?.addEventListener('click', () => {
+    const tplId = boSelect?.value ?? modalUiState.marketBuyOrderTemplateId;
+    const qty = Math.max(1, Math.floor(Number(container.querySelector<HTMLInputElement>('#ge-bo-qty')?.value) || 1));
+    const maxUnitPrice = Math.max(1, Math.floor(Number(container.querySelector<HTMLInputElement>('#ge-bo-price')?.value) || 1));
+    ctx.send({ type: 'market_place_buy_order', templateId: tplId, quantity: qty, maxUnitPrice });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-ge-cancel-order]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const orderId = btn.dataset.geCancelOrder;
+      if (orderId) ctx.send({ type: 'market_cancel_buy_order', orderId });
+    });
   });
 
   container.querySelector<HTMLButtonElement>('#btn-ge-refresh')?.addEventListener('click', () => {

@@ -53,6 +53,7 @@ import {
   type CharacterSlotSummary,
   type ChatMessage,
   type ClassId,
+  type DuelRules,
   type EmoteId,
   type FriendStatusEntry,
   type CombatEffectEvent,
@@ -69,6 +70,7 @@ import {
   type PendingPartyInvite,
   type PendingTradeInvite,
   type PlayerInspectSnapshot,
+  type PlayerMailEntry,
   type PlayerState,
   type PortalState,
   type PublicPlayer,
@@ -1921,17 +1923,29 @@ function updateTutorialTracker(): void {
   syncTutorialMenuDockUi();
 }
 let characterSubTab: 'gear' | 'style' = 'gear';
+let currentPlayerMail: PlayerMailEntry[] = [];
 let pendingDuelInvite: {
   requesterId: string;
   requesterName: string;
   requesterLevel: number;
   requesterClassId: ClassId;
+  rules?: DuelRules;
 } | null = null;
 let activeDuelHud: {
   opponentName: string;
   phase: 'countdown' | 'fighting';
   countdownSec: number;
+  rules?: DuelRules;
 } | null = null;
+
+function formatDuelRulesTags(rules?: DuelRules): string {
+  if (!rules) return '';
+  const bits: string[] = [];
+  if (rules.noPotions) bits.push('No Potions');
+  if (rules.equalized) bits.push('Equalized');
+  if (rules.wagerGold && rules.wagerGold > 0) bits.push(`${rules.wagerGold.toLocaleString()}g Wager`);
+  return bits.length > 0 ? ` <span class="item-rarity-pill" style="color:#fde68a; border-color:rgba(250,204,21,0.45);">${bits.join(' • ')}</span>` : '';
+}
 
 function updateDuelBanner(): void {
   if (isOnTutorialIsland()) {
@@ -1945,7 +1959,7 @@ function updateDuelBanner(): void {
     duelBanner.hidden = false;
     duelBanner.innerHTML = `
       <div class="ready-check-head">
-        <strong>${swordIcon} Duel Challenge: ${escapeHudHtml(inv.requesterName)} (Lv.${inv.requesterLevel})</strong>
+        <strong>${swordIcon} Duel Challenge: ${escapeHudHtml(inv.requesterName)} (Lv.${inv.requesterLevel})${formatDuelRulesTags(inv.rules)}</strong>
       </div>
       <div class="ready-check-actions">
         <button type="button" class="btn-primary btn-xs" id="btn-duel-accept">✓ Accept</button>
@@ -1968,10 +1982,11 @@ function updateDuelBanner(): void {
     const d = activeDuelHud;
     duelBanner.hidden = false;
     const oppEsc = escapeHudHtml(d.opponentName);
+    const rulesHtml = formatDuelRulesTags(d.rules);
     const statusHtml =
       d.phase === 'countdown'
-        ? `${swordIcon} Duel vs ${oppEsc} — Starting in ${d.countdownSec}s...`
-        : `${swordIcon} DUELING ${oppEsc}! (Non-lethal — ends at 1 HP)`;
+        ? `${swordIcon} Duel vs ${oppEsc} — Starting in ${d.countdownSec}s...${rulesHtml}`
+        : `${swordIcon} DUELING ${oppEsc}! (Non-lethal — ends at 1 HP)${rulesHtml}`;
     duelBanner.innerHTML = `
       <div class="ready-check-head">
         <strong>${statusHtml}</strong>
@@ -3736,6 +3751,15 @@ network.subscribe((msg: ServerMessage) => {
       if (openWindows.has('bank')) renderGameWindow('bank');
       break;
 
+    case 'mail_inbox':
+      currentPlayerMail = msg.inbox;
+      if (selfPlayer) {
+        selfPlayer.unreadPlayerMailCount = msg.inbox.filter((m) => !m.claimed).length;
+      }
+      if (openWindows.has('friends')) renderGameWindow('friends');
+      updateHud();
+      break;
+
     case 'hiscores_data':
       currentHiscores = msg.snapshot;
       if (openWindows.has('skills') && skillsTab === 'hiscores') renderGameWindow('skills');
@@ -3919,7 +3943,8 @@ network.subscribe((msg: ServerMessage) => {
         requesterId: msg.requesterId,
         requesterName: msg.requesterName,
         requesterLevel: msg.requesterLevel,
-        requesterClassId: msg.requesterClassId
+        requesterClassId: msg.requesterClassId,
+        rules: msg.rules
       };
       audio.playReadyCheckChime();
       updateDuelBanner();
@@ -3931,7 +3956,8 @@ network.subscribe((msg: ServerMessage) => {
         activeDuelHud = {
           opponentName: msg.opponentName ?? 'Opponent',
           phase: msg.phase ?? 'countdown',
-          countdownSec: msg.countdownSec ?? 0
+          countdownSec: msg.countdownSec ?? 0,
+          rules: msg.rules
         };
       } else {
         activeDuelHud = null;
@@ -5934,6 +5960,8 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     if (openWindows.has('character')) closeGameWindow('character', true);
   } else if (id === 'skills' && skillsTab === 'hiscores') {
     network.send({ type: 'hiscores_query', category: hiscoresCategory });
+  } else if (id === 'friends') {
+    network.send({ type: 'mail_query' });
   }
   if (isOnActiveTutorial() && isValidTutorialMenuId(id)) {
     if (pinnedTutorialArrowMenu === id) {
@@ -6405,7 +6433,7 @@ function refreshOpenModalIfChanged(): void {
   }
   if (has('guild')) {
     parts.push(
-      `gld:${currentGuild ? `${currentGuild.id}:${currentGuild.level}:${currentGuild.xp}:${currentGuild.members.length}:${currentGuild.motd}:${currentGuild.bannerBuffReadyAt ?? 0}` : 'none'}:${currentGuildDirectory.length}:${pendingGuildInvites.length}:${(currentSnapshot?.players ?? []).map((p) => `${p.id}:${p.guildTag ?? ''}`).join(',')}`
+      `gld:${currentGuild ? `${currentGuild.id}:${currentGuild.level}:${currentGuild.xp}:${currentGuild.members.length}:${currentGuild.motd}:${currentGuild.bannerBuffReadyAt ?? 0}:${currentGuild.treasuryGold ?? 0}:${(currentGuild.bank ?? []).map((b) => `${b.id}:${b.quantity}`).join(',')}:${currentGuild.lastBrazierAt ?? 0}:${(currentGuild.weeklyBounties?.bounties ?? []).map((b) => `${b.progress}:${b.claimed ? 1 : 0}`).join(',')}` : 'none'}:${currentGuildDirectory.length}:${pendingGuildInvites.length}:${(currentSnapshot?.players ?? []).map((p) => `${p.id}:${p.guildTag ?? ''}`).join(',')}`
     );
   }
   if (has('friends')) {
@@ -6413,7 +6441,11 @@ function refreshOpenModalIfChanged(): void {
       'frd:' +
         currentFriends.map((f) => `${f.name}:${f.online ? 1 : 0}:${f.zoneId ?? ''}:${f.level ?? 0}`).join(',') +
         ':' +
-        pendingTradeInvites.length
+        pendingTradeInvites.length +
+        ':' +
+        (selfPlayer.blockedNames ?? []).join(',') +
+        ':' +
+        currentPlayerMail.map((m) => `${m.id}:${m.claimed ? 1 : 0}`).join(',')
     );
   }
   if (has('trade')) {
@@ -6424,7 +6456,7 @@ function refreshOpenModalIfChanged(): void {
     );
   }
   if (has('inspect')) {
-    parts.push('insp:' + (inspectedPlayerSnapshot?.id ?? ''));
+    parts.push('insp:' + (inspectedPlayerSnapshot?.id ?? '') + ':' + (selfPlayer.blockedNames ?? []).join(','));
   }
 
   const sig = parts.join('\n');
@@ -6445,6 +6477,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     pendingPartyInvites,
     pendingGuildInvites,
     friends: currentFriends,
+    playerMail: currentPlayerMail,
     pendingTradeInvites,
     activeTrade,
     inspectedPlayer: inspectedPlayerSnapshot,

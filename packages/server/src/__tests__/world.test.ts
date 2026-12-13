@@ -8985,7 +8985,214 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(statsAfter.critChance).toBe(statsBefore.critChance + 4);
     expect(statsAfter.critDamageMultiplier).toBeCloseTo(statsBefore.critDamageMultiplier + 0.08, 2);
   });
+
+  it('supports Grand Exchange 2.0 Buy Orders, price-improvement matching, 72h expiry sweep, and price guide stats (#6)', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    await world.init();
+
+    const msgsBuyer: ServerMessage[] = [];
+    const msgsSeller: ServerMessage[] = [];
+    const buyer = await world.addPlayer('OrderBuyer', 'knight', (m) => msgsBuyer.push(m));
+    const seller = await world.addPlayer('OrderSeller', 'ranger', (m) => msgsSeller.push(m));
+    buyer.gold = 2000;
+    seller.gold = 100;
+    const ironStack = createItemInstance('iron_bar', { id: 'sell_iron_1', quantity: 5 });
+    seller.inventory.push(ironStack);
+
+    // 1. Buyer posts a Buy Order for 3x Iron Bar @ max 80g each -> 240g escrowed
+    world.handleMessage(
+      buyer.id,
+      { type: 'market_place_buy_order', templateId: 'iron_bar', quantity: 3, maxUnitPrice: 80 },
+      10_000
+    );
+    expect(buyer.gold).toBe(2000 - 240);
+
+    // 2. Seller lists 5x Iron Bar for 300g total (60g ea <= 80g bid) -> 3 auto-fill immediately, 2 remain listed!
+    world.handleMessage(
+      seller.id,
+      { type: 'market_list_item', itemId: ironStack.id, priceGold: 300, quantity: 5 },
+      11_000
+    );
+
+    const lastMarketBuyer = [...msgsBuyer].reverse().find((m) => m.type === 'market_state');
+    expect(lastMarketBuyer && lastMarketBuyer.type === 'market_state').toBe(true);
+    if (lastMarketBuyer && lastMarketBuyer.type === 'market_state') {
+      // Price guide computed from the 3x fill @ 60g ea
+      expect(lastMarketBuyer.market.priceStats?.iron_bar?.medianUnitPrice).toBe(60);
+      expect(lastMarketBuyer.market.priceStats?.iron_bar?.volume).toBe(3);
+      // Remaining 2x listed
+      expect(lastMarketBuyer.market.listings.length).toBe(1);
+      expect(lastMarketBuyer.market.listings[0].item.quantity).toBe(2);
+      // Buyer mailbox holds bought 3x iron_bar + 60g price-improvement refund (3 * (80-60))
+      expect(lastMarketBuyer.market.mailbox.some((m) => m.kind === 'buy_order_item' && m.item?.quantity === 3)).toBe(true);
+      expect(lastMarketBuyer.market.mailbox.some((m) => m.kind === 'buy_order_refund' && m.gold === 60)).toBe(true);
+    }
+
+    // 3. Buyer claims GE mailbox -> receives 3x iron_bar & +60g price savings!
+    world.handleMessage(buyer.id, { type: 'market_claim' }, 12_000);
+    expect(buyer.gold).toBe(2000 - 240 + 60);
+    expect(buyer.inventory.find((i) => i.templateId === 'iron_bar')?.quantity).toBe(3);
+
+    // 4. Advance clock past 72h -> seller's remaining 2x listing expires and returns to seller's GE Mailbox!
+    world.tick(11_000 + 72 * 60 * 60 * 1000 + 60_000);
+    world.handleMessage(seller.id, { type: 'market_query' }, 11_000 + 72 * 60 * 60 * 1000 + 61_000);
+    const expiredSnap = [...msgsSeller].reverse().find((m) => m.type === 'market_state');
+    expect(expiredSnap && expiredSnap.type === 'market_state' && expiredSnap.market.listings.length).toBe(0);
+    expect(
+      expiredSnap &&
+        expiredSnap.type === 'market_state' &&
+        expiredSnap.market.mailbox.some((m) => m.kind === 'returned_item' && m.item?.templateId === 'iron_bar')
+    ).toBe(true);
+  });
+
+  it('supports Guild Vault, Treasury, Private Guild Hall + Hearth Brazier, and Weekly Guild Bounties (#7)', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    await world.init();
+
+    const leader = await world.addPlayer('GuildBoss', 'knight', () => {});
+    const member = await world.addPlayer('GuildMate', 'wizard', () => {});
+    leader.gold = 5000;
+    member.gold = 500;
+
+    // Create guild & invite member
+    world.handleMessage(leader.id, { type: 'guild_create', name: 'Iron Dawn', tag: 'IRON' }, 1000);
+    expect(leader.guildId).toBeTruthy();
+    world.handleMessage(leader.id, { type: 'guild_invite', targetName: member.name }, 1100);
+    world.handleMessage(member.id, { type: 'guild_respond_invite', guildId: leader.guildId!, accept: true }, 1200);
+
+    // Member deposits 200g & 1 item into Guild Vault; regular member cannot withdraw, leader CAN withdraw!
+    const donateOre = createItemInstance('copper_ore', { id: 'donate_ore_1', quantity: 4 });
+    member.inventory.push(donateOre);
+    world.handleMessage(member.id, { type: 'guild_gold_deposit', amount: 200 }, 1300);
+    world.handleMessage(member.id, { type: 'guild_bank_deposit', itemId: donateOre.id }, 1350);
+    expect(member.gold).toBe(300);
+    expect(member.inventory.some((i) => i.id === donateOre.id)).toBe(false);
+
+    const guildObj = (world as unknown as { guilds: Map<string, any> }).guilds.get(leader.guildId!);
+    expect(guildObj.treasuryGold).toBe(200);
+    expect(guildObj.bank.length).toBe(1);
+    const bankItemId = guildObj.bank[0].id;
+
+    // Member withdraw denied
+    world.handleMessage(member.id, { type: 'guild_gold_withdraw', amount: 50 }, 1400);
+    expect(guildObj.treasuryGold).toBe(200);
+    // Leader withdraw succeeds
+    world.handleMessage(leader.id, { type: 'guild_bank_withdraw', itemId: bankItemId }, 1450);
+    expect(guildObj.bank.length).toBe(0);
+    expect(leader.inventory.some((i) => i.templateId === 'copper_ore' && i.quantity === 4)).toBe(true);
+
+    // Enter Private Guild Hall & light Hearth Brazier
+    world.handleMessage(leader.id, { type: 'guild_enter_hall' }, 1500);
+    expect(leader.zoneId).toBe(`guild_hall_${leader.guildId}`);
+    world.handleMessage(leader.id, { type: 'guild_hall_brazier' }, 1600);
+    expect(leader.buffs.some((b) => b.id === 'guild_hearth_brazier' && b.attackBonus === 10)).toBe(true);
+    world.handleMessage(leader.id, { type: 'guild_leave_hall' }, 1700);
+    expect(leader.zoneId).toBe('valenhold');
+
+    // Weekly Guild Bounty progress & claim awards Guild XP + Treasury Gold!
+    (world as unknown as { recordGuildMilestone: (sp: any, stat: string, delta: number, now: number) => void }).recordGuildMilestone(
+      (world as unknown as { players: Map<string, any> }).players.get(leader.id),
+      'questsCompleted',
+      4,
+      1800
+    );
+    const treasuryBefore = guildObj.treasuryGold;
+    world.handleMessage(leader.id, { type: 'guild_claim_weekly_bounty', bountyId: 'weekly_quests' }, 1900);
+    expect(guildObj.treasuryGold).toBe(treasuryBefore + 750);
+    expect(guildObj.weeklyBounties.bounties.find((b: any) => b.id === 'weekly_quests')?.claimed).toBe(true);
+  });
+
+  it('supports Offline Player Mail, Block List suppression, and Duel Rules (noPotions, equalized, wagerGold) (#8)', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    await world.init();
+
+    const msgsA: ServerMessage[] = [];
+    const msgsB: ServerMessage[] = [];
+    const alice = await world.addPlayer('AliceHero', 'knight', (m) => msgsA.push(m));
+    const bob = await world.addPlayer('BobHero', 'ranger', (m) => msgsB.push(m));
+    alice.gold = 1000;
+    bob.gold = 1000;
+    const giftRing = createItemInstance('signet_of_lutik', { id: 'mail_gift_ring' });
+    alice.inventory.push(giftRing);
+
+    // 1. Offline Player Mail: Bob disconnects, Alice sends mail with 150g + ring, Bob reconnects & claims!
+    world.removePlayer(bob.id);
+    world.handleMessage(
+      alice.id,
+      {
+        type: 'mail_send',
+        recipientName: 'BobHero',
+        subject: 'Loot Share',
+        body: 'From our rift run!',
+        gold: 150,
+        itemId: giftRing.id
+      },
+      2000
+    );
+    expect(alice.gold).toBe(1000 - 150 - 10); // 10g postage + 150g attached
+    expect(alice.inventory.some((i) => i.id === giftRing.id)).toBe(false);
+
+    const bobRejoined = await world.addPlayer('BobHero', 'ranger', (m) => msgsB.push(m));
+    expect(bobRejoined.unreadPlayerMailCount).toBe(1);
+    world.handleMessage(bobRejoined.id, { type: 'mail_query' }, 2100);
+    const inboxMsg = [...msgsB].reverse().find((m) => m.type === 'mail_inbox');
+    expect(inboxMsg && inboxMsg.type === 'mail_inbox' && inboxMsg.inbox.length).toBe(1);
+    const mailId = inboxMsg && inboxMsg.type === 'mail_inbox' ? inboxMsg.inbox[0].id : '';
+    const bobGoldBefore = bobRejoined.gold;
+    world.handleMessage(bobRejoined.id, { type: 'mail_claim', mailId }, 2200);
+    expect(bobRejoined.gold).toBe(bobGoldBefore + 150);
+    expect(bobRejoined.inventory.some((i) => i.templateId === 'signet_of_lutik')).toBe(true);
+
+    // 2. Block List suppresses whispers & chat
+    world.handleMessage(bobRejoined.id, { type: 'player_block', targetName: 'AliceHero' }, 2300);
+    const chatCountBefore = msgsB.filter((m) => m.type === 'chat').length;
+    world.handleMessage(alice.id, { type: 'whisper', targetName: 'BobHero', text: 'Should be blocked' }, 2350);
+    world.handleMessage(alice.id, { type: 'chat', channel: 'global', text: 'Global blocked too' }, 2360);
+    expect(msgsB.filter((m) => m.type === 'chat').length).toBe(chatCountBefore);
+
+    // Unblock Bob -> Alice so they can duel
+    world.handleMessage(bobRejoined.id, { type: 'player_unblock', targetName: 'AliceHero' }, 2400);
+
+    // 3. Duel Rules: noPotions + equalized + 100g wager
+    alice.zoneId = 'valenhold';
+    bobRejoined.zoneId = 'valenhold';
+    alice.x = 12;
+    alice.y = 12;
+    bobRejoined.x = 13;
+    bobRejoined.y = 12;
+    const pot = createItemInstance('health_potion', { id: 'duel_hp_pot', quantity: 2 });
+    alice.inventory.push(pot);
+    const alicePreGold = alice.gold;
+    const bobPreGold = bobRejoined.gold;
+
+    world.handleMessage(
+      alice.id,
+      {
+        type: 'duel_request',
+        targetPlayerId: bobRejoined.id,
+        rules: { noPotions: true, equalized: true, wagerGold: 100 }
+      },
+      3000
+    );
+    world.handleMessage(bobRejoined.id, { type: 'duel_respond', requesterId: alice.id, accept: true }, 3100);
+    // Both players escrowed 100g
+    expect(alice.gold).toBe(alicePreGold - 100);
+    expect(bobRejoined.gold).toBe(bobPreGold - 100);
+
+    // Attempt potion during noPotions duel -> blocked!
+    world.handleMessage(alice.id, { type: 'use_item', itemId: pot.id }, 3200);
+    expect(alice.inventory.find((i) => i.id === pot.id)?.quantity).toBe(2);
+
+    // Bob forfeits -> Alice collects full 200g wager pot!
+    world.handleMessage(bobRejoined.id, { type: 'duel_forfeit' }, 6500);
+    expect(alice.gold).toBe(alicePreGold + 100);
+    expect(bobRejoined.gold).toBe(bobPreGold - 100);
+  });
 });
+
 
 
 

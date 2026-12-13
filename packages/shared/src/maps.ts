@@ -3667,3 +3667,64 @@ export function createPqMapTemplate(templateId: string, instanceId: string): Zon
   }
   return buildPqDungeon(instanceId, 'Moonlit Crypt (PQ)', 'floor_crypt');
 }
+
+export function buildGuildHallMap(instanceId: string, guildName: string): ZoneBlueprint {
+  const w = 20;
+  const h = 14;
+  const blueprint = makeInteriorRoom(
+    instanceId,
+    `${guildName} Guild Hall`,
+    'Private Guild Sanctuary • Hearth Brazier, Sparring Dummy & Vault Access',
+    w,
+    h,
+    'stone',
+    26,
+    18,
+    (tiles) => {
+      // Grand central timber carpet & marble sanctuary dais
+      paintRect(tiles, 8, 3, 11, 12, 'bridge');
+      paintRect(tiles, 4, 4, 15, 7, 'floor_sanctum');
+      // Central hearth fountain/brazier centerpiece
+      tiles[5][9] = 'fountain';
+      tiles[5][10] = 'fountain';
+      // Corner banner pillars
+      tiles[3][3] = 'wall';
+      tiles[3][16] = 'wall';
+      tiles[10][3] = 'wall';
+      tiles[10][16] = 'wall';
+    },
+    [],
+    [
+      {
+        id: `${instanceId}_hearth`,
+        kind: 'campfire',
+        tierId: 'campfire',
+        name: 'Guild Hearth Campfire',
+        x: 6,
+        y: 6,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 0
+      },
+      {
+        id: `${instanceId}_anvil`,
+        kind: 'anvil',
+        tierId: 'anvil',
+        name: 'Guild Hall Anvil',
+        x: 13,
+        y: 6,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 0
+      }
+    ]
+  );
+  blueprint.map.isInstance = true;
+  blueprint.spawns = [{ templateId: 'training_dummy', x: 15, y: 9 }];
+  return blueprint;
+}
+

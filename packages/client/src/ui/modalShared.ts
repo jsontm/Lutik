@@ -172,6 +172,7 @@ import {
   type PendingTradeInvite,
   type PetId,
   type PlayerInspectSnapshot,
+  type PlayerMailEntry,
   type PlayerState,
   type PublicPlayer,
   type QuestCompleteEvent,
@@ -321,7 +322,7 @@ export type SkillsTabMode = 'skills' | 'collection' | 'diaries' | 'hiscores';
 export type PetsTabMode = 'pets' | 'mounts';
 export type BankFilterMode = 'all' | 'equipment' | 'material' | 'consumable' | 'scroll';
 export type BankVaultTabMode = 'personal' | 'shared';
-export type MarketTabMode = 'browse' | 'sell' | 'mailbox' | 'recent';
+export type MarketTabMode = 'browse' | 'buy_orders' | 'sell' | 'mailbox' | 'recent';
 
 
 // Grand Exchange client-side tab/filter/form state
@@ -360,6 +361,7 @@ export interface ModalContext {
   pendingPartyInvites: PendingPartyInvite[];
   pendingGuildInvites: PendingGuildInvite[];
   friends: FriendStatusEntry[];
+  playerMail: PlayerMailEntry[];
   pendingTradeInvites: PendingTradeInvite[];
   activeTrade: TradeSessionState | null;
   inspectedPlayer: PlayerInspectSnapshot | null;
@@ -987,6 +989,16 @@ export const modalUiState = {
   marketTab: 'browse' as MarketTabMode,
   marketCategoryFilter: 'all' as MarketCategory | 'all',
   marketSearchQuery: '',
+  marketBuyOrderTemplateId: 'iron_bar' as string,
+  marketBuyOrderQty: 1,
+  marketBuyOrderPrice: '50',
+  marketBuyOrderSearch: '',
+  guildTab: 'overview' as 'overview' | 'vault' | 'bounties',
+  friendsTab: 'friends' as 'friends' | 'mail' | 'blocked',
+  mailComposeTo: '',
+  duelRuleNoPotions: false,
+  duelRuleEqualized: false,
+  duelRuleWager: '',
   codexTab: 'bestiary' as 'bestiary' | 'rates',
   guildCreateEmblem: 'shield' as GuildEmblem,
   guildCreateColor: GUILD_COLORS[0].hex as string

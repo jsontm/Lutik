@@ -641,6 +641,8 @@ export interface PlayerState {
   guildColor?: string | null;
   guildLevel?: number;
   friends?: string[];
+  blockedNames?: string[]; // Ignored player names (suppresses chat, whispers, invites, mail)
+  unreadPlayerMailCount?: number; // Unclaimed offline player mail badge count
   bestiaryKills?: Record<string, number>; // Monster Bestiary kill counts (templateId -> total kills)
   cosmetics?: CharacterCosmetics; // Hair style/color, cloak dye tint, and earned Title
   lootSettings?: LootSettings; // Auto-gold pickup & ground loot rarity filter
@@ -1044,6 +1046,22 @@ export interface GuildMilestones {
   claimedIds: string[];
 }
 
+export interface GuildWeeklyBounty {
+  id: string;
+  metric: 'monstersSlain' | 'resourcesGathered' | 'questsCompleted';
+  title: string;
+  target: number;
+  progress: number;
+  rewardGuildXp: number;
+  rewardTreasuryGold: number;
+  claimed: boolean;
+}
+
+export interface GuildWeeklyBountiesState {
+  weekKey: string;
+  bounties: GuildWeeklyBounty[];
+}
+
 export interface GuildState {
   id: string;
   name: string;
@@ -1057,6 +1075,10 @@ export interface GuildState {
   leaderId: string;
   members: GuildMember[];
   milestones?: GuildMilestones;
+  bank?: ItemInstance[];
+  treasuryGold?: number;
+  weeklyBounties?: GuildWeeklyBountiesState;
+  lastBrazierAt?: number;
   bannerBuffReadyAt?: number;
   lastRallyAt?: number;
   createdAt: number;
@@ -1310,13 +1332,38 @@ export interface MarketListing {
   item: ItemInstance;
   priceGold: number;
   listedAt: number;
+  expiresAt?: number;
   category: MarketCategory;
+}
+
+export interface MarketBuyOrder {
+  id: string;
+  buyerId: string;
+  buyerName: string;
+  templateId: string;
+  itemName: string;
+  rarity: Rarity;
+  category: MarketCategory;
+  quantity: number;
+  filledQuantity: number;
+  maxUnitPrice: number;
+  escrowedGold: number;
+  createdAt: number;
+  expiresAt: number;
+}
+
+export interface MarketItemPriceStat {
+  templateId: string;
+  medianUnitPrice: number;
+  avgUnitPrice: number;
+  volume: number;
+  lastSoldAt: number;
 }
 
 export interface MarketMailboxEntry {
   id: string;
   recipientId: string;
-  kind: 'sale_gold' | 'returned_item';
+  kind: 'sale_gold' | 'returned_item' | 'buy_order_item' | 'buy_order_refund';
   gold?: number;
   item?: ItemInstance;
   summary: string;
@@ -1335,10 +1382,31 @@ export interface MarketSaleRecord {
   soldAt: number;
 }
 
+export interface PlayerMailEntry {
+  id: string;
+  senderId: string;
+  senderName: string;
+  recipientName: string;
+  subject: string;
+  body: string;
+  gold?: number;
+  item?: ItemInstance;
+  sentAt: number;
+  claimed?: boolean;
+}
+
+export interface DuelRules {
+  noPotions?: boolean;
+  equalized?: boolean;
+  wagerGold?: number;
+}
+
 export interface MarketPersistState {
   listings: MarketListing[];
   mailbox: MarketMailboxEntry[];
   recentSales: MarketSaleRecord[];
+  buyOrders?: MarketBuyOrder[];
+  playerMail?: PlayerMailEntry[];
 }
 
 export interface MarketSnapshot {
@@ -1346,6 +1414,9 @@ export interface MarketSnapshot {
   myListings: MarketListing[];
   mailbox: MarketMailboxEntry[];
   recentSales: MarketSaleRecord[];
+  buyOrders?: MarketBuyOrder[];
+  myBuyOrders?: MarketBuyOrder[];
+  priceStats?: Record<string, MarketItemPriceStat>;
 }
 
 export type HiscoreCategory =
@@ -1510,6 +1581,8 @@ export type ClientMessage =
   | { type: 'market_buy'; listingId: string }
   | { type: 'market_cancel'; listingId: string }
   | { type: 'market_claim'; mailboxId?: string }
+  | { type: 'market_place_buy_order'; templateId: string; quantity: number; maxUnitPrice: number }
+  | { type: 'market_cancel_buy_order'; orderId: string }
   | { type: 'hiscores_query'; category: HiscoreCategory }
   | { type: 'set_spells'; spellIds: string[] }
   | { type: 'set_basic_attack'; attackId: string }
@@ -1571,6 +1644,14 @@ export type ClientMessage =
   | { type: 'guild_set_rank'; memberId: string; rank: 'officer' | 'member' }
   | { type: 'guild_set_motd'; motd: string }
   | { type: 'guild_rally' }
+  | { type: 'guild_bank_deposit'; itemId: string; quantity?: number }
+  | { type: 'guild_bank_withdraw'; itemId: string; quantity?: number }
+  | { type: 'guild_gold_deposit'; amount: number }
+  | { type: 'guild_gold_withdraw'; amount: number }
+  | { type: 'guild_enter_hall' }
+  | { type: 'guild_leave_hall' }
+  | { type: 'guild_hall_brazier' }
+  | { type: 'guild_claim_weekly_bounty'; bountyId: string }
   | { type: 'pq_enter'; pqId: string }
   | { type: 'pq_leave' }
   | { type: 'pq_open_chest'; chestId: string }
@@ -1627,9 +1708,15 @@ export type ClientMessage =
       titleId?: string | null;
     }
   | { type: 'set_loot_settings'; autoGoldPickup?: boolean; minLootRarity?: Rarity }
-  | { type: 'duel_request'; targetPlayerId?: string; targetName?: string }
+  | { type: 'duel_request'; targetPlayerId?: string; targetName?: string; rules?: DuelRules }
   | { type: 'duel_respond'; requesterId: string; accept: boolean }
   | { type: 'duel_forfeit' }
+  | { type: 'mail_query' }
+  | { type: 'mail_send'; recipientName: string; subject: string; body: string; gold?: number; itemId?: string }
+  | { type: 'mail_claim'; mailId: string }
+  | { type: 'mail_delete'; mailId: string }
+  | { type: 'player_block'; targetName: string }
+  | { type: 'player_unblock'; targetName: string }
   | { type: 'guild_activate_banner' }
   | { type: 'tutorial_skip' }
   | { type: 'tutorial_complete' }
@@ -1680,6 +1767,10 @@ export type ServerMessage =
   | {
       type: 'market_state';
       market: MarketSnapshot;
+    }
+  | {
+      type: 'mail_inbox';
+      inbox: PlayerMailEntry[];
     }
   | {
       type: 'hiscores_data';
@@ -1766,6 +1857,7 @@ export type ServerMessage =
       requesterName: string;
       requesterLevel: number;
       requesterClassId: ClassId;
+      rules?: DuelRules;
     }
   | {
       type: 'duel_state';
@@ -1776,6 +1868,7 @@ export type ServerMessage =
       countdownSec?: number;
       winnerName?: string;
       reason?: string;
+      rules?: DuelRules;
     }
   | {
       type: 'friend_online';

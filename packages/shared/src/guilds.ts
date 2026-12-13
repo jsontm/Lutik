@@ -259,3 +259,63 @@ export function getPartyXpPoolMultiplier(partySizeInZone: number): number {
 export function getPartyXpBonusPct(partySizeInZone: number): number {
   return Math.round((getPartyXpPoolMultiplier(partySizeInZone) - 1) * 100);
 }
+
+export const MAX_GUILD_BANK_SIZE = 30;
+export const GUILD_HALL_BRAZIER_COOLDOWN_MS = 10 * 60_000;
+export const GUILD_HALL_BRAZIER_DURATION_MS = 10 * 60_000;
+
+export function getIsoWeekKey(nowMs: number): string {
+  const d = new Date(nowMs);
+  const utc = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const dayNum = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((utc.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+  return `${utc.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+export function ensureGuildWeeklyBounties(
+  current: GuildState['weeklyBounties'],
+  nowMs: number
+): NonNullable<GuildState['weeklyBounties']> {
+  const weekKey = getIsoWeekKey(nowMs);
+  if (current && current.weekKey === weekKey && Array.isArray(current.bounties) && current.bounties.length > 0) {
+    return current;
+  }
+  return {
+    weekKey,
+    bounties: [
+      {
+        id: 'weekly_slay',
+        metric: 'monstersSlain',
+        title: 'Guild Vanguard',
+        target: 60,
+        progress: 0,
+        rewardGuildXp: 180,
+        rewardTreasuryGold: 600,
+        claimed: false
+      },
+      {
+        id: 'weekly_gather',
+        metric: 'resourcesGathered',
+        title: 'Stockpile Harvest',
+        target: 40,
+        progress: 0,
+        rewardGuildXp: 150,
+        rewardTreasuryGold: 500,
+        claimed: false
+      },
+      {
+        id: 'weekly_quests',
+        metric: 'questsCompleted',
+        title: 'Chronicle Seekers',
+        target: 4,
+        progress: 0,
+        rewardGuildXp: 200,
+        rewardTreasuryGold: 750,
+        claimed: false
+      }
+    ]
+  };
+}
+
