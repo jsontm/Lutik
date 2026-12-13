@@ -396,7 +396,7 @@ const FIRE_COMBO_SPELLS = new Set<string>([
 
 const FROST_COMBO_SPELLS = new Set<string>([
   'wizard_frost_nova',
-  'cryo_blizzard',
+  'cryo_glacial_blizzard',
   'basic_cryo_lance'
 ]);
 
@@ -559,6 +559,11 @@ interface ServerPlayer {
   lastEmoteAt: number;
   dirtySave: boolean;
   lastSentGuildDirRev?: number;
+  lastTickPartiesSig?: string;
+  lastTickGuildSig?: string;
+  lastTickFriendsSig?: string;
+  lastTickInvitesSig?: string;
+  lastTickHeavySelfSig?: string;
   recentDamageHits: DeathRecapHit[];
 }
 
@@ -686,6 +691,9 @@ export class GameWorld {
   private readonly pendingZoneEffects = new Map<string, CombatEffectEvent[]>();
   private tickHandle: ReturnType<typeof setInterval> | null = null;
   private saveHandle: ReturnType<typeof setInterval> | null = null;
+  private isFlushingSaves = false;
+  private hiscoresSavedCache: { fetchedAt: number; players: PlayerState[] } | null = null;
+  private hiscoresFetchPromise: Promise<PlayerState[]> | null = null;
   private lastTickMs = 0;
   private readonly startedAt = Date.now();
 
@@ -906,6 +914,17 @@ export class GameWorld {
     if (this.store.saveSharedBank) {
       void this.store.saveSharedBank(vaultKey, structuredClone(items)).catch(() => {});
     }
+  }
+
+  public evictSharedBank(accountId: string): void {
+    this.sharedBanks.delete(accountId);
+  }
+
+  private evictSharedBankIfUnused(vaultKey: string): void {
+    for (const sp of this.players.values()) {
+      if (this.getSharedBankKey(sp.state) === vaultKey) return;
+    }
+    this.sharedBanks.delete(vaultKey);
   }
 
   private getUnreadMarketMailCount(playerId: string): number {
@@ -1187,8 +1206,10 @@ export class GameWorld {
     this.syncPlayerGuildInfo(sp.state, false);
     if (!options?.skipSave) {
       await this.store.save(sp.state);
+      this.hiscoresSavedCache = null;
     }
     this.players.delete(playerId);
+    this.evictSharedBankIfUnused(this.getSharedBankKey(sp.state));
     this.broadcastChat({
       id: generateId(),
       channel: 'system',
@@ -1205,6 +1226,7 @@ export class GameWorld {
   handleMessage(playerId: string, msg: ClientMessage, nowMs = Date.now()): void {
     const sp = this.players.get(playerId);
     if (!sp) return;
+    if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') return;
 
     if (sp.state.deathRecap) {
       if (msg.type === 'ping') {
@@ -3171,6 +3193,16 @@ export class GameWorld {
           );
         }
       }
+      totalLeechDmg += this.tryApplyDuelAoeHit(
+        sp,
+        zone,
+        centerX,
+        centerY,
+        aoeRadius,
+        effectivePower,
+        effectiveExtraCrit,
+        nowMs
+      );
       if ((isBloodletter || isBloodReaver) && totalLeechDmg > 0) {
         const leechPct = isBloodReaver ? 0.2 : 0.18;
         const leechHeal = Math.max(1, Math.round(totalLeechDmg * leechPct * (1 + stats.healPowerPct)));
@@ -7022,7 +7054,9 @@ export class GameWorld {
   }
 
   private handleSetSpells(sp: ServerPlayer, spellIds: string[]): void {
+    if (!Array.isArray(spellIds)) return;
     const valid = spellIds
+      .filter((id): id is string => typeof id === 'string')
       .filter((id, idx, arr) => arr.indexOf(id) === idx)
       .filter((id) => {
         const s = SPELLS[id];
@@ -10760,6 +10794,7 @@ export class GameWorld {
   }
 
   private handleGuildInvite(sp: ServerPlayer, targetName: string, nowMs: number): void {
+    if (typeof targetName !== 'string' || !targetName.trim()) return;
     const guild = sp.state.guildId ? this.guilds.get(sp.state.guildId) : undefined;
     if (!guild) {
       sp.send({ type: 'toast', text: 'You are not in a Guild.', tone: 'warning' });
@@ -11371,6 +11406,24 @@ export class GameWorld {
     return true;
   }
 
+  private tryApplyDuelAoeHit(
+    attacker: ServerPlayer,
+    zone: ZoneRuntime,
+    centerX: number,
+    centerY: number,
+    aoeRadius: number,
+    powerMultiplier: number,
+    extraCrit: number,
+    nowMs: number
+  ): number {
+    const defender = this.getActiveFightingDuelOpponent(attacker, nowMs);
+    if (!defender) return 0;
+    if (Math.hypot(defender.state.x - centerX, defender.state.y - centerY) > aoeRadius + 0.45) {
+      return 0;
+    }
+    return this.applyDuelDamage(attacker, defender, zone, powerMultiplier, extraCrit, nowMs);
+  }
+
   private applyDuelDamage(
     attacker: ServerPlayer,
     defender: ServerPlayer,
@@ -11378,10 +11431,10 @@ export class GameWorld {
     powerMultiplier: number,
     extraCrit: number,
     nowMs: number
-  ): void {
+  ): number {
     const duel = this.activeDuels.get(attacker.state.id);
-    if (!duel) return;
-    if (nowMs < defender.state.invulnUntil) return;
+    if (!duel) return 0;
+    if (nowMs < defender.state.invulnUntil) return 0;
     const defStats = computePlayerStats(defender.state, nowMs);
     const roll = rollPlayerDamage(attacker.state, defStats.defense, {
       powerMultiplier: powerMultiplier * 0.65,
@@ -11415,6 +11468,7 @@ export class GameWorld {
     } else {
       defender.state.hp = nextHp;
     }
+    return finalDmg;
   }
 
   private finishDuel(
@@ -11464,6 +11518,7 @@ export class GameWorld {
   }
 
   private handleChat(sp: ServerPlayer, channel: 'global' | 'party' | 'guild', rawText: string, nowMs: number): void {
+    if (typeof rawText !== 'string') return;
     const text = rawText.trim().slice(0, 180);
     if (!text) return;
 
@@ -11551,6 +11606,7 @@ export class GameWorld {
   }
 
   private handleFriendAdd(sp: ServerPlayer, rawTargetName: string, nowMs: number): void {
+    if (typeof rawTargetName !== 'string') return;
     const cleaned = rawTargetName.replace(/[^a-zA-Z0-9 _-]/g, '').trim().slice(0, 18);
     if (cleaned.length < 2) {
       sp.send({ type: 'toast', text: 'Enter a valid hero name (2–18 characters).', tone: 'warning' });
@@ -11582,6 +11638,7 @@ export class GameWorld {
   }
 
   private handleFriendRemove(sp: ServerPlayer, rawTargetName: string, nowMs: number): void {
+    if (typeof rawTargetName !== 'string') return;
     const cleaned = rawTargetName.trim().toLowerCase();
     if (!cleaned || !Array.isArray(sp.state.friends)) return;
     const before = sp.state.friends.length;
@@ -11594,10 +11651,12 @@ export class GameWorld {
     }
   }
 
-  private buildFriendsList(sp: ServerPlayer): FriendStatusEntry[] {
+  private buildFriendsList(sp: ServerPlayer, onlineByNameLower?: Map<string, ServerPlayer>): FriendStatusEntry[] {
     const names = Array.isArray(sp.state.friends) ? sp.state.friends : [];
     const entries: FriendStatusEntry[] = names.map((friendName) => {
-      const online = this.findOnlinePlayerByName(friendName);
+      const online = onlineByNameLower
+        ? onlineByNameLower.get(friendName.trim().toLowerCase())
+        : this.findOnlinePlayerByName(friendName);
       if (!online) {
         return { name: friendName, online: false };
       }
@@ -11623,6 +11682,7 @@ export class GameWorld {
   }
 
   private handleWhisper(sp: ServerPlayer, rawTargetName: string, rawText: string, nowMs: number): void {
+    if (typeof rawTargetName !== 'string' || typeof rawText !== 'string') return;
     const text = rawText.trim().slice(0, 180);
     if (!text) return;
     const target = this.findOnlinePlayerByName(rawTargetName);
@@ -12279,22 +12339,35 @@ export class GameWorld {
     this.tickPartyReadyChecks(nowMs);
     this.tickDuels(nowMs);
 
+    const playersByZone = new Map<string, ServerPlayer[]>();
+    const onlineByNameLower = new Map<string, ServerPlayer>();
     for (const sp of this.players.values()) {
       const zone = this.getZoneForPlayer(sp);
       this.tickPlayer(sp, zone, nowMs, dtSec);
+      const zKey = sp.state.zoneId;
+      let bucket = playersByZone.get(zKey);
+      if (!bucket) {
+        bucket = [];
+        playersByZone.set(zKey, bucket);
+      }
+      bucket.push(sp);
+      onlineByNameLower.set(sp.state.name.toLowerCase(), sp);
     }
 
     for (const zone of Array.from(this.zones.values())) {
-      this.tickZone(zone, nowMs, dtSec, projDtSec);
+      this.tickZone(zone, nowMs, dtSec, projDtSec, playersByZone.get(zone.id));
     }
 
     const parties = this.listParties();
+    const partiesSig = JSON.stringify(parties);
     const guildDirectory = this.listGuildDirectory();
     const zoneBaseCache = new Map<string, ZoneSnapshot>();
     for (const sp of this.players.values()) {
       this.sendZoneSnapshotToPlayer(sp, nowMs, parties, {
+        partiesSig,
         guildDirectory,
-        zoneBaseCache
+        zoneBaseCache,
+        onlineByNameLower
       });
       const events = this.pendingZoneEffects.get(sp.state.zoneId);
       if (events && events.length > 0) {
@@ -13306,15 +13379,54 @@ export class GameWorld {
     }
   }
 
-  private tickZone(zone: ZoneRuntime, nowMs: number, dtSec: number, projDtSec: number): void {
-    const zonePlayers: ServerPlayer[] = [];
-    const aliveZonePlayers: ServerPlayer[] = [];
-    for (const sp of this.players.values()) {
-      if (sp.state.zoneId === zone.id) {
-        zonePlayers.push(sp);
-        if (sp.state.hp > 0 && !sp.state.deathRecap) {
-          aliveZonePlayers.push(sp);
+  private tickZone(
+    zone: ZoneRuntime,
+    nowMs: number,
+    dtSec: number,
+    projDtSec: number,
+    zonePlayersBucket?: ServerPlayer[]
+  ): void {
+    const zonePlayers: ServerPlayer[] = zonePlayersBucket ?? [];
+    if (!zonePlayersBucket) {
+      for (const sp of this.players.values()) {
+        if (sp.state.zoneId === zone.id) {
+          zonePlayers.push(sp);
         }
+      }
+    }
+
+    // Empty-Zone Sleep: skip 20Hz wandering & LOS simulation on unoccupied static zones when idle
+    if (
+      zonePlayers.length === 0 &&
+      !zone.pq &&
+      !zone.rift &&
+      !zone.trial &&
+      zone.projectiles.size === 0 &&
+      zone.groundAuras.length === 0 &&
+      zone.loot.size === 0
+    ) {
+      let needsWake = false;
+      for (const node of zone.resourceNodes) {
+        if (node.depletedUntil > 0) {
+          needsWake = true;
+          break;
+        }
+      }
+      if (!needsWake) {
+        for (const mon of zone.monsters.values()) {
+          if (mon.hp <= 0 || mon.returningToSpawn || mon.targetPlayerId || mon.isWorldBoss) {
+            needsWake = true;
+            break;
+          }
+        }
+      }
+      if (!needsWake) return;
+    }
+
+    const aliveZonePlayers: ServerPlayer[] = [];
+    for (const sp of zonePlayers) {
+      if (sp.state.hp > 0 && !sp.state.deathRecap) {
+        aliveZonePlayers.push(sp);
       }
     }
 
@@ -14635,13 +14747,38 @@ export class GameWorld {
     };
   }
 
+  private computeHeavySelfSig(s: PlayerState): string {
+    const bankSig = (s.bank ?? []).map((i) => `${i.id}:${i.quantity}:${i.upgradeLevel}:${i.locked ? 1 : 0}`).join(',');
+    const sharedSig = (s.sharedBank ?? []).map((i) => `${i.id}:${i.quantity}:${i.upgradeLevel}`).join(',');
+    const clogCount = s.collectionLog ? Object.keys(s.collectionLog).length : 0;
+    const bestiarySig = s.bestiaryKills
+      ? Object.entries(s.bestiaryKills)
+          .map(([k, v]) => `${k}=${v}`)
+          .join(',')
+      : '';
+    const questsSig = s.quests
+      ? Object.entries(s.quests)
+          .map(([k, q]) => `${k}:${q.status}:${q.stage}:${Object.values(q.counters ?? {}).join('.')}`)
+          .join(',')
+      : '';
+    const buybackSig = (s.buybackItems ?? []).map((b) => `${b.item.id}:${b.soldPrice}`).join(',');
+    const loadoutsSig = (s.loadouts ?? []).map((l) => (l ? `${l.name}:${Object.keys(l.equipmentIds ?? {}).length}` : '')).join(',');
+    const bountySig = s.dailyBounties
+      ? `${s.dailyBounties.dateKey}:${s.dailyBounties.bonusClaimed ? 1 : 0}:${s.dailyBounties.tasks.map((t) => `${t.progress}/${t.claimed ? 1 : 0}`).join(',')}`
+      : '';
+    const diarySig = `${(s.claimedDiaries ?? []).length}:${JSON.stringify(s.diaryStats ?? {})}`;
+    return `${bankSig}|${sharedSig}|${clogCount}|${bestiarySig}|${questsSig}|${buybackSig}|${loadoutsSig}|${bountySig}|${diarySig}`;
+  }
+
   private sendZoneSnapshotToPlayer(
     sp: ServerPlayer,
     nowMs: number,
     parties?: PartyState[],
     tickCache?: {
+      partiesSig: string;
       guildDirectory: GuildSummary[];
       zoneBaseCache: Map<string, ZoneSnapshot>;
+      onlineByNameLower: Map<string, ServerPlayer>;
     }
   ): void {
     const zone = this.getZoneForPlayer(sp);
@@ -14674,35 +14811,131 @@ export class GameWorld {
       sp.lastSentGuildDirRev = this.guildDirectoryRevision;
     }
 
+    const partiesList = parties ?? this.listParties();
+    const guildSnap = this.getPlayerGuildSnapshot(sp.state);
+    const friendsList = this.buildFriendsList(sp, tickCache?.onlineByNameLower);
+    const pendingPartyInvites = this.getPendingPartyInvites(sp.state.id, nowMs);
+    const pendingGuildInvites = this.getPendingGuildInvites(sp.state.id, nowMs);
+    const pendingTradeInvites = this.getPendingTradeInvites(sp.state.id, nowMs);
+    const activeTrade = this.buildTradeSessionViewForPlayer(sp.state.id);
+
+    if (!tickCache) {
+      // Direct action response: send full authoritative state and refresh delta signatures
+      sp.lastTickPartiesSig = JSON.stringify(partiesList);
+      sp.lastTickGuildSig = JSON.stringify(guildSnap);
+      sp.lastTickFriendsSig = JSON.stringify(friendsList);
+      sp.lastTickInvitesSig = JSON.stringify([pendingPartyInvites, pendingGuildInvites, pendingTradeInvites, activeTrade]);
+      sp.lastTickHeavySelfSig = this.computeHeavySelfSig(sp.state);
+      sp.send({
+        type: 'state',
+        self: sp.state,
+        snapshot,
+        parties: partiesList,
+        guild: guildSnap,
+        ...(shouldSendGuildDir ? { guildDirectory: dirList } : {}),
+        pendingPartyInvites,
+        pendingGuildInvites,
+        friends: friendsList,
+        pendingTradeInvites,
+        activeTrade
+      });
+      return;
+    }
+
+    // 20Hz tick delta sync: omit unchanged heavy PlayerState sections & unchanged social lists
+    const sendParties = sp.lastTickPartiesSig !== tickCache.partiesSig;
+    if (sendParties) sp.lastTickPartiesSig = tickCache.partiesSig;
+
+    const guildSig = JSON.stringify(guildSnap);
+    const sendGuild = sp.lastTickGuildSig !== guildSig;
+    if (sendGuild) sp.lastTickGuildSig = guildSig;
+
+    const friendsSig = JSON.stringify(friendsList);
+    const sendFriends = sp.lastTickFriendsSig !== friendsSig;
+    if (sendFriends) sp.lastTickFriendsSig = friendsSig;
+
+    const invitesSig = JSON.stringify([pendingPartyInvites, pendingGuildInvites, pendingTradeInvites, activeTrade]);
+    const sendInvites = sp.lastTickInvitesSig !== invitesSig;
+    if (sendInvites) sp.lastTickInvitesSig = invitesSig;
+
+    const heavySelfSig = this.computeHeavySelfSig(sp.state);
+    const useSelfDelta = sp.lastTickHeavySelfSig === heavySelfSig;
+    if (!useSelfDelta) sp.lastTickHeavySelfSig = heavySelfSig;
+
+    let selfPayload: PlayerState = sp.state;
+    if (useSelfDelta) {
+      const {
+        bank: _bank,
+        sharedBank: _sharedBank,
+        collectionLog: _clog,
+        bestiaryKills: _bestiary,
+        quests: _quests,
+        buybackItems: _buyback,
+        loadouts: _loadouts,
+        dailyBounties: _bounties,
+        claimedDiaries: _claimedDiaries,
+        diaryStats: _diaryStats,
+        ...lightSelf
+      } = sp.state;
+      selfPayload = lightSelf as PlayerState;
+    }
+
     sp.send({
       type: 'state',
-      self: sp.state,
+      self: selfPayload,
+      ...(useSelfDelta ? { selfDelta: true } : {}),
       snapshot,
-      parties: parties ?? this.listParties(),
-      guild: this.getPlayerGuildSnapshot(sp.state),
+      ...(sendParties ? { parties: partiesList } : {}),
+      ...(sendGuild ? { guild: guildSnap } : {}),
       ...(shouldSendGuildDir ? { guildDirectory: dirList } : {}),
-      pendingPartyInvites: this.getPendingPartyInvites(sp.state.id, nowMs),
-      pendingGuildInvites: this.getPendingGuildInvites(sp.state.id, nowMs),
-      friends: this.buildFriendsList(sp),
-      pendingTradeInvites: this.getPendingTradeInvites(sp.state.id, nowMs),
-      activeTrade: this.buildTradeSessionViewForPlayer(sp.state.id)
+      ...(sendInvites
+        ? {
+            pendingPartyInvites,
+            pendingGuildInvites,
+            pendingTradeInvites,
+            activeTrade
+          }
+        : {}),
+      ...(sendFriends ? { friends: friendsList } : {})
     });
   }
 
   async flushDirtySaves(): Promise<void> {
-    for (const sp of this.players.values()) {
-      if (sp.dirtySave) {
-        sp.dirtySave = false;
-        await this.store.save(sp.state);
+    if (this.isFlushingSaves) return;
+    this.isFlushingSaves = true;
+    try {
+      let savedAnyPlayer = false;
+      for (const sp of Array.from(this.players.values())) {
+        if (!sp.dirtySave) continue;
+        try {
+          await this.store.save(sp.state);
+          sp.dirtySave = false;
+          savedAnyPlayer = true;
+        } catch (err) {
+          console.error(`[GameWorld] Failed to save player ${sp.state.name}:`, err);
+        }
       }
-    }
-    if (this.guildsDirty && this.store.saveGuilds) {
-      this.guildsDirty = false;
-      await this.store.saveGuilds(Array.from(this.guilds.values()));
-    }
-    if (this.marketDirty && this.store.saveMarket) {
-      this.marketDirty = false;
-      await this.store.saveMarket(this.getMarketPersistState());
+      if (savedAnyPlayer) {
+        this.hiscoresSavedCache = null;
+      }
+      if (this.guildsDirty && this.store.saveGuilds) {
+        try {
+          await this.store.saveGuilds(Array.from(this.guilds.values()));
+          this.guildsDirty = false;
+        } catch (err) {
+          console.error('[GameWorld] Failed to save guilds:', err);
+        }
+      }
+      if (this.marketDirty && this.store.saveMarket) {
+        try {
+          await this.store.saveMarket(this.getMarketPersistState());
+          this.marketDirty = false;
+        } catch (err) {
+          console.error('[GameWorld] Failed to save market:', err);
+        }
+      }
+    } finally {
+      this.isFlushingSaves = false;
     }
   }
 
@@ -15342,7 +15575,24 @@ export class GameWorld {
     const valid = HISCORE_CATEGORIES.some((c) => c.id === category) ? category : 'overall';
     const byId = new Map<string, PlayerState>();
     if (this.store.listAllCharacters) {
-      const saved = await this.store.listAllCharacters();
+      const HISCORES_CACHE_TTL_MS = 15_000;
+      let saved: PlayerState[];
+      if (this.hiscoresSavedCache && nowMs - this.hiscoresSavedCache.fetchedAt < HISCORES_CACHE_TTL_MS) {
+        saved = this.hiscoresSavedCache.players;
+      } else {
+        if (!this.hiscoresFetchPromise) {
+          this.hiscoresFetchPromise = this.store
+            .listAllCharacters()
+            .then((rows) => {
+              this.hiscoresSavedCache = { fetchedAt: Date.now(), players: rows };
+              return rows;
+            })
+            .finally(() => {
+              this.hiscoresFetchPromise = null;
+            });
+        }
+        saved = await this.hiscoresFetchPromise;
+      }
       for (const p of saved) {
         byId.set(p.id, p);
       }

@@ -54,10 +54,10 @@ export const WORLD_BOSS_ROTATION: WorldBossScheduleEntry[] = [
     zoneName: 'Sunscorched Dunes',
     spawnX: 20,
     spawnY: 9,
-    level: 11,
+    level: 18,
     accentColor: '#facc15',
     rewardGold: 390,
-    rewardXp: 620
+    rewardXp: 1200
   },
   {
     templateId: 'wb_glacier_leviathan',
@@ -70,7 +70,7 @@ export const WORLD_BOSS_ROTATION: WorldBossScheduleEntry[] = [
     level: 28,
     accentColor: '#7dd3fc',
     rewardGold: 520,
-    rewardXp: 850
+    rewardXp: 1900
   },
   {
     templateId: 'wb_caldera_wyrm',

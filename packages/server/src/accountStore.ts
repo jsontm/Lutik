@@ -784,8 +784,19 @@ export class PostgresAccountStore implements AccountStore {
   }
 
   async resetAccount(accountId: string): Promise<{ deletedCount: number }> {
-    const res = await this.pool.query('DELETE FROM lutik_characters WHERE account_id = $1', [accountId]);
-    return { deletedCount: res.rowCount ?? 0 };
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const res = await client.query('DELETE FROM lutik_characters WHERE account_id = $1', [accountId]);
+      await client.query('DELETE FROM lutik_shared_banks WHERE account_id = $1', [accountId]);
+      await client.query('COMMIT');
+      return { deletedCount: res.rowCount ?? 0 };
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   async load(name: string): Promise<PlayerState | null> {
@@ -808,18 +819,28 @@ export class PostgresAccountStore implements AccountStore {
   async saveGuilds(guilds: GuildState[]): Promise<void> {
     const now = Date.now();
     const keepIds = guilds.map((g) => g.id);
-    if (keepIds.length === 0) {
-      await this.pool.query('DELETE FROM lutik_guilds');
-      return;
-    }
-    await this.pool.query('DELETE FROM lutik_guilds WHERE NOT (id = ANY($1::text[]))', [keepIds]);
-    for (const g of guilds) {
-      await this.pool.query(
-        `INSERT INTO lutik_guilds (id, state_json, updated_at)
-         VALUES ($1, $2::jsonb, $3)
-         ON CONFLICT (id) DO UPDATE SET state_json = EXCLUDED.state_json, updated_at = EXCLUDED.updated_at`,
-        [g.id, JSON.stringify(g), now]
-      );
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      if (keepIds.length === 0) {
+        await client.query('DELETE FROM lutik_guilds');
+      } else {
+        await client.query('DELETE FROM lutik_guilds WHERE NOT (id = ANY($1::text[]))', [keepIds]);
+        for (const g of guilds) {
+          await client.query(
+            `INSERT INTO lutik_guilds (id, state_json, updated_at)
+             VALUES ($1, $2::jsonb, $3)
+             ON CONFLICT (id) DO UPDATE SET state_json = EXCLUDED.state_json, updated_at = EXCLUDED.updated_at`,
+            [g.id, JSON.stringify(g), now]
+          );
+        }
+      }
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
     }
   }
 

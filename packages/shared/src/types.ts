@@ -1647,8 +1647,9 @@ export type ServerMessage =
   | {
       type: 'state';
       self: PlayerState;
+      selfDelta?: boolean;
       snapshot: ZoneSnapshot;
-      parties: PartyState[];
+      parties?: PartyState[];
       guild?: GuildState | null;
       guildDirectory?: GuildSummary[];
       pendingPartyInvites?: PendingPartyInvite[];

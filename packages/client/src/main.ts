@@ -3688,9 +3688,16 @@ network.subscribe((msg: ServerMessage) => {
 
     case 'state': {
       const prevTradeId = activeTrade?.id ?? null;
-      selfPlayer = msg.self;
+      const mergedSelf: PlayerState =
+        msg.selfDelta && selfPlayer && selfPlayer.id === msg.self.id
+          ? {
+              ...selfPlayer,
+              ...msg.self
+            }
+          : msg.self;
+      selfPlayer = mergedSelf;
       currentSnapshot = msg.snapshot;
-      currentParties = msg.parties;
+      if (msg.parties !== undefined) currentParties = msg.parties;
       if (msg.guild !== undefined) currentGuild = msg.guild;
       if (msg.guildDirectory !== undefined) currentGuildDirectory = msg.guildDirectory;
       if (msg.pendingPartyInvites !== undefined) pendingPartyInvites = msg.pendingPartyInvites;
@@ -3703,7 +3710,7 @@ network.subscribe((msg: ServerMessage) => {
       if (actionPopoverPlayer && !msg.snapshot.players.some((p) => p.id === actionPopoverPlayer?.id)) {
         hidePlayerActionPopover();
       }
-      renderer.setSnapshot(msg.self, msg.snapshot);
+      renderer.setSnapshot(mergedSelf, msg.snapshot);
       if (activeSignpostPortal && !msg.snapshot.portals.some((p) => p.id === activeSignpostPortal?.id)) {
         hideSignpostPopover();
       }
@@ -8185,7 +8192,7 @@ function updateHud(): void {
 
         const sp = SPELLS[entryId];
         if (vis.isPotion && vis.itemId) {
-          const qty = getPotionQuantity(selfPlayer, vis.itemId);
+          const qty = getConsumableQuantity(selfPlayer, vis.itemId);
           btn.title = `${vis.name} (×${qty})`;
           btn.innerHTML = `
             <span class="radial-key-hint">${idx + 1}</span>
@@ -8275,9 +8282,9 @@ function updateHud(): void {
 
   for (const ref of spellSlotRefs) {
     if (!ref.entryId) continue;
-    if (ref.entryId === 'item:health_potion' || ref.entryId === 'item:mana_potion') {
-      const itemId = ref.entryId === 'item:health_potion' ? 'health_potion' : 'mana_potion';
-      const qty = getPotionQuantity(selfPlayer, itemId);
+    if (ref.entryId.startsWith('item:')) {
+      const itemId = ref.entryId.slice(5);
+      const qty = getConsumableQuantity(selfPlayer, itemId);
       if (ref.costBadge) ref.costBadge.textContent = `×${qty}`;
       ref.btn.classList.toggle('on-cooldown', qty <= 0);
       ref.btn.classList.remove('is-oom');

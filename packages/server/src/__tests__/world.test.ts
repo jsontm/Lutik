@@ -8305,10 +8305,10 @@ describe('Lutik MMORPG Core Systems', () => {
       5000
     );
     expect(leader.partyId).toBeTruthy();
-    const postedState = [...leaderMsgs].reverse().find((m) => m.type === 'state');
+    const postedState = [...leaderMsgs].reverse().find((m) => m.type === 'state' && m.parties);
     const listedParty =
       postedState && postedState.type === 'state'
-        ? postedState.parties.find((p) => p.id === leader.partyId)
+        ? postedState.parties?.find((p) => p.id === leader.partyId)
         : undefined;
     expect(listedParty?.lfg?.activity).toBe('rift');
     expect(listedParty?.lfg?.minLevel).toBe(10);
@@ -8328,18 +8328,18 @@ describe('Lutik MMORPG Core Systems', () => {
     // Non-leader cannot unlist; leader can unlist cleanly
     world.handleMessage(highHero.id, { type: 'party_set_lfg', lfg: null }, 5300);
     world.tick(5350);
-    const stillListed = [...leaderMsgs].reverse().find((m) => m.type === 'state');
+    const stillListed = [...leaderMsgs].reverse().find((m) => m.type === 'state' && m.parties);
     expect(
       stillListed && stillListed.type === 'state'
-        ? stillListed.parties.find((p) => p.id === leader.partyId)?.lfg?.activity
+        ? stillListed.parties?.find((p) => p.id === leader.partyId)?.lfg?.activity
         : null
     ).toBe('rift');
 
     world.handleMessage(leader.id, { type: 'party_set_lfg', lfg: null }, 5400);
-    const unlistedState = [...leaderMsgs].reverse().find((m) => m.type === 'state');
+    const unlistedState = [...leaderMsgs].reverse().find((m) => m.type === 'state' && m.parties);
     expect(
       unlistedState && unlistedState.type === 'state'
-        ? unlistedState.parties.find((p) => p.id === leader.partyId)?.lfg
+        ? unlistedState.parties?.find((p) => p.id === leader.partyId)?.lfg
         : 'missing'
     ).toBeNull();
   });
