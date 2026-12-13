@@ -1,4 +1,21 @@
-import type { PortalRect, PortalState, TileType, ZoneMapData } from './types.js';
+import type { TileType, ZoneMapData } from './types.js';
+import { TUTORIAL_ISLAND_ZONE_ID, VALENHOLD_HARBOR_SPAWN } from './zoneMetadata.js';
+
+export {
+  distanceToPortal,
+  getPortalRect,
+  getPortalSignpostPos,
+  getZoneSignpostTheme,
+  isBoxWalkable,
+  isPointInPortal,
+  isTileWalkable,
+  moveContinuous,
+  PLAYER_SPEED_TILES_PER_SEC,
+  TUTORIAL_ISLAND_ZONE_ID,
+  VALENHOLD_HARBOR_SPAWN,
+  type PortalSignpostPos,
+  type SignpostTheme
+} from './zoneMetadata.js';
 
 export interface MonsterSpawnPoint {
   templateId: string;
@@ -9,310 +26,6 @@ export interface MonsterSpawnPoint {
 export interface ZoneBlueprint {
   map: ZoneMapData;
   spawns: MonsterSpawnPoint[];
-}
-
-export function getPortalRect(portal: PortalState): PortalRect {
-  if (portal.rect) return portal.rect;
-  return {
-    minX: portal.x - 0.1,
-    minY: portal.y - 0.1,
-    maxX: portal.x + 1.1,
-    maxY: portal.y + 1.1
-  };
-}
-
-/**
- * Returns true when a player's center (px + 0.5, py + 0.5) lies inside a portal's rectangular
- * path-exit trigger zone (or within fallback radius if no explicit rect is configured).
- */
-export function isPointInPortal(px: number, py: number, portal: PortalState): boolean {
-  if (portal.rect) {
-    const cx = px + 0.5;
-    const cy = py + 0.5;
-    return cx >= portal.rect.minX && cx <= portal.rect.maxX && cy >= portal.rect.minY && cy <= portal.rect.maxY;
-  }
-  return Math.hypot(portal.x - px, portal.y - py) <= 0.62;
-}
-
-/**
- * Shortest Euclidean distance (in tiles) from a player's center (px + 0.5, py + 0.5)
- * to the nearest point on a portal's rectangular zone (0 if standing inside).
- */
-export function distanceToPortal(px: number, py: number, portal: PortalState): number {
-  const r = getPortalRect(portal);
-  const cx = px + 0.5;
-  const cy = py + 0.5;
-  const clampedX = Math.max(r.minX, Math.min(r.maxX, cx));
-  const clampedY = Math.max(r.minY, Math.min(r.maxY, cy));
-  return Math.hypot(cx - clampedX, cy - clampedY);
-}
-
-export type SignpostTheme = 'wood' | 'driftwood' | 'bone' | 'ice' | 'stone' | 'sandstone' | 'starlight' | 'obsidian';
-
-/**
- * Resolves the visual material theme for roadside portal signposts inside a zone.
- * Preserves classic weathered wood for the starting town & forest/meadow zones, while
- * matching ice, skeleton/crypt dungeons, quarry stone, desert sandstone, lakeside driftwood,
- * starlight sanctum, and volcanic obsidian biomes to their surroundings.
- */
-export function getZoneSignpostTheme(
-  map: Pick<ZoneMapData, 'id' | 'tiles' | 'isInstance' | 'isProceduralRift'>
-): SignpostTheme {
-  switch (map.id) {
-    case 'valenhold':
-    case 'tutorial_island':
-    case 'meadows':
-    case 'whisperwood':
-    case 'briarwood_thicket':
-    case 'goblin_outpost':
-      return 'wood';
-    case 'mirrorlake':
-      return 'driftwood';
-    case 'ruins':
-    case 'sunken_catacombs':
-    case 'ashen_citadel':
-      return 'bone';
-    case 'frostpeak_summit':
-    case 'glacier_ridge':
-      return 'ice';
-    case 'ironpeak':
-      return 'stone';
-    case 'sunscorched_dunes':
-    case 'mirage_canyon':
-      return 'sandstone';
-    case 'starlight_cove':
-      return 'starlight';
-    case 'obsidian_caldera':
-    case 'caldera_core':
-      return 'obsidian';
-    default: {
-      let cryptCount = 0;
-      let sanctumCount = 0;
-      let snowIceCount = 0;
-      let sandCount = 0;
-      for (const row of map.tiles) {
-        for (const tile of row) {
-          if (tile === 'floor_crypt') cryptCount++;
-          else if (tile === 'floor_sanctum') sanctumCount++;
-          else if (tile === 'snow' || tile === 'ice') snowIceCount++;
-          else if (tile === 'sand') sandCount++;
-        }
-      }
-      if (snowIceCount > 0 && snowIceCount >= Math.max(cryptCount, sanctumCount, sandCount)) return 'ice';
-      if (cryptCount > 0 && cryptCount >= sanctumCount) return 'bone';
-      if (sanctumCount > 0) return 'starlight';
-      if (sandCount > 0) return 'sandstone';
-      return map.isInstance || map.isProceduralRift ? 'bone' : 'wood';
-    }
-  }
-}
-
-export interface PortalSignpostPos {
-  /** World X coordinate in tile units (base center of the roadside signpost) */
-  x: number;
-  /** World Y coordinate in tile units (base center of the roadside signpost) */
-  y: number;
-  /** Direction the signpost board arrow points toward */
-  direction: 'north' | 'south' | 'east' | 'west';
-}
-
-/**
- * Computes a clean, deterministic roadside position just beside a zone portal mouth
- * for the tiny tappable themed signpost — always on a walkable tile outside the
- * portal trigger rectangle and clear of NPCs, resource nodes, and blocking border canopies.
- */
-export function getPortalSignpostPos(map: ZoneMapData, portal: PortalState): PortalSignpostPos {
-  const r = getPortalRect(portal);
-  const edge = portal.edge ?? 'west';
-
-  const candidates: Array<{ x: number; y: number }> = [];
-  if (portal.style === 'door') {
-    candidates.push(
-      { x: r.maxX + 0.48, y: r.minY + 0.58 },
-      { x: r.minX - 0.48, y: r.minY + 0.58 },
-      { x: r.maxX + 0.56, y: r.maxY + 0.25 },
-      { x: r.minX - 0.56, y: r.maxY + 0.25 }
-    );
-  } else if (edge === 'west') {
-    candidates.push(
-      { x: r.maxX + 0.48, y: r.minY - 0.34 },
-      { x: r.maxX + 0.48, y: r.maxY + 0.34 },
-      { x: r.maxX + 0.42, y: r.minY + 0.32 },
-      { x: r.maxX + 0.42, y: r.maxY - 0.32 }
-    );
-  } else if (edge === 'east') {
-    candidates.push(
-      { x: r.minX - 0.48, y: r.minY - 0.34 },
-      { x: r.minX - 0.48, y: r.maxY + 0.34 },
-      { x: r.minX - 0.42, y: r.minY + 0.32 },
-      { x: r.minX - 0.42, y: r.maxY - 0.32 }
-    );
-  } else if (edge === 'north') {
-    candidates.push(
-      { x: r.minX - 0.38, y: r.maxY + 0.48 },
-      { x: r.maxX + 0.38, y: r.maxY + 0.48 },
-      { x: r.maxX - 0.28, y: r.maxY + 0.48 },
-      { x: r.minX + 0.28, y: r.maxY + 0.48 }
-    );
-  } else {
-    candidates.push(
-      { x: r.maxX + 0.38, y: r.minY - 0.62 },
-      { x: r.minX - 0.38, y: r.minY - 0.62 },
-      { x: r.maxX - 0.38, y: r.minY - 0.55 },
-      { x: r.minX + 0.38, y: r.minY - 0.55 }
-    );
-  }
-
-  const isInsideRect = (x: number, y: number): boolean =>
-    x >= r.minX - 0.05 && x <= r.maxX + 0.05 && y >= r.minY - 0.05 && y <= r.maxY + 0.05;
-
-  const isBlockedByEntity = (x: number, y: number): boolean => {
-    for (const npc of map.npcs) {
-      if (Math.hypot(x - (npc.x + 0.5), y - (npc.y + 0.5)) < 0.75) return true;
-    }
-    for (const node of map.resourceNodes ?? []) {
-      if (Math.hypot(x - (node.x + 0.5), y - (node.y + 0.5)) < 0.75) return true;
-    }
-    return false;
-  };
-
-  let best: { x: number; y: number; score: number } | null = null;
-  for (let i = 0; i < candidates.length; i++) {
-    const c = candidates[i];
-    if (c.x < 0.45 || c.x > map.width - 0.45 || c.y < 0.45 || c.y > map.height - 0.45) continue;
-    if (isInsideRect(c.x, c.y)) continue;
-    if (!isTileWalkable(map, c.x, c.y)) continue;
-    if (isBlockedByEntity(c.x, c.y)) continue;
-
-    // Slight preference for earlier natural shoulder candidates and spots whose south neighbor isn't a tall tree canopy
-    const southClear = isTileWalkable(map, c.x, Math.min(map.height - 0.1, c.y + 0.65)) ? 1 : 0;
-    const score = (candidates.length - i) * 2 + southClear;
-    if (!best || score > best.score) {
-      best = { x: c.x, y: c.y, score };
-    }
-  }
-
-  if (best) {
-    return { x: best.x, y: best.y, direction: edge };
-  }
-
-  // Ultimate fallback: clamped just outside the inner face of the portal rect
-  const cx = (r.minX + r.maxX) * 0.5;
-  const cy = (r.minY + r.maxY) * 0.5;
-  const fx =
-    edge === 'west'
-      ? Math.min(map.width - 0.5, r.maxX + 0.5)
-      : edge === 'east'
-        ? Math.max(0.5, r.minX - 0.5)
-        : cx;
-  const fy =
-    edge === 'north'
-      ? Math.min(map.height - 0.5, r.maxY + 0.5)
-      : edge === 'south'
-        ? Math.max(0.5, r.minY - 0.5)
-        : cy;
-  return { x: fx, y: fy, direction: edge };
-}
-
-const SOLID_TILES = new Set<TileType>(['water', 'wall', 'tree', 'fountain']);
-
-export const PLAYER_SPEED_TILES_PER_SEC = 2.24;
-const PLAYER_HALF_BOX = 0.28;
-
-export function isTileWalkable(map: ZoneMapData, x: number, y: number): boolean {
-  const ix = Math.floor(x);
-  const iy = Math.floor(y);
-  if (ix < 0 || iy < 0 || ix >= map.width || iy >= map.height) return false;
-  return !SOLID_TILES.has(map.tiles[iy][ix]);
-}
-
-/**
- * Checks whether a player sprite anchored at tile-origin (x, y) (center at x+0.5, y+0.5)
- * with hitbox half-size PLAYER_HALF_BOX fits cleanly without intersecting any solid tile.
- */
-export function isBoxWalkable(map: ZoneMapData, x: number, y: number): boolean {
-  const cx = x + 0.5;
-  const cy = y + 0.5;
-  const minX = cx - PLAYER_HALF_BOX;
-  const maxX = cx + PLAYER_HALF_BOX;
-  const minY = cy - PLAYER_HALF_BOX;
-  const maxY = cy + PLAYER_HALF_BOX;
-  return (
-    isTileWalkable(map, minX, minY) &&
-    isTileWalkable(map, maxX, minY) &&
-    isTileWalkable(map, minX, maxY) &&
-    isTileWalkable(map, maxX, maxY)
-  );
-}
-
-/**
- * Smooth 360-degree continuous movement with independent X/Y wall-sliding and subtle corner rounding.
- * Shared identically by GameWorld (authoritative) and WorldRenderer (60/120 FPS client prediction).
- */
-export function moveContinuous(
-  map: ZoneMapData,
-  x: number,
-  y: number,
-  vx: number,
-  vy: number,
-  dtSec: number,
-  speed = PLAYER_SPEED_TILES_PER_SEC
-): { x: number; y: number } {
-  const mag = Math.hypot(vx, vy);
-  if (mag < 0.001 || dtSec <= 0) return { x, y };
-
-  const clampedMag = Math.min(1, mag);
-  const nx = (vx / mag) * clampedMag;
-  const ny = (vy / mag) * clampedMag;
-  const stepDist = speed * dtSec;
-
-  // Sub-step large deltas so we never tunnel through thin walls on lag spikes
-  const steps = Math.max(1, Math.ceil(stepDist / 0.22));
-  const subDx = (nx * stepDist) / steps;
-  const subDy = (ny * stepDist) / steps;
-
-  let curX = x;
-  let curY = y;
-
-  for (let i = 0; i < steps; i++) {
-    // 1. Resolve X axis independently (enables seamless wall-sliding along N/S walls)
-    if (subDx !== 0) {
-      const candX = curX + subDx;
-      if (isBoxWalkable(map, candX, curY)) {
-        curX = candX;
-      } else if (Math.abs(subDy) < 0.001) {
-        // Gentle corner-nudge when grazing a doorway edge horizontally
-        const nudge = Math.min(0.12, Math.abs(subDx) * 0.9);
-        if (isBoxWalkable(map, candX, curY + nudge)) {
-          curY += nudge;
-          curX = candX;
-        } else if (isBoxWalkable(map, candX, curY - nudge)) {
-          curY -= nudge;
-          curX = candX;
-        }
-      }
-    }
-
-    // 2. Resolve Y axis independently (enables seamless wall-sliding along E/W walls)
-    if (subDy !== 0) {
-      const candY = curY + subDy;
-      if (isBoxWalkable(map, curX, candY)) {
-        curY = candY;
-      } else if (Math.abs(subDx) < 0.001) {
-        // Gentle corner-nudge when grazing a doorway edge vertically
-        const nudge = Math.min(0.12, Math.abs(subDy) * 0.9);
-        if (isBoxWalkable(map, curX + nudge, candY)) {
-          curX += nudge;
-          curY = candY;
-        } else if (isBoxWalkable(map, curX - nudge, candY)) {
-          curX -= nudge;
-          curY = candY;
-        }
-      }
-    }
-  }
-
-  return { x: curX, y: curY };
 }
 
 function makeGrid(width: number, height: number, fill: TileType, border: TileType): TileType[][] {
@@ -340,9 +53,6 @@ function paintRect(grid: TileType[][], x0: number, y0: number, x1: number, y1: n
     }
   }
 }
-
-/** Walkable wooden Harbor Dock landing point on Valenhold Haven's southwest pier (where Starfall Isle boats dock). */
-export const VALENHOLD_HARBOR_SPAWN = { x: 7, y: 28 } as const;
 
 function buildValenhold(): ZoneBlueprint {
   const w = 44;
@@ -3149,8 +2859,6 @@ function buildCalderaCore(): ZoneBlueprint {
     ]
   };
 }
-
-export const TUTORIAL_ISLAND_ZONE_ID = 'tutorial_island';
 
 function buildTutorialIsland(): ZoneBlueprint {
   const w = 28;

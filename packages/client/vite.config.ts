@@ -28,7 +28,11 @@ export default defineConfig({
           if (
             id.includes('/src/sprites') ||
             id.includes('/src/itemSprites') ||
-            id.includes('/src/pixelIcons') ||
+            id.includes('/src/mountSprites') ||
+            id.includes('/src/petSprites') ||
+            id.includes('/src/characterSprites') ||
+            id.includes('/src/ui/pixelIcons') ||
+            id.includes('/src/ui/menuIcons') ||
             id.includes('/src/scenery')
           ) {
             return 'sprites';

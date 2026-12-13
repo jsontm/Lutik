@@ -107,7 +107,6 @@ import {
   MONSTER_TEMPLATES,
   MOUNT_DEFS,
   MOUNT_LIST,
-  OVERWORLD_BLUEPRINTS,
   PET_DEFS,
   PET_FEED_THRESHOLDS,
   PET_LIST,
@@ -240,6 +239,7 @@ import {
   type AbilitiesTabMode,
   type BankFilterMode,
   type BankVaultTabMode,
+  type CombatLogEntry,
   type MarketTabMode,
   type ModalContext,
   type ModalId,
@@ -1389,6 +1389,96 @@ export function renderGuild(container: HTMLElement, ctx: ModalContext): void {
 
 
 export function renderChat(container: HTMLElement, ctx: ModalContext): void {
+  const activeTab = modalUiState.chatModalTab;
+  const subTabsHtml = `
+    <div class="talents-tabs" role="tablist" style="margin-bottom:8px;">
+      <button type="button" class="talents-tab-btn${activeTab === 'chat' ? ' active' : ''}" data-chat-modal-tab="chat" id="tab-chat-feed">
+        Chat (${ctx.chatLog.length})
+      </button>
+      <button type="button" class="talents-tab-btn${activeTab === 'combat' ? ' active' : ''}" data-chat-modal-tab="combat" id="tab-chat-combat-log">
+        ${pixelIconHtml('sword_cross', 'px-icon-xs')} Combat Log (${ctx.combatLog.length})
+      </button>
+    </div>
+  `;
+
+  if (activeTab === 'combat') {
+    const filter = modalUiState.combatLogFilter;
+    const filtered =
+      filter === 'all' ? ctx.combatLog : ctx.combatLog.filter((entry) => entry.category === filter);
+    const fmtTime = (ts: number): string => {
+      const d = new Date(ts);
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      const ss = String(d.getSeconds()).padStart(2, '0');
+      return `${hh}:${mm}:${ss}`;
+    };
+    const catBadge: Record<CombatLogEntry['category'], string> = {
+      outgoing: 'OUT',
+      incoming: 'IN',
+      loot: 'LOOT',
+      xp: 'XP'
+    };
+    const filterDefs: Array<{ id: typeof modalUiState.combatLogFilter; label: string }> = [
+      { id: 'all', label: 'All' },
+      { id: 'outgoing', label: 'Outgoing' },
+      { id: 'incoming', label: 'Incoming' },
+      { id: 'loot', label: 'Loot' },
+      { id: 'xp', label: 'XP' }
+    ];
+    const rowsHtml =
+      filtered.length === 0
+        ? '<div style="color:var(--ink-muted); padding:8px 0;">No combat events logged yet. Attack monsters, loot drops, or train skills to populate your Combat Log!</div>'
+        : filtered
+            .slice(-80)
+            .map(
+              (entry) => `
+                <div class="combat-log-row is-${entry.category}">
+                  <span class="combat-log-time">${fmtTime(entry.timestamp)}</span>
+                  <span class="combat-log-tag is-${entry.category}">${catBadge[entry.category]}</span>
+                  <span class="combat-log-text" style="color:${entry.color}">${esc(entry.text)}</span>
+                </div>`
+            )
+            .join('');
+
+    container.innerHTML = `
+      ${subTabsHtml}
+      <div class="combat-log-toolbar">
+        <div class="bag-rarity-pills" role="group" aria-label="Combat Log Filter">
+          ${filterDefs
+            .map(
+              (f) =>
+                `<button type="button" class="bag-rarity-pill${filter === f.id ? ' active' : ''}" data-combat-filter="${f.id}">${f.label}</button>`
+            )
+            .join('')}
+        </div>
+        <button type="button" class="btn-secondary btn-xs" id="btn-clear-combat-log" ${ctx.combatLog.length === 0 ? 'disabled' : ''}>Clear</button>
+      </div>
+      <div id="combat-log-box" class="chat-log combat-log-list">${rowsHtml}</div>
+    `;
+
+    const cbox = container.querySelector('#combat-log-box');
+    if (cbox) cbox.scrollTop = cbox.scrollHeight;
+
+    container.querySelectorAll<HTMLButtonElement>('[data-chat-modal-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modalUiState.chatModalTab = btn.dataset.chatModalTab === 'combat' ? 'combat' : 'chat';
+        renderChat(container, ctx);
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-combat-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.combatFilter as typeof modalUiState.combatLogFilter | undefined;
+        if (!next) return;
+        modalUiState.combatLogFilter = next;
+        renderChat(container, ctx);
+      });
+    });
+    container.querySelector<HTMLButtonElement>('#btn-clear-combat-log')?.addEventListener('click', () => {
+      ctx.onClearCombatLog();
+    });
+    return;
+  }
+
   const lines = ctx.chatLog
     .slice(-50)
     .map((m) => {
@@ -1438,6 +1528,7 @@ export function renderChat(container: HTMLElement, ctx: ModalContext): void {
   }).join('');
 
   container.innerHTML = `
+    ${subTabsHtml}
     <div id="chat-log-box" class="chat-log">${lines || '<div style="color:var(--ink-muted)">Welcome to Valenhold! Chat across the realm, tap a Pixel Emote below, or type <code>/w HeroName hi</code> to whisper.</div>'}</div>
     <div class="chat-emote-shelf" role="group" aria-label="Pixel Emotes">
       <div class="chat-emote-shelf-head">
@@ -1459,6 +1550,13 @@ export function renderChat(container: HTMLElement, ctx: ModalContext): void {
 
   const box = container.querySelector('#chat-log-box');
   if (box) box.scrollTop = box.scrollHeight;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-chat-modal-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modalUiState.chatModalTab = btn.dataset.chatModalTab === 'combat' ? 'combat' : 'chat';
+      renderChat(container, ctx);
+    });
+  });
 
   const input = container.querySelector<HTMLInputElement>('#chat-input');
   if (input && ctx.chatPrefillText) {

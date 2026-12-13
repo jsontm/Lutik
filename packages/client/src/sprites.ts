@@ -2496,34 +2496,83 @@ function drawRangerAttack32(): HTMLCanvasElement {
 }
 
 export class SpriteAtlas {
-  public readonly tileAtlas: TileAtlas;
-  public readonly sceneryAtlas: SceneryAtlas;
-  public readonly tiles = new Map<TileType, HTMLCanvasElement>();
-  public readonly classes = new Map<ClassId, HTMLCanvasElement>();
-  public readonly classFrames = new Map<ClassId, HTMLCanvasElement[]>();
-  public readonly classAttackFrames = new Map<ClassId, HTMLCanvasElement>();
-  public readonly knightBlockSprite: HTMLCanvasElement;
-  public readonly monsters: Map<string, HTMLCanvasElement>;
-  public readonly monsterHitFlashes = new Map<string, HTMLCanvasElement>();
-  public readonly npcs = new Map<string, HTMLCanvasElement>();
-  public readonly objects: Map<string, HTMLCanvasElement>;
+  private _initialized = false;
+  private _tileAtlas!: TileAtlas;
+  private _sceneryAtlas!: SceneryAtlas;
+  private readonly _tiles = new Map<TileType, HTMLCanvasElement>();
+  private readonly _classes = new Map<ClassId, HTMLCanvasElement>();
+  private readonly _classFrames = new Map<ClassId, HTMLCanvasElement[]>();
+  private readonly _classAttackFrames = new Map<ClassId, HTMLCanvasElement>();
+  private _knightBlockSprite!: HTMLCanvasElement;
+  private _monsters!: Map<string, HTMLCanvasElement>;
+  private readonly _monsterHitFlashes = new Map<string, HTMLCanvasElement>();
+  private readonly _npcs = new Map<string, HTMLCanvasElement>();
+  private _objects!: Map<string, HTMLCanvasElement>;
   private readonly monsterIconUrlCache = new Map<string, string>();
 
+  get tileAtlas(): TileAtlas {
+    this.ensureLoaded();
+    return this._tileAtlas;
+  }
+  get sceneryAtlas(): SceneryAtlas {
+    this.ensureLoaded();
+    return this._sceneryAtlas;
+  }
+  get tiles(): Map<TileType, HTMLCanvasElement> {
+    this.ensureLoaded();
+    return this._tiles;
+  }
+  get classes(): Map<ClassId, HTMLCanvasElement> {
+    this.ensureLoaded();
+    return this._classes;
+  }
+  get classFrames(): Map<ClassId, HTMLCanvasElement[]> {
+    this.ensureLoaded();
+    return this._classFrames;
+  }
+  get classAttackFrames(): Map<ClassId, HTMLCanvasElement> {
+    this.ensureLoaded();
+    return this._classAttackFrames;
+  }
+  get knightBlockSprite(): HTMLCanvasElement {
+    this.ensureLoaded();
+    return this._knightBlockSprite;
+  }
+  get monsters(): Map<string, HTMLCanvasElement> {
+    this.ensureLoaded();
+    return this._monsters;
+  }
+  get monsterHitFlashes(): Map<string, HTMLCanvasElement> {
+    this.ensureLoaded();
+    return this._monsterHitFlashes;
+  }
+  get npcs(): Map<string, HTMLCanvasElement> {
+    this.ensureLoaded();
+    return this._npcs;
+  }
+  get objects(): Map<string, HTMLCanvasElement> {
+    this.ensureLoaded();
+    return this._objects;
+  }
+
   getMonsterIconDataUrl(spriteKey: string): string {
+    this.ensureLoaded();
     const cached = this.monsterIconUrlCache.get(spriteKey);
     if (cached) return cached;
-    const canvas = this.monsters.get(spriteKey) ?? this.monsters.get('slime_green');
+    const canvas = this._monsters.get(spriteKey) ?? this._monsters.get('slime_green');
     if (!canvas) return '';
     const url = canvas.toDataURL();
     this.monsterIconUrlCache.set(spriteKey, url);
     return url;
   }
 
-  constructor() {
-    this.tileAtlas = buildTileAtlas();
-    this.sceneryAtlas = buildSceneryAtlas();
-    for (const [tileType, variants] of this.tileAtlas.variants.entries()) {
-      this.tiles.set(tileType, variants[0]);
+  ensureLoaded(): void {
+    if (this._initialized) return;
+    this._initialized = true;
+    this._tileAtlas = buildTileAtlas();
+    this._sceneryAtlas = buildSceneryAtlas();
+    for (const [tileType, variants] of this._tileAtlas.variants.entries()) {
+      this._tiles.set(tileType, variants[0]);
     }
 
     // Build all 3 high-detail 32x32 playable classes + auto-attack poses + Knight block pose
@@ -2531,54 +2580,54 @@ export class SpriteAtlas {
     const knightStrideL = drawKnight32('strideL');
     const knightPass = drawKnight32('pass');
     const knightStrideR = drawKnight32('strideR');
-    this.classes.set('knight', knightIdle);
-    this.classFrames.set('knight', [knightStrideL, knightPass, knightStrideR, knightPass]);
-    this.classAttackFrames.set('knight', drawKnightAttack32());
-    this.knightBlockSprite = drawKnightBlock32();
+    this._classes.set('knight', knightIdle);
+    this._classFrames.set('knight', [knightStrideL, knightPass, knightStrideR, knightPass]);
+    this._classAttackFrames.set('knight', drawKnightAttack32());
+    this._knightBlockSprite = drawKnightBlock32();
 
     const wizardF0 = drawWizard32(0);
     const wizardF1 = drawWizard32(1);
-    this.classes.set('wizard', wizardF0);
-    this.classFrames.set('wizard', [wizardF0, wizardF1]);
-    this.classAttackFrames.set('wizard', drawWizardAttack32());
+    this._classes.set('wizard', wizardF0);
+    this._classFrames.set('wizard', [wizardF0, wizardF1]);
+    this._classAttackFrames.set('wizard', drawWizardAttack32());
 
     const rangerIdle = drawRanger32('idle');
     const rangerStrideL = drawRanger32('strideL');
     const rangerPass = drawRanger32('pass');
     const rangerStrideR = drawRanger32('strideR');
-    this.classes.set('ranger', rangerIdle);
-    this.classFrames.set('ranger', [rangerStrideL, rangerPass, rangerStrideR, rangerPass]);
-    this.classAttackFrames.set('ranger', drawRangerAttack32());
+    this._classes.set('ranger', rangerIdle);
+    this._classFrames.set('ranger', [rangerStrideL, rangerPass, rangerStrideR, rangerPass]);
+    this._classAttackFrames.set('ranger', drawRangerAttack32());
 
     // Build 32x32 NPCs, Monsters, Bosses & Obelisks
-    this.npcs.set('npc_blacksmith', drawNpc32('blacksmith'));
-    this.npcs.set('npc_pq', drawNpc32('pq'));
-    this.npcs.set('npc_healer', drawNpc32('healer'));
-    this.npcs.set('npc_merchant', drawNpc32('merchant'));
-    this.npcs.set('npc_angler', drawNpc32('angler'));
-    this.npcs.set('npc_banker', drawNpc32('banker'));
-    this.npcs.set('npc_miner', drawNpc32('miner'));
-    this.npcs.set('npc_slayer', drawNpc32('slayer'));
-    this.npcs.set('npc_zahra', drawNpc32('zahra'));
-    this.npcs.set('npc_eirik', drawNpc32('eirik'));
-    this.npcs.set('npc_exchange', drawNpc32('exchange'));
-    this.npcs.set('npc_instructor_knight', drawNpc32('instructor_knight'));
-    this.npcs.set('npc_instructor_wizard', drawNpc32('instructor_wizard'));
-    this.npcs.set('npc_instructor_ranger', drawNpc32('instructor_ranger'));
-    this.npcs.set('npc_stylist', drawNpc32('stylist'));
-    this.npcs.set('npc_pet_keeper', drawNpc32('pet_keeper'));
-    this.npcs.set('npc_librarian', drawNpc32('librarian'));
+    this._npcs.set('npc_blacksmith', drawNpc32('blacksmith'));
+    this._npcs.set('npc_pq', drawNpc32('pq'));
+    this._npcs.set('npc_healer', drawNpc32('healer'));
+    this._npcs.set('npc_merchant', drawNpc32('merchant'));
+    this._npcs.set('npc_angler', drawNpc32('angler'));
+    this._npcs.set('npc_banker', drawNpc32('banker'));
+    this._npcs.set('npc_miner', drawNpc32('miner'));
+    this._npcs.set('npc_slayer', drawNpc32('slayer'));
+    this._npcs.set('npc_zahra', drawNpc32('zahra'));
+    this._npcs.set('npc_eirik', drawNpc32('eirik'));
+    this._npcs.set('npc_exchange', drawNpc32('exchange'));
+    this._npcs.set('npc_instructor_knight', drawNpc32('instructor_knight'));
+    this._npcs.set('npc_instructor_wizard', drawNpc32('instructor_wizard'));
+    this._npcs.set('npc_instructor_ranger', drawNpc32('instructor_ranger'));
+    this._npcs.set('npc_stylist', drawNpc32('stylist'));
+    this._npcs.set('npc_pet_keeper', drawNpc32('pet_keeper'));
+    this._npcs.set('npc_librarian', drawNpc32('librarian'));
 
-    this.monsters = buildMonsters32();
-    for (const [key, spriteCanvas] of this.monsters.entries()) {
+    this._monsters = buildMonsters32();
+    for (const [key, spriteCanvas] of this._monsters.entries()) {
       const flash = makeCanvas(spriteCanvas.width, spriteCanvas.height, (ctx) => {
         ctx.drawImage(spriteCanvas, 0, 0);
         ctx.globalCompositeOperation = 'source-in';
         ctx.fillStyle = '#fff9eb';
         ctx.fillRect(0, 0, spriteCanvas.width, spriteCanvas.height);
       });
-      this.monsterHitFlashes.set(key, flash);
+      this._monsterHitFlashes.set(key, flash);
     }
-    this.objects = buildObjects32();
+    this._objects = buildObjects32();
   }
 }

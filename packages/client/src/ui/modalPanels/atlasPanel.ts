@@ -106,7 +106,7 @@ import {
   MONSTER_TEMPLATES,
   MOUNT_DEFS,
   MOUNT_LIST,
-  OVERWORLD_BLUEPRINTS,
+  ZONE_METADATA,
   PET_DEFS,
   PET_FEED_THRESHOLDS,
   PET_LIST,
@@ -1453,11 +1453,11 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     const isMiniEventZone = miniEventZoneId === z.id;
 
     let questBadge = '';
-    const blueprint = OVERWORLD_BLUEPRINTS[z.id];
-    if (blueprint) {
+    const zoneMeta = ZONE_METADATA[z.id];
+    if (zoneMeta) {
       let hasTurnin = false;
       let hasAvail = false;
-      for (const npc of blueprint.map.npcs) {
+      for (const npc of zoneMeta.npcs) {
         const mk = getNpcQuestMarker(player, npc.id);
         if (mk === 'turnin') hasTurnin = true;
         else if (mk === 'available') hasAvail = true;

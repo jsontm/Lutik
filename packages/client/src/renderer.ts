@@ -13,7 +13,7 @@ import {
   getPortalSignpostPos,
   getZoneSignpostTheme,
   hasQuestUnlock,
-  INTERIOR_BLUEPRINTS,
+  ZONE_METADATA,
   isBoxWalkable,
   isValenholdTutorialStep,
   meetsLootRarityFilter,
@@ -91,6 +91,9 @@ interface ActiveChatBubble {
   channel: 'global' | 'party' | 'guild';
   createdAt: number;
   durationMs: number;
+  wrappedLines?: string[];
+  wrappedFontSize?: number;
+  wrappedTextW?: number;
 }
 
 interface ActiveEmoteBubble {
@@ -550,6 +553,9 @@ export class WorldRenderer {
                       ? 920
                       : 850;
       this.effects.push({ ...ev, createdAt: now, durationMs });
+      if (this.effects.length > 120) {
+        this.effects.splice(0, this.effects.length - 120);
+      }
 
       // Tactile combat hit feel: micro camera shake + crisp spark burst on Crits & heavy AoE impacts!
       if (ev.kind === 'crit') {
@@ -567,6 +573,9 @@ export class WorldRenderer {
             createdAt: now,
             durationMs: 280
           });
+        }
+        if (this.trails.length > 160) {
+          this.trails.splice(0, this.trails.length - 160);
         }
       } else if (ev.kind === 'aoe' && (ev.radius ?? 0) >= 2.2) {
         this.triggerCameraShake(4.0, 175);
@@ -1601,25 +1610,25 @@ export class WorldRenderer {
       ctx.save();
       ctx.globalAlpha = fadeAlpha * (isFriendly ? 1 : 0.45);
 
-      // Soft radiant ground fill
-      const grad = ctx.createRadialGradient(cx, cy, rPx * 0.15, cx, cy, rPx);
-      grad.addColorStop(0, `${aura.color}18`);
-      grad.addColorStop(0.7, `${aura.color}${isInside ? '38' : '24'}`);
-      grad.addColorStop(1, `${aura.color}0a`);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
-      ctx.fill();
+      // Soft radiant ground fill via cached glow sprite (zero per-frame gradient allocation!)
+      const auraGlow = this.getGlowSprite(`aura:${aura.color}:${isInside ? 1 : 0}`, [
+        [0, `${aura.color}18`],
+        [0.7, `${aura.color}${isInside ? '38' : '24'}`],
+        [1, `${aura.color}00`]
+      ]);
+      ctx.drawImage(auraGlow, cx - rPx, cy - rPx, rPx * 2, rPx * 2);
 
-      // Outer glowing rim
-      ctx.strokeStyle = aura.color;
-      ctx.lineWidth = isInside ? 3.2 : 2.2;
-      ctx.shadowColor = aura.color;
-      ctx.shadowBlur = isInside ? 12 : 6;
+      // Outer glowing rim (crisp soft halo + core stroke without expensive shadowBlur)
+      ctx.strokeStyle = `${aura.color}44`;
+      ctx.lineWidth = isInside ? 7.5 : 5.0;
       ctx.beginPath();
       ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.shadowBlur = 0;
+      ctx.strokeStyle = aura.color;
+      ctx.lineWidth = isInside ? 3.0 : 2.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+      ctx.stroke();
 
       // Rotating dashed sacred rune ring
       ctx.save();
@@ -2111,9 +2120,9 @@ export class WorldRenderer {
         // plus a tiny tappable building-themed signpost planted beside the doorway.
         let indoorQuestBadge: 'turnin' | 'available' | null = null;
         if (this.self) {
-          const interiorBp = INTERIOR_BLUEPRINTS[portal.targetZoneId];
-          if (interiorBp) {
-            for (const indoorNpc of interiorBp.map.npcs) {
+          const interiorMeta = ZONE_METADATA[portal.targetZoneId];
+          if (interiorMeta) {
+            for (const indoorNpc of interiorMeta.npcs) {
               const marker = getNpcQuestMarker(this.self, indoorNpc.id);
               if (marker === 'turnin') {
                 indoorQuestBadge = 'turnin';
@@ -3559,13 +3568,13 @@ export class WorldRenderer {
           ctx.lineTo(5.2, -5.2);
           ctx.lineTo(9, -2.5);
           ctx.closePath();
-          ctx.shadowColor = isActivelyAttacking ? 'rgba(255, 92, 56, 0.7)' : 'rgba(255, 213, 79, 0.65)';
-          ctx.shadowBlur = 7;
-          ctx.strokeStyle = '#140f0a';
-          ctx.lineWidth = 3.6;
+          ctx.strokeStyle = isActivelyAttacking ? 'rgba(255, 92, 56, 0.45)' : 'rgba(255, 213, 79, 0.42)';
+          ctx.lineWidth = 6.2;
           ctx.lineJoin = 'round';
           ctx.stroke();
-          ctx.shadowBlur = 0;
+          ctx.strokeStyle = '#140f0a';
+          ctx.lineWidth = 3.4;
+          ctx.stroke();
           ctx.fillStyle = chevFill;
           ctx.fill();
           ctx.restore();
@@ -5469,8 +5478,11 @@ export class WorldRenderer {
     let boardRightX = bx + r(5.4);
 
     if (isSelected) {
-      ctx.shadowColor = pal.selectGlow;
-      ctx.shadowBlur = 7;
+      const signGlow = this.getGlowSprite(`sign:${pal.selectGlow}`, [
+        [0, `${pal.selectGlow}66`],
+        [1, `${pal.selectGlow}00`]
+      ]);
+      ctx.drawImage(signGlow, bx - r(11), boardTop - r(5.5), r(22), boardH + r(11));
     }
 
     if (direction === 'east' || direction === 'west') {
@@ -5492,7 +5504,6 @@ export class WorldRenderer {
       ctx.lineTo(tailX - dir * r(0.7), boardTop + boardH + r(0.7));
       ctx.closePath();
       ctx.fill();
-      ctx.shadowBlur = 0;
 
       // Primary plank face
       ctx.fillStyle = pal.boardFace;
@@ -5558,7 +5569,6 @@ export class WorldRenderer {
       // Outline (glowing rim when selected)
       ctx.fillStyle = isSelected ? pal.selectGlow : pal.outline;
       ctx.fillRect(bl - r(0.7), boardTop - r(0.7), bw + r(1.4), boardH + r(1.4));
-      ctx.shadowBlur = 0;
 
       // Board body + bevels
       ctx.fillStyle = pal.boardFace;
@@ -6011,14 +6021,16 @@ export class WorldRenderer {
     const bl = bx - Math.round(bw / 2);
 
     if (isSelected) {
-      ctx.shadowColor = pal.selectGlow;
-      ctx.shadowBlur = 7;
+      const signGlow = this.getGlowSprite(`sign:${pal.selectGlow}`, [
+        [0, `${pal.selectGlow}66`],
+        [1, `${pal.selectGlow}00`]
+      ]);
+      ctx.drawImage(signGlow, bx - r(11), boardTop - r(5.5), r(22), boardH + r(11));
     }
 
     // Outline (glowing rim when selected)
     ctx.fillStyle = isSelected ? pal.selectGlow : pal.outline;
     ctx.fillRect(bl - r(0.7), boardTop - r(0.7), bw + r(1.4), boardH + r(1.4));
-    ctx.shadowBlur = 0;
 
     // Board body + top sunlight bevel + lower shade
     ctx.fillStyle = pal.boardFace;
@@ -6231,15 +6243,21 @@ export class WorldRenderer {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.font = `700 ${fontSize}px "JetBrains Mono", monospace`;
-    const lines = this.wrapChatText(ctx, bubble.text, maxTextW, 3);
+    let lines = bubble.wrappedLines;
+    let textW = bubble.wrappedTextW ?? 0;
+    if (!lines || bubble.wrappedFontSize !== fontSize) {
+      lines = this.wrapChatText(ctx, bubble.text, maxTextW, 3);
+      textW = 0;
+      for (const line of lines) {
+        textW = Math.max(textW, ctx.measureText(line).width);
+      }
+      bubble.wrappedLines = lines;
+      bubble.wrappedFontSize = fontSize;
+      bubble.wrappedTextW = textW;
+    }
     if (lines.length === 0) {
       ctx.restore();
       return;
-    }
-
-    let textW = 0;
-    for (const line of lines) {
-      textW = Math.max(textW, ctx.measureText(line).width);
     }
     const boxW = Math.max(40, Math.ceil(textW) + padX * 2);
     const boxH = lines.length * lineH + padY * 2 - 2;

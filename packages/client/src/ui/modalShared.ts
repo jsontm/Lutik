@@ -105,7 +105,6 @@ import {
   MONSTER_TEMPLATES,
   MOUNT_DEFS,
   MOUNT_LIST,
-  OVERWORLD_BLUEPRINTS,
   PET_DEFS,
   PET_FEED_THRESHOLDS,
   PET_LIST,
@@ -352,6 +351,64 @@ export const SHORT_SLOT_TAGS: Record<EquipSlot, string> = {
   ring: 'RNG'
 };
 
+export interface CombatLogEntry {
+  id: string;
+  category: 'outgoing' | 'incoming' | 'loot' | 'xp';
+  text: string;
+  color: string;
+  timestamp: number;
+}
+
+export type KeybindActionId =
+  | 'world_map'
+  | 'skills'
+  | 'abilities'
+  | 'pets'
+  | 'inventory'
+  | 'character'
+  | 'quests'
+  | 'talents'
+  | 'menu'
+  | 'mount'
+  | 'target'
+  | 'loot'
+  | 'interact_node'
+  | 'interact_npc';
+
+export const DEFAULT_KEYBINDS: Record<KeybindActionId, string> = {
+  world_map: 'm',
+  skills: 'k',
+  abilities: 'b',
+  pets: 'p',
+  inventory: 'i',
+  character: 'c',
+  quests: 'j',
+  talents: 'n',
+  menu: 'u',
+  mount: 'v',
+  target: 'r',
+  loot: 'f',
+  interact_node: 'g',
+  interact_npc: 't'
+};
+
+export const KEYBIND_LABELS: Array<{ id: KeybindActionId; label: string }> = [
+  { id: 'world_map', label: 'World Map' },
+  { id: 'skills', label: 'Skills & Guides' },
+  { id: 'abilities', label: 'Abilities & Tree' },
+  { id: 'pets', label: 'Pets & Mounts' },
+  { id: 'inventory', label: 'Backpack' },
+  { id: 'character', label: 'Character & Gear' },
+  { id: 'quests', label: 'Quests & Bounties' },
+  { id: 'talents', label: 'Core Stats' },
+  { id: 'menu', label: 'Menu Dock' },
+  { id: 'mount', label: 'Mount / Dismount' },
+  { id: 'target', label: 'Cycle Target' },
+  { id: 'loot', label: 'Pickup Loot' },
+  { id: 'interact_node', label: 'Gather / Skill Node' },
+  { id: 'interact_npc', label: 'Talk to NPC' }
+];
+
 export interface ModalContext {
   player: PlayerState;
   compactPhone: boolean;
@@ -374,6 +431,8 @@ export interface ModalContext {
   nearbyPlayers: PublicPlayer[];
   serverNow: number;
   chatLog: ChatMessage[];
+  combatLog: CombatLogEntry[];
+  keybinds: Record<KeybindActionId, string>;
   selectedForgeItemId: string | null;
   selectedActionBarIdx: number;
   selectedActionSlotIdx: number;
@@ -455,6 +514,9 @@ export interface ModalContext {
   onChangeHudLayout: (pref: 'auto' | 'compact' | 'desktop') => void;
   onStartWhisper: (targetName: string) => void;
   onClearChatPrefill: () => void;
+  onClearCombatLog: () => void;
+  onChangeKeybind: (action: KeybindActionId, key: string) => void;
+  onResetKeybinds: () => void;
   onOpenModal?: (modal: ModalId) => void;
   onClose: () => void;
 }
@@ -999,6 +1061,12 @@ export const modalUiState = {
   duelRuleNoPotions: false,
   duelRuleEqualized: false,
   duelRuleWager: '',
+  bankSearchQuery: '',
+  bagSearchQuery: '',
+  bagRarityFilter: 'all' as 'all' | 'uncommon' | 'rare' | 'epic',
+  chatModalTab: 'chat' as 'chat' | 'combat',
+  combatLogFilter: 'all' as 'all' | 'outgoing' | 'incoming' | 'loot' | 'xp',
+  capturingKeybindAction: null as KeybindActionId | null,
   codexTab: 'bestiary' as 'bestiary' | 'rates',
   guildCreateEmblem: 'shield' as GuildEmblem,
   guildCreateColor: GUILD_COLORS[0].hex as string
