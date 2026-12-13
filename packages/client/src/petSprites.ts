@@ -69,6 +69,100 @@ const PET_SPRITE_SPECS: Record<PetId, PetSpriteSpec> = {
     ]
   },
 
+  // 1c. Balinese Cat — Graceful seal-point longhair with ivory coat, chocolate mask/points, sapphire eyes & plumed tail
+  balinese_cat: {
+    palette: {
+      c: '#fdf6e7',
+      m: '#e5d4b8',
+      b: '#73503b',
+      d: '#493022',
+      e: '#38bdf8',
+      E: '#1e40af'
+    },
+    rows: [
+      '................',
+      '................',
+      '...dd......dd...',
+      '...dbd....dbd...',
+      '...cdbbbbbbdc...',
+      '...cbeEddEebc...',
+      '....cbddddbc....',
+      '....ccbbbbcc....',
+      '.dd..cccccc.....',
+      '.dbb.cmccmc.....',
+      '.dbmccccccmc....',
+      '..bmccccccccm...',
+      '...mccccccccm...',
+      '....mm....mm....',
+      '....dd....dd....',
+      '................'
+    ]
+  },
+
+  // 1d. Orange Cat — Cheerful ginger marmalade tabby with tabby forehead stripes, emerald eyes, pink nose & white mittens
+  orange_cat: {
+    palette: {
+      o: '#f59233',
+      O: '#cf6818',
+      s: '#a6470c',
+      w: '#fff3dc',
+      p: '#f4a3a8',
+      g: '#84cc16',
+      k: '#1c140e'
+    },
+    rows: [
+      '................',
+      '................',
+      '....o......o....',
+      '...opo....opo...',
+      '...oossoossoo...',
+      '...oogkookgoo...',
+      '...ooowppwooo...',
+      '....oowwwwoo....',
+      '..s..oowwoo.....',
+      '.oo.OowwwwoO....',
+      '.soOosooowwoO...',
+      '..oOosooosooO...',
+      '...OooooooooO...',
+      '....oo....oo....',
+      '....ww....ww....',
+      '................'
+    ]
+  },
+
+  // 1e. Cornish Rex — Tuxedo black-and-white curly coat, oversized wide-set bat ears, yellow-green eyes & white bib
+  cornish_rex: {
+    palette: {
+      B: '#161416',
+      b: '#2c282b',
+      h: '#4e484d',
+      a: '#b68d58',
+      p: '#8c663c',
+      y: '#c8da52',
+      k: '#0c0b0c',
+      w: '#faf7f2',
+      c: '#dfd9cf'
+    },
+    rows: [
+      '................',
+      '..BB........BB..',
+      '..BaB......BaB..',
+      '..BpaBbbbbBapB..',
+      '...BBbhbbhbBB...',
+      '...bbykbbkybb...',
+      '...bbwwBBwwbb...',
+      '....bwwbbwwb....',
+      '.B...cwwwwc.....',
+      '.b..bwwwwwwb....',
+      '.b.BbhwwwwhbB...',
+      '..bBbhbcwbhbB...',
+      '...BbhbbbbhbB...',
+      '....bb....bb....',
+      '....ww....ww....',
+      '................'
+    ]
+  },
+
   // 2. Silver Heron — Graceful lakeside azure-white heron with golden beak & crest
   silver_heron: {
     palette: {

@@ -298,6 +298,9 @@ export interface SlayerTaskState {
 export type PetId =
   | 'valen_pup'
   | 'wheaten_terrier'
+  | 'balinese_cat'
+  | 'orange_cat'
+  | 'cornish_rex'
   | 'silver_heron'
   | 'timber_beaver'
   | 'quarry_golem'
