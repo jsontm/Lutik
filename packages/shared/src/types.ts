@@ -297,6 +297,7 @@ export interface SlayerTaskState {
 
 export type PetId =
   | 'valen_pup'
+  | 'wheaten_terrier'
   | 'silver_heron'
   | 'timber_beaver'
   | 'quarry_golem'
@@ -528,6 +529,27 @@ export interface QuestProgressRecord {
   completedAt?: number;
 }
 
+export interface DeathRecapHit {
+  sourceName: string;
+  amount: number;
+  kind: 'melee' | 'ranged' | 'slam' | 'dot';
+  at: number;
+}
+
+export interface DeathRecapState {
+  killerName: string;
+  zoneName: string;
+  recentHits: DeathRecapHit[];
+  diedAt: number;
+  reviveAvailableAt: number;
+}
+
+export interface ShopBuybackEntry {
+  item: ItemInstance;
+  soldPrice: number;
+  soldAt: number;
+}
+
 export interface PlayerState {
   id: string;
   accountId?: string;
@@ -566,6 +588,10 @@ export interface PlayerState {
   equipment: EquipmentMap;
   inventory: ItemInstance[];
   bank?: ItemInstance[]; // 60-slot Valenhold Bank Vault
+  sharedBank?: ItemInstance[]; // 30-slot Account-Wide Shared Vault (transfers incur Royal Transfer Fee)
+  buybackItems?: ShopBuybackEntry[]; // Session buyback history (last 10 items sold at shop)
+  deathRecap?: DeathRecapState | null; // Active defeat summary while waiting to revive in Valenhold
+  unreadMarketMailCount?: number; // Unclaimed Grand Exchange sales/returns badge count
   questItems?: QuestPouchItem[]; // dedicated Quest Item Pouch (never clogs backpack)
   equippedSpells: string[]; // active bar spell IDs (synced with actionBars[activeActionBar])
   basicAttackId?: string; // equipped Main Attack (auto-attack) ability ID (Starter -> 1st Job -> 2nd Job)
@@ -1514,6 +1540,11 @@ export type ClientMessage =
     }
   | { type: 'forge_imbue_rune'; itemId: string; runeTemplateId: string }
   | { type: 'forge_reforge_item'; itemId: string }
+  | { type: 'forge_salvage_item'; itemId: string }
+  | { type: 'buyback_item'; itemId: string }
+  | { type: 'shared_bank_deposit'; itemId: string; quantity?: number }
+  | { type: 'shared_bank_withdraw'; itemId: string; quantity?: number }
+  | { type: 'revive_in_town' }
   | { type: 'guild_create'; name: string; tag: string; emblem?: GuildEmblem; color?: string }
   | { type: 'guild_invite'; targetName: string }
   | { type: 'guild_respond_invite'; guildId: string; accept: boolean }
@@ -1726,6 +1757,19 @@ export type ServerMessage =
       countdownSec?: number;
       winnerName?: string;
       reason?: string;
+    }
+  | {
+      type: 'friend_online';
+      friendName: string;
+      level: number;
+      zoneName: string;
+    }
+  | {
+      type: 'market_sale_alert';
+      itemName: string;
+      buyerName: string;
+      netGold: number;
+      unreadCount: number;
     }
   | {
       type: 'toast';

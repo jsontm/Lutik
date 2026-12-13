@@ -199,11 +199,129 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
         ]
       }
     ]
+  },
+  desert_temple: {
+    id: 'desert_temple',
+    name: 'Sunlit Temple PQ',
+    minLevel: 15,
+    recommendedParty: '2–4 Players',
+    durationMs: 13 * 60 * 1000,
+    mapTemplateId: 'pq_desert_temple',
+    description:
+      'Mid-game desert stronghold (Lv.15+): break the Sunblade Vanguard, attune 3 Solar Obelisks, topple the Sun Pharaoh Archon, and plunder the 45s Vault!',
+    rewardXp: 1650,
+    rewardGold: 720,
+    rewardStones: 7,
+    rewardTokens: 9,
+    guaranteedMinRarity: 'epic',
+    stages: [
+      {
+        title: 'Stage 1: Dune Vanguard',
+        objectiveText: 'Defeat 7 Temple Sentinels to unseal the inner solar court',
+        kind: 'kill_count',
+        goal: 7,
+        spawns: [
+          { templateId: 'dune_scorpion', x: 5, y: 11 },
+          { templateId: 'dune_scorpion', x: 17, y: 11 },
+          { templateId: 'desert_raider', x: 8, y: 10 },
+          { templateId: 'desert_raider', x: 14, y: 10 },
+          { templateId: 'sand_djinn', x: 11, y: 8 },
+          { templateId: 'mirage_stalker', x: 7, y: 7 },
+          { templateId: 'mirage_stalker', x: 15, y: 7 },
+          { templateId: 'desert_raider', x: 11, y: 5 }
+        ]
+      },
+      {
+        title: 'Stage 2: Solar Obelisks',
+        objectiveText: 'Attune all 3 Solar Obelisks while surviving Sand Djinn ambushes',
+        kind: 'activate_obelisks',
+        goal: 3,
+        spawns: [
+          { templateId: 'desert_raider', x: 5, y: 6 },
+          { templateId: 'desert_raider', x: 17, y: 6 },
+          { templateId: 'sand_djinn', x: 8, y: 9 },
+          { templateId: 'mirage_stalker', x: 14, y: 9 }
+        ]
+      },
+      {
+        title: 'Stage 3: Pharaoh Archon',
+        objectiveText: 'Defeat the Sun Pharaoh Archon (interrupt Solar Cataclysm!) to unlock the Bonus Room',
+        kind: 'defeat_boss',
+        goal: 1,
+        spawns: [
+          { templateId: 'pharaoh_archon_boss', x: 11, y: 5 },
+          { templateId: 'desert_raider', x: 7, y: 6 },
+          { templateId: 'desert_raider', x: 15, y: 6 },
+          { templateId: 'sand_djinn', x: 11, y: 9 }
+        ]
+      }
+    ]
+  },
+  obsidian_crucible: {
+    id: 'obsidian_crucible',
+    name: 'Obsidian Crucible PQ',
+    minLevel: 30,
+    recommendedParty: '2–4 Players',
+    durationMs: 14 * 60 * 1000,
+    mapTemplateId: 'pq_obsidian_crucible',
+    description:
+      '2nd Job endgame raid trial (Lv.30+): claim 7 Crucible Seals, solve the Volcanic 3-Plate Rune Lock, overthrow the Obsidian Overlord, and loot Mythic Chests!',
+    rewardXp: 3600,
+    rewardGold: 1500,
+    rewardStones: 11,
+    rewardTokens: 14,
+    guaranteedMinRarity: 'epic',
+    stages: [
+      {
+        title: 'Stage 1: Crucible Seals',
+        objectiveText: 'Slay Caldera Guardians & collect 7 Vault PQ Coupons',
+        kind: 'coupon_collect',
+        goal: 7,
+        spawns: [
+          { templateId: 'caldera_magma_hound', x: 5, y: 11 },
+          { templateId: 'caldera_magma_hound', x: 17, y: 11 },
+          { templateId: 'caldera_ash_sentinel', x: 8, y: 10 },
+          { templateId: 'caldera_ash_sentinel', x: 14, y: 10 },
+          { templateId: 'caldera_pyro_acolyte', x: 7, y: 8 },
+          { templateId: 'caldera_pyro_acolyte', x: 15, y: 8 },
+          { templateId: 'caldera_ash_sentinel', x: 11, y: 7 },
+          { templateId: 'caldera_magma_hound', x: 6, y: 6 },
+          { templateId: 'caldera_magma_hound', x: 16, y: 6 }
+        ]
+      },
+      {
+        title: 'Stage 2: Volcanic Rune Lock',
+        objectiveText: 'Align the 3 Volcanic Rune Plates while holding off Pyro Acolytes',
+        kind: 'rune_puzzle',
+        goal: 3,
+        spawns: [
+          { templateId: 'caldera_ash_sentinel', x: 6, y: 6 },
+          { templateId: 'caldera_ash_sentinel', x: 16, y: 6 },
+          { templateId: 'caldera_pyro_acolyte', x: 9, y: 9 },
+          { templateId: 'caldera_pyro_acolyte', x: 13, y: 9 }
+        ]
+      },
+      {
+        title: 'Stage 3: Throne of Obsidian',
+        objectiveText: 'Vanquish the Obsidian Overlord (watch Phase 2 & interrupts!) for the Mythic Bonus Room!',
+        kind: 'defeat_boss',
+        goal: 1,
+        spawns: [
+          { templateId: 'obsidian_overlord_boss', x: 11, y: 5 },
+          { templateId: 'caldera_ash_sentinel', x: 7, y: 6 },
+          { templateId: 'caldera_ash_sentinel', x: 15, y: 6 },
+          { templateId: 'caldera_pyro_acolyte', x: 8, y: 9 },
+          { templateId: 'caldera_pyro_acolyte', x: 14, y: 9 }
+        ]
+      }
+    ]
   }
 };
 
 export const PQ_LIST: PqDefinition[] = [
   PQ_DEFINITIONS.moonlit_crypt,
   PQ_DEFINITIONS.kerning_vault,
-  PQ_DEFINITIONS.sunken_sanctum
+  PQ_DEFINITIONS.sunken_sanctum,
+  PQ_DEFINITIONS.desert_temple,
+  PQ_DEFINITIONS.obsidian_crucible
 ];

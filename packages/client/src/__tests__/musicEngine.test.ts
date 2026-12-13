@@ -238,4 +238,35 @@ describe('Shared Web Audio Unlock, Zone Music Playback & Wind Ambience Removal',
     music.setEnabled(false);
     expect(music.getDebugState().isPlaying).toBe(false);
   });
+
+  it('routes Caldera and Briarwood zones to dedicated tracks and applies cozy indoor acoustics inside buildings', async () => {
+    installFakeWebAudio();
+
+    const { music, resolveZoneTrackId } = await import('../music');
+
+    expect(resolveZoneTrackId('obsidian_caldera')).toBe('caldera');
+    expect(resolveZoneTrackId('caldera_core')).toBe('caldera');
+    expect(resolveZoneTrackId('ashen_citadel')).toBe('caldera');
+    expect(resolveZoneTrackId('briarwood_thicket')).toBe('briarwood');
+    expect(resolveZoneTrackId('goblin_outpost')).toBe('briarwood');
+
+    music.setZone('obsidian_caldera', false);
+    expect(music.getDebugState().trackId).toBe('caldera');
+    expect(music.isInteriorAcousticsActive()).toBe(false);
+
+    music.setZone('briarwood_thicket', false);
+    expect(music.getDebugState().trackId).toBe('briarwood');
+    expect(music.isInteriorAcousticsActive()).toBe(false);
+
+    // Stepping into a Valenhold building enables the cozy indoor low-pass acoustic filter
+    music.setZone('valenhold_bank', true);
+    expect(music.getDebugState().trackId).toBe('valenhold');
+    expect(music.isInteriorAcousticsActive()).toBe(true);
+
+    // Stepping back outside restores crisp outdoor clarity
+    music.setZone('valenhold', false);
+    expect(music.isInteriorAcousticsActive()).toBe(false);
+
+    music.setEnabled(false);
+  });
 });

@@ -63,7 +63,14 @@ export type PixelIconKey =
   | 'biome_anchor'
   | 'biome_skull'
   | 'arrow_up'
-  | 'arrow_down';
+  | 'arrow_down'
+  | 'flame'
+  | 'leaf'
+  | 'clover'
+  | 'compass'
+  | 'hammer'
+  | 'bell'
+  | 'paw';
 
 const canvasCache = new Map<PixelIconKey, HTMLCanvasElement>();
 const dataUrlCache = new Map<PixelIconKey, string>();
@@ -640,6 +647,72 @@ function drawIcon(key: PixelIconKey): HTMLCanvasElement {
         px(ctx, 6, 11, '#f59e0b', 4, 2);
         px(ctx, 6, 11, '#fde047', 2, 2);
         px(ctx, 7, 13, '#d97706', 2, 2);
+        break;
+      }
+      case 'flame': {
+        px(ctx, 7, 1, '#fef08a', 2, 3);
+        px(ctx, 5, 4, '#f97316', 6, 4);
+        px(ctx, 4, 7, '#ea580c', 8, 5);
+        px(ctx, 5, 12, '#c2410c', 6, 2);
+        px(ctx, 6, 6, '#facc15', 4, 5);
+        px(ctx, 7, 8, '#fef9c3', 2, 3);
+        break;
+      }
+      case 'leaf': {
+        px(ctx, 9, 2, '#4ade80', 4, 3);
+        px(ctx, 6, 4, '#22c55e', 6, 4);
+        px(ctx, 4, 7, '#16a34a', 6, 4);
+        px(ctx, 3, 11, '#15803d', 3, 2);
+        px(ctx, 2, 13, '#854d0e', 2, 2);
+        px(ctx, 6, 7, '#86efac', 4, 1);
+        px(ctx, 8, 5, '#bbf7d0', 3, 1);
+        break;
+      }
+      case 'clover': {
+        px(ctx, 6, 2, '#22c55e', 4, 4);
+        px(ctx, 2, 6, '#22c55e', 4, 4);
+        px(ctx, 10, 6, '#22c55e', 4, 4);
+        px(ctx, 6, 9, '#16a34a', 4, 3);
+        px(ctx, 6, 6, '#4ade80', 4, 4);
+        px(ctx, 7, 3, '#86efac', 2, 2);
+        px(ctx, 3, 7, '#86efac', 2, 2);
+        px(ctx, 11, 7, '#86efac', 2, 2);
+        px(ctx, 7, 12, '#15803d', 2, 3);
+        break;
+      }
+      case 'compass': {
+        px(ctx, 4, 2, '#d97706', 8, 12);
+        px(ctx, 2, 4, '#d97706', 12, 8);
+        px(ctx, 4, 4, '#1e293b', 8, 8);
+        px(ctx, 5, 3, '#334155', 6, 10);
+        px(ctx, 7, 4, '#ef4444', 2, 4);
+        px(ctx, 7, 8, '#e2e8f0', 2, 4);
+        px(ctx, 7, 7, '#fde047', 2, 2);
+        break;
+      }
+      case 'hammer': {
+        px(ctx, 3, 2, '#94a3b8', 9, 4);
+        px(ctx, 4, 2, '#e2e8f0', 7, 2);
+        px(ctx, 11, 3, '#64748b', 2, 2);
+        px(ctx, 6, 6, '#b45309', 3, 8);
+        px(ctx, 7, 6, '#d97706', 1, 8);
+        break;
+      }
+      case 'bell': {
+        px(ctx, 7, 1, '#f59e0b', 2, 2);
+        px(ctx, 5, 3, '#facc15', 6, 3);
+        px(ctx, 4, 6, '#eab308', 8, 4);
+        px(ctx, 3, 10, '#ca8a04', 10, 2);
+        px(ctx, 5, 4, '#fef08a', 2, 5);
+        px(ctx, 7, 12, '#d97706', 2, 2);
+        break;
+      }
+      case 'paw': {
+        px(ctx, 3, 4, '#e6b87a', 3, 3);
+        px(ctx, 7, 2, '#e6b87a', 3, 3);
+        px(ctx, 11, 4, '#e6b87a', 3, 3);
+        px(ctx, 4, 8, '#d49a55', 8, 5);
+        px(ctx, 5, 9, '#f3d2a2', 6, 3);
         break;
       }
     }

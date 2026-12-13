@@ -16,6 +16,7 @@ import {
   type CharacterStore,
   type ClassId,
   type GuildState,
+  type ItemInstance,
   type MarketPersistState,
   type PlayerState
 } from '@lutik/shared';
@@ -123,8 +124,14 @@ export function toCharacterSummary(rec: StoredCharacterRecord): CharacterSlotSum
 }
 
 function cleanStateForSave(player: PlayerState): PlayerState {
+  const cloned = structuredClone(player);
+  delete cloned.sharedBank;
+  delete cloned.buybackItems;
+  delete cloned.deathRecap;
+  delete cloned.unreadMarketMailCount;
   return {
-    ...structuredClone(player),
+    ...cloned,
+    hp: Math.max(1, cloned.hp),
     targetId: null,
     partyId: null,
     buffs: [],
@@ -162,6 +169,7 @@ export class MemoryAccountStore implements AccountStore {
   protected readonly accounts = new Map<string, AccountRecord>();
   protected readonly characters = new Map<string, StoredCharacterRecord>();
   protected readonly guilds = new Map<string, GuildState>();
+  protected readonly sharedBanks = new Map<string, ItemInstance[]>();
   protected market: MarketPersistState = { listings: [], mailbox: [], recentSales: [] };
 
   async init(): Promise<void> {}
@@ -353,6 +361,14 @@ export class MemoryAccountStore implements AccountStore {
     this.market = structuredClone(state);
   }
 
+  async loadSharedBank(accountId: string): Promise<ItemInstance[]> {
+    return structuredClone(this.sharedBanks.get(accountId) ?? []);
+  }
+
+  async saveSharedBank(accountId: string, items: ItemInstance[]): Promise<void> {
+    this.sharedBanks.set(accountId, structuredClone(items));
+  }
+
   async listAllCharacters(): Promise<PlayerState[]> {
     return Array.from(this.characters.values()).map((ch) => normalizeLoadedPlayer(structuredClone(ch.state)));
   }
@@ -366,6 +382,7 @@ interface FileStorePayload {
   characters: StoredCharacterRecord[];
   guilds?: GuildState[];
   market?: MarketPersistState;
+  sharedBanks?: Record<string, ItemInstance[]>;
 }
 
 export class FileAccountStore extends MemoryAccountStore {
@@ -386,6 +403,7 @@ export class FileAccountStore extends MemoryAccountStore {
       this.accounts.clear();
       this.characters.clear();
       this.guilds.clear();
+      this.sharedBanks.clear();
       for (const acc of data.accounts ?? []) {
         this.accounts.set(acc.id, acc);
       }
@@ -394,6 +412,13 @@ export class FileAccountStore extends MemoryAccountStore {
       }
       for (const g of data.guilds ?? []) {
         this.guilds.set(g.id, g);
+      }
+      if (data.sharedBanks && typeof data.sharedBanks === 'object') {
+        for (const [accId, items] of Object.entries(data.sharedBanks)) {
+          if (Array.isArray(items)) {
+            this.sharedBanks.set(accId, items);
+          }
+        }
       }
       this.market = {
         listings: Array.isArray(data.market?.listings) ? data.market.listings : [],
@@ -406,11 +431,16 @@ export class FileAccountStore extends MemoryAccountStore {
   }
 
   private persist(): Promise<void> {
+    const sharedBanksObj: Record<string, ItemInstance[]> = {};
+    for (const [accId, items] of this.sharedBanks.entries()) {
+      sharedBanksObj[accId] = items;
+    }
     const payload: FileStorePayload = {
       accounts: Array.from(this.accounts.values()),
       characters: Array.from(this.characters.values()),
       guilds: Array.from(this.guilds.values()),
-      market: this.market
+      market: this.market,
+      sharedBanks: sharedBanksObj
     };
     const serialized = JSON.stringify(payload, null, 2);
     this.writeQueue = this.writeQueue
@@ -473,6 +503,11 @@ export class FileAccountStore extends MemoryAccountStore {
     await this.persist();
   }
 
+  override async saveSharedBank(accountId: string, items: ItemInstance[]): Promise<void> {
+    await super.saveSharedBank(accountId, items);
+    await this.persist();
+  }
+
   override async deleteCharacter(accountId: string, characterId: string): Promise<boolean> {
     const deleted = await super.deleteCharacter(accountId, characterId);
     if (deleted) await this.persist();
@@ -481,6 +516,7 @@ export class FileAccountStore extends MemoryAccountStore {
 
   override async resetAccount(accountId: string): Promise<{ deletedCount: number }> {
     const res = await super.resetAccount(accountId);
+    this.sharedBanks.delete(accountId);
     await this.persist();
     return res;
   }
@@ -566,6 +602,12 @@ export class PostgresAccountStore implements AccountStore {
       CREATE TABLE IF NOT EXISTS lutik_market (
         id TEXT PRIMARY KEY,
         state_json JSONB NOT NULL,
+        updated_at BIGINT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS lutik_shared_banks (
+        account_id TEXT PRIMARY KEY,
+        items_json JSONB NOT NULL,
         updated_at BIGINT NOT NULL
       );
     `);
@@ -800,6 +842,24 @@ export class PostgresAccountStore implements AccountStore {
        VALUES ($1, $2::jsonb, $3)
        ON CONFLICT (id) DO UPDATE SET state_json = EXCLUDED.state_json, updated_at = EXCLUDED.updated_at`,
       ['global', JSON.stringify(state), Date.now()]
+    );
+  }
+
+  async loadSharedBank(accountId: string): Promise<ItemInstance[]> {
+    const res = await this.pool.query<{ items_json: ItemInstance[] }>(
+      'SELECT items_json FROM lutik_shared_banks WHERE account_id = $1 LIMIT 1',
+      [accountId]
+    );
+    const items = res.rows[0]?.items_json;
+    return Array.isArray(items) ? structuredClone(items) : [];
+  }
+
+  async saveSharedBank(accountId: string, items: ItemInstance[]): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO lutik_shared_banks (account_id, items_json, updated_at)
+       VALUES ($1, $2::jsonb, $3)
+       ON CONFLICT (account_id) DO UPDATE SET items_json = EXCLUDED.items_json, updated_at = EXCLUDED.updated_at`,
+      [accountId, JSON.stringify(items), Date.now()]
     );
   }
 

@@ -50,12 +50,16 @@ import {
   FORGE_IMBUE_GOLD_COST,
   FORGE_REFORGE_GOLD_COST,
   getDefaultScrollSlots,
+  getEquipmentSalvageYield,
   getItemRequiredJobTier,
+  getSharedVaultTransferFee,
   getUpgradeTier,
   hasEquippedAspect,
   ITEM_TEMPLATES,
   LEGENDARY_ASPECTS,
   MAX_BANK_SIZE,
+  MAX_SHARED_BANK_SIZE,
+  MAX_SHOP_BUYBACK_ITEMS,
   MERCHANT_STOCK,
   PQ_SHOP_STOCK,
   RARITY_TABLE,
@@ -257,6 +261,7 @@ import {
   type CoreStatKey,
   type DailyBountyMetric,
   type DamageSkinId,
+  type DeathRecapHit,
   type LfgActivityId,
   type DiaryStats,
   type Direction,
@@ -554,6 +559,7 @@ interface ServerPlayer {
   lastEmoteAt: number;
   dirtySave: boolean;
   lastSentGuildDirRev?: number;
+  recentDamageHits: DeathRecapHit[];
 }
 
 export const MAX_INVENTORY_SIZE = 32;
@@ -606,8 +612,12 @@ const TRADE_LOCKED_ACTIONS = new Set<ClientMessage['type']>([
   'sell_all_junk',
   'sell_all_bag',
   'buy_item',
+  'buyback_item',
   'upgrade_item',
   'apply_scroll',
+  'forge_imbue_rune',
+  'forge_reforge_item',
+  'forge_salvage_item',
   'bank_deposit',
   'bank_withdraw',
   'bank_deposit_batch',
@@ -616,6 +626,8 @@ const TRADE_LOCKED_ACTIONS = new Set<ClientMessage['type']>([
   'bank_deposit_resources',
   'bank_sort',
   'bank_quick_stack',
+  'shared_bank_deposit',
+  'shared_bank_withdraw',
   'market_list_item',
   'market_buy',
   'market_cancel',
@@ -643,6 +655,7 @@ export class GameWorld {
   private readonly players = new Map<string, ServerPlayer>();
   private readonly parties = new Map<string, PartyState>();
   private readonly guilds = new Map<string, GuildState>();
+  private readonly sharedBanks = new Map<string, ItemInstance[]>();
   private guildsDirty = false;
   private guildDirectoryRevision = 1;
   private guildDirectoryFingerprint = '';
@@ -875,6 +888,34 @@ export class GameWorld {
     };
   }
 
+  private getSharedBankKey(state: Pick<PlayerState, 'id' | 'accountId'>): string {
+    return state.accountId || state.id;
+  }
+
+  private async ensureSharedBankLoaded(vaultKey: string): Promise<ItemInstance[]> {
+    const existing = this.sharedBanks.get(vaultKey);
+    if (existing) return existing;
+    const loaded = this.store.loadSharedBank ? await this.store.loadSharedBank(vaultKey) : [];
+    const cloned = Array.isArray(loaded) ? structuredClone(loaded) : [];
+    this.sharedBanks.set(vaultKey, cloned);
+    return cloned;
+  }
+
+  private persistSharedBank(vaultKey: string): void {
+    const items = this.sharedBanks.get(vaultKey) ?? [];
+    if (this.store.saveSharedBank) {
+      void this.store.saveSharedBank(vaultKey, structuredClone(items)).catch(() => {});
+    }
+  }
+
+  private getUnreadMarketMailCount(playerId: string): number {
+    let count = 0;
+    for (const m of this.marketMailbox) {
+      if (m.recipientId === playerId) count += 1;
+    }
+    return count;
+  }
+
   async addPlayer(
     rawName: string,
     classId: ClassId,
@@ -896,6 +937,7 @@ export class GameWorld {
       await this.store.save(state);
     }
 
+    await this.ensureSharedBankLoaded(this.getSharedBankKey(state));
     return this.attachPlayerSession(state, send, isReturning);
   }
 
@@ -926,6 +968,9 @@ export class GameWorld {
       }
     }
 
+    const vaultKey = this.getSharedBankKey(state);
+    const sharedItems = await this.ensureSharedBankLoaded(vaultKey);
+
     // Seamless session resume: same character reconnected before the old mobile/zombie socket closed.
     // Preserve live in-memory position, HP/MP, loot, and party instead of rolling back to an older save!
     if (sameCharSession) {
@@ -944,6 +989,8 @@ export class GameWorld {
       sameCharSession.manualAimX = 0;
       sameCharSession.manualAimY = 0;
       sameCharSession.state.isAttacking = false;
+      sameCharSession.state.sharedBank = structuredClone(sharedItems);
+      sameCharSession.state.unreadMarketMailCount = this.getUnreadMarketMailCount(sameCharSession.state.id);
 
       oldDisplaced?.();
 
@@ -979,6 +1026,16 @@ export class GameWorld {
     normalizeActionBars(state);
     this.syncPlayerGuildInfo(state, true);
     this.recomputeVitals(state, nowMs);
+    if (state.hp <= 0) {
+      state.hp = state.maxHp;
+    }
+    state.deathRecap = null;
+    state.buybackItems = Array.isArray(state.buybackItems) ? state.buybackItems : [];
+    const vaultKey = this.getSharedBankKey(state);
+    state.sharedBank = structuredClone(this.sharedBanks.get(vaultKey) ?? []);
+    const pendingMail = this.marketMailbox.filter((m) => m.recipientId === state.id);
+    state.unreadMarketMailCount = pendingMail.length;
+
     const sp: ServerPlayer = {
       state,
       send,
@@ -1011,7 +1068,8 @@ export class GameWorld {
       lastLockedPortalNoticeAt: 0,
       lastMountWarnAt: 0,
       lastEmoteAt: 0,
-      dirtySave: false
+      dirtySave: false,
+      recentDamageHits: []
     };
     this.players.set(state.id, sp);
 
@@ -1042,12 +1100,37 @@ export class GameWorld {
       timestamp: nowMs
     });
 
-    const pendingMail = this.marketMailbox.filter((m) => m.recipientId === state.id);
+    // Notify online friends that this hero just logged in
+    const lowerName = state.name.toLowerCase();
+    for (const other of this.players.values()) {
+      if (other.state.id === state.id) continue;
+      const otherFriends = other.state.friends ?? [];
+      if (otherFriends.some((f) => f.toLowerCase() === lowerName)) {
+        other.send({
+          type: 'friend_online',
+          friendName: state.name,
+          level: state.level,
+          zoneName: zone.map.name
+        });
+      }
+    }
+
     if (pendingMail.length > 0) {
+      const unclaimedGold = pendingMail.reduce((sum, m) => sum + (m.kind === 'sale_gold' ? (m.gold ?? 0) : 0), 0);
       sp.send({
         type: 'toast',
-        text: `Grand Exchange: You have ${pendingMail.length} unclaimed sale/return${pendingMail.length === 1 ? '' : 's'} ready in your Mailbox!`,
+        text:
+          unclaimedGold > 0
+            ? `Grand Exchange: ${pendingMail.length} unclaimed sale${pendingMail.length === 1 ? '' : 's'} while away (+${unclaimedGold}g ready in Mailbox)!`
+            : `Grand Exchange: You have ${pendingMail.length} unclaimed sale/return${pendingMail.length === 1 ? '' : 's'} ready in your Mailbox!`,
         tone: 'success'
+      });
+      sp.send({
+        type: 'market_sale_alert',
+        itemName: pendingMail.length === 1 ? pendingMail[0].summary : `${pendingMail.length} Grand Exchange items`,
+        buyerName: 'Valenhold Exchange',
+        netGold: unclaimedGold,
+        unreadCount: pendingMail.length
       });
       this.sendMarketState(sp);
     }
@@ -1123,6 +1206,26 @@ export class GameWorld {
     const sp = this.players.get(playerId);
     if (!sp) return;
 
+    if (sp.state.deathRecap) {
+      if (msg.type === 'ping') {
+        sp.send({ type: 'pong', clientTime: msg.clientTime, serverTime: nowMs });
+        return;
+      }
+      if (msg.type === 'revive_in_town') {
+        this.handleReviveInTown(sp, nowMs);
+        return;
+      }
+      if (msg.type === 'chat') {
+        this.handleChat(sp, msg.channel, msg.text, nowMs);
+        return;
+      }
+      if (msg.type === 'whisper') {
+        this.handleWhisper(sp, msg.targetName, msg.text, nowMs);
+        return;
+      }
+      return;
+    }
+
     if (TRADE_LOCKED_ACTIONS.has(msg.type) && this.activeTradesByPlayer.has(sp.state.id)) {
       sp.send({
         type: 'toast',
@@ -1135,6 +1238,9 @@ export class GameWorld {
     switch (msg.type) {
       case 'ping':
         sp.send({ type: 'pong', clientTime: msg.clientTime, serverTime: nowMs });
+        return;
+      case 'revive_in_town':
+        this.handleReviveInTown(sp, nowMs);
         return;
       case 'move_to':
         this.handleMoveTo(sp, msg.x, msg.y);
@@ -1170,7 +1276,10 @@ export class GameWorld {
         this.handleUnequipSlot(sp, msg.slot, nowMs);
         return;
       case 'sell_item':
-        this.handleSellItem(sp, msg.itemId);
+        this.handleSellItem(sp, msg.itemId, nowMs);
+        return;
+      case 'buyback_item':
+        this.handleBuybackItem(sp, msg.itemId, nowMs);
         return;
       case 'toggle_lock_item':
         this.handleToggleLockItem(sp, msg.itemId);
@@ -1182,10 +1291,10 @@ export class GameWorld {
         this.handleSortInventory(sp, nowMs);
         return;
       case 'sell_all_junk':
-        this.handleSellAllJunk(sp);
+        this.handleSellAllJunk(sp, nowMs);
         return;
       case 'sell_all_bag':
-        this.handleSellAllBag(sp);
+        this.handleSellAllBag(sp, nowMs);
         return;
       case 'pin_quest':
         this.handlePinQuest(sp, msg.questId);
@@ -1256,6 +1365,9 @@ export class GameWorld {
       case 'forge_reforge_item':
         this.handleForgeReforgeItem(sp, msg.itemId, nowMs);
         return;
+      case 'forge_salvage_item':
+        this.handleForgeSalvageItem(sp, msg.itemId, nowMs);
+        return;
       case 'bank_deposit':
         this.handleBankDeposit(sp, msg.itemId, msg.quantity, nowMs);
         return;
@@ -1273,6 +1385,12 @@ export class GameWorld {
         return;
       case 'bank_deposit_resources':
         this.handleBankDepositResources(sp, nowMs);
+        return;
+      case 'shared_bank_deposit':
+        this.handleSharedBankDeposit(sp, msg.itemId, msg.quantity, nowMs);
+        return;
+      case 'shared_bank_withdraw':
+        this.handleSharedBankWithdraw(sp, msg.itemId, msg.quantity, nowMs);
         return;
       case 'market_query':
         this.sendMarketState(sp);
@@ -5082,7 +5200,21 @@ export class GameWorld {
     sp.dirtySave = true;
   }
 
-  private handleSellItem(sp: ServerPlayer, itemId: string): void {
+  private recordBuybackItem(sp: ServerPlayer, item: ItemInstance, soldPrice: number, nowMs: number): void {
+    if (!sp.state.buybackItems) sp.state.buybackItems = [];
+    const copy = structuredClone(item);
+    copy.id = generateId();
+    sp.state.buybackItems.unshift({
+      item: copy,
+      soldPrice: Math.max(1, soldPrice),
+      soldAt: nowMs
+    });
+    if (sp.state.buybackItems.length > MAX_SHOP_BUYBACK_ITEMS) {
+      sp.state.buybackItems.length = MAX_SHOP_BUYBACK_ITEMS;
+    }
+  }
+
+  private handleSellItem(sp: ServerPlayer, itemId: string, nowMs = Date.now()): void {
     const idx = sp.state.inventory.findIndex((i) => i.id === itemId);
     if (idx === -1) return;
     const item = sp.state.inventory[idx];
@@ -5097,11 +5229,13 @@ export class GameWorld {
     const baseVal = Math.max(1, item.sellValue + item.upgradeLevel * 15);
     const diaryMult = hasDiaryPerk(sp.state, 'valenhold_sell_bonus') ? 1.15 : 1;
     const value = Math.max(1, Math.round(baseVal * diaryMult));
+    const soldCopy: ItemInstance = { ...structuredClone(item), quantity: 1 };
     if (item.quantity > 1) {
       item.quantity -= 1;
     } else {
       sp.state.inventory.splice(idx, 1);
     }
+    this.recordBuybackItem(sp, soldCopy, value, nowMs);
     sp.state.gold += value;
     sp.dirtySave = true;
     sp.send({
@@ -5109,6 +5243,47 @@ export class GameWorld {
       text: `Sold ${item.name} for ${value}g${diaryMult > 1 ? ' (+15% Diary Bonus)' : ''}.`,
       tone: 'info'
     });
+  }
+
+  private handleBuybackItem(sp: ServerPlayer, itemId: string, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'merchant', "Bram the Provisioner inside Bram's General Store")) return;
+    if (!sp.state.buybackItems || sp.state.buybackItems.length === 0) {
+      sp.send({ type: 'toast', text: 'No recently sold items available for buyback.', tone: 'info' });
+      return;
+    }
+    const idx = sp.state.buybackItems.findIndex((entry) => entry.item.id === itemId);
+    if (idx === -1) {
+      sp.send({ type: 'toast', text: 'That item is no longer in your Buyback list.', tone: 'warning' });
+      return;
+    }
+    const entry = sp.state.buybackItems[idx];
+    if (sp.state.gold < entry.soldPrice) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${entry.soldPrice}g to buy back ${entry.item.name} (you have ${sp.state.gold}g).`,
+        tone: 'warning'
+      });
+      return;
+    }
+    if (!canFitItemInInventory(sp.state, entry.item)) {
+      this.notifyInventoryFull(sp, entry.item.name, nowMs, true);
+      return;
+    }
+    const restored = structuredClone(entry.item);
+    restored.id = generateId();
+    if (!this.addItemToInventory(sp.state, restored)) {
+      this.notifyInventoryFull(sp, entry.item.name, nowMs, true);
+      return;
+    }
+    sp.state.gold -= entry.soldPrice;
+    sp.state.buybackItems.splice(idx, 1);
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: `Bought back ${restored.name}${restored.quantity > 1 ? ` ×${restored.quantity}` : ''} for ${entry.soldPrice}g!`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
   private handleToggleLockItem(sp: ServerPlayer, itemId: string): void {
@@ -5163,7 +5338,7 @@ export class GameWorld {
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
-  private handleSellAllJunk(sp: ServerPlayer): void {
+  private handleSellAllJunk(sp: ServerPlayer, nowMs = Date.now()): void {
     const summary = getJunkSellSummary(sp.state);
     if (summary.count <= 0) {
       sp.send({
@@ -5173,10 +5348,15 @@ export class GameWorld {
       });
       return;
     }
+    const diaryMult = hasDiaryPerk(sp.state, 'valenhold_sell_bonus') ? 1.15 : 1;
+    const toSell = sp.state.inventory.filter((item) => isJunkSellableItem(item));
+    for (const item of toSell) {
+      const unitVal = Math.max(1, Math.round(Math.max(1, item.sellValue + item.upgradeLevel * 15) * diaryMult));
+      this.recordBuybackItem(sp, item, unitVal * Math.max(1, item.quantity), nowMs);
+    }
     sp.state.inventory = sp.state.inventory.filter((item) => !isJunkSellableItem(item));
     sp.state.gold += summary.totalGold;
     sp.dirtySave = true;
-    const diaryMult = hasDiaryPerk(sp.state, 'valenhold_sell_bonus') ? 1.15 : 1;
     sp.send({
       type: 'toast',
       text: `Sold ${summary.count} Common gear item${summary.count === 1 ? '' : 's'} for ${summary.totalGold}g${diaryMult > 1 ? ' (+15% Diary Bonus)' : ''}.`,
@@ -5184,7 +5364,7 @@ export class GameWorld {
     });
   }
 
-  private handleSellAllBag(sp: ServerPlayer): void {
+  private handleSellAllBag(sp: ServerPlayer, nowMs = Date.now()): void {
     const summary = getBagSellAllSummary(sp.state);
     if (summary.count <= 0) {
       sp.send({
@@ -5194,10 +5374,15 @@ export class GameWorld {
       });
       return;
     }
+    const diaryMult = hasDiaryPerk(sp.state, 'valenhold_sell_bonus') ? 1.15 : 1;
+    const toSell = sp.state.inventory.filter((item) => isBagSellAllItem(item));
+    for (const item of toSell) {
+      const unitVal = Math.max(1, Math.round(Math.max(1, item.sellValue + item.upgradeLevel * 15) * diaryMult));
+      this.recordBuybackItem(sp, item, unitVal * Math.max(1, item.quantity), nowMs);
+    }
     sp.state.inventory = sp.state.inventory.filter((item) => !isBagSellAllItem(item));
     sp.state.gold += summary.totalGold;
     sp.dirtySave = true;
-    const diaryMult = hasDiaryPerk(sp.state, 'valenhold_sell_bonus') ? 1.15 : 1;
     sp.send({
       type: 'toast',
       text: `Sold ${summary.count} item${summary.count === 1 ? '' : 's'} for ${summary.totalGold}g${diaryMult > 1 ? ' (+15% Diary Bonus)' : ''}.`,
@@ -6187,6 +6372,76 @@ export class GameWorld {
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
+  private handleForgeSalvageItem(sp: ServerPlayer, itemId: string, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'blacksmith', "Orin the Forgemaster inside Orin's Smithy")) return;
+    const idx = sp.state.inventory.findIndex((i) => i.id === itemId);
+    if (idx === -1) {
+      sp.send({ type: 'toast', text: 'Only unequipped items in your Bag can be salvaged.', tone: 'warning' });
+      return;
+    }
+    const item = sp.state.inventory[idx];
+    if (item.kind !== 'equipment' || !item.slot) {
+      sp.send({ type: 'toast', text: 'Only Rare, Epic, or Mythic equipment can be salvaged.', tone: 'warning' });
+      return;
+    }
+    if (item.locked) {
+      sp.send({ type: 'toast', text: `${item.name} is locked! Unlock it before salvaging.`, tone: 'warning' });
+      return;
+    }
+    const yieldInfo = getEquipmentSalvageYield(item);
+    if (!yieldInfo) {
+      sp.send({ type: 'toast', text: 'Only Rare, Epic, or Mythic equipment can be salvaged.', tone: 'warning' });
+      return;
+    }
+
+    // Remove the salvaged gear first (freeing 1 bag slot for resulting materials)
+    sp.state.inventory.splice(idx, 1);
+
+    const stonesItem = createItemInstance('starlight_stone', {
+      id: generateId(),
+      rarity: 'uncommon',
+      quantity: yieldInfo.stones
+    });
+    const essenceItem = createItemInstance('rune_essence', {
+      id: generateId(),
+      rarity: 'common',
+      quantity: yieldInfo.essence
+    });
+
+    const gotStones = this.addItemToInventory(sp.state, stonesItem);
+    const gotEssence = this.addItemToInventory(sp.state, essenceItem);
+    if (!gotStones || !gotEssence) {
+      // Fallback: place overflow into bank or refund gold cleanly so nothing is ever lost
+      if (!gotStones) this.addItemToBank(sp.state, stonesItem);
+      if (!gotEssence) this.addItemToBank(sp.state, essenceItem);
+    }
+
+    sp.state.gold += yieldInfo.gold;
+    if (sp.state.skills?.smithing) {
+      grantSkillXp(sp.state.skills.smithing, yieldInfo.smithingXp);
+    }
+    this.recomputeVitals(sp.state, nowMs);
+    sp.dirtySave = true;
+
+    const zone = this.getZoneForPlayer(sp);
+    this.emitEffect(zone.id, {
+      kind: 'upgrade',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: 'SALVAGED!',
+      color: '#38bdf8',
+      timestamp: nowMs
+    });
+    sp.send({
+      type: 'toast',
+      text: `Salvaged ${item.name} → +${yieldInfo.stones} Starlight Stone${yieldInfo.stones === 1 ? '' : 's'}, +${yieldInfo.essence} Rune Essence, +${yieldInfo.gold}g (+${yieldInfo.smithingXp} Smithing XP)!`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
   private handleApplyScroll(
     sp: ServerPlayer,
     itemId: string,
@@ -6393,6 +6648,144 @@ export class GameWorld {
       text: `Withdrew ${item.name}${qty > 1 ? ` ×${qty}` : ''} to Backpack.`,
       tone: 'info'
     });
+  }
+
+  private addItemToSharedBank(vault: ItemInstance[], incoming: ItemInstance): boolean {
+    const tpl = ITEM_TEMPLATES[incoming.templateId];
+    if (tpl?.stackable) {
+      const existing = vault.find((i) => i.templateId === incoming.templateId);
+      if (existing) {
+        existing.quantity += incoming.quantity;
+        return true;
+      }
+    }
+    if (vault.length >= MAX_SHARED_BANK_SIZE) {
+      return false;
+    }
+    vault.push(incoming);
+    return true;
+  }
+
+  private handleSharedBankDeposit(sp: ServerPlayer, itemId: string, rawQty: number | undefined, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
+    const idx = sp.state.inventory.findIndex((i) => i.id === itemId);
+    if (idx === -1) return;
+    const item = sp.state.inventory[idx];
+    if (item.locked) {
+      sp.send({
+        type: 'toast',
+        text: `${item.name} is locked! Unlock it first before transferring to the Account Shared Vault.`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const tpl = ITEM_TEMPLATES[item.templateId];
+    const qty = tpl?.stackable
+      ? Math.max(1, Math.min(item.quantity, Math.floor(Number(rawQty ?? item.quantity) || item.quantity)))
+      : 1;
+    const transferFee = getSharedVaultTransferFee(item, qty);
+    if (sp.state.gold < transferFee) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${transferFee}g Royal Transfer Fee to deposit ${item.name} into Account Shared Vault (you have ${sp.state.gold}g).`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    const vaultKey = this.getSharedBankKey(sp.state);
+    let vault = this.sharedBanks.get(vaultKey);
+    if (!vault) {
+      vault = [];
+      this.sharedBanks.set(vaultKey, vault);
+    }
+
+    if (qty < item.quantity && tpl?.stackable) {
+      const slice: ItemInstance = { ...structuredClone(item), id: generateId(), quantity: qty };
+      if (!this.addItemToSharedBank(vault, slice)) {
+        sp.send({
+          type: 'toast',
+          text: `Account Shared Vault is full (${MAX_SHARED_BANK_SIZE}/${MAX_SHARED_BANK_SIZE})!`,
+          tone: 'warning'
+        });
+        return;
+      }
+      item.quantity -= qty;
+    } else {
+      const movedCopy: ItemInstance = { ...structuredClone(item), id: generateId() };
+      if (!this.addItemToSharedBank(vault, movedCopy)) {
+        sp.send({
+          type: 'toast',
+          text: `Account Shared Vault is full (${MAX_SHARED_BANK_SIZE}/${MAX_SHARED_BANK_SIZE})!`,
+          tone: 'warning'
+        });
+        return;
+      }
+      sp.state.inventory.splice(idx, 1);
+    }
+
+    sp.state.gold -= transferFee;
+    sp.state.sharedBank = structuredClone(vault);
+    sp.dirtySave = true;
+    this.persistSharedBank(vaultKey);
+    this.recomputeVitals(sp.state, nowMs);
+    sp.send({
+      type: 'toast',
+      text: `Deposited ${item.name}${qty > 1 ? ` ×${qty}` : ''} to Account Shared Vault (-${transferFee}g Transfer Fee).`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleSharedBankWithdraw(sp: ServerPlayer, itemId: string, rawQty: number | undefined, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
+    const vaultKey = this.getSharedBankKey(sp.state);
+    const vault = this.sharedBanks.get(vaultKey);
+    if (!vault || vault.length === 0) return;
+    const idx = vault.findIndex((i) => i.id === itemId);
+    if (idx === -1) return;
+    const item = vault[idx];
+    const tpl = ITEM_TEMPLATES[item.templateId];
+    const qty = tpl?.stackable
+      ? Math.max(1, Math.min(item.quantity, Math.floor(Number(rawQty ?? item.quantity) || item.quantity)))
+      : 1;
+    const transferFee = getSharedVaultTransferFee(item, qty);
+    if (sp.state.gold < transferFee) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${transferFee}g Royal Transfer Fee to withdraw ${item.name} from Account Shared Vault (you have ${sp.state.gold}g).`,
+        tone: 'warning'
+      });
+      return;
+    }
+
+    if (qty < item.quantity && tpl?.stackable) {
+      const slice: ItemInstance = { ...structuredClone(item), id: generateId(), quantity: qty };
+      if (!this.addItemToInventory(sp.state, slice)) {
+        this.notifyInventoryFull(sp, item.name, nowMs, true);
+        return;
+      }
+      item.quantity -= qty;
+    } else {
+      const copy: ItemInstance = { ...structuredClone(item), id: generateId() };
+      if (!this.addItemToInventory(sp.state, copy)) {
+        this.notifyInventoryFull(sp, item.name, nowMs, true);
+        return;
+      }
+      vault.splice(idx, 1);
+    }
+
+    sp.state.gold -= transferFee;
+    sp.state.sharedBank = structuredClone(vault);
+    sp.dirtySave = true;
+    this.persistSharedBank(vaultKey);
+    this.recomputeVitals(sp.state, nowMs);
+    sp.send({
+      type: 'toast',
+      text: `Withdrew ${item.name}${qty > 1 ? ` ×${qty}` : ''} from Account Shared Vault (-${transferFee}g Transfer Fee).`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
   private handleBankDepositBatch(sp: ServerPlayer, rawIds: string[], nowMs: number): void {
@@ -12153,6 +12546,10 @@ export class GameWorld {
       }
     }
 
+    if (sp.state.deathRecap || sp.state.hp <= 0) {
+      return;
+    }
+
     if (nowMs - sp.lastRegenAt >= 2000) {
       sp.lastRegenAt = nowMs;
       const inSafe = zone.map.isSafeZone;
@@ -12203,6 +12600,7 @@ export class GameWorld {
         const dotDmg = Math.max(1, Math.round(b.dotDamagePerTick));
         sp.state.hp = Math.max(0, sp.state.hp - dotDmg);
         const isPoison = b.iconKey === 'poison' || b.id.includes('poison');
+        this.recordIncomingHit(sp, b.name || (isPoison ? 'Venom Poison' : 'Searing Burn'), dotDmg, 'dot', nowMs);
         this.emitEffect(zone.id, {
           kind: 'damage',
           fromX: sp.state.x,
@@ -12215,7 +12613,7 @@ export class GameWorld {
           timestamp: nowMs
         });
         if (sp.state.hp <= 0) {
-          this.handlePlayerDefeat(sp, nowMs);
+          this.handlePlayerDefeat(sp, nowMs, b.name || (isPoison ? 'Venom Poison' : 'Searing Burn'));
           break;
         }
       }
@@ -12910,12 +13308,18 @@ export class GameWorld {
 
   private tickZone(zone: ZoneRuntime, nowMs: number, dtSec: number, projDtSec: number): void {
     const zonePlayers: ServerPlayer[] = [];
+    const aliveZonePlayers: ServerPlayer[] = [];
     for (const sp of this.players.values()) {
-      if (sp.state.zoneId === zone.id) zonePlayers.push(sp);
+      if (sp.state.zoneId === zone.id) {
+        zonePlayers.push(sp);
+        if (sp.state.hp > 0 && !sp.state.deathRecap) {
+          aliveZonePlayers.push(sp);
+        }
+      }
     }
 
     // Advance all live player & enemy projectiles with sub-step collision detection
-    this.tickProjectiles(zone, zonePlayers, nowMs, projDtSec);
+    this.tickProjectiles(zone, aliveZonePlayers, nowMs, projDtSec);
 
     // Prune expired ground aura circles and apply/refresh positional buffs for allies standing inside
     if (zone.groundAuras.length > 0) {
@@ -13051,7 +13455,7 @@ export class GameWorld {
           timestamp: nowMs
         });
         const slamDamage = Math.round(scaledBaseAtk * (isMortar ? 1.35 : (slamSpec?.damageMult ?? 1.55)));
-        for (const sp of zonePlayers) {
+        for (const sp of aliveZonePlayers) {
           if (!isPointInTelegraph(sp.state.x, sp.state.y, tg)) continue;
           if (nowMs < sp.state.invulnUntil) {
             this.grantPerfectCounterReward(sp, zone, 'dodge', nowMs);
@@ -13061,14 +13465,14 @@ export class GameWorld {
             this.grantPerfectCounterReward(sp, zone, 'parry', nowMs);
             // Knight Shield Parry shrugs off 85% of telegraphed boss mechanics!
             const reduced = Math.max(1, Math.round(slamDamage * 0.15));
-            this.applyMonsterHitToPlayer(mon, reduced, sp, zone, nowMs);
+            this.applyMonsterHitToPlayer(mon, reduced, sp, zone, nowMs, false, 'slam');
             continue;
           }
-          this.applyMonsterHitToPlayer(mon, slamDamage, sp, zone, nowMs);
+          this.applyMonsterHitToPlayer(mon, slamDamage, sp, zone, nowMs, false, 'slam');
         }
       }
 
-      if (zonePlayers.length === 0) {
+      if (aliveZonePlayers.length === 0) {
         if (mon.targetPlayerId || mon.threatTable.size > 0 || mon.tauntedById || mon.chargeState || mon.telegraph) {
           this.disengageMonsterToSpawn(mon);
         }
@@ -13087,7 +13491,7 @@ export class GameWorld {
       if (mon.isTreasureGoblin) {
         let nearest: ServerPlayer | null = null;
         let nearestDist = tpl.aggroRange + 1;
-        for (const p of zonePlayers) {
+        for (const p of aliveZonePlayers) {
           const d = Math.hypot(mon.x - p.state.x, mon.y - p.state.y);
           if (d < nearestDist) {
             nearestDist = d;
@@ -13202,7 +13606,7 @@ export class GameWorld {
             mon.y = nextY;
 
             // Check tusk-gore impact against players along the charge path
-            for (const sp of zonePlayers) {
+            for (const sp of aliveZonePlayers) {
               if (mon.chargeHitIds.has(sp.state.id)) continue;
               if (Math.hypot(sp.state.x - mon.x, sp.state.y - mon.y) <= 0.72) {
                 mon.chargeHitIds.add(sp.state.id);
@@ -13222,7 +13626,9 @@ export class GameWorld {
                   Math.round(scaledBaseAtk * chargeSpec.damageMult),
                   sp,
                   zone,
-                  nowMs
+                  nowMs,
+                  false,
+                  'slam'
                 );
               }
             }
@@ -13249,8 +13655,8 @@ export class GameWorld {
 
       const hadTargetBefore = Boolean(mon.targetPlayerId);
       const validPlayerById = new Map<string, ServerPlayer>();
-      for (const p of zonePlayers) {
-        if (p.state.hp > 0) {
+      for (const p of aliveZonePlayers) {
+        if (p.state.hp > 0 && !p.state.deathRecap) {
           validPlayerById.set(p.state.id, p);
         }
       }
@@ -13309,7 +13715,7 @@ export class GameWorld {
       if (!targetSp && !mon.returningToSpawn) {
         mon.targetPlayerId = null;
         let closestDist = tpl.aggroRange + 1;
-        for (const p of zonePlayers) {
+        for (const p of aliveZonePlayers) {
           const d = Math.hypot(mon.x - p.state.x, mon.y - p.state.y);
           if (d <= tpl.aggroRange && d < closestDist) {
             closestDist = d;
@@ -13697,20 +14103,106 @@ export class GameWorld {
     }
   }
 
-  private handlePlayerDefeat(sp: ServerPlayer, nowMs: number): void {
+  private recordIncomingHit(
+    sp: ServerPlayer,
+    sourceName: string,
+    amount: number,
+    kind: 'melee' | 'ranged' | 'slam' | 'dot',
+    nowMs: number
+  ): void {
+    if (amount <= 0) return;
+    sp.recentDamageHits.push({ sourceName, amount, kind, at: nowMs });
+    if (sp.recentDamageHits.length > 5) {
+      sp.recentDamageHits.splice(0, sp.recentDamageHits.length - 5);
+    }
+  }
+
+  private handlePlayerDefeat(sp: ServerPlayer, nowMs: number, killerName = 'Unknown Foe'): void {
+    if (sp.state.deathRecap) return;
+    const zone = this.getZoneForPlayer(sp);
+    sp.state.hp = 0;
+    sp.state.shieldHp = 0;
+    sp.state.blockUntil = 0;
+    sp.state.invulnUntil = 0;
+    sp.state.isAttacking = false;
+    sp.state.targetId = null;
+    sp.state.buffs = sp.state.buffs.filter((b) => b.kind !== 'debuff');
+    sp.path = [];
+    sp.stickVx = 0;
+    sp.stickVy = 0;
+    sp.attackHeld = false;
+    sp.pendingAttack = false;
+    sp.pendingInteraction = null;
+    this.cancelActiveSkilling(sp, false);
+
+    // Clear aggro from zone monsters targeting the fallen hero
+    for (const mon of zone.monsters.values()) {
+      mon.threatTable.delete(sp.state.id);
+      if (mon.tauntedById === sp.state.id) {
+        mon.tauntedById = null;
+        mon.tauntUntil = 0;
+      }
+      if (mon.targetPlayerId === sp.state.id) {
+        mon.targetPlayerId = null;
+      }
+    }
+
+    const recentHits = sp.recentDamageHits.slice(-3).reverse();
+    sp.state.deathRecap = {
+      killerName,
+      zoneName: zone.map.name,
+      recentHits,
+      diedAt: nowMs,
+      reviveAvailableAt: nowMs + 800
+    };
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: `Defeated by ${killerName} in ${zone.map.name}. Review Death Recap or revive in Valenhold.`,
+      tone: 'danger'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private handleReviveInTown(sp: ServerPlayer, nowMs: number): void {
+    if (!sp.state.deathRecap && sp.state.hp > 0) return;
+    sp.state.deathRecap = null;
+    sp.recentDamageHits = [];
     sp.state.hp = sp.state.maxHp;
     sp.state.mp = sp.state.maxMp;
     sp.state.shieldHp = 0;
     sp.state.blockUntil = 0;
-    sp.state.invulnUntil = 0;
-    sp.state.buffs = sp.state.buffs.filter((b) => b.kind !== 'debuff');
+    sp.state.invulnUntil = nowMs + 5000;
+    sp.state.buffs = sp.state.buffs.filter((b) => b.kind !== 'debuff' && b.id !== 'sanctuary_grace');
+    sp.state.buffs.push({
+      id: 'sanctuary_grace',
+      name: 'Sanctuary Grace',
+      kind: 'buff',
+      expiresAt: nowMs + 5000,
+      damageReductionPct: 1,
+      iconKey: 'shield',
+      description: 'Brief revive protection granted by Valenhold Sanctuary (immune to damage for 5s).',
+      sourceName: 'Valenhold Sanctuary'
+    });
     const town = OVERWORLD_BLUEPRINTS.valenhold.map;
     this.teleportPlayer(sp, 'valenhold', town.spawnX, town.spawnY, nowMs);
+    this.emitEffect('valenhold', {
+      kind: 'heal',
+      fromX: sp.state.x,
+      fromY: sp.state.y,
+      toX: sp.state.x,
+      toY: sp.state.y,
+      text: 'SANCTUARY GRACE!',
+      color: '#7dd3fc',
+      timestamp: nowMs
+    });
+    sp.dirtySave = true;
     sp.send({
       type: 'toast',
-      text: 'You were defeated and revived at Valenhold Sanctuary.',
-      tone: 'danger'
+      text: 'Revived at Valenhold Sanctuary with 5s of Sanctuary Grace protection.',
+      tone: 'success'
     });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
   private maybeInflictMonsterDebuff(
@@ -13793,9 +14285,12 @@ export class GameWorld {
     sp: ServerPlayer,
     zone: ZoneRuntime,
     nowMs: number,
-    fromProjectile = false
+    fromProjectile = false,
+    hitKindOverride?: 'melee' | 'ranged' | 'slam' | 'dot'
   ): void {
-    // Dodge Roll / Arcane Blink invulnerability frames
+    if (sp.state.deathRecap || sp.state.hp <= 0) return;
+
+    // Dodge Roll / Arcane Blink / Sanctuary Grace invulnerability frames
     if (nowMs < sp.state.invulnUntil) {
       this.emitEffect(zone.id, {
         kind: 'dodge',
@@ -13834,6 +14329,8 @@ export class GameWorld {
 
     if (dmg > 0) {
       sp.state.hp = Math.max(0, sp.state.hp - dmg);
+      const hitKind = hitKindOverride ?? (fromProjectile ? 'ranged' : 'melee');
+      this.recordIncomingHit(sp, mon.name, dmg, hitKind, nowMs);
       if (zone.id === TUTORIAL_ISLAND_ZONE_ID) {
         const safeFloor = Math.max(1, Math.ceil(sp.state.maxHp * 0.2));
         if (sp.state.hp < safeFloor) {
@@ -13896,7 +14393,7 @@ export class GameWorld {
     }
 
     if (sp.state.hp <= 0) {
-      this.handlePlayerDefeat(sp, nowMs);
+      this.handlePlayerDefeat(sp, nowMs, mon.name);
     }
   }
 
@@ -14712,12 +15209,22 @@ export class GameWorld {
 
     const sellerSp = this.players.get(listing.sellerId);
     if (sellerSp) {
+      const unreadCount = this.getUnreadMarketMailCount(sellerSp.state.id);
+      sellerSp.state.unreadMarketMailCount = unreadCount;
       sellerSp.send({
         type: 'toast',
         text: `Grand Exchange Sale! ${qtyLabel}${listing.item.name} sold to ${sp.state.name} for +${sellerNetGold}g (claim in Mailbox).`,
         tone: 'success'
       });
+      sellerSp.send({
+        type: 'market_sale_alert',
+        itemName: `${qtyLabel}${listing.item.name}`,
+        buyerName: sp.state.name,
+        netGold: sellerNetGold,
+        unreadCount
+      });
       this.sendMarketState(sellerSp);
+      this.sendZoneSnapshotToPlayer(sellerSp, nowMs);
     }
   }
 
@@ -14818,6 +15325,7 @@ export class GameWorld {
       });
     }
 
+    sp.state.unreadMarketMailCount = this.getUnreadMarketMailCount(sp.state.id);
     this.sendMarketState(sp);
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
