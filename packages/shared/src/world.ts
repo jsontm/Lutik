@@ -113,6 +113,7 @@ import {
   applyQuestEvent,
   buildNpcDialogue,
   checkQuestRequirements,
+  getOwnedQuestOrBagItemCount,
   getPlayerQuestPoints,
   getQuestProgress,
   getQuestStatus,
@@ -318,7 +319,9 @@ import {
   type PqInstanceInfo,
   type ProjectileState,
   type PublicPlayer,
+  MAX_QUEST_INVENTORY_SIZE,
   type QuestCompleteEvent,
+  type QuestPouchItem,
   type Rarity,
   type ResourceNodeState,
   type RiftInstanceInfo,
@@ -618,8 +621,19 @@ const LOOT_TTL_MS = 90_000;
 const AUTO_INVENTORY_FULL_COOLDOWN_MS = 3000;
 const MANUAL_INVENTORY_FULL_COOLDOWN_MS = 350;
 
-export function canFitItemInInventory(player: Pick<PlayerState, 'inventory'>, item: Pick<ItemInstance, 'templateId'>): boolean {
+export function canFitItemInInventory(
+  player: Pick<PlayerState, 'inventory'> & Partial<Pick<PlayerState, 'questItems'>>,
+  item: Pick<ItemInstance, 'templateId'> & Partial<Pick<ItemInstance, 'kind' | 'id'>>
+): boolean {
   const tpl = ITEM_TEMPLATES[item.templateId];
+  if (item.kind === 'quest' || tpl?.kind === 'quest') {
+    const pouch = player.questItems ?? [];
+    const key = item.templateId || item.id;
+    if (key && pouch.some((q) => q.templateId === key || q.id === key)) {
+      return true;
+    }
+    return pouch.length < MAX_QUEST_INVENTORY_SIZE;
+  }
   if (tpl?.stackable && player.inventory.some((i) => i.templateId === item.templateId)) {
     return true;
   }
@@ -3424,6 +3438,7 @@ export class GameWorld {
       powerMultiplier: effectivePower,
       extraCritChance: effectiveExtraCrit,
       isFallbackRanged,
+      targetLevel: tpl.level,
       nowMs,
       rng: this.rng
     });
@@ -3764,8 +3779,17 @@ export class GameWorld {
           : `WARD -${shieldAbsorbed}`
         : roll.isCrit
           ? `${roll.damage}!`
-          : `${roll.damage}`;
-    const hitColor = shieldAbsorbed > 0 && remainingDamage === 0 ? '#c084fc' : roll.isCrit ? '#ffd54f' : color;
+          : roll.glancing
+            ? `GLANCE ${roll.damage}`
+            : `${roll.damage}`;
+    const hitColor =
+      shieldAbsorbed > 0 && remainingDamage === 0
+        ? '#c084fc'
+        : roll.isCrit
+          ? '#ffd54f'
+          : roll.glancing
+            ? '#94a3b8'
+            : color;
     const hitSourceLabel = sourceSpellId
       ? (SPELLS[sourceSpellId]?.name ?? sourceSpellId)
       : getEquippedBasicAttack(sp.state).name;
@@ -4870,8 +4894,52 @@ export class GameWorld {
     }
   }
 
+  private addQuestItem(player: PlayerState, entry: QuestPouchItem): boolean {
+    if (!Array.isArray(player.questItems)) player.questItems = [];
+    const qty = Math.max(1, Math.floor(entry.quantity || 1));
+    const existing = player.questItems.find(
+      (q) => q.id === entry.id || (entry.templateId && (q.templateId === entry.templateId || q.id === entry.templateId))
+    );
+    if (existing) {
+      existing.quantity += qty;
+      return true;
+    }
+    if (player.questItems.length >= MAX_QUEST_INVENTORY_SIZE) {
+      return false;
+    }
+    player.questItems.push({ ...entry, quantity: qty });
+    return true;
+  }
+
+  private removeQuestItem(player: PlayerState, idOrTemplateId: string, amount = 1): boolean {
+    if (!Array.isArray(player.questItems)) return false;
+    const item = player.questItems.find(
+      (q) => (q.id === idOrTemplateId || q.templateId === idOrTemplateId) && q.quantity >= amount
+    );
+    if (!item) return false;
+    item.quantity -= amount;
+    if (item.quantity <= 0) {
+      player.questItems = player.questItems.filter((q) => q !== item);
+    }
+    return true;
+  }
+
+  private isQuestInventoryItemId(player: PlayerState, itemId: string): boolean {
+    return Boolean(player.questItems?.some((q) => q.id === itemId || q.templateId === itemId));
+  }
+
   private addItemToInventory(player: PlayerState, item: ItemInstance): boolean {
     const tpl = ITEM_TEMPLATES[item.templateId];
+    if (item.kind === 'quest' || tpl?.kind === 'quest') {
+      return this.addQuestItem(player, {
+        id: item.templateId || item.id,
+        templateId: item.templateId,
+        name: item.name,
+        description: item.description,
+        icon: item.icon,
+        quantity: item.quantity
+      });
+    }
     if (tpl?.stackable) {
       const existing = player.inventory.find((i) => i.templateId === item.templateId);
       if (existing) {
@@ -4890,12 +4958,14 @@ export class GameWorld {
 
   private consumeMaterial(player: PlayerState, templateId: string, amount: number): boolean {
     const item = player.inventory.find((i) => i.templateId === templateId && i.quantity >= amount);
-    if (!item) return false;
-    item.quantity -= amount;
-    if (item.quantity <= 0) {
-      player.inventory = player.inventory.filter((i) => i.id !== item.id);
+    if (item) {
+      item.quantity -= amount;
+      if (item.quantity <= 0) {
+        player.inventory = player.inventory.filter((i) => i.id !== item.id);
+      }
+      return true;
     }
-    return true;
+    return this.removeQuestItem(player, templateId, amount);
   }
 
   private handleAllocateAp(sp: ServerPlayer, stat: CoreStatKey, rawAmount: number, nowMs: number): void {
@@ -5621,9 +5691,25 @@ export class GameWorld {
   }
 
   private handleSellItem(sp: ServerPlayer, itemId: string, nowMs = Date.now()): void {
+    if (this.isQuestInventoryItemId(sp.state, itemId)) {
+      sp.send({
+        type: 'toast',
+        text: 'Quest items are stored in your Quest Items inventory and cannot be sold.',
+        tone: 'warning'
+      });
+      return;
+    }
     const idx = sp.state.inventory.findIndex((i) => i.id === itemId);
     if (idx === -1) return;
     const item = sp.state.inventory[idx];
+    if (item.kind === 'quest') {
+      sp.send({
+        type: 'toast',
+        text: `${item.name} is a quest item and cannot be sold.`,
+        tone: 'warning'
+      });
+      return;
+    }
     if (item.locked) {
       sp.send({
         type: 'toast',
@@ -6969,6 +7055,7 @@ export class GameWorld {
   }
 
   private addItemToBank(player: PlayerState, incoming: ItemInstance): boolean {
+    if (incoming.kind === 'quest') return false;
     if (!player.bank) player.bank = [];
     const tpl = ITEM_TEMPLATES[incoming.templateId];
     if (tpl?.stackable) {
@@ -6988,9 +7075,25 @@ export class GameWorld {
 
   private handleBankDeposit(sp: ServerPlayer, itemId: string, rawQty: number | undefined, nowMs: number): void {
     if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
+    if (this.isQuestInventoryItemId(sp.state, itemId)) {
+      sp.send({
+        type: 'toast',
+        text: 'Quest items are kept in your Quest Items inventory and cannot be banked.',
+        tone: 'warning'
+      });
+      return;
+    }
     const idx = sp.state.inventory.findIndex((i) => i.id === itemId);
     if (idx === -1) return;
     const item = sp.state.inventory[idx];
+    if (item.kind === 'quest') {
+      sp.send({
+        type: 'toast',
+        text: `${item.name} is a quest item and cannot be banked.`,
+        tone: 'warning'
+      });
+      return;
+    }
     const tpl = ITEM_TEMPLATES[item.templateId];
     const qty = tpl?.stackable
       ? Math.max(1, Math.min(item.quantity, Math.floor(Number(rawQty ?? item.quantity) || item.quantity)))
@@ -7057,6 +7160,7 @@ export class GameWorld {
   }
 
   private addItemToSharedBank(vault: ItemInstance[], incoming: ItemInstance): boolean {
+    if (incoming.kind === 'quest') return false;
     const tpl = ITEM_TEMPLATES[incoming.templateId];
     if (tpl?.stackable) {
       const existing = vault.find((i) => i.templateId === incoming.templateId);
@@ -7074,9 +7178,25 @@ export class GameWorld {
 
   private handleSharedBankDeposit(sp: ServerPlayer, itemId: string, rawQty: number | undefined, nowMs: number): void {
     if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
+    if (this.isQuestInventoryItemId(sp.state, itemId)) {
+      sp.send({
+        type: 'toast',
+        text: 'Quest items are kept in your Quest Items inventory and cannot be banked.',
+        tone: 'warning'
+      });
+      return;
+    }
     const idx = sp.state.inventory.findIndex((i) => i.id === itemId);
     if (idx === -1) return;
     const item = sp.state.inventory[idx];
+    if (item.kind === 'quest') {
+      sp.send({
+        type: 'toast',
+        text: `${item.name} is a quest item and cannot be banked.`,
+        tone: 'warning'
+      });
+      return;
+    }
     if (item.locked) {
       sp.send({
         type: 'toast',
@@ -7211,6 +7331,10 @@ export class GameWorld {
         remaining.push(item);
         continue;
       }
+      if (item.kind === 'quest') {
+        remaining.push(item);
+        continue;
+      }
       if (item.locked) {
         skippedLocked += 1;
         remaining.push(item);
@@ -7228,13 +7352,16 @@ export class GameWorld {
     sp.state.inventory = remaining;
     if (movedStacks === 0) {
       const maxSlots = getPlayerMaxBankSlots(sp.state);
+      const triedQuestItem = Array.from(idSet).some((id) => this.isQuestInventoryItemId(sp.state, id));
       sp.send({
         type: 'toast',
         text: vaultFull
           ? `Bank Vault is full (${maxSlots}/${maxSlots})!`
-          : skippedLocked > 0
-            ? 'Selected items are locked — unlock them in Bag first.'
-            : 'No selected items found to deposit.',
+          : triedQuestItem
+            ? 'Quest items are kept in your Quest Items inventory and cannot be banked.'
+            : skippedLocked > 0
+              ? 'Selected items are locked — unlock them in Bag first.'
+              : 'No selected items found to deposit.',
         tone: 'warning'
       });
       return;
@@ -7262,6 +7389,10 @@ export class GameWorld {
     const remaining: ItemInstance[] = [];
 
     for (const item of sp.state.inventory) {
+      if (item.kind === 'quest') {
+        remaining.push(item);
+        continue;
+      }
       if (item.locked) {
         lockedKept += 1;
         remaining.push(item);
@@ -7643,6 +7774,27 @@ export class GameWorld {
       const obj = stage.objective;
       if (obj.kind === 'talk_npc') {
         if (!doesQuestNpcMatch(sp.state, obj.npcId, npc.id)) return;
+        // Grant narrative quest items into the dedicated Quest Items inventory on intermediate hand-offs
+        const stageQuestItemId =
+          quest.id === 'quest_line_and_lure' && stage.id === 'bram_line'
+            ? 'quest_waxed_twine'
+            : quest.id === 'quest_woodsmans_edge' && stage.id === 'orin_head'
+              ? 'quest_hatchet_head'
+              : quest.id === 'quest_pick_and_spark' && stage.id === 'orin_pickhead'
+                ? 'quest_pick_head'
+                : null;
+        if (stageQuestItemId && ITEM_TEMPLATES[stageQuestItemId]) {
+          const qt = ITEM_TEMPLATES[stageQuestItemId];
+          this.addQuestItem(sp.state, {
+            id: qt.id,
+            templateId: qt.id,
+            questId: quest.id,
+            name: qt.name,
+            description: qt.description,
+            icon: qt.icon,
+            quantity: 1
+          });
+        }
         if (rec.stage + 1 >= quest.stages.length) {
           this.completeQuest(sp, zone, quest, nowMs);
         } else {
@@ -7663,10 +7815,7 @@ export class GameWorld {
 
       if (obj.kind === 'deliver_item') {
         if (!doesQuestNpcMatch(sp.state, obj.npcId, npc.id)) return;
-        const owned = sp.state.inventory.reduce(
-          (sum, item) => (item.templateId === obj.itemTemplateId ? sum + item.quantity : sum),
-          0
-        );
+        const owned = getOwnedQuestOrBagItemCount(sp.state, obj.itemTemplateId);
         if (owned < obj.count) {
           sp.send({ type: 'toast', text: obj.missingHint, tone: 'warning' });
           return;
@@ -7810,12 +7959,15 @@ export class GameWorld {
       }
     }
     if (!sp.state.questItems) sp.state.questItems = [];
+    // Clear any temporary quest-step items tied to this quest before storing its permanent seal
+    sp.state.questItems = sp.state.questItems.filter((qi) => qi.questId !== quest.id || qi.id.startsWith('seal_'));
     const keepsakeId = `seal_${quest.id}`;
     if (!sp.state.questItems.some((qi) => qi.id === keepsakeId)) {
-      sp.state.questItems.push({
+      this.addQuestItem(sp.state, {
         id: keepsakeId,
+        questId: quest.id,
         name: `${quest.name} Seal`,
-        description: `Proof of completing "${quest.name}". Stored safely in your Quest Pouch.`,
+        description: `Proof of completing "${quest.name}". Stored safely in your Quest Items inventory (cannot be banked).`,
         icon: quest.category === 'exploration' ? 'starlight_pendant' : 'safe_charm',
         quantity: 1
       });
@@ -11544,12 +11696,28 @@ export class GameWorld {
       sp.send({ type: 'toast', text: 'Join a Guild to use the Guild Vault.', tone: 'warning' });
       return;
     }
+    if (this.isQuestInventoryItemId(sp.state, itemId)) {
+      sp.send({
+        type: 'toast',
+        text: 'Quest items are kept in your Quest Items inventory and cannot be banked.',
+        tone: 'warning'
+      });
+      return;
+    }
     const idx = sp.state.inventory.findIndex((it) => it.id === itemId);
     if (idx < 0) {
       sp.send({ type: 'toast', text: 'Item not found in your Bag.', tone: 'warning' });
       return;
     }
     const source = sp.state.inventory[idx];
+    if (source.kind === 'quest') {
+      sp.send({
+        type: 'toast',
+        text: `${source.name} is a quest item and cannot be banked.`,
+        tone: 'warning'
+      });
+      return;
+    }
     if (source.locked) {
       sp.send({ type: 'toast', text: `${source.name} is locked! Unlock it before depositing.`, tone: 'warning' });
       return;
@@ -12222,6 +12390,7 @@ export class GameWorld {
       const roll = rollPlayerDamage(attacker.state, defStats.defense, {
         powerMultiplier: powerMultiplier * 0.65,
         extraCritChance: extraCrit,
+        targetLevel: defender.state.level,
         rng: this.rng,
         nowMs
       });
@@ -12665,12 +12834,20 @@ export class GameWorld {
     let attachedItem: ItemInstance | undefined;
     let invIdx = -1;
     if (itemId) {
+      if (this.isQuestInventoryItemId(sp.state, itemId)) {
+        sp.send({ type: 'toast', text: 'Quest items cannot be mailed.', tone: 'warning' });
+        return;
+      }
       invIdx = sp.state.inventory.findIndex((it) => it.id === itemId);
       if (invIdx < 0) {
         sp.send({ type: 'toast', text: 'Attached item not found in your Bag.', tone: 'warning' });
         return;
       }
       const source = sp.state.inventory[invIdx];
+      if (source.kind === 'quest') {
+        sp.send({ type: 'toast', text: `${source.name} is a quest item and cannot be mailed.`, tone: 'warning' });
+        return;
+      }
       if (source.locked) {
         sp.send({ type: 'toast', text: `${source.name} is locked! Unlock it before mailing.`, tone: 'warning' });
         return;
@@ -13048,8 +13225,16 @@ export class GameWorld {
   private handleTradeToggleItem(sp: ServerPlayer, itemId: string, nowMs: number): void {
     const session = this.activeTradesByPlayer.get(sp.state.id);
     if (!session) return;
+    if (this.isQuestInventoryItemId(sp.state, itemId)) {
+      sp.send({ type: 'toast', text: 'Quest items cannot be traded.', tone: 'warning' });
+      return;
+    }
     const item = sp.state.inventory.find((it) => it.id === itemId);
     if (!item) return;
+    if (item.kind === 'quest') {
+      sp.send({ type: 'toast', text: `${item.name} is a quest item and cannot be traded.`, tone: 'warning' });
+      return;
+    }
     if (item.locked) {
       sp.send({
         type: 'toast',
@@ -15573,7 +15758,10 @@ export class GameWorld {
     }
 
     const stats = computePlayerStats(sp.state, nowMs);
-    let dmg = rollMonsterDamage(attackPower, stats.defense, this.rng);
+    let dmg = rollMonsterDamage(attackPower, stats.defense, this.rng, {
+      monsterLevel: mon.level,
+      playerLevel: sp.state.level
+    });
     sp.lastCombatAt = nowMs;
 
     // Damage reduction from protective buffs & ground circles (e.g. Circle of Protection, Permafrost Armor)
@@ -16542,12 +16730,24 @@ export class GameWorld {
       return;
     }
 
+    if (this.isQuestInventoryItemId(sp.state, itemId)) {
+      sp.send({ type: 'toast', text: 'Quest items cannot be listed on the Grand Exchange.', tone: 'warning' });
+      return;
+    }
     const invIdx = sp.state.inventory.findIndex((it) => it.id === itemId);
     if (invIdx < 0) {
       sp.send({ type: 'toast', text: 'Item not found in your Bag.', tone: 'warning' });
       return;
     }
     const sourceItem = sp.state.inventory[invIdx];
+    if (sourceItem.kind === 'quest') {
+      sp.send({
+        type: 'toast',
+        text: `${sourceItem.name} is a quest item and cannot be listed on the Grand Exchange.`,
+        tone: 'warning'
+      });
+      return;
+    }
     if (sourceItem.locked) {
       sp.send({
         type: 'toast',

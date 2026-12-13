@@ -335,7 +335,7 @@ export const RARITY_TABLE: Record<Rarity, RarityMeta> = {
     label: 'Uncommon',
     color: '#5ed17e',
     weight: 15,
-    statMultiplier: 1.2,
+    statMultiplier: 1.12,
     bonusAffixCount: 1
   },
   rare: {
@@ -343,7 +343,7 @@ export const RARITY_TABLE: Record<Rarity, RarityMeta> = {
     label: 'Rare',
     color: '#52a7f2',
     weight: 5.2,
-    statMultiplier: 1.45,
+    statMultiplier: 1.25,
     bonusAffixCount: 2
   },
   epic: {
@@ -351,7 +351,7 @@ export const RARITY_TABLE: Record<Rarity, RarityMeta> = {
     label: 'Epic',
     color: '#e67e22',
     weight: 1.5,
-    statMultiplier: 1.75,
+    statMultiplier: 1.4,
     bonusAffixCount: 3
   },
   mythic: {
@@ -359,8 +359,8 @@ export const RARITY_TABLE: Record<Rarity, RarityMeta> = {
     label: 'Mythic',
     color: '#ffd54f',
     weight: 0.3,
-    statMultiplier: 2.2,
-    bonusAffixCount: 4
+    statMultiplier: 1.6,
+    bonusAffixCount: 3
   }
 };
 
@@ -3075,6 +3075,51 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
       critBonus: 20
     },
     defaultRarity: 'mythic'
+  },
+  // ==================== QUEST ITEMS (Dedicated Quest Inventory — non-bankable) ====================
+  quest_brass_lures: {
+    id: 'quest_brass_lures',
+    name: "Barnaby's Brass Lures",
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'safe_charm',
+    description: "Old Barnaby's recovered brass fishing lures. Stored in your Quest Items inventory (cannot be banked).",
+    sellValue: 0,
+    stackable: true
+  },
+  quest_waxed_twine: {
+    id: 'quest_waxed_twine',
+    name: 'Waxed Fishing Twine',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'sunleaf_herb',
+    description: "Bram's spool of waxed fishing line for Old Barnaby. Stored in your Quest Items inventory (cannot be banked).",
+    sellValue: 0,
+    stackable: true
+  },
+  quest_hatchet_head: {
+    id: 'quest_hatchet_head',
+    name: 'Tempered Hatchet Head',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'iron_bar',
+    description: "Orin's freshly quenched iron hatchet head for Forester Rowan. Stored in your Quest Items inventory (cannot be banked).",
+    sellValue: 0,
+    stackable: true
+  },
+  quest_pick_head: {
+    id: 'quest_pick_head',
+    name: 'Quenched Bronze Pick Head',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'bronze_bar',
+    description: "Orin's quenched bronze pickaxe head for Master Miner Torin. Stored in your Quest Items inventory (cannot be banked).",
+    sellValue: 0,
+    stackable: true
   }
 };
 
@@ -3200,7 +3245,8 @@ export function createItemInstance(
     for (const [k, v] of Object.entries(tpl.baseStats)) {
       if (typeof v === 'number') {
         const key = k as keyof StatBlock;
-        scaledBase[key] = Math.max(1, Math.round(v * meta.statMultiplier));
+        const statMult = key === 'critChance' || key === 'speed' ? Math.min(1.25, meta.statMultiplier) : meta.statMultiplier;
+        scaledBase[key] = Math.max(1, Math.round(v * statMult));
       }
     }
   }
@@ -3211,10 +3257,10 @@ export function createItemInstance(
       const stat = AFFIX_POOL[Math.floor(rng() * AFFIX_POOL.length)];
       const magnitude =
         stat === 'maxHp' || stat === 'maxMp'
-          ? Math.round((8 + tpl.minLevel * 4) * (0.7 + rng() * 0.7))
+          ? Math.round((6 + tpl.minLevel * 2.4) * (0.75 + rng() * 0.55))
           : stat === 'critChance' || stat === 'speed'
-            ? Math.max(1, Math.round(1 + rng() * 3))
-            : Math.max(1, Math.round((2 + tpl.minLevel * 1.4) * (0.7 + rng() * 0.7)));
+            ? Math.max(1, Math.round(1 + rng() * 2))
+            : Math.max(1, Math.round((1 + tpl.minLevel * 0.65) * (0.75 + rng() * 0.55)));
       bonusStats[stat] = (bonusStats[stat] ?? 0) + magnitude;
     }
   }
@@ -3402,15 +3448,18 @@ export function rollReforgedBonusStats(item: ItemInstance, rng: () => number = M
 
 /**
  * Computes effective stats for an item taking enhancement level (+0..+10), scroll bonuses, and socketed rune imbues into account.
- * Each enhancement level grants +14% to base stats and +1 flat bonus to primary stats.
+ * Each enhancement level grants +8% to base stats and a balanced flat bonus to primary stats.
  */
 export function getEffectiveItemStats(item: ItemInstance): StatBlock {
   const result: StatBlock = {};
-  const mult = 1 + item.upgradeLevel * 0.14;
+  const mult = 1 + item.upgradeLevel * 0.08;
   for (const [k, v] of Object.entries(item.baseStats)) {
     if (typeof v === 'number') {
       const key = k as keyof StatBlock;
-      const flat = key === 'critChance' || key === 'speed' ? Math.floor(item.upgradeLevel / 3) : item.upgradeLevel;
+      const flat =
+        key === 'critChance' || key === 'speed'
+          ? Math.floor(item.upgradeLevel / 4)
+          : Math.ceil(item.upgradeLevel / 2);
       result[key] = Math.round(v * mult) + flat;
     }
   }

@@ -79,4 +79,15 @@ describe('Ability Tree visual emblems, Main Attacks, short-name parity & exact L
       expect(vis.iconSvg).toContain('<svg');
     }
   });
+
+  it('links every Ability Tree branch first (mastery) node to a non-empty parent ability description', () => {
+    for (const br of SKILL_BRANCHES) {
+      const firstNode = SKILL_TREE_NODES.find((n) => n.branchId === br.id && n.kind === 'mastery');
+      expect(firstNode).toBeDefined();
+      expect(firstNode!.reqBranchPoints).toBe(0);
+      const spell = SPELLS[firstNode!.spellId ?? br.spellId];
+      expect(spell).toBeDefined();
+      expect(spell.description.trim().length).toBeGreaterThan(12);
+    }
+  });
 });

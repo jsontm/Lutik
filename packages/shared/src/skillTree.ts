@@ -60,28 +60,28 @@ export const CORE_STAT_META: Record<CoreStatKey, CoreStatMeta> = {
     label: 'STR',
     fullName: 'Strength',
     color: '#f2785c',
-    summary: '+2.2 ATK, +0.6 DEF, +3 HP per pt'
+    summary: '+1.1 ATK, +0.45 DEF, +2.5 HP per pt'
   },
   dex: {
     key: 'dex',
     label: 'DEX',
     fullName: 'Dexterity',
     color: '#6ee787',
-    summary: '+1.6 ATK (+2.2 Bowman), +0.7% Crit, +0.9% Spd per pt'
+    summary: '+0.8 ATK (+1.1 Bowman), +0.35% Crit, +0.5% Spd per pt'
   },
   int: {
     key: 'int',
     label: 'INT',
     fullName: 'Intelligence',
     color: '#63b8ff',
-    summary: '+2.4 MAG, +8 MP, +0.4% Crit per pt'
+    summary: '+1.2 MAG, +6 MP, +0.2% Crit per pt'
   },
   vit: {
     key: 'vit',
     label: 'VIT',
     fullName: 'Vitality',
     color: '#f2c15a',
-    summary: '+14 HP, +1.2 DEF, +0.5 HP/2s Regen per pt'
+    summary: '+10 HP, +0.85 DEF, +0.4 HP/2s Regen per pt'
   }
 };
 
@@ -2456,6 +2456,67 @@ export function getBranchPointsSpent(player: Pick<PlayerState, 'skillRanks'>, br
   return sum;
 }
 
+export interface PriorTierPointGate {
+  blocked: boolean;
+  requiredTier?: JobTier;
+  requiredTierLabel?: string;
+  targetTierLabel?: string;
+  remaining?: number;
+  message?: string;
+}
+
+/**
+ * Forces heroes to spend all available Ability Points from earlier job tiers
+ * before investing points into a newer job tier's Ability Tree.
+ * - 1st Job requires maxing Beginner abilities (20/20 pts)
+ * - 2nd Job requires maxing Beginner (20/20 pts) and 1st Job abilities (42/42 pts)
+ */
+export function getPriorTierPointGate(
+  player: Pick<PlayerState, 'classId' | 'skillRanks'> & Partial<Pick<PlayerState, 'subClass'>>,
+  targetTier: JobTier
+): PriorTierPointGate {
+  if (targetTier <= 0) return { blocked: false };
+
+  const max0 = getTierMaxPoints(player.classId, 0);
+  const spent0 = getTierPointsSpent(
+    { classId: player.classId, subClass: player.subClass, skillRanks: player.skillRanks },
+    0
+  );
+  if (spent0 < max0) {
+    const remaining = max0 - spent0;
+    const targetLabel = targetTier === 1 ? '1st Job' : '2nd Job';
+    return {
+      blocked: true,
+      requiredTier: 0,
+      requiredTierLabel: 'Beginner',
+      targetTierLabel: targetLabel,
+      remaining,
+      message: `Spend ${remaining} more ability point${remaining === 1 ? '' : 's'} on Beginner abilities before you can apply points to ${targetLabel} abilities.`
+    };
+  }
+
+  if (targetTier >= 2) {
+    const max1 = getTierMaxPoints(player.classId, 1);
+    const spent1 = getTierPointsSpent(
+      { classId: player.classId, subClass: player.subClass, skillRanks: player.skillRanks },
+      1
+    );
+    if (spent1 < max1) {
+      const remaining = max1 - spent1;
+      return {
+        blocked: true,
+        requiredTier: 1,
+        requiredTierLabel: '1st Job',
+        targetTierLabel: '2nd Job',
+        remaining,
+        message: `Spend ${remaining} more ability point${remaining === 1 ? '' : 's'} on 1st Job abilities before you can apply points to 2nd Job abilities.`
+      };
+    }
+  }
+
+  return { blocked: false };
+}
+
 export function canAllocateSkillNode(
   player: Pick<PlayerState, 'classId' | 'skillRanks' | 'unspentSp'> &
     Partial<Pick<PlayerState, 'level' | 'jobTier' | 'subClass'>>,
@@ -2482,6 +2543,10 @@ export function canAllocateSkillNode(
     if (branch.requiredSubClass && player.subClass !== branch.requiredSubClass) {
       const subName = SUBCLASS_DEFS[branch.requiredSubClass]?.name ?? '2nd Job';
       return { ok: false, reason: `Requires ${subName} 2nd Job.` };
+    }
+    const priorGate = getPriorTierPointGate(player, branch.jobTier);
+    if (priorGate.blocked) {
+      return { ok: false, reason: priorGate.message };
     }
     if (typeof player.level === 'number' && player.level < branch.unlockLevel) {
       return { ok: false, reason: `Unlocks at Level ${branch.unlockLevel}.` };
