@@ -357,6 +357,36 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   if (!Array.isArray(parsed.questItems)) {
     parsed.questItems = [];
   }
+  // Ensure dedicated quest items never remain in regular backpack or bank vaults
+  const migrateQuestItemsFrom = (list: PlayerState['inventory']) => {
+    const keep: PlayerState['inventory'] = [];
+    for (const it of list) {
+      if (it && it.kind === 'quest') {
+        const key = it.templateId || it.id;
+        const existing = parsed.questItems!.find((q) => q.id === key || q.templateId === key);
+        if (existing) {
+          existing.quantity += Math.max(1, it.quantity || 1);
+        } else if (parsed.questItems!.length < 100) {
+          parsed.questItems!.push({
+            id: key,
+            templateId: it.templateId,
+            name: it.name,
+            description: it.description,
+            icon: it.icon,
+            quantity: Math.max(1, it.quantity || 1)
+          });
+        }
+      } else {
+        keep.push(it);
+      }
+    }
+    return keep;
+  };
+  parsed.inventory = migrateQuestItemsFrom(parsed.inventory);
+  parsed.bank = migrateQuestItemsFrom(parsed.bank);
+  if (parsed.questItems.length > 100) {
+    parsed.questItems = parsed.questItems.slice(0, 100);
+  }
   if (!parsed.collectionLog || typeof parsed.collectionLog !== 'object') {
     parsed.collectionLog = {};
   }

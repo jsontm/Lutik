@@ -122,20 +122,20 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   }
   damageReductionPct = Math.min(0.6, Math.max(0, damageReductionPct));
 
-  // MapleStory-inspired manual AP stat bonuses (scaled from points invested above base 4)
+  // Core stat allocation bonuses (scaled from points invested above base 4)
   const strPts = Math.max(0, core.str - DEFAULT_CORE_STATS.str);
   const dexPts = Math.max(0, core.dex - DEFAULT_CORE_STATS.dex);
   const intPts = Math.max(0, core.int - DEFAULT_CORE_STATS.int);
   const vitPts = Math.max(0, core.vit - DEFAULT_CORE_STATS.vit);
 
-  const apAttack = strPts * 2.2 + dexPts * (player.classId === 'ranger' ? 2.2 : 1.6);
-  const apMagic = intPts * 2.4;
-  const apDefense = strPts * 0.6 + vitPts * 1.2;
-  const apHp = strPts * 3 + vitPts * 14;
-  const apMp = intPts * 8;
-  const apCrit = dexPts * 0.7 + intPts * 0.4;
-  const apSpeed = dexPts * 0.9;
-  const apRegen = Math.floor(vitPts * 0.5);
+  const apAttack = strPts * 1.1 + dexPts * (player.classId === 'ranger' ? 1.1 : 0.8);
+  const apMagic = intPts * 1.2;
+  const apDefense = strPts * 0.45 + vitPts * 0.85;
+  const apHp = strPts * 2.5 + vitPts * 10;
+  const apMp = intPts * 6;
+  const apCrit = dexPts * 0.35 + intPts * 0.2;
+  const apSpeed = dexPts * 0.5;
+  const apRegen = Math.floor(vitPts * 0.4);
 
   const lvlDelta = Math.max(0, player.level - 1);
   const primarySkill = player.skills[cls.primarySkill];
@@ -147,34 +147,30 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const maxHp = Math.round((cls.baseHp * beginnerVitalMult) + lvlDelta * cls.hpPerLevel + bonusHp + apHp + talents.maxHpFlat);
   const maxMp = Math.round((cls.baseMp * beginnerVitalMult) + lvlDelta * cls.mpPerLevel + bonusMp + apMp + talents.maxMpFlat);
 
-  // Skill training (Mirage Realms style) directly scales offense & defense
-  const skillPowerBonus = (primarySkill.level - 1) * 2.6;
-  const skillDefenseBonus = (defSkill.level - 1) * 2.1;
+  // Combat skill training steadily scales offense & defense
+  const skillPowerBonus = (primarySkill.level - 1) * 1.15;
+  const skillDefenseBonus = (defSkill.level - 1) * 0.95;
 
-  const rawAttack = cls.baseAttack * beginnerOffenseMult + lvlDelta * 2.2 + skillPowerBonus + bonusAttack + apAttack + talents.attackFlat;
-  const rawMagic = cls.baseMagic * beginnerOffenseMult + lvlDelta * 2.5 + skillPowerBonus + bonusMagic + apMagic + talents.magicFlat;
+  const rawAttack = cls.baseAttack * beginnerOffenseMult + lvlDelta * 1.5 + skillPowerBonus + bonusAttack + apAttack + talents.attackFlat;
+  const rawMagic = cls.baseMagic * beginnerOffenseMult + lvlDelta * 1.65 + skillPowerBonus + bonusMagic + apMagic + talents.magicFlat;
   const attackPower = Math.round(rawAttack * (1 + talents.attackPct));
   const magicPower = Math.round(rawMagic * (1 + talents.magicPct));
   const defense = Math.round(
-    cls.baseDefense * (isBeginner ? 0.82 : 1) + lvlDelta * 1.4 + skillDefenseBonus + bonusDefense + apDefense + talents.defenseFlat
+    cls.baseDefense * (isBeginner ? 0.82 : 1) + lvlDelta * 1.0 + skillDefenseBonus + bonusDefense + apDefense + talents.defenseFlat
   );
   const hasFrostpeakDiary = (player.claimedDiaries ?? []).includes('diary_frostpeak');
-  const critChance = Math.min(
-    85,
-    Math.max(
-      2,
-      Math.round(
-        (isBeginner ? Math.min(8, cls.baseCrit) : cls.baseCrit) +
-          bonusCrit +
-          apCrit +
-          talents.critFlat +
-          Math.floor(primarySkill.level / 4) +
-          (hasFrostpeakDiary ? 4 : 0)
-      )
-    )
-  );
+  const rawCrit =
+    (isBeginner ? Math.min(8, cls.baseCrit) : cls.baseCrit) +
+    bonusCrit +
+    apCrit +
+    talents.critFlat +
+    Math.floor(primarySkill.level / 5) +
+    (hasFrostpeakDiary ? 4 : 0);
+  // Diminishing returns above 35% so early buffs feel full-strength while stacked late gear soft-caps at 65%
+  const effectiveCrit = rawCrit <= 35 ? rawCrit : 35 + (rawCrit - 35) * 0.3;
+  const critChance = Math.min(65, Math.max(2, Math.round(effectiveCrit)));
   const totalSpeedBonus = bonusSpeed + apSpeed + talents.speedFlat;
-  const speedFactor = Math.max(0.5, 1 - totalSpeedBonus * 0.01) * (isBeginner ? 1.08 : 1);
+  const speedFactor = Math.max(0.55, 1 - totalSpeedBonus * 0.008) * (isBeginner ? 1.08 : 1);
   const attackCooldownMs = Math.round(cls.attackCooldownMs * speedFactor);
   const heldTool = getEquippedSkillingTool(player);
   const isHoldingSkillingTool = Boolean(heldTool);
@@ -183,9 +179,8 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const attackRange = isHoldingSkillingTool
     ? 1.55
     : Number((baseRange + talents.attackRangeBonus).toFixed(2));
-  const critDamageMultiplier = Number(
-    (1.65 + talents.critDamageBonus + setBonus.critDamageBonus + (hasFrostpeakDiary ? 0.08 : 0)).toFixed(2)
-  );
+  const rawCritDmg = 1.5 + (talents.critDamageBonus + setBonus.critDamageBonus) * 0.7 + (hasFrostpeakDiary ? 0.08 : 0);
+  const critDamageMultiplier = Number(Math.min(2.15, rawCritDmg).toFixed(2));
   const totalCdr = Math.min(0.45, talents.cooldownReduction + setBonus.cooldownReduction);
   const cooldownMultiplier = Number((1 - totalCdr).toFixed(2));
 
@@ -265,6 +260,7 @@ export interface DamageRollResult {
   damage: number;
   isCrit: boolean;
   missed: boolean;
+  glancing?: boolean;
 }
 
 export function rollPlayerDamage(
@@ -274,6 +270,7 @@ export function rollPlayerDamage(
     powerMultiplier?: number;
     extraCritChance?: number;
     isFallbackRanged?: boolean;
+    targetLevel?: number;
     nowMs?: number;
     rng?: () => number;
   } = {}
@@ -296,10 +293,16 @@ export function rollPlayerDamage(
 
   const isMagic = player.classId === 'wizard';
   const offensiveStat = isMagic ? stats.magicPower : stats.attackPower;
+  const levelGap =
+    typeof options.targetLevel === 'number' && Number.isFinite(options.targetLevel)
+      ? Math.max(0, Math.floor(options.targetLevel) - Math.max(1, Math.floor(player.level)))
+      : 0;
 
-  // Classic Mirage Realms feel: Wizards never miss; melee/ranged have small miss chance against higher defense
+  // Wizards never miss; melee/ranged have a modest miss chance against high-defense or much higher-level foes
   if (!cls.neverMisses && !options.powerMultiplier) {
-    const missChance = Math.min(0.18, Math.max(0.03, (targetDefense - offensiveStat * 0.4) * 0.01));
+    const defMiss = (targetDefense - offensiveStat * 0.25) * 0.004;
+    const levelMiss = levelGap >= 5 ? Math.min(0.26, (levelGap - 4) * 0.025) : 0;
+    const missChance = Math.min(0.35, Math.max(0.03, defMiss + levelMiss));
     if (rng() < missChance) {
       return { damage: 0, isCrit: false, missed: true };
     }
@@ -309,24 +312,48 @@ export function rollPlayerDamage(
   const fallbackScale = options.isFallbackRanged ? 0.35 : 1;
   const variance = 0.88 + rng() * 0.24;
 
-  // Wizards bypass part of physical defense
-  const effectiveDef = isMagic ? targetDefense * 0.3 : targetDefense * 0.55;
-  const raw = Math.max(2, offensiveStat * mult * fallbackScale - effectiveDef) * variance;
+  // Percentage-based defense mitigation so armor stays meaningful across all Lv.1–40+ tiers
+  const effectiveDef = isMagic ? Math.max(0, targetDefense) * 0.75 : Math.max(0, targetDefense);
+  const armorFactor = 100 / (100 + effectiveDef * 1.1);
 
-  const critRate = Math.min(90, stats.critChance + (options.extraCritChance ?? 0));
+  // Under-level resistance: fighting monsters 3+ levels above your hero causes glancing, heavily resisted hits
+  const overLevels = Math.max(0, levelGap - 2);
+  const levelPenalty =
+    overLevels > 0
+      ? Math.max(0.14, 1 / (1 + overLevels * 0.16 + Math.pow(overLevels, 1.35) * 0.045))
+      : 1;
+  const glancing = levelGap >= 5;
+
+  const raw = Math.max(2, offensiveStat * mult * fallbackScale * armorFactor * levelPenalty) * variance;
+
+  // High-level enemies also resist critical weakpoint strikes from significantly under-leveled attackers
+  const critPenalty = levelGap >= 5 ? (levelGap - 4) * 5 : 0;
+  const critRate = Math.min(75, Math.max(2, stats.critChance + (options.extraCritChance ?? 0) - critPenalty));
   const isCrit = rng() * 100 < critRate;
   const damage = Math.max(1, Math.round(isCrit ? raw * stats.critDamageMultiplier : raw));
 
-  return { damage, isCrit, missed: false };
+  return { damage, isCrit, missed: false, glancing };
 }
 
 export function rollMonsterDamage(
   monsterAttack: number,
   playerDefense: number,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  options?: { monsterLevel?: number; playerLevel?: number }
 ): number {
   const variance = 0.85 + rng() * 0.3;
-  const mitigated = Math.max(1, monsterAttack - playerDefense * 0.58);
+  // Percentage armor mitigation ensures monsters scale dangerously while player DEF remains valuable
+  const armorFactor = 100 / (100 + Math.max(0, playerDefense) * 0.35);
+  let levelScale = 1;
+  if (typeof options?.monsterLevel === 'number' && typeof options?.playerLevel === 'number') {
+    const gap = options.monsterLevel - options.playerLevel;
+    if (gap >= 3) {
+      levelScale = 1 + Math.min(2.2, (gap - 2) * 0.11);
+    } else if (gap <= -6) {
+      levelScale = Math.max(0.45, 1 + (gap + 5) * 0.04);
+    }
+  }
+  const mitigated = Math.max(2, monsterAttack * armorFactor * levelScale);
   return Math.max(1, Math.round(mitigated * variance));
 }
 

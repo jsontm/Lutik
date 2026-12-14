@@ -6708,6 +6708,7 @@ function refreshOpenModalIfChanged(): void {
   }
   if (has('bank') || has('inventory')) {
     parts.push('bnk:' + bankFilter + ':' + bankVaultTab + ':' + sigItems(selfPlayer.bank ?? []) + ':' + sigItems(selfPlayer.sharedBank ?? []));
+    parts.push('qi:' + (selfPlayer.questItems ?? []).map((q) => `${q.id}:${q.quantity}`).join(','));
   }
   if (has('merchant')) {
     parts.push('bb:' + (selfPlayer.buybackItems ?? []).map((e) => `${e.item.id}:${e.soldPrice}`).join(','));
@@ -6743,7 +6744,7 @@ function refreshOpenModalIfChanged(): void {
           })
           .join(',')
     );
-    parts.push('qi:' + Object.entries(selfPlayer.questItems ?? {}).map(([k, v]) => `${k}=${v}`).join(','));
+    parts.push('qi:' + (selfPlayer.questItems ?? []).map((q) => `${q.id}:${q.quantity}`).join(','));
     parts.push('bnt:' + JSON.stringify(selfPlayer.dailyBounties ?? null));
   }
   if (has('slayer')) {

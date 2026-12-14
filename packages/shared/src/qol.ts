@@ -181,7 +181,7 @@ export function getJunkSellSummary(
  * and Quest Pouch items.
  */
 export function isBagSellAllItem(item: ItemInstance): boolean {
-  return !item.locked;
+  return !item.locked && item.kind !== 'quest';
 }
 
 const RARE_OR_HIGHER_RARITIES = new Set<Rarity>(['rare', 'epic', 'mythic']);
@@ -198,7 +198,8 @@ const KIND_SORT_RANK: Record<ItemInstance['kind'], number> = {
   tool: 0,
   equipment: 1,
   consumable: 2,
-  material: 3
+  material: 3,
+  quest: 4
 };
 
 const SLOT_SORT_RANK: Record<EquipSlot, number> = {
