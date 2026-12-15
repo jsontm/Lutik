@@ -845,21 +845,107 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
   ).join('');
 
   const defaultLoadoutNames = ['Bossing', 'Farming', 'Skilling'];
+  const openLoadoutTooltip = (slot: number, anchorEl: HTMLElement): void => {
+    const preset = player.loadouts?.[slot] ?? null;
+    const label = preset?.name ?? defaultLoadoutNames[slot] ?? `Set ${slot + 1}`;
+    modalUiState.inspectedLoadoutSlot = slot;
+    const eqEntries = preset?.equipmentNames
+      ? (Object.entries(preset.equipmentNames) as Array<[EquipSlot, string | undefined]>).filter(([, name]) => Boolean(name))
+      : [];
+    const eqListHtml =
+      eqEntries.length > 0
+        ? eqEntries
+            .map(
+              ([eqSlot, name]) =>
+                `<div class="loadout-tt-row"><span>${esc(SLOT_LABELS[eqSlot] ?? eqSlot)}</span><strong>${esc(name!)}</strong></div>`
+            )
+            .join('')
+        : `<div style="font-size:0.7rem; color:var(--ink-muted);">No gear saved in this slot yet. Save to snapshot your worn gear &amp; action bars.</div>`;
+
+    const barCount = preset?.actionBars?.length ?? 0;
+    const html = `
+      <div class="equip-tooltip-title-row">
+        <strong style="color:var(--gold-bright);">Loadout #${slot + 1}: ${esc(label)}</strong>
+        <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+      </div>
+      <div class="loadout-tt-gear-list">${eqListHtml}</div>
+      ${barCount > 0 ? `<div style="font-size:0.66rem; color:#93c5fd; margin-top:2px;">Includes ${barCount} action bar${barCount === 1 ? '' : 's'} &amp; Q/E slots</div>` : ''}
+      <div class="loadout-tt-rename">
+        <input id="loadout-tt-name-input" type="text" maxlength="18" value="${esc(label)}" placeholder="Loadout name..." />
+      </div>
+      <div class="equip-tooltip-actions">
+        ${preset ? `<button type="button" class="btn-primary btn-xs" id="btn-loadout-tt-swap">Swap</button>` : ''}
+        <button type="button" class="btn-secondary btn-xs" id="btn-loadout-tt-save">${preset ? 'Save &amp; Rename' : 'Save Current'}</button>
+        ${preset ? `<button type="button" class="btn-danger btn-xs" id="btn-loadout-tt-delete">Delete</button>` : ''}
+      </div>`;
+
+    mountAnchoredTooltip({
+      owner: 'character',
+      key: `loadout:${slot}`,
+      anchorEl,
+      html,
+      borderColor: '#e5b864',
+      preferredSide: 'vertical',
+      wide: true,
+      ariaLabel: `Loadout ${slot + 1}`,
+      bindEvents: (tooltipEl) => {
+        tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+          dismissEquipTooltip('character');
+        });
+        tooltipEl.querySelector<HTMLButtonElement>('#btn-loadout-tt-swap')?.addEventListener('click', () => {
+          dismissEquipTooltip('character');
+          ctx.send({ type: 'apply_loadout', slot });
+        });
+        const saveBtn = tooltipEl.querySelector<HTMLButtonElement>('#btn-loadout-tt-save');
+        saveBtn?.addEventListener('click', () => {
+          const nextName = tooltipEl.querySelector<HTMLInputElement>('#loadout-tt-name-input')?.value.trim().slice(0, 18);
+          if (preset && saveBtn.dataset.confirmed !== '1') {
+            saveBtn.dataset.confirmed = '1';
+            saveBtn.textContent = 'Confirm Overwrite?';
+            saveBtn.classList.add('btn-danger');
+            return;
+          }
+          dismissEquipTooltip('character');
+          ctx.send({ type: 'save_loadout', slot, name: nextName || undefined });
+        });
+        const delBtn = tooltipEl.querySelector<HTMLButtonElement>('#btn-loadout-tt-delete');
+        delBtn?.addEventListener('click', () => {
+          if (delBtn.dataset.confirmed !== '1') {
+            delBtn.dataset.confirmed = '1';
+            delBtn.textContent = 'Confirm Delete?';
+            return;
+          }
+          dismissEquipTooltip('character');
+          ctx.send({ type: 'delete_loadout', slot });
+        });
+      }
+    });
+  };
+
   const loadoutsHtml = Array.from({ length: MAX_GEAR_LOADOUTS }, (_, idx) => {
     const preset = player.loadouts?.[idx] ?? null;
     const label = preset?.name ?? defaultLoadoutNames[idx] ?? `Set ${idx + 1}`;
     const pieceCount = preset ? Object.keys(preset.equipmentIds ?? {}).length : 0;
-    const previewNames = preset?.equipmentNames ? Object.values(preset.equipmentNames).filter(Boolean).slice(0, 4).join(', ') : '';
+    const isSel = modalUiState.activeEquipTooltipOwner === 'character' && modalUiState.inspectedLoadoutSlot === idx;
     return `
-      <div class="loadout-slot-card${preset ? ' is-saved' : ''}" title="${esc(previewNames || 'Empty loadout slot — tap Save to snapshot your worn gear & action bars')}">
-        <div class="loadout-slot-head">
-          <span class="loadout-slot-num">${idx + 1}</span>
-          <strong class="loadout-slot-name">${esc(label)}</strong>
-        </div>
-        <div class="loadout-slot-count">${preset ? `${pieceCount} gear pcs saved` : 'Empty slot'}</div>
+      <div class="loadout-slot-card${preset ? ' is-saved' : ''}${isSel ? ' is-selected' : ''}">
+        <button
+          type="button"
+          class="loadout-slot-preview-btn"
+          data-inspect-loadout="${idx}"
+          data-tt-anchor="1"
+          data-tt-owner="character"
+          title="Tap to preview gear, rename, or delete loadout #${idx + 1}"
+        >
+          <div class="loadout-slot-head">
+            <span class="loadout-slot-num">${idx + 1}</span>
+            <strong class="loadout-slot-name">${esc(label)}</strong>
+          </div>
+          <div class="loadout-slot-count">${preset ? `${pieceCount} gear pcs • Tap to edit` : 'Empty slot • Tap to name'}</div>
+        </button>
         <div class="loadout-slot-actions">
           <button type="button" class="btn-primary btn-xs" data-apply-loadout="${idx}" ${preset ? '' : 'disabled'}>Swap</button>
-          <button type="button" class="btn-secondary btn-xs" data-save-loadout="${idx}" title="Save current worn gear & action bars into slot ${idx + 1}">Save</button>
+          <button type="button" class="btn-secondary btn-xs" data-save-loadout="${idx}" data-has-preset="${preset ? '1' : '0'}" title="${preset ? 'Overwrite saved gear & action bars in slot ' + (idx + 1) : 'Save current worn gear & action bars into slot ' + (idx + 1)}">Save</button>
         </div>
       </div>`;
   }).join('');
@@ -907,7 +993,7 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
     <div class="loadout-presets-card">
       <div class="loadout-presets-head">
         <strong>Gear Loadout Presets</strong>
-        <span>1-tap gear &amp; action-bar swap (out of combat)</span>
+        <span>Tap preset to preview, rename, or delete</span>
       </div>
       <div class="loadout-presets-grid">${loadoutsHtml}</div>
     </div>
@@ -987,17 +1073,40 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
     ctx.onOpenModal?.('talents');
   });
 
+  container.querySelectorAll<HTMLButtonElement>('[data-inspect-loadout]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const slot = Number(btn.dataset.inspectLoadout);
+      if (!Number.isFinite(slot)) return;
+      if (modalUiState.activeEquipTooltipOwner === 'character' && modalUiState.activeEquipTooltipKey === `loadout:${slot}`) {
+        dismissEquipTooltip('character');
+      } else {
+        openLoadoutTooltip(slot, btn);
+      }
+    });
+  });
+
   container.querySelectorAll<HTMLButtonElement>('[data-save-loadout]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const slot = Number(btn.dataset.saveLoadout);
-      if (Number.isFinite(slot)) ctx.send({ type: 'save_loadout', slot });
+      if (!Number.isFinite(slot)) return;
+      if (btn.dataset.hasPreset === '1' && btn.dataset.confirmed !== '1') {
+        btn.dataset.confirmed = '1';
+        btn.textContent = 'Overwrite?';
+        btn.classList.add('btn-danger');
+        return;
+      }
+      dismissEquipTooltip('character');
+      ctx.send({ type: 'save_loadout', slot });
     });
   });
 
   container.querySelectorAll<HTMLButtonElement>('[data-apply-loadout]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const slot = Number(btn.dataset.applyLoadout);
-      if (Number.isFinite(slot)) ctx.send({ type: 'apply_loadout', slot });
+      if (Number.isFinite(slot)) {
+        dismissEquipTooltip('character');
+        ctx.send({ type: 'apply_loadout', slot });
+      }
     });
   });
 }
@@ -2759,8 +2868,14 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
             ctx.send({
               type: 'set_action_bars',
               actionBars: nextBars,
-              activeActionBar: selBar
+              activeActionBar: activeBarIdx
             });
+            if (entryId) {
+              const nextEmpty = nextBars[selBar].findIndex((e, i) => !e && i !== selSlot);
+              if (nextEmpty !== -1) {
+                ctx.onSelectActionSlot(selBar, nextEmpty);
+              }
+            }
           });
         }
       });
@@ -2847,24 +2962,30 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       })
       .join('');
 
+    const nextSwapSlot = (selSlot + 1) % 3;
     container.innerHTML = `
       ${tabsHtml}
       ${mainAttackBarHtml}
-      <div class="ab-bars-list">${barsHtml}</div>
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-        <button
-          type="button"
-          id="btn-add-action-bar"
-          class="btn-secondary btn-xs"
-          ${bars.length >= MAX_ACTION_BARS ? 'disabled' : ''}
-        >
-          + Bar (${bars.length}/${MAX_ACTION_BARS})
-        </button>
-        ${
-          currentEntry
-            ? '<button type="button" class="ab-remove-btn" data-bind-entry="">Clear Slot</button>'
-            : ''
-        }
+      <div class="ab-bars-sticky">
+        <div class="ab-bars-list">${barsHtml}</div>
+        <div class="ab-sticky-tools">
+          <button
+            type="button"
+            id="btn-add-action-bar"
+            class="btn-secondary btn-xs"
+            ${bars.length >= MAX_ACTION_BARS ? 'disabled' : ''}
+          >
+            + Bar (${bars.length}/${MAX_ACTION_BARS})
+          </button>
+          <div style="display:flex; gap:5px; align-items:center;">
+            <button type="button" class="btn-secondary btn-xs" id="btn-swap-action-slot" title="Swap Slot ${selSlot + 1} with Slot ${nextSwapSlot + 1}">⇄ S${selSlot + 1}↔S${nextSwapSlot + 1}</button>
+            ${
+              currentEntry
+                ? '<button type="button" class="ab-remove-btn" data-bind-entry="">Clear Slot</button>'
+                : ''
+            }
+          </div>
+        </div>
       </div>
       <div class="compact-inspector-hint">Tap any orb to inspect, swap your Main Attack, or bind to Bar ${selBar + 1} · Slot ${selSlot + 1}.</div>
       ${compactJobSectionsHtml}
@@ -3002,6 +3123,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       })
       .join('');
 
+    const nextSwapSlot = (selSlot + 1) % 3;
     container.innerHTML = `
       ${tabsHtml}
       <div class="ab-editor-intro">
@@ -3020,16 +3142,21 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
 
       ${mainAttackBarHtml}
 
-      <div class="ab-bars-list">${barsHtml}</div>
+      <div class="ab-bars-sticky">
+        <div class="ab-bars-list">${barsHtml}</div>
+      </div>
 
       <div class="ab-palette-section">
         <div class="ab-palette-header">
           <h3 class="section-heading">Bind to Action Bar ${selBar + 1} · Slot ${selSlot + 1}</h3>
-          ${
-            currentEntry
-              ? '<button type="button" class="ab-remove-btn" data-bind-entry="">Clear Slot</button>'
-              : ''
-          }
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="btn-secondary btn-xs" id="btn-swap-action-slot" title="Swap Slot ${selSlot + 1} with Slot ${nextSwapSlot + 1}">⇄ Swap S${selSlot + 1}↔S${nextSwapSlot + 1}</button>
+            ${
+              currentEntry
+                ? '<button type="button" class="ab-remove-btn" data-bind-entry="">Clear Slot</button>'
+                : ''
+            }
+          </div>
         </div>
         ${desktopJobSectionsHtml}
         <div class="ab-job-section" data-job-section="consumables" style="margin-top:8px;">
@@ -3073,7 +3200,17 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
     const nextBars = [...bars.map((b) => [...b]), ['', '', '']];
     const newBarIdx = nextBars.length - 1;
     ctx.onSelectActionSlot(newBarIdx, 0);
-    ctx.send({ type: 'set_action_bars', actionBars: nextBars, activeActionBar: newBarIdx });
+    ctx.send({ type: 'set_action_bars', actionBars: nextBars, activeActionBar: activeBarIdx });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-swap-action-slot')?.addEventListener('click', () => {
+    const nextSlot = (selSlot + 1) % 3;
+    const nextBars = bars.map((b) => [...b]);
+    const tmp = nextBars[selBar][selSlot];
+    nextBars[selBar][selSlot] = nextBars[selBar][nextSlot];
+    nextBars[selBar][nextSlot] = tmp;
+    ctx.onSelectActionSlot(selBar, nextSlot);
+    ctx.send({ type: 'set_action_bars', actionBars: nextBars, activeActionBar: activeBarIdx });
   });
 
   container.querySelectorAll<HTMLButtonElement>('[data-remove-bar]').forEach((btn) => {
@@ -3092,16 +3229,45 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       const entryId = btn.dataset.bindEntry ?? '';
       const nextBars = bars.map((b) => [...b]);
       nextBars[selBar][selSlot] = entryId;
-      ctx.send({ type: 'set_action_bars', actionBars: nextBars, activeActionBar: selBar });
+      ctx.send({ type: 'set_action_bars', actionBars: nextBars, activeActionBar: activeBarIdx });
+      if (entryId) {
+        const nextEmpty = nextBars[selBar].findIndex((e, i) => !e && i !== selSlot);
+        if (nextEmpty !== -1) {
+          ctx.onSelectActionSlot(selBar, nextEmpty);
+        }
+      }
     });
   });
 
+  const barNameTimers = new Map<number, number>();
   container.querySelectorAll<HTMLInputElement>('[data-bar-name]').forEach((inp) => {
-    inp.addEventListener('change', () => {
+    const commitName = () => {
       const idx = Number(inp.dataset.barName);
       if (Number.isFinite(idx)) {
         ctx.onRenameActionBar(idx, inp.value.trim().slice(0, 12));
       }
+    };
+    inp.addEventListener('input', () => {
+      const idx = Number(inp.dataset.barName);
+      if (!Number.isFinite(idx)) return;
+      const prev = barNameTimers.get(idx);
+      if (prev) window.clearTimeout(prev);
+      barNameTimers.set(
+        idx,
+        window.setTimeout(() => {
+          barNameTimers.delete(idx);
+          commitName();
+        }, 350)
+      );
+    });
+    inp.addEventListener('change', () => {
+      const idx = Number(inp.dataset.barName);
+      const prev = barNameTimers.get(idx);
+      if (prev) {
+        window.clearTimeout(prev);
+        barNameTimers.delete(idx);
+      }
+      commitName();
     });
   });
 

@@ -1,3 +1,5 @@
+import type { MountId } from './types.js';
+
 export interface WorldBossScheduleEntry {
   templateId: string;
   name: string;
@@ -10,13 +12,15 @@ export interface WorldBossScheduleEntry {
   accentColor: string;
   rewardGold: number;
   rewardXp: number;
+  signatureMountId: MountId;
+  signatureDropIds: string[];
 }
 
 export const WORLD_BOSS_INITIAL_DELAY_MS = 15 * 60_000; // first world boss spawns 15 minutes after server start
 export const WORLD_BOSS_INTERVAL_MS = 30 * 60_000; // spawns every 30 minutes
 export const WORLD_BOSS_WARNING_MS = 60_000; // 60s realm-wide countdown before spawn
 export const WORLD_BOSS_DURATION_MS = 6 * 60_000; // despawns after 6 minutes if undefeated
-export const WORLD_BOSS_MOUNT_DROP_CHANCE = 0.08; // 8% Mythic Glacier Frost Stag for any contributor
+export const WORLD_BOSS_MOUNT_DROP_CHANCE = 0.08; // 8% signature mount for any contributor
 export const WORLD_BOSS_TOP3_MOUNT_DROP_CHANCE = 0.16; // 16% for top 3 damage contributors
 
 export const WORLD_BOSS_ROTATION: WorldBossScheduleEntry[] = [
@@ -31,7 +35,9 @@ export const WORLD_BOSS_ROTATION: WorldBossScheduleEntry[] = [
     level: 5,
     accentColor: '#4ade80',
     rewardGold: 180,
-    rewardXp: 260
+    rewardXp: 260,
+    signatureMountId: 'reef_turtle',
+    signatureDropIds: ['briarstalker_jerkin', 'emerald_band', 'signet_of_lutik']
   },
   {
     templateId: 'wb_ember_titan',
@@ -44,7 +50,9 @@ export const WORLD_BOSS_ROTATION: WorldBossScheduleEntry[] = [
     level: 8,
     accentColor: '#fb923c',
     rewardGold: 280,
-    rewardXp: 420
+    rewardXp: 420,
+    signatureMountId: 'iron_ram',
+    signatureDropIds: ['citadel_signet', 'vanguard_gauntlets', 'vanguard_cloak', 'warden_plate']
   },
   {
     templateId: 'wb_dune_colossus',
@@ -57,7 +65,9 @@ export const WORLD_BOSS_ROTATION: WorldBossScheduleEntry[] = [
     level: 18,
     accentColor: '#facc15',
     rewardGold: 390,
-    rewardXp: 1200
+    rewardXp: 1200,
+    signatureMountId: 'sand_strider',
+    signatureDropIds: ['sunfire_band', 'dune_sunhelm', 'sunsteel_grimoire', 'sunsteel_quiver']
   },
   {
     templateId: 'wb_glacier_leviathan',
@@ -70,7 +80,9 @@ export const WORLD_BOSS_ROTATION: WorldBossScheduleEntry[] = [
     level: 28,
     accentColor: '#7dd3fc',
     rewardGold: 520,
-    rewardXp: 1900
+    rewardXp: 1900,
+    signatureMountId: 'frost_stag',
+    signatureDropIds: ['frostguard_cuirass', 'frostguard_helm', 'glacial_aegis', 'frostheart_amulet']
   },
   {
     templateId: 'wb_caldera_wyrm',
@@ -83,7 +95,17 @@ export const WORLD_BOSS_ROTATION: WorldBossScheduleEntry[] = [
     level: 38,
     accentColor: '#ef4444',
     rewardGold: 780,
-    rewardXp: 1350
+    rewardXp: 2800,
+    signatureMountId: 'magma_drake',
+    signatureDropIds: [
+      'dawnbreaker_hammer',
+      'bloodreaver_greataxe',
+      'cinderheart_scepter',
+      'permafrost_orb_staff',
+      'deadeye_siegebow',
+      'nightveil_recurve',
+      'caldera_magma_band'
+    ]
   }
 ];
 

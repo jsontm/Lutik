@@ -280,6 +280,28 @@ export const SPELLS: Record<string, SpellDef> = {
       hpRegenPerTick: 14
     }
   },
+  paladin_aegis_consecration: {
+    id: 'paladin_aegis_consecration',
+    classId: 'knight',
+    jobTier: 2,
+    requiredSubClass: 'paladin',
+    name: 'Purify',
+    unlockLevel: 34,
+    mpCost: 24,
+    cooldownMs: 11000,
+    range: 0,
+    aoeRadius: 6.5,
+    powerMultiplier: 0,
+    kind: 'heal',
+    cleansesDebuffs: true,
+    description:
+      '[Paladin] Purges Poison, Burn & Chill from yourself and nearby party allies while restoring 95 HP and weaving a +60 Aegis Ward.',
+    color: '#fef08a',
+    icon: 'cross',
+    healAmount: 95,
+    shieldAmount: 60,
+    buffDurationMs: 5000
+  },
   berserker_bloodlust: {
     id: 'berserker_bloodlust',
     classId: 'knight',
@@ -324,6 +346,29 @@ export const SPELLS: Record<string, SpellDef> = {
     color: '#f87171',
     icon: 'cleave',
     critBonus: 15
+  },
+  berserker_crimson_rend: {
+    id: 'berserker_crimson_rend',
+    classId: 'knight',
+    jobTier: 2,
+    requiredSubClass: 'berserker',
+    name: 'Rend',
+    unlockLevel: 34,
+    mpCost: 20,
+    cooldownMs: 4800,
+    range: 4.8,
+    aoeRadius: 0,
+    powerMultiplier: 2.3,
+    kind: 'skillshot',
+    description:
+      '[Berserker] Cleaves a piercing crimson wave (230% ATK) that inflicts deep Bleed for 6s — combos with Fire & Arrow bursts!',
+    color: '#dc2626',
+    icon: 'sword',
+    critBonus: 18,
+    projectileStyle: 'wave',
+    projectileSpeed: 13.8,
+    projectileRadius: 0.64,
+    pierce: true
   },
 
   // ==================== WIZARD (1ST JOB • Lv.10+) ====================
@@ -518,6 +563,25 @@ export const SPELLS: Record<string, SpellDef> = {
       critBonus: 15
     }
   },
+  pyro_cinder_nova: {
+    id: 'pyro_cinder_nova',
+    classId: 'wizard',
+    jobTier: 2,
+    requiredSubClass: 'pyromancer',
+    name: 'Nova',
+    unlockLevel: 34,
+    mpCost: 30,
+    cooldownMs: 6200,
+    range: 3.4,
+    aoeRadius: 3.2,
+    powerMultiplier: 2.35,
+    kind: 'aimed_aoe',
+    description:
+      '[Fire Mage] Ignites a blistering 3.2-tile Cinder Nova (235% MAG) that scorches enemies and triggers explosive combo bursts on Bleed & Chill!',
+    color: '#f97316',
+    icon: 'flame_aura',
+    critBonus: 16
+  },
   cryo_glacial_blizzard: {
     id: 'cryo_glacial_blizzard',
     classId: 'wizard',
@@ -563,6 +627,29 @@ export const SPELLS: Record<string, SpellDef> = {
       magicBonus: 18,
       damageReductionPct: 0.15
     }
+  },
+  cryo_shatter_lance: {
+    id: 'cryo_shatter_lance',
+    classId: 'wizard',
+    jobTier: 2,
+    requiredSubClass: 'cryomancer',
+    name: 'Lance',
+    unlockLevel: 34,
+    mpCost: 24,
+    cooldownMs: 4600,
+    range: 8.6,
+    aoeRadius: 0,
+    powerMultiplier: 2.45,
+    kind: 'skillshot',
+    description:
+      '[Ice Mage] Launches a piercing permafrost lance (245% MAG, +25% Crit) that shatters Chilled targets for massive bonus impact!',
+    color: '#7dd3fc',
+    icon: 'bolt',
+    critBonus: 25,
+    projectileStyle: 'frost_orb',
+    projectileSpeed: 17.2,
+    projectileRadius: 0.5,
+    pierce: true
   },
 
   // ==================== BOWMAN (1ST JOB • Lv.10+) ====================
@@ -638,7 +725,8 @@ export const SPELLS: Record<string, SpellDef> = {
     aoeRadius: 0,
     powerMultiplier: 0,
     kind: 'heal',
-    description: 'Draws forest vitality to heal HP and sharpen focus (+15% crit for 6s).',
+    cleansesDebuffs: true,
+    description: 'Draws forest vitality to heal HP, cleanse Poison/Burn/Chill, and sharpen focus (+15% crit for 6s).',
     color: '#63d988',
     icon: 'leaf',
     healAmount: 48,
@@ -741,6 +829,29 @@ export const SPELLS: Record<string, SpellDef> = {
       magicBonus: 16
     }
   },
+  sniper_marked_barrage: {
+    id: 'sniper_marked_barrage',
+    classId: 'ranger',
+    jobTier: 2,
+    requiredSubClass: 'sniper',
+    name: 'Mark',
+    unlockLevel: 34,
+    mpCost: 22,
+    cooldownMs: 6400,
+    range: 10.2,
+    aoeRadius: 0,
+    powerMultiplier: 2.3,
+    kind: 'skillshot',
+    description:
+      '[Marksman] Fires a Deadeye Hunter’s Mark shot (230% ATK) that Exposes the target for 7s, boosting ALL party damage against it by +18%!',
+    color: '#d9f99d',
+    icon: 'hawk_eye',
+    critBonus: 35,
+    projectileStyle: 'arrow',
+    projectileSpeed: 19.5,
+    projectileRadius: 0.52,
+    pierce: false
+  },
   warden_venom_barrage: {
     id: 'warden_venom_barrage',
     classId: 'ranger',
@@ -790,6 +901,25 @@ export const SPELLS: Record<string, SpellDef> = {
       attackBonus: 22,
       defenseBonus: 12
     }
+  },
+  warden_eclipse_snare: {
+    id: 'warden_eclipse_snare',
+    classId: 'ranger',
+    jobTier: 2,
+    requiredSubClass: 'warden',
+    name: 'Snare',
+    unlockLevel: 34,
+    mpCost: 24,
+    cooldownMs: 6800,
+    range: 6.4,
+    aoeRadius: 2.8,
+    powerMultiplier: 2.15,
+    kind: 'aimed_aoe',
+    description:
+      '[Shadow Warden] Springs an Eclipse Thorn Snare (215% ATK) that poisons & slows all enemies caught inside for 6s!',
+    color: '#10b981',
+    icon: 'leaf',
+    critBonus: 20
   }
 };
 

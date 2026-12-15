@@ -17,7 +17,12 @@ export interface RiftTierConfig {
   rewardStones: number;
   timeLimitMs: number;
   themeFloor: 'floor_crypt' | 'floor_sanctum' | 'sand' | 'snow' | 'lava_crack';
-  bossTemplateId: 'crypt_warden_boss' | 'abyssal_archlich_boss' | 'pharaoh_archon_boss' | 'obsidian_overlord_boss';
+  bossTemplateId:
+    | 'crypt_warden_boss'
+    | 'abyssal_archlich_boss'
+    | 'pharaoh_archon_boss'
+    | 'glacier_sovereign_boss'
+    | 'obsidian_overlord_boss';
   mobPool: string[];
 }
 
@@ -121,7 +126,7 @@ export const RIFT_TIERS: RiftTierConfig[] = [
     xpScale: 1.6,
     goldScale: 1.65,
     eliteAffixCount: 2,
-    minRewardRarity: 'epic',
+    minRewardRarity: 'mythic',
     rewardGold: 1450,
     rewardXp: 2800,
     rewardStones: 12,
@@ -139,7 +144,7 @@ export const RIFT_TIERS: RiftTierConfig[] = [
     xpScale: 2.0,
     goldScale: 2.05,
     eliteAffixCount: 2,
-    minRewardRarity: 'epic',
+    minRewardRarity: 'mythic',
     rewardGold: 1850,
     rewardXp: 3900,
     rewardStones: 14,
@@ -157,13 +162,13 @@ export const RIFT_TIERS: RiftTierConfig[] = [
     xpScale: 2.2,
     goldScale: 2.3,
     eliteAffixCount: 2,
-    minRewardRarity: 'epic',
+    minRewardRarity: 'mythic',
     rewardGold: 2350,
     rewardXp: 5200,
     rewardStones: 16,
     timeLimitMs: 13 * 60 * 1000,
     themeFloor: 'snow',
-    bossTemplateId: 'pharaoh_archon_boss',
+    bossTemplateId: 'glacier_sovereign_boss',
     mobPool: ['frost_yeti', 'frost_berserker', 'glacier_wyrm', 'rime_knight']
   },
   {

@@ -1414,11 +1414,15 @@ export function resolveZoneTrackId(zoneId: string | null | undefined): MusicTrac
   if (
     z === 'valenhold' ||
     z.startsWith('valenhold_') ||
+    z.startsWith('guild_hall_') ||
     z === 'tutorial_island' ||
     z.includes('town') ||
     z.includes('haven')
   )
     return 'valenhold';
+  if (z.startsWith('trial_') || z.includes('arena')) {
+    return 'caldera';
+  }
   if (z === 'briarwood_thicket' || z === 'goblin_outpost' || z.includes('briar') || z.includes('outpost')) {
     return 'briarwood';
   }
@@ -1602,7 +1606,7 @@ class ZoneMusicEngine {
     const inferredInterior =
       typeof isInterior === 'boolean'
         ? isInterior
-        : Boolean(zoneId && zoneId.toLowerCase().startsWith('valenhold_'));
+        : Boolean(zoneId && (zoneId.toLowerCase().startsWith('valenhold_') || zoneId.toLowerCase().startsWith('guild_hall_')));
     this.setInteriorAcoustics(inferredInterior);
 
     if (changed && this.isPlaying) {
@@ -1791,7 +1795,8 @@ class ZoneMusicEngine {
     this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
     this.masterGain.gain.linearRampToValueAtTime(targetMaster, now + Math.min(0.25, fadeInSec));
     this.wetGain.gain.cancelScheduledValues(now);
-    this.wetGain.gain.setValueAtTime(track.reverbMix, now);
+    this.wetGain.gain.setValueAtTime(Math.max(0.0001, this.wetGain.gain.value), now);
+    this.wetGain.gain.linearRampToValueAtTime(Math.max(0.0001, track.reverbMix), now + Math.max(0.15, fadeInSec));
 
     const trackGain = ctx.createGain();
     trackGain.gain.setValueAtTime(0.0001, now);

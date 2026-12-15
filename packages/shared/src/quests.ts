@@ -659,9 +659,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven (Guild Hall)',
     startHint:
-      'I can begin Chapter I of the Outer Realms storyline by speaking to Lyra the Gatekeeper in northern Valenhold Haven once I reach Level 5.',
+      'I can begin Chapter I of the Outer Realms storyline by speaking to Lyra the Gatekeeper in northern Valenhold Haven once I reach Level 14.',
     requirements: {
-      minLevel: 5
+      minLevel: 14
     },
     acceptDialogue: {
       greeting:
@@ -726,16 +726,16 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 2,
-      gold: 260,
-      xp: 280,
-      skillXp: { herblore: 110 },
+      gold: 680,
+      xp: 1850,
+      skillXp: { herblore: 160 },
       items: [{ templateId: 'sunfire_amulet', quantity: 1 }],
       rewardMountId: 'sand_strider',
       summaryLines: [
-        '2 Quest Points',
+        '2 Quest Points & 1,850 Character XP',
         'Mount Unlocked: Sunrunner Strider (+40% Move Speed!)',
         'Epic Sunfire Compass Amulet',
-        '110 Herblore XP, 280 Character XP & 260 Gold'
+        '160 Herblore XP & 680 Gold'
       ]
     },
     completionSummary:
@@ -756,8 +756,9 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startZoneId: 'sunscorched_dunes',
     startLocationHint: 'Sunscorched Dunes (Mirage Oasis)',
     startHint:
-      'I can start Chapter II by speaking to Nomad Sage Zahra in Sunscorched Dunes after completing "Sands of the Compass".',
+      'I can start Chapter II by speaking to Nomad Sage Zahra in Sunscorched Dunes at Level 21+ after completing "Sands of the Compass".',
     requirements: {
+      minLevel: 21,
       completedQuests: ['quest_sands_of_compass']
     },
     acceptDialogue: {
@@ -834,19 +835,19 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     ],
     rewards: {
       questPoints: 3,
-      gold: 420,
-      xp: 480,
-      skillXp: { runecrafting: 160, herblore: 120 },
+      gold: 1050,
+      xp: 3100,
+      skillXp: { runecrafting: 220, herblore: 180 },
       items: [
         { templateId: 'frostcrown_mantle', quantity: 1 },
-        { templateId: 'starlight_stone', quantity: 2 },
+        { templateId: 'starlight_stone', quantity: 3 },
         { templateId: 'safe_charm', quantity: 1 }
       ],
       summaryLines: [
-        '3 Quest Points',
+        '3 Quest Points & 3,100 Character XP',
         'Epic Frostcrown Summit Mantle (Cape)',
-        '2× Starlight Stone & 1× Warding Charm',
-        '160 Runecrafting XP, 120 Herblore XP & 420 Gold'
+        '3× Starlight Stone & 1× Warding Charm',
+        '220 Runecrafting XP, 180 Herblore XP & 1,050 Gold'
       ]
     },
     completionSummary:
@@ -1023,19 +1024,19 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     order: 10,
     name: 'Raiders of the Outpost',
     category: 'combat',
-    difficulty: 'intermediate',
+    difficulty: 'novice',
     questPoints: 2,
     startNpcId: 'npc_slayer',
     startNpcName: 'Vex the Slayer Master',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — Slayer Lodge (East Square)',
-    startHint: 'Speak to Vex the Slayer Master in Valenhold Haven at Level 10+.',
+    startHint: 'Speak to Vex the Slayer Master in Valenhold Haven at Level 5+.',
     shortSummary:
       'Push into Goblin Outpost beyond Briarwood Thicket and drive back the cutthroat warband threatening trade caravans.',
-    requirements: { minLevel: 10 },
+    requirements: { minLevel: 5 },
     acceptDialogue: {
       greeting:
-        'Now that you have reached First Job strength, Goblin Cutthroats are fortifying the Outpost east of Briarwood Thicket. March in and clear 6 raiders so trade routes stay open!',
+        'Goblin Cutthroats are fortifying the Outpost south of Briarwood Thicket. March in and clear 6 raiders so Valenhold trade routes stay open!',
       acceptLabel: 'Accept: Raiders of the Outpost',
       acceptedReply: 'Sharp blades, hero! Clear 6 foes inside Goblin Outpost and report back to me.'
     },
@@ -1059,21 +1060,21 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           kind: 'talk_npc',
           npcId: 'npc_slayer',
           buttonLabel: '[Quest] Report Goblin Outpost cleared',
-          npcReply: 'Clean work! Take this Vanguard Helm and gold bounty — you are ready for deeper dungeons.'
+          npcReply: 'Clean work! Take this Briarstalker Hood and gold bounty — you are ready for deeper crypts.'
         }
       }
     ],
     rewards: {
       questPoints: 2,
-      gold: 420,
-      xp: 950,
+      gold: 260,
+      xp: 520,
       items: [
-        { templateId: 'vanguard_helm', quantity: 1 },
-        { templateId: 'greater_health_potion', quantity: 3 }
+        { templateId: 'briarstalker_hood', quantity: 1 },
+        { templateId: 'health_potion', quantity: 4 }
       ],
-      summaryLines: ['2 Quest Points & 950 Hero XP', 'Lv.10 Vanguard Crested Helm', '3× Greater Crimson Potion & 420 Gold']
+      summaryLines: ['2 Quest Points & 520 Hero XP', 'Lv.4 Briarstalker Hood (Set Piece)', '4× Crimson Potion & 260 Gold']
     },
-    completionSummary: 'You broke the Goblin Outpost raid and claimed a Vanguard Crested Helm!'
+    completionSummary: 'You broke the Goblin Outpost raid and claimed a Briarstalker Hood!'
   },
   quest_catacomb_seals: {
     id: 'quest_catacomb_seals',
@@ -1086,13 +1087,13 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     startNpcName: 'Sister Elara',
     startZoneId: 'valenhold',
     startLocationHint: 'Valenhold Haven — Sanctuary Fountain',
-    startHint: 'Speak to Sister Elara beside Valenhold Fountain at Level 13+.',
+    startHint: 'Speak to Sister Elara beside Valenhold Fountain at Level 7+.',
     shortSummary:
-      'Descend into the Sunken Catacombs beneath Ashen Ruins to quiet restless skeletons and bone archers.',
-    requirements: { minLevel: 13 },
+      'Descend into the Sunken Catacombs beyond Goblin Outpost to quiet restless skeletons and bone archers.',
+    requirements: { minLevel: 7 },
     acceptDialogue: {
       greeting:
-        'A cold tremor rises from the Sunken Catacombs beyond Ashen Ruins. Ancient wards keeping the dead at peace are fraying. Please put 8 undead foes to rest so I can reconsecrate the seals!',
+        'A cold tremor rises from the Sunken Catacombs beyond Goblin Outpost. Ancient wards keeping the dead at peace are fraying. Please put 8 undead foes to rest so I can reconsecrate the seals!',
       acceptLabel: 'Accept: Seals of the Sunken Catacombs',
       acceptedReply: 'Walk in the light. Banish 8 foes in Sunken Catacombs and return safely.'
     },
@@ -1116,21 +1117,21 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
           kind: 'talk_npc',
           npcId: 'npc_healer',
           buttonLabel: '[Quest] Report the Catacombs quieted',
-          npcReply: 'Bless you, traveler. Take these Cleanse Draughts and a Nomad Wayfarer Amulet for the road south!'
+          npcReply: 'Bless you, traveler. Take these Cleanse Draughts and an Emerald Ring for the battles ahead!'
         }
       }
     ],
     rewards: {
       questPoints: 2,
-      gold: 580,
-      xp: 1450,
+      gold: 380,
+      xp: 860,
       items: [
-        { templateId: 'desert_nomad_amulet', quantity: 1 },
-        { templateId: 'cleanse_draught', quantity: 4 }
+        { templateId: 'emerald_band', quantity: 1 },
+        { templateId: 'cleanse_draught', quantity: 3 }
       ],
-      summaryLines: ['2 Quest Points & 1,450 Hero XP', 'Rare Lv.14 Nomad Wayfarer Amulet', '4× Purity Cleanse Draught & 580 Gold']
+      summaryLines: ['2 Quest Points & 860 Hero XP', 'Rare Lv.8 Emerald Signet Band', '3× Purity Cleanse Draught & 380 Gold']
     },
-    completionSummary: 'You restored the wards of Sunken Catacombs and received the Nomad Wayfarer Amulet!'
+    completionSummary: 'You restored the wards of Sunken Catacombs and received the Emerald Signet Band!'
   },
   quest_canyon_mirage: {
     id: 'quest_canyon_mirage',
@@ -1319,8 +1320,371 @@ export const QUEST_DEFINITIONS: Record<string, QuestDefinition> = {
     },
     completionSummary:
       'You conquered Obsidian Caldera and Caldera Core, claiming the Epic Ashfire Sovereign Mantle and a Tome of Reawakening!'
+  },
+  quest_briar_hunt: {
+    id: 'quest_briar_hunt',
+    order: 15,
+    name: 'Fangs of Briarwood',
+    category: 'combat',
+    difficulty: 'novice',
+    questPoints: 1,
+    startNpcId: 'npc_woodsman',
+    startNpcName: 'Forester Rowan',
+    startZoneId: 'whisperwood',
+    startLocationHint: 'Whisperwood Grove (Central Camp)',
+    startHint: 'Speak to Forester Rowan in Whisperwood Grove at Level 3+.',
+    shortSummary: 'Collect 4 Briarwolf Fangs from Briarwood Thicket beasts so Rowan can ward the timber trail.',
+    requirements: { minLevel: 3 },
+    acceptDialogue: {
+      greeting:
+        'Packs of Timber Wolves and Briar Brutes have crept out of Briarwood Thicket east of Whispering Meadows. Bring me 4 Briarwolf Fangs in your Quest Bag and I will sew you a Briarstalker Tunic!',
+      acceptLabel: 'Accept: Fangs of Briarwood',
+      acceptedReply: 'Hunt wolves or brutes in Briarwood Thicket — their fangs go straight into your Quest Bag!'
+    },
+    stages: [
+      {
+        id: 'deliver_briar_fangs',
+        journalEntry: 'Forester Rowan asked me to collect 4 Briarwolf Fangs from monsters in Briarwood Thicket.',
+        objectiveLabel: 'Collect & deliver 4 Briarwolf Fangs to Forester Rowan',
+        objective: {
+          kind: 'deliver_item',
+          npcId: 'npc_woodsman',
+          itemTemplateId: 'quest_briar_fang',
+          count: 4,
+          consume: true,
+          buttonLabel: '[Fangs of Briarwood] Deliver 4 Briarwolf Fangs',
+          missingHint: 'Defeat Timber Wolves, Briar Spiders, or Briar Brutes in Briarwood Thicket for 4 Briarwolf Fangs.',
+          npcReply: 'Fine trophies! Here is a freshly stitched Briarstalker Tunic to keep those thorns off your ribs.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 1,
+      gold: 180,
+      xp: 280,
+      items: [
+        { templateId: 'briarstalker_jerkin', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 1 }
+      ],
+      summaryLines: ['1 Quest Point & 280 Hero XP', 'Lv.5 Briarstalker Jerkin (Set Piece)', '1× Starlight Stone & 180 Gold']
+    },
+    completionSummary: 'You thinned the Briarwood pack for Forester Rowan and earned the Briarstalker Jerkin!'
+  },
+  quest_ashen_vanguard: {
+    id: 'quest_ashen_vanguard',
+    order: 16,
+    name: 'Sigils of the Ashen Citadel',
+    category: 'combat',
+    difficulty: 'intermediate',
+    questPoints: 2,
+    startNpcId: 'npc_slayer',
+    startNpcName: 'Vex the Slayer Master',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven — Slayer Lodge (East Square)',
+    startHint: 'Speak to Vex the Slayer Master in Valenhold Haven at Level 12+.',
+    shortSummary: 'Infiltrate Ashen Citadel south of Ashen Ruins and reclaim 4 Ashen Citadel Sigils from Dreadblades and Golems.',
+    requirements: { minLevel: 12 },
+    acceptDialogue: {
+      greeting:
+        'Now that you have your 1st Job footing, the cursed garrison inside Ashen Citadel is rallying beneath Crypt Dreadblades. Reclaim 4 Ashen Citadel Sigils from the keep and bring them to me!',
+      acceptLabel: 'Accept: Sigils of the Ashen Citadel',
+      acceptedReply: 'Cross south through Ashen Ruins into Ashen Citadel and pry 4 Ashen Citadel Sigils from its guardians.'
+    },
+    stages: [
+      {
+        id: 'deliver_citadel_sigils',
+        journalEntry: 'Vex asked me to recover 4 Ashen Citadel Sigils from enemies inside Ashen Citadel.',
+        objectiveLabel: 'Collect & deliver 4 Ashen Citadel Sigils to Vex',
+        objective: {
+          kind: 'deliver_item',
+          npcId: 'npc_slayer',
+          itemTemplateId: 'quest_citadel_sigil',
+          count: 4,
+          consume: true,
+          buttonLabel: '[Sigils of Ashen Citadel] Deliver 4 Citadel Sigils',
+          missingHint: 'Defeat Crypt Dreadblades or Ashen Golems in Ashen Citadel to collect 4 Ashen Citadel Sigils.',
+          npcReply: 'Well struck! Take this Vanguard Crested Helm and a Citadel Signet for the road into the desert.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 620,
+      xp: 1650,
+      items: [
+        { templateId: 'vanguard_helm', quantity: 1 },
+        { templateId: 'citadel_signet', quantity: 1 }
+      ],
+      summaryLines: ['2 Quest Points & 1,650 Hero XP', 'Lv.10 Vanguard Helm & Lv.13 Citadel Signet Ring', '620 Gold']
+    },
+    completionSummary: 'You shattered the Ashen Citadel rally and claimed the Vanguard Helm and Citadel Signet!'
+  },
+  quest_mirage_relics: {
+    id: 'quest_mirage_relics',
+    order: 17,
+    name: 'Prisms of the Mirage',
+    category: 'exploration',
+    difficulty: 'experienced',
+    questPoints: 2,
+    startNpcId: 'npc_zahra',
+    startNpcName: 'Nomad Sage Zahra',
+    startZoneId: 'sunscorched_dunes',
+    startLocationHint: 'Sunscorched Dunes — Mirage Oasis',
+    startHint: 'Speak to Nomad Sage Zahra in Sunscorched Dunes at Level 19+.',
+    shortSummary: 'Gather 4 Mirage Sun-Prisms from Mirage Canyon stalkers and djinns to focus the oasis beacons.',
+    requirements: { minLevel: 19 },
+    acceptDialogue: {
+      greeting:
+        'Mirage Stalkers hoard crystalline Sun-Prisms along the red cliffs of Mirage Canyon. Bring me 4 Mirage Sun-Prisms so our caravans can read true horizons again!',
+      acceptLabel: 'Accept: Prisms of the Mirage',
+      acceptedReply: 'Hunt Mirage Stalkers and Sand Djinns in Mirage Canyon for 4 Mirage Sun-Prisms.'
+    },
+    stages: [
+      {
+        id: 'deliver_mirage_prisms',
+        journalEntry: 'Nomad Sage Zahra asked me to recover 4 Mirage Sun-Prisms from Mirage Canyon.',
+        objectiveLabel: 'Collect & deliver 4 Mirage Sun-Prisms to Zahra',
+        objective: {
+          kind: 'deliver_item',
+          npcId: 'npc_zahra',
+          itemTemplateId: 'quest_mirage_prism',
+          count: 4,
+          consume: true,
+          buttonLabel: '[Prisms of the Mirage] Deliver 4 Mirage Sun-Prisms',
+          missingHint: 'Defeat foes in Mirage Canyon to collect 4 Mirage Sun-Prisms.',
+          npcReply: 'Pure desert starlight! Wear this Sunfire Signet Band with the gratitude of every oasis nomad.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 960,
+      xp: 2750,
+      items: [
+        { templateId: 'sunfire_band', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 3 }
+      ],
+      summaryLines: ['2 Quest Points & 2,750 Hero XP', 'Rare Lv.18 Sunfire Signet Band', '3× Starlight Stone & 960 Gold']
+    },
+    completionSummary: 'You restored the Mirage Canyon prisms for Zahra and earned the Sunfire Signet Band!'
+  },
+  quest_glacier_shards: {
+    id: 'quest_glacier_shards',
+    order: 18,
+    name: 'Shards of the Glacier',
+    category: 'combat',
+    difficulty: 'experienced',
+    questPoints: 2,
+    startNpcId: 'npc_eirik',
+    startNpcName: 'Frostwarden Eirik',
+    startZoneId: 'frostpeak_summit',
+    startLocationHint: 'Frostpeak Summit — Alpine Watch',
+    startHint: 'Speak to Frostwarden Eirik on Frostpeak Summit at Level 25+.',
+    shortSummary: 'Harvest 4 Permafrost Core Shards from Rime Knights and Glacier Wyrms along Glacier Ridge.',
+    requirements: { minLevel: 25 },
+    acceptDialogue: {
+      greeting:
+        'Our summit wards are cracking under the volcanic heat spilling out of Obsidian Caldera. Bring me 4 Permafrost Core Shards from Glacier Ridge so I can reinforce our Frostguard armor!',
+      acceptLabel: 'Accept: Shards of the Glacier',
+      acceptedReply: 'Head east onto Glacier Ridge and gather 4 Permafrost Core Shards from its defenders.'
+    },
+    stages: [
+      {
+        id: 'deliver_glacier_shards',
+        journalEntry: 'Frostwarden Eirik asked me to gather 4 Permafrost Core Shards on Glacier Ridge.',
+        objectiveLabel: 'Collect & deliver 4 Permafrost Core Shards to Eirik',
+        objective: {
+          kind: 'deliver_item',
+          npcId: 'npc_eirik',
+          itemTemplateId: 'quest_glacier_shard',
+          count: 4,
+          consume: true,
+          buttonLabel: '[Shards of the Glacier] Deliver 4 Permafrost Shards',
+          missingHint: 'Defeat Rime Knights or Glacier Wyrms on Glacier Ridge for 4 Permafrost Core Shards.',
+          npcReply: 'Flawless rime-crystal! This Frostguard Cuirass will hold back even the fires of the Caldera.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 2,
+      gold: 1350,
+      xp: 4100,
+      items: [
+        { templateId: 'frostguard_cuirass', quantity: 1 },
+        { templateId: 'starlight_stone', quantity: 4 }
+      ],
+      summaryLines: ['2 Quest Points & 4,100 Hero XP', 'Epic Lv.24 Frostguard Cuirass (Set Piece)', '4× Starlight Stone & 1,350 Gold']
+    },
+    completionSummary: 'You reinforced Frostpeak Summit with Permafrost Shards and received the Frostguard Cuirass!'
+  },
+  quest_caldera_heart: {
+    id: 'quest_caldera_heart',
+    order: 19,
+    name: 'Heart of the Caldera',
+    category: 'combat',
+    difficulty: 'master',
+    questPoints: 3,
+    startNpcId: 'npc_blacksmith',
+    startNpcName: 'Orin the Forgemaster',
+    startZoneId: 'valenhold_forge',
+    startLocationHint: "Valenhold Haven — Orin's Smithy",
+    startHint: "Speak to Orin the Forgemaster inside Orin's Smithy at Level 35+.",
+    shortSummary: 'Recover 5 Caldera Ember Cores from Caldera Core sentinels and behemoths to temper masterwork obsidian.',
+    requirements: { minLevel: 35 },
+    acceptDialogue: {
+      greeting:
+        'True obsidian cannot be quenched in common coal! Venture into the deepest Caldera Core and bring me 5 living Caldera Ember Cores — I will share my finest Obsidian Bars and a Masterwork 10% Legend Scroll!',
+      acceptLabel: 'Accept: Heart of the Caldera',
+      acceptedReply: 'Slay Ash Sentinels and Infernal Behemoths inside Caldera Core to harvest 5 Caldera Ember Cores.'
+    },
+    stages: [
+      {
+        id: 'deliver_ember_cores',
+        journalEntry: 'Orin asked me to harvest 5 Caldera Ember Cores from enemies inside Caldera Core.',
+        objectiveLabel: 'Collect & deliver 5 Caldera Ember Cores to Orin',
+        objective: {
+          kind: 'deliver_item',
+          npcId: 'npc_blacksmith',
+          itemTemplateId: 'quest_caldera_ember_core',
+          count: 5,
+          consume: true,
+          buttonLabel: '[Heart of the Caldera] Deliver 5 Caldera Ember Cores',
+          missingHint: 'Defeat monsters inside Caldera Core to collect 5 Caldera Ember Cores.',
+          npcReply: 'By the stars — feel that heat! Take these Obsidian Bars and my rarest 10% Masterwork Legend Scroll!'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 2800,
+      xp: 8200,
+      skillXp: { smithing: 450 },
+      items: [
+        { templateId: 'obsidian_bar', quantity: 4 },
+        { templateId: 'scroll_10_legend', quantity: 1 }
+      ],
+      summaryLines: ['3 Quest Points & 8,200 Hero XP', '4× Obsidian Bar & 1× 10% Masterwork Legend Scroll', '450 Smithing XP & 2,800 Gold']
+    },
+    completionSummary: 'You fueled Orin’s Master Forge with Caldera Ember Cores and earned Obsidian Bars & a Legend Scroll!'
+  },
+  quest_ignis_reckoning: {
+    id: 'quest_ignis_reckoning',
+    order: 20,
+    name: 'Crown of the Caldera',
+    category: 'story',
+    difficulty: 'master',
+    questPoints: 3,
+    startNpcId: 'npc_pq',
+    startNpcName: 'Lyra the Gatekeeper',
+    startZoneId: 'valenhold',
+    startLocationHint: 'Valenhold Haven — North Gatehouse',
+    startHint: 'Speak to Lyra the Gatekeeper in Valenhold Haven at Level 37+ after completing "Reckoning of the Obsidian Caldera".',
+    shortSummary: 'Chapter III finale: topple 3 Infernal Behemoths in Caldera Core and seal the volcanic rift with a Runic attunement.',
+    requirements: {
+      minLevel: 37,
+      completedQuests: ['quest_caldera_reckoning']
+    },
+    acceptDialogue: {
+      greeting:
+        'The volcanic ley-lines beneath Caldera Core surge toward eruption. Only a seasoned 2nd-Job champion can topple 3 Infernal Behemoths and attune a fresh rune to seal the Sovereign Rift!',
+      acceptLabel: 'Accept Story Finale: Crown of the Caldera',
+      acceptedReply: 'Defeat 3 Infernal Behemoths in Caldera Core, attune a rune at any Runic Altar, then return to me!'
+    },
+    stages: [
+      {
+        id: 'slay_behemoths',
+        journalEntry: 'Lyra tasked me with defeating 3 Infernal Behemoths in Caldera Core.',
+        objectiveLabel: 'Defeat 3 Infernal Behemoths in Caldera Core',
+        objective: {
+          kind: 'kill_monster',
+          monsterTemplateId: 'caldera_infernal_behemoth',
+          zoneId: 'caldera_core',
+          count: 3,
+          targetName: 'Infernal Behemoths'
+        }
+      },
+      {
+        id: 'seal_caldera_rune',
+        journalEntry: 'The Behemoths have fallen! Now I must attune any Rune at a Runic Altar to bind the rift.',
+        objectiveLabel: 'Craft 1 Rune at any Runic Altar',
+        objective: {
+          kind: 'craft_rune',
+          count: 1,
+          targetName: 'Rift-Sealing Rune'
+        }
+      },
+      {
+        id: 'return_lyra_caldera',
+        journalEntry: 'The Caldera ley-lines have steadied! I should return to Lyra the Gatekeeper in Valenhold.',
+        objectiveLabel: 'Return to Lyra the Gatekeeper in Valenhold',
+        objective: {
+          kind: 'talk_npc',
+          npcId: 'npc_pq',
+          buttonLabel: '[Crown of the Caldera] Report the Volcanic Rift Sealed',
+          npcReply: 'All of Valenhold owes you a debt! Accept this Caldera Heart Amulet — true Sovereign of the Realm.'
+        }
+      }
+    ],
+    rewards: {
+      questPoints: 3,
+      gold: 3400,
+      xp: 9600,
+      items: [
+        { templateId: 'caldera_heart_amulet', quantity: 1 },
+        { templateId: 'safe_charm', quantity: 2 }
+      ],
+      summaryLines: ['3 Quest Points & 9,600 Hero XP', 'Epic Lv.34 Caldera Heart Amulet', '2× Warding Charm & 3,400 Gold']
+    },
+    completionSummary: 'You conquered the Infernal Behemoths of Caldera Core and claimed the Caldera Heart Amulet!'
   }
 };
+
+export interface QuestItemDropRule {
+  questId: string;
+  itemTemplateId: string;
+  zoneIds?: string[];
+  monsterTemplateIds?: string[];
+  maxRequired: number;
+  chance: number;
+}
+
+export const QUEST_ITEM_DROP_RULES: QuestItemDropRule[] = [
+  {
+    questId: 'quest_briar_hunt',
+    itemTemplateId: 'quest_briar_fang',
+    zoneIds: ['briarwood_thicket'],
+    maxRequired: 4,
+    chance: 0.85
+  },
+  {
+    questId: 'quest_ashen_vanguard',
+    itemTemplateId: 'quest_citadel_sigil',
+    zoneIds: ['ashen_citadel'],
+    maxRequired: 4,
+    chance: 0.85
+  },
+  {
+    questId: 'quest_mirage_relics',
+    itemTemplateId: 'quest_mirage_prism',
+    zoneIds: ['mirage_canyon'],
+    maxRequired: 4,
+    chance: 0.85
+  },
+  {
+    questId: 'quest_glacier_shards',
+    itemTemplateId: 'quest_glacier_shard',
+    zoneIds: ['glacier_ridge'],
+    maxRequired: 4,
+    chance: 0.85
+  },
+  {
+    questId: 'quest_caldera_heart',
+    itemTemplateId: 'quest_caldera_ember_core',
+    zoneIds: ['caldera_core'],
+    maxRequired: 5,
+    chance: 0.85
+  }
+];
 
 export const QUEST_LIST: QuestDefinition[] = Object.values(QUEST_DEFINITIONS).sort((a, b) => a.order - b.order);
 

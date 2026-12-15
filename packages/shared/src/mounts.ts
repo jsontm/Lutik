@@ -83,6 +83,16 @@ export const MOUNT_DEFS: Record<MountId, MountDef> = {
     tagline: 'Barded crimson-and-gold colosseum warhorse awarded only to legends of the Endless Trial Arena.',
     sourceLabel: 'Clear Wave 10 in the Endless Trial Arena',
     trailColor: '#fda4af'
+  },
+  magma_drake: {
+    id: 'magma_drake',
+    name: 'Caldera Magma Drake',
+    rarity: 'mythic',
+    accentColor: '#ef4444',
+    speedBonus: 0.52,
+    tagline: 'Obsidian-scaled volcanic drake leaving glowing magma embers across every road in Lutik.',
+    sourceLabel: 'Obsidian Caldera Diary or Ignis World Boss Drop',
+    trailColor: '#f97316'
   }
 };
 
@@ -93,7 +103,8 @@ export const MOUNT_LIST: MountDef[] = [
   MOUNT_DEFS.sand_strider,
   MOUNT_DEFS.frost_stag,
   MOUNT_DEFS.rift_drake,
-  MOUNT_DEFS.arena_charger
+  MOUNT_DEFS.arena_charger,
+  MOUNT_DEFS.magma_drake
 ];
 
 export const MOUNT_DROP_CHANCES = {

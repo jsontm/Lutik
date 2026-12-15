@@ -13,7 +13,7 @@ import { getAbilityVisual, getBasicAttackVisual, getSkillNodeVisual } from '../u
 
 describe('Ability Tree visual emblems, Main Attacks, short-name parity & exact Lv.30 SP math', () => {
   it('provides a dedicated SVG logo and exact unified short name for every Ability Tree node', () => {
-    expect(SKILL_TREE_NODES.length).toBe(144);
+    expect(SKILL_TREE_NODES.length).toBe(168);
     for (const node of SKILL_TREE_NODES) {
       const vis = getSkillNodeVisual(node.id);
       expect(vis.short.length).toBeGreaterThan(0);
@@ -28,7 +28,7 @@ describe('Ability Tree visual emblems, Main Attacks, short-name parity & exact L
 
   it('gives every spell and branch the exact unified short name across HUD, tooltips, and trees', () => {
     const allSpells = Object.values(SPELLS);
-    expect(allSpells.length).toBe(36);
+    expect(allSpells.length).toBe(42);
     for (const sp of allSpells) {
       const vis = getAbilityVisual(sp.id);
       expect(vis).not.toBeNull();
@@ -36,7 +36,7 @@ describe('Ability Tree visual emblems, Main Attacks, short-name parity & exact L
       expect(vis!.name).toBe(vis!.short);
     }
 
-    expect(SKILL_BRANCHES.length).toBe(36);
+    expect(SKILL_BRANCHES.length).toBe(42);
     for (const br of SKILL_BRANCHES) {
       expect(SPELLS[br.spellId]).toBeDefined();
       expect(br.name).toBe(SPELLS[br.spellId].name);
@@ -62,7 +62,7 @@ describe('Ability Tree visual emblems, Main Attacks, short-name parity & exact L
       expect(starterMax + firstJobMax).toBe(getTotalEarnedSp(30, 1));
 
       for (const sc of getSubClassesForClass(classId)) {
-        expect(getTierMaxPoints(classId, 2, sc.id)).toBe(14);
+        expect(getTierMaxPoints(classId, 2, sc.id)).toBe(21);
       }
     }
   });

@@ -170,7 +170,13 @@ export class MemoryAccountStore implements AccountStore {
   protected readonly characters = new Map<string, StoredCharacterRecord>();
   protected readonly guilds = new Map<string, GuildState>();
   protected readonly sharedBanks = new Map<string, ItemInstance[]>();
-  protected market: MarketPersistState = { listings: [], mailbox: [], recentSales: [] };
+  protected market: MarketPersistState = {
+    listings: [],
+    buyOrders: [],
+    mailbox: [],
+    recentSales: [],
+    playerMail: []
+  };
 
   async init(): Promise<void> {}
   async close(): Promise<void> {}
@@ -422,36 +428,52 @@ export class FileAccountStore extends MemoryAccountStore {
       }
       this.market = {
         listings: Array.isArray(data.market?.listings) ? data.market.listings : [],
+        buyOrders: Array.isArray(data.market?.buyOrders) ? data.market.buyOrders : [],
         mailbox: Array.isArray(data.market?.mailbox) ? data.market.mailbox : [],
-        recentSales: Array.isArray(data.market?.recentSales) ? data.market.recentSales : []
+        recentSales: Array.isArray(data.market?.recentSales) ? data.market.recentSales : [],
+        playerMail: Array.isArray(data.market?.playerMail) ? data.market.playerMail : []
       };
     } catch {
       // Fresh database file will be created on first write
     }
   }
 
+  private pendingFlushPromise: Promise<void> | null = null;
+  private flushScheduled = false;
+
   private persist(): Promise<void> {
-    const sharedBanksObj: Record<string, ItemInstance[]> = {};
-    for (const [accId, items] of this.sharedBanks.entries()) {
-      sharedBanksObj[accId] = items;
+    if (!this.flushScheduled) {
+      this.flushScheduled = true;
+      this.pendingFlushPromise = this.writeQueue
+        .catch(() => {})
+        .then(async () => {
+          // Wait one microtask so bursts of synchronous/concurrent saveCharacterState calls coalesce into 1 disk write
+          await Promise.resolve();
+          this.flushScheduled = false;
+          const sharedBanksObj: Record<string, ItemInstance[]> = {};
+          for (const [accId, items] of this.sharedBanks.entries()) {
+            sharedBanksObj[accId] = items;
+          }
+          const payload: FileStorePayload = {
+            accounts: Array.from(this.accounts.values()),
+            characters: Array.from(this.characters.values()),
+            guilds: Array.from(this.guilds.values()),
+            market: this.market,
+            sharedBanks: sharedBanksObj
+          };
+          const serialized = JSON.stringify(payload);
+          await mkdir(this.dirPath, { recursive: true });
+          const tmp = `${this.filePath}.tmp`;
+          await writeFile(tmp, serialized, 'utf-8');
+          await rename(tmp, this.filePath);
+        });
+      this.writeQueue = this.pendingFlushPromise;
     }
-    const payload: FileStorePayload = {
-      accounts: Array.from(this.accounts.values()),
-      characters: Array.from(this.characters.values()),
-      guilds: Array.from(this.guilds.values()),
-      market: this.market,
-      sharedBanks: sharedBanksObj
-    };
-    const serialized = JSON.stringify(payload, null, 2);
-    this.writeQueue = this.writeQueue
-      .catch(() => {})
-      .then(async () => {
-        await mkdir(this.dirPath, { recursive: true });
-        const tmp = `${this.filePath}.tmp`;
-        await writeFile(tmp, serialized, 'utf-8');
-        await rename(tmp, this.filePath);
-      });
-    return this.writeQueue;
+    return this.pendingFlushPromise!;
+  }
+
+  override async close(): Promise<void> {
+    await this.writeQueue.catch(() => {});
   }
 
   override async createAccount(input: {
@@ -816,32 +838,41 @@ export class PostgresAccountStore implements AccountStore {
     return res.rows.map((r) => structuredClone(r.state_json));
   }
 
+  private marketWriteQueue: Promise<void> = Promise.resolve();
+  private guildWriteQueue: Promise<void> = Promise.resolve();
+  private readonly sharedBankWriteQueues = new Map<string, Promise<void>>();
+
   async saveGuilds(guilds: GuildState[]): Promise<void> {
-    const now = Date.now();
-    const keepIds = guilds.map((g) => g.id);
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
-      if (keepIds.length === 0) {
-        await client.query('DELETE FROM lutik_guilds');
-      } else {
-        await client.query('DELETE FROM lutik_guilds WHERE NOT (id = ANY($1::text[]))', [keepIds]);
-        for (const g of guilds) {
-          await client.query(
-            `INSERT INTO lutik_guilds (id, state_json, updated_at)
-             VALUES ($1, $2::jsonb, $3)
-             ON CONFLICT (id) DO UPDATE SET state_json = EXCLUDED.state_json, updated_at = EXCLUDED.updated_at`,
-            [g.id, JSON.stringify(g), now]
-          );
+    const snapshot = structuredClone(guilds);
+    const task = this.guildWriteQueue.catch(() => {}).then(async () => {
+      const now = Date.now();
+      const keepIds = snapshot.map((g) => g.id);
+      const client = await this.pool.connect();
+      try {
+        await client.query('BEGIN');
+        if (keepIds.length === 0) {
+          await client.query('DELETE FROM lutik_guilds');
+        } else {
+          await client.query('DELETE FROM lutik_guilds WHERE NOT (id = ANY($1::text[]))', [keepIds]);
+          for (const g of snapshot) {
+            await client.query(
+              `INSERT INTO lutik_guilds (id, state_json, updated_at)
+               VALUES ($1, $2::jsonb, $3)
+               ON CONFLICT (id) DO UPDATE SET state_json = EXCLUDED.state_json, updated_at = EXCLUDED.updated_at`,
+              [g.id, JSON.stringify(g), now]
+            );
+          }
         }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+      } finally {
+        client.release();
       }
-      await client.query('COMMIT');
-    } catch (err) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw err;
-    } finally {
-      client.release();
-    }
+    });
+    this.guildWriteQueue = task;
+    return task;
   }
 
   async loadMarket(): Promise<MarketPersistState> {
@@ -852,18 +883,25 @@ export class PostgresAccountStore implements AccountStore {
     const data = res.rows[0]?.state_json;
     return {
       listings: Array.isArray(data?.listings) ? structuredClone(data.listings) : [],
+      buyOrders: Array.isArray(data?.buyOrders) ? structuredClone(data.buyOrders) : [],
       mailbox: Array.isArray(data?.mailbox) ? structuredClone(data.mailbox) : [],
-      recentSales: Array.isArray(data?.recentSales) ? structuredClone(data.recentSales) : []
+      recentSales: Array.isArray(data?.recentSales) ? structuredClone(data.recentSales) : [],
+      playerMail: Array.isArray(data?.playerMail) ? structuredClone(data.playerMail) : []
     };
   }
 
   async saveMarket(state: MarketPersistState): Promise<void> {
-    await this.pool.query(
-      `INSERT INTO lutik_market (id, state_json, updated_at)
-       VALUES ($1, $2::jsonb, $3)
-       ON CONFLICT (id) DO UPDATE SET state_json = EXCLUDED.state_json, updated_at = EXCLUDED.updated_at`,
-      ['global', JSON.stringify(state), Date.now()]
-    );
+    const serialized = JSON.stringify(state);
+    const task = this.marketWriteQueue.catch(() => {}).then(async () => {
+      await this.pool.query(
+        `INSERT INTO lutik_market (id, state_json, updated_at)
+         VALUES ($1, $2::jsonb, $3)
+         ON CONFLICT (id) DO UPDATE SET state_json = EXCLUDED.state_json, updated_at = EXCLUDED.updated_at`,
+        ['global', serialized, Date.now()]
+      );
+    });
+    this.marketWriteQueue = task;
+    return task;
   }
 
   async loadSharedBank(accountId: string): Promise<ItemInstance[]> {
@@ -876,16 +914,29 @@ export class PostgresAccountStore implements AccountStore {
   }
 
   async saveSharedBank(accountId: string, items: ItemInstance[]): Promise<void> {
-    await this.pool.query(
-      `INSERT INTO lutik_shared_banks (account_id, items_json, updated_at)
-       VALUES ($1, $2::jsonb, $3)
-       ON CONFLICT (account_id) DO UPDATE SET items_json = EXCLUDED.items_json, updated_at = EXCLUDED.updated_at`,
-      [accountId, JSON.stringify(items), Date.now()]
-    );
+    const serialized = JSON.stringify(items);
+    const prev = this.sharedBankWriteQueues.get(accountId) ?? Promise.resolve();
+    const task = prev.catch(() => {}).then(async () => {
+      await this.pool.query(
+        `INSERT INTO lutik_shared_banks (account_id, items_json, updated_at)
+         VALUES ($1, $2::jsonb, $3)
+         ON CONFLICT (account_id) DO UPDATE SET items_json = EXCLUDED.items_json, updated_at = EXCLUDED.updated_at`,
+        [accountId, serialized, Date.now()]
+      );
+    });
+    this.sharedBankWriteQueues.set(accountId, task);
+    void task.finally(() => {
+      if (this.sharedBankWriteQueues.get(accountId) === task) {
+        this.sharedBankWriteQueues.delete(accountId);
+      }
+    });
+    return task;
   }
 
   async listAllCharacters(): Promise<PlayerState[]> {
-    const res = await this.pool.query<PgCharacterRow>('SELECT * FROM lutik_characters');
+    const res = await this.pool.query<PgCharacterRow>(
+      'SELECT id, account_id, slot_index, name, state_json, created_at, updated_at FROM lutik_characters'
+    );
     return res.rows.map((r) => this.mapCharacter(r).state);
   }
 }

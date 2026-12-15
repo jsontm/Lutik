@@ -63,6 +63,7 @@ import {
   type HiscoresSnapshot,
   type MarketSnapshot,
   type MiniWorldEventId,
+  type MonsterState,
   type NpcDialoguePayload,
   type NpcState,
   type PartyState,
@@ -484,6 +485,11 @@ function setStyleWidthIfChanged(el: HTMLElement | null | undefined, value: strin
   el.style.width = value;
 }
 
+function setTitleIfChanged(el: HTMLElement | null | undefined, value: string): void {
+  if (!el || el.title === value) return;
+  el.title = value;
+}
+
 let actionBarNames: string[] = readActionBarNamesPref();
 let leftHandedHud = readLeftHandedPref();
 
@@ -662,6 +668,73 @@ const targetHpText = document.getElementById('target-hp-text')!;
 const targetCastWrap = document.getElementById('target-cast-wrap')!;
 const targetCastFill = document.getElementById('target-cast-fill')!;
 const targetCastText = document.getElementById('target-cast-text')!;
+const targetStatusWrap = document.getElementById('target-status-wrap')!;
+const targetStatusStrip = document.getElementById('target-status-strip')!;
+const targetStatusPopover = document.getElementById('target-status-popover')!;
+let inspectedTargetStatusId: string | null = null;
+let lastTargetStatusSig = '';
+
+const INTERRUPT_SPELL_IDS = new Set<string>([
+  'beginner_wild_swing',
+  'knight_mystic_taunt',
+  'knight_aegis_strike',
+  'wizard_frost_nova',
+  'ranger_piercing_shot',
+  'paladin_holy_smite'
+]);
+
+targetStatusStrip.addEventListener('click', (ev) => {
+  const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-target-status-id]');
+  if (!btn) return;
+  ev.stopPropagation();
+  const id = btn.dataset.targetStatusId ?? null;
+  inspectedTargetStatusId = inspectedTargetStatusId === id ? null : id;
+  hapticTap(false);
+  lastTargetStatusSig = '';
+  updateHud();
+});
+
+targetStatusPopover.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  const closeBtn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-close-target-status-pop]');
+  if (closeBtn) {
+    inspectedTargetStatusId = null;
+    lastTargetStatusSig = '';
+    targetStatusPopover.hidden = true;
+    targetStatusPopover.innerHTML = '';
+  }
+});
+
+function formatKeyHint(key: string): string {
+  if (key === ' ') return 'SPC';
+  return key.length <= 3 ? key.toUpperCase() : key.slice(0, 3).toUpperCase();
+}
+
+function syncKeybindHudHints(): void {
+  const k = customKeybinds;
+  const setPillKey = (btnId: string, keyVal: string) => {
+    const el = document.querySelector<HTMLElement>(`#${btnId} .loot-pill-key`);
+    if (el) el.textContent = formatKeyHint(keyVal);
+  };
+  setPillKey('btn-loot-nearby', k.loot);
+  setPillKey('btn-skill-nearby', k.interact_node);
+  setPillKey('btn-npc-nearby', k.interact_npc);
+
+  const setTitle = (id: string, title: string) => {
+    const el = document.getElementById(id);
+    if (el) el.title = title;
+  };
+  setTitle('dock-character', `Character & Worn Equipment (${formatKeyHint(k.character)})`);
+  setTitle('dock-inventory', `Backpack & Quick Slots (${formatKeyHint(k.inventory)})`);
+  setTitle('dock-talents', `Character Stats (${formatKeyHint(k.talents)})`);
+  setTitle('dock-spells', `Abilities (${formatKeyHint(k.abilities)})`);
+  setTitle('dock-skills', `Skills, Collection Log & Diaries (${formatKeyHint(k.skills)})`);
+  setTitle('dock-world-map', `Interactive World Map & Fast Travel (${formatKeyHint(k.world_map)})`);
+  setTitle('dock-quests', `Quest List, Journal & Daily Bounties (${formatKeyHint(k.quests)})`);
+  setTitle('dock-close-menu', `Hide Menu (${formatKeyHint(k.menu)})`);
+  setTitle('btn-menu-toggle', `Menu (${formatKeyHint(k.menu)})`);
+}
+syncKeybindHudHints();
 
 const hudDpsWrap = document.getElementById('hud-dps-wrap')!;
 const btnHudDps = document.getElementById('btn-hud-dps') as HTMLButtonElement;
@@ -829,6 +902,7 @@ const pqTimer = document.getElementById('pq-timer')!;
 const pqObjective = document.getElementById('pq-objective')!;
 const pqProgressFill = document.getElementById('pq-progress-fill')!;
 const pqProgressText = document.getElementById('pq-progress-text')!;
+let lastTrialTitleSig = '';
 
 const realmEventsWrap = document.getElementById('realm-events-wrap')!;
 const btnRealmWb = document.getElementById('btn-realm-wb') as HTMLButtonElement;
@@ -2746,7 +2820,10 @@ const MINI_EVENT_ITEM_ICON: Record<MiniWorldEventId, string> = {
   meteor_vein: 'mithril_ore',
   golden_shoal: 'raw_golden_carp',
   wild_herb_bloom: 'sunleaf_herb',
-  leyline_surge: 'rune_essence'
+  leyline_surge: 'rune_essence',
+  desert_oasis_bloom: 'raw_frostfin',
+  obsidian_vein_eruption: 'obsidian_ore',
+  frontier_bounty_surge: 'caldera_sunblade'
 };
 
 let inspectedRealmEvent: 'wb' | 'buff' | 'market' | null = null;
@@ -3830,6 +3907,18 @@ network.subscribe((msg: ServerMessage) => {
       music.setZone(msg.map.id, Boolean(msg.map.isInterior));
       syncMusicUi();
       cancelAutoApproach(false);
+      bufferedSpell = null;
+      skillingUi.hideFishing();
+      skillingUi.setWoodcutState(null);
+      hidePlayerActionPopover();
+      hideSignpostPopover();
+      activeToolSwapPrompt = null;
+      pendingDuelInvite = null;
+      if (!msg.player.activeDuelOpponentId) {
+        activeDuelHud = null;
+        duelBanner.hidden = true;
+        duelBanner.innerHTML = '';
+      }
       prefetchHeavyModalPanels();
       resetXpHudTracking(msg.player);
       updateHud();
@@ -3899,8 +3988,23 @@ network.subscribe((msg: ServerMessage) => {
               ...msg.self
             }
           : msg.self;
+      const mergedSnapshot: ZoneSnapshot =
+        msg.snapshotDelta && currentSnapshot && currentSnapshot.zoneId === msg.snapshot.zoneId
+          ? {
+              ...currentSnapshot,
+              ...msg.snapshot
+            }
+          : {
+              ...msg.snapshot,
+              zoneName: msg.snapshot.zoneName ?? currentMap?.name ?? '',
+              zoneSubtitle: msg.snapshot.zoneSubtitle ?? currentMap?.subtitle ?? '',
+              isSafeZone: msg.snapshot.isSafeZone ?? currentMap?.isSafeZone ?? false,
+              npcs: msg.snapshot.npcs ?? currentMap?.npcs ?? [],
+              portals: msg.snapshot.portals ?? currentMap?.portals ?? [],
+              resourceNodes: msg.snapshot.resourceNodes ?? currentSnapshot?.resourceNodes ?? currentMap?.resourceNodes ?? []
+            };
       selfPlayer = mergedSelf;
-      currentSnapshot = msg.snapshot;
+      currentSnapshot = mergedSnapshot;
       if (msg.parties !== undefined) currentParties = msg.parties;
       if (msg.guild !== undefined) currentGuild = msg.guild;
       if (msg.guildDirectory !== undefined) currentGuildDirectory = msg.guildDirectory;
@@ -3911,11 +4015,11 @@ network.subscribe((msg: ServerMessage) => {
       if (msg.activeTrade !== undefined) activeTrade = msg.activeTrade;
       const nextTradeId = activeTrade?.id ?? null;
       enforceOpenNpcServiceProximity();
-      if (actionPopoverPlayer && !msg.snapshot.players.some((p) => p.id === actionPopoverPlayer?.id)) {
+      if (actionPopoverPlayer && !mergedSnapshot.players.some((p) => p.id === actionPopoverPlayer?.id)) {
         hidePlayerActionPopover();
       }
-      renderer.setSnapshot(mergedSelf, msg.snapshot);
-      if (activeSignpostPortal && !msg.snapshot.portals.some((p) => p.id === activeSignpostPortal?.id)) {
+      renderer.setSnapshot(mergedSelf, mergedSnapshot);
+      if (activeSignpostPortal && !mergedSnapshot.portals.some((p) => p.id === activeSignpostPortal?.id)) {
         hideSignpostPopover();
       }
       updateHud();
@@ -3968,13 +4072,23 @@ network.subscribe((msg: ServerMessage) => {
           audio.playLevelUp();
           hapticNotify(true);
         } else if (e.kind === 'skillup') {
-          audio.playLevelUp();
-          hapticNotify(true);
+          if (e.color === '#a78bfa' && e.text?.startsWith('+')) {
+            audio.playRuneAttune(spatial);
+          } else {
+            audio.playLevelUp();
+            hapticNotify(true);
+          }
+        } else if (e.kind === 'miss') {
+          audio.playMiss(spatial);
         } else if (e.kind === 'crit') {
           audio.playHit(true, spatial);
           hapticTap(true);
         } else if (e.kind === 'damage') {
-          audio.playHit(false, spatial);
+          if (e.text?.startsWith('GLANCE')) {
+            audio.playGlance(spatial);
+          } else {
+            audio.playHit(false, spatial);
+          }
         } else if (e.kind === 'block') {
           audio.playShieldBlock(spatial);
           hapticTap(false);
@@ -4003,17 +4117,31 @@ network.subscribe((msg: ServerMessage) => {
         } else if (e.kind === 'splash') {
           audio.playSplash(spatial);
         } else if (e.kind === 'cook') {
-          audio.playCook(spatial);
+          if (e.color === '#f472b6') {
+            audio.playAnvilClang(spatial);
+          } else if (e.color === '#4ade80') {
+            audio.playAlchemyBrew(spatial);
+          } else {
+            audio.playCook(spatial);
+          }
         } else if (e.kind === 'warning') {
-          const isBossTelegraph =
-            (e.radius !== undefined && e.radius >= 2.2) ||
-            /boss|slam|enrage|meteor|nova|breath|cataclysm|phase/i.test(e.text ?? '');
-          if (isBossTelegraph) {
-            audio.playBossWarning(spatial);
+          if (/INTERRUPTED/i.test(e.text ?? '')) {
+            audio.playInterrupt(spatial);
+            hapticNotify(true);
+          } else if (/PHASE 2/i.test(e.text ?? '')) {
+            audio.playBossPhase2();
             hapticNotify(true);
           } else {
-            audio.playWarning(spatial);
-            hapticNotify(false);
+            const isBossTelegraph =
+              (e.radius !== undefined && e.radius >= 2.2) ||
+              /boss|slam|enrage|meteor|nova|breath|cataclysm|phase/i.test(e.text ?? '');
+            if (isBossTelegraph) {
+              audio.playBossWarning(spatial);
+              hapticNotify(true);
+            } else {
+              audio.playWarning(spatial);
+              hapticNotify(false);
+            }
           }
         }
       }
@@ -4935,6 +5063,7 @@ window.addEventListener('keydown', (ev) => {
       nextBinds[action] = key;
       customKeybinds = nextBinds;
       saveCustomKeybinds(customKeybinds);
+      syncKeybindHudHints();
       modalUiState.capturingKeybindAction = null;
       renderGameWindow('settings');
       showToast(`Shortcut updated to [${key.toUpperCase()}].`, 'success');
@@ -7106,13 +7235,26 @@ function buildModalContext(winId: ModalId): ModalContext {
     onChangeKeybind: (action: KeybindActionId, key: string) => {
       customKeybinds = { ...customKeybinds, [action]: key.toLowerCase() };
       saveCustomKeybinds(customKeybinds);
+      syncKeybindHudHints();
       if (openWindows.has('settings')) renderGameWindow('settings');
     },
     onResetKeybinds: () => {
       customKeybinds = { ...DEFAULT_KEYBINDS };
       saveCustomKeybinds(customKeybinds);
+      syncKeybindHudHints();
       if (openWindows.has('settings')) renderGameWindow('settings');
       showToast('Keyboard shortcuts reset to defaults.', 'info');
+    },
+    activeWaypointZoneId: renderer.getManualWaypoint(),
+    onSetWaypoint: (zoneId: string | null) => {
+      renderer.setManualWaypoint(zoneId);
+      if (openWindows.has('world_map')) renderGameWindow('world_map');
+      showToast(
+        zoneId
+          ? `Compass waypoint set to ${WORLD_MAP_ZONE_MAP[zoneId]?.name ?? zoneId}!`
+          : 'Compass waypoint cleared.',
+        'info'
+      );
     },
     onOpenModal: (nextModal: ModalId) => {
       openGameModal(nextModal);
@@ -7131,7 +7273,11 @@ function renderGameWindow(id: ModalId): void {
     win.bodyEl.contains(activeEl) &&
     (activeEl.id === 'quest-search-input' ||
       activeEl.id === 'bank-search-input' ||
-      activeEl.id === 'bag-search-input')
+      activeEl.id === 'bag-search-input' ||
+      activeEl.id === 'collection-search-input' ||
+      activeEl.id === 'bestiary-search-input' ||
+      activeEl.id === 'ge-search-input' ||
+      activeEl.id === 'ge-bo-search')
       ? activeEl.id
       : null;
   const focusedSearch = preservedSearchId
@@ -7251,8 +7397,167 @@ function formatBuffStatPills(b: ActiveBuff): string[] {
   if (b.hpRegenPerTick) pills.push(`+${b.hpRegenPerTick} HP / 2s`);
   if (b.mpRegenPerTick) pills.push(`+${b.mpRegenPerTick} MP / 2s`);
   if (b.dotDamagePerTick) pills.push(`-${b.dotDamagePerTick} HP / 2s`);
+  if (b.xpBonusPct) {
+    const xpPct = Math.round(b.xpBonusPct * 100);
+    pills.push(`${xpPct > 0 ? '+' : ''}${xpPct}% XP`);
+  }
   if (b.fortuneBonus) pills.push('2× Gold & Drop Luck');
   return pills;
+}
+
+interface TargetStatusPillSpec {
+  id: string;
+  glyph: string;
+  short: string;
+  name: string;
+  color: string;
+  bg: string;
+  secs?: number;
+  desc: string;
+}
+
+function buildTargetStatusPills(mon: MonsterState, serverNow: number): TargetStatusPillSpec[] {
+  const list: TargetStatusPillSpec[] = [];
+  if ((mon.bossPhase ?? 1) >= 2) {
+    list.push({
+      id: 'phase2',
+      glyph: '🔥',
+      short: 'P2',
+      name: 'Boss Phase 2 (Enraged)',
+      color: '#fb923c',
+      bg: 'rgba(154, 52, 18, 0.45)',
+      desc: 'Boss entered Phase 2! Faster attack cadence and summoned reinforcements.'
+    });
+  }
+  if ((mon.eliteShieldHp ?? 0) > 0) {
+    list.push({
+      id: 'ward',
+      glyph: '🛡',
+      short: `W:${mon.eliteShieldHp}`,
+      name: 'Arcane Ward Shield',
+      color: '#c084fc',
+      bg: 'rgba(88, 28, 135, 0.45)',
+      desc: `Protective ward absorbs ${mon.eliteShieldHp} damage before HP is reduced.`
+    });
+  }
+  if ((mon.vulnerableUntil ?? 0) > serverNow) {
+    list.push({
+      id: 'vuln',
+      glyph: '⚡',
+      short: '+25%',
+      name: 'Vulnerable (Interrupted)',
+      color: '#38bdf8',
+      bg: 'rgba(12, 74, 110, 0.5)',
+      secs: Math.max(1, Math.ceil((mon.vulnerableUntil! - serverNow) / 1000)),
+      desc: 'Channeled cast was interrupted! Takes +25% bonus damage from all hits.'
+    });
+  }
+  if ((mon.exposedUntil ?? 0) > serverNow) {
+    list.push({
+      id: 'exposed',
+      glyph: '◎',
+      short: 'MARK',
+      name: 'Exposed Weak Point',
+      color: '#facc15',
+      bg: 'rgba(113, 63, 18, 0.48)',
+      secs: Math.max(1, Math.ceil((mon.exposedUntil! - serverNow) / 1000)),
+      desc: 'Marked target takes +20% bonus damage from incoming attacks.'
+    });
+  }
+  if ((mon.chilledUntil ?? 0) > serverNow) {
+    list.push({
+      id: 'chill',
+      glyph: '❄',
+      short: 'ICE',
+      name: 'Chilled',
+      color: '#67e8f9',
+      bg: 'rgba(14, 116, 144, 0.44)',
+      secs: Math.max(1, Math.ceil((mon.chilledUntil! - serverNow) / 1000)),
+      desc: 'Slowed by frost. Vulnerable to Shatter & Thermal Shock elemental combos.'
+    });
+  }
+  if ((mon.burningUntil ?? 0) > serverNow) {
+    list.push({
+      id: 'burn',
+      glyph: '🜂',
+      short: 'BRN',
+      name: 'Burning',
+      color: '#f97316',
+      bg: 'rgba(154, 52, 18, 0.44)',
+      secs: Math.max(1, Math.ceil((mon.burningUntil! - serverNow) / 1000)),
+      desc: 'Engulfed in flames, suffering periodic fire damage over time.'
+    });
+  }
+  if ((mon.poisonedUntil ?? 0) > serverNow) {
+    list.push({
+      id: 'poison',
+      glyph: '☠',
+      short: 'PSN',
+      name: 'Poisoned',
+      color: '#4ade80',
+      bg: 'rgba(20, 83, 45, 0.48)',
+      secs: Math.max(1, Math.ceil((mon.poisonedUntil! - serverNow) / 1000)),
+      desc: 'Afflicted with venom, taking periodic poison damage over time.'
+    });
+  }
+  if ((mon.bleedingUntil ?? 0) > serverNow) {
+    list.push({
+      id: 'bleed',
+      glyph: '🩸',
+      short: 'BLD',
+      name: 'Bleeding',
+      color: '#fb7185',
+      bg: 'rgba(136, 19, 55, 0.48)',
+      secs: Math.max(1, Math.ceil((mon.bleedingUntil! - serverNow) / 1000)),
+      desc: 'Open wounds deal bleed damage over time and empower Rend combos.'
+    });
+  }
+  if ((mon.staggeredUntil ?? 0) > serverNow) {
+    list.push({
+      id: 'stagger',
+      glyph: '★',
+      short: 'STUN',
+      name: 'Staggered',
+      color: '#fde047',
+      bg: 'rgba(113, 63, 18, 0.46)',
+      secs: Math.max(1, Math.ceil((mon.staggeredUntil! - serverNow) / 1000)),
+      desc: 'Attack rhythm delayed by a heavy critical strike or interrupt.'
+    });
+  }
+  return list;
+}
+
+function renderTargetStatusPopover(statuses: TargetStatusPillSpec[]): void {
+  if (!inspectedTargetStatusId) {
+    if (!targetStatusPopover.hidden) {
+      targetStatusPopover.hidden = true;
+      targetStatusPopover.innerHTML = '';
+    }
+    return;
+  }
+  const spec = statuses.find((s) => s.id === inspectedTargetStatusId);
+  if (!spec) {
+    inspectedTargetStatusId = null;
+    targetStatusPopover.hidden = true;
+    targetStatusPopover.innerHTML = '';
+    return;
+  }
+  targetStatusPopover.hidden = false;
+  targetStatusPopover.className = 'buff-popover target-status-popover is-debuff';
+  targetStatusPopover.innerHTML = `
+    <div class="buff-pop-head">
+      <span class="buff-pop-icon" style="color:${spec.color}; background:${spec.bg}; border-color:${spec.color}88;">${spec.glyph}</span>
+      <div class="buff-pop-title-col">
+        <strong class="buff-pop-name">${escapeHudHtml(spec.name)}</strong>
+        <div class="buff-pop-badges">
+          <span class="buff-pop-kind kind-debuff">TARGET EFFECT</span>
+          ${spec.secs ? `<span class="buff-pop-timer">${spec.secs}s remaining</span>` : ''}
+        </div>
+      </div>
+      <button type="button" class="buff-pop-close" data-close-target-status-pop="1" aria-label="Close">✕</button>
+    </div>
+    <div class="buff-pop-desc">${escapeHudHtml(spec.desc)}</div>
+  `;
 }
 
 function renderStatusPopover(activeBuffs: ActiveBuff[], serverNow: number): void {
@@ -7330,6 +7635,14 @@ document.addEventListener('pointerdown', (ev) => {
       lastBuffSig = '';
       buffPopover.hidden = true;
       buffPopover.innerHTML = '';
+    }
+  }
+  if (inspectedTargetStatusId) {
+    if (!target || !targetStatusWrap.contains(target)) {
+      inspectedTargetStatusId = null;
+      lastTargetStatusSig = '';
+      targetStatusPopover.hidden = true;
+      targetStatusPopover.innerHTML = '';
     }
   }
   if (inspectedRealmEvent) {
@@ -8056,7 +8369,8 @@ function updateHud(): void {
   const hideSkillPill = !bestNode || skillingUi.isFishingActive() || skillingUi.isWoodcuttingActive();
   btnSkillNearby.hidden = hideSkillPill;
   if (bestNode && !hideSkillPill) {
-    skillNearbyLabel.textContent =
+    setTextIfChanged(
+      skillNearbyLabel,
       bestNode.kind === 'fishing_spot'
         ? 'Fish'
         : bestNode.kind === 'campfire'
@@ -8073,7 +8387,8 @@ function updateHud(): void {
                     ? 'Harvest Essence'
                     : bestNode.kind === 'ore_vein'
                       ? `Mine ${bestNode.name.split(' (')[0]}`
-                      : `Chop ${bestNode.name.split(' (')[0]}`;
+                      : `Chop ${bestNode.name.split(' (')[0]}`
+    );
   }
 
   // Contextual Nearby NPC Interact Pill ([T] Talk / Forge / Bank / Shop / Heal)
@@ -8137,9 +8452,9 @@ function updateHud(): void {
         npcNearbyBadge.innerHTML = pixelIconHtml(getNpcRoleIconKey(bestNpc.role), 'px-icon-sm');
       }
     }
-    npcNearbyLabel.textContent = `${roleVerb}: ${shortName}`;
+    setTextIfChanged(npcNearbyLabel, `${roleVerb}: ${shortName}`);
     btnNpcNearby.classList.toggle('npc-pill-quest', questMarker === 'turnin' || questMarker === 'available');
-    btnNpcNearby.title = `Interact with ${bestNpc.name} (T)`;
+    setTitleIfChanged(btnNpcNearby, `Interact with ${bestNpc.name} (T)`);
   }
 
   const nearbyLoot =
@@ -8151,9 +8466,12 @@ function updateHud(): void {
     btnLootNearby.classList.toggle('loot-pill-full', !canPickAny);
     const labelSpan = btnLootNearby.querySelector<HTMLSpanElement>('span:last-child');
     if (labelSpan) {
-      labelSpan.textContent = canPickAny
-        ? 'Grab Loot'
-        : `Bag Full (${selfPlayer.inventory.length}/${MAX_INVENTORY_SIZE})`;
+      setTextIfChanged(
+        labelSpan,
+        canPickAny
+          ? 'Grab Loot'
+          : `Bag Full (${selfPlayer.inventory.length}/${MAX_INVENTORY_SIZE})`
+      );
     }
   }
 
@@ -8192,13 +8510,11 @@ function updateHud(): void {
             ? 'star'
             : null;
     const snapNow = currentSnapshot?.serverTime ?? Date.now();
-    const phaseTag = targeted.bossPhase === 2 ? ' [P2]' : '';
-    const vulnTag = targeted.vulnerableUntil && targeted.vulnerableUntil > snapNow ? ' [VULN +25%]' : '';
     const targetLabel = targeted.isSuperior
-      ? `${targeted.name} [SUPERIOR]${vulnTag}`
+      ? `${targeted.name} [SUPERIOR]`
       : targeted.isTreasureGoblin
         ? targeted.name
-        : `${targeted.name}${affixNote}${phaseTag}${vulnTag}`;
+        : `${targeted.name}${affixNote}`;
     const targetNameSig = `${targetIconKey ?? ''}|${targetLabel}`;
     if (targetName.dataset.nameSig !== targetNameSig) {
       targetName.dataset.nameSig = targetNameSig;
@@ -8206,7 +8522,7 @@ function updateHud(): void {
         ? `${pixelIconHtml(targetIconKey, 'px-icon-xs')} ${escapeHudHtml(targetLabel)}`
         : escapeHudHtml(targetLabel);
     }
-    targetLevel.textContent = `Lv.${targeted.level}`;
+    setTextIfChanged(targetLevel, `Lv.${targeted.level}`);
     const aggroBadge = getMonsterAggroBadge(
       targeted,
       selfPlayer.id,
@@ -8215,22 +8531,67 @@ function updateHud(): void {
     );
     if (aggroBadge) {
       targetAggroTag.hidden = false;
-      targetAggroTag.textContent = aggroBadge.text;
-      targetAggroTag.title = aggroBadge.tooltip;
+      setTextIfChanged(targetAggroTag, aggroBadge.text);
+      if (targetAggroTag.title !== aggroBadge.tooltip) targetAggroTag.title = aggroBadge.tooltip;
       targetAggroTag.classList.toggle('is-self', aggroBadge.tone === 'self');
       targetAggroTag.classList.toggle('is-taunt', aggroBadge.tone === 'taunt');
       targetAggroTag.classList.toggle('is-other', aggroBadge.tone === 'other');
     } else {
       targetAggroTag.hidden = true;
-      targetAggroTag.textContent = '';
+      setTextIfChanged(targetAggroTag, '');
       targetAggroTag.removeAttribute('title');
       targetAggroTag.classList.remove('is-self', 'is-taunt', 'is-other');
     }
-    targetHpFill.style.width = `${Math.max(0, (targeted.hp / Math.max(1, targeted.maxHp)) * 100)}%`;
-    targetHpText.textContent =
+    setStyleWidthIfChanged(targetHpFill, `${Math.max(0, (targeted.hp / Math.max(1, targeted.maxHp)) * 100).toFixed(1)}%`);
+    setTextIfChanged(
+      targetHpText,
       (targeted.eliteShieldHp ?? 0) > 0
-        ? `${targeted.hp}/${targeted.maxHp} (+${targeted.eliteShieldHp} Ward)`
-        : `${targeted.hp} / ${targeted.maxHp}`;
+        ? `${targeted.hp}/${targeted.maxHp} (+${targeted.eliteShieldHp})`
+        : `${targeted.hp} / ${targeted.maxHp}`
+    );
+
+    // Compact tappable Target Status Strip (P2, Ward, Vulnerable, Exposed, Chill, Burn, Poison, Bleed, Stagger)
+    const targetStatuses = buildTargetStatusPills(targeted, snapNow);
+    if (targetStatuses.length === 0) {
+      if (!targetStatusWrap.hidden) {
+        targetStatusWrap.hidden = true;
+        targetStatusStrip.innerHTML = '';
+        targetStatusPopover.hidden = true;
+        targetStatusPopover.innerHTML = '';
+        inspectedTargetStatusId = null;
+        lastTargetStatusSig = '';
+      }
+    } else {
+      if (inspectedTargetStatusId && !targetStatuses.some((s) => s.id === inspectedTargetStatusId)) {
+        inspectedTargetStatusId = null;
+      }
+      const statusSig =
+        `${targeted.id}|${inspectedTargetStatusId ?? ''}|` +
+        targetStatuses.map((s) => `${s.id}:${s.short}:${s.secs ?? ''}`).join('|');
+      if (statusSig !== lastTargetStatusSig) {
+        lastTargetStatusSig = statusSig;
+        targetStatusWrap.hidden = false;
+        targetStatusStrip.innerHTML = targetStatuses
+          .map((s) => {
+            const isSel = inspectedTargetStatusId === s.id;
+            return `
+              <button
+                type="button"
+                class="target-status-pill${isSel ? ' is-selected' : ''}"
+                data-target-status-id="${s.id}"
+                style="--ts-color:${s.color}; --ts-bg:${s.bg};"
+                aria-label="${escapeHudHtml(s.name)}${s.secs ? ` (${s.secs}s)` : ''} — tap for details"
+                aria-expanded="${isSel ? 'true' : 'false'}"
+              >
+                <span class="target-status-glyph" aria-hidden="true">${s.glyph}</span>
+                <span class="target-status-short">${escapeHudHtml(s.short)}</span>
+                ${s.secs ? `<span class="target-status-secs">${s.secs}s</span>` : ''}
+              </button>`;
+          })
+          .join('');
+        renderTargetStatusPopover(targetStatuses);
+      }
+    }
 
     const tel = targeted.telegraph;
     if (tel && tel.triggersAt > snapNow) {
@@ -8240,10 +8601,13 @@ function updateHud(): void {
       const remSec = Math.max(0.1, (tel.triggersAt - snapNow) / 1000).toFixed(1);
       targetCastWrap.hidden = false;
       targetCastWrap.classList.toggle('is-interruptible', Boolean(tel.interruptible));
-      targetCastFill.style.width = `${pct.toFixed(1)}%`;
-      targetCastText.textContent = tel.interruptible
-        ? `⚡ INTERRUPT: ${tel.label || 'Casting'} · ${remSec}s`
-        : `${tel.label || 'Casting'} · ${remSec}s`;
+      setStyleWidthIfChanged(targetCastFill, `${pct.toFixed(1)}%`);
+      setTextIfChanged(
+        targetCastText,
+        tel.interruptible
+          ? `⚡ INTERRUPT: ${tel.label || 'Casting'} · ${remSec}s`
+          : `${tel.label || 'Casting'} · ${remSec}s`
+      );
     } else if (
       targeted.chargeState === 'windup' &&
       targeted.chargeWindupUntil &&
@@ -8256,8 +8620,8 @@ function updateHud(): void {
       const remSec = Math.max(0.1, (targeted.chargeWindupUntil - snapNow) / 1000).toFixed(1);
       targetCastWrap.hidden = false;
       targetCastWrap.classList.remove('is-interruptible');
-      targetCastFill.style.width = `${pct.toFixed(1)}%`;
-      targetCastText.textContent = `Charge · ${remSec}s`;
+      setStyleWidthIfChanged(targetCastFill, `${pct.toFixed(1)}%`);
+      setTextIfChanged(targetCastText, `Charge · ${remSec}s`);
     } else {
       targetCastWrap.hidden = true;
       targetCastWrap.classList.remove('is-interruptible');
@@ -8267,6 +8631,14 @@ function updateHud(): void {
     targetAggroTag.hidden = true;
     targetCastWrap.hidden = true;
     targetCastWrap.classList.remove('is-interruptible');
+    if (!targetStatusWrap.hidden) {
+      targetStatusWrap.hidden = true;
+      targetStatusStrip.innerHTML = '';
+      targetStatusPopover.hidden = true;
+      targetStatusPopover.innerHTML = '';
+      inspectedTargetStatusId = null;
+      lastTargetStatusSig = '';
+    }
   }
 
   const pq = currentSnapshot?.pq ?? null;
@@ -8275,68 +8647,84 @@ function updateHud(): void {
   if (pq) {
     pqBanner.hidden = false;
     btnLeavePq.hidden = false;
-    btnLeavePq.textContent = 'Leave PQ';
-    pqStageTitle.textContent = `${pq.name} • ${pq.stageTitle}`;
-    pqObjective.textContent = pq.runeHint ? `${pq.objectiveText} — ${pq.runeHint}` : pq.objectiveText;
+    lastTrialTitleSig = '';
+    setTextIfChanged(btnLeavePq, 'Leave PQ');
+    setTextIfChanged(pqStageTitle, `${pq.name} • ${pq.stageTitle}`);
+    setTextIfChanged(pqObjective, pq.runeHint ? `${pq.objectiveText} — ${pq.runeHint}` : pq.objectiveText);
     const msLeft = pq.bonusRoomActive && typeof pq.bonusTimeLeftMs === 'number' ? pq.bonusTimeLeftMs : pq.timeLeftMs;
     const totalSec = Math.ceil(msLeft / 1000);
     const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
     const sec = String(totalSec % 60).padStart(2, '0');
-    pqTimer.textContent = pq.bonusRoomActive ? `Bonus ${min}:${sec}` : `${min}:${sec}`;
-    pqProgressFill.style.width = `${Math.min(100, (pq.progress / Math.max(1, pq.goal)) * 100)}%`;
-    pqProgressText.textContent = `${pq.progress} / ${pq.goal}`;
+    setTextIfChanged(pqTimer, pq.bonusRoomActive ? `Bonus ${min}:${sec}` : `${min}:${sec}`);
+    setStyleWidthIfChanged(pqProgressFill, `${Math.min(100, (pq.progress / Math.max(1, pq.goal)) * 100)}%`);
+    setTextIfChanged(pqProgressText, `${pq.progress} / ${pq.goal}`);
   } else if (rift) {
     pqBanner.hidden = false;
     btnLeavePq.hidden = false;
-    btnLeavePq.textContent = 'Leave Rift';
-    pqStageTitle.textContent = `${rift.name} • ${rift.roomsCount} Chambers`;
-    pqObjective.textContent = rift.completed
-      ? 'Rift Guardian Slain! Collect loot — returning to Valenhold soon...'
-      : `Slay the Rift Guardian in the final chamber (Seed #${rift.seed})`;
+    lastTrialTitleSig = '';
+    setTextIfChanged(btnLeavePq, 'Leave Rift');
+    setTextIfChanged(pqStageTitle, `${rift.name} • ${rift.roomsCount} Chambers`);
+    setTextIfChanged(
+      pqObjective,
+      rift.completed
+        ? 'Rift Guardian Slain! Collect loot — returning to Valenhold soon...'
+        : `Slay the Rift Guardian in the final chamber (Seed #${rift.seed})`
+    );
     const totalSec = Math.ceil(rift.timeLeftMs / 1000);
     const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
     const sec = String(totalSec % 60).padStart(2, '0');
-    pqTimer.textContent = `${min}:${sec}`;
+    setTextIfChanged(pqTimer, `${min}:${sec}`);
     const pct = rift.bossDefeated
       ? 100
       : Math.min(95, (rift.kills / Math.max(1, rift.killsRequired)) * 100);
-    pqProgressFill.style.width = `${pct}%`;
-    pqProgressText.textContent = rift.bossDefeated
-      ? 'Guardian Slain ✓'
-      : `Kills ${rift.kills}/${rift.killsRequired} • Boss Alive`;
+    setStyleWidthIfChanged(pqProgressFill, `${pct}%`);
+    setTextIfChanged(
+      pqProgressText,
+      rift.bossDefeated
+        ? 'Guardian Slain ✓'
+        : `Kills ${rift.kills}/${rift.killsRequired} • Boss Alive`
+    );
   } else if (trial) {
     pqBanner.hidden = false;
     btnLeavePq.hidden = false;
-    btnLeavePq.textContent = 'Leave Trial';
+    setTextIfChanged(btnLeavePq, 'Leave Trial');
     const bossTag = trial.isBossWave ? ' • BOSS WAVE' : '';
     const modTag = trial.modifierId ? ` [${trial.modifierName}]` : '';
-    pqStageTitle.innerHTML = `${pixelIconHtml('sword_cross', 'px-icon-xs')} Endless Trial • Wave ${trial.wave}${escapeHudHtml(bossTag)}${escapeHudHtml(modTag)}`;
+    const trialTitleSig = `${trial.wave}|${bossTag}|${modTag}`;
+    if (trialTitleSig !== lastTrialTitleSig) {
+      lastTrialTitleSig = trialTitleSig;
+      hudTextCache.delete(pqStageTitle);
+      pqStageTitle.innerHTML = `${pixelIconHtml('sword_cross', 'px-icon-xs')} Endless Trial • Wave ${trial.wave}${escapeHudHtml(bossTag)}${escapeHudHtml(modTag)}`;
+    }
     if (trial.failed) {
-      pqObjective.textContent = `Time up! Best W${trial.bestWave} • Returning to town...`;
+      setTextIfChanged(pqObjective, `Time up! Best W${trial.bestWave} • Returning to town...`);
     } else if (trial.nextWaveInMs > 0) {
-      pqObjective.textContent = `Wave Cleared! Next wave in ${Math.max(1, Math.ceil(trial.nextWaveInMs / 1000))}s...`;
+      setTextIfChanged(pqObjective, `Wave Cleared! Next wave in ${Math.max(1, Math.ceil(trial.nextWaveInMs / 1000))}s...`);
     } else if (trial.modifierId) {
-      pqObjective.textContent = `${trial.modifierDesc} • Best W${trial.bestWave}`;
+      setTextIfChanged(pqObjective, `${trial.modifierDesc} • Best W${trial.bestWave}`);
     } else {
-      pqObjective.textContent = `Defeat foes! Boss every 3rd wave • Best W${trial.bestWave}`;
+      setTextIfChanged(pqObjective, `Defeat foes! Boss every 3rd wave • Best W${trial.bestWave}`);
     }
     const totalSec = Math.max(0, Math.ceil(trial.timeLeftMs / 1000));
     const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
     const sec = String(totalSec % 60).padStart(2, '0');
-    pqTimer.textContent = `${min}:${sec}`;
+    setTextIfChanged(pqTimer, `${min}:${sec}`);
     const killedInWave = Math.max(0, trial.enemiesTotal - trial.enemiesRemaining);
     const pct =
       trial.nextWaveInMs > 0
         ? 100
         : Math.min(100, (killedInWave / Math.max(1, trial.enemiesTotal)) * 100);
-    pqProgressFill.style.width = `${pct}%`;
-    pqProgressText.textContent =
+    setStyleWidthIfChanged(pqProgressFill, `${pct}%`);
+    setTextIfChanged(
+      pqProgressText,
       trial.nextWaveInMs > 0
         ? 'Cleared ✓'
-        : `${killedInWave} / ${trial.enemiesTotal}`;
+        : `${killedInWave} / ${trial.enemiesTotal}`
+    );
   } else {
     pqBanner.hidden = true;
     btnLeavePq.hidden = true;
+    lastTrialTitleSig = '';
   }
 
   updateDeathRecapOverlay();
@@ -8377,10 +8765,12 @@ function updateHud(): void {
       realmWbIcon.dataset.spriteKey = spriteKey;
       realmWbIcon.src = wbSrc;
     }
-    btnRealmWb.title =
+    setTitleIfChanged(
+      btnRealmWb,
       wb.state === 'upcoming'
         ? `World Boss Incoming: ${wb.bossName} (Tap for details)`
-        : `World Boss Active: ${wb.bossName} (Tap for details)`;
+        : `World Boss Active: ${wb.bossName} (Tap for details)`
+    );
   } else {
     btnRealmWb.hidden = true;
     btnRealmWb.classList.remove('is-active', 'is-open');
@@ -8397,7 +8787,7 @@ function updateHud(): void {
       realmBuffIcon.dataset.itemTpl = itemTplId;
       realmBuffIcon.src = getItemSpriteDataUrl(itemTplId);
     }
-    btnRealmBuff.title = `${miniEvent.name} (Tap for details)`;
+    setTitleIfChanged(btnRealmBuff, `${miniEvent.name} (Tap for details)`);
   } else {
     btnRealmBuff.hidden = true;
     btnRealmBuff.classList.remove('is-open');
@@ -8408,8 +8798,11 @@ function updateHud(): void {
     btnRealmMarket.hidden = false;
     btnRealmMarket.classList.toggle('is-open', inspectedRealmEvent === 'market');
     btnRealmMarket.setAttribute('aria-expanded', inspectedRealmEvent === 'market' ? 'true' : 'false');
-    realmMarketBadge.textContent = unreadMarketCount > 9 ? '9+' : String(unreadMarketCount);
-    btnRealmMarket.title = `${unreadMarketCount} unclaimed Grand Exchange ${unreadMarketCount === 1 ? 'payout' : 'payouts'} (Tap for details)`;
+    setTextIfChanged(realmMarketBadge, unreadMarketCount > 9 ? '9+' : String(unreadMarketCount));
+    setTitleIfChanged(
+      btnRealmMarket,
+      `${unreadMarketCount} unclaimed Grand Exchange ${unreadMarketCount === 1 ? 'payout' : 'payouts'} (Tap for details)`
+    );
   } else {
     btnRealmMarket.hidden = true;
     btnRealmMarket.classList.remove('is-open');
@@ -8455,7 +8848,7 @@ function updateHud(): void {
             : ''
         }
         <div class="realm-pop-footer">
-          <span class="realm-pop-reward">Shared loot &amp; Mythic Frost Stag chance</span>
+          <span class="realm-pop-reward">Shared loot &amp; Boss signature drops</span>
           <button type="button" class="btn-wb-map" data-open-realm-map="1" data-zone-id="${escapeHudHtml(wb.zoneId)}">Map</button>
         </div>
       `;
@@ -8630,10 +9023,16 @@ function updateHud(): void {
 
   btnBarSwap.hidden = bars.length <= 1;
   const activeBarCustomName = actionBarNames[activeBarIdx]?.trim() || '';
-  barSwapCount.textContent = activeBarCustomName ? activeBarCustomName.slice(0, 6) : `${activeBarIdx + 1}/${bars.length}`;
-  btnBarSwap.title = activeBarCustomName
-    ? `Action Bar ${activeBarIdx + 1}: ${activeBarCustomName} (Tap to switch)`
-    : `Action Bar ${activeBarIdx + 1}/${bars.length} (Tap to switch)`;
+  setTextIfChanged(
+    barSwapCount,
+    activeBarCustomName ? activeBarCustomName.slice(0, 6) : `${activeBarIdx + 1}/${bars.length}`
+  );
+  setTitleIfChanged(
+    btnBarSwap,
+    activeBarCustomName
+      ? `Action Bar ${activeBarIdx + 1}: ${activeBarCustomName} (Tap to switch)`
+      : `Action Bar ${activeBarIdx + 1}/${bars.length} (Tap to switch)`
+  );
 
   const now = currentSnapshot?.serverTime ?? Date.now();
   const spellSig = `${activeBarIdx}|${activeBar.join(',')}`;
@@ -8757,6 +9156,9 @@ function updateHud(): void {
     }
   }
 
+  const targetedInterruptible = Boolean(
+    targeted?.telegraph?.interruptible && targeted.telegraph.triggersAt > now
+  );
   for (const ref of spellSlotRefs) {
     if (!ref.entryId) continue;
     if (ref.entryId.startsWith('item:')) {
@@ -8764,7 +9166,7 @@ function updateHud(): void {
       const qty = getConsumableQuantity(selfPlayer, itemId);
       if (ref.costBadge) ref.costBadge.textContent = `×${qty}`;
       ref.btn.classList.toggle('on-cooldown', qty <= 0);
-      ref.btn.classList.remove('is-oom');
+      ref.btn.classList.remove('is-oom', 'is-interrupt-ready');
       ref.cd.hidden = true;
       continue;
     }
@@ -8772,8 +9174,13 @@ function updateHud(): void {
     const readyAt = selfPlayer.spellCooldowns[ref.entryId] ?? 0;
     const remMs = Math.max(0, readyAt - now);
     const onCd = remMs > 0;
+    const isOom = !onCd && Boolean(sp && selfPlayer.mp < sp.mpCost);
     ref.btn.classList.toggle('on-cooldown', onCd);
-    ref.btn.classList.toggle('is-oom', !onCd && Boolean(sp && selfPlayer.mp < sp.mpCost));
+    ref.btn.classList.toggle('is-oom', isOom);
+    ref.btn.classList.toggle(
+      'is-interrupt-ready',
+      targetedInterruptible && !onCd && !isOom && INTERRUPT_SPELL_IDS.has(ref.entryId)
+    );
     if (onCd) {
       ref.cd.hidden = false;
       ref.cd.textContent = (remMs / 1000).toFixed(1);

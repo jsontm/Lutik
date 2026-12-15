@@ -8,6 +8,7 @@ import {
   type ActiveSetSummary
 } from './items.js';
 import { MOUNT_DEFS } from './mounts.js';
+import { getActivePetPerk } from './pets.js';
 import { getEquippedSkillingTool, TOOL_SKILL_MAP } from './skilling.js';
 import {
   AP_PER_LEVEL,
@@ -19,6 +20,7 @@ import {
   getPlayerCoreStats,
   getPlayerJobTier,
   SP_PER_LEVEL,
+  SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL
 } from './skillTree.js';
 import { getEquippedBasicAttack } from './spells.js';
@@ -29,7 +31,8 @@ import type {
   ItemInstance,
   ItemTemplate,
   PlayerState,
-  SkillProgress
+  SkillProgress,
+  SubClassId
 } from './types.js';
 
 export interface DerivedCombatStats {
@@ -184,6 +187,7 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const totalCdr = Math.min(0.45, talents.cooldownReduction + setBonus.cooldownReduction);
   const cooldownMultiplier = Number((1 - totalCdr).toFixed(2));
 
+    const petPerk = getActivePetPerk(player);
   return {
     maxHp,
     maxMp,
@@ -202,7 +206,7 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     aoeRadiusBonus: talents.aoeRadiusBonus,
     lifeLeechOnCrit: talents.lifeLeechOnCrit,
     passiveHpRegen: apRegen + talents.passiveHpRegen,
-    moveSpeedBonus: talents.moveSpeedBonus + setBonus.moveSpeedBonus,
+    moveSpeedBonus: talents.moveSpeedBonus + setBonus.moveSpeedBonus + (petPerk?.moveSpeedBonus ?? 0),
     gatherXpMultiplier: Number((1 + setBonus.gatherXpBonus + guildBonus.gatherXpBonus).toFixed(2)),
     doubleGatherChance: setBonus.doubleGatherChance,
     activeSets: setBonus.sets,
@@ -214,7 +218,7 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
 
 export function getPlayerMoveSpeedMultiplier(
   player: Pick<PlayerState, 'buffs'> &
-    Partial<Pick<PlayerState, 'classId' | 'skillRanks' | 'subClass' | 'equipment' | 'activeMountId'>>,
+    Partial<Pick<PlayerState, 'classId' | 'skillRanks' | 'subClass' | 'equipment' | 'activeMountId' | 'activePetId'>>,
   nowMs = Date.now()
 ): number {
   let bonus = 0;
@@ -234,6 +238,10 @@ export function getPlayerMoveSpeedMultiplier(
   if (player.equipment) {
     bonus += computeActiveSetBonuses(player.equipment).moveSpeedBonus;
   }
+  if (player.activePetId) {
+    const petPerk = getActivePetPerk(player);
+    if (petPerk?.moveSpeedBonus) bonus += petPerk.moveSpeedBonus;
+  }
   if (player.activeMountId) {
     const mount = MOUNT_DEFS[player.activeMountId];
     if (mount) {
@@ -244,7 +252,7 @@ export function getPlayerMoveSpeedMultiplier(
 }
 
 export function getPlayerXpMultiplier(
-  player: Pick<PlayerState, 'buffs'>,
+  player: Pick<PlayerState, 'buffs'> & Partial<Pick<PlayerState, 'activePetId' | 'claimedDiaries'>>,
   nowMs = Date.now()
 ): number {
   let bonus = 0;
@@ -252,6 +260,9 @@ export function getPlayerXpMultiplier(
     if (buff.expiresAt > nowMs && buff.xpBonusPct) {
       bonus += buff.xpBonusPct;
     }
+  }
+  if (player.claimedDiaries?.includes('diary_heartland')) {
+    bonus += 0.06;
   }
   return Number((1 + Math.min(1.0, Math.max(0, bonus))).toFixed(2));
 }
@@ -451,12 +462,14 @@ export interface ItemEquipRequirementCheck {
   reasons: string[];
   isEquippable: boolean;
   requiredClass: ClassId | null;
+  requiredSubClass?: SubClassId | null;
   requiredJobTier: 0 | 1 | 2;
   minLevel: number;
   requiredSkill: { key: keyof PlayerState['skills']; label: string; level: number; have: number } | null;
   missingStats: Array<{ stat: CoreStatKey; need: number; have: number }>;
   classMet: boolean;
   jobMet: boolean;
+  subClassMet: boolean;
   levelMet: boolean;
   skillMet: boolean;
   statsMet: boolean;
@@ -464,7 +477,7 @@ export interface ItemEquipRequirementCheck {
 
 /**
  * Unified equip requirement checker used by both server validation and client UI tags/popups.
- * Evaluates class, job tier (Beginner/1st Job/2nd Job), character level, skilling tool level,
+ * Evaluates class, job tier (Beginner/1st Job/2nd Job), subclass, character level, skilling tool level,
  * and core stat requirements, returning every unmet reason clearly.
  */
 export function checkItemEquipRequirements(
@@ -492,6 +505,7 @@ export function checkItemEquipRequirements(
   const name = typeof itemOrTpl === 'string' ? (tpl?.name ?? templateId) : itemOrTpl.name;
   const classRestriction =
     typeof itemOrTpl === 'string' ? tpl?.classRestriction : (itemOrTpl.classRestriction ?? tpl?.classRestriction);
+  const subClassRestriction = tpl?.subClassRestriction ?? null;
   const minLevel = Math.max(
     1,
     typeof itemOrTpl === 'string' ? (tpl?.minLevel ?? 1) : (itemOrTpl.minLevel ?? tpl?.minLevel ?? 1)
@@ -504,7 +518,7 @@ export function checkItemEquipRequirements(
     kind,
     slot,
     classRestriction,
-    requiredJobTier: rawReqJobTier
+    requiredJobTier: subClassRestriction ? 2 : rawReqJobTier
   });
 
   const isEquippable = (kind === 'equipment' || kind === 'tool') && Boolean(slot);
@@ -525,6 +539,12 @@ export function checkItemEquipRequirements(
         ? `Requires 1st Job (${jobClassName}, Lv.${FIRST_JOB_UNLOCK_LEVEL}) — advance in Menu → Jobs.`
         : `Requires 2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL}) — specialize in Menu → Jobs.`
     );
+  }
+
+  const subClassMet = !subClassRestriction || player.subClass === subClassRestriction;
+  if (isEquippable && jobMet && !subClassMet && subClassRestriction) {
+    const subName = SUBCLASS_DEFS[subClassRestriction]?.name ?? subClassRestriction;
+    reasons.push(`Requires ${subName} 2nd Job specialization to equip ${name}.`);
   }
 
   const levelMet = kind !== 'equipment' || player.level >= minLevel;
@@ -560,12 +580,14 @@ export function checkItemEquipRequirements(
     reasons,
     isEquippable,
     requiredClass: classRestriction ?? null,
+    requiredSubClass: subClassRestriction,
     requiredJobTier,
     minLevel,
     requiredSkill,
     missingStats: statCheck.missing,
     classMet,
     jobMet,
+    subClassMet,
     levelMet,
     skillMet,
     statsMet

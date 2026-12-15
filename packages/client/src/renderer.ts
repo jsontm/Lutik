@@ -1,5 +1,6 @@
 import {
   CLASS_DEFS,
+  computePlayerStats,
   DAMAGE_SKINS,
   distanceToPortal,
   ELITE_AFFIX_META,
@@ -15,7 +16,6 @@ import {
   hasQuestUnlock,
   ZONE_METADATA,
   isBoxWalkable,
-  isValenholdTutorialStep,
   meetsLootRarityFilter,
   MINING_ORE_TIERS,
   MOUNT_DEFS,
@@ -23,7 +23,6 @@ import {
   PLAYER_SPEED_TILES_PER_SEC,
   RARITY_TABLE,
   SPELLS,
-  TUTORIAL_TOWN_STOP_BY_STEP,
   WORLD_MAP_ZONE_MAP,
   type ChatMessage,
   type CombatEffectEvent,
@@ -50,9 +49,10 @@ import { equipmentMapToAppearance, getCharacterSprite, type CharacterPose } from
 import { getItemSpriteCanvas } from './itemSprites';
 import { computeMinimapScale, computeOffscreenCompassPointer } from './layoutMode';
 import { getEmoteSpriteCanvas, getMountSeatLayout, getMountSpriteCanvas } from './mountSprites';
+import { resolveActiveNavigationBeacon, type NavigationBeacon } from './navigation';
 import { getPetSpriteCanvas } from './petSprites';
 import { hash2d } from './pixelArt';
-import { INTERIOR_PROPS, VALENHOLD_BUILDINGS, VALENHOLD_PROPS } from './scenery';
+import { INTERIOR_PROPS, VALENHOLD_BUILDINGS, VALENHOLD_PROPS, type WorldPropPlacement } from './scenery';
 import type { SpriteAtlas } from './sprites';
 import type { EdgeOverlaySet } from './tiles';
 import { getNpcRoleIconKey, getPixelIconCanvas, type PixelIconKey } from './ui/pixelIcons';
@@ -136,6 +136,36 @@ export type TapPickResult =
 
 const ZOOM_STEPS = [1.0, 1.25, 0.82];
 
+const VALENHOLD_PATROL_LOOPS: ReadonlyArray<{
+  waypoints: ReadonlyArray<readonly [number, number]>;
+  periodMs: number;
+  phaseOffset: number;
+  cloak: string;
+}> = [
+  {
+    waypoints: [
+      [18.4, 13.4],
+      [25.6, 13.4],
+      [25.6, 18.6],
+      [18.4, 18.6]
+    ],
+    periodMs: 26_000,
+    phaseOffset: 0,
+    cloak: '#b91c1c'
+  },
+  {
+    waypoints: [
+      [6.4, 13.2],
+      [12.8, 13.2],
+      [12.8, 17.6],
+      [6.4, 17.6]
+    ],
+    periodMs: 22_000,
+    phaseOffset: 0.45,
+    cloak: '#1d4ed8'
+  }
+];
+
 export class WorldRenderer {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly smoothPos = new Map<string, VisualPos>();
@@ -158,7 +188,10 @@ export class WorldRenderer {
   private dummyLastHitAt = 0;
   private ambientParticles: AmbientBiomeParticle[] = [];
   private ambientZoneId = '';
-  private exploredRiftTiles = new Set<string>();
+  private exploredRiftMask: Uint8Array | null = null;
+  private exploredRiftCount = 0;
+  private exploredRiftLastPx = -999;
+  private exploredRiftLastPy = -999;
   private exploredRiftZoneId = '';
   private camX = 0;
   private camY = 0;
@@ -189,6 +222,7 @@ export class WorldRenderer {
   } | null = null;
   private localFacing: 'left' | 'right' | null = null;
   private facingCandidateId: string | null = null;
+  private manualWaypointZoneId: string | null = null;
   private selectedSignpostPortalId: string | null = null;
   private lastCanvasLeft = 0;
   private lastCanvasTop = 0;
@@ -401,12 +435,7 @@ export class WorldRenderer {
     if (!this.self || !this.snapshot) return null;
     const pos = this.smoothPos.get(this.self.id) ?? { x: this.self.x, y: this.self.y };
     const { aimX, aimY } = this.getAimVector();
-    const clsDef = CLASS_DEFS[this.self.classId];
-    const range = getEquippedSkillingTool(this.self)
-      ? 1.55
-      : getPlayerJobTier(this.self) === 0
-        ? clsDef.beginnerAttackRange
-        : clsDef.attackRange;
+    const range = computePlayerStats(this.self, this.snapshot?.serverTime).attackRange;
     return findFacingTargetMonster(pos.x, pos.y, aimX, aimY, this.snapshot.monsters, range);
   }
 
@@ -521,7 +550,12 @@ export class WorldRenderer {
     this.camInitialized = true;
     this.smoothPos.clear();
     this.monsterMoveSpeed.clear();
+    this.petTrailPos.clear();
+    this.petReactions.clear();
+    this.playerIdleState.clear();
     this.locomotion.clear();
+    this.exploredRiftLastPx = -999;
+    this.exploredRiftLastPy = -999;
     this.trails.length = 0;
     this.localStickVx = 0;
     this.localStickVy = 0;
@@ -1094,7 +1128,7 @@ export class WorldRenderer {
 
     // 2. Animated Torch / Crystal Light Pools (frustum-culled cached glow sprites — zero per-frame gradient allocations!)
     const dayNightNightWeight = this.getOutdoorNightWeight();
-    const groundProps = isValenhold ? VALENHOLD_PROPS : INTERIOR_PROPS[this.map.id];
+    const groundProps = this.getMapProps();
     if (groundProps) {
       const viewMinX = this.camX - viewW / 2;
       const viewMaxX = this.camX + viewW / 2;
@@ -1180,19 +1214,17 @@ export class WorldRenderer {
         const readyToSail = !this.self?.tutorial || this.self.tutorial.step === 'depart' || this.self.tutorial.completed;
         if (readyToSail) {
           ctx.save();
-          const deckGrad = ctx.createRadialGradient(
-            rx + rw * 0.45,
-            ry + rh * 0.5 + boatBobPx,
-            4,
-            rx + rw * 0.45,
-            ry + rh * 0.5 + boatBobPx,
-            Math.max(rw, rh) * 0.72
-          );
-          deckGrad.addColorStop(0, `rgba(254, 240, 138, ${(0.36 * pulse).toFixed(3)})`);
-          deckGrad.addColorStop(0.65, `rgba(251, 191, 36, ${(0.14 * pulse).toFixed(3)})`);
-          deckGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
-          ctx.fillStyle = deckGrad;
-          ctx.fillRect(rx - 4, ry - 4 + boatBobPx, rw + 8, rh + 8);
+          const deckGlow = this.getGlowSprite('boat_deck_glow', [
+            [0, 'rgba(254, 240, 138, 0.36)'],
+            [0.65, 'rgba(251, 191, 36, 0.14)'],
+            [1, 'rgba(251, 191, 36, 0)']
+          ]);
+          const glowR = Math.max(rw, rh) * 0.72;
+          const gcx = rx + rw * 0.45;
+          const gcy = ry + rh * 0.5 + boatBobPx;
+          ctx.globalAlpha = pulse;
+          ctx.drawImage(deckGlow, gcx - glowR, gcy - glowR, glowR * 2, glowR * 2);
+          ctx.globalAlpha = 1;
           for (let i = 0; i < 6; i++) {
             const ph = (now * 0.00075 + i * 0.17) % 1;
             const mx = rx + rw * (0.14 + i * 0.14) + Math.sin(now * 0.003 + i * 2) * 3;
@@ -1388,45 +1420,49 @@ export class WorldRenderer {
       ctx.restore();
     }
 
-    // Starfall Isle & Valenhold Town Tour — Pulsing ground beacons + bobbing chevron for the active tutorial objective
-    if (this.self?.tutorial && !this.self.tutorial.completed) {
-      const step = this.self.tutorial.step;
+    // Universal World Navigation & Tutorial Beacons — Pulsing ground rings + bobbing chevron
+    {
       const beacons: Array<{ x: number; y: number; color: string }> = [];
-      if (this.map.id === 'tutorial_island') {
-        if (step === 'attack' || step === 'ability_combat') {
-          let bestMon = null as (typeof this.snapshot.monsters)[number] | null;
-          let bestDist = Infinity;
-          for (const m of this.snapshot.monsters) {
-            if (m.hp <= 0) continue;
-            if (step === 'attack' && !m.isTrainingDummy) continue;
-            const d = Math.hypot(m.x - selfPos.x, m.y - selfPos.y);
-            if (d < bestDist) {
-              bestDist = d;
-              bestMon = m;
+      if (this.self?.tutorial && !this.self.tutorial.completed) {
+        const step = this.self.tutorial.step;
+        if (this.map.id === 'tutorial_island') {
+          if (step === 'attack' || step === 'ability_combat') {
+            let bestMon = null as (typeof this.snapshot.monsters)[number] | null;
+            let bestDist = Infinity;
+            for (const m of this.snapshot.monsters) {
+              if (m.hp <= 0) continue;
+              if (step === 'attack' && !m.isTrainingDummy) continue;
+              const d = Math.hypot(m.x - selfPos.x, m.y - selfPos.y);
+              if (d < bestDist) {
+                bestDist = d;
+                bestMon = m;
+              }
             }
-          }
-          if (bestMon) {
-            beacons.push({ x: bestMon.x, y: bestMon.y, color: step === 'ability_combat' ? '#38bdf8' : '#fde047' });
-          }
-        } else if (step === 'gather') {
-          for (const node of this.snapshot.resourceNodes) {
-            if (node.depletedUntil <= this.snapshot.serverTime) {
-              beacons.push({ x: node.x, y: node.y, color: '#4ade80' });
+            if (bestMon) {
+              beacons.push({ x: bestMon.x, y: bestMon.y, color: step === 'ability_combat' ? '#38bdf8' : '#fde047' });
             }
-          }
-        } else if (step === 'depart') {
-          for (const p of this.snapshot.portals) {
-            beacons.push({
-              x: p.style === 'boat' ? p.x + 0.5 : p.x,
-              y: p.style === 'boat' ? p.y + 0.45 : p.y,
-              color: '#fde047'
-            });
+          } else if (step === 'gather') {
+            for (const node of this.snapshot.resourceNodes) {
+              if (node.depletedUntil <= this.snapshot.serverTime) {
+                beacons.push({ x: node.x, y: node.y, color: '#4ade80' });
+              }
+            }
+          } else if (step === 'depart') {
+            for (const p of this.snapshot.portals) {
+              beacons.push({
+                x: p.style === 'boat' ? p.x + 0.5 : p.x,
+                y: p.style === 'boat' ? p.y + 0.45 : p.y,
+                color: '#fde047'
+              });
+            }
           }
         }
-      } else if (isValenholdTutorialStep(step)) {
-        const townBeacon = this.getValenholdTourBeacon();
-        if (townBeacon) {
-          beacons.push({ x: townBeacon.x, y: townBeacon.y, color: townBeacon.color });
+      }
+
+      if (beacons.length === 0) {
+        const activeNav = this.getActiveNavigationBeacon();
+        if (activeNav) {
+          beacons.push({ x: activeNav.x, y: activeNav.y, color: activeNav.color });
         }
       }
 
@@ -1579,15 +1615,38 @@ export class WorldRenderer {
         }
         ctx.restore();
 
+        if (tg.interruptible) {
+          const intPulse = 0.55 + 0.45 * Math.sin(now / 110);
+          const monVp = this.smoothPos.get(mon.id) ?? { x: mon.x, y: mon.y };
+          const monCx = (monVp.x + 0.5) * ts;
+          const monCy = (monVp.y + 0.5) * ts;
+          ctx.save();
+          ctx.strokeStyle = `rgba(56, 189, 248, ${(0.72 + intPulse * 0.28).toFixed(2)})`;
+          ctx.lineWidth = 3;
+          ctx.setLineDash([7, 5]);
+          ctx.lineDashOffset = -(now / 18) % 24;
+          if (shape === 'circle' || shape === 'ring') {
+            ctx.beginPath();
+            ctx.arc(cx, cy, radiusPx + 4.5, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.beginPath();
+          ctx.arc(monCx, monCy, ts * (0.68 + intPulse * 0.08), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+
         if (tg.label) {
           const labelY = shape === 'ring' ? cy - (tg.innerRadius ?? 1.5) * ts * 0.45 : cy - radiusPx * 0.55;
-          const hint = shape === 'ring' ? `${tg.label} (Safe Center!)` : tg.label;
+          const baseHint = shape === 'ring' ? `${tg.label} (Safe Center!)` : tg.label;
+          const hint = tg.interruptible ? `⚡ INTERRUPT! ${baseHint}` : baseHint;
           this.drawWorldLabel(
             ctx,
             hint,
             cx,
             labelY,
-            remainingMs < 260 ? '#ffffff' : '#ffd08a',
+            remainingMs < 260 ? '#ffffff' : tg.interruptible ? '#7dd3fc' : '#ffd08a',
             getPixelIconCanvas('warning')
           );
         }
@@ -1743,7 +1802,18 @@ export class WorldRenderer {
 
     // Ground Loot with Unique Item Pixel Sprites & Diablo-Style Legendary Loot Beams
     const minLootRarity = this.self?.lootSettings?.minLootRarity;
+    const lootLabels: Array<{
+      text: string;
+      x: number;
+      y: number;
+      color: string;
+      icon: HTMLCanvasElement | null;
+      priority: number;
+    }> = [];
     for (const loot of this.snapshot.loot) {
+      if (loot.x < minTileX - 2 || loot.x > maxTileX + 2 || loot.y < minTileY - 2 || loot.y > maxTileY + 2) {
+        continue;
+      }
       if (loot.item && !meetsLootRarityFilter(loot.item.rarity, minLootRarity)) {
         continue;
       }
@@ -1857,9 +1927,33 @@ export class WorldRenderer {
             : loot.rarity === 'epic'
               ? getPixelIconCanvas('sparkle')
               : null;
-        this.drawWorldLabel(ctx, loot.item.name, cx, cy - drawSize * 0.58 - 4 + bob * 0.4, color, rarityIcon);
+        const priority =
+          loot.rarity === 'mythic'
+            ? 5
+            : loot.rarity === 'epic'
+              ? 4
+              : loot.rarity === 'rare'
+                ? 3
+                : loot.rarity === 'uncommon'
+                  ? 2
+                  : 1;
+        lootLabels.push({
+          text: loot.item.name,
+          x: cx,
+          y: cy - drawSize * 0.58 - 4 + bob * 0.4,
+          color,
+          icon: rarityIcon,
+          priority
+        });
       } else if (loot.gold) {
-        this.drawWorldLabel(ctx, `${loot.gold}g`, cx, cy - drawSize * 0.52 - 3, '#ffd54f');
+        lootLabels.push({
+          text: `${loot.gold}g`,
+          x: cx,
+          y: cy - drawSize * 0.52 - 3,
+          color: '#ffd54f',
+          icon: null,
+          priority: 0
+        });
       }
     }
 
@@ -1891,6 +1985,34 @@ export class WorldRenderer {
     const yItems: DepthDrawItem[] = [];
     const labelDraws: Array<() => void> = [];
     const bubbleDraws: Array<() => void> = [];
+
+    // De-overlap stacked ground loot labels so nearby drops never collide visually
+    if (lootLabels.length > 0) {
+      lootLabels.sort((a, b) => b.priority - a.priority || b.y - a.y);
+      const placed: Array<{ x: number; y: number }> = [];
+      for (const ll of lootLabels) {
+        let ly = ll.y;
+        for (let pass = 0; pass < 6; pass++) {
+          let bumped = false;
+          for (const prev of placed) {
+            if (Math.abs(ll.x - prev.x) < 84 && Math.abs(ly - prev.y) < 15) {
+              ly = prev.y - 15;
+              bumped = true;
+            }
+          }
+          if (!bumped) break;
+        }
+        placed.push({ x: ll.x, y: ly });
+        const drawX = ll.x;
+        const drawY = ly;
+        const drawText = ll.text;
+        const drawColor = ll.color;
+        const drawIcon = ll.icon;
+        labelDraws.push(() => {
+          this.drawWorldLabel(ctx, drawText, drawX, drawY, drawColor, drawIcon);
+        });
+      }
+    }
 
     // Tall 32x40 lush trees with gnarled roots
     for (let y = minTileY; y <= maxTileY; y++) {
@@ -1978,36 +2100,7 @@ export class WorldRenderer {
       });
 
       // Ambient patrolling Valenhold Town Guards walking peaceful loops around Fountain Plaza & Royal Bank Square
-      const patrolLoops: Array<{
-        waypoints: Array<[number, number]>;
-        periodMs: number;
-        phaseOffset: number;
-        cloak: string;
-      }> = [
-        {
-          waypoints: [
-            [18.4, 13.4],
-            [25.6, 13.4],
-            [25.6, 18.6],
-            [18.4, 18.6]
-          ],
-          periodMs: 26_000,
-          phaseOffset: 0,
-          cloak: '#b91c1c'
-        },
-        {
-          waypoints: [
-            [6.4, 13.2],
-            [12.8, 13.2],
-            [12.8, 17.6],
-            [6.4, 17.6]
-          ],
-          periodMs: 22_000,
-          phaseOffset: 0.45,
-          cloak: '#1d4ed8'
-        }
-      ];
-      for (const patrol of patrolLoops) {
+      for (const patrol of VALENHOLD_PATROL_LOOPS) {
         const pts = patrol.waypoints;
         const tNorm = ((now / patrol.periodMs + patrol.phaseOffset) % 1) * pts.length;
         const segIdx = Math.floor(tNorm) % pts.length;
@@ -2018,6 +2111,9 @@ export class WorldRenderer {
         const moveT = segT < 0.12 ? 0 : (segT - 0.12) / 0.88;
         const gx = p0[0] + (p1[0] - p0[0]) * moveT;
         const gy = p0[1] + (p1[1] - p0[1]) * moveT;
+        if (gx < minTileX - 2 || gx > maxTileX + 2 || gy < minTileY - 2 || gy > maxTileY + 2) {
+          continue;
+        }
         const isWalking = segT >= 0.12;
         const facingLeft = p1[0] < p0[0] - 0.05;
         yItems.push({
@@ -2090,10 +2186,13 @@ export class WorldRenderer {
       });
     }
 
-    const standingProps = isValenhold ? VALENHOLD_PROPS : INTERIOR_PROPS[this.map.id];
+    const standingProps = this.getMapProps();
     if (standingProps) {
       for (const prop of standingProps) {
         if (prop.groundLayer) continue;
+        if (prop.x < minTileX - 2 || prop.x > maxTileX + 2 || prop.y < minTileY - 2 || prop.y > maxTileY + 2) {
+          continue;
+        }
         const img =
           prop.kind === 'brazier'
             ? sceneryAtlas.brazierFrames[brazierFrame]
@@ -2455,6 +2554,9 @@ export class WorldRenderer {
         ? this.snapshot.miniEvent
         : null;
     for (const node of this.snapshot.resourceNodes ?? []) {
+      if (node.x < minTileX - 2 || node.x > maxTileX + 2 || node.y < minTileY - 2 || node.y > maxTileY + 2) {
+        continue;
+      }
       const cx = (node.x + 0.5) * ts;
       const cy = (node.y + 0.5) * ts;
 
@@ -2522,20 +2624,18 @@ export class WorldRenderer {
         });
       } else if (node.kind === 'campfire') {
         const fireImg = this.atlas.objects.get(`campfire_${campfireFrame}`);
+        const campfireGlow = this.getGlowSprite('campfire_glow', [
+          [0, 'rgba(255, 162, 64, 0.34)'],
+          [0.55, 'rgba(255, 110, 32, 0.12)'],
+          [1, 'rgba(0, 0, 0, 0)']
+        ]);
         yItems.push({
           sortY: (node.y + 0.94) * ts,
           draw: () => {
             // Warm flickering firelight pool on the ground
             const flicker = 0.85 + 0.15 * Math.sin(now / 110 + node.x);
             const glowR = ts * 1.15 * flicker;
-            const grad = ctx.createRadialGradient(cx, cy + ts * 0.1, 4, cx, cy + ts * 0.1, glowR);
-            grad.addColorStop(0, 'rgba(255, 162, 64, 0.34)');
-            grad.addColorStop(0.55, 'rgba(255, 110, 32, 0.12)');
-            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(cx, cy + ts * 0.1, glowR, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.drawImage(campfireGlow, cx - glowR, cy + ts * 0.1 - glowR, glowR * 2, glowR * 2);
 
             this.drawShadow(ctx, cx, (node.y + 0.92) * ts, ts * 0.34);
             if (fireImg) {
@@ -2564,9 +2664,11 @@ export class WorldRenderer {
             ? 'tree_birch'
             : node.tierId === 'willow_tree'
               ? 'tree_willow'
-              : node.tierId === 'elderwood_tree' || node.tierId === 'ashen_tree'
-                ? 'tree_elderwood'
-                : 'tree_oak';
+              : node.tierId === 'ashen_tree'
+                ? 'tree_ashen'
+                : node.tierId === 'elderwood_tree'
+                  ? 'tree_elderwood'
+                  : 'tree_oak';
         const spriteImg = this.atlas.objects.get(isDepleted ? 'tree_stump' : speciesKey);
         const labelColor =
           node.tierId === 'ashen_tree'
@@ -2692,6 +2794,11 @@ export class WorldRenderer {
           }
         });
       } else if (node.kind === 'anvil') {
+        const anvilGlow = this.getGlowSprite('anvil_glow', [
+          [0, 'rgba(251, 146, 60, 0.38)'],
+          [0.55, 'rgba(239, 68, 68, 0.14)'],
+          [1, 'rgba(0, 0, 0, 0)']
+        ]);
         yItems.push({
           sortY: (node.y + 0.95) * ts,
           draw: () => {
@@ -2699,14 +2806,7 @@ export class WorldRenderer {
             // Warm glowing smelter forge aura on ground
             const flicker = 0.85 + 0.15 * Math.sin(now / 120 + node.x);
             const glowR = ts * 1.15 * flicker;
-            const grad = ctx.createRadialGradient(cx, cy + ts * 0.05, 4, cx, cy + ts * 0.05, glowR);
-            grad.addColorStop(0, 'rgba(251, 146, 60, 0.38)');
-            grad.addColorStop(0.55, 'rgba(239, 68, 68, 0.14)');
-            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(cx, cy + ts * 0.05, glowR, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.drawImage(anvilGlow, cx - glowR, cy + ts * 0.05 - glowR, glowR * 2, glowR * 2);
 
             this.drawShadow(ctx, cx, (node.y + 0.92) * ts, ts * 0.38);
 
@@ -2799,19 +2899,18 @@ export class WorldRenderer {
           }
         });
       } else if (node.kind === 'cauldron') {
+        const cauldronGlow = this.getGlowSprite('cauldron_glow', [
+          [0, 'rgba(74, 222, 128, 0.36)'],
+          [0.6, 'rgba(34, 197, 94, 0.12)'],
+          [1, 'rgba(0, 0, 0, 0)']
+        ]);
         yItems.push({
           sortY: (node.y + 0.94) * ts,
           draw: () => {
             ctx.save();
             const pulse = 0.84 + 0.16 * Math.sin(now / 180 + node.x);
-            const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, ts * 1.0 * pulse);
-            grad.addColorStop(0, 'rgba(74, 222, 128, 0.36)');
-            grad.addColorStop(0.6, 'rgba(34, 197, 94, 0.12)');
-            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(cx, cy, ts * 1.0 * pulse, 0, Math.PI * 2);
-            ctx.fill();
+            const r = ts * 1.0 * pulse;
+            ctx.drawImage(cauldronGlow, cx - r, cy - r, r * 2, r * 2);
 
             this.drawShadow(ctx, cx, (node.y + 0.92) * ts, ts * 0.34);
             // Cast-iron alchemist cauldron pot
@@ -2888,19 +2987,18 @@ export class WorldRenderer {
           }
         });
       } else if (node.kind === 'rune_altar') {
+        const altarGlow = this.getGlowSprite('rune_altar_glow', [
+          [0, 'rgba(167, 139, 250, 0.42)'],
+          [0.55, 'rgba(56, 189, 248, 0.14)'],
+          [1, 'rgba(0, 0, 0, 0)']
+        ]);
         yItems.push({
           sortY: (node.y + 0.95) * ts,
           draw: () => {
             ctx.save();
             const pulse = 0.86 + 0.14 * Math.sin(now / 240 + node.x);
-            const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, ts * 1.1 * pulse);
-            grad.addColorStop(0, 'rgba(167, 139, 250, 0.42)');
-            grad.addColorStop(0.55, 'rgba(56, 189, 248, 0.14)');
-            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(cx, cy, ts * 1.1 * pulse, 0, Math.PI * 2);
-            ctx.fill();
+            const r = ts * 1.1 * pulse;
+            ctx.drawImage(altarGlow, cx - r, cy - r, r * 2, r * 2);
 
             this.drawShadow(ctx, cx, (node.y + 0.92) * ts, ts * 0.4);
             // Stepped Runic Altar pedestal
@@ -2930,6 +3028,9 @@ export class WorldRenderer {
 
     // NPCs (32x32 grounded flush onto their shadow, each with a bespoke 16-bit pixel role badge!)
     for (const npc of this.snapshot.npcs) {
+      if (npc.x < minTileX - 2 || npc.x > maxTileX + 2 || npc.y < minTileY - 2 || npc.y > maxTileY + 2) {
+        continue;
+      }
       const x = npc.x * ts;
       const y = npc.y * ts;
       const img = this.atlas.npcs.get(npc.sprite);
@@ -2983,12 +3084,7 @@ export class WorldRenderer {
 
     // Determine closest live enemy in the player's current facing cone for the targeting chevron & Auto-Attack button
     const selfAim = this.getAimVector();
-    const selfClsDef = CLASS_DEFS[this.self.classId];
-    const selfClassRange = getEquippedSkillingTool(this.self)
-      ? 1.55
-      : getPlayerJobTier(this.self) === 0
-        ? selfClsDef.beginnerAttackRange
-        : selfClsDef.attackRange;
+    const selfClassRange = computePlayerStats(this.self, this.snapshot?.serverTime).attackRange;
     const facingCandidate = findFacingTargetMonster(
       selfPos.x,
       selfPos.y,
@@ -3045,21 +3141,16 @@ export class WorldRenderer {
       let spriteKey = mon.sprite;
       if (mon.sprite === 'boar' && isCharging) {
         spriteKey = 'boar_charge';
-      } else if (mon.sprite === 'wolf' && isAttackAnim && attackStyle === 'melee') {
-        spriteKey = 'wolf_attack';
-      } else if (mon.sprite === 'skeleton' && isAttackAnim && attackStyle === 'melee') {
-        spriteKey = 'skeleton_attack';
-      } else if (mon.sprite === 'skeleton_sword' && isAttackAnim && attackStyle === 'melee') {
-        spriteKey = 'skeleton_sword_attack';
-      } else if (mon.sprite === 'goblin_melee' && isAttackAnim && attackStyle === 'melee') {
-        spriteKey = 'goblin_melee_attack';
-      } else if (mon.sprite === 'orc_marauder' && isAttackAnim && attackStyle === 'melee') {
-        spriteKey = 'orc_marauder_attack';
       } else if (
         mon.sprite === 'golem' &&
         (Boolean(mon.telegraph) || (isAttackAnim && attackStyle === 'slam'))
       ) {
         spriteKey = 'golem_slam';
+      } else if (
+        (isAttackAnim || Boolean(mon.telegraph)) &&
+        this.atlas.monsters.has(`${mon.sprite}_attack`)
+      ) {
+        spriteKey = `${mon.sprite}_attack`;
       }
       const img = this.atlas.monsters.get(spriteKey) ?? this.atlas.monsters.get(mon.sprite) ?? this.atlas.monsters.get('slime')!;
       const hitFlashImg = this.atlas.monsterHitFlashes.get(spriteKey) ?? this.atlas.monsterHitFlashes.get(mon.sprite);
@@ -3425,6 +3516,120 @@ export class WorldRenderer {
             ctx.arc(px + ts / 2 + offsetX, drawY + drawH * 0.52 + offsetY, drawW * 0.52, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
+            ctx.restore();
+          }
+
+          // Boss Phase 2 enrage aura ring + rising golden flame sparks
+          if ((mon.bossPhase ?? 1) >= 2) {
+            const p2Pulse = 0.55 + 0.45 * Math.sin(now / 150 + monSeed);
+            const feetCx = px + ts / 2 + offsetX * 0.4;
+            const feetCy = py + ts * 0.88;
+            ctx.save();
+            ctx.strokeStyle = `rgba(251, 146, 60, ${(0.55 + p2Pulse * 0.35).toFixed(2)})`;
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.ellipse(feetCx, feetCy, drawW * (0.48 + p2Pulse * 0.06), drawW * 0.21, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            for (let s = 0; s < 4; s++) {
+              const ph = ((now / 900 + s * 0.25 + monSeed * 0.1) % 1);
+              const sx = feetCx + Math.cos(s * 1.7 + ph * 4) * drawW * 0.36;
+              const sy = feetCy - ph * drawH * 0.85;
+              ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.9;
+              ctx.fillStyle = s % 2 === 0 ? '#fde047' : '#f97316';
+              ctx.fillRect(Math.round(sx - 1.5), Math.round(sy - 1.5), 3, 3);
+            }
+            ctx.restore();
+          }
+
+          // Active combat status VFX (Chill, Burn, Poison, Bleed, Exposed, Vulnerable)
+          const monBodyCx = px + ts / 2 + offsetX * 0.5;
+          const monBodyCy = drawY + drawH * 0.52 + offsetY * 0.5;
+          if ((mon.chilledUntil ?? 0) > monsterServerNow) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(103, 232, 249, 0.78)';
+            ctx.lineWidth = 1.8;
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath();
+            ctx.ellipse(monBodyCx, py + ts * 0.86, drawW * 0.38, drawW * 0.16, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#e0f2fe';
+            for (let f = 0; f < 3; f++) {
+              const ang = now * 0.004 + (f * Math.PI * 2) / 3;
+              const fx = monBodyCx + Math.cos(ang) * drawW * 0.36;
+              const fy = monBodyCy + Math.sin(ang) * drawH * 0.22;
+              ctx.fillRect(Math.round(fx - 1.5), Math.round(fy - 1.5), 3, 3);
+            }
+            ctx.restore();
+          }
+          if ((mon.burningUntil ?? 0) > monsterServerNow) {
+            ctx.save();
+            for (let b = 0; b < 3; b++) {
+              const ph = ((now / 650 + b * 0.33 + monSeed * 0.2) % 1);
+              const bx = monBodyCx + Math.sin(ph * 6 + b * 2.1) * drawW * 0.26;
+              const by = drawY + drawH * 0.78 - ph * drawH * 0.65;
+              ctx.globalAlpha = (1 - ph) * 0.92;
+              ctx.fillStyle = b === 0 ? '#fef08a' : '#fb923c';
+              ctx.fillRect(Math.round(bx - 1.5), Math.round(by - 2), 3, 4);
+            }
+            ctx.restore();
+          }
+          if ((mon.poisonedUntil ?? 0) > monsterServerNow) {
+            ctx.save();
+            for (let p = 0; p < 3; p++) {
+              const ph = ((now / 820 + p * 0.33 + monSeed * 0.4) % 1);
+              const gx = monBodyCx + Math.cos(ph * 5 + p * 2.3) * drawW * 0.28;
+              const gy = drawY + drawH * 0.72 - ph * drawH * 0.56;
+              ctx.globalAlpha = (1 - ph) * 0.88;
+              ctx.fillStyle = p % 2 === 0 ? '#4ade80' : '#a3e635';
+              ctx.beginPath();
+              ctx.arc(gx, gy, 2.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+          if ((mon.bleedingUntil ?? 0) > monsterServerNow) {
+            ctx.save();
+            for (let d = 0; d < 3; d++) {
+              const ph = ((now / 700 + d * 0.33 + monSeed * 0.3) % 1);
+              const dx = monBodyCx + (d - 1) * drawW * 0.18;
+              const dy = drawY + drawH * 0.36 + ph * drawH * 0.48;
+              ctx.globalAlpha = (1 - ph) * 0.92;
+              ctx.fillStyle = d === 1 ? '#fb7185' : '#dc2626';
+              ctx.fillRect(Math.round(dx - 1), Math.round(dy - 1.5), 2.5, 4);
+            }
+            ctx.restore();
+          }
+          if ((mon.exposedUntil ?? 0) > monsterServerNow) {
+            const retY = drawY - 12 + Math.sin(now / 190) * 1.5;
+            ctx.save();
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(monBodyCx, retY, 5.5, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(monBodyCx - 8, retY);
+            ctx.lineTo(monBodyCx - 3, retY);
+            ctx.moveTo(monBodyCx + 3, retY);
+            ctx.lineTo(monBodyCx + 8, retY);
+            ctx.moveTo(monBodyCx, retY - 8);
+            ctx.lineTo(monBodyCx, retY - 3);
+            ctx.moveTo(monBodyCx, retY + 3);
+            ctx.lineTo(monBodyCx, retY + 8);
+            ctx.stroke();
+            ctx.restore();
+          }
+          if ((mon.vulnerableUntil ?? 0) > monsterServerNow) {
+            const vPulse = 0.55 + 0.45 * Math.sin(now / 140);
+            ctx.save();
+            ctx.strokeStyle = `rgba(56, 189, 248, ${(0.55 + vPulse * 0.38).toFixed(2)})`;
+            ctx.lineWidth = 2.1;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.arc(monBodyCx, monBodyCy, drawW * 0.48, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
             ctx.restore();
           }
 
@@ -3944,8 +4149,8 @@ export class WorldRenderer {
                 ? previewSpell.kind === 'aimed_aoe' || previewSpell.kind === 'aoe'
                   ? (previewSpell.range <= 2.6 ? 1.1 : Math.min(3.5, previewSpell.range)) + previewSpell.aoeRadius
                   : previewSpell.range
-                : this.self && getEquippedSkillingTool(this.self)
-                  ? 1.55
+                : this.self
+                  ? computePlayerStats(this.self, this.snapshot?.serverTime).attackRange
                   : getPlayerJobTier(p) === 0
                     ? CLASS_DEFS[p.classId].beginnerAttackRange
                     : CLASS_DEFS[p.classId].attackRange;
@@ -4261,8 +4466,12 @@ export class WorldRenderer {
             const originY = py + ts * 0.56;
             const ang = Math.atan2(aimY, aimX);
             const holdingTool = Boolean(this.self && getEquippedSkillingTool(this.self));
-            const baseRange = getPlayerJobTier(p) === 0 ? CLASS_DEFS[p.classId].beginnerAttackRange : CLASS_DEFS[p.classId].attackRange;
-            const clsRange = (holdingTool ? 1.55 : baseRange) * ts;
+            const liveRange = this.self
+              ? computePlayerStats(this.self, this.snapshot?.serverTime).attackRange
+              : getPlayerJobTier(p) === 0
+                ? CLASS_DEFS[p.classId].beginnerAttackRange
+                : CLASS_DEFS[p.classId].attackRange;
+            const clsRange = liveRange * ts;
 
             ctx.save();
             ctx.translate(originX, originY);
@@ -4919,8 +5128,10 @@ export class WorldRenderer {
         const x = (fx.toX + 0.5) * ts;
         const y = fx.toY * ts - t * 36;
         const rawText = fx.text ?? '';
+        const isGlance = rawText.startsWith('GLANCE');
         const isOutgoingHit =
-          (fx.kind === 'crit' || (fx.kind === 'damage' && !rawText.startsWith('-') && !rawText.startsWith('WARD'))) &&
+          (fx.kind === 'crit' ||
+            (fx.kind === 'damage' && !rawText.startsWith('-') && !rawText.startsWith('WARD') && !isGlance)) &&
           rawText.length > 0;
         if (isOutgoingHit) {
           const skin = DAMAGE_SKINS[this.self?.damageSkin ?? 'classic'] ?? DAMAGE_SKINS.classic;
@@ -4945,7 +5156,7 @@ export class WorldRenderer {
           const sizeMult =
             this.damageTextScale === 'compact' ? 0.86 : this.damageTextScale === 'large' ? 1.18 : 1;
           const fontSize = Math.round(
-            (fx.kind === 'crit' || fx.kind === 'levelup' || fx.kind === 'warning' ? 16 : 14) * sizeMult
+            (isGlance ? 12 : fx.kind === 'crit' || fx.kind === 'levelup' || fx.kind === 'warning' ? 16 : 14) * sizeMult
           );
           this.drawFloatingText(ctx, rawText, x, y, fx.color, 1 - t * 0.85, fontSize);
         }
@@ -4955,12 +5166,93 @@ export class WorldRenderer {
     ctx.restore();
 
     this.drawDayNightAtmosphere(ctx, viewW, viewH, now);
+    this.drawNightLightPools(ctx, viewW, viewH, ts, now);
     this.drawAmbientBiomeParticles(ctx, viewW, viewH, now, dtSec);
     this.drawValenholdTourCompassPointer(ctx, viewW, viewH, ts, now, selfPos);
 
     if (this.showMinimap) {
       this.renderMinimap(ctx, viewW, viewH);
     }
+  }
+
+  private drawNightLightPools(
+    ctx: CanvasRenderingContext2D,
+    viewW: number,
+    viewH: number,
+    ts: number,
+    now: number
+  ): void {
+    if (!this.map || !this.snapshot) return;
+    const nightW = this.getOutdoorNightWeight();
+    const isCozyInterior = Boolean(this.map.isInterior || this.map.id.startsWith('guild_hall_'));
+    if (nightW < 0.08 && !isCozyInterior) return;
+
+    const camOffsetX = Math.round(viewW / 2 - this.camX);
+    const camOffsetY = Math.round(viewH / 2 - this.camY);
+    const strength = isCozyInterior ? 0.36 : nightW * 0.72;
+    const warmGlow = this.getGlowSprite('night_warm_pool', [
+      [0, 'rgba(255, 214, 128, 0.55)'],
+      [0.45, 'rgba(249, 145, 52, 0.22)'],
+      [1, 'rgba(249, 145, 52, 0)']
+    ]);
+    const crystalNightGlow = this.getGlowSprite('night_crystal_pool', [
+      [0, 'rgba(125, 211, 252, 0.5)'],
+      [0.5, 'rgba(139, 92, 246, 0.2)'],
+      [1, 'rgba(139, 92, 246, 0)']
+    ]);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    const drawPool = (wx: number, wy: number, radiusPx: number, sprite: HTMLCanvasElement, alpha: number) => {
+      const sx = wx * ts + camOffsetX;
+      const sy = wy * ts + camOffsetY;
+      if (sx + radiusPx < 0 || sx - radiusPx > viewW || sy + radiusPx < 0 || sy - radiusPx > viewH) return;
+      ctx.globalAlpha = Math.min(0.85, alpha);
+      ctx.drawImage(sprite, sx - radiusPx, sy - radiusPx, radiusPx * 2, radiusPx * 2);
+    };
+
+    // 1. Braziers & arcane crystals
+    const props = this.getMapProps();
+    if (props) {
+      for (const prop of props) {
+        if (prop.kind === 'brazier') {
+          const flick = 0.92 + 0.08 * Math.sin(now / 150 + prop.x * 2.1 + prop.y);
+          drawPool(prop.x + 0.5, prop.y + 0.45, ts * 2.35 * flick, warmGlow, strength * 0.85);
+        } else if (prop.kind === 'arcane_crystal') {
+          const pulse = 0.9 + 0.1 * Math.sin(now / 260 + prop.x);
+          drawPool(prop.x + 0.5, prop.y + 0.4, ts * 2.2 * pulse, crystalNightGlow, strength * 0.8);
+        }
+      }
+    }
+
+    // 2. Campfires & Runic Altars
+    for (const node of this.snapshot.resourceNodes ?? []) {
+      if (node.kind === 'campfire') {
+        const flick = 0.9 + 0.1 * Math.sin(now / 130 + node.x * 1.7);
+        drawPool(node.x + 0.5, node.y + 0.5, ts * 2.6 * flick, warmGlow, strength * 0.92);
+      } else if (node.kind === 'rune_altar') {
+        drawPool(node.x + 0.5, node.y + 0.45, ts * 2.1, crystalNightGlow, strength * 0.72);
+      }
+    }
+
+    // 3. Warm Valenhold cottage windows at dusk/night
+    if (this.map.id === 'valenhold' && nightW >= 0.08) {
+      for (const b of VALENHOLD_BUILDINGS) {
+        const glowSprite = b.kind === 'tower_wizard' ? crystalNightGlow : warmGlow;
+        drawPool(b.x + b.w * 0.5, b.y + b.h * 0.65, ts * (b.w * 0.72), glowSprite, nightW * 0.48);
+      }
+    }
+
+    // 4. Active combat spell bursts & projectiles illuminate the night
+    for (const fx of this.effects) {
+      if (fx.kind === 'aoe' || fx.kind === 'slash' || fx.kind === 'blink') {
+        const rem = 1 - Math.min(1, (now - fx.createdAt) / Math.max(1, fx.durationMs));
+        drawPool(fx.toX + 0.5, fx.toY + 0.5, ts * ((fx.radius ?? 1.5) * 1.1), warmGlow, rem * strength * 0.65);
+      }
+    }
+
+    ctx.restore();
   }
 
   private getOutdoorNightWeight(): number {
@@ -5051,49 +5343,26 @@ export class WorldRenderer {
     }
   }
 
-  private getValenholdTourBeacon(): { x: number; y: number; label: string; color: string } | null {
-    if (!this.map || !this.snapshot || !this.self?.tutorial || this.self.tutorial.completed) return null;
-    const step = this.self.tutorial.step;
-    if (!isValenholdTutorialStep(step)) return null;
-    const stop = TUTORIAL_TOWN_STOP_BY_STEP[step];
-    if (!stop) return null;
+  private getMapProps(): WorldPropPlacement[] | undefined {
+    if (!this.map) return undefined;
+    if (this.map.id === 'valenhold') return VALENHOLD_PROPS;
+    if (this.map.id.startsWith('guild_hall_')) return INTERIOR_PROPS.guild_hall;
+    return INTERIOR_PROPS[this.map.id];
+  }
 
-    // 1. Inside the exact target building -> highlight the NPC!
-    if (this.map.id === stop.interiorZoneId) {
-      const npc = this.snapshot.npcs.find((n) => n.id === stop.npcId) ?? this.map.npcs.find((n) => n.id === stop.npcId);
-      if (npc) {
-        return { x: npc.x, y: npc.y, label: stop.npcName, color: stop.accentColor };
-      }
-      return null;
-    }
+  setManualWaypoint(zoneId: string | null): void {
+    this.manualWaypointZoneId = zoneId;
+  }
 
-    // 2. Outdoors in Valenhold Haven -> highlight the target building's doorway portal!
-    if (this.map.id === 'valenhold') {
-      const portal =
-        this.snapshot.portals.find((p) => p.id === stop.portalId) ??
-        this.map.portals.find((p) => p.id === stop.portalId);
-      if (portal) {
-        return { x: portal.x, y: portal.y, label: stop.shortLabel, color: stop.accentColor };
-      }
-      return null;
-    }
+  getManualWaypoint(): string | null {
+    return this.manualWaypointZoneId;
+  }
 
-    // 3. Inside any other interior -> point to the south exit door back to Valenhold Haven!
-    if (this.map.isInterior) {
-      const exitPortal =
-        this.snapshot.portals.find((p) => p.targetZoneId === 'valenhold') ?? this.map.portals[0];
-      if (exitPortal) {
-        return { x: exitPortal.x, y: exitPortal.y, label: 'Exit to Valenhold', color: '#fde047' };
-      }
-      return null;
+  private getActiveNavigationBeacon(): NavigationBeacon | null {
+    if (this.manualWaypointZoneId && this.map?.id === this.manualWaypointZoneId) {
+      this.manualWaypointZoneId = null;
     }
-
-    // 4. Wandered to an adjacent overworld zone -> point back to Valenhold portal if present
-    const townPortal = this.snapshot.portals.find((p) => p.targetZoneId === 'valenhold');
-    if (townPortal) {
-      return { x: townPortal.x, y: townPortal.y, label: 'Valenhold Haven', color: '#fde047' };
-    }
-    return null;
+    return resolveActiveNavigationBeacon(this.self, this.map, this.snapshot, this.manualWaypointZoneId);
   }
 
   private drawValenholdTourCompassPointer(
@@ -5104,14 +5373,22 @@ export class WorldRenderer {
     now: number,
     selfPos: VisualPos
   ): void {
-    const beacon = this.getValenholdTourBeacon();
+    const beacon = this.getActiveNavigationBeacon();
     if (!beacon || !this.self) return;
 
     const worldX = (beacon.x + 0.5) * ts;
     const worldY = (beacon.y + 0.5) * ts;
     const distTiles = Math.max(1, Math.round(Math.hypot(beacon.x - selfPos.x, beacon.y - selfPos.y)));
     const pulse = 0.5 + 0.5 * Math.sin(now / 260);
-    const text = `★ ${beacon.label} · ${distTiles}m`;
+    const glyph =
+      beacon.source === 'waypoint'
+        ? '✦'
+        : beacon.source === 'slayer'
+          ? '☠'
+          : beacon.source === 'quest'
+            ? '!'
+            : '★';
+    const text = `${glyph} ${beacon.label} · ${distTiles}m`;
 
     ctx.save();
     ctx.font = '700 11px Inter, system-ui, sans-serif';
@@ -6852,20 +7129,37 @@ export class WorldRenderer {
     const hasTopBanner = Boolean(this.snapshot.pq || this.snapshot.rift);
 
     if (isProceduralRift) {
-      if (this.exploredRiftZoneId !== this.map.id) {
+      const totalTiles = this.map.width * this.map.height;
+      if (this.exploredRiftZoneId !== this.map.id || !this.exploredRiftMask || this.exploredRiftMask.length !== totalTiles) {
         this.exploredRiftZoneId = this.map.id;
-        this.exploredRiftTiles.clear();
+        this.exploredRiftMask = new Uint8Array(totalTiles);
+        this.exploredRiftCount = 0;
+        this.exploredRiftLastPx = -999;
+        this.exploredRiftLastPy = -999;
       }
       const px = Math.round(this.self.x);
       const py = Math.round(this.self.y);
-      const revealR = 6;
-      for (let dy = -revealR; dy <= revealR; dy++) {
-        for (let dx = -revealR; dx <= revealR; dx++) {
-          if (dx * dx + dy * dy > revealR * revealR + 4) continue;
-          const tx = px + dx;
+      if (px !== this.exploredRiftLastPx || py !== this.exploredRiftLastPy) {
+        this.exploredRiftLastPx = px;
+        this.exploredRiftLastPy = py;
+        const revealR = 6;
+        const mapW = this.map.width;
+        const mapH = this.map.height;
+        const mask = this.exploredRiftMask;
+        for (let dy = -revealR; dy <= revealR; dy++) {
           const ty = py + dy;
-          if (tx >= 0 && ty >= 0 && tx < this.map.width && ty < this.map.height) {
-            this.exploredRiftTiles.add(`${tx},${ty}`);
+          if (ty < 0 || ty >= mapH) continue;
+          const rowOff = ty * mapW;
+          for (let dx = -revealR; dx <= revealR; dx++) {
+            if (dx * dx + dy * dy > revealR * revealR + 4) continue;
+            const tx = px + dx;
+            if (tx >= 0 && tx < mapW) {
+              const idx = rowOff + tx;
+              if (mask[idx] === 0) {
+                mask[idx] = 1;
+                this.exploredRiftCount++;
+              }
+            }
           }
         }
       }
@@ -6903,7 +7197,7 @@ export class WorldRenderer {
     ctx.fillRect(x0 - 3, y0 - 3, w + 6, h + 6);
     ctx.strokeRect(x0 - 3, y0 - 3, w + 6, h + 6);
 
-    const mmKey = `${this.map.id}:${this.map.width}x${this.map.height}:${scale.toFixed(3)}:${isProceduralRift ? this.exploredRiftTiles.size : 'full'}`;
+    const mmKey = `${this.map.id}:${this.map.width}x${this.map.height}:${scale.toFixed(3)}:${isProceduralRift ? this.exploredRiftCount : 'full'}`;
     if (!this.minimapCacheCanvas || this.minimapCacheKey !== mmKey) {
       const mc = this.minimapCacheCanvas ?? document.createElement('canvas');
       mc.width = Math.max(1, Math.ceil(w + 1));
@@ -6911,9 +7205,12 @@ export class WorldRenderer {
       const mctx = mc.getContext('2d');
       if (mctx) {
         mctx.clearRect(0, 0, mc.width, mc.height);
+        const mask = this.exploredRiftMask;
+        const mapW = this.map.width;
         for (let y = 0; y < this.map.height; y++) {
-          for (let x = 0; x < this.map.width; x++) {
-            if (isProceduralRift && !this.exploredRiftTiles.has(`${x},${y}`)) {
+          const rowOff = y * mapW;
+          for (let x = 0; x < mapW; x++) {
+            if (isProceduralRift && (!mask || mask[rowOff + x] === 0)) {
               mctx.fillStyle = '#0a090d';
               mctx.fillRect(x * scale, y * scale, scale + 0.25, scale + 0.25);
               continue;
@@ -6954,8 +7251,16 @@ export class WorldRenderer {
       ctx.drawImage(this.minimapCacheCanvas, x0, y0);
     }
 
-    const isExplored = (tx: number, ty: number) =>
-      !isProceduralRift || this.exploredRiftTiles.has(`${Math.round(tx)},${Math.round(ty)}`);
+    const maskForDots = this.exploredRiftMask;
+    const mapWForDots = this.map.width;
+    const mapHForDots = this.map.height;
+    const isExplored = (tx: number, ty: number) => {
+      if (!isProceduralRift) return true;
+      const rx = Math.round(tx);
+      const ry = Math.round(ty);
+      if (rx < 0 || ry < 0 || rx >= mapWForDots || ry >= mapHForDots || !maskForDots) return false;
+      return maskForDots[ry * mapWForDots + rx] === 1;
+    };
 
     ctx.fillStyle = '#fde68a';
     for (const p of this.snapshot.portals) {
@@ -7038,8 +7343,8 @@ export class WorldRenderer {
       ctx.fillRect(pxPos, pyPos, sz, sz);
     }
 
-    // Active Valenhold Town Tour pulsing waypoint marker on the minimap
-    const tourBeacon = this.getValenholdTourBeacon();
+    // Active universal navigation beacon marker on the minimap (Tutorial > Waypoint > Quest > Slayer)
+    const tourBeacon = this.getActiveNavigationBeacon();
     if (tourBeacon) {
       const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 240);
       const bx = x0 + (tourBeacon.x + 0.5) * scale;
@@ -7569,7 +7874,7 @@ export class WorldRenderer {
     }
 
     // Bake static groundLayer props (wildflower patches, arcane floor circles, courtyard carpets)
-    const groundProps = isValenhold ? VALENHOLD_PROPS : INTERIOR_PROPS[this.map.id];
+    const groundProps = this.getMapProps();
     if (groundProps) {
       for (const prop of groundProps) {
         if (!prop.groundLayer) continue;

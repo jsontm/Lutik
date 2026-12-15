@@ -1,4 +1,4 @@
-import type { TileType, ZoneMapData } from './types.js';
+import type { GuildHallUpgradeId, NpcState, ResourceNodeState, TileType, ZoneMapData } from './types.js';
 import { TUTORIAL_ISLAND_ZONE_ID, VALENHOLD_HARBOR_SPAWN } from './zoneMetadata.js';
 
 export {
@@ -2192,6 +2192,32 @@ function buildObsidianCaldera(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 0
+        },
+        {
+          id: 'ore_magma_caldera_2',
+          kind: 'ore_vein',
+          tierId: 'magma_vein',
+          name: 'Magma Ore Vein (Lv.9)',
+          x: 24,
+          y: 7,
+          reqLevel: 9,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 28_000
+        },
+        {
+          id: 'tree_ashen_caldera_2',
+          kind: 'tree',
+          tierId: 'ashen_tree',
+          name: 'Ashen Ironwood (Lv.9)',
+          x: 24,
+          y: 17,
+          reqLevel: 9,
+          hp: 5,
+          maxHp: 5,
+          depletedUntil: 0,
+          respawnMs: 30_000
         }
       ],
       portals: [
@@ -2641,7 +2667,7 @@ function buildMirageCanyon(): ZoneBlueprint {
         {
           id: 'herb_saffron_mirage_1',
           kind: 'herb_patch',
-          tierId: 'desert_saffron_patch',
+          tierId: 'saffron_patch',
           name: 'Desert Saffron Blossom (Lv.7)',
           x: 23,
           y: 15,
@@ -2831,6 +2857,32 @@ function buildCalderaCore(): ZoneBlueprint {
           maxHp: 1,
           depletedUntil: 0,
           respawnMs: 24_000
+        },
+        {
+          id: 'ore_obsidian_core_2',
+          kind: 'ore_vein',
+          tierId: 'obsidian_vein',
+          name: 'Obsidian Heart Vein (Lv.11)',
+          x: 25,
+          y: 8,
+          reqLevel: 11,
+          hp: 6,
+          maxHp: 6,
+          depletedUntil: 0,
+          respawnMs: 30_000
+        },
+        {
+          id: 'herb_emberbloom_core',
+          kind: 'herb_patch',
+          tierId: 'emberbloom_patch',
+          name: 'Emberbloom Blossom (Lv.10)',
+          x: 25,
+          y: 12,
+          reqLevel: 10,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 26_000
         }
       ],
       portals: [
@@ -3322,9 +3374,9 @@ function buildValenholdArcheryTowerInterior(): ZoneBlueprint {
   );
 }
 
-export const TUTORIAL_ISLAND_BLUEPRINT: ZoneBlueprint = buildTutorialIsland();
+export const TUTORIAL_ISLAND_BLUEPRINT: ZoneBlueprint = /*#__PURE__*/ buildTutorialIsland();
 
-export const INTERIOR_BLUEPRINTS: Record<string, ZoneBlueprint> = {
+export const INTERIOR_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ (() => ({
   valenhold_bank: buildValenholdBankInterior(),
   valenhold_forge: buildValenholdForgeInterior(),
   valenhold_pet_sanctuary: buildValenholdPetSanctuaryInterior(),
@@ -3336,9 +3388,9 @@ export const INTERIOR_BLUEPRINTS: Record<string, ZoneBlueprint> = {
   valenhold_wizard_tower: buildValenholdWizardTowerInterior(),
   valenhold_knight_fortress: buildValenholdKnightFortressInterior(),
   valenhold_archery_tower: buildValenholdArcheryTowerInterior()
-};
+}))();
 
-export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = {
+export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ (() => ({
   valenhold: buildValenhold(),
   mirrorlake: buildMirrorlake(),
   whisperwood: buildWhisperwood(),
@@ -3356,7 +3408,7 @@ export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = {
   glacier_ridge: buildGlacierRidge(),
   obsidian_caldera: buildObsidianCaldera(),
   caldera_core: buildCalderaCore()
-};
+}))();
 
 export function getZoneBlueprintById(zoneId: string): ZoneBlueprint | undefined {
   if (zoneId === TUTORIAL_ISLAND_ZONE_ID) return TUTORIAL_ISLAND_BLUEPRINT;
@@ -3370,19 +3422,97 @@ export function createPqMapTemplate(templateId: string, instanceId: string): Zon
   if (templateId === 'pq_desert_temple') {
     return buildPqDungeon(instanceId, 'Sunlit Temple (PQ)', 'sand');
   }
+  if (templateId === 'pq_glacier_citadel') {
+    return buildPqDungeon(instanceId, 'Glacier Citadel (PQ)', 'snow');
+  }
   if (templateId === 'pq_obsidian_crucible') {
     return buildPqDungeon(instanceId, 'Obsidian Crucible (PQ)', 'lava_crack');
   }
   return buildPqDungeon(instanceId, 'Moonlit Crypt (PQ)', 'floor_crypt');
 }
 
-export function buildGuildHallMap(instanceId: string, guildName: string): ZoneBlueprint {
+export function buildGuildHallMap(
+  instanceId: string,
+  guildName: string,
+  hallUpgrades: readonly GuildHallUpgradeId[] = []
+): ZoneBlueprint {
   const w = 20;
   const h = 14;
+  const upgradeSet = new Set(hallUpgrades);
+  const hallNpcs: NpcState[] = [];
+  if (upgradeSet.has('master_forge')) {
+    hallNpcs.push({
+      id: `${instanceId}_forgemaster`,
+      name: 'Guild Forgemaster',
+      role: 'blacksmith',
+      x: 10,
+      y: 3,
+      sprite: 'npc_blacksmith',
+      dialogue: 'Your guild’s Master Forge burns hot! Temper gear (+1..+10) or apply scrolls right from your Guild Hall.'
+    });
+  }
+  const hallNodes: ResourceNodeState[] = [
+    {
+      id: `${instanceId}_hearth`,
+      kind: 'campfire',
+      tierId: 'campfire',
+      name: 'Guild Hearth Campfire',
+      x: 6,
+      y: 6,
+      reqLevel: 1,
+      hp: 1,
+      maxHp: 1,
+      depletedUntil: 0,
+      respawnMs: 0
+    },
+    {
+      id: `${instanceId}_anvil`,
+      kind: 'anvil',
+      tierId: 'anvil',
+      name: 'Guild Hall Anvil',
+      x: 13,
+      y: 6,
+      reqLevel: 1,
+      hp: 1,
+      maxHp: 1,
+      depletedUntil: 0,
+      respawnMs: 0
+    }
+  ];
+  if (upgradeSet.has('alchemy_cauldron')) {
+    hallNodes.push({
+      id: `${instanceId}_cauldron`,
+      kind: 'cauldron',
+      tierId: 'cauldron',
+      name: 'Guild Alchemy Cauldron (+10% Herblore XP)',
+      x: 5,
+      y: 9,
+      reqLevel: 1,
+      hp: 1,
+      maxHp: 1,
+      depletedUntil: 0,
+      respawnMs: 0
+    });
+  }
+  if (upgradeSet.has('runic_altar')) {
+    hallNodes.push({
+      id: `${instanceId}_altar`,
+      kind: 'rune_altar',
+      tierId: 'rune_altar',
+      name: 'Guild Runic Altar (+10% Runecrafting XP)',
+      x: 14,
+      y: 9,
+      reqLevel: 1,
+      hp: 1,
+      maxHp: 1,
+      depletedUntil: 0,
+      respawnMs: 0
+    });
+  }
   const blueprint = makeInteriorRoom(
     instanceId,
     `${guildName} Guild Hall`,
-    'Private Guild Sanctuary • Hearth Brazier, Sparring Dummy & Vault Access',
+    'Private Guild Sanctuary • Hearth, Anvil, Sparring Dummy & Unlocked Guild Stations',
     w,
     h,
     'stone',
@@ -3401,38 +3531,11 @@ export function buildGuildHallMap(instanceId: string, guildName: string): ZoneBl
       tiles[10][3] = 'wall';
       tiles[10][16] = 'wall';
     },
-    [],
-    [
-      {
-        id: `${instanceId}_hearth`,
-        kind: 'campfire',
-        tierId: 'campfire',
-        name: 'Guild Hearth Campfire',
-        x: 6,
-        y: 6,
-        reqLevel: 1,
-        hp: 1,
-        maxHp: 1,
-        depletedUntil: 0,
-        respawnMs: 0
-      },
-      {
-        id: `${instanceId}_anvil`,
-        kind: 'anvil',
-        tierId: 'anvil',
-        name: 'Guild Hall Anvil',
-        x: 13,
-        y: 6,
-        reqLevel: 1,
-        hp: 1,
-        maxHp: 1,
-        depletedUntil: 0,
-        respawnMs: 0
-      }
-    ]
+    hallNpcs,
+    hallNodes
   );
   blueprint.map.isInstance = true;
-  blueprint.spawns = [{ templateId: 'training_dummy', x: 15, y: 9 }];
+  blueprint.spawns = [{ templateId: 'training_dummy', x: 15, y: 11 }];
   return blueprint;
 }
 

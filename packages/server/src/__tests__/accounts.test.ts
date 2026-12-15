@@ -439,4 +439,94 @@ describe('Lutik Account Authentication, 5-Slot Roster & Account Reset', () => {
       await lutik.shutdown();
     }
   });
+
+  it('persists buyOrders, playerMail, and microtask-coalesced character saves across FileAccountStore restarts', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'lutik-wave4-persist-'));
+    try {
+      const store1 = new FileAccountStore(dir);
+      await store1.init();
+
+      const acc = await store1.createAccount({
+        email: 'marketpersist@lutik.gg',
+        displayName: 'MarketTester',
+        passwordHash: 'hash123'
+      });
+      const ch = await store1.createCharacter({
+        accountId: acc.id,
+        name: 'OrderKeeper',
+        classId: 'knight',
+        skipTutorial: true
+      });
+
+      const now = Date.now();
+      // Burst synchronous character updates + saveMarket with buyOrders & playerMail to test coalesced disk writes
+      ch.state.gold = 1234;
+      const p1 = store1.saveCharacterState(ch.state);
+      ch.state.gold = 4321;
+      ch.state.level = 14;
+      const p2 = store1.saveCharacterState(ch.state);
+      const p3 = store1.saveMarket({
+        listings: [],
+        mailbox: [],
+        recentSales: [],
+        buyOrders: [
+          {
+            id: 'bo_persist_1',
+            buyerId: ch.id,
+            buyerName: 'OrderKeeper',
+            templateId: 'starlight_stone',
+            itemName: 'Starlight Stone',
+            rarity: 'rare',
+            category: 'material',
+            quantity: 5,
+            filledQuantity: 1,
+            maxUnitPrice: 120,
+            escrowedGold: 480,
+            createdAt: now,
+            expiresAt: now + 86_400_000
+          }
+        ],
+        playerMail: [
+          {
+            id: 'mail_persist_1',
+            senderId: 'sender_1',
+            senderName: 'Alchemist',
+            recipientName: 'OrderKeeper',
+            subject: 'Supply Drop',
+            body: 'Here is the gold from our dungeon run!',
+            gold: 250,
+            sentAt: now,
+            claimed: false
+          }
+        ]
+      });
+
+      await Promise.all([p1, p2, p3]);
+      await store1.close();
+
+      // Reload from disk into a fresh FileAccountStore instance (simulating server restart)
+      const store2 = new FileAccountStore(dir);
+      await store2.init();
+
+      const reloadedChars = await store2.listCharacters(acc.id);
+      expect(reloadedChars).toHaveLength(1);
+      expect(reloadedChars[0].state.gold).toBe(4321);
+      expect(reloadedChars[0].state.level).toBe(14);
+
+      const reloadedMarket = await store2.loadMarket();
+      expect(reloadedMarket.buyOrders).toHaveLength(1);
+      expect(reloadedMarket.buyOrders![0].id).toBe('bo_persist_1');
+      expect(reloadedMarket.buyOrders![0].escrowedGold).toBe(480);
+      expect(reloadedMarket.buyOrders![0].filledQuantity).toBe(1);
+
+      expect(reloadedMarket.playerMail).toHaveLength(1);
+      expect(reloadedMarket.playerMail![0].id).toBe('mail_persist_1');
+      expect(reloadedMarket.playerMail![0].gold).toBe(250);
+      expect(reloadedMarket.playerMail![0].subject).toBe('Supply Drop');
+
+      await store2.close();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });

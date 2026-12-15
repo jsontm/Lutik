@@ -77,6 +77,7 @@ import {
   GUILD_EMBLEMS,
   GUILD_MILESTONE_DEFS,
   GUILD_HALL_BRAZIER_COOLDOWN_MS,
+  GUILD_HALL_UPGRADES,
   GUILD_PERKS,
   GUILD_RALLY_COOLDOWN_MS,
   HAIR_COLOR_OPTIONS,
@@ -136,6 +137,7 @@ import {
   TOOL_SKILL_MAP,
   TRIAL_MODIFIER_LIST,
   TRIAL_MOUNT_UNLOCK_WAVE,
+  TRIAL_SHOP_STOCK,
   TRIAL_SKIN_UNLOCK_WAVE,
   WAYSTONE_WILD_TRAVEL_COST_GOLD,
   WOODCUTTING_TREE_TIERS,
@@ -155,6 +157,7 @@ import {
   type EquipSlot,
   type FriendStatusEntry,
   type GuildEmblem,
+  type GuildHallUpgradeId,
   type GuildState,
   type GuildSummary,
   type HairStyleId,
@@ -656,6 +659,7 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
   }).join('');
 
   const bestWave = player.bestTrialWave ?? 0;
+  const arenaTokens = player.arenaTokens ?? 0;
   const skinUnlocked = bestWave >= TRIAL_SKIN_UNLOCK_WAVE;
   const mountUnlocked = (player.ownedMounts ?? []).includes('arena_charger') || bestWave >= TRIAL_MOUNT_UNLOCK_WAVE;
   const trialModChips = TRIAL_MODIFIER_LIST.map(
@@ -663,14 +667,41 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
       `<span class="trial-mod-chip" style="border-color:${m.color}77; color:${m.color};" title="${esc(m.desc)}">${esc(m.name)}</span>`
   ).join('');
 
+  const trialShopHtml = TRIAL_SHOP_STOCK.map((offer) => {
+    const tpl = ITEM_TEMPLATES[offer.templateId];
+    if (!tpl) return '';
+    const rarity: Rarity = tpl.defaultRarity ?? 'rare';
+    const r = RARITY_TABLE[rarity];
+    const canAfford = arenaTokens >= offer.tokenCost;
+    return `
+      <div class="item-card item-card-with-sprite" style="border-color:${r.color}55;">
+        ${renderItemIconTile(offer.templateId, rarity, { compact: true, viewerClassId: player.classId })}
+        <div class="item-card-content">
+          <div class="item-card-top">
+            <span class="item-name" style="color:${r.color}">${esc(tpl.name)}</span>
+            <span class="item-rarity-pill" style="color:#fda4af;">${offer.tokenCost} Arena Tokens</span>
+          </div>
+          <div class="item-stats-line">${esc(offer.note)}</div>
+          <div class="item-actions">
+            <button type="button" class="btn-primary btn-xs" data-trial-buy="${offer.templateId}" ${canAfford ? '' : 'disabled'}>
+              ${canAfford ? `Redeem (${offer.tokenCost} Tokens)` : `Need ${offer.tokenCost} Tokens`}
+            </button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
   const trialCardHtml = `
     <div class="pq-card trial-arena-card">
       <div class="pq-card-head">
         <strong style="color:#fda4af;">${pixelIconHtml('sword_cross', 'px-icon-sm')} Endless Trial Arena (Wave Challenge)</strong>
-        <span class="item-rarity-pill" style="color:#fde047;">Best Wave: <strong>${bestWave}</strong></span>
+        <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+          <span class="item-rarity-pill" style="color:#fda4af;">Tokens: <strong>${arenaTokens}</strong></span>
+          <span class="item-rarity-pill" style="color:#fde047;">Best Wave: <strong>${bestWave}</strong></span>
+        </div>
       </div>
       <div class="item-stats-line">
-        Battle escalating solo or party waves with rotating modifiers and a Boss Wave every 3rd round! Dodge telegraphed boss rings, cones &amp; cross beams for +20% Crit &amp; MP burst!
+        Battle escalating solo or party waves (Waves 1–25+) with rotating modifiers and a Boss Wave every 3rd round! Earn Arena Tokens every wave to redeem Mythic rewards below.
       </div>
       <div class="trial-milestones-row">
         <span class="trial-milestone-pill${skinUnlocked ? ' is-done' : ''}">
@@ -703,6 +734,11 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
     <div>
       <h3 class="section-heading">Endless Trial Arena</h3>
       ${trialCardHtml}
+      <div class="quick-slots-head" style="margin:8px 0 6px;">
+        <h3 class="section-heading" style="margin:0;">Arena Token Reward Shop</h3>
+        <span class="item-rarity-pill" style="color:#fda4af;">Arena Tokens: <strong>${arenaTokens}</strong></span>
+      </div>
+      <div class="shop-grid">${trialShopHtml}</div>
     </div>
     <div>
       <div class="quick-slots-head" style="margin-bottom:6px;">
@@ -746,6 +782,12 @@ export function renderPartyAndPq(container: HTMLElement, ctx: ModalContext): voi
     ctx.onSetSkillsTab('hiscores');
     ctx.onSelectHiscoresCategory('trials');
     ctx.onOpenModal?.('skills');
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-trial-buy]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tplId = btn.dataset.trialBuy;
+      if (tplId) ctx.send({ type: 'trial_buy_reward', templateId: tplId });
+    });
   });
 
   container.querySelector('#btn-party-create')?.addEventListener('click', () => ctx.send({ type: 'party_create' }));
@@ -1143,12 +1185,46 @@ export function renderGuild(container: HTMLElement, ctx: ModalContext): void {
           <strong>Guild Treasury</strong>
           <span class="gold-pill">${pixelIconHtml('coin', 'px-icon-xs')} ${treasuryGold.toLocaleString()}g</span>
         </div>
-        <div class="item-stats-line">Any member may donate gold; Officers &amp; Leader may withdraw treasury funds.</div>
+        <div class="item-stats-line">Any member may donate gold; Officers &amp; Leader may withdraw treasury funds or construct Hall Upgrades.</div>
         <form id="guild-gold-form" class="social-inline-form" style="margin-top:6px;">
           <input id="guild-gold-input" type="number" min="1" max="10000000" placeholder="Gold amount..." />
           <button type="button" class="btn-primary btn-xs" id="btn-guild-gold-deposit">Deposit</button>
           ${isOfficerOrLeader ? `<button type="button" class="btn-secondary btn-xs" id="btn-guild-gold-withdraw">Withdraw</button>` : ''}
         </form>
+      </div>
+
+      <div>
+        <h3 class="section-heading">Guild Hall Upgrades (${(guild.hallUpgrades ?? []).length}/${GUILD_HALL_UPGRADES.length})</h3>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          ${GUILD_HALL_UPGRADES.map((u) => {
+            const built = (guild.hallUpgrades ?? []).includes(u.id);
+            const lvlMet = guild.level >= u.minGuildLevel;
+            const canBuild = !built && isOfficerOrLeader && lvlMet && treasuryGold >= u.costTreasuryGold;
+            return `
+              <div class="slayer-unlock-card${built ? ' is-owned' : ''}">
+                <div class="slayer-unlock-top">
+                  <div>
+                    <strong>${esc(u.name)}</strong>
+                    <span class="slayer-unlock-badge">Guild Lv.${u.minGuildLevel}+</span>
+                  </div>
+                  ${
+                    built
+                      ? `<span class="diary-claimed-tag">Built ✓</span>`
+                      : `<button
+                           type="button"
+                           class="btn-primary btn-xs"
+                           data-guild-hall-upgrade="${u.id}"
+                           ${canBuild ? '' : 'disabled'}
+                           title="${!isOfficerOrLeader ? 'Officers & Leader build Guild Hall upgrades' : !lvlMet ? `Requires Guild Lv.${u.minGuildLevel}` : `Build from Guild Treasury (${u.costTreasuryGold.toLocaleString()}g)`}"
+                         >
+                           Build (${u.costTreasuryGold.toLocaleString()}g)
+                         </button>`
+                  }
+                </div>
+                <div class="item-stats-line">${esc(u.summary)}</div>
+              </div>`;
+          }).join('')}
+        </div>
       </div>
 
       <div>
@@ -1334,6 +1410,12 @@ export function renderGuild(container: HTMLElement, ctx: ModalContext): void {
   container.querySelector('#btn-guild-gold-withdraw')?.addEventListener('click', () => {
     const amt = Math.floor(Number(container.querySelector<HTMLInputElement>('#guild-gold-input')?.value));
     if (amt > 0) ctx.send({ type: 'guild_gold_withdraw', amount: amt });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-guild-hall-upgrade]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const upgradeId = btn.dataset.guildHallUpgrade as GuildHallUpgradeId | undefined;
+      if (upgradeId) ctx.send({ type: 'guild_hall_upgrade', upgradeId });
+    });
   });
   container.querySelectorAll<HTMLButtonElement>('[data-guild-bank-deposit]').forEach((btn) => {
     btn.addEventListener('click', () => {

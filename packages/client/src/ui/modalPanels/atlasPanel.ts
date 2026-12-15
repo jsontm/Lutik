@@ -242,8 +242,6 @@ import {
   type SkillsTabMode
 } from '../modalShared';
 
-let bestiaryZoneFilter = 'all';
-
 export function renderCodex(container: HTMLElement, ctx: ModalContext): void {
   const summary = getBestiarySummary(ctx.player);
   const tabBar = `
@@ -279,7 +277,18 @@ export function renderCodex(container: HTMLElement, ctx: ModalContext): void {
       { id: 'pq', label: 'Dungeons' },
       { id: 'world_boss', label: 'World Boss' }
     ];
-    const filtered = bestiaryZoneFilter === 'all' ? entries : entries.filter((e) => e.primaryZoneTag === bestiaryZoneFilter);
+    const query = modalUiState.bestiarySearch.trim().toLowerCase();
+    const filtered = entries.filter((e) => {
+      if (modalUiState.bestiaryZoneFilter !== 'all' && e.primaryZoneTag !== modalUiState.bestiaryZoneFilter) {
+        return false;
+      }
+      if (!query) return true;
+      if (e.name.toLowerCase().includes(query) || e.zoneLabel.toLowerCase().includes(query)) return true;
+      return e.drops.some((d) => {
+        const itemName = ITEM_TEMPLATES[d.templateId]?.name ?? d.name;
+        return itemName.toLowerCase().includes(query);
+      });
+    });
 
     const openBestiaryTooltip = (templateId: string, anchorEl: HTMLElement): void => {
       const entry = entries.find((e) => e.templateId === templateId);
@@ -352,31 +361,34 @@ export function renderCodex(container: HTMLElement, ctx: ModalContext): void {
     const filterHtml = zoneFilters
       .map(
         (f) =>
-          `<button type="button" class="bestiary-filter-chip${bestiaryZoneFilter === f.id ? ' active' : ''}" data-bestiary-zone="${f.id}">${f.label}</button>`
+          `<button type="button" class="bestiary-filter-chip${modalUiState.bestiaryZoneFilter === f.id ? ' active' : ''}" data-bestiary-zone="${f.id}">${f.label}</button>`
       )
       .join('');
 
-    const cardsHtml = filtered
-      .map((e) => {
-        const iconUrl = ctx.getMonsterIconUrl(e.sprite);
-        const isSel = modalUiState.activeEquipTooltipOwner === 'codex' && modalUiState.selectedBestiaryId === e.templateId;
-        const stars = '★'.repeat(e.bonus.tier) + '☆'.repeat(Math.max(0, 3 - e.bonus.tier));
-        return `
-          <button
-            type="button"
-            class="bestiary-icon-card${isSel ? ' is-selected' : ''}${e.discovered ? '' : ' is-undiscovered'}"
-            data-bestiary-id="${e.templateId}"
-            data-tt-anchor="1"
-            data-tt-owner="codex"
-            title="${esc(e.discovered ? `${e.name} (Lv.${e.level}) • ${e.kills} slain • ${e.bonus.tierLabel}` : `${e.name} (Lv.${e.level}) • Defeat 1 to unlock full intel`)}"
-          >
-            <img src="${iconUrl}" alt="${esc(e.name)}" class="bestiary-sprite-img" draggable="false" />
-            <span class="bestiary-card-lv">Lv.${e.level}</span>
-            <span class="bestiary-card-name">${esc(e.name)}</span>
-            <span class="bestiary-card-stars">${e.discovered ? `${stars} ${e.kills}` : 'Undiscovered'}</span>
-          </button>`;
-      })
-      .join('');
+    const cardsHtml =
+      filtered.length === 0
+        ? `<p style="color:var(--ink-muted); font-size:0.76rem; grid-column:1 / -1; margin:8px 0;">No monsters or drops match "${esc(modalUiState.bestiarySearch)}".</p>`
+        : filtered
+            .map((e) => {
+              const iconUrl = ctx.getMonsterIconUrl(e.sprite);
+              const isSel = modalUiState.activeEquipTooltipOwner === 'codex' && modalUiState.selectedBestiaryId === e.templateId;
+              const stars = '★'.repeat(e.bonus.tier) + '☆'.repeat(Math.max(0, 3 - e.bonus.tier));
+              return `
+                <button
+                  type="button"
+                  class="bestiary-icon-card${isSel ? ' is-selected' : ''}${e.discovered ? '' : ' is-undiscovered'}"
+                  data-bestiary-id="${e.templateId}"
+                  data-tt-anchor="1"
+                  data-tt-owner="codex"
+                  title="${esc(e.discovered ? `${e.name} (Lv.${e.level}) • ${e.kills} slain • ${e.bonus.tierLabel}` : `${e.name} (Lv.${e.level}) • Defeat 1 to unlock full intel`)}"
+                >
+                  <img src="${iconUrl}" alt="${esc(e.name)}" class="bestiary-sprite-img" draggable="false" />
+                  <span class="bestiary-card-lv">Lv.${e.level}</span>
+                  <span class="bestiary-card-name">${esc(e.name)}</span>
+                  <span class="bestiary-card-stars">${e.discovered ? `${stars} ${e.kills}` : 'Undiscovered'}</span>
+                </button>`;
+            })
+            .join('');
 
     container.innerHTML = `
       ${tabBar}
@@ -385,12 +397,27 @@ export function renderCodex(container: HTMLElement, ctx: ModalContext): void {
         <span>Mastered (50+): <strong style="color:#86efac;">${summary.masteredCount}</strong></span>
         <span>Total Slain: <strong>${summary.totalKills}</strong></span>
       </div>
-      <div class="bestiary-filter-row">${filterHtml}</div>
+      <div class="ge-toolbar" style="margin-bottom:6px;">
+        <input id="bestiary-search-input" class="ge-search-input" type="search" placeholder="Search monster, zone, or drop item..." value="${esc(modalUiState.bestiarySearch)}" />
+      </div>
+      <div class="bestiary-filter-row is-scroll-strip">${filterHtml}</div>
       <div class="compact-inspector-hint">Tap any monster card to view its stats, mastery &amp; drop table.</div>
       <div class="bestiary-icon-grid">${cardsHtml}</div>
     `;
 
     bindEquipTooltipScrollDismiss(container, 'codex');
+
+    const bestiarySearchEl = container.querySelector<HTMLInputElement>('#bestiary-search-input');
+    bestiarySearchEl?.addEventListener('input', () => {
+      modalUiState.bestiarySearch = bestiarySearchEl.value;
+      dismissEquipTooltip('codex');
+      renderCodex(container, ctx);
+      const next = container.querySelector<HTMLInputElement>('#bestiary-search-input');
+      if (next) {
+        next.focus();
+        next.setSelectionRange(next.value.length, next.value.length);
+      }
+    });
 
     container.querySelectorAll<HTMLButtonElement>('[data-codex-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -402,7 +429,7 @@ export function renderCodex(container: HTMLElement, ctx: ModalContext): void {
     container.querySelectorAll<HTMLButtonElement>('[data-bestiary-zone]').forEach((btn) => {
       btn.addEventListener('click', () => {
         dismissEquipTooltip('codex');
-        bestiaryZoneFilter = btn.dataset.bestiaryZone ?? 'all';
+        modalUiState.bestiaryZoneFilter = btn.dataset.bestiaryZone ?? 'all';
         renderCodex(container, ctx);
       });
     });
@@ -531,13 +558,26 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
     </div>
   `;
 
+  let openGeListingTooltip: ((listingId: string, anchorEl: HTMLElement) => void) | null = null;
+
   const renderListingCards = (queryText: string): string => {
     const q = queryText.trim().toLowerCase();
-    const filtered = listings.filter((l) => {
-      if (modalUiState.marketCategoryFilter !== 'all' && l.category !== modalUiState.marketCategoryFilter) return false;
-      if (q && !l.item.name.toLowerCase().includes(q) && !l.sellerName.toLowerCase().includes(q)) return false;
-      return true;
-    });
+    const filtered = listings
+      .filter((l) => {
+        if (modalUiState.marketCategoryFilter !== 'all' && l.category !== modalUiState.marketCategoryFilter) return false;
+        if (modalUiState.marketClassOnly) {
+          const tpl = ITEM_TEMPLATES[l.item.templateId];
+          const reqCls = l.item.classRestriction ?? tpl?.classRestriction;
+          if (reqCls && reqCls !== player.classId) return false;
+        }
+        if (q && !l.item.name.toLowerCase().includes(q) && !l.sellerName.toLowerCase().includes(q)) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        if (modalUiState.marketSort === 'price_asc') return a.priceGold - b.priceGold;
+        if (modalUiState.marketSort === 'price_desc') return b.priceGold - a.priceGold;
+        return (b.listedAt ?? 0) - (a.listedAt ?? 0);
+      });
     if (filtered.length === 0) {
       return `<p style="color:var(--ink-muted); font-size:0.78rem; margin:8px 0;">No active listings match this filter. List an item under Sell or post a Buy Order!</p>`;
     }
@@ -550,14 +590,24 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
         const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : undefined;
         const isMine = l.sellerId === player.id;
         const canAfford = player.gold >= l.priceGold;
+        const isSel = modalUiState.activeEquipTooltipOwner === 'market' && modalUiState.inspectedMarketListingId === l.id;
         const compareHtml =
           !compactPhone && item.kind === 'equipment' && item.slot
             ? renderEquipCompareHtml(player, eff, item.slot, true)
             : '';
         return `
-          <div class="ge-listing-card" style="border-color:${r.color}55;">
-            ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
-            <div class="ge-listing-info">
+          <div class="ge-listing-card${isSel ? ' is-selected' : ''}" style="border-color:${isSel ? '#ffe07d' : `${r.color}55`};">
+            <button
+              type="button"
+              class="ge-listing-inspect-btn"
+              data-ge-inspect="${l.id}"
+              data-tt-anchor="1"
+              data-tt-owner="market"
+              title="Tap to inspect full item stats"
+            >
+              ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
+            </button>
+            <div class="ge-listing-info" data-ge-inspect="${l.id}" style="cursor:pointer;">
               <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
                 <strong style="color:${r.color}">${esc(item.name)}${upg}${qty}</strong>
                 ${renderItemClassBadge(item, player)}
@@ -572,7 +622,7 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
               ${
                 isMine
                   ? `<button type="button" class="btn-secondary btn-xs" data-ge-cancel="${l.id}">Cancel</button>`
-                  : `<button type="button" class="btn-primary btn-xs" data-ge-buy="${l.id}" ${canAfford ? '' : 'disabled'}>Buy</button>`
+                  : `<button type="button" class="btn-primary btn-xs" data-ge-buy="${l.id}" data-ge-price="${l.priceGold}" ${canAfford ? '' : 'disabled'}>Buy</button>`
               }
             </div>
           </div>`;
@@ -585,10 +635,96 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
   let openGeSellTooltip: ((item: ItemInstance, anchorEl: HTMLElement) => void) | null = null;
 
   if (modalUiState.marketTab === 'browse') {
+    openGeListingTooltip = (listingId: string, anchorEl: HTMLElement): void => {
+      const listing = listings.find((l) => l.id === listingId);
+      if (!listing) return;
+      modalUiState.inspectedMarketListingId = listing.id;
+      const item = listing.item;
+      const r = RARITY_TABLE[item.rarity];
+      const eff = item.kind === 'equipment' ? getEffectiveItemStats(item) : undefined;
+      const compareHtml =
+        item.kind === 'equipment' && item.slot
+          ? renderEquipCompareHtml(player, eff, item.slot, false)
+          : '';
+      const isMine = listing.sellerId === player.id;
+      const canAfford = player.gold >= listing.priceGold;
+      const html = `
+        <div class="equip-tooltip-head">
+          ${renderItemIconTile(item.templateId, item.rarity, { upgradeLevel: item.upgradeLevel, quantity: item.quantity, compact: true, viewerClassId: player.classId })}
+          <div class="equip-tooltip-title-col">
+            <div class="equip-tooltip-title-row">
+              <strong style="color:${r.color}">${esc(item.name)}${item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : ''}${item.quantity > 1 ? ` ×${item.quantity}` : ''}</strong>
+              <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+            </div>
+            <div class="equip-tooltip-badges">
+              <span class="item-rarity-pill" style="color:${r.color};">${r.label}</span>
+              ${renderItemClassBadge(item, player)}
+              ${getItemScrollBadge(item)}
+              ${renderPriceGuidePill(item.templateId)}
+            </div>
+          </div>
+        </div>
+        ${eff ? `<div class="equip-tooltip-stats">${formatStats(eff)}</div>` : `<div class="equip-tooltip-stats">${esc(item.description)}</div>`}
+        ${renderLegendaryAspectCallout(item, false)}
+        ${compareHtml}
+        <div style="font-size:0.68rem; color:var(--ink-muted); margin-top:2px;">
+          Seller: <strong>${esc(listing.sellerName)}</strong> • Price: <strong style="color:var(--gold-bright);">${listing.priceGold.toLocaleString()}g</strong> • ${formatExpiry(listing.expiresAt)}
+        </div>
+        <div class="equip-tooltip-actions">
+          ${
+            isMine
+              ? `<button type="button" class="btn-secondary btn-xs" id="btn-ge-tt-cancel">Cancel Listing</button>`
+              : `<button type="button" class="btn-primary btn-xs" id="btn-ge-tt-buy" data-ge-price="${listing.priceGold}" ${canAfford ? '' : 'disabled'}>Buy (${listing.priceGold.toLocaleString()}g)</button>`
+          }
+        </div>`;
+
+      mountAnchoredTooltip({
+        owner: 'market',
+        key: `ge-browse:${listing.id}`,
+        anchorEl,
+        html,
+        borderColor: r.color,
+        preferredSide: 'right',
+        wide: true,
+        ariaLabel: item.name,
+        bindEvents: (tooltipEl) => {
+          tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+            dismissEquipTooltip('market');
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('#btn-ge-tt-cancel')?.addEventListener('click', () => {
+            dismissEquipTooltip('market');
+            ctx.send({ type: 'market_cancel', listingId: listing.id });
+          });
+          const buyBtn = tooltipEl.querySelector<HTMLButtonElement>('#btn-ge-tt-buy');
+          buyBtn?.addEventListener('click', () => {
+            if (listing.priceGold >= 250 && buyBtn.dataset.confirmed !== '1') {
+              buyBtn.dataset.confirmed = '1';
+              buyBtn.textContent = `Confirm ${listing.priceGold.toLocaleString()}g?`;
+              buyBtn.classList.add('btn-danger');
+              return;
+            }
+            dismissEquipTooltip('market');
+            ctx.send({ type: 'market_buy', listingId: listing.id });
+          });
+        }
+      });
+    };
+
     const catPills = MARKET_CATEGORY_META.map(
       (c) =>
         `<button type="button" class="hs-cat-pill${modalUiState.marketCategoryFilter === c.id ? ' active' : ''}" data-ge-cat="${c.id}">${esc(c.label)}</button>`
     ).join('');
+
+    const sortPills = [
+      { id: 'newest', label: 'Newest' },
+      { id: 'price_asc', label: 'Price ↑' },
+      { id: 'price_desc', label: 'Price ↓' }
+    ]
+      .map(
+        (s) =>
+          `<button type="button" class="hs-cat-pill${modalUiState.marketSort === s.id ? ' active' : ''}" data-ge-sort="${s.id}">${s.label}</button>`
+      )
+      .join('');
 
     bodyHtml = `
       <div class="ge-toolbar">
@@ -596,6 +732,10 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
         <button type="button" class="btn-secondary btn-xs" id="btn-ge-refresh">Refresh</button>
       </div>
       <div class="hs-cat-group">${catPills}</div>
+      <div class="ge-sort-row">
+        <div class="ge-sort-pills">${sortPills}</div>
+        <button type="button" class="hs-cat-pill${modalUiState.marketClassOnly ? ' active' : ''}" id="btn-ge-class-only" title="Hide gear restricted to other classes">My Class</button>
+      </div>
       <div id="ge-listings-wrap" class="ge-list">${renderListingCards(modalUiState.marketSearchQuery)}</div>
     `;
   } else if (modalUiState.marketTab === 'buy_orders') {
@@ -607,10 +747,10 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
       ? allTemplates.filter((t) => t.name.toLowerCase().includes(q) || t.id.toLowerCase().includes(q))
       : allTemplates;
     const selectedTpl =
-      ITEM_TEMPLATES[modalUiState.marketBuyOrderTemplateId] ??
+      filteredTemplates.find((t) => t.id === modalUiState.marketBuyOrderTemplateId) ??
       filteredTemplates[0] ??
       allTemplates[0];
-    if (selectedTpl && modalUiState.marketBuyOrderTemplateId !== selectedTpl.id && !ITEM_TEMPLATES[modalUiState.marketBuyOrderTemplateId]) {
+    if (selectedTpl && modalUiState.marketBuyOrderTemplateId !== selectedTpl.id) {
       modalUiState.marketBuyOrderTemplateId = selectedTpl.id;
     }
     const selStat = selectedTpl ? priceStats[selectedTpl.id] : undefined;
@@ -716,6 +856,7 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
       if (modalUiState.selectedSellItemId !== item.id) {
         modalUiState.selectedSellItemId = item.id;
         const suggestedUnit = stat?.medianUnitPrice ?? Math.max(10, item.sellValue * 3);
+        modalUiState.selectedSellUnitPrice = suggestedUnit;
         modalUiState.selectedSellPrice = String(suggestedUnit * Math.max(1, item.quantity));
         modalUiState.selectedSellQty = item.quantity;
       }
@@ -766,6 +907,7 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
           Estimated payout: <strong style="color:#6ee787;">+${sellerNetGold.toLocaleString()}g</strong>${feeGold > 0 ? ` (after ${feeGold.toLocaleString()}g 5% fee)` : ' (no fee under 20g)'}
         </div>
         <div class="equip-tooltip-actions">
+          ${topBid ? `<button type="button" class="btn-secondary btn-xs" id="btn-ge-match-bid">Match Top Bid</button>` : ''}
           ${stat ? `<button type="button" class="btn-secondary btn-xs" id="btn-ge-match-median">Match Med</button>` : ''}
           <button type="button" class="btn-primary btn-xs" id="btn-ge-list-submit" ${myListings.length >= MAX_MARKET_LISTINGS_PER_PLAYER ? 'disabled' : ''}>
             List on Exchange
@@ -786,6 +928,7 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
             dismissEquipTooltip('market');
           });
           const priceInput = tooltipEl.querySelector<HTMLInputElement>('#ge-sell-price');
+          const qtyInput = tooltipEl.querySelector<HTMLInputElement>('#ge-sell-qty');
           const updateFeePreview = () => {
             const preview = tooltipEl.querySelector<HTMLElement>('#ge-fee-preview');
             if (preview) {
@@ -796,15 +939,34 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
           };
           priceInput?.addEventListener('input', () => {
             modalUiState.selectedSellPrice = priceInput.value;
+            const curQty = qtyInput ? Math.max(1, Math.floor(Number(qtyInput.value) || 1)) : Math.max(1, item.quantity);
+            const curTotal = Math.max(1, Math.floor(Number(priceInput.value) || 1));
+            modalUiState.selectedSellUnitPrice = curTotal / curQty;
             updateFeePreview();
           });
-          const qtyInput = tooltipEl.querySelector<HTMLInputElement>('#ge-sell-qty');
           qtyInput?.addEventListener('input', () => {
-            modalUiState.selectedSellQty = Math.max(1, Math.floor(Number(qtyInput.value) || 1));
+            const nextQty = Math.min(item.quantity, Math.max(1, Math.floor(Number(qtyInput.value) || 1)));
+            modalUiState.selectedSellQty = nextQty;
+            if (priceInput && modalUiState.selectedSellUnitPrice > 0) {
+              const rescaled = Math.max(1, Math.round(modalUiState.selectedSellUnitPrice * nextQty));
+              modalUiState.selectedSellPrice = String(rescaled);
+              priceInput.value = String(rescaled);
+              updateFeePreview();
+            }
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('#btn-ge-match-bid')?.addEventListener('click', () => {
+            if (!topBid || !priceInput) return;
+            const qty = qtyInput ? Math.min(item.quantity, Math.max(1, Math.floor(Number(qtyInput.value) || 1))) : item.quantity;
+            modalUiState.selectedSellUnitPrice = topBid.maxUnitPrice;
+            const matched = Math.max(1, topBid.maxUnitPrice * qty);
+            modalUiState.selectedSellPrice = String(matched);
+            priceInput.value = String(matched);
+            updateFeePreview();
           });
           tooltipEl.querySelector<HTMLButtonElement>('#btn-ge-match-median')?.addEventListener('click', () => {
             if (!stat || !priceInput) return;
-            const qty = qtyInput ? Math.max(1, Math.floor(Number(qtyInput.value) || 1)) : item.quantity;
+            const qty = qtyInput ? Math.min(item.quantity, Math.max(1, Math.floor(Number(qtyInput.value) || 1))) : item.quantity;
+            modalUiState.selectedSellUnitPrice = stat.medianUnitPrice;
             const matched = Math.max(1, stat.medianUnitPrice * qty);
             modalUiState.selectedSellPrice = String(matched);
             priceInput.value = String(matched);
@@ -964,22 +1126,61 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelectorAll<HTMLButtonElement>('[data-ge-cat]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      dismissEquipTooltip('market');
       modalUiState.marketCategoryFilter = (btn.dataset.geCat as MarketCategory | 'all') ?? 'all';
       renderMarket(container, ctx);
     });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-ge-sort]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      dismissEquipTooltip('market');
+      modalUiState.marketSort = (btn.dataset.geSort as 'newest' | 'price_asc' | 'price_desc') ?? 'newest';
+      renderMarket(container, ctx);
+    });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-ge-class-only')?.addEventListener('click', () => {
+    dismissEquipTooltip('market');
+    modalUiState.marketClassOnly = !modalUiState.marketClassOnly;
+    renderMarket(container, ctx);
   });
 
   const bindListingActions = (root: HTMLElement) => {
     root.querySelectorAll<HTMLButtonElement>('[data-ge-buy]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const listingId = btn.dataset.geBuy;
-        if (listingId) ctx.send({ type: 'market_buy', listingId });
+        const price = Number(btn.dataset.gePrice ?? 0);
+        if (!listingId) return;
+        if (price >= 250 && btn.dataset.confirmed !== '1') {
+          btn.dataset.confirmed = '1';
+          btn.textContent = `Confirm ${price.toLocaleString()}g?`;
+          btn.classList.add('btn-danger');
+          return;
+        }
+        dismissEquipTooltip('market');
+        ctx.send({ type: 'market_buy', listingId });
       });
     });
     root.querySelectorAll<HTMLButtonElement>('[data-ge-cancel]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const listingId = btn.dataset.geCancel;
-        if (listingId) ctx.send({ type: 'market_cancel', listingId });
+        if (listingId) {
+          dismissEquipTooltip('market');
+          ctx.send({ type: 'market_cancel', listingId });
+        }
+      });
+    });
+    root.querySelectorAll<HTMLElement>('[data-ge-inspect]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const listingId = el.dataset.geInspect;
+        if (!listingId || !openGeListingTooltip) return;
+        const anchor = el.closest('.ge-listing-card')?.querySelector<HTMLElement>('button[data-ge-inspect]') ?? el;
+        if (modalUiState.activeEquipTooltipOwner === 'market' && modalUiState.activeEquipTooltipKey === `ge-browse:${listingId}`) {
+          dismissEquipTooltip('market');
+        } else {
+          openGeListingTooltip(listingId, anchor);
+        }
       });
     });
   };
@@ -1088,6 +1289,13 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
         dismissEquipTooltip('market');
       }
     }
+  } else if (modalUiState.marketTab === 'browse' && modalUiState.activeEquipTooltipOwner === 'market' && modalUiState.inspectedMarketListingId && openGeListingTooltip) {
+    const anchor = container.querySelector<HTMLElement>(`button[data-ge-inspect="${modalUiState.inspectedMarketListingId}"]`);
+    if (anchor) {
+      openGeListingTooltip(modalUiState.inspectedMarketListingId, anchor);
+    } else {
+      dismissEquipTooltip('market');
+    }
   }
 }
 
@@ -1101,7 +1309,15 @@ export function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
   const blocked = player.slayerBlockedMonsters ?? [];
   const unlocks = new Set(player.slayerUnlocks ?? []);
   const task = player.slayerTask ?? null;
-  const wearingHelm = player.equipment.helm?.templateId === 'slayer_helm';
+  const equippedHelmId = player.equipment.helm?.templateId;
+  const helmTierInfo =
+    equippedHelmId === 'slayer_helm_obsidian'
+      ? { name: 'Obsidian Slayer Helm', bonus: '+22% DMG & +14% CRIT' }
+      : equippedHelmId === 'slayer_helm_imbued'
+        ? { name: 'Imbued Slayer Warhelm', bonus: '+18% DMG & +12% CRIT' }
+        : equippedHelmId === 'slayer_helm'
+          ? { name: 'Black Slayer Helm', bonus: '+15% DMG & +10% CRIT' }
+          : null;
 
   const vexPortrait = ctx.getNpcSpriteUrl('npc_slayer');
   const nextMilestone = streak % 10 === 9 ? 'Next task: 5× Streak Bonus!' : streak % 5 === 4 ? 'Next task: 3× Streak Bonus!' : `5th task = 3× • 10th task = 5× Pts`;
@@ -1114,8 +1330,8 @@ export function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
       <div class="slayer-task-card is-active">
         <div class="slayer-task-head">
           <div>
-            <span class="slayer-kicker">ACTIVE SLAYER CONTRACT${task.extended ? ' • EXTENDED' : ''}</span>
-            <strong class="slayer-task-title">${pixelIconHtml('npc_slayer_master', 'px-icon-sm')} Slay ${task.required} ${esc(task.monsterName)}</strong>
+            <span class="slayer-kicker">${task.isBossTask ? 'BOSS SLAYER CONTRACT • 2× PTS' : 'ACTIVE SLAYER CONTRACT'}${task.extended ? ' • EXTENDED' : ''}</span>
+            <strong class="slayer-task-title">${pixelIconHtml(task.isBossTask ? 'crown' : 'npc_slayer_master', 'px-icon-sm')} Slay ${task.required} ${esc(task.monsterName)}</strong>
             <div class="slayer-task-zone">Hunting Ground: <strong>${esc(task.zoneName)}</strong> • ${remaining} remaining</div>
           </div>
           <span class="slayer-count-pill">${task.killed} / ${task.required}</span>
@@ -1124,10 +1340,10 @@ export function renderSlayer(container: HTMLElement, ctx: ModalContext): void {
           <div class="skill-xp-fill" style="width:${taskPct}%; background: linear-gradient(90deg, #e11d48, #fb7185);"></div>
         </div>
         ${
-          wearingHelm
-            ? `<div class="slayer-helm-active-note">${pixelIconHtml('sword_cross', 'px-icon-xs')} Black Slayer Helm Active: <strong>+15% DMG &amp; +10% CRIT</strong> against ${esc(task.monsterName)}!</div>`
-            : unlocks.has('slayer_helm')
-              ? `<div class="slayer-helm-hint-note">Tip: Equip your Black Slayer Helm for +15% DMG &amp; +10% CRIT on this task.</div>`
+          helmTierInfo
+            ? `<div class="slayer-helm-active-note">${pixelIconHtml('sword_cross', 'px-icon-xs')} ${esc(helmTierInfo.name)} Active: <strong>${esc(helmTierInfo.bonus)}</strong> against ${esc(task.monsterName)}!</div>`
+            : unlocks.has('slayer_helm') || unlocks.has('imbued_slayer_helm') || unlocks.has('obsidian_slayer_helm')
+              ? `<div class="slayer-helm-hint-note">Tip: Equip your Slayer Helm for bonus damage &amp; crit on this task.</div>`
               : ''
         }
         <div class="item-actions" style="margin-top:6px;">
@@ -1382,7 +1598,13 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       eventCalloutHtml = `<div class="wm-event-callout" style="border-color:${miniEvent.accentColor}88;">${pixelIconHtml(getMiniEventPixelIcon(miniEvent.skill), 'px-icon-sm')} <strong style="color:${miniEvent.accentColor};">${esc(miniEvent.name)} LIVE:</strong> +${miniEvent.bonusXpPct}% ${esc(miniEvent.skill.toUpperCase())} XP • ${Math.floor(remSec / 60)}m ${String(remSec % 60).padStart(2, '0')}s left</div>`;
     }
 
-    const html = `
+      const isWaypointed = ctx.activeWaypointZoneId === zone.id;
+      const waypointBtnHtml =
+        ctx.onSetWaypoint && !isCurrent
+          ? `<button type="button" class="btn-secondary btn-xs" id="btn-set-waypoint">${isWaypointed ? '✕ Clear Waypoint' : '✦ Set Waypoint'}</button>`
+          : '';
+
+      const html = `
       <div class="equip-tooltip-title-row">
         <strong style="color:${zone.accentColor}; font-size:0.84rem;">${esc(zone.name)}</strong>
         <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
@@ -1390,6 +1612,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       <div class="equip-tooltip-badges">
         <span class="item-rarity-pill">${esc(zone.levelLabel)}</span>
         ${isCurrent ? '<span class="item-rarity-pill" style="color:#6ee787;">You Are Here</span>' : ''}
+        ${isWaypointed ? '<span class="item-rarity-pill" style="color:#38bdf8; border-color:rgba(56,189,248,0.55);">✦ Waypoint</span>' : ''}
       </div>
       <div class="equip-tooltip-stats">${esc(zone.subtitle)}</div>
       <div class="worldmap-activities" style="margin:2px 0;">
@@ -1408,6 +1631,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
           : ''
       }
       <div class="equip-tooltip-actions">
+        ${waypointBtnHtml}
         <button type="button" class="btn-primary btn-xs" id="btn-fast-travel" ${canTravel ? '' : 'disabled'}>
           ${travelBtnHtml}
         </button>
@@ -1425,6 +1649,10 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       bindEvents: (tooltipEl) => {
         tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
           dismissEquipTooltip('world_map');
+        });
+        tooltipEl.querySelector<HTMLButtonElement>('#btn-set-waypoint')?.addEventListener('click', () => {
+          dismissEquipTooltip('world_map');
+          ctx.onSetWaypoint?.(isWaypointed ? null : zone.id);
         });
         tooltipEl.querySelector<HTMLButtonElement>('#btn-fast-travel')?.addEventListener('click', () => {
           dismissEquipTooltip('world_map');
@@ -1451,6 +1679,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     const isSlayerZone = slayerTaskZoneId === z.id;
     const isWorldBossZone = wbZoneId === z.id;
     const isMiniEventZone = miniEventZoneId === z.id;
+    const isWaypoint = ctx.activeWaypointZoneId === z.id;
 
     let questBadge = '';
     const zoneMeta = ZONE_METADATA[z.id];
@@ -1467,6 +1696,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     }
 
     const badges = [
+      isWaypoint ? `<span class="wm-badge wm-badge-waypoint" title="Active Compass Waypoint">✦</span>` : '',
       isWorldBossZone
         ? `<span class="wm-badge wm-badge-wb" title="World Boss: ${esc(worldBoss!.bossName)} (${worldBoss!.state === 'active' ? 'LIVE!' : 'Spawning soon'})">${pixelIconHtml('crown', 'px-icon-xs')}</span>`
         : '',
@@ -1484,7 +1714,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     return `
       <button
         type="button"
-        class="worldmap-node${isSel ? ' is-selected' : ''}${isCurrent ? ' is-current' : ''}${isWorldBossZone ? ' is-wb-zone' : ''}${isMiniEventZone ? ' is-event-zone' : ''}${!isDiscovered || isQuestLocked ? ' is-undiscovered' : ''}"
+        class="worldmap-node${isSel ? ' is-selected' : ''}${isCurrent ? ' is-current' : ''}${isWaypoint ? ' is-waypoint' : ''}${isWorldBossZone ? ' is-wb-zone' : ''}${isMiniEventZone ? ' is-event-zone' : ''}${!isDiscovered || isQuestLocked ? ' is-undiscovered' : ''}"
         data-map-zone="${z.id}"
         data-tt-anchor="1"
         data-tt-owner="world_map"
@@ -1497,21 +1727,29 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       </button>`;
   }).join('');
 
+  const activeWpZone = ctx.activeWaypointZoneId ? WORLD_MAP_ZONE_MAP[ctx.activeWaypointZoneId] : null;
   container.innerHTML = `
     <div class="worldmap-top-bar">
       <button type="button" class="btn-primary btn-xs" id="btn-home-teleport" ${inInstance || homeCdSec > 0 || player.zoneId === 'valenhold' ? 'disabled' : ''}>
         ${player.zoneId === 'valenhold' ? 'In Valenhold ✓' : homeCdSec > 0 ? `Home Teleport (${homeCdSec}s)` : `${pixelIconHtml('sparkle', 'px-icon-xs')} Home Teleport (Free)`}
       </button>
       ${
+        activeWpZone
+          ? `<button type="button" class="btn-secondary btn-xs wm-wp-clear-btn" id="btn-clear-waypoint" title="Clear active compass waypoint">✦ ${esc(activeWpZone.shortName)} ✕</button>`
+          : ''
+      }
+      ${
         returnScrolls && returnScrollQty > 0
           ? `<button type="button" class="btn-secondary btn-xs" id="btn-use-return-scroll" ${inInstance || player.zoneId === 'valenhold' ? 'disabled' : ''}>${pixelIconHtml('scroll', 'px-icon-xs')} Return Scroll (×${returnScrollQty})</button>`
-          : `<span style="font-size:0.68rem; color:var(--ink-muted);">Waystones: ${discovered.size}/${WORLD_MAP_ZONES.length} • Tap a zone for Fast Travel</span>`
+          : `<span style="font-size:0.68rem; color:var(--ink-muted);">Waystones: ${discovered.size}/${WORLD_MAP_ZONES.length} • Tap a zone for Waypoint or Fast Travel</span>`
       }
     </div>
 
-    <div class="worldmap-canvas" role="region" aria-label="Realm of Lutik World Map">
-      <svg class="worldmap-edges-svg" aria-hidden="true">${edgesSvg}</svg>
-      ${nodesHtml}
+    <div class="worldmap-scroll-wrap">
+      <div class="worldmap-canvas" role="region" aria-label="Realm of Lutik World Map">
+        <svg class="worldmap-edges-svg" aria-hidden="true">${edgesSvg}</svg>
+        ${nodesHtml}
+      </div>
     </div>
   `;
 
@@ -1531,6 +1769,10 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
   container.querySelector<HTMLButtonElement>('#btn-home-teleport')?.addEventListener('click', () => {
     dismissEquipTooltip('world_map');
     ctx.send({ type: 'home_teleport' });
+  });
+
+  container.querySelector<HTMLButtonElement>('#btn-clear-waypoint')?.addEventListener('click', () => {
+    ctx.onSetWaypoint?.(null);
   });
 
   container.querySelector<HTMLButtonElement>('#btn-use-return-scroll')?.addEventListener('click', () => {
@@ -1726,6 +1968,7 @@ export function renderPets(container: HTMLElement, ctx: ModalContext): void {
         <div style="flex:1; min-width:0;">
           <strong style="color:${activeDef.accentColor}; font-size:0.86rem;">★ Active Companion: ${esc(activeDef.name)}</strong>
           <div style="font-size:0.7rem; color:var(--ink-muted);">${esc(activeDef.tagline)}</div>
+          <div style="margin-top:3px;"><span class="pet-perk-pill">${pixelIconHtml('sparkle', 'px-icon-xs')} ${esc(activeDef.perk.summary)}</span></div>
         </div>
         <button type="button" class="btn-secondary btn-xs" id="btn-pet-dismiss">Dismiss</button>
       </div>`
@@ -1736,7 +1979,7 @@ export function renderPets(container: HTMLElement, ctx: ModalContext): void {
         </div>
         <div style="flex:1; min-width:0;">
           <strong style="color:var(--gold-bright); font-size:0.84rem;">No Active Follower Pet</strong>
-          <div style="font-size:0.7rem; color:var(--ink-muted);">Adopt a Valenhold Sanctuary dog or cat below, or hunt rare trophy pets for Auto-Loot &amp; Auto-Feed!</div>
+          <div style="font-size:0.7rem; color:var(--ink-muted);">Adopt a Valenhold Sanctuary dog or cat below, or hunt rare trophy pets for Auto-Loot, Auto-Feed &amp; passive perks!</div>
         </div>
       </div>`;
 
@@ -1772,6 +2015,7 @@ export function renderPets(container: HTMLElement, ctx: ModalContext): void {
             <span class="item-rarity-pill" style="color:${r.color};">${r.label}</span>
           </div>
           <div style="font-size:0.65rem; color:var(--ink-muted);">${esc(pet.tagline)}</div>
+          <div style="margin-top:3px;"><span class="pet-perk-pill">${pixelIconHtml('sparkle', 'px-icon-xs')} ${esc(pet.perk.summary)}</span></div>
           <div style="margin-top:4px;">${actionHtml}</div>
         </div>
       </div>`;

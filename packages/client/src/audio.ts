@@ -565,6 +565,52 @@ class RetroAudio {
     this.beepAt(659.3, 0.09, 'triangle', 0.06, undefined, 0.085);
     this.beepAt(784.0, 0.16, 'sine', 0.065, undefined, 0.17);
   }
+
+  playMiss(spatial?: SpatialCoords): void {
+    if (!this.canPlay('miss', 65)) return;
+    this.beepAt(this.jitter(290), 0.075, 'sine', 0.032, 160, 0, spatial);
+  }
+
+  playGlance(spatial?: SpatialCoords): void {
+    if (!this.canPlay('glance', 60)) return;
+    this.beepAt(this.jitter(420), 0.06, 'triangle', 0.042, 260, 0, spatial);
+    this.beepAt(this.jitter(610), 0.045, 'sine', 0.028, 340, 0.02, spatial);
+  }
+
+  playInterrupt(spatial?: SpatialCoords): void {
+    if (!this.canPlay('interrupt', 120)) return;
+    this.beepAt(784, 0.07, 'square', 0.075, 1175, 0, spatial);
+    this.beepAt(1318, 0.11, 'triangle', 0.085, 1568, 0.05, spatial);
+    this.beepAt(1760, 0.18, 'sine', 0.065, undefined, 0.12, spatial);
+  }
+
+  playBossPhase2(): void {
+    if (!this.canPlay('boss_phase2', 500)) return;
+    this.beepAt(146.8, 0.24, 'sawtooth', 0.075, 110, 0);
+    this.beepAt(220, 0.2, 'sawtooth', 0.065, 196, 0.14);
+    this.beepAt(293.7, 0.34, 'triangle', 0.08, 440, 0.28);
+  }
+
+  playAnvilClang(spatial?: SpatialCoords): void {
+    if (!this.canPlay('anvil', 80)) return;
+    this.beepAt(this.jitter(1240), 0.09, 'triangle', 0.07, 980, 0, spatial);
+    this.beepAt(this.jitter(2480), 0.14, 'sine', 0.048, 1820, 0.015, spatial);
+    this.beepAt(this.jitter(620), 0.08, 'square', 0.04, 420, 0.01, spatial);
+  }
+
+  playAlchemyBrew(spatial?: SpatialCoords): void {
+    if (!this.canPlay('alchemy', 80)) return;
+    this.beepAt(this.jitter(360), 0.07, 'sine', 0.055, 580, 0, spatial);
+    this.beepAt(this.jitter(480), 0.08, 'sine', 0.055, 760, 0.07, spatial);
+    this.beepAt(this.jitter(680), 0.12, 'triangle', 0.06, 980, 0.14, spatial);
+  }
+
+  playRuneAttune(spatial?: SpatialCoords): void {
+    if (!this.canPlay('rune', 80)) return;
+    this.beepAt(440, 0.11, 'sine', 0.055, 659.3, 0, spatial);
+    this.beepAt(659.3, 0.13, 'triangle', 0.055, 880, 0.07, spatial);
+    this.beepAt(1046.5, 0.2, 'sine', 0.05, 1318.5, 0.14, spatial);
+  }
 }
 
 export const audio = new RetroAudio();

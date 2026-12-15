@@ -520,6 +520,200 @@ export const SMITHING_RECIPES: SmithingRecipeDef[] = [
       { templateId: 'magma_bar', quantity: 2 }
     ],
     summary: 'Forge the Lv.30 Obsidian Sovereign Crown (Caldera Sovereign set piece).'
+  },
+  // === Wave 4: Woodcraft & Fletching (every log tier Oak -> Ashen!) ===
+  {
+    id: 'woodcraft_hunting_quiver',
+    category: 'forge',
+    outputTemplateId: 'hunting_quiver',
+    reqLevel: 2,
+    xp: 48,
+    ingredients: [
+      { templateId: 'oak_log', quantity: 3 },
+      { templateId: 'bronze_bar', quantity: 1 }
+    ],
+    summary: 'Woodcraft a Lv.5 Bowman Hunting Quiver (+8 ATK, +4% Crit, +5 SPD).'
+  },
+  {
+    id: 'woodcraft_apprentice_tome',
+    category: 'forge',
+    outputTemplateId: 'apprentice_tome',
+    reqLevel: 2,
+    xp: 48,
+    ingredients: [
+      { templateId: 'oak_log', quantity: 3 },
+      { templateId: 'rune_essence', quantity: 2 }
+    ],
+    summary: 'Bind a Lv.5 Wizard Apprentice Grimoire (+10 MAG, +40 MP, +4% Crit).'
+  },
+  {
+    id: 'woodcraft_citadel_recurve',
+    category: 'forge',
+    outputTemplateId: 'citadel_recurve',
+    reqLevel: 4,
+    xp: 88,
+    ingredients: [
+      { templateId: 'birch_log', quantity: 4 },
+      { templateId: 'iron_bar', quantity: 2 }
+    ],
+    summary: 'Fletch a Lv.12 Citadel Recurve Bow (+36 ATK, +11% Crit, +10 SPD).'
+  },
+  {
+    id: 'woodcraft_citadel_spellstaff',
+    category: 'forge',
+    outputTemplateId: 'citadel_spellstaff',
+    reqLevel: 4,
+    xp: 88,
+    ingredients: [
+      { templateId: 'birch_log', quantity: 4 },
+      { templateId: 'iron_bar', quantity: 2 }
+    ],
+    summary: 'Carve a Lv.12 Citadel Runic Staff (+39 MAG, +85 MP, +9% Crit).'
+  },
+  {
+    id: 'woodcraft_sunsteel_quiver',
+    category: 'forge',
+    outputTemplateId: 'sunsteel_quiver',
+    reqLevel: 6,
+    xp: 145,
+    ingredients: [
+      { templateId: 'willow_log', quantity: 4 },
+      { templateId: 'mithril_bar', quantity: 2 }
+    ],
+    summary: 'Fletch a Lv.18 Sunsteel Quiver (+20 ATK, +9% Crit, +8 SPD).'
+  },
+  {
+    id: 'woodcraft_sunsteel_grimoire',
+    category: 'forge',
+    outputTemplateId: 'sunsteel_grimoire',
+    reqLevel: 6,
+    xp: 145,
+    ingredients: [
+      { templateId: 'willow_log', quantity: 4 },
+      { templateId: 'pure_rune_essence', quantity: 3 }
+    ],
+    summary: 'Bind a Lv.18 Sunsteel Grimoire (+23 MAG, +95 MP, +8% Crit).'
+  },
+  {
+    id: 'woodcraft_glacial_aegis',
+    category: 'forge',
+    outputTemplateId: 'glacial_aegis',
+    reqLevel: 8,
+    xp: 215,
+    ingredients: [
+      { templateId: 'elderwood_log', quantity: 4 },
+      { templateId: 'starlight_bar', quantity: 3 }
+    ],
+    summary: 'Reinforce a Lv.24 Knight Glacial Aegis Shield (+26 DEF, +160 HP).'
+  },
+  {
+    id: 'woodcraft_obsidian_quiver',
+    category: 'forge',
+    outputTemplateId: 'obsidian_quiver',
+    reqLevel: 10,
+    xp: 310,
+    ingredients: [
+      { templateId: 'ashen_log', quantity: 4 },
+      { templateId: 'obsidian_bar', quantity: 2 }
+    ],
+    summary: 'Fletch an Epic Lv.32 Obsidian Flame Quiver (+34 ATK, +13% Crit, +12 SPD).'
+  },
+  {
+    id: 'woodcraft_obsidian_grimoire',
+    category: 'forge',
+    outputTemplateId: 'obsidian_grimoire',
+    reqLevel: 10,
+    xp: 310,
+    ingredients: [
+      { templateId: 'ashen_log', quantity: 4 },
+      { templateId: 'caldera_rune_essence', quantity: 4 }
+    ],
+    summary: 'Bind an Epic Lv.32 Obsidian Spellbook (+38 MAG, +145 MP, +11% Crit).'
+  },
+  // === Wave 4: Lv.30+ Endgame Obsidian Smithing & Tier-5 Obsidian Tools ===
+  {
+    id: 'smith_obsidian_rod',
+    category: 'forge',
+    outputTemplateId: 'obsidian_rod',
+    reqLevel: 10,
+    xp: 295,
+    ingredients: [
+      { templateId: 'ashen_log', quantity: 3 },
+      { templateId: 'obsidian_bar', quantity: 2 }
+    ],
+    summary: 'Craft the Tier-5 Obsidian Thermal Rod (Fishing Lv.10, +38% Catch Speed & Luck).'
+  },
+  {
+    id: 'smith_obsidian_axe',
+    category: 'forge',
+    outputTemplateId: 'obsidian_axe',
+    reqLevel: 10,
+    xp: 295,
+    ingredients: [
+      { templateId: 'ashen_log', quantity: 2 },
+      { templateId: 'obsidian_bar', quantity: 3 }
+    ],
+    summary: 'Forge the Tier-5 Obsidian Felling Axe (Woodcutting Lv.10, fastest timber speed).'
+  },
+  {
+    id: 'smith_obsidian_pickaxe',
+    category: 'forge',
+    outputTemplateId: 'obsidian_pickaxe',
+    reqLevel: 11,
+    xp: 340,
+    ingredients: [
+      { templateId: 'ashen_log', quantity: 2 },
+      { templateId: 'obsidian_bar', quantity: 3 }
+    ],
+    summary: 'Forge the Tier-5 Obsidian Heart Pickaxe (Mining Lv.11, apex ore yield).'
+  },
+  {
+    id: 'smith_caldera_sunblade',
+    category: 'forge',
+    outputTemplateId: 'caldera_sunblade',
+    reqLevel: 11,
+    xp: 390,
+    ingredients: [
+      { templateId: 'obsidian_bar', quantity: 4 },
+      { templateId: 'magma_bar', quantity: 2 }
+    ],
+    summary: 'Forge an Epic Lv.30 Knight Caldera Sunblade (rolls ★ Legendary Aspect!).'
+  },
+  {
+    id: 'smith_caldera_emberstaff',
+    category: 'forge',
+    outputTemplateId: 'caldera_emberstaff',
+    reqLevel: 11,
+    xp: 390,
+    ingredients: [
+      { templateId: 'obsidian_bar', quantity: 3 },
+      { templateId: 'ashen_log', quantity: 3 }
+    ],
+    summary: 'Forge an Epic Lv.30 Wizard Caldera Emberstaff (rolls ★ Legendary Aspect!).'
+  },
+  {
+    id: 'smith_caldera_ashbow',
+    category: 'forge',
+    outputTemplateId: 'caldera_ashbow',
+    reqLevel: 11,
+    xp: 390,
+    ingredients: [
+      { templateId: 'obsidian_bar', quantity: 3 },
+      { templateId: 'ashen_log', quantity: 3 }
+    ],
+    summary: 'Forge an Epic Lv.30 Bowman Caldera Ashbow (rolls ★ Legendary Aspect!).'
+  },
+  {
+    id: 'smith_caldera_obsidian_plate',
+    category: 'forge',
+    outputTemplateId: 'caldera_obsidian_plate',
+    reqLevel: 12,
+    xp: 455,
+    ingredients: [
+      { templateId: 'obsidian_bar', quantity: 5 },
+      { templateId: 'magma_bar', quantity: 2 }
+    ],
+    summary: 'Forge the Epic Lv.30 Obsidian Sovereign Plate (Caldera Sovereign Set).'
   }
 ];
 
@@ -771,7 +965,7 @@ export const RUNE_ESSENCE_TIERS: Record<string, RuneEssenceTierDef> = {
   pure_essence_rock: {
     tierId: 'pure_essence_rock',
     name: 'Pure Astral Monolith',
-    essenceTemplateId: 'rune_essence',
+    essenceTemplateId: 'pure_rune_essence',
     yieldMin: 3,
     yieldMax: 5,
     reqLevel: 5,
@@ -782,9 +976,9 @@ export const RUNE_ESSENCE_TIERS: Record<string, RuneEssenceTierDef> = {
   caldera_essence_rock: {
     tierId: 'caldera_essence_rock',
     name: 'Caldera Ley-Monolith',
-    essenceTemplateId: 'rune_essence',
-    yieldMin: 5,
-    yieldMax: 8,
+    essenceTemplateId: 'caldera_rune_essence',
+    yieldMin: 4,
+    yieldMax: 6,
     reqLevel: 9,
     xp: 175,
     respawnMs: 24_000,
@@ -833,7 +1027,7 @@ export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
     reqLevel: 7,
     xp: 165,
     ingredients: [
-      { templateId: 'rune_essence', quantity: 6 },
+      { templateId: 'pure_rune_essence', quantity: 4 },
       { templateId: 'starlight_stone', quantity: 1 }
     ],
     summary: 'Synthesizes a Warding Charm protecting +5..+10 upgrades & 30% Dark Scrolls.'
@@ -845,7 +1039,7 @@ export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
     reqLevel: 8,
     xp: 215,
     ingredients: [
-      { templateId: 'rune_essence', quantity: 5 },
+      { templateId: 'pure_rune_essence', quantity: 4 },
       { templateId: 'frostbloom', quantity: 1 }
     ],
     summary: 'Restores 120 MP + grants +26 ATK/MAG, +16% Crit & +20% XP for 60s!'
@@ -857,7 +1051,7 @@ export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
     reqLevel: 9,
     xp: 265,
     ingredients: [
-      { templateId: 'rune_essence', quantity: 6 },
+      { templateId: 'pure_rune_essence', quantity: 5 },
       { templateId: 'frostbloom', quantity: 2 }
     ],
     summary: 'Grants 240 HP Shield & +24 DEF for 60s, or imbue at the Forge for +16 DEF / +85 HP.'
@@ -869,7 +1063,7 @@ export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
     reqLevel: 11,
     xp: 360,
     ingredients: [
-      { templateId: 'rune_essence', quantity: 8 },
+      { templateId: 'caldera_rune_essence', quantity: 5 },
       { templateId: 'emberbloom_herb', quantity: 2 }
     ],
     summary: 'Restores 180 MP + +34 ATK/MAG & +20% Crit for 60s, or imbue at Forge for +14 ATK/MAG, +7% Crit!'
@@ -881,14 +1075,17 @@ export const SKILLING_VENDOR_STOCK: Array<{ templateId: string; price: number }>
   { templateId: 'riverwood_rod', price: 180 },
   { templateId: 'starlight_rod', price: 450 },
   { templateId: 'starlight_fishing_rod', price: 950 },
+  { templateId: 'obsidian_rod', price: 2400 },
   { templateId: 'iron_hatchet', price: 30 },
   { templateId: 'steel_woodaxe', price: 180 },
   { templateId: 'runic_lumberaxe', price: 450 },
   { templateId: 'starlight_axe', price: 950 },
+  { templateId: 'obsidian_axe', price: 2400 },
   { templateId: 'bronze_pickaxe', price: 30 },
   { templateId: 'iron_pickaxe', price: 180 },
   { templateId: 'mithril_pickaxe', price: 450 },
   { templateId: 'starlight_pickaxe', price: 950 },
+  { templateId: 'obsidian_pickaxe', price: 2400 },
   { templateId: 'angler_cape', price: 170 },
   { templateId: 'woodsman_grips', price: 160 },
   { templateId: 'harvesters_charm', price: 185 },

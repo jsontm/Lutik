@@ -45,6 +45,42 @@ export const LEGENDARY_ASPECTS: Record<LegendaryAspectId, LegendaryAspectDef> = 
     name: 'Aspect of Rift Momentum',
     shortLabel: 'Rift Momentum',
     description: 'Slaying a monster grants Slayer Rush (+20% Move Speed and +15% ATK/MAG for 6s).'
+  },
+  aspect_siphon_ward: {
+    id: 'aspect_siphon_ward',
+    name: 'Aspect of the Siphon Ward',
+    shortLabel: 'Siphon Ward',
+    description: 'Triggering an Elemental or Party Combo grants a 12% Max HP protective ward for 8s.'
+  },
+  aspect_thermal_echo: {
+    id: 'aspect_thermal_echo',
+    name: 'Aspect of Thermal Echo',
+    shortLabel: 'Thermal Echo',
+    description: 'Fire and Frost abilities deal +18% bonus damage to Chilled or Burning enemies.'
+  },
+  aspect_hemorrhage: {
+    id: 'aspect_hemorrhage',
+    name: 'Aspect of Crimson Hemorrhage',
+    shortLabel: 'Hemorrhage',
+    description: 'Melee abilities inflict Bleeding for 6s and deal +16% damage against Bleeding foes.'
+  },
+  aspect_sanctuary_aegis: {
+    id: 'aspect_sanctuary_aegis',
+    name: 'Aspect of Sanctuary Aegis',
+    shortLabel: 'Sanctuary Aegis',
+    description: 'Healing or shielding abilities restore 10% extra HP to nearby party allies.'
+  },
+  aspect_venom_bloom: {
+    id: 'aspect_venom_bloom',
+    name: 'Aspect of Venom Bloom',
+    shortLabel: 'Venom Bloom',
+    description: 'Poisoned enemies suffer +14% damage from all your ranged and shadow abilities.'
+  },
+  aspect_deadeye_surge: {
+    id: 'aspect_deadeye_surge',
+    name: 'Aspect of Deadeye Surge',
+    shortLabel: 'Deadeye Surge',
+    description: 'Landing a critical hit against an Exposed or far enemy (5+ tiles) refunds 1.2s cooldown.'
   }
 };
 
@@ -113,6 +149,38 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
       }
     ]
   },
+  briarstalker: {
+    id: 'briarstalker',
+    name: 'Briarstalker Hunt',
+    color: '#4ade80',
+    pieceIds: ['briarstalker_hood', 'briarstalker_jerkin', 'briarstalker_boots', 'briarstalker_quiver'],
+    tiers: [
+      { pieces: 2, label: '+10 ATK, +7% Crit, +5% Move Speed', stats: { attack: 10, critChance: 7 }, moveSpeedBonus: 0.05 },
+      {
+        pieces: 3,
+        label: '+14 ATK, +12% Crit Dmg, -8% Cooldowns',
+        stats: { attack: 14 },
+        critDamageBonus: 0.12,
+        cooldownReduction: 0.08
+      }
+    ]
+  },
+  sunscorched_nomad: {
+    id: 'sunscorched_nomad',
+    name: 'Sunscorched Nomad',
+    color: '#f59e0b',
+    pieceIds: ['dune_sunhelm', 'sunsteel_plate', 'dune_strider_boots', 'dune_gauntlets', 'scarab_amulet'],
+    tiers: [
+      { pieces: 2, label: '+16 ATK/MAG, +16 DEF, +95 Max HP', stats: { attack: 16, magic: 16, defense: 16, maxHp: 95 } },
+      {
+        pieces: 3,
+        label: '+10% Crit, +14% Crit Dmg, +6% Move Speed',
+        stats: { critChance: 10 },
+        critDamageBonus: 0.14,
+        moveSpeedBonus: 0.06
+      }
+    ]
+  },
   master_gatherer: {
     id: 'master_gatherer',
     name: 'Master Angler & Woodsman',
@@ -139,7 +207,7 @@ export const SET_BONUS_DEFS: Record<SetBonusId, SetBonusDef> = {
     id: 'frostguard_regalia',
     name: 'Frostguard Regalia',
     color: '#7dd3fc',
-    pieceIds: ['frostguard_helm', 'frostguard_boots', 'frostguard_gauntlets', 'frostcrown_mantle'],
+    pieceIds: ['frostguard_helm', 'frostguard_cuirass', 'frostguard_boots', 'frostguard_gauntlets', 'frostcrown_mantle'],
     tiers: [
       {
         pieces: 2,
@@ -2472,6 +2540,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'armor',
     minLevel: 18,
+    setId: 'sunscorched_nomad',
     baseStats: { defense: 29, maxHp: 165, attack: 10, magic: 10 },
     icon: 'armor',
     description: 'Heat-treated breastplate bridging Sunscorched Dunes and Frostpeak Summit.',
@@ -2485,6 +2554,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'helm',
     minLevel: 16,
+    setId: 'sunscorched_nomad',
     baseStats: { defense: 18, attack: 11, magic: 11, maxHp: 85, critChance: 5 },
     icon: 'helm',
     description: 'Gilded bronze desert helm deflecting blinding sun glare and stinger strikes.',
@@ -2498,6 +2568,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     kind: 'equipment',
     slot: 'boots',
     minLevel: 18,
+    setId: 'sunscorched_nomad',
     baseStats: { defense: 16, maxHp: 78, speed: 10, critChance: 5 },
     icon: 'boots',
     description: 'Sand-woven expedition boots granting nimble footing over dunes and canyons.',
@@ -3120,6 +3191,579 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     description: "Orin's quenched bronze pickaxe head for Master Miner Torin. Stored in your Quest Items inventory (cannot be banked).",
     sellValue: 0,
     stackable: true
+  },
+  quest_briar_fang: {
+    id: 'quest_briar_fang',
+    name: 'Venomous Briar Fang',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'slime_gel',
+    description: 'Crystallized spider fang proof gathered in Briarwood Thicket. Stored in your Quest Items inventory (cannot be banked).',
+    sellValue: 0,
+    stackable: true
+  },
+  quest_citadel_sigil: {
+    id: 'quest_citadel_sigil',
+    name: 'Ashen Citadel War-Sigil',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'ancient_seal',
+    description: 'Charred iron standard reclaimed from Ashen Citadel commanders. Stored in your Quest Items inventory (cannot be banked).',
+    sellValue: 0,
+    stackable: true
+  },
+  quest_mirage_prism: {
+    id: 'quest_mirage_prism',
+    name: 'Sun-Glass Mirage Prism',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'starlight_stone',
+    description: 'Refracted desert relic recovered from Mirage Canyon. Stored in your Quest Items inventory (cannot be banked).',
+    sellValue: 0,
+    stackable: true
+  },
+  quest_glacier_shard: {
+    id: 'quest_glacier_shard',
+    name: 'Eternal Rime Shard',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'starlight_stone',
+    description: 'Unmelting crystalline heart gathered atop Glacier Ridge. Stored in your Quest Items inventory (cannot be banked).',
+    sellValue: 0,
+    stackable: true
+  },
+  quest_caldera_ember_core: {
+    id: 'quest_caldera_ember_core',
+    name: 'Sovereign Magma Heart',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'ancient_seal',
+    description: 'Pulsing core pried from Caldera Core infernal guardians. Stored in your Quest Items inventory (cannot be banked).',
+    sellValue: 0,
+    stackable: true
+  },
+
+  // ==================== WAVE 4: GEAR DEAD-ZONE FILLERS, SETS & OFFHANDS ====================
+  // Lv.5 Early Wizard & Bowman Offhands
+  apprentice_tome: {
+    id: 'apprentice_tome',
+    name: 'Whisperwood Spellbook',
+    kind: 'equipment',
+    slot: 'offhand',
+    classRestriction: 'wizard',
+    minLevel: 5,
+    baseStats: { magic: 6, maxMp: 35, critChance: 3 },
+    icon: 'staff',
+    description: 'Carved willow-bound grimoire crafted from Whisperwood timber for novice mages.',
+    sellValue: 65,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  hunting_quiver: {
+    id: 'hunting_quiver',
+    name: 'Oak-Fletched Quiver',
+    kind: 'equipment',
+    slot: 'offhand',
+    classRestriction: 'ranger',
+    minLevel: 5,
+    baseStats: { attack: 6, critChance: 4, speed: 4 },
+    icon: 'bow',
+    description: 'Lightweight oak-ribbed quiver holding balanced hunting shafts.',
+    sellValue: 65,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+
+  // Lv.6–8 Briarstalker Bowman Set
+  briarstalker_hood: {
+    id: 'briarstalker_hood',
+    name: 'Briarstalker Hood',
+    kind: 'equipment',
+    slot: 'helm',
+    classRestriction: 'ranger',
+    minLevel: 6,
+    setId: 'briarstalker',
+    baseStats: { defense: 8, attack: 6, critChance: 4, maxHp: 42 },
+    icon: 'helm',
+    description: 'Thorn-dyed scout hood blending seamlessly into Briarwood thickets.',
+    sellValue: 110,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  briarstalker_jerkin: {
+    id: 'briarstalker_jerkin',
+    name: 'Briarstalker Leather Jerkin',
+    kind: 'equipment',
+    slot: 'armor',
+    classRestriction: 'ranger',
+    minLevel: 7,
+    setId: 'briarstalker',
+    baseStats: { defense: 13, attack: 8, speed: 5, maxHp: 68 },
+    icon: 'armor',
+    description: 'Supple stitched jerkin worn by Valenhold frontier archers.',
+    sellValue: 135,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  briarstalker_boots: {
+    id: 'briarstalker_boots',
+    name: 'Briarstalker Treads',
+    kind: 'equipment',
+    slot: 'boots',
+    classRestriction: 'ranger',
+    minLevel: 6,
+    setId: 'briarstalker',
+    baseStats: { defense: 7, speed: 7, critChance: 3, maxHp: 38 },
+    icon: 'boots',
+    description: 'Quiet moss-soled ranger boots built for agile kiting.',
+    sellValue: 105,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  briarstalker_quiver: {
+    id: 'briarstalker_quiver',
+    name: 'Briarstalker Thorn Quiver',
+    kind: 'equipment',
+    slot: 'offhand',
+    classRestriction: 'ranger',
+    minLevel: 8,
+    setId: 'briarstalker',
+    baseStats: { attack: 11, critChance: 6, speed: 6 },
+    icon: 'bow',
+    description: 'Barbed-arrow quiver completing the Briarstalker Hunt ensemble.',
+    sellValue: 145,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+
+  // Lv.8–18 Rings (closing the Lv.4–23 Ring dead-zone)
+  emerald_band: {
+    id: 'emerald_band',
+    name: 'Briarwood Emerald Band',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 8,
+    baseStats: { attack: 7, magic: 7, critChance: 4, maxHp: 35 },
+    icon: 'ring',
+    description: 'Forest-cut emerald signet recovered from Briarwood and Catacomb chests.',
+    sellValue: 140,
+    stackable: false,
+    defaultRarity: 'uncommon'
+  },
+  citadel_signet: {
+    id: 'citadel_signet',
+    name: 'Ashen Citadel Signet',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 13,
+    baseStats: { attack: 12, magic: 12, defense: 6, critChance: 5, maxHp: 55 },
+    icon: 'ring',
+    description: 'Black-iron war ring forged for Ashen Citadel lieutenants.',
+    sellValue: 290,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  sunfire_band: {
+    id: 'sunfire_band',
+    name: 'Sunfire Mirage Ring',
+    kind: 'equipment',
+    slot: 'ring',
+    minLevel: 18,
+    baseStats: { attack: 16, magic: 16, critChance: 7, speed: 5, maxHp: 75 },
+    icon: 'ring',
+    description: 'Radiant topaz ring tempered by Sunscorched Dune heat.',
+    sellValue: 440,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+
+  // Lv.10–14 Vanguard / Citadel Tier (closing Lv.6–17 Armor & Lv.10–14 Weapon gap)
+  citadel_broadsword: {
+    id: 'citadel_broadsword',
+    name: 'Citadel Steel Broadsword',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'knight',
+    requiredJobTier: 1,
+    minLevel: 11,
+    baseStats: { attack: 26, defense: 7, maxHp: 58, critChance: 6 },
+    icon: 'sword',
+    description: 'Heavy-pommeled 1st-Job steel blade tempered for Ruins and Ashen Citadel.',
+    sellValue: 240,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  citadel_spellstaff: {
+    id: 'citadel_spellstaff',
+    name: 'Ashenwood Spellstaff',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'wizard',
+    requiredJobTier: 1,
+    minLevel: 11,
+    baseStats: { magic: 28, maxMp: 65, critChance: 7, speed: 4 },
+    icon: 'staff',
+    description: 'Heartwood-carved conduit staff channeling sharpened 1st-Job spells.',
+    sellValue: 240,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  citadel_recurve: {
+    id: 'citadel_recurve',
+    name: 'Heartwood War Recurve',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    requiredJobTier: 1,
+    minLevel: 11,
+    baseStats: { attack: 25, critChance: 9, speed: 9, maxHp: 35 },
+    icon: 'bow',
+    description: 'Laminated timber recurve bow crafted for 1st-Job Bowmen.',
+    sellValue: 240,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  citadel_breastplate: {
+    id: 'citadel_breastplate',
+    name: 'Citadel Bastion Cuirass',
+    kind: 'equipment',
+    slot: 'armor',
+    requiredJobTier: 1,
+    minLevel: 12,
+    baseStats: { defense: 21, maxHp: 115, attack: 6, magic: 6 },
+    icon: 'armor',
+    description: 'Riveted iron-mithril armor bridging early dungeons into Sunscorched Dunes.',
+    sellValue: 265,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+
+  // Lv.16–19 Desert Gloves, Amulet & Offhands (completing Sunscorched Nomad Set)
+  dune_gauntlets: {
+    id: 'dune_gauntlets',
+    name: 'Sunscorched Nomad Grips',
+    kind: 'equipment',
+    slot: 'gloves',
+    minLevel: 16,
+    setId: 'sunscorched_nomad',
+    baseStats: { defense: 14, attack: 12, magic: 12, critChance: 5, speed: 5 },
+    icon: 'gloves',
+    description: 'Reinforced desert gauntlets offering steady aim and blade control in sandstorms.',
+    sellValue: 370,
+    stackable: false,
+    defaultRarity: 'rare'
+  },
+  scarab_amulet: {
+    id: 'scarab_amulet',
+    name: 'Gilded Scarab Amulet',
+    kind: 'equipment',
+    slot: 'amulet',
+    minLevel: 17,
+    setId: 'sunscorched_nomad',
+    baseStats: { attack: 14, magic: 14, defense: 10, maxHp: 80, critChance: 6 },
+    icon: 'amulet',
+    description: 'Sun-carved amulet blessed by Oasis scholars.',
+    sellValue: 410,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  sunsteel_grimoire: {
+    id: 'sunsteel_grimoire',
+    name: 'Sunsteel Arcane Grimoire',
+    kind: 'equipment',
+    slot: 'offhand',
+    classRestriction: 'wizard',
+    requiredJobTier: 1,
+    minLevel: 18,
+    baseStats: { magic: 22, maxMp: 85, critChance: 7, defense: 8 },
+    icon: 'staff',
+    description: 'Desert-gilded spell tome amplifying fire and frost invocations.',
+    sellValue: 455,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  sunsteel_quiver: {
+    id: 'sunsteel_quiver',
+    name: 'Sunsteel Falcon Quiver',
+    kind: 'equipment',
+    slot: 'offhand',
+    classRestriction: 'ranger',
+    requiredJobTier: 1,
+    minLevel: 18,
+    baseStats: { attack: 21, critChance: 8, speed: 8, defense: 8 },
+    icon: 'bow',
+    description: 'Magma-tempered arrow quiver built for high-tempo Marksman volleys.',
+    sellValue: 455,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+
+  // Lv.22 Frostguard Regalia Chestpiece (fills Lv.19–29 Armor gap!)
+  frostguard_cuirass: {
+    id: 'frostguard_cuirass',
+    name: 'Frostguard Glacier Cuirass',
+    kind: 'equipment',
+    slot: 'armor',
+    requiredJobTier: 1,
+    minLevel: 22,
+    setId: 'frostguard_regalia',
+    baseStats: { defense: 38, maxHp: 225, attack: 14, magic: 14, critChance: 5 },
+    icon: 'armor',
+    description: 'Rime-forged heavy cuirass completing the Frostguard Regalia set.',
+    sellValue: 640,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+
+  // Lv.32 Endgame Class Offhands (Wizard & Bowman)
+  obsidian_grimoire: {
+    id: 'obsidian_grimoire',
+    name: 'Caldera Obsidian Grimoire',
+    kind: 'equipment',
+    slot: 'offhand',
+    classRestriction: 'wizard',
+    requiredJobTier: 2,
+    minLevel: 32,
+    baseStats: { magic: 36, maxMp: 140, critChance: 10, defense: 14 },
+    icon: 'staff',
+    description: 'Volcanic-slate spellbook etched with glowing 2nd-Job runes.',
+    sellValue: 960,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  obsidian_quiver: {
+    id: 'obsidian_quiver',
+    name: 'Ashen-Fletched Obsidian Quiver',
+    kind: 'equipment',
+    slot: 'offhand',
+    classRestriction: 'ranger',
+    requiredJobTier: 2,
+    minLevel: 32,
+    baseStats: { attack: 35, critChance: 12, speed: 12, defense: 14 },
+    icon: 'bow',
+    description: 'Obsidian-tipped war quiver carved from ancient Caldera timber.',
+    sellValue: 960,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+
+  // ==================== WAVE 4: 6 SUBCLASS-TAILORED LV.35 APEX WEAPONS ====================
+  dawnbreaker_hammer: {
+    id: 'dawnbreaker_hammer',
+    name: 'Dawnbreaker Sanctum Hammer',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'knight',
+    subClassRestriction: 'paladin',
+    requiredJobTier: 2,
+    minLevel: 35,
+    baseStats: { attack: 74, defense: 26, maxHp: 240, critChance: 12 },
+    icon: 'sword',
+    description: '[Paladin] Radiant consecration warhammer forged to anchor parties against Caldera titans.',
+    sellValue: 1650,
+    stackable: false,
+    defaultRarity: 'mythic'
+  },
+  bloodreaver_greataxe: {
+    id: 'bloodreaver_greataxe',
+    name: 'Bloodreaver Obsidian Greataxe',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'knight',
+    subClassRestriction: 'berserker',
+    requiredJobTier: 2,
+    minLevel: 35,
+    baseStats: { attack: 88, critChance: 18, speed: 10, maxHp: 145 },
+    icon: 'sword',
+    description: '[Berserker] Jagged volcanic cleaver built for relentless Crimson Rend combos.',
+    sellValue: 1650,
+    stackable: false,
+    defaultRarity: 'mythic'
+  },
+  cinderheart_scepter: {
+    id: 'cinderheart_scepter',
+    name: 'Cinderheart Sovereign Scepter',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'wizard',
+    subClassRestriction: 'pyromancer',
+    requiredJobTier: 2,
+    minLevel: 35,
+    baseStats: { magic: 90, critChance: 18, maxMp: 185, speed: 8 },
+    icon: 'staff',
+    description: '[Fire Mage] Molten-core scepter amplifying Inferno Meteor and Thermal Shatter detonations.',
+    sellValue: 1650,
+    stackable: false,
+    defaultRarity: 'mythic'
+  },
+  permafrost_orb_staff: {
+    id: 'permafrost_orb_staff',
+    name: 'Permafrost Astral Archstaff',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'wizard',
+    subClassRestriction: 'cryomancer',
+    requiredJobTier: 2,
+    minLevel: 35,
+    baseStats: { magic: 82, defense: 20, maxMp: 220, maxHp: 135, critChance: 14 },
+    icon: 'staff',
+    description: '[Ice Mage] Glacier-crowned archstaff empowering Shatter Lance and Permafrost Wards.',
+    sellValue: 1650,
+    stackable: false,
+    defaultRarity: 'mythic'
+  },
+  deadeye_siegebow: {
+    id: 'deadeye_siegebow',
+    name: 'Deadeye Caldera Siegebow',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    subClassRestriction: 'sniper',
+    requiredJobTier: 2,
+    minLevel: 35,
+    baseStats: { attack: 86, critChance: 22, speed: 12, maxHp: 115 },
+    icon: 'bow',
+    description: '[Marksman] Precision obsidian-laminated longbow engineered for long-range critical executions.',
+    sellValue: 1650,
+    stackable: false,
+    defaultRarity: 'mythic'
+  },
+  nightveil_recurve: {
+    id: 'nightveil_recurve',
+    name: 'Nightveil Shadow Recurve',
+    kind: 'equipment',
+    slot: 'weapon',
+    classRestriction: 'ranger',
+    subClassRestriction: 'warden',
+    requiredJobTier: 2,
+    minLevel: 35,
+    baseStats: { attack: 80, critChance: 16, speed: 20, maxHp: 140, defense: 12 },
+    icon: 'bow',
+    description: '[Shadow Warden] Whisper-quiet venomous recurve built for rapid Barrage and Eclipse combos.',
+    sellValue: 1650,
+    stackable: false,
+    defaultRarity: 'mythic'
+  },
+
+  // ==================== WAVE 4: UPGRADED SLAYER HELMS ====================
+  slayer_helm_imbued: {
+    id: 'slayer_helm_imbued',
+    name: 'Imbued Slayer Warhelm',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 20,
+    baseStats: { attack: 16, magic: 16, defense: 24, maxHp: 130, critChance: 7 },
+    icon: 'helm',
+    description: 'Starlight-imbued Slayer Helm! Grants +18% Damage and +12% Crit Chance against your active Slayer task.',
+    sellValue: 580,
+    stackable: false,
+    defaultRarity: 'epic'
+  },
+  slayer_helm_obsidian: {
+    id: 'slayer_helm_obsidian',
+    name: 'Obsidian Sovereign Slayer Helm',
+    kind: 'equipment',
+    slot: 'helm',
+    minLevel: 32,
+    setId: 'caldera_sovereign',
+    baseStats: { attack: 26, magic: 26, defense: 38, maxHp: 215, critChance: 10 },
+    icon: 'helm',
+    description: 'Apex Caldera Slayer Helm (counts toward Caldera Sovereign set)! Grants +22% Damage and +14% Crit Chance on Slayer tasks.',
+    sellValue: 1150,
+    stackable: false,
+    defaultRarity: 'mythic'
+  },
+
+  // ==================== WAVE 4: TIER-5 OBSIDIAN SKILLING TOOLS & ESSENCES ====================
+  obsidian_rod: {
+    id: 'obsidian_rod',
+    name: 'Obsidian Sovereign Rod',
+    kind: 'tool',
+    slot: 'weapon',
+    minLevel: 1,
+    toolKind: 'fishing_pole',
+    toolTier: 5,
+    reqSkillLevel: 10,
+    baseStats: { attack: 4 },
+    icon: 'fishing_pole',
+    description: 'Tier-5 masterwork volcanic angler rod. Equip to fish Lv.1–12 waters with fastest bites & +20% bonus catch speed.',
+    sellValue: 520,
+    stackable: false,
+    defaultRarity: 'mythic'
+  },
+  obsidian_axe: {
+    id: 'obsidian_axe',
+    name: 'Obsidian Sovereign Hatchet',
+    kind: 'tool',
+    slot: 'weapon',
+    minLevel: 1,
+    toolKind: 'axe',
+    toolTier: 5,
+    reqSkillLevel: 10,
+    baseStats: { attack: 5 },
+    icon: 'axe',
+    description: 'Tier-5 caldera-forged hatchet. Equip to cleave Elderwood & Ashen timber at peak speed.',
+    sellValue: 520,
+    stackable: false,
+    defaultRarity: 'mythic'
+  },
+  obsidian_pickaxe: {
+    id: 'obsidian_pickaxe',
+    name: 'Obsidian Sovereign Pickaxe',
+    kind: 'tool',
+    slot: 'weapon',
+    minLevel: 1,
+    toolKind: 'pickaxe',
+    toolTier: 5,
+    reqSkillLevel: 10,
+    baseStats: { attack: 5 },
+    icon: 'pickaxe',
+    description: 'Tier-5 volcanic-crystal pickaxe. Equip to shatter Starlight & Obsidian veins effortlessly.',
+    sellValue: 520,
+    stackable: false,
+    defaultRarity: 'mythic'
+  },
+  pure_rune_essence: {
+    id: 'pure_rune_essence',
+    name: 'Pure Rune Essence',
+    kind: 'material',
+    minLevel: 5,
+    baseStats: {},
+    icon: 'rune_essence',
+    description: 'Refined leyline crystal chipped from Frostpeak monoliths. Counts as 2× Rune Essence or crafts high-tier Runes.',
+    sellValue: 32,
+    stackable: true,
+    defaultRarity: 'rare'
+  },
+  caldera_rune_essence: {
+    id: 'caldera_rune_essence',
+    name: 'Caldera Volatile Essence',
+    kind: 'material',
+    minLevel: 9,
+    baseStats: {},
+    icon: 'rune_essence',
+    description: 'Searing magmatic leyline essence mined in Obsidian Caldera. Fuels endgame Runecrafting imbues.',
+    sellValue: 68,
+    stackable: true,
+    defaultRarity: 'epic'
+  },
+  heartland_diary_cape: {
+    id: 'heartland_diary_cape',
+    name: 'Heartland Trailblazer Cloak',
+    kind: 'equipment',
+    slot: 'cape',
+    minLevel: 8,
+    baseStats: { defense: 11, maxHp: 62, attack: 6, magic: 6, speed: 5 },
+    icon: 'cape',
+    description: 'Awarded for completing the Heartland Frontier Diary across Meadows, Briarwood, Catacombs & Ashen Citadel.',
+    sellValue: 260,
+    stackable: false,
+    defaultRarity: 'epic'
   }
 };
 

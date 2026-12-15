@@ -15,7 +15,7 @@ export interface MiniWorldEventDef {
   description: string;
   zoneId: string;
   zoneName: string;
-  skill: ActiveSkillKind;
+  skill: ActiveSkillKind | 'combat';
   bonusXpPct: number;
   doubleYieldChance: number;
   accentColor: string;
@@ -37,7 +37,7 @@ export const MINI_WORLD_EVENTS: MiniWorldEventDef[] = [
     bonusXpPct: 100,
     doubleYieldChance: 0.65,
     accentColor: '#fb923c',
-    bonusCallout: '☄️ METEOR VEIN!'
+    bonusCallout: 'METEOR VEIN!'
   },
   {
     id: 'golden_shoal',
@@ -50,7 +50,7 @@ export const MINI_WORLD_EVENTS: MiniWorldEventDef[] = [
     bonusXpPct: 100,
     doubleYieldChance: 0.65,
     accentColor: '#38bdf8',
-    bonusCallout: '🐟 GOLDEN SHOAL!'
+    bonusCallout: 'GOLDEN SHOAL!'
   },
   {
     id: 'wild_herb_bloom',
@@ -63,7 +63,7 @@ export const MINI_WORLD_EVENTS: MiniWorldEventDef[] = [
     bonusXpPct: 100,
     doubleYieldChance: 0.7,
     accentColor: '#4ade80',
-    bonusCallout: '🌿 WILD BLOOM!'
+    bonusCallout: 'WILD BLOOM!'
   },
   {
     id: 'ancient_timberfall',
@@ -76,7 +76,7 @@ export const MINI_WORLD_EVENTS: MiniWorldEventDef[] = [
     bonusXpPct: 100,
     doubleYieldChance: 0.65,
     accentColor: '#86efac',
-    bonusCallout: '🪵 TIMBERFALL!'
+    bonusCallout: 'TIMBERFALL!'
   },
   {
     id: 'leyline_surge',
@@ -89,7 +89,46 @@ export const MINI_WORLD_EVENTS: MiniWorldEventDef[] = [
     bonusXpPct: 100,
     doubleYieldChance: 0.7,
     accentColor: '#c084fc',
-    bonusCallout: '✨ LEYLINE SURGE!'
+    bonusCallout: 'LEYLINE SURGE!'
+  },
+  {
+    id: 'desert_oasis_bloom',
+    name: 'Sunscorched Oasis Bloom',
+    icon: '🌵',
+    description: 'Rare mirage rain nourishes Sunscorched Dunes & Mirage Canyon: +100% Herblore XP & bonus Saffron!',
+    zoneId: 'sunscorched_dunes',
+    zoneName: 'Sunscorched Dunes',
+    skill: 'herblore',
+    bonusXpPct: 100,
+    doubleYieldChance: 0.7,
+    accentColor: '#f59e0b',
+    bonusCallout: 'OASIS BLOOM!'
+  },
+  {
+    id: 'obsidian_vein_eruption',
+    name: 'Obsidian Magma Upwelling',
+    icon: '🌋',
+    description: 'Volcanic tremors expose rich Obsidian & Ashen deposits in Obsidian Caldera: +100% Mining XP & double ore!',
+    zoneId: 'obsidian_caldera',
+    zoneName: 'Obsidian Caldera',
+    skill: 'mining',
+    bonusXpPct: 100,
+    doubleYieldChance: 0.7,
+    accentColor: '#ef4444',
+    bonusCallout: 'MAGMA VEIN!'
+  },
+  {
+    id: 'frontier_bounty_surge',
+    name: 'Caldera Hunt Surge',
+    icon: '⚔️',
+    description: 'Battle drums echo across Obsidian Caldera: +50% Combat XP & +35% Gold/Drop Luck from Caldera foes!',
+    zoneId: 'obsidian_caldera',
+    zoneName: 'Obsidian Caldera',
+    skill: 'combat',
+    bonusXpPct: 50,
+    doubleYieldChance: 0.35,
+    accentColor: '#f97316',
+    bonusCallout: 'HUNT SURGE!'
   }
 ];
 
@@ -149,7 +188,7 @@ const COMBAT_BOUNTY_POOL: DailyBountyTemplate[] = [
     category: 'combat',
     metric: 'slay_frontier',
     title: 'Frontier Vanguard',
-    description: 'Slay 8 monsters in Ashen Ruins, Ironpeak, Dunes, or Frostpeak.',
+    description: 'Slay 8 monsters in Ruins, Citadel, Dunes, Frostpeak, or Caldera.',
     target: 8,
     rewardGold: 165,
     rewardXp: 195
@@ -163,6 +202,16 @@ const COMBAT_BOUNTY_POOL: DailyBountyTemplate[] = [
     target: 2,
     rewardGold: 175,
     rewardXp: 210
+  },
+  {
+    id: 'combat_slayer_1',
+    category: 'combat',
+    metric: 'slayer_tasks',
+    title: 'Slayer Contractor',
+    description: 'Complete 1 Slayer task assigned by Vex the Slayer Master.',
+    target: 1,
+    rewardGold: 190,
+    rewardXp: 230
   }
 ];
 
@@ -192,7 +241,7 @@ const SKILLING_BOUNTY_POOL: DailyBountyTemplate[] = [
     category: 'skilling',
     metric: 'gather_logs',
     title: 'Whisperwood Forester',
-    description: 'Chop 5 timber logs in Whisperwood Forest.',
+    description: 'Chop 5 timber logs in Whisperwood Forest or Obsidian Caldera.',
     target: 5,
     rewardGold: 125,
     rewardXp: 145
@@ -225,7 +274,7 @@ const EVENT_BOUNTY_POOL: DailyBountyTemplate[] = [
     category: 'event',
     metric: 'mini_event_actions',
     title: 'Biome Surge Seeker',
-    description: 'Complete 3 gathering or crafting actions during an active Mini-World Event.',
+    description: 'Complete 3 gathering, crafting, or combat actions during an active Mini-World Event.',
     target: 3,
     rewardGold: 160,
     rewardXp: 190
@@ -239,6 +288,16 @@ const EVENT_BOUNTY_POOL: DailyBountyTemplate[] = [
     target: 1,
     rewardGold: 185,
     rewardXp: 220
+  },
+  {
+    id: 'event_dungeon_1',
+    category: 'event',
+    metric: 'dungeon_clears',
+    title: 'Delver of the Deep',
+    description: 'Complete 1 Party Quest or Procedural Rift run.',
+    target: 1,
+    rewardGold: 195,
+    rewardXp: 240
   }
 ];
 
@@ -248,6 +307,21 @@ export const DAILY_BOUNTY_BONUS_REWARD = {
   starlightStones: 2,
   wardingCharms: 1
 } as const;
+
+export function scaleDailyBountyReward(
+  baseGold: number,
+  baseXp: number,
+  playerLevel: number
+): { gold: number; xp: number } {
+  const lv = Math.max(1, Math.floor(playerLevel));
+  // Smooth level scaling: 1.0x at Lv.1, ~3.4x at Lv.15, ~11x XP & ~3.5x Gold at Lv.30+
+  const goldMult = 1 + (lv - 1) * 0.085;
+  const xpMult = 1 + (lv - 1) * 0.14 + Math.pow(Math.max(0, lv - 10), 1.55) * 0.095;
+  return {
+    gold: Math.round(baseGold * goldMult),
+    xp: Math.round(baseXp * xpMult)
+  };
+}
 
 export function getUtcDateKey(nowMs = Date.now()): string {
   const d = new Date(nowMs);

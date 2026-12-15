@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { WebSocketServer, type WebSocket } from 'ws';
 import {
   CLASS_DEFS,
@@ -142,18 +143,32 @@ export function createLutikServer(options?: CreateServerOptions) {
     return account;
   }
 
-  // Simple in-memory IP sliding-window limiter for expensive scrypt auth routes
+  // In-memory IP sliding-window limiters for auth (scrypt) and heavy read endpoints
+  const trustProxy = process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true';
+  function getClientIp(req: IncomingMessage): { ip: string; isDirectLoopback: boolean } {
+    const sockIp = req.socket.remoteAddress || 'unknown';
+    const isDirectLoopback = sockIp === '127.0.0.1' || sockIp === '::1' || sockIp === '::ffff:127.0.0.1';
+    if (trustProxy) {
+      const rawFwd = req.headers['x-forwarded-for'];
+      const parts = (Array.isArray(rawFwd) ? rawFwd[rawFwd.length - 1] : rawFwd)
+        ?.split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const forwardedIp = parts && parts.length > 0 ? parts[parts.length - 1] : null;
+      if (forwardedIp) {
+        return { ip: forwardedIp, isDirectLoopback: false };
+      }
+    }
+    return { ip: sockIp, isDirectLoopback };
+  }
+
   const authRateMap = new Map<string, number[]>();
   const AUTH_RATE_WINDOW_MS = 60_000;
   const AUTH_RATE_MAX = 30;
   function enforceAuthRateLimit(req: IncomingMessage): void {
-    const rawFwd = req.headers['x-forwarded-for'];
-    const ip =
-      (Array.isArray(rawFwd) ? rawFwd[0] : rawFwd)?.split(',')[0]?.trim() ||
-      req.socket.remoteAddress ||
-      'unknown';
-    // Skip loopback rate limiting in automated test harnesses / local single-host QA
-    if (ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1') return;
+    const { ip, isDirectLoopback } = getClientIp(req);
+    // Skip loopback rate limiting only for direct local requests (never spoofable via X-Forwarded-For)
+    if (isDirectLoopback && !trustProxy) return;
     const now = Date.now();
     const bucket = (authRateMap.get(ip) ?? []).filter((ts) => now - ts < AUTH_RATE_WINDOW_MS);
     if (bucket.length >= AUTH_RATE_MAX) {
@@ -167,6 +182,27 @@ export function createLutikServer(options?: CreateServerOptions) {
       }
     }
   }
+
+  const hiscoreRateMap = new Map<string, number[]>();
+  function enforceHiscoreRateLimit(req: IncomingMessage): void {
+    const { ip, isDirectLoopback } = getClientIp(req);
+    if (isDirectLoopback && !trustProxy) return;
+    const now = Date.now();
+    const bucket = (hiscoreRateMap.get(ip) ?? []).filter((ts) => now - ts < 60_000);
+    if (bucket.length >= 60) {
+      throw new StoreError(429, 'Too many hiscores requests. Please wait a moment.');
+    }
+    bucket.push(now);
+    hiscoreRateMap.set(ip, bucket);
+    if (hiscoreRateMap.size > 2000) {
+      for (const [k, v] of hiscoreRateMap.entries()) {
+        if (v.length === 0 || now - v[v.length - 1] >= 60_000) hiscoreRateMap.delete(k);
+      }
+    }
+  }
+
+  const staticGzipCache = new Map<string, { mtimeMs: number; raw: Buffer; gz?: Buffer }>();
+  const COMPRESSIBLE_EXTS = new Set(['.html', '.js', '.css', '.json', '.svg', '.webmanifest']);
 
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const urlPath = (req.url ?? '/').split('?')[0];
@@ -208,6 +244,7 @@ export function createLutikServer(options?: CreateServerOptions) {
       }
 
       if (method === 'GET' && urlPath === '/api/hiscores') {
+        enforceHiscoreRateLimit(req);
         const parsedUrl = new URL(req.url ?? '/api/hiscores', 'http://localhost');
         const rawCategory = (parsedUrl.searchParams.get('category') ?? 'overall') as HiscoreCategory;
         const snapshot = await world.computeHiscores(rawCategory);
@@ -399,7 +436,7 @@ export function createLutikServer(options?: CreateServerOptions) {
       return;
     }
 
-    // Serve built client static assets when available
+    // Serve built client static assets when available (with immutable caching + gzip)
     try {
       const safeRel = normalize(urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, ''));
       if (safeRel.startsWith('..')) {
@@ -408,18 +445,43 @@ export function createLutikServer(options?: CreateServerOptions) {
         return;
       }
       let filePath = join(CLIENT_DIST_DIR, safeRel);
+      let fileStat;
       try {
-        const st = await stat(filePath);
-        if (st.isDirectory()) {
+        fileStat = await stat(filePath);
+        if (fileStat.isDirectory()) {
           filePath = join(filePath, 'index.html');
+          fileStat = await stat(filePath);
         }
       } catch {
         filePath = join(CLIENT_DIST_DIR, 'index.html');
+        fileStat = await stat(filePath);
       }
-      const data = await readFile(filePath);
-      const mime = MIME_TYPES[extname(filePath)] ?? 'application/octet-stream';
-      res.writeHead(200, { 'Content-Type': mime });
-      res.end(data);
+      const ext = extname(filePath);
+      const mime = MIME_TYPES[ext] ?? 'application/octet-stream';
+      let cached = staticGzipCache.get(filePath);
+      if (!cached || cached.mtimeMs !== fileStat.mtimeMs) {
+        const raw = await readFile(filePath);
+        const gz = COMPRESSIBLE_EXTS.has(ext) && raw.length >= 1024 ? gzipSync(raw, { level: 6 }) : undefined;
+        cached = { mtimeMs: fileStat.mtimeMs, raw, gz };
+        staticGzipCache.set(filePath, cached);
+      }
+      const isHashedAsset = urlPath.startsWith('/assets/') && ext !== '.html';
+      const headers: Record<string, string> = {
+        'Content-Type': mime,
+        'Cache-Control': isHashedAsset ? 'public, max-age=31536000, immutable' : 'no-cache',
+        Vary: 'Accept-Encoding'
+      };
+      const acceptEnc = String(req.headers['accept-encoding'] ?? '');
+      if (cached.gz && acceptEnc.includes('gzip')) {
+        headers['Content-Encoding'] = 'gzip';
+        headers['Content-Length'] = String(cached.gz.length);
+        res.writeHead(200, headers);
+        res.end(cached.gz);
+      } else {
+        headers['Content-Length'] = String(cached.raw.length);
+        res.writeHead(200, headers);
+        res.end(cached.raw);
+      }
     } catch {
       sendJson(res, 200, {
         name: 'Lutik MMORPG Server',
@@ -433,6 +495,7 @@ export function createLutikServer(options?: CreateServerOptions) {
 
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
   const wsAlive = new WeakMap<WebSocket, boolean>();
+  const accountAuthLocks = new Map<string, Promise<void>>();
 
   // Detect half-open / dead mobile sockets (e.g. phone sleep or lost cellular signal)
   const heartbeatTimer = setInterval(() => {
@@ -453,6 +516,7 @@ export function createLutikServer(options?: CreateServerOptions) {
 
   wss.on('connection', (ws: WebSocket) => {
     let boundPlayerId: string | null = null;
+    let socketClosed = false;
     wsAlive.set(ws, true);
     let msgWindowStart = Date.now();
     let msgWindowCount = 0;
@@ -463,7 +527,7 @@ export function createLutikServer(options?: CreateServerOptions) {
     });
 
     const send = (msg: ServerMessage) => {
-      if (ws.readyState === ws.OPEN) {
+      if (!socketClosed && ws.readyState === ws.OPEN) {
         ws.send(JSON.stringify(msg));
       }
     };
@@ -475,6 +539,7 @@ export function createLutikServer(options?: CreateServerOptions) {
     };
 
     ws.on('message', async (raw) => {
+      if (socketClosed) return;
       wsAlive.set(ws, true);
       const now = Date.now();
       if (now - msgWindowStart >= 1000) {
@@ -514,6 +579,7 @@ export function createLutikServer(options?: CreateServerOptions) {
       if (msg.type === 'auth_token') {
         try {
           await ready;
+          if (socketClosed || ws.readyState !== ws.OPEN) return;
           if (typeof msg.token !== 'string' || typeof msg.characterId !== 'string') {
             send({ type: 'error', message: 'Invalid authentication payload.' });
             ws.close(4401, 'Invalid auth payload');
@@ -525,22 +591,44 @@ export function createLutikServer(options?: CreateServerOptions) {
             ws.close(4401, 'Invalid session token');
             return;
           }
-          const charRecord = await store.getCharacterById(msg.characterId);
-          if (!charRecord || charRecord.accountId !== claims.accountId) {
-            send({ type: 'error', message: 'Character not found on your account.' });
-            ws.close(4403, 'Character access denied');
-            return;
-          }
-          if (boundPlayerId && boundPlayerId !== charRecord.id) {
-            await world.removePlayer(boundPlayerId, { expectedSend: send });
-            boundPlayerId = null;
-          }
-          const isReturning = charRecord.updatedAt > charRecord.createdAt;
-          const player = await world.addLoadedPlayer(charRecord.state, send, {
-            isReturning,
-            onDisplaced: displaceSocket
+          // Serialize concurrent character logins for the same account to prevent race displacement leaks
+          const prevLock = accountAuthLocks.get(claims.accountId) ?? Promise.resolve();
+          let releaseLock!: () => void;
+          const nextLock = new Promise<void>((resolve) => {
+            releaseLock = resolve;
           });
-          boundPlayerId = player.id;
+          const chain = prevLock.catch(() => {}).then(() => nextLock);
+          accountAuthLocks.set(claims.accountId, chain);
+          try {
+            await prevLock.catch(() => {});
+            if (socketClosed || ws.readyState !== ws.OPEN) return;
+            const charRecord = await store.getCharacterById(msg.characterId);
+            if (socketClosed || ws.readyState !== ws.OPEN) return;
+            if (!charRecord || charRecord.accountId !== claims.accountId) {
+              send({ type: 'error', message: 'Character not found on your account.' });
+              ws.close(4403, 'Character access denied');
+              return;
+            }
+            if (boundPlayerId && boundPlayerId !== charRecord.id) {
+              await world.removePlayer(boundPlayerId, { expectedSend: send });
+              boundPlayerId = null;
+            }
+            const isReturning = charRecord.updatedAt > charRecord.createdAt;
+            const player = await world.addLoadedPlayer(charRecord.state, send, {
+              isReturning,
+              onDisplaced: displaceSocket
+            });
+            if (socketClosed || ws.readyState !== ws.OPEN) {
+              await world.removePlayer(player.id, { expectedSend: send });
+              return;
+            }
+            boundPlayerId = player.id;
+          } finally {
+            releaseLock();
+            if (accountAuthLocks.get(claims.accountId) === chain) {
+              accountAuthLocks.delete(claims.accountId);
+            }
+          }
         } catch (err) {
           console.error('[Lutik Server] WS auth error:', err);
           send({ type: 'error', message: 'Failed to authenticate character session.' });
@@ -568,6 +656,7 @@ export function createLutikServer(options?: CreateServerOptions) {
     });
 
     ws.on('close', () => {
+      socketClosed = true;
       if (boundPlayerId) {
         const pid = boundPlayerId;
         boundPlayerId = null;

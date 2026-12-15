@@ -523,6 +523,8 @@ export interface ModalContext {
   onClearCombatLog: () => void;
   onChangeKeybind: (action: KeybindActionId, key: string) => void;
   onResetKeybinds: () => void;
+  activeWaypointZoneId: string | null;
+  onSetWaypoint?: (zoneId: string | null) => void;
   onOpenModal?: (modal: ModalId) => void;
   onClose: () => void;
 }
@@ -1076,7 +1078,19 @@ export const modalUiState = {
   capturingKeybindAction: null as KeybindActionId | null,
   codexTab: 'bestiary' as 'bestiary' | 'rates',
   guildCreateEmblem: 'shield' as GuildEmblem,
-  guildCreateColor: GUILD_COLORS[0].hex as string
+  guildCreateColor: GUILD_COLORS[0].hex as string,
+  collectionSearch: '',
+  collectionFilter: 'all' as 'all' | 'found' | 'missing',
+  inspectedCollectionEntryId: null as string | null,
+  bestiarySearch: '',
+  bestiaryZoneFilter: 'all' as string,
+  craftingOnlyCraftable: false,
+  marketSort: 'newest' as 'newest' | 'price_asc' | 'price_desc',
+  marketClassOnly: false,
+  inspectedMarketListingId: null as string | null,
+  selectedSellUnitPrice: 0,
+  inspectedLoadoutSlot: null as number | null,
+  renamingLoadoutSlot: null as number | null
 };
 
 export function getItemScrollBadge(item: ItemInstance): string {
@@ -1162,14 +1176,20 @@ export function dismissEquipTooltip(owner?: ModalId): void {
     activeEquipTooltipEl.remove();
     activeEquipTooltipEl = null;
   }
-  if (!owner || owner === 'character') modalUiState.inspectedEquipSlot = null;
+  if (!owner || owner === 'character') {
+    modalUiState.inspectedEquipSlot = null;
+    modalUiState.inspectedLoadoutSlot = null;
+  }
   if (!owner || owner === 'inspect') modalUiState.inspectedTargetEquipSlot = null;
   if (!owner || owner === 'inventory') {
     modalUiState.inspectedBagItemId = null;
     modalUiState.inspectedQuestPouchId = null;
   }
   if (!owner || owner === 'spells') modalUiState.inspectedSpellEntryId = null;
-  if (!owner || owner === 'skills') modalUiState.inspectedSkillKey = null;
+  if (!owner || owner === 'skills') {
+    modalUiState.inspectedSkillKey = null;
+    modalUiState.inspectedCollectionEntryId = null;
+  }
   if (!owner || owner === 'forge') modalUiState.inspectedForgeScrollId = null;
   if (!owner || owner === 'merchant' || owner === 'skilling_vendor') modalUiState.inspectedShopOfferId = null;
   if (!owner || owner === 'codex') modalUiState.selectedBestiaryId = null;
@@ -1177,7 +1197,10 @@ export function dismissEquipTooltip(owner?: ModalId): void {
     modalUiState.selectedWorldMapZoneId = null;
     modalUiState.pendingFocusWorldMapTooltip = false;
   }
-  if (!owner || owner === 'market') modalUiState.selectedSellItemId = null;
+  if (!owner || owner === 'market') {
+    modalUiState.selectedSellItemId = null;
+    modalUiState.inspectedMarketListingId = null;
+  }
   if (!owner || owner === 'talents') modalUiState.inspectedTreeNodeId = null;
 
   modalUiState.activeEquipTooltipOwner = null;

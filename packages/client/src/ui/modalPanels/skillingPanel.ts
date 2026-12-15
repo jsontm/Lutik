@@ -6,6 +6,7 @@ import {
   CLASS_DEFS,
   CLOAK_DYE_OPTIONS,
   COLLECTION_LOG_CATEGORIES,
+  COLLECTION_LOG_MILESTONES,
   computeEquipmentComparison,
   computeGuildBonuses,
   computePlayerStats,
@@ -28,6 +29,7 @@ import {
   getBranchMaxPoints,
   getBranchPointsSpent,
   getClaimableDailyBountyCount,
+  getCollectionLogBonus,
   getCollectionLogSummary,
   getConsumableQuantity,
   getCookingBurnChance,
@@ -270,22 +272,190 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
 
   if (skillsTab === 'collection') {
     const log = player.collectionLog ?? {};
-    const pct = clogSummary.total > 0 ? Math.round((clogSummary.discovered / clogSummary.total) * 100) : 0;
+    const ownedPets = new Set(player.ownedPets ?? []);
+    const ownedMounts = new Set(player.ownedMounts ?? []);
+    const clogBonus = getCollectionLogBonus(player);
+
+    const resolveClogEntry = (entryId: string) => {
+      if (entryId.startsWith('pet:')) {
+        const pid = entryId.slice(4) as PetId;
+        const pDef = PET_DEFS[pid];
+        const found = ownedPets.has(pid) || (log[entryId] ?? 0) > 0;
+        const count = found ? Math.max(1, log[entryId] ?? 1) : 0;
+        return {
+          id: entryId,
+          name: pDef?.name ?? pid,
+          rarity: (pDef?.rarity ?? 'rare') as Rarity,
+          spriteUrl: pDef ? getPetSpriteDataUrl(pDef.id) : getItemSpriteDataUrl('starlight_stone'),
+          found,
+          count,
+          kindLabel: 'Follower Pet',
+          statsLine: pDef ? `${pDef.tagline} • ${pDef.perk.summary}` : '',
+          sources: pDef
+            ? [pDef.adoptCostGold ? `Pet Sanctuary (${pDef.adoptCostGold}g)` : pDef.sourceLabel]
+            : ['Pet Sanctuary']
+        };
+      }
+      if (entryId.startsWith('mount:')) {
+        const mid = entryId.slice(6) as MountId;
+        const mDef = MOUNT_DEFS[mid];
+        const found = ownedMounts.has(mid) || (log[entryId] ?? 0) > 0;
+        const count = found ? Math.max(1, log[entryId] ?? 1) : 0;
+        return {
+          id: entryId,
+          name: mDef?.name ?? mid,
+          rarity: (mDef?.rarity ?? 'rare') as Rarity,
+          spriteUrl: mDef ? getMountSpriteDataUrl(mDef.id) : getItemSpriteDataUrl('starlight_stone'),
+          found,
+          count,
+          kindLabel: 'Mount',
+          statsLine: mDef ? `+${Math.round(mDef.speedBonus * 100)}% Move Speed • ${mDef.tagline}` : '',
+          sources: mDef
+            ? [mDef.adoptCostGold ? `Royal Stables (${mDef.adoptCostGold}g)` : mDef.sourceLabel]
+            : ['Royal Stables']
+        };
+      }
+      const tpl = ITEM_TEMPLATES[entryId];
+      const count = log[entryId] ?? 0;
+      const found = count > 0;
+      const sources: string[] = [];
+      for (const m of Object.values(MONSTER_TEMPLATES)) {
+        if (m.isTrainingDummy) continue;
+        const drop = m.drops.find((d) => d.templateId === entryId);
+        if (drop) {
+          sources.push(`${m.name} (Lv.${m.level} • ${Math.round(drop.chance * 100)}%)`);
+        }
+      }
+      for (const r of SMITHING_RECIPES) {
+        if (r.outputTemplateId === entryId) sources.push(`Smithing Lv.${r.reqLevel}`);
+      }
+      for (const r of COOKING_RECIPES) {
+        if (r.outputTemplateId === entryId) sources.push(`Cooking Lv.${r.reqLevel}`);
+      }
+      for (const r of HERBLORE_RECIPES) {
+        if (r.outputTemplateId === entryId) sources.push(`Herblore Lv.${r.reqLevel}`);
+      }
+      for (const r of RUNECRAFTING_RECIPES) {
+        if (r.outputTemplateId === entryId) sources.push(`Runecrafting Lv.${r.reqLevel}`);
+      }
+      for (const f of Object.values(FISHING_SPOT_TIERS)) {
+        if (f.catches.some((c) => c.templateId === entryId)) sources.push(`Fishing: ${f.name} (Lv.${f.reqLevel})`);
+      }
+      for (const t of Object.values(WOODCUTTING_TREE_TIERS)) {
+        if (t.logTemplateId === entryId) sources.push(`Woodcutting: ${t.name} (Lv.${t.reqLevel})`);
+      }
+      for (const o of Object.values(MINING_ORE_TIERS)) {
+        if (o.oreTemplateId === entryId) sources.push(`Mining: ${o.name} (Lv.${o.reqLevel})`);
+      }
+      for (const h of Object.values(HERB_PATCH_TIERS)) {
+        if (h.herbTemplateId === entryId) sources.push(`Herblore: ${h.name} (Lv.${h.reqLevel})`);
+      }
+      const slayerOffer = SLAYER_SHOP_STOCK.find((s) => s.templateId === entryId);
+      if (slayerOffer) sources.push(`Slayer Shop (${slayerOffer.pointCost} pts)`);
+      const pqOffer = PQ_SHOP_STOCK.find((s) => s.templateId === entryId);
+      if (pqOffer) sources.push(`Dungeon PQ Shop (${pqOffer.tokenCost} tokens)`);
+      const diary = ZONE_DIARIES.find((d) => d.rewardCapeTemplateId === entryId);
+      if (diary) sources.push(`${diary.name} Reward`);
+
+      return {
+        id: entryId,
+        name: tpl?.name ?? entryId,
+        rarity: (tpl?.defaultRarity ?? 'common') as Rarity,
+        spriteUrl: getItemSpriteDataUrl(entryId),
+        found,
+        count,
+        kindLabel: tpl?.kind === 'equipment' && tpl.slot ? SLOT_LABELS[tpl.slot] : tpl?.kind ?? 'Item',
+        statsLine: tpl?.baseStats ? formatStats(tpl.baseStats) : tpl?.description ?? '',
+        sources: sources.length > 0 ? sources.slice(0, 6) : ['Special drop, Rift chest, or Quest reward']
+      };
+    };
+
+    const openClogTooltip = (entryId: string, anchorEl: HTMLElement): void => {
+      const info = resolveClogEntry(entryId);
+      modalUiState.inspectedCollectionEntryId = entryId;
+      const r = RARITY_TABLE[info.rarity];
+      const tpl = !entryId.startsWith('pet:') && !entryId.startsWith('mount:') ? ITEM_TEMPLATES[entryId] : undefined;
+      const html = `
+        <div class="equip-tooltip-head">
+          <div class="clog-tt-icon" style="border-color:${r.color}88;">
+            <img src="${info.spriteUrl}" alt="" draggable="false" />
+          </div>
+          <div class="equip-tooltip-title-col">
+            <div class="equip-tooltip-title-row">
+              <strong style="color:${r.color};">${esc(info.name)}</strong>
+              <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close">✕</button>
+            </div>
+            <div class="equip-tooltip-badges">
+              <span class="item-rarity-pill" style="color:${r.color};">${r.label} ${esc(info.kindLabel)}</span>
+              ${tpl ? renderItemClassBadge(tpl, player) : ''}
+              <span class="item-rarity-pill" style="color:${info.found ? '#6ee787' : '#94a3b8'};">${info.found ? `Obtained ×${info.count}` : 'Undiscovered'}</span>
+            </div>
+          </div>
+        </div>
+        ${info.statsLine ? `<div class="equip-tooltip-stats">${esc(info.statsLine)}</div>` : ''}
+        <div style="margin-top:4px;">
+          <div style="font-size:0.65rem; font-weight:700; color:var(--gold-bright); margin-bottom:3px;">How to Obtain</div>
+          <div class="clog-source-list">
+            ${info.sources.map((s) => `<span class="clog-source-chip">${esc(s)}</span>`).join('')}
+          </div>
+        </div>`;
+
+      mountAnchoredTooltip({
+        owner: 'skills',
+        key: `clog:${entryId}`,
+        anchorEl,
+        html,
+        borderColor: r.color,
+        preferredSide: 'right',
+        wide: true,
+        ariaLabel: info.name,
+        bindEvents: (tooltipEl) => {
+          tooltipEl.querySelector<HTMLButtonElement>('[data-close-tt]')?.addEventListener('click', () => {
+            dismissEquipTooltip('skills');
+          });
+        }
+      });
+    };
+
+    const q = modalUiState.collectionSearch.trim().toLowerCase();
+    const filterMode = modalUiState.collectionFilter;
+
+    const milestoneChipsHtml = COLLECTION_LOG_MILESTONES.map((m) => {
+      const reached = clogBonus.pct >= m.pct;
+      return `
+        <span class="clog-milestone-chip${reached ? ' is-reached' : ''}" title="${esc(`${m.label}: +${Math.round(m.dropLuckBonus * 100)}% Drop Luck, +${Math.round(m.goldBonus * 100)}% Gold • Unlocks title "${m.titleReward}"`)}">
+          ${reached ? '✓ ' : ''}${m.pct}% · +${Math.round(m.dropLuckBonus * 100)}% Luck / +${Math.round(m.goldBonus * 100)}% Gold
+        </span>`;
+    }).join('');
+
     const catHtml = COLLECTION_LOG_CATEGORIES.map((cat) => {
-      const catFound = cat.templateIds.filter((id) => (log[id] ?? 0) > 0).length;
-      const tiles = cat.templateIds
-        .map((id) => {
-          const tpl = ITEM_TEMPLATES[id];
-          const count = log[id] ?? 0;
-          const found = count > 0;
-          const rarity: Rarity = tpl?.defaultRarity ?? 'common';
-          const r = RARITY_TABLE[rarity];
+      const resolved = cat.templateIds.map((id) => resolveClogEntry(id));
+      const catFound = resolved.filter((e) => e.found).length;
+      const visible = resolved.filter((e) => {
+        if (filterMode === 'found' && !e.found) return false;
+        if (filterMode === 'missing' && e.found) return false;
+        if (q && !e.name.toLowerCase().includes(q) && !cat.name.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      if (visible.length === 0) return '';
+      const tiles = visible
+        .map((e) => {
+          const r = RARITY_TABLE[e.rarity];
+          const isSel = modalUiState.activeEquipTooltipOwner === 'skills' && modalUiState.inspectedCollectionEntryId === e.id;
           return `
-            <div class="clog-tile${found ? ' is-found' : ' is-missing'}" title="${esc(tpl?.name ?? id)}${found ? ` (Obtained ×${count})` : ' (Undiscovered)'}" style="${found ? `border-color:${r.color}88;` : ''}">
-              <img src="${getItemSpriteDataUrl(id)}" alt="${esc(tpl?.name ?? id)}" class="clog-tile-img" draggable="false" />
-              <span class="clog-tile-name">${esc(tpl?.name ?? id)}</span>
-              ${found ? `<span class="clog-tile-count" style="color:${r.color};">×${count}</span>` : `<span class="clog-tile-count">???</span>`}
-            </div>`;
+            <button
+              type="button"
+              class="clog-tile${e.found ? ' is-found' : ' is-missing'}${isSel ? ' is-selected' : ''}"
+              data-clog-id="${esc(e.id)}"
+              data-tt-anchor="1"
+              data-tt-owner="skills"
+              title="${esc(e.name)}${e.found ? ` (Obtained ×${e.count})` : ' (Undiscovered — tap for sources)'}"
+              style="${isSel ? 'border-color:#ffe07d;' : e.found ? `border-color:${r.color}88;` : ''}"
+            >
+              <img src="${e.spriteUrl}" alt="${esc(e.name)}" class="clog-tile-img" draggable="false" />
+              <span class="clog-tile-name">${esc(e.name)}</span>
+              ${e.found ? `<span class="clog-tile-count" style="color:${r.color};">×${e.count}</span>` : `<span class="clog-tile-count">???</span>`}
+            </button>`;
         })
         .join('');
       return `
@@ -297,18 +467,83 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
           <div class="item-stats-line" style="margin-bottom:8px;">${esc(cat.subtitle)}</div>
           <div class="clog-grid">${tiles}</div>
         </div>`;
-    }).join('');
+    }).filter(Boolean).join('');
 
     container.innerHTML = `
       ${tabBarHtml}
-      <div class="skills-guide-banner" style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-        <div>
-          <strong>Collection Log</strong> — Automatically records unique Boss Relics, Rift Drops, Skilling Catches, Smithed Arms, PQ Exclusives &amp; Diary Capes!
+      <div class="skills-guide-banner clog-milestone-banner">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; width:100%;">
+          <div>
+            <strong>Collection Log</strong>
+            <span style="color:var(--ink-muted); font-size:0.7rem; margin-left:4px;">
+              ${
+                clogBonus.highestMilestone
+                  ? `Active: ${esc(clogBonus.highestMilestone.label)} (+${Math.round(clogBonus.dropLuckBonus * 100)}% Luck, +${Math.round(clogBonus.goldBonus * 100)}% Gold)`
+                  : 'Reach 25% to unlock permanent Drop Luck & Gold bonuses!'
+              }
+            </span>
+          </div>
+          <span class="item-rarity-pill" style="color:#ffd54f; font-weight:700;">${clogBonus.discovered} / ${clogBonus.total} (${clogBonus.pct}%)</span>
         </div>
-        <span class="item-rarity-pill" style="color:#ffd54f; font-weight:700;">${clogSummary.discovered} / ${clogSummary.total} (${pct}%)</span>
+        <div class="skill-xp-track" style="width:100%; margin:5px 0;">
+          <div class="skill-xp-fill" style="width:${clogBonus.pct}%; background:linear-gradient(90deg,#f59e0b,#fde047);"></div>
+        </div>
+        <div class="clog-milestones-row">${milestoneChipsHtml}</div>
       </div>
-      <div style="display:flex; flex-direction:column; gap:10px;">${catHtml}</div>
+      <div class="ge-toolbar" style="margin-bottom:8px;">
+        <input id="collection-search-input" class="ge-search-input" type="search" placeholder="Search relics, pets, mounts..." value="${esc(modalUiState.collectionSearch)}" />
+        <div class="clog-filter-pills">
+          <button type="button" class="hs-cat-pill${filterMode === 'all' ? ' active' : ''}" data-clog-filter="all">All</button>
+          <button type="button" class="hs-cat-pill${filterMode === 'found' ? ' active' : ''}" data-clog-filter="found">Found</button>
+          <button type="button" class="hs-cat-pill${filterMode === 'missing' ? ' active' : ''}" data-clog-filter="missing">Missing</button>
+        </div>
+      </div>
+      <div class="compact-inspector-hint">Tap any entry to inspect its stats &amp; where to obtain it.</div>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        ${catHtml || '<p style="color:var(--ink-muted); font-size:0.76rem; margin:6px 0;">No Collection Log entries match this filter.</p>'}
+      </div>
     `;
+
+    bindEquipTooltipScrollDismiss(container, 'skills');
+
+    const clogSearchEl = container.querySelector<HTMLInputElement>('#collection-search-input');
+    clogSearchEl?.addEventListener('input', () => {
+      modalUiState.collectionSearch = clogSearchEl.value;
+      dismissEquipTooltip('skills');
+      renderSkills(container, ctx);
+      const next = container.querySelector<HTMLInputElement>('#collection-search-input');
+      if (next) {
+        next.focus();
+        next.setSelectionRange(next.value.length, next.value.length);
+      }
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-clog-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        dismissEquipTooltip('skills');
+        modalUiState.collectionFilter = (btn.dataset.clogFilter as 'all' | 'found' | 'missing') ?? 'all';
+        renderSkills(container, ctx);
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-clog-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.clogId ?? '';
+        if (!id) return;
+        if (modalUiState.activeEquipTooltipOwner === 'skills' && modalUiState.activeEquipTooltipKey === `clog:${id}`) {
+          dismissEquipTooltip('skills');
+        } else {
+          openClogTooltip(id, btn);
+        }
+      });
+    });
+
+    if (modalUiState.activeEquipTooltipOwner === 'skills' && modalUiState.inspectedCollectionEntryId) {
+      const anchor = container.querySelector<HTMLButtonElement>(`[data-clog-id="${CSS.escape(modalUiState.inspectedCollectionEntryId)}"]`);
+      if (anchor) {
+        openClogTooltip(modalUiState.inspectedCollectionEntryId, anchor);
+      } else {
+        dismissEquipTooltip('skills');
+      }
+    }
   } else if (skillsTab === 'diaries') {
     const diaryCardsHtml = ZONE_DIARIES.map((diary) => {
       const prog = evaluateDiaryProgress(player, diary);
@@ -569,7 +804,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         subtitle: player.slayerTask
           ? `Active Task: ${player.slayerTask.killed}/${player.slayerTask.required} ${player.slayerTask.monsterName} (${player.slayerTask.zoneName})`
           : `Speak to Vex the Slayer Master in Valenhold • ${player.slayerPoints ?? 0} Slayer Pts`,
-        unlockNote: `Streak: ${player.slayerStreak ?? 0} • Completed: ${player.slayerCompletedTotal ?? 0} • Unlocks: ${player.slayerUnlocks?.length ?? 0}/3`
+        unlockNote: `Streak: ${player.slayerStreak ?? 0} • Completed: ${player.slayerCompletedTotal ?? 0} • Unlocks: ${player.slayerUnlocks?.length ?? 0}/${SLAYER_UNLOCK_LIST.length}`
       }
     ];
 
@@ -878,7 +1113,7 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
   const hasMirrorlakeDiary = hasDiaryPerk(player, 'mirrorlake_fish_and_hearth');
   const isStarlightHearth = player.zoneId === 'starlight_cove';
 
-  const recipeHtml = COOKING_RECIPES.map((rec) => {
+  const recipeCards = COOKING_RECIPES.map((rec) => {
     const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
     const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
     const r = RARITY_TABLE[rarity];
@@ -903,6 +1138,7 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
 
     const ownedOut = getConsumableQuantity(player, rec.outputTemplateId);
     const canCook = unlocked && maxCraft >= 1;
+    if (modalUiState.craftingOnlyCraftable && !canCook) return '';
     const isBoundQ = slotQ === rec.outputTemplateId;
     const isBoundE = slotE === rec.outputTemplateId;
     const burnBadge = unlocked
@@ -926,8 +1162,13 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
           <div class="item-actions">
             <button type="button" class="btn-primary btn-xs" data-cook="${rec.id}:1" ${canCook ? '' : 'disabled'}>Cook 1</button>
             ${
+              maxCraft >= 5
+                ? `<button type="button" class="btn-secondary btn-xs" data-cook="${rec.id}:5" ${canCook ? '' : 'disabled'}>×5</button>`
+                : ''
+            }
+            ${
               maxCraft > 1
-                ? `<button type="button" class="btn-secondary btn-xs" data-cook="${rec.id}:${Math.min(20, maxCraft)}" ${canCook ? '' : 'disabled'}>Cook All (${Math.min(20, maxCraft)})</button>`
+                ? `<button type="button" class="btn-secondary btn-xs" data-cook="${rec.id}:${Math.min(20, maxCraft)}" ${canCook ? '' : 'disabled'}>All (${Math.min(20, maxCraft)})</button>`
                 : ''
             }
             ${
@@ -939,7 +1180,12 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
           </div>
         </div>
       </div>`;
-  }).join('');
+  }).filter(Boolean);
+
+  const recipeHtml =
+    recipeCards.length > 0
+      ? recipeCards.join('')
+      : `<p style="color:var(--ink-muted); font-size:0.76rem; margin:6px 0;">No recipes are currently craftable with your Backpack ingredients. Toggle off "Craftable Only" to view all recipes.</p>`;
 
   const hearthBonusNote = isStarlightHearth
     ? '<span class="cook-burn-badge safe">✦ Starlight Cove Hearth: 0% Burn Bonus Active!</span>'
@@ -962,8 +1208,16 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
         <span>${cookSk.xp}/${cookSk.xpToNext} XP</span>
       </div>
     </div>
+    <div class="craft-filter-bar">
+      <button type="button" class="hs-cat-pill${modalUiState.craftingOnlyCraftable ? ' active' : ''}" id="btn-craftable-only">Craftable Only</button>
+    </div>
     <div style="display:flex; flex-direction:column; gap:8px;">${recipeHtml}</div>
   `;
+
+  container.querySelector<HTMLButtonElement>('#btn-craftable-only')?.addEventListener('click', () => {
+    modalUiState.craftingOnlyCraftable = !modalUiState.craftingOnlyCraftable;
+    renderCooking(container, ctx);
+  });
 
   container.querySelectorAll<HTMLButtonElement>('[data-cook]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1016,6 +1270,7 @@ export function renderSmithing(container: HTMLElement, ctx: ModalContext): void 
       ? getConsumableQuantity(player, rec.outputTemplateId)
       : player.inventory.filter((i) => i.templateId === rec.outputTemplateId).length;
     const canSmith = unlocked && maxCraft >= 1;
+    if (modalUiState.craftingOnlyCraftable && !canSmith) return '';
     const verb = rec.category === 'smelt' ? 'Smelt' : 'Forge';
     const qtyLabel = rec.outputQuantity && rec.outputQuantity > 1 ? ` ×${rec.outputQuantity}` : '';
     const batchCap = outTpl?.stackable ? 20 : 5;
@@ -1038,8 +1293,13 @@ export function renderSmithing(container: HTMLElement, ctx: ModalContext): void 
           <div class="item-actions">
             <button type="button" class="btn-primary btn-xs" data-smith="${rec.id}:1" ${canSmith ? '' : 'disabled'}>${verb} 1</button>
             ${
-              maxCraft > 1
-                ? `<button type="button" class="btn-secondary btn-xs" data-smith="${rec.id}:${Math.min(batchCap, maxCraft)}" ${canSmith ? '' : 'disabled'}>${verb} All (${Math.min(batchCap, maxCraft)})</button>`
+              maxCraft >= 5 && batchCap >= 5
+                ? `<button type="button" class="btn-secondary btn-xs" data-smith="${rec.id}:5" ${canSmith ? '' : 'disabled'}>×5</button>`
+                : ''
+            }
+            ${
+              maxCraft > 1 && Math.min(batchCap, maxCraft) !== 5
+                ? `<button type="button" class="btn-secondary btn-xs" data-smith="${rec.id}:${Math.min(batchCap, maxCraft)}" ${canSmith ? '' : 'disabled'}>All (${Math.min(batchCap, maxCraft)})</button>`
                 : ''
             }
           </div>
@@ -1047,14 +1307,14 @@ export function renderSmithing(container: HTMLElement, ctx: ModalContext): void 
       </div>`;
   };
 
-  const smeltRecipes = SMITHING_RECIPES.filter((r) => r.category === 'smelt');
-  const forgeRecipes = SMITHING_RECIPES.filter((r) => r.category === 'forge');
+  const smeltHtml = SMITHING_RECIPES.filter((r) => r.category === 'smelt').map(renderRecipeCard).filter(Boolean).join('');
+  const forgeHtml = SMITHING_RECIPES.filter((r) => r.category === 'forge').map(renderRecipeCard).filter(Boolean).join('');
 
   container.innerHTML = `
     <div class="cook-header-card" style="border-color:#fb923c66;">
       <div>
         <strong style="color:#fb923c;">${pixelIconHtml('node_anvil', 'px-icon-sm')} ${esc(ctx.smithingAnvilName || 'Ironpeak Furnace & Anvil')}</strong>
-        <div class="item-stats-line">Smelt mined Ironpeak ores into bars, then hammer them into Whetstones, Starlight Stones, Mithril Gear &amp; Scrolls!</div>
+        <div class="item-stats-line">Smelt mined ores into bars, then hammer them into Whetstones, Tools, Mithril &amp; Obsidian Gear, Charms &amp; Scrolls!</div>
         ${
           hasIronpeakDiary
             ? `<div style="margin-top:4px;"><span class="cook-burn-badge safe">✦ Ironpeak Diary Active: +20% Double Ingot Smelting Yield!</span></div>`
@@ -1069,15 +1329,23 @@ export function renderSmithing(container: HTMLElement, ctx: ModalContext): void 
         <span>${smithSk.xp}/${smithSk.xpToNext} XP</span>
       </div>
     </div>
-    <div>
-      <h3 class="section-heading">Smelting Furnace (Ore → Bars)</h3>
-      <div style="display:flex; flex-direction:column; gap:8px;">${smeltRecipes.map(renderRecipeCard).join('')}</div>
+    <div class="craft-filter-bar">
+      <button type="button" class="hs-cat-pill${modalUiState.craftingOnlyCraftable ? ' active' : ''}" id="btn-craftable-only">Craftable Only</button>
     </div>
-    <div>
-      <h3 class="section-heading">Anvil Forging (Bars → Gear, Charms &amp; Scrolls)</h3>
-      <div style="display:flex; flex-direction:column; gap:8px;">${forgeRecipes.map(renderRecipeCard).join('')}</div>
-    </div>
+    ${
+      !smeltHtml && !forgeHtml
+        ? `<p style="color:var(--ink-muted); font-size:0.76rem; margin:6px 0;">No recipes are currently craftable with your Backpack ores/bars. Toggle off "Craftable Only" to browse all recipes.</p>`
+        : `
+          ${smeltHtml ? `<div><h3 class="section-heading">Smelting Furnace (Ore → Bars)</h3><div style="display:flex; flex-direction:column; gap:8px;">${smeltHtml}</div></div>` : ''}
+          ${forgeHtml ? `<div><h3 class="section-heading">Anvil Forging (Bars → Gear, Tools &amp; Scrolls)</h3><div style="display:flex; flex-direction:column; gap:8px;">${forgeHtml}</div></div>` : ''}
+        `
+    }
   `;
+
+  container.querySelector<HTMLButtonElement>('#btn-craftable-only')?.addEventListener('click', () => {
+    modalUiState.craftingOnlyCraftable = !modalUiState.craftingOnlyCraftable;
+    renderSmithing(container, ctx);
+  });
 
   container.querySelectorAll<HTMLButtonElement>('[data-smith]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1091,8 +1359,9 @@ export function renderHerblore(container: HTMLElement, ctx: ModalContext): void 
   const { player } = ctx;
   const herbSk = player.skills.herblore ?? { level: 1, xp: 0, xpToNext: 55 };
   const herbPct = Math.min(100, Math.round((herbSk.xp / Math.max(1, herbSk.xpToNext)) * 100));
+  const [slotQ, slotE] = getQuickConsumableSlots(player);
 
-  const cardsHtml = HERBLORE_RECIPES.map((rec) => {
+  const cards = HERBLORE_RECIPES.map((rec) => {
     const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
     const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
     const r = RARITY_TABLE[rarity];
@@ -1115,6 +1384,9 @@ export function renderHerblore(container: HTMLElement, ctx: ModalContext): void 
 
     const ownedOut = getConsumableQuantity(player, rec.outputTemplateId);
     const canBrew = unlocked && maxCraft >= 1;
+    if (modalUiState.craftingOnlyCraftable && !canBrew) return '';
+    const isBoundQ = slotQ === rec.outputTemplateId;
+    const isBoundE = slotE === rec.outputTemplateId;
 
     return `
       <div class="item-card item-card-with-sprite${unlocked ? '' : ' cook-locked'}" style="border-color:${r.color}55">
@@ -1131,14 +1403,30 @@ export function renderHerblore(container: HTMLElement, ctx: ModalContext): void 
           <div class="item-actions">
             <button type="button" class="btn-primary btn-xs" data-brew="${rec.id}:1" ${canBrew ? '' : 'disabled'}>Brew 1</button>
             ${
+              maxCraft >= 5
+                ? `<button type="button" class="btn-secondary btn-xs" data-brew="${rec.id}:5" ${canBrew ? '' : 'disabled'}>×5</button>`
+                : ''
+            }
+            ${
               maxCraft > 1
-                ? `<button type="button" class="btn-secondary btn-xs" data-brew="${rec.id}:${Math.min(20, maxCraft)}" ${canBrew ? '' : 'disabled'}>Brew All (${Math.min(20, maxCraft)})</button>`
+                ? `<button type="button" class="btn-secondary btn-xs" data-brew="${rec.id}:${Math.min(20, maxCraft)}" ${canBrew ? '' : 'disabled'}>All (${Math.min(20, maxCraft)})</button>`
+                : ''
+            }
+            ${
+              ownedOut > 0 && outTpl?.kind === 'consumable'
+                ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-craft-bind="0:${rec.outputTemplateId}">${isBoundQ ? 'Slot Q ✓' : 'Bind Q'}</button>
+                   <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-craft-bind="1:${rec.outputTemplateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
                 : ''
             }
           </div>
         </div>
       </div>`;
-  }).join('');
+  }).filter(Boolean);
+
+  const cardsHtml =
+    cards.length > 0
+      ? cards.join('')
+      : `<p style="color:var(--ink-muted); font-size:0.76rem; margin:6px 0;">No elixirs are currently brewable. Toggle off "Craftable Only" to view all formulas.</p>`;
 
   container.innerHTML = `
     <div class="cook-header-card" style="border-color:#4ade8066;">
@@ -1154,13 +1442,33 @@ export function renderHerblore(container: HTMLElement, ctx: ModalContext): void 
         <span>${herbSk.xp}/${herbSk.xpToNext} XP</span>
       </div>
     </div>
+    <div class="craft-filter-bar">
+      <button type="button" class="hs-cat-pill${modalUiState.craftingOnlyCraftable ? ' active' : ''}" id="btn-craftable-only">Craftable Only</button>
+    </div>
     <div style="display:flex; flex-direction:column; gap:8px;">${cardsHtml}</div>
   `;
+
+  container.querySelector<HTMLButtonElement>('#btn-craftable-only')?.addEventListener('click', () => {
+    modalUiState.craftingOnlyCraftable = !modalUiState.craftingOnlyCraftable;
+    renderHerblore(container, ctx);
+  });
 
   container.querySelectorAll<HTMLButtonElement>('[data-brew]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const [recipeId, countStr] = btn.dataset.brew!.split(':');
       ctx.send({ type: 'brew_elixir', recipeId, count: Number(countStr) || 1 });
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-craft-bind]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [slotStr, tplId] = btn.dataset.craftBind!.split(':');
+      const idx = Number(slotStr);
+      const next: [string, string] = [...getQuickConsumableSlots(player)] as [string, string];
+      if (idx === 0 || idx === 1) {
+        next[idx] = tplId;
+        ctx.send({ type: 'set_quick_consumables', slots: next });
+      }
     });
   });
 }
@@ -1169,8 +1477,9 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
   const { player } = ctx;
   const rcSk = player.skills.runecrafting ?? { level: 1, xp: 0, xpToNext: 55 };
   const rcPct = Math.min(100, Math.round((rcSk.xp / Math.max(1, rcSk.xpToNext)) * 100));
+  const [slotQ, slotE] = getQuickConsumableSlots(player);
 
-  const cardsHtml = RUNECRAFTING_RECIPES.map((rec) => {
+  const cards = RUNECRAFTING_RECIPES.map((rec) => {
     const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
     const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
     const r = RARITY_TABLE[rarity];
@@ -1193,7 +1502,10 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
 
     const ownedOut = getConsumableQuantity(player, rec.outputTemplateId);
     const canCraft = unlocked && maxCraft >= 1;
+    if (modalUiState.craftingOnlyCraftable && !canCraft) return '';
     const qtyLabel = rec.outputQuantity && rec.outputQuantity > 1 ? ` ×${rec.outputQuantity}` : '';
+    const isBoundQ = slotQ === rec.outputTemplateId;
+    const isBoundE = slotE === rec.outputTemplateId;
 
     return `
       <div class="item-card item-card-with-sprite${unlocked ? '' : ' cook-locked'}" style="border-color:${r.color}55">
@@ -1210,20 +1522,36 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
           <div class="item-actions">
             <button type="button" class="btn-primary btn-xs" data-craft-rune="${rec.id}:1" ${canCraft ? '' : 'disabled'}>Attune 1</button>
             ${
+              maxCraft >= 5
+                ? `<button type="button" class="btn-secondary btn-xs" data-craft-rune="${rec.id}:5" ${canCraft ? '' : 'disabled'}>×5</button>`
+                : ''
+            }
+            ${
               maxCraft > 1
-                ? `<button type="button" class="btn-secondary btn-xs" data-craft-rune="${rec.id}:${Math.min(20, maxCraft)}" ${canCraft ? '' : 'disabled'}>Attune All (${Math.min(20, maxCraft)})</button>`
+                ? `<button type="button" class="btn-secondary btn-xs" data-craft-rune="${rec.id}:${Math.min(20, maxCraft)}" ${canCraft ? '' : 'disabled'}>All (${Math.min(20, maxCraft)})</button>`
+                : ''
+            }
+            ${
+              ownedOut > 0 && outTpl?.kind === 'consumable'
+                ? `<button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundQ ? ' is-bound' : ''}" data-craft-bind="0:${rec.outputTemplateId}">${isBoundQ ? 'Slot Q ✓' : 'Bind Q'}</button>
+                   <button type="button" class="btn-secondary btn-xs btn-bind-slot${isBoundE ? ' is-bound' : ''}" data-craft-bind="1:${rec.outputTemplateId}">${isBoundE ? 'Slot E ✓' : 'Bind E'}</button>`
                 : ''
             }
           </div>
         </div>
       </div>`;
-  }).join('');
+  }).filter(Boolean);
+
+  const cardsHtml =
+    cards.length > 0
+      ? cards.join('')
+      : `<p style="color:var(--ink-muted); font-size:0.76rem; margin:6px 0;">No runes are currently craftable. Toggle off "Craftable Only" to browse all runes.</p>`;
 
   container.innerHTML = `
     <div class="cook-header-card" style="border-color:#a78bfa66;">
       <div>
         <strong style="color:#c4b5fd;">✦ ${esc(ctx.runecraftingAltarName || 'Runic Altar')}</strong>
-        <div class="item-stats-line">Harvest Rune Essence Monoliths in Ironpeak, Ashen Ruins, Sunscorched Dunes &amp; Frostpeak to attune Travel, Barrier &amp; Combat Runes!</div>
+        <div class="item-stats-line">Harvest Rune Essence Monoliths across Ironpeak, Ashen Ruins, Sunscorched Dunes, Frostpeak &amp; Caldera to attune Travel, Barrier &amp; Combat Runes!</div>
       </div>
       <div class="cook-lvl-box">
         <strong>Runecraft Lv.${rcSk.level}</strong>
@@ -1233,13 +1561,33 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
         <span>${rcSk.xp}/${rcSk.xpToNext} XP</span>
       </div>
     </div>
+    <div class="craft-filter-bar">
+      <button type="button" class="hs-cat-pill${modalUiState.craftingOnlyCraftable ? ' active' : ''}" id="btn-craftable-only">Craftable Only</button>
+    </div>
     <div style="display:flex; flex-direction:column; gap:8px;">${cardsHtml}</div>
   `;
+
+  container.querySelector<HTMLButtonElement>('#btn-craftable-only')?.addEventListener('click', () => {
+    modalUiState.craftingOnlyCraftable = !modalUiState.craftingOnlyCraftable;
+    renderRunecrafting(container, ctx);
+  });
 
   container.querySelectorAll<HTMLButtonElement>('[data-craft-rune]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const [recipeId, countStr] = btn.dataset.craftRune!.split(':');
       ctx.send({ type: 'craft_rune', recipeId, count: Number(countStr) || 1 });
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-craft-bind]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [slotStr, tplId] = btn.dataset.craftBind!.split(':');
+      const idx = Number(slotStr);
+      const next: [string, string] = [...getQuickConsumableSlots(player)] as [string, string];
+      if (idx === 0 || idx === 1) {
+        next[idx] = tplId;
+        ctx.send({ type: 'set_quick_consumables', slots: next });
+      }
     });
   });
 }
