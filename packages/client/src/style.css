@@ -16741,6 +16741,370 @@ button {
   margin-top: 2px;
 }
 
+/* ============================================================================
+   Wave 4: Target Status Strip, Interrupt Pulse, Mobile Touch Targets & Menu UX
+   ============================================================================ */
+
+.target-status-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 3px;
+  pointer-events: auto;
+  z-index: 16;
+}
+
+.target-status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  max-width: min(320px, 86vw);
+}
+
+.target-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ts-color, #94a3b8) 65%, transparent);
+  background: var(--ts-bg, rgba(15, 23, 42, 0.78));
+  color: var(--ts-color, #e2e8f0);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 800;
+  line-height: 1.1;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.42);
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.target-status-pill:hover,
+.target-status-pill.is-selected {
+  border-color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.target-status-glyph {
+  font-size: 0.66rem;
+  line-height: 1;
+}
+
+.target-status-secs {
+  opacity: 0.88;
+  color: #f8fafc;
+}
+
+.target-status-popover {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 215px;
+  max-width: min(280px, 88vw);
+  z-index: 42;
+}
+
+/* Action Bar Interrupt-Ready Cyan Pulse */
+@keyframes interruptReadyPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px #38bdf8, 0 0 14px rgba(56, 189, 248, 0.85), inset 0 0 8px rgba(125, 211, 252, 0.45);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 4px #7dd3fc, 0 0 22px rgba(56, 189, 248, 1), inset 0 0 12px rgba(224, 242, 254, 0.65);
+    transform: scale(1.06);
+  }
+}
+
+.radial-ability-btn.is-interrupt-ready {
+  border-color: #7dd3fc !important;
+  animation: interruptReadyPulse 0.72s ease-in-out infinite;
+}
+
+/* World Map Waypoint Badge & Portrait Scrollable Map Wrapper */
+.worldmap-scroll-wrap {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 10px;
+}
+
+.wm-badge-waypoint {
+  background: #0284c7;
+  color: #e0f2fe;
+  border: 1px solid #7dd3fc;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.72);
+}
+
+.worldmap-node.is-waypoint {
+  box-shadow: 0 0 0 2px #38bdf8, 0 0 14px rgba(56, 189, 248, 0.65);
+}
+
+.wm-wp-clear-btn {
+  border-color: rgba(56, 189, 248, 0.65) !important;
+  color: #7dd3fc !important;
+}
+
+@media (max-width: 600px) {
+  .worldmap-scroll-wrap .worldmap-canvas {
+    min-width: 560px;
+  }
+}
+
+/* Mobile Touch Target Ergonomics (>= 42-44px hit areas on compact phones & tablets) */
+@media (max-width: 900px), (pointer: coarse) {
+  .status-icon-btn {
+    min-width: 42px;
+    min-height: 42px;
+  }
+  .side-flask-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .bar-swap-btn {
+    min-width: 42px;
+    min-height: 42px;
+  }
+  .loot-pill-btn {
+    min-height: 42px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+}
+
+/* Collection Log Milestones, Search & Tappable Tiles */
+.clog-milestone-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.clog-milestones-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.clog-milestone-chip {
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.52);
+  color: var(--ink-muted);
+}
+
+.clog-milestone-chip.is-reached {
+  border-color: rgba(250, 204, 21, 0.65);
+  background: rgba(113, 63, 18, 0.45);
+  color: #fef08a;
+}
+
+.clog-filter-pills {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+button.clog-tile {
+  appearance: none;
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+button.clog-tile:hover,
+button.clog-tile.is-selected {
+  transform: translateY(-1px);
+  border-color: #ffe07d !important;
+}
+
+.clog-tt-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid rgba(229, 190, 106, 0.55);
+  background: rgba(16, 13, 10, 0.82);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.clog-tt-icon img {
+  width: 30px;
+  height: 30px;
+  image-rendering: pixelated;
+  object-fit: contain;
+}
+
+.clog-source-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.clog-source-chip {
+  font-size: 0.64rem;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(229, 190, 106, 0.32);
+  background: rgba(24, 18, 13, 0.76);
+  color: #f4ecdf;
+}
+
+/* Bestiary Horizontal Scroll Zone Strip */
+.bestiary-filter-row.is-scroll-strip {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.bestiary-filter-row.is-scroll-strip .bestiary-filter-chip {
+  flex-shrink: 0;
+}
+
+/* Crafting Filter Bar */
+.craft-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+/* Grand Exchange Browse Sort Row & Tappable Listing Card */
+.ge-sort-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 6px 0 8px;
+}
+
+.ge-sort-pills {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.ge-listing-inspect-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ge-listing-card.is-selected {
+  box-shadow: 0 0 0 1px #ffe07d, 0 4px 12px rgba(0, 0, 0, 0.42);
+}
+
+/* Pet Passive Perk Pill */
+.pet-perk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(110, 231, 135, 0.45);
+  background: rgba(20, 83, 45, 0.36);
+  color: #86efac;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* Character Loadout Preview Tooltip & Button */
+.loadout-slot-preview-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  width: 100%;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.loadout-slot-card.is-selected {
+  border-color: #ffe07d !important;
+}
+
+.loadout-tt-gear-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 160px;
+  overflow-y: auto;
+  margin: 4px 0;
+}
+
+.loadout-tt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.68rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding-bottom: 2px;
+}
+
+.loadout-tt-row span {
+  color: var(--ink-muted);
+}
+
+.loadout-tt-rename {
+  margin-top: 6px;
+}
+
+.loadout-tt-rename input {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(229, 190, 106, 0.42);
+  background: rgba(16, 13, 10, 0.88);
+  color: #f5efe0;
+  font-size: 0.74rem;
+}
+
+/* Abilities & Bars Sticky Header */
+.ab-bars-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  background: rgba(24, 18, 13, 0.96);
+  padding: 4px 0 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(229, 190, 106, 0.22);
+  backdrop-filter: blur(6px);
+}
+
+.ab-sticky-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
 [hidden] {
   display: none !important;
 }

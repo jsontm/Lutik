@@ -356,6 +356,27 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'brazier', x: 10.0, y: 2.1 },
     { kind: 'brazier', x: 5.6, y: 9.2 },
     { kind: 'brazier', x: 10.4, y: 9.2 }
+  ],
+  guild_hall: [
+    // Heraldic guild banners flanking the north hall dais
+    { kind: 'shield_banner', x: 4.0, y: 1.5 },
+    { kind: 'shield_banner', x: 8.0, y: 1.5 },
+    { kind: 'shield_banner', x: 12.0, y: 1.5 },
+    { kind: 'shield_banner', x: 16.0, y: 1.5 },
+    // Guild vault chests & strategic war tables along the side alcoves
+    { kind: 'coin_chest', x: 2.0, y: 2.3 },
+    { kind: 'coin_chest', x: 17.5, y: 2.3 },
+    { kind: 'war_table', x: 2.6, y: 5.8 },
+    { kind: 'war_table', x: 17.2, y: 5.8 },
+    { kind: 'weapon_rack', x: 1.8, y: 9.2 },
+    { kind: 'bookshelf', x: 18.0, y: 9.2 },
+    { kind: 'knight_armor_stand', x: 5.5, y: 2.4 },
+    { kind: 'knight_armor_stand', x: 14.5, y: 2.4 },
+    // Warm flickering guild sconces lighting the entire hall
+    { kind: 'brazier', x: 3.5, y: 3.4 },
+    { kind: 'brazier', x: 16.5, y: 3.4 },
+    { kind: 'brazier', x: 4.0, y: 10.8 },
+    { kind: 'brazier', x: 16.0, y: 10.8 }
   ]
 };
 

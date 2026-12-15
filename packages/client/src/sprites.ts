@@ -2075,6 +2075,42 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     )
   );
 
+  // Synthesize crisp attack/windup pose frames for bosses & Lv.15–40 biome monsters
+  const attackAccentBySprite: Record<string, string> = {
+    boss_warden: '#ef4444',
+    boss_lich: '#38bdf8',
+    wb_blightwood_elder: '#4ade80',
+    wb_ember_titan: '#fb923c',
+    wb_dune_colossus: '#facc15',
+    wb_glacier_leviathan: '#7dd3fc',
+    wb_caldera_wyrm: '#f97316',
+    desert_raider: '#fde047',
+    scorpion: '#f59e0b',
+    djinn: '#fbbf24',
+    yeti: '#7dd3fc',
+    frost_berserker: '#bae6fd',
+    glacier_wyrm: '#38bdf8',
+    caldera_magma_hound: '#f97316',
+    caldera_obsidian_golem: '#ef4444',
+    caldera_pyro_acolyte: '#fb923c',
+    ashen_dreadblade: '#c084fc'
+  };
+  for (const [key, accent] of Object.entries(attackAccentBySprite)) {
+    const base = m.get(key);
+    if (!base || m.has(`${key}_attack`)) continue;
+    m.set(
+      `${key}_attack`,
+      makeCanvas(32, 32, (ctx) => {
+        // Forward-leaning lunge shift + bright elemental strike gleam on leading edge
+        ctx.drawImage(base, 2, -1);
+        px(ctx, 25, 11, accent, 4, 2);
+        px(ctx, 27, 9, '#fffbeb', 3, 2);
+        px(ctx, 26, 13, accent, 5, 2);
+        px(ctx, 28, 11, '#ffffff', 2, 2);
+      })
+    );
+  }
+
   return m;
 }
 
@@ -2150,15 +2186,39 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
   obj.set('campfire_2', makeCampfire(2));
 
   // Harvestable Tree Species (32x40 tall lush trees so each woodcutting tier looks distinct!)
-  const makeHarvestTree = (species: 'oak' | 'birch' | 'willow' | 'elderwood') =>
+  const makeHarvestTree = (species: 'oak' | 'birch' | 'willow' | 'elderwood' | 'ashen') =>
     applyPixelOutline(
       makeCanvas(32, 40, (ctx) => {
         const trunkDark =
-          species === 'birch' ? '#b0aaa0' : species === 'willow' ? '#4a523c' : species === 'elderwood' ? '#2c1e38' : '#4a2c16';
+          species === 'birch'
+            ? '#b0aaa0'
+            : species === 'willow'
+              ? '#4a523c'
+              : species === 'elderwood'
+                ? '#2c1e38'
+                : species === 'ashen'
+                  ? '#1c1917'
+                  : '#4a2c16';
         const trunkMid =
-          species === 'birch' ? '#dedad0' : species === 'willow' ? '#697554' : species === 'elderwood' ? '#49315e' : '#734522';
+          species === 'birch'
+            ? '#dedad0'
+            : species === 'willow'
+              ? '#697554'
+              : species === 'elderwood'
+                ? '#49315e'
+                : species === 'ashen'
+                  ? '#292524'
+                  : '#734522';
         const trunkHi =
-          species === 'birch' ? '#f5f2eb' : species === 'willow' ? '#85946c' : species === 'elderwood' ? '#6b4987' : '#965d32';
+          species === 'birch'
+            ? '#f5f2eb'
+            : species === 'willow'
+              ? '#85946c'
+              : species === 'elderwood'
+                ? '#6b4987'
+                : species === 'ashen'
+                  ? '#57534e'
+                  : '#965d32';
 
         // Gnarled roots & sturdy trunk
         px(ctx, 11, 25, trunkDark, 10, 13);
@@ -2173,6 +2233,11 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
         } else if (species === 'elderwood') {
           px(ctx, 14, 29, '#ffae3b', 2, 4);
           px(ctx, 15, 30, '#fff099', 1, 2);
+        } else if (species === 'ashen') {
+          // Glowing magma fissures splitting the charred basalt trunk
+          px(ctx, 14, 27, '#ea580c', 2, 7);
+          px(ctx, 15, 29, '#fde047', 1, 4);
+          px(ctx, 17, 32, '#f97316', 1, 3);
         }
 
         // Layered species canopy
@@ -2183,7 +2248,9 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
               ? '#245940'
               : species === 'elderwood'
                 ? '#361f54'
-                : '#1f5425';
+                : species === 'ashen'
+                  ? '#27201e'
+                  : '#1f5425';
         const cMid =
           species === 'birch'
             ? '#88bf36'
@@ -2191,7 +2258,9 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
               ? '#3d8f66'
               : species === 'elderwood'
                 ? '#5c368f'
-                : '#35853b';
+                : species === 'ashen'
+                  ? '#443530'
+                  : '#35853b';
         const cHi =
           species === 'birch'
             ? '#d9eb52'
@@ -2199,7 +2268,9 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
               ? '#78cc99'
               : species === 'elderwood'
                 ? '#a36bf0'
-                : '#6cc452';
+                : species === 'ashen'
+                  ? '#c2410c'
+                  : '#6cc452';
 
         px(ctx, 4, 12, cDark, 24, 15);
         px(ctx, 7, 6, cDark, 18, 8);
@@ -2226,6 +2297,14 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
           px(ctx, 14, 14, '#ffae3b', 2, 2);
           px(ctx, 21, 16, '#ffd54f', 2, 2);
           px(ctx, 8, 17, '#ffe885', 2, 2);
+        } else if (species === 'ashen') {
+          // Glowing smoldering ember sparks & volcanic ash fronds
+          px(ctx, 9, 8, '#fb923c', 2, 2);
+          px(ctx, 18, 7, '#fde047', 2, 2);
+          px(ctx, 13, 13, '#ef4444', 2, 2);
+          px(ctx, 21, 14, '#fb923c', 2, 2);
+          px(ctx, 7, 16, '#fde047', 2, 2);
+          px(ctx, 16, 17, '#f97316', 2, 2);
         }
       }),
       '#141a12'
@@ -2235,6 +2314,7 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
   obj.set('tree_birch', makeHarvestTree('birch'));
   obj.set('tree_willow', makeHarvestTree('willow'));
   obj.set('tree_elderwood', makeHarvestTree('elderwood'));
+  obj.set('tree_ashen', makeHarvestTree('ashen'));
 
   // Freshly Chopped Tree Stump (shown while a harvestable tree regrows)
   obj.set(
