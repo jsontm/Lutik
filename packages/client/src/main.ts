@@ -485,6 +485,11 @@ function setStyleWidthIfChanged(el: HTMLElement | null | undefined, value: strin
   el.style.width = value;
 }
 
+function setTitleIfChanged(el: HTMLElement | null | undefined, value: string): void {
+  if (!el || el.title === value) return;
+  el.title = value;
+}
+
 let actionBarNames: string[] = readActionBarNamesPref();
 let leftHandedHud = readLeftHandedPref();
 
@@ -897,6 +902,7 @@ const pqTimer = document.getElementById('pq-timer')!;
 const pqObjective = document.getElementById('pq-objective')!;
 const pqProgressFill = document.getElementById('pq-progress-fill')!;
 const pqProgressText = document.getElementById('pq-progress-text')!;
+let lastTrialTitleSig = '';
 
 const realmEventsWrap = document.getElementById('realm-events-wrap')!;
 const btnRealmWb = document.getElementById('btn-realm-wb') as HTMLButtonElement;
@@ -8363,7 +8369,8 @@ function updateHud(): void {
   const hideSkillPill = !bestNode || skillingUi.isFishingActive() || skillingUi.isWoodcuttingActive();
   btnSkillNearby.hidden = hideSkillPill;
   if (bestNode && !hideSkillPill) {
-    skillNearbyLabel.textContent =
+    setTextIfChanged(
+      skillNearbyLabel,
       bestNode.kind === 'fishing_spot'
         ? 'Fish'
         : bestNode.kind === 'campfire'
@@ -8380,7 +8387,8 @@ function updateHud(): void {
                     ? 'Harvest Essence'
                     : bestNode.kind === 'ore_vein'
                       ? `Mine ${bestNode.name.split(' (')[0]}`
-                      : `Chop ${bestNode.name.split(' (')[0]}`;
+                      : `Chop ${bestNode.name.split(' (')[0]}`
+    );
   }
 
   // Contextual Nearby NPC Interact Pill ([T] Talk / Forge / Bank / Shop / Heal)
@@ -8444,9 +8452,9 @@ function updateHud(): void {
         npcNearbyBadge.innerHTML = pixelIconHtml(getNpcRoleIconKey(bestNpc.role), 'px-icon-sm');
       }
     }
-    npcNearbyLabel.textContent = `${roleVerb}: ${shortName}`;
+    setTextIfChanged(npcNearbyLabel, `${roleVerb}: ${shortName}`);
     btnNpcNearby.classList.toggle('npc-pill-quest', questMarker === 'turnin' || questMarker === 'available');
-    btnNpcNearby.title = `Interact with ${bestNpc.name} (T)`;
+    setTitleIfChanged(btnNpcNearby, `Interact with ${bestNpc.name} (T)`);
   }
 
   const nearbyLoot =
@@ -8458,9 +8466,12 @@ function updateHud(): void {
     btnLootNearby.classList.toggle('loot-pill-full', !canPickAny);
     const labelSpan = btnLootNearby.querySelector<HTMLSpanElement>('span:last-child');
     if (labelSpan) {
-      labelSpan.textContent = canPickAny
-        ? 'Grab Loot'
-        : `Bag Full (${selfPlayer.inventory.length}/${MAX_INVENTORY_SIZE})`;
+      setTextIfChanged(
+        labelSpan,
+        canPickAny
+          ? 'Grab Loot'
+          : `Bag Full (${selfPlayer.inventory.length}/${MAX_INVENTORY_SIZE})`
+      );
     }
   }
 
@@ -8636,68 +8647,84 @@ function updateHud(): void {
   if (pq) {
     pqBanner.hidden = false;
     btnLeavePq.hidden = false;
-    btnLeavePq.textContent = 'Leave PQ';
-    pqStageTitle.textContent = `${pq.name} • ${pq.stageTitle}`;
-    pqObjective.textContent = pq.runeHint ? `${pq.objectiveText} — ${pq.runeHint}` : pq.objectiveText;
+    lastTrialTitleSig = '';
+    setTextIfChanged(btnLeavePq, 'Leave PQ');
+    setTextIfChanged(pqStageTitle, `${pq.name} • ${pq.stageTitle}`);
+    setTextIfChanged(pqObjective, pq.runeHint ? `${pq.objectiveText} — ${pq.runeHint}` : pq.objectiveText);
     const msLeft = pq.bonusRoomActive && typeof pq.bonusTimeLeftMs === 'number' ? pq.bonusTimeLeftMs : pq.timeLeftMs;
     const totalSec = Math.ceil(msLeft / 1000);
     const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
     const sec = String(totalSec % 60).padStart(2, '0');
-    pqTimer.textContent = pq.bonusRoomActive ? `Bonus ${min}:${sec}` : `${min}:${sec}`;
-    pqProgressFill.style.width = `${Math.min(100, (pq.progress / Math.max(1, pq.goal)) * 100)}%`;
-    pqProgressText.textContent = `${pq.progress} / ${pq.goal}`;
+    setTextIfChanged(pqTimer, pq.bonusRoomActive ? `Bonus ${min}:${sec}` : `${min}:${sec}`);
+    setStyleWidthIfChanged(pqProgressFill, `${Math.min(100, (pq.progress / Math.max(1, pq.goal)) * 100)}%`);
+    setTextIfChanged(pqProgressText, `${pq.progress} / ${pq.goal}`);
   } else if (rift) {
     pqBanner.hidden = false;
     btnLeavePq.hidden = false;
-    btnLeavePq.textContent = 'Leave Rift';
-    pqStageTitle.textContent = `${rift.name} • ${rift.roomsCount} Chambers`;
-    pqObjective.textContent = rift.completed
-      ? 'Rift Guardian Slain! Collect loot — returning to Valenhold soon...'
-      : `Slay the Rift Guardian in the final chamber (Seed #${rift.seed})`;
+    lastTrialTitleSig = '';
+    setTextIfChanged(btnLeavePq, 'Leave Rift');
+    setTextIfChanged(pqStageTitle, `${rift.name} • ${rift.roomsCount} Chambers`);
+    setTextIfChanged(
+      pqObjective,
+      rift.completed
+        ? 'Rift Guardian Slain! Collect loot — returning to Valenhold soon...'
+        : `Slay the Rift Guardian in the final chamber (Seed #${rift.seed})`
+    );
     const totalSec = Math.ceil(rift.timeLeftMs / 1000);
     const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
     const sec = String(totalSec % 60).padStart(2, '0');
-    pqTimer.textContent = `${min}:${sec}`;
+    setTextIfChanged(pqTimer, `${min}:${sec}`);
     const pct = rift.bossDefeated
       ? 100
       : Math.min(95, (rift.kills / Math.max(1, rift.killsRequired)) * 100);
-    pqProgressFill.style.width = `${pct}%`;
-    pqProgressText.textContent = rift.bossDefeated
-      ? 'Guardian Slain ✓'
-      : `Kills ${rift.kills}/${rift.killsRequired} • Boss Alive`;
+    setStyleWidthIfChanged(pqProgressFill, `${pct}%`);
+    setTextIfChanged(
+      pqProgressText,
+      rift.bossDefeated
+        ? 'Guardian Slain ✓'
+        : `Kills ${rift.kills}/${rift.killsRequired} • Boss Alive`
+    );
   } else if (trial) {
     pqBanner.hidden = false;
     btnLeavePq.hidden = false;
-    btnLeavePq.textContent = 'Leave Trial';
+    setTextIfChanged(btnLeavePq, 'Leave Trial');
     const bossTag = trial.isBossWave ? ' • BOSS WAVE' : '';
     const modTag = trial.modifierId ? ` [${trial.modifierName}]` : '';
-    pqStageTitle.innerHTML = `${pixelIconHtml('sword_cross', 'px-icon-xs')} Endless Trial • Wave ${trial.wave}${escapeHudHtml(bossTag)}${escapeHudHtml(modTag)}`;
+    const trialTitleSig = `${trial.wave}|${bossTag}|${modTag}`;
+    if (trialTitleSig !== lastTrialTitleSig) {
+      lastTrialTitleSig = trialTitleSig;
+      hudTextCache.delete(pqStageTitle);
+      pqStageTitle.innerHTML = `${pixelIconHtml('sword_cross', 'px-icon-xs')} Endless Trial • Wave ${trial.wave}${escapeHudHtml(bossTag)}${escapeHudHtml(modTag)}`;
+    }
     if (trial.failed) {
-      pqObjective.textContent = `Time up! Best W${trial.bestWave} • Returning to town...`;
+      setTextIfChanged(pqObjective, `Time up! Best W${trial.bestWave} • Returning to town...`);
     } else if (trial.nextWaveInMs > 0) {
-      pqObjective.textContent = `Wave Cleared! Next wave in ${Math.max(1, Math.ceil(trial.nextWaveInMs / 1000))}s...`;
+      setTextIfChanged(pqObjective, `Wave Cleared! Next wave in ${Math.max(1, Math.ceil(trial.nextWaveInMs / 1000))}s...`);
     } else if (trial.modifierId) {
-      pqObjective.textContent = `${trial.modifierDesc} • Best W${trial.bestWave}`;
+      setTextIfChanged(pqObjective, `${trial.modifierDesc} • Best W${trial.bestWave}`);
     } else {
-      pqObjective.textContent = `Defeat foes! Boss every 3rd wave • Best W${trial.bestWave}`;
+      setTextIfChanged(pqObjective, `Defeat foes! Boss every 3rd wave • Best W${trial.bestWave}`);
     }
     const totalSec = Math.max(0, Math.ceil(trial.timeLeftMs / 1000));
     const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
     const sec = String(totalSec % 60).padStart(2, '0');
-    pqTimer.textContent = `${min}:${sec}`;
+    setTextIfChanged(pqTimer, `${min}:${sec}`);
     const killedInWave = Math.max(0, trial.enemiesTotal - trial.enemiesRemaining);
     const pct =
       trial.nextWaveInMs > 0
         ? 100
         : Math.min(100, (killedInWave / Math.max(1, trial.enemiesTotal)) * 100);
-    pqProgressFill.style.width = `${pct}%`;
-    pqProgressText.textContent =
+    setStyleWidthIfChanged(pqProgressFill, `${pct}%`);
+    setTextIfChanged(
+      pqProgressText,
       trial.nextWaveInMs > 0
         ? 'Cleared ✓'
-        : `${killedInWave} / ${trial.enemiesTotal}`;
+        : `${killedInWave} / ${trial.enemiesTotal}`
+    );
   } else {
     pqBanner.hidden = true;
     btnLeavePq.hidden = true;
+    lastTrialTitleSig = '';
   }
 
   updateDeathRecapOverlay();
@@ -8738,10 +8765,12 @@ function updateHud(): void {
       realmWbIcon.dataset.spriteKey = spriteKey;
       realmWbIcon.src = wbSrc;
     }
-    btnRealmWb.title =
+    setTitleIfChanged(
+      btnRealmWb,
       wb.state === 'upcoming'
         ? `World Boss Incoming: ${wb.bossName} (Tap for details)`
-        : `World Boss Active: ${wb.bossName} (Tap for details)`;
+        : `World Boss Active: ${wb.bossName} (Tap for details)`
+    );
   } else {
     btnRealmWb.hidden = true;
     btnRealmWb.classList.remove('is-active', 'is-open');
@@ -8758,7 +8787,7 @@ function updateHud(): void {
       realmBuffIcon.dataset.itemTpl = itemTplId;
       realmBuffIcon.src = getItemSpriteDataUrl(itemTplId);
     }
-    btnRealmBuff.title = `${miniEvent.name} (Tap for details)`;
+    setTitleIfChanged(btnRealmBuff, `${miniEvent.name} (Tap for details)`);
   } else {
     btnRealmBuff.hidden = true;
     btnRealmBuff.classList.remove('is-open');
@@ -8769,8 +8798,11 @@ function updateHud(): void {
     btnRealmMarket.hidden = false;
     btnRealmMarket.classList.toggle('is-open', inspectedRealmEvent === 'market');
     btnRealmMarket.setAttribute('aria-expanded', inspectedRealmEvent === 'market' ? 'true' : 'false');
-    realmMarketBadge.textContent = unreadMarketCount > 9 ? '9+' : String(unreadMarketCount);
-    btnRealmMarket.title = `${unreadMarketCount} unclaimed Grand Exchange ${unreadMarketCount === 1 ? 'payout' : 'payouts'} (Tap for details)`;
+    setTextIfChanged(realmMarketBadge, unreadMarketCount > 9 ? '9+' : String(unreadMarketCount));
+    setTitleIfChanged(
+      btnRealmMarket,
+      `${unreadMarketCount} unclaimed Grand Exchange ${unreadMarketCount === 1 ? 'payout' : 'payouts'} (Tap for details)`
+    );
   } else {
     btnRealmMarket.hidden = true;
     btnRealmMarket.classList.remove('is-open');
@@ -8991,10 +9023,16 @@ function updateHud(): void {
 
   btnBarSwap.hidden = bars.length <= 1;
   const activeBarCustomName = actionBarNames[activeBarIdx]?.trim() || '';
-  barSwapCount.textContent = activeBarCustomName ? activeBarCustomName.slice(0, 6) : `${activeBarIdx + 1}/${bars.length}`;
-  btnBarSwap.title = activeBarCustomName
-    ? `Action Bar ${activeBarIdx + 1}: ${activeBarCustomName} (Tap to switch)`
-    : `Action Bar ${activeBarIdx + 1}/${bars.length} (Tap to switch)`;
+  setTextIfChanged(
+    barSwapCount,
+    activeBarCustomName ? activeBarCustomName.slice(0, 6) : `${activeBarIdx + 1}/${bars.length}`
+  );
+  setTitleIfChanged(
+    btnBarSwap,
+    activeBarCustomName
+      ? `Action Bar ${activeBarIdx + 1}: ${activeBarCustomName} (Tap to switch)`
+      : `Action Bar ${activeBarIdx + 1}/${bars.length} (Tap to switch)`
+  );
 
   const now = currentSnapshot?.serverTime ?? Date.now();
   const spellSig = `${activeBarIdx}|${activeBar.join(',')}`;

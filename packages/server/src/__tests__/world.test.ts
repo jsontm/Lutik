@@ -9,6 +9,7 @@ import {
   CLASS_DEFS,
   CLOAK_DYE_OPTIONS,
   COLLECTION_LOG_CATEGORIES,
+  COLLECTION_LOG_MILESTONES,
   computeEquipmentComparison,
   computeGuildBonuses,
   computeMarketSalePayout,
@@ -31,6 +32,7 @@ import {
   getBestiaryEntries,
   getBestiarySpeciesBonus,
   getBestiarySummary,
+  getCollectionLogBonus,
   getCollectionLogSummary,
   getCookingBurnChance,
   getEffectiveItemStats,
@@ -72,6 +74,7 @@ import {
   getZoneBlueprintById,
   getZoneSignpostTheme,
   grantCharacterXp,
+  GUILD_HALL_UPGRADES,
   GUILD_MILESTONE_DEFS,
   GUILD_PERKS,
   HAIR_COLOR_OPTIONS,
@@ -114,6 +117,7 @@ import {
   PLAYER_TITLES,
   PQ_DEFINITIONS,
   PQ_LIST,
+  QUEST_ITEM_DROP_RULES,
   QUEST_LIST,
   RARITY_TABLE,
   rollMonsterDamage,
@@ -128,6 +132,7 @@ import {
   TOTAL_QUEST_POINTS,
   TRIAL_INTERMISSION_MS,
   TRIAL_MOUNT_UNLOCK_WAVE,
+  TRIAL_SHOP_STOCK,
   TRIAL_SKIN_UNLOCK_WAVE,
   TUTORIAL_ISLAND_BLUEPRINT,
   TUTORIAL_ISLAND_ZONE_ID,
@@ -9523,6 +9528,319 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(getPriorTierPointGate(archer, 2).blocked).toBe(false);
     world.handleMessage(archer.id, { type: 'allocate_sp', nodeId: secondJobNode.id }, 1600);
     expect(getSkillRank(archer, secondJobNode.id)).toBe(1);
+  });
+
+  it('closes trade bait-and-switch exploits via TRADE_ALLOWED_ACTIONS allowlist and locked item snapshots', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const aliceMsgs: ServerMessage[] = [];
+    const bobMsgs: ServerMessage[] = [];
+    const alice = await world.addPlayer('TradeAlice', 'knight', (m) => aliceMsgs.push(m));
+    const bob = await world.addPlayer('TradeBob', 'ranger', (m) => bobMsgs.push(m));
+
+    const sword = createItemInstance('iron_runeblade', { id: 'trade_sword_1', rarity: 'rare' });
+    const ring = createItemInstance('iron_coif', { id: 'trade_ring_1', rarity: 'rare' });
+    alice.inventory.push(sword);
+    alice.gold = 500;
+    bob.inventory.push(ring);
+    bob.gold = 500;
+
+    // Position both players together in Valenhold near NPCs so bank/forge/market actions would otherwise pass proximity
+    alice.zoneId = 'valenhold';
+    bob.zoneId = 'valenhold';
+    alice.x = 18;
+    alice.y = 14;
+    bob.x = 19;
+    bob.y = 14;
+
+    world.handleMessage(alice.id, { type: 'trade_request', targetPlayerId: bob.id }, 1000);
+    world.handleMessage(bob.id, { type: 'trade_respond', fromPlayerId: alice.id, accept: true }, 1050);
+    world.handleMessage(alice.id, { type: 'trade_toggle_item', itemId: sword.id }, 1100);
+    world.handleMessage(bob.id, { type: 'trade_toggle_item', itemId: ring.id }, 1120);
+
+    // Every disallowed inventory-mutating action is blocked while an active trade is open
+    const disallowedMessages: Array<Parameters<GameWorld['handleMessage']>[1]> = [
+      { type: 'sell_item', itemId: sword.id },
+      { type: 'bank_deposit', itemId: sword.id },
+      { type: 'forge_salvage_item', itemId: sword.id },
+      { type: 'market_list_item', itemId: sword.id, priceGold: 100 },
+      { type: 'mail_send', recipientName: 'TradeBob', subject: 'Bait', body: 'Switch', itemId: sword.id }
+    ];
+    for (let i = 0; i < disallowedMessages.length; i++) {
+      world.handleMessage(alice.id, disallowedMessages[i], 1200 + i * 20);
+      expect(alice.inventory.some((it) => it.id === sword.id)).toBe(true);
+    }
+
+    // Lock both sides, verify snapshot integrity blocks tampering, then complete legitimate swap cleanly
+    world.handleMessage(alice.id, { type: 'trade_lock' }, 1400);
+    world.handleMessage(bob.id, { type: 'trade_lock' }, 1420);
+
+    // Mutate item upgradeLevel behind the scenes to test locked-snapshot tampering guard
+    sword.upgradeLevel = 9;
+    bobMsgs.length = 0;
+    world.handleMessage(alice.id, { type: 'trade_confirm' }, 1440);
+    world.handleMessage(bob.id, { type: 'trade_confirm' }, 1460);
+    // Trade refuses swap, resets both locks, and warns partner to re-verify
+    expect(bob.inventory.some((it) => it.id === sword.id)).toBe(false);
+    expect(alice.inventory.some((it) => it.id === sword.id)).toBe(true);
+    expect(bobMsgs.some((m) => m.type === 'toast' && m.text.includes('partner item changed since locking'))).toBe(true);
+
+    // Re-lock and confirm the now-verified offers in the open session -> atomic swap succeeds!
+    world.handleMessage(alice.id, { type: 'trade_lock' }, 1680);
+    world.handleMessage(bob.id, { type: 'trade_lock' }, 1700);
+    world.handleMessage(alice.id, { type: 'trade_confirm' }, 1720);
+    world.handleMessage(bob.id, { type: 'trade_confirm' }, 1740);
+    expect(alice.inventory.some((it) => it.id === sword.id)).toBe(false);
+    expect(bob.inventory.some((it) => it.id === ring.id)).toBe(false);
+    expect(bob.inventory.some((it) => it.templateId === 'iron_runeblade' && it.upgradeLevel === 9)).toBe(true);
+    expect(alice.inventory.some((it) => it.templateId === 'iron_coif')).toBe(true);
+  });
+
+  it('executes Lv.34 signature 2nd-Job spells (cleanse, bleed, exposed, ice shatter) and registers all 6 new Wave 4 Legendary Aspects', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+
+    const promoteLv34 = async (name: string, classId: 'knight' | 'wizard' | 'ranger', subClass: PlayerState['subClass']) => {
+      const p = await world.addPlayer(name, classId, () => {});
+      let guard = 0;
+      while (p.level < 34 && guard++ < 120) {
+        grantCharacterXp(p, p.xpToNext);
+      }
+      world.handleMessage(p.id, { type: 'advance_first_job' }, 100);
+      world.handleMessage(p.id, { type: 'choose_subclass', subClass: subClass! }, 150);
+      p.hp = p.maxHp;
+      p.mp = p.maxMp;
+      return p;
+    };
+
+    // 1. Paladin: paladin_aegis_consecration heals AND cleanses active debuffs
+    const paladin = await promoteLv34('Paladin34', 'knight', 'paladin');
+    paladin.hp = Math.floor(paladin.maxHp * 0.5);
+    paladin.buffs = [
+      { id: 'test_poison', name: 'Venom', kind: 'debuff', expiresAt: 50_000, dotDamagePerTick: 12 },
+      { id: 'test_boon', name: 'Valor', kind: 'buff', expiresAt: 50_000, attackBonus: 5 }
+    ];
+    const hpBefore = paladin.hp;
+    world.handleMessage(paladin.id, { type: 'cast_spell', spellId: 'paladin_aegis_consecration' }, 5000);
+    expect(paladin.hp).toBeGreaterThan(hpBefore);
+    expect((paladin.buffs ?? []).some((b) => b.kind === 'debuff')).toBe(false);
+    expect((paladin.buffs ?? []).some((b) => b.id === 'test_boon')).toBe(true);
+
+    // Shared combat arena target in meadows
+    const meadows = (world as unknown as { zones: Map<string, any> }).zones.get('meadows');
+    const targetMon = Array.from(meadows.monsters.values())[0] as any;
+    targetMon.maxHp = 500_000;
+    targetMon.hp = 500_000;
+
+    // 2. Berserker: berserker_crimson_rend inflicts bleedingUntil
+    const berserker = await promoteLv34('Zerk34', 'knight', 'berserker');
+    berserker.zoneId = 'meadows';
+    berserker.x = targetMon.x - 1;
+    berserker.y = targetMon.y;
+    berserker.targetId = targetMon.id;
+    world.handleMessage(berserker.id, { type: 'cast_spell', spellId: 'berserker_crimson_rend', aimX: 1, aimY: 0 }, 6000);
+    expect((targetMon.bleedingUntil ?? 0)).toBeGreaterThan(6000);
+
+    // 3. Sniper: sniper_marked_barrage fires a projectile that inflicts exposedUntil on impact
+    const sniper = await promoteLv34('Sniper34', 'ranger', 'sniper');
+    sniper.zoneId = 'meadows';
+    sniper.x = targetMon.x - 2;
+    sniper.y = targetMon.y;
+    sniper.targetId = targetMon.id;
+    world.handleMessage(sniper.id, { type: 'cast_spell', spellId: 'sniper_marked_barrage', aimX: 1, aimY: 0 }, 7000);
+    for (let t = 7050; t <= 7500; t += 50) {
+      world.tick(t);
+    }
+    expect((targetMon.exposedUntil ?? 0)).toBeGreaterThan(7000);
+
+    // 4. Cryomancer: cryo_shatter_lance deals boosted Ice Shatter damage against a chilled monster
+    const cryo = await promoteLv34('Cryo34', 'wizard', 'cryomancer');
+    cryo.zoneId = 'meadows';
+    cryo.x = targetMon.x - 2;
+    cryo.y = targetMon.y;
+    cryo.targetId = targetMon.id;
+    targetMon.chilledUntil = 0;
+    targetMon.vulnerableUntil = 0;
+    targetMon.exposedUntil = 0;
+    targetMon.bleedingUntil = 0;
+    const hpPreNormal = targetMon.hp;
+    world.handleMessage(cryo.id, { type: 'cast_spell', spellId: 'cryo_shatter_lance', aimX: 1, aimY: 0 }, 8000);
+    for (let t = 8050; t <= 8500; t += 50) {
+      world.tick(t);
+    }
+    const normalDmg = hpPreNormal - targetMon.hp;
+    expect(normalDmg).toBeGreaterThan(0);
+
+    // Reset cooldown & chill target -> shatter lance triggers amplified shatter hit!
+    cryo.spellCooldowns = {};
+    cryo.mp = cryo.maxMp;
+    targetMon.chilledUntil = 25_000;
+    targetMon.vulnerableUntil = 0;
+    targetMon.exposedUntil = 0;
+    targetMon.bleedingUntil = 0;
+    const hpPreShatter = targetMon.hp;
+    world.handleMessage(cryo.id, { type: 'cast_spell', spellId: 'cryo_shatter_lance', aimX: 1, aimY: 0 }, 15_000);
+    for (let t = 15_050; t <= 15_500; t += 50) {
+      world.tick(t);
+    }
+    const shatterDmg = hpPreShatter - targetMon.hp;
+    expect(shatterDmg).toBeGreaterThan(normalDmg);
+
+    // 5. All 6 Wave 4 Legendary Aspects exist in LEGENDARY_ASPECTS
+    const expectedNewAspects = [
+      'aspect_siphon_ward',
+      'aspect_thermal_echo',
+      'aspect_hemorrhage',
+      'aspect_sanctuary_aegis',
+      'aspect_venom_bloom',
+      'aspect_deadeye_surge'
+    ];
+    for (const id of expectedNewAspects) {
+      expect(LEGENDARY_ASPECTS[id as keyof typeof LEGENDARY_ASPECTS]).toBeDefined();
+    }
+  });
+
+  it('deposits QUEST_ITEM_DROP_RULES drops straight into questItems even when regular backpack is full', async () => {
+    const store = new MemoryCharacterStore();
+    // Deterministic rng=0.1 ensures drop chance (0.85) triggers on first kill
+    const world = new GameWorld(store, () => 0.1);
+    const hero = await world.addPlayer('BriarHunter', 'knight', () => {});
+    hero.level = 10;
+    hero.quests = {
+      quest_briar_hunt: { status: 'in_progress', stage: 0 }
+    };
+
+    // Completely fill regular backpack to MAX_INVENTORY_SIZE
+    hero.inventory = Array.from({ length: MAX_INVENTORY_SIZE }, (_, idx) =>
+      createItemInstance('iron_coif', { id: `filler_${idx}`, rarity: 'common' })
+    );
+    expect(hero.inventory.length).toBe(MAX_INVENTORY_SIZE);
+    hero.questItems = [];
+
+    // Move hero into briarwood_thicket and slay a monster
+    const briarZone = (world as unknown as { zones: Map<string, any> }).zones.get('briarwood_thicket');
+    expect(briarZone).toBeDefined();
+    const mon = Array.from(briarZone.monsters.values())[0] as any;
+    hero.zoneId = 'briarwood_thicket';
+    hero.x = mon.x - 1;
+    hero.y = mon.y;
+    mon.hp = 1;
+
+    world.handleMessage(hero.id, { type: 'target', monsterId: mon.id, hold: true }, 5000);
+    world.tick(5250);
+    world.tick(5500);
+    expect(QUEST_ITEM_DROP_RULES.some((r) => r.questId === 'quest_briar_hunt' && r.itemTemplateId === 'quest_briar_fang')).toBe(true);
+    expect((hero.questItems ?? []).some((q) => q.templateId === 'quest_briar_fang')).toBe(true);
+    expect(hero.inventory.length).toBe(MAX_INVENTORY_SIZE);
+    expect(hero.inventory.some((it) => it.templateId === 'quest_briar_fang')).toBe(false);
+  });
+
+  it('supports Glacier Citadel PQ, upgraded Slayer Helms & Boss Contracts, Endless Trial Shop, Guild Hall Upgrades, Pet Perks, and 100%-valid Collection Log Milestones', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const hero = await world.addPlayer('EndgameHero', 'knight', () => {});
+    hero.level = 30;
+    hero.gold = 50_000;
+
+    // 1. Glacier Citadel PQ definition & entry spawns Glacier Citadel map + has glacier_sovereign_boss in stage 3
+    const glacierPq = PQ_DEFINITIONS.glacier_citadel;
+    expect(glacierPq).toBeDefined();
+    expect(glacierPq.stages[2].spawns.some((s) => s.templateId === 'glacier_sovereign_boss')).toBe(true);
+    expect(MONSTER_TEMPLATES.glacier_sovereign_boss).toBeDefined();
+    world.handleMessage(hero.id, { type: 'pq_enter', pqId: 'glacier_citadel' }, 1000);
+    expect(hero.zoneId.startsWith('pq_glacier_citadel')).toBe(true);
+    world.handleMessage(hero.id, { type: 'pq_leave' }, 1100);
+    expect(hero.zoneId).toBe('valenhold');
+
+    // 2. Upgraded Slayer Helms prerequisite chain (slayer_helm -> imbued -> obsidian) + boss_slayer unlock
+    hero.slayerPoints = 2000;
+    hero.slayerUnlocks = [];
+    // Cannot jump straight to imbued_slayer_helm without slayer_helm
+    world.handleMessage(hero.id, { type: 'slayer_buy_unlock', unlockId: 'imbued_slayer_helm' }, 1200);
+    expect(hero.slayerUnlocks).not.toContain('imbued_slayer_helm');
+    world.handleMessage(hero.id, { type: 'slayer_buy_unlock', unlockId: 'slayer_helm' }, 1220);
+    world.handleMessage(hero.id, { type: 'slayer_buy_unlock', unlockId: 'imbued_slayer_helm' }, 1240);
+    world.handleMessage(hero.id, { type: 'slayer_buy_unlock', unlockId: 'obsidian_slayer_helm' }, 1260);
+    world.handleMessage(hero.id, { type: 'slayer_buy_unlock', unlockId: 'boss_slayer' }, 1280);
+    expect(hero.slayerUnlocks).toEqual(
+      expect.arrayContaining(['slayer_helm', 'imbued_slayer_helm', 'obsidian_slayer_helm', 'boss_slayer'])
+    );
+    expect(hero.inventory.some((i) => i.templateId === 'slayer_helm_imbued')).toBe(true);
+    expect(hero.inventory.some((i) => i.templateId === 'slayer_helm_obsidian')).toBe(true);
+
+    // 3. Endless Trial Arena Token Shop (trial_buy_reward)
+    const offer = TRIAL_SHOP_STOCK[0];
+    hero.arenaTokens = offer.tokenCost + 5;
+    world.handleMessage(hero.id, { type: 'trial_buy_reward', templateId: offer.templateId }, 1300);
+    expect(hero.arenaTokens).toBe(5);
+    expect(hero.inventory.some((i) => i.templateId === offer.templateId)).toBe(true);
+
+    // 4. Guild Hall Treasury Upgrades (guild_hall_upgrade + live Guild Hall station hot-refresh)
+    world.handleMessage(hero.id, { type: 'guild_create', name: 'Frost Vanguard', tag: 'FRST' }, 1400);
+    expect(hero.guildId).toBeTruthy();
+    const guild = (world as unknown as { guilds: Map<string, any> }).guilds.get(hero.guildId!);
+    guild.level = 5;
+    guild.treasuryGold = 20_000;
+    world.handleMessage(hero.id, { type: 'guild_enter_hall' }, 1450);
+    expect(hero.zoneId).toBe(`guild_hall_${guild.id}`);
+    const cauldronDef = GUILD_HALL_UPGRADES.find((u) => u.id === 'alchemy_cauldron')!;
+    world.handleMessage(hero.id, { type: 'guild_hall_upgrade', upgradeId: 'alchemy_cauldron' }, 1500);
+    expect(guild.hallUpgrades).toContain('alchemy_cauldron');
+    expect(guild.treasuryGold).toBe(20_000 - cauldronDef.costTreasuryGold);
+    const hallZone = (world as unknown as { zones: Map<string, any> }).zones.get(hero.zoneId);
+    expect(hallZone.resourceNodes.some((n: any) => n.kind === 'cauldron')).toBe(true);
+
+    // 5. All 14 Pets in PET_DEFS have thematic passive perks
+    expect(PET_LIST.length).toBeGreaterThanOrEqual(14);
+    for (const pet of PET_LIST) {
+      expect(PET_DEFS[pet.id].perk.summary.length).toBeGreaterThan(5);
+      const hasNumericEffect = Boolean(
+        pet.perk.goldBonusPct ||
+          pet.perk.dropLuckBonus ||
+          pet.perk.moveSpeedBonus ||
+          pet.perk.combatXpBonusPct ||
+          pet.perk.slayerPointsBonusPct ||
+          pet.perk.skillXpBonusPct ||
+          pet.perk.skillDoubleYieldChance
+      );
+      expect(hasNumericEffect, `Pet ${pet.id} missing numeric perk bonus`).toBe(true);
+    }
+
+    // 6. Collection Log integrity: EVERY entry in COLLECTION_LOG_CATEGORIES resolves to a real Item, Pet, or Mount,
+    // and getCollectionLogBonus scales cleanly across 0/25/50/75/100% milestones
+    const allLogIds = Array.from(new Set(COLLECTION_LOG_CATEGORIES.flatMap((c) => c.templateIds)));
+    expect(allLogIds.length).toBeGreaterThan(40);
+    for (const entryId of allLogIds) {
+      if (entryId.startsWith('pet:')) {
+        const petId = entryId.slice(4);
+        expect(PET_DEFS[petId as keyof typeof PET_DEFS], `Missing PET_DEFS for ${entryId}`).toBeDefined();
+      } else if (entryId.startsWith('mount:')) {
+        const mountId = entryId.slice(6);
+        expect(MOUNT_DEFS[mountId as keyof typeof MOUNT_DEFS], `Missing MOUNT_DEFS for ${entryId}`).toBeDefined();
+      } else {
+        expect(ITEM_TEMPLATES[entryId], `Missing ITEM_TEMPLATES for ${entryId}`).toBeDefined();
+      }
+    }
+
+    expect(COLLECTION_LOG_MILESTONES.map((m) => m.pct)).toEqual([25, 50, 75, 100]);
+    const zeroBonus = getCollectionLogBonus({ collectionLog: {}, ownedPets: [], ownedMounts: [] });
+    expect(zeroBonus.dropLuckBonus).toBe(0);
+    expect(zeroBonus.highestMilestone).toBeNull();
+
+    const itemOnlyIds = allLogIds.filter((id) => !id.startsWith('pet:') && !id.startsWith('mount:'));
+    const petIds = allLogIds.filter((id) => id.startsWith('pet:')).map((id) => id.slice(4)) as PlayerState['ownedPets'];
+    const mountIds = allLogIds
+      .filter((id) => id.startsWith('mount:'))
+      .map((id) => id.slice(6)) as PlayerState['ownedMounts'];
+    const fullBonus = getCollectionLogBonus({
+      collectionLog: Object.fromEntries(itemOnlyIds.map((id) => [id, 1])),
+      ownedPets: petIds,
+      ownedMounts: mountIds
+    });
+    expect(fullBonus.pct).toBe(100);
+    expect(fullBonus.dropLuckBonus).toBe(0.25);
+    expect(fullBonus.goldBonus).toBe(0.15);
+    expect(fullBonus.highestMilestone?.pct).toBe(100);
   });
 });
 

@@ -136,6 +136,36 @@ export type TapPickResult =
 
 const ZOOM_STEPS = [1.0, 1.25, 0.82];
 
+const VALENHOLD_PATROL_LOOPS: ReadonlyArray<{
+  waypoints: ReadonlyArray<readonly [number, number]>;
+  periodMs: number;
+  phaseOffset: number;
+  cloak: string;
+}> = [
+  {
+    waypoints: [
+      [18.4, 13.4],
+      [25.6, 13.4],
+      [25.6, 18.6],
+      [18.4, 18.6]
+    ],
+    periodMs: 26_000,
+    phaseOffset: 0,
+    cloak: '#b91c1c'
+  },
+  {
+    waypoints: [
+      [6.4, 13.2],
+      [12.8, 13.2],
+      [12.8, 17.6],
+      [6.4, 17.6]
+    ],
+    periodMs: 22_000,
+    phaseOffset: 0.45,
+    cloak: '#1d4ed8'
+  }
+];
+
 export class WorldRenderer {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly smoothPos = new Map<string, VisualPos>();
@@ -158,7 +188,10 @@ export class WorldRenderer {
   private dummyLastHitAt = 0;
   private ambientParticles: AmbientBiomeParticle[] = [];
   private ambientZoneId = '';
-  private exploredRiftTiles = new Set<string>();
+  private exploredRiftMask: Uint8Array | null = null;
+  private exploredRiftCount = 0;
+  private exploredRiftLastPx = -999;
+  private exploredRiftLastPy = -999;
   private exploredRiftZoneId = '';
   private camX = 0;
   private camY = 0;
@@ -517,7 +550,12 @@ export class WorldRenderer {
     this.camInitialized = true;
     this.smoothPos.clear();
     this.monsterMoveSpeed.clear();
+    this.petTrailPos.clear();
+    this.petReactions.clear();
+    this.playerIdleState.clear();
     this.locomotion.clear();
+    this.exploredRiftLastPx = -999;
+    this.exploredRiftLastPy = -999;
     this.trails.length = 0;
     this.localStickVx = 0;
     this.localStickVy = 0;
@@ -1176,19 +1214,17 @@ export class WorldRenderer {
         const readyToSail = !this.self?.tutorial || this.self.tutorial.step === 'depart' || this.self.tutorial.completed;
         if (readyToSail) {
           ctx.save();
-          const deckGrad = ctx.createRadialGradient(
-            rx + rw * 0.45,
-            ry + rh * 0.5 + boatBobPx,
-            4,
-            rx + rw * 0.45,
-            ry + rh * 0.5 + boatBobPx,
-            Math.max(rw, rh) * 0.72
-          );
-          deckGrad.addColorStop(0, `rgba(254, 240, 138, ${(0.36 * pulse).toFixed(3)})`);
-          deckGrad.addColorStop(0.65, `rgba(251, 191, 36, ${(0.14 * pulse).toFixed(3)})`);
-          deckGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
-          ctx.fillStyle = deckGrad;
-          ctx.fillRect(rx - 4, ry - 4 + boatBobPx, rw + 8, rh + 8);
+          const deckGlow = this.getGlowSprite('boat_deck_glow', [
+            [0, 'rgba(254, 240, 138, 0.36)'],
+            [0.65, 'rgba(251, 191, 36, 0.14)'],
+            [1, 'rgba(251, 191, 36, 0)']
+          ]);
+          const glowR = Math.max(rw, rh) * 0.72;
+          const gcx = rx + rw * 0.45;
+          const gcy = ry + rh * 0.5 + boatBobPx;
+          ctx.globalAlpha = pulse;
+          ctx.drawImage(deckGlow, gcx - glowR, gcy - glowR, glowR * 2, glowR * 2);
+          ctx.globalAlpha = 1;
           for (let i = 0; i < 6; i++) {
             const ph = (now * 0.00075 + i * 0.17) % 1;
             const mx = rx + rw * (0.14 + i * 0.14) + Math.sin(now * 0.003 + i * 2) * 3;
@@ -1775,6 +1811,9 @@ export class WorldRenderer {
       priority: number;
     }> = [];
     for (const loot of this.snapshot.loot) {
+      if (loot.x < minTileX - 2 || loot.x > maxTileX + 2 || loot.y < minTileY - 2 || loot.y > maxTileY + 2) {
+        continue;
+      }
       if (loot.item && !meetsLootRarityFilter(loot.item.rarity, minLootRarity)) {
         continue;
       }
@@ -2061,36 +2100,7 @@ export class WorldRenderer {
       });
 
       // Ambient patrolling Valenhold Town Guards walking peaceful loops around Fountain Plaza & Royal Bank Square
-      const patrolLoops: Array<{
-        waypoints: Array<[number, number]>;
-        periodMs: number;
-        phaseOffset: number;
-        cloak: string;
-      }> = [
-        {
-          waypoints: [
-            [18.4, 13.4],
-            [25.6, 13.4],
-            [25.6, 18.6],
-            [18.4, 18.6]
-          ],
-          periodMs: 26_000,
-          phaseOffset: 0,
-          cloak: '#b91c1c'
-        },
-        {
-          waypoints: [
-            [6.4, 13.2],
-            [12.8, 13.2],
-            [12.8, 17.6],
-            [6.4, 17.6]
-          ],
-          periodMs: 22_000,
-          phaseOffset: 0.45,
-          cloak: '#1d4ed8'
-        }
-      ];
-      for (const patrol of patrolLoops) {
+      for (const patrol of VALENHOLD_PATROL_LOOPS) {
         const pts = patrol.waypoints;
         const tNorm = ((now / patrol.periodMs + patrol.phaseOffset) % 1) * pts.length;
         const segIdx = Math.floor(tNorm) % pts.length;
@@ -2101,6 +2111,9 @@ export class WorldRenderer {
         const moveT = segT < 0.12 ? 0 : (segT - 0.12) / 0.88;
         const gx = p0[0] + (p1[0] - p0[0]) * moveT;
         const gy = p0[1] + (p1[1] - p0[1]) * moveT;
+        if (gx < minTileX - 2 || gx > maxTileX + 2 || gy < minTileY - 2 || gy > maxTileY + 2) {
+          continue;
+        }
         const isWalking = segT >= 0.12;
         const facingLeft = p1[0] < p0[0] - 0.05;
         yItems.push({
@@ -2177,6 +2190,9 @@ export class WorldRenderer {
     if (standingProps) {
       for (const prop of standingProps) {
         if (prop.groundLayer) continue;
+        if (prop.x < minTileX - 2 || prop.x > maxTileX + 2 || prop.y < minTileY - 2 || prop.y > maxTileY + 2) {
+          continue;
+        }
         const img =
           prop.kind === 'brazier'
             ? sceneryAtlas.brazierFrames[brazierFrame]
@@ -2538,6 +2554,9 @@ export class WorldRenderer {
         ? this.snapshot.miniEvent
         : null;
     for (const node of this.snapshot.resourceNodes ?? []) {
+      if (node.x < minTileX - 2 || node.x > maxTileX + 2 || node.y < minTileY - 2 || node.y > maxTileY + 2) {
+        continue;
+      }
       const cx = (node.x + 0.5) * ts;
       const cy = (node.y + 0.5) * ts;
 
@@ -2605,20 +2624,18 @@ export class WorldRenderer {
         });
       } else if (node.kind === 'campfire') {
         const fireImg = this.atlas.objects.get(`campfire_${campfireFrame}`);
+        const campfireGlow = this.getGlowSprite('campfire_glow', [
+          [0, 'rgba(255, 162, 64, 0.34)'],
+          [0.55, 'rgba(255, 110, 32, 0.12)'],
+          [1, 'rgba(0, 0, 0, 0)']
+        ]);
         yItems.push({
           sortY: (node.y + 0.94) * ts,
           draw: () => {
             // Warm flickering firelight pool on the ground
             const flicker = 0.85 + 0.15 * Math.sin(now / 110 + node.x);
             const glowR = ts * 1.15 * flicker;
-            const grad = ctx.createRadialGradient(cx, cy + ts * 0.1, 4, cx, cy + ts * 0.1, glowR);
-            grad.addColorStop(0, 'rgba(255, 162, 64, 0.34)');
-            grad.addColorStop(0.55, 'rgba(255, 110, 32, 0.12)');
-            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(cx, cy + ts * 0.1, glowR, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.drawImage(campfireGlow, cx - glowR, cy + ts * 0.1 - glowR, glowR * 2, glowR * 2);
 
             this.drawShadow(ctx, cx, (node.y + 0.92) * ts, ts * 0.34);
             if (fireImg) {
@@ -2777,6 +2794,11 @@ export class WorldRenderer {
           }
         });
       } else if (node.kind === 'anvil') {
+        const anvilGlow = this.getGlowSprite('anvil_glow', [
+          [0, 'rgba(251, 146, 60, 0.38)'],
+          [0.55, 'rgba(239, 68, 68, 0.14)'],
+          [1, 'rgba(0, 0, 0, 0)']
+        ]);
         yItems.push({
           sortY: (node.y + 0.95) * ts,
           draw: () => {
@@ -2784,14 +2806,7 @@ export class WorldRenderer {
             // Warm glowing smelter forge aura on ground
             const flicker = 0.85 + 0.15 * Math.sin(now / 120 + node.x);
             const glowR = ts * 1.15 * flicker;
-            const grad = ctx.createRadialGradient(cx, cy + ts * 0.05, 4, cx, cy + ts * 0.05, glowR);
-            grad.addColorStop(0, 'rgba(251, 146, 60, 0.38)');
-            grad.addColorStop(0.55, 'rgba(239, 68, 68, 0.14)');
-            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(cx, cy + ts * 0.05, glowR, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.drawImage(anvilGlow, cx - glowR, cy + ts * 0.05 - glowR, glowR * 2, glowR * 2);
 
             this.drawShadow(ctx, cx, (node.y + 0.92) * ts, ts * 0.38);
 
@@ -2884,19 +2899,18 @@ export class WorldRenderer {
           }
         });
       } else if (node.kind === 'cauldron') {
+        const cauldronGlow = this.getGlowSprite('cauldron_glow', [
+          [0, 'rgba(74, 222, 128, 0.36)'],
+          [0.6, 'rgba(34, 197, 94, 0.12)'],
+          [1, 'rgba(0, 0, 0, 0)']
+        ]);
         yItems.push({
           sortY: (node.y + 0.94) * ts,
           draw: () => {
             ctx.save();
             const pulse = 0.84 + 0.16 * Math.sin(now / 180 + node.x);
-            const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, ts * 1.0 * pulse);
-            grad.addColorStop(0, 'rgba(74, 222, 128, 0.36)');
-            grad.addColorStop(0.6, 'rgba(34, 197, 94, 0.12)');
-            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(cx, cy, ts * 1.0 * pulse, 0, Math.PI * 2);
-            ctx.fill();
+            const r = ts * 1.0 * pulse;
+            ctx.drawImage(cauldronGlow, cx - r, cy - r, r * 2, r * 2);
 
             this.drawShadow(ctx, cx, (node.y + 0.92) * ts, ts * 0.34);
             // Cast-iron alchemist cauldron pot
@@ -2973,19 +2987,18 @@ export class WorldRenderer {
           }
         });
       } else if (node.kind === 'rune_altar') {
+        const altarGlow = this.getGlowSprite('rune_altar_glow', [
+          [0, 'rgba(167, 139, 250, 0.42)'],
+          [0.55, 'rgba(56, 189, 248, 0.14)'],
+          [1, 'rgba(0, 0, 0, 0)']
+        ]);
         yItems.push({
           sortY: (node.y + 0.95) * ts,
           draw: () => {
             ctx.save();
             const pulse = 0.86 + 0.14 * Math.sin(now / 240 + node.x);
-            const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, ts * 1.1 * pulse);
-            grad.addColorStop(0, 'rgba(167, 139, 250, 0.42)');
-            grad.addColorStop(0.55, 'rgba(56, 189, 248, 0.14)');
-            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(cx, cy, ts * 1.1 * pulse, 0, Math.PI * 2);
-            ctx.fill();
+            const r = ts * 1.1 * pulse;
+            ctx.drawImage(altarGlow, cx - r, cy - r, r * 2, r * 2);
 
             this.drawShadow(ctx, cx, (node.y + 0.92) * ts, ts * 0.4);
             // Stepped Runic Altar pedestal
@@ -3015,6 +3028,9 @@ export class WorldRenderer {
 
     // NPCs (32x32 grounded flush onto their shadow, each with a bespoke 16-bit pixel role badge!)
     for (const npc of this.snapshot.npcs) {
+      if (npc.x < minTileX - 2 || npc.x > maxTileX + 2 || npc.y < minTileY - 2 || npc.y > maxTileY + 2) {
+        continue;
+      }
       const x = npc.x * ts;
       const y = npc.y * ts;
       const img = this.atlas.npcs.get(npc.sprite);
@@ -7113,20 +7129,37 @@ export class WorldRenderer {
     const hasTopBanner = Boolean(this.snapshot.pq || this.snapshot.rift);
 
     if (isProceduralRift) {
-      if (this.exploredRiftZoneId !== this.map.id) {
+      const totalTiles = this.map.width * this.map.height;
+      if (this.exploredRiftZoneId !== this.map.id || !this.exploredRiftMask || this.exploredRiftMask.length !== totalTiles) {
         this.exploredRiftZoneId = this.map.id;
-        this.exploredRiftTiles.clear();
+        this.exploredRiftMask = new Uint8Array(totalTiles);
+        this.exploredRiftCount = 0;
+        this.exploredRiftLastPx = -999;
+        this.exploredRiftLastPy = -999;
       }
       const px = Math.round(this.self.x);
       const py = Math.round(this.self.y);
-      const revealR = 6;
-      for (let dy = -revealR; dy <= revealR; dy++) {
-        for (let dx = -revealR; dx <= revealR; dx++) {
-          if (dx * dx + dy * dy > revealR * revealR + 4) continue;
-          const tx = px + dx;
+      if (px !== this.exploredRiftLastPx || py !== this.exploredRiftLastPy) {
+        this.exploredRiftLastPx = px;
+        this.exploredRiftLastPy = py;
+        const revealR = 6;
+        const mapW = this.map.width;
+        const mapH = this.map.height;
+        const mask = this.exploredRiftMask;
+        for (let dy = -revealR; dy <= revealR; dy++) {
           const ty = py + dy;
-          if (tx >= 0 && ty >= 0 && tx < this.map.width && ty < this.map.height) {
-            this.exploredRiftTiles.add(`${tx},${ty}`);
+          if (ty < 0 || ty >= mapH) continue;
+          const rowOff = ty * mapW;
+          for (let dx = -revealR; dx <= revealR; dx++) {
+            if (dx * dx + dy * dy > revealR * revealR + 4) continue;
+            const tx = px + dx;
+            if (tx >= 0 && tx < mapW) {
+              const idx = rowOff + tx;
+              if (mask[idx] === 0) {
+                mask[idx] = 1;
+                this.exploredRiftCount++;
+              }
+            }
           }
         }
       }
@@ -7164,7 +7197,7 @@ export class WorldRenderer {
     ctx.fillRect(x0 - 3, y0 - 3, w + 6, h + 6);
     ctx.strokeRect(x0 - 3, y0 - 3, w + 6, h + 6);
 
-    const mmKey = `${this.map.id}:${this.map.width}x${this.map.height}:${scale.toFixed(3)}:${isProceduralRift ? this.exploredRiftTiles.size : 'full'}`;
+    const mmKey = `${this.map.id}:${this.map.width}x${this.map.height}:${scale.toFixed(3)}:${isProceduralRift ? this.exploredRiftCount : 'full'}`;
     if (!this.minimapCacheCanvas || this.minimapCacheKey !== mmKey) {
       const mc = this.minimapCacheCanvas ?? document.createElement('canvas');
       mc.width = Math.max(1, Math.ceil(w + 1));
@@ -7172,9 +7205,12 @@ export class WorldRenderer {
       const mctx = mc.getContext('2d');
       if (mctx) {
         mctx.clearRect(0, 0, mc.width, mc.height);
+        const mask = this.exploredRiftMask;
+        const mapW = this.map.width;
         for (let y = 0; y < this.map.height; y++) {
-          for (let x = 0; x < this.map.width; x++) {
-            if (isProceduralRift && !this.exploredRiftTiles.has(`${x},${y}`)) {
+          const rowOff = y * mapW;
+          for (let x = 0; x < mapW; x++) {
+            if (isProceduralRift && (!mask || mask[rowOff + x] === 0)) {
               mctx.fillStyle = '#0a090d';
               mctx.fillRect(x * scale, y * scale, scale + 0.25, scale + 0.25);
               continue;
@@ -7215,8 +7251,16 @@ export class WorldRenderer {
       ctx.drawImage(this.minimapCacheCanvas, x0, y0);
     }
 
-    const isExplored = (tx: number, ty: number) =>
-      !isProceduralRift || this.exploredRiftTiles.has(`${Math.round(tx)},${Math.round(ty)}`);
+    const maskForDots = this.exploredRiftMask;
+    const mapWForDots = this.map.width;
+    const mapHForDots = this.map.height;
+    const isExplored = (tx: number, ty: number) => {
+      if (!isProceduralRift) return true;
+      const rx = Math.round(tx);
+      const ry = Math.round(ty);
+      if (rx < 0 || ry < 0 || rx >= mapWForDots || ry >= mapHForDots || !maskForDots) return false;
+      return maskForDots[ry * mapWForDots + rx] === 1;
+    };
 
     ctx.fillStyle = '#fde68a';
     for (const p of this.snapshot.portals) {
