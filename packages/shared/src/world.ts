@@ -14,6 +14,7 @@ import {
 } from './combat.js';
 import {
   evaluateDiaryProgress,
+  getCollectionLogBonus,
   hasDiaryPerk,
   recordCollectionLogItem,
   ZONE_DIARY_MAP
@@ -39,6 +40,7 @@ import {
   GUILD_EMBLEMS,
   GUILD_HALL_BRAZIER_COOLDOWN_MS,
   GUILD_HALL_BRAZIER_DURATION_MS,
+  GUILD_HALL_UPGRADE_MAP,
   GUILD_MILESTONE_DEFS,
   GUILD_RALLY_COOLDOWN_MS,
   guildXpForNext,
@@ -102,6 +104,7 @@ import {
   type CharacterStore
 } from './playerFactory.js';
 import {
+  getActivePetPerk,
   PET_AUTO_FEED_COOLDOWN_MS,
   PET_AUTO_LOOT_RADIUS,
   PET_DEFS,
@@ -124,6 +127,7 @@ import {
   JOB_INSTRUCTOR_HALL_NAMES,
   JOB_INSTRUCTOR_NPC_NAMES,
   QUEST_DEFINITIONS,
+  QUEST_ITEM_DROP_RULES,
   QUEST_UNLOCK_METADATA,
   type QuestDefinition,
   type QuestWorldEvent
@@ -181,13 +185,11 @@ import {
   sortPlayerInventory
 } from './qol.js';
 import {
+  getSlayerHelmBonus,
   getSlayerTaskPointReward,
-  hasSlayerHelmBonus,
   isPlayerOnSlayerTaskFor,
   rollSlayerTask,
   SLAYER_BLOCK_COST,
-  SLAYER_HELM_CRIT_BONUS,
-  SLAYER_HELM_DMG_MULT,
   SLAYER_MAX_BLOCKS,
   SLAYER_POOL_BY_MONSTER,
   SLAYER_SHOP_STOCK,
@@ -248,8 +250,11 @@ import {
   buildTrialArenaMap,
   getTrialWaveConfig,
   isPointInTelegraph,
+  TRIAL_GLACIER_MILESTONE_WAVE,
+  TRIAL_INFERNAL_MILESTONE_WAVE,
   TRIAL_INTERMISSION_MS,
   TRIAL_MOUNT_UNLOCK_WAVE,
+  TRIAL_SHOP_STOCK,
   TRIAL_SKIN_UNLOCK_WAVE,
   TRIAL_WAVE_TIME_LIMIT_MS,
   type TrialModifierDef
@@ -261,7 +266,8 @@ import {
   getUtcDateKey,
   MINI_EVENT_ACTIVE_MS,
   MINI_EVENT_COOLDOWN_MS,
-  MINI_WORLD_EVENTS
+  MINI_WORLD_EVENTS,
+  scaleDailyBountyReward
 } from './eventsAndBounties.js';
 import {
   MAX_GEAR_LOADOUTS,
@@ -287,6 +293,7 @@ import {
   type GroundAuraState,
   type GroundLoot,
   type GuildEmblem,
+  type GuildHallUpgradeId,
   type GuildState,
   type GuildSummary,
   type HairStyleId,
@@ -399,6 +406,8 @@ interface ServerMonster extends MonsterState {
   burnDamage?: number;
   poisonSourcePlayerId?: string | null;
   poisonDamage?: number;
+  bleedSourcePlayerId?: string | null;
+  bleedDamage?: number;
   worldBossBaseMaxHp?: number;
 }
 
@@ -433,6 +442,7 @@ const INTERRUPT_SPELLS = new Set<string>([
 
 const FIRE_COMBO_SPELLS = new Set<string>([
   'pyro_inferno_meteor',
+  'pyro_cinder_nova',
   'wizard_starfall',
   'basic_wizard_firebolt',
   'basic_pyro_flare'
@@ -441,19 +451,36 @@ const FIRE_COMBO_SPELLS = new Set<string>([
 const FROST_COMBO_SPELLS = new Set<string>([
   'wizard_frost_nova',
   'cryo_glacial_blizzard',
+  'cryo_shatter_lance',
   'basic_cryo_lance'
 ]);
 
 const POISON_COMBO_SPELLS = new Set<string>([
   'warden_venom_barrage',
+  'warden_eclipse_snare',
   'ranger_volley',
   'basic_warden_twinshot'
 ]);
 
 const RADIANT_COMBO_SPELLS = new Set<string>([
   'paladin_holy_smite',
+  'paladin_aegis_consecration',
   'knight_radiant_cleave',
   'basic_paladin_smite'
+]);
+
+const BLEED_COMBO_SPELLS = new Set<string>([
+  'berserker_crimson_rend',
+  'berserker_whirlwind',
+  'basic_berserker_cleave'
+]);
+
+const ARROW_BURST_SPELLS = new Set<string>([
+  'sniper_deadeye_shot',
+  'sniper_marked_barrage',
+  'ranger_piercing_shot',
+  'ranger_volley',
+  'warden_venom_barrage'
 ]);
 
 interface ServerProjectile extends ProjectileState {
@@ -1714,6 +1741,9 @@ export class GameWorld {
       case 'guild_hall_brazier':
         this.handleGuildHallBrazier(sp, nowMs);
         return;
+      case 'guild_hall_upgrade':
+        this.handleGuildHallUpgrade(sp, msg.upgradeId, nowMs);
+        return;
       case 'guild_claim_weekly_bounty':
         this.handleGuildClaimWeeklyBounty(sp, msg.bountyId, nowMs);
         return;
@@ -1843,6 +1873,9 @@ export class GameWorld {
         return;
       case 'trial_leave':
         this.handleTrialLeave(sp);
+        return;
+      case 'trial_buy_reward':
+        this.handleTrialBuyReward(sp, msg.templateId, nowMs);
         return;
       case 'save_loadout':
         this.handleSaveLoadout(sp, msg.slot, msg.name, nowMs);
@@ -2532,7 +2565,8 @@ export class GameWorld {
         knight_sanctuary_mend: { nodeId: 'kn_mend_mastery', cdPerRank: 0.08, powerPerRank: 0.18 },
         wizard_mana_barrier: { nodeId: 'wz_barrier_mastery', cdPerRank: 0.07, powerPerRank: 0.18 },
         ranger_natures_mend: { nodeId: 'rg_mend_mastery', cdPerRank: 0.06, powerPerRank: 0.16 },
-        ranger_shadowstep: { nodeId: 'rg_focus_mastery', cdPerRank: 0.06, powerPerRank: 0.15 }
+        ranger_shadowstep: { nodeId: 'rg_focus_mastery', cdPerRank: 0.06, powerPerRank: 0.15 },
+        paladin_aegis_consecration: { nodeId: 'pld_purify_mastery', cdPerRank: 0.06, powerPerRank: 0.15 }
       };
       const um = utilMasteryMap[spell.id];
       const uRank = um ? getSkillRank(sp.state, um.nodeId) : 0;
@@ -2540,6 +2574,23 @@ export class GameWorld {
 
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, uRank, um?.cdPerRank ?? 0.05);
+
+      if (spell.cleansesDebuffs) {
+        const beforeCount = sp.state.buffs.length;
+        sp.state.buffs = sp.state.buffs.filter((b) => b.kind !== 'debuff');
+        if (sp.state.buffs.length < beforeCount) {
+          this.emitEffect(zone.id, {
+            kind: 'heal',
+            fromX: sp.state.x,
+            fromY: sp.state.y,
+            toX: sp.state.x,
+            toY: sp.state.y - 0.35,
+            text: 'CLEANSED!',
+            color: '#fef08a',
+            timestamp: nowMs
+          });
+        }
+      }
 
       if (spell.healAmount) {
         const heal = Math.round(
@@ -2557,12 +2608,22 @@ export class GameWorld {
           color: spell.color,
           timestamp: nowMs
         });
-        // Knight Sanctuary Mend — Beacon of Light heals nearby party allies!
-        if (spell.id === 'knight_sanctuary_mend' && hasMutator(sp.state, 'kn_mut_mend_beacon')) {
-          const allyHeal = Math.max(1, Math.round(heal * 0.65));
+        // Knight Sanctuary Mend (Beacon) & Paladin Purify heal nearby party allies
+        if (
+          (spell.id === 'knight_sanctuary_mend' && hasMutator(sp.state, 'kn_mut_mend_beacon')) ||
+          spell.id === 'paladin_aegis_consecration'
+        ) {
+          const partyRadius = spell.id === 'paladin_aegis_consecration' ? Math.max(6.5, spell.aoeRadius) : 5.5;
+          const allyHeal = Math.max(
+            1,
+            Math.round(heal * (spell.id === 'paladin_aegis_consecration' ? 0.85 : 0.65))
+          );
           for (const ally of this.getXpRecipients(sp, zone.id)) {
             if (ally.state.id === sp.state.id) continue;
-            if (Math.hypot(ally.state.x - sp.state.x, ally.state.y - sp.state.y) <= 5.5) {
+            if (Math.hypot(ally.state.x - sp.state.x, ally.state.y - sp.state.y) <= partyRadius) {
+              if (spell.cleansesDebuffs) {
+                ally.state.buffs = ally.state.buffs.filter((b) => b.kind !== 'debuff');
+              }
               ally.state.hp = Math.min(ally.state.maxHp, ally.state.hp + allyHeal);
               this.emitEffect(zone.id, {
                 kind: 'heal',
@@ -2571,8 +2632,8 @@ export class GameWorld {
                 toX: ally.state.x,
                 toY: ally.state.y,
                 value: allyHeal,
-                text: `+${allyHeal} HP`,
-                color: '#7be08a',
+                text: spell.cleansesDebuffs ? `CLEANSED +${allyHeal}` : `+${allyHeal} HP`,
+                color: spell.id === 'paladin_aegis_consecration' ? '#fef08a' : '#7be08a',
                 timestamp: nowMs
               });
             }
@@ -2604,6 +2665,85 @@ export class GameWorld {
           color: spell.color,
           timestamp: nowMs
         });
+        if (spell.id === 'paladin_aegis_consecration' && hasMutator(sp.state, 'pld_mut_purify_radiance')) {
+          for (const ally of this.getXpRecipients(sp, zone.id)) {
+            if (Math.hypot(ally.state.x - sp.state.x, ally.state.y - sp.state.y) <= 6.5) {
+              if (ally.state.id !== sp.state.id) {
+                ally.state.shieldHp = Math.max(ally.state.shieldHp, Math.round(shield * 0.85));
+              }
+              ally.state.buffs = ally.state.buffs.filter((b) => b.id !== 'purity_ward' && b.expiresAt > nowMs);
+              ally.state.buffs.push({
+                id: 'purity_ward',
+                name: 'Purity Ward',
+                kind: 'buff',
+                expiresAt: nowMs + 4000,
+                defenseBonus: 14,
+                damageReductionPct: 0.12,
+                iconKey: 'shield_circle',
+                description: 'Paladin Purity Ward: +14 DEF and 12% Damage Reduction.',
+                sourceName: sp.state.name
+              });
+            }
+          }
+        }
+      }
+
+      // Legendary Aspect: Sanctuary Aegis (Healing or shielding abilities restore 10% extra Max HP to nearby party allies)
+      if (
+        (spell.healAmount || spell.shieldAmount || bonusShield > 0) &&
+        hasEquippedAspect(sp.state.equipment, 'aspect_sanctuary_aegis')
+      ) {
+        for (const ally of this.getXpRecipients(sp, zone.id)) {
+          if (ally.state.id === sp.state.id) continue;
+          if (Math.hypot(ally.state.x - sp.state.x, ally.state.y - sp.state.y) <= 6.5) {
+            const aegisHeal = Math.max(10, Math.round(ally.state.maxHp * 0.1));
+            ally.state.hp = Math.min(ally.state.maxHp, ally.state.hp + aegisHeal);
+            this.emitEffect(zone.id, {
+              kind: 'heal',
+              fromX: sp.state.x,
+              fromY: sp.state.y,
+              toX: ally.state.x,
+              toY: ally.state.y,
+              value: aegisHeal,
+              text: `AEGIS +${aegisHeal}`,
+              color: '#fef08a',
+              timestamp: nowMs
+            });
+          }
+        }
+      }
+
+      // Paladin Purify — Rebuke holy knockback shockwave!
+      if (spell.id === 'paladin_aegis_consecration' && hasMutator(sp.state, 'pld_mut_purify_rebuke')) {
+        const rebukeRadius = 3.0 + stats.aoeRadiusBonus;
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          radius: rebukeRadius,
+          text: 'HOLY REBUKE!',
+          color: '#fef08a',
+          timestamp: nowMs
+        });
+        for (const mon of zone.monsters.values()) {
+          if (mon.hp <= 0) continue;
+          const dist = Math.hypot(mon.x - sp.state.x, mon.y - sp.state.y);
+          if (dist <= rebukeRadius + (mon.isBoss ? 0.5 : 0.25)) {
+            this.applyDamageToMonster(sp, zone, mon, 1.7, 0, '#fef08a', nowMs, false, true, false, spell.id);
+            if (mon.hp > 0 && !mon.isBoss && !mon.isTrainingDummy) {
+              const nx = (mon.x - sp.state.x) / Math.max(0.01, dist);
+              const ny = (mon.y - sp.state.y) / Math.max(0.01, dist);
+              const targetX = mon.x + nx * 1.4;
+              const targetY = mon.y + ny * 1.4;
+              if (isBoxWalkable(zone.map, targetX, targetY)) {
+                mon.x = targetX;
+                mon.y = targetY;
+              }
+            }
+          }
+        }
       }
 
       // Utility mutators granting MP, bursts, or CD trims
@@ -3028,10 +3168,15 @@ export class GameWorld {
       ranger_volley: { nodeId: 'rg_volley_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
       paladin_holy_smite: { nodeId: 'pld_smite_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
       berserker_whirlwind: { nodeId: 'bsk_whirl_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
+      berserker_crimson_rend: { nodeId: 'bsk_rend_mastery', powerPerRank: 0.14, cdPerRank: 0.05 },
       pyro_inferno_meteor: { nodeId: 'pyro_meteor_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
+      pyro_cinder_nova: { nodeId: 'pyro_nova_mastery', powerPerRank: 0.14, cdPerRank: 0.05 },
       cryo_glacial_blizzard: { nodeId: 'cryo_blizzard_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
+      cryo_shatter_lance: { nodeId: 'cryo_lance_mastery', powerPerRank: 0.14, cdPerRank: 0.06 },
       sniper_deadeye_shot: { nodeId: 'snp_deadeye_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
-      warden_venom_barrage: { nodeId: 'wrd_barrage_mastery', powerPerRank: 0.12, cdPerRank: 0.05 }
+      sniper_marked_barrage: { nodeId: 'snp_mark_mastery', powerPerRank: 0.14, cdPerRank: 0.05 },
+      warden_venom_barrage: { nodeId: 'wrd_barrage_mastery', powerPerRank: 0.12, cdPerRank: 0.05 },
+      warden_eclipse_snare: { nodeId: 'wrd_snare_mastery', powerPerRank: 0.14, cdPerRank: 0.05 }
     };
     const mCfg = masteryNodeForSpell[spell.id];
     const masteryRank = mCfg ? getSkillRank(sp.state, mCfg.nodeId) : 0;
@@ -3163,6 +3308,11 @@ export class GameWorld {
           burstOnHitRadius = 2.0 + stats.aoeRadiusBonus;
           burstOnHitColor = '#bef264';
           burstOnHitMultiplier = effectivePower * 0.55;
+        }
+      } else if (spell.id === 'sniper_marked_barrage') {
+        if (hasMutator(sp.state, 'snp_mut_mark_pierce')) {
+          pierce = true;
+          maxRange += 1.6;
         }
       }
 
@@ -3299,6 +3449,20 @@ export class GameWorld {
           effectivePower *= 1.25;
           sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + 22);
         }
+      } else if (spell.id === 'pyro_cinder_nova') {
+        if (hasMutator(sp.state, 'pyro_mut_nova_sunburst')) {
+          extraRadius += 1.0;
+          effectiveExtraCrit += 20;
+        }
+        if (hasMutator(sp.state, 'pyro_mut_nova_wildfire')) {
+          sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + 22);
+          if (sp.state.spellCooldowns.pyro_inferno_meteor) {
+            sp.state.spellCooldowns.pyro_inferno_meteor = Math.max(
+              nowMs,
+              sp.state.spellCooldowns.pyro_inferno_meteor - 2000
+            );
+          }
+        }
       } else if (spell.id === 'cryo_glacial_blizzard') {
         if (hasMutator(sp.state, 'cryo_mut_blizzard_whiteout')) {
           extraRadius += 0.9;
@@ -3308,6 +3472,18 @@ export class GameWorld {
           const chillWard = Math.round(55 * (1 + stats.shieldPowerPct));
           sp.state.shieldHp = Math.max(sp.state.shieldHp, chillWard);
           sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + 20);
+        }
+      } else if (spell.id === 'warden_eclipse_snare') {
+        if (hasMutator(sp.state, 'wrd_mut_snare_bloom')) {
+          extraRadius += 1.0;
+          const bloomHeal = Math.round(40 * (1 + stats.healPowerPct));
+          sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + bloomHeal);
+        }
+        if (hasMutator(sp.state, 'wrd_mut_snare_night') && sp.state.spellCooldowns.warden_venom_barrage) {
+          sp.state.spellCooldowns.warden_venom_barrage = Math.max(
+            nowMs,
+            sp.state.spellCooldowns.warden_venom_barrage - 2000
+          );
         }
       }
 
@@ -3413,6 +3589,11 @@ export class GameWorld {
     }
   }
 
+  private getGuildBonusesForPlayer(player: Pick<PlayerState, 'guildId' | 'guildLevel'>) {
+    const hallUpgrades = player.guildId ? this.guilds.get(player.guildId)?.hallUpgrades : undefined;
+    return computeGuildBonuses(player.guildLevel ?? 0, hallUpgrades);
+  }
+
   private triggerFrostWake(sp: ServerPlayer, zone: ZoneRuntime, x: number, y: number, nowMs: number): void {
     const stats = computePlayerStats(sp.state, nowMs);
     const radius = 2.3 + stats.aoeRadiusBonus;
@@ -3475,10 +3656,55 @@ export class GameWorld {
   ): number {
     if (mon.hp <= 0) return 0;
     const tpl = MONSTER_TEMPLATES[mon.templateId];
-    const hasHelmTaskBonus = hasSlayerHelmBonus(sp.state, mon.templateId);
+    const slayerHelm = getSlayerHelmBonus(sp.state, mon.templateId);
     const vulnMult = mon.vulnerableUntil && mon.vulnerableUntil > nowMs ? 1.25 : 1;
-    const effectivePower = (hasHelmTaskBonus ? powerMultiplier * SLAYER_HELM_DMG_MULT : powerMultiplier) * vulnMult;
-    const effectiveExtraCrit = hasHelmTaskBonus ? extraCrit + SLAYER_HELM_CRIT_BONUS : extraCrit;
+    const exposedMult = mon.exposedUntil && mon.exposedUntil > nowMs ? 1.18 : 1;
+    const actionKeyForBonus = sourceSpellId ?? getEquippedBasicAttack(sp.state).id;
+    let aspectDmgMult = 1;
+    let bonusCritFromSynergy = 0;
+
+    if (
+      hasEquippedAspect(sp.state.equipment, 'aspect_thermal_echo') &&
+      (FIRE_COMBO_SPELLS.has(actionKeyForBonus) || FROST_COMBO_SPELLS.has(actionKeyForBonus)) &&
+      ((mon.chilledUntil ?? 0) > nowMs || (mon.burningUntil ?? 0) > nowMs)
+    ) {
+      aspectDmgMult *= 1.18;
+    }
+    const isBleedingNow = (mon.bleedingUntil ?? 0) > nowMs;
+    if (
+      hasEquippedAspect(sp.state.equipment, 'aspect_hemorrhage') &&
+      sp.state.classId === 'knight' &&
+      isBleedingNow
+    ) {
+      aspectDmgMult *= 1.16;
+    }
+    if (
+      hasEquippedAspect(sp.state.equipment, 'aspect_venom_bloom') &&
+      sp.state.classId === 'ranger' &&
+      (mon.poisonedUntil ?? 0) > nowMs
+    ) {
+      aspectDmgMult *= 1.14;
+    }
+    if (
+      sourceSpellId === 'berserker_crimson_rend' &&
+      hasMutator(sp.state, 'bsk_mut_rend_artery') &&
+      isBleedingNow
+    ) {
+      bonusCritFromSynergy += 15;
+    }
+    if (
+      sourceSpellId === 'sniper_marked_barrage' &&
+      hasMutator(sp.state, 'snp_mut_mark_execute') &&
+      mon.hp / Math.max(1, mon.maxHp) < 0.45
+    ) {
+      aspectDmgMult *= 1.35;
+    }
+    if (sourceSpellId === 'cryo_shatter_lance' && (mon.chilledUntil ?? 0) > nowMs) {
+      aspectDmgMult *= 1.25;
+    }
+
+    const effectivePower = powerMultiplier * (slayerHelm?.dmgMult ?? 1) * vulnMult * exposedMult * aspectDmgMult;
+    const effectiveExtraCrit = extraCrit + (slayerHelm?.critBonus ?? 0) + bonusCritFromSynergy;
     const roll = rollPlayerDamage(sp.state, tpl.defense, {
       powerMultiplier: effectivePower,
       extraCritChance: effectiveExtraCrit,
@@ -3577,7 +3803,7 @@ export class GameWorld {
       }
     }
 
-    // Boss 50% HP Phase Shift: Phase 2 Ward Shield, faster tempo, and summoned adds!
+    // Boss 50% HP Phase Shift: Phase 2 Ward Shield, faster tempo, and level-scaled summoned adds!
     if (
       remainingDamage > 0 &&
       mon.hp > 0 &&
@@ -3599,14 +3825,22 @@ export class GameWorld {
         color: '#f97316',
         timestamp: nowMs
       });
-      // Summon up to 2 helper adds around the boss if the zone isn't already crowded
+      // Summon up to 2 biome- and level-scaled helper adds around the boss if the zone isn't already crowded
       let liveCount = 0;
       for (const other of zone.monsters.values()) {
         if (other.hp > 0) liveCount += 1;
       }
       if (liveCount < 20) {
         const addTemplateId =
-          mon.level >= 24 ? 'ember_imp' : mon.level >= 12 ? 'crypt_skeleton' : 'meadow_skeleton';
+          mon.level >= 32
+            ? 'caldera_magma_hound'
+            : mon.level >= 24
+              ? 'frost_berserker'
+              : mon.level >= 16
+                ? 'desert_raider'
+                : mon.level >= 12
+                  ? 'crypt_skeleton'
+                  : 'meadow_skeleton';
         if (MONSTER_TEMPLATES[addTemplateId]) {
           for (const offset of [
             [-1.6, 0.8],
@@ -3635,13 +3869,53 @@ export class GameWorld {
       }
     }
 
-    // Elemental & Class Party Combos (Thermal Shatter, Venom Rupture, Radiant Retribution)
+    // Lv.34 Signature on-hit hooks (Rend Siphon, Snare Chill/Expose, Mark Expose + Execute CD trim, Cryo Shatter Lance mutators)
+    if (roll.damage > 0) {
+      if (sourceSpellId === 'berserker_crimson_rend' && hasMutator(sp.state, 'bsk_mut_rend_siphon')) {
+        const rendHeal = Math.max(1, Math.round(sp.state.maxHp * 0.06));
+        sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + rendHeal);
+        if (sp.state.spellCooldowns.berserker_whirlwind) {
+          sp.state.spellCooldowns.berserker_whirlwind = Math.max(
+            nowMs,
+            sp.state.spellCooldowns.berserker_whirlwind - 1200
+          );
+        }
+      }
+      if (sourceSpellId === 'sniper_marked_barrage') {
+        const markRank = getSkillRank(sp.state, 'snp_mark_mastery');
+        mon.exposedUntil = Math.max(mon.exposedUntil ?? 0, nowMs + 7000 + markRank * 1000);
+        if (hasMutator(sp.state, 'snp_mut_mark_execute') && sp.state.spellCooldowns.sniper_deadeye_shot) {
+          sp.state.spellCooldowns.sniper_deadeye_shot = Math.max(
+            nowMs,
+            sp.state.spellCooldowns.sniper_deadeye_shot - 2000
+          );
+        }
+      }
+      if (sourceSpellId === 'warden_eclipse_snare') {
+        mon.chilledUntil = Math.max(mon.chilledUntil ?? 0, nowMs + 6000);
+        if (hasMutator(sp.state, 'wrd_mut_snare_night')) {
+          mon.exposedUntil = Math.max(mon.exposedUntil ?? 0, nowMs + 5000);
+        }
+      }
+      if (sourceSpellId === 'cryo_shatter_lance' && hasMutator(sp.state, 'cryo_mut_lance_permafrost')) {
+        mon.chilledUntil = Math.max(mon.chilledUntil ?? 0, nowMs + 6000);
+        const derived = computePlayerStats(sp.state, nowMs);
+        const rimeWard = Math.round(45 * (1 + derived.shieldPowerPct));
+        sp.state.shieldHp = Math.max(sp.state.shieldHp, rimeWard);
+      }
+    }
+
+    // Elemental & Class Party Combos (Thermal Shatter, Venom Rupture, Radiant Retribution, Hemorrhage Burst, Ice Shatter)
     if (!suppressAspects && roll.damage > 0 && mon.hp > 0) {
       const actionKey = sourceSpellId ?? getEquippedBasicAttack(sp.state).id;
       const isFire = FIRE_COMBO_SPELLS.has(actionKey);
       const isFrost = FROST_COMBO_SPELLS.has(actionKey);
       const isPoison = POISON_COMBO_SPELLS.has(actionKey);
       const isRadiant = RADIANT_COMBO_SPELLS.has(actionKey);
+      const isBleed =
+        BLEED_COMBO_SPELLS.has(actionKey) ||
+        (hasEquippedAspect(sp.state.equipment, 'aspect_hemorrhage') && sp.state.classId === 'knight' && Boolean(sourceSpellId));
+      const isArrowBurst = ARROW_BURST_SPELLS.has(actionKey);
       const comboReady = nowMs - (mon.lastComboAt ?? 0) >= 1100;
 
       let triggeredCombo = false;
@@ -3689,8 +3963,79 @@ export class GameWorld {
             if (other.hp <= 0) this.handleMonsterDeath(sp, zone, other, nowMs);
           }
         }
+      } else if (comboReady && sourceSpellId === 'cryo_shatter_lance' && (mon.chilledUntil ?? 0) > nowMs) {
+        // Combo 1b: Shatter Lance + Chilled -> ICE SHATTER!
+        triggeredCombo = true;
+        mon.lastComboAt = nowMs;
+        if (!hasMutator(sp.state, 'cryo_mut_lance_permafrost')) {
+          mon.chilledUntil = 0;
+        }
+        const iceDmg = Math.max(20, Math.round(roll.damage * 0.42));
+        mon.hp = Math.max(0, mon.hp - iceDmg);
+        if (mon.isWorldBoss) this.recordWorldBossDamage(sp, iceDmg);
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: mon.x,
+          fromY: mon.y,
+          toX: mon.x,
+          toY: mon.y - 0.35,
+          radius: hasMutator(sp.state, 'cryo_mut_lance_split') ? 2.4 : 1.7,
+          value: iceDmg,
+          text: `ICE SHATTER! -${iceDmg}`,
+          color: '#bae6fd',
+          sourcePlayerId: sp.state.id,
+          sourceLabel: 'Ice Shatter',
+          timestamp: nowMs
+        });
+        if (hasMutator(sp.state, 'cryo_mut_lance_split')) {
+          const shrapnel = Math.max(10, Math.round(iceDmg * 0.65));
+          for (const other of zone.monsters.values()) {
+            if (other.id === mon.id || other.hp <= 0 || other.isTrainingDummy) continue;
+            if (Math.hypot(other.x - mon.x, other.y - mon.y) <= 2.4) {
+              other.hp = Math.max(0, other.hp - shrapnel);
+              other.chilledUntil = Math.max(other.chilledUntil ?? 0, nowMs + 4500);
+              this.emitEffect(zone.id, {
+                kind: 'damage',
+                fromX: mon.x,
+                fromY: mon.y,
+                toX: other.x,
+                toY: other.y,
+                value: shrapnel,
+                text: `${shrapnel}`,
+                color: '#bae6fd',
+                sourcePlayerId: sp.state.id,
+                sourceLabel: 'Frost Shrapnel',
+                timestamp: nowMs
+              });
+              if (other.hp <= 0) this.handleMonsterDeath(sp, zone, other, nowMs);
+            }
+          }
+        }
+      } else if (comboReady && (isFire || isArrowBurst) && (mon.bleedingUntil ?? 0) > nowMs) {
+        // Combo 2: Bleed + Fire/Arrow -> HEMORRHAGE BURST!
+        triggeredCombo = true;
+        mon.lastComboAt = nowMs;
+        mon.bleedingUntil = 0;
+        const hemoMult = hasEquippedAspect(sp.state.equipment, 'aspect_hemorrhage') ? 0.55 : 0.4;
+        const hemoDmg = Math.max(18, Math.round(roll.damage * hemoMult));
+        mon.hp = Math.max(0, mon.hp - hemoDmg);
+        if (mon.isWorldBoss) this.recordWorldBossDamage(sp, hemoDmg);
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: mon.x,
+          fromY: mon.y,
+          toX: mon.x,
+          toY: mon.y - 0.35,
+          radius: 2.1,
+          value: hemoDmg,
+          text: `HEMORRHAGE BURST! -${hemoDmg}`,
+          color: '#ef4444',
+          sourcePlayerId: sp.state.id,
+          sourceLabel: 'Hemorrhage Burst',
+          timestamp: nowMs
+        });
       } else if (comboReady && roll.isCrit && (mon.poisonedUntil ?? 0) > nowMs) {
-        // Combo 2: Poison + Crit -> VENOM RUPTURE!
+        // Combo 3: Poison + Crit -> VENOM RUPTURE!
         triggeredCombo = true;
         mon.lastComboAt = nowMs;
         mon.poisonedUntil = 0;
@@ -3718,7 +4063,7 @@ export class GameWorld {
           }
         }
       } else if (comboReady && isRadiant && (mon.tauntUntil ?? 0) > nowMs) {
-        // Combo 3: Taunted + Smite/Radiant -> RADIANT RETRIBUTION! (Bonus holy hit + party heal!)
+        // Combo 4: Taunted + Smite/Radiant -> RADIANT RETRIBUTION! (Bonus holy hit + party heal!)
         triggeredCombo = true;
         mon.lastComboAt = nowMs;
         const holyDmg = Math.max(14, Math.round(roll.damage * 0.3));
@@ -3764,7 +4109,25 @@ export class GameWorld {
         }
       }
 
-      // Apply elemental primers when not consumed by a detonation on this hit
+      // Legendary Aspect: Siphon Ward (Triggering any Elemental or Party Combo grants a 12% Max HP protective ward)
+      if (triggeredCombo && hasEquippedAspect(sp.state.equipment, 'aspect_siphon_ward')) {
+        const derived = computePlayerStats(sp.state, nowMs);
+        const siphonShield = Math.max(25, Math.round(sp.state.maxHp * 0.12 * (1 + derived.shieldPowerPct)));
+        sp.state.shieldHp = Math.max(sp.state.shieldHp, siphonShield);
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          radius: 1.1,
+          text: `SIPHON WARD +${siphonShield}`,
+          color: '#38bdf8',
+          timestamp: nowMs
+        });
+      }
+
+      // Apply elemental/bleed primers when not consumed by a detonation on this hit
       if (!triggeredCombo && mon.hp > 0) {
         if (isFire) {
           mon.burningUntil = Math.max(mon.burningUntil ?? 0, nowMs + 6000);
@@ -3778,6 +4141,13 @@ export class GameWorld {
           mon.poisonedUntil = Math.max(mon.poisonedUntil ?? 0, nowMs + 7000);
           mon.poisonSourcePlayerId = sp.state.id;
           mon.poisonDamage = Math.max(mon.poisonDamage ?? 0, Math.max(6, Math.round(roll.damage * 0.12)));
+        }
+        if (isBleed) {
+          const bleedDur =
+            sourceSpellId === 'berserker_crimson_rend' && hasMutator(sp.state, 'bsk_mut_rend_artery') ? 9000 : 6000;
+          mon.bleedingUntil = Math.max(mon.bleedingUntil ?? 0, nowMs + bleedDur);
+          mon.bleedSourcePlayerId = sp.state.id;
+          mon.bleedDamage = Math.max(mon.bleedDamage ?? 0, Math.max(7, Math.round(roll.damage * 0.14)));
         }
       }
     }
@@ -3871,6 +4241,18 @@ export class GameWorld {
           sourceLabel: 'Crit Leech',
           timestamp: nowMs
         });
+      }
+      // Legendary Aspect: Deadeye Surge (Crit against Exposed or far enemy 5+ tiles refunds 1.2s cooldowns)
+      if (
+        !suppressAspects &&
+        hasEquippedAspect(sp.state.equipment, 'aspect_deadeye_surge') &&
+        ((mon.exposedUntil ?? 0) > nowMs || Math.hypot(mon.x - sp.state.x, mon.y - sp.state.y) >= 5.0)
+      ) {
+        for (const cdKey of Object.keys(sp.state.spellCooldowns)) {
+          if (sp.state.spellCooldowns[cdKey] > nowMs) {
+            sp.state.spellCooldowns[cdKey] = Math.max(nowMs, sp.state.spellCooldowns[cdKey] - 1200);
+          }
+        }
       }
     }
 
@@ -3978,11 +4360,15 @@ export class GameWorld {
     mon.chilledUntil = 0;
     mon.burningUntil = 0;
     mon.poisonedUntil = 0;
+    mon.bleedingUntil = 0;
+    mon.exposedUntil = 0;
     mon.lastStatusDotAt = 0;
     mon.burnSourcePlayerId = null;
     mon.burnDamage = 0;
     mon.poisonSourcePlayerId = null;
     mon.poisonDamage = 0;
+    mon.bleedSourcePlayerId = null;
+    mon.bleedDamage = 0;
   }
 
   private pickTieredEndgameRelic(tierLevel: number, classId: ClassId, classWeaponBias = 0.45): string {
@@ -4319,6 +4705,10 @@ export class GameWorld {
     const fortuneGoldScale = hasFortune ? 2.0 : 1;
     const fortuneLuckBoost = hasFortune ? 0.8 : 0;
 
+    const combatEvent = !mon.isTrainingDummy ? this.getActiveCombatMiniEvent(zone.id) : null;
+    const combatEventXpMult = combatEvent ? 1 + combatEvent.bonusXpPct / 100 : 1;
+    const combatEventLootMult = combatEvent ? 1 + combatEvent.doubleYieldChance : 1;
+
     // Scaling party XP pool: 1p = 1.00x, 2p = 1.20x (+20%), 3p = 1.45x (+45%), 4p = 1.80x (+80%) split across zone party members
     const recipients = this.getXpRecipients(killer, zone.id);
     const partyBonus = getPartyXpPoolMultiplier(recipients.length);
@@ -4326,16 +4716,28 @@ export class GameWorld {
 
     const isFrontierZone = FRONTIER_EXPEDITION_ZONES.has(zone.id);
     for (const member of recipients) {
-      const guildBonuses = computeGuildBonuses(member.state.guildLevel ?? 0);
+      const guildBonuses = this.getGuildBonusesForPlayer(member.state);
       const xpBuffMult = getPlayerXpMultiplier(member.state, nowMs);
+      const memberPetPerk = getActivePetPerk(member.state);
+      const petXpMult = 1 + (memberPetPerk?.combatXpBonusPct ?? 0);
       const frontierDiaryXpMult =
         isFrontierZone && hasDiaryPerk(member.state, 'dunes_desert_bounty') ? 1.15 : 1;
       const xpEach = Math.max(
         1,
-        Math.round(baseXpEach * (1 + guildBonuses.combatXpBonus) * xpBuffMult * frontierDiaryXpMult)
+        Math.round(
+          baseXpEach *
+            (1 + guildBonuses.combatXpBonus) *
+            xpBuffMult *
+            petXpMult *
+            frontierDiaryXpMult *
+            combatEventXpMult
+        )
       );
       const { leveledUp } = grantCharacterXp(member.state, xpEach);
       member.dirtySave = true;
+      if (combatEvent) {
+        this.progressDailyBounty(member, 'mini_event_actions', 1, nowMs);
+      }
       if (leveledUp) {
         this.emitEffect(zone.id, {
           kind: 'levelup',
@@ -4391,6 +4793,33 @@ export class GameWorld {
             });
           }
         }
+        // Deposit active quest-bag trophy drops directly into Quest Inventory (never consumes bag space!)
+        for (const rule of QUEST_ITEM_DROP_RULES) {
+          if (member.state.quests?.[rule.questId]?.status !== 'in_progress') continue;
+          if (rule.zoneIds && !rule.zoneIds.includes(zone.id)) continue;
+          if (rule.monsterTemplateIds && !rule.monsterTemplateIds.includes(mon.templateId)) continue;
+          const owned = getOwnedQuestOrBagItemCount(member.state, rule.itemTemplateId);
+          if (owned >= rule.maxRequired) continue;
+          if (this.rng() <= rule.chance) {
+            const qTpl = ITEM_TEMPLATES[rule.itemTemplateId];
+            if (qTpl) {
+              this.addQuestItem(member.state, {
+                id: rule.itemTemplateId,
+                templateId: rule.itemTemplateId,
+                name: qTpl.name,
+                icon: qTpl.icon,
+                description: qTpl.description,
+                questId: rule.questId,
+                quantity: 1
+              });
+              member.send({
+                type: 'toast',
+                text: `Quest Bag: +1 ${qTpl.name} (${owned + 1}/${rule.maxRequired})`,
+                tone: 'success'
+              });
+            }
+          }
+        }
       }
       this.dispatchQuestEvent(
         member,
@@ -4407,11 +4836,14 @@ export class GameWorld {
       this.recordGuildMilestone(killer, 'monstersSlain', 1, nowMs);
     }
 
-    const killerGuildBonuses = computeGuildBonuses(killer.state.guildLevel ?? 0);
+    const killerGuildBonuses = this.getGuildBonusesForPlayer(killer.state);
+    const killerPetPerk = getActivePetPerk(killer.state);
+    const collectionBonus = getCollectionLogBonus(killer.state);
     const bestiaryBonus = getBestiarySpeciesBonus(killer.state, mon.templateId);
     const hasGuildBanner = killer.state.buffs.some((b) => b.id === 'guild_sovereign_banner' && b.expiresAt > nowMs);
     const guildBannerGoldMult = hasGuildBanner ? 1 + GUILD_BANNER_GOLD_BONUS : 1;
     const dunesGoldMult = hasDiaryPerk(killer.state, 'dunes_desert_bounty') ? 1.15 : 1;
+    const heartlandGoldMult = hasDiaryPerk(killer.state, 'heartland_frontier_valor') ? 1.08 : 1;
     const calderaDropLuckMult = hasDiaryPerk(killer.state, 'caldera_endgame_fortune') ? 1.2 : 1;
     const baseGold = tpl.goldMin + this.rng() * (tpl.goldMax - tpl.goldMin);
     const rawGoldDrop = Math.round(
@@ -4419,10 +4851,12 @@ export class GameWorld {
         riftGoldScale *
         eliteGoldScale *
         fortuneGoldScale *
-        (1 + killerGuildBonuses.goldDropBonus) *
+        (1 + killerGuildBonuses.goldDropBonus + (killerPetPerk?.goldBonusPct ?? 0) + collectionBonus.goldBonus) *
         bestiaryBonus.goldMult *
         guildBannerGoldMult *
-        dunesGoldMult
+        dunesGoldMult *
+        heartlandGoldMult *
+        combatEventLootMult
     );
     // Every combat monster always drops a small sum of gold even when no equipment drops!
     const goldDrop = mon.isTrainingDummy ? 0 : Math.max(1, rawGoldDrop);
@@ -4433,7 +4867,11 @@ export class GameWorld {
     let droppedEquipmentCount = 0;
     const maxEquipmentDrops = mon.isBoss ? 2 : 1;
     const combinedDropLuckMult =
-      (hasFortune ? 1.3 : 1) * bestiaryBonus.dropMult * (1 + killerGuildBonuses.dropLuckBonus) * calderaDropLuckMult;
+      (hasFortune ? 1.3 : 1) *
+      bestiaryBonus.dropMult *
+      (1 + killerGuildBonuses.dropLuckBonus + (killerPetPerk?.dropLuckBonus ?? 0) + collectionBonus.dropLuckBonus) *
+      calderaDropLuckMult *
+      combatEventLootMult;
     for (const entry of tpl.drops) {
       const itemTpl = ITEM_TEMPLATES[entry.templateId];
       if (!itemTpl) continue;
@@ -4601,7 +5039,8 @@ export class GameWorld {
     }
 
     const baseSlayerXp = poolEntry?.xpPerKill ?? Math.max(20, Math.round((MONSTER_TEMPLATES[mon.templateId]?.xpReward ?? 25) * 0.9));
-    const slayerXp = mon.isSuperior ? baseSlayerXp * 10 : baseSlayerXp;
+    const frostSlayerMult = hasDiaryPerk(killer.state, 'frostpeak_crit_mastery') ? 1.15 : 1;
+    const slayerXp = Math.max(1, Math.round((mon.isSuperior ? baseSlayerXp * 10 : baseSlayerXp) * frostSlayerMult));
     const slayerLeveled = grantSkillXp(killer.state.skills.slayer, slayerXp);
     killer.dirtySave = true;
 
@@ -4714,17 +5153,22 @@ export class GameWorld {
       const nextStreak = (killer.state.slayerStreak ?? 0) + 1;
       killer.state.slayerStreak = nextStreak;
       killer.state.slayerCompletedTotal = (killer.state.slayerCompletedTotal ?? 0) + 1;
-      const pts = getSlayerTaskPointReward(nextStreak, Boolean(task.extended));
+      const basePts = getSlayerTaskPointReward(nextStreak, Boolean(task.extended));
+      const bossMult = task.isBossTask ? 2 : 1;
+      const petSlayerMult = 1 + (getActivePetPerk(killer.state)?.slayerPointsBonusPct ?? 0);
+      const pts = Math.max(1, Math.round(basePts * bossMult * petSlayerMult));
       killer.state.slayerPoints = (killer.state.slayerPoints ?? 0) + pts;
       killer.state.slayerTask = null;
-      this.awardGuildContribution(killer, 25, nowMs);
+      this.awardGuildContribution(killer, task.isBossTask ? 45 : 25, nowMs);
+      this.progressDailyBounty(killer, 'slayer_tasks', 1, nowMs);
 
       const milestoneNote =
-        nextStreak % 10 === 0
+        (task.isBossTask ? ' (2× Boss Contract!)' : '') +
+        (nextStreak % 10 === 0
           ? ' (10-Task 5× Streak Bonus!)'
           : nextStreak % 5 === 0
             ? ' (5-Task 3× Streak Bonus!)'
-            : '';
+            : '');
       this.emitEffect(zone.id, {
         kind: 'levelup',
         fromX: killer.state.x,
@@ -6082,6 +6526,22 @@ export class GameWorld {
       sp.send({ type: 'toast', text: `${def.name} is already unlocked!`, tone: 'info' });
       return;
     }
+    if (unlockId === 'imbued_slayer_helm' && !sp.state.slayerUnlocks.includes('slayer_helm')) {
+      sp.send({
+        type: 'toast',
+        text: 'Unlock "Slayer Helm Craft" first before imbuing your Slayer Helm!',
+        tone: 'warning'
+      });
+      return;
+    }
+    if (unlockId === 'obsidian_slayer_helm' && !sp.state.slayerUnlocks.includes('imbued_slayer_helm')) {
+      sp.send({
+        type: 'toast',
+        text: 'Unlock "Imbued Slayer Helm" first before forging the Obsidian Slayer Helm!',
+        tone: 'warning'
+      });
+      return;
+    }
     const pts = sp.state.slayerPoints ?? 0;
     if (pts < def.cost) {
       sp.send({
@@ -6091,22 +6551,29 @@ export class GameWorld {
       });
       return;
     }
-    if (unlockId === 'slayer_helm') {
-      const helm = createItemInstance('slayer_helm', { id: generateId(), rarity: 'epic', rng: this.rng });
+    const helmGrant: Partial<Record<SlayerUnlockId, { templateId: string; rarity: Rarity; label: string }>> = {
+      slayer_helm: { templateId: 'slayer_helm', rarity: 'epic', label: 'Black Slayer Helm' },
+      imbued_slayer_helm: { templateId: 'slayer_helm_imbued', rarity: 'epic', label: 'Imbued Slayer Helm' },
+      obsidian_slayer_helm: { templateId: 'slayer_helm_obsidian', rarity: 'mythic', label: 'Obsidian Slayer Helm' }
+    };
+    const grant = helmGrant[unlockId];
+    if (grant) {
+      const helm = createItemInstance(grant.templateId, { id: generateId(), rarity: grant.rarity, rng: this.rng });
       if (!this.addItemToInventory(sp.state, helm)) {
         this.notifyInventoryFull(sp, helm.name, nowMs, true);
         return;
       }
-      recordCollectionLogItem(sp.state, 'slayer_helm');
+      recordCollectionLogItem(sp.state, grant.templateId);
     }
     sp.state.slayerPoints = pts - def.cost;
     sp.state.slayerUnlocks.push(unlockId);
     sp.dirtySave = true;
     sp.send({
       type: 'toast',
-      text:
-        unlockId === 'slayer_helm'
-          ? `Unlocked ${def.name}! Black Slayer Helm added to your backpack.`
+      text: grant
+        ? `Unlocked ${def.name}! ${grant.label} added to your backpack.`
+        : unlockId === 'boss_slayer'
+          ? `Unlocked ${def.name}! Vex can now assign high-payout Boss Slayer Contracts (2× Slayer Points)!`
           : `Unlocked ${def.name}!`,
       tone: 'success'
     });
@@ -6729,7 +7196,7 @@ export class GameWorld {
     this.consumeMaterial(sp.state, 'starlight_stone', tier.stoneCost);
 
     const oldLevel = item.upgradeLevel;
-    const guildForgeBonus = computeGuildBonuses(sp.state.guildLevel ?? 0).forgeBonus;
+    const guildForgeBonus = this.getGuildBonusesForPlayer(sp.state).forgeBonus;
     const effectiveRate = Math.min(1, tier.successRate + guildForgeBonus);
     const roll = this.rng();
     const success = roll <= effectiveRate;
@@ -8303,11 +8770,13 @@ export class GameWorld {
     amount: number,
     nowMs: number
   ): void {
-    const guildGatherBonus = computeGuildBonuses(sp.state.guildLevel ?? 0).gatherXpBonus;
+    const guildGatherBonus = this.getGuildBonusesForPlayer(sp.state).gatherXpBonus;
     const xpBuffMult = getPlayerXpMultiplier(sp.state, nowMs);
+    const petPerk = getActivePetPerk(sp.state);
+    const petSkillMult = petPerk?.skillBonusKind === skillKey ? 1 + (petPerk.skillXpBonusPct ?? 0) : 1;
     const activeEvent = this.getActiveMiniEventFor(zone.id, skillKey);
     const eventMult = activeEvent ? 1 + activeEvent.bonusXpPct / 100 : 1;
-    const scaledAmount = Math.max(1, Math.round(amount * (1 + guildGatherBonus) * xpBuffMult * eventMult));
+    const scaledAmount = Math.max(1, Math.round(amount * (1 + guildGatherBonus) * xpBuffMult * petSkillMult * eventMult));
     const leveled = grantSkillXp(sp.state.skills[skillKey], scaledAmount);
     sp.dirtySave = true;
     this.awardGuildContribution(sp, 6, nowMs);
@@ -9409,11 +9878,13 @@ export class GameWorld {
     }
 
     const brewStats = computePlayerStats(sp.state, nowMs);
+    const brewPetPerk = getActivePetPerk(sp.state);
+    const petBrewDouble = brewPetPerk?.skillBonusKind === 'herblore' ? (brewPetPerk.skillDoubleYieldChance ?? 0) : 0;
     const perCraftQty = recipe.outputQuantity ?? 1;
     let bonusVials = 0;
-    if (brewStats.doubleGatherChance > 0) {
+    if (brewStats.doubleGatherChance + petBrewDouble > 0) {
       for (let i = 0; i < maxCraftable; i++) {
-        if (this.rng() < brewStats.doubleGatherChance) bonusVials += perCraftQty;
+        if (this.rng() < brewStats.doubleGatherChance + petBrewDouble) bonusVials += perCraftQty;
       }
     }
     const totalProduced = perCraftQty * maxCraftable + bonusVials;
@@ -9424,7 +9895,9 @@ export class GameWorld {
     });
     this.addItemToInventory(sp.state, inst);
 
-    const totalXp = Math.round(recipe.xp * maxCraftable * brewStats.gatherXpMultiplier);
+    const dunesHerbBonus = hasDiaryPerk(sp.state, 'dunes_desert_bounty') ? 0.1 : 0;
+    const hallHerbBonus = zone.id.startsWith('guild_hall_') ? 0.1 : 0;
+    const totalXp = Math.round(recipe.xp * maxCraftable * (brewStats.gatherXpMultiplier + dunesHerbBonus + hallHerbBonus));
     this.grantLifeSkillXp(sp, zone, 'herblore', totalXp, nowMs);
     this.incrementDiaryStat(sp.state, 'elixirsBrewed', totalProduced);
     this.tryRollPetDrop(sp, zone, 'dewdrop_frog', Math.min(0.35, PET_DROP_CHANCES.herblore * maxCraftable), nowMs);
@@ -9520,11 +9993,13 @@ export class GameWorld {
     }
 
     const rcStats = computePlayerStats(sp.state, nowMs);
+    const rcPetPerk = getActivePetPerk(sp.state);
+    const petRcDouble = rcPetPerk?.skillBonusKind === 'runecrafting' ? (rcPetPerk.skillDoubleYieldChance ?? 0) : 0;
     const perCraftQty = recipe.outputQuantity ?? 1;
     let bonusRunes = 0;
-    if (rcStats.doubleGatherChance > 0) {
+    if (rcStats.doubleGatherChance + petRcDouble > 0) {
       for (let i = 0; i < maxCraftable; i++) {
-        if (this.rng() < rcStats.doubleGatherChance) bonusRunes += perCraftQty;
+        if (this.rng() < rcStats.doubleGatherChance + petRcDouble) bonusRunes += perCraftQty;
       }
     }
     const totalProduced = perCraftQty * maxCraftable + bonusRunes;
@@ -9535,7 +10010,9 @@ export class GameWorld {
     });
     this.addItemToInventory(sp.state, inst);
 
-    const totalXp = Math.round(recipe.xp * maxCraftable * rcStats.gatherXpMultiplier);
+    const dunesRcBonus = hasDiaryPerk(sp.state, 'dunes_desert_bounty') ? 0.1 : 0;
+    const hallRcBonus = zone.id.startsWith('guild_hall_') ? 0.1 : 0;
+    const totalXp = Math.round(recipe.xp * maxCraftable * (rcStats.gatherXpMultiplier + dunesRcBonus + hallRcBonus));
     this.grantLifeSkillXp(sp, zone, 'runecrafting', totalXp, nowMs);
     this.incrementDiaryStat(sp.state, 'runesCrafted', totalProduced);
     this.tryRollPetDrop(sp, zone, 'rune_owl', Math.min(0.35, PET_DROP_CHANCES.runecrafting * maxCraftable), nowMs);
@@ -9608,6 +10085,8 @@ export class GameWorld {
       this.grantMountUnlock(sp, zone, 'reef_turtle', diary.name, nowMs, false);
     } else if (diary.id === 'diary_ironpeak') {
       this.grantMountUnlock(sp, zone, 'iron_ram', diary.name, nowMs, false);
+    } else if (diary.id === 'diary_caldera') {
+      this.grantMountUnlock(sp, zone, 'magma_drake', diary.name, nowMs, false);
     }
     sp.dirtySave = true;
 
@@ -10849,6 +11328,7 @@ export class GameWorld {
 
       const { leveledUp } = grantCharacterXp(sp.state, zone.pq.def.rewardXp);
       sp.state.gold += zone.pq.def.rewardGold;
+      this.progressDailyBounty(sp, 'dungeon_clears', 1, nowMs);
       const bonusStone = hasDiaryPerk(sp.state, 'caldera_endgame_fortune') ? 1 : 0;
       const stones = createItemInstance('starlight_stone', {
         id: generateId(),
@@ -11129,6 +11609,7 @@ export class GameWorld {
 
       const { leveledUp } = grantCharacterXp(sp.state, cfg.rewardXp);
       sp.state.gold += cfg.rewardGold;
+      this.progressDailyBounty(sp, 'dungeon_clears', 1, nowMs);
 
       const bonusStone = hasDiaryPerk(sp.state, 'caldera_endgame_fortune') ? 1 : 0;
       const stones = createItemInstance('starlight_stone', {
@@ -12005,7 +12486,7 @@ export class GameWorld {
     const hallId = `guild_hall_${guild.id}`;
     let hallZone = this.zones.get(hallId);
     if (!hallZone) {
-      const bp = buildGuildHallMap(hallId, guild.name);
+      const bp = buildGuildHallMap(hallId, guild.name, guild.hallUpgrades ?? []);
       hallZone = {
         id: hallId,
         map: structuredClone(bp.map),
@@ -12028,6 +12509,77 @@ export class GameWorld {
     }
     this.teleportPlayer(sp, hallId, hallZone.map.spawnX, hallZone.map.spawnY, nowMs);
     sp.send({ type: 'toast', text: `Entered the [${guild.tag}] ${guild.name} Guild Hall!`, tone: 'success' });
+  }
+
+  private handleGuildHallUpgrade(sp: ServerPlayer, upgradeId: GuildHallUpgradeId, nowMs: number): void {
+    const guild = sp.state.guildId ? this.guilds.get(sp.state.guildId) : undefined;
+    if (!guild) {
+      sp.send({ type: 'toast', text: 'Join or found a Guild first.', tone: 'warning' });
+      return;
+    }
+    const me = guild.members.find((m) => m.id === sp.state.id);
+    if (!me || (me.rank !== 'leader' && me.rank !== 'officer')) {
+      sp.send({ type: 'toast', text: 'Only the Guild Leader or Officers can purchase Guild Hall Upgrades.', tone: 'warning' });
+      return;
+    }
+    const def = GUILD_HALL_UPGRADE_MAP[upgradeId];
+    if (!def) return;
+    if (!guild.hallUpgrades) guild.hallUpgrades = [];
+    if (guild.hallUpgrades.includes(upgradeId)) {
+      sp.send({ type: 'toast', text: `${def.name} is already built in your Guild Hall!`, tone: 'info' });
+      return;
+    }
+    if (guild.level < def.minGuildLevel) {
+      sp.send({
+        type: 'toast',
+        text: `Requires Guild Level ${def.minGuildLevel} (your guild is Lv.${guild.level}).`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const treasury = guild.treasuryGold ?? 0;
+    if (treasury < def.costTreasuryGold) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${def.costTreasuryGold.toLocaleString()}g in Guild Treasury (have ${treasury.toLocaleString()}g).`,
+        tone: 'warning'
+      });
+      return;
+    }
+    guild.treasuryGold = treasury - def.costTreasuryGold;
+    guild.hallUpgrades.push(upgradeId);
+    this.guildsDirty = true;
+
+    // Hot-refresh live Guild Hall stations & NPCs if the hall instance is currently active
+    const hallId = `guild_hall_${guild.id}`;
+    const hallZone = this.zones.get(hallId);
+    if (hallZone) {
+      const rebuilt = buildGuildHallMap(hallId, guild.name, guild.hallUpgrades);
+      hallZone.map.npcs = structuredClone(rebuilt.map.npcs);
+      hallZone.map.resourceNodes = structuredClone(rebuilt.map.resourceNodes ?? []);
+      hallZone.resourceNodes = structuredClone(rebuilt.map.resourceNodes ?? []);
+      for (const zp of this.players.values()) {
+        if (zp.state.zoneId === hallId) {
+          zp.send({
+            type: 'zone_change',
+            map: hallZone.map,
+            player: zp.state
+          });
+          this.sendZoneSnapshotToPlayer(zp, nowMs);
+        }
+      }
+    }
+
+    for (const memberSp of this.players.values()) {
+      if (memberSp.state.guildId === guild.id) {
+        memberSp.send({
+          type: 'toast',
+          text: `🏰 [${guild.tag}] built ${def.name} in the Guild Hall! (${def.summary})`,
+          tone: 'success'
+        });
+      }
+    }
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
   private handleGuildLeaveHall(sp: ServerPlayer, nowMs: number): void {
@@ -14970,7 +15522,8 @@ export class GameWorld {
       if (!mon.isTrainingDummy) {
         const burnActive = (mon.burningUntil ?? 0) > nowMs;
         const poisonActive = (mon.poisonedUntil ?? 0) > nowMs;
-        if ((burnActive || poisonActive) && nowMs - (mon.lastStatusDotAt ?? 0) >= 1000) {
+        const bleedActive = (mon.bleedingUntil ?? 0) > nowMs;
+        if ((burnActive || poisonActive || bleedActive) && nowMs - (mon.lastStatusDotAt ?? 0) >= 1000) {
           mon.lastStatusDotAt = nowMs;
           let dotKiller: ServerPlayer | undefined;
           if (burnActive && mon.hp > 0) {
@@ -15010,6 +15563,26 @@ export class GameWorld {
               color: '#4ade80',
               sourcePlayerId: src?.state.id,
               sourceLabel: 'Poison DoT',
+              timestamp: nowMs
+            });
+          }
+          if (bleedActive && mon.hp > 0) {
+            const dmg = Math.max(5, mon.bleedDamage ?? Math.round(6 + mon.level * 1.2));
+            mon.hp = Math.max(0, mon.hp - dmg);
+            const src = mon.bleedSourcePlayerId ? this.players.get(mon.bleedSourcePlayerId) : undefined;
+            if (src && mon.isWorldBoss) this.recordWorldBossDamage(src, dmg);
+            if (src) dotKiller = src;
+            this.emitEffect(zone.id, {
+              kind: 'damage',
+              fromX: mon.x,
+              fromY: mon.y,
+              toX: mon.x + 0.14,
+              toY: mon.y - 0.08,
+              value: dmg,
+              text: `${dmg} BLEED`,
+              color: '#ef4444',
+              sourcePlayerId: src?.state.id,
+              sourceLabel: 'Bleed DoT',
               timestamp: nowMs
             });
           }
@@ -16116,7 +16689,9 @@ export class GameWorld {
         vulnerableUntil: mon.vulnerableUntil,
         chilledUntil: mon.chilledUntil,
         burningUntil: mon.burningUntil,
-        poisonedUntil: mon.poisonedUntil
+        poisonedUntil: mon.poisonedUntil,
+        bleedingUntil: mon.bleedingUntil,
+        exposedUntil: mon.exposedUntil
       });
     }
 
@@ -16825,7 +17400,10 @@ export class GameWorld {
         );
       }
 
-      const chosenTplId = this.pickTieredEndgameRelic(entry.level, contribSp.state.classId, 0.4);
+      const useSigDrop = entry.signatureDropIds.length > 0 && this.rng() < 0.55;
+      const chosenTplId = useSigDrop
+        ? entry.signatureDropIds[Math.floor(this.rng() * entry.signatureDropIds.length)]
+        : this.pickTieredEndgameRelic(entry.level, contribSp.state.classId, 0.4);
       const minRarity = rank <= 3 ? 'epic' : 'rare';
       const rar = rollRarity(this.rng, minRarity, 0.7);
       const relic = createItemInstance(chosenTplId, { id: generateId(), rarity: rar, rng: this.rng });
@@ -16841,7 +17419,7 @@ export class GameWorld {
       }
 
       const mountChance = rank <= 3 ? WORLD_BOSS_TOP3_MOUNT_DROP_CHANCE : WORLD_BOSS_MOUNT_DROP_CHANCE;
-      this.tryRollMountDrop(contribSp, contribZone, 'frost_stag', mountChance, entry.name, nowMs);
+      this.tryRollMountDrop(contribSp, contribZone, entry.signatureMountId, mountChance, entry.name, nowMs);
       contribSp.dirtySave = true;
 
       contribSp.send({
@@ -18101,8 +18679,9 @@ export class GameWorld {
         sp.state.bestSoloTrialWave = clearedWave;
       }
 
-      // Award wave gold, XP, and a 25% HP/MP breather recovery between waves
+      // Award wave gold, XP, Arena Tokens, and a 25% HP/MP breather recovery between waves
       sp.state.gold += cfg.rewardGold;
+      sp.state.arenaTokens = (sp.state.arenaTokens ?? 0) + cfg.rewardTokens;
       const { leveledUp } = grantCharacterXp(sp.state, cfg.rewardXp);
       sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + Math.round(sp.state.maxHp * 0.25));
       sp.state.mp = Math.min(sp.state.maxMp, sp.state.mp + Math.round(sp.state.maxMp * 0.25));
@@ -18179,16 +18758,84 @@ export class GameWorld {
         }
       }
 
+      // Wave 15 milestone: Glacier Sovereign Cache (bonus Arena Tokens + Legend Scroll)
+      if (prevBest < TRIAL_GLACIER_MILESTONE_WAVE && clearedWave >= TRIAL_GLACIER_MILESTONE_WAVE) {
+        sp.state.arenaTokens = (sp.state.arenaTokens ?? 0) + 15;
+        const scroll = createItemInstance('scroll_10_legend', { id: generateId(), rarity: 'rare', rng: this.rng });
+        if (!this.addItemToInventory(sp.state, scroll)) {
+          this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: scroll, rarity: scroll.rarity, label: scroll.name }, nowMs);
+        }
+        sp.send({
+          type: 'toast',
+          text: '❄ WAVE 15 GLACIER MILESTONE! +15 Bonus Arena Tokens & 10% Masterwork Legend Scroll!',
+          tone: 'success'
+        });
+      }
+
+      // Wave 20 milestone: Infernal Champion Cache (bonus Arena Tokens + Mythic Relic + Realm Broadcast)
+      if (prevBest < TRIAL_INFERNAL_MILESTONE_WAVE && clearedWave >= TRIAL_INFERNAL_MILESTONE_WAVE) {
+        sp.state.arenaTokens = (sp.state.arenaTokens ?? 0) + 25;
+        const apexTpl = this.pickTieredEndgameRelic(36, sp.state.classId, 0.75);
+        const apex = createItemInstance(apexTpl, { id: generateId(), rarity: 'mythic', rng: this.rng });
+        recordCollectionLogItem(sp.state, apex.templateId);
+        if (!this.addItemToInventory(sp.state, apex)) {
+          this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: apex, rarity: apex.rarity, label: `[Mythic] ${apex.name}` }, nowMs);
+        }
+        sp.send({
+          type: 'toast',
+          text: `🔥 WAVE 20 INFERNAL CHAMPION! +25 Arena Tokens & [Mythic] ${apex.name}!`,
+          tone: 'success'
+        });
+        this.broadcastChat({
+          id: generateId(),
+          channel: 'system',
+          sender: 'Trial Arena',
+          text: `🔥 ${sp.state.name} conquered Wave ${clearedWave} of the Endless Trial Arena and claimed a Mythic ${apex.name}!`,
+          timestamp: nowMs
+        });
+      }
+
       sp.send({
         type: 'toast',
-        text: `Wave ${clearedWave} Cleared! +${cfg.rewardGold}g, +${cfg.rewardXp} XP${isNewBest ? ' ★ NEW BEST!' : ''} — Wave ${clearedWave + 1} incoming!`,
+        text: `Wave ${clearedWave} Cleared! +${cfg.rewardGold}g, +${cfg.rewardXp} XP, +${cfg.rewardTokens} Arena Tokens${isNewBest ? ' ★ NEW BEST!' : ''} — Wave ${clearedWave + 1} incoming!`,
         tone: 'success'
       });
     }
   }
 
+  private handleTrialBuyReward(sp: ServerPlayer, templateId: string, nowMs: number): void {
+    const offer = TRIAL_SHOP_STOCK.find((o) => o.templateId === templateId);
+    if (!offer) return;
+    const tokens = sp.state.arenaTokens ?? 0;
+    if (tokens < offer.tokenCost) {
+      sp.send({
+        type: 'toast',
+        text: `Need ${offer.tokenCost} Arena Tokens (you have ${tokens}). Clear Endless Trial waves to earn more!`,
+        tone: 'warning'
+      });
+      return;
+    }
+    const tpl = ITEM_TEMPLATES[templateId];
+    if (!tpl) return;
+    const rarity = tpl.defaultRarity ?? (tpl.kind === 'equipment' ? 'epic' : 'rare');
+    const inst = createItemInstance(templateId, { id: generateId(), rarity, rng: this.rng });
+    if (!this.addItemToInventory(sp.state, inst)) {
+      this.notifyInventoryFull(sp, inst.name, nowMs, true);
+      return;
+    }
+    recordCollectionLogItem(sp.state, templateId);
+    sp.state.arenaTokens = tokens - offer.tokenCost;
+    sp.dirtySave = true;
+    sp.send({
+      type: 'toast',
+      text: `Redeemed ${inst.name} for ${offer.tokenCost} Arena Tokens!`,
+      tone: 'success'
+    });
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
   // =========================================================================
-  // Rotating Mini-World Events (Biome Skilling Surges)
+  // Rotating Mini-World Events (Biome Skilling & Combat Surges)
   // =========================================================================
 
   private getCurrentMiniEventDef() {
@@ -18199,6 +18846,15 @@ export class GameWorld {
     if (this.miniEventState !== 'active') return null;
     const def = this.getCurrentMiniEventDef();
     if (def.zoneId === zoneId && def.skill === skill) return def;
+    return null;
+  }
+
+  private getActiveCombatMiniEvent(zoneId: string) {
+    if (this.miniEventState !== 'active') return null;
+    const def = this.getCurrentMiniEventDef();
+    if (def.skill === 'combat' && (def.zoneId === zoneId || def.zoneId === 'ashen_citadel')) {
+      if (def.zoneId === zoneId || FRONTIER_EXPEDITION_ZONES.has(zoneId)) return def;
+    }
     return null;
   }
 
@@ -18261,9 +18917,10 @@ export class GameWorld {
       task.progress = Math.min(task.target, task.progress + amount);
       changed = true;
       if (before < task.target && task.progress >= task.target) {
+        const scaled = scaleDailyBountyReward(task.rewardGold, task.rewardXp, sp.state.level);
         sp.send({
           type: 'toast',
-          text: `🎯 Daily Bounty Ready: "${task.title}"! Open Quests → Bounties to claim +${task.rewardGold}g.`,
+          text: `🎯 Daily Bounty Ready: "${task.title}"! Open Quests → Bounties to claim +${scaled.gold}g.`,
           tone: 'success'
         });
       }
@@ -18290,9 +18947,10 @@ export class GameWorld {
       return;
     }
 
+    const scaled = scaleDailyBountyReward(task.rewardGold, task.rewardXp, sp.state.level);
     task.claimed = true;
-    sp.state.gold += task.rewardGold;
-    const { leveledUp } = grantCharacterXp(sp.state, task.rewardXp);
+    sp.state.gold += scaled.gold;
+    const { leveledUp } = grantCharacterXp(sp.state, scaled.xp);
     sp.dirtySave = true;
 
     const zone = this.getZoneForPlayer(sp);
@@ -18311,7 +18969,7 @@ export class GameWorld {
 
     sp.send({
       type: 'toast',
-      text: `🎯 Claimed Daily Bounty "${task.title}": +${task.rewardGold}g & +${task.rewardXp} XP!`,
+      text: `🎯 Claimed Daily Bounty "${task.title}": +${scaled.gold}g & +${scaled.xp} XP!`,
       tone: 'success'
     });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -18336,8 +18994,9 @@ export class GameWorld {
       board.lastCompletedDateKey = today;
     }
 
-    sp.state.gold += DAILY_BOUNTY_BONUS_REWARD.gold;
-    const { leveledUp } = grantCharacterXp(sp.state, DAILY_BOUNTY_BONUS_REWARD.xp);
+    const scaledBonus = scaleDailyBountyReward(DAILY_BOUNTY_BONUS_REWARD.gold, DAILY_BOUNTY_BONUS_REWARD.xp, sp.state.level);
+    sp.state.gold += scaledBonus.gold;
+    const { leveledUp } = grantCharacterXp(sp.state, scaledBonus.xp);
     const zone = this.getZoneForPlayer(sp);
 
     const stones = createItemInstance('starlight_stone', {
@@ -18372,7 +19031,7 @@ export class GameWorld {
 
     sp.send({
       type: 'toast',
-      text: `🏆 3/3 Daily Bounty Chest Claimed (Streak: ${board.streak}d): +${DAILY_BOUNTY_BONUS_REWARD.gold}g, +${DAILY_BOUNTY_BONUS_REWARD.xp} XP, 2x Starlight Stone & Warding Charm!`,
+      text: `🏆 3/3 Daily Bounty Chest Claimed (Streak: ${board.streak}d): +${scaledBonus.gold}g, +${scaledBonus.xp} XP, 2x Starlight Stone & Warding Charm!`,
       tone: 'success'
     });
     this.sendZoneSnapshotToPlayer(sp, nowMs);

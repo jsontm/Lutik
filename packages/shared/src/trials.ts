@@ -76,6 +76,19 @@ export const TRIAL_WAVE_TIME_LIMIT_MS = 90_000;
 export const TRIAL_INTERMISSION_MS = 3_500;
 export const TRIAL_SKIN_UNLOCK_WAVE = 5;
 export const TRIAL_MOUNT_UNLOCK_WAVE = 10;
+export const TRIAL_GLACIER_MILESTONE_WAVE = 15;
+export const TRIAL_INFERNAL_MILESTONE_WAVE = 20;
+
+export const TRIAL_SHOP_STOCK: Array<{ templateId: string; tokenCost: number; note: string }> = [
+  { templateId: 'frostguard_cuirass', tokenCost: 18, note: 'Lv.22 Epic Frostguard Chestplate (Set Piece)' },
+  { templateId: 'sunsteel_grimoire', tokenCost: 14, note: 'Lv.18 Rare Wizard Offhand Grimoire' },
+  { templateId: 'sunsteel_quiver', tokenCost: 14, note: 'Lv.18 Rare Bowman Offhand Quiver' },
+  { templateId: 'obsidian_wrath_rune', tokenCost: 20, note: 'Mythic Runecrafting Imbue (+14 ATK/MAG, +7% Crit)' },
+  { templateId: 'subclass_respec_scroll', tokenCost: 22, note: 'Tome of Reawakening — Change 2nd Job' },
+  { templateId: 'scroll_10_legend', tokenCost: 12, note: '10% Masterwork Scroll (+6 ATK/MAG)' },
+  { templateId: 'safe_charm', tokenCost: 8, note: 'Protects gear from Forge/Dark Scroll destruction' },
+  { templateId: 'starlight_stone', tokenCost: 5, note: 'Forge upgrade catalyst (+1 to +10)' }
+];
 
 export interface TrialWaveSpawnSpec {
   templateId: string;
@@ -95,6 +108,7 @@ export interface TrialWaveConfig {
   spawns: TrialWaveSpawnSpec[];
   rewardGold: number;
   rewardXp: number;
+  rewardTokens: number;
 }
 
 const ARENA_SPAWN_RING: Array<{ x: number; y: number }> = [
@@ -192,12 +206,16 @@ export function getTrialWaveConfig(wave: number): TrialWaveConfig {
     const bossCycle = [
       'crypt_warden_boss',
       'abyssal_archlich_boss',
-      'wb_ember_titan',
-      'wb_glacier_leviathan'
+      'pharaoh_archon_boss',
+      'glacier_sovereign_boss',
+      'obsidian_overlord_boss',
+      'wb_caldera_wyrm'
     ];
-    const bossTpl = bossCycle[Math.floor((safeWave / 3 - 1) % bossCycle.length)] ?? 'crypt_warden_boss';
-    const bossHpScale = Number((0.62 * (1 + (safeWave - 3) * 0.16) * modHp).toFixed(2));
-    const bossAtkScale = Number((0.76 * (1 + (safeWave - 3) * 0.1) * modAtk).toFixed(2));
+    const bossIdx = Math.floor(safeWave / 3 - 1);
+    const bossTpl = bossCycle[bossIdx % bossCycle.length] ?? 'crypt_warden_boss';
+    const cycleLap = Math.floor(bossIdx / bossCycle.length);
+    const bossHpScale = Number((0.68 * (1 + cycleLap * 0.65 + (safeWave % 6) * 0.06) * modHp).toFixed(2));
+    const bossAtkScale = Number((0.8 * (1 + cycleLap * 0.35 + (safeWave % 6) * 0.04) * modAtk).toFixed(2));
 
     spawns.push({
       templateId: bossTpl,
@@ -211,11 +229,15 @@ export function getTrialWaveConfig(wave: number): TrialWaveConfig {
     });
 
     const addPool =
-      safeWave >= 9
-        ? ['rime_knight', 'glacier_wyrm']
-        : safeWave >= 6
-          ? ['dune_scorpion', 'sand_djinn']
-          : ['crypt_skeleton', 'bone_archer'];
+      safeWave >= 15
+        ? ['caldera_ash_sentinel', 'caldera_pyro_acolyte', 'caldera_infernal_behemoth']
+        : safeWave >= 12
+          ? ['caldera_magma_hound', 'caldera_ash_sentinel']
+          : safeWave >= 9
+            ? ['rime_knight', 'glacier_wyrm']
+            : safeWave >= 6
+              ? ['dune_scorpion', 'sand_djinn']
+              : ['crypt_skeleton', 'bone_archer'];
     const addCount = Math.min(4, 2 + Math.floor(safeWave / 6));
     for (let i = 0; i < addCount; i++) {
       const pos = ARENA_SPAWN_RING[i % ARENA_SPAWN_RING.length];
@@ -235,7 +257,11 @@ export function getTrialWaveConfig(wave: number): TrialWaveConfig {
           ? ['crypt_skeleton', 'bone_archer', 'ember_imp', 'briar_spider']
           : safeWave <= 8
             ? ['iron_golem', 'dune_scorpion', 'sand_djinn', 'mirage_stalker']
-            : ['frost_yeti', 'glacier_wyrm', 'rime_knight', 'mirage_stalker'];
+            : safeWave <= 11
+              ? ['frost_yeti', 'frost_berserker', 'glacier_wyrm', 'rime_knight']
+              : safeWave <= 16
+                ? ['caldera_magma_hound', 'caldera_ash_sentinel', 'caldera_pyro_acolyte']
+                : ['caldera_ash_sentinel', 'caldera_pyro_acolyte', 'caldera_infernal_behemoth'];
     const count = Math.min(8, 3 + Math.floor(safeWave * 0.65));
     for (let i = 0; i < count; i++) {
       const pos = ARENA_SPAWN_RING[i % ARENA_SPAWN_RING.length];
@@ -252,13 +278,15 @@ export function getTrialWaveConfig(wave: number): TrialWaveConfig {
     }
   }
 
+  const waveQuad = safeWave * safeWave;
   return {
     wave: safeWave,
     isBossWave,
     modifier,
     spawns,
-    rewardGold: Math.round((45 + safeWave * 28) * (isBossWave ? 1.85 : 1)),
-    rewardXp: Math.round((65 + safeWave * 38) * (isBossWave ? 1.9 : 1))
+    rewardGold: Math.round((55 + safeWave * 35 + waveQuad * 3.5) * (isBossWave ? 1.9 : 1)),
+    rewardXp: Math.round((80 + safeWave * 55 + waveQuad * 9) * (isBossWave ? 2.0 : 1)),
+    rewardTokens: isBossWave ? 3 + Math.floor(safeWave / 6) : 1 + Math.floor(safeWave / 10)
   };
 }
 

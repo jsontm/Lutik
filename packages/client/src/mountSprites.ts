@@ -246,6 +246,41 @@ const MOUNT_SPRITE_SPECS: Record<MountId, PixelSpriteSpec> = {
       '.......kk.......kk......',
       '........................'
     ]
+  },
+
+  // 8. Caldera Magma Drake — Obsidian-plated volcanic dragon with glowing molten magma veins & fiery ember wings
+  magma_drake: {
+    palette: {
+      o: '#f97316',
+      O: '#c2410c',
+      r: '#ef4444',
+      d: '#1c1917',
+      D: '#292524',
+      s: '#44403c',
+      y: '#fde047',
+      w: '#fef9c3',
+      k: '#0c0a09'
+    },
+    rows: [
+      '......yo................',
+      '.....yooO........yy.....',
+      '....yoorOO......yoDO....',
+      '...yoorOOD......yDkDO...',
+      '....OOorOOD....dDDDDDD..',
+      '.....OoorOOD..dDDDsyw...',
+      '..y...dOODDodDDDDs......',
+      '.yoO..ddDDoyyyyDDs......',
+      '..OOdddDDDrrroDDDs......',
+      '...dOODDDDDoDDDDs.......',
+      '.....ddDDDDDDdd.........',
+      '.......dD....dD.........',
+      '.......oD....oD.........',
+      '......yo......yo........',
+      '......yy......yy........',
+      '........................',
+      '........................',
+      '........................'
+    ]
   }
 };
 
@@ -1134,7 +1169,8 @@ const MOUNT_SEAT_LAYOUTS: Record<MountId, MountSeatLayout> = {
   sand_strider: { seatBackFrac: 0.06, seatRowFrac: 0.43, scale: 1.44 },
   frost_stag: { seatBackFrac: 0.08, seatRowFrac: 0.47, scale: 1.44 },
   rift_drake: { seatBackFrac: 0.01, seatRowFrac: 0.38, scale: 1.48 },
-  arena_charger: { seatBackFrac: 0.06, seatRowFrac: 0.47, scale: 1.46 }
+  arena_charger: { seatBackFrac: 0.06, seatRowFrac: 0.47, scale: 1.46 },
+  magma_drake: { seatBackFrac: 0.01, seatRowFrac: 0.38, scale: 1.52 }
 };
 
 export function getMountSeatLayout(mountId: MountId): MountSeatLayout {

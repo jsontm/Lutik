@@ -201,6 +201,14 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
     fg: '#fefce8',
     iconSvg: SVG_ICONS.shield_circle
   },
+  paladin_aegis_consecration: {
+    short: 'Purify',
+    bg: '#713f12',
+    bg2: '#facc15',
+    rim: '#fef9c3',
+    fg: '#fffbeb',
+    iconSvg: SVG_ICONS.shrine_aegis
+  },
   berserker_bloodlust: {
     short: 'Frenzy',
     bg: '#7f1d1d',
@@ -216,6 +224,14 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
     rim: '#fecaca',
     fg: '#fef2f2',
     iconSvg: SVG_ICONS.cleave
+  },
+  berserker_crimson_rend: {
+    short: 'Rend',
+    bg: '#7f1d1d',
+    bg2: '#dc2626',
+    rim: '#fecaca',
+    fg: '#fef2f2',
+    iconSvg: SVG_ICONS.sword
   },
   wizard_arcane_bolt: {
     short: 'Bolt',
@@ -289,6 +305,14 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
     fg: '#fff7ed',
     iconSvg: SVG_ICONS.flame_aura
   },
+  pyro_cinder_nova: {
+    short: 'Nova',
+    bg: '#7c2d12',
+    bg2: '#f97316',
+    rim: '#fed7aa',
+    fg: '#fff7ed',
+    iconSvg: SVG_ICONS.fireball
+  },
   cryo_glacial_blizzard: {
     short: 'Blizzard',
     bg: '#0c4a6e',
@@ -304,6 +328,14 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
     rim: '#bae6fd',
     fg: '#f0f9ff',
     iconSvg: SVG_ICONS.frost_armor
+  },
+  cryo_shatter_lance: {
+    short: 'Lance',
+    bg: '#075985',
+    bg2: '#38bdf8',
+    rim: '#e0f2fe',
+    fg: '#f0f9ff',
+    iconSvg: SVG_ICONS.bolt
   },
   ranger_piercing_shot: {
     short: 'Pierce',
@@ -369,6 +401,14 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
     fg: '#f7fee7',
     iconSvg: SVG_ICONS.hawk_eye
   },
+  sniper_marked_barrage: {
+    short: 'Mark',
+    bg: '#365314',
+    bg2: '#a3e635',
+    rim: '#ecfccb',
+    fg: '#f7fee7',
+    iconSvg: SVG_ICONS.hawk_eye
+  },
   warden_venom_barrage: {
     short: 'Barrage',
     bg: '#14532d',
@@ -384,6 +424,14 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
     rim: '#99f6e4',
     fg: '#f0fdfa',
     iconSvg: SVG_ICONS.wind_haste
+  },
+  warden_eclipse_snare: {
+    short: 'Snare',
+    bg: '#064e3b',
+    bg2: '#10b981',
+    rim: '#6ee7b7',
+    fg: '#ecfdf5',
+    iconSvg: SVG_ICONS.leaf
   }
 };
 
@@ -868,7 +916,38 @@ const SKILL_NODE_VISUALS: Record<string, SkillNodeVisual> = {
   wrd_veil_mastery: { short: 'Veil', bg: '#134e4a', bg2: '#0d9488', rim: '#99f6e4', fg: '#f0fdfa', iconSvg: SVG_ICONS.wind_haste },
   wrd_mut_veil_ambush: { short: 'Ambush', bg: '#115e59', bg2: '#2dd4bf', rim: '#ccfbf1', fg: '#f0fdfa', iconSvg: TREE_NODE_SVGS.ambush_reload },
   wrd_mut_veil_bloom: { short: 'Briar', bg: '#14532d', bg2: '#22c55e', rim: '#bbf7d0', fg: '#f0fdf4', iconSvg: TREE_NODE_SVGS.thorn_caltrops },
-  wrd_pass_stalker: { short: 'Strider', bg: '#166534', bg2: '#4ade80', rim: '#dcfce7', fg: '#f0fdf4', iconSvg: TREE_NODE_SVGS.predators_vigor }
+  wrd_pass_stalker: { short: 'Strider', bg: '#166534', bg2: '#4ade80', rim: '#dcfce7', fg: '#f0fdf4', iconSvg: TREE_NODE_SVGS.predators_vigor },
+
+  // ==================== 2ND JOB LV.34 SIGNATURE BRANCHES ====================
+  pld_purify_mastery: { short: 'Purify', bg: '#713f12', bg2: '#facc15', rim: '#fef9c3', fg: '#fffbeb', iconSvg: SVG_ICONS.shrine_aegis },
+  pld_mut_purify_radiance: { short: 'Radiance', bg: '#854d0e', bg2: '#eab308', rim: '#fef08a', fg: '#fefce8', iconSvg: TREE_NODE_SVGS.sanctuary_ward },
+  pld_mut_purify_rebuke: { short: 'Rebuke', bg: '#9a3412', bg2: '#f97316', rim: '#fed7aa', fg: '#fff7ed', iconSvg: TREE_NODE_SVGS.solar_slam },
+  pld_pass_vanguard: { short: 'Vanguard', bg: '#1e3a8a', bg2: '#3b82f6', rim: '#bfdbfe', fg: '#eff6ff', iconSvg: SVG_ICONS.shield },
+
+  bsk_rend_mastery: { short: 'Rend', bg: '#7f1d1d', bg2: '#dc2626', rim: '#fecaca', fg: '#fef2f2', iconSvg: SVG_ICONS.sword },
+  bsk_mut_rend_artery: { short: 'Artery', bg: '#991b1b', bg2: '#ef4444', rim: '#fecaca', fg: '#fef2f2', iconSvg: TREE_NODE_SVGS.bloodletter },
+  bsk_mut_rend_siphon: { short: 'Reave', bg: '#881337', bg2: '#f43f5e', rim: '#fecdd3', fg: '#fff1f2', iconSvg: SVG_ICONS.cleave },
+  bsk_pass_butcher: { short: 'Butcher', bg: '#7c2d12', bg2: '#ea580c', rim: '#fdba74', fg: '#fff7ed', iconSvg: TREE_NODE_SVGS.titans_might },
+
+  pyro_nova_mastery: { short: 'Nova', bg: '#7c2d12', bg2: '#f97316', rim: '#fed7aa', fg: '#fff7ed', iconSvg: SVG_ICONS.fireball },
+  pyro_mut_nova_sunburst: { short: 'Sunburst', bg: '#991b1b', bg2: '#ef4444', rim: '#fecaca', fg: '#fef2f2', iconSvg: TREE_NODE_SVGS.solar_slam },
+  pyro_mut_nova_wildfire: { short: 'Wildfire', bg: '#9a3412', bg2: '#f59e0b', rim: '#fef08a', fg: '#fffbeb', iconSvg: SVG_ICONS.flame_aura },
+  pyro_pass_inferno: { short: 'Inferno', bg: '#7c2d12', bg2: '#ea580c', rim: '#fdba74', fg: '#fff7ed', iconSvg: SVG_ICONS.meteor },
+
+  cryo_lance_mastery: { short: 'Lance', bg: '#075985', bg2: '#38bdf8', rim: '#e0f2fe', fg: '#f0f9ff', iconSvg: SVG_ICONS.bolt },
+  cryo_mut_lance_split: { short: 'Splinter', bg: '#155e75', bg2: '#06b6d4', rim: '#a5f3fc', fg: '#ecfeff', iconSvg: TREE_NODE_SVGS.glacial_barrage },
+  cryo_mut_lance_permafrost: { short: 'Rime', bg: '#1e3a8a', bg2: '#3b82f6', rim: '#bfdbfe', fg: '#eff6ff', iconSvg: SVG_ICONS.frost_armor },
+  cryo_pass_permafrost: { short: 'Rimecore', bg: '#164e63', bg2: '#22d3ee', rim: '#cffafe', fg: '#ecfeff', iconSvg: SVG_ICONS.frost },
+
+  snp_mark_mastery: { short: 'Mark', bg: '#365314', bg2: '#a3e635', rim: '#ecfccb', fg: '#f7fee7', iconSvg: SVG_ICONS.hawk_eye },
+  snp_mut_mark_pierce: { short: 'Lineup', bg: '#3f6212', bg2: '#84cc16', rim: '#d9f99d', fg: '#f7fee7', iconSvg: TREE_NODE_SVGS.railshot },
+  snp_mut_mark_execute: { short: 'Finisher', bg: '#14532d', bg2: '#22c55e', rim: '#86efac', fg: '#f0fdf4', iconSvg: SVG_ICONS.bow },
+  snp_pass_bulls: { short: 'Bullseye', bg: '#166534', bg2: '#4ade80', rim: '#dcfce7', fg: '#f0fdf4', iconSvg: TREE_NODE_SVGS.astral_focus },
+
+  wrd_snare_mastery: { short: 'Snare', bg: '#064e3b', bg2: '#10b981', rim: '#6ee7b7', fg: '#ecfdf5', iconSvg: SVG_ICONS.leaf },
+  wrd_mut_snare_bloom: { short: 'Bramble', bg: '#14532d', bg2: '#22c55e', rim: '#bbf7d0', fg: '#f0fdf4', iconSvg: TREE_NODE_SVGS.thorn_caltrops },
+  wrd_mut_snare_night: { short: 'Nightfall', bg: '#134e4a', bg2: '#14b8a6', rim: '#99f6e4', fg: '#f0fdfa', iconSvg: SVG_ICONS.volley },
+  wrd_pass_eclipse: { short: 'Eclipse', bg: '#115e59', bg2: '#2dd4bf', rim: '#ccfbf1', fg: '#f0fdfa', iconSvg: TREE_NODE_SVGS.quicksilver_draw }
 };
 
 export function getBasicAttackVisual(attackId: string): AbilityVisual {

@@ -2746,7 +2746,10 @@ const MINI_EVENT_ITEM_ICON: Record<MiniWorldEventId, string> = {
   meteor_vein: 'mithril_ore',
   golden_shoal: 'raw_golden_carp',
   wild_herb_bloom: 'sunleaf_herb',
-  leyline_surge: 'rune_essence'
+  leyline_surge: 'rune_essence',
+  desert_oasis_bloom: 'raw_frostfin',
+  obsidian_vein_eruption: 'obsidian_ore',
+  frontier_bounty_surge: 'caldera_sunblade'
 };
 
 let inspectedRealmEvent: 'wb' | 'buff' | 'market' | null = null;

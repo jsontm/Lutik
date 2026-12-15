@@ -311,6 +311,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'sparkler_toy_wand', chance: 0.045, luckBoost: 0.12 },
       { templateId: 'oak_slingshot', chance: 0.045, luckBoost: 0.12 },
       { templateId: 'gnarled_oak_branch', chance: 0.04, luckBoost: 0.12 },
+      { templateId: 'briarstalker_grips', chance: 0.045, luckBoost: 0.12 },
+      { templateId: 'apprentice_tome', chance: 0.04, luckBoost: 0.12 },
       { templateId: 'signet_of_lutik', chance: 0.02 }
     ],
     zoneTags: ['briarwood_thicket']
@@ -338,6 +340,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'health_potion', chance: 0.16 },
       { templateId: 'starlight_stone', chance: 0.16 },
       { templateId: 'strider_boots', chance: 0.045 },
+      { templateId: 'briarstalker_boots', chance: 0.045, luckBoost: 0.12 },
+      { templateId: 'hunting_quiver', chance: 0.04, luckBoost: 0.12 },
       { templateId: 'oak_slingshot', chance: 0.045, luckBoost: 0.12 },
       { templateId: 'gnarled_oak_branch', chance: 0.045, luckBoost: 0.12 },
       { templateId: 'signet_of_lutik', chance: 0.025 }
@@ -369,6 +373,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'gnarled_oak_branch', chance: 0.045, luckBoost: 0.14 },
       { templateId: 'ironbark_stick', chance: 0.038, luckBoost: 0.16 },
       { templateId: 'pot_lid_buckler', chance: 0.04, luckBoost: 0.12 },
+      { templateId: 'briarstalker_hood', chance: 0.04, luckBoost: 0.14 },
+      { templateId: 'emerald_band', chance: 0.03, luckBoost: 0.14 },
       { templateId: 'signet_of_lutik', chance: 0.025 }
     ],
     zoneTags: ['goblin_outpost']
@@ -398,6 +404,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'gnarled_oak_branch', chance: 0.05, luckBoost: 0.15 },
       { templateId: 'sparkler_toy_wand', chance: 0.04, luckBoost: 0.15 },
       { templateId: 'pot_lid_buckler', chance: 0.045, luckBoost: 0.12 },
+      { templateId: 'briarstalker_tunic', chance: 0.045, luckBoost: 0.15 },
+      { templateId: 'briarstalker_hood', chance: 0.04, luckBoost: 0.14 },
       { templateId: 'signet_of_lutik', chance: 0.03 }
     ],
     zoneTags: ['briarwood_thicket']
@@ -437,6 +445,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'moonbeam_toy_wand', chance: 0.038, luckBoost: 0.16 },
       { templateId: 'oak_slingshot', chance: 0.04, luckBoost: 0.14 },
       { templateId: 'catacomb_slingshot', chance: 0.038, luckBoost: 0.16 },
+      { templateId: 'hunting_quiver', chance: 0.042, luckBoost: 0.14 },
+      { templateId: 'apprentice_tome', chance: 0.042, luckBoost: 0.14 },
+      { templateId: 'emerald_band', chance: 0.03, luckBoost: 0.14 },
       { templateId: 'signet_of_lutik', chance: 0.025 }
     ],
     zoneTags: ['goblin_outpost']
@@ -468,6 +479,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'ironbark_stick', chance: 0.045, luckBoost: 0.18 },
       { templateId: 'moonbeam_toy_wand', chance: 0.04, luckBoost: 0.18 },
       { templateId: 'oak_buckler', chance: 0.035, luckBoost: 0.15 },
+      { templateId: 'emerald_band', chance: 0.036, luckBoost: 0.16 },
       { templateId: 'warden_plate', chance: 0.032, luckBoost: 0.15 },
       { templateId: 'crown_of_embers', chance: 0.032, luckBoost: 0.15 },
       { templateId: 'crypt_gauntlets', chance: 0.03, luckBoost: 0.15 }
@@ -499,6 +511,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'scroll_60_atk', chance: 0.08 },
       { templateId: 'iron_runeblade', chance: 0.04, luckBoost: 0.18 },
       { templateId: 'valen_greatsword', chance: 0.045, luckBoost: 0.18 },
+      { templateId: 'citadel_broadsword', chance: 0.036, luckBoost: 0.2 },
+      { templateId: 'vanguard_greaves', chance: 0.04, luckBoost: 0.18 },
       { templateId: 'aegis_kite', chance: 0.035, luckBoost: 0.16 },
       { templateId: 'warden_plate', chance: 0.04, luckBoost: 0.18 },
       { templateId: 'crypt_gauntlets', chance: 0.035, luckBoost: 0.18 }
@@ -528,6 +542,10 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'starlight_stone', chance: 0.3 },
       { templateId: 'safe_charm', chance: 0.06 },
       { templateId: 'scroll_60_armor', chance: 0.08 },
+      { templateId: 'citadel_broadsword', chance: 0.045, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'citadel_breastplate', chance: 0.045, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'citadel_signet', chance: 0.038, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'vanguard_greaves', chance: 0.045, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'moonlit_claymore', chance: 0.035, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'warden_plate', chance: 0.048, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'crown_of_embers', chance: 0.04, minRarity: 'uncommon', luckBoost: 0.22 }
@@ -570,6 +588,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'moonbeam_toy_wand', chance: 0.04, luckBoost: 0.18 },
       { templateId: 'ashwood_bow', chance: 0.03, luckBoost: 0.15 },
       { templateId: 'apprentice_staff', chance: 0.03, luckBoost: 0.15 },
+      { templateId: 'emerald_band', chance: 0.035, luckBoost: 0.16 },
       { templateId: 'safe_charm', chance: 0.04 },
       { templateId: 'crown_of_embers', chance: 0.032, luckBoost: 0.15 }
     ],
@@ -609,7 +628,10 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'starlight_stone', chance: 0.26 },
       { templateId: 'frostweave_spire', chance: 0.042, luckBoost: 0.18 },
       { templateId: 'windrunner_longbow', chance: 0.042, luckBoost: 0.18 },
-      { templateId: 'valen_greatsword', chance: 0.042, luckBoost: 0.18 }
+      { templateId: 'valen_greatsword', chance: 0.042, luckBoost: 0.18 },
+      { templateId: 'citadel_spellstaff', chance: 0.042, luckBoost: 0.2 },
+      { templateId: 'citadel_recurve', chance: 0.042, luckBoost: 0.2 },
+      { templateId: 'citadel_signet', chance: 0.032, luckBoost: 0.2 }
     ],
     zoneTags: ['ruins', 'pq_sanctum']
   },
@@ -645,6 +667,11 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     drops: [
       { templateId: 'starlight_stone', chance: 0.32 },
       { templateId: 'safe_charm', chance: 0.07 },
+      { templateId: 'citadel_breastplate', chance: 0.05, minRarity: 'uncommon', luckBoost: 0.24 },
+      { templateId: 'citadel_broadsword', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.24 },
+      { templateId: 'citadel_spellstaff', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.24 },
+      { templateId: 'citadel_recurve', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.24 },
+      { templateId: 'citadel_signet', chance: 0.04, minRarity: 'uncommon', luckBoost: 0.24 },
       { templateId: 'warden_plate', chance: 0.055, minRarity: 'uncommon', luckBoost: 0.25 },
       { templateId: 'moonlit_claymore', chance: 0.032, minRarity: 'uncommon', luckBoost: 0.25 },
       { templateId: 'eclipse_warbow', chance: 0.032, minRarity: 'uncommon', luckBoost: 0.25 },
@@ -805,9 +832,66 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'scorpion_fang_blade', chance: 0.22, minRarity: 'rare', luckBoost: 0.7 },
       { templateId: 'solaris_rod', chance: 0.22, minRarity: 'rare', luckBoost: 0.7 },
       { templateId: 'dune_recurve', chance: 0.22, minRarity: 'rare', luckBoost: 0.7 },
-      { templateId: 'sunfire_amulet', chance: 0.22, minRarity: 'rare', luckBoost: 0.7 }
+      { templateId: 'sunfire_amulet', chance: 0.22, minRarity: 'rare', luckBoost: 0.7 },
+      { templateId: 'sunfire_band', chance: 0.2, minRarity: 'rare', luckBoost: 0.7 },
+      { templateId: 'sunsteel_grimoire', chance: 0.18, minRarity: 'rare', luckBoost: 0.65 },
+      { templateId: 'sunsteel_quiver', chance: 0.18, minRarity: 'rare', luckBoost: 0.65 }
     ],
     zoneTags: ['pq_desert_temple']
+  },
+  glacier_sovereign_boss: {
+    id: 'glacier_sovereign_boss',
+    name: 'Glacier Sovereign',
+    level: 26,
+    maxHp: 24500,
+    attack: 445,
+    defense: 88,
+    attackRange: 7.8,
+    attackCooldownMs: 1360,
+    moveIntervalMs: 1380,
+    aggroRange: 5.8,
+    xpReward: 2350,
+    goldMin: 380,
+    goldMax: 580,
+    respawnMs: 0,
+    isBoss: true,
+    sprite: 'wb_glacier_leviathan',
+    combatRole: 'PQ Boss • Permafrost Spears & Glacial Cataclysm',
+    meleeColor: '#38bdf8',
+    projectile: {
+      style: 'frost_orb',
+      color: '#7dd3fc',
+      speed: 4.3,
+      range: 9.2,
+      radius: 0.4,
+      count: 6,
+      spreadDeg: 60,
+      altRadialCount: 14
+    },
+    slam: {
+      range: 7.4,
+      radius: 2.5,
+      windupMs: 1550,
+      cooldownMs: 5900,
+      damageMult: 1.65,
+      label: 'Glacial Cataclysm',
+      color: '#38bdf8',
+      anchorOnSelf: false
+    },
+    drops: [
+      { templateId: 'starlight_stone', chance: 0.92 },
+      { templateId: 'safe_charm', chance: 0.6 },
+      { templateId: 'scroll_30_dark', chance: 0.32 },
+      { templateId: 'scroll_10_legend', chance: 0.26 },
+      { templateId: 'glacier_greatsword', chance: 0.22, minRarity: 'epic', luckBoost: 0.72 },
+      { templateId: 'glacier_longstaff', chance: 0.22, minRarity: 'epic', luckBoost: 0.72 },
+      { templateId: 'aurora_greatbow', chance: 0.22, minRarity: 'epic', luckBoost: 0.72 },
+      { templateId: 'frostguard_cuirass', chance: 0.22, minRarity: 'epic', luckBoost: 0.72 },
+      { templateId: 'frostguard_helm', chance: 0.2, minRarity: 'epic', luckBoost: 0.72 },
+      { templateId: 'glacial_aegis', chance: 0.18, minRarity: 'epic', luckBoost: 0.72 },
+      { templateId: 'frostheart_amulet', chance: 0.18, minRarity: 'epic', luckBoost: 0.72 }
+    ],
+    zoneTags: ['pq_glacier_citadel']
   },
   obsidian_overlord_boss: {
     id: 'obsidian_overlord_boss',
@@ -855,8 +939,16 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'caldera_sunblade', chance: 0.25, minRarity: 'epic', luckBoost: 0.75 },
       { templateId: 'caldera_emberstaff', chance: 0.25, minRarity: 'epic', luckBoost: 0.75 },
       { templateId: 'caldera_ashbow', chance: 0.25, minRarity: 'epic', luckBoost: 0.75 },
+      { templateId: 'obsidian_grimoire', chance: 0.2, minRarity: 'epic', luckBoost: 0.75 },
+      { templateId: 'obsidian_quiver', chance: 0.2, minRarity: 'epic', luckBoost: 0.75 },
       { templateId: 'caldera_obsidian_plate', chance: 0.22, minRarity: 'epic', luckBoost: 0.75 },
-      { templateId: 'caldera_magma_band', chance: 0.2, minRarity: 'epic', luckBoost: 0.75 }
+      { templateId: 'caldera_magma_band', chance: 0.2, minRarity: 'epic', luckBoost: 0.75 },
+      { templateId: 'dawnbreaker_hammer', chance: 0.08, minRarity: 'epic', luckBoost: 0.85 },
+      { templateId: 'bloodreaver_greataxe', chance: 0.08, minRarity: 'epic', luckBoost: 0.85 },
+      { templateId: 'cinderheart_scepter', chance: 0.08, minRarity: 'epic', luckBoost: 0.85 },
+      { templateId: 'permafrost_orb_staff', chance: 0.08, minRarity: 'epic', luckBoost: 0.85 },
+      { templateId: 'deadeye_siegebow', chance: 0.08, minRarity: 'epic', luckBoost: 0.85 },
+      { templateId: 'nightveil_recurve', chance: 0.08, minRarity: 'epic', luckBoost: 0.85 }
     ],
     zoneTags: ['pq_obsidian_crucible']
   },
@@ -916,6 +1008,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'rune_essence', chance: 0.22 },
       { templateId: 'scorpion_fang_blade', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.2 },
       { templateId: 'dune_recurve', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.2 },
+      { templateId: 'dune_gauntlets', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'scarab_amulet', chance: 0.036, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'sunfire_amulet', chance: 0.03, minRarity: 'uncommon', luckBoost: 0.2 }
     ],
     zoneTags: ['sunscorched_dunes']
@@ -946,6 +1040,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'scroll_60_atk', chance: 0.09 },
       { templateId: 'scorpion_fang_blade', chance: 0.045, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'dune_recurve', chance: 0.04, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'dune_gauntlets', chance: 0.044, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'sunfire_band', chance: 0.034, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'sunsteel_quiver', chance: 0.034, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'sunfire_amulet', chance: 0.036, minRarity: 'uncommon', luckBoost: 0.22 }
     ],
     zoneTags: ['sunscorched_dunes']
@@ -985,6 +1082,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'rune_essence', chance: 0.28 },
       { templateId: 'scroll_60_atk', chance: 0.09 },
       { templateId: 'solaris_rod', chance: 0.045, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'sunsteel_grimoire', chance: 0.038, minRarity: 'uncommon', luckBoost: 0.22 },
+      { templateId: 'scarab_amulet', chance: 0.038, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'sunfire_amulet', chance: 0.042, minRarity: 'uncommon', luckBoost: 0.22 },
       { templateId: 'scorpion_fang_blade', chance: 0.032, minRarity: 'uncommon', luckBoost: 0.2 }
     ],
@@ -1016,6 +1115,11 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'scorpion_fang_blade', chance: 0.048, minRarity: 'rare', luckBoost: 0.25 },
       { templateId: 'solaris_rod', chance: 0.048, minRarity: 'rare', luckBoost: 0.25 },
       { templateId: 'dune_recurve', chance: 0.048, minRarity: 'rare', luckBoost: 0.25 },
+      { templateId: 'dune_sunhelm', chance: 0.042, minRarity: 'rare', luckBoost: 0.25 },
+      { templateId: 'dune_strider_boots', chance: 0.042, minRarity: 'rare', luckBoost: 0.25 },
+      { templateId: 'sunfire_band', chance: 0.042, minRarity: 'rare', luckBoost: 0.25 },
+      { templateId: 'sunsteel_grimoire', chance: 0.038, minRarity: 'rare', luckBoost: 0.25 },
+      { templateId: 'sunsteel_quiver', chance: 0.038, minRarity: 'rare', luckBoost: 0.25 },
       { templateId: 'sunfire_amulet', chance: 0.042, minRarity: 'rare', luckBoost: 0.25 }
     ],
     zoneTags: ['mirage_canyon']
@@ -1039,7 +1143,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     respawnMs: 29_000,
     isBoss: false,
     sprite: 'yeti',
-    combatRole: 'Avalanche Crusher',
+    combatRole: 'Avalanche Slammer',
     meleeColor: '#bae6fd',
     slam: {
       range: 3.5,
@@ -1058,6 +1162,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'glacier_greatsword', chance: 0.04, minRarity: 'uncommon', luckBoost: 0.25 },
       { templateId: 'glacier_longstaff', chance: 0.04, minRarity: 'uncommon', luckBoost: 0.25 },
       { templateId: 'aurora_greatbow', chance: 0.04, minRarity: 'uncommon', luckBoost: 0.25 },
+      { templateId: 'frostguard_cuirass', chance: 0.036, minRarity: 'rare', luckBoost: 0.3 },
       { templateId: 'frostguard_boots', chance: 0.036, minRarity: 'rare', luckBoost: 0.3 },
       { templateId: 'frostguard_helm', chance: 0.032, minRarity: 'rare', luckBoost: 0.3 }
     ],
@@ -1090,6 +1195,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'glacier_greatsword', chance: 0.048, minRarity: 'rare', luckBoost: 0.3 },
       { templateId: 'glacier_longstaff', chance: 0.048, minRarity: 'rare', luckBoost: 0.3 },
       { templateId: 'aurora_greatbow', chance: 0.048, minRarity: 'rare', luckBoost: 0.3 },
+      { templateId: 'frostguard_cuirass', chance: 0.042, minRarity: 'rare', luckBoost: 0.3 },
       { templateId: 'frostcrown_mantle', chance: 0.04, minRarity: 'rare', luckBoost: 0.3 },
       { templateId: 'frostguard_gauntlets', chance: 0.04, minRarity: 'rare', luckBoost: 0.3 }
     ],
@@ -1161,6 +1267,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'glacier_greatsword', chance: 0.055, minRarity: 'rare', luckBoost: 0.35 },
       { templateId: 'glacier_longstaff', chance: 0.055, minRarity: 'rare', luckBoost: 0.35 },
       { templateId: 'aurora_greatbow', chance: 0.055, minRarity: 'rare', luckBoost: 0.35 },
+      { templateId: 'frostguard_cuirass', chance: 0.05, minRarity: 'rare', luckBoost: 0.35 },
       { templateId: 'frostcrown_mantle', chance: 0.05, minRarity: 'rare', luckBoost: 0.35 },
       { templateId: 'glacial_aegis', chance: 0.045, minRarity: 'rare', luckBoost: 0.38 },
       { templateId: 'frostguard_boots', chance: 0.042, minRarity: 'rare', luckBoost: 0.35 }
@@ -1212,9 +1319,11 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'starlight_stone', chance: 0.85 },
       { templateId: 'safe_charm', chance: 0.45 },
       { templateId: 'scroll_60_atk', chance: 0.32 },
+      { templateId: 'briarstalker_tunic', chance: 0.22, minRarity: 'rare', luckBoost: 0.5 },
       { templateId: 'valen_greatsword', chance: 0.18, minRarity: 'uncommon', luckBoost: 0.5 },
       { templateId: 'frostweave_spire', chance: 0.18, minRarity: 'uncommon', luckBoost: 0.5 },
       { templateId: 'windrunner_longbow', chance: 0.18, minRarity: 'uncommon', luckBoost: 0.5 },
+      { templateId: 'emerald_band', chance: 0.18, minRarity: 'rare', luckBoost: 0.55 },
       { templateId: 'signet_of_lutik', chance: 0.16, minRarity: 'rare', luckBoost: 0.55 }
     ],
     zoneTags: ['meadows', 'world_boss']
@@ -1266,6 +1375,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'archlich_scepter', chance: 0.2, minRarity: 'rare', luckBoost: 0.6 },
       { templateId: 'eclipse_warbow', chance: 0.2, minRarity: 'rare', luckBoost: 0.6 },
       { templateId: 'warden_plate', chance: 0.2, minRarity: 'rare', luckBoost: 0.6 },
+      { templateId: 'citadel_signet', chance: 0.18, minRarity: 'rare', luckBoost: 0.6 },
       { templateId: 'vanguard_gauntlets', chance: 0.18, minRarity: 'rare', luckBoost: 0.55 },
       { templateId: 'vanguard_cloak', chance: 0.18, minRarity: 'rare', luckBoost: 0.55 }
     ],
@@ -1316,9 +1426,12 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'scroll_10_legend', chance: 0.22 },
       { templateId: 'scorpion_fang_blade', chance: 0.22, minRarity: 'rare', luckBoost: 0.7 },
       { templateId: 'sunfire_amulet', chance: 0.22, minRarity: 'rare', luckBoost: 0.7 },
+      { templateId: 'sunfire_band', chance: 0.22, minRarity: 'rare', luckBoost: 0.7 },
       { templateId: 'dune_sunhelm', chance: 0.22, minRarity: 'rare', luckBoost: 0.7 },
       { templateId: 'dune_strider_boots', chance: 0.2, minRarity: 'rare', luckBoost: 0.7 },
       { templateId: 'sunforged_bulwark', chance: 0.18, minRarity: 'rare', luckBoost: 0.65 },
+      { templateId: 'sunsteel_grimoire', chance: 0.18, minRarity: 'rare', luckBoost: 0.65 },
+      { templateId: 'sunsteel_quiver', chance: 0.18, minRarity: 'rare', luckBoost: 0.65 },
       { templateId: 'runic_grimoire', chance: 0.18, minRarity: 'rare', luckBoost: 0.65 },
       { templateId: 'gale_quiver', chance: 0.18, minRarity: 'rare', luckBoost: 0.65 }
     ],
@@ -1369,6 +1482,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'scroll_10_legend', chance: 0.28 },
       { templateId: 'glacier_longstaff', chance: 0.22, minRarity: 'rare', luckBoost: 0.75 },
       { templateId: 'aurora_greatbow', chance: 0.22, minRarity: 'rare', luckBoost: 0.75 },
+      { templateId: 'frostguard_cuirass', chance: 0.22, minRarity: 'epic', luckBoost: 0.75 },
       { templateId: 'frostcrown_mantle', chance: 0.22, minRarity: 'rare', luckBoost: 0.75 },
       { templateId: 'frostguard_helm', chance: 0.22, minRarity: 'epic', luckBoost: 0.75 },
       { templateId: 'glacial_aegis', chance: 0.2, minRarity: 'epic', luckBoost: 0.75 },
@@ -1394,12 +1508,23 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     respawnMs: 28_000,
     isBoss: false,
     sprite: 'caldera_magma_hound',
-    combatRole: 'Melee • Blazing Fang Stalker',
+    combatRole: 'Melee • Molten Slammer',
     meleeColor: '#fb923c',
+    slam: {
+      range: 3.5,
+      radius: 2.2,
+      windupMs: 1150,
+      cooldownMs: 5200,
+      damageMult: 1.48,
+      label: 'Magma Eruption',
+      color: '#f97316',
+      anchorOnSelf: true
+    },
     drops: [
       { templateId: 'supreme_health_potion', chance: 0.14 },
       { templateId: 'starlight_stone', chance: 0.14 },
       { templateId: 'caldera_ashbow', chance: 0.032, minRarity: 'rare', luckBoost: 0.35 },
+      { templateId: 'obsidian_quiver', chance: 0.028, minRarity: 'rare', luckBoost: 0.38 },
       { templateId: 'caldera_obsidian_plate', chance: 0.026, minRarity: 'rare', luckBoost: 0.35 },
       { templateId: 'caldera_magma_greaves', chance: 0.028, minRarity: 'rare', luckBoost: 0.38 }
     ],
@@ -1468,6 +1593,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'supreme_mana_potion', chance: 0.16 },
       { templateId: 'starlight_stone', chance: 0.18 },
       { templateId: 'caldera_emberstaff', chance: 0.038, minRarity: 'rare', luckBoost: 0.42 },
+      { templateId: 'obsidian_grimoire', chance: 0.032, minRarity: 'rare', luckBoost: 0.42 },
       { templateId: 'caldera_ash_mantle', chance: 0.028, minRarity: 'epic', luckBoost: 0.45 },
       { templateId: 'caldera_magma_band', chance: 0.018, minRarity: 'epic', luckBoost: 0.5 }
     ],
@@ -1509,9 +1635,17 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'caldera_sunblade', chance: 0.075, minRarity: 'epic', luckBoost: 0.55 },
       { templateId: 'caldera_emberstaff', chance: 0.075, minRarity: 'epic', luckBoost: 0.55 },
       { templateId: 'caldera_ashbow', chance: 0.075, minRarity: 'epic', luckBoost: 0.55 },
+      { templateId: 'obsidian_grimoire', chance: 0.055, minRarity: 'epic', luckBoost: 0.58 },
+      { templateId: 'obsidian_quiver', chance: 0.055, minRarity: 'epic', luckBoost: 0.58 },
       { templateId: 'caldera_bulwark', chance: 0.06, minRarity: 'epic', luckBoost: 0.6 },
       { templateId: 'caldera_heart_amulet', chance: 0.055, minRarity: 'epic', luckBoost: 0.6 },
-      { templateId: 'caldera_magma_band', chance: 0.055, minRarity: 'epic', luckBoost: 0.65 }
+      { templateId: 'caldera_magma_band', chance: 0.055, minRarity: 'epic', luckBoost: 0.65 },
+      { templateId: 'dawnbreaker_hammer', chance: 0.032, minRarity: 'epic', luckBoost: 0.7 },
+      { templateId: 'bloodreaver_greataxe', chance: 0.032, minRarity: 'epic', luckBoost: 0.7 },
+      { templateId: 'cinderheart_scepter', chance: 0.032, minRarity: 'epic', luckBoost: 0.7 },
+      { templateId: 'permafrost_orb_staff', chance: 0.032, minRarity: 'epic', luckBoost: 0.7 },
+      { templateId: 'deadeye_siegebow', chance: 0.032, minRarity: 'epic', luckBoost: 0.7 },
+      { templateId: 'nightveil_recurve', chance: 0.032, minRarity: 'epic', luckBoost: 0.7 }
     ],
     zoneTags: ['caldera_core']
   },
@@ -1526,7 +1660,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     attackCooldownMs: 1320,
     moveIntervalMs: 1420,
     aggroRange: 5.8,
-    xpReward: 2250,
+    xpReward: 2800,
     goldMin: 480,
     goldMax: 720,
     respawnMs: 0,
@@ -1561,10 +1695,18 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { templateId: 'caldera_sunblade', chance: 0.25, minRarity: 'epic', luckBoost: 0.8 },
       { templateId: 'caldera_emberstaff', chance: 0.25, minRarity: 'epic', luckBoost: 0.8 },
       { templateId: 'caldera_ashbow', chance: 0.25, minRarity: 'epic', luckBoost: 0.8 },
+      { templateId: 'obsidian_grimoire', chance: 0.22, minRarity: 'epic', luckBoost: 0.8 },
+      { templateId: 'obsidian_quiver', chance: 0.22, minRarity: 'epic', luckBoost: 0.8 },
       { templateId: 'caldera_obsidian_helm', chance: 0.22, minRarity: 'epic', luckBoost: 0.8 },
       { templateId: 'caldera_bulwark', chance: 0.22, minRarity: 'epic', luckBoost: 0.85 },
       { templateId: 'caldera_heart_amulet', chance: 0.22, minRarity: 'epic', luckBoost: 0.85 },
-      { templateId: 'caldera_magma_band', chance: 0.22, minRarity: 'mythic', luckBoost: 0.9 }
+      { templateId: 'caldera_magma_band', chance: 0.22, minRarity: 'mythic', luckBoost: 0.9 },
+      { templateId: 'dawnbreaker_hammer', chance: 0.1, minRarity: 'epic', luckBoost: 0.9 },
+      { templateId: 'bloodreaver_greataxe', chance: 0.1, minRarity: 'epic', luckBoost: 0.9 },
+      { templateId: 'cinderheart_scepter', chance: 0.1, minRarity: 'epic', luckBoost: 0.9 },
+      { templateId: 'permafrost_orb_staff', chance: 0.1, minRarity: 'epic', luckBoost: 0.9 },
+      { templateId: 'deadeye_siegebow', chance: 0.1, minRarity: 'epic', luckBoost: 0.9 },
+      { templateId: 'nightveil_recurve', chance: 0.1, minRarity: 'epic', luckBoost: 0.9 }
     ],
     zoneTags: ['obsidian_caldera', 'world_boss']
   }

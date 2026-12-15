@@ -11,8 +11,18 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
   {
     id: 'boss_and_rifts',
     name: 'Bosses & Arcane Rifts',
-    subtitle: 'Signature relics, sets & high-tier drops from Crypt Warden, Archlich & Rifts',
+    subtitle: 'Signature relics, sets & high-tier drops from Crypt Warden, Archlich, Glacier Sovereign & Rifts',
     templateIds: [
+      'briarstalker_hood',
+      'briarstalker_jerkin',
+      'briarstalker_boots',
+      'briarstalker_quiver',
+      'emerald_band',
+      'citadel_broadsword',
+      'citadel_spellstaff',
+      'citadel_recurve',
+      'citadel_breastplate',
+      'citadel_signet',
       'moonlit_claymore',
       'archlich_scepter',
       'eclipse_warbow',
@@ -25,6 +35,8 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'astral_gloves',
       'starlight_pendant',
       'slayer_helm',
+      'slayer_helm_imbued',
+      'slayer_helm_obsidian',
       'imbued_heart_charm'
     ]
   },
@@ -44,7 +56,9 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'willow_log',
       'elderwood_log',
       'grilled_perch',
-      'starlight_salmon_stew'
+      'starlight_salmon_stew',
+      'obsidian_rod',
+      'obsidian_axe'
     ]
   },
   {
@@ -64,7 +78,8 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'mithril_warblade',
       'starlight_runestaff',
       'mithril_recurve_bow',
-      'mithril_bastion_plate'
+      'mithril_bastion_plate',
+      'obsidian_pickaxe'
     ]
   },
   {
@@ -79,6 +94,7 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'scroll_30_dark',
       'scroll_10_legend',
       'valenhold_diary_cape',
+      'heartland_diary_cape',
       'mirrorlake_diary_cape',
       'whisperwood_diary_cape',
       'ironpeak_diary_cape'
@@ -94,6 +110,8 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'emberroot',
       'desert_saffron',
       'frostbloom',
+      'pure_rune_essence',
+      'caldera_rune_essence',
       'elixir_scholar',
       'elixir_frostfury',
       'waystone_rune',
@@ -101,23 +119,42 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'astral_overcharge_rune',
       'raw_oasis_koi',
       'scorpion_fang_blade',
+      'solaris_rod',
+      'dune_recurve',
+      'dune_gauntlets',
+      'scarab_amulet',
+      'sunfire_band',
+      'sunsteel_grimoire',
+      'sunsteel_quiver',
       'sunfire_amulet',
+      'glacier_greatsword',
       'glacier_longstaff',
       'aurora_greatbow',
       'frostcrown_mantle',
+      'frostguard_cuirass',
       'frostguard_helm',
       'frostguard_boots',
-      'frostguard_gauntlets'
+      'frostguard_gauntlets',
+      'glacial_aegis',
+      'frostheart_amulet'
     ]
   },
   {
     id: 'obsidian_caldera_endgame',
     name: 'Obsidian Caldera & Endgame Relics',
-    subtitle: '2nd Job volcanic weaponry, Obsidian Sovereign armor set, Caldera materials & endgame runes',
+    subtitle: '2nd Job volcanic weaponry, Subclass Apex weapons, Caldera materials & endgame runes',
     templateIds: [
       'caldera_sunblade',
       'caldera_emberstaff',
       'caldera_ashbow',
+      'obsidian_grimoire',
+      'obsidian_quiver',
+      'dawnbreaker_hammer',
+      'bloodreaver_greataxe',
+      'cinderheart_scepter',
+      'permafrost_orb_staff',
+      'deadeye_siegebow',
+      'nightveil_recurve',
       'caldera_obsidian_plate',
       'caldera_obsidian_helm',
       'caldera_magma_greaves',
@@ -136,6 +173,35 @@ export const COLLECTION_LOG_CATEGORIES: CollectionLogCategoryDef[] = [
       'frostpeak_diary_cape',
       'caldera_diary_cape'
     ]
+  },
+  {
+    id: 'companions_and_mounts',
+    name: 'Companions & Mounts',
+    subtitle: 'Loyal Sanctuary Pets and Realm Mounts unlocked across your journey',
+    templateIds: [
+      'pet:valen_pup',
+      'pet:wheaten_terrier',
+      'pet:balinese_cat',
+      'pet:orange_cat',
+      'pet:cornish_rex',
+      'pet:silver_heron',
+      'pet:timber_beaver',
+      'pet:quarry_golem',
+      'pet:hearth_fox',
+      'pet:forge_sprite',
+      'pet:dewdrop_frog',
+      'pet:rune_owl',
+      'pet:mini_rift_fiend',
+      'pet:slayer_imp',
+      'mount:meadow_pony',
+      'mount:reef_turtle',
+      'mount:iron_ram',
+      'mount:sand_strider',
+      'mount:frost_stag',
+      'mount:rift_drake',
+      'mount:arena_charger',
+      'mount:magma_drake'
+    ]
   }
 ];
 
@@ -143,8 +209,50 @@ export const ALL_COLLECTION_LOG_IDS: string[] = Array.from(
   new Set(COLLECTION_LOG_CATEGORIES.flatMap((cat) => cat.templateIds))
 );
 
+export interface CollectionLogMilestoneDef {
+  pct: number;
+  label: string;
+  dropLuckBonus: number;
+  goldBonus: number;
+  titleReward: string;
+}
+
+export const COLLECTION_LOG_MILESTONES: CollectionLogMilestoneDef[] = [
+  { pct: 25, label: 'Curator (25%)', dropLuckBonus: 0.05, goldBonus: 0.03, titleReward: 'Relic Seeker' },
+  { pct: 50, label: 'Archivist (50%)', dropLuckBonus: 0.1, goldBonus: 0.06, titleReward: 'Grand Archivist' },
+  { pct: 75, label: 'Lorekeeper (75%)', dropLuckBonus: 0.16, goldBonus: 0.1, titleReward: 'Keeper of Lutik' },
+  { pct: 100, label: 'Completionist (100%)', dropLuckBonus: 0.25, goldBonus: 0.15, titleReward: 'Master of the Codex' }
+];
+
+export function getCollectionLogBonus(
+  player: Pick<PlayerState, 'collectionLog'> & Partial<Pick<PlayerState, 'ownedPets' | 'ownedMounts'>>
+): {
+  discovered: number;
+  total: number;
+  pct: number;
+  dropLuckBonus: number;
+  goldBonus: number;
+  highestMilestone: CollectionLogMilestoneDef | null;
+} {
+  const { discovered, total } = getCollectionLogSummary(player);
+  const pct = total > 0 ? Math.floor((discovered / total) * 100) : 0;
+  let highest: CollectionLogMilestoneDef | null = null;
+  for (const m of COLLECTION_LOG_MILESTONES) {
+    if (pct >= m.pct) highest = m;
+  }
+  return {
+    discovered,
+    total,
+    pct,
+    dropLuckBonus: highest?.dropLuckBonus ?? 0,
+    goldBonus: highest?.goldBonus ?? 0,
+    highestMilestone: highest
+  };
+}
+
 export type DiaryPerkId =
   | 'valenhold_sell_bonus'
+  | 'heartland_frontier_valor'
   | 'mirrorlake_fish_and_hearth'
   | 'whisperwood_double_logs'
   | 'ironpeak_double_bars'
@@ -177,7 +285,7 @@ function completedQuestsCount(player: PlayerState): number {
 }
 
 function uniqueCollectionCount(player: PlayerState): number {
-  return ALL_COLLECTION_LOG_IDS.filter((id) => (player.collectionLog?.[id] ?? 0) > 0).length;
+  return getCollectionLogSummary(player).discovered;
 }
 
 export const ZONE_DIARIES: ZoneDiaryDef[] = [
@@ -209,6 +317,47 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
         label: 'Temper or Scroll 1 piece of gear at Orin’s Forge',
         goal: 1,
         current: (p) => p.diaryStats?.itemsEnhanced ?? 0
+      }
+    ]
+  },
+  {
+    id: 'diary_heartland',
+    zoneId: 'briarwood_thicket',
+    name: 'Heartland Frontier Diary',
+    color: '#84cc16',
+    perkId: 'heartland_frontier_valor',
+    perkLabel: '+6% Combat XP & +8% Monster Gold permanently',
+    rewardGold: 420,
+    rewardXp: 780,
+    rewardCapeTemplateId: 'heartland_diary_cape',
+    tasks: [
+      {
+        id: 'hl_level',
+        label: 'Reach Character Level 12 (1st Job Veteran)',
+        goal: 12,
+        current: (p) => p.level
+      },
+      {
+        id: 'hl_briar_goblin',
+        label: 'Defeat 12 Briarwood or Goblin Outpost monsters',
+        goal: 12,
+        current: (p) =>
+          (p.bestiaryKills?.briar_spider ?? 0) +
+          (p.bestiaryKills?.timber_wolf ?? 0) +
+          (p.bestiaryKills?.moss_troll ?? 0) +
+          (p.bestiaryKills?.goblin_cutthroat ?? 0) +
+          (p.bestiaryKills?.goblin_scout ?? 0)
+      },
+      {
+        id: 'hl_citadel',
+        label: 'Defeat 10 Sunken Catacombs or Ashen Citadel foes',
+        goal: 10,
+        current: (p) =>
+          (p.bestiaryKills?.meadow_skeleton ?? 0) +
+          (p.bestiaryKills?.crypt_skeleton ?? 0) +
+          (p.bestiaryKills?.bone_archer ?? 0) +
+          (p.bestiaryKills?.dread_knight ?? 0) +
+          (p.bestiaryKills?.iron_golem ?? 0)
       }
     ]
   },
@@ -380,7 +529,7 @@ export const ZONE_DIARIES: ZoneDiaryDef[] = [
     name: 'Obsidian Caldera Diary',
     color: '#ef4444',
     perkId: 'caldera_endgame_fortune',
-    perkLabel: '+15% Rare+ Drop Luck & +10% Character XP permanently',
+    perkLabel: '+15% Rare+ Drop Luck, +10% Character XP & unlocks Mythic Magma Drake Mount!',
     rewardGold: 1500,
     rewardXp: 4800,
     rewardCapeTemplateId: 'caldera_diary_cape',
@@ -452,14 +601,29 @@ export function hasDiaryPerk(player: Pick<PlayerState, 'claimedDiaries'>, perkId
   return false;
 }
 
-export function getCollectionLogSummary(player: Pick<PlayerState, 'collectionLog'>): {
+export function isCollectionLogEntryUnlocked(
+  player: Pick<PlayerState, 'collectionLog'> & Partial<Pick<PlayerState, 'ownedPets' | 'ownedMounts'>>,
+  entryId: string
+): boolean {
+  if (entryId.startsWith('pet:')) {
+    const petId = entryId.slice(4);
+    if ((player.ownedPets ?? []).includes(petId as never)) return true;
+  } else if (entryId.startsWith('mount:')) {
+    const mountId = entryId.slice(6);
+    if ((player.ownedMounts ?? []).includes(mountId as never)) return true;
+  }
+  return (player.collectionLog?.[entryId] ?? 0) > 0;
+}
+
+export function getCollectionLogSummary(
+  player: Pick<PlayerState, 'collectionLog'> & Partial<Pick<PlayerState, 'ownedPets' | 'ownedMounts'>>
+): {
   discovered: number;
   total: number;
 } {
-  const log = player.collectionLog ?? {};
   let discovered = 0;
   for (const id of ALL_COLLECTION_LOG_IDS) {
-    if ((log[id] ?? 0) > 0) discovered++;
+    if (isCollectionLogEntryUnlocked(player, id)) discovered++;
   }
   return { discovered, total: ALL_COLLECTION_LOG_IDS.length };
 }

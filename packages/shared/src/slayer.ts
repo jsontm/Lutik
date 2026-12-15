@@ -11,6 +11,7 @@ export interface SlayerTaskPoolEntry {
   maxCount: number;
   xpPerKill: number;
   superiorName: string;
+  isBossTask?: boolean;
 }
 
 export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
@@ -191,6 +192,61 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     superiorName: 'Cinderplate Warden'
   },
   {
+    monsterTemplateId: 'orc_marauder',
+    zoneId: 'ashen_citadel',
+    zoneName: 'Ashen Citadel',
+    minHeroLevel: 12,
+    minSlayerLevel: 4,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 115,
+    superiorName: 'Bloodtusk Warlord'
+  },
+  {
+    monsterTemplateId: 'dread_knight',
+    zoneId: 'ashen_citadel',
+    zoneName: 'Ashen Citadel',
+    minHeroLevel: 13,
+    minSlayerLevel: 4,
+    minCount: 5,
+    maxCount: 9,
+    xpPerKill: 135,
+    superiorName: 'Dread Sovereign'
+  },
+  {
+    monsterTemplateId: 'desert_raider',
+    zoneId: 'sunscorched_dunes',
+    zoneName: 'Sunscorched Dunes',
+    minHeroLevel: 16,
+    minSlayerLevel: 5,
+    minCount: 6,
+    maxCount: 10,
+    xpPerKill: 165,
+    superiorName: 'Sunblade Corsair'
+  },
+  {
+    monsterTemplateId: 'mirage_stalker',
+    zoneId: 'mirage_canyon',
+    zoneName: 'Mirage Canyon',
+    minHeroLevel: 18,
+    minSlayerLevel: 6,
+    minCount: 5,
+    maxCount: 9,
+    xpPerKill: 195,
+    superiorName: 'Phantom Mirage Stalker'
+  },
+  {
+    monsterTemplateId: 'frost_berserker',
+    zoneId: 'frostpeak_summit',
+    zoneName: 'Frostpeak Summit',
+    minHeroLevel: 23,
+    minSlayerLevel: 7,
+    minCount: 5,
+    maxCount: 8,
+    xpPerKill: 245,
+    superiorName: 'Frostfury Jarl'
+  },
+  {
     monsterTemplateId: 'caldera_pyro_acolyte',
     zoneId: 'obsidian_caldera',
     zoneName: 'Obsidian Caldera',
@@ -200,6 +256,54 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
     maxCount: 7,
     xpPerKill: 450,
     superiorName: 'Arch-Pyromancer of Ignis'
+  },
+  {
+    monsterTemplateId: 'caldera_infernal_behemoth',
+    zoneId: 'caldera_core',
+    zoneName: 'Caldera Core',
+    minHeroLevel: 36,
+    minSlayerLevel: 12,
+    minCount: 3,
+    maxCount: 6,
+    xpPerKill: 560,
+    superiorName: 'Abyssal Magma Titan'
+  },
+  // Boss Slayer Contracts (unlocked via boss_slayer perk)
+  {
+    monsterTemplateId: 'pharaoh_archon_boss',
+    zoneId: 'sunscorched_dunes',
+    zoneName: 'Sunlit Temple PQ / Rift',
+    minHeroLevel: 16,
+    minSlayerLevel: 6,
+    minCount: 1,
+    maxCount: 2,
+    xpPerKill: 680,
+    superiorName: 'Solar Pharaoh Archon',
+    isBossTask: true
+  },
+  {
+    monsterTemplateId: 'glacier_sovereign_boss',
+    zoneId: 'frostpeak_summit',
+    zoneName: 'Glacier Citadel PQ / Rift',
+    minHeroLevel: 23,
+    minSlayerLevel: 8,
+    minCount: 1,
+    maxCount: 2,
+    xpPerKill: 1050,
+    superiorName: 'Frostcrown Sovereign',
+    isBossTask: true
+  },
+  {
+    monsterTemplateId: 'obsidian_overlord_boss',
+    zoneId: 'obsidian_caldera',
+    zoneName: 'Obsidian Crucible PQ / Rift',
+    minHeroLevel: 31,
+    minSlayerLevel: 10,
+    minCount: 1,
+    maxCount: 2,
+    xpPerKill: 1650,
+    superiorName: 'Infernal Overlord',
+    isBossTask: true
   }
 ];
 
@@ -209,7 +313,7 @@ export const SLAYER_POOL_BY_MONSTER: Record<string, SlayerTaskPoolEntry> = Objec
 
 export const SLAYER_SKIP_COST = 15;
 export const SLAYER_BLOCK_COST = 30;
-export const SLAYER_MAX_BLOCKS = 3;
+export const SLAYER_MAX_BLOCKS = 4;
 export const SUPERIOR_SPAWN_CHANCE = 0.08;
 export const SUPERIOR_IMBUED_HEART_CHANCE = 0.16;
 export const SLAYER_HELM_DMG_MULT = 1.15;
@@ -247,13 +351,40 @@ export const SLAYER_UNLOCK_DEFS: Record<SlayerUnlockId, SlayerUnlockDef> = {
     badge: '+40% Size • +25% Pts',
     description:
       'Extends newly assigned Slayer tasks by 40% for longer XP hunts and boosts completion Slayer Points by +25%.'
+  },
+  imbued_slayer_helm: {
+    id: 'imbued_slayer_helm',
+    name: 'Imbued Slayer Warhelm',
+    cost: 75,
+    badge: 'Lv.20 • +18% DMG',
+    description:
+      'Forges a Lv.20 Epic Imbued Slayer Warhelm directly into your bag! Boosts Slayer task damage to +18% and +12% Crit Chance with frontier stats.'
+  },
+  obsidian_slayer_helm: {
+    id: 'obsidian_slayer_helm',
+    name: 'Obsidian Sovereign Slayer Helm',
+    cost: 135,
+    badge: 'Lv.32 • +22% DMG',
+    description:
+      'Forges a Lv.32 Mythic Obsidian Sovereign Slayer Helm (counts toward Caldera Sovereign set)! Grants +22% Damage & +14% Crit Chance on Slayer tasks.'
+  },
+  boss_slayer: {
+    id: 'boss_slayer',
+    name: 'Boss Slayer Contracts',
+    cost: 60,
+    badge: 'Boss Tasks • 2× Pts',
+    description:
+      'Unlocks high-reward Dungeon & Rift Boss Slayer assignments (Pharaoh Archon, Glacier Sovereign, Obsidian Overlord) awarding double Slayer Points!'
   }
 };
 
 export const SLAYER_UNLOCK_LIST: SlayerUnlockDef[] = [
   SLAYER_UNLOCK_DEFS.slayer_helm,
   SLAYER_UNLOCK_DEFS.superior_foes,
-  SLAYER_UNLOCK_DEFS.task_extension
+  SLAYER_UNLOCK_DEFS.task_extension,
+  SLAYER_UNLOCK_DEFS.boss_slayer,
+  SLAYER_UNLOCK_DEFS.imbued_slayer_helm,
+  SLAYER_UNLOCK_DEFS.obsidian_slayer_helm
 ];
 
 export const SLAYER_SHOP_STOCK: Array<{ templateId: string; pointCost: number; note: string; requiresUnlock?: SlayerUnlockId }> = [
@@ -262,6 +393,18 @@ export const SLAYER_SHOP_STOCK: Array<{ templateId: string; pointCost: number; n
     pointCost: 35,
     note: 'Epic Helm (+15% DMG & +10% CRIT on Slayer task)',
     requiresUnlock: 'slayer_helm'
+  },
+  {
+    templateId: 'slayer_helm_imbued',
+    pointCost: 70,
+    note: 'Lv.20 Epic Imbued Slayer Helm (+18% DMG & +12% CRIT)',
+    requiresUnlock: 'imbued_slayer_helm'
+  },
+  {
+    templateId: 'slayer_helm_obsidian',
+    pointCost: 130,
+    note: 'Lv.32 Mythic Obsidian Slayer Helm (+22% DMG, Caldera Set)',
+    requiresUnlock: 'obsidian_slayer_helm'
   },
   {
     templateId: 'imbued_heart_charm',
@@ -300,8 +443,8 @@ export const SLAYER_SHOP_STOCK: Array<{ templateId: string; pointCost: number; n
   }
 ];
 
-export function getSlayerTaskPointReward(nextStreak: number, extended = false): number {
-  const base = extended ? 12 : 10;
+export function getSlayerTaskPointReward(nextStreak: number, extended = false, isBossTask = false): number {
+  const base = (extended ? 12 : 10) * (isBossTask ? 2 : 1);
   if (nextStreak > 0 && nextStreak % 10 === 0) return base * 5;
   if (nextStreak > 0 && nextStreak % 5 === 0) return base * 3;
   return base;
@@ -316,12 +459,23 @@ export function isPlayerOnSlayerTaskFor(
   return task.monsterTemplateId === monsterTemplateId && task.killed < task.required;
 }
 
+export function getSlayerHelmBonus(
+  player: Pick<PlayerState, 'slayerTask' | 'equipment'>,
+  monsterTemplateId: string
+): { dmgMult: number; critBonus: number } | null {
+  if (!isPlayerOnSlayerTaskFor(player, monsterTemplateId)) return null;
+  const helmId = player.equipment.helm?.templateId;
+  if (helmId === 'slayer_helm_obsidian') return { dmgMult: 1.22, critBonus: 14 };
+  if (helmId === 'slayer_helm_imbued') return { dmgMult: 1.18, critBonus: 12 };
+  if (helmId === 'slayer_helm') return { dmgMult: SLAYER_HELM_DMG_MULT, critBonus: SLAYER_HELM_CRIT_BONUS };
+  return null;
+}
+
 export function hasSlayerHelmBonus(
   player: Pick<PlayerState, 'slayerTask' | 'equipment'>,
   monsterTemplateId: string
 ): boolean {
-  if (!isPlayerOnSlayerTaskFor(player, monsterTemplateId)) return false;
-  return player.equipment.helm?.templateId === 'slayer_helm';
+  return getSlayerHelmBonus(player, monsterTemplateId) !== null;
 }
 
 export function rollSlayerTask(
@@ -331,36 +485,61 @@ export function rollSlayerTask(
 ): SlayerTaskState {
   const slayerLv = player.skills.slayer?.level ?? 1;
   const blocked = new Set(player.slayerBlockedMonsters ?? []);
+  const hasBossUnlock = Boolean(player.slayerUnlocks?.includes('boss_slayer'));
+
+  const isUnlockedTask = (entry: SlayerTaskPoolEntry) =>
+    (!entry.isBossTask || hasBossUnlock) &&
+    player.level >= entry.minHeroLevel &&
+    slayerLv >= entry.minSlayerLevel;
 
   let eligible = SLAYER_TASK_POOL.filter(
     (entry) =>
-      player.level >= entry.minHeroLevel &&
-      slayerLv >= entry.minSlayerLevel &&
+      isUnlockedTask(entry) &&
       !blocked.has(entry.monsterTemplateId) &&
       entry.monsterTemplateId !== excludeMonsterId
   );
 
   // Fallbacks if user blocked almost everything at low level
   if (eligible.length === 0) {
-    eligible = SLAYER_TASK_POOL.filter(
-      (entry) =>
-        player.level >= entry.minHeroLevel &&
-        slayerLv >= entry.minSlayerLevel &&
-        !blocked.has(entry.monsterTemplateId)
-    );
+    eligible = SLAYER_TASK_POOL.filter((entry) => isUnlockedTask(entry) && !blocked.has(entry.monsterTemplateId));
   }
   if (eligible.length === 0) {
-    eligible = SLAYER_TASK_POOL.filter((entry) => !blocked.has(entry.monsterTemplateId));
+    eligible = SLAYER_TASK_POOL.filter((entry) => !entry.isBossTask && !blocked.has(entry.monsterTemplateId));
   }
   if (eligible.length === 0) {
-    eligible = SLAYER_TASK_POOL;
+    eligible = SLAYER_TASK_POOL.filter((entry) => !entry.isBossTask);
   }
 
-  const pick = eligible[Math.min(eligible.length - 1, Math.floor(rng() * eligible.length))];
+  // Level-bracketed weighted roll: heavily prioritize age-appropriate frontier targets so Lv.30+ heroes
+  // aren't constantly sent back to Lv.1 Slimes!
+  const weighted = eligible.map((entry) => {
+    const monLv = MONSTER_TEMPLATES[entry.monsterTemplateId]?.level ?? entry.minHeroLevel;
+    const belowGap = player.level - monLv;
+    let weight = 1;
+    if (belowGap <= 6) {
+      weight = entry.isBossTask ? 5 : 10;
+    } else if (belowGap <= 12) {
+      weight = 2.5;
+    } else {
+      weight = 0.25;
+    }
+    return { entry, weight };
+  });
+  const totalWeight = weighted.reduce((sum, w) => sum + w.weight, 0);
+  let cursor = rng() * totalWeight;
+  let pick = weighted[weighted.length - 1].entry;
+  for (const w of weighted) {
+    cursor -= w.weight;
+    if (cursor <= 0) {
+      pick = w.entry;
+      break;
+    }
+  }
+
   const span = Math.max(1, pick.maxCount - pick.minCount + 1);
   let required = pick.minCount + Math.floor(rng() * span);
   const extended = Boolean(player.slayerUnlocks?.includes('task_extension'));
-  if (extended) {
+  if (extended && !pick.isBossTask) {
     required = Math.max(required + 3, Math.round(required * 1.4));
   }
   const tpl = MONSTER_TEMPLATES[pick.monsterTemplateId];
@@ -373,6 +552,7 @@ export function rollSlayerTask(
     required,
     killed: 0,
     assignedAt: Date.now(),
-    extended
+    extended,
+    ...(pick.isBossTask ? { isBossTask: true } : {})
   };
 }

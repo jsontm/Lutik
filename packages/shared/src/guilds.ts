@@ -60,10 +60,69 @@ export interface GuildMilestoneDef {
 export const GUILD_MILESTONE_DEFS: GuildMilestoneDef[] = [
   { id: 'guild_slay_25', label: 'Slay 25 Monsters Together', icon: '⚔', stat: 'monstersSlain', goal: 25, guildXpReward: 120 },
   { id: 'guild_slay_150', label: 'Slay 150 Monsters Together', icon: '💀', stat: 'monstersSlain', goal: 150, guildXpReward: 320 },
+  { id: 'guild_slay_500', label: 'Slay 500 Monsters Together', icon: '🔥', stat: 'monstersSlain', goal: 500, guildXpReward: 680 },
   { id: 'guild_gather_20', label: 'Gather 20 Resources Together', icon: '⛏', stat: 'resourcesGathered', goal: 20, guildXpReward: 110 },
   { id: 'guild_gather_100', label: 'Gather 100 Resources Together', icon: '🌲', stat: 'resourcesGathered', goal: 100, guildXpReward: 280 },
-  { id: 'guild_quests_5', label: 'Complete 5 Quests Together', icon: '📜', stat: 'questsCompleted', goal: 5, guildXpReward: 220 }
+  { id: 'guild_gather_400', label: 'Gather 400 Resources Together', icon: '💎', stat: 'resourcesGathered', goal: 400, guildXpReward: 620 },
+  { id: 'guild_quests_5', label: 'Complete 5 Quests Together', icon: '📜', stat: 'questsCompleted', goal: 5, guildXpReward: 220 },
+  { id: 'guild_quests_20', label: 'Complete 20 Quests Together', icon: '👑', stat: 'questsCompleted', goal: 20, guildXpReward: 560 }
 ];
+
+export interface GuildHallUpgradeDef {
+  id: 'alchemy_cauldron' | 'runic_altar' | 'master_forge' | 'war_banner';
+  name: string;
+  costTreasuryGold: number;
+  minGuildLevel: number;
+  summary: string;
+  combatXpBonus?: number;
+  gatherXpBonus?: number;
+  forgeBonus?: number;
+  attackFlat?: number;
+  magicFlat?: number;
+}
+
+export const GUILD_HALL_UPGRADES: GuildHallUpgradeDef[] = [
+  {
+    id: 'alchemy_cauldron',
+    name: 'Guild Alchemy Cauldron',
+    costTreasuryGold: 1200,
+    minGuildLevel: 2,
+    summary: 'Installs a Herblore Cauldron in your Guild Hall & grants all members +6% Skilling XP.',
+    gatherXpBonus: 0.06
+  },
+  {
+    id: 'runic_altar',
+    name: 'Guild Runic Altar',
+    costTreasuryGold: 1800,
+    minGuildLevel: 3,
+    summary: 'Installs a Runecrafting Altar in your Guild Hall & grants all members +8 MAG and +4% Skilling XP.',
+    magicFlat: 8,
+    gatherXpBonus: 0.04
+  },
+  {
+    id: 'master_forge',
+    name: 'Masterwork Guild Forge',
+    costTreasuryGold: 2600,
+    minGuildLevel: 4,
+    summary: 'Upgrades the Guild Hall Forge for +4% global Forge success rate & +8 ATK for all members.',
+    forgeBonus: 0.04,
+    attackFlat: 8
+  },
+  {
+    id: 'war_banner',
+    name: 'Sovereign War Standard',
+    costTreasuryGold: 3800,
+    minGuildLevel: 5,
+    summary: 'Raises a permanent Guild War Standard granting +8% Combat XP & +6 ATK/MAG to every member.',
+    combatXpBonus: 0.08,
+    attackFlat: 6,
+    magicFlat: 6
+  }
+];
+
+export const GUILD_HALL_UPGRADE_MAP = Object.fromEntries(
+  GUILD_HALL_UPGRADES.map((u) => [u.id, u])
+) as Record<GuildHallUpgradeDef['id'], GuildHallUpgradeDef>;
 
 export const GUILD_PERKS: GuildPerkDef[] = [
   {
@@ -166,7 +225,10 @@ export function guildXpForNext(level: number): number {
   return Math.round(250 * Math.pow(Math.max(1, level), 1.45));
 }
 
-export function computeGuildBonuses(guildLevel: number): GuildComputedBonuses {
+export function computeGuildBonuses(
+  guildLevel: number,
+  hallUpgrades?: Array<'alchemy_cauldron' | 'runic_altar' | 'master_forge' | 'war_banner'>
+): GuildComputedBonuses {
   const res: GuildComputedBonuses = {
     combatXpBonus: 0,
     goldDropBonus: 0,
@@ -200,6 +262,17 @@ export function computeGuildBonuses(guildLevel: number): GuildComputedBonuses {
       res.dropLuckBonus += perk.dropLuckBonus ?? 0;
       res.forgeBonus += perk.forgeBonus ?? 0;
       if (perk.unlocksBanner) res.unlocksBanner = true;
+    }
+  }
+  if (Array.isArray(hallUpgrades)) {
+    for (const id of hallUpgrades) {
+      const upg = GUILD_HALL_UPGRADE_MAP[id];
+      if (!upg) continue;
+      res.combatXpBonus += upg.combatXpBonus ?? 0;
+      res.gatherXpBonus += upg.gatherXpBonus ?? 0;
+      res.forgeBonus += upg.forgeBonus ?? 0;
+      res.attackFlat += upg.attackFlat ?? 0;
+      res.magicFlat += upg.magicFlat ?? 0;
     }
   }
   return res;

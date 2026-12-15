@@ -257,6 +257,63 @@ export const PQ_DEFINITIONS: Record<string, PqDefinition> = {
       }
     ]
   },
+  glacier_citadel: {
+    id: 'glacier_citadel',
+    name: 'Glacier Citadel PQ',
+    minLevel: 22,
+    recommendedParty: '2–4 Players',
+    durationMs: 13 * 60 * 1000,
+    mapTemplateId: 'pq_glacier_citadel',
+    description:
+      'High-alpine fortress trial (Lv.22+): shatter the Frostfang Guard, attune 3 Glacial Obelisks, vanquish the Glacier Sovereign, and plunder the 45s Vault!',
+    rewardXp: 2450,
+    rewardGold: 1080,
+    rewardStones: 9,
+    rewardTokens: 11,
+    guaranteedMinRarity: 'epic',
+    stages: [
+      {
+        title: 'Stage 1: Frostfang Vanguard',
+        objectiveText: 'Defeat 7 Glacial Defenders to unseal the frozen keep',
+        kind: 'kill_count',
+        goal: 7,
+        spawns: [
+          { templateId: 'frost_yeti', x: 5, y: 11 },
+          { templateId: 'frost_yeti', x: 17, y: 11 },
+          { templateId: 'frost_berserker', x: 8, y: 10 },
+          { templateId: 'frost_berserker', x: 14, y: 10 },
+          { templateId: 'glacier_wyrm', x: 11, y: 8 },
+          { templateId: 'rime_knight', x: 7, y: 7 },
+          { templateId: 'rime_knight', x: 15, y: 7 },
+          { templateId: 'frost_berserker', x: 11, y: 5 }
+        ]
+      },
+      {
+        title: 'Stage 2: Glacial Obelisks',
+        objectiveText: 'Attune all 3 Glacial Obelisks while surviving Frost Wyrm volleys',
+        kind: 'activate_obelisks',
+        goal: 3,
+        spawns: [
+          { templateId: 'frost_berserker', x: 5, y: 6 },
+          { templateId: 'frost_berserker', x: 17, y: 6 },
+          { templateId: 'glacier_wyrm', x: 8, y: 9 },
+          { templateId: 'rime_knight', x: 14, y: 9 }
+        ]
+      },
+      {
+        title: 'Stage 3: Throne of Frost',
+        objectiveText: 'Defeat the Glacier Sovereign (interrupt Glacial Cataclysm!) to unlock the Bonus Room',
+        kind: 'defeat_boss',
+        goal: 1,
+        spawns: [
+          { templateId: 'glacier_sovereign_boss', x: 11, y: 5 },
+          { templateId: 'frost_berserker', x: 7, y: 6 },
+          { templateId: 'rime_knight', x: 15, y: 6 },
+          { templateId: 'glacier_wyrm', x: 11, y: 9 }
+        ]
+      }
+    ]
+  },
   obsidian_crucible: {
     id: 'obsidian_crucible',
     name: 'Obsidian Crucible PQ',

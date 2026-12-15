@@ -20,6 +20,7 @@ import {
   distanceToPortal,
   ensureDailyBountiesState,
   evaluateDiaryProgress,
+  scaleDailyBountyReward,
   findFacingTargetMonster,
   findPath,
   FIRST_JOB_UNLOCK_LEVEL,
@@ -1806,7 +1807,7 @@ describe('Lutik MMORPG Core Systems', () => {
 
   it('supports OSRS-style red/yellow/green quests unlocking first Fishing Pole, first Woodcutting Axe, tool shops, and the sealed Starlight Cove zone', async () => {
     expect(QUEST_LIST.length).toBeGreaterThanOrEqual(14);
-    expect(TOTAL_QUEST_POINTS).toBe(27);
+    expect(TOTAL_QUEST_POINTS).toBe(40);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.map.isSafeZone).toBe(true);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.spawns.length).toBe(0);
 
@@ -1818,8 +1819,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.skills.melee.level = 30;
     hero.gold = 500;
 
-    // 1. All quests start red ('not_started'), 0/27 QP, and Fishing Poles / Axes are locked from purchase!
-    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 0, total: 27, completedCount: 0, inProgressCount: 0 });
+    // 1. All quests start red ('not_started'), 0/40 QP, and Fishing Poles / Axes are locked from purchase!
+    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 0, total: 40, completedCount: 0, inProgressCount: 0 });
     expect(getQuestStatus(hero, 'quest_line_and_lure')).toBe('not_started');
     expect(getQuestStatus(hero, 'quest_woodsmans_edge')).toBe('not_started');
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('not_started');
@@ -1828,7 +1829,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hasQuestUnlock(hero, 'zone_starlight_cove')).toBe(false);
     expect(getNpcQuestMarker(hero, 'npc_angler')).toBe('available');
     expect(getNpcQuestMarker(hero, 'npc_woodsman')).toBe('available');
-    expect(getNpcQuestMarker(hero, 'npc_healer')).toBeNull(); // prereqs not yet met!
+    expect(getNpcQuestMarker({ ...hero, level: 4 }, 'npc_healer')).toBeNull(); // Starlight Cove & Lv.7 Catacombs prereqs not yet met!
 
     // Attempting to buy a Fishing Pole or Axe before completing quests is blocked!
     msgs.length = 0;
@@ -2102,7 +2103,7 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('completed');
     expect(hasQuestUnlock(hero, 'zone_starlight_cove')).toBe(true);
-    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 4, total: 27, completedCount: 3, totalCount: 14 });
+    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 4, total: 40, completedCount: 3, totalCount: 20 });
 
     // Enter Mirrorlake Shores and step through the newly unlocked Starlight Cove portal!
     hero.x = 1;
@@ -2787,8 +2788,8 @@ describe('Lutik MMORPG Core Systems', () => {
   });
 
   it('tracks OSRS Collection Log entries and rewards Zone Achievement Diaries with Capes & permanent passive perks', async () => {
-    expect(COLLECTION_LOG_CATEGORIES.length).toBe(6);
-    expect(ZONE_DIARIES.length).toBe(7);
+    expect(COLLECTION_LOG_CATEGORIES.length).toBe(7);
+    expect(ZONE_DIARIES.length).toBe(8);
 
     const store = new MemoryCharacterStore();
     // rng=0.1 triggers the 20% Ironpeak Diary Double Ingot perk!
@@ -3237,8 +3238,16 @@ describe('Lutik MMORPG Core Systems', () => {
 
     // Before specialization, Wizard only sees base Wizard spells (no pyro/cryo exclusives)
     expect(getSpellsForClass('wizard').some((s) => s.id === 'pyro_inferno_meteor')).toBe(false);
-    expect(getSubClassSpells('pyromancer').map((s) => s.id)).toEqual(['pyro_inferno_meteor', 'pyro_flame_aura']);
-    expect(getSubClassSpells('cryomancer').map((s) => s.id)).toEqual(['cryo_glacial_blizzard', 'cryo_frost_armor']);
+    expect(getSubClassSpells('pyromancer').map((s) => s.id)).toEqual([
+      'pyro_inferno_meteor',
+      'pyro_flame_aura',
+      'pyro_cinder_nova'
+    ]);
+    expect(getSubClassSpells('cryomancer').map((s) => s.id)).toEqual([
+      'cryo_glacial_blizzard',
+      'cryo_frost_armor',
+      'cryo_shatter_lance'
+    ]);
 
     // 1. Advance PyroWizard to Fire Mage (pyromancer) -> auto-binds Inferno Meteor & Blazing Mantle!
     world.handleMessage(fireWiz.id, { type: 'choose_subclass', subClass: 'pyromancer' }, 1000);
@@ -3392,6 +3401,9 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.y = vex.y + 1;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_npc', npcId: 'npc_slayer' }, 1000);
+    if (msgs.some((m) => m.type === 'npc_dialogue')) {
+      world.handleMessage(hero.id, { type: 'quest_dialogue_action', npcId: 'npc_slayer', action: 'open_service' }, 1010);
+    }
     expect(msgs.some((m) => m.type === 'npc_open' && m.npc.id === 'npc_slayer')).toBe(true);
 
     // 2. Request a Slayer Task -> assigns Emerald Slime with rng=0.02
@@ -4017,7 +4029,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const world = new GameWorld(store, () => 0.4);
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('StoryChamp', 'knight', (m) => msgs.push(m));
-    hero.level = 12;
+    hero.level = 22;
     hero.skills.melee.level = 45;
 
     // 1. Accept Story Ch.1 ("Sands of the Compass") from Lyra the Gatekeeper in Valenhold
@@ -4237,8 +4249,8 @@ describe('Lutik MMORPG Core Systems', () => {
 
     expect(alpha.gold).toBeGreaterThan(goldABefore);
     expect(beta.gold).toBeGreaterThan(goldBBefore);
-    expect(alpha.ownedMounts).toContain('frost_stag');
-    expect(beta.ownedMounts).toContain('frost_stag');
+    expect(alpha.ownedMounts).toContain(WORLD_BOSS_ROTATION[0].signatureMountId);
+    expect(beta.ownedMounts).toContain(WORLD_BOSS_ROTATION[0].signatureMountId);
     expect(Object.keys(alpha.collectionLog ?? {}).length).toBeGreaterThan(0);
     expect(Object.keys(beta.collectionLog ?? {}).length).toBeGreaterThan(0);
 
@@ -4829,7 +4841,12 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(hero.id, { type: 'claim_bounty_bonus' }, baseNow + 2100);
     expect(hero.dailyBounties?.bonusClaimed).toBe(true);
     expect(hero.dailyBounties?.streak).toBe(1);
-    expect(hero.gold).toBe(goldBeforeChest + DAILY_BOUNTY_BONUS_REWARD.gold);
+    const expectedBonusGold = scaleDailyBountyReward(
+      DAILY_BOUNTY_BONUS_REWARD.gold,
+      DAILY_BOUNTY_BONUS_REWARD.xp,
+      hero.level
+    ).gold;
+    expect(hero.gold).toBe(goldBeforeChest + expectedBonusGold);
     expect(
       hero.inventory.find((i) => i.templateId === 'starlight_stone')?.quantity ?? 0
     ).toBeGreaterThanOrEqual(DAILY_BOUNTY_BONUS_REWARD.starlightStones);
@@ -5945,8 +5962,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(bow1st.length).toBeGreaterThanOrEqual(5);
     expect(bow1st.every((s) => s.jobTier === 1 && s.unlockLevel >= FIRST_JOB_UNLOCK_LEVEL)).toBe(true);
     const bow2ndAll = getSecondJobSpellsForClass('ranger', null);
-    expect(bow2ndAll.length).toBe(4); // Previews both Marksman (2) & Shadow Warden (2) before choosing!
-    expect(bow2ndAll.every((s) => s.jobTier === 2 && s.unlockLevel === SUBCLASS_UNLOCK_LEVEL)).toBe(true);
+    expect(bow2ndAll.length).toBe(6); // Previews both Marksman (3) & Shadow Warden (3) before choosing!
+    expect(bow2ndAll.every((s) => s.jobTier === 2 && s.unlockLevel >= SUBCLASS_UNLOCK_LEVEL)).toBe(true);
   });
 
   it('provides OSRS-style Skill Unlock Guides for Fishing (rods, areas, catches) and all 12 skills sorted by level', () => {
@@ -5959,9 +5976,10 @@ describe('Lutik MMORPG Core Systems', () => {
       'wooden_fishing_pole',
       'riverwood_rod',
       'starlight_rod',
-      'starlight_fishing_rod'
+      'starlight_fishing_rod',
+      'obsidian_rod'
     ]);
-    expect(rods.map((r) => r.level)).toEqual([1, 3, 6, 8]);
+    expect(rods.map((r) => r.level)).toEqual([1, 3, 6, 8, 10]);
 
     const areas = fishing.entries.filter((e) => e.category === 'areas');
     expect(areas.length).toBeGreaterThanOrEqual(5);

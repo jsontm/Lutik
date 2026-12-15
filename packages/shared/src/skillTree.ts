@@ -142,7 +142,7 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     perks: [
       '+25% Shield & +20% Heal Power',
       '+12 DEF, +65 Max HP & Holy Aura (+6 HP/2s)',
-      'Exclusive Abilities: Smite & Sanctuary'
+      'Exclusive Abilities: Smite, Sanctuary & Purify (Lv.34)'
     ],
     bonuses: {
       shieldPowerPct: 0.25,
@@ -163,7 +163,7 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     perks: [
       '+22% Attack Power & +12% Crit (+25% Crit Dmg)',
       '+10% Attack Speed & +8% Move Speed',
-      'Exclusive Abilities: Frenzy & Whirl'
+      'Exclusive Abilities: Frenzy, Whirl & Rend (Lv.34)'
     ],
     bonuses: {
       attackPct: 0.22,
@@ -184,7 +184,7 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     perks: [
       '+22% Magic Power & +12% Crit (+25% Crit Dmg)',
       '-10% All Ability Cooldowns',
-      'Exclusive Abilities: Meteor & Mantle'
+      'Exclusive Abilities: Meteor, Mantle & Nova (Lv.34)'
     ],
     bonuses: {
       magicPct: 0.22,
@@ -204,7 +204,7 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     perks: [
       '+16% Magic Power, +100 Max MP & +25% Shield Power',
       '+12 DEF, -15% Cooldowns & +0.4 AoE Radius',
-      'Exclusive Abilities: Blizzard & Glacier'
+      'Exclusive Abilities: Blizzard, Glacier & Lance (Lv.34)'
     ],
     bonuses: {
       magicPct: 0.16,
@@ -226,7 +226,7 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     perks: [
       '+1.6 Tile Attack Range & +18% Attack Power',
       '+14% Crit Chance & +30% Crit Dmg',
-      'Exclusive Abilities: Snipe & Sharp Eye (Party)'
+      'Exclusive Abilities: Snipe, Sharp Eye & Mark (Lv.34)'
     ],
     bonuses: {
       attackRangeBonus: 1.6,
@@ -246,7 +246,7 @@ export const SUBCLASS_DEFS: Record<SubClassId, SubClassDef> = {
     perks: [
       '+12% Move Speed, +14% Atk Speed & -14% Cooldowns',
       '+80 Max HP & 10% Life Leech on Crits',
-      'Exclusive Abilities: Barrage & Veil'
+      'Exclusive Abilities: Barrage, Veil & Snare (Lv.34)'
     ],
     bonuses: {
       moveSpeedBonus: 0.12,
@@ -302,21 +302,27 @@ export const SKILL_BRANCHES: SkillBranchMeta[] = [
   { id: 'rg_haste', classId: 'ranger', jobTier: 1, unlockLevel: 17, name: 'Haste', accent: '#34d399', spellId: 'ranger_wind_haste' },
   { id: 'rg_focus', classId: 'ranger', jobTier: 1, unlockLevel: 20, name: 'Focus', accent: '#2dd4bf', spellId: 'ranger_shadowstep' },
 
-  // ==================== 2ND JOB (Lv.30+ • 2 × 7 pts = 14 pts per specialization) ====================
+  // ==================== 2ND JOB (Lv.30–40 • 3 × 7 pts = 21 pts per specialization) ====================
   { id: 'pld_smite', classId: 'knight', jobTier: 2, requiredSubClass: 'paladin', unlockLevel: 30, name: 'Smite', accent: '#fef08a', spellId: 'paladin_holy_smite' },
   { id: 'pld_aegis', classId: 'knight', jobTier: 2, requiredSubClass: 'paladin', unlockLevel: 30, name: 'Sanctuary', accent: '#fde047', spellId: 'paladin_divine_aegis' },
+  { id: 'pld_purify', classId: 'knight', jobTier: 2, requiredSubClass: 'paladin', unlockLevel: 34, name: 'Purify', accent: '#fef9c3', spellId: 'paladin_aegis_consecration' },
   { id: 'bsk_bloodlust', classId: 'knight', jobTier: 2, requiredSubClass: 'berserker', unlockLevel: 30, name: 'Frenzy', accent: '#ef4444', spellId: 'berserker_bloodlust' },
   { id: 'bsk_whirl', classId: 'knight', jobTier: 2, requiredSubClass: 'berserker', unlockLevel: 30, name: 'Whirl', accent: '#f87171', spellId: 'berserker_whirlwind' },
+  { id: 'bsk_rend', classId: 'knight', jobTier: 2, requiredSubClass: 'berserker', unlockLevel: 34, name: 'Rend', accent: '#dc2626', spellId: 'berserker_crimson_rend' },
 
   { id: 'pyro_meteor', classId: 'wizard', jobTier: 2, requiredSubClass: 'pyromancer', unlockLevel: 30, name: 'Meteor', accent: '#ff6b2b', spellId: 'pyro_inferno_meteor' },
   { id: 'pyro_mantle', classId: 'wizard', jobTier: 2, requiredSubClass: 'pyromancer', unlockLevel: 30, name: 'Mantle', accent: '#fb923c', spellId: 'pyro_flame_aura' },
+  { id: 'pyro_nova', classId: 'wizard', jobTier: 2, requiredSubClass: 'pyromancer', unlockLevel: 34, name: 'Nova', accent: '#f97316', spellId: 'pyro_cinder_nova' },
   { id: 'cryo_blizzard', classId: 'wizard', jobTier: 2, requiredSubClass: 'cryomancer', unlockLevel: 30, name: 'Blizzard', accent: '#38bdf8', spellId: 'cryo_glacial_blizzard' },
   { id: 'cryo_armor', classId: 'wizard', jobTier: 2, requiredSubClass: 'cryomancer', unlockLevel: 30, name: 'Glacier', accent: '#7dd3fc', spellId: 'cryo_frost_armor' },
+  { id: 'cryo_lance', classId: 'wizard', jobTier: 2, requiredSubClass: 'cryomancer', unlockLevel: 34, name: 'Lance', accent: '#bae6fd', spellId: 'cryo_shatter_lance' },
 
   { id: 'snp_deadeye', classId: 'ranger', jobTier: 2, requiredSubClass: 'sniper', unlockLevel: 30, name: 'Snipe', accent: '#bef264', spellId: 'sniper_deadeye_shot' },
   { id: 'snp_eyes', classId: 'ranger', jobTier: 2, requiredSubClass: 'sniper', unlockLevel: 30, name: 'Sharp Eye', accent: '#a3e635', spellId: 'sniper_eagle_eye' },
+  { id: 'snp_mark', classId: 'ranger', jobTier: 2, requiredSubClass: 'sniper', unlockLevel: 34, name: 'Mark', accent: '#d9f99d', spellId: 'sniper_marked_barrage' },
   { id: 'wrd_barrage', classId: 'ranger', jobTier: 2, requiredSubClass: 'warden', unlockLevel: 30, name: 'Barrage', accent: '#2dd4bf', spellId: 'warden_venom_barrage' },
-  { id: 'wrd_veil', classId: 'ranger', jobTier: 2, requiredSubClass: 'warden', unlockLevel: 30, name: 'Veil', accent: '#14b8a6', spellId: 'warden_shadow_veil' }
+  { id: 'wrd_veil', classId: 'ranger', jobTier: 2, requiredSubClass: 'warden', unlockLevel: 30, name: 'Veil', accent: '#14b8a6', spellId: 'warden_shadow_veil' },
+  { id: 'wrd_snare', classId: 'ranger', jobTier: 2, requiredSubClass: 'warden', unlockLevel: 34, name: 'Snare', accent: '#10b981', spellId: 'warden_eclipse_snare' }
 ];
 
 export const SKILL_BRANCH_MAP: Record<string, SkillBranchMeta> = Object.fromEntries(
@@ -2324,6 +2330,336 @@ export const SKILL_TREE_NODES: SkillNodeDef[] = [
     maxRank: 2,
     reqBranchPoints: 2,
     description: 'Passive: +5% Move Speed and +5% Life Leech on Crits per rank.'
+  },
+
+  // Paladin (Lv.34) — Purify (Consecration Cleanse)
+  {
+    id: 'pld_purify_mastery',
+    classId: 'knight',
+    branchId: 'pld_purify',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Purify',
+    icon: 'cross',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'paladin_aegis_consecration',
+    description: '+15% Purify heal & ward power and -6% cooldown per rank.'
+  },
+  {
+    id: 'pld_mut_purify_radiance',
+    classId: 'knight',
+    branchId: 'pld_purify',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Radiance',
+    icon: 'shield_circle',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'pld_purify_mut',
+    spellId: 'paladin_aegis_consecration',
+    description: 'Rune: Purify also shields nearby party allies within 6.5 tiles and grants 4s Purity Ward.'
+  },
+  {
+    id: 'pld_mut_purify_rebuke',
+    classId: 'knight',
+    branchId: 'pld_purify',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Rebuke',
+    icon: 'sword',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'pld_purify_mut',
+    spellId: 'paladin_aegis_consecration',
+    description: 'Rune: Casting Purify unleashes a 170% ATK holy shockwave knocking back nearby enemies.'
+  },
+  {
+    id: 'pld_pass_vanguard',
+    classId: 'knight',
+    branchId: 'pld_purify',
+    tier: 2,
+    kind: 'passive',
+    name: 'Vanguard',
+    icon: 'shield',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +10 Defense, +10% Shield Power, and +50 Max HP per rank.'
+  },
+
+  // Berserker (Lv.34) — Crimson Rend
+  {
+    id: 'bsk_rend_mastery',
+    classId: 'knight',
+    branchId: 'bsk_rend',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Rend',
+    icon: 'sword',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'berserker_crimson_rend',
+    description: '+14% Rend damage & bleed potency and -5% cooldown per rank.'
+  },
+  {
+    id: 'bsk_mut_rend_artery',
+    classId: 'knight',
+    branchId: 'bsk_rend',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Artery',
+    icon: 'flame_aura',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'bsk_rend_mut',
+    spellId: 'berserker_crimson_rend',
+    description: 'Rune: Rend extends Bleed to 9s and grants +15% Crit Chance against bleeding enemies.'
+  },
+  {
+    id: 'bsk_mut_rend_siphon',
+    classId: 'knight',
+    branchId: 'bsk_rend',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Reave',
+    icon: 'cleave',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'bsk_rend_mut',
+    spellId: 'berserker_crimson_rend',
+    description: 'Rune: Each enemy hit by Rend restores 6% Max HP and trims Whirl cooldown by 1.2s.'
+  },
+  {
+    id: 'bsk_pass_butcher',
+    classId: 'knight',
+    branchId: 'bsk_rend',
+    tier: 2,
+    kind: 'passive',
+    name: 'Butcher',
+    icon: 'sword',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +12 Attack Power and +5% Life Leech on Crits per rank.'
+  },
+
+  // Fire Mage (Lv.34) — Cinder Nova
+  {
+    id: 'pyro_nova_mastery',
+    classId: 'wizard',
+    branchId: 'pyro_nova',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Nova',
+    icon: 'flame_aura',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'pyro_cinder_nova',
+    description: '+14% Nova damage & burn blast and -5% cooldown per rank.'
+  },
+  {
+    id: 'pyro_mut_nova_sunburst',
+    classId: 'wizard',
+    branchId: 'pyro_nova',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Sunburst',
+    icon: 'meteor',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'pyro_nova_mut',
+    spellId: 'pyro_cinder_nova',
+    description: 'Rune: Expands Nova blast radius by +1.0 tile and boosts Crit Chance by +20%.'
+  },
+  {
+    id: 'pyro_mut_nova_wildfire',
+    classId: 'wizard',
+    branchId: 'pyro_nova',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Wildfire',
+    icon: 'flame_aura',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'pyro_nova_mut',
+    spellId: 'pyro_cinder_nova',
+    description: 'Rune: Casting Nova restores +22 MP and trims Meteor cooldown by 2.0s.'
+  },
+  {
+    id: 'pyro_pass_inferno',
+    classId: 'wizard',
+    branchId: 'pyro_nova',
+    tier: 2,
+    kind: 'passive',
+    name: 'Inferno',
+    icon: 'meteor',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +12 Magic Power and +14% Crit Damage per rank.'
+  },
+
+  // Ice Mage (Lv.34) — Shatter Lance
+  {
+    id: 'cryo_lance_mastery',
+    classId: 'wizard',
+    branchId: 'cryo_lance',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Lance',
+    icon: 'bolt',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'cryo_shatter_lance',
+    description: '+14% Lance damage and -6% cooldown per rank.'
+  },
+  {
+    id: 'cryo_mut_lance_split',
+    classId: 'wizard',
+    branchId: 'cryo_lance',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Splinter',
+    icon: 'frost',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'cryo_lance_mut',
+    spellId: 'cryo_shatter_lance',
+    description: 'Rune: Shattering a Chilled enemy bursts frost shrapnel in a 2.4-tile radius.'
+  },
+  {
+    id: 'cryo_mut_lance_permafrost',
+    classId: 'wizard',
+    branchId: 'cryo_lance',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Rime',
+    icon: 'frost_armor',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'cryo_lance_mut',
+    spellId: 'cryo_shatter_lance',
+    description: 'Rune: Lance always inflicts Chill and weaves a +45 HP Frost Ward on hit.'
+  },
+  {
+    id: 'cryo_pass_permafrost',
+    classId: 'wizard',
+    branchId: 'cryo_lance',
+    tier: 2,
+    kind: 'passive',
+    name: 'Rimecore',
+    icon: 'frost',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +11 Magic Power and -5% All Ability Cooldowns per rank.'
+  },
+
+  // Marksman (Lv.34) — Hunter's Mark Shot
+  {
+    id: 'snp_mark_mastery',
+    classId: 'ranger',
+    branchId: 'snp_mark',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Mark',
+    icon: 'hawk_eye',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'sniper_marked_barrage',
+    description: '+14% Mark damage & +1s Exposed duration, -5% cooldown per rank.'
+  },
+  {
+    id: 'snp_mut_mark_pierce',
+    classId: 'ranger',
+    branchId: 'snp_mark',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Lineup',
+    icon: 'arrow',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'snp_mark_mut',
+    spellId: 'sniper_marked_barrage',
+    description: 'Rune: Mark pierces straight through all enemies in a line, Exposing every target hit.'
+  },
+  {
+    id: 'snp_mut_mark_execute',
+    classId: 'ranger',
+    branchId: 'snp_mark',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Finisher',
+    icon: 'bow',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'snp_mark_mut',
+    spellId: 'sniper_marked_barrage',
+    description: 'Rune: Mark deals +35% bonus damage to enemies below 45% HP and trims Snipe CD by 2s.'
+  },
+  {
+    id: 'snp_pass_bulls',
+    classId: 'ranger',
+    branchId: 'snp_mark',
+    tier: 2,
+    kind: 'passive',
+    name: 'Bullseye',
+    icon: 'hawk_eye',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +11 Attack Power and +6% Crit Chance per rank.'
+  },
+
+  // Shadow Warden (Lv.34) — Eclipse Snare
+  {
+    id: 'wrd_snare_mastery',
+    classId: 'ranger',
+    branchId: 'wrd_snare',
+    tier: 0,
+    kind: 'mastery',
+    name: 'Snare',
+    icon: 'leaf',
+    maxRank: 4,
+    reqBranchPoints: 0,
+    spellId: 'warden_eclipse_snare',
+    description: '+14% Snare damage & venom potency and -5% cooldown per rank.'
+  },
+  {
+    id: 'wrd_mut_snare_bloom',
+    classId: 'ranger',
+    branchId: 'wrd_snare',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Bramble',
+    icon: 'leaf',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'wrd_snare_mut',
+    spellId: 'warden_eclipse_snare',
+    description: 'Rune: Expands Snare radius by +1.0 tile and heals you for +40 HP per cast.'
+  },
+  {
+    id: 'wrd_mut_snare_night',
+    classId: 'ranger',
+    branchId: 'wrd_snare',
+    tier: 1,
+    kind: 'mutator',
+    name: 'Nightfall',
+    icon: 'volley',
+    maxRank: 1,
+    reqBranchPoints: 1,
+    exclusiveGroup: 'wrd_snare_mut',
+    spellId: 'warden_eclipse_snare',
+    description: 'Rune: Snare also Exposes caught foes for 5s and trims Barrage cooldown by 2.0s.'
+  },
+  {
+    id: 'wrd_pass_eclipse',
+    classId: 'ranger',
+    branchId: 'wrd_snare',
+    tier: 2,
+    kind: 'passive',
+    name: 'Eclipse',
+    icon: 'feather',
+    maxRank: 2,
+    reqBranchPoints: 2,
+    description: 'Passive: +10 Attack Power and -5% All Ability Cooldowns per rank.'
   }
 ];
 
@@ -2829,6 +3165,37 @@ export function computeTalentModifiers(
   if (wrdStalker > 0) {
     mods.moveSpeedBonus += wrdStalker * 0.05;
     mods.lifeLeechOnCrit += wrdStalker * 0.05;
+  }
+  const pldVanguard = getSkillRank(player, 'pld_pass_vanguard');
+  if (pldVanguard > 0) {
+    mods.defenseFlat += pldVanguard * 10;
+    mods.shieldPowerPct += pldVanguard * 0.1;
+    mods.maxHpFlat += pldVanguard * 50;
+  }
+  const bskButcher = getSkillRank(player, 'bsk_pass_butcher');
+  if (bskButcher > 0) {
+    mods.attackFlat += bskButcher * 12;
+    mods.lifeLeechOnCrit += bskButcher * 0.05;
+  }
+  const pyroInferno = getSkillRank(player, 'pyro_pass_inferno');
+  if (pyroInferno > 0) {
+    mods.magicFlat += pyroInferno * 12;
+    mods.critDamageBonus += pyroInferno * 0.14;
+  }
+  const cryoPermafrost = getSkillRank(player, 'cryo_pass_permafrost');
+  if (cryoPermafrost > 0) {
+    mods.magicFlat += cryoPermafrost * 11;
+    mods.cooldownReduction += cryoPermafrost * 0.05;
+  }
+  const snpBulls = getSkillRank(player, 'snp_pass_bulls');
+  if (snpBulls > 0) {
+    mods.attackFlat += snpBulls * 11;
+    mods.critFlat += snpBulls * 6;
+  }
+  const wrdEclipse = getSkillRank(player, 'wrd_pass_eclipse');
+  if (wrdEclipse > 0) {
+    mods.attackFlat += wrdEclipse * 10;
+    mods.cooldownReduction += wrdEclipse * 0.05;
   }
 
   // 2nd Job Advancement bonuses

@@ -17,7 +17,12 @@ export interface RiftTierConfig {
   rewardStones: number;
   timeLimitMs: number;
   themeFloor: 'floor_crypt' | 'floor_sanctum' | 'sand' | 'snow' | 'lava_crack';
-  bossTemplateId: 'crypt_warden_boss' | 'abyssal_archlich_boss' | 'pharaoh_archon_boss' | 'obsidian_overlord_boss';
+  bossTemplateId:
+    | 'crypt_warden_boss'
+    | 'abyssal_archlich_boss'
+    | 'pharaoh_archon_boss'
+    | 'glacier_sovereign_boss'
+    | 'obsidian_overlord_boss';
   mobPool: string[];
 }
 
@@ -163,7 +168,7 @@ export const RIFT_TIERS: RiftTierConfig[] = [
     rewardStones: 16,
     timeLimitMs: 13 * 60 * 1000,
     themeFloor: 'snow',
-    bossTemplateId: 'pharaoh_archon_boss',
+    bossTemplateId: 'glacier_sovereign_boss',
     mobPool: ['frost_yeti', 'frost_berserker', 'glacier_wyrm', 'rime_knight']
   },
   {

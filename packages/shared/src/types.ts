@@ -29,7 +29,9 @@ export type SetBonusId =
   | 'frostguard_regalia'
   | 'caldera_sovereign'
   | 'ironpeak_artisan'
-  | 'mystic_artisan';
+  | 'mystic_artisan'
+  | 'briarstalker'
+  | 'sunscorched_nomad';
 
 export type LegendaryAspectId =
   | 'aspect_counter_wave'
@@ -37,7 +39,13 @@ export type LegendaryAspectId =
   | 'aspect_venom_crits'
   | 'aspect_vampiric_edge'
   | 'aspect_arcane_echo'
-  | 'aspect_swift_slayer';
+  | 'aspect_swift_slayer'
+  | 'aspect_siphon_ward'
+  | 'aspect_thermal_echo'
+  | 'aspect_hemorrhage'
+  | 'aspect_sanctuary_aegis'
+  | 'aspect_venom_bloom'
+  | 'aspect_deadeye_surge';
 
 export type EliteAffixId = 'molten' | 'vampiric' | 'haste' | 'shielded' | 'mortar';
 
@@ -123,6 +131,7 @@ export interface ItemTemplate {
   kind: ItemKind;
   slot?: EquipSlot;
   classRestriction?: ClassId;
+  subClassRestriction?: SubClassId;
   minLevel: number;
   reqStats?: Partial<CoreStatAllocation>;
   setId?: SetBonusId;
@@ -220,7 +229,10 @@ export type MiniWorldEventId =
   | 'golden_shoal'
   | 'wild_herb_bloom'
   | 'ancient_timberfall'
-  | 'leyline_surge';
+  | 'leyline_surge'
+  | 'desert_oasis_bloom'
+  | 'obsidian_vein_eruption'
+  | 'frontier_bounty_surge';
 
 export interface MiniWorldEventStatus {
   id: MiniWorldEventId;
@@ -229,7 +241,7 @@ export interface MiniWorldEventStatus {
   description: string;
   zoneId: string;
   zoneName: string;
-  skill: ActiveSkillKind;
+  skill: ActiveSkillKind | 'combat';
   bonusXpPct: number; // e.g. 100 = +100% (2x XP)
   doubleYieldChance: number; // 0..1
   accentColor: string;
@@ -244,6 +256,8 @@ export type DailyBountyMetric =
   | 'slay_monsters'
   | 'slay_frontier'
   | 'trial_waves'
+  | 'slayer_tasks'
+  | 'dungeon_clears'
   | 'gather_fish'
   | 'gather_ore'
   | 'gather_logs'
@@ -294,7 +308,13 @@ export interface PlayerSkills {
   runecrafting: SkillProgress;
 }
 
-export type SlayerUnlockId = 'slayer_helm' | 'superior_foes' | 'task_extension';
+export type SlayerUnlockId =
+  | 'slayer_helm'
+  | 'superior_foes'
+  | 'task_extension'
+  | 'imbued_slayer_helm'
+  | 'obsidian_slayer_helm'
+  | 'boss_slayer';
 
 export interface SlayerTaskState {
   monsterTemplateId: string;
@@ -305,6 +325,7 @@ export interface SlayerTaskState {
   killed: number;
   assignedAt: number;
   extended?: boolean;
+  isBossTask?: boolean;
 }
 
 export type PetId =
@@ -330,7 +351,8 @@ export type MountId =
   | 'sand_strider'
   | 'frost_stag'
   | 'rift_drake'
-  | 'arena_charger';
+  | 'arena_charger'
+  | 'magma_drake';
 
 export type EmoteId = 'wave' | 'cheer' | 'heart' | 'laugh' | 'sweat' | 'gg' | 'skull' | 'star';
 
@@ -437,6 +459,7 @@ export interface SpellDef {
   fanSpreadDeg?: number;
   dashDistance?: number;
   invulnDurationMs?: number;
+  cleansesDebuffs?: boolean;
   blockDurationMs?: number;
 }
 
@@ -592,6 +615,7 @@ export interface PlayerState {
   highestRiftTier?: number; // deepest procedural Rift cleared (0..10)
   bestTrialWave?: number; // highest Endless Trial Arena wave cleared
   bestSoloTrialWave?: number; // highest Solo Endless Trial Arena wave cleared
+  arenaTokens?: number; // Endless Trial Arena currency earned from clearing waves & bosses
   loadouts?: Array<GearLoadoutPreset | null>; // 3 saved 1-tap Gear + Action-Bar loadout presets
   dailyBounties?: PlayerDailyBountyState; // rotating 3-task daily bounty board + streak
   collectionLog?: Record<string, number>; // OSRS Collection Log: templateId -> total obtained
@@ -843,6 +867,8 @@ export interface MonsterState {
   chilledUntil?: number;
   burningUntil?: number;
   poisonedUntil?: number;
+  bleedingUntil?: number;
+  exposedUntil?: number;
 }
 
 export interface GroundLoot {
@@ -1066,6 +1092,8 @@ export interface GuildWeeklyBountiesState {
   bounties: GuildWeeklyBounty[];
 }
 
+export type GuildHallUpgradeId = 'alchemy_cauldron' | 'runic_altar' | 'master_forge' | 'war_banner';
+
 export interface GuildState {
   id: string;
   name: string;
@@ -1081,6 +1109,7 @@ export interface GuildState {
   milestones?: GuildMilestones;
   bank?: ItemInstance[];
   treasuryGold?: number;
+  hallUpgrades?: GuildHallUpgradeId[];
   weeklyBounties?: GuildWeeklyBountiesState;
   lastBrazierAt?: number;
   bannerBuffReadyAt?: number;
@@ -1655,6 +1684,7 @@ export type ClientMessage =
   | { type: 'guild_enter_hall' }
   | { type: 'guild_leave_hall' }
   | { type: 'guild_hall_brazier' }
+  | { type: 'guild_hall_upgrade'; upgradeId: GuildHallUpgradeId }
   | { type: 'guild_claim_weekly_bounty'; bountyId: string }
   | { type: 'pq_enter'; pqId: string }
   | { type: 'pq_leave' }
@@ -1664,6 +1694,7 @@ export type ClientMessage =
   | { type: 'rift_leave' }
   | { type: 'trial_enter' }
   | { type: 'trial_leave' }
+  | { type: 'trial_buy_reward'; templateId: string }
   | { type: 'save_loadout'; slot: number; name?: string }
   | { type: 'apply_loadout'; slot: number }
   | { type: 'delete_loadout'; slot: number }
