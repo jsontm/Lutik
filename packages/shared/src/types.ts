@@ -1754,6 +1754,7 @@ export type ServerMessage =
       type: 'state';
       self: PlayerState;
       selfDelta?: boolean;
+      snapshotDelta?: boolean;
       snapshot: ZoneSnapshot;
       parties?: PartyState[];
       guild?: GuildState | null;

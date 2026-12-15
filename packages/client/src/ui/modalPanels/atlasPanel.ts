@@ -607,10 +607,10 @@ export function renderMarket(container: HTMLElement, ctx: ModalContext): void {
       ? allTemplates.filter((t) => t.name.toLowerCase().includes(q) || t.id.toLowerCase().includes(q))
       : allTemplates;
     const selectedTpl =
-      ITEM_TEMPLATES[modalUiState.marketBuyOrderTemplateId] ??
+      filteredTemplates.find((t) => t.id === modalUiState.marketBuyOrderTemplateId) ??
       filteredTemplates[0] ??
       allTemplates[0];
-    if (selectedTpl && modalUiState.marketBuyOrderTemplateId !== selectedTpl.id && !ITEM_TEMPLATES[modalUiState.marketBuyOrderTemplateId]) {
+    if (selectedTpl && modalUiState.marketBuyOrderTemplateId !== selectedTpl.id) {
       modalUiState.marketBuyOrderTemplateId = selectedTpl.id;
     }
     const selStat = selectedTpl ? priceStats[selectedTpl.id] : undefined;

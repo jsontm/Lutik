@@ -83,7 +83,7 @@ export const WORLD_BOSS_ROTATION: WorldBossScheduleEntry[] = [
     level: 38,
     accentColor: '#ef4444',
     rewardGold: 780,
-    rewardXp: 1350
+    rewardXp: 2800
   }
 ];
 

@@ -15853,6 +15853,8 @@ button {
 
 /* Left-Handed Touch Layout: mirror bottom-left joystick/chat & bottom-right combat cluster */
 #game-screen.is-left-handed #hud-bottom {
+  left: var(--safe-left);
+  right: auto;
   justify-content: flex-start;
 }
 
@@ -15882,6 +15884,12 @@ button {
 #game-screen.is-left-handed .hud-chat-box {
   left: auto;
   right: calc(10px + var(--safe-right));
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  #game-screen.is-left-handed .hud-chat-box {
+    right: calc(134px + var(--safe-right));
+  }
 }
 
 /* Party Finder (LFG Board) */

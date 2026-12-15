@@ -192,8 +192,8 @@ export const SLAYER_TASK_POOL: SlayerTaskPoolEntry[] = [
   },
   {
     monsterTemplateId: 'caldera_pyro_acolyte',
-    zoneId: 'caldera_core',
-    zoneName: 'Caldera Core',
+    zoneId: 'obsidian_caldera',
+    zoneName: 'Obsidian Caldera',
     minHeroLevel: 34,
     minSlayerLevel: 11,
     minCount: 4,

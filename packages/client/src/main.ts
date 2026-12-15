@@ -3830,6 +3830,18 @@ network.subscribe((msg: ServerMessage) => {
       music.setZone(msg.map.id, Boolean(msg.map.isInterior));
       syncMusicUi();
       cancelAutoApproach(false);
+      bufferedSpell = null;
+      skillingUi.hideFishing();
+      skillingUi.setWoodcutState(null);
+      hidePlayerActionPopover();
+      hideSignpostPopover();
+      activeToolSwapPrompt = null;
+      pendingDuelInvite = null;
+      if (!msg.player.activeDuelOpponentId) {
+        activeDuelHud = null;
+        duelBanner.hidden = true;
+        duelBanner.innerHTML = '';
+      }
       prefetchHeavyModalPanels();
       resetXpHudTracking(msg.player);
       updateHud();
@@ -3899,8 +3911,23 @@ network.subscribe((msg: ServerMessage) => {
               ...msg.self
             }
           : msg.self;
+      const mergedSnapshot: ZoneSnapshot =
+        msg.snapshotDelta && currentSnapshot && currentSnapshot.zoneId === msg.snapshot.zoneId
+          ? {
+              ...currentSnapshot,
+              ...msg.snapshot
+            }
+          : {
+              ...msg.snapshot,
+              zoneName: msg.snapshot.zoneName ?? currentMap?.name ?? '',
+              zoneSubtitle: msg.snapshot.zoneSubtitle ?? currentMap?.subtitle ?? '',
+              isSafeZone: msg.snapshot.isSafeZone ?? currentMap?.isSafeZone ?? false,
+              npcs: msg.snapshot.npcs ?? currentMap?.npcs ?? [],
+              portals: msg.snapshot.portals ?? currentMap?.portals ?? [],
+              resourceNodes: msg.snapshot.resourceNodes ?? currentSnapshot?.resourceNodes ?? currentMap?.resourceNodes ?? []
+            };
       selfPlayer = mergedSelf;
-      currentSnapshot = msg.snapshot;
+      currentSnapshot = mergedSnapshot;
       if (msg.parties !== undefined) currentParties = msg.parties;
       if (msg.guild !== undefined) currentGuild = msg.guild;
       if (msg.guildDirectory !== undefined) currentGuildDirectory = msg.guildDirectory;
@@ -3911,11 +3938,11 @@ network.subscribe((msg: ServerMessage) => {
       if (msg.activeTrade !== undefined) activeTrade = msg.activeTrade;
       const nextTradeId = activeTrade?.id ?? null;
       enforceOpenNpcServiceProximity();
-      if (actionPopoverPlayer && !msg.snapshot.players.some((p) => p.id === actionPopoverPlayer?.id)) {
+      if (actionPopoverPlayer && !mergedSnapshot.players.some((p) => p.id === actionPopoverPlayer?.id)) {
         hidePlayerActionPopover();
       }
-      renderer.setSnapshot(mergedSelf, msg.snapshot);
-      if (activeSignpostPortal && !msg.snapshot.portals.some((p) => p.id === activeSignpostPortal?.id)) {
+      renderer.setSnapshot(mergedSelf, mergedSnapshot);
+      if (activeSignpostPortal && !mergedSnapshot.portals.some((p) => p.id === activeSignpostPortal?.id)) {
         hideSignpostPopover();
       }
       updateHud();

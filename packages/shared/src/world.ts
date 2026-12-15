@@ -546,6 +546,7 @@ interface ZoneRuntime {
   pq: PqRuntime | null;
   rift: RiftRuntime | null;
   trial: TrialRuntime | null;
+  emptySinceMs?: number;
 }
 
 interface PendingInteraction {
@@ -605,13 +606,22 @@ interface ServerPlayer {
   lastLockedPortalNoticeAt: number;
   lastMountWarnAt: number;
   lastEmoteAt: number;
+  instanceCreateTimestamps?: number[];
   dirtySave: boolean;
   lastSentGuildDirRev?: number;
+  lastTickZoneId?: string;
+  lastTickResourceNodesSig?: string;
+  lastTickWorldBossSig?: string;
+  lastTickMiniEventSig?: string;
   lastTickPartiesSig?: string;
   lastTickGuildSig?: string;
   lastTickFriendsSig?: string;
   lastTickInvitesSig?: string;
   lastTickHeavySelfSig?: string;
+  lastTickInvSig?: string;
+  lastTickEquipSig?: string;
+  lastTickSkillsSig?: string;
+  lastTickProgressSig?: string;
   recentDamageHits: DeathRecapHit[];
 }
 
@@ -620,6 +630,17 @@ const MOVE_INTERVAL_MS = 360;
 const LOOT_TTL_MS = 90_000;
 const AUTO_INVENTORY_FULL_COOLDOWN_MS = 3000;
 const MANUAL_INVENTORY_FULL_COOLDOWN_MS = 350;
+const MAX_ACTIVE_INSTANCES = 48;
+const INSTANCE_CREATE_WINDOW_MS = 10_000;
+const INSTANCE_CREATE_MAX_PER_WINDOW = 4;
+const GUILD_HALL_EMPTY_REAP_MS = 60_000;
+const MAIL_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+const AURA_BUFF_IDS = new Set<string>(
+  Object.values(SPELLS)
+    .filter((spell) => spell.kind === 'aura_circle' && spell.buffSpec)
+    .map((spell) => spell.buffSpec!.id)
+);
 
 export function canFitItemInInventory(
   player: Pick<PlayerState, 'inventory'> & Partial<Pick<PlayerState, 'questItems'>>,
@@ -645,10 +666,18 @@ const MAX_TRADE_ITEMS = 8;
 const TRADE_INVITE_TTL_MS = 45_000;
 const TRADE_MAX_DISTANCE = 10;
 
+interface LockedTradeItemSnapshot {
+  itemId: string;
+  templateId: string;
+  quantity: number;
+  upgradeLevel: number;
+}
+
 interface ServerTradeSide {
   playerId: string;
   gold: number;
   itemIds: string[];
+  lockedSnapshots?: LockedTradeItemSnapshot[];
   locked: boolean;
   confirmed: boolean;
 }
@@ -664,46 +693,30 @@ interface ServerTradeSession {
 
 const PARTY_READY_CHECK_DURATION_MS = 25_000;
 
-const TRADE_LOCKED_ACTIONS = new Set<ClientMessage['type']>([
-  'use_item',
-  'equip_item',
-  'equip_tool_and_interact',
-  'unequip_slot',
-  'apply_loadout',
-  'sort_inventory',
-  'lock_valuables',
-  'sell_item',
-  'sell_all_junk',
-  'sell_all_bag',
-  'buy_item',
-  'buyback_item',
-  'upgrade_item',
-  'apply_scroll',
-  'forge_imbue_rune',
-  'forge_reforge_item',
-  'forge_salvage_item',
-  'bank_deposit',
-  'bank_withdraw',
-  'bank_deposit_batch',
-  'bank_withdraw_batch',
-  'bank_deposit_all',
-  'bank_deposit_resources',
-  'bank_sort',
-  'bank_quick_stack',
-  'shared_bank_deposit',
-  'shared_bank_withdraw',
-  'market_list_item',
-  'market_buy',
-  'market_cancel',
-  'market_claim',
-  'toggle_lock_item',
-  'pq_buy_reward',
-  'slayer_buy_reward',
-  'cook_recipe',
-  'smith_recipe',
-  'brew_elixir',
-  'craft_rune',
-  'pet_adopt'
+// Explicit allowlist of actions permitted during an active Trade (prevents bait-and-switch exploits via any new/vault/mail action)
+const TRADE_ALLOWED_ACTIONS = new Set<ClientMessage['type']>([
+  'ping',
+  'chat',
+  'whisper',
+  'move_to',
+  'step',
+  'move_vec',
+  'move_stick',
+  'use_portal',
+  'trade_toggle_item',
+  'trade_set_gold',
+  'trade_lock',
+  'trade_confirm',
+  'trade_cancel',
+  'inspect_player',
+  'hiscores_query',
+  'market_query',
+  'mail_query',
+  'friend_add',
+  'friend_remove',
+  'player_block',
+  'player_unblock',
+  'pin_quest'
 ]);
 
 interface ServerDuelSession {
@@ -733,6 +746,7 @@ export class GameWorld {
   private playerMail: PlayerMailEntry[] = [];
   private lastMarketSweepAt = 0;
   private marketDirty = false;
+  private activeFlushPromise: Promise<void> | null = null;
   private worldBossRotationIdx = 0;
   private worldBossState: 'cooldown' | 'upcoming' | 'active' = 'cooldown';
   private worldBossNextSpawnAt = Date.now() + WORLD_BOSS_INITIAL_DELAY_MS;
@@ -978,10 +992,21 @@ export class GameWorld {
     return cloned;
   }
 
+  private persistPlayerEager(sp: ServerPlayer): void {
+    sp.dirtySave = false;
+    const snapshot = structuredClone(sp.state);
+    void this.store.save(snapshot).catch((err) => {
+      sp.dirtySave = true;
+      console.error(`[GameWorld] Failed eager save for ${sp.state.name}:`, err);
+    });
+  }
+
   private persistSharedBank(vaultKey: string): void {
     const items = this.sharedBanks.get(vaultKey) ?? [];
     if (this.store.saveSharedBank) {
-      void this.store.saveSharedBank(vaultKey, structuredClone(items)).catch(() => {});
+      void this.store.saveSharedBank(vaultKey, structuredClone(items)).catch((err) => {
+        console.error(`[GameWorld] Failed to save shared bank (${vaultKey}):`, err);
+      });
     }
   }
 
@@ -1083,22 +1108,42 @@ export class GameWorld {
 
       oldDisplaced?.();
 
+      const resumeNow = Date.now();
       const zone = this.zones.get(sameCharSession.state.zoneId) ?? this.zones.get('valenhold')!;
       sameCharSession.state.zoneId = zone.id;
       this.syncPlayerGuildInfo(sameCharSession.state, true);
-      this.recomputeVitals(sameCharSession.state, Date.now());
+      this.recomputeVitals(sameCharSession.state, resumeNow);
+
+      // Reset per-tick delta caches so the resumed client receives fresh full state sections
+      sameCharSession.lastSentGuildDirRev = undefined;
+      sameCharSession.lastTickZoneId = undefined;
+      sameCharSession.lastTickResourceNodesSig = undefined;
+      sameCharSession.lastTickWorldBossSig = undefined;
+      sameCharSession.lastTickMiniEventSig = undefined;
+      sameCharSession.lastTickPartiesSig = undefined;
+      sameCharSession.lastTickGuildSig = undefined;
+      sameCharSession.lastTickFriendsSig = undefined;
+      sameCharSession.lastTickInvitesSig = undefined;
+      sameCharSession.lastTickHeavySelfSig = undefined;
+      sameCharSession.lastTickInvSig = undefined;
+      sameCharSession.lastTickEquipSig = undefined;
+      sameCharSession.lastTickSkillsSig = undefined;
+      sameCharSession.lastTickProgressSig = undefined;
 
       send({
         type: 'welcome',
         player: structuredClone(sameCharSession.state),
         map: zone.map,
         parties: this.listParties(),
-        guild: this.getPlayerGuildSnapshot(sameCharSession.state),
+        guild: this.getPlayerGuildSnapshot(sameCharSession.state, resumeNow),
         guildDirectory: this.listGuildDirectory(),
-        pendingPartyInvites: this.getPendingPartyInvites(sameCharSession.state.id, Date.now()),
-        pendingGuildInvites: this.getPendingGuildInvites(sameCharSession.state.id, Date.now())
+        pendingPartyInvites: this.getPendingPartyInvites(sameCharSession.state.id, resumeNow),
+        pendingGuildInvites: this.getPendingGuildInvites(sameCharSession.state.id, resumeNow),
+        friends: this.buildFriendsList(sameCharSession),
+        pendingTradeInvites: this.getPendingTradeInvites(sameCharSession.state.id, resumeNow),
+        activeTrade: this.buildTradeSessionViewForPlayer(sameCharSession.state.id)
       });
-      this.sendZoneSnapshotToPlayer(sameCharSession, Date.now());
+      this.sendZoneSnapshotToPlayer(sameCharSession, resumeNow);
       return sameCharSession.state;
     }
 
@@ -1319,10 +1364,10 @@ export class GameWorld {
       return;
     }
 
-    if (TRADE_LOCKED_ACTIONS.has(msg.type) && this.activeTradesByPlayer.has(sp.state.id)) {
+    if (this.activeTradesByPlayer.has(sp.state.id) && !TRADE_ALLOWED_ACTIONS.has(msg.type)) {
       sp.send({
         type: 'toast',
-        text: 'Finish or cancel your active Trade before modifying your Bag or Gold.',
+        text: 'Finish or cancel your active Trade before modifying your Bag, Gold, or moving.',
         tone: 'warning'
       });
       return;
@@ -10106,7 +10151,21 @@ export class GameWorld {
         });
       }
     }
+    sp.lastTickZoneId = undefined;
     sp.dirtySave = true;
+
+    if (prevZone && prevZone.id !== targetZone.id && (prevZone.pq || prevZone.rift || prevZone.trial)) {
+      let hasOccupants = false;
+      for (const other of this.players.values()) {
+        if (other.state.zoneId === prevZone.id) {
+          hasOccupants = true;
+          break;
+        }
+      }
+      if (!hasOccupants) {
+        this.zones.delete(prevZone.id);
+      }
+    }
 
     this.dispatchQuestEvent(sp, targetZone, { kind: 'zone_entered', zoneId: targetZone.id }, nowMs);
 
@@ -10572,6 +10631,44 @@ export class GameWorld {
     }
   }
 
+  private canStartNewInstance(sp: ServerPlayer, nowMs: number): boolean {
+    const curZone = this.zones.get(sp.state.zoneId);
+    if (curZone && (curZone.pq || curZone.rift || curZone.trial)) {
+      sp.send({
+        type: 'toast',
+        text: 'Leave your current dungeon or Trial Arena before starting a new instance.',
+        tone: 'warning'
+      });
+      return false;
+    }
+
+    let activeInstances = 0;
+    for (const z of this.zones.values()) {
+      if (z.pq || z.rift || z.trial) activeInstances += 1;
+    }
+    if (activeInstances >= MAX_ACTIVE_INSTANCES) {
+      sp.send({
+        type: 'toast',
+        text: 'Realm dungeon portals are currently at capacity. Please try again shortly.',
+        tone: 'warning'
+      });
+      return false;
+    }
+
+    const recent = (sp.instanceCreateTimestamps ?? []).filter((ts) => nowMs - ts < INSTANCE_CREATE_WINDOW_MS);
+    if (recent.length >= INSTANCE_CREATE_MAX_PER_WINDOW) {
+      sp.send({
+        type: 'toast',
+        text: 'Slow down! Please wait a few seconds before opening another instance.',
+        tone: 'warning'
+      });
+      return false;
+    }
+    recent.push(nowMs);
+    sp.instanceCreateTimestamps = recent;
+    return true;
+  }
+
   private handlePqEnter(sp: ServerPlayer, pqId: string, nowMs: number): void {
     const def = PQ_DEFINITIONS[pqId];
     if (!def) {
@@ -10582,6 +10679,7 @@ export class GameWorld {
       sp.send({ type: 'toast', text: `Requires Level ${def.minLevel} to enter ${def.name}.`, tone: 'warning' });
       return;
     }
+    if (!this.canStartNewInstance(sp, nowMs)) return;
 
     const participants: ServerPlayer[] = [];
     if (sp.state.partyId) {
@@ -10921,6 +11019,7 @@ export class GameWorld {
       });
       return;
     }
+    if (!this.canStartNewInstance(sp, nowMs)) return;
 
     const participants: ServerPlayer[] = [];
     if (sp.state.partyId) {
@@ -11452,8 +11551,23 @@ export class GameWorld {
     sp.dirtySave = true;
     this.guildsDirty = true;
 
+    const hallId = `guild_hall_${guild.id}`;
+    if (sp.state.zoneId === hallId) {
+      const town = OVERWORLD_BLUEPRINTS.valenhold.map;
+      this.teleportPlayer(sp, 'valenhold', town.spawnX, town.spawnY, nowMs);
+    }
+
     if (guild.members.length === 0) {
       this.guilds.delete(guild.id);
+      if (this.zones.has(hallId)) {
+        const town = OVERWORLD_BLUEPRINTS.valenhold.map;
+        for (const occupant of this.players.values()) {
+          if (occupant.state.zoneId === hallId) {
+            this.teleportPlayer(occupant, 'valenhold', town.spawnX, town.spawnY, nowMs);
+          }
+        }
+        this.zones.delete(hallId);
+      }
       sp.send({ type: 'toast', text: `Disbanded Guild [${guild.tag}] ${guild.name}.`, tone: 'info' });
     } else {
       if (guild.leaderId === sp.state.id) {
@@ -11495,6 +11609,11 @@ export class GameWorld {
       onlineTarget.state.guildLevel = 0;
       this.recomputeVitals(onlineTarget.state, nowMs);
       onlineTarget.dirtySave = true;
+      const hallId = `guild_hall_${guild.id}`;
+      if (onlineTarget.state.zoneId === hallId) {
+        const town = OVERWORLD_BLUEPRINTS.valenhold.map;
+        this.teleportPlayer(onlineTarget, 'valenhold', town.spawnX, town.spawnY, nowMs);
+      }
       onlineTarget.send({
         type: 'toast',
         text: `You were removed from [${guild.tag}] ${guild.name}.`,
@@ -13085,6 +13204,8 @@ export class GameWorld {
     session.sideB.locked = false;
     session.sideA.confirmed = false;
     session.sideB.confirmed = false;
+    session.sideA.lockedSnapshots = undefined;
+    session.sideB.lockedSnapshots = undefined;
     session.revision += 1;
   }
 
@@ -13299,6 +13420,7 @@ export class GameWorld {
     if (side.locked) {
       // Allow unlocking offer cleanly (resets any confirmations)
       side.locked = false;
+      side.lockedSnapshots = undefined;
       session.sideA.confirmed = false;
       session.sideB.confirmed = false;
       session.revision += 1;
@@ -13310,21 +13432,29 @@ export class GameWorld {
     if (side.gold > sp.state.gold) {
       side.gold = sp.state.gold;
     }
+    const lockedSnapshots: LockedTradeItemSnapshot[] = [];
     for (const itemId of side.itemIds) {
       const item = sp.state.inventory.find((it) => it.id === itemId);
-      if (!item || item.locked) {
+      if (!item || item.locked || item.kind === 'quest') {
         sp.send({ type: 'toast', text: 'An offered item is no longer available or is locked.', tone: 'warning' });
         side.itemIds = side.itemIds.filter((id) => {
           const found = sp.state.inventory.find((it) => it.id === id);
-          return Boolean(found && !found.locked);
+          return Boolean(found && !found.locked && found.kind !== 'quest');
         });
         this.resetTradeLocks(session);
         this.syncTradeParticipants(session, nowMs);
         return;
       }
+      lockedSnapshots.push({
+        itemId: item.id,
+        templateId: item.templateId,
+        quantity: item.quantity,
+        upgradeLevel: item.upgradeLevel
+      });
     }
 
     side.locked = true;
+    side.lockedSnapshots = lockedSnapshots;
     session.revision += 1;
     const partnerId = session.sideA.playerId === sp.state.id ? session.sideB.playerId : session.sideA.playerId;
     this.players.get(partnerId)?.send({
@@ -13397,30 +13527,48 @@ export class GameWorld {
       return;
     }
 
-    // 2. Validate item ownership & unlocked status
-    const offeredA: ItemInstance[] = [];
-    for (const id of session.sideA.itemIds) {
-      const item = spA.state.inventory.find((it) => it.id === id);
-      if (!item || item.locked) {
-        this.resetTradeLocks(session);
-        spA.send({ type: 'toast', text: 'Trade failed: an offered item is missing or locked.', tone: 'danger' });
-        spB.send({ type: 'toast', text: 'Trade failed: partner item is no longer available.', tone: 'danger' });
-        this.syncTradeParticipants(session, nowMs);
-        return;
+    // 2. Validate item ownership, unlocked status, AND exact locked quantity/template/upgrade snapshot
+    const validateSideOffer = (
+      trader: ServerPlayer,
+      offerSide: ServerTradeSide
+    ): ItemInstance[] | null => {
+      const snapMap = new Map((offerSide.lockedSnapshots ?? []).map((s) => [s.itemId, s]));
+      if (snapMap.size !== offerSide.itemIds.length) return null;
+      const resolved: ItemInstance[] = [];
+      for (const id of offerSide.itemIds) {
+        const item = trader.state.inventory.find((it) => it.id === id);
+        const snap = snapMap.get(id);
+        if (
+          !item ||
+          !snap ||
+          item.locked ||
+          item.kind === 'quest' ||
+          item.templateId !== snap.templateId ||
+          item.quantity !== snap.quantity ||
+          item.upgradeLevel !== snap.upgradeLevel
+        ) {
+          return null;
+        }
+        resolved.push(item);
       }
-      offeredA.push(item);
+      return resolved;
+    };
+
+    const offeredA = validateSideOffer(spA, session.sideA);
+    if (!offeredA) {
+      this.resetTradeLocks(session);
+      spA.send({ type: 'toast', text: 'Trade failed: an offered item changed or is no longer available.', tone: 'danger' });
+      spB.send({ type: 'toast', text: 'Trade failed: partner item changed since locking. Please re-verify.', tone: 'danger' });
+      this.syncTradeParticipants(session, nowMs);
+      return;
     }
-    const offeredB: ItemInstance[] = [];
-    for (const id of session.sideB.itemIds) {
-      const item = spB.state.inventory.find((it) => it.id === id);
-      if (!item || item.locked) {
-        this.resetTradeLocks(session);
-        spB.send({ type: 'toast', text: 'Trade failed: an offered item is missing or locked.', tone: 'danger' });
-        spA.send({ type: 'toast', text: 'Trade failed: partner item is no longer available.', tone: 'danger' });
-        this.syncTradeParticipants(session, nowMs);
-        return;
-      }
-      offeredB.push(item);
+    const offeredB = validateSideOffer(spB, session.sideB);
+    if (!offeredB) {
+      this.resetTradeLocks(session);
+      spB.send({ type: 'toast', text: 'Trade failed: an offered item changed or is no longer available.', tone: 'danger' });
+      spA.send({ type: 'toast', text: 'Trade failed: partner item changed since locking. Please re-verify.', tone: 'danger' });
+      this.syncTradeParticipants(session, nowMs);
+      return;
     }
 
     // 3. Dry-run inventory capacity on cloned inventories for BOTH heroes before committing
@@ -13469,8 +13617,8 @@ export class GameWorld {
     for (const item of offeredB) recordCollectionLogItem(spA.state, item.templateId);
     for (const item of offeredA) recordCollectionLogItem(spB.state, item.templateId);
 
-    spA.dirtySave = true;
-    spB.dirtySave = true;
+    this.persistPlayerEager(spA);
+    this.persistPlayerEager(spB);
     this.activeTradesByPlayer.delete(spA.state.id);
     this.activeTradesByPlayer.delete(spB.state.id);
 
@@ -13629,7 +13777,8 @@ export class GameWorld {
         partiesSig,
         guildDirectory,
         zoneBaseCache,
-        onlineByNameLower
+        onlineByNameLower,
+        playersByZone
       });
       const events = this.pendingZoneEffects.get(sp.state.zoneId);
       if (events && events.length > 0) {
@@ -14657,6 +14806,20 @@ export class GameWorld {
       }
     }
 
+    // Reap empty private Guild Hall zones after 60s of inactivity to prevent unbounded zone memory leaks
+    if (zone.id.startsWith('guild_hall_')) {
+      if (zonePlayers.length === 0) {
+        if (!zone.emptySinceMs) {
+          zone.emptySinceMs = nowMs;
+        } else if (nowMs - zone.emptySinceMs >= GUILD_HALL_EMPTY_REAP_MS) {
+          this.zones.delete(zone.id);
+          return;
+        }
+      } else {
+        zone.emptySinceMs = undefined;
+      }
+    }
+
     // Empty-Zone Sleep: skip 20Hz wandering & LOS simulation on unoccupied static zones when idle
     if (
       zonePlayers.length === 0 &&
@@ -14686,9 +14849,11 @@ export class GameWorld {
     }
 
     const aliveZonePlayers: ServerPlayer[] = [];
+    const validPlayerById = new Map<string, ServerPlayer>();
     for (const sp of zonePlayers) {
       if (sp.state.hp > 0 && !sp.state.deathRecap) {
         aliveZonePlayers.push(sp);
+        validPlayerById.set(sp.state.id, sp);
       }
     }
 
@@ -14699,7 +14864,7 @@ export class GameWorld {
     if (zone.groundAuras.length > 0) {
       zone.groundAuras = zone.groundAuras.filter((a) => a.expiresAt > nowMs);
     }
-    this.applyGroundAurasToZone(zone, nowMs);
+    this.applyGroundAurasToZone(zone, nowMs, zonePlayers);
 
     for (const [id, loot] of zone.loot.entries()) {
       if (loot.expiresAt <= nowMs) {
@@ -15085,12 +15250,6 @@ export class GameWorld {
       }
 
       const hadTargetBefore = Boolean(mon.targetPlayerId);
-      const validPlayerById = new Map<string, ServerPlayer>();
-      for (const p of aliveZonePlayers) {
-        if (p.state.hp > 0 && !p.state.deathRecap) {
-          validPlayerById.set(p.state.id, p);
-        }
-      }
       // Prune only players who exited the zone or died (aggro persists anywhere within the same zone!)
       for (const pid of Array.from(mon.threatTable.keys())) {
         if (!validPlayerById.has(pid)) {
@@ -15494,18 +15653,18 @@ export class GameWorld {
     });
   }
 
-  private applyGroundAurasToZone(zone: ZoneRuntime, nowMs: number): void {
-    const auraBuffIds = new Set<string>();
-    for (const spell of Object.values(SPELLS)) {
-      if (spell.kind === 'aura_circle' && spell.buffSpec) {
-        auraBuffIds.add(spell.buffSpec.id);
+  private applyGroundAurasToZone(zone: ZoneRuntime, nowMs: number, zonePlayers?: ServerPlayer[]): void {
+    const iter = zonePlayers ?? Array.from(this.players.values()).filter((p) => p.state.zoneId === zone.id);
+    const hasAuras = zone.groundAuras.length > 0;
+    for (const sp of iter) {
+      if (!hasAuras) {
+        if (sp.state.buffs.length > 0 && sp.state.buffs.some((b) => AURA_BUFF_IDS.has(b.id))) {
+          sp.state.buffs = sp.state.buffs.filter((b) => !AURA_BUFF_IDS.has(b.id));
+        }
+        continue;
       }
-    }
 
-    for (const sp of this.players.values()) {
-      if (sp.state.zoneId !== zone.id) continue;
       const coveredBuffIds = new Set<string>();
-
       for (const aura of zone.groundAuras) {
         if (aura.expiresAt <= nowMs) continue;
         const isEligible =
@@ -15526,9 +15685,9 @@ export class GameWorld {
         }
       }
 
-      if (sp.state.buffs.some((b) => auraBuffIds.has(b.id) && !coveredBuffIds.has(b.id))) {
+      if (sp.state.buffs.some((b) => AURA_BUFF_IDS.has(b.id) && !coveredBuffIds.has(b.id))) {
         sp.state.buffs = sp.state.buffs.filter(
-          (b) => !auraBuffIds.has(b.id) || coveredBuffIds.has(b.id)
+          (b) => !AURA_BUFF_IDS.has(b.id) || coveredBuffIds.has(b.id)
         );
       }
     }
@@ -15852,10 +16011,16 @@ export class GameWorld {
     }
   }
 
-  private buildZoneSnapshot(zone: ZoneRuntime, nowMs: number, viewerPlayerId?: string): ZoneSnapshot {
+  private buildZoneSnapshot(
+    zone: ZoneRuntime,
+    nowMs: number,
+    viewerPlayerId?: string,
+    zonePlayers?: ServerPlayer[]
+  ): ZoneSnapshot {
     const players: PublicPlayer[] = [];
-    for (const sp of this.players.values()) {
-      if (sp.state.zoneId !== zone.id) continue;
+    const iter = zonePlayers ?? this.players.values();
+    for (const sp of iter) {
+      if (!zonePlayers && sp.state.zoneId !== zone.id) continue;
       players.push({
         id: sp.state.id,
         name: sp.state.name,
@@ -16093,7 +16258,11 @@ export class GameWorld {
   private computeHeavySelfSig(s: PlayerState): string {
     const bankSig = (s.bank ?? []).map((i) => `${i.id}:${i.quantity}:${i.upgradeLevel}:${i.locked ? 1 : 0}`).join(',');
     const sharedSig = (s.sharedBank ?? []).map((i) => `${i.id}:${i.quantity}:${i.upgradeLevel}`).join(',');
-    const clogCount = s.collectionLog ? Object.keys(s.collectionLog).length : 0;
+    const clogSig = s.collectionLog
+      ? Object.entries(s.collectionLog)
+          .map(([k, v]) => `${k}=${v}`)
+          .join(',')
+      : '';
     const bestiarySig = s.bestiaryKills
       ? Object.entries(s.bestiaryKills)
           .map(([k, v]) => `${k}=${v}`)
@@ -16105,12 +16274,58 @@ export class GameWorld {
           .join(',')
       : '';
     const buybackSig = (s.buybackItems ?? []).map((b) => `${b.item.id}:${b.soldPrice}`).join(',');
-    const loadoutsSig = (s.loadouts ?? []).map((l) => (l ? `${l.name}:${Object.keys(l.equipmentIds ?? {}).length}` : '')).join(',');
+    const loadoutsSig = (s.loadouts ?? [])
+      .map((l) => (l ? `${l.name}:${Object.entries(l.equipmentIds ?? {}).map(([sl, id]) => `${sl}=${id}`).join('.')}:${l.activeActionBar ?? 0}` : ''))
+      .join(',');
     const bountySig = s.dailyBounties
       ? `${s.dailyBounties.dateKey}:${s.dailyBounties.bonusClaimed ? 1 : 0}:${s.dailyBounties.tasks.map((t) => `${t.progress}/${t.claimed ? 1 : 0}`).join(',')}`
       : '';
-    const diarySig = `${(s.claimedDiaries ?? []).length}:${JSON.stringify(s.diaryStats ?? {})}`;
-    return `${bankSig}|${sharedSig}|${clogCount}|${bestiarySig}|${questsSig}|${buybackSig}|${loadoutsSig}|${bountySig}|${diarySig}`;
+    const diarySig = `${(s.claimedDiaries ?? []).join(',')}:${JSON.stringify(s.diaryStats ?? {})}`;
+    return `${bankSig}|${sharedSig}|${clogSig}|${bestiarySig}|${questsSig}|${buybackSig}|${loadoutsSig}|${bountySig}|${diarySig}`;
+  }
+
+  private computeInvSig(s: PlayerState): string {
+    const inv = s.inventory
+      .map(
+        (i) =>
+          `${i.id}:${i.quantity}:${i.upgradeLevel}:${i.locked ? 1 : 0}:${i.imbuedRune?.id ?? ''}:${Object.values(i.bonusStats ?? {}).join('.')}`
+      )
+      .join(',');
+    const q = (s.questItems ?? []).map((qi) => `${qi.id}:${qi.quantity}`).join(',');
+    return `${inv}|${q}`;
+  }
+
+  private computeEquipSig(s: PlayerState): string {
+    return Object.entries(s.equipment)
+      .map(([slot, i]) =>
+        i ? `${slot}=${i.id}:${i.upgradeLevel}:${i.imbuedRune?.id ?? ''}:${Object.values(i.bonusStats ?? {}).join('.')}` : ''
+      )
+      .join(',');
+  }
+
+  private computeSkillsSig(s: PlayerState): string {
+    return Object.entries(s.skills)
+      .map(([k, sk]) => `${k}:${sk.level}:${sk.xp}`)
+      .join(',');
+  }
+
+  private computeProgressSig(s: PlayerState): string {
+    const ranks = Object.entries(s.skillRanks ?? {})
+      .map(([k, v]) => `${k}=${v}`)
+      .join(',');
+    const bars = (s.actionBars ?? []).map((b) => b.join(',')).join(';');
+    const slayer = `${s.slayerPoints ?? 0}:${s.slayerStreak ?? 0}:${s.slayerTask?.monsterTemplateId ?? ''}:${s.slayerTask?.killed ?? 0}/${s.slayerTask?.required ?? 0}:${(s.slayerBlockedMonsters ?? []).join(',')}:${(s.slayerUnlocks ?? []).join(',')}`;
+    const unlocks = [
+      (s.discoveredZones ?? []).join(','),
+      (s.ownedPets ?? []).join(','),
+      (s.ownedMounts ?? []).join(','),
+      (s.blockedNames ?? []).join(','),
+      (s.friends ?? []).join(','),
+      (s.quickConsumables ?? []).join(','),
+      s.cosmetics ? `${s.cosmetics.hairStyle ?? ''}:${s.cosmetics.hairColor ?? ''}:${s.cosmetics.cloakTint ?? ''}:${s.cosmetics.titleId ?? ''}` : '',
+      s.tutorial ? (s.tutorial.completed ? '1' : JSON.stringify(s.tutorial)) : ''
+    ].join('|');
+    return `${ranks}#${bars}#${slayer}#${unlocks}`;
   }
 
   private sendZoneSnapshotToPlayer(
@@ -16122,6 +16337,7 @@ export class GameWorld {
       guildDirectory: GuildSummary[];
       zoneBaseCache: Map<string, ZoneSnapshot>;
       onlineByNameLower: Map<string, ServerPlayer>;
+      playersByZone: Map<string, ServerPlayer[]>;
     }
   ): void {
     const zone = this.getZoneForPlayer(sp);
@@ -16129,7 +16345,7 @@ export class GameWorld {
     if (tickCache) {
       let base = tickCache.zoneBaseCache.get(zone.id);
       if (!base) {
-        base = this.buildZoneSnapshot(zone, nowMs, undefined);
+        base = this.buildZoneSnapshot(zone, nowMs, undefined, tickCache.playersByZone.get(zone.id) ?? []);
         tickCache.zoneBaseCache.set(zone.id, base);
       }
       const trial =
@@ -16162,13 +16378,31 @@ export class GameWorld {
     const pendingTradeInvites = this.getPendingTradeInvites(sp.state.id, nowMs);
     const activeTrade = this.buildTradeSessionViewForPlayer(sp.state.id);
 
+    const resourceNodesSig = snapshot.resourceNodes
+      .map((n) => `${n.id}:${n.hp}:${n.depletedUntil > 0 ? 1 : 0}`)
+      .join(',');
+    const worldBossSig = snapshot.worldBoss
+      ? `${snapshot.worldBoss.state}:${snapshot.worldBoss.bossTemplateId}:${snapshot.worldBoss.hp}:${snapshot.worldBoss.maxHp}:${snapshot.worldBoss.startsAt}:${snapshot.worldBoss.expiresAt}:${snapshot.worldBoss.zoneId}:${snapshot.worldBoss.contributorCount}:${snapshot.worldBoss.myDamage}`
+      : 'none';
+    const miniEventSig = snapshot.miniEvent
+      ? `${snapshot.miniEvent.id}:${snapshot.miniEvent.state}:${snapshot.miniEvent.endsAt}:${snapshot.miniEvent.nextStartsAt}`
+      : 'none';
+
     if (!tickCache) {
       // Direct action response: send full authoritative state and refresh delta signatures
+      sp.lastTickZoneId = zone.id;
+      sp.lastTickResourceNodesSig = resourceNodesSig;
+      sp.lastTickWorldBossSig = worldBossSig;
+      sp.lastTickMiniEventSig = miniEventSig;
       sp.lastTickPartiesSig = JSON.stringify(partiesList);
       sp.lastTickGuildSig = JSON.stringify(guildSnap);
       sp.lastTickFriendsSig = JSON.stringify(friendsList);
       sp.lastTickInvitesSig = JSON.stringify([pendingPartyInvites, pendingGuildInvites, pendingTradeInvites, activeTrade]);
       sp.lastTickHeavySelfSig = this.computeHeavySelfSig(sp.state);
+      sp.lastTickInvSig = this.computeInvSig(sp.state);
+      sp.lastTickEquipSig = this.computeEquipSig(sp.state);
+      sp.lastTickSkillsSig = this.computeSkillsSig(sp.state);
+      sp.lastTickProgressSig = this.computeProgressSig(sp.state);
       sp.send({
         type: 'state',
         self: sp.state,
@@ -16185,7 +16419,7 @@ export class GameWorld {
       return;
     }
 
-    // 20Hz tick delta sync: omit unchanged heavy PlayerState sections & unchanged social lists
+    // 20Hz tick delta sync: omit unchanged heavy/medium PlayerState sections, static zone metadata & unchanged social lists
     const sendParties = sp.lastTickPartiesSig !== tickCache.partiesSig;
     if (sendParties) sp.lastTickPartiesSig = tickCache.partiesSig;
 
@@ -16202,32 +16436,98 @@ export class GameWorld {
     if (sendInvites) sp.lastTickInvitesSig = invitesSig;
 
     const heavySelfSig = this.computeHeavySelfSig(sp.state);
-    const useSelfDelta = sp.lastTickHeavySelfSig === heavySelfSig;
-    if (!useSelfDelta) sp.lastTickHeavySelfSig = heavySelfSig;
+    const sameHeavy = sp.lastTickHeavySelfSig === heavySelfSig;
+    if (!sameHeavy) sp.lastTickHeavySelfSig = heavySelfSig;
 
+    const invSig = this.computeInvSig(sp.state);
+    const sameInv = sp.lastTickInvSig === invSig;
+    if (!sameInv) sp.lastTickInvSig = invSig;
+
+    const equipSig = this.computeEquipSig(sp.state);
+    const sameEquip = sp.lastTickEquipSig === equipSig;
+    if (!sameEquip) sp.lastTickEquipSig = equipSig;
+
+    const skillsSig = this.computeSkillsSig(sp.state);
+    const sameSkills = sp.lastTickSkillsSig === skillsSig;
+    if (!sameSkills) sp.lastTickSkillsSig = skillsSig;
+
+    const progressSig = this.computeProgressSig(sp.state);
+    const sameProgress = sp.lastTickProgressSig === progressSig;
+    if (!sameProgress) sp.lastTickProgressSig = progressSig;
+
+    const useSelfDelta = sameHeavy || sameInv || sameEquip || sameSkills || sameProgress;
     let selfPayload: PlayerState = sp.state;
     if (useSelfDelta) {
-      const {
-        bank: _bank,
-        sharedBank: _sharedBank,
-        collectionLog: _clog,
-        bestiaryKills: _bestiary,
-        quests: _quests,
-        buybackItems: _buyback,
-        loadouts: _loadouts,
-        dailyBounties: _bounties,
-        claimedDiaries: _claimedDiaries,
-        diaryStats: _diaryStats,
-        ...lightSelf
-      } = sp.state;
-      selfPayload = lightSelf as PlayerState;
+      const partial: Partial<PlayerState> = { ...sp.state };
+      if (sameHeavy) {
+        delete partial.bank;
+        delete partial.sharedBank;
+        delete partial.collectionLog;
+        delete partial.bestiaryKills;
+        delete partial.quests;
+        delete partial.buybackItems;
+        delete partial.loadouts;
+        delete partial.dailyBounties;
+        delete partial.claimedDiaries;
+        delete partial.diaryStats;
+      }
+      if (sameInv) {
+        delete partial.inventory;
+        delete partial.questItems;
+      }
+      if (sameEquip) {
+        delete partial.equipment;
+      }
+      if (sameSkills) {
+        delete partial.skills;
+      }
+      if (sameProgress) {
+        delete partial.skillRanks;
+        delete partial.actionBars;
+        delete partial.discoveredZones;
+        delete partial.slayerTask;
+        delete partial.slayerBlockedMonsters;
+        delete partial.slayerUnlocks;
+        delete partial.ownedPets;
+        delete partial.ownedMounts;
+        delete partial.cosmetics;
+        delete partial.blockedNames;
+        delete partial.friends;
+        delete partial.quickConsumables;
+        delete partial.tutorial;
+      }
+      selfPayload = partial as PlayerState;
     }
+
+    const useSnapshotDelta = sp.lastTickZoneId === zone.id;
+    let snapshotPayload: ZoneSnapshot = snapshot;
+    if (useSnapshotDelta) {
+      const partialSnap: Partial<ZoneSnapshot> = { ...snapshot };
+      // Static zone geometry/NPCs/portals are already cached from initial full state / zone_change
+      delete partialSnap.npcs;
+      delete partialSnap.portals;
+      delete partialSnap.zoneName;
+      delete partialSnap.zoneSubtitle;
+      delete partialSnap.isSafeZone;
+      if (sp.lastTickWorldBossSig === worldBossSig) {
+        delete partialSnap.worldBoss;
+      }
+      if (sp.lastTickMiniEventSig === miniEventSig) {
+        delete partialSnap.miniEvent;
+      }
+      snapshotPayload = partialSnap as ZoneSnapshot;
+    }
+    sp.lastTickZoneId = zone.id;
+    sp.lastTickResourceNodesSig = resourceNodesSig;
+    sp.lastTickWorldBossSig = worldBossSig;
+    sp.lastTickMiniEventSig = miniEventSig;
 
     sp.send({
       type: 'state',
       self: selfPayload,
       ...(useSelfDelta ? { selfDelta: true } : {}),
-      snapshot,
+      snapshot: snapshotPayload,
+      ...(useSnapshotDelta ? { snapshotDelta: true } : {}),
       ...(sendParties ? { parties: partiesList } : {}),
       ...(sendGuild ? { guild: guildSnap } : {}),
       ...(shouldSendGuildDir ? { guildDirectory: dirList } : {}),
@@ -16243,42 +16543,66 @@ export class GameWorld {
     });
   }
 
+  private async runFlushPass(): Promise<void> {
+    let savedAnyPlayer = false;
+    for (const sp of Array.from(this.players.values())) {
+      if (!sp.dirtySave) continue;
+      // Clear dirtySave BEFORE awaiting async save so concurrent mutations re-arm dirtySave cleanly
+      sp.dirtySave = false;
+      const snapshot = structuredClone(sp.state);
+      try {
+        await this.store.save(snapshot);
+        savedAnyPlayer = true;
+      } catch (err) {
+        sp.dirtySave = true;
+        console.error(`[GameWorld] Failed to save player ${sp.state.name}:`, err);
+      }
+    }
+    if (savedAnyPlayer) {
+      this.hiscoresSavedCache = null;
+    }
+    if (this.guildsDirty && this.store.saveGuilds) {
+      this.guildsDirty = false;
+      const snapshot = structuredClone(Array.from(this.guilds.values()));
+      try {
+        await this.store.saveGuilds(snapshot);
+      } catch (err) {
+        this.guildsDirty = true;
+        console.error('[GameWorld] Failed to save guilds:', err);
+      }
+    }
+    if (this.marketDirty && this.store.saveMarket) {
+      this.marketDirty = false;
+      const snapshot = structuredClone(this.getMarketPersistState());
+      try {
+        await this.store.saveMarket(snapshot);
+      } catch (err) {
+        this.marketDirty = true;
+        console.error('[GameWorld] Failed to save market:', err);
+      }
+    }
+  }
+
   async flushDirtySaves(): Promise<void> {
-    if (this.isFlushingSaves) return;
-    this.isFlushingSaves = true;
+    if (this.activeFlushPromise) {
+      // Wait for any in-flight flush to finish, then run a final drain pass (critical for clean shutdown!)
+      await this.activeFlushPromise;
+    }
+    const pass = (async () => {
+      this.isFlushingSaves = true;
+      try {
+        await this.runFlushPass();
+      } finally {
+        this.isFlushingSaves = false;
+      }
+    })();
+    this.activeFlushPromise = pass;
     try {
-      let savedAnyPlayer = false;
-      for (const sp of Array.from(this.players.values())) {
-        if (!sp.dirtySave) continue;
-        try {
-          await this.store.save(sp.state);
-          sp.dirtySave = false;
-          savedAnyPlayer = true;
-        } catch (err) {
-          console.error(`[GameWorld] Failed to save player ${sp.state.name}:`, err);
-        }
-      }
-      if (savedAnyPlayer) {
-        this.hiscoresSavedCache = null;
-      }
-      if (this.guildsDirty && this.store.saveGuilds) {
-        try {
-          await this.store.saveGuilds(Array.from(this.guilds.values()));
-          this.guildsDirty = false;
-        } catch (err) {
-          console.error('[GameWorld] Failed to save guilds:', err);
-        }
-      }
-      if (this.marketDirty && this.store.saveMarket) {
-        try {
-          await this.store.saveMarket(this.getMarketPersistState());
-          this.marketDirty = false;
-        } catch (err) {
-          console.error('[GameWorld] Failed to save market:', err);
-        }
-      }
+      await pass;
     } finally {
-      this.isFlushingSaves = false;
+      if (this.activeFlushPromise === pass) {
+        this.activeFlushPromise = null;
+      }
     }
   }
 
@@ -16614,7 +16938,10 @@ export class GameWorld {
     if (this.store.saveMarket) {
       const snapshot = structuredClone(this.getMarketPersistState());
       this.marketDirty = false;
-      void this.store.saveMarket(snapshot);
+      void this.store.saveMarket(snapshot).catch((err) => {
+        this.marketDirty = true;
+        console.error('[GameWorld] Failed to save market:', err);
+      });
     }
   }
 
@@ -16666,6 +16993,16 @@ export class GameWorld {
       }
     }
     this.marketBuyOrders = keptOrders;
+
+    // 30-day TTL cleanup for old claimed playerMail and ancient unclaimed mailbox entries so storage stays bounded
+    const mailCutoff = nowMs - MAIL_TTL_MS;
+    const prevMailLen = this.playerMail.length;
+    this.playerMail = this.playerMail.filter((m) => m.sentAt > mailCutoff);
+    if (this.playerMail.length !== prevMailLen) changed = true;
+
+    const prevMailboxLen = this.marketMailbox.length;
+    this.marketMailbox = this.marketMailbox.filter((m) => m.createdAt > mailCutoff);
+    if (this.marketMailbox.length !== prevMailboxLen) changed = true;
 
     if (changed) {
       this.persistMarket();
@@ -17617,6 +17954,7 @@ export class GameWorld {
   // =========================================================================
 
   private handleTrialEnter(sp: ServerPlayer, nowMs: number): void {
+    if (!this.canStartNewInstance(sp, nowMs)) return;
     const participants: ServerPlayer[] = [];
     if (sp.state.partyId) {
       const party = this.parties.get(sp.state.partyId);

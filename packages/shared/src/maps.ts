@@ -2641,7 +2641,7 @@ function buildMirageCanyon(): ZoneBlueprint {
         {
           id: 'herb_saffron_mirage_1',
           kind: 'herb_patch',
-          tierId: 'desert_saffron_patch',
+          tierId: 'saffron_patch',
           name: 'Desert Saffron Blossom (Lv.7)',
           x: 23,
           y: 15,
@@ -3322,9 +3322,9 @@ function buildValenholdArcheryTowerInterior(): ZoneBlueprint {
   );
 }
 
-export const TUTORIAL_ISLAND_BLUEPRINT: ZoneBlueprint = buildTutorialIsland();
+export const TUTORIAL_ISLAND_BLUEPRINT: ZoneBlueprint = /*#__PURE__*/ buildTutorialIsland();
 
-export const INTERIOR_BLUEPRINTS: Record<string, ZoneBlueprint> = {
+export const INTERIOR_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ (() => ({
   valenhold_bank: buildValenholdBankInterior(),
   valenhold_forge: buildValenholdForgeInterior(),
   valenhold_pet_sanctuary: buildValenholdPetSanctuaryInterior(),
@@ -3336,9 +3336,9 @@ export const INTERIOR_BLUEPRINTS: Record<string, ZoneBlueprint> = {
   valenhold_wizard_tower: buildValenholdWizardTowerInterior(),
   valenhold_knight_fortress: buildValenholdKnightFortressInterior(),
   valenhold_archery_tower: buildValenholdArcheryTowerInterior()
-};
+}))();
 
-export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = {
+export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = /*#__PURE__*/ (() => ({
   valenhold: buildValenhold(),
   mirrorlake: buildMirrorlake(),
   whisperwood: buildWhisperwood(),
@@ -3356,7 +3356,7 @@ export const OVERWORLD_BLUEPRINTS: Record<string, ZoneBlueprint> = {
   glacier_ridge: buildGlacierRidge(),
   obsidian_caldera: buildObsidianCaldera(),
   caldera_core: buildCalderaCore()
-};
+}))();
 
 export function getZoneBlueprintById(zoneId: string): ZoneBlueprint | undefined {
   if (zoneId === TUTORIAL_ISLAND_ZONE_ID) return TUTORIAL_ISLAND_BLUEPRINT;
