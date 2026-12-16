@@ -1,0 +1,224 @@
+import { describe, expect, it } from 'vitest';
+import {
+  computePlayerStats,
+  DEFAULT_WEIGHTY_COMBAT_FEEL,
+  GameWorld,
+  getPlayerMoveSpeedMultiplier,
+  MemoryCharacterStore,
+  type ServerMessage
+} from '@lutik/shared';
+
+function getLatestEffects(msgs: ServerMessage[]) {
+  return msgs
+    .filter((m): m is Extract<ServerMessage, { type: 'effects' }> => m.type === 'effects')
+    .flatMap((m) => m.events);
+}
+
+function getLatestSnapshot(msgs: ServerMessage[]) {
+  const st = [...msgs].reverse().find((m): m is Extract<ServerMessage, { type: 'state' }> => m.type === 'state');
+  return st?.snapshot ?? null;
+}
+
+describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreography & Dodge-Cancel)', () => {
+  it('cycles Knight 3-hit combos (swipe_l -> swipe_r -> poke) and locks movement on Full Stop (0%) vs Classic free glide', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('SirWeighty', 'knight', (m) => msgs.push(m));
+
+    // Enable New Combat Feel with Full Stop (0%, no step-in) to verify exact boot-planting
+    world.handleMessage(
+      knight.id,
+      {
+        type: 'set_combat_feel',
+        tuning: { ...DEFAULT_WEIGHTY_COMBAT_FEEL, knightMoveMult: 0, knightStepIn: false }
+      },
+      1000
+    );
+    expect(knight.combatFeel?.mode).toBe('weighty');
+
+    knight.x = 12;
+    knight.y = 12;
+    world.tick(1050);
+
+    // Swing 1 (Forehand Swipe) while holding South movement stick -> should stay planted!
+    world.handleMessage(knight.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, 1100);
+    world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 1 }, 1100);
+    world.tick(1150);
+
+    expect(knight.combatAction?.kind).toBe('swipe_l');
+    expect(knight.combatAction?.comboStep).toBe(1);
+    expect(getPlayerMoveSpeedMultiplier(knight, 1200)).toBe(0);
+
+    const plantedY = knight.y;
+    world.tick(1250);
+    expect(knight.y).toBeCloseTo(plantedY, 4);
+
+    // Verify multiplayer snapshot carries combatAction + combatFeelMode
+    const snap = getLatestSnapshot(msgs);
+    const pubKnight = snap?.players.find((p) => p.id === knight.id);
+    expect(pubKnight?.combatFeelMode).toBe('weighty');
+    expect(pubKnight?.combatAction?.kind).toBe('swipe_l');
+
+    // Swing 2 (Rising Backhand) right after basic attack cooldown
+    const cdMs = computePlayerStats(knight, 1250).attackCooldownMs;
+    const t2 = 1150 + cdMs + 20;
+    world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, t2 - 50);
+    world.tick(t2);
+    expect(knight.combatAction?.kind).toBe('swipe_r');
+    expect(knight.combatAction?.comboStep).toBe(2);
+
+    // Swing 3 (Piercing Poke finisher) right after second cooldown
+    const t3 = t2 + cdMs + 20;
+    world.tick(t3);
+    expect(knight.combatAction?.kind).toBe('poke');
+    expect(knight.combatAction?.comboStep).toBe(3);
+
+    // Slash FX events should carry distinct combo actionKinds
+    const slashKinds = getLatestEffects(msgs)
+      .filter((e) => e.kind === 'slash' && e.sourcePlayerId === knight.id)
+      .map((e) => e.actionKind);
+    expect(slashKinds).toContain('swipe_l');
+    expect(slashKinds).toContain('swipe_r');
+    expect(slashKinds).toContain('poke');
+
+    // Switching back to Classic restores 100% movement speed while swinging!
+    world.handleMessage(knight.id, { type: 'set_combat_feel', tuning: { mode: 'classic' } }, t3 + 100);
+    expect(knight.combatFeel?.mode).toBe('classic');
+    expect(knight.combatAction).toBeNull();
+    expect(getPlayerMoveSpeedMultiplier(knight, t3 + 150)).toBeGreaterThanOrEqual(1);
+  });
+
+  it('applies Knight forward step-in lunge when knightStepIn is enabled and slower Bowman draw-walk / Mage floaty drift', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+
+    const knight = await world.addPlayer('StepKnight', 'knight', () => {});
+    const bowman = await world.addPlayer('DrawBowman', 'ranger', () => {});
+    const mage = await world.addPlayer('FloatMage', 'wizard', () => {});
+
+    for (const hero of [knight, bowman, mage]) {
+      world.handleMessage(
+        hero.id,
+        { type: 'set_combat_feel', tuning: { ...DEFAULT_WEIGHTY_COMBAT_FEEL } },
+        1000
+      );
+    }
+
+    // Knight step-in advances safely forward along aim direction
+    knight.x = 12;
+    knight.y = 12;
+    const beforeX = knight.x;
+    world.handleMessage(knight.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, 1050);
+    world.tick(1100);
+    expect(knight.x).toBeGreaterThan(beforeX + 0.15);
+
+    // Bowman slows down to ~45% move speed while drawing/loosing arrows
+    bowman.x = 14;
+    bowman.y = 12;
+    world.handleMessage(bowman.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, 1050);
+    world.tick(1100);
+    expect(bowman.combatAction?.kind).toBe('bow_draw');
+    expect(getPlayerMoveSpeedMultiplier(bowman, 1150)).toBeCloseTo(0.45, 2);
+
+    // Mage moves floatier (~72% speed) with alternating left/right casts
+    mage.x = 16;
+    mage.y = 12;
+    world.handleMessage(mage.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, 1050);
+    world.tick(1100);
+    expect(mage.combatAction?.kind).toBe('mage_cast_l');
+    expect(getPlayerMoveSpeedMultiplier(mage, 1150)).toBeCloseTo(0.72, 2);
+  });
+
+  it('cancels active combat swing lock immediately when using Dodge Roll, Nimble Step, or Blink', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const hero = await world.addPlayer('CancelHero', 'knight', () => {});
+
+    world.handleMessage(
+      hero.id,
+      { type: 'set_combat_feel', tuning: { ...DEFAULT_WEIGHTY_COMBAT_FEEL, knightMoveMult: 0 } },
+      1000
+    );
+
+    hero.x = 12;
+    hero.y = 12;
+    world.handleMessage(hero.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, 1050);
+    world.tick(1100);
+    expect(hero.combatAction).toBeTruthy();
+    expect(getPlayerMoveSpeedMultiplier(hero, 1120)).toBe(0);
+
+    // Cast Beginner Nimble Step (dodge_roll) mid-swing -> immediately breaks swing lock!
+    world.handleMessage(hero.id, { type: 'attack_release' }, 1120);
+    world.handleMessage(hero.id, { type: 'cast_spell', spellId: 'beginner_nimble_step', aimX: 0, aimY: 1 }, 1130);
+    expect(hero.combatAction).toBeNull();
+    expect(getPlayerMoveSpeedMultiplier(hero, 1140)).toBeGreaterThanOrEqual(1);
+  });
+
+  it('triggers dedicated showcase animations and FX for Bonk, Cleave, Circle, and Focus', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+
+    // 1. Beginner Bash -> Crushing Bonk rune showcase!
+    const bonkMsgs: ServerMessage[] = [];
+    const rookie = await world.addPlayer('BonkTester', 'knight', (m) => bonkMsgs.push(m));
+    rookie.level = 6;
+    rookie.mp = 100;
+    rookie.x = 12;
+    rookie.y = 12;
+    rookie.actionBars = [['beginner_wild_swing', 'beginner_nimble_step', 'beginner_quick_patch']];
+    rookie.equippedSpells = ['beginner_wild_swing', 'beginner_nimble_step', 'beginner_quick_patch'];
+    world.handleMessage(rookie.id, { type: 'set_combat_feel', tuning: DEFAULT_WEIGHTY_COMBAT_FEEL }, 1000);
+
+    // Base Bash without rune
+    world.handleMessage(rookie.id, { type: 'cast_spell', spellId: 'beginner_wild_swing', aimX: 1, aimY: 0 }, 1100);
+    expect(rookie.combatAction?.kind).toBe('bash');
+
+    // Equip Crushing Bonk rune (bg_mut_bash_crushing) and cast again -> BONK!
+    rookie.skillRanks = { ...rookie.skillRanks, bg_mut_bash_crushing: 1 };
+    rookie.spellCooldowns['beginner_wild_swing'] = 0;
+    rookie.mp = 100;
+    world.handleMessage(rookie.id, { type: 'cast_spell', spellId: 'beginner_wild_swing', aimX: 1, aimY: 0 }, 2000);
+    expect(rookie.combatAction?.kind).toBe('bonk');
+    world.tick(2050);
+    expect(getLatestEffects(bonkMsgs).some((e) => e.actionKind === 'bonk' && e.text === 'BONK!')).toBe(true);
+
+    // 2. Knight Cleave & Circle showcase!
+    const knMsgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('ShowcaseKnight', 'knight', (m) => knMsgs.push(m));
+    knight.level = 20;
+    knight.jobTier = 1;
+    knight.mp = 200;
+    knight.x = 14;
+    knight.y = 12;
+    knight.actionBars = [['knight_radiant_cleave', 'knight_circle_of_protection', 'knight_shield_block']];
+    knight.equippedSpells = ['knight_radiant_cleave', 'knight_circle_of_protection', 'knight_shield_block'];
+    world.handleMessage(knight.id, { type: 'set_combat_feel', tuning: DEFAULT_WEIGHTY_COMBAT_FEEL }, 1000);
+
+    world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_radiant_cleave', aimX: 1, aimY: 0 }, 2100);
+    expect(knight.combatAction?.kind).toBe('cleave');
+
+    world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_circle_of_protection' }, 3000);
+    expect(knight.combatAction?.kind).toBe('circle');
+    expect(knight.combatAction?.moveSpeedMult).toBe(0);
+    world.tick(3050);
+    expect(getLatestEffects(knMsgs).some((e) => e.actionKind === 'circle')).toBe(true);
+
+    // 3. Bowman Focus (ranger_shadowstep) showcase!
+    const rgMsgs: ServerMessage[] = [];
+    const bowman = await world.addPlayer('FocusBowman', 'ranger', (m) => rgMsgs.push(m));
+    bowman.level = 20;
+    bowman.jobTier = 1;
+    bowman.mp = 200;
+    bowman.x = 16;
+    bowman.y = 12;
+    bowman.actionBars = [['ranger_shadowstep', 'ranger_volley', 'ranger_dodge_roll']];
+    bowman.equippedSpells = ['ranger_shadowstep', 'ranger_volley', 'ranger_dodge_roll'];
+    world.handleMessage(bowman.id, { type: 'set_combat_feel', tuning: DEFAULT_WEIGHTY_COMBAT_FEEL }, 1000);
+
+    world.handleMessage(bowman.id, { type: 'cast_spell', spellId: 'ranger_shadowstep' }, 3200);
+    expect(bowman.combatAction?.kind).toBe('focus');
+    world.tick(3250);
+    expect(getLatestEffects(rgMsgs).some((e) => e.actionKind === 'focus' && e.text === 'FOCUS!')).toBe(true);
+  });
+});

@@ -357,6 +357,18 @@
             </div>
 
             <button
+              id="btn-combat-feel"
+              class="hud-feel-btn is-weighty"
+              type="button"
+              title="Toggle Classic vs. New Combat Feel & Live Tuner"
+              aria-controls="combat-feel-popover"
+              aria-expanded="false"
+            >
+              <span class="hud-feel-icon" aria-hidden="true">⚔</span>
+              <span id="hud-feel-label">New Feel</span>
+            </button>
+
+            <button
               id="btn-hud-unmount"
               class="hud-unmount-btn"
               type="button"
@@ -367,6 +379,102 @@
               <img id="hud-unmount-icon" class="hud-unmount-sprite" alt="" draggable="false" />
               <span class="hud-unmount-x" aria-hidden="true">✕</span>
             </button>
+          </div>
+
+          <!-- Live Combat Feel Lab Popover (Classic vs. New Feel + Per-Class Movement Sliders) -->
+          <div
+            id="combat-feel-popover"
+            class="combat-feel-popover"
+            role="dialog"
+            aria-label="Combat Feel Tuner"
+            hidden
+          >
+            <div class="combat-feel-head">
+              <div>
+                <strong>Combat Feel Test Lab</strong>
+                <span class="combat-feel-sub">Save Slot #2 · Live Side-by-Side Comparison</span>
+              </div>
+              <button
+                id="btn-combat-feel-close"
+                class="combat-feel-close"
+                type="button"
+                aria-label="Close Combat Feel Tuner"
+              >✕</button>
+            </div>
+
+            <div class="combat-feel-mode-row" role="group" aria-label="Combat Feel Mode">
+              <button
+                id="btn-feel-mode-weighty"
+                class="combat-feel-seg active"
+                type="button"
+                data-feel-mode="weighty"
+              >
+                New Combat Feel
+              </button>
+              <button
+                id="btn-feel-mode-classic"
+                class="combat-feel-seg"
+                type="button"
+                data-feel-mode="classic"
+              >
+                Classic Lutik
+              </button>
+            </div>
+
+            <div id="combat-feel-sliders" class="combat-feel-sliders">
+              <div class="combat-feel-group">
+                <div class="combat-feel-label-row">
+                  <span>Knight / Melee Swings</span>
+                  <strong id="feel-knight-val">Stop + Step-In</strong>
+                </div>
+                <div class="combat-feel-presets" role="group" aria-label="Knight Swing Movement">
+                  <button type="button" class="combat-feel-chip" data-knight-preset="stop">Full Stop</button>
+                  <button type="button" class="combat-feel-chip active" data-knight-preset="step">Step-In</button>
+                  <button type="button" class="combat-feel-chip" data-knight-preset="slow">Slow Walk</button>
+                  <button type="button" class="combat-feel-chip" data-knight-preset="free">Free Move</button>
+                </div>
+              </div>
+
+              <label class="combat-feel-slider-row">
+                <div class="combat-feel-label-row">
+                  <span>Bowman Draw-Walk Speed</span>
+                  <strong id="feel-bowman-val">45%</strong>
+                </div>
+                <input
+                  id="feel-bowman-slider"
+                  type="range"
+                  min="20"
+                  max="100"
+                  step="5"
+                  value="45"
+                />
+              </label>
+
+              <label class="combat-feel-slider-row">
+                <div class="combat-feel-label-row">
+                  <span>Mage Floaty Cast Speed</span>
+                  <strong id="feel-mage-val">72%</strong>
+                </div>
+                <input
+                  id="feel-mage-slider"
+                  type="range"
+                  min="40"
+                  max="100"
+                  step="2"
+                  value="72"
+                />
+              </label>
+
+              <label class="combat-feel-check-row">
+                <input id="feel-dodge-cancel" type="checkbox" checked />
+                <span>Dodge Roll / Step / Blink cancels swing lock</span>
+              </label>
+
+              <div class="combat-feel-foot">
+                <span class="combat-feel-hint">3-hit combos + Bonk, Cleave, Circle &amp; Focus animations live!</span>
+                <button id="btn-feel-reset" class="combat-feel-reset" type="button">Reset</button>
+              </div>
+            </div>
           </div>
 
           <div class="hud-skills-row" aria-hidden="true">

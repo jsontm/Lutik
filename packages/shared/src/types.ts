@@ -689,8 +689,55 @@ export interface PlayerState {
   skillNodeId?: string | null;
   skillTargetX?: number;
   skillTargetY?: number;
+  /** Per-player Combat Feel mode & tuning preferences (Classic vs. Weighty Slice 1) */
+  combatFeel?: CombatFeelTuning;
+  /** Currently active choreographed combat action (drives synced movement lock & multi-frame animations) */
+  combatAction?: ActiveCombatAction | null;
   /** One-way Starfall Isle Tutorial Island progress for newly created heroes */
   tutorial?: PlayerTutorialState;
+}
+
+export type CombatFeelMode = 'classic' | 'weighty';
+
+export interface CombatFeelTuning {
+  mode: CombatFeelMode;
+  knightMoveMult: number;
+  knightStepIn: boolean;
+  bowmanMoveMult: number;
+  mageMoveMult: number;
+  dodgeCancelsAction: boolean;
+}
+
+export type CombatActionKind =
+  | 'swipe_l'
+  | 'swipe_r'
+  | 'poke'
+  | 'bash'
+  | 'bonk'
+  | 'cleave'
+  | 'circle'
+  | 'focus'
+  | 'bow_draw'
+  | 'bow_pierce'
+  | 'bow_volley'
+  | 'mage_cast_l'
+  | 'mage_cast_r'
+  | 'mage_burst'
+  | 'mage_channel'
+  | 'taunt'
+  | 'block';
+
+export interface ActiveCombatAction {
+  kind: CombatActionKind;
+  startedAt: number;
+  endsAt: number;
+  windupMs: number;
+  moveSpeedMult: number;
+  comboStep?: number;
+  spellId?: string;
+  dirX: number;
+  dirY: number;
+  dodgeCancelable?: boolean;
 }
 
 export type TutorialDirection = 'up' | 'down' | 'left' | 'right';
@@ -802,6 +849,8 @@ export interface PublicPlayer {
   activeSkill?: ActiveSkillKind | null;
   skillTargetX?: number;
   skillTargetY?: number;
+  combatFeelMode?: CombatFeelMode;
+  combatAction?: ActiveCombatAction | null;
 }
 
 export type TelegraphShape = 'circle' | 'ring' | 'cone' | 'cross';
@@ -1228,6 +1277,8 @@ export interface CombatEffectEvent {
   targetPlayerId?: string;
   sourcePlayerId?: string;
   sourceLabel?: string;
+  actionKind?: CombatActionKind;
+  comboStep?: number;
   timestamp: number;
 }
 
@@ -1707,6 +1758,7 @@ export type ClientMessage =
   | { type: 'sell_all_bag' }
   | { type: 'pin_quest'; questId: string | null }
   | { type: 'set_damage_skin'; skinId: DamageSkinId }
+  | { type: 'set_combat_feel'; tuning: Partial<CombatFeelTuning> }
   | { type: 'slayer_assign_task' }
   | { type: 'slayer_skip_task' }
   | { type: 'slayer_block_task' }

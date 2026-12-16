@@ -4,6 +4,7 @@ import {
   chebyshevDistance,
   CLASS_DEFS,
   CLASS_LIST,
+  DEFAULT_WEIGHTY_COMBAT_FEEL,
   EMOTE_LIST,
   findPath,
   FIRST_JOB_UNLOCK_LEVEL,
@@ -33,6 +34,7 @@ import {
   MAX_INVENTORY_SIZE,
   MONSTER_TEMPLATES,
   MOUNT_DEFS,
+  normalizeCombatFeelTuning,
   QUEST_DEFINITIONS,
   skillXpForNext,
   SPELLS,
@@ -53,10 +55,11 @@ import {
   type CharacterSlotSummary,
   type ChatMessage,
   type ClassId,
+  type CombatEffectEvent,
+  type CombatFeelTuning,
   type DuelRules,
   type EmoteId,
   type FriendStatusEntry,
-  type CombatEffectEvent,
   type GuildState,
   type GuildSummary,
   type HiscoreCategory,
@@ -3898,6 +3901,8 @@ network.subscribe((msg: ServerMessage) => {
       renderer.self = msg.player;
       renderer.map = msg.map;
       renderer.connected = true;
+      msg.player.combatFeel = { ...combatFeelTuning };
+      syncCombatFeelToServer();
       renderer.resetCamera(msg.player.x, msg.player.y);
       authScreen.hidden = true;
       gameScreen.hidden = false;
@@ -3988,6 +3993,9 @@ network.subscribe((msg: ServerMessage) => {
               ...msg.self
             }
           : msg.self;
+      if (!mergedSelf.combatFeel) {
+        mergedSelf.combatFeel = { ...combatFeelTuning };
+      }
       const mergedSnapshot: ZoneSnapshot =
         msg.snapshotDelta && currentSnapshot && currentSnapshot.zoneId === msg.snapshot.zoneId
           ? {
@@ -9243,6 +9251,193 @@ function showToast(text: string, tone: 'info' | 'success' | 'warning' | 'danger'
       el.remove();
     }, ttlMs)
   );
+}
+
+// === Slice 1: In-Game Classic vs. New Combat Feel Toggle & Live Tuner ===
+const COMBAT_FEEL_STORAGE_KEY = 'lutik_combat_feel_v1';
+
+function loadSavedCombatFeel(): CombatFeelTuning {
+  try {
+    const raw = localStorage.getItem(COMBAT_FEEL_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<CombatFeelTuning>;
+      return normalizeCombatFeelTuning(parsed, DEFAULT_WEIGHTY_COMBAT_FEEL);
+    }
+  } catch {
+    // ignore storage errors in restricted webviews
+  }
+  return { ...DEFAULT_WEIGHTY_COMBAT_FEEL };
+}
+
+let combatFeelTuning: CombatFeelTuning = loadSavedCombatFeel();
+
+const btnCombatFeel = document.getElementById('btn-combat-feel') as HTMLButtonElement | null;
+const hudFeelLabel = document.getElementById('hud-feel-label');
+const combatFeelPopover = document.getElementById('combat-feel-popover');
+const btnCombatFeelClose = document.getElementById('btn-combat-feel-close') as HTMLButtonElement | null;
+const btnFeelModeWeighty = document.getElementById('btn-feel-mode-weighty') as HTMLButtonElement | null;
+const btnFeelModeClassic = document.getElementById('btn-feel-mode-classic') as HTMLButtonElement | null;
+const combatFeelSliders = document.getElementById('combat-feel-sliders');
+const feelKnightVal = document.getElementById('feel-knight-val');
+const feelBowmanVal = document.getElementById('feel-bowman-val');
+const feelBowmanSlider = document.getElementById('feel-bowman-slider') as HTMLInputElement | null;
+const feelMageVal = document.getElementById('feel-mage-val');
+const feelMageSlider = document.getElementById('feel-mage-slider') as HTMLInputElement | null;
+const feelDodgeCancel = document.getElementById('feel-dodge-cancel') as HTMLInputElement | null;
+const btnFeelReset = document.getElementById('btn-feel-reset') as HTMLButtonElement | null;
+const knightPresetButtons = Array.from(
+  document.querySelectorAll<HTMLButtonElement>('[data-knight-preset]')
+);
+
+function getActiveKnightPreset(t: CombatFeelTuning): 'stop' | 'step' | 'slow' | 'free' {
+  if (t.knightMoveMult >= 0.9) return 'free';
+  if (t.knightMoveMult >= 0.18) return 'slow';
+  return t.knightStepIn ? 'step' : 'stop';
+}
+
+function renderCombatFeelUi(): void {
+  const isWeighty = combatFeelTuning.mode === 'weighty';
+  if (btnCombatFeel) {
+    btnCombatFeel.classList.toggle('is-weighty', isWeighty);
+  }
+  if (hudFeelLabel) {
+    hudFeelLabel.textContent = isWeighty ? 'New Feel' : 'Classic';
+  }
+  if (btnFeelModeWeighty) btnFeelModeWeighty.classList.toggle('active', isWeighty);
+  if (btnFeelModeClassic) btnFeelModeClassic.classList.toggle('active', !isWeighty);
+  if (combatFeelSliders) combatFeelSliders.classList.toggle('is-disabled', !isWeighty);
+
+  const preset = getActiveKnightPreset(combatFeelTuning);
+  for (const btn of knightPresetButtons) {
+    btn.classList.toggle('active', btn.dataset.knightPreset === preset);
+  }
+  if (feelKnightVal) {
+    feelKnightVal.textContent =
+      preset === 'stop'
+        ? 'Full Stop (0%)'
+        : preset === 'step'
+          ? 'Stop + Step-In'
+          : preset === 'slow'
+            ? 'Slow Walk (25%)'
+            : 'Free Move (100%)';
+  }
+  const bowPct = Math.round(combatFeelTuning.bowmanMoveMult * 100);
+  if (feelBowmanVal) feelBowmanVal.textContent = `${bowPct}%`;
+  if (feelBowmanSlider) feelBowmanSlider.value = String(bowPct);
+
+  const magePct = Math.round(combatFeelTuning.mageMoveMult * 100);
+  if (feelMageVal) feelMageVal.textContent = `${magePct}%`;
+  if (feelMageSlider) feelMageSlider.value = String(magePct);
+
+  if (feelDodgeCancel) feelDodgeCancel.checked = combatFeelTuning.dodgeCancelsAction;
+}
+
+function saveCombatFeel(): void {
+  try {
+    localStorage.setItem(COMBAT_FEEL_STORAGE_KEY, JSON.stringify(combatFeelTuning));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function syncCombatFeelToServer(): void {
+  if (selfPlayer) {
+    selfPlayer.combatFeel = { ...combatFeelTuning };
+  }
+  if (renderer.self) {
+    renderer.self.combatFeel = { ...combatFeelTuning };
+  }
+  network.send({ type: 'set_combat_feel', tuning: { ...combatFeelTuning } });
+}
+
+function applyCombatFeelUpdate(patch: Partial<CombatFeelTuning>, announce?: string): void {
+  combatFeelTuning = normalizeCombatFeelTuning(patch, combatFeelTuning);
+  saveCombatFeel();
+  renderCombatFeelUi();
+  syncCombatFeelToServer();
+  if (announce) {
+    showToast(announce, 'info');
+  }
+}
+
+function setCombatFeelPopoverOpen(open: boolean): void {
+  if (!combatFeelPopover || !btnCombatFeel) return;
+  combatFeelPopover.hidden = !open;
+  btnCombatFeel.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+if (btnCombatFeel && combatFeelPopover) {
+  renderCombatFeelUi();
+
+  btnCombatFeel.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setCombatFeelPopoverOpen(combatFeelPopover.hidden);
+  });
+
+  btnCombatFeelClose?.addEventListener('click', () => {
+    setCombatFeelPopoverOpen(false);
+  });
+
+  btnFeelModeWeighty?.addEventListener('click', () => {
+    applyCombatFeelUpdate(
+      { mode: 'weighty' },
+      'New Combat Feel active — weighty swings, 3-hit combos & ability animations!'
+    );
+  });
+
+  btnFeelModeClassic?.addEventListener('click', () => {
+    applyCombatFeelUpdate(
+      { mode: 'classic' },
+      'Classic Lutik Combat active — original free-glide movement restored.'
+    );
+  });
+
+  for (const btn of knightPresetButtons) {
+    btn.addEventListener('click', () => {
+      const preset = btn.dataset.knightPreset;
+      if (preset === 'stop') {
+        applyCombatFeelUpdate({ mode: 'weighty', knightMoveMult: 0, knightStepIn: false });
+      } else if (preset === 'step') {
+        applyCombatFeelUpdate({ mode: 'weighty', knightMoveMult: 0, knightStepIn: true });
+      } else if (preset === 'slow') {
+        applyCombatFeelUpdate({ mode: 'weighty', knightMoveMult: 0.25, knightStepIn: false });
+      } else if (preset === 'free') {
+        applyCombatFeelUpdate({ mode: 'weighty', knightMoveMult: 1, knightStepIn: false });
+      }
+    });
+  }
+
+  feelBowmanSlider?.addEventListener('input', () => {
+    const pct = Number(feelBowmanSlider.value) / 100;
+    applyCombatFeelUpdate({ mode: 'weighty', bowmanMoveMult: pct });
+  });
+
+  feelMageSlider?.addEventListener('input', () => {
+    const pct = Number(feelMageSlider.value) / 100;
+    applyCombatFeelUpdate({ mode: 'weighty', mageMoveMult: pct });
+  });
+
+  feelDodgeCancel?.addEventListener('change', () => {
+    applyCombatFeelUpdate({ dodgeCancelsAction: Boolean(feelDodgeCancel.checked) });
+  });
+
+  btnFeelReset?.addEventListener('click', () => {
+    applyCombatFeelUpdate({ ...DEFAULT_WEIGHTY_COMBAT_FEEL }, 'Combat Feel reset to Slice 1 defaults.');
+  });
+
+  document.addEventListener('pointerdown', (e) => {
+    if (combatFeelPopover.hidden) return;
+    const target = e.target as Node | null;
+    if (target && !combatFeelPopover.contains(target) && !btnCombatFeel.contains(target)) {
+      setCombatFeelPopoverOpen(false);
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !combatFeelPopover.hidden) {
+      setCombatFeelPopoverOpen(false);
+    }
+  });
 }
 
 // Register lightweight offline app-shell Service Worker in production PWA builds

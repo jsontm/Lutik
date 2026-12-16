@@ -13,6 +13,15 @@ import {
   rollPlayerDamage
 } from './combat.js';
 import {
+  buildActiveCombatAction,
+  COMBAT_COMBO_RESET_MS,
+  getBasicAttackFeelProfile,
+  getEffectiveCombatFeel,
+  getSpellFeelProfile,
+  normalizeCombatFeelTuning,
+  type CombatActionProfile
+} from './combatFeel.js';
+import {
   evaluateDiaryProgress,
   getCollectionLogBonus,
   hasDiaryPerk,
@@ -272,11 +281,13 @@ import {
 import {
   MAX_GEAR_LOADOUTS,
   type ActiveBuff,
+  type ActiveCombatAction,
   type ActiveSkillKind,
   type ChatMessage,
   type ClassId,
   type ClientMessage,
   type CombatEffectEvent,
+  type CombatFeelTuning,
   type CoreStatKey,
   type DailyBountyMetric,
   type DamageSkinId,
@@ -629,6 +640,8 @@ interface ServerPlayer {
   manualAimActive: boolean;
   manualAimX: number;
   manualAimY: number;
+  comboStep: number;
+  comboExpiresAt: number;
   lastInventoryFullNoticeAt: number;
   lastLockedPortalNoticeAt: number;
   lastMountWarnAt: number;
@@ -1226,6 +1239,8 @@ export class GameWorld {
       manualAimActive: false,
       manualAimX: 0,
       manualAimY: 0,
+      comboStep: 0,
+      comboExpiresAt: 0,
       lastInventoryFullNoticeAt: 0,
       lastLockedPortalNoticeAt: 0,
       lastMountWarnAt: 0,
@@ -1466,6 +1481,9 @@ export class GameWorld {
         return;
       case 'set_damage_skin':
         this.handleSetDamageSkin(sp, msg.skinId);
+        return;
+      case 'set_combat_feel':
+        this.handleSetCombatFeel(sp, msg.tuning, nowMs);
         return;
       case 'slayer_assign_task':
         this.handleSlayerAssignTask(sp, nowMs);
@@ -2338,6 +2356,15 @@ export class GameWorld {
       const blockRank = getSkillRank(sp.state, 'kn_block_mastery');
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, blockRank, 0.05);
+      this.startCombatAction(
+        sp,
+        zone,
+        getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+        aimX,
+        aimY,
+        nowMs,
+        { spellId: spell.id }
+      );
       const duration = (spell.blockDurationMs ?? 1800) + blockRank * 180;
       sp.state.blockUntil = Math.max(sp.state.blockUntil, nowMs + duration);
       const wardBonus = hasMutator(sp.state, 'kn_mut_block_ward') ? 40 : 0;
@@ -2369,6 +2396,8 @@ export class GameWorld {
         toY: sp.state.y,
         text: hasMutator(sp.state, 'kn_mut_block_riposte') ? 'RIPOSTE GUARD!' : 'GUARD!',
         color: spell.color,
+        sourcePlayerId: sp.state.id,
+        actionKind: 'block',
         timestamp: nowMs
       });
       return;
@@ -2379,6 +2408,7 @@ export class GameWorld {
       const blinkRank = getSkillRank(sp.state, 'wz_blink_mastery');
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, blinkRank, 0.06);
+      this.cancelCombatActionForMobility(sp);
       const maxDist = (spell.dashDistance ?? 3.8) + blinkRank * 0.3;
       const startX = sp.state.x;
       const startY = sp.state.y;
@@ -2470,6 +2500,7 @@ export class GameWorld {
           : 0;
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, rollRank, isRangerRoll ? 0.07 : 0.08);
+      this.cancelCombatActionForMobility(sp);
       const startX = sp.state.x;
       const startY = sp.state.y;
       const dist = (spell.dashDistance ?? 3.2) + rollRank * (isRangerRoll ? 0.3 : 0.25);
@@ -2574,6 +2605,30 @@ export class GameWorld {
 
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, uRank, um?.cdPerRank ?? 0.05);
+      const utilAction = this.startCombatAction(
+        sp,
+        zone,
+        getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+        aimX,
+        aimY,
+        nowMs,
+        { spellId: spell.id }
+      );
+      if (spell.id === 'ranger_shadowstep') {
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          radius: 1.4,
+          text: 'FOCUS!',
+          color: spell.color,
+          sourcePlayerId: sp.state.id,
+          actionKind: utilAction?.kind ?? 'focus',
+          timestamp: nowMs
+        });
+      }
 
       if (spell.cleansesDebuffs) {
         const beforeCount = sp.state.buffs.length;
@@ -2818,6 +2873,15 @@ export class GameWorld {
 
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, sRank, 0.06);
+      this.startCombatAction(
+        sp,
+        zone,
+        getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+        aimX,
+        aimY,
+        nowMs,
+        { spellId: spell.id }
+      );
 
       let extraShield = 0;
       let extraHeal = 0;
@@ -2922,6 +2986,15 @@ export class GameWorld {
 
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, pRank, pm?.cdPerRank ?? 0.06);
+      this.startCombatAction(
+        sp,
+        zone,
+        getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+        aimX,
+        aimY,
+        nowMs,
+        { spellId: spell.id }
+      );
 
       const spec = { ...spell.buffSpec };
       if (spell.id === 'knight_war_cry' && hasMutator(sp.state, 'kn_mut_warcry_valor')) {
@@ -3016,6 +3089,15 @@ export class GameWorld {
 
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, aRank, am?.cdPerRank ?? 0.06);
+      const auraAction = this.startCombatAction(
+        sp,
+        zone,
+        getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+        aimX,
+        aimY,
+        nowMs,
+        { spellId: spell.id }
+      );
 
       let extraRadius = 0;
       let extraShield = 0;
@@ -3076,6 +3158,8 @@ export class GameWorld {
         radius: auraRadius,
         text: `${spell.name.toUpperCase()}!`,
         color: spell.color,
+        sourcePlayerId: sp.state.id,
+        actionKind: auraAction?.kind,
         timestamp: nowMs
       });
       if (pulseDmgMult > 0) {
@@ -3101,6 +3185,15 @@ export class GameWorld {
       const hasVengeful = hasMutator(sp.state, 'kn_mut_taunt_shock');
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, tauntRank, 0.08);
+      const tauntAction = this.startCombatAction(
+        sp,
+        zone,
+        getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+        aimX,
+        aimY,
+        nowMs,
+        { spellId: spell.id }
+      );
       if (spell.shieldAmount) {
         const tauntShield = Math.round(
           (spell.shieldAmount * (1 + tauntRank * 0.18) + (hasBulwark ? 40 : 0) + sp.state.level * 6) *
@@ -3122,6 +3215,8 @@ export class GameWorld {
         radius: tauntRadius,
         text: 'PROVOKE!',
         color: spell.color,
+        sourcePlayerId: sp.state.id,
+        actionKind: tauntAction?.kind,
         timestamp: nowMs
       });
       let pulledCount = 0;
@@ -3205,6 +3300,15 @@ export class GameWorld {
     sp.state.attackAnimUntil = nowMs + 280;
     sp.state.attackDirX = aimX;
     sp.state.attackDirY = aimY;
+    const spellAction = this.startCombatAction(
+      sp,
+      zone,
+      getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+      aimX,
+      aimY,
+      nowMs,
+      { spellId: spell.id }
+    );
     if (spell.shieldAmount) {
       const baseShield = spell.shieldAmount * (1 + masteryRank * 0.14);
       sp.state.shieldHp = Math.max(sp.state.shieldHp, Math.round(baseShield * (1 + stats.shieldPowerPct)));
@@ -3504,6 +3608,8 @@ export class GameWorld {
           angle: Math.atan2(aimY, aimX),
           radius: aoeRadius,
           color: spell.color,
+          sourcePlayerId: sp.state.id,
+          actionKind: spellAction?.kind,
           timestamp: nowMs
         });
       }
@@ -3515,6 +3621,9 @@ export class GameWorld {
         toY: centerY,
         radius: aoeRadius,
         color: spell.color,
+        sourcePlayerId: sp.state.id,
+        actionKind: spellAction?.kind,
+        text: spellAction?.kind === 'bonk' && spell.id === 'beginner_wild_swing' ? 'BONK!' : undefined,
         timestamp: nowMs
       });
       let totalLeechDmg = 0;
@@ -6417,6 +6526,61 @@ export class GameWorld {
       text: `Damage Skin set to ${skin.name}!`,
       tone: 'success'
     });
+  }
+
+  private handleSetCombatFeel(
+    sp: ServerPlayer,
+    tuning: Partial<CombatFeelTuning>,
+    nowMs: number
+  ): void {
+    const current = getEffectiveCombatFeel(sp.state);
+    const next = normalizeCombatFeelTuning(tuning, current);
+    sp.state.combatFeel = next;
+    if (next.mode === 'classic') {
+      sp.state.combatAction = null;
+    }
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private startCombatAction(
+    sp: ServerPlayer,
+    zone: ZoneRuntime,
+    profile: CombatActionProfile | null,
+    dirX: number,
+    dirY: number,
+    nowMs: number,
+    extra?: { comboStep?: number; spellId?: string }
+  ): ActiveCombatAction | null {
+    if (!profile) return null;
+    const action = buildActiveCombatAction(profile, dirX, dirY, nowMs, extra);
+    sp.state.combatAction = action;
+    sp.state.attackAnimUntil = Math.max(sp.state.attackAnimUntil, action.endsAt);
+    sp.state.attackDirX = action.dirX;
+    sp.state.attackDirY = action.dirY;
+
+    const tuning = getEffectiveCombatFeel(sp.state);
+    if (tuning.mode === 'weighty' && profile.stepImpulse > 0 && !sp.state.activeMountId) {
+      const stepped = moveContinuous(
+        zone.map,
+        sp.state.x,
+        sp.state.y,
+        action.dirX,
+        action.dirY,
+        1,
+        profile.stepImpulse
+      );
+      sp.state.x = stepped.x;
+      sp.state.y = stepped.y;
+    }
+    return action;
+  }
+
+  private cancelCombatActionForMobility(sp: ServerPlayer): void {
+    const tuning = getEffectiveCombatFeel(sp.state);
+    if (!tuning.dodgeCancelsAction) return;
+    if (sp.state.combatAction && sp.state.combatAction.dodgeCancelable !== false) {
+      sp.state.combatAction = null;
+    }
   }
 
   private handleSlayerAssignTask(sp: ServerPlayer, nowMs: number): void {
@@ -14344,6 +14508,9 @@ export class GameWorld {
     if (sp.state.buffs.length > 0) {
       sp.state.buffs = sp.state.buffs.filter((b) => b.expiresAt > nowMs);
     }
+    if (sp.state.combatAction && nowMs >= sp.state.combatAction.endsAt) {
+      sp.state.combatAction = null;
+    }
     this.tickAutoGoldPickup(sp, zone, nowMs);
     this.tickCompanionPet(sp, zone, nowMs);
 
@@ -14374,7 +14541,7 @@ export class GameWorld {
         sp.pendingFrostWake = false;
         this.triggerFrostWake(sp, zone, sp.state.x, sp.state.y, nowMs);
       }
-      if (stickActive) {
+      if (stickActive && effectiveMoveSpeed > 0.001) {
         const moved = moveContinuous(
           zone.map,
           sp.state.x,
@@ -14677,6 +14844,20 @@ export class GameWorld {
       this.setPlayerAim(sp, tx, ty);
     }
 
+    const nextComboIdx = nowMs <= sp.comboExpiresAt ? (sp.comboStep + 1) % 3 : 0;
+    sp.comboStep = nextComboIdx;
+    sp.comboExpiresAt = nowMs + COMBAT_COMBO_RESET_MS;
+    const basicProfile = getBasicAttackFeelProfile(
+      sp.state,
+      basicAtk.mode === 'melee' ? 'melee' : 'projectile',
+      stats.isHoldingSkillingTool,
+      nextComboIdx,
+      getEffectiveCombatFeel(sp.state)
+    );
+    const combatAction = this.startCombatAction(sp, zone, basicProfile, tx, ty, nowMs, {
+      comboStep: nextComboIdx + 1
+    });
+
     if (basicAtk.mode === 'melee' || stats.isHoldingSkillingTool) {
       // Short-range melee swing arc (Knight Main Attack or any class swinging an equipped skilling tool!)
       const maxTargets = stats.isHoldingSkillingTool ? 1 : Math.max(1, basicAtk.cleaveTargets ?? 1);
@@ -14718,6 +14899,9 @@ export class GameWorld {
         angle: Math.atan2(ty, tx),
         radius: stats.attackRange,
         color: slashColor,
+        sourcePlayerId: sp.state.id,
+        actionKind: combatAction?.kind,
+        comboStep: nextComboIdx + 1,
         timestamp: nowMs
       });
 
@@ -16638,7 +16822,10 @@ export class GameWorld {
         invulnUntil: sp.state.invulnUntil,
         activeSkill: sp.state.activeSkill ?? null,
         skillTargetX: sp.state.skillTargetX,
-        skillTargetY: sp.state.skillTargetY
+        skillTargetY: sp.state.skillTargetY,
+        combatFeelMode: sp.state.combatFeel?.mode,
+        combatAction:
+          sp.state.combatAction && nowMs < sp.state.combatAction.endsAt ? sp.state.combatAction : null
       });
     }
 

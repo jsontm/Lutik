@@ -1,0 +1,429 @@
+import { getSkillRank } from './skillTree.js';
+import type {
+  ActiveCombatAction,
+  ClassId,
+  CombatActionKind,
+  CombatFeelMode,
+  CombatFeelTuning,
+  PlayerState
+} from './types.js';
+
+export const COMBAT_COMBO_RESET_MS = 1400;
+
+export const DEFAULT_CLASSIC_COMBAT_FEEL: CombatFeelTuning = {
+  mode: 'classic',
+  knightMoveMult: 0,
+  knightStepIn: true,
+  bowmanMoveMult: 0.45,
+  mageMoveMult: 0.72,
+  dodgeCancelsAction: true
+};
+
+export const DEFAULT_WEIGHTY_COMBAT_FEEL: CombatFeelTuning = {
+  mode: 'weighty',
+  knightMoveMult: 0,
+  knightStepIn: true,
+  bowmanMoveMult: 0.45,
+  mageMoveMult: 0.72,
+  dodgeCancelsAction: true
+};
+
+function clampNumber(val: unknown, min: number, max: number, fallback: number): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Number(Math.max(min, Math.min(max, val)).toFixed(2));
+}
+
+export function normalizeCombatFeelTuning(
+  input?: Partial<CombatFeelTuning> | null,
+  base: CombatFeelTuning = DEFAULT_CLASSIC_COMBAT_FEEL
+): CombatFeelTuning {
+  const mode: CombatFeelMode =
+    input?.mode === 'weighty' || input?.mode === 'classic' ? input.mode : base.mode;
+  return {
+    mode,
+    knightMoveMult: clampNumber(input?.knightMoveMult, 0, 1, base.knightMoveMult),
+    knightStepIn: typeof input?.knightStepIn === 'boolean' ? input.knightStepIn : base.knightStepIn,
+    bowmanMoveMult: clampNumber(input?.bowmanMoveMult, 0.15, 1, base.bowmanMoveMult),
+    mageMoveMult: clampNumber(input?.mageMoveMult, 0.3, 1, base.mageMoveMult),
+    dodgeCancelsAction:
+      typeof input?.dodgeCancelsAction === 'boolean' ? input.dodgeCancelsAction : base.dodgeCancelsAction
+  };
+}
+
+export function getEffectiveCombatFeel(
+  player?: Partial<Pick<PlayerState, 'combatFeel'>> | null
+): CombatFeelTuning {
+  if (!player?.combatFeel) return { ...DEFAULT_CLASSIC_COMBAT_FEEL };
+  return normalizeCombatFeelTuning(player.combatFeel, DEFAULT_CLASSIC_COMBAT_FEEL);
+}
+
+export interface CombatActionProfile {
+  kind: CombatActionKind;
+  durationMs: number;
+  windupMs: number;
+  moveSpeedMult: number;
+  /** Small forward step-in distance (in tiles) applied safely on melee swings/slams when enabled */
+  stepImpulse: number;
+  dodgeCancelable: boolean;
+}
+
+export function getBasicAttackFeelProfile(
+  player: Pick<PlayerState, 'classId'> & Partial<Pick<PlayerState, 'combatFeel'>>,
+  attackMode: 'melee' | 'projectile',
+  isHoldingSkillingTool: boolean,
+  comboStep: number,
+  tuningInput?: CombatFeelTuning
+): CombatActionProfile {
+  const tuning = tuningInput ?? getEffectiveCombatFeel(player);
+  const stepIdx = ((comboStep % 3) + 3) % 3;
+
+  if (isHoldingSkillingTool) {
+    return {
+      kind: 'swipe_l',
+      durationMs: 280,
+      windupMs: 75,
+      moveSpeedMult: tuning.knightMoveMult,
+      stepImpulse: 0,
+      dodgeCancelable: true
+    };
+  }
+
+  if (attackMode === 'melee') {
+    if (stepIdx === 0) {
+      return {
+        kind: 'swipe_l',
+        durationMs: 300,
+        windupMs: 80,
+        moveSpeedMult: tuning.knightMoveMult,
+        stepImpulse: tuning.knightStepIn ? 0.22 : 0,
+        dodgeCancelable: true
+      };
+    }
+    if (stepIdx === 1) {
+      return {
+        kind: 'swipe_r',
+        durationMs: 300,
+        windupMs: 75,
+        moveSpeedMult: tuning.knightMoveMult,
+        stepImpulse: tuning.knightStepIn ? 0.24 : 0,
+        dodgeCancelable: true
+      };
+    }
+    return {
+      kind: 'poke',
+      durationMs: 360,
+      windupMs: 95,
+      moveSpeedMult: tuning.knightMoveMult,
+      stepImpulse: tuning.knightStepIn ? 0.34 : 0,
+      dodgeCancelable: true
+    };
+  }
+
+  if (player.classId === 'wizard') {
+    if (stepIdx === 0) {
+      return {
+        kind: 'mage_cast_l',
+        durationMs: 280,
+        windupMs: 70,
+        moveSpeedMult: tuning.mageMoveMult,
+        stepImpulse: 0,
+        dodgeCancelable: true
+      };
+    }
+    if (stepIdx === 1) {
+      return {
+        kind: 'mage_cast_r',
+        durationMs: 280,
+        windupMs: 70,
+        moveSpeedMult: tuning.mageMoveMult,
+        stepImpulse: 0,
+        dodgeCancelable: true
+      };
+    }
+    return {
+      kind: 'mage_burst',
+      durationMs: 320,
+      windupMs: 85,
+      moveSpeedMult: Math.max(0.45, Number((tuning.mageMoveMult - 0.1).toFixed(2))),
+      stepImpulse: 0,
+      dodgeCancelable: true
+    };
+  }
+
+  // Bowman / Ranger (or Beginner Slingshot)
+  return {
+    kind: 'bow_draw',
+    durationMs: 290,
+    windupMs: 90,
+    moveSpeedMult: tuning.bowmanMoveMult,
+    stepImpulse: 0,
+    dodgeCancelable: true
+  };
+}
+
+export function getSpellFeelProfile(
+  spellId: string,
+  player: Pick<PlayerState, 'classId'> & Partial<Pick<PlayerState, 'skillRanks' | 'combatFeel'>>,
+  tuningInput?: CombatFeelTuning
+): CombatActionProfile | null {
+  const tuning = tuningInput ?? getEffectiveCombatFeel(player);
+
+  // Mobility skills cancel combat lock rather than creating one
+  if (
+    spellId === 'beginner_nimble_step' ||
+    spellId === 'ranger_dodge_roll' ||
+    spellId === 'wizard_blink'
+  ) {
+    return null;
+  }
+
+  // Beginner Bash -> Crushing Bonk showcase!
+  if (spellId === 'beginner_wild_swing') {
+    const hasBonkRune = getSkillRank(player as PlayerState, 'bg_mut_bash_crushing') > 0;
+    if (hasBonkRune) {
+      return {
+        kind: 'bonk',
+        durationMs: 520,
+        windupMs: 170,
+        moveSpeedMult: Math.min(tuning.knightMoveMult, 0.1),
+        stepImpulse: tuning.knightStepIn ? 0.36 : 0.14,
+        dodgeCancelable: true
+      };
+    }
+    return {
+      kind: 'bash',
+      durationMs: 420,
+      windupMs: 120,
+      moveSpeedMult: tuning.knightMoveMult,
+      stepImpulse: tuning.knightStepIn ? 0.28 : 0,
+      dodgeCancelable: true
+    };
+  }
+
+  // Knight Cleave & Berserker Whirlwind showcase!
+  if (spellId === 'knight_radiant_cleave' || spellId === 'berserker_whirlwind') {
+    return {
+      kind: 'cleave',
+      durationMs: 460,
+      windupMs: 120,
+      moveSpeedMult: Math.min(0.35, Math.max(tuning.knightMoveMult, 0.2)),
+      stepImpulse: tuning.knightStepIn ? 0.32 : 0,
+      dodgeCancelable: true
+    };
+  }
+
+  // Knight Circle of Protection & Paladin Sanctuary showcase!
+  if (spellId === 'knight_circle_of_protection' || spellId === 'paladin_divine_aegis') {
+    return {
+      kind: 'circle',
+      durationMs: 620,
+      windupMs: 210,
+      moveSpeedMult: 0,
+      stepImpulse: 0,
+      dodgeCancelable: true
+    };
+  }
+
+  // Bowman Focus (ranger_shadowstep) showcase!
+  if (spellId === 'ranger_shadowstep') {
+    return {
+      kind: 'focus',
+      durationMs: 480,
+      windupMs: 130,
+      moveSpeedMult: Math.min(tuning.bowmanMoveMult, 0.32),
+      stepImpulse: 0,
+      dodgeCancelable: true
+    };
+  }
+
+  // Knight directional slashes, smite, taunt, block
+  if (spellId === 'knight_aegis_strike' || spellId === 'berserker_crimson_rend') {
+    return {
+      kind: 'swipe_l',
+      durationMs: 360,
+      windupMs: 95,
+      moveSpeedMult: tuning.knightMoveMult,
+      stepImpulse: tuning.knightStepIn ? 0.26 : 0,
+      dodgeCancelable: true
+    };
+  }
+  if (spellId === 'paladin_holy_smite') {
+    return {
+      kind: 'bonk',
+      durationMs: 500,
+      windupMs: 165,
+      moveSpeedMult: Math.min(tuning.knightMoveMult, 0.1),
+      stepImpulse: tuning.knightStepIn ? 0.28 : 0,
+      dodgeCancelable: true
+    };
+  }
+  if (spellId === 'knight_shield_block') {
+    return {
+      kind: 'block',
+      durationMs: 420,
+      windupMs: 60,
+      moveSpeedMult: 0.4,
+      stepImpulse: 0,
+      dodgeCancelable: true
+    };
+  }
+  if (
+    spellId === 'knight_mystic_taunt' ||
+    spellId === 'knight_war_cry' ||
+    spellId === 'knight_sanctuary_mend' ||
+    spellId === 'berserker_bloodlust'
+  ) {
+    return {
+      kind: 'taunt',
+      durationMs: 440,
+      windupMs: 120,
+      moveSpeedMult: 0.25,
+      stepImpulse: 0,
+      dodgeCancelable: true
+    };
+  }
+
+  // Bowman active shots & buffs
+  if (
+    spellId === 'ranger_piercing_shot' ||
+    spellId === 'sniper_deadeye_shot' ||
+    spellId === 'sniper_marked_barrage'
+  ) {
+    return {
+      kind: 'bow_pierce',
+      durationMs: 390,
+      windupMs: 135,
+      moveSpeedMult: Math.min(tuning.bowmanMoveMult, 0.3),
+      stepImpulse: 0,
+      dodgeCancelable: true
+    };
+  }
+  if (spellId === 'ranger_volley' || spellId === 'warden_venom_barrage') {
+    return {
+      kind: 'bow_volley',
+      durationMs: 410,
+      windupMs: 125,
+      moveSpeedMult: Math.min(tuning.bowmanMoveMult, 0.35),
+      stepImpulse: 0,
+      dodgeCancelable: true
+    };
+  }
+  if (
+    spellId === 'ranger_natures_mend' ||
+    spellId === 'ranger_wind_haste' ||
+    spellId === 'sniper_eagle_eye' ||
+    spellId === 'warden_shadow_veil' ||
+    spellId === 'warden_eclipse_snare'
+  ) {
+    return {
+      kind: 'focus',
+      durationMs: 420,
+      windupMs: 110,
+      moveSpeedMult: Math.min(tuning.bowmanMoveMult, 0.42),
+      stepImpulse: 0,
+      dodgeCancelable: true
+    };
+  }
+
+  // Mage spells & channels
+  if (
+    spellId === 'wizard_starfall' ||
+    spellId === 'wizard_mana_well' ||
+    spellId === 'wizard_mana_barrier' ||
+    spellId === 'wizard_arcane_brilliance' ||
+    spellId === 'pyro_inferno_meteor' ||
+    spellId === 'pyro_flame_aura' ||
+    spellId === 'cryo_glacial_blizzard' ||
+    spellId === 'cryo_frost_armor'
+  ) {
+    return {
+      kind: 'mage_channel',
+      durationMs: 520,
+      windupMs: 160,
+      moveSpeedMult: Math.min(tuning.mageMoveMult, 0.55),
+      stepImpulse: 0,
+      dodgeCancelable: true
+    };
+  }
+  if (
+    spellId === 'wizard_arcane_bolt' ||
+    spellId === 'wizard_frost_nova' ||
+    spellId === 'pyro_cinder_nova' ||
+    spellId === 'cryo_shatter_lance'
+  ) {
+    return {
+      kind: 'mage_burst',
+      durationMs: 340,
+      windupMs: 95,
+      moveSpeedMult: tuning.mageMoveMult,
+      stepImpulse: 0,
+      dodgeCancelable: true
+    };
+  }
+
+  // Beginner Pebble / Patch fallbacks
+  if (spellId === 'beginner_pebble_toss') {
+    return {
+      kind: 'bow_draw',
+      durationMs: 280,
+      windupMs: 80,
+      moveSpeedMult: tuning.bowmanMoveMult,
+      stepImpulse: 0,
+      dodgeCancelable: true
+    };
+  }
+  if (spellId === 'beginner_quick_patch') {
+    return {
+      kind: 'focus',
+      durationMs: 380,
+      windupMs: 100,
+      moveSpeedMult: 0.45,
+      stepImpulse: 0,
+      dodgeCancelable: true
+    };
+  }
+
+  // Generic class fallback
+  const fallbackKind: Record<ClassId, CombatActionKind> = {
+    knight: 'swipe_l',
+    ranger: 'bow_draw',
+    wizard: 'mage_burst'
+  };
+  return {
+    kind: fallbackKind[player.classId] ?? 'swipe_l',
+    durationMs: 340,
+    windupMs: 95,
+    moveSpeedMult:
+      player.classId === 'wizard'
+        ? tuning.mageMoveMult
+        : player.classId === 'ranger'
+          ? tuning.bowmanMoveMult
+          : tuning.knightMoveMult,
+    stepImpulse: 0,
+    dodgeCancelable: true
+  };
+}
+
+export function buildActiveCombatAction(
+  profile: CombatActionProfile,
+  dirX: number,
+  dirY: number,
+  nowMs: number,
+  extra?: { comboStep?: number; spellId?: string }
+): ActiveCombatAction {
+  const mag = Math.hypot(dirX, dirY);
+  const nx = mag > 0.001 ? Number((dirX / mag).toFixed(3)) : 1;
+  const ny = mag > 0.001 ? Number((dirY / mag).toFixed(3)) : 0;
+  return {
+    kind: profile.kind,
+    startedAt: nowMs,
+    endsAt: nowMs + profile.durationMs,
+    windupMs: profile.windupMs,
+    moveSpeedMult: profile.moveSpeedMult,
+    comboStep: extra?.comboStep,
+    spellId: extra?.spellId,
+    dirX: nx,
+    dirY: ny,
+    dodgeCancelable: profile.dodgeCancelable
+  };
+}
