@@ -187,7 +187,7 @@ import {
   type UpgradeResult,
   type WorldBossStatus
 } from '@lutik/shared';
-import { equipmentMapToAppearance, getCharacterSprite } from '../characterSprites';
+import { equipmentMapToAppearance, getCharacterSprite, type CharacterPose } from '../characterSprites';
 import { getItemSpriteDataUrl } from '../itemSprites';
 import { getEmoteSpriteDataUrl, getMountSpriteDataUrl } from '../mountSprites';
 import { getPetSpriteDataUrl } from '../petSprites';
@@ -1032,10 +1032,51 @@ export function drawPaperDoll(canvas: HTMLCanvasElement, player: PlayerState): v
   ctx.restore();
 }
 
-export const paperDollState: { pose: 'idle' | 'attack'; flip: boolean } = {
+export const paperDollState: { pose: CharacterPose; flip: boolean } = {
   pose: 'idle',
   flip: false
 };
+
+export function getPaperDollPoseCycle(classId: ClassId): CharacterPose[] {
+  if (classId === 'ranger') {
+    return ['idle', 'bow_draw', 'bow_release', 'focus_stance'];
+  }
+  if (classId === 'wizard') {
+    return ['idle', 'mage_cast_l', 'mage_cast_r', 'mage_channel'];
+  }
+  return ['idle', 'slash_fore', 'slash_back', 'poke_thrust', 'bonk_slam', 'circle_plunge'];
+}
+
+export function getPaperDollPoseLabel(pose: CharacterPose): string {
+  switch (pose) {
+    case 'slash_fore':
+      return 'Forehand';
+    case 'slash_back':
+      return 'Backhand';
+    case 'poke_thrust':
+      return 'Poke';
+    case 'bonk_slam':
+      return 'Bonk';
+    case 'circle_plunge':
+      return 'Circle';
+    case 'bow_draw':
+      return 'Draw';
+    case 'bow_release':
+      return 'Release';
+    case 'focus_stance':
+      return 'Focus';
+    case 'mage_cast_l':
+      return 'Cast';
+    case 'mage_cast_r':
+      return 'Weave';
+    case 'mage_channel':
+      return 'Channel';
+    case 'attack':
+      return 'Attack';
+    default:
+      return 'Idle';
+  }
+}
 
 export const modalUiState = {
   activeEquipTooltipOwner: null as ModalId | null,

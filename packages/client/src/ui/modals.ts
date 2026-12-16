@@ -219,6 +219,8 @@ import {
   getItemClassBadgeMeta,
   getItemScrollBadge,
   getMiniEventPixelIcon,
+  getPaperDollPoseCycle,
+  getPaperDollPoseLabel,
   isEquipTooltipOpen,
   KEYBIND_LABELS,
   LEFT_EQUIP_SLOTS,
@@ -967,7 +969,7 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
         </div>
         <canvas id="paper-doll-canvas" class="paperdoll-canvas" width="128" height="128" aria-label="Character Equipment Preview"></canvas>
         <div class="paperdoll-controls">
-          <button type="button" class="btn-secondary btn-xs" id="btn-paperdoll-pose">Pose: ${paperDollState.pose === 'idle' ? 'Idle' : 'Attack'}</button>
+          <button type="button" class="btn-secondary btn-xs" id="btn-paperdoll-pose">Pose: ${getPaperDollPoseLabel(paperDollState.pose)}</button>
           <button type="button" class="btn-secondary btn-xs" id="btn-paperdoll-flip">Flip</button>
         </div>
       </div>
@@ -1011,8 +1013,10 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
   });
 
   container.querySelector<HTMLButtonElement>('#btn-paperdoll-pose')?.addEventListener('click', (ev) => {
-    paperDollState.pose = paperDollState.pose === 'idle' ? 'attack' : 'idle';
-    (ev.currentTarget as HTMLButtonElement).textContent = `Pose: ${paperDollState.pose === 'idle' ? 'Idle' : 'Attack'}`;
+    const cycle = getPaperDollPoseCycle(player.classId);
+    const curIdx = cycle.indexOf(paperDollState.pose);
+    paperDollState.pose = cycle[(curIdx + 1) % cycle.length];
+    (ev.currentTarget as HTMLButtonElement).textContent = `Pose: ${getPaperDollPoseLabel(paperDollState.pose)}`;
     if (dollCanvas) drawPaperDoll(dollCanvas, player);
   });
 
