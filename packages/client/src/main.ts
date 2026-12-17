@@ -3251,7 +3251,37 @@ function showRosterNotice(msg: string): void {
   rosterNotice.hidden = false;
 }
 
+const IS_LOCAL_PLAYTEST_MODE = import.meta.env.VITE_PLAYTEST_MODE === '1';
+type LocalPlaytestModule = typeof import('./localPlaytest');
+let cachedPlaytestModule: LocalPlaytestModule | null = null;
+
+async function loadPlaytestModule(): Promise<LocalPlaytestModule> {
+  if (!cachedPlaytestModule) {
+    cachedPlaytestModule = await import('./localPlaytest');
+  }
+  return cachedPlaytestModule;
+}
+
 async function bootstrapLobby(): Promise<void> {
+  if (IS_LOCAL_PLAYTEST_MODE) {
+    const playtest = await loadPlaytestModule();
+    serverPublicConfig = {
+      serverName: 'Combat Feel Test Sandbox',
+      googleClientId: null,
+      maxCharacterSlots: MAX_CHARACTER_SLOTS,
+      onlinePlayers: 1,
+      storageBackend: 'memory'
+    };
+    activeSession = playtest.getLocalPlaytestSession();
+    btnSignOut.textContent = 'Reset Heroes';
+    renderCharacterSelect();
+    showLobbyView('characters');
+    showRosterNotice(
+      'Standalone Combat Feel Test — pick any hero to test right beside the Training Golems! Your main Lutik game is completely untouched.'
+    );
+    return;
+  }
+
   serverUrlInput.value = getSavedServerUrl();
   await refreshServerConfigAndGoogleUi();
 
@@ -3393,6 +3423,18 @@ function setupLobbyEvents(): void {
 
   btnSignOut.addEventListener('click', () => {
     clearLobbyMessages();
+    if (IS_LOCAL_PLAYTEST_MODE) {
+      if (!window.confirm('Reset all 4 showcase heroes back to Valenhold Sparring Yard?')) return;
+      void loadPlaytestModule().then((playtest) => {
+        const res = playtest.resetLocalPlaytestRoster();
+        if (activeSession) {
+          activeSession.characters = res.characters;
+        }
+        renderCharacterSelect();
+        showRosterNotice('Showcase heroes reset and ready beside the Valenhold Training Golems!');
+      });
+      return;
+    }
     saveOnlineToken(null);
     activeSession = null;
     showLobbyView('login');
@@ -3432,14 +3474,18 @@ function setupLobbyEvents(): void {
     btnConfirmResetAccount.textContent = 'Resetting Account...';
 
     try {
-      const res = await onlineResetAccount(activeSession);
+      const res = IS_LOCAL_PLAYTEST_MODE
+        ? (await loadPlaytestModule()).resetLocalPlaytestRoster()
+        : await onlineResetAccount(activeSession);
       activeSession.characters = res.characters;
       closeAccountSettingsModal();
       renderCharacterSelect();
       showRosterNotice(
-        res.deletedCount > 0
-          ? `Account reset complete — wiped ${res.deletedCount} character${res.deletedCount === 1 ? '' : 's'}. All ${activeSession.account.maxCharacterSlots} slots are ready!`
-          : `Account reset complete — all ${activeSession.account.maxCharacterSlots} character slots are fresh!`
+        IS_LOCAL_PLAYTEST_MODE
+          ? 'Playtest roster reset — all 4 showcase heroes are back beside the Valenhold Training Golems!'
+          : res.deletedCount > 0
+            ? `Account reset complete — wiped ${res.deletedCount} character${res.deletedCount === 1 ? '' : 's'}. All ${activeSession.account.maxCharacterSlots} slots are ready!`
+            : `Account reset complete — all ${activeSession.account.maxCharacterSlots} character slots are fresh!`
       );
     } catch (err) {
       settingsError.textContent = err instanceof Error ? err.message : 'Failed to reset account.';
@@ -3480,12 +3526,19 @@ function setupLobbyEvents(): void {
     createCharSubmit.textContent = 'Forging Character...';
 
     try {
-      const res = await onlineCreateCharacter(activeSession, {
-        name,
-        classId: selectedClass,
-        slotIndex: pendingCreateSlotIndex,
-        skipTutorial: createSkipTutorial.checked
-      });
+      const res = IS_LOCAL_PLAYTEST_MODE
+        ? (await loadPlaytestModule()).createLocalPlaytestCharacter({
+            name,
+            classId: selectedClass,
+            slotIndex: pendingCreateSlotIndex,
+            skipTutorial: createSkipTutorial.checked
+          })
+        : await onlineCreateCharacter(activeSession, {
+            name,
+            classId: selectedClass,
+            slotIndex: pendingCreateSlotIndex,
+            skipTutorial: createSkipTutorial.checked
+          });
       activeSession.characters = res.characters;
       heroNameInput.value = '';
       pendingStarfallIntroCharId = createSkipTutorial.checked ? null : res.character.id;
@@ -3530,7 +3583,11 @@ function renderCharacterSelect(): void {
 
   lobbyAccountEmail.textContent = activeSession.account.email;
   lobbyRealmBadge.textContent = serverPublicConfig?.serverName ?? 'Online MMO';
-  lobbyProviderBadge.textContent = activeSession.account.providers.includes('google') ? 'Google SSO' : 'Email';
+  lobbyProviderBadge.textContent = IS_LOCAL_PLAYTEST_MODE
+    ? 'Phone Test Build'
+    : activeSession.account.providers.includes('google')
+      ? 'Google SSO'
+      : 'Email';
   lobbySlotCount.textContent = `${activeSession.characters.length} / ${maxSlots} Slots`;
 
   const bySlot = new Map<number, CharacterSlotSummary>();
@@ -3647,7 +3704,9 @@ async function handleDeleteCharacter(ch: CharacterSlotSummary): Promise<void> {
 
   clearLobbyMessages();
   try {
-    const res = await onlineDeleteCharacter(activeSession, ch.id);
+    const res = IS_LOCAL_PLAYTEST_MODE
+      ? (await loadPlaytestModule()).deleteLocalPlaytestCharacter(ch.id)
+      : await onlineDeleteCharacter(activeSession, ch.id);
     activeSession.characters = res.characters;
     renderCharacterSelect();
     showRosterNotice(`Deleted ${ch.name}. Slot ${ch.slotIndex + 1} is now open.`);
@@ -3659,6 +3718,11 @@ async function handleDeleteCharacter(ch: CharacterSlotSummary): Promise<void> {
 async function enterWorldWithCharacter(ch: CharacterSlotSummary): Promise<void> {
   if (!activeSession) return;
   clearLobbyMessages();
+  if (IS_LOCAL_PLAYTEST_MODE) {
+    const playtest = await loadPlaytestModule();
+    await network.connectLocalTransport(playtest.createLocalPlaytestTransport(ch.id));
+    return;
+  }
   const wsUrl = resolveWsEndpoint(activeSession.serverBaseUrl);
   await network.connectOnlineCharacter({
     wsUrl,
@@ -3720,6 +3784,14 @@ async function returnToCharacterSelect(): Promise<void> {
   syncTutorialMenuDockUi(true);
   music.setZone('lobby');
   syncMusicUi();
+
+  if (IS_LOCAL_PLAYTEST_MODE) {
+    const playtest = await loadPlaytestModule();
+    activeSession = playtest.getLocalPlaytestSession();
+    renderCharacterSelect();
+    showLobbyView('characters');
+    return;
+  }
 
   if (activeSession) {
     try {
@@ -3937,7 +4009,9 @@ network.subscribe((msg: ServerMessage) => {
         starfallIntro.show(msg.player);
       } else if (!isLiveResume && msg.map.id !== TUTORIAL_ISLAND_ZONE_ID) {
         showToast(
-          'Connected to Lutik Online — tap/hold ATK or enemies to fight, drag bottom-left to dodge!',
+          IS_LOCAL_PLAYTEST_MODE
+            ? 'Combat Feel Test Sandbox — Training Golems are right to your left! Tap ⚔ New Feel at the top to toggle New vs Classic.'
+            : 'Connected to Lutik Online — tap/hold ATK or enemies to fight, drag bottom-left to dodge!',
           'info'
         );
       }
@@ -9440,8 +9514,8 @@ if (btnCombatFeel && combatFeelPopover) {
   });
 }
 
-// Register lightweight offline app-shell Service Worker in production PWA builds
-if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+// Register lightweight offline app-shell Service Worker in production PWA builds (skip in playtest sandbox so phone updates appear immediately)
+if (import.meta.env.PROD && !IS_LOCAL_PLAYTEST_MODE && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {
       // ignore service worker registration errors in embedded webviews
