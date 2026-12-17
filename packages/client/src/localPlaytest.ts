@@ -19,7 +19,7 @@ import type { ActiveAccountSession } from './accountClient';
 import type { LocalNetworkTransport } from './network';
 
 const PLAYTEST_ACCOUNT_ID = 'playtest_slice1_account';
-const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v3';
+const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v4';
 
 interface PlaytestRosterEntry {
   slotIndex: number;
@@ -129,8 +129,8 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         armor: 'squire_hauberk'
       },
       actionBars: [
-        ['beginner_wild_swing', 'beginner_nimble_step', 'beginner_quick_patch'],
-        ['beginner_pebble_toss', '', '']
+        ['beginner_nimble_step', 'beginner_quick_patch', 'beginner_pebble_toss'],
+        ['', '', '']
       ]
     }),
     buildShowcaseHero({
