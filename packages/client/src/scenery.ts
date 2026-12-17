@@ -380,108 +380,285 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
   ]
 };
 
+function drawCottageWindow(
+  ctx: CanvasRenderingContext2D,
+  wx: number,
+  wy: number,
+  style: 'amber' | 'forge' | 'emerald' | 'salon'
+): void {
+  const O = '#1c140f';
+  const glass =
+    style === 'forge'
+      ? '#f97316'
+      : style === 'emerald'
+        ? '#34d399'
+        : style === 'salon'
+          ? '#f5c2d9'
+          : '#f5b942';
+  const glow =
+    style === 'forge'
+      ? '#fef08a'
+      : style === 'emerald'
+        ? '#bbf7d0'
+        : style === 'salon'
+          ? '#fff1f7'
+          : '#fef3c7';
+  const shutter =
+    style === 'salon'
+      ? '#5e2d70'
+      : style === 'emerald'
+        ? '#265c3a'
+        : style === 'forge'
+          ? '#523424'
+          : '#6b4122';
+
+  // Flanking carved shutters
+  px(ctx, wx - 2, wy + 1, O, 3, 10);
+  px(ctx, wx - 1, wy + 2, shutter, 1, 8);
+  px(ctx, wx + 11, wy + 1, O, 3, 10);
+  px(ctx, wx + 12, wy + 2, shutter, 1, 8);
+
+  // Recessed timber window frame & glowing paned glass
+  px(ctx, wx, wy, O, 12, 11);
+  px(ctx, wx + 1, wy + 1, '#5e381d', 10, 9);
+  px(ctx, wx + 2, wy + 2, glass, 8, 7);
+  px(ctx, wx + 2, wy + 2, glow, 3, 3);
+  px(ctx, wx + 6, wy + 2, glow, 2, 2);
+  // Crisp wooden muntins
+  px(ctx, wx + 5, wy + 1, '#3b2110', 2, 9);
+  px(ctx, wx + 1, wy + 5, '#3b2110', 10, 1);
+
+  // Carved wooden sill + cozy flowerbox or ember grate
+  px(ctx, wx - 1, wy + 10, O, 14, 3);
+  px(ctx, wx, wy + 10, '#7d4e29', 12, 2);
+  px(ctx, wx, wy + 10, '#a66e41', 10, 1);
+  if (style === 'emerald' || style === 'salon' || style === 'amber') {
+    px(ctx, wx + 1, wy + 9, '#2e6e3e', 10, 2);
+    px(ctx, wx + 2, wy + 8, style === 'salon' ? '#f472b6' : '#facc15', 2, 2);
+    px(ctx, wx + 6, wy + 8, style === 'emerald' ? '#a7f3d0' : '#fb7185', 2, 2);
+    px(ctx, wx + 9, wy + 8, '#fde047', 1, 1);
+  }
+}
+
 function drawArchedDoorAndPlaque(
   ctx: CanvasRenderingContext2D,
   doorX: number,
   doorY: number,
   signType: 'window' | 'sword' | 'cross' | 'potion' | 'guild' | 'mirror'
 ): void {
-  // Timber doorframe arch
-  px(ctx, doorX - 2, doorY + 4, '#2b180d', 22, 19);
-  px(ctx, doorX, doorY + 1, '#2b180d', 18, 22);
-  px(ctx, doorX - 1, doorY + 4, '#59341b', 20, 18);
-  px(ctx, doorX + 1, doorY + 2, '#59341b', 16, 20);
-  // Recessed dark arched wooden door interior
-  px(ctx, doorX + 1, doorY + 5, '#1d110a', 16, 17);
-  px(ctx, doorX + 3, doorY + 3, '#1d110a', 12, 19);
-  px(ctx, doorX + 2, doorY + 6, '#382113', 14, 16);
-  px(ctx, doorX + 4, doorY + 4, '#382113', 10, 18);
-  // Subtle wood planks & iron handle
-  px(ctx, doorX + 6, doorY + 5, '#26150b', 1, 16);
-  px(ctx, doorX + 11, doorY + 5, '#26150b', 1, 16);
-  px(ctx, doorX + 13, doorY + 13, '#d9ad48', 2, 2);
-  // Stone threshold step
-  px(ctx, doorX - 2, doorY + 21, '#6e665e', 22, 2);
-  px(ctx, doorX - 1, doorY + 21, '#8c8379', 20, 1);
+  const O = '#1c140f';
+  // Sculpted stone & oak arched doorframe
+  px(ctx, doorX - 2, doorY + 4, O, 22, 19);
+  px(ctx, doorX, doorY + 1, O, 18, 22);
+  px(ctx, doorX - 1, doorY + 4, '#6e4223', 20, 18);
+  px(ctx, doorX + 1, doorY + 2, '#6e4223', 16, 20);
+  px(ctx, doorX - 1, doorY + 4, '#965f35', 1, 17);
+  px(ctx, doorX + 1, doorY + 2, '#965f35', 10, 1);
 
-  // Shop plaque / gable window directly above the arch
+  // Recessed arched dark-oak door with wood grain planks & wrought-iron strap hinges
+  px(ctx, doorX + 1, doorY + 5, O, 16, 17);
+  px(ctx, doorX + 3, doorY + 3, O, 12, 19);
+  px(ctx, doorX + 2, doorY + 6, '#472a17', 14, 16);
+  px(ctx, doorX + 4, doorY + 4, '#472a17', 10, 18);
+  px(ctx, doorX + 3, doorY + 6, '#5c371f', 3, 15);
+  px(ctx, doorX + 6, doorY + 5, '#29170c', 1, 16);
+  px(ctx, doorX + 11, doorY + 5, '#29170c', 1, 16);
+  // Wrought-iron strap hinges & gleaming brass ring handle
+  px(ctx, doorX + 2, doorY + 9, '#2b3038', 5, 1);
+  px(ctx, doorX + 2, doorY + 16, '#2b3038', 5, 1);
+  px(ctx, doorX + 12, doorY + 13, '#d99e2b', 3, 2);
+  px(ctx, doorX + 13, doorY + 13, '#fef08a', 1, 1);
+
+  // Cozy warm iron lantern sconce mounted just right of the doorway!
+  px(ctx, doorX + 20, doorY + 8, O, 4, 6);
+  px(ctx, doorX + 21, doorY + 9, '#f59e0b', 2, 4);
+  px(ctx, doorX + 21, doorY + 10, '#fef9c3', 1, 2);
+
+  // Beveled stone doorstep apron
+  px(ctx, doorX - 3, doorY + 21, O, 24, 3);
+  px(ctx, doorX - 2, doorY + 21, '#787168', 22, 2);
+  px(ctx, doorX - 1, doorY + 21, '#a39b90', 18, 1);
+
+  // Framed hanging shop crest plaque / attic window directly above arch
   if (signType === 'window') {
-    // Round timber-mullioned attic window
-    fillPixelEllipse(ctx, doorX + 9, doorY - 5, 7, 6, '#2b180d');
-    fillPixelEllipse(ctx, doorX + 9, doorY - 5, 6, 5, '#6b4122');
-    fillPixelEllipse(ctx, doorX + 9, doorY - 5, 4, 4, '#29221d');
-    px(ctx, doorX + 7, doorY - 7, '#594c3d', 2, 2);
-    px(ctx, doorX + 10, doorY - 7, '#4a3f33', 2, 2);
-    px(ctx, doorX + 8, doorY - 9, '#6b4122', 2, 8);
-    px(ctx, doorX + 5, doorY - 6, '#6b4122', 8, 2);
+    fillPixelEllipse(ctx, doorX + 9, doorY - 5, 7, 6, O);
+    fillPixelEllipse(ctx, doorX + 9, doorY - 5, 6, 5, '#734524');
+    fillPixelEllipse(ctx, doorX + 9, doorY - 5, 4, 4, '#f5b942');
+    px(ctx, doorX + 7, doorY - 7, '#fef3c7', 2, 2);
+    px(ctx, doorX + 8, doorY - 9, '#4a2b15', 2, 8);
+    px(ctx, doorX + 5, doorY - 6, '#4a2b15', 8, 2);
   } else {
-    // Wooden sign plaque (or gilded royal plaque for guild/mirror)
-    const frameFill = signType === 'mirror' ? '#d97706' : signType === 'guild' ? '#7c1d18' : '#c7b08e';
-    const frameHi = signType === 'mirror' ? '#fde047' : signType === 'guild' ? '#b91c1c' : '#e3d2b6';
-    px(ctx, doorX + 3, doorY - 8, '#26150b', 12, 10);
+    const frameFill = signType === 'mirror' ? '#d49b28' : signType === 'guild' ? '#7c1d18' : '#c7b08e';
+    const frameHi = signType === 'mirror' ? '#fde047' : signType === 'guild' ? '#b91c1c' : '#e6d6bc';
+    px(ctx, doorX + 3, doorY - 8, O, 12, 10);
     px(ctx, doorX + 4, doorY - 7, frameFill, 10, 8);
     px(ctx, doorX + 4, doorY - 7, frameHi, 10, 1);
     if (signType === 'sword') {
-      // Gleaming pixel sword emblem
       px(ctx, doorX + 8, doorY - 6, '#f2f7ff', 2, 4);
       px(ctx, doorX + 6, doorY - 3, '#e5b94c', 6, 1);
       px(ctx, doorX + 8, doorY - 2, '#59341b', 2, 2);
     } else if (signType === 'cross') {
-      // Emerald healing emblem
       px(ctx, doorX + 8, doorY - 6, '#2f9952', 2, 6);
       px(ctx, doorX + 6, doorY - 4, '#2f9952', 6, 2);
-      px(ctx, doorX + 8, doorY - 4, '#7bf09c', 2, 2);
+      px(ctx, doorX + 8, doorY - 4, '#86efac', 2, 2);
     } else if (signType === 'potion') {
-      // Bright ruby health potion emblem (just like the bottom-right shop!)
       px(ctx, doorX + 8, doorY - 6, '#87542c', 2, 1);
       px(ctx, doorX + 7, doorY - 5, '#e8f4fa', 4, 1);
       px(ctx, doorX + 6, doorY - 4, '#d9362e', 6, 4);
       px(ctx, doorX + 7, doorY - 3, '#ff7369', 2, 2);
     } else if (signType === 'guild') {
-      // Radiant golden guild star crest on crimson banner plaque
       px(ctx, doorX + 8, doorY - 6, '#fde047', 2, 6);
       px(ctx, doorX + 6, doorY - 4, '#fde047', 6, 2);
       px(ctx, doorX + 7, doorY - 5, '#f59e0b', 4, 4);
       px(ctx, doorX + 8, doorY - 4, '#fffbeb', 2, 2);
     } else if (signType === 'mirror') {
-      // Royal plum vanity mirror plaque with gilded oval frame & pink sparkle
       px(ctx, doorX + 5, doorY - 6, '#4c1d63', 8, 6);
       px(ctx, doorX + 6, doorY - 6, '#fde047', 6, 6);
       px(ctx, doorX + 7, doorY - 5, '#f5d0fe', 4, 4);
       px(ctx, doorX + 7, doorY - 5, '#ffffff', 2, 2);
-      px(ctx, doorX + 9, doorY - 3, '#e879f9', 2, 2);
+      px(ctx, doorX + 9, doorY - 3, '#d946ef', 2, 2);
     }
   }
 }
 
-function drawTimberWallFacade(ctx: CanvasRenderingContext2D, x0: number, y0: number, w: number, h: number): void {
-  // Base warm cream wattle-and-daub plaster
-  px(ctx, x0, y0, '#26160c', w, h);
-  px(ctx, x0 + 2, y0 + 1, '#cfc0a5', w - 4, h - 2);
-  // Soft eave shadow at top & ground shade at bottom
-  px(ctx, x0 + 2, y0 + 1, '#9c8a70', w - 4, 4);
-  px(ctx, x0 + 2, y0 + h - 4, '#ab987d', w - 4, 3);
-  // Subtle plaster texture speckles
-  for (let i = 0; i < 16; i++) {
-    const sx = x0 + 4 + (hash2d(i, x0, 611) % (w - 8));
-    const sy = y0 + 5 + (hash2d(i, y0, 653) % (h - 9));
-    px(ctx, sx, sy, i % 2 === 0 ? '#bfb095' : '#dfd2ba', 2, 1);
+function drawTimberWallFacade(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  w: number,
+  h: number,
+  windowStyle: 'amber' | 'forge' | 'emerald' | 'salon' | 'none' = 'amber'
+): void {
+  const O = '#1c140f';
+  // Warm aged wattle-and-daub cream-parchment plaster
+  px(ctx, x0, y0, O, w, h);
+  px(ctx, x0 + 1, y0 + 1, '#d6c6a9', w - 2, h - 2);
+  // Deep overhanging roof eave shadow + gentle lower ground bounce shade
+  px(ctx, x0 + 1, y0 + 1, '#8c7a60', w - 2, 4);
+  px(ctx, x0 + 1, y0 + 5, '#b8a68a', w - 2, 2);
+  px(ctx, x0 + 1, y0 + h - 7, '#bda98c', w - 2, 3);
+  // Crisp 1px handcrafted stucco plaster grain (matches hero's crisp pixel density!)
+  for (let i = 0; i < 26; i++) {
+    const sx = x0 + 3 + (hash2d(i, x0, 611) % (w - 6));
+    const sy = y0 + 6 + (hash2d(i, y0, 653) % (h - 12));
+    px(ctx, sx, sy, i % 2 === 0 ? '#c2b093' : '#e6d9c1', 1, 1);
   }
-  // Sturdy oak vertical corner posts & mid beams
-  const beamXs = [x0 + 1, x0 + 20, x0 + w - 24, x0 + w - 5];
+  // Sturdy beveled dark-oak vertical corner & bay beams
+  const beamXs = [x0 + 1, x0 + 23, x0 + w - 27, x0 + w - 5];
   for (const bx of beamXs) {
-    px(ctx, bx, y0, '#301b0e', 5, h);
-    px(ctx, bx + 1, y0, '#613a1e', 3, h - 1);
-    px(ctx, bx + 1, y0, '#7a4b28', 1, h - 2);
+    px(ctx, bx, y0, O, 5, h - 4);
+    px(ctx, bx + 1, y0, '#613a1e', 3, h - 5);
+    px(ctx, bx + 1, y0, '#85532c', 1, h - 6);
   }
-  // Diagonal medieval timber bracing on left & right wings
-  for (let i = 0; i < 12; i++) {
-    px(ctx, x0 + 5 + i, y0 + 4 + i, '#4a2b15', 3, 2);
-    px(ctx, x0 + w - 8 - i, y0 + 4 + i, '#4a2b15', 3, 2);
+  // Horizontal mid-timber stringer & iron bolt accents
+  px(ctx, x0 + 1, y0 + 1, O, w - 2, 2);
+  px(ctx, x0 + 2, y0 + 1, '#5e381d', w - 4, 1);
+
+  // Cozy paned cottage windows in left & right bays (or subtle diagonal bracing when none)
+  if (windowStyle !== 'none') {
+    drawCottageWindow(ctx, x0 + 8, y0 + 7, windowStyle);
+    drawCottageWindow(ctx, x0 + w - 20, y0 + 7, windowStyle);
+  } else {
+    for (let i = 0; i < 12; i++) {
+      px(ctx, x0 + 6 + i, y0 + 4 + i, '#4a2b15', 2, 2);
+      px(ctx, x0 + w - 8 - i, y0 + 4 + i, '#4a2b15', 2, 2);
+    }
   }
-  // Heavy stone foundation plinth
-  px(ctx, x0, y0 + h - 3, '#47413c', w, 3);
-  px(ctx, x0 + 1, y0 + h - 3, '#696159', w - 2, 1);
+
+  // Hand-laid cobblestone masonry foundation skirting along the bottom edge
+  px(ctx, x0, y0 + h - 5, O, w, 5);
+  for (let sx = x0 + 1; sx < x0 + w - 2; sx += 6) {
+    const bw = Math.min(5, x0 + w - 1 - sx);
+    const tone = hash2d(sx, y0, 773) % 3;
+    const fill = tone === 0 ? '#6e675f' : tone === 1 ? '#5e5850' : '#7d756c';
+    px(ctx, sx, y0 + h - 4, fill, bw, 3);
+    px(ctx, sx, y0 + h - 4, '#999086', Math.max(1, bw - 1), 1);
+  }
+}
+
+function drawSculptedShingleRoof(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  w: number,
+  h: number,
+  pal: {
+    outline?: string;
+    base: string;
+    shingles: [string, string, string];
+    hi: string;
+    midHi: string;
+    shadow: string;
+    eaveShadow: string;
+    ridge: string;
+    ridgeHi: string;
+    trimBeam?: string;
+    trimHi?: string;
+  }
+): void {
+  const O = pal.outline ?? '#1c140f';
+  const taperMax = Math.min(7, Math.floor(w * 0.08));
+
+  // Tapered hipped roof silhouette with crisp 1px dark rim
+  for (let row = 0; row < h; row++) {
+    const t = row / Math.max(1, h - 1);
+    const inset = Math.round((1 - t) * taperMax);
+    const left = x0 + inset;
+    const rowW = w - inset * 2;
+    px(ctx, left - 1, y0 + row, O, rowW + 2, 1);
+    px(ctx, left + 1, y0 + row, pal.base, Math.max(1, rowW - 2), 1);
+  }
+  // Bottom eave cast lip
+  px(ctx, x0 - 1, y0 + h, O, w + 2, 2);
+  px(ctx, x0 + 1, y0 + h - 1, pal.eaveShadow, w - 2, 1);
+
+  // Hand-crafted scalloped overlapping shingles with organic multi-tone depth
+  for (let row = 4; row < h - 3; row += 4) {
+    const sy = y0 + row;
+    const t = row / Math.max(1, h - 1);
+    const inset = Math.round((1 - t) * taperMax);
+    const rowLeft = x0 + inset + 2;
+    const rowRight = x0 + w - inset - 2;
+    const isBottom = row + 4 >= h - 2;
+    const isUpper = row <= Math.floor(h * 0.42);
+    const shift = ((row - 4) / 4) % 2 === 0 ? 0 : 3;
+    for (let sx = rowLeft + shift; sx < rowRight - 4; sx += 6) {
+      const tint = hash2d(sx, sy, 709) % 3;
+      const body = isBottom ? pal.shadow : pal.shingles[tint];
+      const topHi = isBottom ? pal.shingles[0] : isUpper ? pal.hi : pal.midHi;
+      px(ctx, sx, sy, body, 5, 3);
+      px(ctx, sx + 1, sy + 3, body, 3, 1);
+      px(ctx, sx + 1, sy, topHi, 3, 1);
+      px(ctx, sx, sy + 3, pal.eaveShadow, 1, 1);
+      px(ctx, sx + 4, sy + 3, pal.eaveShadow, 1, 1);
+      px(ctx, sx + 1, sy + 4, pal.eaveShadow, 3, 1);
+    }
+  }
+
+  // Carved ridge cap beam across top crest + subtle gable end-finials
+  const topLeft = x0 + taperMax;
+  const topW = w - taperMax * 2;
+  px(ctx, topLeft - 2, y0 - 1, O, topW + 4, 5);
+  px(ctx, topLeft - 1, y0, pal.ridge, topW + 2, 3);
+  px(ctx, topLeft, y0, pal.ridgeHi, topW, 1);
+  // Decorative corner ridge nubs
+  px(ctx, topLeft - 2, y0 - 2, O, 4, 3);
+  px(ctx, topLeft - 1, y0 - 1, pal.ridgeHi, 2, 1);
+  px(ctx, topLeft + topW - 2, y0 - 2, O, 4, 3);
+  px(ctx, topLeft + topW - 1, y0 - 1, pal.ridgeHi, 2, 1);
+
+  // Diagonal timber bargeboards framing left & right roof slopes
+  const bCol = pal.trimBeam ?? '#4f2f17';
+  const bHi = pal.trimHi ?? '#7d4e29';
+  for (let row = 2; row < h; row++) {
+    const t = row / Math.max(1, h - 1);
+    const inset = Math.round((1 - t) * taperMax);
+    px(ctx, x0 + inset, y0 + row, O, 4, 1);
+    px(ctx, x0 + inset + 1, y0 + row, bCol, 2, 1);
+    px(ctx, x0 + inset + 1, y0 + row, bHi, 1, 1);
+    px(ctx, x0 + w - inset - 4, y0 + row, O, 4, 1);
+    px(ctx, x0 + w - inset - 3, y0 + row, bCol, 2, 1);
+  }
 }
 
 function buildCrimsonShingleRoof(
@@ -491,48 +668,16 @@ function buildCrimsonShingleRoof(
   w: number,
   h: number
 ): void {
-  // Heavy timber gable border & underside shadow
-  px(ctx, x0 - 2, y0 + 2, '#21110b', w + 4, h + 1);
-  px(ctx, x0, y0, '#21110b', w, h + 2);
-  // Deep crimson roof base
-  px(ctx, x0 + 2, y0 + 3, '#691712', w - 4, h - 4);
-
-  // Hand-drawn overlapping rounded terracotta shingles with vertical slope shading!
-  for (let row = 0; row < h - 7; row += 5) {
-    const sy = y0 + 5 + row;
-    const isBottomRow = row + 5 >= h - 7;
-    const isMidBright = row >= 5 && row <= h - 18;
-    const offset = (row / 5) % 2 === 0 ? 0 : 3;
-    for (let x = x0 + 3 + offset; x < x0 + w - 6; x += 6) {
-      const tint = hash2d(x, sy, 701) % 3;
-      const body = isBottomRow
-        ? '#8c2219'
-        : tint === 0
-          ? '#b33224'
-          : tint === 1
-            ? '#9c281d'
-            : '#c43e2d';
-      const hi = isBottomRow ? '#b53928' : isMidBright ? '#eb6c4e' : '#d6513a';
-      // Scalloped curved shingle lip
-      px(ctx, x, sy, body, 5, 3);
-      px(ctx, x + 1, sy + 3, body, 3, 1);
-      px(ctx, x + 1, sy, hi, 3, 1);
-      px(ctx, x, sy + 3, '#420f0b', 1, 1);
-      px(ctx, x + 4, sy + 3, '#420f0b', 1, 1);
-      px(ctx, x + 1, sy + 4, '#3d0d0a', 3, 1);
-    }
-  }
-
-  // Thick carved red-terracotta ridge cap beam across top peak
-  px(ctx, x0 - 1, y0 + 1, '#290d0a', w + 2, 5);
-  px(ctx, x0, y0 + 2, '#c94532', w, 3);
-  px(ctx, x0 + 1, y0 + 2, '#eb785b', w - 2, 1);
-
-  // Heavy oak gable beams along left & right eaves
-  px(ctx, x0, y0 + 5, '#3b2110', 4, h - 4);
-  px(ctx, x0 + 1, y0 + 5, '#6e4223', 2, h - 5);
-  px(ctx, x0 + w - 4, y0 + 5, '#3b2110', 4, h - 4);
-  px(ctx, x0 + w - 3, y0 + 5, '#6e4223', 2, h - 5);
+  drawSculptedShingleRoof(ctx, x0, y0, w, h, {
+    base: '#6b1c15',
+    shingles: ['#a63224', '#94281d', '#b83c2b'],
+    hi: '#e37254',
+    midHi: '#cc5339',
+    shadow: '#7d2017',
+    eaveShadow: '#3d0e0a',
+    ridge: '#b83c2b',
+    ridgeHi: '#eb7f63'
+  });
 }
 
 function buildGoldenThatchRoof(
@@ -543,6 +688,7 @@ function buildGoldenThatchRoof(
   h: number,
   gabledPeak = false
 ): void {
+  const O = '#1c140f';
   const cx = x0 + Math.floor(w / 2);
 
   if (gabledPeak) {
@@ -552,197 +698,203 @@ function buildGoldenThatchRoof(
       const topOff = Math.round(dist * dist * 14);
       const colY = y0 + topOff;
       const colH = h - topOff;
-      px(ctx, x, colY - 2, '#24140a', 1, colH + 5);
+      px(ctx, x, colY - 2, O, 1, colH + 5);
       for (let y = colY; y < colY + colH; y++) {
         const strand = hash2d(x, Math.floor(y / 3), 809) % 4;
-        let col = strand === 0 ? '#e8c24f' : strand === 1 ? '#d4a335' : strand === 2 ? '#f5da6e' : '#bd8a26';
-        // Warm shadow near bottom eave & right slope
-        if (y > colY + colH - 5) col = '#8c5d19';
-        else if (x > cx + 4 && strand === 1) col = '#bf8e28';
+        let col = strand === 0 ? '#dfb84b' : strand === 1 ? '#c7972e' : strand === 2 ? '#edd068' : '#ad7d21';
+        if (y > colY + colH - 5) col = '#805315';
+        else if (x > cx + 4 && strand === 1) col = '#b38322';
         px(ctx, x, y, col);
       }
-      // Sculpted dark oak bargeboard along curved eave underside
       px(ctx, x, colY + colH, '#5c361a', 1, 2);
       if (x % 3 === 0) {
-        px(ctx, x, colY + colH - 1, '#a6721f', 2, 2);
+        px(ctx, x, colY + colH - 1, '#9c6a1b', 2, 2);
       }
     }
-    // Central vertical oak ridge pole
-    px(ctx, cx - 2, y0 - 2, '#24140a', 5, h + 3);
-    px(ctx, cx - 1, y0 - 1, '#cfa04e', 3, h + 1);
-    px(ctx, cx - 1, y0 - 1, '#ebd07f', 1, h);
+    px(ctx, cx - 2, y0 - 2, O, 5, h + 3);
+    px(ctx, cx - 1, y0 - 1, '#c79948', 3, h + 1);
+    px(ctx, cx - 1, y0 - 1, '#e8cb78', 1, h);
   } else {
-    // Broad cozy horizontal thatched cottage roof (like the bottom-right potion shop!)
-    px(ctx, x0 - 1, y0 + 1, '#26180b', w + 2, h + 1);
-    for (let x = x0 + 2; x < x0 + w - 2; x++) {
-      for (let y = y0 + 3; y < y0 + h - 1; y++) {
-        const strand = hash2d(x, Math.floor(y / 4), 853) % 4;
-        let col = strand === 0 ? '#ebca59' : strand === 1 ? '#d6a638' : strand === 2 ? '#f7df79' : '#bf8c28';
-        if (y > y0 + h - 6) col = '#8f5f1a';
-        else if (y < y0 + 8 && strand !== 3) col = '#f7e07c';
-        px(ctx, x, y, col);
-      }
-      if (x % 4 === 0) {
-        px(ctx, x, y0 + h - 1, '#a87420', 2, 2);
+    // Sculpted tapered golden-wheat thatched cottage roof with scalloped straw eaves
+    const taperMax = 6;
+    for (let row = 0; row < h; row++) {
+      const t = row / Math.max(1, h - 1);
+      const inset = Math.round((1 - t) * taperMax);
+      const left = x0 + inset;
+      const rowW = w - inset * 2;
+      px(ctx, left - 1, y0 + row, O, rowW + 2, 1);
+      for (let x = left + 1; x < left + rowW - 1; x++) {
+        const strand = hash2d(x, Math.floor((y0 + row) / 3), 853) % 4;
+        let col = strand === 0 ? '#e0ba4c' : strand === 1 ? '#c99930' : strand === 2 ? '#f0d36e' : '#b08022';
+        if (row > h - 6) col = '#825517';
+        else if (row < 7 && strand !== 3) col = '#f2da7c';
+        else if (row % 8 === 7 && strand % 2 === 0) col = '#9c6c1c';
+        px(ctx, x, y0 + row, col);
       }
     }
-    // Sturdy dark timber ridge & side beams
-    px(ctx, x0, y0 + 1, '#331d0e', w, 4);
-    px(ctx, x0 + 1, y0 + 2, '#7d4e29', w - 2, 2);
-    px(ctx, x0, y0 + 3, '#331d0e', 4, h - 2);
-    px(ctx, x0 + 1, y0 + 4, '#6b4120', 2, h - 4);
-    px(ctx, x0 + w - 4, y0 + 3, '#331d0e', 4, h - 2);
-    px(ctx, x0 + w - 3, y0 + 4, '#6b4120', 2, h - 4);
+    px(ctx, x0 - 1, y0 + h, O, w + 2, 2);
+    for (let x = x0 + 2; x < x0 + w - 3; x += 4) {
+      px(ctx, x, y0 + h - 1, '#9e6c1c', 2, 2);
+    }
+    // Sturdy dark timber ridge beam
+    px(ctx, x0 + taperMax - 2, y0 - 1, O, w - taperMax * 2 + 4, 5);
+    px(ctx, x0 + taperMax - 1, y0, '#784a26', w - taperMax * 2 + 2, 3);
+    px(ctx, x0 + taperMax, y0, '#a66d3e', w - taperMax * 2, 1);
   }
 }
 
 function drawStoneChimney(ctx: CanvasRenderingContext2D, x0: number, y0: number, h: number): void {
-  px(ctx, x0, y0, '#1e1d1c', 16, h);
+  px(ctx, x0, y0, '#1c140f', 16, h);
   for (let row = 0; row < h - 4; row += 5) {
     const sy = y0 + 2 + row;
     const off = (row / 5) % 2 === 0 ? 0 : 4;
-    px(ctx, x0 + 1, sy, '#6d737a', 14, 4);
-    px(ctx, x0 + 2, sy, '#9aa1a8', 6, 2);
-    px(ctx, x0 + 10, sy, '#52575e', 5, 4);
-    px(ctx, x0 + 6 + off, sy, '#2e3136', 1, 4);
-    px(ctx, x0 + 1, sy + 4, '#2a2d30', 14, 1);
+    px(ctx, x0 + 1, sy, '#6d6b68', 14, 4);
+    px(ctx, x0 + 2, sy, '#999691', 6, 2);
+    px(ctx, x0 + 10, sy, '#4f4d4a', 5, 4);
+    px(ctx, x0 + 6 + off, sy, '#2b2927', 1, 4);
+    px(ctx, x0 + 1, sy + 4, '#292725', 14, 1);
   }
-  // Chimney rim & dark flue
-  px(ctx, x0 - 1, y0, '#1e1d1c', 18, 4);
-  px(ctx, x0, y0 + 1, '#adb4bc', 16, 2);
-  px(ctx, x0 + 3, y0 + 1, '#262321', 10, 1);
+  // Chimney rim, iron strap & dark soot flue
+  px(ctx, x0 - 1, y0, '#1c140f', 18, 4);
+  px(ctx, x0, y0 + 1, '#a8a49e', 16, 2);
+  px(ctx, x0 + 3, y0 + 1, '#241f1c', 10, 1);
+  px(ctx, x0, y0 + 12, '#2d2b29', 16, 2);
 }
 
 function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
   const map = new Map<BuildingKind, HTMLCanvasElement>();
 
-  // 1. Orin's Forge (96x84): Crimson clay shingles, tall stone chimney on left, sword sign!
+  // 1. Orin's Forge (96x84): Terracotta clay shingles, glowing forge windows, stone chimney & sword crest!
   map.set(
     'cottage_forge',
     makeCanvas(96, 84, (ctx) => {
-      // Soft ground contact shadow
-      px(ctx, 8, 79, 'rgba(0,0,0,0.28)', 82, 5);
-      drawTimberWallFacade(ctx, 12, 52, 76, 28);
-      buildCrimsonShingleRoof(ctx, 10, 12, 80, 44);
+      fillPixelEllipse(ctx, 49, 80, 42, 4, 'rgba(20,14,10,0.34)');
+      drawTimberWallFacade(ctx, 12, 52, 76, 28, 'forge');
+      buildCrimsonShingleRoof(ctx, 10, 12, 80, 42);
       drawStoneChimney(ctx, 2, 4, 58);
       drawArchedDoorAndPlaque(ctx, 41, 57, 'sword');
     })
   );
 
-  // 2. Valenhold Guild Hall (96x84): Curved golden thatched gable roof + crimson-gold guild crest plaque!
+  // 2. Valenhold Guild Hall (96x84): Arched golden thatched gable roof, warm guild windows & crimson-gold crest!
   map.set(
     'cottage_thatch',
     makeCanvas(96, 84, (ctx) => {
-      px(ctx, 8, 79, 'rgba(0,0,0,0.28)', 80, 5);
-      drawTimberWallFacade(ctx, 10, 50, 76, 30);
-      buildGoldenThatchRoof(ctx, 6, 8, 84, 46, true);
-      // Curved timber gable arch under the thatched peak
-      px(ctx, 26, 44, '#361f0f', 44, 10);
-      px(ctx, 28, 46, '#d4c4a8', 40, 8);
+      fillPixelEllipse(ctx, 48, 80, 41, 4, 'rgba(20,14,10,0.34)');
+      drawTimberWallFacade(ctx, 10, 50, 76, 30, 'amber');
+      buildGoldenThatchRoof(ctx, 6, 8, 84, 44, true);
+      px(ctx, 26, 43, '#1c140f', 44, 10);
+      px(ctx, 28, 45, '#d6c6a9', 40, 8);
       drawArchedDoorAndPlaque(ctx, 39, 57, 'guild');
     })
   );
 
-  // 3. Sanctuary Apothecary (96x84): Crimson clay shingles + emerald healing cross plaque!
+  // 3. Sanctuary Apothecary (96x84): Warm terracotta shingles, emerald stained windows & healing cross crest!
   map.set(
     'cottage_sanctuary',
     makeCanvas(96, 84, (ctx) => {
-      px(ctx, 8, 79, 'rgba(0,0,0,0.28)', 80, 5);
-      drawTimberWallFacade(ctx, 10, 52, 76, 28);
-      buildCrimsonShingleRoof(ctx, 6, 14, 84, 42);
+      fillPixelEllipse(ctx, 48, 80, 41, 4, 'rgba(20,14,10,0.34)');
+      drawTimberWallFacade(ctx, 10, 52, 76, 28, 'emerald');
+      buildCrimsonShingleRoof(ctx, 6, 13, 84, 41);
       drawArchedDoorAndPlaque(ctx, 39, 57, 'cross');
     })
   );
 
-  // 4. Bram's Provisioner Shop (96x84): Broad golden thatched roof + red potion bottle sign!
+  // 4. Bram's Provisioner Shop (96x84): Tapered golden thatched roof, cozy striped market awning & potion sign!
   map.set(
     'cottage_shop',
     makeCanvas(96, 84, (ctx) => {
-      px(ctx, 8, 79, 'rgba(0,0,0,0.28)', 80, 5);
-      drawTimberWallFacade(ctx, 10, 52, 76, 28);
-      buildGoldenThatchRoof(ctx, 6, 14, 84, 42, false);
+      fillPixelEllipse(ctx, 48, 80, 41, 4, 'rgba(20,14,10,0.34)');
+      drawTimberWallFacade(ctx, 10, 52, 76, 28, 'amber');
+      buildGoldenThatchRoof(ctx, 6, 13, 84, 41, false);
+      // Striped crimson-and-cream market awnings above the shop windows
+      for (const ax of [16, 64]) {
+        px(ctx, ax, 54, '#1c140f', 16, 6);
+        for (let sx = 0; sx < 14; sx += 4) {
+          px(ctx, ax + 1 + sx, 55, '#b83227', 2, 4);
+          if (sx + 2 < 14) px(ctx, ax + 3 + sx, 55, '#f0e6d2', 2, 4);
+        }
+      }
       drawArchedDoorAndPlaque(ctx, 39, 57, 'potion');
     })
   );
 
-  // 5. Valenhold Royal Bank (160x88, 5x2 footprint): Stately marble columns, sapphire-slate roof, golden vault plaque & double brass doors!
+  // 5. Valenhold Royal Bank (160x88, 5x2 footprint): Dressed marble columns, tapered navy-slate roof, golden pediment & studded vault doors!
   map.set(
     'cottage_bank',
     makeCanvas(160, 88, (ctx) => {
-      // Ground shadow
-      px(ctx, 6, 83, 'rgba(0,0,0,0.32)', 148, 5);
-      // Carved stone/marble facade wall
-      px(ctx, 10, 50, '#242936', 140, 34);
-      px(ctx, 12, 52, '#d6d1c4', 136, 30);
-      px(ctx, 12, 52, '#aba496', 136, 4);
-      px(ctx, 12, 79, '#918a7c', 136, 3);
+      fillPixelEllipse(ctx, 80, 84, 74, 4, 'rgba(20,14,10,0.36)');
+      // Carved cream-stone ashlar facade wall
+      px(ctx, 10, 50, '#1c140f', 140, 34);
+      px(ctx, 12, 52, '#d4cec0', 136, 30);
+      px(ctx, 12, 52, '#9e9789', 136, 4);
+      px(ctx, 12, 79, '#857e71', 136, 3);
+      for (let ry = 58; ry < 79; ry += 5) {
+        px(ctx, 12, ry, '#bdb6a8', 136, 1);
+      }
       // Four grand fluted marble columns framing the entrance
       for (const cx of [18, 44, 106, 132]) {
-        px(ctx, cx, 49, '#242936', 10, 34);
-        px(ctx, cx + 1, 50, '#e8e4d8', 8, 32);
-        px(ctx, cx + 2, 50, '#f7f5ee', 3, 30);
-        px(ctx, cx + 7, 50, '#b8b1a3', 2, 31);
-        // Gold capital & plinth
-        px(ctx, cx - 1, 49, '#d9a441', 12, 3);
-        px(ctx, cx - 1, 80, '#807a70', 12, 3);
+        px(ctx, cx, 49, '#1c140f', 10, 34);
+        px(ctx, cx + 1, 50, '#e8e3d6', 8, 32);
+        px(ctx, cx + 2, 50, '#faf7f0', 3, 30);
+        px(ctx, cx + 5, 50, '#c7c0b2', 1, 30);
+        px(ctx, cx + 7, 50, '#aba496', 2, 31);
+        px(ctx, cx - 1, 49, '#d49b28', 12, 3);
+        px(ctx, cx, 49, '#fde047', 8, 1);
+        px(ctx, cx - 1, 80, '#787268', 12, 3);
       }
-      // Royal navy-slate shingle roof with gold pediment trim!
-      px(ctx, 4, 12, '#151b2b', 152, 41);
-      px(ctx, 6, 14, '#243454', 148, 37);
-      for (let ry = 16; ry < 49; ry += 5) {
-        for (let rx = 8; rx < 150; rx += 8) {
-          const shift = (ry / 5) % 2 === 0 ? 0 : 4;
-          const sx = rx + shift;
-          if (sx + 6 >= 152) continue;
-          px(ctx, sx, ry, '#2f4570', 6, 4);
-          px(ctx, sx, ry, '#456199', 6, 1);
-          px(ctx, sx, ry + 4, '#18233b', 6, 1);
-        }
-      }
-      // Golden roof ridge & classical triangular pediment over the doorway
-      px(ctx, 6, 13, '#f5c542', 148, 3);
-      px(ctx, 6, 13, '#fef08a', 148, 1);
-      px(ctx, 50, 44, '#1b1d26', 60, 10);
-      px(ctx, 52, 45, '#d4af37', 56, 8);
-      px(ctx, 56, 46, '#23304f', 48, 6);
-      // Gleaming gold coin vault emblem centered on pediment
+      // Tapered royal navy-slate scalloped shingle roof with antique gold ridge!
+      drawSculptedShingleRoof(ctx, 4, 12, 152, 40, {
+        base: '#192640',
+        shingles: ['#273b63', '#223357', '#2f4775'],
+        hi: '#5d7db8',
+        midHi: '#425e94',
+        shadow: '#1a2742',
+        eaveShadow: '#11192b',
+        ridge: '#d49b28',
+        ridgeHi: '#fef08a',
+        trimBeam: '#2b3957',
+        trimHi: '#536894'
+      });
+      // Classical golden pediment over doorway
+      px(ctx, 50, 44, '#1c140f', 60, 10);
+      px(ctx, 52, 45, '#d49b28', 56, 8);
+      px(ctx, 56, 46, '#233252', 48, 6);
       px(ctx, 74, 46, '#fde047', 12, 6);
       px(ctx, 76, 47, '#fef9c3', 8, 4);
       px(ctx, 79, 48, '#b45309', 2, 2);
-      // Grand arched brass-bound double vault doors at center (x=66..94)
-      px(ctx, 65, 55, '#2b1b0f', 30, 28);
-      px(ctx, 67, 57, '#70441f', 26, 26);
-      px(ctx, 69, 59, '#8c5527', 10, 23);
-      px(ctx, 81, 59, '#8c5527', 10, 23);
-      px(ctx, 79, 57, '#2b1b0f', 2, 26);
-      // Golden door knockers & marble entry steps
+      // Grand arched brass-bound double vault doors
+      px(ctx, 65, 55, '#1c140f', 30, 28);
+      px(ctx, 67, 57, '#6b401d', 26, 26);
+      px(ctx, 69, 59, '#855126', 10, 23);
+      px(ctx, 81, 59, '#855126', 10, 23);
+      px(ctx, 79, 57, '#1c140f', 2, 26);
       px(ctx, 75, 69, '#fde047', 3, 3);
       px(ctx, 82, 69, '#fde047', 3, 3);
-      px(ctx, 60, 82, '#9e978b', 40, 3);
+      px(ctx, 60, 82, '#1c140f', 40, 3);
+      px(ctx, 61, 82, '#9e978b', 38, 2);
       px(ctx, 62, 82, '#d6d1c4', 36, 1);
     })
   );
 
-  // 6. Mira's Royal Boutique (96x84): Plush royal plum shingles + gilded vanity mirror crest!
+  // 6. Mira's Royal Boutique (96x84): Tapered royal mulberry-plum scalloped shingles, glowing salon bay windows & gilded mirror plaque!
   map.set(
     'cottage_salon',
     makeCanvas(96, 84, (ctx) => {
-      px(ctx, 8, 79, 'rgba(0,0,0,0.28)', 80, 5);
-      drawTimberWallFacade(ctx, 10, 52, 76, 28);
-      // Plum-violet royal shingle roof
-      px(ctx, 5, 13, '#1f1029', 86, 43);
-      px(ctx, 7, 15, '#5b2178', 82, 39);
-      for (let ry = 17; ry < 51; ry += 5) {
-        for (let rx = 9; rx < 85; rx += 8) {
-          const shift = (ry / 5) % 2 === 0 ? 0 : 4;
-          const sx = rx + shift;
-          if (sx + 6 >= 87) continue;
-          px(ctx, sx, ry, '#7e30a3', 6, 4);
-          px(ctx, sx, ry, '#a855f7', 6, 1);
-          px(ctx, sx, ry + 4, '#3b154f', 6, 1);
-        }
-      }
-      px(ctx, 7, 14, '#f5c542', 82, 2);
+      fillPixelEllipse(ctx, 48, 80, 41, 4, 'rgba(20,14,10,0.34)');
+      drawTimberWallFacade(ctx, 10, 52, 76, 28, 'salon');
+      drawSculptedShingleRoof(ctx, 6, 13, 84, 41, {
+        base: '#3b194d',
+        shingles: ['#5e2a75', '#522466', '#6e3487'],
+        hi: '#a86cc2',
+        midHi: '#8a4ea6',
+        shadow: '#451d57',
+        eaveShadow: '#260e33',
+        ridge: '#d49b28',
+        ridgeHi: '#fef08a',
+        trimBeam: '#4f285c',
+        trimHi: '#804794'
+      });
       drawArchedDoorAndPlaque(ctx, 39, 57, 'mirror');
     })
   );
@@ -751,17 +903,14 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
   map.set(
     'tower_wizard',
     makeCanvas(96, 116, (ctx) => {
-      // Soft ground contact shadow
-      px(ctx, 12, 110, 'rgba(0,0,0,0.32)', 72, 6);
+      fillPixelEllipse(ctx, 48, 111, 36, 5, 'rgba(20,14,10,0.36)');
       // Cylindrical carved moonstone-indigo tower shaft (x=20..76, y=52..111)
-      px(ctx, 18, 50, '#161529', 60, 62);
-      px(ctx, 20, 52, '#4a4e73', 56, 58);
-      // Curved left highlight & right deep stone shadow for cylindrical roundness
-      px(ctx, 20, 52, '#6c72a3', 14, 58);
-      px(ctx, 22, 52, '#8b93c9', 5, 57);
-      px(ctx, 60, 52, '#313452', 16, 58);
-      px(ctx, 68, 52, '#22243b', 8, 58);
-      // Ashlar stone courses
+      px(ctx, 18, 50, '#1c140f', 60, 62);
+      px(ctx, 20, 52, '#4c5175', 56, 58);
+      px(ctx, 20, 52, '#6f76a6', 14, 58);
+      px(ctx, 22, 52, '#8f97cc', 5, 57);
+      px(ctx, 60, 52, '#333754', 16, 58);
+      px(ctx, 68, 52, '#24273d', 8, 58);
       for (let ry = 55; ry < 109; ry += 6) {
         const shift = ((ry - 55) / 6) % 2 === 0 ? 0 : 6;
         px(ctx, 20, ry + 5, '#292b45', 56, 1);
@@ -769,10 +918,9 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
           px(ctx, rx, ry, '#292b45', 1, 5);
         }
       }
-      // Heavy bevelled foundation plinth & carved golden runic belt midway up
-      px(ctx, 16, 106, '#23253b', 64, 6);
-      px(ctx, 18, 107, '#5a6085', 60, 3);
-      px(ctx, 18, 79, '#1c1b33', 60, 5);
+      px(ctx, 16, 106, '#1c140f', 64, 6);
+      px(ctx, 18, 107, '#5e6487', 60, 3);
+      px(ctx, 18, 79, '#1c140f', 60, 5);
       px(ctx, 20, 80, '#d4af37', 56, 3);
       px(ctx, 22, 81, '#60a5fa', 4, 1);
       px(ctx, 34, 81, '#c084fc', 4, 1);
@@ -781,44 +929,39 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
       px(ctx, 70, 81, '#60a5fa', 4, 1);
 
       // Glowing arched sapphire-violet arcane window on upper story
-      px(ctx, 41, 58, '#19172e', 14, 18);
-      px(ctx, 43, 56, '#19172e', 10, 20);
+      px(ctx, 41, 58, '#1c140f', 14, 18);
+      px(ctx, 43, 56, '#1c140f', 10, 20);
       px(ctx, 43, 59, '#38bdf8', 10, 15);
       px(ctx, 45, 58, '#a855f7', 6, 14);
       px(ctx, 46, 61, '#e0f2fe', 4, 9);
-      px(ctx, 47, 59, '#19172e', 2, 15);
-      px(ctx, 43, 66, '#19172e', 10, 2);
-      // Flanking glowing mini-runic slit windows
-      px(ctx, 27, 63, '#19172e', 6, 11);
+      px(ctx, 47, 59, '#1c140f', 2, 15);
+      px(ctx, 43, 66, '#1c140f', 10, 2);
+      px(ctx, 27, 63, '#1c140f', 6, 11);
       px(ctx, 28, 64, '#7dd3fc', 4, 9);
       px(ctx, 29, 65, '#e0f2fe', 2, 6);
-      px(ctx, 63, 63, '#19172e', 6, 11);
+      px(ctx, 63, 63, '#1c140f', 6, 11);
       px(ctx, 64, 64, '#c084fc', 4, 9);
       px(ctx, 65, 65, '#f3e8ff', 2, 6);
 
-      // Stone corbel gallery collar supporting the tall wizard spire
-      px(ctx, 14, 47, '#161529', 68, 7);
+      px(ctx, 14, 47, '#1c140f', 68, 7);
       px(ctx, 16, 48, '#737aa8', 64, 3);
       px(ctx, 16, 51, '#3d4163', 64, 2);
 
-      // Iconic tall pointed starry midnight-blue wizard spire roof (y=10..48)
       for (let row = 0; row < 39; row++) {
         const t = row / 38;
         const halfW = Math.round(3 + t * 38);
         const y = 10 + row;
         const left = 48 - halfW;
         const width = halfW * 2;
-        px(ctx, left - 2, y, '#101326', width + 4, 1);
-        px(ctx, left, y, '#1d336e', width, 1);
-        // Illuminated left slope & shadowed right slope
+        px(ctx, left - 2, y, '#1c140f', width + 4, 1);
+        px(ctx, left, y, '#21386e', width, 1);
         const hiW = Math.max(1, Math.round(width * 0.36));
         const shW = Math.max(1, Math.round(width * 0.28));
-        px(ctx, left, y, '#2e52a8', hiW, 1);
-        px(ctx, left + 1, y, '#4776db', Math.max(1, Math.round(hiW * 0.4)), 1);
-        px(ctx, left + width - shW, y, '#14224a', shW, 1);
+        px(ctx, left, y, '#3458a8', hiW, 1);
+        px(ctx, left + 1, y, '#527fd4', Math.max(1, Math.round(hiW * 0.4)), 1);
+        px(ctx, left + width - shW, y, '#15254a', shW, 1);
       }
-      // Golden gilded roof rim & twinkling embroidered golden stars on spire
-      px(ctx, 8, 46, '#d97706', 80, 3);
+      px(ctx, 8, 46, '#d49b28', 80, 3);
       px(ctx, 9, 46, '#fde047', 78, 1);
       for (const [sx, sy] of [
         [44, 22],
@@ -832,15 +975,13 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         px(ctx, sx - 1, sy, '#fef08a', 4, 1);
         px(ctx, sx, sy - 1, '#fef08a', 1, 4);
       }
-      // Gleaming golden crescent & floating arcane orb spire finial (y=1..11)
       px(ctx, 47, 5, '#d97706', 2, 6);
       fillPixelEllipse(ctx, 48, 4, 4, 4, '#2563eb');
       fillPixelEllipse(ctx, 48, 4, 3, 3, '#7dd3fc');
       px(ctx, 47, 3, '#ffffff', 2, 2);
 
-      // Ornate arched azure-oak entrance doorway + arcane star plaque
       drawArchedDoorAndPlaque(ctx, 39, 89, 'window');
-      px(ctx, 41, 81, '#1d1c36', 14, 10);
+      px(ctx, 41, 81, '#1c140f', 14, 10);
       px(ctx, 42, 82, '#312e81', 12, 8);
       px(ctx, 47, 83, '#fde047', 2, 6);
       px(ctx, 45, 85, '#fde047', 6, 2);
@@ -852,15 +993,12 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
   map.set(
     'fortress_knight',
     makeCanvas(128, 96, (ctx) => {
-      // Heavy contact shadow
-      px(ctx, 5, 90, 'rgba(0,0,0,0.34)', 118, 6);
+      fillPixelEllipse(ctx, 64, 91, 58, 5, 'rgba(20,14,10,0.36)');
 
-      // Central stone fortress keep body (x=28..100, y=38..91)
-      px(ctx, 26, 36, '#1a1d24', 76, 56);
+      px(ctx, 26, 36, '#1c140f', 76, 56);
       px(ctx, 28, 38, '#6e7682', 72, 52);
       px(ctx, 28, 38, '#8a93a1', 72, 5);
       px(ctx, 28, 86, '#4c525c', 72, 4);
-      // Ashlar granite blockwork across keep wall
       for (let ry = 43; ry < 87; ry += 6) {
         const shift = ((ry - 43) / 6) % 2 === 0 ? 0 : 6;
         px(ctx, 28, ry + 5, '#3b404a', 72, 1);
@@ -868,16 +1006,14 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
           px(ctx, rx, ry, '#3b404a', 1, 5);
         }
       }
-      // Central wall crenellations / stone merlons (y=30..38)
       for (let mx = 30; mx <= 88; mx += 14) {
-        px(ctx, mx - 1, 29, '#1a1d24', 10, 10);
+        px(ctx, mx - 1, 29, '#1c140f', 10, 10);
         px(ctx, mx, 30, '#8f98a6', 8, 8);
         px(ctx, mx, 30, '#b5bec9', 8, 2);
       }
 
-      // Twin flanking square stone watch-turrets (left x=6..32, right x=96..122, y=18..91)
       for (const tx of [6, 96]) {
-        px(ctx, tx, 18, '#181b21', 26, 74);
+        px(ctx, tx, 18, '#1c140f', 26, 74);
         px(ctx, tx + 2, 20, '#78808c', 22, 70);
         px(ctx, tx + 2, 20, '#9ba4b2', 7, 69);
         px(ctx, tx + 18, 20, '#505661', 6, 69);
@@ -886,31 +1022,26 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
           const ox = ((ry - 26) / 6) % 2 === 0 ? 9 : 15;
           px(ctx, tx + ox, ry, '#3b404a', 1, 5);
         }
-        // Turret crenellated merlons crowning the top (y=11..20)
         for (const mOff of [0, 9, 18]) {
-          px(ctx, tx + mOff - 1, 11, '#181b21', 9, 10);
+          px(ctx, tx + mOff - 1, 11, '#1c140f', 9, 10);
           px(ctx, tx + mOff, 12, '#9ba4b2', 7, 8);
           px(ctx, tx + mOff, 12, '#c5cdd8', 7, 2);
         }
-        // Turret stone ledge collar
-        px(ctx, tx - 1, 20, '#181b21', 28, 4);
+        px(ctx, tx - 1, 20, '#1c140f', 28, 4);
         px(ctx, tx, 21, '#adb6c4', 26, 2);
-        // Dark narrow vertical arrow slits
-        px(ctx, tx + 11, 33, '#17191f', 4, 13);
-        px(ctx, tx + 10, 38, '#17191f', 6, 3);
-        px(ctx, tx + 11, 58, '#17191f', 4, 12);
-        // Proud crimson & gold Valenhold turret flagpole pennants
+        px(ctx, tx + 11, 33, '#1c140f', 4, 13);
+        px(ctx, tx + 10, 38, '#1c140f', 6, 3);
+        px(ctx, tx + 11, 58, '#1c140f', 4, 12);
         px(ctx, tx + 12, 2, '#cbd5e1', 2, 10);
         px(ctx, tx + 14, 3, '#b91c1c', 10, 5);
         px(ctx, tx + 14, 4, '#ef4444', 8, 2);
         px(ctx, tx + 16, 5, '#fde047', 4, 1);
       }
 
-      // Twin royal crimson-and-gold tapestries hanging beside the gatehouse
       for (const bx of [36, 82]) {
-        px(ctx, bx - 1, 43, '#1c1311', 12, 26);
+        px(ctx, bx - 1, 43, '#1c140f', 12, 26);
         px(ctx, bx, 44, '#991b1b', 10, 22);
-        px(ctx, bx + 1, 45, '#dc2626', 8, 19);
+        px(ctx, bx + 1, 45, '#c9382e', 8, 19);
         px(ctx, bx + 2, 46, '#f59e0b', 6, 2);
         px(ctx, bx + 4, 49, '#fde047', 2, 10);
         px(ctx, bx + 2, 52, '#fde047', 6, 2);
@@ -918,29 +1049,23 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
         px(ctx, bx + 4, 68, '#991b1b', 2, 2);
       }
 
-      // Heavy iron-bound arched Fortress Portcullis Gate centered at x=52..76 (center 64px!)
-      px(ctx, 49, 60, '#181a20', 30, 32);
-      px(ctx, 51, 57, '#181a20', 26, 35);
-      // Carved stone voussoir arch surround
+      px(ctx, 49, 60, '#1c140f', 30, 32);
+      px(ctx, 51, 57, '#1c140f', 26, 35);
       px(ctx, 51, 61, '#949dab', 26, 30);
       px(ctx, 53, 59, '#949dab', 22, 32);
-      // Deep inviting fortress gate interior
       px(ctx, 54, 64, '#1b1410', 20, 27);
       px(ctx, 56, 62, '#1b1410', 16, 29);
       px(ctx, 56, 66, '#362215', 16, 25);
-      // Raised forged-iron portcullis grille across upper archway
       for (let gx = 56; gx <= 70; gx += 4) {
         px(ctx, gx, 62, '#475569', 2, 12);
         px(ctx, gx, 62, '#94a3b8', 1, 11);
       }
       px(ctx, 55, 67, '#64748b', 18, 2);
       px(ctx, 55, 72, '#475569', 18, 2);
-      // Warm torchlight threshold step
       px(ctx, 48, 89, '#858e9c', 32, 3);
       px(ctx, 50, 89, '#b5bec9', 28, 1);
 
-      // Golden-rimmed Knight's Heater Shield & Sword Crest above the gate
-      px(ctx, 57, 42, '#181a20', 14, 15);
+      px(ctx, 57, 42, '#1c140f', 14, 15);
       px(ctx, 58, 43, '#f59e0b', 12, 11);
       px(ctx, 60, 54, '#f59e0b', 8, 2);
       px(ctx, 59, 44, '#1e3a8a', 10, 9);
@@ -954,11 +1079,9 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
   map.set(
     'tower_archery',
     makeCanvas(96, 112, (ctx) => {
-      // Ground contact shadow
-      px(ctx, 10, 106, 'rgba(0,0,0,0.32)', 76, 6);
+      fillPixelEllipse(ctx, 48, 107, 38, 5, 'rgba(20,14,10,0.34)');
 
-      // Sturdy stone-and-timber lower watchtower base (x=18..78, y=68..107)
-      px(ctx, 16, 66, '#1f1914', 64, 42);
+      px(ctx, 16, 66, '#1c140f', 64, 42);
       px(ctx, 18, 68, '#7a746b', 60, 38);
       px(ctx, 18, 68, '#968f84', 18, 37);
       px(ctx, 60, 68, '#59544d', 18, 37);
@@ -969,76 +1092,64 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
           px(ctx, rx, ry, '#423e38', 1, 5);
         }
       }
-      // Heavy oak vertical corner posts bracing the stone base
       px(ctx, 18, 68, '#3b2110', 6, 38);
       px(ctx, 19, 68, '#6e4223', 4, 37);
       px(ctx, 72, 68, '#3b2110', 6, 38);
       px(ctx, 73, 68, '#6e4223', 4, 37);
-      // Lower flanking arrow slits
-      px(ctx, 29, 80, '#1c1510', 4, 12);
-      px(ctx, 63, 80, '#1c1510', 4, 12);
+      px(ctx, 29, 80, '#1c140f', 4, 12);
+      px(ctx, 63, 80, '#1c140f', 4, 12);
 
-      // Flared overhanging timber Archer's Watch Gallery (x=10..86, y=38..69)
-      // Diagonal wooden corbel struts underneath the overhang
       for (let i = 0; i < 6; i++) {
         px(ctx, 13 + i, 67 + i, '#4a2b15', 3, 2);
         px(ctx, 80 - i, 67 + i, '#4a2b15', 3, 2);
       }
-      px(ctx, 10, 38, '#21130a', 76, 31);
+      px(ctx, 10, 38, '#1c140f', 76, 31);
       px(ctx, 12, 40, '#85532c', 72, 27);
       px(ctx, 12, 40, '#a66b3c', 22, 26);
       px(ctx, 62, 40, '#633c1e', 22, 26);
-      // Horizontal timber planking & cross-beams
       for (let py = 46; py < 66; py += 5) {
         px(ctx, 12, py, '#4a2b15', 72, 1);
       }
       px(ctx, 10, 56, '#2b180c', 76, 4);
       px(ctx, 12, 57, '#6e4223', 72, 2);
-      // Three shadowed archery watch embrasures / firing windows along the gallery
       for (const wx of [19, 41, 63]) {
-        px(ctx, wx, 43, '#17100b', 14, 12);
+        px(ctx, wx, 43, '#1c140f', 14, 12);
         px(ctx, wx + 1, 44, '#291c14', 12, 10);
-        // Tiny notched wooden shutter sill
         px(ctx, wx - 1, 54, '#a66b3c', 16, 2);
       }
-      // Emerald-and-gold Ranger Banners draped from the watch gallery
       for (const bx of [21, 65]) {
-        px(ctx, bx, 59, '#132a1b', 10, 18);
-        px(ctx, bx + 1, 60, '#15803d', 8, 15);
-        px(ctx, bx + 2, 61, '#22c55e', 6, 12);
+        px(ctx, bx, 59, '#1c140f', 10, 18);
+        px(ctx, bx + 1, 60, '#1b6e3a', 8, 15);
+        px(ctx, bx + 2, 61, '#2d8f52', 6, 12);
         px(ctx, bx + 4, 63, '#fde047', 2, 8);
         px(ctx, bx + 3, 64, '#fde047', 4, 2);
       }
 
-      // Steep emerald-shingled watchtower hipped roof (y=12..41)
       for (let row = 0; row < 29; row++) {
         const t = row / 28;
         const halfW = Math.round(6 + t * 38);
         const y = 12 + row;
         const left = 48 - halfW;
         const width = halfW * 2;
-        px(ctx, left - 2, y, '#0e2116', width + 4, 1);
-        px(ctx, left, y, '#166534', width, 1);
+        px(ctx, left - 2, y, '#1c140f', width + 4, 1);
+        px(ctx, left, y, '#215c38', width, 1);
         const hiW = Math.max(1, Math.round(width * 0.35));
         const shW = Math.max(1, Math.round(width * 0.25));
-        px(ctx, left, y, '#228c4a', hiW, 1);
-        px(ctx, left + width - shW, y, '#104726', shW, 1);
+        px(ctx, left, y, '#307d4e', hiW, 1);
+        px(ctx, left + width - shW, y, '#143d24', shW, 1);
         if (row % 5 === 4) {
-          px(ctx, left + 1, y, '#0d361d', width - 2, 1);
+          px(ctx, left + 1, y, '#0f301c', width - 2, 1);
         }
       }
-      // Wooden roof ridge beam & fluttering emerald-gold wind pennant at peak
       px(ctx, 41, 11, '#4a2b15', 14, 3);
       px(ctx, 47, 2, '#b08968', 2, 10);
-      px(ctx, 49, 3, '#16a34a', 12, 5);
+      px(ctx, 49, 3, '#1f7a42', 12, 5);
       px(ctx, 49, 4, '#4ade80', 10, 2);
       px(ctx, 52, 5, '#fde047', 5, 1);
 
-      // Sturdy oak arched entrance door + wooden Bow & Arrow plaque above
       drawArchedDoorAndPlaque(ctx, 39, 85, 'window');
-      px(ctx, 41, 76, '#26150b', 14, 10);
+      px(ctx, 41, 76, '#1c140f', 14, 10);
       px(ctx, 42, 77, '#c7b08e', 12, 8);
-      // Crisp pixel recurve bow + golden arrow emblem on plaque
       px(ctx, 44, 78, '#6b3e1f', 2, 6);
       px(ctx, 46, 78, '#6b3e1f', 1, 1);
       px(ctx, 46, 83, '#6b3e1f', 1, 1);
@@ -1048,44 +1159,28 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
     })
   );
 
-  // 10. Valenhold Pet Sanctuary (96x84, 3x2 footprint): Forest-emerald shingled lodge, cozy timber facade & golden paw crest!
+  // 10. Valenhold Pet Sanctuary (96x84, 3x2 footprint): Sculpted woodland-emerald shingled lodge, glowing flowerbox windows & paw crest!
   map.set(
     'cottage_pet_sanctuary',
     makeCanvas(96, 84, (ctx) => {
-      px(ctx, 8, 79, 'rgba(0,0,0,0.28)', 80, 5);
-      drawTimberWallFacade(ctx, 10, 52, 76, 28);
-      // Warm woodland-emerald shingle roof with cedar ridge
-      px(ctx, 5, 13, '#0e2416', 86, 43);
-      px(ctx, 7, 15, '#166534', 82, 39);
-      for (let ry = 17; ry < 51; ry += 5) {
-        for (let rx = 9; rx < 85; rx += 8) {
-          const shift = (ry / 5) % 2 === 0 ? 0 : 4;
-          const sx = rx + shift;
-          if (sx + 6 >= 87) continue;
-          px(ctx, sx, ry, '#15803d', 6, 4);
-          px(ctx, sx, ry, '#4ade80', 6, 1);
-          px(ctx, sx, ry + 4, '#0f3d21', 6, 1);
-        }
-      }
-      // Carved golden-cedar ridge & hanging lantern dormer
-      px(ctx, 7, 14, '#d97706', 82, 2);
-      px(ctx, 8, 14, '#fde047', 80, 1);
-      // Warm glowing side cottage windows with emerald flowerboxes
-      for (const wx of [18, 66]) {
-        px(ctx, wx, 58, '#2b180d', 12, 11);
-        px(ctx, wx + 1, 59, '#fbbf24', 10, 9);
-        px(ctx, wx + 2, 60, '#fef08a', 4, 4);
-        px(ctx, wx + 5, 59, '#2b180d', 2, 9);
-        px(ctx, wx + 1, 63, '#2b180d', 10, 2);
-        px(ctx, wx - 1, 69, '#166534', 14, 3);
-        px(ctx, wx + 1, 68, '#facc15', 2, 2);
-        px(ctx, wx + 6, 68, '#f472b6', 2, 2);
-        px(ctx, wx + 10, 68, '#4ade80', 2, 2);
-      }
+      fillPixelEllipse(ctx, 48, 80, 41, 4, 'rgba(20,14,10,0.34)');
+      drawTimberWallFacade(ctx, 10, 52, 76, 28, 'emerald');
+      drawSculptedShingleRoof(ctx, 6, 13, 84, 41, {
+        base: '#174028',
+        shingles: ['#24613d', '#1f5435', '#2c7349'],
+        hi: '#59ad77',
+        midHi: '#3d8f5d',
+        shadow: '#19472c',
+        eaveShadow: '#0e2b1a',
+        ridge: '#b87d28',
+        ridgeHi: '#f5d269',
+        trimBeam: '#4f2f17',
+        trimHi: '#7d4e29'
+      });
       drawArchedDoorAndPlaque(ctx, 39, 57, 'window');
       // Crisp golden paw print sanctuary crest plaque above the arched door
-      px(ctx, 41, 47, '#1b140d', 14, 11);
-      px(ctx, 42, 48, '#14532d', 12, 9);
+      px(ctx, 41, 47, '#1c140f', 14, 11);
+      px(ctx, 42, 48, '#174d2c', 12, 9);
       px(ctx, 43, 50, '#fde047', 2, 2);
       px(ctx, 46, 49, '#fef08a', 2, 2);
       px(ctx, 49, 49, '#fef08a', 2, 2);
@@ -1095,54 +1190,55 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
     })
   );
 
-  // 11. Valenhold Grand Library (96x84, 3x2 footprint): Royal sapphire-indigo roof, scholarly stone columns & illuminated tome crest!
+  // 11. Valenhold Grand Library (96x84, 3x2 footprint): Tapered Oxford sapphire-slate shingles, warm dressed limestone pilasters, candlelit arched windows & open tome crest!
   map.set(
     'cottage_library',
     makeCanvas(96, 84, (ctx) => {
-      px(ctx, 8, 79, 'rgba(0,0,0,0.30)', 80, 5);
-      // Dressed scholar limestone facade with twin fluted stone pilasters
-      px(ctx, 10, 52, '#1a2033', 76, 28);
-      px(ctx, 12, 53, '#c8c5ba', 72, 26);
-      px(ctx, 12, 53, '#9c988c', 72, 3);
-      px(ctx, 12, 76, '#878377', 72, 3);
-      for (const cx of [14, 31, 59, 76]) {
-        px(ctx, cx, 52, '#1f2538', 6, 27);
-        px(ctx, cx + 1, 53, '#e3e0d5', 4, 25);
-        px(ctx, cx + 1, 53, '#f5f2e8', 2, 24);
-        px(ctx, cx, 52, '#d9a441', 6, 2);
+      fillPixelEllipse(ctx, 48, 80, 41, 4, 'rgba(20,14,10,0.34)');
+      // Dressed warm scholar limestone facade with mortar seams & fluted pilasters
+      px(ctx, 10, 52, '#1c140f', 76, 28);
+      px(ctx, 11, 53, '#cfc8b8', 74, 26);
+      px(ctx, 11, 53, '#969081', 74, 4);
+      px(ctx, 11, 75, '#857f71', 74, 4);
+      for (let ry = 59; ry < 75; ry += 5) {
+        px(ctx, 11, ry, '#b5ae9e', 74, 1);
       }
-      // Tall arched candlelit library windows between pilasters
-      for (const wx of [22, 67]) {
-        px(ctx, wx, 57, '#1a2033', 7, 14);
-        px(ctx, wx + 1, 58, '#38bdf8', 5, 12);
-        px(ctx, wx + 2, 59, '#fef08a', 3, 9);
-        px(ctx, wx + 1, 64, '#1a2033', 5, 1);
+      for (const cx of [13, 30, 60, 77]) {
+        px(ctx, cx, 52, '#1c140f', 6, 27);
+        px(ctx, cx + 1, 53, '#e3ded2', 4, 25);
+        px(ctx, cx + 1, 53, '#f7f4eb', 2, 24);
+        px(ctx, cx, 52, '#d49b28', 6, 2);
       }
-      // Royal sapphire-indigo pitched shingle roof with gilded archive ridge
-      px(ctx, 5, 13, '#0f172a', 86, 42);
-      px(ctx, 7, 15, '#1e3a8a', 82, 38);
-      for (let ry = 17; ry < 50; ry += 5) {
-        for (let rx = 9; rx < 85; rx += 8) {
-          const shift = (ry / 5) % 2 === 0 ? 0 : 4;
-          const sx = rx + shift;
-          if (sx + 6 >= 87) continue;
-          px(ctx, sx, ry, '#2546a8', 6, 4);
-          px(ctx, sx, ry, '#60a5fa', 6, 1);
-          px(ctx, sx, ry + 4, '#142559', 6, 1);
-        }
+      // Tall arched candlelit scholar windows between pilasters
+      for (const wx of [21, 68]) {
+        px(ctx, wx, 57, '#1c140f', 7, 14);
+        px(ctx, wx + 1, 58, '#e89d2c', 5, 12);
+        px(ctx, wx + 2, 59, '#fef3c7', 3, 8);
+        px(ctx, wx + 1, 64, '#1c140f', 5, 1);
+        px(ctx, wx + 3, 58, '#1c140f', 1, 12);
       }
-      // Gilded cresting & triangular classical scholarly pediment
-      px(ctx, 7, 14, '#f5c542', 82, 2);
-      px(ctx, 8, 14, '#fef08a', 80, 1);
+      // Tapered Oxford sapphire-slate scalloped roof (rich medieval tones matching Valenhold!)
+      drawSculptedShingleRoof(ctx, 6, 13, 84, 41, {
+        base: '#19294d',
+        shingles: ['#28427a', '#223869', '#314f8f'],
+        hi: '#6489cc',
+        midHi: '#4668ab',
+        shadow: '#1b2c52',
+        eaveShadow: '#101a33',
+        ridge: '#d49b28',
+        ridgeHi: '#fef08a',
+        trimBeam: '#2a3a5e',
+        trimHi: '#4f689c'
+      });
       drawArchedDoorAndPlaque(ctx, 39, 57, 'window');
       // Illuminated golden Open Tome crest plaque centered above the archway
-      px(ctx, 40, 46, '#141b30', 16, 12);
-      px(ctx, 41, 47, '#d4af37', 14, 10);
-      px(ctx, 42, 48, '#1e3a8a', 12, 8);
+      px(ctx, 40, 46, '#1c140f', 16, 12);
+      px(ctx, 41, 47, '#d49b28', 14, 10);
+      px(ctx, 42, 48, '#1e3566', 12, 8);
       px(ctx, 43, 49, '#fef9c3', 4, 6);
       px(ctx, 49, 49, '#fef9c3', 4, 6);
-      px(ctx, 47, 49, '#f59e0b', 2, 6);
-      px(ctx, 44, 51, '#dc2626', 2, 1);
+      px(ctx, 47, 49, '#d97706', 2, 6);
+      px(ctx, 44, 51, '#c9382e', 2, 1);
       px(ctx, 50, 51, '#2563eb', 2, 1);
     })
   );
@@ -1152,26 +1248,48 @@ function buildBuildings(): Map<BuildingKind, HTMLCanvasElement> {
 
 function buildBrazierFrames(): HTMLCanvasElement[] {
   const frames: HTMLCanvasElement[] = [];
-  for (let f = 0; f < 2; f++) {
+  const O = '#1c140f';
+  const tipShifts = [0, 1, 0, -1];
+  const flameHeights = [0, 1, 2, 1];
+  for (let f = 0; f < 4; f++) {
     const c = makeCanvas(32, 32, (ctx) => {
-      // Carved stone pedestal base
-      px(ctx, 11, 25, '#59524c', 10, 5);
-      px(ctx, 12, 25, '#7a726a', 6, 2);
-      px(ctx, 13, 19, '#69615a', 6, 6);
-      px(ctx, 14, 19, '#8c837a', 2, 5);
-      // Flared iron fire bowl
-      px(ctx, 10, 16, '#423c38', 12, 4);
-      px(ctx, 11, 17, '#5e5650', 10, 2);
-      // Blazing animated pixel flame!
-      const tipShift = f === 0 ? 0 : 1;
-      px(ctx, 12, 12, '#d9541e', 8, 5);
-      px(ctx, 13, 9, '#f28b24', 6, 7);
-      px(ctx, 14 + tipShift, 6, '#f28b24', 3, 4);
-      px(ctx, 14, 10, '#ffd447', 4, 6);
-      px(ctx, 15 + tipShift, 8, '#ffd447', 2, 3);
-      px(ctx, 15, 12, '#fff8bd', 2, 3);
+      // Sculpted octagonal stone pedestal with sunlit bevel & ashlar seam
+      px(ctx, 10, 24, O, 12, 7);
+      px(ctx, 11, 25, '#665e56', 10, 5);
+      px(ctx, 11, 25, '#8c8379', 5, 2);
+      px(ctx, 17, 26, '#4a433d', 4, 4);
+      px(ctx, 12, 18, O, 8, 7);
+      px(ctx, 13, 19, '#736a61', 6, 5);
+      px(ctx, 13, 19, '#998f84', 2, 4);
+      px(ctx, 17, 19, '#4f4841', 2, 5);
+
+      // Flared dark wrought-iron fire bowl with warm bronze rivets
+      px(ctx, 9, 14, O, 14, 6);
+      px(ctx, 10, 15, '#3b3532', 12, 4);
+      px(ctx, 10, 15, '#5e5550', 11, 1);
+      px(ctx, 12, 17, '#d49b28', 1, 1);
+      px(ctx, 16, 17, '#d49b28', 1, 1);
+      px(ctx, 19, 17, '#d49b28', 1, 1);
+
+      // Glowing ember coal bed inside the bowl
+      px(ctx, 11, 14, '#b82914', 10, 2);
+      px(ctx, 12, 14, '#f97316', 8, 1);
+
+      // Smooth 4-frame crisp 1px pixel flame + floating spark ember!
+      const ts = tipShifts[f];
+      const fh = flameHeights[f];
+      px(ctx, 11, 11, O, 10, 5);
+      px(ctx, 12, 8 - Math.floor(fh / 2), O, 8, 6);
+      px(ctx, 14 + ts, 5 - fh, O, 4, 5 + fh);
+      px(ctx, 12, 11, '#d94816', 8, 4);
+      px(ctx, 13, 9 - Math.floor(fh / 2), '#f27c1f', 6, 6);
+      px(ctx, 14 + ts, 6 - fh, '#f59e0b', 3, 4 + fh);
+      px(ctx, 14, 10, '#ffd447', 4, 5);
+      px(ctx, 15 + ts, 8 - Math.floor(fh / 2), '#fef08a', 2, 3);
+      px(ctx, 15, 12, '#fffbe0', 2, 3);
+      // Rising single-pixel fire spark
+      px(ctx, 14 + (f % 2 === 0 ? 3 : -2), 4 - f, f % 2 === 0 ? '#fde047' : '#fb923c', 1, 1);
     });
-    applyPixelOutline(c, '#1f1610');
     frames.push(c);
   }
   return frames;

@@ -2651,40 +2651,39 @@ export class WorldRenderer {
         const isWalking = segT >= 0.12;
         const facingLeft = p1[0] < p0[0] - 0.05;
         yItems.push({
-          sortY: (gy + 0.85) * ts,
+          sortY: (gy + 0.96) * ts,
           draw: () => {
             const px = gx * ts;
             const py = gy * ts;
-            const bob = isWalking ? Math.abs(Math.sin(now * 0.011)) * 2.5 : 0;
-            const s = ts / 48;
-            this.drawShadow(ctx, px + ts * 0.5, py + ts * 0.88, ts * 0.27);
+            const guardPoses: CharacterPose[] = ['strideL', 'passL', 'strideR', 'passR'];
+            const guardPose: CharacterPose = isWalking
+              ? guardPoses[Math.floor((now / 185) + patrol.phaseOffset * 8) % 4]
+              : 'idle';
+            const guardSprite = getCharacterSprite(
+              'knight',
+              guardPose,
+              {
+                weapon: 'iron_runeblade',
+                offhand: 'aegis_kite',
+                armor: 'squire_hauberk',
+                helm: 'iron_coif',
+                cape: 'traveler_cloak'
+              },
+              { cloakTint: patrol.cloak }
+            );
+            const guardSize = Math.round(ts * 1.5);
+            const guardX = Math.round(px - (guardSize - ts) / 2);
+            const guardTopY = Math.round(py + ts * 0.975 - guardSize * (43.5 / 48));
+            this.drawShadow(ctx, px + ts * 0.5, py + ts * 0.96, ts * 0.32);
             ctx.save();
-            ctx.translate(px + ts * 0.5, py + ts * 0.84 - bob);
-            if (facingLeft) ctx.scale(-1, 1);
-            // Cloak & steel breastplate
-            ctx.fillStyle = patrol.cloak;
-            ctx.fillRect(-7 * s, -18 * s, 14 * s, 13 * s);
-            ctx.fillStyle = '#cbd5e1';
-            ctx.fillRect(-5.5 * s, -17 * s, 11 * s, 10 * s);
-            ctx.fillStyle = '#94a3b8';
-            ctx.fillRect(-5.5 * s, -11 * s, 11 * s, 4 * s);
-            // Boots
-            const stride = isWalking ? Math.sin(now * 0.011) * 2.2 * s : 0;
-            ctx.fillStyle = '#334155';
-            ctx.fillRect(-4.5 * s + stride, -5 * s, 3.5 * s, 5 * s);
-            ctx.fillRect(1 * s - stride, -5 * s, 3.5 * s, 5 * s);
-            // Plumed steel helm
-            ctx.fillStyle = '#e2e8f0';
-            ctx.fillRect(-5 * s, -26 * s, 10 * s, 9 * s);
-            ctx.fillStyle = '#1e293b';
-            ctx.fillRect(-2 * s, -22 * s, 6 * s, 2.5 * s);
-            ctx.fillStyle = '#f5c542';
-            ctx.fillRect(-2 * s, -29 * s, 4 * s, 3.5 * s);
-            // Upright spear / halberd
-            ctx.fillStyle = '#78350f';
-            ctx.fillRect(6.5 * s, -30 * s, 2 * s, 28 * s);
-            ctx.fillStyle = '#e2e8f0';
-            ctx.fillRect(5.5 * s, -34 * s, 4 * s, 6 * s);
+            ctx.imageSmoothingEnabled = false;
+            if (facingLeft) {
+              ctx.translate(guardX + guardSize, guardTopY);
+              ctx.scale(-1, 1);
+              ctx.drawImage(guardSprite, 0, 0, guardSize, guardSize);
+            } else {
+              ctx.drawImage(guardSprite, guardX, guardTopY, guardSize, guardSize);
+            }
             ctx.restore();
           }
         });
@@ -3560,7 +3559,7 @@ export class WorldRenderer {
       }
     }
 
-    // NPCs (32x32 grounded flush onto their shadow, each with a bespoke 16-bit pixel role badge!)
+    // NPCs (48x48 articulated hero-matched townsfolk locked 1:1 with player scale & grounded flush onto contact shadows!)
     for (const npc of this.snapshot.npcs) {
       if (npc.x < minTileX - 2 || npc.x > maxTileX + 2 || npc.y < minTileY - 2 || npc.y > maxTileY + 2) {
         continue;
@@ -3569,22 +3568,29 @@ export class WorldRenderer {
       const y = npc.y * ts;
       const img = this.atlas.npcs.get(npc.sprite);
       const roleIcon = getPixelIconCanvas(getNpcRoleIconKey(npc.role));
+      const npcDrawSize = Math.round(ts * 1.5);
+      const npcDrawX = Math.round(x - (npcDrawSize - ts) / 2);
+      const npcDrawY = Math.round(y + ts * 0.975 - npcDrawSize * (43.5 / 48));
       yItems.push({
         sortY: (npc.y + 0.98) * ts,
         draw: () => {
-          this.drawShadow(ctx, x + ts / 2, y + ts - 2, ts * 0.28);
+          this.drawShadow(ctx, x + ts / 2, y + ts * 0.96, ts * 0.32);
           if (img) {
-            ctx.drawImage(img, x, y, ts, ts);
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(img, npcDrawX, npcDrawY, npcDrawSize, npcDrawSize);
+            ctx.restore();
           }
         }
       });
       const questMarker = getNpcQuestMarker(this.self, npc.id);
+      const labelY = Math.round(y - ts * 0.24);
       labelDraws.push(() => {
-        this.drawWorldLabel(ctx, npc.name, x + ts / 2, y - 5, '#f5de98', roleIcon);
+        this.drawWorldLabel(ctx, npc.name, x + ts / 2, labelY, '#f5de98', roleIcon);
         if (questMarker) {
           const bob = Math.sin(now / 280 + npc.x) * 3;
           const mx = x + ts / 2;
-          const my = y - 24 + bob;
+          const my = labelY - 19 + bob;
           const symbol = questMarker === 'available' ? '!' : '?';
           const bg =
             questMarker === 'turnin'
