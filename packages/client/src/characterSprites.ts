@@ -1663,8 +1663,8 @@ function drawHeadAndHelm(
     return;
   }
 
-  // 1. Equipped Plumed Steel Greathelm (iron_coif)
-  if (helm === 'iron_coif' && !customStyle) {
+  // 1. Equipped Plumed Steel Greathelm (iron_coif / vanguard_helm)
+  if ((helm === 'iron_coif' || helm === 'vanguard_helm') && !customStyle) {
     // Flowing crimson & gold helm crest plume
     px(ctx, hx - 2, hy - 2, outline, 8, 3);
     px(ctx, hx - 1, hy - 1, '#c9382e', 6, 2);
@@ -2293,6 +2293,7 @@ function drawWeapon(
     weapon === 'apprentice_staff' ||
     weapon === 'frostweave_spire' ||
     weapon === 'archlich_scepter' ||
+    weapon === 'solaris_rod' ||
     weapon.includes('staff') ||
     weapon.includes('spire') ||
     weapon.includes('scepter') ||
@@ -2557,7 +2558,7 @@ export function getCharacterSprite(
   cosmetics?: CharacterCosmetics
 ): HTMLCanvasElement {
   const eq = equipped ?? getShowcaseAppearance(classId);
-  const key = `v7|${classId}|${pose}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v8|${classId}|${pose}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 

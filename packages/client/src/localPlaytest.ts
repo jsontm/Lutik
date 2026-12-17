@@ -10,7 +10,6 @@ import {
   getTotalSpentSp,
   getZoneBlueprintById,
   ITEM_TEMPLATES,
-  MAX_CHARACTER_SLOTS,
   MOUNT_LIST,
   normalizeActionBars,
   normalizeLoadedPlayer,
@@ -34,7 +33,8 @@ import type { ActiveAccountSession } from './accountClient';
 import type { LocalNetworkTransport } from './network';
 
 const PLAYTEST_ACCOUNT_ID = 'playtest_slice1_account';
-const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v5';
+const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v6';
+const PLAYTEST_MAX_CHARACTER_SLOTS = 12;
 
 interface PlaytestRosterEntry {
   slotIndex: number;
@@ -52,6 +52,19 @@ const ENDGAME_UNLOCK_QUEST_IDS = [
   'quest_woodsmans_edge',
   'quest_pick_and_spark',
   'quest_starlight_cove'
+] as const;
+
+const MIDGAME_DISCOVERED_ZONES = [
+  'valenhold',
+  'meadows',
+  'briarwood_thicket',
+  'ruins',
+  'sunken_catacombs',
+  'ashen_citadel',
+  'sunscorched_dunes',
+  'mirrorlake',
+  'whisperwood',
+  'ironpeak'
 ] as const;
 
 function buildShowcaseHero(config: {
@@ -88,9 +101,9 @@ function buildShowcaseHero(config: {
   player.dir = config.dir ?? 'left';
   player.aimX = player.dir === 'right' ? 1 : player.dir === 'left' ? -1 : 0;
   player.aimY = player.dir === 'down' ? 1 : player.dir === 'up' ? -1 : 0;
-  player.gold = config.level >= 35 ? 50000 : 1000;
+  player.gold = config.level >= 35 ? 50000 : config.level >= 15 ? 3500 : 1000;
 
-  // Allocate authentic core stats for each showcase tier
+  // Allocate authentic class-matched core stats for each showcase tier
   if (config.level >= 35) {
     // Full Lv.35 allocation (170 AP spent above base 4/4/4/4; Stat Reset Scrolls included in bag)
     if (config.classId === 'knight') {
@@ -108,14 +121,35 @@ function buildShowcaseHero(config: {
     } else {
       player.baseStats = { str: 6, int: 36, dex: 10, vit: 18 };
     }
+  } else if (config.level >= 15) {
+    // Authentic Lv.15 1st Job allocation (70 AP spent above base 4/4/4/4)
+    if (config.classId === 'knight') {
+      player.baseStats = { str: 36, int: 5, dex: 13, vit: 32 };
+    } else if (config.classId === 'ranger') {
+      player.baseStats = { str: 10, int: 5, dex: 44, vit: 27 };
+    } else {
+      player.baseStats = { str: 4, int: 46, dex: 10, vit: 26 };
+    }
   } else if (config.level >= 10) {
     player.baseStats = { str: 14, int: 5, dex: 10, vit: 16 };
   } else if (config.level >= 4) {
     // Lv.4 Meadow Squire: balanced for Slimes & Wild Boars
-    player.baseStats = { str: 9, int: 4, dex: 7, vit: 9 };
+    if (config.classId === 'ranger') {
+      player.baseStats = { str: 5, int: 4, dex: 11, vit: 9 };
+    } else if (config.classId === 'wizard') {
+      player.baseStats = { str: 4, int: 12, dex: 6, vit: 7 };
+    } else {
+      player.baseStats = { str: 9, int: 4, dex: 7, vit: 9 };
+    }
   } else {
     // Lv.2 Even-Level Starter: honest back-and-forth trading duel against Lv.1 Emerald Slimes!
-    player.baseStats = { str: 6, int: 4, dex: 6, vit: 6 };
+    if (config.classId === 'ranger') {
+      player.baseStats = { str: 4, int: 4, dex: 8, vit: 6 };
+    } else if (config.classId === 'wizard') {
+      player.baseStats = { str: 4, int: 8, dex: 5, vit: 5 };
+    } else {
+      player.baseStats = { str: 6, int: 4, dex: 6, vit: 6 };
+    }
   }
 
   player.equipment = {};
@@ -171,6 +205,31 @@ function buildShowcaseHero(config: {
       makeItem('obsidian_pickaxe', 1),
       ...(config.extraInventory ?? []).map((entry) => makeItem(entry.templateId, entry.quantity ?? 1))
     ];
+  } else if (config.level >= 15) {
+    // Authentic Lv.15 1st-Job progression kit: unlocked mid-game zones, matching combat skills, & starter mount available
+    player.discoveredZones = [...MIDGAME_DISCOVERED_ZONES];
+    player.ownedMounts = ['meadow_pony'];
+    for (const skillKey of ['melee', 'magic', 'distance', 'defense'] as SkillKey[]) {
+      const isPrimary =
+        (config.classId === 'knight' && skillKey === 'melee') ||
+        (config.classId === 'ranger' && skillKey === 'distance') ||
+        (config.classId === 'wizard' && skillKey === 'magic') ||
+        skillKey === 'defense';
+      const targetLevel = isPrimary ? config.level : 5;
+      player.skills[skillKey] = {
+        level: targetLevel,
+        xp: 0,
+        xpToNext: skillXpForNext(targetLevel)
+      };
+    }
+    player.inventory = [
+      makeItem('health_potion', 25),
+      makeItem('mana_potion', 25),
+      makeItem('town_return_scroll', 5),
+      makeItem('sp_reset_scroll', 2),
+      makeItem('ap_reset_scroll', 2),
+      ...(config.extraInventory ?? []).map((entry) => makeItem(entry.templateId, entry.quantity ?? 1))
+    ];
   } else {
     // Stock plenty of potions so testers can experiment freely in Valenhold or Whispering Meadows
     player.inventory = [
@@ -195,6 +254,7 @@ function buildShowcaseHero(config: {
 
 function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
   return [
+    // === TIER 1: EARLY MEADOW STARTERS (Lv.2–4 • Whispering Meadows) ===
     buildShowcaseHero({
       id: 'pt_meadow_rookie',
       slotIndex: 0,
@@ -217,8 +277,50 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       ]
     }),
     buildShowcaseHero({
-      id: 'pt_bonk_squire',
+      id: 'pt_meadow_archer',
       slotIndex: 1,
+      name: 'MeadowArcher',
+      classId: 'ranger',
+      level: 2,
+      jobTier: 0,
+      basicAttackId: 'basic_ranger_slingshot',
+      zoneId: 'meadows',
+      x: 3,
+      y: 9,
+      dir: 'right',
+      equipment: {
+        weapon: 'slingshot',
+        armor: 'scout_jerkin'
+      },
+      actionBars: [
+        ['beginner_nimble_step', 'beginner_quick_patch', 'beginner_pebble_toss'],
+        ['', '', '']
+      ]
+    }),
+    buildShowcaseHero({
+      id: 'pt_meadow_spark',
+      slotIndex: 2,
+      name: 'MeadowSpark',
+      classId: 'wizard',
+      level: 2,
+      jobTier: 0,
+      basicAttackId: 'basic_wizard_wand',
+      zoneId: 'meadows',
+      x: 3,
+      y: 9,
+      dir: 'right',
+      equipment: {
+        weapon: 'toy_wand',
+        armor: 'initiate_robe'
+      },
+      actionBars: [
+        ['beginner_nimble_step', 'beginner_quick_patch', 'beginner_pebble_toss'],
+        ['', '', '']
+      ]
+    }),
+    buildShowcaseHero({
+      id: 'pt_bonk_squire',
+      slotIndex: 3,
       name: 'BonkSquire',
       classId: 'knight',
       level: 4,
@@ -242,9 +344,96 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         ['beginner_pebble_toss', '', '']
       ]
     }),
+
+    // === TIER 2: MID-GAME 1ST JOB HEROES (Lv.15 • Sunscorched Dunes) ===
+    buildShowcaseHero({
+      id: 'pt_vanguard_knight',
+      slotIndex: 4,
+      name: 'VanguardKnight',
+      classId: 'knight',
+      level: 15,
+      jobTier: 1,
+      basicAttackId: 'basic_knight_blade',
+      zoneId: 'sunscorched_dunes',
+      x: 3,
+      y: 9,
+      dir: 'right',
+      equipment: {
+        weapon: 'scorpion_fang_blade',
+        offhand: 'sunforged_bulwark',
+        armor: 'warden_plate',
+        helm: 'vanguard_helm',
+        gloves: 'vanguard_gauntlets',
+        boots: 'vanguard_greaves',
+        cape: 'vanguard_cloak',
+        ring: 'signet_of_lutik',
+        amulet: 'desert_nomad_amulet'
+      },
+      actionBars: [
+        ['knight_radiant_cleave', 'knight_aegis_strike', 'knight_shield_block'],
+        ['knight_sanctuary_mend', 'knight_mystic_taunt', 'beginner_wild_swing'],
+        ['beginner_nimble_step', 'beginner_quick_patch', '']
+      ]
+    }),
+    buildShowcaseHero({
+      id: 'pt_dune_bowman',
+      slotIndex: 5,
+      name: 'DuneBowman',
+      classId: 'ranger',
+      level: 15,
+      jobTier: 1,
+      basicAttackId: 'basic_ranger_arrow',
+      zoneId: 'sunscorched_dunes',
+      x: 3,
+      y: 9,
+      dir: 'right',
+      equipment: {
+        weapon: 'dune_recurve',
+        offhand: 'gale_quiver',
+        armor: 'scout_jerkin',
+        gloves: 'vanguard_gauntlets',
+        boots: 'vanguard_greaves',
+        cape: 'vanguard_cloak',
+        ring: 'signet_of_lutik',
+        amulet: 'desert_nomad_amulet'
+      },
+      actionBars: [
+        ['ranger_piercing_shot', 'ranger_volley', 'ranger_dodge_roll'],
+        ['ranger_natures_mend', 'beginner_nimble_step', 'beginner_quick_patch']
+      ]
+    }),
+    buildShowcaseHero({
+      id: 'pt_solaris_mage',
+      slotIndex: 6,
+      name: 'SolarisMage',
+      classId: 'wizard',
+      level: 15,
+      jobTier: 1,
+      basicAttackId: 'basic_wizard_firebolt',
+      zoneId: 'sunscorched_dunes',
+      x: 3,
+      y: 9,
+      dir: 'right',
+      equipment: {
+        weapon: 'solaris_rod',
+        offhand: 'runic_grimoire',
+        armor: 'initiate_robe',
+        gloves: 'vanguard_gauntlets',
+        boots: 'vanguard_greaves',
+        cape: 'vanguard_cloak',
+        ring: 'signet_of_lutik',
+        amulet: 'desert_nomad_amulet'
+      },
+      actionBars: [
+        ['wizard_arcane_bolt', 'wizard_frost_nova', 'wizard_blink'],
+        ['wizard_mana_barrier', 'beginner_nimble_step', 'beginner_quick_patch']
+      ]
+    }),
+
+    // === TIER 3: ENDGAME 2ND JOB SHOWCASE (Lv.35 • Valenhold Haven) ===
     buildShowcaseHero({
       id: 'pt_sir_knight',
-      slotIndex: 2,
+      slotIndex: 7,
       name: 'SirKnight',
       classId: 'knight',
       level: 35,
@@ -275,7 +464,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
     }),
     buildShowcaseHero({
       id: 'pt_bow_master',
-      slotIndex: 3,
+      slotIndex: 8,
       name: 'BowMaster',
       classId: 'ranger',
       level: 35,
@@ -305,7 +494,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
     }),
     buildShowcaseHero({
       id: 'pt_arc_mage',
-      slotIndex: 4,
+      slotIndex: 9,
       name: 'ArcMage',
       classId: 'wizard',
       level: 35,
@@ -440,7 +629,7 @@ class LocalPlaytestStore implements CharacterStore {
     if (cleanName.length < 2) {
       throw new Error('Please enter a character name (2–18 characters).');
     }
-    if (input.slotIndex < 0 || input.slotIndex >= MAX_CHARACTER_SLOTS) {
+    if (input.slotIndex < 0 || input.slotIndex >= PLAYTEST_MAX_CHARACTER_SLOTS) {
       throw new Error('Invalid character slot.');
     }
     for (const existing of this.entries.values()) {
@@ -557,7 +746,7 @@ export function getLocalPlaytestSession(): ActiveAccountSession {
       email: 'Combat Feel Test • Slice 1',
       displayName: 'Combat Director',
       providers: ['email'],
-      maxCharacterSlots: MAX_CHARACTER_SLOTS,
+      maxCharacterSlots: PLAYTEST_MAX_CHARACTER_SLOTS,
       createdAt: now,
       lastLoginAt: now
     },
