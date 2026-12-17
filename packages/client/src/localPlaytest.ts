@@ -4,22 +4,37 @@ import {
   createNewPlayer,
   GameWorld,
   generateId,
+  getTotalEarnedAp,
+  getTotalEarnedSp,
+  getTotalSpentAp,
+  getTotalSpentSp,
   getZoneBlueprintById,
+  ITEM_TEMPLATES,
   MAX_CHARACTER_SLOTS,
+  MOUNT_LIST,
   normalizeActionBars,
   normalizeLoadedPlayer,
+  OVERWORLD_BLUEPRINTS,
+  PET_LIST,
+  QUEST_DEFINITIONS,
+  skillXpForNext,
+  xpForNextLevel,
   type CharacterSlotSummary,
   type CharacterStore,
   type ClassId,
   type EquipSlot,
   type ItemInstance,
-  type PlayerState
+  type JobTier,
+  type PlayerState,
+  type Rarity,
+  type SkillKey,
+  type SubClassId
 } from '@lutik/shared';
 import type { ActiveAccountSession } from './accountClient';
 import type { LocalNetworkTransport } from './network';
 
 const PLAYTEST_ACCOUNT_ID = 'playtest_slice1_account';
-const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v4';
+const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v5';
 
 interface PlaytestRosterEntry {
   slotIndex: number;
@@ -27,9 +42,17 @@ interface PlaytestRosterEntry {
   updatedAt: number;
 }
 
-function makeItem(templateId: string, quantity = 1): ItemInstance {
-  return createItemInstance(templateId, { id: generateId(), rarity: 'common', quantity });
+function makeItem(templateId: string, quantity = 1, rarity?: Rarity): ItemInstance {
+  const resolvedRarity = rarity ?? ITEM_TEMPLATES[templateId]?.defaultRarity ?? 'common';
+  return createItemInstance(templateId, { id: generateId(), rarity: resolvedRarity, quantity });
 }
+
+const ENDGAME_UNLOCK_QUEST_IDS = [
+  'quest_line_and_lure',
+  'quest_woodsmans_edge',
+  'quest_pick_and_spark',
+  'quest_starlight_cove'
+] as const;
 
 function buildShowcaseHero(config: {
   id: string;
@@ -37,9 +60,11 @@ function buildShowcaseHero(config: {
   name: string;
   classId: ClassId;
   level: number;
-  jobTier: 0 | 1;
+  jobTier: JobTier;
+  subClass?: SubClassId | null;
   basicAttackId: string;
   equipment: Partial<Record<EquipSlot, string>>;
+  extraInventory?: Array<{ templateId: string; quantity?: number }>;
   actionBars: string[][];
   skillRanks?: Record<string, number>;
   zoneId?: string;
@@ -51,8 +76,10 @@ function buildShowcaseHero(config: {
   player.id = config.id;
   player.accountId = PLAYTEST_ACCOUNT_ID;
   player.level = config.level;
-  player.jobTier = config.jobTier;
-  player.subClass = null;
+  player.xp = 0;
+  player.xpToNext = xpForNextLevel(config.level);
+  player.jobTier = config.subClass ? 2 : config.jobTier;
+  player.subClass = config.subClass ?? null;
   player.basicAttackId = config.basicAttackId;
   player.zoneId = config.zoneId ?? 'valenhold';
   // Default spawn: Valenhold's SW Sparring Yard (2 tiles east of both Training Golems at x=12, y=17 & y=19)
@@ -61,10 +88,19 @@ function buildShowcaseHero(config: {
   player.dir = config.dir ?? 'left';
   player.aimX = player.dir === 'right' ? 1 : player.dir === 'left' ? -1 : 0;
   player.aimY = player.dir === 'down' ? 1 : player.dir === 'up' ? -1 : 0;
-  player.gold = 1000;
+  player.gold = config.level >= 35 ? 50000 : 1000;
 
   // Allocate authentic core stats for each showcase tier
-  if (config.level >= 20) {
+  if (config.level >= 35) {
+    // Full Lv.35 allocation (170 AP spent above base 4/4/4/4; Stat Reset Scrolls included in bag)
+    if (config.classId === 'knight') {
+      player.baseStats = { str: 84, int: 8, dex: 24, vit: 70 };
+    } else if (config.classId === 'ranger') {
+      player.baseStats = { str: 20, int: 8, dex: 98, vit: 60 };
+    } else {
+      player.baseStats = { str: 8, int: 102, dex: 20, vit: 56 };
+    }
+  } else if (config.level >= 20) {
     if (config.classId === 'knight') {
       player.baseStats = { str: 28, int: 6, dex: 12, vit: 26 };
     } else if (config.classId === 'ranger') {
@@ -90,12 +126,59 @@ function buildShowcaseHero(config: {
   }
 
   player.skillRanks = { ...(config.skillRanks ?? {}) };
+  player.unspentAp = Math.max(0, getTotalEarnedAp(player.level) - getTotalSpentAp(player));
+  player.unspentSp = Math.max(0, getTotalEarnedSp(player.level, player.jobTier) - getTotalSpentSp(player));
   player.actionBars = config.actionBars.map((bar) => [...bar]);
   player.activeActionBar = 0;
   normalizeActionBars(player);
 
-  // Stock plenty of potions so testers can experiment freely in Valenhold or Whispering Meadows
-  player.inventory = [makeItem('health_potion', 20), makeItem('mana_potion', 20)];
+  if (config.level >= 35) {
+    // Unlock all overworld zones, skilling tiers, mounts, pets, and Rift tiers so testers can jump anywhere
+    player.discoveredZones = Object.keys(OVERWORLD_BLUEPRINTS);
+    player.highestRiftTier = 5;
+    player.ownedMounts = MOUNT_LIST.map((m) => m.id);
+    player.ownedPets = PET_LIST.map((p) => p.id);
+    player.quests = player.quests ?? {};
+    for (const qid of ENDGAME_UNLOCK_QUEST_IDS) {
+      const def = QUEST_DEFINITIONS[qid];
+      if (def) {
+        player.quests[qid] = { status: 'completed', stage: def.stages.length, completedAt: Date.now() };
+      }
+    }
+    for (const skillKey of Object.keys(player.skills) as SkillKey[]) {
+      const targetLevel =
+        skillKey === 'melee' || skillKey === 'magic' || skillKey === 'distance' || skillKey === 'defense' ? 35 : 12;
+      player.skills[skillKey] = {
+        level: targetLevel,
+        xp: 0,
+        xpToNext: skillXpForNext(targetLevel)
+      };
+    }
+
+    // Stock full endgame sandbox kit: Supreme potions, subclass/AP/SP respec scrolls, upgrade mats & obsidian tools
+    player.inventory = [
+      makeItem('supreme_health_potion', 30),
+      makeItem('supreme_mana_potion', 30),
+      makeItem('subclass_respec_scroll', 5),
+      makeItem('sp_reset_scroll', 5),
+      makeItem('ap_reset_scroll', 5),
+      makeItem('town_return_scroll', 10),
+      makeItem('starlight_stone', 20),
+      makeItem('safe_charm', 10),
+      makeItem('scroll_10_legend', 3),
+      makeItem('obsidian_rod', 1),
+      makeItem('obsidian_axe', 1),
+      makeItem('obsidian_pickaxe', 1),
+      ...(config.extraInventory ?? []).map((entry) => makeItem(entry.templateId, entry.quantity ?? 1))
+    ];
+  } else {
+    // Stock plenty of potions so testers can experiment freely in Valenhold or Whispering Meadows
+    player.inventory = [
+      makeItem('health_potion', 20),
+      makeItem('mana_potion', 20),
+      ...(config.extraInventory ?? []).map((entry) => makeItem(entry.templateId, entry.quantity ?? 1))
+    ];
+  }
 
   const stats = computePlayerStats(player);
   player.maxHp = stats.maxHp;
@@ -164,19 +247,30 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       slotIndex: 2,
       name: 'SirKnight',
       classId: 'knight',
-      level: 20,
-      jobTier: 1,
-      basicAttackId: 'basic_knight_blade',
+      level: 35,
+      jobTier: 2,
+      subClass: 'paladin',
+      basicAttackId: 'basic_paladin_smite',
       equipment: {
-        weapon: 'iron_runeblade',
-        offhand: 'aegis_kite',
-        armor: 'squire_hauberk',
-        helm: 'iron_coif',
-        cape: 'valenhold_diary_cape'
+        weapon: 'caldera_sunblade',
+        offhand: 'caldera_bulwark',
+        armor: 'caldera_obsidian_plate',
+        helm: 'caldera_obsidian_helm',
+        gloves: 'caldera_cinder_gauntlets',
+        boots: 'caldera_magma_greaves',
+        cape: 'caldera_ash_mantle',
+        ring: 'caldera_magma_band',
+        amulet: 'caldera_heart_amulet'
       },
+      extraInventory: [
+        { templateId: 'dawnbreaker_hammer' },
+        { templateId: 'bloodreaver_greataxe' }
+      ],
       actionBars: [
-        ['knight_radiant_cleave', 'knight_circle_of_protection', 'knight_shield_block'],
-        ['knight_aegis_strike', 'knight_mystic_taunt', 'beginner_nimble_step']
+        ['knight_radiant_cleave', 'paladin_holy_smite', 'knight_shield_block'],
+        ['paladin_divine_aegis', 'paladin_aegis_consecration', 'knight_circle_of_protection'],
+        ['knight_aegis_strike', 'knight_war_cry', 'knight_mystic_taunt'],
+        ['knight_sanctuary_mend', 'beginner_nimble_step', 'beginner_wild_swing']
       ]
     }),
     buildShowcaseHero({
@@ -184,16 +278,28 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       slotIndex: 3,
       name: 'BowMaster',
       classId: 'ranger',
-      level: 20,
-      jobTier: 1,
-      basicAttackId: 'basic_ranger_arrow',
+      level: 35,
+      jobTier: 2,
+      subClass: 'sniper',
+      basicAttackId: 'basic_sniper_deadeye',
       equipment: {
-        weapon: 'ashwood_bow',
-        armor: 'scout_jerkin',
-        boots: 'strider_boots'
+        weapon: 'caldera_ashbow',
+        offhand: 'obsidian_quiver',
+        armor: 'caldera_obsidian_plate',
+        helm: 'caldera_obsidian_helm',
+        gloves: 'caldera_cinder_gauntlets',
+        boots: 'caldera_magma_greaves',
+        cape: 'caldera_ash_mantle',
+        ring: 'caldera_magma_band',
+        amulet: 'caldera_heart_amulet'
       },
+      extraInventory: [
+        { templateId: 'deadeye_siegebow' },
+        { templateId: 'nightveil_recurve' }
+      ],
       actionBars: [
-        ['ranger_shadowstep', 'ranger_volley', 'ranger_dodge_roll'],
+        ['sniper_deadeye_shot', 'ranger_volley', 'ranger_dodge_roll'],
+        ['sniper_marked_barrage', 'sniper_eagle_eye', 'ranger_shadowstep'],
         ['ranger_piercing_shot', 'ranger_natures_mend', 'ranger_wind_haste']
       ]
     }),
@@ -202,16 +308,30 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       slotIndex: 4,
       name: 'ArcMage',
       classId: 'wizard',
-      level: 20,
-      jobTier: 1,
-      basicAttackId: 'basic_wizard_firebolt',
+      level: 35,
+      jobTier: 2,
+      subClass: 'pyromancer',
+      basicAttackId: 'basic_pyro_flare',
       equipment: {
-        weapon: 'apprentice_staff',
-        armor: 'initiate_robe'
+        weapon: 'caldera_emberstaff',
+        offhand: 'obsidian_grimoire',
+        armor: 'caldera_obsidian_plate',
+        helm: 'caldera_obsidian_helm',
+        gloves: 'caldera_cinder_gauntlets',
+        boots: 'caldera_magma_greaves',
+        cape: 'caldera_ash_mantle',
+        ring: 'caldera_magma_band',
+        amulet: 'caldera_heart_amulet'
       },
+      extraInventory: [
+        { templateId: 'cinderheart_scepter' },
+        { templateId: 'permafrost_orb_staff' }
+      ],
       actionBars: [
-        ['wizard_arcane_bolt', 'wizard_starfall', 'wizard_blink'],
-        ['wizard_frost_nova', 'wizard_mana_barrier', 'wizard_mana_well']
+        ['pyro_inferno_meteor', 'wizard_starfall', 'wizard_blink'],
+        ['pyro_cinder_nova', 'pyro_flame_aura', 'wizard_frost_nova'],
+        ['wizard_arcane_bolt', 'wizard_mana_barrier', 'wizard_arcane_brilliance'],
+        ['wizard_mana_well', 'beginner_nimble_step', '']
       ]
     })
   ];
