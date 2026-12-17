@@ -667,6 +667,17 @@ button {
   background: linear-gradient(90deg, #a6322d, var(--hp-red));
 }
 
+.bar-hp .bar-shield-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0%;
+  background: linear-gradient(90deg, #3b82f6, #93c5fd);
+  transition: left 0.14s ease-out, width 0.14s ease-out;
+  pointer-events: none;
+}
+
 .bar-mp {
   height: 11px;
 }
@@ -6919,6 +6930,52 @@ button {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
+}
+
+.hp-breakdown-strip {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.hp-bd-label {
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+  margin-right: 2px;
+}
+
+.hp-bd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 0.68rem;
+  color: var(--ink-soft, #d7cebe);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.hp-bd-chip strong {
+  color: var(--ink-bright, #fff6e5);
+  font-family: var(--font-mono);
+}
+
+.hp-bd-chip.is-shield {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(147, 197, 253, 0.42);
+  color: #bfdbfe;
+}
+
+.hp-bd-chip.is-shield strong {
+  color: #93c5fd;
 }
 
 .skill-tree-grid {

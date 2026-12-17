@@ -37,6 +37,12 @@ import type {
 
 export interface DerivedCombatStats {
   maxHp: number;
+  hpBreakdown: {
+    base: number;
+    gear: number;
+    stats: number;
+    skills: number;
+  };
   maxMp: number;
   attackPower: number;
   magicPower: number;
@@ -187,9 +193,20 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const totalCdr = Math.min(0.45, talents.cooldownReduction + setBonus.cooldownReduction);
   const cooldownMultiplier = Number((1 - totalCdr).toFixed(2));
 
-    const petPerk = getActivePetPerk(player);
+  const hpGear = Math.round(bonusHp);
+  const hpStats = Math.round(apHp);
+  const hpSkills = Math.round(talents.maxHpFlat);
+  const hpBase = Math.max(1, maxHp - hpGear - hpStats - hpSkills);
+
+  const petPerk = getActivePetPerk(player);
   return {
     maxHp,
+    hpBreakdown: {
+      base: hpBase,
+      gear: hpGear,
+      stats: hpStats,
+      skills: hpSkills
+    },
     maxMp,
     attackPower,
     magicPower,

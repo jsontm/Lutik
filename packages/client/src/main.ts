@@ -647,6 +647,7 @@ const joystickKnob = document.getElementById('joystick-knob')!;
 const joystickHint = document.getElementById('joystick-hint')!;
 
 const barHpFill = document.getElementById('bar-hp-fill')!;
+const barHpShield = document.getElementById('bar-hp-shield');
 const barHpText = document.getElementById('bar-hp-text')!;
 const barMpFill = document.getElementById('bar-mp-fill')!;
 const barMpText = document.getElementById('bar-mp-text')!;
@@ -6979,7 +6980,7 @@ function refreshOpenModalIfChanged(): void {
   if (has('talents') || has('spells') || has('jobs')) {
     const bs = selfPlayer.baseStats;
     parts.push(
-      `ab:${abilitiesTab}:${activeJobInstructor?.id ?? ''}:${selfPlayer.unspentAp}:${selfPlayer.unspentSp}:${bs ? `${bs.str},${bs.dex},${bs.int},${bs.vit}` : ''}:${selfPlayer.basicAttackId ?? ''}:${selfPlayer.activeActionBar ?? 0}:${selectedActionBarIdx}:${selectedActionSlotIdx}`
+      `ab:${abilitiesTab}:${activeJobInstructor?.id ?? ''}:${selfPlayer.unspentAp}:${selfPlayer.unspentSp}:${Math.round(selfPlayer.shieldHp ?? 0)}:${bs ? `${bs.str},${bs.dex},${bs.int},${bs.vit}` : ''}:${selfPlayer.basicAttackId ?? ''}:${selfPlayer.activeActionBar ?? 0}:${selectedActionBarIdx}:${selectedActionSlotIdx}`
     );
     parts.push('sr:' + Object.entries(selfPlayer.skillRanks ?? {}).map(([k, v]) => `${k}=${v}`).join(','));
     parts.push('bars:' + (selfPlayer.actionBars ?? []).map((b) => b.join(',')).join('/'));
@@ -8294,15 +8295,21 @@ function updateHud(): void {
   }
   renderHudChatBox();
 
-  const hpPct = Math.max(0, Math.min(100, (selfPlayer.hp / Math.max(1, selfPlayer.maxHp)) * 100));
+  const shieldHp = Math.max(0, Math.round(selfPlayer.shieldHp ?? 0));
+  const totalHp = selfPlayer.hp + shieldHp;
+  const totalMaxHp = selfPlayer.maxHp + shieldHp;
+  const hpPct = Math.max(0, Math.min(100, (selfPlayer.hp / Math.max(1, totalMaxHp)) * 100));
+  const shieldPct = Math.max(0, Math.min(100 - hpPct, (shieldHp / Math.max(1, totalMaxHp)) * 100));
   const mpPct = Math.max(0, Math.min(100, (selfPlayer.mp / Math.max(1, selfPlayer.maxMp)) * 100));
   const xpPct = Math.max(0, Math.min(100, (selfPlayer.xp / Math.max(1, selfPlayer.xpToNext)) * 100));
 
   setStyleWidthIfChanged(barHpFill, `${hpPct.toFixed(1)}%`);
-  setTextIfChanged(
-    barHpText,
-    `HP ${selfPlayer.hp}/${selfPlayer.maxHp}${selfPlayer.shieldHp > 0 ? ` +${selfPlayer.shieldHp}` : ''}`
-  );
+  if (barHpShield) {
+    const shieldLeft = `${hpPct.toFixed(1)}%`;
+    if (barHpShield.style.left !== shieldLeft) barHpShield.style.left = shieldLeft;
+    setStyleWidthIfChanged(barHpShield, `${shieldPct.toFixed(1)}%`);
+  }
+  setTextIfChanged(barHpText, `HP ${totalHp}/${totalMaxHp}`);
   setStyleWidthIfChanged(barMpFill, `${mpPct.toFixed(1)}%`);
   setTextIfChanged(barMpText, `MP ${selfPlayer.mp}/${selfPlayer.maxMp}`);
   setStyleWidthIfChanged(barXpFill, `${xpPct.toFixed(1)}%`);

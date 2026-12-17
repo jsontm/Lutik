@@ -5011,7 +5011,15 @@ function renderTalents(container: HTMLElement, ctx: ModalContext): void {
           <div class="stat-box"><span>CRIT DMG</span><strong>${Math.round(stats.critDamageMultiplier * 100)}%</strong></div>
           <div class="stat-box"><span>RANGE</span><strong>${stats.attackRange}t</strong></div>
           <div class="stat-box"><span>CDR</span><strong>${Math.round((1 - stats.cooldownMultiplier) * 100)}%</strong></div>
-          <div class="stat-box"><span>MAX HP / MP</span><strong>${stats.maxHp} / ${stats.maxMp}</strong></div>
+          <div class="stat-box"><span>MAX HP / MP</span><strong>${stats.maxHp + Math.max(0, Math.round(player.shieldHp ?? 0))} / ${stats.maxMp}</strong></div>
+        </div>
+        <div class="hp-breakdown-strip">
+          <span class="hp-bd-label">HP Breakdown</span>
+          <span class="hp-bd-chip">Base &amp; Lv <strong>${stats.hpBreakdown.base}</strong></span>
+          ${stats.hpBreakdown.gear > 0 ? `<span class="hp-bd-chip">Gear <strong>+${stats.hpBreakdown.gear}</strong></span>` : ''}
+          ${stats.hpBreakdown.stats > 0 ? `<span class="hp-bd-chip">Stats <strong>+${stats.hpBreakdown.stats}</strong></span>` : ''}
+          ${stats.hpBreakdown.skills > 0 ? `<span class="hp-bd-chip">Abilities <strong>+${stats.hpBreakdown.skills}</strong></span>` : ''}
+          ${Math.max(0, Math.round(player.shieldHp ?? 0)) > 0 ? `<span class="hp-bd-chip is-shield">Active Shield <strong>+${Math.round(player.shieldHp)}</strong></span>` : ''}
         </div>
       </div>
     </div>
