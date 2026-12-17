@@ -762,20 +762,11 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, firedAt + 1400);
     expect(ranger.hp).toBe(hpStart); // Completely dodged!
 
-    // Now return to Whispering Meadows, stand still in front of an Emerald Slime (inside its tightened 2.6 aggroRange), and verify un-dodged enemy projectiles DO deal damage!
-    ranger.x = 1;
-    ranger.y = 9;
-    world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_briarwood_meadows' }, 3950);
-    world.tick(4000);
-    const slime = getSnap()!.monsters.find((m) => m.templateId === 'emerald_slime')!;
-    expect(slime).toBeTruthy();
-    const meadowsZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string }> }> }).zones.get('meadows')!;
-    for (const m of Array.from(meadowsZone.monsters.values())) {
-      if (m.id !== slime.id) meadowsZone.monsters.delete(m.id);
-    }
-    ranger.x = slime.x - 2.3;
-    ranger.y = slime.y;
-    for (let t = 4050; t <= 8200; t += 50) {
+    // Now stand still in front of the Briar Spider without sidestepping and verify un-dodged enemy projectiles DO deal damage!
+    const liveSpider = getSnap()!.monsters.find((m) => m.id === spider.id)!;
+    ranger.x = liveSpider.x - 2.0;
+    ranger.y = liveSpider.y;
+    for (let t = firedAt + 1450; t <= firedAt + 6200; t += 50) {
       world.tick(t);
       if (ranger.hp < hpStart) break;
     }
@@ -891,12 +882,12 @@ describe('Lutik MMORPG Core Systems', () => {
   it('uses paced player/enemy movement speeds, boosted monster HP, and slower overworld enemy respawn durations', async () => {
     expect(PLAYER_SPEED_TILES_PER_SEC).toBeCloseTo(2.24, 5);
     expect(MONSTER_TEMPLATES.training_dummy.respawnMs).toBe(6000);
-    expect(MONSTER_TEMPLATES.emerald_slime.maxHp).toBe(230);
+    expect(MONSTER_TEMPLATES.emerald_slime.maxHp).toBe(210);
     expect(MONSTER_TEMPLATES.wild_boar.maxHp).toBe(280);
     expect(MONSTER_TEMPLATES.crypt_skeleton.maxHp).toBe(980);
     expect(MONSTER_TEMPLATES.iron_golem.maxHp).toBe(2400);
     expect(MONSTER_TEMPLATES.caldera_magma_hound.maxHp).toBe(6400);
-    expect(MONSTER_TEMPLATES.emerald_slime.moveIntervalMs).toBe(1600);
+    expect(MONSTER_TEMPLATES.emerald_slime.moveIntervalMs).toBe(1840);
     expect(MONSTER_TEMPLATES.emerald_slime.respawnMs).toBe(17000);
     expect(MONSTER_TEMPLATES.briar_spider.moveIntervalMs).toBe(1560);
     expect(MONSTER_TEMPLATES.briar_spider.respawnMs).toBe(19500);
@@ -1243,8 +1234,10 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(MONSTER_TEMPLATES.iron_golem.slam?.label).toBe('Seismic Slam');
     expect(MONSTER_TEMPLATES.briar_spider.projectile?.style).toBe('web');
     expect(MONSTER_TEMPLATES.emerald_slime.projectile).toBeUndefined();
-    expect(MONSTER_TEMPLATES.emerald_slime.charge?.label).toBe('SLIME POUNCE!');
+    expect(MONSTER_TEMPLATES.emerald_slime.charge).toBeUndefined();
     expect(MONSTER_TEMPLATES.emerald_slime.meleeWindupMs).toBeGreaterThan(0);
+    expect(MONSTER_TEMPLATES.emerald_slime.stancePauseMs).toBeGreaterThan(0);
+    expect(MONSTER_TEMPLATES.emerald_slime.attackRecoverMs).toBeGreaterThan(0);
     expect(MONSTER_TEMPLATES.tutorial_slime.projectile?.style).toBe('slime');
     expect(MONSTER_TEMPLATES.bone_archer.projectile?.style).toBe('bone');
 
@@ -5649,12 +5642,12 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(totalMovedIn1s).toBeLessThanOrEqual(PLAYER_SPEED_TILES_PER_SEC * 1.15);
   });
 
-  it('keeps directional charge/pounce attacks on Wild Boar and Emerald Slime, walks calmly until seeing a player, and paces boar charges', async () => {
-    // 1. Only Wild Boar (Boar Charge) and Emerald Slime (Slime Pounce) use directional charge/pounce right now!
+  it('keeps directional charge attacks on hogs (Wild Boar), walks calmly until seeing a player, and paces boar charges', async () => {
+    // 1. Wild Boar introduces directional charges as a Lv.2+ tactical step up from simple Lv.1 Emerald Slimes!
     const chargingTemplates = Object.values(MONSTER_TEMPLATES)
       .filter((t) => Boolean(t.charge))
       .map((t) => t.id);
-    expect(chargingTemplates).toEqual(['emerald_slime', 'wild_boar']);
+    expect(chargingTemplates).toEqual(['wild_boar']);
     expect(MONSTER_TEMPLATES.mirage_stalker.charge).toBeUndefined();
     expect(MONSTER_TEMPLATES.rime_knight.charge).toBeUndefined();
     expect(MONSTER_TEMPLATES.wild_boar.charge!.cooldownMs).toBeGreaterThanOrEqual(9000);

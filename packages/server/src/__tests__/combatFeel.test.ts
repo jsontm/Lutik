@@ -222,7 +222,7 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
     expect(getLatestEffects(rgMsgs).some((e) => e.actionKind === 'focus' && e.text === 'FOCUS!')).toBe(true);
   });
 
-  it('runs the melee Emerald Slime blueprint (zero projectiles, telegraphed Hop-Bump sidestep whiff, Slime Pounce recovery, and Knight Shield-Block PARRY! stagger)', async () => {
+  it('runs the Tier-1 crawling Emerald Slime blueprint (calm slow crawl, battle stance pause, telegraphed Goo Lunge + recovery turn, and Knight Shield-Block PARRY!)', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
@@ -255,6 +255,8 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
       chargeState?: 'idle' | 'windup' | 'charging';
       meleeWindupUntil?: number;
       recoverUntil?: number;
+      combatStance?: 'idle' | 'approach' | 'ready' | 'recover' | null;
+      stanceEnteredAt?: number;
       staggeredUntil?: number;
     };
 
@@ -264,78 +266,67 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
       if (m.id !== slime.id) zone.monsters.delete(m.id);
     }
 
-    // 1. Place slime just outside pounce range (4.2 tiles) -> it hops closer and fires ZERO projectiles!
+    // 1. Calm slow crawl toward hero with ZERO projectiles and ZERO charge clutter on Lv.1 starter monster!
     slime.x = 12;
     slime.y = 9;
     slime.targetPlayerId = knight.id;
     slime.threatTable.set(knight.id, 50);
-    slime.lastChargeAt = 1000; // hold pounce off briefly so we test pure melee approach first
-    knight.x = 7.8;
+    knight.x = 8.4; // 3.6 tiles west
     knight.y = 9;
     for (let t = 1100; t <= 1600; t += 100) {
       world.tick(t);
     }
     const snapAfterApproach = getLatestSnapshot(msgs);
     expect(snapAfterApproach?.projectiles.filter((p) => p.ownerId === slime.id).length ?? 0).toBe(0);
-    expect(slime.x).toBeLessThan(11.3);
+    expect(slime.chargeState ?? null).toBeNull();
+    expect(slime.combatStance).toBe('approach');
+    // Moved calmly (~0.4-0.75 tiles in 0.5s, NOT flying at player speed!)
+    expect(slime.x).toBeLessThan(11.8);
+    expect(slime.x).toBeGreaterThan(11.0);
 
-    // 2. Close-range telegraphed Hop-Bump windup -> stepping out before windup ends triggers DODGED!
+    // 2. Enters Battle Stance ('ready') before winding up -> telegraphed Goo Lunge -> stepping out yields DODGED! + committed recovery turn!
     slime.x = 10;
     slime.y = 9;
-    knight.x = 8.9; // 1.1 tiles away (inside 1.45 melee range)
+    knight.x = 8.9; // 1.1 tiles away (inside stance/melee range)
     knight.y = 9;
     slime.lastAttackAt = 0;
-    slime.lastChargeAt = 10_000;
+    slime.stanceEnteredAt = undefined;
     world.tick(2000);
-    expect((slime.meleeWindupUntil ?? 0) > 2000).toBe(true);
+    // On first tick inside combat distance, slime takes Battle Stance before starting windup!
+    expect(slime.combatStance).toBe('ready');
+    expect(slime.meleeWindupUntil).toBeUndefined();
 
-    // Step away cleanly before the 480ms windup snaps!
+    // After stancePauseMs (420ms), slime begins its telegraphed 600ms Goo Lunge windup!
+    world.tick(2500);
+    expect((slime.meleeWindupUntil ?? 0) > 2500).toBe(true);
+
+    // Step away cleanly before the 600ms windup snaps -> DODGED! + committed recovery beat!
     const hpBeforeDodge = knight.hp;
     knight.x = 6.5;
-    world.tick(2550);
+    world.tick(3150);
     expect(knight.hp).toBe(hpBeforeDodge);
     expect(getLatestEffects(msgs).some((e) => e.kind === 'dodge' && e.text === 'DODGED!')).toBe(true);
+    expect((slime.recoverUntil ?? 0) > 3150).toBe(true);
+    expect(slime.combatStance).toBe('recover');
 
-    // 3. Knight Shield-Block Parry on a live close-range melee strike -> triggers PARRY! + 950ms STAGGER!
+    // 3. Knight Shield-Block Parry on a live close-range Goo Lunge -> triggers PARRY! + 950ms STAGGER!
     msgs.length = 0;
     slime.x = 10;
     slime.y = 9;
+    slime.recoverUntil = undefined;
+    slime.stanceEnteredAt = 4000;
     knight.x = 8.9;
     knight.y = 9;
     slime.lastAttackAt = 0;
-    slime.lastChargeAt = 20_000;
-    world.tick(5000); // starts melee windup (ends at 5480)
+    world.tick(5000); // starts melee windup (ends at 5600)
     expect((slime.meleeWindupUntil ?? 0) > 5000).toBe(true);
     // Knight raises Shield Block right before impact!
-    world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_shield_block' }, 5200);
-    world.tick(5550);
+    world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_shield_block' }, 5300);
+    world.tick(5650);
     const parryFx = getLatestEffects(msgs);
     expect(parryFx.some((e) => e.kind === 'block' && e.text === 'PARRY!')).toBe(true);
     expect(parryFx.some((e) => e.text === 'STAGGER!')).toBe(true);
-    expect((slime.staggeredUntil ?? 0) >= 6400).toBe(true);
-
-    // 4. Mid-range Slime Pounce -> winds up, leaps forward, and enters committed post-leap recoverUntil punish window!
-    slime.x = 12;
-    slime.y = 9;
-    slime.staggeredUntil = 0;
-    slime.lastChargeAt = 0;
-    slime.lastAttackAt = 10_000;
-    knight.x = 9.2; // 2.8 tiles away (inside 1.65..3.7 Slime Pounce window)
-    knight.y = 9;
-    world.tick(7000);
-    expect(slime.chargeState).toBe('windup');
-    // Sidestep north out of the pounce lane while it winds up!
-    knight.y = 6.5;
-    let sawCharging = false;
-    let sawRecover = false;
-    for (let t = 7100; t <= 8600; t += 100) {
-      world.tick(t);
-      if (slime.chargeState === 'charging') sawCharging = true;
-      if ((slime.recoverUntil ?? 0) > t) sawRecover = true;
-    }
-    expect(sawCharging).toBe(true);
-    expect(sawRecover).toBe(true);
-    expect(slime.x).toBeLessThan(10.5);
+    expect((slime.staggeredUntil ?? 0) >= 6500).toBe(true);
   });
 
   it('pushes and briefly stutters enemies back on Knight melee hits, and attaches a full STUN! on high-damage crits', async () => {

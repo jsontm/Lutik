@@ -69,7 +69,10 @@ export interface MonsterTemplate {
   meleeColor?: string;
   meleeWindupMs?: number; // telegraphed close-range melee windup before strike lands (player can dodge/block!)
   meleeStrikeRadius?: number; // optional hit check radius when telegraphed melee strike snaps
+  stancePauseMs?: number; // brief "take stance / size up opponent" pause upon entering combat range before first swing
+  attackRecoverMs?: number; // committed post-attack recovery stance beat (creates a true back-and-forth trading sequence!)
   chargeRecoverMs?: number; // committed recovery beat after a charge/pounce lands (punish window!)
+  crawlPulse?: boolean; // modulates world movement gently along a gooey inchworm crawl wave (e.g. slimes!)
   projectile?: EnemyProjectileSpec;
   charge?: EnemyChargeSpec;
   slam?: EnemySlamSpec;
@@ -78,9 +81,13 @@ export interface MonsterTemplate {
 }
 
 /**
+ * LUTIK MONSTER PROGRESSION DESIGN RULE:
+ * Early starter creatures (Lv.1-2, e.g. Emerald Slime) stay deliberately simple, calm, and grounded —
+ * teaching movement reading, battle stance, trading blows, spacing, and dodging with one clear attack.
+ * As players advance to higher zones (Wild Boars -> Spiders/Skeletons -> Orcs/Knights -> Bosses),
+ * monsters progressively gain speed, martial intellect, stances, charges, combos, and tactical abilities!
+ *
  * Returns the monster's continuous aggro walk speed in tiles/sec.
- * Melee monsters walk smoothly at the same speed as players (PLAYER_SPEED_TILES_PER_SEC),
- * ranged monsters stroll slightly slower to maintain spacing, and Haste elites move 22% faster.
  */
 export function getMonsterWalkSpeed(tpl: MonsterTemplate, isHaste = false): number {
   if (tpl.isTrainingDummy) return 0;
@@ -173,35 +180,27 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     id: 'emerald_slime',
     name: 'Emerald Slime',
     level: 1,
-    maxHp: 230,
-    attack: 20,
+    maxHp: 210,
+    attack: 19,
     defense: 4,
-    attackRange: 1.45,
-    attackCooldownMs: 1650,
-    moveIntervalMs: 1600,
-    walkSpeed: 2.3,
-    aggroRange: 3.6,
+    attackRange: 1.5,
+    attackCooldownMs: 2250,
+    moveIntervalMs: 1840,
+    walkSpeed: 1.08,
+    aggroRange: 3.5,
     xpReward: 28,
     goldMin: 4,
     goldMax: 10,
     respawnMs: 17000,
     isBoss: false,
     sprite: 'slime',
-    combatRole: 'Bouncing Melee Slime',
+    combatRole: 'Crawling Meadow Slime',
     meleeColor: '#7be888',
-    meleeWindupMs: 480,
+    meleeWindupMs: 600,
     meleeStrikeRadius: 1.65,
-    charge: {
-      minRange: 1.65,
-      maxRange: 3.7,
-      distance: 2.9,
-      windupMs: 700,
-      speed: 6.4,
-      cooldownMs: 4200,
-      damageMult: 1.35,
-      label: 'SLIME POUNCE!'
-    },
-    chargeRecoverMs: 650,
+    stancePauseMs: 420,
+    attackRecoverMs: 780,
+    crawlPulse: true,
     drops: [
       { templateId: 'health_potion', chance: 0.16 },
       { templateId: 'starlight_stone', chance: 0.12 },

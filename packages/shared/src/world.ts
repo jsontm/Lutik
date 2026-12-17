@@ -395,6 +395,7 @@ interface ServerMonster extends MonsterState {
   bossPatternIdx: number;
   lastStaggerAt: number;
   lastStunAt: number;
+  stanceEnteredAt?: number;
   threatTable: Map<string, number>;
   atkScale: number;
   chargeVx: number;
@@ -4332,7 +4333,7 @@ export class GameWorld {
         : Math.max(12, Math.min(26, Math.round(mon.maxHp * 0.08)));
       const heavyCritStunThreshold = mon.isBoss
         ? Math.max(100, Math.round(mon.maxHp * 0.09))
-        : Math.max(40, Math.round(mon.maxHp * 0.16));
+        : Math.max(30, Math.round(mon.maxHp * 0.15));
       const hasteFactor = mon.affixes?.includes('haste') ? 0.68 : 1;
       const effAtkCooldown = Math.max(450, Math.round((tpl?.attackCooldownMs ?? 1500) * hasteFactor));
 
@@ -4591,6 +4592,8 @@ export class GameWorld {
     mon.meleeTargetX = undefined;
     mon.meleeTargetY = undefined;
     mon.recoverUntil = undefined;
+    mon.combatStance = 'idle';
+    mon.stanceEnteredAt = undefined;
     mon.chargeVx = 0;
     mon.chargeVy = 0;
     mon.chargeEndAt = 0;
@@ -4738,6 +4741,8 @@ export class GameWorld {
     mon.meleeTargetX = undefined;
     mon.meleeTargetY = undefined;
     mon.recoverUntil = undefined;
+    mon.combatStance = 'idle';
+    mon.stanceEnteredAt = undefined;
     mon.hitStutterUntil = 0;
     mon.stunnedUntil = 0;
     mon.chargeVx = 0;
@@ -16183,15 +16188,17 @@ export class GameWorld {
         mon.stunnedUntil = 0;
       }
 
-      // Committed recovery beat after a charge/pounce lands (gives melee heroes a clean punish window!)
+      // Committed recovery beat after a lunge/pounce lands (gives melee heroes a clean trading turn!)
       if (mon.recoverUntil && nowMs < mon.recoverUntil) {
+        mon.combatStance = 'recover';
         continue;
       }
       if (mon.recoverUntil && nowMs >= mon.recoverUntil) {
         mon.recoverUntil = undefined;
+        mon.combatStance = 'ready';
       }
 
-      // Reusable telegraphed close-range melee windup (e.g. Emerald Slime Hop-Bump):
+      // Reusable telegraphed close-range melee windup (e.g. Emerald Slime Goo Lunge):
       // Monster plants & coils visibly; player can sidestep out of the strike zone to make it whiff or Shield Block to parry!
       if (mon.meleeWindupUntil) {
         if (nowMs < (mon.staggeredUntil ?? 0)) {
@@ -16256,6 +16263,11 @@ export class GameWorld {
               timestamp: nowMs
             });
           }
+        }
+        // Committed post-attack recovery beat hands the trading turn cleanly to the hero!
+        if (tpl.attackRecoverMs && tpl.attackRecoverMs > 0) {
+          mon.recoverUntil = nowMs + tpl.attackRecoverMs;
+          mon.combatStance = 'recover';
         }
         continue;
       }
@@ -16576,15 +16588,22 @@ export class GameWorld {
       const holdsPosition = Boolean(tpl.projectile && !mon.isBoss && mon.rangedHoldGround);
       const approachLimit =
         tpl.preferredRange ??
-        (!tpl.projectile ? Math.min(tpl.attackRange * 0.78, 1.25) : Math.max(2.6, tpl.attackRange - 0.5));
+        (!tpl.projectile
+          ? tpl.stancePauseMs
+            ? Math.min(tpl.attackRange * 0.88, 1.32)
+            : Math.min(tpl.attackRange * 0.78, 1.25)
+          : Math.max(2.6, tpl.attackRange - 0.5));
       if (holdsPosition) {
         // Ranged monster decided not to approach — holds its spot and faces the target to fire!
         mon.dir = this.directionToward(mon.x, mon.y, targetSp.state.x, targetSp.state.y);
         mon.movePath.length = 0;
+        mon.combatStance = 'ready';
       } else if (isStaggered || isHitStuttered) {
         // Checked / staggered by a solid Knight blow or crit — stops forward advance briefly!
         mon.movePath.length = 0;
       } else if (dist > approachLimit) {
+        mon.combatStance = 'approach';
+        mon.stanceEnteredAt = undefined;
         // Gentle pack separation so groups of melee monsters fan out around you instead of stacking on 1 pixel
         let repulseX = 0;
         let repulseY = 0;
@@ -16599,15 +16618,58 @@ export class GameWorld {
             repulseY += (ody / odist) * weight;
           }
         }
-        this.moveMonsterSmoothToward(zone, mon, targetSp.state.x, targetSp.state.y, walkSpeed, dtSec, nowMs, {
-          stopDist: approachLimit,
-          repulseX,
-          repulseY
-        });
+        // Gooey crawling monsters pulse smoothly along their stretch-and-gather wave instead of gliding linearly!
+        const crawlWave = tpl.crawlPulse
+          ? 0.56 +
+            0.88 *
+              (0.5 -
+                0.5 *
+                  Math.cos(
+                    (((nowMs + mon.id.charCodeAt(mon.id.length - 1) * 170) % 1050) / 1050) * Math.PI * 2
+                  ))
+          : 1;
+        this.moveMonsterSmoothToward(
+          zone,
+          mon,
+          targetSp.state.x,
+          targetSp.state.y,
+          walkSpeed * crawlWave,
+          dtSec,
+          nowMs,
+          {
+            stopDist: approachLimit,
+            repulseX,
+            repulseY
+          }
+        );
+      } else {
+        // Inside melee engagement range: plant squarely in Battle Stance facing the hero!
+        mon.dir = this.directionToward(mon.x, mon.y, targetSp.state.x, targetSp.state.y);
+        mon.movePath.length = 0;
+        mon.combatStance = 'ready';
+        if (!mon.stanceEnteredAt) {
+          mon.stanceEnteredAt = nowMs;
+        }
       }
 
       const postMoveDist = Math.hypot(mon.x - targetSp.state.x, mon.y - targetSp.state.y);
-      if (!isStaggered && postMoveDist <= tpl.attackRange && nowMs - mon.lastAttackAt >= effAtkCooldown) {
+      const stanceReady =
+        !tpl.stancePauseMs ||
+        (mon.stanceEnteredAt !== undefined && nowMs - mon.stanceEnteredAt >= tpl.stancePauseMs);
+      if (
+        tpl.stancePauseMs &&
+        postMoveDist <= tpl.attackRange &&
+        mon.stanceEnteredAt === undefined
+      ) {
+        mon.stanceEnteredAt = nowMs;
+        mon.combatStance = 'ready';
+      }
+      if (
+        !isStaggered &&
+        stanceReady &&
+        postMoveDist <= tpl.attackRange &&
+        nowMs - mon.lastAttackAt >= effAtkCooldown
+      ) {
         mon.lastAttackAt = nowMs;
         const dx = targetSp.state.x - mon.x;
         const dy = targetSp.state.y - mon.y;
@@ -17180,6 +17242,7 @@ export class GameWorld {
         meleeTargetX: mon.meleeTargetX,
         meleeTargetY: mon.meleeTargetY,
         recoverUntil: mon.recoverUntil,
+        combatStance: mon.combatStance,
         hitAnimUntil: mon.hitAnimUntil,
         hitDirX: mon.hitDirX,
         hitDirY: mon.hitDirY,

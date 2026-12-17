@@ -3618,7 +3618,12 @@ export class WorldRenderer {
           ? atkDx < -0.12
           : mon.dir === 'left';
 
-      // Choose expressive attack/charge/slam pose sprite when available
+      // Choose expressive pose sprite (multi-frame gooey crawl & battle stance for slimes, attack/charge/slam for others)
+      const monSeed = mon.id.charCodeAt(mon.id.length - 1) * 0.73;
+      const isSlimeCrawling = mon.sprite === 'slime' && !mon.isTrainingDummy && smoothSpeed >= 0.12 && !isMeleeWindup && !isAttackAnim && !isCharging && !isChargeWindup && !isStunned && !isHitStuttered;
+      const slimeCrawlCycleMs = mon.targetPlayerId ? 1050 : 1450;
+      const slimeCrawlPhase = ((now / slimeCrawlCycleMs + monSeed * 0.23) % 1 + 1) % 1;
+
       let spriteKey = mon.sprite;
       if (mon.sprite === 'boar' && isCharging) {
         spriteKey = 'boar_charge';
@@ -3627,6 +3632,24 @@ export class WorldRenderer {
         (Boolean(mon.telegraph) || (isAttackAnim && attackStyle === 'slam'))
       ) {
         spriteKey = 'golem_slam';
+      } else if (mon.sprite === 'slime') {
+        if (isAttackAnim && attackStyle === 'melee') {
+          spriteKey = 'slime_attack';
+        } else if (isMeleeWindup || isChargeWindup) {
+          spriteKey = 'slime_windup';
+        } else if (isSlimeCrawling) {
+          // 3-frame peristaltic gooey rolling crawl: Reach -> Roll Crest -> Gather
+          spriteKey =
+            slimeCrawlPhase < 0.38
+              ? 'slime_crawl_0'
+              : slimeCrawlPhase < 0.74
+                ? 'slime_crawl_1'
+                : 'slime_crawl_2';
+        } else if (mon.combatStance === 'ready' && !isRecovering && !isStunned) {
+          spriteKey = 'slime_stance';
+        } else {
+          spriteKey = 'slime';
+        }
       } else if (
         (isAttackAnim || isMeleeWindup || Boolean(mon.telegraph)) &&
         this.atlas.monsters.has(`${mon.sprite}_attack`)
@@ -3636,53 +3659,74 @@ export class WorldRenderer {
       const img = this.atlas.monsters.get(spriteKey) ?? this.atlas.monsters.get(mon.sprite) ?? this.atlas.monsters.get('slime')!;
       const hitFlashImg = this.atlas.monsterHitFlashes.get(spriteKey) ?? this.atlas.monsterHitFlashes.get(mon.sprite);
 
-      // Compute dynamic animation offset, squash-and-stretch, shadow scale & tilt
-      const monSeed = mon.id.charCodeAt(mon.id.length - 1) * 0.73;
+      // Compute dynamic animation offset, squash-and-stretch, bottom-pinned rolling shear, shadow scale & tilt
       let offsetX = 0;
       let offsetY = 0;
       let scaleX = 1;
       let scaleY = 1;
       let shadowScale = 1;
       let tiltRad = 0;
+      let skewX = 0;
       let muzzleAlpha = 0;
 
       if (!mon.isTrainingDummy) {
         if (mon.sprite === 'slime') {
-          if (smoothSpeed >= 0.22) {
-            // Grounded 3-phase Slime Hop: Coil Squash -> Parabolic Gravity Arc -> Landing Squish
-            const aggressive = smoothSpeed >= 1.35;
-            const cycleMs = aggressive ? 420 : 640;
-            const phase = ((now / cycleMs + monSeed) % 1 + 1) % 1;
-            if (phase < 0.24) {
-              const c = Math.sin((phase / 0.24) * Math.PI);
-              offsetY = c * 1.4;
-              scaleX = 1 + c * (aggressive ? 0.22 : 0.14);
-              scaleY = 1 - c * (aggressive ? 0.2 : 0.12);
-              shadowScale = 1 + c * 0.14;
-            } else if (phase < 0.78) {
-              const a = (phase - 0.24) / 0.54;
-              const arc = 4 * a * (1 - a);
-              const hopH = aggressive ? 9.5 : 5.4;
-              offsetY = -arc * hopH;
-              scaleX = 0.87 + (1 - arc) * 0.1;
-              scaleY = 1.16 - (1 - arc) * 0.1;
-              tiltRad = (faceLeft ? -1 : 1) * (0.5 - a) * (aggressive ? 0.18 : 0.1);
-              shadowScale = 1 - arc * 0.34;
-            } else {
-              const l = (phase - 0.78) / 0.22;
-              const squish = Math.sin(l * Math.PI);
-              offsetY = squish * 1.8;
-              scaleX = 1 + squish * (aggressive ? 0.24 : 0.15);
-              scaleY = 1 - squish * (aggressive ? 0.22 : 0.13);
-              shadowScale = 1 + squish * 0.16;
-            }
-          } else {
-            // Planted, weighty idle jelly breathing (zero hover!)
-            const breath = Math.sin(now / 460 + monSeed);
+          if (smoothSpeed >= 0.12) {
+            // Grounded Gooey Rolling Crawl (ZERO hopping, ZERO waddling — stays glued to the ground!)
+            // Phase 0.00-0.38: front lip stretches low & oozes forward
+            // Phase 0.38-0.74: jelly dome rolls forward over its sticky base (negative forward shear!)
+            // Phase 0.74-1.00: rear tail gathers in into a plump resting dome
             offsetY = 0;
-            scaleX = 1 + breath * 0.055;
-            scaleY = 1 - breath * 0.055;
-            shadowScale = 1 + breath * 0.04;
+            if (slimeCrawlPhase < 0.38) {
+              const p = slimeCrawlPhase / 0.38;
+              const stretch = Math.sin(p * Math.PI);
+              scaleX = 1 + stretch * 0.1;
+              scaleY = 1 - stretch * 0.09;
+              skewX = -0.14 * p; // top leans forward gently as goo reaches out
+              shadowScale = 1.04 + stretch * 0.08;
+            } else if (slimeCrawlPhase < 0.74) {
+              const p = (slimeCrawlPhase - 0.38) / 0.36;
+              const rollWave = Math.sin(p * Math.PI);
+              scaleX = 0.98 + (1 - rollWave) * 0.05;
+              scaleY = 1.02 + rollWave * 0.07;
+              skewX = -0.22 * rollWave; // dome visibly rolls forward over its anchored sticky foot!
+              shadowScale = 1.0;
+              // Occasional glistening translucent slime bead left behind on the dirt
+              if (Math.random() < 0.06) {
+                this.trails.push({
+                  x: vp.x + 0.5 + (faceLeft ? 0.28 : -0.28) + (Math.random() - 0.5) * 0.14,
+                  y: vp.y + 0.88 + (Math.random() - 0.5) * 0.08,
+                  vx: 0,
+                  vy: 0,
+                  size: 2.6,
+                  color: 'rgba(110, 231, 140, 0.45)',
+                  createdAt: now,
+                  durationMs: 650
+                });
+              }
+            } else {
+              const p = (slimeCrawlPhase - 0.74) / 0.26;
+              const gather = Math.sin(p * Math.PI);
+              scaleX = 1 - gather * 0.07;
+              scaleY = 1 + gather * 0.08;
+              skewX = 0.06 * gather; // soft settle back upright
+              shadowScale = 0.96;
+            }
+          } else if (mon.combatStance === 'ready') {
+            // Battle Stance: planted wide & squared up, slow deliberate breathing pulse facing the hero!
+            const stancePulse = Math.sin(now / 360 + monSeed);
+            offsetY = 0;
+            scaleX = 1.04 + stancePulse * 0.04;
+            scaleY = 0.96 - stancePulse * 0.04;
+            skewX = -0.04;
+            shadowScale = 1.06 + stancePulse * 0.03;
+          } else {
+            // Planted, weighty idle jelly breathing (zero hover, zero waddle!)
+            const breath = Math.sin(now / 540 + monSeed);
+            offsetY = 0;
+            scaleX = 1 + breath * 0.045;
+            scaleY = 1 - breath * 0.045;
+            shadowScale = 1 + breath * 0.035;
           }
         } else if (smoothSpeed >= 1.35) {
           // Active aggro walking stride
@@ -3710,13 +3754,14 @@ export class WorldRenderer {
           )
         );
         if (mon.sprite === 'slime') {
-          // Slime Pounce windup: deeply flattened coiled jelly spring + emerald tension bubbles!
+          // High-tier Slime Pounce windup (saved for evolved/boss slimes)
           offsetX = Math.sin(now * 0.095) * (1.2 + windupProgress * 1.8);
-          offsetY = 2.6 * windupProgress;
-          scaleX = 1.12 + windupProgress * 0.26;
-          scaleY = 0.88 - windupProgress * 0.28;
-          shadowScale = 1.12 + windupProgress * 0.24;
+          offsetY = 2.0 * windupProgress;
+          scaleX = 1.12 + windupProgress * 0.24;
+          scaleY = 0.88 - windupProgress * 0.24;
+          shadowScale = 1.12 + windupProgress * 0.22;
           tiltRad = 0;
+          skewX = 0.16 * windupProgress;
           if (Math.random() < 0.34) {
             this.trails.push({
               x: vp.x + 0.5 + (Math.random() - 0.5) * 0.55,
@@ -3751,17 +3796,16 @@ export class WorldRenderer {
         }
       } else if (isCharging) {
         if (mon.sprite === 'slime') {
-          // High committed Slime Pounce arc with trailing emerald gel droplets!
           const leapP = Math.min(
             1,
             Math.max(0, (monsterServerNow - (mon.chargeWindupUntil ?? monsterServerNow)) / 460)
           );
           const arc = Math.sin(leapP * Math.PI);
-          offsetY = -arc * 18;
-          scaleX = 0.84 + (1 - arc) * 0.24;
-          scaleY = 1.24 - (1 - arc) * 0.18;
-          tiltRad = (faceLeft ? -1 : 1) * (0.32 - leapP * 0.55);
-          shadowScale = Math.max(0.45, 1 - arc * 0.48);
+          offsetY = -arc * 16;
+          scaleX = 0.88 + (1 - arc) * 0.2;
+          scaleY = 1.2 - (1 - arc) * 0.16;
+          tiltRad = (faceLeft ? -1 : 1) * (0.28 - leapP * 0.5);
+          shadowScale = Math.max(0.45, 1 - arc * 0.46);
           if (Math.random() < 0.65) {
             this.trails.push({
               x: vp.x + 0.5 - atkDx * 0.25 + (Math.random() - 0.5) * 0.25,
@@ -3800,12 +3844,14 @@ export class WorldRenderer {
         const wEnd = mon.meleeWindupUntil ?? monsterServerNow + 1;
         const wp = Math.min(1, Math.max(0, (monsterServerNow - wStart) / Math.max(1, wEnd - wStart)));
         if (mon.sprite === 'slime') {
-          offsetX = -atkDx * wp * 3.8 + Math.sin(now * 0.09) * wp * 1.3;
-          offsetY = -atkDy * wp * 1.8 + wp * 2.0;
-          scaleX = 1 + wp * 0.24;
-          scaleY = 1 - wp * 0.22;
-          shadowScale = 1 + wp * 0.18;
-          tiltRad = (faceLeft ? 0.12 : -0.12) * wp;
+          // Grounded coil back: pulls jelly mass backward low against the dirt with tense tremor!
+          offsetX = -atkDx * wp * 4.2 + Math.sin(now * 0.085) * wp * 1.1;
+          offsetY = -atkDy * wp * 1.4 + wp * 1.0;
+          scaleX = 1.04 + wp * 0.16;
+          scaleY = 0.96 - wp * 0.15;
+          skewX = 0.24 * wp; // draws top backward like a loaded spring!
+          shadowScale = 1.06 + wp * 0.14;
+          tiltRad = 0;
         } else {
           offsetX = -atkDx * wp * 4.5 + Math.sin(now * 0.08) * wp * 1.1;
           offsetY = -atkDy * wp * 2.5 - wp * 1.5;
@@ -3824,16 +3870,26 @@ export class WorldRenderer {
         scaleX = 1 - slamProg * 0.06;
         scaleY = 1 + slamProg * 0.1;
       } else if (isAttackAnim && attackStyle === 'melee') {
-        // Snappy forward lunge strike!
+        // Heavy grounded forward goo-lunge for slimes / crisp forward lunge for others!
         const rem = Math.max(0, attackAnimUntil - monsterServerNow);
         const t = Math.min(1, Math.max(0, 1 - rem / 320));
         const punch = Math.sin(t * Math.PI);
-        offsetX = atkDx * punch * 9.5;
-        offsetY = atkDy * punch * 6.5 - punch * (mon.sprite === 'slime' ? 5.2 : 2.5);
-        scaleX = 1 + punch * 0.14;
-        scaleY = 1 - punch * 0.08;
-        shadowScale = mon.sprite === 'slime' ? 1 - punch * 0.22 : scaleX;
-        tiltRad = (faceLeft ? -0.18 : 0.18) * punch;
+        if (mon.sprite === 'slime') {
+          offsetX = atkDx * punch * 9.0;
+          offsetY = atkDy * punch * 5.2;
+          scaleX = 1.06 + punch * 0.14;
+          scaleY = 0.94 - punch * 0.1;
+          skewX = -0.3 * punch; // leans heavy forward into the goo slam while hugging the ground!
+          shadowScale = 1.08 + punch * 0.1;
+          tiltRad = 0;
+        } else {
+          offsetX = atkDx * punch * 9.5;
+          offsetY = atkDy * punch * 6.5 - punch * 2.5;
+          scaleX = 1 + punch * 0.14;
+          scaleY = 1 - punch * 0.08;
+          shadowScale = scaleX;
+          tiltRad = (faceLeft ? -0.18 : 0.18) * punch;
+        }
       } else if (isAttackAnim && attackStyle === 'ranged') {
         // Puff-up & cast recoil + themed muzzle flash!
         const rem = Math.max(0, attackAnimUntil - monsterServerNow);
@@ -3855,14 +3911,15 @@ export class WorldRenderer {
         scaleX = 1 + crash * 0.22;
         scaleY = 1 - crash * 0.2;
       } else if (isRecovering) {
-        // Committed post-pounce landing squish & tired wobble (punish window!)
+        // Committed post-attack recovery stance wobble (clearly signals: YOUR TURN in the trading sequence!)
         const recRem = Math.max(0, (mon.recoverUntil ?? 0) - monsterServerNow);
-        const recWobble = Math.sin(now * 0.03) * Math.min(1, recRem / 400);
-        offsetY = 1.6;
-        scaleX = 1.15 + recWobble * 0.07;
-        scaleY = 0.85 - recWobble * 0.07;
-        shadowScale = 1.15;
-        tiltRad = recWobble * 0.06;
+        const recWobble = Math.sin(now * 0.024) * Math.min(1, recRem / 480);
+        offsetY = 0.8;
+        scaleX = 1.1 + recWobble * 0.06;
+        scaleY = 0.9 - recWobble * 0.06;
+        skewX = recWobble * 0.08;
+        shadowScale = 1.1;
+        tiltRad = mon.sprite === 'slime' ? 0 : recWobble * 0.06;
       }
 
       // Expressive Hit / Flinch & Big-Crit Stagger Animations!
@@ -4093,13 +4150,15 @@ export class WorldRenderer {
             ctx.restore();
           }
 
-          // Draw monster sprite anchored at bottom-center with flip, squash-stretch, flinch & white impact flash!
+          // Draw monster sprite anchored at bottom-center with flip, bottom-pinned rolling shear, squash-stretch, flinch & white impact flash!
           const anchorX = drawX + drawW / 2 + offsetX;
           const anchorY = drawY + drawH + offsetY;
           ctx.save();
           ctx.translate(anchorX, anchorY);
           if (tiltRad !== 0) ctx.rotate(tiltRad);
-          ctx.scale(faceLeft ? -scaleX : scaleX, scaleY);
+          if (faceLeft) ctx.scale(-1, 1);
+          if (skewX !== 0) ctx.transform(1, 0, skewX, 1, 0, 0);
+          ctx.scale(scaleX, scaleY);
           ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
           if (hitFlashAlpha > 0.03 && hitFlashImg) {
             ctx.globalAlpha = hitFlashAlpha;

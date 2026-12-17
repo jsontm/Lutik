@@ -19,7 +19,7 @@ import type { ActiveAccountSession } from './accountClient';
 import type { LocalNetworkTransport } from './network';
 
 const PLAYTEST_ACCOUNT_ID = 'playtest_slice1_account';
-const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v2';
+const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v3';
 
 interface PlaytestRosterEntry {
   slotIndex: number;
@@ -63,7 +63,7 @@ function buildShowcaseHero(config: {
   player.aimY = player.dir === 'down' ? 1 : player.dir === 'up' ? -1 : 0;
   player.gold = 1000;
 
-  // Allocate balanced core stats for each showcase tier
+  // Allocate authentic core stats for each showcase tier
   if (config.level >= 20) {
     if (config.classId === 'knight') {
       player.baseStats = { str: 28, int: 6, dex: 12, vit: 26 };
@@ -73,10 +73,13 @@ function buildShowcaseHero(config: {
       player.baseStats = { str: 6, int: 36, dex: 10, vit: 18 };
     }
   } else if (config.level >= 10) {
-    // Lv.10 Melee Duelist Knight: tuned so Whispering Meadows Emerald Slimes last 4–5 tactical exchanges!
     player.baseStats = { str: 14, int: 5, dex: 10, vit: 16 };
+  } else if (config.level >= 4) {
+    // Lv.4 Meadow Squire: balanced for Slimes & Wild Boars
+    player.baseStats = { str: 9, int: 4, dex: 7, vit: 9 };
   } else {
-    player.baseStats = { str: 12, int: 5, dex: 8, vit: 12 };
+    // Lv.2 Even-Level Starter: honest back-and-forth trading duel against Lv.1 Emerald Slimes!
+    player.baseStats = { str: 6, int: 4, dex: 6, vit: 6 };
   }
 
   player.equipment = {};
@@ -110,31 +113,55 @@ function buildShowcaseHero(config: {
 function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
   return [
     buildShowcaseHero({
-      id: 'pt_slime_knight',
+      id: 'pt_meadow_rookie',
       slotIndex: 0,
-      name: 'SlimeKnight',
+      name: 'MeadowRookie',
       classId: 'knight',
-      level: 10,
-      jobTier: 1,
-      basicAttackId: 'basic_knight_blade',
+      level: 2,
+      jobTier: 0,
+      basicAttackId: 'basic_knight_stick',
       zoneId: 'meadows',
       x: 3,
       y: 9,
       dir: 'right',
       equipment: {
-        weapon: 'iron_runeblade',
-        offhand: 'aegis_kite',
-        armor: 'squire_hauberk',
-        helm: 'iron_coif'
+        weapon: 'wooden_stick',
+        armor: 'squire_hauberk'
       },
       actionBars: [
-        ['knight_shield_block', 'knight_aegis_strike', 'beginner_nimble_step'],
-        ['knight_sanctuary_mend', 'beginner_quick_patch', '']
+        ['beginner_wild_swing', 'beginner_nimble_step', 'beginner_quick_patch'],
+        ['beginner_pebble_toss', '', '']
+      ]
+    }),
+    buildShowcaseHero({
+      id: 'pt_bonk_squire',
+      slotIndex: 1,
+      name: 'BonkSquire',
+      classId: 'knight',
+      level: 4,
+      jobTier: 0,
+      basicAttackId: 'basic_knight_stick',
+      zoneId: 'meadows',
+      x: 3,
+      y: 9,
+      dir: 'right',
+      equipment: {
+        weapon: 'gnarled_oak_branch',
+        offhand: 'pot_lid_buckler',
+        armor: 'squire_hauberk'
+      },
+      skillRanks: {
+        bg_bash_mastery: 1,
+        bg_mut_bash_crushing: 1
+      },
+      actionBars: [
+        ['beginner_wild_swing', 'beginner_nimble_step', 'beginner_quick_patch'],
+        ['beginner_pebble_toss', '', '']
       ]
     }),
     buildShowcaseHero({
       id: 'pt_sir_knight',
-      slotIndex: 1,
+      slotIndex: 2,
       name: 'SirKnight',
       classId: 'knight',
       level: 20,
@@ -150,32 +177,6 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       actionBars: [
         ['knight_radiant_cleave', 'knight_circle_of_protection', 'knight_shield_block'],
         ['knight_aegis_strike', 'knight_mystic_taunt', 'beginner_nimble_step']
-      ]
-    }),
-    buildShowcaseHero({
-      id: 'pt_bonk_rookie',
-      slotIndex: 2,
-      name: 'BonkRookie',
-      classId: 'knight',
-      level: 6,
-      jobTier: 0,
-      basicAttackId: 'basic_knight_stick',
-      zoneId: 'meadows',
-      x: 3,
-      y: 9,
-      dir: 'right',
-      equipment: {
-        weapon: 'wooden_stick',
-        offhand: 'pot_lid_buckler',
-        armor: 'squire_hauberk'
-      },
-      skillRanks: {
-        bg_bash_mastery: 1,
-        bg_mut_bash_crushing: 1
-      },
-      actionBars: [
-        ['beginner_wild_swing', 'beginner_nimble_step', 'beginner_quick_patch'],
-        ['beginner_pebble_toss', '', '']
       ]
     }),
     buildShowcaseHero({

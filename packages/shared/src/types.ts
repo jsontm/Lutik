@@ -909,6 +909,7 @@ export interface MonsterState {
   meleeTargetX?: number;
   meleeTargetY?: number;
   recoverUntil?: number;
+  combatStance?: 'idle' | 'approach' | 'ready' | 'recover' | null;
   hitAnimUntil?: number;
   hitDirX?: number;
   hitDirY?: number;
