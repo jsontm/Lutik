@@ -63,7 +63,7 @@ interface CombatActionVisual {
   offX: number;
   offY: number;
   spinFlip?: boolean;
-  overlay?: 'circle_salute' | 'circle_plunge' | 'focus' | 'mage_channel';
+  overlay?: 'circle_salute' | 'circle_plunge' | 'focus' | 'mage_gather' | 'mage_release' | 'mage_channel';
   progress: number;
 }
 
@@ -164,21 +164,27 @@ function resolveCombatActionVisual(
         ? { pose: 'bow_draw', offX: -facingSign * 1, offY: 0, progress }
         : { pose: 'bow_release', offX: -facingSign * 2, offY: 0, progress };
     case 'mage_cast_l':
-      return { pose: 'mage_cast_l', offX: facingSign * 2, offY: -1, progress };
+      return inWindup
+        ? { pose: 'mage_gather', offX: -facingSign * 1, offY: -1, overlay: 'mage_gather', progress }
+        : { pose: 'mage_cast_l', offX: facingSign * 3, offY: -1, overlay: 'mage_release', progress };
     case 'mage_cast_r':
-      return { pose: 'mage_cast_r', offX: facingSign * 2, offY: -2, progress };
+      return inWindup
+        ? { pose: 'mage_gather', offX: -facingSign * 1, offY: -1, overlay: 'mage_gather', progress }
+        : { pose: 'mage_cast_r', offX: facingSign * 4, offY: -2, overlay: 'mage_release', progress };
     case 'mage_burst':
       return inWindup
-        ? { pose: 'mage_cast_l', offX: -facingSign * 1, offY: -2, progress }
-        : { pose: 'mage_cast_r', offX: facingSign * 3, offY: -3, progress };
+        ? { pose: 'mage_gather', offX: -facingSign * 2, offY: -2, overlay: 'mage_gather', progress }
+        : { pose: 'mage_burst_cast', offX: facingSign * 5, offY: -3, overlay: 'mage_release', progress };
     case 'mage_channel':
-      return {
-        pose: 'mage_channel',
-        offX: 0,
-        offY: Math.round(-4 - Math.sin(progress * Math.PI) * 4),
-        overlay: 'mage_channel',
-        progress
-      };
+      return inWindup
+        ? { pose: 'mage_gather', offX: 0, offY: -3, overlay: 'mage_gather', progress }
+        : {
+            pose: 'mage_channel',
+            offX: 0,
+            offY: Math.round(-4 - Math.sin(progress * Math.PI) * 4),
+            overlay: 'mage_channel',
+            progress
+          };
     case 'taunt':
       return inWindup
         ? { pose: 'circle_salute', offX: 0, offY: -2, progress }
@@ -4712,9 +4718,9 @@ export class WorldRenderer {
       let walkFrameIdx = 0;
 
       if (isMoving) {
-        const prevPhase = Math.floor(loco.distAccum * 3.25);
+        const prevPhase = Math.floor(loco.distAccum * 2.65);
         loco.distAccum += frameDist;
-        const nextPhase = Math.floor(loco.distAccum * 3.25);
+        const nextPhase = Math.floor(loco.distAccum * 2.65);
         walkFrameIdx = nextPhase % 4;
 
         if (activeMount) {
@@ -4819,7 +4825,7 @@ export class WorldRenderer {
           ? resolveCombatActionVisual(activeCombatAction, actionNow, 1)
           : null;
 
-      const walkPoses: CharacterPose[] = ['strideL', 'pass', 'strideR', 'pass'];
+      const walkPoses: CharacterPose[] = ['strideL', 'passL', 'strideR', 'passR'];
       let pose: CharacterPose = 'idle';
       if (activeMount) {
         pose = 'idle';
@@ -4838,17 +4844,11 @@ export class WorldRenderer {
       const cosmeticLook = isSelf ? (this.self.cosmetics ?? p.cosmetics) : p.cosmetics;
       const sprite = getCharacterSprite(p.classId, pose, equippedLook, cosmeticLook);
 
-      // Subtle grounded heel-plant weight settle (1.5px down on stride plant vs passing frame) so walking carries real gravity!
-      const walkWeightY =
-        !isWizard && !activeMount && isMoving && !actionVisual && !isAttackAnim && !isBlocking
-          ? walkFrameIdx % 2 === 0
-            ? 1.5
-            : 0
-          : 0;
+      // Grounded soles are locked directly to row 43 inside characterSprites.ts (torso naturally dips 1px on stride & rises on pass!)
       const drawY =
         (isWizard
           ? py - 8 - Math.sin(now / 280 + vp.x) * 2.6 - (isMoving ? 1.8 : 0)
-          : py + walkWeightY) + (actionVisual?.offY ?? 0);
+          : py) + (actionVisual?.offY ?? 0);
 
       // Track player idle duration for companion idle sit / nap pose
       let idleTrack = this.playerIdleState.get(p.id);
@@ -5649,17 +5649,68 @@ export class WorldRenderer {
                 ctx.fillRect(Math.round(sx + Math.cos(ang) * pxUnit), Math.round(sy + Math.sin(ang) * pxUnit * 0.6), pxUnit, pxUnit);
               }
               drawPixelRing(ctx, hcx, py + ts * 0.9, ts * (0.68 - op * 0.24), '#4de3c1', pxUnit, 0.4, 1);
-            } else if (actionVisual.overlay === 'mage_channel') {
-              // Orbiting arcane starlight pixel sigils around the levitating Mage!
-              ctx.globalAlpha = 0.92;
-              for (let k = 0; k < 4; k++) {
-                const ang = op * Math.PI * 4 + (k * Math.PI) / 2;
-                const ox = Math.round(hcx + Math.cos(ang) * ts * 0.56);
-                const oy = Math.round(hcy + Math.sin(ang) * ts * 0.24);
-                ctx.fillStyle = k % 2 === 0 ? '#7dd3fc' : '#fef08a';
-                ctx.fillRect(ox - pxUnit, oy - pxUnit, pxUnit * 2, pxUnit * 2);
+            } else if (
+              actionVisual.overlay === 'mage_gather' ||
+              actionVisual.overlay === 'mage_release' ||
+              actionVisual.overlay === 'mage_channel'
+            ) {
+              const wepId = equippedLook?.weapon ?? '';
+              const isFireCast =
+                wepId.includes('ember') ||
+                wepId.includes('flame') ||
+                wepId.includes('cinder') ||
+                wepId.includes('caldera') ||
+                wepId.includes('solar') ||
+                Boolean(activeCombatAction?.spellId?.startsWith('pyro_'));
+              const isVoidCast = wepId.includes('lich') || wepId.includes('void');
+              const castPrimary = isFireCast ? '#fb923c' : isVoidCast ? '#c084fc' : '#7dd3fc';
+              const castAccent = isFireCast ? '#fde047' : isVoidCast ? '#f0abfc' : '#fef08a';
+
+              if (actionVisual.overlay === 'mage_gather') {
+                // Converging spell motes pulling sharply into the Wizard's gathered hands!
+                ctx.globalAlpha = 0.9;
+                const gatherX = hcx + (facingLeft ? -ts * 0.14 : ts * 0.14);
+                const gatherY = hcy - ts * 0.06;
+                for (let k = 0; k < 4; k++) {
+                  const ang = op * Math.PI * 5 + (k * Math.PI) / 2;
+                  const dist = ts * Math.max(0.08, 0.56 - op * 0.95);
+                  const mx = Math.round(gatherX + Math.cos(ang) * dist);
+                  const my = Math.round(gatherY + Math.sin(ang) * dist * 0.6);
+                  ctx.fillStyle = k % 2 === 0 ? castPrimary : castAccent;
+                  ctx.fillRect(mx, my, pxUnit, pxUnit);
+                }
                 ctx.fillStyle = '#ffffff';
-                ctx.fillRect(ox, oy, pxUnit, pxUnit);
+                ctx.fillRect(Math.round(gatherX - pxUnit), Math.round(gatherY - pxUnit), pxUnit * 2, pxUnit * 2);
+              } else if (actionVisual.overlay === 'mage_release') {
+                // Crisp starburst flare popping straight off the thrust staff / casting hand!
+                const fade = Math.max(0, 1 - Math.max(0, (op - 0.25) / 0.75));
+                ctx.globalAlpha = fade * 0.95;
+                const fxX = Math.round(hcx + (facingLeft ? -ts * 0.54 : ts * 0.54));
+                const fxY = Math.round(hcy - ts * 0.12);
+                const burstR = Math.round(ts * (0.14 + (1 - fade) * 0.16));
+                ctx.fillStyle = castPrimary;
+                ctx.fillRect(fxX - burstR, fxY - Math.floor(pxUnit / 2), burstR * 2, pxUnit);
+                ctx.fillRect(fxX - Math.floor(pxUnit / 2), fxY - burstR, pxUnit, burstR * 2);
+                ctx.fillStyle = castAccent;
+                ctx.fillRect(fxX - Math.round(burstR * 0.55), fxY - Math.round(burstR * 0.55), pxUnit, pxUnit);
+                ctx.fillRect(fxX + Math.round(burstR * 0.55) - pxUnit, fxY - Math.round(burstR * 0.55), pxUnit, pxUnit);
+                ctx.fillRect(fxX - Math.round(burstR * 0.55), fxY + Math.round(burstR * 0.55) - pxUnit, pxUnit, pxUnit);
+                ctx.fillRect(fxX + Math.round(burstR * 0.55) - pxUnit, fxY + Math.round(burstR * 0.55) - pxUnit, pxUnit, pxUnit);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(fxX - pxUnit, fxY - pxUnit, pxUnit * 2, pxUnit * 2);
+              } else {
+                // Orbiting arcane / volcanic pixel sigils around the levitating Mage!
+                ctx.globalAlpha = 0.94;
+                for (let k = 0; k < 4; k++) {
+                  const ang = op * Math.PI * 4 + (k * Math.PI) / 2;
+                  const ox = Math.round(hcx + Math.cos(ang) * ts * 0.56);
+                  const oy = Math.round(hcy + Math.sin(ang) * ts * 0.24);
+                  ctx.fillStyle = k % 2 === 0 ? castPrimary : castAccent;
+                  ctx.fillRect(ox - pxUnit, oy - pxUnit, pxUnit * 2, pxUnit * 2);
+                  ctx.fillStyle = '#ffffff';
+                  ctx.fillRect(ox, oy, pxUnit, pxUnit);
+                }
+                drawPixelRing(ctx, hcx, py + ts * 0.9, ts * (0.42 + Math.sin(op * Math.PI) * 0.26), castPrimary, pxUnit, 0.4, 1);
               }
             }
             ctx.restore();

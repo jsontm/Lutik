@@ -231,8 +231,12 @@ export function getSpellFeelProfile(
     };
   }
 
-  // Knight Circle of Protection & Paladin Sanctuary showcase!
-  if (spellId === 'knight_circle_of_protection' || spellId === 'paladin_divine_aegis') {
+  // Knight Circle of Protection & Paladin Sanctuary/Consecration showcase!
+  if (
+    spellId === 'knight_circle_of_protection' ||
+    spellId === 'paladin_divine_aegis' ||
+    spellId === 'paladin_aegis_consecration'
+  ) {
     return {
       kind: 'circle',
       durationMs: 560,

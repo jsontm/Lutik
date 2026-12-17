@@ -1042,7 +1042,7 @@ export function getPaperDollPoseCycle(classId: ClassId): CharacterPose[] {
     return ['idle', 'bow_draw', 'bow_release', 'focus_stance'];
   }
   if (classId === 'wizard') {
-    return ['idle', 'mage_cast_l', 'mage_cast_r', 'mage_channel'];
+    return ['idle', 'mage_cast_l', 'mage_cast_r', 'mage_burst_cast', 'mage_channel'];
   }
   return ['idle', 'slash_fore', 'slash_back', 'poke_thrust', 'bonk_slam', 'circle_plunge'];
 }
@@ -1065,10 +1065,14 @@ export function getPaperDollPoseLabel(pose: CharacterPose): string {
       return 'Release';
     case 'focus_stance':
       return 'Focus';
+    case 'mage_gather':
+      return 'Gather';
     case 'mage_cast_l':
       return 'Cast';
     case 'mage_cast_r':
       return 'Weave';
+    case 'mage_burst_cast':
+      return 'Burst';
     case 'mage_channel':
       return 'Channel';
     case 'attack':
