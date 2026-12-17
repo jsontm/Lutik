@@ -904,6 +904,11 @@ export interface MonsterState {
   chargeEndY?: number;
   chargeStartedAt?: number;
   chargeWindupUntil?: number;
+  meleeWindupStartedAt?: number;
+  meleeWindupUntil?: number;
+  meleeTargetX?: number;
+  meleeTargetY?: number;
+  recoverUntil?: number;
   hitAnimUntil?: number;
   hitDirX?: number;
   hitDirY?: number;

@@ -19,7 +19,7 @@ import type { ActiveAccountSession } from './accountClient';
 import type { LocalNetworkTransport } from './network';
 
 const PLAYTEST_ACCOUNT_ID = 'playtest_slice1_account';
-const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v1';
+const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v2';
 
 interface PlaytestRosterEntry {
   slotIndex: number;
@@ -42,6 +42,10 @@ function buildShowcaseHero(config: {
   equipment: Partial<Record<EquipSlot, string>>;
   actionBars: string[][];
   skillRanks?: Record<string, number>;
+  zoneId?: string;
+  x?: number;
+  y?: number;
+  dir?: 'up' | 'down' | 'left' | 'right';
 }): PlaytestRosterEntry {
   const player = createNewPlayer(config.name, config.classId, { skipTutorial: true });
   player.id = config.id;
@@ -50,16 +54,16 @@ function buildShowcaseHero(config: {
   player.jobTier = config.jobTier;
   player.subClass = null;
   player.basicAttackId = config.basicAttackId;
-  player.zoneId = 'valenhold';
-  // Spawn right inside Valenhold's SW Sparring Yard (2 tiles east of both Training Golems at x=12, y=17 & y=19)
-  player.x = 15;
-  player.y = 18;
-  player.dir = 'left';
-  player.aimX = -1;
-  player.aimY = 0;
+  player.zoneId = config.zoneId ?? 'valenhold';
+  // Default spawn: Valenhold's SW Sparring Yard (2 tiles east of both Training Golems at x=12, y=17 & y=19)
+  player.x = config.x ?? 15;
+  player.y = config.y ?? 18;
+  player.dir = config.dir ?? 'left';
+  player.aimX = player.dir === 'right' ? 1 : player.dir === 'left' ? -1 : 0;
+  player.aimY = player.dir === 'down' ? 1 : player.dir === 'up' ? -1 : 0;
   player.gold = 1000;
 
-  // Allocate balanced core stats for Lv.20 gear & satisfying combat feel testing
+  // Allocate balanced core stats for each showcase tier
   if (config.level >= 20) {
     if (config.classId === 'knight') {
       player.baseStats = { str: 28, int: 6, dex: 12, vit: 26 };
@@ -68,6 +72,9 @@ function buildShowcaseHero(config: {
     } else {
       player.baseStats = { str: 6, int: 36, dex: 10, vit: 18 };
     }
+  } else if (config.level >= 10) {
+    // Lv.10 Melee Duelist Knight: tuned so Whispering Meadows Emerald Slimes last 4–5 tactical exchanges!
+    player.baseStats = { str: 14, int: 5, dex: 10, vit: 16 };
   } else {
     player.baseStats = { str: 12, int: 5, dex: 8, vit: 12 };
   }
@@ -103,8 +110,31 @@ function buildShowcaseHero(config: {
 function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
   return [
     buildShowcaseHero({
-      id: 'pt_sir_knight',
+      id: 'pt_slime_knight',
       slotIndex: 0,
+      name: 'SlimeKnight',
+      classId: 'knight',
+      level: 10,
+      jobTier: 1,
+      basicAttackId: 'basic_knight_blade',
+      zoneId: 'meadows',
+      x: 3,
+      y: 9,
+      dir: 'right',
+      equipment: {
+        weapon: 'iron_runeblade',
+        offhand: 'aegis_kite',
+        armor: 'squire_hauberk',
+        helm: 'iron_coif'
+      },
+      actionBars: [
+        ['knight_shield_block', 'knight_aegis_strike', 'beginner_nimble_step'],
+        ['knight_sanctuary_mend', 'beginner_quick_patch', '']
+      ]
+    }),
+    buildShowcaseHero({
+      id: 'pt_sir_knight',
+      slotIndex: 1,
       name: 'SirKnight',
       classId: 'knight',
       level: 20,
@@ -123,8 +153,34 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       ]
     }),
     buildShowcaseHero({
+      id: 'pt_bonk_rookie',
+      slotIndex: 2,
+      name: 'BonkRookie',
+      classId: 'knight',
+      level: 6,
+      jobTier: 0,
+      basicAttackId: 'basic_knight_stick',
+      zoneId: 'meadows',
+      x: 3,
+      y: 9,
+      dir: 'right',
+      equipment: {
+        weapon: 'wooden_stick',
+        offhand: 'pot_lid_buckler',
+        armor: 'squire_hauberk'
+      },
+      skillRanks: {
+        bg_bash_mastery: 1,
+        bg_mut_bash_crushing: 1
+      },
+      actionBars: [
+        ['beginner_wild_swing', 'beginner_nimble_step', 'beginner_quick_patch'],
+        ['beginner_pebble_toss', '', '']
+      ]
+    }),
+    buildShowcaseHero({
       id: 'pt_bow_master',
-      slotIndex: 1,
+      slotIndex: 3,
       name: 'BowMaster',
       classId: 'ranger',
       level: 20,
@@ -142,7 +198,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
     }),
     buildShowcaseHero({
       id: 'pt_arc_mage',
-      slotIndex: 2,
+      slotIndex: 4,
       name: 'ArcMage',
       classId: 'wizard',
       level: 20,
@@ -155,28 +211,6 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       actionBars: [
         ['wizard_arcane_bolt', 'wizard_starfall', 'wizard_blink'],
         ['wizard_frost_nova', 'wizard_mana_barrier', 'wizard_mana_well']
-      ]
-    }),
-    buildShowcaseHero({
-      id: 'pt_bonk_rookie',
-      slotIndex: 3,
-      name: 'BonkRookie',
-      classId: 'knight',
-      level: 6,
-      jobTier: 0,
-      basicAttackId: 'basic_knight_stick',
-      equipment: {
-        weapon: 'wooden_stick',
-        offhand: 'pot_lid_buckler',
-        armor: 'squire_hauberk'
-      },
-      skillRanks: {
-        bg_bash_mastery: 1,
-        bg_mut_bash_crushing: 1
-      },
-      actionBars: [
-        ['beginner_wild_swing', 'beginner_nimble_step', 'beginner_quick_patch'],
-        ['beginner_pebble_toss', '', '']
       ]
     })
   ];

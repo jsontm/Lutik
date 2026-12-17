@@ -67,6 +67,9 @@ export interface MonsterTemplate {
   sprite: string;
   combatRole?: string;
   meleeColor?: string;
+  meleeWindupMs?: number; // telegraphed close-range melee windup before strike lands (player can dodge/block!)
+  meleeStrikeRadius?: number; // optional hit check radius when telegraphed melee strike snaps
+  chargeRecoverMs?: number; // committed recovery beat after a charge/pounce lands (punish window!)
   projectile?: EnemyProjectileSpec;
   charge?: EnemyChargeSpec;
   slam?: EnemySlamSpec;
@@ -170,31 +173,35 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     id: 'emerald_slime',
     name: 'Emerald Slime',
     level: 1,
-    maxHp: 210,
-    attack: 18,
+    maxHp: 230,
+    attack: 20,
     defense: 4,
-    attackRange: 5.2,
-    preferredRange: 4.8,
-    rangedHoldChance: 1.0,
-    attackCooldownMs: 1750,
-    moveIntervalMs: 1840,
-    aggroRange: 2.6,
+    attackRange: 1.45,
+    attackCooldownMs: 1650,
+    moveIntervalMs: 1600,
+    walkSpeed: 2.3,
+    aggroRange: 3.6,
     xpReward: 28,
     goldMin: 4,
     goldMax: 10,
     respawnMs: 17000,
     isBoss: false,
     sprite: 'slime',
-    combatRole: 'Acid Slime Spitter',
-    projectile: {
-      style: 'slime',
-      color: '#6dff78',
-      speed: 2.8,
-      range: 6.0,
-      radius: 0.34,
-      count: 1,
-      spreadDeg: 0
+    combatRole: 'Bouncing Melee Slime',
+    meleeColor: '#7be888',
+    meleeWindupMs: 480,
+    meleeStrikeRadius: 1.65,
+    charge: {
+      minRange: 1.65,
+      maxRange: 3.7,
+      distance: 2.9,
+      windupMs: 700,
+      speed: 6.4,
+      cooldownMs: 4200,
+      damageMult: 1.35,
+      label: 'SLIME POUNCE!'
     },
+    chargeRecoverMs: 650,
     drops: [
       { templateId: 'health_potion', chance: 0.16 },
       { templateId: 'starlight_stone', chance: 0.12 },

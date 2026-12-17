@@ -4281,6 +4281,12 @@ export class GameWorld {
         if (mon.chargeState === 'windup' && mon.chargeWindupUntil && !mon.isWorldBoss) {
           mon.chargeWindupUntil += 380;
         }
+        if (mon.meleeWindupUntil && !mon.isWorldBoss) {
+          mon.meleeWindupStartedAt = undefined;
+          mon.meleeWindupUntil = undefined;
+          mon.meleeTargetX = undefined;
+          mon.meleeTargetY = undefined;
+        }
         if (mon.telegraph && !mon.isWorldBoss) {
           mon.telegraph.triggersAt += 350;
         }
@@ -4450,6 +4456,11 @@ export class GameWorld {
     mon.chargeEndY = undefined;
     mon.chargeStartedAt = undefined;
     mon.chargeWindupUntil = undefined;
+    mon.meleeWindupStartedAt = undefined;
+    mon.meleeWindupUntil = undefined;
+    mon.meleeTargetX = undefined;
+    mon.meleeTargetY = undefined;
+    mon.recoverUntil = undefined;
     mon.chargeVx = 0;
     mon.chargeVy = 0;
     mon.chargeEndAt = 0;
@@ -4590,6 +4601,11 @@ export class GameWorld {
     mon.chargeEndY = undefined;
     mon.chargeStartedAt = undefined;
     mon.chargeWindupUntil = undefined;
+    mon.meleeWindupStartedAt = undefined;
+    mon.meleeWindupUntil = undefined;
+    mon.meleeTargetX = undefined;
+    mon.meleeTargetY = undefined;
+    mon.recoverUntil = undefined;
     mon.chargeVx = 0;
     mon.chargeVy = 0;
     mon.chargeEndAt = 0;
@@ -15986,14 +16002,19 @@ export class GameWorld {
                   false,
                   'slam'
                 );
+                if (mon.chargeState !== 'charging') {
+                  hitWall = true;
+                  break;
+                }
               }
             }
+            if (mon.chargeState !== 'charging') break;
           }
 
           const remDot =
             ((mon.chargeEndX ?? mon.x) - mon.x) * mon.chargeVx +
             ((mon.chargeEndY ?? mon.y) - mon.y) * mon.chargeVy;
-          if (hitWall || remDot <= 0.05 || nowMs >= mon.chargeEndAt) {
+          if (mon.chargeState !== 'charging' || hitWall || remDot <= 0.05 || nowMs >= mon.chargeEndAt) {
             mon.chargeState = null;
             mon.chargeStartX = undefined;
             mon.chargeStartY = undefined;
@@ -16004,9 +16025,89 @@ export class GameWorld {
             mon.chargeHitIds.clear();
             mon.lastMoveAt = nowMs;
             mon.lastAttackAt = nowMs - Math.floor(effAtkCooldown * 0.4);
+            if (tpl.chargeRecoverMs && tpl.chargeRecoverMs > 0) {
+              mon.recoverUntil = nowMs + tpl.chargeRecoverMs;
+            }
           }
           continue;
         }
+      }
+
+      // Committed recovery beat after a charge/pounce lands (gives melee heroes a clean punish window!)
+      if (mon.recoverUntil && nowMs < mon.recoverUntil) {
+        continue;
+      }
+      if (mon.recoverUntil && nowMs >= mon.recoverUntil) {
+        mon.recoverUntil = undefined;
+      }
+
+      // Reusable telegraphed close-range melee windup (e.g. Emerald Slime Hop-Bump):
+      // Monster plants & coils visibly; player can sidestep out of the strike zone to make it whiff or Shield Block to parry!
+      if (mon.meleeWindupUntil) {
+        if (nowMs < (mon.staggeredUntil ?? 0)) {
+          mon.meleeWindupStartedAt = undefined;
+          mon.meleeWindupUntil = undefined;
+          mon.meleeTargetX = undefined;
+          mon.meleeTargetY = undefined;
+          continue;
+        }
+        if (nowMs < mon.meleeWindupUntil) {
+          continue;
+        }
+
+        const lockX = mon.meleeTargetX ?? mon.x + (mon.attackDirX ?? 1);
+        const lockY = mon.meleeTargetY ?? mon.y + (mon.attackDirY ?? 0);
+        const dx = lockX - mon.x;
+        const dy = lockY - mon.y;
+        const len = Math.max(0.001, Math.hypot(dx, dy));
+        mon.meleeWindupStartedAt = undefined;
+        mon.meleeWindupUntil = undefined;
+        mon.meleeTargetX = undefined;
+        mon.meleeTargetY = undefined;
+        mon.lastAttackAt = nowMs;
+        mon.attackDirX = dx / len;
+        mon.attackDirY = dy / len;
+        mon.attackStyle = 'melee';
+        mon.attackAnimUntil = nowMs + 300;
+
+        this.emitEffect(zone.id, {
+          kind: 'slash',
+          fromX: mon.x,
+          fromY: mon.y,
+          toX: lockX,
+          toY: lockY,
+          angle: Math.atan2(dy, dx),
+          radius: Math.max(1.2, tpl.attackRange * 0.88),
+          color: tpl.meleeColor ?? '#f2e8d5',
+          timestamp: nowMs
+        });
+
+        const strikeRadius = tpl.meleeStrikeRadius ?? tpl.attackRange + 0.35;
+        let struckPlayer = false;
+        for (const sp of aliveZonePlayers) {
+          const distFromMon = Math.hypot(sp.state.x - mon.x, sp.state.y - mon.y);
+          const distFromLock = Math.hypot(sp.state.x - lockX, sp.state.y - lockY);
+          if (distFromMon <= strikeRadius && distFromLock <= 1.15) {
+            struckPlayer = true;
+            this.applyMonsterHitToPlayer(mon, scaledBaseAtk, sp, zone, nowMs, false, 'melee');
+          }
+        }
+        if (!struckPlayer && mon.targetPlayerId) {
+          const targetSp = validPlayerById.get(mon.targetPlayerId);
+          if (targetSp && Math.hypot(targetSp.state.x - mon.x, targetSp.state.y - mon.y) <= 4.5) {
+            this.emitEffect(zone.id, {
+              kind: 'dodge',
+              fromX: mon.x,
+              fromY: mon.y,
+              toX: targetSp.state.x,
+              toY: targetSp.state.y,
+              text: 'DODGED!',
+              color: '#6ee7b7',
+              timestamp: nowMs
+            });
+          }
+        }
+        continue;
       }
 
       const hadTargetBefore = Boolean(mon.targetPlayerId);
@@ -16365,6 +16466,14 @@ export class GameWorld {
           mon.attackStyle = 'ranged';
           mon.attackAnimUntil = nowMs + 280;
           this.fireMonsterProjectileVolley(zone, mon, targetSp, nowMs);
+        } else if (tpl.meleeWindupMs && tpl.meleeWindupMs > 0) {
+          // Reusable telegraphed melee coil: monster plants & locks the strike zone so player can dodge or Parry!
+          mon.attackStyle = 'melee';
+          mon.meleeWindupStartedAt = nowMs;
+          mon.meleeWindupUntil = nowMs + tpl.meleeWindupMs;
+          mon.meleeTargetX = targetSp.state.x;
+          mon.meleeTargetY = targetSp.state.y;
+          mon.movePath.length = 0;
         } else {
           // Pure melee strike with lunge animation & directional slash arc!
           mon.attackStyle = 'melee';
@@ -16689,9 +16798,33 @@ export class GameWorld {
     }
 
     const isBlocking = nowMs < sp.state.blockUntil;
+    const isParryCounter =
+      isBlocking &&
+      !fromProjectile &&
+      sp.state.classId === 'knight' &&
+      !mon.isBoss &&
+      !mon.isWorldBoss &&
+      !mon.isTrainingDummy &&
+      mon.hp > 0;
     const hadShield = sp.state.shieldHp > 0;
-    if (isBlocking && !fromProjectile) {
-      // Knight Shield Block mitigates 75% of melee & AoE slam hits
+    if (isParryCounter) {
+      // Knight Shield Parry: blocks 85% of melee/pounce damage & staggers the attacker open for a full combo punish!
+      dmg = Math.max(0, Math.round(dmg * 0.15));
+      mon.staggeredUntil = Math.max(mon.staggeredUntil ?? 0, nowMs + 950);
+      mon.chargeState = null;
+      mon.meleeWindupStartedAt = undefined;
+      mon.meleeWindupUntil = undefined;
+      mon.meleeTargetX = undefined;
+      mon.meleeTargetY = undefined;
+      const pushDx = mon.x - sp.state.x;
+      const pushDy = mon.y - sp.state.y;
+      const pushLen = Math.max(0.001, Math.hypot(pushDx, pushDy));
+      mon.hitDirX = pushDx / pushLen;
+      mon.hitDirY = pushDy / pushLen;
+      mon.hitHeavy = true;
+      mon.hitAnimUntil = nowMs + 380;
+    } else if (isBlocking && !fromProjectile) {
+      // Knight Shield Block mitigates 75% of boss/dummy melee & AoE slam hits
       dmg = Math.max(0, Math.round(dmg * 0.25));
     }
 
@@ -16739,10 +16872,30 @@ export class GameWorld {
       toX: sp.state.x,
       toY: sp.state.y,
       value: dmg,
-      text: isBlocking ? (dmg > 0 ? `BLOCK -${dmg}` : 'BLOCKED!') : dmg > 0 ? `-${dmg}` : 'WARDED',
-      color: isBlocking ? '#6bb8ff' : dmg > 0 ? '#ff7066' : '#73b3ff',
+      text: isParryCounter
+        ? 'PARRY!'
+        : isBlocking
+          ? dmg > 0
+            ? `BLOCK -${dmg}`
+            : 'BLOCKED!'
+          : dmg > 0
+            ? `-${dmg}`
+            : 'WARDED',
+      color: isParryCounter ? '#fde047' : isBlocking ? '#6bb8ff' : dmg > 0 ? '#ff7066' : '#73b3ff',
       timestamp: nowMs
     });
+    if (isParryCounter) {
+      this.emitEffect(zone.id, {
+        kind: 'warning',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: mon.x,
+        toY: mon.y - 0.45,
+        text: 'STAGGER!',
+        color: '#fde047',
+        timestamp: nowMs
+      });
+    }
 
     if (isBlocking || hadShield) {
       this.tryTriggerCounterWave(sp, zone, nowMs);
@@ -16868,6 +17021,11 @@ export class GameWorld {
         chargeEndY: mon.chargeEndY,
         chargeStartedAt: mon.chargeStartedAt,
         chargeWindupUntil: mon.chargeWindupUntil,
+        meleeWindupStartedAt: mon.meleeWindupStartedAt,
+        meleeWindupUntil: mon.meleeWindupUntil,
+        meleeTargetX: mon.meleeTargetX,
+        meleeTargetY: mon.meleeTargetY,
+        recoverUntil: mon.recoverUntil,
         hitAnimUntil: mon.hitAnimUntil,
         hitDirX: mon.hitDirX,
         hitDirY: mon.hitDirY,

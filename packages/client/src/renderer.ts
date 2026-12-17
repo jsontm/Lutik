@@ -894,6 +894,28 @@ export class WorldRenderer {
             durationMs: 280
           });
         }
+      } else if (ev.kind === 'block' && ev.text === 'PARRY!') {
+        audio.playShieldBlock();
+        this.triggerCameraShake(2.8, 120);
+        if (weightySelf && this.snapshot) {
+          this.hitstopFrozenServerNow =
+            this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
+          this.hitstopUntil = Math.max(this.hitstopUntil, now + 44);
+        }
+        for (let i = 0; i < 8; i++) {
+          const ang = (Math.PI * 2 * i) / 8 + Math.random() * 0.25;
+          const spd = 0.95 + Math.random() * 1.1;
+          this.trails.push({
+            x: ev.toX + 0.5,
+            y: ev.toY + 0.45,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 0.32,
+            size: i % 2 === 0 ? 3.2 : 2.6,
+            color: i % 2 === 0 ? '#ffffff' : '#facc15',
+            createdAt: now,
+            durationMs: 300
+          });
+        }
       } else if (weightySelf && ev.kind === 'damage' && ev.text && !ev.text.startsWith('-') && this.self?.classId === 'knight') {
         // Every single melee connect (even on a Lv.1 Slime!) gets crisp micro-hitstop & directional cut sparks!
         const distFromSelf = Math.hypot(ev.toX - this.self.x, ev.toY - this.self.y);
@@ -2057,17 +2079,29 @@ export class WorldRenderer {
           ctx.translate(sx, sy);
           ctx.rotate(ang);
 
+          const isSlimePounce = mon.sprite === 'slime';
           // Corridor danger footprint
-          ctx.fillStyle = isWindup ? 'rgba(220, 56, 38, 0.22)' : 'rgba(255, 126, 52, 0.16)';
+          ctx.fillStyle = isSlimePounce
+            ? isWindup
+              ? 'rgba(74, 222, 128, 0.22)'
+              : 'rgba(134, 239, 172, 0.16)'
+            : isWindup
+              ? 'rgba(220, 56, 38, 0.22)'
+              : 'rgba(255, 126, 52, 0.16)';
           ctx.beginPath();
           ctx.roundRect(0, -halfW, laneLen, halfW * 2, halfW * 0.35);
           ctx.fill();
 
-          // Sweeping fill bar during charge windup so player can time their dodge!
+          // Sweeping fill bar during charge windup so player can time their dodge or Block Parry!
           if (isWindup) {
             const fillGrad = ctx.createLinearGradient(0, 0, Math.max(8, laneLen * progress), 0);
-            fillGrad.addColorStop(0, 'rgba(255, 92, 48, 0.48)');
-            fillGrad.addColorStop(1, 'rgba(255, 194, 72, 0.56)');
+            if (isSlimePounce) {
+              fillGrad.addColorStop(0, 'rgba(74, 222, 128, 0.44)');
+              fillGrad.addColorStop(1, 'rgba(250, 204, 21, 0.62)');
+            } else {
+              fillGrad.addColorStop(0, 'rgba(255, 92, 48, 0.48)');
+              fillGrad.addColorStop(1, 'rgba(255, 194, 72, 0.56)');
+            }
             ctx.fillStyle = fillGrad;
             ctx.beginPath();
             ctx.roundRect(0, -halfW + 2, Math.max(4, laneLen * progress), (halfW - 2) * 2, halfW * 0.28);
@@ -2077,7 +2111,7 @@ export class WorldRenderer {
           // Pulsing directional guide chevrons down the charge corridor
           const chevCount = Math.max(2, Math.floor(laneLen / (ts * 0.85)));
           const chevPhase = ((now / 190) % 1) * (laneLen / chevCount);
-          ctx.strokeStyle = isWindup ? 'rgba(255, 232, 138, 0.88)' : 'rgba(255, 210, 120, 0.5)';
+          ctx.strokeStyle = isWindup ? 'rgba(255, 245, 168, 0.92)' : 'rgba(255, 210, 120, 0.5)';
           ctx.lineWidth = 2.4;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
@@ -2091,8 +2125,14 @@ export class WorldRenderer {
             ctx.stroke();
           }
 
-          // Corridor border rails + end cap
-          ctx.strokeStyle = isWindup ? 'rgba(255, 108, 72, 0.92)' : 'rgba(255, 152, 74, 0.55)';
+          // Corridor border rails + landing target cap
+          ctx.strokeStyle = isSlimePounce
+            ? isWindup
+              ? 'rgba(250, 204, 21, 0.94)'
+              : 'rgba(134, 239, 172, 0.6)'
+            : isWindup
+              ? 'rgba(255, 108, 72, 0.92)'
+              : 'rgba(255, 152, 74, 0.55)';
           ctx.lineWidth = 2;
           ctx.setLineDash([7, 5]);
           ctx.beginPath();
@@ -2102,6 +2142,36 @@ export class WorldRenderer {
 
           ctx.restore();
         }
+      }
+
+      // Reusable telegraphed close-range melee strike zone (e.g. Emerald Slime Hop-Bump — dodge out or Block Parry!)
+      if (
+        mon.meleeWindupUntil &&
+        groundServerNow < mon.meleeWindupUntil &&
+        mon.meleeTargetX !== undefined &&
+        mon.meleeTargetY !== undefined
+      ) {
+        const wStart = mon.meleeWindupStartedAt ?? groundServerNow;
+        const wDur = Math.max(1, mon.meleeWindupUntil - wStart);
+        const prog = Math.min(1, Math.max(0, (groundServerNow - wStart) / wDur));
+        const remMs = Math.max(0, mon.meleeWindupUntil - groundServerNow);
+        const pxUnit = Math.max(2, Math.round(ts / 24));
+        const tx = (mon.meleeTargetX + 0.5) * ts;
+        const ty = (mon.meleeTargetY + 0.68) * ts;
+        const maxR = ts * 0.82;
+        const nearImpact = remMs < 150;
+        const ringColor = nearImpact ? '#ffffff' : mon.sprite === 'slime' ? '#fde047' : '#fb923c';
+
+        ctx.save();
+        ctx.globalAlpha = 0.22 + prog * 0.24;
+        ctx.fillStyle = nearImpact ? '#fef08a' : mon.sprite === 'slime' ? '#4ade80' : '#f97316';
+        ctx.beginPath();
+        ctx.ellipse(tx, ty, maxR * (0.35 + prog * 0.65), maxR * (0.35 + prog * 0.65) * 0.56, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = 0.88;
+        drawPixelRing(ctx, tx, ty, maxR, ringColor, pxUnit, 0.56, nearImpact ? 2 : 1);
+        ctx.restore();
       }
     }
 
@@ -3483,6 +3553,8 @@ export class WorldRenderer {
     for (const mon of this.snapshot.monsters) {
       const isCharging = mon.chargeState === 'charging';
       const isChargeWindup = mon.chargeState === 'windup';
+      const isMeleeWindup = Boolean(mon.meleeWindupUntil && monsterServerNow < mon.meleeWindupUntil);
+      const isRecovering = Boolean(mon.recoverUntil && monsterServerNow < mon.recoverUntil);
       const prevVp = this.smoothPos.get(mon.id);
       const prevX = prevVp ? prevVp.x : mon.x;
       const prevY = prevVp ? prevVp.y : mon.y;
@@ -3512,7 +3584,7 @@ export class WorldRenderer {
 
       // Horizontal sprite flip so monsters visibly face left/right toward their prey!
       const faceLeft =
-        isCharging || isChargeWindup || isAttackAnim
+        isCharging || isChargeWindup || isMeleeWindup || isAttackAnim
           ? atkDx < -0.12
           : mon.dir === 'left';
 
@@ -3526,7 +3598,7 @@ export class WorldRenderer {
       ) {
         spriteKey = 'golem_slam';
       } else if (
-        (isAttackAnim || Boolean(mon.telegraph)) &&
+        (isAttackAnim || isMeleeWindup || Boolean(mon.telegraph)) &&
         this.atlas.monsters.has(`${mon.sprite}_attack`)
       ) {
         spriteKey = `${mon.sprite}_attack`;
@@ -3534,17 +3606,55 @@ export class WorldRenderer {
       const img = this.atlas.monsters.get(spriteKey) ?? this.atlas.monsters.get(mon.sprite) ?? this.atlas.monsters.get('slime')!;
       const hitFlashImg = this.atlas.monsterHitFlashes.get(spriteKey) ?? this.atlas.monsterHitFlashes.get(mon.sprite);
 
-      // Compute dynamic animation offset, squash-and-stretch & tilt
+      // Compute dynamic animation offset, squash-and-stretch, shadow scale & tilt
       const monSeed = mon.id.charCodeAt(mon.id.length - 1) * 0.73;
       let offsetX = 0;
       let offsetY = 0;
       let scaleX = 1;
       let scaleY = 1;
+      let shadowScale = 1;
       let tiltRad = 0;
       let muzzleAlpha = 0;
 
       if (!mon.isTrainingDummy) {
-        if (smoothSpeed >= 1.35) {
+        if (mon.sprite === 'slime') {
+          if (smoothSpeed >= 0.22) {
+            // Grounded 3-phase Slime Hop: Coil Squash -> Parabolic Gravity Arc -> Landing Squish
+            const aggressive = smoothSpeed >= 1.35;
+            const cycleMs = aggressive ? 420 : 640;
+            const phase = ((now / cycleMs + monSeed) % 1 + 1) % 1;
+            if (phase < 0.24) {
+              const c = Math.sin((phase / 0.24) * Math.PI);
+              offsetY = c * 1.4;
+              scaleX = 1 + c * (aggressive ? 0.22 : 0.14);
+              scaleY = 1 - c * (aggressive ? 0.2 : 0.12);
+              shadowScale = 1 + c * 0.14;
+            } else if (phase < 0.78) {
+              const a = (phase - 0.24) / 0.54;
+              const arc = 4 * a * (1 - a);
+              const hopH = aggressive ? 9.5 : 5.4;
+              offsetY = -arc * hopH;
+              scaleX = 0.87 + (1 - arc) * 0.1;
+              scaleY = 1.16 - (1 - arc) * 0.1;
+              tiltRad = (faceLeft ? -1 : 1) * (0.5 - a) * (aggressive ? 0.18 : 0.1);
+              shadowScale = 1 - arc * 0.34;
+            } else {
+              const l = (phase - 0.78) / 0.22;
+              const squish = Math.sin(l * Math.PI);
+              offsetY = squish * 1.8;
+              scaleX = 1 + squish * (aggressive ? 0.24 : 0.15);
+              scaleY = 1 - squish * (aggressive ? 0.22 : 0.13);
+              shadowScale = 1 + squish * 0.16;
+            }
+          } else {
+            // Planted, weighty idle jelly breathing (zero hover!)
+            const breath = Math.sin(now / 460 + monSeed);
+            offsetY = 0;
+            scaleX = 1 + breath * 0.055;
+            scaleY = 1 - breath * 0.055;
+            shadowScale = 1 + breath * 0.04;
+          }
+        } else if (smoothSpeed >= 1.35) {
           // Active aggro walking stride
           const stride = Math.sin(now / 115 + monSeed);
           offsetY = -Math.abs(stride) * 2.8;
@@ -3561,7 +3671,6 @@ export class WorldRenderer {
       }
 
       if (isChargeWindup) {
-        // Tense crouch + rapid snorting shake + kicking hoof dust!
         const windupProgress = Math.min(
           1,
           Math.max(
@@ -3570,39 +3679,109 @@ export class WorldRenderer {
               Math.max(1, (mon.chargeWindupUntil ?? monsterServerNow + 1) - (mon.chargeStartedAt ?? monsterServerNow))
           )
         );
-        offsetX = Math.sin(now * 0.075) * (1.8 + windupProgress * 1.4);
-        offsetY = 2.2;
-        scaleX = 1.08 + windupProgress * 0.06;
-        scaleY = 0.92 - windupProgress * 0.06;
-        if (Math.random() < 0.25) {
-          this.trails.push({
-            x: vp.x + 0.5 - atkDx * 0.35 + (Math.random() - 0.5) * 0.25,
-            y: vp.y + 0.85,
-            vx: -atkDx * 0.45 + (Math.random() - 0.5) * 0.25,
-            vy: -0.35,
-            size: 3.4,
-            color: 'rgba(214, 184, 134, 0.8)',
-            createdAt: now,
-            durationMs: 360
-          });
+        if (mon.sprite === 'slime') {
+          // Slime Pounce windup: deeply flattened coiled jelly spring + emerald tension bubbles!
+          offsetX = Math.sin(now * 0.095) * (1.2 + windupProgress * 1.8);
+          offsetY = 2.6 * windupProgress;
+          scaleX = 1.12 + windupProgress * 0.26;
+          scaleY = 0.88 - windupProgress * 0.28;
+          shadowScale = 1.12 + windupProgress * 0.24;
+          tiltRad = 0;
+          if (Math.random() < 0.34) {
+            this.trails.push({
+              x: vp.x + 0.5 + (Math.random() - 0.5) * 0.55,
+              y: vp.y + 0.78,
+              vx: (Math.random() - 0.5) * 0.4,
+              vy: -0.6 - Math.random() * 0.45,
+              size: 3.0,
+              color: Math.random() < 0.5 ? '#86efac' : '#4ade80',
+              createdAt: now,
+              durationMs: 320
+            });
+          }
+        } else {
+          // Tense crouch + rapid snorting shake + kicking hoof dust!
+          offsetX = Math.sin(now * 0.075) * (1.8 + windupProgress * 1.4);
+          offsetY = 2.2;
+          scaleX = 1.08 + windupProgress * 0.06;
+          scaleY = 0.92 - windupProgress * 0.06;
+          shadowScale = scaleX;
+          if (Math.random() < 0.25) {
+            this.trails.push({
+              x: vp.x + 0.5 - atkDx * 0.35 + (Math.random() - 0.5) * 0.25,
+              y: vp.y + 0.85,
+              vx: -atkDx * 0.45 + (Math.random() - 0.5) * 0.25,
+              vy: -0.35,
+              size: 3.4,
+              color: 'rgba(214, 184, 134, 0.8)',
+              createdAt: now,
+              durationMs: 360
+            });
+          }
         }
       } else if (isCharging) {
-        // Low galloping charge + heavy dust cloud trail!
-        offsetY = Math.abs(Math.sin(now * 0.045)) * -3.5;
-        scaleX = 1.15;
-        scaleY = 0.89;
-        tiltRad = faceLeft ? -0.11 : 0.11;
-        if (Math.random() < 0.65) {
-          this.trails.push({
-            x: vp.x + 0.5 - atkDx * 0.35 + (Math.random() - 0.5) * 0.2,
-            y: vp.y + 0.86,
-            vx: -atkDx * 0.55 + (Math.random() - 0.5) * 0.3,
-            vy: -0.4,
-            size: 4.4,
-            color: 'rgba(218, 188, 140, 0.85)',
-            createdAt: now,
-            durationMs: 420
-          });
+        if (mon.sprite === 'slime') {
+          // High committed Slime Pounce arc with trailing emerald gel droplets!
+          const leapP = Math.min(
+            1,
+            Math.max(0, (monsterServerNow - (mon.chargeWindupUntil ?? monsterServerNow)) / 460)
+          );
+          const arc = Math.sin(leapP * Math.PI);
+          offsetY = -arc * 18;
+          scaleX = 0.84 + (1 - arc) * 0.24;
+          scaleY = 1.24 - (1 - arc) * 0.18;
+          tiltRad = (faceLeft ? -1 : 1) * (0.32 - leapP * 0.55);
+          shadowScale = Math.max(0.45, 1 - arc * 0.48);
+          if (Math.random() < 0.65) {
+            this.trails.push({
+              x: vp.x + 0.5 - atkDx * 0.25 + (Math.random() - 0.5) * 0.25,
+              y: vp.y + 0.65 - arc * 0.35,
+              vx: -atkDx * 0.65 + (Math.random() - 0.5) * 0.35,
+              vy: -0.25 + Math.random() * 0.4,
+              size: 3.6,
+              color: Math.random() < 0.5 ? '#4ade80' : '#bbf7d0',
+              createdAt: now,
+              durationMs: 360
+            });
+          }
+        } else {
+          // Low galloping charge + heavy dust cloud trail!
+          offsetY = Math.abs(Math.sin(now * 0.045)) * -3.5;
+          scaleX = 1.15;
+          scaleY = 0.89;
+          shadowScale = scaleX;
+          tiltRad = faceLeft ? -0.11 : 0.11;
+          if (Math.random() < 0.65) {
+            this.trails.push({
+              x: vp.x + 0.5 - atkDx * 0.35 + (Math.random() - 0.5) * 0.2,
+              y: vp.y + 0.86,
+              vx: -atkDx * 0.55 + (Math.random() - 0.5) * 0.3,
+              vy: -0.4,
+              size: 4.4,
+              color: 'rgba(218, 188, 140, 0.85)',
+              createdAt: now,
+              durationMs: 420
+            });
+          }
+        }
+      } else if (isMeleeWindup) {
+        // Reusable telegraphed close-range melee windup (coil back & shudder before snap strike!)
+        const wStart = mon.meleeWindupStartedAt ?? monsterServerNow;
+        const wEnd = mon.meleeWindupUntil ?? monsterServerNow + 1;
+        const wp = Math.min(1, Math.max(0, (monsterServerNow - wStart) / Math.max(1, wEnd - wStart)));
+        if (mon.sprite === 'slime') {
+          offsetX = -atkDx * wp * 3.8 + Math.sin(now * 0.09) * wp * 1.3;
+          offsetY = -atkDy * wp * 1.8 + wp * 2.0;
+          scaleX = 1 + wp * 0.24;
+          scaleY = 1 - wp * 0.22;
+          shadowScale = 1 + wp * 0.18;
+          tiltRad = (faceLeft ? 0.12 : -0.12) * wp;
+        } else {
+          offsetX = -atkDx * wp * 4.5 + Math.sin(now * 0.08) * wp * 1.1;
+          offsetY = -atkDy * wp * 2.5 - wp * 1.5;
+          scaleX = 1 - wp * 0.06;
+          scaleY = 1 + wp * 0.08;
+          tiltRad = (faceLeft ? 0.2 : -0.2) * wp;
         }
       } else if (mon.telegraph) {
         // Seismic / Abyssal Slam windup heave!
@@ -3620,9 +3799,10 @@ export class WorldRenderer {
         const t = Math.min(1, Math.max(0, 1 - rem / 320));
         const punch = Math.sin(t * Math.PI);
         offsetX = atkDx * punch * 9.5;
-        offsetY = atkDy * punch * 6.5 - punch * 2.5;
+        offsetY = atkDy * punch * 6.5 - punch * (mon.sprite === 'slime' ? 5.2 : 2.5);
         scaleX = 1 + punch * 0.14;
         scaleY = 1 - punch * 0.08;
+        shadowScale = mon.sprite === 'slime' ? 1 - punch * 0.22 : scaleX;
         tiltRad = (faceLeft ? -0.18 : 0.18) * punch;
       } else if (isAttackAnim && attackStyle === 'ranged') {
         // Puff-up & cast recoil + themed muzzle flash!
@@ -3644,6 +3824,15 @@ export class WorldRenderer {
         offsetY = crash * 3.5;
         scaleX = 1 + crash * 0.22;
         scaleY = 1 - crash * 0.2;
+      } else if (isRecovering) {
+        // Committed post-pounce landing squish & tired wobble (punish window!)
+        const recRem = Math.max(0, (mon.recoverUntil ?? 0) - monsterServerNow);
+        const recWobble = Math.sin(now * 0.03) * Math.min(1, recRem / 400);
+        offsetY = 1.6;
+        scaleX = 1.15 + recWobble * 0.07;
+        scaleY = 0.85 - recWobble * 0.07;
+        shadowScale = 1.15;
+        tiltRad = recWobble * 0.06;
       }
 
       // Expressive Hit / Flinch & Big-Crit Stagger Animations!
@@ -3705,7 +3894,7 @@ export class WorldRenderer {
           scaleY *= 1 - (heavy ? 0.12 : 0.07) * decay;
         }
       } else if (isStaggered) {
-        // Dazed shudder while attack is delayed by a big crit!
+        // Dazed shudder while attack is delayed by a big crit or Shield-Block Parry!
         offsetX += Math.sin(now * 0.055) * 1.5;
         tiltRad += Math.sin(now * 0.03) * 0.07;
       }
@@ -3829,18 +4018,19 @@ export class WorldRenderer {
             ctx,
             px + ts / 2 + offsetX * 0.6,
             py + ts - 2,
-            (mon.isWorldBoss ? ts * 0.56 : mon.isBoss ? ts * 0.45 : ts * 0.3) * scaleX
+            (mon.isWorldBoss ? ts * 0.56 : mon.isBoss ? ts * 0.45 : ts * 0.3) * shadowScale
           );
 
-          // Speed lines trailing behind a charging boar!
+          // Speed lines trailing behind a charging boar or leaping slime!
           if (isCharging) {
             const cx = px + ts / 2;
-            const cy = py + ts * 0.55;
+            const cy = py + ts * 0.55 + offsetY * 0.5;
             const ang = Math.atan2(atkDy, atkDx);
             ctx.save();
             ctx.translate(cx, cy);
             ctx.rotate(ang);
-            ctx.strokeStyle = 'rgba(255, 224, 150, 0.72)';
+            ctx.strokeStyle =
+              mon.sprite === 'slime' ? 'rgba(134, 239, 172, 0.78)' : 'rgba(255, 224, 150, 0.72)';
             ctx.lineWidth = 2;
             ctx.lineCap = 'round';
             for (const ly of [-11, -3, 6, 12]) {
@@ -4197,25 +4387,38 @@ export class WorldRenderer {
           }
         }
 
-        // Pulsing red-gold "!" telegraph badge above charging/winding-up monsters!
+        // Pulsing telegraph badge above charging / pouncing / melee-winding-up monsters!
         if (isChargeWindup) {
           const warnX = px + ts / 2;
           const warnY = barY - 26 + Math.sin(now / 70) * 2;
+          const warnLabel = mon.sprite === 'slime' ? '! POUNCE !' : '! CHARGE !';
           ctx.save();
-          ctx.font = 'bold 16px "Cinzel", Georgia, serif';
+          ctx.font = 'bold 15px "Cinzel", Georgia, serif';
           ctx.textAlign = 'center';
-          ctx.strokeStyle = '#1a0a06';
+          ctx.strokeStyle = '#140c06';
           ctx.lineWidth = 4;
-          ctx.strokeText('! CHARGE !', warnX, warnY);
-          ctx.fillStyle = '#ff9d3b';
-          ctx.fillText('! CHARGE !', warnX, warnY);
+          ctx.strokeText(warnLabel, warnX, warnY);
+          ctx.fillStyle = mon.sprite === 'slime' ? '#bef264' : '#ff9d3b';
+          ctx.fillText(warnLabel, warnX, warnY);
+          ctx.restore();
+        } else if (isMeleeWindup) {
+          const warnX = px + ts / 2;
+          const warnY = barY - 24 + Math.sin(now / 55) * 1.8;
+          ctx.save();
+          ctx.font = 'bold 17px "Cinzel", Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = '#180906';
+          ctx.lineWidth = 4;
+          ctx.strokeText('!', warnX, warnY);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillText('!', warnX, warnY);
           ctx.restore();
         }
 
         // Bobbing targeting chevron above the closest enemy the player is facing (Basic Attack button target)
         if (isFacingCandidate) {
           const chevX = px + ts / 2;
-          const chevY = barY - (isChargeWindup ? 44 : 28) + Math.sin(now / 170) * 2.2;
+          const chevY = barY - (isChargeWindup || isMeleeWindup ? 44 : 28) + Math.sin(now / 170) * 2.2;
           const chevFill = isActivelyAttacking ? '#ff6842' : inClassRange ? '#ffe066' : '#f5e2a0';
           ctx.save();
           ctx.translate(chevX, chevY);
@@ -5636,16 +5839,32 @@ export class WorldRenderer {
       } else if (fx.kind === 'block' || fx.kind === 'dodge') {
         const cx = (fx.toX + 0.5) * ts;
         const cy = (fx.toY + 0.5) * ts;
+        const isParry = fx.kind === 'block' && fx.text === 'PARRY!';
         ctx.save();
-        ctx.globalAlpha = (1 - t) * 0.85;
-        ctx.strokeStyle = fx.color;
-        ctx.lineWidth = 3 * (1 - t) + 1;
-        ctx.beginPath();
-        ctx.arc(cx, cy, ts * (0.28 + t * 0.42), 0, Math.PI * 2);
-        ctx.stroke();
+        if (isParry) {
+          const pxUnit = Math.max(2, Math.round(ts / 16));
+          ctx.globalAlpha = (1 - t) * 0.96;
+          drawPixelRing(ctx, cx, cy, ts * (0.28 + t * 0.62), '#facc15', pxUnit, 0.78, 2);
+          drawPixelRing(ctx, cx, cy, ts * (0.18 + t * 0.4), '#ffffff', pxUnit, 0.78, 1);
+        } else {
+          ctx.globalAlpha = (1 - t) * 0.85;
+          ctx.strokeStyle = fx.color;
+          ctx.lineWidth = 3 * (1 - t) + 1;
+          ctx.beginPath();
+          ctx.arc(cx, cy, ts * (0.28 + t * 0.42), 0, Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.restore();
         if (fx.text) {
-          this.drawFloatingText(ctx, fx.text, cx, cy - 14 - t * 28, fx.color, 1 - t * 0.85, 14);
+          this.drawFloatingText(
+            ctx,
+            fx.text,
+            cx,
+            cy - (isParry ? 18 : 14) - t * 28,
+            fx.color,
+            1 - t * 0.85,
+            isParry ? 16 : 14
+          );
         }
       } else if (fx.kind === 'projectile') {
         const x = (fx.fromX + (fx.toX - fx.fromX) * t + 0.5) * ts;
