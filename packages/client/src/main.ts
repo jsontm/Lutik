@@ -3200,6 +3200,17 @@ const spellSlotRefs: Array<{
   wasOnCooldown: boolean;
 }> = [];
 
+const IS_LOCAL_PLAYTEST_MODE = import.meta.env.VITE_PLAYTEST_MODE === '1';
+type LocalPlaytestModule = typeof import('./localPlaytest');
+let cachedPlaytestModule: LocalPlaytestModule | null = null;
+
+async function loadPlaytestModule(): Promise<LocalPlaytestModule> {
+  if (!cachedPlaytestModule) {
+    cachedPlaytestModule = await import('./localPlaytest');
+  }
+  return cachedPlaytestModule;
+}
+
 void initNativeChrome();
 buildClassPicker();
 setupLobbyEvents();
@@ -3249,17 +3260,6 @@ function showRosterNotice(msg: string): void {
   rosterError.hidden = true;
   rosterNotice.textContent = msg;
   rosterNotice.hidden = false;
-}
-
-const IS_LOCAL_PLAYTEST_MODE = import.meta.env.VITE_PLAYTEST_MODE === '1';
-type LocalPlaytestModule = typeof import('./localPlaytest');
-let cachedPlaytestModule: LocalPlaytestModule | null = null;
-
-async function loadPlaytestModule(): Promise<LocalPlaytestModule> {
-  if (!cachedPlaytestModule) {
-    cachedPlaytestModule = await import('./localPlaytest');
-  }
-  return cachedPlaytestModule;
 }
 
 async function bootstrapLobby(): Promise<void> {
