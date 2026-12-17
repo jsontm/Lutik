@@ -781,11 +781,12 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     )
   );
 
-  // Emerald Slime (7 expressive 32x32 frames: grounded idle, 3-frame gooey rolling crawl, battle stance, coil windup & goo lunge!)
+  // Emerald Slime (7 expressive 32x32 frames anchored flush on rows 29-31 so they hug the ground with zero air gap!)
   m.set(
     'slime',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
+        ctx.translate(0, 2);
         // Sticky wet base hugging the ground
         fillPixelEllipse(ctx, 16, 26, 12, 3, '#17542b');
         fillPixelEllipse(ctx, 16, 23, 12, 6, '#1f6635');
@@ -813,6 +814,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     'slime_crawl_0',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
+        ctx.translate(0, 2);
         // Stretched sticky ground skirt reaching forward right
         fillPixelEllipse(ctx, 17, 27, 13, 2, '#17542b');
         px(ctx, 4, 26, '#1f6635', 5, 2);
@@ -843,6 +845,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     'slime_crawl_1',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
+        ctx.translate(0, 2);
         // Front anchored base + trailing sticky droplet pulling forward
         fillPixelEllipse(ctx, 19, 26, 10, 3, '#17542b');
         px(ctx, 6, 26, '#318c48', 3, 2);
@@ -872,6 +875,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     'slime_crawl_2',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
+        ctx.translate(0, 2);
         fillPixelEllipse(ctx, 16, 26, 10, 3, '#17542b');
         fillPixelEllipse(ctx, 16, 22, 10, 7, '#1f6635');
         fillPixelEllipse(ctx, 16, 18, 9, 8, '#318c48');
@@ -896,6 +900,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     'slime_stance',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
+        ctx.translate(0, 2);
         fillPixelEllipse(ctx, 16, 26, 13, 3, '#17542b');
         fillPixelEllipse(ctx, 16, 23, 12, 6, '#1f6635');
         fillPixelEllipse(ctx, 17, 21, 11, 6, '#318c48');
@@ -923,6 +928,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     'slime_windup',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
+        ctx.translate(0, 2);
         fillPixelEllipse(ctx, 13, 26, 12, 3, '#17542b');
         fillPixelEllipse(ctx, 13, 23, 11, 5, '#1f6635');
         fillPixelEllipse(ctx, 12, 21, 10, 5, '#318c48');
@@ -946,6 +952,7 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     'slime_attack',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
+        ctx.translate(0, 2);
         // Trailing wet goo tail behind left
         px(ctx, 3, 25, '#1f6635', 6, 3);
         px(ctx, 5, 24, '#318c48', 5, 2);

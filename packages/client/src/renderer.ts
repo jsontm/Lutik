@@ -396,14 +396,29 @@ const VALENHOLD_PATROL_LOOPS: ReadonlyArray<{
   }
 ];
 
+interface GroundDecal {
+  x: number;
+  y: number;
+  kind: 'boot' | 'grass_step' | 'slime_ooze' | 'track';
+  angle: number;
+  color: string;
+  highlight?: string;
+  rx: number;
+  ry: number;
+  createdAt: number;
+  durationMs: number;
+}
+
 export class WorldRenderer {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly smoothPos = new Map<string, VisualPos>();
   private readonly monsterMoveSpeed = new Map<string, number>();
+  private readonly monsterTrackDist = new Map<string, number>();
   private readonly petTrailPos = new Map<string, VisualPos>();
   private readonly petReactions = new Map<string, PetReactionState>();
   private readonly playerIdleState = new Map<string, { x: number; y: number; since: number }>();
   private readonly locomotion = new Map<string, LocomotionTrack>();
+  private readonly groundDecals: GroundDecal[] = [];
   private readonly trails: TrailParticle[] = [];
   private readonly effects: ActiveVisualEffect[] = [];
   private readonly chatBubbles = new Map<string, ActiveChatBubble>();
@@ -788,12 +803,14 @@ export class WorldRenderer {
     this.camInitialized = true;
     this.smoothPos.clear();
     this.monsterMoveSpeed.clear();
+    this.monsterTrackDist.clear();
     this.petTrailPos.clear();
     this.petReactions.clear();
     this.playerIdleState.clear();
     this.locomotion.clear();
     this.exploredRiftLastPx = -999;
     this.exploredRiftLastPy = -999;
+    this.groundDecals.length = 0;
     this.trails.length = 0;
     this.localStickVx = 0;
     this.localStickVy = 0;
@@ -2428,6 +2445,47 @@ export class WorldRenderer {
       }
     }
 
+    // Render persistent world-locked ground contact decals (boot prints, pressed grass, paw tracks & wet slime ooze!)
+    for (let i = this.groundDecals.length - 1; i >= 0; i--) {
+      const dec = this.groundDecals[i];
+      const elapsed = now - dec.createdAt;
+      if (elapsed >= dec.durationMs) {
+        this.groundDecals.splice(i, 1);
+        continue;
+      }
+      const life = elapsed / dec.durationMs;
+      // Hold strong for the first 55% of life, then fade smoothly away
+      const fade = life < 0.55 ? 1 : 1 - (life - 0.55) / 0.45;
+      const gx = dec.x * ts;
+      const gy = dec.y * ts;
+      ctx.save();
+      ctx.translate(gx, gy);
+      if (dec.kind === 'slime_ooze') {
+        // Wet translucent emerald slime smear + tiny glossy highlight pixel glued to the ground!
+        ctx.globalAlpha = fade * 0.52;
+        ctx.fillStyle = dec.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, dec.rx, dec.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (dec.highlight) {
+          ctx.globalAlpha = fade * 0.65;
+          ctx.fillStyle = dec.highlight;
+          ctx.fillRect(Math.round(-dec.rx * 0.35), Math.round(-dec.ry * 0.35), 2, 1.5);
+        }
+      } else {
+        // Crisp grounded boot sole / pressed grass / paw track aligned to step direction
+        ctx.rotate(dec.angle);
+        ctx.globalAlpha = fade * (dec.kind === 'boot' ? 0.44 : dec.kind === 'grass_step' ? 0.36 : 0.32);
+        ctx.fillStyle = dec.color;
+        ctx.fillRect(Math.round(-dec.rx), Math.round(-dec.ry), Math.max(2, Math.round(dec.rx * 2)), Math.max(2, Math.round(dec.ry * 2)));
+        if (dec.kind === 'boot') {
+          // Tiny heel mark just behind the sole so boot prints read naturally on dirt/sand/snow!
+          ctx.fillRect(Math.round(-dec.rx - 2), Math.round(-dec.ry * 0.8), 2, Math.max(2, Math.round(dec.ry * 1.6)));
+        }
+      }
+      ctx.restore();
+    }
+
     // Render subtle footstep dust puffs & Wizard levitation sparkles beneath characters
     for (let i = this.trails.length - 1; i >= 0; i--) {
       const pt = this.trails[i];
@@ -2439,12 +2497,11 @@ export class WorldRenderer {
       const t = elapsed / pt.durationMs;
       const x = (pt.x + pt.vx * t) * ts;
       const y = (pt.y + pt.vy * t) * ts;
+      const sz = Math.max(1.5, pt.size * (1 - t * 0.35));
       ctx.save();
       ctx.globalAlpha = (1 - t) * 0.72;
       ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(x, y, pt.size * (1 - t * 0.35), 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(Math.round(x - sz), Math.round(y - sz), Math.round(sz * 2), Math.round(sz * 2));
       ctx.restore();
     }
 
@@ -3594,6 +3651,49 @@ export class WorldRenderer {
       const smoothSpeed = prevSmoothSpeed + (instantSpeed - prevSmoothSpeed) * Math.min(1, dtSec * 12);
       this.monsterMoveSpeed.set(mon.id, smoothSpeed);
 
+      // Stamp persistent world-locked ground contact marks as monsters move across dirt or grass!
+      const monStepDist = Math.hypot(vp.x - prevX, vp.y - prevY);
+      if (!mon.isTrainingDummy && monStepDist > 0.0005 && !isCharging) {
+        const nextDist = (this.monsterTrackDist.get(mon.id) ?? 0) + monStepDist;
+        const decalStep = mon.sprite === 'slime' ? 0.22 : 0.44;
+        if (nextDist >= decalStep) {
+          this.monsterTrackDist.set(mon.id, nextDist - decalStep);
+          const monTile = this.getTileAt(vp.x + 0.5, vp.y + 0.92);
+          if (mon.sprite === 'slime') {
+            this.groundDecals.push({
+              x: vp.x + 0.5 + (Math.random() - 0.5) * 0.08,
+              y: vp.y + 0.93 + (Math.random() - 0.5) * 0.05,
+              kind: 'slime_ooze',
+              angle: 0,
+              color: 'rgba(52, 174, 88, 0.72)',
+              highlight: '#d9ffe0',
+              rx: 5.8 + Math.random() * 2.4,
+              ry: 2.5 + Math.random() * 1.1,
+              createdAt: now,
+              durationMs: 3600
+            });
+          } else {
+            const moveAng = Math.atan2(vp.y - prevY, vp.x - prevX);
+            this.groundDecals.push({
+              x: vp.x + 0.5 + (Math.random() - 0.5) * 0.14,
+              y: vp.y + 0.94 + (Math.random() - 0.5) * 0.06,
+              kind: 'track',
+              angle: moveAng,
+              color: monTile === 'grass' ? '#1c4420' : monTile === 'snow' ? '#7b98b8' : '#3d2817',
+              rx: 2.2,
+              ry: 1.4,
+              createdAt: now,
+              durationMs: 2400
+            });
+          }
+          if (this.groundDecals.length > 180) {
+            this.groundDecals.splice(0, this.groundDecals.length - 180);
+          }
+        } else {
+          this.monsterTrackDist.set(mon.id, nextDist);
+        }
+      }
+
       const px = vp.x * ts;
       const py = vp.y * ts;
       const scale = mon.isWorldBoss ? 1.65 : mon.isBoss ? 1.45 : mon.isSuperior ? 1.34 : mon.isElite ? 1.15 : 1;
@@ -4034,64 +4134,52 @@ export class WorldRenderer {
             ctx.restore();
           }
 
-          // Clear color-coded Aggro Status Circle under every combat monster:
-          // Calm Cool Blue = Unaggroed (idle/wandering), Crimson Red = Aggroed on You, Amber Orange = Aggroed on Ally
-          const aggroBaseR = mon.isWorldBoss ? ts * 0.68 : mon.isBoss ? ts * 0.54 : mon.isSuperior ? ts * 0.48 : ts * 0.39;
+          // Grounded Aggro Status Indicator under combat monsters:
+          // Calm unaggroed mobs stay natural on the ground (super faint cool rim) so they never look like they're hovering on neon saucers;
+          // Aggroed mobs show a crisp, slim grounded ring tucked cleanly around their contact shadow!
+          const aggroBaseR = mon.isWorldBoss ? ts * 0.68 : mon.isBoss ? ts * 0.54 : mon.isSuperior ? ts * 0.48 : ts * 0.42;
           if (!mon.isTrainingDummy && !mon.isTreasureGoblin) {
             const isAggroSelf = Boolean(mon.targetPlayerId) && mon.targetPlayerId === this.self?.id;
             const isAggroOther = Boolean(mon.targetPlayerId) && mon.targetPlayerId !== this.self?.id;
-            const ringR = isAggroSelf
-              ? aggroBaseR + Math.sin(now / 150) * 1.4
-              : isAggroOther
-                ? aggroBaseR + Math.sin(now / 190) * 1.0
-                : aggroBaseR;
-            const ringCy = py + ts - 3;
-            const ringCx = px + ts / 2;
+            if (isAggroSelf || isAggroOther || this.colorblindMode) {
+              const ringR = isAggroSelf
+                ? aggroBaseR + Math.sin(now / 150) * 1.1
+                : isAggroOther
+                  ? aggroBaseR + Math.sin(now / 190) * 0.8
+                  : aggroBaseR;
+              const ringCy = py + ts - 1;
+              const ringCx = px + ts / 2;
 
-            ctx.save();
-            ctx.beginPath();
-            ctx.ellipse(ringCx, ringCy, ringR, ringR * 0.48, 0, 0, Math.PI * 2);
-            if (this.colorblindMode) {
-              ctx.fillStyle = isAggroSelf
-                ? 'rgba(213, 94, 0, 0.28)'
-                : isAggroOther
-                  ? 'rgba(0, 114, 178, 0.24)'
-                  : 'rgba(204, 214, 226, 0.08)';
-              ctx.fill();
-              ctx.strokeStyle = 'rgba(10, 12, 18, 0.6)';
-              ctx.lineWidth = isAggroSelf ? 4.4 : isAggroOther ? 3.8 : 3.2;
-              ctx.stroke();
-              ctx.strokeStyle = isAggroSelf
-                ? 'rgba(230, 159, 0, 0.98)'
-                : isAggroOther
-                  ? 'rgba(86, 180, 233, 0.95)'
-                  : 'rgba(204, 214, 226, 0.65)';
-              ctx.lineWidth = isAggroSelf ? 2.6 : isAggroOther ? 2.2 : 1.7;
-              ctx.stroke();
-            } else {
-              ctx.fillStyle = isAggroSelf
-                ? 'rgba(239, 68, 68, 0.22)'
-                : isAggroOther
-                  ? 'rgba(249, 115, 22, 0.16)'
-                  : 'rgba(125, 211, 252, 0.08)';
-              ctx.fill();
-              // Dark contrast backing so ring pops cleanly on grass, stone, sand, and snow alike
-              ctx.strokeStyle = isAggroSelf
-                ? 'rgba(20, 6, 6, 0.52)'
-                : isAggroOther
-                  ? 'rgba(24, 12, 4, 0.45)'
-                  : 'rgba(10, 20, 32, 0.38)';
-              ctx.lineWidth = isAggroSelf ? 4.2 : isAggroOther ? 3.8 : 3.2;
-              ctx.stroke();
-              ctx.strokeStyle = isAggroSelf
-                ? 'rgba(239, 68, 68, 0.95)'
-                : isAggroOther
-                  ? 'rgba(249, 115, 22, 0.9)'
-                  : 'rgba(125, 211, 252, 0.68)';
-              ctx.lineWidth = isAggroSelf ? 2.4 : isAggroOther ? 2.1 : 1.7;
-              ctx.stroke();
+              ctx.save();
+              ctx.beginPath();
+              ctx.ellipse(ringCx, ringCy, ringR, ringR * 0.44, 0, 0, Math.PI * 2);
+              if (this.colorblindMode) {
+                ctx.fillStyle = isAggroSelf
+                  ? 'rgba(213, 94, 0, 0.16)'
+                  : isAggroOther
+                    ? 'rgba(0, 114, 178, 0.14)'
+                    : 'rgba(204, 214, 226, 0.04)';
+                ctx.fill();
+                ctx.strokeStyle = isAggroSelf
+                  ? 'rgba(230, 159, 0, 0.88)'
+                  : isAggroOther
+                    ? 'rgba(86, 180, 233, 0.82)'
+                    : 'rgba(204, 214, 226, 0.32)';
+                ctx.lineWidth = isAggroSelf ? 2.0 : isAggroOther ? 1.8 : 1.2;
+                ctx.stroke();
+              } else {
+                ctx.fillStyle = isAggroSelf
+                  ? 'rgba(239, 68, 68, 0.13)'
+                  : 'rgba(249, 115, 22, 0.10)';
+                ctx.fill();
+                ctx.strokeStyle = isAggroSelf
+                  ? 'rgba(239, 68, 68, 0.78)'
+                  : 'rgba(249, 115, 22, 0.72)';
+                ctx.lineWidth = isAggroSelf ? 1.9 : 1.6;
+                ctx.stroke();
+              }
+              ctx.restore();
             }
-            ctx.restore();
           }
 
           // Glowing amber Knight Provoke ring when taunted!
@@ -4102,30 +4190,36 @@ export class WorldRenderer {
             ctx.lineWidth = 2.2;
             ctx.setLineDash([4, 3]);
             ctx.beginPath();
-            ctx.ellipse(px + ts / 2, py + ts - 3, tr, tr * 0.48, 0, 0, Math.PI * 2);
+            ctx.ellipse(px + ts / 2, py + ts - 1, tr, tr * 0.45, 0, 0, Math.PI * 2);
             ctx.stroke();
             ctx.restore();
           }
           // Outer golden-ivory target selection ring (distinct from inner aggro status color!)
           if (isTargeted) {
-            const r = aggroBaseR + 5.5 + Math.sin(now / 150) * 1.5;
+            const r = aggroBaseR + 4.5 + Math.sin(now / 150) * 1.2;
             ctx.save();
             ctx.setLineDash([6, 4]);
             ctx.beginPath();
-            ctx.ellipse(px + ts / 2, py + ts - 3, r, r * 0.49, 0, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(18, 12, 6, 0.55)';
-            ctx.lineWidth = 3.8;
+            ctx.ellipse(px + ts / 2, py + ts - 1, r, r * 0.45, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(18, 12, 6, 0.48)';
+            ctx.lineWidth = 3.2;
             ctx.stroke();
             ctx.strokeStyle = '#fef08a';
-            ctx.lineWidth = 2.0;
+            ctx.lineWidth = 1.8;
             ctx.stroke();
             ctx.restore();
           }
           this.drawShadow(
             ctx,
-            px + ts / 2 + offsetX * 0.6,
-            py + ts - 2,
-            (mon.isWorldBoss ? ts * 0.56 : mon.isBoss ? ts * 0.45 : ts * 0.3) * shadowScale
+            px + ts / 2 + offsetX * 0.65,
+            py + ts - 1,
+            (mon.isWorldBoss
+              ? ts * 0.58
+              : mon.isBoss
+                ? ts * 0.48
+                : mon.sprite === 'slime'
+                  ? ts * 0.37
+                  : ts * 0.33) * shadowScale
           );
 
           // Speed lines trailing behind a charging boar or leaping slime!
@@ -4165,6 +4259,11 @@ export class WorldRenderer {
             ctx.drawImage(hitFlashImg, -drawW / 2, -drawH, drawW, drawH);
           }
           ctx.restore();
+
+          // Foreground grass blade overlap so grounded slimes & monsters sit physically IN the meadow grass!
+          if (!mon.isTrainingDummy && offsetY >= -1.5 && this.getTileAt(vp.x + 0.5, vp.y + 0.92) === 'grass') {
+            this.drawGrassFootTufts(ctx, anchorX, py + ts - 1, monSeed, mon.sprite === 'slime' ? 1.15 : 0.9);
+          }
 
           // Orbiting golden Stun / Stagger stars above head!
           if (isStunned || isStaggered) {
@@ -4600,20 +4699,22 @@ export class WorldRenderer {
         loco = { lastX: vp.x, lastY: vp.y, distAccum: 0, stepCount: 0, moving: false, lastTrailAt: 0 };
         this.locomotion.set(p.id, loco);
       }
-      const frameDist = Math.hypot(vp.x - loco.lastX, vp.y - loco.lastY);
+      const frameDx = vp.x - loco.lastX;
+      const frameDy = vp.y - loco.lastY;
+      const frameDist = Math.hypot(frameDx, frameDy);
       const speed = frameDist / Math.max(0.001, dtSec);
       const isMoving = speed > 0.2 || (isSelf && localStickMoving && frameDist > 0.002);
       loco.lastX = vp.x;
       loco.lastY = vp.y;
       loco.moving = isMoving;
 
-      const tileUnderfoot = this.getTileAt(vp.x + 0.5, vp.y + 0.5);
+      const tileUnderfoot = this.getTileAt(vp.x + 0.5, vp.y + 0.92);
       let walkFrameIdx = 0;
 
       if (isMoving) {
-        const prevPhase = Math.floor(loco.distAccum * 2.9);
+        const prevPhase = Math.floor(loco.distAccum * 3.25);
         loco.distAccum += frameDist;
-        const nextPhase = Math.floor(loco.distAccum * 2.9);
+        const nextPhase = Math.floor(loco.distAccum * 3.25);
         walkFrameIdx = nextPhase % 4;
 
         if (activeMount) {
@@ -4636,15 +4737,45 @@ export class WorldRenderer {
           }
         } else if (!isWizard && nextPhase > prevPhase && nextPhase % 2 === 0) {
           loco.stepCount += 1;
-          this.trails.push({
-            x: vp.x + 0.5 + (Math.random() - 0.5) * 0.18,
-            y: vp.y + 0.96,
-            vx: (Math.random() - 0.5) * 0.18,
-            vy: -0.1,
-            size: 2.8,
-            color: tileUnderfoot === 'grass' ? '#8fb376' : '#c9b79c',
+          // Stamp alternating left/right world-locked boot print or pressed grass mark directly onto the terrain!
+          const moveAng = frameDist > 0.0005 ? Math.atan2(frameDy, frameDx) : p.dir === 'left' ? Math.PI : 0;
+          const sideSign = loco.stepCount % 2 === 0 ? 1 : -1;
+          const perpX = -Math.sin(moveAng) * 0.11 * sideSign;
+          const perpY = Math.cos(moveAng) * 0.06 * sideSign;
+          const isGrassStep = tileUnderfoot === 'grass';
+          this.groundDecals.push({
+            x: vp.x + 0.5 + perpX,
+            y: vp.y + 0.94 + perpY,
+            kind: isGrassStep ? 'grass_step' : 'boot',
+            angle: moveAng,
+            color: isGrassStep
+              ? '#1b4720'
+              : tileUnderfoot === 'snow' || tileUnderfoot === 'ice'
+                ? '#7896b8'
+                : tileUnderfoot === 'stone' || tileUnderfoot === 'floor_crypt' || tileUnderfoot === 'floor_sanctum'
+                  ? '#2e2a26'
+                  : '#3a2515',
+            rx: isGrassStep ? 3.0 : 2.4,
+            ry: isGrassStep ? 1.8 : 1.4,
             createdAt: now,
-            durationMs: 320
+            durationMs: isGrassStep ? 2200 : 2800
+          });
+          if (this.groundDecals.length > 180) {
+            this.groundDecals.splice(0, this.groundDecals.length - 180);
+          }
+
+          // Kick up a crisp pixel heel dust / grass speck behind the planted boot!
+          const backVx = -Math.cos(moveAng) * 0.28 + (Math.random() - 0.5) * 0.14;
+          const backVy = -Math.sin(moveAng) * 0.18 - 0.14;
+          this.trails.push({
+            x: vp.x + 0.5 + perpX - Math.cos(moveAng) * 0.12,
+            y: vp.y + 0.95 + perpY,
+            vx: backVx,
+            vy: backVy,
+            size: 2.3,
+            color: isGrassStep ? '#86bf6b' : tileUnderfoot === 'snow' ? '#e2f1ff' : '#c9b392',
+            createdAt: now,
+            durationMs: 280
           });
           if (isSelf) {
             audio.playFootstep(tileUnderfoot, loco.stepCount);
@@ -4707,10 +4838,17 @@ export class WorldRenderer {
       const cosmeticLook = isSelf ? (this.self.cosmetics ?? p.cosmetics) : p.cosmetics;
       const sprite = getCharacterSprite(p.classId, pose, equippedLook, cosmeticLook);
 
+      // Subtle grounded heel-plant weight settle (1.5px down on stride plant vs passing frame) so walking carries real gravity!
+      const walkWeightY =
+        !isWizard && !activeMount && isMoving && !actionVisual && !isAttackAnim && !isBlocking
+          ? walkFrameIdx % 2 === 0
+            ? 1.5
+            : 0
+          : 0;
       const drawY =
         (isWizard
           ? py - 8 - Math.sin(now / 280 + vp.x) * 2.6 - (isMoving ? 1.8 : 0)
-          : py) + (actionVisual?.offY ?? 0);
+          : py + walkWeightY) + (actionVisual?.offY ?? 0);
 
       // Track player idle duration for companion idle sit / nap pose
       let idleTrack = this.playerIdleState.get(p.id);
@@ -5302,8 +5440,8 @@ export class WorldRenderer {
             ctx.ellipse(px + ts / 2, py + ts - 2, shadowRx + 4, (shadowRx + 4) * 0.4, 0, 0, Math.PI * 2);
             ctx.stroke();
           } else {
-            const leapShadowScale = actionVisual?.pose === 'bonk_leap' ? 0.22 : 0.34;
-            this.drawShadow(ctx, px + ts / 2, py + ts - 2, ts * leapShadowScale);
+            const leapShadowScale = actionVisual?.pose === 'bonk_leap' ? 0.22 : 0.36;
+            this.drawShadow(ctx, px + ts / 2, py + ts - 1, ts * leapShadowScale);
           }
 
           // Sleek directional aim chevron around self's ground ring (stays clear of the 1.5x hero's boots & blade)
@@ -5341,14 +5479,15 @@ export class WorldRenderer {
             ctx.strokeStyle = p.weaponUpgrade >= 8 ? 'rgba(255, 213, 79, 0.85)' : 'rgba(130, 215, 255, 0.65)';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.ellipse(px + ts / 2, py + ts - 2, auraR, auraR * 0.42, 0, 0, Math.PI * 2);
+            ctx.ellipse(px + ts / 2, py + ts - 1, auraR, auraR * 0.42, 0, 0, Math.PI * 2);
             ctx.stroke();
           }
 
           // Exact 1.5x draw scale locks our 48x48 hero pixels 1:1 with Lutik's 32x32 world tiles & monsters!
+          // Soles sit flush on py + ts * 0.975 directly inside the contact shadow core so boots never look floating!
           const spriteDrawSize = Math.round(ts * 1.5);
           const heroCenterY = Math.round(drawY + ts * 0.34);
-          const heroSpriteTopY = Math.round(drawY + ts * 0.94 - spriteDrawSize * (43.5 / 48));
+          const heroSpriteTopY = Math.round(drawY + ts * 0.975 - spriteDrawSize * (43.5 / 48));
 
           if (p.shieldHp > 0) {
             ctx.strokeStyle = 'rgba(115, 179, 255, 0.85)';
@@ -5449,6 +5588,11 @@ export class WorldRenderer {
             }
           }
           ctx.restore();
+
+          // Foreground grass blade overlap so grounded heroes stand physically IN meadow grass!
+          if (!activeMount && !isWizard && tileUnderfoot === 'grass' && actionVisual?.pose !== 'bonk_leap') {
+            this.drawGrassFootTufts(ctx, px + ts / 2, py + ts - 1, Math.floor(vp.x * 3 + vp.y * 5), 0.95);
+          }
 
           // Hero-attached choreography overlays for Circle, Focus, and Mage Channel!
           if (actionVisual?.overlay) {
@@ -6865,10 +7009,43 @@ export class WorldRenderer {
   }
 
   private drawShadow(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number): void {
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    // 2-layer 2D RPG contact shadow: soft ambient ground occlusion + tight dark contact core right under soles/base!
+    ctx.fillStyle = 'rgba(12, 16, 10, 0.28)';
     ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, rx * 0.42, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, rx * 1.12, rx * 0.44, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.fillStyle = 'rgba(10, 14, 8, 0.46)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - 0.5, rx * 0.78, rx * 0.29, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /**
+   * Draws 3 tiny foreground pixel grass blades brushing the very bottom edge of boots or a crawling slime's base
+   * when standing on meadow grass, visually embedding entities IN the terrain instead of pasted on top of it!
+   */
+  private drawGrassFootTufts(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    groundY: number,
+    seed: number,
+    widthScale = 1
+  ): void {
+    const pxU = Math.max(1.5, Math.round(this.tileSize / 24));
+    const spread = Math.round(this.tileSize * 0.24 * widthScale);
+    const offsets = [-spread, Math.round(((Math.sin(seed * 2.1) * 0.5) * spread)), spread];
+    ctx.save();
+    for (let i = 0; i < offsets.length; i++) {
+      const bx = Math.round(cx + offsets[i]);
+      const by = Math.round(groundY - pxU * 0.5 + (i === 1 ? pxU * 0.5 : 0));
+      const h = i === 1 ? pxU * 2.5 : pxU * 2;
+      ctx.fillStyle = '#255c24';
+      ctx.fillRect(bx, by - h, pxU, h);
+      ctx.fillStyle = '#4e9e42';
+      ctx.fillRect(bx + (i === 0 ? -pxU * 0.5 : pxU * 0.5), by - h - pxU * 0.5, pxU, pxU * 1.4);
+    }
+    ctx.restore();
   }
 
   /**
