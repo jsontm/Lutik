@@ -666,6 +666,7 @@ interface ServerPlayer {
   lastTickSkillsSig?: string;
   lastTickProgressSig?: string;
   recentDamageHits: DeathRecapHit[];
+  lastContactDamageAt: number;
 }
 
 export const MAX_INVENTORY_SIZE = 32;
@@ -1252,7 +1253,8 @@ export class GameWorld {
       lastMountWarnAt: 0,
       lastEmoteAt: 0,
       dirtySave: false,
-      recentDamageHits: []
+      recentDamageHits: [],
+      lastContactDamageAt: 0
     };
     this.players.set(state.id, sp);
 
@@ -4313,13 +4315,6 @@ export class GameWorld {
       mon.movePath.length = 0;
       mon.hitStutterUntil = Math.max(mon.hitStutterUntil ?? 0, nowMs + stutterMs);
       appliedPushDist = pushDist;
-
-      // Gently check enemy's next swing cadence when not already mid-windup so rhythmic spacing holds them back
-      if (!mon.meleeWindupUntil && !mon.chargeState) {
-        const hasteFactor = mon.affixes?.includes('haste') ? 0.68 : 1;
-        const effAtkCooldown = Math.max(450, Math.round((tpl?.attackCooldownMs ?? 1500) * hasteFactor));
-        mon.lastAttackAt = Math.max(mon.lastAttackAt, nowMs - Math.max(0, effAtkCooldown - 140));
-      }
     }
 
     // High-Damage Crit STUN! & Big-Crit Stagger:
@@ -16272,6 +16267,48 @@ export class GameWorld {
         continue;
       }
 
+      // Monster Body-Touch Contact Damage: physically bumping into or letting a live combat monster touch you deals contact damage
+      // (rewards spacing & Knight knockback; respects invulnerability, Shield Block/Parry, and skips stunned/staggered/stuttered/recovering/winding-up mobs!)
+      if (
+        !zone.map.isSafeZone &&
+        zone.id !== TUTORIAL_ISLAND_ZONE_ID &&
+        !mon.isTrainingDummy &&
+        !mon.isTreasureGoblin &&
+        mon.hp > 0 &&
+        !mon.meleeWindupUntil &&
+        nowMs >= (mon.staggeredUntil ?? 0) &&
+        nowMs >= (mon.hitStutterUntil ?? 0) &&
+        nowMs >= (mon.recoverUntil ?? 0) &&
+        nowMs - mon.lastAttackAt >= 650
+      ) {
+        const contactAtk = Math.max(1, Math.round(scaledBaseAtk * (tpl.contactDamageMult ?? 0.62)));
+        for (const sp of aliveZonePlayers) {
+          if (nowMs - sp.lastContactDamageAt < 1150) continue;
+          const cdx = sp.state.x - mon.x;
+          const cdy = sp.state.y - mon.y;
+          const cDist = Math.hypot(cdx, cdy);
+          if (cDist <= 0.58) {
+            sp.lastContactDamageAt = nowMs;
+            if (!mon.targetPlayerId) {
+              this.addMonsterThreat(mon, sp, 1, nowMs, zone);
+            }
+            this.applyMonsterHitToPlayer(mon, contactAtk, sp, zone, nowMs, false, 'melee');
+            // Solid physical contact: non-boss monsters gently rebound off the hero's boots so sprites don't stack
+            // and Knights stay planted & solid instead of getting bulldozed across the room!
+            if (!mon.isBoss && !mon.isWorldBoss && mon.hp > 0) {
+              const bumpLen = Math.max(0.001, cDist);
+              const mx = cDist > 0.001 ? -cdx / bumpLen : sp.state.dir === 'left' ? -1 : 1;
+              const my = cDist > 0.001 ? -cdy / bumpLen : 0;
+              const bounced = moveContinuous(zone.map, mon.x, mon.y, mx, my, 1, 0.22);
+              mon.x = bounced.x;
+              mon.y = bounced.y;
+              mon.movePath.length = 0;
+              mon.hitStutterUntil = Math.max(mon.hitStutterUntil ?? 0, nowMs + 260);
+            }
+          }
+        }
+      }
+
       const hadTargetBefore = Boolean(mon.targetPlayerId);
       // Prune only players who exited the zone or died (aggro persists anywhere within the same zone!)
       for (const pid of Array.from(mon.threatTable.keys())) {
@@ -16588,11 +16625,22 @@ export class GameWorld {
       const holdsPosition = Boolean(tpl.projectile && !mon.isBoss && mon.rangedHoldGround);
       const approachLimit =
         tpl.preferredRange ??
-        (!tpl.projectile
-          ? tpl.stancePauseMs
-            ? Math.min(tpl.attackRange * 0.88, 1.32)
-            : Math.min(tpl.attackRange * 0.78, 1.25)
-          : Math.max(2.6, tpl.attackRange - 0.5));
+        (!tpl.projectile ? 0.45 : Math.max(2.6, tpl.attackRange - 0.5));
+
+      // Track first-entry Battle Stance cleanly without resetting on micro-steps or Knight knockback!
+      if (tpl.stancePauseMs) {
+        if (dist > tpl.attackRange + 0.75) {
+          mon.stanceEnteredAt = undefined;
+        } else if (dist <= tpl.attackRange && mon.stanceEnteredAt === undefined) {
+          mon.stanceEnteredAt = nowMs;
+        }
+      }
+      const inOpeningStancePause = Boolean(
+        tpl.stancePauseMs &&
+          mon.stanceEnteredAt !== undefined &&
+          nowMs - mon.stanceEnteredAt < tpl.stancePauseMs
+      );
+
       if (holdsPosition) {
         // Ranged monster decided not to approach — holds its spot and faces the target to fire!
         mon.dir = this.directionToward(mon.x, mon.y, targetSp.state.x, targetSp.state.y);
@@ -16601,9 +16649,13 @@ export class GameWorld {
       } else if (isStaggered || isHitStuttered) {
         // Checked / staggered by a solid Knight blow or crit — stops forward advance briefly!
         mon.movePath.length = 0;
+      } else if (inOpeningStancePause) {
+        // Brief first-contact Battle Stance beat facing the hero before lunging!
+        mon.dir = this.directionToward(mon.x, mon.y, targetSp.state.x, targetSp.state.y);
+        mon.movePath.length = 0;
+        mon.combatStance = 'ready';
       } else if (dist > approachLimit) {
-        mon.combatStance = 'approach';
-        mon.stanceEnteredAt = undefined;
+        mon.combatStance = dist <= tpl.attackRange ? 'ready' : 'approach';
         // Gentle pack separation so groups of melee monsters fan out around you instead of stacking on 1 pixel
         let repulseX = 0;
         let repulseY = 0;
@@ -16643,27 +16695,20 @@ export class GameWorld {
           }
         );
       } else {
-        // Inside melee engagement range: plant squarely in Battle Stance facing the hero!
+        // Right against hero — squared up in Battle Stance!
         mon.dir = this.directionToward(mon.x, mon.y, targetSp.state.x, targetSp.state.y);
         mon.movePath.length = 0;
         mon.combatStance = 'ready';
-        if (!mon.stanceEnteredAt) {
-          mon.stanceEnteredAt = nowMs;
-        }
       }
 
       const postMoveDist = Math.hypot(mon.x - targetSp.state.x, mon.y - targetSp.state.y);
-      const stanceReady =
-        !tpl.stancePauseMs ||
-        (mon.stanceEnteredAt !== undefined && nowMs - mon.stanceEnteredAt >= tpl.stancePauseMs);
-      if (
-        tpl.stancePauseMs &&
-        postMoveDist <= tpl.attackRange &&
-        mon.stanceEnteredAt === undefined
-      ) {
+      if (tpl.stancePauseMs && postMoveDist <= tpl.attackRange && mon.stanceEnteredAt === undefined) {
         mon.stanceEnteredAt = nowMs;
         mon.combatStance = 'ready';
       }
+      const stanceReady =
+        !tpl.stancePauseMs ||
+        (mon.stanceEnteredAt !== undefined && nowMs - mon.stanceEnteredAt >= tpl.stancePauseMs);
       if (
         !isStaggered &&
         stanceReady &&

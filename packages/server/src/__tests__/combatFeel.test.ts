@@ -287,46 +287,89 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
     // 2. Enters Battle Stance ('ready') before winding up -> telegraphed Goo Lunge -> stepping out yields DODGED! + committed recovery turn!
     slime.x = 10;
     slime.y = 9;
-    knight.x = 8.9; // 1.1 tiles away (inside stance/melee range)
+    knight.x = 8.55; // 1.45 tiles away (inside 1.65 attackRange — verifies stance pause NEVER infinitely resets!)
     knight.y = 9;
     slime.lastAttackAt = 0;
     slime.stanceEnteredAt = undefined;
     world.tick(2000);
-    // On first tick inside combat distance, slime takes Battle Stance before starting windup!
+    // On first tick inside combat distance, slime takes Battle Stance briefly before starting windup!
     expect(slime.combatStance).toBe('ready');
     expect(slime.meleeWindupUntil).toBeUndefined();
 
-    // After stancePauseMs (420ms), slime begins its telegraphed 600ms Goo Lunge windup!
-    world.tick(2500);
-    expect((slime.meleeWindupUntil ?? 0) > 2500).toBe(true);
+    // After stancePauseMs (240ms), slime reliably begins its telegraphed 560ms Goo Lunge windup!
+    world.tick(2150);
+    world.tick(2300);
+    expect((slime.meleeWindupUntil ?? 0) > 2300).toBe(true);
 
-    // Step away cleanly before the 600ms windup snaps -> DODGED! + committed recovery beat!
+    // Step away cleanly before the 560ms windup snaps -> DODGED! + committed recovery beat!
     const hpBeforeDodge = knight.hp;
     knight.x = 6.5;
-    world.tick(3150);
+    world.tick(2950);
     expect(knight.hp).toBe(hpBeforeDodge);
     expect(getLatestEffects(msgs).some((e) => e.kind === 'dodge' && e.text === 'DODGED!')).toBe(true);
-    expect((slime.recoverUntil ?? 0) > 3150).toBe(true);
+    expect((slime.recoverUntil ?? 0) > 2950).toBe(true);
     expect(slime.combatStance).toBe('recover');
 
-    // 3. Knight Shield-Block Parry on a live close-range Goo Lunge -> triggers PARRY! + 950ms STAGGER!
+    // 3. Body-Touch Contact Damage: letting a live slime physically touch your boots (<= 0.58 tiles) deals touch damage while hero stays planted and slime gently rebounds off boots!
+    slime.x = 10;
+    slime.y = 9;
+    slime.recoverUntil = undefined;
+    slime.staggeredUntil = 0;
+    slime.lastAttackAt = 3200; // attack on cooldown (>= 650ms ago, < 2150ms cd) — tests pure body-touch contact damage!
+    knight.x = 9.55; // 0.45 tiles away (touching!)
+    knight.y = 9;
+    const hpBeforeTouch = knight.hp;
+    const heroXBeforeTouch = knight.x;
+    const slimeXBeforeTouch = slime.x;
+    world.tick(4200);
+    expect(knight.hp).toBeLessThan(hpBeforeTouch);
+    expect(knight.x).toBe(heroXBeforeTouch); // Hero stays grounded & solid (never bulldozed across the room!)
+    expect(slime.x).toBeGreaterThan(slimeXBeforeTouch + 0.1); // Slime rebounds gently off hero's boots!
+
+    // 3b. Active Knight Trading Regression Check: even after taking a Knight sword hit (knockback + stutter),
+    // the Emerald Slime still reliably winds up its 1 Goo Lunge instead of stalling out!
+    slime.x = 10;
+    slime.y = 9;
+    slime.hp = 9999; // keep alive for trading check
+    slime.lastAttackAt = 3200;
+    slime.stanceEnteredAt = 4000;
+    slime.meleeWindupUntil = undefined;
+    slime.recoverUntil = undefined;
+    slime.staggeredUntil = 0;
+    knight.x = 8.9; // 1.1 tiles away — in Knight melee reach
+    knight.y = 9;
+    knight.dir = 'right';
+    world.handleMessage(knight.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, 5500);
+    world.tick(5550);
+    world.handleMessage(knight.id, { type: 'attack_release' }, 5600);
+    let sawLungeAfterKnightHit = false;
+    for (let t = 5700; t <= 7200; t += 150) {
+      world.tick(t);
+      if ((slime.meleeWindupUntil ?? 0) > t) {
+        sawLungeAfterKnightHit = true;
+        break;
+      }
+    }
+    expect(sawLungeAfterKnightHit).toBe(true);
+
+    // 4. Knight Shield-Block Parry on a live close-range Goo Lunge -> triggers PARRY! + 950ms STAGGER!
     msgs.length = 0;
     slime.x = 10;
     slime.y = 9;
     slime.recoverUntil = undefined;
-    slime.stanceEnteredAt = 4000;
+    slime.stanceEnteredAt = 5000;
     knight.x = 8.9;
     knight.y = 9;
     slime.lastAttackAt = 0;
-    world.tick(5000); // starts melee windup (ends at 5600)
-    expect((slime.meleeWindupUntil ?? 0) > 5000).toBe(true);
+    world.tick(6000); // starts melee windup (ends at 6560)
+    expect((slime.meleeWindupUntil ?? 0) > 6000).toBe(true);
     // Knight raises Shield Block right before impact!
-    world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_shield_block' }, 5300);
-    world.tick(5650);
+    world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_shield_block' }, 6300);
+    world.tick(6620);
     const parryFx = getLatestEffects(msgs);
     expect(parryFx.some((e) => e.kind === 'block' && e.text === 'PARRY!')).toBe(true);
     expect(parryFx.some((e) => e.text === 'STAGGER!')).toBe(true);
-    expect((slime.staggeredUntil ?? 0) >= 6500).toBe(true);
+    expect((slime.staggeredUntil ?? 0) >= 7500).toBe(true);
   });
 
   it('pushes and briefly stutters enemies back on Knight melee hits, and attaches a full STUN! on high-damage crits', async () => {

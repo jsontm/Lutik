@@ -73,6 +73,7 @@ export interface MonsterTemplate {
   attackRecoverMs?: number; // committed post-attack recovery stance beat (creates a true back-and-forth trading sequence!)
   chargeRecoverMs?: number; // committed recovery beat after a charge/pounce lands (punish window!)
   crawlPulse?: boolean; // modulates world movement gently along a gooey inchworm crawl wave (e.g. slimes!)
+  contactDamageMult?: number; // body-touch contact damage multiplier (defaults to 0.62 when monster physically touches player)
   projectile?: EnemyProjectileSpec;
   charge?: EnemyChargeSpec;
   slam?: EnemySlamSpec;
@@ -183,10 +184,10 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     maxHp: 210,
     attack: 19,
     defense: 4,
-    attackRange: 1.5,
-    attackCooldownMs: 2250,
+    attackRange: 1.65,
+    attackCooldownMs: 2150,
     moveIntervalMs: 1840,
-    walkSpeed: 1.08,
+    walkSpeed: 1.18,
     aggroRange: 3.5,
     xpReward: 28,
     goldMin: 4,
@@ -196,11 +197,12 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     sprite: 'slime',
     combatRole: 'Crawling Meadow Slime',
     meleeColor: '#7be888',
-    meleeWindupMs: 600,
-    meleeStrikeRadius: 1.65,
-    stancePauseMs: 420,
-    attackRecoverMs: 780,
+    meleeWindupMs: 560,
+    meleeStrikeRadius: 1.8,
+    stancePauseMs: 240,
+    attackRecoverMs: 620,
     crawlPulse: true,
+    contactDamageMult: 0.62,
     drops: [
       { templateId: 'health_potion', chance: 0.16 },
       { templateId: 'starlight_stone', chance: 0.12 },
