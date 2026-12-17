@@ -304,27 +304,96 @@ class RetroAudio {
     }
   }
 
-  playSwordSwing(spatial?: SpatialCoords): void {
-    if (!this.canPlay('swing', 50)) return;
+  playSwordSwing(
+    spatial?: SpatialCoords,
+    variant: 'swipe_l' | 'swipe_r' | 'poke' | 'cleave' | 'bonk' | 'circle' | 'focus' = 'swipe_l'
+  ): void {
+    if (!this.canPlay(`swing_${variant}`, 45)) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
     const { pan, atten } = computeSpatialMix(spatial);
     const now = ctx.currentTime;
+
+    if (variant === 'circle') {
+      // Sacred sword salute shimmer + resonant stone plunge chime!
+      this.beepAt(523, 0.14, 'triangle', 0.055 * atten, 784, 0, spatial);
+      this.beepAt(784, 0.18, 'sine', 0.05 * atten, 1046, 0.09, spatial);
+      this.beepAt(150, 0.14, 'triangle', 0.065 * atten, 65, 0.14, spatial);
+      return;
+    }
+
+    if (variant === 'focus') {
+      // Taut archer breath-in + crystalline lock-in ring!
+      this.beepAt(420, 0.12, 'sine', 0.045 * atten, 880, 0, spatial);
+      this.beepAt(1180, 0.1, 'triangle', 0.035 * atten, 1480, 0.08, spatial);
+      return;
+    }
+
+    if (variant === 'bonk') {
+      // High leap whoosh -> heavy comic ground slam!
+      this.beepAt(260, 0.1, 'triangle', 0.045 * atten, 480, 0, spatial);
+      this.beepAt(185, 0.14, 'sawtooth', 0.065 * atten, 56, 0.11, spatial);
+      this.beepAt(420, 0.07, 'square', 0.035 * atten, 240, 0.12, spatial);
+      return;
+    }
+
     const noise = ctx.createBufferSource();
     noise.buffer = this.getNoiseBuffer(ctx);
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(this.jitter(1600), now);
-    filter.frequency.exponentialRampToValueAtTime(520, now + 0.08);
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(Math.max(0.002, 0.055 * atten), now);
+
+    if (variant === 'cleave') {
+      // Heavy 360-degree double-whoosh + bright golden steel ring!
+      filter.frequency.setValueAtTime(this.jitter(2200), now);
+      filter.frequency.exponentialRampToValueAtTime(340, now + 0.16);
+      gain.gain.setValueAtTime(Math.max(0.002, 0.075 * atten), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.getOutputNode(ctx, pan));
+      noise.start(now);
+      noise.stop(now + 0.18);
+      this.beepAt(this.jitter(520), 0.11, 'triangle', 0.05 * atten, 240, 0, spatial);
+      this.beepAt(this.jitter(820), 0.12, 'sine', 0.04 * atten, 1080, 0.05, spatial);
+      return;
+    }
+
+    if (variant === 'poke') {
+      // Razor piercing whistle + weighty thrust punch!
+      filter.frequency.setValueAtTime(this.jitter(2500), now);
+      filter.frequency.exponentialRampToValueAtTime(920, now + 0.075);
+      gain.gain.setValueAtTime(Math.max(0.002, 0.068 * atten), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.getOutputNode(ctx, pan));
+      noise.start(now);
+      noise.stop(now + 0.09);
+      this.beepAt(this.jitter(260), 0.09, 'sawtooth', 0.052 * atten, 115, 0, spatial);
+      this.beepAt(this.jitter(960), 0.05, 'triangle', 0.032 * atten, 620, 0.02, spatial);
+      return;
+    }
+
+    const isBackhand = variant === 'swipe_r';
+    filter.frequency.setValueAtTime(this.jitter(isBackhand ? 2050 : 1550), now);
+    filter.frequency.exponentialRampToValueAtTime(isBackhand ? 700 : 460, now + 0.08);
+    gain.gain.setValueAtTime(Math.max(0.002, 0.06 * atten), now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
     noise.connect(filter);
     filter.connect(gain);
     gain.connect(this.getOutputNode(ctx, pan));
     noise.start(now);
     noise.stop(now + 0.09);
-    this.beepAt(this.jitter(360), 0.07, 'triangle', 0.04, 180, 0, spatial);
+    this.beepAt(
+      this.jitter(isBackhand ? 430 : 320),
+      0.07,
+      'triangle',
+      0.044 * atten,
+      isBackhand ? 225 : 155,
+      0,
+      spatial
+    );
   }
 
   playBowShot(spatial?: SpatialCoords): void {

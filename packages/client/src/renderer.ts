@@ -191,11 +191,11 @@ function resolveCombatActionVisual(
 }
 
 /**
- * Draws a razor-sharp tapered crescent blade smear (thick cutting edge at the leading tip,
- * tapering cleanly to a fine point at the tail) so sword slashes feel attached to the blade
- * instead of floating as uniform smooth vector lines.
+ * Draws a hand-crafted stepped pixel-art crescent blade smear snapped to Lutik's
+ * world pixel size (zero smooth vector lines!) with a rich body fill, razor-bright
+ * leading edge, and sharp tapered pixel tips.
  */
-function drawTaperedSlashArc(
+function drawPixelSlashArc(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
@@ -204,56 +204,86 @@ function drawTaperedSlashArc(
   tailAng: number,
   headAng: number,
   bodyColor: string,
-  edgeColor: string
+  edgeColor: string,
+  pxUnit: number,
+  rimColor?: string
 ): void {
-  const steps = 16;
   const span = headAng - tailAng;
-  if (Math.abs(span) < 0.04) return;
+  if (Math.abs(span) < 0.05) return;
+  const p = Math.max(2, Math.round(pxUnit));
+  const arcLen = Math.abs(span) * outerR;
+  const steps = Math.max(10, Math.min(44, Math.ceil(arcLen / (p * 0.85))));
 
-  ctx.beginPath();
-  // Outer leading rim (from tail -> head)
+  const snap = (v: number) => Math.round(v / p) * p;
+
+  // Optional subtle warm dark trailing accent along leading crest so the blade pops on bright stone too
+  if (rimColor) {
+    ctx.fillStyle = rimColor;
+    for (let i = Math.floor(steps * 0.25); i <= steps; i++) {
+      const u = i / steps;
+      const ang = tailAng + span * u;
+      const rx = snap(cx + Math.cos(ang) * (outerR + p * 0.85));
+      const ry = snap(cy + Math.sin(ang) * (outerR + p * 0.85));
+      ctx.fillRect(rx, ry, p, p);
+    }
+  }
+
+  // Stepped pixel crescent body (fullest belly near u=0.72, tapering cleanly to 1-pixel points at both ends)
+  ctx.fillStyle = bodyColor;
   for (let i = 0; i <= steps; i++) {
     const u = i / steps;
     const ang = tailAng + span * u;
-    const x = cx + Math.cos(ang) * outerR;
-    const y = cy + Math.sin(ang) * outerR;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
+    const taper = Math.sin(Math.pow(u, 0.7) * Math.PI);
+    const thickPx = Math.max(1, Math.round((maxThickness * taper) / p));
+    const cos = Math.cos(ang);
+    const sin = Math.sin(ang);
+    for (let d = 0; d < thickPx; d++) {
+      const r = Math.max(4, outerR - d * p);
+      ctx.fillRect(snap(cx + cos * r), snap(cy + sin * r), p, p);
+    }
   }
-  // Inner tapered edge (from head -> tail): sharp tip at head (u=1), fullest blade belly around u=0.72, razor point at tail (u=0)
-  for (let i = steps; i >= 0; i--) {
-    const u = i / steps;
-    const ang = tailAng + span * u;
-    const taper = Math.sin(Math.pow(u, 0.72) * Math.PI);
-    const r = Math.max(4, outerR - maxThickness * taper);
-    ctx.lineTo(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r);
-  }
-  ctx.closePath();
-  ctx.fillStyle = bodyColor;
-  ctx.fill();
 
-  // Crisp bright cutting highlight hugging the leading outer 65% of the blade sweep
-  ctx.beginPath();
-  const hiStart = Math.floor(steps * 0.25);
+  // Blazing bright leading cutting edge hugging the outer 68% of the blade sweep
+  ctx.fillStyle = edgeColor;
+  const hiStart = Math.floor(steps * 0.28);
   for (let i = hiStart; i <= steps; i++) {
     const u = i / steps;
+    const localU = (u - 0.28) / 0.72;
     const ang = tailAng + span * u;
-    const x = cx + Math.cos(ang) * (outerR + 0.6);
-    const y = cy + Math.sin(ang) * (outerR + 0.6);
-    if (i === hiStart) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
+    const hiThick = Math.max(1, Math.round((maxThickness * 0.34 * Math.sin(Math.pow(Math.max(0, localU), 0.72) * Math.PI)) / p));
+    const cos = Math.cos(ang);
+    const sin = Math.sin(ang);
+    for (let d = 0; d < hiThick; d++) {
+      const r = Math.max(4, outerR - d * p);
+      ctx.fillRect(snap(cx + cos * r), snap(cy + sin * r), p, p);
+    }
   }
-  for (let i = steps; i >= hiStart; i--) {
-    const u = i / steps;
-    const localU = (u - 0.25) / 0.75;
-    const ang = tailAng + span * u;
-    const hiThick = Math.max(1.5, maxThickness * 0.34) * Math.sin(Math.pow(Math.max(0, localU), 0.75) * Math.PI);
-    const r = Math.max(4, outerR - hiThick);
-    ctx.lineTo(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r);
+}
+
+/**
+ * Draws a crisp pixel-snapped shockwave / rune ring (optional ellipse squash for grounded 2.5D perspective).
+ */
+function drawPixelRing(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  color: string,
+  pxUnit: number,
+  squashY = 1,
+  thicknessLayers = 1
+): void {
+  const p = Math.max(2, Math.round(pxUnit));
+  const snap = (v: number) => Math.round(v / p) * p;
+  const steps = Math.max(16, Math.min(64, Math.ceil((Math.PI * 2 * radius) / (p * 1.15))));
+  ctx.fillStyle = color;
+  for (let layer = 0; layer < thicknessLayers; layer++) {
+    const r = Math.max(2, radius - layer * p);
+    for (let i = 0; i < steps; i++) {
+      const ang = (i / steps) * Math.PI * 2;
+      ctx.fillRect(snap(cx + Math.cos(ang) * r), snap(cy + Math.sin(ang) * r * squashY), p, p);
+    }
   }
-  ctx.closePath();
-  ctx.fillStyle = edgeColor;
-  ctx.fill();
 }
 
 interface VisualPos {
@@ -383,6 +413,8 @@ export class WorldRenderer {
   private shakeAmp = 0;
   private shakeUntil = 0;
   private shakeDuration = 1;
+  private hitstopUntil = 0;
+  private hitstopFrozenServerNow = 0;
   private dummyHits: Array<{ amount: number; at: number; isCrit?: boolean }> = [];
   private dummyPeak = 0;
   private dummyLastHitAt = 0;
@@ -488,9 +520,15 @@ export class WorldRenderer {
   setSnapshot(self: PlayerState, snapshot: ZoneSnapshot): void {
     // Trigger synced auto-attack SFX whenever our character fires a new auto-attack
     if (this.lastSelfAttackAt >= 0 && self.lastAttackAt > this.lastSelfAttackAt) {
-      if (self.classId === 'knight' || getEquippedSkillingTool(self)) audio.playSwordSwing();
-      else if (self.classId === 'wizard') audio.playFireballShot();
-      else audio.playBowShot();
+      if (self.classId === 'knight' || getEquippedSkillingTool(self)) {
+        const ak = self.combatAction?.kind;
+        const swingVariant = ak === 'swipe_r' ? 'swipe_r' : ak === 'poke' ? 'poke' : 'swipe_l';
+        audio.playSwordSwing(undefined, swingVariant);
+      } else if (self.classId === 'wizard') {
+        audio.playFireballShot();
+      } else {
+        audio.playBowShot();
+      }
     }
     this.lastSelfAttackAt = self.lastAttackAt;
 
@@ -816,15 +854,15 @@ export class WorldRenderer {
       const delayMs =
         !isClassicForSource && ev.kind === 'slash'
           ? ev.actionKind === 'bonk'
-            ? 125
+            ? 120
             : ev.actionKind === 'poke'
-              ? 78
+              ? 64
               : ev.actionKind === 'swipe_l' || ev.actionKind === 'bash'
-                ? 68
+                ? 46
                 : ev.actionKind === 'swipe_r'
-                  ? 62
+                  ? 42
                   : ev.actionKind === 'cleave'
-                    ? 58
+                    ? 46
                     : 0
           : 0;
       this.effects.push({ ...ev, createdAt: now, durationMs, delayMs });
@@ -832,73 +870,130 @@ export class WorldRenderer {
         this.effects.splice(0, this.effects.length - 120);
       }
 
-      // Tactile combat hit feel: micro camera shake + crisp spark burst on Crits & heavy impacts!
+      const isSelfSource = Boolean(this.self && ev.sourcePlayerId === this.self.id);
+
+      // Tactile combat hit feel: boot lunge dust, micro-hitstop, camera thump & directional pixel sparks!
       if (ev.kind === 'crit') {
         this.triggerCameraShake(3.2, 130);
-        for (let i = 0; i < 6; i++) {
-          const ang = (Math.PI * 2 * i) / 6 + Math.random() * 0.4;
-          const spd = 0.7 + Math.random() * 0.9;
+        if (weightySelf && isSelfSource && this.snapshot) {
+          this.hitstopFrozenServerNow =
+            this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
+          this.hitstopUntil = Math.max(this.hitstopUntil, now + 52);
+        }
+        for (let i = 0; i < 7; i++) {
+          const ang = (Math.PI * 2 * i) / 7 + Math.random() * 0.4;
+          const spd = 0.85 + Math.random() * 1.05;
           this.trails.push({
             x: ev.toX + 0.5,
-            y: ev.toY + 0.45,
+            y: ev.toY + 0.42,
             vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd - 0.35,
-            size: 2.8,
+            vy: Math.sin(ang) * spd - 0.38,
+            size: 3.0,
             color: i % 2 === 0 ? '#fff3b0' : '#ff9800',
             createdAt: now,
             durationMs: 280
           });
         }
-        if (this.trails.length > 160) {
-          this.trails.splice(0, this.trails.length - 160);
+      } else if (weightySelf && ev.kind === 'damage' && ev.text && !ev.text.startsWith('-') && this.self?.classId === 'knight') {
+        // Every single melee connect (even on a Lv.1 Slime!) gets crisp micro-hitstop & directional cut sparks!
+        const distFromSelf = Math.hypot(ev.toX - this.self.x, ev.toY - this.self.y);
+        if (distFromSelf <= 2.6 && this.snapshot) {
+          const isHeavy = this.self.combatAction?.kind === 'poke' || this.self.combatAction?.kind === 'bonk' || this.self.combatAction?.kind === 'cleave';
+          this.hitstopFrozenServerNow =
+            this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
+          this.hitstopUntil = Math.max(this.hitstopUntil, now + (isHeavy ? 48 : 30));
+          this.triggerCameraShake(isHeavy ? 2.4 : 1.35, isHeavy ? 105 : 70);
+          const cutAng = Math.atan2(ev.toY - this.self.y, ev.toX - this.self.x);
+          for (let i = 0; i < (isHeavy ? 6 : 4); i++) {
+            const spread = (Math.random() - 0.5) * 1.15;
+            const spd = 0.9 + Math.random() * 1.15;
+            this.trails.push({
+              x: ev.toX + 0.5,
+              y: ev.toY + 0.44,
+              vx: Math.cos(cutAng + spread) * spd,
+              vy: Math.sin(cutAng + spread) * spd - 0.25,
+              size: isHeavy ? 3.0 : 2.5,
+              color: i === 0 ? '#ffffff' : i % 2 === 0 ? '#fef08a' : '#f59e0b',
+              createdAt: now,
+              durationMs: 220
+            });
+          }
         }
       } else if (weightySelf && ev.actionKind === 'bonk' && ev.kind === 'aoe') {
         this.triggerCameraShake(4.8, 195);
-        for (let i = 0; i < 10; i++) {
-          const ang = (Math.PI * 2 * i) / 10 + Math.random() * 0.25;
-          const spd = 0.8 + Math.random() * 1.1;
+        if (isSelfSource) audio.playSwordSwing(undefined, 'bonk');
+        for (let i = 0; i < 12; i++) {
+          const ang = (Math.PI * 2 * i) / 12 + Math.random() * 0.25;
+          const spd = 0.9 + Math.random() * 1.25;
           this.trails.push({
             x: ev.toX + 0.5,
             y: ev.toY + 0.68,
             vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd * 0.55 - 0.3,
-            size: i % 2 === 0 ? 3.4 : 2.6,
-            color: i % 3 === 0 ? '#fde047' : '#d6b88d',
-            createdAt: now,
-            durationMs: 360
-          });
-        }
-      } else if (weightySelf && ev.actionKind === 'circle' && ev.kind === 'aoe') {
-        this.triggerCameraShake(3.4, 160);
-        for (let i = 0; i < 10; i++) {
-          const ang = (Math.PI * 2 * i) / 10;
-          this.trails.push({
-            x: ev.fromX + 0.5 + Math.cos(ang) * 0.4,
-            y: ev.fromY + 0.75 + Math.sin(ang) * 0.25,
-            vx: Math.cos(ang) * 1.1,
-            vy: -0.65 - Math.random() * 0.4,
-            size: 3.0,
-            color: i % 2 === 0 ? '#fef08a' : '#facc15',
-            createdAt: now,
-            durationMs: 420
-          });
-        }
-      } else if (weightySelf && ev.actionKind === 'focus' && ev.kind === 'aoe') {
-        for (let i = 0; i < 8; i++) {
-          const ang = (Math.PI * 2 * i) / 8;
-          this.trails.push({
-            x: ev.fromX + 0.5 + Math.cos(ang) * 0.55,
-            y: ev.fromY + 0.62 + Math.sin(ang) * 0.25,
-            vx: -Math.cos(ang) * 0.35,
-            vy: -1.1 - Math.random() * 0.45,
-            size: 2.6,
-            color: i % 2 === 0 ? '#4de3c1' : '#ffffff',
+            vy: Math.sin(ang) * spd * 0.55 - 0.35,
+            size: i % 2 === 0 ? 3.5 : 2.8,
+            color: i % 3 === 0 ? '#fde047' : i % 3 === 1 ? '#d6b88d' : '#a17f59',
             createdAt: now,
             durationMs: 380
           });
         }
-      } else if (weightySelf && ev.kind === 'slash' && (ev.actionKind === 'cleave' || ev.actionKind === 'poke')) {
-        this.triggerCameraShake(ev.actionKind === 'cleave' ? 3.0 : 1.7, 110);
+      } else if (weightySelf && ev.actionKind === 'circle' && ev.kind === 'aoe') {
+        this.triggerCameraShake(3.6, 175);
+        if (isSelfSource) audio.playSwordSwing(undefined, 'circle');
+        for (let i = 0; i < 14; i++) {
+          const ang = (Math.PI * 2 * i) / 14;
+          this.trails.push({
+            x: ev.fromX + 0.5 + Math.cos(ang) * 0.45,
+            y: ev.fromY + 0.78 + Math.sin(ang) * 0.25,
+            vx: Math.cos(ang) * 1.25,
+            vy: -0.75 - Math.random() * 0.5,
+            size: 3.2,
+            color: i % 2 === 0 ? '#fef08a' : '#facc15',
+            createdAt: now,
+            durationMs: 460
+          });
+        }
+      } else if (weightySelf && ev.actionKind === 'focus' && ev.kind === 'aoe') {
+        if (isSelfSource) audio.playSwordSwing(undefined, 'focus');
+        for (let i = 0; i < 10; i++) {
+          const ang = (Math.PI * 2 * i) / 10;
+          this.trails.push({
+            x: ev.fromX + 0.5 + Math.cos(ang) * 0.72,
+            y: ev.fromY + 0.55 + Math.sin(ang) * 0.32,
+            vx: -Math.cos(ang) * 0.95,
+            vy: -Math.sin(ang) * 0.4 - 0.35,
+            size: 2.8,
+            color: i % 2 === 0 ? '#4de3c1' : '#ffffff',
+            createdAt: now,
+            durationMs: 360
+          });
+        }
+      } else if (weightySelf && ev.kind === 'slash') {
+        // Kick up crisp ground dust behind planted back boot to sell the physical lunge effort!
+        const dirAng = ev.angle ?? Math.atan2(ev.toY - ev.fromY, ev.toX - ev.fromX);
+        const dustCount = ev.actionKind === 'cleave' ? 8 : ev.actionKind === 'poke' ? 5 : 3;
+        for (let i = 0; i < dustCount; i++) {
+          const backAng =
+            ev.actionKind === 'cleave'
+              ? (i / dustCount) * Math.PI * 2
+              : dirAng + Math.PI + (Math.random() - 0.5) * 0.9;
+          const spd = 0.55 + Math.random() * 0.65;
+          this.trails.push({
+            x: ev.fromX + 0.5 + Math.cos(backAng) * 0.22,
+            y: ev.fromY + 0.92,
+            vx: Math.cos(backAng) * spd,
+            vy: -0.18 - Math.random() * 0.22,
+            size: ev.actionKind === 'cleave' ? 3.2 : 2.6,
+            color: ev.actionKind === 'cleave' && i % 2 === 0 ? '#fde047' : '#d6c6ac',
+            createdAt: now,
+            durationMs: 280
+          });
+        }
+        if (ev.actionKind === 'cleave') {
+          this.triggerCameraShake(3.2, 125);
+          if (isSelfSource) audio.playSwordSwing(undefined, 'cleave');
+        } else if (ev.actionKind === 'poke') {
+          this.triggerCameraShake(1.9, 95);
+        }
       } else if (ev.kind === 'aoe' && (ev.radius ?? 0) >= 2.2) {
         this.triggerCameraShake(4.0, 175);
       } else if (ev.kind === 'levelup') {
@@ -4242,12 +4337,14 @@ export class WorldRenderer {
       const isWeightyMode = isSelf
         ? this.self.combatFeel?.mode === 'weighty'
         : p.combatFeelMode === 'weighty';
+      const actionNow =
+        isSelf && isWeightyMode && now < this.hitstopUntil ? this.hitstopFrozenServerNow : serverNow;
       const actionVisual =
         !activeMount &&
         isWeightyMode &&
         activeCombatAction &&
-        serverNow < activeCombatAction.endsAt
-          ? resolveCombatActionVisual(activeCombatAction, serverNow, 1)
+        actionNow < activeCombatAction.endsAt
+          ? resolveCombatActionVisual(activeCombatAction, actionNow, 1)
           : null;
 
       const walkPoses: CharacterPose[] = ['strideL', 'pass', 'strideR', 'pass'];
@@ -4864,7 +4961,8 @@ export class WorldRenderer {
             ctx.ellipse(px + ts / 2, py + ts - 2, shadowRx + 4, (shadowRx + 4) * 0.4, 0, 0, Math.PI * 2);
             ctx.stroke();
           } else {
-            this.drawShadow(ctx, px + ts / 2, py + ts - 2, ts * 0.34);
+            const leapShadowScale = actionVisual?.pose === 'bonk_leap' ? 0.22 : 0.34;
+            this.drawShadow(ctx, px + ts / 2, py + ts - 2, ts * leapShadowScale);
           }
 
           // Sleek directional aim chevron around self's ground ring (stays clear of the 1.5x hero's boots & blade)
@@ -5016,52 +5114,67 @@ export class WorldRenderer {
             const hcx = px + ts / 2;
             const hcy = heroCenterY;
             const op = actionVisual.progress;
+            const pxUnit = Math.max(2, Math.round(ts / 24));
             ctx.save();
             if (actionVisual.overlay === 'circle_salute') {
-              // Crisp golden star-glint flashing at tip of the saluted upright blade!
-              const glintR = ts * (0.16 + Math.sin(op * Math.PI * 3) * 0.05);
-              const tipY = heroSpriteTopY + spriteDrawSize * 0.08;
-              ctx.fillStyle = '#fef08a';
-              ctx.fillRect(Math.round(hcx - glintR), Math.round(tipY - 1), Math.round(glintR * 2), 3);
-              ctx.fillRect(Math.round(hcx - 1), Math.round(tipY - glintR), 3, Math.round(glintR * 2));
+              // Crisp golden star-glint flashing at tip of the saluted upright blade + gathering light motes!
+              const glintR = Math.round(ts * (0.2 + Math.sin(op * Math.PI * 3) * 0.06));
+              const tipY = Math.round(heroSpriteTopY + spriteDrawSize * 0.08);
+              ctx.fillStyle = '#facc15';
+              ctx.fillRect(Math.round(hcx - glintR), tipY - pxUnit / 2, glintR * 2, pxUnit);
+              ctx.fillRect(Math.round(hcx - pxUnit / 2), tipY - glintR, pxUnit, glintR * 2);
               ctx.fillStyle = '#ffffff';
-              ctx.fillRect(Math.round(hcx - 2), Math.round(tipY - 2), 4, 4);
-            } else if (actionVisual.overlay === 'circle_plunge') {
-              // Sacred golden ground-plunge cross-flash at feet
-              const pulseAlpha = Math.max(0, 1 - op) * 0.9;
-              ctx.globalAlpha = pulseAlpha;
-              ctx.strokeStyle = '#facc15';
-              ctx.lineWidth = 2.5;
-              ctx.beginPath();
-              ctx.ellipse(hcx, py + ts * 0.9, ts * (0.44 + op * 0.52), ts * (0.18 + op * 0.22), 0, 0, Math.PI * 2);
-              ctx.stroke();
-            } else if (actionVisual.overlay === 'focus') {
-              // Rising emerald-teal battle focus aura lines + crisp archer glow!
-              const fade = Math.sin(op * Math.PI);
-              ctx.globalAlpha = Math.max(0.15, fade * 0.92);
-              for (let s = 0; s < 5; s++) {
-                const lx = hcx + (s - 2) * (ts * 0.19);
-                const rise = ((op * 1.6 + s * 0.23) % 1) * ts * 1.15;
-                const ly = py + ts * 0.92 - rise;
-                ctx.fillStyle = s % 2 === 0 ? '#4de3c1' : '#ffffff';
-                ctx.fillRect(Math.round(lx), Math.round(ly), 2, Math.round(ts * 0.26));
+              ctx.fillRect(Math.round(hcx - pxUnit), tipY - pxUnit, pxUnit * 2, pxUnit * 2);
+              // 4 golden pixel motes spiraling inward toward the raised sword!
+              for (let m = 0; m < 4; m++) {
+                const mang = op * Math.PI * 4 + (m * Math.PI) / 2;
+                const dist = ts * (0.62 - op * 0.42);
+                const mx = Math.round(hcx + Math.cos(mang) * dist);
+                const my = Math.round(tipY + ts * 0.25 + Math.sin(mang) * dist * 0.45);
+                ctx.fillStyle = m % 2 === 0 ? '#fef08a' : '#ffffff';
+                ctx.fillRect(mx, my, pxUnit, pxUnit);
               }
-              ctx.strokeStyle = '#4de3c1';
-              ctx.lineWidth = 1.8;
-              ctx.beginPath();
-              ctx.ellipse(hcx, py + ts * 0.9, ts * (0.62 - op * 0.2), ts * (0.24 - op * 0.08), 0, 0, Math.PI * 2);
-              ctx.stroke();
+            } else if (actionVisual.overlay === 'circle_plunge') {
+              // Stepped pixel-art golden ground-plunge ring + sunlit flash at boots!
+              const pulseAlpha = Math.max(0, 1 - op) * 0.94;
+              ctx.globalAlpha = pulseAlpha;
+              drawPixelRing(ctx, hcx, py + ts * 0.9, ts * (0.45 + op * 0.6), '#facc15', pxUnit, 0.42, 2);
+              drawPixelRing(ctx, hcx, py + ts * 0.9, ts * (0.3 + op * 0.36), '#ffffff', pxUnit, 0.42, 1);
+            } else if (actionVisual.overlay === 'focus') {
+              // Converging inward emerald-teal pixel wind lines locking onto the Bowman's arrowhead!
+              const fade = Math.sin(op * Math.PI);
+              ctx.globalAlpha = Math.max(0.2, fade * 0.95);
+              const tipX = hcx + (facingLeft ? -ts * 0.46 : ts * 0.46);
+              const tipY = hcy - ts * 0.04;
+              // Bright emerald-white arrowhead lock-in glint
+              const gR = Math.round(ts * (0.14 + fade * 0.1));
+              ctx.fillStyle = '#4de3c1';
+              ctx.fillRect(Math.round(tipX - gR), Math.round(tipY - pxUnit / 2), gR * 2, pxUnit);
+              ctx.fillRect(Math.round(tipX - pxUnit / 2), Math.round(tipY - gR), pxUnit, gR * 2);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(Math.round(tipX - pxUnit / 2), Math.round(tipY - pxUnit / 2), pxUnit, pxUnit);
+              // 6 converging wind-focus pixel streaks pulling inward toward hero!
+              for (let s = 0; s < 6; s++) {
+                const ang = (s / 6) * Math.PI * 2 + 0.3;
+                const d = ts * (0.82 - op * 0.52);
+                const sx = Math.round(hcx + Math.cos(ang) * d);
+                const sy = Math.round(hcy + Math.sin(ang) * d * 0.55);
+                ctx.fillStyle = s % 2 === 0 ? '#4de3c1' : '#ffffff';
+                ctx.fillRect(sx, sy, pxUnit, pxUnit);
+                ctx.fillRect(Math.round(sx + Math.cos(ang) * pxUnit), Math.round(sy + Math.sin(ang) * pxUnit * 0.6), pxUnit, pxUnit);
+              }
+              drawPixelRing(ctx, hcx, py + ts * 0.9, ts * (0.68 - op * 0.24), '#4de3c1', pxUnit, 0.4, 1);
             } else if (actionVisual.overlay === 'mage_channel') {
-              // Orbiting arcane starlight sigils around the levitating Mage!
-              ctx.globalAlpha = 0.88;
-              for (let k = 0; k < 3; k++) {
-                const ang = op * Math.PI * 4 + (k * Math.PI * 2) / 3;
-                const ox = hcx + Math.cos(ang) * ts * 0.54;
-                const oy = hcy + Math.sin(ang) * ts * 0.22;
+              // Orbiting arcane starlight pixel sigils around the levitating Mage!
+              ctx.globalAlpha = 0.92;
+              for (let k = 0; k < 4; k++) {
+                const ang = op * Math.PI * 4 + (k * Math.PI) / 2;
+                const ox = Math.round(hcx + Math.cos(ang) * ts * 0.56);
+                const oy = Math.round(hcy + Math.sin(ang) * ts * 0.24);
                 ctx.fillStyle = k % 2 === 0 ? '#7dd3fc' : '#fef08a';
-                ctx.fillRect(Math.round(ox - 2), Math.round(oy - 2), 4, 4);
+                ctx.fillRect(ox - pxUnit, oy - pxUnit, pxUnit * 2, pxUnit * 2);
                 ctx.fillStyle = '#ffffff';
-                ctx.fillRect(Math.round(ox - 1), Math.round(oy - 1), 2, 2);
+                ctx.fillRect(ox, oy, pxUnit, pxUnit);
               }
             }
             ctx.restore();
@@ -5319,10 +5432,11 @@ export class WorldRenderer {
 
       if (fx.kind === 'slash') {
         const baseAng = fx.angle ?? Math.atan2(fx.toY - fx.fromY, fx.toX - fx.fromX);
-        // Anchor right on the 1.5x hero's shoulder/blade pivot so the smear feels attached to the actual sword!
+        // Anchor right on the 1.5x hero's shoulder/blade pivot so the smear feels painted directly onto the sword!
         const cx = (fx.fromX + 0.5) * ts + Math.cos(baseAng) * ts * 0.14;
         const cy = (fx.fromY + 0.36) * ts + Math.sin(baseAng) * ts * 0.1;
         const arcR = (fx.radius ?? 1.6) * ts * 0.56;
+        const pxUnit = Math.max(2, Math.round(ts / 24));
         const useClassicFx =
           this.self?.combatFeel?.mode === 'classic' && fx.sourcePlayerId === this.self?.id;
         const ak = useClassicFx ? undefined : fx.actionKind;
@@ -5331,121 +5445,134 @@ export class WorldRenderer {
 
         ctx.save();
         if (ak === 'poke') {
-          // Razor-sharp horizontal thrust lance flash shooting straight off the extended sword tip!
+          // Stepped pixel-art piercing lance burst shooting straight off the extended sword tip!
           const easeOut = 1 - Math.pow(1 - Math.min(1, t * 2.1), 2);
-          const reach = (fx.radius ?? 1.7) * ts * (0.38 + easeOut * 0.64);
-          const startX = ts * (0.14 + t * 0.32);
-          const halfW = Math.max(1.5, ts * 0.15 * (1 - t * 0.85));
-          ctx.translate(cx, cy);
-          ctx.rotate(baseAng);
-          ctx.globalAlpha = (1 - t * 0.92) * 0.96;
-          // Outer steel/gold tapered diamond spear-flash
-          ctx.fillStyle = fx.color;
-          ctx.beginPath();
-          ctx.moveTo(startX, 0);
-          ctx.lineTo(startX + (reach - startX) * 0.38, -halfW);
-          ctx.lineTo(reach, 0);
-          ctx.lineTo(startX + (reach - startX) * 0.38, halfW);
-          ctx.closePath();
-          ctx.fill();
-          // White hot inner needle core
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.moveTo(startX + 4, 0);
-          ctx.lineTo(startX + (reach - startX) * 0.45, -Math.max(1, halfW * 0.36));
-          ctx.lineTo(reach, 0);
-          ctx.lineTo(startX + (reach - startX) * 0.45, Math.max(1, halfW * 0.36));
-          ctx.closePath();
-          ctx.fill();
-          // Crisp 4-point impact spark popping right at the target tip!
-          const sparkS = ts * (0.14 + (1 - t) * 0.16);
+          const reach = (fx.radius ?? 1.7) * ts * (0.4 + easeOut * 0.65);
+          const startD = ts * (0.14 + t * 0.3);
+          const cos = Math.cos(baseAng);
+          const sin = Math.sin(baseAng);
+          const perpX = -sin;
+          const perpY = cos;
+          const snap = (v: number) => Math.round(v / pxUnit) * pxUnit;
+          ctx.globalAlpha = (1 - t * 0.9) * 0.96;
+          const segs = Math.max(6, Math.ceil((reach - startD) / pxUnit));
+          for (let s = 0; s <= segs; s++) {
+            const u = s / segs;
+            const d = startD + (reach - startD) * u;
+            const widthPx = Math.max(1, Math.round(Math.sin(Math.pow(u, 0.65) * Math.PI) * 3.5 * (1 - t * 0.7)));
+            const bx = cx + cos * d;
+            const by = cy + sin * d;
+            ctx.fillStyle = fx.color;
+            for (let w = -widthPx; w <= widthPx; w++) {
+              ctx.fillRect(snap(bx + perpX * w * pxUnit), snap(by + perpY * w * pxUnit), pxUnit, pxUnit);
+            }
+            // Razor-bright white core needle
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(snap(bx), snap(by), pxUnit, pxUnit);
+          }
+          // Blazing pixel cross-star popping right at impact tip!
+          const tipX = snap(cx + cos * reach);
+          const tipY = snap(cy + sin * reach);
+          const sparkS = Math.max(pxUnit * 2, Math.round(ts * (0.16 + (1 - t) * 0.18)));
           ctx.fillStyle = '#fef08a';
-          ctx.fillRect(Math.round(reach - sparkS), -1, Math.round(sparkS * 2), 2);
-          ctx.fillRect(Math.round(reach - 1), Math.round(-sparkS), 2, Math.round(sparkS * 2));
+          ctx.fillRect(tipX - sparkS, tipY, sparkS * 2 + pxUnit, pxUnit);
+          ctx.fillRect(tipX, tipY - sparkS, pxUnit, sparkS * 2 + pxUnit);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(tipX - pxUnit, tipY - pxUnit, pxUnit * 3, pxUnit * 3);
         } else if (ak === 'cleave') {
-          // Full 360-degree tapered golden whirlwind blade ribbon whipping around the spinning Knight!
+          // Double-band stepped pixel-art 360-degree golden whirlwind blade ribbon!
           const spinR = (fx.radius ?? 2.3) * ts * 0.54;
-          const headAng = baseAng + handDir * (t * Math.PI * 2.45);
-          const tailAng = headAng - handDir * Math.PI * 1.35 * (1 - t * 0.35);
-          const thick = Math.max(4, ts * 0.3 * (1 - t * 0.55));
-          ctx.globalAlpha = (1 - t * 0.86) * 0.94;
-          drawTaperedSlashArc(ctx, cx, cy, spinR, thick, tailAng, headAng, fx.color, '#ffffff');
-          ctx.globalAlpha = (1 - t * 0.88) * 0.58;
-          drawTaperedSlashArc(
+          const headAng = baseAng + handDir * (t * Math.PI * 2.5);
+          const tailAng = headAng - handDir * Math.PI * 1.4 * (1 - t * 0.35);
+          const thick = Math.max(pxUnit * 2, ts * 0.3 * (1 - t * 0.55));
+          ctx.globalAlpha = (1 - t * 0.85) * 0.96;
+          drawPixelSlashArc(ctx, cx, cy, spinR, thick, tailAng, headAng, fx.color, '#ffffff', pxUnit, 'rgba(28,20,15,0.45)');
+          ctx.globalAlpha = (1 - t * 0.88) * 0.72;
+          drawPixelSlashArc(
             ctx,
             cx,
             cy,
-            spinR * 0.78,
-            Math.max(2.5, thick * 0.45),
-            tailAng + handDir * 0.35,
-            headAng - handDir * 0.18,
+            spinR * 0.76,
+            Math.max(pxUnit, thick * 0.48),
+            tailAng + handDir * 0.4,
+            headAng - handDir * 0.16,
             '#fef08a',
-            '#ffffff'
+            '#ffffff',
+            pxUnit
           );
+          // Crisp golden spark orbiting the leading tip of the whirlwind!
+          const sx = Math.round(cx + Math.cos(headAng) * spinR);
+          const sy = Math.round(cy + Math.sin(headAng) * spinR);
+          ctx.globalAlpha = 1 - t * 0.8;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(sx - pxUnit * 2, sy, pxUnit * 5, pxUnit);
+          ctx.fillRect(sx, sy - pxUnit * 2, pxUnit, pxUnit * 5);
         } else if (ak === 'bonk') {
-          // Heavy overhead downward crash crescent + radial ground cracks + comic yellow stun stars!
+          // Heavy stepped pixel overhead smash crescent + chunky pixel cracks + 3 orbiting pixel stun-stars!
           const tx0 = (fx.toX + 0.5) * ts;
           const ty0 = (fx.toY + 0.58) * ts;
-          ctx.globalAlpha = (1 - t) * 0.96;
-          const bonkHead = baseAng + handDir * (0.25 + t * 0.42);
-          const bonkTail = baseAng - handDir * (1.55 - t * 0.95);
-          drawTaperedSlashArc(
+          const snap = (v: number) => Math.round(v / pxUnit) * pxUnit;
+          ctx.globalAlpha = (1 - t * 0.92) * 0.96;
+          const bonkHead = baseAng + handDir * (0.28 + t * 0.44);
+          const bonkTail = baseAng - handDir * (1.6 - t * 0.95);
+          drawPixelSlashArc(
             ctx,
             cx,
             cy - ts * 0.08,
-            arcR * 1.06,
-            Math.max(4, ts * 0.34 * (1 - t * 0.6)),
+            arcR * 1.08,
+            Math.max(pxUnit * 2, ts * 0.36 * (1 - t * 0.55)),
             bonkTail,
             bonkHead,
             '#fde047',
-            '#ffffff'
+            '#ffffff',
+            pxUnit,
+            'rgba(45,28,15,0.5)'
           );
-          // Ground cracks radiating from impact center
-          ctx.strokeStyle = '#3b2616';
-          ctx.lineWidth = 2;
+          // Chunky stepped pixel ground cracks radiating from impact center
+          ctx.fillStyle = '#3b2616';
           for (let c = 0; c < 6; c++) {
             const ang = (c / 6) * Math.PI * 2 + 0.25;
-            const cr = ts * (0.28 + t * 0.34);
-            ctx.beginPath();
-            ctx.moveTo(tx0, ty0);
-            ctx.lineTo(tx0 + Math.cos(ang) * cr, ty0 + Math.sin(ang) * cr * 0.55);
-            ctx.stroke();
+            const cr = ts * (0.26 + t * 0.36);
+            const steps = Math.max(3, Math.ceil(cr / pxUnit));
+            for (let s = 1; s <= steps; s++) {
+              const d = (cr * s) / steps;
+              ctx.fillRect(snap(tx0 + Math.cos(ang) * d), snap(ty0 + Math.sin(ang) * d * 0.52), pxUnit, pxUnit);
+            }
           }
-          // 3 orbiting golden pixel stun-stars!
+          // 3 orbiting golden pixel stun-stars above the bonked enemy!
           for (let s = 0; s < 3; s++) {
             const sang = t * Math.PI * 4 + (s * Math.PI * 2) / 3;
-            const sx = Math.round(tx0 + Math.cos(sang) * ts * 0.38);
-            const sy = Math.round(ty0 - ts * 0.44 + Math.sin(sang) * ts * 0.14 - t * 8);
+            const sx = snap(tx0 + Math.cos(sang) * ts * 0.4);
+            const sy = snap(ty0 - ts * 0.48 + Math.sin(sang) * ts * 0.14 - t * 10);
             ctx.fillStyle = '#fde047';
-            ctx.fillRect(sx - 3, sy - 1, 6, 2);
-            ctx.fillRect(sx - 1, sy - 3, 2, 6);
+            ctx.fillRect(sx - pxUnit, sy, pxUnit * 3, pxUnit);
+            ctx.fillRect(sx, sy - pxUnit, pxUnit, pxUnit * 3);
             ctx.fillStyle = '#ffffff';
-            ctx.fillRect(sx - 1, sy - 1, 2, 2);
+            ctx.fillRect(sx, sy, pxUnit, pxUnit);
           }
         } else if (ak === 'swipe_r') {
-          // Hit 2: Rising reverse backhand tapered crescent (sweeps genuinely bottom->top opposite Hit 1!)
-          const whip = 1 - Math.pow(1 - Math.min(1, t * 1.85), 2.2);
-          const headAng = baseAng - handDir * (-0.35 + whip * 1.48);
-          const tailAng = baseAng + handDir * (1.08 - t * 1.15);
-          const thick = Math.max(3, ts * 0.28 * (1 - t * 0.72));
-          ctx.globalAlpha = (1 - t * 0.92) * 0.94;
-          drawTaperedSlashArc(ctx, cx, cy, arcR * 1.02, thick, tailAng, headAng, '#93c5fd', '#ffffff');
-          // Subtle impact spark at leading tip during peak strike
-          if (t < 0.48) {
+          // Hit 2: Crisp stepped pixel rising backhand smear (bottom -> top, bright steel-sky tint!)
+          const whip = 1 - Math.pow(1 - Math.min(1, t * 1.9), 2.2);
+          const headAng = baseAng - handDir * (-0.38 + whip * 1.54);
+          const tailAng = baseAng + handDir * (1.08 - t * 1.18);
+          const thick = Math.max(pxUnit, ts * 0.28 * (1 - t * 0.72));
+          ctx.globalAlpha = (1 - t * 0.9) * 0.95;
+          drawPixelSlashArc(ctx, cx, cy, arcR * 1.02, thick, tailAng, headAng, '#93c5fd', '#ffffff', pxUnit, 'rgba(28,20,15,0.35)');
+          if (t < 0.5) {
             const sx = Math.round(cx + Math.cos(headAng) * arcR);
             const sy = Math.round(cy + Math.sin(headAng) * arcR);
             ctx.fillStyle = '#ffffff';
-            ctx.fillRect(sx - 4, sy - 1, 8, 2);
-            ctx.fillRect(sx - 1, sy - 4, 2, 8);
+            ctx.fillRect(sx - pxUnit * 2, sy, pxUnit * 5, pxUnit);
+            ctx.fillRect(sx, sy - pxUnit * 2, pxUnit, pxUnit * 5);
           }
         } else if (ak === 'swipe_l' || ak === 'bash') {
-          // Hit 1: Crisp downward forehand tapered crescent sweeping top->bottom directly off the blade!
-          const whip = 1 - Math.pow(1 - Math.min(1, t * 1.85), 2.2);
-          const headAng = baseAng + handDir * (-0.35 + whip * 1.48);
-          const tailAng = baseAng - handDir * (1.12 - t * 1.18);
-          const thick = Math.max(3, ts * (ak === 'bash' ? 0.34 : 0.28) * (1 - t * 0.72));
-          ctx.globalAlpha = (1 - t * 0.92) * 0.95;
-          drawTaperedSlashArc(
+          // Hit 1: Crisp stepped pixel downward forehand smear (top -> bottom, warm steel-gold edge!)
+          const whip = 1 - Math.pow(1 - Math.min(1, t * 1.9), 2.2);
+          const headAng = baseAng + handDir * (-0.38 + whip * 1.54);
+          const tailAng = baseAng - handDir * (1.12 - t * 1.2);
+          const thick = Math.max(pxUnit, ts * (ak === 'bash' ? 0.34 : 0.28) * (1 - t * 0.72));
+          ctx.globalAlpha = (1 - t * 0.9) * 0.96;
+          drawPixelSlashArc(
             ctx,
             cx,
             cy,
@@ -5454,14 +5581,16 @@ export class WorldRenderer {
             tailAng,
             headAng,
             fx.color,
-            '#ffffff'
+            '#ffffff',
+            pxUnit,
+            'rgba(28,20,15,0.35)'
           );
-          if (t < 0.48) {
+          if (t < 0.5) {
             const sx = Math.round(cx + Math.cos(headAng) * arcR);
             const sy = Math.round(cy + Math.sin(headAng) * arcR);
             ctx.fillStyle = '#ffffff';
-            ctx.fillRect(sx - 4, sy - 1, 8, 2);
-            ctx.fillRect(sx - 1, sy - 4, 2, 8);
+            ctx.fillRect(sx - pxUnit * 2, sy, pxUnit * 5, pxUnit);
+            ctx.fillRect(sx, sy - pxUnit * 2, pxUnit, pxUnit * 5);
           }
         } else {
           // Classic Lutik fallback slash
@@ -5533,64 +5662,64 @@ export class WorldRenderer {
         const cx = (fx.toX + 0.5) * ts;
         const cy = (fx.toY + 0.5) * ts;
         const maxR = ((fx.radius ?? 2) + 0.5) * ts;
+        const pxUnit = Math.max(2, Math.round(ts / 24));
+        const snap = (v: number) => Math.round(v / pxUnit) * pxUnit;
         const useClassicFx =
           this.self?.combatFeel?.mode === 'classic' && fx.sourcePlayerId === this.self?.id;
         const ak = useClassicFx ? undefined : fx.actionKind;
 
         ctx.save();
         if (ak === 'circle') {
-          // Consecrated vertical golden light pillar + expanding sacred rune ring with 8 crisp ticks!
-          const curR = maxR * (0.2 + 0.8 * Math.min(1, t * 1.35));
-          ctx.globalAlpha = (1 - t) * 0.42;
+          // Consecrated stepped golden light pillar + stepped pixel shockwave ring + 8 rising golden rune pillars!
+          const curR = maxR * (0.22 + 0.78 * Math.min(1, t * 1.4));
+          ctx.globalAlpha = (1 - t) * 0.44;
+          const beamW = snap(ts * (0.78 * (1 - t * 0.45)));
           ctx.fillStyle = '#fef08a';
-          const beamW = ts * (0.72 * (1 - t * 0.45));
-          ctx.fillRect(Math.round(cx - beamW / 2), Math.round(cy - ts * 2.4), Math.round(beamW), Math.round(ts * 2.6));
-          ctx.globalAlpha = (1 - t) * 0.95;
-          ctx.strokeStyle = fx.color;
-          ctx.lineWidth = 4.5 * (1 - t) + 1.5;
-          ctx.beginPath();
-          ctx.arc(cx, cy, curR, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 2;
+          ctx.fillRect(snap(cx - beamW / 2), snap(cy - ts * 2.5), beamW, snap(ts * 2.7));
+          ctx.fillStyle = '#ffffff';
+          const coreW = Math.max(pxUnit * 2, snap(beamW * 0.38));
+          ctx.fillRect(snap(cx - coreW / 2), snap(cy - ts * 2.5), coreW, snap(ts * 2.7));
+
+          ctx.globalAlpha = (1 - t) * 0.96;
+          drawPixelRing(ctx, cx, cy, curR, fx.color, pxUnit, 0.76, 2);
+          drawPixelRing(ctx, cx, cy, curR * 0.82, '#fef08a', pxUnit, 0.76, 1);
+
+          // 8 glowing golden rune pillars popping up along the consecrated perimeter!
+          const pillarH = Math.max(pxUnit * 2, snap(ts * 0.45 * Math.sin(Math.min(1, t * 1.2) * Math.PI)));
           for (let r = 0; r < 8; r++) {
-            const ang = (r / 8) * Math.PI * 2 + t * 0.6;
-            ctx.beginPath();
-            ctx.moveTo(cx + Math.cos(ang) * (curR - 6), cy + Math.sin(ang) * (curR - 6));
-            ctx.lineTo(cx + Math.cos(ang) * (curR + 5), cy + Math.sin(ang) * (curR + 5));
-            ctx.stroke();
+            const ang = (r / 8) * Math.PI * 2 + t * 0.45;
+            const rx = snap(cx + Math.cos(ang) * curR);
+            const ry = snap(cy + Math.sin(ang) * curR * 0.76);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(rx - pxUnit, ry - pillarH, pxUnit * 2, pillarH);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(rx - pxUnit, ry - pillarH, pxUnit * 2, pxUnit);
           }
         } else if (ak === 'focus') {
-          // Contracting archer focus lock-on reticle + emerald flare!
-          const curR = maxR * (0.85 - 0.55 * t);
-          ctx.globalAlpha = Math.sin(t * Math.PI) * 0.95;
-          ctx.strokeStyle = fx.color;
-          ctx.lineWidth = 2.6;
-          ctx.beginPath();
-          ctx.arc(cx, cy, Math.max(8, curR), 0, Math.PI * 2);
-          ctx.stroke();
-          // 4 crisp crosshair ticks snapping inward
+          // Contracting stepped pixel archer lock-on ring + snapping emerald crosshair ticks!
+          const curR = Math.max(ts * 0.28, maxR * (0.85 - 0.58 * t));
+          ctx.globalAlpha = Math.sin(t * Math.PI) * 0.96;
+          drawPixelRing(ctx, cx, cy, curR, fx.color, pxUnit, 0.78, 1);
+          // 4 crisp stepped crosshair ticks snapping inward
+          const tickLen = pxUnit * 4;
           for (let k = 0; k < 4; k++) {
             const ang = (k * Math.PI) / 2;
-            ctx.beginPath();
-            ctx.moveTo(cx + Math.cos(ang) * (curR + 7), cy + Math.sin(ang) * (curR + 7));
-            ctx.lineTo(cx + Math.cos(ang) * Math.max(4, curR - 5), cy + Math.sin(ang) * Math.max(4, curR - 5));
-            ctx.stroke();
+            const cos = Math.cos(ang);
+            const sin = Math.sin(ang);
+            ctx.fillStyle = '#ffffff';
+            for (let s = 0; s < 4; s++) {
+              const d = curR + pxUnit * 2 - s * pxUnit;
+              ctx.fillRect(snap(cx + cos * d), snap(cy + sin * d * 0.78), pxUnit, pxUnit);
+            }
+            ctx.fillStyle = '#4de3c1';
+            ctx.fillRect(snap(cx + cos * (curR + tickLen * 0.6)), snap(cy + sin * (curR + tickLen * 0.6) * 0.78), pxUnit, pxUnit);
           }
         } else if (ak === 'bonk') {
-          // Punchy double shockwave ring for BONK impact!
-          const curR = maxR * (0.22 + 0.78 * t);
-          ctx.globalAlpha = (1 - t) * 0.95;
-          ctx.strokeStyle = '#fde047';
-          ctx.lineWidth = 5 * (1 - t) + 1.5;
-          ctx.beginPath();
-          ctx.arc(cx, cy, curR, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 2.5 * (1 - t);
-          ctx.beginPath();
-          ctx.arc(cx, cy, curR * 0.72, 0, Math.PI * 2);
-          ctx.stroke();
+          // Heavy stepped pixel double shockwave ring for BONK slam!
+          const curR = maxR * (0.24 + 0.76 * t);
+          ctx.globalAlpha = (1 - t) * 0.96;
+          drawPixelRing(ctx, cx, cy, curR, '#fde047', pxUnit, 0.65, 2);
+          drawPixelRing(ctx, cx, cy, curR * 0.72, '#ffffff', pxUnit, 0.65, 1);
         } else {
           ctx.strokeStyle = fx.color;
           ctx.globalAlpha = 1 - t;

@@ -528,8 +528,10 @@ function shadeHex(hex: string, factor: number): string {
 }
 
 /**
- * Crisp 1px-outlined block-bit primitive with top-left highlight & bottom-right bevel shading.
- * Gives every limb, pauldron, boot, and armor plate crisp definition without losing retro pixel charm.
+ * Painterly block-bit primitive matching Valenhold's 16-bit world art style:
+ * uses a rich tinted shadow seam internally (instead of harsh black inner boxes)
+ * with top-left daylight highlight & bottom bevel, while applyPixelOutline()
+ * wraps the whole hero in one crisp #1c140f outer silhouette!
  */
 function box(
   ctx: CanvasRenderingContext2D,
@@ -540,17 +542,20 @@ function box(
   fill: string,
   hi: string | null,
   dark: string | null,
-  outline = '#191418'
+  _outline = '#1c140f'
 ): void {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iw = Math.round(w);
   const ih = Math.round(h);
-  px(ctx, ix, iy, outline, iw, ih);
+  const seam = dark ? shadeHex(dark, 0.72) : shadeHex(fill, 0.56);
+  px(ctx, ix, iy, seam, iw, ih);
   if (iw > 2 && ih > 2) {
     px(ctx, ix + 1, iy + 1, fill, iw - 2, ih - 2);
     if (hi) px(ctx, ix + 1, iy + 1, hi, Math.max(1, iw - 3), 1);
     if (dark) px(ctx, ix + 1, iy + ih - 2, dark, iw - 2, 1);
+  } else if (iw === 2 && ih > 2) {
+    px(ctx, ix, iy + 1, fill, 1, ih - 2);
   }
 }
 
@@ -840,21 +845,29 @@ function drawLegsAndBoots(
     if (kneeTrim) px(ctx, cx + 3, hipY + 2, kneeTrim, 3, 2);
     box(ctx, cx + 3, hipY + 5, 6, 5, bootM, bootH, bootD, outline);
   } else if (pose === 'strideL') {
-    box(ctx, cx - 8, hipY, 5, 6, legM, legH, legD, outline);
-    box(ctx, cx - 9, hipY + 4, 6, 5, bootM, bootH, bootD, outline);
-    box(ctx, cx + 3, hipY, 5, 6, legBack, null, legD, outline);
-    box(ctx, cx + 3, hipY + 4, 6, 5, bootM, bootH, bootD, outline);
+    // True alternating gait (Left/far leg forward & planted; Right/near leg pushing back with lifted heel!)
+    box(ctx, cx + 2, hipY, 5, 6, legBack, null, legD, outline);
+    box(ctx, cx + 2, hipY + 5, 6, 5, bootM, bootH, bootD, outline);
+    box(ctx, cx - 5, hipY, 5, 6, legM, legH, legD, outline);
+    if (kneeTrim) px(ctx, cx - 4, hipY + 2, kneeTrim, 3, 2);
+    box(ctx, cx - 7, hipY + 3, 6, 5, bootM, bootH, bootD, outline);
+    if (bootCuff) px(ctx, cx - 6, hipY + 4, bootCuff, 3, 1);
   } else if (pose === 'strideR') {
-    box(ctx, cx - 7, hipY, 5, 6, legBack, null, legD, outline);
-    box(ctx, cx - 8, hipY + 4, 6, 5, bootM, bootH, bootD, outline);
-    box(ctx, cx + 3, hipY, 5, 7, legM, legH, legD, outline);
-    if (kneeTrim) px(ctx, cx + 4, hipY + 2, kneeTrim, 3, 2);
-    box(ctx, cx + 4, hipY + 5, 6, 5, bootM, bootH, bootD, outline);
+    // Opposite stride (Right/near leg drives forward & planted; Left/far leg pushing back with lifted heel!)
+    box(ctx, cx - 6, hipY, 5, 6, legBack, null, legD, outline);
+    box(ctx, cx - 8, hipY + 3, 6, 5, bootM, bootH, bootD, outline);
+    box(ctx, cx + 2, hipY, 5, 7, legM, legH, legD, outline);
+    if (kneeTrim) px(ctx, cx + 3, hipY + 2, kneeTrim, 3, 2);
+    box(ctx, cx + 3, hipY + 5, 6, 5, bootM, bootH, bootD, outline);
+    if (bootCuff) px(ctx, cx + 4, hipY + 6, bootCuff, 3, 1);
   } else if (pose === 'pass') {
-    box(ctx, cx - 4, hipY, 5, 7, legM, legH, legD, outline);
-    box(ctx, cx - 4, hipY + 5, 6, 5, bootM, bootH, bootD, outline);
-    box(ctx, cx + 0, hipY, 5, 6, legBack, null, legD, outline);
-    box(ctx, cx + 0, hipY + 4, 5, 5, bootM, bootH, bootD, outline);
+    // Upright passing beat: standing leg anchored straight beneath hip, passing boot tucked & lifted cleanly!
+    box(ctx, cx + 1, hipY, 5, 5, legBack, null, legD, outline);
+    box(ctx, cx + 1, hipY + 3, 5, 5, bootM, bootH, bootD, outline);
+    box(ctx, cx - 2, hipY, 5, 7, legM, legH, legD, outline);
+    if (kneeTrim) px(ctx, cx - 1, hipY + 2, kneeTrim, 3, 2);
+    box(ctx, cx - 2, hipY + 5, 6, 5, bootM, bootH, bootD, outline);
+    if (bootCuff) px(ctx, cx - 1, hipY + 6, bootCuff, 3, 1);
   } else {
     // Crisp heroic standing idle
     box(ctx, cx - 6, hipY, 5, 7, legBack, null, legD, outline);
@@ -1031,12 +1044,13 @@ function drawFrontWeaponArm(
     return { hx: shFX + 7, hy: shY + 3 };
   }
 
-  // Standard heroic medium sculpted guard arm emerging cleanly under front pauldron!
-  box(ctx, shFX - 1, shY + 1, 4, 6, style.armM, style.armH, style.armD, o);
-  box(ctx, shFX + 1, shY + 4 + swordBob, 6, 4, style.armM, style.armH, style.armD, o);
-  px(ctx, shFX + 4, shY + 5 + swordBob, style.cuff, 1, 2);
-  box(ctx, shFX + 5, shY + 4 + swordBob, 4, 4, style.handM, style.handH, style.handD, o);
-  return { hx: shFX + 7, hy: shY + 5 + swordBob };
+  // Standard heroic medium sculpted guard arm emerging cleanly under front pauldron (with gentle natural walk swing!)
+  const swingX = pose === 'strideL' ? 1 : pose === 'strideR' ? -1 : 0;
+  box(ctx, shFX - 1 + swingX, shY + 1, 4, 6, style.armM, style.armH, style.armD, o);
+  box(ctx, shFX + 1 + swingX, shY + 4 + swordBob, 6, 4, style.armM, style.armH, style.armD, o);
+  px(ctx, shFX + 4 + swingX, shY + 5 + swordBob, style.cuff, 1, 2);
+  box(ctx, shFX + 5 + swingX, shY + 4 + swordBob, 4, 4, style.handM, style.handH, style.handD, o);
+  return { hx: shFX + 7 + swingX, hy: shY + 5 + swordBob };
 }
 
 function drawBowDrawingArmForeground(
@@ -1930,7 +1944,7 @@ export function getCharacterSprite(
   cosmetics?: CharacterCosmetics
 ): HTMLCanvasElement {
   const eq = equipped ?? getShowcaseAppearance(classId);
-  const key = `v3|${classId}|${pose}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v4|${classId}|${pose}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 

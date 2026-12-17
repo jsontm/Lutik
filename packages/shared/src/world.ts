@@ -16,6 +16,7 @@ import {
   buildActiveCombatAction,
   COMBAT_COMBO_RESET_MS,
   getBasicAttackFeelProfile,
+  getEffectiveAttackCooldownMs,
   getEffectiveCombatFeel,
   getSpellFeelProfile,
   normalizeCombatFeelTuning,
@@ -14701,7 +14702,8 @@ export class GameWorld {
       sp.state.isAttacking = true;
       this.setPlayerAim(sp, sp.manualAimX, sp.manualAimY);
 
-      if (!isDashing && nowMs - sp.state.lastAttackAt >= stats.attackCooldownMs) {
+      const effAtkCdMs = getEffectiveAttackCooldownMs(sp.state, stats.attackCooldownMs, sp.comboStep);
+      if (!isDashing && nowMs - sp.state.lastAttackAt >= effAtkCdMs) {
         this.executeBasicAttack(sp, zone, sp.manualAimX, sp.manualAimY, null, stickActive, nowMs);
       }
     } else if (sp.state.targetId) {
@@ -14740,7 +14742,8 @@ export class GameWorld {
           } else {
             sp.state.isAttacking = sp.attackHeld;
 
-            if (!isDashing && nowMs - sp.state.lastAttackAt >= stats.attackCooldownMs) {
+            const effAtkCdMs = getEffectiveAttackCooldownMs(sp.state, stats.attackCooldownMs, sp.comboStep);
+            if (!isDashing && nowMs - sp.state.lastAttackAt >= effAtkCdMs) {
               const dirLen = Math.max(0.001, dist);
               this.executeBasicAttack(sp, zone, dx / dirLen, dy / dirLen, mon, stickActive, nowMs);
             }
