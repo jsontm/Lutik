@@ -11,7 +11,10 @@ export type CharacterPose =
   | 'float0'
   | 'float1'
   | 'windup_fore'
+  | 'slash_mid_fore'
   | 'slash_fore'
+  | 'windup_back'
+  | 'slash_mid_back'
   | 'slash_back'
   | 'poke_coil'
   | 'poke_thrust'
@@ -69,6 +72,25 @@ function getPoseMetrics(pose: CharacterPose): PoseMetrics {
         weaponAngleDeg: -132,
         weaponGlint: true
       };
+    case 'slash_mid_fore':
+      return {
+        dip: 0,
+        shiftX: 2,
+        twist: 2,
+        capeFlare: 5,
+        isAttackPose: true,
+        isWideLunge: true,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'side',
+        weaponAngleDeg: -24,
+        weaponGlint: true
+      };
     case 'slash_fore':
       return {
         dip: 1,
@@ -85,8 +107,46 @@ function getPoseMetrics(pose: CharacterPose): PoseMetrics {
         isTwoHand: false,
         armBehind: false,
         shieldPos: 'side',
-        weaponAngleDeg: 26,
+        weaponAngleDeg: 32,
         weaponGlint: false
+      };
+    case 'windup_back':
+      return {
+        dip: 2,
+        shiftX: -2,
+        twist: -1,
+        capeFlare: 1,
+        isAttackPose: true,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: true,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'front',
+        weaponAngleDeg: 62,
+        weaponGlint: true
+      };
+    case 'slash_mid_back':
+      return {
+        dip: 0,
+        shiftX: 2,
+        twist: 1,
+        capeFlare: 5,
+        isAttackPose: true,
+        isWideLunge: true,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'side',
+        weaponAngleDeg: -8,
+        weaponGlint: true
       };
     case 'slash_back':
       return {
@@ -104,7 +164,7 @@ function getPoseMetrics(pose: CharacterPose): PoseMetrics {
         isTwoHand: false,
         armBehind: false,
         shieldPos: 'side',
-        weaponAngleDeg: -56,
+        weaponAngleDeg: -60,
         weaponGlint: true
       };
     case 'poke_coil':
@@ -883,12 +943,32 @@ function drawFrontWeaponArm(
     box(ctx, shFX - 7, shY - 9, 4, 4, style.handM, style.handH, style.handD, o);
     return { hx: shFX - 5, hy: shY - 7 };
   }
+  if (pose === 'slash_mid_fore') {
+    box(ctx, shFX, shY - 1, 6, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX + 5, shY - 2, 6, 4, style.armM, style.armH, style.armD, o);
+    px(ctx, shFX + 8, shY - 1, style.cuff, 1, 2);
+    box(ctx, shFX + 9, shY - 2, 4, 4, style.handM, style.handH, style.handD, o);
+    return { hx: shFX + 11, hy: shY };
+  }
   if (pose === 'slash_fore') {
     box(ctx, shFX, shY + 1, 6, 4, style.armM, style.armH, style.armD, o);
     box(ctx, shFX + 4, shY + 3, 6, 4, style.armM, style.armH, style.armD, o);
     px(ctx, shFX + 7, shY + 4, style.cuff, 1, 2);
     box(ctx, shFX + 8, shY + 4, 4, 4, style.handM, style.handH, style.handD, o);
     return { hx: shFX + 10, hy: shY + 6 };
+  }
+  if (pose === 'windup_back') {
+    box(ctx, shFX - 4, shY + 2, 5, 5, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX - 6, shY + 5, 5, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX - 3, shY + 6, 4, 4, style.handM, style.handH, style.handD, o);
+    return { hx: shFX - 1, hy: shY + 8 };
+  }
+  if (pose === 'slash_mid_back') {
+    box(ctx, shFX, shY, 6, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX + 5, shY - 1, 6, 4, style.armM, style.armH, style.armD, o);
+    px(ctx, shFX + 8, shY, style.cuff, 1, 2);
+    box(ctx, shFX + 9, shY - 1, 4, 4, style.handM, style.handH, style.handD, o);
+    return { hx: shFX + 11, hy: shY + 1 };
   }
   if (pose === 'slash_back') {
     box(ctx, shFX, shY - 3, 6, 4, style.armM, style.armH, style.armD, o);
@@ -1850,11 +1930,12 @@ export function getCharacterSprite(
   cosmetics?: CharacterCosmetics
 ): HTMLCanvasElement {
   const eq = equipped ?? getShowcaseAppearance(classId);
-  const key = `v2|${classId}|${pose}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v3|${classId}|${pose}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 
-  const outlineColor = classId === 'wizard' ? '#141926' : classId === 'ranger' ? '#141a15' : '#191418';
+  // Match Valenhold's warm dark-brown pixel outline (#1c140f) so heroes blend seamlessly with the world
+  const outlineColor = '#1c140f';
   const pm = getPoseMetrics(pose);
   const isMageRobe = classId === 'wizard' && eq.armor === 'initiate_robe';
   const isBowHero = Boolean(

@@ -78,40 +78,79 @@ function resolveCombatActionVisual(
   const inWindup = elapsed < action.windupMs;
 
   switch (action.kind) {
-    case 'swipe_l':
-      return inWindup
-        ? { pose: 'windup_fore', offX: -facingSign * 2, offY: 0, progress }
-        : { pose: 'slash_fore', offX: facingSign * (progress < 0.62 ? 4 : 2), offY: 0, progress };
-    case 'swipe_r':
-      return inWindup
-        ? { pose: 'slash_fore', offX: -facingSign * 1, offY: 1, progress }
-        : { pose: 'slash_back', offX: facingSign * (progress < 0.62 ? 4 : 2), offY: -1, progress };
-    case 'poke':
-      return inWindup
-        ? { pose: 'poke_coil', offX: -facingSign * 3, offY: 1, progress }
-        : { pose: 'poke_thrust', offX: facingSign * (progress < 0.65 ? 6 : 3), offY: 0, progress };
-    case 'bash':
-      return inWindup
-        ? { pose: 'windup_fore', offX: -facingSign * 2, offY: -2, progress }
-        : { pose: 'slash_fore', offX: facingSign * 5, offY: 1, progress };
+    case 'swipe_l': {
+      // 4-beat forehand downward cut: clear coil behind head -> snappy mid-arc sweep -> low follow-through!
+      if (inWindup) {
+        return { pose: 'windup_fore', offX: -facingSign * 3, offY: 0, progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.34) {
+        return { pose: 'slash_mid_fore', offX: facingSign * 5, offY: 0, progress };
+      }
+      return {
+        pose: 'slash_fore',
+        offX: facingSign * (postT < 0.72 ? 6 : 3),
+        offY: postT < 0.65 ? 1 : 0,
+        progress
+      };
+    }
+    case 'swipe_r': {
+      // 4-beat rising backhand cut: low cross-hip coil -> upward mid-arc rip -> high follow-through!
+      if (inWindup) {
+        return { pose: 'windup_back', offX: -facingSign * 2, offY: 1, progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.34) {
+        return { pose: 'slash_mid_back', offX: facingSign * 5, offY: 0, progress };
+      }
+      return {
+        pose: 'slash_back',
+        offX: facingSign * (postT < 0.72 ? 6 : 3),
+        offY: postT < 0.65 ? -1 : 0,
+        progress
+      };
+    }
+    case 'poke': {
+      // Heavy finisher thrust: deep crouch coil -> explosive forward lunge -> clean retract!
+      if (inWindup) {
+        return { pose: 'poke_coil', offX: -facingSign * 4, offY: 2, progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.74) {
+        return { pose: 'poke_thrust', offX: facingSign * (postT < 0.38 ? 9 : 7), offY: 0, progress };
+      }
+      return { pose: 'slash_fore', offX: facingSign * 3, offY: 0, progress };
+    }
+    case 'bash': {
+      if (inWindup) {
+        return { pose: 'windup_fore', offX: -facingSign * 3, offY: -2, progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.32) {
+        return { pose: 'slash_mid_fore', offX: facingSign * 5, offY: 0, progress };
+      }
+      return { pose: 'slash_fore', offX: facingSign * 6, offY: 1, progress };
+    }
     case 'bonk': {
       if (inWindup) {
         const leapT = Math.min(1, elapsed / Math.max(1, action.windupMs));
-        const jumpPx = Math.round(Math.sin(leapT * Math.PI) * 11 + 3);
-        return { pose: 'bonk_leap', offX: facingSign * 1, offY: -jumpPx, progress };
+        const jumpPx = Math.round(Math.sin(leapT * Math.PI) * 14 + 3);
+        return { pose: 'bonk_leap', offX: facingSign * 2, offY: -jumpPx, progress };
       }
       return {
         pose: 'bonk_slam',
-        offX: facingSign * 4,
+        offX: facingSign * 5,
         offY: progress < 0.68 ? 2 : 0,
         progress
       };
     }
     case 'cleave':
-      if (progress < 0.22) return { pose: 'windup_fore', offX: -facingSign * 2, offY: 0, progress };
-      if (progress < 0.45) return { pose: 'spin_back', offX: 0, offY: -1, progress };
-      if (progress < 0.68) return { pose: 'slash_fore', offX: -facingSign * 2, offY: 0, spinFlip: true, progress };
-      return { pose: 'slash_back', offX: facingSign * 3, offY: 0, progress };
+      // True 360-degree whirlwind spin through 5 distinct body angles!
+      if (progress < 0.18) return { pose: 'windup_fore', offX: -facingSign * 3, offY: 0, progress };
+      if (progress < 0.36) return { pose: 'slash_mid_fore', offX: facingSign * 4, offY: 0, progress };
+      if (progress < 0.56) return { pose: 'spin_back', offX: 0, offY: -1, progress };
+      if (progress < 0.76) return { pose: 'slash_mid_back', offX: -facingSign * 3, offY: 0, spinFlip: true, progress };
+      return { pose: 'slash_back', offX: facingSign * 4, offY: 0, progress };
     case 'circle':
       return inWindup
         ? { pose: 'circle_salute', offX: 0, offY: -1, overlay: 'circle_salute', progress }
@@ -151,6 +190,72 @@ function resolveCombatActionVisual(
   }
 }
 
+/**
+ * Draws a razor-sharp tapered crescent blade smear (thick cutting edge at the leading tip,
+ * tapering cleanly to a fine point at the tail) so sword slashes feel attached to the blade
+ * instead of floating as uniform smooth vector lines.
+ */
+function drawTaperedSlashArc(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  outerR: number,
+  maxThickness: number,
+  tailAng: number,
+  headAng: number,
+  bodyColor: string,
+  edgeColor: string
+): void {
+  const steps = 16;
+  const span = headAng - tailAng;
+  if (Math.abs(span) < 0.04) return;
+
+  ctx.beginPath();
+  // Outer leading rim (from tail -> head)
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps;
+    const ang = tailAng + span * u;
+    const x = cx + Math.cos(ang) * outerR;
+    const y = cy + Math.sin(ang) * outerR;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  // Inner tapered edge (from head -> tail): sharp tip at head (u=1), fullest blade belly around u=0.72, razor point at tail (u=0)
+  for (let i = steps; i >= 0; i--) {
+    const u = i / steps;
+    const ang = tailAng + span * u;
+    const taper = Math.sin(Math.pow(u, 0.72) * Math.PI);
+    const r = Math.max(4, outerR - maxThickness * taper);
+    ctx.lineTo(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r);
+  }
+  ctx.closePath();
+  ctx.fillStyle = bodyColor;
+  ctx.fill();
+
+  // Crisp bright cutting highlight hugging the leading outer 65% of the blade sweep
+  ctx.beginPath();
+  const hiStart = Math.floor(steps * 0.25);
+  for (let i = hiStart; i <= steps; i++) {
+    const u = i / steps;
+    const ang = tailAng + span * u;
+    const x = cx + Math.cos(ang) * (outerR + 0.6);
+    const y = cy + Math.sin(ang) * (outerR + 0.6);
+    if (i === hiStart) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  for (let i = steps; i >= hiStart; i--) {
+    const u = i / steps;
+    const localU = (u - 0.25) / 0.75;
+    const ang = tailAng + span * u;
+    const hiThick = Math.max(1.5, maxThickness * 0.34) * Math.sin(Math.pow(Math.max(0, localU), 0.75) * Math.PI);
+    const r = Math.max(4, outerR - hiThick);
+    ctx.lineTo(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r);
+  }
+  ctx.closePath();
+  ctx.fillStyle = edgeColor;
+  ctx.fill();
+}
+
 interface VisualPos {
   x: number;
   y: number;
@@ -179,6 +284,7 @@ interface TrailParticle {
 interface ActiveVisualEffect extends CombatEffectEvent {
   createdAt: number;
   durationMs: number;
+  delayMs?: number;
 }
 
 interface ActiveChatBubble {
@@ -682,10 +788,10 @@ export class WorldRenderer {
           ? ev.actionKind === 'cleave'
             ? 340
             : ev.actionKind === 'bonk'
-              ? 320
+              ? 300
               : ev.actionKind === 'poke'
-                ? 240
-                : 220
+                ? 220
+                : 205
           : ev.kind === 'projectile'
             ? 240
             : ev.kind === 'blink'
@@ -705,7 +811,23 @@ export class WorldRenderer {
                     : ev.kind === 'gold_pickup'
                       ? 920
                       : 850;
-      this.effects.push({ ...ev, createdAt: now, durationMs });
+      const isClassicForSource =
+        this.self?.combatFeel?.mode === 'classic' && ev.sourcePlayerId === this.self?.id;
+      const delayMs =
+        !isClassicForSource && ev.kind === 'slash'
+          ? ev.actionKind === 'bonk'
+            ? 125
+            : ev.actionKind === 'poke'
+              ? 78
+              : ev.actionKind === 'swipe_l' || ev.actionKind === 'bash'
+                ? 68
+                : ev.actionKind === 'swipe_r'
+                  ? 62
+                  : ev.actionKind === 'cleave'
+                    ? 58
+                    : 0
+          : 0;
+      this.effects.push({ ...ev, createdAt: now, durationMs, delayMs });
       if (this.effects.length > 120) {
         this.effects.splice(0, this.effects.length - 120);
       }
@@ -4317,8 +4439,12 @@ export class WorldRenderer {
       yItems.push({
         sortY: (vp.y + 0.99) * ts,
         draw: () => {
-          // Subtle range circle around self when targeting an enemy or actively aiming ATK / an attack ability
-          if (isSelf && (this.self?.targetId || isManualAiming || isSpellAiming)) {
+          // Subtle range circle around self when targeting an enemy or actively aiming a ranged shot / ability
+          const isBasicMeleeWeighty =
+            isWeightyMode &&
+            !isSpellAiming &&
+            (p.classId === 'knight' || Boolean(this.self && getEquippedSkillingTool(this.self)));
+          if (isSelf && !isBasicMeleeWeighty && (this.self?.targetId || isManualAiming || isSpellAiming)) {
             const previewSpell = activeSpellPreview ? SPELLS[activeSpellPreview.spellId] : null;
             const ringRangeTiles =
               previewSpell && previewSpell.range > 0
@@ -4337,11 +4463,11 @@ export class WorldRenderer {
                 ? 'rgba(255, 92, 92, 0.35)'
                 : `${previewSpell?.color ?? '#f5c95c'}55`
               : isManualAiming
-                ? 'rgba(255, 118, 92, 0.34)'
+                ? 'rgba(255, 118, 92, 0.28)'
                 : p.isAttacking
-                  ? 'rgba(130, 232, 152, 0.34)'
-                  : 'rgba(235, 190, 102, 0.28)';
-            ctx.lineWidth = 1.5;
+                  ? 'rgba(130, 232, 152, 0.22)'
+                  : 'rgba(235, 190, 102, 0.22)';
+            ctx.lineWidth = 1.4;
             ctx.setLineDash([6, 6]);
             ctx.beginPath();
             ctx.arc(px + ts / 2, py + ts / 2, clsRange, 0, Math.PI * 2);
@@ -4654,24 +4780,42 @@ export class WorldRenderer {
             ctx.rotate(ang);
 
             if (p.classId === 'knight' || holdingTool) {
-              // Knight melee cleave sector arc (~±45 deg)
-              const halfCone = 0.78;
-              const grad = ctx.createRadialGradient(0, 0, ts * 0.25, 0, 0, clsRange);
-              grad.addColorStop(0, 'rgba(255, 110, 82, 0.32)');
-              grad.addColorStop(0.75, 'rgba(253, 211, 77, 0.22)');
-              grad.addColorStop(1, 'rgba(253, 211, 77, 0.06)');
-              ctx.fillStyle = grad;
-              ctx.beginPath();
-              ctx.moveTo(0, 0);
-              ctx.arc(0, 0, clsRange, -halfCone, halfCone);
-              ctx.closePath();
-              ctx.fill();
+              // Clean minimal melee directional rim (keeps Knight's sword & arm swings completely unobstructed!)
+              const halfCone = 0.72;
+              if (isWeightyMode) {
+                ctx.strokeStyle = 'rgba(254, 240, 138, 0.56)';
+                ctx.lineWidth = 2;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.arc(0, 0, clsRange * 0.94, -halfCone, halfCone);
+                ctx.stroke();
 
-              ctx.strokeStyle = 'rgba(254, 240, 138, 0.82)';
-              ctx.lineWidth = 2;
-              ctx.beginPath();
-              ctx.arc(0, 0, clsRange, -halfCone, halfCone);
-              ctx.stroke();
+                // Crisp small directional tick at outer reach
+                ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
+                ctx.beginPath();
+                ctx.moveTo(clsRange * 0.94 + 5, 0);
+                ctx.lineTo(clsRange * 0.94 - 2, -4);
+                ctx.lineTo(clsRange * 0.94 - 2, 4);
+                ctx.closePath();
+                ctx.fill();
+              } else {
+                const grad = ctx.createRadialGradient(0, 0, ts * 0.25, 0, 0, clsRange);
+                grad.addColorStop(0, 'rgba(255, 110, 82, 0.32)');
+                grad.addColorStop(0.75, 'rgba(253, 211, 77, 0.22)');
+                grad.addColorStop(1, 'rgba(253, 211, 77, 0.06)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, clsRange, -halfCone, halfCone);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = 'rgba(254, 240, 138, 0.82)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, clsRange, -halfCone, halfCone);
+                ctx.stroke();
+              }
             } else {
               // Wizard / Ranger directional aim corridor + range reticle
               const halfNear = ts * 0.16;
@@ -4712,7 +4856,7 @@ export class WorldRenderer {
 
           if (isWizard) {
             const hoverPhase = Math.sin(now / 280 + vp.x);
-            const shadowRx = ts * (0.24 - hoverPhase * 0.025);
+            const shadowRx = ts * (0.3 - hoverPhase * 0.025);
             this.drawShadow(ctx, px + ts / 2, py + ts - 2, shadowRx);
             ctx.strokeStyle = isMoving ? 'rgba(115, 215, 255, 0.58)' : 'rgba(115, 215, 255, 0.3)';
             ctx.lineWidth = 1.5;
@@ -4720,32 +4864,33 @@ export class WorldRenderer {
             ctx.ellipse(px + ts / 2, py + ts - 2, shadowRx + 4, (shadowRx + 4) * 0.4, 0, 0, Math.PI * 2);
             ctx.stroke();
           } else {
-            this.drawShadow(ctx, px + ts / 2, py + ts - 2, ts * 0.28);
+            this.drawShadow(ctx, px + ts / 2, py + ts - 2, ts * 0.34);
           }
 
-          // Crisp directional aim chevron around self so aimed skillshots, Blink & Dodge Roll are effortless to aim!
+          // Sleek directional aim chevron around self's ground ring (stays clear of the 1.5x hero's boots & blade)
           if (isSelf && Math.hypot(aimX, aimY) >= 0.05) {
             const ang = Math.atan2(aimY, aimX);
-            const distFromCenter = ts * 0.54;
+            const isHighlightedAim = isManualAiming || isSpellAiming;
+            const distFromCenter = ts * (isHighlightedAim ? 0.68 : 0.62);
             const cx = px + ts / 2 + Math.cos(ang) * distFromCenter;
-            const cy = py + ts * 0.58 + Math.sin(ang) * distFromCenter;
+            const cy = py + ts * 0.72 + Math.sin(ang) * (distFromCenter * 0.72);
             const activeSpellColor = activeSpellPreview
               ? activeSpellPreview.canceling
                 ? '#ff5c5c'
                 : (SPELLS[activeSpellPreview.spellId]?.color ?? '#f5c95c')
               : null;
-            const isHighlightedAim = isManualAiming || isSpellAiming;
             ctx.save();
+            ctx.globalAlpha = isHighlightedAim ? 0.92 : 0.58;
             ctx.translate(cx, cy);
             ctx.rotate(ang);
-            ctx.fillStyle = activeSpellColor ?? (isManualAiming ? '#ff7866' : 'rgba(247, 218, 128, 0.85)');
-            ctx.strokeStyle = isHighlightedAim ? '#fef08a' : 'rgba(24, 18, 12, 0.85)';
-            ctx.lineWidth = 1.4;
+            ctx.fillStyle = activeSpellColor ?? (isManualAiming ? '#fde047' : 'rgba(247, 218, 128, 0.85)');
+            ctx.strokeStyle = isHighlightedAim ? '#fef08a' : 'rgba(28, 20, 15, 0.85)';
+            ctx.lineWidth = 1.2;
             ctx.beginPath();
-            ctx.moveTo(isHighlightedAim ? 8 : 6, 0);
-            ctx.lineTo(-4, isHighlightedAim ? -5.5 : -4.5);
-            ctx.lineTo(-2, 0);
-            ctx.lineTo(-4, isHighlightedAim ? 5.5 : 4.5);
+            ctx.moveTo(isHighlightedAim ? 7 : 5, 0);
+            ctx.lineTo(-3.5, isHighlightedAim ? -4.5 : -3.5);
+            ctx.lineTo(-1.5, 0);
+            ctx.lineTo(-3.5, isHighlightedAim ? 4.5 : 3.5);
             ctx.closePath();
             ctx.fill();
             ctx.stroke();
@@ -4761,15 +4906,21 @@ export class WorldRenderer {
             ctx.stroke();
           }
 
+          // Exact 1.5x draw scale locks our 48x48 hero pixels 1:1 with Lutik's 32x32 world tiles & monsters!
+          const spriteDrawSize = Math.round(ts * 1.5);
+          const heroCenterY = Math.round(drawY + ts * 0.34);
+          const heroSpriteTopY = Math.round(drawY + ts * 0.94 - spriteDrawSize * (43.5 / 48));
+
           if (p.shieldHp > 0) {
             ctx.strokeStyle = 'rgba(115, 179, 255, 0.85)';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.arc(px + ts / 2, py + ts / 2 - (isWizard ? 5 : 0), ts * 0.46, 0, Math.PI * 2);
+            ctx.arc(px + ts / 2, heroCenterY - (isWizard ? 4 : 0), ts * 0.56, 0, Math.PI * 2);
             ctx.stroke();
           }
 
           ctx.save();
+          ctx.imageSmoothingEnabled = false;
           if (isInvuln) {
             ctx.globalAlpha = 0.62 + 0.2 * Math.sin(now / 35);
           }
@@ -4792,7 +4943,7 @@ export class WorldRenderer {
             const mountX = Math.round(px + (ts - mountW) / 2);
             const mountY = Math.round(py + ts - mountH + 4 - gallopBob);
 
-            const riderSize = Math.round(ts * 0.92);
+            const riderSize = Math.round(ts * 1.24);
             const riderCropFrac = 0.84;
             const riderDrawH = Math.round(riderSize * riderCropFrac);
             const seatBackOffset = Math.round(mountW * seat.seatBackFrac);
@@ -4849,12 +5000,13 @@ export class WorldRenderer {
           } else {
             const drawFacingLeft = actionVisual?.spinFlip ? !facingLeft : facingLeft;
             const drawPx = px + (actionVisual ? (facingLeft ? -actionVisual.offX : actionVisual.offX) : 0);
+            const spriteX = Math.round(drawPx - (spriteDrawSize - ts) / 2);
             if (drawFacingLeft) {
-              ctx.translate(drawPx + ts, drawY);
+              ctx.translate(spriteX + spriteDrawSize, heroSpriteTopY);
               ctx.scale(-1, 1);
-              ctx.drawImage(sprite, 0, 0, ts, ts);
+              ctx.drawImage(sprite, 0, 0, spriteDrawSize, spriteDrawSize);
             } else {
-              ctx.drawImage(sprite, drawPx, drawY, ts, ts);
+              ctx.drawImage(sprite, spriteX, heroSpriteTopY, spriteDrawSize, spriteDrawSize);
             }
           }
           ctx.restore();
@@ -4862,17 +5014,18 @@ export class WorldRenderer {
           // Hero-attached choreography overlays for Circle, Focus, and Mage Channel!
           if (actionVisual?.overlay) {
             const hcx = px + ts / 2;
-            const hcy = drawY + ts * 0.5;
+            const hcy = heroCenterY;
             const op = actionVisual.progress;
             ctx.save();
             if (actionVisual.overlay === 'circle_salute') {
               // Crisp golden star-glint flashing at tip of the saluted upright blade!
-              const glintR = ts * (0.14 + Math.sin(op * Math.PI * 3) * 0.05);
+              const glintR = ts * (0.16 + Math.sin(op * Math.PI * 3) * 0.05);
+              const tipY = heroSpriteTopY + spriteDrawSize * 0.08;
               ctx.fillStyle = '#fef08a';
-              ctx.fillRect(Math.round(hcx - glintR), Math.round(drawY + ts * 0.08 - 1), Math.round(glintR * 2), 3);
-              ctx.fillRect(Math.round(hcx - 1), Math.round(drawY + ts * 0.08 - glintR), 3, Math.round(glintR * 2));
+              ctx.fillRect(Math.round(hcx - glintR), Math.round(tipY - 1), Math.round(glintR * 2), 3);
+              ctx.fillRect(Math.round(hcx - 1), Math.round(tipY - glintR), 3, Math.round(glintR * 2));
               ctx.fillStyle = '#ffffff';
-              ctx.fillRect(Math.round(hcx - 2), Math.round(drawY + ts * 0.08 - 2), 4, 4);
+              ctx.fillRect(Math.round(hcx - 2), Math.round(tipY - 2), 4, 4);
             } else if (actionVisual.overlay === 'circle_plunge') {
               // Sacred golden ground-plunge cross-flash at feet
               const pulseAlpha = Math.max(0, 1 - op) * 0.9;
@@ -4880,31 +5033,31 @@ export class WorldRenderer {
               ctx.strokeStyle = '#facc15';
               ctx.lineWidth = 2.5;
               ctx.beginPath();
-              ctx.ellipse(hcx, py + ts * 0.9, ts * (0.38 + op * 0.48), ts * (0.16 + op * 0.2), 0, 0, Math.PI * 2);
+              ctx.ellipse(hcx, py + ts * 0.9, ts * (0.44 + op * 0.52), ts * (0.18 + op * 0.22), 0, 0, Math.PI * 2);
               ctx.stroke();
             } else if (actionVisual.overlay === 'focus') {
               // Rising emerald-teal battle focus aura lines + crisp archer glow!
               const fade = Math.sin(op * Math.PI);
               ctx.globalAlpha = Math.max(0.15, fade * 0.92);
               for (let s = 0; s < 5; s++) {
-                const lx = hcx + (s - 2) * (ts * 0.16);
-                const rise = ((op * 1.6 + s * 0.23) % 1) * ts * 0.85;
+                const lx = hcx + (s - 2) * (ts * 0.19);
+                const rise = ((op * 1.6 + s * 0.23) % 1) * ts * 1.15;
                 const ly = py + ts * 0.92 - rise;
                 ctx.fillStyle = s % 2 === 0 ? '#4de3c1' : '#ffffff';
-                ctx.fillRect(Math.round(lx), Math.round(ly), 2, Math.round(ts * 0.22));
+                ctx.fillRect(Math.round(lx), Math.round(ly), 2, Math.round(ts * 0.26));
               }
               ctx.strokeStyle = '#4de3c1';
               ctx.lineWidth = 1.8;
               ctx.beginPath();
-              ctx.ellipse(hcx, py + ts * 0.88, ts * (0.55 - op * 0.18), ts * (0.22 - op * 0.07), 0, 0, Math.PI * 2);
+              ctx.ellipse(hcx, py + ts * 0.9, ts * (0.62 - op * 0.2), ts * (0.24 - op * 0.08), 0, 0, Math.PI * 2);
               ctx.stroke();
             } else if (actionVisual.overlay === 'mage_channel') {
               // Orbiting arcane starlight sigils around the levitating Mage!
               ctx.globalAlpha = 0.88;
               for (let k = 0; k < 3; k++) {
                 const ang = op * Math.PI * 4 + (k * Math.PI * 2) / 3;
-                const ox = hcx + Math.cos(ang) * ts * 0.44;
-                const oy = hcy + Math.sin(ang) * ts * 0.18;
+                const ox = hcx + Math.cos(ang) * ts * 0.54;
+                const oy = hcy + Math.sin(ang) * ts * 0.22;
                 ctx.fillStyle = k % 2 === 0 ? '#7dd3fc' : '#fef08a';
                 ctx.fillRect(Math.round(ox - 2), Math.round(oy - 2), 4, 4);
                 ctx.fillStyle = '#ffffff';
@@ -4922,13 +5075,13 @@ export class WorldRenderer {
             ctx.fillStyle = 'rgba(107, 184, 255, 0.16)';
             ctx.lineWidth = 3;
             ctx.beginPath();
-            ctx.arc(px + ts / 2, py + ts / 2, ts * 0.52, 0, Math.PI * 2);
+            ctx.arc(px + ts / 2, heroCenterY, ts * 0.64, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
             ctx.strokeStyle = `rgba(247, 215, 114, ${pulse})`;
             ctx.lineWidth = 1.5;
             ctx.beginPath();
-            ctx.arc(px + ts / 2, py + ts / 2, ts * 0.44, 0, Math.PI * 2);
+            ctx.arc(px + ts / 2, heroCenterY, ts * 0.56, 0, Math.PI * 2);
             ctx.stroke();
             ctx.restore();
           }
@@ -4939,15 +5092,15 @@ export class WorldRenderer {
             ctx.strokeStyle = isWizard ? 'rgba(128, 229, 255, 0.85)' : 'rgba(110, 231, 183, 0.85)';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.arc(px + ts / 2, py + ts / 2, ts * 0.44, 0, Math.PI * 2);
+            ctx.arc(px + ts / 2, heroCenterY, ts * 0.56, 0, Math.PI * 2);
             ctx.stroke();
             ctx.restore();
           }
 
           // Live Fishing Pole + Taut Fishing Line + Bobbing Float!
           if (p.activeSkill === 'fishing' && typeof p.skillTargetX === 'number' && typeof p.skillTargetY === 'number') {
-            const handX = px + ts * (facingLeft ? 0.24 : 0.76);
-            const handY = drawY + ts * 0.52;
+            const handX = px + ts * (facingLeft ? 0.18 : 0.82);
+            const handY = heroCenterY + ts * 0.08;
             const targetX = (p.skillTargetX + 0.5) * ts;
             const targetY = (p.skillTargetY + 0.52) * ts + Math.sin(now / 190) * 2.2;
             const dirSign = targetX < handX ? -1 : 1;
@@ -5001,10 +5154,10 @@ export class WorldRenderer {
             const swingPhase = Math.sin(now / 130);
             const dirSign = p.skillTargetX < vp.x ? -1 : 1;
             ctx.save();
-            ctx.translate(px + ts * (dirSign < 0 ? 0.25 : 0.75), drawY + ts * 0.48);
+            ctx.translate(px + ts * (dirSign < 0 ? 0.18 : 0.82), heroCenterY + ts * 0.06);
             ctx.scale(dirSign, 1);
             ctx.rotate(-0.55 + swingPhase * 0.55);
-            const axeSz = Math.round(ts * 0.58);
+            const axeSz = Math.round(ts * 0.66);
             ctx.drawImage(axeSprite, -axeSz * 0.25, -axeSz * 0.75, axeSz, axeSz);
             ctx.restore();
           }
@@ -5048,10 +5201,10 @@ export class WorldRenderer {
 
       const mountSeatRow = activeMount ? getMountSeatLayout(activeMount.id).seatRowFrac : 0.47;
       const barY = activeMount
-        ? Math.round(py - (mountSeatRow < 0.35 ? 24 : 18))
+        ? Math.round(py - (mountSeatRow < 0.35 ? 30 : 24))
         : isWizard
-          ? py - 14
-          : py - 6;
+          ? Math.round(py - ts * 0.52)
+          : Math.round(py - ts * 0.38);
       labelDraws.push(() => {
         const barW = Math.round(ts * 0.84);
         const barX = px + (ts - barW) / 2;
@@ -5156,7 +5309,8 @@ export class WorldRenderer {
     // 5. Combat FX (Sword Slashes, Blink Portals, Block Sparks, Dodge Bursts, AoEs & Floating Damage)
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const fx = this.effects[i];
-      const elapsed = now - fx.createdAt;
+      const elapsed = now - fx.createdAt - (fx.delayMs ?? 0);
+      if (elapsed < 0) continue;
       if (elapsed >= fx.durationMs) {
         this.effects.splice(i, 1);
         continue;
@@ -5164,80 +5318,94 @@ export class WorldRenderer {
       const t = elapsed / fx.durationMs;
 
       if (fx.kind === 'slash') {
-        const cx = (fx.fromX + 0.5) * ts;
-        const cy = (fx.fromY + 0.5) * ts;
         const baseAng = fx.angle ?? Math.atan2(fx.toY - fx.fromY, fx.toX - fx.fromX);
-        const arcR = (fx.radius ?? 1.6) * ts * 0.62;
+        // Anchor right on the 1.5x hero's shoulder/blade pivot so the smear feels attached to the actual sword!
+        const cx = (fx.fromX + 0.5) * ts + Math.cos(baseAng) * ts * 0.14;
+        const cy = (fx.fromY + 0.36) * ts + Math.sin(baseAng) * ts * 0.1;
+        const arcR = (fx.radius ?? 1.6) * ts * 0.56;
         const useClassicFx =
           this.self?.combatFeel?.mode === 'classic' && fx.sourcePlayerId === this.self?.id;
         const ak = useClassicFx ? undefined : fx.actionKind;
+        // Ensure forehand ALWAYS cuts top->bottom and backhand ALWAYS cuts bottom->top whether facing left or right!
+        const handDir = Math.cos(baseAng) < 0 ? -1 : 1;
 
         ctx.save();
         if (ak === 'poke') {
-          // Piercing horizontal thrust lance-cone + bright needle streak + impact shock ring!
-          const reach = (fx.radius ?? 1.7) * ts * (0.45 + Math.min(1, t * 2.2) * 0.52);
+          // Razor-sharp horizontal thrust lance flash shooting straight off the extended sword tip!
+          const easeOut = 1 - Math.pow(1 - Math.min(1, t * 2.1), 2);
+          const reach = (fx.radius ?? 1.7) * ts * (0.38 + easeOut * 0.64);
+          const startX = ts * (0.14 + t * 0.32);
+          const halfW = Math.max(1.5, ts * 0.15 * (1 - t * 0.85));
           ctx.translate(cx, cy);
           ctx.rotate(baseAng);
-          ctx.globalAlpha = (1 - t) * 0.96;
+          ctx.globalAlpha = (1 - t * 0.92) * 0.96;
+          // Outer steel/gold tapered diamond spear-flash
           ctx.fillStyle = fx.color;
           ctx.beginPath();
-          ctx.moveTo(ts * 0.15, -Math.max(2, 5.5 * (1 - t)));
+          ctx.moveTo(startX, 0);
+          ctx.lineTo(startX + (reach - startX) * 0.38, -halfW);
           ctx.lineTo(reach, 0);
-          ctx.lineTo(ts * 0.15, Math.max(2, 5.5 * (1 - t)));
+          ctx.lineTo(startX + (reach - startX) * 0.38, halfW);
           ctx.closePath();
           ctx.fill();
+          // White hot inner needle core
           ctx.fillStyle = '#ffffff';
-          ctx.fillRect(Math.round(ts * 0.2), -1, Math.round(reach * 0.78), 2);
-          // Impact ring popping at tip!
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = Math.max(1.5, 3 * (1 - t));
           ctx.beginPath();
-          ctx.arc(reach * 0.9, 0, ts * (0.12 + t * 0.28), 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.moveTo(startX + 4, 0);
+          ctx.lineTo(startX + (reach - startX) * 0.45, -Math.max(1, halfW * 0.36));
+          ctx.lineTo(reach, 0);
+          ctx.lineTo(startX + (reach - startX) * 0.45, Math.max(1, halfW * 0.36));
+          ctx.closePath();
+          ctx.fill();
+          // Crisp 4-point impact spark popping right at the target tip!
+          const sparkS = ts * (0.14 + (1 - t) * 0.16);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(Math.round(reach - sparkS), -1, Math.round(sparkS * 2), 2);
+          ctx.fillRect(Math.round(reach - 1), Math.round(-sparkS), 2, Math.round(sparkS * 2));
         } else if (ak === 'cleave') {
-          // Full 360° golden whirlwind crescent whipping around the Knight!
+          // Full 360-degree tapered golden whirlwind blade ribbon whipping around the spinning Knight!
           const spinR = (fx.radius ?? 2.3) * ts * 0.54;
-          const headAng = baseAng + t * Math.PI * 2.35;
-          const tailAng = headAng - Math.PI * 1.45;
-          ctx.globalAlpha = (1 - t * 0.88) * 0.95;
-          ctx.strokeStyle = fx.color;
-          ctx.lineWidth = Math.max(4, 11 * (1 - t * 0.65));
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.arc(cx, cy, spinR, tailAng, headAng);
-          ctx.stroke();
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = Math.max(2, 4.5 * (1 - t * 0.7));
-          ctx.beginPath();
-          ctx.arc(cx, cy, spinR * 0.94, headAng - 1.1, headAng);
-          ctx.stroke();
-          ctx.strokeStyle = '#fef08a';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(cx, cy, spinR * 0.72, tailAng + 0.5, headAng - 0.3);
-          ctx.stroke();
+          const headAng = baseAng + handDir * (t * Math.PI * 2.45);
+          const tailAng = headAng - handDir * Math.PI * 1.35 * (1 - t * 0.35);
+          const thick = Math.max(4, ts * 0.3 * (1 - t * 0.55));
+          ctx.globalAlpha = (1 - t * 0.86) * 0.94;
+          drawTaperedSlashArc(ctx, cx, cy, spinR, thick, tailAng, headAng, fx.color, '#ffffff');
+          ctx.globalAlpha = (1 - t * 0.88) * 0.58;
+          drawTaperedSlashArc(
+            ctx,
+            cx,
+            cy,
+            spinR * 0.78,
+            Math.max(2.5, thick * 0.45),
+            tailAng + handDir * 0.35,
+            headAng - handDir * 0.18,
+            '#fef08a',
+            '#ffffff'
+          );
         } else if (ak === 'bonk') {
-          // Overhead vertical crash streak + radial ground cracks + comic yellow stun stars!
+          // Heavy overhead downward crash crescent + radial ground cracks + comic yellow stun stars!
           const tx0 = (fx.toX + 0.5) * ts;
           const ty0 = (fx.toY + 0.58) * ts;
           ctx.globalAlpha = (1 - t) * 0.96;
-          // Crashing downward impact arc
-          ctx.strokeStyle = '#fef08a';
-          ctx.lineWidth = Math.max(3, 9 * (1 - t));
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(cx, cy - ts * 0.85);
-          ctx.quadraticCurveTo((cx + tx0) * 0.5, cy - ts * 0.95, tx0, ty0);
-          ctx.stroke();
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = Math.max(1.5, 4 * (1 - t));
-          ctx.stroke();
+          const bonkHead = baseAng + handDir * (0.25 + t * 0.42);
+          const bonkTail = baseAng - handDir * (1.55 - t * 0.95);
+          drawTaperedSlashArc(
+            ctx,
+            cx,
+            cy - ts * 0.08,
+            arcR * 1.06,
+            Math.max(4, ts * 0.34 * (1 - t * 0.6)),
+            bonkTail,
+            bonkHead,
+            '#fde047',
+            '#ffffff'
+          );
           // Ground cracks radiating from impact center
           ctx.strokeStyle = '#3b2616';
           ctx.lineWidth = 2;
           for (let c = 0; c < 6; c++) {
             const ang = (c / 6) * Math.PI * 2 + 0.25;
-            const cr = ts * (0.28 + t * 0.32);
+            const cr = ts * (0.28 + t * 0.34);
             ctx.beginPath();
             ctx.moveTo(tx0, ty0);
             ctx.lineTo(tx0 + Math.cos(ang) * cr, ty0 + Math.sin(ang) * cr * 0.55);
@@ -5246,8 +5414,8 @@ export class WorldRenderer {
           // 3 orbiting golden pixel stun-stars!
           for (let s = 0; s < 3; s++) {
             const sang = t * Math.PI * 4 + (s * Math.PI * 2) / 3;
-            const sx = Math.round(tx0 + Math.cos(sang) * ts * 0.36);
-            const sy = Math.round(ty0 - ts * 0.42 + Math.sin(sang) * ts * 0.14 - t * 8);
+            const sx = Math.round(tx0 + Math.cos(sang) * ts * 0.38);
+            const sy = Math.round(ty0 - ts * 0.44 + Math.sin(sang) * ts * 0.14 - t * 8);
             ctx.fillStyle = '#fde047';
             ctx.fillRect(sx - 3, sy - 1, 6, 2);
             ctx.fillRect(sx - 1, sy - 3, 2, 6);
@@ -5255,38 +5423,48 @@ export class WorldRenderer {
             ctx.fillRect(sx - 1, sy - 1, 2, 2);
           }
         } else if (ak === 'swipe_r') {
-          // Rising reverse backhand crescent (sweeps counter-clockwise opposite to forehand!)
-          const sweepEnd = baseAng + 1.15 - t * 0.45;
-          const sweepStart = baseAng - 0.95 - t * 0.2;
-          ctx.globalAlpha = (1 - t) * 0.95;
-          ctx.strokeStyle = fx.color;
-          ctx.lineWidth = Math.max(3.5, 9 * (1 - t));
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.arc(cx, cy, arcR * 1.04, sweepStart, sweepEnd);
-          ctx.stroke();
-          ctx.strokeStyle = '#e0f2fe';
-          ctx.lineWidth = Math.max(2, 4 * (1 - t));
-          ctx.beginPath();
-          ctx.arc(cx, cy, arcR * 0.96, sweepStart + 0.06, sweepEnd - 0.14);
-          ctx.stroke();
+          // Hit 2: Rising reverse backhand tapered crescent (sweeps genuinely bottom->top opposite Hit 1!)
+          const whip = 1 - Math.pow(1 - Math.min(1, t * 1.85), 2.2);
+          const headAng = baseAng - handDir * (-0.35 + whip * 1.48);
+          const tailAng = baseAng + handDir * (1.08 - t * 1.15);
+          const thick = Math.max(3, ts * 0.28 * (1 - t * 0.72));
+          ctx.globalAlpha = (1 - t * 0.92) * 0.94;
+          drawTaperedSlashArc(ctx, cx, cy, arcR * 1.02, thick, tailAng, headAng, '#93c5fd', '#ffffff');
+          // Subtle impact spark at leading tip during peak strike
+          if (t < 0.48) {
+            const sx = Math.round(cx + Math.cos(headAng) * arcR);
+            const sy = Math.round(cy + Math.sin(headAng) * arcR);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(sx - 4, sy - 1, 8, 2);
+            ctx.fillRect(sx - 1, sy - 4, 2, 8);
+          }
         } else if (ak === 'swipe_l' || ak === 'bash') {
-          // Bold forehand downward-sweeping pixel crescent with bright leading glint!
-          const sweepStart = baseAng - 1.15 + t * 0.55;
-          const sweepEnd = baseAng + 0.95 + t * 0.25;
-          ctx.globalAlpha = (1 - t) * 0.95;
-          ctx.strokeStyle = fx.color;
-          ctx.lineWidth = Math.max(3.5, (ak === 'bash' ? 11 : 9) * (1 - t));
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.arc(cx, cy, arcR * (ak === 'bash' ? 1.1 : 1.0), sweepStart, sweepEnd);
-          ctx.stroke();
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = Math.max(1.8, 3.8 * (1 - t));
-          ctx.beginPath();
-          ctx.arc(cx, cy, arcR * 0.94, sweepStart + 0.16, sweepEnd - 0.05);
-          ctx.stroke();
+          // Hit 1: Crisp downward forehand tapered crescent sweeping top->bottom directly off the blade!
+          const whip = 1 - Math.pow(1 - Math.min(1, t * 1.85), 2.2);
+          const headAng = baseAng + handDir * (-0.35 + whip * 1.48);
+          const tailAng = baseAng - handDir * (1.12 - t * 1.18);
+          const thick = Math.max(3, ts * (ak === 'bash' ? 0.34 : 0.28) * (1 - t * 0.72));
+          ctx.globalAlpha = (1 - t * 0.92) * 0.95;
+          drawTaperedSlashArc(
+            ctx,
+            cx,
+            cy,
+            arcR * (ak === 'bash' ? 1.08 : 1.0),
+            thick,
+            tailAng,
+            headAng,
+            fx.color,
+            '#ffffff'
+          );
+          if (t < 0.48) {
+            const sx = Math.round(cx + Math.cos(headAng) * arcR);
+            const sy = Math.round(cy + Math.sin(headAng) * arcR);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(sx - 4, sy - 1, 8, 2);
+            ctx.fillRect(sx - 1, sy - 4, 2, 8);
+          }
         } else {
+          // Classic Lutik fallback slash
           const sweepStart = baseAng - 1.05 + t * 0.5;
           const sweepEnd = baseAng + 0.85 + t * 0.25;
           ctx.globalAlpha = (1 - t) * 0.95;
