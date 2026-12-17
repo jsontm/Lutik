@@ -4718,9 +4718,9 @@ export class WorldRenderer {
       let walkFrameIdx = 0;
 
       if (isMoving) {
-        const prevPhase = Math.floor(loco.distAccum * 2.85);
+        const prevPhase = Math.floor(loco.distAccum * 3.12);
         loco.distAccum += frameDist;
-        const nextPhase = Math.floor(loco.distAccum * 2.85);
+        const nextPhase = Math.floor(loco.distAccum * 3.12);
         walkFrameIdx = nextPhase % 4;
 
         if (activeMount) {

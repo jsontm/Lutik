@@ -550,8 +550,8 @@ button {
   position: relative;
   pointer-events: auto;
   flex: 0 1 auto;
-  width: 222px;
-  min-width: 0;
+  width: auto;
+  min-width: 244px;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -638,7 +638,7 @@ button {
 
 .hud-vitals {
   flex: 1;
-  min-width: 0;
+  min-width: 148px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -646,7 +646,7 @@ button {
 
 .bar-wrap {
   position: relative;
-  height: 11px;
+  height: 12px;
   border-radius: 4px;
   overflow: hidden;
   background: rgba(16, 13, 10, 0.85);
@@ -660,7 +660,7 @@ button {
 }
 
 .bar-hp {
-  height: 11px;
+  height: 12px;
 }
 
 .bar-hp .bar-fill {
@@ -668,7 +668,7 @@ button {
 }
 
 .bar-mp {
-  height: 10px;
+  height: 11px;
 }
 
 .bar-mp .bar-fill {
@@ -887,13 +887,18 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 0 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1;
   font-family: var(--font-mono);
   font-size: 0.56rem;
   font-weight: 700;
   color: #fff;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.92);
   pointer-events: none;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 .hud-right-meta {
@@ -3986,7 +3991,8 @@ button {
   /* Condensed translucent floating pill anchored top-left beside ☰ (mirrors iPhone HUD) */
   .hud-player-strip {
     flex: 0 0 auto;
-    width: 212px;
+    width: auto;
+    min-width: 236px;
     margin: 0;
     padding: 4px 8px;
     gap: 7px;
@@ -3996,7 +4002,7 @@ button {
   .hud-center-stack {
     position: fixed;
     top: calc(8px + var(--safe-top));
-    left: calc(280px + var(--safe-left));
+    left: calc(296px + var(--safe-left));
     right: calc(158px + var(--safe-right));
     max-width: none;
     align-items: center;
@@ -4085,7 +4091,8 @@ button {
 /* Wide iPad Landscape & Desktop (>= 1024px) — dead-center top Target/PQ stack */
 @media (min-width: 1024px) and (min-height: 520px) {
   .hud-player-strip {
-    width: 236px;
+    width: auto;
+    min-width: 248px;
   }
 
   .hud-center-stack {
@@ -4143,6 +4150,7 @@ button {
   .hud-player-strip {
     flex: 0 1 auto;
     width: auto;
+    min-width: 192px;
     gap: 6px;
     padding: 3px 6px;
     border-radius: 9px;
@@ -4168,16 +4176,21 @@ button {
     border-radius: 5px;
   }
 
+  .hud-vitals {
+    min-width: 136px;
+  }
+
   .hud-vitals .bar-hp {
-    height: 10px;
+    height: 12px;
   }
 
   .hud-vitals .bar-mp {
-    height: 9px;
+    height: 11px;
   }
 
   .hud-vitals .bar-label {
     font-size: 0.54rem;
+    padding: 0 3px;
   }
 
   /* Razor-slim 1-line Enemy Target Pill */
@@ -4234,23 +4247,27 @@ button {
 
 @media (max-width: 520px) {
   .hud-player-strip {
-    flex: 1;
-    max-width: 248px;
+    flex: 0 1 auto;
+    min-width: 192px;
+    max-width: 256px;
   }
 
   .hud-vitals {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 3px 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 136px;
   }
 
-  .hud-vitals .bar-hp,
+  .hud-vitals .bar-hp {
+    height: 12px;
+  }
+
   .hud-vitals .bar-mp {
     height: 11px;
   }
 
   .hud-vitals .bar-xp {
-    grid-column: 1 / -1;
     height: 2.5px;
   }
 
@@ -4466,7 +4483,8 @@ button {
   }
 
   .hud-player-strip {
-    width: 158px;
+    width: auto;
+    min-width: 192px;
   }
 
   .hud-center-stack {
@@ -4476,7 +4494,7 @@ button {
     right: auto;
     transform: translateX(-50%);
     align-items: center;
-    max-width: min(300px, calc(100vw - 410px));
+    max-width: min(296px, calc(100vw - 456px));
     z-index: 21;
   }
 
@@ -11755,7 +11773,8 @@ button {
 /* Frameless ultra-minimal translucent HP/MP + hairline XP pill (matches hamburger button glass) */
 #game-screen.is-tablet-touch .hud-player-strip {
   flex: 0 1 auto;
-  width: 176px;
+  width: auto;
+  min-width: 204px;
   gap: 6px;
   padding: 3px 7px;
   border-radius: 9px;
@@ -11781,12 +11800,16 @@ button {
   border-radius: 5px;
 }
 
+#game-screen.is-tablet-touch .hud-vitals {
+  min-width: 140px;
+}
+
 #game-screen.is-tablet-touch .hud-vitals .bar-hp {
-  height: 11px;
+  height: 12px;
 }
 
 #game-screen.is-tablet-touch .hud-vitals .bar-mp {
-  height: 10px;
+  height: 11px;
 }
 
 #game-screen.is-tablet-touch .hud-vitals .bar-label {

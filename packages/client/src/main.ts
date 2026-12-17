@@ -8301,7 +8301,7 @@ function updateHud(): void {
   setStyleWidthIfChanged(barHpFill, `${hpPct.toFixed(1)}%`);
   setTextIfChanged(
     barHpText,
-    `HP ${selfPlayer.hp}/${selfPlayer.maxHp}${selfPlayer.shieldHp > 0 ? ` (+${selfPlayer.shieldHp})` : ''}`
+    `HP ${selfPlayer.hp}/${selfPlayer.maxHp}${selfPlayer.shieldHp > 0 ? ` +${selfPlayer.shieldHp}` : ''}`
   );
   setStyleWidthIfChanged(barMpFill, `${mpPct.toFixed(1)}%`);
   setTextIfChanged(barMpText, `MP ${selfPlayer.mp}/${selfPlayer.maxMp}`);
