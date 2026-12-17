@@ -1297,127 +1297,237 @@ function buildBrazierFrames(): HTMLCanvasElement[] {
 
 function buildProps(): Map<PropKind, HTMLCanvasElement> {
   const props = new Map<PropKind, HTMLCanvasElement>();
+  const O = '#1c140f';
 
-  // Horizontal wooden post-and-rail fence
+  // Horizontal wooden post-and-rail oak fence (seamless across adjacent tiles, warm cottage-oak palette)
   props.set(
     'fence_h',
-    applyPixelOutline(
-      makeCanvas(32, 32, (ctx) => {
-        // Horizontal cedar rails
-        px(ctx, 0, 14, '#8f6943', 32, 4);
-        px(ctx, 0, 14, '#b3895d', 32, 1);
-        px(ctx, 0, 17, '#614429', 32, 1);
-        px(ctx, 0, 21, '#825e3b', 32, 4);
-        px(ctx, 0, 21, '#a67d53', 32, 1);
-        px(ctx, 0, 24, '#593d23', 32, 1);
-        // Left & right chunky fence posts
-        for (const bx of [2, 23]) {
-          px(ctx, bx, 10, '#87623d', 7, 19);
-          px(ctx, bx + 1, 10, '#b58e62', 4, 3);
-          px(ctx, bx + 1, 13, '#9e764d', 2, 15);
-          px(ctx, bx + 5, 11, '#5e4126', 2, 18);
-        }
-      }),
-      '#24170c'
-    )
+    makeCanvas(32, 32, (ctx) => {
+      // Soft grounded contact shadow under both posts & subtle rail shadow
+      px(ctx, 2, 28, 'rgba(28, 20, 15, 0.34)', 9, 2);
+      px(ctx, 21, 28, 'rgba(28, 20, 15, 0.34)', 9, 2);
+      px(ctx, 0, 28, 'rgba(28, 20, 15, 0.14)', 32, 1);
+
+      // Upper split-rail oak crossbeam (open left/right edges so adjacent fence_h tiles join seamlessly!)
+      px(ctx, 0, 13, O, 32, 1);
+      px(ctx, 0, 14, '#b37d4b', 32, 1);
+      px(ctx, 0, 15, '#8a572e', 32, 2);
+      px(ctx, 11, 16, '#6e4220', 9, 1);
+      px(ctx, 0, 17, '#5c371b', 32, 1);
+      px(ctx, 0, 18, O, 32, 1);
+
+      // Lower split-rail oak crossbeam
+      px(ctx, 0, 20, O, 32, 1);
+      px(ctx, 0, 21, '#a67242', 32, 1);
+      px(ctx, 0, 22, '#7d4e28', 32, 2);
+      px(ctx, 12, 23, '#633b1c', 8, 1);
+      px(ctx, 0, 24, '#543218', 32, 1);
+      px(ctx, 0, 25, O, 32, 1);
+
+      // Left & right sturdy chamfered oak posts with explicit interior + exterior #1c140f outlines
+      for (const bx of [3, 22]) {
+        // Dark join shadow where rails slot behind/into each post
+        px(ctx, bx - 1, 14, '#452711', 1, 4);
+        px(ctx, bx + 7, 14, '#452711', 1, 4);
+        px(ctx, bx - 1, 21, '#3d220e', 1, 4);
+        px(ctx, bx + 7, 21, '#3d220e', 1, 4);
+
+        // Post silhouette outline with chamfered bevel cap
+        px(ctx, bx + 1, 8, O, 5, 1);
+        px(ctx, bx, 9, O, 7, 20);
+
+        // Sunlit beveled post head
+        px(ctx, bx + 1, 9, '#c48f5c', 5, 1);
+        px(ctx, bx + 1, 10, '#a67141', 4, 1);
+        px(ctx, bx + 5, 10, '#784a24', 1, 1);
+        px(ctx, bx + 1, 11, '#4f2e15', 5, 1);
+
+        // Vertical post shaft (matches Valenhold cottage timbering)
+        px(ctx, bx + 1, 12, '#9e693c', 2, 16);
+        px(ctx, bx + 3, 12, '#7d4e28', 2, 16);
+        px(ctx, bx + 5, 12, '#59351a', 1, 16);
+        // Subtle 1px vertical wood-grain fissure
+        px(ctx, bx + 3, 13, '#5e381b', 1, 6);
+        px(ctx, bx + 4, 20, '#543218', 1, 7);
+
+        // Forged iron nail studs fastening rails to post
+        px(ctx, bx + 2, 15, O, 2, 2);
+        px(ctx, bx + 2, 15, '#a8a29e', 1, 1);
+        px(ctx, bx + 2, 22, O, 2, 2);
+        px(ctx, bx + 2, 22, '#a8a29e', 1, 1);
+
+        // Grounding meadow grass tufts hugging the foot of each post
+        px(ctx, bx - 1, 27, '#386120', 2, 2);
+        px(ctx, bx, 26, '#6ca33b', 1, 2);
+        px(ctx, bx + 6, 27, '#386120', 2, 2);
+        px(ctx, bx + 6, 26, '#5c9436', 1, 2);
+        px(ctx, bx + 2, 28, '#4a7a28', 3, 1);
+      }
+    })
   );
 
-  // Standalone weathered fence post
+  // Standalone weathered corner / gate oak fence post
   props.set(
     'fence_post',
-    applyPixelOutline(
-      makeCanvas(32, 32, (ctx) => {
-        px(ctx, 12, 11, '#87623d', 8, 19);
-        px(ctx, 13, 11, '#b89165', 5, 3);
-        px(ctx, 13, 14, '#9e764d', 3, 15);
-        px(ctx, 17, 12, '#5e4126', 3, 18);
-      }),
-      '#24170c'
-    )
+    makeCanvas(32, 32, (ctx) => {
+      px(ctx, 11, 28, 'rgba(28, 20, 15, 0.36)', 10, 2);
+      // Chamfered post outline
+      px(ctx, 13, 8, O, 6, 1);
+      px(ctx, 12, 9, O, 8, 20);
+      // Beveled top cap
+      px(ctx, 13, 9, '#c48f5c', 6, 1);
+      px(ctx, 13, 10, '#a67141', 5, 1);
+      px(ctx, 18, 10, '#784a24', 1, 1);
+      px(ctx, 13, 11, '#4f2e15', 6, 1);
+      // Wood shaft + grain
+      px(ctx, 13, 12, '#9e693c', 2, 16);
+      px(ctx, 15, 12, '#7d4e28', 3, 16);
+      px(ctx, 18, 12, '#59351a', 1, 16);
+      px(ctx, 16, 14, '#5e381b', 1, 11);
+      // Forged iron reinforcing band + stud
+      px(ctx, 13, 15, '#3b3734', 6, 2);
+      px(ctx, 14, 15, '#8c857d', 2, 1);
+      px(ctx, 15, 16, O, 1, 1);
+      // Hugging meadow grass tufts
+      px(ctx, 11, 27, '#386120', 2, 2);
+      px(ctx, 12, 26, '#6ca33b', 1, 2);
+      px(ctx, 19, 27, '#386120', 2, 2);
+      px(ctx, 19, 26, '#5c9436', 1, 2);
+    })
   );
 
-  // Ancient gnarled tree stump with cut growth rings
+  // Ancient gnarled oak stump with crisp cut growth rings & hugging grass
   props.set(
     'stump',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Splayed woody roots
-        px(ctx, 5, 22, '#693d1e', 22, 6);
-        px(ctx, 4, 25, '#542f16', 5, 4);
-        px(ctx, 23, 25, '#4a2812', 5, 4);
-        px(ctx, 12, 26, '#7d4b26', 8, 4);
-        // Cylindrical bark trunk
-        px(ctx, 7, 14, '#7d4a25', 18, 13);
-        px(ctx, 8, 15, '#9e6234', 6, 11);
-        px(ctx, 19, 15, '#593217', 6, 11);
-        // Freshly cut golden-brown top surface with concentric tree rings
-        fillPixelEllipse(ctx, 16, 14, 9, 5, '#b8824d');
-        fillPixelEllipse(ctx, 16, 14, 7, 4, '#cfa06b');
-        fillPixelEllipse(ctx, 16, 14, 5, 2, '#9e6a3b');
-        fillPixelEllipse(ctx, 16, 14, 3, 1, '#cfa06b');
+        // Splayed woody roots gripping the meadow
+        px(ctx, 6, 22, '#593419', 20, 6);
+        px(ctx, 4, 25, '#4a2912', 5, 4);
+        px(ctx, 5, 25, '#734522', 3, 2);
+        px(ctx, 23, 25, '#422410', 5, 4);
+        px(ctx, 23, 25, '#663c1c', 2, 2);
+        px(ctx, 12, 26, '#784824', 8, 4);
+        px(ctx, 13, 26, '#9c6336', 4, 2);
+        // Cylindrical fissured bark trunk
+        px(ctx, 7, 14, '#734522', 18, 13);
+        px(ctx, 8, 15, '#9c6336', 6, 11);
+        px(ctx, 19, 15, '#543016', 6, 11);
+        // Dark vertical bark cracks
+        px(ctx, 12, 18, '#3d220e', 1, 7);
+        px(ctx, 17, 19, '#3d220e', 1, 6);
+        px(ctx, 21, 18, '#331c0c', 1, 6);
+        // Subtle moss tuft on shaded root
+        px(ctx, 7, 23, '#3d6923', 3, 2);
+        px(ctx, 8, 23, '#679e39', 2, 1);
+        // Cut heartwood top with dark bark-to-cut rim & concentric growth rings
+        fillPixelEllipse(ctx, 16, 14, 9, 5, '#4a2912');
+        fillPixelEllipse(ctx, 16, 14, 8, 4, '#c7935b');
+        fillPixelEllipse(ctx, 16, 14, 6, 3, '#e0b780');
+        fillPixelEllipse(ctx, 16, 14, 4, 2, '#9e6b3b');
+        fillPixelEllipse(ctx, 16, 14, 2, 1, '#e0b780');
+        // Hugging grass wisps at base
+        px(ctx, 9, 28, '#4a7a28', 2, 1);
+        px(ctx, 20, 28, '#3d6923', 2, 1);
       }),
-      '#21120a'
+      O
     )
   );
 
-  // Mossy meadow boulder
+  // Sculpted multi-faceted mossy meadow boulder matching Valenhold sandstone-slate
   props.set(
     'rock',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        fillPixelEllipse(ctx, 16, 21, 10, 7, '#4d4c49');
-        fillPixelEllipse(ctx, 15, 19, 9, 6, '#6e6d68');
-        fillPixelEllipse(ctx, 13, 17, 6, 4, '#8f8e88');
-        px(ctx, 10, 15, '#b0afa9', 4, 2);
-        // Moss cap patch
-        px(ctx, 17, 16, '#467d29', 5, 3);
-        px(ctx, 18, 16, '#6cb03a', 3, 1);
+        // Deep shaded lower boulder mass
+        fillPixelEllipse(ctx, 16, 22, 10, 6, '#4f4840');
+        px(ctx, 7, 20, '#4f4840', 18, 6);
+        // Main weathered sandstone-slate stone face
+        fillPixelEllipse(ctx, 15, 19, 9, 6, '#70695f');
+        px(ctx, 8, 17, '#70695f', 15, 6);
+        // Sculpted angular sunlit upper-left facet plane
+        fillPixelEllipse(ctx, 13, 16, 6, 4, '#8f877b');
+        px(ctx, 9, 14, '#b0a89b', 5, 2);
+        px(ctx, 10, 13, '#c4bcb0', 3, 1);
+        // Crisp 1px rock facet fracture line
+        px(ctx, 16, 18, '#3b352f', 2, 1);
+        px(ctx, 17, 19, '#3b352f', 1, 4);
+        px(ctx, 15, 22, '#3b352f', 2, 1);
+        // Lush layered emerald moss cap draping over right shoulder
+        px(ctx, 17, 15, '#345c1e', 6, 4);
+        px(ctx, 18, 14, '#4e852c', 5, 3);
+        px(ctx, 19, 14, '#73ad40', 3, 1);
+        px(ctx, 21, 18, '#345c1e', 2, 2);
+        // Grounding meadow grass blades at boulder foot
+        px(ctx, 7, 25, '#3b6621', 2, 2);
+        px(ctx, 8, 24, '#679c3a', 1, 2);
+        px(ctx, 23, 25, '#3b6621', 2, 2);
+        px(ctx, 23, 24, '#5a8f32', 1, 2);
       }),
-      '#1e1c1a'
+      O
     )
   );
 
-  // Lush woodland fern
+  // Delicate arched woodland fern with frond veins & calm meadow greens
   props.set(
     'fern',
-    applyPixelOutline(
-      makeCanvas(32, 32, (ctx) => {
-        px(ctx, 12, 22, '#244a16', 8, 4);
-        // Radiating arched fern fronds
-        px(ctx, 7, 18, '#366e22', 6, 4);
-        px(ctx, 19, 18, '#366e22', 6, 4);
-        px(ctx, 10, 13, '#49912c', 12, 8);
-        px(ctx, 13, 10, '#5fb035', 6, 7);
-        px(ctx, 8, 17, '#75c742', 3, 2);
-        px(ctx, 21, 17, '#75c742', 3, 2);
-        px(ctx, 14, 11, '#8ee055', 4, 2);
-      }),
-      '#162e0e'
-    )
+    makeCanvas(32, 32, (ctx) => {
+      // Soft grounded base shadow & dark stem core
+      px(ctx, 12, 24, 'rgba(28, 20, 15, 0.25)', 8, 2);
+      px(ctx, 13, 22, '#1f3d16', 6, 3);
+      // Sweeping left & right arched fronds
+      px(ctx, 6, 19, '#2b571d', 7, 3);
+      px(ctx, 5, 20, '#3e7828', 4, 2);
+      px(ctx, 7, 18, '#62a33a', 4, 1);
+      px(ctx, 19, 19, '#2b571d', 7, 3);
+      px(ctx, 23, 20, '#3e7828', 4, 2);
+      px(ctx, 21, 18, '#62a33a', 4, 1);
+      // Upper diagonal & central rising fronds
+      px(ctx, 9, 14, '#366b24', 14, 8);
+      px(ctx, 12, 10, '#4c8c2f', 8, 7);
+      px(ctx, 14, 9, '#73b843', 4, 3);
+      px(ctx, 10, 14, '#62a33a', 4, 2);
+      px(ctx, 18, 14, '#589935', 4, 2);
+      // Crisp dark frond rib veins + sunlit tips
+      px(ctx, 15, 12, '#224517', 2, 10);
+      px(ctx, 10, 17, '#224517', 4, 1);
+      px(ctx, 18, 17, '#224517', 4, 1);
+      px(ctx, 15, 9, '#8fd156', 2, 1);
+      px(ctx, 6, 19, '#7fc24a', 2, 1);
+      px(ctx, 24, 19, '#7fc24a', 2, 1);
+    })
   );
 
-  // Vibrant wildflower clusters (red, gold, blue)
-  const makeFlowerPatch = (petal: string, hi: string, center: string) =>
+  // Delicate hand-outlined meadow wildflower sprays matching cottage flowerboxes
+  const makeFlowerPatch = (petalDark: string, petal: string, hi: string, center: string) =>
     makeCanvas(32, 32, (ctx) => {
       const spots: Array<[number, number]> = [
-        [7, 14],
-        [17, 11],
-        [13, 20],
-        [22, 19]
+        [8, 15],
+        [18, 12],
+        [13, 21],
+        [23, 20]
       ];
       for (const [fx, fy] of spots) {
-        px(ctx, fx - 1, fy + 2, '#254714', 5, 3);
-        px(ctx, fx, fy + 1, '#3b6e20', 3, 3);
-        px(ctx, fx - 1, fy, petal, 5, 3);
-        px(ctx, fx, fy - 1, petal, 3, 5);
-        px(ctx, fx, fy, hi, 2, 1);
-        px(ctx, fx + 1, fy + 1, center, 1, 1);
+        // Subtle dark base & leafy rosette
+        px(ctx, fx - 1, fy + 2, '#234215', 5, 2);
+        px(ctx, fx, fy + 1, '#3d6e22', 3, 2);
+        px(ctx, fx + 1, fy + 2, '#5c9635', 1, 1);
+        // Soft warm-ink shadow rim under blossom so flowers read crisply without looking heavy
+        px(ctx, fx - 1, fy + 1, '#2b1e16', 5, 1);
+        px(ctx, fx, fy + 2, '#2b1e16', 3, 1);
+        // Sculpted 3x3 pixel blossom with shaded lower petals & sunlit top-left petal
+        px(ctx, fx - 1, fy, petalDark, 5, 1);
+        px(ctx, fx, fy - 1, petal, 3, 3);
+        px(ctx, fx - 1, fy, petal, 1, 1);
+        px(ctx, fx + 3, fy, petalDark, 1, 1);
+        px(ctx, fx, fy - 1, hi, 2, 1);
+        px(ctx, fx + 1, fy, center, 1, 1);
       }
     });
 
-  props.set('flowers_red', makeFlowerPatch('#d9485b', '#ff99a6', '#ffe478'));
-  props.set('flowers_gold', makeFlowerPatch('#e89e24', '#ffe875', '#fff8d4'));
-  props.set('flowers_blue', makeFlowerPatch('#4f9be8', '#b8e2ff', '#fff4a8'));
+  props.set('flowers_red', makeFlowerPatch('#a83244', '#d94c60', '#ff9ea9', '#ffe885'));
+  props.set('flowers_gold', makeFlowerPatch('#b87518', '#e8a22a', '#ffeb85', '#fffbe0'));
+  props.set('flowers_blue', makeFlowerPatch('#356fb0', '#549ce3', '#bae3ff', '#fff4ad'));
 
   // --- Cozy Enterable Interior Furniture Props ---
   // Massive gilded iron Royal Bank Vault Door

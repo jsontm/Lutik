@@ -2548,7 +2548,7 @@ export class WorldRenderer {
       }
     }
 
-    // Tall 32x40 lush trees with gnarled roots
+    // Tall 44x56 sculpted trees (exact 32px/tile 1:1 pixel density matching Heroes & Cottages)
     for (let y = minTileY; y <= maxTileY; y++) {
       const row = this.map.tiles[y];
       for (let x = minTileX; x <= maxTileX; x++) {
@@ -2557,8 +2557,12 @@ export class WorldRenderer {
         yItems.push({
           sortY: (y + 0.96) * ts,
           draw: () => {
-            this.drawShadow(ctx, (x + 0.5) * ts, (y + 0.94) * ts, ts * 0.36);
-            ctx.drawImage(treeImg, x * ts, (y - 0.25) * ts, ts, ts * 1.25);
+            const drawW = Math.round(ts * (treeImg.width / 32));
+            const drawH = Math.round(ts * (treeImg.height / 32));
+            const drawX = Math.round((x + 0.5) * ts - drawW / 2);
+            const drawY = Math.round((y + 1.0) * ts - drawH);
+            this.drawShadow(ctx, (x + 0.5) * ts, (y + 0.94) * ts, ts * 0.44);
+            ctx.drawImage(treeImg, drawX, drawY, drawW, drawH);
           }
         });
       }
@@ -3214,15 +3218,20 @@ export class WorldRenderer {
                   ? '#e8f582'
                   : '#a6e68a';
 
+        const treeDrawW = !isDepleted && spriteImg ? Math.round(ts * (spriteImg.width / 32)) : ts;
+        const treeDrawH = !isDepleted && spriteImg ? Math.round(ts * (spriteImg.height / 32)) : ts;
+        const canopyTopY = isDepleted ? node.y * ts : Math.round((node.y + 1.0) * ts - treeDrawH);
+
         yItems.push({
           sortY: (node.y + 0.96) * ts,
           draw: () => {
-            this.drawShadow(ctx, cx, (node.y + 0.94) * ts, isDepleted ? ts * 0.28 : ts * 0.4);
+            this.drawShadow(ctx, cx, (node.y + 0.94) * ts, isDepleted ? ts * 0.28 : ts * 0.44);
             if (spriteImg) {
               if (isDepleted) {
                 ctx.drawImage(spriteImg, node.x * ts, node.y * ts, ts, ts);
               } else {
-                ctx.drawImage(spriteImg, node.x * ts, (node.y - 0.25) * ts, ts, ts * 1.25);
+                const drawX = Math.round(cx - treeDrawW / 2);
+                ctx.drawImage(spriteImg, drawX, canopyTopY, treeDrawW, treeDrawH);
               }
             }
           }
@@ -3236,7 +3245,7 @@ export class WorldRenderer {
             if (node.hp < node.maxHp) {
               const barW = Math.round(ts * 0.72);
               const barX = cx - barW / 2;
-              const barY = (node.y - 0.26) * ts - 2;
+              const barY = canopyTopY - 2;
               ctx.fillStyle = 'rgba(0,0,0,0.78)';
               ctx.fillRect(barX - 1, barY - 1, barW + 2, 6);
               ctx.fillStyle = '#9ae66e';
@@ -3246,7 +3255,7 @@ export class WorldRenderer {
               ctx,
               node.name,
               cx,
-              (node.y - 0.28) * ts - 4,
+              canopyTopY - 4,
               labelColor,
               getPixelIconCanvas('node_axe')
             );
@@ -9132,7 +9141,9 @@ export class WorldRenderer {
       if (!this.map || gy < 0 || gy >= this.map.height || gx < 0 || gx >= this.map.width) return null;
       return this.map.tiles[gy][gx];
     };
-    const isGrassGround = (t: TileType | null): boolean => t === 'grass' || t === 'tree';
+    const isGrassGround = (t: TileType | null): boolean =>
+      t === 'grass' || t === 'tree' || (isValenhold && t === 'wall');
+    const isDirtGround = (t: TileType | null): boolean => t === 'path';
 
     const drawAutoEdge = (
       x: number,
@@ -9185,6 +9196,7 @@ export class WorldRenderer {
         if (groundTile === 'path') {
           drawAutoEdge(x, y, tileAtlas.grassOverDirt, isGrassGround);
         } else if (groundTile === 'stone') {
+          drawAutoEdge(x, y, tileAtlas.dirtOverStone, isDirtGround);
           drawAutoEdge(x, y, tileAtlas.grassOverStone, isGrassGround);
         }
 

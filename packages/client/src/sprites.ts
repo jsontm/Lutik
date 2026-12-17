@@ -2902,129 +2902,231 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
   obj.set('campfire_1', makeCampfire(1));
   obj.set('campfire_2', makeCampfire(2));
 
-  // Harvestable Tree Species (32x40 tall lush trees so each woodcutting tier looks distinct!)
+  // Harvestable Tree Species (44x56 towering sculpted trees matching buildTreeCanopies 1:1 pixel ratio!)
   const makeHarvestTree = (species: 'oak' | 'birch' | 'willow' | 'elderwood' | 'ashen') =>
     applyPixelOutline(
-      makeCanvas(32, 40, (ctx) => {
+      makeCanvas(44, 56, (ctx) => {
+        const O = '#1c140f';
         const trunkDark =
           species === 'birch'
-            ? '#b0aaa0'
+            ? '#aba396'
             : species === 'willow'
-              ? '#4a523c'
+              ? '#434c36'
               : species === 'elderwood'
-                ? '#2c1e38'
+                ? '#2c1c3d'
                 : species === 'ashen'
-                  ? '#1c1917'
-                  : '#4a2c16';
+                  ? '#1f1b1a'
+                  : '#4d2c15';
         const trunkMid =
           species === 'birch'
             ? '#dedad0'
             : species === 'willow'
-              ? '#697554'
+              ? '#64734f'
               : species === 'elderwood'
-                ? '#49315e'
+                ? '#4a3166'
                 : species === 'ashen'
-                  ? '#292524'
+                  ? '#332c2a'
                   : '#734522';
         const trunkHi =
           species === 'birch'
             ? '#f5f2eb'
             : species === 'willow'
-              ? '#85946c'
+              ? '#839668'
               : species === 'elderwood'
-                ? '#6b4987'
+                ? '#6f4c94'
                 : species === 'ashen'
-                  ? '#57534e'
-                  : '#965d32';
+                  ? '#594e4a'
+                  : '#996034';
 
-        // Gnarled roots & sturdy trunk
-        px(ctx, 11, 25, trunkDark, 10, 13);
-        px(ctx, 12, 24, trunkMid, 8, 13);
-        px(ctx, 13, 25, trunkHi, 3, 11);
-        px(ctx, 9, 35, trunkDark, 4, 3);
-        px(ctx, 19, 35, trunkDark, 4, 3);
+        // Gnarled fissured trunk & splayed roots hugging the ground (y=33..52)
+        const tw = species === 'birch' ? 8 : 10;
+        const tx = Math.floor(22 - tw / 2);
+        px(ctx, tx, 33, trunkDark, tw, 19);
+        px(ctx, tx + 1, 33, trunkMid, tw - 3, 19);
+        px(ctx, tx + 2, 34, trunkHi, Math.max(2, tw - 7), 17);
+
+        // Splayed organic left, center & right root claws
+        px(ctx, 12, 49, trunkDark, 6, 4);
+        px(ctx, 13, 49, trunkMid, 4, 2);
+        px(ctx, 10, 51, trunkDark, 4, 2);
+        px(ctx, 26, 49, trunkDark, 6, 4);
+        px(ctx, 26, 49, trunkMid, 3, 2);
+        px(ctx, 30, 51, trunkDark, 4, 2);
+        px(ctx, 19, 50, trunkMid, 6, 3);
+        px(ctx, 20, 50, trunkHi, 3, 2);
+
+        // Deep canopy cast-shadow across upper trunk
+        px(ctx, tx, 33, species === 'birch' ? '#7a746a' : '#26170d', tw, 4);
+
+        // Species-specific trunk texture
         if (species === 'birch') {
-          px(ctx, 12, 28, '#36332f', 4, 1);
-          px(ctx, 16, 32, '#36332f', 3, 1);
-          px(ctx, 13, 35, '#36332f', 3, 1);
+          px(ctx, tx + 1, 38, '#38332e', 4, 1);
+          px(ctx, tx + 3, 42, '#38332e', 3, 1);
+          px(ctx, tx + 1, 46, '#38332e', 4, 1);
+          px(ctx, tx + 4, 49, '#38332e', 3, 1);
         } else if (species === 'elderwood') {
-          px(ctx, 14, 29, '#ffae3b', 2, 4);
-          px(ctx, 15, 30, '#fff099', 1, 2);
+          // Luminous amber spirit-sap vein
+          px(ctx, 21, 38, '#f59e0b', 2, 7);
+          px(ctx, 21, 39, '#fef08a', 1, 4);
+          px(ctx, 19, 44, '#d97706', 2, 2);
         } else if (species === 'ashen') {
-          // Glowing magma fissures splitting the charred basalt trunk
-          px(ctx, 14, 27, '#ea580c', 2, 7);
-          px(ctx, 15, 29, '#fde047', 1, 4);
-          px(ctx, 17, 32, '#f97316', 1, 3);
+          // Glowing molten magma cracks splitting charred basalt bark
+          px(ctx, 20, 37, '#ea580c', 2, 9);
+          px(ctx, 21, 39, '#fde047', 1, 5);
+          px(ctx, 23, 43, '#f97316', 1, 5);
+          px(ctx, 18, 45, '#dc2626', 2, 3);
+        } else {
+          // Classic dark oak / willow bark fissures
+          px(ctx, 21, 37, O, 1, 9);
+          px(ctx, 24, 39, '#331c0d', 1, 8);
+          px(ctx, 18, 43, '#331c0d', 1, 5);
         }
 
-        // Layered species canopy
+        // Grounding meadow grass tufts at root tips (except volcanic ashen trees)
+        if (species !== 'ashen') {
+          px(ctx, 11, 51, '#3b6621', 2, 2);
+          px(ctx, 12, 50, '#6aa13a', 1, 2);
+          px(ctx, 29, 51, '#3b6621', 2, 2);
+          px(ctx, 30, 50, '#5c9134', 1, 2);
+        }
+
+        // Species canopy palettes (5-tone sculpted lighting ramp)
+        const cDeep =
+          species === 'birch'
+            ? '#3c611b'
+            : species === 'willow'
+              ? '#183d2e'
+              : species === 'elderwood'
+                ? '#25153d'
+                : species === 'ashen'
+                  ? '#1f1817'
+                  : '#1b3e1f';
         const cDark =
           species === 'birch'
-            ? '#528024'
+            ? '#548524'
             : species === 'willow'
-              ? '#245940'
+              ? '#235941'
               : species === 'elderwood'
-                ? '#361f54'
+                ? '#3b2161'
                 : species === 'ashen'
-                  ? '#27201e'
-                  : '#1f5425';
+                  ? '#362a26'
+                  : '#275c28';
         const cMid =
           species === 'birch'
-            ? '#88bf36'
+            ? '#84b833'
             : species === 'willow'
-              ? '#3d8f66'
+              ? '#398560'
               : species === 'elderwood'
-                ? '#5c368f'
+                ? '#603999'
                 : species === 'ashen'
-                  ? '#443530'
-                  : '#35853b';
+                  ? '#573d34'
+                  : '#3c8030';
         const cHi =
           species === 'birch'
-            ? '#d9eb52'
+            ? '#c9e048'
             : species === 'willow'
-              ? '#78cc99'
+              ? '#6ac28e'
               : species === 'elderwood'
-                ? '#a36bf0'
+                ? '#9866e0'
                 : species === 'ashen'
                   ? '#c2410c'
-                  : '#6cc452';
+                  : '#5ea83c';
+        const cBright =
+          species === 'birch'
+            ? '#e9f781'
+            : species === 'willow'
+              ? '#a2e6bc'
+              : species === 'elderwood'
+                ? '#c49eff'
+                : species === 'ashen'
+                  ? '#f97316'
+                  : '#8bd152';
 
-        px(ctx, 4, 12, cDark, 24, 15);
-        px(ctx, 7, 6, cDark, 18, 8);
-        px(ctx, 5, 11, cMid, 22, 12);
-        px(ctx, 8, 5, cMid, 16, 8);
-        px(ctx, 11, 3, cMid, 10, 4);
-        // Sunlit leaf clusters
-        px(ctx, 8, 7, cHi, 7, 4);
-        px(ctx, 16, 6, cHi, 6, 4);
-        px(ctx, 7, 13, cHi, 6, 3);
-        px(ctx, 18, 12, cHi, 7, 3);
-        px(ctx, 12, 16, cHi, 5, 3);
+        const drawBough = (cx: number, cy: number, rx: number, ry: number, topBright = false) => {
+          fillPixelEllipse(ctx, cx, cy + 1, rx, ry, cDeep);
+          fillPixelEllipse(ctx, cx, cy, rx, Math.max(2, ry - 1), cDark);
+          fillPixelEllipse(ctx, cx - 1, cy - 1, Math.max(2, rx - 1), Math.max(2, ry - 2), cMid);
+          fillPixelEllipse(ctx, cx - 1, cy - 2, Math.max(2, rx - 3), Math.max(1, ry - 3), cHi);
+          if (topBright && rx >= 5) {
+            px(ctx, cx - Math.floor(rx * 0.4), cy - Math.floor(ry * 0.55), cBright, Math.max(2, rx - 4), 1);
+          }
+        };
+
+        // Deep lower canopy skirt + full organic crown volume
+        fillPixelEllipse(ctx, 22, 31, 16, 9, cDeep);
+        fillPixelEllipse(ctx, 11, 31, 8, 6, cDeep);
+        fillPixelEllipse(ctx, 33, 31, 8, 6, cDeep);
+        fillPixelEllipse(ctx, 22, 23, 17, 13, cDark);
+        fillPixelEllipse(ctx, 10, 25, 8, 7, cDark);
+        fillPixelEllipse(ctx, 34, 25, 8, 7, cDark);
+        fillPixelEllipse(ctx, 22, 13, 13, 9, cDark);
+
+        // Multi-tiered sculpted leafy boughs
+        drawBough(11, 27, 7, 5);
+        drawBough(33, 27, 7, 5);
+        drawBough(22, 29, 8, 5);
+        drawBough(14, 19, 8, 6, true);
+        drawBough(30, 20, 8, 6, true);
+        drawBough(22, 21, 9, 6, true);
+        drawBough(17, 11, 7, 5, true);
+        drawBough(27, 12, 7, 5, true);
+        drawBough(22, 8, 8, 5, true);
+
+        // Crisp dark interior bough-crevice arcs + outer leafy puffs
+        px(ctx, 11, 24, cDeep, 4, 1);
+        px(ctx, 27, 25, cDeep, 5, 1);
+        px(ctx, 18, 16, cDeep, 4, 1);
+        px(ctx, 25, 17, cDeep, 4, 1);
+        px(ctx, 5, 24, cDark, 2, 3);
+        px(ctx, 37, 24, cDark, 2, 3);
+        px(ctx, 20, 3, cBright, 4, 2);
 
         if (species === 'willow') {
-          // Graceful drooping willow vine fronds
-          px(ctx, 5, 22, cMid, 3, 9);
-          px(ctx, 9, 23, cHi, 2, 8);
-          px(ctx, 21, 23, cHi, 2, 8);
-          px(ctx, 24, 22, cMid, 3, 9);
+          // Graceful sweeping weeping willow vine curtains draping past the lower crown
+          const vines: Array<[number, number, number]> = [
+            [7, 30, 14],
+            [11, 32, 13],
+            [15, 33, 10],
+            [28, 33, 10],
+            [32, 32, 13],
+            [36, 30, 14]
+          ];
+          for (const [vx, vy, vh] of vines) {
+            px(ctx, vx, vy, cDeep, 2, vh);
+            px(ctx, vx, vy, cMid, 2, Math.max(4, vh - 3));
+            px(ctx, vx, vy + 1, cHi, 1, Math.max(3, vh - 5));
+          }
         } else if (species === 'elderwood') {
-          // Twinkling golden-amber spirit blossoms in canopy!
-          px(ctx, 10, 9, '#ffd54f', 2, 2);
-          px(ctx, 19, 8, '#ffe885', 2, 2);
-          px(ctx, 14, 14, '#ffae3b', 2, 2);
-          px(ctx, 21, 16, '#ffd54f', 2, 2);
-          px(ctx, 8, 17, '#ffe885', 2, 2);
+          // Twinkling golden-amber spirit blossoms nestled among twilight boughs
+          const blossoms: Array<[number, number]> = [
+            [13, 14],
+            [27, 11],
+            [20, 20],
+            [31, 22],
+            [11, 26],
+            [24, 27]
+          ];
+          for (const [bx, by] of blossoms) {
+            px(ctx, bx, by, '#f59e0b', 2, 2);
+            px(ctx, bx, by, '#fef08a', 1, 1);
+          }
         } else if (species === 'ashen') {
-          // Glowing smoldering ember sparks & volcanic ash fronds
-          px(ctx, 9, 8, '#fb923c', 2, 2);
-          px(ctx, 18, 7, '#fde047', 2, 2);
-          px(ctx, 13, 13, '#ef4444', 2, 2);
-          px(ctx, 21, 14, '#fb923c', 2, 2);
-          px(ctx, 7, 16, '#fde047', 2, 2);
-          px(ctx, 16, 17, '#f97316', 2, 2);
+          // Smoldering ember sparks & glowing fiery ash needles
+          const embers: Array<[number, number, string]> = [
+            [13, 13, '#fb923c'],
+            [26, 11, '#fde047'],
+            [19, 19, '#ef4444'],
+            [30, 21, '#fb923c'],
+            [10, 25, '#fde047'],
+            [24, 26, '#f97316']
+          ];
+          for (const [ex, ey, col] of embers) {
+            px(ctx, ex, ey, col, 2, 2);
+            px(ctx, ex, ey, '#fef9c3', 1, 1);
+          }
         }
       }),
-      '#141a12'
+      '#1c140f'
     );
 
   obj.set('tree_oak', makeHarvestTree('oak'));
@@ -3038,17 +3140,22 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
     'tree_stump',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        px(ctx, 9, 20, '#4f2f18', 14, 9);
-        px(ctx, 7, 25, '#4f2f18', 4, 4);
-        px(ctx, 21, 25, '#4f2f18', 4, 4);
-        px(ctx, 10, 21, '#784a26', 12, 7);
-        px(ctx, 11, 21, '#996236', 4, 6);
-        // Fresh pale cut wood rings on top
-        px(ctx, 10, 18, '#cfa46b', 12, 4);
-        px(ctx, 11, 19, '#ebd09b', 10, 2);
-        px(ctx, 14, 19, '#9e6f3d', 4, 1);
+        px(ctx, 9, 20, '#4d2c15', 14, 9);
+        px(ctx, 6, 25, '#4a2912', 5, 4);
+        px(ctx, 21, 25, '#422410', 5, 4);
+        px(ctx, 10, 21, '#734522', 12, 7);
+        px(ctx, 11, 21, '#996034', 4, 6);
+        px(ctx, 15, 22, '#3d220e', 1, 5);
+        // Fresh pale cut heartwood rings with dark bark collar
+        fillPixelEllipse(ctx, 16, 19, 7, 3, '#4a2912');
+        fillPixelEllipse(ctx, 16, 19, 6, 2, '#d4a36a');
+        px(ctx, 12, 19, '#ebd09b', 8, 1);
+        px(ctx, 14, 19, '#9e6b3b', 4, 1);
+        // Tiny grounding meadow grass wisps
+        px(ctx, 8, 28, '#3b6621', 2, 1);
+        px(ctx, 22, 28, '#4a7a28', 2, 1);
       }),
-      '#18120e'
+      '#1c140f'
     )
   );
 
