@@ -887,9 +887,9 @@ function drawPauldron(
 }
 
 /**
- * Draws a crisp 2-segment articulated pixel-art leg (upper thigh -> knee -> lower shin -> grounded boot)
- * whose sole locks flush to `soleY` (default grounded plane = row 43 inside the 48x48 sprite) so walking
- * carries real athletic stride & weight transfer without squidy flapping or bouncing feet!
+ * Draws a sturdy 2-segment articulated pixel-art leg (5px upper thigh -> knee -> 5px shin -> grounded 6px boot)
+ * whose sole locks flush to `soleY` (default grounded plane = row 43 inside the 48x48 sprite) with wide pelvic
+ * spacing so both legs read cleanly and strongly during walking AND combat (zero narrow "plant stem" silhouette!).
  */
 function drawArticulatedLeg(
   ctx: CanvasRenderingContext2D,
@@ -920,23 +920,23 @@ function drawArticulatedLeg(
   const o = pal.outline;
   const ankleY = soleY - 3;
 
-  // 1. Upper thigh connecting hip -> knee
+  // 1. Sturdy 5px upper thigh connecting hip -> knee
   const thighH = Math.max(3, Math.round(kneeY - hipY + 2));
   const thighMidX = Math.round((hipX + kneeX) / 2);
-  box(ctx, hipX, hipY, 4, Math.min(4, thighH), fill, hi, dark, o);
-  box(ctx, thighMidX, hipY + Math.max(1, Math.floor(thighH / 2) - 1), 4, Math.max(3, Math.ceil(thighH / 2) + 1), fill, hi, dark, o);
+  box(ctx, hipX, hipY, 5, Math.min(4, thighH), fill, hi, dark, o);
+  box(ctx, thighMidX, hipY + Math.max(1, Math.floor(thighH / 2) - 1), 5, Math.max(3, Math.ceil(thighH / 2) + 1), fill, hi, dark, o);
 
-  // 2. Lower shin connecting knee -> ankle
+  // 2. Sturdy 5px lower shin connecting knee -> ankle
   const shinH = Math.max(3, Math.round(ankleY - kneeY + 1));
   const shinMidX = Math.round((kneeX + bootX) / 2);
-  box(ctx, shinMidX, kneeY, 4, shinH, fill, hi, dark, o);
+  box(ctx, shinMidX, kneeY, 5, shinH, fill, hi, dark, o);
 
   // Crisp metallic knee guard highlight on near leg
   if (isNear && pal.kneeTrim) {
     px(ctx, kneeX + 1, kneeY, pal.kneeTrim, 3, 2);
   }
 
-  // 3. Sculpted boot anchored cleanly at soleY (bottom pixel = soleY)
+  // 3. Solid grounded boot anchored cleanly at soleY (bottom pixel = soleY)
   const bFill = isNear ? pal.bootM : shadeHex(pal.bootM, 0.78);
   const bHi = isNear ? pal.bootH : shadeHex(pal.bootH, 0.72);
   const bDark = pal.bootD;
@@ -944,21 +944,20 @@ function drawArticulatedLeg(
 
   if (isPushOff) {
     // Trailing push-off boot: heel lifts 1px at back while front toe presses firmly down at soleY!
-    box(ctx, bootX, bootTopY - 1, 5, 4, bFill, bHi, bDark, o);
-    // Grounded toe pressing off earth
-    px(ctx, bootX + 3, soleY - 1, bFill, 3, 2);
-    px(ctx, bootX + 3, soleY, bDark, 3, 1);
+    box(ctx, bootX, bootTopY - 1, 6, 4, bFill, bHi, bDark, o);
+    px(ctx, bootX + 4, soleY - 1, bFill, 3, 2);
+    px(ctx, bootX + 4, soleY, bDark, 3, 1);
     if (isNear && pal.bootCuff) {
-      px(ctx, bootX + 1, bootTopY, pal.bootCuff, 3, 1);
+      px(ctx, bootX + 1, bootTopY, pal.bootCuff, 4, 1);
     }
   } else {
     // Flat planted heroic boot with crisp forward toe & dark sole locked flush onto soleY!
-    box(ctx, bootX, bootTopY, 5, 4, bFill, bHi, bDark, o);
-    px(ctx, bootX + 4, bootTopY + 1, bFill, 2, 3);
-    px(ctx, bootX + 4, bootTopY + 1, bHi, 1, 1);
-    px(ctx, bootX + 1, soleY, bDark, 5, 1);
+    box(ctx, bootX, bootTopY, 6, 4, bFill, bHi, bDark, o);
+    px(ctx, bootX + 5, bootTopY + 1, bFill, 2, 3);
+    px(ctx, bootX + 5, bootTopY + 1, bHi, 1, 1);
+    px(ctx, bootX + 1, soleY, bDark, 6, 1);
     if (isNear && pal.bootCuff) {
-      px(ctx, bootX + 1, bootTopY + 1, pal.bootCuff, 3, 1);
+      px(ctx, bootX + 1, bootTopY + 1, pal.bootCuff, 4, 1);
     }
   }
 }
@@ -1065,44 +1064,44 @@ function drawLegsAndBoots(
   const legPal = { legM, legH, legD, legBack, kneeTrim, bootM, bootH, bootD, bootCuff, outline };
 
   if (pm.isLeap) {
-    // Airborne tucked knees for Crushing Bonk / Holy Smite leap!
-    drawArticulatedLeg(ctx, cx - 4, hipY - 1, cx - 6, hipY + 2, cx - 8, hipY + 7, false, true, legPal);
-    drawArticulatedLeg(ctx, cx + 1, hipY - 2, cx + 4, hipY + 1, cx + 2, hipY + 6, true, false, legPal);
+    // Airborne wide tucked knees for Crushing Bonk / Holy Smite leap!
+    drawArticulatedLeg(ctx, cx - 6, hipY - 1, cx - 8, hipY + 2, cx - 10, hipY + 7, false, true, legPal);
+    drawArticulatedLeg(ctx, cx + 1, hipY - 2, cx + 5, hipY + 1, cx + 3, hipY + 6, true, false, legPal);
   } else if (pm.isKneel) {
     // Grounded heroic knee-drop stance for Circle Plunge, Bonk Slam, & Bowman Focus!
-    drawArticulatedLeg(ctx, cx - 5, hipY + 1, cx - 8, GROUND_SOLE_Y - 2, cx - 12, GROUND_SOLE_Y, false, true, legPal);
-    drawArticulatedLeg(ctx, cx + 2, hipY, cx + 6, hipY + 2, cx + 5, GROUND_SOLE_Y, true, false, legPal);
+    drawArticulatedLeg(ctx, cx - 6, hipY + 1, cx - 9, GROUND_SOLE_Y - 2, cx - 13, GROUND_SOLE_Y, false, true, legPal);
+    drawArticulatedLeg(ctx, cx + 2, hipY, cx + 6, hipY + 2, cx + 6, GROUND_SOLE_Y, true, false, legPal);
   } else if (pm.isDeepPoke) {
-    // Full explosive fencer thrust lunge!
-    drawArticulatedLeg(ctx, cx - 5, hipY + 1, cx - 9, hipY + 4, cx - 13, GROUND_SOLE_Y, false, true, legPal);
-    drawArticulatedLeg(ctx, cx + 2, hipY, cx + 6, hipY + 3, cx + 7, GROUND_SOLE_Y, true, false, legPal);
+    // Full explosive fencer thrust lunge with wide planted warrior base!
+    drawArticulatedLeg(ctx, cx - 6, hipY + 1, cx - 10, hipY + 4, cx - 14, GROUND_SOLE_Y, false, true, legPal);
+    drawArticulatedLeg(ctx, cx + 2, hipY, cx + 6, hipY + 3, cx + 8, GROUND_SOLE_Y, true, false, legPal);
   } else if (pm.isWideLunge) {
-    // Wide, steady combat lunge / sword follow-through / archery brace stance!
-    drawArticulatedLeg(ctx, cx - 5, hipY, cx - 7, hipY + 4, cx - 9, GROUND_SOLE_Y, false, false, legPal);
-    drawArticulatedLeg(ctx, cx + 2, hipY, cx + 5, hipY + 4, cx + 5, GROUND_SOLE_Y, true, false, legPal);
+    // Wide, steady warrior lunge / sword follow-through / archery brace stance!
+    drawArticulatedLeg(ctx, cx - 6, hipY, cx - 9, hipY + 4, cx - 11, GROUND_SOLE_Y, false, false, legPal);
+    drawArticulatedLeg(ctx, cx + 1, hipY, cx + 5, hipY + 4, cx + 6, GROUND_SOLE_Y, true, false, legPal);
   } else if (pm.isCrouch || pose === 'windup_fore') {
-    // Braced coiled combat stance (knees bent, boots locked firmly on the earth!)
-    drawArticulatedLeg(ctx, cx - 5, hipY, cx - 6, hipY + 4, cx - 7, GROUND_SOLE_Y, false, false, legPal);
-    drawArticulatedLeg(ctx, cx + 1, hipY, cx + 4, hipY + 4, cx + 3, GROUND_SOLE_Y, true, false, legPal);
+    // Wide braced coiled combat stance (both knees loaded, sturdy base locked onto the earth!)
+    drawArticulatedLeg(ctx, cx - 6, hipY, cx - 8, hipY + 4, cx - 9, GROUND_SOLE_Y, false, false, legPal);
+    drawArticulatedLeg(ctx, cx + 1, hipY, cx + 4, hipY + 4, cx + 4, GROUND_SOLE_Y, true, false, legPal);
   } else if (pose === 'strideL') {
-    // Frame 1: Far/left leg drives cleanly FORWARD & plants flat; Near/right leg pushes cleanly BACK!
-    drawArticulatedLeg(ctx, cx, hipY, cx + 3, hipY + 4, cx + 4, GROUND_SOLE_Y, false, false, legPal);
-    drawArticulatedLeg(ctx, cx - 2, hipY, cx - 4, hipY + 4, cx - 7, GROUND_SOLE_Y, true, true, legPal);
+    // Frame 1: Wide open V-stride — Far/left leg drives boldly FORWARD & plants flat; Near/right leg pushes solidly BACK!
+    drawArticulatedLeg(ctx, cx - 1, hipY, cx + 2, hipY + 4, cx + 4, GROUND_SOLE_Y, false, false, legPal);
+    drawArticulatedLeg(ctx, cx - 6, hipY, cx - 8, hipY + 4, cx - 10, GROUND_SOLE_Y, true, true, legPal);
   } else if (pose === 'passL' || pose === 'pass') {
-    // Frame 2: Far/left leg straight & weight-bearing under hip; Near/right knee bends cleanly swinging forward!
-    drawArticulatedLeg(ctx, cx - 1, hipY, cx - 1, hipY + 4, cx - 1, GROUND_SOLE_Y, false, false, legPal);
-    drawArticulatedLeg(ctx, cx - 1, hipY, cx + 2, hipY + 4, cx - 2, GROUND_SOLE_Y - 2, true, true, legPal);
+    // Frame 2: Wide-hipped passing beat — Far/left leg planted under left hip; Near/right knee lifts cleanly beside right hip (zero stem overlap!)
+    drawArticulatedLeg(ctx, cx - 5, hipY, cx - 5, hipY + 4, cx - 5, GROUND_SOLE_Y, false, false, legPal);
+    drawArticulatedLeg(ctx, cx + 1, hipY, cx + 3, hipY + 4, cx + 1, GROUND_SOLE_Y - 2, true, true, legPal);
   } else if (pose === 'strideR') {
-    // Frame 3: Near/right leg drives cleanly FORWARD & plants flat; Far/left leg pushes cleanly BACK!
-    drawArticulatedLeg(ctx, cx - 3, hipY, cx - 5, hipY + 4, cx - 7, GROUND_SOLE_Y, false, true, legPal);
-    drawArticulatedLeg(ctx, cx + 1, hipY, cx + 3, hipY + 4, cx + 4, GROUND_SOLE_Y, true, false, legPal);
+    // Frame 3: Wide open V-stride — Near/right leg drives boldly FORWARD & plants flat; Far/left leg pushes solidly BACK!
+    drawArticulatedLeg(ctx, cx - 6, hipY, cx - 8, hipY + 4, cx - 10, GROUND_SOLE_Y, false, true, legPal);
+    drawArticulatedLeg(ctx, cx, hipY, cx + 3, hipY + 4, cx + 4, GROUND_SOLE_Y, true, false, legPal);
   } else if (pose === 'passR') {
-    // Frame 4: Near/right leg straight & weight-bearing under hip; Far/left knee bends cleanly swinging forward!
-    drawArticulatedLeg(ctx, cx - 2, hipY, cx + 1, hipY + 4, cx - 2, GROUND_SOLE_Y - 2, false, true, legPal);
-    drawArticulatedLeg(ctx, cx, hipY, cx, hipY + 4, cx, GROUND_SOLE_Y, true, false, legPal);
+    // Frame 4: Wide-hipped passing beat — Near/right leg planted under right hip; Far/left knee lifts cleanly beside left hip (zero stem overlap!)
+    drawArticulatedLeg(ctx, cx - 5, hipY, cx - 3, hipY + 4, cx - 5, GROUND_SOLE_Y - 2, false, true, legPal);
+    drawArticulatedLeg(ctx, cx + 1, hipY, cx + 1, hipY + 4, cx + 1, GROUND_SOLE_Y, true, false, legPal);
   } else {
-    // Crisp grounded heroic standing idle (locked cleanly onto GROUND_SOLE_Y = 43!)
-    drawArticulatedLeg(ctx, cx - 4, hipY, cx - 5, hipY + 4, cx - 5, GROUND_SOLE_Y, false, false, legPal);
+    // Sturdy wide-hipped heroic standing idle (clear gap between both armored legs!)
+    drawArticulatedLeg(ctx, cx - 6, hipY, cx - 7, hipY + 4, cx - 7, GROUND_SOLE_Y, false, false, legPal);
     drawArticulatedLeg(ctx, cx + 1, hipY, cx + 2, hipY + 4, cx + 2, GROUND_SOLE_Y, true, false, legPal);
   }
 }
@@ -2537,7 +2536,7 @@ export function getCharacterSprite(
   cosmetics?: CharacterCosmetics
 ): HTMLCanvasElement {
   const eq = equipped ?? getShowcaseAppearance(classId);
-  const key = `v5|${classId}|${pose}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v6|${classId}|${pose}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 

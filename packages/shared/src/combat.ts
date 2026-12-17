@@ -253,7 +253,7 @@ export function getPlayerMoveSpeedMultiplier(
       bonus += mount.speedBonus;
     }
   }
-  const baseMult = 1 + Math.min(0.75, Math.max(-0.45, bonus));
+  const baseMult = 1 + Math.min(0.9, Math.max(-0.45, bonus));
   if (player.combatFeel?.mode === 'weighty' && player.combatAction && nowMs < player.combatAction.endsAt) {
     const actionMult = Math.max(0, Math.min(1, player.combatAction.moveSpeedMult));
     return baseMult * actionMult;

@@ -1,7 +1,7 @@
 import { PLAYER_SPEED_TILES_PER_SEC } from './maps.js';
 import type { ProjectileStyle, Rarity } from './types.js';
 
-export const MONSTER_IDLE_WALK_SPEED = 0.82; // calm slow stroll when unaggroed
+export const MONSTER_IDLE_WALK_SPEED = 0.62; // calm slow stroll when unaggroed
 
 export interface LootDropEntry {
   templateId: string;
@@ -94,7 +94,7 @@ export function getMonsterWalkSpeed(tpl: MonsterTemplate, isHaste = false): numb
   if (tpl.isTrainingDummy) return 0;
   const base =
     tpl.walkSpeed ??
-    (tpl.projectile ? 1.85 : tpl.isBoss ? 2.02 : PLAYER_SPEED_TILES_PER_SEC);
+    (tpl.projectile ? 1.45 : tpl.isBoss ? 1.58 : PLAYER_SPEED_TILES_PER_SEC);
   return Number((base * (isHaste ? 1.22 : 1)).toFixed(3));
 }
 
@@ -185,9 +185,9 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     attack: 19,
     defense: 4,
     attackRange: 1.65,
-    attackCooldownMs: 2150,
+    attackCooldownMs: 2350,
     moveIntervalMs: 1840,
-    walkSpeed: 1.18,
+    walkSpeed: 0.94,
     aggroRange: 3.5,
     xpReward: 28,
     goldMin: 4,
@@ -197,10 +197,10 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     sprite: 'slime',
     combatRole: 'Crawling Meadow Slime',
     meleeColor: '#7be888',
-    meleeWindupMs: 560,
+    meleeWindupMs: 640,
     meleeStrikeRadius: 1.8,
-    stancePauseMs: 240,
-    attackRecoverMs: 620,
+    stancePauseMs: 260,
+    attackRecoverMs: 700,
     crawlPulse: true,
     contactDamageMult: 0.62,
     drops: [
@@ -970,7 +970,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     attackRange: 1.0,
     attackCooldownMs: 2500,
     moveIntervalMs: 680,
-    walkSpeed: 2.55,
+    walkSpeed: 2.05,
     aggroRange: 4.8,
     xpReward: 240,
     goldMin: 180,

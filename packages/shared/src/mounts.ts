@@ -18,7 +18,7 @@ export const MOUNT_DEFS: Record<MountId, MountDef> = {
     name: 'Valenhold Meadow Pony',
     rarity: 'uncommon',
     accentColor: '#e2a354',
-    speedBonus: 0.3,
+    speedBonus: 0.42,
     tagline: 'Sure-footed chestnut pony bred in Valenhold stables. Swift across cobblestone roads and grassy trails.',
     sourceLabel: 'Valenhold Stable (250g) or Valenhold Diary',
     trailColor: '#d9c29c',
@@ -29,7 +29,7 @@ export const MOUNT_DEFS: Record<MountId, MountDef> = {
     name: 'Starlight Reef Turtle',
     rarity: 'rare',
     accentColor: '#38bdf8',
-    speedBonus: 0.35,
+    speedBonus: 0.48,
     tagline: 'Luminous azure shellback that glides effortlessly over shore pebbles with shimmering tide-spray.',
     sourceLabel: 'Mirror Lake Diary or Rare Fishing Drop',
     trailColor: '#7dd3fc'
@@ -39,7 +39,7 @@ export const MOUNT_DEFS: Record<MountId, MountDef> = {
     name: 'Ironpeak War Ram',
     rarity: 'epic',
     accentColor: '#fb923c',
-    speedBonus: 0.38,
+    speedBonus: 0.52,
     tagline: 'Gilded-horned mountain ram shod in forged mithril hooves that kick up sparks on stone.',
     sourceLabel: 'Ironpeak Diary or Rare Mining Drop',
     trailColor: '#fdba74'
@@ -49,7 +49,7 @@ export const MOUNT_DEFS: Record<MountId, MountDef> = {
     name: 'Sunrunner Strider',
     rarity: 'epic',
     accentColor: '#f59e0b',
-    speedBonus: 0.4,
+    speedBonus: 0.56,
     tagline: 'Long-legged golden dune runner prized by desert nomads and seasoned Slayer hunters.',
     sourceLabel: 'Rare Superior Slayer Drop / Desert Quest',
     trailColor: '#fcd34d'
@@ -59,7 +59,7 @@ export const MOUNT_DEFS: Record<MountId, MountDef> = {
     name: 'Glacier Frost Stag',
     rarity: 'mythic',
     accentColor: '#7dd3fc',
-    speedBonus: 0.45,
+    speedBonus: 0.62,
     tagline: 'Crystalline-antlered alpine stag leaving a trail of drifting snow and aurora starlight.',
     sourceLabel: 'Super Rare Dungeon & World Boss Drop',
     trailColor: '#bae6fd'
@@ -69,7 +69,7 @@ export const MOUNT_DEFS: Record<MountId, MountDef> = {
     name: 'Abyssal Rift Drake',
     rarity: 'mythic',
     accentColor: '#c084fc',
-    speedBonus: 0.5,
+    speedBonus: 0.7,
     tagline: 'Winged void-scaled drake tamed from the deepest Astral Rifts. Unmatched realm traversal speed.',
     sourceLabel: 'Rare Rift Tier 3+ Drop or Clear Rift Tier 5',
     trailColor: '#d8b4fe'
@@ -79,7 +79,7 @@ export const MOUNT_DEFS: Record<MountId, MountDef> = {
     name: 'Gilded Arena Charger',
     rarity: 'mythic',
     accentColor: '#fb7185',
-    speedBonus: 0.48,
+    speedBonus: 0.66,
     tagline: 'Barded crimson-and-gold colosseum warhorse awarded only to legends of the Endless Trial Arena.',
     sourceLabel: 'Clear Wave 10 in the Endless Trial Arena',
     trailColor: '#fda4af'
@@ -89,7 +89,7 @@ export const MOUNT_DEFS: Record<MountId, MountDef> = {
     name: 'Caldera Magma Drake',
     rarity: 'mythic',
     accentColor: '#ef4444',
-    speedBonus: 0.52,
+    speedBonus: 0.75,
     tagline: 'Obsidian-scaled volcanic drake leaving glowing magma embers across every road in Lutik.',
     sourceLabel: 'Obsidian Caldera Diary or Ignis World Boss Drop',
     trailColor: '#f97316'

@@ -847,45 +847,45 @@ export class WorldRenderer {
       const durationMs =
         ev.kind === 'slash'
           ? ev.actionKind === 'cleave'
-            ? 340
+            ? 420
             : ev.actionKind === 'bonk'
-              ? 300
-              : ev.actionKind === 'poke'
-                ? 220
-                : 205
-          : ev.kind === 'projectile'
-            ? 240
-            : ev.kind === 'blink'
               ? 360
+              : ev.actionKind === 'poke'
+                ? 275
+                : 255
+          : ev.kind === 'projectile'
+            ? 280
+            : ev.kind === 'blink'
+              ? 380
               : ev.kind === 'aoe'
                 ? ev.actionKind === 'circle'
-                  ? 620
+                  ? 740
                   : ev.actionKind === 'focus'
-                    ? 520
+                    ? 620
                     : ev.actionKind === 'bonk'
-                      ? 480
-                      : 420
+                      ? 560
+                      : 500
                 : ev.kind === 'block' || ev.kind === 'dodge'
-                  ? 650
+                  ? 720
                   : ev.kind === 'levelup' || ev.kind === 'skillup'
                     ? 1350
                     : ev.kind === 'gold_pickup'
                       ? 920
-                      : 850;
+                      : 880;
       const isClassicForSource =
         this.self?.combatFeel?.mode === 'classic' && ev.sourcePlayerId === this.self?.id;
       const delayMs =
         !isClassicForSource && ev.kind === 'slash'
           ? ev.actionKind === 'bonk'
-            ? 120
+            ? 170
             : ev.actionKind === 'poke'
-              ? 64
+              ? 102
               : ev.actionKind === 'swipe_l' || ev.actionKind === 'bash'
-                ? 46
+                ? 74
                 : ev.actionKind === 'swipe_r'
-                  ? 42
+                  ? 70
                   : ev.actionKind === 'cleave'
-                    ? 46
+                    ? 72
                     : 0
           : 0;
       this.effects.push({ ...ev, createdAt: now, durationMs, delayMs });
@@ -4718,9 +4718,9 @@ export class WorldRenderer {
       let walkFrameIdx = 0;
 
       if (isMoving) {
-        const prevPhase = Math.floor(loco.distAccum * 2.65);
+        const prevPhase = Math.floor(loco.distAccum * 2.85);
         loco.distAccum += frameDist;
-        const nextPhase = Math.floor(loco.distAccum * 2.65);
+        const nextPhase = Math.floor(loco.distAccum * 2.85);
         walkFrameIdx = nextPhase % 4;
 
         if (activeMount) {

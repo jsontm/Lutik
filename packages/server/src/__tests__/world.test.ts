@@ -482,8 +482,9 @@ describe('Lutik MMORPG Core Systems', () => {
     // Step east past Knight's 1.9 melee range -> stops attacking cleanly (no further swings out of range)
     const lastSwingAt = knight.lastAttackAt;
     world.handleMessage(knight.id, { type: 'move_stick', vx: 1, vy: 0 }, 1100);
-    world.tick(1300); // moves > 0.9 tiles east -> dist > 2.4 > 1.9
-    world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 1300);
+    world.tick(1300);
+    world.tick(1500); // moves > 0.7 tiles east -> dist > 2.2 > 1.9
+    world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 1500);
     world.tick(2400);
     expect(knight.isAttacking).toBe(false);
     expect(knight.lastAttackAt).toBe(lastSwingAt);
@@ -880,7 +881,7 @@ describe('Lutik MMORPG Core Systems', () => {
   });
 
   it('uses paced player/enemy movement speeds, boosted monster HP, and slower overworld enemy respawn durations', async () => {
-    expect(PLAYER_SPEED_TILES_PER_SEC).toBeCloseTo(2.24, 5);
+    expect(PLAYER_SPEED_TILES_PER_SEC).toBeCloseTo(1.78, 5);
     expect(MONSTER_TEMPLATES.training_dummy.respawnMs).toBe(6000);
     expect(MONSTER_TEMPLATES.emerald_slime.maxHp).toBe(210);
     expect(MONSTER_TEMPLATES.wild_boar.maxHp).toBe(280);
@@ -927,7 +928,7 @@ describe('Lutik MMORPG Core Systems', () => {
       world.tick(t);
     }
     world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 1500);
-    expect(knight.x - 18).toBeCloseTo(1.12, 1);
+    expect(knight.x - 18).toBeCloseTo(PLAYER_SPEED_TILES_PER_SEC * 0.5, 1);
 
     // 2. Enemy respawn takes 2x as long (Training Golem = 6000ms instead of 3000ms)
     const dummy = getSnap()!.monsters[0];
@@ -1786,7 +1787,7 @@ describe('Lutik MMORPG Core Systems', () => {
       world.tick(t);
     }
     world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 2500);
-    expect(knight.x - 18).toBeCloseTo(1.12 * 1.18, 1);
+    expect(knight.x - 18).toBeCloseTo(PLAYER_SPEED_TILES_PER_SEC * 0.5 * 1.18, 1);
 
     // 4. Golden Carp Feast applies Hearty Vigor (+10 HP/2s Regen) that actively heals EVEN during combat outside safe zones!
     const tBase = Date.now() + 5000;

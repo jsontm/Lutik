@@ -3324,7 +3324,8 @@ export class GameWorld {
     this.grantPrimarySkillXp(sp, zone, 2, nowMs);
 
     if (spell.kind === 'skillshot' || spell.kind === 'damage') {
-      let speed = spell.projectileSpeed ?? 13.5;
+      const weightyProjMult = getEffectiveCombatFeel(sp.state).mode === 'weighty' ? 0.82 : 1;
+      let speed = (spell.projectileSpeed ?? 13.5) * weightyProjMult;
       let maxRange = Math.max(2.5, spell.range);
       let pierce = Boolean(spell.pierce);
       let explodeAoeRadius =
@@ -3493,7 +3494,8 @@ export class GameWorld {
       }
       const spreadRad = (spreadDeg * Math.PI) / 180;
       const baseAngle = Math.atan2(aimY, aimX);
-      const speed = spell.projectileSpeed ?? 14;
+      const weightyProjMult = getEffectiveCombatFeel(sp.state).mode === 'weighty' ? 0.82 : 1;
+      const speed = (spell.projectileSpeed ?? 14) * weightyProjMult;
       for (let i = 0; i < count; i++) {
         const frac = count === 1 ? 0 : i / (count - 1) - 0.5;
         const ang = baseAngle + frac * spreadRad;
@@ -15102,7 +15104,8 @@ export class GameWorld {
 
     // Projectile Main Attack (Wizard Toy Wand Spark / Arcane Firebolt / Solar Flare / Glacier Shard,
     // or Bowman Slingshot Shot / Swift Arrow / Deadeye Arrow / Sylvan Twin-Shot!)
-    const speed = basicAtk.projectileSpeed ?? 12.2;
+    const weightyProjMult = getEffectiveCombatFeel(sp.state).mode === 'weighty' ? 0.82 : 1;
+    const speed = (basicAtk.projectileSpeed ?? 12.2) * weightyProjMult;
     const style = basicAtk.projectileStyle ?? 'bolt';
     const radius = basicAtk.projectileRadius ?? 0.4;
     const maxRange = stats.attackRange + (sp.state.classId === 'wizard' ? 1.2 : 1.4);

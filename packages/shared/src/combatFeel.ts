@@ -80,8 +80,8 @@ export function getBasicAttackFeelProfile(
   if (isHoldingSkillingTool) {
     return {
       kind: 'swipe_l',
-      durationMs: 280,
-      windupMs: 75,
+      durationMs: 340,
+      windupMs: 95,
       moveSpeedMult: tuning.knightMoveMult,
       stepImpulse: 0,
       dodgeCancelable: true
@@ -92,29 +92,29 @@ export function getBasicAttackFeelProfile(
     if (stepIdx === 0) {
       return {
         kind: 'swipe_l',
-        durationMs: 240,
-        windupMs: 55,
+        durationMs: 325,
+        windupMs: 86,
         moveSpeedMult: tuning.knightMoveMult,
-        stepImpulse: tuning.knightStepIn ? 0.24 : 0,
+        stepImpulse: tuning.knightStepIn ? 0.22 : 0,
         dodgeCancelable: true
       };
     }
     if (stepIdx === 1) {
       return {
         kind: 'swipe_r',
-        durationMs: 240,
-        windupMs: 50,
+        durationMs: 325,
+        windupMs: 82,
         moveSpeedMult: tuning.knightMoveMult,
-        stepImpulse: tuning.knightStepIn ? 0.26 : 0,
+        stepImpulse: tuning.knightStepIn ? 0.24 : 0,
         dodgeCancelable: true
       };
     }
     return {
       kind: 'poke',
-      durationMs: 310,
-      windupMs: 78,
+      durationMs: 410,
+      windupMs: 118,
       moveSpeedMult: tuning.knightMoveMult,
-      stepImpulse: tuning.knightStepIn ? 0.36 : 0,
+      stepImpulse: tuning.knightStepIn ? 0.34 : 0,
       dodgeCancelable: true
     };
   }
@@ -123,8 +123,8 @@ export function getBasicAttackFeelProfile(
     if (stepIdx === 0) {
       return {
         kind: 'mage_cast_l',
-        durationMs: 255,
-        windupMs: 60,
+        durationMs: 340,
+        windupMs: 92,
         moveSpeedMult: tuning.mageMoveMult,
         stepImpulse: 0,
         dodgeCancelable: true
@@ -133,8 +133,8 @@ export function getBasicAttackFeelProfile(
     if (stepIdx === 1) {
       return {
         kind: 'mage_cast_r',
-        durationMs: 255,
-        windupMs: 60,
+        durationMs: 340,
+        windupMs: 92,
         moveSpeedMult: tuning.mageMoveMult,
         stepImpulse: 0,
         dodgeCancelable: true
@@ -142,8 +142,8 @@ export function getBasicAttackFeelProfile(
     }
     return {
       kind: 'mage_burst',
-      durationMs: 295,
-      windupMs: 75,
+      durationMs: 390,
+      windupMs: 112,
       moveSpeedMult: Math.max(0.45, Number((tuning.mageMoveMult - 0.1).toFixed(2))),
       stepImpulse: 0,
       dodgeCancelable: true
@@ -153,8 +153,8 @@ export function getBasicAttackFeelProfile(
   // Bowman / Ranger (or Beginner Slingshot)
   return {
     kind: 'bow_draw',
-    durationMs: 265,
-    windupMs: 78,
+    durationMs: 350,
+    windupMs: 115,
     moveSpeedMult: tuning.bowmanMoveMult,
     stepImpulse: 0,
     dodgeCancelable: true
@@ -163,8 +163,8 @@ export function getBasicAttackFeelProfile(
 
 /**
  * Returns the effective basic-attack cooldown in ms.
- * Classic mode stays 100% unchanged; New Combat Feel chains Hit 1 -> Hit 2 -> Hit 3 briskly
- * so melee 3-hit combos feel crisp and responsive instead of stalling between swings.
+ * Classic mode stays 100% unchanged; New Combat Feel chains Hit 1 -> Hit 2 -> Hit 3 with a rhythmic,
+ * deliberate cadence where every windup, extension, and follow-through reads cleanly to the eye.
  */
 export function getEffectiveAttackCooldownMs(
   player: Pick<PlayerState, 'classId'> & Partial<Pick<PlayerState, 'combatFeel'>>,
@@ -174,8 +174,8 @@ export function getEffectiveAttackCooldownMs(
   const tuning = getEffectiveCombatFeel(player);
   if (tuning.mode !== 'weighty') return baseCooldownMs;
   if (player.classId === 'knight') {
-    const mult = lastComboIdx === 2 ? 0.84 : 0.64;
-    return Math.max(320, Math.round(baseCooldownMs * mult));
+    const mult = lastComboIdx === 2 ? 0.96 : 0.78;
+    return Math.max(430, Math.round(baseCooldownMs * mult));
   }
   return baseCooldownMs;
 }
@@ -202,19 +202,19 @@ export function getSpellFeelProfile(
     if (hasBonkRune) {
       return {
         kind: 'bonk',
-        durationMs: 470,
-        windupMs: 150,
+        durationMs: 580,
+        windupMs: 195,
         moveSpeedMult: Math.min(tuning.knightMoveMult, 0.1),
-        stepImpulse: tuning.knightStepIn ? 0.38 : 0.16,
+        stepImpulse: tuning.knightStepIn ? 0.36 : 0.16,
         dodgeCancelable: true
       };
     }
     return {
       kind: 'bash',
-      durationMs: 360,
-      windupMs: 95,
+      durationMs: 440,
+      windupMs: 120,
       moveSpeedMult: tuning.knightMoveMult,
-      stepImpulse: tuning.knightStepIn ? 0.28 : 0,
+      stepImpulse: tuning.knightStepIn ? 0.26 : 0,
       dodgeCancelable: true
     };
   }
@@ -223,10 +223,10 @@ export function getSpellFeelProfile(
   if (spellId === 'knight_radiant_cleave' || spellId === 'berserker_whirlwind') {
     return {
       kind: 'cleave',
-      durationMs: 410,
-      windupMs: 85,
-      moveSpeedMult: Math.min(0.38, Math.max(tuning.knightMoveMult, 0.22)),
-      stepImpulse: tuning.knightStepIn ? 0.34 : 0,
+      durationMs: 510,
+      windupMs: 115,
+      moveSpeedMult: Math.min(0.36, Math.max(tuning.knightMoveMult, 0.2)),
+      stepImpulse: tuning.knightStepIn ? 0.3 : 0,
       dodgeCancelable: true
     };
   }
@@ -239,8 +239,8 @@ export function getSpellFeelProfile(
   ) {
     return {
       kind: 'circle',
-      durationMs: 560,
-      windupMs: 185,
+      durationMs: 680,
+      windupMs: 230,
       moveSpeedMult: 0,
       stepImpulse: 0,
       dodgeCancelable: true
@@ -251,8 +251,8 @@ export function getSpellFeelProfile(
   if (spellId === 'ranger_shadowstep') {
     return {
       kind: 'focus',
-      durationMs: 420,
-      windupMs: 110,
+      durationMs: 520,
+      windupMs: 145,
       moveSpeedMult: Math.min(tuning.bowmanMoveMult, 0.34),
       stepImpulse: 0,
       dodgeCancelable: true
@@ -263,28 +263,28 @@ export function getSpellFeelProfile(
   if (spellId === 'knight_aegis_strike' || spellId === 'berserker_crimson_rend') {
     return {
       kind: 'swipe_l',
-      durationMs: 360,
-      windupMs: 95,
+      durationMs: 440,
+      windupMs: 120,
       moveSpeedMult: tuning.knightMoveMult,
-      stepImpulse: tuning.knightStepIn ? 0.26 : 0,
+      stepImpulse: tuning.knightStepIn ? 0.24 : 0,
       dodgeCancelable: true
     };
   }
   if (spellId === 'paladin_holy_smite') {
     return {
       kind: 'bonk',
-      durationMs: 500,
-      windupMs: 165,
+      durationMs: 600,
+      windupMs: 205,
       moveSpeedMult: Math.min(tuning.knightMoveMult, 0.1),
-      stepImpulse: tuning.knightStepIn ? 0.28 : 0,
+      stepImpulse: tuning.knightStepIn ? 0.26 : 0,
       dodgeCancelable: true
     };
   }
   if (spellId === 'knight_shield_block') {
     return {
       kind: 'block',
-      durationMs: 420,
-      windupMs: 60,
+      durationMs: 500,
+      windupMs: 75,
       moveSpeedMult: 0.4,
       stepImpulse: 0,
       dodgeCancelable: true
@@ -298,8 +298,8 @@ export function getSpellFeelProfile(
   ) {
     return {
       kind: 'taunt',
-      durationMs: 440,
-      windupMs: 120,
+      durationMs: 540,
+      windupMs: 155,
       moveSpeedMult: 0.25,
       stepImpulse: 0,
       dodgeCancelable: true
@@ -314,8 +314,8 @@ export function getSpellFeelProfile(
   ) {
     return {
       kind: 'bow_pierce',
-      durationMs: 390,
-      windupMs: 135,
+      durationMs: 490,
+      windupMs: 175,
       moveSpeedMult: Math.min(tuning.bowmanMoveMult, 0.3),
       stepImpulse: 0,
       dodgeCancelable: true
@@ -324,8 +324,8 @@ export function getSpellFeelProfile(
   if (spellId === 'ranger_volley' || spellId === 'warden_venom_barrage') {
     return {
       kind: 'bow_volley',
-      durationMs: 410,
-      windupMs: 125,
+      durationMs: 500,
+      windupMs: 160,
       moveSpeedMult: Math.min(tuning.bowmanMoveMult, 0.35),
       stepImpulse: 0,
       dodgeCancelable: true
@@ -340,8 +340,8 @@ export function getSpellFeelProfile(
   ) {
     return {
       kind: 'focus',
-      durationMs: 420,
-      windupMs: 110,
+      durationMs: 520,
+      windupMs: 145,
       moveSpeedMult: Math.min(tuning.bowmanMoveMult, 0.42),
       stepImpulse: 0,
       dodgeCancelable: true
@@ -361,9 +361,9 @@ export function getSpellFeelProfile(
   ) {
     return {
       kind: 'mage_channel',
-      durationMs: 520,
-      windupMs: 160,
-      moveSpeedMult: Math.min(tuning.mageMoveMult, 0.55),
+      durationMs: 640,
+      windupMs: 195,
+      moveSpeedMult: Math.min(tuning.mageMoveMult, 0.52),
       stepImpulse: 0,
       dodgeCancelable: true
     };
@@ -376,8 +376,8 @@ export function getSpellFeelProfile(
   ) {
     return {
       kind: 'mage_burst',
-      durationMs: 340,
-      windupMs: 95,
+      durationMs: 430,
+      windupMs: 125,
       moveSpeedMult: tuning.mageMoveMult,
       stepImpulse: 0,
       dodgeCancelable: true
@@ -388,8 +388,8 @@ export function getSpellFeelProfile(
   if (spellId === 'beginner_pebble_toss') {
     return {
       kind: 'bow_draw',
-      durationMs: 280,
-      windupMs: 80,
+      durationMs: 350,
+      windupMs: 105,
       moveSpeedMult: tuning.bowmanMoveMult,
       stepImpulse: 0,
       dodgeCancelable: true
@@ -398,8 +398,8 @@ export function getSpellFeelProfile(
   if (spellId === 'beginner_quick_patch') {
     return {
       kind: 'focus',
-      durationMs: 380,
-      windupMs: 100,
+      durationMs: 460,
+      windupMs: 125,
       moveSpeedMult: 0.45,
       stepImpulse: 0,
       dodgeCancelable: true
@@ -414,8 +414,8 @@ export function getSpellFeelProfile(
   };
   return {
     kind: fallbackKind[player.classId] ?? 'swipe_l',
-    durationMs: 340,
-    windupMs: 95,
+    durationMs: 420,
+    windupMs: 120,
     moveSpeedMult:
       player.classId === 'wizard'
         ? tuning.mageMoveMult

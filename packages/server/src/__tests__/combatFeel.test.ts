@@ -296,18 +296,18 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
     expect(slime.combatStance).toBe('ready');
     expect(slime.meleeWindupUntil).toBeUndefined();
 
-    // After stancePauseMs (240ms), slime reliably begins its telegraphed 560ms Goo Lunge windup!
+    // After stancePauseMs (260ms) and attackCooldownMs (2350ms), slime reliably begins its telegraphed 640ms Goo Lunge windup!
     world.tick(2150);
-    world.tick(2300);
-    expect((slime.meleeWindupUntil ?? 0) > 2300).toBe(true);
+    world.tick(2400);
+    expect((slime.meleeWindupUntil ?? 0) > 2400).toBe(true);
 
-    // Step away cleanly before the 560ms windup snaps -> DODGED! + committed recovery beat!
+    // Step away cleanly before the 640ms windup snaps -> DODGED! + committed recovery beat!
     const hpBeforeDodge = knight.hp;
     knight.x = 6.5;
-    world.tick(2950);
+    world.tick(3100);
     expect(knight.hp).toBe(hpBeforeDodge);
     expect(getLatestEffects(msgs).some((e) => e.kind === 'dodge' && e.text === 'DODGED!')).toBe(true);
-    expect((slime.recoverUntil ?? 0) > 2950).toBe(true);
+    expect((slime.recoverUntil ?? 0) > 3100).toBe(true);
     expect(slime.combatStance).toBe('recover');
 
     // 3. Body-Touch Contact Damage: letting a live slime physically touch your boots (<= 0.58 tiles) deals touch damage while hero stays planted and slime gently rebounds off boots!
