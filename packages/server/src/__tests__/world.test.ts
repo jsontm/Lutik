@@ -4932,7 +4932,7 @@ describe('Lutik MMORPG Core Systems', () => {
     world.tick(3050);
 
     const sawStaggerFx = msgs.some(
-      (m) => m.type === 'effects' && m.events.some((ef) => ef.text === 'STAGGER!')
+      (m) => m.type === 'effects' && m.events.some((ef) => ef.text === 'STAGGER!' || ef.text === 'STUNNED!')
     );
     expect(sawStaggerFx).toBe(true);
     const latestSnap2 = [...msgs].reverse().find((m) => m.type === 'state');

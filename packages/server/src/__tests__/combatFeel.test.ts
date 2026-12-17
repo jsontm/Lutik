@@ -337,5 +337,115 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
     expect(sawRecover).toBe(true);
     expect(slime.x).toBeLessThan(10.5);
   });
+
+  it('pushes and briefly stutters enemies back on Knight melee hits, and attaches a full STUN! on high-damage crits', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const knight = await world.addPlayer('SpacerKnight', 'knight', (m) => msgs.push(m));
+    knight.level = 10;
+    knight.jobTier = 1;
+    knight.hp = 450;
+    knight.maxHp = 450;
+    knight.mp = 200;
+    knight.baseStats = { str: 14, int: 5, dex: 10, vit: 16 };
+    knight.actionBars = [['knight_aegis_strike', 'knight_radiant_cleave', 'knight_shield_block']];
+    knight.equippedSpells = ['knight_aegis_strike', 'knight_radiant_cleave', 'knight_shield_block'];
+    world.handleMessage(
+      knight.id,
+      { type: 'set_combat_feel', tuning: { ...DEFAULT_WEIGHTY_COMBAT_FEEL, knightStepIn: false } },
+      900
+    );
+
+    // Enter Whispering Meadows
+    knight.x = 42;
+    knight.y = 15;
+    world.handleMessage(knight.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    world.tick(1050);
+
+    type MobDebug = {
+      id: string;
+      templateId: string;
+      x: number;
+      y: number;
+      hp: number;
+      maxHp: number;
+      targetPlayerId: string | null;
+      threatTable: Map<string, number>;
+      lastAttackAt: number;
+      lastChargeAt: number;
+      meleeWindupUntil?: number;
+      hitStutterUntil?: number;
+      staggeredUntil?: number;
+      stunnedUntil?: number;
+    };
+
+    const zone = (world as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get('meadows')!;
+    const slime = Array.from(zone.monsters.values()).find((m) => m.templateId === 'emerald_slime')!;
+    for (const m of Array.from(zone.monsters.values())) {
+      if (m.id !== slime.id) zone.monsters.delete(m.id);
+    }
+
+    // 1. Normal non-crit Knight sword swing pushes slime back away from Knight AND briefly stutters its advance!
+    slime.x = 10.2;
+    slime.y = 9;
+    slime.hp = 230;
+    slime.maxHp = 230;
+    slime.lastChargeAt = 20_000;
+    slime.lastAttackAt = 20_000;
+    knight.x = 9.0;
+    knight.y = 9;
+    const slimeXBefore = slime.x;
+
+    world.handleMessage(knight.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, 1200);
+    world.tick(1250);
+    world.handleMessage(knight.id, { type: 'attack_release' }, 1260);
+
+    // Slime got physically nudged eastward (+X) away from the Knight and gained a hit-stutter window!
+    expect(slime.x).toBeGreaterThan(slimeXBefore + 0.2);
+    expect((slime.hitStutterUntil ?? 0) > 1400).toBe(true);
+    const pushedX = slime.x;
+
+    // During the hit-stutter pause (~280ms), slime holds its knocked-back spot instead of gliding right back onto the Knight!
+    world.tick(1350);
+    world.tick(1450);
+    expect(slime.x).toBeCloseTo(pushedX, 3);
+
+    // 2. High-damage Critical Hit attaches a full STUN! that shoves back, interrupts active windup, and halts slime!
+    knight.buffs.push({
+      id: 'test_heavy_crit',
+      name: 'Precision Surge',
+      iconKey: 'crit',
+      critBonus: 95,
+      attackBonus: 35,
+      expiresAt: 30_000
+    });
+    slime.hp = 230;
+    slime.maxHp = 230;
+    slime.x = 10.1;
+    slime.y = 9;
+    slime.meleeWindupUntil = 3500;
+    slime.lastAttackAt = 0;
+    slime.lastChargeAt = 30_000;
+    msgs.length = 0;
+
+    const preStunX = slime.x;
+    world.handleMessage(knight.id, { type: 'cast_spell', spellId: 'knight_aegis_strike', aimX: 1, aimY: 0 }, 3000);
+    world.tick(3050);
+
+    expect(slime.x).toBeGreaterThan(preStunX + 0.4);
+    expect((slime.stunnedUntil ?? 0) >= 4100).toBe(true);
+    expect(slime.meleeWindupUntil).toBeUndefined(); // Windup cleanly interrupted!
+    expect(getLatestEffects(msgs).some((e) => e.text === 'STUNNED!')).toBe(true);
+
+    // Throughout the full stun duration, the slime cannot walk forward OR start any attack!
+    const stunnedX = slime.x;
+    for (let t = 3150; t <= 4050; t += 100) {
+      world.tick(t);
+    }
+    expect(slime.x).toBeCloseTo(stunnedX, 3);
+    expect(slime.meleeWindupUntil).toBeUndefined();
+  });
 });
+
 

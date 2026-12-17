@@ -394,6 +394,7 @@ interface ServerMonster extends MonsterState {
   lastMortarAt: number;
   bossPatternIdx: number;
   lastStaggerAt: number;
+  lastStunAt: number;
   threatTable: Map<string, number>;
   atkScale: number;
   chargeVx: number;
@@ -953,7 +954,9 @@ export class GameWorld {
       hitDirX: 0,
       hitDirY: 0,
       hitHeavy: false,
+      hitStutterUntil: 0,
       staggeredUntil: 0,
+      stunnedUntil: 0,
       tauntedById: null,
       tauntUntil: 0,
       lastMoveAt: 0,
@@ -963,6 +966,7 @@ export class GameWorld {
       lastMortarAt: 0,
       bossPatternIdx: 0,
       lastStaggerAt: 0,
+      lastStunAt: 0,
       threatTable: new Map<string, number>(),
       atkScale,
       chargeVx: 0,
@@ -4262,21 +4266,147 @@ export class GameWorld {
       }
     }
 
-    // Big-Crit Stagger: heavy critical hits visibly stagger the enemy and delay its next attack!
+    // Knight Melee Hit-Check: sword & melee strikes briefly stop and push regular enemies back slightly
+    // so skilled Knights who nail timing & spacing can keep foes at bay at blade's edge!
+    const spellKind = sourceSpellId ? SPELLS[sourceSpellId]?.kind : undefined;
+    const isKnightMeleeHit =
+      sp.state.classId === 'knight' &&
+      !isFallbackRanged &&
+      (sourceSpellId
+        ? spellKind !== 'skillshot' && spellKind !== 'fan_shot' && spellKind !== 'aimed_aoe'
+        : getEquippedBasicAttack(sp.state).mode === 'melee');
+    let appliedPushDist = 0;
+    if (
+      isKnightMeleeHit &&
+      roll.damage > 0 &&
+      mon.hp > 0 &&
+      !mon.isTrainingDummy &&
+      !mon.isBoss &&
+      !mon.isWorldBoss &&
+      mon.chargeState !== 'charging'
+    ) {
+      const actionKind = sp.state.combatAction?.kind;
+      const isBonk = actionKind === 'bonk';
+      const isHeavyMelee =
+        isBonk ||
+        actionKind === 'poke' ||
+        actionKind === 'cleave' ||
+        actionKind === 'bash' ||
+        sourceSpellId === 'knight_radiant_cleave' ||
+        sourceSpellId === 'knight_aegis_strike' ||
+        sourceSpellId === 'beginner_wild_swing';
+      const resist = mon.isSuperior ? 0.58 : mon.isElite ? 0.68 : 1;
+      const pushDist = (isBonk ? 0.56 : isHeavyMelee ? 0.46 : 0.30) * resist;
+      const stutterMs = Math.round((isBonk ? 420 : isHeavyMelee ? 360 : 280) * resist);
+      const pushed = moveContinuous(
+        zone.map,
+        mon.x,
+        mon.y,
+        mon.hitDirX ?? 0,
+        mon.hitDirY ?? 0,
+        1,
+        pushDist
+      );
+      mon.x = pushed.x;
+      mon.y = pushed.y;
+      mon.movePath.length = 0;
+      mon.hitStutterUntil = Math.max(mon.hitStutterUntil ?? 0, nowMs + stutterMs);
+      appliedPushDist = pushDist;
+
+      // Gently check enemy's next swing cadence when not already mid-windup so rhythmic spacing holds them back
+      if (!mon.meleeWindupUntil && !mon.chargeState) {
+        const hasteFactor = mon.affixes?.includes('haste') ? 0.68 : 1;
+        const effAtkCooldown = Math.max(450, Math.round((tpl?.attackCooldownMs ?? 1500) * hasteFactor));
+        mon.lastAttackAt = Math.max(mon.lastAttackAt, nowMs - Math.max(0, effAtkCooldown - 140));
+      }
+    }
+
+    // High-Damage Crit STUN! & Big-Crit Stagger:
+    // - High-damage crits attach a full STUN! (halts movement & attacks, shoves back, interrupts windups & non-boss charges!)
+    // - Standard big crits trigger STAGGER! (halts movement briefly & delays next attack)
     if (roll.isCrit && mon.hp > 0 && !mon.isTrainingDummy) {
-      const tpl = MONSTER_TEMPLATES[mon.templateId];
       const staggerIcd = mon.isBoss ? 3500 : 1400;
+      const stunIcd = mon.isBoss ? 5500 : 2400;
       const bigCritThreshold = mon.isBoss
         ? Math.max(24, Math.round(mon.maxHp * 0.05))
         : Math.max(12, Math.min(26, Math.round(mon.maxHp * 0.08)));
-      if (roll.damage >= bigCritThreshold && nowMs - mon.lastStaggerAt >= staggerIcd) {
+      const heavyCritStunThreshold = mon.isBoss
+        ? Math.max(100, Math.round(mon.maxHp * 0.09))
+        : Math.max(40, Math.round(mon.maxHp * 0.16));
+      const hasteFactor = mon.affixes?.includes('haste') ? 0.68 : 1;
+      const effAtkCooldown = Math.max(450, Math.round((tpl?.attackCooldownMs ?? 1500) * hasteFactor));
+
+      if (!mon.isWorldBoss && roll.damage >= heavyCritStunThreshold && nowMs - mon.lastStunAt >= stunIcd) {
+        const stunMs = mon.isBoss ? 650 : mon.isSuperior || mon.isElite ? 950 : 1250;
+        mon.lastStunAt = nowMs;
+        mon.lastStaggerAt = nowMs;
+        mon.stunnedUntil = Math.max(mon.stunnedUntil ?? 0, nowMs + stunMs);
+        mon.staggeredUntil = Math.max(mon.staggeredUntil ?? 0, nowMs + stunMs);
+        mon.hitStutterUntil = Math.max(mon.hitStutterUntil ?? 0, nowMs + stunMs);
+        mon.hitHeavy = true;
+        mon.hitAnimUntil = nowMs + 420;
+        mon.lastAttackAt = Math.max(mon.lastAttackAt, nowMs - Math.max(0, effAtkCooldown - stunMs));
+        mon.movePath.length = 0;
+
+        // Top up knockback shove on non-boss enemies so heavy crit stuns send them reeling back!
+        if (!mon.isBoss) {
+          const resist = mon.isSuperior ? 0.58 : mon.isElite ? 0.68 : 1;
+          const targetPush = 0.55 * resist;
+          const extraPush = Math.max(0, targetPush - appliedPushDist);
+          if (extraPush > 0.02) {
+            const pushed = moveContinuous(
+              zone.map,
+              mon.x,
+              mon.y,
+              mon.hitDirX ?? 0,
+              mon.hitDirY ?? 0,
+              1,
+              extraPush
+            );
+            mon.x = pushed.x;
+            mon.y = pushed.y;
+          }
+        }
+
+        // Interrupt melee windups & charges cleanly when stunned!
+        if (mon.meleeWindupUntil) {
+          mon.meleeWindupStartedAt = undefined;
+          mon.meleeWindupUntil = undefined;
+          mon.meleeTargetX = undefined;
+          mon.meleeTargetY = undefined;
+        }
+        if (mon.chargeState === 'windup' || (!mon.isBoss && mon.chargeState === 'charging')) {
+          mon.chargeState = null;
+          mon.chargeStartX = undefined;
+          mon.chargeStartY = undefined;
+          mon.chargeEndX = undefined;
+          mon.chargeEndY = undefined;
+          mon.chargeStartedAt = undefined;
+          mon.chargeWindupUntil = undefined;
+          mon.chargeVx = 0;
+          mon.chargeVy = 0;
+          mon.chargeHitIds.clear();
+        }
+        if (mon.telegraph) {
+          mon.telegraph.triggersAt += 450;
+        }
+        this.emitEffect(zone.id, {
+          kind: 'warning',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: mon.x,
+          toY: mon.y - 0.5,
+          text: 'STUNNED!',
+          color: '#fde047',
+          timestamp: nowMs
+        });
+      } else if (roll.damage >= bigCritThreshold && nowMs - mon.lastStaggerAt >= staggerIcd) {
         const delayMs = mon.isBoss ? 500 : 850;
         mon.lastStaggerAt = nowMs;
-        mon.staggeredUntil = nowMs + delayMs;
+        mon.staggeredUntil = Math.max(mon.staggeredUntil ?? 0, nowMs + delayMs);
+        mon.hitStutterUntil = Math.max(mon.hitStutterUntil ?? 0, nowMs + Math.round(delayMs * 0.65));
         mon.hitHeavy = true;
         mon.hitAnimUntil = nowMs + 380;
-        const hasteFactor = mon.affixes?.includes('haste') ? 0.68 : 1;
-        const effAtkCooldown = Math.max(450, Math.round((tpl?.attackCooldownMs ?? 1500) * hasteFactor));
         mon.lastAttackAt = Math.max(mon.lastAttackAt, nowMs - Math.max(0, effAtkCooldown - delayMs));
         if (mon.chargeState === 'windup' && mon.chargeWindupUntil && !mon.isWorldBoss) {
           mon.chargeWindupUntil += 380;
@@ -4467,7 +4597,9 @@ export class GameWorld {
     mon.chargeHitIds.clear();
     mon.hitAnimUntil = 0;
     mon.hitHeavy = false;
+    mon.hitStutterUntil = 0;
     mon.staggeredUntil = 0;
+    mon.stunnedUntil = 0;
     mon.tauntedById = null;
     mon.tauntUntil = 0;
     mon.threatTable.clear();
@@ -4606,6 +4738,8 @@ export class GameWorld {
     mon.meleeTargetX = undefined;
     mon.meleeTargetY = undefined;
     mon.recoverUntil = undefined;
+    mon.hitStutterUntil = 0;
+    mon.stunnedUntil = 0;
     mon.chargeVx = 0;
     mon.chargeVy = 0;
     mon.chargeEndAt = 0;
@@ -15199,6 +15333,7 @@ export class GameWorld {
             lastMortarAt: 0,
             bossPatternIdx: 0,
             lastStaggerAt: 0,
+            lastStunAt: 0,
             threatTable: new Map<string, number>(),
             atkScale: 1,
             chargeVx: 0,
@@ -16033,6 +16168,21 @@ export class GameWorld {
         }
       }
 
+      // Full hard stun (e.g. high-damage Crit STUN!): halts all movement and attacks until expiry!
+      if (mon.stunnedUntil && nowMs < mon.stunnedUntil) {
+        mon.movePath.length = 0;
+        if (mon.meleeWindupUntil) {
+          mon.meleeWindupStartedAt = undefined;
+          mon.meleeWindupUntil = undefined;
+          mon.meleeTargetX = undefined;
+          mon.meleeTargetY = undefined;
+        }
+        continue;
+      }
+      if (mon.stunnedUntil && nowMs >= mon.stunnedUntil) {
+        mon.stunnedUntil = 0;
+      }
+
       // Committed recovery beat after a charge/pounce lands (gives melee heroes a clean punish window!)
       if (mon.recoverUntil && nowMs < mon.recoverUntil) {
         continue;
@@ -16269,6 +16419,7 @@ export class GameWorld {
 
       const dist = Math.hypot(mon.x - targetSp.state.x, mon.y - targetSp.state.y);
       const isStaggered = nowMs < (mon.staggeredUntil ?? 0);
+      const isHitStuttered = nowMs < (mon.hitStutterUntil ?? 0);
 
       // Elite Affix: Mortar — lobs fiery telegraphed bombardment at ranged players
       if (
@@ -16429,6 +16580,9 @@ export class GameWorld {
       if (holdsPosition) {
         // Ranged monster decided not to approach — holds its spot and faces the target to fire!
         mon.dir = this.directionToward(mon.x, mon.y, targetSp.state.x, targetSp.state.y);
+        mon.movePath.length = 0;
+      } else if (isStaggered || isHitStuttered) {
+        // Checked / staggered by a solid Knight blow or crit — stops forward advance briefly!
         mon.movePath.length = 0;
       } else if (dist > approachLimit) {
         // Gentle pack separation so groups of melee monsters fan out around you instead of stacking on 1 pixel
@@ -17030,7 +17184,9 @@ export class GameWorld {
         hitDirX: mon.hitDirX,
         hitDirY: mon.hitDirY,
         hitHeavy: mon.hitHeavy,
+        hitStutterUntil: mon.hitStutterUntil,
         staggeredUntil: mon.staggeredUntil,
+        stunnedUntil: mon.stunnedUntil,
         tauntedById: mon.tauntedById,
         tauntUntil: mon.tauntUntil,
         bossPhase: mon.bossPhase,

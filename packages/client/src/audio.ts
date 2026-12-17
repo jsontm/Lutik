@@ -414,6 +414,14 @@ class RetroAudio {
     this.beepAt(this.jitter(1120), 0.11, 'triangle', 0.05, 860, 0.03, spatial);
   }
 
+  playHeavyStun(spatial?: SpatialCoords): void {
+    if (!this.canPlay('heavy_stun', 80)) return;
+    // Deep heavy impact thud + bright golden bell stun chime!
+    this.beepAt(this.jitter(140), 0.14, 'triangle', 0.09, 58, 0, spatial);
+    this.beepAt(this.jitter(660), 0.11, 'square', 0.045, 440, 0.02, spatial);
+    this.beepAt(this.jitter(1320), 0.16, 'sine', 0.055, 990, 0.045, spatial);
+  }
+
   playDodgeRoll(): void {
     if (!this.canPlay('dodge', 50)) return;
     const ctx = this.ensureContext();

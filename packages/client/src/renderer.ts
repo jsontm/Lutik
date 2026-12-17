@@ -894,6 +894,28 @@ export class WorldRenderer {
             durationMs: 280
           });
         }
+      } else if (ev.kind === 'warning' && ev.text === 'STUNNED!') {
+        audio.playHeavyStun();
+        this.triggerCameraShake(3.8, 150);
+        if (weightySelf && this.snapshot) {
+          this.hitstopFrozenServerNow =
+            this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
+          this.hitstopUntil = Math.max(this.hitstopUntil, now + 64);
+        }
+        for (let i = 0; i < 10; i++) {
+          const ang = (Math.PI * 2 * i) / 10 + Math.random() * 0.2;
+          const spd = 1.05 + Math.random() * 1.25;
+          this.trails.push({
+            x: ev.toX + 0.5,
+            y: ev.toY + 0.65,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 0.35,
+            size: i % 2 === 0 ? 3.4 : 2.6,
+            color: i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? '#fde047' : '#f59e0b',
+            createdAt: now,
+            durationMs: 340
+          });
+        }
       } else if (ev.kind === 'block' && ev.text === 'PARRY!') {
         audio.playShieldBlock();
         this.triggerCameraShake(2.8, 120);
@@ -3555,11 +3577,19 @@ export class WorldRenderer {
       const isChargeWindup = mon.chargeState === 'windup';
       const isMeleeWindup = Boolean(mon.meleeWindupUntil && monsterServerNow < mon.meleeWindupUntil);
       const isRecovering = Boolean(mon.recoverUntil && monsterServerNow < mon.recoverUntil);
+      const isHitStuttered = Boolean(mon.hitStutterUntil && monsterServerNow < mon.hitStutterUntil);
+      const isStunned = Boolean(mon.stunnedUntil && monsterServerNow < mon.stunnedUntil);
       const prevVp = this.smoothPos.get(mon.id);
       const prevX = prevVp ? prevVp.x : mon.x;
       const prevY = prevVp ? prevVp.y : mon.y;
-      const vp = this.getInterpolated(mon.id, mon.x, mon.y, isCharging ? dtSec * 2.4 : dtSec);
-      const instantSpeed = dtSec > 0.001 ? Math.hypot(vp.x - prevX, vp.y - prevY) / dtSec : 0;
+      const snappyInterp = isCharging || isHitStuttered || isStunned || monsterServerNow < (mon.hitAnimUntil ?? 0);
+      const vp = this.getInterpolated(mon.id, mon.x, mon.y, snappyInterp ? dtSec * 2.5 : dtSec);
+      const instantSpeed =
+        isHitStuttered || isStunned
+          ? 0
+          : dtSec > 0.001
+            ? Math.hypot(vp.x - prevX, vp.y - prevY) / dtSec
+            : 0;
       const prevSmoothSpeed = this.monsterMoveSpeed.get(mon.id) ?? 0;
       const smoothSpeed = prevSmoothSpeed + (instantSpeed - prevSmoothSpeed) * Math.min(1, dtSec * 12);
       this.monsterMoveSpeed.set(mon.id, smoothSpeed);
@@ -3893,6 +3923,26 @@ export class WorldRenderer {
           scaleX *= 1 + (heavy ? 0.13 : 0.08) * decay;
           scaleY *= 1 - (heavy ? 0.12 : 0.07) * decay;
         }
+        // Ground scuff dust puffs when a solid melee blow shoves the monster backward!
+        if (isHitStuttered && !mon.isTrainingDummy && p < 0.45 && Math.random() < 0.5) {
+          this.trails.push({
+            x: vp.x + 0.5 - hdx * 0.28 + (Math.random() - 0.5) * 0.22,
+            y: vp.y + 0.86,
+            vx: -hdx * 0.55 + (Math.random() - 0.5) * 0.28,
+            vy: -0.25 - Math.random() * 0.2,
+            size: heavy ? 3.4 : 2.6,
+            color: mon.sprite === 'slime' ? 'rgba(134, 239, 172, 0.72)' : 'rgba(214, 184, 134, 0.82)',
+            createdAt: now,
+            durationMs: 260
+          });
+        }
+      } else if (isStunned) {
+        // Hard-stunned dazed wobble after a high-damage crit!
+        offsetX += Math.sin(now * 0.068) * 2.2;
+        offsetY += 1.2;
+        scaleX *= 1.07;
+        scaleY *= 0.93;
+        tiltRad += Math.sin(now * 0.036) * 0.11;
       } else if (isStaggered) {
         // Dazed shudder while attack is delayed by a big crit or Shield-Block Parry!
         offsetX += Math.sin(now * 0.055) * 1.5;
@@ -4057,20 +4107,37 @@ export class WorldRenderer {
           }
           ctx.restore();
 
-          // Orbiting golden Stagger stars above head when a big crit delayed this enemy's attack!
-          if (isStaggered) {
+          // Orbiting golden Stun / Stagger stars above head!
+          if (isStunned || isStaggered) {
             const headCx = px + ts / 2 + offsetX * 0.5;
             const headCy = drawY + 2 + offsetY * 0.4;
+            const starCount = isStunned ? 3 : 2;
+            const orbitRx = drawW * (isStunned ? 0.39 : 0.34);
+            const orbitRy = drawW * (isStunned ? 0.15 : 0.13);
             ctx.save();
-            for (let s = 0; s < 2; s++) {
-              const ang = now * 0.0085 + s * Math.PI;
-              const sx = headCx + Math.cos(ang) * (drawW * 0.34);
-              const sy = headCy + Math.sin(ang) * (drawW * 0.13);
-              ctx.fillStyle = s === 0 ? '#fde047' : '#fb923c';
-              ctx.fillRect(Math.round(sx - 2), Math.round(sy - 0.5), 4, 1.5);
-              ctx.fillRect(Math.round(sx - 0.5), Math.round(sy - 2), 1.5, 4);
-              ctx.fillStyle = '#ffffff';
-              ctx.fillRect(Math.round(sx - 0.5), Math.round(sy - 0.5), 1.5, 1.5);
+            if (isStunned) {
+              ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.ellipse(headCx, headCy, orbitRx, orbitRy, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            for (let s = 0; s < starCount; s++) {
+              const ang = now * (isStunned ? 0.011 : 0.0085) + (s * Math.PI * 2) / starCount;
+              const sx = headCx + Math.cos(ang) * orbitRx;
+              const sy = headCy + Math.sin(ang) * orbitRy;
+              ctx.fillStyle = s % 2 === 0 ? '#fde047' : '#fb923c';
+              if (isStunned) {
+                ctx.fillRect(Math.round(sx - 3), Math.round(sy - 1), 6, 2);
+                ctx.fillRect(Math.round(sx - 1), Math.round(sy - 3), 2, 6);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(Math.round(sx - 1), Math.round(sy - 1), 2, 2);
+              } else {
+                ctx.fillRect(Math.round(sx - 2), Math.round(sy - 0.5), 4, 1.5);
+                ctx.fillRect(Math.round(sx - 0.5), Math.round(sy - 2), 1.5, 4);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(Math.round(sx - 0.5), Math.round(sy - 0.5), 1.5, 1.5);
+              }
             }
             ctx.restore();
           }
@@ -4387,8 +4454,20 @@ export class WorldRenderer {
           }
         }
 
-        // Pulsing telegraph badge above charging / pouncing / melee-winding-up monsters!
-        if (isChargeWindup) {
+        // Pulsing status/telegraph badge above stunned / charging / pouncing / melee-winding-up monsters!
+        if (isStunned) {
+          const warnX = px + ts / 2;
+          const warnY = barY - 24 + Math.sin(now / 80) * 1.4;
+          ctx.save();
+          ctx.font = 'bold 13px "Cinzel", Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = '#140c06';
+          ctx.lineWidth = 3.5;
+          ctx.strokeText('★ STUNNED ★', warnX, warnY);
+          ctx.fillStyle = '#fde047';
+          ctx.fillText('★ STUNNED ★', warnX, warnY);
+          ctx.restore();
+        } else if (isChargeWindup) {
           const warnX = px + ts / 2;
           const warnY = barY - 26 + Math.sin(now / 70) * 2;
           const warnLabel = mon.sprite === 'slime' ? '! POUNCE !' : '! CHARGE !';
@@ -4418,7 +4497,7 @@ export class WorldRenderer {
         // Bobbing targeting chevron above the closest enemy the player is facing (Basic Attack button target)
         if (isFacingCandidate) {
           const chevX = px + ts / 2;
-          const chevY = barY - (isChargeWindup || isMeleeWindup ? 44 : 28) + Math.sin(now / 170) * 2.2;
+          const chevY = barY - (isStunned || isChargeWindup || isMeleeWindup ? 44 : 28) + Math.sin(now / 170) * 2.2;
           const chevFill = isActivelyAttacking ? '#ff6842' : inClassRange ? '#ffe066' : '#f5e2a0';
           ctx.save();
           ctx.translate(chevX, chevY);
@@ -6101,6 +6180,16 @@ export class WorldRenderer {
             skin.fontFamily
           );
         } else {
+          if (fx.kind === 'warning' && rawText === 'STUNNED!') {
+            const cx = (fx.toX + 0.5) * ts;
+            const cy = (fx.toY + 0.95) * ts;
+            const pxUnit = Math.max(2, Math.round(ts / 16));
+            ctx.save();
+            ctx.globalAlpha = (1 - t) * 0.95;
+            drawPixelRing(ctx, cx, cy, ts * (0.25 + t * 0.68), '#fde047', pxUnit, 0.72, 2);
+            drawPixelRing(ctx, cx, cy, ts * (0.16 + t * 0.44), '#ffffff', pxUnit, 0.72, 1);
+            ctx.restore();
+          }
           const sizeMult =
             this.damageTextScale === 'compact' ? 0.86 : this.damageTextScale === 'large' ? 1.18 : 1;
           const fontSize = Math.round(

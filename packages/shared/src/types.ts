@@ -913,7 +913,9 @@ export interface MonsterState {
   hitDirX?: number;
   hitDirY?: number;
   hitHeavy?: boolean;
+  hitStutterUntil?: number;
   staggeredUntil?: number;
+  stunnedUntil?: number;
   tauntedById?: string | null;
   tauntUntil?: number;
   bossPhase?: 1 | 2;
