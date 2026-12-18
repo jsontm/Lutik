@@ -566,11 +566,15 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
     }
     // Zero shared animation kinds across all 13 Knight/Paladin/Berserker abilities!
     expect(kinds.size).toBe(knightTreeSpells.length);
-    // Crimson Rend uses its own rend_rift projectile style instead of Aegis Strike's wave!
-    expect(SPELLS.knight_aegis_strike.projectileStyle).toBe('wave');
-    expect(SPELLS.berserker_crimson_rend.projectileStyle).toBe('rend_rift');
+    // Distinct geometric hit shapes across offensive abilities (no copy-paste circles or twin waves!)
+    expect(SPELLS.knight_aegis_strike.hitShape).toBe('line');
+    expect(SPELLS.berserker_crimson_rend.hitShape).toBe('wedge');
+    expect(SPELLS.knight_radiant_cleave.hitShape).toBe('cone');
+    expect(SPELLS.berserker_whirlwind.hitShape).toBe('circle');
+    expect(SPELLS.berserker_whirlwind.range).toBe(0);
+    expect(SPELLS.paladin_holy_smite.hitShape).toBe('cross');
 
-    // Verify Berserker Crimson Rend + Artery mutator propagates to combatAction, projectile, and slash effect!
+    // Verify Berserker Crimson Rend + Artery mutator propagates to combatAction, slash, and wedge AoE (ZERO projectile!)
     const bskMsgs: ServerMessage[] = [];
     const bsk = await world.addPlayer('TestReaver', 'knight', (m) => bskMsgs.push(m));
     bsk.level = 35;
@@ -592,12 +596,20 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
     world.tick(1140);
 
     const bskSnap = getLatestSnapshot(bskMsgs);
-    const rendProj = bskSnap?.projectiles.find((p) => p.ownerId === bsk.id);
-    expect(rendProj?.style).toBe('rend_rift');
-    expect(rendProj?.spellId).toBe('berserker_crimson_rend');
-    expect(rendProj?.mutatorId).toBe('bsk_mut_rend_artery');
+    expect(bskSnap?.projectiles.filter((p) => p.ownerId === bsk.id).length ?? 0).toBe(0);
+    const bskEffects = getLatestEffects(bskMsgs);
     expect(
-      getLatestEffects(bskMsgs).some(
+      bskEffects.some(
+        (e) =>
+          e.kind === 'aoe' &&
+          e.spellId === 'berserker_crimson_rend' &&
+          e.mutatorId === 'bsk_mut_rend_artery' &&
+          e.hitShape === 'wedge' &&
+          e.coneAngleDeg === 96
+      )
+    ).toBe(true);
+    expect(
+      bskEffects.some(
         (e) => e.kind === 'slash' && e.spellId === 'berserker_crimson_rend' && e.mutatorId === 'bsk_mut_rend_artery'
       )
     ).toBe(true);
@@ -625,5 +637,119 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
     const pldSnap = getLatestSnapshot(pldMsgs);
     const sanctuaryAura = pldSnap?.groundAuras?.find((a) => a.ownerId === pld.id && a.kind === 'paladin_divine_aegis');
     expect(sanctuaryAura?.mutatorId).toBe('pld_mut_aegis_wrath');
+  });
+
+  it('enforces real cone, line, wedge, cross, and centered circle hitboxes for Knight, Paladin, and Berserker spells', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('ShapeTester', 'knight', (m) => msgs.push(m));
+    hero.zoneId = 'meadows';
+    hero.level = 35;
+    hero.jobTier = 2;
+    hero.subClass = 'paladin';
+    hero.mp = 500;
+    hero.maxMp = 500;
+    hero.x = 14;
+    hero.y = 9;
+
+    const meadows = (world as unknown as { zones: Map<string, any> }).zones.get('meadows');
+    const monsters = Array.from(meadows.monsters.values()).slice(0, 3) as any[];
+    expect(monsters.length).toBeGreaterThanOrEqual(3);
+    const [mA, mB, mC] = monsters;
+    const resetMonsters = () => {
+      for (const m of monsters) {
+        m.maxHp = 500_000;
+        m.hp = 500_000;
+        m.bleedingUntil = 0;
+      }
+      hero.spellCooldowns = {};
+      hero.mp = hero.maxMp;
+      hero.x = 14;
+      hero.y = 9;
+    };
+
+    // 1. Radiant Cleave (135° frontal CONE): hits enemy straight ahead East, MISSES enemy behind West!
+    hero.skillRanks = {};
+    hero.actionBars = [['knight_radiant_cleave', 'knight_aegis_strike', 'paladin_holy_smite']];
+    hero.equippedSpells = ['knight_radiant_cleave', 'knight_aegis_strike', 'paladin_holy_smite'];
+    resetMonsters();
+    mA.x = hero.x + 1.8;
+    mA.y = hero.y;
+    mB.x = hero.x - 1.8;
+    mB.y = hero.y;
+    mC.x = hero.x + 20;
+    mC.y = hero.y + 20;
+    world.handleMessage(hero.id, { type: 'cast_spell', spellId: 'knight_radiant_cleave', aimX: 1, aimY: 0 }, 2000);
+    expect(mA.hp).toBeLessThan(500_000);
+    expect(mB.hp).toBe(500_000); // Behind Knight -> missed by frontal cone!
+
+    // Equipping Whirl mutator (kn_mut_cleave_whirl) flips Cleave to a full 360° circle -> hits BOTH front & behind!
+    hero.skillRanks = { kn_cleave_mastery: 1, kn_mut_cleave_whirl: 1 };
+    resetMonsters();
+    mA.x = hero.x + 1.8;
+    mA.y = hero.y;
+    mB.x = hero.x - 1.8;
+    mB.y = hero.y;
+    world.handleMessage(hero.id, { type: 'cast_spell', spellId: 'knight_radiant_cleave', aimX: 1, aimY: 0 }, 3000);
+    expect(mA.hp).toBeLessThan(500_000);
+    expect(mB.hp).toBeLessThan(500_000);
+
+    // 2. Aegis Strike (straight narrow LINE corridor): hits target 4.2t down East corridor, MISSES target 2.2t off to side!
+    hero.skillRanks = {};
+    resetMonsters();
+    mA.x = hero.x + 4.2;
+    mA.y = hero.y;
+    mB.x = hero.x + 3.0;
+    mB.y = hero.y + 2.2;
+    world.handleMessage(hero.id, { type: 'cast_spell', spellId: 'knight_aegis_strike', aimX: 1, aimY: 0 }, 4000);
+    expect(mA.hp).toBeLessThan(500_000);
+    expect(mB.hp).toBe(500_000);
+
+    // 3. Paladin Holy Smite (world-aligned Cathedral CROSS +): hits North & East arms, MISSES diagonal corner (+2.2, +2.2)!
+    resetMonsters();
+    const smiteCenterX = hero.x + 2.2; // castDist = 2.2 when aimed East
+    const smiteCenterY = hero.y;
+    mA.x = smiteCenterX;
+    mA.y = smiteCenterY - 2.3; // North arm
+    mB.x = smiteCenterX + 2.3;
+    mB.y = smiteCenterY; // East arm
+    mC.x = smiteCenterX + 2.2;
+    mC.y = smiteCenterY + 2.2; // Empty diagonal corner outside cross arms!
+    world.handleMessage(hero.id, { type: 'cast_spell', spellId: 'paladin_holy_smite', aimX: 1, aimY: 0 }, 5000);
+    expect(mA.hp).toBeLessThan(500_000);
+    expect(mB.hp).toBeLessThan(500_000);
+    expect(mC.hp).toBe(500_000);
+
+    // 4. Berserker Crimson Rend (76° jagged WEDGE) & Berserker Whirlwind (centered 360° CIRCLE + Vortex pull!)
+    hero.subClass = 'berserker';
+    hero.skillRanks = {};
+    hero.actionBars = [['berserker_crimson_rend', 'berserker_whirlwind', 'berserker_bloodlust']];
+    hero.equippedSpells = ['berserker_crimson_rend', 'berserker_whirlwind', 'berserker_bloodlust'];
+    resetMonsters();
+    mA.x = hero.x + 3.0;
+    mA.y = hero.y + 1.0; // Inside 76° forward wedge
+    mB.x = hero.x - 1.5;
+    mB.y = hero.y; // Behind Berserker -> missed!
+    mC.x = hero.x + 0.4;
+    mC.y = hero.y + 3.0; // Way off to the side (82°) -> missed!
+    world.handleMessage(hero.id, { type: 'cast_spell', spellId: 'berserker_crimson_rend', aimX: 1, aimY: 0 }, 6000);
+    expect(mA.hp).toBeLessThan(500_000);
+    expect(mA.bleedingUntil ?? 0).toBeGreaterThan(6000);
+    expect(mB.hp).toBe(500_000);
+    expect(mC.hp).toBe(500_000);
+
+    // Berserker Whirlwind + Vortex: centered 360° circle hits front & behind AND pulls monsters inward!
+    hero.skillRanks = { bsk_whirl_mastery: 1, bsk_mut_whirl_vortex: 1 };
+    resetMonsters();
+    mA.x = hero.x + 2.4;
+    mA.y = hero.y;
+    mB.x = hero.x - 2.4;
+    mB.y = hero.y;
+    const preDistA = Math.hypot(mA.x - hero.x, mA.y - hero.y);
+    world.handleMessage(hero.id, { type: 'cast_spell', spellId: 'berserker_whirlwind', aimX: 1, aimY: 0 }, 7000);
+    expect(mA.hp).toBeLessThan(500_000);
+    expect(mB.hp).toBeLessThan(500_000);
+    expect(Math.hypot(mA.x - hero.x, mA.y - hero.y)).toBeLessThan(preDistA - 0.3);
   });
 });

@@ -416,6 +416,8 @@ export interface SpellBuffSpec {
   damageReductionPct?: number;
 }
 
+export type SpellHitShape = 'circle' | 'cone' | 'line' | 'wedge' | 'cross';
+
 export interface SpellDef {
   id: string;
   classId: ClassId | 'beginner';
@@ -427,6 +429,10 @@ export interface SpellDef {
   cooldownMs: number;
   range: number;
   aoeRadius: number;
+  hitShape?: SpellHitShape;
+  coneAngleDeg?: number;
+  lineWidth?: number;
+  crossArmWidth?: number;
   powerMultiplier: number;
   kind:
     | 'damage'
@@ -1305,6 +1311,11 @@ export interface CombatEffectEvent {
   comboStep?: number;
   spellId?: string;
   mutatorId?: string;
+  hitShape?: SpellHitShape;
+  coneAngleDeg?: number;
+  lineLength?: number;
+  lineWidth?: number;
+  crossArmWidth?: number;
   timestamp: number;
 }
 

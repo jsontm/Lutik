@@ -217,8 +217,11 @@ import {
   getSpellJobTier,
   getSubClassSpells,
   isBasicAttackUnlockedForPlayer,
+  isPointInSpellHitbox,
   isSpellUnlockedForPlayer,
-  SPELLS
+  resolveEffectiveSpellGeometry,
+  SPELLS,
+  type EffectiveSpellGeometry
 } from './spells.js';
 import {
   HOME_TELEPORT_COOLDOWN_MS,
@@ -2427,6 +2430,7 @@ export class GameWorld {
         fromY: sp.state.y,
         toX: sp.state.x,
         toY: sp.state.y,
+        angle: Math.atan2(aimY, aimX),
         text: hasMutator(sp.state, 'kn_mut_block_riposte') ? 'RIPOSTE GUARD!' : 'GUARD!',
         color: spell.color,
         sourcePlayerId: sp.state.id,
@@ -3299,6 +3303,7 @@ export class GameWorld {
         fromY: sp.state.y,
         toX: sp.state.x,
         toY: sp.state.y,
+        angle: Math.atan2(aimY, aimX),
         radius: tauntRadius,
         text: 'PROVOKE!',
         color: spell.color,
@@ -3323,6 +3328,9 @@ export class GameWorld {
             toY: mon.y - 0.35,
             text: 'TAUNTED!',
             color: '#fbbf24',
+            sourcePlayerId: sp.state.id,
+            spellId: spell.id,
+            mutatorId: activeMutatorId,
             timestamp: nowMs
           });
           this.applyDamageToMonster(sp, zone, mon, tauntDmgMult, spell.critBonus ?? 0, spell.color, nowMs, false, true, false, spell.id);
@@ -3627,19 +3635,20 @@ export class GameWorld {
     }
 
     if (spell.kind === 'aimed_aoe' || spell.kind === 'aoe') {
-      const isWhirl =
-        (spell.id === 'knight_radiant_cleave' && hasMutator(sp.state, 'kn_mut_cleave_whirl')) ||
-        (spell.id === 'beginner_wild_swing' && hasMutator(sp.state, 'bg_mut_bash_wide'));
       const isBloodletter = spell.id === 'knight_radiant_cleave' && hasMutator(sp.state, 'kn_mut_cleave_leech');
       const isBloodReaver = spell.id === 'berserker_whirlwind' && hasMutator(sp.state, 'bsk_mut_whirl_reave');
-      let extraRadius = isWhirl ? 0.7 : 0;
+      const isVortex = spell.id === 'berserker_whirlwind' && hasMutator(sp.state, 'bsk_mut_whirl_vortex');
+      const geom = resolveEffectiveSpellGeometry(spell, sp.state, stats.aoeRadiusBonus);
 
       if (spell.id === 'beginner_wild_swing' && hasMutator(sp.state, 'bg_mut_bash_crushing')) {
         effectiveExtraCrit += 25;
         effectivePower *= 1.22;
+      } else if (spell.id === 'knight_aegis_strike') {
+        if (hasMutator(sp.state, 'kn_mut_wave_pierce')) {
+          effectiveExtraCrit += 12;
+        }
       } else if (spell.id === 'wizard_starfall') {
         if (hasMutator(sp.state, 'wz_mut_starfall_shower')) {
-          extraRadius += 0.7;
           effectiveExtraCrit += 18;
         }
         if (hasMutator(sp.state, 'wz_mut_starfall_nova')) {
@@ -3648,19 +3657,16 @@ export class GameWorld {
         }
       } else if (spell.id === 'paladin_holy_smite') {
         if (hasMutator(sp.state, 'pld_mut_smite_pillar')) {
-          extraRadius += 0.8;
           effectiveExtraCrit += 18;
         }
         if (hasMutator(sp.state, 'pld_mut_smite_grace')) {
           const graceWard = Math.round(60 * (1 + stats.shieldPowerPct));
           sp.state.shieldHp = Math.max(sp.state.shieldHp, graceWard);
         }
-      } else if (spell.id === 'berserker_whirlwind' && hasMutator(sp.state, 'bsk_mut_whirl_vortex')) {
-        extraRadius += 0.9;
+      } else if (isVortex) {
         effectiveExtraCrit += 20;
       } else if (spell.id === 'pyro_inferno_meteor') {
         if (hasMutator(sp.state, 'pyro_mut_meteor_cataclysm')) {
-          extraRadius += 0.9;
           effectiveExtraCrit += 15;
         }
         if (hasMutator(sp.state, 'pyro_mut_meteor_refund')) {
@@ -3669,7 +3675,6 @@ export class GameWorld {
         }
       } else if (spell.id === 'pyro_cinder_nova') {
         if (hasMutator(sp.state, 'pyro_mut_nova_sunburst')) {
-          extraRadius += 1.0;
           effectiveExtraCrit += 20;
         }
         if (hasMutator(sp.state, 'pyro_mut_nova_wildfire')) {
@@ -3683,7 +3688,6 @@ export class GameWorld {
         }
       } else if (spell.id === 'cryo_glacial_blizzard') {
         if (hasMutator(sp.state, 'cryo_mut_blizzard_whiteout')) {
-          extraRadius += 0.9;
           effectiveExtraCrit += 18;
         }
         if (hasMutator(sp.state, 'cryo_mut_blizzard_chill')) {
@@ -3693,7 +3697,6 @@ export class GameWorld {
         }
       } else if (spell.id === 'warden_eclipse_snare') {
         if (hasMutator(sp.state, 'wrd_mut_snare_bloom')) {
-          extraRadius += 1.0;
           const bloomHeal = Math.round(40 * (1 + stats.healPowerPct));
           sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + bloomHeal);
         }
@@ -3705,27 +3708,42 @@ export class GameWorld {
         }
       }
 
-      const castDist = isWhirl ? 0 : spell.range <= 2.6 ? 1.1 : Math.min(3.5, spell.range);
-      const centerX = sp.state.x + aimX * castDist;
-      const centerY = sp.state.y + aimY * castDist;
-      const aoeRadius = spell.aoeRadius + extraRadius + stats.aoeRadiusBonus;
+      const aimAngle = Math.atan2(aimY, aimX);
+      const centerX = sp.state.x + aimX * geom.castDist;
+      const centerY = sp.state.y + aimY * geom.castDist;
+      const endX = geom.shape === 'line' ? sp.state.x + aimX * geom.reach : centerX;
+      const endY = geom.shape === 'line' ? sp.state.y + aimY * geom.reach : centerY;
+      const aoeRadius = geom.reach;
       if (isBloodletter) {
         effectiveExtraCrit += 20;
       }
-      if (spell.range <= 2.6) {
+
+      const emitsSlash =
+        geom.shape === 'cone' ||
+        geom.shape === 'wedge' ||
+        geom.shape === 'line' ||
+        spell.id === 'berserker_whirlwind' ||
+        spell.id === 'knight_radiant_cleave' ||
+        spell.id === 'beginner_wild_swing';
+      if (emitsSlash) {
         this.emitEffect(zone.id, {
           kind: 'slash',
           fromX: sp.state.x,
           fromY: sp.state.y,
-          toX: centerX,
-          toY: centerY,
-          angle: Math.atan2(aimY, aimX),
+          toX: endX,
+          toY: endY,
+          angle: aimAngle,
           radius: aoeRadius,
-          color: spell.color,
+          color: geom.color,
           sourcePlayerId: sp.state.id,
           actionKind: spellAction?.kind,
           spellId: spell.id,
           mutatorId: activeMutatorId,
+          hitShape: geom.shape,
+          coneAngleDeg: geom.shape === 'cone' || geom.shape === 'wedge' ? geom.coneAngleDeg : undefined,
+          lineLength: geom.shape === 'line' ? geom.reach : undefined,
+          lineWidth: geom.shape === 'line' ? geom.lineWidth : undefined,
+          crossArmWidth: geom.shape === 'cross' ? geom.crossArmWidth : undefined,
           timestamp: nowMs
         });
       }
@@ -3733,42 +3751,123 @@ export class GameWorld {
         kind: 'aoe',
         fromX: sp.state.x,
         fromY: sp.state.y,
-        toX: centerX,
-        toY: centerY,
+        toX: endX,
+        toY: endY,
+        angle: aimAngle,
         radius: aoeRadius,
-        color: spell.color,
+        color: geom.color,
         sourcePlayerId: sp.state.id,
         actionKind: spellAction?.kind,
         spellId: spell.id,
         mutatorId: activeMutatorId,
+        hitShape: geom.shape,
+        coneAngleDeg: geom.shape === 'cone' || geom.shape === 'wedge' ? geom.coneAngleDeg : undefined,
+        lineLength: geom.shape === 'line' ? geom.reach : undefined,
+        lineWidth: geom.shape === 'line' ? geom.lineWidth : undefined,
+        crossArmWidth: geom.shape === 'cross' ? geom.crossArmWidth : undefined,
         text: spellAction?.kind === 'bonk' && spell.id === 'beginner_wild_swing' ? 'BONK!' : undefined,
         timestamp: nowMs
       });
+
       let totalLeechDmg = 0;
+      let furthestBeamAlong = -1;
+      let solarTipX = endX;
+      let solarTipY = endY;
+
       for (const mon of zone.monsters.values()) {
         if (mon.hp <= 0) continue;
-        if (Math.hypot(mon.x - centerX, mon.y - centerY) <= aoeRadius + (mon.isBoss ? 0.5 : 0.25)) {
+        const targetPad = mon.isBoss ? 0.5 : 0.25;
+        if (isPointInSpellHitbox(mon.x, mon.y, sp.state.x, sp.state.y, aimX, aimY, geom, targetPad)) {
+          if (geom.shape === 'line') {
+            const along = (mon.x - sp.state.x) * aimX + (mon.y - sp.state.y) * aimY;
+            if (along > furthestBeamAlong) {
+              furthestBeamAlong = along;
+              solarTipX = mon.x;
+              solarTipY = mon.y;
+            }
+          }
           totalLeechDmg += this.applyDamageToMonster(
             sp,
             zone,
             mon,
             effectivePower,
             effectiveExtraCrit,
-            spell.color,
+            geom.color,
             nowMs,
             false,
             true,
             false,
             spell.id
           );
+          // Berserker Whirlwind Vortex mutator: physically pulls nearby non-boss foes inward!
+          if (
+            isVortex &&
+            mon.hp > 0 &&
+            !mon.isBoss &&
+            !mon.isWorldBoss &&
+            !mon.isTrainingDummy
+          ) {
+            const dxIn = sp.state.x - mon.x;
+            const dyIn = sp.state.y - mon.y;
+            const dIn = Math.hypot(dxIn, dyIn);
+            if (dIn > 1.05) {
+              const pullStep = Math.min(0.85, dIn - 0.85);
+              const pulled = moveContinuous(zone.map, mon.x, mon.y, dxIn / dIn, dyIn / dIn, 1, pullStep);
+              mon.x = pulled.x;
+              mon.y = pulled.y;
+              mon.movePath.length = 0;
+            }
+          }
         }
       }
+
+      // Aegis Strike Solar mutator: detonates a golden diamond starburst at the furthest hit (or beam tip)!
+      if (spell.id === 'knight_aegis_strike' && geom.tipExplosionRadius) {
+        const tipR = geom.tipExplosionRadius;
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: solarTipX,
+          toY: solarTipY,
+          angle: aimAngle,
+          radius: tipR,
+          color: '#ffcf66',
+          sourcePlayerId: sp.state.id,
+          actionKind: spellAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
+          hitShape: 'circle',
+          timestamp: nowMs
+        });
+        for (const mon of zone.monsters.values()) {
+          if (mon.hp <= 0) continue;
+          if (Math.hypot(mon.x - solarTipX, mon.y - solarTipY) <= tipR + (mon.isBoss ? 0.5 : 0.25)) {
+            this.applyDamageToMonster(
+              sp,
+              zone,
+              mon,
+              effectivePower * 0.55,
+              effectiveExtraCrit,
+              '#ffcf66',
+              nowMs,
+              false,
+              true,
+              false,
+              spell.id
+            );
+          }
+        }
+      }
+
       totalLeechDmg += this.tryApplyDuelAoeHit(
         sp,
         zone,
-        centerX,
-        centerY,
-        aoeRadius,
+        sp.state.x,
+        sp.state.y,
+        aimX,
+        aimY,
+        geom,
         effectivePower,
         effectiveExtraCrit,
         nowMs
@@ -4386,7 +4485,7 @@ export class GameWorld {
       sp.state.classId === 'knight' &&
       !isFallbackRanged &&
       (sourceSpellId
-        ? spellKind !== 'skillshot' && spellKind !== 'fan_shot' && spellKind !== 'aimed_aoe'
+        ? spellKind !== 'skillshot' && spellKind !== 'fan_shot' && spellKind !== 'aimed_aoe' && spellKind !== 'aoe'
         : getEquippedBasicAttack(sp.state).mode === 'melee');
     let appliedPushDist = 0;
     if (
@@ -13453,16 +13552,18 @@ export class GameWorld {
   private tryApplyDuelAoeHit(
     attacker: ServerPlayer,
     zone: ZoneRuntime,
-    centerX: number,
-    centerY: number,
-    aoeRadius: number,
+    originX: number,
+    originY: number,
+    aimX: number,
+    aimY: number,
+    geom: EffectiveSpellGeometry,
     powerMultiplier: number,
     extraCrit: number,
     nowMs: number
   ): number {
     const defender = this.getActiveFightingDuelOpponent(attacker, nowMs);
     if (!defender) return 0;
-    if (Math.hypot(defender.state.x - centerX, defender.state.y - centerY) > aoeRadius + 0.45) {
+    if (!isPointInSpellHitbox(defender.state.x, defender.state.y, originX, originY, aimX, aimY, geom, 0.45)) {
       return 0;
     }
     return this.applyDuelDamage(attacker, defender, zone, powerMultiplier, extraCrit, nowMs);

@@ -245,9 +245,9 @@ export function getSpellFeelProfile(
     return {
       kind: 'berserker_whirl',
       durationMs: 600,
-      windupMs: 95,
-      moveSpeedMult: Math.min(0.46, Math.max(tuning.knightMoveMult, 0.34)),
-      stepImpulse: tuning.knightStepIn ? 0.34 : 0.12,
+      windupMs: 90,
+      moveSpeedMult: Math.max(0.42, Math.min(0.52, Math.max(tuning.knightMoveMult, 0.44))),
+      stepImpulse: 0,
       dodgeCancelable: true
     };
   }
@@ -313,7 +313,7 @@ export function getSpellFeelProfile(
       durationMs: 530,
       windupMs: 175,
       moveSpeedMult: tuning.knightMoveMult,
-      stepImpulse: tuning.knightStepIn ? 0.34 : 0.12,
+      stepImpulse: tuning.knightStepIn ? 0.46 : 0.18,
       dodgeCancelable: true
     };
   }
