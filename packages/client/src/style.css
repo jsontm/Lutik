@@ -4698,23 +4698,23 @@ button {
   }
 
   .menu-dock {
-    left: 50%;
-    transform: translateX(-50%);
-    top: calc(46px + var(--safe-top));
-    width: min(640px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+    left: calc(10px + var(--safe-left));
+    transform: none;
+    top: calc(50px + var(--safe-top));
+    width: min(384px, calc(100vw - 20px - var(--safe-left) - var(--safe-right)));
     padding: 0;
   }
 
   .menu-dock-grid {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 5px;
-    padding: 6px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+    padding: 5px 6px 6px;
   }
 
   .dock-btn {
-    min-height: 50px;
-    padding: 4px 2px;
-    gap: 3px;
+    min-height: 48px;
+    padding: 3px 2px;
+    gap: 2px;
   }
 
   .dock-icon,
@@ -4724,11 +4724,11 @@ button {
   }
 
   .dock-label {
-    font-size: 0.45rem;
+    font-size: 0.44rem;
   }
 
   .rpg-window {
-    max-height: calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom));
+    max-height: calc(100dvh - 54px - var(--safe-top) - var(--safe-bottom));
   }
 
   .modal-backdrop {
@@ -17808,12 +17808,8 @@ button.clog-tile.is-selected {
   transform: scale(0.95);
 }
 
-#game-screen.is-phone-landscape .rpg-window-menu-back {
-  display: inline-flex;
-}
-
 #game-screen.is-phone-landscape .rpg-window {
-  max-height: calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom));
+  max-height: calc(100dvh - 54px - var(--safe-top) - var(--safe-bottom));
 }
 
 #game-screen.is-phone-landscape .rpg-window-header {
@@ -17826,48 +17822,30 @@ button.clog-tile.is-selected {
 }
 
 #game-screen.is-phone-landscape .rpg-window-body {
-  padding: 6px 10px 10px;
+  padding: 6px 8px 10px;
   gap: 6px;
 }
 
-/* Centered 7x2 Quick Menu Sheet on Mobile Landscape */
+/* Compact Left-Anchored 6-Col Quick Menu Dock (sits cleanly beside opened compact windows!) */
 #game-screen.is-phone-landscape .menu-dock {
-  left: 50%;
-  transform: translateX(-50%);
-  top: calc(46px + var(--safe-top));
-  width: min(640px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+  left: calc(10px + var(--safe-left));
+  transform: none;
+  top: calc(50px + var(--safe-top));
+  width: min(384px, calc(100vw - 20px - var(--safe-left) - var(--safe-right)));
   max-height: calc(100dvh - 56px - var(--safe-top) - var(--safe-bottom));
 }
 
 #game-screen.is-phone-landscape .menu-dock-grid {
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 5px;
-  padding: 6px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  padding: 5px 6px 6px;
 }
 
 #game-screen.is-phone-landscape .menu-dock-subbar {
   padding: 3px 8px;
 }
 
-/* Abilities -> Bars: wide 6-column orb palette beneath slim 75px dock */
-#game-screen.is-phone-landscape .compact-orb-grid {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
-}
-
-#game-screen.is-phone-landscape .compact-orb-tile {
-  padding: 5px 4px 4px;
-}
-
-#game-screen.is-phone-landscape .ab-dock-slots-row {
-  gap: 6px;
-}
-
-#game-screen.is-phone-landscape .ab-dock-slot {
-  padding: 4px 8px;
-}
-
-/* Abilities -> Ability Tree: slim top bar + roomy 44px touch sockets across full width! */
+/* Abilities -> Ability Tree: clean 2-col branches with comfy touch sockets inside compact window */
 #game-screen.is-phone-landscape .rpg-window-spells .talents-tabs {
   gap: 5px;
 }
@@ -17892,65 +17870,37 @@ button.clog-tile.is-selected {
   font-size: 0.66rem;
 }
 
-#game-screen.is-phone-landscape .ability-tree-grid {
-  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
-  gap: 7px;
-}
-
+#game-screen.is-phone-landscape .ability-tree-grid,
 #game-screen.is-phone-landscape .ability-tree-grid.is-cols-2 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
 }
 
 #game-screen.is-phone-landscape .ability-tree-stage {
-  height: 204px;
+  height: 196px;
 }
 
 #game-screen.is-phone-landscape .tree-node-socket {
-  width: 44px;
-  height: 44px;
-}
-
-#game-screen.is-phone-landscape .tree-node-socket.is-mutator {
-  width: 42px;
-  height: 42px;
-}
-
-#game-screen.is-phone-landscape .ability-tree-grid.is-cols-2 .tree-node-socket {
-  width: 40px;
-  height: 40px;
-}
-
-#game-screen.is-phone-landscape .ability-tree-grid.is-cols-2 .tree-node-socket.is-mutator {
   width: 38px;
   height: 38px;
 }
 
+#game-screen.is-phone-landscape .tree-node-socket.is-mutator {
+  width: 36px;
+  height: 36px;
+}
+
 #game-screen.is-phone-landscape .tree-node-socket svg {
-  width: 21px;
-  height: 21px;
+  width: 19px;
+  height: 19px;
 }
 
 #game-screen.is-phone-landscape .tree-node-label {
-  font-size: 0.56rem;
+  font-size: 0.55rem;
   max-width: 72px;
 }
 
-/* Character Sheet: True 2-Column Landscape Layout (Paperdoll+Gear Left | Stats+Sets+Loadouts Right) */
-#game-screen.is-phone-landscape .rpg-window-character:not(.is-char-paired) .char-landscape-wrap {
-  display: grid;
-  grid-template-columns: minmax(276px, 324px) minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
-}
-
-#game-screen.is-phone-landscape .rpg-window-character:not(.is-char-paired) .char-landscape-left,
-#game-screen.is-phone-landscape .rpg-window-character:not(.is-char-paired) .char-landscape-right {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  min-width: 0;
-}
-
+/* Compact Character Sheet proportions inside floating window */
 #game-screen.is-phone-landscape .paperdoll-layout-compact {
   grid-template-columns: 44px minmax(0, 1fr) 44px;
   gap: 5px;
@@ -17983,29 +17933,6 @@ button.clog-tile.is-selected {
 
 #game-screen.is-phone-landscape .loadout-presets-card {
   padding: 6px 8px;
-}
-
-/* Bag: Spacious 8-Column Landscape Grid (5-col when paired beside Character or Bank) */
-#game-screen.is-phone-landscape .rpg-window-inventory:not(.is-char-paired):not(.is-bank-paired) .compact-icon-grid {
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 5px;
-}
-
-#game-screen.is-phone-landscape .rpg-window-inventory.is-char-paired .compact-icon-grid,
-#game-screen.is-phone-landscape .rpg-window-inventory.is-bank-paired .compact-icon-grid {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
-}
-
-/* Skills / World Map / Stats wider grids in landscape */
-#game-screen.is-phone-landscape .compact-skill-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-}
-
-#game-screen.is-phone-landscape .ap-stats-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
 }
 
 /* Widescreen 2-Column Character Select on Mobile Landscape (placed after base lobby rules so cascade wins cleanly!) */

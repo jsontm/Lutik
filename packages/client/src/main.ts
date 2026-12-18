@@ -6207,11 +6207,20 @@ function syncDockActiveStates(): void {
 
 function getPreferredWindowWidth(id: ModalId, vw: number): number {
   if (isPhoneLandscapeLayout()) {
-    // Native mobile landscape sheet: use the full widescreen width cleanly instead of squeezing into a portrait strip!
-    if (id === 'dialogue' || id === 'quest_complete') {
-      return Math.min(560, Math.max(320, vw - 24));
+    // Keep opened menu windows compact and thumb-friendly (anchored to the phone's portrait width,
+    // e.g. ~367-429px on an iPhone) so they sit cleanly beside #menu-dock without stretching edge-to-edge.
+    const portraitBase = Math.min(vw, window.innerHeight);
+    switch (id) {
+      case 'character':
+        return Math.max(320, Math.min(Math.round(portraitBase * 0.94), Math.floor(vw * 0.48)));
+      case 'inventory':
+        return Math.max(330, Math.min(Math.round(portraitBase * 0.96), Math.floor(vw * 0.49)));
+      case 'trade':
+      case 'world_map':
+        return Math.min(Math.round(portraitBase * 1.24), vw - 24);
+      default:
+        return Math.min(Math.round(portraitBase * 1.1), vw - 24);
     }
-    return Math.min(900, Math.max(320, vw - 16));
   }
   if (vw <= 680) {
     return Math.min(vw - 12, 460);
@@ -6260,7 +6269,7 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
 function applyClampedWindowPos(win: FloatingWindowEntry, x: number, y: number, markMoved = false): void {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const minY = isPhoneLandscapeLayout() ? 6 : 46;
+  const minY = 46;
   const maxX = markMoved
     ? Math.max(6, vw - Math.min(win.width, 130))
     : Math.max(6, vw - win.width - 6);
@@ -6324,14 +6333,20 @@ function arrangeBankAndBagSideBySide(force = false): void {
   const padX = phoneLand ? 8 : isNarrow ? 6 : vw < 920 ? 8 : 14;
   const minLeft = !phoneLand && !isNarrow && isMenuDockOpen && vw >= 1080 ? 114 : padX;
   const avail = Math.max(300, vw - minLeft - padX);
-  const eachW = phoneLand || isNarrow
-    ? Math.max(150, Math.floor((avail - gap) / 2))
-    : Math.min(460, Math.max(260, Math.floor((avail - gap) / 2)));
+  const eachW = phoneLand
+    ? Math.min(390, Math.max(240, Math.floor((avail - gap) / 2)))
+    : isNarrow
+      ? Math.max(150, Math.floor((avail - gap) / 2))
+      : Math.min(460, Math.max(260, Math.floor((avail - gap) / 2)));
   const totalW = eachW * 2 + gap;
   const startX = phoneLand || isNarrow
     ? Math.max(padX, Math.round((vw - totalW) / 2))
     : Math.max(minLeft, Math.min(vw - totalW - padX, Math.round((vw - totalW) / 2)));
-  const topY = phoneLand ? 6 : isNarrow ? 48 : 52;
+  const topY = phoneLand ? 50 : isNarrow ? 48 : 52;
+
+  if (phoneLand && isMenuDockOpen) {
+    setMenuDockOpen(false);
+  }
 
   bankWin.width = eachW;
   bankWin.el.style.width = `${eachW}px`;
@@ -6355,19 +6370,29 @@ function arrangeCharAndBagPhoneLandscape(): void {
   const vw = window.innerWidth;
   const padX = 8;
   const gap = 8;
-  const eachW = Math.max(240, Math.floor((vw - padX * 2 - gap) / 2));
-  const totalW = eachW * 2 + gap;
+  const avail = Math.max(320, vw - padX * 2 - gap);
+  let charW = getPreferredWindowWidth('character', vw);
+  let bagW = getPreferredWindowWidth('inventory', vw);
+  if (charW + bagW > avail) {
+    const scale = avail / (charW + bagW);
+    charW = Math.max(240, Math.floor(charW * scale));
+    bagW = Math.max(240, Math.floor(bagW * scale));
+  }
+  const totalW = charW + bagW + gap;
   const startX = Math.max(padX, Math.round((vw - totalW) / 2));
-  charWin.width = eachW;
-  bagWin.width = eachW;
-  charWin.el.style.width = `${eachW}px`;
-  bagWin.el.style.width = `${eachW}px`;
+  if (isMenuDockOpen) {
+    setMenuDockOpen(false);
+  }
+  charWin.width = charW;
+  bagWin.width = bagW;
+  charWin.el.style.width = `${charW}px`;
+  bagWin.el.style.width = `${bagW}px`;
   charWin.el.classList.add('is-char-paired');
   bagWin.el.classList.add('is-char-paired');
   charWin.customMoved = false;
   bagWin.customMoved = false;
-  applyClampedWindowPos(charWin, startX, 6, false);
-  applyClampedWindowPos(bagWin, startX + eachW + gap, 6, false);
+  applyClampedWindowPos(charWin, startX, 50, false);
+  applyClampedWindowPos(bagWin, startX + charW + gap, 50, false);
 }
 
 function clampAllFloatingSurfacesToViewport(): void {
@@ -6389,8 +6414,8 @@ function clampAllFloatingSurfacesToViewport(): void {
       win.el.style.width = `${fittedW}px`;
     }
     if (phoneLand && !win.customMoved) {
-      const cx = Math.max(8, Math.round((vw - fittedW) / 2));
-      applyClampedWindowPos(win, cx, 6, false);
+      const rightX = Math.max(10, vw - fittedW - 10);
+      applyClampedWindowPos(win, rightX, 50, false);
     } else {
       applyClampedWindowPos(win, win.x, win.y, false);
     }
@@ -6412,40 +6437,61 @@ function computeInitialWindowRect(id: ModalId): { x: number; y: number; width: n
     return {
       width,
       x: Math.max(6, Math.round((vw - width) / 2)),
-      y: isPhoneLandscapeLayout() ? Math.max(10, Math.round(vh * 0.08)) : Math.max(52, Math.round(vh * 0.12))
+      y: Math.max(50, Math.round(vh * 0.12))
     };
   }
 
-  // Native Mobile Landscape Sheet: full centered widescreen sheet at top=6px (or clean 50/50 Character + Bag pair!)
+  // Compact Mobile Landscape Floating Window: docks cleanly on the right beside #menu-dock
+  // below the top HUD bar, or snaps Character + Bag side-by-side at compact widths.
   if (isPhoneLandscapeLayout()) {
     if (id === 'inventory' && openWindows.has('character')) {
       const charWin = openWindows.get('character')!;
       const padX = 8;
       const gap = 8;
-      const eachW = Math.max(240, Math.floor((vw - padX * 2 - gap) / 2));
-      const startX = Math.max(padX, Math.round((vw - (eachW * 2 + gap)) / 2));
-      charWin.width = eachW;
-      charWin.el.style.width = `${eachW}px`;
+      const avail = Math.max(320, vw - padX * 2 - gap);
+      let charW = getPreferredWindowWidth('character', vw);
+      let bagW = width;
+      if (charW + bagW > avail) {
+        const scale = avail / (charW + bagW);
+        charW = Math.max(240, Math.floor(charW * scale));
+        bagW = Math.max(240, Math.floor(bagW * scale));
+      }
+      const startX = Math.max(padX, Math.round((vw - (charW + bagW + gap)) / 2));
+      if (isMenuDockOpen) {
+        setMenuDockOpen(false);
+      }
+      charWin.width = charW;
+      charWin.el.style.width = `${charW}px`;
       charWin.el.classList.add('is-char-paired');
-      applyClampedWindowPos(charWin, startX, 6, false);
-      return { width: eachW, x: startX + eachW + gap, y: 6 };
+      applyClampedWindowPos(charWin, startX, 50, false);
+      return { width: bagW, x: startX + charW + gap, y: 50 };
     }
     if (id === 'character' && openWindows.has('inventory')) {
       const bagWin = openWindows.get('inventory')!;
       const padX = 8;
       const gap = 8;
-      const eachW = Math.max(240, Math.floor((vw - padX * 2 - gap) / 2));
-      const startX = Math.max(padX, Math.round((vw - (eachW * 2 + gap)) / 2));
-      bagWin.width = eachW;
-      bagWin.el.style.width = `${eachW}px`;
+      const avail = Math.max(320, vw - padX * 2 - gap);
+      let charW = width;
+      let bagW = getPreferredWindowWidth('inventory', vw);
+      if (charW + bagW > avail) {
+        const scale = avail / (charW + bagW);
+        charW = Math.max(240, Math.floor(charW * scale));
+        bagW = Math.max(240, Math.floor(bagW * scale));
+      }
+      const startX = Math.max(padX, Math.round((vw - (charW + bagW + gap)) / 2));
+      if (isMenuDockOpen) {
+        setMenuDockOpen(false);
+      }
+      bagWin.width = bagW;
+      bagWin.el.style.width = `${bagW}px`;
       bagWin.el.classList.add('is-char-paired');
-      applyClampedWindowPos(bagWin, startX + eachW + gap, 6, false);
-      return { width: eachW, x: startX, y: 6 };
+      applyClampedWindowPos(bagWin, startX + charW + gap, 50, false);
+      return { width: charW, x: startX, y: 50 };
     }
     return {
       width,
-      x: Math.max(8, Math.round((vw - width) / 2)),
-      y: 6
+      x: Math.max(10, vw - width - 10),
+      y: 50
     };
   }
 
@@ -6635,9 +6681,6 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   }
 
   if (isPhoneLandscapeLayout()) {
-    if (isMenuDockOpen) {
-      setMenuDockOpen(false);
-    }
     const keepPaired = (other: ModalId): boolean =>
       other === id ||
       (id === 'inventory' && (other === 'character' || other === 'bank')) ||
@@ -6935,7 +6978,7 @@ function closeGameWindow(id: ModalId, fromServer = false): void {
       const fittedW = Math.min(getPreferredWindowWidth('inventory', vw), Math.max(260, vw - 12));
       bagWin.width = fittedW;
       bagWin.el.style.width = `${fittedW}px`;
-      applyClampedWindowPos(bagWin, isPhoneLandscapeLayout() ? Math.max(8, Math.round((vw - fittedW) / 2)) : bagWin.x, isPhoneLandscapeLayout() ? 6 : bagWin.y, false);
+      applyClampedWindowPos(bagWin, isPhoneLandscapeLayout() ? Math.max(10, vw - fittedW - 10) : bagWin.x, isPhoneLandscapeLayout() ? 50 : bagWin.y, false);
       renderGameWindow('inventory');
     }
   } else if (id === 'inventory') {
@@ -6953,7 +6996,7 @@ function closeGameWindow(id: ModalId, fromServer = false): void {
       const fittedW = Math.min(getPreferredWindowWidth('character', vw), Math.max(260, vw - 12));
       charWin.width = fittedW;
       charWin.el.style.width = `${fittedW}px`;
-      applyClampedWindowPos(charWin, isPhoneLandscapeLayout() ? Math.max(8, Math.round((vw - fittedW) / 2)) : charWin.x, isPhoneLandscapeLayout() ? 6 : charWin.y, false);
+      applyClampedWindowPos(charWin, isPhoneLandscapeLayout() ? Math.max(10, vw - fittedW - 10) : charWin.x, isPhoneLandscapeLayout() ? 50 : charWin.y, false);
       renderGameWindow('character');
     }
   } else if (id === 'character') {
@@ -6965,7 +7008,7 @@ function closeGameWindow(id: ModalId, fromServer = false): void {
       const fittedW = Math.min(getPreferredWindowWidth('inventory', vw), Math.max(260, vw - 12));
       bagWin.width = fittedW;
       bagWin.el.style.width = `${fittedW}px`;
-      applyClampedWindowPos(bagWin, isPhoneLandscapeLayout() ? Math.max(8, Math.round((vw - fittedW) / 2)) : bagWin.x, isPhoneLandscapeLayout() ? 6 : bagWin.y, false);
+      applyClampedWindowPos(bagWin, isPhoneLandscapeLayout() ? Math.max(10, vw - fittedW - 10) : bagWin.x, isPhoneLandscapeLayout() ? 50 : bagWin.y, false);
       renderGameWindow('inventory');
     }
   }
