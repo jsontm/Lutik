@@ -134,6 +134,7 @@ import {
   getPlayerActionBars,
   getPotionQuantity,
   getStatusEffectVisual,
+  sortActiveBuffsStably,
   SVG_ICONS
 } from './ui/abilityVisuals';
 import { getMenuIconDataUrl, type MenuIconKey } from './ui/menuIcons';
@@ -3187,6 +3188,8 @@ gameScreen.classList.toggle('is-tablet-touch', lastTabletTouchMode);
 gameScreen.classList.toggle('is-phone-landscape', lastPhoneLandscapeMode);
 let lastQuickSlotSig = '';
 let lastBuffSig = '';
+let lastBuffOrderKey = '';
+const buffMaxDurationMs = new Map<string, number>();
 let lastInviteBannerSig = '';
 let lastModalRenderSig = '';
 let lastSpellBarSig = '';
@@ -8567,14 +8570,14 @@ function updateHud(): void {
   setTextIfChanged(dockSkillDefense, chip2Text);
   setTextIfChanged(dockPing, pingText);
 
-  // Compact Icon-Only Status Tray (Positive Buffs & Negative Debuffs — NO words until tapped!)
+  // Compact Icon-Only Status Tray (Positive Buffs & Negative Debuffs — calm deterministic order, zero jitter!)
   const serverNow = currentSnapshot?.serverTime ?? Date.now();
-  const activeBuffs: ActiveBuff[] = selfPlayer.buffs.filter((b) => b.expiresAt > serverNow);
+  const rawActiveBuffs: ActiveBuff[] = selfPlayer.buffs.filter((b) => b.expiresAt > serverNow);
   if (selfPlayer.blockUntil > serverNow) {
     const blockMut = getActiveSpellMutatorId(selfPlayer, 'knight_shield_block');
     const isRiposte = blockMut === 'kn_mut_block_riposte';
     const isWard = blockMut === 'kn_mut_block_ward';
-    activeBuffs.unshift({
+    rawActiveBuffs.push({
       id: 'knight_shield_block_active',
       name: isRiposte ? 'Riposte Guard' : isWard ? 'Bastion Ward' : 'Shield Block',
       iconKey: isRiposte ? 'shield_riposte' : isWard ? 'shield_ward' : 'shield',
@@ -8587,11 +8590,17 @@ function updateHud(): void {
       expiresAt: selfPlayer.blockUntil
     });
   }
+  const activeBuffs = sortActiveBuffsStably(rawActiveBuffs, serverNow);
+  const liveIds = new Set(activeBuffs.map((b) => b.id));
+  for (const knownId of buffMaxDurationMs.keys()) {
+    if (!liveIds.has(knownId)) buffMaxDurationMs.delete(knownId);
+  }
   if (activeBuffs.length === 0) {
     if (!hudBuffs.hidden) {
       hudBuffs.hidden = true;
       hudBuffs.innerHTML = '';
       lastBuffSig = '';
+      lastBuffOrderKey = '';
     }
     if (inspectedBuffId) {
       inspectedBuffId = null;
@@ -8599,41 +8608,75 @@ function updateHud(): void {
       buffPopover.innerHTML = '';
     }
   } else {
+    for (const b of activeBuffs) {
+      const remMs = Math.max(100, b.expiresAt - serverNow);
+      const prevMax = buffMaxDurationMs.get(b.id) ?? 0;
+      if (remMs > prevMax) {
+        buffMaxDurationMs.set(b.id, remMs);
+      }
+    }
+    const orderKey = `${inspectedBuffId ?? ''}|${activeBuffs.map((b) => `${b.id}:${b.kind ?? 'buff'}`).join(',')}`;
     const buffSig =
-      `${inspectedBuffId ?? ''}|` +
+      `${orderKey}|` +
       activeBuffs
         .map((b) => {
           const remMs = Math.max(0, b.expiresAt - serverNow);
           const tickKey =
-            b.id === 'knight_shield_block_active' ? Math.ceil(remMs / 100) : Math.ceil(remMs / 1000);
-          return `${b.id}:${b.kind ?? 'buff'}:${tickKey}`;
+            b.id === 'knight_shield_block_active' ? Math.ceil(remMs / 100) : Math.ceil(remMs / 250);
+          return `${b.id}:${tickKey}`;
         })
         .join('|');
     if (buffSig !== lastBuffSig) {
       lastBuffSig = buffSig;
       hudBuffs.hidden = false;
-      hudBuffs.innerHTML = activeBuffs
-        .map((b) => {
+      if (orderKey !== lastBuffOrderKey) {
+        lastBuffOrderKey = orderKey;
+        hudBuffs.innerHTML = activeBuffs
+          .map((b) => {
+            const remMs = Math.max(0, b.expiresAt - serverNow);
+            const maxMs = Math.max(remMs, buffMaxDurationMs.get(b.id) ?? remMs, 1);
+            const pct = Math.max(0, Math.min(100, Math.round((remMs / maxMs) * 100)));
+            const isBlockTimer = b.id === 'knight_shield_block_active';
+            const secs = Math.max(1, Math.ceil(remMs / 1000));
+            const timerLabel = isBlockTimer ? `${Math.max(0.1, remMs / 1000).toFixed(1)}s` : formatBuffTimeShort(secs);
+            const vis = getStatusEffectVisual(b);
+            const isSelected = inspectedBuffId === b.id;
+            return `
+              <button
+                type="button"
+                class="status-icon-btn ${vis.isDebuff ? 'is-debuff' : 'is-buff'}${isSelected ? ' is-selected' : ''}"
+                data-buff-id="${escapeHudHtml(b.id)}"
+                style="--status-color:${vis.color}; --status-bg:${vis.bg};"
+                aria-label="${escapeHudHtml(b.name)} (${timerLabel}) — tap for details"
+                aria-expanded="${isSelected ? 'true' : 'false'}"
+              >
+                <span class="status-icon-glyph" aria-hidden="true">${vis.svgHtml}</span>
+                <span class="status-icon-bar" aria-hidden="true"><span class="status-icon-bar-fill" style="width:${pct}%"></span></span>
+                <span class="status-icon-timer">${timerLabel}</span>
+              </button>`;
+          })
+          .join('');
+      } else {
+        // Patch timer text & micro duration bar in place with zero DOM churn or flicker!
+        for (const b of activeBuffs) {
+          const btn = hudBuffs.querySelector<HTMLButtonElement>(`.status-icon-btn[data-buff-id="${CSS.escape(b.id)}"]`);
+          if (!btn) continue;
           const remMs = Math.max(0, b.expiresAt - serverNow);
+          const maxMs = Math.max(remMs, buffMaxDurationMs.get(b.id) ?? remMs, 1);
+          const pct = Math.max(0, Math.min(100, Math.round((remMs / maxMs) * 100)));
           const isBlockTimer = b.id === 'knight_shield_block_active';
           const secs = Math.max(1, Math.ceil(remMs / 1000));
           const timerLabel = isBlockTimer ? `${Math.max(0.1, remMs / 1000).toFixed(1)}s` : formatBuffTimeShort(secs);
-          const vis = getStatusEffectVisual(b);
-          const isSelected = inspectedBuffId === b.id;
-          return `
-            <button
-              type="button"
-              class="status-icon-btn ${vis.isDebuff ? 'is-debuff' : 'is-buff'}${isSelected ? ' is-selected' : ''}"
-              data-buff-id="${escapeHudHtml(b.id)}"
-              style="--status-color:${vis.color}; --status-bg:${vis.bg};"
-              aria-label="${escapeHudHtml(b.name)} (${timerLabel}) — tap for details"
-              aria-expanded="${isSelected ? 'true' : 'false'}"
-            >
-              <span class="status-icon-glyph" aria-hidden="true">${vis.svgHtml}</span>
-              <span class="status-icon-timer">${timerLabel}</span>
-            </button>`;
-        })
-        .join('');
+          const timerEl = btn.querySelector<HTMLElement>('.status-icon-timer');
+          if (timerEl && timerEl.textContent !== timerLabel) {
+            timerEl.textContent = timerLabel;
+          }
+          const barFill = btn.querySelector<HTMLElement>('.status-icon-bar-fill');
+          if (barFill) {
+            barFill.style.width = `${pct}%`;
+          }
+        }
+      }
       renderStatusPopover(activeBuffs, serverNow);
     }
   }

@@ -865,8 +865,12 @@ button {
 }
 
 /* Smoothly nudge top-left trays down while the minimal skilling bar is visible */
-#game-screen:has(#hud-skilling-bar-wrap:not([hidden])) .hud-status-wrap {
-  margin-top: 28px;
+#game-screen:has(#hud-skilling-bar-wrap:not([hidden])) .pinned-quest-hud:not([hidden]) {
+  margin-top: 30px;
+}
+
+#game-screen:has(#hud-skilling-bar-wrap:not([hidden])):not(:has(#pinned-quest-hud:not([hidden]))) .hud-status-wrap {
+  margin-top: 30px;
 }
 
 #game-screen:has(#hud-skilling-bar-wrap:not([hidden])) .toast-stack,
@@ -1195,7 +1199,7 @@ button {
 .party-sidebar {
   position: fixed;
   left: calc(10px + var(--safe-left));
-  top: calc(52px + var(--safe-top));
+  top: calc(88px + var(--safe-top));
   width: 136px;
   display: flex;
   flex-direction: column;
@@ -1203,10 +1207,6 @@ button {
   pointer-events: none;
   z-index: 15;
   transition: top 0.16s ease, opacity 0.16s ease;
-}
-
-#game-screen:has(#hud-buffs:not([hidden])) .party-sidebar {
-  top: calc(88px + var(--safe-top));
 }
 
 .party-member-card {
@@ -1311,7 +1311,7 @@ button {
 
 .toast-stack {
   position: fixed;
-  top: calc(52px + var(--safe-top));
+  top: calc(88px + var(--safe-top));
   left: calc(10px + var(--safe-left));
   bottom: auto;
   transform: none;
@@ -1323,10 +1323,6 @@ button {
   pointer-events: none;
   z-index: 125;
   transition: top 0.16s ease, left 0.16s ease;
-}
-
-#game-screen:has(#hud-buffs:not([hidden])) .toast-stack {
-  top: calc(88px + var(--safe-top));
 }
 
 #game-screen:has(#party-sidebar:not([hidden])) .toast-stack {
@@ -4116,22 +4112,14 @@ button {
   }
 
   .party-sidebar {
-    top: calc(54px + var(--safe-top));
-    left: calc(14px + var(--safe-left));
-  }
-
-  #game-screen:has(#hud-buffs:not([hidden])) .party-sidebar {
     top: calc(90px + var(--safe-top));
+    left: calc(14px + var(--safe-left));
   }
 
   .toast-stack {
-    top: calc(54px + var(--safe-top));
+    top: calc(90px + var(--safe-top));
     left: calc(14px + var(--safe-left));
     width: min(276px, 38vw);
-  }
-
-  #game-screen:has(#hud-buffs:not([hidden])) .toast-stack {
-    top: calc(90px + var(--safe-top));
   }
 
   #game-screen:has(#party-sidebar:not([hidden])) .toast-stack {
@@ -4328,13 +4316,8 @@ button {
   }
 
   .party-sidebar {
-    top: calc(52px + var(--safe-top));
+    top: calc(80px + var(--safe-top));
     width: 108px;
-  }
-
-  #game-screen:has(#hud-buffs:not([hidden])) .party-sidebar,
-  #game-screen:has(#hud-buffs:not([hidden])) .toast-stack {
-    top: calc(82px + var(--safe-top));
   }
 
   #game-screen:has(#party-sidebar:not([hidden])) .toast-stack {
@@ -4486,27 +4469,22 @@ button {
   }
 
   .toast-stack {
-    top: calc(48px + var(--safe-top));
+    top: calc(80px + var(--safe-top));
     left: calc(8px + var(--safe-left));
     bottom: auto;
     width: min(256px, calc(100vw - 112px));
   }
 
-  #game-screen:has(#target-frame:not([hidden])) .toast-stack,
-  #game-screen:has(#hud-buffs:not([hidden])) .toast-stack {
-    top: calc(76px + var(--safe-top));
+  #game-screen:has(#target-frame:not([hidden])) .toast-stack {
+    top: calc(102px + var(--safe-top));
   }
 
   #game-screen:has(#pq-banner:not([hidden])) .toast-stack {
-    top: calc(92px + var(--safe-top));
-  }
-
-  #game-screen:has(#target-frame:not([hidden])):has(#hud-buffs:not([hidden])) .toast-stack {
-    top: calc(104px + var(--safe-top));
+    top: calc(114px + var(--safe-top));
   }
 
   #game-screen:has(#target-frame:not([hidden])):has(#pq-banner:not([hidden])) .toast-stack {
-    top: calc(118px + var(--safe-top));
+    top: calc(128px + var(--safe-top));
   }
 
   .ab-editor-slot {
@@ -4685,12 +4663,12 @@ button {
   }
 
   .party-sidebar {
-    top: calc(48px + var(--safe-top));
+    top: calc(80px + var(--safe-top));
     width: 108px;
   }
 
-  #game-screen:has(#hud-buffs:not([hidden])) .party-sidebar {
-    top: calc(94px + var(--safe-top));
+  #game-screen:has(#pinned-quest-hud:not([hidden])) .party-sidebar {
+    top: calc(116px + var(--safe-top));
   }
 
   #game-screen:has(#party-sidebar:not([hidden])) .toast-stack {
@@ -4869,14 +4847,14 @@ button {
   }
 
   .toast-stack {
-    top: calc(46px + var(--safe-top));
+    top: calc(80px + var(--safe-top));
     left: calc(8px + var(--safe-left));
     bottom: auto;
     width: min(244px, 42vw);
   }
 
-  #game-screen:has(#hud-buffs:not([hidden])) .toast-stack {
-    top: calc(96px + var(--safe-top));
+  #game-screen:has(#pinned-quest-hud:not([hidden])) .toast-stack {
+    top: calc(116px + var(--safe-top));
   }
 }
 
@@ -5460,7 +5438,6 @@ button {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 5px;
   margin-top: 2px;
   pointer-events: none;
   z-index: 32;
@@ -5472,17 +5449,26 @@ button {
   align-items: center;
   justify-content: flex-start;
   gap: 5px;
-  max-width: min(290px, 68vw);
+  max-width: min(296px, 68vw);
   pointer-events: none;
+}
+
+.hud-buffs-row[hidden],
+.buff-popover[hidden] {
+  display: none;
 }
 
 .status-icon-btn {
   position: relative;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
+  min-width: 0;
+  min-height: 0;
   padding: 0;
-  border-radius: 7px;
-  background: var(--status-bg, rgba(24, 20, 16, 0.9));
+  border-radius: 6px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(0, 0, 0, 0.18) 100%),
+    var(--status-bg, rgba(24, 20, 16, 0.92));
   border: 1.5px solid var(--status-color, #fcd34d);
   color: var(--status-color, #fcd34d);
   display: inline-flex;
@@ -5490,14 +5476,25 @@ button {
   justify-content: center;
   cursor: pointer;
   pointer-events: auto;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), inset 0 0 6px rgba(255, 255, 255, 0.12);
+  overflow: visible;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), inset 0 0 5px rgba(255, 255, 255, 0.1);
   transition: transform 0.12s ease, box-shadow 0.12s ease;
+  animation: statusIconFadeIn 0.14s ease-out;
   -webkit-tap-highlight-color: transparent;
+}
+
+@keyframes statusIconFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .status-icon-btn:hover,
 .status-icon-btn.is-selected {
-  transform: scale(1.09);
+  transform: scale(1.08);
   box-shadow: 0 0 0 2px rgba(255, 240, 175, 0.72), 0 4px 12px rgba(0, 0, 0, 0.65);
 }
 
@@ -5520,40 +5517,62 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
+  margin-bottom: 3px;
   line-height: 1;
 }
 
 .status-icon-glyph svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   display: block;
 }
 
 .status-sprite-img {
-  width: 19px;
-  height: 19px;
+  width: 17px;
+  height: 17px;
   image-rendering: pixelated;
   display: block;
 }
 
+.status-icon-bar {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.status-icon-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--status-color, #fcd34d);
+  transition: width 0.2s linear;
+}
+
 .status-icon-timer {
   position: absolute;
-  right: -2px;
-  bottom: -2px;
+  right: -3px;
+  bottom: -5px;
   padding: 0 3px;
-  min-width: 15px;
+  min-width: 14px;
   border-radius: 4px;
-  background: rgba(10, 9, 12, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 9, 12, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   color: #fff6dc;
   font-family: var(--font-mono);
-  font-size: 0.54rem;
+  font-size: 0.5rem;
   font-weight: 800;
   line-height: 1.25;
   text-align: center;
   pointer-events: none;
+  z-index: 2;
 }
 
 .status-icon-btn.is-debuff .status-icon-timer {
@@ -5562,7 +5581,9 @@ button {
 }
 
 .buff-popover {
-  position: relative;
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
   width: min(272px, calc(100vw - 24px));
   padding: 9px 10px;
   border-radius: 10px;
@@ -5575,7 +5596,7 @@ button {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  z-index: 40;
+  z-index: 45;
 }
 
 .buff-popover.is-debuff {
@@ -5700,25 +5721,34 @@ button {
 }
 
 @media (max-width: 520px), (max-height: 500px) {
+  .hud-buffs-row {
+    gap: 4px;
+    max-width: min(260px, calc(100vw - 140px));
+  }
   .status-icon-btn {
     width: 26px;
     height: 26px;
-    border-radius: 6px;
+    border-radius: 5px;
   }
   .status-icon-glyph {
+    width: 14px;
+    height: 14px;
+    margin-bottom: 3px;
+  }
+  .status-icon-glyph svg {
+    width: 13px;
+    height: 13px;
+  }
+  .status-sprite-img {
     width: 15px;
     height: 15px;
   }
-  .status-icon-glyph svg {
-    width: 14px;
-    height: 14px;
-  }
-  .status-sprite-img {
-    width: 16px;
-    height: 16px;
-  }
   .status-icon-timer {
-    font-size: 0.5rem;
+    right: -3px;
+    bottom: -4px;
+    padding: 0 2.5px;
+    min-width: 13px;
+    font-size: 0.46rem;
   }
 }
 
@@ -8918,27 +8948,36 @@ button {
   padding: 7px 8px;
 }
 
-/* ── QoL Polish Wave (Pinned Quest Pill, Gear Compare, Item Locking, Sell Junk, Damage Skins) ── */
+/* ── QoL Polish Wave (Pinned Quest Card, Gear Compare, Item Locking, Sell Junk, Damage Skins) ── */
 
 .pinned-quest-hud {
   pointer-events: auto;
+  align-self: flex-start;
   display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  max-width: min(295px, calc(100vw - 156px));
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 174px;
+  max-width: min(252px, calc(100vw - 148px));
   margin-top: 2px;
-  padding: 3px 4px 3px 7px;
-  border-radius: 3px;
-  background: rgba(24, 19, 14, 0.72);
-  border: 1px solid rgba(214, 168, 76, 0.56);
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 224, 125, 0.16);
+  padding: 4px 5px 4px 7px;
+  border-radius: 5px;
+  background: rgba(18, 15, 12, 0.78);
+  border: 1px solid rgba(214, 168, 76, 0.46);
+  border-left: 3px solid #facc15;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 224, 125, 0.12);
   backdrop-filter: blur(4px);
+}
+
+.pinned-quest-hud[hidden] {
+  display: none;
 }
 
 .pinned-quest-open {
   display: flex;
-  align-items: center;
-  gap: 5px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  flex: 1 1 auto;
   min-width: 0;
   padding: 0;
   background: none;
@@ -8948,31 +8987,41 @@ button {
   cursor: pointer;
 }
 
+.pinned-quest-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
 .pinned-quest-pin {
-  font-size: 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   line-height: 1;
   flex-shrink: 0;
 }
 
-.pinned-quest-text {
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.pinned-quest-text strong {
+.pinned-quest-head strong {
   font-family: var(--font-pixel);
-  font-size: 0.62rem;
-  color: #facc15;
-  flex-shrink: 0;
+  font-size: 0.56rem;
+  line-height: 1.25;
+  color: #fde047;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
-.pinned-quest-text span {
-  font-size: 0.66rem;
-  color: #e7dcc6;
+.pinned-quest-obj {
+  display: block;
+  width: 100%;
+  font-size: 0.65rem;
+  line-height: 1.2;
+  color: #f1e6cf;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -8982,14 +9031,15 @@ button {
   width: 18px;
   height: 18px;
   padding: 0;
+  margin-top: -1px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 2px;
+  border-radius: 3px;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--ink-muted);
-  font-size: 0.62rem;
+  color: rgba(214, 200, 174, 0.72);
+  font-size: 0.6rem;
   cursor: pointer;
 }
 
@@ -8999,25 +9049,42 @@ button {
   border-color: rgba(248, 113, 113, 0.35);
 }
 
-#game-screen:has(#pinned-quest-hud:not([hidden])) .party-sidebar {
-  top: calc(88px + var(--safe-top));
+#game-screen:has(#pinned-quest-hud:not([hidden])) .party-sidebar,
+#game-screen:has(#pinned-quest-hud:not([hidden])) .toast-stack {
+  top: calc(128px + var(--safe-top));
 }
 
-#game-screen:has(#hud-buffs:not([hidden])):has(#pinned-quest-hud:not([hidden])) .party-sidebar {
-  top: calc(118px + var(--safe-top));
+.is-phone-compact .pinned-quest-hud,
+.pinned-quest-hud.is-compact {
+  min-width: 168px;
+  max-width: min(226px, calc(100vw - 140px));
+  padding: 3px 4px 3px 6px;
 }
 
-.is-phone-compact .pinned-quest-hud {
-  max-width: min(210px, calc(100vw - 122px));
-  padding: 2px 3px 2px 5px;
-}
+@media (max-width: 520px), (max-height: 500px) {
+  .pinned-quest-hud {
+    min-width: 168px;
+    max-width: min(228px, calc(100vw - 140px));
+    padding: 3px 4px 3px 6px;
+    gap: 4px;
+  }
 
-.is-phone-compact .pinned-quest-text strong {
-  font-size: 0.54rem;
-}
+  .pinned-quest-open {
+    gap: 1px;
+  }
 
-.is-phone-compact .pinned-quest-text span {
-  font-size: 0.58rem;
+  .pinned-quest-head strong {
+    font-size: 0.51rem;
+  }
+
+  .pinned-quest-obj {
+    font-size: 0.61rem;
+  }
+
+  #game-screen:has(#pinned-quest-hud:not([hidden])) .party-sidebar,
+  #game-screen:has(#pinned-quest-hud:not([hidden])) .toast-stack {
+    top: calc(116px + var(--safe-top));
+  }
 }
 
 /* Equipment Comparison Delta Chips */
@@ -12117,27 +12184,20 @@ button {
 }
 
 #game-screen.is-tablet-touch .party-sidebar {
-  top: calc(50px + var(--safe-top));
+  top: calc(84px + var(--safe-top));
   left: calc(12px + var(--safe-left));
   width: 118px;
 }
 
 #game-screen.is-tablet-touch .toast-stack {
-  top: calc(50px + var(--safe-top));
+  top: calc(84px + var(--safe-top));
   left: calc(12px + var(--safe-left));
   width: min(260px, 38vw);
 }
 
-#game-screen.is-tablet-touch:has(#hud-buffs:not([hidden])) .party-sidebar,
-#game-screen.is-tablet-touch:has(#hud-buffs:not([hidden])) .toast-stack,
 #game-screen.is-tablet-touch:has(#pinned-quest-hud:not([hidden])) .party-sidebar,
 #game-screen.is-tablet-touch:has(#pinned-quest-hud:not([hidden])) .toast-stack {
-  top: calc(82px + var(--safe-top));
-}
-
-#game-screen.is-tablet-touch:has(#hud-buffs:not([hidden])):has(#pinned-quest-hud:not([hidden])) .party-sidebar,
-#game-screen.is-tablet-touch:has(#hud-buffs:not([hidden])):has(#pinned-quest-hud:not([hidden])) .toast-stack {
-  top: calc(112px + var(--safe-top));
+  top: calc(122px + var(--safe-top));
 }
 
 #game-screen.is-tablet-touch:has(#party-sidebar:not([hidden])) .toast-stack {
@@ -17158,12 +17218,8 @@ button {
   }
 }
 
-/* Mobile Touch Target Ergonomics (>= 42-44px hit areas on compact phones & tablets) */
+/* Mobile Touch Target Ergonomics (>= 42-44px hit areas on primary touch controls; buff badges stay compact 26px) */
 @media (max-width: 900px), (pointer: coarse) {
-  .status-icon-btn {
-    min-width: 42px;
-    min-height: 42px;
-  }
   .side-flask-btn {
     min-width: 44px;
     min-height: 44px;

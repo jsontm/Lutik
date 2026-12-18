@@ -493,6 +493,41 @@ export function getStatusEffectVisual(buff: ActiveBuff): StatusEffectVisual {
     }
     return { svgHtml: SVG_ICONS.shield, color: '#6bb8ff', bg: 'rgba(14, 44, 78, 0.94)', isDebuff: false };
   }
+
+  // Match exact spell visual palette whenever a buff originates from a player ability!
+  const spellPal = SPELL_PALETTES[buff.id];
+  if (spellPal) {
+    return {
+      svgHtml: spellPal.iconSvg,
+      color: spellPal.rim,
+      bg: spellPal.bg,
+      isDebuff
+    };
+  }
+
+  // Dedicated crisp emblems for rune mutator, aspect, and sanctuary passives/procs
+  if (buff.id === 'fleet_footwork') {
+    return { svgHtml: SVG_ICONS.roll, color: '#5eead4', bg: 'rgba(15, 62, 58, 0.92)', isDebuff: false };
+  }
+  if (buff.id === 'ambush_reload') {
+    return { svgHtml: SVG_ICONS.hawk_eye, color: '#bef264', bg: 'rgba(42, 60, 16, 0.92)', isDebuff: false };
+  }
+  if (buff.id === 'phase_surge') {
+    return { svgHtml: SVG_ICONS.blink, color: '#d8b4fe', bg: 'rgba(59, 18, 92, 0.92)', isDebuff: false };
+  }
+  if (buff.id === 'purity_ward' || buff.id === 'buff_purity_ward') {
+    return { svgHtml: SVG_ICONS.shield_circle, color: '#fef08a', bg: 'rgba(72, 54, 14, 0.92)', isDebuff: false };
+  }
+  if (buff.id === 'slayer_rush') {
+    return { svgHtml: SVG_ICONS.sword, color: '#fb7185', bg: 'rgba(84, 18, 32, 0.92)', isDebuff: false };
+  }
+  if (buff.id === 'sanctuary_grace' || buff.id.includes('sanctuary')) {
+    return { svgHtml: SVG_ICONS.shrine_aegis, color: '#fef08a', bg: 'rgba(72, 52, 16, 0.92)', isDebuff: false };
+  }
+
+  if (buff.id === 'tank_taunt_resolve') {
+    return { svgHtml: SVG_ICONS.shield, color: '#fb923c', bg: 'rgba(88, 34, 14, 0.92)', isDebuff: false };
+  }
   if (key === 'shield_circle') {
     return { svgHtml: SVG_ICONS.shield_circle, color: '#fde047', bg: 'rgba(72, 50, 12, 0.9)', isDebuff: false };
   }
@@ -502,7 +537,7 @@ export function getStatusEffectVisual(buff: ActiveBuff): StatusEffectVisual {
   if (key === 'arcane_brilliance') {
     return { svgHtml: SVG_ICONS.arcane_brilliance, color: '#a5b4fc', bg: 'rgba(38, 32, 86, 0.9)', isDebuff: false };
   }
-  if (key === 'wind_haste') {
+  if (key === 'wind_haste' || key === 'wind' || key === 'dash') {
     return { svgHtml: SVG_ICONS.wind_haste, color: '#34d399', bg: 'rgba(10, 56, 42, 0.9)', isDebuff: false };
   }
   if (key === 'hawk_eye') {
@@ -526,6 +561,15 @@ export function getStatusEffectVisual(buff: ActiveBuff): StatusEffectVisual {
   if (key === 'shrine_aegis') {
     return { svgHtml: SVG_ICONS.shrine_aegis, color: '#60a5fa', bg: 'rgba(18, 44, 82, 0.9)', isDebuff: false };
   }
+  if (key === 'heal' || key === 'bandage' || key === 'leaf') {
+    return { svgHtml: SVG_ICONS.leaf, color: '#4ade80', bg: 'rgba(16, 62, 34, 0.92)', isDebuff: false };
+  }
+  if (key === 'cross' || key === 'mend') {
+    return { svgHtml: SVG_ICONS.cross, color: '#86efac', bg: 'rgba(16, 62, 38, 0.92)', isDebuff: false };
+  }
+  if (key === 'shield' || key === 'shield_wall') {
+    return { svgHtml: SVG_ICONS.shield, color: '#60a5fa', bg: 'rgba(18, 44, 82, 0.92)', isDebuff: false };
+  }
   const byIcon = (SVG_ICONS as Record<string, string | undefined>)[key];
   if (byIcon) {
     return {
@@ -541,6 +585,35 @@ export function getStatusEffectVisual(buff: ActiveBuff): StatusEffectVisual {
     bg: isDebuff ? 'rgba(92, 22, 22, 0.9)' : 'rgba(42, 46, 72, 0.9)',
     isDebuff
   };
+}
+
+function getBuffSortTier(buff: ActiveBuff): number {
+  if (buff.kind === 'debuff') return 3;
+  if (buff.id === 'knight_shield_block_active') return 2;
+  if (
+    buff.icon ||
+    buff.id.startsWith('aura_') ||
+    buff.id.startsWith('party_') ||
+    buff.id.startsWith('self_') ||
+    buff.id.startsWith('shrine_') ||
+    buff.id.startsWith('guild_')
+  ) {
+    return 0;
+  }
+  return 1;
+}
+
+/**
+ * Keeps active buffs/passives in a calm, deterministic left-to-right order:
+ * persistent auras/party/food buffs -> short combat buffs & procs -> active Shield Block -> debuffs,
+ * alphabetically by ID within each tier. Never depends on ticking remaining time so icons never jump mid-countdown!
+ */
+export function sortActiveBuffsStably(buffs: ActiveBuff[], _nowMs?: number): ActiveBuff[] {
+  return [...buffs].sort((a, b) => {
+    const tierDiff = getBuffSortTier(a) - getBuffSortTier(b);
+    if (tierDiff !== 0) return tierDiff;
+    return a.id.localeCompare(b.id);
+  });
 }
 
 export interface ConsumableTheme {
