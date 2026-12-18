@@ -614,6 +614,26 @@ interface ServerWoodcutSession {
   sweetSpotHits: number;
 }
 
+interface PendingBowShot {
+  zoneId: string;
+  fireAt: number;
+  tx: number;
+  ty: number;
+  speed: number;
+  style: ProjectileState['style'];
+  radius: number;
+  maxRange: number;
+  shotCount: number;
+  color: string;
+  powerMultiplier: number;
+  extraCrit: number;
+  pierce: boolean;
+  explodeAoeRadius?: number;
+  explodeColor?: string;
+  onHitShield?: number;
+  targetId: string | null;
+}
+
 interface ServerPlayer {
   state: PlayerState;
   send: SendCallback;
@@ -640,6 +660,7 @@ interface ServerPlayer {
   pendingAttack: boolean;
   pendingAttackExpiresAt: number;
   attackPressedAt: number;
+  pendingBowShot: PendingBowShot | null;
   manualAimActive: boolean;
   manualAimX: number;
   manualAimY: number;
@@ -1243,6 +1264,7 @@ export class GameWorld {
       pendingAttack: false,
       pendingAttackExpiresAt: 0,
       attackPressedAt: 0,
+      pendingBowShot: null,
       manualAimActive: false,
       manualAimX: 0,
       manualAimY: 0,
@@ -6691,6 +6713,7 @@ export class GameWorld {
     sp.state.combatFeel = next;
     if (next.mode === 'classic') {
       sp.state.combatAction = null;
+      sp.pendingBowShot = null;
     }
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
@@ -6733,6 +6756,7 @@ export class GameWorld {
     if (!tuning.dodgeCancelsAction) return;
     if (sp.state.combatAction && sp.state.combatAction.dodgeCancelable !== false) {
       sp.state.combatAction = null;
+      sp.pendingBowShot = null;
     }
   }
 
@@ -14664,6 +14688,7 @@ export class GameWorld {
     if (sp.state.combatAction && nowMs >= sp.state.combatAction.endsAt) {
       sp.state.combatAction = null;
     }
+    this.tickPendingBowShot(sp, zone, nowMs);
     this.tickAutoGoldPickup(sp, zone, nowMs);
     this.tickCompanionPet(sp, zone, nowMs);
 
@@ -15009,7 +15034,16 @@ export class GameWorld {
       nextComboIdx,
       getEffectiveCombatFeel(sp.state)
     );
-    const combatAction = this.startCombatAction(sp, zone, basicProfile, tx, ty, nowMs, {
+    const adjustedProfile =
+      basicProfile && basicProfile.kind === 'bow_draw'
+        ? (() => {
+            const maxWindup = Math.max(140, stats.attackCooldownMs - 110);
+            const windupMs = Math.min(basicProfile.windupMs, maxWindup);
+            const durationMs = Math.max(windupMs + 140, Math.min(basicProfile.durationMs, stats.attackCooldownMs - 20));
+            return { ...basicProfile, windupMs, durationMs };
+          })()
+        : basicProfile;
+    const combatAction = this.startCombatAction(sp, zone, adjustedProfile, tx, ty, nowMs, {
       comboStep: nextComboIdx + 1
     });
 
@@ -15104,34 +15138,136 @@ export class GameWorld {
 
     // Projectile Main Attack (Wizard Toy Wand Spark / Arcane Firebolt / Solar Flare / Glacier Shard,
     // or Bowman Slingshot Shot / Swift Arrow / Deadeye Arrow / Sylvan Twin-Shot!)
-    const weightyProjMult = getEffectiveCombatFeel(sp.state).mode === 'weighty' ? 0.82 : 1;
+    const isWeightyFeel = getEffectiveCombatFeel(sp.state).mode === 'weighty';
+    const weightyProjMult = isWeightyFeel ? 0.82 : 1;
     const speed = (basicAtk.projectileSpeed ?? 12.2) * weightyProjMult;
     const style = basicAtk.projectileStyle ?? 'bolt';
     const radius = basicAtk.projectileRadius ?? 0.4;
     const maxRange = stats.attackRange + (sp.state.classId === 'wizard' ? 1.2 : 1.4);
     const shotCount = Math.max(1, basicAtk.multiShotCount ?? 1);
-    const perpX = -ty;
-    const perpY = tx;
-    for (let i = 0; i < shotCount; i++) {
-      const lateral = shotCount === 1 ? 0 : (i / (shotCount - 1) - 0.5) * 0.46;
-      const proj = this.spawnProjectile(zone, {
-        ownerKind: 'player',
-        ownerId: sp.state.id,
-        x: sp.state.x + tx * 0.35 + perpX * lateral,
-        y: sp.state.y + ty * 0.35 + perpY * lateral,
-        vx: tx * speed,
-        vy: ty * speed,
-        radius,
+
+    // In New Combat Feel mode, Bowman visibly draws the bowstring (filling the draw bar) and releases
+    // straight from the bow tip on full draw (100%), while live-tracking aim and remaining dodge-cancelable!
+    if (isWeightyFeel && combatAction?.kind === 'bow_draw' && combatAction.windupMs > 0) {
+      sp.pendingBowShot = {
+        zoneId: zone.id,
+        fireAt: nowMs + combatAction.windupMs,
+        tx,
+        ty,
+        speed,
         style,
-        color: basicAtk.color,
+        radius,
         maxRange,
+        shotCount,
+        color: basicAtk.color,
         powerMultiplier: basicAtk.powerMultiplier,
         extraCrit: basicAtk.extraCrit ?? 0,
-        attackPower: 0,
         pierce: Boolean(basicAtk.pierce),
         explodeAoeRadius: basicAtk.splashRadius ? basicAtk.splashRadius + stats.aoeRadiusBonus * 0.4 : undefined,
         explodeColor: basicAtk.splashRadius ? basicAtk.color : undefined,
-        onHitShield: basicAtk.onHitShield
+        onHitShield: basicAtk.onHitShield,
+        targetId: explicitMon?.id ?? sp.state.targetId ?? null
+      };
+      return;
+    }
+
+    this.firePlayerBasicProjectiles(
+      sp,
+      zone,
+      {
+        zoneId: zone.id,
+        fireAt: nowMs,
+        tx,
+        ty,
+        speed,
+        style,
+        radius,
+        maxRange,
+        shotCount,
+        color: basicAtk.color,
+        powerMultiplier: basicAtk.powerMultiplier,
+        extraCrit: basicAtk.extraCrit ?? 0,
+        pierce: Boolean(basicAtk.pierce),
+        explodeAoeRadius: basicAtk.splashRadius ? basicAtk.splashRadius + stats.aoeRadiusBonus * 0.4 : undefined,
+        explodeColor: basicAtk.splashRadius ? basicAtk.color : undefined,
+        onHitShield: basicAtk.onHitShield,
+        targetId: null
+      },
+      nowMs
+    );
+  }
+
+  private tickPendingBowShot(sp: ServerPlayer, zone: ZoneRuntime, nowMs: number): void {
+    const pending = sp.pendingBowShot;
+    if (!pending) return;
+    if (sp.state.hp <= 0 || sp.state.zoneId !== pending.zoneId) {
+      sp.pendingBowShot = null;
+      return;
+    }
+
+    // Smoothly track live manual aim (or moving locked target) while the Bowman draws back!
+    if (sp.manualAimActive) {
+      const mLen = Math.hypot(sp.manualAimX, sp.manualAimY);
+      if (mLen > 0.1) {
+        pending.tx = sp.manualAimX / mLen;
+        pending.ty = sp.manualAimY / mLen;
+      }
+    } else if (pending.targetId) {
+      const targetMon = zone.monsters.get(pending.targetId);
+      if (targetMon && targetMon.hp > 0) {
+        const dx = targetMon.x - sp.state.x;
+        const dy = targetMon.y - sp.state.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0.05 && dist <= pending.maxRange + 1.5) {
+          pending.tx = dx / dist;
+          pending.ty = dy / dist;
+        }
+      }
+    }
+
+    sp.state.attackDirX = pending.tx;
+    sp.state.attackDirY = pending.ty;
+    if (sp.state.combatAction && sp.state.combatAction.kind === 'bow_draw') {
+      sp.state.combatAction.dirX = pending.tx;
+      sp.state.combatAction.dirY = pending.ty;
+    }
+    this.setPlayerAim(sp, pending.tx, pending.ty);
+
+    if (nowMs >= pending.fireAt) {
+      sp.pendingBowShot = null;
+      this.firePlayerBasicProjectiles(sp, zone, pending, nowMs);
+    }
+  }
+
+  private firePlayerBasicProjectiles(
+    sp: ServerPlayer,
+    zone: ZoneRuntime,
+    shot: PendingBowShot,
+    nowMs: number
+  ): void {
+    const perpX = -shot.ty;
+    const perpY = shot.tx;
+    const muzzleDist = shot.style === 'arrow' ? 0.44 : 0.4;
+    for (let i = 0; i < shot.shotCount; i++) {
+      const lateral = shot.shotCount === 1 ? 0 : (i / (shot.shotCount - 1) - 0.5) * 0.46;
+      const proj = this.spawnProjectile(zone, {
+        ownerKind: 'player',
+        ownerId: sp.state.id,
+        x: sp.state.x + shot.tx * muzzleDist + perpX * lateral,
+        y: sp.state.y + shot.ty * muzzleDist + perpY * lateral,
+        vx: shot.tx * shot.speed,
+        vy: shot.ty * shot.speed,
+        radius: shot.radius,
+        style: shot.style,
+        color: shot.color,
+        maxRange: shot.maxRange,
+        powerMultiplier: shot.powerMultiplier,
+        extraCrit: shot.extraCrit,
+        attackPower: 0,
+        pierce: shot.pierce,
+        explodeAoeRadius: shot.explodeAoeRadius,
+        explodeColor: shot.explodeColor,
+        onHitShield: shot.onHitShield
       });
       this.stepSingleProjectile(zone, proj, 0.02, nowMs);
     }

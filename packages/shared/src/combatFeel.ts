@@ -150,11 +150,11 @@ export function getBasicAttackFeelProfile(
     };
   }
 
-  // Bowman / Ranger (or Beginner Slingshot)
+  // Bowman / Ranger (or Beginner Slingshot): deliberate 240ms draw-back + 150ms release snap!
   return {
     kind: 'bow_draw',
-    durationMs: 350,
-    windupMs: 115,
+    durationMs: 390,
+    windupMs: 240,
     moveSpeedMult: tuning.bowmanMoveMult,
     stepImpulse: 0,
     dodgeCancelable: true

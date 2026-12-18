@@ -480,6 +480,59 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
     expect(slime.x).toBeCloseTo(stunnedX, 3);
     expect(slime.meleeWindupUntil).toBeUndefined();
   });
+
+  it('draws Bowman arrows over windupMs with live aim tracking, fires straight North on 100% draw, and cancels cleanly on Dodge Roll', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const bowman = await world.addPlayer('NorthBowman', 'ranger', (m) => msgs.push(m));
+    bowman.level = 15;
+    bowman.jobTier = 1;
+    bowman.mp = 200;
+    bowman.actionBars = [['ranger_dodge_roll', 'ranger_shadowstep']];
+    bowman.equippedSpells = ['ranger_dodge_roll', 'ranger_shadowstep'];
+    world.handleMessage(bowman.id, { type: 'set_combat_feel', tuning: DEFAULT_WEIGHTY_COMBAT_FEEL }, 900);
+
+    // Stand in open Valenhold plaza and begin drawing East, then steer aim straight North mid-draw!
+    bowman.x = 16;
+    bowman.y = 16;
+    world.tick(1000);
+    msgs.length = 0;
+
+    world.handleMessage(bowman.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, 1050);
+    world.tick(1100);
+
+    expect(bowman.combatAction?.kind).toBe('bow_draw');
+    expect(bowman.combatAction?.windupMs).toBeGreaterThanOrEqual(200);
+    // Mid-draw: zero arrow projectile has fired yet!
+    const snapMidDraw = getLatestSnapshot(msgs);
+    expect(snapMidDraw?.projectiles.filter((p) => p.ownerId === bowman.id).length ?? 0).toBe(0);
+
+    // Steer manual aim straight North while drawing!
+    world.handleMessage(bowman.id, { type: 'attack_aim', aimX: 0, aimY: -1, active: true }, 1200);
+    world.tick(1220);
+    expect(bowman.attackDirY).toBeCloseTo(-1, 2);
+    expect(bowman.combatAction?.dirY).toBeCloseTo(-1, 2);
+    expect(getLatestSnapshot(msgs)?.projectiles.filter((p) => p.ownerId === bowman.id).length ?? 0).toBe(0);
+
+    // Once windup completes (1100 + 240 = 1340ms), arrow launches straight North off the bow!
+    world.handleMessage(bowman.id, { type: 'attack_release' }, 1260);
+    world.tick(1360);
+    const northArrow = getLatestSnapshot(msgs)?.projectiles.find((p) => p.ownerId === bowman.id);
+    expect(northArrow).toBeTruthy();
+    expect(northArrow!.vy).toBeLessThan(-5);
+    expect(Math.abs(northArrow!.vx)).toBeLessThan(0.5);
+
+    // Start a second draw after cooldown and Dodge Roll mid-draw -> pending shot is canceled!
+    const t2 = 2500;
+    msgs.length = 0;
+    world.handleMessage(bowman.id, { type: 'attack_aim', aimX: 0, aimY: 1, active: true }, t2);
+    world.tick(t2 + 40);
+    expect(bowman.combatAction?.kind).toBe('bow_draw');
+    world.handleMessage(bowman.id, { type: 'attack_release' }, t2 + 70);
+    world.handleMessage(bowman.id, { type: 'cast_spell', spellId: 'ranger_dodge_roll', aimX: 1, aimY: 0 }, t2 + 80);
+    expect(bowman.combatAction).toBeNull();
+    world.tick(t2 + 350);
+    expect(getLatestSnapshot(msgs)?.projectiles.filter((p) => p.ownerId === bowman.id).length ?? 0).toBe(0);
+  });
 });
-
-

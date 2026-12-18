@@ -46,7 +46,12 @@ import {
   type ZoneSnapshot
 } from '@lutik/shared';
 import { audio } from './audio';
-import { equipmentMapToAppearance, getCharacterSprite, type CharacterPose } from './characterSprites';
+import {
+  equipmentMapToAppearance,
+  getCharacterSprite,
+  type AttackAimBucket,
+  type CharacterPose
+} from './characterSprites';
 import { getItemSpriteCanvas } from './itemSprites';
 import { computeMinimapScale, computeOffscreenCompassPointer } from './layoutMode';
 import { getEmoteSpriteCanvas, getMountSeatLayout, getMountSpriteCanvas } from './mountSprites';
@@ -58,6 +63,17 @@ import type { SpriteAtlas } from './sprites';
 import type { EdgeOverlaySet } from './tiles';
 import { getNpcRoleIconKey, getPixelIconCanvas, type PixelIconKey } from './ui/pixelIcons';
 
+function resolveAttackAimBucket(dx: number, dy: number): AttackAimBucket {
+  const len = Math.hypot(dx, dy);
+  if (len < 0.08) return 'side';
+  const ny = dy / len;
+  if (ny <= -0.78) return 'up';
+  if (ny <= -0.34) return 'up_diag';
+  if (ny >= 0.78) return 'down';
+  if (ny >= 0.34) return 'down_diag';
+  return 'side';
+}
+
 interface CombatActionVisual {
   pose: CharacterPose;
   offX: number;
@@ -65,92 +81,99 @@ interface CombatActionVisual {
   spinFlip?: boolean;
   overlay?: 'circle_salute' | 'circle_plunge' | 'focus' | 'mage_gather' | 'mage_release' | 'mage_channel';
   progress: number;
+  bowDrawFill?: number;
+  bowReleaseFlash?: number;
 }
 
 function resolveCombatActionVisual(
   action: ActiveCombatAction,
   serverNow: number,
-  facingSign: number
+  aimDirX: number,
+  aimDirY: number
 ): CombatActionVisual {
   const elapsed = Math.max(0, serverNow - action.startedAt);
   const totalDur = Math.max(1, action.endsAt - action.startedAt);
   const progress = Math.min(1, elapsed / totalDur);
   const inWindup = elapsed < action.windupMs;
+  const len = Math.hypot(aimDirX, aimDirY);
+  const dirX = len > 0.05 ? aimDirX / len : 1;
+  const dirY = len > 0.05 ? aimDirY / len : 0;
+  const lunge = (dist: number, extraY = 0) => ({
+    offX: Math.round(dirX * dist),
+    offY: Math.round(dirY * dist + extraY)
+  });
 
   switch (action.kind) {
     case 'swipe_l': {
-      // 4-beat forehand downward cut: clear coil behind head -> snappy mid-arc sweep -> low follow-through!
+      // 4-beat forehand downward cut: clear coil -> snappy mid-arc sweep -> follow-through along real aim vector!
       if (inWindup) {
-        return { pose: 'windup_fore', offX: -facingSign * 3, offY: 0, progress };
+        return { pose: 'windup_fore', ...lunge(-3), progress };
       }
       const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
       if (postT < 0.34) {
-        return { pose: 'slash_mid_fore', offX: facingSign * 5, offY: 0, progress };
+        return { pose: 'slash_mid_fore', ...lunge(5), progress };
       }
       return {
         pose: 'slash_fore',
-        offX: facingSign * (postT < 0.72 ? 6 : 3),
-        offY: postT < 0.65 ? 1 : 0,
+        ...lunge(postT < 0.72 ? 6 : 3, postT < 0.65 ? 1 : 0),
         progress
       };
     }
     case 'swipe_r': {
       // 4-beat rising backhand cut: low cross-hip coil -> upward mid-arc rip -> high follow-through!
       if (inWindup) {
-        return { pose: 'windup_back', offX: -facingSign * 2, offY: 1, progress };
+        return { pose: 'windup_back', ...lunge(-2, 1), progress };
       }
       const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
       if (postT < 0.34) {
-        return { pose: 'slash_mid_back', offX: facingSign * 5, offY: 0, progress };
+        return { pose: 'slash_mid_back', ...lunge(5), progress };
       }
       return {
         pose: 'slash_back',
-        offX: facingSign * (postT < 0.72 ? 6 : 3),
-        offY: postT < 0.65 ? -1 : 0,
+        ...lunge(postT < 0.72 ? 6 : 3, postT < 0.65 ? -1 : 0),
         progress
       };
     }
     case 'poke': {
-      // Heavy finisher thrust: deep crouch coil -> explosive forward lunge -> clean retract!
+      // Heavy finisher thrust: deep crouch coil -> explosive directional lunge -> clean retract!
       if (inWindup) {
-        return { pose: 'poke_coil', offX: -facingSign * 4, offY: 2, progress };
+        return { pose: 'poke_coil', ...lunge(-4, 2), progress };
       }
       const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
       if (postT < 0.74) {
-        return { pose: 'poke_thrust', offX: facingSign * (postT < 0.38 ? 9 : 7), offY: 0, progress };
+        return { pose: 'poke_thrust', ...lunge(postT < 0.38 ? 9 : 7), progress };
       }
-      return { pose: 'slash_fore', offX: facingSign * 3, offY: 0, progress };
+      return { pose: 'slash_fore', ...lunge(3), progress };
     }
     case 'bash': {
       if (inWindup) {
-        return { pose: 'windup_fore', offX: -facingSign * 3, offY: -2, progress };
+        return { pose: 'windup_fore', ...lunge(-3, -2), progress };
       }
       const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
       if (postT < 0.32) {
-        return { pose: 'slash_mid_fore', offX: facingSign * 5, offY: 0, progress };
+        return { pose: 'slash_mid_fore', ...lunge(5), progress };
       }
-      return { pose: 'slash_fore', offX: facingSign * 6, offY: 1, progress };
+      return { pose: 'slash_fore', ...lunge(6, 1), progress };
     }
     case 'bonk': {
       if (inWindup) {
         const leapT = Math.min(1, elapsed / Math.max(1, action.windupMs));
         const jumpPx = Math.round(Math.sin(leapT * Math.PI) * 14 + 3);
-        return { pose: 'bonk_leap', offX: facingSign * 2, offY: -jumpPx, progress };
+        return { pose: 'bonk_leap', ...lunge(2, -jumpPx), progress };
       }
       return {
         pose: 'bonk_slam',
-        offX: facingSign * 5,
-        offY: progress < 0.68 ? 2 : 0,
+        ...lunge(5, progress < 0.68 ? 2 : 0),
         progress
       };
     }
     case 'cleave':
       // True 360-degree whirlwind spin through 5 distinct body angles!
-      if (progress < 0.18) return { pose: 'windup_fore', offX: -facingSign * 3, offY: 0, progress };
-      if (progress < 0.36) return { pose: 'slash_mid_fore', offX: facingSign * 4, offY: 0, progress };
+      if (progress < 0.18) return { pose: 'windup_fore', ...lunge(-3), progress };
+      if (progress < 0.36) return { pose: 'slash_mid_fore', ...lunge(4), progress };
       if (progress < 0.56) return { pose: 'spin_back', offX: 0, offY: -1, progress };
-      if (progress < 0.76) return { pose: 'slash_mid_back', offX: -facingSign * 3, offY: 0, spinFlip: true, progress };
-      return { pose: 'slash_back', offX: facingSign * 4, offY: 0, progress };
+      if (progress < 0.76) return { pose: 'slash_mid_back', ...lunge(-3), spinFlip: true, progress };
+      return { pose: 'slash_back', ...lunge(4), progress };
     case 'circle':
       return inWindup
         ? { pose: 'circle_salute', offX: 0, offY: -1, overlay: 'circle_salute', progress }
@@ -159,22 +182,33 @@ function resolveCombatActionVisual(
       return { pose: 'focus_stance', offX: 0, offY: 1, overlay: 'focus', progress };
     case 'bow_draw':
     case 'bow_pierce':
-    case 'bow_volley':
-      return progress < 0.58
-        ? { pose: 'bow_draw', offX: -facingSign * 1, offY: 0, progress }
-        : { pose: 'bow_release', offX: -facingSign * 2, offY: 0, progress };
+    case 'bow_volley': {
+      const windup = Math.max(1, action.windupMs);
+      const drawFill = Math.min(1, elapsed / windup);
+      const releaseAge = elapsed - windup;
+      const releaseFlash = !inWindup && releaseAge < 110 ? Math.max(0, 1 - releaseAge / 110) : 0;
+      return inWindup
+        ? { pose: 'bow_draw', ...lunge(-1.5), progress, bowDrawFill: drawFill, bowReleaseFlash: 0 }
+        : {
+            pose: 'bow_release',
+            ...lunge(-2.5),
+            progress,
+            bowDrawFill: releaseFlash > 0 ? 1 : undefined,
+            bowReleaseFlash: releaseFlash
+          };
+    }
     case 'mage_cast_l':
       return inWindup
-        ? { pose: 'mage_gather', offX: -facingSign * 1, offY: -1, overlay: 'mage_gather', progress }
-        : { pose: 'mage_cast_l', offX: facingSign * 3, offY: -1, overlay: 'mage_release', progress };
+        ? { pose: 'mage_gather', ...lunge(-1, -1), overlay: 'mage_gather', progress }
+        : { pose: 'mage_cast_l', ...lunge(3, -1), overlay: 'mage_release', progress };
     case 'mage_cast_r':
       return inWindup
-        ? { pose: 'mage_gather', offX: -facingSign * 1, offY: -1, overlay: 'mage_gather', progress }
-        : { pose: 'mage_cast_r', offX: facingSign * 4, offY: -2, overlay: 'mage_release', progress };
+        ? { pose: 'mage_gather', ...lunge(-1, -1), overlay: 'mage_gather', progress }
+        : { pose: 'mage_cast_r', ...lunge(4, -2), overlay: 'mage_release', progress };
     case 'mage_burst':
       return inWindup
-        ? { pose: 'mage_gather', offX: -facingSign * 2, offY: -2, overlay: 'mage_gather', progress }
-        : { pose: 'mage_burst_cast', offX: facingSign * 5, offY: -3, overlay: 'mage_release', progress };
+        ? { pose: 'mage_gather', ...lunge(-2, -2), overlay: 'mage_gather', progress }
+        : { pose: 'mage_burst_cast', ...lunge(5, -3), overlay: 'mage_release', progress };
     case 'mage_channel':
       return inWindup
         ? { pose: 'mage_gather', offX: 0, offY: -3, overlay: 'mage_gather', progress }
@@ -188,9 +222,9 @@ function resolveCombatActionVisual(
     case 'taunt':
       return inWindup
         ? { pose: 'circle_salute', offX: 0, offY: -2, progress }
-        : { pose: 'slash_back', offX: facingSign * 2, offY: 0, progress };
+        : { pose: 'slash_back', ...lunge(2), progress };
     case 'block':
-      return { pose: 'block', offX: facingSign * 1, offY: 0, progress };
+      return { pose: 'block', ...lunge(1), progress };
     default:
       return { pose: 'attack', offX: 0, offY: 0, progress };
   }
@@ -4832,12 +4866,60 @@ export class WorldRenderer {
         : p.combatFeelMode === 'weighty';
       const actionNow =
         isSelf && isWeightyMode && now < this.hitstopUntil ? this.hitstopFrozenServerNow : serverNow;
+
+      // Resolve live aim vector (tracks right-stick/spell aim at 60fps and server combatAction/attackDir for all heroes!)
+      const activeSpellPreview = isSelf ? this.spellAimPreview : null;
+      const isManualAiming = isSelf && this.attackAimActive;
+      const isSpellAiming = activeSpellPreview !== null;
+      const aimX = isSelf
+        ? activeSpellPreview
+          ? activeSpellPreview.aimX
+          : this.attackAimActive
+            ? this.attackAimX
+            : this.localAimX
+        : p.aimX;
+      const aimY = isSelf
+        ? activeSpellPreview
+          ? activeSpellPreview.aimY
+          : this.attackAimActive
+            ? this.attackAimY
+            : this.localAimY
+        : p.aimY;
+
+      const hasLiveAction = Boolean(activeCombatAction && actionNow < activeCombatAction.endsAt);
+      const liveBowManualTrack =
+        isManualAiming && activeCombatAction?.kind === 'bow_draw' && Math.hypot(this.attackAimX, this.attackAimY) >= 0.1;
+      let actionDirX = aimX;
+      let actionDirY = aimY;
+      if (activeSpellPreview) {
+        actionDirX = activeSpellPreview.aimX;
+        actionDirY = activeSpellPreview.aimY;
+      } else if (liveBowManualTrack) {
+        actionDirX = this.attackAimX;
+        actionDirY = this.attackAimY;
+      } else if (hasLiveAction && activeCombatAction) {
+        actionDirX = activeCombatAction.dirX;
+        actionDirY = activeCombatAction.dirY;
+      } else if (isAttackAnim && Math.hypot(p.attackDirX, p.attackDirY) >= 0.1) {
+        actionDirX = p.attackDirX;
+        actionDirY = p.attackDirY;
+      }
+      const actionDirLen = Math.hypot(actionDirX, actionDirY);
+      const normActDirX = actionDirLen >= 0.05 ? actionDirX / actionDirLen : p.dir === 'left' ? -1 : 1;
+      const normActDirY = actionDirLen >= 0.05 ? actionDirY / actionDirLen : 0;
+
+      let facingLeft = isSelf && this.localFacing ? this.localFacing === 'left' : p.dir === 'left';
+      if (activeSpellPreview && Math.abs(activeSpellPreview.aimX) >= 0.12) {
+        facingLeft = activeSpellPreview.aimX < 0;
+      } else if (isManualAiming && Math.abs(this.attackAimX) >= 0.12) {
+        facingLeft = this.attackAimX < 0;
+      } else if ((hasLiveAction || isAttackAnim) && Math.abs(normActDirX) >= 0.14) {
+        facingLeft = normActDirX < 0;
+      }
+
       const actionVisual =
-        !activeMount &&
-        isWeightyMode &&
-        activeCombatAction &&
-        actionNow < activeCombatAction.endsAt
-          ? resolveCombatActionVisual(activeCombatAction, actionNow, 1)
+        !activeMount && isWeightyMode && hasLiveAction && activeCombatAction
+          ? resolveCombatActionVisual(activeCombatAction, actionNow, normActDirX, normActDirY)
           : null;
 
       const walkPoses: CharacterPose[] = ['strideL', 'passL', 'strideR', 'passR'];
@@ -4855,9 +4937,15 @@ export class WorldRenderer {
       } else if (isMoving) {
         pose = walkPoses[walkFrameIdx % walkPoses.length];
       }
+
+      const actionAimDir: AttackAimBucket =
+        !activeMount && (actionVisual !== null || isAttackAnim || isManualAiming || isSpellAiming)
+          ? resolveAttackAimBucket(normActDirX, normActDirY)
+          : 'side';
+
       const equippedLook = isSelf ? equipmentMapToAppearance(this.self.equipment) : p.equipped;
       const cosmeticLook = isSelf ? (this.self.cosmetics ?? p.cosmetics) : p.cosmetics;
-      const sprite = getCharacterSprite(p.classId, pose, equippedLook, cosmeticLook);
+      const sprite = getCharacterSprite(p.classId, pose, equippedLook, cosmeticLook, actionAimDir);
 
       // Grounded soles are locked directly to row 43 inside characterSprites.ts (torso naturally dips 1px on stride & rises on pass!)
       const drawY =
@@ -4998,34 +5086,6 @@ export class WorldRenderer {
           }
         });
       }
-
-      // During an auto-attack swing/shot or active right-stick / ability aim, orient sprite horizontally toward aim even while kiting!
-      const activeSpellPreview = isSelf ? this.spellAimPreview : null;
-      const isManualAiming = isSelf && this.attackAimActive;
-      const isSpellAiming = activeSpellPreview !== null;
-      let facingLeft = isSelf && this.localFacing ? this.localFacing === 'left' : p.dir === 'left';
-      if (activeSpellPreview && Math.abs(activeSpellPreview.aimX) >= 0.12) {
-        facingLeft = activeSpellPreview.aimX < 0;
-      } else if (isManualAiming && Math.abs(this.attackAimX) >= 0.12) {
-        facingLeft = this.attackAimX < 0;
-      } else if (isAttackAnim && Math.abs(p.attackDirX) >= 0.12) {
-        facingLeft = p.attackDirX < 0;
-      }
-
-      const aimX = isSelf
-        ? activeSpellPreview
-          ? activeSpellPreview.aimX
-          : this.attackAimActive
-            ? this.attackAimX
-            : this.localAimX
-        : p.aimX;
-      const aimY = isSelf
-        ? activeSpellPreview
-          ? activeSpellPreview.aimY
-          : this.attackAimActive
-            ? this.attackAimY
-            : this.localAimY
-        : p.aimY;
 
       yItems.push({
         sortY: (vp.y + 0.99) * ts,
@@ -5591,8 +5651,13 @@ export class WorldRenderer {
             }
             ctx.restore();
           } else {
-            const drawFacingLeft = actionVisual?.spinFlip ? !facingLeft : facingLeft;
-            const drawPx = px + (actionVisual ? (facingLeft ? -actionVisual.offX : actionVisual.offX) : 0);
+            const drawFacingLeft =
+              actionAimDir === 'up' || actionAimDir === 'down'
+                ? false
+                : actionVisual?.spinFlip
+                  ? !facingLeft
+                  : facingLeft;
+            const drawPx = px + (actionVisual?.offX ?? 0);
             const spriteX = Math.round(drawPx - (spriteDrawSize - ts) / 2);
             if (drawFacingLeft) {
               ctx.translate(spriteX + spriteDrawSize, heroSpriteTopY);
@@ -5641,11 +5706,11 @@ export class WorldRenderer {
               drawPixelRing(ctx, hcx, py + ts * 0.9, ts * (0.45 + op * 0.6), '#facc15', pxUnit, 0.42, 2);
               drawPixelRing(ctx, hcx, py + ts * 0.9, ts * (0.3 + op * 0.36), '#ffffff', pxUnit, 0.42, 1);
             } else if (actionVisual.overlay === 'focus') {
-              // Converging inward emerald-teal pixel wind lines locking onto the Bowman's arrowhead!
+              // Converging inward emerald-teal pixel wind lines locking onto the Bowman's aimed arrowhead!
               const fade = Math.sin(op * Math.PI);
               ctx.globalAlpha = Math.max(0.2, fade * 0.95);
-              const tipX = hcx + (facingLeft ? -ts * 0.46 : ts * 0.46);
-              const tipY = hcy - ts * 0.04;
+              const tipX = hcx + normActDirX * ts * 0.46;
+              const tipY = hcy + normActDirY * ts * 0.44 - ts * 0.04;
               // Bright emerald-white arrowhead lock-in glint
               const gR = Math.round(ts * (0.14 + fade * 0.1));
               ctx.fillStyle = '#4de3c1';
@@ -5684,8 +5749,8 @@ export class WorldRenderer {
               if (actionVisual.overlay === 'mage_gather') {
                 // Converging spell motes pulling sharply into the Wizard's gathered hands!
                 ctx.globalAlpha = 0.9;
-                const gatherX = hcx + (facingLeft ? -ts * 0.14 : ts * 0.14);
-                const gatherY = hcy - ts * 0.06;
+                const gatherX = hcx + normActDirX * ts * 0.16;
+                const gatherY = hcy + normActDirY * ts * 0.16 - ts * 0.06;
                 for (let k = 0; k < 4; k++) {
                   const ang = op * Math.PI * 5 + (k * Math.PI) / 2;
                   const dist = ts * Math.max(0.08, 0.56 - op * 0.95);
@@ -5697,11 +5762,11 @@ export class WorldRenderer {
                 ctx.fillStyle = '#ffffff';
                 ctx.fillRect(Math.round(gatherX - pxUnit), Math.round(gatherY - pxUnit), pxUnit * 2, pxUnit * 2);
               } else if (actionVisual.overlay === 'mage_release') {
-                // Crisp starburst flare popping straight off the thrust staff / casting hand!
+                // Crisp starburst flare popping straight off the aimed staff crystal / casting hand!
                 const fade = Math.max(0, 1 - Math.max(0, (op - 0.25) / 0.75));
                 ctx.globalAlpha = fade * 0.95;
-                const fxX = Math.round(hcx + (facingLeft ? -ts * 0.54 : ts * 0.54));
-                const fxY = Math.round(hcy - ts * 0.12);
+                const fxX = Math.round(hcx + normActDirX * ts * 0.52);
+                const fxY = Math.round(hcy + normActDirY * ts * 0.46 - ts * 0.08);
                 const burstR = Math.round(ts * (0.14 + (1 - fade) * 0.16));
                 ctx.fillStyle = castPrimary;
                 ctx.fillRect(fxX - burstR, fxY - Math.floor(pxUnit / 2), burstR * 2, pxUnit);
@@ -5869,6 +5934,11 @@ export class WorldRenderer {
         : isWizard
           ? Math.round(py - ts * 0.52)
           : Math.round(py - ts * 0.38);
+      const bowDrawFill = actionVisual?.bowDrawFill;
+      const bowReleaseFlash = actionVisual?.bowReleaseFlash ?? 0;
+      const hasFocusBuff = Boolean(
+        isSelf && this.self.buffs.some((b) => b.id === 'ranger_shadowstep' && b.expiresAt > serverNow)
+      );
       labelDraws.push(() => {
         const barW = Math.round(ts * 0.84);
         const barX = px + (ts - barW) / 2;
@@ -5876,6 +5946,44 @@ export class WorldRenderer {
         ctx.fillRect(barX - 1, barY - 1, barW + 2, 6);
         ctx.fillStyle = isSelf ? '#58c472' : isPartyMate ? '#5ec8f2' : '#d6a24c';
         ctx.fillRect(barX, barY, Math.max(0, barW * (p.hp / Math.max(1, p.maxHp))), 4);
+
+        // Sleek minimal Bowman draw-tension bar directly beneath HP bar (only visible while drawing & releasing!)
+        if (bowDrawFill !== undefined) {
+          const drawBarW = Math.round(barW * 0.88);
+          const drawBarX = Math.round(px + (ts - drawBarW) / 2);
+          const drawBarY = barY + 6;
+          const fillW = Math.max(1, Math.round(drawBarW * Math.min(1, Math.max(0, bowDrawFill))));
+          ctx.save();
+          if (bowReleaseFlash > 0) {
+            ctx.globalAlpha = Math.max(0.15, bowReleaseFlash);
+          }
+          // Warm dark ink frame matching world pixel style
+          ctx.fillStyle = '#1c140f';
+          ctx.fillRect(drawBarX - 1, drawBarY - 1, drawBarW + 2, 5);
+          ctx.fillStyle = 'rgba(28, 20, 15, 0.72)';
+          ctx.fillRect(drawBarX, drawBarY, drawBarW, 3);
+          // Tension ramp: warm amber -> sunlit gold (or emerald-teal under Focus) -> crisp white-gold release flash!
+          const fillColor =
+            bowReleaseFlash > 0
+              ? '#ffffff'
+              : hasFocusBuff
+                ? bowDrawFill >= 0.75
+                  ? '#5eead4'
+                  : '#2dd4bf'
+                : bowDrawFill >= 0.78
+                  ? '#fde047'
+                  : '#e5a93c';
+          ctx.fillStyle = fillColor;
+          ctx.fillRect(drawBarX, drawBarY, fillW, 3);
+          // Crisp gleaming top specular pixel + bright leading tension tip
+          ctx.fillStyle = bowReleaseFlash > 0 ? '#fef08a' : '#fffbeb';
+          ctx.fillRect(drawBarX, drawBarY, fillW, 1);
+          if (bowReleaseFlash === 0 && fillW >= 2) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(drawBarX + fillW - 1, drawBarY, 1, 3);
+          }
+          ctx.restore();
+        }
 
         const nameColor = isSelf ? '#f7e1a0' : isPartyMate ? '#82d7ff' : '#e8dfd0';
         const upgradeSuffix = p.weaponUpgrade > 0 ? ` +${p.weaponUpgrade}` : '';
@@ -6760,7 +6868,9 @@ export class WorldRenderer {
     now: number
   ): void {
     const px = (proj.x + proj.vx * extraSec + 0.5) * ts;
-    const py = (proj.y + proj.vy * extraSec + 0.5) * ts;
+    // Match 1.5x hero torso/bow/staff height (+0.36t, same as Knight slash pivot) so arrows & spells exit right off the weapon!
+    const yOffset = proj.ownerKind === 'player' ? 0.36 : 0.48;
+    const py = (proj.y + proj.vy * extraSec + yOffset) * ts;
     const ang = Math.atan2(proj.vy, proj.vx);
     const scale = ts / 48;
 
