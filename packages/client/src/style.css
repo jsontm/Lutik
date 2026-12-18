@@ -17864,7 +17864,7 @@ button.clog-tile.is-selected {
 }
 
 #game-screen.is-phone-landscape .ability-tree-grid.is-cols-2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 #game-screen.is-phone-landscape .ability-tree-stage {
@@ -17879,6 +17879,16 @@ button.clog-tile.is-selected {
 #game-screen.is-phone-landscape .tree-node-socket.is-mutator {
   width: 42px;
   height: 42px;
+}
+
+#game-screen.is-phone-landscape .ability-tree-grid.is-cols-2 .tree-node-socket {
+  width: 40px;
+  height: 40px;
+}
+
+#game-screen.is-phone-landscape .ability-tree-grid.is-cols-2 .tree-node-socket.is-mutator {
+  width: 38px;
+  height: 38px;
 }
 
 #game-screen.is-phone-landscape .tree-node-socket svg {
@@ -17962,6 +17972,160 @@ button.clog-tile.is-selected {
 #game-screen.is-phone-landscape .ap-stats-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
+}
+
+/* Widescreen 2-Column Character Select on Mobile Landscape (placed after base lobby rules so cascade wins cleanly!) */
+@media (max-height: 500px) and (orientation: landscape) {
+  .auth-screen {
+    align-items: flex-start;
+    padding: calc(6px + var(--safe-top)) calc(10px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(10px + var(--safe-left));
+  }
+
+  .auth-card,
+  .auth-card-wide {
+    max-width: min(824px, calc(100vw - 20px - var(--safe-left) - var(--safe-right)));
+    padding: 8px 12px 10px;
+    gap: 6px;
+  }
+
+  .lobby-music-btn {
+    top: 7px;
+    right: 10px;
+    padding: 4px 8px;
+    font-size: 0.66rem;
+  }
+
+  .auth-header {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    text-align: left;
+    gap: 9px;
+    padding: 0 176px 0 0;
+  }
+
+  .auth-crest {
+    width: 30px;
+    height: 30px;
+    margin: 0;
+    flex-shrink: 0;
+  }
+
+  .auth-header h1 {
+    font-size: 1.15rem;
+    line-height: 1;
+    margin: 0;
+    flex-shrink: 0;
+  }
+
+  .auth-subtitle {
+    font-size: 0.68rem;
+    margin: 0;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .lobby-view {
+    gap: 6px;
+  }
+
+  .account-bar {
+    padding: 5px 10px;
+    gap: 8px;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .account-bar-info {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .account-bar-info strong {
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
+
+  .account-bar-badges {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .account-bar-badges .stat-tag {
+    font-size: 0.64rem;
+    padding: 2px 6px;
+    white-space: nowrap;
+  }
+
+  .account-bar-actions .btn-secondary {
+    height: 28px;
+    padding: 0 8px;
+    font-size: 0.68rem;
+  }
+
+  .character-slots-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .char-slot-card {
+    padding: 6px 8px;
+    gap: 6px;
+    border-radius: 9px;
+  }
+
+  .char-slot-left {
+    gap: 7px;
+  }
+
+  .char-slot-card .class-preview-canvas {
+    width: 36px;
+    height: 36px;
+  }
+
+  .char-slot-num {
+    font-size: 0.62rem;
+    padding: 2px 5px;
+  }
+
+  .char-slot-name {
+    font-size: 0.82rem;
+  }
+
+  .char-slot-sub {
+    font-size: 0.64rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .char-slot-actions {
+    gap: 4px;
+  }
+
+  .btn-play-slot {
+    height: 30px;
+    padding: 0 8px;
+    font-size: 0.68rem;
+  }
+
+  .btn-delete-slot {
+    min-height: 30px;
+    min-width: 28px;
+    padding: 2px 5px;
+    font-size: 0.68rem;
+  }
+
+  .auth-footer {
+    font-size: 0.64rem;
+    padding-top: 0;
+  }
 }
 
 [hidden] {
