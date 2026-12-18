@@ -4752,6 +4752,14 @@ export class WorldRenderer {
       loco.lastY = vp.y;
       loco.moving = isMoving;
 
+      if (isSelf && isMoving && !localStickMoving && !this.attackAimActive && !this.spellAimPreview && frameDist > 0.004) {
+        this.localAimX = frameDx / frameDist;
+        this.localAimY = frameDy / frameDist;
+        if (Math.abs(this.localAimX) >= 0.08) {
+          this.localFacing = this.localAimX < 0 ? 'left' : 'right';
+        }
+      }
+
       const tileUnderfoot = this.getTileAt(vp.x + 0.5, vp.y + 0.92);
       let walkFrameIdx = 0;
 
@@ -4893,9 +4901,21 @@ export class WorldRenderer {
         actionDirX = p.attackDirX;
         actionDirY = p.attackDirY;
       }
+      const fallbackDirX = p.dir === 'left' ? -1 : p.dir === 'right' ? 1 : 0;
+      const fallbackDirY = p.dir === 'up' ? -1 : p.dir === 'down' ? 1 : 0;
       const actionDirLen = Math.hypot(actionDirX, actionDirY);
-      const normActDirX = actionDirLen >= 0.05 ? actionDirX / actionDirLen : p.dir === 'left' ? -1 : 1;
-      const normActDirY = actionDirLen >= 0.05 ? actionDirY / actionDirLen : 0;
+      const normActDirX =
+        actionDirLen >= 0.05
+          ? actionDirX / actionDirLen
+          : isMoving && frameDist > 0.004
+            ? frameDx / frameDist
+            : fallbackDirX;
+      const normActDirY =
+        actionDirLen >= 0.05
+          ? actionDirY / actionDirLen
+          : isMoving && frameDist > 0.004
+            ? frameDy / frameDist
+            : fallbackDirY;
 
       let facingLeft = isSelf && this.localFacing ? this.localFacing === 'left' : p.dir === 'left';
       if (activeSpellPreview && Math.abs(activeSpellPreview.aimX) >= 0.06) {
@@ -4903,6 +4923,8 @@ export class WorldRenderer {
       } else if (isManualAiming && Math.abs(this.attackAimX) >= 0.06) {
         facingLeft = this.attackAimX < 0;
       } else if ((hasLiveAction || isAttackAnim) && Math.abs(normActDirX) >= 0.06) {
+        facingLeft = normActDirX < 0;
+      } else if (Math.abs(normActDirX) >= 0.08) {
         facingLeft = normActDirX < 0;
       }
 
@@ -4927,14 +4949,18 @@ export class WorldRenderer {
         pose = walkPoses[walkFrameIdx % walkPoses.length];
       }
 
-      const actionAimDeg: number | null =
-        !activeMount && (actionVisual !== null || isAttackAnim || isManualAiming || isSpellAiming)
-          ? quantizeAimDeg(normActDirX, normActDirY)
-          : null;
+      const isAimingWeapon =
+        !activeMount && (actionVisual !== null || isAttackAnim || isManualAiming || isSpellAiming);
+      let actionAimDeg: number | null = !activeMount ? quantizeAimDeg(normActDirX, normActDirY) : null;
+      if (!isAimingWeapon && actionAimDeg !== null) {
+        // Snap relaxed North/South strolling cleanly to symmetrical -90/+90 so weapon & shield never swap hands
+        if (actionAimDeg <= -60) actionAimDeg = -90;
+        else if (actionAimDeg >= 60) actionAimDeg = 90;
+      }
 
       const equippedLook = isSelf ? equipmentMapToAppearance(this.self.equipment) : p.equipped;
       const cosmeticLook = isSelf ? (this.self.cosmetics ?? p.cosmetics) : p.cosmetics;
-      const sprite = getCharacterSprite(p.classId, pose, equippedLook, cosmeticLook, actionAimDeg);
+      const sprite = getCharacterSprite(p.classId, pose, equippedLook, cosmeticLook, actionAimDeg, isAimingWeapon);
 
       // Grounded soles are locked directly to row 43 inside characterSprites.ts (torso naturally dips 1px on stride & rises on pass!)
       const drawY =

@@ -84,6 +84,7 @@ interface PoseMetrics {
   isKneel: boolean;
   isLeap: boolean;
   isBackView: boolean;
+  isFrontView?: boolean;
   isTwoHand: boolean;
   armBehind: boolean;
   shieldPos: 'side' | 'front' | 'back';
@@ -621,14 +622,16 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
   }
 }
 
-function getPoseMetrics(pose: CharacterPose, aimDeg: number | null = null): PoseMetrics {
+function getPoseMetrics(pose: CharacterPose, aimDeg: number | null = null, isAimingWeapon = true): PoseMetrics {
   const base = getBasePoseMetrics(pose);
-  if (aimDeg === null || isNonDirectionalSpecialPose(pose)) return base;
+  if (aimDeg === null || isNonDirectionalSpecialPose(pose)) {
+    return { ...base, isFrontView: false };
+  }
 
   const isBackNorth = aimDeg <= -60;
   const isFrontSouth = aimDeg >= 60;
 
-  let weaponAngleDeg = aimDeg;
+  let weaponAngleDeg = base.weaponAngleDeg;
   if (base.isAttackPose) {
     if (isBackNorth || isFrontSouth) {
       if (pose === 'windup_fore' || pose === 'slash_back') {
@@ -656,6 +659,11 @@ function getPoseMetrics(pose: CharacterPose, aimDeg: number | null = null): Pose
     } else {
       weaponAngleDeg = base.weaponAngleDeg + Math.round(aimDeg * 0.5);
     }
+  } else if (isAimingWeapon) {
+    weaponAngleDeg = aimDeg;
+  } else if (isBackNorth || isFrontSouth) {
+    // Relaxed carried melee angle when walking/standing North or South (resting naturally down-right beside the hip!)
+    weaponAngleDeg = isBackNorth ? 74 : 78;
   }
 
   return {
@@ -663,6 +671,7 @@ function getPoseMetrics(pose: CharacterPose, aimDeg: number | null = null): Pose
     shiftX: isBackNorth || isFrontSouth ? 0 : base.shiftX,
     twist: isBackNorth || isFrontSouth ? 0 : base.twist,
     isBackView: isBackNorth,
+    isFrontView: isFrontSouth,
     armBehind: isBackNorth || isFrontSouth ? false : base.armBehind,
     shieldPos: isBackNorth ? 'back' : base.shieldPos,
     weaponAngleDeg
@@ -994,7 +1003,7 @@ function drawArticulatedLeg(
   bootX: number,
   soleY: number,
   isNear: boolean,
-  bootMode: 'flat' | 'pushoff' | 'lifted',
+  bootMode: 'flat' | 'pushoff' | 'lifted' | 'front' | 'back',
   pal: {
     legM: string;
     legH: string;
@@ -1031,15 +1040,15 @@ function drawArticulatedLeg(
     // Crisp dark rear & front rim with rich 3px solid interior fill
     px(ctx, lx, y, seam, 5, 1);
     px(ctx, lx + 1, y, fill, 3, 1);
-    if (hi) {
-      px(ctx, lx + 3, y, hi, 1, 1);
+    if (hi && bootMode !== 'back') {
+      px(ctx, lx + (bootMode === 'front' ? 2 : 3), y, hi, 1, 1);
     } else {
       px(ctx, lx + 1, y, dark, 1, 1);
     }
   }
 
-  // Crisp metallic knee guard highlight on near leg
-  if (isNear && pal.kneeTrim) {
+  // Crisp metallic knee guard highlight on near leg (front/side views only)
+  if (isNear && pal.kneeTrim && bootMode !== 'back') {
     px(ctx, Math.round(kneeX) + 1, yKnee, pal.kneeTrim, 3, 2);
   }
 
@@ -1049,7 +1058,22 @@ function drawArticulatedLeg(
   const bDark = pal.bootD;
   const bootTopY = soleY - 3;
 
-  if (bootMode === 'pushoff') {
+  if (bootMode === 'front') {
+    // Symmetrical South-facing front boot with centered toe cap & grounded flat sole!
+    box(ctx, bootX, bootTopY, 6, 4, bFill, bHi, bDark, o);
+    px(ctx, bootX + 2, bootTopY + 1, bHi, 2, 1);
+    px(ctx, bootX + 1, soleY, bDark, 4, 1);
+    if (pal.bootCuff) {
+      px(ctx, bootX + 1, bootTopY, pal.bootCuff, 4, 1);
+    }
+  } else if (bootMode === 'back') {
+    // Symmetrical North-facing rear boot with dark heel & grounded sole!
+    box(ctx, bootX, bootTopY, 6, 4, bFill, null, bDark, o);
+    px(ctx, bootX + 1, soleY - 1, bDark, 4, 2);
+    if (pal.bootCuff) {
+      px(ctx, bootX + 1, bootTopY, pal.bootCuff, 4, 1);
+    }
+  } else if (bootMode === 'pushoff') {
     // Trailing push-off boot: heel lifts 1px at back while front toe presses firmly down at soleY!
     box(ctx, bootX, bootTopY - 1, 6, 4, bFill, bHi, bDark, o);
     px(ctx, bootX + 4, soleY - 1, bFill, 3, 2);
@@ -1086,9 +1110,10 @@ function drawLegsAndBoots(
   armor: string | undefined,
   boots: string | undefined,
   outline: string,
-  aimDeg: number | null = null
+  aimDeg: number | null = null,
+  isAimingWeapon = true
 ): void {
-  const pm = getPoseMetrics(pose, aimDeg);
+  const pm = getPoseMetrics(pose, aimDeg, isAimingWeapon);
   const hipY = cy + 12;
   const GROUND_SOLE_Y = 43;
 
@@ -1101,8 +1126,14 @@ function drawLegsAndBoots(
     const hemTrim = volcanic ? '#fb923c' : '#f5d269';
     const moteA = volcanic ? '#fb923c' : '#38bdf8';
     const moteB = volcanic ? '#fde047' : '#fef08a';
-    const sw =
-      pose === 'float1' || pose === 'strideR' || pose === 'mage_cast_r' || pose === 'mage_burst_cast'
+    const isCardinalFB = Boolean(pm.isFrontView || pm.isBackView);
+    const sw = isCardinalFB
+      ? pose === 'float1' || pose === 'strideR'
+        ? -1
+        : pose === 'strideL'
+          ? 1
+          : 0
+      : pose === 'float1' || pose === 'strideR' || pose === 'mage_cast_r' || pose === 'mage_burst_cast'
         ? -2
         : pose === 'mage_cast_l' || pose === 'mage_gather'
           ? 2
@@ -1179,6 +1210,41 @@ function drawLegsAndBoots(
 
   const legPal = { legM, legH, legD, legBack, kneeTrim, bootM, bootH, bootD, bootCuff, outline };
 
+  // Dedicated grounded Front (South) & Back (North) walking and combat leg choreography!
+  if (pm.isFrontView || pm.isBackView) {
+    const fbBoot: 'front' | 'back' = pm.isBackView ? 'back' : 'front';
+    if (pm.isLeap) {
+      drawArticulatedLeg(ctx, cx - 6, hipY - 1, cx - 7, hipY + 2, cx - 7, hipY + 6, true, fbBoot, legPal);
+      drawArticulatedLeg(ctx, cx + 1, hipY - 2, cx + 2, hipY + 1, cx + 2, hipY + 5, true, fbBoot, legPal);
+    } else if (pm.isKneel || pm.isDeepPoke || pm.isWideLunge || pm.isCrouch || pose === 'windup_fore') {
+      // Sturdy shoulder-wide braced front/back combat stance with clear depth stagger
+      const stagger = pm.isDeepPoke || pm.isWideLunge ? 1 : 0;
+      drawArticulatedLeg(ctx, cx - 6, hipY, cx - 7, hipY + 3, cx - 7, GROUND_SOLE_Y - stagger, !pm.isBackView, fbBoot, legPal);
+      drawArticulatedLeg(ctx, cx + 1, hipY, cx + 2, hipY + 3, cx + 2, GROUND_SOLE_Y, true, fbBoot, legPal);
+    } else if (pose === 'strideL') {
+      // North/South Walk Frame 1: Left foot plants firmly down, Right boot lifts cleanly 2px!
+      drawArticulatedLeg(ctx, cx - 6, hipY, cx - 6, hipY + 3, cx - 6, GROUND_SOLE_Y, true, fbBoot, legPal);
+      drawArticulatedLeg(ctx, cx + 1, hipY, cx + 1, hipY + 2, cx + 1, GROUND_SOLE_Y - 2, false, fbBoot, legPal);
+    } else if (pose === 'passL' || pose === 'pass') {
+      // North/South Walk Frame 2: Left bears weight flat, Right swings through at -1px!
+      drawArticulatedLeg(ctx, cx - 6, hipY, cx - 6, hipY + 3, cx - 6, GROUND_SOLE_Y, true, fbBoot, legPal);
+      drawArticulatedLeg(ctx, cx + 1, hipY, cx + 1, hipY + 3, cx + 1, GROUND_SOLE_Y - 1, false, fbBoot, legPal);
+    } else if (pose === 'strideR') {
+      // North/South Walk Frame 3: Mirror — Left boot lifts cleanly 2px, Right foot plants firmly down!
+      drawArticulatedLeg(ctx, cx - 6, hipY, cx - 6, hipY + 2, cx - 6, GROUND_SOLE_Y - 2, false, fbBoot, legPal);
+      drawArticulatedLeg(ctx, cx + 1, hipY, cx + 1, hipY + 3, cx + 1, GROUND_SOLE_Y, true, fbBoot, legPal);
+    } else if (pose === 'passR') {
+      // North/South Walk Frame 4: Mirror — Left swings through at -1px, Right bears weight flat!
+      drawArticulatedLeg(ctx, cx - 6, hipY, cx - 6, hipY + 3, cx - 6, GROUND_SOLE_Y - 1, false, fbBoot, legPal);
+      drawArticulatedLeg(ctx, cx + 1, hipY, cx + 1, hipY + 3, cx + 1, GROUND_SOLE_Y, true, fbBoot, legPal);
+    } else {
+      // Standing idle facing straight North or South (symmetrical grounded wide stance!)
+      drawArticulatedLeg(ctx, cx - 6, hipY, cx - 6, hipY + 3, cx - 6, GROUND_SOLE_Y, true, fbBoot, legPal);
+      drawArticulatedLeg(ctx, cx + 1, hipY, cx + 1, hipY + 3, cx + 1, GROUND_SOLE_Y, true, fbBoot, legPal);
+    }
+    return;
+  }
+
   if (pm.isLeap) {
     // Airborne wide tucked knees for Crushing Bonk / Holy Smite leap!
     drawArticulatedLeg(ctx, cx - 6, hipY - 1, cx - 8, hipY + 2, cx - 10, hipY + 7, false, 'lifted', legPal);
@@ -1230,13 +1296,19 @@ function drawBackArm(
   style: ArmorStyle,
   isBowHero: boolean,
   magicColor = '#7dd3fc',
-  aimDeg: number | null = null
+  aimDeg: number | null = null,
+  isAimingWeapon = true
 ): void {
   const o = style.outline;
-  if (isBowHero && (pose === 'bow_draw' || pose === 'bow_release' || pose === 'focus_stance' || aimDeg !== null)) {
+  if (
+    isBowHero &&
+    (pose === 'bow_draw' || pose === 'bow_release' || pose === 'focus_stance' || (isAimingWeapon && aimDeg !== null))
+  ) {
     // Drawn on top after bowstring for unmistakable 360-degree archery silhouette!
     return;
   }
+  const isFrontSouth = aimDeg !== null && aimDeg >= 60;
+  const isCardinalFB = aimDeg !== null && Math.abs(aimDeg) >= 60;
   if (pose === 'bonk_leap') {
     box(ctx, shBX, shY - 6, 4, 7, style.armBack, style.armH, style.armD, o);
     box(ctx, shBX + 1, shY - 10, 5, 5, style.armBack, style.armH, style.armD, o);
@@ -1295,6 +1367,13 @@ function drawBackArm(
     return;
   }
   if (pose === 'mage_cast_l') {
+    if (isFrontSouth) {
+      box(ctx, shBX - 3, shY + 1, 4, 6, style.armM, style.armH, style.armD, o);
+      box(ctx, shBX - 2, shY + 5, 4, 5, style.handM, style.handH, style.handD, o);
+      px(ctx, shBX - 2, shY + 9, magicColor, 4, 4);
+      px(ctx, shBX - 1, shY + 10, '#ffffff', 2, 2);
+      return;
+    }
     // Alternating free-hand spell sling: offhand reaches high & forward firing a spark bolt!
     box(ctx, shBX - 2, shY - 3, 5, 4, style.armM, style.armH, style.armD, o);
     box(ctx, shBX + 1, shY - 6, 5, 4, style.armM, style.armH, style.armD, o);
@@ -1313,6 +1392,13 @@ function drawBackArm(
     return;
   }
   if (pose === 'mage_burst_cast') {
+    if (isFrontSouth) {
+      box(ctx, shBX - 3, shY + 1, 4, 6, style.armM, style.armH, style.armD, o);
+      box(ctx, shBX - 2, shY + 6, 4, 4, style.handM, style.handH, style.handD, o);
+      px(ctx, shBX - 3, shY + 9, magicColor, 5, 5);
+      px(ctx, shBX - 2, shY + 10, '#ffffff', 3, 3);
+      return;
+    }
     // Two-hand spell burst: free hand blasts forward-up with huge glowing arcane/fire flare!
     box(ctx, shBX - 1, shY - 3, 5, 4, style.armM, style.armH, style.armD, o);
     box(ctx, shBX + 3, shY - 5, 6, 4, style.armM, style.armH, style.armD, o);
@@ -1335,6 +1421,15 @@ function drawBackArm(
     return;
   }
 
+  // Symmetrical North/South walking left-arm swing (hangs cleanly outside left hip & bobs vertically opposite left leg!)
+  if (isCardinalFB) {
+    const walkDy = pose === 'strideL' ? 1 : pose === 'strideR' ? -1 : 0;
+    box(ctx, shBX - 3, shY + 1 + walkDy, 4, 6, style.armM, style.armH, style.armD, o);
+    px(ctx, shBX - 2, shY + 5 + walkDy, style.cuff, 2, 1);
+    box(ctx, shBX - 3, shY + 6 + walkDy, 4, 4, style.handM, style.handH, style.handD, o);
+    return;
+  }
+
   // Contralateral walk swing on rear/shield arm (strideL = left leg forward -> back arm back; strideR = right leg forward -> back arm forward!)
   const walkBackShift = pose === 'strideL' ? -2 : pose === 'strideR' ? 2 : 0;
   box(ctx, shBX - 2 + walkBackShift, shY + 2, 4, 6, style.armBack, null, style.armD, o);
@@ -1351,14 +1446,18 @@ function drawFrontWeaponArm(
   swordBob: number,
   aimDeg: number | null = null,
   cx = shFX - 5,
-  cy = shY - 1
+  cy = shY - 1,
+  isAimingWeapon = true
 ): { hx: number; hy: number } {
   const o = style.outline;
 
   // High-contrast 16-way 360-degree archery bow-arm connecting shoulder directly to bow grip!
   if (
     isBowHero &&
-    (pose === 'bow_draw' || pose === 'bow_release' || pose === 'focus_stance' || (aimDeg !== null && !isNonDirectionalSpecialPose(pose)))
+    (pose === 'bow_draw' ||
+      pose === 'bow_release' ||
+      pose === 'focus_stance' ||
+      (isAimingWeapon && aimDeg !== null && !isNonDirectionalSpecialPose(pose)))
   ) {
     const effDeg = aimDeg ?? 0;
     if (effDeg === 0) {
@@ -1377,8 +1476,17 @@ function drawFrontWeaponArm(
     return { hx: bowX, hy: bowY };
   }
 
+  // Relaxed North/South walking & idle right weapon arm (hangs naturally outside right hip, swinging opposite left arm!)
+  if (!isAimingWeapon && aimDeg !== null && Math.abs(aimDeg) >= 60 && !isNonDirectionalSpecialPose(pose)) {
+    const walkDy = pose === 'strideL' ? -1 : pose === 'strideR' ? 1 : 0;
+    box(ctx, shFX - 1, shY + 1 + walkDy, 4, 6, style.armM, style.armH, style.armD, o);
+    px(ctx, shFX, shY + 5 + walkDy, style.cuff, 2, 1);
+    box(ctx, shFX - 1, shY + 6 + walkDy, 4, 4, style.handM, style.handH, style.handD, o);
+    return { hx: shFX + 1, hy: shY + 7 + walkDy };
+  }
+
   // Straight/steep North (back-turned) directional melee & magic arm kinematics!
-  if (aimDeg !== null && aimDeg <= -60 && !isNonDirectionalSpecialPose(pose)) {
+  if (isAimingWeapon && aimDeg !== null && aimDeg <= -60 && !isNonDirectionalSpecialPose(pose)) {
     if (pose === 'windup_fore' || pose === 'slash_back') {
       box(ctx, cx - 7, shY - 4, 5, 5, style.armM, style.armH, style.armD, o);
       box(ctx, cx - 10, shY - 8, 4, 4, style.handM, style.handH, style.handD, o);
@@ -1403,7 +1511,7 @@ function drawFrontWeaponArm(
   }
 
   // Straight/steep South (front-facing) directional melee & magic arm kinematics!
-  if (aimDeg !== null && aimDeg >= 60 && !isNonDirectionalSpecialPose(pose)) {
+  if (isAimingWeapon && aimDeg !== null && aimDeg >= 60 && !isNonDirectionalSpecialPose(pose)) {
     if (pose === 'windup_fore' || pose === 'slash_back') {
       box(ctx, shFX, shY + 2, 5, 5, style.armM, style.armH, style.armD, o);
       box(ctx, shFX + 3, shY + 5, 4, 4, style.handM, style.handH, style.handD, o);
@@ -1555,7 +1663,7 @@ function drawFrontWeaponArm(
   }
 
   // Continuous ready-aim stance while holding manual stick or spell aim (Knight / Mage stay aimed between shots!)
-  if (aimDeg !== null && !isNonDirectionalSpecialPose(pose)) {
+  if (isAimingWeapon && aimDeg !== null && !isNonDirectionalSpecialPose(pose)) {
     box(ctx, shFX, shY + Math.round(diagDy * 0.4), 5, 4, style.armM, style.armH, style.armD, o);
     box(ctx, shFX + 3, shY + 1 + diagDy, 6, 4, style.armM, style.armH, style.armD, o);
     px(ctx, shFX + 6, shY + 2 + diagDy, style.cuff, 1, 2);
@@ -1789,29 +1897,34 @@ function drawHeadAndHelm(
   const hy = cy - 11 + (pose === 'bonk_slam' ? 1 : 0);
   const customStyle = cosmetics?.hairStyle;
   const customColor = cosmetics?.hairColor;
+  const isFront = Boolean(pm.isFrontView);
+  const isBack = pm.isBackView;
 
   // 0. Caldera Obsidian Helm — class-adapted endgame silhouette!
   if (helm && (helm.includes('caldera') || helm.includes('obsidian')) && !customStyle) {
     if (classId === 'wizard') {
       // Pointed Volcanic Archmage Hat with molten gold band & glowing ember eyes!
-      const sway = pose === 'float1' || pose === 'mage_cast_r' || pose === 'mage_burst_cast' ? 1 : pose === 'mage_cast_l' ? -1 : 0;
+      const sway = isFront || isBack ? 0 : pose === 'float1' || pose === 'mage_cast_r' || pose === 'mage_burst_cast' ? 1 : pose === 'mage_cast_l' ? -1 : 0;
       px(ctx, hx + 4 + sway, hy - 5, outline, 4, 4);
       px(ctx, hx + 5 + sway, hy - 4, '#33253b', 2, 3);
       px(ctx, hx + 2, hy - 2, outline, 8, 5);
       px(ctx, hx + 3, hy - 1, '#33253b', 6, 4);
       px(ctx, hx + 4, hy - 1, '#63466e', 3, 3);
       px(ctx, hx + 1, hy + 2, '#fb923c', 10, 2);
-      px(ctx, hx + 5, hy + 1, '#fef08a', 3, 3);
+      if (!isBack) px(ctx, hx + (isFront ? 4 : 5), hy + 1, '#fef08a', 3, 3);
       px(ctx, hx - 2, hy + 4, outline, 16, 3);
       px(ctx, hx - 1, hy + 5, '#c2410c', 14, 1);
-      if (!pm.isBackView) {
-        px(ctx, hx + 3, hy + 6, '#c4926c', 7, 5);
-        px(ctx, hx + 4, hy + 7, '#f2cca8', 6, 3);
-        px(ctx, hx + 5, hy + 7, '#fb923c', 2, 2);
-        px(ctx, hx + 8, hy + 7, '#fb923c', 2, 2);
-        px(ctx, hx + 5, hy + 7, '#fffbeb', 1, 1);
-        px(ctx, hx + 8, hy + 7, '#fffbeb', 1, 1);
-        px(ctx, hx + 4, hy + 10, '#cbd5e1', 6, 2);
+      if (!isBack) {
+        const fx = isFront ? hx + 2 : hx + 3;
+        px(ctx, fx, hy + 6, '#c4926c', isFront ? 8 : 7, 5);
+        px(ctx, fx + 1, hy + 7, '#f2cca8', 6, 3);
+        const eL = isFront ? hx + 3 : hx + 5;
+        const eR = isFront ? hx + 7 : hx + 8;
+        px(ctx, eL, hy + 7, '#fb923c', 2, 2);
+        px(ctx, eR, hy + 7, '#fb923c', 2, 2);
+        px(ctx, eL, hy + 7, '#fffbeb', 1, 1);
+        px(ctx, eR, hy + 7, '#fffbeb', 1, 1);
+        px(ctx, isFront ? hx + 3 : hx + 4, hy + 10, '#cbd5e1', 6, 2);
       } else {
         px(ctx, hx + 2, hy + 7, '#473652', 8, 4);
       }
@@ -1819,23 +1932,28 @@ function drawHeadAndHelm(
     }
     if (classId === 'ranger') {
       // Volcanic Shadow Cowl with crimson-gold trim & focused amber hunter eyes!
-      px(ctx, hx - 3, hy + 3, outline, 4, 5);
-      px(ctx, hx - 2, hy + 4, '#431407', 3, 3);
+      if (!isFront && !isBack) {
+        px(ctx, hx - 3, hy + 3, outline, 4, 5);
+        px(ctx, hx - 2, hy + 4, '#431407', 3, 3);
+      }
       px(ctx, hx + 1, hy, outline, 10, 11);
       px(ctx, hx, hy + 2, outline, 12, 8);
       px(ctx, hx + 1, hy + 1, '#3b2e33', 10, 9);
       px(ctx, hx + 2, hy + 1, '#7c2d12', 8, 2);
       px(ctx, hx + 3, hy + 1, '#fb923c', 4, 1);
-      if (!pm.isBackView) {
-        px(ctx, hx + 3, hy + 3, '#261d21', 8, 6);
-        px(ctx, hx + 4, hy + 4, '#f2cca8', 7, 4);
+      if (!isBack) {
+        px(ctx, isFront ? hx + 2 : hx + 3, hy + 3, '#261d21', 8, 6);
+        px(ctx, isFront ? hx + 2 : hx + 4, hy + 4, '#f2cca8', isFront ? 8 : 7, 4);
         const eyeCol = pose === 'focus_stance' ? '#2dd4bf' : '#f59e0b';
-        px(ctx, hx + 5, hy + 5, eyeCol, 2, 2);
-        px(ctx, hx + 9, hy + 5, eyeCol, 2, 2);
-        px(ctx, hx + 5, hy + 5, '#ffffff', 1, 1);
-        px(ctx, hx + 9, hy + 5, '#ffffff', 1, 1);
+        const eL = isFront ? hx + 3 : hx + 5;
+        const eR = isFront ? hx + 7 : hx + 9;
+        px(ctx, eL, hy + 5, eyeCol, 2, 2);
+        px(ctx, eR, hy + 5, eyeCol, 2, 2);
+        px(ctx, eL, hy + 5, '#ffffff', 1, 1);
+        px(ctx, eR, hy + 5, '#ffffff', 1, 1);
       } else {
         px(ctx, hx + 2, hy + 6, '#1f171a', 8, 4);
+        px(ctx, hx + 4, hy + 6, '#431407', 4, 5);
       }
       return;
     }
@@ -1851,11 +1969,18 @@ function drawHeadAndHelm(
     px(ctx, hx + 1, hy + 1, '#2d2b38', 10, 9);
     px(ctx, hx + 2, hy + 1, '#545066', 5, 3);
     px(ctx, hx + 8, hy + 3, '#17151f', 3, 6);
-    if (!pm.isBackView) {
-      px(ctx, hx + 3, hy + 4, outline, 8, 2);
-      px(ctx, hx + 6, hy + 4, '#fb923c', 2, 3);
-      px(ctx, hx + 4, hy + 4, '#fde047', 2, 1);
-      px(ctx, hx + 9, hy + 4, '#fde047', 1, 1);
+    if (!isBack) {
+      if (isFront) {
+        px(ctx, hx + 2, hy + 4, outline, 8, 2);
+        px(ctx, hx + 5, hy + 4, '#fb923c', 2, 3);
+        px(ctx, hx + 3, hy + 4, '#fde047', 2, 1);
+        px(ctx, hx + 7, hy + 4, '#fde047', 2, 1);
+      } else {
+        px(ctx, hx + 3, hy + 4, outline, 8, 2);
+        px(ctx, hx + 6, hy + 4, '#fb923c', 2, 3);
+        px(ctx, hx + 4, hy + 4, '#fde047', 2, 1);
+        px(ctx, hx + 9, hy + 4, '#fde047', 1, 1);
+      }
     } else {
       px(ctx, hx + 5, hy + 1, '#fb923c', 2, 8);
       px(ctx, hx + 1, hy + 8, '#17151f', 10, 2);
@@ -1865,27 +1990,45 @@ function drawHeadAndHelm(
 
   // 1. Equipped Plumed Steel Greathelm (iron_coif / vanguard_helm)
   if ((helm === 'iron_coif' || helm === 'vanguard_helm') && !customStyle) {
-    // Flowing crimson & gold helm crest plume
-    px(ctx, hx - 2, hy - 2, outline, 8, 3);
-    px(ctx, hx - 1, hy - 1, '#c9382e', 6, 2);
-    px(ctx, hx + 1, hy - 3, outline, 7, 3);
-    px(ctx, hx + 2, hy - 2, '#eab844', 5, 2);
-    px(ctx, hx + 3, hy - 2, '#fffbeb', 3, 1);
+    if (isFront || isBack) {
+      // Centered heroic crimson & gold helm crest crown!
+      px(ctx, hx + 4, hy - 3, outline, 4, 4);
+      px(ctx, hx + 5, hy - 2, '#eab844', 2, 2);
+      px(ctx, hx + 5, hy - 2, '#fffbeb', 1, 1);
+      px(ctx, hx + 4, hy - 1, '#c9382e', 4, 2);
+    } else {
+      // Flowing side-profile crimson & gold helm crest plume
+      px(ctx, hx - 2, hy - 2, outline, 8, 3);
+      px(ctx, hx - 1, hy - 1, '#c9382e', 6, 2);
+      px(ctx, hx + 1, hy - 3, outline, 7, 3);
+      px(ctx, hx + 2, hy - 2, '#eab844', 5, 2);
+      px(ctx, hx + 3, hy - 2, '#fffbeb', 3, 1);
+    }
     // Polished steel dome with internal dark border
     px(ctx, hx + 1, hy, outline, 10, 11);
     px(ctx, hx, hy + 2, outline, 12, 8);
     px(ctx, hx + 1, hy + 1, '#cfd9e8', 10, 9);
     px(ctx, hx + 2, hy + 1, '#f0f6ff', 5, 3);
     px(ctx, hx + 8, hy + 3, '#8a99b3', 3, 6);
-    if (!pm.isBackView) {
-      // Crisp visor slit, central nasal guard & subtle steel eye glint!
-      px(ctx, hx + 3, hy + 4, outline, 8, 2);
-      px(ctx, hx + 6, hy + 4, '#f0f6ff', 2, 3);
-      px(ctx, hx + 4, hy + 4, '#bae6fd', 2, 1);
-      px(ctx, hx + 9, hy + 4, '#bae6fd', 1, 1);
+    if (!isBack) {
+      if (isFront) {
+        // Centered South-facing visor slit, nasal guard & symmetrical steel eye glints!
+        px(ctx, hx + 2, hy + 4, outline, 8, 2);
+        px(ctx, hx + 5, hy + 4, '#f0f6ff', 2, 3);
+        px(ctx, hx + 3, hy + 4, '#bae6fd', 2, 1);
+        px(ctx, hx + 7, hy + 4, '#bae6fd', 2, 1);
+      } else {
+        // Crisp side-profile visor slit, nasal guard & subtle steel eye glint!
+        px(ctx, hx + 3, hy + 4, outline, 8, 2);
+        px(ctx, hx + 6, hy + 4, '#f0f6ff', 2, 3);
+        px(ctx, hx + 4, hy + 4, '#bae6fd', 2, 1);
+        px(ctx, hx + 9, hy + 4, '#bae6fd', 1, 1);
+      }
     } else {
-      // Back-view steel ridge + neck aventail during 360° Cleave spin
-      px(ctx, hx + 5, hy + 1, '#f0f6ff', 2, 8);
+      // Back-view crimson plume cascade + steel ridge + neck aventail!
+      px(ctx, hx + 4, hy + 1, '#c9382e', 4, 4);
+      px(ctx, hx + 5, hy + 1, '#eab844', 2, 3);
+      px(ctx, hx + 5, hy + 5, '#f0f6ff', 2, 4);
       px(ctx, hx + 1, hy + 8, '#6c7a91', 10, 2);
     }
     return;
@@ -1893,25 +2036,28 @@ function drawHeadAndHelm(
 
   // 2. Wizard Iconic Pointed Sapphire Hat (Initiate Robe + no helm/custom hair override)
   if (!helm && !customStyle && !customColor && classId === 'wizard' && armor === 'initiate_robe') {
-    const sway = pose === 'float1' || pose === 'mage_cast_r' || pose === 'mage_burst_cast' ? 1 : pose === 'mage_cast_l' ? -1 : 0;
+    const sway = isFront || isBack ? 0 : pose === 'float1' || pose === 'mage_cast_r' || pose === 'mage_burst_cast' ? 1 : pose === 'mage_cast_l' ? -1 : 0;
     px(ctx, hx + 4 + sway, hy - 5, outline, 4, 4);
     px(ctx, hx + 5 + sway, hy - 4, '#2d62a3', 2, 3);
     px(ctx, hx + 2, hy - 2, outline, 8, 5);
     px(ctx, hx + 3, hy - 1, '#2d62a3', 6, 4);
     px(ctx, hx + 4, hy - 1, '#5596e6', 3, 3);
     px(ctx, hx + 1, hy + 2, '#eab844', 10, 2);
-    px(ctx, hx + 5, hy + 1, '#fffbeb', 3, 3);
+    if (!isBack) px(ctx, hx + (isFront ? 4 : 5), hy + 1, '#fffbeb', 3, 3);
     px(ctx, hx - 2, hy + 4, outline, 16, 3);
     px(ctx, hx - 1, hy + 5, '#5596e6', 14, 1);
-    if (!pm.isBackView) {
-      px(ctx, hx + 3, hy + 6, '#c4926c', 7, 5);
-      px(ctx, hx + 4, hy + 7, '#f2cca8', 6, 3);
-      px(ctx, hx + 5, hy + 7, '#38bdf8', 2, 2);
-      px(ctx, hx + 8, hy + 7, '#38bdf8', 2, 2);
-      px(ctx, hx + 5, hy + 7, '#ffffff', 1, 1);
-      px(ctx, hx + 8, hy + 7, '#ffffff', 1, 1);
-      px(ctx, hx + 4, hy + 10, '#e2e8f0', 6, 2);
-      px(ctx, hx + 5, hy + 11, '#ffffff', 4, 1);
+    if (!isBack) {
+      const fx = isFront ? hx + 2 : hx + 3;
+      px(ctx, fx, hy + 6, '#c4926c', isFront ? 8 : 7, 5);
+      px(ctx, fx + 1, hy + 7, '#f2cca8', 6, 3);
+      const eL = isFront ? hx + 3 : hx + 5;
+      const eR = isFront ? hx + 7 : hx + 8;
+      px(ctx, eL, hy + 7, '#38bdf8', 2, 2);
+      px(ctx, eR, hy + 7, '#38bdf8', 2, 2);
+      px(ctx, eL, hy + 7, '#ffffff', 1, 1);
+      px(ctx, eR, hy + 7, '#ffffff', 1, 1);
+      px(ctx, isFront ? hx + 3 : hx + 4, hy + 10, '#e2e8f0', 6, 2);
+      px(ctx, isFront ? hx + 4 : hx + 5, hy + 11, '#ffffff', 4, 1);
     } else {
       px(ctx, hx + 2, hy + 7, '#cbd5e1', 8, 4);
     }
@@ -1927,26 +2073,32 @@ function drawHeadAndHelm(
     const hoodH = shadeHex(hoodM, 1.32);
     const hoodW = shadeHex(hoodM, 1.55);
     const hoodD = shadeHex(hoodM, 0.68);
-    // Pointed hood tail behind neck
-    px(ctx, hx - 3, hy + 3, outline, 4, 5);
-    px(ctx, hx - 2, hy + 4, hoodD, 3, 3);
+    // Pointed hood tail behind neck (side profile only; centered down back on North view!)
+    if (!isFront && !isBack) {
+      px(ctx, hx - 3, hy + 3, outline, 4, 5);
+      px(ctx, hx - 2, hy + 4, hoodD, 3, 3);
+    }
     // Sculpted hood dome
     px(ctx, hx + 1, hy, outline, 10, 11);
     px(ctx, hx, hy + 2, outline, 12, 8);
     px(ctx, hx + 1, hy + 1, hoodM, 10, 9);
     px(ctx, hx + 2, hy + 1, hoodH, 6, 3);
     px(ctx, hx + 3, hy + 1, hoodW, 3, 1);
-    if (!pm.isBackView) {
-      px(ctx, hx + 3, hy + 3, '#c4926c', 8, 6);
-      px(ctx, hx + 4, hy + 4, '#f2cca8', 7, 5);
-      px(ctx, hx + 5, hy + 4, '#ffe5cc', 4, 3);
+    if (!isBack) {
+      px(ctx, isFront ? hx + 2 : hx + 3, hy + 3, '#c4926c', 8, 6);
+      px(ctx, isFront ? hx + 2 : hx + 4, hy + 4, '#f2cca8', isFront ? 8 : 7, 5);
+      px(ctx, isFront ? hx + 3 : hx + 5, hy + 4, '#ffe5cc', isFront ? 6 : 4, 3);
       const eyeCol = pose === 'focus_stance' ? '#2dd4bf' : '#18141c';
-      px(ctx, hx + 5, hy + 5, eyeCol, 2, 2);
-      px(ctx, hx + 9, hy + 5, eyeCol, 2, 2);
-      px(ctx, hx + 5, hy + 5, '#ffffff', 1, 1);
-      px(ctx, hx + 9, hy + 5, '#ffffff', 1, 1);
+      const eL = isFront ? hx + 3 : hx + 5;
+      const eR = isFront ? hx + 7 : hx + 9;
+      px(ctx, eL, hy + 5, eyeCol, 2, 2);
+      px(ctx, eR, hy + 5, eyeCol, 2, 2);
+      px(ctx, eL, hy + 5, '#ffffff', 1, 1);
+      px(ctx, eR, hy + 5, '#ffffff', 1, 1);
     } else {
       px(ctx, hx + 2, hy + 6, hoodD, 8, 4);
+      px(ctx, hx + 4, hy + 6, outline, 4, 5);
+      px(ctx, hx + 5, hy + 6, hoodD, 2, 4);
     }
     return;
   }
@@ -1980,21 +2132,40 @@ function drawHeadAndHelm(
   px(ctx, hx + 2, hy + 1, hair.hi, 6, 2);
   px(ctx, hx + 9, hy + 3, hair.dark, 2, 4);
 
-  if (!pm.isBackView) {
-    px(ctx, hx + 2, hy + 4, '#c4926c', 9, 6);
-    px(ctx, hx + 3, hy + 5, '#f2cca8', 8, 5);
-    px(ctx, hx + 4, hy + 5, '#ffe5cc', 5, 3);
-    // Hair bangs
-    px(ctx, hx + 2, hy + 4, hair.base, 9, 1);
-    px(ctx, hx + 2, hy + 5, hair.dark, 2, 1);
-    // Expressive eyes
-    const eyeCol = classId === 'wizard' ? '#38bdf8' : '#18141c';
-    px(ctx, hx + 4, hy + 6, eyeCol, 2, 2);
-    px(ctx, hx + 8, hy + 6, eyeCol, 2, 2);
-    px(ctx, hx + 4, hy + 6, '#ffffff', 1, 1);
-    px(ctx, hx + 8, hy + 6, '#ffffff', 1, 1);
-    if (classId === 'wizard' && !customStyle) {
-      px(ctx, hx + 4, hy + 9, '#e2e8f0', 6, 2);
+  if (!isBack) {
+    if (isFront) {
+      px(ctx, hx + 2, hy + 4, '#c4926c', 8, 6);
+      px(ctx, hx + 2, hy + 5, '#f2cca8', 8, 5);
+      px(ctx, hx + 3, hy + 5, '#ffe5cc', 6, 3);
+      // Symmetrical front hair bangs & temple locks
+      px(ctx, hx + 2, hy + 4, hair.base, 8, 1);
+      px(ctx, hx + 1, hy + 4, hair.dark, 1, 3);
+      px(ctx, hx + 10, hy + 4, hair.dark, 1, 3);
+      // Centered expressive front eyes
+      const eyeCol = classId === 'wizard' ? '#38bdf8' : '#18141c';
+      px(ctx, hx + 3, hy + 6, eyeCol, 2, 2);
+      px(ctx, hx + 7, hy + 6, eyeCol, 2, 2);
+      px(ctx, hx + 3, hy + 6, '#ffffff', 1, 1);
+      px(ctx, hx + 7, hy + 6, '#ffffff', 1, 1);
+      if (classId === 'wizard' && !customStyle) {
+        px(ctx, hx + 3, hy + 9, '#e2e8f0', 6, 2);
+      }
+    } else {
+      px(ctx, hx + 2, hy + 4, '#c4926c', 9, 6);
+      px(ctx, hx + 3, hy + 5, '#f2cca8', 8, 5);
+      px(ctx, hx + 4, hy + 5, '#ffe5cc', 5, 3);
+      // Hair bangs
+      px(ctx, hx + 2, hy + 4, hair.base, 9, 1);
+      px(ctx, hx + 2, hy + 5, hair.dark, 2, 1);
+      // Expressive eyes
+      const eyeCol = classId === 'wizard' ? '#38bdf8' : '#18141c';
+      px(ctx, hx + 4, hy + 6, eyeCol, 2, 2);
+      px(ctx, hx + 8, hy + 6, eyeCol, 2, 2);
+      px(ctx, hx + 4, hy + 6, '#ffffff', 1, 1);
+      px(ctx, hx + 8, hy + 6, '#ffffff', 1, 1);
+      if (classId === 'wizard' && !customStyle) {
+        px(ctx, hx + 4, hy + 9, '#e2e8f0', 6, 2);
+      }
     }
   } else {
     px(ctx, hx + 1, hy + 4, hair.base, 10, 6);
@@ -2079,16 +2250,18 @@ function drawOffhandShield(
   }
 
   // Sync shield smoothly with the back arm's walk counter-swing AND sword-swing recoil!
-  const walkBackShift = pose === 'strideL' ? -2 : pose === 'strideR' ? 2 : 0;
-  const swingRecoilShift =
-    pose === 'poke_thrust'
+  const walkBackShift = pm.isFrontView ? 0 : pose === 'strideL' ? -2 : pose === 'strideR' ? 2 : 0;
+  const frontWalkDy = pm.isFrontView ? (pose === 'strideL' ? 1 : pose === 'strideR' ? -1 : 0) : 0;
+  const swingRecoilShift = pm.isFrontView
+    ? 0
+    : pose === 'poke_thrust'
       ? -4
       : pose === 'slash_mid_fore' || pose === 'slash_fore' || pose === 'slash_mid_back' || pose === 'slash_back'
         ? -3
         : 0;
   const isFront = pm.shieldPos === 'front';
-  const sx = cx - 7 + (isFront ? 4 : -1) + (isFront ? 0 : walkBackShift + swingRecoilShift);
-  const sy = cy + 6 - (pose === 'block' ? 2 : 0) + (pose === 'slash_back' ? 1 : 0);
+  const sx = cx - 7 + (isFront ? 4 : pm.isFrontView ? -2 : -1) + (isFront ? 0 : walkBackShift + swingRecoilShift);
+  const sy = cy + 6 + frontWalkDy - (pose === 'block' ? 2 : 0) + (pose === 'slash_back' ? 1 : 0);
 
   if (offhand === 'pot_lid_buckler') {
     const w = isFront ? 10 : 8;
@@ -2293,9 +2466,10 @@ function drawWeapon(
   weapon: string | undefined,
   ring: string | undefined,
   outline: string,
-  aimDeg: number | null = null
+  aimDeg: number | null = null,
+  isAimingWeapon = true
 ): void {
-  const pm = getPoseMetrics(pose, aimDeg);
+  const pm = getPoseMetrics(pose, aimDeg, isAimingWeapon);
 
   // Ring gleam on weapon hand when Lutik Signet Ring is equipped
   if (ring === 'signet_of_lutik' && !pm.isBackView) {
@@ -2354,7 +2528,7 @@ function drawWeapon(
         : weapon === 'sparkler_toy_wand'
           ? { dark: '#b45309', hi: '#fbbf24', rib: '#ec4899', starOut: '#ea580c', starMid: '#fed7aa' }
           : { dark: '#a67542', hi: '#e8c493', rib: '#3b82f6', starOut: '#f59e0b', starMid: '#fef08a' };
-    const rad = ((pm.isAttackPose || aimDeg !== null ? pm.weaponAngleDeg : -72) * Math.PI) / 180;
+    const rad = ((pm.isAttackPose || (isAimingWeapon && aimDeg !== null) ? pm.weaponAngleDeg : -72) * Math.PI) / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
     const len = 11;
@@ -2386,15 +2560,15 @@ function drawWeapon(
           ? { mid: '#92400e', hi: '#d97706', grip: '#15803d', band: '#f59e0b', bandHi: '#fde047', stone: '#e2e8f0' }
           : { mid: '#7c4f28', hi: '#b8824a', grip: '#9a3412', band: '#dc2626', bandHi: '#f87171', stone: '#cbd5e1' };
     const sx = hx;
-    const sy = aimDeg !== null && aimDeg <= -60 ? hy - 1 : aimDeg !== null && aimDeg >= 60 ? hy + 1 : hy - 2;
-    const angDeg = aimDeg ?? 0;
+    const sy = isAimingWeapon && aimDeg !== null && aimDeg <= -60 ? hy - 1 : isAimingWeapon && aimDeg !== null && aimDeg >= 60 ? hy + 1 : hy - 2;
+    const angDeg = isAimingWeapon ? (aimDeg ?? 0) : 0;
     const rad = (angDeg * Math.PI) / 180;
     const ux = Math.cos(rad);
     const uy = Math.sin(rad);
     box(ctx, sx - 1, sy + 2, 4, 5, pal.mid, pal.hi, pal.grip, outline);
     box(ctx, sx - 2, sy - 3, 3, 6, pal.mid, pal.hi, pal.grip, outline);
     box(ctx, sx + 1, sy - 3, 3, 6, pal.mid, pal.hi, pal.grip, outline);
-    if (pose === 'bow_draw' || pose === 'focus_stance' || (aimDeg !== null && pose !== 'bow_release')) {
+    if (pose === 'bow_draw' || pose === 'focus_stance' || (isAimingWeapon && aimDeg !== null && pose !== 'bow_release')) {
       const pull = pose === 'bow_draw' || pose === 'focus_stance' ? 8 : 4;
       const pullX = Math.max(4, Math.min(43, Math.round(sx - ux * pull)));
       const pullY = Math.max(4, Math.min(43, Math.round(sy - uy * pull)));
@@ -2539,7 +2713,13 @@ function drawWeapon(
             : { shaft: '#784c27', shaftHi: '#b37a47', metal: '#eab844', orb: '#38bdf8', orbHi: '#bae6fd', orbDark: '#0284c7' };
 
     const staffAngDeg =
-      pm.isAttackPose || aimDeg !== null ? pm.weaponAngleDeg : pose === 'strideL' ? -80 : pose === 'strideR' ? -90 : -84;
+      pm.isAttackPose || (isAimingWeapon && aimDeg !== null)
+        ? pm.weaponAngleDeg
+        : pose === 'strideL'
+          ? -80
+          : pose === 'strideR'
+            ? -90
+            : -84;
     const rad = (staffAngDeg * Math.PI) / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
@@ -2602,7 +2782,7 @@ function drawWeapon(
             : { limb: '#c27d32', hi: '#f2b866', tip: '#f8fafc', str: '#f8fafc', arrow: '#ffffff', fletch: '#ef4444' };
 
     const isBowAction = pose === 'bow_draw' || pose === 'bow_release' || pose === 'focus_stance';
-    const isBowAiming = isBowAction || pose === 'attack' || aimDeg !== null;
+    const isBowAiming = isBowAction || pose === 'attack' || (isAimingWeapon && aimDeg !== null);
     const effBowDeg = aimDeg ?? 0;
     const orbit = computeBowOrbit(cx, cy, effBowDeg);
     const bowX = isBowAiming ? orbit.bowX : hx + 2;
@@ -2613,7 +2793,7 @@ function drawWeapon(
         ? 1.0
         : pose === 'attack'
           ? 0.85
-          : aimDeg !== null && pose !== 'bow_release'
+          : isAimingWeapon && aimDeg !== null && pose !== 'bow_release'
             ? 0.35
             : 0;
     const glint = pose === 'bow_draw' || pose === 'focus_stance' || pose === 'bow_release';
@@ -2749,11 +2929,16 @@ function drawCapeAndQuiverBehind(
                 : { dark: '#7a1919', mid: '#c4322d', hi: '#f05d54', trim: '#eab844' };
 
     if (pm.isBackView) {
-      // Full dramatic cape sweeping across the hero's back during North attacks & 360° Cleave spin!
+      // Full dramatic cape sweeping across the hero's back during North walking & attacks!
       px(ctx, cx - 8, cy, outline, 16, 15);
       px(ctx, cx - 7, cy + 1, pal.mid, 14, 13);
       px(ctx, cx - 5, cy + 1, pal.hi, 5, 11);
       px(ctx, cx - 7, cy + 13, pal.trim, 14, 1);
+    } else if (pm.isFrontView) {
+      // Symmetrical cape peeking neatly behind both shoulders when facing South!
+      px(ctx, cx - 8, cy + 2, pal.dark, 16, 13);
+      px(ctx, cx - 7, cy + 3, pal.mid, 14, 11);
+      px(ctx, cx - 7, cy + 14, pal.trim, 14, 1);
     } else {
       px(ctx, cx - 8 - fl, cy + 1, pal.dark, 7 + fl, 14);
       px(ctx, cx - 10 - fl, cy + 5, pal.dark, 6 + fl, 10);
@@ -2770,7 +2955,7 @@ function drawCapeAndQuiverBehind(
     }
   }
 
-  // Angled leather arrow quiver with crimson-fletched arrows (on side shoulder OR strapped across back when shooting North!)
+  // Angled leather arrow quiver with crimson-fletched arrows (on side shoulder OR strapped across back when facing North!)
   const isSlingshot = weapon === 'slingshot' || weapon === 'oak_slingshot' || weapon === 'catacomb_slingshot';
   const hasBow = Boolean(weapon && (weapon.includes('bow') || weapon.includes('recurve')));
   if (hasBow || (classId === 'ranger' && !isSlingshot)) {
@@ -2781,11 +2966,12 @@ function drawCapeAndQuiverBehind(
           ? '#fb7185'
           : '#ef4444';
     if (!backPass && !pm.isBackView) {
-      px(ctx, cx - 9, cy - 5, outline, 5, 10);
-      px(ctx, cx - 8, cy - 4, '#855834', 3, 8);
-      px(ctx, cx - 8, cy - 4, '#b37d4f', 1, 7);
-      px(ctx, cx - 9, cy - 7, '#f8fafc', 2, 3);
-      px(ctx, cx - 7, cy - 7, fletchCol, 2, 3);
+      const qx = pm.isFrontView ? cx - 8 : cx - 9;
+      px(ctx, qx, cy - 5, outline, 5, 10);
+      px(ctx, qx + 1, cy - 4, '#855834', 3, 8);
+      px(ctx, qx + 1, cy - 4, '#b37d4f', 1, 7);
+      px(ctx, qx, cy - 7, '#f8fafc', 2, 3);
+      px(ctx, qx + 2, cy - 7, fletchCol, 2, 3);
     } else if (backPass && pm.isBackView) {
       // Strapped neatly across the Bowman's back cloak when facing North!
       px(ctx, cx - 4, cy + 1, outline, 5, 10);
@@ -2798,24 +2984,26 @@ function drawCapeAndQuiverBehind(
 }
 
 const characterSpriteCache = new Map<string, HTMLCanvasElement>();
-const MAX_CHARACTER_CACHE = 3600;
+const MAX_CHARACTER_CACHE = 4200;
 
 export function getCharacterSprite(
   classId: ClassId,
   pose: CharacterPose = 'idle',
   equipped?: EquippedAppearance,
   cosmetics?: CharacterCosmetics,
-  aimDeg: number | null = null
+  aimDeg: number | null = null,
+  isAimingWeapon = true
 ): HTMLCanvasElement {
   const eq = equipped ?? getShowcaseAppearance(classId);
   const effAimDeg: number | null = aimDeg !== null && !isNonDirectionalSpecialPose(pose) ? aimDeg : null;
-  const key = `v10|${classId}|${pose}|${effAimDeg ?? 'none'}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const effAiming = effAimDeg !== null ? isAimingWeapon : false;
+  const key = `v11|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 
   // Match Valenhold's warm dark-brown pixel outline (#1c140f) so heroes blend seamlessly with the world
   const outlineColor = '#1c140f';
-  const pm = getPoseMetrics(pose, effAimDeg);
+  const pm = getPoseMetrics(pose, effAimDeg, effAiming);
   const isMageRobe = isFloatingMageRobe(classId, eq.armor);
   const isBowHero = Boolean(
     (eq.weapon && (eq.weapon.includes('bow') || eq.weapon.includes('recurve'))) ||
@@ -2842,23 +3030,23 @@ export function getCharacterSprite(
     // 1. Cape & Arrow Quiver behind body
     drawCapeAndQuiverBehind(ctx, classId, pose, cx, cy, eq.cape, eq.armor, eq.weapon, cosmetics?.cloakTint, outlineColor, false, effAimDeg);
 
-    // 2. Shield slung on back (for two-handed Bonk / Circle / Back-spin / North attacks)
+    // 2. Shield slung on back (for two-handed Bonk / Circle / Back-spin / North walking & attacks)
     drawOffhandShield(ctx, pose, cx, cy, eq.offhand, outlineColor, true, effAimDeg);
 
     // 3. Back arm behind torso (for walks, sword recoil, and sky-channeling)
     if (!isForegroundMageCastArm) {
-      drawBackArm(ctx, pose, shBX, shY, style, isBowHero, magicColor, effAimDeg);
+      drawBackArm(ctx, pose, shBX, shY, style, isBowHero, magicColor, effAimDeg, effAiming);
     }
 
     // 4. Optional behind-torso weapon arm (for Forehand Wind-Up coil!)
     let hand = { hx: shFX + 7, hy: shY + 5 };
     if (pm.armBehind) {
-      hand = drawFrontWeaponArm(ctx, pose, shFX, shY, style, isBowHero, swordBob, effAimDeg, cx, cy);
-      drawWeapon(ctx, pose, hand.hx, hand.hy, cx, cy, eq.weapon, eq.ring, outlineColor, effAimDeg);
+      hand = drawFrontWeaponArm(ctx, pose, shFX, shY, style, isBowHero, swordBob, effAimDeg, cx, cy, effAiming);
+      drawWeapon(ctx, pose, hand.hx, hand.hy, cx, cy, eq.weapon, eq.ring, outlineColor, effAimDeg, effAiming);
     }
 
     // 5. Defined Articulated Legs & Boots (or floating Mage Robe hem)
-    drawLegsAndBoots(ctx, classId, pose, cx, cy, eq.armor, eq.boots, outlineColor, effAimDeg);
+    drawLegsAndBoots(ctx, classId, pose, cx, cy, eq.armor, eq.boots, outlineColor, effAimDeg, effAiming);
 
     // 6. Sculpted Torso + Belt + Tassets + Amulet
     drawTorso(ctx, classId, pose, cx, cy, eq.armor, eq.amulet, outlineColor, effAimDeg);
@@ -2869,7 +3057,7 @@ export function getCharacterSprite(
     // 8. Defined Head / Helm / Hat / Hood / Hair
     drawHeadAndHelm(ctx, classId, pose, cx, cy, eq.armor, eq.helm, cosmetics, outlineColor, effAimDeg);
 
-    // 9. Back-view Cape, Quiver & Shield during North attacks & 360° Cleave Spin
+    // 9. Back-view Cape, Quiver & Shield during North walking, North attacks & 360° Cleave Spin
     if (pm.isBackView) {
       drawCapeAndQuiverBehind(ctx, classId, pose, cx, cy, eq.cape, eq.armor, eq.weapon, cosmetics?.cloakTint, outlineColor, true, effAimDeg);
       drawOffhandShield(ctx, pose, cx, cy, eq.offhand, outlineColor, true, effAimDeg);
@@ -2880,17 +3068,20 @@ export function getCharacterSprite(
 
     // 10b. Foreground spell-weaving free arm (drawn over chest/shoulder so spell orbs & hand gestures pop!)
     if (isForegroundMageCastArm) {
-      drawBackArm(ctx, pose, shBX, shY, style, isBowHero, magicColor, effAimDeg);
+      drawBackArm(ctx, pose, shBX, shY, style, isBowHero, magicColor, effAimDeg, effAiming);
     }
 
     // 11. Front Weapon Arm + Weapon (emerging naturally beneath front pauldron!)
     if (!pm.armBehind) {
-      hand = drawFrontWeaponArm(ctx, pose, shFX, shY, style, isBowHero, swordBob, effAimDeg, cx, cy);
-      drawWeapon(ctx, pose, hand.hx, hand.hy, cx, cy, eq.weapon, eq.ring, outlineColor, effAimDeg);
+      hand = drawFrontWeaponArm(ctx, pose, shFX, shY, style, isBowHero, swordBob, effAimDeg, cx, cy, effAiming);
+      drawWeapon(ctx, pose, hand.hx, hand.hy, cx, cy, eq.weapon, eq.ring, outlineColor, effAimDeg, effAiming);
     }
 
     // 12. Bowman Foreground Drawing Arm (on top of bowstring so 360° draw, hold & release pop!)
-    if (isBowHero && (pose === 'bow_draw' || pose === 'bow_release' || pose === 'focus_stance' || effAimDeg !== null)) {
+    if (
+      isBowHero &&
+      (pose === 'bow_draw' || pose === 'bow_release' || pose === 'focus_stance' || (effAiming && effAimDeg !== null))
+    ) {
       drawBowDrawingArmForeground(ctx, pose, cx, cy, style, effAimDeg);
     }
 
