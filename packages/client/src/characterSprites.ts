@@ -70,7 +70,11 @@ function computeBowOrbit(cx: number, cy: number, aimDeg: number): { bowX: number
   };
 }
 
-const SPRITE_SIZE = 48;
+export const CHARACTER_SPRITE_BODY_SIZE = 48;
+export const CHARACTER_SPRITE_PAD = 24;
+export const CHARACTER_SPRITE_SIZE = CHARACTER_SPRITE_BODY_SIZE + CHARACTER_SPRITE_PAD * 2;
+const SPRITE_MIN_COORD = -CHARACTER_SPRITE_PAD + 2;
+const SPRITE_MAX_COORD = CHARACTER_SPRITE_BODY_SIZE + CHARACTER_SPRITE_PAD - 3;
 
 interface PoseMetrics {
   dip: number;
@@ -1717,8 +1721,8 @@ function drawBowDrawingArmForeground(
   const isFullDraw = pose === 'bow_draw' || pose === 'focus_stance';
   const isRelease = pose === 'bow_release';
   const pullDist = isFullDraw ? 11 : isRelease ? 15 : 5;
-  const handX = Math.max(7, Math.min(40, Math.round(bowX - ux * pullDist)));
-  const handY = Math.max(7, Math.min(39, Math.round(bowY - uy * pullDist)));
+  const handX = Math.max(SPRITE_MIN_COORD + 2, Math.min(SPRITE_MAX_COORD - 2, Math.round(bowX - ux * pullDist)));
+  const handY = Math.max(SPRITE_MIN_COORD + 2, Math.min(SPRITE_MAX_COORD - 2, Math.round(bowY - uy * pullDist)));
   const midX = Math.round((shX + handX) * 0.5);
   const midY = Math.round((shY + handY) * 0.5);
 
@@ -2385,7 +2389,7 @@ function drawRecurveBow(
   const uy = Math.sin(rad);
   const perpX = -uy;
   const perpY = ux;
-  const clampPx = (v: number) => Math.max(2, Math.min(45, Math.round(v)));
+  const clampPx = (v: number) => Math.max(SPRITE_MIN_COORD, Math.min(SPRITE_MAX_COORD, Math.round(v)));
 
   const flex = drawAmt * 3;
   const halfSpan = 10 - drawAmt;
@@ -2443,8 +2447,8 @@ function drawRecurveBow(
     px(ctx, tipX - 1, tipY - 1, headCol, 3, 3);
     px(ctx, clampPx(tipX + ux * 1.5), clampPx(tipY + uy * 1.5), '#ffffff', 1, 1);
     if (glint) {
-      px(ctx, Math.max(2, tipX - 2), tipY, '#ffffff', 5, 1);
-      px(ctx, tipX, Math.max(2, tipY - 2), '#ffffff', 1, 5);
+      px(ctx, tipX - 2, tipY, '#ffffff', 5, 1);
+      px(ctx, tipX, tipY - 2, '#ffffff', 1, 5);
     }
   } else {
     // Twang pixel flash on bow release
@@ -2493,7 +2497,7 @@ function drawWeapon(
     const sin = Math.sin(rad);
     const perpX = -sin;
     const perpY = cos;
-    const len = aimDeg !== null && Math.abs(aimDeg) >= 60 ? 12 : 15;
+    const len = 15;
     for (const [ox, oy] of [
       [-1, 0],
       [1, 0],
@@ -2513,8 +2517,8 @@ function drawWeapon(
     );
     px(ctx, Math.round(hx - cos), Math.round(hy - sin), pal.wrap, 2, 2);
     // Crisp leaf cluster near branch tip!
-    const lx = Math.max(3, Math.min(43, Math.round(hx + cos * (len - 2))));
-    const ly = Math.max(3, Math.min(43, Math.round(hy + sin * (len - 2))));
+    const lx = Math.round(hx + cos * (len - 2));
+    const ly = Math.round(hy + sin * (len - 2));
     px(ctx, lx - 1, ly - 2, pal.leaf, 4, 3);
     px(ctx, lx, ly - 2, pal.leafHi, 2, 1);
     return;
@@ -2543,8 +2547,8 @@ function drawWeapon(
     pxLine(ctx, hx - cos * 2, hy - sin * 2, hx + cos * len, hy + sin * len, pal.dark);
     pxLine(ctx, hx, hy, hx + cos * (len - 1), hy + sin * (len - 1), pal.hi);
     px(ctx, hx, hy, pal.rib, 2, 2);
-    const sx = Math.max(4, Math.min(43, Math.round(hx + cos * (len + 1))));
-    const sy = Math.max(4, Math.min(43, Math.round(hy + sin * (len + 1))));
+    const sx = Math.round(hx + cos * (len + 1));
+    const sy = Math.round(hy + sin * (len + 1));
     px(ctx, sx - 2, sy - 2, pal.starOut, 5, 5);
     px(ctx, sx - 1, sy - 1, pal.starMid, 3, 3);
     px(ctx, sx, sy, '#ffffff', 1, 1);
@@ -2570,8 +2574,8 @@ function drawWeapon(
     box(ctx, sx + 1, sy - 3, 3, 6, pal.mid, pal.hi, pal.grip, outline);
     if (pose === 'bow_draw' || pose === 'focus_stance' || (isAimingWeapon && aimDeg !== null && pose !== 'bow_release')) {
       const pull = pose === 'bow_draw' || pose === 'focus_stance' ? 8 : 4;
-      const pullX = Math.max(4, Math.min(43, Math.round(sx - ux * pull)));
-      const pullY = Math.max(4, Math.min(43, Math.round(sy - uy * pull)));
+      const pullX = Math.round(sx - ux * pull);
+      const pullY = Math.round(sy - uy * pull);
       pxLine(ctx, sx - 1, sy - 1, pullX, pullY, pal.band);
       pxLine(ctx, sx + 2, sy - 1, pullX, pullY + 1, pal.bandHi);
       box(ctx, pullX - 2, pullY - 2, 4, 4, pal.stone, '#ffffff', '#64748b', outline);
@@ -2642,8 +2646,7 @@ function drawWeapon(
       px(ctx, cx - 4, cy + 23, '#fef08a', 9, 2);
       px(ctx, cx - 2, cy + 23, '#ffffff', 5, 1);
     } else {
-      const baseLen = weapon === 'iron_runeblade' ? 16 : 18;
-      const bladeLen = aimDeg !== null && Math.abs(aimDeg) >= 60 ? 13 : baseLen;
+      const bladeLen = weapon === 'iron_runeblade' ? 16 : 18;
       drawSwordBlade(ctx, hx, hy, pm.weaponAngleDeg, pal, outline, pm.weaponGlint, bladeLen);
     }
     return;
@@ -2683,8 +2686,8 @@ function drawWeapon(
       px(ctx, headX - 1, headY - 1, pal.gem, 2, 2);
     }
     if (pm.weaponGlint) {
-      const gx = Math.max(4, Math.min(43, Math.round(baseHx + cos * (len + 1))));
-      const gy = Math.max(4, Math.min(43, Math.round(baseHy + sin * (len + 1))));
+      const gx = Math.round(baseHx + cos * (len + 1));
+      const gy = Math.round(baseHy + sin * (len + 1));
       px(ctx, gx - 3, gy, '#ffffff', 7, 1);
       px(ctx, gx, gy - 3, '#ffffff', 1, 7);
       px(ctx, gx - 1, gy - 1, '#fde047', 3, 3);
@@ -2725,10 +2728,10 @@ function drawWeapon(
     const sin = Math.sin(rad);
     const perpX = -sin;
     const perpY = cos;
-    const botX = Math.max(4, Math.min(43, Math.round(hx - cos * 9)));
-    const botY = Math.max(4, Math.min(43, Math.round(hy - sin * 9)));
-    const tipX = Math.max(5, Math.min(42, Math.round(hx + cos * 11)));
-    const tipY = Math.max(5, Math.min(42, Math.round(hy + sin * 11)));
+    const botX = Math.round(hx - cos * 9);
+    const botY = Math.round(hy - sin * 9);
+    const tipX = Math.round(hx + cos * 11);
+    const tipY = Math.round(hy + sin * 11);
 
     for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
       pxLine(ctx, botX + ox, botY + oy, tipX + ox, tipY + oy, outline);
@@ -2757,8 +2760,8 @@ function drawWeapon(
       pose === 'attack'
     ) {
       const flareR = pose === 'mage_burst_cast' || pose === 'mage_channel' ? 5 : 4;
-      px(ctx, Math.max(2, tipX - flareR), tipY, pal.orbHi, Math.min(45 - Math.max(2, tipX - flareR), flareR * 2 + 1), 1);
-      px(ctx, tipX, Math.max(2, tipY - flareR), pal.orbHi, 1, Math.min(45 - Math.max(2, tipY - flareR), flareR * 2 + 1));
+      px(ctx, tipX - flareR, tipY, pal.orbHi, flareR * 2 + 1, 1);
+      px(ctx, tipX, tipY - flareR, pal.orbHi, 1, flareR * 2 + 1);
       px(ctx, tipX - 1, tipY - 1, '#ffffff', 3, 3);
     }
     return;
@@ -2819,15 +2822,15 @@ function drawWeapon(
             : weapon === 'riverwood_rod'
               ? { shaft: '#6e4526', hi: '#c48a47', reel: '#e2e8f0', line: '#e0f2fe', bobber: '#fb7185' }
               : { shaft: '#7c4f28', hi: '#b8824a', reel: '#d9a441', line: '#e2e8f0', bobber: '#ef4444' };
-    const tipX = pm.isAttackPose ? Math.min(45, hx + 14) : Math.min(44, hx + 7);
-    const tipY = pm.isAttackPose ? hy - 1 : Math.max(4, hy - 19);
+    const tipX = pm.isAttackPose ? hx + 14 : hx + 7;
+    const tipY = pm.isAttackPose ? hy - 1 : hy - 19;
     pxLine(ctx, hx - 1, hy + 1, tipX - 1, tipY + 1, outline);
     pxLine(ctx, hx, hy, tipX, tipY, pal.shaft);
     pxLine(ctx, hx, hy - 1, tipX, tipY - 1, pal.hi);
     px(ctx, hx + 1, hy, pal.reel, 3, 3);
-    pxLine(ctx, tipX, tipY, tipX, Math.min(42, tipY + 13), pal.line);
-    px(ctx, tipX - 1, Math.min(42, tipY + 12), pal.bobber, 3, 3);
-    px(ctx, tipX - 1, Math.min(42, tipY + 11), '#ffffff', 2, 1);
+    pxLine(ctx, tipX, tipY, tipX, tipY + 13, pal.line);
+    px(ctx, tipX - 1, tipY + 12, pal.bobber, 3, 3);
+    px(ctx, tipX - 1, tipY + 11, '#ffffff', 2, 1);
     return;
   }
 
@@ -2984,9 +2987,14 @@ function drawCapeAndQuiverBehind(
 }
 
 const characterSpriteCache = new Map<string, HTMLCanvasElement>();
+const characterPortraitCache = new Map<string, HTMLCanvasElement>();
 const MAX_CHARACTER_CACHE = 4200;
 
-export function getCharacterSprite(
+/**
+ * Renders the hero on a padded 96x96 canvas (48x48 body box + 24px margin on all four sides)
+ * so extended greatswords, thrusts, overhead leaps, bows, and staves NEVER get clipped on any frame.
+ */
+export function getFullCharacterSprite(
   classId: ClassId,
   pose: CharacterPose = 'idle',
   equipped?: EquippedAppearance,
@@ -2997,7 +3005,7 @@ export function getCharacterSprite(
   const eq = equipped ?? getShowcaseAppearance(classId);
   const effAimDeg: number | null = aimDeg !== null && !isNonDirectionalSpecialPose(pose) ? aimDeg : null;
   const effAiming = effAimDeg !== null ? isAimingWeapon : false;
-  const key = `v11|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v12|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 
@@ -3019,7 +3027,10 @@ export function getCharacterSprite(
   const isForegroundMageCastArm =
     !pm.isBackView && (pose === 'mage_gather' || pose === 'mage_cast_l' || pose === 'mage_burst_cast');
 
-  const canvas = makeCanvas(SPRITE_SIZE, SPRITE_SIZE, (ctx) => {
+  const canvas = makeCanvas(CHARACTER_SPRITE_SIZE, CHARACTER_SPRITE_SIZE, (ctx) => {
+    ctx.save();
+    ctx.translate(CHARACTER_SPRITE_PAD, CHARACTER_SPRITE_PAD);
+
     const cx = 23 + pm.shiftX;
     const cy = (isMageRobe ? 20 : 21) + pm.dip;
     const shFX = cx + 5 + (pm.twist > 0 ? 1 : 0);
@@ -3087,6 +3098,8 @@ export function getCharacterSprite(
 
     // 13. Front Pauldron capping the weapon shoulder cleanly!
     drawPauldron(ctx, shFX - 2, shY - 2, style, true);
+
+    ctx.restore();
   });
 
   const outlined = applyPixelOutline(canvas, outlineColor);
@@ -3096,4 +3109,44 @@ export function getCharacterSprite(
   }
   characterSpriteCache.set(key, outlined);
   return outlined;
+}
+
+/**
+ * Returns the standard 48x48 cropped center sprite for static UI cards, cutscenes, and town guards.
+ */
+export function getCharacterSprite(
+  classId: ClassId,
+  pose: CharacterPose = 'idle',
+  equipped?: EquippedAppearance,
+  cosmetics?: CharacterCosmetics,
+  aimDeg: number | null = null,
+  isAimingWeapon = true
+): HTMLCanvasElement {
+  const eq = equipped ?? getShowcaseAppearance(classId);
+  const effAimDeg: number | null = aimDeg !== null && !isNonDirectionalSpecialPose(pose) ? aimDeg : null;
+  const effAiming = effAimDeg !== null ? isAimingWeapon : false;
+  const key = `v12c|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const cached = characterPortraitCache.get(key);
+  if (cached) return cached;
+
+  const full = getFullCharacterSprite(classId, pose, equipped, cosmetics, aimDeg, isAimingWeapon);
+  const cropped = makeCanvas(CHARACTER_SPRITE_BODY_SIZE, CHARACTER_SPRITE_BODY_SIZE, (ctx) => {
+    ctx.drawImage(
+      full,
+      CHARACTER_SPRITE_PAD,
+      CHARACTER_SPRITE_PAD,
+      CHARACTER_SPRITE_BODY_SIZE,
+      CHARACTER_SPRITE_BODY_SIZE,
+      0,
+      0,
+      CHARACTER_SPRITE_BODY_SIZE,
+      CHARACTER_SPRITE_BODY_SIZE
+    );
+  });
+  if (characterPortraitCache.size >= 1600) {
+    const oldest = characterPortraitCache.keys().next().value;
+    if (oldest) characterPortraitCache.delete(oldest);
+  }
+  characterPortraitCache.set(key, cropped);
+  return cropped;
 }

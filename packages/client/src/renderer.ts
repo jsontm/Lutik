@@ -47,8 +47,11 @@ import {
 } from '@lutik/shared';
 import { audio } from './audio';
 import {
+  CHARACTER_SPRITE_BODY_SIZE,
+  CHARACTER_SPRITE_PAD,
   equipmentMapToAppearance,
   getCharacterSprite,
+  getFullCharacterSprite,
   quantizeAimDeg,
   type CharacterPose
 } from './characterSprites';
@@ -4960,7 +4963,7 @@ export class WorldRenderer {
 
       const equippedLook = isSelf ? equipmentMapToAppearance(this.self.equipment) : p.equipped;
       const cosmeticLook = isSelf ? (this.self.cosmetics ?? p.cosmetics) : p.cosmetics;
-      const sprite = getCharacterSprite(p.classId, pose, equippedLook, cosmeticLook, actionAimDeg, isAimingWeapon);
+      const sprite = getFullCharacterSprite(p.classId, pose, equippedLook, cosmeticLook, actionAimDeg, isAimingWeapon);
 
       // Grounded soles are locked directly to row 43 inside characterSprites.ts (torso naturally dips 1px on stride & rises on pass!)
       const drawY =
@@ -5622,35 +5625,19 @@ export class WorldRenderer {
             // 1. Ground shadow sized to the mount
             this.drawShadow(ctx, px + ts / 2, py + ts * 0.96, ts * 0.46);
 
-            // 2. Draw seated hero behind the mount so hips & boots tuck naturally into the saddle
+            // 2. Draw seated hero behind the mount so hips & boots tuck naturally into the saddle (with full unclipped weapon headroom!)
+            const riderPadPx = Math.round(riderSize * (CHARACTER_SPRITE_PAD / CHARACTER_SPRITE_BODY_SIZE));
+            const riderFullW = riderSize + riderPadPx * 2;
+            const riderSrcH = Math.round(CHARACTER_SPRITE_PAD + CHARACTER_SPRITE_BODY_SIZE * riderCropFrac);
+            const riderFullH = riderPadPx + riderDrawH;
             ctx.save();
             ctx.imageSmoothingEnabled = false;
             if (facingLeft) {
-              ctx.translate(riderX + riderSize, riderY);
+              ctx.translate(riderX + riderSize + riderPadPx, riderY - riderPadPx);
               ctx.scale(-1, 1);
-              ctx.drawImage(
-                sprite,
-                0,
-                0,
-                sprite.width,
-                Math.round(sprite.height * riderCropFrac),
-                0,
-                0,
-                riderSize,
-                riderDrawH
-              );
+              ctx.drawImage(sprite, 0, 0, sprite.width, riderSrcH, 0, 0, riderFullW, riderFullH);
             } else {
-              ctx.drawImage(
-                sprite,
-                0,
-                0,
-                sprite.width,
-                Math.round(sprite.height * riderCropFrac),
-                riderX,
-                riderY,
-                riderSize,
-                riderDrawH
-              );
+              ctx.drawImage(sprite, 0, 0, sprite.width, riderSrcH, riderX - riderPadPx, riderY - riderPadPx, riderFullW, riderFullH);
             }
             ctx.restore();
 
@@ -5674,12 +5661,14 @@ export class WorldRenderer {
                   : facingLeft;
             const drawPx = px + (actionVisual?.offX ?? 0);
             const spriteX = Math.round(drawPx - (spriteDrawSize - ts) / 2);
+            const padPx = Math.round(spriteDrawSize * (CHARACTER_SPRITE_PAD / CHARACTER_SPRITE_BODY_SIZE));
+            const fullDrawSize = spriteDrawSize + padPx * 2;
             if (drawFacingLeft) {
-              ctx.translate(spriteX + spriteDrawSize, heroSpriteTopY);
+              ctx.translate(spriteX + spriteDrawSize + padPx, heroSpriteTopY - padPx);
               ctx.scale(-1, 1);
-              ctx.drawImage(sprite, 0, 0, spriteDrawSize, spriteDrawSize);
+              ctx.drawImage(sprite, 0, 0, fullDrawSize, fullDrawSize);
             } else {
-              ctx.drawImage(sprite, spriteX, heroSpriteTopY, spriteDrawSize, spriteDrawSize);
+              ctx.drawImage(sprite, spriteX - padPx, heroSpriteTopY - padPx, fullDrawSize, fullDrawSize);
             }
           }
           ctx.restore();

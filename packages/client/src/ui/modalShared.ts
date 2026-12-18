@@ -187,7 +187,13 @@ import {
   type UpgradeResult,
   type WorldBossStatus
 } from '@lutik/shared';
-import { equipmentMapToAppearance, getCharacterSprite, type CharacterPose } from '../characterSprites';
+import {
+  CHARACTER_SPRITE_BODY_SIZE,
+  CHARACTER_SPRITE_PAD,
+  equipmentMapToAppearance,
+  getFullCharacterSprite,
+  type CharacterPose
+} from '../characterSprites';
 import { getItemSpriteDataUrl } from '../itemSprites';
 import { getEmoteSpriteDataUrl, getMountSpriteDataUrl } from '../mountSprites';
 import { getPetSpriteDataUrl } from '../petSprites';
@@ -1017,8 +1023,10 @@ export function drawPaperDoll(canvas: HTMLCanvasElement, player: PlayerState): v
   ctx.stroke();
 
   const equipped = equipmentMapToAppearance(player.equipment);
-  const sprite = getCharacterSprite(player.classId, paperDollState.pose, equipped, player.cosmetics);
+  const sprite = getFullCharacterSprite(player.classId, paperDollState.pose, equipped, player.cosmetics);
   const drawSize = Math.round(w * 0.78);
+  const padPx = Math.round(drawSize * (CHARACTER_SPRITE_PAD / CHARACTER_SPRITE_BODY_SIZE));
+  const fullDrawSize = drawSize + padPx * 2;
   const dx = Math.round((w - drawSize) / 2);
   const dy = Math.round(h * 0.86 - drawSize + 4);
 
@@ -1028,7 +1036,7 @@ export function drawPaperDoll(canvas: HTMLCanvasElement, player: PlayerState): v
     ctx.translate(w, 0);
     ctx.scale(-1, 1);
   }
-  ctx.drawImage(sprite, dx, dy, drawSize, drawSize);
+  ctx.drawImage(sprite, dx - padPx, dy - padPx, fullDrawSize, fullDrawSize);
   ctx.restore();
 }
 
