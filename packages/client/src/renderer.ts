@@ -5932,13 +5932,15 @@ export class WorldRenderer {
       const barY = activeMount
         ? Math.round(py - (mountSeatRow < 0.35 ? 30 : 24))
         : isWizard
-          ? Math.round(py - ts * 0.52)
-          : Math.round(py - ts * 0.38);
+          ? Math.round(py - ts * 0.54)
+          : Math.round(py - ts * 0.45);
       const bowDrawFill = actionVisual?.bowDrawFill;
       const bowReleaseFlash = actionVisual?.bowReleaseFlash ?? 0;
       const hasFocusBuff = Boolean(
         isSelf && this.self.buffs.some((b) => b.id === 'ranger_shadowstep' && b.expiresAt > serverNow)
       );
+      const reserveDrawSlot = p.classId === 'ranger' && isWeightyMode && !activeMount;
+      const nameLabelY = reserveDrawSlot ? barY - 11 : barY - 5;
       labelDraws.push(() => {
         const barW = Math.round(ts * 0.84);
         const barX = px + (ts - barW) / 2;
@@ -5947,11 +5949,11 @@ export class WorldRenderer {
         ctx.fillStyle = isSelf ? '#58c472' : isPartyMate ? '#5ec8f2' : '#d6a24c';
         ctx.fillRect(barX, barY, Math.max(0, barW * (p.hp / Math.max(1, p.maxHp))), 4);
 
-        // Sleek minimal Bowman draw-tension bar directly beneath HP bar (only visible while drawing & releasing!)
+        // Sleek minimal Bowman draw-tension bar right above the HP bar (zero overlap with raised North bow!)
         if (bowDrawFill !== undefined) {
-          const drawBarW = Math.round(barW * 0.88);
+          const drawBarW = Math.round(barW * 0.9);
           const drawBarX = Math.round(px + (ts - drawBarW) / 2);
-          const drawBarY = barY + 6;
+          const drawBarY = barY - 6;
           const fillW = Math.max(1, Math.round(drawBarW * Math.min(1, Math.max(0, bowDrawFill))));
           ctx.save();
           if (bowReleaseFlash > 0) {
@@ -5960,7 +5962,7 @@ export class WorldRenderer {
           // Warm dark ink frame matching world pixel style
           ctx.fillStyle = '#1c140f';
           ctx.fillRect(drawBarX - 1, drawBarY - 1, drawBarW + 2, 5);
-          ctx.fillStyle = 'rgba(28, 20, 15, 0.72)';
+          ctx.fillStyle = 'rgba(28, 20, 15, 0.78)';
           ctx.fillRect(drawBarX, drawBarY, drawBarW, 3);
           // Tension ramp: warm amber -> sunlit gold (or emerald-teal under Focus) -> crisp white-gold release flash!
           const fillColor =
@@ -5992,11 +5994,11 @@ export class WorldRenderer {
           ctx,
           `${p.name} [${p.level}]${upgradeSuffix}`,
           px + ts / 2,
-          barY - 5,
+          nameLabelY,
           isDuelOpp ? '#fb923c' : nameColor,
           isDuelOpp ? getPixelIconCanvas('sword_cross') : null
         );
-        let topLabelY = barY - 19;
+        let topLabelY = nameLabelY - 14;
         if (p.guildTag) {
           this.drawWorldLabel(ctx, `<${p.guildTag}>`, px + ts / 2, topLabelY, p.guildColor ?? '#f59e0b');
           topLabelY -= 13;
