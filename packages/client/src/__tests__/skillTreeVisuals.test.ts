@@ -28,7 +28,7 @@ describe('Ability Tree visual emblems, Main Attacks, short-name parity & exact L
 
   it('gives every spell and branch the exact unified short name across HUD, tooltips, and trees', () => {
     const allSpells = Object.values(SPELLS);
-    expect(allSpells.length).toBe(42);
+    expect(allSpells.length).toBe(44);
     for (const sp of allSpells) {
       const vis = getAbilityVisual(sp.id);
       expect(vis).not.toBeNull();

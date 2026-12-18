@@ -372,7 +372,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       actionBars: [
         ['knight_radiant_cleave', 'knight_aegis_strike', 'knight_shield_block'],
         ['knight_sanctuary_mend', 'knight_mystic_taunt', 'beginner_wild_swing'],
-        ['beginner_nimble_step', 'beginner_quick_patch', '']
+        ['knight_lance_flurry', 'knight_crushing_breaker', 'beginner_nimble_step']
       ]
     }),
     buildShowcaseHero({

@@ -470,6 +470,7 @@ export interface SpellDef {
   invulnDurationMs?: number;
   cleansesDebuffs?: boolean;
   blockDurationMs?: number;
+  isSpammable?: boolean;
 }
 
 export interface BasicAttackDef {
@@ -722,6 +723,13 @@ export type CombatActionKind =
   | 'swipe_l'
   | 'swipe_r'
   | 'poke'
+  | 'paladin_cut'
+  | 'paladin_shield_bash'
+  | 'paladin_sun_chop'
+  | 'zerk_wide_rip'
+  | 'zerk_heavy_chop'
+  | 'lance_flurry'
+  | 'crushing_breaker'
   | 'bash'
   | 'bash_spin'
   | 'bonk'

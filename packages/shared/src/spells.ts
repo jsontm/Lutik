@@ -235,6 +235,49 @@ export const SPELLS: Record<string, SpellDef> = {
       critBonus: 8
     }
   },
+  knight_lance_flurry: {
+    id: 'knight_lance_flurry',
+    classId: 'knight',
+    jobTier: 1,
+    name: 'Flurry',
+    unlockLevel: 12,
+    mpCost: 0,
+    cooldownMs: 360,
+    range: 2.9,
+    aoeRadius: 0,
+    hitShape: 'line',
+    lineWidth: 0.95,
+    powerMultiplier: 0.92,
+    critBonus: 8,
+    kind: 'aimed_aoe',
+    isSpammable: true,
+    description:
+      'Spammable (0 MP): Rapid piercing spear-jabs in a narrow straight line (92% ATK, +8% Crit) that keep foes pushed back. Can replace your Main Attack!',
+    color: '#93c5fd',
+    icon: 'sword',
+    pierce: true
+  },
+  knight_crushing_breaker: {
+    id: 'knight_crushing_breaker',
+    classId: 'knight',
+    jobTier: 1,
+    name: 'Breaker',
+    unlockLevel: 15,
+    mpCost: 4,
+    cooldownMs: 640,
+    range: 2.7,
+    aoeRadius: 2.7,
+    hitShape: 'cone',
+    coneAngleDeg: 105,
+    powerMultiplier: 1.55,
+    critBonus: 14,
+    kind: 'aimed_aoe',
+    isSpammable: true,
+    description:
+      'Spammable (4 MP): Heavy overhead ground-shattering slam in a 105° frontal cone (155% ATK, +14% Crit) that staggers foes. Can replace your Main Attack!',
+    color: '#fb923c',
+    icon: 'cleave'
+  },
   // Knight 2nd Job Exclusives (Paladin & Berserker • Lv.30+)
   paladin_holy_smite: {
     id: 'paladin_holy_smite',
@@ -1051,7 +1094,17 @@ export function resolveEffectiveSpellGeometry(
   let tipExplosionRadius: number | undefined;
   let color = spell.color;
 
-  if (spell.id === 'knight_aegis_strike') {
+  if (spell.id === 'knight_lance_flurry') {
+    shape = 'line';
+    castDist = 0;
+    reach = spell.range;
+    lineWidth = spell.lineWidth ?? 0.95;
+  } else if (spell.id === 'knight_crushing_breaker') {
+    shape = 'cone';
+    castDist = 0;
+    reach = spell.range + aoeRadiusBonus;
+    coneAngleDeg = spell.coneAngleDeg ?? 105;
+  } else if (spell.id === 'knight_aegis_strike') {
     shape = 'line';
     castDist = 0;
     reach = spell.range;
@@ -1328,7 +1381,7 @@ export const BASIC_ATTACKS: Record<string, BasicAttackDef> = {
     unlockLevel: 30,
     name: 'Radiant',
     shortName: 'Radiant',
-    description: '[Paladin] 2nd Job Main Attack: Holy blade strike for 122% ATK (2.15t range) that mends 6 HP on hit.',
+    description: '[Paladin] 2nd Job Main Attack: Holy 3-hit combo (Golden Cut → Shield Bash → Overhead Sun-Chop) for 122% ATK that mends 6 HP on hit.',
     mode: 'melee',
     range: 2.15,
     powerMultiplier: 1.22,
@@ -1345,12 +1398,12 @@ export const BASIC_ATTACKS: Record<string, BasicAttackDef> = {
     unlockLevel: 30,
     name: 'Cleave',
     shortName: 'Cleave',
-    description: '[Berserker] 2nd Job Main Attack: Savage wide-arc slash for 126% ATK (+10% Crit, 2.15t range) hitting up to 2 foes.',
+    description: '[Berserker] 2nd Job Main Attack: Heavy 2-hit Greataxe combo (Wide Crimson Rip → Brutal Overhead Chop) for 126% ATK (+10% Crit) cleaving up to 3 foes.',
     mode: 'melee',
-    range: 2.15,
+    range: 2.25,
     powerMultiplier: 1.26,
     extraCrit: 10,
-    cleaveTargets: 2,
+    cleaveTargets: 3,
     color: '#f87171',
     icon: 'cleave'
   },
@@ -1484,5 +1537,34 @@ export function getEquippedBasicAttack(
   const tier = getPlayerJobTier(player);
   const fallbackId = getDefaultBasicAttackId(player.classId, tier, player.subClass);
   return BASIC_ATTACKS[fallbackId] ?? BASIC_ATTACKS.basic_knight_stick;
+}
+
+/**
+ * Returns true for offensive attack spells (spammable primary skills, skillshots, aimed AoEs, volleys)
+ * that can be slotted onto the Big Red Main Attack button (with smart auto-fallback to weapon swings on CD/OOM!).
+ */
+export function isSpellBindableToMainAttack(spell: SpellDef | undefined | null): boolean {
+  if (!spell) return false;
+  return (
+    spell.kind === 'aimed_aoe' ||
+    spell.kind === 'aoe' ||
+    spell.kind === 'skillshot' ||
+    spell.kind === 'fan_shot' ||
+    spell.kind === 'damage'
+  );
+}
+
+/**
+ * If the player slotted an offensive/spammable spell onto their Big Red Main Attack button,
+ * returns that SpellDef; otherwise returns null (meaning a standard BasicAttackDef is equipped).
+ */
+export function getEquippedMainSpell(
+  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'basicAttackId'>
+): SpellDef | null {
+  if (!player.basicAttackId) return null;
+  const sp = SPELLS[player.basicAttackId];
+  if (!sp || !isSpellBindableToMainAttack(sp)) return null;
+  if (!isSpellUnlockedForPlayer(player, sp)) return null;
+  return sp;
 }
 

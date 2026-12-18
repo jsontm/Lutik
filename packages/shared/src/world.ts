@@ -213,11 +213,13 @@ import {
   BASIC_ATTACKS,
   getDefaultBasicAttackId,
   getEquippedBasicAttack,
+  getEquippedMainSpell,
   getFirstJobSpellsForClass,
   getSpellJobTier,
   getSubClassSpells,
   isBasicAttackUnlockedForPlayer,
   isPointInSpellHitbox,
+  isSpellBindableToMainAttack,
   isSpellUnlockedForPlayer,
   resolveEffectiveSpellGeometry,
   SPELLS,
@@ -453,6 +455,7 @@ const INTERRUPT_SPELLS = new Set<string>([
   'beginner_wild_swing',
   'knight_mystic_taunt',
   'knight_aegis_strike',
+  'knight_crushing_breaker',
   'wizard_frost_nova',
   'ranger_piercing_shot',
   'paladin_holy_smite'
@@ -2359,7 +2362,8 @@ export class GameWorld {
     const stats = computePlayerStats(sp.state, nowMs);
     const computeSpellCd = (baseMs: number, masteryRank: number, perRankCdr = 0.04): number => {
       const factor = Math.max(0.45, stats.cooldownMultiplier * (1 - masteryRank * perRankCdr));
-      return Math.max(600, Math.round(baseMs * factor));
+      const minCd = spell.isSpammable ? 280 : 600;
+      return Math.max(minCd, Math.round(baseMs * factor));
     };
 
     // Optional fresh 360-degree aim direction from client (e.g. ability drag-and-release aim stick)
@@ -4485,7 +4489,9 @@ export class GameWorld {
       sp.state.classId === 'knight' &&
       !isFallbackRanged &&
       (sourceSpellId
-        ? spellKind !== 'skillshot' && spellKind !== 'fan_shot' && spellKind !== 'aimed_aoe' && spellKind !== 'aoe'
+        ? sourceSpellId === 'knight_lance_flurry' ||
+          sourceSpellId === 'knight_crushing_breaker' ||
+          (spellKind !== 'skillshot' && spellKind !== 'fan_shot' && spellKind !== 'aimed_aoe' && spellKind !== 'aoe')
         : getEquippedBasicAttack(sp.state).mode === 'melee');
     let appliedPushDist = 0;
     if (
@@ -4498,12 +4504,16 @@ export class GameWorld {
       mon.chargeState !== 'charging'
     ) {
       const actionKind = sp.state.combatAction?.kind;
-      const isBonk = actionKind === 'bonk';
+      const isBonk = actionKind === 'bonk' || actionKind === 'crushing_breaker';
       const isHeavyMelee =
         isBonk ||
         actionKind === 'poke' ||
+        actionKind === 'paladin_shield_bash' ||
+        actionKind === 'paladin_sun_chop' ||
+        actionKind === 'zerk_heavy_chop' ||
         actionKind === 'cleave' ||
         actionKind === 'bash' ||
+        sourceSpellId === 'knight_crushing_breaker' ||
         sourceSpellId === 'knight_radiant_cleave' ||
         sourceSpellId === 'knight_aegis_strike' ||
         sourceSpellId === 'beginner_wild_swing';
@@ -8622,25 +8632,52 @@ export class GameWorld {
 
   private handleSetBasicAttack(sp: ServerPlayer, attackId: string, nowMs: number): void {
     const atk = BASIC_ATTACKS[attackId];
-    if (!atk) {
+    if (atk) {
+      if (!isBasicAttackUnlockedForPlayer(sp.state, atk)) {
+        const reqLabel =
+          atk.jobTier === 2
+            ? `2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL})`
+            : atk.jobTier === 1
+              ? `1st Job (Lv.${FIRST_JOB_UNLOCK_LEVEL})`
+              : `Level ${atk.unlockLevel}`;
+        sp.send({ type: 'toast', text: `${atk.name} requires ${reqLabel}.`, tone: 'warning' });
+        return;
+      }
+      if (sp.state.basicAttackId === atk.id) return;
+      sp.state.basicAttackId = atk.id;
+      this.recomputeVitals(sp.state, nowMs);
+      sp.dirtySave = true;
+      sp.send({ type: 'toast', text: `Main Attack set to ${atk.name}!`, tone: 'success' });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+
+    const spDef = SPELLS[attackId];
+    if (!spDef) {
       sp.send({ type: 'toast', text: 'Unknown main attack ability.', tone: 'warning' });
       return;
     }
-    if (!isBasicAttackUnlockedForPlayer(sp.state, atk)) {
-      const reqLabel =
-        atk.jobTier === 2
-          ? `2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL})`
-          : atk.jobTier === 1
-            ? `1st Job (Lv.${FIRST_JOB_UNLOCK_LEVEL})`
-            : `Level ${atk.unlockLevel}`;
-      sp.send({ type: 'toast', text: `${atk.name} requires ${reqLabel}.`, tone: 'warning' });
+    if (!isSpellBindableToMainAttack(spDef)) {
+      sp.send({ type: 'toast', text: `${spDef.name} is a utility/buff skill and stays on your Action Bar.`, tone: 'warning' });
       return;
     }
-    if (sp.state.basicAttackId === atk.id) return;
-    sp.state.basicAttackId = atk.id;
+    if (!isSpellUnlockedForPlayer(sp.state, spDef)) {
+      const reqTier = getSpellJobTier(spDef);
+      const reqLabel =
+        reqTier === 2
+          ? `2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL})`
+          : reqTier === 1
+            ? `1st Job (Lv.${FIRST_JOB_UNLOCK_LEVEL})`
+            : `Level ${spDef.unlockLevel}`;
+      sp.send({ type: 'toast', text: `${spDef.name} requires ${reqLabel}.`, tone: 'warning' });
+      return;
+    }
+    if (sp.state.basicAttackId === spDef.id) return;
+    sp.state.basicAttackId = spDef.id;
     this.recomputeVitals(sp.state, nowMs);
     sp.dirtySave = true;
-    sp.send({ type: 'toast', text: `Main Attack set to ${atk.name}!`, tone: 'success' });
+    const autoNote = spDef.cooldownMs > 900 || spDef.mpCost > 0 ? ' (auto-weaves weapon swing on CD/OOM!)' : '!';
+    sp.send({ type: 'toast', text: `Main Attack set to ${spDef.name}${autoNote}`, tone: 'success' });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
@@ -15070,7 +15107,15 @@ export class GameWorld {
       sp.state.isAttacking = true;
       this.setPlayerAim(sp, sp.manualAimX, sp.manualAimY);
 
-      const effAtkCdMs = getEffectiveAttackCooldownMs(sp.state, stats.attackCooldownMs, sp.comboStep);
+      const mainSpellManual = !stats.isHoldingSkillingTool ? getEquippedMainSpell(sp.state) : null;
+      const mainSpellManualReady = Boolean(
+        mainSpellManual &&
+          nowMs >= (sp.state.spellCooldowns[mainSpellManual.id] ?? 0) &&
+          sp.state.mp >= mainSpellManual.mpCost
+      );
+      const effAtkCdMs = mainSpellManualReady
+        ? Math.min(getEffectiveAttackCooldownMs(sp.state, stats.attackCooldownMs, sp.comboStep), 220)
+        : getEffectiveAttackCooldownMs(sp.state, stats.attackCooldownMs, sp.comboStep);
       if (!isDashing && nowMs - sp.state.lastAttackAt >= effAtkCdMs) {
         this.executeBasicAttack(sp, zone, sp.manualAimX, sp.manualAimY, null, stickActive, nowMs);
       }
@@ -15080,11 +15125,23 @@ export class GameWorld {
         this.clearTarget(sp);
       } else {
         const stats = computePlayerStats(sp.state, nowMs);
+        const mainSpellTarget = !stats.isHoldingSkillingTool ? getEquippedMainSpell(sp.state) : null;
+        const mainSpellTargetReady = Boolean(
+          mainSpellTarget &&
+            nowMs >= (sp.state.spellCooldowns[mainSpellTarget.id] ?? 0) &&
+            sp.state.mp >= mainSpellTarget.mpCost
+        );
+        const effectiveRange = mainSpellTargetReady && mainSpellTarget
+          ? Math.max(
+              stats.attackRange,
+              mainSpellTarget.range > 0 ? mainSpellTarget.range : mainSpellTarget.aoeRadius
+            )
+          : stats.attackRange;
         const dx = mon.x - sp.state.x;
         const dy = mon.y - sp.state.y;
         const dist = Math.hypot(dx, dy);
-        const inRange = dist <= stats.attackRange;
-        const maxKeepTargetDist = Math.max(stats.attackRange + 6, 12);
+        const inRange = dist <= effectiveRange;
+        const maxKeepTargetDist = Math.max(effectiveRange + 6, 12);
 
         // Expire stale single-tap input buffer if player isn't walking an approach path
         if (sp.pendingAttack && !sp.attackHeld && sp.path.length === 0 && nowMs > sp.pendingAttackExpiresAt) {
@@ -15110,7 +15167,9 @@ export class GameWorld {
           } else {
             sp.state.isAttacking = sp.attackHeld;
 
-            const effAtkCdMs = getEffectiveAttackCooldownMs(sp.state, stats.attackCooldownMs, sp.comboStep);
+            const effAtkCdMs = mainSpellTargetReady
+              ? Math.min(getEffectiveAttackCooldownMs(sp.state, stats.attackCooldownMs, sp.comboStep), 220)
+              : getEffectiveAttackCooldownMs(sp.state, stats.attackCooldownMs, sp.comboStep);
             if (!isDashing && nowMs - sp.state.lastAttackAt >= effAtkCdMs) {
               const dirLen = Math.max(0.001, dist);
               this.executeBasicAttack(sp, zone, dx / dirLen, dy / dirLen, mon, stickActive, nowMs);
@@ -15204,6 +15263,21 @@ export class GameWorld {
     nowMs: number
   ): void {
     const stats = computePlayerStats(sp.state, nowMs);
+    // Flexible Main Attack Button + Smart Auto-Fallback:
+    // If an offensive/spammable spell is slotted on the Big Red Main Button and is off cooldown with enough MP,
+    // fire it directly along your aim vector; otherwise seamlessly weave your free 0-MP weapon swing!
+    const mainSpell = !stats.isHoldingSkillingTool ? getEquippedMainSpell(sp.state) : null;
+    if (mainSpell) {
+      const readyAt = sp.state.spellCooldowns[mainSpell.id] ?? 0;
+      if (nowMs >= readyAt && sp.state.mp >= mainSpell.mpCost) {
+        sp.state.lastAttackAt = nowMs;
+        sp.pendingAttack = false;
+        sp.pendingAttackExpiresAt = 0;
+        this.handleCastSpell(sp, mainSpell.id, nowMs, tx, ty);
+        return;
+      }
+    }
+
     const basicAtk = getEquippedBasicAttack(sp.state);
     sp.state.lastAttackAt = nowMs;
     sp.pendingAttack = false;
@@ -15215,7 +15289,8 @@ export class GameWorld {
       this.setPlayerAim(sp, tx, ty);
     }
 
-    const nextComboIdx = nowMs <= sp.comboExpiresAt ? (sp.comboStep + 1) % 3 : 0;
+    const comboCycleLen = basicAtk.id === 'basic_berserker_cleave' ? 2 : 3;
+    const nextComboIdx = nowMs <= sp.comboExpiresAt ? (sp.comboStep + 1) % comboCycleLen : 0;
     sp.comboStep = nextComboIdx;
     sp.comboExpiresAt = nowMs + COMBAT_COMBO_RESET_MS;
     const basicProfile = getBasicAttackFeelProfile(
@@ -15223,7 +15298,8 @@ export class GameWorld {
       basicAtk.mode === 'melee' ? 'melee' : 'projectile',
       stats.isHoldingSkillingTool,
       nextComboIdx,
-      getEffectiveCombatFeel(sp.state)
+      getEffectiveCombatFeel(sp.state),
+      basicAtk.id
     );
     const adjustedProfile =
       basicProfile && basicProfile.kind === 'bow_draw'
@@ -15235,7 +15311,8 @@ export class GameWorld {
           })()
         : basicProfile;
     const combatAction = this.startCombatAction(sp, zone, adjustedProfile, tx, ty, nowMs, {
-      comboStep: nextComboIdx + 1
+      comboStep: nextComboIdx + 1,
+      spellId: basicAtk.id
     });
 
     if (basicAtk.mode === 'melee' || stats.isHoldingSkillingTool) {
@@ -15258,7 +15335,7 @@ export class GameWorld {
           const reach = stats.attackRange + (mon.isBoss ? 0.45 : 0.35);
           if (dist > reach) continue;
           const dot = dist <= 0.001 ? 1 : (mdx / dist) * tx + (mdy / dist) * ty;
-          if (dist > 0.85 && dot < 0.35) continue;
+          if (dist > 0.85 && dot < (basicAtk.id === 'basic_berserker_cleave' ? 0.12 : 0.35)) continue;
           candidates.push({ mon, dist });
         }
         candidates.sort((a, b) => a.dist - b.dist);
@@ -15281,6 +15358,7 @@ export class GameWorld {
         color: slashColor,
         sourcePlayerId: sp.state.id,
         actionKind: combatAction?.kind,
+        spellId: basicAtk.id,
         comboStep: nextComboIdx + 1,
         timestamp: nowMs
       });

@@ -1623,6 +1623,37 @@ button {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
 }
 
+.auto-attack-btn.has-custom-main {
+  border-color: #fde047;
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.62),
+    0 0 14px rgba(250, 204, 21, 0.35),
+    inset 0 2px 4px rgba(255, 250, 220, 0.45);
+}
+
+.auto-attack-btn.has-custom-main .auto-attack-label {
+  font-size: 0.58rem;
+  letter-spacing: 0.04em;
+  max-width: 90%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.auto-attack-btn.is-main-fallback .auto-attack-key {
+  background: rgba(15, 23, 42, 0.82);
+  color: #fde047;
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  font-size: 0.52rem;
+  top: 4px;
+}
+
+.auto-attack-btn.is-main-fallback .auto-attack-icon {
+  opacity: 0.72;
+}
+
 /* Option #1 Radial Arc of 3 Spell-Styled Circular Ability Buttons */
 
 .radial-spell-slots {
@@ -17165,16 +17196,168 @@ button.clog-tile.is-selected {
   font-size: 0.74rem;
 }
 
-/* Abilities & Bars Sticky Header */
+/* Abilities & Bars Compact Single-Bar Sticky Dock (never blocks scrollable abilities on mobile!) */
 .ab-bars-sticky {
   position: sticky;
   top: 0;
   z-index: 8;
-  background: rgba(24, 18, 13, 0.96);
-  padding: 4px 0 6px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid rgba(229, 190, 106, 0.22);
+  background: rgba(22, 16, 12, 0.97);
+  padding: 4px 0 5px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid rgba(229, 190, 106, 0.28);
   backdrop-filter: blur(6px);
+}
+
+.ab-dock-bar-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: 5px;
+}
+.ab-dock-bar-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ab-dock-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(180, 152, 106, 0.34);
+  background: rgba(38, 29, 21, 0.85);
+  color: #d6cbb5;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ab-dock-tab.is-selected {
+  border-color: #facc15;
+  background: rgba(94, 67, 22, 0.92);
+  color: #fef9c3;
+}
+.ab-dock-tab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #4ade80;
+  display: inline-block;
+}
+.ab-dock-tab-add {
+  border-style: dashed;
+  color: #fde68a;
+}
+.ab-dock-tab-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ab-dock-slots-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.ab-dock-slot {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(180, 152, 106, 0.34);
+  background: rgba(34, 26, 19, 0.92);
+  color: #f3ead7;
+  cursor: pointer;
+  min-width: 0;
+  text-align: left;
+}
+.ab-dock-slot.selected {
+  border-color: #facc15;
+  background: rgba(92, 66, 20, 0.94);
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.45);
+}
+.ab-dock-slot.is-main-slot {
+  border-color: rgba(248, 113, 113, 0.58);
+  background: linear-gradient(180deg, rgba(96, 28, 24, 0.88) 0%, rgba(52, 16, 15, 0.92) 100%);
+}
+.ab-dock-slot.is-main-slot.selected {
+  border-color: #fde047;
+  box-shadow: 0 0 0 1.5px rgba(253, 224, 71, 0.65);
+}
+.ab-dock-slot .ab-editor-orb {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 3px;
+}
+.ab-dock-slot-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.1;
+}
+.ab-dock-slot-tag {
+  font-size: 0.56rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #d6cbb5;
+}
+.ab-dock-slot.is-main-slot .ab-dock-slot-tag {
+  color: #fca5a5;
+}
+.ab-dock-slot-name {
+  font-size: 0.68rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spell-role-tag.tag-spam {
+  border-color: rgba(56, 189, 248, 0.72);
+  background: rgba(12, 74, 110, 0.68);
+  color: #bae6fd;
+}
+
+.ab-palette-card-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.ab-palette-card-wrap .ab-palette-card {
+  flex: 1;
+  min-width: 0;
+}
+.ab-set-main-mini {
+  flex-shrink: 0;
+  align-self: center;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(248, 113, 113, 0.6);
+  background: rgba(127, 29, 29, 0.72);
+  color: #fecaca;
+  font-size: 0.66rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ab-set-main-mini:hover:not(:disabled) {
+  border-color: #fde047;
+  color: #fffbeb;
+}
+.ab-set-main-mini.is-active {
+  border-color: #4ade80;
+  background: rgba(20, 83, 45, 0.8);
+  color: #bbf7d0;
 }
 
 .ab-sticky-tools {
@@ -17183,7 +17366,7 @@ button.clog-tile.is-selected {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  margin-top: 6px;
+  margin-top: 4px;
 }
 
 /* Slice 1 Combat Feel Toggle Pill & Live Mini Tuner */

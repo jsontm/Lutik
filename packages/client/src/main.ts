@@ -12,6 +12,7 @@ import {
   getClaimableDailyBountyCount,
   getConsumableQuantity,
   getEquippedBasicAttack,
+  getEquippedMainSpell,
   getMonsterAggroBadge,
   getNpcQuestMarker,
   getPartyXpBonusPct,
@@ -4190,7 +4191,11 @@ network.subscribe((msg: ServerMessage) => {
           if (!(e.spellId && e.sourcePlayerId === selfPlayer?.id)) {
             audio.playHeal(spatial);
           }
-        } else if ((e.kind === 'aoe' || e.kind === 'slash') && e.spellId && e.sourcePlayerId !== selfPlayer?.id) {
+        } else if (
+          (e.kind === 'aoe' || e.kind === 'slash') &&
+          e.spellId &&
+          (e.sourcePlayerId !== selfPlayer?.id || selfPlayer?.basicAttackId === e.spellId)
+        ) {
           audio.playSpellCast(e.spellId, e.mutatorId, spatial);
         } else if (e.kind === 'loot' || e.kind === 'gold_pickup') {
           audio.playLoot(spatial);
@@ -4474,6 +4479,9 @@ function resetAttackStickVisual(): void {
   btnAutoAttack.classList.remove('is-aiming');
   attackStickKnob.style.transform = '';
   renderer.clearAttackAim();
+  if (!activeAbilityAim) {
+    renderer.clearSpellAimPreview();
+  }
 }
 
 function releaseAllAttackInputs(notifyServer = true): void {
@@ -5747,6 +5755,19 @@ const handleAttackBtnMove = (ev: PointerEvent) => {
     const nx = dx / dist;
     const ny = dy / dist;
     renderer.setAttackAim(nx, ny);
+    const mainSpell = getEquippedMainSpell(selfPlayer);
+    if (mainSpell && isAimableSpell(mainSpell)) {
+      const snapNow = currentSnapshot?.serverTime ?? Date.now();
+      const cdLeft = Math.max(0, (selfPlayer.spellCooldowns[mainSpell.id] ?? 0) - snapNow);
+      const hasMp = selfPlayer.mp >= mainSpell.mpCost;
+      if (hasMp && (cdLeft <= 0 || mainSpell.isSpammable)) {
+        renderer.setSpellAimPreview(mainSpell.id, nx, ny, false);
+      } else if (!activeAbilityAim) {
+        renderer.clearSpellAimPreview();
+      }
+    } else if (!activeAbilityAim) {
+      renderer.clearSpellAimPreview();
+    }
 
     const now = performance.now();
     const angleDelta = Math.hypot(nx - lastSentAttackAimX, ny - lastSentAttackAimY);
@@ -5806,7 +5827,9 @@ function syncHeldButtonTarget(candidate = renderer.getFacingCandidate()): void {
     getPlayerJobTier(selfPlayer) === 0
       ? CLASS_DEFS[selfPlayer.classId].beginnerAttackRange
       : CLASS_DEFS[selfPlayer.classId].attackRange;
-  const candidateInRange = Math.hypot(candidate.x - selfPlayer.x, candidate.y - selfPlayer.y) <= clsRange;
+  const mainSpell = getEquippedMainSpell(selfPlayer);
+  const effRange = mainSpell && mainSpell.range > 0 ? Math.max(clsRange, mainSpell.range) : clsRange;
+  const candidateInRange = Math.hypot(candidate.x - selfPlayer.x, candidate.y - selfPlayer.y) <= effRange;
   const needsNewLock =
     !selfPlayer.targetId ||
     (!selfPlayer.isAttacking && candidate.id !== selfPlayer.targetId && candidateInRange);
@@ -8600,15 +8623,50 @@ function updateHud(): void {
   }
 
   const equippedBasic = getEquippedBasicAttack(selfPlayer);
-  if (autoAttackIcon.dataset.attackId !== equippedBasic.id) {
-    autoAttackIcon.dataset.attackId = equippedBasic.id;
-    const bVis = getBasicAttackVisual(equippedBasic.id);
-    autoAttackIcon.innerHTML = bVis.iconSvg || getClassBasicAttackIcon(selfPlayer.classId);
+  const equippedMainSpell = getEquippedMainSpell(selfPlayer);
+  const mainSlotKey = equippedMainSpell ? `spell:${equippedMainSpell.id}` : `basic:${equippedBasic.id}`;
+  if (autoAttackIcon.dataset.attackId !== mainSlotKey) {
+    autoAttackIcon.dataset.attackId = mainSlotKey;
     const atkLabelEl = btnAutoAttack.querySelector<HTMLElement>('.auto-attack-label');
-    if (atkLabelEl) {
-      atkLabelEl.textContent = bVis.short.toUpperCase();
+    if (equippedMainSpell) {
+      const spVis = getAbilityVisual(equippedMainSpell.id);
+      autoAttackIcon.innerHTML = spVis?.iconSvg ?? getClassBasicAttackIcon(selfPlayer.classId);
+      if (atkLabelEl) {
+        atkLabelEl.textContent = (spVis?.short ?? equippedMainSpell.name).toUpperCase();
+      }
+      const mpHint = equippedMainSpell.mpCost > 0 ? ` (${equippedMainSpell.mpCost} MP)` : ' (0 MP)';
+      btnAutoAttack.title = `Main Attack: ${equippedMainSpell.name}${mpHint} — Tap or Drag to aim (auto-weaves ${equippedBasic.name} while recharging)`;
+    } else {
+      const bVis = getBasicAttackVisual(equippedBasic.id);
+      autoAttackIcon.innerHTML = bVis.iconSvg || getClassBasicAttackIcon(selfPlayer.classId);
+      if (atkLabelEl) {
+        atkLabelEl.textContent = bVis.short.toUpperCase();
+      }
+      btnAutoAttack.title = `Main Attack: ${equippedBasic.name} — Tap or Drag to aim`;
     }
-    btnAutoAttack.title = `Main Attack: ${equippedBasic.name} — Tap or Drag to aim`;
+  }
+  btnAutoAttack.classList.toggle('has-custom-main', Boolean(equippedMainSpell));
+  const atkKeyEl = btnAutoAttack.querySelector<HTMLElement>('.auto-attack-key');
+  if (equippedMainSpell) {
+    const snapNow = currentSnapshot?.serverTime ?? Date.now();
+    const cdMs = Math.max(0, (selfPlayer.spellCooldowns[equippedMainSpell.id] ?? 0) - snapNow);
+    const lowMp = selfPlayer.mp < equippedMainSpell.mpCost;
+    const showFallbackBadge = lowMp || (!equippedMainSpell.isSpammable && cdMs > 180);
+    btnAutoAttack.classList.toggle('is-main-fallback', showFallbackBadge);
+    if (atkKeyEl) {
+      if (lowMp) {
+        setTextIfChanged(atkKeyEl, 'MP');
+      } else if (!equippedMainSpell.isSpammable && cdMs > 180) {
+        setTextIfChanged(atkKeyEl, cdMs >= 1000 ? `${(cdMs / 1000).toFixed(1)}s` : `${Math.ceil(cdMs / 100) / 10}s`);
+      } else {
+        setTextIfChanged(atkKeyEl, equippedMainSpell.mpCost > 0 ? `${equippedMainSpell.mpCost}MP` : 'SPC');
+      }
+    }
+  } else {
+    btnAutoAttack.classList.remove('is-main-fallback');
+    if (atkKeyEl) {
+      setTextIfChanged(atkKeyEl, 'SPC');
+    }
   }
   btnAutoAttack.classList.toggle('is-attacking', Boolean(selfPlayer.targetId && selfPlayer.isAttacking));
   btnAutoAttack.classList.toggle('has-target', Boolean(renderer.getFacingCandidate()));

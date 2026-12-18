@@ -185,6 +185,22 @@ const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
     fg: '#fff7ed',
     iconSvg: SVG_ICONS.war_banner
   },
+  knight_lance_flurry: {
+    short: 'Flurry',
+    bg: '#1e3a8a',
+    bg2: '#38bdf8',
+    rim: '#bae6fd',
+    fg: '#f0f9ff',
+    iconSvg: SVG_ICONS.sword
+  },
+  knight_crushing_breaker: {
+    short: 'Breaker',
+    bg: '#7c2d12',
+    bg2: '#ea580c',
+    rim: '#fed7aa',
+    fg: '#fff7ed',
+    iconSvg: SVG_ICONS.bash
+  },
   paladin_holy_smite: {
     short: 'Smite',
     bg: '#713f12',

@@ -8,7 +8,7 @@ import type {
   PlayerState
 } from './types.js';
 
-export const COMBAT_COMBO_RESET_MS = 1400;
+export const COMBAT_COMBO_RESET_MS = 1550;
 
 export const DEFAULT_CLASSIC_COMBAT_FEEL: CombatFeelTuning = {
   mode: 'classic',
@@ -68,14 +68,15 @@ export interface CombatActionProfile {
 }
 
 export function getBasicAttackFeelProfile(
-  player: Pick<PlayerState, 'classId'> & Partial<Pick<PlayerState, 'combatFeel'>>,
+  player: Pick<PlayerState, 'classId'> & Partial<Pick<PlayerState, 'combatFeel' | 'basicAttackId'>>,
   attackMode: 'melee' | 'projectile',
   isHoldingSkillingTool: boolean,
   comboStep: number,
-  tuningInput?: CombatFeelTuning
+  tuningInput?: CombatFeelTuning,
+  basicAttackIdOverride?: string
 ): CombatActionProfile {
   const tuning = tuningInput ?? getEffectiveCombatFeel(player);
-  const stepIdx = ((comboStep % 3) + 3) % 3;
+  const atkId = basicAttackIdOverride ?? player.basicAttackId;
 
   if (isHoldingSkillingTool) {
     return {
@@ -89,6 +90,64 @@ export function getBasicAttackFeelProfile(
   }
 
   if (attackMode === 'melee') {
+    // 2nd Job Paladin "Radiant": Golden Cut -> Shield Bash (shove!) -> Overhead Sun-Chop finisher!
+    if (atkId === 'basic_paladin_smite') {
+      const pIdx = ((comboStep % 3) + 3) % 3;
+      if (pIdx === 0) {
+        return {
+          kind: 'paladin_cut',
+          durationMs: 335,
+          windupMs: 88,
+          moveSpeedMult: tuning.knightMoveMult,
+          stepImpulse: tuning.knightStepIn ? 0.24 : 0,
+          dodgeCancelable: true
+        };
+      }
+      if (pIdx === 1) {
+        return {
+          kind: 'paladin_shield_bash',
+          durationMs: 350,
+          windupMs: 80,
+          moveSpeedMult: tuning.knightMoveMult,
+          stepImpulse: tuning.knightStepIn ? 0.36 : 0,
+          dodgeCancelable: true
+        };
+      }
+      return {
+        kind: 'paladin_sun_chop',
+        durationMs: 440,
+        windupMs: 135,
+        moveSpeedMult: tuning.knightMoveMult,
+        stepImpulse: tuning.knightStepIn ? 0.34 : 0,
+        dodgeCancelable: true
+      };
+    }
+
+    // 2nd Job Berserker "Cleave": Ferocious 2-hit heavy Greataxe combo (Wide Crimson Rip -> Brutal Overhead Chop!)
+    if (atkId === 'basic_berserker_cleave') {
+      const zIdx = ((comboStep % 2) + 2) % 2;
+      if (zIdx === 0) {
+        return {
+          kind: 'zerk_wide_rip',
+          durationMs: 390,
+          windupMs: 112,
+          moveSpeedMult: tuning.knightMoveMult,
+          stepImpulse: tuning.knightStepIn ? 0.32 : 0,
+          dodgeCancelable: true
+        };
+      }
+      return {
+        kind: 'zerk_heavy_chop',
+        durationMs: 460,
+        windupMs: 145,
+        moveSpeedMult: tuning.knightMoveMult,
+        stepImpulse: tuning.knightStepIn ? 0.4 : 0,
+        dodgeCancelable: true
+      };
+    }
+
+    // Beginner "Whack" & 1st Job Knight "Slash": crisp disciplined 3-hit Left -> Right -> Piercing Poke!
+    const stepIdx = ((comboStep % 3) + 3) % 3;
     if (stepIdx === 0) {
       return {
         kind: 'swipe_l',
@@ -119,6 +178,7 @@ export function getBasicAttackFeelProfile(
     };
   }
 
+  const stepIdx = ((comboStep % 3) + 3) % 3;
   if (player.classId === 'wizard') {
     if (stepIdx === 0) {
       return {
@@ -167,13 +227,17 @@ export function getBasicAttackFeelProfile(
  * deliberate cadence where every windup, extension, and follow-through reads cleanly to the eye.
  */
 export function getEffectiveAttackCooldownMs(
-  player: Pick<PlayerState, 'classId'> & Partial<Pick<PlayerState, 'combatFeel'>>,
+  player: Pick<PlayerState, 'classId'> & Partial<Pick<PlayerState, 'combatFeel' | 'basicAttackId'>>,
   baseCooldownMs: number,
   lastComboIdx: number
 ): number {
   const tuning = getEffectiveCombatFeel(player);
   if (tuning.mode !== 'weighty') return baseCooldownMs;
   if (player.classId === 'knight') {
+    if (player.basicAttackId === 'basic_berserker_cleave') {
+      const mult = lastComboIdx === 1 ? 1.06 : 0.92;
+      return Math.max(480, Math.round(baseCooldownMs * mult));
+    }
     const mult = lastComboIdx === 2 ? 0.96 : 0.78;
     return Math.max(430, Math.round(baseCooldownMs * mult));
   }
@@ -226,6 +290,28 @@ export function getSpellFeelProfile(
       windupMs: 120,
       moveSpeedMult: tuning.knightMoveMult,
       stepImpulse: tuning.knightStepIn ? 0.26 : 0,
+      dodgeCancelable: true
+    };
+  }
+
+  // Knight Spammable Skills: Lv.12 Lance Flurry (snappy rapid thrust) & Lv.16 Crushing Breaker (weighty overhead earth-slam!)
+  if (spellId === 'knight_lance_flurry') {
+    return {
+      kind: 'lance_flurry',
+      durationMs: 280,
+      windupMs: 65,
+      moveSpeedMult: Math.min(0.25, Math.max(tuning.knightMoveMult, 0.14)),
+      stepImpulse: tuning.knightStepIn ? 0.24 : 0,
+      dodgeCancelable: true
+    };
+  }
+  if (spellId === 'knight_crushing_breaker') {
+    return {
+      kind: 'crushing_breaker',
+      durationMs: 520,
+      windupMs: 165,
+      moveSpeedMult: Math.min(tuning.knightMoveMult, 0.08),
+      stepImpulse: tuning.knightStepIn ? 0.38 : 0.14,
       dodgeCancelable: true
     };
   }

@@ -752,4 +752,156 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
     expect(mB.hp).toBeLessThan(500_000);
     expect(Math.hypot(mA.x - hero.x, mA.y - hero.y)).toBeLessThan(preDistA - 0.3);
   });
+
+  it('gives Paladin and Berserker unique basic movesets, supports Flurry/Breaker spammables, and allows slotting attack spells on Main Attack with Smart Auto-Fallback', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('MovesetDirector', 'knight', (m) => msgs.push(m));
+    hero.zoneId = 'meadows';
+    hero.level = 35;
+    hero.jobTier = 2;
+    hero.subClass = 'paladin';
+    hero.basicAttackId = 'basic_paladin_smite';
+    hero.mp = 200;
+    hero.maxMp = 200;
+    hero.x = 14;
+    hero.y = 9;
+    world.handleMessage(hero.id, { type: 'set_combat_feel', tuning: DEFAULT_WEIGHTY_COMBAT_FEEL }, 500);
+
+    const meadows = (world as unknown as { zones: Map<string, any> }).zones.get('meadows');
+    const monsters = Array.from(meadows.monsters.values()).slice(0, 3) as any[];
+    expect(monsters.length).toBeGreaterThanOrEqual(3);
+    const [mA, mB, mC] = monsters;
+    for (const m of monsters) {
+      m.maxHp = 500_000;
+      m.hp = 500_000;
+      m.lastAttackAt = 999_999;
+      m.lastChargeAt = 999_999;
+    }
+
+    // 1. Paladin 3-hit moveset: paladin_cut -> paladin_shield_bash -> paladin_sun_chop (+6 HP heal!)
+    mA.x = hero.x + 1.5;
+    mA.y = hero.y;
+    mB.x = hero.x + 15;
+    mB.y = hero.y + 15;
+    mC.x = hero.x + 15;
+    mC.y = hero.y + 15;
+    hero.hp = Math.max(10, hero.maxHp - 40);
+
+    const paladinSeq: string[] = [];
+    let now = 1000;
+    for (let i = 0; i < 3; i++) {
+      mA.x = hero.x + 1.5;
+      mA.y = hero.y;
+      const hpBefore = hero.hp;
+      world.handleMessage(hero.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, now);
+      world.tick(now + 40);
+      world.handleMessage(hero.id, { type: 'attack_release' }, now + 50);
+      paladinSeq.push(hero.combatAction?.kind ?? 'none');
+      if (i === 2) {
+        expect(hero.hp).toBeGreaterThan(hpBefore);
+      }
+      now += 1100;
+    }
+    expect(paladinSeq).toEqual(['paladin_cut', 'paladin_shield_bash', 'paladin_sun_chop']);
+
+    // 2. Berserker 2-hit heavy Greataxe moveset: zerk_wide_rip -> zerk_heavy_chop -> zerk_wide_rip, cleaving up to 3 foes!
+    hero.subClass = 'berserker';
+    hero.basicAttackId = 'basic_berserker_cleave';
+    now += 3000; // Wait past combo expiry window so Berserker starts cleanly on Hit 1!
+    mA.hp = 500_000;
+    mB.hp = 500_000;
+    mC.hp = 500_000;
+    mA.x = hero.x + 1.5;
+    mA.y = hero.y;
+    mB.x = hero.x + 1.5;
+    mB.y = hero.y + 0.6;
+    mC.x = hero.x + 1.5;
+    mC.y = hero.y - 0.6;
+
+    const zerkSeq: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      mA.x = hero.x + 1.5;
+      mB.x = hero.x + 1.5;
+      mC.x = hero.x + 1.5;
+      world.handleMessage(hero.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, now);
+      world.tick(now + 40);
+      world.handleMessage(hero.id, { type: 'attack_release' }, now + 50);
+      zerkSeq.push(hero.combatAction?.kind ?? 'none');
+      now += 1200;
+    }
+    expect(zerkSeq).toEqual(['zerk_wide_rip', 'zerk_heavy_chop', 'zerk_wide_rip']);
+    expect(mA.hp).toBeLessThan(500_000);
+    expect(mB.hp).toBeLessThan(500_000);
+    expect(mC.hp).toBeLessThan(500_000);
+
+    // 3. Reject utility buffs on Main Attack, accept spammables & offensive attack spells!
+    hero.subClass = 'paladin';
+    hero.basicAttackId = 'basic_paladin_smite';
+    world.handleMessage(hero.id, { type: 'set_basic_attack', attackId: 'knight_war_cry' }, now);
+    expect(hero.basicAttackId).toBe('basic_paladin_smite');
+    world.handleMessage(hero.id, { type: 'set_basic_attack', attackId: 'knight_shield_block' }, now);
+    expect(hero.basicAttackId).toBe('basic_paladin_smite');
+
+    // Bind 0-MP Flurry (360ms spammable straight line!) onto Main Attack and fire rapidly!
+    world.handleMessage(hero.id, { type: 'set_basic_attack', attackId: 'knight_lance_flurry' }, now);
+    expect(hero.basicAttackId).toBe('knight_lance_flurry');
+    mA.hp = 500_000;
+    mA.bleedingUntil = 0;
+    mA.x = hero.x + 2.4;
+    mA.y = hero.y;
+    mB.hp = 500_000;
+    mB.bleedingUntil = 0;
+    mB.x = hero.x + 1.2;
+    mB.y = hero.y + 2.1; // Outside narrow 0.95t corridor -> missed!
+    hero.mp = 0; // Flurry costs 0 MP!
+    world.handleMessage(hero.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, now);
+    world.tick(now + 40);
+    world.handleMessage(hero.id, { type: 'attack_release' }, now + 50);
+    expect(hero.combatAction?.kind).toBe('lance_flurry');
+    expect(mA.hp).toBeLessThan(500_000);
+    expect(mB.hp).toBe(500_000);
+
+    // Bind 4-MP Breaker onto Main Attack: fires crushing_breaker when MP >= 4, seamlessly weaves Paladin basic when OOM!
+    now += 3000;
+    hero.mp = 4;
+    world.handleMessage(hero.id, { type: 'set_basic_attack', attackId: 'knight_crushing_breaker' }, now);
+    expect(hero.basicAttackId).toBe('knight_crushing_breaker');
+    mA.x = hero.x + 1.8;
+    mA.y = hero.y;
+    world.handleMessage(hero.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, now);
+    world.tick(now + 40);
+    world.handleMessage(hero.id, { type: 'attack_release' }, now + 50);
+    expect(hero.combatAction?.kind).toBe('crushing_breaker');
+    expect(hero.mp).toBe(0);
+
+    // Next press at 0 MP automatically weaves free class swing (Smart Auto-Fallback!)
+    now += 3000;
+    mA.x = hero.x + 1.5;
+    world.handleMessage(hero.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, now);
+    world.tick(now + 40);
+    world.handleMessage(hero.id, { type: 'attack_release' }, now + 50);
+    expect(hero.combatAction?.kind).toBe('paladin_cut');
+
+    // Bind cooldown attack spell (Aegis Strike, 3s CD) onto Main Attack: press 1 fires Aegis, press 2 on CD auto-weaves Paladin swing!
+    now += 3000;
+    hero.mp = 200;
+    hero.spellCooldowns = {};
+    world.handleMessage(hero.id, { type: 'set_basic_attack', attackId: 'knight_aegis_strike' }, now);
+    expect(hero.basicAttackId).toBe('knight_aegis_strike');
+    mA.x = hero.x + 1.5;
+    world.handleMessage(hero.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, now);
+    world.tick(now + 40);
+    world.handleMessage(hero.id, { type: 'attack_release' }, now + 50);
+    expect(hero.combatAction?.kind).toBe('aegis_strike');
+
+    now += 1200; // Still inside Aegis Strike's 3s cooldown!
+    mA.x = hero.x + 1.5;
+    world.handleMessage(hero.id, { type: 'attack_aim', aimX: 1, aimY: 0, active: true }, now);
+    world.tick(now + 40);
+    world.handleMessage(hero.id, { type: 'attack_release' }, now + 50);
+    expect(hero.combatAction?.kind).toBe('paladin_cut');
+  });
 });
+

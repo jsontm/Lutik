@@ -1101,6 +1101,7 @@ export const modalUiState = {
   inspectedSkillKey: null as SkillGuideKey | null,
   inspectedSkillGuideCategory: 'all' as string,
   inspectedSpellEntryId: null as string | null,
+  selectingMainAttackSlot: false as boolean,
   inspectedForgeScrollId: null as string | null,
   inspectedTreeNodeId: null as string | null,
   selectedBestiaryId: null as string | null,

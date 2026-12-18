@@ -306,7 +306,19 @@ class RetroAudio {
 
   playSwordSwing(
     spatial?: SpatialCoords,
-    variant: 'swipe_l' | 'swipe_r' | 'poke' | 'cleave' | 'bonk' | 'circle' | 'focus' = 'swipe_l'
+    variant:
+      | 'swipe_l'
+      | 'swipe_r'
+      | 'poke'
+      | 'cleave'
+      | 'bonk'
+      | 'circle'
+      | 'focus'
+      | 'paladin_cut'
+      | 'paladin_shield_bash'
+      | 'paladin_sun_chop'
+      | 'zerk_wide_rip'
+      | 'zerk_heavy_chop' = 'swipe_l'
   ): void {
     if (!this.canPlay(`swing_${variant}`, 45)) return;
     const ctx = this.ensureContext();
@@ -334,6 +346,37 @@ class RetroAudio {
       this.beepAt(260, 0.1, 'triangle', 0.045 * atten, 480, 0, spatial);
       this.beepAt(185, 0.14, 'sawtooth', 0.065 * atten, 56, 0.11, spatial);
       this.beepAt(420, 0.07, 'square', 0.035 * atten, 240, 0.12, spatial);
+      return;
+    }
+
+    if (variant === 'paladin_shield_bash') {
+      // Heavy steel kite-shield forward shove: bass thud + crisp iron clang!
+      this.beepAt(this.jitter(160), 0.11, 'square', 0.068 * atten, 74, 0, spatial);
+      this.beepAt(this.jitter(820), 0.09, 'triangle', 0.052 * atten, 520, 0.015, spatial);
+      this.noiseBurstAt(0.08, 'bandpass', 1450, 1.8, 0.055, 0, spatial, 580);
+      return;
+    }
+
+    if (variant === 'paladin_sun_chop') {
+      // Radiant Paladin finisher: weighty golden overhead chop + cathedral bell shimmer!
+      this.noiseBurstAt(0.11, 'bandpass', 1600, 1.2, 0.06, 0, spatial, 520);
+      this.beepAt(this.jitter(230), 0.12, 'triangle', 0.062 * atten, 98, 0, spatial);
+      this.beepAt(this.jitter(784), 0.14, 'sine', 0.048 * atten, 1174.7, 0.03, spatial);
+      return;
+    }
+
+    if (variant === 'zerk_wide_rip') {
+      // Heavy Berserker Greataxe horizontal sweep: deep tearing air whoosh + low steel growl!
+      this.noiseBurstAt(0.15, 'bandpass', 920, 0.95, 0.075, 0, spatial, 280);
+      this.beepAt(this.jitter(175), 0.13, 'sawtooth', 0.064 * atten, 78, 0, spatial);
+      return;
+    }
+
+    if (variant === 'zerk_heavy_chop') {
+      // Brutal Berserker 2nd-hit overhead execution chop: heavy heave + seismic crunch!
+      this.noiseBurstAt(0.16, 'lowpass', 780, 0.9, 0.08, 0.02, spatial, 190);
+      this.beepAt(this.jitter(142), 0.16, 'sawtooth', 0.074 * atten, 52, 0.02, spatial);
+      this.beepAt(this.jitter(310), 0.09, 'square', 0.048 * atten, 120, 0.03, spatial);
       return;
     }
 
@@ -372,6 +415,22 @@ class RetroAudio {
       noise.stop(now + 0.09);
       this.beepAt(this.jitter(260), 0.09, 'sawtooth', 0.052 * atten, 115, 0, spatial);
       this.beepAt(this.jitter(960), 0.05, 'triangle', 0.032 * atten, 620, 0.02, spatial);
+      return;
+    }
+
+    if (variant === 'paladin_cut') {
+      // Noble Paladin opening cut: crisp steel arc + warm subtle brass glint!
+      filter.frequency.setValueAtTime(this.jitter(1900), now);
+      filter.frequency.exponentialRampToValueAtTime(620, now + 0.09);
+      gain.gain.setValueAtTime(Math.max(0.002, 0.062 * atten), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.getOutputNode(ctx, pan));
+      noise.start(now);
+      noise.stop(now + 0.1);
+      this.beepAt(this.jitter(380), 0.08, 'triangle', 0.046 * atten, 210, 0, spatial);
+      this.beepAt(this.jitter(760), 0.08, 'sine', 0.028 * atten, 980, 0.015, spatial);
       return;
     }
 
@@ -839,6 +898,24 @@ class RetroAudio {
           this.beepAt(659.3, 0.16, 'sine', 0.05, 880, 0.16, spatial);
           this.beepAt(1046.5, 0.22, 'sine', 0.048, undefined, 0.23, spatial);
         }
+        return;
+      }
+
+      case 'knight_lance_flurry': {
+        // Rapid razor-bright spear-jab zip! Twin quick piercing steel thrusts
+        this.noiseBurstAt(0.065, 'highpass', 2400, 1.8, 0.055, 0, spatial, 1150);
+        this.beepAt(this.jitter(680), 0.06, 'triangle', 0.052, 340, 0, spatial);
+        this.noiseBurstAt(0.055, 'highpass', 2800, 1.9, 0.048, 0.05, spatial, 1400);
+        this.beepAt(this.jitter(1180), 0.065, 'sine', 0.042, 740, 0.045, spatial);
+        return;
+      }
+
+      case 'knight_crushing_breaker': {
+        // Weighty overhead seismic breaker slam + rocky earth-crack crunch!
+        this.beepAt(this.jitter(220), 0.08, 'triangle', 0.055, 360, 0, spatial);
+        this.beepAt(this.jitter(132), 0.18, 'sawtooth', 0.082, 46, 0.065, spatial);
+        this.beepAt(this.jitter(280), 0.12, 'square', 0.05, 96, 0.075, spatial);
+        this.noiseBurstAt(0.16, 'lowpass', 720, 0.9, 0.078, 0.065, spatial, 180);
         return;
       }
 

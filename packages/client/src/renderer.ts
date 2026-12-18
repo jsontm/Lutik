@@ -158,6 +158,95 @@ function resolveCombatActionVisual(
       }
       return { pose: 'slash_fore', ...lunge(3), progress };
     }
+    case 'paladin_cut': {
+      // Paladin Hit 1: Noble radiant broad-sword cut with subtle golden glint!
+      if (inWindup) {
+        return { pose: 'aegis_draw', ...lunge(-3), overlay: 'aegis_glint', progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.38) {
+        return { pose: 'slash_mid_fore', ...lunge(6), overlay: 'aegis_glint', progress };
+      }
+      return { pose: 'aegis_release', ...lunge(postT < 0.72 ? 7 : 3), progress };
+    }
+    case 'paladin_shield_bash': {
+      // Paladin Hit 2: Armored forward Shield Bash! Brace back -> slam tower shield straight forward!
+      if (inWindup) {
+        return { pose: 'taunt_bang', ...lunge(-4, 1), overlay: 'taunt_sparks', progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.68) {
+        return { pose: 'block', ...lunge(postT < 0.36 ? 10 : 7, -1), overlay: 'taunt_sparks', progress };
+      }
+      return { pose: 'aegis_release', ...lunge(3), progress };
+    }
+    case 'paladin_sun_chop': {
+      // Paladin Hit 3: Radiant overhead Sun-Chop! Short holy hop -> crashing sunbeam blade slam!
+      if (inWindup) {
+        const liftT = Math.min(1, elapsed / Math.max(1, action.windupMs));
+        const jumpPx = Math.round(Math.sin(liftT * Math.PI) * 8 + 2);
+        return { pose: 'smite_call', ...lunge(-1, -jumpPx), overlay: 'smite_halo', progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      return {
+        pose: 'smite_strike',
+        ...lunge(postT < 0.65 ? 8 : 4, postT < 0.65 ? 2 : 0),
+        overlay: 'smite_halo',
+        progress
+      };
+    }
+    case 'zerk_wide_rip': {
+      // Berserker Hit 1: Heavy two-handed Greataxe sweeping rip across 3 targets!
+      if (inWindup) {
+        return { pose: 'rend_heave', ...lunge(-5, 1), overlay: 'rend_slag', progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.38) {
+        return { pose: 'slash_mid_fore', ...lunge(8), overlay: 'rend_slag', progress };
+      }
+      return { pose: 'slash_fore', ...lunge(postT < 0.72 ? 9 : 4, 1), progress };
+    }
+    case 'zerk_heavy_chop': {
+      // Berserker Hit 2: Brutal overhead Greataxe execution slam!
+      if (inWindup) {
+        const heaveT = Math.min(1, elapsed / Math.max(1, action.windupMs));
+        const liftPx = Math.round(Math.sin(heaveT * Math.PI) * 7 + 2);
+        return { pose: 'bonk_leap', ...lunge(-3, -liftPx), overlay: 'rend_slag', progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      return {
+        pose: 'rend_rip',
+        ...lunge(postT < 0.68 ? 10 : 5, postT < 0.68 ? 2 : 0),
+        overlay: 'rend_slag',
+        progress
+      };
+    }
+    case 'lance_flurry': {
+      // Spammable Skill (0 MP): Lightning-fast piercing spear-jab lunge!
+      if (inWindup) {
+        return { pose: 'poke_coil', ...lunge(-3, 1), progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      return {
+        pose: 'poke_thrust',
+        ...lunge(postT < 0.55 ? 9 : 4),
+        progress
+      };
+    }
+    case 'crushing_breaker': {
+      // Spammable Skill (4 MP): Weighty overhead ground-cracking breaker slam!
+      if (inWindup) {
+        const leapT = Math.min(1, elapsed / Math.max(1, action.windupMs));
+        const liftPx = Math.round(Math.sin(leapT * Math.PI) * 11 + 3);
+        return { pose: 'bonk_leap', ...lunge(1, -liftPx), progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      return {
+        pose: 'bonk_slam',
+        ...lunge(postT < 0.68 ? 8 : 4, postT < 0.68 ? 2 : 0),
+        progress
+      };
+    }
     case 'bash': {
       if (inWindup) {
         return { pose: 'windup_fore', ...lunge(-3, -2), progress };
@@ -706,9 +795,21 @@ export class WorldRenderer {
   setSnapshot(self: PlayerState, snapshot: ZoneSnapshot): void {
     // Trigger synced auto-attack SFX whenever our character fires a new auto-attack
     if (this.lastSelfAttackAt >= 0 && self.lastAttackAt > this.lastSelfAttackAt) {
-      if (self.classId === 'knight' || getEquippedSkillingTool(self)) {
+      const firedSpellId = self.combatAction?.spellId;
+      if (firedSpellId && SPELLS[firedSpellId]) {
+        // Slotted Main Button spell plays its own full playSpellCast SFX via the effect event!
+      } else if (self.classId === 'knight' || getEquippedSkillingTool(self)) {
         const ak = self.combatAction?.kind;
-        const swingVariant = ak === 'swipe_r' ? 'swipe_r' : ak === 'poke' ? 'poke' : 'swipe_l';
+        const swingVariant =
+          ak === 'paladin_cut' ||
+          ak === 'paladin_shield_bash' ||
+          ak === 'paladin_sun_chop' ||
+          ak === 'zerk_wide_rip' ||
+          ak === 'zerk_heavy_chop' ||
+          ak === 'swipe_r' ||
+          ak === 'poke'
+            ? ak
+            : 'swipe_l';
         audio.playSwordSwing(undefined, swingVariant);
       } else if (self.classId === 'wizard') {
         audio.playFireballShot();
@@ -1017,15 +1118,17 @@ export class WorldRenderer {
               ? 420
               : ev.actionKind === 'holy_smite'
                 ? 440
-                : ev.actionKind === 'crimson_rend'
+                : ev.actionKind === 'crimson_rend' || ev.actionKind === 'zerk_heavy_chop' || ev.actionKind === 'crushing_breaker'
                   ? 380
-                  : ev.actionKind === 'bonk'
+                  : ev.actionKind === 'bonk' || ev.actionKind === 'paladin_sun_chop' || ev.actionKind === 'zerk_wide_rip'
                     ? 360
-                    : ev.actionKind === 'aegis_strike'
-                      ? 290
-                      : ev.actionKind === 'poke'
+                    : ev.actionKind === 'aegis_strike' || ev.actionKind === 'paladin_shield_bash'
+                      ? 300
+                      : ev.actionKind === 'poke' || ev.actionKind === 'paladin_cut'
                         ? 275
-                        : 255
+                        : ev.actionKind === 'lance_flurry'
+                          ? 230
+                          : 255
           : ev.kind === 'projectile'
             ? 280
             : ev.kind === 'blink'
@@ -1045,17 +1148,21 @@ export class WorldRenderer {
                             ? 680
                             : ev.actionKind === 'aegis_strike' || ev.spellId === 'knight_aegis_strike'
                               ? 560
-                              : ev.actionKind === 'circle'
-                                ? 740
-                                : ev.actionKind === 'war_cry' || ev.actionKind === 'taunt_bash'
-                                  ? 680
-                                  : ev.actionKind === 'focus' || ev.actionKind === 'mend_kneel'
-                                    ? 640
-                                    : ev.actionKind === 'bonk'
-                                      ? 580
-                                      : ev.actionKind === 'cleave' || ev.spellId === 'knight_radiant_cleave'
-                                        ? 540
-                                        : 500
+                              : ev.actionKind === 'crushing_breaker' || ev.spellId === 'knight_crushing_breaker'
+                                ? 520
+                                : ev.actionKind === 'lance_flurry' || ev.spellId === 'knight_lance_flurry'
+                                  ? 300
+                                  : ev.actionKind === 'circle'
+                                    ? 740
+                                    : ev.actionKind === 'war_cry' || ev.actionKind === 'taunt_bash'
+                                      ? 680
+                                      : ev.actionKind === 'focus' || ev.actionKind === 'mend_kneel'
+                                        ? 640
+                                        : ev.actionKind === 'bonk'
+                                          ? 580
+                                          : ev.actionKind === 'cleave' || ev.spellId === 'knight_radiant_cleave'
+                                            ? 540
+                                            : 500
                 : ev.kind === 'block' || ev.kind === 'dodge'
                   ? 720
                   : ev.kind === 'levelup' || ev.kind === 'skillup'
@@ -1071,29 +1178,39 @@ export class WorldRenderer {
             ? 190
             : ev.actionKind === 'bonk'
               ? 170
-              : ev.actionKind === 'crimson_rend'
-                ? 135
-                : ev.actionKind === 'aegis_strike'
-                  ? 95
-                  : ev.actionKind === 'poke'
-                    ? 102
-                    : ev.actionKind === 'swipe_l' || ev.actionKind === 'bash'
-                      ? 74
-                      : ev.actionKind === 'swipe_r'
-                        ? 70
-                        : ev.actionKind === 'cleave' || ev.actionKind === 'bash_spin'
-                          ? 72
-                          : 0
+              : ev.actionKind === 'crushing_breaker'
+                ? 150
+                : ev.actionKind === 'crimson_rend' || ev.actionKind === 'zerk_heavy_chop'
+                  ? 135
+                  : ev.actionKind === 'paladin_sun_chop' || ev.actionKind === 'zerk_wide_rip'
+                    ? 110
+                    : ev.actionKind === 'aegis_strike' || ev.actionKind === 'paladin_shield_bash'
+                      ? 95
+                      : ev.actionKind === 'poke'
+                        ? 102
+                        : ev.actionKind === 'lance_flurry'
+                          ? 45
+                          : ev.actionKind === 'swipe_l' || ev.actionKind === 'bash' || ev.actionKind === 'paladin_cut'
+                            ? 74
+                            : ev.actionKind === 'swipe_r'
+                              ? 70
+                              : ev.actionKind === 'cleave' || ev.actionKind === 'bash_spin'
+                                ? 72
+                                : 0
           : !isClassicForSource && ev.kind === 'aoe'
             ? ev.actionKind === 'holy_smite'
               ? 185
-              : ev.actionKind === 'crimson_rend'
-                ? 135
-                : ev.actionKind === 'aegis_strike'
-                  ? 95
-                  : ev.actionKind === 'cleave'
-                    ? 72
-                    : 0
+              : ev.actionKind === 'crushing_breaker'
+                ? 145
+                : ev.actionKind === 'crimson_rend'
+                  ? 135
+                  : ev.actionKind === 'aegis_strike'
+                    ? 95
+                    : ev.actionKind === 'cleave'
+                      ? 72
+                      : ev.actionKind === 'lance_flurry'
+                        ? 45
+                        : 0
             : 0;
       this.effects.push({ ...ev, createdAt: now, durationMs, delayMs });
       if (this.effects.length > 120) {
@@ -1114,6 +1231,8 @@ export class WorldRenderer {
           this.triggerCameraShake(3.8, 170);
         } else if (ev.spellId === 'berserker_crimson_rend' && ev.kind === 'slash') {
           this.triggerCameraShake(3.6, 145);
+        } else if (ev.spellId === 'knight_crushing_breaker' && ev.kind === 'aoe') {
+          this.triggerCameraShake(3.4, 140);
         } else if (ev.spellId === 'knight_war_cry' && ev.kind === 'aoe') {
           this.triggerCameraShake(2.2, 110);
         }
@@ -1188,8 +1307,17 @@ export class WorldRenderer {
       } else if (weightySelf && ev.kind === 'damage' && ev.text && !ev.text.startsWith('-') && this.self?.classId === 'knight') {
         // Every single melee connect (even on a Lv.1 Slime!) gets crisp micro-hitstop & directional cut sparks!
         const distFromSelf = Math.hypot(ev.toX - this.self.x, ev.toY - this.self.y);
-        if (distFromSelf <= 2.6 && this.snapshot) {
-          const isHeavy = this.self.combatAction?.kind === 'poke' || this.self.combatAction?.kind === 'bonk' || this.self.combatAction?.kind === 'cleave';
+        if (distFromSelf <= 2.9 && this.snapshot) {
+          const curKind = this.self.combatAction?.kind;
+          const isHeavy =
+            curKind === 'poke' ||
+            curKind === 'bonk' ||
+            curKind === 'cleave' ||
+            curKind === 'paladin_shield_bash' ||
+            curKind === 'paladin_sun_chop' ||
+            curKind === 'zerk_wide_rip' ||
+            curKind === 'zerk_heavy_chop' ||
+            curKind === 'crushing_breaker';
           this.hitstopFrozenServerNow =
             this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
           this.hitstopUntil = Math.max(this.hitstopUntil, now + (isHeavy ? 48 : 30));
@@ -1261,7 +1389,13 @@ export class WorldRenderer {
       } else if (weightySelf && ev.kind === 'slash') {
         // Kick up crisp ground dust behind planted back boot to sell the physical lunge effort!
         const dirAng = ev.angle ?? Math.atan2(ev.toY - ev.fromY, ev.toX - ev.fromX);
-        const dustCount = ev.actionKind === 'cleave' ? 8 : ev.actionKind === 'poke' ? 5 : 3;
+        const isHeavySlash =
+          ev.actionKind === 'cleave' ||
+          ev.actionKind === 'zerk_wide_rip' ||
+          ev.actionKind === 'zerk_heavy_chop' ||
+          ev.actionKind === 'paladin_sun_chop' ||
+          ev.actionKind === 'crushing_breaker';
+        const dustCount = isHeavySlash ? 7 : ev.actionKind === 'poke' || ev.actionKind === 'paladin_shield_bash' ? 5 : 3;
         for (let i = 0; i < dustCount; i++) {
           const backAng =
             ev.actionKind === 'cleave'
@@ -1273,8 +1407,17 @@ export class WorldRenderer {
             y: ev.fromY + 0.92,
             vx: Math.cos(backAng) * spd,
             vy: -0.18 - Math.random() * 0.22,
-            size: ev.actionKind === 'cleave' ? 3.2 : 2.6,
-            color: ev.actionKind === 'cleave' && i % 2 === 0 ? '#fde047' : '#d6c6ac',
+            size: isHeavySlash ? 3.2 : 2.6,
+            color:
+              ev.actionKind === 'zerk_wide_rip' || ev.actionKind === 'zerk_heavy_chop'
+                ? i % 2 === 0
+                  ? '#fb923c'
+                  : '#b91c1c'
+                : ev.actionKind === 'cleave' || ev.actionKind === 'paladin_sun_chop'
+                  ? i % 2 === 0
+                    ? '#fde047'
+                    : '#d6c6ac'
+                  : '#d6c6ac',
             createdAt: now,
             durationMs: 280
           });
@@ -1282,8 +1425,10 @@ export class WorldRenderer {
         if (ev.actionKind === 'cleave') {
           this.triggerCameraShake(3.2, 125);
           if (isSelfSource) audio.playSwordSwing(undefined, 'cleave');
-        } else if (ev.actionKind === 'poke') {
-          this.triggerCameraShake(1.9, 95);
+        } else if (ev.actionKind === 'zerk_heavy_chop' || ev.actionKind === 'paladin_sun_chop') {
+          this.triggerCameraShake(2.8, 125);
+        } else if (ev.actionKind === 'poke' || ev.actionKind === 'paladin_shield_bash' || ev.actionKind === 'zerk_wide_rip') {
+          this.triggerCameraShake(2.0, 95);
         }
       } else if (ev.kind === 'aoe' && (ev.radius ?? 0) >= 2.2) {
         this.triggerCameraShake(4.0, 175);
@@ -6970,7 +7115,132 @@ export class WorldRenderer {
         const handDir = Math.cos(baseAng) < 0 ? -1 : 1;
 
         ctx.save();
-        if (ak === 'poke') {
+        if (ak === 'paladin_cut') {
+          // Paladin Hit 1: Noble radiant golden blade sweep with sun-bright edge!
+          const whip = 1 - Math.pow(1 - Math.min(1, t * 1.95), 2.2);
+          const headAng = baseAng + handDir * (-0.42 + whip * 1.66);
+          const tailAng = baseAng - handDir * (1.2 - t * 1.24);
+          const thick = Math.max(pxUnit * 2, ts * 0.34 * (1 - t * 0.65));
+          ctx.globalAlpha = (1 - t * 0.88) * 0.98;
+          drawPixelSlashArc(ctx, cx, cy, arcR * 1.1, thick, tailAng, headAng, '#facc15', '#ffffff', pxUnit, 'rgba(92,58,10,0.42)');
+          drawPixelSlashArc(ctx, cx, cy, arcR * 0.82, Math.max(pxUnit, thick * 0.5), tailAng, headAng, '#fef08a', '#ffffff', pxUnit);
+          if (t < 0.55) {
+            const sx = Math.round(cx + Math.cos(headAng) * arcR * 1.1);
+            const sy = Math.round(cy + Math.sin(headAng) * arcR * 1.1);
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(sx - pxUnit * 3, sy, pxUnit * 7, pxUnit);
+            ctx.fillRect(sx, sy - pxUnit * 3, pxUnit, pxUnit * 7);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(sx - pxUnit, sy - pxUnit, pxUnit * 3, pxUnit * 3);
+          }
+        } else if (ak === 'paladin_shield_bash') {
+          // Paladin Hit 2: Armored forward Shield Bash! Expanding golden tower-shield chevron wall + iron impact flash!
+          const dist = ts * (0.36 + Math.min(1, t * 2.1) * 0.72);
+          const halfSpan = ts * (0.48 + t * 0.28);
+          ctx.globalAlpha = (1 - t * 0.86) * 0.98;
+          ctx.translate(cx, cy);
+          ctx.rotate(baseAng);
+          // Bold outer tower-shield impact chevron wall
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = Math.max(3, 6 * (1 - t * 0.55));
+          ctx.beginPath();
+          ctx.moveTo(dist - ts * 0.26, -halfSpan);
+          ctx.lineTo(dist + ts * 0.08, -halfSpan * 0.38);
+          ctx.lineTo(dist + ts * 0.08, halfSpan * 0.38);
+          ctx.lineTo(dist - ts * 0.26, halfSpan);
+          ctx.stroke();
+          // Blazing white-gold inner shield crest
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(dist - ts * 0.14, -halfSpan * 0.72);
+          ctx.lineTo(dist + ts * 0.14, 0);
+          ctx.lineTo(dist - ts * 0.14, halfSpan * 0.72);
+          ctx.stroke();
+          // Metallic pushback spark streaks shooting forward off the shield boss!
+          for (let s = -1; s <= 1; s++) {
+            const sx = dist + ts * (0.14 + t * 0.42);
+            const sy = s * ts * 0.22;
+            ctx.fillStyle = s === 0 ? '#ffffff' : '#fef08a';
+            ctx.fillRect(Math.round(sx), Math.round(sy - pxUnit * 0.5), pxUnit * 4, pxUnit);
+          }
+        } else if (ak === 'paladin_sun_chop') {
+          // Paladin Hit 3: Radiant overhead Sun-Chop + mini vertical sky-light beam crashing onto target!
+          const tx0 = (fx.toX + 0.5) * ts;
+          const ty0 = (fx.toY + 0.52) * ts;
+          const snap = (v: number) => Math.round(v / pxUnit) * pxUnit;
+          // Mini golden cathedral sun-shaft dropping right onto the struck target!
+          const beamW = snap(ts * 0.78 * (1 - t * 0.52));
+          ctx.globalAlpha = (1 - t * 0.88) * 0.65;
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(snap(tx0 - beamW / 2), snap(ty0 - ts * 2.8), beamW, snap(ts * 2.95));
+          ctx.fillStyle = '#ffffff';
+          const coreW = Math.max(pxUnit * 2, snap(beamW * 0.36));
+          ctx.fillRect(snap(tx0 - coreW / 2), snap(ty0 - ts * 2.8), coreW, snap(ts * 2.95));
+          // Overhead golden blade-chop arc!
+          const chopHead = baseAng + handDir * (0.34 + t * 0.46);
+          const chopTail = baseAng - handDir * (1.68 - t * 0.96);
+          ctx.globalAlpha = (1 - t * 0.86) * 0.98;
+          drawPixelSlashArc(ctx, cx, cy - ts * 0.1, arcR * 1.18, Math.max(pxUnit * 3, ts * 0.38 * (1 - t * 0.52)), chopTail, chopHead, '#fde047', '#ffffff', pxUnit, 'rgba(92,58,10,0.45)');
+          // Ground cross-glint right where the sun-chop hits!
+          const crossR = Math.round(ts * (0.28 + t * 0.32));
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(snap(tx0 - crossR), snap(ty0 - pxUnit), crossR * 2, pxUnit * 2);
+          ctx.fillRect(snap(tx0 - pxUnit), snap(ty0 - crossR * 0.65), pxUnit * 2, Math.round(crossR * 1.3));
+        } else if (ak === 'zerk_wide_rip') {
+          // Berserker Hit 1: Heavy 120° wide crimson-obsidian Greataxe cleave rip!
+          const whip = 1 - Math.pow(1 - Math.min(1, t * 1.8), 2.2);
+          const headAng = baseAng + handDir * (-0.52 + whip * 2.05);
+          const tailAng = baseAng - handDir * (1.38 - t * 1.32);
+          const thick = Math.max(pxUnit * 3, ts * 0.42 * (1 - t * 0.52));
+          ctx.globalAlpha = (1 - t * 0.85) * 0.98;
+          drawPixelSlashArc(ctx, cx, cy, arcR * 1.24, thick, tailAng, headAng, '#1c0a0e', '#dc2626', pxUnit);
+          drawPixelSlashArc(ctx, cx, cy, arcR * 1.18, Math.max(pxUnit * 2, thick * 0.72), tailAng, headAng, '#dc2626', '#fb923c', pxUnit);
+          drawPixelSlashArc(ctx, cx, cy, arcR * 0.86, Math.max(pxUnit, thick * 0.38), tailAng, headAng, '#fb923c', '#ffffff', pxUnit);
+        } else if (ak === 'zerk_heavy_chop') {
+          // Berserker Hit 2: Brutal overhead Greataxe execution chop cracking earth + flying crimson magma clods!
+          const tx0 = (fx.toX + 0.5) * ts;
+          const ty0 = (fx.toY + 0.56) * ts;
+          const snap = (v: number) => Math.round(v / pxUnit) * pxUnit;
+          ctx.globalAlpha = (1 - t * 0.84) * 0.98;
+          // Heavy vertical axe cleave crashing straight down onto the target!
+          const slamH = Math.round(ts * (1.28 - t * 0.52));
+          ctx.fillStyle = '#1c0a0e';
+          ctx.fillRect(snap(tx0 - pxUnit * 2.5), snap(ty0 - slamH), pxUnit * 5, slamH + pxUnit * 2);
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(snap(tx0 - pxUnit * 1.5), snap(ty0 - slamH + pxUnit), pxUnit * 3, slamH);
+          ctx.fillStyle = '#fb923c';
+          ctx.fillRect(snap(tx0 - pxUnit * 0.5), snap(ty0 - slamH * 0.82), pxUnit, Math.round(slamH * 0.78));
+          // Jagged dark ground fissure + flying embers!
+          ctx.fillStyle = '#1c0a0e';
+          for (let c = 0; c < 4; c++) {
+            const ang = baseAng + (c - 1.5) * 0.55;
+            const cr = ts * (0.28 + t * 0.42);
+            ctx.fillRect(snap(tx0 + Math.cos(ang) * cr), snap(ty0 + Math.sin(ang) * cr * 0.58), pxUnit * 2, pxUnit * 2);
+          }
+          for (let k = 0; k < 5; k++) {
+            const ang = baseAng + (k - 2) * 0.42;
+            const d = ts * (0.18 + t * 0.72);
+            const lift = Math.sin(t * Math.PI) * ts * 0.42;
+            ctx.fillStyle = k % 2 === 0 ? '#fb923c' : '#dc2626';
+            ctx.fillRect(snap(tx0 + Math.cos(ang) * d), snap(ty0 + Math.sin(ang) * d - lift), pxUnit * 2, pxUnit * 2);
+          }
+        } else if (ak === 'lance_flurry') {
+          // Spammable Skill (0 MP): Rapid twin razor-bright sky-steel spear-jab muzzle streaks!
+          const mx = Math.round(cx + Math.cos(baseAng) * ts * 0.38);
+          const my = Math.round(cy + Math.sin(baseAng) * ts * 0.38);
+          ctx.globalAlpha = (1 - t * 0.88) * 0.98;
+          ctx.fillStyle = '#93c5fd';
+          ctx.fillRect(mx - pxUnit * 3, my - pxUnit, pxUnit * 6, pxUnit * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(mx - pxUnit, my - pxUnit * 2, pxUnit * 2, pxUnit * 4);
+        } else if (ak === 'crushing_breaker') {
+          // Spammable Skill (4 MP): Blazing orange-gold overhead ground-shattering slam arc!
+          const breakHead = baseAng + handDir * (0.36 + t * 0.48);
+          const breakTail = baseAng - handDir * (1.72 - t * 0.98);
+          ctx.globalAlpha = (1 - t * 0.86) * 0.98;
+          drawPixelSlashArc(ctx, cx, cy - ts * 0.12, arcR * 1.18, Math.max(pxUnit * 3, ts * 0.4 * (1 - t * 0.5)), breakTail, breakHead, '#fb923c', '#ffffff', pxUnit, 'rgba(60,24,8,0.48)');
+        } else if (ak === 'poke') {
           // Stepped pixel-art piercing lance burst shooting straight off the extended sword tip!
           const easeOut = 1 - Math.pow(1 - Math.min(1, t * 2.1), 2);
           const reach = (fx.radius ?? 1.7) * ts * (0.4 + easeOut * 0.65);
@@ -7367,7 +7637,85 @@ export class WorldRenderer {
         const angBase = fx.angle ?? Math.atan2(fx.toY - fx.fromY, fx.toX - fx.fromX);
 
         ctx.save();
-        if (spId === 'knight_aegis_strike' && fx.hitShape === 'line') {
+        if (spId === 'knight_lance_flurry' || ak === 'lance_flurry') {
+          // SPAMMABLE SKILL (0 MP): FLURRY — rapid razor-bright sky-steel triple spear-jab darts in a straight line!
+          const beamLen = (fx.lineLength ?? fx.radius ?? 2.9) * ts;
+          const beamHalfW = ((fx.lineWidth ?? 0.95) * 0.5) * ts;
+          const extend = Math.min(1, t * 4.8);
+          const curLen = beamLen * extend;
+          ctx.translate(sx0, sy0);
+          ctx.rotate(angBase);
+          ctx.globalAlpha = (1 - t * 0.88) * 0.98;
+          // 3 staggered piercing steel needle darts flashing forward!
+          const offsets = [
+            { y: 0, start: 0.16, len: 1.0, w: 3.4, col: '#ffffff', rim: '#60a5fa' },
+            { y: -beamHalfW * 0.52, start: 0.24, len: 0.84, w: 2.2, col: '#e0f2fe', rim: '#38bdf8' },
+            { y: beamHalfW * 0.52, start: 0.28, len: 0.78, w: 2.2, col: '#e0f2fe', rim: '#38bdf8' }
+          ];
+          for (const d of offsets) {
+            const x0 = ts * d.start + curLen * 0.12 * t;
+            const x1 = Math.max(x0 + 8, curLen * d.len);
+            ctx.strokeStyle = d.rim;
+            ctx.lineWidth = d.w + 2.2;
+            ctx.beginPath();
+            ctx.moveTo(x0, d.y);
+            ctx.lineTo(x1, d.y);
+            ctx.stroke();
+            ctx.strokeStyle = d.col;
+            ctx.lineWidth = d.w * 0.65;
+            ctx.beginPath();
+            ctx.moveTo(x0 + 3, d.y);
+            ctx.lineTo(x1, d.y);
+            ctx.stroke();
+            // Sharp pixel arrowhead tip!
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(x1 + 8, d.y);
+            ctx.lineTo(x1 - 3, d.y - 4.5);
+            ctx.lineTo(x1 - 3, d.y + 4.5);
+            ctx.closePath();
+            ctx.fill();
+          }
+        } else if (spId === 'knight_crushing_breaker' || ak === 'crushing_breaker') {
+          // SPAMMABLE SKILL (4 MP): BREAKER — heavy blazing 105° frontal earth-shattering cone + 3 jagged obsidian floor cracks!
+          const reachPx = (fx.radius ?? 2.7) * ts * (0.45 + 0.55 * Math.min(1, t * 2.5));
+          const halfSpread = (((fx.coneAngleDeg ?? 105) * 0.5) * Math.PI) / 180;
+          ctx.translate(sx0, sy0);
+          ctx.rotate(angBase);
+          ctx.globalAlpha = (1 - t * 0.85) * 0.98;
+          // Fiery molten 105° frontal shock cone wash
+          ctx.beginPath();
+          ctx.moveTo(ts * 0.12, 0);
+          ctx.arc(0, 0, reachPx, -halfSpread, halfSpread);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(251, 146, 60, 0.3)';
+          ctx.fill();
+          ctx.strokeStyle = '#fb923c';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.arc(0, 0, reachPx, -halfSpread, halfSpread);
+          ctx.stroke();
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, reachPx * 0.78, -halfSpread * 0.88, halfSpread * 0.88);
+          ctx.stroke();
+          // 3 heavy dark-obsidian earth-shatter cracks splitting straight through the cone!
+          for (const mult of [-0.62, 0, 0.62]) {
+            const ca = mult * halfSpread;
+            const cLen = reachPx * (mult === 0 ? 1.02 : 0.9);
+            ctx.strokeStyle = '#29150b';
+            ctx.lineWidth = 5.2 * (1 - t * 0.45);
+            ctx.beginPath();
+            ctx.moveTo(ts * 0.22, 0);
+            ctx.lineTo(Math.cos(ca) * cLen * 0.52 - Math.sin(ca) * 5, Math.sin(ca) * cLen * 0.52 + Math.cos(ca) * 5);
+            ctx.lineTo(Math.cos(ca) * cLen, Math.sin(ca) * cLen);
+            ctx.stroke();
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 2.0 * (1 - t * 0.45);
+            ctx.stroke();
+          }
+        } else if (spId === 'knight_aegis_strike' && fx.hitShape === 'line') {
           // 1. KNIGHT AEGIS STRIKE: INSTANT PIERCING STRAIGHT GOLDEN SPEAR-BEAM CORRIDOR (ZERO wave, ZERO circle!)
           const isCleaver = mutId === 'kn_mut_wave_pierce';
           const isSolar = mutId === 'kn_mut_wave_nova';

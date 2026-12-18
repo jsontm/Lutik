@@ -25,6 +25,7 @@ import {
 import {
   getDefaultBasicAttackId,
   getEquippedBasicAttack,
+  getEquippedMainSpell,
   getSpellsForClass,
   isSpellUnlockedForPlayer,
   SPELLS
@@ -147,6 +148,7 @@ export function normalizeActionBars(player: PlayerState): string[][] {
 }
 
 export function isSpellBoundOnAnyBar(player: PlayerState, spellId: string): boolean {
+  if (player.basicAttackId === spellId) return true;
   if (Array.isArray(player.actionBars) && player.actionBars.length > 0) {
     if (player.actionBars.some((bar) => bar.includes(spellId))) return true;
   }
@@ -481,7 +483,7 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
       : expectedSp;
   // Auto-top-up saved characters when SP progression expands so existing Lv.10-30 heroes never miss points
   parsed.unspentSp = Math.max(savedSp, expectedSp);
-  parsed.basicAttackId = getEquippedBasicAttack(parsed).id;
+  parsed.basicAttackId = getEquippedMainSpell(parsed)?.id ?? getEquippedBasicAttack(parsed).id;
 
   // Migrate legacy Lv.1–9 Beginners who still had 1st-Job weapons/shields equipped from before PR #76:
   // safely stow their Lv.10 1st-Job gear in Bag/Bank and equip their Wooden Stick / Toy Wand / Slingshot!
