@@ -49,7 +49,7 @@ import { audio } from './audio';
 import {
   equipmentMapToAppearance,
   getCharacterSprite,
-  type AttackAimBucket,
+  quantizeAimDeg,
   type CharacterPose
 } from './characterSprites';
 import { getItemSpriteCanvas } from './itemSprites';
@@ -62,17 +62,6 @@ import { INTERIOR_PROPS, VALENHOLD_BUILDINGS, VALENHOLD_PROPS, type WorldPropPla
 import type { SpriteAtlas } from './sprites';
 import type { EdgeOverlaySet } from './tiles';
 import { getNpcRoleIconKey, getPixelIconCanvas, type PixelIconKey } from './ui/pixelIcons';
-
-function resolveAttackAimBucket(dx: number, dy: number): AttackAimBucket {
-  const len = Math.hypot(dx, dy);
-  if (len < 0.08) return 'side';
-  const ny = dy / len;
-  if (ny <= -0.78) return 'up';
-  if (ny <= -0.34) return 'up_diag';
-  if (ny >= 0.78) return 'down';
-  if (ny >= 0.34) return 'down_diag';
-  return 'side';
-}
 
 interface CombatActionVisual {
   pose: CharacterPose;
@@ -4909,11 +4898,11 @@ export class WorldRenderer {
       const normActDirY = actionDirLen >= 0.05 ? actionDirY / actionDirLen : 0;
 
       let facingLeft = isSelf && this.localFacing ? this.localFacing === 'left' : p.dir === 'left';
-      if (activeSpellPreview && Math.abs(activeSpellPreview.aimX) >= 0.12) {
+      if (activeSpellPreview && Math.abs(activeSpellPreview.aimX) >= 0.06) {
         facingLeft = activeSpellPreview.aimX < 0;
-      } else if (isManualAiming && Math.abs(this.attackAimX) >= 0.12) {
+      } else if (isManualAiming && Math.abs(this.attackAimX) >= 0.06) {
         facingLeft = this.attackAimX < 0;
-      } else if ((hasLiveAction || isAttackAnim) && Math.abs(normActDirX) >= 0.14) {
+      } else if ((hasLiveAction || isAttackAnim) && Math.abs(normActDirX) >= 0.06) {
         facingLeft = normActDirX < 0;
       }
 
@@ -4938,14 +4927,14 @@ export class WorldRenderer {
         pose = walkPoses[walkFrameIdx % walkPoses.length];
       }
 
-      const actionAimDir: AttackAimBucket =
+      const actionAimDeg: number | null =
         !activeMount && (actionVisual !== null || isAttackAnim || isManualAiming || isSpellAiming)
-          ? resolveAttackAimBucket(normActDirX, normActDirY)
-          : 'side';
+          ? quantizeAimDeg(normActDirX, normActDirY)
+          : null;
 
       const equippedLook = isSelf ? equipmentMapToAppearance(this.self.equipment) : p.equipped;
       const cosmeticLook = isSelf ? (this.self.cosmetics ?? p.cosmetics) : p.cosmetics;
-      const sprite = getCharacterSprite(p.classId, pose, equippedLook, cosmeticLook, actionAimDir);
+      const sprite = getCharacterSprite(p.classId, pose, equippedLook, cosmeticLook, actionAimDeg);
 
       // Grounded soles are locked directly to row 43 inside characterSprites.ts (torso naturally dips 1px on stride & rises on pass!)
       const drawY =
@@ -5652,7 +5641,7 @@ export class WorldRenderer {
             ctx.restore();
           } else {
             const drawFacingLeft =
-              actionAimDir === 'up' || actionAimDir === 'down'
+              actionAimDeg === -90 || actionAimDeg === 90
                 ? false
                 : actionVisual?.spinFlip
                   ? !facingLeft
