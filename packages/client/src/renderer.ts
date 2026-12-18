@@ -118,12 +118,12 @@ function resolveCombatActionVisual(
 
   switch (action.kind) {
     case 'swipe_l': {
-      // 4-beat forehand downward cut: clear coil -> snappy mid-arc sweep -> follow-through along real aim vector!
+      // 4-beat forehand cut: high rear-shoulder coil -> snappy horizontal mid-arc -> low follow-through!
       if (inWindup) {
         return { pose: 'windup_fore', ...lunge(-3), progress };
       }
       const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
-      if (postT < 0.34) {
+      if (postT < 0.38) {
         return { pose: 'slash_mid_fore', ...lunge(5), progress };
       }
       return {
@@ -133,12 +133,12 @@ function resolveCombatActionVisual(
       };
     }
     case 'swipe_r': {
-      // 4-beat rising backhand cut: low cross-hip coil -> upward mid-arc rip -> high follow-through!
+      // 4-beat rising return cut: low front-hip coil -> upward mid-arc rip -> high follow-through!
       if (inWindup) {
         return { pose: 'windup_back', ...lunge(-2, 1), progress };
       }
       const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
-      if (postT < 0.34) {
+      if (postT < 0.38) {
         return { pose: 'slash_mid_back', ...lunge(5), progress };
       }
       return {
@@ -148,49 +148,52 @@ function resolveCombatActionVisual(
       };
     }
     case 'poke': {
-      // Heavy finisher thrust: deep crouch coil -> explosive directional lunge -> clean retract!
+      // Heavy finisher thrust: deep chest coil -> explosive straight forward lunge -> level retract!
       if (inWindup) {
-        return { pose: 'poke_coil', ...lunge(-4, 2), progress };
+        return { pose: 'poke_coil', ...lunge(-4, 1), progress };
       }
       const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
       if (postT < 0.74) {
-        return { pose: 'poke_thrust', ...lunge(postT < 0.38 ? 9 : 7), progress };
+        return { pose: 'poke_thrust', ...lunge(postT < 0.42 ? 10 : 7), progress };
       }
-      return { pose: 'slash_fore', ...lunge(3), progress };
+      return { pose: 'poke_coil', ...lunge(2), progress };
     }
     case 'paladin_cut': {
-      // Paladin Hit 1: Noble radiant broad-sword cut with subtle golden glint!
+      // Paladin Hit 1: Noble shield-backed golden broadsword cut!
       if (inWindup) {
         return { pose: 'aegis_draw', ...lunge(-3), overlay: 'aegis_glint', progress };
       }
       const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
-      if (postT < 0.38) {
+      if (postT < 0.4) {
         return { pose: 'slash_mid_fore', ...lunge(6), overlay: 'aegis_glint', progress };
       }
-      return { pose: 'aegis_release', ...lunge(postT < 0.72 ? 7 : 3), progress };
+      return { pose: 'aegis_release', ...lunge(postT < 0.74 ? 7 : 3), progress };
     }
     case 'paladin_shield_bash': {
-      // Paladin Hit 2: Armored forward Shield Bash! Brace back -> slam tower shield straight forward!
+      // Paladin Hit 2: Armored forward Shield Bash! Brace back -> drive tower shield straight forward!
       if (inWindup) {
-        return { pose: 'taunt_bang', ...lunge(-4, 1), overlay: 'taunt_sparks', progress };
+        return { pose: 'block', ...lunge(-3, 1), overlay: 'taunt_sparks', progress };
       }
       const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
-      if (postT < 0.68) {
-        return { pose: 'block', ...lunge(postT < 0.36 ? 10 : 7, -1), overlay: 'taunt_sparks', progress };
+      if (postT < 0.7) {
+        return { pose: 'block', ...lunge(postT < 0.38 ? 10 : 7, -1), overlay: 'taunt_sparks', progress };
       }
-      return { pose: 'aegis_release', ...lunge(3), progress };
+      return { pose: 'aegis_draw', ...lunge(2), progress };
     }
     case 'paladin_sun_chop': {
-      // Paladin Hit 3: Radiant overhead Sun-Chop! Short holy hop -> crashing sunbeam blade slam!
+      // Paladin Hit 3: Radiant overhead Sun-Chop! Holy hop -> blazing mid-arc -> crashing sunbeam blade slam!
       if (inWindup) {
         const liftT = Math.min(1, elapsed / Math.max(1, action.windupMs));
         const jumpPx = Math.round(Math.sin(liftT * Math.PI) * 8 + 2);
         return { pose: 'smite_call', ...lunge(-1, -jumpPx), overlay: 'smite_halo', progress };
       }
       const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.26) {
+        return { pose: 'slash_mid_fore', ...lunge(7), overlay: 'smite_halo', progress };
+      }
       return {
         pose: 'smite_strike',
-        ...lunge(postT < 0.65 ? 8 : 4, postT < 0.65 ? 2 : 0),
+        ...lunge(postT < 0.68 ? 8 : 4, postT < 0.68 ? 2 : 0),
         overlay: 'smite_halo',
         progress
       };
@@ -201,49 +204,54 @@ function resolveCombatActionVisual(
         return { pose: 'rend_heave', ...lunge(-5, 1), overlay: 'rend_slag', progress };
       }
       const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
-      if (postT < 0.38) {
+      if (postT < 0.4) {
         return { pose: 'slash_mid_fore', ...lunge(8), overlay: 'rend_slag', progress };
       }
-      return { pose: 'slash_fore', ...lunge(postT < 0.72 ? 9 : 4, 1), progress };
+      return { pose: 'slash_fore', ...lunge(postT < 0.74 ? 9 : 4, 1), progress };
     }
     case 'zerk_heavy_chop': {
-      // Berserker Hit 2: Brutal overhead Greataxe execution slam!
+      // Berserker Hit 2: Brutal 3-beat overhead Greataxe execution slam!
       if (inWindup) {
         const heaveT = Math.min(1, elapsed / Math.max(1, action.windupMs));
         const liftPx = Math.round(Math.sin(heaveT * Math.PI) * 7 + 2);
         return { pose: 'bonk_leap', ...lunge(-3, -liftPx), overlay: 'rend_slag', progress };
       }
       const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.28) {
+        return { pose: 'slash_mid_fore', ...lunge(8), overlay: 'rend_slag', progress };
+      }
       return {
         pose: 'rend_rip',
-        ...lunge(postT < 0.68 ? 10 : 5, postT < 0.68 ? 2 : 0),
+        ...lunge(postT < 0.7 ? 10 : 5, postT < 0.7 ? 2 : 0),
         overlay: 'rend_slag',
         progress
       };
     }
     case 'lance_flurry': {
-      // Spammable Skill (0 MP): Lightning-fast piercing spear-jab lunge!
+      // Spammable Skill (0 MP): Lightning-fast piercing spear-jab lunge + crisp level retract!
       if (inWindup) {
         return { pose: 'poke_coil', ...lunge(-3, 1), progress };
       }
       const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
-      return {
-        pose: 'poke_thrust',
-        ...lunge(postT < 0.55 ? 9 : 4),
-        progress
-      };
+      if (postT < 0.68) {
+        return { pose: 'poke_thrust', ...lunge(postT < 0.42 ? 10 : 6), progress };
+      }
+      return { pose: 'poke_coil', ...lunge(2), progress };
     }
     case 'crushing_breaker': {
-      // Spammable Skill (4 MP): Weighty overhead ground-cracking breaker slam!
+      // Spammable Skill (4 MP): Weighty 3-beat overhead ground-cracking breaker slam!
       if (inWindup) {
         const leapT = Math.min(1, elapsed / Math.max(1, action.windupMs));
         const liftPx = Math.round(Math.sin(leapT * Math.PI) * 11 + 3);
         return { pose: 'bonk_leap', ...lunge(1, -liftPx), progress };
       }
       const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.26) {
+        return { pose: 'slash_mid_fore', ...lunge(7), progress };
+      }
       return {
         pose: 'bonk_slam',
-        ...lunge(postT < 0.68 ? 8 : 4, postT < 0.68 ? 2 : 0),
+        ...lunge(postT < 0.7 ? 8 : 4, postT < 0.7 ? 2 : 0),
         progress
       };
     }
@@ -252,7 +260,7 @@ function resolveCombatActionVisual(
         return { pose: 'windup_fore', ...lunge(-3, -2), progress };
       }
       const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
-      if (postT < 0.32) {
+      if (postT < 0.36) {
         return { pose: 'slash_mid_fore', ...lunge(5), progress };
       }
       return { pose: 'slash_fore', ...lunge(6, 1), progress };
@@ -270,9 +278,13 @@ function resolveCombatActionVisual(
         const jumpPx = Math.round(Math.sin(leapT * Math.PI) * 14 + 3);
         return { pose: 'bonk_leap', ...lunge(2, -jumpPx), progress };
       }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.26) {
+        return { pose: 'slash_mid_fore', ...lunge(5), progress };
+      }
       return {
         pose: 'bonk_slam',
-        ...lunge(5, progress < 0.68 ? 2 : 0),
+        ...lunge(5, progress < 0.7 ? 2 : 0),
         progress
       };
     }
@@ -286,25 +298,32 @@ function resolveCombatActionVisual(
         return { pose: 'slash_back', ...lunge(4), mutatorId, progress };
       }
       if (mutatorId === 'kn_mut_cleave_leech') {
-        // Bloodletter mutator: fierce double frontal X-cross cleave!
-        if (progress < 0.2) return { pose: 'windup_fore', ...lunge(-3), mutatorId, progress };
-        if (progress < 0.45) return { pose: 'slash_mid_fore', ...lunge(6), mutatorId, progress };
-        if (progress < 0.72) return { pose: 'slash_mid_back', ...lunge(7), mutatorId, progress };
-        return { pose: 'slash_back', ...lunge(4), mutatorId, progress };
+        // Bloodletter mutator: fierce double frontal X-cross cleave (left sweep -> right return sweep!)
+        if (progress < 0.18) return { pose: 'windup_fore', ...lunge(-3), mutatorId, progress };
+        if (progress < 0.38) return { pose: 'slash_mid_fore', ...lunge(6), mutatorId, progress };
+        if (progress < 0.54) return { pose: 'slash_fore', ...lunge(5, 1), mutatorId, progress };
+        if (progress < 0.78) return { pose: 'slash_mid_back', ...lunge(7), mutatorId, progress };
+        return { pose: 'slash_back', ...lunge(4, -1), mutatorId, progress };
       }
       // Base Radiant Cleave: powerful wide 1-way directional frontal cleave (NO 360° spin!)
       if (progress < 0.24) return { pose: 'windup_fore', ...lunge(-4, -1), mutatorId, progress };
-      if (progress < 0.56) return { pose: 'slash_mid_fore', ...lunge(7), mutatorId, progress };
-      return { pose: 'slash_fore', ...lunge(progress < 0.82 ? 8 : 4, 1), mutatorId, progress };
+      if (progress < 0.58) return { pose: 'slash_mid_fore', ...lunge(7), mutatorId, progress };
+      return { pose: 'slash_fore', ...lunge(progress < 0.84 ? 8 : 4, 1), mutatorId, progress };
     case 'circle':
       return inWindup
         ? { pose: 'circle_salute', offX: 0, offY: -1, overlay: 'circle_salute', mutatorId, progress }
         : { pose: 'circle_plunge', offX: 0, offY: 2, overlay: 'circle_plunge', mutatorId, progress };
-    case 'aegis_strike':
-      // Knight Lv.10 Aegis Strike: shield-braced blade draw -> crisp noble golden crescent flick!
-      return inWindup
-        ? { pose: 'aegis_draw', ...lunge(-2), overlay: 'aegis_glint', mutatorId, progress }
-        : { pose: 'aegis_release', ...lunge(5), overlay: 'aegis_glint', mutatorId, progress };
+    case 'aegis_strike': {
+      // Knight Lv.10 Aegis Strike: 3-beat shield-braced blade draw -> mid-arc snap -> sweeping golden finish!
+      if (inWindup) {
+        return { pose: 'aegis_draw', ...lunge(-3), overlay: 'aegis_glint', mutatorId, progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.42) {
+        return { pose: 'slash_mid_fore', ...lunge(6), overlay: 'aegis_glint', mutatorId, progress };
+      }
+      return { pose: 'aegis_release', ...lunge(postT < 0.76 ? 6 : 3), overlay: 'aegis_glint', mutatorId, progress };
+    }
     case 'mend_kneel':
       // Knight Lv.10 Sanctuary Mend: reverent one-knee prayer with rising emerald-gold light!
       return { pose: 'mend_kneel', offX: 0, offY: 2, overlay: 'mend_halo', mutatorId, progress };
@@ -333,15 +352,19 @@ function resolveCombatActionVisual(
             progress
           };
     case 'holy_smite': {
-      // Paladin Lv.30 Holy Smite: levitating sky-call leap -> thunderous cathedral judgment slam!
+      // Paladin Lv.30 Holy Smite: levitating sky-call leap -> blazing mid-arc -> cathedral judgment slam!
       if (inWindup) {
         const leapT = Math.min(1, elapsed / Math.max(1, action.windupMs));
         const lift = Math.round(Math.sin(leapT * Math.PI) * 11 + 4);
         return { pose: 'smite_call', ...lunge(1, -lift), overlay: 'smite_halo', mutatorId, progress };
       }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.26) {
+        return { pose: 'slash_mid_fore', ...lunge(7), overlay: 'smite_halo', mutatorId, progress };
+      }
       return {
         pose: 'smite_strike',
-        ...lunge(6, progress < 0.72 ? 2 : 0),
+        ...lunge(6, progress < 0.74 ? 2 : 0),
         overlay: 'smite_halo',
         mutatorId,
         progress
@@ -393,11 +416,17 @@ function resolveCombatActionVisual(
         progress
       };
     }
-    case 'crimson_rend':
-      // Berserker Lv.34 Crimson Rend: feral two-handed rear-shoulder heave -> violent ground-tearing cleave!
-      return inWindup
-        ? { pose: 'rend_heave', ...lunge(-4, 1), overlay: 'rend_slag', mutatorId, progress }
-        : { pose: 'rend_rip', ...lunge(8, 2), overlay: 'rend_slag', mutatorId, progress };
+    case 'crimson_rend': {
+      // Berserker Lv.34 Crimson Rend: 3-beat feral rear-shoulder heave -> mid-cleave -> ground-tearing slam!
+      if (inWindup) {
+        return { pose: 'rend_heave', ...lunge(-4, 1), overlay: 'rend_slag', mutatorId, progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.28) {
+        return { pose: 'slash_mid_fore', ...lunge(8), overlay: 'rend_slag', mutatorId, progress };
+      }
+      return { pose: 'rend_rip', ...lunge(8, 2), overlay: 'rend_slag', mutatorId, progress };
+    }
     case 'focus':
       return { pose: 'focus_stance', offX: 0, offY: 1, overlay: 'focus', mutatorId, progress };
     case 'bow_draw':
@@ -677,6 +706,10 @@ export class WorldRenderer {
   private readonly petTrailPos = new Map<string, VisualPos>();
   private readonly petReactions = new Map<string, PetReactionState>();
   private readonly playerIdleState = new Map<string, { x: number; y: number; since: number }>();
+  private readonly playerCombatStance = new Map<
+    string,
+    { lastCombatAt: number; lastHp: number; wasDrawn: boolean; sheathAnimUntil: number }
+  >();
   private readonly locomotion = new Map<string, LocomotionTrack>();
   private readonly groundDecals: GroundDecal[] = [];
   private readonly trails: TrailParticle[] = [];
@@ -1079,6 +1112,7 @@ export class WorldRenderer {
     this.petTrailPos.clear();
     this.petReactions.clear();
     this.playerIdleState.clear();
+    this.playerCombatStance.clear();
     this.locomotion.clear();
     this.exploredRiftLastPx = -999;
     this.exploredRiftLastPy = -999;
@@ -5457,7 +5491,62 @@ export class WorldRenderer {
 
       const equippedLook = isSelf ? equipmentMapToAppearance(this.self.equipment) : p.equipped;
       const cosmeticLook = isSelf ? (this.self.cosmetics ?? p.cosmetics) : p.cosmetics;
-      const sprite = getFullCharacterSprite(p.classId, pose, equippedLook, cosmeticLook, actionAimDeg, isAimingWeapon);
+
+      // Auto-Draw / Auto-Sheath Combat Stance:
+      // Stroll peacefully with sword & shield strapped on back -> snap out immediately in combat ->
+      // reach back and stow them onto the back ~3.8 seconds after combat ends!
+      const WEAPON_SHEATH_DELAY_MS = 3800;
+      const WEAPON_SHEATH_ANIM_MS = 220;
+      let stance = this.playerCombatStance.get(p.id);
+      if (!stance) {
+        stance = { lastCombatAt: 0, lastHp: p.hp, wasDrawn: false, sheathAnimUntil: 0 };
+        this.playerCombatStance.set(p.id, stance);
+      }
+      const tookDamageNow = p.hp < stance.lastHp;
+      stance.lastHp = p.hp;
+      const recentSelfAtk =
+        isSelf && this.self.lastAttackAt > 0 && serverNow - this.self.lastAttackAt < WEAPON_SHEATH_DELAY_MS;
+      const inActiveCombat =
+        !activeMount &&
+        (hasLiveAction || isAttackAnim || isBlocking || isManualAiming || isSpellAiming || tookDamageNow);
+      if (inActiveCombat) {
+        stance.lastCombatAt = now;
+      } else if (recentSelfAtk && stance.lastCombatAt === 0) {
+        stance.lastCombatAt = now - Math.max(0, serverNow - this.self.lastAttackAt);
+      }
+      const weaponsDrawn =
+        !activeMount &&
+        (inActiveCombat || (stance.lastCombatAt > 0 && now - stance.lastCombatAt < WEAPON_SHEATH_DELAY_MS));
+      if (weaponsDrawn && !stance.wasDrawn) {
+        stance.wasDrawn = true;
+        stance.sheathAnimUntil = 0;
+        if (isSelf && equippedLook?.weapon) {
+          audio.playWeaponSheath(false);
+        }
+      } else if (!weaponsDrawn && stance.wasDrawn) {
+        stance.wasDrawn = false;
+        if (!activeMount && equippedLook?.weapon) {
+          stance.sheathAnimUntil = now + WEAPON_SHEATH_ANIM_MS;
+          if (isSelf) {
+            audio.playWeaponSheath(true);
+          }
+        }
+      }
+      const isSheathingNow = !activeMount && !weaponsDrawn && now < stance.sheathAnimUntil;
+      if (isSheathingNow && !actionVisual && !isAttackAnim && !isBlocking) {
+        pose = 'sheath_reach';
+      }
+      const weaponsSheathed = !weaponsDrawn;
+
+      const sprite = getFullCharacterSprite(
+        p.classId,
+        pose,
+        equippedLook,
+        cosmeticLook,
+        actionAimDeg,
+        isAimingWeapon,
+        weaponsSheathed
+      );
 
       // Grounded soles are locked directly to row 43 inside characterSprites.ts (torso naturally dips 1px on stride & rises on pass!)
       const drawY =

@@ -304,6 +304,21 @@ class RetroAudio {
     }
   }
 
+  playWeaponSheath(sheathing: boolean): void {
+    if (!this.canPlay(sheathing ? 'weapon_sheath' : 'weapon_draw', 160)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    if (sheathing) {
+      // Soft leather-and-steel stow slide + gentle latch clink onto the hero's back
+      this.noiseBurstAt(0.09, 'bandpass', 2200, 2.4, 0.022, 0, undefined, 820);
+      this.beepAt(this.jitter(520), 0.055, 'triangle', 0.02, 260, 0.05);
+    } else {
+      // Crisp bright metallic draw shimmer as sword & shield snap ready into battle stance
+      this.noiseBurstAt(0.085, 'bandpass', 1200, 2.2, 0.026, 0, undefined, 3300);
+      this.beepAt(this.jitter(960), 0.07, 'sine', 0.018, 1460, 0.015);
+    }
+  }
+
   playSwordSwing(
     spatial?: SpatialCoords,
     variant:
