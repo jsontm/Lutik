@@ -1331,196 +1331,237 @@ function buildMonsters32(): Map<string, HTMLCanvasElement> {
     )
   );
 
-  // Emerald Slime (7 expressive 32x32 frames anchored flush on rows 29-31 so they hug the ground with zero air gap!)
+  // Helper: softens the harsh black outline on the bottom contact row (y=30..31) into a grounded wet-emerald contact edge
+  // so slimes physically melt onto grass & dirt instead of looking like dark-rimmed stickers floating above a shadow!
+  const makeGroundedSlimeFrame = (drawFn: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElement => {
+    const outlined = applyPixelOutline(makeCanvas(32, 32, drawFn), '#112917');
+    const octx = outlined.getContext('2d');
+    if (octx) {
+      const img = octx.getImageData(0, 0, 32, 32);
+      const d = img.data;
+      // Soften dark outline pixels on the very bottom belly contact rows (y=30..31)
+      for (let y = 30; y < 32; y++) {
+        for (let x = 0; x < 32; x++) {
+          const idx = (y * 32 + x) * 4;
+          if (d[idx + 3] > 0 && d[idx] === 17 && d[idx + 1] === 41 && d[idx + 2] === 23) {
+            d[idx] = 16;
+            d[idx + 1] = 56;
+            d[idx + 2] = 28;
+            d[idx + 3] = y === 31 ? 135 : 195;
+          }
+        }
+      }
+      octx.putImageData(img, 0, 0);
+    }
+    return outlined;
+  };
+
+  // Emerald Slime (7 expressive 32x32 frames with flat squished wet-goo belly skirts flush on rows 28-30!)
   m.set(
     'slime',
-    applyPixelOutline(
-      makeCanvas(32, 32, (ctx) => {
-        ctx.translate(0, 2);
-        // Sticky wet base hugging the ground
-        fillPixelEllipse(ctx, 16, 26, 12, 3, '#17542b');
-        fillPixelEllipse(ctx, 16, 23, 12, 6, '#1f6635');
-        fillPixelEllipse(ctx, 16, 20, 11, 8, '#318c48');
-        fillPixelEllipse(ctx, 15, 18, 9, 6, '#4fc463');
-        fillPixelEllipse(ctx, 14, 16, 5, 3, '#7be888');
-        // Glossy wet specular gleam
-        px(ctx, 11, 14, '#d9ffe0', 4, 2);
-        px(ctx, 10, 16, '#ffffff', 2, 1);
-        // Calm watchful eyes facing slightly right
-        px(ctx, 13, 20, '#122416', 2, 3);
-        px(ctx, 20, 20, '#122416', 2, 3);
-        px(ctx, 13, 20, '#ffffff', 1, 1);
-        px(ctx, 20, 20, '#ffffff', 1, 1);
-        // Suspended inner jelly bubbles
-        px(ctx, 22, 24, '#8ff29d', 2, 2);
-        px(ctx, 9, 24, '#73d982', 2, 1);
-      }),
-      '#112917'
-    )
+    makeGroundedSlimeFrame((ctx) => {
+      // Wide flat sticky wet belly skirt pressed squarely onto the earth (rows 27..30)
+      px(ctx, 4, 28, '#154d26', 24, 3);
+      px(ctx, 2, 29, '#1c6332', 28, 2); // clinging side suction meniscus lips!
+      px(ctx, 6, 29, '#24783d', 20, 1);
+      // Heavy grounded jelly body
+      fillPixelEllipse(ctx, 16, 25, 12, 5, '#1f6635');
+      fillPixelEllipse(ctx, 16, 22, 11, 7, '#318c48');
+      fillPixelEllipse(ctx, 15, 20, 9, 6, '#4fc463');
+      fillPixelEllipse(ctx, 14, 18, 5, 3, '#7be888');
+      // Subtle translucent underside wet-ground reflection along belly rim
+      px(ctx, 7, 30, '#2e8a47', 5, 1);
+      px(ctx, 19, 30, '#2e8a47', 6, 1);
+      // Glossy wet specular gleam
+      px(ctx, 11, 16, '#d9ffe0', 4, 2);
+      px(ctx, 10, 18, '#ffffff', 2, 1);
+      // Calm watchful eyes facing slightly right
+      px(ctx, 13, 22, '#122416', 2, 3);
+      px(ctx, 20, 22, '#122416', 2, 3);
+      px(ctx, 13, 22, '#ffffff', 1, 1);
+      px(ctx, 20, 22, '#ffffff', 1, 1);
+      // Suspended inner jelly bubbles
+      px(ctx, 22, 26, '#8ff29d', 2, 2);
+      px(ctx, 9, 26, '#73d982', 2, 1);
+    })
   );
 
-  // Crawl Frame 0: Goo Reach — front lip oozes low & stretches forward along the dirt while tail trails behind
+  // Gooey Roll Frame 0: Rear Swell Rising — rear jelly mass lifts up-left with bubbles & glossy crest rising up the back curve!
   m.set(
     'slime_crawl_0',
-    applyPixelOutline(
-      makeCanvas(32, 32, (ctx) => {
-        ctx.translate(0, 2);
-        // Stretched sticky ground skirt reaching forward right
-        fillPixelEllipse(ctx, 17, 27, 13, 2, '#17542b');
-        px(ctx, 4, 26, '#1f6635', 5, 2);
-        fillPixelEllipse(ctx, 18, 24, 12, 5, '#1f6635');
-        fillPixelEllipse(ctx, 19, 22, 11, 5, '#318c48');
-        fillPixelEllipse(ctx, 20, 20, 8, 4, '#4fc463');
-        fillPixelEllipse(ctx, 20, 19, 5, 2, '#7be888');
-        // Leading ooze pseudopod & wet shine
-        px(ctx, 26, 24, '#318c48', 4, 3);
-        px(ctx, 27, 25, '#4fc463', 2, 1);
-        px(ctx, 17, 18, '#d9ffe0', 4, 1);
-        px(ctx, 16, 19, '#ffffff', 2, 1);
-        // Eyes leaning eagerly forward right
-        px(ctx, 17, 21, '#122416', 2, 3);
-        px(ctx, 23, 21, '#122416', 2, 3);
-        px(ctx, 18, 21, '#ffffff', 1, 1);
-        px(ctx, 24, 21, '#ffffff', 1, 1);
-        // Stretched inner bubbles
-        px(ctx, 11, 24, '#7be888', 3, 1);
-        px(ctx, 25, 25, '#8ff29d', 2, 1);
-      }),
-      '#112917'
-    )
+    makeGroundedSlimeFrame((ctx) => {
+      // Continuously flat wet belly pressed flush onto the earth (x=2..29)
+      px(ctx, 4, 28, '#154d26', 24, 3);
+      px(ctx, 2, 29, '#1c6332', 28, 2);
+      px(ctx, 6, 29, '#267f40', 20, 1);
+      // Heavy rear wave swelling upward behind center
+      fillPixelEllipse(ctx, 14, 25, 11, 5, '#1f6635');
+      fillPixelEllipse(ctx, 13, 21, 10, 7, '#318c48');
+      fillPixelEllipse(ctx, 13, 19, 8, 5, '#4fc463');
+      fillPixelEllipse(ctx, 12, 17, 4, 3, '#7be888');
+      // Glossy highlight crest climbing the back slope!
+      px(ctx, 9, 15, '#d9ffe0', 4, 2);
+      px(ctx, 8, 17, '#ffffff', 2, 1);
+      // Watchful eyes gliding forward smoothly
+      px(ctx, 14, 22, '#122416', 2, 3);
+      px(ctx, 20, 22, '#122416', 2, 3);
+      px(ctx, 15, 22, '#ffffff', 1, 1);
+      px(ctx, 21, 22, '#ffffff', 1, 1);
+      // Internal jelly bubbles rolling up the rear wall!
+      px(ctx, 8, 24, '#8ff29d', 2, 2);
+      px(ctx, 10, 20, '#73d982', 2, 1);
+      px(ctx, 22, 27, '#7be888', 2, 1);
+    })
   );
 
-  // Crawl Frame 1: Goo Roll Crest — jelly dome rolls forward like a wave over its anchored front edge!
+  // Gooey Roll Frame 1: Top Crest Rolling Over — jelly dome crests tall across the top while shine & bubbles ride over the crown!
   m.set(
     'slime_crawl_1',
-    applyPixelOutline(
-      makeCanvas(32, 32, (ctx) => {
-        ctx.translate(0, 2);
-        // Front anchored base + trailing sticky droplet pulling forward
-        fillPixelEllipse(ctx, 19, 26, 10, 3, '#17542b');
-        px(ctx, 6, 26, '#318c48', 3, 2);
-        fillPixelEllipse(ctx, 19, 22, 10, 6, '#1f6635');
-        // Forward-rolling top crest
-        fillPixelEllipse(ctx, 20, 18, 9, 7, '#318c48');
-        fillPixelEllipse(ctx, 21, 16, 7, 5, '#4fc463');
-        fillPixelEllipse(ctx, 22, 15, 4, 3, '#7be888');
-        // Specular highlight rolling down the leading crest!
-        px(ctx, 20, 13, '#d9ffe0', 4, 2);
-        px(ctx, 23, 15, '#ffffff', 2, 2);
-        // Eyes riding the forward roll
-        px(ctx, 18, 19, '#122416', 2, 3);
-        px(ctx, 24, 19, '#122416', 2, 3);
-        px(ctx, 19, 19, '#ffffff', 1, 1);
-        px(ctx, 25, 19, '#ffffff', 1, 1);
-        // Inner bubbles shifting forward
-        px(ctx, 14, 23, '#73d982', 2, 2);
-        px(ctx, 21, 24, '#8ff29d', 2, 1);
-      }),
-      '#112917'
-    )
+    makeGroundedSlimeFrame((ctx) => {
+      px(ctx, 4, 28, '#154d26', 24, 3);
+      px(ctx, 2, 29, '#1c6332', 28, 2);
+      px(ctx, 7, 29, '#267f40', 19, 1);
+      fillPixelEllipse(ctx, 16, 25, 11, 5, '#1f6635');
+      fillPixelEllipse(ctx, 17, 20, 10, 8, '#318c48');
+      fillPixelEllipse(ctx, 17, 17, 8, 6, '#4fc463');
+      fillPixelEllipse(ctx, 17, 15, 5, 3, '#7be888');
+      // Specular highlight gliding cleanly over the top crown!
+      px(ctx, 15, 13, '#d9ffe0', 5, 2);
+      px(ctx, 18, 14, '#ffffff', 2, 1);
+      // Eyes perched smoothly on the rolling crest
+      px(ctx, 15, 21, '#122416', 2, 3);
+      px(ctx, 21, 21, '#122416', 2, 3);
+      px(ctx, 16, 21, '#ffffff', 1, 1);
+      px(ctx, 22, 21, '#ffffff', 1, 1);
+      // Bubbles tumbling across the upper dome!
+      px(ctx, 12, 19, '#8ff29d', 2, 2);
+      px(ctx, 19, 25, '#73d982', 2, 2);
+      px(ctx, 9, 27, '#7be888', 2, 1);
+    })
   );
 
-  // Crawl Frame 2: Gather — rear tail finishes pulling underneath into a plump, tall glossy mound
+  // Gooey Roll Frame 2: Leading Nose Spilling Forward — top wave tumbles down the front face like heavy liquid honey!
   m.set(
     'slime_crawl_2',
-    applyPixelOutline(
-      makeCanvas(32, 32, (ctx) => {
-        ctx.translate(0, 2);
-        fillPixelEllipse(ctx, 16, 26, 10, 3, '#17542b');
-        fillPixelEllipse(ctx, 16, 22, 10, 7, '#1f6635');
-        fillPixelEllipse(ctx, 16, 18, 9, 8, '#318c48');
-        fillPixelEllipse(ctx, 15, 16, 7, 6, '#4fc463');
-        fillPixelEllipse(ctx, 14, 13, 4, 3, '#7be888');
-        px(ctx, 12, 12, '#d9ffe0', 3, 2);
-        px(ctx, 11, 14, '#ffffff', 2, 1);
-        // Upright gathered eyes
-        px(ctx, 13, 18, '#122416', 2, 3);
-        px(ctx, 19, 18, '#122416', 2, 3);
-        px(ctx, 13, 18, '#ffffff', 1, 1);
-        px(ctx, 19, 18, '#ffffff', 1, 1);
-        px(ctx, 15, 24, '#8ff29d', 2, 2);
-        px(ctx, 20, 22, '#73d982', 2, 1);
-      }),
-      '#112917'
-    )
+    makeGroundedSlimeFrame((ctx) => {
+      px(ctx, 5, 28, '#154d26', 24, 3);
+      px(ctx, 3, 29, '#1c6332', 28, 2);
+      px(ctx, 8, 29, '#288242', 20, 1);
+      fillPixelEllipse(ctx, 18, 25, 11, 5, '#1f6635');
+      fillPixelEllipse(ctx, 19, 22, 10, 6, '#318c48');
+      fillPixelEllipse(ctx, 20, 20, 8, 5, '#4fc463');
+      fillPixelEllipse(ctx, 21, 18, 4, 3, '#7be888');
+      // Rounded thick jelly nose spilling smoothly onto the earth ahead
+      px(ctx, 26, 25, '#318c48', 4, 4);
+      px(ctx, 27, 26, '#4fc463', 2, 2);
+      // Specular gleam tumbling down the leading front brow!
+      px(ctx, 20, 16, '#d9ffe0', 4, 2);
+      px(ctx, 23, 18, '#ffffff', 2, 2);
+      // Eyes leaning gently into the forward roll
+      px(ctx, 17, 21, '#122416', 2, 3);
+      px(ctx, 23, 21, '#122416', 2, 3);
+      px(ctx, 18, 21, '#ffffff', 1, 1);
+      px(ctx, 24, 21, '#ffffff', 1, 1);
+      // Bubbles rolling down the leading front!
+      px(ctx, 21, 25, '#8ff29d', 2, 2);
+      px(ctx, 13, 24, '#73d982', 2, 1);
+    })
   );
 
-  // Battle Stance: Planted low & squared up, focused narrowed brows ready to trade blows!
+  // Gooey Roll Frame 3: Ground Absorption & Wet Spread — front nose melts into the flat wet rim as rear gathers for the next roll!
+  m.set(
+    'slime_crawl_3',
+    makeGroundedSlimeFrame((ctx) => {
+      px(ctx, 3, 28, '#154d26', 26, 3);
+      px(ctx, 1, 29, '#1c6332', 30, 2);
+      px(ctx, 6, 29, '#288242', 22, 1);
+      fillPixelEllipse(ctx, 16, 26, 12, 4, '#1f6635');
+      fillPixelEllipse(ctx, 16, 23, 11, 5, '#318c48');
+      fillPixelEllipse(ctx, 16, 21, 9, 4, '#4fc463');
+      fillPixelEllipse(ctx, 15, 20, 5, 2, '#7be888');
+      // Subtle low rolling shine reforming across the low belly dome
+      px(ctx, 11, 19, '#d9ffe0', 4, 1);
+      px(ctx, 23, 22, '#d9ffe0', 3, 1);
+      px(ctx, 10, 20, '#ffffff', 2, 1);
+      // Low rolling eyes hugging forward
+      px(ctx, 15, 23, '#122416', 2, 2);
+      px(ctx, 21, 23, '#122416', 2, 2);
+      px(ctx, 16, 23, '#ffffff', 1, 1);
+      px(ctx, 22, 23, '#ffffff', 1, 1);
+      // Bubbles passing along the bottom & starting to climb the rear again!
+      px(ctx, 11, 26, '#8ff29d', 2, 2);
+      px(ctx, 25, 26, '#73d982', 2, 1);
+    })
+  );
+
+  // Battle Stance: Planted ultra-wide & flat-bellied onto the dirt, focused narrowed brows ready to trade blows!
   m.set(
     'slime_stance',
-    applyPixelOutline(
-      makeCanvas(32, 32, (ctx) => {
-        ctx.translate(0, 2);
-        fillPixelEllipse(ctx, 16, 26, 13, 3, '#17542b');
-        fillPixelEllipse(ctx, 16, 23, 12, 6, '#1f6635');
-        fillPixelEllipse(ctx, 17, 21, 11, 6, '#318c48');
-        fillPixelEllipse(ctx, 17, 19, 9, 5, '#4fc463');
-        fillPixelEllipse(ctx, 16, 17, 5, 3, '#7be888');
-        px(ctx, 13, 15, '#d9ffe0', 4, 2);
-        px(ctx, 12, 17, '#ffffff', 2, 1);
-        // Focused angled battle eyes facing right
-        px(ctx, 15, 20, '#122416', 2, 2);
-        px(ctx, 21, 20, '#122416', 2, 2);
-        px(ctx, 14, 19, '#194d29', 3, 1);
-        px(ctx, 20, 19, '#194d29', 3, 1);
-        px(ctx, 16, 20, '#ffffff', 1, 1);
-        px(ctx, 22, 20, '#ffffff', 1, 1);
-        // Active bubbling core
-        px(ctx, 11, 24, '#a7f3d0', 2, 2);
-        px(ctx, 23, 24, '#8ff29d', 2, 1);
-      }),
-      '#112917'
-    )
+    makeGroundedSlimeFrame((ctx) => {
+      px(ctx, 3, 28, '#154d26', 26, 3);
+      px(ctx, 1, 29, '#1c6332', 30, 2);
+      px(ctx, 6, 29, '#288242', 20, 1);
+      fillPixelEllipse(ctx, 16, 25, 12, 5, '#1f6635');
+      fillPixelEllipse(ctx, 17, 23, 11, 6, '#318c48');
+      fillPixelEllipse(ctx, 17, 21, 9, 5, '#4fc463');
+      fillPixelEllipse(ctx, 16, 19, 5, 3, '#7be888');
+      px(ctx, 13, 17, '#d9ffe0', 4, 2);
+      px(ctx, 12, 19, '#ffffff', 2, 1);
+      // Focused angled battle eyes facing right
+      px(ctx, 15, 22, '#122416', 2, 2);
+      px(ctx, 21, 22, '#122416', 2, 2);
+      px(ctx, 14, 21, '#194d29', 3, 1);
+      px(ctx, 20, 21, '#194d29', 3, 1);
+      px(ctx, 16, 22, '#ffffff', 1, 1);
+      px(ctx, 22, 22, '#ffffff', 1, 1);
+      // Active bubbling core
+      px(ctx, 11, 26, '#a7f3d0', 2, 2);
+      px(ctx, 23, 26, '#8ff29d', 2, 1);
+    })
   );
 
-  // Coil-Back Windup: Mass drawn back left, flattened wide with bright lime-gold tension gleam!
+  // Coil-Back Windup: Mass drawn back left, squished flat against the floor with bright lime-gold tension gleam!
   m.set(
     'slime_windup',
-    applyPixelOutline(
-      makeCanvas(32, 32, (ctx) => {
-        ctx.translate(0, 2);
-        fillPixelEllipse(ctx, 13, 26, 12, 3, '#17542b');
-        fillPixelEllipse(ctx, 13, 23, 11, 5, '#1f6635');
-        fillPixelEllipse(ctx, 12, 21, 10, 5, '#318c48');
-        fillPixelEllipse(ctx, 12, 20, 8, 4, '#65d96e');
-        fillPixelEllipse(ctx, 12, 19, 5, 2, '#bef264');
-        // Tense lime-gold telegraph core gleam
-        px(ctx, 10, 18, '#fef08a', 4, 2);
-        px(ctx, 9, 19, '#ffffff', 2, 1);
-        // Narrowed eyes locked tightly onto the player!
-        px(ctx, 14, 21, '#122416', 2, 2);
-        px(ctx, 19, 21, '#122416', 2, 2);
-        px(ctx, 15, 21, '#fef08a', 1, 1);
-        px(ctx, 20, 21, '#fef08a', 1, 1);
-      }),
-      '#112917'
-    )
+    makeGroundedSlimeFrame((ctx) => {
+      px(ctx, 2, 28, '#154d26', 24, 3);
+      px(ctx, 1, 29, '#1c6332', 27, 2);
+      fillPixelEllipse(ctx, 13, 25, 11, 5, '#1f6635');
+      fillPixelEllipse(ctx, 12, 23, 10, 5, '#318c48');
+      fillPixelEllipse(ctx, 12, 22, 8, 4, '#65d96e');
+      fillPixelEllipse(ctx, 12, 21, 5, 2, '#bef264');
+      // Tense lime-gold telegraph core gleam
+      px(ctx, 10, 20, '#fef08a', 4, 2);
+      px(ctx, 9, 21, '#ffffff', 2, 1);
+      // Narrowed eyes locked tightly onto the player!
+      px(ctx, 14, 23, '#122416', 2, 2);
+      px(ctx, 19, 23, '#122416', 2, 2);
+      px(ctx, 15, 23, '#fef08a', 1, 1);
+      px(ctx, 20, 23, '#fef08a', 1, 1);
+    })
   );
 
-  // Grounded Goo Lunge Strike: Heavy forward-ramming gelatinous stretch with trailing wet strands!
+  // Grounded Goo Lunge Strike: Heavy forward-ramming gelatinous stretch scraping low along the ground!
   m.set(
     'slime_attack',
-    applyPixelOutline(
-      makeCanvas(32, 32, (ctx) => {
-        ctx.translate(0, 2);
-        // Trailing wet goo tail behind left
-        px(ctx, 3, 25, '#1f6635', 6, 3);
-        px(ctx, 5, 24, '#318c48', 5, 2);
-        // Heavy forward ramming mass on right
-        fillPixelEllipse(ctx, 19, 25, 11, 4, '#17542b');
-        fillPixelEllipse(ctx, 20, 22, 10, 6, '#1f6635');
-        fillPixelEllipse(ctx, 21, 20, 9, 6, '#318c48');
-        fillPixelEllipse(ctx, 22, 18, 7, 4, '#4fc463');
-        fillPixelEllipse(ctx, 23, 17, 4, 2, '#a7f3d0');
-        px(ctx, 21, 16, '#ffffff', 3, 1);
-        // Fierce lunging eyes
-        px(ctx, 21, 20, '#122416', 2, 3);
-        px(ctx, 26, 20, '#122416', 2, 3);
-        px(ctx, 22, 20, '#ffffff', 1, 1);
-        px(ctx, 27, 20, '#ffffff', 1, 1);
-      }),
-      '#112917'
-    )
+    makeGroundedSlimeFrame((ctx) => {
+      // Trailing wet goo suction tail gripping ground behind left
+      px(ctx, 2, 28, '#154d26', 27, 3);
+      px(ctx, 1, 29, '#1c6332', 30, 2);
+      px(ctx, 4, 27, '#1f6635', 7, 3);
+      px(ctx, 6, 26, '#318c48', 5, 2);
+      // Heavy forward ramming mass on right
+      fillPixelEllipse(ctx, 19, 26, 11, 4, '#1f6635');
+      fillPixelEllipse(ctx, 20, 23, 10, 6, '#318c48');
+      fillPixelEllipse(ctx, 21, 21, 8, 5, '#4fc463');
+      fillPixelEllipse(ctx, 22, 19, 5, 3, '#a7f3d0');
+      px(ctx, 21, 18, '#ffffff', 3, 1);
+      // Fierce lunging eyes
+      px(ctx, 21, 22, '#122416', 2, 3);
+      px(ctx, 26, 22, '#122416', 2, 3);
+      px(ctx, 22, 22, '#ffffff', 1, 1);
+      px(ctx, 27, 22, '#ffffff', 1, 1);
+    })
   );
 
   // Briar Spider: 8 articulated dark legs, mossy-charcoal body, glowing ruby eyes

@@ -196,7 +196,7 @@ export function getSpellFeelProfile(
     return null;
   }
 
-  // Beginner Bash -> Crushing Bonk showcase!
+  // Beginner Bash -> Crushing Bonk / Spin showcase!
   if (spellId === 'beginner_wild_swing') {
     const hasBonkRune = getSkillRank(player as PlayerState, 'bg_mut_bash_crushing') > 0;
     if (hasBonkRune) {
@@ -206,6 +206,17 @@ export function getSpellFeelProfile(
         windupMs: 195,
         moveSpeedMult: Math.min(tuning.knightMoveMult, 0.1),
         stepImpulse: tuning.knightStepIn ? 0.36 : 0.16,
+        dodgeCancelable: true
+      };
+    }
+    const hasSpinRune = getSkillRank(player as PlayerState, 'bg_mut_bash_wide') > 0;
+    if (hasSpinRune) {
+      return {
+        kind: 'bash_spin',
+        durationMs: 490,
+        windupMs: 115,
+        moveSpeedMult: Math.min(0.32, Math.max(tuning.knightMoveMult, 0.18)),
+        stepImpulse: tuning.knightStepIn ? 0.22 : 0,
         dodgeCancelable: true
       };
     }
@@ -219,8 +230,8 @@ export function getSpellFeelProfile(
     };
   }
 
-  // Knight Cleave & Berserker Whirlwind showcase!
-  if (spellId === 'knight_radiant_cleave' || spellId === 'berserker_whirlwind') {
+  // Knight Lv.14 Cleave (disciplined golden horizon sweep) vs Berserker Lv.30 Whirl (double-rotation crimson cyclone!)
+  if (spellId === 'knight_radiant_cleave') {
     return {
       kind: 'cleave',
       durationMs: 510,
@@ -230,18 +241,44 @@ export function getSpellFeelProfile(
       dodgeCancelable: true
     };
   }
+  if (spellId === 'berserker_whirlwind') {
+    return {
+      kind: 'berserker_whirl',
+      durationMs: 600,
+      windupMs: 95,
+      moveSpeedMult: Math.min(0.46, Math.max(tuning.knightMoveMult, 0.34)),
+      stepImpulse: tuning.knightStepIn ? 0.34 : 0.12,
+      dodgeCancelable: true
+    };
+  }
 
-  // Knight Circle of Protection & Paladin Sanctuary/Consecration showcase!
-  if (
-    spellId === 'knight_circle_of_protection' ||
-    spellId === 'paladin_divine_aegis' ||
-    spellId === 'paladin_aegis_consecration'
-  ) {
+  // Knight Lv.17 Circle vs Paladin Lv.30 Sanctuary (winged cathedral bastion!) vs Paladin Lv.34 Purify (sun-mirror lift!)
+  if (spellId === 'knight_circle_of_protection') {
     return {
       kind: 'circle',
       durationMs: 680,
       windupMs: 230,
       moveSpeedMult: 0,
+      stepImpulse: 0,
+      dodgeCancelable: true
+    };
+  }
+  if (spellId === 'paladin_divine_aegis') {
+    return {
+      kind: 'divine_sanctuary',
+      durationMs: 740,
+      windupMs: 240,
+      moveSpeedMult: 0,
+      stepImpulse: 0,
+      dodgeCancelable: true
+    };
+  }
+  if (spellId === 'paladin_aegis_consecration') {
+    return {
+      kind: 'paladin_purify',
+      durationMs: 600,
+      windupMs: 200,
+      moveSpeedMult: 0.15,
       stepImpulse: 0,
       dodgeCancelable: true
     };
@@ -259,27 +296,41 @@ export function getSpellFeelProfile(
     };
   }
 
-  // Knight directional slashes, smite, taunt, block
-  if (spellId === 'knight_aegis_strike' || spellId === 'berserker_crimson_rend') {
+  // Knight Lv.10 Aegis (shield-braced golden beam draw) vs Berserker Lv.34 Rend (feral two-handed overhead ground-rip!)
+  if (spellId === 'knight_aegis_strike') {
     return {
-      kind: 'swipe_l',
-      durationMs: 440,
-      windupMs: 120,
+      kind: 'aegis_strike',
+      durationMs: 450,
+      windupMs: 135,
       moveSpeedMult: tuning.knightMoveMult,
+      stepImpulse: tuning.knightStepIn ? 0.22 : 0,
+      dodgeCancelable: true
+    };
+  }
+  if (spellId === 'berserker_crimson_rend') {
+    return {
+      kind: 'crimson_rend',
+      durationMs: 530,
+      windupMs: 175,
+      moveSpeedMult: tuning.knightMoveMult,
+      stepImpulse: tuning.knightStepIn ? 0.34 : 0.12,
+      dodgeCancelable: true
+    };
+  }
+
+  // Paladin Lv.30 Holy Smite (heaven-calling judgment cleave!)
+  if (spellId === 'paladin_holy_smite') {
+    return {
+      kind: 'holy_smite',
+      durationMs: 660,
+      windupMs: 235,
+      moveSpeedMult: Math.min(tuning.knightMoveMult, 0.08),
       stepImpulse: tuning.knightStepIn ? 0.24 : 0,
       dodgeCancelable: true
     };
   }
-  if (spellId === 'paladin_holy_smite') {
-    return {
-      kind: 'bonk',
-      durationMs: 600,
-      windupMs: 205,
-      moveSpeedMult: Math.min(tuning.knightMoveMult, 0.1),
-      stepImpulse: tuning.knightStepIn ? 0.26 : 0,
-      dodgeCancelable: true
-    };
-  }
+
+  // Knight Block, Mend (kneeling hearth prayer), Taunt (double shield-bang), War Cry (skyward banner hoist), Berserker Frenzy (rage eruption!)
   if (spellId === 'knight_shield_block') {
     return {
       kind: 'block',
@@ -290,17 +341,42 @@ export function getSpellFeelProfile(
       dodgeCancelable: true
     };
   }
-  if (
-    spellId === 'knight_mystic_taunt' ||
-    spellId === 'knight_war_cry' ||
-    spellId === 'knight_sanctuary_mend' ||
-    spellId === 'berserker_bloodlust'
-  ) {
+  if (spellId === 'knight_sanctuary_mend') {
     return {
-      kind: 'taunt',
+      kind: 'mend_kneel',
+      durationMs: 580,
+      windupMs: 180,
+      moveSpeedMult: 0.12,
+      stepImpulse: 0,
+      dodgeCancelable: true
+    };
+  }
+  if (spellId === 'knight_mystic_taunt') {
+    return {
+      kind: 'taunt_bash',
       durationMs: 540,
       windupMs: 155,
+      moveSpeedMult: 0.22,
+      stepImpulse: 0,
+      dodgeCancelable: true
+    };
+  }
+  if (spellId === 'knight_war_cry') {
+    return {
+      kind: 'war_cry',
+      durationMs: 600,
+      windupMs: 175,
       moveSpeedMult: 0.25,
+      stepImpulse: 0,
+      dodgeCancelable: true
+    };
+  }
+  if (spellId === 'berserker_bloodlust') {
+    return {
+      kind: 'berserker_frenzy',
+      durationMs: 620,
+      windupMs: 195,
+      moveSpeedMult: 0.2,
       stepImpulse: 0,
       dodgeCancelable: true
     };
@@ -432,7 +508,7 @@ export function buildActiveCombatAction(
   dirX: number,
   dirY: number,
   nowMs: number,
-  extra?: { comboStep?: number; spellId?: string }
+  extra?: { comboStep?: number; spellId?: string; mutatorId?: string }
 ): ActiveCombatAction {
   const mag = Math.hypot(dirX, dirY);
   const nx = mag > 0.001 ? Number((dirX / mag).toFixed(3)) : 1;
@@ -445,6 +521,7 @@ export function buildActiveCombatAction(
     moveSpeedMult: profile.moveSpeedMult,
     comboStep: extra?.comboStep,
     spellId: extra?.spellId,
+    mutatorId: extra?.mutatorId,
     dirX: nx,
     dirY: ny,
     dodgeCancelable: profile.dodgeCancelable

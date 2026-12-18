@@ -365,9 +365,9 @@ export const SPELLS: Record<string, SpellDef> = {
     color: '#dc2626',
     icon: 'sword',
     critBonus: 18,
-    projectileStyle: 'wave',
+    projectileStyle: 'rend_rift',
     projectileSpeed: 13.8,
-    projectileRadius: 0.64,
+    projectileRadius: 0.68,
     pierce: true
   },
 

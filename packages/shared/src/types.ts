@@ -375,6 +375,7 @@ export type ProjectileStyle =
   | 'fireball'
   | 'bolt'
   | 'wave'
+  | 'rend_rift'
   | 'frost_orb'
   | 'slime'
   | 'web'
@@ -396,6 +397,8 @@ export interface ProjectileState {
   radius: number;
   style: ProjectileStyle;
   color: string;
+  spellId?: string;
+  mutatorId?: string;
 }
 
 export interface SpellBuffSpec {
@@ -522,6 +525,7 @@ export interface GroundAuraState {
   y: number;
   radius: number;
   color: string;
+  mutatorId?: string;
   createdAt: number;
   expiresAt: number;
 }
@@ -713,10 +717,21 @@ export type CombatActionKind =
   | 'swipe_r'
   | 'poke'
   | 'bash'
+  | 'bash_spin'
   | 'bonk'
   | 'cleave'
   | 'circle'
   | 'focus'
+  | 'aegis_strike'
+  | 'mend_kneel'
+  | 'taunt_bash'
+  | 'war_cry'
+  | 'holy_smite'
+  | 'divine_sanctuary'
+  | 'paladin_purify'
+  | 'berserker_frenzy'
+  | 'berserker_whirl'
+  | 'crimson_rend'
   | 'bow_draw'
   | 'bow_pierce'
   | 'bow_volley'
@@ -735,6 +750,7 @@ export interface ActiveCombatAction {
   moveSpeedMult: number;
   comboStep?: number;
   spellId?: string;
+  mutatorId?: string;
   dirX: number;
   dirY: number;
   dodgeCancelable?: boolean;
@@ -1287,6 +1303,8 @@ export interface CombatEffectEvent {
   sourceLabel?: string;
   actionKind?: CombatActionKind;
   comboStep?: number;
+  spellId?: string;
+  mutatorId?: string;
   timestamp: number;
 }
 

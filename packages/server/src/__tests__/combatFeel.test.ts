@@ -535,4 +535,95 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
     world.tick(t2 + 350);
     expect(getLatestSnapshot(msgs)?.projectiles.filter((p) => p.ownerId === bowman.id).length ?? 0).toBe(0);
   });
+
+  it('gives all 13 Knight, Paladin, and Berserker abilities unique animations and propagates spellId/mutatorId onto actions, projectiles, groundAuras, and effects', async () => {
+    const { getActiveSpellMutatorId, getSpellFeelProfile, SPELLS } = await import('@lutik/shared');
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+
+    const knightTreeSpells = [
+      'knight_shield_block',
+      'knight_aegis_strike',
+      'knight_sanctuary_mend',
+      'knight_mystic_taunt',
+      'knight_radiant_cleave',
+      'knight_circle_of_protection',
+      'knight_war_cry',
+      'paladin_holy_smite',
+      'paladin_divine_aegis',
+      'paladin_aegis_consecration',
+      'berserker_bloodlust',
+      'berserker_whirlwind',
+      'berserker_crimson_rend'
+    ];
+
+    const kinds = new Set<string>();
+    const probePlayer = await world.addPlayer('IdentityProbe', 'knight', () => {});
+    for (const spId of knightTreeSpells) {
+      const profile = getSpellFeelProfile(spId, probePlayer, DEFAULT_WEIGHTY_COMBAT_FEEL);
+      expect(profile).toBeTruthy();
+      kinds.add(profile!.kind);
+    }
+    // Zero shared animation kinds across all 13 Knight/Paladin/Berserker abilities!
+    expect(kinds.size).toBe(knightTreeSpells.length);
+    // Crimson Rend uses its own rend_rift projectile style instead of Aegis Strike's wave!
+    expect(SPELLS.knight_aegis_strike.projectileStyle).toBe('wave');
+    expect(SPELLS.berserker_crimson_rend.projectileStyle).toBe('rend_rift');
+
+    // Verify Berserker Crimson Rend + Artery mutator propagates to combatAction, projectile, and slash effect!
+    const bskMsgs: ServerMessage[] = [];
+    const bsk = await world.addPlayer('TestReaver', 'knight', (m) => bskMsgs.push(m));
+    bsk.level = 35;
+    bsk.jobTier = 2;
+    bsk.subClass = 'berserker';
+    bsk.mp = 200;
+    bsk.x = 15;
+    bsk.y = 18;
+    bsk.skillRanks = { bsk_rend_mastery: 1, bsk_mut_rend_artery: 1 };
+    bsk.actionBars = [['berserker_crimson_rend', 'berserker_whirlwind', 'berserker_bloodlust']];
+    bsk.equippedSpells = ['berserker_crimson_rend', 'berserker_whirlwind', 'berserker_bloodlust'];
+    world.handleMessage(bsk.id, { type: 'set_combat_feel', tuning: DEFAULT_WEIGHTY_COMBAT_FEEL }, 1000);
+    expect(getActiveSpellMutatorId(bsk, 'berserker_crimson_rend')).toBe('bsk_mut_rend_artery');
+
+    bskMsgs.length = 0;
+    world.handleMessage(bsk.id, { type: 'cast_spell', spellId: 'berserker_crimson_rend', aimX: 1, aimY: 0 }, 1100);
+    expect(bsk.combatAction?.kind).toBe('crimson_rend');
+    expect(bsk.combatAction?.mutatorId).toBe('bsk_mut_rend_artery');
+    world.tick(1140);
+
+    const bskSnap = getLatestSnapshot(bskMsgs);
+    const rendProj = bskSnap?.projectiles.find((p) => p.ownerId === bsk.id);
+    expect(rendProj?.style).toBe('rend_rift');
+    expect(rendProj?.spellId).toBe('berserker_crimson_rend');
+    expect(rendProj?.mutatorId).toBe('bsk_mut_rend_artery');
+    expect(
+      getLatestEffects(bskMsgs).some(
+        (e) => e.kind === 'slash' && e.spellId === 'berserker_crimson_rend' && e.mutatorId === 'bsk_mut_rend_artery'
+      )
+    ).toBe(true);
+
+    // Verify Paladin Divine Sanctuary + Wrath mutator propagates onto groundAuras & effects!
+    const pldMsgs: ServerMessage[] = [];
+    const pld = await world.addPlayer('TestPaladin', 'knight', (m) => pldMsgs.push(m));
+    pld.level = 35;
+    pld.jobTier = 2;
+    pld.subClass = 'paladin';
+    pld.mp = 200;
+    pld.x = 15;
+    pld.y = 18;
+    pld.skillRanks = { pld_aegis_mastery: 1, pld_mut_aegis_wrath: 1 };
+    pld.actionBars = [['paladin_divine_aegis', 'paladin_holy_smite', 'paladin_aegis_consecration']];
+    pld.equippedSpells = ['paladin_divine_aegis', 'paladin_holy_smite', 'paladin_aegis_consecration'];
+    world.handleMessage(pld.id, { type: 'set_combat_feel', tuning: DEFAULT_WEIGHTY_COMBAT_FEEL }, 1200);
+
+    pldMsgs.length = 0;
+    world.handleMessage(pld.id, { type: 'cast_spell', spellId: 'paladin_divine_aegis' }, 1300);
+    expect(pld.combatAction?.kind).toBe('divine_sanctuary');
+    expect(pld.combatAction?.mutatorId).toBe('pld_mut_aegis_wrath');
+    world.tick(1350);
+
+    const pldSnap = getLatestSnapshot(pldMsgs);
+    const sanctuaryAura = pldSnap?.groundAuras?.find((a) => a.ownerId === pld.id && a.kind === 'paladin_divine_aegis');
+    expect(sanctuaryAura?.mutatorId).toBe('pld_mut_aegis_wrath');
+  });
 });

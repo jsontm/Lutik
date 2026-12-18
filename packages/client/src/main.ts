@@ -8,6 +8,7 @@ import {
   EMOTE_LIST,
   findPath,
   FIRST_JOB_UNLOCK_LEVEL,
+  getActiveSpellMutatorId,
   getClaimableDailyBountyCount,
   getConsumableQuantity,
   getEquippedBasicAttack,
@@ -4173,14 +4174,24 @@ network.subscribe((msg: ServerMessage) => {
             audio.playHit(false, spatial);
           }
         } else if (e.kind === 'block') {
-          audio.playShieldBlock(spatial);
+          if (e.spellId && e.sourcePlayerId === selfPlayer?.id) {
+            // Already played immediately in triggerSpell with mutator sound!
+          } else if (e.spellId) {
+            audio.playSpellCast(e.spellId, e.mutatorId, spatial);
+          } else {
+            audio.playShieldBlock(spatial);
+          }
           hapticTap(false);
         } else if (e.kind === 'dodge') {
           audio.playDodgeRoll();
         } else if (e.kind === 'blink') {
           audio.playBlink();
         } else if (e.kind === 'heal') {
-          audio.playHeal(spatial);
+          if (!(e.spellId && e.sourcePlayerId === selfPlayer?.id)) {
+            audio.playHeal(spatial);
+          }
+        } else if ((e.kind === 'aoe' || e.kind === 'slash') && e.spellId && e.sourcePlayerId !== selfPlayer?.id) {
+          audio.playSpellCast(e.spellId, e.mutatorId, spatial);
         } else if (e.kind === 'loot' || e.kind === 'gold_pickup') {
           audio.playLoot(spatial);
           if (e.kind === 'gold_pickup' && (!e.targetPlayerId || e.targetPlayerId === selfPlayer?.id)) {
@@ -6041,14 +6052,13 @@ function triggerActionEntry(entryId: string): void {
 
 function triggerSpell(spellId: string, aimXOverride?: number, aimYOverride?: number): void {
   const spell = SPELLS[spellId];
-  if (spell?.kind === 'block') {
-    audio.playShieldBlock();
-  } else if (spell?.kind === 'blink') {
+  if (spell?.kind === 'blink') {
     audio.playBlink();
   } else if (spell?.kind === 'dodge_roll') {
     audio.playDodgeRoll();
   } else {
-    audio.playSpell();
+    const activeMutatorId = selfPlayer ? getActiveSpellMutatorId(selfPlayer, spellId) : undefined;
+    audio.playSpellCast(spellId, activeMutatorId);
   }
   hapticTap(true);
   const fallbackAim = renderer.getAimVector();

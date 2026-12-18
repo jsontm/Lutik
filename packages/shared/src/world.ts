@@ -169,6 +169,7 @@ import {
   DEFAULT_CORE_STATS,
   FIRST_JOB_BONUS_SP,
   FIRST_JOB_UNLOCK_LEVEL,
+  getActiveSpellMutatorId,
   getPlayerCoreStats,
   getPlayerJobDisplayName,
   getPlayerJobTier,
@@ -2381,6 +2382,8 @@ export class GameWorld {
       aimY = aimMag >= 0.05 ? sp.state.aimY / aimMag : 0;
     }
 
+    const activeMutatorId = getActiveSpellMutatorId(sp.state, spell.id);
+
     // 1. Knight Shield Block
     if (spell.kind === 'block') {
       const blockRank = getSkillRank(sp.state, 'kn_block_mastery');
@@ -2393,7 +2396,7 @@ export class GameWorld {
         aimX,
         aimY,
         nowMs,
-        { spellId: spell.id }
+        { spellId: spell.id, mutatorId: activeMutatorId }
       );
       const duration = (spell.blockDurationMs ?? 1800) + blockRank * 180;
       sp.state.blockUntil = Math.max(sp.state.blockUntil, nowMs + duration);
@@ -2428,6 +2431,8 @@ export class GameWorld {
         color: spell.color,
         sourcePlayerId: sp.state.id,
         actionKind: 'block',
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
         timestamp: nowMs
       });
       return;
@@ -2642,7 +2647,7 @@ export class GameWorld {
         aimX,
         aimY,
         nowMs,
-        { spellId: spell.id }
+        { spellId: spell.id, mutatorId: activeMutatorId }
       );
       if (spell.id === 'ranger_shadowstep') {
         this.emitEffect(zone.id, {
@@ -2656,6 +2661,8 @@ export class GameWorld {
           color: spell.color,
           sourcePlayerId: sp.state.id,
           actionKind: utilAction?.kind ?? 'focus',
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
       }
@@ -2691,6 +2698,10 @@ export class GameWorld {
           value: heal,
           text: `+${heal} HP`,
           color: spell.color,
+          sourcePlayerId: sp.state.id,
+          actionKind: utilAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
         // Knight Sanctuary Mend (Beacon) & Paladin Purify heal nearby party allies
@@ -2739,15 +2750,27 @@ export class GameWorld {
           (baseWard + stats.defense * 1.1 + stats.magicPower * 0.5) * (1 + stats.shieldPowerPct)
         );
         sp.state.shieldHp = Math.max(sp.state.shieldHp, shield);
+        const wardEffectRadius =
+          spell.id === 'paladin_aegis_consecration'
+            ? hasMutator(sp.state, 'pld_mut_purify_radiance')
+              ? 2.65
+              : 2.15
+            : spell.id === 'knight_sanctuary_mend'
+              ? 1.75
+              : 1.15;
         this.emitEffect(zone.id, {
           kind: 'aoe',
           fromX: sp.state.x,
           fromY: sp.state.y,
           toX: sp.state.x,
           toY: sp.state.y,
-          radius: 1,
+          radius: wardEffectRadius,
           text: `Ward +${shield}`,
           color: spell.color,
+          sourcePlayerId: sp.state.id,
+          actionKind: utilAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
         if (spell.id === 'paladin_aegis_consecration' && hasMutator(sp.state, 'pld_mut_purify_radiance')) {
@@ -2771,6 +2794,21 @@ export class GameWorld {
             }
           }
         }
+      } else if (spell.id === 'knight_sanctuary_mend') {
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          radius: hasMutator(sp.state, 'kn_mut_mend_beacon') ? 3.25 : 1.55,
+          color: spell.color,
+          sourcePlayerId: sp.state.id,
+          actionKind: utilAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
+          timestamp: nowMs
+        });
       }
 
       // Legendary Aspect: Sanctuary Aegis (Healing or shielding abilities restore 10% extra Max HP to nearby party allies)
@@ -2810,6 +2848,10 @@ export class GameWorld {
           radius: rebukeRadius,
           text: 'HOLY REBUKE!',
           color: '#fef08a',
+          sourcePlayerId: sp.state.id,
+          actionKind: utilAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
         for (const mon of zone.monsters.values()) {
@@ -2850,6 +2892,10 @@ export class GameWorld {
           radius: burstRadius,
           text: 'RUNIC PULSE!',
           color: '#73b3ff',
+          sourcePlayerId: sp.state.id,
+          actionKind: utilAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
         for (const mon of zone.monsters.values()) {
@@ -2903,14 +2949,14 @@ export class GameWorld {
 
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, sRank, 0.06);
-      this.startCombatAction(
+      const selfAction = this.startCombatAction(
         sp,
         zone,
         getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
         aimX,
         aimY,
         nowMs,
-        { spellId: spell.id }
+        { spellId: spell.id, mutatorId: activeMutatorId }
       );
 
       let extraShield = 0;
@@ -2978,9 +3024,13 @@ export class GameWorld {
         fromY: sp.state.y,
         toX: sp.state.x,
         toY: sp.state.y,
-        radius: 1.4,
+        radius: spell.id === 'berserker_bloodlust' ? 2.15 : 1.5,
         text: `${spell.name.toUpperCase()}!`,
         color: spell.color,
+        sourcePlayerId: sp.state.id,
+        actionKind: selfAction?.kind,
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
         timestamp: nowMs
       });
 
@@ -3016,14 +3066,14 @@ export class GameWorld {
 
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, pRank, pm?.cdPerRank ?? 0.06);
-      this.startCombatAction(
+      const partyAction = this.startCombatAction(
         sp,
         zone,
         getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
         aimX,
         aimY,
         nowMs,
-        { spellId: spell.id }
+        { spellId: spell.id, mutatorId: activeMutatorId }
       );
 
       const spec = { ...spell.buffSpec };
@@ -3082,9 +3132,13 @@ export class GameWorld {
           fromY: ally.state.y,
           toX: ally.state.x,
           toY: ally.state.y,
-          radius: 1.35,
+          radius: ally.state.id === sp.state.id && spell.id === 'knight_war_cry' ? 2.35 : 1.4,
           text: `${spell.name.toUpperCase()}!`,
           color: spell.color,
+          sourcePlayerId: ally.state.id === sp.state.id ? sp.state.id : undefined,
+          actionKind: ally.state.id === sp.state.id ? partyAction?.kind : undefined,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
         if (ally.state.id !== sp.state.id) {
@@ -3126,7 +3180,7 @@ export class GameWorld {
         aimX,
         aimY,
         nowMs,
-        { spellId: spell.id }
+        { spellId: spell.id, mutatorId: activeMutatorId }
       );
 
       let extraRadius = 0;
@@ -3175,6 +3229,7 @@ export class GameWorld {
         y: sp.state.y,
         radius: auraRadius,
         color: spell.color,
+        mutatorId: activeMutatorId,
         createdAt: nowMs,
         expiresAt: nowMs + auraDurationMs,
         buffSpec: spell.buffSpec
@@ -3190,6 +3245,8 @@ export class GameWorld {
         color: spell.color,
         sourcePlayerId: sp.state.id,
         actionKind: auraAction?.kind,
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
         timestamp: nowMs
       });
       if (pulseDmgMult > 0) {
@@ -3222,7 +3279,7 @@ export class GameWorld {
         aimX,
         aimY,
         nowMs,
-        { spellId: spell.id }
+        { spellId: spell.id, mutatorId: activeMutatorId }
       );
       if (spell.shieldAmount) {
         const tauntShield = Math.round(
@@ -3247,6 +3304,8 @@ export class GameWorld {
         color: spell.color,
         sourcePlayerId: sp.state.id,
         actionKind: tauntAction?.kind,
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
         timestamp: nowMs
       });
       let pulledCount = 0;
@@ -3337,7 +3396,7 @@ export class GameWorld {
       aimX,
       aimY,
       nowMs,
-      { spellId: spell.id }
+      { spellId: spell.id, mutatorId: activeMutatorId }
     );
     if (spell.shieldAmount) {
       const baseShield = spell.shieldAmount * (1 + masteryRank * 0.14);
@@ -3359,6 +3418,7 @@ export class GameWorld {
       let burstOnHitColor: string | undefined;
       let burstOnHitMultiplier: number | undefined;
       let color = spell.color;
+      let projRadius = spell.projectileRadius ?? 0.5;
 
       if (spell.id === 'beginner_pebble_toss') {
         if (hasMutator(sp.state, 'bg_mut_pebble_skip')) {
@@ -3374,10 +3434,22 @@ export class GameWorld {
         if (hasMutator(sp.state, 'kn_mut_wave_pierce')) {
           pierce = true;
           maxRange += 1.6;
+          projRadius = Math.max(projRadius, 0.72);
+          color = '#fde68a';
         }
         if (hasMutator(sp.state, 'kn_mut_wave_nova')) {
           explodeAoeRadius = 2.0 + stats.aoeRadiusBonus;
           explodeColor = '#ffcf66';
+          color = '#fb923c';
+        }
+      } else if (spell.id === 'berserker_crimson_rend') {
+        if (hasMutator(sp.state, 'bsk_mut_rend_artery')) {
+          projRadius = Math.max(projRadius, 0.78);
+          color = '#ff2442';
+        }
+        if (hasMutator(sp.state, 'bsk_mut_rend_siphon')) {
+          projRadius = Math.max(projRadius, 0.74);
+          color = '#e11d74';
         }
       } else if (spell.id === 'wizard_arcane_bolt') {
         if (hasMutator(sp.state, 'wz_mut_bolt_inferno')) {
@@ -3396,9 +3468,11 @@ export class GameWorld {
               y: sp.state.y + aimY * 0.35 + perpY * offset,
               vx: aimX * speed,
               vy: aimY * speed,
-              radius: spell.projectileRadius ?? 0.5,
+              radius: projRadius,
               style: spell.projectileStyle ?? 'bolt',
               color,
+              spellId: spell.id,
+              mutatorId: activeMutatorId,
               maxRange,
               powerMultiplier: effectivePower * 0.72,
               extraCrit: effectiveExtraCrit,
@@ -3458,9 +3532,11 @@ export class GameWorld {
         y: sp.state.y + aimY * 0.35,
         vx: aimX * speed,
         vy: aimY * speed,
-        radius: spell.projectileRadius ?? 0.5,
+        radius: projRadius,
         style: spell.projectileStyle ?? 'bolt',
         color,
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
         maxRange,
         powerMultiplier: effectivePower,
         extraCrit: effectiveExtraCrit,
@@ -3473,16 +3549,20 @@ export class GameWorld {
         burstOnHitColor,
         burstOnHitMultiplier
       });
-      if (spell.projectileStyle === 'wave') {
+      if (spell.projectileStyle === 'wave' || spell.projectileStyle === 'rend_rift') {
         this.emitEffect(zone.id, {
           kind: 'slash',
           fromX: sp.state.x,
           fromY: sp.state.y,
-          toX: sp.state.x + aimX * 1.4,
-          toY: sp.state.y + aimY * 1.4,
+          toX: sp.state.x + aimX * (spell.projectileStyle === 'rend_rift' ? 1.85 : 1.45),
+          toY: sp.state.y + aimY * (spell.projectileStyle === 'rend_rift' ? 1.85 : 1.45),
           angle: Math.atan2(aimY, aimX),
-          radius: 1.5,
+          radius: spell.projectileStyle === 'rend_rift' ? 2.05 : 1.55,
           color,
+          sourcePlayerId: sp.state.id,
+          actionKind: spellAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
       }
@@ -3533,6 +3613,8 @@ export class GameWorld {
           radius: spell.projectileRadius ?? 0.42,
           style: spell.projectileStyle ?? 'arrow',
           color: spell.color,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           maxRange: Math.max(3, spell.range),
           powerMultiplier: effectivePower,
           extraCrit: effectiveExtraCrit,
@@ -3642,6 +3724,8 @@ export class GameWorld {
           color: spell.color,
           sourcePlayerId: sp.state.id,
           actionKind: spellAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
       }
@@ -3655,6 +3739,8 @@ export class GameWorld {
         color: spell.color,
         sourcePlayerId: sp.state.id,
         actionKind: spellAction?.kind,
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
         text: spellAction?.kind === 'bonk' && spell.id === 'beginner_wild_swing' ? 'BONK!' : undefined,
         timestamp: nowMs
       });
@@ -6725,10 +6811,14 @@ export class GameWorld {
     dirX: number,
     dirY: number,
     nowMs: number,
-    extra?: { comboStep?: number; spellId?: string }
+    extra?: { comboStep?: number; spellId?: string; mutatorId?: string }
   ): ActiveCombatAction | null {
     if (!profile) return null;
-    const action = buildActiveCombatAction(profile, dirX, dirY, nowMs, extra);
+    const resolvedExtra =
+      extra?.spellId && extra.mutatorId === undefined
+        ? { ...extra, mutatorId: getActiveSpellMutatorId(sp.state, extra.spellId) }
+        : extra;
+    const action = buildActiveCombatAction(profile, dirX, dirY, nowMs, resolvedExtra);
     sp.state.combatAction = action;
     sp.state.attackAnimUntil = Math.max(sp.state.attackAnimUntil, action.endsAt);
     sp.state.attackDirX = action.dirX;
@@ -15321,6 +15411,9 @@ export class GameWorld {
               toY: mon.y,
               radius: bRadius,
               color: bColor,
+              sourcePlayerId: proj.ownerId,
+              spellId: proj.spellId ?? proj.sourceSpellId,
+              mutatorId: proj.mutatorId,
               timestamp: nowMs
             });
             for (const other of zone.monsters.values()) {
@@ -15432,6 +15525,8 @@ export class GameWorld {
               radius: 0.6,
               style: 'wave',
               color: '#ffcf66',
+              spellId: 'knight_shield_block',
+              mutatorId: 'kn_mut_block_riposte',
               maxRange: 6.5,
               powerMultiplier: 1.6,
               extraCrit: 15,
@@ -15518,6 +15613,9 @@ export class GameWorld {
       toY: proj.y,
       radius,
       color,
+      sourcePlayerId: proj.ownerId,
+      spellId: proj.spellId ?? proj.sourceSpellId,
+      mutatorId: proj.mutatorId,
       timestamp: nowMs
     });
     for (const mon of zone.monsters.values()) {
@@ -17458,7 +17556,9 @@ export class GameWorld {
         vy: prj.vy,
         radius: prj.radius,
         style: prj.style,
-        color: prj.color
+        color: prj.color,
+        spellId: prj.spellId ?? prj.sourceSpellId,
+        mutatorId: prj.mutatorId
       });
     }
 
@@ -17552,6 +17652,7 @@ export class GameWorld {
         y: a.y,
         radius: a.radius,
         color: a.color,
+        mutatorId: a.mutatorId,
         createdAt: a.createdAt,
         expiresAt: a.expiresAt
       }));

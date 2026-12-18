@@ -71,7 +71,24 @@ interface CombatActionVisual {
   offX: number;
   offY: number;
   spinFlip?: boolean;
-  overlay?: 'circle_salute' | 'circle_plunge' | 'focus' | 'mage_gather' | 'mage_release' | 'mage_channel';
+  overlay?:
+    | 'circle_salute'
+    | 'circle_plunge'
+    | 'focus'
+    | 'mage_gather'
+    | 'mage_release'
+    | 'mage_channel'
+    | 'aegis_glint'
+    | 'mend_halo'
+    | 'taunt_sparks'
+    | 'war_cry_banner'
+    | 'smite_halo'
+    | 'sanctuary_wings'
+    | 'purify_sun'
+    | 'frenzy_rage'
+    | 'whirl_cyclone'
+    | 'rend_slag';
+  mutatorId?: string;
   progress: number;
   bowDrawFill?: number;
   bowReleaseFlash?: number;
@@ -87,6 +104,7 @@ function resolveCombatActionVisual(
   const totalDur = Math.max(1, action.endsAt - action.startedAt);
   const progress = Math.min(1, elapsed / totalDur);
   const inWindup = elapsed < action.windupMs;
+  const mutatorId = action.mutatorId;
   const len = Math.hypot(aimDirX, aimDirY);
   const dirX = len > 0.05 ? aimDirX / len : 1;
   const dirY = len > 0.05 ? aimDirY / len : 0;
@@ -147,6 +165,13 @@ function resolveCombatActionVisual(
       }
       return { pose: 'slash_fore', ...lunge(6, 1), progress };
     }
+    case 'bash_spin': {
+      // Beginner Wild Swing (Spin mutator): full 360-degree starter spin!
+      if (progress < 0.22) return { pose: 'windup_fore', ...lunge(-2), progress };
+      if (progress < 0.48) return { pose: 'slash_mid_fore', ...lunge(4), progress };
+      if (progress < 0.74) return { pose: 'spin_back', offX: 0, offY: -1, progress };
+      return { pose: 'slash_back', ...lunge(3), progress };
+    }
     case 'bonk': {
       if (inWindup) {
         const leapT = Math.min(1, elapsed / Math.max(1, action.windupMs));
@@ -160,18 +185,116 @@ function resolveCombatActionVisual(
       };
     }
     case 'cleave':
-      // True 360-degree whirlwind spin through 5 distinct body angles!
-      if (progress < 0.18) return { pose: 'windup_fore', ...lunge(-3), progress };
-      if (progress < 0.36) return { pose: 'slash_mid_fore', ...lunge(4), progress };
-      if (progress < 0.56) return { pose: 'spin_back', offX: 0, offY: -1, progress };
-      if (progress < 0.76) return { pose: 'slash_mid_back', ...lunge(-3), spinFlip: true, progress };
-      return { pose: 'slash_back', ...lunge(4), progress };
+      // Knight Lv.14 Radiant Cleave: noble sweeping 360-degree whirlwind through 5 crisp body angles!
+      if (progress < 0.18) return { pose: 'windup_fore', ...lunge(-3), mutatorId, progress };
+      if (progress < 0.36) return { pose: 'slash_mid_fore', ...lunge(4), mutatorId, progress };
+      if (progress < 0.56) return { pose: 'spin_back', offX: 0, offY: -1, mutatorId, progress };
+      if (progress < 0.76) return { pose: 'slash_mid_back', ...lunge(-3), spinFlip: true, mutatorId, progress };
+      return { pose: 'slash_back', ...lunge(4), mutatorId, progress };
     case 'circle':
       return inWindup
-        ? { pose: 'circle_salute', offX: 0, offY: -1, overlay: 'circle_salute', progress }
-        : { pose: 'circle_plunge', offX: 0, offY: 2, overlay: 'circle_plunge', progress };
+        ? { pose: 'circle_salute', offX: 0, offY: -1, overlay: 'circle_salute', mutatorId, progress }
+        : { pose: 'circle_plunge', offX: 0, offY: 2, overlay: 'circle_plunge', mutatorId, progress };
+    case 'aegis_strike':
+      // Knight Lv.10 Aegis Strike: shield-braced blade draw -> crisp noble golden crescent flick!
+      return inWindup
+        ? { pose: 'aegis_draw', ...lunge(-2), overlay: 'aegis_glint', mutatorId, progress }
+        : { pose: 'aegis_release', ...lunge(5), overlay: 'aegis_glint', mutatorId, progress };
+    case 'mend_kneel':
+      // Knight Lv.10 Sanctuary Mend: reverent one-knee prayer with rising emerald-gold light!
+      return { pose: 'mend_kneel', offX: 0, offY: 2, overlay: 'mend_halo', mutatorId, progress };
+    case 'taunt_bash': {
+      // Knight Lv.14 Mystic Taunt: rhythmic DOUBLE shield-bang recoil!
+      const beat = progress < 0.45 ? Math.sin((progress / 0.45) * Math.PI) : Math.sin(((progress - 0.45) / 0.55) * Math.PI);
+      return {
+        pose: 'taunt_bang',
+        offX: Math.round(dirX * (2 + beat * 2)),
+        offY: Math.round(-beat * 2),
+        overlay: 'taunt_sparks',
+        mutatorId,
+        progress
+      };
+    }
+    case 'war_cry':
+      // Knight Lv.20 War Cry: proud wide-stance skyward blade hoist + rallying banner aura!
+      return inWindup
+        ? { pose: 'windup_back', offX: 0, offY: 1, mutatorId, progress }
+        : {
+            pose: 'war_cry_roar',
+            offX: 0,
+            offY: Math.round(-Math.sin(Math.min(1, (progress - 0.25) / 0.75) * Math.PI) * 3),
+            overlay: 'war_cry_banner',
+            mutatorId,
+            progress
+          };
+    case 'holy_smite': {
+      // Paladin Lv.30 Holy Smite: levitating sky-call leap -> thunderous cathedral judgment slam!
+      if (inWindup) {
+        const leapT = Math.min(1, elapsed / Math.max(1, action.windupMs));
+        const lift = Math.round(Math.sin(leapT * Math.PI) * 11 + 4);
+        return { pose: 'smite_call', ...lunge(1, -lift), overlay: 'smite_halo', mutatorId, progress };
+      }
+      return {
+        pose: 'smite_strike',
+        ...lunge(6, progress < 0.72 ? 2 : 0),
+        overlay: 'smite_halo',
+        mutatorId,
+        progress
+      };
+    }
+    case 'divine_sanctuary':
+      // Paladin Lv.30 Divine Sanctuary: solemn cross-guard over chest -> grand levitation with unfurled Golden Seraph Wings!
+      return inWindup
+        ? { pose: 'sanctuary_cross', offX: 0, offY: 1, mutatorId, progress }
+        : {
+            pose: 'sanctuary_wings',
+            offX: 0,
+            offY: Math.round(-4 - Math.sin(progress * Math.PI) * 5),
+            overlay: 'sanctuary_wings',
+            mutatorId,
+            progress
+          };
+    case 'paladin_purify':
+      // Paladin Lv.34 Purify: shield hoisted flat overhead like a blazing prism sun-mirror!
+      return {
+        pose: 'purify_lift',
+        offX: 0,
+        offY: Math.round(-Math.sin(progress * Math.PI) * 3),
+        overlay: 'purify_sun',
+        mutatorId,
+        progress
+      };
+    case 'berserker_frenzy':
+      // Berserker Lv.30 Frenzy: primal crouched coil -> savage crimson rage roar eruption!
+      return inWindup
+        ? { pose: 'frenzy_crouch', offX: 0, offY: 3, mutatorId, progress }
+        : {
+            pose: 'frenzy_roar',
+            offX: Math.round(Math.sin(progress * Math.PI * 10) * 1.5),
+            offY: Math.round(-Math.sin(progress * Math.PI) * 3),
+            overlay: 'frenzy_rage',
+            mutatorId,
+            progress
+          };
+    case 'berserker_whirl': {
+      // Berserker Lv.30 Whirlwind: savage rapid 4-beat crouched horizontal blender spin!
+      const phase = Math.floor(progress * 4) % 2;
+      return {
+        pose: phase === 0 ? 'whirl_spin_a' : 'whirl_spin_b',
+        offX: Math.round((phase === 0 ? 1 : -1) * 2),
+        offY: 1,
+        overlay: 'whirl_cyclone',
+        mutatorId,
+        progress
+      };
+    }
+    case 'crimson_rend':
+      // Berserker Lv.34 Crimson Rend: feral two-handed rear-shoulder heave -> violent ground-tearing cleave!
+      return inWindup
+        ? { pose: 'rend_heave', ...lunge(-4, 1), overlay: 'rend_slag', mutatorId, progress }
+        : { pose: 'rend_rip', ...lunge(8, 2), overlay: 'rend_slag', mutatorId, progress };
     case 'focus':
-      return { pose: 'focus_stance', offX: 0, offY: 1, overlay: 'focus', progress };
+      return { pose: 'focus_stance', offX: 0, offY: 1, overlay: 'focus', mutatorId, progress };
     case 'bow_draw':
     case 'bow_pierce':
     case 'bow_volley': {
@@ -213,10 +336,10 @@ function resolveCombatActionVisual(
           };
     case 'taunt':
       return inWindup
-        ? { pose: 'circle_salute', offX: 0, offY: -2, progress }
-        : { pose: 'slash_back', ...lunge(2), progress };
+        ? { pose: 'taunt_bang', offX: 0, offY: -1, overlay: 'taunt_sparks', mutatorId, progress }
+        : { pose: 'war_cry_roar', ...lunge(2), mutatorId, progress };
     case 'block':
-      return { pose: 'block', ...lunge(1), progress };
+      return { pose: 'block', ...lunge(1), mutatorId, progress };
     default:
       return { pose: 'attack', offX: 0, offY: 0, progress };
   }
@@ -872,25 +995,45 @@ export class WorldRenderer {
     for (const ev of events) {
       const durationMs =
         ev.kind === 'slash'
-          ? ev.actionKind === 'cleave'
-            ? 420
-            : ev.actionKind === 'bonk'
-              ? 360
-              : ev.actionKind === 'poke'
-                ? 275
-                : 255
+          ? ev.actionKind === 'berserker_whirl'
+            ? 560
+            : ev.actionKind === 'cleave' || ev.actionKind === 'bash_spin'
+              ? 420
+              : ev.actionKind === 'holy_smite'
+                ? 440
+                : ev.actionKind === 'crimson_rend'
+                  ? 380
+                  : ev.actionKind === 'bonk'
+                    ? 360
+                    : ev.actionKind === 'aegis_strike'
+                      ? 290
+                      : ev.actionKind === 'poke'
+                        ? 275
+                        : 255
           : ev.kind === 'projectile'
             ? 280
             : ev.kind === 'blink'
               ? 380
               : ev.kind === 'aoe'
-                ? ev.actionKind === 'circle'
-                  ? 740
-                  : ev.actionKind === 'focus'
-                    ? 620
-                    : ev.actionKind === 'bonk'
-                      ? 560
-                      : 500
+                ? ev.actionKind === 'holy_smite' || ev.spellId === 'paladin_holy_smite'
+                  ? 820
+                  : ev.actionKind === 'divine_sanctuary' || ev.spellId === 'paladin_divine_aegis'
+                    ? 860
+                    : ev.actionKind === 'paladin_purify' || ev.spellId === 'paladin_aegis_consecration'
+                      ? 720
+                      : ev.actionKind === 'berserker_frenzy' || ev.spellId === 'berserker_bloodlust'
+                        ? 740
+                        : ev.actionKind === 'berserker_whirl' || ev.spellId === 'berserker_whirlwind'
+                          ? 680
+                          : ev.actionKind === 'circle'
+                            ? 740
+                            : ev.actionKind === 'war_cry' || ev.actionKind === 'taunt_bash'
+                              ? 660
+                              : ev.actionKind === 'focus' || ev.actionKind === 'mend_kneel'
+                                ? 620
+                                : ev.actionKind === 'bonk'
+                                  ? 560
+                                  : 500
                 : ev.kind === 'block' || ev.kind === 'dodge'
                   ? 720
                   : ev.kind === 'levelup' || ev.kind === 'skillup'
@@ -902,24 +1045,49 @@ export class WorldRenderer {
         this.self?.combatFeel?.mode === 'classic' && ev.sourcePlayerId === this.self?.id;
       const delayMs =
         !isClassicForSource && ev.kind === 'slash'
-          ? ev.actionKind === 'bonk'
-            ? 170
-            : ev.actionKind === 'poke'
-              ? 102
-              : ev.actionKind === 'swipe_l' || ev.actionKind === 'bash'
-                ? 74
-                : ev.actionKind === 'swipe_r'
-                  ? 70
-                  : ev.actionKind === 'cleave'
-                    ? 72
-                    : 0
-          : 0;
+          ? ev.actionKind === 'holy_smite'
+            ? 190
+            : ev.actionKind === 'bonk'
+              ? 170
+              : ev.actionKind === 'crimson_rend'
+                ? 135
+                : ev.actionKind === 'aegis_strike'
+                  ? 95
+                  : ev.actionKind === 'poke'
+                    ? 102
+                    : ev.actionKind === 'swipe_l' || ev.actionKind === 'bash'
+                      ? 74
+                      : ev.actionKind === 'swipe_r'
+                        ? 70
+                        : ev.actionKind === 'cleave' || ev.actionKind === 'bash_spin'
+                          ? 72
+                          : 0
+          : !isClassicForSource && ev.kind === 'aoe' && ev.actionKind === 'holy_smite'
+            ? 185
+            : 0;
       this.effects.push({ ...ev, createdAt: now, durationMs, delayMs });
       if (this.effects.length > 120) {
         this.effects.splice(0, this.effects.length - 120);
       }
 
       const isSelfSource = Boolean(this.self && ev.sourcePlayerId === this.self.id);
+
+      // Tier-scaled tactile screen shake for heavy Lv.30/34 Paladin & Berserker abilities!
+      if (isSelfSource && (ev.kind === 'aoe' || ev.kind === 'slash')) {
+        if (ev.spellId === 'paladin_holy_smite' && ev.kind === 'aoe') {
+          this.triggerCameraShake(ev.mutatorId === 'pld_mut_smite_pillar' ? 5.4 : 4.2, 190);
+        } else if (ev.spellId === 'paladin_divine_aegis' && ev.kind === 'aoe') {
+          this.triggerCameraShake(3.2, 150);
+        } else if (ev.spellId === 'berserker_whirlwind' && ev.kind === 'aoe') {
+          this.triggerCameraShake(ev.mutatorId === 'bsk_mut_whirl_vortex' ? 4.4 : 3.4, 210);
+        } else if (ev.spellId === 'berserker_bloodlust' && ev.kind === 'aoe') {
+          this.triggerCameraShake(3.8, 170);
+        } else if (ev.spellId === 'berserker_crimson_rend' && ev.kind === 'slash') {
+          this.triggerCameraShake(3.6, 145);
+        } else if (ev.spellId === 'knight_war_cry' && ev.kind === 'aoe') {
+          this.triggerCameraShake(2.2, 110);
+        }
+      }
 
       // Tactile combat hit feel: boot lunge dust, micro-hitstop, camera thump & directional pixel sparks!
       if (ev.kind === 'crit') {
@@ -2260,50 +2428,110 @@ export class WorldRenderer {
       const isInside = isFriendly && Math.hypot(selfPos.x - aura.x, selfPos.y - aura.y) <= aura.radius + 0.15;
       const pulse = 0.78 + 0.22 * Math.sin(now / 260);
       const fadeAlpha = remainingMs < 1500 ? Math.max(0.2, remainingMs / 1500) : 1;
+      const isDivineSanctuary = aura.kind === 'paladin_divine_aegis';
+      const isCircleSanctify = aura.kind === 'knight_circle_of_protection' && aura.mutatorId === 'kn_mut_circle_wide';
+      const isBastion = isDivineSanctuary && aura.mutatorId === 'pld_mut_aegis_bastion';
+      const isWrath = isDivineSanctuary && aura.mutatorId === 'pld_mut_aegis_wrath';
+      const rimColor = isWrath ? '#fb923c' : isDivineSanctuary ? '#fef08a' : aura.color;
 
       ctx.save();
       ctx.globalAlpha = fadeAlpha * (isFriendly ? 1 : 0.45);
 
       // Soft radiant ground fill via cached glow sprite (zero per-frame gradient allocation!)
-      const auraGlow = this.getGlowSprite(`aura:${aura.color}:${isInside ? 1 : 0}`, [
-        [0, `${aura.color}18`],
-        [0.7, `${aura.color}${isInside ? '38' : '24'}`],
-        [1, `${aura.color}00`]
+      const auraGlow = this.getGlowSprite(`aura:${rimColor}:${isInside ? 1 : 0}`, [
+        [0, `${rimColor}18`],
+        [0.7, `${rimColor}${isInside ? '3c' : '26'}`],
+        [1, `${rimColor}00`]
       ]);
       ctx.drawImage(auraGlow, cx - rPx, cy - rPx, rPx * 2, rPx * 2);
 
-      // Outer glowing rim (crisp soft halo + core stroke without expensive shadowBlur)
-      ctx.strokeStyle = `${aura.color}44`;
-      ctx.lineWidth = isInside ? 7.5 : 5.0;
+      // Outer glowing rim (grand double-tier cathedral rim for Lv.30 Divine Sanctuary & Sanctify!)
+      ctx.strokeStyle = `${rimColor}48`;
+      ctx.lineWidth = isDivineSanctuary ? (isInside ? 9.5 : 6.8) : isInside ? 7.5 : 5.0;
       ctx.beginPath();
       ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.strokeStyle = aura.color;
-      ctx.lineWidth = isInside ? 3.0 : 2.2;
+      ctx.strokeStyle = rimColor;
+      ctx.lineWidth = isDivineSanctuary ? (isInside ? 3.5 : 2.8) : isInside ? 3.0 : 2.2;
       ctx.beginPath();
       ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Rotating dashed sacred rune ring
+      if (isDivineSanctuary || isCircleSanctify) {
+        ctx.strokeStyle = isWrath ? '#fde047' : '#ffffff';
+        ctx.globalAlpha = fadeAlpha * (isInside ? 0.8 : 0.55) * pulse;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rPx * 0.93, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Rotating sacred geometry inside the aura!
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate((now / 1800) % (Math.PI * 2));
-      ctx.strokeStyle = '#fffbeb';
-      ctx.globalAlpha = fadeAlpha * (isInside ? 0.8 : 0.55) * pulse;
-      ctx.lineWidth = 1.6;
-      ctx.setLineDash([8, 8]);
-      ctx.beginPath();
-      ctx.arc(0, 0, rPx * 0.84, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // 6 orbiting light motes along the sacred ring
-      ctx.fillStyle = '#fffbeb';
-      for (let i = 0; i < 6; i++) {
-        const ang = (i * Math.PI * 2) / 6;
+      ctx.rotate((now / (isDivineSanctuary ? 1500 : 1800)) % (Math.PI * 2));
+      ctx.strokeStyle = isWrath ? '#fde047' : '#fffbeb';
+      ctx.globalAlpha = fadeAlpha * (isInside ? 0.85 : 0.58) * pulse;
+      ctx.lineWidth = isDivineSanctuary ? 2.0 : 1.6;
+      if (isDivineSanctuary) {
+        // Grand 8-pointed cathedral star octagon inscribed inside the Sanctuary!
+        for (const offset of [0, Math.PI / 4]) {
+          ctx.beginPath();
+          for (let i = 0; i < 4; i++) {
+            const a = offset + (i * Math.PI) / 2;
+            const px0 = Math.cos(a) * rPx * 0.86;
+            const py0 = Math.sin(a) * rPx * 0.86;
+            if (i === 0) ctx.moveTo(px0, py0);
+            else ctx.lineTo(px0, py0);
+          }
+          ctx.closePath();
+          ctx.stroke();
+        }
+        // 12 radiant cathedral light spires OR orbiting golden Bastion shield-crests!
+        const spireCount = isBastion ? 8 : 12;
+        for (let i = 0; i < spireCount; i++) {
+          const ang = (i * Math.PI * 2) / spireCount;
+          const sx = Math.cos(ang) * rPx * 0.9;
+          const sy = Math.sin(ang) * rPx * 0.9;
+          if (isBastion) {
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(Math.round(sx - 4), Math.round(sy - 5), 8, 9);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(Math.round(sx - 2), Math.round(sy - 3), 4, 5);
+          } else {
+            ctx.fillStyle = isWrath && i % 2 === 0 ? '#fb923c' : '#fffbeb';
+            ctx.fillRect(Math.round(sx - 2), Math.round(sy - 2), 4, 4);
+          }
+        }
+        if (isWrath) {
+          // Crackling golden-orange judgment lightning ticks pulsing around perimeter!
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.6;
+          for (let z = 0; z < 4; z++) {
+            const za = (z * Math.PI) / 2 + Math.sin(now / 120 + z) * 0.25;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(za) * rPx * 0.65, Math.sin(za) * rPx * 0.65);
+            ctx.lineTo(Math.cos(za + 0.14) * rPx * 0.82, Math.sin(za + 0.14) * rPx * 0.82);
+            ctx.lineTo(Math.cos(za - 0.05) * rPx * 0.98, Math.sin(za - 0.05) * rPx * 0.98);
+            ctx.stroke();
+          }
+        }
+      } else {
+        ctx.setLineDash([8, 8]);
         ctx.beginPath();
-        ctx.arc(Math.cos(ang) * rPx * 0.84, Math.sin(ang) * rPx * 0.84, 2.3, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.arc(0, 0, rPx * 0.84, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Orbiting light motes along the sacred ring (10 spires for Sanctify mutator vs 6 base!)
+        const moteCount = isCircleSanctify ? 10 : 6;
+        ctx.fillStyle = '#fffbeb';
+        for (let i = 0; i < moteCount; i++) {
+          const ang = (i * Math.PI * 2) / moteCount;
+          ctx.beginPath();
+          ctx.arc(Math.cos(ang) * rPx * 0.84, Math.sin(ang) * rPx * 0.84, isCircleSanctify ? 2.8 : 2.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.restore();
 
@@ -2314,7 +2542,7 @@ export class WorldRenderer {
         tag,
         cx,
         cy + rPx + 13,
-        isInside ? '#fef08a' : aura.color,
+        isInside ? '#fef08a' : rimColor,
         getPixelIconCanvas('sparkle')
       );
       ctx.restore();
@@ -3785,13 +4013,16 @@ export class WorldRenderer {
         } else if (isMeleeWindup || isChargeWindup) {
           spriteKey = 'slime_windup';
         } else if (isSlimeCrawling) {
-          // 3-frame peristaltic gooey rolling crawl: Reach -> Roll Crest -> Gather
+          // 4-frame seamless liquid gooey roll: Rear Swell -> Top Crest -> Leading Nose Spill -> Ground Spread
+          const rollIdx = Math.floor(slimeCrawlPhase * 4) % 4;
           spriteKey =
-            slimeCrawlPhase < 0.38
+            rollIdx === 0
               ? 'slime_crawl_0'
-              : slimeCrawlPhase < 0.74
+              : rollIdx === 1
                 ? 'slime_crawl_1'
-                : 'slime_crawl_2';
+                : rollIdx === 2
+                  ? 'slime_crawl_2'
+                  : 'slime_crawl_3';
         } else if (mon.combatStance === 'ready' && !isRecovering && !isStunned) {
           spriteKey = 'slime_stance';
         } else {
@@ -3819,61 +4050,47 @@ export class WorldRenderer {
       if (!mon.isTrainingDummy) {
         if (mon.sprite === 'slime') {
           if (smoothSpeed >= 0.12) {
-            // Grounded Gooey Rolling Crawl (ZERO hopping, ZERO waddling — stays glued to the ground!)
-            // Phase 0.00-0.38: front lip stretches low & oozes forward
-            // Phase 0.38-0.74: jelly dome rolls forward over its sticky base (negative forward shear!)
-            // Phase 0.74-1.00: rear tail gathers in into a plump resting dome
+            // Smooth Continuous Gooey Liquid Roll (heavy tumbling honey-drop wave over a flat glued wet belly — ZERO inching, ZERO hovering!)
+            const tau = slimeCrawlPhase * Math.PI * 2;
+            const rollWave = Math.sin(tau);
+            const crestWave = Math.cos(tau);
             offsetY = 0;
-            if (slimeCrawlPhase < 0.38) {
-              const p = slimeCrawlPhase / 0.38;
-              const stretch = Math.sin(p * Math.PI);
-              scaleX = 1 + stretch * 0.1;
-              scaleY = 1 - stretch * 0.09;
-              skewX = -0.14 * p; // top leans forward gently as goo reaches out
-              shadowScale = 1.04 + stretch * 0.08;
-            } else if (slimeCrawlPhase < 0.74) {
-              const p = (slimeCrawlPhase - 0.38) / 0.36;
-              const rollWave = Math.sin(p * Math.PI);
-              scaleX = 0.98 + (1 - rollWave) * 0.05;
-              scaleY = 1.02 + rollWave * 0.07;
-              skewX = -0.22 * rollWave; // dome visibly rolls forward over its anchored sticky foot!
-              shadowScale = 1.0;
-              // Occasional glistening translucent slime bead left behind on the dirt
-              if (Math.random() < 0.06) {
-                this.trails.push({
-                  x: vp.x + 0.5 + (faceLeft ? 0.28 : -0.28) + (Math.random() - 0.5) * 0.14,
-                  y: vp.y + 0.88 + (Math.random() - 0.5) * 0.08,
-                  vx: 0,
-                  vy: 0,
-                  size: 2.6,
-                  color: 'rgba(110, 231, 140, 0.45)',
-                  createdAt: now,
-                  durationMs: 650
-                });
-              }
-            } else {
-              const p = (slimeCrawlPhase - 0.74) / 0.26;
-              const gather = Math.sin(p * Math.PI);
-              scaleX = 1 - gather * 0.07;
-              scaleY = 1 + gather * 0.08;
-              skewX = 0.06 * gather; // soft settle back upright
-              shadowScale = 0.96;
+            // Smooth continuous forward-rolling shear + subtle liquid breathing synced to the 4 tumbling frames
+            skewX = -0.15 - rollWave * 0.11;
+            scaleX = 1.04 - crestWave * 0.065;
+            scaleY = 0.96 + crestWave * 0.065;
+            shadowScale = 1.04 - crestWave * 0.045;
+            // Occasional glistening translucent wet trail bead left behind as the jelly rolls forward
+            if (Math.random() < 0.06) {
+              const stepMag = Math.hypot(vp.x - prevX, vp.y - prevY);
+              const mvX = stepMag > 0.0005 ? (vp.x - prevX) / stepMag : faceLeft ? -1 : 1;
+              const mvY = stepMag > 0.0005 ? (vp.y - prevY) / stepMag : 0;
+              this.trails.push({
+                x: vp.x + 0.5 - mvX * 0.28 + (Math.random() - 0.5) * 0.12,
+                y: vp.y + 0.92 - mvY * 0.12 + (Math.random() - 0.5) * 0.05,
+                vx: 0,
+                vy: 0,
+                size: 2.5,
+                color: 'rgba(82, 214, 114, 0.5)',
+                createdAt: now,
+                durationMs: 680
+              });
             }
           } else if (mon.combatStance === 'ready') {
             // Battle Stance: planted wide & squared up, slow deliberate breathing pulse facing the hero!
             const stancePulse = Math.sin(now / 360 + monSeed);
             offsetY = 0;
-            scaleX = 1.04 + stancePulse * 0.04;
-            scaleY = 0.96 - stancePulse * 0.04;
+            scaleX = 1.05 + stancePulse * 0.045;
+            scaleY = 0.95 - stancePulse * 0.045;
             skewX = -0.04;
-            shadowScale = 1.06 + stancePulse * 0.03;
+            shadowScale = 1.08 + stancePulse * 0.035;
           } else {
             // Planted, weighty idle jelly breathing (zero hover, zero waddle!)
             const breath = Math.sin(now / 540 + monSeed);
             offsetY = 0;
-            scaleX = 1 + breath * 0.045;
-            scaleY = 1 - breath * 0.045;
-            shadowScale = 1 + breath * 0.035;
+            scaleX = 1.02 + breath * 0.045;
+            scaleY = 0.98 - breath * 0.045;
+            shadowScale = 1.02 + breath * 0.035;
           }
         } else if (smoothSpeed >= 1.35) {
           // Active aggro walking stride
@@ -4256,18 +4473,57 @@ export class WorldRenderer {
             ctx.stroke();
             ctx.restore();
           }
-          this.drawShadow(
-            ctx,
-            px + ts / 2 + offsetX * 0.65,
-            py + ts - 1,
-            (mon.isWorldBoss
-              ? ts * 0.58
-              : mon.isBoss
-                ? ts * 0.48
-                : mon.sprite === 'slime'
-                  ? ts * 0.37
-                  : ts * 0.33) * shadowScale
-          );
+          const anchorX = drawX + drawW / 2 + offsetX;
+          const anchorY = drawY + drawH + offsetY + (mon.sprite === 'slime' ? 1 : 0);
+
+          if (mon.sprite === 'slime') {
+            // Sync slime ground contact directly to its actual pixel belly center per frame & facing!
+            const rawFrameShiftPx =
+              spriteKey === 'slime_crawl_0'
+                ? -0.6
+                : spriteKey === 'slime_crawl_2'
+                  ? 1.4
+                  : spriteKey === 'slime_windup'
+                    ? -2.0
+                    : spriteKey === 'slime_attack'
+                      ? 2.2
+                      : 0;
+            const bellyShiftPx = (faceLeft ? -rawFrameShiftPx : rawFrameShiftPx) * (drawW / 32);
+            const isAirbornePounce = isCharging && offsetY < -2.5;
+            const baseX = anchorX + bellyShiftPx;
+            const baseY = isAirbornePounce ? py + ts - 2 : anchorY - 2.5;
+            const baseRx = (drawW * 0.44) * scaleX * shadowScale * (isAirbornePounce ? 0.78 : 1);
+            const baseRy = baseRx * (isAirbornePounce ? 0.28 : 0.23);
+
+            ctx.save();
+            // 1. Soft flat ambient ground occlusion tucked cleanly underneath the belly (never hanging far below!)
+            ctx.fillStyle = 'rgba(10, 22, 12, 0.34)';
+            ctx.beginPath();
+            ctx.ellipse(baseX, baseY + 1.2, baseRx * 1.06, baseRy * 1.12, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 2. Translucent wet-emerald suction meniscus pool spreading flush across the earth when grounded!
+            if (!isAirbornePounce) {
+              ctx.fillStyle = 'rgba(34, 146, 68, 0.38)';
+              ctx.beginPath();
+              ctx.ellipse(baseX, baseY + 0.6, baseRx * 1.02, baseRy * 0.96, 0, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Tight dark-emerald contact crease directly where jelly presses onto dirt/grass!
+              ctx.fillStyle = 'rgba(10, 32, 16, 0.56)';
+              ctx.beginPath();
+              ctx.ellipse(baseX, baseY, baseRx * 0.88, baseRy * 0.68, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          } else {
+            this.drawShadow(
+              ctx,
+              px + ts / 2 + offsetX * 0.65,
+              py + ts - 1,
+              (mon.isWorldBoss ? ts * 0.58 : mon.isBoss ? ts * 0.48 : ts * 0.33) * shadowScale
+            );
+          }
 
           // Speed lines trailing behind a charging boar or leaping slime!
           if (isCharging) {
@@ -4292,8 +4548,6 @@ export class WorldRenderer {
           }
 
           // Draw monster sprite anchored at bottom-center with flip, bottom-pinned rolling shear, squash-stretch, flinch & white impact flash!
-          const anchorX = drawX + drawW / 2 + offsetX;
-          const anchorY = drawY + drawH + offsetY;
           ctx.save();
           ctx.translate(anchorX, anchorY);
           if (tiltRad !== 0) ctx.rotate(tiltRad);
@@ -4307,9 +4561,21 @@ export class WorldRenderer {
           }
           ctx.restore();
 
-          // Foreground grass blade overlap so grounded slimes & monsters sit physically IN the meadow grass!
-          if (!mon.isTrainingDummy && offsetY >= -1.5 && this.getTileAt(vp.x + 0.5, vp.y + 0.92) === 'grass') {
-            this.drawGrassFootTufts(ctx, anchorX, py + ts - 1, monSeed, mon.sprite === 'slime' ? 1.15 : 0.9);
+          // Foreground ground integration: grass blades tuck gently OVER the bottom rim on grass; wet ooze beads cling on dirt/stone!
+          if (!mon.isTrainingDummy && offsetY >= -1.5) {
+            const underTile = this.getTileAt(vp.x + 0.5, vp.y + 0.92);
+            if (underTile === 'grass') {
+              this.drawGrassFootTufts(ctx, anchorX, anchorY - 1.5, monSeed, mon.sprite === 'slime' ? 1.28 * scaleX : 0.9);
+            } else if (mon.sprite === 'slime') {
+              const pxU = Math.max(1.5, Math.round(ts / 24));
+              ctx.save();
+              ctx.fillStyle = 'rgba(46, 168, 82, 0.55)';
+              ctx.fillRect(Math.round(anchorX - drawW * 0.34 * scaleX), Math.round(anchorY - pxU * 1.4), pxU * 2, pxU);
+              ctx.fillRect(Math.round(anchorX + drawW * 0.24 * scaleX), Math.round(anchorY - pxU * 1.2), pxU * 2, pxU);
+              ctx.fillStyle = 'rgba(217, 255, 224, 0.55)';
+              ctx.fillRect(Math.round(anchorX - drawW * 0.12), Math.round(anchorY - pxU * 1.5), pxU, pxU * 0.8);
+              ctx.restore();
+            }
           }
 
           // Orbiting golden Stun / Stagger stars above head!
@@ -5796,26 +6062,218 @@ export class WorldRenderer {
                 }
                 drawPixelRing(ctx, hcx, py + ts * 0.9, ts * (0.42 + Math.sin(op * Math.PI) * 0.26), castPrimary, pxUnit, 0.4, 1);
               }
+            } else if (actionVisual.overlay === 'aegis_glint') {
+              // Knight Lv.10 Aegis Strike: crisp golden beam glint along shield rim (platinum for Cleaver, solar fire for Solar!)
+              const isCleaver = actionVisual.mutatorId === 'kn_mut_wave_pierce';
+              const isSolar = actionVisual.mutatorId === 'kn_mut_wave_nova';
+              const colA = isSolar ? '#fb923c' : isCleaver ? '#e0f2fe' : '#facc15';
+              const colB = isSolar ? '#fef08a' : '#ffffff';
+              const gx = Math.round(hcx + normActDirX * ts * (0.34 + op * 0.24));
+              const gy = Math.round(hcy + normActDirY * ts * 0.26);
+              const gLen = Math.round(ts * (0.2 + Math.sin(op * Math.PI) * 0.14));
+              ctx.globalAlpha = Math.max(0.15, (1 - op * 0.75) * 0.96);
+              ctx.fillStyle = colA;
+              ctx.fillRect(gx - gLen, gy - Math.floor(pxUnit / 2), gLen * 2, pxUnit);
+              ctx.fillRect(gx - Math.floor(pxUnit / 2), gy - Math.round(gLen * 0.7), pxUnit, Math.round(gLen * 1.4));
+              ctx.fillStyle = colB;
+              ctx.fillRect(gx - pxUnit, gy - pxUnit, pxUnit * 2, pxUnit * 2);
+              if (isSolar) {
+                for (let k = 0; k < 4; k++) {
+                  const sa = op * Math.PI * 5 + (k * Math.PI) / 2;
+                  ctx.fillStyle = k % 2 === 0 ? '#fde047' : '#fb923c';
+                  ctx.fillRect(Math.round(gx + Math.cos(sa) * ts * 0.24), Math.round(gy + Math.sin(sa) * ts * 0.24), pxUnit, pxUnit);
+                }
+              }
+            } else if (actionVisual.overlay === 'mend_halo') {
+              // Knight Lv.10 Sanctuary Mend: warm rising emerald-gold light petals & cross halo above kneeling Knight!
+              const isAegis = actionVisual.mutatorId === 'kn_mut_mend_aegis';
+              const isBeacon = actionVisual.mutatorId === 'kn_mut_mend_beacon';
+              ctx.globalAlpha = Math.sin(op * Math.PI) * 0.95;
+              const haloY = Math.round(heroSpriteTopY + spriteDrawSize * 0.12 - op * ts * 0.22);
+              drawPixelRing(ctx, hcx, haloY, ts * (isBeacon ? 0.42 : 0.28), isAegis ? '#facc15' : '#7be08a', pxUnit, 0.36, 1);
+              for (let k = 0; k < 6; k++) {
+                const ang = op * Math.PI * 2.5 + (k * Math.PI * 2) / 6;
+                const dist = ts * (isBeacon ? 0.38 + op * 0.42 : 0.34);
+                const mx = Math.round(hcx + Math.cos(ang) * dist);
+                const my = Math.round(py + ts * 0.82 - op * ts * 0.75 + Math.sin(ang) * ts * 0.16);
+                ctx.fillStyle = k % 2 === 0 ? '#7be08a' : isAegis ? '#fde047' : '#ffffff';
+                ctx.fillRect(mx, my, pxUnit, pxUnit);
+              }
+            } else if (actionVisual.overlay === 'taunt_sparks') {
+              // Knight Lv.14 Mystic Taunt: metallic clash sparks popping off the shield face on each clang!
+              const isShock = actionVisual.mutatorId === 'kn_mut_taunt_shock';
+              const beatP = op < 0.45 ? op / 0.45 : (op - 0.45) / 0.55;
+              ctx.globalAlpha = Math.max(0.1, (1 - beatP) * 0.96);
+              const sx0 = Math.round(hcx + (facingLeft ? -ts * 0.16 : ts * 0.16));
+              const sy0 = Math.round(hcy + ts * 0.02);
+              for (let k = 0; k < 6; k++) {
+                const ang = (k / 6) * Math.PI * 2 + (op < 0.45 ? 0.2 : 0.7);
+                const d = ts * (0.14 + beatP * (isShock ? 0.52 : 0.36));
+                ctx.fillStyle = k % 2 === 0 ? (isShock ? '#ef4444' : '#fb923c') : '#fef08a';
+                ctx.fillRect(Math.round(sx0 + Math.cos(ang) * d), Math.round(sy0 + Math.sin(ang) * d), pxUnit, pxUnit);
+              }
+            } else if (actionVisual.overlay === 'war_cry_banner') {
+              // Knight Lv.20 War Cry: rising fiery orange-gold heroic banner crest behind skyward sword!
+              const isValor = actionVisual.mutatorId === 'kn_mut_warcry_valor';
+              const isRally = actionVisual.mutatorId === 'kn_mut_warcry_rally';
+              ctx.globalAlpha = Math.sin(op * Math.PI) * 0.94;
+              const crestY = Math.round(heroSpriteTopY - ts * 0.08 - op * ts * 0.18);
+              const colA = isValor ? '#ef4444' : isRally ? '#4ade80' : '#f97316';
+              const colB = isRally ? '#38bdf8' : '#fde047';
+              // Pixel chevron banner crest rising overhead
+              ctx.fillStyle = colA;
+              ctx.fillRect(Math.round(hcx - pxUnit * 4), crestY, pxUnit * 8, pxUnit);
+              ctx.fillRect(Math.round(hcx - pxUnit * 3), crestY - pxUnit, pxUnit * 6, pxUnit);
+              ctx.fillRect(Math.round(hcx - pxUnit * 1.5), crestY - pxUnit * 2, pxUnit * 3, pxUnit);
+              ctx.fillStyle = colB;
+              ctx.fillRect(Math.round(hcx - pxUnit * 2), crestY - pxUnit, pxUnit * 4, pxUnit);
+              drawPixelRing(ctx, hcx, py + ts * 0.9, ts * (0.36 + op * 0.52), colA, pxUnit, 0.4, 2);
+            } else if (actionVisual.overlay === 'smite_halo') {
+              // Paladin Lv.30 Holy Smite: blazing cathedral halo crown & sky-calling golden shafts!
+              const isPillar = actionVisual.mutatorId === 'pld_mut_smite_pillar';
+              const isGrace = actionVisual.mutatorId === 'pld_mut_smite_grace';
+              ctx.globalAlpha = Math.max(0.2, Math.sin(op * Math.PI) * 0.98);
+              const haloY = Math.round(heroSpriteTopY + spriteDrawSize * 0.04);
+              drawPixelRing(ctx, hcx, haloY, ts * (isPillar ? 0.56 : 0.42), '#fef08a', pxUnit, 0.34, 2);
+              drawPixelRing(ctx, hcx, haloY, ts * 0.28, '#ffffff', pxUnit, 0.34, 1);
+              // Vertical celestial light rays pouring down onto the Paladin!
+              const rayW = Math.round(ts * (isPillar ? 0.44 : 0.24));
+              ctx.globalAlpha = Math.max(0.1, (1 - op * 0.65) * 0.42);
+              ctx.fillStyle = isGrace ? '#bbf7d0' : '#fef08a';
+              ctx.fillRect(Math.round(hcx - rayW / 2), Math.round(hcy - ts * 2.4), rayW, Math.round(ts * 2.9));
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(Math.round(hcx - pxUnit), Math.round(hcy - ts * 2.4), pxUnit * 2, Math.round(ts * 2.9));
+            } else if (actionVisual.overlay === 'sanctuary_wings') {
+              // Paladin Lv.30 Divine Sanctuary: shimmering golden seraph halo & rising angel feathers!
+              const isWrath = actionVisual.mutatorId === 'pld_mut_aegis_wrath';
+              ctx.globalAlpha = Math.max(0.2, Math.sin(op * Math.PI) * 0.96);
+              drawPixelRing(ctx, hcx, py + ts * 0.92, ts * (0.52 + op * 0.58), isWrath ? '#fb923c' : '#fef08a', pxUnit, 0.42, 2);
+              for (let f = 0; f < 6; f++) {
+                const ang = op * Math.PI * 2 + (f * Math.PI * 2) / 6;
+                const fx0 = Math.round(hcx + Math.cos(ang) * ts * 0.72);
+                const fy0 = Math.round(hcy - ts * 0.1 - op * ts * 0.5 + Math.sin(ang) * ts * 0.22);
+                ctx.fillStyle = f % 2 === 0 ? '#ffffff' : isWrath ? '#fb923c' : '#facc15';
+                ctx.fillRect(fx0, fy0, pxUnit * 2, pxUnit);
+              }
+            } else if (actionVisual.overlay === 'purify_sun') {
+              // Paladin Lv.34 Purify: blinding prism-white solar starburst radiating from the overhead Sun-Mirror!
+              const isRadiance = actionVisual.mutatorId === 'pld_mut_purify_radiance';
+              const isRebuke = actionVisual.mutatorId === 'pld_mut_purify_rebuke';
+              ctx.globalAlpha = Math.max(0.18, Math.sin(op * Math.PI) * 0.98);
+              const sunY = Math.round(heroSpriteTopY + spriteDrawSize * 0.06);
+              const rayR = Math.round(ts * (0.45 + op * (isRebuke ? 0.55 : 0.32)));
+              for (let r = 0; r < 8; r++) {
+                const ang = (r / 8) * Math.PI * 2 + op * 0.6;
+                const rx = Math.round(hcx + Math.cos(ang) * rayR);
+                const ry = Math.round(sunY + Math.sin(ang) * rayR * 0.62);
+                ctx.fillStyle = isRadiance && r % 2 === 0 ? '#7dd3fc' : isRebuke ? '#facc15' : '#ffffff';
+                ctx.fillRect(rx - pxUnit, ry - pxUnit, pxUnit * 2, pxUnit * 2);
+              }
+              drawPixelRing(ctx, hcx, sunY, rayR * 0.72, isRadiance ? '#bae6fd' : '#fef08a', pxUnit, 0.62, 2);
+            } else if (actionVisual.overlay === 'frenzy_rage') {
+              // Berserker Lv.30 Frenzy: violent crimson-obsidian rage flare & crackling blood lightning!
+              const isFury = actionVisual.mutatorId === 'bsk_mut_bloodlust_fury';
+              const isSurge = actionVisual.mutatorId === 'bsk_mut_bloodlust_siphon';
+              ctx.globalAlpha = Math.max(0.2, Math.sin(op * Math.PI) * 0.98);
+              drawPixelRing(ctx, hcx, py + ts * 0.9, ts * (0.42 + op * 0.65), isSurge ? '#e11d74' : '#ef4444', pxUnit, 0.44, 2);
+              for (let k = 0; k < 8; k++) {
+                const ang = (k / 8) * Math.PI * 2 + op * 3;
+                const dist = ts * (isSurge ? 0.9 - op * 0.55 : 0.25 + op * 0.6);
+                const ex = Math.round(hcx + Math.cos(ang) * dist);
+                const ey = Math.round(hcy - op * ts * 0.4 + Math.sin(ang) * dist * 0.48);
+                ctx.fillStyle = isFury && k % 2 === 0 ? '#fde047' : isSurge ? '#f472b6' : '#dc2626';
+                ctx.fillRect(ex - pxUnit, ey - pxUnit, pxUnit * 2, pxUnit * 2);
+              }
+            } else if (actionVisual.overlay === 'whirl_cyclone') {
+              // Berserker Lv.30 Whirlwind: roaring jagged crimson/magma sawblade cyclone streaks around hero!
+              const isVortex = actionVisual.mutatorId === 'bsk_mut_whirl_vortex';
+              const isReaver = actionVisual.mutatorId === 'bsk_mut_whirl_reave';
+              const colPrimary = isReaver ? '#e11d74' : isVortex ? '#7f1d1d' : '#ef4444';
+              const colEdge = isReaver ? '#f9a8d4' : '#fb923c';
+              ctx.globalAlpha = 0.92;
+              const spinAng = op * Math.PI * 6;
+              drawPixelSlashArc(ctx, hcx, hcy, ts * (isVortex ? 0.96 : 0.78), pxUnit * 3, spinAng, spinAng + Math.PI * 1.15, colPrimary, colEdge, pxUnit, '#1c1012');
+              drawPixelSlashArc(ctx, hcx, hcy, ts * (isVortex ? 0.74 : 0.58), pxUnit * 2, spinAng + Math.PI, spinAng + Math.PI * 2.1, '#fb923c', '#ffffff', pxUnit);
+            } else if (actionVisual.overlay === 'rend_slag') {
+              // Berserker Lv.34 Crimson Rend: dripping crimson-obsidian blood-slag sparks tearing off the weapon!
+              const isArtery = actionVisual.mutatorId === 'bsk_mut_rend_artery';
+              const isReave = actionVisual.mutatorId === 'bsk_mut_rend_siphon';
+              ctx.globalAlpha = Math.max(0.2, (1 - op * 0.7) * 0.96);
+              const tipX = Math.round(hcx + normActDirX * ts * (op < 0.35 ? -0.35 : 0.58));
+              const tipY = Math.round(hcy + normActDirY * ts * (op < 0.35 ? -0.35 : 0.38));
+              for (let k = 0; k < 5; k++) {
+                const spread = (k - 2) * 0.36;
+                const ang = Math.atan2(normActDirY, normActDirX) + spread;
+                const d = ts * (0.14 + op * 0.38);
+                ctx.fillStyle = k === 2 ? '#ffffff' : isReave ? '#e11d74' : isArtery ? '#ff2442' : '#dc2626';
+                ctx.fillRect(Math.round(tipX + Math.cos(ang) * d), Math.round(tipY + Math.sin(ang) * d), pxUnit * 2, pxUnit * 2);
+              }
             }
             ctx.restore();
           }
 
-          // Knight Shield Block gleaming golden-blue guard barrier!
+          // Knight Shield Block gleaming hexagonal sapphire-gold barrier (with Riposte thorns & Ward healing motes!)
           if (isBlocking) {
+            const blockMutator =
+              activeCombatAction?.spellId === 'knight_shield_block'
+                ? activeCombatAction.mutatorId
+                : isSelf && this.self
+                  ? (this.self.skillRanks?.kn_mut_block_riposte ? 'kn_mut_block_riposte' : this.self.skillRanks?.kn_mut_block_ward ? 'kn_mut_block_ward' : undefined)
+                  : undefined;
+            const isRiposte = blockMutator === 'kn_mut_block_riposte';
+            const isWard = blockMutator === 'kn_mut_block_ward';
             const pulse = 0.72 + 0.24 * Math.sin(now / 70);
+            const bcx = px + ts / 2;
+            const bcy = heroCenterY;
+            const hexR = ts * 0.66;
             ctx.save();
-            ctx.strokeStyle = `rgba(118, 200, 255, ${pulse})`;
-            ctx.fillStyle = 'rgba(107, 184, 255, 0.16)';
-            ctx.lineWidth = 3;
+            // Hexagonal arcane-steel barrier shell
             ctx.beginPath();
-            ctx.arc(px + ts / 2, heroCenterY, ts * 0.64, 0, Math.PI * 2);
+            for (let s = 0; s < 6; s++) {
+              const a = (s * Math.PI) / 3 - Math.PI / 6;
+              const hx = bcx + Math.cos(a) * hexR;
+              const hy = bcy + Math.sin(a) * hexR;
+              if (s === 0) ctx.moveTo(hx, hy);
+              else ctx.lineTo(hx, hy);
+            }
+            ctx.closePath();
+            ctx.fillStyle = isWard ? 'rgba(110, 231, 183, 0.18)' : isRiposte ? 'rgba(250, 204, 21, 0.16)' : 'rgba(107, 184, 255, 0.17)';
             ctx.fill();
+            ctx.strokeStyle = isWard
+              ? `rgba(110, 231, 183, ${pulse})`
+              : isRiposte
+                ? `rgba(250, 204, 21, ${pulse})`
+                : `rgba(118, 200, 255, ${pulse})`;
+            ctx.lineWidth = 2.8;
             ctx.stroke();
-            ctx.strokeStyle = `rgba(247, 215, 114, ${pulse})`;
-            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = `rgba(254, 240, 138, ${pulse * 0.9})`;
+            ctx.lineWidth = 1.4;
             ctx.beginPath();
-            ctx.arc(px + ts / 2, heroCenterY, ts * 0.56, 0, Math.PI * 2);
+            ctx.arc(bcx, bcy, ts * 0.54, 0, Math.PI * 2);
             ctx.stroke();
+
+            // Riposte mutator: 4 orbiting razor golden counter-blade thorns!
+            if (isRiposte) {
+              for (let k = 0; k < 4; k++) {
+                const a = now / 220 + (k * Math.PI) / 2;
+                const tx = bcx + Math.cos(a) * (hexR + 4);
+                const ty = bcy + Math.sin(a) * (hexR + 4);
+                ctx.fillStyle = '#fde047';
+                ctx.fillRect(Math.round(tx - 3), Math.round(ty - 3), 6, 6);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(Math.round(tx - 1), Math.round(ty - 1), 2, 2);
+              }
+            } else if (isWard) {
+              // Ward mutator: rising emerald sanctuary crosses around the barrier!
+              for (let k = 0; k < 3; k++) {
+                const a = now / 360 + (k * Math.PI * 2) / 3;
+                const wx = Math.round(bcx + Math.cos(a) * (hexR * 0.88));
+                const wy = Math.round(bcy + Math.sin(a) * (hexR * 0.65));
+                ctx.fillStyle = '#86efac';
+                ctx.fillRect(wx - 3, wy - 1, 6, 2);
+                ctx.fillRect(wx - 1, wy - 3, 2, 6);
+              }
+            }
             ctx.restore();
           }
 
@@ -6144,34 +6602,132 @@ export class WorldRenderer {
           ctx.fillRect(tipX, tipY - sparkS, pxUnit, sparkS * 2 + pxUnit);
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(tipX - pxUnit, tipY - pxUnit, pxUnit * 3, pxUnit * 3);
-        } else if (ak === 'cleave') {
-          // Double-band stepped pixel-art 360-degree golden whirlwind blade ribbon!
-          const spinR = (fx.radius ?? 2.3) * ts * 0.54;
-          const headAng = baseAng + handDir * (t * Math.PI * 2.5);
-          const tailAng = headAng - handDir * Math.PI * 1.4 * (1 - t * 0.35);
-          const thick = Math.max(pxUnit * 2, ts * 0.3 * (1 - t * 0.55));
+        } else if (ak === 'cleave' || ak === 'bash_spin') {
+          // Knight Lv.14 Radiant Cleave (+ Whirl double-ring & Bloodletter crimson-gold!) & Beginner Spin!
+          const isWhirlMut = fx.mutatorId === 'kn_mut_cleave_whirl' || ak === 'bash_spin';
+          const isBloodMut = fx.mutatorId === 'kn_mut_cleave_leech';
+          const bodyCol = isBloodMut ? '#dc2626' : fx.color;
+          const innerCol = isBloodMut ? '#facc15' : '#fef08a';
+          const spinR = (fx.radius ?? 2.3) * ts * (isWhirlMut ? 0.6 : 0.54);
+          const headAng = baseAng + handDir * (t * Math.PI * (isWhirlMut ? 3.2 : 2.5));
+          const tailAng = headAng - handDir * Math.PI * 1.45 * (1 - t * 0.35);
+          const thick = Math.max(pxUnit * 2, ts * 0.32 * (1 - t * 0.55));
           ctx.globalAlpha = (1 - t * 0.85) * 0.96;
-          drawPixelSlashArc(ctx, cx, cy, spinR, thick, tailAng, headAng, fx.color, '#ffffff', pxUnit, 'rgba(28,20,15,0.45)');
-          ctx.globalAlpha = (1 - t * 0.88) * 0.72;
+          drawPixelSlashArc(ctx, cx, cy, spinR, thick, tailAng, headAng, bodyCol, '#ffffff', pxUnit, 'rgba(28,20,15,0.45)');
+          ctx.globalAlpha = (1 - t * 0.88) * 0.78;
           drawPixelSlashArc(
             ctx,
             cx,
             cy,
-            spinR * 0.76,
-            Math.max(pxUnit, thick * 0.48),
+            spinR * (isWhirlMut ? 0.72 : 0.78),
+            Math.max(pxUnit, thick * 0.52),
             tailAng + handDir * 0.4,
             headAng - handDir * 0.16,
-            '#fef08a',
+            innerCol,
             '#ffffff',
             pxUnit
           );
-          // Crisp golden spark orbiting the leading tip of the whirlwind!
+          if (isWhirlMut) {
+            // Second wide outer hurricane ring!
+            drawPixelSlashArc(
+              ctx,
+              cx,
+              cy,
+              spinR * 1.12,
+              Math.max(pxUnit, thick * 0.4),
+              headAng - handDir * Math.PI * 0.95,
+              headAng + handDir * 0.3,
+              '#fde68a',
+              '#ffffff',
+              pxUnit
+            );
+          }
+          if (isBloodMut) {
+            // Ruby siphon motes arcing inward!
+            for (let m = 0; m < 6; m++) {
+              const ma = (m / 6) * Math.PI * 2 + t * 4;
+              const md = spinR * (1.05 - t * 0.75);
+              ctx.fillStyle = m % 2 === 0 ? '#f43f5e' : '#fecdd3';
+              ctx.fillRect(Math.round(cx + Math.cos(ma) * md), Math.round(cy + Math.sin(ma) * md), pxUnit * 2, pxUnit * 2);
+            }
+          }
           const sx = Math.round(cx + Math.cos(headAng) * spinR);
           const sy = Math.round(cy + Math.sin(headAng) * spinR);
           ctx.globalAlpha = 1 - t * 0.8;
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(sx - pxUnit * 2, sy, pxUnit * 5, pxUnit);
           ctx.fillRect(sx, sy - pxUnit * 2, pxUnit, pxUnit * 5);
+        } else if (ak === 'aegis_strike') {
+          // Knight Lv.10 Aegis Strike: crisp noble horizontal golden crescent launch off the shield rim!
+          const isCleaver = fx.mutatorId === 'kn_mut_wave_pierce';
+          const isSolar = fx.mutatorId === 'kn_mut_wave_nova';
+          const bodyCol = isSolar ? '#fb923c' : isCleaver ? '#fde68a' : '#facc15';
+          const edgeCol = isCleaver ? '#e0f2fe' : '#ffffff';
+          const whip = 1 - Math.pow(1 - Math.min(1, t * 2.0), 2);
+          const span = isCleaver ? 1.15 : 0.92;
+          const headAng = baseAng + handDir * (-0.35 + whip * span);
+          const tailAng = baseAng - handDir * (0.78 - t * 0.75);
+          ctx.globalAlpha = (1 - t * 0.88) * 0.96;
+          drawPixelSlashArc(ctx, cx, cy, arcR * (isCleaver ? 1.18 : 1.02), Math.max(pxUnit * 2, ts * 0.28 * (1 - t * 0.6)), tailAng, headAng, bodyCol, edgeCol, pxUnit, 'rgba(30,22,12,0.45)');
+          if (isSolar) {
+            drawPixelSlashArc(ctx, cx, cy, arcR * 0.82, Math.max(pxUnit, ts * 0.16 * (1 - t * 0.6)), tailAng, headAng, '#fef08a', '#ffffff', pxUnit);
+          }
+        } else if (ak === 'crimson_rend') {
+          // Berserker Lv.34 Crimson Rend: BRUTAL jagged crimson-obsidian earth-tearing X-rip + blood-slag debris!
+          // Zero resemblance to Aegis Strike!
+          const isArtery = fx.mutatorId === 'bsk_mut_rend_artery';
+          const isReave = fx.mutatorId === 'bsk_mut_rend_siphon';
+          const bodyCol = isReave ? '#be185d' : isArtery ? '#ff1e3c' : '#b91c1c';
+          const edgeCol = isReave ? '#f472b6' : '#fb923c';
+          const whip = 1 - Math.pow(1 - Math.min(1, t * 1.9), 2);
+          const headAng = baseAng + handDir * (-0.55 + whip * 1.95);
+          const tailAng = baseAng - handDir * (1.35 - t * 1.05);
+          ctx.globalAlpha = (1 - t * 0.85) * 0.98;
+          // Heavy obsidian outer tear rim + jagged blood-red wave
+          drawPixelSlashArc(ctx, cx, cy, arcR * 1.24, Math.max(pxUnit * 3, ts * 0.44 * (1 - t * 0.5)), tailAng, headAng, '#1f0b10', bodyCol, pxUnit);
+          drawPixelSlashArc(ctx, cx, cy, arcR * 1.14, Math.max(pxUnit * 2, ts * 0.34 * (1 - t * 0.55)), tailAng, headAng, bodyCol, edgeCol, pxUnit);
+          // Jagged crimson-obsidian ground-rip fang streaks shooting forward!
+          const cos = Math.cos(baseAng);
+          const sin = Math.sin(baseAng);
+          const perpX = -sin;
+          const perpY = cos;
+          for (const lane of [-1, 0, 1]) {
+            const reach = arcR * (0.45 + t * 0.95) * (lane === 0 ? 1.25 : 0.92);
+            const fx0 = Math.round(cx + cos * reach + perpX * lane * ts * 0.32);
+            const fy0 = Math.round(cy + sin * reach + perpY * lane * ts * 0.32);
+            ctx.fillStyle = lane === 0 ? '#ffffff' : isReave ? '#f472b6' : '#ef4444';
+            ctx.fillRect(fx0 - pxUnit, fy0 - pxUnit, pxUnit * 3, pxUnit * 2);
+            ctx.fillStyle = '#1c0b0e';
+            ctx.fillRect(fx0 - pxUnit * 2, fy0 + pxUnit, pxUnit * 2, pxUnit);
+          }
+        } else if (ak === 'berserker_whirl') {
+          // Berserker Lv.30 Whirlwind: MASSIVE counter-rotating jagged crimson & molten-orange sawblade hurricane!
+          const isVortex = fx.mutatorId === 'bsk_mut_whirl_vortex';
+          const isReaver = fx.mutatorId === 'bsk_mut_whirl_reave';
+          const outerCol = isReaver ? '#be185d' : isVortex ? '#7f1d1d' : '#dc2626';
+          const innerCol = isReaver ? '#f472b6' : '#fb923c';
+          const spinR = (fx.radius ?? 2.6) * ts * (isVortex ? 0.64 : 0.58);
+          const a1 = baseAng + handDir * (t * Math.PI * 3.6);
+          const a2 = -a1 + Math.PI * 0.6;
+          ctx.globalAlpha = (1 - t * 0.82) * 0.98;
+          drawPixelSlashArc(ctx, cx, cy, spinR, Math.max(pxUnit * 3, ts * 0.42 * (1 - t * 0.48)), a1 - handDir * Math.PI * 1.5, a1, '#1c0a0e', outerCol, pxUnit);
+          drawPixelSlashArc(ctx, cx, cy, spinR * 0.94, Math.max(pxUnit * 2, ts * 0.32 * (1 - t * 0.52)), a1 - handDir * Math.PI * 1.35, a1, outerCol, innerCol, pxUnit);
+          drawPixelSlashArc(ctx, cx, cy, spinR * 0.68, Math.max(pxUnit * 2, ts * 0.24 * (1 - t * 0.55)), a2, a2 + Math.PI * 1.25, innerCol, '#ffffff', pxUnit);
+          // Sawblade ember teeth spinning around the cyclone edge!
+          for (let b = 0; b < 8; b++) {
+            const ba = a1 + (b * Math.PI * 2) / 8;
+            const bx = Math.round(cx + Math.cos(ba) * spinR);
+            const by = Math.round(cy + Math.sin(ba) * spinR);
+            ctx.fillStyle = b % 2 === 0 ? '#fde047' : outerCol;
+            ctx.fillRect(bx - pxUnit, by - pxUnit, pxUnit * 2, pxUnit * 2);
+          }
+        } else if (ak === 'holy_smite') {
+          // Paladin Lv.30 Holy Smite: downward cathedral judgment blade-arc!
+          const isGrace = fx.mutatorId === 'pld_mut_smite_grace';
+          const smiteHead = baseAng + handDir * (0.35 + t * 0.52);
+          const smiteTail = baseAng - handDir * (1.75 - t * 0.95);
+          ctx.globalAlpha = (1 - t * 0.86) * 0.98;
+          drawPixelSlashArc(ctx, cx, cy - ts * 0.14, arcR * 1.22, Math.max(pxUnit * 3, ts * 0.42 * (1 - t * 0.5)), smiteTail, smiteHead, isGrace ? '#86efac' : '#facc15', '#ffffff', pxUnit, 'rgba(60,40,10,0.45)');
         } else if (ak === 'bonk') {
           // Heavy stepped pixel overhead smash crescent + chunky pixel cracks + 3 orbiting pixel stun-stars!
           const tx0 = (fx.toX + 0.5) * ts;
@@ -6302,12 +6858,38 @@ export class WorldRenderer {
         const cx = (fx.toX + 0.5) * ts;
         const cy = (fx.toY + 0.5) * ts;
         const isParry = fx.kind === 'block' && fx.text === 'PARRY!';
+        const isGuardCast = fx.kind === 'block' && fx.spellId === 'knight_shield_block';
         ctx.save();
         if (isParry) {
           const pxUnit = Math.max(2, Math.round(ts / 16));
           ctx.globalAlpha = (1 - t) * 0.96;
           drawPixelRing(ctx, cx, cy, ts * (0.28 + t * 0.62), '#facc15', pxUnit, 0.78, 2);
           drawPixelRing(ctx, cx, cy, ts * (0.18 + t * 0.4), '#ffffff', pxUnit, 0.78, 1);
+        } else if (isGuardCast) {
+          // Hexagonal sapphire-gold shield-lock shockwave (+ Riposte gold thorns / Ward emerald lattice!)
+          const isRiposte = fx.mutatorId === 'kn_mut_block_riposte';
+          const isWard = fx.mutatorId === 'kn_mut_block_ward';
+          const hexR = ts * (0.38 + t * 0.62);
+          ctx.globalAlpha = (1 - t) * 0.94;
+          ctx.strokeStyle = isWard ? '#86efac' : isRiposte ? '#facc15' : '#6bb8ff';
+          ctx.lineWidth = 3 * (1 - t) + 1.5;
+          ctx.beginPath();
+          for (let s = 0; s < 6; s++) {
+            const a = (s * Math.PI) / 3 - Math.PI / 6;
+            const hx = cx + Math.cos(a) * hexR;
+            const hy = cy + Math.sin(a) * hexR * 0.75;
+            if (s === 0) ctx.moveTo(hx, hy);
+            else ctx.lineTo(hx, hy);
+          }
+          ctx.closePath();
+          ctx.stroke();
+          if (isRiposte) {
+            ctx.fillStyle = '#fef08a';
+            for (let k = 0; k < 6; k++) {
+              const a = (k * Math.PI) / 3 + t * 1.4;
+              ctx.fillRect(Math.round(cx + Math.cos(a) * hexR - 2), Math.round(cy + Math.sin(a) * hexR * 0.75 - 2), 4, 4);
+            }
+          }
         } else {
           ctx.globalAlpha = (1 - t) * 0.85;
           ctx.strokeStyle = fx.color;
@@ -6348,13 +6930,171 @@ export class WorldRenderer {
         const useClassicFx =
           this.self?.combatFeel?.mode === 'classic' && fx.sourcePlayerId === this.self?.id;
         const ak = useClassicFx ? undefined : fx.actionKind;
+        const spId = fx.spellId;
+        const mutId = fx.mutatorId;
 
         ctx.save();
-        if (ak === 'circle') {
-          // Consecrated stepped golden light pillar + stepped pixel shockwave ring + 8 rising golden rune pillars!
+        if (spId === 'paladin_holy_smite' || ak === 'holy_smite') {
+          // Lv.30 PALADIN HOLY SMITE: SKY-PIERCING CATHEDRAL WHITE-GOLD LIGHT PILLAR + CRACKED STARBURST FLOOR!
+          const isPillar = mutId === 'pld_mut_smite_pillar';
+          const isGrace = mutId === 'pld_mut_smite_grace';
+          const curR = maxR * (0.28 + 0.72 * Math.min(1, t * 1.6));
+          // Towering cathedral sky beam dropping straight down from top of screen!
+          const beamW = snap(ts * (isPillar ? 1.85 : 1.15) * (1 - t * 0.42));
+          ctx.globalAlpha = (1 - t) * 0.62;
+          ctx.fillStyle = isGrace ? '#86efac' : '#facc15';
+          ctx.fillRect(snap(cx - beamW / 2), snap(cy - ts * 6.5), beamW, snap(ts * 6.75));
+          ctx.globalAlpha = (1 - t) * 0.85;
+          const midW = Math.max(pxUnit * 3, snap(beamW * 0.56));
+          ctx.fillStyle = '#fef9c3';
+          ctx.fillRect(snap(cx - midW / 2), snap(cy - ts * 6.5), midW, snap(ts * 6.75));
+          const coreW = Math.max(pxUnit * 2, snap(beamW * 0.28));
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(snap(cx - coreW / 2), snap(cy - ts * 6.5), coreW, snap(ts * 6.75));
+          if (isPillar) {
+            // Twin side solar pillars for Pillar mutator!
+            for (const side of [-1, 1]) {
+              const sx = snap(cx + side * ts * 0.92);
+              ctx.globalAlpha = (1 - t) * 0.5;
+              ctx.fillStyle = '#fde047';
+              ctx.fillRect(sx - pxUnit * 3, snap(cy - ts * 5.2), pxUnit * 6, snap(ts * 5.4));
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(sx - pxUnit, snap(cy - ts * 5.2), pxUnit * 2, snap(ts * 5.4));
+            }
+          }
+          // Cracked golden starburst impact floor & shockwave rings!
+          ctx.globalAlpha = (1 - t) * 0.98;
+          drawPixelRing(ctx, cx, cy, curR, '#facc15', pxUnit, 0.72, 2);
+          drawPixelRing(ctx, cx, cy, curR * 0.68, '#ffffff', pxUnit, 0.72, 2);
+          for (let ray = 0; ray < 8; ray++) {
+            const ang = (ray / 8) * Math.PI * 2;
+            const rLen = curR * (ray % 2 === 0 ? 1.05 : 0.72);
+            const steps = Math.max(4, Math.ceil(rLen / (pxUnit * 1.5)));
+            ctx.fillStyle = ray % 2 === 0 ? '#ffffff' : isGrace ? '#86efac' : '#fde047';
+            for (let s = 1; s <= steps; s++) {
+              const d = (rLen * s) / steps;
+              ctx.fillRect(snap(cx + Math.cos(ang) * d), snap(cy + Math.sin(ang) * d * 0.72), pxUnit, pxUnit);
+            }
+          }
+          if (isGrace) {
+            // Grace mutator: soaring emerald-gold heal orbs spiraling upward!
+            for (let o = 0; o < 6; o++) {
+              const oa = (o / 6) * Math.PI * 2 + t * 3.5;
+              const ox = snap(cx + Math.cos(oa) * curR * 0.68);
+              const oy = snap(cy - t * ts * 1.4 + Math.sin(oa) * curR * 0.32);
+              ctx.fillStyle = o % 2 === 0 ? '#4ade80' : '#fef08a';
+              ctx.fillRect(ox - pxUnit, oy - pxUnit, pxUnit * 2, pxUnit * 2);
+            }
+          }
+        } else if (spId === 'paladin_divine_aegis' || ak === 'divine_sanctuary') {
+          // Lv.30 PALADIN DIVINE SANCTUARY: GRAND CATHEDRAL OCTAGON STAR + 12 ALABASTER SPIRES + WRATH LIGHTNING!
+          const isBastion = mutId === 'pld_mut_aegis_bastion';
+          const isWrath = mutId === 'pld_mut_aegis_wrath';
+          const curR = maxR * (0.24 + 0.76 * Math.min(1, t * 1.45));
+          const pillarCol = isWrath ? '#fb923c' : '#fef08a';
+          ctx.globalAlpha = (1 - t) * 0.5;
+          const beamW = snap(ts * 1.35 * (1 - t * 0.4));
+          ctx.fillStyle = pillarCol;
+          ctx.fillRect(snap(cx - beamW / 2), snap(cy - ts * 4.5), beamW, snap(ts * 4.8));
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(snap(cx - beamW * 0.22), snap(cy - ts * 4.5), snap(beamW * 0.44), snap(ts * 4.8));
+          ctx.globalAlpha = (1 - t) * 0.98;
+          drawPixelRing(ctx, cx, cy, curR, pillarCol, pxUnit, 0.76, 3);
+          drawPixelRing(ctx, cx, cy, curR * 0.85, '#ffffff', pxUnit, 0.76, 1);
+          const spireCount = isBastion ? 8 : 12;
+          const spireH = Math.max(pxUnit * 3, snap(ts * 0.72 * Math.sin(Math.min(1, t * 1.2) * Math.PI)));
+          for (let r = 0; r < spireCount; r++) {
+            const ang = (r / spireCount) * Math.PI * 2 + t * 0.4;
+            const rx = snap(cx + Math.cos(ang) * curR);
+            const ry = snap(cy + Math.sin(ang) * curR * 0.76);
+            ctx.fillStyle = isBastion ? '#facc15' : pillarCol;
+            ctx.fillRect(rx - (isBastion ? pxUnit * 2 : pxUnit), ry - spireH, isBastion ? pxUnit * 4 : pxUnit * 2, spireH);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(rx - pxUnit, ry - spireH, pxUnit * 2, pxUnit * 2);
+          }
+          if (isWrath) {
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.4;
+            for (let z = 0; z < 6; z++) {
+              const za = (z / 6) * Math.PI * 2 + t * 2;
+              ctx.beginPath();
+              ctx.moveTo(cx, cy - ts * 0.3);
+              ctx.lineTo(cx + Math.cos(za + 0.12) * curR * 0.55, cy + Math.sin(za + 0.12) * curR * 0.42);
+              ctx.lineTo(cx + Math.cos(za) * curR, cy + Math.sin(za) * curR * 0.76);
+              ctx.stroke();
+            }
+          }
+        } else if (spId === 'paladin_aegis_consecration' || ak === 'paladin_purify') {
+          // Lv.34 PALADIN PURIFY: BLINDING PRISM-WHITE CLEANSING DOME + 8 SWEEPING SUNBURST CROSS-RAYS!
+          const isRadiance = mutId === 'pld_mut_purify_radiance';
+          const isRebuke = mutId === 'pld_mut_purify_rebuke';
+          const curR = maxR * (0.2 + 0.8 * Math.min(1, t * 1.5));
+          ctx.globalAlpha = (1 - t) * 0.32;
+          ctx.fillStyle = isRadiance ? '#bae6fd' : '#fef9c3';
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, curR, curR * 0.74, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = (1 - t) * 0.98;
+          drawPixelRing(ctx, cx, cy, curR, isRadiance ? '#7dd3fc' : isRebuke ? '#facc15' : '#ffffff', pxUnit, 0.74, 2);
+          drawPixelRing(ctx, cx, cy, curR * 0.65, '#ffffff', pxUnit, 0.74, 1);
+          // 8 sweeping radiant prism rays radiating out from the Paladin!
+          for (let r = 0; r < 8; r++) {
+            const ang = (r / 8) * Math.PI * 2 + t * (isRebuke ? 0.2 : 0.85);
+            const steps = Math.max(5, Math.ceil(curR / (pxUnit * 1.6)));
+            ctx.fillStyle = isRadiance && r % 2 === 0 ? '#7dd3fc' : isRebuke && r % 2 === 0 ? '#fb923c' : '#ffffff';
+            for (let s = 2; s <= steps; s++) {
+              const d = (curR * s) / steps;
+              ctx.fillRect(snap(cx + Math.cos(ang) * d), snap(cy + Math.sin(ang) * d * 0.74), pxUnit, pxUnit);
+            }
+          }
+        } else if (spId === 'berserker_bloodlust' || ak === 'berserker_frenzy') {
+          // Lv.30 BERSERKER FRENZY: VIOLENT CRIMSON-OBSIDIAN RAGE ERUPTION PILLAR + CRACKED MAGMA RING!
+          const isFury = mutId === 'bsk_mut_bloodlust_fury';
+          const isSurge = mutId === 'bsk_mut_bloodlust_siphon';
+          const curR = maxR * (isSurge ? 1.0 - t * 0.62 : 0.25 + 0.75 * Math.min(1, t * 1.6));
+          // Erupting dark-crimson rage pillar!
+          const beamW = snap(ts * 1.1 * (1 - t * 0.45));
+          ctx.globalAlpha = (1 - t) * 0.54;
+          ctx.fillStyle = isSurge ? '#9d174d' : '#991b1b';
+          ctx.fillRect(snap(cx - beamW / 2), snap(cy - ts * 3.4), beamW, snap(ts * 3.7));
+          ctx.fillStyle = isFury ? '#fde047' : '#ef4444';
+          ctx.fillRect(snap(cx - beamW * 0.25), snap(cy - ts * 3.4), snap(beamW * 0.5), snap(ts * 3.7));
+          ctx.globalAlpha = (1 - t) * 0.98;
+          drawPixelRing(ctx, cx, cy, curR, '#1c0a0e', pxUnit, 0.7, 3);
+          drawPixelRing(ctx, cx, cy, curR * 0.94, isSurge ? '#e11d74' : '#ef4444', pxUnit, 0.7, 2);
+          // Jagged crimson rage spikes erupting around the perimeter!
+          for (let k = 0; k < 10; k++) {
+            const ang = (k / 10) * Math.PI * 2 + t * 0.8;
+            const sx = snap(cx + Math.cos(ang) * curR);
+            const sy = snap(cy + Math.sin(ang) * curR * 0.7);
+            const spikeH = snap(ts * (0.28 + (k % 2) * 0.24) * (1 - t * 0.6));
+            ctx.fillStyle = isFury && k % 2 === 0 ? '#fde047' : isSurge ? '#f472b6' : '#dc2626';
+            ctx.fillRect(sx - pxUnit, sy - spikeH, pxUnit * 2, spikeH);
+          }
+        } else if (spId === 'berserker_whirlwind' || ak === 'berserker_whirl') {
+          // Lv.30 BERSERKER WHIRLWIND: ROARING CRIMSON & MAGMA SAWBLADE GROUND CYCLONE + BLOOD EMBERS!
+          const isVortex = mutId === 'bsk_mut_whirl_vortex';
+          const isReaver = mutId === 'bsk_mut_whirl_reave';
+          const curR = maxR * (0.35 + 0.65 * Math.min(1, t * 1.5));
+          ctx.globalAlpha = (1 - t) * 0.96;
+          drawPixelRing(ctx, cx, cy, curR, '#1c0a0e', pxUnit, 0.72, 3);
+          drawPixelRing(ctx, cx, cy, curR * 0.94, isReaver ? '#e11d74' : '#dc2626', pxUnit, 0.72, 2);
+          drawPixelRing(ctx, cx, cy, curR * 0.64, isReaver ? '#f9a8d4' : '#fb923c', pxUnit, 0.72, 2);
+          for (let s = 0; s < (isVortex ? 12 : 8); s++) {
+            const ang = (s / (isVortex ? 12 : 8)) * Math.PI * 2 + t * Math.PI * 4;
+            const dist = isVortex ? curR * (1.15 - t * 0.72) : curR * (0.45 + t * 0.62);
+            const sx = snap(cx + Math.cos(ang) * dist);
+            const sy = snap(cy + Math.sin(ang) * dist * 0.72);
+            ctx.fillStyle = s % 2 === 0 ? (isReaver ? '#f472b6' : '#fb923c') : '#ef4444';
+            ctx.fillRect(sx - pxUnit, sy - pxUnit, pxUnit * 2, pxUnit * 2);
+          }
+        } else if (spId === 'knight_circle_of_protection' || ak === 'circle') {
+          // Knight Lv.17 Circle of Protection (+ Sanctify wider double-ring & Pulse starburst shockwave!)
+          const isSanctify = mutId === 'kn_mut_circle_wide';
+          const isPulse = mutId === 'kn_mut_circle_pulse';
           const curR = maxR * (0.22 + 0.78 * Math.min(1, t * 1.4));
           ctx.globalAlpha = (1 - t) * 0.44;
-          const beamW = snap(ts * (0.78 * (1 - t * 0.45)));
+          const beamW = snap(ts * (isSanctify ? 1.05 : 0.78) * (1 - t * 0.45));
           ctx.fillStyle = '#fef08a';
           ctx.fillRect(snap(cx - beamW / 2), snap(cy - ts * 2.5), beamW, snap(ts * 2.7));
           ctx.fillStyle = '#ffffff';
@@ -6362,19 +7102,99 @@ export class WorldRenderer {
           ctx.fillRect(snap(cx - coreW / 2), snap(cy - ts * 2.5), coreW, snap(ts * 2.7));
 
           ctx.globalAlpha = (1 - t) * 0.96;
-          drawPixelRing(ctx, cx, cy, curR, fx.color, pxUnit, 0.76, 2);
+          drawPixelRing(ctx, cx, cy, curR, fx.color, pxUnit, 0.76, isSanctify ? 3 : 2);
           drawPixelRing(ctx, cx, cy, curR * 0.82, '#fef08a', pxUnit, 0.76, 1);
 
-          // 8 glowing golden rune pillars popping up along the consecrated perimeter!
-          const pillarH = Math.max(pxUnit * 2, snap(ts * 0.45 * Math.sin(Math.min(1, t * 1.2) * Math.PI)));
-          for (let r = 0; r < 8; r++) {
-            const ang = (r / 8) * Math.PI * 2 + t * 0.45;
+          const pillarCount = isSanctify ? 12 : 8;
+          const pillarH = Math.max(pxUnit * 2, snap(ts * (isSanctify ? 0.56 : 0.45) * Math.sin(Math.min(1, t * 1.2) * Math.PI)));
+          for (let r = 0; r < pillarCount; r++) {
+            const ang = (r / pillarCount) * Math.PI * 2 + t * 0.45;
             const rx = snap(cx + Math.cos(ang) * curR);
             const ry = snap(cy + Math.sin(ang) * curR * 0.76);
             ctx.fillStyle = '#facc15';
             ctx.fillRect(rx - pxUnit, ry - pillarH, pxUnit * 2, pillarH);
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(rx - pxUnit, ry - pillarH, pxUnit * 2, pxUnit);
+          }
+          if (isPulse) {
+            drawPixelRing(ctx, cx, cy, curR * (0.35 + t * 0.75), '#ffffff', pxUnit, 0.76, 2);
+          }
+        } else if (spId === 'knight_sanctuary_mend' || ak === 'mend_kneel') {
+          // Knight Lv.10 Sanctuary Mend: warm emerald-gold rising light petals + Aegis ward hex / Beacon pulse!
+          const isAegis = mutId === 'kn_mut_mend_aegis';
+          const isBeacon = mutId === 'kn_mut_mend_beacon';
+          const curR = maxR * (0.28 + 0.72 * t);
+          ctx.globalAlpha = (1 - t) * 0.95;
+          drawPixelRing(ctx, cx, cy, curR, isAegis ? '#facc15' : '#7be08a', pxUnit, 0.74, isBeacon ? 2 : 1);
+          if (isBeacon) {
+            drawPixelRing(ctx, cx, cy, curR * 0.62, '#bbf7d0', pxUnit, 0.74, 1);
+          }
+          for (let p = 0; p < (isBeacon ? 10 : 6); p++) {
+            const ang = (p / (isBeacon ? 10 : 6)) * Math.PI * 2 + t * 2.2;
+            const px0 = snap(cx + Math.cos(ang) * curR * 0.72);
+            const py0 = snap(cy - t * ts * 0.9 + Math.sin(ang) * curR * 0.42);
+            ctx.fillStyle = p % 2 === 0 ? '#7be08a' : isAegis ? '#fde047' : '#ffffff';
+            ctx.fillRect(px0 - pxUnit, py0, pxUnit * 3, pxUnit);
+            ctx.fillRect(px0, py0 - pxUnit, pxUnit, pxUnit * 3);
+          }
+        } else if (spId === 'knight_mystic_taunt' || ak === 'taunt_bash') {
+          // Knight Lv.14 Mystic Taunt: expanding jagged amber shock-rings + crimson-gold anger chevrons!
+          const isBulwark = mutId === 'kn_mut_taunt_bulwark';
+          const isShock = mutId === 'kn_mut_taunt_shock';
+          const curR = maxR * (0.2 + 0.8 * t);
+          ctx.globalAlpha = (1 - t) * 0.96;
+          drawPixelRing(ctx, cx, cy, curR, isShock ? '#ef4444' : '#fbbf24', pxUnit, 0.74, 2);
+          drawPixelRing(ctx, cx, cy, curR * 0.65, '#fef08a', pxUnit, 0.74, 1);
+          // 6 provoking shock chevrons / Bulwark shield crests pulsing outward!
+          for (let k = 0; k < 6; k++) {
+            const ang = (k / 6) * Math.PI * 2;
+            const rx = snap(cx + Math.cos(ang) * curR);
+            const ry = snap(cy + Math.sin(ang) * curR * 0.74);
+            ctx.fillStyle = isShock ? '#f97316' : isBulwark ? '#60a5fa' : '#f59e0b';
+            ctx.fillRect(rx - pxUnit, ry - pxUnit * 2, pxUnit * 2, pxUnit * 3);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(rx - pxUnit, ry - pxUnit, pxUnit * 2, pxUnit);
+          }
+        } else if (spId === 'knight_war_cry' || ak === 'war_cry') {
+          // Knight Lv.20 War Cry: expanding fiery orange-gold horn sonic waves + Valor crimson / Rally emerald-sapphire spirals!
+          const isValor = mutId === 'kn_mut_warcry_valor';
+          const isRally = mutId === 'kn_mut_warcry_rally';
+          const curR = maxR * (0.22 + 0.78 * t);
+          const colA = isValor ? '#ef4444' : isRally ? '#4ade80' : '#f97316';
+          const colB = isRally ? '#38bdf8' : '#fde047';
+          ctx.globalAlpha = (1 - t) * 0.96;
+          drawPixelRing(ctx, cx, cy, curR, colA, pxUnit, 0.72, 2);
+          drawPixelRing(ctx, cx, cy, curR * 0.72, colB, pxUnit, 0.72, 2);
+          drawPixelRing(ctx, cx, cy, curR * 0.44, '#ffffff', pxUnit, 0.72, 1);
+          for (let k = 0; k < 8; k++) {
+            const ang = (k / 8) * Math.PI * 2 + t * 2.4;
+            const sx = snap(cx + Math.cos(ang) * curR * 0.82);
+            const sy = snap(cy - t * ts * 0.65 + Math.sin(ang) * curR * 0.48);
+            ctx.fillStyle = k % 2 === 0 ? colA : colB;
+            ctx.fillRect(sx - pxUnit, sy - pxUnit, pxUnit * 2, pxUnit * 2);
+          }
+        } else if (spId === 'knight_aegis_strike' && mutId === 'kn_mut_wave_nova') {
+          // Knight Lv.10 Aegis Strike — Solar explosion detonation starburst!
+          const curR = maxR * (0.22 + 0.78 * t);
+          ctx.globalAlpha = (1 - t) * 0.96;
+          drawPixelRing(ctx, cx, cy, curR, '#fb923c', pxUnit, 0.76, 2);
+          drawPixelRing(ctx, cx, cy, curR * 0.66, '#fef08a', pxUnit, 0.76, 2);
+          for (let r = 0; r < 8; r++) {
+            const ang = (r / 8) * Math.PI * 2 + 0.2;
+            const rx = snap(cx + Math.cos(ang) * curR * 0.92);
+            const ry = snap(cy + Math.sin(ang) * curR * 0.72);
+            ctx.fillStyle = r % 2 === 0 ? '#ffffff' : '#fde047';
+            ctx.fillRect(rx - pxUnit, ry - pxUnit, pxUnit * 2, pxUnit * 2);
+          }
+        } else if (spId === 'knight_radiant_cleave' || ak === 'cleave' || ak === 'bash_spin') {
+          // Knight Lv.14 Radiant Cleave ground shockwave (+ Whirl golden double ring / Bloodletter crimson ring!)
+          const isBlood = mutId === 'kn_mut_cleave_leech';
+          const isWhirl = mutId === 'kn_mut_cleave_whirl' || ak === 'bash_spin';
+          const curR = maxR * (0.3 + 0.7 * t);
+          ctx.globalAlpha = (1 - t) * 0.94;
+          drawPixelRing(ctx, cx, cy, curR, isBlood ? '#dc2626' : '#facc15', pxUnit, 0.72, 2);
+          if (isWhirl || isBlood) {
+            drawPixelRing(ctx, cx, cy, curR * 0.72, isBlood ? '#facc15' : '#ffffff', pxUnit, 0.72, 1);
           }
         } else if (ak === 'focus') {
           // Contracting stepped pixel archer lock-on ring + snapping emerald crosshair ticks!
@@ -7027,23 +7847,128 @@ export class WorldRenderer {
       ctx.fill();
     } else if (proj.style === 'wave') {
       ctx.rotate(ang);
-      // Knight's sweeping golden sword shockwave crescent!
+      const isCleaver = proj.mutatorId === 'kn_mut_wave_pierce';
+      const isSolar = proj.mutatorId === 'kn_mut_wave_nova';
+      const arcR = (isCleaver ? 16.5 : isSolar ? 14.5 : 13) * scale;
+      const span = isCleaver ? 0.98 : 0.85;
+      if (isCleaver) {
+        // Cleaver mutator: trailing platinum wind-slice streaks behind a razor twin-edged lance crescent!
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.72)';
+        ctx.lineWidth = 1.8 * scale;
+        for (const wy of [-7, 0, 7]) {
+          ctx.beginPath();
+          ctx.moveTo(-4 * scale, wy * scale);
+          ctx.lineTo(-16 * scale, wy * 0.85 * scale);
+          ctx.stroke();
+        }
+      } else if (isSolar) {
+        // Solar mutator: blazing fiery amber corona + orbiting solar flare sparks!
+        const flick = Math.sin(now / 45 + px) * 2.2 * scale;
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.34)';
+        ctx.beginPath();
+        ctx.arc(3 * scale, 0, 12.5 * scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(-10 * scale, (-7 + flick * 0.4) * scale, 3 * scale, 3 * scale);
+        ctx.fillRect(-12 * scale, (5 - flick * 0.4) * scale, 2.5 * scale, 2.5 * scale);
+      }
+      // Knight's sweeping noble golden sword shockwave crescent!
       ctx.strokeStyle = '#1f150c';
-      ctx.lineWidth = 7 * scale;
+      ctx.lineWidth = (isCleaver ? 8.2 : 7) * scale;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(-4 * scale, 0, 13 * scale, -0.85, 0.85);
+      ctx.arc(-4 * scale, 0, arcR, -span, span);
       ctx.stroke();
-      ctx.strokeStyle = proj.color;
-      ctx.lineWidth = 4.5 * scale;
+      ctx.strokeStyle = isSolar ? '#fb923c' : proj.color;
+      ctx.lineWidth = (isCleaver ? 5.2 : 4.5) * scale;
       ctx.beginPath();
-      ctx.arc(-4 * scale, 0, 13 * scale, -0.85, 0.85);
+      ctx.arc(-4 * scale, 0, arcR, -span, span);
       ctx.stroke();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.8 * scale;
+      if (isCleaver) {
+        ctx.strokeStyle = '#bae6fd';
+        ctx.lineWidth = 2.6 * scale;
+        ctx.beginPath();
+        ctx.arc(-2 * scale, 0, arcR * 0.84, -0.78, 0.78);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = isSolar ? '#fef08a' : '#ffffff';
+      ctx.lineWidth = 2.0 * scale;
       ctx.beginPath();
-      ctx.arc(-3 * scale, 0, 13 * scale, -0.65, 0.65);
+      ctx.arc(-3 * scale, 0, arcR, -0.68, 0.68);
       ctx.stroke();
+    } else if (proj.style === 'rend_rift') {
+      // Berserker Lv.34 Crimson Rend: WICKED JAGGED V-SHAPED CRIMSON & OBSIDIAN EARTH-TEARING RIFT WAVE!
+      // Completely unmistakable from Knight's noble golden crescent wave!
+      ctx.rotate(ang);
+      const isArtery = proj.mutatorId === 'bsk_mut_rend_artery';
+      const isReave = proj.mutatorId === 'bsk_mut_rend_siphon';
+      const mainCol = isReave ? '#be185d' : isArtery ? '#ff1e3c' : '#dc2626';
+      const hiCol = isReave ? '#f472b6' : isArtery ? '#ff8fa3' : '#fb923c';
+      const wob = Math.sin(now / 42 + px) * 1.4 * scale;
+
+      // Dripping crimson/violet trailing blood-slag beads behind the rift!
+      ctx.fillStyle = '#19080c';
+      ctx.fillRect(-17 * scale, (-5 + wob * 0.4) * scale, 4.5 * scale, 4 * scale);
+      ctx.fillRect(-15 * scale, (3 - wob * 0.4) * scale, 4 * scale, 3.5 * scale);
+      ctx.fillStyle = mainCol;
+      ctx.fillRect(-16 * scale, (-4 + wob * 0.4) * scale, 3 * scale, 2.5 * scale);
+      ctx.fillRect(-14 * scale, (3.8 - wob * 0.4) * scale, 2.6 * scale, 2.2 * scale);
+
+      // Heavy jagged obsidian-black triple-fang outer silhouette
+      ctx.fillStyle = '#18070b';
+      ctx.beginPath();
+      ctx.moveTo(15 * scale, 0);
+      ctx.lineTo(4 * scale, -14 * scale);
+      ctx.lineTo(1 * scale, -7 * scale);
+      ctx.lineTo(-10 * scale, -13 * scale);
+      ctx.lineTo(-6 * scale, -3.5 * scale);
+      ctx.lineTo(-13 * scale, 0);
+      ctx.lineTo(-6 * scale, 3.5 * scale);
+      ctx.lineTo(-10 * scale, 13 * scale);
+      ctx.lineTo(1 * scale, 7 * scale);
+      ctx.lineTo(4 * scale, 14 * scale);
+      ctx.closePath();
+      ctx.fill();
+
+      // Blazing jagged blood-crimson / magenta-scythe inner fangs
+      ctx.fillStyle = mainCol;
+      ctx.beginPath();
+      ctx.moveTo(12.5 * scale, 0);
+      ctx.lineTo(3.5 * scale, -11.5 * scale);
+      ctx.lineTo(0.8 * scale, -5.2 * scale);
+      ctx.lineTo(-7.5 * scale, -9.8 * scale);
+      ctx.lineTo(-3.8 * scale, -2.5 * scale);
+      ctx.lineTo(-9.5 * scale, 0);
+      ctx.lineTo(-3.8 * scale, 2.5 * scale);
+      ctx.lineTo(-7.5 * scale, 9.8 * scale);
+      ctx.lineTo(0.8 * scale, 5.2 * scale);
+      ctx.lineTo(3.5 * scale, 11.5 * scale);
+      ctx.closePath();
+      ctx.fill();
+
+      // Hot razor tearing core streak
+      ctx.fillStyle = hiCol;
+      ctx.beginPath();
+      ctx.moveTo(10.5 * scale, 0);
+      ctx.lineTo(2.5 * scale, -6.5 * scale);
+      ctx.lineTo(-2 * scale, 0);
+      ctx.lineTo(2.5 * scale, 6.5 * scale);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-1 * scale, -1.3 * scale, 9.5 * scale, 2.6 * scale);
+
+      if (isArtery) {
+        // Artery mutator: extra serrated arterial barb spikes flaring off the jaws!
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(4 * scale, -13 * scale, 2.5 * scale, 2.5 * scale);
+        ctx.fillRect(4 * scale, 10.5 * scale, 2.5 * scale, 2.5 * scale);
+      } else if (isReave) {
+        // Reave mutator: hooked violet soul-harvest sparks swirling behind!
+        ctx.fillStyle = '#f9a8d4';
+        ctx.fillRect(-11 * scale, -12 * scale, 3 * scale, 3 * scale);
+        ctx.fillRect(-11 * scale, 9 * scale, 3 * scale, 3 * scale);
+      }
     } else if (proj.style === 'bolt') {
       ctx.rotate(ang);
       // Glowing starlight lance / Archlich frost lance

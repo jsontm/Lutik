@@ -33,7 +33,7 @@ import type { ActiveAccountSession } from './accountClient';
 import type { LocalNetworkTransport } from './network';
 
 const PLAYTEST_ACCOUNT_ID = 'playtest_slice1_account';
-const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v6';
+const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v7';
 const PLAYTEST_MAX_CHARACTER_SLOTS = 12;
 
 interface PlaytestRosterEntry {
@@ -463,8 +463,38 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       ]
     }),
     buildShowcaseHero({
-      id: 'pt_bow_master',
+      id: 'pt_blood_reaver',
       slotIndex: 8,
+      name: 'BloodReaver',
+      classId: 'knight',
+      level: 35,
+      jobTier: 2,
+      subClass: 'berserker',
+      basicAttackId: 'basic_berserker_cleave',
+      equipment: {
+        weapon: 'bloodreaver_greataxe',
+        armor: 'caldera_obsidian_plate',
+        helm: 'caldera_obsidian_helm',
+        gloves: 'caldera_cinder_gauntlets',
+        boots: 'caldera_magma_greaves',
+        cape: 'caldera_ash_mantle',
+        ring: 'caldera_magma_band',
+        amulet: 'caldera_heart_amulet'
+      },
+      extraInventory: [
+        { templateId: 'caldera_sunblade' },
+        { templateId: 'caldera_bulwark' }
+      ],
+      actionBars: [
+        ['berserker_crimson_rend', 'berserker_whirlwind', 'berserker_bloodlust'],
+        ['knight_aegis_strike', 'knight_radiant_cleave', 'knight_war_cry'],
+        ['knight_mystic_taunt', 'knight_shield_block', 'knight_sanctuary_mend'],
+        ['knight_circle_of_protection', 'beginner_nimble_step', 'beginner_wild_swing']
+      ]
+    }),
+    buildShowcaseHero({
+      id: 'pt_bow_master',
+      slotIndex: 9,
       name: 'BowMaster',
       classId: 'ranger',
       level: 35,
@@ -494,7 +524,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
     }),
     buildShowcaseHero({
       id: 'pt_arc_mage',
-      slotIndex: 9,
+      slotIndex: 10,
       name: 'ArcMage',
       classId: 'wizard',
       level: 35,

@@ -2782,6 +2782,18 @@ export function hasMutator(player: Pick<PlayerState, 'skillRanks'>, nodeId: stri
   return getSkillRank(player, nodeId) > 0;
 }
 
+export function getActiveSpellMutatorId(
+  player: Pick<PlayerState, 'skillRanks'>,
+  spellId: string
+): string | undefined {
+  for (const node of SKILL_TREE_NODES) {
+    if (node.kind === 'mutator' && node.spellId === spellId && getSkillRank(player, node.id) > 0) {
+      return node.id;
+    }
+  }
+  return undefined;
+}
+
 export function getBranchPointsSpent(player: Pick<PlayerState, 'skillRanks'>, branchId: string): number {
   let sum = 0;
   for (const node of SKILL_TREE_NODES) {
