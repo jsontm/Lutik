@@ -468,6 +468,15 @@ export function getStatusEffectVisual(buff: ActiveBuff): StatusEffectVisual {
   if (key === 'chill' || buff.id.includes('chill')) {
     return { svgHtml: SVG_ICONS.chill, color: '#38bdf8', bg: 'rgba(12, 42, 66, 0.9)', isDebuff: true };
   }
+  if (buff.id === 'knight_shield_block_active') {
+    if (key === 'shield_riposte') {
+      return { svgHtml: SVG_ICONS.shield, color: '#facc15', bg: 'rgba(84, 58, 12, 0.94)', isDebuff: false };
+    }
+    if (key === 'shield_ward') {
+      return { svgHtml: SVG_ICONS.shield, color: '#6ee7b7', bg: 'rgba(10, 56, 42, 0.94)', isDebuff: false };
+    }
+    return { svgHtml: SVG_ICONS.shield, color: '#6bb8ff', bg: 'rgba(14, 44, 78, 0.94)', isDebuff: false };
+  }
   if (key === 'shield_circle') {
     return { svgHtml: SVG_ICONS.shield_circle, color: '#fde047', bg: 'rgba(72, 50, 12, 0.9)', isDebuff: false };
   }

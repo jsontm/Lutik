@@ -13,6 +13,7 @@ import {
   getPlayerMoveSpeedMultiplier,
   getPortalRect,
   getPortalSignpostPos,
+  getSkillRank,
   getZoneSignpostTheme,
   hasQuestUnlock,
   ZONE_METADATA,
@@ -6749,7 +6750,20 @@ export class WorldRenderer {
       const hasFocusBuff = Boolean(
         isSelf && this.self.buffs.some((b) => b.id === 'ranger_shadowstep' && b.expiresAt > serverNow)
       );
-      const reserveDrawSlot = p.classId === 'ranger' && isWeightyMode && !activeMount;
+      const blockRemMs = isBlocking ? Math.max(0, p.blockUntil - serverNow) : 0;
+      const blockRank = isSelf && this.self ? getSkillRank(this.self, 'kn_block_mastery') : 0;
+      const blockTotalMs = Math.max(
+        blockRemMs,
+        (SPELLS.knight_shield_block.blockDurationMs ?? 1800) + blockRank * 180
+      );
+      const blockFill = isBlocking ? Math.min(1, blockRemMs / Math.max(1, blockTotalMs)) : 0;
+      const blockMutatorForBar =
+        activeCombatAction?.spellId === 'knight_shield_block'
+          ? activeCombatAction.mutatorId
+          : isSelf && this.self
+            ? getActiveSpellMutatorId(this.self, 'knight_shield_block')
+            : undefined;
+      const reserveDrawSlot = (p.classId === 'ranger' && isWeightyMode && !activeMount) || isBlocking;
       const nameLabelY = reserveDrawSlot ? barY - 11 : barY - 5;
       labelDraws.push(() => {
         const barW = Math.round(ts * 0.84);
@@ -6759,8 +6773,49 @@ export class WorldRenderer {
         ctx.fillStyle = isSelf ? '#58c472' : isPartyMate ? '#5ec8f2' : '#d6a24c';
         ctx.fillRect(barX, barY, Math.max(0, barW * (p.hp / Math.max(1, p.maxHp))), 4);
 
-        // Sleek minimal Bowman draw-tension bar right above the HP bar (zero overlap with raised North bow!)
-        if (bowDrawFill !== undefined) {
+        // Live Shield Block Guard Timer bar + crisp tenths countdown (e.g. 1.6s) right above the HP bar!
+        if (isBlocking && blockRemMs > 0) {
+          const guardBarW = Math.round(barW * 0.94);
+          const guardBarX = Math.round(px + (ts - guardBarW) / 2);
+          const guardBarY = barY - 7;
+          const fillW = Math.max(1, Math.round(guardBarW * blockFill));
+          const isRiposte = blockMutatorForBar === 'kn_mut_block_riposte';
+          const isWard = blockMutatorForBar === 'kn_mut_block_ward';
+          const lowFlash = blockRemMs <= 450 && Math.floor(now / 70) % 2 === 0;
+          const barCol = lowFlash
+            ? '#ffffff'
+            : isRiposte
+              ? '#facc15'
+              : isWard
+                ? '#6ee7b7'
+                : '#6bb8ff';
+          const hiCol = isRiposte ? '#fef9c3' : isWard ? '#d1fae5' : '#e0f2fe';
+
+          ctx.save();
+          ctx.fillStyle = '#141a24';
+          ctx.fillRect(guardBarX - 1, guardBarY - 1, guardBarW + 2, 6);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          ctx.fillRect(guardBarX, guardBarY, guardBarW, 4);
+          ctx.fillStyle = barCol;
+          ctx.fillRect(guardBarX, guardBarY, fillW, 4);
+          ctx.fillStyle = hiCol;
+          ctx.fillRect(guardBarX, guardBarY, fillW, 1);
+
+          // Crisp live tenths countdown beside the guard bar (e.g. "1.6s")
+          const timerText = `${Math.max(0.1, blockRemMs / 1000).toFixed(1)}s`;
+          ctx.font = 'bold 10px monospace';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          const tx = guardBarX + guardBarW + 4;
+          const ty = guardBarY + 2;
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(10, 14, 22, 0.92)';
+          ctx.strokeText(timerText, tx, ty);
+          ctx.fillStyle = lowFlash ? '#ffffff' : hiCol;
+          ctx.fillText(timerText, tx, ty);
+          ctx.restore();
+        } else if (bowDrawFill !== undefined) {
+          // Sleek minimal Bowman draw-tension bar right above the HP bar (zero overlap with raised North bow!)
           const drawBarW = Math.round(barW * 0.9);
           const drawBarX = Math.round(px + (ts - drawBarW) / 2);
           const drawBarY = barY - 6;

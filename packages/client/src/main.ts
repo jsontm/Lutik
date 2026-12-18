@@ -8364,7 +8364,24 @@ function updateHud(): void {
 
   // Compact Icon-Only Status Tray (Positive Buffs & Negative Debuffs — NO words until tapped!)
   const serverNow = currentSnapshot?.serverTime ?? Date.now();
-  const activeBuffs = selfPlayer.buffs.filter((b) => b.expiresAt > serverNow);
+  const activeBuffs: ActiveBuff[] = selfPlayer.buffs.filter((b) => b.expiresAt > serverNow);
+  if (selfPlayer.blockUntil > serverNow) {
+    const blockMut = getActiveSpellMutatorId(selfPlayer, 'knight_shield_block');
+    const isRiposte = blockMut === 'kn_mut_block_riposte';
+    const isWard = blockMut === 'kn_mut_block_ward';
+    activeBuffs.unshift({
+      id: 'knight_shield_block_active',
+      name: isRiposte ? 'Riposte Guard' : isWard ? 'Bastion Ward' : 'Shield Block',
+      iconKey: isRiposte ? 'shield_riposte' : isWard ? 'shield_ward' : 'shield',
+      description: isRiposte
+        ? 'Shield raised: blocks enemy projectiles, cuts melee damage by 75%, and primes a golden Riposte counter.'
+        : isWard
+          ? 'Shield raised: blocks enemy projectiles, cuts melee damage by 75%, and fortifies your Bastion Ward.'
+          : 'Shield raised: blocks incoming enemy projectiles and cuts melee damage by 75%.',
+      damageReductionPct: 0.75,
+      expiresAt: selfPlayer.blockUntil
+    });
+  }
   if (activeBuffs.length === 0) {
     if (!hudBuffs.hidden) {
       hudBuffs.hidden = true;
@@ -8380,14 +8397,22 @@ function updateHud(): void {
     const buffSig =
       `${inspectedBuffId ?? ''}|` +
       activeBuffs
-        .map((b) => `${b.id}:${b.kind ?? 'buff'}:${Math.ceil((b.expiresAt - serverNow) / 1000)}`)
+        .map((b) => {
+          const remMs = Math.max(0, b.expiresAt - serverNow);
+          const tickKey =
+            b.id === 'knight_shield_block_active' ? Math.ceil(remMs / 100) : Math.ceil(remMs / 1000);
+          return `${b.id}:${b.kind ?? 'buff'}:${tickKey}`;
+        })
         .join('|');
     if (buffSig !== lastBuffSig) {
       lastBuffSig = buffSig;
       hudBuffs.hidden = false;
       hudBuffs.innerHTML = activeBuffs
         .map((b) => {
-          const secs = Math.max(1, Math.ceil((b.expiresAt - serverNow) / 1000));
+          const remMs = Math.max(0, b.expiresAt - serverNow);
+          const isBlockTimer = b.id === 'knight_shield_block_active';
+          const secs = Math.max(1, Math.ceil(remMs / 1000));
+          const timerLabel = isBlockTimer ? `${Math.max(0.1, remMs / 1000).toFixed(1)}s` : formatBuffTimeShort(secs);
           const vis = getStatusEffectVisual(b);
           const isSelected = inspectedBuffId === b.id;
           return `
@@ -8396,11 +8421,11 @@ function updateHud(): void {
               class="status-icon-btn ${vis.isDebuff ? 'is-debuff' : 'is-buff'}${isSelected ? ' is-selected' : ''}"
               data-buff-id="${escapeHudHtml(b.id)}"
               style="--status-color:${vis.color}; --status-bg:${vis.bg};"
-              aria-label="${escapeHudHtml(b.name)} (${secs}s) — tap for details"
+              aria-label="${escapeHudHtml(b.name)} (${timerLabel}) — tap for details"
               aria-expanded="${isSelected ? 'true' : 'false'}"
             >
               <span class="status-icon-glyph" aria-hidden="true">${vis.svgHtml}</span>
-              <span class="status-icon-timer">${formatBuffTimeShort(secs)}</span>
+              <span class="status-icon-timer">${timerLabel}</span>
             </button>`;
         })
         .join('');
