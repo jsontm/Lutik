@@ -1632,12 +1632,17 @@ button {
 }
 
 .auto-attack-btn.has-custom-main .auto-attack-label {
-  font-size: 0.58rem;
-  letter-spacing: 0.04em;
-  max-width: 90%;
+  font-size: 0.54rem;
+  letter-spacing: 0.03em;
+  max-width: 94%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.auto-attack-btn.is-aiming.has-custom-main .auto-attack-label {
+  font-size: 0.44rem;
+  letter-spacing: 0;
 }
 
 .auto-attack-btn.is-main-fallback .auto-attack-key {
@@ -8604,6 +8609,7 @@ button {
 }
 
 .compact-orb-tile {
+  position: relative;
   padding: 6px 3px 4px;
   border-radius: 2px;
   border: 2px solid #594d3e;
