@@ -4528,22 +4528,157 @@ button {
 @media (max-height: 500px) {
   .auth-screen {
     align-items: flex-start;
+    padding: calc(8px + var(--safe-top)) calc(10px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(10px + var(--safe-left));
+  }
+
+  .auth-card,
+  .auth-card-wide {
+    max-width: min(820px, calc(100vw - 20px - var(--safe-left) - var(--safe-right)));
+    padding: 10px 14px 12px;
+    gap: 8px;
+  }
+
+  .lobby-music-btn {
+    top: 8px;
+    right: 12px;
+    padding: 4px 8px;
+    font-size: 0.68rem;
+  }
+
+  .auth-header {
+    flex-direction: row;
+    align-items: center;
+    text-align: left;
+    gap: 10px;
+    padding: 0 165px 2px 0;
+  }
+
+  .auth-crest {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+  }
+
+  .auth-header h1 {
+    font-size: 1.25rem;
+    line-height: 1;
+    margin: 0;
+  }
+
+  .auth-subtitle {
+    font-size: 0.72rem;
+    margin: 0;
+    line-height: 1.2;
+  }
+
+  .lobby-view {
+    gap: 8px;
+  }
+
+  .account-bar {
+    padding: 6px 10px;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+
+  .account-bar-info {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .account-bar-info strong {
+    font-size: 0.78rem;
+  }
+
+  .account-bar-actions .btn-secondary {
+    height: 30px;
+    padding: 0 9px;
+    font-size: 0.72rem;
+  }
+
+  .character-slots-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .char-slot-card {
+    padding: 7px 10px;
+    gap: 8px;
+    border-radius: 10px;
+  }
+
+  .char-slot-left {
+    gap: 8px;
+  }
+
+  .char-slot-name {
+    font-size: 0.86rem;
+  }
+
+  .char-slot-sub {
+    font-size: 0.68rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .btn-play-slot {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 0.72rem;
+  }
+
+  .btn-delete-slot {
+    min-height: 32px;
+    min-width: 30px;
+    padding: 3px 6px;
+  }
+
+  .auth-footer {
+    font-size: 0.66rem;
+    padding-top: 2px;
   }
 
   .hud-player-strip {
     width: auto;
-    min-width: 192px;
+    min-width: 176px;
+    padding: 3px 6px;
   }
 
+  .hud-vitals {
+    min-width: 124px;
+  }
+
+  .hud-feel-btn {
+    height: 28px;
+    padding: 0 7px;
+    gap: 4px;
+    font-size: 0.62rem;
+  }
+
+  .combat-feel-popover {
+    max-height: calc(100dvh - 54px - var(--safe-top) - var(--safe-bottom));
+    overflow-y: auto;
+    padding: 9px 10px;
+  }
+
+  /* Mathematically clear of BOTH top-left Player+Feel strip (<=310px) AND top-right Minimap (>=vw-120px) */
   .hud-center-stack {
     position: fixed;
-    top: calc(5px + var(--safe-top));
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
+    top: calc(4px + var(--safe-top));
+    left: clamp(304px, 39vw, 346px);
+    right: calc(122px + var(--safe-right));
+    transform: none;
     align-items: center;
-    max-width: min(296px, calc(100vw - 456px));
+    max-width: none;
     z-index: 21;
+  }
+
+  .target-frame {
+    max-width: 100%;
   }
 
   .party-sidebar {
@@ -4551,9 +4686,8 @@ button {
     width: 108px;
   }
 
-  #game-screen:has(#hud-buffs:not([hidden])) .party-sidebar,
-  #game-screen:has(#hud-buffs:not([hidden])) .toast-stack {
-    top: calc(78px + var(--safe-top));
+  #game-screen:has(#hud-buffs:not([hidden])) .party-sidebar {
+    top: calc(94px + var(--safe-top));
   }
 
   #game-screen:has(#party-sidebar:not([hidden])) .toast-stack {
@@ -4561,20 +4695,23 @@ button {
   }
 
   .menu-dock {
-    width: min(392px, calc(100vw - 20px - var(--safe-left) - var(--safe-right)));
+    left: 50%;
+    transform: translateX(-50%);
+    top: calc(46px + var(--safe-top));
+    width: min(640px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
     padding: 0;
   }
 
   .menu-dock-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 4px;
-    padding: 5px 6px 6px;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 5px;
+    padding: 6px;
   }
 
   .dock-btn {
-    min-height: 48px;
-    padding: 3px 2px;
-    gap: 2px;
+    min-height: 50px;
+    padding: 4px 2px;
+    gap: 3px;
   }
 
   .dock-icon,
@@ -4584,34 +4721,34 @@ button {
   }
 
   .dock-label {
-    font-size: 0.44rem;
+    font-size: 0.45rem;
   }
 
   .rpg-window {
-    max-height: calc(100dvh - 54px - var(--safe-top) - var(--safe-bottom));
+    max-height: calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom));
   }
 
   .modal-backdrop {
     align-items: center;
-    padding: 10px 14px;
+    padding: 8px 12px;
   }
 
-  /* Tighter Fan landscape iPhone spacing matching user colored scribbles */
+  /* Ergonomic landscape mobile thumb arc with crisp separation from Quick Potions */
   .auto-attack-btn {
-    right: 67px;
-    bottom: 23px;
-    width: 66px;
-    height: 66px;
+    right: calc(58px + var(--safe-right));
+    bottom: calc(16px + var(--safe-bottom));
+    width: 68px;
+    height: 68px;
   }
 
   .attack-stick-ring {
-    width: 102px;
-    height: 102px;
+    width: 104px;
+    height: 104px;
   }
 
   .auto-attack-btn.is-aiming .attack-stick-knob {
-    width: 46px;
-    height: 46px;
+    width: 48px;
+    height: 48px;
   }
 
   .auto-attack-key,
@@ -4619,6 +4756,10 @@ button {
   .flask-key,
   .loot-pill-key {
     display: none;
+  }
+
+  .auto-attack-btn.is-main-fallback .auto-attack-key {
+    display: inline-block;
   }
 
   .auto-attack-icon {
@@ -4636,6 +4777,13 @@ button {
     height: 52px;
   }
 
+  .radial-cost-badge {
+    bottom: -2px;
+    right: -2px;
+    padding: 1px 4px;
+    font-size: 0.48rem;
+  }
+
   .ability-stick-ring {
     width: 84px;
     height: 84px;
@@ -4647,18 +4795,18 @@ button {
   }
 
   .radial-slot-0 {
-    right: 138px;
-    bottom: 82px;
+    right: calc(132px + var(--safe-right));
+    bottom: calc(76px + var(--safe-bottom));
   }
 
   .radial-slot-1 {
-    right: 83px;
-    bottom: 112px;
+    right: calc(74px + var(--safe-right));
+    bottom: calc(106px + var(--safe-bottom));
   }
 
   .radial-slot-2 {
-    right: 156px;
-    bottom: 21px;
+    right: calc(148px + var(--safe-right));
+    bottom: calc(16px + var(--safe-bottom));
   }
 
   .radial-ability-icon {
@@ -4677,30 +4825,32 @@ button {
   }
 
   .bar-swap-btn {
-    right: 216px;
-    bottom: 14px;
+    right: calc(208px + var(--safe-right));
+    bottom: calc(14px + var(--safe-bottom));
     width: 40px;
     height: 40px;
   }
 
   .side-flask-btn {
-    right: 30px;
-    width: 38px;
-    height: 38px;
+    right: calc(10px + var(--safe-right));
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
     border-radius: 10px;
   }
 
   .side-flask-btn.flask-hp {
-    bottom: 118px;
+    bottom: calc(120px + var(--safe-bottom));
   }
 
   .side-flask-btn.flask-mp {
-    bottom: 166px;
+    bottom: calc(168px + var(--safe-bottom));
   }
 
   .context-pills-stack {
-    right: 204px;
-    bottom: 82px;
+    right: calc(198px + var(--safe-right));
+    bottom: calc(76px + var(--safe-bottom));
     gap: 5px;
   }
 
@@ -4711,21 +4861,21 @@ button {
   }
 
   .joystick-hint {
-    left: calc(58px + var(--safe-left));
-    bottom: calc(46px + var(--safe-bottom));
+    left: calc(54px + var(--safe-left));
+    bottom: calc(40px + var(--safe-bottom));
     width: 58px;
     height: 58px;
   }
 
   .toast-stack {
-    top: calc(44px + var(--safe-top));
+    top: calc(46px + var(--safe-top));
     left: calc(8px + var(--safe-left));
     bottom: auto;
-    width: min(244px, 44vw);
+    width: min(244px, 42vw);
   }
 
   #game-screen:has(#hud-buffs:not([hidden])) .toast-stack {
-    top: calc(72px + var(--safe-top));
+    top: calc(96px + var(--safe-top));
   }
 }
 
@@ -17592,6 +17742,226 @@ button.clog-tile.is-selected {
   font-weight: 700;
   cursor: pointer;
   flex-shrink: 0;
+}
+
+/* ==================== NATIVE MOBILE LANDSCAPE SHEETS & 2-COL MODALS ==================== */
+.char-landscape-wrap,
+.char-landscape-left,
+.char-landscape-right {
+  display: contents;
+}
+
+.rpg-window-menu-back {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(229, 190, 106, 0.52);
+  background: linear-gradient(180deg, rgba(64, 48, 28, 0.92) 0%, rgba(36, 26, 16, 0.95) 100%);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+}
+
+.rpg-window-menu-back:active {
+  transform: scale(0.95);
+}
+
+#game-screen.is-phone-landscape .rpg-window-menu-back {
+  display: inline-flex;
+}
+
+#game-screen.is-phone-landscape .rpg-window {
+  max-height: calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom));
+}
+
+#game-screen.is-phone-landscape .rpg-window-header {
+  min-height: 32px;
+  padding: 4px 8px;
+}
+
+#game-screen.is-phone-landscape .rpg-window-title {
+  font-size: 0.74rem;
+}
+
+#game-screen.is-phone-landscape .rpg-window-body {
+  padding: 6px 10px 10px;
+  gap: 6px;
+}
+
+/* Centered 7x2 Quick Menu Sheet on Mobile Landscape */
+#game-screen.is-phone-landscape .menu-dock {
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(46px + var(--safe-top));
+  width: min(640px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+  max-height: calc(100dvh - 56px - var(--safe-top) - var(--safe-bottom));
+}
+
+#game-screen.is-phone-landscape .menu-dock-grid {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  padding: 6px;
+}
+
+#game-screen.is-phone-landscape .menu-dock-subbar {
+  padding: 3px 8px;
+}
+
+/* Abilities -> Bars: wide 6-column orb palette beneath slim 75px dock */
+#game-screen.is-phone-landscape .compact-orb-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+#game-screen.is-phone-landscape .compact-orb-tile {
+  padding: 5px 4px 4px;
+}
+
+#game-screen.is-phone-landscape .ab-dock-slots-row {
+  gap: 6px;
+}
+
+#game-screen.is-phone-landscape .ab-dock-slot {
+  padding: 4px 8px;
+}
+
+/* Abilities -> Ability Tree: slim top bar + roomy 44px touch sockets across full width! */
+#game-screen.is-phone-landscape .rpg-window-spells .talents-tabs {
+  gap: 5px;
+}
+
+#game-screen.is-phone-landscape .rpg-window-spells .talents-tab-btn {
+  padding: 4px 8px;
+  font-size: 0.68rem;
+}
+
+#game-screen.is-phone-landscape .ability-tree-top-bar {
+  padding: 3px 8px;
+  gap: 6px;
+  min-height: 28px;
+}
+
+#game-screen.is-phone-landscape .ability-tree-tier-tabs {
+  gap: 5px;
+}
+
+#game-screen.is-phone-landscape .ability-tree-tier-btn {
+  padding: 4px 6px;
+  font-size: 0.66rem;
+}
+
+#game-screen.is-phone-landscape .ability-tree-grid {
+  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+  gap: 7px;
+}
+
+#game-screen.is-phone-landscape .ability-tree-grid.is-cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#game-screen.is-phone-landscape .ability-tree-stage {
+  height: 204px;
+}
+
+#game-screen.is-phone-landscape .tree-node-socket {
+  width: 44px;
+  height: 44px;
+}
+
+#game-screen.is-phone-landscape .tree-node-socket.is-mutator {
+  width: 42px;
+  height: 42px;
+}
+
+#game-screen.is-phone-landscape .tree-node-socket svg {
+  width: 21px;
+  height: 21px;
+}
+
+#game-screen.is-phone-landscape .tree-node-label {
+  font-size: 0.56rem;
+  max-width: 72px;
+}
+
+/* Character Sheet: True 2-Column Landscape Layout (Paperdoll+Gear Left | Stats+Sets+Loadouts Right) */
+#game-screen.is-phone-landscape .rpg-window-character:not(.is-char-paired) .char-landscape-wrap {
+  display: grid;
+  grid-template-columns: minmax(276px, 324px) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+#game-screen.is-phone-landscape .rpg-window-character:not(.is-char-paired) .char-landscape-left,
+#game-screen.is-phone-landscape .rpg-window-character:not(.is-char-paired) .char-landscape-right {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+#game-screen.is-phone-landscape .paperdoll-layout-compact {
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 5px;
+}
+
+#game-screen.is-phone-landscape .paperdoll-col-compact {
+  gap: 4px;
+}
+
+#game-screen.is-phone-landscape .equip-icon-btn {
+  width: 42px;
+  height: 42px;
+  padding: 3px;
+}
+
+#game-screen.is-phone-landscape .equip-icon-btn img {
+  width: 26px;
+  height: 26px;
+}
+
+#game-screen.is-phone-landscape .paperdoll-layout-compact .paperdoll-stage {
+  padding: 6px 6px;
+  gap: 4px;
+}
+
+#game-screen.is-phone-landscape .paperdoll-layout-compact .paperdoll-canvas {
+  width: 92px;
+  height: 92px;
+}
+
+#game-screen.is-phone-landscape .loadout-presets-card {
+  padding: 6px 8px;
+}
+
+/* Bag: Spacious 8-Column Landscape Grid (5-col when paired beside Character or Bank) */
+#game-screen.is-phone-landscape .rpg-window-inventory:not(.is-char-paired):not(.is-bank-paired) .compact-icon-grid {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+}
+
+#game-screen.is-phone-landscape .rpg-window-inventory.is-char-paired .compact-icon-grid,
+#game-screen.is-phone-landscape .rpg-window-inventory.is-bank-paired .compact-icon-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+/* Skills / World Map / Stats wider grids in landscape */
+#game-screen.is-phone-landscape .compact-skill-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+#game-screen.is-phone-landscape .ap-stats-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
 }
 
 [hidden] {

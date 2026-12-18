@@ -2742,6 +2742,10 @@ function isCompactPhoneLayout(): boolean {
   return resolveLayoutMode(readDeviceEnvSnapshot(), hudLayoutPref).compactPhone;
 }
 
+function isPhoneLandscapeLayout(): boolean {
+  return window.innerHeight <= 500 && window.innerWidth > window.innerHeight;
+}
+
 function setHudLayoutPref(pref: HudLayoutPref): void {
   hudLayoutPref = pref;
   try {
@@ -3177,8 +3181,10 @@ let partySidebarCollapsed = false;
 let lastPartySidebarSig = '';
 let lastCompactPhoneMode = isCompactPhoneLayout();
 let lastTabletTouchMode = isTabletTouchLayout();
+let lastPhoneLandscapeMode = isPhoneLandscapeLayout();
 gameScreen.classList.toggle('is-phone-compact', lastCompactPhoneMode);
 gameScreen.classList.toggle('is-tablet-touch', lastTabletTouchMode);
+gameScreen.classList.toggle('is-phone-landscape', lastPhoneLandscapeMode);
 let lastQuickSlotSig = '';
 let lastBuffSig = '';
 let lastInviteBannerSig = '';
@@ -3226,7 +3232,9 @@ function showLobbyView(view: 'login' | 'characters' | 'create'): void {
   if (view === 'login') {
     authSubtitle.textContent = 'Retro 2D Action MMORPG • Sign In to Enter Valenhold';
   } else if (view === 'characters') {
-    authSubtitle.textContent = 'Select a Hero or Create a New Character (5 Slots per Account)';
+    authSubtitle.textContent = IS_LOCAL_PLAYTEST_MODE
+      ? 'Pick a Playtest Hero or Create Your Own'
+      : 'Select a Hero or Create a New Character (5 Slots per Account)';
   } else {
     authSubtitle.textContent = 'Forge a New Hero for Your Account Roster';
   }
@@ -5385,11 +5393,23 @@ window.addEventListener('pageshow', () => {
 function syncCompactPhoneMode(): void {
   const nextCompact = isCompactPhoneLayout();
   const nextTablet = isTabletTouchLayout();
-  if (nextCompact !== lastCompactPhoneMode || nextTablet !== lastTabletTouchMode) {
+  const nextPhoneLandscape = isPhoneLandscapeLayout();
+  if (
+    nextCompact !== lastCompactPhoneMode ||
+    nextTablet !== lastTabletTouchMode ||
+    nextPhoneLandscape !== lastPhoneLandscapeMode
+  ) {
     lastCompactPhoneMode = nextCompact;
     lastTabletTouchMode = nextTablet;
+    lastPhoneLandscapeMode = nextPhoneLandscape;
     gameScreen.classList.toggle('is-phone-compact', nextCompact);
     gameScreen.classList.toggle('is-tablet-touch', nextTablet);
+    gameScreen.classList.toggle('is-phone-landscape', nextPhoneLandscape);
+    if (nextPhoneLandscape) {
+      menuDockCustomPos = null;
+      menuDock.style.left = '';
+      menuDock.style.top = '';
+    }
     lastPartySidebarSig = '';
     if (openWindows.size > 0 && selfPlayer) {
       renderOpenModal(true);
@@ -6186,25 +6206,15 @@ function syncDockActiveStates(): void {
 }
 
 function getPreferredWindowWidth(id: ModalId, vw: number): number {
+  if (isPhoneLandscapeLayout()) {
+    // Native mobile landscape sheet: use the full widescreen width cleanly instead of squeezing into a portrait strip!
+    if (id === 'dialogue' || id === 'quest_complete') {
+      return Math.min(560, Math.max(320, vw - 24));
+    }
+    return Math.min(900, Math.max(320, vw - 16));
+  }
   if (vw <= 680) {
     return Math.min(vw - 12, 460);
-  }
-  if (window.innerHeight <= 460) {
-    // Anchor horizontal phone window widths to the phone's true portrait pixel width
-    // (e.g. 390px on iPhone 14/15/16) so every menu keeps the same spacious proportions
-    // as vertical iPhone instead of cramming desktop multi-column grids into a narrow pane.
-    const portraitBase = Math.min(vw, window.innerHeight);
-    switch (id) {
-      case 'character':
-        return Math.max(320, Math.min(Math.round(portraitBase * 0.94), Math.floor(vw * 0.48)));
-      case 'inventory':
-        return Math.max(330, Math.min(Math.round(portraitBase * 0.96), Math.floor(vw * 0.49)));
-      case 'trade':
-      case 'world_map':
-        return Math.min(Math.round(portraitBase * 1.24), vw - 24);
-      default:
-        return Math.min(Math.round(portraitBase * 1.1), vw - 24);
-    }
   }
   if (isTabletTouchLayout()) {
     // Match horizontal iPhone's spacious single-column proportions scaled comfortably for iPad,
@@ -6250,11 +6260,12 @@ function getPreferredWindowWidth(id: ModalId, vw: number): number {
 function applyClampedWindowPos(win: FloatingWindowEntry, x: number, y: number, markMoved = false): void {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  const minY = isPhoneLandscapeLayout() ? 6 : 46;
   const maxX = markMoved
     ? Math.max(6, vw - Math.min(win.width, 130))
     : Math.max(6, vw - win.width - 6);
   const clampedX = Math.max(6, Math.min(maxX, Math.round(x)));
-  const clampedY = Math.max(46, Math.min(Math.max(46, vh - 84), Math.round(y)));
+  const clampedY = Math.max(minY, Math.min(Math.max(minY, vh - 84), Math.round(y)));
   win.x = clampedX;
   win.y = clampedY;
   win.el.style.left = `${clampedX}px`;
@@ -6307,19 +6318,20 @@ function arrangeBankAndBagSideBySide(force = false): void {
   bankWin.el.classList.remove('is-bank-stacked');
   bagWin.el.classList.remove('is-bank-stacked');
 
+  const phoneLand = isPhoneLandscapeLayout();
   const isNarrow = vw <= 680;
-  const gap = isNarrow ? 6 : vw < 920 ? 8 : 10;
-  const padX = isNarrow ? 6 : vw < 920 ? 8 : 14;
-  const minLeft = !isNarrow && isMenuDockOpen && vw >= 1080 ? 114 : padX;
+  const gap = phoneLand ? 8 : isNarrow ? 6 : vw < 920 ? 8 : 10;
+  const padX = phoneLand ? 8 : isNarrow ? 6 : vw < 920 ? 8 : 14;
+  const minLeft = !phoneLand && !isNarrow && isMenuDockOpen && vw >= 1080 ? 114 : padX;
   const avail = Math.max(300, vw - minLeft - padX);
-  const eachW = isNarrow
+  const eachW = phoneLand || isNarrow
     ? Math.max(150, Math.floor((avail - gap) / 2))
     : Math.min(460, Math.max(260, Math.floor((avail - gap) / 2)));
   const totalW = eachW * 2 + gap;
-  const startX = isNarrow
+  const startX = phoneLand || isNarrow
     ? Math.max(padX, Math.round((vw - totalW) / 2))
     : Math.max(minLeft, Math.min(vw - totalW - padX, Math.round((vw - totalW) / 2)));
-  const topY = isNarrow ? 48 : 52;
+  const topY = phoneLand ? 6 : isNarrow ? 48 : 52;
 
   bankWin.width = eachW;
   bankWin.el.style.width = `${eachW}px`;
@@ -6336,24 +6348,57 @@ function arrangeBankAndBagSideBySide(force = false): void {
   applyClampedWindowPos(bagWin, startX + eachW + gap, topY, false);
 }
 
+function arrangeCharAndBagPhoneLandscape(): void {
+  const charWin = openWindows.get('character');
+  const bagWin = openWindows.get('inventory');
+  if (!charWin || !bagWin) return;
+  const vw = window.innerWidth;
+  const padX = 8;
+  const gap = 8;
+  const eachW = Math.max(240, Math.floor((vw - padX * 2 - gap) / 2));
+  const totalW = eachW * 2 + gap;
+  const startX = Math.max(padX, Math.round((vw - totalW) / 2));
+  charWin.width = eachW;
+  bagWin.width = eachW;
+  charWin.el.style.width = `${eachW}px`;
+  bagWin.el.style.width = `${eachW}px`;
+  charWin.el.classList.add('is-char-paired');
+  bagWin.el.classList.add('is-char-paired');
+  charWin.customMoved = false;
+  bagWin.customMoved = false;
+  applyClampedWindowPos(charWin, startX, 6, false);
+  applyClampedWindowPos(bagWin, startX + eachW + gap, 6, false);
+}
+
 function clampAllFloatingSurfacesToViewport(): void {
   if (isMenuDockOpen && menuDockCustomPos) {
     applyClampedMenuDockPos(menuDockCustomPos.x, menuDockCustomPos.y);
   }
   const vw = window.innerWidth;
+  const phoneLand = isPhoneLandscapeLayout();
   const bankPaired = openWindows.has('bank') && openWindows.has('inventory');
+  const charPaired = phoneLand && openWindows.has('character') && openWindows.has('inventory');
   for (const win of openWindows.values()) {
     if (bankPaired && (win.id === 'bank' || win.id === 'inventory')) continue;
+    if (charPaired && (win.id === 'character' || win.id === 'inventory')) continue;
+    win.el.classList.remove('is-char-paired');
     const preferredW = getPreferredWindowWidth(win.id, vw);
     const fittedW = Math.min(preferredW, Math.max(260, vw - 12));
     if (fittedW !== win.width) {
       win.width = fittedW;
       win.el.style.width = `${fittedW}px`;
     }
-    applyClampedWindowPos(win, win.x, win.y, false);
+    if (phoneLand && !win.customMoved) {
+      const cx = Math.max(8, Math.round((vw - fittedW) / 2));
+      applyClampedWindowPos(win, cx, 6, false);
+    } else {
+      applyClampedWindowPos(win, win.x, win.y, false);
+    }
   }
   if (bankPaired) {
     arrangeBankAndBagSideBySide(false);
+  } else if (charPaired) {
+    arrangeCharAndBagPhoneLandscape();
   }
   scheduleTutorialArrowSync();
 }
@@ -6367,7 +6412,40 @@ function computeInitialWindowRect(id: ModalId): { x: number; y: number; width: n
     return {
       width,
       x: Math.max(6, Math.round((vw - width) / 2)),
-      y: Math.max(52, Math.round(vh * 0.12))
+      y: isPhoneLandscapeLayout() ? Math.max(10, Math.round(vh * 0.08)) : Math.max(52, Math.round(vh * 0.12))
+    };
+  }
+
+  // Native Mobile Landscape Sheet: full centered widescreen sheet at top=6px (or clean 50/50 Character + Bag pair!)
+  if (isPhoneLandscapeLayout()) {
+    if (id === 'inventory' && openWindows.has('character')) {
+      const charWin = openWindows.get('character')!;
+      const padX = 8;
+      const gap = 8;
+      const eachW = Math.max(240, Math.floor((vw - padX * 2 - gap) / 2));
+      const startX = Math.max(padX, Math.round((vw - (eachW * 2 + gap)) / 2));
+      charWin.width = eachW;
+      charWin.el.style.width = `${eachW}px`;
+      charWin.el.classList.add('is-char-paired');
+      applyClampedWindowPos(charWin, startX, 6, false);
+      return { width: eachW, x: startX + eachW + gap, y: 6 };
+    }
+    if (id === 'character' && openWindows.has('inventory')) {
+      const bagWin = openWindows.get('inventory')!;
+      const padX = 8;
+      const gap = 8;
+      const eachW = Math.max(240, Math.floor((vw - padX * 2 - gap) / 2));
+      const startX = Math.max(padX, Math.round((vw - (eachW * 2 + gap)) / 2));
+      bagWin.width = eachW;
+      bagWin.el.style.width = `${eachW}px`;
+      bagWin.el.classList.add('is-char-paired');
+      applyClampedWindowPos(bagWin, startX + eachW + gap, 6, false);
+      return { width: eachW, x: startX, y: 6 };
+    }
+    return {
+      width,
+      x: Math.max(8, Math.round((vw - width) / 2)),
+      y: 6
     };
   }
 
@@ -6556,6 +6634,21 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     scheduleTutorialArrowSync();
   }
 
+  if (isPhoneLandscapeLayout()) {
+    if (isMenuDockOpen) {
+      setMenuDockOpen(false);
+    }
+    const keepPaired = (other: ModalId): boolean =>
+      other === id ||
+      (id === 'inventory' && (other === 'character' || other === 'bank')) ||
+      ((id === 'character' || id === 'bank') && other === 'inventory');
+    for (const openId of [...openWindows.keys()]) {
+      if (!keepPaired(openId)) {
+        closeGameWindow(openId, true);
+      }
+    }
+  }
+
   const existing = openWindows.get(id);
   if (existing) {
     existing.titleEl.textContent = getModalTitle(id);
@@ -6570,6 +6663,8 @@ function openGameModal(id: ModalId, fromNpc = false): void {
       }
     } else if (id === 'inventory' && openWindows.has('bank')) {
       arrangeBankAndBagSideBySide(true);
+    } else if (isPhoneLandscapeLayout() && ((id === 'inventory' && openWindows.has('character')) || (id === 'character' && openWindows.has('inventory')))) {
+      arrangeCharAndBagPhoneLandscape();
     }
     return;
   }
@@ -6587,6 +6682,13 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   const titleGroup = document.createElement('div');
   titleGroup.className = 'rpg-window-title-group';
 
+  const menuBackBtn = document.createElement('button');
+  menuBackBtn.type = 'button';
+  menuBackBtn.className = 'rpg-window-menu-back';
+  menuBackBtn.textContent = '◀ Menu';
+  menuBackBtn.title = 'Back to Game Menu';
+  menuBackBtn.setAttribute('aria-label', 'Back to Game Menu');
+
   const iconImg = document.createElement('img');
   iconImg.className = 'rpg-window-icon';
   iconImg.src = getMenuIconDataUrl(getModalIconKey(id));
@@ -6597,7 +6699,7 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   titleEl.className = 'rpg-window-title';
   titleEl.textContent = getModalTitle(id);
 
-  titleGroup.append(iconImg, titleEl);
+  titleGroup.append(menuBackBtn, iconImg, titleEl);
 
   const actionsEl = document.createElement('div');
   actionsEl.className = 'rpg-window-actions';
@@ -6650,6 +6752,12 @@ function openGameModal(id: ModalId, fromNpc = false): void {
 
   const rect = computeInitialWindowRect(id);
   el.style.width = `${rect.width}px`;
+  if (
+    isPhoneLandscapeLayout() &&
+    ((id === 'inventory' && openWindows.has('character')) || (id === 'character' && openWindows.has('inventory')))
+  ) {
+    el.classList.add('is-char-paired');
+  }
 
   const entry: FloatingWindowEntry = {
     id,
@@ -6711,7 +6819,7 @@ function openGameModal(id: ModalId, fromNpc = false): void {
   el.addEventListener(
     'pointerdown',
     (ev) => {
-      if ((ev.target as HTMLElement | null)?.closest('.window-x-btn')) return;
+      if ((ev.target as HTMLElement | null)?.closest('.window-x-btn, .rpg-window-menu-back')) return;
       if (activeSurface !== id) {
         focusWindow(id);
       }
@@ -6725,6 +6833,14 @@ function openGameModal(id: ModalId, fromNpc = false): void {
     () => focusWindow(id),
     (nx, ny) => applyClampedWindowPos(entry, nx, ny, true)
   );
+
+  onInstantTap(menuBackBtn, () => {
+    hapticTap(false);
+    for (const openId of [...openWindows.keys()]) {
+      closeGameWindow(openId, true);
+    }
+    setMenuDockOpen(true);
+  });
 
   onInstantTap(closeBtn, () => {
     hapticTap(false);
@@ -6819,7 +6935,7 @@ function closeGameWindow(id: ModalId, fromServer = false): void {
       const fittedW = Math.min(getPreferredWindowWidth('inventory', vw), Math.max(260, vw - 12));
       bagWin.width = fittedW;
       bagWin.el.style.width = `${fittedW}px`;
-      applyClampedWindowPos(bagWin, bagWin.x, bagWin.y, false);
+      applyClampedWindowPos(bagWin, isPhoneLandscapeLayout() ? Math.max(8, Math.round((vw - fittedW) / 2)) : bagWin.x, isPhoneLandscapeLayout() ? 6 : bagWin.y, false);
       renderGameWindow('inventory');
     }
   } else if (id === 'inventory') {
@@ -6828,6 +6944,29 @@ function closeGameWindow(id: ModalId, fromServer = false): void {
       bankWin.el.classList.remove('is-bank-paired', 'is-bank-stacked');
       bankWin.el.style.maxHeight = '';
       bankWin.companionBtn.hidden = false;
+    }
+    const charWin = openWindows.get('character');
+    if (charWin && charWin.el.classList.contains('is-char-paired')) {
+      charWin.el.classList.remove('is-char-paired');
+      charWin.companionBtn.hidden = false;
+      const vw = window.innerWidth;
+      const fittedW = Math.min(getPreferredWindowWidth('character', vw), Math.max(260, vw - 12));
+      charWin.width = fittedW;
+      charWin.el.style.width = `${fittedW}px`;
+      applyClampedWindowPos(charWin, isPhoneLandscapeLayout() ? Math.max(8, Math.round((vw - fittedW) / 2)) : charWin.x, isPhoneLandscapeLayout() ? 6 : charWin.y, false);
+      renderGameWindow('character');
+    }
+  } else if (id === 'character') {
+    const bagWin = openWindows.get('inventory');
+    if (bagWin && bagWin.el.classList.contains('is-char-paired')) {
+      bagWin.el.classList.remove('is-char-paired');
+      bagWin.companionBtn.hidden = false;
+      const vw = window.innerWidth;
+      const fittedW = Math.min(getPreferredWindowWidth('inventory', vw), Math.max(260, vw - 12));
+      bagWin.width = fittedW;
+      bagWin.el.style.width = `${fittedW}px`;
+      applyClampedWindowPos(bagWin, isPhoneLandscapeLayout() ? Math.max(8, Math.round((vw - fittedW) / 2)) : bagWin.x, isPhoneLandscapeLayout() ? 6 : bagWin.y, false);
+      renderGameWindow('inventory');
     }
   }
 

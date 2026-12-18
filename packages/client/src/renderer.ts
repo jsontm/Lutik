@@ -5139,7 +5139,7 @@ export class WorldRenderer {
             ctx.font = '700 11px "JetBrains Mono", monospace';
             const tw = Math.ceil(ctx.measureText(dpsText).width) + 14;
             const bx = Math.round(px + ts / 2 - tw / 2);
-            const by = Math.round(barY - 36);
+            const by = Math.round(barY - 46);
             ctx.fillStyle = 'rgba(20, 15, 11, 0.92)';
             ctx.fillRect(bx, by, tw, 17);
             ctx.strokeStyle = '#e5be6a';

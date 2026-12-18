@@ -956,50 +956,56 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
 
   container.innerHTML = `
     ${charTabsHtml}
-    <div class="${compactPhone ? 'paperdoll-layout-compact' : 'paperdoll-layout'}">
-      <div class="${compactPhone ? 'paperdoll-col-compact' : 'paperdoll-col'}">${leftSlots}</div>
-      <div class="paperdoll-stage">
-        <div class="paperdoll-stage-head">
-          <strong class="paperdoll-hero-name">${player.guildTag ? `<span style="color:var(--gold-bright)">[${esc(player.guildTag)}]</span> ` : ''}${esc(player.name)}</strong>
-          <span class="paperdoll-hero-sub">Lv.${player.level} ${
-            subDef
-              ? `<span style="color:${subDef.color}; font-weight:700;">${esc(subDef.name)}</span>`
-              : getPlayerJobTier(player) === 0
-                ? `<span style="color:#d6cbb5; font-weight:700;">Beginner</span> <span style="color:var(--ink-muted)">(${esc(cls.name)} path)</span>`
-                : esc(cls.name)
-          } • <span style="color:var(--gold-bright)">${player.gold}g</span></span>
+    <div class="char-landscape-wrap">
+      <div class="char-landscape-left">
+        <div class="${compactPhone ? 'paperdoll-layout-compact' : 'paperdoll-layout'}">
+          <div class="${compactPhone ? 'paperdoll-col-compact' : 'paperdoll-col'}">${leftSlots}</div>
+          <div class="paperdoll-stage">
+            <div class="paperdoll-stage-head">
+              <strong class="paperdoll-hero-name">${player.guildTag ? `<span style="color:var(--gold-bright)">[${esc(player.guildTag)}]</span> ` : ''}${esc(player.name)}</strong>
+              <span class="paperdoll-hero-sub">Lv.${player.level} ${
+                subDef
+                  ? `<span style="color:${subDef.color}; font-weight:700;">${esc(subDef.name)}</span>`
+                  : getPlayerJobTier(player) === 0
+                    ? `<span style="color:#d6cbb5; font-weight:700;">Beginner</span> <span style="color:var(--ink-muted)">(${esc(cls.name)} path)</span>`
+                    : esc(cls.name)
+              } • <span style="color:var(--gold-bright)">${player.gold}g</span></span>
+            </div>
+            <canvas id="paper-doll-canvas" class="paperdoll-canvas" width="128" height="128" aria-label="Character Equipment Preview"></canvas>
+            <div class="paperdoll-controls">
+              <button type="button" class="btn-secondary btn-xs" id="btn-paperdoll-pose">Pose: ${getPaperDollPoseLabel(paperDollState.pose)}</button>
+              <button type="button" class="btn-secondary btn-xs" id="btn-paperdoll-flip">Flip</button>
+            </div>
+          </div>
+          <div class="${compactPhone ? 'paperdoll-col-compact' : 'paperdoll-col'}">${rightSlots}</div>
         </div>
-        <canvas id="paper-doll-canvas" class="paperdoll-canvas" width="128" height="128" aria-label="Character Equipment Preview"></canvas>
-        <div class="paperdoll-controls">
-          <button type="button" class="btn-secondary btn-xs" id="btn-paperdoll-pose">Pose: ${getPaperDollPoseLabel(paperDollState.pose)}</button>
-          <button type="button" class="btn-secondary btn-xs" id="btn-paperdoll-flip">Flip</button>
+      </div>
+      <div class="char-landscape-right">
+        ${activeSetsHtml}
+        <div>
+          <div class="stats-summary">
+            <div class="stat-box"><span>${player.classId === 'wizard' ? 'MAGIC' : 'ATTACK'}</span><strong>${player.classId === 'wizard' ? stats.magicPower : stats.attackPower}</strong></div>
+            <div class="stat-box"><span>DEFENSE</span><strong>${stats.defense}</strong></div>
+            <div class="stat-box"><span>CRIT</span><strong>${stats.critChance}%</strong></div>
+            <div class="stat-box"><span>${player.classId === 'knight' ? 'MELEE LV' : player.classId === 'wizard' ? 'MAGIC LV' : 'DIST LV'}</span><strong>Lv.${stats.primarySkillLevel}</strong></div>
+          </div>
+        </div>
+        <div class="char-core-strip">
+          <div class="stats-summary">${coreStatsRow}</div>
+          ${
+            (player.unspentAp ?? 0) > 0
+              ? `<button type="button" class="btn-secondary btn-xs char-ap-cta" data-goto-talents="1">Spend ${player.unspentAp} Stat Pts →</button>`
+              : ''
+          }
+        </div>
+        <div class="loadout-presets-card">
+          <div class="loadout-presets-head">
+            <strong>Gear Loadout Presets</strong>
+            <span>Tap preset to preview, rename, or delete</span>
+          </div>
+          <div class="loadout-presets-grid">${loadoutsHtml}</div>
         </div>
       </div>
-      <div class="${compactPhone ? 'paperdoll-col-compact' : 'paperdoll-col'}">${rightSlots}</div>
-    </div>
-    ${activeSetsHtml}
-    <div>
-      <div class="stats-summary">
-        <div class="stat-box"><span>${player.classId === 'wizard' ? 'MAGIC' : 'ATTACK'}</span><strong>${player.classId === 'wizard' ? stats.magicPower : stats.attackPower}</strong></div>
-        <div class="stat-box"><span>DEFENSE</span><strong>${stats.defense}</strong></div>
-        <div class="stat-box"><span>CRIT</span><strong>${stats.critChance}%</strong></div>
-        <div class="stat-box"><span>${player.classId === 'knight' ? 'MELEE LV' : player.classId === 'wizard' ? 'MAGIC LV' : 'DIST LV'}</span><strong>Lv.${stats.primarySkillLevel}</strong></div>
-      </div>
-    </div>
-    <div class="char-core-strip">
-      <div class="stats-summary">${coreStatsRow}</div>
-      ${
-        (player.unspentAp ?? 0) > 0
-          ? `<button type="button" class="btn-secondary btn-xs char-ap-cta" data-goto-talents="1">Spend ${player.unspentAp} Stat Pts →</button>`
-          : ''
-      }
-    </div>
-    <div class="loadout-presets-card">
-      <div class="loadout-presets-head">
-        <strong>Gear Loadout Presets</strong>
-        <span>Tap preset to preview, rename, or delete</span>
-      </div>
-      <div class="loadout-presets-grid">${loadoutsHtml}</div>
     </div>
   `;
 
