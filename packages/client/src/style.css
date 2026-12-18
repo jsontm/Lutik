@@ -4736,10 +4736,10 @@ button {
     padding: 8px 12px;
   }
 
-  /* Ergonomic landscape mobile thumb arc with crisp separation from Quick Potions */
+  /* Ergonomic landscape mobile thumb arc (note: parent .hud-bottom ALREADY applies --safe-right & --safe-bottom!) */
   .auto-attack-btn {
-    right: calc(58px + var(--safe-right));
-    bottom: calc(16px + var(--safe-bottom));
+    right: 26px;
+    bottom: 14px;
     width: 68px;
     height: 68px;
   }
@@ -4798,18 +4798,18 @@ button {
   }
 
   .radial-slot-0 {
-    right: calc(132px + var(--safe-right));
-    bottom: calc(76px + var(--safe-bottom));
+    right: 106px;
+    bottom: 76px;
   }
 
   .radial-slot-1 {
-    right: calc(74px + var(--safe-right));
-    bottom: calc(106px + var(--safe-bottom));
+    right: 44px;
+    bottom: 102px;
   }
 
   .radial-slot-2 {
-    right: calc(148px + var(--safe-right));
-    bottom: calc(16px + var(--safe-bottom));
+    right: 114px;
+    bottom: 14px;
   }
 
   .radial-ability-icon {
@@ -4828,32 +4828,30 @@ button {
   }
 
   .bar-swap-btn {
-    right: calc(208px + var(--safe-right));
-    bottom: calc(14px + var(--safe-bottom));
+    right: 176px;
+    bottom: 16px;
     width: 40px;
     height: 40px;
   }
 
   .side-flask-btn {
-    right: calc(10px + var(--safe-right));
+    right: 4px;
     width: 40px;
     height: 40px;
-    min-width: 40px;
-    min-height: 40px;
     border-radius: 10px;
   }
 
   .side-flask-btn.flask-hp {
-    bottom: calc(120px + var(--safe-bottom));
+    bottom: 162px;
   }
 
   .side-flask-btn.flask-mp {
-    bottom: calc(168px + var(--safe-bottom));
+    bottom: 212px;
   }
 
   .context-pills-stack {
-    right: calc(198px + var(--safe-right));
-    bottom: calc(76px + var(--safe-bottom));
+    right: 168px;
+    bottom: 74px;
     gap: 5px;
   }
 
