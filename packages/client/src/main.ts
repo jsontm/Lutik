@@ -5342,6 +5342,10 @@ window.addEventListener('keydown', (ev) => {
     }
     if (key === customKeybinds.loot) {
       flashButtonUse(btnLootNearby);
+      if (!btnLootNearby.hidden && btnLootNearby.classList.contains('loot-pill-full')) {
+        openGameModal('inventory');
+        return;
+      }
       network.send({ type: 'pickup_loot' });
       return;
     }
@@ -5795,6 +5799,10 @@ partySidebar.addEventListener('click', (ev) => {
 onInstantTap(btnLootNearby, () => {
   hapticTap(false);
   flashButtonUse(btnLootNearby);
+  if (btnLootNearby.classList.contains('loot-pill-full')) {
+    openGameModal('inventory');
+    return;
+  }
   network.send({ type: 'pickup_loot' });
 });
 
@@ -8974,6 +8982,12 @@ function updateHud(): void {
   if (hasNearbyLoot) {
     const canPickAny = nearbyLoot.some((l) => Boolean(l.gold) || (l.item && canFitItemInInventory(selfPlayer!, l.item)));
     btnLootNearby.classList.toggle('loot-pill-full', !canPickAny);
+    setTitleIfChanged(
+      btnLootNearby,
+      canPickAny
+        ? `Grab nearby loot (${formatKeyHint(customKeybinds.loot)})`
+        : `Open Bag — Inventory full (${selfPlayer.inventory.length}/${MAX_INVENTORY_SIZE})`
+    );
     const labelSpan = btnLootNearby.querySelector<HTMLSpanElement>('span:last-child');
     if (labelSpan) {
       setTextIfChanged(
