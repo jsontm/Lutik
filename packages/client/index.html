@@ -471,11 +471,6 @@
                 <span>Dodge Roll / Step / Blink cancels swing lock</span>
               </label>
 
-              <label id="feel-cluster-mover-row" class="combat-feel-check-row" hidden>
-                <input id="feel-show-cluster-mover" type="checkbox" checked />
-                <span>Show draggable Move / Copy bars above combat &amp; movement buttons</span>
-              </label>
-
               <div class="combat-feel-foot">
                 <span class="combat-feel-hint">3-hit combos + Bonk, Cleave, Circle &amp; Focus animations live!</span>
                 <button id="btn-feel-reset" class="combat-feel-reset" type="button">Reset</button>
@@ -765,6 +760,28 @@
         <!-- Bottom-Right Radial Combat Cluster + Separate Side Consumable Slots -->
         <footer id="hud-bottom" class="hud-bottom">
           <div id="combat-cluster" class="combat-cluster">
+            <!-- Contextual Action Pills Stack (NPC Interact, Gathering/Crafting, Loot Grab) -->
+            <div class="context-pills-stack" aria-label="Nearby Interactions">
+              <!-- Quick Loot Pill (pops when loot is nearby) -->
+              <button id="btn-loot-nearby" class="loot-pill-btn" type="button" hidden>
+                <span class="loot-pill-key">F</span>
+                <span>Grab Loot</span>
+              </button>
+
+              <!-- Contextual Gather / Cook / Smith Pill (pops near Fishing Spot, Tree, Ore, Campfire, Anvil) -->
+              <button id="btn-skill-nearby" class="loot-pill-btn skill-pill-btn" type="button" hidden>
+                <span class="loot-pill-key">G</span>
+                <span id="skill-nearby-label">Fish</span>
+              </button>
+
+              <!-- Contextual NPC Interact Pill (pops when standing near any NPC as a touch/key alternative) -->
+              <button id="btn-npc-nearby" class="loot-pill-btn npc-pill-btn" type="button" hidden>
+                <span class="loot-pill-key">T</span>
+                <span id="npc-nearby-badge" class="npc-pill-badge" aria-hidden="true"><img class="px-icon px-icon-sm" data-px-icon="chat" alt="" draggable="false" /></span>
+                <span id="npc-nearby-label">Talk</span>
+              </button>
+            </div>
+
             <!-- Flexible Side Quick Consumable Slots (bind any Potion or Cooked Food in Bag!) -->
             <button id="btn-mp-pot" class="side-flask-btn flask-mp" type="button" title="Quick Slot E">
               <span class="flask-key">E</span>
@@ -778,110 +795,41 @@
               <span id="hp-pot-count" class="flask-count">0</span>
             </button>
 
-            <!-- Movable Right-Thumb Combat Group (shifts cleanly via draggable playtest mover bar) -->
-            <div id="combat-thumb-group" class="combat-thumb-group">
-              <!-- Playtest Draggable Position Bar (drag to place buttons where thumb feels best, then tap Copy!) -->
-              <div id="hud-cluster-mover" class="hud-cluster-mover" hidden aria-label="Move Combat Controls">
-                <div
-                  id="hud-cluster-drag-handle"
-                  class="hud-cluster-drag-handle"
-                  title="Drag to move combat buttons to your favorite thumb spot"
-                >
-                  <span class="hud-cluster-grip" aria-hidden="true">⋮⋮</span>
-                  <span id="hud-cluster-readout" class="hud-cluster-readout">Combat</span>
-                </div>
-                <button
-                  id="btn-cluster-copy"
-                  class="hud-cluster-btn hud-cluster-copy"
-                  type="button"
-                  title="Copy exact combat &amp; movement button positions to paste in chat"
-                >
-                  Copy
-                </button>
-                <button
-                  id="btn-cluster-reset"
-                  class="hud-cluster-btn hud-cluster-reset"
-                  type="button"
-                  title="Reset combat &amp; movement button positions"
-                  aria-label="Reset combat &amp; movement button positions"
-                >
-                  ↺
-                </button>
-              </div>
+            <!-- Option #1 Radial Arc of 3 Customizable Ability Slots -->
+            <div id="spell-slots" class="radial-spell-slots"></div>
 
-              <!-- Contextual Action Pills Stack (NPC Interact, Gathering/Crafting, Loot Grab) -->
-              <div class="context-pills-stack" aria-label="Nearby Interactions">
-                <!-- Quick Loot Pill (pops when loot is nearby) -->
-                <button id="btn-loot-nearby" class="loot-pill-btn" type="button" hidden>
-                  <span class="loot-pill-key">F</span>
-                  <span>Grab Loot</span>
-                </button>
+            <!-- Dedicated Right-Side Movement Slots (Movement Abilities Only, Fixed Across Bar Swaps) -->
+            <div id="movement-slots" class="radial-movement-slots"></div>
 
-                <!-- Contextual Gather / Cook / Smith Pill (pops near Fishing Spot, Tree, Ore, Campfire, Anvil) -->
-                <button id="btn-skill-nearby" class="loot-pill-btn skill-pill-btn" type="button" hidden>
-                  <span class="loot-pill-key">G</span>
-                  <span id="skill-nearby-label">Fish</span>
-                </button>
+            <!-- Action Bar Swap Toggle (Option #1 position, cycles configured bars) -->
+            <button
+              id="btn-bar-swap"
+              class="bar-swap-btn"
+              type="button"
+              title="Swap Action Bar (Tab)"
+              aria-label="Swap Action Bar"
+            >
+              <span class="bar-swap-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h14l-3.5-3.5"/><path d="M20 15H6l3.5 3.5"/></svg>
+              </span>
+              <span id="bar-swap-count" class="bar-swap-count">1/2</span>
+            </button>
 
-                <!-- Contextual NPC Interact Pill (pops when standing near any NPC as a touch/key alternative) -->
-                <button id="btn-npc-nearby" class="loot-pill-btn npc-pill-btn" type="button" hidden>
-                  <span class="loot-pill-key">T</span>
-                  <span id="npc-nearby-badge" class="npc-pill-badge" aria-hidden="true"><img class="px-icon px-icon-sm" data-px-icon="chat" alt="" draggable="false" /></span>
-                  <span id="npc-nearby-label">Talk</span>
-                </button>
-              </div>
-
-              <!-- Option #1 Radial Arc of 3 Customizable Ability Slots -->
-              <div id="spell-slots" class="radial-spell-slots"></div>
-
-              <!-- Action Bar Swap Toggle (Option #1 position, cycles configured bars) -->
-              <button
-                id="btn-bar-swap"
-                class="bar-swap-btn"
-                type="button"
-                title="Swap Action Bar (Tab)"
-                aria-label="Swap Action Bar"
-              >
-                <span class="bar-swap-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h14l-3.5-3.5"/><path d="M20 15H6l3.5 3.5"/></svg>
-                </span>
-                <span id="bar-swap-count" class="bar-swap-count">1/2</span>
-              </button>
-
-              <!-- Crimson Basic Attack Orb / Analog Aim Stick (Bottom-Right Anchor) -->
-              <button
-                id="btn-auto-attack"
-                class="auto-attack-btn"
-                type="button"
-                title="Basic Attack — Tap for auto-aim, hold &amp; drag to aim 360° (Space)"
-                aria-label="Basic Attack — tap for auto-aim, hold and drag to aim"
-              >
-                <span id="attack-stick-ring" class="attack-stick-ring" aria-hidden="true"></span>
-                <span id="attack-stick-knob" class="attack-stick-knob" aria-hidden="true">
-                  <span class="auto-attack-key">SPC</span>
-                  <span id="auto-attack-icon" class="auto-attack-icon"></span>
-                  <span class="auto-attack-label">ATK</span>
-                </span>
-              </button>
-            </div>
-
-            <!-- Independently Movable Right-Side Movement Buttons Group -->
-            <div id="movement-thumb-group" class="movement-thumb-group">
-              <!-- Playtest Draggable Position Pill for the 2 Movement Buttons -->
-              <div id="hud-movement-mover" class="hud-cluster-mover hud-movement-mover" hidden aria-label="Move Movement Buttons">
-                <div
-                  id="hud-movement-drag-handle"
-                  class="hud-cluster-drag-handle"
-                  title="Drag to move the 2 movement buttons independently"
-                >
-                  <span class="hud-cluster-grip" aria-hidden="true">⋮⋮</span>
-                  <span id="hud-movement-readout" class="hud-cluster-readout">Moves</span>
-                </div>
-              </div>
-
-              <!-- Dedicated Right-Side Movement Slots (Movement Abilities Only, Fixed Across Bar Swaps) -->
-              <div id="movement-slots" class="radial-movement-slots"></div>
-            </div>
+            <!-- Crimson Basic Attack Orb / Analog Aim Stick (Bottom-Right Anchor) -->
+            <button
+              id="btn-auto-attack"
+              class="auto-attack-btn"
+              type="button"
+              title="Basic Attack — Tap for auto-aim, hold &amp; drag to aim 360° (Space)"
+              aria-label="Basic Attack — tap for auto-aim, hold and drag to aim"
+            >
+              <span id="attack-stick-ring" class="attack-stick-ring" aria-hidden="true"></span>
+              <span id="attack-stick-knob" class="attack-stick-knob" aria-hidden="true">
+                <span class="auto-attack-key">SPC</span>
+                <span id="auto-attack-icon" class="auto-attack-icon"></span>
+                <span class="auto-attack-label">ATK</span>
+              </span>
+            </button>
           </div>
         </footer>
 
