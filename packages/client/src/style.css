@@ -4938,53 +4938,6 @@ button {
   #game-screen:has(#pinned-quest-hud:not([hidden])) .toast-stack {
     top: calc(116px + var(--safe-top));
   }
-
-  /* Compact Fishing / Skilling Overlay on Landscape Phones (keeps hero & pond 100% visible!) */
-  .skilling-overlay {
-    bottom: max(6px, var(--safe-bottom));
-    width: min(304px, calc(100vw - 260px));
-    padding: 7px 10px;
-    gap: 5px;
-    border-radius: 12px;
-  }
-
-  .skilling-overlay-icon {
-    width: 26px;
-    height: 26px;
-    padding: 2px;
-  }
-
-  .skilling-overlay-title-col strong {
-    font-size: 0.78rem;
-  }
-
-  .skilling-overlay-title-col span {
-    font-size: 0.6rem;
-  }
-
-  .skilling-close-btn {
-    width: 24px;
-    height: 24px;
-  }
-
-  .fish-mg-status {
-    font-size: 0.68rem;
-  }
-
-  .fish-mg-track {
-    height: 26px;
-  }
-
-  .fish-mg-progress-wrap {
-    height: 7px;
-  }
-
-  .btn-fish-reel,
-  .btn-fish-recast,
-  .btn-wc-strike {
-    height: 32px;
-    font-size: 0.76rem;
-  }
 }
 
 /* ==================== ACCOUNT LOGIN, 5-SLOT ROSTER & RESET SETTINGS ==================== */
@@ -6123,6 +6076,82 @@ button {
 .btn-wc-strike.sweet-miss {
   border-color: #f87171;
   background: #5c1e1a;
+}
+
+/* Compact Landscape Phone Fishing / Skilling Bar — sits cleanly below the hero & pond */
+@media (max-height: 500px) {
+  .skilling-overlay {
+    bottom: max(6px, env(safe-area-inset-bottom, 0px));
+    width: min(312px, calc(100vw - 260px));
+    padding: 5px 9px;
+    gap: 3px;
+    border-radius: 11px;
+    background: rgba(16, 13, 10, 0.9);
+  }
+
+  .skilling-overlay-head {
+    gap: 6px;
+  }
+
+  .skilling-overlay-icon {
+    width: 22px;
+    height: 22px;
+    padding: 2px;
+    border-radius: 6px;
+  }
+
+  .skilling-overlay-title-col {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .skilling-overlay-title-col strong {
+    font-size: 0.72rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .skilling-overlay-title-col span {
+    font-size: 0.56rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .skilling-close-btn {
+    width: 22px;
+    height: 22px;
+    font-size: 0.68rem;
+    border-radius: 6px;
+  }
+
+  .fish-mg-status {
+    font-size: 0.65rem;
+    line-height: 1.15;
+  }
+
+  .fish-mg-track {
+    height: 22px;
+    border-radius: 7px;
+  }
+
+  .fish-mg-fish {
+    font-size: 0.92rem;
+  }
+
+  .fish-mg-progress-wrap {
+    height: 6px;
+  }
+
+  .btn-fish-reel,
+  .btn-fish-recast,
+  .btn-wc-strike {
+    height: 28px;
+    font-size: 0.72rem;
+    border-radius: 8px;
+  }
 }
 
 /* Quick Consumable Slots Card & Bind Buttons (Bag & Cooking) */
