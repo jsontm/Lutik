@@ -34,7 +34,9 @@ import type { LocalNetworkTransport } from './network';
 
 const PLAYTEST_ACCOUNT_ID = 'playtest_slice1_account';
 const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v10';
-const PLAYTEST_MAX_CHARACTER_SLOTS = 12;
+const PLAYTEST_MAX_CHARACTER_SLOTS = 15;
+export const PLAYTEST_CHAR_XP_MULT = 10;
+export const PLAYTEST_SKILL_XP_MULT = 4;
 
 interface PlaytestRosterEntry {
   slotIndex: number;
@@ -820,7 +822,10 @@ function getStore(): LocalPlaytestStore {
 
 function getWorld(): GameWorld {
   if (!worldSingleton) {
-    worldSingleton = new GameWorld(getStore());
+    worldSingleton = new GameWorld(getStore(), Math.random, {
+      xpMultiplier: PLAYTEST_CHAR_XP_MULT,
+      skillXpMultiplier: PLAYTEST_SKILL_XP_MULT
+    });
   }
   return worldSingleton;
 }
@@ -832,8 +837,8 @@ export function getLocalPlaytestSession(): ActiveAccountSession {
     serverBaseUrl: 'local://playtest',
     account: {
       id: PLAYTEST_ACCOUNT_ID,
-      email: 'Combat Feel Test • Slice 1',
-      displayName: 'Combat Director',
+      email: `Test Server • ${PLAYTEST_CHAR_XP_MULT}× XP • ${PLAYTEST_SKILL_XP_MULT}× Skill XP`,
+      displayName: 'Playtest Director',
       providers: ['email'],
       maxCharacterSlots: PLAYTEST_MAX_CHARACTER_SLOTS,
       createdAt: now,
@@ -886,6 +891,11 @@ export function createLocalPlaytestTransport(charId: string): LocalNetworkTransp
       await world.addLoadedPlayer(freshState, sendCb, { isReturning: true });
       if (!stopped) {
         world.start(50);
+        sendCb({
+          type: 'toast',
+          text: `Test Server Rates: ${PLAYTEST_CHAR_XP_MULT}× Character XP & ${PLAYTEST_SKILL_XP_MULT}× Skill XP (Lv.1 → 35 in ~30 min)!`,
+          tone: 'info'
+        });
       }
     },
     send(msg) {

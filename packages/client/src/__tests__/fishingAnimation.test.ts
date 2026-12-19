@@ -343,6 +343,8 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
 
     const session = getLocalPlaytestSession();
     expect(session.characters.length).toBe(12);
+    expect(session.account.maxCharacterSlots).toBe(15);
+    expect(session.account.email).toContain('10× XP');
     const angler = session.characters.find((c) => c.name === 'LakeAngler');
     expect(angler).toBeDefined();
     expect(angler?.slotIndex).toBe(11);

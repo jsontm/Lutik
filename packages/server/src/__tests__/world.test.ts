@@ -9958,6 +9958,74 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(hero.inventory.length).toBe(2);
     expect(hero.inventory.every((i) => i.templateId === 'raw_perch' && i.quantity === 1)).toBe(true);
   });
+
+  it('supports configurable test-server XP multipliers (10x Character XP & 4x Skill XP) while defaulting production GameWorld to 1x', async () => {
+    const defaultWorld = new GameWorld(new MemoryCharacterStore(), () => 0.5);
+    expect(defaultWorld.xpMultiplier).toBe(1);
+    expect(defaultWorld.skillXpMultiplier).toBe(1);
+
+    const testWorld = new GameWorld(new MemoryCharacterStore(), () => 0.5, {
+      xpMultiplier: 10,
+      skillXpMultiplier: 4
+    });
+    expect(testWorld.xpMultiplier).toBe(10);
+    expect(testWorld.skillXpMultiplier).toBe(4);
+
+    const msgs: ServerMessage[] = [];
+    const rookie = await testWorld.addPlayer('FastRookie', 'knight', (m) => msgs.push(m));
+    expect(rookie.level).toBe(1);
+    expect(rookie.xp).toBe(0);
+
+    // Move to Whispering Meadows and slay 2 Lv.1 Emerald Slimes (base 28 XP each -> 280 XP each at 10x -> Lv.2 in 2 kills!)
+    rookie.x = 42;
+    rookie.y = 15;
+    testWorld.handleMessage(rookie.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
+    expect(rookie.zoneId).toBe('meadows');
+    const meadowsZone = (testWorld as unknown as { zones: Map<string, any> }).zones.get('meadows');
+    const slimes = Array.from(meadowsZone.monsters.values()).filter((m: any) => m.templateId === 'emerald_slime');
+    expect(slimes.length).toBeGreaterThanOrEqual(2);
+
+    // Slay 1st slime -> +280 XP (almost Lv.2, since Lv.1->2 is 300 XP!)
+    const s1 = slimes[0] as any;
+    s1.hp = 1;
+    rookie.x = s1.x - 1;
+    rookie.y = s1.y;
+    rookie.aimX = 1;
+    rookie.aimY = 0;
+    testWorld.handleMessage(rookie.id, { type: 'target', monsterId: s1.id }, 1200);
+    testWorld.tick(1300);
+    expect(rookie.level).toBe(1);
+    expect(rookie.xp).toBe(280);
+
+    // Slay 2nd slime -> +280 XP -> reaches Lv.2 with 260 XP overflow!
+    const s2 = slimes[1] as any;
+    s2.hp = 1;
+    rookie.x = s2.x - 1;
+    rookie.y = s2.y;
+    testWorld.handleMessage(rookie.id, { type: 'target', monsterId: s2.id }, 2500);
+    testWorld.tick(2600);
+    expect(rookie.level).toBe(2);
+    expect(rookie.xp).toBe(260);
+
+    // Verify 4x Fishing Skill XP scales cleanly on test server (1 Raw Silver Perch = 25 * 4 = 100 Fishing XP -> Lv.2 in 1 catch!)
+    rookie.zoneId = 'mirrorlake';
+    rookie.x = 17;
+    rookie.y = 8;
+    rookie.equipment.weapon = createItemInstance('wooden_fishing_pole', { id: 'fast_pole', quantity: 1 });
+    msgs.length = 0;
+    testWorld.handleMessage(rookie.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 3000);
+    const fStart = msgs.find((m) => m.type === 'fishing_start') as Extract<ServerMessage, { type: 'fishing_start' }>;
+    expect(fStart).toBeDefined();
+    msgs.length = 0;
+    testWorld.handleMessage(
+      rookie.id,
+      { type: 'fishing_resolve', sessionId: fStart.session.sessionId, success: true, perfect: false },
+      5200
+    );
+    const fEnd = msgs.find((m) => m.type === 'fishing_end') as Extract<ServerMessage, { type: 'fishing_end' }>;
+    expect(fEnd?.xp).toBeGreaterThanOrEqual(80); // 4x base fish XP!
+    expect(rookie.skills.fishing.level).toBeGreaterThanOrEqual(2);
+  });
 });
 
 
