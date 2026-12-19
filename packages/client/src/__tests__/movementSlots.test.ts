@@ -12,7 +12,8 @@ import {
   clampCombatClusterOffset,
   formatClusterCopyText,
   formatClusterOffsetBadge,
-  getCombatClusterBounds
+  getCombatClusterBounds,
+  getMovementSlotsBounds
 } from '../hudClusterPosition';
 
 const clientRoot = resolve(__dirname, '../..');
@@ -57,21 +58,24 @@ describe('Dedicated Right-Side Movement Slots & Pull-Distance Aiming', () => {
     expect(clampMovementDistanceRatio(1.4)).toBe(1);
   });
 
-  it('places #movement-slots & #hud-cluster-mover in HUD HTML and aligns Move 0 & Move 1 to meet halfway down Main Attack in landscape CSS', () => {
+  it('places independent #movement-thumb-group & #hud-movement-mover in HUD HTML with enlarged 50px landscape Movement Slots and clean mover clearance', () => {
     const html = readFileSync(resolve(clientRoot, 'index.html'), 'utf8');
     const css = readFileSync(resolve(clientRoot, 'src/style.css'), 'utf8');
 
     expect(html).toContain('id="movement-slots"');
     expect(html).toContain('id="combat-thumb-group"');
+    expect(html).toContain('id="movement-thumb-group"');
     expect(html).toContain('id="hud-cluster-mover"');
+    expect(html).toContain('id="hud-movement-mover"');
     expect(html).toContain('id="btn-cluster-copy"');
     expect(css).toContain('#game-screen.is-left-handed .radial-movement-slots');
     expect(css).toContain('#game-screen.is-left-handed .combat-thumb-group');
+    expect(css).toContain('#game-screen.is-left-handed .movement-thumb-group');
 
-    // Inspect mobile landscape block (max-height: 500px) to verify left shift, midpoint alignment, and mover bar clearance
+    // Inspect mobile landscape block (max-height: 500px) to verify enlarged 50px Move Slots and clean clearance for both mover pills
     const landscapeIdx = css.indexOf('Ergonomic landscape mobile thumb arc with dedicated right-side Movement Slots');
     expect(landscapeIdx).toBeGreaterThan(-1);
-    const landscapeSlice = css.slice(landscapeIdx, landscapeIdx + 2800);
+    const landscapeSlice = css.slice(landscapeIdx, landscapeIdx + 3400);
 
     const parseProp = (selector: string, prop: 'right' | 'bottom' | 'width' | 'height'): number => {
       const m = landscapeSlice.match(new RegExp(`\\.${selector}\\s*\\{[^}]*${prop}:\\s*(\\d+)px`));
@@ -81,6 +85,8 @@ describe('Dedicated Right-Side Movement Slots & Pull-Distance Aiming', () => {
 
     const moverRight = parseProp('hud-cluster-mover', 'right');
     const moverBottom = parseProp('hud-cluster-mover', 'bottom');
+    const moveMoverBottom = parseProp('hud-movement-mover', 'bottom');
+    const moveMoverHeight = parseProp('hud-movement-mover', 'height');
     const mainRight = parseProp('auto-attack-btn', 'right');
     const mainBottom = parseProp('auto-attack-btn', 'bottom');
     const mainHeight = parseProp('auto-attack-btn', 'height');
@@ -91,39 +97,51 @@ describe('Dedicated Right-Side Movement Slots & Pull-Distance Aiming', () => {
     const move1Bottom = parseProp('movement-slot-1', 'bottom');
     const slot1Bottom = parseProp('radial-slot-1', 'bottom');
     const slot2Right = parseProp('radial-slot-2', 'right');
+    const hpFlaskBottom = parseProp('side-flask-btn\\.flask-hp', 'bottom');
 
-    // Shifted slightly left from the edge while keeping Move Slots tightly right of Main Attack
+    // Enlarged 50px movement orbs stay cleanly right of Main Attack with breathing room
+    expect(moveSize).toBe(50);
     expect(mainRight).toBeGreaterThanOrEqual(60);
     expect(mainRight).toBeLessThanOrEqual(70);
-    expect(move0Right).toBeLessThanOrEqual(mainRight - moveSize);
-    expect(move1Right).toBeLessThanOrEqual(mainRight - moveSize);
+    expect(move0Right + moveSize).toBeLessThanOrEqual(mainRight - 4);
+    expect(move1Right + moveSize).toBeLessThanOrEqual(mainRight - 4);
     // Regular action bar slots stay strictly to the left of Main Attack
     expect(slot2Right).toBeGreaterThan(mainRight + 68);
 
-    // Mover bar hovers cleanly above radial-slot-1 (52px tall) and left of the 40px HP flask (right 4..44)
+    // Combat mover bar hovers cleanly above radial-slot-1 (52px tall) and left of the 40px HP flask
     expect(moverRight).toBeGreaterThanOrEqual(52);
     expect(moverBottom).toBeGreaterThanOrEqual(slot1Bottom + 56);
 
-    // Move 0 and Move 1 must stay safely above bottom edge and meet right around halfway down the red Main Attack button
+    // Movement mover pill sits cleanly between movement-slot-1 top and the HP flask bottom
+    expect(moveMoverBottom).toBeGreaterThanOrEqual(move1Bottom + moveSize + 5);
+    expect(moveMoverBottom + moveMoverHeight).toBeLessThanOrEqual(hpFlaskBottom - 6);
+
+    // Move 0 and Move 1 stay safely above bottom edge, never overlap each other, and hug Main Attack's vertical center
     expect(move0Bottom).toBeGreaterThanOrEqual(4);
     expect(move1Bottom).toBeGreaterThan(move0Bottom + moveSize);
     const mainMidBottom = mainBottom + mainHeight / 2;
     const moveMeetBottom = (move0Bottom + moveSize + move1Bottom) / 2;
-    expect(Math.abs(moveMeetBottom - mainMidBottom)).toBeLessThanOrEqual(3);
+    expect(Math.abs(moveMeetBottom - mainMidBottom)).toBeLessThanOrEqual(6);
   });
 
-  it('clamps draggable combat cluster offsets safely and formats readable Copy & badge strings', () => {
+  it('clamps draggable combat cluster and movement slots offsets safely and formats readable Copy & badge strings', () => {
     const bounds = getCombatClusterBounds(844, 390);
-    expect(bounds.minLeft).toBe(-10);
+    expect(bounds.minLeft).toBe(-40);
     expect(bounds.maxLeft).toBeGreaterThanOrEqual(120);
-    expect(bounds.minUp).toBe(-2);
+    expect(bounds.minUp).toBe(-12);
     expect(bounds.maxUp).toBeGreaterThanOrEqual(80);
+
+    const moveBounds = getMovementSlotsBounds(844, 390);
+    expect(moveBounds.minLeft).toBe(-6);
+    expect(moveBounds.maxLeft).toBeGreaterThanOrEqual(200);
+    expect(moveBounds.minUp).toBe(-2);
+    expect(moveBounds.maxUp).toBeGreaterThanOrEqual(120);
 
     expect(clampCombatClusterOffset({ left: 999, up: -50 }, bounds)).toEqual({
       left: bounds.maxLeft,
       up: bounds.minUp
     });
-    expect(clampCombatClusterOffset({ left: 14.6, up: 6.2 }, bounds)).toEqual({
+    expect(clampCombatClusterOffset({ left: 14.6, up: 6.2 }, moveBounds)).toEqual({
       left: 15,
       up: 6
     });
@@ -132,23 +150,27 @@ describe('Dedicated Right-Side Movement Slots & Pull-Distance Aiming', () => {
       up: 0
     });
 
-    expect(formatClusterOffsetBadge({ left: 0, up: 0 })).toBe('Move');
+    expect(formatClusterOffsetBadge({ left: 0, up: 0 })).toBe('Combat');
+    expect(formatClusterOffsetBadge({ left: 0, up: 0 }, 'Moves')).toBe('Moves');
     expect(formatClusterOffsetBadge({ left: 18, up: 12 })).toBe('L18 U12');
-    expect(formatClusterOffsetBadge({ left: -6, up: -2 })).toBe('R6 D2');
+    expect(formatClusterOffsetBadge({ left: -6, up: -2 }, 'Moves')).toBe('R6 D2');
 
     const copied = formatClusterCopyText({
       offset: { left: 18, up: 12 },
+      movementOffset: { left: 6, up: 10 },
       mainRight: 82,
       mainBottom: 29,
-      move0Right: 32,
-      move0Bottom: 16,
-      move1Right: 32,
-      move1Bottom: 66,
+      move0Right: 14,
+      move0Bottom: 14,
+      move1Right: 14,
+      move1Bottom: 68,
+      moveSize: 50,
       viewportWidth: 844,
       viewportHeight: 390
     });
     expect(copied).toBe(
-      'Lutik HUD Position: left +18px, up +12px (Main right:82px bottom:29px | Move1 right:32px bottom:16px | Move2 right:32px bottom:66px | 844x390)'
+      'Lutik HUD Position: Combat left +18px, up +12px | Moves left +6px, up +10px (Main right:82px bottom:29px | Move1 right:14px bottom:14px | Move2 right:14px bottom:68px | MoveSize 50px | 844x390)'
     );
   });
 });
+

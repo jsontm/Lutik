@@ -99,9 +99,11 @@ import {
 import {
   clampCombatClusterOffset,
   DEFAULT_COMBAT_CLUSTER_OFFSET,
+  DEFAULT_MOVEMENT_SLOTS_OFFSET,
   formatClusterCopyText,
   formatClusterOffsetBadge,
   getCombatClusterBounds,
+  getMovementSlotsBounds,
   type CombatClusterOffset
 } from './hudClusterPosition';
 import {
@@ -9986,8 +9988,9 @@ if (btnCombatFeel && combatFeelPopover) {
   });
 }
 
-// Playtest Draggable Combat Cluster Position Bar (drag right on phone, tap Copy, paste back to lock in!)
+// Playtest Draggable Combat Cluster & Movement Buttons Position Bars (drag right on phone, tap Copy, paste back to lock in!)
 const CLUSTER_OFFSET_STORAGE_KEY = 'lutik_playtest_cluster_offset_v1';
+const MOVEMENT_OFFSET_STORAGE_KEY = 'lutik_playtest_movement_offset_v1';
 const CLUSTER_MOVER_VISIBLE_KEY = 'lutik_playtest_cluster_mover_visible_v1';
 
 const hudBottomFooter = document.getElementById('hud-bottom');
@@ -9995,6 +9998,10 @@ const combatThumbGroup = document.getElementById('combat-thumb-group');
 const hudClusterMover = document.getElementById('hud-cluster-mover');
 const hudClusterDragHandle = document.getElementById('hud-cluster-drag-handle');
 const hudClusterReadout = document.getElementById('hud-cluster-readout');
+const movementThumbGroup = document.getElementById('movement-thumb-group');
+const hudMovementMover = document.getElementById('hud-movement-mover');
+const hudMovementDragHandle = document.getElementById('hud-movement-drag-handle');
+const hudMovementReadout = document.getElementById('hud-movement-readout');
 const btnClusterCopy = document.getElementById('btn-cluster-copy') as HTMLButtonElement | null;
 const btnClusterReset = document.getElementById('btn-cluster-reset') as HTMLButtonElement | null;
 const feelClusterMoverRow = document.getElementById('feel-cluster-mover-row');
@@ -10002,6 +10009,7 @@ const feelShowClusterMover = document.getElementById('feel-show-cluster-mover') 
 
 if (IS_LOCAL_PLAYTEST_MODE && combatThumbGroup && hudClusterMover && hudClusterDragHandle) {
   let clusterOffset: CombatClusterOffset = { ...DEFAULT_COMBAT_CLUSTER_OFFSET };
+  let movementOffset: CombatClusterOffset = { ...DEFAULT_MOVEMENT_SLOTS_OFFSET };
   let showClusterMover = true;
 
   try {
@@ -10011,6 +10019,14 @@ if (IS_LOCAL_PLAYTEST_MODE && combatThumbGroup && hudClusterMover && hudClusterD
       clusterOffset = clampCombatClusterOffset(
         parsed,
         getCombatClusterBounds(window.innerWidth, window.innerHeight)
+      );
+    }
+    const savedMoveRaw = localStorage.getItem(MOVEMENT_OFFSET_STORAGE_KEY);
+    if (savedMoveRaw) {
+      const parsedMove = JSON.parse(savedMoveRaw) as Partial<CombatClusterOffset>;
+      movementOffset = clampCombatClusterOffset(
+        parsedMove,
+        getMovementSlotsBounds(window.innerWidth, window.innerHeight)
       );
     }
     const savedVis = localStorage.getItem(CLUSTER_MOVER_VISIBLE_KEY);
@@ -10027,7 +10043,7 @@ if (IS_LOCAL_PLAYTEST_MODE && combatThumbGroup && hudClusterMover && hudClusterD
     combatThumbGroup.style.setProperty('--cluster-offset-left', `${clusterOffset.left}px`);
     combatThumbGroup.style.setProperty('--cluster-offset-up', `${clusterOffset.up}px`);
     if (hudClusterReadout) {
-      hudClusterReadout.textContent = formatClusterOffsetBadge(clusterOffset);
+      hudClusterReadout.textContent = formatClusterOffsetBadge(clusterOffset, 'Combat');
     }
     if (persist) {
       try {
@@ -10038,13 +10054,36 @@ if (IS_LOCAL_PLAYTEST_MODE && combatThumbGroup && hudClusterMover && hudClusterD
     }
   };
 
+  const applyMovementOffset = (next: Partial<CombatClusterOffset>, persist = false): void => {
+    movementOffset = clampCombatClusterOffset(
+      next,
+      getMovementSlotsBounds(window.innerWidth, window.innerHeight)
+    );
+    if (movementThumbGroup) {
+      movementThumbGroup.style.setProperty('--movement-offset-left', `${movementOffset.left}px`);
+      movementThumbGroup.style.setProperty('--movement-offset-up', `${movementOffset.up}px`);
+    }
+    if (hudMovementReadout) {
+      hudMovementReadout.textContent = formatClusterOffsetBadge(movementOffset, 'Moves');
+    }
+    if (persist) {
+      try {
+        localStorage.setItem(MOVEMENT_OFFSET_STORAGE_KEY, JSON.stringify(movementOffset));
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
+
   const syncClusterMoverVisibility = (): void => {
     hudClusterMover.hidden = !showClusterMover;
+    if (hudMovementMover) hudMovementMover.hidden = !showClusterMover;
     if (feelClusterMoverRow) feelClusterMoverRow.hidden = false;
     if (feelShowClusterMover) feelShowClusterMover.checked = showClusterMover;
   };
 
   applyClusterOffset(clusterOffset, false);
+  applyMovementOffset(movementOffset, false);
   syncClusterMoverVisibility();
 
   feelShowClusterMover?.addEventListener('change', () => {
@@ -10057,60 +10096,73 @@ if (IS_LOCAL_PLAYTEST_MODE && combatThumbGroup && hudClusterMover && hudClusterD
     }
   });
 
-  // Prevent touches on the mover pill from falling through to the world canvas
-  hudClusterMover.addEventListener('pointerdown', (ev) => {
-    ev.stopPropagation();
-  });
+  const bindMoverDrag = (
+    pillEl: HTMLElement,
+    handleEl: HTMLElement,
+    getOffset: () => CombatClusterOffset,
+    applyOffset: (next: Partial<CombatClusterOffset>, persist?: boolean) => void
+  ): void => {
+    // Prevent touches on the mover pill from falling through to the world canvas
+    pillEl.addEventListener('pointerdown', (ev) => {
+      ev.stopPropagation();
+    });
 
-  let clusterDragPointerId: number | null = null;
-  let dragStartClientX = 0;
-  let dragStartClientY = 0;
-  let dragStartOffset: CombatClusterOffset = { ...DEFAULT_COMBAT_CLUSTER_OFFSET };
+    let dragPointerId: number | null = null;
+    let dragStartClientX = 0;
+    let dragStartClientY = 0;
+    let dragStartOffset: CombatClusterOffset = { left: 0, up: 0 };
 
-  hudClusterDragHandle.addEventListener('pointerdown', (ev) => {
-    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    clusterDragPointerId = ev.pointerId;
-    dragStartClientX = ev.clientX;
-    dragStartClientY = ev.clientY;
-    dragStartOffset = { ...clusterOffset };
-    hudClusterMover.classList.add('is-dragging');
-    try {
-      hudClusterDragHandle.setPointerCapture(ev.pointerId);
-    } catch {
-      // ignore synthetic events
-    }
-  });
+    handleEl.addEventListener('pointerdown', (ev) => {
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      dragPointerId = ev.pointerId;
+      dragStartClientX = ev.clientX;
+      dragStartClientY = ev.clientY;
+      dragStartOffset = { ...getOffset() };
+      pillEl.classList.add('is-dragging');
+      try {
+        handleEl.setPointerCapture(ev.pointerId);
+      } catch {
+        // ignore synthetic events
+      }
+    });
 
-  hudClusterDragHandle.addEventListener('pointermove', (ev) => {
-    if (clusterDragPointerId === null || ev.pointerId !== clusterDragPointerId) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    const dx = ev.clientX - dragStartClientX;
-    const dy = ev.clientY - dragStartClientY;
-    const mirrorSign = gameScreen.classList.contains('is-left-handed') ? 1 : -1;
-    applyClusterOffset(
-      {
-        left: dragStartOffset.left + dx * mirrorSign,
-        up: dragStartOffset.up - dy
-      },
-      false
-    );
-  });
+    handleEl.addEventListener('pointermove', (ev) => {
+      if (dragPointerId === null || ev.pointerId !== dragPointerId) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const dx = ev.clientX - dragStartClientX;
+      const dy = ev.clientY - dragStartClientY;
+      const mirrorSign = gameScreen.classList.contains('is-left-handed') ? 1 : -1;
+      applyOffset(
+        {
+          left: dragStartOffset.left + dx * mirrorSign,
+          up: dragStartOffset.up - dy
+        },
+        false
+      );
+    });
 
-  const finishClusterDrag = (ev: PointerEvent): void => {
-    if (clusterDragPointerId === null || ev.pointerId !== clusterDragPointerId) return;
-    clusterDragPointerId = null;
-    hudClusterMover.classList.remove('is-dragging');
-    applyClusterOffset(clusterOffset, true);
+    const finishDrag = (ev: PointerEvent): void => {
+      if (dragPointerId === null || ev.pointerId !== dragPointerId) return;
+      dragPointerId = null;
+      pillEl.classList.remove('is-dragging');
+      applyOffset(getOffset(), true);
+    };
+    handleEl.addEventListener('pointerup', finishDrag);
+    handleEl.addEventListener('pointercancel', finishDrag);
+    handleEl.addEventListener('lostpointercapture', finishDrag);
   };
-  hudClusterDragHandle.addEventListener('pointerup', finishClusterDrag);
-  hudClusterDragHandle.addEventListener('pointercancel', finishClusterDrag);
-  hudClusterDragHandle.addEventListener('lostpointercapture', finishClusterDrag);
+
+  bindMoverDrag(hudClusterMover, hudClusterDragHandle, () => clusterOffset, applyClusterOffset);
+  if (hudMovementMover && hudMovementDragHandle) {
+    bindMoverDrag(hudMovementMover, hudMovementDragHandle, () => movementOffset, applyMovementOffset);
+  }
 
   window.addEventListener('resize', () => {
     applyClusterOffset(clusterOffset, false);
+    applyMovementOffset(movementOffset, false);
   });
 
   const copyTextWithFallback = async (text: string): Promise<boolean> => {
@@ -10147,25 +10199,30 @@ if (IS_LOCAL_PLAYTEST_MODE && combatThumbGroup && hudClusterMover && hudClusterD
     const hudRect = hudBottomFooter?.getBoundingClientRect();
     const anchorRight = hudRect ? hudRect.right : window.innerWidth;
     const anchorBottom = hudRect ? hudRect.bottom : window.innerHeight;
-    const measureFromAnchor = (el: Element | null): { right: number; bottom: number } => {
-      if (!el) return { right: 0, bottom: 0 };
+    const measureFromAnchor = (el: Element | null): { right: number; bottom: number; size: number } => {
+      if (!el) return { right: 0, bottom: 0, size: 0 };
       const r = el.getBoundingClientRect();
       return {
         right: Math.round(anchorRight - r.right),
-        bottom: Math.round(anchorBottom - r.bottom)
+        bottom: Math.round(anchorBottom - r.bottom),
+        size: Math.round(r.width)
       };
     };
     const mainPos = measureFromAnchor(btnAutoAttack);
-    const move0Pos = measureFromAnchor(movementSlotsContainer.querySelector('.movement-slot-0'));
-    const move1Pos = measureFromAnchor(movementSlotsContainer.querySelector('.movement-slot-1'));
+    const move0El = movementSlotsContainer.querySelector('.movement-slot-0');
+    const move1El = movementSlotsContainer.querySelector('.movement-slot-1');
+    const move0Pos = measureFromAnchor(move0El);
+    const move1Pos = measureFromAnchor(move1El);
     const copyText = formatClusterCopyText({
       offset: clusterOffset,
+      movementOffset,
       mainRight: mainPos.right,
       mainBottom: mainPos.bottom,
       move0Right: move0Pos.right,
       move0Bottom: move0Pos.bottom,
       move1Right: move1Pos.right,
       move1Bottom: move1Pos.bottom,
+      moveSize: move0Pos.size || move1Pos.size,
       viewportWidth: window.innerWidth,
       viewportHeight: window.innerHeight
     });
@@ -10190,7 +10247,8 @@ if (IS_LOCAL_PLAYTEST_MODE && combatThumbGroup && hudClusterMover && hudClusterD
     ev.stopPropagation();
     hapticTap(false);
     applyClusterOffset(DEFAULT_COMBAT_CLUSTER_OFFSET, true);
-    showToast('Combat button position reset to default.', 'info');
+    applyMovementOffset(DEFAULT_MOVEMENT_SLOTS_OFFSET, true);
+    showToast('Combat & movement button positions reset to default.', 'info');
   });
 }
 

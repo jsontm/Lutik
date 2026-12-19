@@ -473,7 +473,7 @@
 
               <label id="feel-cluster-mover-row" class="combat-feel-check-row" hidden>
                 <input id="feel-show-cluster-mover" type="checkbox" checked />
-                <span>Show draggable Move / Copy bar above combat buttons</span>
+                <span>Show draggable Move / Copy bars above combat &amp; movement buttons</span>
               </label>
 
               <div class="combat-feel-foot">
@@ -788,13 +788,13 @@
                   title="Drag to move combat buttons to your favorite thumb spot"
                 >
                   <span class="hud-cluster-grip" aria-hidden="true">⋮⋮</span>
-                  <span id="hud-cluster-readout" class="hud-cluster-readout">Move</span>
+                  <span id="hud-cluster-readout" class="hud-cluster-readout">Combat</span>
                 </div>
                 <button
                   id="btn-cluster-copy"
                   class="hud-cluster-btn hud-cluster-copy"
                   type="button"
-                  title="Copy exact button position to paste in chat"
+                  title="Copy exact combat &amp; movement button positions to paste in chat"
                 >
                   Copy
                 </button>
@@ -802,8 +802,8 @@
                   id="btn-cluster-reset"
                   class="hud-cluster-btn hud-cluster-reset"
                   type="button"
-                  title="Reset combat button position"
-                  aria-label="Reset combat button position"
+                  title="Reset combat &amp; movement button positions"
+                  aria-label="Reset combat &amp; movement button positions"
                 >
                   ↺
                 </button>
@@ -834,9 +834,6 @@
               <!-- Option #1 Radial Arc of 3 Customizable Ability Slots -->
               <div id="spell-slots" class="radial-spell-slots"></div>
 
-              <!-- Dedicated Right-Side Movement Slots (Movement Abilities Only, Fixed Across Bar Swaps) -->
-              <div id="movement-slots" class="radial-movement-slots"></div>
-
               <!-- Action Bar Swap Toggle (Option #1 position, cycles configured bars) -->
               <button
                 id="btn-bar-swap"
@@ -866,6 +863,24 @@
                   <span class="auto-attack-label">ATK</span>
                 </span>
               </button>
+            </div>
+
+            <!-- Independently Movable Right-Side Movement Buttons Group -->
+            <div id="movement-thumb-group" class="movement-thumb-group">
+              <!-- Playtest Draggable Position Pill for the 2 Movement Buttons -->
+              <div id="hud-movement-mover" class="hud-cluster-mover hud-movement-mover" hidden aria-label="Move Movement Buttons">
+                <div
+                  id="hud-movement-drag-handle"
+                  class="hud-cluster-drag-handle"
+                  title="Drag to move the 2 movement buttons independently"
+                >
+                  <span class="hud-cluster-grip" aria-hidden="true">⋮⋮</span>
+                  <span id="hud-movement-readout" class="hud-cluster-readout">Moves</span>
+                </div>
+              </div>
+
+              <!-- Dedicated Right-Side Movement Slots (Movement Abilities Only, Fixed Across Bar Swaps) -->
+              <div id="movement-slots" class="radial-movement-slots"></div>
             </div>
           </div>
         </footer>

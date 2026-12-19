@@ -1437,6 +1437,15 @@ button {
   pointer-events: none;
 }
 
+.movement-thumb-group {
+  position: absolute;
+  right: var(--movement-offset-left, 0px);
+  bottom: var(--movement-offset-up, 0px);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
 .combat-cluster button {
   pointer-events: auto;
   touch-action: manipulation;
@@ -1479,6 +1488,37 @@ button {
   background: rgba(30, 22, 14, 0.96);
   box-shadow:
     0 0 0 2px rgba(250, 204, 21, 0.35),
+    0 8px 20px rgba(0, 0, 0, 0.7);
+}
+
+/* Dedicated compact cyan-accented draggable handle above the 2 right-side Movement Buttons */
+.hud-movement-mover {
+  right: 26px;
+  bottom: 141px;
+  height: 26px;
+  padding: 2px 6px 2px 6px;
+  border-color: rgba(56, 189, 248, 0.78);
+  color: #e0f2fe;
+}
+
+.hud-movement-mover .hud-cluster-grip {
+  color: #38bdf8;
+}
+
+.hud-movement-mover .hud-cluster-readout {
+  color: #e0f2fe;
+}
+
+.hud-movement-mover .hud-cluster-drag-handle {
+  padding: 0 2px;
+  gap: 4px;
+}
+
+.hud-movement-mover.is-dragging {
+  border-color: #7dd3fc;
+  background: rgba(12, 24, 34, 0.96);
+  box-shadow:
+    0 0 0 2px rgba(56, 189, 248, 0.38),
     0 8px 20px rgba(0, 0, 0, 0.7);
 }
 
@@ -1969,17 +2009,17 @@ button {
 
 /* Dedicated Right-Side Movement Slots (movement abilities only; seam aligned to Main ATK midpoint) */
 .movement-slot-btn {
-  width: 52px;
-  height: 52px;
+  width: 58px;
+  height: 58px;
 }
 
 .movement-slot-0 {
-  right: 30px;
-  bottom: 17px;
+  right: 32px;
+  bottom: 11px;
 }
 
 .movement-slot-1 {
-  right: 30px;
+  right: 32px;
   bottom: 75px;
 }
 
@@ -4493,6 +4533,13 @@ button {
     padding: 2px 4px 2px 6px;
   }
 
+  .hud-movement-mover {
+    right: 4px;
+    bottom: 118px;
+    height: 24px;
+    padding: 2px 5px 2px 5px;
+  }
+
   .auto-attack-btn {
     right: 62px;
     bottom: 23px;
@@ -4554,27 +4601,27 @@ button {
   }
 
   .movement-slot-btn {
-    width: 44px;
-    height: 44px;
+    width: 50px;
+    height: 50px;
   }
 
   .movement-slot-btn .ability-stick-ring {
-    width: 74px;
-    height: 74px;
+    width: 82px;
+    height: 82px;
   }
 
   .movement-slot-btn.is-aiming .ability-stick-knob {
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
   }
 
   .movement-slot-0 {
-    right: 12px;
-    bottom: 10px;
+    right: 6px;
+    bottom: 4px;
   }
 
   .movement-slot-1 {
-    right: 12px;
+    right: 6px;
     bottom: 60px;
   }
 
@@ -4889,6 +4936,14 @@ button {
     gap: 4px;
   }
 
+  .hud-movement-mover {
+    right: 4px;
+    bottom: 115px;
+    height: 24px;
+    padding: 2px 5px 2px 5px;
+    gap: 3px;
+  }
+
   .hud-cluster-readout {
     font-size: 0.6rem;
   }
@@ -4974,43 +5029,43 @@ button {
   }
 
   .movement-slot-btn {
-    width: 44px;
-    height: 44px;
+    width: 50px;
+    height: 50px;
   }
 
   .movement-slot-btn .ability-stick-ring {
-    width: 74px;
-    height: 74px;
+    width: 82px;
+    height: 82px;
   }
 
   .movement-slot-btn.is-aiming .ability-stick-knob {
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
   }
 
   .movement-slot-btn .radial-ability-icon {
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
   }
 
   .movement-slot-btn .radial-ability-icon svg {
-    width: 15px;
-    height: 15px;
+    width: 17px;
+    height: 17px;
   }
 
   .movement-slot-btn .radial-ability-name {
-    font-size: 0.45rem;
-    max-width: 38px;
+    font-size: 0.48rem;
+    max-width: 43px;
   }
 
   .movement-slot-0 {
-    right: 14px;
+    right: 8px;
     bottom: 4px;
   }
 
   .movement-slot-1 {
-    right: 14px;
-    bottom: 54px;
+    right: 8px;
+    bottom: 58px;
   }
 
   .radial-ability-icon {
@@ -12460,6 +12515,13 @@ button {
   bottom: 186px;
 }
 
+#game-screen.is-tablet-touch .hud-movement-mover {
+  right: 20px;
+  bottom: 128px;
+  height: 25px;
+  padding: 2px 6px 2px 6px;
+}
+
 #game-screen.is-tablet-touch .auto-attack-btn {
   right: 88px;
   bottom: 27px;
@@ -12518,13 +12580,13 @@ button {
 }
 
 #game-screen.is-tablet-touch .movement-slot-btn {
-  width: 48px;
-  height: 48px;
+  width: 54px;
+  height: 54px;
 }
 
 #game-screen.is-tablet-touch .movement-slot-0 {
   right: 24px;
-  bottom: 12px;
+  bottom: 6px;
 }
 
 #game-screen.is-tablet-touch .movement-slot-1 {
@@ -16437,11 +16499,13 @@ button {
 }
 
 #game-screen.is-left-handed .combat-cluster > *,
-#game-screen.is-left-handed .combat-thumb-group > * {
+#game-screen.is-left-handed .combat-thumb-group > *,
+#game-screen.is-left-handed .movement-thumb-group > * {
   transform: scaleX(-1);
 }
 
 #game-screen.is-left-handed .combat-thumb-group,
+#game-screen.is-left-handed .movement-thumb-group,
 #game-screen.is-left-handed .radial-spell-slots,
 #game-screen.is-left-handed .radial-movement-slots {
   transform: none;
