@@ -223,13 +223,11 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'supply_crates', x: 11.0, y: 7.5 }
   ],
   valenhold_hall: [
-    // North Indoor Grand Tavern Kitchen flanking prep shelves, pantry crates & counter wings!
+    // North Indoor Grand Tavern Kitchen flanking spice shelves & pantry crates (cleanly outside the checkered culinary terrace!)
     { kind: 'herb_shelf', x: 2.2, y: 1.8 },
-    { kind: 'supply_crates', x: 3.4, y: 2.2 },
-    { kind: 'bank_counter', x: 4.9, y: 3.2 },
-    { kind: 'bank_counter', x: 9.7, y: 3.2 },
-    { kind: 'herb_shelf', x: 11.4, y: 1.8 },
-    { kind: 'supply_crates', x: 12.8, y: 2.2 },
+    { kind: 'supply_crates', x: 3.5, y: 2.4 },
+    { kind: 'supply_crates', x: 11.4, y: 2.4 },
+    { kind: 'herb_shelf', x: 12.6, y: 1.8 },
     // South Tavern Dining Hall banquet tables & warm flickering braziers
     { kind: 'banquet_table', x: 3.4, y: 7.1 },
     { kind: 'banquet_table', x: 11.6, y: 7.1 },
