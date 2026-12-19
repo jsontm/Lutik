@@ -272,7 +272,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         armor: 'squire_hauberk'
       },
       actionBars: [
-        ['beginner_nimble_step', 'beginner_quick_patch', 'beginner_pebble_toss'],
+        ['beginner_quick_patch', 'beginner_pebble_toss', ''],
         ['', '', '']
       ]
     }),
@@ -293,7 +293,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         armor: 'scout_jerkin'
       },
       actionBars: [
-        ['beginner_nimble_step', 'beginner_quick_patch', 'beginner_pebble_toss'],
+        ['beginner_quick_patch', 'beginner_pebble_toss', ''],
         ['', '', '']
       ]
     }),
@@ -314,7 +314,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         armor: 'initiate_robe'
       },
       actionBars: [
-        ['beginner_nimble_step', 'beginner_quick_patch', 'beginner_pebble_toss'],
+        ['beginner_quick_patch', 'beginner_pebble_toss', ''],
         ['', '', '']
       ]
     }),
@@ -340,8 +340,8 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         bg_mut_bash_crushing: 1
       },
       actionBars: [
-        ['beginner_wild_swing', 'beginner_nimble_step', 'beginner_quick_patch'],
-        ['beginner_pebble_toss', '', '']
+        ['beginner_wild_swing', 'beginner_quick_patch', 'beginner_pebble_toss'],
+        ['', '', '']
       ]
     }),
 
@@ -370,9 +370,9 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         amulet: 'desert_nomad_amulet'
       },
       actionBars: [
-        ['knight_radiant_cleave', 'knight_aegis_strike', 'knight_shield_block'],
-        ['knight_sanctuary_mend', 'knight_mystic_taunt', 'beginner_wild_swing'],
-        ['knight_lance_flurry', 'knight_crushing_breaker', 'beginner_nimble_step']
+        ['knight_radiant_cleave', 'knight_aegis_strike', 'knight_mystic_taunt'],
+        ['knight_sanctuary_mend', 'knight_lance_flurry', 'knight_crushing_breaker'],
+        ['beginner_wild_swing', 'beginner_quick_patch', '']
       ]
     }),
     buildShowcaseHero({
@@ -398,8 +398,8 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         amulet: 'desert_nomad_amulet'
       },
       actionBars: [
-        ['ranger_piercing_shot', 'ranger_volley', 'ranger_dodge_roll'],
-        ['ranger_natures_mend', 'beginner_nimble_step', 'beginner_quick_patch']
+        ['ranger_piercing_shot', 'ranger_volley', 'ranger_natures_mend'],
+        ['beginner_quick_patch', 'beginner_pebble_toss', '']
       ]
     }),
     buildShowcaseHero({
@@ -425,8 +425,8 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         amulet: 'desert_nomad_amulet'
       },
       actionBars: [
-        ['wizard_arcane_bolt', 'wizard_frost_nova', 'wizard_blink'],
-        ['wizard_mana_barrier', 'beginner_nimble_step', 'beginner_quick_patch']
+        ['wizard_arcane_bolt', 'wizard_frost_nova', 'wizard_mana_barrier'],
+        ['beginner_quick_patch', 'beginner_pebble_toss', '']
       ]
     }),
 
@@ -456,10 +456,9 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         { templateId: 'bloodreaver_greataxe' }
       ],
       actionBars: [
-        ['knight_radiant_cleave', 'paladin_holy_smite', 'knight_shield_block'],
+        ['knight_radiant_cleave', 'paladin_holy_smite', 'knight_aegis_strike'],
         ['paladin_divine_aegis', 'paladin_aegis_consecration', 'knight_circle_of_protection'],
-        ['knight_aegis_strike', 'knight_war_cry', 'knight_mystic_taunt'],
-        ['knight_sanctuary_mend', 'beginner_nimble_step', 'beginner_wild_swing']
+        ['knight_war_cry', 'knight_mystic_taunt', 'knight_sanctuary_mend']
       ]
     }),
     buildShowcaseHero({
@@ -488,8 +487,7 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       actionBars: [
         ['berserker_crimson_rend', 'berserker_whirlwind', 'berserker_bloodlust'],
         ['knight_aegis_strike', 'knight_radiant_cleave', 'knight_war_cry'],
-        ['knight_mystic_taunt', 'knight_shield_block', 'knight_sanctuary_mend'],
-        ['knight_circle_of_protection', 'beginner_nimble_step', 'beginner_wild_swing']
+        ['knight_mystic_taunt', 'knight_sanctuary_mend', 'knight_circle_of_protection']
       ]
     }),
     buildShowcaseHero({
@@ -517,9 +515,9 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         { templateId: 'nightveil_recurve' }
       ],
       actionBars: [
-        ['sniper_deadeye_shot', 'ranger_volley', 'ranger_dodge_roll'],
-        ['sniper_marked_barrage', 'sniper_eagle_eye', 'ranger_shadowstep'],
-        ['ranger_piercing_shot', 'ranger_natures_mend', 'ranger_wind_haste']
+        ['sniper_deadeye_shot', 'ranger_volley', 'sniper_marked_barrage'],
+        ['sniper_eagle_eye', 'ranger_piercing_shot', 'ranger_natures_mend'],
+        ['ranger_wind_haste', 'beginner_quick_patch', '']
       ]
     }),
     buildShowcaseHero({
@@ -547,10 +545,9 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         { templateId: 'permafrost_orb_staff' }
       ],
       actionBars: [
-        ['pyro_inferno_meteor', 'wizard_starfall', 'wizard_blink'],
-        ['pyro_cinder_nova', 'pyro_flame_aura', 'wizard_frost_nova'],
-        ['wizard_arcane_bolt', 'wizard_mana_barrier', 'wizard_arcane_brilliance'],
-        ['wizard_mana_well', 'beginner_nimble_step', '']
+        ['pyro_inferno_meteor', 'wizard_starfall', 'pyro_cinder_nova'],
+        ['pyro_flame_aura', 'wizard_frost_nova', 'wizard_arcane_bolt'],
+        ['wizard_mana_barrier', 'wizard_arcane_brilliance', 'wizard_mana_well']
       ]
     })
   ];

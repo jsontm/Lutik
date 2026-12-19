@@ -31,6 +31,7 @@ import {
   getCollectionLogSummary,
   getConsumableQuantity,
   getCookingBurnChance,
+  getDefaultMovementSlots,
   getDefaultScrollSlots,
   FORGE_IMBUE_GOLD_COST,
   FORGE_REFORGE_GOLD_COST,
@@ -89,6 +90,7 @@ import {
   HISCORE_CATEGORIES,
   isBasicAttackUnlockedForPlayer,
   isDamageSkinUnlocked,
+  isMovementSlotSpell,
   isSpellBindableToMainAttack,
   isSpellUnlockedForPlayer,
   ITEM_TEMPLATES,
@@ -2580,8 +2582,14 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
   const activeBarIdx = Math.max(0, Math.min(bars.length - 1, player.activeActionBar ?? 0));
   const selBar = Math.max(0, Math.min(bars.length - 1, ctx.selectedActionBarIdx));
   const selSlot = Math.max(0, Math.min(2, ctx.selectedActionSlotIdx));
-  const selectingMain = Boolean(modalUiState.selectingMainAttackSlot);
-  const currentEntry = bars[selBar]?.[selSlot] ?? '';
+  const movementSlots: [string, string] = Array.isArray(player.movementSlots)
+    ? [player.movementSlots[0] ?? '', player.movementSlots[1] ?? '']
+    : getDefaultMovementSlots(player.classId, player.level, player.subClass, jobTier);
+  const selMoveSlot: 0 | 1 | null =
+    ctx.selectedMovementSlotIdx === 0 || ctx.selectedMovementSlotIdx === 1 ? ctx.selectedMovementSlotIdx : null;
+  const selectingMove = selMoveSlot !== null;
+  const selectingMain = !selectingMove && Boolean(modalUiState.selectingMainAttackSlot);
+  const currentEntry = selectingMove ? movementSlots[selMoveSlot] : bars[selBar]?.[selSlot] ?? '';
 
   const getSpellLockReason = (sp: SpellDef): string => {
     const tier = sp.jobTier ?? (sp.classId === 'beginner' ? 0 : sp.requiredSubClass ? 2 : 1);
@@ -2614,15 +2622,17 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
     tier === 0 ? 'Starter' : tier === 1 ? '1st Job' : '2nd Job';
 
   const getSpellKindTag = (sp: SpellDef): string =>
-    sp.isSpammable
-      ? '<span class="spell-role-tag tag-spam">SPAM</span>'
-      : sp.kind === 'party_buff'
-        ? '<span class="spell-role-tag tag-party">Party Buff</span>'
-        : sp.kind === 'aura_circle'
-          ? '<span class="spell-role-tag tag-circle">Ground Aura</span>'
-          : sp.kind === 'self_buff'
-            ? '<span class="spell-role-tag tag-self">Self Buff</span>'
-            : '';
+    isMovementSlotSpell(sp)
+      ? '<span class="spell-role-tag tag-move">Move Slot</span>'
+      : sp.isSpammable
+        ? '<span class="spell-role-tag tag-spam">SPAM</span>'
+        : sp.kind === 'party_buff'
+          ? '<span class="spell-role-tag tag-party">Party Buff</span>'
+          : sp.kind === 'aura_circle'
+            ? '<span class="spell-role-tag tag-circle">Ground Aura</span>'
+            : sp.kind === 'self_buff'
+              ? '<span class="spell-role-tag tag-self">Self Buff</span>'
+              : '';
 
   const getSpellSubTag = (sp: Pick<SpellDef, 'requiredSubClass'>): string =>
     sp.requiredSubClass
@@ -2677,12 +2687,11 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
     }
   ];
 
-  // Compact Single-Bar Sticky Dock: ONE slim bar-switcher strip + ONE 4-slot row ([MAIN, S1, S2, S3])
-  // Keeps 75%+ of mobile viewports wide open so bars NEVER cover the scrollable abilities below!
+  // Compact Single-Bar Sticky Dock: slim bar-switcher + [MAIN, S1, S2, S3] + dedicated right-side [M1, M2]
   const nextSwapSlot = (selSlot + 1) % 3;
   const barTabsHtml = bars
     .map((_, bIdx) => {
-      const isSelectedBar = bIdx === selBar;
+      const isSelectedBar = !selectingMove && bIdx === selBar;
       const isActiveBar = bIdx === activeBarIdx;
       const customLabel = (ctx.actionBarNames?.[bIdx] ?? '').trim();
       const tabLabel = customLabel ? `${bIdx + 1}·${customLabel}` : `Bar ${bIdx + 1}`;
@@ -2719,7 +2728,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
     .map((sIdx) => {
       const entryId = selBarEntries[sIdx] ?? '';
       const vis = getAbilityVisual(entryId);
-      const isSelected = !selectingMain && sIdx === selSlot;
+      const isSelected = !selectingMain && !selectingMove && sIdx === selSlot;
       const orbHtml = vis
         ? `<span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>`
         : `<span class="ab-editor-orb ab-editor-orb-empty">${SVG_ICONS.plus}</span>`;
@@ -2738,6 +2747,30 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
     })
     .join('');
 
+  const dockMoveSlotsHtml = [0, 1]
+    .map((mIdx) => {
+      const entryId = movementSlots[mIdx] ?? '';
+      const vis = getAbilityVisual(entryId);
+      const isSelected = selMoveSlot === mIdx;
+      const orbHtml = vis
+        ? `<span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>`
+        : `<span class="ab-editor-orb ab-editor-orb-empty">${SVG_ICONS.plus}</span>`;
+      return `
+        <button
+          type="button"
+          class="ab-dock-slot is-move-slot${isSelected ? ' selected' : ''}"
+          data-select-move-slot="${mIdx}"
+          title="Dedicated Right-Side Movement Slot ${mIdx + 1} (stays active across all bars!)"
+        >
+          ${orbHtml}
+          <span class="ab-dock-slot-meta">
+            <span class="ab-dock-slot-tag">M${mIdx + 1}</span>
+            <strong class="ab-dock-slot-name">${vis ? esc(vis.short) : 'Empty'}</strong>
+          </span>
+        </button>`;
+    })
+    .join('');
+
   const customSelName = (ctx.actionBarNames?.[selBar] ?? '').trim();
   const compactBarDockHtml = `
     <div class="ab-bars-sticky">
@@ -2750,22 +2783,24 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
         }
         <span class="ab-dock-tab-actions">
           ${
-            selBar !== activeBarIdx
+            !selectingMove && selBar !== activeBarIdx
               ? `<button type="button" class="ab-mini-btn" data-activate-bar="${selBar}">Use</button>`
               : ''
           }
           ${
-            !selectingMain
+            !selectingMain && !selectingMove
               ? `<button type="button" class="ab-mini-btn" id="btn-swap-action-slot" title="Swap Slot ${selSlot + 1} with Slot ${nextSwapSlot + 1}">⇄</button>`
               : ''
           }
           ${
-            !selectingMain && currentEntry
-              ? '<button type="button" class="ab-remove-btn" data-bind-entry="" title="Clear selected slot">Clear</button>'
-              : ''
+            selectingMove && currentEntry
+              ? `<button type="button" class="ab-remove-btn" data-clear-move-slot="${selMoveSlot}" title="Clear Movement Slot ${selMoveSlot + 1}">Clear</button>`
+              : !selectingMain && !selectingMove && currentEntry
+                ? '<button type="button" class="ab-remove-btn" data-bind-entry="" title="Clear selected slot">Clear</button>'
+                : ''
           }
           ${
-            bars.length > 1
+            !selectingMove && bars.length > 1
               ? `<button type="button" class="ab-remove-btn" data-remove-bar="${selBar}" title="Remove Bar ${selBar + 1}">✕</button>`
               : ''
           }
@@ -2774,6 +2809,10 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       <div class="ab-dock-slots-row">
         ${dockMainSlotHtml}
         ${dockBarSlotsHtml}
+      </div>
+      <div class="ab-dock-move-row" aria-label="Dedicated Right-Side Movement Slots">
+        <span class="ab-dock-move-label" title="Always stays to the right of Main Attack when swapping bars">MOVE</span>
+        ${dockMoveSlotsHtml}
       </div>
     </div>
   `;
@@ -2826,10 +2865,13 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       } else if (sp) {
         const unlocked = isSpellUnlockedForPlayer(player, sp);
         const vis = getAbilityVisual(sp.id)!;
-        const isBoundHere = currentEntry === sp.id;
+        const isBoundHere = !selectingMain && !selectingMove && currentEntry === sp.id;
         const canSetMain = isSpellBindableToMainAttack(sp);
+        const canSetMove = isMovementSlotSpell(sp);
         const isOnMain = activeMainId === sp.id;
-        borderColor = isOnMain ? '#4ade80' : vis.rim;
+        const moveSlotTarget: 0 | 1 = selMoveSlot ?? 0;
+        const isOnTargetMove = movementSlots[moveSlotTarget] === sp.id;
+        borderColor = isOnMain ? '#4ade80' : isOnTargetMove ? '#5eead4' : vis.rim;
         ariaLabel = sp.name;
         const cdText = sp.cooldownMs < 1000 ? `${(sp.cooldownMs / 1000).toFixed(2)}s` : `${(sp.cooldownMs / 1000).toFixed(1)}s`;
         html = `
@@ -2851,13 +2893,19 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
             ${
               unlocked
                 ? `${
+                    canSetMove
+                      ? `<button type="button" class="${selectingMove ? 'btn-primary' : 'btn-secondary'} btn-xs" data-tt-bind-move="${moveSlotTarget}:${sp.id}">
+                           ${isOnTargetMove ? `On Move ${moveSlotTarget + 1} ✓` : `Bind Move ${moveSlotTarget + 1}`}
+                         </button>`
+                      : ''
+                  }${
                     canSetMain
                       ? isOnMain
                         ? '<span class="skill-node-state state-active">ON MAIN ✓</span>'
                         : `<button type="button" class="btn-primary btn-xs" data-tt-set-basic="${sp.id}">Set as Main</button>`
                       : ''
                   }
-                   <button type="button" class="${canSetMain && selectingMain ? 'btn-secondary' : 'btn-primary'} btn-xs" data-tt-bind-entry="${sp.id}">
+                   <button type="button" class="${(canSetMain && selectingMain) || (canSetMove && selectingMove) ? 'btn-secondary' : 'btn-primary'} btn-xs" data-tt-bind-entry="${sp.id}">
                      ${isBoundHere ? `On Bar ${selBar + 1} · S${selSlot + 1} ✓` : `Bind Bar ${selBar + 1} · S${selSlot + 1}`}
                    </button>`
                 : `<span class="item-rarity-pill" style="color:#fca5a5;">${esc(getSpellLockReason(sp))}</span>`
@@ -2866,7 +2914,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       } else if (pot) {
         const qty = pot.itemId ? getPotionQuantity(player, pot.itemId) : 0;
         const tpl = pot.itemId ? ITEM_TEMPLATES[pot.itemId] : undefined;
-        const isBoundHere = currentEntry === pot.id;
+        const isBoundHere = !selectingMove && currentEntry === pot.id;
         borderColor = pot.rim;
         ariaLabel = pot.name;
         html = `
@@ -2909,8 +2957,20 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
               dismissEquipTooltip('spells');
             }
           });
+          tooltipEl.querySelector<HTMLButtonElement>('[data-tt-bind-move]')?.addEventListener('click', () => {
+            const raw = tooltipEl.querySelector<HTMLButtonElement>('[data-tt-bind-move]')?.dataset.ttBindMove ?? '';
+            const [idxStr, moveSpellId] = raw.split(':');
+            const mIdx = Number(idxStr) === 1 ? 1 : 0;
+            if (moveSpellId) {
+              const nextMove: [string, string] = [movementSlots[0], movementSlots[1]];
+              nextMove[mIdx] = moveSpellId;
+              ctx.send({ type: 'set_movement_slots', movementSlots: nextMove });
+              dismissEquipTooltip('spells');
+            }
+          });
           tooltipEl.querySelector<HTMLButtonElement>('[data-tt-bind-entry]')?.addEventListener('click', () => {
             modalUiState.selectingMainAttackSlot = false;
+            ctx.onSelectMovementSlot?.(null);
             const nextBars = bars.map((b) => [...b]);
             nextBars[selBar][selSlot] = entryId;
             ctx.send({
@@ -2960,12 +3020,14 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
             const unlocked = isSpellUnlockedForPlayer(player, sp);
             const vis = getAbilityVisual(sp.id)!;
             const isOnMain = activeMainId === sp.id;
+            const moveIdxBound = movementSlots.indexOf(sp.id);
             const isBoundHere = !selectingMain && currentEntry === sp.id;
             const isSel = modalUiState.activeEquipTooltipOwner === 'spells' && modalUiState.inspectedSpellEntryId === sp.id;
+            const dimmed = !unlocked || (selectingMove && !isMovementSlotSpell(sp));
             return `
               <button
                 type="button"
-                class="compact-orb-tile${isSel ? ' is-selected' : ''}${isBoundHere || isOnMain ? ' is-bound' : ''}${unlocked ? '' : ' is-dimmed'}"
+                class="compact-orb-tile${isSel ? ' is-selected' : ''}${isBoundHere || isOnMain || moveIdxBound !== -1 ? ' is-bound' : ''}${dimmed ? ' is-dimmed' : ''}"
                 data-inspect-spell="${sp.id}"
                 data-tt-anchor="1"
                 data-tt-owner="spells"
@@ -2974,13 +3036,17 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
                 ${
                   isOnMain
                     ? '<span class="compact-orb-main-tag">MAIN</span>'
-                    : sp.isSpammable
-                      ? '<span class="compact-orb-main-tag" style="background:#0369a1;color:#e0f2fe;">SPAM</span>'
-                      : ''
+                    : moveIdxBound !== -1
+                      ? `<span class="compact-orb-main-tag" style="background:#0f766e;color:#ccfbf1;">M${moveIdxBound + 1}</span>`
+                      : isMovementSlotSpell(sp)
+                        ? '<span class="compact-orb-main-tag" style="background:#115e59;color:#99f6e4;">MOVE</span>'
+                        : sp.isSpammable
+                          ? '<span class="compact-orb-main-tag" style="background:#0369a1;color:#e0f2fe;">SPAM</span>'
+                          : ''
                 }
                 <span class="ab-editor-orb compact-orb-sm" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
                 <span class="compact-orb-label">${esc(vis.short)}</span>
-                <span class="compact-orb-sub">${isOnMain ? 'Main' : unlocked ? `${sp.mpCost}m` : `Lv${sp.unlockLevel}`}</span>
+                <span class="compact-orb-sub">${isOnMain ? 'Main' : moveIdxBound !== -1 ? `Move ${moveIdxBound + 1}` : unlocked ? `${sp.mpCost}m` : `Lv${sp.unlockLevel}`}</span>
               </button>`;
           })
           .join('');
@@ -3001,7 +3067,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
     const compactPotTiles = bindableConsumables
       .map((pot) => {
         const qty = pot.itemId ? getPotionQuantity(player, pot.itemId) : 0;
-        const isBoundHere = !selectingMain && currentEntry === pot.id;
+        const isBoundHere = !selectingMain && !selectingMove && currentEntry === pot.id;
         const isSel = modalUiState.activeEquipTooltipOwner === 'spells' && modalUiState.inspectedSpellEntryId === pot.id;
         return `
           <button
@@ -3024,9 +3090,11 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       ${compactBarDockHtml}
       <div class="compact-inspector-hint">
         ${
-          selectingMain
-            ? `Editing <strong>MAIN BUTTON</strong> (${esc(activeMainName)}) — tap any Main Attack or offensive ability below to swap.`
-            : `Editing <strong>Bar ${selBar + 1} · Slot ${selSlot + 1}</strong> — tap any orb to inspect, set as Main, or bind.`
+          selectingMove
+            ? `Editing <strong>MOVE SLOT ${selMoveSlot + 1}</strong> (always right of Main!) — tap any teal <strong>MOVE</strong> ability below to bind.`
+            : selectingMain
+              ? `Editing <strong>MAIN BUTTON</strong> (${esc(activeMainName)}) — tap any Main Attack or offensive ability below to swap.`
+              : `Editing <strong>Bar ${selBar + 1} · Slot ${selSlot + 1}</strong> — tap any orb to inspect, set as Main, or bind.`
         }
       </div>
       ${compactJobSectionsHtml}
@@ -3098,28 +3166,40 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
           .map((sp) => {
             const unlocked = isSpellUnlockedForPlayer(player, sp);
             const vis = getAbilityVisual(sp.id)!;
-            const isBoundHere = !selectingMain && currentEntry === sp.id;
+            const isBoundHere = !selectingMain && !selectingMove && currentEntry === sp.id;
             const isOnMain = activeMainId === sp.id;
             const canSetMain = isSpellBindableToMainAttack(sp);
+            const canSetMove = isMovementSlotSpell(sp);
+            const moveIdxBound = movementSlots.indexOf(sp.id);
+            const targetMoveIdx: 0 | 1 = selMoveSlot ?? 0;
+            const isOnSelectedMove = selectingMove && movementSlots[selMoveSlot] === sp.id;
             const boundElsewhere = !isBoundHere && bars.some((b) => b.includes(sp.id));
             const cdText = sp.cooldownMs < 1000 ? `${(sp.cooldownMs / 1000).toFixed(2)}s` : `${(sp.cooldownMs / 1000).toFixed(1)}s`;
             const badgeText = !unlocked
               ? getSpellLockReason(sp)
               : isOnMain
                 ? 'On Main Button ✓'
-                : isBoundHere
-                  ? 'Bound Here'
-                  : boundElsewhere
-                    ? 'Bound'
-                    : `${sp.mpCost} MP • ${cdText}`;
-            const mainClickAttr = selectingMain && canSetMain ? `data-set-basic-attack="${sp.id}"` : `data-bind-entry="${sp.id}"`;
+                : moveIdxBound !== -1
+                  ? `On Move ${moveIdxBound + 1} ✓`
+                  : isBoundHere
+                    ? 'Bound Here'
+                    : boundElsewhere
+                      ? 'Bound'
+                      : `${sp.mpCost} MP • ${cdText}`;
+            const mainClickAttr =
+              selectingMove && canSetMove
+                ? `data-bind-move-entry="${selMoveSlot}:${sp.id}"`
+                : selectingMain && canSetMain
+                  ? `data-set-basic-attack="${sp.id}"`
+                  : `data-bind-entry="${sp.id}"`;
+            const cardDisabled = !unlocked || (selectingMove && !canSetMove);
             return `
               <div class="ab-palette-card-wrap">
                 <button
                   type="button"
-                  class="ab-palette-card${isBoundHere || (selectingMain && isOnMain) ? ' bound-here' : ''}${unlocked ? '' : ' locked'}"
+                  class="ab-palette-card${isBoundHere || isOnSelectedMove || (selectingMain && isOnMain) ? ' bound-here' : ''}${cardDisabled ? ' locked' : ''}"
                   ${mainClickAttr}
-                  ${unlocked ? '' : 'disabled'}
+                  ${cardDisabled ? 'disabled' : ''}
                 >
                   <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
                   <span class="ab-palette-body">
@@ -3131,9 +3211,11 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
                   </span>
                 </button>
                 ${
-                  unlocked && canSetMain
-                    ? `<button type="button" class="ab-set-main-mini${isOnMain ? ' is-active' : ''}" data-set-basic-attack="${sp.id}" ${isOnMain ? 'disabled' : ''}>${isOnMain ? 'Main ✓' : 'Set Main'}</button>`
-                    : ''
+                  unlocked && canSetMove
+                    ? `<button type="button" class="ab-set-main-mini${movementSlots[targetMoveIdx] === sp.id ? ' is-active' : ''}" data-bind-move-entry="${targetMoveIdx}:${sp.id}" ${movementSlots[targetMoveIdx] === sp.id ? 'disabled' : ''}>${movementSlots[targetMoveIdx] === sp.id ? `M${targetMoveIdx + 1} ✓` : `Set M${targetMoveIdx + 1}`}</button>`
+                    : unlocked && canSetMain
+                      ? `<button type="button" class="ab-set-main-mini${isOnMain ? ' is-active' : ''}" data-set-basic-attack="${sp.id}" ${isOnMain ? 'disabled' : ''}>${isOnMain ? 'Main ✓' : 'Set Main'}</button>`
+                      : ''
                 }
               </div>
             `;
@@ -3157,7 +3239,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       .map((pot) => {
         const qty = pot.itemId ? getPotionQuantity(player, pot.itemId) : 0;
         const tpl = pot.itemId ? ITEM_TEMPLATES[pot.itemId] : undefined;
-        const isBoundHere = !selectingMain && currentEntry === pot.id;
+        const isBoundHere = !selectingMain && !selectingMove && currentEntry === pot.id;
         return `
           <button
             type="button"
@@ -3184,9 +3266,11 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
         <div class="ab-palette-header">
           <h3 class="section-heading">
             ${
-              selectingMain
-                ? `Set Main Attack Button (Active: ${esc(activeMainName)} • ${getBasicTierLabel(equippedBasic.jobTier)})`
-                : `Bind to Bar ${selBar + 1} · Slot ${selSlot + 1}`
+              selectingMove
+                ? `Bind Dedicated Right-Side Movement Slot M${selMoveSlot + 1} (Always Active Across Bars)`
+                : selectingMain
+                  ? `Set Main Attack Button (Active: ${esc(activeMainName)} • ${getBasicTierLabel(equippedBasic.jobTier)})`
+                  : `Bind to Bar ${selBar + 1} · Slot ${selSlot + 1}`
             }
           </h3>
           <div style="display:flex; gap:6px; align-items:center;">
@@ -3233,6 +3317,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelector<HTMLButtonElement>('[data-select-main-slot]')?.addEventListener('click', () => {
     modalUiState.selectingMainAttackSlot = true;
+    ctx.onSelectMovementSlot?.(null);
     dismissEquipTooltip('spells');
     renderSpells(container, ctx);
   });
@@ -3242,6 +3327,37 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       modalUiState.selectingMainAttackSlot = false;
       const [b, s] = btn.dataset.selectSlot!.split(':').map(Number);
       ctx.onSelectActionSlot(b, s);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-select-move-slot]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modalUiState.selectingMainAttackSlot = false;
+      dismissEquipTooltip('spells');
+      const mIdx = Number(btn.dataset.selectMoveSlot) === 1 ? 1 : 0;
+      ctx.onSelectMovementSlot?.(mIdx);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-clear-move-slot]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mIdx = Number(btn.dataset.clearMoveSlot) === 1 ? 1 : 0;
+      const nextMove: [string, string] = [movementSlots[0], movementSlots[1]];
+      nextMove[mIdx] = '';
+      ctx.send({ type: 'set_movement_slots', movementSlots: nextMove });
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-bind-move-entry]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const raw = btn.dataset.bindMoveEntry ?? '';
+      const [idxStr, spellId] = raw.split(':');
+      const mIdx = Number(idxStr) === 1 ? 1 : 0;
+      if (spellId) {
+        const nextMove: [string, string] = [movementSlots[0], movementSlots[1]];
+        nextMove[mIdx] = spellId;
+        ctx.send({ type: 'set_movement_slots', movementSlots: nextMove });
+      }
     });
   });
 
@@ -3287,6 +3403,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
   container.querySelectorAll<HTMLButtonElement>('[data-bind-entry]').forEach((btn) => {
     btn.addEventListener('click', () => {
       modalUiState.selectingMainAttackSlot = false;
+      ctx.onSelectMovementSlot?.(null);
       const entryId = btn.dataset.bindEntry ?? '';
       const nextBars = bars.map((b) => [...b]);
       nextBars[selBar][selSlot] = entryId;

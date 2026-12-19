@@ -1041,12 +1041,41 @@ export function isAimableAttackSpell(spell: SpellDef | undefined | null): boolea
 }
 
 /**
- * Returns true for directional movement/dodge abilities (Arcane Blink, Dodge Roll)
- * that can be drag-aimed in any 360-degree direction independent of movement stick.
+ * Returns true for directional movement/dodge abilities (Step, Roll, Arcane Blink)
+ * that can be drag-aimed in any 360-degree direction with variable pull distance.
  */
 export function isAimableMovementSpell(spell: SpellDef | undefined | null): boolean {
   if (!spell) return false;
   return spell.kind === 'blink' || spell.kind === 'dodge_roll';
+}
+
+/**
+ * Returns true for dedicated mobility & quick-evasion abilities eligible for the
+ * permanent right-side Movement Slots (never swapped when cycling Action Bars).
+ */
+export function isMovementSlotSpell(spell: SpellDef | undefined | null): boolean {
+  if (!spell) return false;
+  return (
+    spell.kind === 'dodge_roll' ||
+    spell.kind === 'blink' ||
+    spell.kind === 'dash_buff' ||
+    spell.kind === 'block' ||
+    spell.id === 'ranger_wind_haste' ||
+    spell.id === 'warden_shadow_veil' ||
+    spell.id === 'wizard_mana_barrier'
+  );
+}
+
+/** Minimum pull-to-aim distance ratio for movement abilities (32% = crisp micro-hop). */
+export const MOVEMENT_PULL_MIN_RATIO = 0.32;
+
+/**
+ * Clamps an optional movement pull-distance ratio into [MOVEMENT_PULL_MIN_RATIO, 1.0].
+ * Quick-taps omit the ratio and default to 1.0 (full dodge distance).
+ */
+export function clampMovementDistanceRatio(rawRatio: unknown): number {
+  if (typeof rawRatio !== 'number' || !Number.isFinite(rawRatio)) return 1;
+  return Math.max(MOVEMENT_PULL_MIN_RATIO, Math.min(1, rawRatio));
 }
 
 /**

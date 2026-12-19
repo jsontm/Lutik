@@ -1,4 +1,5 @@
 import {
+  clampMovementDistanceRatio,
   CLASS_DEFS,
   computePlayerStats,
   DAMAGE_SKINS,
@@ -16,6 +17,7 @@ import {
   getSkillRank,
   getZoneSignpostTheme,
   hasQuestUnlock,
+  isAimableMovementSpell,
   ZONE_METADATA,
   isBoxWalkable,
   meetsLootRarityFilter,
@@ -759,6 +761,7 @@ export class WorldRenderer {
     aimX: number;
     aimY: number;
     canceling: boolean;
+    distanceRatio: number;
   } | null = null;
   private localFacing: 'left' | 'right' | null = null;
   private facingCandidateId: string | null = null;
@@ -937,14 +940,16 @@ export class WorldRenderer {
     return this.attackAimActive;
   }
 
-  setSpellAimPreview(spellId: string, aimX: number, aimY: number, canceling = false): void {
+  setSpellAimPreview(spellId: string, aimX: number, aimY: number, canceling = false, distanceRatio = 1): void {
     const mag = Math.hypot(aimX, aimY);
     if (mag < 0.05) return;
+    const sp = SPELLS[spellId];
     this.spellAimPreview = {
       spellId,
       aimX: aimX / mag,
       aimY: aimY / mag,
-      canceling
+      canceling,
+      distanceRatio: isAimableMovementSpell(sp) ? clampMovementDistanceRatio(distanceRatio) : 1
     };
   }
 
@@ -5769,14 +5774,16 @@ export class WorldRenderer {
               ctx.rotate(ang);
 
               if (spell.kind === 'blink') {
-                // Wall-safe Arcane Blink teleport destination preview matching server raymarch!
-                const maxDist = spell.dashDistance ?? spell.range ?? 3.8;
-                let landingTiles = maxDist;
-                if (this.map) {
+                // Wall-safe Arcane Blink teleport destination preview matching server raymarch & variable pull distance!
+                const blinkRank = this.self ? getSkillRank(this.self, 'wz_blink_mastery') : 0;
+                const fullDist = (spell.dashDistance ?? spell.range ?? 3.8) + blinkRank * 0.3;
+                const pullDist = fullDist * activeSpellPreview.distanceRatio;
+                const sampleBlinkDist = (distCap: number): number => {
+                  if (!this.map) return distCap;
                   let bestDist = 0;
                   const samples = 20;
                   for (let i = 1; i <= samples; i++) {
-                    const d = (maxDist * i) / samples;
+                    const d = (distCap * i) / samples;
                     const cx = vp.x + activeSpellPreview.aimX * d;
                     const cy = vp.y + activeSpellPreview.aimY * d;
                     const ix = Math.floor(cx + 0.5);
@@ -5788,9 +5795,30 @@ export class WorldRenderer {
                       bestDist = d;
                     }
                   }
-                  landingTiles = bestDist;
-                }
+                  return bestDist;
+                };
+                const landingTiles = sampleBlinkDist(pullDist);
+                const maxLandingTiles = activeSpellPreview.distanceRatio < 0.96 ? sampleBlinkDist(fullDist) : landingTiles;
                 const landingPx = landingTiles * ts;
+                const maxLandingPx = maxLandingTiles * ts;
+
+                // Subtle max-reach guide tick when aiming a shorter pull
+                if (maxLandingPx > landingPx + ts * 0.25) {
+                  ctx.save();
+                  ctx.globalAlpha = 0.28;
+                  ctx.strokeStyle = strokeBright;
+                  ctx.lineWidth = 1.4;
+                  ctx.setLineDash([4, 6]);
+                  ctx.beginPath();
+                  ctx.moveTo(landingPx + ts * 0.42, 0);
+                  ctx.lineTo(maxLandingPx, 0);
+                  ctx.stroke();
+                  ctx.setLineDash([]);
+                  ctx.beginPath();
+                  ctx.arc(maxLandingPx, 0, ts * 0.22, -Math.PI * 0.42, Math.PI * 0.42);
+                  ctx.stroke();
+                  ctx.restore();
+                }
 
                 // Glowing teleport ray
                 ctx.strokeStyle = strokeBright;
@@ -5833,34 +5861,67 @@ export class WorldRenderer {
                 ctx.arc(landingPx, 0, 4, 0, Math.PI * 2);
                 ctx.fill();
               } else if (spell.kind === 'dodge_roll') {
-                // Ranger Dodge Roll directional dash path with motion speed chevrons + landing ring!
-                const dashTiles = spell.dashDistance ?? spell.range ?? 3.2;
-                let endDx = activeSpellPreview.aimX * dashTiles;
-                let endDy = activeSpellPreview.aimY * dashTiles;
-                if (this.map) {
-                  let simX = vp.x;
-                  let simY = vp.y;
-                  const steps = 8;
-                  const stepSec = 0.24 / steps;
-                  const speed = dashTiles / 0.24;
-                  for (let i = 0; i < steps; i++) {
-                    const next = moveContinuous(
-                      this.map,
-                      simX,
-                      simY,
-                      activeSpellPreview.aimX,
-                      activeSpellPreview.aimY,
-                      stepSec,
-                      speed
-                    );
-                    simX = next.x;
-                    simY = next.y;
+                // Step / Dodge Roll directional dash path scaled smoothly by pull distanceRatio!
+                const isRangerRoll = spell.id === 'ranger_dodge_roll';
+                const isBeginnerStep = spell.id === 'beginner_nimble_step';
+                const rollRank = this.self
+                  ? isRangerRoll
+                    ? getSkillRank(this.self, 'rg_roll_mastery')
+                    : isBeginnerStep
+                      ? getSkillRank(this.self, 'bg_step_mastery')
+                      : 0
+                  : 0;
+                const fullDashTiles = (spell.dashDistance ?? spell.range ?? 3.2) + rollRank * (isRangerRoll ? 0.3 : 0.25);
+                const dashTiles = fullDashTiles * activeSpellPreview.distanceRatio;
+                const baseSec = isRangerRoll ? 0.24 : 0.21;
+                const simDashEnd = (distTiles: number, durSec: number): number => {
+                  let endDx = activeSpellPreview.aimX * distTiles;
+                  let endDy = activeSpellPreview.aimY * distTiles;
+                  if (this.map) {
+                    let simX = vp.x;
+                    let simY = vp.y;
+                    const steps = 8;
+                    const stepSec = durSec / steps;
+                    const speed = distTiles / durSec;
+                    for (let i = 0; i < steps; i++) {
+                      const next = moveContinuous(
+                        this.map,
+                        simX,
+                        simY,
+                        activeSpellPreview.aimX,
+                        activeSpellPreview.aimY,
+                        stepSec,
+                        speed
+                      );
+                      simX = next.x;
+                      simY = next.y;
+                    }
+                    endDx = simX - vp.x;
+                    endDy = simY - vp.y;
                   }
-                  endDx = simX - vp.x;
-                  endDy = simY - vp.y;
-                }
-                const dashPx = Math.max(ts * 0.45, Math.hypot(endDx, endDy) * ts);
+                  return Math.max(ts * 0.45, Math.hypot(endDx, endDy) * ts);
+                };
+                const dashPx = simDashEnd(dashTiles, baseSec * (0.55 + 0.45 * activeSpellPreview.distanceRatio));
+                const maxDashPx = activeSpellPreview.distanceRatio < 0.96 ? simDashEnd(fullDashTiles, baseSec) : dashPx;
                 const halfLane = ts * 0.22;
+
+                // Subtle max-reach guide tick when pulling a short micro-hop
+                if (maxDashPx > dashPx + ts * 0.25) {
+                  ctx.save();
+                  ctx.globalAlpha = 0.26;
+                  ctx.strokeStyle = strokeBright;
+                  ctx.lineWidth = 1.4;
+                  ctx.setLineDash([4, 6]);
+                  ctx.beginPath();
+                  ctx.moveTo(dashPx + ts * 0.34, 0);
+                  ctx.lineTo(maxDashPx, 0);
+                  ctx.stroke();
+                  ctx.setLineDash([]);
+                  ctx.beginPath();
+                  ctx.arc(maxDashPx, 0, ts * 0.2, -Math.PI * 0.4, Math.PI * 0.4);
+                  ctx.stroke();
+                  ctx.restore();
+                }
 
                 // Soft glowing dash lane
                 const grad = ctx.createLinearGradient(ts * 0.25, 0, dashPx, 0);
@@ -5885,13 +5946,14 @@ export class WorldRenderer {
                 ctx.stroke();
                 ctx.setLineDash([]);
 
-                // 3 crisp forward speed chevrons along the roll path
+                // Crisp forward speed chevrons along the pull path (adapts to short/full hop)
                 ctx.strokeStyle = strokeBright;
                 ctx.lineWidth = 2.2;
                 ctx.lineCap = 'round';
                 ctx.lineJoin = 'round';
-                for (let i = 1; i <= 3; i++) {
-                  const cx = ts * 0.25 + ((dashPx - ts * 0.45) * i) / 3.4;
+                const chevCount = dashPx < ts * 1.45 ? 1 : dashPx < ts * 2.25 ? 2 : 3;
+                for (let i = 1; i <= chevCount; i++) {
+                  const cx = ts * 0.28 + ((dashPx - ts * 0.5) * i) / (chevCount + 0.45);
                   ctx.beginPath();
                   ctx.moveTo(cx - 5, -6);
                   ctx.lineTo(cx + 3, 0);

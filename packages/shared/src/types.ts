@@ -651,6 +651,7 @@ export interface PlayerState {
   basicAttackId?: string; // equipped Main Attack (auto-attack) ability ID (Starter -> 1st Job -> 2nd Job)
   actionBars?: string[][]; // configurable 3-slot action bars (default 2; slots hold spell ID, 'item:<templateId>', or '')
   activeActionBar?: number; // 0-based active index into actionBars
+  movementSlots?: [string, string]; // 2 dedicated right-side Movement/Dodge slots (stay fixed across action bar swaps!)
   quickConsumables?: [string, string]; // [Q slot templateId, E slot templateId], defaults to ['health_potion', 'mana_potion']
   quests?: Record<string, QuestProgressRecord>; // compact per-quest progress map (unstarted quests omitted -> 0 bytes)
   pinnedQuestId?: string | null; // active quest pinned to the HUD mini-tracker
@@ -1690,7 +1691,7 @@ export type ClientMessage =
   | { type: 'target'; monsterId: string | null; hold?: boolean }
   | { type: 'attack_aim'; aimX: number; aimY: number; active: boolean }
   | { type: 'attack_release' }
-  | { type: 'cast_spell'; spellId: string; aimX?: number; aimY?: number }
+  | { type: 'cast_spell'; spellId: string; aimX?: number; aimY?: number; distanceRatio?: number }
   | { type: 'use_item'; itemId: string }
   | { type: 'equip_item'; itemId: string }
   | { type: 'unequip_slot'; slot: EquipSlot }
@@ -1717,6 +1718,7 @@ export type ClientMessage =
   | { type: 'set_basic_attack'; attackId: string }
   | { type: 'set_action_bars'; actionBars: string[][]; activeActionBar?: number }
   | { type: 'set_active_action_bar'; index: number }
+  | { type: 'set_movement_slots'; movementSlots: [string, string] }
   | { type: 'set_quick_consumables'; slots: [string, string] }
   | { type: 'allocate_ap'; stat: CoreStatKey; amount?: number }
   | { type: 'auto_allocate_ap' }

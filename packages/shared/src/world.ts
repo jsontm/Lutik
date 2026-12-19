@@ -105,8 +105,10 @@ import { findPath, type GridPoint } from './pathfinding.js';
 import {
   createNewPlayer,
   generateId,
+  getDefaultMovementSlots,
   isSpellBoundOnAnyBar,
   isValidActionBarSlot,
+  isValidMovementSlot,
   MAX_ACTION_BARS,
   normalizeActionBars,
   sanitizeName,
@@ -211,6 +213,7 @@ import {
 } from './slayer.js';
 import {
   BASIC_ATTACKS,
+  clampMovementDistanceRatio,
   getDefaultBasicAttackId,
   getEquippedBasicAttack,
   getEquippedMainSpell,
@@ -1481,7 +1484,7 @@ export class GameWorld {
         this.handleAttackRelease(sp, nowMs);
         return;
       case 'cast_spell':
-        this.handleCastSpell(sp, msg.spellId, nowMs, msg.aimX, msg.aimY);
+        this.handleCastSpell(sp, msg.spellId, nowMs, msg.aimX, msg.aimY, msg.distanceRatio);
         return;
       case 'use_item':
         this.handleUseItem(sp, msg.itemId, nowMs);
@@ -1647,6 +1650,9 @@ export class GameWorld {
         return;
       case 'set_active_action_bar':
         this.handleSetActiveActionBar(sp, msg.index);
+        return;
+      case 'set_movement_slots':
+        this.handleSetMovementSlots(sp, msg.movementSlots);
         return;
       case 'set_quick_consumables':
         this.handleSetQuickConsumables(sp, msg.slots, nowMs);
@@ -2308,7 +2314,8 @@ export class GameWorld {
     spellId: string,
     nowMs: number,
     explicitAimX?: number,
-    explicitAimY?: number
+    explicitAimY?: number,
+    rawDistanceRatio?: number
   ): void {
     if (this.blockAttackIfMounted(sp, nowMs)) {
       return;
@@ -2452,7 +2459,8 @@ export class GameWorld {
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, blinkRank, 0.06);
       this.cancelCombatActionForMobility(sp);
-      const maxDist = (spell.dashDistance ?? 3.8) + blinkRank * 0.3;
+      const moveDistanceRatio = clampMovementDistanceRatio(rawDistanceRatio);
+      const maxDist = ((spell.dashDistance ?? 3.8) + blinkRank * 0.3) * moveDistanceRatio;
       const startX = sp.state.x;
       const startY = sp.state.y;
       let bestX = startX;
@@ -2546,8 +2554,11 @@ export class GameWorld {
       this.cancelCombatActionForMobility(sp);
       const startX = sp.state.x;
       const startY = sp.state.y;
-      const dist = (spell.dashDistance ?? 3.2) + rollRank * (isRangerRoll ? 0.3 : 0.25);
-      const dashDurationMs = isRangerRoll ? 240 : 210;
+      const moveDistanceRatio = clampMovementDistanceRatio(rawDistanceRatio);
+      const fullDist = (spell.dashDistance ?? 3.2) + rollRank * (isRangerRoll ? 0.3 : 0.25);
+      const dist = fullDist * moveDistanceRatio;
+      const baseDashDurationMs = isRangerRoll ? 240 : 210;
+      const dashDurationMs = Math.round(baseDashDurationMs * (0.55 + 0.45 * moveDistanceRatio));
       sp.dashVx = aimX;
       sp.dashVy = aimY;
       sp.dashSpeed = dist / (dashDurationMs / 1000);
@@ -2563,8 +2574,8 @@ export class GameWorld {
         kind: 'dodge',
         fromX: startX,
         fromY: startY,
-        toX: startX + aimX * 1.4,
-        toY: startY + aimY * 1.4,
+        toX: startX + aimX * Math.min(1.4, dist),
+        toY: startY + aimY * Math.min(1.4, dist),
         text: isRangerRoll ? 'ROLL!' : 'STEP!',
         color: spell.color,
         timestamp: nowMs
@@ -6103,6 +6114,10 @@ export class GameWorld {
     bars[1] = [bar2Candidates[0] ?? '', bar2Candidates[1] ?? '', bar2Candidates[2] ?? ''];
     sp.state.actionBars = bars;
     sp.state.activeActionBar = 0;
+    const prevMove = sp.state.movementSlots;
+    if (!prevMove || (!prevMove[1] && (!prevMove[0] || prevMove[0] === 'beginner_nimble_step'))) {
+      sp.state.movementSlots = getDefaultMovementSlots(cls.id, sp.state.level, sp.state.subClass, 1);
+    }
     syncEquippedFromActiveBar(sp.state);
 
     this.recomputeVitals(sp.state, nowMs);
@@ -8710,6 +8725,20 @@ export class GameWorld {
     const nextIdx = ((Math.floor(index) % bars.length) + bars.length) % bars.length;
     sp.state.activeActionBar = nextIdx;
     syncEquippedFromActiveBar(sp.state);
+    sp.dirtySave = true;
+    this.sendZoneSnapshotToPlayer(sp, Date.now());
+  }
+
+  private handleSetMovementSlots(sp: ServerPlayer, rawSlots: [string, string]): void {
+    if (!Array.isArray(rawSlots)) return;
+    const jobTier = getPlayerJobTier(sp.state);
+    const s0 = isValidMovementSlot(rawSlots[0], sp.state.classId, sp.state.level, sp.state.subClass, jobTier)
+      ? rawSlots[0]
+      : '';
+    const s1 = isValidMovementSlot(rawSlots[1], sp.state.classId, sp.state.level, sp.state.subClass, jobTier)
+      ? rawSlots[1]
+      : '';
+    sp.state.movementSlots = [s0, s1];
     sp.dirtySave = true;
     this.sendZoneSnapshotToPlayer(sp, Date.now());
   }
@@ -17919,7 +17948,7 @@ export class GameWorld {
     const ranks = Object.entries(s.skillRanks ?? {})
       .map(([k, v]) => `${k}=${v}`)
       .join(',');
-    const bars = (s.actionBars ?? []).map((b) => b.join(',')).join(';');
+    const bars = `${(s.actionBars ?? []).map((b) => b.join(',')).join(';')}|${(s.movementSlots ?? []).join(',')}`;
     const slayer = `${s.slayerPoints ?? 0}:${s.slayerStreak ?? 0}:${s.slayerTask?.monsterTemplateId ?? ''}:${s.slayerTask?.killed ?? 0}/${s.slayerTask?.required ?? 0}:${(s.slayerBlockedMonsters ?? []).join(',')}:${(s.slayerUnlocks ?? []).join(',')}`;
     const unlocks = [
       (s.discoveredZones ?? []).join(','),
@@ -18090,6 +18119,7 @@ export class GameWorld {
       if (sameProgress) {
         delete partial.skillRanks;
         delete partial.actionBars;
+        delete partial.movementSlots;
         delete partial.discoveredZones;
         delete partial.slayerTask;
         delete partial.slayerBlockedMonsters;

@@ -11,6 +11,7 @@ import {
   getActiveSpellMutatorId,
   getClaimableDailyBountyCount,
   getConsumableQuantity,
+  getDefaultMovementSlots,
   getEquippedBasicAttack,
   getEquippedMainSpell,
   getMonsterAggroBadge,
@@ -36,6 +37,7 @@ import {
   MAX_INVENTORY_SIZE,
   MONSTER_TEMPLATES,
   MOUNT_DEFS,
+  MOVEMENT_PULL_MIN_RATIO,
   normalizeCombatFeelTuning,
   QUEST_DEFINITIONS,
   skillXpForNext,
@@ -2405,6 +2407,7 @@ readyCheckBanner.addEventListener('click', (ev) => {
   network.send({ type: 'party_ready_check_respond', ready: btn.dataset.rcRespond === '1' });
 });
 const spellSlotsContainer = document.getElementById('spell-slots')!;
+const movementSlotsContainer = document.getElementById('movement-slots')!;
 const btnMenuToggle = document.getElementById('btn-menu-toggle') as HTMLButtonElement;
 const menuToggleIcon = document.getElementById('menu-toggle-icon')!;
 const menuDock = document.getElementById('menu-dock')!;
@@ -2865,6 +2868,7 @@ interface BufferedSpellEntry {
   entryId: string;
   aimX?: number;
   aimY?: number;
+  distanceRatio?: number;
   expiresAt: number;
 }
 let bufferedSpell: BufferedSpellEntry | null = null;
@@ -2960,7 +2964,7 @@ function stepAutoApproachAndBuffer(): void {
         const queued = bufferedSpell;
         bufferedSpell = null;
         if (typeof queued.aimX === 'number' && typeof queued.aimY === 'number') {
-          triggerSpell(queued.entryId, queued.aimX, queued.aimY);
+          triggerSpell(queued.entryId, queued.aimX, queued.aimY, queued.distanceRatio);
         } else {
           triggerActionEntry(queued.entryId);
         }
@@ -3139,6 +3143,7 @@ let menuDockCustomPos: { x: number; y: number } | null = null;
 let selectedForgeItemId: string | null = null;
 let selectedActionBarIdx = 0;
 let selectedActionSlotIdx = 0;
+let selectedMovementSlotIdx: number | null = null;
 let selectedQuestId: string | null = null;
 let questsTab: 'quests' | 'bounties' = 'quests';
 let questFilter: QuestFilterMode = 'all';
@@ -3193,6 +3198,7 @@ const buffMaxDurationMs = new Map<string, number>();
 let lastInviteBannerSig = '';
 let lastModalRenderSig = '';
 let lastSpellBarSig = '';
+let lastMovementSlotsSig = '';
 let lastRenderedBarIdx = -1;
 
 function getNpcSpriteUrl(spriteKey: string): string | null {
@@ -3204,13 +3210,15 @@ function getNpcSpriteUrl(spriteKey: string): string | null {
   npcSpriteUrlCache.set(spriteKey, url);
   return url;
 }
-const spellSlotRefs: Array<{
+type RadialSlotRef = {
   entryId: string;
   btn: HTMLButtonElement;
   cd: HTMLSpanElement;
   costBadge: HTMLSpanElement | null;
   wasOnCooldown: boolean;
-}> = [];
+};
+const spellSlotRefs: RadialSlotRef[] = [];
+const movementSlotRefs: RadialSlotRef[] = [];
 
 const IS_LOCAL_PLAYTEST_MODE = import.meta.env.VITE_PLAYTEST_MODE === '1';
 type LocalPlaytestModule = typeof import('./localPlaytest');
@@ -3762,9 +3770,11 @@ async function returnToCharacterSelect(): Promise<void> {
   currentMap = null;
   currentSnapshot = null;
   lastSpellBarSig = '';
+  lastMovementSlotsSig = '';
   lastRenderedBarIdx = -1;
   selectedActionBarIdx = 0;
   selectedActionSlotIdx = 0;
+  selectedMovementSlotIdx = null;
 
   gameScreen.hidden = true;
   authScreen.hidden = false;
@@ -4473,6 +4483,7 @@ interface ActiveAbilityAim {
   canceling: boolean;
   aimX: number;
   aimY: number;
+  distanceRatio: number;
 }
 let activeAbilityAim: ActiveAbilityAim | null = null;
 
@@ -5224,6 +5235,17 @@ window.addEventListener('keydown', (ev) => {
     }
     return;
   }
+  if (key === '4' || key === 'shift' || key === '5') {
+    if (ev.repeat || hasBlockingModal()) return;
+    const moveIdx = key === '5' ? 1 : 0;
+    const moveSlots = getPlayerMovementSlots(selfPlayer);
+    const entryId = moveSlots[moveIdx] ?? '';
+    if (entryId) {
+      flashButtonUse(movementSlotRefs[moveIdx]?.btn);
+      triggerActionEntry(entryId);
+    }
+    return;
+  }
   if (key === 'tab') {
     ev.preventDefault();
     if (!ev.repeat && !hasBlockingModal()) {
@@ -5902,8 +5924,24 @@ if (dockMountBtn) {
 
 const ABILITY_STICK_DEADZONE_PX = 11;
 
-function getAbilityStickMaxRadius(): number {
+function getPlayerMovementSlots(player: PlayerState): [string, string] {
+  if (Array.isArray(player.movementSlots)) {
+    return [player.movementSlots[0] ?? '', player.movementSlots[1] ?? ''];
+  }
+  return getDefaultMovementSlots(player.classId, player.level, player.subClass, getPlayerJobTier(player));
+}
+
+function getAbilityStickMaxRadius(isMovement = false): number {
+  if (isMovement) {
+    return window.innerWidth >= 768 ? 36 : 32;
+  }
   return window.innerWidth >= 768 ? 32 : 28;
+}
+
+function computeMovementPullRatio(distPx: number, maxR: number): number {
+  const span = Math.max(12, maxR - ABILITY_STICK_DEADZONE_PX);
+  const t = Math.max(0, Math.min(1, (distPx - ABILITY_STICK_DEADZONE_PX) / span));
+  return MOVEMENT_PULL_MIN_RATIO + (1 - MOVEMENT_PULL_MIN_RATIO) * t;
 }
 
 function getAbilityTapAimVector(spellId: string): { aimX: number; aimY: number } {
@@ -5967,11 +6005,12 @@ function startAbilityAim(ev: PointerEvent, spellId: string, btn: HTMLButtonEleme
     hasDraggedOut: false,
     canceling: false,
     aimX: initAim.aimX,
-    aimY: initAim.aimY
+    aimY: initAim.aimY,
+    distanceRatio: 1
   };
 
   btn.classList.add('is-holding');
-  renderer.setSpellAimPreview(spellId, initAim.aimX, initAim.aimY, false);
+  renderer.setSpellAimPreview(spellId, initAim.aimX, initAim.aimY, false, 1);
   hapticTap(false);
   try {
     btn.setPointerCapture(ev.pointerId);
@@ -6004,7 +6043,13 @@ window.addEventListener('pointermove', (ev) => {
       activeAbilityAim.btn.classList.add('is-canceling');
     }
     activeAbilityAim.knob.style.transform = `translate(${(dx * 0.35).toFixed(1)}px, ${(dy * 0.35).toFixed(1)}px)`;
-    renderer.setSpellAimPreview(activeAbilityAim.spellId, activeAbilityAim.aimX, activeAbilityAim.aimY, true);
+    renderer.setSpellAimPreview(
+      activeAbilityAim.spellId,
+      activeAbilityAim.aimX,
+      activeAbilityAim.aimY,
+      true,
+      activeAbilityAim.distanceRatio
+    );
     return;
   }
 
@@ -6013,19 +6058,22 @@ window.addEventListener('pointermove', (ev) => {
     activeAbilityAim.btn.classList.remove('is-canceling');
   }
 
-  const maxR = getAbilityStickMaxRadius();
+  const isMovement = isAimableMovementSpell(SPELLS[activeAbilityAim.spellId]);
+  const maxR = getAbilityStickMaxRadius(isMovement);
   const clamped = Math.min(dist, maxR);
   const nx = dx / dist;
   const ny = dy / dist;
+  const pullRatio = isMovement ? computeMovementPullRatio(dist, maxR) : 1;
   activeAbilityAim.aimX = nx;
   activeAbilityAim.aimY = ny;
+  activeAbilityAim.distanceRatio = pullRatio;
   activeAbilityAim.knob.style.transform = `translate(${(nx * clamped).toFixed(1)}px, ${(ny * clamped).toFixed(1)}px)`;
-  renderer.setSpellAimPreview(activeAbilityAim.spellId, nx, ny, false);
+  renderer.setSpellAimPreview(activeAbilityAim.spellId, nx, ny, false, pullRatio);
 });
 
 window.addEventListener('pointerup', (ev) => {
   if (!activeAbilityAim || ev.pointerId !== activeAbilityAim.pointerId) return;
-  const { btn, spellId, hasDraggedOut, canceling, aimX, aimY } = activeAbilityAim;
+  const { btn, spellId, hasDraggedOut, canceling, aimX, aimY, distanceRatio } = activeAbilityAim;
   cancelActiveAbilityAim();
 
   if (canceling || !selfPlayer || hasBlockingModal()) {
@@ -6035,7 +6083,8 @@ window.addEventListener('pointerup', (ev) => {
 
   flashButtonUse(btn);
   const finalAim = hasDraggedOut ? { aimX, aimY } : getAbilityTapAimVector(spellId);
-  triggerSpell(spellId, finalAim.aimX, finalAim.aimY);
+  const finalRatio = hasDraggedOut && isAimableMovementSpell(SPELLS[spellId]) ? distanceRatio : undefined;
+  triggerSpell(spellId, finalAim.aimX, finalAim.aimY, finalRatio);
 });
 
 window.addEventListener('pointercancel', (ev) => {
@@ -6096,7 +6145,12 @@ function triggerActionEntry(entryId: string): void {
   }
 }
 
-function triggerSpell(spellId: string, aimXOverride?: number, aimYOverride?: number): void {
+function triggerSpell(
+  spellId: string,
+  aimXOverride?: number,
+  aimYOverride?: number,
+  distanceRatio?: number
+): void {
   const spell = SPELLS[spellId];
   if (spell?.kind === 'blink') {
     audio.playBlink();
@@ -6110,7 +6164,13 @@ function triggerSpell(spellId: string, aimXOverride?: number, aimYOverride?: num
   const fallbackAim = renderer.getAimVector();
   const aimX = typeof aimXOverride === 'number' ? aimXOverride : fallbackAim.aimX;
   const aimY = typeof aimYOverride === 'number' ? aimYOverride : fallbackAim.aimY;
-  network.send({ type: 'cast_spell', spellId, aimX, aimY });
+  network.send({
+    type: 'cast_spell',
+    spellId,
+    aimX,
+    aimY,
+    ...(typeof distanceRatio === 'number' ? { distanceRatio } : {})
+  });
 }
 
 function getModalIconKey(id: ModalId): MenuIconKey {
@@ -7198,10 +7258,11 @@ function refreshOpenModalIfChanged(): void {
   if (has('talents') || has('spells') || has('jobs')) {
     const bs = selfPlayer.baseStats;
     parts.push(
-      `ab:${abilitiesTab}:${activeJobInstructor?.id ?? ''}:${selfPlayer.unspentAp}:${selfPlayer.unspentSp}:${Math.round(selfPlayer.shieldHp ?? 0)}:${bs ? `${bs.str},${bs.dex},${bs.int},${bs.vit}` : ''}:${selfPlayer.basicAttackId ?? ''}:${selfPlayer.activeActionBar ?? 0}:${selectedActionBarIdx}:${selectedActionSlotIdx}`
+      `ab:${abilitiesTab}:${activeJobInstructor?.id ?? ''}:${selfPlayer.unspentAp}:${selfPlayer.unspentSp}:${Math.round(selfPlayer.shieldHp ?? 0)}:${bs ? `${bs.str},${bs.dex},${bs.int},${bs.vit}` : ''}:${selfPlayer.basicAttackId ?? ''}:${selfPlayer.activeActionBar ?? 0}:${selectedActionBarIdx}:${selectedActionSlotIdx}:${selectedMovementSlotIdx ?? -1}`
     );
     parts.push('sr:' + Object.entries(selfPlayer.skillRanks ?? {}).map(([k, v]) => `${k}=${v}`).join(','));
     parts.push('bars:' + (selfPlayer.actionBars ?? []).map((b) => b.join(',')).join('/'));
+    parts.push('mv:' + getPlayerMovementSlots(selfPlayer).join(','));
     parts.push('bn:' + actionBarNames.join(','));
   }
   if (has('skills') || has('cooking') || has('smithing') || has('herblore') || has('runecrafting') || has('codex')) {
@@ -7290,6 +7351,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     selectedForgeItemId,
     selectedActionBarIdx,
     selectedActionSlotIdx,
+    selectedMovementSlotIdx,
     selectedQuestId,
     questsTab,
     questFilter,
@@ -7344,8 +7406,13 @@ function buildModalContext(winId: ModalId): ModalContext {
       }
     },
     onSelectActionSlot: (barIdx: number, slotIdx: number) => {
+      selectedMovementSlotIdx = null;
       selectedActionBarIdx = barIdx;
       selectedActionSlotIdx = slotIdx;
+      renderGameWindow('spells');
+    },
+    onSelectMovementSlot: (slotIdx: number | null) => {
+      selectedMovementSlotIdx = slotIdx;
       renderGameWindow('spells');
     },
     onRenameActionBar: (barIdx: number, name: string) => {
@@ -9442,9 +9509,131 @@ function updateHud(): void {
   );
 
   const now = currentSnapshot?.serverTime ?? Date.now();
+  const activeSelf = selfPlayer;
+
+  const createRadialSlotButton = (opts: {
+    entryId: string;
+    className: string;
+    keyHint: string;
+    slotDataAttr: [string, string];
+    emptyTitle: string;
+    emptyLabel: string;
+    onEmptyTap: () => void;
+    flashPop?: boolean;
+  }): RadialSlotRef => {
+    const { entryId, className, keyHint, slotDataAttr, emptyTitle, emptyLabel, onEmptyTap, flashPop } = opts;
+    const vis = getAbilityVisual(entryId);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = className;
+    btn.setAttribute(slotDataAttr[0], slotDataAttr[1]);
+    if (flashPop) {
+      flashButtonUse(btn, 280);
+    }
+
+    let costBadge: HTMLSpanElement | null = null;
+    const cd = document.createElement('span');
+    cd.className = 'slot-cd-overlay';
+    cd.hidden = true;
+
+    if (vis) {
+      btn.style.background = `radial-gradient(circle at 30% 25%, ${vis.bg2} 0%, ${vis.bg} 82%)`;
+      btn.style.borderColor = vis.rim;
+      btn.style.color = vis.fg;
+      btn.style.boxShadow = `0 6px 16px rgba(0, 0, 0, 0.58), 0 0 12px ${vis.rim}44, inset 0 2px 3px rgba(255, 255, 255, 0.28)`;
+
+      const sp = SPELLS[entryId];
+      if (vis.isPotion && vis.itemId) {
+        const qty = getConsumableQuantity(activeSelf, vis.itemId);
+        btn.title = `${vis.name} (×${qty})`;
+        btn.innerHTML = `
+          <span class="radial-key-hint">${keyHint}</span>
+          <span class="radial-ability-icon">${vis.iconSvg}</span>
+          <span class="radial-ability-name">${vis.short}</span>
+        `;
+        costBadge = document.createElement('span');
+        costBadge.className = 'radial-cost-badge potion-qty';
+        costBadge.textContent = `×${qty}`;
+        btn.appendChild(costBadge);
+        btn.appendChild(cd);
+        onInstantTap(btn, () => {
+          flashButtonUse(btn);
+          triggerActionEntry(entryId);
+        });
+      } else if (sp && isAimableSpell(sp)) {
+        btn.classList.add('aimable-ability');
+        if (isAimableMovementSpell(sp)) {
+          btn.classList.add('aimable-movement');
+        }
+        btn.dataset.spellId = sp.id;
+        btn.style.setProperty('--spell-bg', vis.bg);
+        btn.style.setProperty('--spell-bg2', vis.bg2);
+        btn.style.setProperty('--spell-rim', vis.rim);
+        btn.title = isAimableMovementSpell(sp)
+          ? `${sp.name} (${sp.mpCost} MP) — Tap for quick dodge, or hold & drag to control direction & distance`
+          : `${sp.name} (${sp.mpCost} MP) — Tap or hold & drag to aim, release to fire`;
+        btn.innerHTML = `
+          <span class="ability-stick-ring" aria-hidden="true"></span>
+          <span class="ability-cancel-tag" aria-hidden="true">CANCEL</span>
+          <span class="radial-key-hint">${keyHint}</span>
+          <span class="ability-stick-knob" aria-hidden="true">
+            <span class="radial-ability-icon">${vis.iconSvg}</span>
+            <span class="radial-ability-name">${vis.short}</span>
+          </span>
+        `;
+        const knob = btn.querySelector<HTMLSpanElement>('.ability-stick-knob')!;
+        costBadge = document.createElement('span');
+        costBadge.className = 'radial-cost-badge';
+        costBadge.textContent = `${sp.mpCost}mp`;
+        btn.appendChild(costBadge);
+        btn.appendChild(cd);
+
+        btn.addEventListener('pointerdown', (ev) => startAbilityAim(ev, sp.id, btn, knob));
+        btn.addEventListener('lostpointercapture', (ev) => {
+          if (activeAbilityAim && ev.pointerId === activeAbilityAim.pointerId) {
+            cancelActiveAbilityAim();
+          }
+        });
+      } else if (sp) {
+        btn.dataset.spellId = sp.id;
+        btn.title = `${sp.name} (${sp.mpCost} MP)`;
+        btn.innerHTML = `
+          <span class="radial-key-hint">${keyHint}</span>
+          <span class="radial-ability-icon">${vis.iconSvg}</span>
+          <span class="radial-ability-name">${vis.short}</span>
+        `;
+        costBadge = document.createElement('span');
+        costBadge.className = 'radial-cost-badge';
+        costBadge.textContent = `${sp.mpCost}mp`;
+        btn.appendChild(costBadge);
+        btn.appendChild(cd);
+        onInstantTap(btn, () => {
+          flashButtonUse(btn);
+          triggerActionEntry(entryId);
+        });
+      }
+    } else {
+      btn.classList.add('radial-empty');
+      btn.title = emptyTitle;
+      btn.innerHTML = `
+        <span class="radial-key-hint">${keyHint}</span>
+        <span class="radial-ability-icon">${SVG_ICONS.plus}</span>
+        <span class="radial-ability-name">${emptyLabel}</span>
+      `;
+      btn.appendChild(cd);
+      onInstantTap(btn, onEmptyTap);
+    }
+
+    const initRemMs =
+      entryId && !entryId.startsWith('item:') ? Math.max(0, (activeSelf.spellCooldowns[entryId] ?? 0) - now) : 0;
+    return { entryId, btn, cd, costBadge, wasOnCooldown: initRemMs > 0 };
+  };
+
   const spellSig = `${activeBarIdx}|${activeBar.join(',')}`;
   if (spellSig !== lastSpellBarSig) {
-    cancelActiveAbilityAim();
+    if (activeAbilityAim && spellSlotsContainer.contains(activeAbilityAim.btn)) {
+      cancelActiveAbilityAim();
+    }
     const didBarChange = lastRenderedBarIdx !== -1 && lastRenderedBarIdx !== activeBarIdx;
     lastSpellBarSig = spellSig;
     lastRenderedBarIdx = activeBarIdx;
@@ -9453,154 +9642,103 @@ function updateHud(): void {
 
     for (let idx = 0; idx < 3; idx++) {
       const entryId = activeBar[idx] ?? '';
-      const vis = getAbilityVisual(entryId);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `radial-ability-btn radial-slot-${idx}${didBarChange ? ' bar-swap-pop' : ''}`;
-      btn.dataset.slotIndex = String(idx);
-      if (didBarChange) {
-        flashButtonUse(btn, 280);
-      }
-
-      let costBadge: HTMLSpanElement | null = null;
-      const cd = document.createElement('span');
-      cd.className = 'slot-cd-overlay';
-      cd.hidden = true;
-
-      if (vis) {
-        btn.style.background = `radial-gradient(circle at 30% 25%, ${vis.bg2} 0%, ${vis.bg} 82%)`;
-        btn.style.borderColor = vis.rim;
-        btn.style.color = vis.fg;
-        btn.style.boxShadow = `0 6px 16px rgba(0, 0, 0, 0.58), 0 0 12px ${vis.rim}44, inset 0 2px 3px rgba(255, 255, 255, 0.28)`;
-
-        const sp = SPELLS[entryId];
-        if (vis.isPotion && vis.itemId) {
-          const qty = getConsumableQuantity(selfPlayer, vis.itemId);
-          btn.title = `${vis.name} (×${qty})`;
-          btn.innerHTML = `
-            <span class="radial-key-hint">${idx + 1}</span>
-            <span class="radial-ability-icon">${vis.iconSvg}</span>
-            <span class="radial-ability-name">${vis.short}</span>
-          `;
-          costBadge = document.createElement('span');
-          costBadge.className = 'radial-cost-badge potion-qty';
-          costBadge.textContent = `×${qty}`;
-          btn.appendChild(costBadge);
-          btn.appendChild(cd);
-          onInstantTap(btn, () => {
-            flashButtonUse(btn);
-            triggerActionEntry(entryId);
-          });
-        } else if (sp && isAimableSpell(sp)) {
-          btn.classList.add('aimable-ability');
-          btn.dataset.spellId = sp.id;
-          btn.style.setProperty('--spell-bg', vis.bg);
-          btn.style.setProperty('--spell-bg2', vis.bg2);
-          btn.style.setProperty('--spell-rim', vis.rim);
-          btn.title = `${sp.name} (${sp.mpCost} MP) — Tap or hold & drag to aim, release to fire`;
-          btn.innerHTML = `
-            <span class="ability-stick-ring" aria-hidden="true"></span>
-            <span class="ability-cancel-tag" aria-hidden="true">CANCEL</span>
-            <span class="radial-key-hint">${idx + 1}</span>
-            <span class="ability-stick-knob" aria-hidden="true">
-              <span class="radial-ability-icon">${vis.iconSvg}</span>
-              <span class="radial-ability-name">${vis.short}</span>
-            </span>
-          `;
-          const knob = btn.querySelector<HTMLSpanElement>('.ability-stick-knob')!;
-          costBadge = document.createElement('span');
-          costBadge.className = 'radial-cost-badge';
-          costBadge.textContent = `${sp.mpCost}mp`;
-          btn.appendChild(costBadge);
-          btn.appendChild(cd);
-
-          btn.addEventListener('pointerdown', (ev) => startAbilityAim(ev, sp.id, btn, knob));
-          btn.addEventListener('lostpointercapture', (ev) => {
-            if (activeAbilityAim && ev.pointerId === activeAbilityAim.pointerId) {
-              cancelActiveAbilityAim();
-            }
-          });
-        } else if (sp) {
-          btn.dataset.spellId = sp.id;
-          btn.title = `${sp.name} (${sp.mpCost} MP)`;
-          btn.innerHTML = `
-            <span class="radial-key-hint">${idx + 1}</span>
-            <span class="radial-ability-icon">${vis.iconSvg}</span>
-            <span class="radial-ability-name">${vis.short}</span>
-          `;
-          costBadge = document.createElement('span');
-          costBadge.className = 'radial-cost-badge';
-          costBadge.textContent = `${sp.mpCost}mp`;
-          btn.appendChild(costBadge);
-          btn.appendChild(cd);
-          onInstantTap(btn, () => {
-            flashButtonUse(btn);
-            triggerActionEntry(entryId);
-          });
-        }
-      } else {
-        btn.classList.add('radial-empty');
-        btn.title = `Action Bar ${activeBarIdx + 1} · Slot ${idx + 1} (Tap to Bind)`;
-        btn.innerHTML = `
-          <span class="radial-key-hint">${idx + 1}</span>
-          <span class="radial-ability-icon">${SVG_ICONS.plus}</span>
-          <span class="radial-ability-name">Bind</span>
-        `;
-        btn.appendChild(cd);
-        const capturedBar = activeBarIdx;
-        const capturedSlot = idx;
-        onInstantTap(btn, () => {
+      const capturedBar = activeBarIdx;
+      const capturedSlot = idx;
+      const ref = createRadialSlotButton({
+        entryId,
+        className: `radial-ability-btn radial-slot-${idx}${didBarChange ? ' bar-swap-pop' : ''}`,
+        keyHint: String(idx + 1),
+        slotDataAttr: ['data-slot-index', String(idx)],
+        emptyTitle: `Action Bar ${activeBarIdx + 1} · Slot ${idx + 1} (Tap to Bind)`,
+        emptyLabel: 'Bind',
+        flashPop: didBarChange,
+        onEmptyTap: () => {
           hapticTap(false);
+          selectedMovementSlotIdx = null;
           selectedActionBarIdx = capturedBar;
           selectedActionSlotIdx = capturedSlot;
           openGameModal('spells');
-        });
-      }
+        }
+      });
+      spellSlotsContainer.appendChild(ref.btn);
+      spellSlotRefs.push(ref);
+    }
+  }
 
-      spellSlotsContainer.appendChild(btn);
-      const initRemMs = entryId && !entryId.startsWith('item:') ? Math.max(0, (selfPlayer.spellCooldowns[entryId] ?? 0) - now) : 0;
-      spellSlotRefs.push({ entryId, btn, cd, costBadge, wasOnCooldown: initRemMs > 0 });
+  // Dedicated Right-Side Movement & Quick-Evasion Slots (stay rock-steady across Action Bar swaps!)
+  const movementSlots = getPlayerMovementSlots(activeSelf);
+  const movementSig = movementSlots.join(',');
+  if (movementSig !== lastMovementSlotsSig) {
+    if (activeAbilityAim && movementSlotsContainer.contains(activeAbilityAim.btn)) {
+      cancelActiveAbilityAim();
+    }
+    lastMovementSlotsSig = movementSig;
+    movementSlotRefs.length = 0;
+    movementSlotsContainer.innerHTML = '';
+
+    for (let mIdx = 0; mIdx < 2; mIdx++) {
+      const entryId = movementSlots[mIdx] ?? '';
+      const capturedMoveIdx = mIdx;
+      const ref = createRadialSlotButton({
+        entryId,
+        className: `radial-ability-btn movement-slot-btn movement-slot-${mIdx}`,
+        keyHint: mIdx === 0 ? 'SHF' : '5',
+        slotDataAttr: ['data-movement-slot', String(mIdx)],
+        emptyTitle: `Movement Slot ${mIdx + 1} — Always available across bar swaps (Tap to Bind)`,
+        emptyLabel: 'Move',
+        onEmptyTap: () => {
+          hapticTap(false);
+          selectedMovementSlotIdx = capturedMoveIdx;
+          openGameModal('spells');
+        }
+      });
+      movementSlotsContainer.appendChild(ref.btn);
+      movementSlotRefs.push(ref);
     }
   }
 
   const targetedInterruptible = Boolean(
     targeted?.telegraph?.interruptible && targeted.telegraph.triggersAt > now
   );
-  for (const ref of spellSlotRefs) {
-    if (!ref.entryId) continue;
-    if (ref.entryId.startsWith('item:')) {
-      const itemId = ref.entryId.slice(5);
-      const qty = getConsumableQuantity(selfPlayer, itemId);
-      if (ref.costBadge) ref.costBadge.textContent = `×${qty}`;
-      ref.btn.classList.toggle('on-cooldown', qty <= 0);
-      ref.btn.classList.remove('is-oom', 'is-interrupt-ready');
-      ref.cd.hidden = true;
-      continue;
-    }
-    const sp = SPELLS[ref.entryId];
-    const readyAt = selfPlayer.spellCooldowns[ref.entryId] ?? 0;
-    const remMs = Math.max(0, readyAt - now);
-    const onCd = remMs > 0;
-    const isOom = !onCd && Boolean(sp && selfPlayer.mp < sp.mpCost);
-    ref.btn.classList.toggle('on-cooldown', onCd);
-    ref.btn.classList.toggle('is-oom', isOom);
-    ref.btn.classList.toggle(
-      'is-interrupt-ready',
-      targetedInterruptible && !onCd && !isOom && INTERRUPT_SPELL_IDS.has(ref.entryId)
-    );
-    if (onCd) {
-      ref.cd.hidden = false;
-      ref.cd.textContent = (remMs / 1000).toFixed(1);
-    } else {
-      ref.cd.hidden = true;
-      if (ref.wasOnCooldown) {
-        ref.btn.classList.remove('cd-ready-flash');
-        void ref.btn.offsetWidth;
-        ref.btn.classList.add('cd-ready-flash');
+  const updateSlotRefs = (refs: RadialSlotRef[]) => {
+    for (const ref of refs) {
+      if (!ref.entryId) continue;
+      if (ref.entryId.startsWith('item:')) {
+        const itemId = ref.entryId.slice(5);
+        const qty = getConsumableQuantity(activeSelf, itemId);
+        if (ref.costBadge) ref.costBadge.textContent = `×${qty}`;
+        ref.btn.classList.toggle('on-cooldown', qty <= 0);
+        ref.btn.classList.remove('is-oom', 'is-interrupt-ready');
+        ref.cd.hidden = true;
+        continue;
       }
+      const sp = SPELLS[ref.entryId];
+      const readyAt = activeSelf.spellCooldowns[ref.entryId] ?? 0;
+      const remMs = Math.max(0, readyAt - now);
+      const onCd = remMs > 0;
+      const isOom = !onCd && Boolean(sp && activeSelf.mp < sp.mpCost);
+      ref.btn.classList.toggle('on-cooldown', onCd);
+      ref.btn.classList.toggle('is-oom', isOom);
+      ref.btn.classList.toggle(
+        'is-interrupt-ready',
+        targetedInterruptible && !onCd && !isOom && INTERRUPT_SPELL_IDS.has(ref.entryId)
+      );
+      if (onCd) {
+        ref.cd.hidden = false;
+        ref.cd.textContent = (remMs / 1000).toFixed(1);
+      } else {
+        ref.cd.hidden = true;
+        if (ref.wasOnCooldown) {
+          ref.btn.classList.remove('cd-ready-flash');
+          void ref.btn.offsetWidth;
+          ref.btn.classList.add('cd-ready-flash');
+        }
+      }
+      ref.wasOnCooldown = onCd;
     }
-    ref.wasOnCooldown = onCd;
-  }
+  };
+  updateSlotRefs(spellSlotRefs);
+  updateSlotRefs(movementSlotRefs);
 }
 
 const MAX_VISIBLE_TOASTS = 2;

@@ -903,5 +903,97 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
     world.handleMessage(hero.id, { type: 'attack_release' }, now + 50);
     expect(hero.combatAction?.kind).toBe('paladin_cut');
   });
+
+  it('keeps dedicated right-side Movement Slots castable across all bar swaps and scales Blink and Step distance by pull distanceRatio', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const wiz = await world.addPlayer('PullBlinkMage', 'wizard', (m) => msgs.push(m));
+    wiz.zoneId = 'meadows';
+    wiz.level = 15;
+    wiz.jobTier = 1;
+    wiz.mp = 200;
+    wiz.maxMp = 200;
+    wiz.x = 12;
+    wiz.y = 9;
+    // Strip ALL movement spells off Action Bars so only dedicated movementSlots hold them!
+    wiz.actionBars = [
+      ['wizard_arcane_bolt', 'wizard_frost_nova', ''],
+      ['beginner_quick_patch', '', '']
+    ];
+    wiz.equippedSpells = ['wizard_arcane_bolt', 'wizard_frost_nova'];
+    wiz.movementSlots = ['wizard_blink', 'beginner_nimble_step'];
+
+    // set_movement_slots accepts valid movement/evasion skills and filters out non-movement attack skills
+    world.handleMessage(
+      wiz.id,
+      { type: 'set_movement_slots', movementSlots: ['wizard_blink', 'wizard_arcane_bolt'] },
+      1000
+    );
+    expect(wiz.movementSlots).toEqual(['wizard_blink', '']);
+
+    world.handleMessage(
+      wiz.id,
+      { type: 'set_movement_slots', movementSlots: ['wizard_blink', 'beginner_nimble_step'] },
+      1100
+    );
+    expect(wiz.movementSlots).toEqual(['wizard_blink', 'beginner_nimble_step']);
+
+    // Short pull (0.4x) Arcane Blink from dedicated Move Slot 1 teleports ~40% distance
+    const blinkStartX = wiz.x;
+    world.handleMessage(
+      wiz.id,
+      { type: 'cast_spell', spellId: 'wizard_blink', aimX: 1, aimY: 0, distanceRatio: 0.4 },
+      1500
+    );
+    const shortBlinkDx = wiz.x - blinkStartX;
+    expect(shortBlinkDx).toBeGreaterThan(1.1);
+    expect(shortBlinkDx).toBeLessThan(1.9);
+
+    // Full pull (1.0x) Arcane Blink teleports roughly full 3.8 tiles — substantially farther than short pull
+    wiz.x = 12;
+    wiz.y = 9;
+    wiz.spellCooldowns = {};
+    world.handleMessage(
+      wiz.id,
+      { type: 'cast_spell', spellId: 'wizard_blink', aimX: 1, aimY: 0, distanceRatio: 1.0 },
+      7000
+    );
+    const fullBlinkDx = wiz.x - 12;
+    expect(fullBlinkDx).toBeGreaterThan(shortBlinkDx + 1.5);
+    expect(fullBlinkDx).toBeGreaterThan(3.2);
+
+    // Short pull (0.35x) Nimble Step from dedicated Move Slot 2 travels noticeably shorter than full pull (1.0x)
+    wiz.x = 12;
+    wiz.y = 9;
+    wiz.spellCooldowns = {};
+    world.handleMessage(
+      wiz.id,
+      { type: 'cast_spell', spellId: 'beginner_nimble_step', aimX: 1, aimY: 0, distanceRatio: 0.35 },
+      12_000
+    );
+    for (let t = 12_050; t <= 12_400; t += 50) {
+      world.tick(t);
+    }
+    const shortStepDx = wiz.x - 12;
+    expect(shortStepDx).toBeGreaterThan(0.5);
+    expect(shortStepDx).toBeLessThan(1.4);
+
+    wiz.x = 12;
+    wiz.y = 9;
+    wiz.spellCooldowns = {};
+    world.handleMessage(
+      wiz.id,
+      { type: 'cast_spell', spellId: 'beginner_nimble_step', aimX: 1, aimY: 0, distanceRatio: 1.0 },
+      20_000
+    );
+    for (let t = 20_050; t <= 20_400; t += 50) {
+      world.tick(t);
+    }
+    const fullStepDx = wiz.x - 12;
+    expect(fullStepDx).toBeGreaterThan(shortStepDx + 0.9);
+    expect(fullStepDx).toBeGreaterThan(2.0);
+  });
 });
+
 
