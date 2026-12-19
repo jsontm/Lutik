@@ -97,6 +97,14 @@ import {
   type ZoneSnapshot
 } from '@lutik/shared';
 import {
+  clampCombatClusterOffset,
+  DEFAULT_COMBAT_CLUSTER_OFFSET,
+  formatClusterCopyText,
+  formatClusterOffsetBadge,
+  getCombatClusterBounds,
+  type CombatClusterOffset
+} from './hudClusterPosition';
+import {
   fetchServerConfig,
   getSavedOnlineToken,
   getSavedServerUrl,
@@ -9975,6 +9983,214 @@ if (btnCombatFeel && combatFeelPopover) {
     if (e.key === 'Escape' && !combatFeelPopover.hidden) {
       setCombatFeelPopoverOpen(false);
     }
+  });
+}
+
+// Playtest Draggable Combat Cluster Position Bar (drag right on phone, tap Copy, paste back to lock in!)
+const CLUSTER_OFFSET_STORAGE_KEY = 'lutik_playtest_cluster_offset_v1';
+const CLUSTER_MOVER_VISIBLE_KEY = 'lutik_playtest_cluster_mover_visible_v1';
+
+const hudBottomFooter = document.getElementById('hud-bottom');
+const combatThumbGroup = document.getElementById('combat-thumb-group');
+const hudClusterMover = document.getElementById('hud-cluster-mover');
+const hudClusterDragHandle = document.getElementById('hud-cluster-drag-handle');
+const hudClusterReadout = document.getElementById('hud-cluster-readout');
+const btnClusterCopy = document.getElementById('btn-cluster-copy') as HTMLButtonElement | null;
+const btnClusterReset = document.getElementById('btn-cluster-reset') as HTMLButtonElement | null;
+const feelClusterMoverRow = document.getElementById('feel-cluster-mover-row');
+const feelShowClusterMover = document.getElementById('feel-show-cluster-mover') as HTMLInputElement | null;
+
+if (IS_LOCAL_PLAYTEST_MODE && combatThumbGroup && hudClusterMover && hudClusterDragHandle) {
+  let clusterOffset: CombatClusterOffset = { ...DEFAULT_COMBAT_CLUSTER_OFFSET };
+  let showClusterMover = true;
+
+  try {
+    const savedRaw = localStorage.getItem(CLUSTER_OFFSET_STORAGE_KEY);
+    if (savedRaw) {
+      const parsed = JSON.parse(savedRaw) as Partial<CombatClusterOffset>;
+      clusterOffset = clampCombatClusterOffset(
+        parsed,
+        getCombatClusterBounds(window.innerWidth, window.innerHeight)
+      );
+    }
+    const savedVis = localStorage.getItem(CLUSTER_MOVER_VISIBLE_KEY);
+    if (savedVis === '0') showClusterMover = false;
+  } catch {
+    // Ignore storage parse errors
+  }
+
+  const applyClusterOffset = (next: Partial<CombatClusterOffset>, persist = false): void => {
+    clusterOffset = clampCombatClusterOffset(
+      next,
+      getCombatClusterBounds(window.innerWidth, window.innerHeight)
+    );
+    combatThumbGroup.style.setProperty('--cluster-offset-left', `${clusterOffset.left}px`);
+    combatThumbGroup.style.setProperty('--cluster-offset-up', `${clusterOffset.up}px`);
+    if (hudClusterReadout) {
+      hudClusterReadout.textContent = formatClusterOffsetBadge(clusterOffset);
+    }
+    if (persist) {
+      try {
+        localStorage.setItem(CLUSTER_OFFSET_STORAGE_KEY, JSON.stringify(clusterOffset));
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
+
+  const syncClusterMoverVisibility = (): void => {
+    hudClusterMover.hidden = !showClusterMover;
+    if (feelClusterMoverRow) feelClusterMoverRow.hidden = false;
+    if (feelShowClusterMover) feelShowClusterMover.checked = showClusterMover;
+  };
+
+  applyClusterOffset(clusterOffset, false);
+  syncClusterMoverVisibility();
+
+  feelShowClusterMover?.addEventListener('change', () => {
+    showClusterMover = Boolean(feelShowClusterMover.checked);
+    syncClusterMoverVisibility();
+    try {
+      localStorage.setItem(CLUSTER_MOVER_VISIBLE_KEY, showClusterMover ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  });
+
+  // Prevent touches on the mover pill from falling through to the world canvas
+  hudClusterMover.addEventListener('pointerdown', (ev) => {
+    ev.stopPropagation();
+  });
+
+  let clusterDragPointerId: number | null = null;
+  let dragStartClientX = 0;
+  let dragStartClientY = 0;
+  let dragStartOffset: CombatClusterOffset = { ...DEFAULT_COMBAT_CLUSTER_OFFSET };
+
+  hudClusterDragHandle.addEventListener('pointerdown', (ev) => {
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    clusterDragPointerId = ev.pointerId;
+    dragStartClientX = ev.clientX;
+    dragStartClientY = ev.clientY;
+    dragStartOffset = { ...clusterOffset };
+    hudClusterMover.classList.add('is-dragging');
+    try {
+      hudClusterDragHandle.setPointerCapture(ev.pointerId);
+    } catch {
+      // ignore synthetic events
+    }
+  });
+
+  hudClusterDragHandle.addEventListener('pointermove', (ev) => {
+    if (clusterDragPointerId === null || ev.pointerId !== clusterDragPointerId) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const dx = ev.clientX - dragStartClientX;
+    const dy = ev.clientY - dragStartClientY;
+    const mirrorSign = gameScreen.classList.contains('is-left-handed') ? 1 : -1;
+    applyClusterOffset(
+      {
+        left: dragStartOffset.left + dx * mirrorSign,
+        up: dragStartOffset.up - dy
+      },
+      false
+    );
+  });
+
+  const finishClusterDrag = (ev: PointerEvent): void => {
+    if (clusterDragPointerId === null || ev.pointerId !== clusterDragPointerId) return;
+    clusterDragPointerId = null;
+    hudClusterMover.classList.remove('is-dragging');
+    applyClusterOffset(clusterOffset, true);
+  };
+  hudClusterDragHandle.addEventListener('pointerup', finishClusterDrag);
+  hudClusterDragHandle.addEventListener('pointercancel', finishClusterDrag);
+  hudClusterDragHandle.addEventListener('lostpointercapture', finishClusterDrag);
+
+  window.addEventListener('resize', () => {
+    applyClusterOffset(clusterOffset, false);
+  });
+
+  const copyTextWithFallback = async (text: string): Promise<boolean> => {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // Fall through to textarea copy fallback (iOS Safari)
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  };
+
+  let copyFeedbackTimer: number | null = null;
+  btnClusterCopy?.addEventListener('click', async (ev) => {
+    ev.stopPropagation();
+    hapticTap(false);
+    const hudRect = hudBottomFooter?.getBoundingClientRect();
+    const anchorRight = hudRect ? hudRect.right : window.innerWidth;
+    const anchorBottom = hudRect ? hudRect.bottom : window.innerHeight;
+    const measureFromAnchor = (el: Element | null): { right: number; bottom: number } => {
+      if (!el) return { right: 0, bottom: 0 };
+      const r = el.getBoundingClientRect();
+      return {
+        right: Math.round(anchorRight - r.right),
+        bottom: Math.round(anchorBottom - r.bottom)
+      };
+    };
+    const mainPos = measureFromAnchor(btnAutoAttack);
+    const move0Pos = measureFromAnchor(movementSlotsContainer.querySelector('.movement-slot-0'));
+    const move1Pos = measureFromAnchor(movementSlotsContainer.querySelector('.movement-slot-1'));
+    const copyText = formatClusterCopyText({
+      offset: clusterOffset,
+      mainRight: mainPos.right,
+      mainBottom: mainPos.bottom,
+      move0Right: move0Pos.right,
+      move0Bottom: move0Pos.bottom,
+      move1Right: move1Pos.right,
+      move1Bottom: move1Pos.bottom,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight
+    });
+    const copied = await copyTextWithFallback(copyText);
+    if (btnClusterCopy) {
+      btnClusterCopy.textContent = copied ? 'Copied!' : 'Shown!';
+      btnClusterCopy.classList.add('is-copied');
+      if (copyFeedbackTimer !== null) window.clearTimeout(copyFeedbackTimer);
+      copyFeedbackTimer = window.setTimeout(() => {
+        btnClusterCopy.textContent = 'Copy';
+        btnClusterCopy.classList.remove('is-copied');
+        copyFeedbackTimer = null;
+      }, 1800);
+    }
+    showToast(
+      copied ? `Copied! Paste in chat: ${copyText}` : copyText,
+      'success'
+    );
+  });
+
+  btnClusterReset?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    hapticTap(false);
+    applyClusterOffset(DEFAULT_COMBAT_CLUSTER_OFFSET, true);
+    showToast('Combat button position reset to default.', 'info');
   });
 }
 

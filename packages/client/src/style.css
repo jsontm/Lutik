@@ -1428,6 +1428,15 @@ button {
   pointer-events: none;
 }
 
+.combat-thumb-group {
+  position: absolute;
+  right: var(--cluster-offset-left, 0px);
+  bottom: var(--cluster-offset-up, 0px);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
 .combat-cluster button {
   pointer-events: auto;
   touch-action: manipulation;
@@ -1435,11 +1444,119 @@ button {
   -webkit-user-select: none;
 }
 
+/* Draggable Playtest Position Bar hovering cleanly above the combat cluster */
+.hud-cluster-mover {
+  position: absolute;
+  right: 96px;
+  bottom: 204px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 2px 4px 2px 6px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(245, 201, 92, 0.72);
+  background: rgba(18, 14, 11, 0.86);
+  box-shadow:
+    0 5px 14px rgba(0, 0, 0, 0.56),
+    inset 0 1px 0 rgba(255, 240, 195, 0.22);
+  color: #fef3c7;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  white-space: nowrap;
+  z-index: 6;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+.hud-cluster-mover[hidden] {
+  display: none;
+}
+
+.hud-cluster-mover.is-dragging {
+  border-color: #fde047;
+  background: rgba(30, 22, 14, 0.96);
+  box-shadow:
+    0 0 0 2px rgba(250, 204, 21, 0.35),
+    0 8px 20px rgba(0, 0, 0, 0.7);
+}
+
+.hud-cluster-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 100%;
+  padding: 0 6px 0 2px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.hud-cluster-mover.is-dragging .hud-cluster-drag-handle {
+  cursor: grabbing;
+}
+
+.hud-cluster-grip {
+  font-size: 0.74rem;
+  line-height: 1;
+  color: #f5c95c;
+  letter-spacing: -1px;
+  opacity: 0.92;
+}
+
+.hud-cluster-readout {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #fef3c7;
+  letter-spacing: 0.02em;
+}
+
+.hud-cluster-btn {
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fffbeb;
+  font-size: 0.6rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
+}
+
+.hud-cluster-btn:active {
+  transform: scale(0.92);
+}
+
+.hud-cluster-copy {
+  background: rgba(20, 184, 166, 0.26);
+  border-color: rgba(94, 234, 212, 0.6);
+  color: #ccfbf1;
+}
+
+.hud-cluster-copy.is-copied {
+  background: rgba(34, 197, 94, 0.34);
+  border-color: rgba(134, 239, 172, 0.85);
+  color: #dcfce7;
+}
+
+.hud-cluster-reset {
+  width: 22px;
+  padding: 0;
+  font-size: 0.72rem;
+  color: rgba(254, 243, 199, 0.86);
+}
+
 /* Crimson Red Brawl Stars Basic Attack Orb & Analog Aim Stick (Tighter Fan lower-right anchor) */
 
 .auto-attack-btn {
   position: absolute;
-  right: 92px;
+  right: 102px;
   bottom: 32px;
   width: 80px;
   height: 80px;
@@ -1836,17 +1953,17 @@ button {
 
 /* Tighter Fan quarter-circle: 3 abilities hugging upper-left & left of Main ATK */
 .radial-slot-0 {
-  right: 179px;
+  right: 189px;
   bottom: 104px;
 }
 
 .radial-slot-1 {
-  right: 111px;
+  right: 121px;
   bottom: 140px;
 }
 
 .radial-slot-2 {
-  right: 200px;
+  right: 210px;
   bottom: 31px;
 }
 
@@ -1857,12 +1974,12 @@ button {
 }
 
 .movement-slot-0 {
-  right: 20px;
+  right: 30px;
   bottom: 17px;
 }
 
 .movement-slot-1 {
-  right: 20px;
+  right: 30px;
   bottom: 75px;
 }
 
@@ -1981,7 +2098,7 @@ button {
 
 .bar-swap-btn {
   position: absolute;
-  right: 274px;
+  right: 284px;
   bottom: 18px;
   width: 46px;
   height: 46px;
@@ -2112,7 +2229,7 @@ button {
 
 .context-pills-stack {
   position: absolute;
-  right: 268px;
+  right: 278px;
   bottom: 108px;
   display: flex;
   flex-direction: column-reverse;
@@ -4369,8 +4486,15 @@ button {
   }
 
   /* Tighter Fan spacing scaled cleanly for vertical iPhone with midpoint-aligned right-side Movement Slots */
+  .hud-cluster-mover {
+    right: 58px;
+    bottom: 170px;
+    height: 26px;
+    padding: 2px 4px 2px 6px;
+  }
+
   .auto-attack-btn {
-    right: 54px;
+    right: 62px;
     bottom: 23px;
     width: 68px;
     height: 68px;
@@ -4415,17 +4539,17 @@ button {
   }
 
   .radial-slot-0 {
-    right: 132px;
+    right: 140px;
     bottom: 83px;
   }
 
   .radial-slot-1 {
-    right: 74px;
+    right: 82px;
     bottom: 111px;
   }
 
   .radial-slot-2 {
-    right: 142px;
+    right: 150px;
     bottom: 23px;
   }
 
@@ -4445,12 +4569,12 @@ button {
   }
 
   .movement-slot-0 {
-    right: 4px;
+    right: 12px;
     bottom: 10px;
   }
 
   .movement-slot-1 {
-    right: 4px;
+    right: 12px;
     bottom: 60px;
   }
 
@@ -4470,7 +4594,7 @@ button {
   }
 
   .bar-swap-btn {
-    right: 204px;
+    right: 212px;
     bottom: 23px;
     width: 40px;
     height: 40px;
@@ -4492,7 +4616,7 @@ button {
   }
 
   .context-pills-stack {
-    right: 192px;
+    right: 200px;
     bottom: 87px;
     gap: 5px;
   }
@@ -4757,8 +4881,25 @@ button {
   }
 
   /* Ergonomic landscape mobile thumb arc with dedicated right-side Movement Slots (parent .hud-bottom ALREADY applies --safe-right & --safe-bottom!) */
+  .hud-cluster-mover {
+    right: 60px;
+    bottom: 164px;
+    height: 26px;
+    padding: 2px 4px 2px 6px;
+    gap: 4px;
+  }
+
+  .hud-cluster-readout {
+    font-size: 0.6rem;
+  }
+
+  .hud-cluster-btn {
+    height: 19px;
+    font-size: 0.58rem;
+  }
+
   .auto-attack-btn {
-    right: 54px;
+    right: 64px;
     bottom: 17px;
     width: 68px;
     height: 68px;
@@ -4818,17 +4959,17 @@ button {
   }
 
   .radial-slot-0 {
-    right: 132px;
+    right: 142px;
     bottom: 79px;
   }
 
   .radial-slot-1 {
-    right: 72px;
+    right: 82px;
     bottom: 105px;
   }
 
   .radial-slot-2 {
-    right: 142px;
+    right: 152px;
     bottom: 17px;
   }
 
@@ -4863,12 +5004,12 @@ button {
   }
 
   .movement-slot-0 {
-    right: 4px;
+    right: 14px;
     bottom: 4px;
   }
 
   .movement-slot-1 {
-    right: 4px;
+    right: 14px;
     bottom: 54px;
   }
 
@@ -4888,7 +5029,7 @@ button {
   }
 
   .bar-swap-btn {
-    right: 200px;
+    right: 210px;
     bottom: 20px;
     width: 40px;
     height: 40px;
@@ -4910,7 +5051,7 @@ button {
   }
 
   .context-pills-stack {
-    right: 194px;
+    right: 204px;
     bottom: 77px;
     gap: 5px;
   }
@@ -12314,8 +12455,13 @@ button {
 }
 
 /* Horizontal iPhone tight translucent radial combat fan scaled cleanly for iPad thumbs with midpoint-aligned right-side Movement Slots */
+#game-screen.is-tablet-touch .hud-cluster-mover {
+  right: 82px;
+  bottom: 186px;
+}
+
 #game-screen.is-tablet-touch .auto-attack-btn {
-  right: 78px;
+  right: 88px;
   bottom: 27px;
   width: 72px;
   height: 72px;
@@ -12357,17 +12503,17 @@ button {
 }
 
 #game-screen.is-tablet-touch .radial-slot-0 {
-  right: 158px;
+  right: 168px;
   bottom: 93px;
 }
 
 #game-screen.is-tablet-touch .radial-slot-1 {
-  right: 96px;
+  right: 106px;
   bottom: 123px;
 }
 
 #game-screen.is-tablet-touch .radial-slot-2 {
-  right: 176px;
+  right: 186px;
   bottom: 25px;
 }
 
@@ -12377,12 +12523,12 @@ button {
 }
 
 #game-screen.is-tablet-touch .movement-slot-0 {
-  right: 14px;
+  right: 24px;
   bottom: 12px;
 }
 
 #game-screen.is-tablet-touch .movement-slot-1 {
-  right: 14px;
+  right: 24px;
   bottom: 66px;
 }
 
@@ -12402,7 +12548,7 @@ button {
 }
 
 #game-screen.is-tablet-touch .bar-swap-btn {
-  right: 244px;
+  right: 254px;
   bottom: 23px;
   width: 42px;
   height: 42px;
@@ -12424,7 +12570,7 @@ button {
 }
 
 #game-screen.is-tablet-touch .context-pills-stack {
-  right: 230px;
+  right: 240px;
   bottom: 95px;
   gap: 6px;
 }
@@ -16290,10 +16436,12 @@ button {
   transform: scaleX(-1);
 }
 
-#game-screen.is-left-handed .combat-cluster > * {
+#game-screen.is-left-handed .combat-cluster > *,
+#game-screen.is-left-handed .combat-thumb-group > * {
   transform: scaleX(-1);
 }
 
+#game-screen.is-left-handed .combat-thumb-group,
 #game-screen.is-left-handed .radial-spell-slots,
 #game-screen.is-left-handed .radial-movement-slots {
   transform: none;
