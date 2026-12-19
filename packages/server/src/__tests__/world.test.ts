@@ -5976,13 +5976,17 @@ describe('Lutik MMORPG Core Systems', () => {
 
     const rods = fishing.entries.filter((e) => e.category === 'rods');
     expect(rods.map((r) => r.iconTemplateId)).toEqual([
+      'small_cast_net',
       'wooden_fishing_pole',
       'riverwood_rod',
+      'willow_fly_rod',
+      'barbed_fishing_spear',
       'starlight_rod',
+      'iron_harpoon',
       'starlight_fishing_rod',
       'obsidian_rod'
     ]);
-    expect(rods.map((r) => r.level)).toEqual([1, 3, 6, 8, 10]);
+    expect(rods.map((r) => r.level)).toEqual([1, 1, 3, 3, 5, 6, 7, 8, 10]);
 
     const areas = fishing.entries.filter((e) => e.category === 'areas');
     expect(areas.length).toBeGreaterThanOrEqual(5);

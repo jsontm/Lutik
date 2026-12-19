@@ -679,6 +679,56 @@ class RetroAudio {
     this.beepAt(this.jitter(440), 0.06, 'sine', 0.04, 587, 0.075);
   }
 
+  playNetThrow(): void {
+    if (!this.canPlay('net_throw', 120)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1400, now);
+    filter.frequency.exponentialRampToValueAtTime(380, now + 0.19);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.055, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.getOutputNode(ctx, 0));
+    noise.start(now);
+    noise.stop(now + 0.22);
+    this.beepAt(this.jitter(220), 0.11, 'triangle', 0.036, 150, 0);
+  }
+
+  playFlyWhip(): void {
+    if (!this.canPlay('fly_whip', 120)) return;
+    // Graceful twin whistle-whip false cast!
+    this.beepAt(this.jitter(720), 0.065, 'sine', 0.03, 1380, 0);
+    this.beepAt(this.jitter(920), 0.07, 'sine', 0.032, 1680, 0.085);
+  }
+
+  playSpearPlunge(): void {
+    if (!this.canPlay('spear_plunge', 120)) return;
+    // Sharp wooden dart whistle + heavy downward plunge stab!
+    this.beepAt(this.jitter(620), 0.055, 'sawtooth', 0.038, 185, 0);
+    this.beepAt(this.jitter(140), 0.085, 'triangle', 0.065, 76, 0.04);
+  }
+
+  playHarpoonLaunch(): void {
+    if (!this.canPlay('harpoon_launch', 120)) return;
+    // Heavy metallic launch + humming taut rope snap!
+    this.beepAt(this.jitter(190), 0.095, 'sawtooth', 0.055, 92, 0);
+    this.beepAt(this.jitter(510), 0.07, 'triangle', 0.045, 290, 0.035);
+    this.beepAt(this.jitter(820), 0.05, 'sine', 0.03, 460, 0.085);
+  }
+
+  playFishBreach(): void {
+    if (!this.canPlay('fish_breach', 260)) return;
+    this.playSplash();
+    this.beepAt(this.jitter(540), 0.075, 'sine', 0.038, 840, 0.02);
+  }
+
   playChop(isCrit = false, spatial?: SpatialCoords): void {
     if (!this.canPlay('chop', 50)) return;
     this.beepAt(this.jitter(isCrit ? 220 : 165), 0.065, 'triangle', 0.075, 78, 0, spatial);

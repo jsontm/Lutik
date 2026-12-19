@@ -81,6 +81,8 @@ export const MAX_QUEST_INVENTORY_SIZE = 100;
 
 export type ToolKind = 'fishing_pole' | 'axe' | 'pickaxe';
 
+export type FishingToolStyle = 'net' | 'rod' | 'fly_rod' | 'spear' | 'harpoon';
+
 export type Direction = 'up' | 'down' | 'left' | 'right';
 
 export interface StatBlock {
@@ -149,7 +151,8 @@ export interface ItemTemplate {
   clearTeleportCooldowns?: boolean;
   defaultRarity?: Rarity;
   toolKind?: ToolKind;
-  toolTier?: number; // 1..3
+  fishingToolStyle?: FishingToolStyle;
+  toolTier?: number; // 1..5
   reqSkillLevel?: number;
   /** Minimum job tier required to equip (e.g. 1 = 1st Job Lv.10 for real weapons) */
   requiredJobTier?: JobTier;
@@ -1028,9 +1031,13 @@ export interface FishingSessionInfo {
   fishName: string;
   fishRarity: Rarity;
   difficulty: number; // 0.25..0.95
-  poleTier: number; // 1..3
+  poleTier: number; // 1..5
   fishingLevel: number;
   biteDelayMs: number;
+  toolStyle?: FishingToolStyle;
+  toolTemplateId?: string;
+  toolName?: string;
+  toolMatched?: boolean;
 }
 
 export interface WoodcuttingSessionInfo {

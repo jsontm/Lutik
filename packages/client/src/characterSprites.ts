@@ -3997,19 +3997,60 @@ function drawWeapon(
     return;
   }
 
-  // === FISHING POLES ===
+  // === FISHING TOOLS (Cast Net, Fly Rod, Spear, Harpoon, Classic Rods) ===
+  if (weapon === 'small_cast_net') {
+    // Coiled woven rope cast net carried ready at hand with lead sinkers
+    px(ctx, hx, hy - 2, outline, 7, 8);
+    px(ctx, hx + 1, hy - 1, '#c8a36a', 5, 6);
+    px(ctx, hx + 2, hy, '#7c5c34', 1, 4);
+    px(ctx, hx + 4, hy, '#7c5c34', 1, 4);
+    px(ctx, hx + 1, hy + 2, '#e2be8a', 5, 1);
+    px(ctx, hx + 1, hy + 5, '#94a3b8', 2, 2);
+    px(ctx, hx + 4, hy + 5, '#cbd5e1', 2, 2);
+    return;
+  }
+
+  if (weapon === 'barbed_fishing_spear') {
+    const tipX = pm.isAttackPose ? hx + 15 : hx + 6;
+    const tipY = pm.isAttackPose ? hy - 1 : hy - 18;
+    pxLine(ctx, hx - 1, hy + 2, tipX - 1, tipY + 1, outline);
+    pxLine(ctx, hx, hy + 1, tipX, tipY, '#6b4222');
+    pxLine(ctx, hx, hy, tipX, tipY - 1, '#a46a3b');
+    // 3-pronged barbed steel fishing trident tip
+    px(ctx, tipX - 2, tipY - 4, outline, 6, 6);
+    px(ctx, tipX - 1, tipY - 3, '#cbd5e1', 4, 4);
+    px(ctx, tipX, tipY - 4, '#ffffff', 1, 3);
+    px(ctx, tipX - 2, tipY - 2, '#e2e8f0', 1, 2);
+    px(ctx, tipX + 2, tipY - 2, '#e2e8f0', 1, 2);
+    return;
+  }
+
+  if (weapon === 'iron_harpoon' || weapon === 'obsidian_rod') {
+    const isObs = weapon === 'obsidian_rod';
+    const tipX = pm.isAttackPose ? hx + 15 : hx + 7;
+    const tipY = pm.isAttackPose ? hy - 1 : hy - 18;
+    pxLine(ctx, hx - 1, hy + 2, tipX - 1, tipY + 1, outline);
+    pxLine(ctx, hx, hy + 1, tipX, tipY, isObs ? '#312e45' : '#475569');
+    // Wicked barbed iron/obsidian harpoon head + coiled rope ring
+    px(ctx, tipX - 2, tipY - 4, outline, 6, 6);
+    px(ctx, tipX - 1, tipY - 3, isObs ? '#fb923c' : '#cbd5e1', 4, 4);
+    px(ctx, tipX, tipY - 4, isObs ? '#fef08a' : '#ffffff', 2, 2);
+    px(ctx, hx - 2, hy + 1, isObs ? '#fb923c' : '#c89b63', 4, 3);
+    return;
+  }
+
   if (
     weapon === 'wooden_fishing_pole' ||
     weapon === 'riverwood_rod' ||
+    weapon === 'willow_fly_rod' ||
     weapon === 'starlight_rod' ||
-    weapon === 'starlight_fishing_rod' ||
-    weapon === 'obsidian_rod'
+    weapon === 'starlight_fishing_rod'
   ) {
     const pal =
-      weapon === 'obsidian_rod'
-        ? { shaft: '#262330', hi: '#fb923c', reel: '#fde047', line: '#fef08a', bobber: '#ea580c' }
-        : weapon === 'starlight_fishing_rod'
-          ? { shaft: '#2e1065', hi: '#f0abfc', reel: '#fef08a', line: '#e0f2fe', bobber: '#fbbf24' }
+      weapon === 'starlight_fishing_rod'
+        ? { shaft: '#2e1065', hi: '#f0abfc', reel: '#fef08a', line: '#e0f2fe', bobber: '#fbbf24' }
+        : weapon === 'willow_fly_rod'
+          ? { shaft: '#4d7c0f', hi: '#bef264', reel: '#eab308', line: '#fef08a', bobber: '#fb7185' }
           : weapon === 'starlight_rod'
             ? { shaft: '#4b3b75', hi: '#c084fc', reel: '#fde047', line: '#bae6fd', bobber: '#38bdf8' }
             : weapon === 'riverwood_rod'
@@ -4394,7 +4435,7 @@ export function getFullCharacterSprite(
   const isFishing = isFishingPose(pose);
   const isBackGearSheathed =
     pose === 'sheath_reach' || (!isFishing && weaponsSheathed && !pm.isAttackPose && pose !== 'block' && !effAiming);
-  const key = `v15|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v16|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 

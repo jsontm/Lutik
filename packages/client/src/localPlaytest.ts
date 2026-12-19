@@ -33,7 +33,7 @@ import type { ActiveAccountSession } from './accountClient';
 import type { LocalNetworkTransport } from './network';
 
 const PLAYTEST_ACCOUNT_ID = 'playtest_slice1_account';
-const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v8';
+const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v9';
 const PLAYTEST_MAX_CHARACTER_SLOTS = 12;
 
 interface PlaytestRosterEntry {
@@ -592,14 +592,17 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         cape: 'angler_cape'
       },
       extraInventory: [
-        { templateId: 'wooden_fishing_pole' },
+        { templateId: 'small_cast_net' },
+        { templateId: 'willow_fly_rod' },
+        { templateId: 'barbed_fishing_spear' },
+        { templateId: 'iron_harpoon' },
         { templateId: 'starlight_rod' },
         { templateId: 'iron_hatchet' },
         { templateId: 'bronze_pickaxe' },
         { templateId: 'iron_runeblade' }
       ],
       lifeSkillLevels: {
-        fishing: 6,
+        fishing: 8,
         woodcutting: 4,
         mining: 4,
         cooking: 4

@@ -6078,6 +6078,26 @@ button {
   background: #5c1e1a;
 }
 
+.fish-tool-swap-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  background: linear-gradient(180deg, rgba(24, 72, 102, 0.92) 0%, rgba(14, 42, 62, 0.95) 100%);
+  color: #e0f2fe;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.fish-tool-swap-btn:active {
+  transform: scale(0.95);
+  border-color: #fde047;
+}
+
 /* Compact Landscape Phone Fishing / Skilling Bar — sits cleanly below the hero & pond */
 @media (max-height: 500px) {
   .skilling-overlay {
@@ -6124,6 +6144,13 @@ button {
     width: 22px;
     height: 22px;
     font-size: 0.68rem;
+    border-radius: 6px;
+  }
+
+  .fish-tool-swap-btn {
+    height: 22px;
+    padding: 0 7px;
+    font-size: 0.58rem;
     border-radius: 6px;
   }
 

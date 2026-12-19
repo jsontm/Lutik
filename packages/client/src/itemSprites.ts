@@ -587,13 +587,25 @@ function buildItemSpriteCanvas(templateId: string): HTMLCanvasElement {
       return drawBoots24();
     case 'signet_of_lutik':
       return drawRing24();
-    // Fishing Poles
+    // Fishing Tools (Cast Net, Classic Rods, Fly Rod, Spear, Harpoon)
+    case 'small_cast_net':
+      return drawCastNet24();
     case 'wooden_fishing_pole':
       return drawFishingPole24('ash');
     case 'riverwood_rod':
       return drawFishingPole24('riverwood');
+    case 'willow_fly_rod':
+      return drawFlyRod24('willow');
+    case 'barbed_fishing_spear':
+      return drawFishingSpear24();
     case 'starlight_rod':
       return drawFishingPole24('starlight');
+    case 'starlight_fishing_rod':
+      return drawFlyRod24('starlight');
+    case 'iron_harpoon':
+      return drawHarpoon24('iron');
+    case 'obsidian_rod':
+      return drawHarpoon24('obsidian');
     // Woodcutting Axes
     case 'iron_hatchet':
       return drawWoodAxe24('iron');
@@ -1072,6 +1084,115 @@ function drawFishingPole24(variant: 'ash' | 'riverwood' | 'starlight'): HTMLCanv
       px(ctx, 15, 3, '#fff6b0', 1, 1);
       px(ctx, 19, 12, '#9cecff', 1, 1);
     }
+  });
+  return applyPixelOutline(c, '#16110c');
+}
+
+function drawCastNet24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Coiled rope grip at top-left
+    px(ctx, 9, 4, '#a67b4b', 5, 2);
+    px(ctx, 10, 5, '#e2be8a', 3, 1);
+    // Expanding woven mesh net dome fanning down-right
+    const rows: Array<[number, number, number]> = [
+      [8, 6, 7],
+      [7, 8, 9],
+      [6, 10, 11],
+      [5, 12, 13],
+      [4, 14, 15],
+      [4, 16, 15]
+    ];
+    for (let r = 0; r < rows.length; r++) {
+      const [sx, sy, w] = rows[r];
+      for (let x = sx; x < sx + w; x++) {
+        const isGrid = (x + r) % 2 === 0;
+        px(ctx, x, sy, isGrid ? '#d7b47c' : '#7a5a33', 1, 2);
+      }
+    }
+    // Lead sinker beads along bottom rim of net!
+    for (let x = 4; x <= 18; x += 3) {
+      px(ctx, x, 18, '#64748b', 2, 2);
+      px(ctx, x, 18, '#cbd5e1', 1, 1);
+    }
+  });
+  return applyPixelOutline(c, '#16110c');
+}
+
+function drawFlyRod24(variant: 'willow' | 'starlight'): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    const shaft = variant === 'starlight' ? '#38bdf8' : '#65a30d';
+    const hi = variant === 'starlight' ? '#e0f2fe' : '#bef264';
+    const line = variant === 'starlight' ? '#f0abfc' : '#fef08a';
+    const fly = variant === 'starlight' ? '#fde047' : '#fb7185';
+    // Whippy ultra-slender diagonal fly rod
+    for (let i = 0; i < 14; i++) {
+      const x = 4 + Math.round(i * 0.85);
+      const y = 20 - i;
+      px(ctx, x, y, shaft, 1, 1);
+      if (i % 3 === 1) px(ctx, x, y - 1, hi, 1, 1);
+    }
+    // Cork grip & sleek gold fly reel
+    px(ctx, 4, 19, '#c69358', 3, 2);
+    px(ctx, 6, 17, '#eab308', 2, 2);
+    // Sweeping figure-8 silk fly line ribbon
+    px(ctx, 16, 6, line, 2, 1);
+    px(ctx, 18, 7, line, 2, 1);
+    px(ctx, 19, 8, line, 1, 3);
+    px(ctx, 17, 11, line, 2, 1);
+    px(ctx, 16, 12, line, 1, 3);
+    px(ctx, 17, 15, line, 2, 2);
+    // Feathered bright dry-fly lure!
+    px(ctx, 18, 17, fly, 3, 2);
+    px(ctx, 19, 16, '#ffffff', 2, 1);
+  });
+  return applyPixelOutline(c, '#16110c');
+}
+
+function drawFishingSpear24(): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    // Long wooden spear shaft diagonal
+    for (let i = 0; i < 14; i++) {
+      const x = 4 + i;
+      const y = 20 - i;
+      px(ctx, x, y, '#6b4222', 2, 2);
+      px(ctx, x, y, '#a46a3b', 1, 1);
+    }
+    // Rope lash collar
+    px(ctx, 13, 9, '#d6b174', 3, 3);
+    // Three-pronged barbed steel fishing trident head
+    px(ctx, 16, 6, '#94a3b8', 3, 3);
+    px(ctx, 18, 4, '#e2e8f0', 2, 2);
+    px(ctx, 15, 4, '#cbd5e1', 2, 3);
+    px(ctx, 18, 7, '#cbd5e1', 3, 2);
+    px(ctx, 19, 3, '#ffffff', 1, 1);
+  });
+  return applyPixelOutline(c, '#16110c');
+}
+
+function drawHarpoon24(variant: 'iron' | 'obsidian'): HTMLCanvasElement {
+  const c = makeCanvas(24, 24, (ctx) => {
+    const shaft = variant === 'obsidian' ? '#312e45' : '#475569';
+    const blade = variant === 'obsidian' ? '#f97316' : '#cbd5e1';
+    const edge = variant === 'obsidian' ? '#fef08a' : '#ffffff';
+    const rope = variant === 'obsidian' ? '#fb923c' : '#c89b63';
+    // Heavy forged iron/obsidian harpoon shaft
+    for (let i = 0; i < 13; i++) {
+      const x = 4 + i;
+      const y = 20 - i;
+      px(ctx, x, y, shaft, 2, 2);
+    }
+    // Wide wicked barbed harpoon tip
+    px(ctx, 15, 5, blade, 5, 5);
+    px(ctx, 17, 4, edge, 3, 2);
+    px(ctx, 18, 6, edge, 2, 2);
+    // Rear anchor barb
+    px(ctx, 13, 6, blade, 2, 2);
+    px(ctx, 16, 10, blade, 2, 2);
+    // Coiled heavy tether rope attached to shaft
+    px(ctx, 5, 13, rope, 4, 2);
+    px(ctx, 4, 15, rope, 2, 4);
+    px(ctx, 6, 17, rope, 4, 2);
+    px(ctx, 9, 14, rope, 2, 3);
   });
   return applyPixelOutline(c, '#16110c');
 }

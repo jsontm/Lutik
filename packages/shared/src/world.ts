@@ -150,6 +150,7 @@ import {
   getBestToolInInventory,
   getCookingBurnChance,
   getEquippedTool,
+  getFishingToolStyle,
   getQuickConsumableSlots,
   HERB_PATCH_TIERS,
   HERBLORE_RECIPES,
@@ -9670,14 +9671,26 @@ export class GameWorld {
         return;
       }
       const spotDef = FISHING_SPOT_TIERS[node.tierId] ?? FISHING_SPOT_TIERS.shallow_fish;
+      const toolStyle = getFishingToolStyle(pole.item.templateId);
       const diaryFishLuck = hasDiaryPerk(sp.state, 'mirrorlake_fish_and_hearth') ? 0.15 : 0;
-      const rolled = rollFishForSpot(node.tierId, fishingLvl, pole.tier, this.rng, diaryFishLuck);
+      const rolled = rollFishForSpot(node.tierId, fishingLvl, pole.tier, this.rng, diaryFishLuck, toolStyle);
       const fishTpl = ITEM_TEMPLATES[rolled.templateId];
       if (!fishTpl) return;
+      const toolMatched = Boolean(rolled.preferredTools?.includes(toolStyle));
 
       const sessionId = `fish_${generateId().slice(0, 8)}`;
-      // ~1.76s for draw rod + bait hook + cast splash, followed by a genuine variable 1.0s–4.4s bobber wait!
-      const biteDelayMs = Math.round(2800 + this.rng() * 3400);
+      // Tool-paced intro + genuine variable wait (shortest for shallow cast nets, longest for deep harpoons)
+      const [minWaitMs, spreadWaitMs] =
+        toolStyle === 'net'
+          ? [2500, 2400]
+          : toolStyle === 'spear'
+            ? [2600, 2600]
+            : toolStyle === 'fly_rod'
+              ? [2750, 2900]
+              : toolStyle === 'harpoon'
+                ? [3000, 3400]
+                : [2800, 3400];
+      const biteDelayMs = Math.round(minWaitMs + this.rng() * spreadWaitMs);
       sp.fishingSession = {
         sessionId,
         nodeId: node.id,
@@ -9703,7 +9716,11 @@ export class GameWorld {
           difficulty: rolled.difficulty,
           poleTier: pole.tier,
           fishingLevel: fishingLvl,
-          biteDelayMs
+          biteDelayMs,
+          toolStyle,
+          toolTemplateId: pole.item.templateId,
+          toolName: pole.item.name,
+          toolMatched
         }
       });
       return;
