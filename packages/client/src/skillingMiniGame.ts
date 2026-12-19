@@ -417,7 +417,8 @@ export class SkillingMiniGameController {
           player.skillAnimStartedAt,
           player.skillAnimUntil,
           player.skillActivityLabel,
-          player.skillActivityIcon
+          player.skillActivityIcon,
+          player.skillNodeId
         )
       : null;
 
@@ -437,7 +438,8 @@ export class SkillingMiniGameController {
         'is-heavy',
         Boolean(
           cookSpec &&
-            (cookSpec.stage === 'oven_fire' ||
+            (cookSpec.stage === 'load_logs' ||
+              cookSpec.stage === 'oven_fire' ||
               cookSpec.stage === 'flambe_sear' ||
               cookSpec.stage === 'hearth_smoke' ||
               cookSpec.stage === 'serve_reveal')

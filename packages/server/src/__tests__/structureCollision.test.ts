@@ -280,4 +280,107 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     expect(heavyWc && heavyWc.type === 'woodcut_state' && heavyWc.session?.lastHitOutcome).toBe('heavy');
     expect(heavyWc && heavyWc.type === 'woodcut_state' && heavyWc.session?.hp).toBe(1);
   });
+
+  it('enforces 4-tier cooking station progression, lets higher tiers cook lower-tier dishes, clears Mirrorlake walkway, and scales dish durations', async () => {
+    // 1. Mirrorlake Shores walkway clearance: kitchen sits east at (22, 11) leaving the x=19..20 lakeside path wide open!
+    const mirrorlake = getZoneBlueprintById('mirrorlake')!.map;
+    const mlKitchen = (mirrorlake.resourceNodes ?? []).find((n) => n.id === 'campfire_mirrorlake')!;
+    expect(mlKitchen).toBeDefined();
+    expect(mlKitchen.x).toBe(22);
+    expect(mlKitchen.y).toBe(11);
+    expect(mlKitchen.tierId).toBe('campfire_t2');
+    expect(isBoxWalkable(mirrorlake, 20, 11)).toBe(true);
+    expect(isBoxWalkable(mirrorlake, 22, 12.12)).toBe(true);
+
+    // 2. Valenhold Adventurers' Hall indoor Tier 3 Grand Tavern Kitchen exists on walkable tiled wing!
+    const vhHall = getZoneBlueprintById('valenhold_hall')!.map;
+    const tavernKitchen = (vhHall.resourceNodes ?? []).find((n) => n.id === 'kitchen_valenhold_tavern')!;
+    expect(tavernKitchen).toBeDefined();
+    expect(tavernKitchen.tierId).toBe('kitchen_t3');
+    expect(isBoxWalkable(vhHall, tavernKitchen.x, tavernKitchen.y + 1.12)).toBe(true);
+
+    // 3. End-to-end live cooking tier checks + duration scaling across Tier 2, Tier 3 Indoor, and Tier 4 Master stations
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const messages: ServerMessage[] = [];
+    const chef = await world.addPlayer('MasterChef', 'knight', (m) => messages.push(m));
+    chef.discoveredZones = ['valenhold', 'mirrorlake', 'starlight_cove'];
+    chef.skills.cooking = { level: 9, xp: 0, xpToNext: 100 };
+    const supply = [
+      ['raw_perch', 3],
+      ['oak_log', 3],
+      ['raw_bass', 2],
+      ['birch_log', 2],
+      ['raw_moonfin', 2],
+      ['willow_log', 2],
+      ['raw_cinderfish', 2],
+      ['ashen_log', 2]
+    ] as const;
+    for (const [tpl, qty] of supply) {
+      chef.inventory.push(createItemInstance(tpl, { id: `test_${tpl}`, quantity: qty }));
+    }
+
+    // Tier 2: Mirrorlake Lakeside Field Kitchen (allows Tier 1 & Tier 2, rejects Tier 3 with clear hint)
+    world.handleMessage(chef.id, { type: 'fast_travel', targetZoneId: 'mirrorlake' }, 1000);
+    chef.x = mlKitchen.x;
+    chef.y = mlKitchen.y + 1.2;
+    messages.length = 0;
+    world.handleMessage(chef.id, { type: 'interact_node', nodeId: mlKitchen.id }, 1100);
+    const mlOpen = messages.find((m) => m.type === 'cooking_open');
+    expect(mlOpen && mlOpen.type === 'cooking_open' && mlOpen.stationTier).toBe(2);
+
+    // Tier 1 dish cooks cleanly at Tier 2 kitchen (higher-tier backward compatibility)
+    messages.length = 0;
+    world.handleMessage(chef.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 1200);
+    expect(chef.activeSkill).toBe('cooking');
+    expect(chef.skillNodeId).toBe('campfire_mirrorlake');
+    expect((chef.skillAnimUntil ?? 0) - 1200).toBeGreaterThanOrEqual(4800);
+    expect(chef.y).toBeCloseTo(mlKitchen.y + 1.12, 2);
+
+    // Tier 2 dish cooks cleanly with longer duration (6.4s)
+    world.handleMessage(chef.id, { type: 'cook_recipe', recipeId: 'cook_smoked_bass', count: 1 }, 7000);
+    expect((chef.skillAnimUntil ?? 0) - 7000).toBeGreaterThanOrEqual(6400);
+
+    // Tier 3 dish politely blocked at Tier 2 kitchen with upgrade hint
+    messages.length = 0;
+    world.handleMessage(chef.id, { type: 'cook_recipe', recipeId: 'cook_moonfin_fillet', count: 1 }, 14000);
+    const blockedT3 = messages.find((m) => m.type === 'toast' && m.tone === 'warning');
+    expect(blockedT3 && blockedT3.type === 'toast' && blockedT3.text).toContain('Tavern Kitchen');
+
+    // Tier 3 Indoor: Valenhold Adventurers' Hall Tavern Kitchen (allows Tier 1 & Tier 3, blocks Tier 4)
+    chef.zoneId = 'valenhold_hall';
+    chef.x = tavernKitchen.x;
+    chef.y = tavernKitchen.y + 1.15;
+    messages.length = 0;
+    world.handleMessage(chef.id, { type: 'interact_node', nodeId: tavernKitchen.id }, 15000);
+    const hallOpen = messages.find((m) => m.type === 'cooking_open');
+    expect(hallOpen && hallOpen.type === 'cooking_open' && hallOpen.stationTier).toBe(3);
+
+    // Tier 1 dish works at Tier 3 indoor kitchen!
+    world.handleMessage(chef.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 15100);
+    expect(chef.skillNodeId).toBe('kitchen_valenhold_tavern');
+
+    // Tier 3 dish works with 7.4s spectacle!
+    world.handleMessage(chef.id, { type: 'cook_recipe', recipeId: 'cook_moonfin_fillet', count: 1 }, 21000);
+    expect((chef.skillAnimUntil ?? 0) - 21000).toBeGreaterThanOrEqual(7400);
+
+    // Tier 4 dish blocked at Tier 3 indoor kitchen!
+    messages.length = 0;
+    world.handleMessage(chef.id, { type: 'cook_recipe', recipeId: 'cook_cinderfish_feast', count: 1 }, 29500);
+    const blockedT4 = messages.find((m) => m.type === 'toast' && m.tone === 'warning');
+    expect(blockedT4 && blockedT4.type === 'toast' && blockedT4.text).toContain('Master Kitchen');
+
+    // Tier 4 Master: Starlight Cove Master Kitchen cooks Tier 4 Cinderfish Feast (9.2s grand spectacle!)
+    chef.quests = { quest_starlight_cove: { status: 'completed', stage: 3, completedAt: 1 } };
+    chef.fastTravelReadyAt = 0;
+    world.handleMessage(chef.id, { type: 'fast_travel', targetZoneId: 'starlight_cove' }, 30000);
+    const starlight = getZoneBlueprintById('starlight_cove')!.map;
+    const starKitchen = (starlight.resourceNodes ?? []).find((n) => n.id === 'campfire_starlight_cove')!;
+    expect(starKitchen.tierId).toBe('kitchen_t4');
+    chef.x = starKitchen.x;
+    chef.y = starKitchen.y + 1.15;
+    world.handleMessage(chef.id, { type: 'cook_recipe', recipeId: 'cook_cinderfish_feast', count: 1 }, 30500);
+    expect(chef.skillNodeId).toBe('campfire_starlight_cove');
+    expect((chef.skillAnimUntil ?? 0) - 30500).toBeGreaterThanOrEqual(9200);
+  });
 });

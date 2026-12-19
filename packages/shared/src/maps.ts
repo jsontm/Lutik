@@ -118,8 +118,8 @@ function buildValenhold(): ZoneBlueprint {
   paintRect(tiles, 5, 28, 10, 29, 'bridge');
   paintRect(tiles, 10, 25, 11, 29, 'path');
 
-  // 7. South-Central Hearth Courtyard & Grand Exchange Market Square (Clerk Aurelia)
-  paintRect(tiles, 18, 19, 20, 21, 'stone');
+  // 7. South-Central Brick Hearth Courtyard & Grand Exchange Market Square (Clerk Aurelia)
+  paintRect(tiles, 17, 19, 20, 22, 'stone');
   paintRect(tiles, 22, 24, 26, 28, 'stone');
 
   // 8. Bram's Provisioner Shop Quarter (SE Market — 3x2) & Valenhold Grand Library (3x2)
@@ -245,8 +245,8 @@ function buildValenhold(): ZoneBlueprint {
         {
           id: 'campfire_valenhold',
           kind: 'campfire',
-          tierId: 'campfire',
-          name: 'Valenhold Hearth Kitchen',
+          tierId: 'campfire_t2',
+          name: 'Valenhold Plaza Kitchen (Tier 2)',
           x: 19,
           y: 20,
           reqLevel: 1,
@@ -412,7 +412,7 @@ function buildValenhold(): ZoneBlueprint {
           id: 'portal_enter_valenhold_hall',
           x: 21,
           y: 5,
-          label: "Adventurers' Hall",
+          label: "Adventurers' Hall & Tavern Kitchen",
           targetZoneId: 'valenhold_hall',
           targetX: 7.5,
           targetY: 9,
@@ -826,8 +826,8 @@ function buildMirrorlake(): ZoneBlueprint {
   paintRect(tiles, 11, 2, 19, 3, 'path');
   paintRect(tiles, 9, 15, 20, 15, 'path');
 
-  // Cozy stone campfire apron on the eastern shore
-  paintRect(tiles, 20, 11, 21, 12, 'stone');
+  // Spacious terracotta-brick culinary terrace set cleanly east of the lakeside walkway
+  paintRect(tiles, 21, 10, 24, 13, 'stone');
 
   // Three timber fishing piers extending cleanly into the lake
   paintRect(tiles, 16, 8, 19, 9, 'bridge'); // East Main Pier
@@ -849,7 +849,7 @@ function buildMirrorlake(): ZoneBlueprint {
     map: {
       id: 'mirrorlake',
       name: 'Mirrorlake Shores',
-      subtitle: 'Peaceful Zone • Fishing Piers & Lakeside Hearth',
+      subtitle: 'Peaceful Zone • Fishing Piers & Lakeside Brick Kitchen',
       width: w,
       height: h,
       isSafeZone: true,
@@ -864,7 +864,7 @@ function buildMirrorlake(): ZoneBlueprint {
           x: 21,
           y: 7,
           sprite: 'npc_angler',
-          dialogue: 'Tight lines, traveler! Grab a stronger Fishing Pole or Axe, cast off the piers, and cook your catch by the fire.'
+          dialogue: 'Tight lines, traveler! Grab a stronger Fishing Pole or Axe, cast off the piers, and cook your catch at the lakeside brick kitchen.'
         }
       ],
       resourceNodes: [
@@ -949,9 +949,9 @@ function buildMirrorlake(): ZoneBlueprint {
         {
           id: 'campfire_mirrorlake',
           kind: 'campfire',
-          tierId: 'campfire',
-          name: 'Lakeside Field Kitchen',
-          x: 20,
+          tierId: 'campfire_t2',
+          name: 'Lakeside Field Kitchen (Tier 2)',
+          x: 22,
           y: 11,
           reqLevel: 1,
           hp: 1,
@@ -964,8 +964,8 @@ function buildMirrorlake(): ZoneBlueprint {
           kind: 'herb_patch',
           tierId: 'moonpetal_patch',
           name: 'Moonpetal Bloom (Lv.3)',
-          x: 22,
-          y: 13,
+          x: 23,
+          y: 14,
           reqLevel: 3,
           hp: 1,
           maxHp: 1,
@@ -1188,12 +1188,12 @@ function buildWhisperwood(): ZoneBlueprint {
           depletedUntil: 0,
           respawnMs: 28_000
         },
-        // Woodcutter Campfire Hearth
+        // Woodcutter Brick Hearth Kitchen (Tier 2)
         {
           id: 'campfire_whisperwood',
           kind: 'campfire',
-          tierId: 'campfire',
-          name: 'Woodcutter Hearth Kitchen',
+          tierId: 'campfire_t2',
+          name: 'Woodcutter Hearth Kitchen (Tier 2)',
           x: 11,
           y: 8,
           reqLevel: 1,
@@ -1386,12 +1386,12 @@ function buildStarlightCove(): ZoneBlueprint {
           depletedUntil: 0,
           respawnMs: 26_000
         },
-        // Sanctuary Starlight Hearth
+        // Sanctuary Starlight Master Kitchen (Tier 4 • 0% Burn!)
         {
           id: 'campfire_starlight_cove',
           kind: 'campfire',
-          tierId: 'campfire',
-          name: 'Starlight Grand Kitchen',
+          tierId: 'kitchen_t4',
+          name: 'Starlight Master Kitchen (Tier 4)',
           x: 11,
           y: 6,
           reqLevel: 1,
@@ -3226,16 +3226,34 @@ function buildValenholdLibraryInterior(): ZoneBlueprint {
 function buildValenholdHallInterior(): ZoneBlueprint {
   return makeInteriorRoom(
     'valenhold_hall',
-    "Valenhold Adventurers' Hall",
-    'Guild Hall & Heroes Tavern • Strategy, Stories & Hearth',
+    "Valenhold Adventurers' Hall & Tavern Kitchen",
+    'Indoor Grand Tavern Kitchen (Tier 3) • Multi-Station Culinary Wing & Banquet Hall',
     16,
     12,
     'path',
     21,
     6,
     (tiles) => {
-      paintRect(tiles, 6, 3, 9, 9, 'bridge');
-    }
+      // Expansive indoor tiled kitchen wing across north half (x=3..12, y=2..5) + plush tavern runner below
+      paintRect(tiles, 3, 2, 12, 5, 'stone');
+      paintRect(tiles, 6, 6, 9, 9, 'bridge');
+    },
+    [],
+    [
+      {
+        id: 'kitchen_valenhold_tavern',
+        kind: 'campfire',
+        tierId: 'kitchen_t3',
+        name: 'Grand Tavern Kitchen (Tier 3)',
+        x: 7,
+        y: 3,
+        reqLevel: 1,
+        hp: 1,
+        maxHp: 1,
+        depletedUntil: 0,
+        respawnMs: 0
+      }
+    ]
   );
 }
 
@@ -3459,8 +3477,8 @@ export function buildGuildHallMap(
     {
       id: `${instanceId}_hearth`,
       kind: 'campfire',
-      tierId: 'campfire',
-      name: 'Guild Hearth Campfire',
+      tierId: 'kitchen_t4',
+      name: 'Guild Master Kitchen (Tier 4)',
       x: 6,
       y: 6,
       reqLevel: 1,

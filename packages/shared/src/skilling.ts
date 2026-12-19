@@ -33,10 +33,77 @@ export interface WoodcuttingTreeTierDef {
   baseChopMs: number;
 }
 
+export type CookingStationTier = 1 | 2 | 3 | 4;
+
+export interface CookingStationTierMeta {
+  tier: CookingStationTier;
+  name: string;
+  shortName: string;
+  color: string;
+  locationHint: string;
+  description: string;
+}
+
+export const COOKING_STATION_TIERS: Record<CookingStationTier, CookingStationTierMeta> = {
+  1: {
+    tier: 1,
+    name: 'Campfire Pit',
+    shortName: 'Tier 1 Campfire',
+    color: '#fb923c',
+    locationHint: 'any Campfire or higher-tier Kitchen',
+    description: 'Simple open-fire camp cooking for Tier 1 dishes.'
+  },
+  2: {
+    tier: 2,
+    name: 'Brick Hearth Kitchen',
+    shortName: 'Tier 2 Hearth',
+    color: '#f59e0b',
+    locationHint: 'Mirrorlake, Whisperwood, or Valenhold Plaza Brick Kitchen (Tier 2+)',
+    description: 'Brick-terrace prep counter & hearth oven for Tier 1–2 dishes.'
+  },
+  3: {
+    tier: 3,
+    name: 'Indoor Grand Tavern Kitchen',
+    shortName: 'Tier 3 Tavern Kitchen',
+    color: '#38bdf8',
+    locationHint: "Valenhold Adventurers' Hall Indoor Kitchen (Tier 3+)",
+    description: 'Walk-around indoor tavern kitchen with prep island, hearth & spice range for Tier 1–3 dishes.'
+  },
+  4: {
+    tier: 4,
+    name: 'Master Culinary Kitchen',
+    shortName: 'Tier 4 Master Kitchen',
+    color: '#c084fc',
+    locationHint: 'Starlight Cove Master Kitchen or Guild Hall Master Kitchen (Tier 4)',
+    description: 'Grand master culinary hall unlocking all Tier 1–4 feasts & stews.'
+  }
+};
+
+export function getCookingStationTier(nodeId?: string | null, tierId?: string | null): CookingStationTier {
+  if (tierId === 'kitchen_t4' || nodeId === 'campfire_starlight_cove' || (nodeId && nodeId.endsWith('_hearth'))) {
+    return 4;
+  }
+  if (tierId === 'kitchen_t3' || nodeId === 'kitchen_valenhold_tavern') {
+    return 3;
+  }
+  if (tierId === 'campfire_t1' || nodeId === 'tutorial_campfire_1' || nodeId === 'campfire_goblin_outpost') {
+    return 1;
+  }
+  return 2;
+}
+
+export function isIndoorCookingStation(nodeId?: string | null, tierId?: string | null): boolean {
+  return tierId === 'kitchen_t3' || nodeId === 'kitchen_valenhold_tavern' || Boolean(nodeId && nodeId.endsWith('_hearth'));
+}
+
 export interface CookingRecipeDef {
   id: string;
   outputTemplateId: string;
   reqLevel: number;
+  /** Minimum Cooking Station Tier required (higher-tier stations can always cook lower-tier dishes!). */
+  reqStationTier: CookingStationTier;
+  /** Base spectacle duration in ms — scales creatively with dish complexity & stat buffs! */
+  cookDurationMs: number;
   xp: number;
   ingredients: Array<{ templateId: string; quantity: number }>;
   summary: string;
@@ -311,6 +378,8 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     id: 'cook_grilled_perch',
     outputTemplateId: 'grilled_perch',
     reqLevel: 1,
+    reqStationTier: 1,
+    cookDurationMs: 4800,
     xp: 26,
     ingredients: [
       { templateId: 'raw_perch', quantity: 1 },
@@ -322,6 +391,8 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     id: 'cook_seared_trout',
     outputTemplateId: 'seared_trout',
     reqLevel: 2,
+    reqStationTier: 1,
+    cookDurationMs: 5200,
     xp: 42,
     ingredients: [
       { templateId: 'raw_trout', quantity: 1 },
@@ -333,6 +404,8 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     id: 'cook_smoked_bass',
     outputTemplateId: 'smoked_bass',
     reqLevel: 3,
+    reqStationTier: 2,
+    cookDurationMs: 6400,
     xp: 64,
     ingredients: [
       { templateId: 'raw_bass', quantity: 1 },
@@ -344,6 +417,8 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     id: 'cook_golden_carp_feast',
     outputTemplateId: 'golden_carp_feast',
     reqLevel: 4,
+    reqStationTier: 2,
+    cookDurationMs: 7000,
     xp: 90,
     ingredients: [
       { templateId: 'raw_golden_carp', quantity: 1 },
@@ -355,6 +430,8 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     id: 'cook_moonfin_fillet',
     outputTemplateId: 'moonfin_fillet',
     reqLevel: 5,
+    reqStationTier: 3,
+    cookDurationMs: 7400,
     xp: 120,
     ingredients: [
       { templateId: 'raw_moonfin', quantity: 1 },
@@ -366,6 +443,8 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     id: 'cook_oasis_koi',
     outputTemplateId: 'spiced_oasis_koi',
     reqLevel: 6,
+    reqStationTier: 3,
+    cookDurationMs: 7800,
     xp: 145,
     ingredients: [
       { templateId: 'raw_oasis_koi', quantity: 1 },
@@ -377,6 +456,8 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     id: 'cook_starlight_salmon_stew',
     outputTemplateId: 'starlight_salmon_stew',
     reqLevel: 7,
+    reqStationTier: 4,
+    cookDurationMs: 8600,
     xp: 170,
     ingredients: [
       { templateId: 'raw_starlight_salmon', quantity: 1 },
@@ -388,6 +469,8 @@ export const COOKING_RECIPES: CookingRecipeDef[] = [
     id: 'cook_cinderfish_feast',
     outputTemplateId: 'cinderfish_feast',
     reqLevel: 9,
+    reqStationTier: 4,
+    cookDurationMs: 9200,
     xp: 265,
     ingredients: [
       { templateId: 'raw_cinderfish', quantity: 1 },

@@ -223,15 +223,20 @@ export const INTERIOR_PROPS: Record<string, WorldPropPlacement[]> = {
     { kind: 'supply_crates', x: 11.0, y: 7.5 }
   ],
   valenhold_hall: [
-    { kind: 'banquet_table', x: 4.0, y: 4.0 },
-    { kind: 'banquet_table', x: 11.0, y: 4.0 },
-    { kind: 'bookshelf', x: 2.0, y: 1.8 },
-    { kind: 'bookshelf', x: 13.0, y: 1.8 },
-    { kind: 'weapon_rack', x: 7.5, y: 1.5 },
-    { kind: 'brazier', x: 5.0, y: 2.0 },
-    { kind: 'brazier', x: 10.0, y: 2.0 },
-    { kind: 'brazier', x: 5.0, y: 8.8 },
-    { kind: 'brazier', x: 10.0, y: 8.8 }
+    // North Indoor Grand Tavern Kitchen flanking prep shelves, pantry crates & counter wings!
+    { kind: 'herb_shelf', x: 2.2, y: 1.8 },
+    { kind: 'supply_crates', x: 3.4, y: 2.2 },
+    { kind: 'bank_counter', x: 4.9, y: 3.2 },
+    { kind: 'bank_counter', x: 9.7, y: 3.2 },
+    { kind: 'herb_shelf', x: 11.4, y: 1.8 },
+    { kind: 'supply_crates', x: 12.8, y: 2.2 },
+    // South Tavern Dining Hall banquet tables & warm flickering braziers
+    { kind: 'banquet_table', x: 3.4, y: 7.1 },
+    { kind: 'banquet_table', x: 11.6, y: 7.1 },
+    { kind: 'brazier', x: 2.4, y: 5.1 },
+    { kind: 'brazier', x: 12.6, y: 5.1 },
+    { kind: 'brazier', x: 5.0, y: 9.0 },
+    { kind: 'brazier', x: 10.0, y: 9.0 }
   ],
   valenhold_sanctuary: [
     { kind: 'herb_shelf', x: 2.2, y: 2.0 },

@@ -3183,6 +3183,7 @@ let useSafeCharm = false;
 let lastUpgradeResult: UpgradeResult | null = null;
 let lastScrollResult: ScrollResult | null = null;
 let cookingCampfireName = 'Campfire Hearth';
+let cookingStationTier: 1 | 2 | 3 | 4 = 2;
 let smithingAnvilName = 'Ironpeak Furnace & Anvil';
 let herbloreCauldronName = 'Alchemy Cauldron';
 let runecraftingAltarName = 'Runic Altar';
@@ -4405,6 +4406,7 @@ network.subscribe((msg: ServerMessage) => {
 
     case 'cooking_open':
       cookingCampfireName = msg.campfireName;
+      cookingStationTier = msg.stationTier ?? 2;
       openGameModal('cooking');
       break;
 
@@ -7434,6 +7436,7 @@ function buildModalContext(winId: ModalId): ModalContext {
     lastUpgradeResult,
     lastScrollResult,
     cookingCampfireName,
+    cookingStationTier,
     smithingAnvilName,
     herbloreCauldronName,
     runecraftingAltarName,

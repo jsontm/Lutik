@@ -8,6 +8,7 @@ import {
   EMOTE_DEFS,
   findFacingTargetMonster,
   getActiveSpellMutatorId,
+  getCookingStationTier,
   getEquippedSkillingTool,
   getFishingToolStyle,
   getNpcQuestMarker,
@@ -19,6 +20,7 @@ import {
   getZoneSignpostTheme,
   hasQuestUnlock,
   isAimableMovementSpell,
+  isIndoorCookingStation,
   ITEM_TEMPLATES,
   ZONE_METADATA,
   isBoxWalkable,
@@ -808,6 +810,10 @@ export class WorldRenderer {
     { lastCombatAt: number; lastHp: number; wasDrawn: boolean; sheathAnimUntil: number }
   >();
   private readonly lastCookBeatKey = new Map<string, string>();
+  private readonly playerCookWalkPos = new Map<
+    string,
+    { x: number; y: number; dist: number; stepCount: number; lastMs: number }
+  >();
   private readonly locomotion = new Map<string, LocomotionTrack>();
   private readonly groundDecals: GroundDecal[] = [];
   private readonly trails: TrailParticle[] = [];
@@ -1291,6 +1297,7 @@ export class WorldRenderer {
     this.playerIdleState.clear();
     this.playerCombatStance.clear();
     this.lastCookBeatKey.clear();
+    this.playerCookWalkPos.clear();
     this.locomotion.clear();
     this.exploredRiftLastPx = -999;
     this.exploredRiftLastPy = -999;
@@ -3937,8 +3944,15 @@ export class WorldRenderer {
           this.drawWorldLabel(ctx, node.name, cx, node.y * ts - 2, tierColor, getPixelIconCanvas('node_fish'));
         });
       } else if (node.kind === 'campfire') {
-        const isGrand = isGrandKitchenNode(node.id);
-        const kitchenKey = isGrand ? `cooking_kitchen_${campfireFrame}` : `field_kitchen_${campfireFrame}`;
+        const stationTier = getCookingStationTier(node.id, node.tierId);
+        const isIndoor = isIndoorCookingStation(node.id, node.tierId);
+        const isGrand = stationTier >= 2 && isGrandKitchenNode(node.id);
+        const kitchenKey =
+          stationTier === 1
+            ? `campfire_${campfireFrame}`
+            : isGrand
+              ? `cooking_kitchen_${campfireFrame}`
+              : `field_kitchen_${campfireFrame}`;
         const fireImg =
           this.atlas.objects.get(kitchenKey) ?? this.atlas.objects.get(`campfire_${campfireFrame}`);
         const campfireGlow = this.getGlowSprite('campfire_glow', [
@@ -3955,6 +3969,100 @@ export class WorldRenderer {
         const fireBaseHalfW = Math.round(drawW * fireMetrics.baseHalfWFrac);
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
 
+        // 1. Ground-Layer Handcrafted Warm Terracotta Brick Culinary Terrace (Tier 2..4) or Rustic Hearth Patch (Tier 1)!
+        if (stationTier >= 2) {
+          const apronTilesW = isIndoor ? 5.4 : stationTier === 4 ? 4.0 : isGrand ? 3.55 : 2.75;
+          const apronTilesH = isIndoor ? 3.05 : stationTier === 4 ? 2.75 : isGrand ? 2.55 : 2.25;
+          const apronW = Math.round(ts * apronTilesW);
+          const apronH = Math.round(ts * apronTilesH);
+          const apronX = Math.round(cx - apronW / 2);
+          const apronY = Math.round((node.y - 0.12) * ts);
+          const curb = Math.max(3, Math.round(ts * 0.11));
+          const brickW = Math.max(6, Math.round(ts * 0.28));
+          const brickH = Math.max(4, Math.round(ts * 0.16));
+
+          ctx.save();
+          // Outer dark outline & warm ground bevel shadow
+          ctx.fillStyle = 'rgba(20, 14, 10, 0.42)';
+          ctx.fillRect(apronX - 1, apronY + 2, apronW + 2, apronH + 2);
+          ctx.fillStyle = '#1c140f';
+          ctx.fillRect(apronX - 1, apronY - 1, apronW + 2, apronH + 2);
+
+          // Outer pale limestone (or gilded master-kitchen) curb border!
+          ctx.fillStyle = stationTier === 4 ? '#9c8653' : '#787169';
+          ctx.fillRect(apronX, apronY, apronW, apronH);
+          ctx.fillStyle = stationTier === 4 ? '#d9bd73' : '#a8a095';
+          ctx.fillRect(apronX, apronY, apronW, Math.max(2, curb - 1));
+          ctx.fillRect(apronX, apronY, Math.max(2, curb - 1), apronH);
+          ctx.fillStyle = stationTier === 4 ? '#594823' : '#4a453f';
+          ctx.fillRect(apronX, apronY + apronH - Math.max(2, curb - 1), apronW, Math.max(2, curb - 1));
+
+          // Mortar bed inside the curb
+          const inX = apronX + curb;
+          const inY = apronY + curb;
+          const inW = apronW - curb * 2;
+          const inH = apronH - curb * 2;
+          ctx.fillStyle = isIndoor ? '#2d2520' : '#3a271f';
+          ctx.fillRect(inX, inY, inW, inH);
+
+          // Running-bond warm terracotta clay bricks (or indoor checkered slate & terracotta tiles!)
+          const rows = Math.ceil(inH / brickH);
+          const cols = Math.ceil(inW / brickW) + 1;
+          const brickPal = isIndoor
+            ? ['#8f4d34', '#57524d', '#9e583d', '#494541']
+            : stationTier === 4
+              ? ['#994d34', '#a8593c', '#823f2a', '#b56a47']
+              : ['#8c4a32', '#9e553b', '#7a3e28', '#a85f42'];
+          for (let r = 0; r < rows; r++) {
+            const stagger = isIndoor ? 0 : (r % 2) * Math.floor(brickW / 2);
+            const by = inY + r * brickH;
+            const bh = Math.min(brickH - 1, inY + inH - by);
+            if (bh <= 0) continue;
+            for (let c = -1; c < cols; c++) {
+              const rawBx = inX + c * brickW + stagger;
+              const bx = Math.max(inX, rawBx);
+              const bw = Math.min(rawBx + brickW - 1, inX + inW) - bx;
+              if (bw <= 1) continue;
+              const tone = isIndoor
+                ? (r + c) % 2 === 0
+                  ? brickPal[0]
+                  : brickPal[1]
+                : brickPal[(Math.abs(r * 7 + c * 13 + node.x * 3) % brickPal.length)];
+              ctx.fillStyle = tone;
+              ctx.fillRect(bx, by, bw, bh);
+              // Crisp sunlit top highlight edge on every brick
+              ctx.fillStyle = 'rgba(255, 224, 186, 0.16)';
+              ctx.fillRect(bx, by, bw, 1);
+            }
+          }
+
+          // Carved corner stone curb posts (with warm golden brass lantern pips on Tier 3/4!)
+          const postSz = Math.max(4, curb + 2);
+          const corners = [
+            [apronX - 1, apronY - 1],
+            [apronX + apronW - postSz + 1, apronY - 1],
+            [apronX - 1, apronY + apronH - postSz + 1],
+            [apronX + apronW - postSz + 1, apronY + apronH - postSz + 1]
+          ];
+          for (const [pxC, pyC] of corners) {
+            ctx.fillStyle = '#1c140f';
+            ctx.fillRect(pxC - 1, pyC - 1, postSz + 2, postSz + 2);
+            ctx.fillStyle = stationTier >= 3 ? '#c29b45' : '#8c857d';
+            ctx.fillRect(pxC, pyC, postSz, postSz);
+            ctx.fillStyle = stationTier >= 3 ? '#fef08a' : '#c7c1b8';
+            ctx.fillRect(pxC + 1, pyC + 1, Math.max(2, postSz - 3), Math.max(2, postSz - 3));
+          }
+          ctx.restore();
+        } else {
+          // Tier 1 Wilderness Campfire Pit: cozy tamped earth & soot ring
+          ctx.save();
+          ctx.fillStyle = 'rgba(38, 27, 18, 0.45)';
+          ctx.beginPath();
+          ctx.ellipse(cx, groundY - 2, ts * 0.62, ts * 0.32, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
         // Check if any hero is currently performing a dish-specific Cooking Spectacle at this kitchen!
         let activeCookSpec: CookingSpectacleFrame | null = null;
         for (const pl of this.snapshot.players) {
@@ -3965,6 +4073,7 @@ export class WorldRenderer {
           const plTx = isPlSelf ? (this.self.skillTargetX ?? pl.skillTargetX) : pl.skillTargetX;
           const plTy = isPlSelf ? (this.self.skillTargetY ?? pl.skillTargetY) : pl.skillTargetY;
           const plDishId = isPlSelf ? (this.self.skillActivityIcon ?? pl.skillActivityIcon) : pl.skillActivityIcon;
+          const plNodeId = isPlSelf ? (this.self.skillNodeId ?? pl.skillNodeId) : pl.skillNodeId;
           if (
             plSkill === 'cooking' &&
             plTx === node.x &&
@@ -3976,31 +4085,92 @@ export class WorldRenderer {
               plStart,
               plUntil,
               isPlSelf ? this.self.skillActivityLabel : null,
-              plDishId
+              plDishId,
+              plNodeId ?? node.id,
+              node.tierId
             );
             break;
           }
         }
 
-        const chimneyX = drawX + drawW * (isGrand ? 0.68 : 0.71);
-        const chimneyY = fireDrawY + drawH * (isGrand ? 0.06 : 0.07);
-        const ovenX = drawX + drawW * (isGrand ? 0.68 : 0.71);
-        const ovenY = fireDrawY + drawH * (isGrand ? 0.67 : 0.68);
-        const boardX = drawX + drawW * (isGrand ? 0.26 : 0.23);
-        const boardY = fireDrawY + drawH * (isGrand ? 0.54 : 0.57);
+        const chimneyX = stationTier === 1 ? cx : drawX + drawW * (isGrand ? 0.68 : 0.71);
+        const chimneyY = stationTier === 1 ? fireDrawY + drawH * 0.25 : fireDrawY + drawH * (isGrand ? 0.06 : 0.07);
+        const ovenX = stationTier === 1 ? cx : drawX + drawW * (isGrand ? 0.68 : 0.71);
+        const ovenY = stationTier === 1 ? fireDrawY + drawH * 0.6 : fireDrawY + drawH * (isGrand ? 0.67 : 0.68);
+        const boardX = stationTier === 1 ? cx - ts * 0.35 : isIndoor ? cx - ts * 1.55 : drawX + drawW * (isGrand ? 0.26 : 0.23);
+        const boardY = stationTier === 1 ? fireDrawY + drawH * 0.65 : fireDrawY + drawH * (isGrand ? 0.54 : 0.57);
         const bellX = drawX + drawW * 0.9;
         const bellY = fireDrawY + drawH * 0.48;
         const pxUnit = Math.max(2, Math.round(ts / 16));
 
+        // For Indoor Grand Tavern / Master Kitchens, render separate flanking Butcher Prep Island (West) & Copper Cauldron Range (East)!
+        if (isIndoor) {
+          const wingY = Math.round((node.y + 0.94) * ts);
+          yItems.push({
+            sortY: (node.y + 0.92) * ts,
+            draw: () => {
+              // West Butcher Prep Island (cutting block, fresh catch, herbs & hanging cleaver)
+              const wx = Math.round(cx - ts * 2.1);
+              const wy = Math.round(wingY - ts * 0.92);
+              const ww = Math.round(ts * 1.05);
+              const wh = Math.round(ts * 0.88);
+              this.drawGroundedContactShadow(ctx, wx + ww / 2, wingY, ww * 0.48);
+              ctx.save();
+              ctx.fillStyle = '#1c140f';
+              ctx.fillRect(wx - 1, wy - 1, ww + 2, wh + 2);
+              ctx.fillStyle = '#5c361a';
+              ctx.fillRect(wx, wy + Math.round(wh * 0.32), ww, Math.round(wh * 0.68));
+              ctx.fillStyle = '#3b2412';
+              ctx.fillRect(wx + 3, wy + Math.round(wh * 0.46), ww - 6, Math.round(wh * 0.36));
+              // Oak butcher block counter top
+              ctx.fillStyle = '#c99254';
+              ctx.fillRect(wx - 1, wy, ww + 2, Math.round(wh * 0.34));
+              ctx.fillStyle = '#e6c38d';
+              ctx.fillRect(wx + 2, wy + 2, ww - 4, Math.round(wh * 0.16));
+              // Fresh cutting board + herbs + knife on West Island
+              ctx.fillStyle = '#f8fafc';
+              ctx.fillRect(wx + Math.round(ww * 0.18), wy + 3, Math.round(ww * 0.36), Math.max(3, Math.round(wh * 0.14)));
+              ctx.fillStyle = '#22c55e';
+              ctx.fillRect(wx + Math.round(ww * 0.58), wy + 3, 4, 4);
+              ctx.fillStyle = '#ef4444';
+              ctx.fillRect(wx + Math.round(ww * 0.68), wy + 4, 3, 3);
+
+              // East Copper Cauldron & Spice Range (simmering pot, saffron jars & ladle!)
+              const ex = Math.round(cx + ts * 1.15);
+              const ey = wy;
+              this.drawGroundedContactShadow(ctx, ex + ww / 2, wingY, ww * 0.48);
+              ctx.fillStyle = '#1c140f';
+              ctx.fillRect(ex - 1, ey - 1, ww + 2, wh + 2);
+              ctx.fillStyle = '#4f4944';
+              ctx.fillRect(ex, ey + Math.round(wh * 0.32), ww, Math.round(wh * 0.68));
+              ctx.fillStyle = '#8c4a2f';
+              ctx.fillRect(ex + 2, ey + Math.round(wh * 0.48), ww - 4, Math.round(wh * 0.36));
+              ctx.fillStyle = '#78716c';
+              ctx.fillRect(ex - 1, ey, ww + 2, Math.round(wh * 0.34));
+              // Gleaming copper stew pot + colorful spice jars on East Range
+              ctx.fillStyle = '#b45309';
+              ctx.fillRect(ex + Math.round(ww * 0.15), ey - 4, Math.round(ww * 0.44), Math.round(wh * 0.32));
+              ctx.fillStyle = '#f59e0b';
+              ctx.fillRect(ex + Math.round(ww * 0.2), ey - 3, Math.round(ww * 0.24), Math.round(wh * 0.14));
+              ctx.fillStyle = '#ef4444';
+              ctx.fillRect(ex + Math.round(ww * 0.68), ey - 3, 4, 6);
+              ctx.fillStyle = '#facc15';
+              ctx.fillRect(ex + Math.round(ww * 0.8), ey - 3, 4, 6);
+              ctx.restore();
+            }
+          });
+        }
+
         yItems.push({
           sortY: (node.y + 0.94) * ts,
           draw: () => {
-            // Warm hearth glow pool radiating from the brick oven (adapts to Oven Fire, Smoker Bellows, Flambé, or Cauldron!)
+            // Warm hearth glow pool radiating from the brick oven (flares hugely during Log Ignition, Oven Fire, Smoker Bellows, or Flambé!)
+            const isLogIgnition = activeCookSpec?.stage === 'load_logs';
             const isOvenRoar = activeCookSpec?.stage === 'oven_fire';
             const isSmoker = activeCookSpec?.stage === 'hearth_smoke';
             const isFlambe = activeCookSpec?.stage === 'flambe_sear';
-            const flicker = 0.88 + 0.12 * Math.sin(now / (isOvenRoar ? 55 : 110) + node.x);
-            const glowBoost = isOvenRoar ? 1.68 : isFlambe ? 1.4 : isSmoker ? 1.32 : 1.15;
+            const flicker = 0.88 + 0.12 * Math.sin(now / (isOvenRoar || isLogIgnition ? 55 : 110) + node.x);
+            const glowBoost = isOvenRoar ? 1.68 : isLogIgnition ? 1.5 : isFlambe ? 1.4 : isSmoker ? 1.32 : 1.15;
             const glowR = ts * glowBoost * flicker;
             ctx.drawImage(campfireGlow, ovenX - glowR, ovenY - glowR * 0.9, glowR * 2, glowR * 2);
 
@@ -4013,21 +4183,21 @@ export class WorldRenderer {
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, fireBaseHalfW, underTile, node.x * 5 + node.y * 11);
 
-            // Cozy rising smoke puffs billowing out of the brick oven chimney (billows hugely during Hearth Smoker & Oven Fire!)
-            const smokeCount = isSmoker ? 7 : isOvenRoar || isFlambe ? 5 : 3;
-            const smokePeriod = isSmoker ? 820 : isOvenRoar ? 950 : isFlambe ? 1150 : 1850;
+            // Cozy rising smoke puffs billowing out of the brick oven chimney (or Tier 1 campfire!)
+            const smokeCount = isSmoker ? 7 : isOvenRoar || isFlambe || isLogIgnition ? 5 : 3;
+            const smokePeriod = isSmoker ? 820 : isOvenRoar || isLogIgnition ? 920 : isFlambe ? 1150 : 1850;
             const smokeCol = activeCookSpec ? activeCookSpec.steamColor : '#e7e5e4';
             for (let s = 0; s < smokeCount; s++) {
               const ph = (now / smokePeriod + s / smokeCount) % 1;
               const driftX = Math.sin(ph * 5.2 + s * 1.9 + node.x) * (4 + ph * (isSmoker ? 9 : 5));
               const sx = chimneyX + driftX;
-              const sy = chimneyY - ph * ts * (isSmoker ? 1.25 : isOvenRoar ? 1.05 : 0.78);
+              const sy = chimneyY - ph * ts * (isSmoker ? 1.25 : isOvenRoar || isLogIgnition ? 1.08 : 0.78);
               const sz = Math.round(pxUnit * (1.2 + ph * (isSmoker ? 2.4 : isOvenRoar ? 1.8 : 1.2)));
               ctx.save();
-              ctx.globalAlpha = Math.sin(ph * Math.PI) * (isSmoker ? 0.85 : isOvenRoar ? 0.78 : 0.48);
-              ctx.fillStyle = isOvenRoar && s % 2 === 0 ? activeCookSpec!.flameColors[2] : smokeCol;
+              ctx.globalAlpha = Math.sin(ph * Math.PI) * (isSmoker ? 0.85 : isOvenRoar || isLogIgnition ? 0.78 : 0.48);
+              ctx.fillStyle = (isOvenRoar || isLogIgnition) && s % 2 === 0 ? activeCookSpec!.flameColors[2] : smokeCol;
               ctx.fillRect(Math.round(sx - sz / 2), Math.round(sy - sz / 2), sz, sz);
-              if (ph < 0.38 && (isOvenRoar || isFlambe || isSmoker)) {
+              if (ph < 0.38 && (isOvenRoar || isFlambe || isSmoker || isLogIgnition)) {
                 ctx.fillStyle = activeCookSpec!.flameColors[2];
                 ctx.fillRect(Math.round(sx - 1), Math.round(sy), 2, 2);
               }
@@ -4038,8 +4208,37 @@ export class WorldRenderer {
             if (activeCookSpec) {
               const [fOut, fMid, fIn, fCore] = activeCookSpec.flameColors;
               ctx.save();
-              if (activeCookSpec.stage === 'prep_chop' || activeCookSpec.stage === 'prep_slice') {
-                // Dish-colored ingredient flecks (or gleaming sashimi crescent arcs) dancing above the oak cutting board!
+              if (activeCookSpec.stage === 'load_logs') {
+                // Split firewood kindling flare inside the arched brick firebox + FIRE UP! callout!
+                const sp = activeCookSpec.stageProgress;
+                const flare = Math.sin(Math.min(1, sp * 1.2) * Math.PI);
+                const fh = Math.round(ts * (0.2 + flare * 0.34));
+                const fw = Math.round(ts * (0.24 + flare * 0.16));
+                ctx.fillStyle = fOut;
+                ctx.fillRect(Math.round(ovenX - fw / 2), Math.round(ovenY - fh * 0.7), fw, Math.round(fh * 0.8));
+                ctx.fillStyle = fMid;
+                ctx.fillRect(Math.round(ovenX - fw * 0.34), Math.round(ovenY - fh * 0.92), Math.round(fw * 0.68), Math.round(fh * 0.85));
+                ctx.fillStyle = fCore;
+                ctx.fillRect(Math.round(ovenX - fw * 0.16), Math.round(ovenY - fh * 0.55), Math.round(fw * 0.32), Math.round(fh * 0.45));
+                for (let e = 0; e < 6; e++) {
+                  const ep = (now / 420 + e * 0.17) % 1;
+                  const ex = ovenX + Math.sin(ep * 6 + e * 1.8) * (ts * 0.28);
+                  const ey = ovenY - 2 - ep * ts * 0.56;
+                  ctx.globalAlpha = Math.max(0, 1 - ep);
+                  ctx.fillStyle = e % 2 === 0 ? '#fde047' : '#f97316';
+                  ctx.fillRect(Math.round(ex), Math.round(ey), pxUnit, pxUnit);
+                }
+                ctx.globalAlpha = Math.min(1, flare * 1.3);
+                ctx.font = '900 10px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                const callY = Math.round(fireDrawY + drawH * 0.25 - sp * 9);
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#2a1205';
+                ctx.strokeText(activeCookSpec.beatCallout, ovenX, callY);
+                ctx.fillStyle = '#fde047';
+                ctx.fillText(activeCookSpec.beatCallout, ovenX, callY);
+              } else if (activeCookSpec.stage === 'prep_chop' || activeCookSpec.stage === 'prep_slice') {
+                // Dish-colored ingredient flecks dancing above the oak cutting board!
                 const beat =
                   activeCookSpec.pose === 'skill_cook_chop_down' || activeCookSpec.pose === 'skill_cook_slice_b';
                 const pulse = (now % 170) / 170;
@@ -4100,7 +4299,6 @@ export class WorldRenderer {
                 ctx.fillStyle = fCore;
                 ctx.fillRect(Math.round(ovenX - flameW * 0.12 + sway * 0.5), Math.round(ovenY - flameH * 0.55), Math.round(flameW * 0.24), Math.round(flameH * 0.42));
 
-                // Jetting fiery hearth embers spilling out in front of oven mouth!
                 for (let e = 0; e < (isInferno ? 10 : 7); e++) {
                   const ep = (now / 400 + e * 0.14) % 1;
                   const ang = -Math.PI * 0.75 + (e / 6) * Math.PI * 1.1;
@@ -4115,7 +4313,6 @@ export class WorldRenderer {
                   );
                 }
 
-                // Crisp pixel callout above brick oven dome (FWOOSH! / ROAST! / SIMMER! / INFERNO!)
                 ctx.globalAlpha = Math.min(1, roar * 1.3);
                 ctx.font = '900 10px "JetBrains Mono", monospace';
                 ctx.textAlign = 'center';
@@ -4130,7 +4327,6 @@ export class WorldRenderer {
                 activeCookSpec.stage === 'skillet_baste' ||
                 activeCookSpec.stage === 'cauldron_stir'
               ) {
-                // Swirling dish-themed hearth embers radiating from the hot brick oven
                 for (let e = 0; e < 4; e++) {
                   const ep = (now / 520 + e * 0.25) % 1;
                   const ex = ovenX + Math.sin(ep * 6 + e * 2) * (ts * 0.22);
@@ -4140,7 +4336,6 @@ export class WorldRenderer {
                   ctx.fillRect(Math.round(ex), Math.round(ey), pxUnit, pxUnit);
                 }
               } else if (activeCookSpec.stage === 'serve_reveal' && isGrand) {
-                // Brass service bell ring arcs on the far-right plating ledge!
                 const pulse = Math.sin(activeCookSpec.stageProgress * Math.PI);
                 ctx.globalAlpha = pulse * 0.95;
                 ctx.strokeStyle = activeCookSpec.accentColor;
@@ -4153,8 +4348,9 @@ export class WorldRenderer {
             }
           }
         });
+        const labelCol = stationTier === 4 ? '#d8b4fe' : stationTier === 3 ? '#7dd3fc' : '#ffbe6b';
         labelDraws.push(() => {
-          this.drawWorldLabel(ctx, node.name, cx, fireDrawY - 4, '#ffbe6b', getPixelIconCanvas('node_fire'));
+          this.drawWorldLabel(ctx, node.name, cx, fireDrawY - 4, labelCol, getPixelIconCanvas('node_fire'));
         });
       } else if (node.kind === 'tree') {
         const isDepleted = node.depletedUntil > serverNowForNodes || node.hp <= 0;
@@ -6167,25 +6363,75 @@ export class WorldRenderer {
           : null;
       const isToolSwingSkill = activeNonFishSkill === 'woodcutting' || activeNonFishSkill === 'mining';
 
-      // Resolve live Per-Dish Cooking Spectacle choreography!
+      // Resolve live Per-Dish & Multi-Station Walking Chef Choreography!
       let cookSpec: CookingSpectacleFrame | null = null;
-      let cookVisualShiftPx = 0;
-      if (activeNonFishSkill === 'cooking') {
+      let cookWalkTile: { x: number; y: number } | null = null;
+      let isChefWalking = false;
+      let chefWalkFrameIdx = 0;
+      if (activeNonFishSkill === 'cooking' && typeof p.skillTargetX === 'number' && typeof p.skillTargetY === 'number') {
         const cookStart = isSelf ? (this.self.skillAnimStartedAt ?? p.skillAnimStartedAt) : p.skillAnimStartedAt;
         const cookUntil = isSelf ? (this.self.skillAnimUntil ?? p.skillAnimUntil) : p.skillAnimUntil;
         const cookLabel = isSelf ? this.self.skillActivityLabel : null;
         const cookDishId = isSelf ? (this.self.skillActivityIcon ?? p.skillActivityIcon) : p.skillActivityIcon;
-        cookSpec = resolveCookingSpectacle(serverNow, cookStart, cookUntil, cookLabel, cookDishId);
+        const cookNodeId = isSelf ? (this.self.skillNodeId ?? p.skillNodeId) : p.skillNodeId;
+        const matchedNode = (this.snapshot.resourceNodes ?? []).find(
+          (rn) => rn.id === cookNodeId || (rn.kind === 'campfire' && rn.x === p.skillTargetX && rn.y === p.skillTargetY)
+        );
+        cookSpec = resolveCookingSpectacle(
+          serverNow,
+          cookStart,
+          cookUntil,
+          cookLabel,
+          cookDishId,
+          matchedNode?.id ?? cookNodeId,
+          matchedNode?.tierId
+        );
 
-        const targetX = typeof p.skillTargetX === 'number' ? p.skillTargetX : vp.x;
-        const standingFrontOrBack = Math.abs(targetX - vp.x) <= 0.78;
-        cookVisualShiftPx = Math.round(cookSpec.stationOffsetX * ts * (standingFrontOrBack ? 1 : 0.28));
+        // Smooth real walking between kitchen workstations (Prep Counter <-> Brick Hearth <-> Spice/Cauldron Range <-> Plating Ledge!)
+        const workTargetX = p.skillTargetX + cookSpec.stationOffsetX;
+        const workTargetY = p.skillTargetY + cookSpec.stationOffsetY;
+        let cw = this.playerCookWalkPos.get(p.id);
+        if (!cw || now - cw.lastMs > 1200) {
+          cw = { x: vp.x, y: vp.y, dist: 0, stepCount: 0, lastMs: now };
+          this.playerCookWalkPos.set(p.id, cw);
+        }
+        const cwDt = Math.min(0.1, Math.max(0.001, (now - cw.lastMs) / 1000));
+        cw.lastMs = now;
+        const dxW = workTargetX - cw.x;
+        const dyW = workTargetY - cw.y;
+        const distW = Math.hypot(dxW, dyW);
+        const chefSpeed = cookSpec.isIndoorKitchen ? 4.2 : 3.2;
+        if (distW > 0.08) {
+          isChefWalking = true;
+          const step = Math.min(distW, chefSpeed * cwDt);
+          const prevPhase = Math.floor(cw.dist * 3.5);
+          cw.x += (dxW / distW) * step;
+          cw.y += (dyW / distW) * step;
+          cw.dist += step;
+          const nextPhase = Math.floor(cw.dist * 3.5);
+          chefWalkFrameIdx = nextPhase % 4;
+          if (isSelf && nextPhase > prevPhase && nextPhase % 2 === 0) {
+            cw.stepCount += 1;
+            audio.playFootstep('stone', cw.stepCount);
+          }
+          if (Math.abs(dxW) > 0.02) {
+            facingLeft = dxW < 0;
+          }
+        } else {
+          cw.x = workTargetX;
+          cw.y = workTargetY;
+          // Face cleanly toward the active workstation (right-facing reads clearest for cleaver, logs, peel, cauldron & platter!)
+          facingLeft = false;
+        }
+        cookWalkTile = { x: cw.x, y: cw.y };
 
-        if (isSelf) {
+        if (isSelf && !isChefWalking) {
           const beatKey = `${cookStart ?? 0}:${cookSpec.styleId}:${cookSpec.stage}:${cookSpec.chopBeatIndex}`;
           if (this.lastCookBeatKey.get(p.id) !== beatKey) {
             this.lastCookBeatKey.set(p.id, beatKey);
-            if (cookSpec.stage === 'prep_chop' && cookSpec.pose === 'skill_cook_chop_down') {
+            if (cookSpec.stage === 'load_logs' && cookSpec.pose === 'skill_cook_logs_b') {
+              audio.playCookLoadLogs();
+            } else if (cookSpec.stage === 'prep_chop' && cookSpec.pose === 'skill_cook_chop_down') {
               audio.playCookChop();
             } else if (cookSpec.stage === 'prep_slice' && cookSpec.pose === 'skill_cook_slice_b') {
               audio.playCookSlice();
@@ -6208,20 +6454,14 @@ export class WorldRenderer {
         }
       } else {
         this.lastCookBeatKey.delete(p.id);
+        this.playerCookWalkPos.delete(p.id);
       }
 
       if ((activeFishingVis || isRemoteFishing) && typeof fishTargetTileX === 'number') {
         if (Math.abs(fishTargetTileX - vp.x) > 0.14) {
           facingLeft = fishTargetTileX < vp.x;
         }
-      } else if (activeNonFishSkill === 'cooking' && cookSpec && typeof p.skillTargetX === 'number') {
-        if (Math.abs(p.skillTargetX - vp.x) <= 0.78) {
-          // Standing cleanly in front/behind the kitchen: face right toward counter/oven so cleaver, peel & skillet read clearly!
-          facingLeft = false;
-        } else {
-          facingLeft = p.skillTargetX < vp.x;
-        }
-      } else if (activeNonFishSkill && typeof p.skillTargetX === 'number') {
+      } else if (activeNonFishSkill && activeNonFishSkill !== 'cooking' && typeof p.skillTargetX === 'number') {
         if (Math.abs(p.skillTargetX - vp.x) > 0.14) {
           facingLeft = p.skillTargetX < vp.x;
         }
@@ -6278,7 +6518,7 @@ export class WorldRenderer {
       } else if (activeNonFishSkill === 'mining') {
         pose = isAttackAnim ? 'skill_mine_strike' : 'skill_mine_raise';
       } else if (activeNonFishSkill === 'cooking' && cookSpec) {
-        pose = cookSpec.pose;
+        pose = isChefWalking ? walkPoses[chefWalkFrameIdx % walkPoses.length] : cookSpec.pose;
       } else if (activeNonFishSkill === 'smithing') {
         pose = Math.floor(now / 320) % 2 === 0 ? 'skill_smith_raise' : 'skill_smith_strike';
       } else if (activeNonFishSkill === 'herblore') {
@@ -6427,11 +6667,13 @@ export class WorldRenderer {
         weaponsSheathed
       );
 
+      const heroBaseX = cookWalkTile ? cookWalkTile.x * ts : px;
+      const heroBaseY = cookWalkTile ? cookWalkTile.y * ts : py;
       // Grounded soles are locked directly to row 43 inside characterSprites.ts (torso naturally dips 1px on stride & rises on pass!)
       const drawY =
         (isWizard
-          ? py - 8 - Math.sin(now / 280 + vp.x) * 2.6 - (isMoving ? 1.8 : 0)
-          : py) + (actionVisual?.offY ?? 0);
+          ? heroBaseY - 8 - Math.sin(now / 280 + vp.x) * 2.6 - (isMoving ? 1.8 : 0)
+          : heroBaseY) + (actionVisual?.offY ?? 0);
 
       // Track player idle duration for companion idle sit / nap pose
       let idleTrack = this.playerIdleState.get(p.id);
@@ -6568,7 +6810,7 @@ export class WorldRenderer {
       }
 
       yItems.push({
-        sortY: (vp.y + 0.99) * ts,
+        sortY: ((cookWalkTile ? cookWalkTile.y : vp.y) + 0.99) * ts,
         draw: () => {
           // Subtle range circle around self when targeting an enemy or actively aiming a ranged shot / ability
           const isBasicMeleeWeighty =
@@ -7266,20 +7508,19 @@ export class WorldRenderer {
             ctx.restore();
           }
 
-          const heroBaseX = px + cookVisualShiftPx;
           if (isWizard) {
             const hoverPhase = Math.sin(now / 280 + vp.x);
             const shadowRx = ts * (0.3 - hoverPhase * 0.025);
-            this.drawShadow(ctx, heroBaseX + ts / 2, py + ts - 2, shadowRx);
+            this.drawShadow(ctx, heroBaseX + ts / 2, heroBaseY + ts - 2, shadowRx);
             ctx.strokeStyle = isMoving ? 'rgba(115, 215, 255, 0.58)' : 'rgba(115, 215, 255, 0.3)';
             ctx.lineWidth = 1.5;
             ctx.beginPath();
-            ctx.ellipse(heroBaseX + ts / 2, py + ts - 2, shadowRx + 4, (shadowRx + 4) * 0.4, 0, 0, Math.PI * 2);
+            ctx.ellipse(heroBaseX + ts / 2, heroBaseY + ts - 2, shadowRx + 4, (shadowRx + 4) * 0.4, 0, 0, Math.PI * 2);
             ctx.stroke();
           } else if (actionVisual?.pose === 'bonk_leap') {
-            this.drawShadow(ctx, heroBaseX + ts / 2, py + ts - 1, ts * 0.22);
+            this.drawShadow(ctx, heroBaseX + ts / 2, heroBaseY + ts - 1, ts * 0.22);
           } else {
-            this.drawGroundedContactShadow(ctx, heroBaseX + ts / 2, Math.round(py + ts * 0.96), ts * 0.3);
+            this.drawGroundedContactShadow(ctx, heroBaseX + ts / 2, Math.round(heroBaseY + ts * 0.96), ts * 0.3);
           }
 
           // Sleek directional aim chevron around self's ground ring (stays clear of the 1.5x hero's boots & blade)
@@ -7288,7 +7529,7 @@ export class WorldRenderer {
             const isHighlightedAim = isManualAiming || isSpellAiming;
             const distFromCenter = ts * (isHighlightedAim ? 0.68 : 0.62);
             const cx = heroBaseX + ts / 2 + Math.cos(ang) * distFromCenter;
-            const cy = py + ts * 0.72 + Math.sin(ang) * (distFromCenter * 0.72);
+            const cy = heroBaseY + ts * 0.72 + Math.sin(ang) * (distFromCenter * 0.72);
             const activeSpellColor = activeSpellPreview
               ? activeSpellPreview.canceling
                 ? '#ff5c5c'
@@ -7317,7 +7558,7 @@ export class WorldRenderer {
             ctx.strokeStyle = p.weaponUpgrade >= 8 ? 'rgba(255, 213, 79, 0.85)' : 'rgba(130, 215, 255, 0.65)';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.ellipse(heroBaseX + ts / 2, py + ts - 1, auraR, auraR * 0.42, 0, 0, Math.PI * 2);
+            ctx.ellipse(heroBaseX + ts / 2, heroBaseY + ts - 1, auraR, auraR * 0.42, 0, 0, Math.PI * 2);
             ctx.stroke();
           }
 
@@ -7419,8 +7660,8 @@ export class WorldRenderer {
           ctx.restore();
 
           // Foreground grass blade overlap so grounded heroes stand physically IN meadow grass!
-          if (!activeMount && !isWizard && tileUnderfoot === 'grass' && actionVisual?.pose !== 'bonk_leap') {
-            this.drawGrassFootTufts(ctx, heroBaseX + ts / 2, py + ts - 1, Math.floor(vp.x * 3 + vp.y * 5), 0.95);
+          if (!activeMount && !isWizard && !cookWalkTile && tileUnderfoot === 'grass' && actionVisual?.pose !== 'bonk_leap') {
+            this.drawGrassFootTufts(ctx, heroBaseX + ts / 2, heroBaseY + ts - 1, Math.floor(vp.x * 3 + vp.y * 5), 0.95);
           }
 
           // Hero-attached choreography overlays for Circle, Focus, and Mage Channel!
@@ -9096,7 +9337,45 @@ export class WorldRenderer {
                 ctx.restore();
               };
 
-              if (cookSpec.stage === 'prep_chop') {
+              if (cookSpec.stage === 'prep_setup') {
+                // Fresh catch & herbs laid neatly on the oak butcher board with a clean sparkle gleam!
+                const sp = cookSpec.stageProgress;
+                const setX = offHandPt.x + dirSign * 6;
+                const setY = offHandPt.y - 2;
+                for (let g = 0; g < 3; g++) {
+                  const gp = (now / 480 + g * 0.33) % 1;
+                  ctx.globalAlpha = Math.sin(gp * Math.PI) * 0.9;
+                  ctx.fillStyle = ingCols[g % ingCols.length];
+                  ctx.fillRect(Math.round(setX + (g - 1) * 5), Math.round(setY - gp * 10), pxSz, pxSz);
+                }
+                drawCallout(cookSpec.beatCallout, setX, setY - 12 - sp * 5, cookSpec.accentColor, Math.sin(sp * Math.PI) * 1.15);
+              } else if (cookSpec.stage === 'load_logs') {
+                // Tossing split firewood logs cleanly into the glowing brick hearth + bright kindling spark burst!
+                const isToss = cookSpec.pose === 'skill_cook_logs_b';
+                const beatP = (now % 260) / 260;
+                const tossX = handPt.x + dirSign * 10;
+                const tossY = handPt.y - 2;
+                if (isToss) {
+                  // Tumbling split oak/birch wood log arcing straight into firebox!
+                  const lx = Math.round(tossX + dirSign * beatP * 11);
+                  const ly = Math.round(tossY - Math.sin(beatP * Math.PI) * 9 - 2);
+                  ctx.globalAlpha = Math.max(0.25, 1 - beatP * 0.75);
+                  ctx.fillStyle = '#5c361a';
+                  ctx.fillRect(lx - 4, ly - 2, 9, 4);
+                  ctx.fillStyle = '#a46a35';
+                  ctx.fillRect(lx - 3, ly - 2, 6, 2);
+                  ctx.fillStyle = '#e8c493';
+                  ctx.fillRect(lx + 3, ly - 1, 2, 2);
+                }
+                for (let s = 0; s < 5; s++) {
+                  const sp2 = (now / 380 + s * 0.2) % 1;
+                  const sx = tossX + dirSign * (4 + sp2 * 14) + Math.sin(sp2 * 7 + s) * 4;
+                  const sy = tossY - sp2 * ts * 0.45;
+                  ctx.globalAlpha = (1 - sp2) * 0.95;
+                  ctx.fillStyle = s % 2 === 0 ? fIn : fMid;
+                  ctx.fillRect(Math.round(sx), Math.round(sy), pxSz, pxSz);
+                }
+              } else if (cookSpec.stage === 'prep_chop') {
                 // Crisp steel cleaver flash + dish-matched diced bits arcing off the butcher board!
                 const isStrike = cookSpec.pose === 'skill_cook_chop_down';
                 const beatP = (now % 170) / 170;
@@ -9430,16 +9709,16 @@ export class WorldRenderer {
       const nameLabelY = reserveDrawSlot ? barY - 11 : barY - 5;
       labelDraws.push(() => {
         const barW = Math.round(ts * 0.84);
-        const barX = px + (ts - barW) / 2;
+        const barX = heroBaseX + (ts - barW) / 2;
         ctx.fillStyle = 'rgba(0,0,0,0.78)';
         ctx.fillRect(barX - 1, barY - 1, barW + 2, 6);
         ctx.fillStyle = isSelf ? '#58c472' : isPartyMate ? '#5ec8f2' : '#d6a24c';
         ctx.fillRect(barX, barY, Math.max(0, barW * (p.hp / Math.max(1, p.maxHp))), 4);
 
-        // Live Shield Block Guard Timer bar + crisp tenths countdown (e.g. 1.6s) right above the HP bar!
+        // Live Shield Block Guard Timer bar + crisp tenths countdown (e.g. "1.6s") right above the HP bar!
         if (isBlocking && blockRemMs > 0) {
           const guardBarW = Math.round(barW * 0.94);
-          const guardBarX = Math.round(px + (ts - guardBarW) / 2);
+          const guardBarX = Math.round(heroBaseX + (ts - guardBarW) / 2);
           const guardBarY = barY - 7;
           const fillW = Math.max(1, Math.round(guardBarW * blockFill));
           const isRiposte = blockMutatorForBar === 'kn_mut_block_riposte';
@@ -9480,7 +9759,7 @@ export class WorldRenderer {
         } else if (bowDrawFill !== undefined) {
           // Sleek minimal Bowman draw-tension bar right above the HP bar (zero overlap with raised North bow!)
           const drawBarW = Math.round(barW * 0.9);
-          const drawBarX = Math.round(px + (ts - drawBarW) / 2);
+          const drawBarX = Math.round(heroBaseX + (ts - drawBarW) / 2);
           const drawBarY = barY - 6;
           const fillW = Math.max(1, Math.round(drawBarW * Math.min(1, Math.max(0, bowDrawFill))));
           ctx.save();
@@ -9521,19 +9800,19 @@ export class WorldRenderer {
         this.drawWorldLabel(
           ctx,
           `${p.name} [${p.level}]${upgradeSuffix}`,
-          px + ts / 2,
+          heroBaseX + ts / 2,
           nameLabelY,
           isDuelOpp ? '#fb923c' : nameColor,
           isDuelOpp ? getPixelIconCanvas('sword_cross') : null
         );
         let topLabelY = nameLabelY - 14;
         if (p.guildTag) {
-          this.drawWorldLabel(ctx, `<${p.guildTag}>`, px + ts / 2, topLabelY, p.guildColor ?? '#f59e0b');
+          this.drawWorldLabel(ctx, `<${p.guildTag}>`, heroBaseX + ts / 2, topLabelY, p.guildColor ?? '#f59e0b');
           topLabelY -= 13;
         }
         const resolvedTitle = isSelf ? (p.titleLabel ?? null) : (p.titleLabel ?? null);
         if (resolvedTitle) {
-          this.drawWorldLabel(ctx, `«${resolvedTitle}»`, px + ts / 2, topLabelY, '#fde68a');
+          this.drawWorldLabel(ctx, `«${resolvedTitle}»`, heroBaseX + ts / 2, topLabelY, '#fde68a');
         }
       });
 

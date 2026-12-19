@@ -798,6 +798,14 @@ class RetroAudio {
     this.beepAt(130, 0.24, 'sawtooth', 0.04, 82, 0.02, spatial);
   }
 
+  playCookLoadLogs(spatial?: SpatialCoords): void {
+    if (!this.canPlay('cook_logs', 180)) return;
+    // Hollow split-oak wood clack followed by bright crackling fire kindling!
+    this.beepAt(this.jitter(220), 0.048, 'triangle', 0.085, 95, 0, spatial);
+    this.beepAt(this.jitter(275), 0.042, 'triangle', 0.068, 118, 0.065, spatial);
+    this.noiseBurstAt(0.24, 'bandpass', 1200, 1.0, 0.075, 0.09, spatial, 520);
+  }
+
   playCookServe(spatial?: SpatialCoords): void {
     if (!this.canPlay('cook_serve', 350)) return;
     // Gleaming brass kitchen service-bell 'DING!' + savory flourish chord

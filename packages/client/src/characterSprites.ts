@@ -65,6 +65,9 @@ export type CharacterPose =
   | 'skill_chop_hit'
   | 'skill_mine_raise'
   | 'skill_mine_strike'
+  | 'skill_cook_prep_set'
+  | 'skill_cook_logs_a'
+  | 'skill_cook_logs_b'
   | 'skill_cook_chop_up'
   | 'skill_cook_chop_down'
   | 'skill_cook_slice_a'
@@ -140,6 +143,15 @@ export function getSkillingHandAnchor(pose: CharacterPose): SkillingHandAnchor {
     case 'skill_mine_strike':
       // Heavy overhead pickaxe smash driven down-forward onto ore rock
       return { mainHx: shFX + 7, mainHy: shY + 3, offHx: shFX + 3, offHy: shY + 4 };
+    case 'skill_cook_prep_set':
+      // Setting fresh catch & garden herbs neatly onto the oak butcher cutting board
+      return { mainHx: shFX + 7, mainHy: shY + 3, offHx: shFX + 2, offHy: shY + 4 };
+    case 'skill_cook_logs_a':
+      // Carrying an armful of split firewood logs up to the brick hearth firebox!
+      return { mainHx: shFX + 5, mainHy: shY + 1, offHx: shFX + 1, offHy: shY + 3 };
+    case 'skill_cook_logs_b':
+      // Stooping forward to feed split logs straight into the glowing brick hearth!
+      return { mainHx: shFX + 9, mainHy: shY + 3, offHx: shFX + 4, offHy: shY + 4 };
     case 'skill_cook_chop_up':
       // Chef's cleaver hoisted briskly above butcher cutting board while offhand steadies ingredients
       return { mainHx: shFX + 5, mainHy: shY - 5, offHx: shFX + 2, offHy: shY + 4 };
@@ -1347,6 +1359,63 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         armBehind: false,
         shieldPos: 'back',
         weaponAngleDeg: 36,
+        weaponGlint: true
+      };
+    case 'skill_cook_prep_set':
+      return {
+        dip: 2,
+        shiftX: 2,
+        twist: 1,
+        capeFlare: 0,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: true,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 0,
+        weaponGlint: false
+      };
+    case 'skill_cook_logs_a':
+      return {
+        dip: 1,
+        shiftX: 1,
+        twist: 0,
+        capeFlare: 1,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 0,
+        weaponGlint: false
+      };
+    case 'skill_cook_logs_b':
+      return {
+        dip: 3,
+        shiftX: 3,
+        twist: 2,
+        capeFlare: 2,
+        isAttackPose: false,
+        isWideLunge: true,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 18,
         weaponGlint: true
       };
     case 'skill_cook_chop_up':
@@ -4822,6 +4891,36 @@ function drawSkillingProp(
   offHy: number,
   outline: string
 ): void {
+  if (pose === 'skill_cook_prep_set') {
+    // Gently laying fresh silvery catch & emerald herbs onto the oak butcher cutting board
+    px(ctx, offHx, offHy - 1, '#94a3b8', 7, 2);
+    px(ctx, offHx + 1, offHy - 1, '#e0f2fe', 5, 1);
+    px(ctx, offHx + 5, offHy - 2, '#22c55e', 2, 2);
+    px(ctx, hx, hy - 1, '#cbd5e1', 3, 2);
+    return;
+  }
+
+  if (pose === 'skill_cook_logs_a' || pose === 'skill_cook_logs_b') {
+    if (pose === 'skill_cook_logs_a') {
+      // Cradling 3 split timber firewood logs in both arms with warm bark & golden split end-grain!
+      px(ctx, offHx - 1, offHy - 3, '#5c361a', 9, 3);
+      px(ctx, offHx, offHy - 3, '#8a5628', 7, 1);
+      px(ctx, offHx + 7, offHy - 3, '#e8c493', 2, 2); // split wood grain end
+      px(ctx, offHx, offHy - 5, '#4a2b13', 8, 2);
+      px(ctx, offHx + 1, offHy - 5, '#a46a35', 5, 1);
+      px(ctx, offHx + 6, offHy - 5, '#d6a36b', 2, 2);
+    } else {
+      // Pitching split firewood logs straight into the brick hearth firebox with kindling ember glow!
+      px(ctx, hx - 1, hy - 2, '#5c361a', 9, 3);
+      px(ctx, hx, hy - 2, '#a46a35', 7, 1);
+      px(ctx, hx + 7, hy - 2, '#e8c493', 2, 2);
+      px(ctx, hx + 2, hy - 4, '#6b401b', 7, 2);
+      px(ctx, hx + 8, hy - 4, '#f97316', 2, 2); // catching hearth ember glow!
+      px(ctx, hx + 10, hy - 5, '#fde047', 2, 1);
+    }
+    return;
+  }
+
   if (pose === 'skill_cook_chop_up' || pose === 'skill_cook_chop_down') {
     // Offhand steadying fresh fish fillet & herbs on the butcher counter
     px(ctx, offHx, offHy - 1, '#94a3b8', 5, 2);
@@ -5642,7 +5741,7 @@ export function getFullCharacterSprite(
     pose === 'sheath_reach' ||
     isPropSkilling ||
     (!isFishing && !isSkilling && weaponsSheathed && !pm.isAttackPose && pose !== 'block' && !effAiming);
-  const key = `v24|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v25|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 

@@ -11,6 +11,7 @@ import {
   computeGuildBonuses,
   computePlayerStats,
   COOKING_RECIPES,
+  COOKING_STATION_TIERS,
   CORE_STAT_KEYS,
   CORE_STAT_META,
   DAILY_BOUNTY_BONUS_REWARD,
@@ -1112,12 +1113,17 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
   const [slotQ, slotE] = getQuickConsumableSlots(player);
   const hasMirrorlakeDiary = hasDiaryPerk(player, 'mirrorlake_fish_and_hearth');
   const isStarlightHearth = player.zoneId === 'starlight_cove';
+  const stationTier = ctx.cookingStationTier ?? 2;
+  const stationMeta = COOKING_STATION_TIERS[stationTier];
 
   const recipeCards = COOKING_RECIPES.map((rec) => {
     const outTpl = ITEM_TEMPLATES[rec.outputTemplateId];
     const rarity: Rarity = outTpl?.defaultRarity ?? 'common';
     const r = RARITY_TABLE[rarity];
-    const unlocked = cookSk.level >= rec.reqLevel;
+    const levelUnlocked = cookSk.level >= rec.reqLevel;
+    const stationMet = stationTier >= rec.reqStationTier;
+    const unlocked = levelUnlocked && stationMet;
+    const reqStationMeta = COOKING_STATION_TIERS[rec.reqStationTier];
     const burnChance = getCookingBurnChance(cookSk.level, rec.reqLevel, player.zoneId, hasMirrorlakeDiary);
     const burnPct = Math.round(burnChance * 100);
 
@@ -1141,10 +1147,15 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
     if (modalUiState.craftingOnlyCraftable && !canCook) return '';
     const isBoundQ = slotQ === rec.outputTemplateId;
     const isBoundE = slotE === rec.outputTemplateId;
-    const burnBadge = unlocked
+    const cookSec = (rec.cookDurationMs / 1000).toFixed(1).replace(/\.0$/, '');
+    const stationPill = `<span class="cook-burn-badge${stationMet ? ' safe' : ' risk'}" style="${stationMet ? '' : `border-color:${reqStationMeta.color}88; color:${reqStationMeta.color};`}">${stationMet ? `${reqStationMeta.shortName}+ ✓` : `Needs ${reqStationMeta.shortName}`}</span>`;
+    const burnBadge = levelUnlocked
       ? burnPct === 0
         ? `<span class="cook-burn-badge safe">0% Burn ✓</span>`
         : `<span class="cook-burn-badge risk">${pixelIconHtml('node_fire', 'px-icon-xs')} ${burnPct}% Burn Risk</span>`
+      : '';
+    const stationHintHtml = !stationMet
+      ? `<div class="item-stats-line" style="color:${reqStationMeta.color}; margin-top:2px;">Requires ${esc(reqStationMeta.locationHint)}</div>`
       : '';
 
     return `
@@ -1153,11 +1164,12 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
         <div class="item-card-content">
           <div class="item-card-top">
             <span class="item-name" style="color:${r.color}">${esc(outTpl?.name ?? rec.outputTemplateId)}</span>
-            <span class="item-rarity-pill" style="color:${unlocked ? '#ffb84d' : 'var(--ink-muted)'}">
-              ${unlocked ? `Cook Lv.${rec.reqLevel} • +${rec.xp} XP` : `Unlocks Cook Lv.${rec.reqLevel}`}
+            <span class="item-rarity-pill" style="color:${levelUnlocked ? '#ffb84d' : 'var(--ink-muted)'}">
+              ${levelUnlocked ? `Cook Lv.${rec.reqLevel} • ${cookSec}s • +${rec.xp} XP` : `Unlocks Cook Lv.${rec.reqLevel}`}
             </span>
           </div>
-          <div class="item-stats-line">${esc(rec.summary)} ${burnBadge}</div>
+          <div class="item-stats-line">${esc(rec.summary)} ${stationPill} ${burnBadge}</div>
+          ${stationHintHtml}
           <div class="cook-ing-row">${ingChips}</div>
           <div class="item-actions">
             <button type="button" class="btn-primary btn-xs" data-cook="${rec.id}:1" ${canCook ? '' : 'disabled'}>Cook 1</button>
@@ -1185,19 +1197,19 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
   const recipeHtml =
     recipeCards.length > 0
       ? recipeCards.join('')
-      : `<p style="color:var(--ink-muted); font-size:0.76rem; margin:6px 0;">No recipes are currently craftable with your Backpack ingredients. Toggle off "Craftable Only" to view all recipes.</p>`;
+      : `<p style="color:var(--ink-muted); font-size:0.76rem; margin:6px 0;">No recipes are currently craftable at this ${esc(stationMeta.shortName)}. Visit a higher-tier kitchen or toggle off "Craftable Only".</p>`;
 
   const hearthBonusNote = isStarlightHearth
-    ? '<span class="cook-burn-badge safe">✦ Starlight Cove Hearth: 0% Burn Bonus Active!</span>'
+    ? '<span class="cook-burn-badge safe">✦ Starlight Master Kitchen (Tier 4): All Dishes &amp; 0% Burn Active!</span>'
     : hasMirrorlakeDiary
-      ? '<span class="cook-burn-badge safe">✦ Mirrorlake Diary: -50% Burn Risk Active!</span>'
-      : '<span style="font-size:0.72rem; color:var(--ink-muted);">Master recipes (+4 Cooking levels above req) or cook at Starlight Cove for 0% burn.</span>';
+      ? `<span class="cook-burn-badge safe">✦ ${esc(stationMeta.shortName)} (Cooks Tier 1–${stationTier}) • -50% Burn</span>`
+      : `<span class="cook-burn-badge safe" style="border-color:${stationMeta.color}88; color:${stationMeta.color};">✦ ${esc(stationMeta.shortName)} • Cooks Tier 1${stationTier > 1 ? `–${stationTier}` : ''} dishes</span>`;
 
   container.innerHTML = `
     <div class="cook-header-card">
       <div>
-        <strong style="color:#ffbe6b;">${pixelIconHtml('node_fire', 'px-icon-sm')} ${esc(ctx.cookingCampfireName || 'Campfire Hearth')}</strong>
-        <div class="item-stats-line">Combine caught fish &amp; chopped timber into meals that heal more than potions or grant combat buffs!</div>
+        <strong style="color:#ffbe6b;">${pixelIconHtml('node_fire', 'px-icon-sm')} ${esc(ctx.cookingCampfireName || stationMeta.name)}</strong>
+        <div class="item-stats-line">${esc(stationMeta.description)} Higher-tier kitchens cook all lower-tier recipes!</div>
         <div style="margin-top:4px;">${hearthBonusNote}</div>
       </div>
       <div class="cook-lvl-box">

@@ -147,10 +147,12 @@ import {
 } from './quests.js';
 import {
   COOKING_RECIPES,
+  COOKING_STATION_TIERS,
   FISHING_SPOT_TIERS,
   getBestFishingToolForStyle,
   getBestToolInInventory,
   getCookingBurnChance,
+  getCookingStationTier,
   getEquippedFishingToolForStyle,
   getEquippedTool,
   getFishingToolStyle,
@@ -9610,7 +9612,11 @@ export class GameWorld {
     }
 
     if (node.kind === 'campfire') {
-      sp.send({ type: 'cooking_open', campfireName: node.name });
+      sp.send({
+        type: 'cooking_open',
+        campfireName: node.name,
+        stationTier: getCookingStationTier(node.id, node.tierId)
+      });
       return;
     }
 
@@ -10529,6 +10535,18 @@ export class GameWorld {
     const recipe = COOKING_RECIPES.find((r) => r.id === recipeId);
     if (!recipe) return;
 
+    const stationTier = getCookingStationTier(nearFire.id, nearFire.tierId);
+    if (stationTier < recipe.reqStationTier) {
+      const reqMeta = COOKING_STATION_TIERS[recipe.reqStationTier];
+      const outName = ITEM_TEMPLATES[recipe.outputTemplateId]?.name ?? recipe.outputTemplateId;
+      sp.send({
+        type: 'toast',
+        text: `${outName} requires a ${reqMeta.shortName} — visit ${reqMeta.locationHint}!`,
+        tone: 'warning'
+      });
+      return;
+    }
+
     const cookLvl = sp.state.skills.cooking.level;
     if (cookLvl < recipe.reqLevel) {
       sp.send({
@@ -10613,6 +10631,14 @@ export class GameWorld {
     if (succeeded > 0) {
       this.tryRollPetDrop(sp, zone, 'hearth_fox', PET_DROP_CHANCES.cooking, nowMs);
     }
+
+    // Line the hero up cleanly on the front brick/kitchen work lane south of the station if walkable!
+    const alignedY = nearFire.y + 1.12;
+    const alignedX = Math.max(nearFire.x - 0.75, Math.min(nearFire.x + 0.75, sp.state.x));
+    if (isBoxWalkable(zone.map, alignedX, alignedY)) {
+      sp.state.x = alignedX;
+      sp.state.y = alignedY;
+    }
     this.setPlayerAim(sp, nearFire.x - sp.state.x, nearFire.y - sp.state.y);
     sp.state.activeSkill = 'cooking';
     sp.state.skillNodeId = nearFire.id;
@@ -10620,7 +10646,8 @@ export class GameWorld {
     sp.state.skillTargetY = nearFire.y;
     sp.state.skillAnimVariant = 'cook';
     sp.state.skillAnimStartedAt = nowMs;
-    sp.state.skillAnimUntil = nowMs + Math.min(5400, 4400 + Math.max(0, maxCraftable - 1) * 400);
+    const baseCookMs = recipe.cookDurationMs ?? 4800;
+    sp.state.skillAnimUntil = nowMs + baseCookMs + Math.min(1400, Math.max(0, maxCraftable - 1) * 350);
     sp.state.skillActivityLabel = `Cooking ${maxCraftable > 1 ? `${maxCraftable}× ` : ''}${outTpl.name}`;
     sp.state.skillActivityIcon = recipe.outputTemplateId;
     sp.dirtySave = true;
@@ -18140,6 +18167,7 @@ export class GameWorld {
         blockUntil: sp.state.blockUntil,
         invulnUntil: sp.state.invulnUntil,
         activeSkill: sp.state.activeSkill ?? null,
+        skillNodeId: sp.state.skillNodeId ?? null,
         skillTargetX: sp.state.skillTargetX,
         skillTargetY: sp.state.skillTargetY,
         skillAnimStartedAt: sp.state.skillAnimStartedAt,

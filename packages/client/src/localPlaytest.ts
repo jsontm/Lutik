@@ -259,6 +259,15 @@ function buildShowcaseHero(config: {
     if (!discovered.includes('mirrorlake')) {
       discovered.push('mirrorlake');
     }
+    if (!discovered.includes('starlight_cove')) {
+      discovered.push('starlight_cove');
+    }
+    const quests = (player.quests ??= {});
+    quests.quest_starlight_cove = {
+      status: 'completed',
+      stage: 3,
+      completedAt: Date.now()
+    };
   }
 
   const stats = computePlayerStats(player);

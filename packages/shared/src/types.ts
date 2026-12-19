@@ -901,6 +901,7 @@ export interface PublicPlayer {
   blockUntil: number;
   invulnUntil: number;
   activeSkill?: ActiveSkillKind | null;
+  skillNodeId?: string | null;
   skillTargetX?: number;
   skillTargetY?: number;
   skillAnimStartedAt?: number;
@@ -2000,6 +2001,7 @@ export type ServerMessage =
   | {
       type: 'cooking_open';
       campfireName: string;
+      stationTier?: 1 | 2 | 3 | 4;
     }
   | {
       type: 'smithing_open';

@@ -460,6 +460,7 @@ export interface ModalContext {
   lastUpgradeResult: UpgradeResult | null;
   lastScrollResult: ScrollResult | null;
   cookingCampfireName: string;
+  cookingStationTier: 1 | 2 | 3 | 4;
   smithingAnvilName: string;
   herbloreCauldronName: string;
   runecraftingAltarName: string;
