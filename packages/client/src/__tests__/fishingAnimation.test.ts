@@ -492,8 +492,8 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     for (const g of [back, front, side]) {
       expect(g.haftLen).toBeGreaterThanOrEqual(12);
       expect(g.haftLen).toBeLessThanOrEqual(18);
-      expect(g.tBotY).toBeLessThanOrEqual(30); // Rests cleanly at belt/hip
-      expect(g.tTopY).toBeGreaterThanOrEqual(17); // Sits naturally at shoulder height
+      expect(g.tBotY).toBeLessThanOrEqual(29); // Rests cleanly above belt/hip (never dangling by knees!)
+      expect(g.tTopY).toBeGreaterThanOrEqual(15); // Clears shoulder edge cleanly
     }
 
     // Distinct forged metal palettes for every Pickaxe and Woodcutting Axe tier

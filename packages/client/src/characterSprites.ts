@@ -4953,19 +4953,20 @@ function drawSheathedBackWeapon(
     const colY = tTopY - ty * 1.3;
 
     const drawArchedPickHead = (ox: number, oy: number, darkCol: string, bodyCol: string, hiCol: string) => {
-      // Inner curved lower bevel tapering to twin sharp points (~12px tip-to-tip span!)
-      pxLine(ctx, colX - nx * 6.0 - tx * 2.8 + ox, colY - ny * 6.0 - ty * 2.8 + oy, colX - nx * 2.4 - tx * 0.5 + ox, colY - ny * 2.4 - ty * 0.5 + oy, darkCol);
-      pxLine(ctx, colX - nx * 2.4 - tx * 0.5 + ox, colY - ny * 2.4 - ty * 0.5 + oy, colX + nx * 2.4 - tx * 0.5 + ox, colY + ny * 2.4 - ty * 0.5 + oy, darkCol);
-      pxLine(ctx, colX + nx * 2.4 - tx * 0.5 + ox, colY + ny * 2.4 - ty * 0.5 + oy, colX + nx * 6.0 - tx * 2.8 + ox, colY + ny * 6.0 - ty * 2.8 + oy, darkCol);
-      // Thick central forged metal body & eye socket
-      pxLine(ctx, colX - nx * 5.6 - tx * 2.0 + ox, colY - ny * 5.6 - ty * 2.0 + oy, colX - nx * 2.0 + tx * 0.4 + ox, colY - ny * 2.0 + ty * 0.4 + oy, bodyCol);
-      pxLine(ctx, colX - nx * 2.0 + tx * 0.4 + ox, colY - ny * 2.0 + ty * 0.4 + oy, colX + nx * 2.0 + tx * 0.4 + ox, colY + ny * 2.0 + ty * 0.4 + oy, bodyCol);
-      pxLine(ctx, colX + nx * 2.0 + tx * 0.4 + ox, colY + ny * 2.0 + ty * 0.4 + oy, colX + nx * 5.6 - tx * 2.0 + ox, colY + ny * 5.6 - ty * 2.0 + oy, bodyCol);
+      // Gentle, realistic medieval miner's pickaxe arch (~13px tip-to-tip span, clean symmetric taper!)
+      // Inner shadow edge curving softly back toward the haft
+      pxLine(ctx, colX - nx * 6.3 - tx * 1.9 + ox, colY - ny * 6.3 - ty * 1.9 + oy, colX - nx * 2.5 - tx * 0.4 + ox, colY - ny * 2.5 - ty * 0.4 + oy, darkCol);
+      pxLine(ctx, colX - nx * 2.5 - tx * 0.4 + ox, colY - ny * 2.5 - ty * 0.4 + oy, colX + nx * 2.5 - tx * 0.4 + ox, colY + ny * 2.5 - ty * 0.4 + oy, darkCol);
+      pxLine(ctx, colX + nx * 2.5 - tx * 0.4 + ox, colY + ny * 2.5 - ty * 0.4 + oy, colX + nx * 6.3 - tx * 1.9 + ox, colY + ny * 6.3 - ty * 1.9 + oy, darkCol);
+      // Thick central forged metal body & sturdy socket collar
+      pxLine(ctx, colX - nx * 6.0 - tx * 1.2 + ox, colY - ny * 6.0 - ty * 1.2 + oy, colX - nx * 2.2 + tx * 0.4 + ox, colY - ny * 2.2 + ty * 0.4 + oy, bodyCol);
+      pxLine(ctx, colX - nx * 2.2 + tx * 0.4 + ox, colY - ny * 2.2 + ty * 0.4 + oy, colX + nx * 2.2 + tx * 0.4 + ox, colY + ny * 2.2 + ty * 0.4 + oy, bodyCol);
+      pxLine(ctx, colX + nx * 2.2 + tx * 0.4 + ox, colY + ny * 2.2 + ty * 0.4 + oy, colX + nx * 6.0 - tx * 1.2 + ox, colY + ny * 6.0 - ty * 1.2 + oy, bodyCol);
       px(ctx, Math.round(colX - 1 + ox), Math.round(colY - 1 + oy), bodyCol, 3, 3);
-      // Gleaming top spine ridge & sharp outer points
-      pxLine(ctx, colX - nx * 4.4 - tx * 1.1 + ox, colY - ny * 4.4 - ty * 1.1 + oy, colX - nx * 1.4 + tx * 1.2 + ox, colY - ny * 1.4 + ty * 1.2 + oy, hiCol);
-      pxLine(ctx, colX - nx * 1.4 + tx * 1.2 + ox, colY - ny * 1.4 + ty * 1.2 + oy, colX + nx * 1.4 + tx * 1.2 + ox, colY + ny * 1.4 + ty * 1.2 + oy, hiCol);
-      pxLine(ctx, colX + nx * 1.4 + tx * 1.2 + ox, colY + ny * 1.4 + ty * 1.2 + oy, colX + nx * 4.4 - tx * 1.1 + ox, colY + ny * 4.4 - ty * 1.1 + oy, hiCol);
+      // Gleaming top forged ridge crest
+      pxLine(ctx, colX - nx * 4.6 - tx * 0.4 + ox, colY - ny * 4.6 - ty * 0.4 + oy, colX - nx * 1.5 + tx * 1.2 + ox, colY - ny * 1.5 + ty * 1.2 + oy, hiCol);
+      pxLine(ctx, colX - nx * 1.5 + tx * 1.2 + ox, colY - ny * 1.5 + ty * 1.2 + oy, colX + nx * 1.5 + tx * 1.2 + ox, colY + ny * 1.5 + ty * 1.2 + oy, hiCol);
+      pxLine(ctx, colX + nx * 1.5 + tx * 1.2 + ox, colY + ny * 1.5 + ty * 1.2 + oy, colX + nx * 4.6 - tx * 0.4 + ox, colY + ny * 4.6 - ty * 0.4 + oy, hiCol);
     };
 
     // 1. Full crisp 1px dark outline around BOTH the wooden haft AND the arched forged pickaxe head
@@ -4992,8 +4993,8 @@ function drawSheathedBackWeapon(
     // 4. Sculpted arched metal pickaxe head + tiny protruding wood wedge at top of collar
     drawArchedPickHead(0, 0, pal.dark, pal.head, pal.hi);
     px(ctx, Math.round(tTopX), Math.round(tTopY), pal.haftHi, 1, 1);
-    px(ctx, Math.round(colX - nx * 5.8 - tx * 2.4), Math.round(colY - ny * 5.8 - ty * 2.4), pal.hi, 1, 1);
-    px(ctx, Math.round(colX + nx * 5.8 - tx * 2.4), Math.round(colY + ny * 5.8 - ty * 2.4), pal.hi, 1, 1);
+    px(ctx, Math.round(colX - nx * 6.1 - tx * 1.5), Math.round(colY - ny * 6.1 - ty * 1.5), pal.hi, 1, 1);
+    px(ctx, Math.round(colX + nx * 6.1 - tx * 1.5), Math.round(colY + ny * 6.1 - ty * 1.5), pal.hi, 1, 1);
     drawHiltGlint(colX, colY);
     return;
   }
@@ -5088,7 +5089,7 @@ function drawSheathedBackWeapon(
 
 /**
  * Compact, realistic torso-proportioned diagonal geometry for back-strapped hand tools
- * (Mining Pickaxes & Woodcutting Axes): ~14-16px haft from belt hip to shoulder blade.
+ * (Mining Pickaxes & Woodcutting Axes): ~13-16px haft from belt hip up to the shoulder edge.
  */
 export function getBackToolGeometry(
   isBackView: boolean,
@@ -5106,10 +5107,10 @@ export function getBackToolGeometry(
   nx: number;
   ny: number;
 } {
-  const tTopX = isBackView ? cx + 6 : isFrontView ? cx + 7 : cx - 7;
-  const tTopY = isBackView ? cy - 2 : cy - 3;
-  const tBotX = isBackView ? cx - 4 : isFrontView ? cx - 5 : cx - 2;
-  const tBotY = cy + 9;
+  const tTopX = isBackView ? cx + 6 : isFrontView ? cx + 7 : cx - 8;
+  const tTopY = isBackView ? cy - 5 : isFrontView ? cy - 6 : cy - 5;
+  const tBotX = isBackView ? cx - 4 : isFrontView ? cx - 4 : cx - 3;
+  const tBotY = cy + 7;
   const dx = tTopX - tBotX;
   const dy = tTopY - tBotY;
   const haftLen = Math.max(1, Math.hypot(dx, dy));
@@ -5148,7 +5149,7 @@ export function getFullCharacterSprite(
     pose === 'sheath_reach' ||
     isPropSkilling ||
     (!isFishing && !isSkilling && weaponsSheathed && !pm.isAttackPose && pose !== 'block' && !effAiming);
-  const key = `v21|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v22|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 
@@ -5272,13 +5273,9 @@ export function getFullCharacterSprite(
     // 8. Defined Head / Helm / Hat / Hood / Hair
     drawHeadAndHelm(ctx, classId, pose, cx, cy, eq.armor, eq.helm, cosmetics, outlineColor, effAimDeg);
 
-    // 9. Back-view Cape, Quiver, Sheathed Weapon & Heraldic Shield (North walking & attacks!)
+    // 9. Back-view Cape & Quiver (North walking & attacks!)
     if (pm.isBackView) {
       drawCapeAndQuiverBehind(ctx, classId, pose, cx, cy, eq.cape, eq.armor, eq.weapon, cosmetics?.cloakTint, outlineColor, true, effAimDeg);
-      if (isBackGearSheathed) {
-        drawSheathedBackWeapon(ctx, pose, cx, cy, eq.weapon, outlineColor, effAimDeg);
-      }
-      drawOffhandShield(ctx, pose, cx, cy, eq.offhand, outlineColor, true, effAimDeg, isBackGearSheathed);
     }
 
     // 10. Offhand Shield or Floating Grimoire in front/side guard (hidden automatically when sheathed on back!)
@@ -5326,6 +5323,14 @@ export function getFullCharacterSprite(
     // 13. Front Pauldron capping the weapon shoulder cleanly!
     drawPauldron(ctx, shFX - 2, shY - 2, style, true);
 
+    // 13b. Back-view Sheathed Weapon/Tool & Heraldic Shield layered cleanly OVER the back & shoulder edge!
+    if (pm.isBackView) {
+      if (isBackGearSheathed) {
+        drawSheathedBackWeapon(ctx, pose, cx, cy, eq.weapon, outlineColor, effAimDeg);
+      }
+      drawOffhandShield(ctx, pose, cx, cy, eq.offhand, outlineColor, true, effAimDeg, isBackGearSheathed);
+    }
+
     ctx.restore();
   });
 
@@ -5353,7 +5358,7 @@ export function getCharacterSprite(
   const eq = equipped ?? getShowcaseAppearance(classId);
   const effAimDeg: number | null = aimDeg !== null && !isNonDirectionalSpecialPose(pose) ? aimDeg : null;
   const effAiming = effAimDeg !== null ? isAimingWeapon : false;
-  const key = `v15c|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${weaponsSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v16c|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${weaponsSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterPortraitCache.get(key);
   if (cached) return cached;
 
