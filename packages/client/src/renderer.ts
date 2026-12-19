@@ -3955,7 +3955,7 @@ export class WorldRenderer {
         const fireBaseHalfW = Math.round(drawW * fireMetrics.baseHalfWFrac);
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
 
-        // Check if any hero is currently performing the live 4-Act Cooking Spectacle at this kitchen!
+        // Check if any hero is currently performing a dish-specific Cooking Spectacle at this kitchen!
         let activeCookSpec: CookingSpectacleFrame | null = null;
         for (const pl of this.snapshot.players) {
           const isPlSelf = pl.id === this.self?.id;
@@ -3964,6 +3964,7 @@ export class WorldRenderer {
           const plStart = isPlSelf ? (this.self.skillAnimStartedAt ?? pl.skillAnimStartedAt) : pl.skillAnimStartedAt;
           const plTx = isPlSelf ? (this.self.skillTargetX ?? pl.skillTargetX) : pl.skillTargetX;
           const plTy = isPlSelf ? (this.self.skillTargetY ?? pl.skillTargetY) : pl.skillTargetY;
+          const plDishId = isPlSelf ? (this.self.skillActivityIcon ?? pl.skillActivityIcon) : pl.skillActivityIcon;
           if (
             plSkill === 'cooking' &&
             plTx === node.x &&
@@ -3974,7 +3975,8 @@ export class WorldRenderer {
               serverNowForNodes,
               plStart,
               plUntil,
-              isPlSelf ? this.self.skillActivityLabel : null
+              isPlSelf ? this.self.skillActivityLabel : null,
+              plDishId
             );
             break;
           }
@@ -3993,11 +3995,12 @@ export class WorldRenderer {
         yItems.push({
           sortY: (node.y + 0.94) * ts,
           draw: () => {
-            // Warm hearth glow pool radiating from the brick oven (flares hugely during Oven Fire & Flambé!)
+            // Warm hearth glow pool radiating from the brick oven (adapts to Oven Fire, Smoker Bellows, Flambé, or Cauldron!)
             const isOvenRoar = activeCookSpec?.stage === 'oven_fire';
+            const isSmoker = activeCookSpec?.stage === 'hearth_smoke';
             const isFlambe = activeCookSpec?.stage === 'flambe_sear';
             const flicker = 0.88 + 0.12 * Math.sin(now / (isOvenRoar ? 55 : 110) + node.x);
-            const glowBoost = isOvenRoar ? 1.65 : isFlambe ? 1.38 : 1.15;
+            const glowBoost = isOvenRoar ? 1.68 : isFlambe ? 1.4 : isSmoker ? 1.32 : 1.15;
             const glowR = ts * glowBoost * flicker;
             ctx.drawImage(campfireGlow, ovenX - glowR, ovenY - glowR * 0.9, glowR * 2, glowR * 2);
 
@@ -4010,34 +4013,37 @@ export class WorldRenderer {
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, fireBaseHalfW, underTile, node.x * 5 + node.y * 11);
 
-            // Cozy rising smoke puffs billowing out of the brick oven chimney!
-            const smokeCount = isOvenRoar || isFlambe ? 5 : 3;
-            const smokePeriod = isOvenRoar ? 950 : isFlambe ? 1150 : 1850;
+            // Cozy rising smoke puffs billowing out of the brick oven chimney (billows hugely during Hearth Smoker & Oven Fire!)
+            const smokeCount = isSmoker ? 7 : isOvenRoar || isFlambe ? 5 : 3;
+            const smokePeriod = isSmoker ? 820 : isOvenRoar ? 950 : isFlambe ? 1150 : 1850;
+            const smokeCol = activeCookSpec ? activeCookSpec.steamColor : '#e7e5e4';
             for (let s = 0; s < smokeCount; s++) {
               const ph = (now / smokePeriod + s / smokeCount) % 1;
-              const driftX = Math.sin(ph * 5.2 + s * 1.9 + node.x) * (4 + ph * 5);
+              const driftX = Math.sin(ph * 5.2 + s * 1.9 + node.x) * (4 + ph * (isSmoker ? 9 : 5));
               const sx = chimneyX + driftX;
-              const sy = chimneyY - ph * ts * (isOvenRoar ? 1.05 : 0.78);
-              const sz = Math.round(pxUnit * (1.2 + ph * (isOvenRoar ? 1.8 : 1.2)));
+              const sy = chimneyY - ph * ts * (isSmoker ? 1.25 : isOvenRoar ? 1.05 : 0.78);
+              const sz = Math.round(pxUnit * (1.2 + ph * (isSmoker ? 2.4 : isOvenRoar ? 1.8 : 1.2)));
               ctx.save();
-              ctx.globalAlpha = Math.sin(ph * Math.PI) * (isOvenRoar ? 0.78 : 0.48);
-              ctx.fillStyle = isOvenRoar && s % 2 === 0 ? '#fed7aa' : '#e7e5e4';
+              ctx.globalAlpha = Math.sin(ph * Math.PI) * (isSmoker ? 0.85 : isOvenRoar ? 0.78 : 0.48);
+              ctx.fillStyle = isOvenRoar && s % 2 === 0 ? activeCookSpec!.flameColors[2] : smokeCol;
               ctx.fillRect(Math.round(sx - sz / 2), Math.round(sy - sz / 2), sz, sz);
-              if (ph < 0.35 && (isOvenRoar || isFlambe)) {
-                ctx.fillStyle = '#facc15';
+              if (ph < 0.38 && (isOvenRoar || isFlambe || isSmoker)) {
+                ctx.fillStyle = activeCookSpec!.flameColors[2];
                 ctx.fillRect(Math.round(sx - 1), Math.round(sy), 2, 2);
               }
               ctx.restore();
             }
 
-            // Live 4-Act Cooking Station Spectacle Overlays!
+            // Live Per-Dish Kitchen Station Spectacle Overlays!
             if (activeCookSpec) {
+              const [fOut, fMid, fIn, fCore] = activeCookSpec.flameColors;
               ctx.save();
-              if (activeCookSpec.stage === 'prep_chop') {
-                // Chopped herbs & pepper flecks dancing above the oak cutting board on each cleaver chop!
-                const beat = activeCookSpec.pose === 'skill_cook_chop_down';
+              if (activeCookSpec.stage === 'prep_chop' || activeCookSpec.stage === 'prep_slice') {
+                // Dish-colored ingredient flecks (or gleaming sashimi crescent arcs) dancing above the oak cutting board!
+                const beat =
+                  activeCookSpec.pose === 'skill_cook_chop_down' || activeCookSpec.pose === 'skill_cook_slice_b';
                 const pulse = (now % 170) / 170;
-                const colors = ['#22c55e', '#ef4444', '#e0f2fe', '#fb923c'];
+                const colors = activeCookSpec.ingredientColors;
                 for (let c = 0; c < 4; c++) {
                   const ang = -Math.PI * 0.88 + (c / 3) * Math.PI * 0.76;
                   const lift = Math.sin(pulse * Math.PI) * (beat ? 9 : 5);
@@ -4047,31 +4053,60 @@ export class WorldRenderer {
                   ctx.fillStyle = colors[c % colors.length];
                   ctx.fillRect(Math.round(fx), Math.round(fy), pxUnit, pxUnit);
                 }
+              } else if (activeCookSpec.stage === 'hearth_smoke') {
+                // BILLOWING HEARTH SMOKER CLOUDS + BELLOWS EMBER FLARES pouring out of brick oven mouth!
+                const sp = activeCookSpec.stageProgress;
+                const pump = activeCookSpec.pose === 'skill_cook_bellows_b';
+                for (let m = 0; m < 6; m++) {
+                  const mp = (now / 620 + m / 6) % 1;
+                  const mx = ovenX + Math.sin(mp * 5 + m * 1.6) * (6 + mp * 8);
+                  const my = ovenY - 3 - mp * ts * 0.78;
+                  const msz = Math.round(pxUnit * (1.4 + mp * 2.0));
+                  ctx.globalAlpha = Math.sin(mp * Math.PI) * 0.82;
+                  ctx.fillStyle = m % 3 === 0 ? activeCookSpec.steamColor : m % 3 === 1 ? '#e2e8f0' : fMid;
+                  ctx.fillRect(Math.round(mx - msz / 2), Math.round(my - msz / 2), msz, msz);
+                }
+                if (pump) {
+                  ctx.globalAlpha = 0.92;
+                  ctx.fillStyle = fMid;
+                  ctx.fillRect(Math.round(ovenX - 6), Math.round(ovenY - 6), 12, 8);
+                  ctx.fillStyle = fCore;
+                  ctx.fillRect(Math.round(ovenX - 3), Math.round(ovenY - 4), 6, 4);
+                }
+                ctx.globalAlpha = Math.min(1, Math.sin(sp * Math.PI) * 1.35);
+                ctx.font = '900 10px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                const callY = Math.round(fireDrawY + drawH * 0.24 - sp * 10);
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#1c140f';
+                ctx.strokeText(activeCookSpec.beatCallout, ovenX, callY);
+                ctx.fillStyle = activeCookSpec.accentColor;
+                ctx.fillText(activeCookSpec.beatCallout, ovenX, callY);
               } else if (activeCookSpec.stage === 'oven_fire') {
-                // ROARING BRICK OVEN FLAME ERUPTION + FWOOSH!
+                // DISH-COLORED ROARING BRICK OVEN FLAME ERUPTION (FWOOSH! / ROAST! / SIMMER! / INFERNO!)
                 const sp = activeCookSpec.stageProgress;
                 const roar = Math.sin(Math.min(1, sp * 1.15) * Math.PI);
-                const flameH = Math.round(ts * (0.32 + roar * 0.44));
-                const flameW = Math.round(ts * (0.28 + roar * 0.22));
+                const isInferno = activeCookSpec.styleId === 'volcanic_cinderfish';
+                const flameH = Math.round(ts * ((isInferno ? 0.44 : 0.32) + roar * (isInferno ? 0.56 : 0.44)));
+                const flameW = Math.round(ts * ((isInferno ? 0.34 : 0.28) + roar * 0.24));
                 const sway = Math.round(Math.sin(now / 45) * 3);
 
-                // Layered 16-bit roaring flame tongue bursting out of arched brick firebox
-                ctx.fillStyle = '#dc2626';
+                ctx.fillStyle = fOut;
                 ctx.fillRect(Math.round(ovenX - flameW / 2), Math.round(ovenY - flameH * 0.72), flameW, Math.round(flameH * 0.88));
-                ctx.fillStyle = '#f97316';
+                ctx.fillStyle = fMid;
                 ctx.fillRect(Math.round(ovenX - flameW * 0.38 + sway * 0.5), Math.round(ovenY - flameH * 0.92), Math.round(flameW * 0.76), Math.round(flameH * 0.92));
-                ctx.fillStyle = '#facc15';
+                ctx.fillStyle = fIn;
                 ctx.fillRect(Math.round(ovenX - flameW * 0.24 + sway), Math.round(ovenY - flameH), Math.round(flameW * 0.48), Math.round(flameH * 0.78));
-                ctx.fillStyle = '#fef9c3';
+                ctx.fillStyle = fCore;
                 ctx.fillRect(Math.round(ovenX - flameW * 0.12 + sway * 0.5), Math.round(ovenY - flameH * 0.55), Math.round(flameW * 0.24), Math.round(flameH * 0.42));
 
                 // Jetting fiery hearth embers spilling out in front of oven mouth!
-                for (let e = 0; e < 7; e++) {
-                  const ep = (now / 420 + e * 0.15) % 1;
+                for (let e = 0; e < (isInferno ? 10 : 7); e++) {
+                  const ep = (now / 400 + e * 0.14) % 1;
                   const ang = -Math.PI * 0.75 + (e / 6) * Math.PI * 1.1;
-                  const dist = 4 + ep * ts * 0.58;
+                  const dist = 4 + ep * ts * (isInferno ? 0.72 : 0.58);
                   ctx.globalAlpha = Math.max(0, 1 - ep);
-                  ctx.fillStyle = e % 3 === 0 ? '#fef9c3' : e % 2 === 0 ? '#facc15' : '#f97316';
+                  ctx.fillStyle = e % 3 === 0 ? fCore : e % 2 === 0 ? fIn : fMid;
                   ctx.fillRect(
                     Math.round(ovenX + Math.cos(ang) * dist),
                     Math.round(ovenY - 2 + Math.sin(ang) * dist * 0.7 - ep * 8),
@@ -4080,31 +4115,35 @@ export class WorldRenderer {
                   );
                 }
 
-                // Crisp pixel FWOOSH! callout above the brick oven dome
+                // Crisp pixel callout above brick oven dome (FWOOSH! / ROAST! / SIMMER! / INFERNO!)
                 ctx.globalAlpha = Math.min(1, roar * 1.3);
                 ctx.font = '900 10px "JetBrains Mono", monospace';
                 ctx.textAlign = 'center';
                 const callY = Math.round(fireDrawY + drawH * 0.24 - sp * 10);
                 ctx.lineWidth = 3;
                 ctx.strokeStyle = '#2a1205';
-                ctx.strokeText('FWOOSH!', ovenX, callY);
-                ctx.fillStyle = '#fde047';
-                ctx.fillText('FWOOSH!', ovenX, callY);
-              } else if (activeCookSpec.stage === 'flambe_sear') {
-                // Swirling golden-orange embers radiating from the hot brick hearth
+                ctx.strokeText(activeCookSpec.beatCallout, ovenX, callY);
+                ctx.fillStyle = activeCookSpec.accentColor;
+                ctx.fillText(activeCookSpec.beatCallout, ovenX, callY);
+              } else if (
+                activeCookSpec.stage === 'flambe_sear' ||
+                activeCookSpec.stage === 'skillet_baste' ||
+                activeCookSpec.stage === 'cauldron_stir'
+              ) {
+                // Swirling dish-themed hearth embers radiating from the hot brick oven
                 for (let e = 0; e < 4; e++) {
                   const ep = (now / 520 + e * 0.25) % 1;
                   const ex = ovenX + Math.sin(ep * 6 + e * 2) * (ts * 0.22);
                   const ey = ovenY - ep * ts * 0.52;
                   ctx.globalAlpha = (1 - ep) * 0.9;
-                  ctx.fillStyle = e % 2 === 0 ? '#fde047' : '#f97316';
+                  ctx.fillStyle = e % 2 === 0 ? fIn : fMid;
                   ctx.fillRect(Math.round(ex), Math.round(ey), pxUnit, pxUnit);
                 }
               } else if (activeCookSpec.stage === 'serve_reveal' && isGrand) {
-                // Golden service bell ring arcs on the far-right plating ledge!
+                // Brass service bell ring arcs on the far-right plating ledge!
                 const pulse = Math.sin(activeCookSpec.stageProgress * Math.PI);
                 ctx.globalAlpha = pulse * 0.95;
-                ctx.strokeStyle = '#fde047';
+                ctx.strokeStyle = activeCookSpec.accentColor;
                 ctx.lineWidth = 1.6;
                 ctx.beginPath();
                 ctx.arc(bellX, bellY, 4 + activeCookSpec.stageProgress * 7, -Math.PI * 0.85, -Math.PI * 0.15);
@@ -6128,27 +6167,38 @@ export class WorldRenderer {
           : null;
       const isToolSwingSkill = activeNonFishSkill === 'woodcutting' || activeNonFishSkill === 'mining';
 
-      // Resolve live 4-Act Cooking Spectacle choreography (Prep Chop -> Oven Fire -> Flambé Sear -> Platter Reveal!)
+      // Resolve live Per-Dish Cooking Spectacle choreography!
       let cookSpec: CookingSpectacleFrame | null = null;
       let cookVisualShiftPx = 0;
       if (activeNonFishSkill === 'cooking') {
         const cookStart = isSelf ? (this.self.skillAnimStartedAt ?? p.skillAnimStartedAt) : p.skillAnimStartedAt;
         const cookUntil = isSelf ? (this.self.skillAnimUntil ?? p.skillAnimUntil) : p.skillAnimUntil;
         const cookLabel = isSelf ? this.self.skillActivityLabel : null;
-        cookSpec = resolveCookingSpectacle(serverNow, cookStart, cookUntil, cookLabel);
+        const cookDishId = isSelf ? (this.self.skillActivityIcon ?? p.skillActivityIcon) : p.skillActivityIcon;
+        cookSpec = resolveCookingSpectacle(serverNow, cookStart, cookUntil, cookLabel, cookDishId);
 
         const targetX = typeof p.skillTargetX === 'number' ? p.skillTargetX : vp.x;
         const standingFrontOrBack = Math.abs(targetX - vp.x) <= 0.78;
         cookVisualShiftPx = Math.round(cookSpec.stationOffsetX * ts * (standingFrontOrBack ? 1 : 0.28));
 
         if (isSelf) {
-          const beatKey = `${cookStart ?? 0}:${cookSpec.stage}:${cookSpec.chopBeatIndex}`;
+          const beatKey = `${cookStart ?? 0}:${cookSpec.styleId}:${cookSpec.stage}:${cookSpec.chopBeatIndex}`;
           if (this.lastCookBeatKey.get(p.id) !== beatKey) {
             this.lastCookBeatKey.set(p.id, beatKey);
             if (cookSpec.stage === 'prep_chop' && cookSpec.pose === 'skill_cook_chop_down') {
               audio.playCookChop();
+            } else if (cookSpec.stage === 'prep_slice' && cookSpec.pose === 'skill_cook_slice_b') {
+              audio.playCookSlice();
+            } else if (cookSpec.stage === 'hearth_smoke' && cookSpec.pose === 'skill_cook_bellows_b') {
+              audio.playCookBellows();
             } else if (cookSpec.stage === 'oven_fire') {
               audio.playOvenRoar();
+            } else if (cookSpec.stage === 'skillet_baste' && cookSpec.pose === 'skill_cook_baste_b') {
+              audio.playCookBaste();
+            } else if (cookSpec.stage === 'spice_dust' && cookSpec.pose === 'skill_cook_spice_b') {
+              audio.playCookSpice();
+            } else if (cookSpec.stage === 'cauldron_stir' && cookSpec.pose === 'skill_cook_stew_a') {
+              audio.playCookStew();
             } else if (cookSpec.stage === 'flambe_sear' && cookSpec.pose === 'skill_cook_b') {
               audio.playCook();
             } else if (cookSpec.stage === 'serve_reveal') {
@@ -9030,8 +9080,24 @@ export class WorldRenderer {
             ctx.save();
             if (activeNonFishSkill === 'cooking' && cookSpec) {
               const dirSign = facingLeft ? -1 : 1;
+              const [fOut, fMid, fIn, fCore] = cookSpec.flameColors;
+              const ingCols = cookSpec.ingredientColors;
+              const drawCallout = (text: string, x: number, y: number, color: string, alpha: number) => {
+                if (alpha <= 0.05) return;
+                ctx.save();
+                ctx.globalAlpha = Math.min(1, alpha);
+                ctx.font = '900 10px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#1c140f';
+                ctx.strokeText(text, x, y);
+                ctx.fillStyle = color;
+                ctx.fillText(text, x, y);
+                ctx.restore();
+              };
+
               if (cookSpec.stage === 'prep_chop') {
-                // Act 1: Crisp steel cleaver flash + flying diced green herbs, red pepper & silvery fish bits!
+                // Crisp steel cleaver flash + dish-matched diced bits arcing off the butcher board!
                 const isStrike = cookSpec.pose === 'skill_cook_chop_down';
                 const beatP = (now % 170) / 170;
                 const chopX = handPt.x + dirSign * 6;
@@ -9040,21 +9106,62 @@ export class WorldRenderer {
                   ctx.fillStyle = '#ffffff';
                   ctx.globalAlpha = Math.max(0.25, 1 - beatP * 0.9);
                   ctx.fillRect(Math.round(chopX - 2), Math.round(chopY - 12), 2, 14);
-                  ctx.fillStyle = '#e0f2fe';
+                  ctx.fillStyle = cookSpec.accentColor;
                   ctx.fillRect(Math.round(chopX), Math.round(chopY - 9), 2, 9);
                 }
-                const bits = ['#22c55e', '#ef4444', '#e0f2fe', '#fb923c', '#86efac'];
                 for (let b = 0; b < 5; b++) {
                   const ang = -Math.PI * 0.85 + (b / 4) * Math.PI * 0.7;
                   const dist = 3 + beatP * (isStrike ? 18 : 11);
                   const bx = chopX + Math.cos(ang) * dist;
                   const by = chopY - 2 + Math.sin(ang) * dist + beatP * beatP * 10;
                   ctx.globalAlpha = Math.max(0, 1 - beatP * 0.85);
-                  ctx.fillStyle = bits[b % bits.length];
+                  ctx.fillStyle = ingCols[b % ingCols.length];
                   ctx.fillRect(Math.round(bx), Math.round(by), pxSz, pxSz);
                 }
+              } else if (cookSpec.stage === 'prep_slice') {
+                // Whirlwind precision sashimi / fillet carving knife crescent arcs & thin shimmering fillet ribbons!
+                const isGlide = cookSpec.pose === 'skill_cook_slice_b';
+                const beatP = (now % 165) / 165;
+                const sliceX = handPt.x + dirSign * 7;
+                const sliceY = handPt.y;
+                if (isGlide) {
+                  ctx.strokeStyle = cookSpec.accentColor;
+                  ctx.lineWidth = 2.2;
+                  ctx.globalAlpha = Math.max(0.2, 1 - beatP * 0.75);
+                  ctx.beginPath();
+                  ctx.arc(sliceX - dirSign * 4, sliceY + 2, ts * 0.34, facingLeft ? Math.PI * 0.85 : -Math.PI * 0.45, facingLeft ? Math.PI * 1.45 : Math.PI * 0.15);
+                  ctx.stroke();
+                  ctx.strokeStyle = '#ffffff';
+                  ctx.lineWidth = 1.2;
+                  ctx.beginPath();
+                  ctx.arc(sliceX - dirSign * 4, sliceY + 2, ts * 0.31, facingLeft ? Math.PI * 0.92 : -Math.PI * 0.38, facingLeft ? Math.PI * 1.38 : Math.PI * 0.08);
+                  ctx.stroke();
+                }
+                for (let s = 0; s < 4; s++) {
+                  const ph = (now / 420 + s * 0.25) % 1;
+                  const sx = sliceX + dirSign * (4 + ph * 14);
+                  const sy = sliceY - 3 - Math.sin(ph * Math.PI) * 11 + s * 2;
+                  ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.95;
+                  ctx.fillStyle = ingCols[s % ingCols.length];
+                  ctx.fillRect(Math.round(sx), Math.round(sy), pxSz + 1, Math.max(2, pxSz - 1));
+                }
+                drawCallout(cookSpec.beatCallout, sliceX, sliceY - 14 - cookSpec.stageProgress * 7, cookSpec.accentColor, Math.sin(cookSpec.stageProgress * Math.PI) * 1.2);
+              } else if (cookSpec.stage === 'hearth_smoke') {
+                // Leather hearth bellows air-jet gust & swirling fragrant smoker rings!
+                const nozX = handPt.x + dirSign * 14;
+                const nozY = handPt.y + 1;
+                const pump = cookSpec.pose === 'skill_cook_bellows_b';
+                for (let g = 0; g < 6; g++) {
+                  const gp = (now / 480 + g / 6) % 1;
+                  const gx = nozX + dirSign * (3 + gp * ts * 0.62);
+                  const gy = nozY - gp * ts * 0.34 + Math.sin(gp * 6 + g) * 4;
+                  const gsz = Math.round(pxSz * (1 + gp * 1.4));
+                  ctx.globalAlpha = Math.sin(gp * Math.PI) * (pump ? 0.92 : 0.68);
+                  ctx.fillStyle = g % 3 === 0 ? cookSpec.steamColor : g % 3 === 1 ? fMid : fCore;
+                  ctx.fillRect(Math.round(gx), Math.round(gy), gsz, gsz);
+                }
               } else if (cookSpec.stage === 'oven_fire') {
-                // Act 2: Blazing hearth sparks & ember draft blasting between the brick oven & baker's peel!
+                // Blazing dish-tinted hearth sparks & ember draft blasting between brick oven & baker's peel!
                 const peelTipX = handPt.x + dirSign * 14;
                 const peelTipY = handPt.y - 3;
                 const sp = cookSpec.stageProgress;
@@ -9063,76 +9170,162 @@ export class WorldRenderer {
                   const ex = peelTipX + dirSign * (ep * 10) + Math.sin(ep * 8 + k) * 5;
                   const ey = peelTipY - ep * ts * 0.62;
                   ctx.globalAlpha = Math.max(0, (1 - ep) * 0.95);
-                  ctx.fillStyle = k % 3 === 0 ? '#fef9c3' : k % 2 === 0 ? '#facc15' : '#f97316';
+                  ctx.fillStyle = k % 3 === 0 ? fCore : k % 2 === 0 ? fIn : fMid;
                   ctx.fillRect(Math.round(ex), Math.round(ey), k % 2 === 0 ? pxSz + 1 : pxSz, pxSz);
                 }
-                // Warm reflected orange glow across the hero's baker's peel
-                ctx.globalAlpha = 0.25 + 0.15 * Math.sin(sp * Math.PI * 4);
-                ctx.fillStyle = '#fb923c';
+                ctx.globalAlpha = 0.26 + 0.15 * Math.sin(sp * Math.PI * 4);
+                ctx.fillStyle = fMid;
                 ctx.beginPath();
                 ctx.arc(peelTipX, peelTipY, ts * 0.36, 0, Math.PI * 2);
                 ctx.fill();
+              } else if (cookSpec.stage === 'skillet_baste') {
+                // Melted herb-butter / golden honey-glaze droplet arcs pouring from brass spoon into copper skillet!
+                const panX = offHandPt.x + dirSign * 9;
+                const panY = offHandPt.y - 2;
+                const spoonX = handPt.x + dirSign * 6;
+                const spoonY = handPt.y;
+                const isPour = cookSpec.pose === 'skill_cook_baste_b';
+                for (let d = 0; d < 5; d++) {
+                  const dp = (now / 420 + d * 0.2) % 1;
+                  const dx = spoonX + (panX - spoonX) * dp + Math.sin(d * 2.3) * 2;
+                  const dy = spoonY + (panY - spoonY) * (dp * dp);
+                  ctx.globalAlpha = isPour ? 0.95 - dp * 0.35 : 0.5;
+                  ctx.fillStyle = d % 2 === 0 ? ingCols[2] : ingCols[3];
+                  ctx.fillRect(Math.round(dx), Math.round(dy), pxSz, pxSz);
+                }
+                // Rising butter sizzle pops & warm steam off copper skillet
+                for (let s = 0; s < 4; s++) {
+                  const ph = (now / 650 + s * 0.25) % 1;
+                  const sx = panX + Math.sin(ph * 7 + s * 2) * 6;
+                  const sy = panY - 3 - ph * ts * 0.45;
+                  ctx.globalAlpha = (1 - ph) * 0.85;
+                  ctx.fillStyle = s % 2 === 0 ? cookSpec.steamColor : ingCols[0];
+                  ctx.fillRect(Math.round(sx), Math.round(sy), pxSz, pxSz);
+                }
+                drawCallout(cookSpec.beatCallout, panX, panY - 16 - cookSpec.stageProgress * 7, cookSpec.accentColor, Math.sin(cookSpec.stageProgress * Math.PI) * 1.2);
+              } else if (cookSpec.stage === 'spice_dust') {
+                // High-altitude chef's spice / saffron / lunar-zest waterfall twinkling down from lifted hand!
+                const srcX = handPt.x + dirSign * 3;
+                const srcY = handPt.y + 1;
+                for (let pIdx = 0; pIdx < 9; pIdx++) {
+                  const pp = (now / 520 + pIdx / 9) % 1;
+                  const spread = (pIdx - 4) * 2.2;
+                  const sx = srcX + spread * (0.4 + pp * 0.9) + Math.sin(pp * 8 + pIdx) * 2;
+                  const sy = srcY + pp * ts * 0.62;
+                  ctx.globalAlpha = Math.sin(pp * Math.PI) * 0.95;
+                  ctx.fillStyle = ingCols[pIdx % ingCols.length];
+                  ctx.fillRect(Math.round(sx), Math.round(sy), pxSz, pxSz);
+                }
+                drawCallout(cookSpec.beatCallout, srcX, srcY - 10 - cookSpec.stageProgress * 7, cookSpec.accentColor, Math.sin(cookSpec.stageProgress * Math.PI) * 1.25);
+              } else if (cookSpec.stage === 'cauldron_stir') {
+                // Simmering copper cauldron bubbling broth spheres + swirling circular aroma steam ribbons!
+                const potX = offHandPt.x + dirSign * 10;
+                const potY = offHandPt.y - 3;
+                for (let b = 0; b < 6; b++) {
+                  const bp = (now / 680 + b / 6) % 1;
+                  const swirlX = Math.cos(bp * Math.PI * 2 + b * 1.3) * 7;
+                  const bx = potX + swirlX;
+                  const by = potY - bp * ts * 0.6;
+                  const rad = Math.max(2, Math.round(2 + Math.sin(bp * Math.PI) * 2.5));
+                  ctx.globalAlpha = Math.sin(bp * Math.PI) * 0.92;
+                  ctx.fillStyle = ingCols[b % ingCols.length];
+                  ctx.beginPath();
+                  ctx.arc(bx, by, rad, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.fillStyle = '#ffffff';
+                  ctx.fillRect(Math.round(bx - 1), Math.round(by - 1), 1, 1);
+                }
+                for (let s = 0; s < 4; s++) {
+                  const ph = (now / 900 + s * 0.25) % 1;
+                  const sx = potX + Math.sin(ph * 6 + s * 2) * 8;
+                  const sy = potY - 6 - ph * ts * 0.55;
+                  ctx.globalAlpha = (1 - ph) * 0.78;
+                  ctx.fillStyle = cookSpec.steamColor;
+                  ctx.fillRect(Math.round(sx), Math.round(sy), pxSz + 1, pxSz);
+                }
+                drawCallout(cookSpec.beatCallout, potX, potY - 18 - cookSpec.stageProgress * 8, cookSpec.accentColor, Math.sin(cookSpec.stageProgress * Math.PI) * 1.25);
               } else if (cookSpec.stage === 'flambe_sear') {
-                // Act 3: Dramatic Flambé Flame Plume leaping out of the tossed skillet + savory aroma steam!
+                // Dish-colored Flambé Flame Plume (Classic Orange / Lunar Cyan-Violet Torch / Saffron Wok / Volcanic Magma Geyser!)
                 const panX = handPt.x + dirSign * 10;
                 const panY = handPt.y - 5;
                 const isTossUp = cookSpec.pose === 'skill_cook_b';
-                const plumeH = isTossUp ? ts * 0.52 : ts * 0.26;
+                const isMagma = cookSpec.styleId === 'volcanic_cinderfish' || cookSpec.styleId === 'wok_spice_koi';
+                const plumeH = isTossUp ? ts * (isMagma ? 0.66 : 0.52) : ts * (isMagma ? 0.34 : 0.26);
                 const sway = Math.round(Math.sin(now / 55) * 3);
 
-                ctx.globalAlpha = isTossUp ? 0.95 : 0.72;
-                ctx.fillStyle = '#ef4444';
+                ctx.globalAlpha = isTossUp ? 0.96 : 0.74;
+                ctx.fillStyle = fOut;
                 ctx.fillRect(Math.round(panX - 6), Math.round(panY - plumeH * 0.65), 12, Math.round(plumeH * 0.7));
-                ctx.fillStyle = '#f97316';
+                ctx.fillStyle = fMid;
                 ctx.fillRect(Math.round(panX - 4 + sway * 0.5), Math.round(panY - plumeH * 0.88), 9, Math.round(plumeH * 0.8));
-                ctx.fillStyle = '#fde047';
+                ctx.fillStyle = fIn;
                 ctx.fillRect(Math.round(panX - 2 + sway), Math.round(panY - plumeH), 5, Math.round(plumeH * 0.68));
                 if (isTossUp) {
-                  ctx.fillStyle = '#ffffff';
+                  ctx.fillStyle = fCore;
                   ctx.fillRect(Math.round(panX - 1 + sway), Math.round(panY - plumeH * 0.55), 3, 4);
                 }
 
-                // Golden spice specks & curling savory steam clouds rising high!
+                // Dish-matched spice motes & curling aromatic steam rising high!
                 for (let s = 0; s < 5; s++) {
                   const ph = (now / 760 + s * 0.2) % 1;
                   const sx = panX + Math.sin(ph * 6.5 + s * 2.1) * 7;
                   const sy = panY - plumeH * 0.5 - ph * ts * 0.62;
-                  ctx.globalAlpha = (1 - ph) * 0.85;
-                  ctx.fillStyle = s % 2 === 0 ? '#fef08a' : '#f5f5f4';
+                  ctx.globalAlpha = (1 - ph) * 0.88;
+                  ctx.fillStyle = s % 2 === 0 ? ingCols[s % ingCols.length] : cookSpec.steamColor;
                   ctx.fillRect(Math.round(sx), Math.round(sy), pxSz, pxSz);
                 }
+                if (isTossUp) {
+                  drawCallout(cookSpec.beatCallout, panX, panY - plumeH - 6, cookSpec.accentColor, 0.92);
+                }
               } else {
-                // Act 4: Grand Platter Reveal — orbiting golden 4-point sparkles, aroma ribbons & crisp SERVED! banner!
-                const plateX = (handPt.x + offHandPt.x) * 0.5;
+                // Grand Platter Reveal — displays the ACTUAL cooked dish pixel sprite steaming on the hoisted platter!
+                const plateX = (handPt.x + offHandPt.x) * 0.5 + dirSign * 4;
                 const plateY = Math.min(handPt.y, offHandPt.y) - 6;
                 const sp = cookSpec.stageProgress;
+                const liftBob = Math.sin(sp * Math.PI) * 3;
+
+                // Draw the real item sprite of the exact dish right on the hoisted wooden platter!
+                if (cookSpec.dishId) {
+                  const dishCanvas = getItemSpriteCanvas(cookSpec.dishId);
+                  const dishSz = Math.round(ts * 0.52);
+                  ctx.save();
+                  ctx.imageSmoothingEnabled = false;
+                  ctx.globalAlpha = 1;
+                  ctx.drawImage(
+                    dishCanvas,
+                    Math.round(plateX - dishSz / 2),
+                    Math.round(plateY - dishSz * 0.72 - liftBob),
+                    dishSz,
+                    dishSz
+                  );
+                  ctx.restore();
+                }
+
                 for (let st = 0; st < 4; st++) {
                   const ang = now / 280 + (st * Math.PI) / 2;
-                  const rad = ts * (0.28 + Math.sin(sp * Math.PI) * 0.14);
+                  const rad = ts * (0.3 + Math.sin(sp * Math.PI) * 0.14);
                   const sx = Math.round(plateX + Math.cos(ang) * rad);
-                  const sy = Math.round(plateY - 4 + Math.sin(ang) * rad * 0.55);
+                  const sy = Math.round(plateY - 6 - liftBob + Math.sin(ang) * rad * 0.55);
                   ctx.globalAlpha = 0.72 + 0.28 * Math.sin(now / 90 + st * 1.7);
-                  ctx.fillStyle = st % 2 === 0 ? '#fef08a' : '#ffffff';
+                  ctx.fillStyle = st % 2 === 0 ? cookSpec.accentColor : '#ffffff';
                   ctx.fillRect(sx - 3, sy, 7, 1);
                   ctx.fillRect(sx, sy - 3, 1, 7);
                 }
                 for (let sm = 0; sm < 3; sm++) {
                   const ph = (now / 720 + sm * 0.33) % 1;
                   const sx = plateX + Math.sin(ph * 6 + sm * 2) * 5;
-                  const sy = plateY - 4 - ph * ts * 0.45;
+                  const sy = plateY - 8 - liftBob - ph * ts * 0.45;
                   ctx.globalAlpha = (1 - ph) * 0.78;
-                  ctx.fillStyle = '#fef9c3';
+                  ctx.fillStyle = cookSpec.steamColor;
                   ctx.fillRect(Math.round(sx), Math.round(sy), pxSz, pxSz);
                 }
-                ctx.globalAlpha = Math.min(1, Math.sin(sp * Math.PI) * 1.4);
-                ctx.font = '900 10px "JetBrains Mono", monospace';
-                ctx.textAlign = 'center';
-                const bannerY = Math.round(plateY - 14 - sp * 10);
-                ctx.lineWidth = 3;
-                ctx.strokeStyle = '#2a1205';
-                ctx.strokeText('SERVED!', plateX, bannerY);
-                ctx.fillStyle = '#fef08a';
-                ctx.fillText('SERVED!', plateX, bannerY);
+                drawCallout(
+                  cookSpec.beatCallout,
+                  plateX,
+                  Math.round(plateY - 18 - liftBob - sp * 9),
+                  cookSpec.accentColor,
+                  Math.sin(sp * Math.PI) * 1.4
+                );
               }
             } else if (activeNonFishSkill === 'cooking') {
               // Fallback sizzling aroma steam

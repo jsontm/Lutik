@@ -1,4 +1,5 @@
 import {
+  COOKING_RECIPES,
   FISHING_SPOT_TIERS,
   getFishingToolStyle,
   getZoneBlueprintById,
@@ -19,7 +20,12 @@ import {
   isSkillingPose,
   type CharacterPose
 } from '../characterSprites';
-import { isGrandKitchenNode, resolveCookingSpectacle } from '../cookingSpectacle';
+import {
+  DISH_SPECTACLE_PROFILES,
+  getDishSpectacleProfile,
+  isGrandKitchenNode,
+  resolveCookingSpectacle
+} from '../cookingSpectacle';
 import {
   computeAutoReelDurationMs,
   computeDynamicReelFeel,
@@ -418,7 +424,17 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     const propPoses: CharacterPose[] = [
       'skill_cook_chop_up',
       'skill_cook_chop_down',
+      'skill_cook_slice_a',
+      'skill_cook_slice_b',
+      'skill_cook_bellows_a',
+      'skill_cook_bellows_b',
       'skill_cook_oven_stoke',
+      'skill_cook_baste_a',
+      'skill_cook_baste_b',
+      'skill_cook_spice_a',
+      'skill_cook_spice_b',
+      'skill_cook_stew_a',
+      'skill_cook_stew_b',
       'skill_cook_a',
       'skill_cook_b',
       'skill_cook_serve',
@@ -459,6 +475,14 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     expect(getSkillingHandAnchor('skill_cook_chop_down').mainHy).toBeGreaterThan(
       getSkillingHandAnchor('skill_cook_chop_up').mainHy
     );
+    // Sashimi slice B sweeps forward well ahead of slice A windup
+    expect(getSkillingHandAnchor('skill_cook_slice_b').mainHx).toBeGreaterThan(
+      getSkillingHandAnchor('skill_cook_slice_a').mainHx
+    );
+    // Basting lift B raises spoon noticeably above pan dip A
+    expect(getSkillingHandAnchor('skill_cook_baste_b').mainHy).toBeLessThan(
+      getSkillingHandAnchor('skill_cook_baste_a').mainHy
+    );
     // Forage snip lifts offhand herb sprig higher than kneel poise; rune pulse surges palms forward/higher
     expect(getSkillingHandAnchor('skill_forage_snip').offHy).toBeLessThan(
       getSkillingHandAnchor('skill_forage_kneel').offHy
@@ -468,44 +492,79 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     );
   });
 
-  it('choreographs the 4-Act Cooking Spectacle across prep chop, brick oven fire, flambé sear, and platter reveal', () => {
+  it('gives every single cooking recipe its own unique dish choreography plus future farm-animal & bakery category inference', () => {
     const start = 10000;
     const until = 14400; // 4.4s spectacle
 
-    // Act 1: Prep & Chop at oak butcher counter (-X offset)
-    const chopUp = resolveCookingSpectacle(start + 40, start, until, 'Cooking Grilled Silver Perch');
-    const chopDown = resolveCookingSpectacle(start + 210, start, until, 'Cooking Grilled Silver Perch');
-    expect(chopUp.stage).toBe('prep_chop');
-    expect(chopUp.pose).toBe('skill_cook_chop_up');
-    expect(chopUp.stationOffsetX).toBeLessThan(0);
-    expect(chopUp.pillText).toContain('Prepping & chopping Grilled Silver Perch');
-    expect(chopDown.stage).toBe('prep_chop');
-    expect(chopDown.pose).toBe('skill_cook_chop_down');
+    // 1. Every single dish in COOKING_RECIPES has a dedicated, distinct styleId!
+    const styleIds = new Set<string>();
+    for (const rec of COOKING_RECIPES) {
+      const profile = DISH_SPECTACLE_PROFILES[rec.outputTemplateId];
+      expect(profile, `Missing dedicated spectacle profile for ${rec.outputTemplateId}`).toBeDefined();
+      styleIds.add(profile.styleId);
+      expect(profile.acts.length).toBeGreaterThanOrEqual(4);
+      expect(profile.acts[profile.acts.length - 1].stage).toBe('serve_reveal');
+    }
+    expect(styleIds.size).toBe(COOKING_RECIPES.length);
 
-    // Act 2: Firing up the brick oven (shifts smoothly toward +X brick hearth!)
-    const oven = resolveCookingSpectacle(start + 2050, start, until, 'Cooking Grilled Silver Perch');
-    expect(oven.stage).toBe('oven_fire');
-    expect(oven.pose).toBe('skill_cook_oven_stoke');
-    expect(oven.stationOffsetX).toBeGreaterThan(0);
-    expect(oven.beatCallout).toBe('FWOOSH!');
-    expect(oven.pillText).toContain('brick oven');
+    // 2. Spot-check dramatically different dishes to prove animations & tools genuinely change per dish!
+    // Grilled Silver Perch: Cleaver -> Brick Oven -> Grill Flip -> Platter
+    const perchOven = resolveCookingSpectacle(start + 2000, start, until, 'Cooking Grilled Silver Perch', 'grilled_perch');
+    expect(perchOven.stage).toBe('oven_fire');
+    expect(perchOven.pose).toBe('skill_cook_oven_stoke');
+    expect(perchOven.beatCallout).toBe('FWOOSH!');
 
-    // Act 3: Flambé Skillet Sear & Toss alternating skill_cook_a / skill_cook_b
-    const searA = resolveCookingSpectacle(start + 2550, start, until, 'Cooking Grilled Silver Perch');
-    const searB = resolveCookingSpectacle(start + 2800, start, until, 'Cooking Grilled Silver Perch');
-    expect(searA.stage).toBe('flambe_sear');
-    expect(searA.pose).toBe('skill_cook_a');
-    expect(searB.pose).toBe('skill_cook_b');
-    expect(searA.pillText).toContain('Flambé searing Grilled Silver Perch');
+    // Seared Brook Trout: Herb Mince -> Copper Skillet Butter-Basting!
+    const troutBaste = resolveCookingSpectacle(start + 1900, start, until, 'Cooking Seared Brook Trout', 'seared_trout');
+    expect(troutBaste.stage).toBe('skillet_baste');
+    expect(['skill_cook_baste_a', 'skill_cook_baste_b']).toContain(troutBaste.pose);
+    expect(troutBaste.badgeLabel).toBe('Baste');
 
-    // Act 4: Grand Platter Reveal
-    const serve = resolveCookingSpectacle(start + 4100, start, until, 'Cooking Grilled Silver Perch');
-    expect(serve.stage).toBe('serve_reveal');
-    expect(serve.pose).toBe('skill_cook_serve');
-    expect(serve.beatCallout).toBe('SERVED!');
-    expect(serve.pillText).toContain('Plating Grilled Silver Perch');
+    // Smoked River Bass: Fillet Scoring -> Leather Hearth Bellows Smoke-Out!
+    const bassSlice = resolveCookingSpectacle(start + 300, start, until, 'Cooking Smoked River Bass', 'smoked_bass');
+    const bassSmoke = resolveCookingSpectacle(start + 1900, start, until, 'Cooking Smoked River Bass', 'smoked_bass');
+    expect(bassSlice.stage).toBe('prep_slice');
+    expect(bassSmoke.stage).toBe('hearth_smoke');
+    expect(['skill_cook_bellows_a', 'skill_cook_bellows_b']).toContain(bassSmoke.pose);
 
-    // Grand Kitchens vs compact Field Kitchens (keeps Alpine/Camp stations clear of adjacent NPCs!)
+    // Moonfin Fillet: Sashimi Slicing -> Lunar Citrus Zest -> Cyan-Violet Torch Sear!
+    const moonSlice = resolveCookingSpectacle(start + 400, start, until, 'Cooking Moonfin Fillet', 'moonfin_fillet');
+    const moonSpice = resolveCookingSpectacle(start + 2100, start, until, 'Cooking Moonfin Fillet', 'moonfin_fillet');
+    const moonTorch = resolveCookingSpectacle(start + 3200, start, until, 'Cooking Moonfin Fillet', 'moonfin_fillet');
+    expect(moonSlice.stage).toBe('prep_slice');
+    expect(moonSpice.stage).toBe('spice_dust');
+    expect(moonTorch.stage).toBe('flambe_sear');
+    expect(moonTorch.flameColors[1]).toBe('#38bdf8'); // lunar cyan torch flame!
+
+    // Spiced Oasis Koi: Chili Dice -> High-Altitude Saffron Rain -> Blazing Wok Flambé!
+    const koiSpice = resolveCookingSpectacle(start + 1700, start, until, 'Cooking Spiced Oasis Koi', 'spiced_oasis_koi');
+    expect(koiSpice.stage).toBe('spice_dust');
+    expect(['skill_cook_spice_a', 'skill_cook_spice_b']).toContain(koiSpice.pose);
+
+    // Starlight Salmon Stew: Root Chop -> Hearth Kindle -> Copper Cauldron Ladle-Stir!
+    const stewStir = resolveCookingSpectacle(start + 2900, start, until, 'Cooking Starlight Salmon Stew', 'starlight_salmon_stew');
+    expect(stewStir.stage).toBe('cauldron_stir');
+    expect(['skill_cook_stew_a', 'skill_cook_stew_b']).toContain(stewStir.pose);
+    expect(stewStir.badgeLabel).toBe('Cauldron');
+
+    // Cinderfish Feast: Volcanic Bellows -> Caldera INFERNO! -> Magma Flambé -> LEGENDARY!
+    const cinderBellows = resolveCookingSpectacle(start + 500, start, until, 'Cooking Cinderfish Feast', 'cinderfish_feast');
+    const cinderInferno = resolveCookingSpectacle(start + 2000, start, until, 'Cooking Cinderfish Feast', 'cinderfish_feast');
+    const cinderServe = resolveCookingSpectacle(start + 4100, start, until, 'Cooking Cinderfish Feast', 'cinderfish_feast');
+    expect(cinderBellows.stage).toBe('hearth_smoke');
+    expect(cinderInferno.stage).toBe('oven_fire');
+    expect(cinderInferno.beatCallout).toBe('INFERNO!');
+    expect(cinderServe.beatCallout).toBe('LEGENDARY!');
+    expect(cinderServe.dishId).toBe('cinderfish_feast');
+
+    // 3. Future-proof category inference for farm animals, stews, smoked meats, and bakery dishes!
+    expect(getDishSpectacleProfile('roast_chicken', 'Roast Chicken').styleId).toBe('butcher_roast');
+    expect(getDishSpectacleProfile('ribeye_steak', 'Ribeye Steak').styleId).toBe('butcher_roast');
+    expect(getDishSpectacleProfile('mutton_stew', 'Hearty Mutton Stew').styleId).toBe('farm_stew');
+    expect(getDishSpectacleProfile('smoked_ham', 'Smoked Farm Ham').styleId).toBe('smoked_meat');
+    expect(getDishSpectacleProfile('berry_pie', 'Wild Berry Pie').styleId).toBe('hearth_bake');
+
+    // 4. Grand Kitchens vs compact Field Kitchens (keeps Alpine/Camp stations clear of adjacent NPCs!)
     expect(isGrandKitchenNode('campfire_valenhold')).toBe(true);
     expect(isGrandKitchenNode('campfire_whisperwood')).toBe(true);
     expect(isGrandKitchenNode('campfire_mirrorlake')).toBe(true);

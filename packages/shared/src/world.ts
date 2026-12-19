@@ -18145,6 +18145,7 @@ export class GameWorld {
         skillAnimStartedAt: sp.state.skillAnimStartedAt,
         skillAnimUntil: sp.state.skillAnimUntil,
         skillAnimVariant: sp.state.skillAnimVariant ?? null,
+        skillActivityIcon: sp.state.skillActivityIcon ?? null,
         combatFeelMode: sp.state.combatFeel?.mode,
         combatAction:
           sp.state.combatAction && nowMs < sp.state.combatAction.endsAt ? sp.state.combatAction : null

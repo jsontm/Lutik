@@ -67,7 +67,17 @@ export type CharacterPose =
   | 'skill_mine_strike'
   | 'skill_cook_chop_up'
   | 'skill_cook_chop_down'
+  | 'skill_cook_slice_a'
+  | 'skill_cook_slice_b'
+  | 'skill_cook_bellows_a'
+  | 'skill_cook_bellows_b'
   | 'skill_cook_oven_stoke'
+  | 'skill_cook_baste_a'
+  | 'skill_cook_baste_b'
+  | 'skill_cook_spice_a'
+  | 'skill_cook_spice_b'
+  | 'skill_cook_stew_a'
+  | 'skill_cook_stew_b'
   | 'skill_cook_a'
   | 'skill_cook_b'
   | 'skill_cook_serve'
@@ -88,15 +98,10 @@ export function isSkillingPose(pose: CharacterPose): boolean {
   return pose.startsWith('skill_');
 }
 
-/** True for skilling poses where the hero holds a dedicated craft/harvest prop (skillet, cleaver, oven peel, platter, hammer, shears, ladle, runes) instead of their combat weapon. */
+/** True for skilling poses where the hero holds a dedicated craft/harvest prop (skillet, cleaver, fillet knife, bellows, basting spoon, spice mortar, cauldron ladle, oven peel, platter, hammer, shears, runes) instead of their combat weapon. */
 export function isPropSkillingPose(pose: CharacterPose): boolean {
   return (
-    pose === 'skill_cook_chop_up' ||
-    pose === 'skill_cook_chop_down' ||
-    pose === 'skill_cook_oven_stoke' ||
-    pose === 'skill_cook_a' ||
-    pose === 'skill_cook_b' ||
-    pose === 'skill_cook_serve' ||
+    pose.startsWith('skill_cook_') ||
     pose === 'skill_smith_raise' ||
     pose === 'skill_smith_strike' ||
     pose === 'skill_forage_kneel' ||
@@ -141,9 +146,39 @@ export function getSkillingHandAnchor(pose: CharacterPose): SkillingHandAnchor {
     case 'skill_cook_chop_down':
       // Crisp downward cleaver chop slamming right onto cutting board
       return { mainHx: shFX + 7, mainHy: shY + 4, offHx: shFX + 2, offHy: shY + 4 };
+    case 'skill_cook_slice_a':
+      // Sleek curved sashimi / carving blade drawn high-back for precision horizontal fillet glide!
+      return { mainHx: shFX + 3, mainHy: shY - 4, offHx: shFX + 2, offHy: shY + 4 };
+    case 'skill_cook_slice_b':
+      // Razor-smooth forward slicing glide sweeping cleanly across the fillet!
+      return { mainHx: shFX + 9, mainHy: shY + 2, offHx: shFX + 1, offHy: shY + 4 };
+    case 'skill_cook_bellows_a':
+      // Wide-open wooden & leather hearth bellows held ready to pump air into brick firebox!
+      return { mainHx: shFX + 6, mainHy: shY - 2, offHx: shFX + 4, offHy: shY + 5 };
+    case 'skill_cook_bellows_b':
+      // Snapping hearth bellows shut — blasting glowing air into the smoking hearth!
+      return { mainHx: shFX + 7, mainHy: shY + 1, offHx: shFX + 5, offHy: shY + 2 };
     case 'skill_cook_oven_stoke':
       // Two-handed wooden baker's oven peel thrusting forward into roaring brick hearth oven
       return { mainHx: shFX + 8, mainHy: shY + 1, offHx: shFX + 2, offHy: shY + 2 };
+    case 'skill_cook_baste_a':
+      // Dipping brass basting spoon into melted butter/glaze inside cradled copper skillet
+      return { mainHx: shFX + 6, mainHy: shY + 3, offHx: shFX + 2, offHy: shY + 4 };
+    case 'skill_cook_baste_b':
+      // Lifting basting spoon high to drizzle shimmering herb-butter / golden glaze over pan!
+      return { mainHx: shFX + 7, mainHy: shY - 4, offHx: shFX + 2, offHy: shY + 4 };
+    case 'skill_cook_spice_a':
+      // Dramatic high-hand chef's spice flourish lifted above dish while offhand holds mortar bowl!
+      return { mainHx: shFX + 6, mainHy: shY - 7, offHx: shFX + 1, offHy: shY + 3 };
+    case 'skill_cook_spice_b':
+      // Flicking wrist downward to rain aromatic saffron, herbs & citrus zest across the dish!
+      return { mainHx: shFX + 8, mainHy: shY - 3, offHx: shFX + 2, offHy: shY + 3 };
+    case 'skill_cook_stew_a':
+      // Sweeping long wooden stirring ladle deep across simmering copper stew cauldron!
+      return { mainHx: shFX + 8, mainHy: shY + 2, offHx: shFX + 2, offHy: shY + 3 };
+    case 'skill_cook_stew_b':
+      // Swirling cauldron ladle back and lifting a steaming taste spoon high!
+      return { mainHx: shFX + 5, mainHy: shY - 3, offHx: shFX + 1, offHy: shY + 3 };
     case 'skill_cook_a':
       // Searing iron skillet held steady over roaring hearth heat
       return { mainHx: shFX + 7, mainHy: shY + 3, offHx: cx + 2, offHy: shY + 5 };
@@ -1352,6 +1387,82 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         weaponAngleDeg: 22,
         weaponGlint: true
       };
+    case 'skill_cook_slice_a':
+      return {
+        dip: 1,
+        shiftX: 0,
+        twist: -1,
+        capeFlare: 1,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -38,
+        weaponGlint: false
+      };
+    case 'skill_cook_slice_b':
+      return {
+        dip: 2,
+        shiftX: 3,
+        twist: 3,
+        capeFlare: 2,
+        isAttackPose: false,
+        isWideLunge: true,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 10,
+        weaponGlint: true
+      };
+    case 'skill_cook_bellows_a':
+      return {
+        dip: 1,
+        shiftX: 1,
+        twist: 0,
+        capeFlare: 1,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 0,
+        weaponGlint: false
+      };
+    case 'skill_cook_bellows_b':
+      return {
+        dip: 3,
+        shiftX: 3,
+        twist: 2,
+        capeFlare: 3,
+        isAttackPose: false,
+        isWideLunge: true,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 0,
+        weaponGlint: true
+      };
     case 'skill_cook_oven_stoke':
       return {
         dip: 2,
@@ -1369,6 +1480,120 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         armBehind: false,
         shieldPos: 'back',
         weaponAngleDeg: 0,
+        weaponGlint: true
+      };
+    case 'skill_cook_baste_a':
+      return {
+        dip: 2,
+        shiftX: 1,
+        twist: 1,
+        capeFlare: 0,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: true,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 12,
+        weaponGlint: false
+      };
+    case 'skill_cook_baste_b':
+      return {
+        dip: 0,
+        shiftX: 2,
+        twist: 1,
+        capeFlare: 1,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -32,
+        weaponGlint: true
+      };
+    case 'skill_cook_spice_a':
+      return {
+        dip: -1,
+        shiftX: 1,
+        twist: 1,
+        capeFlare: 2,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -50,
+        weaponGlint: false
+      };
+    case 'skill_cook_spice_b':
+      return {
+        dip: 1,
+        shiftX: 2,
+        twist: 2,
+        capeFlare: 2,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -10,
+        weaponGlint: true
+      };
+    case 'skill_cook_stew_a':
+      return {
+        dip: 2,
+        shiftX: 2,
+        twist: 2,
+        capeFlare: 1,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: true,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 0,
+        weaponGlint: false
+      };
+    case 'skill_cook_stew_b':
+      return {
+        dip: 0,
+        shiftX: 0,
+        twist: -1,
+        capeFlare: 1,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -28,
         weaponGlint: true
       };
     case 'skill_cook_a':
@@ -4620,6 +4845,56 @@ function drawSkillingProp(
     return;
   }
 
+  if (pose === 'skill_cook_slice_a' || pose === 'skill_cook_slice_b') {
+    // Offhand bracing fillet/roast cleanly on cutting board
+    px(ctx, offHx, offHy - 1, '#64748b', 6, 2);
+    px(ctx, offHx + 1, offHy - 1, '#e0f2fe', 4, 1);
+    // Sleek long curved sashimi / carving knife (black lacquered hilt + gleaming razor blade!)
+    if (pose === 'skill_cook_slice_a') {
+      px(ctx, hx - 2, hy - 1, '#1e293b', 4, 2);
+      px(ctx, hx + 1, hy - 1, '#eab308', 1, 2); // brass bolster
+      pxLine(ctx, hx + 2, hy - 1, hx + 11, hy - 5, '#94a3b8');
+      pxLine(ctx, hx + 2, hy - 2, hx + 10, hy - 6, '#f8fafc');
+    } else {
+      // Razor horizontal carving glide with crisp cyan-white crescent slash!
+      px(ctx, hx - 2, hy - 1, '#1e293b', 4, 2);
+      px(ctx, hx + 1, hy - 1, '#eab308', 1, 2);
+      px(ctx, hx + 2, hy - 1, '#cbd5e1', 10, 2);
+      px(ctx, hx + 3, hy - 1, '#ffffff', 8, 1);
+      px(ctx, hx - 1, hy - 4, '#38bdf8', 7, 1);
+      px(ctx, hx + 4, hy - 3, '#e0f2fe', 7, 1);
+    }
+    return;
+  }
+
+  if (pose === 'skill_cook_bellows_a' || pose === 'skill_cook_bellows_b') {
+    const open = pose === 'skill_cook_bellows_a';
+    // Two-handed medieval oak & pleated crimson-leather hearth bellows + gleaming brass nozzle!
+    if (open) {
+      // Wide-open wooden paddles & expanded pleated leather chamber
+      pxLine(ctx, hx - 1, hy, hx + 8, hy + 2, '#6b401b');
+      pxLine(ctx, hx - 1, hy - 1, hx + 7, hy + 1, '#a46a35');
+      pxLine(ctx, offHx - 1, offHy, hx + 8, hy + 4, '#543218');
+      px(ctx, hx + 1, hy + 1, '#7f1d1d', 6, 4);
+      px(ctx, hx + 2, hy + 1, '#b91c1c', 4, 2);
+      px(ctx, hx + 4, hy + 2, '#450a0a', 1, 3);
+      // Tapered brass nozzle tip
+      px(ctx, hx + 8, hy + 2, '#ca8a04', 4, 2);
+      px(ctx, hx + 9, hy + 2, '#fef08a', 2, 1);
+    } else {
+      // Snapped shut — compact squeezed leather + crisp air-jet puff blasting from brass nozzle!
+      px(ctx, hx - 1, hy - 1, '#8a5628', 9, 3);
+      px(ctx, hx, hy - 1, '#c99254', 7, 1);
+      px(ctx, hx + 1, hy, '#991b1b', 6, 2);
+      px(ctx, hx + 8, hy, '#ca8a04', 4, 2);
+      px(ctx, hx + 9, hy, '#fef08a', 2, 1);
+      // Air-blast gust pixels shooting out of nozzle
+      px(ctx, hx + 12, hy - 1, '#e2e8f0', 2, 1);
+      px(ctx, hx + 13, hy + 1, '#fde047', 2, 1);
+    }
+    return;
+  }
+
   if (pose === 'skill_cook_oven_stoke') {
     // Long carved oak baker's oven peel thrusting straight into the glowing brick hearth!
     pxLine(ctx, offHx - 1, offHy, hx + 8, hy - 1, '#6b401b');
@@ -4629,6 +4904,73 @@ function drawSkillingProp(
     px(ctx, hx + 7, hy - 2, '#c99254', 6, 1);
     px(ctx, hx + 8, hy - 4, '#ea580c', 5, 2);
     px(ctx, hx + 9, hy - 4, '#fde047', 3, 1);
+    return;
+  }
+
+  if (pose === 'skill_cook_baste_a' || pose === 'skill_cook_baste_b') {
+    // Offhand cradling a gleaming hammered copper skillet with seared cut sizzling inside!
+    px(ctx, offHx - 1, offHy - 1, '#7c2d12', 5, 2);
+    px(ctx, offHx + 3, offHy - 2, '#9a3412', 9, 4);
+    px(ctx, offHx + 4, offHy - 1, '#ea580c', 7, 2);
+    px(ctx, offHx + 5, offHy - 3, '#f59e0b', 5, 2);
+    px(ctx, offHx + 6, offHy - 3, '#fef08a', 3, 1);
+    // Main hand brass basting spoon dipping or high-arc drizzling melted butter/glaze!
+    if (pose === 'skill_cook_baste_a') {
+      pxLine(ctx, hx - 1, hy - 1, offHx + 7, offHy - 2, '#ca8a04');
+      px(ctx, offHx + 6, offHy - 3, '#fde047', 3, 2);
+    } else {
+      pxLine(ctx, hx - 1, hy - 1, hx + 5, hy + 2, '#ca8a04');
+      px(ctx, hx + 4, hy + 1, '#eab308', 3, 2);
+      // Shimmering golden butter/glaze stream pouring down into copper pan!
+      px(ctx, hx + 5, hy + 3, '#fef08a', 1, 2);
+      px(ctx, hx + 6, hy + 5, '#fde047', 1, 2);
+    }
+    return;
+  }
+
+  if (pose === 'skill_cook_spice_a' || pose === 'skill_cook_spice_b') {
+    // Offhand holding carved stone spice mortar brimming with vibrant crimson & saffron spices
+    px(ctx, offHx - 1, offHy - 2, '#57534e', 7, 4);
+    px(ctx, offHx, offHy - 2, '#a8a29e', 5, 2);
+    px(ctx, offHx + 1, offHy - 3, '#ef4444', 2, 1);
+    px(ctx, offHx + 3, offHy - 3, '#facc15', 2, 1);
+    // Main hand brass spice tin / chef's high-altitude pinch flourish!
+    if (pose === 'skill_cook_spice_a') {
+      px(ctx, hx - 1, hy - 3, '#ca8a04', 4, 4);
+      px(ctx, hx, hy - 3, '#fef08a', 2, 2);
+    } else {
+      px(ctx, hx - 1, hy - 2, '#ca8a04', 4, 3);
+      px(ctx, hx, hy - 2, '#fef08a', 2, 1);
+      // Sparkling spice grains raining downward from hand!
+      px(ctx, hx + 1, hy + 2, '#ef4444', 1, 1);
+      px(ctx, hx + 3, hy + 3, '#facc15', 1, 1);
+      px(ctx, hx, hy + 4, '#22c55e', 1, 1);
+      px(ctx, hx + 2, hy + 5, '#fb923c', 1, 1);
+    }
+    return;
+  }
+
+  if (pose === 'skill_cook_stew_a' || pose === 'skill_cook_stew_b') {
+    // Riveted copper stew cauldron brimming with rich bubbling broth in front of hero!
+    const potX = offHx + 2;
+    const potY = offHy - 1;
+    px(ctx, potX, potY, '#7c2d12', 10, 6);
+    px(ctx, potX + 1, potY + 1, '#c2410c', 8, 4);
+    px(ctx, potX + 2, potY + 1, '#fb923c', 3, 2); // copper highlight
+    px(ctx, potX - 1, potY, '#475569', 12, 1); // iron rim
+    px(ctx, potX + 1, potY - 1, '#c084fc', 8, 2); // bubbling stew surface
+    px(ctx, potX + 3, potY - 1, '#fde047', 2, 1);
+    // Long carved oak stirring ladle sweeping through pot or lifted high to taste!
+    if (pose === 'skill_cook_stew_a') {
+      pxLine(ctx, hx - 2, hy - 1, potX + 7, potY, '#6b401b');
+      pxLine(ctx, hx - 2, hy - 2, potX + 6, potY - 1, '#a46a35');
+      px(ctx, potX + 6, potY - 1, '#fde047', 2, 1);
+    } else {
+      pxLine(ctx, hx - 1, hy, hx + 6, hy - 4, '#6b401b');
+      pxLine(ctx, hx - 1, hy - 1, hx + 5, hy - 5, '#a46a35');
+      px(ctx, hx + 5, hy - 5, '#8a5628', 4, 2); // lifted tasting ladle cup
+      px(ctx, hx + 6, hy - 6, '#e9d5ff', 2, 1); // steaming broth drop
+    }
     return;
   }
 
@@ -5300,7 +5642,7 @@ export function getFullCharacterSprite(
     pose === 'sheath_reach' ||
     isPropSkilling ||
     (!isFishing && !isSkilling && weaponsSheathed && !pm.isAttackPose && pose !== 'block' && !effAiming);
-  const key = `v23|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v24|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 
@@ -5335,12 +5677,7 @@ export function getFullCharacterSprite(
       pose === 'fish_bag_stow' ||
       pose === 'skill_chop_hit' ||
       pose === 'skill_mine_strike' ||
-      pose === 'skill_cook_chop_up' ||
-      pose === 'skill_cook_chop_down' ||
-      pose === 'skill_cook_oven_stoke' ||
-      pose === 'skill_cook_a' ||
-      pose === 'skill_cook_b' ||
-      pose === 'skill_cook_serve' ||
+      pose.startsWith('skill_cook_') ||
       pose === 'skill_smith_raise' ||
       pose === 'skill_smith_strike' ||
       pose === 'skill_forage_kneel' ||
@@ -5513,7 +5850,7 @@ export function getCharacterSprite(
   const eq = equipped ?? getShowcaseAppearance(classId);
   const effAimDeg: number | null = aimDeg !== null && !isNonDirectionalSpecialPose(pose) ? aimDeg : null;
   const effAiming = effAimDeg !== null ? isAimingWeapon : false;
-  const key = `v17c|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${weaponsSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v18c|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${weaponsSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterPortraitCache.get(key);
   if (cached) return cached;
 

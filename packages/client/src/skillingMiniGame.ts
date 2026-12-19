@@ -416,17 +416,14 @@ export class SkillingMiniGameController {
           serverNow,
           player.skillAnimStartedAt,
           player.skillAnimUntil,
-          player.skillActivityLabel
+          player.skillActivityLabel,
+          player.skillActivityIcon
         )
       : null;
 
     if (this.wcToolBadge) {
       this.wcToolBadge.textContent = isCooking
-        ? cookSpec?.stage === 'oven_fire'
-          ? 'Hearth'
-          : cookSpec?.stage === 'serve_reveal'
-            ? 'Plating'
-            : 'Kitchen'
+        ? cookSpec?.badgeLabel ?? 'Kitchen'
         : isSmithing
           ? 'Smithing'
           : isHerblore
@@ -438,7 +435,13 @@ export class SkillingMiniGameController {
       this.wcTitle.classList.remove('is-glance');
       this.wcTitle.classList.toggle(
         'is-heavy',
-        Boolean(cookSpec && (cookSpec.stage === 'oven_fire' || cookSpec.stage === 'serve_reveal'))
+        Boolean(
+          cookSpec &&
+            (cookSpec.stage === 'oven_fire' ||
+              cookSpec.stage === 'flambe_sear' ||
+              cookSpec.stage === 'hearth_smoke' ||
+              cookSpec.stage === 'serve_reveal')
+        )
       );
     }
     if (this.wcHpText) {

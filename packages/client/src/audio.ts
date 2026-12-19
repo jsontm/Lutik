@@ -806,6 +806,42 @@ class RetroAudio {
     this.beepAt(1568, 0.16, 'sine', 0.045, 1976, 0.07, spatial);
   }
 
+  playCookSlice(spatial?: SpatialCoords): void {
+    if (!this.canPlay('cook_slice', 110)) return;
+    // Razor-sleek sashimi / carving fillet knife 'shing!' glide
+    this.noiseBurstAt(0.065, 'highpass', 4200, 1.8, 0.052, 0, spatial, 7200);
+    this.beepAt(this.jitter(1480), 0.055, 'triangle', 0.036, 2320, 0.005, spatial);
+  }
+
+  playCookBellows(spatial?: SpatialCoords): void {
+    if (!this.canPlay('cook_bellows', 190)) return;
+    // Breathy leather hearth bellows 'huff-whoosh!' fanning glowing embers
+    this.noiseBurstAt(0.22, 'bandpass', 680, 1.15, 0.085, 0, spatial, 310);
+    this.beepAt(this.jitter(175), 0.14, 'triangle', 0.035, 118, 0.01, spatial);
+  }
+
+  playCookBaste(spatial?: SpatialCoords): void {
+    if (!this.canPlay('cook_baste', 150)) return;
+    // Wet butter/honey glaze spooning 'tsss-pop!' over a hot skillet
+    this.noiseBurstAt(0.14, 'bandpass', 2500, 1.5, 0.062, 0, spatial, 1450);
+    this.beepAt(this.jitter(520), 0.048, 'sine', 0.04, 780, 0.025, spatial);
+  }
+
+  playCookSpice(spatial?: SpatialCoords): void {
+    if (!this.canPlay('cook_spice', 120)) return;
+    // Crisp spice shaker & mortar scatter 'chk-chk!'
+    this.noiseBurstAt(0.042, 'highpass', 5200, 2.2, 0.055, 0, spatial, 6800);
+    this.noiseBurstAt(0.036, 'highpass', 4800, 2.0, 0.04, 0.045, spatial, 6400);
+  }
+
+  playCookStew(spatial?: SpatialCoords): void {
+    if (!this.canPlay('cook_stew', 180)) return;
+    // Cozy simmering cauldron ladle stir & bubbling 'bloop-bloop!'
+    this.beepAt(this.jitter(310), 0.065, 'sine', 0.058, 560, 0, spatial);
+    this.beepAt(this.jitter(420), 0.06, 'sine', 0.045, 740, 0.075, spatial);
+    this.noiseBurstAt(0.09, 'bandpass', 900, 1.1, 0.026, 0.02, spatial, 600);
+  }
+
   playQuestAccept(): void {
     this.beepAt(440, 0.08, 'triangle', 0.06, undefined, 0);
     this.beepAt(554, 0.09, 'triangle', 0.06, undefined, 0.075);

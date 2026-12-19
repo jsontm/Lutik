@@ -906,6 +906,7 @@ export interface PublicPlayer {
   skillAnimStartedAt?: number;
   skillAnimUntil?: number;
   skillAnimVariant?: SkillAnimVariant | null;
+  skillActivityIcon?: string | null;
   combatFeelMode?: CombatFeelMode;
   combatAction?: ActiveCombatAction | null;
 }
