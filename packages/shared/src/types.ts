@@ -708,6 +708,10 @@ export interface PlayerState {
   skillAnimUntil?: number;
   /** Specific visual choreography variant for the active skilling action */
   skillAnimVariant?: SkillAnimVariant | null;
+  /** Human-readable status text for the slim bottom crafting pill (e.g. "Forging Bronze Bar") */
+  skillActivityLabel?: string | null;
+  /** Item template icon shown on the slim bottom crafting pill */
+  skillActivityIcon?: string | null;
   /** Per-player Combat Feel mode & tuning preferences (Classic vs. Weighty Slice 1) */
   combatFeel?: CombatFeelTuning;
   /** Currently active choreographed combat action (drives synced movement lock & multi-frame animations) */
@@ -1058,7 +1062,7 @@ export interface FishingSessionInfo {
 
 export interface WoodcuttingSessionInfo {
   nodeId: string;
-  mode?: 'woodcutting' | 'mining';
+  mode?: 'woodcutting' | 'mining' | 'herblore' | 'runecrafting';
   treeName: string;
   logTemplateId: string;
   toolTemplateId?: string;
@@ -1067,6 +1071,8 @@ export interface WoodcuttingSessionInfo {
   axeTier: number;
   woodcuttingLevel: number;
   chopIntervalMs: number;
+  lastActionText?: string;
+  lastHitOutcome?: 'glance' | 'hit' | 'heavy';
 }
 
 export interface ObeliskState {

@@ -1223,6 +1223,7 @@ export function renderCooking(container: HTMLElement, ctx: ModalContext): void {
     btn.addEventListener('click', () => {
       const [recipeId, countStr] = btn.dataset.cook!.split(':');
       ctx.send({ type: 'cook_recipe', recipeId, count: Number(countStr) || 1 });
+      ctx.onClose();
     });
   });
 
@@ -1351,6 +1352,7 @@ export function renderSmithing(container: HTMLElement, ctx: ModalContext): void 
     btn.addEventListener('click', () => {
       const [recipeId, countStr] = btn.dataset.smith!.split(':');
       ctx.send({ type: 'smith_recipe', recipeId, count: Number(countStr) || 1 });
+      ctx.onClose();
     });
   });
 }
@@ -1457,6 +1459,7 @@ export function renderHerblore(container: HTMLElement, ctx: ModalContext): void 
     btn.addEventListener('click', () => {
       const [recipeId, countStr] = btn.dataset.brew!.split(':');
       ctx.send({ type: 'brew_elixir', recipeId, count: Number(countStr) || 1 });
+      ctx.onClose();
     });
   });
 
@@ -1576,6 +1579,7 @@ export function renderRunecrafting(container: HTMLElement, ctx: ModalContext): v
     btn.addEventListener('click', () => {
       const [recipeId, countStr] = btn.dataset.craftRune!.split(':');
       ctx.send({ type: 'craft_rune', recipeId, count: Number(countStr) || 1 });
+      ctx.onClose();
     });
   });
 

@@ -4238,7 +4238,36 @@ network.subscribe((msg: ServerMessage) => {
             }
           }
         } else if (e.kind === 'chop') {
-          audio.playChop(e.text?.includes('CRIT') ?? false, spatial);
+          const txt = (e.text ?? '').toUpperCase();
+          const isHeavy = txt.includes('CRIT') || txt.includes('2×');
+          const isHerb =
+            txt.includes('SNIP') ||
+            txt.includes('CLIP') ||
+            txt.includes('PLUCK') ||
+            txt.includes('ROOT') ||
+            txt.includes('TUG') ||
+            txt.includes('STEM') ||
+            txt.includes('RUSTLE');
+          const isRune =
+            txt.includes('SIPHON') ||
+            txt.includes('DRAW') ||
+            txt.includes('PULSE') ||
+            txt.includes('SURGE') ||
+            txt.includes('HUM') ||
+            txt.includes('RESIST') ||
+            txt.includes('STATIC');
+          const isRockGlance =
+            txt.includes('TINK') || txt.includes('HARD ROCK') || (txt.includes('GLANCE') && e.color === '#94a3b8');
+          const isWoodGlance = txt.includes('THUD') || txt.includes('KNOT') || (txt.includes('GLANCE') && e.color !== '#94a3b8');
+          if (isHerb) {
+            audio.playHerbSnip(isHeavy, spatial);
+          } else if (isRune) {
+            audio.playRuneSiphon(isHeavy, spatial);
+          } else if (isRockGlance || isWoodGlance) {
+            audio.playGatherGlance(isRockGlance, spatial);
+          } else {
+            audio.playChop(isHeavy, spatial);
+          }
         } else if (e.kind === 'splash') {
           audio.playSplash(spatial);
         } else if (e.kind === 'cook') {
@@ -8445,6 +8474,7 @@ document.addEventListener('pointerdown', (ev) => {
 function updateHud(): void {
   if (!selfPlayer) return;
   skillingUi.updateBagCounter(selfPlayer.inventory.length, MAX_INVENTORY_SIZE);
+  skillingUi.syncStationCraftPill(selfPlayer, currentSnapshot?.serverTime ?? Date.now());
   const cls = CLASS_DEFS[selfPlayer.classId];
   const subDef = selfPlayer.subClass ? SUBCLASS_DEFS[selfPlayer.subClass] : null;
 

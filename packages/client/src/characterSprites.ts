@@ -70,9 +70,11 @@ export type CharacterPose =
   | 'skill_smith_raise'
   | 'skill_smith_strike'
   | 'skill_forage_kneel'
+  | 'skill_forage_snip'
   | 'skill_brew_stir_a'
   | 'skill_brew_stir_b'
-  | 'skill_rune_channel';
+  | 'skill_rune_channel'
+  | 'skill_rune_pulse';
 
 export function isFishingPose(pose: CharacterPose): boolean {
   return pose.startsWith('fish_');
@@ -90,9 +92,11 @@ export function isPropSkillingPose(pose: CharacterPose): boolean {
     pose === 'skill_smith_raise' ||
     pose === 'skill_smith_strike' ||
     pose === 'skill_forage_kneel' ||
+    pose === 'skill_forage_snip' ||
     pose === 'skill_brew_stir_a' ||
     pose === 'skill_brew_stir_b' ||
-    pose === 'skill_rune_channel'
+    pose === 'skill_rune_channel' ||
+    pose === 'skill_rune_pulse'
   );
 }
 
@@ -136,14 +140,20 @@ export function getSkillingHandAnchor(pose: CharacterPose): SkillingHandAnchor {
       // Driving blacksmith hammer crisp down onto glowing anvil steel
       return { mainHx: shFX + 7, mainHy: shY + 1, offHx: shFX + 3, offHy: shY + 3 };
     case 'skill_forage_kneel':
-      // Kneeling low beside herb bush clipping fresh glowing herb sprigs
+      // Kneeling low beside herb bush positioning steel shears over stems
       return { mainHx: shFX + 7, mainHy: shY + 6, offHx: shFX + 2, offHy: shY + 5 };
+    case 'skill_forage_snip':
+      // Snapping steel shears shut while offhand lifts a freshly snipped herb sprig!
+      return { mainHx: shFX + 8, mainHy: shY + 4, offHx: shFX + 4, offHy: shY + 1 };
     case 'skill_brew_stir_a':
       // Leaning over cauldron sweeping wooden stirring ladle forward
       return { mainHx: shFX + 7, mainHy: shY + 1, offHx: shFX + 1, offHy: shY + 3 };
     case 'skill_brew_stir_b':
       // Sweeping stirring ladle back in circular cauldron stir motion
       return { mainHx: shFX + 4, mainHy: shY + 4, offHx: cx + 2, offHy: shY + 2 };
+    case 'skill_rune_pulse':
+      // Hands surging wide forward as bright violet-cyan arcane essence pulls into palms
+      return { mainHx: shFX + 8, mainHy: shY - 6, offHx: shFX + 5, offHy: shY - 3 };
     case 'skill_rune_channel':
     default:
       // Raised arcane channeling palms drawing glowing runic energy
@@ -1379,6 +1389,25 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         weaponAngleDeg: 20,
         weaponGlint: false
       };
+    case 'skill_forage_snip':
+      return {
+        dip: 3,
+        shiftX: 3,
+        twist: 2,
+        capeFlare: 2,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: true,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 8,
+        weaponGlint: true
+      };
     case 'skill_brew_stir_a':
       return {
         dip: 2,
@@ -1434,6 +1463,25 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         armBehind: false,
         shieldPos: 'back',
         weaponAngleDeg: -45,
+        weaponGlint: true
+      };
+    case 'skill_rune_pulse':
+      return {
+        dip: -1,
+        shiftX: 2,
+        twist: 1,
+        capeFlare: 5,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -55,
         weaponGlint: true
       };
     case 'attack':
@@ -4460,13 +4508,23 @@ function drawSkillingProp(
     return;
   }
 
-  if (pose === 'skill_forage_kneel') {
-    // Crisp steel herb shears in main hand + freshly snipped glowing herb sprig in offhand!
-    px(ctx, hx, hy - 1, '#94a3b8', 5, 2);
-    px(ctx, hx + 3, hy - 2, '#e2e8f0', 4, 1);
-    px(ctx, hx + 3, hy + 1, '#cbd5e1', 4, 1);
-    px(ctx, offHx - 1, offHy - 3, '#16a34a', 3, 4);
-    px(ctx, offHx, offHy - 4, '#86efac', 2, 2);
+  if (pose === 'skill_forage_kneel' || pose === 'skill_forage_snip') {
+    if (pose === 'skill_forage_snip') {
+      // Snapped-shut steel herb shears + crisp metallic snip glint + lifted fresh herb sprig with blossom!
+      px(ctx, hx, hy - 1, '#64748b', 3, 2);
+      px(ctx, hx + 2, hy - 1, '#f8fafc', 6, 2);
+      px(ctx, hx + 6, hy - 2, '#ffffff', 2, 1);
+      px(ctx, offHx - 1, offHy - 4, '#15803d', 3, 5);
+      px(ctx, offHx, offHy - 5, '#4ade80', 3, 3);
+      px(ctx, offHx + 1, offHy - 6, '#fde047', 2, 2);
+    } else {
+      // Open V-bladed steel shears poised low beside the herb bush
+      px(ctx, hx, hy - 1, '#94a3b8', 4, 2);
+      px(ctx, hx + 3, hy - 3, '#e2e8f0', 4, 1);
+      px(ctx, hx + 3, hy + 1, '#cbd5e1', 4, 1);
+      px(ctx, offHx - 1, offHy - 2, '#16a34a', 3, 3);
+      px(ctx, offHx, offHy - 3, '#86efac', 2, 2);
+    }
     return;
   }
 
@@ -4483,13 +4541,25 @@ function drawSkillingProp(
     return;
   }
 
-  if (pose === 'skill_rune_channel') {
-    // Glowing amethyst & sapphire arcane energy spheres hovering right inside both raised palms!
-    px(ctx, hx - 1, hy - 2, '#7e22ce', 5, 5);
-    px(ctx, hx, hy - 1, '#c084fc', 3, 3);
-    px(ctx, hx + 1, hy, '#ffffff', 1, 1);
-    px(ctx, offHx - 1, offHy - 1, '#0284c7', 4, 4);
-    px(ctx, offHx, offHy, '#7dd3fc', 2, 2);
+  if (pose === 'skill_rune_channel' || pose === 'skill_rune_pulse') {
+    if (pose === 'skill_rune_pulse') {
+      // Flared bright amethyst-white & cyan arcane surge orbs pulsing from wide palms!
+      px(ctx, hx - 2, hy - 3, '#7e22ce', 7, 7);
+      px(ctx, hx - 1, hy - 2, '#e879f9', 5, 5);
+      px(ctx, hx, hy - 1, '#ffffff', 3, 3);
+      px(ctx, hx + 1, hy - 4, '#f0abfc', 1, 9);
+      px(ctx, hx - 3, hy, '#f0abfc', 9, 1);
+      px(ctx, offHx - 2, offHy - 2, '#0284c7', 6, 6);
+      px(ctx, offHx - 1, offHy - 1, '#7dd3fc', 4, 4);
+      px(ctx, offHx, offHy, '#ffffff', 2, 2);
+    } else {
+      // Glowing amethyst & sapphire arcane energy spheres hovering right inside both raised palms!
+      px(ctx, hx - 1, hy - 2, '#7e22ce', 5, 5);
+      px(ctx, hx, hy - 1, '#c084fc', 3, 3);
+      px(ctx, hx + 1, hy, '#ffffff', 1, 1);
+      px(ctx, offHx - 1, offHy - 1, '#0284c7', 4, 4);
+      px(ctx, offHx, offHy, '#7dd3fc', 2, 2);
+    }
     void outline;
   }
 }
@@ -4855,7 +4925,7 @@ export function getFullCharacterSprite(
     pose === 'sheath_reach' ||
     isPropSkilling ||
     (!isFishing && !isSkilling && weaponsSheathed && !pm.isAttackPose && pose !== 'block' && !effAiming);
-  const key = `v19|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v20|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 
@@ -4895,9 +4965,11 @@ export function getFullCharacterSprite(
       pose === 'skill_smith_raise' ||
       pose === 'skill_smith_strike' ||
       pose === 'skill_forage_kneel' ||
+      pose === 'skill_forage_snip' ||
       pose === 'skill_brew_stir_a' ||
       pose === 'skill_brew_stir_b' ||
-      pose === 'skill_rune_channel');
+      pose === 'skill_rune_channel' ||
+      pose === 'skill_rune_pulse');
 
   const canvas = makeCanvas(CHARACTER_SPRITE_SIZE, CHARACTER_SPRITE_SIZE, (ctx) => {
     ctx.save();

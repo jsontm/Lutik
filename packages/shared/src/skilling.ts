@@ -1446,3 +1446,188 @@ export function getConsumableQuantity(player: Pick<PlayerState, 'inventory'>, te
   }
   return total;
 }
+
+export type GatherMode = 'woodcutting' | 'mining' | 'herblore' | 'runecrafting';
+
+export interface GatherStrikeOutcome {
+  outcome: 'glance' | 'hit' | 'heavy';
+  damage: 0 | 1 | 2;
+  callout: string;
+  color: string;
+  statusHint: string;
+}
+
+/**
+ * Rolls an organic, non-repetitive gathering blow so not every pickaxe clink, axe chop,
+ * herb snip, or arcane draw counts the same way. Better tools and higher skill levels
+ * reduce glancing blows and increase clean breakthrough strikes!
+ */
+export function rollGatherStrikeOutcome(
+  mode: GatherMode,
+  skillLevel: number,
+  toolTier: number,
+  reqLevel: number,
+  rng: () => number = Math.random
+): GatherStrikeOutcome {
+  const overLvl = Math.max(0, skillLevel - reqLevel);
+  const baseGlance = mode === 'mining' ? 0.34 : mode === 'woodcutting' ? 0.24 : 0.22;
+  const glanceChance = Math.max(0.12, Math.min(0.4, baseGlance - (toolTier - 1) * 0.03 - overLvl * 0.015));
+  const heavyChance = Math.max(0.1, Math.min(0.28, 0.12 + (toolTier - 1) * 0.03 + overLvl * 0.012));
+
+  const r = rng();
+  const flavorIdx = Math.floor(rng() * 3) % 3;
+
+  if (r < glanceChance) {
+    if (mode === 'mining') {
+      const calls = ['TINK!', 'GLANCE!', 'HARD ROCK!'];
+      return {
+        outcome: 'glance',
+        damage: 0,
+        callout: calls[flavorIdx],
+        color: '#94a3b8',
+        statusHint: 'Tough seam — glancing strike'
+      };
+    }
+    if (mode === 'woodcutting') {
+      const calls = ['THUD!', 'KNOT!', 'GLANCE!'];
+      return {
+        outcome: 'glance',
+        damage: 0,
+        callout: calls[flavorIdx],
+        color: '#a8a29e',
+        statusHint: 'Knotty wood — glancing blow'
+      };
+    }
+    if (mode === 'herblore') {
+      const calls = ['TUG...', 'STIFF STEM', 'RUSTLE...'];
+      return {
+        outcome: 'glance',
+        damage: 0,
+        callout: calls[flavorIdx],
+        color: '#a7f3d0',
+        statusHint: 'Working loose a tough stem...'
+      };
+    }
+    const calls = ['HUM...', 'RESIST...', 'STATIC...'];
+    return {
+      outcome: 'glance',
+      damage: 0,
+      callout: calls[flavorIdx],
+      color: '#a5b4fc',
+      statusHint: 'Attuning to monolith resonance...'
+    };
+  }
+
+  if (r >= 1 - heavyChance) {
+    if (mode === 'mining') {
+      return {
+        outcome: 'heavy',
+        damage: 2,
+        callout: 'VEIN SPLIT! 2×',
+        color: '#fb923c',
+        statusHint: 'Clean vein split!'
+      };
+    }
+    if (mode === 'woodcutting') {
+      return {
+        outcome: 'heavy',
+        damage: 2,
+        callout: 'DEEP CUT! 2×',
+        color: '#ffd54f',
+        statusHint: 'Deep bite into heartwood!'
+      };
+    }
+    if (mode === 'herblore') {
+      return {
+        outcome: 'heavy',
+        damage: 2,
+        callout: 'CLEAN ROOT! 2×',
+        color: '#4ade80',
+        statusHint: 'Clean root pull!'
+      };
+    }
+    return {
+      outcome: 'heavy',
+      damage: 2,
+      callout: 'SURGE! 2×',
+      color: '#e879f9',
+      statusHint: 'Resonant arcane surge!'
+    };
+  }
+
+  if (mode === 'mining') {
+    const calls = ['CLINK!', 'CHIP!', 'CRACK!'];
+    return {
+      outcome: 'hit',
+      damage: 1,
+      callout: calls[flavorIdx],
+      color: '#cbd5e1',
+      statusHint: 'Chipping loose ore...'
+    };
+  }
+  if (mode === 'woodcutting') {
+    const calls = ['CHOP!', 'HACK!', 'SPLIT!'];
+    return {
+      outcome: 'hit',
+      damage: 1,
+      callout: calls[flavorIdx],
+      color: '#c8a97e',
+      statusHint: 'Biting into the trunk...'
+    };
+  }
+  if (mode === 'herblore') {
+    const calls = ['SNIP!', 'CLIP!', 'PLUCK!'];
+    return {
+      outcome: 'hit',
+      damage: 1,
+      callout: calls[flavorIdx],
+      color: '#86efac',
+      statusHint: 'Trimming fresh leaves...'
+    };
+  }
+  const calls = ['SIPHON!', 'DRAW!', 'PULSE!'];
+  return {
+    outcome: 'hit',
+    damage: 1,
+    callout: calls[flavorIdx],
+    color: '#c084fc',
+    statusHint: 'Drawing arcane essence...'
+  };
+}
+
+/**
+ * Adds organic swing-to-swing tempo variation (±22% around base interval) so gathering
+ * never feels like a fixed robotic metronome. Deterministic rng=0.5 returns exact 1.0x!
+ */
+export function rollGatherIntervalJitter(
+  baseIntervalMs: number,
+  outcome: 'glance' | 'hit' | 'heavy',
+  rng: () => number = Math.random
+): number {
+  const jitterMult = 0.78 + rng() * 0.44;
+  const outcomeMult = outcome === 'glance' ? 0.86 : outcome === 'heavy' ? 1.12 : 1.0;
+  return Math.max(400, Math.round(baseIntervalMs * jitterMult * outcomeMult));
+}
+
+/**
+ * Varies rock/tree/bush/monolith toughness on spawn or respawn so consecutive nodes never
+ * take the exact same predictable number of blows.
+ */
+export function rollNodeToughness(
+  baseHp: number,
+  mode: GatherMode,
+  rng: () => number = Math.random
+): number {
+  const r = rng();
+  if (mode === 'herblore') {
+    // 2..3 snips (occasionally 4 on thick patches)
+    return r < 0.35 ? 2 : r < 0.85 ? 3 : 4;
+  }
+  if (mode === 'runecrafting') {
+    // 2..4 arcane siphon draws
+    return r < 0.25 ? 2 : r < 0.75 ? 3 : 4;
+  }
+  // Trees & Ore Veins: baseHp - 1 to baseHp + 2 (min 2; at rng=0.5 stays at baseHp for deterministic tests!)
+  const delta = r < 0.22 ? -1 : r < 0.62 ? 0 : r < 0.86 ? 1 : 2;
+  return Math.max(2, baseHp + delta);
+}

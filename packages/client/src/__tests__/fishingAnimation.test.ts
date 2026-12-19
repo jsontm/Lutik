@@ -417,9 +417,11 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
       'skill_smith_raise',
       'skill_smith_strike',
       'skill_forage_kneel',
+      'skill_forage_snip',
       'skill_brew_stir_a',
       'skill_brew_stir_b',
-      'skill_rune_channel'
+      'skill_rune_channel',
+      'skill_rune_pulse'
     ];
     for (const p of toolSwingPoses) {
       expect(isSkillingPose(p)).toBe(true);
@@ -444,6 +446,13 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     // Mine strike drives main hand noticeably lower/forward than mine raise
     expect(getSkillingHandAnchor('skill_mine_strike').mainHy).toBeGreaterThan(
       getSkillingHandAnchor('skill_mine_raise').mainHy
+    );
+    // Forage snip lifts offhand herb sprig higher than kneel poise; rune pulse surges palms forward/higher
+    expect(getSkillingHandAnchor('skill_forage_snip').offHy).toBeLessThan(
+      getSkillingHandAnchor('skill_forage_kneel').offHy
+    );
+    expect(getSkillingHandAnchor('skill_rune_pulse').mainHy).toBeLessThan(
+      getSkillingHandAnchor('skill_rune_channel').mainHy
     );
   });
 

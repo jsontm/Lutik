@@ -6149,6 +6149,18 @@ button {
   border-color: rgba(251, 146, 60, 0.6);
 }
 
+.woodcut-status-pill.is-herblore {
+  border-color: rgba(74, 222, 128, 0.62);
+}
+
+.woodcut-status-pill.is-runecrafting {
+  border-color: rgba(192, 132, 252, 0.66);
+}
+
+.woodcut-status-pill.is-cooking {
+  border-color: rgba(251, 191, 36, 0.62);
+}
+
 .woodcut-status-pill .wc-pill-tool {
   color: #a6e68a;
   background: rgba(134, 239, 172, 0.16);
@@ -6159,8 +6171,31 @@ button {
   background: rgba(251, 146, 60, 0.18);
 }
 
+.woodcut-status-pill.is-herblore .wc-pill-tool {
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.2);
+}
+
+.woodcut-status-pill.is-runecrafting .wc-pill-tool {
+  color: #e9d5ff;
+  background: rgba(168, 85, 247, 0.24);
+}
+
+.woodcut-status-pill.is-cooking .wc-pill-tool {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.22);
+}
+
 .woodcut-status-pill .wc-pill-text {
   color: #f4f1e6;
+}
+
+.woodcut-status-pill .wc-pill-text.is-glance {
+  color: #cbd5e1;
+}
+
+.woodcut-status-pill .wc-pill-text.is-heavy {
+  color: #fde047;
 }
 
 .fish-pill-text {

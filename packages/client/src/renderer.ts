@@ -867,7 +867,7 @@ export class WorldRenderer {
   private waterFishEco: WaterFishEcosystem | null = null;
   private lastFishEcoStepMs = 0;
   private readonly nodePrevHp = new Map<string, { hp: number; depleted: boolean; speciesKey: string }>();
-  private readonly nodeHitShake = new Map<string, { at: number; dir: number; kind: 'tree' | 'ore' }>();
+  private readonly nodeHitShake = new Map<string, { at: number; dir: number; kind: 'tree' | 'ore' | 'herb' | 'essence' }>();
   private readonly fellingTrees = new Map<string, { startedAt: number; speciesKey: string; dir: number }>();
   private nodeTrackingZoneId = '';
 
@@ -1002,7 +1002,14 @@ export class WorldRenderer {
       this.fellingTrees.clear();
     }
     for (const node of snapshot.resourceNodes) {
-      if (node.kind !== 'tree' && node.kind !== 'ore_vein') continue;
+      if (
+        node.kind !== 'tree' &&
+        node.kind !== 'ore_vein' &&
+        node.kind !== 'herb_patch' &&
+        node.kind !== 'rune_essence_rock'
+      ) {
+        continue;
+      }
       const depleted = node.depletedUntil > snapshot.serverTime || node.hp <= 0;
       const speciesKey =
         node.tierId === 'birch_tree'
@@ -1019,7 +1026,10 @@ export class WorldRenderer {
         const hitter =
           snapshot.players.find(
             (pl) =>
-              (pl.activeSkill === 'woodcutting' || pl.activeSkill === 'mining') &&
+              (pl.activeSkill === 'woodcutting' ||
+                pl.activeSkill === 'mining' ||
+                pl.activeSkill === 'herblore' ||
+                pl.activeSkill === 'runecrafting') &&
               pl.skillTargetX === node.x &&
               pl.skillTargetY === node.y
           ) ?? self;
@@ -1028,7 +1038,14 @@ export class WorldRenderer {
           this.nodeHitShake.set(node.id, {
             at: snapNowPerf,
             dir,
-            kind: node.kind === 'tree' ? 'tree' : 'ore'
+            kind:
+              node.kind === 'tree'
+                ? 'tree'
+                : node.kind === 'ore_vein'
+                  ? 'ore'
+                  : node.kind === 'herb_patch'
+                    ? 'herb'
+                    : 'essence'
           });
         }
         if (depleted && node.kind === 'tree') {
@@ -1403,6 +1420,32 @@ export class WorldRenderer {
       this.effects.push({ ...ev, createdAt: now, durationMs, delayMs });
       if (this.effects.length > 120) {
         this.effects.splice(0, this.effects.length - 120);
+      }
+
+      if (ev.kind === 'chop' && this.snapshot) {
+        const hitNode = this.snapshot.resourceNodes.find(
+          (n) =>
+            (n.kind === 'tree' ||
+              n.kind === 'ore_vein' ||
+              n.kind === 'herb_patch' ||
+              n.kind === 'rune_essence_rock') &&
+            Math.abs(n.x - ev.toX) < 0.6 &&
+            Math.abs(n.y - ev.toY) < 0.6
+        );
+        if (hitNode) {
+          this.nodeHitShake.set(hitNode.id, {
+            at: now,
+            dir: ev.fromX <= hitNode.x ? 1 : -1,
+            kind:
+              hitNode.kind === 'tree'
+                ? 'tree'
+                : hitNode.kind === 'ore_vein'
+                  ? 'ore'
+                  : hitNode.kind === 'herb_patch'
+                    ? 'herb'
+                    : 'essence'
+          });
+        }
       }
 
       const isSelfSource = Boolean(this.self && ev.sourcePlayerId === this.self.id);
@@ -4268,6 +4311,20 @@ export class WorldRenderer {
         const baseHalfW = Math.round(drawW * herbMetrics.baseHalfWFrac);
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.9);
 
+        const activeHerbHit = this.nodeHitShake.get(node.id);
+        let herbShakeX = 0;
+        let herbHitFlash = 0;
+        if (activeHerbHit) {
+          const hitAge = now - activeHerbHit.at;
+          if (hitAge < 220) {
+            const decay = 1 - hitAge / 220;
+            herbShakeX = Math.round(Math.sin(hitAge * 0.085) * 2.5 * decay * activeHerbHit.dir);
+            herbHitFlash = decay;
+          } else {
+            this.nodeHitShake.delete(node.id);
+          }
+        }
+
         yItems.push({
           sortY: (node.y + 0.9) * ts,
           draw: () => {
@@ -4276,9 +4333,16 @@ export class WorldRenderer {
             this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW, 0.85);
             const sway = isDepleted ? 0 : Math.round(Math.sin(now / 520 + node.x * 1.4 + node.y) * 1.0);
             if (herbImg) {
-              ctx.drawImage(herbImg, Math.round(cx - drawW / 2) + sway, topY, drawW, drawH);
+              ctx.drawImage(herbImg, Math.round(cx - drawW / 2) + sway + herbShakeX, topY, drawW, drawH);
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 3 + node.y * 19);
+            if (!isDepleted && herbHitFlash > 0.1) {
+              // Brief fresh leaf rustle scatter on each shear snip!
+              ctx.globalAlpha = herbHitFlash * 0.9;
+              ctx.fillStyle = herbColor;
+              ctx.fillRect(Math.round(cx - 5 + herbShakeX * 1.5), Math.round(topY + drawH * 0.34 - (1 - herbHitFlash) * 5), 2, 2);
+              ctx.fillRect(Math.round(cx + 4 - herbShakeX * 1.3), Math.round(topY + drawH * 0.44 - (1 - herbHitFlash) * 6), 2, 2);
+            }
             if (!isDepleted) {
               const dewPh = (now / 1400 + node.x * 0.4) % 1;
               if (dewPh < 0.7) {
@@ -4286,6 +4350,16 @@ export class WorldRenderer {
                 ctx.fillStyle = herbColor;
                 ctx.fillRect(Math.round(cx + Math.sin(dewPh * 5) * 5), Math.round(topY + ts * 0.28 - dewPh * 8), 2, 2);
               }
+            }
+            if (!isDepleted && node.hp < node.maxHp && node.maxHp > 1) {
+              const bw = Math.round(ts * 0.64);
+              const bx = Math.round(cx - bw / 2);
+              const by = Math.round(groundY + 2);
+              ctx.globalAlpha = 0.92;
+              ctx.fillStyle = 'rgba(18, 14, 12, 0.82)';
+              ctx.fillRect(bx - 1, by - 1, bw + 2, 4);
+              ctx.fillStyle = herbColor;
+              ctx.fillRect(bx, by, Math.max(2, Math.round(bw * (node.hp / node.maxHp))), 2);
             }
             ctx.restore();
           }
@@ -4359,15 +4433,42 @@ export class WorldRenderer {
         const topY = Math.round(groundY - spireMetrics.bottomFrac * drawH);
         const baseHalfW = Math.round(drawW * spireMetrics.baseHalfWFrac);
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
+        const activeEssHit = this.nodeHitShake.get(node.id);
+        let essShakeX = 0;
+        let essPulseFlash = 0;
+        if (activeEssHit) {
+          const hitAge = now - activeEssHit.at;
+          if (hitAge < 250) {
+            const decay = 1 - hitAge / 250;
+            essShakeX = Math.round(Math.sin(hitAge * 0.09) * 2.2 * decay * activeEssHit.dir);
+            essPulseFlash = decay;
+          } else {
+            this.nodeHitShake.delete(node.id);
+          }
+        }
+        const essGlow =
+          !isDepleted && essPulseFlash > 0.05
+            ? this.getGlowSprite('essence_pulse_glow', [
+                [0, 'rgba(192, 132, 252, 0.45)'],
+                [0.55, 'rgba(56, 189, 248, 0.16)'],
+                [1, 'rgba(0, 0, 0, 0)']
+              ])
+            : null;
 
         yItems.push({
           sortY: (node.y + 0.95) * ts,
           draw: () => {
             ctx.save();
             ctx.imageSmoothingEnabled = false;
+            if (essGlow && essPulseFlash > 0.05) {
+              const r = ts * (0.72 + essPulseFlash * 0.42);
+              ctx.globalAlpha = essPulseFlash * 0.9;
+              ctx.drawImage(essGlow, cx - r, cy - r * 0.9, r * 2, r * 2);
+              ctx.globalAlpha = 1;
+            }
             this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
             if (spireImg) {
-              ctx.drawImage(spireImg, Math.round(cx - drawW / 2), topY, drawW, drawH);
+              ctx.drawImage(spireImg, Math.round(cx - drawW / 2) + essShakeX, topY, drawW, drawH);
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 19 + node.y * 7);
             if (!isDepleted) {
@@ -4380,6 +4481,16 @@ export class WorldRenderer {
                 ctx.fillStyle = m === 0 ? essColor : '#ffffff';
                 ctx.fillRect(Math.round(mx), Math.round(my), 2, 2);
               }
+            }
+            if (!isDepleted && node.hp < node.maxHp && node.maxHp > 1) {
+              const bw = Math.round(ts * 0.7);
+              const bx = Math.round(cx - bw / 2);
+              const by = Math.round(groundY + 2);
+              ctx.globalAlpha = 0.92;
+              ctx.fillStyle = 'rgba(18, 14, 12, 0.82)';
+              ctx.fillRect(bx - 1, by - 1, bw + 2, 4);
+              ctx.fillStyle = essColor;
+              ctx.fillRect(bx, by, Math.max(2, Math.round(bw * (node.hp / node.maxHp))), 2);
             }
             ctx.restore();
           }
@@ -5940,9 +6051,14 @@ export class WorldRenderer {
             ? Math.floor(now / 350) % 2 === 0
               ? 'skill_brew_stir_a'
               : 'skill_brew_stir_b'
-            : 'skill_forage_kneel';
+            : isAttackAnim
+              ? 'skill_forage_snip'
+              : 'skill_forage_kneel';
       } else if (activeNonFishSkill === 'runecrafting') {
-        pose = 'skill_rune_channel';
+        pose =
+          isAttackAnim || (p.skillAnimVariant === 'imbue' && Math.floor(now / 360) % 2 === 1)
+            ? 'skill_rune_pulse'
+            : 'skill_rune_channel';
       } else if (actionVisual) {
         pose = actionVisual.pose;
       } else if (isAttackAnim) {
@@ -10332,14 +10448,58 @@ export class WorldRenderer {
       } else if (fx.kind === 'chop' || fx.kind === 'splash' || fx.kind === 'cook') {
         const cx = (fx.toX + 0.5) * ts;
         const cy = (fx.toY + 0.5) * ts;
-        const isMineHit = fx.kind === 'chop' && Boolean(fx.text && (fx.text.includes('CLINK') || fx.text.includes('ORE')));
+        const upText = (fx.text ?? '').toUpperCase();
+        const isHerbHit =
+          fx.kind === 'chop' &&
+          (upText.includes('SNIP') ||
+            upText.includes('CLIP') ||
+            upText.includes('PLUCK') ||
+            upText.includes('ROOT') ||
+            upText.includes('TUG') ||
+            upText.includes('STEM') ||
+            upText.includes('RUSTLE'));
+        const isRuneHit =
+          fx.kind === 'chop' &&
+          (upText.includes('SIPHON') ||
+            upText.includes('DRAW') ||
+            upText.includes('PULSE') ||
+            upText.includes('SURGE') ||
+            upText.includes('HUM') ||
+            upText.includes('RESIST') ||
+            upText.includes('STATIC'));
+        const isMineHit =
+          fx.kind === 'chop' &&
+          !isHerbHit &&
+          !isRuneHit &&
+          (upText.includes('CLINK') ||
+            upText.includes('CHIP') ||
+            upText.includes('CRACK') ||
+            upText.includes('ORE') ||
+            upText.includes('VEIN') ||
+            upText.includes('TINK') ||
+            upText.includes('HARD ROCK') ||
+            (upText.includes('GLANCE') && fx.color === '#94a3b8'));
+        const isGlance =
+          fx.kind === 'chop' &&
+          (upText.includes('TINK') ||
+            upText.includes('GLANCE') ||
+            upText.includes('HARD ROCK') ||
+            upText.includes('THUD') ||
+            upText.includes('KNOT') ||
+            upText.includes('TUG') ||
+            upText.includes('STEM') ||
+            upText.includes('RUSTLE') ||
+            upText.includes('HUM') ||
+            upText.includes('RESIST') ||
+            upText.includes('STATIC'));
+        const count = isGlance ? 4 : 6;
         ctx.save();
-        ctx.globalAlpha = 1 - t;
-        for (let pIdx = 0; pIdx < 6; pIdx++) {
-          const ang = (pIdx / 6) * Math.PI * 2 + 0.35;
-          const dist = t * ts * (fx.kind === 'splash' ? 0.52 : isMineHit ? 0.48 : 0.44);
+        ctx.globalAlpha = (1 - t) * (isGlance ? 0.78 : 1);
+        for (let pIdx = 0; pIdx < count; pIdx++) {
+          const ang = (pIdx / count) * Math.PI * 2 + 0.35;
+          const dist = t * ts * (fx.kind === 'splash' ? 0.52 : isMineHit ? 0.48 : isRuneHit ? 0.5 : 0.44) * (isGlance ? 0.72 : 1);
           const px0 = cx + Math.cos(ang) * dist;
-          const py0 = cy + Math.sin(ang) * dist * 0.65 - Math.sin(t * Math.PI) * (isMineHit ? 12 : 10);
+          const py0 = cy + Math.sin(ang) * dist * 0.65 - Math.sin(t * Math.PI) * (isMineHit || isRuneHit ? 12 : 9);
           ctx.fillStyle =
             fx.kind === 'splash'
               ? pIdx % 2 === 0
@@ -10349,22 +10509,39 @@ export class WorldRenderer {
                 ? pIdx % 2 === 0
                   ? '#ffd54f'
                   : '#ff8a3d'
-                : isMineHit
+                : isHerbHit
                   ? pIdx % 3 === 0
-                    ? '#ffffff'
+                    ? '#4ade80'
                     : pIdx % 3 === 1
-                      ? '#fde047'
-                      : '#fb923c'
-                  : pIdx % 3 === 0
-                    ? '#f3d5a5'
-                    : pIdx % 3 === 1
-                      ? '#9a683a'
-                      : '#4ade80';
-          ctx.fillRect(Math.round(px0 - 2), Math.round(py0 - 2), isMineHit && pIdx % 2 === 0 ? 3 : 4, isMineHit ? 3 : 4);
+                      ? '#86efac'
+                      : '#fde047'
+                  : isRuneHit
+                    ? pIdx % 3 === 0
+                      ? '#ffffff'
+                      : pIdx % 3 === 1
+                        ? '#e879f9'
+                        : '#38bdf8'
+                    : isMineHit
+                      ? isGlance
+                        ? pIdx % 2 === 0
+                          ? '#e2e8f0'
+                          : '#94a3b8'
+                        : pIdx % 3 === 0
+                          ? '#ffffff'
+                          : pIdx % 3 === 1
+                            ? '#fde047'
+                            : '#fb923c'
+                      : pIdx % 3 === 0
+                        ? '#f3d5a5'
+                        : pIdx % 3 === 1
+                          ? '#9a683a'
+                          : '#4ade80';
+          const sz = isGlance ? 3 : isMineHit || isRuneHit ? (pIdx % 2 === 0 ? 3 : 4) : 4;
+          ctx.fillRect(Math.round(px0 - sz * 0.5), Math.round(py0 - sz * 0.5), sz, sz);
         }
         ctx.restore();
         if (fx.text) {
-          this.drawFloatingText(ctx, fx.text, cx, cy - 16 - t * 28, fx.color, 1 - t * 0.85, 14);
+          this.drawFloatingText(ctx, fx.text, cx, cy - 16 - t * 28, fx.color, 1 - t * 0.85, isGlance ? 12 : 14);
         }
       } else if (fx.kind === 'gold_pickup') {
         const liveTarget =

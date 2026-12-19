@@ -3925,14 +3925,22 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(hero, 'quest_herbalist_mortar')).toBe('in_progress');
 
-    // 2. Forage 2 Sunleaf Herb patches in Valenhold Haven -> advances quest to Brew Elixir stage
+    // 2. Forage 2 Sunleaf Herb patches in Valenhold Haven (multi-step live foraging) -> advances quest to Brew Elixir stage
     const herb1 = (OVERWORLD_BLUEPRINTS.valenhold.map.resourceNodes ?? []).find((n) => n.id === 'herb_sunleaf_valenhold_1')!;
     hero.x = herb1.x;
     hero.y = herb1.y + 1;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'herb_sunleaf_valenhold_1' }, 1200);
+    expect(hero.activeSkill).toBe('herblore');
+    for (let t = 1700; t <= 5500 && hero.activeSkill === 'herblore'; t += 500) {
+      world.tick(t);
+    }
     hero.x = 32;
     hero.y = 27;
-    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'herb_sunleaf_valenhold_2' }, 1400);
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'herb_sunleaf_valenhold_2' }, 6000);
+    expect(hero.activeSkill).toBe('herblore');
+    for (let t = 6500; t <= 11_000 && hero.activeSkill === 'herblore'; t += 500) {
+      world.tick(t);
+    }
 
     const sunleafStack = hero.inventory.find((i) => i.templateId === 'sunleaf_herb');
     expect(sunleafStack?.quantity).toBe(2);
@@ -3942,10 +3950,10 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.x = 32;
     hero.y = 9;
     msgs.length = 0;
-    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'cauldron_valenhold' }, 1600);
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'cauldron_valenhold' }, 11_600);
     expect(msgs.some((m) => m.type === 'herblore_open')).toBe(true);
 
-    world.handleMessage(hero.id, { type: 'brew_elixir', recipeId: 'brew_elixir_might', count: 1 }, 1800);
+    world.handleMessage(hero.id, { type: 'brew_elixir', recipeId: 'brew_elixir_might', count: 1 }, 11_800);
     expect(hero.inventory.some((i) => i.templateId === 'elixir_might')).toBe(true);
     expect(hero.skills.herblore.level).toBeGreaterThanOrEqual(2);
     expect(hero.quests?.quest_herbalist_mortar?.stage).toBe(2);
@@ -3956,16 +3964,16 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(
       hero.id,
       { type: 'quest_dialogue_action', npcId: 'npc_merchant', action: 'advance_quest', questId: 'quest_herbalist_mortar' },
-      2000
+      12_000
     );
     expect(getQuestStatus(hero, 'quest_herbalist_mortar')).toBe('completed');
     const scholarElixir = hero.inventory.find((i) => i.templateId === 'elixir_scholar');
     expect(scholarElixir?.quantity).toBe(2);
 
     // 5. Drink Elixir of the Scholar -> grants +25% XP multiplier buff
-    expect(getPlayerXpMultiplier(hero, 2200)).toBe(1);
-    world.handleMessage(hero.id, { type: 'use_item', itemId: scholarElixir!.id }, 2200);
-    expect(getPlayerXpMultiplier(hero, 2300)).toBe(1.25);
+    expect(getPlayerXpMultiplier(hero, 12_200)).toBe(1);
+    world.handleMessage(hero.id, { type: 'use_item', itemId: scholarElixir!.id }, 12_200);
+    expect(getPlayerXpMultiplier(hero, 12_300)).toBe(1.25);
   });
 
   it('supports Runecrafting Rune Essence harvesting, Runic Altar attunement, Waystone cooldown reset & Aegis Ward shield', async () => {
@@ -3974,7 +3982,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const msgs: ServerMessage[] = [];
     const hero = await world.addPlayer('Runemaster', 'wizard', (m) => msgs.push(m));
 
-    // Travel to Ironpeak Quarry & harvest Rune Essence Monolith
+    // Travel to Ironpeak Quarry & siphon Rune Essence Monolith (multi-step arcane channeling)
     hero.x = 4;
     hero.y = 1;
     world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_ironpeak' }, 1000);
@@ -3983,6 +3991,10 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.x = 15;
     hero.y = 14;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'essence_ironpeak_1' }, 1200);
+    expect(hero.activeSkill).toBe('runecrafting');
+    for (let t = 1700; t <= 8000 && hero.activeSkill === 'runecrafting'; t += 500) {
+      world.tick(t);
+    }
     const essence = hero.inventory.find((i) => i.templateId === 'rune_essence');
     expect(essence && essence.quantity >= 2).toBe(true);
     expect(hero.skills.runecrafting.xp + (hero.skills.runecrafting.level - 1) * 50).toBeGreaterThan(0);
@@ -3990,7 +4002,7 @@ describe('Lutik MMORPG Core Systems', () => {
     // Return to Valenhold Runic Altar -> receives runecrafting_open, crafts 2x Waystone Rune
     hero.x = 12;
     hero.y = 16;
-    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_ironpeak_town' }, 1400);
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_ironpeak_town' }, 8400);
     expect(hero.zoneId).toBe('valenhold');
 
     hero.x = 7;
@@ -7396,12 +7408,17 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'tutorial_ack_step', step: 'menu_stats' }, t + 100);
     expect(ranger.tutorial?.step).toBe('gather');
 
-    // Step 6/13 (gather): Forage Sunleaf Herbs in South Skilling Glade -> advances to 'menu_skills'
+    // Step 6/13 (gather): Forage Sunleaf Herbs in South Skilling Glade (multi-step snip session) -> advances to 'menu_skills'
     const herbNode = TUTORIAL_ISLAND_BLUEPRINT.map.resourceNodes!.find((n) => n.id === 'tutorial_herb_1')!;
     ranger.x = herbNode.x;
     ranger.y = herbNode.y - 1;
     t += 200;
     world.handleMessage(ranger.id, { type: 'interact_node', nodeId: herbNode.id }, t);
+    expect(ranger.activeSkill).toBe('herblore');
+    for (let step = 0; step < 12 && ranger.activeSkill === 'herblore'; step++) {
+      t += 500;
+      world.tick(t);
+    }
     expect(ranger.tutorial?.step).toBe('menu_skills');
 
     // Step 7/13 (menu_skills): Must open Skills AND inspect a Skill Unlock Guide before advancing to 'menu_gear_bag'

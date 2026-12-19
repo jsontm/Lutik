@@ -737,6 +737,31 @@ class RetroAudio {
     }
   }
 
+  playGatherGlance(isRock = true, spatial?: SpatialCoords): void {
+    if (!this.canPlay('chop', 50)) return;
+    if (isRock) {
+      // Short high metallic ricochet 'tink' off hard rock
+      this.beepAt(this.jitter(1420), 0.045, 'sine', 0.048, 1780, 0, spatial);
+    } else {
+      // Dull woody thud off a tough knot
+      this.beepAt(this.jitter(118), 0.05, 'triangle', 0.052, 72, 0, spatial);
+    }
+  }
+
+  playHerbSnip(isHeavy = false, spatial?: SpatialCoords): void {
+    if (!this.canPlay('chop', 50)) return;
+    this.noiseBurstAt(0.035, 'highpass', 3200, 1.4, 0.055, 0, spatial, 5200);
+    this.beepAt(this.jitter(isHeavy ? 880 : 690), 0.04, 'triangle', 0.038, isHeavy ? 1160 : 540, 0.01, spatial);
+  }
+
+  playRuneSiphon(isHeavy = false, spatial?: SpatialCoords): void {
+    if (!this.canPlay('chop', 50)) return;
+    this.beepAt(this.jitter(isHeavy ? 520 : 410), 0.11, 'sine', 0.055, isHeavy ? 860 : 620, 0, spatial);
+    if (isHeavy) {
+      this.beepAt(this.jitter(920), 0.12, 'triangle', 0.048, 1280, 0.04, spatial);
+    }
+  }
+
   playCook(spatial?: SpatialCoords): void {
     if (!this.canPlay('cook', 50)) return;
     const ctx = this.ensureContext();

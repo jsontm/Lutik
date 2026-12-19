@@ -160,12 +160,16 @@ import {
   HERBLORE_RECIPES,
   MINING_ORE_TIERS,
   rollFishForSpot,
+  rollGatherIntervalJitter,
+  rollGatherStrikeOutcome,
+  rollNodeToughness,
   RUNE_ESSENCE_TIERS,
   RUNECRAFTING_RECIPES,
   SKILLING_VENDOR_STOCK,
   SMITHING_RECIPES,
   TOOL_SKILL_MAP,
-  WOODCUTTING_TREE_TIERS
+  WOODCUTTING_TREE_TIERS,
+  type GatherStrikeOutcome
 } from './skilling.js';
 import {
   AUTO_AP_WEIGHTS,
@@ -621,11 +625,13 @@ interface ServerFishingSession {
 
 interface ServerWoodcutSession {
   nodeId: string;
-  mode: 'woodcutting' | 'mining';
+  mode: 'woodcutting' | 'mining' | 'herblore' | 'runecrafting';
   toolTemplateId: string;
   nextChopAt: number;
   chopIntervalMs: number;
   axeTier: number;
+  reqLevel: number;
+  consecutiveGlances: number;
   lastSweetSpotAt: number;
   sweetSpotHits: number;
 }
@@ -931,10 +937,35 @@ export class GameWorld {
         rift: null,
         trial: null
       };
+      for (const node of runtime.resourceNodes) {
+        this.rollInitialNodeHp(node);
+      }
       for (const sp of bp.spawns) {
         this.spawnMonsterInZone(runtime, sp.templateId, sp.x, sp.y);
       }
       this.zones.set(zoneId, runtime);
+    }
+  }
+
+  private rollInitialNodeHp(node: ResourceNodeState): void {
+    if (node.kind === 'tree') {
+      const def = WOODCUTTING_TREE_TIERS[node.tierId] ?? WOODCUTTING_TREE_TIERS.oak_tree;
+      const hp = rollNodeToughness(def.maxHp, 'woodcutting', this.rng);
+      node.maxHp = hp;
+      node.hp = hp;
+    } else if (node.kind === 'ore_vein') {
+      const def = MINING_ORE_TIERS[node.tierId] ?? MINING_ORE_TIERS.copper_vein;
+      const hp = rollNodeToughness(def.maxHp, 'mining', this.rng);
+      node.maxHp = hp;
+      node.hp = hp;
+    } else if (node.kind === 'herb_patch') {
+      const hp = rollNodeToughness(2, 'herblore', this.rng);
+      node.maxHp = hp;
+      node.hp = hp;
+    } else if (node.kind === 'rune_essence_rock') {
+      const hp = rollNodeToughness(3, 'runecrafting', this.rng);
+      node.maxHp = hp;
+      node.hp = hp;
     }
   }
 
@@ -2066,6 +2097,8 @@ export class GameWorld {
     sp.state.skillTargetY = undefined;
     sp.state.skillAnimUntil = undefined;
     sp.state.skillAnimVariant = null;
+    sp.state.skillActivityLabel = null;
+    sp.state.skillActivityIcon = null;
     if (notifyClient) {
       if (hadFishing) {
         sp.send({ type: 'fishing_end', reason: 'canceled' });
@@ -9611,55 +9644,48 @@ export class GameWorld {
         return;
       }
       const herbDef = HERB_PATCH_TIERS[node.tierId] ?? HERB_PATCH_TIERS.sunleaf_patch;
-      node.hp = 0;
-      node.depletedUntil = nowMs + (node.respawnMs || herbDef.respawnMs);
-
-      const gatherStats = computePlayerStats(sp.state, nowMs);
-      const bonusChance = Math.min(0.4, (herbLvl - 1) * 0.03) + gatherStats.doubleGatherChance;
-      const qty = this.rng() < bonusChance ? 2 : 1;
-      const xpGain = Math.round(herbDef.xp * gatherStats.gatherXpMultiplier);
-
-      const herbItem = createItemInstance(herbDef.herbTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
-      const added = this.addItemToInventory(sp.state, herbItem);
-      if (!added) {
-        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: herbItem, rarity: herbItem.rarity, label: herbItem.name }, nowMs);
-        this.notifyInventoryFull(sp, herbItem.name, nowMs, true);
+      if (node.maxHp <= 1) {
+        this.rollInitialNodeHp(node);
       }
+      const chopIntervalMs = Math.max(540, Math.round(860 - Math.min(240, (herbLvl - 1) * 20)));
 
-      this.grantLifeSkillXp(sp, zone, 'herblore', xpGain, nowMs);
-      this.incrementDiaryStat(sp.state, 'herbsGathered', qty);
+      sp.woodcutSession = {
+        nodeId: node.id,
+        mode: 'herblore',
+        toolTemplateId: herbDef.herbTemplateId,
+        nextChopAt: nowMs + 420,
+        chopIntervalMs,
+        axeTier: 1,
+        reqLevel: node.reqLevel,
+        consecutiveGlances: 0,
+        lastSweetSpotAt: 0,
+        sweetSpotHits: 0
+      };
       sp.state.activeSkill = 'herblore';
       sp.state.skillNodeId = node.id;
       sp.state.skillTargetX = node.x;
       sp.state.skillTargetY = node.y;
       sp.state.skillAnimVariant = 'forage';
-      sp.state.skillAnimUntil = nowMs + 1350;
-      sp.dirtySave = true;
+      sp.state.skillAnimUntil = undefined;
+      sp.state.skillActivityLabel = null;
+      sp.state.skillActivityIcon = null;
 
-      this.emitEffect(zone.id, {
-        kind: 'loot',
-        fromX: node.x,
-        fromY: node.y,
-        toX: sp.state.x,
-        toY: sp.state.y,
-        text: `+${qty} ${herbItem.name}`,
-        color: herbDef.accentColor,
-        timestamp: nowMs
-      });
       sp.send({
-        type: 'toast',
-        text: `Foraged ${qty}× ${herbItem.name}! (+${xpGain} Herblore XP)`,
-        tone: 'success'
+        type: 'woodcut_state',
+        session: {
+          nodeId: node.id,
+          mode: 'herblore',
+          treeName: herbDef.name,
+          logTemplateId: herbDef.herbTemplateId,
+          toolTemplateId: herbDef.herbTemplateId,
+          hp: node.hp,
+          maxHp: node.maxHp,
+          axeTier: 1,
+          woodcuttingLevel: herbLvl,
+          chopIntervalMs,
+          lastActionText: 'Kneeling to trim fresh stems...'
+        }
       });
-      for (let i = 0; i < qty; i++) {
-        this.dispatchQuestEvent(
-          sp,
-          zone,
-          { kind: 'herb_gathered', herbTemplateId: herbDef.herbTemplateId, zoneId: zone.id },
-          nowMs
-        );
-      }
-      this.advanceTutorialProgress(sp, zone, { kind: 'skills' }, nowMs);
       this.sendZoneSnapshotToPlayer(sp, nowMs);
       return;
     }
@@ -9680,49 +9706,48 @@ export class GameWorld {
         return;
       }
       const essDef = RUNE_ESSENCE_TIERS[node.tierId] ?? RUNE_ESSENCE_TIERS.rune_essence_rock;
-      node.hp = 0;
-      node.depletedUntil = nowMs + (node.respawnMs || essDef.respawnMs);
-
-      const gatherStats = computePlayerStats(sp.state, nowMs);
-      const span = Math.max(1, essDef.yieldMax - essDef.yieldMin + 1);
-      let qty = essDef.yieldMin + Math.floor(this.rng() * span);
-      if (this.rng() < Math.min(0.35, (rcLvl - 1) * 0.03) + gatherStats.doubleGatherChance) {
-        qty += 1;
+      if (node.maxHp <= 1) {
+        this.rollInitialNodeHp(node);
       }
-      const xpGain = Math.round(essDef.xp * gatherStats.gatherXpMultiplier);
+      const chopIntervalMs = Math.max(560, Math.round(900 - Math.min(240, (rcLvl - 1) * 22)));
 
-      const essItem = createItemInstance(essDef.essenceTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
-      const added = this.addItemToInventory(sp.state, essItem);
-      if (!added) {
-        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: essItem, rarity: essItem.rarity, label: essItem.name }, nowMs);
-        this.notifyInventoryFull(sp, essItem.name, nowMs, true);
-      }
-
-      this.grantLifeSkillXp(sp, zone, 'runecrafting', xpGain, nowMs);
+      sp.woodcutSession = {
+        nodeId: node.id,
+        mode: 'runecrafting',
+        toolTemplateId: essDef.essenceTemplateId,
+        nextChopAt: nowMs + 420,
+        chopIntervalMs,
+        axeTier: 1,
+        reqLevel: node.reqLevel,
+        consecutiveGlances: 0,
+        lastSweetSpotAt: 0,
+        sweetSpotHits: 0
+      };
       sp.state.activeSkill = 'runecrafting';
       sp.state.skillNodeId = node.id;
       sp.state.skillTargetX = node.x;
       sp.state.skillTargetY = node.y;
       sp.state.skillAnimVariant = 'siphon';
-      sp.state.skillAnimUntil = nowMs + 1500;
-      sp.dirtySave = true;
+      sp.state.skillAnimUntil = undefined;
+      sp.state.skillActivityLabel = null;
+      sp.state.skillActivityIcon = null;
 
-      this.emitEffect(zone.id, {
-        kind: 'loot',
-        fromX: node.x,
-        fromY: node.y,
-        toX: sp.state.x,
-        toY: sp.state.y,
-        text: `+${qty} ${essItem.name}`,
-        color: essDef.accentColor,
-        timestamp: nowMs
-      });
       sp.send({
-        type: 'toast',
-        text: `Harvested ${qty}× ${essItem.name}! (+${xpGain} Runecrafting XP)`,
-        tone: 'success'
+        type: 'woodcut_state',
+        session: {
+          nodeId: node.id,
+          mode: 'runecrafting',
+          treeName: essDef.name,
+          logTemplateId: essDef.essenceTemplateId,
+          toolTemplateId: essDef.essenceTemplateId,
+          hp: node.hp,
+          maxHp: node.maxHp,
+          axeTier: 1,
+          woodcuttingLevel: rcLvl,
+          chopIntervalMs,
+          lastActionText: 'Channeling arcane ley stream...'
+        }
       });
-      this.advanceTutorialProgress(sp, zone, { kind: 'skills' }, nowMs);
       this.sendZoneSnapshotToPlayer(sp, nowMs);
       return;
     }
@@ -9920,6 +9945,8 @@ export class GameWorld {
         nextChopAt: nowMs + 420,
         chopIntervalMs,
         axeTier: axe.tier,
+        reqLevel: node.reqLevel,
+        consecutiveGlances: 0,
         lastSweetSpotAt: 0,
         sweetSpotHits: 0
       };
@@ -9929,6 +9956,8 @@ export class GameWorld {
       sp.state.skillTargetY = node.y;
       sp.state.skillAnimVariant = 'chop';
       sp.state.skillAnimUntil = undefined;
+      sp.state.skillActivityLabel = null;
+      sp.state.skillActivityIcon = null;
 
       sp.send({
         type: 'woodcut_state',
@@ -10015,6 +10044,8 @@ export class GameWorld {
         nextChopAt: nowMs + 420,
         chopIntervalMs: mineIntervalMs,
         axeTier: pick.tier,
+        reqLevel: node.reqLevel,
+        consecutiveGlances: 0,
         lastSweetSpotAt: 0,
         sweetSpotHits: 0
       };
@@ -10024,6 +10055,8 @@ export class GameWorld {
       sp.state.skillTargetY = node.y;
       sp.state.skillAnimVariant = 'mine';
       sp.state.skillAnimUntil = undefined;
+      sp.state.skillActivityLabel = null;
+      sp.state.skillActivityIcon = null;
 
       sp.send({
         type: 'woodcut_state',
@@ -10186,52 +10219,117 @@ export class GameWorld {
     node: ResourceNodeState,
     damage: number,
     isCritChop: boolean,
-    nowMs: number
+    nowMs: number,
+    strike?: GatherStrikeOutcome
   ): void {
     const sess = sp.woodcutSession;
     if (!sess) return;
-    const isMining = sess.mode === 'mining' || node.kind === 'ore_vein';
+    const mode = sess.mode;
+    const isMining = mode === 'mining' || node.kind === 'ore_vein';
+    const isHerblore = mode === 'herblore' || node.kind === 'herb_patch';
+    const isRunecrafting = mode === 'runecrafting' || node.kind === 'rune_essence_rock';
     const treeDef = WOODCUTTING_TREE_TIERS[node.tierId] ?? WOODCUTTING_TREE_TIERS.oak_tree;
     const oreDef = MINING_ORE_TIERS[node.tierId] ?? MINING_ORE_TIERS.copper_vein;
+    const herbDef = HERB_PATCH_TIERS[node.tierId] ?? HERB_PATCH_TIERS.sunleaf_patch;
+    const essDef = RUNE_ESSENCE_TIERS[node.tierId] ?? RUNE_ESSENCE_TIERS.rune_essence_rock;
 
     this.setPlayerAim(sp, node.x - sp.state.x, node.y - sp.state.y);
     sp.state.attackAnimUntil = nowMs + 280;
     sp.state.attackDirX = sp.state.aimX;
     sp.state.attackDirY = sp.state.aimY;
 
-    node.hp = Math.max(0, node.hp - damage);
+    if (damage > 0) {
+      node.hp = Math.max(0, node.hp - damage);
+    }
+
+    const fallbackText = isMining
+      ? isCritChop
+        ? 'ORE CRIT!'
+        : 'CLINK!'
+      : isHerblore
+        ? isCritChop
+          ? 'CLEAN ROOT! 2×'
+          : 'SNIP!'
+        : isRunecrafting
+          ? isCritChop
+            ? 'SURGE! 2×'
+            : 'SIPHON!'
+          : isCritChop
+            ? 'TIMBER CRIT!'
+            : 'CHOP!';
+    const fallbackColor = isMining
+      ? isCritChop
+        ? '#fb923c'
+        : '#cbd5e1'
+      : isHerblore
+        ? isCritChop
+          ? '#4ade80'
+          : '#86efac'
+        : isRunecrafting
+          ? isCritChop
+            ? '#e879f9'
+            : '#c084fc'
+          : isCritChop
+            ? '#ffd54f'
+            : '#c8a97e';
+
     this.emitEffect(zone.id, {
       kind: 'chop',
       fromX: sp.state.x,
       fromY: sp.state.y,
       toX: node.x,
       toY: node.y,
-      text: isMining ? (isCritChop ? 'ORE CRIT!' : 'CLINK!') : isCritChop ? 'TIMBER CRIT!' : 'CHOP!',
-      color: isMining ? (isCritChop ? '#fb923c' : '#cbd5e1') : isCritChop ? '#ffd54f' : '#c8a97e',
+      text: strike?.callout ?? fallbackText,
+      color: strike?.color ?? fallbackColor,
       timestamp: nowMs
     });
 
     if (node.hp > 0) {
+      const nodeName = isMining
+        ? oreDef.name
+        : isHerblore
+          ? herbDef.name
+          : isRunecrafting
+            ? essDef.name
+            : treeDef.name;
+      const itemTemplateId = isMining
+        ? oreDef.oreTemplateId
+        : isHerblore
+          ? herbDef.herbTemplateId
+          : isRunecrafting
+            ? essDef.essenceTemplateId
+            : treeDef.logTemplateId;
+      const skillLvl = isMining
+        ? sp.state.skills.mining.level
+        : isHerblore
+          ? sp.state.skills.herblore.level
+          : isRunecrafting
+            ? sp.state.skills.runecrafting.level
+            : sp.state.skills.woodcutting.level;
+
       sp.send({
         type: 'woodcut_state',
         session: {
           nodeId: node.id,
-          mode: isMining ? 'mining' : 'woodcutting',
-          treeName: isMining ? oreDef.name : treeDef.name,
-          logTemplateId: isMining ? oreDef.oreTemplateId : treeDef.logTemplateId,
+          mode,
+          treeName: nodeName,
+          logTemplateId: itemTemplateId,
           toolTemplateId: sess.toolTemplateId,
           hp: node.hp,
           maxHp: node.maxHp,
           axeTier: sess.axeTier,
-          woodcuttingLevel: isMining ? sp.state.skills.mining.level : sp.state.skills.woodcutting.level,
-          chopIntervalMs: sess.chopIntervalMs
+          woodcuttingLevel: skillLvl,
+          chopIntervalMs: sess.chopIntervalMs,
+          lastActionText: strike?.statusHint,
+          lastHitOutcome: strike?.outcome ?? (isCritChop ? 'heavy' : 'hit')
         }
       });
       return;
     }
 
     // Node depleted!
-    node.depletedUntil = nowMs + node.respawnMs;
+    const fallbackRespawn = isHerblore ? herbDef.respawnMs : isRunecrafting ? essDef.respawnMs : 16_000;
+    node.depletedUntil = nowMs + (node.respawnMs || fallbackRespawn);
     const gatherStats = computePlayerStats(sp.state, nowMs);
 
     // End active session for anyone working this node
@@ -10239,6 +10337,90 @@ export class GameWorld {
       if (other.woodcutSession?.nodeId === node.id) {
         this.cancelActiveSkilling(other, true);
       }
+    }
+
+    if (isHerblore) {
+      const herbLvl = sp.state.skills.herblore.level;
+      const bonusChance = Math.min(0.4, (herbLvl - 1) * 0.03) + gatherStats.doubleGatherChance;
+      const qty = this.rng() < bonusChance ? 2 : 1;
+      const xpGain = Math.round(herbDef.xp * gatherStats.gatherXpMultiplier);
+
+      const herbItem = createItemInstance(herbDef.herbTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
+      const added = this.addItemToInventory(sp.state, herbItem);
+      if (!added) {
+        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: herbItem, rarity: herbItem.rarity, label: herbItem.name }, nowMs);
+        this.notifyInventoryFull(sp, herbItem.name, nowMs, true);
+      }
+
+      this.grantLifeSkillXp(sp, zone, 'herblore', xpGain, nowMs);
+      this.incrementDiaryStat(sp.state, 'herbsGathered', qty);
+      sp.dirtySave = true;
+
+      this.emitEffect(zone.id, {
+        kind: 'loot',
+        fromX: node.x,
+        fromY: node.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: `+${qty} ${herbItem.name}`,
+        color: herbDef.accentColor,
+        timestamp: nowMs
+      });
+      sp.send({
+        type: 'toast',
+        text: `Foraged ${qty}× ${herbItem.name}! (+${xpGain} Herblore XP)`,
+        tone: 'success'
+      });
+      for (let i = 0; i < qty; i++) {
+        this.dispatchQuestEvent(
+          sp,
+          zone,
+          { kind: 'herb_gathered', herbTemplateId: herbDef.herbTemplateId, zoneId: zone.id },
+          nowMs
+        );
+      }
+      this.advanceTutorialProgress(sp, zone, { kind: 'skills' }, nowMs);
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+
+    if (isRunecrafting) {
+      const rcLvl = sp.state.skills.runecrafting.level;
+      const span = Math.max(1, essDef.yieldMax - essDef.yieldMin + 1);
+      let qty = essDef.yieldMin + Math.floor(this.rng() * span);
+      if (this.rng() < Math.min(0.35, (rcLvl - 1) * 0.03) + gatherStats.doubleGatherChance) {
+        qty += 1;
+      }
+      const xpGain = Math.round(essDef.xp * gatherStats.gatherXpMultiplier);
+
+      const essItem = createItemInstance(essDef.essenceTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
+      const added = this.addItemToInventory(sp.state, essItem);
+      if (!added) {
+        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: essItem, rarity: essItem.rarity, label: essItem.name }, nowMs);
+        this.notifyInventoryFull(sp, essItem.name, nowMs, true);
+      }
+
+      this.grantLifeSkillXp(sp, zone, 'runecrafting', xpGain, nowMs);
+      sp.dirtySave = true;
+
+      this.emitEffect(zone.id, {
+        kind: 'loot',
+        fromX: node.x,
+        fromY: node.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: `+${qty} ${essItem.name}`,
+        color: essDef.accentColor,
+        timestamp: nowMs
+      });
+      sp.send({
+        type: 'toast',
+        text: `Harvested ${qty}× ${essItem.name}! (+${xpGain} Runecrafting XP)`,
+        tone: 'success'
+      });
+      this.advanceTutorialProgress(sp, zone, { kind: 'skills' }, nowMs);
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
     }
 
     if (isMining) {
@@ -10436,7 +10618,9 @@ export class GameWorld {
     sp.state.skillTargetX = nearFire.x;
     sp.state.skillTargetY = nearFire.y;
     sp.state.skillAnimVariant = 'cook';
-    sp.state.skillAnimUntil = nowMs + 1650;
+    sp.state.skillAnimUntil = nowMs + Math.min(4600, 2350 + Math.max(0, maxCraftable - 1) * 550);
+    sp.state.skillActivityLabel = `Cooking ${maxCraftable > 1 ? `${maxCraftable}× ` : ''}${outTpl.name}`;
+    sp.state.skillActivityIcon = recipe.outputTemplateId;
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -10598,7 +10782,9 @@ export class GameWorld {
     sp.state.skillTargetX = nearAnvil.x;
     sp.state.skillTargetY = nearAnvil.y;
     sp.state.skillAnimVariant = 'smith';
-    sp.state.skillAnimUntil = nowMs + 1800;
+    sp.state.skillAnimUntil = nowMs + Math.min(4600, 2450 + Math.max(0, maxCraftable - 1) * 550);
+    sp.state.skillActivityLabel = `${recipe.category === 'smelt' ? 'Smelting' : 'Forging'} ${maxCraftable > 1 ? `${maxCraftable}× ` : ''}${outTpl.name}`;
+    sp.state.skillActivityIcon = recipe.outputTemplateId;
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -10721,7 +10907,9 @@ export class GameWorld {
     sp.state.skillTargetX = nearStation.x;
     sp.state.skillTargetY = nearStation.y;
     sp.state.skillAnimVariant = 'brew';
-    sp.state.skillAnimUntil = nowMs + 1650;
+    sp.state.skillAnimUntil = nowMs + Math.min(4600, 2350 + Math.max(0, maxCraftable - 1) * 550);
+    sp.state.skillActivityLabel = `Brewing ${maxCraftable > 1 ? `${maxCraftable}× ` : ''}${outTpl.name}`;
+    sp.state.skillActivityIcon = recipe.outputTemplateId;
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -10843,7 +11031,9 @@ export class GameWorld {
     sp.state.skillTargetX = nearAltar.x;
     sp.state.skillTargetY = nearAltar.y;
     sp.state.skillAnimVariant = 'imbue';
-    sp.state.skillAnimUntil = nowMs + 1650;
+    sp.state.skillAnimUntil = nowMs + Math.min(4600, 2400 + Math.max(0, maxCraftable - 1) * 550);
+    sp.state.skillActivityLabel = `Attuning ${maxCraftable > 1 ? `${maxCraftable}× ` : ''}${outTpl.name}`;
+    sp.state.skillActivityIcon = recipe.outputTemplateId;
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -15333,18 +15523,32 @@ export class GameWorld {
       }
     }
 
-    // Active Woodcutting / Mining auto-chop cadence (while standing beside a tree or ore boulder)
+    // Active gathering cadence across Woodcutting, Mining, Herblore, and Runecrafting
     if (sp.woodcutSession && nowMs >= sp.woodcutSession.nextChopAt) {
-      const node = zone.resourceNodes.find((n) => n.id === sp.woodcutSession!.nodeId);
+      const sess = sp.woodcutSession;
+      const node = zone.resourceNodes.find((n) => n.id === sess.nodeId);
       if (!node || node.depletedUntil > nowMs || node.hp <= 0 || Math.hypot(sp.state.x - node.x, sp.state.y - node.y) > 2.6) {
         this.cancelActiveSkilling(sp, true);
       } else {
-        sp.woodcutSession.nextChopAt = nowMs + sp.woodcutSession.chopIntervalMs;
-        this.applyTreeChop(sp, zone, node, 1, false, nowMs);
+        const skillLvl =
+          sess.mode === 'mining'
+            ? sp.state.skills.mining.level
+            : sess.mode === 'herblore'
+              ? sp.state.skills.herblore.level
+              : sess.mode === 'runecrafting'
+                ? sp.state.skills.runecrafting.level
+                : sp.state.skills.woodcutting.level;
+        let strike = rollGatherStrikeOutcome(sess.mode, skillLvl, sess.axeTier, sess.reqLevel, this.rng);
+        if (strike.outcome === 'glance' && sess.consecutiveGlances >= 2) {
+          strike = rollGatherStrikeOutcome(sess.mode, skillLvl, sess.axeTier, sess.reqLevel, () => 0.5);
+        }
+        sess.consecutiveGlances = strike.outcome === 'glance' ? sess.consecutiveGlances + 1 : 0;
+        sess.nextChopAt = nowMs + rollGatherIntervalJitter(sess.chopIntervalMs, strike.outcome, this.rng);
+        this.applyTreeChop(sp, zone, node, strike.damage, strike.outcome === 'heavy', nowMs, strike);
       }
     }
 
-    // Expire timed skilling animations (Cooking, Smithing, Herblore Forage/Brew, Runecrafting Siphon/Imbue)
+    // Expire timed skilling animations (Cooking, Smithing, Herblore Brew, Runecrafting Imbue)
     if (
       !sp.fishingSession &&
       !sp.woodcutSession &&
@@ -15357,6 +15561,8 @@ export class GameWorld {
       sp.state.skillTargetY = undefined;
       sp.state.skillAnimUntil = undefined;
       sp.state.skillAnimVariant = null;
+      sp.state.skillActivityLabel = null;
+      sp.state.skillActivityIcon = null;
     }
 
     // Basic Attack System:
@@ -16454,11 +16660,12 @@ export class GameWorld {
       }
     }
 
-    // Regrow depleted woodcutting trees once their respawn timer expires
+    // Regrow depleted gathering nodes once their respawn timer expires (with varied toughness!)
     for (const node of zone.resourceNodes) {
       if (node.depletedUntil > 0 && nowMs >= node.depletedUntil) {
         node.depletedUntil = 0;
         node.hp = node.maxHp;
+        this.rollInitialNodeHp(node);
       }
     }
 
@@ -18263,7 +18470,7 @@ export class GameWorld {
     const activeTrade = this.buildTradeSessionViewForPlayer(sp.state.id);
 
     const resourceNodesSig = snapshot.resourceNodes
-      .map((n) => `${n.id}:${n.hp}:${n.depletedUntil > 0 ? 1 : 0}`)
+      .map((n) => `${n.id}:${n.hp}:${n.maxHp}:${n.depletedUntil > 0 ? 1 : 0}`)
       .join(',');
     const worldBossSig = snapshot.worldBoss
       ? `${snapshot.worldBoss.state}:${snapshot.worldBoss.bossTemplateId}:${snapshot.worldBoss.hp}:${snapshot.worldBoss.maxHp}:${snapshot.worldBoss.startsAt}:${snapshot.worldBoss.expiresAt}:${snapshot.worldBoss.zoneId}:${snapshot.worldBoss.contributorCount}:${snapshot.worldBoss.myDamage}`

@@ -4,6 +4,7 @@ import {
   type ClientMessage,
   type FishingSessionInfo,
   type FishingToolStyle,
+  type PlayerState,
   type WoodcuttingSessionInfo
 } from '@lutik/shared';
 import { audio } from './audio';
@@ -63,6 +64,7 @@ interface FishingRuntime {
 export class SkillingMiniGameController {
   private fishing: FishingRuntime | null = null;
   private woodcut: WoodcuttingSessionInfo | null = null;
+  private stationCraftActive = false;
   private lastFishingNodeId: string | null = null;
   private rafId: number | null = null;
   private lastFrameMs = 0;
@@ -76,7 +78,7 @@ export class SkillingMiniGameController {
   private readonly fishPillBag: HTMLElement | null;
   private readonly fishStopBtn: HTMLButtonElement | null;
 
-  // Ultra-slim woodcutting & mining pill DOM refs (watch your hero chop/mine!)
+  // Ultra-slim gathering & station crafting pill DOM refs (watch your hero work!)
   private readonly wcRoot: HTMLElement | null;
   private readonly wcIcon: HTMLImageElement | null;
   private readonly wcToolBadge: HTMLElement | null;
@@ -121,6 +123,7 @@ export class SkillingMiniGameController {
       ev.preventDefault();
       ev.stopPropagation();
       this.woodcut = null;
+      this.stationCraftActive = false;
       if (this.wcRoot) this.wcRoot.hidden = true;
       this.send({ type: 'woodcut_cancel' });
       this.stopLoopIfIdle();
@@ -152,8 +155,9 @@ export class SkillingMiniGameController {
       this.cancelFishing();
       return true;
     }
-    if (this.woodcut) {
+    if (this.woodcut || this.stationCraftActive) {
       this.woodcut = null;
+      this.stationCraftActive = false;
       if (this.wcRoot) this.wcRoot.hidden = true;
       this.send({ type: 'woodcut_cancel' });
       this.stopLoopIfIdle();
@@ -168,6 +172,7 @@ export class SkillingMiniGameController {
     bagInfo?: { used: number; max: number }
   ): void {
     this.woodcut = null;
+    this.stationCraftActive = false;
     if (this.wcRoot) this.wcRoot.hidden = true;
 
     const repeatCast = this.fishing !== null && this.lastFishingNodeId === session.nodeId;
@@ -317,29 +322,115 @@ export class SkillingMiniGameController {
   setWoodcutState(session: WoodcuttingSessionInfo | null): void {
     if (!session) {
       this.woodcut = null;
-      if (this.wcRoot) this.wcRoot.hidden = true;
+      if (!this.stationCraftActive && this.wcRoot) this.wcRoot.hidden = true;
       this.stopLoopIfIdle();
       return;
     }
+    this.stationCraftActive = false;
     this.hideFishing();
     this.woodcut = session;
     const isMining = session.mode === 'mining';
+    const isHerblore = session.mode === 'herblore';
+    const isRunecrafting = session.mode === 'runecrafting';
     if (this.wcIcon) {
       this.wcIcon.src = getItemSpriteDataUrl(
-        session.toolTemplateId ?? (isMining ? 'bronze_pickaxe' : 'iron_hatchet')
+        isHerblore || isRunecrafting
+          ? session.logTemplateId
+          : session.toolTemplateId ?? (isMining ? 'bronze_pickaxe' : 'iron_hatchet')
       );
     }
     if (this.wcToolBadge) {
-      this.wcToolBadge.textContent = isMining ? 'Pickaxe' : 'Axe';
+      this.wcToolBadge.textContent = isMining
+        ? 'Pickaxe'
+        : isHerblore
+          ? 'Herblore'
+          : isRunecrafting
+            ? 'Runecraft'
+            : 'Axe';
     }
     if (this.wcTitle) {
-      this.wcTitle.textContent = isMining ? `Mining ${session.treeName}` : `Chopping ${session.treeName}`;
+      const baseTitle = isMining
+        ? `Mining ${session.treeName}`
+        : isHerblore
+          ? `Foraging ${session.treeName}`
+          : isRunecrafting
+            ? `Siphoning ${session.treeName}`
+            : `Chopping ${session.treeName}`;
+      const showActionHint =
+        (session.lastHitOutcome === 'glance' || session.lastHitOutcome === 'heavy') &&
+        Boolean(session.lastActionText);
+      this.wcTitle.textContent = showActionHint ? session.lastActionText! : baseTitle;
+      this.wcTitle.classList.toggle('is-glance', session.lastHitOutcome === 'glance');
+      this.wcTitle.classList.toggle('is-heavy', session.lastHitOutcome === 'heavy');
     }
     if (this.wcHpText) {
       this.wcHpText.textContent = `${session.hp}/${session.maxHp}`;
     }
     if (this.wcRoot) {
       this.wcRoot.classList.toggle('is-mining', isMining);
+      this.wcRoot.classList.toggle('is-herblore', isHerblore);
+      this.wcRoot.classList.toggle('is-runecrafting', isRunecrafting);
+      this.wcRoot.classList.remove('is-cooking');
+      this.wcRoot.hidden = false;
+    }
+  }
+
+  syncStationCraftPill(player: PlayerState, serverNow: number): void {
+    if (this.fishing || this.woodcut) {
+      this.stationCraftActive = false;
+      return;
+    }
+    const remainingMs =
+      player.activeSkill && typeof player.skillAnimUntil === 'number'
+        ? player.skillAnimUntil - serverNow
+        : 0;
+    if (!player.activeSkill || remainingMs <= 0 || !player.skillActivityLabel) {
+      if (this.stationCraftActive) {
+        this.stationCraftActive = false;
+        if (this.wcRoot) this.wcRoot.hidden = true;
+      }
+      return;
+    }
+
+    this.stationCraftActive = true;
+    const isCooking = player.activeSkill === 'cooking';
+    const isSmithing = player.activeSkill === 'smithing';
+    const isHerblore = player.activeSkill === 'herblore';
+    const isRunecrafting = player.activeSkill === 'runecrafting';
+
+    if (this.wcIcon) {
+      this.wcIcon.src = getItemSpriteDataUrl(
+        player.skillActivityIcon ??
+          (isCooking
+            ? 'grilled_perch'
+            : isSmithing
+              ? 'bronze_bar'
+              : isHerblore
+                ? 'elixir_might'
+                : 'waystone_rune')
+      );
+    }
+    if (this.wcToolBadge) {
+      this.wcToolBadge.textContent = isCooking
+        ? 'Cooking'
+        : isSmithing
+          ? 'Smithing'
+          : isHerblore
+            ? 'Brewing'
+            : 'Altar';
+    }
+    if (this.wcTitle) {
+      this.wcTitle.textContent = player.skillActivityLabel;
+      this.wcTitle.classList.remove('is-glance', 'is-heavy');
+    }
+    if (this.wcHpText) {
+      this.wcHpText.textContent = `${Math.max(1, Math.ceil(remainingMs / 1000))}s`;
+    }
+    if (this.wcRoot) {
+      this.wcRoot.classList.toggle('is-mining', isSmithing);
+      this.wcRoot.classList.toggle('is-herblore', isHerblore);
+      this.wcRoot.classList.toggle('is-runecrafting', isRunecrafting);
+      this.wcRoot.classList.toggle('is-cooking', isCooking);
       this.wcRoot.hidden = false;
     }
   }

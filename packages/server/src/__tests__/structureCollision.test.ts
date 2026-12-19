@@ -11,6 +11,9 @@ import {
   MemoryCharacterStore,
   moveContinuous,
   OVERWORLD_BLUEPRINTS,
+  rollGatherIntervalJitter,
+  rollGatherStrikeOutcome,
+  rollNodeToughness,
   type ServerMessage
 } from '@lutik/shared';
 import { describe, expect, it } from 'vitest';
@@ -144,7 +147,7 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     }
   });
 
-  it('drives multi-chop woodcutting with axe auto-swap and timed live animations for cooking, smithing, herblore & runecrafting', async () => {
+  it('drives multi-chop woodcutting with axe auto-swap, multi-step herblore foraging, and timed live station animations', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
     const messages: ServerMessage[] = [];
@@ -161,7 +164,7 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
       createItemInstance('rune_essence', { id: 'test_ess', quantity: 4 })
     );
 
-    // Test Valenhold Campfire Cooking animation
+    // Test Valenhold Campfire Cooking live animation + station pill label
     const vhMap = getZoneBlueprintById('valenhold')!.map;
     const campfire = (vhMap.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
     hero.x = campfire.x - 1;
@@ -169,25 +172,32 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch' }, 1000);
     expect(hero.activeSkill).toBe('cooking');
     expect(hero.skillAnimVariant).toBe('cook');
-    expect(hero.skillAnimUntil).toBeGreaterThan(1000);
+    expect(hero.skillAnimUntil).toBeGreaterThanOrEqual(3300);
+    expect(hero.skillActivityLabel).toContain('Cooking');
+    expect(hero.skillActivityIcon).toBe('grilled_perch');
 
-    // Test Valenhold Herb Foraging animation
+    // Test Valenhold Herb Foraging multi-step live gathering session
     const herb = (vhMap.resourceNodes ?? []).find((n) => n.kind === 'herb_patch')!;
     hero.x = herb.x - 1;
     hero.y = herb.y;
+    messages.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: herb.id }, 2000);
     expect(hero.activeSkill).toBe('herblore');
     expect(hero.skillAnimVariant).toBe('forage');
-    expect(hero.skillAnimUntil).toBeGreaterThan(2000);
+    const herbMsg = messages.find((m) => m.type === 'woodcut_state');
+    expect(herbMsg && herbMsg.type === 'woodcut_state' && herbMsg.session?.mode).toBe('herblore');
+    expect(herbMsg && herbMsg.type === 'woodcut_state' && (herbMsg.session?.maxHp ?? 0)).toBeGreaterThanOrEqual(2);
 
-    // Test Valenhold Runic Altar Imbuing animation
+    // Test Valenhold Runic Altar Imbuing live animation + station pill label
     const altar = (vhMap.resourceNodes ?? []).find((n) => n.kind === 'rune_altar')!;
     hero.x = altar.x - 1;
     hero.y = altar.y;
     world.handleMessage(hero.id, { type: 'craft_rune', recipeId: 'craft_waystone_rune' }, 3000);
     expect(hero.activeSkill).toBe('runecrafting');
     expect(hero.skillAnimVariant).toBe('imbue');
-    expect(hero.skillAnimUntil).toBeGreaterThan(3000);
+    expect(hero.skillAnimUntil).toBeGreaterThanOrEqual(5300);
+    expect(hero.skillActivityLabel).toContain('Attuning');
+    expect(hero.skillActivityIcon).toBe('waystone_rune');
 
     // Fast-travel to Whisperwood Grove and chop an Oak Tree -> auto-swaps from riverwood_rod to iron_hatchet!
     const ww = getZoneBlueprintById('whisperwood')!.map;
@@ -203,5 +213,71 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     expect(hero.skillAnimVariant).toBe('chop');
     const wcMsg = messages.find((m) => m.type === 'woodcut_state');
     expect(wcMsg && wcMsg.type === 'woodcut_state' && wcMsg.session?.toolTemplateId).toBe('iron_hatchet');
+  });
+
+  it('varies gathering strike outcomes (glancing 0-dmg blows, solid hits, 2x breakthroughs), swing tempo, and node toughness organically', async () => {
+    // 1. Unit checks across all 4 gathering modes
+    for (const mode of ['mining', 'woodcutting', 'herblore', 'runecrafting'] as const) {
+      const glance = rollGatherStrikeOutcome(mode, 1, 1, 1, () => 0.04);
+      const solid = rollGatherStrikeOutcome(mode, 1, 1, 1, () => 0.5);
+      const heavy = rollGatherStrikeOutcome(mode, 1, 1, 1, () => 0.98);
+      expect(glance.outcome).toBe('glance');
+      expect(glance.damage).toBe(0);
+      expect(solid.outcome).toBe('hit');
+      expect(solid.damage).toBe(1);
+      expect(heavy.outcome).toBe('heavy');
+      expect(heavy.damage).toBe(2);
+    }
+
+    // Higher tool tier & level reduce glancing frequency (at r=0.25, Lv.1 Bronze Pick glances while Lv.10 Tier-4 Pick lands solid!)
+    expect(rollGatherStrikeOutcome('mining', 1, 1, 1, () => 0.25).outcome).toBe('glance');
+    expect(rollGatherStrikeOutcome('mining', 10, 4, 1, () => 0.25).outcome).toBe('hit');
+
+    // Organic swing interval jitter varies noticeably across RNG draws & outcomes
+    const fastSwing = rollGatherIntervalJitter(960, 'glance', () => 0.05);
+    const slowSwing = rollGatherIntervalJitter(960, 'heavy', () => 0.95);
+    expect(slowSwing).toBeGreaterThan(fastSwing + 300);
+
+    // Varied node toughness spawns softer, standard, and tougher rocks/trees/herbs/monoliths
+    expect(rollNodeToughness(3, 'mining', () => 0.1)).toBe(2);
+    expect(rollNodeToughness(3, 'mining', () => 0.5)).toBe(3);
+    expect(rollNodeToughness(3, 'mining', () => 0.95)).toBe(5);
+    expect(rollNodeToughness(2, 'herblore', () => 0.1)).toBe(2);
+    expect(rollNodeToughness(2, 'herblore', () => 0.95)).toBe(4);
+
+    // 2. End-to-end live mining: glancing strike swings and emits callout WITHOUT dropping rock HP!
+    let nextRng = 0.5;
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => nextRng);
+    const messages: ServerMessage[] = [];
+    const miner = await world.addPlayer('QuarryMiner', 'knight', (m) => messages.push(m));
+    miner.discoveredZones = ['valenhold', 'ironpeak'];
+    miner.equipment.weapon = createItemInstance('bronze_pickaxe', { id: 'miner_pick', quantity: 1 });
+    world.handleMessage(miner.id, { type: 'fast_travel', targetZoneId: 'ironpeak' }, 1000);
+
+    const quarry = getZoneBlueprintById('ironpeak')!.map;
+    const copper = (quarry.resourceNodes ?? []).find((n) => n.kind === 'ore_vein')!;
+    miner.x = copper.x - 1;
+    miner.y = copper.y;
+    world.handleMessage(miner.id, { type: 'interact_node', nodeId: copper.id }, 1200);
+
+    // Force a glancing strike on first auto-swing (r = 0.05 -> damage 0, 'TINK!')
+    messages.length = 0;
+    nextRng = 0.05;
+    world.tick(1700);
+    const glanceWc = messages.find((m) => m.type === 'woodcut_state');
+    expect(glanceWc && glanceWc.type === 'woodcut_state' && glanceWc.session?.lastHitOutcome).toBe('glance');
+    expect(glanceWc && glanceWc.type === 'woodcut_state' && glanceWc.session?.hp).toBe(
+      glanceWc && glanceWc.type === 'woodcut_state' ? glanceWc.session?.maxHp : -1
+    );
+    expect(miner.attackAnimUntil).toBeGreaterThan(1700);
+
+    // Next swing lands a 2x breakthrough (r = 0.97 -> VEIN SPLIT! 2x), dropping HP by 2!
+    messages.length = 0;
+    nextRng = 0.97;
+    world.tick(3500);
+    const heavyWc = messages.find((m) => m.type === 'woodcut_state');
+    expect(heavyWc && heavyWc.type === 'woodcut_state' && heavyWc.session?.lastHitOutcome).toBe('heavy');
+    expect(heavyWc && heavyWc.type === 'woodcut_state' && heavyWc.session?.hp).toBe(1);
   });
 });
