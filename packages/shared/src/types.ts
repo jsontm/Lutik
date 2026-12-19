@@ -704,6 +704,10 @@ export interface PlayerState {
   skillNodeId?: string | null;
   skillTargetX?: number;
   skillTargetY?: number;
+  /** Timestamp until which a timed skilling animation (cook/smith/forage/brew/siphon/imbue) plays */
+  skillAnimUntil?: number;
+  /** Specific visual choreography variant for the active skilling action */
+  skillAnimVariant?: SkillAnimVariant | null;
   /** Per-player Combat Feel mode & tuning preferences (Classic vs. Weighty Slice 1) */
   combatFeel?: CombatFeelTuning;
   /** Currently active choreographed combat action (drives synced movement lock & multi-frame animations) */
@@ -711,6 +715,16 @@ export interface PlayerState {
   /** One-way Starfall Isle Tutorial Island progress for newly created heroes */
   tutorial?: PlayerTutorialState;
 }
+
+export type SkillAnimVariant =
+  | 'chop'
+  | 'mine'
+  | 'cook'
+  | 'smith'
+  | 'forage'
+  | 'brew'
+  | 'siphon'
+  | 'imbue';
 
 export type CombatFeelMode = 'classic' | 'weighty';
 
@@ -883,6 +897,8 @@ export interface PublicPlayer {
   activeSkill?: ActiveSkillKind | null;
   skillTargetX?: number;
   skillTargetY?: number;
+  skillAnimUntil?: number;
+  skillAnimVariant?: SkillAnimVariant | null;
   combatFeelMode?: CombatFeelMode;
   combatAction?: ActiveCombatAction | null;
 }
@@ -1045,6 +1061,7 @@ export interface WoodcuttingSessionInfo {
   mode?: 'woodcutting' | 'mining';
   treeName: string;
   logTemplateId: string;
+  toolTemplateId?: string;
   hp: number;
   maxHp: number;
   axeTier: number;

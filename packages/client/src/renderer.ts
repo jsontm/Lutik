@@ -19,6 +19,7 @@ import {
   getZoneSignpostTheme,
   hasQuestUnlock,
   isAimableMovementSpell,
+  ITEM_TEMPLATES,
   ZONE_METADATA,
   isBoxWalkable,
   meetsLootRarityFilter,
@@ -59,6 +60,8 @@ import {
   getCharacterSprite,
   getFishingHandAnchor,
   getFullCharacterSprite,
+  getSkillingHandAnchor,
+  isSkillingPose,
   quantizeAimDeg,
   type CharacterPose
 } from './characterSprites';
@@ -786,6 +789,10 @@ export class WorldRenderer {
   private selfFishingVisual: FishingVisualSnapshot | null = null;
   private waterFishEco: WaterFishEcosystem | null = null;
   private lastFishEcoStepMs = 0;
+  private readonly nodePrevHp = new Map<string, { hp: number; depleted: boolean; speciesKey: string }>();
+  private readonly nodeHitShake = new Map<string, { at: number; dir: number; kind: 'tree' | 'ore' }>();
+  private readonly fellingTrees = new Map<string, { startedAt: number; speciesKey: string; dir: number }>();
+  private nodeTrackingZoneId = '';
 
   public setFishingVisualState(snapshot: FishingVisualSnapshot | null): void {
     this.selfFishingVisual = snapshot;
@@ -909,9 +916,57 @@ export class WorldRenderer {
       }
     }
 
+    // Track tree/ore hits and timber felling transitions for tactile multi-chop visual feedback
+    const snapNowPerf = performance.now();
+    if (snapshot.zoneId !== this.nodeTrackingZoneId) {
+      this.nodeTrackingZoneId = snapshot.zoneId;
+      this.nodePrevHp.clear();
+      this.nodeHitShake.clear();
+      this.fellingTrees.clear();
+    }
+    for (const node of snapshot.resourceNodes) {
+      if (node.kind !== 'tree' && node.kind !== 'ore_vein') continue;
+      const depleted = node.depletedUntil > snapshot.serverTime || node.hp <= 0;
+      const speciesKey =
+        node.tierId === 'birch_tree'
+          ? 'tree_birch'
+          : node.tierId === 'willow_tree'
+            ? 'tree_willow'
+            : node.tierId === 'ashen_tree'
+              ? 'tree_ashen'
+              : node.tierId === 'elderwood_tree'
+                ? 'tree_elderwood'
+                : 'tree_oak';
+      const prev = this.nodePrevHp.get(node.id);
+      if (prev && !prev.depleted) {
+        const hitter =
+          snapshot.players.find(
+            (pl) =>
+              (pl.activeSkill === 'woodcutting' || pl.activeSkill === 'mining') &&
+              pl.skillTargetX === node.x &&
+              pl.skillTargetY === node.y
+          ) ?? self;
+        const dir = hitter.x <= node.x ? 1 : -1;
+        if (node.hp < prev.hp) {
+          this.nodeHitShake.set(node.id, {
+            at: snapNowPerf,
+            dir,
+            kind: node.kind === 'tree' ? 'tree' : 'ore'
+          });
+        }
+        if (depleted && node.kind === 'tree') {
+          this.fellingTrees.set(node.id, { startedAt: snapNowPerf, speciesKey, dir });
+          if (Math.hypot(self.x - node.x, self.y - node.y) <= 3.2) {
+            this.triggerCameraShake(2.2, 160);
+          }
+        }
+      }
+      this.nodePrevHp.set(node.id, { hp: node.hp, depleted, speciesKey });
+    }
+
     this.self = self;
     this.snapshot = snapshot;
-    this.snapshotReceivedAt = performance.now();
+    this.snapshotReceivedAt = snapNowPerf;
   }
 
   setLocalStick(vx: number, vy: number): void {
@@ -3783,7 +3838,8 @@ export class WorldRenderer {
                 : node.tierId === 'elderwood_tree'
                   ? 'tree_elderwood'
                   : 'tree_oak';
-        const spriteImg = this.atlas.objects.get(isDepleted ? 'tree_stump' : speciesKey);
+        const fullTreeImg = this.atlas.objects.get(speciesKey);
+        const stumpImg = this.atlas.objects.get('tree_stump');
         const labelColor =
           node.tierId === 'ashen_tree'
             ? '#fb923c'
@@ -3794,23 +3850,119 @@ export class WorldRenderer {
                 : node.tierId === 'birch_tree'
                   ? '#e8f582'
                   : '#a6e68a';
+        const leafBurstCol =
+          node.tierId === 'ashen_tree'
+            ? '#fb923c'
+            : node.tierId === 'elderwood_tree'
+              ? '#c084fc'
+              : node.tierId === 'birch_tree'
+                ? '#bef264'
+                : '#4ade80';
 
-        const treeDrawW = !isDepleted && spriteImg ? Math.round(ts * (spriteImg.width / 32)) : ts;
-        const treeDrawH = !isDepleted && spriteImg ? Math.round(ts * (spriteImg.height / 32)) : ts;
+        const treeDrawW = fullTreeImg ? Math.round(ts * (fullTreeImg.width / 32)) : ts;
+        const treeDrawH = fullTreeImg ? Math.round(ts * (fullTreeImg.height / 32)) : ts;
         const canopyTopY = isDepleted ? node.y * ts : Math.round((node.y + 1.0) * ts - treeDrawH);
+        const pivotY = Math.round((node.y + 0.94) * ts);
+
+        const activeHit = this.nodeHitShake.get(node.id);
+        const hitElapsed = activeHit ? now - activeHit.at : 9999;
+        if (activeHit && hitElapsed >= 300) {
+          this.nodeHitShake.delete(node.id);
+        }
+        const activeFell = this.fellingTrees.get(node.id);
+        const fellElapsed = activeFell ? now - activeFell.startedAt : 9999;
+        if (activeFell && fellElapsed >= 780) {
+          this.fellingTrees.delete(node.id);
+        }
 
         yItems.push({
           sortY: (node.y + 0.96) * ts,
           draw: () => {
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
             this.drawShadow(ctx, cx, (node.y + 0.94) * ts, isDepleted ? ts * 0.28 : ts * 0.44);
-            if (spriteImg) {
-              if (isDepleted) {
-                ctx.drawImage(spriteImg, node.x * ts, node.y * ts, ts, ts);
-              } else {
-                const drawX = Math.round(cx - treeDrawW / 2);
-                ctx.drawImage(spriteImg, drawX, canopyTopY, treeDrawW, treeDrawH);
+            if (isDepleted) {
+              if (stumpImg) {
+                ctx.drawImage(stumpImg, Math.round(node.x * ts), Math.round(node.y * ts), ts, ts);
+              }
+              // Gravity-accelerated 90-degree timber felling fall into the stump!
+              if (activeFell && fellElapsed < 780) {
+                const fellSprite = this.atlas.objects.get(activeFell.speciesKey) ?? fullTreeImg;
+                if (fellSprite) {
+                  const t = fellElapsed / 780;
+                  const fallFrac = Math.min(1, t / 0.68);
+                  const easedFall = fallFrac * fallFrac;
+                  const bounce = t > 0.68 && t < 0.8 ? -Math.sin(((t - 0.68) / 0.12) * Math.PI) * 0.05 : 0;
+                  const angle = activeFell.dir * (easedFall * (Math.PI * 0.48) + bounce);
+                  const fadeAlpha = t <= 0.68 ? 1 : Math.max(0, 1 - (t - 0.68) / 0.32);
+
+                  ctx.save();
+                  ctx.globalAlpha = fadeAlpha;
+                  ctx.translate(cx, pivotY);
+                  ctx.rotate(angle);
+                  ctx.drawImage(fellSprite, Math.round(-treeDrawW / 2), Math.round(canopyTopY - pivotY), treeDrawW, treeDrawH);
+                  ctx.restore();
+
+                  // Leaf & dust impact burst where the felled canopy hits the turf
+                  if (t >= 0.6) {
+                    const puffT = Math.min(1, (t - 0.6) / 0.4);
+                    const landX = cx + activeFell.dir * treeDrawH * 0.62;
+                    const landY = pivotY - 2;
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, 1 - puffT);
+                    for (let p = 0; p < 7; p++) {
+                      const spread = (p - 3) * (ts * 0.13);
+                      const lx = landX + spread + activeFell.dir * puffT * 10;
+                      const ly = landY - Math.sin(puffT * Math.PI) * (10 + (p % 3) * 5) + (p % 2) * 3;
+                      ctx.fillStyle = p % 2 === 0 ? leafBurstCol : '#d6c7a1';
+                      ctx.fillRect(Math.round(lx), Math.round(ly), p % 3 === 0 ? 4 : 3, 3);
+                    }
+                    ctx.restore();
+                  }
+                }
+              }
+            } else if (fullTreeImg) {
+              const isShaking = activeHit && hitElapsed >= 0 && hitElapsed < 280;
+              const damp = isShaking ? Math.exp(-hitElapsed / 115) : 0;
+              const shakeX = isShaking ? Math.round(Math.sin(hitElapsed / 20) * damp * 3.8 * activeHit.dir) : 0;
+              const shakeRot = isShaking ? Math.sin(hitElapsed / 22) * damp * 0.045 * activeHit.dir : 0;
+
+              ctx.save();
+              ctx.translate(cx + shakeX, pivotY);
+              if (shakeRot !== 0) ctx.rotate(shakeRot);
+              ctx.drawImage(fullTreeImg, Math.round(-treeDrawW / 2), Math.round(canopyTopY - pivotY), treeDrawW, treeDrawH);
+
+              // Progressive axe chop-notch carved visibly into the lower trunk!
+              if (node.hp < node.maxHp) {
+                const damageFrac = Math.min(1, (node.maxHp - node.hp) / Math.max(1, node.maxHp));
+                const notchW = Math.max(3, Math.round(ts * (0.08 + damageFrac * 0.14)));
+                const notchH = Math.max(3, Math.round(ts * 0.09));
+                const notchSide = activeHit ? -activeHit.dir : -1;
+                const nx = notchSide < 0 ? Math.round(-ts * 0.12) : Math.round(ts * 0.12 - notchW);
+                const ny = Math.round(-ts * 0.24);
+                ctx.fillStyle = '#1c140f';
+                ctx.fillRect(nx, ny, notchW, notchH);
+                ctx.fillStyle = '#e5c294';
+                ctx.fillRect(nx + (notchSide < 0 ? 1 : 0), ny + 1, Math.max(1, notchW - 1), Math.max(1, notchH - 2));
+              }
+              ctx.restore();
+
+              // Crisp woodchips & fluttering canopy leaves bursting on each axe strike!
+              if (isShaking) {
+                const p = hitElapsed / 280;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, 1 - p);
+                for (let k = 0; k < 5; k++) {
+                  const chipDir = k % 2 === 0 ? -activeHit.dir : activeHit.dir;
+                  const bx = cx + chipDir * (4 + p * (10 + k * 3));
+                  const by = (k < 3 ? pivotY - ts * 0.24 : canopyTopY + ts * 0.45) - Math.sin(p * Math.PI) * 9 + p * 8;
+                  ctx.fillStyle = k < 3 ? (k === 0 ? '#f3d5a5' : '#9a683a') : leafBurstCol;
+                  ctx.fillRect(Math.round(bx), Math.round(by), 3, 3);
+                }
+                ctx.restore();
               }
             }
+            ctx.restore();
           }
         });
         labelDraws.push(() => {
@@ -3818,7 +3970,6 @@ export class WorldRenderer {
             const secs = Math.max(1, Math.ceil((node.depletedUntil - serverNowForNodes) / 1000));
             this.drawWorldLabel(ctx, `Regrowing (${secs}s)`, cx, node.y * ts + 2, '#b0a79b');
           } else {
-            // Subtle chop durability bar when partially chopped
             if (node.hp < node.maxHp) {
               const barW = Math.round(ts * 0.72);
               const barX = cx - barW / 2;
@@ -3842,55 +3993,59 @@ export class WorldRenderer {
         const isDepleted = node.depletedUntil > serverNowForNodes || node.hp <= 0;
         const oreDef = MINING_ORE_TIERS[node.tierId] ?? MINING_ORE_TIERS.copper_vein;
         const veinCol = oreDef.veinColor;
+        const oreKey = isDepleted
+          ? 'ore_depleted'
+          : node.tierId === 'obsidian_vein' || node.tierId === 'magma_vein'
+            ? 'ore_obsidian'
+            : node.tierId === 'starlight_vein'
+              ? 'ore_starlight'
+              : node.tierId === 'mithril_vein'
+                ? 'ore_mithril'
+                : node.tierId === 'iron_vein'
+                  ? 'ore_iron'
+                  : 'ore_copper';
+        const oreImg = this.atlas.objects.get(oreKey);
+        const drawW = oreImg ? Math.round(ts * (oreImg.width / 32)) : ts;
+        const drawH = oreImg ? Math.round(ts * (oreImg.height / 32)) : ts;
+        const topY = Math.round((node.y + 1.0) * ts - drawH);
+
+        const activeHit = this.nodeHitShake.get(node.id);
+        const hitElapsed = activeHit ? now - activeHit.at : 9999;
+        if (activeHit && hitElapsed >= 260) {
+          this.nodeHitShake.delete(node.id);
+        }
 
         yItems.push({
-          sortY: (node.y + 0.94) * ts,
+          sortY: (node.y + 0.95) * ts,
           draw: () => {
             ctx.save();
-            this.drawShadow(ctx, cx, (node.y + 0.92) * ts, isDepleted ? ts * 0.28 : ts * 0.4);
-            if (isDepleted) {
-              // Depleted cracked rubble mound
-              ctx.fillStyle = '#44403c';
-              ctx.fillRect(cx - ts * 0.26, cy + ts * 0.08, ts * 0.52, ts * 0.22);
-              ctx.fillStyle = '#57534e';
-              ctx.fillRect(cx - ts * 0.16, cy, ts * 0.34, ts * 0.16);
-              ctx.strokeStyle = '#1c1917';
-              ctx.lineWidth = 1.5;
-              ctx.strokeRect(cx - ts * 0.26, cy + ts * 0.08, ts * 0.52, ts * 0.22);
-            } else {
-              // Chunky faceted granite boulder with gleaming mineral seams
-              ctx.fillStyle = '#44403c';
-              ctx.beginPath();
-              ctx.moveTo(cx - ts * 0.36, cy + ts * 0.32);
-              ctx.lineTo(cx - ts * 0.32, cy - ts * 0.14);
-              ctx.lineTo(cx - ts * 0.06, cy - ts * 0.34);
-              ctx.lineTo(cx + ts * 0.26, cy - ts * 0.2);
-              ctx.lineTo(cx + ts * 0.36, cy + ts * 0.32);
-              ctx.closePath();
-              ctx.fill();
-              ctx.strokeStyle = '#1c1917';
-              ctx.lineWidth = 1.8;
-              ctx.stroke();
-
-              // Lit top ridge
-              ctx.fillStyle = '#6b645e';
-              ctx.beginPath();
-              ctx.moveTo(cx - ts * 0.24, cy - ts * 0.1);
-              ctx.lineTo(cx - ts * 0.05, cy - ts * 0.28);
-              ctx.lineTo(cx + ts * 0.2, cy - ts * 0.16);
-              ctx.lineTo(cx + ts * 0.06, cy);
-              ctx.closePath();
-              ctx.fill();
-
-              // Shimmering mineral crystal veins
-              const shimmer = 0.72 + 0.28 * Math.sin(now / 320 + node.x * 1.7 + node.y);
-              ctx.fillStyle = veinCol;
-              ctx.fillRect(cx - ts * 0.2, cy - ts * 0.06, ts * 0.14, ts * 0.12);
-              ctx.fillRect(cx + ts * 0.05, cy - ts * 0.14, ts * 0.15, ts * 0.14);
-              ctx.fillRect(cx - ts * 0.04, cy + ts * 0.08, ts * 0.18, ts * 0.12);
-              ctx.fillStyle = `rgba(255, 255, 255, ${shimmer * 0.7})`;
-              ctx.fillRect(cx - ts * 0.18, cy - ts * 0.05, ts * 0.05, ts * 0.04);
-              ctx.fillRect(cx + ts * 0.08, cy - ts * 0.12, ts * 0.06, ts * 0.04);
+            ctx.imageSmoothingEnabled = false;
+            this.drawShadow(ctx, cx, (node.y + 0.93) * ts, isDepleted ? ts * 0.3 : ts * 0.42);
+            const isShaking = !isDepleted && activeHit && hitElapsed >= 0 && hitElapsed < 240;
+            const shakeX = isShaking ? Math.round(Math.sin(hitElapsed / 17) * Math.exp(-hitElapsed / 90) * 3.2 * activeHit.dir) : 0;
+            if (oreImg) {
+              ctx.drawImage(oreImg, Math.round(cx - drawW / 2) + shakeX, topY, drawW, drawH);
+            }
+            if (!isDepleted) {
+              // Subtle animated mineral glint pixel across crystal seams
+              const glintPhase = (now / 420 + node.x * 1.3 + node.y) % 4;
+              if (glintPhase < 0.7) {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(Math.round(cx + ts * 0.08 + shakeX), Math.round(cy - ts * 0.14), 2, 2);
+              }
+              // Crisp pickaxe strike sparks & stone chips on impact!
+              if (isShaking) {
+                const p = hitElapsed / 240;
+                ctx.globalAlpha = Math.max(0, 1 - p);
+                for (let s = 0; s < 6; s++) {
+                  const ang = -Math.PI * 0.88 + (s / 5) * Math.PI * 0.76;
+                  const dist = 5 + p * ts * 0.42;
+                  const sx = cx + Math.cos(ang) * dist;
+                  const sy = cy - ts * 0.06 + Math.sin(ang) * dist + p * p * 10;
+                  ctx.fillStyle = s % 3 === 0 ? '#ffffff' : s % 3 === 1 ? '#fde047' : veinCol;
+                  ctx.fillRect(Math.round(sx), Math.round(sy), s % 2 === 0 ? 3 : 2, 2);
+                }
+              }
             }
             ctx.restore();
           }
@@ -3903,68 +4058,55 @@ export class WorldRenderer {
             if (node.hp < node.maxHp) {
               const barW = Math.round(ts * 0.72);
               const barX = cx - barW / 2;
-              const barY = node.y * ts - 12;
+              const barY = topY - 4;
               ctx.fillStyle = 'rgba(0,0,0,0.78)';
               ctx.fillRect(barX - 1, barY - 1, barW + 2, 6);
               ctx.fillStyle = veinCol;
               ctx.fillRect(barX, barY, Math.max(0, barW * (node.hp / Math.max(1, node.maxHp))), 4);
             }
-            this.drawWorldLabel(ctx, node.name, cx, node.y * ts - 14, veinCol, getPixelIconCanvas('node_pickaxe'));
+            this.drawWorldLabel(ctx, node.name, cx, topY - 6, veinCol, getPixelIconCanvas('node_pickaxe'));
           }
         });
       } else if (node.kind === 'anvil') {
         const anvilGlow = this.getGlowSprite('anvil_glow', [
-          [0, 'rgba(251, 146, 60, 0.38)'],
-          [0.55, 'rgba(239, 68, 68, 0.14)'],
+          [0, 'rgba(251, 146, 60, 0.36)'],
+          [0.55, 'rgba(239, 68, 68, 0.13)'],
           [1, 'rgba(0, 0, 0, 0)']
         ]);
+        const anvilFrame = Math.floor(now / 260 + node.x) % 2;
+        const anvilImg = this.atlas.objects.get(`anvil_${anvilFrame}`) ?? this.atlas.objects.get('anvil_0');
+        const drawW = anvilImg ? Math.round(ts * (anvilImg.width / 32)) : ts;
+        const drawH = anvilImg ? Math.round(ts * (anvilImg.height / 32)) : ts;
+        const topY = Math.round((node.y + 1.0) * ts - drawH);
+
         yItems.push({
-          sortY: (node.y + 0.95) * ts,
+          sortY: (node.y + 0.96) * ts,
           draw: () => {
             ctx.save();
-            // Warm glowing smelter forge aura on ground
-            const flicker = 0.85 + 0.15 * Math.sin(now / 120 + node.x);
+            ctx.imageSmoothingEnabled = false;
+            const flicker = 0.86 + 0.14 * Math.sin(now / 120 + node.x);
             const glowR = ts * 1.15 * flicker;
-            ctx.drawImage(anvilGlow, cx - glowR, cy + ts * 0.05 - glowR, glowR * 2, glowR * 2);
+            ctx.drawImage(anvilGlow, cx - glowR, cy + ts * 0.04 - glowR, glowR * 2, glowR * 2);
 
-            this.drawShadow(ctx, cx, (node.y + 0.92) * ts, ts * 0.38);
+            this.drawShadow(ctx, cx, (node.y + 0.93) * ts, ts * 0.46);
+            if (anvilImg) {
+              ctx.drawImage(anvilImg, Math.round(cx - drawW / 2), topY, drawW, drawH);
+            }
 
-            // Stone smelter kiln back-left with molten firebox
-            ctx.fillStyle = '#475569';
-            ctx.fillRect(cx - ts * 0.36, cy - ts * 0.34, ts * 0.34, ts * 0.56);
-            ctx.fillStyle = '#f97316';
-            ctx.fillRect(cx - ts * 0.3, cy - ts * 0.04, ts * 0.22, ts * 0.2);
-            ctx.fillStyle = '#fef08a';
-            ctx.fillRect(cx - ts * 0.25, cy + ts * 0.02, ts * 0.12, ts * 0.1);
-            ctx.strokeStyle = '#18181b';
-            ctx.lineWidth = 1.5;
-            ctx.strokeRect(cx - ts * 0.36, cy - ts * 0.34, ts * 0.34, ts * 0.56);
-
-            // Heavy black-iron Blacksmith Anvil front-right
-            ctx.fillStyle = '#334155';
-            ctx.fillRect(cx - ts * 0.02, cy + ts * 0.16, ts * 0.34, ts * 0.16); // base
-            ctx.fillStyle = '#475569';
-            ctx.fillRect(cx + ts * 0.06, cy + ts * 0.04, ts * 0.18, ts * 0.14); // waist
-            ctx.fillStyle = '#64748b';
-            ctx.fillRect(cx - ts * 0.06, cy - ts * 0.08, ts * 0.42, ts * 0.14); // anvil horn & face
-            ctx.fillStyle = '#94a3b8';
-            ctx.fillRect(cx - ts * 0.02, cy - ts * 0.08, ts * 0.34, ts * 0.04); // polished steel top
-            ctx.strokeRect(cx - ts * 0.06, cy - ts * 0.08, ts * 0.42, ts * 0.14);
-
-            // Rising forge sparks
-            for (let s = 0; s < 2; s++) {
-              const ph = ((now / 1200 + s * 0.5) % 1);
-              const sx = cx - ts * 0.2 + Math.sin(ph * 6 + s) * 4;
-              const sy = cy - ts * 0.3 - ph * ts * 0.55;
-              ctx.globalAlpha = (1 - ph) * 0.78;
-              ctx.fillStyle = s === 0 ? '#fde047' : '#fb923c';
+            // Crisp rising pixel chimney embers
+            for (let s = 0; s < 3; s++) {
+              const ph = (now / 1250 + s * 0.33) % 1;
+              const sx = cx - ts * 0.24 + Math.sin(ph * 6 + s) * 3;
+              const sy = topY + 2 - ph * ts * 0.55;
+              ctx.globalAlpha = (1 - ph) * 0.8;
+              ctx.fillStyle = s === 0 ? '#fde047' : s === 1 ? '#fb923c' : '#d6d3d1';
               ctx.fillRect(Math.round(sx), Math.round(sy), 2, 2);
             }
             ctx.restore();
           }
         });
         labelDraws.push(() => {
-          this.drawWorldLabel(ctx, node.name, cx, node.y * ts - 12, '#fb923c', getPixelIconCanvas('node_anvil'));
+          this.drawWorldLabel(ctx, node.name, cx, topY - 4, '#fb923c', getPixelIconCanvas('node_anvil'));
         });
       } else if (node.kind === 'herb_patch') {
         const isDepleted = node.depletedUntil > serverNowForNodes || node.hp <= 0;
@@ -3980,31 +4122,41 @@ export class WorldRenderer {
                   : node.tierId === 'moonpetal_patch'
                     ? '#7dd3fc'
                     : '#86efac';
+        const herbKey = isDepleted
+          ? 'herb_depleted'
+          : node.tierId === 'emberbloom_patch'
+            ? 'herb_emberbloom'
+            : node.tierId === 'frostbloom_patch'
+              ? 'herb_frostbloom'
+              : node.tierId === 'saffron_patch'
+                ? 'herb_saffron'
+                : node.tierId === 'emberroot_patch'
+                  ? 'herb_emberroot'
+                  : node.tierId === 'moonpetal_patch'
+                    ? 'herb_moonpetal'
+                    : 'herb_sunleaf';
+        const herbImg = this.atlas.objects.get(herbKey);
+        const drawW = herbImg ? Math.round(ts * (herbImg.width / 32)) : ts;
+        const drawH = herbImg ? Math.round(ts * (herbImg.height / 32)) : ts;
+        const topY = Math.round((node.y + 1.0) * ts - drawH);
+
         yItems.push({
-          sortY: (node.y + 0.88) * ts,
+          sortY: (node.y + 0.9) * ts,
           draw: () => {
             ctx.save();
-            this.drawShadow(ctx, cx, (node.y + 0.88) * ts, ts * 0.28);
-            if (isDepleted) {
-              // Tended soil patch regrowing tiny sprout
-              ctx.fillStyle = '#5c4028';
-              ctx.fillRect(cx - ts * 0.22, cy + ts * 0.08, ts * 0.44, ts * 0.16);
-              ctx.fillStyle = '#4ade80';
-              ctx.fillRect(cx - 2, cy + ts * 0.04, 4, 5);
-            } else {
-              const sway = Math.sin(now / 420 + node.x * 1.3 + node.y) * 1.5;
-              // Lush dark green leaf base
-              ctx.fillStyle = '#166534';
-              ctx.fillRect(cx - ts * 0.26, cy + ts * 0.02, ts * 0.52, ts * 0.22);
-              ctx.fillStyle = '#22c55e';
-              ctx.fillRect(cx - ts * 0.2 + sway, cy - ts * 0.08, ts * 0.4, ts * 0.2);
-              // Glowing herb blossoms
-              ctx.fillStyle = herbColor;
-              ctx.fillRect(cx - ts * 0.16 + sway, cy - ts * 0.14, ts * 0.12, ts * 0.12);
-              ctx.fillRect(cx + ts * 0.04 + sway, cy - ts * 0.16, ts * 0.13, ts * 0.13);
-              ctx.fillRect(cx - ts * 0.04 + sway, cy - ts * 0.04, ts * 0.1, ts * 0.1);
-              ctx.fillStyle = '#ffffff';
-              ctx.fillRect(cx + ts * 0.07 + sway, cy - ts * 0.14, 2, 2);
+            ctx.imageSmoothingEnabled = false;
+            this.drawShadow(ctx, cx, (node.y + 0.9) * ts, isDepleted ? ts * 0.24 : ts * 0.34);
+            const sway = isDepleted ? 0 : Math.round(Math.sin(now / 520 + node.x * 1.4 + node.y) * 1.0);
+            if (herbImg) {
+              ctx.drawImage(herbImg, Math.round(cx - drawW / 2) + sway, topY, drawW, drawH);
+            }
+            if (!isDepleted) {
+              const dewPh = (now / 1400 + node.x * 0.4) % 1;
+              if (dewPh < 0.7) {
+                ctx.globalAlpha = Math.sin((dewPh / 0.7) * Math.PI) * 0.78;
+                ctx.fillStyle = herbColor;
+                ctx.fillRect(Math.round(cx + Math.sin(dewPh * 5) * 5), Math.round(topY + ts * 0.28 - dewPh * 8), 2, 2);
+              }
             }
             ctx.restore();
           }
@@ -4014,85 +4166,81 @@ export class WorldRenderer {
             const secs = Math.max(1, Math.ceil((node.depletedUntil - serverNowForNodes) / 1000));
             this.drawWorldLabel(ctx, `Sprouting (${secs}s)`, cx, node.y * ts + 2, '#9ca3af');
           } else {
-            this.drawWorldLabel(ctx, node.name, cx, node.y * ts - 8, herbColor, getPixelIconCanvas('node_herb'));
+            this.drawWorldLabel(ctx, node.name, cx, topY - 2, herbColor, getPixelIconCanvas('node_herb'));
           }
         });
       } else if (node.kind === 'cauldron') {
         const cauldronGlow = this.getGlowSprite('cauldron_glow', [
-          [0, 'rgba(74, 222, 128, 0.36)'],
+          [0, 'rgba(74, 222, 128, 0.34)'],
           [0.6, 'rgba(34, 197, 94, 0.12)'],
           [1, 'rgba(0, 0, 0, 0)']
         ]);
+        const cauldronFrame = Math.floor(now / 300 + node.x) % 2;
+        const cauldronImg = this.atlas.objects.get(`cauldron_${cauldronFrame}`) ?? this.atlas.objects.get('cauldron_0');
+        const drawW = cauldronImg ? Math.round(ts * (cauldronImg.width / 32)) : ts;
+        const drawH = cauldronImg ? Math.round(ts * (cauldronImg.height / 32)) : ts;
+        const topY = Math.round((node.y + 1.0) * ts - drawH);
+
         yItems.push({
-          sortY: (node.y + 0.94) * ts,
+          sortY: (node.y + 0.95) * ts,
           draw: () => {
             ctx.save();
-            const pulse = 0.84 + 0.16 * Math.sin(now / 180 + node.x);
-            const r = ts * 1.0 * pulse;
+            ctx.imageSmoothingEnabled = false;
+            const pulse = 0.85 + 0.15 * Math.sin(now / 180 + node.x);
+            const r = ts * 1.02 * pulse;
             ctx.drawImage(cauldronGlow, cx - r, cy - r, r * 2, r * 2);
 
-            this.drawShadow(ctx, cx, (node.y + 0.92) * ts, ts * 0.34);
-            // Cast-iron alchemist cauldron pot
-            ctx.fillStyle = '#1e293b';
-            ctx.fillRect(cx - ts * 0.28, cy - ts * 0.08, ts * 0.56, ts * 0.34);
-            ctx.fillStyle = '#334155';
-            ctx.fillRect(cx - ts * 0.32, cy - ts * 0.14, ts * 0.64, ts * 0.1);
-            ctx.strokeStyle = '#0f172a';
-            ctx.lineWidth = 1.6;
-            ctx.strokeRect(cx - ts * 0.28, cy - ts * 0.08, ts * 0.56, ts * 0.34);
-            // Bubbling emerald brew inside rim
-            ctx.fillStyle = '#22c55e';
-            ctx.fillRect(cx - ts * 0.24, cy - ts * 0.12, ts * 0.48, ts * 0.09);
-            ctx.fillStyle = '#bbf7d0';
-            ctx.fillRect(cx - ts * 0.12, cy - ts * 0.11, ts * 0.18, ts * 0.05);
-            // Rising glowing alchemy bubbles
-            for (let b = 0; b < 2; b++) {
-              const ph = ((now / 1100 + b * 0.5) % 1);
+            this.drawShadow(ctx, cx, (node.y + 0.93) * ts, ts * 0.38);
+            if (cauldronImg) {
+              ctx.drawImage(cauldronImg, Math.round(cx - drawW / 2), topY, drawW, drawH);
+            }
+            // Rising crisp pixel alchemy bubbles
+            for (let b = 0; b < 3; b++) {
+              const ph = (now / 1150 + b * 0.33) % 1;
               const bx = cx + Math.sin(ph * 5 + b * 2) * 5;
-              const by = cy - ts * 0.14 - ph * ts * 0.52;
-              ctx.globalAlpha = (1 - ph) * 0.82;
-              ctx.fillStyle = b === 0 ? '#86efac' : '#fde047';
-              ctx.fillRect(Math.round(bx), Math.round(by), 3, 3);
+              const by = topY + ts * 0.2 - ph * ts * 0.55;
+              ctx.globalAlpha = (1 - ph) * 0.84;
+              ctx.fillStyle = b === 0 ? '#86efac' : b === 1 ? '#bbf7d0' : '#fde047';
+              ctx.fillRect(Math.round(bx), Math.round(by), b === 1 ? 2 : 3, b === 1 ? 2 : 3);
             }
             ctx.restore();
           }
         });
         labelDraws.push(() => {
-          this.drawWorldLabel(ctx, node.name, cx, node.y * ts - 12, '#86efac', getPixelIconCanvas('node_cauldron'));
+          this.drawWorldLabel(ctx, node.name, cx, topY - 4, '#86efac', getPixelIconCanvas('node_cauldron'));
         });
       } else if (node.kind === 'rune_essence_rock') {
         const isDepleted = node.depletedUntil > serverNowForNodes || node.hp <= 0;
         const essColor = node.tierId === 'pure_essence_rock' ? '#38bdf8' : '#c084fc';
+        const spireKey = isDepleted
+          ? 'rune_essence_depleted'
+          : node.tierId === 'pure_essence_rock'
+            ? 'pure_essence'
+            : 'rune_essence';
+        const spireImg = this.atlas.objects.get(spireKey);
+        const drawW = spireImg ? Math.round(ts * (spireImg.width / 32)) : ts;
+        const drawH = spireImg ? Math.round(ts * (spireImg.height / 32)) : ts;
+        const topY = Math.round((node.y + 1.0) * ts - drawH);
+
         yItems.push({
-          sortY: (node.y + 0.94) * ts,
+          sortY: (node.y + 0.95) * ts,
           draw: () => {
             ctx.save();
-            this.drawShadow(ctx, cx, (node.y + 0.92) * ts, isDepleted ? ts * 0.24 : ts * 0.36);
-            if (isDepleted) {
-              ctx.fillStyle = '#475569';
-              ctx.fillRect(cx - ts * 0.22, cy + ts * 0.08, ts * 0.44, ts * 0.18);
-            } else {
-              // Faceted pale arcane essence spire
-              ctx.fillStyle = '#64748b';
-              ctx.beginPath();
-              ctx.moveTo(cx - ts * 0.28, cy + ts * 0.28);
-              ctx.lineTo(cx - ts * 0.22, cy - ts * 0.18);
-              ctx.lineTo(cx, cy - ts * 0.36);
-              ctx.lineTo(cx + ts * 0.24, cy - ts * 0.16);
-              ctx.lineTo(cx + ts * 0.28, cy + ts * 0.28);
-              ctx.closePath();
-              ctx.fill();
-              ctx.strokeStyle = '#1e1b2e';
-              ctx.lineWidth = 1.6;
-              ctx.stroke();
-
-              // Glowing runic energy veins
-              const glow = 0.72 + 0.28 * Math.sin(now / 260 + node.x);
-              ctx.fillStyle = essColor;
-              ctx.fillRect(cx - ts * 0.06, cy - ts * 0.24, ts * 0.12, ts * 0.4);
-              ctx.fillRect(cx - ts * 0.16, cy - ts * 0.04, ts * 0.32, ts * 0.08);
-              ctx.fillStyle = `rgba(255,255,255,${glow * 0.85})`;
-              ctx.fillRect(cx - 2, cy - ts * 0.14, 4, ts * 0.14);
+            ctx.imageSmoothingEnabled = false;
+            this.drawShadow(ctx, cx, (node.y + 0.93) * ts, isDepleted ? ts * 0.26 : ts * 0.38);
+            if (spireImg) {
+              ctx.drawImage(spireImg, Math.round(cx - drawW / 2), topY, drawW, drawH);
+            }
+            if (!isDepleted) {
+              // Floating pixel arcane sparks drifting up the essence monolith
+              for (let m = 0; m < 2; m++) {
+                const ph = (now / 1400 + m * 0.5 + node.x * 0.2) % 1;
+                const mx = cx + Math.sin(ph * 6.2 + m * 3) * (ts * 0.22);
+                const my = (node.y + 0.72) * ts - ph * drawH * 0.85;
+                ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.86;
+                ctx.fillStyle = m === 0 ? essColor : '#ffffff';
+                ctx.fillRect(Math.round(mx), Math.round(my), 2, 2);
+              }
             }
             ctx.restore();
           }
@@ -4102,45 +4250,47 @@ export class WorldRenderer {
             const secs = Math.max(1, Math.ceil((node.depletedUntil - serverNowForNodes) / 1000));
             this.drawWorldLabel(ctx, `Recharging (${secs}s)`, cx, node.y * ts + 2, '#94a3b8');
           } else {
-            this.drawWorldLabel(ctx, node.name, cx, node.y * ts - 14, essColor, getPixelIconCanvas('node_rune'));
+            this.drawWorldLabel(ctx, node.name, cx, topY - 4, essColor, getPixelIconCanvas('node_rune'));
           }
         });
       } else if (node.kind === 'rune_altar') {
         const altarGlow = this.getGlowSprite('rune_altar_glow', [
-          [0, 'rgba(167, 139, 250, 0.42)'],
-          [0.55, 'rgba(56, 189, 248, 0.14)'],
+          [0, 'rgba(167, 139, 250, 0.38)'],
+          [0.55, 'rgba(56, 189, 248, 0.13)'],
           [1, 'rgba(0, 0, 0, 0)']
         ]);
+        const altarFrame = Math.floor(now / 360 + node.y) % 2;
+        const altarImg = this.atlas.objects.get(`rune_altar_${altarFrame}`) ?? this.atlas.objects.get('rune_altar_0');
+        const drawW = altarImg ? Math.round(ts * (altarImg.width / 32)) : ts;
+        const drawH = altarImg ? Math.round(ts * (altarImg.height / 32)) : ts;
+        const topY = Math.round((node.y + 1.0) * ts - drawH);
+
         yItems.push({
-          sortY: (node.y + 0.95) * ts,
+          sortY: (node.y + 0.96) * ts,
           draw: () => {
             ctx.save();
+            ctx.imageSmoothingEnabled = false;
             const pulse = 0.86 + 0.14 * Math.sin(now / 240 + node.x);
-            const r = ts * 1.1 * pulse;
+            const r = ts * 1.15 * pulse;
             ctx.drawImage(altarGlow, cx - r, cy - r, r * 2, r * 2);
 
-            this.drawShadow(ctx, cx, (node.y + 0.92) * ts, ts * 0.4);
-            // Stepped Runic Altar pedestal
-            ctx.fillStyle = '#334155';
-            ctx.fillRect(cx - ts * 0.36, cy + ts * 0.08, ts * 0.72, ts * 0.24);
-            ctx.fillStyle = '#475569';
-            ctx.fillRect(cx - ts * 0.28, cy - ts * 0.12, ts * 0.56, ts * 0.24);
-            ctx.strokeStyle = '#0f172a';
-            ctx.lineWidth = 1.6;
-            ctx.strokeRect(cx - ts * 0.28, cy - ts * 0.12, ts * 0.56, ts * 0.24);
-            // Floating levitating runic crystal above altar!
-            const bob = Math.sin(now / 320 + node.y) * 3;
-            ctx.fillStyle = '#a78bfa';
-            ctx.fillRect(cx - 5, cy - ts * 0.38 + bob, 10, 14);
-            ctx.fillStyle = '#e9d5ff';
-            ctx.fillRect(cx - 3, cy - ts * 0.35 + bob, 6, 8);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(cx - 1, cy - ts * 0.32 + bob, 2, 4);
+            this.drawShadow(ctx, cx, (node.y + 0.93) * ts, ts * 0.46);
+            if (altarImg) {
+              ctx.drawImage(altarImg, Math.round(cx - drawW / 2), topY, drawW, drawH);
+            }
+            // Orbiting sanctuary rune sparks around the levitating crystal
+            for (let rIdx = 0; rIdx < 2; rIdx++) {
+              const ang = now / 520 + rIdx * Math.PI;
+              const rx = cx + Math.cos(ang) * (ts * 0.3);
+              const ry = topY + ts * 0.24 + Math.sin(ang) * (ts * 0.1);
+              ctx.fillStyle = rIdx === 0 ? '#e9d5ff' : '#7dd3fc';
+              ctx.fillRect(Math.round(rx), Math.round(ry), 2, 2);
+            }
             ctx.restore();
           }
         });
         labelDraws.push(() => {
-          this.drawWorldLabel(ctx, node.name, cx, node.y * ts - 16, '#c4b5fd', getPixelIconCanvas('node_rune'));
+          this.drawWorldLabel(ctx, node.name, cx, topY - 4, '#c4b5fd', getPixelIconCanvas('node_rune'));
         });
       }
     }
@@ -5530,14 +5680,33 @@ export class WorldRenderer {
       const fishTargetTileX = activeFishingVis?.targetX ?? p.skillTargetX;
       const fishTargetTileY = activeFishingVis?.targetY ?? p.skillTargetY;
 
+      const activeNonFishSkill =
+        !activeMount &&
+        !activeFishingVis &&
+        !isRemoteFishing &&
+        !isMoving &&
+        p.activeSkill &&
+        p.activeSkill !== 'fishing' &&
+        (p.activeSkill === 'woodcutting' ||
+          p.activeSkill === 'mining' ||
+          !p.skillAnimUntil ||
+          p.skillAnimUntil > serverNow)
+          ? p.activeSkill
+          : null;
+      const isToolSwingSkill = activeNonFishSkill === 'woodcutting' || activeNonFishSkill === 'mining';
+
       if ((activeFishingVis || isRemoteFishing) && typeof fishTargetTileX === 'number') {
         if (Math.abs(fishTargetTileX - vp.x) > 0.14) {
           facingLeft = fishTargetTileX < vp.x;
         }
+      } else if (activeNonFishSkill && typeof p.skillTargetX === 'number') {
+        if (Math.abs(p.skillTargetX - vp.x) > 0.14) {
+          facingLeft = p.skillTargetX < vp.x;
+        }
       }
 
       const actionVisual =
-        !activeMount && !activeFishingVis && isWeightyMode && hasLiveAction && activeCombatAction
+        !activeMount && !activeFishingVis && !activeNonFishSkill && isWeightyMode && hasLiveAction && activeCombatAction
           ? resolveCombatActionVisual(activeCombatAction, actionNow, normActDirX, normActDirY)
           : null;
 
@@ -5582,6 +5751,23 @@ export class WorldRenderer {
         }
       } else if (isRemoteFishing) {
         pose = 'fish_wait';
+      } else if (activeNonFishSkill === 'woodcutting') {
+        pose = isAttackAnim ? 'skill_chop_hit' : 'skill_chop_windup';
+      } else if (activeNonFishSkill === 'mining') {
+        pose = isAttackAnim ? 'skill_mine_strike' : 'skill_mine_raise';
+      } else if (activeNonFishSkill === 'cooking') {
+        pose = Math.floor(now / 360) % 2 === 0 ? 'skill_cook_a' : 'skill_cook_b';
+      } else if (activeNonFishSkill === 'smithing') {
+        pose = Math.floor(now / 320) % 2 === 0 ? 'skill_smith_raise' : 'skill_smith_strike';
+      } else if (activeNonFishSkill === 'herblore') {
+        pose =
+          p.skillAnimVariant === 'brew'
+            ? Math.floor(now / 350) % 2 === 0
+              ? 'skill_brew_stir_a'
+              : 'skill_brew_stir_b'
+            : 'skill_forage_kneel';
+      } else if (activeNonFishSkill === 'runecrafting') {
+        pose = 'skill_rune_channel';
       } else if (actionVisual) {
         pose = actionVisual.pose;
       } else if (isAttackAnim) {
@@ -5595,7 +5781,11 @@ export class WorldRenderer {
       }
 
       const isAimingWeapon =
-        !activeMount && !activeFishingVis && !isRemoteFishing && (actionVisual !== null || isAttackAnim || isManualAiming || isSpellAiming);
+        !activeMount &&
+        !activeFishingVis &&
+        !isRemoteFishing &&
+        !activeNonFishSkill &&
+        (actionVisual !== null || isAttackAnim || isManualAiming || isSpellAiming);
       let actionAimDeg: number | null = !activeMount ? quantizeAimDeg(normActDirX, normActDirY) : null;
       if (!isAimingWeapon && actionAimDeg !== null) {
         // Snap relaxed North/South strolling cleanly to symmetrical -90/+90 so weapon & shield never swap hands
@@ -5605,6 +5795,38 @@ export class WorldRenderer {
 
       const equippedLook = isSelf ? equipmentMapToAppearance(this.self.equipment) : p.equipped;
       const cosmeticLook = isSelf ? (this.self.cosmetics ?? p.cosmetics) : p.cosmetics;
+
+      // Show the hero's actual equipped or backpack Axe / Pickaxe during Woodcutting / Mining swings!
+      let renderEquippedLook = equippedLook;
+      if (isToolSwingSkill) {
+        const wantPick = activeNonFishSkill === 'mining';
+        const curWep = equippedLook?.weapon ?? '';
+        const hasMatchingTool = wantPick
+          ? curWep.includes('pickaxe')
+          : curWep.includes('axe') || curWep.includes('hatchet');
+        if (!hasMatchingTool) {
+          let bestBagTool: string | undefined;
+          if (isSelf && this.self) {
+            let bestTier = -1;
+            for (const it of this.self.inventory) {
+              if (!it || it.kind !== 'tool') continue;
+              const tpl = ITEM_TEMPLATES[it.templateId];
+              if (!tpl) continue;
+              if (wantPick && tpl.toolKind !== 'pickaxe') continue;
+              if (!wantPick && tpl.toolKind !== 'axe') continue;
+              const tier = tpl.toolTier ?? 1;
+              if (tier > bestTier) {
+                bestTier = tier;
+                bestBagTool = it.templateId;
+              }
+            }
+          }
+          renderEquippedLook = {
+            ...(equippedLook ?? {}),
+            weapon: bestBagTool ?? (wantPick ? 'bronze_pickaxe' : 'iron_hatchet')
+          };
+        }
+      }
 
       // Auto-Draw / Auto-Sheath Combat Stance:
       // Stroll peacefully with sword & shield strapped on back -> snap out immediately in combat ->
@@ -5624,6 +5846,7 @@ export class WorldRenderer {
         !activeMount &&
         !activeFishingVis &&
         !isRemoteFishing &&
+        !activeNonFishSkill &&
         (hasLiveAction || isAttackAnim || isBlocking || isManualAiming || isSpellAiming || tookDamageNow);
       if (inActiveCombat) {
         stance.lastCombatAt = now;
@@ -5634,23 +5857,31 @@ export class WorldRenderer {
         !activeMount &&
         !activeFishingVis &&
         !isRemoteFishing &&
-        (inActiveCombat || (stance.lastCombatAt > 0 && now - stance.lastCombatAt < WEAPON_SHEATH_DELAY_MS));
+        (isToolSwingSkill ||
+          (!activeNonFishSkill &&
+            (inActiveCombat || (stance.lastCombatAt > 0 && now - stance.lastCombatAt < WEAPON_SHEATH_DELAY_MS))));
       if (weaponsDrawn && !stance.wasDrawn) {
         stance.wasDrawn = true;
         stance.sheathAnimUntil = 0;
-        if (isSelf && equippedLook?.weapon) {
+        if (isSelf && equippedLook?.weapon && !isToolSwingSkill) {
           audio.playWeaponSheath(false);
         }
       } else if (!weaponsDrawn && stance.wasDrawn) {
         stance.wasDrawn = false;
-        if (!activeMount && !activeFishingVis && !isRemoteFishing && equippedLook?.weapon) {
+        if (!activeMount && !activeFishingVis && !isRemoteFishing && !activeNonFishSkill && equippedLook?.weapon) {
           stance.sheathAnimUntil = now + WEAPON_SHEATH_ANIM_MS;
           if (isSelf) {
             audio.playWeaponSheath(true);
           }
         }
       }
-      const isSheathingNow = !activeMount && !activeFishingVis && !isRemoteFishing && !weaponsDrawn && now < stance.sheathAnimUntil;
+      const isSheathingNow =
+        !activeMount &&
+        !activeFishingVis &&
+        !isRemoteFishing &&
+        !activeNonFishSkill &&
+        !weaponsDrawn &&
+        now < stance.sheathAnimUntil;
       if (isSheathingNow && !actionVisual && !isAttackAnim && !isBlocking) {
         pose = 'sheath_reach';
       }
@@ -5659,7 +5890,7 @@ export class WorldRenderer {
       const sprite = getFullCharacterSprite(
         p.classId,
         pose,
-        equippedLook,
+        renderEquippedLook,
         cosmeticLook,
         actionAimDeg,
         isAimingWeapon,
@@ -8295,52 +8526,96 @@ export class WorldRenderer {
             ctx.restore();
           }
 
-          // Live Woodcutting Axe Gleam when chopping a tree!
-          if (p.activeSkill === 'woodcutting' && typeof p.skillTargetX === 'number' && typeof p.skillTargetY === 'number') {
-            const axeSprite = getItemSpriteCanvas('iron_hatchet');
-            const swingPhase = Math.sin(now / 130);
-            const dirSign = p.skillTargetX < vp.x ? -1 : 1;
-            ctx.save();
-            ctx.translate(px + ts * (dirSign < 0 ? 0.18 : 0.82), heroCenterY + ts * 0.06);
-            ctx.scale(dirSign, 1);
-            ctx.rotate(-0.55 + swingPhase * 0.55);
-            const axeSz = Math.round(ts * 0.66);
-            ctx.drawImage(axeSprite, -axeSz * 0.25, -axeSz * 0.75, axeSz, axeSz);
-            ctx.restore();
-          }
-
-          // Live Herblore / Runecrafting circular progress ring around active node!
+          // Live 16-bit Pixel Skilling VFX anchored to hero hands & target station (Cooking, Smithing, Herblore, Runecrafting)!
           if (
-            (p.activeSkill === 'herblore' || p.activeSkill === 'runecrafting') &&
+            activeNonFishSkill &&
+            isSkillingPose(pose) &&
             typeof p.skillTargetX === 'number' &&
             typeof p.skillTargetY === 'number'
           ) {
-            const isHerblore = p.activeSkill === 'herblore';
-            const ringColor = isHerblore ? '#4ade80' : '#c084fc';
-            const glowColor = isHerblore ? 'rgba(74, 222, 128, 0.28)' : 'rgba(192, 132, 252, 0.3)';
             const targetCx = (p.skillTargetX + 0.5) * ts;
-            const targetCy = (p.skillTargetY + 0.54) * ts;
-            const cycleProgress = ((now / 1350) % 1);
-            const ringR = ts * 0.44;
+            const targetCy = (p.skillTargetY + 0.5) * ts;
+            const skSpriteX = Math.round(px - (spriteDrawSize - ts) / 2);
+            const skAnchor = getSkillingHandAnchor(pose);
+            const mapSkPt = (bx: number, by: number): { x: number; y: number } => ({
+              x: skSpriteX + ((facingLeft ? 48 - bx : bx) / 48) * spriteDrawSize,
+              y: heroSpriteTopY + (by / 48) * spriteDrawSize
+            });
+            const handPt = mapSkPt(skAnchor.mainHx, skAnchor.mainHy);
+            const offHandPt = mapSkPt(skAnchor.offHx, skAnchor.offHy);
+            const pxSz = Math.max(2, Math.round(spriteDrawSize / 32));
+
             ctx.save();
-            ctx.strokeStyle = glowColor;
-            ctx.lineWidth = 4;
-            ctx.beginPath();
-            ctx.arc(targetCx, targetCy, ringR, 0, Math.PI * 2);
-            ctx.stroke();
-
-            ctx.strokeStyle = ringColor;
-            ctx.lineWidth = 2.6;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.arc(targetCx, targetCy, ringR, -Math.PI / 2, -Math.PI / 2 + cycleProgress * Math.PI * 2);
-            ctx.stroke();
-
-            const tipAng = -Math.PI / 2 + cycleProgress * Math.PI * 2;
-            ctx.fillStyle = '#fef9c3';
-            ctx.beginPath();
-            ctx.arc(targetCx + Math.cos(tipAng) * ringR, targetCy + Math.sin(tipAng) * ringR, 2.6, 0, Math.PI * 2);
-            ctx.fill();
+            if (activeNonFishSkill === 'cooking') {
+              // Sizzling golden aroma steam & grease sparks rising above skillet & campfire
+              for (let s = 0; s < 4; s++) {
+                const ph = (now / 900 + s * 0.25) % 1;
+                const sx = (handPt.x + targetCx) * 0.5 + Math.sin(ph * 6 + s * 2) * 5;
+                const sy = Math.min(handPt.y, targetCy) - 4 - ph * ts * 0.48;
+                ctx.globalAlpha = (1 - ph) * 0.85;
+                ctx.fillStyle = s % 2 === 0 ? '#fef08a' : '#f5f5f4';
+                ctx.fillRect(Math.round(sx), Math.round(sy), pxSz, pxSz);
+              }
+            } else if (activeNonFishSkill === 'smithing') {
+              // Bright molten steel spark shower bursting off the anvil on every hammer strike!
+              const strikeCycle = (now % 640) / 640;
+              if (strikeCycle >= 0.48) {
+                const burstP = (strikeCycle - 0.48) / 0.52;
+                ctx.globalAlpha = Math.max(0, 1 - burstP);
+                for (let k = 0; k < 7; k++) {
+                  const ang = -Math.PI * 0.92 + (k / 6) * Math.PI * 0.84;
+                  const dist = 3 + burstP * ts * 0.54;
+                  const sx = targetCx + Math.cos(ang) * dist;
+                  const sy = targetCy - ts * 0.1 + Math.sin(ang) * dist + burstP * burstP * 11;
+                  ctx.fillStyle = k % 3 === 0 ? '#ffffff' : k % 3 === 1 ? '#fde047' : '#f97316';
+                  ctx.fillRect(Math.round(sx), Math.round(sy), k % 2 === 0 ? pxSz : Math.max(2, pxSz - 1), pxSz);
+                }
+              }
+            } else if (activeNonFishSkill === 'herblore') {
+              const isBrew = p.skillAnimVariant === 'brew';
+              for (let h = 0; h < 4; h++) {
+                const ph = (now / 1000 + h * 0.25) % 1;
+                const hx = targetCx + Math.sin(ph * 6.5 + h * 1.9) * (ts * 0.2);
+                const hy = targetCy - (isBrew ? ts * 0.14 : ts * 0.04) - ph * ts * 0.48;
+                ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.9;
+                ctx.fillStyle = isBrew
+                  ? h % 2 === 0
+                    ? '#4ade80'
+                    : '#fde047'
+                  : h % 2 === 0
+                    ? '#86efac'
+                    : '#fef08a';
+                ctx.fillRect(Math.round(hx), Math.round(hy), pxSz, pxSz);
+              }
+            } else if (activeNonFishSkill === 'runecrafting') {
+              // Crisp pixel-stepped arcane tether beam + orbiting rune motes between hero palms & monolith/altar!
+              const isImbue = p.skillAnimVariant === 'imbue';
+              const primCol = isImbue ? '#c084fc' : '#38bdf8';
+              const hiCol = isImbue ? '#f3e8ff' : '#e0f2fe';
+              const srcX = (handPt.x + offHandPt.x) * 0.5;
+              const srcY = (handPt.y + offHandPt.y) * 0.5 - 2;
+              const dstX = targetCx;
+              const dstY = targetCy - ts * 0.18;
+              const steps = 9;
+              for (let i = 0; i <= steps; i++) {
+                const frac = i / steps;
+                const wave = Math.sin(frac * Math.PI * 2 - now / 110) * 3.5 * Math.sin(frac * Math.PI);
+                const bx = srcX + (dstX - srcX) * frac;
+                const by = srcY + (dstY - srcY) * frac + wave;
+                ctx.fillStyle = i % 2 === 0 ? primCol : hiCol;
+                ctx.globalAlpha = 0.72 + 0.28 * Math.sin(now / 90 + i);
+                ctx.fillRect(Math.round(bx - pxSz * 0.5), Math.round(by - pxSz * 0.5), pxSz, pxSz);
+              }
+              // Orbiting glowing pixel rune sigils around the station
+              ctx.globalAlpha = 0.95;
+              for (let r = 0; r < 3; r++) {
+                const ang = now / 340 + (r * Math.PI * 2) / 3;
+                const rx = dstX + Math.cos(ang) * (ts * 0.34);
+                const ry = dstY + Math.sin(ang) * (ts * 0.16);
+                ctx.fillStyle = r === 0 ? '#ffffff' : primCol;
+                ctx.fillRect(Math.round(rx), Math.round(ry), pxSz, pxSz);
+              }
+            }
             ctx.restore();
           }
         }
@@ -9881,13 +10156,14 @@ export class WorldRenderer {
       } else if (fx.kind === 'chop' || fx.kind === 'splash' || fx.kind === 'cook') {
         const cx = (fx.toX + 0.5) * ts;
         const cy = (fx.toY + 0.5) * ts;
+        const isMineHit = fx.kind === 'chop' && Boolean(fx.text && (fx.text.includes('CLINK') || fx.text.includes('ORE')));
         ctx.save();
         ctx.globalAlpha = 1 - t;
         for (let pIdx = 0; pIdx < 6; pIdx++) {
           const ang = (pIdx / 6) * Math.PI * 2 + 0.35;
-          const dist = t * ts * (fx.kind === 'splash' ? 0.52 : 0.44);
+          const dist = t * ts * (fx.kind === 'splash' ? 0.52 : isMineHit ? 0.48 : 0.44);
           const px0 = cx + Math.cos(ang) * dist;
-          const py0 = cy + Math.sin(ang) * dist * 0.65 - Math.sin(t * Math.PI) * 10;
+          const py0 = cy + Math.sin(ang) * dist * 0.65 - Math.sin(t * Math.PI) * (isMineHit ? 12 : 10);
           ctx.fillStyle =
             fx.kind === 'splash'
               ? pIdx % 2 === 0
@@ -9897,10 +10173,18 @@ export class WorldRenderer {
                 ? pIdx % 2 === 0
                   ? '#ffd54f'
                   : '#ff8a3d'
-                : pIdx % 2 === 0
-                  ? '#d6a465'
-                  : '#8f5d32';
-          ctx.fillRect(Math.round(px0 - 2), Math.round(py0 - 2), 4, 4);
+                : isMineHit
+                  ? pIdx % 3 === 0
+                    ? '#ffffff'
+                    : pIdx % 3 === 1
+                      ? '#fde047'
+                      : '#fb923c'
+                  : pIdx % 3 === 0
+                    ? '#f3d5a5'
+                    : pIdx % 3 === 1
+                      ? '#9a683a'
+                      : '#4ade80';
+          ctx.fillRect(Math.round(px0 - 2), Math.round(py0 - 2), isMineHit && pIdx % 2 === 0 ? 3 : 4, isMineHit ? 3 : 4);
         }
         ctx.restore();
         if (fx.text) {

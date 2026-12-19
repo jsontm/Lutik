@@ -1,4 +1,4 @@
-import type { NpcState, PortalRect, PortalState, TileType, ZoneMapData } from './types.js';
+import type { NpcState, PortalRect, PortalState, ResourceNodeState, TileType, ZoneMapData } from './types.js';
 
 export interface ZoneNpcMetadata {
   id: string;
@@ -426,6 +426,42 @@ export function getSolidTileCollider(map: ZoneMapData, tx: number, ty: number): 
   };
 }
 
+export function getResourceNodeCollider(
+  node: Pick<ResourceNodeState, 'kind' | 'x' | 'y' | 'hp' | 'depletedUntil'>,
+  nowMs?: number
+): SolidTileRect | null {
+  const depleted = node.hp <= 0 || (typeof nowMs === 'number' && node.depletedUntil > nowMs);
+  const nx = node.x;
+  const ny = node.y;
+  switch (node.kind) {
+    case 'tree':
+      // Harvestable timber tree trunk base (or compact stump when felled)
+      return depleted
+        ? { minX: nx + 0.28, maxX: nx + 0.72, minY: ny + 0.64, maxY: ny + 0.92 }
+        : { minX: nx + 0.24, maxX: nx + 0.76, minY: ny + 0.56, maxY: ny + 0.94 };
+    case 'ore_vein':
+      return depleted
+        ? { minX: nx + 0.24, maxX: nx + 0.76, minY: ny + 0.56, maxY: ny + 0.9 }
+        : { minX: nx + 0.14, maxX: nx + 0.86, minY: ny + 0.42, maxY: ny + 0.92 };
+    case 'rune_essence_rock':
+      return depleted
+        ? { minX: nx + 0.24, maxX: nx + 0.76, minY: ny + 0.56, maxY: ny + 0.9 }
+        : { minX: nx + 0.18, maxX: nx + 0.82, minY: ny + 0.44, maxY: ny + 0.92 };
+    case 'rune_altar':
+      return { minX: nx + 0.12, maxX: nx + 0.88, minY: ny + 0.36, maxY: ny + 0.92 };
+    case 'anvil':
+      return { minX: nx + 0.1, maxX: nx + 0.9, minY: ny + 0.38, maxY: ny + 0.92 };
+    case 'cauldron':
+      return { minX: nx + 0.18, maxX: nx + 0.82, minY: ny + 0.44, maxY: ny + 0.92 };
+    case 'campfire':
+      return { minX: nx + 0.2, maxX: nx + 0.8, minY: ny + 0.48, maxY: ny + 0.9 };
+    case 'fishing_spot':
+    case 'herb_patch':
+    default:
+      return null;
+  }
+}
+
 export function isTileWalkable(map: ZoneMapData, x: number, y: number): boolean {
   const ix = Math.floor(x);
   const iy = Math.floor(y);
@@ -450,6 +486,22 @@ export function isBoxWalkable(map: ZoneMapData, x: number, y: number): boolean {
   for (let ty = startTy; ty <= endTy; ty++) {
     for (let tx = startTx; tx <= endTx; tx++) {
       const solid = getSolidTileCollider(map, tx, ty);
+      if (!solid) continue;
+      if (foot.maxX > solid.minX && foot.minX < solid.maxX && foot.maxY > solid.minY && foot.minY < solid.maxY) {
+        return false;
+      }
+    }
+  }
+
+  // Physical skilling structures (harvestable trees, ore rocks, rune spires, altars, anvils, cauldrons, campfires)
+  const nodes = map.resourceNodes;
+  if (nodes && nodes.length > 0) {
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
+      if (node.x + 1 < foot.minX || node.x > foot.maxX || node.y + 1 < foot.minY || node.y > foot.maxY) {
+        continue;
+      }
+      const solid = getResourceNodeCollider(node);
       if (!solid) continue;
       if (foot.maxX > solid.minX && foot.minX < solid.maxX && foot.maxY > solid.minY && foot.minY < solid.maxY) {
         return false;

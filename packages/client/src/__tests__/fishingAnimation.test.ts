@@ -10,7 +10,10 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   getFishingHandAnchor,
+  getSkillingHandAnchor,
   isFishingPose,
+  isPropSkillingPose,
+  isSkillingPose,
   type CharacterPose
 } from '../characterSprites';
 import {
@@ -398,5 +401,48 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     expect(obsHarp.shaft).toBe('#312e45');
     expect(obsHarp.accent).toBe('#f97316');
     expect(obsHarp.line).toBe('#fb923c');
+  });
+
+  it('defines articulated poses and finite hand anchors for every non-fishing life skill', () => {
+    const toolSwingPoses: CharacterPose[] = [
+      'skill_chop_windup',
+      'skill_chop_hit',
+      'skill_mine_raise',
+      'skill_mine_strike'
+    ];
+    const propPoses: CharacterPose[] = [
+      'skill_cook_a',
+      'skill_cook_b',
+      'skill_smith_raise',
+      'skill_smith_strike',
+      'skill_forage_kneel',
+      'skill_brew_stir_a',
+      'skill_brew_stir_b',
+      'skill_rune_channel'
+    ];
+    for (const p of toolSwingPoses) {
+      expect(isSkillingPose(p)).toBe(true);
+      expect(isPropSkillingPose(p)).toBe(false);
+      const a = getSkillingHandAnchor(p);
+      expect(Number.isFinite(a.mainHx) && Number.isFinite(a.mainHy)).toBe(true);
+      expect(Number.isFinite(a.offHx) && Number.isFinite(a.offHy)).toBe(true);
+    }
+    for (const p of propPoses) {
+      expect(isSkillingPose(p)).toBe(true);
+      expect(isPropSkillingPose(p)).toBe(true);
+      const a = getSkillingHandAnchor(p);
+      expect(Number.isFinite(a.mainHx) && Number.isFinite(a.mainHy)).toBe(true);
+      expect(Number.isFinite(a.offHx) && Number.isFinite(a.offHy)).toBe(true);
+    }
+    expect(isSkillingPose('idle')).toBe(false);
+    expect(isSkillingPose('fish_wait')).toBe(false);
+    // Chop hit drives main hand noticeably lower/forward than chop windup
+    expect(getSkillingHandAnchor('skill_chop_hit').mainHy).toBeGreaterThan(
+      getSkillingHandAnchor('skill_chop_windup').mainHy
+    );
+    // Mine strike drives main hand noticeably lower/forward than mine raise
+    expect(getSkillingHandAnchor('skill_mine_strike').mainHy).toBeGreaterThan(
+      getSkillingHandAnchor('skill_mine_raise').mainHy
+    );
   });
 });

@@ -60,10 +60,95 @@ export type CharacterPose =
   | 'fish_reel_b'
   | 'fish_reel_brace'
   | 'fish_catch_hold'
-  | 'fish_bag_stow';
+  | 'fish_bag_stow'
+  | 'skill_chop_windup'
+  | 'skill_chop_hit'
+  | 'skill_mine_raise'
+  | 'skill_mine_strike'
+  | 'skill_cook_a'
+  | 'skill_cook_b'
+  | 'skill_smith_raise'
+  | 'skill_smith_strike'
+  | 'skill_forage_kneel'
+  | 'skill_brew_stir_a'
+  | 'skill_brew_stir_b'
+  | 'skill_rune_channel';
 
 export function isFishingPose(pose: CharacterPose): boolean {
   return pose.startsWith('fish_');
+}
+
+export function isSkillingPose(pose: CharacterPose): boolean {
+  return pose.startsWith('skill_');
+}
+
+/** True for skilling poses where the hero holds a dedicated craft/harvest prop (skillet, hammer, shears, ladle, runes) instead of their combat weapon. */
+export function isPropSkillingPose(pose: CharacterPose): boolean {
+  return (
+    pose === 'skill_cook_a' ||
+    pose === 'skill_cook_b' ||
+    pose === 'skill_smith_raise' ||
+    pose === 'skill_smith_strike' ||
+    pose === 'skill_forage_kneel' ||
+    pose === 'skill_brew_stir_a' ||
+    pose === 'skill_brew_stir_b' ||
+    pose === 'skill_rune_channel'
+  );
+}
+
+export interface SkillingHandAnchor {
+  mainHx: number;
+  mainHy: number;
+  offHx: number;
+  offHy: number;
+}
+
+export function getSkillingHandAnchor(pose: CharacterPose): SkillingHandAnchor {
+  const pm = getBasePoseMetrics(pose);
+  const cx = 23 + pm.shiftX;
+  const cy = 21 + pm.dip;
+  const shFX = cx + 5 + (pm.twist > 0 ? 1 : 0);
+  const shBX = cx - 6;
+  const shY = cy + 1;
+  switch (pose) {
+    case 'skill_chop_windup':
+      // Two-handed lumberjack backswing coiled high behind rear shoulder
+      return { mainHx: shBX - 2, mainHy: shY - 6, offHx: shBX + 2, offHy: shY - 3 };
+    case 'skill_chop_hit':
+      // Forceful two-handed cleave slamming forward into the tree trunk
+      return { mainHx: shFX + 7, mainHy: shY + 2, offHx: shFX + 3, offHy: shY + 3 };
+    case 'skill_mine_raise':
+      // Two-handed pickaxe hoisted high overhead before smashing down
+      return { mainHx: cx + 1, mainHy: shY - 10, offHx: cx - 3, offHy: shY - 7 };
+    case 'skill_mine_strike':
+      // Heavy overhead pickaxe smash driven down-forward onto ore rock
+      return { mainHx: shFX + 7, mainHy: shY + 3, offHx: shFX + 3, offHy: shY + 4 };
+    case 'skill_cook_a':
+      // Campfire crouch extending iron skillet out over crackling flames
+      return { mainHx: shFX + 7, mainHy: shY + 3, offHx: cx + 2, offHy: shY + 5 };
+    case 'skill_cook_b':
+      // Lifting skillet wrist slightly upward to flip sizzling food
+      return { mainHx: shFX + 8, mainHy: shY - 1, offHx: cx + 2, offHy: shY + 4 };
+    case 'skill_smith_raise':
+      // Raising blacksmith hammer high while offhand braces steel bar on anvil
+      return { mainHx: cx + 2, mainHy: shY - 9, offHx: shFX + 5, offHy: shY + 3 };
+    case 'skill_smith_strike':
+      // Driving blacksmith hammer crisp down onto glowing anvil steel
+      return { mainHx: shFX + 7, mainHy: shY + 1, offHx: shFX + 3, offHy: shY + 3 };
+    case 'skill_forage_kneel':
+      // Kneeling low beside herb bush clipping fresh glowing herb sprigs
+      return { mainHx: shFX + 7, mainHy: shY + 6, offHx: shFX + 2, offHy: shY + 5 };
+    case 'skill_brew_stir_a':
+      // Leaning over cauldron sweeping wooden stirring ladle forward
+      return { mainHx: shFX + 7, mainHy: shY + 1, offHx: shFX + 1, offHy: shY + 3 };
+    case 'skill_brew_stir_b':
+      // Sweeping stirring ladle back in circular cauldron stir motion
+      return { mainHx: shFX + 4, mainHy: shY + 4, offHx: cx + 2, offHy: shY + 2 };
+    case 'skill_rune_channel':
+    default:
+      // Raised arcane channeling palms drawing glowing runic energy
+      return { mainHx: shFX + 7, mainHy: shY - 4, offHx: shFX + 3, offHy: shY - 1 };
+  }
 }
 
 export interface FishingHandAnchor {
@@ -189,6 +274,7 @@ interface PoseMetrics {
 function isNonDirectionalSpecialPose(pose: CharacterPose): boolean {
   return (
     isFishingPose(pose) ||
+    isSkillingPose(pose) ||
     pose === 'spin_back' ||
     pose === 'circle_salute' ||
     pose === 'circle_plunge' ||
@@ -1122,6 +1208,234 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         weaponAngleDeg: -20,
         weaponGlint: false
       };
+    case 'skill_chop_windup':
+      return {
+        dip: 1,
+        shiftX: -2,
+        twist: -2,
+        capeFlare: 1,
+        isAttackPose: true,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -142,
+        weaponGlint: false
+      };
+    case 'skill_chop_hit':
+      return {
+        dip: 2,
+        shiftX: 3,
+        twist: 2,
+        capeFlare: 3,
+        isAttackPose: true,
+        isWideLunge: true,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 14,
+        weaponGlint: true
+      };
+    case 'skill_mine_raise':
+      return {
+        dip: 0,
+        shiftX: -1,
+        twist: -1,
+        capeFlare: 1,
+        isAttackPose: true,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -115,
+        weaponGlint: false
+      };
+    case 'skill_mine_strike':
+      return {
+        dip: 3,
+        shiftX: 2,
+        twist: 2,
+        capeFlare: 3,
+        isAttackPose: true,
+        isWideLunge: true,
+        isDeepPoke: false,
+        isCrouch: true,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 36,
+        weaponGlint: true
+      };
+    case 'skill_cook_a':
+      return {
+        dip: 3,
+        shiftX: 1,
+        twist: 1,
+        capeFlare: 0,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: true,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 0,
+        weaponGlint: false
+      };
+    case 'skill_cook_b':
+      return {
+        dip: 2,
+        shiftX: 1,
+        twist: 1,
+        capeFlare: 1,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: true,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -18,
+        weaponGlint: false
+      };
+    case 'skill_smith_raise':
+      return {
+        dip: 0,
+        shiftX: 0,
+        twist: -1,
+        capeFlare: 1,
+        isAttackPose: true,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -110,
+        weaponGlint: false
+      };
+    case 'skill_smith_strike':
+      return {
+        dip: 2,
+        shiftX: 2,
+        twist: 2,
+        capeFlare: 2,
+        isAttackPose: true,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 28,
+        weaponGlint: true
+      };
+    case 'skill_forage_kneel':
+      return {
+        dip: 4,
+        shiftX: 2,
+        twist: 1,
+        capeFlare: 1,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: true,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 20,
+        weaponGlint: false
+      };
+    case 'skill_brew_stir_a':
+      return {
+        dip: 2,
+        shiftX: 1,
+        twist: 1,
+        capeFlare: 0,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: true,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 18,
+        weaponGlint: false
+      };
+    case 'skill_brew_stir_b':
+      return {
+        dip: 2,
+        shiftX: 0,
+        twist: -1,
+        capeFlare: 0,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: true,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 40,
+        weaponGlint: false
+      };
+    case 'skill_rune_channel':
+      return {
+        dip: 0,
+        shiftX: 1,
+        twist: 0,
+        capeFlare: 3,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -45,
+        weaponGlint: true
+      };
     case 'attack':
       return {
         dip: 1,
@@ -1952,6 +2266,18 @@ function drawBackArm(
     box(ctx, ox - 2, oy - 2, 4, 4, style.handM, style.handH, style.handD, o);
     return;
   }
+  if (isSkillingPose(pose)) {
+    const a = getSkillingHandAnchor(pose);
+    const ox = Math.round(a.offHx);
+    const oy = Math.round(a.offHy);
+    const midX = Math.round((shBX + ox) * 0.5);
+    const midY = Math.round((shY + oy) * 0.5);
+    const armFill = pose === 'skill_chop_windup' || pose === 'skill_mine_raise' ? style.armBack : style.armM;
+    box(ctx, shBX - 2, shY - 1, 4, 4, armFill, style.armH, style.armD, o);
+    box(ctx, midX - 2, midY - 2, 4, 4, armFill, style.armH, style.armD, o);
+    box(ctx, ox - 2, oy - 2, 4, 4, style.handM, style.handH, style.handD, o);
+    return;
+  }
   if (pose === 'bonk_leap') {
     box(ctx, shBX, shY - 6, 4, 7, style.armBack, style.armH, style.armD, o);
     box(ctx, shBX + 1, shY - 10, 5, 5, style.armBack, style.armH, style.armD, o);
@@ -2219,6 +2545,17 @@ function drawFrontWeaponArm(
     const hy = Math.round(a.rodHy);
     const midX = Math.round((shFX + hx) * 0.5);
     const midY = Math.round((shY + hy) * 0.5 + (pose === 'fish_draw_rod' || pose === 'fish_catch_hold' || pose === 'fish_bag_stow' ? 1 : 0));
+    box(ctx, shFX - 2, shY - 1, 4, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, midX - 2, midY - 2, 4, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, hx - 2, hy - 2, 4, 4, style.handM, style.handH, style.handD, o);
+    return { hx, hy };
+  }
+  if (isSkillingPose(pose)) {
+    const a = getSkillingHandAnchor(pose);
+    const hx = Math.round(a.mainHx);
+    const hy = Math.round(a.mainHy);
+    const midX = Math.round((shFX + hx) * 0.5);
+    const midY = Math.round((shY + hy) * 0.5);
     box(ctx, shFX - 2, shY - 1, 4, 4, style.armM, style.armH, style.armD, o);
     box(ctx, midX - 2, midY - 2, 4, 4, style.armM, style.armH, style.armD, o);
     box(ctx, hx - 2, hy - 2, 4, 4, style.handM, style.handH, style.handD, o);
@@ -3161,7 +3498,7 @@ function drawOffhandShield(
   // Floating Wizard Grimoire / Tome hovers beside the caster's offhand & flares bright when casting!
   if (offhand.includes('grimoire') || offhand.includes('tome') || offhand.includes('orb')) {
     if (backPass) return;
-    if (weaponsSheathed) return;
+    if (weaponsSheathed || isFishingPose(pose) || isSkillingPose(pose)) return;
     const isCasting =
       pose === 'mage_gather' ||
       pose === 'mage_cast_l' ||
@@ -3982,7 +4319,7 @@ function drawWeapon(
     return;
   }
 
-  // === WOODCUTTING AXES ===
+  // === WOODCUTTING AXES (directional 16-bit bearded axe head rotating cleanly with chop swing!) ===
   if (
     weapon === 'iron_hatchet' ||
     weapon === 'steel_woodaxe' ||
@@ -3992,27 +4329,48 @@ function drawWeapon(
   ) {
     const pal =
       weapon === 'obsidian_axe'
-        ? { haft: '#262330', blade: '#474357', edge: '#fde047', dark: '#17151f', trim: '#fb923c' }
+        ? { haft: '#262330', haftHi: '#524963', blade: '#474357', edge: '#fde047', dark: '#17151f', trim: '#fb923c' }
         : weapon === 'starlight_axe'
-          ? { haft: '#2e1065', blade: '#c084fc', edge: '#fae8ff', dark: '#581c87', trim: '#fde047' }
+          ? { haft: '#2e1065', haftHi: '#6d28d9', blade: '#c084fc', edge: '#fae8ff', dark: '#581c87', trim: '#fde047' }
           : weapon === 'runic_lumberaxe'
-            ? { haft: '#4b2d5e', blade: '#93c5fd', edge: '#f0f9ff', dark: '#1d4ed8', trim: '#fde047' }
+            ? { haft: '#4b2d5e', haftHi: '#7c5396', blade: '#93c5fd', edge: '#f0f9ff', dark: '#1d4ed8', trim: '#fde047' }
             : weapon === 'steel_woodaxe'
-              ? { haft: '#6b4222', blade: '#cbd5e1', edge: '#ffffff', dark: '#475569', trim: '#e5b94c' }
-              : { haft: '#7a4f2b', blade: '#9ca3af', edge: '#e5e7eb', dark: '#4b5563', trim: '#92400e' };
+              ? { haft: '#6b4222', haftHi: '#a46a3b', blade: '#cbd5e1', edge: '#ffffff', dark: '#475569', trim: '#e5b94c' }
+              : { haft: '#7a4f2b', haftHi: '#b8824a', blade: '#9ca3af', edge: '#f3f4f6', dark: '#4b5563', trim: '#92400e' };
     const rad = ((pm.isAttackPose ? pm.weaponAngleDeg : -84) * Math.PI) / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
-    const len = 14;
-    pxLine(ctx, hx - cos * 3, hy - sin * 3, hx + cos * len, hy + sin * len, pal.haft);
-    const ax = Math.round(hx + cos * (len - 2));
-    const ay = Math.round(hy + sin * (len - 2));
-    box(ctx, ax - 1, ay - 3, 6, 7, pal.blade, pal.edge, pal.dark, outline);
-    px(ctx, ax - 1, ay - 1, pal.trim, 2, 2);
+    const perpX = -sin;
+    const perpY = cos;
+    const backLen = pose === 'skill_chop_windup' || pose === 'skill_chop_hit' ? 5 : 3;
+    const len = 15;
+    // Sturdy 2px wooden haft extending cleanly through both hands
+    pxLine(ctx, hx - cos * backLen, hy - sin * backLen + 1, hx + cos * len, hy + sin * len + 1, outline);
+    pxLine(ctx, hx - cos * backLen, hy - sin * backLen, hx + cos * len, hy + sin * len, pal.haft);
+    pxLine(ctx, hx - cos * (backLen - 1), hy - sin * (backLen - 1) - 1, hx + cos * (len - 2), hy + sin * (len - 2) - 1, pal.haftHi);
+    // Directional bearded axe head facing forward-outward from the swing arc!
+    const collarX = hx + cos * (len - 2);
+    const collarY = hy + sin * (len - 2);
+    for (let d = 1; d <= 5; d++) {
+      const spread = d >= 3 ? 3 : 2;
+      const col = d >= 4 ? pal.edge : d === 1 ? pal.dark : pal.blade;
+      pxLine(
+        ctx,
+        collarX + perpX * d - cos * spread,
+        collarY + perpY * d - sin * spread,
+        collarX + perpX * d + cos * spread,
+        collarY + perpY * d + sin * spread,
+        col
+      );
+    }
+    px(ctx, Math.round(collarX - 1), Math.round(collarY - 1), pal.trim, 2, 2);
+    if (pm.weaponGlint) {
+      px(ctx, Math.round(collarX + perpX * 6), Math.round(collarY + perpY * 6), '#ffffff', 2, 2);
+    }
     return;
   }
 
-  // === MINING PICKAXES ===
+  // === MINING PICKAXES (directional curved twin-pointed pick head rotating cleanly with strike!) ===
   if (
     weapon === 'bronze_pickaxe' ||
     weapon === 'iron_pickaxe' ||
@@ -4022,26 +4380,117 @@ function drawWeapon(
   ) {
     const pal =
       weapon === 'obsidian_pickaxe'
-        ? { haft: '#262330', head: '#fb923c', hi: '#fef08a', dark: '#7c2d12' }
+        ? { haft: '#262330', haftHi: '#524963', head: '#fb923c', hi: '#fef08a', dark: '#7c2d12' }
         : weapon === 'starlight_pickaxe'
-          ? { haft: '#3b2454', head: '#a855f7', hi: '#f5d0fe', dark: '#581c87' }
+          ? { haft: '#3b2454', haftHi: '#7e52b0', head: '#a855f7', hi: '#f5d0fe', dark: '#581c87' }
           : weapon === 'mithril_pickaxe'
-            ? { haft: '#5a3a22', head: '#38bdf8', hi: '#e0f2fe', dark: '#0369a1' }
+            ? { haft: '#5a3a22', haftHi: '#8f603a', head: '#38bdf8', hi: '#e0f2fe', dark: '#0369a1' }
             : weapon === 'iron_pickaxe'
-              ? { haft: '#6b4222', head: '#cbd5e1', hi: '#ffffff', dark: '#475569' }
-              : { haft: '#7a4f2b', head: '#d97706', hi: '#fde68a', dark: '#92400e' };
+              ? { haft: '#6b4222', haftHi: '#a46a3b', head: '#cbd5e1', hi: '#ffffff', dark: '#475569' }
+              : { haft: '#7a4f2b', haftHi: '#b8824a', head: '#d97706', hi: '#fde68a', dark: '#92400e' };
     const rad = ((pm.isAttackPose ? pm.weaponAngleDeg : -84) * Math.PI) / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
     const perpX = -sin;
     const perpY = cos;
-    const len = 14;
-    pxLine(ctx, hx - cos * 3, hy - sin * 3, hx + cos * len, hy + sin * len, pal.haft);
+    const backLen = pose === 'skill_mine_raise' || pose === 'skill_mine_strike' ? 5 : 3;
+    const len = 15;
+    pxLine(ctx, hx - cos * backLen, hy - sin * backLen + 1, hx + cos * len, hy + sin * len + 1, outline);
+    pxLine(ctx, hx - cos * backLen, hy - sin * backLen, hx + cos * len, hy + sin * len, pal.haft);
+    pxLine(ctx, hx - cos * (backLen - 1), hy - sin * (backLen - 1) - 1, hx + cos * (len - 2), hy + sin * (len - 2) - 1, pal.haftHi);
     const pxTip = hx + cos * (len - 1);
     const pyTip = hy + sin * (len - 1);
-    pxLine(ctx, pxTip - perpX * 5, pyTip - perpY * 5, pxTip + perpX * 5, pyTip + perpY * 5, pal.dark);
-    pxLine(ctx, pxTip + cos - perpX * 4, pyTip + sin - perpY * 4, pxTip + cos + perpX * 4, pyTip + sin + perpY * 4, pal.head);
+    // Gently arched miner's pickaxe head tapering to sharp twin points
+    pxLine(ctx, pxTip - cos * 1.5 - perpX * 6, pyTip - sin * 1.5 - perpY * 6, pxTip - perpX * 2, pyTip - perpY * 2, pal.dark);
+    pxLine(ctx, pxTip - perpX * 2, pyTip - perpY * 2, pxTip + perpX * 2, pyTip + perpY * 2, pal.dark);
+    pxLine(ctx, pxTip + perpX * 2, pyTip + perpY * 2, pxTip - cos * 1.5 + perpX * 6, pyTip - sin * 1.5 + perpY * 6, pal.dark);
+    pxLine(ctx, pxTip - cos * 0.6 - perpX * 5.5, pyTip - sin * 0.6 - perpY * 5.5, pxTip + cos - perpX * 1.5, pyTip + sin - perpY * 1.5, pal.head);
+    pxLine(ctx, pxTip + cos - perpX * 1.5, pyTip + sin - perpY * 1.5, pxTip + cos + perpX * 1.5, pyTip + sin + perpY * 1.5, pal.head);
+    pxLine(ctx, pxTip + cos + perpX * 1.5, pyTip + sin + perpY * 1.5, pxTip - cos * 0.6 + perpX * 5.5, pyTip - sin * 0.6 + perpY * 5.5, pal.head);
+    px(ctx, Math.round(pxTip - cos * 1.5 + perpX * 6), Math.round(pyTip - sin * 1.5 + perpY * 6), pal.hi, 2, 2);
     px(ctx, Math.round(pxTip + cos), Math.round(pyTip + sin), pal.hi, 2, 2);
+  }
+}
+
+/**
+ * Draws crisp 1:1 pixel-art life-skill tools & craft props directly into the hero's hands
+ * (iron skillet, blacksmith hammer, botanical shears, cauldron ladle, or arcane rune glow)
+ * before the unified #1c140f outline pass!
+ */
+function drawSkillingProp(
+  ctx: CanvasRenderingContext2D,
+  pose: CharacterPose,
+  hx: number,
+  hy: number,
+  offHx: number,
+  offHy: number,
+  outline: string
+): void {
+  if (pose === 'skill_cook_a' || pose === 'skill_cook_b') {
+    const lift = pose === 'skill_cook_b' ? -1 : 0;
+    // Cast-iron frying skillet held out over campfire flames + sizzling golden fish fillet!
+    px(ctx, hx - 1, hy - 1, '#334155', 7, 2);
+    px(ctx, hx + 4, hy - 2 + lift, '#1e293b', 9, 4);
+    px(ctx, hx + 5, hy - 1 + lift, '#475569', 7, 2);
+    // Sizzling golden seared fillet tossing cleanly above pan on frame B!
+    const foodY = pose === 'skill_cook_b' ? hy - 6 : hy - 3;
+    px(ctx, hx + 6, foodY, '#d97706', 5, 2);
+    px(ctx, hx + 7, foodY, '#fde68a', 3, 1);
+    return;
+  }
+
+  if (pose === 'skill_smith_raise' || pose === 'skill_smith_strike') {
+    // Offhand forged iron tongs gripping hot glowing bar!
+    px(ctx, offHx + 1, offHy - 1, '#475569', 6, 2);
+    px(ctx, offHx + 6, offHy - 1, '#f97316', 4, 2);
+    px(ctx, offHx + 7, offHy - 1, '#fef08a', 2, 1);
+    // Main hand heavy blacksmith forging hammer!
+    const rad = ((pose === 'skill_smith_raise' ? -115 : 22) * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const perpX = -sin;
+    const perpY = cos;
+    const len = 10;
+    pxLine(ctx, hx - cos * 2, hy - sin * 2, hx + cos * len, hy + sin * len, '#6b4222');
+    const tx = hx + cos * len;
+    const ty = hy + sin * len;
+    pxLine(ctx, tx - perpX * 3.5, ty - perpY * 3.5, tx + perpX * 3.5, ty + perpY * 3.5, '#334155');
+    pxLine(ctx, tx - cos - perpX * 3.5, ty - sin - perpY * 3.5, tx - cos + perpX * 3.5, ty - sin + perpY * 3.5, '#64748b');
+    pxLine(ctx, tx + cos - perpX * 3, ty + sin - perpY * 3, tx + cos + perpX * 3, ty + sin + perpY * 3, '#cbd5e1');
+    return;
+  }
+
+  if (pose === 'skill_forage_kneel') {
+    // Crisp steel herb shears in main hand + freshly snipped glowing herb sprig in offhand!
+    px(ctx, hx, hy - 1, '#94a3b8', 5, 2);
+    px(ctx, hx + 3, hy - 2, '#e2e8f0', 4, 1);
+    px(ctx, hx + 3, hy + 1, '#cbd5e1', 4, 1);
+    px(ctx, offHx - 1, offHy - 3, '#16a34a', 3, 4);
+    px(ctx, offHx, offHy - 4, '#86efac', 2, 2);
+    return;
+  }
+
+  if (pose === 'skill_brew_stir_a' || pose === 'skill_brew_stir_b') {
+    // Long carved oak stirring ladle dipping down into the cauldron brew!
+    const tipX = pose === 'skill_brew_stir_a' ? hx + 6 : hx + 3;
+    const tipY = pose === 'skill_brew_stir_a' ? hy + 7 : hy + 8;
+    pxLine(ctx, hx - 2, hy - 3, tipX, tipY, '#7a4b26');
+    pxLine(ctx, hx - 1, hy - 3, tipX + 1, tipY - 1, '#b8824a');
+    px(ctx, tipX - 1, tipY - 1, '#22c55e', 4, 3);
+    px(ctx, tipX, tipY - 1, '#bbf7d0', 2, 1);
+    // Offhand pinching glowing green herb powder over cauldron!
+    px(ctx, offHx + 1, offHy - 1, '#4ade80', 2, 2);
+    return;
+  }
+
+  if (pose === 'skill_rune_channel') {
+    // Glowing amethyst & sapphire arcane energy spheres hovering right inside both raised palms!
+    px(ctx, hx - 1, hy - 2, '#7e22ce', 5, 5);
+    px(ctx, hx, hy - 1, '#c084fc', 3, 3);
+    px(ctx, hx + 1, hy, '#ffffff', 1, 1);
+    px(ctx, offHx - 1, offHy - 1, '#0284c7', 4, 4);
+    px(ctx, offHx, offHy, '#7dd3fc', 2, 2);
+    void outline;
   }
 }
 
@@ -4400,9 +4849,13 @@ export function getFullCharacterSprite(
   const effAiming = effAimDeg !== null ? isAimingWeapon : false;
   const pm = getPoseMetrics(pose, effAimDeg, effAiming);
   const isFishing = isFishingPose(pose);
+  const isSkilling = isSkillingPose(pose);
+  const isPropSkilling = isPropSkillingPose(pose);
   const isBackGearSheathed =
-    pose === 'sheath_reach' || (!isFishing && weaponsSheathed && !pm.isAttackPose && pose !== 'block' && !effAiming);
-  const key = `v18|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+    pose === 'sheath_reach' ||
+    isPropSkilling ||
+    (!isFishing && !isSkilling && weaponsSheathed && !pm.isAttackPose && pose !== 'block' && !effAiming);
+  const key = `v19|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 
@@ -4411,6 +4864,7 @@ export function getFullCharacterSprite(
   const isMageRobe = isFloatingMageRobe(classId, eq.armor);
   const isBowHero = Boolean(
     !isFishing &&
+      !isSkilling &&
       ((eq.weapon && (eq.weapon.includes('bow') || eq.weapon.includes('recurve'))) ||
         (classId === 'ranger' && (!eq.weapon || eq.weapon.includes('slingshot'))))
   );
@@ -4433,7 +4887,17 @@ export function getFullCharacterSprite(
       pose === 'fish_reel_b' ||
       pose === 'fish_reel_brace' ||
       pose === 'fish_catch_hold' ||
-      pose === 'fish_bag_stow');
+      pose === 'fish_bag_stow' ||
+      pose === 'skill_chop_hit' ||
+      pose === 'skill_mine_strike' ||
+      pose === 'skill_cook_a' ||
+      pose === 'skill_cook_b' ||
+      pose === 'skill_smith_raise' ||
+      pose === 'skill_smith_strike' ||
+      pose === 'skill_forage_kneel' ||
+      pose === 'skill_brew_stir_a' ||
+      pose === 'skill_brew_stir_b' ||
+      pose === 'skill_rune_channel');
 
   const canvas = makeCanvas(CHARACTER_SPRITE_SIZE, CHARACTER_SPRITE_SIZE, (ctx) => {
     ctx.save();
@@ -4496,7 +4960,7 @@ export function getFullCharacterSprite(
     let hand = { hx: shFX + 7, hy: shY + 5 };
     if (pm.armBehind && !isBackGearSheathed) {
       hand = drawFrontWeaponArm(ctx, pose, shFX, shY, style, isBowHero, swordBob, effAimDeg, cx, cy, effAiming, false);
-      if (!isFishing) {
+      if (!isFishing && !isPropSkilling) {
         drawWeapon(ctx, pose, hand.hx, hand.hy, cx, cy, eq.weapon, eq.ring, outlineColor, effAimDeg, effAiming);
       }
     }
@@ -4538,16 +5002,20 @@ export function getFullCharacterSprite(
       px(ctx, ox, oy - 6, '#ffffff', 1, 3);
     }
 
-    // 10b. Foreground spell-weaving or two-hand fishing offhand arm (drawn over chest/shoulder!)
+    // 10b. Foreground spell-weaving, two-hand fishing, or skilling offhand arm (drawn over chest/shoulder!)
     if (isForegroundMageCastArm) {
       drawBackArm(ctx, pose, shBX, shY, style, isBowHero, magicColor, effAimDeg, effAiming, isBackGearSheathed);
     }
 
-    // 11. Front Weapon Arm + Weapon (swings freely with empty hand when sheathed on back; live flexing rod drawn in renderer during fishing!)
+    // 11. Front Weapon Arm + Weapon or Skilling Prop
     if (!pm.armBehind || isBackGearSheathed) {
       hand = drawFrontWeaponArm(ctx, pose, shFX, shY, style, isBowHero, swordBob, effAimDeg, cx, cy, effAiming, isBackGearSheathed);
-      if (!isBackGearSheathed && !isFishing) {
+      if (!isBackGearSheathed && !isFishing && !isPropSkilling) {
         drawWeapon(ctx, pose, hand.hx, hand.hy, cx, cy, eq.weapon, eq.ring, outlineColor, effAimDeg, effAiming);
+      }
+      if (isPropSkilling) {
+        const skA = getSkillingHandAnchor(pose);
+        drawSkillingProp(ctx, pose, hand.hx, hand.hy, Math.round(skA.offHx), Math.round(skA.offHy), outlineColor);
       }
     }
 

@@ -63,11 +63,6 @@ interface FishingRuntime {
 export class SkillingMiniGameController {
   private fishing: FishingRuntime | null = null;
   private woodcut: WoodcuttingSessionInfo | null = null;
-  private wcMarker = 0.15;
-  private wcDir = 1;
-  private wcFeedbackUntil = 0;
-  private wcFeedbackText = '';
-  private wcFeedbackOk = true;
   private lastFishingNodeId: string | null = null;
   private rafId: number | null = null;
   private lastFrameMs = 0;
@@ -81,13 +76,13 @@ export class SkillingMiniGameController {
   private readonly fishPillBag: HTMLElement | null;
   private readonly fishStopBtn: HTMLButtonElement | null;
 
-  private readonly wcRoot: HTMLElement;
-  private readonly wcIcon: HTMLImageElement;
-  private readonly wcTitle: HTMLElement;
-  private readonly wcHpText: HTMLElement;
-  private readonly wcPointer: HTMLElement;
-  private readonly wcStrikeBtn: HTMLButtonElement;
-  private readonly wcCancelBtn: HTMLButtonElement;
+  // Ultra-slim woodcutting & mining pill DOM refs (watch your hero chop/mine!)
+  private readonly wcRoot: HTMLElement | null;
+  private readonly wcIcon: HTMLImageElement | null;
+  private readonly wcToolBadge: HTMLElement | null;
+  private readonly wcTitle: HTMLElement | null;
+  private readonly wcHpText: HTMLElement | null;
+  private readonly wcCancelBtn: HTMLButtonElement | null;
 
   constructor(private readonly send: (msg: ClientMessage) => void) {
     this.fishPill = document.getElementById('fishing-status-pill');
@@ -97,13 +92,12 @@ export class SkillingMiniGameController {
     this.fishPillBag = document.getElementById('fish-pill-bag');
     this.fishStopBtn = document.getElementById('btn-fish-stop') as HTMLButtonElement | null;
 
-    this.wcRoot = document.getElementById('woodcut-overlay')!;
-    this.wcIcon = document.getElementById('wc-icon') as HTMLImageElement;
-    this.wcTitle = document.getElementById('wc-title')!;
-    this.wcHpText = document.getElementById('wc-hp-text')!;
-    this.wcPointer = document.getElementById('wc-pointer')!;
-    this.wcStrikeBtn = document.getElementById('btn-wc-strike') as HTMLButtonElement;
-    this.wcCancelBtn = document.getElementById('btn-wc-cancel') as HTMLButtonElement;
+    this.wcRoot = document.getElementById('woodcut-overlay');
+    this.wcIcon = document.getElementById('wc-icon') as HTMLImageElement | null;
+    this.wcToolBadge = document.getElementById('wc-tool-badge');
+    this.wcTitle = document.getElementById('wc-title');
+    this.wcHpText = document.getElementById('wc-hp-text');
+    this.wcCancelBtn = document.getElementById('btn-wc-cancel') as HTMLButtonElement | null;
 
     this.wireEvents();
   }
@@ -123,17 +117,11 @@ export class SkillingMiniGameController {
       this.cancelFishing();
     });
 
-    this.wcStrikeBtn.addEventListener('pointerdown', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      this.triggerWoodcutStrike();
-    });
-
-    this.wcCancelBtn.addEventListener('pointerdown', (ev) => {
+    this.wcCancelBtn?.addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
       this.woodcut = null;
-      this.wcRoot.hidden = true;
+      if (this.wcRoot) this.wcRoot.hidden = true;
       this.send({ type: 'woodcut_cancel' });
       this.stopLoopIfIdle();
     });
@@ -152,10 +140,6 @@ export class SkillingMiniGameController {
   }
 
   handleSpaceDown(): boolean {
-    if (this.woodcut) {
-      this.triggerWoodcutStrike();
-      return true;
-    }
     return false;
   }
 
@@ -170,7 +154,7 @@ export class SkillingMiniGameController {
     }
     if (this.woodcut) {
       this.woodcut = null;
-      this.wcRoot.hidden = true;
+      if (this.wcRoot) this.wcRoot.hidden = true;
       this.send({ type: 'woodcut_cancel' });
       this.stopLoopIfIdle();
       return true;
@@ -184,7 +168,7 @@ export class SkillingMiniGameController {
     bagInfo?: { used: number; max: number }
   ): void {
     this.woodcut = null;
-    this.wcRoot.hidden = true;
+    if (this.wcRoot) this.wcRoot.hidden = true;
 
     const repeatCast = this.fishing !== null && this.lastFishingNodeId === session.nodeId;
     this.lastFishingNodeId = session.nodeId;
@@ -333,38 +317,30 @@ export class SkillingMiniGameController {
   setWoodcutState(session: WoodcuttingSessionInfo | null): void {
     if (!session) {
       this.woodcut = null;
-      this.wcRoot.hidden = true;
+      if (this.wcRoot) this.wcRoot.hidden = true;
       this.stopLoopIfIdle();
       return;
     }
     this.hideFishing();
     this.woodcut = session;
     const isMining = session.mode === 'mining';
-    this.wcIcon.src = getItemSpriteDataUrl(session.logTemplateId);
-    this.wcTitle.textContent = isMining ? `Mining ${session.treeName}` : `Chopping ${session.treeName}`;
-    this.wcHpText.textContent = isMining
-      ? `Ore ${session.hp} / ${session.maxHp} • Pick T${session.axeTier}`
-      : `Timber ${session.hp} / ${session.maxHp} • Axe T${session.axeTier}`;
-    this.wcStrikeBtn.textContent = isMining ? 'STRIKE ORE! (Space)' : 'STRIKE! (Space)';
-    this.wcRoot.hidden = false;
-    this.ensureLoop();
-  }
-
-  private triggerWoodcutStrike(): void {
-    if (!this.woodcut) return;
-    const isMining = this.woodcut.mode === 'mining';
-    const inSweetSpot = this.wcMarker >= 0.36 && this.wcMarker <= 0.64;
-    if (inSweetSpot) {
-      this.wcFeedbackOk = true;
-      this.wcFeedbackText = isMining ? 'ORE CRIT! 2×' : 'TIMBER CRIT! 2×';
-      this.wcFeedbackUntil = performance.now() + 550;
-      audio.playChop(true);
-      this.send({ type: 'woodcut_sweetspot', nodeId: this.woodcut.nodeId });
-    } else {
-      this.wcFeedbackOk = false;
-      this.wcFeedbackText = 'Wait for gold zone!';
-      this.wcFeedbackUntil = performance.now() + 450;
-      audio.playWarning();
+    if (this.wcIcon) {
+      this.wcIcon.src = getItemSpriteDataUrl(
+        session.toolTemplateId ?? (isMining ? 'bronze_pickaxe' : 'iron_hatchet')
+      );
+    }
+    if (this.wcToolBadge) {
+      this.wcToolBadge.textContent = isMining ? 'Pickaxe' : 'Axe';
+    }
+    if (this.wcTitle) {
+      this.wcTitle.textContent = isMining ? `Mining ${session.treeName}` : `Chopping ${session.treeName}`;
+    }
+    if (this.wcHpText) {
+      this.wcHpText.textContent = `${session.hp}/${session.maxHp}`;
+    }
+    if (this.wcRoot) {
+      this.wcRoot.classList.toggle('is-mining', isMining);
+      this.wcRoot.hidden = false;
     }
   }
 
@@ -421,7 +397,7 @@ export class SkillingMiniGameController {
       const dtSec = Math.min(0.05, Math.max(0.004, (now - this.lastFrameMs) / 1000));
       this.lastFrameMs = now;
       this.tick(now, dtSec);
-      if (this.isFishingLoopNeeded() || this.woodcut !== null) {
+      if (this.isFishingLoopNeeded()) {
         this.rafId = requestAnimationFrame(step);
       } else {
         this.rafId = null;
@@ -431,7 +407,7 @@ export class SkillingMiniGameController {
   }
 
   private stopLoopIfIdle(): void {
-    if (!this.isFishingLoopNeeded() && this.woodcut === null && this.rafId !== null) {
+    if (!this.isFishingLoopNeeded() && this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
@@ -598,31 +574,6 @@ export class SkillingMiniGameController {
         } else if (f.recastAt < 0 && now >= -f.recastAt) {
           this.hideFishing();
         }
-      }
-    }
-
-    if (this.woodcut) {
-      this.wcMarker += this.wcDir * 0.78 * dtSec;
-      if (this.wcMarker >= 0.96) {
-        this.wcMarker = 0.96;
-        this.wcDir = -1;
-      } else if (this.wcMarker <= 0.04) {
-        this.wcMarker = 0.04;
-        this.wcDir = 1;
-      }
-      this.wcPointer.style.left = `${(this.wcMarker * 100).toFixed(1)}%`;
-      const inSweet = this.wcMarker >= 0.36 && this.wcMarker <= 0.64;
-      this.wcStrikeBtn.classList.toggle('in-sweet', inSweet);
-      if (now < this.wcFeedbackUntil) {
-        this.wcStrikeBtn.textContent = this.wcFeedbackText;
-        this.wcStrikeBtn.classList.toggle('sweet-miss', !this.wcFeedbackOk);
-      } else {
-        this.wcStrikeBtn.textContent = inSweet
-          ? 'STRIKE NOW!'
-          : this.woodcut.mode === 'mining'
-            ? 'CRIT STRIKE (SPC)'
-            : 'CRIT CHOP (SPC)';
-        this.wcStrikeBtn.classList.remove('sweet-miss');
       }
     }
   }

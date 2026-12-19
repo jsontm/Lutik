@@ -235,7 +235,8 @@ function buildShowcaseHero(config: {
       ...(config.extraInventory ?? []).map((entry) => makeItem(entry.templateId, entry.quantity ?? 1))
     ];
   } else {
-    // Stock plenty of potions + a starter fishing pole so testers can experiment freely in Valenhold, Meadows, or Mirrorlake
+    // Stock plenty of potions + a starter fishing pole + skilling hub discovery so testers can try every skill freely
+    player.discoveredZones = ['valenhold', 'meadows', 'mirrorlake', 'whisperwood', 'ironpeak'];
     player.inventory = [
       makeItem('health_potion', 20),
       makeItem('mana_potion', 20),
@@ -601,13 +602,21 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         { templateId: 'starlight_rod' },
         { templateId: 'iron_hatchet' },
         { templateId: 'bronze_pickaxe' },
-        { templateId: 'iron_runeblade' }
+        { templateId: 'iron_runeblade' },
+        { templateId: 'raw_perch', quantity: 4 },
+        { templateId: 'oak_log', quantity: 4 },
+        { templateId: 'copper_ore', quantity: 4 },
+        { templateId: 'sunleaf_herb', quantity: 4 },
+        { templateId: 'rune_essence', quantity: 6 }
       ],
       lifeSkillLevels: {
         fishing: 8,
         woodcutting: 4,
         mining: 4,
-        cooking: 4
+        cooking: 4,
+        smithing: 4,
+        herblore: 4,
+        runecrafting: 4
       },
       actionBars: [
         ['beginner_wild_swing', 'beginner_quick_patch', 'beginner_pebble_toss'],

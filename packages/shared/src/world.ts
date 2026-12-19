@@ -88,6 +88,7 @@ import {
   buildGuildHallMap,
   createPqMapTemplate,
   distanceToPortal,
+  getResourceNodeCollider,
   INTERIOR_BLUEPRINTS,
   isBoxWalkable,
   isPointInPortal,
@@ -621,6 +622,7 @@ interface ServerFishingSession {
 interface ServerWoodcutSession {
   nodeId: string;
   mode: 'woodcutting' | 'mining';
+  toolTemplateId: string;
   nextChopAt: number;
   chopIntervalMs: number;
   axeTier: number;
@@ -2062,6 +2064,8 @@ export class GameWorld {
     sp.state.skillNodeId = null;
     sp.state.skillTargetX = undefined;
     sp.state.skillTargetY = undefined;
+    sp.state.skillAnimUntil = undefined;
+    sp.state.skillAnimVariant = null;
     if (notifyClient) {
       if (hadFishing) {
         sp.send({ type: 'fishing_end', reason: 'canceled' });
@@ -9510,7 +9514,7 @@ export class GameWorld {
         if (dx === 0 && dy === 0) continue;
         const cx = tx + dx;
         const cy = ty + dy;
-        if (isTileWalkable(zone.map, cx, cy)) {
+        if (isBoxWalkable(zone.map, cx, cy)) {
           candidates.push({ x: cx, y: cy });
         }
       }
@@ -9532,9 +9536,10 @@ export class GameWorld {
     if (Math.hypot(sp.state.x - node.x, sp.state.y - node.y) <= maxRange) {
       this.executeNodeInteraction(sp, zone, node, nowMs);
     } else {
-      const dest = isTileWalkable(zone.map, node.x, node.y)
-        ? { x: node.x, y: node.y }
-        : this.findClosestWalkableAdjacent(zone, node.x, node.y, sp.state.x, sp.state.y);
+      const dest =
+        isTileWalkable(zone.map, node.x, node.y) && !getResourceNodeCollider(node)
+          ? { x: node.x, y: node.y }
+          : this.findClosestWalkableAdjacent(zone, node.x, node.y, sp.state.x, sp.state.y);
       if (!dest) {
         sp.send({ type: 'toast', text: 'Cannot reach that spot from here.', tone: 'warning' });
         return;
@@ -9623,6 +9628,12 @@ export class GameWorld {
 
       this.grantLifeSkillXp(sp, zone, 'herblore', xpGain, nowMs);
       this.incrementDiaryStat(sp.state, 'herbsGathered', qty);
+      sp.state.activeSkill = 'herblore';
+      sp.state.skillNodeId = node.id;
+      sp.state.skillTargetX = node.x;
+      sp.state.skillTargetY = node.y;
+      sp.state.skillAnimVariant = 'forage';
+      sp.state.skillAnimUntil = nowMs + 1350;
       sp.dirtySave = true;
 
       this.emitEffect(zone.id, {
@@ -9688,6 +9699,12 @@ export class GameWorld {
       }
 
       this.grantLifeSkillXp(sp, zone, 'runecrafting', xpGain, nowMs);
+      sp.state.activeSkill = 'runecrafting';
+      sp.state.skillNodeId = node.id;
+      sp.state.skillTargetX = node.x;
+      sp.state.skillTargetY = node.y;
+      sp.state.skillAnimVariant = 'siphon';
+      sp.state.skillAnimUntil = nowMs + 1500;
       sp.dirtySave = true;
 
       this.emitEffect(zone.id, {
@@ -9851,41 +9868,56 @@ export class GameWorld {
         sp.send({ type: 'toast', text: `${node.name} is regrowing (${secs}s)...`, tone: 'info' });
         return;
       }
-      const axe = getEquippedTool(sp.state, 'axe', wcLvl);
+      let axe = getEquippedTool(sp.state, 'axe', wcLvl);
       if (!axe) {
         const bagAxe = getBestToolInInventory(sp.state.inventory, 'axe', wcLvl);
-        const unlocked = hasQuestUnlock(sp.state, 'woodcutting_axes');
-        sp.send({
-          type: 'toast',
-          text: bagAxe
-            ? `Equip your ${bagAxe.item.name} in your Weapon slot to chop trees!`
-            : unlocked
-              ? 'You must equip a Woodcutting Axe to chop trees! Buy an Iron Hatchet from Forester Rowan or Bram (30g).'
-              : 'You need an equipped Woodcutting Axe! Speak to Forester Rowan in Whisperwood Grove to start "The Woodsman\'s Edge".',
-          tone: 'warning'
-        });
-        if (bagAxe) {
-          sp.send({
-            type: 'tool_swap_prompt',
-            nodeId: node.id,
-            nodeName: node.name,
-            skillLabel: 'Woodcutting',
-            actionLabel: 'Chop',
-            toolItemId: bagAxe.item.id,
-            toolTemplateId: bagAxe.item.templateId,
-            toolName: bagAxe.item.name
-          });
+        if (bagAxe && sp.state.equipment.weapon?.kind === 'tool') {
+          const bagIdx = sp.state.inventory.findIndex((i) => i.id === bagAxe.item.id);
+          if (bagIdx !== -1) {
+            const prevWeapon = sp.state.equipment.weapon;
+            sp.state.inventory.splice(bagIdx, 1);
+            if (prevWeapon) sp.state.inventory.push(prevWeapon);
+            sp.state.equipment.weapon = bagAxe.item;
+            this.recomputeVitals(sp.state, nowMs);
+            sp.dirtySave = true;
+            axe = bagAxe;
+          }
         }
-        return;
+        if (!axe) {
+          const unlocked = hasQuestUnlock(sp.state, 'woodcutting_axes');
+          sp.send({
+            type: 'toast',
+            text: bagAxe
+              ? `Equip your ${bagAxe.item.name} in your Weapon slot to chop trees!`
+              : unlocked
+                ? 'You must equip a Woodcutting Axe to chop trees! Buy an Iron Hatchet from Forester Rowan or Bram (30g).'
+                : 'You need an equipped Woodcutting Axe! Speak to Forester Rowan in Whisperwood Grove to start "The Woodsman\'s Edge".',
+            tone: 'warning'
+          });
+          if (bagAxe) {
+            sp.send({
+              type: 'tool_swap_prompt',
+              nodeId: node.id,
+              nodeName: node.name,
+              skillLabel: 'Woodcutting',
+              actionLabel: 'Chop',
+              toolItemId: bagAxe.item.id,
+              toolTemplateId: bagAxe.item.templateId,
+              toolName: bagAxe.item.name
+            });
+          }
+          return;
+        }
       }
       const treeDef = WOODCUTTING_TREE_TIERS[node.tierId] ?? WOODCUTTING_TREE_TIERS.oak_tree;
       const speedMult = Math.max(0.45, 1 - (axe.tier - 1) * 0.22 - Math.min(0.25, (wcLvl - 1) * 0.025));
-      const chopIntervalMs = Math.max(460, Math.round(treeDef.baseChopMs * speedMult));
+      const chopIntervalMs = Math.max(520, Math.round(treeDef.baseChopMs * speedMult));
 
       sp.woodcutSession = {
         nodeId: node.id,
         mode: 'woodcutting',
-        nextChopAt: nowMs + 280,
+        toolTemplateId: axe.item.templateId,
+        nextChopAt: nowMs + 420,
         chopIntervalMs,
         axeTier: axe.tier,
         lastSweetSpotAt: 0,
@@ -9895,6 +9927,8 @@ export class GameWorld {
       sp.state.skillNodeId = node.id;
       sp.state.skillTargetX = node.x;
       sp.state.skillTargetY = node.y;
+      sp.state.skillAnimVariant = 'chop';
+      sp.state.skillAnimUntil = undefined;
 
       sp.send({
         type: 'woodcut_state',
@@ -9903,6 +9937,7 @@ export class GameWorld {
           mode: 'woodcutting',
           treeName: treeDef.name,
           logTemplateId: treeDef.logTemplateId,
+          toolTemplateId: axe.item.templateId,
           hp: node.hp,
           maxHp: node.maxHp,
           axeTier: axe.tier,
@@ -9928,41 +9963,56 @@ export class GameWorld {
         sp.send({ type: 'toast', text: `${node.name} is replenishing (${secs}s)...`, tone: 'info' });
         return;
       }
-      const pick = getEquippedTool(sp.state, 'pickaxe', miningLvl);
+      let pick = getEquippedTool(sp.state, 'pickaxe', miningLvl);
       if (!pick) {
         const bagPick = getBestToolInInventory(sp.state.inventory, 'pickaxe', miningLvl);
-        const unlocked = hasQuestUnlock(sp.state, 'mining_picks');
-        sp.send({
-          type: 'toast',
-          text: bagPick
-            ? `Equip your ${bagPick.item.name} in your Weapon slot to mine ore!`
-            : unlocked
-              ? 'You must equip a Pickaxe to mine ore! Buy a Bronze Pickaxe from Master Miner Torin or Bram (30g).'
-              : 'You need an equipped Pickaxe! Speak to Master Miner Torin in Ironpeak Quarry to start "Pick & Spark".',
-          tone: 'warning'
-        });
-        if (bagPick) {
-          sp.send({
-            type: 'tool_swap_prompt',
-            nodeId: node.id,
-            nodeName: node.name,
-            skillLabel: 'Mining',
-            actionLabel: 'Mine',
-            toolItemId: bagPick.item.id,
-            toolTemplateId: bagPick.item.templateId,
-            toolName: bagPick.item.name
-          });
+        if (bagPick && sp.state.equipment.weapon?.kind === 'tool') {
+          const bagIdx = sp.state.inventory.findIndex((i) => i.id === bagPick.item.id);
+          if (bagIdx !== -1) {
+            const prevWeapon = sp.state.equipment.weapon;
+            sp.state.inventory.splice(bagIdx, 1);
+            if (prevWeapon) sp.state.inventory.push(prevWeapon);
+            sp.state.equipment.weapon = bagPick.item;
+            this.recomputeVitals(sp.state, nowMs);
+            sp.dirtySave = true;
+            pick = bagPick;
+          }
         }
-        return;
+        if (!pick) {
+          const unlocked = hasQuestUnlock(sp.state, 'mining_picks');
+          sp.send({
+            type: 'toast',
+            text: bagPick
+              ? `Equip your ${bagPick.item.name} in your Weapon slot to mine ore!`
+              : unlocked
+                ? 'You must equip a Pickaxe to mine ore! Buy a Bronze Pickaxe from Master Miner Torin or Bram (30g).'
+                : 'You need an equipped Pickaxe! Speak to Master Miner Torin in Ironpeak Quarry to start "Pick & Spark".',
+            tone: 'warning'
+          });
+          if (bagPick) {
+            sp.send({
+              type: 'tool_swap_prompt',
+              nodeId: node.id,
+              nodeName: node.name,
+              skillLabel: 'Mining',
+              actionLabel: 'Mine',
+              toolItemId: bagPick.item.id,
+              toolTemplateId: bagPick.item.templateId,
+              toolName: bagPick.item.name
+            });
+          }
+          return;
+        }
       }
       const oreDef = MINING_ORE_TIERS[node.tierId] ?? MINING_ORE_TIERS.copper_vein;
       const speedMult = Math.max(0.45, 1 - (pick.tier - 1) * 0.2 - Math.min(0.25, (miningLvl - 1) * 0.025));
-      const mineIntervalMs = Math.max(460, Math.round(oreDef.baseMineMs * speedMult));
+      const mineIntervalMs = Math.max(520, Math.round(oreDef.baseMineMs * speedMult));
 
       sp.woodcutSession = {
         nodeId: node.id,
         mode: 'mining',
-        nextChopAt: nowMs + 280,
+        toolTemplateId: pick.item.templateId,
+        nextChopAt: nowMs + 420,
         chopIntervalMs: mineIntervalMs,
         axeTier: pick.tier,
         lastSweetSpotAt: 0,
@@ -9972,6 +10022,8 @@ export class GameWorld {
       sp.state.skillNodeId = node.id;
       sp.state.skillTargetX = node.x;
       sp.state.skillTargetY = node.y;
+      sp.state.skillAnimVariant = 'mine';
+      sp.state.skillAnimUntil = undefined;
 
       sp.send({
         type: 'woodcut_state',
@@ -9980,6 +10032,7 @@ export class GameWorld {
           mode: 'mining',
           treeName: oreDef.name,
           logTemplateId: oreDef.oreTemplateId,
+          toolTemplateId: pick.item.templateId,
           hp: node.hp,
           maxHp: node.maxHp,
           axeTier: pick.tier,
@@ -10166,6 +10219,7 @@ export class GameWorld {
           mode: isMining ? 'mining' : 'woodcutting',
           treeName: isMining ? oreDef.name : treeDef.name,
           logTemplateId: isMining ? oreDef.oreTemplateId : treeDef.logTemplateId,
+          toolTemplateId: sess.toolTemplateId,
           hp: node.hp,
           maxHp: node.maxHp,
           axeTier: sess.axeTier,
@@ -10376,6 +10430,13 @@ export class GameWorld {
     if (succeeded > 0) {
       this.tryRollPetDrop(sp, zone, 'hearth_fox', PET_DROP_CHANCES.cooking, nowMs);
     }
+    this.setPlayerAim(sp, nearFire.x - sp.state.x, nearFire.y - sp.state.y);
+    sp.state.activeSkill = 'cooking';
+    sp.state.skillNodeId = nearFire.id;
+    sp.state.skillTargetX = nearFire.x;
+    sp.state.skillTargetY = nearFire.y;
+    sp.state.skillAnimVariant = 'cook';
+    sp.state.skillAnimUntil = nowMs + 1650;
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -10531,6 +10592,13 @@ export class GameWorld {
     this.grantLifeSkillXp(sp, zone, 'smithing', totalXp, nowMs);
     this.incrementDiaryStat(sp.state, 'barsSmithed', totalProduced);
     this.tryRollPetDrop(sp, zone, 'forge_sprite', Math.min(0.35, PET_DROP_CHANCES.smithing * maxCraftable), nowMs);
+    this.setPlayerAim(sp, nearAnvil.x - sp.state.x, nearAnvil.y - sp.state.y);
+    sp.state.activeSkill = 'smithing';
+    sp.state.skillNodeId = nearAnvil.id;
+    sp.state.skillTargetX = nearAnvil.x;
+    sp.state.skillTargetY = nearAnvil.y;
+    sp.state.skillAnimVariant = 'smith';
+    sp.state.skillAnimUntil = nowMs + 1800;
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -10647,6 +10715,13 @@ export class GameWorld {
     this.grantLifeSkillXp(sp, zone, 'herblore', totalXp, nowMs);
     this.incrementDiaryStat(sp.state, 'elixirsBrewed', totalProduced);
     this.tryRollPetDrop(sp, zone, 'dewdrop_frog', Math.min(0.35, PET_DROP_CHANCES.herblore * maxCraftable), nowMs);
+    this.setPlayerAim(sp, nearStation.x - sp.state.x, nearStation.y - sp.state.y);
+    sp.state.activeSkill = 'herblore';
+    sp.state.skillNodeId = nearStation.id;
+    sp.state.skillTargetX = nearStation.x;
+    sp.state.skillTargetY = nearStation.y;
+    sp.state.skillAnimVariant = 'brew';
+    sp.state.skillAnimUntil = nowMs + 1650;
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -10762,6 +10837,13 @@ export class GameWorld {
     this.grantLifeSkillXp(sp, zone, 'runecrafting', totalXp, nowMs);
     this.incrementDiaryStat(sp.state, 'runesCrafted', totalProduced);
     this.tryRollPetDrop(sp, zone, 'rune_owl', Math.min(0.35, PET_DROP_CHANCES.runecrafting * maxCraftable), nowMs);
+    this.setPlayerAim(sp, nearAltar.x - sp.state.x, nearAltar.y - sp.state.y);
+    sp.state.activeSkill = 'runecrafting';
+    sp.state.skillNodeId = nearAltar.id;
+    sp.state.skillTargetX = nearAltar.x;
+    sp.state.skillTargetY = nearAltar.y;
+    sp.state.skillAnimVariant = 'imbue';
+    sp.state.skillAnimUntil = nowMs + 1650;
     sp.dirtySave = true;
 
     this.emitEffect(zone.id, {
@@ -15251,7 +15333,7 @@ export class GameWorld {
       }
     }
 
-    // Active Woodcutting auto-chop cadence (while standing beside a tree)
+    // Active Woodcutting / Mining auto-chop cadence (while standing beside a tree or ore boulder)
     if (sp.woodcutSession && nowMs >= sp.woodcutSession.nextChopAt) {
       const node = zone.resourceNodes.find((n) => n.id === sp.woodcutSession!.nodeId);
       if (!node || node.depletedUntil > nowMs || node.hp <= 0 || Math.hypot(sp.state.x - node.x, sp.state.y - node.y) > 2.6) {
@@ -15260,6 +15342,21 @@ export class GameWorld {
         sp.woodcutSession.nextChopAt = nowMs + sp.woodcutSession.chopIntervalMs;
         this.applyTreeChop(sp, zone, node, 1, false, nowMs);
       }
+    }
+
+    // Expire timed skilling animations (Cooking, Smithing, Herblore Forage/Brew, Runecrafting Siphon/Imbue)
+    if (
+      !sp.fishingSession &&
+      !sp.woodcutSession &&
+      typeof sp.state.skillAnimUntil === 'number' &&
+      nowMs >= sp.state.skillAnimUntil
+    ) {
+      sp.state.activeSkill = null;
+      sp.state.skillNodeId = null;
+      sp.state.skillTargetX = undefined;
+      sp.state.skillTargetY = undefined;
+      sp.state.skillAnimUntil = undefined;
+      sp.state.skillAnimVariant = null;
     }
 
     // Basic Attack System:
@@ -17835,6 +17932,8 @@ export class GameWorld {
         activeSkill: sp.state.activeSkill ?? null,
         skillTargetX: sp.state.skillTargetX,
         skillTargetY: sp.state.skillTargetY,
+        skillAnimUntil: sp.state.skillAnimUntil,
+        skillAnimVariant: sp.state.skillAnimVariant ?? null,
         combatFeelMode: sp.state.combatFeel?.mode,
         combatAction:
           sp.state.combatAction && nowMs < sp.state.combatAction.endsAt ? sp.state.combatAction : null

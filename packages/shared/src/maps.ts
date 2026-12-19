@@ -6,6 +6,7 @@ export {
   getPlayerFootBox,
   getPortalRect,
   getPortalSignpostPos,
+  getResourceNodeCollider,
   getSolidTileCollider,
   getZoneSignpostTheme,
   isBoxWalkable,

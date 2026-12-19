@@ -6122,6 +6122,28 @@ button {
   display: none !important;
 }
 
+.woodcut-status-pill {
+  border-color: rgba(154, 230, 110, 0.56);
+}
+
+.woodcut-status-pill.is-mining {
+  border-color: rgba(251, 146, 60, 0.6);
+}
+
+.wc-pill-tool {
+  color: #a6e68a;
+  background: rgba(134, 239, 172, 0.16);
+}
+
+.woodcut-status-pill.is-mining .wc-pill-tool {
+  color: #fdba74;
+  background: rgba(251, 146, 60, 0.18);
+}
+
+.wc-pill-text {
+  color: #f4f1e6;
+}
+
 .fish-pill-icon {
   width: 20px;
   height: 20px;

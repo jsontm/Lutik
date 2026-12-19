@@ -1,10 +1,17 @@
 import {
+  createItemInstance,
+  GameWorld,
   getPlayerFootBox,
+  getResourceNodeCollider,
   getSolidTileCollider,
   getZoneBlueprintById,
+  INTERIOR_BLUEPRINTS,
   isBoxWalkable,
   isPointInPortal,
-  moveContinuous
+  MemoryCharacterStore,
+  moveContinuous,
+  OVERWORLD_BLUEPRINTS,
+  type ServerMessage
 } from '@lutik/shared';
 import { describe, expect, it } from 'vitest';
 
@@ -96,5 +103,105 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     expect(foot.minY).toBeGreaterThan(25);
     expect(foot.maxY).toBeLessThan(26);
     expect(isBoxWalkable(vh, 9, 25)).toBe(true);
+  });
+
+  it('gives harvestable trees, ore rocks, rune spires, altars, anvils, cauldrons & campfires solid foot colliders with zero map overlaps', () => {
+    const ww = getZoneBlueprintById('whisperwood')!.map;
+    const oak = (ww.resourceNodes ?? []).find((n) => n.kind === 'tree')!;
+    expect(getResourceNodeCollider(oak)).not.toBeNull();
+    // Standing right on top of the solid tree trunk is blocked, while standing adjacent works!
+    expect(isBoxWalkable(ww, oak.x, oak.y)).toBe(false);
+    expect(isBoxWalkable(ww, oak.x - 1, oak.y)).toBe(true);
+
+    const quarry = getZoneBlueprintById('ironpeak')!.map;
+    const ore = (quarry.resourceNodes ?? []).find((n) => n.kind === 'ore_vein')!;
+    const anvil = (quarry.resourceNodes ?? []).find((n) => n.kind === 'anvil')!;
+    const spire = (quarry.resourceNodes ?? []).find((n) => n.kind === 'rune_essence_rock')!;
+    expect(getResourceNodeCollider(ore)).not.toBeNull();
+    expect(getResourceNodeCollider(anvil)).not.toBeNull();
+    expect(getResourceNodeCollider(spire)).not.toBeNull();
+    expect(isBoxWalkable(quarry, ore.x, ore.y)).toBe(false);
+    expect(isBoxWalkable(quarry, anvil.x, anvil.y)).toBe(false);
+    expect(isBoxWalkable(quarry, spire.x, spire.y)).toBe(false);
+
+    const vh = getZoneBlueprintById('valenhold')!.map;
+    const cauldron = (vh.resourceNodes ?? []).find((n) => n.kind === 'cauldron')!;
+    const altar = (vh.resourceNodes ?? []).find((n) => n.kind === 'rune_altar')!;
+    const campfire = (vh.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
+    const herb = (vh.resourceNodes ?? []).find((n) => n.kind === 'herb_patch')!;
+    expect(getResourceNodeCollider(cauldron)).not.toBeNull();
+    expect(getResourceNodeCollider(altar)).not.toBeNull();
+    expect(getResourceNodeCollider(campfire)).not.toBeNull();
+    // Herb patches & fishing spots remain walkable soft ground nodes
+    expect(getResourceNodeCollider(herb)).toBeNull();
+
+    // Every zone spawn point across all overworld & interior maps must stay 100% walkable!
+    for (const bp of [...Object.values(OVERWORLD_BLUEPRINTS), ...Object.values(INTERIOR_BLUEPRINTS)]) {
+      expect(
+        isBoxWalkable(bp.map, bp.map.spawnX, bp.map.spawnY),
+        `Zone ${bp.map.id} spawn overlaps a solid node`
+      ).toBe(true);
+    }
+  });
+
+  it('drives multi-chop woodcutting with axe auto-swap and timed live animations for cooking, smithing, herblore & runecrafting', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const messages: ServerMessage[] = [];
+    const hero = await world.addPlayer('Skiller', 'knight', (m) => messages.push(m));
+    hero.discoveredZones = ['valenhold', 'whisperwood', 'ironpeak'];
+
+    // Equip a fishing rod while carrying iron_hatchet -> interacting with a tree seamlessly swaps to the axe!
+    hero.equipment.weapon = createItemInstance('riverwood_rod', { id: 'test_rod', quantity: 1 });
+    hero.inventory.push(
+      createItemInstance('iron_hatchet', { id: 'test_axe', quantity: 1 }),
+      createItemInstance('raw_perch', { id: 'test_fish', quantity: 2 }),
+      createItemInstance('oak_log', { id: 'test_log', quantity: 2 }),
+      createItemInstance('sunleaf_herb', { id: 'test_herb', quantity: 2 }),
+      createItemInstance('rune_essence', { id: 'test_ess', quantity: 4 })
+    );
+
+    // Test Valenhold Campfire Cooking animation
+    const vhMap = getZoneBlueprintById('valenhold')!.map;
+    const campfire = (vhMap.resourceNodes ?? []).find((n) => n.kind === 'campfire')!;
+    hero.x = campfire.x - 1;
+    hero.y = campfire.y;
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch' }, 1000);
+    expect(hero.activeSkill).toBe('cooking');
+    expect(hero.skillAnimVariant).toBe('cook');
+    expect(hero.skillAnimUntil).toBeGreaterThan(1000);
+
+    // Test Valenhold Herb Foraging animation
+    const herb = (vhMap.resourceNodes ?? []).find((n) => n.kind === 'herb_patch')!;
+    hero.x = herb.x - 1;
+    hero.y = herb.y;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: herb.id }, 2000);
+    expect(hero.activeSkill).toBe('herblore');
+    expect(hero.skillAnimVariant).toBe('forage');
+    expect(hero.skillAnimUntil).toBeGreaterThan(2000);
+
+    // Test Valenhold Runic Altar Imbuing animation
+    const altar = (vhMap.resourceNodes ?? []).find((n) => n.kind === 'rune_altar')!;
+    hero.x = altar.x - 1;
+    hero.y = altar.y;
+    world.handleMessage(hero.id, { type: 'craft_rune', recipeId: 'craft_waystone_rune' }, 3000);
+    expect(hero.activeSkill).toBe('runecrafting');
+    expect(hero.skillAnimVariant).toBe('imbue');
+    expect(hero.skillAnimUntil).toBeGreaterThan(3000);
+
+    // Fast-travel to Whisperwood Grove and chop an Oak Tree -> auto-swaps from riverwood_rod to iron_hatchet!
+    const ww = getZoneBlueprintById('whisperwood')!.map;
+    const oak = (ww.resourceNodes ?? []).find((n) => n.kind === 'tree')!;
+    world.handleMessage(hero.id, { type: 'fast_travel', targetZoneId: 'whisperwood' }, 4000);
+    expect(hero.zoneId).toBe('whisperwood');
+    hero.x = oak.x - 1;
+    hero.y = oak.y;
+    messages.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: oak.id }, 4500);
+    expect(hero.equipment.weapon?.templateId).toBe('iron_hatchet');
+    expect(hero.activeSkill).toBe('woodcutting');
+    expect(hero.skillAnimVariant).toBe('chop');
+    const wcMsg = messages.find((m) => m.type === 'woodcut_state');
+    expect(wcMsg && wcMsg.type === 'woodcut_state' && wcMsg.session?.toolTemplateId).toBe('iron_hatchet');
   });
 });
