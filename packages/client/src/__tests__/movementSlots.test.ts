@@ -70,9 +70,10 @@ describe('Dedicated Right-Side Movement Slots & Pull-Distance Aiming', () => {
     const move1Right = parseRight('movement-slot-1');
     const slot2Right = parseRight('radial-slot-2');
 
-    // Smaller `right` px means closer to the right edge (strictly to the right of Main Attack!)
-    expect(move0Right).toBeLessThan(mainRight - 52); // zero overlap with 52px move button!
-    expect(move1Right).toBeLessThan(mainRight - 52);
+    // Keep Main Attack close to the natural right-thumb zone while clearing 46px right-hugging Move Slots!
+    expect(mainRight).toBeLessThanOrEqual(56);
+    expect(move0Right).toBeLessThanOrEqual(mainRight - 46);
+    expect(move1Right).toBeLessThanOrEqual(mainRight - 46);
     // Regular action bar slots stay strictly to the left of Main Attack
     expect(slot2Right).toBeGreaterThan(mainRight + 68);
   });

@@ -1439,8 +1439,8 @@ button {
 
 .auto-attack-btn {
   position: absolute;
-  right: 124px;
-  bottom: 36px;
+  right: 92px;
+  bottom: 30px;
   width: 80px;
   height: 80px;
   border-radius: 50%;
@@ -1836,29 +1836,34 @@ button {
 
 /* Tighter Fan quarter-circle: 3 abilities hugging upper-left & left of Main ATK */
 .radial-slot-0 {
-  right: 211px;
-  bottom: 108px;
+  right: 179px;
+  bottom: 102px;
 }
 
 .radial-slot-1 {
-  right: 143px;
-  bottom: 144px;
+  right: 111px;
+  bottom: 138px;
 }
 
 .radial-slot-2 {
-  right: 232px;
-  bottom: 35px;
+  right: 200px;
+  bottom: 29px;
 }
 
-/* Dedicated Right-Side Movement & Quick-Evasion Slots (always accessible right of Main ATK) */
+/* Dedicated Right-Side Movement & Quick-Evasion Slots (tucked tightly right of Main ATK) */
+.movement-slot-btn {
+  width: 54px;
+  height: 54px;
+}
+
 .movement-slot-0 {
-  right: 34px;
-  bottom: 35px;
+  right: 22px;
+  bottom: 68px;
 }
 
 .movement-slot-1 {
-  right: 44px;
-  bottom: 110px;
+  right: 26px;
+  bottom: 134px;
 }
 
 .radial-ability-btn.radial-empty {
@@ -1976,8 +1981,8 @@ button {
 
 .bar-swap-btn {
   position: absolute;
-  right: 306px;
-  bottom: 24px;
+  right: 274px;
+  bottom: 18px;
   width: 46px;
   height: 46px;
   border-radius: 50%;
@@ -2028,7 +2033,7 @@ button {
 
 .side-flask-btn {
   position: absolute;
-  right: 28px;
+  right: 20px;
   width: 44px;
   height: 44px;
   border-radius: 13px;
@@ -2058,14 +2063,14 @@ button {
 }
 
 .side-flask-btn.flask-hp {
-  bottom: 186px;
+  bottom: 202px;
   background: linear-gradient(180deg, #dc2626 0%, #7f1d1d 100%);
   border-color: #fca5a5;
   color: #ffe4e6;
 }
 
 .side-flask-btn.flask-mp {
-  bottom: 240px;
+  bottom: 254px;
   background: linear-gradient(180deg, #2563eb 0%, #1e3a8a 100%);
   border-color: #93c5fd;
   color: #e0f2fe;
@@ -2107,8 +2112,8 @@ button {
 
 .context-pills-stack {
   position: absolute;
-  right: 300px;
-  bottom: 112px;
+  right: 268px;
+  bottom: 106px;
   display: flex;
   flex-direction: column-reverse;
   align-items: flex-end;
@@ -4363,10 +4368,10 @@ button {
     font-size: 0.48rem;
   }
 
-  /* Tighter Fan spacing scaled cleanly for vertical iPhone with dedicated right-side Movement Slots */
+  /* Tighter Fan spacing scaled cleanly for vertical iPhone with right-hugging Movement Slots */
   .auto-attack-btn {
-    right: 84px;
-    bottom: 24px;
+    right: 54px;
+    bottom: 20px;
     width: 68px;
     height: 68px;
   }
@@ -4410,28 +4415,43 @@ button {
   }
 
   .radial-slot-0 {
-    right: 162px;
-    bottom: 84px;
+    right: 132px;
+    bottom: 80px;
   }
 
   .radial-slot-1 {
-    right: 104px;
-    bottom: 112px;
+    right: 74px;
+    bottom: 108px;
   }
 
   .radial-slot-2 {
-    right: 172px;
-    bottom: 24px;
+    right: 142px;
+    bottom: 20px;
+  }
+
+  .movement-slot-btn {
+    width: 46px;
+    height: 46px;
+  }
+
+  .movement-slot-btn .ability-stick-ring {
+    width: 76px;
+    height: 76px;
+  }
+
+  .movement-slot-btn.is-aiming .ability-stick-knob {
+    width: 34px;
+    height: 34px;
   }
 
   .movement-slot-0 {
-    right: 14px;
-    bottom: 24px;
+    right: 4px;
+    bottom: 54px;
   }
 
   .movement-slot-1 {
-    right: 20px;
-    bottom: 90px;
+    right: 6px;
+    bottom: 110px;
   }
 
   .radial-ability-icon {
@@ -4450,30 +4470,30 @@ button {
   }
 
   .bar-swap-btn {
-    right: 234px;
-    bottom: 24px;
+    right: 204px;
+    bottom: 20px;
     width: 40px;
     height: 40px;
   }
 
   .side-flask-btn {
-    right: 8px;
+    right: 6px;
     width: 38px;
     height: 38px;
     border-radius: 11px;
   }
 
   .side-flask-btn.flask-hp {
-    bottom: 164px;
+    bottom: 168px;
   }
 
   .side-flask-btn.flask-mp {
-    bottom: 210px;
+    bottom: 214px;
   }
 
   .context-pills-stack {
-    right: 222px;
-    bottom: 88px;
+    right: 192px;
+    bottom: 84px;
     gap: 5px;
   }
 
@@ -4738,8 +4758,8 @@ button {
 
   /* Ergonomic landscape mobile thumb arc with dedicated right-side Movement Slots (parent .hud-bottom ALREADY applies --safe-right & --safe-bottom!) */
   .auto-attack-btn {
-    right: 82px;
-    bottom: 14px;
+    right: 52px;
+    bottom: 10px;
     width: 68px;
     height: 68px;
   }
@@ -4798,28 +4818,58 @@ button {
   }
 
   .radial-slot-0 {
-    right: 160px;
-    bottom: 76px;
+    right: 130px;
+    bottom: 72px;
   }
 
   .radial-slot-1 {
-    right: 100px;
-    bottom: 102px;
+    right: 70px;
+    bottom: 98px;
   }
 
   .radial-slot-2 {
-    right: 170px;
-    bottom: 14px;
+    right: 140px;
+    bottom: 10px;
+  }
+
+  .movement-slot-btn {
+    width: 46px;
+    height: 46px;
+  }
+
+  .movement-slot-btn .ability-stick-ring {
+    width: 76px;
+    height: 76px;
+  }
+
+  .movement-slot-btn.is-aiming .ability-stick-knob {
+    width: 34px;
+    height: 34px;
+  }
+
+  .movement-slot-btn .radial-ability-icon {
+    width: 17px;
+    height: 17px;
+  }
+
+  .movement-slot-btn .radial-ability-icon svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .movement-slot-btn .radial-ability-name {
+    font-size: 0.46rem;
+    max-width: 40px;
   }
 
   .movement-slot-0 {
-    right: 14px;
-    bottom: 14px;
+    right: 4px;
+    bottom: 44px;
   }
 
   .movement-slot-1 {
-    right: 20px;
-    bottom: 80px;
+    right: 6px;
+    bottom: 102px;
   }
 
   .radial-ability-icon {
@@ -4838,8 +4888,8 @@ button {
   }
 
   .bar-swap-btn {
-    right: 230px;
-    bottom: 16px;
+    right: 198px;
+    bottom: 14px;
     width: 40px;
     height: 40px;
   }
@@ -4860,8 +4910,8 @@ button {
   }
 
   .context-pills-stack {
-    right: 222px;
-    bottom: 74px;
+    right: 192px;
+    bottom: 70px;
     gap: 5px;
   }
 
@@ -12265,8 +12315,8 @@ button {
 
 /* Horizontal iPhone tight translucent radial combat fan scaled cleanly for iPad thumbs with right-side Movement Slots */
 #game-screen.is-tablet-touch .auto-attack-btn {
-  right: 112px;
-  bottom: 26px;
+  right: 78px;
+  bottom: 20px;
   width: 72px;
   height: 72px;
 }
@@ -12307,28 +12357,33 @@ button {
 }
 
 #game-screen.is-tablet-touch .radial-slot-0 {
-  right: 192px;
-  bottom: 92px;
+  right: 158px;
+  bottom: 86px;
 }
 
 #game-screen.is-tablet-touch .radial-slot-1 {
-  right: 130px;
-  bottom: 122px;
+  right: 96px;
+  bottom: 116px;
 }
 
 #game-screen.is-tablet-touch .radial-slot-2 {
-  right: 210px;
-  bottom: 24px;
+  right: 176px;
+  bottom: 18px;
+}
+
+#game-screen.is-tablet-touch .movement-slot-btn {
+  width: 50px;
+  height: 50px;
 }
 
 #game-screen.is-tablet-touch .movement-slot-0 {
-  right: 28px;
-  bottom: 24px;
+  right: 16px;
+  bottom: 56px;
 }
 
 #game-screen.is-tablet-touch .movement-slot-1 {
-  right: 36px;
-  bottom: 94px;
+  right: 20px;
+  bottom: 118px;
 }
 
 #game-screen.is-tablet-touch .radial-ability-icon {
@@ -12347,30 +12402,30 @@ button {
 }
 
 #game-screen.is-tablet-touch .bar-swap-btn {
-  right: 278px;
-  bottom: 20px;
+  right: 244px;
+  bottom: 16px;
   width: 42px;
   height: 42px;
 }
 
 #game-screen.is-tablet-touch .side-flask-btn {
-  right: 20px;
+  right: 16px;
   width: 42px;
   height: 42px;
   border-radius: 11px;
 }
 
 #game-screen.is-tablet-touch .side-flask-btn.flask-hp {
-  bottom: 168px;
+  bottom: 180px;
 }
 
 #game-screen.is-tablet-touch .side-flask-btn.flask-mp {
-  bottom: 220px;
+  bottom: 230px;
 }
 
 #game-screen.is-tablet-touch .context-pills-stack {
-  right: 264px;
-  bottom: 94px;
+  right: 230px;
+  bottom: 88px;
   gap: 6px;
 }
 

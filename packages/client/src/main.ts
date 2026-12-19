@@ -5932,10 +5932,11 @@ function getPlayerMovementSlots(player: PlayerState): [string, string] {
 }
 
 function getAbilityStickMaxRadius(isMovement = false): number {
+  const isCompactPhone = window.innerWidth < 768 || window.innerHeight <= 500;
   if (isMovement) {
-    return window.innerWidth >= 768 ? 36 : 32;
+    return isCompactPhone ? 26 : 34;
   }
-  return window.innerWidth >= 768 ? 32 : 28;
+  return isCompactPhone ? 28 : 32;
 }
 
 function computeMovementPullRatio(distPx: number, maxR: number): number {
