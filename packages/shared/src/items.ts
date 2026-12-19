@@ -1205,12 +1205,12 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 1,
     baseStats: { attack: 2 },
     icon: 'fishing_pole',
-    description: 'Pronged Tier 2 Fishing Spear (Req Fishing Lv.5). Stalk shadows and plunge-strike River Bass & Moonfin Pike.',
+    description: 'Pronged Tier 2 Fishing Spear (Req Fishing Lv.4). Required for Spear Dropoff spots (River Bass & rare Moonfin Pike).',
     sellValue: 135,
     toolKind: 'fishing_pole',
     fishingToolStyle: 'spear',
     toolTier: 2,
-    reqSkillLevel: 5,
+    reqSkillLevel: 4,
     defaultRarity: 'uncommon'
   },
   starlight_rod: {
@@ -1221,7 +1221,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 1,
     baseStats: {},
     icon: 'fishing_pole',
-    description: 'Tier 3 Master Rod (Req Fishing Lv.6). Huge catch bar & rare fish luck across deep coves.',
+    description: 'Tier 3 Master Rod (Req Fishing Lv.6). Faster bites & rare fish luck at Bait Rod spots.',
     sellValue: 225,
     toolKind: 'fishing_pole',
     fishingToolStyle: 'rod',
@@ -1237,12 +1237,12 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     minLevel: 1,
     baseStats: { attack: 3 },
     icon: 'fishing_pole',
-    description: 'Heavy corded Tier 3 Harpoon (Req Fishing Lv.7). Built to heave Moonfin Pike, Starlight Salmon & volcanic Cinderfish.',
+    description: 'Heavy corded Tier 3 Harpoon (Req Fishing Lv.5). Required for Deep Harpoon spots (Moonfin Pike & rare Starlight Salmon).',
     sellValue: 245,
     toolKind: 'fishing_pole',
     fishingToolStyle: 'harpoon',
     toolTier: 3,
-    reqSkillLevel: 7,
+    reqSkillLevel: 5,
     defaultRarity: 'rare'
   },
   iron_hatchet: {
@@ -1291,7 +1291,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     defaultRarity: 'rare'
   },
 
-  // Raw Fish
+  // Raw Fish (OSRS-style: 1 slot per raw fish in your backpack; stacks neatly in your Bank Vault!)
   raw_perch: {
     id: 'raw_perch',
     name: 'Raw Silver Perch',
@@ -1301,7 +1301,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'fish',
     description: 'Fresh lake perch. Cook at a campfire with an Oak Log to make Grilled Silver Perch.',
     sellValue: 10,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'common'
   },
   raw_trout: {
@@ -1313,7 +1313,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'fish',
     description: 'Speckled stream trout. Cook over a campfire for restorative Seared Brook Trout.',
     sellValue: 16,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'common'
   },
   raw_bass: {
@@ -1325,7 +1325,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'fish',
     description: 'Hearty emerald bass. Smoke with Birch Logs for Hearth-Smoked Bass (+DEF buff).',
     sellValue: 24,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'uncommon'
   },
   raw_golden_carp: {
@@ -1337,7 +1337,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'fish',
     description: 'Shimmering golden carp prized by chefs for regenerating Golden Carp Feasts.',
     sellValue: 38,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'uncommon'
   },
   raw_moonfin: {
@@ -1349,7 +1349,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'fish',
     description: 'Rare lunar-scaled pike. Cook with Willow Logs for a crit-boosting Hunter Fillet.',
     sellValue: 55,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'rare'
   },
   raw_starlight_salmon: {
@@ -1361,7 +1361,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'fish',
     description: 'Legendary glowing salmon from Mirrorlake depths. Simmer with Elderwood for Starlight Stew.',
     sellValue: 85,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'epic'
   },
 
@@ -2206,7 +2206,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'fish',
     description: 'Iridescent gold-and-turquoise koi fished from the oasis of Sunscorched Dunes.',
     sellValue: 62,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'rare'
   },
   spiced_oasis_koi: {
@@ -3103,7 +3103,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'fish',
     description: 'Heat-scaled lava fish caught from thermal vents in Obsidian Caldera (Fishing Lv.9).',
     sellValue: 140,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'epic'
   },
   ashen_log: {

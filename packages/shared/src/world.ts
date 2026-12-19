@@ -147,11 +147,14 @@ import {
 import {
   COOKING_RECIPES,
   FISHING_SPOT_TIERS,
+  getBestFishingToolForStyle,
   getBestToolInInventory,
   getCookingBurnChance,
+  getEquippedFishingToolForStyle,
   getEquippedTool,
   getFishingToolStyle,
   getQuickConsumableSlots,
+  getRequiredToolHintForStyle,
   HERB_PATCH_TIERS,
   HERBLORE_RECIPES,
   MINING_ORE_TIERS,
@@ -5937,12 +5940,25 @@ export class GameWorld {
   }
 
   private consumeMaterial(player: PlayerState, templateId: string, amount: number): boolean {
-    const item = player.inventory.find((i) => i.templateId === templateId && i.quantity >= amount);
-    if (item) {
-      item.quantity -= amount;
-      if (item.quantity <= 0) {
-        player.inventory = player.inventory.filter((i) => i.id !== item.id);
+    const totalOwned = player.inventory.reduce(
+      (sum, i) => (i.templateId === templateId ? sum + i.quantity : sum),
+      0
+    );
+    if (totalOwned >= amount) {
+      let remaining = amount;
+      const nextInv: ItemInstance[] = [];
+      for (const item of player.inventory) {
+        if (remaining > 0 && item.templateId === templateId) {
+          if (item.quantity <= remaining) {
+            remaining -= item.quantity;
+            continue;
+          }
+          item.quantity -= remaining;
+          remaining = 0;
+        }
+        nextInv.push(item);
       }
+      player.inventory = nextInv;
       return true;
     }
     return this.removeQuestItem(player, templateId, amount);
@@ -8126,7 +8142,7 @@ export class GameWorld {
     if (incoming.kind === 'quest') return false;
     if (!player.bank) player.bank = [];
     const tpl = ITEM_TEMPLATES[incoming.templateId];
-    if (tpl?.stackable) {
+    if (tpl?.stackable || tpl?.kind === 'material') {
       const existing = player.bank.find((i) => i.templateId === incoming.templateId);
       if (existing) {
         existing.quantity += incoming.quantity;
@@ -8199,10 +8215,37 @@ export class GameWorld {
     if (idx === -1) return;
     const item = sp.state.bank[idx];
     const tpl = ITEM_TEMPLATES[item.templateId];
-    const qty = tpl?.stackable
-      ? Math.max(1, Math.min(item.quantity, Math.floor(Number(rawQty ?? item.quantity) || item.quantity)))
+    const bankStacked = Boolean(tpl?.stackable || tpl?.kind === 'material');
+    const requestedQty = bankStacked
+      ? Math.max(1, Math.min(item.quantity, Math.floor(Number(rawQty ?? (tpl?.stackable ? item.quantity : 1)) || 1)))
       : 1;
 
+    if (!tpl?.stackable && bankStacked) {
+      // OSRS-style non-stackable material (e.g. raw fish): unpack into individual backpack slots!
+      const freeSlots = Math.max(0, MAX_INVENTORY_SIZE - sp.state.inventory.length);
+      const countToMove = Math.min(requestedQty, freeSlots);
+      if (countToMove <= 0) {
+        this.notifyInventoryFull(sp, item.name, nowMs, true);
+        return;
+      }
+      for (let k = 0; k < countToMove; k++) {
+        this.addItemToInventory(sp.state, { ...structuredClone(item), id: generateId(), quantity: 1 });
+      }
+      item.quantity -= countToMove;
+      if (item.quantity <= 0) {
+        sp.state.bank.splice(idx, 1);
+      }
+      sp.dirtySave = true;
+      this.recomputeVitals(sp.state, nowMs);
+      sp.send({
+        type: 'toast',
+        text: `Withdrew ${item.name}${countToMove > 1 ? ` ×${countToMove}` : ''} to Backpack.`,
+        tone: 'info'
+      });
+      return;
+    }
+
+    const qty = requestedQty;
     if (qty < item.quantity && tpl?.stackable) {
       const slice: ItemInstance = { ...structuredClone(item), id: generateId(), quantity: qty };
       if (!this.addItemToInventory(sp.state, slice)) {
@@ -9643,53 +9686,86 @@ export class GameWorld {
         });
         return;
       }
-      const pole = getEquippedTool(sp.state, 'fishing_pole', fishingLvl);
-      if (!pole) {
-        const bagPole = getBestToolInInventory(sp.state.inventory, 'fishing_pole', fishingLvl);
-        const unlocked = hasQuestUnlock(sp.state, 'fishing_poles');
+      if (sp.state.inventory.length >= MAX_INVENTORY_SIZE) {
         sp.send({
           type: 'toast',
-          text: bagPole
-            ? `Equip your ${bagPole.item.name} in your Weapon slot to fish!`
-            : unlocked
-              ? 'You must equip a Fishing Pole to fish! Buy one from Old Barnaby or Bram (30g).'
-              : 'You need an equipped Fishing Pole! Speak to Old Barnaby at Mirrorlake Shores to start "Line & Lure".',
+          text: `Your bag is full (${sp.state.inventory.length}/${MAX_INVENTORY_SIZE})! Cook your catch at a campfire or visit the Bank.`,
           tone: 'warning'
         });
-        if (bagPole) {
-          sp.send({
-            type: 'tool_swap_prompt',
-            nodeId: node.id,
-            nodeName: node.name,
-            skillLabel: 'Fishing',
-            actionLabel: 'Fish',
-            toolItemId: bagPole.item.id,
-            toolTemplateId: bagPole.item.templateId,
-            toolName: bagPole.item.name
-          });
-        }
         return;
       }
+
       const spotDef = FISHING_SPOT_TIERS[node.tierId] ?? FISHING_SPOT_TIERS.shallow_fish;
-      const toolStyle = getFishingToolStyle(pole.item.templateId);
+      const requiredStyle = spotDef.requiredToolStyle;
+      const toolHint = getRequiredToolHintForStyle(requiredStyle);
+
+      let pole = getEquippedFishingToolForStyle(sp.state, requiredStyle, fishingLvl);
+      if (!pole) {
+        const bagMatch = getBestFishingToolForStyle(sp.state.inventory, requiredStyle, fishingLvl);
+        const currentlyHoldingFishingTool = Boolean(getEquippedTool(sp.state, 'fishing_pole', fishingLvl));
+
+        if (bagMatch && currentlyHoldingFishingTool) {
+          // Seamlessly switch between fishing tools (e.g. Rod -> Net -> Fly -> Spear -> Harpoon) with zero menu friction!
+          const bagIdx = sp.state.inventory.findIndex((i) => i.id === bagMatch.item.id);
+          if (bagIdx !== -1) {
+            const prevWeapon = sp.state.equipment.weapon;
+            sp.state.inventory.splice(bagIdx, 1);
+            if (prevWeapon) {
+              sp.state.inventory.push(prevWeapon);
+            }
+            sp.state.equipment.weapon = bagMatch.item;
+            this.recomputeVitals(sp.state, nowMs);
+            sp.dirtySave = true;
+            pole = bagMatch;
+          }
+        }
+
+        if (!pole) {
+          const unlocked = hasQuestUnlock(sp.state, 'fishing_poles');
+          sp.send({
+            type: 'toast',
+            text: bagMatch
+              ? `Equip your ${bagMatch.item.name} in your Weapon slot to fish!`
+              : unlocked
+                ? `${spotDef.name} requires a ${toolHint.label} (Fishing Lv.${toolHint.minLevel}+)! Buy a ${toolHint.exampleTool} from Old Barnaby.`
+                : `You need a ${toolHint.label}! Speak to Old Barnaby at Mirrorlake Shores to start "Line & Lure".`,
+            tone: 'warning'
+          });
+          if (bagMatch) {
+            sp.send({
+              type: 'tool_swap_prompt',
+              nodeId: node.id,
+              nodeName: node.name,
+              skillLabel: 'Fishing',
+              actionLabel: 'Fish',
+              toolItemId: bagMatch.item.id,
+              toolTemplateId: bagMatch.item.templateId,
+              toolName: bagMatch.item.name
+            });
+          }
+          return;
+        }
+      }
+
+      const toolStyle = pole.style;
       const diaryFishLuck = hasDiaryPerk(sp.state, 'mirrorlake_fish_and_hearth') ? 0.15 : 0;
       const rolled = rollFishForSpot(node.tierId, fishingLvl, pole.tier, this.rng, diaryFishLuck, toolStyle);
       const fishTpl = ITEM_TEMPLATES[rolled.templateId];
       if (!fishTpl) return;
-      const toolMatched = Boolean(rolled.preferredTools?.includes(toolStyle));
+      const toolMatched = true;
 
       const sessionId = `fish_${generateId().slice(0, 8)}`;
       // Tool-paced intro + genuine variable wait (shortest for shallow cast nets, longest for deep harpoons)
       const [minWaitMs, spreadWaitMs] =
         toolStyle === 'net'
-          ? [2500, 2400]
+          ? [2350, 2200]
           : toolStyle === 'spear'
-            ? [2600, 2600]
+            ? [2450, 2400]
             : toolStyle === 'fly_rod'
-              ? [2750, 2900]
+              ? [2600, 2700]
               : toolStyle === 'harpoon'
-                ? [3000, 3400]
-                : [2800, 3400];
+                ? [2850, 3100]
+                : [2650, 3100];
       const biteDelayMs = Math.round(minWaitMs + this.rng() * spreadWaitMs);
       sp.fishingSession = {
         sessionId,
@@ -9920,15 +9996,39 @@ export class GameWorld {
     }
 
     const gatherStats = computePlayerStats(sp.state, nowMs);
-    const fishQty =
+    const desiredQty =
       gatherStats.doubleGatherChance > 0 && this.rng() < gatherStats.doubleGatherChance ? 2 : 1;
-    const item = createItemInstance(session.fishTemplateId, { id: generateId(), quantity: fishQty, rng: this.rng });
-    const added = this.addItemToInventory(sp.state, item);
-    if (!added) {
-      this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item, rarity: item.rarity, label: item.name }, nowMs);
-      this.notifyInventoryFull(sp, item.name, nowMs, true);
+    let firstItem: ItemInstance | null = null;
+    let caughtQty = 0;
+
+    if (fishTpl.stackable) {
+      const item = createItemInstance(session.fishTemplateId, { id: generateId(), quantity: desiredQty, rng: this.rng });
+      firstItem = item;
+      const added = this.addItemToInventory(sp.state, item);
+      if (added) {
+        caughtQty = desiredQty;
+      } else {
+        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item, rarity: item.rarity, label: item.name }, nowMs);
+        this.notifyInventoryFull(sp, item.name, nowMs, true);
+      }
+    } else {
+      // OSRS-style non-stackable raw fish: each fish takes 1 backpack slot!
+      for (let c = 0; c < desiredQty; c++) {
+        const single = createItemInstance(session.fishTemplateId, { id: generateId(), quantity: 1, rng: this.rng });
+        if (!firstItem) firstItem = single;
+        if (this.addItemToInventory(sp.state, single)) {
+          caughtQty += 1;
+        } else {
+          break;
+        }
+      }
+      if (caughtQty === 0 && firstItem) {
+        this.notifyInventoryFull(sp, firstItem.name, nowMs, true);
+      }
     }
 
+    const fishQty = Math.max(1, caughtQty);
+    const rarityColor = RARITY_TABLE[firstItem?.rarity ?? fishTpl.defaultRarity ?? 'common'].color;
     const baseXpGain = perfect ? Math.round(session.xp * 1.25) : session.xp;
     const xpGain = Math.round(baseXpGain * gatherStats.gatherXpMultiplier);
     this.grantLifeSkillXp(sp, zone, 'fishing', xpGain, nowMs);
@@ -9937,6 +10037,10 @@ export class GameWorld {
     this.tryRollMountDrop(sp, zone, 'reef_turtle', MOUNT_DROP_CHANCES.fishing, 'Fishing', nowMs);
     sp.dirtySave = true;
 
+    const bagUsed = sp.state.inventory.length;
+    const bagMax = MAX_INVENTORY_SIZE;
+    const bagFull = bagUsed >= bagMax;
+
     this.emitEffect(zone.id, {
       kind: 'splash',
       fromX: fx,
@@ -9944,7 +10048,7 @@ export class GameWorld {
       toX: sp.state.x,
       toY: sp.state.y,
       text: `${perfect ? 'PERFECT! ' : ''}+${fishQty > 1 ? `${fishQty}× ` : ''}${fishTpl.name}`,
-      color: RARITY_TABLE[item.rarity].color,
+      color: rarityColor,
       timestamp: nowMs
     });
 
@@ -9952,12 +10056,17 @@ export class GameWorld {
       type: 'fishing_end',
       reason: 'caught',
       fishName: fishTpl.name,
-      xp: xpGain
+      xp: xpGain,
+      bagFull,
+      bagUsed,
+      bagMax
     });
     sp.send({
       type: 'toast',
-      text: `Caught ${fishQty > 1 ? `${fishQty}× ` : ''}${fishTpl.name}! (+${xpGain} Fishing XP${perfect ? ' • Perfect!' : ''})`,
-      tone: 'success'
+      text: bagFull
+        ? `Caught ${fishQty > 1 ? `${fishQty}× ` : ''}${fishTpl.name} (+${xpGain} XP) — Bag full (${bagUsed}/${bagMax})!`
+        : `Caught ${fishQty > 1 ? `${fishQty}× ` : ''}${fishTpl.name}! (+${xpGain} Fishing XP${perfect ? ' • Perfect!' : ''})`,
+      tone: bagFull ? 'warning' : 'success'
     });
     this.dispatchQuestEvent(
       sp,
@@ -10181,10 +10290,10 @@ export class GameWorld {
     if (!outTpl) return;
 
     if (!canFitItemInInventory(sp.state, { templateId: recipe.outputTemplateId })) {
-      // Check if consuming ingredients will free a slot
+      // Check if consuming ingredients will free at least one slot (including unstacked raw fish!)
       const willFreeSlot = recipe.ingredients.some((ing) => {
         const match = sp.state.inventory.find((i) => i.templateId === ing.templateId);
-        return Boolean(match && match.quantity === ing.quantity * maxCraftable);
+        return Boolean(match && match.quantity <= ing.quantity * maxCraftable);
       });
       if (!willFreeSlot) {
         this.notifyInventoryFull(sp, outTpl.name, nowMs, true);

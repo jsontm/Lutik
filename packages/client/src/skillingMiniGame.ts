@@ -1,5 +1,6 @@
 import {
   getFishingToolStyle,
+  MAX_INVENTORY_SIZE,
   type ClientMessage,
   type FishingSessionInfo,
   type FishingToolStyle,
@@ -7,9 +8,9 @@ import {
 } from '@lutik/shared';
 import { audio } from './audio';
 import {
+  computeAutoReelDurationMs,
   computeDynamicReelFeel,
   FISHING_TIMING,
-  getFishingActionButtonLabel,
   getFishingIntroStatusText,
   getFishingToolStyleLabel,
   getFishSpeciesProfile,
@@ -27,42 +28,36 @@ interface FishingRuntime {
   toolStyle: FishingToolStyle;
   fishProfile: FishSpeciesVisualProfile;
   effectiveBiteDelayMs: number;
-  phase: 'waiting' | 'reeling' | 'outro' | 'result';
+  repeatCast: boolean;
+  phase: 'waiting' | 'reeling' | 'resolving' | 'outro' | 'recast_pause';
   outroOutcome?: 'caught' | 'escaped';
   outroStartedAt: number;
+  recastAt: number;
   outroFishName?: string;
   outroXp?: number;
+  bagFull: boolean;
+  bagUsed: number;
+  bagMax: number;
   lastIntroStage: 'draw_rod' | 'bait' | 'cast_back' | 'cast_fwd' | 'wait';
   bagStowSfxPlayed: boolean;
   startedAt: number;
   reelStartedAt: number;
-  holding: boolean;
-  // Horizontal track normalized 0..1
-  barPos: number; // left edge of catch zone
-  barVel: number;
-  barWidth: number;
-  fishPos: number;
-  fishTarget: number;
-  fishNextRetargetAt: number;
-  fishBurstMult: number;
+  reelDurationMs: number;
+  fishLateral: number;
   fishSpeedNorm: number;
   progress: number; // 0..1
-  inZoneMs: number;
-  totalReelMs: number;
   lastTickSfxAt: number;
   reelCrankRad: number;
   reelSpeed: number;
   tension: number;
   fishSurging: boolean;
   paceLabel: string;
-  /** Mid-reel breach jump timer (active for jumper species like Trout, Salmon & Koi!) */
   breachStartedAt: number;
   breachDurationMs: number;
   breachFlip: number;
+  surgeSeed: number;
   targetX?: number;
   targetY?: number;
-  resultText?: string;
-  resultOk?: boolean;
 }
 
 export class SkillingMiniGameController {
@@ -73,26 +68,18 @@ export class SkillingMiniGameController {
   private wcFeedbackUntil = 0;
   private wcFeedbackText = '';
   private wcFeedbackOk = true;
-  private lastNodeIdForRecast: string | null = null;
+  private lastFishingNodeId: string | null = null;
   private rafId: number | null = null;
   private lastFrameMs = 0;
   private onFishingVisualChange: ((snapshot: FishingVisualSnapshot | null) => void) | null = null;
-  private onCycleFishingTool: ((nodeId: string | null) => void) | null = null;
 
-  // DOM refs (bound lazily from index.html)
-  private readonly fishRoot: HTMLElement;
-  private readonly fishIcon: HTMLImageElement;
-  private readonly fishTitle: HTMLElement;
-  private readonly fishSub: HTMLElement;
-  private readonly fishStatus: HTMLElement;
-  private readonly fishTrack: HTMLElement;
-  private readonly fishZone: HTMLElement;
-  private readonly fishMarker: HTMLElement;
-  private readonly fishProgressFill: HTMLElement;
-  private readonly fishReelBtn: HTMLButtonElement;
-  private readonly fishRecastBtn: HTMLButtonElement;
-  private readonly fishCancelBtn: HTMLButtonElement;
-  private readonly fishToolSwapBtn: HTMLButtonElement | null;
+  // Ultra-slim continuous auto-fishing pill DOM refs (NO big mini-game popup!)
+  private readonly fishPill: HTMLElement | null;
+  private readonly fishPillIcon: HTMLImageElement | null;
+  private readonly fishPillTool: HTMLElement | null;
+  private readonly fishPillText: HTMLElement | null;
+  private readonly fishPillBag: HTMLElement | null;
+  private readonly fishStopBtn: HTMLButtonElement | null;
 
   private readonly wcRoot: HTMLElement;
   private readonly wcIcon: HTMLImageElement;
@@ -103,19 +90,12 @@ export class SkillingMiniGameController {
   private readonly wcCancelBtn: HTMLButtonElement;
 
   constructor(private readonly send: (msg: ClientMessage) => void) {
-    this.fishRoot = document.getElementById('fishing-minigame')!;
-    this.fishIcon = document.getElementById('fish-mg-icon') as HTMLImageElement;
-    this.fishTitle = document.getElementById('fish-mg-title')!;
-    this.fishSub = document.getElementById('fish-mg-sub')!;
-    this.fishStatus = document.getElementById('fish-mg-status')!;
-    this.fishTrack = document.getElementById('fish-mg-track')!;
-    this.fishZone = document.getElementById('fish-mg-zone')!;
-    this.fishMarker = document.getElementById('fish-mg-fish')!;
-    this.fishProgressFill = document.getElementById('fish-mg-progress-fill')!;
-    this.fishReelBtn = document.getElementById('btn-fish-reel') as HTMLButtonElement;
-    this.fishRecastBtn = document.getElementById('btn-fish-recast') as HTMLButtonElement;
-    this.fishCancelBtn = document.getElementById('btn-fish-cancel') as HTMLButtonElement;
-    this.fishToolSwapBtn = document.getElementById('btn-fish-tool-swap') as HTMLButtonElement | null;
+    this.fishPill = document.getElementById('fishing-status-pill');
+    this.fishPillIcon = document.getElementById('fish-pill-icon') as HTMLImageElement | null;
+    this.fishPillTool = document.getElementById('fish-pill-tool');
+    this.fishPillText = document.getElementById('fish-pill-text');
+    this.fishPillBag = document.getElementById('fish-pill-bag');
+    this.fishStopBtn = document.getElementById('btn-fish-stop') as HTMLButtonElement | null;
 
     this.wcRoot = document.getElementById('woodcut-overlay')!;
     this.wcIcon = document.getElementById('wc-icon') as HTMLImageElement;
@@ -132,66 +112,15 @@ export class SkillingMiniGameController {
     this.onFishingVisualChange = cb;
   }
 
-  setFishingToolCycleHandler(cb: ((nodeId: string | null) => void) | null): void {
-    this.onCycleFishingTool = cb;
-  }
-
-  setFishingToolSwapSummary(label: string | null): void {
-    if (!this.fishToolSwapBtn) return;
-    if (label) {
-      this.fishToolSwapBtn.textContent = label;
-      this.fishToolSwapBtn.hidden = false;
-    } else {
-      this.fishToolSwapBtn.hidden = true;
-    }
-  }
-
   private emitFishingVisual(snapshot: FishingVisualSnapshot | null): void {
     this.onFishingVisualChange?.(snapshot);
   }
 
   private wireEvents(): void {
-    const startHold = (ev: Event) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (!this.fishing || this.fishing.phase !== 'reeling') return;
-      this.fishing.holding = true;
-      this.fishReelBtn.classList.add('is-holding');
-    };
-    const endHold = () => {
-      if (this.fishing) {
-        this.fishing.holding = false;
-      }
-      this.fishReelBtn.classList.remove('is-holding');
-    };
-
-    this.fishReelBtn.addEventListener('pointerdown', startHold);
-    this.fishTrack.addEventListener('pointerdown', startHold);
-    window.addEventListener('pointerup', endHold);
-    window.addEventListener('pointercancel', endHold);
-
-    this.fishCancelBtn.addEventListener('pointerdown', (ev) => {
+    this.fishStopBtn?.addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
       this.cancelFishing();
-    });
-
-    this.fishToolSwapBtn?.addEventListener('pointerdown', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const nodeId = this.lastNodeIdForRecast;
-      this.cancelFishing();
-      this.onCycleFishingTool?.(nodeId);
-    });
-
-    this.fishRecastBtn.addEventListener('pointerdown', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const nodeId = this.lastNodeIdForRecast;
-      this.hideFishing();
-      if (nodeId) {
-        this.send({ type: 'interact_node', nodeId });
-      }
     });
 
     this.wcStrikeBtn.addEventListener('pointerdown', (ev) => {
@@ -211,11 +140,11 @@ export class SkillingMiniGameController {
   }
 
   isFishingActive(): boolean {
-    return this.fishing !== null && (this.fishing.phase === 'waiting' || this.fishing.phase === 'reeling');
+    return this.fishing !== null;
   }
 
   private isFishingLoopNeeded(): boolean {
-    return this.fishing !== null && this.fishing.phase !== 'result';
+    return this.fishing !== null;
   }
 
   isWoodcuttingActive(): boolean {
@@ -223,19 +152,6 @@ export class SkillingMiniGameController {
   }
 
   handleSpaceDown(): boolean {
-    if (this.fishing) {
-      if (this.fishing.phase === 'result') {
-        const nodeId = this.lastNodeIdForRecast;
-        this.hideFishing();
-        if (nodeId) this.send({ type: 'interact_node', nodeId });
-        return true;
-      }
-      if (this.fishing.phase === 'reeling') {
-        this.fishing.holding = true;
-        this.fishReelBtn.classList.add('is-holding');
-      }
-      return true;
-    }
     if (this.woodcut) {
       this.triggerWoodcutStrike();
       return true;
@@ -244,11 +160,6 @@ export class SkillingMiniGameController {
   }
 
   handleSpaceUp(): boolean {
-    if (this.fishing) {
-      this.fishing.holding = false;
-      this.fishReelBtn.classList.remove('is-holding');
-      return true;
-    }
     return false;
   }
 
@@ -267,45 +178,43 @@ export class SkillingMiniGameController {
     return false;
   }
 
-  startFishing(session: FishingSessionInfo, targetPos?: { x: number; y: number }): void {
+  startFishing(
+    session: FishingSessionInfo,
+    targetPos?: { x: number; y: number },
+    bagInfo?: { used: number; max: number }
+  ): void {
     this.woodcut = null;
     this.wcRoot.hidden = true;
-    this.lastNodeIdForRecast = session.nodeId;
+
+    const repeatCast = this.fishing !== null && this.lastFishingNodeId === session.nodeId;
+    this.lastFishingNodeId = session.nodeId;
 
     const toolStyle: FishingToolStyle = session.toolStyle ?? getFishingToolStyle(session.toolTemplateId);
     const fishProfile = getFishSpeciesProfile(session.fishTemplateId);
-
-    // Wider catch zone with higher Tool Tier, Fishing Level, and optimal Tool Match!
-    const matchBonus = session.toolMatched ? 0.045 : 0;
-    const barWidth = Math.min(
-      0.48,
-      0.24 + (session.poleTier - 1) * 0.065 + Math.min(0.08, (session.fishingLevel - 1) * 0.01) + matchBonus
-    );
     const now = performance.now();
     const effectiveBiteDelayMs = normalizeFishingBiteDelayMs(session);
+    const reelDurationMs = computeAutoReelDurationMs(session.difficulty, session.poleTier, session.fishingLevel);
+
     this.fishing = {
       session,
       toolStyle,
       fishProfile,
       effectiveBiteDelayMs,
+      repeatCast,
       phase: 'waiting',
       outroStartedAt: 0,
+      recastAt: 0,
+      bagFull: false,
+      bagUsed: bagInfo?.used ?? 0,
+      bagMax: bagInfo?.max ?? MAX_INVENTORY_SIZE,
       lastIntroStage: 'draw_rod',
       bagStowSfxPlayed: false,
       startedAt: now,
       reelStartedAt: 0,
-      holding: false,
-      barPos: Math.max(0.05, 0.5 - barWidth / 2),
-      barVel: 0,
-      barWidth,
-      fishPos: 0.45 + (Math.random() - 0.5) * 0.2,
-      fishTarget: 0.55,
-      fishNextRetargetAt: now + 900,
-      fishBurstMult: 1,
+      reelDurationMs,
+      fishLateral: 0,
       fishSpeedNorm: 0.35,
-      progress: 0.34,
-      inZoneMs: 0,
-      totalReelMs: 0,
+      progress: 0,
       lastTickSfxAt: 0,
       reelCrankRad: 0,
       reelSpeed: 0,
@@ -313,45 +222,48 @@ export class SkillingMiniGameController {
       fishSurging: false,
       paceLabel: '',
       breachStartedAt: 0,
-      breachDurationMs: 560,
+      breachDurationMs: 540,
       breachFlip: 1,
+      surgeSeed: Math.random() * Math.PI * 2,
       targetX: targetPos?.x,
       targetY: targetPos?.y
     };
 
-    audio.playRodDraw();
+    if (!repeatCast) {
+      audio.playRodDraw();
+    }
 
-    this.fishIcon.src = getItemSpriteDataUrl(session.fishTemplateId);
-    this.fishIcon.classList.add('fish-mystery');
-    this.fishTitle.textContent = session.spotName;
-    const styleLabel = getFishingToolStyleLabel(toolStyle);
-    this.fishSub.textContent = `Lv.${session.fishingLevel} • ${styleLabel}${session.toolMatched ? ' ★' : ''}`;
-    this.fishStatus.textContent = getFishingIntroStatusText('draw_rod', toolStyle);
-    this.fishStatus.className = 'fish-mg-status waiting';
-    this.fishReelBtn.hidden = false;
-    this.fishReelBtn.textContent = getFishingActionButtonLabel(toolStyle);
-    this.fishReelBtn.disabled = true;
-    this.fishRecastBtn.hidden = true;
-    this.fishRoot.hidden = false;
-    this.fishZone.style.width = `${Math.round(barWidth * 100)}%`;
-    this.fishProgressFill.style.width = '34%';
-    this.syncFishingDom();
+    if (this.fishPillIcon) {
+      this.fishPillIcon.src = getItemSpriteDataUrl(session.toolTemplateId ?? 'riverwood_rod');
+    }
+    if (this.fishPillTool) {
+      this.fishPillTool.textContent = getFishingToolStyleLabel(toolStyle);
+    }
+    this.setPillText(
+      getFishingIntroStatusText(repeatCast ? 'bait' : 'draw_rod', toolStyle),
+      'waiting'
+    );
+    this.updatePillBag(this.fishing.bagUsed, this.fishing.bagMax);
+    if (this.fishPill) {
+      this.fishPill.hidden = false;
+    }
+
     this.emitFishingVisual(this.buildVisualSnapshot(this.fishing, 'draw_rod', 0, 0, now));
     this.ensureLoop();
   }
 
-  endFishing(reason: 'caught' | 'escaped' | 'canceled', fishName?: string, xp?: number): void {
+  endFishing(
+    reason: 'caught' | 'escaped' | 'canceled',
+    fishName?: string,
+    xp?: number,
+    bagInfo?: { bagFull?: boolean; bagUsed?: number; bagMax?: number }
+  ): void {
     if (reason === 'canceled') {
       this.hideFishing();
       return;
     }
     if (!this.fishing) return;
     const f = this.fishing;
-    f.holding = false;
-    this.fishReelBtn.classList.remove('is-holding');
-    this.fishIcon.classList.remove('fish-mystery');
-
-    // Run the visible catch leap -> put in bag outro animation right on the hero!
     f.phase = 'outro';
     f.outroOutcome = reason;
     f.outroStartedAt = performance.now();
@@ -359,36 +271,61 @@ export class SkillingMiniGameController {
     f.outroXp = xp ?? 0;
     f.bagStowSfxPlayed = false;
     f.breachStartedAt = 0;
+    if (typeof bagInfo?.bagFull === 'boolean') f.bagFull = bagInfo.bagFull;
+    if (typeof bagInfo?.bagUsed === 'number') f.bagUsed = bagInfo.bagUsed;
+    if (typeof bagInfo?.bagMax === 'number') f.bagMax = bagInfo.bagMax;
+    this.updatePillBag(f.bagUsed, f.bagMax);
 
     if (reason === 'caught') {
-      this.fishStatus.textContent = `Caught ${f.outroFishName}! Putting in bag...`;
-      this.fishStatus.className = 'fish-mg-status caught';
-      this.fishProgressFill.style.width = '100%';
+      if (this.fishPillIcon) {
+        this.fishPillIcon.src = getItemSpriteDataUrl(f.session.fishTemplateId);
+      }
+      this.setPillText(`Caught ${f.outroFishName}! Putting in bag...`, 'caught');
       audio.playSplash();
       this.emitFishingVisual(this.buildVisualSnapshot(f, 'catch_leap', 0, 0, f.outroStartedAt));
     } else {
-      this.fishStatus.textContent = 'The fish slipped away!';
-      this.fishStatus.className = 'fish-mg-status escaped';
-      this.fishProgressFill.style.width = '0%';
+      this.setPillText('Slipped away! Casting again...', 'escaped');
       this.emitFishingVisual(this.buildVisualSnapshot(f, 'escaped', 0, 0, f.outroStartedAt));
     }
-    this.fishReelBtn.hidden = true;
-    this.fishRecastBtn.hidden = false;
     this.ensureLoop();
+  }
+
+  updateBagCounter(used: number, max: number): void {
+    if (!this.fishing) return;
+    this.fishing.bagUsed = used;
+    this.fishing.bagMax = max;
+    this.updatePillBag(used, max);
+  }
+
+  private updatePillBag(used: number, max: number): void {
+    if (!this.fishPillBag) return;
+    this.fishPillBag.textContent = `${used}/${max}`;
+    this.fishPillBag.classList.toggle('is-full', used >= max);
+  }
+
+  private setPillText(text: string, tone: 'waiting' | 'reeling' | 'fast-reel' | 'surging' | 'caught' | 'escaped'): void {
+    if (!this.fishPillText) return;
+    this.fishPillText.textContent = text;
+    this.fishPillText.className = `fish-pill-text ${tone}`;
   }
 
   hideFishing(): void {
     this.fishing = null;
-    this.fishRoot.hidden = true;
-    this.fishReelBtn.classList.remove('is-holding');
+    this.lastFishingNodeId = null;
+    if (this.fishPill) {
+      this.fishPill.hidden = true;
+    }
     this.emitFishingVisual(null);
     this.stopLoopIfIdle();
   }
 
   cancelFishing(): void {
-    const active = this.isFishingActive();
+    const active = this.fishing !== null;
+    const serverNeedsCancel =
+      this.fishing !== null &&
+      (this.fishing.phase === 'waiting' || this.fishing.phase === 'reeling' || this.fishing.phase === 'resolving');
     this.hideFishing();
-    if (active) {
+    if (active && serverNeedsCancel) {
       this.send({ type: 'fishing_cancel' });
     }
   }
@@ -438,7 +375,6 @@ export class SkillingMiniGameController {
     teaseNibble: number,
     nowMs: number
   ): FishingVisualSnapshot {
-    const inZone = f.fishPos >= f.barPos - 0.025 && f.fishPos <= f.barPos + f.barWidth + 0.025;
     let breachArc = 0;
     if (phase === 'reeling' && f.breachStartedAt > 0) {
       const bt = (nowMs - f.breachStartedAt) / Math.max(1, f.breachDurationMs);
@@ -457,10 +393,10 @@ export class SkillingMiniGameController {
       reelSpeed: f.reelSpeed,
       reelCrankRad: f.reelCrankRad,
       tension: f.tension,
-      holding: f.holding,
-      inZone,
+      holding: !f.fishSurging,
+      inZone: !f.fishSurging,
       fishSurging: f.fishSurging,
-      fishLateral: (f.fishPos - 0.5) * 2,
+      fishLateral: f.fishLateral,
       breachArc,
       breachFlip: f.breachFlip,
       fishTemplateId: f.session.fishTemplateId,
@@ -469,7 +405,7 @@ export class SkillingMiniGameController {
       toolStyle: f.toolStyle,
       toolTemplateId: f.session.toolTemplateId,
       toolName: f.session.toolName,
-      toolMatched: f.session.toolMatched,
+      toolMatched: true,
       poleTier: f.session.poleTier,
       targetX: f.targetX,
       targetY: f.targetY,
@@ -502,35 +438,39 @@ export class SkillingMiniGameController {
   }
 
   private tick(now: number, dtSec: number): void {
-    if (this.fishing && this.fishing.phase !== 'result') {
+    if (this.fishing) {
       const f = this.fishing;
       if (f.phase === 'waiting') {
         const elapsed = now - f.startedAt;
         if (elapsed >= f.effectiveBiteDelayMs) {
           f.phase = 'reeling';
           f.reelStartedAt = now;
+          f.progress = 0.08;
           f.tension = 0.85;
           f.reelSpeed = 0.65;
-          this.fishReelBtn.disabled = false;
-          const strikePrompt =
+          const strikeText =
             f.toolStyle === 'net'
-              ? '! NET FULL ! Hold to haul it in!'
+              ? '! Fish in net!'
               : f.toolStyle === 'spear'
-                ? '! SPEARED ! Hold to wrestle it up!'
+                ? '! Speared one!'
                 : f.toolStyle === 'harpoon'
-                  ? '! HARPOONED ! Hold to heave the rope!'
+                  ? '! Harpoon hit!'
                   : f.toolStyle === 'fly_rod'
-                    ? '! SURFACE STRIKE ! Hold to strip line!'
-                    : '! BITE ! Hold REEL to haul it in!';
-          this.fishStatus.textContent = strikePrompt;
-          this.fishStatus.className = 'fish-mg-status reeling';
+                    ? '! Surface strike!'
+                    : '! Bite on the line!';
+          this.setPillText(strikeText, 'reeling');
           audio.playFishBite();
           this.emitFishingVisual(this.buildVisualSnapshot(f, 'bite', 0, 0, now));
         } else {
-          const intro = resolveFishingIntroPhase(elapsed, f.effectiveBiteDelayMs, f.session.fishTemplateId);
+          const intro = resolveFishingIntroPhase(
+            elapsed,
+            f.effectiveBiteDelayMs,
+            f.session.fishTemplateId,
+            f.repeatCast
+          );
           if (intro.phase !== f.lastIntroStage) {
             f.lastIntroStage = intro.phase;
-            this.fishStatus.textContent = getFishingIntroStatusText(intro.phase, f.toolStyle);
+            this.setPillText(getFishingIntroStatusText(intro.phase, f.toolStyle), 'waiting');
             if (intro.phase === 'bait') {
               audio.playBaitHook();
             } else if (intro.phase === 'cast_back' && f.toolStyle === 'fly_rod') {
@@ -550,84 +490,39 @@ export class SkillingMiniGameController {
           );
         }
       } else if (f.phase === 'reeling') {
-        const diff = f.session.difficulty; // 0.28..0.92
+        const diff = f.session.difficulty;
         const reelElapsed = now - f.reelStartedAt;
         const prof = f.fishProfile;
+        const tNorm = Math.min(1, reelElapsed / Math.max(1, f.reelDurationMs));
 
-        // 1. Player catch-zone bar physics (smooth Stardew-like inertia!)
-        const accel = f.holding ? 2.15 : -1.85;
-        f.barVel += accel * dtSec;
-        f.barVel *= Math.exp(-3.4 * dtSec);
-        f.barPos += f.barVel * dtSec;
-        const maxBarPos = 1 - f.barWidth;
-        if (f.barPos < 0) {
-          f.barPos = 0;
-          f.barVel = Math.max(0, -f.barVel * 0.25);
-        } else if (f.barPos > maxBarPos) {
-          f.barPos = maxBarPos;
-          f.barVel = Math.min(0, -f.barVel * 0.25);
-        }
+        // Organic varying-speed fight waves: hero alternates smoothly between fast hauls & heavy fish surges!
+        const fightWave = Math.sin(reelElapsed / (340 / Math.max(0.75, prof.thrashFreq * 0.75)) + f.surgeSeed);
+        const surgeWindow = fightWave > (0.58 - diff * 0.24) && tNorm > 0.14 && tNorm < 0.88;
+        const fastHaulWindow = !surgeWindow && fightWave < 0.18;
+        f.fishLateral = Math.sin(reelElapsed / (210 / Math.max(0.75, prof.thrashFreq)) + f.surgeSeed) * (surgeWindow ? 0.95 : 0.55);
+        f.fishSpeedNorm = surgeWindow ? 0.84 : fastHaulWindow ? 0.34 : 0.56;
 
-        // 2. Species-shaped Fish AI swimming pattern (nibblers hop, sweepers glide wide, lungers pause & dart!)
-        if (now >= f.fishNextRetargetAt) {
-          const isBurst = Math.random() < 0.3 + diff * 0.22 + (prof.fightStyle === 'lunger' ? 0.14 : 0);
-          const isCalm = !isBurst && Math.random() < (prof.fightStyle === 'sweeper' ? 0.56 : 0.4);
-          f.fishBurstMult = isBurst
-            ? prof.fightStyle === 'lunger' || prof.fightStyle === 'volcanic_thrasher'
-              ? 1.65
-              : 1.45
-            : isCalm
-              ? 0.55
-              : 1.0;
-          const spanScale = prof.fightStyle === 'nibbler' ? 0.72 : prof.fightStyle === 'sweeper' ? 1.24 : 1.0;
-          const span = (0.2 + diff * 0.48) * spanScale * (isBurst ? 1.18 : isCalm ? 0.68 : 1.0);
-          const nextTarget = Math.max(0.06, Math.min(0.94, f.fishPos + (Math.random() * 2 - 1) * span));
-          f.fishTarget = nextTarget;
-          const rhythmMs =
-            prof.fightStyle === 'nibbler'
-              ? 760
-              : prof.fightStyle === 'sweeper'
-                ? 1350
-                : isBurst
-                  ? 660
-                  : isCalm
-                    ? 1280
-                    : 1020;
-          f.fishNextRetargetAt = now + Math.max(360, rhythmMs - diff * 390 + Math.random() * 420);
-        }
-        const baseFishSpeed = (0.22 + diff * 0.42) * f.fishBurstMult;
-        const fishDelta = f.fishTarget - f.fishPos;
-        const stepDist = baseFishSpeed * dtSec;
-        if (Math.abs(fishDelta) <= stepDist) {
-          f.fishPos = f.fishTarget;
-          f.fishSpeedNorm = Math.max(0.12, f.fishSpeedNorm * 0.85);
-        } else {
-          f.fishPos += Math.sign(fishDelta) * stepDist;
-          f.fishSpeedNorm = Math.min(1, baseFishSpeed / 0.85);
-        }
-
-        // Trigger acrobatic mid-reel breach leaps for jumper species (Brook Trout, Starlight Salmon, Koi, etc.)!
+        // Live mid-reel acrobatic breach jumps for Brook Trout, Starlight Salmon, Oasis Koi & Cinderfish!
         if (
-          reelElapsed > 650 &&
+          reelElapsed > 420 &&
+          tNorm < 0.82 &&
           f.breachStartedAt === 0 &&
           prof.breachChancePerSec > 0 &&
-          Math.random() < prof.breachChancePerSec * dtSec
+          Math.random() < prof.breachChancePerSec * dtSec * 1.35
         ) {
           f.breachStartedAt = now;
-          f.breachDurationMs = 520 + Math.round(prof.breachHeight * 140);
+          f.breachDurationMs = 500 + Math.round(prof.breachHeight * 130);
           f.breachFlip = Math.random() < 0.5 ? 1 : -1;
           audio.playFishBreach();
         }
 
-        // 3. Check catch-zone overlap & dynamic varying-speed reeling feel!
-        const inZone = f.fishPos >= f.barPos - 0.025 && f.fishPos <= f.barPos + f.barWidth + 0.025;
         const reelFeel = computeDynamicReelFeel({
-          holding: f.holding,
-          inZone,
+          holding: fastHaulWindow || surgeWindow,
+          inZone: !surgeWindow,
           fishSpeedNorm: f.fishSpeedNorm,
           progress: f.progress,
           difficulty: diff,
-          wavePhase: reelElapsed / (420 / Math.max(0.7, prof.thrashFreq * 0.8)),
+          wavePhase: reelElapsed / 380 + f.surgeSeed,
           toolStyle: f.toolStyle,
           fishTemplateId: f.session.fishTemplateId
         });
@@ -637,42 +532,23 @@ export class SkillingMiniGameController {
         f.paceLabel = reelFeel.paceLabel;
         f.reelCrankRad += f.reelSpeed * dtSec * 14.5;
 
-        f.totalReelMs += dtSec * 1000;
-        const graceActive = reelElapsed < 650;
-        if (inZone) {
-          f.inZoneMs += dtSec * 1000;
-          const gainRate = 0.28 + f.reelSpeed * 0.085;
-          f.progress = Math.min(1, f.progress + gainRate * dtSec);
-          const tickIntervalMs = Math.max(95, Math.round(285 - f.reelSpeed * 130));
-          if (now - f.lastTickSfxAt >= tickIntervalMs) {
-            f.lastTickSfxAt = now;
-            audio.playReelTick(f.progress, f.reelSpeed);
-          }
-        } else if (!graceActive) {
-          const drainRate = 0.11 + diff * 0.09;
-          f.progress = Math.max(0, f.progress - drainRate * dtSec);
+        // Advance catch progress organically faster during fast hauls and slower when fish fights back!
+        const baseRate = 1 / Math.max(1.2, f.reelDurationMs / 1000);
+        const speedMod = surgeWindow ? 0.42 : fastHaulWindow ? 1.48 : 0.96;
+        f.progress = Math.min(1, f.progress + baseRate * speedMod * dtSec);
+
+        const tickIntervalMs = Math.max(95, Math.round(290 - f.reelSpeed * 135));
+        if (now - f.lastTickSfxAt >= tickIntervalMs) {
+          f.lastTickSfxAt = now;
+          audio.playReelTick(f.progress, f.reelSpeed);
         }
 
         const isBiteJolt = reelElapsed < FISHING_TIMING.biteJoltMs;
         if (!isBiteJolt) {
-          const prefix =
-            f.toolStyle === 'net'
-              ? '! NETTED !'
-              : f.toolStyle === 'spear'
-                ? '! SPEARED !'
-                : f.toolStyle === 'harpoon'
-                  ? '! HOOKED !'
-                  : '! FISH ON !';
-          this.fishStatus.textContent = `${prefix} ${f.paceLabel}`;
-          this.fishStatus.className = f.fishSurging
-            ? 'fish-mg-status surging'
-            : f.reelSpeed >= 1.0
-              ? 'fish-mg-status fast-reel'
-              : 'fish-mg-status reeling';
+          const tone = f.fishSurging ? 'surging' : f.reelSpeed >= 1.0 ? 'fast-reel' : 'reeling';
+          this.setPillText(f.paceLabel, tone);
         }
 
-        this.fishZone.classList.toggle('in-zone', inZone);
-        this.syncFishingDom();
         this.emitFishingVisual(
           this.buildVisualSnapshot(
             f,
@@ -684,24 +560,13 @@ export class SkillingMiniGameController {
         );
 
         if (f.progress >= 1) {
-          const perfect = f.inZoneMs / Math.max(1, f.totalReelMs) >= 0.78;
-          f.phase = 'result';
-          this.fishReelBtn.classList.remove('is-holding');
+          f.phase = 'resolving';
           audio.playCatch();
           this.send({
             type: 'fishing_resolve',
             sessionId: f.session.sessionId,
             success: true,
-            perfect
-          });
-        } else if (f.progress <= 0) {
-          f.phase = 'result';
-          this.fishReelBtn.classList.remove('is-holding');
-          audio.playWarning();
-          this.send({
-            type: 'fishing_resolve',
-            sessionId: f.session.sessionId,
-            success: false
+            perfect: false
           });
         }
       } else if (f.phase === 'outro' && f.outroOutcome) {
@@ -711,21 +576,32 @@ export class SkillingMiniGameController {
           audio.playBagStow();
         }
         if (outro.done) {
-          f.phase = 'result';
-          if (f.outroOutcome === 'caught') {
-            this.fishStatus.textContent = `Caught ${f.outroFishName ?? f.session.fishName}! (+${f.outroXp ?? 0} XP)`;
-            this.fishStatus.className = 'fish-mg-status caught';
+          if (f.bagFull || f.bagUsed >= f.bagMax) {
+            // Bag is full! Cleanly end continuous auto-fishing!
+            this.hideFishing();
+          } else {
+            // Keep chill auto-fishing continuously! Brief cozy breath before next cast!
+            f.phase = 'recast_pause';
+            f.recastAt = now + 320;
+            this.setPillText('Casting next line...', 'waiting');
+            this.emitFishingVisual(null);
           }
-          this.emitFishingVisual(null);
-          this.stopLoopIfIdle();
         } else {
           this.emitFishingVisual(this.buildVisualSnapshot(f, outro.phase, outro.phaseProgress, 0, now));
+        }
+      } else if (f.phase === 'recast_pause') {
+        if (f.recastAt > 0 && now >= f.recastAt) {
+          const nodeId = f.session.nodeId;
+          // Negative recastAt stores -(timeout timestamp) so if the server rejects recast we hide cleanly
+          f.recastAt = -(now + 1600);
+          this.send({ type: 'interact_node', nodeId });
+        } else if (f.recastAt < 0 && now >= -f.recastAt) {
+          this.hideFishing();
         }
       }
     }
 
     if (this.woodcut) {
-      // Smooth back-and-forth sweet-spot sweep (~1.25s per traverse)
       this.wcMarker += this.wcDir * 0.78 * dtSec;
       if (this.wcMarker >= 0.96) {
         this.wcMarker = 0.96;
@@ -749,13 +625,5 @@ export class SkillingMiniGameController {
         this.wcStrikeBtn.classList.remove('sweet-miss');
       }
     }
-  }
-
-  private syncFishingDom(): void {
-    if (!this.fishing) return;
-    this.fishZone.style.left = `${(this.fishing.barPos * 100).toFixed(1)}%`;
-    this.fishZone.style.width = `${(this.fishing.barWidth * 100).toFixed(1)}%`;
-    this.fishMarker.style.left = `${(this.fishing.fishPos * 100).toFixed(1)}%`;
-    this.fishProgressFill.style.width = `${Math.round(this.fishing.progress * 100)}%`;
   }
 }

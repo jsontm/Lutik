@@ -363,16 +363,18 @@ export interface FishingIntroPhaseResult {
 export function resolveFishingIntroPhase(
   elapsedMs: number,
   biteDelayMs: number,
-  fishTemplateId?: string
+  fishTemplateId?: string,
+  skipDrawRod = false
 ): FishingIntroPhaseResult {
   const t = Math.max(0, elapsedMs);
-  const d1 = FISHING_TIMING.drawRodMs;
+  const drawMs = skipDrawRod ? 120 : FISHING_TIMING.drawRodMs;
+  const d1 = drawMs;
   const d2 = d1 + FISHING_TIMING.baitMs;
   const d3 = d2 + FISHING_TIMING.castBackMs;
   const d4 = d3 + FISHING_TIMING.castFwdMs;
 
   if (t < d1) {
-    return { phase: 'draw_rod', phaseProgress: t / Math.max(1, FISHING_TIMING.drawRodMs), teaseNibble: 0 };
+    return { phase: 'draw_rod', phaseProgress: t / Math.max(1, drawMs), teaseNibble: 0 };
   }
   if (t < d2) {
     return { phase: 'bait', phaseProgress: (t - d1) / Math.max(1, FISHING_TIMING.baitMs), teaseNibble: 0 };
@@ -408,6 +410,17 @@ export function resolveFishingIntroPhase(
     }
   }
   return { phase: 'wait', phaseProgress: waitProg, teaseNibble };
+}
+
+/**
+ * Computes the natural organic fight / auto-reel duration (ms) for a hooked fish:
+ * nimble shallow fish reel in briskly (~1.5s–1.9s), while big rare catches put up a dramatic (~2.4s–3.1s) tug-of-war!
+ */
+export function computeAutoReelDurationMs(difficulty: number, poleTier: number, fishingLevel: number): number {
+  const baseMs = 1550 + Math.max(0.2, Math.min(1, difficulty)) * 1650;
+  const tierDiscount = Math.min(420, Math.max(0, poleTier - 1) * 110);
+  const levelDiscount = Math.min(260, Math.max(0, fishingLevel - 1) * 28);
+  return Math.round(Math.max(1350, baseMs - tierDiscount - levelDiscount));
 }
 
 /**

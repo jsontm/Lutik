@@ -1962,6 +1962,9 @@ export type ServerMessage =
       reason: 'caught' | 'escaped' | 'canceled';
       fishName?: string;
       xp?: number;
+      bagFull?: boolean;
+      bagUsed?: number;
+      bagMax?: number;
     }
   | {
       type: 'woodcut_state';

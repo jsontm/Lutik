@@ -6098,6 +6098,114 @@ button {
   border-color: #fde047;
 }
 
+/* Ultra-slim 1-Line Floating Continuous Auto-Fishing Status Pill (No Mini-Game Popup!) */
+.fishing-status-pill {
+  position: fixed;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 42;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  max-width: min(328px, calc(100vw - 260px));
+  padding: 0 7px 0 6px;
+  border-radius: 999px;
+  background: rgba(15, 13, 10, 0.88);
+  border: 1.5px solid rgba(111, 230, 255, 0.52);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(6px);
+}
+
+.fishing-status-pill[hidden] {
+  display: none !important;
+}
+
+.fish-pill-icon {
+  width: 20px;
+  height: 20px;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+.fish-pill-tool {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #7dd3fc;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.fish-pill-text {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #e0f2fe;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fish-pill-text.reeling {
+  color: #ffd54f;
+}
+
+.fish-pill-text.fast-reel {
+  color: #4ade80;
+}
+
+.fish-pill-text.surging {
+  color: #fb923c;
+}
+
+.fish-pill-text.caught {
+  color: #86efac;
+}
+
+.fish-pill-text.escaped {
+  color: #ff9c7a;
+}
+
+.fish-pill-bag {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: #d6cbb5;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.fish-pill-bag.is-full {
+  color: #fde047;
+  background: rgba(250, 204, 21, 0.2);
+}
+
+.fish-pill-stop {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(127, 29, 29, 0.72);
+  color: #fee2e2;
+  font-size: 0.64rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.fish-pill-stop:active {
+  transform: scale(0.92);
+}
+
 /* Compact Landscape Phone Fishing / Skilling Bar — sits cleanly below the hero & pond */
 @media (max-height: 500px) {
   .skilling-overlay {

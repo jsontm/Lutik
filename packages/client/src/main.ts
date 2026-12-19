@@ -8,13 +8,13 @@ import {
   EMOTE_LIST,
   findPath,
   FIRST_JOB_UNLOCK_LEVEL,
+  FISHING_SPOT_TIERS,
   getActiveSpellMutatorId,
   getClaimableDailyBountyCount,
   getConsumableQuantity,
   getDefaultMovementSlots,
   getEquippedBasicAttack,
   getEquippedMainSpell,
-  getFishingToolStyle,
   getMonsterAggroBadge,
   getNpcQuestMarker,
   getPartyXpBonusPct,
@@ -235,63 +235,6 @@ const gameScreen = document.getElementById('game-screen')!;
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const renderer = new WorldRenderer(canvas, atlas);
 skillingUi.setFishingVisualListener((snap) => renderer.setFishingVisualState(snap));
-
-const FISHING_STYLE_ORDER: Record<string, number> = {
-  net: 0,
-  rod: 1,
-  fly_rod: 2,
-  spear: 3,
-  harpoon: 4
-};
-
-function getNextBagFishingTool(): { itemId: string; shortLabel: string } | null {
-  if (!selfPlayer) return null;
-  const fishLvl = selfPlayer.skills.fishing.level;
-  const equippedId = selfPlayer.equipment.weapon?.templateId;
-  const curStyle = getFishingToolStyle(equippedId);
-  const bagTools = selfPlayer.inventory.filter((item) => {
-    const tpl = ITEM_TEMPLATES[item.templateId];
-    return tpl?.toolKind === 'fishing_pole' && fishLvl >= (tpl.reqSkillLevel ?? 1);
-  });
-  if (bagTools.length === 0) return null;
-
-  // Prefer cycling cleanly across distinct tool styles (Net -> Rod -> Fly Rod -> Spear -> Harpoon)
-  const ordered = [...bagTools].sort((a, b) => {
-    const sa = FISHING_STYLE_ORDER[getFishingToolStyle(a.templateId)] ?? 9;
-    const sb = FISHING_STYLE_ORDER[getFishingToolStyle(b.templateId)] ?? 9;
-    if (sa !== sb) return sa - sb;
-    return (ITEM_TEMPLATES[a.templateId]?.toolTier ?? 1) - (ITEM_TEMPLATES[b.templateId]?.toolTier ?? 1);
-  });
-  const curOrder = FISHING_STYLE_ORDER[curStyle] ?? 1;
-  const next = ordered.find((t) => (FISHING_STYLE_ORDER[getFishingToolStyle(t.templateId)] ?? 9) > curOrder) ?? ordered[0];
-  const nextStyle = getFishingToolStyle(next.templateId);
-  const shortLabel =
-    nextStyle === 'net'
-      ? '⇄ Net'
-      : nextStyle === 'fly_rod'
-        ? '⇄ Fly'
-        : nextStyle === 'spear'
-          ? '⇄ Spear'
-          : nextStyle === 'harpoon'
-            ? '⇄ Harpoon'
-            : '⇄ Rod';
-  return { itemId: next.id, shortLabel };
-}
-
-function refreshFishingToolSwapButton(): void {
-  const next = getNextBagFishingTool();
-  skillingUi.setFishingToolSwapSummary(next ? next.shortLabel : null);
-}
-
-skillingUi.setFishingToolCycleHandler((nodeId) => {
-  const next = getNextBagFishingTool();
-  if (!next) return;
-  if (nodeId) {
-    network.send({ type: 'equip_tool_and_interact', toolItemId: next.itemId, nodeId });
-  } else {
-    network.send({ type: 'equip_item', itemId: next.itemId });
-  }
-});
 
 const SHOW_MINIMAP_STORAGE_KEY = 'lutik.settings.showMinimap';
 const MINIMAP_SCALE_STORAGE_KEY = 'lutik.settings.minimapScale';
@@ -2969,6 +2912,9 @@ function startAutoApproach(
     onArrive?.();
     return true;
   }
+  if (skillingUi.isFishingActive()) {
+    skillingUi.cancelFishing();
+  }
   const startTileX = Math.round(selfPlayer.x);
   const startTileY = Math.round(selfPlayer.y);
   let goalTileX = Math.round(targetX);
@@ -4398,14 +4344,20 @@ network.subscribe((msg: ServerMessage) => {
         : typeof selfPlayer?.skillTargetX === 'number' && typeof selfPlayer?.skillTargetY === 'number'
           ? { x: selfPlayer.skillTargetX, y: selfPlayer.skillTargetY }
           : undefined;
-      skillingUi.startFishing(msg.session, targetPos);
-      refreshFishingToolSwapButton();
+      skillingUi.startFishing(msg.session, targetPos, {
+        used: selfPlayer?.inventory.length ?? 0,
+        max: MAX_INVENTORY_SIZE
+      });
       showActiveSkillingBar('fishing');
       break;
     }
 
     case 'fishing_end':
-      skillingUi.endFishing(msg.reason, msg.fishName, msg.xp);
+      skillingUi.endFishing(msg.reason, msg.fishName, msg.xp, {
+        bagFull: msg.bagFull,
+        bagUsed: msg.bagUsed,
+        bagMax: msg.bagMax
+      });
       scheduleSkillingBarAutoHide();
       break;
 
@@ -4603,6 +4555,9 @@ const joystick = new DynamicJoystick({
     if (Math.abs(vx) > 0.01 || Math.abs(vy) > 0.01) {
       cancelAutoApproach(false);
     }
+    if (Math.hypot(vx, vy) > 0.12 && skillingUi.isFishingActive()) {
+      skillingUi.cancelFishing();
+    }
     renderer.setLocalStick(vx, vy);
   },
   onStickNetwork: ({ vx, vy }) => {
@@ -4610,6 +4565,7 @@ const joystick = new DynamicJoystick({
   },
   onMonsterPressStart: (monster) => {
     cancelAutoApproach(true);
+    if (skillingUi.isFishingActive()) skillingUi.cancelFishing();
     hapticTap(true);
     canvasMonsterHeld = true;
     renderer.facePoint(monster.x, monster.y);
@@ -4624,6 +4580,7 @@ const joystick = new DynamicJoystick({
   },
   onMonsterTapOnce: (monster) => {
     cancelAutoApproach(true);
+    if (skillingUi.isFishingActive()) skillingUi.cancelFishing();
     hapticTap(true);
     renderer.facePoint(monster.x, monster.y);
     network.send({ type: 'target', monsterId: monster.id, hold: false });
@@ -5157,6 +5114,9 @@ function syncKeyboardMoveVector(): void {
   if (mag > 0) {
     vx /= mag;
     vy /= mag;
+    if (skillingUi.isFishingActive()) {
+      skillingUi.cancelFishing();
+    }
   }
   renderer.setLocalStick(vx, vy);
   network.send({ type: 'move_stick', vx, vy });
@@ -8484,7 +8444,7 @@ document.addEventListener('pointerdown', (ev) => {
 
 function updateHud(): void {
   if (!selfPlayer) return;
-  refreshFishingToolSwapButton();
+  skillingUi.updateBagCounter(selfPlayer.inventory.length, MAX_INVENTORY_SIZE);
   const cls = CLASS_DEFS[selfPlayer.classId];
   const subDef = selfPlayer.subClass ? SUBCLASS_DEFS[selfPlayer.subClass] : null;
 
@@ -8877,10 +8837,22 @@ function updateHud(): void {
   const hideSkillPill = !bestNode || skillingUi.isFishingActive() || skillingUi.isWoodcuttingActive();
   btnSkillNearby.hidden = hideSkillPill;
   if (bestNode && !hideSkillPill) {
+    const fishToolStyle =
+      bestNode.kind === 'fishing_spot' ? FISHING_SPOT_TIERS[bestNode.tierId]?.requiredToolStyle : undefined;
+    const fishButtonLabel =
+      fishToolStyle === 'net'
+        ? 'Fish • Net'
+        : fishToolStyle === 'fly_rod'
+          ? 'Fish • Fly'
+          : fishToolStyle === 'spear'
+            ? 'Fish • Spear'
+            : fishToolStyle === 'harpoon'
+              ? 'Fish • Harpoon'
+              : 'Fish • Rod';
     setTextIfChanged(
       skillNearbyLabel,
       bestNode.kind === 'fishing_spot'
-        ? 'Fish'
+        ? fishButtonLabel
         : bestNode.kind === 'campfire'
           ? 'Cook'
           : bestNode.kind === 'anvil'

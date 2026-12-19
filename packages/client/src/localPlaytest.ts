@@ -33,7 +33,7 @@ import type { ActiveAccountSession } from './accountClient';
 import type { LocalNetworkTransport } from './network';
 
 const PLAYTEST_ACCOUNT_ID = 'playtest_slice1_account';
-const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v9';
+const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v10';
 const PLAYTEST_MAX_CHARACTER_SLOTS = 12;
 
 interface PlaytestRosterEntry {

@@ -16,6 +16,9 @@ export interface FishingSpotTierDef {
   tierId: string;
   name: string;
   reqLevel: number;
+  /** Specific fishing tool style required to fish this spot (Net, Rod, Fly Rod, Spear, or Harpoon). */
+  requiredToolStyle: FishingToolStyle;
+  /** Exactly 1 Main Fish (index 0) + 1 Rare Bonus Fish (index 1). */
   catches: FishCatchDef[];
 }
 
@@ -42,26 +45,79 @@ export interface CookingRecipeDef {
 export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
   shallow_fish: {
     tierId: 'shallow_fish',
-    name: 'Shallow Pool',
+    name: 'Rod Pool',
     reqLevel: 1,
+    requiredToolStyle: 'rod',
     catches: [
       {
         templateId: 'raw_perch',
         reqLevel: 1,
         xp: 22,
-        weight: 68,
+        weight: 74,
         difficulty: 0.28,
         rarity: 'common',
-        preferredTools: ['net', 'rod']
+        preferredTools: ['rod']
       },
       {
         templateId: 'raw_trout',
         reqLevel: 2,
         xp: 34,
-        weight: 32,
-        difficulty: 0.40,
+        weight: 26,
+        difficulty: 0.4,
         rarity: 'common',
-        preferredTools: ['fly_rod', 'rod', 'net']
+        preferredTools: ['rod']
+      }
+    ]
+  },
+  net_fish: {
+    tierId: 'net_fish',
+    name: 'Net Shoal',
+    reqLevel: 1,
+    requiredToolStyle: 'net',
+    catches: [
+      {
+        templateId: 'raw_perch',
+        reqLevel: 1,
+        xp: 24,
+        weight: 74,
+        difficulty: 0.28,
+        rarity: 'common',
+        preferredTools: ['net']
+      },
+      {
+        templateId: 'raw_trout',
+        reqLevel: 2,
+        xp: 36,
+        weight: 26,
+        difficulty: 0.38,
+        rarity: 'common',
+        preferredTools: ['net']
+      }
+    ]
+  },
+  fly_fish: {
+    tierId: 'fly_fish',
+    name: 'Fly Eddy',
+    reqLevel: 3,
+    requiredToolStyle: 'fly_rod',
+    catches: [
+      {
+        templateId: 'raw_trout',
+        reqLevel: 2,
+        xp: 38,
+        weight: 72,
+        difficulty: 0.44,
+        rarity: 'common',
+        preferredTools: ['fly_rod']
+      },
+      {
+        templateId: 'raw_golden_carp',
+        reqLevel: 4,
+        xp: 74,
+        weight: 28,
+        difficulty: 0.64,
+        rarity: 'uncommon',
+        preferredTools: ['fly_rod']
       }
     ]
   },
@@ -69,126 +125,129 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
     tierId: 'cove_fish',
     name: 'Lilypad Cove',
     reqLevel: 3,
+    requiredToolStyle: 'rod',
     catches: [
-      {
-        templateId: 'raw_trout',
-        reqLevel: 2,
-        xp: 34,
-        weight: 34,
-        difficulty: 0.40,
-        rarity: 'common',
-        preferredTools: ['fly_rod', 'rod']
-      },
       {
         templateId: 'raw_bass',
         reqLevel: 3,
         xp: 52,
-        weight: 42,
+        weight: 72,
         difficulty: 0.52,
         rarity: 'uncommon',
-        preferredTools: ['rod', 'spear']
+        preferredTools: ['rod']
       },
       {
         templateId: 'raw_golden_carp',
         reqLevel: 4,
         xp: 74,
-        weight: 24,
+        weight: 28,
         difficulty: 0.64,
         rarity: 'uncommon',
-        preferredTools: ['rod', 'fly_rod']
+        preferredTools: ['rod']
       }
     ]
   },
-  deep_fish: {
-    tierId: 'deep_fish',
-    name: 'Deep Pier Dropoff',
-    reqLevel: 5,
+  spear_fish: {
+    tierId: 'spear_fish',
+    name: 'Spear Dropoff',
+    reqLevel: 4,
+    requiredToolStyle: 'spear',
     catches: [
       {
-        templateId: 'raw_golden_carp',
-        reqLevel: 4,
-        xp: 74,
-        weight: 30,
-        difficulty: 0.64,
+        templateId: 'raw_bass',
+        reqLevel: 3,
+        xp: 58,
+        weight: 66,
+        difficulty: 0.56,
         rarity: 'uncommon',
-        preferredTools: ['rod', 'fly_rod']
+        preferredTools: ['spear']
       },
       {
         templateId: 'raw_moonfin',
         reqLevel: 5,
         xp: 98,
-        weight: 46,
+        weight: 34,
         difficulty: 0.76,
         rarity: 'rare',
-        preferredTools: ['spear', 'harpoon', 'rod']
+        preferredTools: ['spear']
+      }
+    ]
+  },
+  deep_fish: {
+    tierId: 'deep_fish',
+    name: 'Harpoon Deep',
+    reqLevel: 5,
+    requiredToolStyle: 'harpoon',
+    catches: [
+      {
+        templateId: 'raw_moonfin',
+        reqLevel: 5,
+        xp: 98,
+        weight: 70,
+        difficulty: 0.76,
+        rarity: 'rare',
+        preferredTools: ['harpoon']
       },
       {
         templateId: 'raw_starlight_salmon',
         reqLevel: 7,
-        xp: 140,
-        weight: 24,
+        xp: 145,
+        weight: 30,
         difficulty: 0.88,
         rarity: 'epic',
-        preferredTools: ['harpoon', 'fly_rod', 'rod']
+        preferredTools: ['harpoon']
       }
     ]
   },
   oasis_fish: {
     tierId: 'oasis_fish',
-    name: 'Mirage Oasis Pool',
+    name: 'Mirage Fly Oasis',
     reqLevel: 5,
+    requiredToolStyle: 'fly_rod',
     catches: [
-      {
-        templateId: 'raw_golden_carp',
-        reqLevel: 4,
-        xp: 78,
-        weight: 28,
-        difficulty: 0.62,
-        rarity: 'uncommon',
-        preferredTools: ['rod', 'fly_rod']
-      },
       {
         templateId: 'raw_oasis_koi',
         reqLevel: 5,
         xp: 118,
-        weight: 50,
+        weight: 74,
         difficulty: 0.78,
         rarity: 'rare',
-        preferredTools: ['fly_rod', 'net', 'spear']
+        preferredTools: ['fly_rod']
       },
       {
         templateId: 'raw_starlight_salmon',
         reqLevel: 7,
         xp: 150,
-        weight: 22,
+        weight: 26,
         difficulty: 0.88,
         rarity: 'epic',
-        preferredTools: ['harpoon', 'fly_rod', 'rod']
+        preferredTools: ['fly_rod']
       }
     ]
   },
   caldera_fish: {
     tierId: 'caldera_fish',
-    name: 'Caldera Thermal Vent',
+    name: 'Caldera Harpoon Vent',
     reqLevel: 9,
+    requiredToolStyle: 'harpoon',
     catches: [
-      {
-        templateId: 'raw_starlight_salmon',
-        reqLevel: 7,
-        xp: 160,
-        weight: 32,
-        difficulty: 0.86,
-        rarity: 'epic',
-        preferredTools: ['harpoon', 'fly_rod']
-      },
       {
         templateId: 'raw_cinderfish',
         reqLevel: 9,
         xp: 245,
-        weight: 68,
+        weight: 74,
         difficulty: 0.92,
         rarity: 'epic',
-        preferredTools: ['harpoon', 'spear']
+        preferredTools: ['harpoon']
+      },
+      {
+        templateId: 'raw_starlight_salmon',
+        reqLevel: 7,
+        xp: 160,
+        weight: 26,
+        difficulty: 0.86,
+        rarity: 'epic',
+        preferredTools: ['harpoon']
       }
     ]
   }
@@ -1285,6 +1344,59 @@ export function getBestToolInInventory(
     }
   }
   return best;
+}
+
+export function getEquippedFishingToolForStyle(
+  player: Pick<PlayerState, 'equipment'>,
+  requiredStyle: FishingToolStyle,
+  fishingLevel: number
+): { item: ItemInstance; tier: number; style: FishingToolStyle } | null {
+  const held = getEquippedTool(player, 'fishing_pole', fishingLevel);
+  if (!held) return null;
+  const style = getFishingToolStyle(held.item.templateId);
+  if (style !== requiredStyle) return null;
+  return { item: held.item, tier: held.tier, style };
+}
+
+export function getBestFishingToolForStyle(
+  inventory: readonly ItemInstance[],
+  requiredStyle: FishingToolStyle,
+  fishingLevel: number
+): { item: ItemInstance; tier: number; style: FishingToolStyle } | null {
+  let best: { item: ItemInstance; tier: number; style: FishingToolStyle } | null = null;
+  for (const item of inventory) {
+    const tpl = ITEM_TEMPLATES[item.templateId];
+    if (!tpl || tpl.toolKind !== 'fishing_pole') continue;
+    const style = getFishingToolStyle(item.templateId);
+    if (style !== requiredStyle) continue;
+    const req = tpl.reqSkillLevel ?? 1;
+    if (fishingLevel < req) continue;
+    const tier = tpl.toolTier ?? 1;
+    if (!best || tier > best.tier) {
+      best = { item, tier, style };
+    }
+  }
+  return best;
+}
+
+export function getRequiredToolHintForStyle(style: FishingToolStyle): {
+  label: string;
+  exampleTool: string;
+  minLevel: number;
+} {
+  switch (style) {
+    case 'net':
+      return { label: 'Cast Net', exampleTool: 'Woven Cast Net', minLevel: 1 };
+    case 'fly_rod':
+      return { label: 'Fly Rod', exampleTool: 'Willow Fly Rod', minLevel: 3 };
+    case 'spear':
+      return { label: 'Fishing Spear', exampleTool: 'Barbed Fishing Spear', minLevel: 4 };
+    case 'harpoon':
+      return { label: 'Harpoon', exampleTool: 'Iron Whaler Harpoon', minLevel: 5 };
+    case 'rod':
+    default:
+      return { label: 'Fishing Rod', exampleTool: 'Ash Fishing Pole', minLevel: 1 };
+  }
 }
 
 export function rollFishForSpot(

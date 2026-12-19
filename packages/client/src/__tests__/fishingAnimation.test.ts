@@ -14,6 +14,7 @@ import {
   type CharacterPose
 } from '../characterSprites';
 import {
+  computeAutoReelDurationMs,
   computeDynamicReelFeel,
   FISHING_CATCH_OUTRO_MS,
   FISHING_INTRO_TOTAL_MS,
@@ -38,6 +39,10 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     const p1 = resolveFishingIntroPhase(120, biteDelayMs, 'raw_perch');
     expect(p1.phase).toBe('draw_rod');
     expect(getFishingIntroStatusText(p1.phase, 'rod')).toContain('fishing rod');
+
+    // Consecutive auto-recasts skip draw_rod and jump straight into baiting!
+    const repeatP1 = resolveFishingIntroPhase(120, biteDelayMs, 'raw_perch', true);
+    expect(repeatP1.phase).toBe('bait');
 
     const p2 = resolveFishingIntroPhase(FISHING_TIMING.drawRodMs + 250, biteDelayMs, 'raw_perch');
     expect(p2.phase).toBe('bait');
@@ -68,9 +73,16 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
       FISHING_INTRO_TOTAL_MS + 650
     );
     expect(normalizeFishingBiteDelayMs({ biteDelayMs: 5200 })).toBe(5200);
+
+    // Higher difficulty fights take longer to reel in; higher poleTier/level reels faster
+    const easyReelMs = computeAutoReelDurationMs(0.25, 2, 5);
+    const hardReelMs = computeAutoReelDurationMs(0.75, 2, 5);
+    const masterReelMs = computeAutoReelDurationMs(0.75, 4, 10);
+    expect(hardReelMs).toBeGreaterThan(easyReelMs + 500);
+    expect(masterReelMs).toBeLessThan(hardReelMs);
   });
 
-  it('supports all 5 fishing tool styles (net, rod, fly_rod, spear, harpoon) with distinct items, copy, and catch affinity', () => {
+  it('supports all 5 fishing tool styles, enforces Main + Rare 2-fish pools per spot, and keeps raw fish OSRS unstacked', () => {
     const toolMap: Array<[string, FishingToolStyle]> = [
       ['small_cast_net', 'net'],
       ['wooden_fishing_pole', 'rod'],
@@ -91,15 +103,31 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     expect(seenActionLabels.size).toBe(5);
     expect(seenCastTexts.size).toBe(5);
 
-    // Tool style affinity boosts preferred species rolls (deterministic sweep across 0..1)
-    let netPerchCount = 0;
-    let flyPerchCount = 0;
+    // Every fishing spot tier has a required tool style and exactly 2 fish (1 Main + 1 Rare)
+    const spotTiers = Object.entries(FISHING_SPOT_TIERS);
+    expect(spotTiers.length).toBe(8);
+    const coveredStyles = new Set<FishingToolStyle>();
+    for (const [tierId, spot] of spotTiers) {
+      coveredStyles.add(spot.requiredToolStyle);
+      expect(spot.catches.length, `${tierId} should have exactly 1 Main + 1 Rare fish`).toBe(2);
+      expect(spot.catches[0].weight).toBeGreaterThan(spot.catches[1].weight);
+      for (const c of spot.catches) {
+        expect(ITEM_TEMPLATES[c.templateId]?.stackable, `${c.templateId} should be OSRS non-stackable`).toBe(false);
+      }
+    }
+    expect(coveredStyles).toEqual(new Set(['net', 'rod', 'fly_rod', 'spear', 'harpoon']));
+
+    // Deterministic roll sweep on shallow_fish (Rod Pool) returns Main (raw_perch) more often than Rare (raw_trout)
+    let mainCount = 0;
+    let rareCount = 0;
     for (let i = 0; i < 100; i++) {
       const r = (i + 0.5) / 100;
-      if (rollFishForSpot('shallow_fish', 5, 2, () => r, 0, 'net').templateId === 'raw_perch') netPerchCount++;
-      if (rollFishForSpot('shallow_fish', 5, 2, () => r, 0, 'fly_rod').templateId === 'raw_perch') flyPerchCount++;
+      const caught = rollFishForSpot('shallow_fish', 5, 2, () => r, 0, 'rod').templateId;
+      if (caught === 'raw_perch') mainCount++;
+      else if (caught === 'raw_trout') rareCount++;
     }
-    expect(netPerchCount).toBeGreaterThan(flyPerchCount);
+    expect(mainCount + rareCount).toBe(100);
+    expect(mainCount).toBeGreaterThan(rareCount);
   });
 
   it('gives distinct fight styles, rod bends, and breach tendencies per fish species even on the same rod', () => {

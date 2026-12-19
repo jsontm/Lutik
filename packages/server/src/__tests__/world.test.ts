@@ -5981,12 +5981,12 @@ describe('Lutik MMORPG Core Systems', () => {
       'riverwood_rod',
       'willow_fly_rod',
       'barbed_fishing_spear',
-      'starlight_rod',
       'iron_harpoon',
+      'starlight_rod',
       'starlight_fishing_rod',
       'obsidian_rod'
     ]);
-    expect(rods.map((r) => r.level)).toEqual([1, 1, 3, 3, 5, 6, 7, 8, 10]);
+    expect(rods.map((r) => r.level)).toEqual([1, 1, 3, 3, 4, 5, 6, 8, 10]);
 
     const areas = fishing.entries.filter((e) => e.category === 'areas');
     expect(areas.length).toBeGreaterThanOrEqual(5);
@@ -9843,6 +9843,120 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(fullBonus.dropLuckBonus).toBe(0.25);
     expect(fullBonus.goldBonus).toBe(0.15);
     expect(fullBonus.highestMilestone?.pct).toBe(100);
+  });
+
+  it('enforces spot-specific fishing tools with seamless bag auto-swap, fills backpack with OSRS unstacked raw fish, cooks across slots, and stacks raw fish in Bank Vault', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.5);
+    const msgs: ServerMessage[] = [];
+    const hero = await world.addPlayer('OsrsAngler', 'knight', (m) => msgs.push(m));
+    hero.skills.fishing.level = 6;
+    hero.skills.cooking.level = 5;
+    hero.x = 1;
+    hero.y = 15;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_to_mirrorlake' }, 900);
+    expect(hero.zoneId).toBe('mirrorlake');
+
+    // Stand beside fish_mirror_shallow_2 (Net Shoal, requiredToolStyle: 'net') at (15, 11)
+    hero.x = 16;
+    hero.y = 11;
+    hero.equipment.weapon = createItemInstance('riverwood_rod', { id: 'rod_equipped', quantity: 1 });
+    hero.inventory = [];
+
+    // 1. Trying to fish Net Shoal with a Fishing Rod and NO Cast Net in bag -> blocked with required tool message!
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_2' }, 1000);
+    expect(hero.activeSkill).toBeNull();
+    expect(msgs.some((m) => m.type === 'fishing_start')).toBe(false);
+    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Cast Net'))).toBe(true);
+
+    // 2. Put Small Cast Net in bag while holding a Fishing Rod -> seamlessly auto-swaps to Cast Net & starts fishing!
+    hero.inventory.push(createItemInstance('small_cast_net', { id: 'net_in_bag', quantity: 1 }));
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_2' }, 1200);
+    expect(hero.activeSkill).toBe('fishing');
+    expect(hero.equipment.weapon?.templateId).toBe('small_cast_net');
+    expect(hero.inventory.some((i) => i.templateId === 'riverwood_rod')).toBe(true);
+    const start1 = msgs.find((m) => m.type === 'fishing_start');
+    expect(start1 && start1.type === 'fishing_start' && start1.session.toolStyle === 'net').toBe(true);
+
+    // 3. Catching raw fish adds individual OSRS unstacked slots (quantity 1 each)!
+    const invCountBefore = hero.inventory.length;
+    world.handleMessage(
+      hero.id,
+      { type: 'fishing_resolve', sessionId: (start1 as Extract<ServerMessage, { type: 'fishing_start' }>).session.sessionId, success: true, perfect: false },
+      3500
+    );
+    expect(hero.inventory.length).toBe(invCountBefore + 1);
+    const firstFish = hero.inventory[hero.inventory.length - 1];
+    expect(firstFish.quantity).toBe(1);
+    expect(firstFish.templateId === 'raw_perch' || firstFish.templateId === 'raw_trout').toBe(true);
+
+    // 4. Fill backpack to MAX_INVENTORY_SIZE - 1, catch one more fish -> fishing_end reports bagFull: true & blocks next cast!
+    while (hero.inventory.length < MAX_INVENTORY_SIZE - 1) {
+      hero.inventory.push(createItemInstance('raw_perch', { id: `filler_perch_${hero.inventory.length}`, quantity: 1 }));
+    }
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_2' }, 4000);
+    const start2 = msgs.find((m) => m.type === 'fishing_start') as Extract<ServerMessage, { type: 'fishing_start' }>;
+    expect(start2).toBeDefined();
+    msgs.length = 0;
+    world.handleMessage(
+      hero.id,
+      { type: 'fishing_resolve', sessionId: start2.session.sessionId, success: true, perfect: false },
+      6200
+    );
+    expect(hero.inventory.length).toBe(MAX_INVENTORY_SIZE);
+    const fullEnd = msgs.find((m) => m.type === 'fishing_end') as Extract<ServerMessage, { type: 'fishing_end' }>;
+    expect(fullEnd?.reason).toBe('caught');
+    expect(fullEnd?.bagFull).toBe(true);
+    expect(fullEnd?.bagUsed).toBe(MAX_INVENTORY_SIZE);
+
+    // Trying to recast with a full backpack is blocked cleanly!
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_2' }, 6600);
+    expect(hero.activeSkill).toBeNull();
+    expect(msgs.some((m) => m.type === 'toast' && m.text.toLowerCase().includes('full'))).toBe(true);
+
+    // 5. Multi-slot cooking consumes unstacked raw_perch across slots cleanly!
+    hero.inventory = [
+      createItemInstance('raw_perch', { id: 'cook_p1', quantity: 1 }),
+      createItemInstance('raw_perch', { id: 'cook_p2', quantity: 1 }),
+      createItemInstance('raw_perch', { id: 'cook_p3', quantity: 1 }),
+      createItemInstance('oak_log', { id: 'cook_oak', quantity: 3 })
+    ];
+    hero.x = 20;
+    hero.y = 10; // Next to Mirrorlake campfire (20, 11)
+    world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 2 }, 7000);
+    expect(hero.inventory.filter((i) => i.templateId === 'raw_perch').length).toBe(1);
+    expect(hero.inventory.some((i) => i.templateId === 'grilled_perch' && i.quantity === 2)).toBe(true);
+
+    // 6. Bank Vault stacks OSRS non-stackable raw fish into 1 bank slot & unpacks back to individual bag slots on withdraw!
+    hero.x = 24;
+    hero.y = 8;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_mirrorlake_town' }, 7200);
+    expect(hero.zoneId).toBe('valenhold');
+    hero.x = 9;
+    hero.y = 12;
+    world.handleMessage(hero.id, { type: 'use_portal', portalId: 'portal_enter_valenhold_bank' }, 7300);
+    expect(hero.zoneId).toBe('valenhold_bank');
+    hero.x = 8;
+    hero.y = 6;
+    hero.inventory = [
+      createItemInstance('raw_perch', { id: 'bank_p1', quantity: 1 }),
+      createItemInstance('raw_perch', { id: 'bank_p2', quantity: 1 })
+    ];
+    world.handleMessage(hero.id, { type: 'bank_deposit', itemId: 'bank_p1' }, 7400);
+    world.handleMessage(hero.id, { type: 'bank_deposit', itemId: 'bank_p2' }, 7500);
+    expect(hero.inventory.length).toBe(0);
+    expect(hero.bank?.length).toBe(1);
+    expect(hero.bank?.[0].templateId).toBe('raw_perch');
+    expect(hero.bank?.[0].quantity).toBe(2);
+
+    world.handleMessage(hero.id, { type: 'bank_withdraw', itemId: hero.bank![0].id, quantity: 2 }, 7600);
+    expect(hero.bank?.length).toBe(0);
+    expect(hero.inventory.length).toBe(2);
+    expect(hero.inventory.every((i) => i.templateId === 'raw_perch' && i.quantity === 1)).toBe(true);
   });
 });
 

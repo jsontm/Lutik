@@ -714,30 +714,14 @@
         <!-- Toast Notifications -->
         <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
-        <!-- Interactive Fishing Reel-In Mini-Game Overlay -->
-        <section id="fishing-minigame" class="skilling-overlay fishing-overlay" aria-label="Fishing Mini-Game" hidden>
-          <div class="skilling-overlay-head">
-            <img id="fish-mg-icon" class="skilling-overlay-icon" src="" alt="" draggable="false" />
-            <div class="skilling-overlay-title-col">
-              <strong id="fish-mg-title">Shallow Pool</strong>
-              <span id="fish-mg-sub">Fishing Lv.1 • Pole T1</span>
-            </div>
-            <button id="btn-fish-tool-swap" class="fish-tool-swap-btn" type="button" title="Switch Fishing Tool" hidden>Swap Tool</button>
-            <button id="btn-fish-cancel" class="skilling-close-btn" type="button" aria-label="Stop Fishing">✕</button>
-          </div>
-          <div id="fish-mg-status" class="fish-mg-status waiting">Waiting for a bite...</div>
-          <div id="fish-mg-track" class="fish-mg-track" aria-label="Fishing Tension Gauge">
-            <div id="fish-mg-zone" class="fish-mg-zone"></div>
-            <div id="fish-mg-fish" class="fish-mg-fish" aria-hidden="true"><img class="px-icon px-icon-lg" data-px-icon="node_fish" alt="" draggable="false" /></div>
-          </div>
-          <div class="fish-mg-progress-wrap">
-            <div id="fish-mg-progress-fill" class="fish-mg-progress-fill"></div>
-          </div>
-          <div class="skilling-overlay-actions">
-            <button id="btn-fish-reel" class="btn-fish-reel" type="button">HOLD TO REEL</button>
-            <button id="btn-fish-recast" class="btn-primary btn-fish-recast" type="button" hidden>Cast Again</button>
-          </div>
-        </section>
+        <!-- Ultra-slim Floating Continuous Auto-Fishing Status Pill (no mini-game box!) -->
+        <div id="fishing-status-pill" class="fishing-status-pill" aria-label="Fishing Status" aria-live="polite" hidden>
+          <img id="fish-pill-icon" class="fish-pill-icon" src="" alt="" draggable="false" />
+          <span id="fish-pill-tool" class="fish-pill-tool">Rod</span>
+          <span id="fish-pill-text" class="fish-pill-text">Waiting for a bite...</span>
+          <span id="fish-pill-bag" class="fish-pill-bag">0/32</span>
+          <button id="btn-fish-stop" class="fish-pill-stop" type="button" aria-label="Stop Fishing">✕</button>
+        </div>
 
         <!-- Interactive Woodcutting Sweet-Spot Overlay -->
         <section id="woodcut-overlay" class="skilling-overlay woodcut-overlay" aria-label="Woodcutting" hidden>
