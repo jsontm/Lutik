@@ -704,6 +704,8 @@ export interface PlayerState {
   skillNodeId?: string | null;
   skillTargetX?: number;
   skillTargetY?: number;
+  /** Timestamp when the current timed skilling spectacle began */
+  skillAnimStartedAt?: number;
   /** Timestamp until which a timed skilling animation (cook/smith/forage/brew/siphon/imbue) plays */
   skillAnimUntil?: number;
   /** Specific visual choreography variant for the active skilling action */
@@ -901,6 +903,7 @@ export interface PublicPlayer {
   activeSkill?: ActiveSkillKind | null;
   skillTargetX?: number;
   skillTargetY?: number;
+  skillAnimStartedAt?: number;
   skillAnimUntil?: number;
   skillAnimVariant?: SkillAnimVariant | null;
   combatFeelMode?: CombatFeelMode;

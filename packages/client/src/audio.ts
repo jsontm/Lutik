@@ -784,6 +784,28 @@ class RetroAudio {
     this.beepAt(587, 0.1, 'sine', 0.055, 784, 0.06, spatial);
   }
 
+  playCookChop(spatial?: SpatialCoords): void {
+    if (!this.canPlay('cook_chop', 110)) return;
+    // Crisp butcher-block wood 'tok!' + quick steel blade slice
+    this.beepAt(this.jitter(290), 0.032, 'triangle', 0.068, 125, 0, spatial);
+    this.noiseBurstAt(0.028, 'highpass', 3400, 1.2, 0.042, 0, spatial, 5400);
+  }
+
+  playOvenRoar(spatial?: SpatialCoords): void {
+    if (!this.canPlay('oven_roar', 400)) return;
+    // Deep roaring brick-oven fire whoosh & warm crackling flare!
+    this.noiseBurstAt(0.42, 'bandpass', 420, 0.85, 0.11, 0, spatial, 180);
+    this.beepAt(130, 0.24, 'sawtooth', 0.04, 82, 0.02, spatial);
+  }
+
+  playCookServe(spatial?: SpatialCoords): void {
+    if (!this.canPlay('cook_serve', 350)) return;
+    // Gleaming brass kitchen service-bell 'DING!' + savory flourish chord
+    this.beepAt(1318, 0.18, 'sine', 0.065, 1318, 0, spatial);
+    this.beepAt(2637, 0.14, 'triangle', 0.032, 2637, 0.01, spatial);
+    this.beepAt(1568, 0.16, 'sine', 0.045, 1976, 0.07, spatial);
+  }
+
   playQuestAccept(): void {
     this.beepAt(440, 0.08, 'triangle', 0.06, undefined, 0);
     this.beepAt(554, 0.09, 'triangle', 0.06, undefined, 0.075);

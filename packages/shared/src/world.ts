@@ -2095,6 +2095,7 @@ export class GameWorld {
     sp.state.skillNodeId = null;
     sp.state.skillTargetX = undefined;
     sp.state.skillTargetY = undefined;
+    sp.state.skillAnimStartedAt = undefined;
     sp.state.skillAnimUntil = undefined;
     sp.state.skillAnimVariant = null;
     sp.state.skillActivityLabel = null;
@@ -10618,7 +10619,8 @@ export class GameWorld {
     sp.state.skillTargetX = nearFire.x;
     sp.state.skillTargetY = nearFire.y;
     sp.state.skillAnimVariant = 'cook';
-    sp.state.skillAnimUntil = nowMs + Math.min(4600, 2350 + Math.max(0, maxCraftable - 1) * 550);
+    sp.state.skillAnimStartedAt = nowMs;
+    sp.state.skillAnimUntil = nowMs + Math.min(5400, 4400 + Math.max(0, maxCraftable - 1) * 400);
     sp.state.skillActivityLabel = `Cooking ${maxCraftable > 1 ? `${maxCraftable}× ` : ''}${outTpl.name}`;
     sp.state.skillActivityIcon = recipe.outputTemplateId;
     sp.dirtySave = true;
@@ -15559,6 +15561,7 @@ export class GameWorld {
       sp.state.skillNodeId = null;
       sp.state.skillTargetX = undefined;
       sp.state.skillTargetY = undefined;
+      sp.state.skillAnimStartedAt = undefined;
       sp.state.skillAnimUntil = undefined;
       sp.state.skillAnimVariant = null;
       sp.state.skillActivityLabel = null;
@@ -18139,6 +18142,7 @@ export class GameWorld {
         activeSkill: sp.state.activeSkill ?? null,
         skillTargetX: sp.state.skillTargetX,
         skillTargetY: sp.state.skillTargetY,
+        skillAnimStartedAt: sp.state.skillAnimStartedAt,
         skillAnimUntil: sp.state.skillAnimUntil,
         skillAnimVariant: sp.state.skillAnimVariant ?? null,
         combatFeelMode: sp.state.combatFeel?.mode,

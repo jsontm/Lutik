@@ -454,7 +454,7 @@ export function getResourceNodeCollider(
     case 'cauldron':
       return { minX: nx + 0.18, maxX: nx + 0.82, minY: ny + 0.44, maxY: ny + 0.92 };
     case 'campfire':
-      return { minX: nx + 0.2, maxX: nx + 0.8, minY: ny + 0.48, maxY: ny + 0.9 };
+      return { minX: nx + 0.06, maxX: nx + 0.94, minY: ny + 0.38, maxY: ny + 0.92 };
     case 'fishing_spot':
     case 'herb_patch':
     default:

@@ -2943,6 +2943,209 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
   obj.set('campfire_1', makeCampfire(1));
   obj.set('campfire_2', makeCampfire(2));
 
+  // === SCULPTED 16-BIT GRAND CHEF'S HEARTH KITCHEN (72x48, 3 frames — Oak Butcher-Block Counter + Spice Rack + Domed Brick Oven & Chimney!) ===
+  const makeCookingKitchen = (frame: number) =>
+    applyPixelOutline(
+      makeCanvas(72, 48, (ctx) => {
+        const sway = frame === 1 ? -1 : frame === 2 ? 1 : 0;
+        const tall = frame === 1 ? 2 : frame === 2 ? 1 : 0;
+
+        // 1. Shared grounded plinth base flush down to row 45 (outline row 46 — zero floating!)
+        px(ctx, 3, 43, '#3b2412', 33, 3);
+        px(ctx, 36, 43, '#2d2825', 26, 3);
+        px(ctx, 61, 43, '#3b2412', 8, 3);
+
+        // 2. LEFT WING (x=2..35): Overhead Pot & Spice Rack + Oak Butcher-Block Prep Table!
+        // Rear timber support posts & hanging rail
+        px(ctx, 4, 13, '#543218', 3, 15);
+        px(ctx, 5, 13, '#7a4b26', 1, 14);
+        px(ctx, 32, 13, '#543218', 3, 15);
+        px(ctx, 33, 13, '#7a4b26', 1, 14);
+        px(ctx, 3, 11, '#6b401b', 33, 3);
+        px(ctx, 4, 11, '#a46a35', 31, 1);
+        // Spice bottles perched neatly along top wooden rack!
+        px(ctx, 6, 8, '#ef4444', 3, 3); // crimson paprika jar
+        px(ctx, 7, 7, '#d6b485', 1, 1);
+        px(ctx, 11, 8, '#22c55e', 3, 3); // dried herb jar
+        px(ctx, 12, 7, '#d6b485', 1, 1);
+        px(ctx, 16, 8, '#facc15', 3, 3); // golden saffron jar
+        px(ctx, 17, 7, '#d6b485', 1, 1);
+        px(ctx, 21, 9, '#f5f5f4', 3, 2); // sea salt crock
+        // Hanging burnished copper skillet & iron ladle under the rail
+        px(ctx, 10, 14, '#333740', 1, 3);
+        px(ctx, 8, 17, '#b45309', 5, 5);
+        px(ctx, 9, 18, '#f59e0b', 3, 3);
+        px(ctx, 10, 18, '#fde68a', 1, 1);
+        px(ctx, 17, 14, '#475569', 1, 6);
+        px(ctx, 16, 20, '#94a3b8', 3, 2);
+        px(ctx, 24, 14, '#7a4b26', 1, 4); // hanging dried herb bundle!
+        px(ctx, 23, 18, '#16a34a', 3, 4);
+        px(ctx, 24, 19, '#86efac', 1, 2);
+
+        // Butcher-block prep counter body, open under-shelf & legs
+        px(ctx, 3, 31, '#5c361a', 32, 14);
+        px(ctx, 5, 33, '#2b180b', 28, 10); // recessed dark under-shelf interior
+        px(ctx, 5, 42, '#6b401b', 28, 2); // lower shelf plank
+        // Under-shelf props: flour sack (left), copper pot (mid), stacked oak firewood (right)
+        px(ctx, 6, 35, '#d6cbb5', 7, 7);
+        px(ctx, 7, 36, '#f5f0e1', 4, 4);
+        px(ctx, 7, 34, '#a16207', 5, 1); // sack twine tie
+        px(ctx, 15, 36, '#b45309', 7, 6);
+        px(ctx, 16, 37, '#f59e0b', 5, 3);
+        px(ctx, 16, 35, '#94a3b8', 5, 1); // pot lid
+        // Firewood stack for the oven
+        px(ctx, 24, 37, '#6b401b', 8, 5);
+        px(ctx, 25, 38, '#a46a35', 2, 2);
+        px(ctx, 28, 38, '#b8824a', 2, 2);
+        px(ctx, 26, 40, '#8f5a27', 2, 2);
+        px(ctx, 29, 40, '#a46a35', 2, 2);
+
+        // Thick warm oak butcher-block tabletop (y=26..32)
+        px(ctx, 2, 26, '#8a5628', 34, 6);
+        px(ctx, 3, 26, '#c99254', 32, 4);
+        px(ctx, 4, 26, '#e2b67d', 30, 1);
+        px(ctx, 3, 30, '#6b401b', 32, 2); // counter lip bevel
+
+        // Ingredient basket on left end of counter
+        px(ctx, 3, 22, '#7a4b26', 8, 6);
+        px(ctx, 4, 23, '#a46a35', 6, 4);
+        px(ctx, 4, 20, '#16a34a', 4, 3); // fresh greens
+        px(ctx, 7, 21, '#f97316', 3, 2); // carrot/pepper
+        px(ctx, 5, 20, '#86efac', 2, 1);
+
+        // Maple cutting board with silvery fish fillet, diced herbs, red pepper & steel cleaver!
+        px(ctx, 12, 26, '#e6c38d', 14, 4);
+        px(ctx, 13, 26, '#f6dfb8', 12, 2);
+        px(ctx, 14, 27, '#94a3b8', 6, 2); // fish fillet on board
+        px(ctx, 15, 27, '#e0f2fe', 4, 1);
+        px(ctx, 21, 27, '#22c55e', 2, 2); // chopped green herbs
+        px(ctx, 23, 27, '#ef4444', 2, 1); // diced red pepper
+        px(ctx, 18, 25, '#cbd5e1', 5, 2); // chef's steel cleaver blade!
+        px(ctx, 19, 25, '#ffffff', 3, 1);
+        px(ctx, 23, 25, '#4a301e', 2, 2); // knife handle
+
+        // Mortar & brass spice dish on right of prep counter
+        px(ctx, 28, 24, '#78716c', 6, 4);
+        px(ctx, 29, 24, '#a8a29e', 4, 2);
+        px(ctx, 30, 23, '#4ade80', 2, 1);
+
+        // 3. RIGHT WING (x=36..61): Domed Stone-Brick Hearth Oven + Tapered Chimney!
+        // Tapered stone chimney rising above the dome
+        px(ctx, 44, 4, '#4f4a45', 10, 12);
+        px(ctx, 45, 4, '#756f68', 4, 11);
+        px(ctx, 43, 3, '#3b3632', 12, 2); // chimney crown cap
+        px(ctx, 43, 10, '#2b2e36', 12, 2); // iron band
+
+        // Domed stone & terracotta-brick oven upper body
+        px(ctx, 39, 14, '#59534d', 20, 6);
+        px(ctx, 37, 18, '#4f4944', 24, 27);
+        px(ctx, 38, 18, '#6e6760', 22, 4);
+        // Brick masonry courses & warm terracotta arch stones around the firebox!
+        px(ctx, 38, 23, '#332e2b', 22, 1);
+        px(ctx, 46, 19, '#332e2b', 1, 4);
+        px(ctx, 53, 19, '#332e2b', 1, 4);
+        // Terracotta arch voussoir bricks framing the oven mouth
+        px(ctx, 40, 24, '#8c4a2f', 18, 16);
+        px(ctx, 41, 23, '#b5603e', 16, 2);
+        px(ctx, 41, 25, '#a85c3b', 2, 14);
+        px(ctx, 55, 25, '#7c3f26', 2, 14);
+
+        // Arched roaring wood-fired oven mouth!
+        px(ctx, 43, 25, '#1c140f', 12, 14);
+        px(ctx, 44, 24, '#1c140f', 10, 2);
+        // Glowing charred wood logs & vibrant 3-frame dancing hearth flames inside oven
+        px(ctx, 44, 36, '#5c361a', 10, 3);
+        px(ctx, 44, 30 - tall, '#dc2626', 10, 7 + tall);
+        px(ctx, 45 + sway, 27 - tall, '#f97316', 8, 10 + tall);
+        px(ctx, 46 + sway, 30 - tall, '#facc15', 6, 7 + tall);
+        px(ctx, 47 + sway, 33, '#fef9c3', 4, 4);
+        // Heavy stone hearth sill shelf jutting out under the oven mouth!
+        px(ctx, 36, 39, '#5e5852', 26, 4);
+        px(ctx, 37, 39, '#8c857d', 24, 2);
+        px(ctx, 37, 43, '#3a3531', 24, 2);
+
+        // 4. FAR-RIGHT WING (x=61..69): Chef's Plating Ledge & Brass Service Bell!
+        px(ctx, 61, 31, '#5c361a', 8, 14);
+        px(ctx, 62, 33, '#7a4b26', 6, 9);
+        px(ctx, 60, 26, '#8a5628', 10, 6);
+        px(ctx, 61, 26, '#c99254', 8, 4);
+        px(ctx, 61, 26, '#e2b67d', 8, 1);
+        // Clean ceramic serving platter + golden service bell on plating counter!
+        px(ctx, 62, 24, '#e2e8f0', 5, 2);
+        px(ctx, 63, 24, '#ffffff', 3, 1);
+        px(ctx, 67, 23, '#eab308', 2, 3);
+        px(ctx, 67, 23, '#fef08a', 1, 1);
+      }),
+      '#1c140f'
+    );
+
+  obj.set('cooking_kitchen_0', makeCookingKitchen(0));
+  obj.set('cooking_kitchen_1', makeCookingKitchen(1));
+  obj.set('cooking_kitchen_2', makeCookingKitchen(2));
+
+  // === COMPACT 16-BIT FIELD KITCHEN (54x44, 3 frames — Prep Counter + Stone Field Oven for tighter camp/alpine spots!) ===
+  const makeFieldKitchen = (frame: number) =>
+    applyPixelOutline(
+      makeCanvas(54, 44, (ctx) => {
+        const sway = frame === 1 ? -1 : frame === 2 ? 1 : 0;
+        const tall = frame === 1 ? 2 : frame === 2 ? 1 : 0;
+
+        // Grounded flush base down to row 41 (outline row 42!)
+        px(ctx, 3, 39, '#3b2412', 23, 3);
+        px(ctx, 26, 39, '#2d2825', 25, 3);
+
+        // Left: Compact Oak Prep Counter + Cutting Board + Spice Shelf
+        px(ctx, 4, 15, '#543218', 2, 12);
+        px(ctx, 23, 15, '#543218', 2, 12);
+        px(ctx, 3, 13, '#6b401b', 23, 3);
+        px(ctx, 4, 13, '#a46a35', 21, 1);
+        px(ctx, 6, 10, '#ef4444', 3, 3);
+        px(ctx, 11, 10, '#22c55e', 3, 3);
+        px(ctx, 16, 10, '#facc15', 3, 3);
+        px(ctx, 9, 16, '#b45309', 4, 4); // hanging copper pan
+        px(ctx, 10, 17, '#f59e0b', 2, 2);
+
+        px(ctx, 3, 29, '#5c361a', 23, 12);
+        px(ctx, 5, 31, '#2b180b', 19, 8);
+        px(ctx, 6, 33, '#d6cbb5', 6, 6);
+        px(ctx, 14, 34, '#8f5a27', 9, 5); // firewood
+        px(ctx, 2, 24, '#8a5628', 24, 6);
+        px(ctx, 3, 24, '#c99254', 22, 4);
+        px(ctx, 4, 24, '#e2b67d', 20, 1);
+        // Cutting board + fish + herbs + cleaver
+        px(ctx, 6, 24, '#e6c38d', 13, 4);
+        px(ctx, 8, 25, '#cbd5e1', 5, 2);
+        px(ctx, 14, 25, '#22c55e', 2, 2);
+        px(ctx, 16, 25, '#ef4444', 2, 1);
+        px(ctx, 12, 23, '#f8fafc', 4, 1);
+
+        // Right: Domed Stone Field Oven + Chimney + Roaring Firebox
+        px(ctx, 34, 4, '#4f4a45', 9, 11);
+        px(ctx, 35, 4, '#756f68', 3, 10);
+        px(ctx, 33, 3, '#3b3632', 11, 2);
+        px(ctx, 33, 9, '#2b2e36', 11, 2);
+
+        px(ctx, 29, 14, '#59534d', 19, 5);
+        px(ctx, 27, 17, '#4f4944', 23, 24);
+        px(ctx, 28, 17, '#6e6760', 21, 3);
+        px(ctx, 30, 22, '#8c4a2f', 17, 15);
+        px(ctx, 31, 21, '#b5603e', 15, 2);
+        px(ctx, 32, 23, '#1c140f', 13, 13);
+        px(ctx, 33, 33, '#5c361a', 11, 3);
+        px(ctx, 33, 28 - tall, '#dc2626', 11, 6 + tall);
+        px(ctx, 34 + sway, 25 - tall, '#f97316', 9, 9 + tall);
+        px(ctx, 35 + sway, 28 - tall, '#facc15', 7, 6 + tall);
+        px(ctx, 36 + sway, 30, '#fef9c3', 5, 4);
+        px(ctx, 26, 36, '#5e5852', 25, 4);
+        px(ctx, 27, 36, '#8c857d', 23, 2);
+      }),
+      '#1c140f'
+    );
+
+  obj.set('field_kitchen_0', makeFieldKitchen(0));
+  obj.set('field_kitchen_1', makeFieldKitchen(1));
+  obj.set('field_kitchen_2', makeFieldKitchen(2));
+
   // Harvestable Tree Species (44x56 towering sculpted trees matching buildTreeCanopies 1:1 pixel ratio!)
   const makeHarvestTree = (species: 'oak' | 'birch' | 'willow' | 'elderwood' | 'ashen') =>
     applyPixelOutline(

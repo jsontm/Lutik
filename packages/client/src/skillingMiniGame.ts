@@ -8,6 +8,7 @@ import {
   type WoodcuttingSessionInfo
 } from '@lutik/shared';
 import { audio } from './audio';
+import { resolveCookingSpectacle } from './cookingSpectacle';
 import {
   computeAutoReelDurationMs,
   computeDynamicReelFeel,
@@ -410,9 +411,22 @@ export class SkillingMiniGameController {
                 : 'waystone_rune')
       );
     }
+    const cookSpec = isCooking
+      ? resolveCookingSpectacle(
+          serverNow,
+          player.skillAnimStartedAt,
+          player.skillAnimUntil,
+          player.skillActivityLabel
+        )
+      : null;
+
     if (this.wcToolBadge) {
       this.wcToolBadge.textContent = isCooking
-        ? 'Cooking'
+        ? cookSpec?.stage === 'oven_fire'
+          ? 'Hearth'
+          : cookSpec?.stage === 'serve_reveal'
+            ? 'Plating'
+            : 'Kitchen'
         : isSmithing
           ? 'Smithing'
           : isHerblore
@@ -420,8 +434,12 @@ export class SkillingMiniGameController {
             : 'Altar';
     }
     if (this.wcTitle) {
-      this.wcTitle.textContent = player.skillActivityLabel;
-      this.wcTitle.classList.remove('is-glance', 'is-heavy');
+      this.wcTitle.textContent = cookSpec ? cookSpec.pillText : player.skillActivityLabel;
+      this.wcTitle.classList.remove('is-glance');
+      this.wcTitle.classList.toggle(
+        'is-heavy',
+        Boolean(cookSpec && (cookSpec.stage === 'oven_fire' || cookSpec.stage === 'serve_reveal'))
+      );
     }
     if (this.wcHpText) {
       this.wcHpText.textContent = `${Math.max(1, Math.ceil(remainingMs / 1000))}s`;

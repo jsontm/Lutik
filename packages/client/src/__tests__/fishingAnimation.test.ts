@@ -19,6 +19,7 @@ import {
   isSkillingPose,
   type CharacterPose
 } from '../characterSprites';
+import { isGrandKitchenNode, resolveCookingSpectacle } from '../cookingSpectacle';
 import {
   computeAutoReelDurationMs,
   computeDynamicReelFeel,
@@ -415,8 +416,12 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
       'skill_mine_strike'
     ];
     const propPoses: CharacterPose[] = [
+      'skill_cook_chop_up',
+      'skill_cook_chop_down',
+      'skill_cook_oven_stoke',
       'skill_cook_a',
       'skill_cook_b',
+      'skill_cook_serve',
       'skill_smith_raise',
       'skill_smith_strike',
       'skill_forage_kneel',
@@ -450,6 +455,10 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     expect(getSkillingHandAnchor('skill_mine_strike').mainHy).toBeGreaterThan(
       getSkillingHandAnchor('skill_mine_raise').mainHy
     );
+    // Cleaver chop down drives main hand noticeably lower than cleaver chop up
+    expect(getSkillingHandAnchor('skill_cook_chop_down').mainHy).toBeGreaterThan(
+      getSkillingHandAnchor('skill_cook_chop_up').mainHy
+    );
     // Forage snip lifts offhand herb sprig higher than kneel poise; rune pulse surges palms forward/higher
     expect(getSkillingHandAnchor('skill_forage_snip').offHy).toBeLessThan(
       getSkillingHandAnchor('skill_forage_kneel').offHy
@@ -457,6 +466,54 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     expect(getSkillingHandAnchor('skill_rune_pulse').mainHy).toBeLessThan(
       getSkillingHandAnchor('skill_rune_channel').mainHy
     );
+  });
+
+  it('choreographs the 4-Act Cooking Spectacle across prep chop, brick oven fire, flambé sear, and platter reveal', () => {
+    const start = 10000;
+    const until = 14400; // 4.4s spectacle
+
+    // Act 1: Prep & Chop at oak butcher counter (-X offset)
+    const chopUp = resolveCookingSpectacle(start + 40, start, until, 'Cooking Grilled Silver Perch');
+    const chopDown = resolveCookingSpectacle(start + 210, start, until, 'Cooking Grilled Silver Perch');
+    expect(chopUp.stage).toBe('prep_chop');
+    expect(chopUp.pose).toBe('skill_cook_chop_up');
+    expect(chopUp.stationOffsetX).toBeLessThan(0);
+    expect(chopUp.pillText).toContain('Prepping & chopping Grilled Silver Perch');
+    expect(chopDown.stage).toBe('prep_chop');
+    expect(chopDown.pose).toBe('skill_cook_chop_down');
+
+    // Act 2: Firing up the brick oven (shifts smoothly toward +X brick hearth!)
+    const oven = resolveCookingSpectacle(start + 2050, start, until, 'Cooking Grilled Silver Perch');
+    expect(oven.stage).toBe('oven_fire');
+    expect(oven.pose).toBe('skill_cook_oven_stoke');
+    expect(oven.stationOffsetX).toBeGreaterThan(0);
+    expect(oven.beatCallout).toBe('FWOOSH!');
+    expect(oven.pillText).toContain('brick oven');
+
+    // Act 3: Flambé Skillet Sear & Toss alternating skill_cook_a / skill_cook_b
+    const searA = resolveCookingSpectacle(start + 2550, start, until, 'Cooking Grilled Silver Perch');
+    const searB = resolveCookingSpectacle(start + 2800, start, until, 'Cooking Grilled Silver Perch');
+    expect(searA.stage).toBe('flambe_sear');
+    expect(searA.pose).toBe('skill_cook_a');
+    expect(searB.pose).toBe('skill_cook_b');
+    expect(searA.pillText).toContain('Flambé searing Grilled Silver Perch');
+
+    // Act 4: Grand Platter Reveal
+    const serve = resolveCookingSpectacle(start + 4100, start, until, 'Cooking Grilled Silver Perch');
+    expect(serve.stage).toBe('serve_reveal');
+    expect(serve.pose).toBe('skill_cook_serve');
+    expect(serve.beatCallout).toBe('SERVED!');
+    expect(serve.pillText).toContain('Plating Grilled Silver Perch');
+
+    // Grand Kitchens vs compact Field Kitchens (keeps Alpine/Camp stations clear of adjacent NPCs!)
+    expect(isGrandKitchenNode('campfire_valenhold')).toBe(true);
+    expect(isGrandKitchenNode('campfire_whisperwood')).toBe(true);
+    expect(isGrandKitchenNode('campfire_mirrorlake')).toBe(true);
+    expect(isGrandKitchenNode('campfire_starlight_cove')).toBe(true);
+    expect(isGrandKitchenNode('guild_hall_hearth')).toBe(true);
+    expect(isGrandKitchenNode('campfire_frostpeak')).toBe(false);
+    expect(isGrandKitchenNode('campfire_goblin_outpost')).toBe(false);
+    expect(isGrandKitchenNode('tutorial_campfire_1')).toBe(false);
   });
 
   it('classifies only genuinely flying or levitating monsters as floating while keeping all other monsters grounded', () => {

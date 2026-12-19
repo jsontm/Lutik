@@ -65,6 +65,11 @@ import {
   quantizeAimDeg,
   type CharacterPose
 } from './characterSprites';
+import {
+  isGrandKitchenNode,
+  resolveCookingSpectacle,
+  type CookingSpectacleFrame
+} from './cookingSpectacle';
 import { getFishingToolPalette, getFishSpeciesProfile, type FishingVisualSnapshot } from './fishingAnimation';
 import {
   buildZoneWaterFishEcosystem,
@@ -802,6 +807,7 @@ export class WorldRenderer {
     string,
     { lastCombatAt: number; lastHp: number; wasDrawn: boolean; sheathAnimUntil: number }
   >();
+  private readonly lastCookBeatKey = new Map<string, string>();
   private readonly locomotion = new Map<string, LocomotionTrack>();
   private readonly groundDecals: GroundDecal[] = [];
   private readonly trails: TrailParticle[] = [];
@@ -1284,6 +1290,7 @@ export class WorldRenderer {
     this.petReactions.clear();
     this.playerIdleState.clear();
     this.playerCombatStance.clear();
+    this.lastCookBeatKey.clear();
     this.locomotion.clear();
     this.exploredRiftLastPx = -999;
     this.exploredRiftLastPy = -999;
@@ -3930,45 +3937,185 @@ export class WorldRenderer {
           this.drawWorldLabel(ctx, node.name, cx, node.y * ts - 2, tierColor, getPixelIconCanvas('node_fish'));
         });
       } else if (node.kind === 'campfire') {
-        const fireImg = this.atlas.objects.get(`campfire_${campfireFrame}`);
+        const isGrand = isGrandKitchenNode(node.id);
+        const kitchenKey = isGrand ? `cooking_kitchen_${campfireFrame}` : `field_kitchen_${campfireFrame}`;
+        const fireImg =
+          this.atlas.objects.get(kitchenKey) ?? this.atlas.objects.get(`campfire_${campfireFrame}`);
         const campfireGlow = this.getGlowSprite('campfire_glow', [
-          [0, 'rgba(255, 162, 64, 0.34)'],
-          [0.55, 'rgba(255, 110, 32, 0.12)'],
+          [0, 'rgba(255, 162, 64, 0.38)'],
+          [0.55, 'rgba(255, 110, 32, 0.14)'],
           [1, 'rgba(0, 0, 0, 0)']
         ]);
+        const drawW = fireImg ? Math.round(ts * (fireImg.width / 32)) : ts;
+        const drawH = fireImg ? Math.round(ts * (fireImg.height / 32)) : ts;
+        const drawX = Math.round(cx - drawW / 2);
         const groundY = Math.round((node.y + 0.94) * ts);
-        const fireMetrics = fireImg ? getSpriteGroundMetrics(fireImg) : { bottomFrac: 0.94, baseHalfWFrac: 0.36 };
-        const fireDrawY = Math.round(groundY - fireMetrics.bottomFrac * ts);
-        const fireBaseHalfW = Math.round(ts * fireMetrics.baseHalfWFrac);
+        const fireMetrics = fireImg ? getSpriteGroundMetrics(fireImg) : { bottomFrac: 0.94, baseHalfWFrac: 0.44 };
+        const fireDrawY = Math.round(groundY - fireMetrics.bottomFrac * drawH);
+        const fireBaseHalfW = Math.round(drawW * fireMetrics.baseHalfWFrac);
         const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
+
+        // Check if any hero is currently performing the live 4-Act Cooking Spectacle at this kitchen!
+        let activeCookSpec: CookingSpectacleFrame | null = null;
+        for (const pl of this.snapshot.players) {
+          const isPlSelf = pl.id === this.self?.id;
+          const plSkill = isPlSelf ? (this.self.activeSkill ?? pl.activeSkill) : pl.activeSkill;
+          const plUntil = isPlSelf ? (this.self.skillAnimUntil ?? pl.skillAnimUntil) : pl.skillAnimUntil;
+          const plStart = isPlSelf ? (this.self.skillAnimStartedAt ?? pl.skillAnimStartedAt) : pl.skillAnimStartedAt;
+          const plTx = isPlSelf ? (this.self.skillTargetX ?? pl.skillTargetX) : pl.skillTargetX;
+          const plTy = isPlSelf ? (this.self.skillTargetY ?? pl.skillTargetY) : pl.skillTargetY;
+          if (
+            plSkill === 'cooking' &&
+            plTx === node.x &&
+            plTy === node.y &&
+            (!plUntil || plUntil > serverNowForNodes)
+          ) {
+            activeCookSpec = resolveCookingSpectacle(
+              serverNowForNodes,
+              plStart,
+              plUntil,
+              isPlSelf ? this.self.skillActivityLabel : null
+            );
+            break;
+          }
+        }
+
+        const chimneyX = drawX + drawW * (isGrand ? 0.68 : 0.71);
+        const chimneyY = fireDrawY + drawH * (isGrand ? 0.06 : 0.07);
+        const ovenX = drawX + drawW * (isGrand ? 0.68 : 0.71);
+        const ovenY = fireDrawY + drawH * (isGrand ? 0.67 : 0.68);
+        const boardX = drawX + drawW * (isGrand ? 0.26 : 0.23);
+        const boardY = fireDrawY + drawH * (isGrand ? 0.54 : 0.57);
+        const bellX = drawX + drawW * 0.9;
+        const bellY = fireDrawY + drawH * 0.48;
+        const pxUnit = Math.max(2, Math.round(ts / 16));
+
         yItems.push({
           sortY: (node.y + 0.94) * ts,
           draw: () => {
-            // Warm flickering firelight pool on the ground
-            const flicker = 0.85 + 0.15 * Math.sin(now / 110 + node.x);
-            const glowR = ts * 1.15 * flicker;
-            ctx.drawImage(campfireGlow, cx - glowR, cy + ts * 0.1 - glowR, glowR * 2, glowR * 2);
+            // Warm hearth glow pool radiating from the brick oven (flares hugely during Oven Fire & Flambé!)
+            const isOvenRoar = activeCookSpec?.stage === 'oven_fire';
+            const isFlambe = activeCookSpec?.stage === 'flambe_sear';
+            const flicker = 0.88 + 0.12 * Math.sin(now / (isOvenRoar ? 55 : 110) + node.x);
+            const glowBoost = isOvenRoar ? 1.65 : isFlambe ? 1.38 : 1.15;
+            const glowR = ts * glowBoost * flicker;
+            ctx.drawImage(campfireGlow, ovenX - glowR, ovenY - glowR * 0.9, glowR * 2, glowR * 2);
 
             this.drawGroundedContactShadow(ctx, cx, groundY, fireBaseHalfW);
             if (fireImg) {
-              ctx.drawImage(fireImg, Math.round(node.x * ts), fireDrawY, ts, ts);
+              ctx.save();
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(fireImg, drawX, fireDrawY, drawW, drawH);
+              ctx.restore();
             }
             this.drawGroundEmbeddingDetail(ctx, cx, groundY, fireBaseHalfW, underTile, node.x * 5 + node.y * 11);
-            // Rising cozy campfire smoke & ember motes
-            for (let s = 0; s < 2; s++) {
-              const ph = ((now / 1500 + s * 0.5) % 1);
-              const sx = cx + Math.sin(ph * 5 + s) * 4;
-              const sy = (node.y + 0.25) * ts - ph * ts * 0.72;
+
+            // Cozy rising smoke puffs billowing out of the brick oven chimney!
+            const smokeCount = isOvenRoar || isFlambe ? 5 : 3;
+            const smokePeriod = isOvenRoar ? 950 : isFlambe ? 1150 : 1850;
+            for (let s = 0; s < smokeCount; s++) {
+              const ph = (now / smokePeriod + s / smokeCount) % 1;
+              const driftX = Math.sin(ph * 5.2 + s * 1.9 + node.x) * (4 + ph * 5);
+              const sx = chimneyX + driftX;
+              const sy = chimneyY - ph * ts * (isOvenRoar ? 1.05 : 0.78);
+              const sz = Math.round(pxUnit * (1.2 + ph * (isOvenRoar ? 1.8 : 1.2)));
               ctx.save();
-              ctx.globalAlpha = (1 - ph) * 0.55;
-              ctx.fillStyle = s === 0 ? '#ffd56b' : '#ded8ce';
-              ctx.fillRect(Math.round(sx), Math.round(sy), s === 0 ? 2 : 3, s === 0 ? 2 : 3);
+              ctx.globalAlpha = Math.sin(ph * Math.PI) * (isOvenRoar ? 0.78 : 0.48);
+              ctx.fillStyle = isOvenRoar && s % 2 === 0 ? '#fed7aa' : '#e7e5e4';
+              ctx.fillRect(Math.round(sx - sz / 2), Math.round(sy - sz / 2), sz, sz);
+              if (ph < 0.35 && (isOvenRoar || isFlambe)) {
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(Math.round(sx - 1), Math.round(sy), 2, 2);
+              }
+              ctx.restore();
+            }
+
+            // Live 4-Act Cooking Station Spectacle Overlays!
+            if (activeCookSpec) {
+              ctx.save();
+              if (activeCookSpec.stage === 'prep_chop') {
+                // Chopped herbs & pepper flecks dancing above the oak cutting board on each cleaver chop!
+                const beat = activeCookSpec.pose === 'skill_cook_chop_down';
+                const pulse = (now % 170) / 170;
+                const colors = ['#22c55e', '#ef4444', '#e0f2fe', '#fb923c'];
+                for (let c = 0; c < 4; c++) {
+                  const ang = -Math.PI * 0.88 + (c / 3) * Math.PI * 0.76;
+                  const lift = Math.sin(pulse * Math.PI) * (beat ? 9 : 5);
+                  const fx = boardX + Math.cos(ang) * (4 + pulse * 8);
+                  const fy = boardY - 2 - lift + Math.sin(c * 2.1) * 2;
+                  ctx.globalAlpha = 0.92 - pulse * 0.45;
+                  ctx.fillStyle = colors[c % colors.length];
+                  ctx.fillRect(Math.round(fx), Math.round(fy), pxUnit, pxUnit);
+                }
+              } else if (activeCookSpec.stage === 'oven_fire') {
+                // ROARING BRICK OVEN FLAME ERUPTION + FWOOSH!
+                const sp = activeCookSpec.stageProgress;
+                const roar = Math.sin(Math.min(1, sp * 1.15) * Math.PI);
+                const flameH = Math.round(ts * (0.32 + roar * 0.44));
+                const flameW = Math.round(ts * (0.28 + roar * 0.22));
+                const sway = Math.round(Math.sin(now / 45) * 3);
+
+                // Layered 16-bit roaring flame tongue bursting out of arched brick firebox
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(Math.round(ovenX - flameW / 2), Math.round(ovenY - flameH * 0.72), flameW, Math.round(flameH * 0.88));
+                ctx.fillStyle = '#f97316';
+                ctx.fillRect(Math.round(ovenX - flameW * 0.38 + sway * 0.5), Math.round(ovenY - flameH * 0.92), Math.round(flameW * 0.76), Math.round(flameH * 0.92));
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(Math.round(ovenX - flameW * 0.24 + sway), Math.round(ovenY - flameH), Math.round(flameW * 0.48), Math.round(flameH * 0.78));
+                ctx.fillStyle = '#fef9c3';
+                ctx.fillRect(Math.round(ovenX - flameW * 0.12 + sway * 0.5), Math.round(ovenY - flameH * 0.55), Math.round(flameW * 0.24), Math.round(flameH * 0.42));
+
+                // Jetting fiery hearth embers spilling out in front of oven mouth!
+                for (let e = 0; e < 7; e++) {
+                  const ep = (now / 420 + e * 0.15) % 1;
+                  const ang = -Math.PI * 0.75 + (e / 6) * Math.PI * 1.1;
+                  const dist = 4 + ep * ts * 0.58;
+                  ctx.globalAlpha = Math.max(0, 1 - ep);
+                  ctx.fillStyle = e % 3 === 0 ? '#fef9c3' : e % 2 === 0 ? '#facc15' : '#f97316';
+                  ctx.fillRect(
+                    Math.round(ovenX + Math.cos(ang) * dist),
+                    Math.round(ovenY - 2 + Math.sin(ang) * dist * 0.7 - ep * 8),
+                    pxUnit,
+                    pxUnit
+                  );
+                }
+
+                // Crisp pixel FWOOSH! callout above the brick oven dome
+                ctx.globalAlpha = Math.min(1, roar * 1.3);
+                ctx.font = '900 10px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                const callY = Math.round(fireDrawY + drawH * 0.24 - sp * 10);
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#2a1205';
+                ctx.strokeText('FWOOSH!', ovenX, callY);
+                ctx.fillStyle = '#fde047';
+                ctx.fillText('FWOOSH!', ovenX, callY);
+              } else if (activeCookSpec.stage === 'flambe_sear') {
+                // Swirling golden-orange embers radiating from the hot brick hearth
+                for (let e = 0; e < 4; e++) {
+                  const ep = (now / 520 + e * 0.25) % 1;
+                  const ex = ovenX + Math.sin(ep * 6 + e * 2) * (ts * 0.22);
+                  const ey = ovenY - ep * ts * 0.52;
+                  ctx.globalAlpha = (1 - ep) * 0.9;
+                  ctx.fillStyle = e % 2 === 0 ? '#fde047' : '#f97316';
+                  ctx.fillRect(Math.round(ex), Math.round(ey), pxUnit, pxUnit);
+                }
+              } else if (activeCookSpec.stage === 'serve_reveal' && isGrand) {
+                // Golden service bell ring arcs on the far-right plating ledge!
+                const pulse = Math.sin(activeCookSpec.stageProgress * Math.PI);
+                ctx.globalAlpha = pulse * 0.95;
+                ctx.strokeStyle = '#fde047';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.arc(bellX, bellY, 4 + activeCookSpec.stageProgress * 7, -Math.PI * 0.85, -Math.PI * 0.15);
+                ctx.stroke();
+              }
               ctx.restore();
             }
           }
         });
         labelDraws.push(() => {
-          this.drawWorldLabel(ctx, node.name, cx, node.y * ts - 4, '#ffbe6b', getPixelIconCanvas('node_fire'));
+          this.drawWorldLabel(ctx, node.name, cx, fireDrawY - 4, '#ffbe6b', getPixelIconCanvas('node_fire'));
         });
       } else if (node.kind === 'tree') {
         const isDepleted = node.depletedUntil > serverNowForNodes || node.hp <= 0;
@@ -5981,9 +6128,48 @@ export class WorldRenderer {
           : null;
       const isToolSwingSkill = activeNonFishSkill === 'woodcutting' || activeNonFishSkill === 'mining';
 
+      // Resolve live 4-Act Cooking Spectacle choreography (Prep Chop -> Oven Fire -> Flambé Sear -> Platter Reveal!)
+      let cookSpec: CookingSpectacleFrame | null = null;
+      let cookVisualShiftPx = 0;
+      if (activeNonFishSkill === 'cooking') {
+        const cookStart = isSelf ? (this.self.skillAnimStartedAt ?? p.skillAnimStartedAt) : p.skillAnimStartedAt;
+        const cookUntil = isSelf ? (this.self.skillAnimUntil ?? p.skillAnimUntil) : p.skillAnimUntil;
+        const cookLabel = isSelf ? this.self.skillActivityLabel : null;
+        cookSpec = resolveCookingSpectacle(serverNow, cookStart, cookUntil, cookLabel);
+
+        const targetX = typeof p.skillTargetX === 'number' ? p.skillTargetX : vp.x;
+        const standingFrontOrBack = Math.abs(targetX - vp.x) <= 0.78;
+        cookVisualShiftPx = Math.round(cookSpec.stationOffsetX * ts * (standingFrontOrBack ? 1 : 0.28));
+
+        if (isSelf) {
+          const beatKey = `${cookStart ?? 0}:${cookSpec.stage}:${cookSpec.chopBeatIndex}`;
+          if (this.lastCookBeatKey.get(p.id) !== beatKey) {
+            this.lastCookBeatKey.set(p.id, beatKey);
+            if (cookSpec.stage === 'prep_chop' && cookSpec.pose === 'skill_cook_chop_down') {
+              audio.playCookChop();
+            } else if (cookSpec.stage === 'oven_fire') {
+              audio.playOvenRoar();
+            } else if (cookSpec.stage === 'flambe_sear' && cookSpec.pose === 'skill_cook_b') {
+              audio.playCook();
+            } else if (cookSpec.stage === 'serve_reveal') {
+              audio.playCookServe();
+            }
+          }
+        }
+      } else {
+        this.lastCookBeatKey.delete(p.id);
+      }
+
       if ((activeFishingVis || isRemoteFishing) && typeof fishTargetTileX === 'number') {
         if (Math.abs(fishTargetTileX - vp.x) > 0.14) {
           facingLeft = fishTargetTileX < vp.x;
+        }
+      } else if (activeNonFishSkill === 'cooking' && cookSpec && typeof p.skillTargetX === 'number') {
+        if (Math.abs(p.skillTargetX - vp.x) <= 0.78) {
+          // Standing cleanly in front/behind the kitchen: face right toward counter/oven so cleaver, peel & skillet read clearly!
+          facingLeft = false;
+        } else {
+          facingLeft = p.skillTargetX < vp.x;
         }
       } else if (activeNonFishSkill && typeof p.skillTargetX === 'number') {
         if (Math.abs(p.skillTargetX - vp.x) > 0.14) {
@@ -6041,8 +6227,8 @@ export class WorldRenderer {
         pose = isAttackAnim ? 'skill_chop_hit' : 'skill_chop_windup';
       } else if (activeNonFishSkill === 'mining') {
         pose = isAttackAnim ? 'skill_mine_strike' : 'skill_mine_raise';
-      } else if (activeNonFishSkill === 'cooking') {
-        pose = Math.floor(now / 360) % 2 === 0 ? 'skill_cook_a' : 'skill_cook_b';
+      } else if (activeNonFishSkill === 'cooking' && cookSpec) {
+        pose = cookSpec.pose;
       } else if (activeNonFishSkill === 'smithing') {
         pose = Math.floor(now / 320) % 2 === 0 ? 'skill_smith_raise' : 'skill_smith_strike';
       } else if (activeNonFishSkill === 'herblore') {
@@ -6077,7 +6263,10 @@ export class WorldRenderer {
         !isRemoteFishing &&
         !activeNonFishSkill &&
         (actionVisual !== null || isAttackAnim || isManualAiming || isSpellAiming);
-      let actionAimDeg: number | null = !activeMount ? quantizeAimDeg(normActDirX, normActDirY) : null;
+      let actionAimDeg: number | null =
+        !activeMount && !activeFishingVis && !isRemoteFishing && !activeNonFishSkill
+          ? quantizeAimDeg(normActDirX, normActDirY)
+          : null;
       if (!isAimingWeapon && actionAimDeg !== null) {
         // Snap relaxed North/South strolling cleanly to symmetrical -90/+90 so weapon & shield never swap hands
         if (actionAimDeg <= -60) actionAimDeg = -90;
@@ -7027,19 +7216,20 @@ export class WorldRenderer {
             ctx.restore();
           }
 
+          const heroBaseX = px + cookVisualShiftPx;
           if (isWizard) {
             const hoverPhase = Math.sin(now / 280 + vp.x);
             const shadowRx = ts * (0.3 - hoverPhase * 0.025);
-            this.drawShadow(ctx, px + ts / 2, py + ts - 2, shadowRx);
+            this.drawShadow(ctx, heroBaseX + ts / 2, py + ts - 2, shadowRx);
             ctx.strokeStyle = isMoving ? 'rgba(115, 215, 255, 0.58)' : 'rgba(115, 215, 255, 0.3)';
             ctx.lineWidth = 1.5;
             ctx.beginPath();
-            ctx.ellipse(px + ts / 2, py + ts - 2, shadowRx + 4, (shadowRx + 4) * 0.4, 0, 0, Math.PI * 2);
+            ctx.ellipse(heroBaseX + ts / 2, py + ts - 2, shadowRx + 4, (shadowRx + 4) * 0.4, 0, 0, Math.PI * 2);
             ctx.stroke();
           } else if (actionVisual?.pose === 'bonk_leap') {
-            this.drawShadow(ctx, px + ts / 2, py + ts - 1, ts * 0.22);
+            this.drawShadow(ctx, heroBaseX + ts / 2, py + ts - 1, ts * 0.22);
           } else {
-            this.drawGroundedContactShadow(ctx, px + ts / 2, Math.round(py + ts * 0.96), ts * 0.3);
+            this.drawGroundedContactShadow(ctx, heroBaseX + ts / 2, Math.round(py + ts * 0.96), ts * 0.3);
           }
 
           // Sleek directional aim chevron around self's ground ring (stays clear of the 1.5x hero's boots & blade)
@@ -7047,7 +7237,7 @@ export class WorldRenderer {
             const ang = Math.atan2(aimY, aimX);
             const isHighlightedAim = isManualAiming || isSpellAiming;
             const distFromCenter = ts * (isHighlightedAim ? 0.68 : 0.62);
-            const cx = px + ts / 2 + Math.cos(ang) * distFromCenter;
+            const cx = heroBaseX + ts / 2 + Math.cos(ang) * distFromCenter;
             const cy = py + ts * 0.72 + Math.sin(ang) * (distFromCenter * 0.72);
             const activeSpellColor = activeSpellPreview
               ? activeSpellPreview.canceling
@@ -7077,7 +7267,7 @@ export class WorldRenderer {
             ctx.strokeStyle = p.weaponUpgrade >= 8 ? 'rgba(255, 213, 79, 0.85)' : 'rgba(130, 215, 255, 0.65)';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.ellipse(px + ts / 2, py + ts - 1, auraR, auraR * 0.42, 0, 0, Math.PI * 2);
+            ctx.ellipse(heroBaseX + ts / 2, py + ts - 1, auraR, auraR * 0.42, 0, 0, Math.PI * 2);
             ctx.stroke();
           }
 
@@ -7091,7 +7281,7 @@ export class WorldRenderer {
             ctx.strokeStyle = 'rgba(115, 179, 255, 0.85)';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.arc(px + ts / 2, heroCenterY - (isWizard ? 4 : 0), ts * 0.56, 0, Math.PI * 2);
+            ctx.arc(heroBaseX + ts / 2, heroCenterY - (isWizard ? 4 : 0), ts * 0.56, 0, Math.PI * 2);
             ctx.stroke();
           }
 
@@ -7164,7 +7354,7 @@ export class WorldRenderer {
                 : actionVisual?.spinFlip
                   ? !facingLeft
                   : facingLeft;
-            const drawPx = px + (actionVisual?.offX ?? 0);
+            const drawPx = heroBaseX + (actionVisual?.offX ?? 0);
             const spriteX = Math.round(drawPx - (spriteDrawSize - ts) / 2);
             const padPx = Math.round(spriteDrawSize * (CHARACTER_SPRITE_PAD / CHARACTER_SPRITE_BODY_SIZE));
             const fullDrawSize = spriteDrawSize + padPx * 2;
@@ -7180,7 +7370,7 @@ export class WorldRenderer {
 
           // Foreground grass blade overlap so grounded heroes stand physically IN meadow grass!
           if (!activeMount && !isWizard && tileUnderfoot === 'grass' && actionVisual?.pose !== 'bonk_leap') {
-            this.drawGrassFootTufts(ctx, px + ts / 2, py + ts - 1, Math.floor(vp.x * 3 + vp.y * 5), 0.95);
+            this.drawGrassFootTufts(ctx, heroBaseX + ts / 2, py + ts - 1, Math.floor(vp.x * 3 + vp.y * 5), 0.95);
           }
 
           // Hero-attached choreography overlays for Circle, Focus, and Mage Channel!
@@ -8827,7 +9017,7 @@ export class WorldRenderer {
           ) {
             const targetCx = (p.skillTargetX + 0.5) * ts;
             const targetCy = (p.skillTargetY + 0.5) * ts;
-            const skSpriteX = Math.round(px - (spriteDrawSize - ts) / 2);
+            const skSpriteX = Math.round(heroBaseX - (spriteDrawSize - ts) / 2);
             const skAnchor = getSkillingHandAnchor(pose);
             const mapSkPt = (bx: number, by: number): { x: number; y: number } => ({
               x: skSpriteX + ((facingLeft ? 48 - bx : bx) / 48) * spriteDrawSize,
@@ -8838,8 +9028,114 @@ export class WorldRenderer {
             const pxSz = Math.max(2, Math.round(spriteDrawSize / 32));
 
             ctx.save();
-            if (activeNonFishSkill === 'cooking') {
-              // Sizzling golden aroma steam & grease sparks rising above skillet & campfire
+            if (activeNonFishSkill === 'cooking' && cookSpec) {
+              const dirSign = facingLeft ? -1 : 1;
+              if (cookSpec.stage === 'prep_chop') {
+                // Act 1: Crisp steel cleaver flash + flying diced green herbs, red pepper & silvery fish bits!
+                const isStrike = cookSpec.pose === 'skill_cook_chop_down';
+                const beatP = (now % 170) / 170;
+                const chopX = handPt.x + dirSign * 6;
+                const chopY = handPt.y + (isStrike ? 4 : -2);
+                if (isStrike) {
+                  ctx.fillStyle = '#ffffff';
+                  ctx.globalAlpha = Math.max(0.25, 1 - beatP * 0.9);
+                  ctx.fillRect(Math.round(chopX - 2), Math.round(chopY - 12), 2, 14);
+                  ctx.fillStyle = '#e0f2fe';
+                  ctx.fillRect(Math.round(chopX), Math.round(chopY - 9), 2, 9);
+                }
+                const bits = ['#22c55e', '#ef4444', '#e0f2fe', '#fb923c', '#86efac'];
+                for (let b = 0; b < 5; b++) {
+                  const ang = -Math.PI * 0.85 + (b / 4) * Math.PI * 0.7;
+                  const dist = 3 + beatP * (isStrike ? 18 : 11);
+                  const bx = chopX + Math.cos(ang) * dist;
+                  const by = chopY - 2 + Math.sin(ang) * dist + beatP * beatP * 10;
+                  ctx.globalAlpha = Math.max(0, 1 - beatP * 0.85);
+                  ctx.fillStyle = bits[b % bits.length];
+                  ctx.fillRect(Math.round(bx), Math.round(by), pxSz, pxSz);
+                }
+              } else if (cookSpec.stage === 'oven_fire') {
+                // Act 2: Blazing hearth sparks & ember draft blasting between the brick oven & baker's peel!
+                const peelTipX = handPt.x + dirSign * 14;
+                const peelTipY = handPt.y - 3;
+                const sp = cookSpec.stageProgress;
+                for (let k = 0; k < 6; k++) {
+                  const ep = (now / 360 + k * 0.17) % 1;
+                  const ex = peelTipX + dirSign * (ep * 10) + Math.sin(ep * 8 + k) * 5;
+                  const ey = peelTipY - ep * ts * 0.62;
+                  ctx.globalAlpha = Math.max(0, (1 - ep) * 0.95);
+                  ctx.fillStyle = k % 3 === 0 ? '#fef9c3' : k % 2 === 0 ? '#facc15' : '#f97316';
+                  ctx.fillRect(Math.round(ex), Math.round(ey), k % 2 === 0 ? pxSz + 1 : pxSz, pxSz);
+                }
+                // Warm reflected orange glow across the hero's baker's peel
+                ctx.globalAlpha = 0.25 + 0.15 * Math.sin(sp * Math.PI * 4);
+                ctx.fillStyle = '#fb923c';
+                ctx.beginPath();
+                ctx.arc(peelTipX, peelTipY, ts * 0.36, 0, Math.PI * 2);
+                ctx.fill();
+              } else if (cookSpec.stage === 'flambe_sear') {
+                // Act 3: Dramatic Flambé Flame Plume leaping out of the tossed skillet + savory aroma steam!
+                const panX = handPt.x + dirSign * 10;
+                const panY = handPt.y - 5;
+                const isTossUp = cookSpec.pose === 'skill_cook_b';
+                const plumeH = isTossUp ? ts * 0.52 : ts * 0.26;
+                const sway = Math.round(Math.sin(now / 55) * 3);
+
+                ctx.globalAlpha = isTossUp ? 0.95 : 0.72;
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(Math.round(panX - 6), Math.round(panY - plumeH * 0.65), 12, Math.round(plumeH * 0.7));
+                ctx.fillStyle = '#f97316';
+                ctx.fillRect(Math.round(panX - 4 + sway * 0.5), Math.round(panY - plumeH * 0.88), 9, Math.round(plumeH * 0.8));
+                ctx.fillStyle = '#fde047';
+                ctx.fillRect(Math.round(panX - 2 + sway), Math.round(panY - plumeH), 5, Math.round(plumeH * 0.68));
+                if (isTossUp) {
+                  ctx.fillStyle = '#ffffff';
+                  ctx.fillRect(Math.round(panX - 1 + sway), Math.round(panY - plumeH * 0.55), 3, 4);
+                }
+
+                // Golden spice specks & curling savory steam clouds rising high!
+                for (let s = 0; s < 5; s++) {
+                  const ph = (now / 760 + s * 0.2) % 1;
+                  const sx = panX + Math.sin(ph * 6.5 + s * 2.1) * 7;
+                  const sy = panY - plumeH * 0.5 - ph * ts * 0.62;
+                  ctx.globalAlpha = (1 - ph) * 0.85;
+                  ctx.fillStyle = s % 2 === 0 ? '#fef08a' : '#f5f5f4';
+                  ctx.fillRect(Math.round(sx), Math.round(sy), pxSz, pxSz);
+                }
+              } else {
+                // Act 4: Grand Platter Reveal — orbiting golden 4-point sparkles, aroma ribbons & crisp SERVED! banner!
+                const plateX = (handPt.x + offHandPt.x) * 0.5;
+                const plateY = Math.min(handPt.y, offHandPt.y) - 6;
+                const sp = cookSpec.stageProgress;
+                for (let st = 0; st < 4; st++) {
+                  const ang = now / 280 + (st * Math.PI) / 2;
+                  const rad = ts * (0.28 + Math.sin(sp * Math.PI) * 0.14);
+                  const sx = Math.round(plateX + Math.cos(ang) * rad);
+                  const sy = Math.round(plateY - 4 + Math.sin(ang) * rad * 0.55);
+                  ctx.globalAlpha = 0.72 + 0.28 * Math.sin(now / 90 + st * 1.7);
+                  ctx.fillStyle = st % 2 === 0 ? '#fef08a' : '#ffffff';
+                  ctx.fillRect(sx - 3, sy, 7, 1);
+                  ctx.fillRect(sx, sy - 3, 1, 7);
+                }
+                for (let sm = 0; sm < 3; sm++) {
+                  const ph = (now / 720 + sm * 0.33) % 1;
+                  const sx = plateX + Math.sin(ph * 6 + sm * 2) * 5;
+                  const sy = plateY - 4 - ph * ts * 0.45;
+                  ctx.globalAlpha = (1 - ph) * 0.78;
+                  ctx.fillStyle = '#fef9c3';
+                  ctx.fillRect(Math.round(sx), Math.round(sy), pxSz, pxSz);
+                }
+                ctx.globalAlpha = Math.min(1, Math.sin(sp * Math.PI) * 1.4);
+                ctx.font = '900 10px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                const bannerY = Math.round(plateY - 14 - sp * 10);
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#2a1205';
+                ctx.strokeText('SERVED!', plateX, bannerY);
+                ctx.fillStyle = '#fef08a';
+                ctx.fillText('SERVED!', plateX, bannerY);
+              }
+            } else if (activeNonFishSkill === 'cooking') {
+              // Fallback sizzling aroma steam
               for (let s = 0; s < 4; s++) {
                 const ph = (now / 900 + s * 0.25) % 1;
                 const sx = (handPt.x + targetCx) * 0.5 + Math.sin(ph * 6 + s * 2) * 5;
