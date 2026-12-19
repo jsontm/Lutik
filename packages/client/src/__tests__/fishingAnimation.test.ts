@@ -1,0 +1,299 @@
+import {
+  FISHING_SPOT_TIERS,
+  getFishingToolStyle,
+  getZoneBlueprintById,
+  ITEM_TEMPLATES,
+  rollFishForSpot,
+  type FishingToolStyle,
+  type ZoneMapData
+} from '@lutik/shared';
+import { describe, expect, it } from 'vitest';
+import {
+  getFishingHandAnchor,
+  isFishingPose,
+  type CharacterPose
+} from '../characterSprites';
+import {
+  computeDynamicReelFeel,
+  FISHING_CATCH_OUTRO_MS,
+  FISHING_INTRO_TOTAL_MS,
+  FISHING_TIMING,
+  FISH_SPECIES_PROFILES,
+  getFishingActionButtonLabel,
+  getFishingIntroStatusText,
+  getFishSpeciesProfile,
+  normalizeFishingBiteDelayMs,
+  resolveFishingIntroPhase,
+  resolveFishingOutroPhase
+} from '../fishingAnimation';
+import { getLocalPlaytestSession } from '../localPlaytest';
+import {
+  buildZoneWaterFishEcosystem,
+  stepWaterFishEcosystem
+} from '../waterFishEcosystem';
+
+describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Living Water Schools', () => {
+  it('progresses deterministically through draw_rod, bait, cast_back, cast_fwd, and species-flavored wait nibbles', () => {
+    const biteDelayMs = 4500;
+    const p1 = resolveFishingIntroPhase(120, biteDelayMs, 'raw_perch');
+    expect(p1.phase).toBe('draw_rod');
+    expect(getFishingIntroStatusText(p1.phase, 'rod')).toContain('fishing rod');
+
+    const p2 = resolveFishingIntroPhase(FISHING_TIMING.drawRodMs + 250, biteDelayMs, 'raw_perch');
+    expect(p2.phase).toBe('bait');
+    expect(getFishingIntroStatusText(p2.phase, 'rod')).toContain('bait');
+
+    const p3 = resolveFishingIntroPhase(FISHING_TIMING.drawRodMs + FISHING_TIMING.baitMs + 100, biteDelayMs, 'raw_perch');
+    expect(p3.phase).toBe('cast_back');
+
+    const p4 = resolveFishingIntroPhase(
+      FISHING_TIMING.drawRodMs + FISHING_TIMING.baitMs + FISHING_TIMING.castBackMs + 150,
+      biteDelayMs,
+      'raw_perch'
+    );
+    expect(p4.phase).toBe('cast_fwd');
+    expect(getFishingIntroStatusText(p4.phase, 'rod')).toContain('Casting');
+
+    const waitSpan = biteDelayMs - FISHING_INTRO_TOTAL_MS;
+    // Heavy predator (1 slow deep tug at ~56%) vs quick nibbler (2 taps at ~36% & ~64%)
+    const pikeWait = resolveFishingIntroPhase(FISHING_INTRO_TOTAL_MS + waitSpan * 0.56, biteDelayMs, 'raw_moonfin');
+    expect(pikeWait.phase).toBe('wait');
+    expect(pikeWait.teaseNibble).toBeGreaterThan(0.5);
+    const perchTap1 = resolveFishingIntroPhase(FISHING_INTRO_TOTAL_MS + waitSpan * 0.36, biteDelayMs, 'raw_perch');
+    const perchTap2 = resolveFishingIntroPhase(FISHING_INTRO_TOTAL_MS + waitSpan * 0.64, biteDelayMs, 'raw_perch');
+    expect(perchTap1.teaseNibble).toBeGreaterThan(0.5);
+    expect(perchTap2.teaseNibble).toBeGreaterThan(0.5);
+
+    expect(normalizeFishingBiteDelayMs({ biteDelayMs: 900 })).toBeGreaterThanOrEqual(
+      FISHING_INTRO_TOTAL_MS + 650
+    );
+    expect(normalizeFishingBiteDelayMs({ biteDelayMs: 5200 })).toBe(5200);
+  });
+
+  it('supports all 5 fishing tool styles (net, rod, fly_rod, spear, harpoon) with distinct items, copy, and catch affinity', () => {
+    const toolMap: Array<[string, FishingToolStyle]> = [
+      ['small_cast_net', 'net'],
+      ['wooden_fishing_pole', 'rod'],
+      ['riverwood_rod', 'rod'],
+      ['willow_fly_rod', 'fly_rod'],
+      ['barbed_fishing_spear', 'spear'],
+      ['iron_harpoon', 'harpoon']
+    ];
+    const seenActionLabels = new Set<string>();
+    const seenCastTexts = new Set<string>();
+    for (const [tplId, style] of toolMap) {
+      expect(ITEM_TEMPLATES[tplId]).toBeDefined();
+      expect(ITEM_TEMPLATES[tplId]?.toolKind).toBe('fishing_pole');
+      expect(getFishingToolStyle(tplId)).toBe(style);
+      seenActionLabels.add(getFishingActionButtonLabel(style));
+      seenCastTexts.add(getFishingIntroStatusText('cast_fwd', style));
+    }
+    expect(seenActionLabels.size).toBe(5);
+    expect(seenCastTexts.size).toBe(5);
+
+    // Tool style affinity boosts preferred species rolls (deterministic sweep across 0..1)
+    let netPerchCount = 0;
+    let flyPerchCount = 0;
+    for (let i = 0; i < 100; i++) {
+      const r = (i + 0.5) / 100;
+      if (rollFishForSpot('shallow_fish', 5, 2, () => r, 0, 'net').templateId === 'raw_perch') netPerchCount++;
+      if (rollFishForSpot('shallow_fish', 5, 2, () => r, 0, 'fly_rod').templateId === 'raw_perch') flyPerchCount++;
+    }
+    expect(netPerchCount).toBeGreaterThan(flyPerchCount);
+  });
+
+  it('gives distinct fight styles, rod bends, and breach tendencies per fish species even on the same rod', () => {
+    const perch = getFishSpeciesProfile('raw_perch');
+    const trout = getFishSpeciesProfile('raw_trout');
+    const bass = getFishSpeciesProfile('raw_bass');
+    const carp = getFishSpeciesProfile('raw_golden_carp');
+    const pike = getFishSpeciesProfile('raw_moonfin');
+    const salmon = getFishSpeciesProfile('raw_starlight_salmon');
+
+    const fightStyles = new Set([
+      perch.fightStyle,
+      trout.fightStyle,
+      bass.fightStyle,
+      carp.fightStyle,
+      pike.fightStyle,
+      salmon.fightStyle
+    ]);
+    expect(fightStyles.size).toBe(6);
+
+    // Same rod, different fish -> visibly different rod bend tension & jump profiles!
+    expect(pike.bendMult).toBeGreaterThan(perch.bendMult + 0.5);
+    expect(trout.breachChancePerSec).toBeGreaterThan(perch.breachChancePerSec * 3);
+    expect(carp.lateralSpan).toBeGreaterThan(bass.lateralSpan + 0.4);
+
+    // Every fish in every fishing spot has a dedicated visual/motion profile
+    for (const spot of Object.values(FISHING_SPOT_TIERS)) {
+      for (const c of spot.catches) {
+        expect(FISH_SPECIES_PROFILES[c.templateId]).toBeDefined();
+      }
+    }
+
+    const fastHaul = computeDynamicReelFeel({
+      holding: true,
+      inZone: true,
+      fishSpeedNorm: 0.4,
+      progress: 0.75,
+      difficulty: 0.45,
+      wavePhase: Math.PI / 2,
+      toolStyle: 'rod',
+      fishTemplateId: 'raw_bass'
+    });
+    const steadyFeather = computeDynamicReelFeel({
+      holding: false,
+      inZone: true,
+      fishSpeedNorm: 0.35,
+      progress: 0.4,
+      difficulty: 0.45,
+      wavePhase: 0,
+      toolStyle: 'rod',
+      fishTemplateId: 'raw_perch'
+    });
+    const surgingPull = computeDynamicReelFeel({
+      holding: true,
+      inZone: false,
+      fishSpeedNorm: 0.85,
+      progress: 0.5,
+      difficulty: 0.7,
+      wavePhase: Math.PI / 2,
+      toolStyle: 'harpoon',
+      fishTemplateId: 'raw_moonfin'
+    });
+
+    expect(fastHaul.reelSpeed).toBeGreaterThan(steadyFeather.reelSpeed + 0.4);
+    expect(fastHaul.paceLabel).toBe('Reeling Fast!');
+    expect(steadyFeather.paceLabel).toBe('Reeling Steady');
+    expect(surgingPull.fishSurging).toBe(true);
+    expect(surgingPull.tension).toBeGreaterThan(steadyFeather.tension + 0.3);
+    expect(surgingPull.paceLabel).toBe('Ambush Lunge!');
+  });
+
+  it('runs catch_leap into bag_stow after catching a fish, and handles escaped cleanly', () => {
+    const leap = resolveFishingOutroPhase(200, 'caught');
+    expect(leap.phase).toBe('catch_leap');
+    expect(leap.done).toBe(false);
+
+    const stow = resolveFishingOutroPhase(FISHING_TIMING.catchLeapMs + 250, 'caught');
+    expect(stow.phase).toBe('bag_stow');
+    expect(stow.done).toBe(false);
+
+    const done = resolveFishingOutroPhase(FISHING_CATCH_OUTRO_MS + 10, 'caught');
+    expect(done.phase).toBe('bag_stow');
+    expect(done.done).toBe(true);
+
+    const escMid = resolveFishingOutroPhase(150, 'escaped');
+    expect(escMid.phase).toBe('escaped');
+    expect(escMid.done).toBe(false);
+    expect(resolveFishingOutroPhase(FISHING_TIMING.escapedMs + 5, 'escaped').done).toBe(true);
+  });
+
+  it('populates living water fish schools matching every species in each body of water and keeps all fish off land', () => {
+    // 1. Multi-spot, multi-level Mirrorlake Shores -> ALL 6 species from shallow + cove + deep spots swim in the lake!
+    const mirrorlake = getZoneBlueprintById('mirrorlake')!.map;
+    const lakeEco = buildZoneWaterFishEcosystem(mirrorlake);
+    expect(lakeEco.bodies.length).toBeGreaterThanOrEqual(1);
+    const lakeSpecies = new Set(lakeEco.fish.map((f) => f.speciesId));
+    expect(lakeSpecies).toEqual(
+      new Set([
+        'raw_perch',
+        'raw_trout',
+        'raw_bass',
+        'raw_golden_carp',
+        'raw_moonfin',
+        'raw_starlight_salmon'
+      ])
+    );
+    expect(lakeEco.fish.length).toBeGreaterThanOrEqual(20);
+
+    // Step 60 frames & verify every fish remains strictly in water/under-bridge tiles (never onto grass/dirt!)
+    for (let step = 0; step < 60; step++) {
+      stepWaterFishEcosystem(lakeEco, mirrorlake, 0.05, 1000 + step * 50, {
+        x: 15.5,
+        y: 8.5,
+        mode: step % 2 === 0 ? 'attract' : 'scatter'
+      });
+    }
+    for (const f of lakeEco.fish) {
+      const tile = mirrorlake.tiles[Math.floor(f.y)]?.[Math.floor(f.x)];
+      expect(tile === 'water' || tile === 'bridge').toBe(true);
+    }
+
+    // 2. Single-spot Valenhold Village Pond -> ONLY shallow_fish species (raw_perch & raw_trout), never deep lake species!
+    const valenhold = getZoneBlueprintById('valenhold')!.map;
+    const pondEco = buildZoneWaterFishEcosystem(valenhold);
+    const pondSpecies = new Set(pondEco.fish.map((f) => f.speciesId));
+    expect(pondSpecies).toEqual(new Set(['raw_perch', 'raw_trout']));
+    expect(pondSpecies.has('raw_moonfin')).toBe(false);
+
+    // 3. Isolated synthetic pond with no fishing spots -> 0 fish; with caldera_fish -> ONLY caldera species!
+    const syntheticMap: ZoneMapData = {
+      id: 'test_pond',
+      name: 'Test Pond',
+      subtitle: 'Test',
+      width: 10,
+      height: 10,
+      isSafeZone: true,
+      spawnX: 1,
+      spawnY: 1,
+      tiles: Array.from({ length: 10 }, (_, y) =>
+        Array.from({ length: 10 }, (_, x) => (x >= 3 && x <= 6 && y >= 3 && y <= 6 ? 'water' : 'grass'))
+      ),
+      npcs: [],
+      portals: [],
+      resourceNodes: [
+        {
+          id: 'test_caldera_spot',
+          kind: 'fishing_spot',
+          tierId: 'caldera_fish',
+          name: 'Thermal Vent',
+          x: 4,
+          y: 4,
+          reqLevel: 9,
+          hp: 1,
+          maxHp: 1,
+          depletedUntil: 0,
+          respawnMs: 0
+        }
+      ]
+    };
+    const synthEco = buildZoneWaterFishEcosystem(syntheticMap);
+    expect(new Set(synthEco.fish.map((f) => f.speciesId))).toEqual(
+      new Set(['raw_starlight_salmon', 'raw_cinderfish'])
+    );
+  });
+
+  it('defines pixel-aligned hand & satchel anchors for every fishing pose and hydrates LakeAngler with all 5 tool styles', () => {
+    const fishingPoses: CharacterPose[] = [
+      'fish_draw_rod',
+      'fish_bait',
+      'fish_cast_back',
+      'fish_cast_fwd',
+      'fish_wait',
+      'fish_reel_a',
+      'fish_reel_b',
+      'fish_reel_brace',
+      'fish_catch_hold',
+      'fish_bag_stow'
+    ];
+    for (const p of fishingPoses) {
+      expect(isFishingPose(p)).toBe(true);
+      const a = getFishingHandAnchor(p);
+      expect(Number.isFinite(a.rodHx) && Number.isFinite(a.rodHy)).toBe(true);
+      expect(Number.isFinite(a.offHx) && Number.isFinite(a.offHy)).toBe(true);
+      expect(Number.isFinite(a.bagX) && Number.isFinite(a.bagY)).toBe(true);
+    }
+    expect(isFishingPose('idle')).toBe(false);
+    expect(getFishingHandAnchor('fish_reel_a').offHy).toBeLessThan(getFishingHandAnchor('fish_reel_b').offHy);
+
+    const session = getLocalPlaytestSession();
+    expect(session.characters.length).toBe(12);
+    const angler = session.characters.find((c) => c.name === 'LakeAngler');
+    expect(angler).toBeDefined();
+    expect(angler?.slotIndex).toBe(11);
+    expect(angler?.zoneId).toBe('mirrorlake');
+    expect(angler?.equipped?.weapon).toBe('riverwood_rod');
+  });
+});

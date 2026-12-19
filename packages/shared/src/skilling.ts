@@ -1,4 +1,4 @@
-import type { ItemInstance, PlayerState, Rarity, ToolKind } from './types.js';
+import type { FishingToolStyle, ItemInstance, PlayerState, Rarity, ToolKind } from './types.js';
 import { ITEM_TEMPLATES } from './items.js';
 
 export interface FishCatchDef {
@@ -8,6 +8,8 @@ export interface FishCatchDef {
   weight: number;
   difficulty: number; // 0.25 (easy) .. 0.90 (challenging)
   rarity: Rarity;
+  /** Fishing tool styles that excel at catching this fish (grants wider zone & catch affinity). */
+  preferredTools?: FishingToolStyle[];
 }
 
 export interface FishingSpotTierDef {
@@ -43,8 +45,24 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
     name: 'Shallow Pool',
     reqLevel: 1,
     catches: [
-      { templateId: 'raw_perch', reqLevel: 1, xp: 22, weight: 68, difficulty: 0.28, rarity: 'common' },
-      { templateId: 'raw_trout', reqLevel: 2, xp: 34, weight: 32, difficulty: 0.40, rarity: 'common' }
+      {
+        templateId: 'raw_perch',
+        reqLevel: 1,
+        xp: 22,
+        weight: 68,
+        difficulty: 0.28,
+        rarity: 'common',
+        preferredTools: ['net', 'rod']
+      },
+      {
+        templateId: 'raw_trout',
+        reqLevel: 2,
+        xp: 34,
+        weight: 32,
+        difficulty: 0.40,
+        rarity: 'common',
+        preferredTools: ['fly_rod', 'rod', 'net']
+      }
     ]
   },
   cove_fish: {
@@ -52,9 +70,33 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
     name: 'Lilypad Cove',
     reqLevel: 3,
     catches: [
-      { templateId: 'raw_trout', reqLevel: 2, xp: 34, weight: 34, difficulty: 0.40, rarity: 'common' },
-      { templateId: 'raw_bass', reqLevel: 3, xp: 52, weight: 42, difficulty: 0.52, rarity: 'uncommon' },
-      { templateId: 'raw_golden_carp', reqLevel: 4, xp: 74, weight: 24, difficulty: 0.64, rarity: 'uncommon' }
+      {
+        templateId: 'raw_trout',
+        reqLevel: 2,
+        xp: 34,
+        weight: 34,
+        difficulty: 0.40,
+        rarity: 'common',
+        preferredTools: ['fly_rod', 'rod']
+      },
+      {
+        templateId: 'raw_bass',
+        reqLevel: 3,
+        xp: 52,
+        weight: 42,
+        difficulty: 0.52,
+        rarity: 'uncommon',
+        preferredTools: ['rod', 'spear']
+      },
+      {
+        templateId: 'raw_golden_carp',
+        reqLevel: 4,
+        xp: 74,
+        weight: 24,
+        difficulty: 0.64,
+        rarity: 'uncommon',
+        preferredTools: ['rod', 'fly_rod']
+      }
     ]
   },
   deep_fish: {
@@ -62,9 +104,33 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
     name: 'Deep Pier Dropoff',
     reqLevel: 5,
     catches: [
-      { templateId: 'raw_golden_carp', reqLevel: 4, xp: 74, weight: 30, difficulty: 0.64, rarity: 'uncommon' },
-      { templateId: 'raw_moonfin', reqLevel: 5, xp: 98, weight: 46, difficulty: 0.76, rarity: 'rare' },
-      { templateId: 'raw_starlight_salmon', reqLevel: 7, xp: 140, weight: 24, difficulty: 0.88, rarity: 'epic' }
+      {
+        templateId: 'raw_golden_carp',
+        reqLevel: 4,
+        xp: 74,
+        weight: 30,
+        difficulty: 0.64,
+        rarity: 'uncommon',
+        preferredTools: ['rod', 'fly_rod']
+      },
+      {
+        templateId: 'raw_moonfin',
+        reqLevel: 5,
+        xp: 98,
+        weight: 46,
+        difficulty: 0.76,
+        rarity: 'rare',
+        preferredTools: ['spear', 'harpoon', 'rod']
+      },
+      {
+        templateId: 'raw_starlight_salmon',
+        reqLevel: 7,
+        xp: 140,
+        weight: 24,
+        difficulty: 0.88,
+        rarity: 'epic',
+        preferredTools: ['harpoon', 'fly_rod', 'rod']
+      }
     ]
   },
   oasis_fish: {
@@ -72,9 +138,33 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
     name: 'Mirage Oasis Pool',
     reqLevel: 5,
     catches: [
-      { templateId: 'raw_golden_carp', reqLevel: 4, xp: 78, weight: 28, difficulty: 0.62, rarity: 'uncommon' },
-      { templateId: 'raw_oasis_koi', reqLevel: 5, xp: 118, weight: 50, difficulty: 0.78, rarity: 'rare' },
-      { templateId: 'raw_starlight_salmon', reqLevel: 7, xp: 150, weight: 22, difficulty: 0.88, rarity: 'epic' }
+      {
+        templateId: 'raw_golden_carp',
+        reqLevel: 4,
+        xp: 78,
+        weight: 28,
+        difficulty: 0.62,
+        rarity: 'uncommon',
+        preferredTools: ['rod', 'fly_rod']
+      },
+      {
+        templateId: 'raw_oasis_koi',
+        reqLevel: 5,
+        xp: 118,
+        weight: 50,
+        difficulty: 0.78,
+        rarity: 'rare',
+        preferredTools: ['fly_rod', 'net', 'spear']
+      },
+      {
+        templateId: 'raw_starlight_salmon',
+        reqLevel: 7,
+        xp: 150,
+        weight: 22,
+        difficulty: 0.88,
+        rarity: 'epic',
+        preferredTools: ['harpoon', 'fly_rod', 'rod']
+      }
     ]
   },
   caldera_fish: {
@@ -82,8 +172,24 @@ export const FISHING_SPOT_TIERS: Record<string, FishingSpotTierDef> = {
     name: 'Caldera Thermal Vent',
     reqLevel: 9,
     catches: [
-      { templateId: 'raw_starlight_salmon', reqLevel: 7, xp: 160, weight: 32, difficulty: 0.86, rarity: 'epic' },
-      { templateId: 'raw_cinderfish', reqLevel: 9, xp: 245, weight: 68, difficulty: 0.92, rarity: 'epic' }
+      {
+        templateId: 'raw_starlight_salmon',
+        reqLevel: 7,
+        xp: 160,
+        weight: 32,
+        difficulty: 0.86,
+        rarity: 'epic',
+        preferredTools: ['harpoon', 'fly_rod']
+      },
+      {
+        templateId: 'raw_cinderfish',
+        reqLevel: 9,
+        xp: 245,
+        weight: 68,
+        difficulty: 0.92,
+        rarity: 'epic',
+        preferredTools: ['harpoon', 'spear']
+      }
     ]
   }
 };
@@ -1071,9 +1177,13 @@ export const RUNECRAFTING_RECIPES: RunecraftingRecipeDef[] = [
 ];
 
 export const SKILLING_VENDOR_STOCK: Array<{ templateId: string; price: number }> = [
+  { templateId: 'small_cast_net', price: 35 },
   { templateId: 'wooden_fishing_pole', price: 30 },
   { templateId: 'riverwood_rod', price: 180 },
+  { templateId: 'willow_fly_rod', price: 165 },
+  { templateId: 'barbed_fishing_spear', price: 240 },
   { templateId: 'starlight_rod', price: 450 },
+  { templateId: 'iron_harpoon', price: 420 },
   { templateId: 'starlight_fishing_rod', price: 950 },
   { templateId: 'obsidian_rod', price: 2400 },
   { templateId: 'iron_hatchet', price: 30 },
@@ -1120,6 +1230,17 @@ export const TOOL_SKILL_MAP: Record<ToolKind, 'fishing' | 'woodcutting' | 'minin
   axe: 'woodcutting',
   pickaxe: 'mining'
 };
+
+export function getFishingToolStyle(templateId?: string | null): FishingToolStyle {
+  if (!templateId) return 'rod';
+  const tpl = ITEM_TEMPLATES[templateId];
+  if (tpl?.fishingToolStyle) return tpl.fishingToolStyle;
+  if (templateId.includes('net')) return 'net';
+  if (templateId.includes('fly')) return 'fly_rod';
+  if (templateId.includes('spear')) return 'spear';
+  if (templateId.includes('harpoon')) return 'harpoon';
+  return 'rod';
+}
 
 export function getEquippedSkillingTool(
   player: Pick<PlayerState, 'equipment'>
@@ -1171,18 +1292,23 @@ export function rollFishForSpot(
   fishingLevel: number,
   poleTier: number,
   rng: () => number = Math.random,
-  extraLuckBonus = 0
+  extraLuckBonus = 0,
+  toolStyle?: FishingToolStyle
 ): FishCatchDef {
   const spot = FISHING_SPOT_TIERS[spotTierId] ?? FISHING_SPOT_TIERS.shallow_fish;
   const eligible = spot.catches.filter((c) => fishingLevel >= c.reqLevel);
   const pool = eligible.length > 0 ? eligible : [spot.catches[0]];
 
-  // Higher fishing pole tier, fishing level, and Mirrorlake Diary boost rarer fish weights
+  // Higher fishing tool tier, fishing level, Mirrorlake Diary, and preferred tool style boost matching fish weights
   const luckBonus = (poleTier - 1) * 0.25 + Math.max(0, fishingLevel - spot.reqLevel) * 0.05 + extraLuckBonus;
-  const weighted = pool.map((c, idx) => ({
-    catchDef: c,
-    weight: idx === 0 ? c.weight : c.weight * (1 + luckBonus * (idx + 0.5))
-  }));
+  const weighted = pool.map((c, idx) => {
+    const baseWeight = idx === 0 ? c.weight : c.weight * (1 + luckBonus * (idx + 0.5));
+    const styleMult = toolStyle && c.preferredTools?.includes(toolStyle) ? 1.75 : 1;
+    return {
+      catchDef: c,
+      weight: baseWeight * styleMult
+    };
+  });
   const total = weighted.reduce((sum, w) => sum + w.weight, 0);
   let roll = rng() * total;
   for (const entry of weighted) {

@@ -37,6 +37,12 @@ import type {
 
 export interface DerivedCombatStats {
   maxHp: number;
+  hpBreakdown: {
+    base: number;
+    gear: number;
+    stats: number;
+    skills: number;
+  };
   maxMp: number;
   attackPower: number;
   magicPower: number;
@@ -187,9 +193,20 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const totalCdr = Math.min(0.45, talents.cooldownReduction + setBonus.cooldownReduction);
   const cooldownMultiplier = Number((1 - totalCdr).toFixed(2));
 
-    const petPerk = getActivePetPerk(player);
+  const hpGear = Math.round(bonusHp);
+  const hpStats = Math.round(apHp);
+  const hpSkills = Math.round(talents.maxHpFlat);
+  const hpBase = Math.max(1, maxHp - hpGear - hpStats - hpSkills);
+
+  const petPerk = getActivePetPerk(player);
   return {
     maxHp,
+    hpBreakdown: {
+      base: hpBase,
+      gear: hpGear,
+      stats: hpStats,
+      skills: hpSkills
+    },
     maxMp,
     attackPower,
     magicPower,
@@ -218,7 +235,12 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
 
 export function getPlayerMoveSpeedMultiplier(
   player: Pick<PlayerState, 'buffs'> &
-    Partial<Pick<PlayerState, 'classId' | 'skillRanks' | 'subClass' | 'equipment' | 'activeMountId' | 'activePetId'>>,
+    Partial<
+      Pick<
+        PlayerState,
+        'classId' | 'skillRanks' | 'subClass' | 'equipment' | 'activeMountId' | 'activePetId' | 'combatFeel' | 'combatAction'
+      >
+    >,
   nowMs = Date.now()
 ): number {
   let bonus = 0;
@@ -248,7 +270,12 @@ export function getPlayerMoveSpeedMultiplier(
       bonus += mount.speedBonus;
     }
   }
-  return 1 + Math.min(0.75, Math.max(-0.45, bonus));
+  const baseMult = 1 + Math.min(0.9, Math.max(-0.45, bonus));
+  if (player.combatFeel?.mode === 'weighty' && player.combatAction && nowMs < player.combatAction.endsAt) {
+    const actionMult = Math.max(0, Math.min(1, player.combatAction.moveSpeedMult));
+    return baseMult * actionMult;
+  }
+  return baseMult;
 }
 
 export function getPlayerXpMultiplier(

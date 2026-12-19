@@ -10,6 +10,7 @@ export * from './diaries.js';
 export * from './guilds.js';
 export * from './monsters.js';
 export * from './combat.js';
+export * from './combatFeel.js';
 export * from './pq.js';
 export * from './dungeonGen.js';
 export * from './zoneMetadata.js';

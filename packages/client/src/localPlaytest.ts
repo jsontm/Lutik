@@ -1,0 +1,912 @@
+import {
+  computePlayerStats,
+  createItemInstance,
+  createNewPlayer,
+  GameWorld,
+  generateId,
+  getTotalEarnedAp,
+  getTotalEarnedSp,
+  getTotalSpentAp,
+  getTotalSpentSp,
+  getZoneBlueprintById,
+  ITEM_TEMPLATES,
+  MOUNT_LIST,
+  normalizeActionBars,
+  normalizeLoadedPlayer,
+  OVERWORLD_BLUEPRINTS,
+  PET_LIST,
+  QUEST_DEFINITIONS,
+  skillXpForNext,
+  xpForNextLevel,
+  type CharacterSlotSummary,
+  type CharacterStore,
+  type ClassId,
+  type EquipSlot,
+  type ItemInstance,
+  type JobTier,
+  type PlayerState,
+  type Rarity,
+  type SkillKey,
+  type SubClassId
+} from '@lutik/shared';
+import type { ActiveAccountSession } from './accountClient';
+import type { LocalNetworkTransport } from './network';
+
+const PLAYTEST_ACCOUNT_ID = 'playtest_slice1_account';
+const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v9';
+const PLAYTEST_MAX_CHARACTER_SLOTS = 12;
+
+interface PlaytestRosterEntry {
+  slotIndex: number;
+  state: PlayerState;
+  updatedAt: number;
+}
+
+function makeItem(templateId: string, quantity = 1, rarity?: Rarity): ItemInstance {
+  const resolvedRarity = rarity ?? ITEM_TEMPLATES[templateId]?.defaultRarity ?? 'common';
+  return createItemInstance(templateId, { id: generateId(), rarity: resolvedRarity, quantity });
+}
+
+const ENDGAME_UNLOCK_QUEST_IDS = [
+  'quest_line_and_lure',
+  'quest_woodsmans_edge',
+  'quest_pick_and_spark',
+  'quest_starlight_cove'
+] as const;
+
+const MIDGAME_DISCOVERED_ZONES = [
+  'valenhold',
+  'meadows',
+  'briarwood_thicket',
+  'ruins',
+  'sunken_catacombs',
+  'ashen_citadel',
+  'sunscorched_dunes',
+  'mirrorlake',
+  'whisperwood',
+  'ironpeak'
+] as const;
+
+function buildShowcaseHero(config: {
+  id: string;
+  slotIndex: number;
+  name: string;
+  classId: ClassId;
+  level: number;
+  jobTier: JobTier;
+  subClass?: SubClassId | null;
+  basicAttackId: string;
+  equipment: Partial<Record<EquipSlot, string>>;
+  extraInventory?: Array<{ templateId: string; quantity?: number }>;
+  actionBars: string[][];
+  skillRanks?: Record<string, number>;
+  lifeSkillLevels?: Partial<Record<SkillKey, number>>;
+  zoneId?: string;
+  x?: number;
+  y?: number;
+  dir?: 'up' | 'down' | 'left' | 'right';
+}): PlaytestRosterEntry {
+  const player = createNewPlayer(config.name, config.classId, { skipTutorial: true });
+  player.id = config.id;
+  player.accountId = PLAYTEST_ACCOUNT_ID;
+  player.level = config.level;
+  player.xp = 0;
+  player.xpToNext = xpForNextLevel(config.level);
+  player.jobTier = config.subClass ? 2 : config.jobTier;
+  player.subClass = config.subClass ?? null;
+  player.basicAttackId = config.basicAttackId;
+  player.zoneId = config.zoneId ?? 'valenhold';
+  // Default spawn: Valenhold's SW Sparring Yard (2 tiles east of both Training Golems at x=12, y=17 & y=19)
+  player.x = config.x ?? 15;
+  player.y = config.y ?? 18;
+  player.dir = config.dir ?? 'left';
+  player.aimX = player.dir === 'right' ? 1 : player.dir === 'left' ? -1 : 0;
+  player.aimY = player.dir === 'down' ? 1 : player.dir === 'up' ? -1 : 0;
+  player.gold = config.level >= 35 ? 50000 : config.level >= 15 ? 3500 : 1000;
+
+  // Allocate authentic class-matched core stats for each showcase tier
+  if (config.level >= 35) {
+    // Full Lv.35 allocation (170 AP spent above base 4/4/4/4; Stat Reset Scrolls included in bag)
+    if (config.classId === 'knight') {
+      player.baseStats = { str: 84, int: 8, dex: 24, vit: 70 };
+    } else if (config.classId === 'ranger') {
+      player.baseStats = { str: 20, int: 8, dex: 98, vit: 60 };
+    } else {
+      player.baseStats = { str: 8, int: 102, dex: 20, vit: 56 };
+    }
+  } else if (config.level >= 20) {
+    if (config.classId === 'knight') {
+      player.baseStats = { str: 28, int: 6, dex: 12, vit: 26 };
+    } else if (config.classId === 'ranger') {
+      player.baseStats = { str: 10, int: 6, dex: 34, vit: 20 };
+    } else {
+      player.baseStats = { str: 6, int: 36, dex: 10, vit: 18 };
+    }
+  } else if (config.level >= 15) {
+    // Authentic Lv.15 1st Job allocation (70 AP spent above base 4/4/4/4)
+    if (config.classId === 'knight') {
+      player.baseStats = { str: 36, int: 5, dex: 13, vit: 32 };
+    } else if (config.classId === 'ranger') {
+      player.baseStats = { str: 10, int: 5, dex: 44, vit: 27 };
+    } else {
+      player.baseStats = { str: 4, int: 46, dex: 10, vit: 26 };
+    }
+  } else if (config.level >= 10) {
+    player.baseStats = { str: 14, int: 5, dex: 10, vit: 16 };
+  } else if (config.level >= 4) {
+    // Lv.4 Meadow Squire: balanced for Slimes & Wild Boars
+    if (config.classId === 'ranger') {
+      player.baseStats = { str: 5, int: 4, dex: 11, vit: 9 };
+    } else if (config.classId === 'wizard') {
+      player.baseStats = { str: 4, int: 12, dex: 6, vit: 7 };
+    } else {
+      player.baseStats = { str: 9, int: 4, dex: 7, vit: 9 };
+    }
+  } else {
+    // Lv.2 Even-Level Starter: honest back-and-forth trading duel against Lv.1 Emerald Slimes!
+    if (config.classId === 'ranger') {
+      player.baseStats = { str: 4, int: 4, dex: 8, vit: 6 };
+    } else if (config.classId === 'wizard') {
+      player.baseStats = { str: 4, int: 8, dex: 5, vit: 5 };
+    } else {
+      player.baseStats = { str: 6, int: 4, dex: 6, vit: 6 };
+    }
+  }
+
+  player.equipment = {};
+  for (const [slot, templateId] of Object.entries(config.equipment) as Array<[EquipSlot, string | undefined]>) {
+    if (templateId) {
+      player.equipment[slot] = makeItem(templateId);
+    }
+  }
+
+  player.skillRanks = { ...(config.skillRanks ?? {}) };
+  player.unspentAp = Math.max(0, getTotalEarnedAp(player.level) - getTotalSpentAp(player));
+  player.unspentSp = Math.max(0, getTotalEarnedSp(player.level, player.jobTier) - getTotalSpentSp(player));
+  player.actionBars = config.actionBars.map((bar) => [...bar]);
+  player.activeActionBar = 0;
+  normalizeActionBars(player);
+
+  if (config.level >= 35) {
+    // Unlock all overworld zones, skilling tiers, mounts, pets, and Rift tiers so testers can jump anywhere
+    player.discoveredZones = Object.keys(OVERWORLD_BLUEPRINTS);
+    player.highestRiftTier = 5;
+    player.ownedMounts = MOUNT_LIST.map((m) => m.id);
+    player.ownedPets = PET_LIST.map((p) => p.id);
+    player.quests = player.quests ?? {};
+    for (const qid of ENDGAME_UNLOCK_QUEST_IDS) {
+      const def = QUEST_DEFINITIONS[qid];
+      if (def) {
+        player.quests[qid] = { status: 'completed', stage: def.stages.length, completedAt: Date.now() };
+      }
+    }
+    for (const skillKey of Object.keys(player.skills) as SkillKey[]) {
+      const targetLevel =
+        skillKey === 'melee' || skillKey === 'magic' || skillKey === 'distance' || skillKey === 'defense' ? 35 : 12;
+      player.skills[skillKey] = {
+        level: targetLevel,
+        xp: 0,
+        xpToNext: skillXpForNext(targetLevel)
+      };
+    }
+
+    // Stock full endgame sandbox kit: Supreme potions, subclass/AP/SP respec scrolls, upgrade mats & obsidian tools
+    player.inventory = [
+      makeItem('supreme_health_potion', 30),
+      makeItem('supreme_mana_potion', 30),
+      makeItem('subclass_respec_scroll', 5),
+      makeItem('sp_reset_scroll', 5),
+      makeItem('ap_reset_scroll', 5),
+      makeItem('town_return_scroll', 10),
+      makeItem('starlight_stone', 20),
+      makeItem('safe_charm', 10),
+      makeItem('scroll_10_legend', 3),
+      makeItem('obsidian_rod', 1),
+      makeItem('obsidian_axe', 1),
+      makeItem('obsidian_pickaxe', 1),
+      ...(config.extraInventory ?? []).map((entry) => makeItem(entry.templateId, entry.quantity ?? 1))
+    ];
+  } else if (config.level >= 15) {
+    // Authentic Lv.15 1st-Job progression kit: unlocked mid-game zones, matching combat skills, & starter mount available
+    player.discoveredZones = [...MIDGAME_DISCOVERED_ZONES];
+    player.ownedMounts = ['meadow_pony'];
+    for (const skillKey of ['melee', 'magic', 'distance', 'defense'] as SkillKey[]) {
+      const isPrimary =
+        (config.classId === 'knight' && skillKey === 'melee') ||
+        (config.classId === 'ranger' && skillKey === 'distance') ||
+        (config.classId === 'wizard' && skillKey === 'magic') ||
+        skillKey === 'defense';
+      const targetLevel = isPrimary ? config.level : 5;
+      player.skills[skillKey] = {
+        level: targetLevel,
+        xp: 0,
+        xpToNext: skillXpForNext(targetLevel)
+      };
+    }
+    player.inventory = [
+      makeItem('health_potion', 25),
+      makeItem('mana_potion', 25),
+      makeItem('town_return_scroll', 5),
+      makeItem('sp_reset_scroll', 2),
+      makeItem('ap_reset_scroll', 2),
+      makeItem('riverwood_rod', 1),
+      ...(config.extraInventory ?? []).map((entry) => makeItem(entry.templateId, entry.quantity ?? 1))
+    ];
+  } else {
+    // Stock plenty of potions + a starter fishing pole so testers can experiment freely in Valenhold, Meadows, or Mirrorlake
+    player.inventory = [
+      makeItem('health_potion', 20),
+      makeItem('mana_potion', 20),
+      makeItem('wooden_fishing_pole', 1),
+      ...(config.extraInventory ?? []).map((entry) => makeItem(entry.templateId, entry.quantity ?? 1))
+    ];
+  }
+
+  if (config.lifeSkillLevels) {
+    for (const [k, lvl] of Object.entries(config.lifeSkillLevels) as Array<[SkillKey, number | undefined]>) {
+      if (typeof lvl === 'number' && lvl > 0) {
+        player.skills[k] = {
+          level: lvl,
+          xp: 0,
+          xpToNext: skillXpForNext(lvl)
+        };
+      }
+    }
+    const discovered = (player.discoveredZones ??= []);
+    if (!discovered.includes('mirrorlake')) {
+      discovered.push('mirrorlake');
+    }
+  }
+
+  const stats = computePlayerStats(player);
+  player.maxHp = stats.maxHp;
+  player.hp = stats.maxHp;
+  player.maxMp = stats.maxMp;
+  player.mp = stats.maxMp;
+
+  return {
+    slotIndex: config.slotIndex,
+    state: player,
+    updatedAt: Date.now()
+  };
+}
+
+function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
+  return [
+    // === TIER 1: EARLY MEADOW STARTERS (Lv.2–4 • Whispering Meadows) ===
+    buildShowcaseHero({
+      id: 'pt_meadow_rookie',
+      slotIndex: 0,
+      name: 'MeadowRookie',
+      classId: 'knight',
+      level: 2,
+      jobTier: 0,
+      basicAttackId: 'basic_knight_stick',
+      zoneId: 'meadows',
+      x: 3,
+      y: 9,
+      dir: 'right',
+      equipment: {
+        weapon: 'wooden_stick',
+        armor: 'squire_hauberk'
+      },
+      actionBars: [
+        ['beginner_quick_patch', 'beginner_pebble_toss', ''],
+        ['', '', '']
+      ]
+    }),
+    buildShowcaseHero({
+      id: 'pt_meadow_archer',
+      slotIndex: 1,
+      name: 'MeadowArcher',
+      classId: 'ranger',
+      level: 2,
+      jobTier: 0,
+      basicAttackId: 'basic_ranger_slingshot',
+      zoneId: 'meadows',
+      x: 3,
+      y: 9,
+      dir: 'right',
+      equipment: {
+        weapon: 'slingshot',
+        armor: 'scout_jerkin'
+      },
+      actionBars: [
+        ['beginner_quick_patch', 'beginner_pebble_toss', ''],
+        ['', '', '']
+      ]
+    }),
+    buildShowcaseHero({
+      id: 'pt_meadow_spark',
+      slotIndex: 2,
+      name: 'MeadowSpark',
+      classId: 'wizard',
+      level: 2,
+      jobTier: 0,
+      basicAttackId: 'basic_wizard_wand',
+      zoneId: 'meadows',
+      x: 3,
+      y: 9,
+      dir: 'right',
+      equipment: {
+        weapon: 'toy_wand',
+        armor: 'initiate_robe'
+      },
+      actionBars: [
+        ['beginner_quick_patch', 'beginner_pebble_toss', ''],
+        ['', '', '']
+      ]
+    }),
+    buildShowcaseHero({
+      id: 'pt_bonk_squire',
+      slotIndex: 3,
+      name: 'BonkSquire',
+      classId: 'knight',
+      level: 4,
+      jobTier: 0,
+      basicAttackId: 'basic_knight_stick',
+      zoneId: 'meadows',
+      x: 3,
+      y: 9,
+      dir: 'right',
+      equipment: {
+        weapon: 'gnarled_oak_branch',
+        offhand: 'pot_lid_buckler',
+        armor: 'squire_hauberk'
+      },
+      skillRanks: {
+        bg_bash_mastery: 1,
+        bg_mut_bash_crushing: 1
+      },
+      actionBars: [
+        ['beginner_wild_swing', 'beginner_quick_patch', 'beginner_pebble_toss'],
+        ['', '', '']
+      ]
+    }),
+
+    // === TIER 2: MID-GAME 1ST JOB HEROES (Lv.15 • Sunscorched Dunes) ===
+    buildShowcaseHero({
+      id: 'pt_vanguard_knight',
+      slotIndex: 4,
+      name: 'VanguardKnight',
+      classId: 'knight',
+      level: 15,
+      jobTier: 1,
+      basicAttackId: 'basic_knight_blade',
+      zoneId: 'sunscorched_dunes',
+      x: 3,
+      y: 9,
+      dir: 'right',
+      equipment: {
+        weapon: 'scorpion_fang_blade',
+        offhand: 'sunforged_bulwark',
+        armor: 'warden_plate',
+        helm: 'vanguard_helm',
+        gloves: 'vanguard_gauntlets',
+        boots: 'vanguard_greaves',
+        cape: 'vanguard_cloak',
+        ring: 'signet_of_lutik',
+        amulet: 'desert_nomad_amulet'
+      },
+      actionBars: [
+        ['knight_radiant_cleave', 'knight_aegis_strike', 'knight_shield_block'],
+        ['knight_sanctuary_mend', 'knight_mystic_taunt', 'knight_lance_flurry'],
+        ['knight_crushing_breaker', 'beginner_wild_swing', 'beginner_quick_patch']
+      ]
+    }),
+    buildShowcaseHero({
+      id: 'pt_dune_bowman',
+      slotIndex: 5,
+      name: 'DuneBowman',
+      classId: 'ranger',
+      level: 15,
+      jobTier: 1,
+      basicAttackId: 'basic_ranger_arrow',
+      zoneId: 'sunscorched_dunes',
+      x: 3,
+      y: 9,
+      dir: 'right',
+      equipment: {
+        weapon: 'dune_recurve',
+        offhand: 'gale_quiver',
+        armor: 'scout_jerkin',
+        gloves: 'vanguard_gauntlets',
+        boots: 'vanguard_greaves',
+        cape: 'vanguard_cloak',
+        ring: 'signet_of_lutik',
+        amulet: 'desert_nomad_amulet'
+      },
+      actionBars: [
+        ['ranger_piercing_shot', 'ranger_volley', 'ranger_natures_mend'],
+        ['beginner_quick_patch', 'beginner_pebble_toss', '']
+      ]
+    }),
+    buildShowcaseHero({
+      id: 'pt_solaris_mage',
+      slotIndex: 6,
+      name: 'SolarisMage',
+      classId: 'wizard',
+      level: 15,
+      jobTier: 1,
+      basicAttackId: 'basic_wizard_firebolt',
+      zoneId: 'sunscorched_dunes',
+      x: 3,
+      y: 9,
+      dir: 'right',
+      equipment: {
+        weapon: 'solaris_rod',
+        offhand: 'runic_grimoire',
+        armor: 'initiate_robe',
+        gloves: 'vanguard_gauntlets',
+        boots: 'vanguard_greaves',
+        cape: 'vanguard_cloak',
+        ring: 'signet_of_lutik',
+        amulet: 'desert_nomad_amulet'
+      },
+      actionBars: [
+        ['wizard_arcane_bolt', 'wizard_frost_nova', 'wizard_mana_barrier'],
+        ['beginner_quick_patch', 'beginner_pebble_toss', '']
+      ]
+    }),
+
+    // === TIER 3: ENDGAME 2ND JOB SHOWCASE (Lv.35 • Valenhold Haven) ===
+    buildShowcaseHero({
+      id: 'pt_sir_knight',
+      slotIndex: 7,
+      name: 'SirKnight',
+      classId: 'knight',
+      level: 35,
+      jobTier: 2,
+      subClass: 'paladin',
+      basicAttackId: 'basic_paladin_smite',
+      equipment: {
+        weapon: 'caldera_sunblade',
+        offhand: 'caldera_bulwark',
+        armor: 'caldera_obsidian_plate',
+        helm: 'caldera_obsidian_helm',
+        gloves: 'caldera_cinder_gauntlets',
+        boots: 'caldera_magma_greaves',
+        cape: 'caldera_ash_mantle',
+        ring: 'caldera_magma_band',
+        amulet: 'caldera_heart_amulet'
+      },
+      extraInventory: [
+        { templateId: 'dawnbreaker_hammer' },
+        { templateId: 'bloodreaver_greataxe' }
+      ],
+      actionBars: [
+        ['knight_radiant_cleave', 'paladin_holy_smite', 'knight_shield_block'],
+        ['paladin_divine_aegis', 'paladin_aegis_consecration', 'knight_circle_of_protection'],
+        ['knight_aegis_strike', 'knight_war_cry', 'knight_mystic_taunt'],
+        ['knight_sanctuary_mend', 'beginner_wild_swing', '']
+      ]
+    }),
+    buildShowcaseHero({
+      id: 'pt_blood_reaver',
+      slotIndex: 8,
+      name: 'BloodReaver',
+      classId: 'knight',
+      level: 35,
+      jobTier: 2,
+      subClass: 'berserker',
+      basicAttackId: 'basic_berserker_cleave',
+      equipment: {
+        weapon: 'bloodreaver_greataxe',
+        armor: 'caldera_obsidian_plate',
+        helm: 'caldera_obsidian_helm',
+        gloves: 'caldera_cinder_gauntlets',
+        boots: 'caldera_magma_greaves',
+        cape: 'caldera_ash_mantle',
+        ring: 'caldera_magma_band',
+        amulet: 'caldera_heart_amulet'
+      },
+      extraInventory: [
+        { templateId: 'caldera_sunblade' },
+        { templateId: 'caldera_bulwark' }
+      ],
+      actionBars: [
+        ['berserker_crimson_rend', 'berserker_whirlwind', 'berserker_bloodlust'],
+        ['knight_aegis_strike', 'knight_radiant_cleave', 'knight_war_cry'],
+        ['knight_mystic_taunt', 'knight_shield_block', 'knight_sanctuary_mend'],
+        ['knight_circle_of_protection', 'beginner_wild_swing', '']
+      ]
+    }),
+    buildShowcaseHero({
+      id: 'pt_bow_master',
+      slotIndex: 9,
+      name: 'BowMaster',
+      classId: 'ranger',
+      level: 35,
+      jobTier: 2,
+      subClass: 'sniper',
+      basicAttackId: 'basic_sniper_deadeye',
+      equipment: {
+        weapon: 'caldera_ashbow',
+        offhand: 'obsidian_quiver',
+        armor: 'caldera_obsidian_plate',
+        helm: 'caldera_obsidian_helm',
+        gloves: 'caldera_cinder_gauntlets',
+        boots: 'caldera_magma_greaves',
+        cape: 'caldera_ash_mantle',
+        ring: 'caldera_magma_band',
+        amulet: 'caldera_heart_amulet'
+      },
+      extraInventory: [
+        { templateId: 'deadeye_siegebow' },
+        { templateId: 'nightveil_recurve' }
+      ],
+      actionBars: [
+        ['sniper_deadeye_shot', 'ranger_volley', 'sniper_marked_barrage'],
+        ['sniper_eagle_eye', 'ranger_shadowstep', 'ranger_piercing_shot'],
+        ['ranger_natures_mend', 'ranger_wind_haste', '']
+      ]
+    }),
+    buildShowcaseHero({
+      id: 'pt_arc_mage',
+      slotIndex: 10,
+      name: 'ArcMage',
+      classId: 'wizard',
+      level: 35,
+      jobTier: 2,
+      subClass: 'pyromancer',
+      basicAttackId: 'basic_pyro_flare',
+      equipment: {
+        weapon: 'caldera_emberstaff',
+        offhand: 'obsidian_grimoire',
+        armor: 'caldera_obsidian_plate',
+        helm: 'caldera_obsidian_helm',
+        gloves: 'caldera_cinder_gauntlets',
+        boots: 'caldera_magma_greaves',
+        cape: 'caldera_ash_mantle',
+        ring: 'caldera_magma_band',
+        amulet: 'caldera_heart_amulet'
+      },
+      extraInventory: [
+        { templateId: 'cinderheart_scepter' },
+        { templateId: 'permafrost_orb_staff' }
+      ],
+      actionBars: [
+        ['pyro_inferno_meteor', 'wizard_starfall', 'pyro_cinder_nova'],
+        ['pyro_flame_aura', 'wizard_frost_nova', 'wizard_arcane_bolt'],
+        ['wizard_mana_barrier', 'wizard_arcane_brilliance', 'wizard_mana_well']
+      ]
+    }),
+
+    // === SKILLING TESTER (Lv.8 • Mirrorlake Shores Pier — 1-Tap Fishing Test!) ===
+    buildShowcaseHero({
+      id: 'pt_lake_angler',
+      slotIndex: 11,
+      name: 'LakeAngler',
+      classId: 'knight',
+      level: 8,
+      jobTier: 0,
+      basicAttackId: 'basic_knight_blade',
+      zoneId: 'mirrorlake',
+      x: 16,
+      y: 8,
+      dir: 'left',
+      equipment: {
+        weapon: 'riverwood_rod',
+        armor: 'squire_hauberk',
+        boots: 'strider_boots',
+        cape: 'angler_cape'
+      },
+      extraInventory: [
+        { templateId: 'small_cast_net' },
+        { templateId: 'willow_fly_rod' },
+        { templateId: 'barbed_fishing_spear' },
+        { templateId: 'iron_harpoon' },
+        { templateId: 'starlight_rod' },
+        { templateId: 'iron_hatchet' },
+        { templateId: 'bronze_pickaxe' },
+        { templateId: 'iron_runeblade' }
+      ],
+      lifeSkillLevels: {
+        fishing: 8,
+        woodcutting: 4,
+        mining: 4,
+        cooking: 4
+      },
+      actionBars: [
+        ['beginner_wild_swing', 'beginner_quick_patch', 'beginner_pebble_toss'],
+        ['', '', '']
+      ]
+    })
+  ];
+}
+
+function toSummary(entry: PlaytestRosterEntry): CharacterSlotSummary {
+  const s = entry.state;
+  const zoneMeta = getZoneBlueprintById(s.zoneId);
+  return {
+    id: s.id,
+    slotIndex: entry.slotIndex,
+    name: s.name,
+    classId: s.classId,
+    jobTier: s.subClass ? 2 : (s.jobTier ?? 0),
+    subClass: s.subClass ?? null,
+    level: s.level,
+    zoneId: s.zoneId,
+    zoneName: zoneMeta?.map.name ?? 'Valenhold Haven',
+    gold: s.gold,
+    weaponUpgrade: s.equipment.weapon?.upgradeLevel ?? 0,
+    equipped: {
+      weapon: s.equipment.weapon?.templateId,
+      offhand: s.equipment.offhand?.templateId,
+      armor: s.equipment.armor?.templateId,
+      helm: s.equipment.helm?.templateId,
+      boots: s.equipment.boots?.templateId,
+      ring: s.equipment.ring?.templateId
+    },
+    updatedAt: entry.updatedAt
+  };
+}
+
+class LocalPlaytestStore implements CharacterStore {
+  private entries = new Map<string, PlaytestRosterEntry>();
+  private sharedBank: ItemInstance[] = [];
+
+  constructor() {
+    this.loadFromStorage();
+  }
+
+  private loadFromStorage(): void {
+    try {
+      const raw = window.localStorage.getItem(PLAYTEST_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as PlaytestRosterEntry[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          this.entries.clear();
+          for (const item of parsed) {
+            if (item && typeof item.slotIndex === 'number' && item.state?.id && item.state?.name) {
+              const normalized = normalizeLoadedPlayer(item.state);
+              normalized.accountId = PLAYTEST_ACCOUNT_ID;
+              this.entries.set(normalized.id, {
+                slotIndex: item.slotIndex,
+                state: normalized,
+                updatedAt: item.updatedAt ?? Date.now()
+              });
+            }
+          }
+          if (this.entries.size > 0) return;
+        }
+      }
+    } catch {
+      // Ignore storage parsing errors and fall back to fresh showcase heroes
+    }
+    this.seedDefaults();
+  }
+
+  private persist(): void {
+    try {
+      const serialized = Array.from(this.entries.values()).map((entry) => ({
+        slotIndex: entry.slotIndex,
+        state: entry.state,
+        updatedAt: entry.updatedAt
+      }));
+      window.localStorage.setItem(PLAYTEST_STORAGE_KEY, JSON.stringify(serialized));
+    } catch {
+      // Ignore quota / restricted browser storage
+    }
+  }
+
+  seedDefaults(): void {
+    this.entries.clear();
+    for (const hero of createDefaultShowcaseRoster()) {
+      this.entries.set(hero.state.id, hero);
+    }
+    this.persist();
+  }
+
+  getById(charId: string): PlaytestRosterEntry | null {
+    return this.entries.get(charId) ?? null;
+  }
+
+  listSummaries(): CharacterSlotSummary[] {
+    return Array.from(this.entries.values())
+      .sort((a, b) => a.slotIndex - b.slotIndex)
+      .map(toSummary);
+  }
+
+  createCharacter(input: {
+    name: string;
+    classId: ClassId;
+    slotIndex: number;
+    skipTutorial: boolean;
+  }): { character: CharacterSlotSummary; characters: CharacterSlotSummary[] } {
+    const cleanName = input.name.trim().slice(0, 18);
+    if (cleanName.length < 2) {
+      throw new Error('Please enter a character name (2–18 characters).');
+    }
+    if (input.slotIndex < 0 || input.slotIndex >= PLAYTEST_MAX_CHARACTER_SLOTS) {
+      throw new Error('Invalid character slot.');
+    }
+    for (const existing of this.entries.values()) {
+      if (existing.slotIndex === input.slotIndex) {
+        throw new Error(`Slot ${input.slotIndex + 1} is already occupied.`);
+      }
+      if (existing.state.name.toLowerCase() === cleanName.toLowerCase()) {
+        throw new Error(`A hero named "${cleanName}" already exists in your playtest roster.`);
+      }
+    }
+
+    const state = createNewPlayer(cleanName, input.classId, { skipTutorial: input.skipTutorial });
+    state.accountId = PLAYTEST_ACCOUNT_ID;
+    if (input.skipTutorial) {
+      state.zoneId = 'valenhold';
+      state.x = 15;
+      state.y = 18;
+      state.dir = 'left';
+      state.aimX = -1;
+      state.aimY = 0;
+    }
+    const entry: PlaytestRosterEntry = {
+      slotIndex: input.slotIndex,
+      state,
+      updatedAt: Date.now()
+    };
+    this.entries.set(state.id, entry);
+    this.persist();
+    return {
+      character: toSummary(entry),
+      characters: this.listSummaries()
+    };
+  }
+
+  deleteCharacter(charId: string): CharacterSlotSummary[] {
+    this.entries.delete(charId);
+    this.persist();
+    return this.listSummaries();
+  }
+
+  resetRoster(): { deletedCount: number; characters: CharacterSlotSummary[] } {
+    const prevCount = this.entries.size;
+    this.seedDefaults();
+    return {
+      deletedCount: prevCount,
+      characters: this.listSummaries()
+    };
+  }
+
+  async load(name: string): Promise<PlayerState | null> {
+    const lower = name.toLowerCase();
+    for (const entry of this.entries.values()) {
+      if (entry.state.name.toLowerCase() === lower) {
+        return structuredClone(entry.state);
+      }
+    }
+    return null;
+  }
+
+  async save(player: PlayerState): Promise<void> {
+    const existing = this.entries.get(player.id);
+    if (!existing) return;
+    const cleaned = structuredClone(player);
+    delete cleaned.sharedBank;
+    delete cleaned.buybackItems;
+    delete cleaned.deathRecap;
+    delete cleaned.unreadMarketMailCount;
+    cleaned.hp = Math.max(1, cleaned.hp);
+    cleaned.targetId = null;
+    cleaned.isAttacking = false;
+    cleaned.combatAction = null;
+    existing.state = cleaned;
+    existing.updatedAt = Date.now();
+    this.persist();
+  }
+
+  async loadSharedBank(): Promise<ItemInstance[]> {
+    return structuredClone(this.sharedBank);
+  }
+
+  async saveSharedBank(_accountId: string, items: ItemInstance[]): Promise<void> {
+    this.sharedBank = structuredClone(items);
+  }
+
+  async listAllCharacters(): Promise<PlayerState[]> {
+    return Array.from(this.entries.values()).map((e) => structuredClone(e.state));
+  }
+}
+
+let storeSingleton: LocalPlaytestStore | null = null;
+let worldSingleton: GameWorld | null = null;
+
+function getStore(): LocalPlaytestStore {
+  if (!storeSingleton) {
+    storeSingleton = new LocalPlaytestStore();
+  }
+  return storeSingleton;
+}
+
+function getWorld(): GameWorld {
+  if (!worldSingleton) {
+    worldSingleton = new GameWorld(getStore());
+  }
+  return worldSingleton;
+}
+
+export function getLocalPlaytestSession(): ActiveAccountSession {
+  const now = Date.now();
+  return {
+    token: 'local-playtest-token',
+    serverBaseUrl: 'local://playtest',
+    account: {
+      id: PLAYTEST_ACCOUNT_ID,
+      email: 'Combat Feel Test • Slice 1',
+      displayName: 'Combat Director',
+      providers: ['email'],
+      maxCharacterSlots: PLAYTEST_MAX_CHARACTER_SLOTS,
+      createdAt: now,
+      lastLoginAt: now
+    },
+    characters: getStore().listSummaries()
+  };
+}
+
+export function createLocalPlaytestCharacter(input: {
+  name: string;
+  classId: ClassId;
+  slotIndex: number;
+  skipTutorial: boolean;
+}): { character: CharacterSlotSummary; characters: CharacterSlotSummary[] } {
+  return getStore().createCharacter(input);
+}
+
+export function deleteLocalPlaytestCharacter(charId: string): { characters: CharacterSlotSummary[] } {
+  return { characters: getStore().deleteCharacter(charId) };
+}
+
+export function resetLocalPlaytestRoster(): { deletedCount: number; characters: CharacterSlotSummary[] } {
+  return getStore().resetRoster();
+}
+
+export function createLocalPlaytestTransport(charId: string): LocalNetworkTransport {
+  const store = getStore();
+  const entry = store.getById(charId);
+  if (!entry) {
+    throw new Error('Selected playtest hero could not be found.');
+  }
+
+  const world = getWorld();
+  let activePlayerId: string | null = null;
+  let activeSend: ((msg: Parameters<Parameters<LocalNetworkTransport['start']>[0]>[0]) => void) | null = null;
+  let stopped = false;
+
+  return {
+    async start(emit) {
+      stopped = false;
+      activePlayerId = entry.state.id;
+      const sendCb = (msg: Parameters<typeof emit>[0]) => {
+        if (stopped) return;
+        emit(msg);
+      };
+      activeSend = sendCb;
+
+      const freshState = structuredClone(entry.state);
+      await world.addLoadedPlayer(freshState, sendCb, { isReturning: true });
+      if (!stopped) {
+        world.start(50);
+      }
+    },
+    send(msg) {
+      if (stopped || !activePlayerId) return;
+      world.handleMessage(activePlayerId, msg, Date.now());
+    },
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      const pid = activePlayerId;
+      const sendCb = activeSend;
+      activePlayerId = null;
+      activeSend = null;
+      world.stop();
+      if (pid) {
+        const live = world.getPlayer(pid);
+        if (live) {
+          void store.save(live);
+        }
+        void world.removePlayer(pid, { expectedSend: sendCb ?? undefined, skipSave: true });
+      }
+    }
+  };
+}

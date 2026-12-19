@@ -1,4 +1,5 @@
 import {
+  clampMovementDistanceRatio,
   CLASS_DEFS,
   computePlayerStats,
   DAMAGE_SKINS,
@@ -6,14 +7,18 @@ import {
   ELITE_AFFIX_META,
   EMOTE_DEFS,
   findFacingTargetMonster,
+  getActiveSpellMutatorId,
   getEquippedSkillingTool,
+  getFishingToolStyle,
   getNpcQuestMarker,
   getPlayerJobTier,
   getPlayerMoveSpeedMultiplier,
   getPortalRect,
   getPortalSignpostPos,
+  getSkillRank,
   getZoneSignpostTheme,
   hasQuestUnlock,
+  isAimableMovementSpell,
   ZONE_METADATA,
   isBoxWalkable,
   meetsLootRarityFilter,
@@ -22,8 +27,10 @@ import {
   moveContinuous,
   PLAYER_SPEED_TILES_PER_SEC,
   RARITY_TABLE,
+  resolveEffectiveSpellGeometry,
   SPELLS,
   WORLD_MAP_ZONE_MAP,
+  type ActiveCombatAction,
   type ChatMessage,
   type CombatEffectEvent,
   type EmoteId,
@@ -45,7 +52,24 @@ import {
   type ZoneSnapshot
 } from '@lutik/shared';
 import { audio } from './audio';
-import { equipmentMapToAppearance, getCharacterSprite, type CharacterPose } from './characterSprites';
+import {
+  CHARACTER_SPRITE_BODY_SIZE,
+  CHARACTER_SPRITE_PAD,
+  equipmentMapToAppearance,
+  getCharacterSprite,
+  getFishingHandAnchor,
+  getFullCharacterSprite,
+  quantizeAimDeg,
+  type CharacterPose
+} from './characterSprites';
+import { getFishSpeciesProfile, type FishingVisualSnapshot } from './fishingAnimation';
+import {
+  buildZoneWaterFishEcosystem,
+  drawWaterFishEcosystem,
+  stepWaterFishEcosystem,
+  type WaterFishDisturbance,
+  type WaterFishEcosystem
+} from './waterFishEcosystem';
 import { getItemSpriteCanvas } from './itemSprites';
 import { computeMinimapScale, computeOffscreenCompassPointer } from './layoutMode';
 import { getEmoteSpriteCanvas, getMountSeatLayout, getMountSpriteCanvas } from './mountSprites';
@@ -56,6 +80,512 @@ import { INTERIOR_PROPS, VALENHOLD_BUILDINGS, VALENHOLD_PROPS, type WorldPropPla
 import type { SpriteAtlas } from './sprites';
 import type { EdgeOverlaySet } from './tiles';
 import { getNpcRoleIconKey, getPixelIconCanvas, type PixelIconKey } from './ui/pixelIcons';
+
+interface CombatActionVisual {
+  pose: CharacterPose;
+  offX: number;
+  offY: number;
+  spinFlip?: boolean;
+  overlay?:
+    | 'circle_salute'
+    | 'circle_plunge'
+    | 'focus'
+    | 'mage_gather'
+    | 'mage_release'
+    | 'mage_channel'
+    | 'aegis_glint'
+    | 'mend_halo'
+    | 'taunt_sparks'
+    | 'war_cry_banner'
+    | 'smite_halo'
+    | 'sanctuary_wings'
+    | 'purify_sun'
+    | 'frenzy_rage'
+    | 'whirl_cyclone'
+    | 'rend_slag';
+  mutatorId?: string;
+  progress: number;
+  bowDrawFill?: number;
+  bowReleaseFlash?: number;
+}
+
+function resolveCombatActionVisual(
+  action: ActiveCombatAction,
+  serverNow: number,
+  aimDirX: number,
+  aimDirY: number
+): CombatActionVisual {
+  const elapsed = Math.max(0, serverNow - action.startedAt);
+  const totalDur = Math.max(1, action.endsAt - action.startedAt);
+  const progress = Math.min(1, elapsed / totalDur);
+  const inWindup = elapsed < action.windupMs;
+  const mutatorId = action.mutatorId;
+  const len = Math.hypot(aimDirX, aimDirY);
+  const dirX = len > 0.05 ? aimDirX / len : 1;
+  const dirY = len > 0.05 ? aimDirY / len : 0;
+  const lunge = (dist: number, extraY = 0) => ({
+    offX: Math.round(dirX * dist),
+    offY: Math.round(dirY * dist + extraY)
+  });
+
+  switch (action.kind) {
+    case 'swipe_l': {
+      // 4-beat forehand cut: high rear-shoulder coil -> snappy horizontal mid-arc -> low follow-through!
+      if (inWindup) {
+        return { pose: 'windup_fore', ...lunge(-3), progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.38) {
+        return { pose: 'slash_mid_fore', ...lunge(5), progress };
+      }
+      return {
+        pose: 'slash_fore',
+        ...lunge(postT < 0.72 ? 6 : 3, postT < 0.65 ? 1 : 0),
+        progress
+      };
+    }
+    case 'swipe_r': {
+      // 4-beat rising return cut: low front-hip coil -> upward mid-arc rip -> high follow-through!
+      if (inWindup) {
+        return { pose: 'windup_back', ...lunge(-2, 1), progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.38) {
+        return { pose: 'slash_mid_back', ...lunge(5), progress };
+      }
+      return {
+        pose: 'slash_back',
+        ...lunge(postT < 0.72 ? 6 : 3, postT < 0.65 ? -1 : 0),
+        progress
+      };
+    }
+    case 'poke': {
+      // Heavy finisher thrust: deep chest coil -> explosive straight forward lunge -> level retract!
+      if (inWindup) {
+        return { pose: 'poke_coil', ...lunge(-4, 1), progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.74) {
+        return { pose: 'poke_thrust', ...lunge(postT < 0.42 ? 10 : 7), progress };
+      }
+      return { pose: 'poke_coil', ...lunge(2), progress };
+    }
+    case 'paladin_cut': {
+      // Paladin Hit 1: Noble shield-backed golden broadsword cut!
+      if (inWindup) {
+        return { pose: 'aegis_draw', ...lunge(-3), overlay: 'aegis_glint', progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.4) {
+        return { pose: 'slash_mid_fore', ...lunge(6), overlay: 'aegis_glint', progress };
+      }
+      return { pose: 'aegis_release', ...lunge(postT < 0.74 ? 7 : 3), progress };
+    }
+    case 'paladin_shield_bash': {
+      // Paladin Hit 2: Armored forward Shield Bash! Brace back -> drive tower shield straight forward!
+      if (inWindup) {
+        return { pose: 'block', ...lunge(-3, 1), overlay: 'taunt_sparks', progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.7) {
+        return { pose: 'block', ...lunge(postT < 0.38 ? 10 : 7, -1), overlay: 'taunt_sparks', progress };
+      }
+      return { pose: 'aegis_draw', ...lunge(2), progress };
+    }
+    case 'paladin_sun_chop': {
+      // Paladin Hit 3: Radiant overhead Sun-Chop! Holy hop -> blazing mid-arc -> crashing sunbeam blade slam!
+      if (inWindup) {
+        const liftT = Math.min(1, elapsed / Math.max(1, action.windupMs));
+        const jumpPx = Math.round(Math.sin(liftT * Math.PI) * 8 + 2);
+        return { pose: 'smite_call', ...lunge(-1, -jumpPx), overlay: 'smite_halo', progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.26) {
+        return { pose: 'slash_mid_fore', ...lunge(7), overlay: 'smite_halo', progress };
+      }
+      return {
+        pose: 'smite_strike',
+        ...lunge(postT < 0.68 ? 8 : 4, postT < 0.68 ? 2 : 0),
+        overlay: 'smite_halo',
+        progress
+      };
+    }
+    case 'zerk_wide_rip': {
+      // Berserker Hit 1: Heavy two-handed Greataxe sweeping rip across 3 targets!
+      if (inWindup) {
+        return { pose: 'rend_heave', ...lunge(-5, 1), overlay: 'rend_slag', progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.4) {
+        return { pose: 'slash_mid_fore', ...lunge(8), overlay: 'rend_slag', progress };
+      }
+      return { pose: 'slash_fore', ...lunge(postT < 0.74 ? 9 : 4, 1), progress };
+    }
+    case 'zerk_heavy_chop': {
+      // Berserker Hit 2: Brutal 3-beat overhead Greataxe execution slam!
+      if (inWindup) {
+        const heaveT = Math.min(1, elapsed / Math.max(1, action.windupMs));
+        const liftPx = Math.round(Math.sin(heaveT * Math.PI) * 7 + 2);
+        return { pose: 'bonk_leap', ...lunge(-3, -liftPx), overlay: 'rend_slag', progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.28) {
+        return { pose: 'slash_mid_fore', ...lunge(8), overlay: 'rend_slag', progress };
+      }
+      return {
+        pose: 'rend_rip',
+        ...lunge(postT < 0.7 ? 10 : 5, postT < 0.7 ? 2 : 0),
+        overlay: 'rend_slag',
+        progress
+      };
+    }
+    case 'lance_flurry': {
+      // Spammable Skill (0 MP): Lightning-fast piercing spear-jab lunge + crisp level retract!
+      if (inWindup) {
+        return { pose: 'poke_coil', ...lunge(-3, 1), progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.68) {
+        return { pose: 'poke_thrust', ...lunge(postT < 0.42 ? 10 : 6), progress };
+      }
+      return { pose: 'poke_coil', ...lunge(2), progress };
+    }
+    case 'crushing_breaker': {
+      // Spammable Skill (4 MP): Weighty 3-beat overhead ground-cracking breaker slam!
+      if (inWindup) {
+        const leapT = Math.min(1, elapsed / Math.max(1, action.windupMs));
+        const liftPx = Math.round(Math.sin(leapT * Math.PI) * 11 + 3);
+        return { pose: 'bonk_leap', ...lunge(1, -liftPx), progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.26) {
+        return { pose: 'slash_mid_fore', ...lunge(7), progress };
+      }
+      return {
+        pose: 'bonk_slam',
+        ...lunge(postT < 0.7 ? 8 : 4, postT < 0.7 ? 2 : 0),
+        progress
+      };
+    }
+    case 'bash': {
+      if (inWindup) {
+        return { pose: 'windup_fore', ...lunge(-3, -2), progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.36) {
+        return { pose: 'slash_mid_fore', ...lunge(5), progress };
+      }
+      return { pose: 'slash_fore', ...lunge(6, 1), progress };
+    }
+    case 'bash_spin': {
+      // Beginner Wild Swing (Spin mutator): full 360-degree starter spin!
+      if (progress < 0.22) return { pose: 'windup_fore', ...lunge(-2), progress };
+      if (progress < 0.48) return { pose: 'slash_mid_fore', ...lunge(4), progress };
+      if (progress < 0.74) return { pose: 'spin_back', offX: 0, offY: -1, progress };
+      return { pose: 'slash_back', ...lunge(3), progress };
+    }
+    case 'bonk': {
+      if (inWindup) {
+        const leapT = Math.min(1, elapsed / Math.max(1, action.windupMs));
+        const jumpPx = Math.round(Math.sin(leapT * Math.PI) * 14 + 3);
+        return { pose: 'bonk_leap', ...lunge(2, -jumpPx), progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.26) {
+        return { pose: 'slash_mid_fore', ...lunge(5), progress };
+      }
+      return {
+        pose: 'bonk_slam',
+        ...lunge(5, progress < 0.7 ? 2 : 0),
+        progress
+      };
+    }
+    case 'cleave':
+      if (mutatorId === 'kn_mut_cleave_whirl') {
+        // Whirl mutator explicitly unlocks the full 360-degree spinning whirlwind!
+        if (progress < 0.18) return { pose: 'windup_fore', ...lunge(-3), mutatorId, progress };
+        if (progress < 0.36) return { pose: 'slash_mid_fore', ...lunge(4), mutatorId, progress };
+        if (progress < 0.56) return { pose: 'spin_back', offX: 0, offY: -1, mutatorId, progress };
+        if (progress < 0.76) return { pose: 'slash_mid_back', ...lunge(-3), spinFlip: true, mutatorId, progress };
+        return { pose: 'slash_back', ...lunge(4), mutatorId, progress };
+      }
+      if (mutatorId === 'kn_mut_cleave_leech') {
+        // Bloodletter mutator: fierce double frontal X-cross cleave (left sweep -> right return sweep!)
+        if (progress < 0.18) return { pose: 'windup_fore', ...lunge(-3), mutatorId, progress };
+        if (progress < 0.38) return { pose: 'slash_mid_fore', ...lunge(6), mutatorId, progress };
+        if (progress < 0.54) return { pose: 'slash_fore', ...lunge(5, 1), mutatorId, progress };
+        if (progress < 0.78) return { pose: 'slash_mid_back', ...lunge(7), mutatorId, progress };
+        return { pose: 'slash_back', ...lunge(4, -1), mutatorId, progress };
+      }
+      // Base Radiant Cleave: powerful wide 1-way directional frontal cleave (NO 360° spin!)
+      if (progress < 0.24) return { pose: 'windup_fore', ...lunge(-4, -1), mutatorId, progress };
+      if (progress < 0.58) return { pose: 'slash_mid_fore', ...lunge(7), mutatorId, progress };
+      return { pose: 'slash_fore', ...lunge(progress < 0.84 ? 8 : 4, 1), mutatorId, progress };
+    case 'circle':
+      return inWindup
+        ? { pose: 'circle_salute', offX: 0, offY: -1, overlay: 'circle_salute', mutatorId, progress }
+        : { pose: 'circle_plunge', offX: 0, offY: 2, overlay: 'circle_plunge', mutatorId, progress };
+    case 'aegis_strike': {
+      // Knight Lv.10 Aegis Strike: 3-beat shield-braced blade draw -> mid-arc snap -> sweeping golden finish!
+      if (inWindup) {
+        return { pose: 'aegis_draw', ...lunge(-3), overlay: 'aegis_glint', mutatorId, progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.42) {
+        return { pose: 'slash_mid_fore', ...lunge(6), overlay: 'aegis_glint', mutatorId, progress };
+      }
+      return { pose: 'aegis_release', ...lunge(postT < 0.76 ? 6 : 3), overlay: 'aegis_glint', mutatorId, progress };
+    }
+    case 'mend_kneel':
+      // Knight Lv.10 Sanctuary Mend: reverent one-knee prayer with rising emerald-gold light!
+      return { pose: 'mend_kneel', offX: 0, offY: 2, overlay: 'mend_halo', mutatorId, progress };
+    case 'taunt_bash': {
+      // Knight Lv.14 Mystic Taunt: rhythmic DOUBLE shield-bang recoil!
+      const beat = progress < 0.45 ? Math.sin((progress / 0.45) * Math.PI) : Math.sin(((progress - 0.45) / 0.55) * Math.PI);
+      return {
+        pose: 'taunt_bang',
+        offX: Math.round(dirX * (2 + beat * 2)),
+        offY: Math.round(-beat * 2),
+        overlay: 'taunt_sparks',
+        mutatorId,
+        progress
+      };
+    }
+    case 'war_cry':
+      // Knight Lv.20 War Cry: proud wide-stance skyward blade hoist + rallying banner aura!
+      return inWindup
+        ? { pose: 'windup_back', offX: 0, offY: 1, mutatorId, progress }
+        : {
+            pose: 'war_cry_roar',
+            offX: 0,
+            offY: Math.round(-Math.sin(Math.min(1, (progress - 0.25) / 0.75) * Math.PI) * 3),
+            overlay: 'war_cry_banner',
+            mutatorId,
+            progress
+          };
+    case 'holy_smite': {
+      // Paladin Lv.30 Holy Smite: levitating sky-call leap -> blazing mid-arc -> cathedral judgment slam!
+      if (inWindup) {
+        const leapT = Math.min(1, elapsed / Math.max(1, action.windupMs));
+        const lift = Math.round(Math.sin(leapT * Math.PI) * 11 + 4);
+        return { pose: 'smite_call', ...lunge(1, -lift), overlay: 'smite_halo', mutatorId, progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.26) {
+        return { pose: 'slash_mid_fore', ...lunge(7), overlay: 'smite_halo', mutatorId, progress };
+      }
+      return {
+        pose: 'smite_strike',
+        ...lunge(6, progress < 0.74 ? 2 : 0),
+        overlay: 'smite_halo',
+        mutatorId,
+        progress
+      };
+    }
+    case 'divine_sanctuary':
+      // Paladin Lv.30 Divine Sanctuary: solemn cross-guard over chest -> grand levitation with unfurled Golden Seraph Wings!
+      return inWindup
+        ? { pose: 'sanctuary_cross', offX: 0, offY: 1, mutatorId, progress }
+        : {
+            pose: 'sanctuary_wings',
+            offX: 0,
+            offY: Math.round(-4 - Math.sin(progress * Math.PI) * 5),
+            overlay: 'sanctuary_wings',
+            mutatorId,
+            progress
+          };
+    case 'paladin_purify':
+      // Paladin Lv.34 Purify: shield hoisted flat overhead like a blazing prism sun-mirror!
+      return {
+        pose: 'purify_lift',
+        offX: 0,
+        offY: Math.round(-Math.sin(progress * Math.PI) * 3),
+        overlay: 'purify_sun',
+        mutatorId,
+        progress
+      };
+    case 'berserker_frenzy':
+      // Berserker Lv.30 Frenzy: primal crouched coil -> savage crimson rage roar eruption!
+      return inWindup
+        ? { pose: 'frenzy_crouch', offX: 0, offY: 3, mutatorId, progress }
+        : {
+            pose: 'frenzy_roar',
+            offX: Math.round(Math.sin(progress * Math.PI * 10) * 1.5),
+            offY: Math.round(-Math.sin(progress * Math.PI) * 3),
+            overlay: 'frenzy_rage',
+            mutatorId,
+            progress
+          };
+    case 'berserker_whirl': {
+      // Berserker Lv.30 Whirlwind: savage rapid 4-beat crouched horizontal blender spin!
+      const phase = Math.floor(progress * 4) % 2;
+      return {
+        pose: phase === 0 ? 'whirl_spin_a' : 'whirl_spin_b',
+        offX: Math.round((phase === 0 ? 1 : -1) * 2),
+        offY: 1,
+        overlay: 'whirl_cyclone',
+        mutatorId,
+        progress
+      };
+    }
+    case 'crimson_rend': {
+      // Berserker Lv.34 Crimson Rend: 3-beat feral rear-shoulder heave -> mid-cleave -> ground-tearing slam!
+      if (inWindup) {
+        return { pose: 'rend_heave', ...lunge(-4, 1), overlay: 'rend_slag', mutatorId, progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.28) {
+        return { pose: 'slash_mid_fore', ...lunge(8), overlay: 'rend_slag', mutatorId, progress };
+      }
+      return { pose: 'rend_rip', ...lunge(8, 2), overlay: 'rend_slag', mutatorId, progress };
+    }
+    case 'focus':
+      return { pose: 'focus_stance', offX: 0, offY: 1, overlay: 'focus', mutatorId, progress };
+    case 'bow_draw':
+    case 'bow_pierce':
+    case 'bow_volley': {
+      const windup = Math.max(1, action.windupMs);
+      const drawFill = Math.min(1, elapsed / windup);
+      const releaseAge = elapsed - windup;
+      const releaseFlash = !inWindup && releaseAge < 110 ? Math.max(0, 1 - releaseAge / 110) : 0;
+      return inWindup
+        ? { pose: 'bow_draw', ...lunge(-1.5), progress, bowDrawFill: drawFill, bowReleaseFlash: 0 }
+        : {
+            pose: 'bow_release',
+            ...lunge(-2.5),
+            progress,
+            bowDrawFill: releaseFlash > 0 ? 1 : undefined,
+            bowReleaseFlash: releaseFlash
+          };
+    }
+    case 'mage_cast_l':
+      return inWindup
+        ? { pose: 'mage_gather', ...lunge(-1, -1), overlay: 'mage_gather', progress }
+        : { pose: 'mage_cast_l', ...lunge(3, -1), overlay: 'mage_release', progress };
+    case 'mage_cast_r':
+      return inWindup
+        ? { pose: 'mage_gather', ...lunge(-1, -1), overlay: 'mage_gather', progress }
+        : { pose: 'mage_cast_r', ...lunge(4, -2), overlay: 'mage_release', progress };
+    case 'mage_burst':
+      return inWindup
+        ? { pose: 'mage_gather', ...lunge(-2, -2), overlay: 'mage_gather', progress }
+        : { pose: 'mage_burst_cast', ...lunge(5, -3), overlay: 'mage_release', progress };
+    case 'mage_channel':
+      return inWindup
+        ? { pose: 'mage_gather', offX: 0, offY: -3, overlay: 'mage_gather', progress }
+        : {
+            pose: 'mage_channel',
+            offX: 0,
+            offY: Math.round(-4 - Math.sin(progress * Math.PI) * 4),
+            overlay: 'mage_channel',
+            progress
+          };
+    case 'taunt':
+      return inWindup
+        ? { pose: 'taunt_bang', offX: 0, offY: -1, overlay: 'taunt_sparks', mutatorId, progress }
+        : { pose: 'war_cry_roar', ...lunge(2), mutatorId, progress };
+    case 'block':
+      return { pose: 'block', ...lunge(1), mutatorId, progress };
+    default:
+      return { pose: 'attack', offX: 0, offY: 0, progress };
+  }
+}
+
+/**
+ * Draws a hand-crafted stepped pixel-art crescent blade smear snapped to Lutik's
+ * world pixel size (zero smooth vector lines!) with a rich body fill, razor-bright
+ * leading edge, and sharp tapered pixel tips.
+ */
+function drawPixelSlashArc(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  outerR: number,
+  maxThickness: number,
+  tailAng: number,
+  headAng: number,
+  bodyColor: string,
+  edgeColor: string,
+  pxUnit: number,
+  rimColor?: string
+): void {
+  const span = headAng - tailAng;
+  if (Math.abs(span) < 0.05) return;
+  const p = Math.max(2, Math.round(pxUnit));
+  const arcLen = Math.abs(span) * outerR;
+  const steps = Math.max(10, Math.min(44, Math.ceil(arcLen / (p * 0.85))));
+
+  const snap = (v: number) => Math.round(v / p) * p;
+
+  // Optional subtle warm dark trailing accent along leading crest so the blade pops on bright stone too
+  if (rimColor) {
+    ctx.fillStyle = rimColor;
+    for (let i = Math.floor(steps * 0.25); i <= steps; i++) {
+      const u = i / steps;
+      const ang = tailAng + span * u;
+      const rx = snap(cx + Math.cos(ang) * (outerR + p * 0.85));
+      const ry = snap(cy + Math.sin(ang) * (outerR + p * 0.85));
+      ctx.fillRect(rx, ry, p, p);
+    }
+  }
+
+  // Stepped pixel crescent body (fullest belly near u=0.72, tapering cleanly to 1-pixel points at both ends)
+  ctx.fillStyle = bodyColor;
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps;
+    const ang = tailAng + span * u;
+    const taper = Math.sin(Math.pow(u, 0.7) * Math.PI);
+    const thickPx = Math.max(1, Math.round((maxThickness * taper) / p));
+    const cos = Math.cos(ang);
+    const sin = Math.sin(ang);
+    for (let d = 0; d < thickPx; d++) {
+      const r = Math.max(4, outerR - d * p);
+      ctx.fillRect(snap(cx + cos * r), snap(cy + sin * r), p, p);
+    }
+  }
+
+  // Blazing bright leading cutting edge hugging the outer 68% of the blade sweep
+  ctx.fillStyle = edgeColor;
+  const hiStart = Math.floor(steps * 0.28);
+  for (let i = hiStart; i <= steps; i++) {
+    const u = i / steps;
+    const localU = (u - 0.28) / 0.72;
+    const ang = tailAng + span * u;
+    const hiThick = Math.max(1, Math.round((maxThickness * 0.34 * Math.sin(Math.pow(Math.max(0, localU), 0.72) * Math.PI)) / p));
+    const cos = Math.cos(ang);
+    const sin = Math.sin(ang);
+    for (let d = 0; d < hiThick; d++) {
+      const r = Math.max(4, outerR - d * p);
+      ctx.fillRect(snap(cx + cos * r), snap(cy + sin * r), p, p);
+    }
+  }
+}
+
+/**
+ * Draws a crisp pixel-snapped shockwave / rune ring (optional ellipse squash for grounded 2.5D perspective).
+ */
+function drawPixelRing(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  color: string,
+  pxUnit: number,
+  squashY = 1,
+  thicknessLayers = 1
+): void {
+  const p = Math.max(2, Math.round(pxUnit));
+  const snap = (v: number) => Math.round(v / p) * p;
+  const steps = Math.max(16, Math.min(64, Math.ceil((Math.PI * 2 * radius) / (p * 1.15))));
+  ctx.fillStyle = color;
+  for (let layer = 0; layer < thicknessLayers; layer++) {
+    const r = Math.max(2, radius - layer * p);
+    for (let i = 0; i < steps; i++) {
+      const ang = (i / steps) * Math.PI * 2;
+      ctx.fillRect(snap(cx + Math.cos(ang) * r), snap(cy + Math.sin(ang) * r * squashY), p, p);
+    }
+  }
+}
 
 interface VisualPos {
   x: number;
@@ -85,6 +615,7 @@ interface TrailParticle {
 interface ActiveVisualEffect extends CombatEffectEvent {
   createdAt: number;
   durationMs: number;
+  delayMs?: number;
 }
 
 interface ActiveChatBubble {
@@ -166,14 +697,33 @@ const VALENHOLD_PATROL_LOOPS: ReadonlyArray<{
   }
 ];
 
+interface GroundDecal {
+  x: number;
+  y: number;
+  kind: 'boot' | 'grass_step' | 'slime_ooze' | 'track';
+  angle: number;
+  color: string;
+  highlight?: string;
+  rx: number;
+  ry: number;
+  createdAt: number;
+  durationMs: number;
+}
+
 export class WorldRenderer {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly smoothPos = new Map<string, VisualPos>();
   private readonly monsterMoveSpeed = new Map<string, number>();
+  private readonly monsterTrackDist = new Map<string, number>();
   private readonly petTrailPos = new Map<string, VisualPos>();
   private readonly petReactions = new Map<string, PetReactionState>();
   private readonly playerIdleState = new Map<string, { x: number; y: number; since: number }>();
+  private readonly playerCombatStance = new Map<
+    string,
+    { lastCombatAt: number; lastHp: number; wasDrawn: boolean; sheathAnimUntil: number }
+  >();
   private readonly locomotion = new Map<string, LocomotionTrack>();
+  private readonly groundDecals: GroundDecal[] = [];
   private readonly trails: TrailParticle[] = [];
   private readonly effects: ActiveVisualEffect[] = [];
   private readonly chatBubbles = new Map<string, ActiveChatBubble>();
@@ -183,6 +733,8 @@ export class WorldRenderer {
   private shakeAmp = 0;
   private shakeUntil = 0;
   private shakeDuration = 1;
+  private hitstopUntil = 0;
+  private hitstopFrozenServerNow = 0;
   private dummyHits: Array<{ amount: number; at: number; isCrit?: boolean }> = [];
   private dummyPeak = 0;
   private dummyLastHitAt = 0;
@@ -219,6 +771,7 @@ export class WorldRenderer {
     aimX: number;
     aimY: number;
     canceling: boolean;
+    distanceRatio: number;
   } | null = null;
   private localFacing: 'left' | 'right' | null = null;
   private facingCandidateId: string | null = null;
@@ -230,6 +783,13 @@ export class WorldRenderer {
   private lastOffsetY = 0;
   private hasRenderTransform = false;
   private onFrameRendered: (() => void) | null = null;
+  private selfFishingVisual: FishingVisualSnapshot | null = null;
+  private waterFishEco: WaterFishEcosystem | null = null;
+  private lastFishEcoStepMs = 0;
+
+  public setFishingVisualState(snapshot: FishingVisualSnapshot | null): void {
+    this.selfFishingVisual = snapshot;
+  }
 
   public map: ZoneMapData | null = null;
   public self: PlayerState | null = null;
@@ -288,9 +848,27 @@ export class WorldRenderer {
   setSnapshot(self: PlayerState, snapshot: ZoneSnapshot): void {
     // Trigger synced auto-attack SFX whenever our character fires a new auto-attack
     if (this.lastSelfAttackAt >= 0 && self.lastAttackAt > this.lastSelfAttackAt) {
-      if (self.classId === 'knight' || getEquippedSkillingTool(self)) audio.playSwordSwing();
-      else if (self.classId === 'wizard') audio.playFireballShot();
-      else audio.playBowShot();
+      const firedSpellId = self.combatAction?.spellId;
+      if (firedSpellId && SPELLS[firedSpellId]) {
+        // Slotted Main Button spell plays its own full playSpellCast SFX via the effect event!
+      } else if (self.classId === 'knight' || getEquippedSkillingTool(self)) {
+        const ak = self.combatAction?.kind;
+        const swingVariant =
+          ak === 'paladin_cut' ||
+          ak === 'paladin_shield_bash' ||
+          ak === 'paladin_sun_chop' ||
+          ak === 'zerk_wide_rip' ||
+          ak === 'zerk_heavy_chop' ||
+          ak === 'swipe_r' ||
+          ak === 'poke'
+            ? ak
+            : 'swipe_l';
+        audio.playSwordSwing(undefined, swingVariant);
+      } else if (self.classId === 'wizard') {
+        audio.playFireballShot();
+      } else {
+        audio.playBowShot();
+      }
     }
     this.lastSelfAttackAt = self.lastAttackAt;
 
@@ -379,14 +957,16 @@ export class WorldRenderer {
     return this.attackAimActive;
   }
 
-  setSpellAimPreview(spellId: string, aimX: number, aimY: number, canceling = false): void {
+  setSpellAimPreview(spellId: string, aimX: number, aimY: number, canceling = false, distanceRatio = 1): void {
     const mag = Math.hypot(aimX, aimY);
     if (mag < 0.05) return;
+    const sp = SPELLS[spellId];
     this.spellAimPreview = {
       spellId,
       aimX: aimX / mag,
       aimY: aimY / mag,
-      canceling
+      canceling,
+      distanceRatio: isAimableMovementSpell(sp) ? clampMovementDistanceRatio(distanceRatio) : 1
     };
   }
 
@@ -550,12 +1130,15 @@ export class WorldRenderer {
     this.camInitialized = true;
     this.smoothPos.clear();
     this.monsterMoveSpeed.clear();
+    this.monsterTrackDist.clear();
     this.petTrailPos.clear();
     this.petReactions.clear();
     this.playerIdleState.clear();
+    this.playerCombatStance.clear();
     this.locomotion.clear();
     this.exploredRiftLastPx = -999;
     this.exploredRiftLastPy = -999;
+    this.groundDecals.length = 0;
     this.trails.length = 0;
     this.localStickVx = 0;
     this.localStickVy = 0;
@@ -581,52 +1164,335 @@ export class WorldRenderer {
   pushEffects(events: CombatEffectEvent[]): void {
     const now = performance.now();
     const dummy = this.snapshot?.monsters.find((m) => m.isTrainingDummy);
+    const weightySelf = this.self?.combatFeel?.mode === 'weighty';
     for (const ev of events) {
       const durationMs =
         ev.kind === 'slash'
-          ? 220
+          ? ev.actionKind === 'berserker_whirl'
+            ? 560
+            : ev.actionKind === 'cleave' || ev.actionKind === 'bash_spin'
+              ? 420
+              : ev.actionKind === 'holy_smite'
+                ? 440
+                : ev.actionKind === 'crimson_rend' || ev.actionKind === 'zerk_heavy_chop' || ev.actionKind === 'crushing_breaker'
+                  ? 380
+                  : ev.actionKind === 'bonk' || ev.actionKind === 'paladin_sun_chop' || ev.actionKind === 'zerk_wide_rip'
+                    ? 360
+                    : ev.actionKind === 'aegis_strike' || ev.actionKind === 'paladin_shield_bash'
+                      ? 300
+                      : ev.actionKind === 'poke' || ev.actionKind === 'paladin_cut'
+                        ? 275
+                        : ev.actionKind === 'lance_flurry'
+                          ? 230
+                          : 255
           : ev.kind === 'projectile'
-            ? 240
+            ? 280
             : ev.kind === 'blink'
-              ? 360
+              ? 380
               : ev.kind === 'aoe'
-                ? 420
+                ? ev.actionKind === 'holy_smite' || ev.spellId === 'paladin_holy_smite'
+                  ? 840
+                  : ev.actionKind === 'divine_sanctuary' || ev.spellId === 'paladin_divine_aegis'
+                    ? 880
+                    : ev.actionKind === 'paladin_purify' || ev.spellId === 'paladin_aegis_consecration'
+                      ? 720
+                      : ev.actionKind === 'berserker_frenzy' || ev.spellId === 'berserker_bloodlust'
+                        ? 740
+                        : ev.actionKind === 'berserker_whirl' || ev.spellId === 'berserker_whirlwind'
+                          ? 680
+                          : ev.actionKind === 'crimson_rend' || ev.spellId === 'berserker_crimson_rend'
+                            ? 680
+                            : ev.actionKind === 'aegis_strike' || ev.spellId === 'knight_aegis_strike'
+                              ? 560
+                              : ev.actionKind === 'crushing_breaker' || ev.spellId === 'knight_crushing_breaker'
+                                ? 520
+                                : ev.actionKind === 'lance_flurry' || ev.spellId === 'knight_lance_flurry'
+                                  ? 300
+                                  : ev.actionKind === 'circle'
+                                    ? 740
+                                    : ev.actionKind === 'war_cry' || ev.actionKind === 'taunt_bash'
+                                      ? 680
+                                      : ev.actionKind === 'focus' || ev.actionKind === 'mend_kneel'
+                                        ? 640
+                                        : ev.actionKind === 'bonk'
+                                          ? 580
+                                          : ev.actionKind === 'cleave' || ev.spellId === 'knight_radiant_cleave'
+                                            ? 540
+                                            : 500
                 : ev.kind === 'block' || ev.kind === 'dodge'
-                  ? 650
+                  ? 720
                   : ev.kind === 'levelup' || ev.kind === 'skillup'
                     ? 1350
                     : ev.kind === 'gold_pickup'
                       ? 920
-                      : 850;
-      this.effects.push({ ...ev, createdAt: now, durationMs });
+                      : 880;
+      const isClassicForSource =
+        this.self?.combatFeel?.mode === 'classic' && ev.sourcePlayerId === this.self?.id;
+      const delayMs =
+        !isClassicForSource && ev.kind === 'slash'
+          ? ev.actionKind === 'holy_smite'
+            ? 190
+            : ev.actionKind === 'bonk'
+              ? 170
+              : ev.actionKind === 'crushing_breaker'
+                ? 150
+                : ev.actionKind === 'crimson_rend' || ev.actionKind === 'zerk_heavy_chop'
+                  ? 135
+                  : ev.actionKind === 'paladin_sun_chop' || ev.actionKind === 'zerk_wide_rip'
+                    ? 110
+                    : ev.actionKind === 'aegis_strike' || ev.actionKind === 'paladin_shield_bash'
+                      ? 95
+                      : ev.actionKind === 'poke'
+                        ? 102
+                        : ev.actionKind === 'lance_flurry'
+                          ? 45
+                          : ev.actionKind === 'swipe_l' || ev.actionKind === 'bash' || ev.actionKind === 'paladin_cut'
+                            ? 74
+                            : ev.actionKind === 'swipe_r'
+                              ? 70
+                              : ev.actionKind === 'cleave' || ev.actionKind === 'bash_spin'
+                                ? 72
+                                : 0
+          : !isClassicForSource && ev.kind === 'aoe'
+            ? ev.actionKind === 'holy_smite'
+              ? 185
+              : ev.actionKind === 'crushing_breaker'
+                ? 145
+                : ev.actionKind === 'crimson_rend'
+                  ? 135
+                  : ev.actionKind === 'aegis_strike'
+                    ? 95
+                    : ev.actionKind === 'cleave'
+                      ? 72
+                      : ev.actionKind === 'lance_flurry'
+                        ? 45
+                        : 0
+            : 0;
+      this.effects.push({ ...ev, createdAt: now, durationMs, delayMs });
       if (this.effects.length > 120) {
         this.effects.splice(0, this.effects.length - 120);
       }
 
-      // Tactile combat hit feel: micro camera shake + crisp spark burst on Crits & heavy AoE impacts!
+      const isSelfSource = Boolean(this.self && ev.sourcePlayerId === this.self.id);
+
+      // Tier-scaled tactile screen shake for heavy Lv.30/34 Paladin & Berserker abilities!
+      if (isSelfSource && (ev.kind === 'aoe' || ev.kind === 'slash')) {
+        if (ev.spellId === 'paladin_holy_smite' && ev.kind === 'aoe') {
+          this.triggerCameraShake(ev.mutatorId === 'pld_mut_smite_pillar' ? 5.4 : 4.2, 190);
+        } else if (ev.spellId === 'paladin_divine_aegis' && ev.kind === 'aoe') {
+          this.triggerCameraShake(3.2, 150);
+        } else if (ev.spellId === 'berserker_whirlwind' && ev.kind === 'aoe') {
+          this.triggerCameraShake(ev.mutatorId === 'bsk_mut_whirl_vortex' ? 4.4 : 3.4, 210);
+        } else if (ev.spellId === 'berserker_bloodlust' && ev.kind === 'aoe') {
+          this.triggerCameraShake(3.8, 170);
+        } else if (ev.spellId === 'berserker_crimson_rend' && ev.kind === 'slash') {
+          this.triggerCameraShake(3.6, 145);
+        } else if (ev.spellId === 'knight_crushing_breaker' && ev.kind === 'aoe') {
+          this.triggerCameraShake(3.4, 140);
+        } else if (ev.spellId === 'knight_war_cry' && ev.kind === 'aoe') {
+          this.triggerCameraShake(2.2, 110);
+        }
+      }
+
+      // Tactile combat hit feel: boot lunge dust, micro-hitstop, camera thump & directional pixel sparks!
       if (ev.kind === 'crit') {
         this.triggerCameraShake(3.2, 130);
-        for (let i = 0; i < 6; i++) {
-          const ang = (Math.PI * 2 * i) / 6 + Math.random() * 0.4;
-          const spd = 0.7 + Math.random() * 0.9;
+        if (weightySelf && isSelfSource && this.snapshot) {
+          this.hitstopFrozenServerNow =
+            this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
+          this.hitstopUntil = Math.max(this.hitstopUntil, now + 52);
+        }
+        for (let i = 0; i < 7; i++) {
+          const ang = (Math.PI * 2 * i) / 7 + Math.random() * 0.4;
+          const spd = 0.85 + Math.random() * 1.05;
           this.trails.push({
             x: ev.toX + 0.5,
-            y: ev.toY + 0.45,
+            y: ev.toY + 0.42,
             vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd - 0.35,
-            size: 2.8,
+            vy: Math.sin(ang) * spd - 0.38,
+            size: 3.0,
             color: i % 2 === 0 ? '#fff3b0' : '#ff9800',
             createdAt: now,
             durationMs: 280
           });
         }
-        if (this.trails.length > 160) {
-          this.trails.splice(0, this.trails.length - 160);
+      } else if (ev.kind === 'warning' && ev.text === 'STUNNED!') {
+        audio.playHeavyStun();
+        this.triggerCameraShake(3.8, 150);
+        if (weightySelf && this.snapshot) {
+          this.hitstopFrozenServerNow =
+            this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
+          this.hitstopUntil = Math.max(this.hitstopUntil, now + 64);
+        }
+        for (let i = 0; i < 10; i++) {
+          const ang = (Math.PI * 2 * i) / 10 + Math.random() * 0.2;
+          const spd = 1.05 + Math.random() * 1.25;
+          this.trails.push({
+            x: ev.toX + 0.5,
+            y: ev.toY + 0.65,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 0.35,
+            size: i % 2 === 0 ? 3.4 : 2.6,
+            color: i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? '#fde047' : '#f59e0b',
+            createdAt: now,
+            durationMs: 340
+          });
+        }
+      } else if (ev.kind === 'block' && ev.text === 'PARRY!') {
+        audio.playShieldBlock();
+        this.triggerCameraShake(2.8, 120);
+        if (weightySelf && this.snapshot) {
+          this.hitstopFrozenServerNow =
+            this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
+          this.hitstopUntil = Math.max(this.hitstopUntil, now + 44);
+        }
+        for (let i = 0; i < 8; i++) {
+          const ang = (Math.PI * 2 * i) / 8 + Math.random() * 0.25;
+          const spd = 0.95 + Math.random() * 1.1;
+          this.trails.push({
+            x: ev.toX + 0.5,
+            y: ev.toY + 0.45,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 0.32,
+            size: i % 2 === 0 ? 3.2 : 2.6,
+            color: i % 2 === 0 ? '#ffffff' : '#facc15',
+            createdAt: now,
+            durationMs: 300
+          });
+        }
+      } else if (weightySelf && ev.kind === 'damage' && ev.text && !ev.text.startsWith('-') && this.self?.classId === 'knight') {
+        // Every single melee connect (even on a Lv.1 Slime!) gets crisp micro-hitstop & directional cut sparks!
+        const distFromSelf = Math.hypot(ev.toX - this.self.x, ev.toY - this.self.y);
+        if (distFromSelf <= 2.9 && this.snapshot) {
+          const curKind = this.self.combatAction?.kind;
+          const isHeavy =
+            curKind === 'poke' ||
+            curKind === 'bonk' ||
+            curKind === 'cleave' ||
+            curKind === 'paladin_shield_bash' ||
+            curKind === 'paladin_sun_chop' ||
+            curKind === 'zerk_wide_rip' ||
+            curKind === 'zerk_heavy_chop' ||
+            curKind === 'crushing_breaker';
+          this.hitstopFrozenServerNow =
+            this.snapshot.serverTime + Math.min(80, Math.max(0, now - this.snapshotReceivedAt));
+          this.hitstopUntil = Math.max(this.hitstopUntil, now + (isHeavy ? 48 : 30));
+          this.triggerCameraShake(isHeavy ? 2.4 : 1.35, isHeavy ? 105 : 70);
+          const cutAng = Math.atan2(ev.toY - this.self.y, ev.toX - this.self.x);
+          for (let i = 0; i < (isHeavy ? 6 : 4); i++) {
+            const spread = (Math.random() - 0.5) * 1.15;
+            const spd = 0.9 + Math.random() * 1.15;
+            this.trails.push({
+              x: ev.toX + 0.5,
+              y: ev.toY + 0.44,
+              vx: Math.cos(cutAng + spread) * spd,
+              vy: Math.sin(cutAng + spread) * spd - 0.25,
+              size: isHeavy ? 3.0 : 2.5,
+              color: i === 0 ? '#ffffff' : i % 2 === 0 ? '#fef08a' : '#f59e0b',
+              createdAt: now,
+              durationMs: 220
+            });
+          }
+        }
+      } else if (weightySelf && ev.actionKind === 'bonk' && ev.kind === 'aoe') {
+        this.triggerCameraShake(4.8, 195);
+        if (isSelfSource) audio.playSwordSwing(undefined, 'bonk');
+        for (let i = 0; i < 12; i++) {
+          const ang = (Math.PI * 2 * i) / 12 + Math.random() * 0.25;
+          const spd = 0.9 + Math.random() * 1.25;
+          this.trails.push({
+            x: ev.toX + 0.5,
+            y: ev.toY + 0.68,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd * 0.55 - 0.35,
+            size: i % 2 === 0 ? 3.5 : 2.8,
+            color: i % 3 === 0 ? '#fde047' : i % 3 === 1 ? '#d6b88d' : '#a17f59',
+            createdAt: now,
+            durationMs: 380
+          });
+        }
+      } else if (weightySelf && ev.actionKind === 'circle' && ev.kind === 'aoe') {
+        this.triggerCameraShake(3.6, 175);
+        if (isSelfSource) audio.playSwordSwing(undefined, 'circle');
+        for (let i = 0; i < 14; i++) {
+          const ang = (Math.PI * 2 * i) / 14;
+          this.trails.push({
+            x: ev.fromX + 0.5 + Math.cos(ang) * 0.45,
+            y: ev.fromY + 0.78 + Math.sin(ang) * 0.25,
+            vx: Math.cos(ang) * 1.25,
+            vy: -0.75 - Math.random() * 0.5,
+            size: 3.2,
+            color: i % 2 === 0 ? '#fef08a' : '#facc15',
+            createdAt: now,
+            durationMs: 460
+          });
+        }
+      } else if (weightySelf && ev.actionKind === 'focus' && ev.kind === 'aoe') {
+        if (isSelfSource) audio.playSwordSwing(undefined, 'focus');
+        for (let i = 0; i < 10; i++) {
+          const ang = (Math.PI * 2 * i) / 10;
+          this.trails.push({
+            x: ev.fromX + 0.5 + Math.cos(ang) * 0.72,
+            y: ev.fromY + 0.55 + Math.sin(ang) * 0.32,
+            vx: -Math.cos(ang) * 0.95,
+            vy: -Math.sin(ang) * 0.4 - 0.35,
+            size: 2.8,
+            color: i % 2 === 0 ? '#4de3c1' : '#ffffff',
+            createdAt: now,
+            durationMs: 360
+          });
+        }
+      } else if (weightySelf && ev.kind === 'slash') {
+        // Kick up crisp ground dust behind planted back boot to sell the physical lunge effort!
+        const dirAng = ev.angle ?? Math.atan2(ev.toY - ev.fromY, ev.toX - ev.fromX);
+        const isHeavySlash =
+          ev.actionKind === 'cleave' ||
+          ev.actionKind === 'zerk_wide_rip' ||
+          ev.actionKind === 'zerk_heavy_chop' ||
+          ev.actionKind === 'paladin_sun_chop' ||
+          ev.actionKind === 'crushing_breaker';
+        const dustCount = isHeavySlash ? 7 : ev.actionKind === 'poke' || ev.actionKind === 'paladin_shield_bash' ? 5 : 3;
+        for (let i = 0; i < dustCount; i++) {
+          const backAng =
+            ev.actionKind === 'cleave'
+              ? (i / dustCount) * Math.PI * 2
+              : dirAng + Math.PI + (Math.random() - 0.5) * 0.9;
+          const spd = 0.55 + Math.random() * 0.65;
+          this.trails.push({
+            x: ev.fromX + 0.5 + Math.cos(backAng) * 0.22,
+            y: ev.fromY + 0.92,
+            vx: Math.cos(backAng) * spd,
+            vy: -0.18 - Math.random() * 0.22,
+            size: isHeavySlash ? 3.2 : 2.6,
+            color:
+              ev.actionKind === 'zerk_wide_rip' || ev.actionKind === 'zerk_heavy_chop'
+                ? i % 2 === 0
+                  ? '#fb923c'
+                  : '#b91c1c'
+                : ev.actionKind === 'cleave' || ev.actionKind === 'paladin_sun_chop'
+                  ? i % 2 === 0
+                    ? '#fde047'
+                    : '#d6c6ac'
+                  : '#d6c6ac',
+            createdAt: now,
+            durationMs: 280
+          });
+        }
+        if (ev.actionKind === 'cleave') {
+          this.triggerCameraShake(3.2, 125);
+          if (isSelfSource) audio.playSwordSwing(undefined, 'cleave');
+        } else if (ev.actionKind === 'zerk_heavy_chop' || ev.actionKind === 'paladin_sun_chop') {
+          this.triggerCameraShake(2.8, 125);
+        } else if (ev.actionKind === 'poke' || ev.actionKind === 'paladin_shield_bash' || ev.actionKind === 'zerk_wide_rip') {
+          this.triggerCameraShake(2.0, 95);
         }
       } else if (ev.kind === 'aoe' && (ev.radius ?? 0) >= 2.2) {
         this.triggerCameraShake(4.0, 175);
       } else if (ev.kind === 'levelup') {
         this.triggerCameraShake(2.6, 150);
+      }
+      if (this.trails.length > 160) {
+        this.trails.splice(0, this.trails.length - 160);
       }
 
       // Live Training Golem DPS tracker (rolling 5-second window + peak hit!)
@@ -723,22 +1589,27 @@ export class WorldRenderer {
     );
     if (this.connected && stickMag >= 0.05 && this.map && !isInDodgeOrBlink) {
       // 60/120 FPS client-side prediction using exact same shared collision physics
+      const predNow = this.snapshot
+        ? this.snapshot.serverTime + Math.min(80, Math.max(0, performance.now() - this.snapshotReceivedAt))
+        : Date.now();
       const moveSpeed =
         PLAYER_SPEED_TILES_PER_SEC *
-        (this.self ? getPlayerMoveSpeedMultiplier(this.self, this.snapshot?.serverTime ?? Date.now()) : 1);
-      const next = moveContinuous(
-        this.map,
-        cur.x,
-        cur.y,
-        this.localStickVx,
-        this.localStickVy,
-        dtSec,
-        moveSpeed
-      );
-      cur.x = next.x;
-      cur.y = next.y;
+        (this.self ? getPlayerMoveSpeedMultiplier(this.self, predNow) : 1);
+      if (moveSpeed > 0.001) {
+        const next = moveContinuous(
+          this.map,
+          cur.x,
+          cur.y,
+          this.localStickVx,
+          this.localStickVy,
+          dtSec,
+          moveSpeed
+        );
+        cur.x = next.x;
+        cur.y = next.y;
+      }
       // Gentle reconciliation toward authoritative state so there is never visible rubber-banding
-      const pull = 1 - Math.exp(-5.5 * dtSec);
+      const pull = 1 - Math.exp(-(moveSpeed <= 0.001 ? 14 : 5.5) * dtSec);
       cur.x += (authX - cur.x) * pull;
       cur.y += (authY - cur.y) * pull;
     } else {
@@ -1124,6 +1995,37 @@ export class WorldRenderer {
           ctx.fillRect(dx + Math.round(ts * 0.34), dy + Math.round(ts * 0.42), Math.round(ts * 0.3), 2);
         }
       }
+    }
+
+    // 1B. Living Bustling Water Fish Schools — actual species from every fishing spot swimming across ponds & lakes!
+    if (!this.waterFishEco || this.waterFishEco.zoneId !== this.map.id) {
+      this.waterFishEco = buildZoneWaterFishEcosystem(this.map);
+      this.lastFishEcoStepMs = now;
+    }
+    if (this.waterFishEco.fish.length > 0) {
+      const ecoDt = this.lastFishEcoStepMs > 0 ? Math.min(0.05, Math.max(0.004, (now - this.lastFishEcoStepMs) / 1000)) : 0.016;
+      this.lastFishEcoStepMs = now;
+      let disturbance: WaterFishDisturbance | null = null;
+      const fv = this.selfFishingVisual;
+      if (fv && typeof fv.targetX === 'number' && typeof fv.targetY === 'number') {
+        if (fv.phase === 'cast_fwd' || fv.phase === 'bite' || fv.phase === 'reeling') {
+          disturbance = { x: fv.targetX + 0.5, y: fv.targetY + 0.5, mode: 'scatter' };
+        } else if (fv.phase === 'wait') {
+          disturbance = { x: fv.targetX + 0.5, y: fv.targetY + 0.5, mode: 'attract' };
+        }
+      }
+      stepWaterFishEcosystem(this.waterFishEco, this.map, ecoDt, now, disturbance);
+      drawWaterFishEcosystem(
+        ctx,
+        this.waterFishEco,
+        this.map,
+        ts,
+        now,
+        this.camX - viewW / 2,
+        this.camX + viewW / 2,
+        this.camY - viewH / 2,
+        this.camY + viewH / 2
+      );
     }
 
     // 2. Animated Torch / Crystal Light Pools (frustum-culled cached glow sprites — zero per-frame gradient allocations!)
@@ -1678,17 +2580,29 @@ export class WorldRenderer {
           ctx.translate(sx, sy);
           ctx.rotate(ang);
 
+          const isSlimePounce = mon.sprite === 'slime';
           // Corridor danger footprint
-          ctx.fillStyle = isWindup ? 'rgba(220, 56, 38, 0.22)' : 'rgba(255, 126, 52, 0.16)';
+          ctx.fillStyle = isSlimePounce
+            ? isWindup
+              ? 'rgba(74, 222, 128, 0.22)'
+              : 'rgba(134, 239, 172, 0.16)'
+            : isWindup
+              ? 'rgba(220, 56, 38, 0.22)'
+              : 'rgba(255, 126, 52, 0.16)';
           ctx.beginPath();
           ctx.roundRect(0, -halfW, laneLen, halfW * 2, halfW * 0.35);
           ctx.fill();
 
-          // Sweeping fill bar during charge windup so player can time their dodge!
+          // Sweeping fill bar during charge windup so player can time their dodge or Block Parry!
           if (isWindup) {
             const fillGrad = ctx.createLinearGradient(0, 0, Math.max(8, laneLen * progress), 0);
-            fillGrad.addColorStop(0, 'rgba(255, 92, 48, 0.48)');
-            fillGrad.addColorStop(1, 'rgba(255, 194, 72, 0.56)');
+            if (isSlimePounce) {
+              fillGrad.addColorStop(0, 'rgba(74, 222, 128, 0.44)');
+              fillGrad.addColorStop(1, 'rgba(250, 204, 21, 0.62)');
+            } else {
+              fillGrad.addColorStop(0, 'rgba(255, 92, 48, 0.48)');
+              fillGrad.addColorStop(1, 'rgba(255, 194, 72, 0.56)');
+            }
             ctx.fillStyle = fillGrad;
             ctx.beginPath();
             ctx.roundRect(0, -halfW + 2, Math.max(4, laneLen * progress), (halfW - 2) * 2, halfW * 0.28);
@@ -1698,7 +2612,7 @@ export class WorldRenderer {
           // Pulsing directional guide chevrons down the charge corridor
           const chevCount = Math.max(2, Math.floor(laneLen / (ts * 0.85)));
           const chevPhase = ((now / 190) % 1) * (laneLen / chevCount);
-          ctx.strokeStyle = isWindup ? 'rgba(255, 232, 138, 0.88)' : 'rgba(255, 210, 120, 0.5)';
+          ctx.strokeStyle = isWindup ? 'rgba(255, 245, 168, 0.92)' : 'rgba(255, 210, 120, 0.5)';
           ctx.lineWidth = 2.4;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
@@ -1712,8 +2626,14 @@ export class WorldRenderer {
             ctx.stroke();
           }
 
-          // Corridor border rails + end cap
-          ctx.strokeStyle = isWindup ? 'rgba(255, 108, 72, 0.92)' : 'rgba(255, 152, 74, 0.55)';
+          // Corridor border rails + landing target cap
+          ctx.strokeStyle = isSlimePounce
+            ? isWindup
+              ? 'rgba(250, 204, 21, 0.94)'
+              : 'rgba(134, 239, 172, 0.6)'
+            : isWindup
+              ? 'rgba(255, 108, 72, 0.92)'
+              : 'rgba(255, 152, 74, 0.55)';
           ctx.lineWidth = 2;
           ctx.setLineDash([7, 5]);
           ctx.beginPath();
@@ -1723,6 +2643,36 @@ export class WorldRenderer {
 
           ctx.restore();
         }
+      }
+
+      // Reusable telegraphed close-range melee strike zone (e.g. Emerald Slime Hop-Bump — dodge out or Block Parry!)
+      if (
+        mon.meleeWindupUntil &&
+        groundServerNow < mon.meleeWindupUntil &&
+        mon.meleeTargetX !== undefined &&
+        mon.meleeTargetY !== undefined
+      ) {
+        const wStart = mon.meleeWindupStartedAt ?? groundServerNow;
+        const wDur = Math.max(1, mon.meleeWindupUntil - wStart);
+        const prog = Math.min(1, Math.max(0, (groundServerNow - wStart) / wDur));
+        const remMs = Math.max(0, mon.meleeWindupUntil - groundServerNow);
+        const pxUnit = Math.max(2, Math.round(ts / 24));
+        const tx = (mon.meleeTargetX + 0.5) * ts;
+        const ty = (mon.meleeTargetY + 0.68) * ts;
+        const maxR = ts * 0.82;
+        const nearImpact = remMs < 150;
+        const ringColor = nearImpact ? '#ffffff' : mon.sprite === 'slime' ? '#fde047' : '#fb923c';
+
+        ctx.save();
+        ctx.globalAlpha = 0.22 + prog * 0.24;
+        ctx.fillStyle = nearImpact ? '#fef08a' : mon.sprite === 'slime' ? '#4ade80' : '#f97316';
+        ctx.beginPath();
+        ctx.ellipse(tx, ty, maxR * (0.35 + prog * 0.65), maxR * (0.35 + prog * 0.65) * 0.56, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = 0.88;
+        drawPixelRing(ctx, tx, ty, maxR, ringColor, pxUnit, 0.56, nearImpact ? 2 : 1);
+        ctx.restore();
       }
     }
 
@@ -1740,52 +2690,165 @@ export class WorldRenderer {
       const isInside = isFriendly && Math.hypot(selfPos.x - aura.x, selfPos.y - aura.y) <= aura.radius + 0.15;
       const pulse = 0.78 + 0.22 * Math.sin(now / 260);
       const fadeAlpha = remainingMs < 1500 ? Math.max(0.2, remainingMs / 1500) : 1;
+      const isDivineSanctuary = aura.kind === 'paladin_divine_aegis';
+      const isCircleSanctify = aura.kind === 'knight_circle_of_protection' && aura.mutatorId === 'kn_mut_circle_wide';
+      const isBastion = isDivineSanctuary && aura.mutatorId === 'pld_mut_aegis_bastion';
+      const isWrath = isDivineSanctuary && aura.mutatorId === 'pld_mut_aegis_wrath';
+      const rimColor = isWrath ? '#fb923c' : isDivineSanctuary ? '#fef08a' : aura.color;
 
       ctx.save();
       ctx.globalAlpha = fadeAlpha * (isFriendly ? 1 : 0.45);
 
       // Soft radiant ground fill via cached glow sprite (zero per-frame gradient allocation!)
-      const auraGlow = this.getGlowSprite(`aura:${aura.color}:${isInside ? 1 : 0}`, [
-        [0, `${aura.color}18`],
-        [0.7, `${aura.color}${isInside ? '38' : '24'}`],
-        [1, `${aura.color}00`]
+      const auraGlow = this.getGlowSprite(`aura:${rimColor}:${isInside ? 1 : 0}`, [
+        [0, `${rimColor}18`],
+        [0.7, `${rimColor}${isInside ? '3c' : '26'}`],
+        [1, `${rimColor}00`]
       ]);
       ctx.drawImage(auraGlow, cx - rPx, cy - rPx, rPx * 2, rPx * 2);
 
-      // Outer glowing rim (crisp soft halo + core stroke without expensive shadowBlur)
-      ctx.strokeStyle = `${aura.color}44`;
-      ctx.lineWidth = isInside ? 7.5 : 5.0;
-      ctx.beginPath();
-      ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = aura.color;
-      ctx.lineWidth = isInside ? 3.0 : 2.2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
-      ctx.stroke();
+      if (isDivineSanctuary) {
+        // Lv.30 PALADIN DIVINE SANCTUARY: SHARP 8-SIDED CATHEDRAL OCTAGON FORTRESS (architectural & angular — NOT a circle!)
+        const traceOctagon = (ox: number, oy: number, rad: number) => {
+          ctx.beginPath();
+          for (let s = 0; s < 8; s++) {
+            const a = (s * Math.PI) / 4 + Math.PI / 8;
+            const vx = ox + Math.cos(a) * rad;
+            const vy = oy + Math.sin(a) * rad;
+            if (s === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+        };
 
-      // Rotating dashed sacred rune ring
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate((now / 1800) % (Math.PI * 2));
-      ctx.strokeStyle = '#fffbeb';
-      ctx.globalAlpha = fadeAlpha * (isInside ? 0.8 : 0.55) * pulse;
-      ctx.lineWidth = 1.6;
-      ctx.setLineDash([8, 8]);
-      ctx.beginPath();
-      ctx.arc(0, 0, rPx * 0.84, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // 6 orbiting light motes along the sacred ring
-      ctx.fillStyle = '#fffbeb';
-      for (let i = 0; i < 6; i++) {
-        const ang = (i * Math.PI * 2) / 6;
-        ctx.beginPath();
-        ctx.arc(Math.cos(ang) * rPx * 0.84, Math.sin(ang) * rPx * 0.84, 2.3, 0, Math.PI * 2);
+        // Soft glowing cathedral floor wash clipped inside the 8 straight walls
+        ctx.fillStyle = isWrath ? 'rgba(251, 146, 60, 0.14)' : 'rgba(254, 240, 138, 0.14)';
+        traceOctagon(cx, cy, rPx);
         ctx.fill();
+
+        // Double-beveled straight 8-sided fortress masonry border
+        ctx.strokeStyle = `${rimColor}55`;
+        ctx.lineWidth = isInside ? 10 : 7.2;
+        traceOctagon(cx, cy, rPx);
+        ctx.stroke();
+
+        ctx.strokeStyle = rimColor;
+        ctx.lineWidth = isInside ? 3.8 : 3.0;
+        traceOctagon(cx, cy, rPx);
+        ctx.stroke();
+
+        ctx.strokeStyle = isWrath ? '#fde047' : '#ffffff';
+        ctx.globalAlpha = fadeAlpha * (isInside ? 0.85 : 0.6) * pulse;
+        ctx.lineWidth = 1.6;
+        traceOctagon(cx, cy, rPx * 0.91);
+        ctx.stroke();
+
+        // 8 stationary marble-gold corner turret spires & edge battlements/wrath arcs!
+        ctx.globalAlpha = fadeAlpha * (isFriendly ? 0.96 : 0.5);
+        for (let s = 0; s < 8; s++) {
+          const a = (s * Math.PI) / 4 + Math.PI / 8;
+          const nextA = ((s + 1) * Math.PI) / 4 + Math.PI / 8;
+          const vx = cx + Math.cos(a) * rPx;
+          const vy = cy + Math.sin(a) * rPx;
+          const nx = cx + Math.cos(nextA) * rPx;
+          const ny = cy + Math.sin(nextA) * rPx;
+
+          // Corner turret spire (diamond marble plinth + glowing gold top!)
+          ctx.fillStyle = isWrath ? '#fb923c' : '#facc15';
+          ctx.fillRect(Math.round(vx - 5), Math.round(vy - 8), 10, 12);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(vx - 3), Math.round(vy - 6), 6, 7);
+
+          if (isBastion) {
+            // Bastion mutator: shield-wall battlements placed squarely along every straight edge!
+            const mx = (vx + nx) * 0.5;
+            const my = (vy + ny) * 0.5;
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(Math.round(mx - 6), Math.round(my - 5), 12, 9);
+            ctx.fillStyle = '#fffbeb';
+            ctx.fillRect(Math.round(mx - 3), Math.round(my - 3), 6, 5);
+          }
+
+          if (isWrath) {
+            // Wrath mutator: jagged white-gold lightning arcs chaining between adjacent octagon corners!
+            const jitter = Math.sin(now / 75 + s * 2.1) * 7;
+            const midX = (vx + nx) * 0.5 + Math.cos(a + Math.PI / 8) * jitter;
+            const midY = (vy + ny) * 0.5 + Math.sin(a + Math.PI / 8) * jitter;
+            ctx.strokeStyle = s % 2 === 0 ? '#ffffff' : '#fde047';
+            ctx.lineWidth = 2.0;
+            ctx.beginPath();
+            ctx.moveTo(vx, vy);
+            ctx.lineTo(midX, midY);
+            ctx.lineTo(nx, ny);
+            ctx.stroke();
+          }
+        }
+
+        // Inscribed rotating 8-point cathedral star inside the octagon!
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((now / 2000) % (Math.PI * 2));
+        ctx.strokeStyle = isWrath ? '#fde047' : '#fffbeb';
+        ctx.globalAlpha = fadeAlpha * (isInside ? 0.72 : 0.48) * pulse;
+        ctx.lineWidth = 1.8;
+        for (const offset of [0, Math.PI / 4]) {
+          ctx.beginPath();
+          for (let i = 0; i < 4; i++) {
+            const a = offset + (i * Math.PI) / 2;
+            const px0 = Math.cos(a) * rPx * 0.78;
+            const py0 = Math.sin(a) * rPx * 0.78;
+            if (i === 0) ctx.moveTo(px0, py0);
+            else ctx.lineTo(px0, py0);
+          }
+          ctx.closePath();
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else {
+        // Outer glowing rim (Knight Circle of Protection & Wizard Mana Well keep their smooth sacred circle!)
+        ctx.strokeStyle = `${rimColor}48`;
+        ctx.lineWidth = isInside ? 7.5 : 5.0;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = rimColor;
+        ctx.lineWidth = isInside ? 3.0 : 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+        ctx.stroke();
+
+        if (isCircleSanctify) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.globalAlpha = fadeAlpha * (isInside ? 0.8 : 0.55) * pulse;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rPx * 0.93, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Rotating dashed inner ring + orbiting light motes
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((now / 1800) % (Math.PI * 2));
+        ctx.strokeStyle = '#fffbeb';
+        ctx.globalAlpha = fadeAlpha * (isInside ? 0.85 : 0.58) * pulse;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([8, 8]);
+        ctx.beginPath();
+        ctx.arc(0, 0, rPx * 0.84, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const moteCount = isCircleSanctify ? 10 : 6;
+        ctx.fillStyle = '#fffbeb';
+        for (let i = 0; i < moteCount; i++) {
+          const ang = (i * Math.PI * 2) / moteCount;
+          ctx.beginPath();
+          ctx.arc(Math.cos(ang) * rPx * 0.84, Math.sin(ang) * rPx * 0.84, isCircleSanctify ? 2.8 : 2.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
       }
-      ctx.restore();
 
       const secsLeft = Math.max(1, Math.ceil(remainingMs / 1000));
       const tag = isInside ? `${aura.name} (${secsLeft}s • ACTIVE)` : `${aura.name} (${secsLeft}s)`;
@@ -1794,7 +2857,7 @@ export class WorldRenderer {
         tag,
         cx,
         cy + rPx + 13,
-        isInside ? '#fef08a' : aura.color,
+        isInside ? '#fef08a' : rimColor,
         getPixelIconCanvas('sparkle')
       );
       ctx.restore();
@@ -1957,6 +3020,47 @@ export class WorldRenderer {
       }
     }
 
+    // Render persistent world-locked ground contact decals (boot prints, pressed grass, paw tracks & wet slime ooze!)
+    for (let i = this.groundDecals.length - 1; i >= 0; i--) {
+      const dec = this.groundDecals[i];
+      const elapsed = now - dec.createdAt;
+      if (elapsed >= dec.durationMs) {
+        this.groundDecals.splice(i, 1);
+        continue;
+      }
+      const life = elapsed / dec.durationMs;
+      // Hold strong for the first 55% of life, then fade smoothly away
+      const fade = life < 0.55 ? 1 : 1 - (life - 0.55) / 0.45;
+      const gx = dec.x * ts;
+      const gy = dec.y * ts;
+      ctx.save();
+      ctx.translate(gx, gy);
+      if (dec.kind === 'slime_ooze') {
+        // Wet translucent emerald slime smear + tiny glossy highlight pixel glued to the ground!
+        ctx.globalAlpha = fade * 0.52;
+        ctx.fillStyle = dec.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, dec.rx, dec.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (dec.highlight) {
+          ctx.globalAlpha = fade * 0.65;
+          ctx.fillStyle = dec.highlight;
+          ctx.fillRect(Math.round(-dec.rx * 0.35), Math.round(-dec.ry * 0.35), 2, 1.5);
+        }
+      } else {
+        // Crisp grounded boot sole / pressed grass / paw track aligned to step direction
+        ctx.rotate(dec.angle);
+        ctx.globalAlpha = fade * (dec.kind === 'boot' ? 0.44 : dec.kind === 'grass_step' ? 0.36 : 0.32);
+        ctx.fillStyle = dec.color;
+        ctx.fillRect(Math.round(-dec.rx), Math.round(-dec.ry), Math.max(2, Math.round(dec.rx * 2)), Math.max(2, Math.round(dec.ry * 2)));
+        if (dec.kind === 'boot') {
+          // Tiny heel mark just behind the sole so boot prints read naturally on dirt/sand/snow!
+          ctx.fillRect(Math.round(-dec.rx - 2), Math.round(-dec.ry * 0.8), 2, Math.max(2, Math.round(dec.ry * 1.6)));
+        }
+      }
+      ctx.restore();
+    }
+
     // Render subtle footstep dust puffs & Wizard levitation sparkles beneath characters
     for (let i = this.trails.length - 1; i >= 0; i--) {
       const pt = this.trails[i];
@@ -1968,12 +3072,11 @@ export class WorldRenderer {
       const t = elapsed / pt.durationMs;
       const x = (pt.x + pt.vx * t) * ts;
       const y = (pt.y + pt.vy * t) * ts;
+      const sz = Math.max(1.5, pt.size * (1 - t * 0.35));
       ctx.save();
       ctx.globalAlpha = (1 - t) * 0.72;
       ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(x, y, pt.size * (1 - t * 0.35), 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(Math.round(x - sz), Math.round(y - sz), Math.round(sz * 2), Math.round(sz * 2));
       ctx.restore();
     }
 
@@ -2014,7 +3117,7 @@ export class WorldRenderer {
       }
     }
 
-    // Tall 32x40 lush trees with gnarled roots
+    // Tall 44x56 sculpted trees (exact 32px/tile 1:1 pixel density matching Heroes & Cottages)
     for (let y = minTileY; y <= maxTileY; y++) {
       const row = this.map.tiles[y];
       for (let x = minTileX; x <= maxTileX; x++) {
@@ -2023,8 +3126,12 @@ export class WorldRenderer {
         yItems.push({
           sortY: (y + 0.96) * ts,
           draw: () => {
-            this.drawShadow(ctx, (x + 0.5) * ts, (y + 0.94) * ts, ts * 0.36);
-            ctx.drawImage(treeImg, x * ts, (y - 0.25) * ts, ts, ts * 1.25);
+            const drawW = Math.round(ts * (treeImg.width / 32));
+            const drawH = Math.round(ts * (treeImg.height / 32));
+            const drawX = Math.round((x + 0.5) * ts - drawW / 2);
+            const drawY = Math.round((y + 1.0) * ts - drawH);
+            this.drawShadow(ctx, (x + 0.5) * ts, (y + 0.94) * ts, ts * 0.44);
+            ctx.drawImage(treeImg, drawX, drawY, drawW, drawH);
           }
         });
       }
@@ -2117,40 +3224,39 @@ export class WorldRenderer {
         const isWalking = segT >= 0.12;
         const facingLeft = p1[0] < p0[0] - 0.05;
         yItems.push({
-          sortY: (gy + 0.85) * ts,
+          sortY: (gy + 0.96) * ts,
           draw: () => {
             const px = gx * ts;
             const py = gy * ts;
-            const bob = isWalking ? Math.abs(Math.sin(now * 0.011)) * 2.5 : 0;
-            const s = ts / 48;
-            this.drawShadow(ctx, px + ts * 0.5, py + ts * 0.88, ts * 0.27);
+            const guardPoses: CharacterPose[] = ['strideL', 'passL', 'strideR', 'passR'];
+            const guardPose: CharacterPose = isWalking
+              ? guardPoses[Math.floor((now / 185) + patrol.phaseOffset * 8) % 4]
+              : 'idle';
+            const guardSprite = getCharacterSprite(
+              'knight',
+              guardPose,
+              {
+                weapon: 'iron_runeblade',
+                offhand: 'aegis_kite',
+                armor: 'squire_hauberk',
+                helm: 'iron_coif',
+                cape: 'traveler_cloak'
+              },
+              { cloakTint: patrol.cloak }
+            );
+            const guardSize = Math.round(ts * 1.5);
+            const guardX = Math.round(px - (guardSize - ts) / 2);
+            const guardTopY = Math.round(py + ts * 0.975 - guardSize * (43.5 / 48));
+            this.drawShadow(ctx, px + ts * 0.5, py + ts * 0.96, ts * 0.32);
             ctx.save();
-            ctx.translate(px + ts * 0.5, py + ts * 0.84 - bob);
-            if (facingLeft) ctx.scale(-1, 1);
-            // Cloak & steel breastplate
-            ctx.fillStyle = patrol.cloak;
-            ctx.fillRect(-7 * s, -18 * s, 14 * s, 13 * s);
-            ctx.fillStyle = '#cbd5e1';
-            ctx.fillRect(-5.5 * s, -17 * s, 11 * s, 10 * s);
-            ctx.fillStyle = '#94a3b8';
-            ctx.fillRect(-5.5 * s, -11 * s, 11 * s, 4 * s);
-            // Boots
-            const stride = isWalking ? Math.sin(now * 0.011) * 2.2 * s : 0;
-            ctx.fillStyle = '#334155';
-            ctx.fillRect(-4.5 * s + stride, -5 * s, 3.5 * s, 5 * s);
-            ctx.fillRect(1 * s - stride, -5 * s, 3.5 * s, 5 * s);
-            // Plumed steel helm
-            ctx.fillStyle = '#e2e8f0';
-            ctx.fillRect(-5 * s, -26 * s, 10 * s, 9 * s);
-            ctx.fillStyle = '#1e293b';
-            ctx.fillRect(-2 * s, -22 * s, 6 * s, 2.5 * s);
-            ctx.fillStyle = '#f5c542';
-            ctx.fillRect(-2 * s, -29 * s, 4 * s, 3.5 * s);
-            // Upright spear / halberd
-            ctx.fillStyle = '#78350f';
-            ctx.fillRect(6.5 * s, -30 * s, 2 * s, 28 * s);
-            ctx.fillStyle = '#e2e8f0';
-            ctx.fillRect(5.5 * s, -34 * s, 4 * s, 6 * s);
+            ctx.imageSmoothingEnabled = false;
+            if (facingLeft) {
+              ctx.translate(guardX + guardSize, guardTopY);
+              ctx.scale(-1, 1);
+              ctx.drawImage(guardSprite, 0, 0, guardSize, guardSize);
+            } else {
+              ctx.drawImage(guardSprite, guardX, guardTopY, guardSize, guardSize);
+            }
             ctx.restore();
           }
         });
@@ -2681,15 +3787,20 @@ export class WorldRenderer {
                   ? '#e8f582'
                   : '#a6e68a';
 
+        const treeDrawW = !isDepleted && spriteImg ? Math.round(ts * (spriteImg.width / 32)) : ts;
+        const treeDrawH = !isDepleted && spriteImg ? Math.round(ts * (spriteImg.height / 32)) : ts;
+        const canopyTopY = isDepleted ? node.y * ts : Math.round((node.y + 1.0) * ts - treeDrawH);
+
         yItems.push({
           sortY: (node.y + 0.96) * ts,
           draw: () => {
-            this.drawShadow(ctx, cx, (node.y + 0.94) * ts, isDepleted ? ts * 0.28 : ts * 0.4);
+            this.drawShadow(ctx, cx, (node.y + 0.94) * ts, isDepleted ? ts * 0.28 : ts * 0.44);
             if (spriteImg) {
               if (isDepleted) {
                 ctx.drawImage(spriteImg, node.x * ts, node.y * ts, ts, ts);
               } else {
-                ctx.drawImage(spriteImg, node.x * ts, (node.y - 0.25) * ts, ts, ts * 1.25);
+                const drawX = Math.round(cx - treeDrawW / 2);
+                ctx.drawImage(spriteImg, drawX, canopyTopY, treeDrawW, treeDrawH);
               }
             }
           }
@@ -2703,7 +3814,7 @@ export class WorldRenderer {
             if (node.hp < node.maxHp) {
               const barW = Math.round(ts * 0.72);
               const barX = cx - barW / 2;
-              const barY = (node.y - 0.26) * ts - 2;
+              const barY = canopyTopY - 2;
               ctx.fillStyle = 'rgba(0,0,0,0.78)';
               ctx.fillRect(barX - 1, barY - 1, barW + 2, 6);
               ctx.fillStyle = '#9ae66e';
@@ -2713,7 +3824,7 @@ export class WorldRenderer {
               ctx,
               node.name,
               cx,
-              (node.y - 0.28) * ts - 4,
+              canopyTopY - 4,
               labelColor,
               getPixelIconCanvas('node_axe')
             );
@@ -3026,7 +4137,7 @@ export class WorldRenderer {
       }
     }
 
-    // NPCs (32x32 grounded flush onto their shadow, each with a bespoke 16-bit pixel role badge!)
+    // NPCs (48x48 articulated hero-matched townsfolk locked 1:1 with player scale & grounded flush onto contact shadows!)
     for (const npc of this.snapshot.npcs) {
       if (npc.x < minTileX - 2 || npc.x > maxTileX + 2 || npc.y < minTileY - 2 || npc.y > maxTileY + 2) {
         continue;
@@ -3035,22 +4146,29 @@ export class WorldRenderer {
       const y = npc.y * ts;
       const img = this.atlas.npcs.get(npc.sprite);
       const roleIcon = getPixelIconCanvas(getNpcRoleIconKey(npc.role));
+      const npcDrawSize = Math.round(ts * 1.5);
+      const npcDrawX = Math.round(x - (npcDrawSize - ts) / 2);
+      const npcDrawY = Math.round(y + ts * 0.975 - npcDrawSize * (43.5 / 48));
       yItems.push({
         sortY: (npc.y + 0.98) * ts,
         draw: () => {
-          this.drawShadow(ctx, x + ts / 2, y + ts - 2, ts * 0.28);
+          this.drawShadow(ctx, x + ts / 2, y + ts * 0.96, ts * 0.32);
           if (img) {
-            ctx.drawImage(img, x, y, ts, ts);
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(img, npcDrawX, npcDrawY, npcDrawSize, npcDrawSize);
+            ctx.restore();
           }
         }
       });
       const questMarker = getNpcQuestMarker(this.self, npc.id);
+      const labelY = Math.round(y - ts * 0.24);
       labelDraws.push(() => {
-        this.drawWorldLabel(ctx, npc.name, x + ts / 2, y - 5, '#f5de98', roleIcon);
+        this.drawWorldLabel(ctx, npc.name, x + ts / 2, labelY, '#f5de98', roleIcon);
         if (questMarker) {
           const bob = Math.sin(now / 280 + npc.x) * 3;
           const mx = x + ts / 2;
-          const my = y - 24 + bob;
+          const my = labelY - 19 + bob;
           const symbol = questMarker === 'available' ? '!' : '?';
           const bg =
             questMarker === 'turnin'
@@ -3104,14 +4222,67 @@ export class WorldRenderer {
     for (const mon of this.snapshot.monsters) {
       const isCharging = mon.chargeState === 'charging';
       const isChargeWindup = mon.chargeState === 'windup';
+      const isMeleeWindup = Boolean(mon.meleeWindupUntil && monsterServerNow < mon.meleeWindupUntil);
+      const isRecovering = Boolean(mon.recoverUntil && monsterServerNow < mon.recoverUntil);
+      const isHitStuttered = Boolean(mon.hitStutterUntil && monsterServerNow < mon.hitStutterUntil);
+      const isStunned = Boolean(mon.stunnedUntil && monsterServerNow < mon.stunnedUntil);
       const prevVp = this.smoothPos.get(mon.id);
       const prevX = prevVp ? prevVp.x : mon.x;
       const prevY = prevVp ? prevVp.y : mon.y;
-      const vp = this.getInterpolated(mon.id, mon.x, mon.y, isCharging ? dtSec * 2.4 : dtSec);
-      const instantSpeed = dtSec > 0.001 ? Math.hypot(vp.x - prevX, vp.y - prevY) / dtSec : 0;
+      const snappyInterp = isCharging || isHitStuttered || isStunned || monsterServerNow < (mon.hitAnimUntil ?? 0);
+      const vp = this.getInterpolated(mon.id, mon.x, mon.y, snappyInterp ? dtSec * 2.5 : dtSec);
+      const instantSpeed =
+        isHitStuttered || isStunned
+          ? 0
+          : dtSec > 0.001
+            ? Math.hypot(vp.x - prevX, vp.y - prevY) / dtSec
+            : 0;
       const prevSmoothSpeed = this.monsterMoveSpeed.get(mon.id) ?? 0;
       const smoothSpeed = prevSmoothSpeed + (instantSpeed - prevSmoothSpeed) * Math.min(1, dtSec * 12);
       this.monsterMoveSpeed.set(mon.id, smoothSpeed);
+
+      // Stamp persistent world-locked ground contact marks as monsters move across dirt or grass!
+      const monStepDist = Math.hypot(vp.x - prevX, vp.y - prevY);
+      if (!mon.isTrainingDummy && monStepDist > 0.0005 && !isCharging) {
+        const nextDist = (this.monsterTrackDist.get(mon.id) ?? 0) + monStepDist;
+        const decalStep = mon.sprite === 'slime' ? 0.22 : 0.44;
+        if (nextDist >= decalStep) {
+          this.monsterTrackDist.set(mon.id, nextDist - decalStep);
+          const monTile = this.getTileAt(vp.x + 0.5, vp.y + 0.92);
+          if (mon.sprite === 'slime') {
+            this.groundDecals.push({
+              x: vp.x + 0.5 + (Math.random() - 0.5) * 0.08,
+              y: vp.y + 0.93 + (Math.random() - 0.5) * 0.05,
+              kind: 'slime_ooze',
+              angle: 0,
+              color: 'rgba(52, 174, 88, 0.72)',
+              highlight: '#d9ffe0',
+              rx: 5.8 + Math.random() * 2.4,
+              ry: 2.5 + Math.random() * 1.1,
+              createdAt: now,
+              durationMs: 3600
+            });
+          } else {
+            const moveAng = Math.atan2(vp.y - prevY, vp.x - prevX);
+            this.groundDecals.push({
+              x: vp.x + 0.5 + (Math.random() - 0.5) * 0.14,
+              y: vp.y + 0.94 + (Math.random() - 0.5) * 0.06,
+              kind: 'track',
+              angle: moveAng,
+              color: monTile === 'grass' ? '#1c4420' : monTile === 'snow' ? '#7b98b8' : '#3d2817',
+              rx: 2.2,
+              ry: 1.4,
+              createdAt: now,
+              durationMs: 2400
+            });
+          }
+          if (this.groundDecals.length > 180) {
+            this.groundDecals.splice(0, this.groundDecals.length - 180);
+          }
+        } else {
+          this.monsterTrackDist.set(mon.id, nextDist);
+        }
+      }
 
       const px = vp.x * ts;
       const py = vp.y * ts;
@@ -3133,11 +4304,16 @@ export class WorldRenderer {
 
       // Horizontal sprite flip so monsters visibly face left/right toward their prey!
       const faceLeft =
-        isCharging || isChargeWindup || isAttackAnim
+        isCharging || isChargeWindup || isMeleeWindup || isAttackAnim
           ? atkDx < -0.12
           : mon.dir === 'left';
 
-      // Choose expressive attack/charge/slam pose sprite when available
+      // Choose expressive pose sprite (multi-frame gooey crawl & battle stance for slimes, attack/charge/slam for others)
+      const monSeed = mon.id.charCodeAt(mon.id.length - 1) * 0.73;
+      const isSlimeCrawling = mon.sprite === 'slime' && !mon.isTrainingDummy && smoothSpeed >= 0.12 && !isMeleeWindup && !isAttackAnim && !isCharging && !isChargeWindup && !isStunned && !isHitStuttered;
+      const slimeCrawlCycleMs = mon.targetPlayerId ? 1050 : 1450;
+      const slimeCrawlPhase = ((now / slimeCrawlCycleMs + monSeed * 0.23) % 1 + 1) % 1;
+
       let spriteKey = mon.sprite;
       if (mon.sprite === 'boar' && isCharging) {
         spriteKey = 'boar_charge';
@@ -3146,8 +4322,29 @@ export class WorldRenderer {
         (Boolean(mon.telegraph) || (isAttackAnim && attackStyle === 'slam'))
       ) {
         spriteKey = 'golem_slam';
+      } else if (mon.sprite === 'slime') {
+        if (isAttackAnim && attackStyle === 'melee') {
+          spriteKey = 'slime_attack';
+        } else if (isMeleeWindup || isChargeWindup) {
+          spriteKey = 'slime_windup';
+        } else if (isSlimeCrawling) {
+          // 4-frame seamless liquid gooey roll: Rear Swell -> Top Crest -> Leading Nose Spill -> Ground Spread
+          const rollIdx = Math.floor(slimeCrawlPhase * 4) % 4;
+          spriteKey =
+            rollIdx === 0
+              ? 'slime_crawl_0'
+              : rollIdx === 1
+                ? 'slime_crawl_1'
+                : rollIdx === 2
+                  ? 'slime_crawl_2'
+                  : 'slime_crawl_3';
+        } else if (mon.combatStance === 'ready' && !isRecovering && !isStunned) {
+          spriteKey = 'slime_stance';
+        } else {
+          spriteKey = 'slime';
+        }
       } else if (
-        (isAttackAnim || Boolean(mon.telegraph)) &&
+        (isAttackAnim || isMeleeWindup || Boolean(mon.telegraph)) &&
         this.atlas.monsters.has(`${mon.sprite}_attack`)
       ) {
         spriteKey = `${mon.sprite}_attack`;
@@ -3155,17 +4352,62 @@ export class WorldRenderer {
       const img = this.atlas.monsters.get(spriteKey) ?? this.atlas.monsters.get(mon.sprite) ?? this.atlas.monsters.get('slime')!;
       const hitFlashImg = this.atlas.monsterHitFlashes.get(spriteKey) ?? this.atlas.monsterHitFlashes.get(mon.sprite);
 
-      // Compute dynamic animation offset, squash-and-stretch & tilt
-      const monSeed = mon.id.charCodeAt(mon.id.length - 1) * 0.73;
+      // Compute dynamic animation offset, squash-and-stretch, bottom-pinned rolling shear, shadow scale & tilt
       let offsetX = 0;
       let offsetY = 0;
       let scaleX = 1;
       let scaleY = 1;
+      let shadowScale = 1;
       let tiltRad = 0;
+      let skewX = 0;
       let muzzleAlpha = 0;
 
       if (!mon.isTrainingDummy) {
-        if (smoothSpeed >= 1.35) {
+        if (mon.sprite === 'slime') {
+          if (smoothSpeed >= 0.12) {
+            // Smooth Continuous Gooey Liquid Roll (heavy tumbling honey-drop wave over a flat glued wet belly — ZERO inching, ZERO hovering!)
+            const tau = slimeCrawlPhase * Math.PI * 2;
+            const rollWave = Math.sin(tau);
+            const crestWave = Math.cos(tau);
+            offsetY = 0;
+            // Smooth continuous forward-rolling shear + subtle liquid breathing synced to the 4 tumbling frames
+            skewX = -0.15 - rollWave * 0.11;
+            scaleX = 1.04 - crestWave * 0.065;
+            scaleY = 0.96 + crestWave * 0.065;
+            shadowScale = 1.04 - crestWave * 0.045;
+            // Occasional glistening translucent wet trail bead left behind as the jelly rolls forward
+            if (Math.random() < 0.06) {
+              const stepMag = Math.hypot(vp.x - prevX, vp.y - prevY);
+              const mvX = stepMag > 0.0005 ? (vp.x - prevX) / stepMag : faceLeft ? -1 : 1;
+              const mvY = stepMag > 0.0005 ? (vp.y - prevY) / stepMag : 0;
+              this.trails.push({
+                x: vp.x + 0.5 - mvX * 0.28 + (Math.random() - 0.5) * 0.12,
+                y: vp.y + 0.92 - mvY * 0.12 + (Math.random() - 0.5) * 0.05,
+                vx: 0,
+                vy: 0,
+                size: 2.5,
+                color: 'rgba(82, 214, 114, 0.5)',
+                createdAt: now,
+                durationMs: 680
+              });
+            }
+          } else if (mon.combatStance === 'ready') {
+            // Battle Stance: planted wide & squared up, slow deliberate breathing pulse facing the hero!
+            const stancePulse = Math.sin(now / 360 + monSeed);
+            offsetY = 0;
+            scaleX = 1.05 + stancePulse * 0.045;
+            scaleY = 0.95 - stancePulse * 0.045;
+            skewX = -0.04;
+            shadowScale = 1.08 + stancePulse * 0.035;
+          } else {
+            // Planted, weighty idle jelly breathing (zero hover, zero waddle!)
+            const breath = Math.sin(now / 540 + monSeed);
+            offsetY = 0;
+            scaleX = 1.02 + breath * 0.045;
+            scaleY = 0.98 - breath * 0.045;
+            shadowScale = 1.02 + breath * 0.035;
+          }
+        } else if (smoothSpeed >= 1.35) {
           // Active aggro walking stride
           const stride = Math.sin(now / 115 + monSeed);
           offsetY = -Math.abs(stride) * 2.8;
@@ -3182,7 +4424,6 @@ export class WorldRenderer {
       }
 
       if (isChargeWindup) {
-        // Tense crouch + rapid snorting shake + kicking hoof dust!
         const windupProgress = Math.min(
           1,
           Math.max(
@@ -3191,39 +4432,111 @@ export class WorldRenderer {
               Math.max(1, (mon.chargeWindupUntil ?? monsterServerNow + 1) - (mon.chargeStartedAt ?? monsterServerNow))
           )
         );
-        offsetX = Math.sin(now * 0.075) * (1.8 + windupProgress * 1.4);
-        offsetY = 2.2;
-        scaleX = 1.08 + windupProgress * 0.06;
-        scaleY = 0.92 - windupProgress * 0.06;
-        if (Math.random() < 0.25) {
-          this.trails.push({
-            x: vp.x + 0.5 - atkDx * 0.35 + (Math.random() - 0.5) * 0.25,
-            y: vp.y + 0.85,
-            vx: -atkDx * 0.45 + (Math.random() - 0.5) * 0.25,
-            vy: -0.35,
-            size: 3.4,
-            color: 'rgba(214, 184, 134, 0.8)',
-            createdAt: now,
-            durationMs: 360
-          });
+        if (mon.sprite === 'slime') {
+          // High-tier Slime Pounce windup (saved for evolved/boss slimes)
+          offsetX = Math.sin(now * 0.095) * (1.2 + windupProgress * 1.8);
+          offsetY = 2.0 * windupProgress;
+          scaleX = 1.12 + windupProgress * 0.24;
+          scaleY = 0.88 - windupProgress * 0.24;
+          shadowScale = 1.12 + windupProgress * 0.22;
+          tiltRad = 0;
+          skewX = 0.16 * windupProgress;
+          if (Math.random() < 0.34) {
+            this.trails.push({
+              x: vp.x + 0.5 + (Math.random() - 0.5) * 0.55,
+              y: vp.y + 0.78,
+              vx: (Math.random() - 0.5) * 0.4,
+              vy: -0.6 - Math.random() * 0.45,
+              size: 3.0,
+              color: Math.random() < 0.5 ? '#86efac' : '#4ade80',
+              createdAt: now,
+              durationMs: 320
+            });
+          }
+        } else {
+          // Tense crouch + rapid snorting shake + kicking hoof dust!
+          offsetX = Math.sin(now * 0.075) * (1.8 + windupProgress * 1.4);
+          offsetY = 2.2;
+          scaleX = 1.08 + windupProgress * 0.06;
+          scaleY = 0.92 - windupProgress * 0.06;
+          shadowScale = scaleX;
+          if (Math.random() < 0.25) {
+            this.trails.push({
+              x: vp.x + 0.5 - atkDx * 0.35 + (Math.random() - 0.5) * 0.25,
+              y: vp.y + 0.85,
+              vx: -atkDx * 0.45 + (Math.random() - 0.5) * 0.25,
+              vy: -0.35,
+              size: 3.4,
+              color: 'rgba(214, 184, 134, 0.8)',
+              createdAt: now,
+              durationMs: 360
+            });
+          }
         }
       } else if (isCharging) {
-        // Low galloping charge + heavy dust cloud trail!
-        offsetY = Math.abs(Math.sin(now * 0.045)) * -3.5;
-        scaleX = 1.15;
-        scaleY = 0.89;
-        tiltRad = faceLeft ? -0.11 : 0.11;
-        if (Math.random() < 0.65) {
-          this.trails.push({
-            x: vp.x + 0.5 - atkDx * 0.35 + (Math.random() - 0.5) * 0.2,
-            y: vp.y + 0.86,
-            vx: -atkDx * 0.55 + (Math.random() - 0.5) * 0.3,
-            vy: -0.4,
-            size: 4.4,
-            color: 'rgba(218, 188, 140, 0.85)',
-            createdAt: now,
-            durationMs: 420
-          });
+        if (mon.sprite === 'slime') {
+          const leapP = Math.min(
+            1,
+            Math.max(0, (monsterServerNow - (mon.chargeWindupUntil ?? monsterServerNow)) / 460)
+          );
+          const arc = Math.sin(leapP * Math.PI);
+          offsetY = -arc * 16;
+          scaleX = 0.88 + (1 - arc) * 0.2;
+          scaleY = 1.2 - (1 - arc) * 0.16;
+          tiltRad = (faceLeft ? -1 : 1) * (0.28 - leapP * 0.5);
+          shadowScale = Math.max(0.45, 1 - arc * 0.46);
+          if (Math.random() < 0.65) {
+            this.trails.push({
+              x: vp.x + 0.5 - atkDx * 0.25 + (Math.random() - 0.5) * 0.25,
+              y: vp.y + 0.65 - arc * 0.35,
+              vx: -atkDx * 0.65 + (Math.random() - 0.5) * 0.35,
+              vy: -0.25 + Math.random() * 0.4,
+              size: 3.6,
+              color: Math.random() < 0.5 ? '#4ade80' : '#bbf7d0',
+              createdAt: now,
+              durationMs: 360
+            });
+          }
+        } else {
+          // Low galloping charge + heavy dust cloud trail!
+          offsetY = Math.abs(Math.sin(now * 0.045)) * -3.5;
+          scaleX = 1.15;
+          scaleY = 0.89;
+          shadowScale = scaleX;
+          tiltRad = faceLeft ? -0.11 : 0.11;
+          if (Math.random() < 0.65) {
+            this.trails.push({
+              x: vp.x + 0.5 - atkDx * 0.35 + (Math.random() - 0.5) * 0.2,
+              y: vp.y + 0.86,
+              vx: -atkDx * 0.55 + (Math.random() - 0.5) * 0.3,
+              vy: -0.4,
+              size: 4.4,
+              color: 'rgba(218, 188, 140, 0.85)',
+              createdAt: now,
+              durationMs: 420
+            });
+          }
+        }
+      } else if (isMeleeWindup) {
+        // Reusable telegraphed close-range melee windup (coil back & shudder before snap strike!)
+        const wStart = mon.meleeWindupStartedAt ?? monsterServerNow;
+        const wEnd = mon.meleeWindupUntil ?? monsterServerNow + 1;
+        const wp = Math.min(1, Math.max(0, (monsterServerNow - wStart) / Math.max(1, wEnd - wStart)));
+        if (mon.sprite === 'slime') {
+          // Grounded coil back: pulls jelly mass backward low against the dirt with tense tremor!
+          offsetX = -atkDx * wp * 4.2 + Math.sin(now * 0.085) * wp * 1.1;
+          offsetY = -atkDy * wp * 1.4 + wp * 1.0;
+          scaleX = 1.04 + wp * 0.16;
+          scaleY = 0.96 - wp * 0.15;
+          skewX = 0.24 * wp; // draws top backward like a loaded spring!
+          shadowScale = 1.06 + wp * 0.14;
+          tiltRad = 0;
+        } else {
+          offsetX = -atkDx * wp * 4.5 + Math.sin(now * 0.08) * wp * 1.1;
+          offsetY = -atkDy * wp * 2.5 - wp * 1.5;
+          scaleX = 1 - wp * 0.06;
+          scaleY = 1 + wp * 0.08;
+          tiltRad = (faceLeft ? 0.2 : -0.2) * wp;
         }
       } else if (mon.telegraph) {
         // Seismic / Abyssal Slam windup heave!
@@ -3236,15 +4549,26 @@ export class WorldRenderer {
         scaleX = 1 - slamProg * 0.06;
         scaleY = 1 + slamProg * 0.1;
       } else if (isAttackAnim && attackStyle === 'melee') {
-        // Snappy forward lunge strike!
+        // Heavy grounded forward goo-lunge for slimes / crisp forward lunge for others!
         const rem = Math.max(0, attackAnimUntil - monsterServerNow);
         const t = Math.min(1, Math.max(0, 1 - rem / 320));
         const punch = Math.sin(t * Math.PI);
-        offsetX = atkDx * punch * 9.5;
-        offsetY = atkDy * punch * 6.5 - punch * 2.5;
-        scaleX = 1 + punch * 0.14;
-        scaleY = 1 - punch * 0.08;
-        tiltRad = (faceLeft ? -0.18 : 0.18) * punch;
+        if (mon.sprite === 'slime') {
+          offsetX = atkDx * punch * 9.0;
+          offsetY = atkDy * punch * 5.2;
+          scaleX = 1.06 + punch * 0.14;
+          scaleY = 0.94 - punch * 0.1;
+          skewX = -0.3 * punch; // leans heavy forward into the goo slam while hugging the ground!
+          shadowScale = 1.08 + punch * 0.1;
+          tiltRad = 0;
+        } else {
+          offsetX = atkDx * punch * 9.5;
+          offsetY = atkDy * punch * 6.5 - punch * 2.5;
+          scaleX = 1 + punch * 0.14;
+          scaleY = 1 - punch * 0.08;
+          shadowScale = scaleX;
+          tiltRad = (faceLeft ? -0.18 : 0.18) * punch;
+        }
       } else if (isAttackAnim && attackStyle === 'ranged') {
         // Puff-up & cast recoil + themed muzzle flash!
         const rem = Math.max(0, attackAnimUntil - monsterServerNow);
@@ -3265,6 +4589,16 @@ export class WorldRenderer {
         offsetY = crash * 3.5;
         scaleX = 1 + crash * 0.22;
         scaleY = 1 - crash * 0.2;
+      } else if (isRecovering) {
+        // Committed post-attack recovery stance wobble (clearly signals: YOUR TURN in the trading sequence!)
+        const recRem = Math.max(0, (mon.recoverUntil ?? 0) - monsterServerNow);
+        const recWobble = Math.sin(now * 0.024) * Math.min(1, recRem / 480);
+        offsetY = 0.8;
+        scaleX = 1.1 + recWobble * 0.06;
+        scaleY = 0.9 - recWobble * 0.06;
+        skewX = recWobble * 0.08;
+        shadowScale = 1.1;
+        tiltRad = mon.sprite === 'slime' ? 0 : recWobble * 0.06;
       }
 
       // Expressive Hit / Flinch & Big-Crit Stagger Animations!
@@ -3325,8 +4659,28 @@ export class WorldRenderer {
           scaleX *= 1 + (heavy ? 0.13 : 0.08) * decay;
           scaleY *= 1 - (heavy ? 0.12 : 0.07) * decay;
         }
+        // Ground scuff dust puffs when a solid melee blow shoves the monster backward!
+        if (isHitStuttered && !mon.isTrainingDummy && p < 0.45 && Math.random() < 0.5) {
+          this.trails.push({
+            x: vp.x + 0.5 - hdx * 0.28 + (Math.random() - 0.5) * 0.22,
+            y: vp.y + 0.86,
+            vx: -hdx * 0.55 + (Math.random() - 0.5) * 0.28,
+            vy: -0.25 - Math.random() * 0.2,
+            size: heavy ? 3.4 : 2.6,
+            color: mon.sprite === 'slime' ? 'rgba(134, 239, 172, 0.72)' : 'rgba(214, 184, 134, 0.82)',
+            createdAt: now,
+            durationMs: 260
+          });
+        }
+      } else if (isStunned) {
+        // Hard-stunned dazed wobble after a high-damage crit!
+        offsetX += Math.sin(now * 0.068) * 2.2;
+        offsetY += 1.2;
+        scaleX *= 1.07;
+        scaleY *= 0.93;
+        tiltRad += Math.sin(now * 0.036) * 0.11;
       } else if (isStaggered) {
-        // Dazed shudder while attack is delayed by a big crit!
+        // Dazed shudder while attack is delayed by a big crit or Shield-Block Parry!
         offsetX += Math.sin(now * 0.055) * 1.5;
         tiltRad += Math.sin(now * 0.03) * 0.07;
       }
@@ -3359,64 +4713,52 @@ export class WorldRenderer {
             ctx.restore();
           }
 
-          // Clear color-coded Aggro Status Circle under every combat monster:
-          // Calm Cool Blue = Unaggroed (idle/wandering), Crimson Red = Aggroed on You, Amber Orange = Aggroed on Ally
-          const aggroBaseR = mon.isWorldBoss ? ts * 0.68 : mon.isBoss ? ts * 0.54 : mon.isSuperior ? ts * 0.48 : ts * 0.39;
+          // Grounded Aggro Status Indicator under combat monsters:
+          // Calm unaggroed mobs stay natural on the ground (super faint cool rim) so they never look like they're hovering on neon saucers;
+          // Aggroed mobs show a crisp, slim grounded ring tucked cleanly around their contact shadow!
+          const aggroBaseR = mon.isWorldBoss ? ts * 0.68 : mon.isBoss ? ts * 0.54 : mon.isSuperior ? ts * 0.48 : ts * 0.42;
           if (!mon.isTrainingDummy && !mon.isTreasureGoblin) {
             const isAggroSelf = Boolean(mon.targetPlayerId) && mon.targetPlayerId === this.self?.id;
             const isAggroOther = Boolean(mon.targetPlayerId) && mon.targetPlayerId !== this.self?.id;
-            const ringR = isAggroSelf
-              ? aggroBaseR + Math.sin(now / 150) * 1.4
-              : isAggroOther
-                ? aggroBaseR + Math.sin(now / 190) * 1.0
-                : aggroBaseR;
-            const ringCy = py + ts - 3;
-            const ringCx = px + ts / 2;
+            if (isAggroSelf || isAggroOther || this.colorblindMode) {
+              const ringR = isAggroSelf
+                ? aggroBaseR + Math.sin(now / 150) * 1.1
+                : isAggroOther
+                  ? aggroBaseR + Math.sin(now / 190) * 0.8
+                  : aggroBaseR;
+              const ringCy = py + ts - 1;
+              const ringCx = px + ts / 2;
 
-            ctx.save();
-            ctx.beginPath();
-            ctx.ellipse(ringCx, ringCy, ringR, ringR * 0.48, 0, 0, Math.PI * 2);
-            if (this.colorblindMode) {
-              ctx.fillStyle = isAggroSelf
-                ? 'rgba(213, 94, 0, 0.28)'
-                : isAggroOther
-                  ? 'rgba(0, 114, 178, 0.24)'
-                  : 'rgba(204, 214, 226, 0.08)';
-              ctx.fill();
-              ctx.strokeStyle = 'rgba(10, 12, 18, 0.6)';
-              ctx.lineWidth = isAggroSelf ? 4.4 : isAggroOther ? 3.8 : 3.2;
-              ctx.stroke();
-              ctx.strokeStyle = isAggroSelf
-                ? 'rgba(230, 159, 0, 0.98)'
-                : isAggroOther
-                  ? 'rgba(86, 180, 233, 0.95)'
-                  : 'rgba(204, 214, 226, 0.65)';
-              ctx.lineWidth = isAggroSelf ? 2.6 : isAggroOther ? 2.2 : 1.7;
-              ctx.stroke();
-            } else {
-              ctx.fillStyle = isAggroSelf
-                ? 'rgba(239, 68, 68, 0.22)'
-                : isAggroOther
-                  ? 'rgba(249, 115, 22, 0.16)'
-                  : 'rgba(125, 211, 252, 0.08)';
-              ctx.fill();
-              // Dark contrast backing so ring pops cleanly on grass, stone, sand, and snow alike
-              ctx.strokeStyle = isAggroSelf
-                ? 'rgba(20, 6, 6, 0.52)'
-                : isAggroOther
-                  ? 'rgba(24, 12, 4, 0.45)'
-                  : 'rgba(10, 20, 32, 0.38)';
-              ctx.lineWidth = isAggroSelf ? 4.2 : isAggroOther ? 3.8 : 3.2;
-              ctx.stroke();
-              ctx.strokeStyle = isAggroSelf
-                ? 'rgba(239, 68, 68, 0.95)'
-                : isAggroOther
-                  ? 'rgba(249, 115, 22, 0.9)'
-                  : 'rgba(125, 211, 252, 0.68)';
-              ctx.lineWidth = isAggroSelf ? 2.4 : isAggroOther ? 2.1 : 1.7;
-              ctx.stroke();
+              ctx.save();
+              ctx.beginPath();
+              ctx.ellipse(ringCx, ringCy, ringR, ringR * 0.44, 0, 0, Math.PI * 2);
+              if (this.colorblindMode) {
+                ctx.fillStyle = isAggroSelf
+                  ? 'rgba(213, 94, 0, 0.16)'
+                  : isAggroOther
+                    ? 'rgba(0, 114, 178, 0.14)'
+                    : 'rgba(204, 214, 226, 0.04)';
+                ctx.fill();
+                ctx.strokeStyle = isAggroSelf
+                  ? 'rgba(230, 159, 0, 0.88)'
+                  : isAggroOther
+                    ? 'rgba(86, 180, 233, 0.82)'
+                    : 'rgba(204, 214, 226, 0.32)';
+                ctx.lineWidth = isAggroSelf ? 2.0 : isAggroOther ? 1.8 : 1.2;
+                ctx.stroke();
+              } else {
+                ctx.fillStyle = isAggroSelf
+                  ? 'rgba(239, 68, 68, 0.13)'
+                  : 'rgba(249, 115, 22, 0.10)';
+                ctx.fill();
+                ctx.strokeStyle = isAggroSelf
+                  ? 'rgba(239, 68, 68, 0.78)'
+                  : 'rgba(249, 115, 22, 0.72)';
+                ctx.lineWidth = isAggroSelf ? 1.9 : 1.6;
+                ctx.stroke();
+              }
+              ctx.restore();
             }
-            ctx.restore();
           }
 
           // Glowing amber Knight Provoke ring when taunted!
@@ -3427,41 +4769,87 @@ export class WorldRenderer {
             ctx.lineWidth = 2.2;
             ctx.setLineDash([4, 3]);
             ctx.beginPath();
-            ctx.ellipse(px + ts / 2, py + ts - 3, tr, tr * 0.48, 0, 0, Math.PI * 2);
+            ctx.ellipse(px + ts / 2, py + ts - 1, tr, tr * 0.45, 0, 0, Math.PI * 2);
             ctx.stroke();
             ctx.restore();
           }
           // Outer golden-ivory target selection ring (distinct from inner aggro status color!)
           if (isTargeted) {
-            const r = aggroBaseR + 5.5 + Math.sin(now / 150) * 1.5;
+            const r = aggroBaseR + 4.5 + Math.sin(now / 150) * 1.2;
             ctx.save();
             ctx.setLineDash([6, 4]);
             ctx.beginPath();
-            ctx.ellipse(px + ts / 2, py + ts - 3, r, r * 0.49, 0, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(18, 12, 6, 0.55)';
-            ctx.lineWidth = 3.8;
+            ctx.ellipse(px + ts / 2, py + ts - 1, r, r * 0.45, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(18, 12, 6, 0.48)';
+            ctx.lineWidth = 3.2;
             ctx.stroke();
             ctx.strokeStyle = '#fef08a';
-            ctx.lineWidth = 2.0;
+            ctx.lineWidth = 1.8;
             ctx.stroke();
             ctx.restore();
           }
-          this.drawShadow(
-            ctx,
-            px + ts / 2 + offsetX * 0.6,
-            py + ts - 2,
-            (mon.isWorldBoss ? ts * 0.56 : mon.isBoss ? ts * 0.45 : ts * 0.3) * scaleX
-          );
+          const anchorX = drawX + drawW / 2 + offsetX;
+          const anchorY = drawY + drawH + offsetY + (mon.sprite === 'slime' ? 1 : 0);
 
-          // Speed lines trailing behind a charging boar!
+          if (mon.sprite === 'slime') {
+            // Sync slime ground contact directly to its actual pixel belly center per frame & facing!
+            const rawFrameShiftPx =
+              spriteKey === 'slime_crawl_0'
+                ? -0.6
+                : spriteKey === 'slime_crawl_2'
+                  ? 1.4
+                  : spriteKey === 'slime_windup'
+                    ? -2.0
+                    : spriteKey === 'slime_attack'
+                      ? 2.2
+                      : 0;
+            const bellyShiftPx = (faceLeft ? -rawFrameShiftPx : rawFrameShiftPx) * (drawW / 32);
+            const isAirbornePounce = isCharging && offsetY < -2.5;
+            const baseX = anchorX + bellyShiftPx;
+            const baseY = isAirbornePounce ? py + ts - 2 : anchorY - 2.5;
+            const baseRx = (drawW * 0.44) * scaleX * shadowScale * (isAirbornePounce ? 0.78 : 1);
+            const baseRy = baseRx * (isAirbornePounce ? 0.28 : 0.23);
+
+            ctx.save();
+            // 1. Soft flat ambient ground occlusion tucked cleanly underneath the belly (never hanging far below!)
+            ctx.fillStyle = 'rgba(10, 22, 12, 0.34)';
+            ctx.beginPath();
+            ctx.ellipse(baseX, baseY + 1.2, baseRx * 1.06, baseRy * 1.12, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 2. Translucent wet-emerald suction meniscus pool spreading flush across the earth when grounded!
+            if (!isAirbornePounce) {
+              ctx.fillStyle = 'rgba(34, 146, 68, 0.38)';
+              ctx.beginPath();
+              ctx.ellipse(baseX, baseY + 0.6, baseRx * 1.02, baseRy * 0.96, 0, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Tight dark-emerald contact crease directly where jelly presses onto dirt/grass!
+              ctx.fillStyle = 'rgba(10, 32, 16, 0.56)';
+              ctx.beginPath();
+              ctx.ellipse(baseX, baseY, baseRx * 0.88, baseRy * 0.68, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          } else {
+            this.drawShadow(
+              ctx,
+              px + ts / 2 + offsetX * 0.65,
+              py + ts - 1,
+              (mon.isWorldBoss ? ts * 0.58 : mon.isBoss ? ts * 0.48 : ts * 0.33) * shadowScale
+            );
+          }
+
+          // Speed lines trailing behind a charging boar or leaping slime!
           if (isCharging) {
             const cx = px + ts / 2;
-            const cy = py + ts * 0.55;
+            const cy = py + ts * 0.55 + offsetY * 0.5;
             const ang = Math.atan2(atkDy, atkDx);
             ctx.save();
             ctx.translate(cx, cy);
             ctx.rotate(ang);
-            ctx.strokeStyle = 'rgba(255, 224, 150, 0.72)';
+            ctx.strokeStyle =
+              mon.sprite === 'slime' ? 'rgba(134, 239, 172, 0.78)' : 'rgba(255, 224, 150, 0.72)';
             ctx.lineWidth = 2;
             ctx.lineCap = 'round';
             for (const ly of [-11, -3, 6, 12]) {
@@ -3474,13 +4862,13 @@ export class WorldRenderer {
             ctx.restore();
           }
 
-          // Draw monster sprite anchored at bottom-center with flip, squash-stretch, flinch & white impact flash!
-          const anchorX = drawX + drawW / 2 + offsetX;
-          const anchorY = drawY + drawH + offsetY;
+          // Draw monster sprite anchored at bottom-center with flip, bottom-pinned rolling shear, squash-stretch, flinch & white impact flash!
           ctx.save();
           ctx.translate(anchorX, anchorY);
           if (tiltRad !== 0) ctx.rotate(tiltRad);
-          ctx.scale(faceLeft ? -scaleX : scaleX, scaleY);
+          if (faceLeft) ctx.scale(-1, 1);
+          if (skewX !== 0) ctx.transform(1, 0, skewX, 1, 0, 0);
+          ctx.scale(scaleX, scaleY);
           ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
           if (hitFlashAlpha > 0.03 && hitFlashImg) {
             ctx.globalAlpha = hitFlashAlpha;
@@ -3488,20 +4876,54 @@ export class WorldRenderer {
           }
           ctx.restore();
 
-          // Orbiting golden Stagger stars above head when a big crit delayed this enemy's attack!
-          if (isStaggered) {
+          // Foreground ground integration: grass blades tuck gently OVER the bottom rim on grass; wet ooze beads cling on dirt/stone!
+          if (!mon.isTrainingDummy && offsetY >= -1.5) {
+            const underTile = this.getTileAt(vp.x + 0.5, vp.y + 0.92);
+            if (underTile === 'grass') {
+              this.drawGrassFootTufts(ctx, anchorX, anchorY - 1.5, monSeed, mon.sprite === 'slime' ? 1.28 * scaleX : 0.9);
+            } else if (mon.sprite === 'slime') {
+              const pxU = Math.max(1.5, Math.round(ts / 24));
+              ctx.save();
+              ctx.fillStyle = 'rgba(46, 168, 82, 0.55)';
+              ctx.fillRect(Math.round(anchorX - drawW * 0.34 * scaleX), Math.round(anchorY - pxU * 1.4), pxU * 2, pxU);
+              ctx.fillRect(Math.round(anchorX + drawW * 0.24 * scaleX), Math.round(anchorY - pxU * 1.2), pxU * 2, pxU);
+              ctx.fillStyle = 'rgba(217, 255, 224, 0.55)';
+              ctx.fillRect(Math.round(anchorX - drawW * 0.12), Math.round(anchorY - pxU * 1.5), pxU, pxU * 0.8);
+              ctx.restore();
+            }
+          }
+
+          // Orbiting golden Stun / Stagger stars above head!
+          if (isStunned || isStaggered) {
             const headCx = px + ts / 2 + offsetX * 0.5;
             const headCy = drawY + 2 + offsetY * 0.4;
+            const starCount = isStunned ? 3 : 2;
+            const orbitRx = drawW * (isStunned ? 0.39 : 0.34);
+            const orbitRy = drawW * (isStunned ? 0.15 : 0.13);
             ctx.save();
-            for (let s = 0; s < 2; s++) {
-              const ang = now * 0.0085 + s * Math.PI;
-              const sx = headCx + Math.cos(ang) * (drawW * 0.34);
-              const sy = headCy + Math.sin(ang) * (drawW * 0.13);
-              ctx.fillStyle = s === 0 ? '#fde047' : '#fb923c';
-              ctx.fillRect(Math.round(sx - 2), Math.round(sy - 0.5), 4, 1.5);
-              ctx.fillRect(Math.round(sx - 0.5), Math.round(sy - 2), 1.5, 4);
-              ctx.fillStyle = '#ffffff';
-              ctx.fillRect(Math.round(sx - 0.5), Math.round(sy - 0.5), 1.5, 1.5);
+            if (isStunned) {
+              ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.ellipse(headCx, headCy, orbitRx, orbitRy, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            for (let s = 0; s < starCount; s++) {
+              const ang = now * (isStunned ? 0.011 : 0.0085) + (s * Math.PI * 2) / starCount;
+              const sx = headCx + Math.cos(ang) * orbitRx;
+              const sy = headCy + Math.sin(ang) * orbitRy;
+              ctx.fillStyle = s % 2 === 0 ? '#fde047' : '#fb923c';
+              if (isStunned) {
+                ctx.fillRect(Math.round(sx - 3), Math.round(sy - 1), 6, 2);
+                ctx.fillRect(Math.round(sx - 1), Math.round(sy - 3), 2, 6);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(Math.round(sx - 1), Math.round(sy - 1), 2, 2);
+              } else {
+                ctx.fillRect(Math.round(sx - 2), Math.round(sy - 0.5), 4, 1.5);
+                ctx.fillRect(Math.round(sx - 0.5), Math.round(sy - 2), 1.5, 4);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(Math.round(sx - 0.5), Math.round(sy - 0.5), 1.5, 1.5);
+              }
             }
             ctx.restore();
           }
@@ -3804,7 +5226,7 @@ export class WorldRenderer {
             ctx.font = '700 11px "JetBrains Mono", monospace';
             const tw = Math.ceil(ctx.measureText(dpsText).width) + 14;
             const bx = Math.round(px + ts / 2 - tw / 2);
-            const by = Math.round(barY - 36);
+            const by = Math.round(barY - 46);
             ctx.fillStyle = 'rgba(20, 15, 11, 0.92)';
             ctx.fillRect(bx, by, tw, 17);
             ctx.strokeStyle = '#e5be6a';
@@ -3818,25 +5240,50 @@ export class WorldRenderer {
           }
         }
 
-        // Pulsing red-gold "!" telegraph badge above charging/winding-up monsters!
-        if (isChargeWindup) {
+        // Pulsing status/telegraph badge above stunned / charging / pouncing / melee-winding-up monsters!
+        if (isStunned) {
+          const warnX = px + ts / 2;
+          const warnY = barY - 24 + Math.sin(now / 80) * 1.4;
+          ctx.save();
+          ctx.font = 'bold 13px "Cinzel", Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = '#140c06';
+          ctx.lineWidth = 3.5;
+          ctx.strokeText('★ STUNNED ★', warnX, warnY);
+          ctx.fillStyle = '#fde047';
+          ctx.fillText('★ STUNNED ★', warnX, warnY);
+          ctx.restore();
+        } else if (isChargeWindup) {
           const warnX = px + ts / 2;
           const warnY = barY - 26 + Math.sin(now / 70) * 2;
+          const warnLabel = mon.sprite === 'slime' ? '! POUNCE !' : '! CHARGE !';
           ctx.save();
-          ctx.font = 'bold 16px "Cinzel", Georgia, serif';
+          ctx.font = 'bold 15px "Cinzel", Georgia, serif';
           ctx.textAlign = 'center';
-          ctx.strokeStyle = '#1a0a06';
+          ctx.strokeStyle = '#140c06';
           ctx.lineWidth = 4;
-          ctx.strokeText('! CHARGE !', warnX, warnY);
-          ctx.fillStyle = '#ff9d3b';
-          ctx.fillText('! CHARGE !', warnX, warnY);
+          ctx.strokeText(warnLabel, warnX, warnY);
+          ctx.fillStyle = mon.sprite === 'slime' ? '#bef264' : '#ff9d3b';
+          ctx.fillText(warnLabel, warnX, warnY);
+          ctx.restore();
+        } else if (isMeleeWindup) {
+          const warnX = px + ts / 2;
+          const warnY = barY - 24 + Math.sin(now / 55) * 1.8;
+          ctx.save();
+          ctx.font = 'bold 17px "Cinzel", Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = '#180906';
+          ctx.lineWidth = 4;
+          ctx.strokeText('!', warnX, warnY);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillText('!', warnX, warnY);
           ctx.restore();
         }
 
         // Bobbing targeting chevron above the closest enemy the player is facing (Basic Attack button target)
         if (isFacingCandidate) {
           const chevX = px + ts / 2;
-          const chevY = barY - (isChargeWindup ? 44 : 28) + Math.sin(now / 170) * 2.2;
+          const chevY = barY - (isStunned || isChargeWindup || isMeleeWindup ? 44 : 28) + Math.sin(now / 170) * 2.2;
           const chevFill = isActivelyAttacking ? '#ff6842' : inClassRange ? '#ffe066' : '#f5e2a0';
           ctx.save();
           ctx.translate(chevX, chevY);
@@ -3880,20 +5327,30 @@ export class WorldRenderer {
         loco = { lastX: vp.x, lastY: vp.y, distAccum: 0, stepCount: 0, moving: false, lastTrailAt: 0 };
         this.locomotion.set(p.id, loco);
       }
-      const frameDist = Math.hypot(vp.x - loco.lastX, vp.y - loco.lastY);
+      const frameDx = vp.x - loco.lastX;
+      const frameDy = vp.y - loco.lastY;
+      const frameDist = Math.hypot(frameDx, frameDy);
       const speed = frameDist / Math.max(0.001, dtSec);
       const isMoving = speed > 0.2 || (isSelf && localStickMoving && frameDist > 0.002);
       loco.lastX = vp.x;
       loco.lastY = vp.y;
       loco.moving = isMoving;
 
-      const tileUnderfoot = this.getTileAt(vp.x + 0.5, vp.y + 0.5);
+      if (isSelf && isMoving && !localStickMoving && !this.attackAimActive && !this.spellAimPreview && frameDist > 0.004) {
+        this.localAimX = frameDx / frameDist;
+        this.localAimY = frameDy / frameDist;
+        if (Math.abs(this.localAimX) >= 0.08) {
+          this.localFacing = this.localAimX < 0 ? 'left' : 'right';
+        }
+      }
+
+      const tileUnderfoot = this.getTileAt(vp.x + 0.5, vp.y + 0.92);
       let walkFrameIdx = 0;
 
       if (isMoving) {
-        const prevPhase = Math.floor(loco.distAccum * 2.9);
+        const prevPhase = Math.floor(loco.distAccum * 3.12);
         loco.distAccum += frameDist;
-        const nextPhase = Math.floor(loco.distAccum * 2.9);
+        const nextPhase = Math.floor(loco.distAccum * 3.12);
         walkFrameIdx = nextPhase % 4;
 
         if (activeMount) {
@@ -3916,15 +5373,45 @@ export class WorldRenderer {
           }
         } else if (!isWizard && nextPhase > prevPhase && nextPhase % 2 === 0) {
           loco.stepCount += 1;
-          this.trails.push({
-            x: vp.x + 0.5 + (Math.random() - 0.5) * 0.18,
-            y: vp.y + 0.96,
-            vx: (Math.random() - 0.5) * 0.18,
-            vy: -0.1,
-            size: 2.8,
-            color: tileUnderfoot === 'grass' ? '#8fb376' : '#c9b79c',
+          // Stamp alternating left/right world-locked boot print or pressed grass mark directly onto the terrain!
+          const moveAng = frameDist > 0.0005 ? Math.atan2(frameDy, frameDx) : p.dir === 'left' ? Math.PI : 0;
+          const sideSign = loco.stepCount % 2 === 0 ? 1 : -1;
+          const perpX = -Math.sin(moveAng) * 0.11 * sideSign;
+          const perpY = Math.cos(moveAng) * 0.06 * sideSign;
+          const isGrassStep = tileUnderfoot === 'grass';
+          this.groundDecals.push({
+            x: vp.x + 0.5 + perpX,
+            y: vp.y + 0.94 + perpY,
+            kind: isGrassStep ? 'grass_step' : 'boot',
+            angle: moveAng,
+            color: isGrassStep
+              ? '#1b4720'
+              : tileUnderfoot === 'snow' || tileUnderfoot === 'ice'
+                ? '#7896b8'
+                : tileUnderfoot === 'stone' || tileUnderfoot === 'floor_crypt' || tileUnderfoot === 'floor_sanctum'
+                  ? '#2e2a26'
+                  : '#3a2515',
+            rx: isGrassStep ? 3.0 : 2.4,
+            ry: isGrassStep ? 1.8 : 1.4,
             createdAt: now,
-            durationMs: 320
+            durationMs: isGrassStep ? 2200 : 2800
+          });
+          if (this.groundDecals.length > 180) {
+            this.groundDecals.splice(0, this.groundDecals.length - 180);
+          }
+
+          // Kick up a crisp pixel heel dust / grass speck behind the planted boot!
+          const backVx = -Math.cos(moveAng) * 0.28 + (Math.random() - 0.5) * 0.14;
+          const backVy = -Math.sin(moveAng) * 0.18 - 0.14;
+          this.trails.push({
+            x: vp.x + 0.5 + perpX - Math.cos(moveAng) * 0.12,
+            y: vp.y + 0.95 + perpY,
+            vx: backVx,
+            vy: backVy,
+            size: 2.3,
+            color: isGrassStep ? '#86bf6b' : tileUnderfoot === 'snow' ? '#e2f1ff' : '#c9b392',
+            createdAt: now,
+            durationMs: 280
           });
           if (isSelf) {
             audio.playFootstep(tileUnderfoot, loco.stepCount);
@@ -3954,11 +5441,141 @@ export class WorldRenderer {
       const isAttackAnim = serverNow < p.attackAnimUntil;
       const isBlocking = serverNow < p.blockUntil;
       const isInvuln = serverNow < p.invulnUntil;
+      const activeCombatAction = isSelf ? (this.self.combatAction ?? p.combatAction ?? null) : (p.combatAction ?? null);
+      const isWeightyMode = isSelf
+        ? this.self.combatFeel?.mode === 'weighty'
+        : p.combatFeelMode === 'weighty';
+      const actionNow =
+        isSelf && isWeightyMode && now < this.hitstopUntil ? this.hitstopFrozenServerNow : serverNow;
 
-      const walkPoses: CharacterPose[] = ['strideL', 'pass', 'strideR', 'pass'];
+      // Resolve live aim vector (tracks right-stick/spell aim at 60fps and server combatAction/attackDir for all heroes!)
+      const activeSpellPreview = isSelf ? this.spellAimPreview : null;
+      const isManualAiming = isSelf && this.attackAimActive;
+      const isSpellAiming = activeSpellPreview !== null;
+      const aimX = isSelf
+        ? activeSpellPreview
+          ? activeSpellPreview.aimX
+          : this.attackAimActive
+            ? this.attackAimX
+            : this.localAimX
+        : p.aimX;
+      const aimY = isSelf
+        ? activeSpellPreview
+          ? activeSpellPreview.aimY
+          : this.attackAimActive
+            ? this.attackAimY
+            : this.localAimY
+        : p.aimY;
+
+      const hasLiveAction = Boolean(activeCombatAction && actionNow < activeCombatAction.endsAt);
+      const liveBowManualTrack =
+        isManualAiming && activeCombatAction?.kind === 'bow_draw' && Math.hypot(this.attackAimX, this.attackAimY) >= 0.1;
+      let actionDirX = aimX;
+      let actionDirY = aimY;
+      if (activeSpellPreview) {
+        actionDirX = activeSpellPreview.aimX;
+        actionDirY = activeSpellPreview.aimY;
+      } else if (liveBowManualTrack) {
+        actionDirX = this.attackAimX;
+        actionDirY = this.attackAimY;
+      } else if (hasLiveAction && activeCombatAction) {
+        actionDirX = activeCombatAction.dirX;
+        actionDirY = activeCombatAction.dirY;
+      } else if (isAttackAnim && Math.hypot(p.attackDirX, p.attackDirY) >= 0.1) {
+        actionDirX = p.attackDirX;
+        actionDirY = p.attackDirY;
+      }
+      const fallbackDirX = p.dir === 'left' ? -1 : p.dir === 'right' ? 1 : 0;
+      const fallbackDirY = p.dir === 'up' ? -1 : p.dir === 'down' ? 1 : 0;
+      const actionDirLen = Math.hypot(actionDirX, actionDirY);
+      const normActDirX =
+        actionDirLen >= 0.05
+          ? actionDirX / actionDirLen
+          : isMoving && frameDist > 0.004
+            ? frameDx / frameDist
+            : fallbackDirX;
+      const normActDirY =
+        actionDirLen >= 0.05
+          ? actionDirY / actionDirLen
+          : isMoving && frameDist > 0.004
+            ? frameDy / frameDist
+            : fallbackDirY;
+
+      let facingLeft = isSelf && this.localFacing ? this.localFacing === 'left' : p.dir === 'left';
+      if (activeSpellPreview && Math.abs(activeSpellPreview.aimX) >= 0.06) {
+        facingLeft = activeSpellPreview.aimX < 0;
+      } else if (isManualAiming && Math.abs(this.attackAimX) >= 0.06) {
+        facingLeft = this.attackAimX < 0;
+      } else if ((hasLiveAction || isAttackAnim) && Math.abs(normActDirX) >= 0.06) {
+        facingLeft = normActDirX < 0;
+      } else if (Math.abs(normActDirX) >= 0.08) {
+        facingLeft = normActDirX < 0;
+      }
+
+      const activeFishingVis = !activeMount && isSelf ? this.selfFishingVisual : null;
+      const isRemoteFishing =
+        !activeMount &&
+        !activeFishingVis &&
+        p.activeSkill === 'fishing' &&
+        typeof p.skillTargetX === 'number' &&
+        typeof p.skillTargetY === 'number';
+      const fishTargetTileX = activeFishingVis?.targetX ?? p.skillTargetX;
+      const fishTargetTileY = activeFishingVis?.targetY ?? p.skillTargetY;
+
+      if ((activeFishingVis || isRemoteFishing) && typeof fishTargetTileX === 'number') {
+        if (Math.abs(fishTargetTileX - vp.x) > 0.14) {
+          facingLeft = fishTargetTileX < vp.x;
+        }
+      }
+
+      const actionVisual =
+        !activeMount && !activeFishingVis && isWeightyMode && hasLiveAction && activeCombatAction
+          ? resolveCombatActionVisual(activeCombatAction, actionNow, normActDirX, normActDirY)
+          : null;
+
+      const walkPoses: CharacterPose[] = ['strideL', 'passL', 'strideR', 'passR'];
       let pose: CharacterPose = 'idle';
       if (activeMount) {
         pose = 'idle';
+      } else if (activeFishingVis) {
+        switch (activeFishingVis.phase) {
+          case 'draw_rod':
+            pose = 'fish_draw_rod';
+            break;
+          case 'bait':
+            pose = 'fish_bait';
+            break;
+          case 'cast_back':
+            pose = 'fish_cast_back';
+            break;
+          case 'cast_fwd':
+            pose = 'fish_cast_fwd';
+            break;
+          case 'wait':
+          case 'escaped':
+            pose = 'fish_wait';
+            break;
+          case 'bite':
+            pose = 'fish_reel_brace';
+            break;
+          case 'reeling':
+            if (activeFishingVis.fishSurging && !activeFishingVis.inZone) {
+              pose = 'fish_reel_brace';
+            } else {
+              pose = Math.floor(activeFishingVis.reelCrankRad / Math.PI) % 2 === 0 ? 'fish_reel_a' : 'fish_reel_b';
+            }
+            break;
+          case 'catch_leap':
+            pose = 'fish_catch_hold';
+            break;
+          case 'bag_stow':
+            pose = 'fish_bag_stow';
+            break;
+        }
+      } else if (isRemoteFishing) {
+        pose = 'fish_wait';
+      } else if (actionVisual) {
+        pose = actionVisual.pose;
       } else if (isAttackAnim) {
         pose = 'attack';
       } else if (isBlocking && p.classId === 'knight') {
@@ -3968,13 +5585,84 @@ export class WorldRenderer {
       } else if (isMoving) {
         pose = walkPoses[walkFrameIdx % walkPoses.length];
       }
+
+      const isAimingWeapon =
+        !activeMount && !activeFishingVis && !isRemoteFishing && (actionVisual !== null || isAttackAnim || isManualAiming || isSpellAiming);
+      let actionAimDeg: number | null = !activeMount ? quantizeAimDeg(normActDirX, normActDirY) : null;
+      if (!isAimingWeapon && actionAimDeg !== null) {
+        // Snap relaxed North/South strolling cleanly to symmetrical -90/+90 so weapon & shield never swap hands
+        if (actionAimDeg <= -60) actionAimDeg = -90;
+        else if (actionAimDeg >= 60) actionAimDeg = 90;
+      }
+
       const equippedLook = isSelf ? equipmentMapToAppearance(this.self.equipment) : p.equipped;
       const cosmeticLook = isSelf ? (this.self.cosmetics ?? p.cosmetics) : p.cosmetics;
-      const sprite = getCharacterSprite(p.classId, pose, equippedLook, cosmeticLook);
 
-      const drawY = isWizard
-        ? py - 8 - Math.sin(now / 280 + vp.x) * 2.6 - (isMoving ? 1.8 : 0)
-        : py;
+      // Auto-Draw / Auto-Sheath Combat Stance:
+      // Stroll peacefully with sword & shield strapped on back -> snap out immediately in combat ->
+      // reach back and stow them onto the back ~3.8 seconds after combat ends!
+      const WEAPON_SHEATH_DELAY_MS = 3800;
+      const WEAPON_SHEATH_ANIM_MS = 220;
+      let stance = this.playerCombatStance.get(p.id);
+      if (!stance) {
+        stance = { lastCombatAt: 0, lastHp: p.hp, wasDrawn: false, sheathAnimUntil: 0 };
+        this.playerCombatStance.set(p.id, stance);
+      }
+      const tookDamageNow = p.hp < stance.lastHp;
+      stance.lastHp = p.hp;
+      const recentSelfAtk =
+        isSelf && this.self.lastAttackAt > 0 && serverNow - this.self.lastAttackAt < WEAPON_SHEATH_DELAY_MS;
+      const inActiveCombat =
+        !activeMount &&
+        !activeFishingVis &&
+        !isRemoteFishing &&
+        (hasLiveAction || isAttackAnim || isBlocking || isManualAiming || isSpellAiming || tookDamageNow);
+      if (inActiveCombat) {
+        stance.lastCombatAt = now;
+      } else if (recentSelfAtk && stance.lastCombatAt === 0) {
+        stance.lastCombatAt = now - Math.max(0, serverNow - this.self.lastAttackAt);
+      }
+      const weaponsDrawn =
+        !activeMount &&
+        !activeFishingVis &&
+        !isRemoteFishing &&
+        (inActiveCombat || (stance.lastCombatAt > 0 && now - stance.lastCombatAt < WEAPON_SHEATH_DELAY_MS));
+      if (weaponsDrawn && !stance.wasDrawn) {
+        stance.wasDrawn = true;
+        stance.sheathAnimUntil = 0;
+        if (isSelf && equippedLook?.weapon) {
+          audio.playWeaponSheath(false);
+        }
+      } else if (!weaponsDrawn && stance.wasDrawn) {
+        stance.wasDrawn = false;
+        if (!activeMount && !activeFishingVis && !isRemoteFishing && equippedLook?.weapon) {
+          stance.sheathAnimUntil = now + WEAPON_SHEATH_ANIM_MS;
+          if (isSelf) {
+            audio.playWeaponSheath(true);
+          }
+        }
+      }
+      const isSheathingNow = !activeMount && !activeFishingVis && !isRemoteFishing && !weaponsDrawn && now < stance.sheathAnimUntil;
+      if (isSheathingNow && !actionVisual && !isAttackAnim && !isBlocking) {
+        pose = 'sheath_reach';
+      }
+      const weaponsSheathed = !weaponsDrawn;
+
+      const sprite = getFullCharacterSprite(
+        p.classId,
+        pose,
+        equippedLook,
+        cosmeticLook,
+        actionAimDeg,
+        isAimingWeapon,
+        weaponsSheathed
+      );
+
+      // Grounded soles are locked directly to row 43 inside characterSprites.ts (torso naturally dips 1px on stride & rises on pass!)
+      const drawY =
+        (isWizard
+          ? py - 8 - Math.sin(now / 280 + vp.x) * 2.6 - (isMoving ? 1.8 : 0)
+          : py) + (actionVisual?.offY ?? 0);
 
       // Track player idle duration for companion idle sit / nap pose
       let idleTrack = this.playerIdleState.get(p.id);
@@ -4110,47 +5798,42 @@ export class WorldRenderer {
         });
       }
 
-      // During an auto-attack swing/shot or active right-stick / ability aim, orient sprite horizontally toward aim even while kiting!
-      const activeSpellPreview = isSelf ? this.spellAimPreview : null;
-      const isManualAiming = isSelf && this.attackAimActive;
-      const isSpellAiming = activeSpellPreview !== null;
-      let facingLeft = isSelf && this.localFacing ? this.localFacing === 'left' : p.dir === 'left';
-      if (activeSpellPreview && Math.abs(activeSpellPreview.aimX) >= 0.12) {
-        facingLeft = activeSpellPreview.aimX < 0;
-      } else if (isManualAiming && Math.abs(this.attackAimX) >= 0.12) {
-        facingLeft = this.attackAimX < 0;
-      } else if (isAttackAnim && Math.abs(p.attackDirX) >= 0.12) {
-        facingLeft = p.attackDirX < 0;
-      }
-
-      const aimX = isSelf
-        ? activeSpellPreview
-          ? activeSpellPreview.aimX
-          : this.attackAimActive
-            ? this.attackAimX
-            : this.localAimX
-        : p.aimX;
-      const aimY = isSelf
-        ? activeSpellPreview
-          ? activeSpellPreview.aimY
-          : this.attackAimActive
-            ? this.attackAimY
-            : this.localAimY
-        : p.aimY;
-
       yItems.push({
         sortY: (vp.y + 0.99) * ts,
         draw: () => {
-          // Subtle range circle around self when targeting an enemy or actively aiming ATK / an attack ability
-          if (isSelf && (this.self?.targetId || isManualAiming || isSpellAiming)) {
-            const previewSpell = activeSpellPreview ? SPELLS[activeSpellPreview.spellId] : null;
+          // Subtle range circle around self when targeting an enemy or actively aiming a ranged shot / ability
+          const isBasicMeleeWeighty =
+            isWeightyMode &&
+            !isSpellAiming &&
+            (p.classId === 'knight' || Boolean(this.self && getEquippedSkillingTool(this.self)));
+          const previewSpellForRing = activeSpellPreview ? SPELLS[activeSpellPreview.spellId] : null;
+          const previewStats = this.self ? computePlayerStats(this.self, this.snapshot?.serverTime) : null;
+          const previewGeom =
+            previewSpellForRing && (previewSpellForRing.kind === 'aimed_aoe' || previewSpellForRing.kind === 'aoe')
+              ? resolveEffectiveSpellGeometry(previewSpellForRing, this.self, previewStats?.aoeRadiusBonus ?? 0)
+              : null;
+          const hideOuterCircleForShapedReticle = Boolean(
+            previewGeom &&
+              (previewGeom.shape === 'line' ||
+                previewGeom.shape === 'wedge' ||
+                previewGeom.shape === 'cone' ||
+                previewGeom.shape === 'cross' ||
+                previewGeom.castDist === 0)
+          );
+          if (
+            isSelf &&
+            !isBasicMeleeWeighty &&
+            !hideOuterCircleForShapedReticle &&
+            (this.self?.targetId || isManualAiming || isSpellAiming)
+          ) {
+            const previewSpell = previewSpellForRing;
             const ringRangeTiles =
               previewSpell && previewSpell.range > 0
-                ? previewSpell.kind === 'aimed_aoe' || previewSpell.kind === 'aoe'
-                  ? (previewSpell.range <= 2.6 ? 1.1 : Math.min(3.5, previewSpell.range)) + previewSpell.aoeRadius
+                ? previewGeom
+                  ? previewGeom.castDist + previewGeom.reach
                   : previewSpell.range
-                : this.self
-                  ? computePlayerStats(this.self, this.snapshot?.serverTime).attackRange
+                : previewStats
+                  ? previewStats.attackRange
                   : getPlayerJobTier(p) === 0
                     ? CLASS_DEFS[p.classId].beginnerAttackRange
                     : CLASS_DEFS[p.classId].attackRange;
@@ -4159,13 +5842,13 @@ export class WorldRenderer {
             ctx.strokeStyle = activeSpellPreview
               ? activeSpellPreview.canceling
                 ? 'rgba(255, 92, 92, 0.35)'
-                : `${previewSpell?.color ?? '#f5c95c'}55`
+                : `${previewGeom?.color ?? previewSpell?.color ?? '#f5c95c'}55`
               : isManualAiming
-                ? 'rgba(255, 118, 92, 0.34)'
+                ? 'rgba(255, 118, 92, 0.28)'
                 : p.isAttacking
-                  ? 'rgba(130, 232, 152, 0.34)'
-                  : 'rgba(235, 190, 102, 0.28)';
-            ctx.lineWidth = 1.5;
+                  ? 'rgba(130, 232, 152, 0.22)'
+                  : 'rgba(235, 190, 102, 0.22)';
+            ctx.lineWidth = 1.4;
             ctx.setLineDash([6, 6]);
             ctx.beginPath();
             ctx.arc(px + ts / 2, py + ts / 2, clsRange, 0, Math.PI * 2);
@@ -4173,16 +5856,22 @@ export class WorldRenderer {
             ctx.restore();
           }
 
-          // Brawl Stars-style drag-to-aim ability preview reticle (matches exact server range, fan spread, or AoE radius!)
+          // Brawl Stars-style drag-to-aim ability preview reticle (matches exact server hitbox geometry!)
           if (activeSpellPreview && Math.hypot(activeSpellPreview.aimX, activeSpellPreview.aimY) >= 0.05) {
             const spell = SPELLS[activeSpellPreview.spellId];
             if (spell) {
               const originX = px + ts / 2;
               const originY = py + ts * 0.56;
               const ang = Math.atan2(activeSpellPreview.aimY, activeSpellPreview.aimX);
-              const accent = activeSpellPreview.canceling ? '#ff5c5c' : spell.color;
-              const fillStrong = activeSpellPreview.canceling ? 'rgba(255, 84, 84, 0.22)' : `${spell.color}48`;
-              const fillSoft = activeSpellPreview.canceling ? 'rgba(255, 84, 84, 0.06)' : `${spell.color}18`;
+              const activeMut = this.self ? getActiveSpellMutatorId(this.self, spell.id) : undefined;
+              const geom =
+                spell.kind === 'aimed_aoe' || spell.kind === 'aoe'
+                  ? resolveEffectiveSpellGeometry(spell, this.self, previewStats?.aoeRadiusBonus ?? 0)
+                  : null;
+              const baseColor = geom?.color ?? spell.color;
+              const accent = activeSpellPreview.canceling ? '#ff5c5c' : baseColor;
+              const fillStrong = activeSpellPreview.canceling ? 'rgba(255, 84, 84, 0.22)' : `${baseColor}48`;
+              const fillSoft = activeSpellPreview.canceling ? 'rgba(255, 84, 84, 0.06)' : `${baseColor}18`;
               const strokeBright = activeSpellPreview.canceling ? 'rgba(255, 130, 130, 0.78)' : accent;
 
               ctx.save();
@@ -4190,14 +5879,16 @@ export class WorldRenderer {
               ctx.rotate(ang);
 
               if (spell.kind === 'blink') {
-                // Wall-safe Arcane Blink teleport destination preview matching server raymarch!
-                const maxDist = spell.dashDistance ?? spell.range ?? 3.8;
-                let landingTiles = maxDist;
-                if (this.map) {
+                // Wall-safe Arcane Blink teleport destination preview matching server raymarch & variable pull distance!
+                const blinkRank = this.self ? getSkillRank(this.self, 'wz_blink_mastery') : 0;
+                const fullDist = (spell.dashDistance ?? spell.range ?? 3.8) + blinkRank * 0.3;
+                const pullDist = fullDist * activeSpellPreview.distanceRatio;
+                const sampleBlinkDist = (distCap: number): number => {
+                  if (!this.map) return distCap;
                   let bestDist = 0;
                   const samples = 20;
                   for (let i = 1; i <= samples; i++) {
-                    const d = (maxDist * i) / samples;
+                    const d = (distCap * i) / samples;
                     const cx = vp.x + activeSpellPreview.aimX * d;
                     const cy = vp.y + activeSpellPreview.aimY * d;
                     const ix = Math.floor(cx + 0.5);
@@ -4209,9 +5900,30 @@ export class WorldRenderer {
                       bestDist = d;
                     }
                   }
-                  landingTiles = bestDist;
-                }
+                  return bestDist;
+                };
+                const landingTiles = sampleBlinkDist(pullDist);
+                const maxLandingTiles = activeSpellPreview.distanceRatio < 0.96 ? sampleBlinkDist(fullDist) : landingTiles;
                 const landingPx = landingTiles * ts;
+                const maxLandingPx = maxLandingTiles * ts;
+
+                // Subtle max-reach guide tick when aiming a shorter pull
+                if (maxLandingPx > landingPx + ts * 0.25) {
+                  ctx.save();
+                  ctx.globalAlpha = 0.28;
+                  ctx.strokeStyle = strokeBright;
+                  ctx.lineWidth = 1.4;
+                  ctx.setLineDash([4, 6]);
+                  ctx.beginPath();
+                  ctx.moveTo(landingPx + ts * 0.42, 0);
+                  ctx.lineTo(maxLandingPx, 0);
+                  ctx.stroke();
+                  ctx.setLineDash([]);
+                  ctx.beginPath();
+                  ctx.arc(maxLandingPx, 0, ts * 0.22, -Math.PI * 0.42, Math.PI * 0.42);
+                  ctx.stroke();
+                  ctx.restore();
+                }
 
                 // Glowing teleport ray
                 ctx.strokeStyle = strokeBright;
@@ -4254,34 +5966,67 @@ export class WorldRenderer {
                 ctx.arc(landingPx, 0, 4, 0, Math.PI * 2);
                 ctx.fill();
               } else if (spell.kind === 'dodge_roll') {
-                // Ranger Dodge Roll directional dash path with motion speed chevrons + landing ring!
-                const dashTiles = spell.dashDistance ?? spell.range ?? 3.2;
-                let endDx = activeSpellPreview.aimX * dashTiles;
-                let endDy = activeSpellPreview.aimY * dashTiles;
-                if (this.map) {
-                  let simX = vp.x;
-                  let simY = vp.y;
-                  const steps = 8;
-                  const stepSec = 0.24 / steps;
-                  const speed = dashTiles / 0.24;
-                  for (let i = 0; i < steps; i++) {
-                    const next = moveContinuous(
-                      this.map,
-                      simX,
-                      simY,
-                      activeSpellPreview.aimX,
-                      activeSpellPreview.aimY,
-                      stepSec,
-                      speed
-                    );
-                    simX = next.x;
-                    simY = next.y;
+                // Step / Dodge Roll directional dash path scaled smoothly by pull distanceRatio!
+                const isRangerRoll = spell.id === 'ranger_dodge_roll';
+                const isBeginnerStep = spell.id === 'beginner_nimble_step';
+                const rollRank = this.self
+                  ? isRangerRoll
+                    ? getSkillRank(this.self, 'rg_roll_mastery')
+                    : isBeginnerStep
+                      ? getSkillRank(this.self, 'bg_step_mastery')
+                      : 0
+                  : 0;
+                const fullDashTiles = (spell.dashDistance ?? spell.range ?? 3.2) + rollRank * (isRangerRoll ? 0.3 : 0.25);
+                const dashTiles = fullDashTiles * activeSpellPreview.distanceRatio;
+                const baseSec = isRangerRoll ? 0.24 : 0.21;
+                const simDashEnd = (distTiles: number, durSec: number): number => {
+                  let endDx = activeSpellPreview.aimX * distTiles;
+                  let endDy = activeSpellPreview.aimY * distTiles;
+                  if (this.map) {
+                    let simX = vp.x;
+                    let simY = vp.y;
+                    const steps = 8;
+                    const stepSec = durSec / steps;
+                    const speed = distTiles / durSec;
+                    for (let i = 0; i < steps; i++) {
+                      const next = moveContinuous(
+                        this.map,
+                        simX,
+                        simY,
+                        activeSpellPreview.aimX,
+                        activeSpellPreview.aimY,
+                        stepSec,
+                        speed
+                      );
+                      simX = next.x;
+                      simY = next.y;
+                    }
+                    endDx = simX - vp.x;
+                    endDy = simY - vp.y;
                   }
-                  endDx = simX - vp.x;
-                  endDy = simY - vp.y;
-                }
-                const dashPx = Math.max(ts * 0.45, Math.hypot(endDx, endDy) * ts);
+                  return Math.max(ts * 0.45, Math.hypot(endDx, endDy) * ts);
+                };
+                const dashPx = simDashEnd(dashTiles, baseSec * (0.55 + 0.45 * activeSpellPreview.distanceRatio));
+                const maxDashPx = activeSpellPreview.distanceRatio < 0.96 ? simDashEnd(fullDashTiles, baseSec) : dashPx;
                 const halfLane = ts * 0.22;
+
+                // Subtle max-reach guide tick when pulling a short micro-hop
+                if (maxDashPx > dashPx + ts * 0.25) {
+                  ctx.save();
+                  ctx.globalAlpha = 0.26;
+                  ctx.strokeStyle = strokeBright;
+                  ctx.lineWidth = 1.4;
+                  ctx.setLineDash([4, 6]);
+                  ctx.beginPath();
+                  ctx.moveTo(dashPx + ts * 0.34, 0);
+                  ctx.lineTo(maxDashPx, 0);
+                  ctx.stroke();
+                  ctx.setLineDash([]);
+                  ctx.beginPath();
+                  ctx.arc(maxDashPx, 0, ts * 0.2, -Math.PI * 0.4, Math.PI * 0.4);
+                  ctx.stroke();
+                  ctx.restore();
+                }
 
                 // Soft glowing dash lane
                 const grad = ctx.createLinearGradient(ts * 0.25, 0, dashPx, 0);
@@ -4306,13 +6051,14 @@ export class WorldRenderer {
                 ctx.stroke();
                 ctx.setLineDash([]);
 
-                // 3 crisp forward speed chevrons along the roll path
+                // Crisp forward speed chevrons along the pull path (adapts to short/full hop)
                 ctx.strokeStyle = strokeBright;
                 ctx.lineWidth = 2.2;
                 ctx.lineCap = 'round';
                 ctx.lineJoin = 'round';
-                for (let i = 1; i <= 3; i++) {
-                  const cx = ts * 0.25 + ((dashPx - ts * 0.45) * i) / 3.4;
+                const chevCount = dashPx < ts * 1.45 ? 1 : dashPx < ts * 2.25 ? 2 : 3;
+                for (let i = 1; i <= chevCount; i++) {
+                  const cx = ts * 0.28 + ((dashPx - ts * 0.5) * i) / (chevCount + 0.45);
                   ctx.beginPath();
                   ctx.moveTo(cx - 5, -6);
                   ctx.lineTo(cx + 3, 0);
@@ -4364,19 +6110,206 @@ export class WorldRenderer {
                 ctx.beginPath();
                 ctx.arc(0, 0, rangePx, -halfSpread, halfSpread);
                 ctx.stroke();
-              } else if (spell.kind === 'aimed_aoe' || spell.kind === 'aoe') {
-                // Aimed AoE zone (Knight Radiant Cleave / Wizard Astral Starfall) matching exact server castDist & aoeRadius!
-                const castDistPx = (spell.range <= 2.6 ? 1.1 : Math.min(3.5, spell.range)) * ts;
-                const aoePx = Math.max(1.2, spell.aoeRadius) * ts;
+              } else if (geom && geom.shape === 'line') {
+                // Straight narrow spear-beam corridor (Knight Aegis Strike — piercing beam + mutator variants!)
+                const lenPx = geom.reach * ts;
+                const halfW = (geom.lineWidth * 0.5) * ts;
+                const tipHead = Math.min(ts * 0.42, halfW * 1.15);
+
+                const grad = ctx.createLinearGradient(ts * 0.2, 0, lenPx, 0);
+                grad.addColorStop(0, fillStrong);
+                grad.addColorStop(0.75, fillSoft);
+                grad.addColorStop(1, fillStrong);
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.moveTo(ts * 0.2, -halfW);
+                ctx.lineTo(lenPx - tipHead, -halfW);
+                ctx.lineTo(lenPx, 0);
+                ctx.lineTo(lenPx - tipHead, halfW);
+                ctx.lineTo(ts * 0.2, halfW);
+                ctx.closePath();
+                ctx.fill();
 
                 ctx.strokeStyle = strokeBright;
-                ctx.lineWidth = 1.8;
-                ctx.setLineDash([6, 5]);
+                ctx.lineWidth = 2.2;
+                ctx.stroke();
+
+                // Twin inner platinum rails for Cleaver, or crisp center spear spine
+                ctx.lineWidth = activeMut === 'kn_mut_wave_pierce' ? 1.8 : 1.5;
+                ctx.setLineDash([7, 5]);
+                if (activeMut === 'kn_mut_wave_pierce') {
+                  for (const railY of [-halfW * 0.45, halfW * 0.45]) {
+                    ctx.beginPath();
+                    ctx.moveTo(ts * 0.28, railY);
+                    ctx.lineTo(lenPx - tipHead * 0.6, railY);
+                    ctx.stroke();
+                  }
+                } else {
+                  ctx.beginPath();
+                  ctx.moveTo(ts * 0.28, 0);
+                  ctx.lineTo(lenPx - 4, 0);
+                  ctx.stroke();
+                }
+                ctx.setLineDash([]);
+
+                // Solar mutator: glowing 4-point solar diamond starburst marker at far beam tip!
+                if (geom.tipExplosionRadius) {
+                  const burstR = geom.tipExplosionRadius * ts;
+                  ctx.fillStyle = fillSoft;
+                  ctx.strokeStyle = strokeBright;
+                  ctx.lineWidth = 1.9;
+                  ctx.beginPath();
+                  for (let i = 0; i < 8; i++) {
+                    const a = (i * Math.PI) / 4;
+                    const rr = i % 2 === 0 ? burstR : burstR * 0.56;
+                    const dx = lenPx + Math.cos(a) * rr;
+                    const dy = Math.sin(a) * rr;
+                    if (i === 0) ctx.moveTo(dx, dy);
+                    else ctx.lineTo(dx, dy);
+                  }
+                  ctx.closePath();
+                  ctx.fill();
+                  ctx.stroke();
+                }
+              } else if (geom && geom.shape === 'wedge') {
+                // Jagged V-wedge earth fissure (Berserker Crimson Rend — cracks fanning outward, ZERO projectile!)
+                const reachPx = geom.reach * ts;
+                const halfSpread = ((geom.coneAngleDeg * 0.5) * Math.PI) / 180;
+                const grad = ctx.createRadialGradient(0, 0, ts * 0.25, 0, 0, reachPx);
+                grad.addColorStop(0, fillStrong);
+                grad.addColorStop(0.7, fillSoft);
+                grad.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                // Jagged sawtooth far edge instead of a smooth arc!
+                const teeth = 9;
+                for (let i = 0; i <= teeth; i++) {
+                  const a = -halfSpread + (i / teeth) * halfSpread * 2;
+                  const jag = i % 2 === 0 ? 1 : 0.88;
+                  ctx.lineTo(Math.cos(a) * reachPx * jag, Math.sin(a) * reachPx * jag);
+                }
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = strokeBright;
+                ctx.lineWidth = 2.2;
+                ctx.stroke();
+
+                // Jagged inner fissure preview lines (3 base, 5 Artery, or X-scythe for Reave!)
+                const fissures = activeMut === 'bsk_mut_rend_artery' ? [-0.82, -0.42, 0, 0.42, 0.82] : [-0.6, 0, 0.6];
+                ctx.lineWidth = 1.6;
+                for (const frac of fissures) {
+                  const fa = frac * halfSpread;
+                  ctx.beginPath();
+                  ctx.moveTo(Math.cos(fa) * ts * 0.3, Math.sin(fa) * ts * 0.3);
+                  for (let seg = 1; seg <= 4; seg++) {
+                    const tSeg = seg / 4;
+                    const dist = ts * 0.3 + (reachPx * 0.92 - ts * 0.3) * tSeg;
+                    const perpOff = (seg % 2 === 0 ? -1 : 1) * 4.5;
+                    ctx.lineTo(
+                      Math.cos(fa) * dist - Math.sin(fa) * perpOff,
+                      Math.sin(fa) * dist + Math.cos(fa) * perpOff
+                    );
+                  }
+                  ctx.stroke();
+                }
+              } else if (geom && geom.shape === 'cone') {
+                // Strictly frontal sweeping fan arc (Knight Radiant Cleave 135° / Beginner Bash 105° — NO circle!)
+                const reachPx = geom.reach * ts;
+                const halfSpread = ((geom.coneAngleDeg * 0.5) * Math.PI) / 180;
+                const grad = ctx.createRadialGradient(0, 0, ts * 0.25, 0, 0, reachPx);
+                grad.addColorStop(0, fillSoft);
+                grad.addColorStop(0.55, fillStrong);
+                grad.addColorStop(1, fillSoft);
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, reachPx, -halfSpread, halfSpread);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = strokeBright;
+                ctx.lineWidth = 2.4;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, reachPx, -halfSpread, halfSpread);
+                ctx.closePath();
+                ctx.stroke();
+
+                // Sweeping inner crescent guide showing the 1-way blade path!
+                ctx.lineWidth = 1.6;
+                ctx.setLineDash([6, 4]);
+                ctx.beginPath();
+                ctx.arc(0, 0, reachPx * 0.72, -halfSpread * 0.85, halfSpread * 0.85);
+                ctx.stroke();
+                ctx.setLineDash([]);
+              } else if (geom && geom.shape === 'cross') {
+                // Giant world-aligned Cathedral Cross (+) for Paladin Holy Smite!
+                const castDistPx = geom.castDist * ts;
+                const armLen = geom.reach * ts;
+                const halfArmW = (geom.crossArmWidth * 0.5) * ts;
+
+                // Aim tether from Paladin to Cross impact center
+                ctx.strokeStyle = strokeBright;
+                ctx.lineWidth = 1.6;
+                ctx.setLineDash([5, 5]);
                 ctx.beginPath();
                 ctx.moveTo(ts * 0.3, 0);
                 ctx.lineTo(castDistPx, 0);
                 ctx.stroke();
                 ctx.setLineDash([]);
+
+                // Un-rotate at landing center so the Cathedral Cross matches exact server N/S/E/W hitbox!
+                ctx.save();
+                ctx.translate(castDistPx, 0);
+                ctx.rotate(-ang);
+
+                ctx.beginPath();
+                ctx.moveTo(-halfArmW, -armLen);
+                ctx.lineTo(halfArmW, -armLen);
+                ctx.lineTo(halfArmW, -halfArmW);
+                ctx.lineTo(armLen, -halfArmW);
+                ctx.lineTo(armLen, halfArmW);
+                ctx.lineTo(halfArmW, halfArmW);
+                ctx.lineTo(halfArmW, armLen);
+                ctx.lineTo(-halfArmW, armLen);
+                ctx.lineTo(-halfArmW, halfArmW);
+                ctx.lineTo(-armLen, halfArmW);
+                ctx.lineTo(-armLen, -halfArmW);
+                ctx.lineTo(-halfArmW, -halfArmW);
+                ctx.closePath();
+                ctx.fillStyle = fillStrong;
+                ctx.fill();
+                ctx.strokeStyle = strokeBright;
+                ctx.lineWidth = 2.4;
+                ctx.stroke();
+
+                // Sacred center diamond at cross intersection
+                ctx.fillStyle = strokeBright;
+                ctx.beginPath();
+                ctx.moveTo(0, -7);
+                ctx.lineTo(7, 0);
+                ctx.lineTo(0, 7);
+                ctx.lineTo(-7, 0);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+              } else if (spell.kind === 'aimed_aoe' || spell.kind === 'aoe') {
+                // Circle AoE (Berserker Whirlwind centered on self, Cleave Whirl mutator, Wizard Starfall, Pyro Meteor, Bonk)
+                const castDistPx = (geom ? geom.castDist : spell.range <= 2.6 ? 1.1 : Math.min(3.5, spell.range)) * ts;
+                const aoePx = Math.max(1.2, geom ? geom.reach : spell.aoeRadius) * ts;
+
+                if (castDistPx > 4) {
+                  ctx.strokeStyle = strokeBright;
+                  ctx.lineWidth = 1.8;
+                  ctx.setLineDash([6, 5]);
+                  ctx.beginPath();
+                  ctx.moveTo(ts * 0.3, 0);
+                  ctx.lineTo(castDistPx, 0);
+                  ctx.stroke();
+                  ctx.setLineDash([]);
+                }
 
                 const grad = ctx.createRadialGradient(castDistPx, 0, aoePx * 0.15, castDistPx, 0, aoePx);
                 grad.addColorStop(0, fillStrong);
@@ -4393,11 +6326,23 @@ export class WorldRenderer {
                 ctx.arc(castDistPx, 0, aoePx, 0, Math.PI * 2);
                 ctx.stroke();
 
-                // Center impact crosshair dot
-                ctx.fillStyle = strokeBright;
-                ctx.beginPath();
-                ctx.arc(castDistPx, 0, 4.5, 0, Math.PI * 2);
-                ctx.fill();
+                // Spinning directional arcs for self-centered 360° cyclones (Whirlwind / Cleave Whirl)
+                if (castDistPx <= 4) {
+                  const spinA = (now / 260) % (Math.PI * 2);
+                  ctx.lineWidth = 2.4;
+                  for (let k = 0; k < 4; k++) {
+                    const a0 = spinA + (k * Math.PI) / 2;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, aoePx * 0.78, a0, a0 + 0.72);
+                    ctx.stroke();
+                  }
+                } else {
+                  // Center impact crosshair dot
+                  ctx.fillStyle = strokeBright;
+                  ctx.beginPath();
+                  ctx.arc(castDistPx, 0, 4.5, 0, Math.PI * 2);
+                  ctx.fill();
+                }
               } else {
                 // Skillshot beam corridor (Arcane Bolt, Aegis Wave, Piercing Shot, Frost Orb + splash ring)
                 const rangePx = Math.max(2.5, spell.range) * ts;
@@ -4478,24 +6423,42 @@ export class WorldRenderer {
             ctx.rotate(ang);
 
             if (p.classId === 'knight' || holdingTool) {
-              // Knight melee cleave sector arc (~±45 deg)
-              const halfCone = 0.78;
-              const grad = ctx.createRadialGradient(0, 0, ts * 0.25, 0, 0, clsRange);
-              grad.addColorStop(0, 'rgba(255, 110, 82, 0.32)');
-              grad.addColorStop(0.75, 'rgba(253, 211, 77, 0.22)');
-              grad.addColorStop(1, 'rgba(253, 211, 77, 0.06)');
-              ctx.fillStyle = grad;
-              ctx.beginPath();
-              ctx.moveTo(0, 0);
-              ctx.arc(0, 0, clsRange, -halfCone, halfCone);
-              ctx.closePath();
-              ctx.fill();
+              // Clean minimal melee directional rim (keeps Knight's sword & arm swings completely unobstructed!)
+              const halfCone = 0.72;
+              if (isWeightyMode) {
+                ctx.strokeStyle = 'rgba(254, 240, 138, 0.56)';
+                ctx.lineWidth = 2;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.arc(0, 0, clsRange * 0.94, -halfCone, halfCone);
+                ctx.stroke();
 
-              ctx.strokeStyle = 'rgba(254, 240, 138, 0.82)';
-              ctx.lineWidth = 2;
-              ctx.beginPath();
-              ctx.arc(0, 0, clsRange, -halfCone, halfCone);
-              ctx.stroke();
+                // Crisp small directional tick at outer reach
+                ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
+                ctx.beginPath();
+                ctx.moveTo(clsRange * 0.94 + 5, 0);
+                ctx.lineTo(clsRange * 0.94 - 2, -4);
+                ctx.lineTo(clsRange * 0.94 - 2, 4);
+                ctx.closePath();
+                ctx.fill();
+              } else {
+                const grad = ctx.createRadialGradient(0, 0, ts * 0.25, 0, 0, clsRange);
+                grad.addColorStop(0, 'rgba(255, 110, 82, 0.32)');
+                grad.addColorStop(0.75, 'rgba(253, 211, 77, 0.22)');
+                grad.addColorStop(1, 'rgba(253, 211, 77, 0.06)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, clsRange, -halfCone, halfCone);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = 'rgba(254, 240, 138, 0.82)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, clsRange, -halfCone, halfCone);
+                ctx.stroke();
+              }
             } else {
               // Wizard / Ranger directional aim corridor + range reticle
               const halfNear = ts * 0.16;
@@ -4536,7 +6499,7 @@ export class WorldRenderer {
 
           if (isWizard) {
             const hoverPhase = Math.sin(now / 280 + vp.x);
-            const shadowRx = ts * (0.24 - hoverPhase * 0.025);
+            const shadowRx = ts * (0.3 - hoverPhase * 0.025);
             this.drawShadow(ctx, px + ts / 2, py + ts - 2, shadowRx);
             ctx.strokeStyle = isMoving ? 'rgba(115, 215, 255, 0.58)' : 'rgba(115, 215, 255, 0.3)';
             ctx.lineWidth = 1.5;
@@ -4544,32 +6507,34 @@ export class WorldRenderer {
             ctx.ellipse(px + ts / 2, py + ts - 2, shadowRx + 4, (shadowRx + 4) * 0.4, 0, 0, Math.PI * 2);
             ctx.stroke();
           } else {
-            this.drawShadow(ctx, px + ts / 2, py + ts - 2, ts * 0.28);
+            const leapShadowScale = actionVisual?.pose === 'bonk_leap' ? 0.22 : 0.36;
+            this.drawShadow(ctx, px + ts / 2, py + ts - 1, ts * leapShadowScale);
           }
 
-          // Crisp directional aim chevron around self so aimed skillshots, Blink & Dodge Roll are effortless to aim!
+          // Sleek directional aim chevron around self's ground ring (stays clear of the 1.5x hero's boots & blade)
           if (isSelf && Math.hypot(aimX, aimY) >= 0.05) {
             const ang = Math.atan2(aimY, aimX);
-            const distFromCenter = ts * 0.54;
+            const isHighlightedAim = isManualAiming || isSpellAiming;
+            const distFromCenter = ts * (isHighlightedAim ? 0.68 : 0.62);
             const cx = px + ts / 2 + Math.cos(ang) * distFromCenter;
-            const cy = py + ts * 0.58 + Math.sin(ang) * distFromCenter;
+            const cy = py + ts * 0.72 + Math.sin(ang) * (distFromCenter * 0.72);
             const activeSpellColor = activeSpellPreview
               ? activeSpellPreview.canceling
                 ? '#ff5c5c'
                 : (SPELLS[activeSpellPreview.spellId]?.color ?? '#f5c95c')
               : null;
-            const isHighlightedAim = isManualAiming || isSpellAiming;
             ctx.save();
+            ctx.globalAlpha = isHighlightedAim ? 0.92 : 0.58;
             ctx.translate(cx, cy);
             ctx.rotate(ang);
-            ctx.fillStyle = activeSpellColor ?? (isManualAiming ? '#ff7866' : 'rgba(247, 218, 128, 0.85)');
-            ctx.strokeStyle = isHighlightedAim ? '#fef08a' : 'rgba(24, 18, 12, 0.85)';
-            ctx.lineWidth = 1.4;
+            ctx.fillStyle = activeSpellColor ?? (isManualAiming ? '#fde047' : 'rgba(247, 218, 128, 0.85)');
+            ctx.strokeStyle = isHighlightedAim ? '#fef08a' : 'rgba(28, 20, 15, 0.85)';
+            ctx.lineWidth = 1.2;
             ctx.beginPath();
-            ctx.moveTo(isHighlightedAim ? 8 : 6, 0);
-            ctx.lineTo(-4, isHighlightedAim ? -5.5 : -4.5);
-            ctx.lineTo(-2, 0);
-            ctx.lineTo(-4, isHighlightedAim ? 5.5 : 4.5);
+            ctx.moveTo(isHighlightedAim ? 7 : 5, 0);
+            ctx.lineTo(-3.5, isHighlightedAim ? -4.5 : -3.5);
+            ctx.lineTo(-1.5, 0);
+            ctx.lineTo(-3.5, isHighlightedAim ? 4.5 : 3.5);
             ctx.closePath();
             ctx.fill();
             ctx.stroke();
@@ -4581,19 +6546,26 @@ export class WorldRenderer {
             ctx.strokeStyle = p.weaponUpgrade >= 8 ? 'rgba(255, 213, 79, 0.85)' : 'rgba(130, 215, 255, 0.65)';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.ellipse(px + ts / 2, py + ts - 2, auraR, auraR * 0.42, 0, 0, Math.PI * 2);
+            ctx.ellipse(px + ts / 2, py + ts - 1, auraR, auraR * 0.42, 0, 0, Math.PI * 2);
             ctx.stroke();
           }
+
+          // Exact 1.5x draw scale locks our 48x48 hero pixels 1:1 with Lutik's 32x32 world tiles & monsters!
+          // Soles sit flush on py + ts * 0.975 directly inside the contact shadow core so boots never look floating!
+          const spriteDrawSize = Math.round(ts * 1.5);
+          const heroCenterY = Math.round(drawY + ts * 0.34);
+          const heroSpriteTopY = Math.round(drawY + ts * 0.975 - spriteDrawSize * (43.5 / 48));
 
           if (p.shieldHp > 0) {
             ctx.strokeStyle = 'rgba(115, 179, 255, 0.85)';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.arc(px + ts / 2, py + ts / 2 - (isWizard ? 5 : 0), ts * 0.46, 0, Math.PI * 2);
+            ctx.arc(px + ts / 2, heroCenterY - (isWizard ? 4 : 0), ts * 0.56, 0, Math.PI * 2);
             ctx.stroke();
           }
 
           ctx.save();
+          ctx.imageSmoothingEnabled = false;
           if (isInvuln) {
             ctx.globalAlpha = 0.62 + 0.2 * Math.sin(now / 35);
           }
@@ -4616,7 +6588,7 @@ export class WorldRenderer {
             const mountX = Math.round(px + (ts - mountW) / 2);
             const mountY = Math.round(py + ts - mountH + 4 - gallopBob);
 
-            const riderSize = Math.round(ts * 0.92);
+            const riderSize = Math.round(ts * 1.24);
             const riderCropFrac = 0.84;
             const riderDrawH = Math.round(riderSize * riderCropFrac);
             const seatBackOffset = Math.round(mountW * seat.seatBackFrac);
@@ -4627,35 +6599,19 @@ export class WorldRenderer {
             // 1. Ground shadow sized to the mount
             this.drawShadow(ctx, px + ts / 2, py + ts * 0.96, ts * 0.46);
 
-            // 2. Draw seated hero behind the mount so hips & boots tuck naturally into the saddle
+            // 2. Draw seated hero behind the mount so hips & boots tuck naturally into the saddle (with full unclipped weapon headroom!)
+            const riderPadPx = Math.round(riderSize * (CHARACTER_SPRITE_PAD / CHARACTER_SPRITE_BODY_SIZE));
+            const riderFullW = riderSize + riderPadPx * 2;
+            const riderSrcH = Math.round(CHARACTER_SPRITE_PAD + CHARACTER_SPRITE_BODY_SIZE * riderCropFrac);
+            const riderFullH = riderPadPx + riderDrawH;
             ctx.save();
             ctx.imageSmoothingEnabled = false;
             if (facingLeft) {
-              ctx.translate(riderX + riderSize, riderY);
+              ctx.translate(riderX + riderSize + riderPadPx, riderY - riderPadPx);
               ctx.scale(-1, 1);
-              ctx.drawImage(
-                sprite,
-                0,
-                0,
-                sprite.width,
-                Math.round(sprite.height * riderCropFrac),
-                0,
-                0,
-                riderSize,
-                riderDrawH
-              );
+              ctx.drawImage(sprite, 0, 0, sprite.width, riderSrcH, 0, 0, riderFullW, riderFullH);
             } else {
-              ctx.drawImage(
-                sprite,
-                0,
-                0,
-                sprite.width,
-                Math.round(sprite.height * riderCropFrac),
-                riderX,
-                riderY,
-                riderSize,
-                riderDrawH
-              );
+              ctx.drawImage(sprite, 0, 0, sprite.width, riderSrcH, riderX - riderPadPx, riderY - riderPadPx, riderFullW, riderFullH);
             }
             ctx.restore();
 
@@ -4670,31 +6626,404 @@ export class WorldRenderer {
               ctx.drawImage(mountCanvas, mountX, mountY, mountW, mountH);
             }
             ctx.restore();
-          } else if (facingLeft) {
-            ctx.translate(px + ts, drawY);
-            ctx.scale(-1, 1);
-            ctx.drawImage(sprite, 0, 0, ts, ts);
           } else {
-            ctx.drawImage(sprite, px, drawY, ts, ts);
+            const drawFacingLeft =
+              actionAimDeg === -90 || actionAimDeg === 90
+                ? false
+                : actionVisual?.spinFlip
+                  ? !facingLeft
+                  : facingLeft;
+            const drawPx = px + (actionVisual?.offX ?? 0);
+            const spriteX = Math.round(drawPx - (spriteDrawSize - ts) / 2);
+            const padPx = Math.round(spriteDrawSize * (CHARACTER_SPRITE_PAD / CHARACTER_SPRITE_BODY_SIZE));
+            const fullDrawSize = spriteDrawSize + padPx * 2;
+            if (drawFacingLeft) {
+              ctx.translate(spriteX + spriteDrawSize + padPx, heroSpriteTopY - padPx);
+              ctx.scale(-1, 1);
+              ctx.drawImage(sprite, 0, 0, fullDrawSize, fullDrawSize);
+            } else {
+              ctx.drawImage(sprite, spriteX - padPx, heroSpriteTopY - padPx, fullDrawSize, fullDrawSize);
+            }
           }
           ctx.restore();
 
-          // Knight Shield Block gleaming golden-blue guard barrier!
-          if (isBlocking) {
-            const pulse = 0.72 + 0.24 * Math.sin(now / 70);
+          // Foreground grass blade overlap so grounded heroes stand physically IN meadow grass!
+          if (!activeMount && !isWizard && tileUnderfoot === 'grass' && actionVisual?.pose !== 'bonk_leap') {
+            this.drawGrassFootTufts(ctx, px + ts / 2, py + ts - 1, Math.floor(vp.x * 3 + vp.y * 5), 0.95);
+          }
+
+          // Hero-attached choreography overlays for Circle, Focus, and Mage Channel!
+          if (actionVisual?.overlay) {
+            const hcx = px + ts / 2;
+            const hcy = heroCenterY;
+            const op = actionVisual.progress;
+            const pxUnit = Math.max(2, Math.round(ts / 24));
             ctx.save();
-            ctx.strokeStyle = `rgba(118, 200, 255, ${pulse})`;
-            ctx.fillStyle = 'rgba(107, 184, 255, 0.16)';
-            ctx.lineWidth = 3;
+            if (actionVisual.overlay === 'circle_salute') {
+              // Crisp golden star-glint flashing at tip of the saluted upright blade + gathering light motes!
+              const glintR = Math.round(ts * (0.2 + Math.sin(op * Math.PI * 3) * 0.06));
+              const tipY = Math.round(heroSpriteTopY + spriteDrawSize * 0.08);
+              ctx.fillStyle = '#facc15';
+              ctx.fillRect(Math.round(hcx - glintR), tipY - pxUnit / 2, glintR * 2, pxUnit);
+              ctx.fillRect(Math.round(hcx - pxUnit / 2), tipY - glintR, pxUnit, glintR * 2);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(Math.round(hcx - pxUnit), tipY - pxUnit, pxUnit * 2, pxUnit * 2);
+              // 4 golden pixel motes spiraling inward toward the raised sword!
+              for (let m = 0; m < 4; m++) {
+                const mang = op * Math.PI * 4 + (m * Math.PI) / 2;
+                const dist = ts * (0.62 - op * 0.42);
+                const mx = Math.round(hcx + Math.cos(mang) * dist);
+                const my = Math.round(tipY + ts * 0.25 + Math.sin(mang) * dist * 0.45);
+                ctx.fillStyle = m % 2 === 0 ? '#fef08a' : '#ffffff';
+                ctx.fillRect(mx, my, pxUnit, pxUnit);
+              }
+            } else if (actionVisual.overlay === 'circle_plunge') {
+              // Stepped pixel-art golden ground-plunge ring + sunlit flash at boots!
+              const pulseAlpha = Math.max(0, 1 - op) * 0.94;
+              ctx.globalAlpha = pulseAlpha;
+              drawPixelRing(ctx, hcx, py + ts * 0.9, ts * (0.45 + op * 0.6), '#facc15', pxUnit, 0.42, 2);
+              drawPixelRing(ctx, hcx, py + ts * 0.9, ts * (0.3 + op * 0.36), '#ffffff', pxUnit, 0.42, 1);
+            } else if (actionVisual.overlay === 'focus') {
+              // Converging inward emerald-teal pixel wind lines locking onto the Bowman's aimed arrowhead!
+              const fade = Math.sin(op * Math.PI);
+              ctx.globalAlpha = Math.max(0.2, fade * 0.95);
+              const tipX = hcx + normActDirX * ts * 0.46;
+              const tipY = hcy + normActDirY * ts * 0.44 - ts * 0.04;
+              // Bright emerald-white arrowhead lock-in glint
+              const gR = Math.round(ts * (0.14 + fade * 0.1));
+              ctx.fillStyle = '#4de3c1';
+              ctx.fillRect(Math.round(tipX - gR), Math.round(tipY - pxUnit / 2), gR * 2, pxUnit);
+              ctx.fillRect(Math.round(tipX - pxUnit / 2), Math.round(tipY - gR), pxUnit, gR * 2);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(Math.round(tipX - pxUnit / 2), Math.round(tipY - pxUnit / 2), pxUnit, pxUnit);
+              // 6 converging wind-focus pixel streaks pulling inward toward hero!
+              for (let s = 0; s < 6; s++) {
+                const ang = (s / 6) * Math.PI * 2 + 0.3;
+                const d = ts * (0.82 - op * 0.52);
+                const sx = Math.round(hcx + Math.cos(ang) * d);
+                const sy = Math.round(hcy + Math.sin(ang) * d * 0.55);
+                ctx.fillStyle = s % 2 === 0 ? '#4de3c1' : '#ffffff';
+                ctx.fillRect(sx, sy, pxUnit, pxUnit);
+                ctx.fillRect(Math.round(sx + Math.cos(ang) * pxUnit), Math.round(sy + Math.sin(ang) * pxUnit * 0.6), pxUnit, pxUnit);
+              }
+              drawPixelRing(ctx, hcx, py + ts * 0.9, ts * (0.68 - op * 0.24), '#4de3c1', pxUnit, 0.4, 1);
+            } else if (
+              actionVisual.overlay === 'mage_gather' ||
+              actionVisual.overlay === 'mage_release' ||
+              actionVisual.overlay === 'mage_channel'
+            ) {
+              const wepId = equippedLook?.weapon ?? '';
+              const isFireCast =
+                wepId.includes('ember') ||
+                wepId.includes('flame') ||
+                wepId.includes('cinder') ||
+                wepId.includes('caldera') ||
+                wepId.includes('solar') ||
+                Boolean(activeCombatAction?.spellId?.startsWith('pyro_'));
+              const isVoidCast = wepId.includes('lich') || wepId.includes('void');
+              const castPrimary = isFireCast ? '#fb923c' : isVoidCast ? '#c084fc' : '#7dd3fc';
+              const castAccent = isFireCast ? '#fde047' : isVoidCast ? '#f0abfc' : '#fef08a';
+
+              if (actionVisual.overlay === 'mage_gather') {
+                // Converging spell motes pulling sharply into the Wizard's gathered hands!
+                ctx.globalAlpha = 0.9;
+                const gatherX = hcx + normActDirX * ts * 0.16;
+                const gatherY = hcy + normActDirY * ts * 0.16 - ts * 0.06;
+                for (let k = 0; k < 4; k++) {
+                  const ang = op * Math.PI * 5 + (k * Math.PI) / 2;
+                  const dist = ts * Math.max(0.08, 0.56 - op * 0.95);
+                  const mx = Math.round(gatherX + Math.cos(ang) * dist);
+                  const my = Math.round(gatherY + Math.sin(ang) * dist * 0.6);
+                  ctx.fillStyle = k % 2 === 0 ? castPrimary : castAccent;
+                  ctx.fillRect(mx, my, pxUnit, pxUnit);
+                }
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(Math.round(gatherX - pxUnit), Math.round(gatherY - pxUnit), pxUnit * 2, pxUnit * 2);
+              } else if (actionVisual.overlay === 'mage_release') {
+                // Crisp starburst flare popping straight off the aimed staff crystal / casting hand!
+                const fade = Math.max(0, 1 - Math.max(0, (op - 0.25) / 0.75));
+                ctx.globalAlpha = fade * 0.95;
+                const fxX = Math.round(hcx + normActDirX * ts * 0.52);
+                const fxY = Math.round(hcy + normActDirY * ts * 0.46 - ts * 0.08);
+                const burstR = Math.round(ts * (0.14 + (1 - fade) * 0.16));
+                ctx.fillStyle = castPrimary;
+                ctx.fillRect(fxX - burstR, fxY - Math.floor(pxUnit / 2), burstR * 2, pxUnit);
+                ctx.fillRect(fxX - Math.floor(pxUnit / 2), fxY - burstR, pxUnit, burstR * 2);
+                ctx.fillStyle = castAccent;
+                ctx.fillRect(fxX - Math.round(burstR * 0.55), fxY - Math.round(burstR * 0.55), pxUnit, pxUnit);
+                ctx.fillRect(fxX + Math.round(burstR * 0.55) - pxUnit, fxY - Math.round(burstR * 0.55), pxUnit, pxUnit);
+                ctx.fillRect(fxX - Math.round(burstR * 0.55), fxY + Math.round(burstR * 0.55) - pxUnit, pxUnit, pxUnit);
+                ctx.fillRect(fxX + Math.round(burstR * 0.55) - pxUnit, fxY + Math.round(burstR * 0.55) - pxUnit, pxUnit, pxUnit);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(fxX - pxUnit, fxY - pxUnit, pxUnit * 2, pxUnit * 2);
+              } else {
+                // Orbiting arcane / volcanic pixel sigils around the levitating Mage!
+                ctx.globalAlpha = 0.94;
+                for (let k = 0; k < 4; k++) {
+                  const ang = op * Math.PI * 4 + (k * Math.PI) / 2;
+                  const ox = Math.round(hcx + Math.cos(ang) * ts * 0.56);
+                  const oy = Math.round(hcy + Math.sin(ang) * ts * 0.24);
+                  ctx.fillStyle = k % 2 === 0 ? castPrimary : castAccent;
+                  ctx.fillRect(ox - pxUnit, oy - pxUnit, pxUnit * 2, pxUnit * 2);
+                  ctx.fillStyle = '#ffffff';
+                  ctx.fillRect(ox, oy, pxUnit, pxUnit);
+                }
+                drawPixelRing(ctx, hcx, py + ts * 0.9, ts * (0.42 + Math.sin(op * Math.PI) * 0.26), castPrimary, pxUnit, 0.4, 1);
+              }
+            } else if (actionVisual.overlay === 'aegis_glint') {
+              // Knight Lv.10 Aegis Strike: crisp golden beam glint along shield rim (platinum for Cleaver, solar fire for Solar!)
+              const isCleaver = actionVisual.mutatorId === 'kn_mut_wave_pierce';
+              const isSolar = actionVisual.mutatorId === 'kn_mut_wave_nova';
+              const colA = isSolar ? '#fb923c' : isCleaver ? '#e0f2fe' : '#facc15';
+              const colB = isSolar ? '#fef08a' : '#ffffff';
+              const gx = Math.round(hcx + normActDirX * ts * (0.34 + op * 0.24));
+              const gy = Math.round(hcy + normActDirY * ts * 0.26);
+              const gLen = Math.round(ts * (0.2 + Math.sin(op * Math.PI) * 0.14));
+              ctx.globalAlpha = Math.max(0.15, (1 - op * 0.75) * 0.96);
+              ctx.fillStyle = colA;
+              ctx.fillRect(gx - gLen, gy - Math.floor(pxUnit / 2), gLen * 2, pxUnit);
+              ctx.fillRect(gx - Math.floor(pxUnit / 2), gy - Math.round(gLen * 0.7), pxUnit, Math.round(gLen * 1.4));
+              ctx.fillStyle = colB;
+              ctx.fillRect(gx - pxUnit, gy - pxUnit, pxUnit * 2, pxUnit * 2);
+              if (isSolar) {
+                for (let k = 0; k < 4; k++) {
+                  const sa = op * Math.PI * 5 + (k * Math.PI) / 2;
+                  ctx.fillStyle = k % 2 === 0 ? '#fde047' : '#fb923c';
+                  ctx.fillRect(Math.round(gx + Math.cos(sa) * ts * 0.24), Math.round(gy + Math.sin(sa) * ts * 0.24), pxUnit, pxUnit);
+                }
+              }
+            } else if (actionVisual.overlay === 'mend_halo') {
+              // Knight Lv.10 Sanctuary Mend: floating emerald pixel cross + 3 vertical rising healing ribbons (ZERO ground circle!)
+              const isAegis = actionVisual.mutatorId === 'kn_mut_mend_aegis';
+              const isBeacon = actionVisual.mutatorId === 'kn_mut_mend_beacon';
+              ctx.globalAlpha = Math.sin(op * Math.PI) * 0.96;
+              const crossY = Math.round(heroSpriteTopY + spriteDrawSize * 0.05 - op * ts * 0.25);
+              ctx.fillStyle = isAegis ? '#facc15' : '#4ade80';
+              ctx.fillRect(Math.round(hcx - pxUnit * 3), crossY - pxUnit, pxUnit * 6, pxUnit * 2);
+              ctx.fillRect(Math.round(hcx - pxUnit), crossY - pxUnit * 3, pxUnit * 2, pxUnit * 6);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(Math.round(hcx - pxUnit), crossY - pxUnit, pxUnit * 2, pxUnit * 2);
+              for (const lane of [-1, 0, 1]) {
+                const rx = Math.round(hcx + lane * ts * 0.34 + Math.sin(op * 8 + lane * 2) * pxUnit * 1.5);
+                const ry = Math.round(py + ts * 0.85 - op * ts * (0.85 + Math.abs(lane) * 0.15));
+                ctx.fillStyle = lane === 0 ? '#ffffff' : isAegis ? '#fde047' : '#7be08a';
+                ctx.fillRect(rx, ry, pxUnit * 2, pxUnit * (isBeacon ? 5 : 4));
+              }
+            } else if (actionVisual.overlay === 'taunt_sparks') {
+              // Knight Lv.14 Mystic Taunt: metallic clash sparks popping off the shield face on each clang!
+              const isShock = actionVisual.mutatorId === 'kn_mut_taunt_shock';
+              const beatP = op < 0.45 ? op / 0.45 : (op - 0.45) / 0.55;
+              ctx.globalAlpha = Math.max(0.1, (1 - beatP) * 0.96);
+              const sx0 = Math.round(hcx + (facingLeft ? -ts * 0.16 : ts * 0.16));
+              const sy0 = Math.round(hcy + ts * 0.02);
+              for (let k = 0; k < 6; k++) {
+                const ang = (k / 6) * Math.PI * 2 + (op < 0.45 ? 0.2 : 0.7);
+                const d = ts * (0.14 + beatP * (isShock ? 0.52 : 0.36));
+                ctx.fillStyle = k % 2 === 0 ? (isShock ? '#ef4444' : '#fb923c') : '#fef08a';
+                ctx.fillRect(Math.round(sx0 + Math.cos(ang) * d), Math.round(sy0 + Math.sin(ang) * d), pxUnit, pxUnit);
+              }
+            } else if (actionVisual.overlay === 'war_cry_banner') {
+              // Knight Lv.20 War Cry: soaring War-Banner Standard planted behind hero + winged V-chevrons (ZERO circle!)
+              const isValor = actionVisual.mutatorId === 'kn_mut_warcry_valor';
+              const isRally = actionVisual.mutatorId === 'kn_mut_warcry_rally';
+              ctx.globalAlpha = Math.sin(op * Math.PI) * 0.96;
+              const colA = isValor ? '#ef4444' : isRally ? '#4ade80' : '#f97316';
+              const colB = isRally ? '#38bdf8' : '#fde047';
+              // Tall glowing golden banner pole planted beside hero!
+              const poleX = Math.round(hcx + (facingLeft ? ts * 0.36 : -ts * 0.36));
+              const poleTop = Math.round(heroSpriteTopY - ts * 0.38);
+              const poleH = Math.round(ts * 1.45);
+              ctx.fillStyle = '#fde047';
+              ctx.fillRect(poleX, poleTop, pxUnit, poleH);
+              // Fluttering pixel pennant flag!
+              const flagDir = facingLeft ? 1 : -1;
+              const wave = Math.round(Math.sin(op * 14) * pxUnit);
+              ctx.fillStyle = colA;
+              ctx.fillRect(poleX + (flagDir > 0 ? pxUnit : -pxUnit * 7), poleTop + pxUnit, pxUnit * 7, pxUnit * 4);
+              ctx.fillStyle = colB;
+              ctx.fillRect(poleX + (flagDir > 0 ? pxUnit * 2 : -pxUnit * 6), poleTop + pxUnit * 2 + wave, pxUnit * 4, pxUnit * 2);
+              // Rising winged V-chevron crest overhead!
+              const crestY = Math.round(heroSpriteTopY - ts * 0.14 - op * ts * 0.24);
+              ctx.fillStyle = colA;
+              ctx.fillRect(Math.round(hcx - pxUnit * 5), crestY + pxUnit, pxUnit * 3, pxUnit);
+              ctx.fillRect(Math.round(hcx + pxUnit * 2), crestY + pxUnit, pxUnit * 3, pxUnit);
+              ctx.fillStyle = colB;
+              ctx.fillRect(Math.round(hcx - pxUnit * 3), crestY, pxUnit * 6, pxUnit);
+              ctx.fillRect(Math.round(hcx - pxUnit), crestY - pxUnit, pxUnit * 2, pxUnit);
+            } else if (actionVisual.overlay === 'smite_halo') {
+              // Paladin Lv.30 Holy Smite: blazing overhead cathedral cross-crown & sky-calling shaft (NO circle!)
+              const isPillar = actionVisual.mutatorId === 'pld_mut_smite_pillar';
+              const isGrace = actionVisual.mutatorId === 'pld_mut_smite_grace';
+              const haloY = Math.round(heroSpriteTopY + spriteDrawSize * 0.02);
+              const rayW = Math.round(ts * (isPillar ? 0.44 : 0.24));
+              ctx.globalAlpha = Math.max(0.12, (1 - op * 0.65) * 0.45);
+              ctx.fillStyle = isGrace ? '#bbf7d0' : '#fef08a';
+              ctx.fillRect(Math.round(hcx - rayW / 2), Math.round(hcy - ts * 2.4), rayW, Math.round(ts * 2.9));
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(Math.round(hcx - pxUnit), Math.round(hcy - ts * 2.4), pxUnit * 2, Math.round(ts * 2.9));
+              // Sharp diamond cross-star hovering over Paladin's helm
+              ctx.globalAlpha = Math.max(0.2, Math.sin(op * Math.PI) * 0.98);
+              const arm = pxUnit * (isPillar ? 5 : 4);
+              ctx.fillStyle = '#fde047';
+              ctx.fillRect(hcx - arm, haloY, arm * 2 + pxUnit, pxUnit);
+              ctx.fillRect(hcx, haloY - arm, pxUnit, arm * 2 + pxUnit);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(hcx - pxUnit, haloY - pxUnit, pxUnit * 3, pxUnit * 3);
+            } else if (actionVisual.overlay === 'sanctuary_wings') {
+              // Paladin Lv.30 Divine Sanctuary: crisp 8-sided golden octagon flash + rising seraph feathers (NO circle!)
+              const isWrath = actionVisual.mutatorId === 'pld_mut_aegis_wrath';
+              ctx.globalAlpha = Math.max(0.2, Math.sin(op * Math.PI) * 0.96);
+              const octR = ts * (0.52 + op * 0.54);
+              ctx.strokeStyle = isWrath ? '#fb923c' : '#fef08a';
+              ctx.lineWidth = 2.4;
+              ctx.beginPath();
+              for (let s = 0; s < 8; s++) {
+                const a = (s * Math.PI) / 4 + Math.PI / 8;
+                const ox = hcx + Math.cos(a) * octR;
+                const oy = py + ts * 0.9 + Math.sin(a) * octR * 0.45;
+                if (s === 0) ctx.moveTo(ox, oy);
+                else ctx.lineTo(ox, oy);
+              }
+              ctx.closePath();
+              ctx.stroke();
+              for (let f = 0; f < 6; f++) {
+                const ang = op * Math.PI * 2 + (f * Math.PI * 2) / 6;
+                const fx0 = Math.round(hcx + Math.cos(ang) * ts * 0.72);
+                const fy0 = Math.round(hcy - ts * 0.1 - op * ts * 0.5 + Math.sin(ang) * ts * 0.22);
+                ctx.fillStyle = f % 2 === 0 ? '#ffffff' : isWrath ? '#fb923c' : '#facc15';
+                ctx.fillRect(fx0, fy0, pxUnit * 2, pxUnit);
+              }
+            } else if (actionVisual.overlay === 'purify_sun') {
+              // Paladin Lv.34 Purify: sharp 8-pointed crystal prism diamond starburst overhead (ZERO circle!)
+              const isRadiance = actionVisual.mutatorId === 'pld_mut_purify_radiance';
+              const isRebuke = actionVisual.mutatorId === 'pld_mut_purify_rebuke';
+              ctx.globalAlpha = Math.max(0.18, Math.sin(op * Math.PI) * 0.98);
+              const sunY = Math.round(heroSpriteTopY + spriteDrawSize * 0.04);
+              const rayR = Math.round(ts * (0.45 + op * (isRebuke ? 0.52 : 0.32)));
+              ctx.strokeStyle = isRadiance ? '#7dd3fc' : isRebuke ? '#facc15' : '#ffffff';
+              ctx.lineWidth = 2.2;
+              ctx.beginPath();
+              for (let r = 0; r < 16; r++) {
+                const ang = (r / 16) * Math.PI * 2 + op * 0.5;
+                const rr = r % 2 === 0 ? rayR : rayR * 0.36;
+                const rx = hcx + Math.cos(ang) * rr;
+                const ry = sunY + Math.sin(ang) * rr * 0.65;
+                if (r === 0) ctx.moveTo(rx, ry);
+                else ctx.lineTo(rx, ry);
+              }
+              ctx.closePath();
+              ctx.stroke();
+            } else if (actionVisual.overlay === 'frenzy_rage') {
+              // Berserker Lv.30 Frenzy: jagged volcanic flame spikes & blood lightning erupting vertically (ZERO circle!)
+              const isFury = actionVisual.mutatorId === 'bsk_mut_bloodlust_fury';
+              const isSurge = actionVisual.mutatorId === 'bsk_mut_bloodlust_siphon';
+              ctx.globalAlpha = Math.max(0.2, Math.sin(op * Math.PI) * 0.98);
+              for (let k = 0; k < 6; k++) {
+                const offX = (k - 2.5) * ts * 0.24;
+                const spikeH = Math.round(ts * (0.35 + ((k % 3) * 0.22) + op * 0.45));
+                const bx = Math.round(hcx + offX);
+                const by = Math.round(py + ts * 0.92);
+                ctx.fillStyle = isFury && k % 2 === 0 ? '#fde047' : isSurge ? '#e11d74' : '#dc2626';
+                ctx.fillRect(bx - pxUnit, by - spikeH, pxUnit * 2, spikeH);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(bx, by - spikeH, pxUnit, Math.round(spikeH * 0.45));
+              }
+            } else if (actionVisual.overlay === 'whirl_cyclone') {
+              // Berserker Lv.30 Whirlwind: roaring jagged crimson/magma sawblade cyclone streaks around hero!
+              const isVortex = actionVisual.mutatorId === 'bsk_mut_whirl_vortex';
+              const isReaver = actionVisual.mutatorId === 'bsk_mut_whirl_reave';
+              const colPrimary = isReaver ? '#e11d74' : isVortex ? '#7f1d1d' : '#ef4444';
+              const colEdge = isReaver ? '#f9a8d4' : '#fb923c';
+              ctx.globalAlpha = 0.92;
+              const spinAng = op * Math.PI * 6;
+              drawPixelSlashArc(ctx, hcx, hcy, ts * (isVortex ? 0.96 : 0.78), pxUnit * 3, spinAng, spinAng + Math.PI * 1.15, colPrimary, colEdge, pxUnit, '#1c1012');
+              drawPixelSlashArc(ctx, hcx, hcy, ts * (isVortex ? 0.74 : 0.58), pxUnit * 2, spinAng + Math.PI, spinAng + Math.PI * 2.1, '#fb923c', '#ffffff', pxUnit);
+            } else if (actionVisual.overlay === 'rend_slag') {
+              // Berserker Lv.34 Crimson Rend: dripping crimson-obsidian blood-slag sparks tearing off the weapon!
+              const isArtery = actionVisual.mutatorId === 'bsk_mut_rend_artery';
+              const isReave = actionVisual.mutatorId === 'bsk_mut_rend_siphon';
+              ctx.globalAlpha = Math.max(0.2, (1 - op * 0.7) * 0.96);
+              const tipX = Math.round(hcx + normActDirX * ts * (op < 0.35 ? -0.35 : 0.58));
+              const tipY = Math.round(hcy + normActDirY * ts * (op < 0.35 ? -0.35 : 0.38));
+              for (let k = 0; k < 5; k++) {
+                const spread = (k - 2) * 0.36;
+                const ang = Math.atan2(normActDirY, normActDirX) + spread;
+                const d = ts * (0.14 + op * 0.38);
+                ctx.fillStyle = k === 2 ? '#ffffff' : isReave ? '#e11d74' : isArtery ? '#ff2442' : '#dc2626';
+                ctx.fillRect(Math.round(tipX + Math.cos(ang) * d), Math.round(tipY + Math.sin(ang) * d), pxUnit * 2, pxUnit * 2);
+              }
+            }
+            ctx.restore();
+          }
+
+          // Knight Shield Block: angled 3-panel DIRECTIONAL tower-shield wall braced strictly in front of facing direction (NO bubble!)
+          if (isBlocking) {
+            const blockMutator =
+              activeCombatAction?.spellId === 'knight_shield_block'
+                ? activeCombatAction.mutatorId
+                : isSelf && this.self
+                  ? (this.self.skillRanks?.kn_mut_block_riposte ? 'kn_mut_block_riposte' : this.self.skillRanks?.kn_mut_block_ward ? 'kn_mut_block_ward' : undefined)
+                  : undefined;
+            const isRiposte = blockMutator === 'kn_mut_block_riposte';
+            const isWard = blockMutator === 'kn_mut_block_ward';
+            const pulse = 0.78 + 0.22 * Math.sin(now / 75);
+            const bcx = px + ts / 2;
+            const bcy = heroCenterY;
+            const faceAng = Math.atan2(normActDirY, normActDirX);
+            const wallDist = ts * 0.54;
+            const halfSpan = ts * 0.56;
+            const wingBack = ts * 0.22;
+            const rimCol = isWard ? `rgba(110, 231, 183, ${pulse})` : isRiposte ? `rgba(250, 204, 21, ${pulse})` : `rgba(118, 200, 255, ${pulse})`;
+            const fillCol = isWard ? 'rgba(52, 211, 153, 0.28)' : isRiposte ? 'rgba(250, 204, 21, 0.25)' : 'rgba(96, 165, 250, 0.28)';
+
+            ctx.save();
+            ctx.translate(bcx, bcy);
+            ctx.rotate(faceAng);
+
+            // Angled 3-panel fortress tower-shield barrier wall in front (+X in rotated frame)
             ctx.beginPath();
-            ctx.arc(px + ts / 2, py + ts / 2, ts * 0.52, 0, Math.PI * 2);
+            ctx.moveTo(wallDist - wingBack, -halfSpan);
+            ctx.lineTo(wallDist + 5, -halfSpan * 0.52);
+            ctx.lineTo(wallDist + 5, halfSpan * 0.52);
+            ctx.lineTo(wallDist - wingBack, halfSpan);
+            ctx.lineTo(wallDist - wingBack - 6, halfSpan - 3);
+            ctx.lineTo(wallDist - 4, halfSpan * 0.48);
+            ctx.lineTo(wallDist - 4, -halfSpan * 0.48);
+            ctx.lineTo(wallDist - wingBack - 6, -halfSpan + 3);
+            ctx.closePath();
+            ctx.fillStyle = fillCol;
             ctx.fill();
+            ctx.strokeStyle = rimCol;
+            ctx.lineWidth = 2.8;
             ctx.stroke();
-            ctx.strokeStyle = `rgba(247, 215, 114, ${pulse})`;
-            ctx.lineWidth = 1.5;
+
+            // Crisp bright gold-white leading edge trim along front armor plate
+            ctx.strokeStyle = `rgba(254, 249, 195, ${pulse})`;
+            ctx.lineWidth = 1.6;
             ctx.beginPath();
-            ctx.arc(px + ts / 2, py + ts / 2, ts * 0.44, 0, Math.PI * 2);
+            ctx.moveTo(wallDist - wingBack + 1, -halfSpan * 0.92);
+            ctx.lineTo(wallDist + 6, -halfSpan * 0.5);
+            ctx.lineTo(wallDist + 6, halfSpan * 0.5);
+            ctx.lineTo(wallDist - wingBack + 1, halfSpan * 0.92);
             ctx.stroke();
+
+            // Riposte mutator: 3 razor forward-pointing golden counter-spikes jutting off the shield wall!
+            if (isRiposte) {
+              ctx.fillStyle = '#fde047';
+              for (const sy of [-halfSpan * 0.44, 0, halfSpan * 0.44]) {
+                ctx.beginPath();
+                ctx.moveTo(wallDist + 6, sy - 4);
+                ctx.lineTo(wallDist + 16, sy);
+                ctx.lineTo(wallDist + 6, sy + 4);
+                ctx.closePath();
+                ctx.fill();
+              }
+            } else if (isWard) {
+              // Ward mutator: glowing emerald cross-crest embossed on the front shield wall!
+              ctx.fillStyle = '#86efac';
+              ctx.fillRect(Math.round(wallDist - 1), -6, 4, 12);
+              ctx.fillRect(Math.round(wallDist - 4), -2, 10, 4);
+            }
             ctx.restore();
           }
 
@@ -4704,59 +7033,1007 @@ export class WorldRenderer {
             ctx.strokeStyle = isWizard ? 'rgba(128, 229, 255, 0.85)' : 'rgba(110, 231, 183, 0.85)';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.arc(px + ts / 2, py + ts / 2, ts * 0.44, 0, Math.PI * 2);
+            ctx.arc(px + ts / 2, heroCenterY, ts * 0.56, 0, Math.PI * 2);
             ctx.stroke();
             ctx.restore();
           }
 
-          // Live Fishing Pole + Taut Fishing Line + Bobbing Float!
-          if (p.activeSkill === 'fishing' && typeof p.skillTargetX === 'number' && typeof p.skillTargetY === 'number') {
-            const handX = px + ts * (facingLeft ? 0.24 : 0.76);
-            const handY = drawY + ts * 0.52;
-            const targetX = (p.skillTargetX + 0.5) * ts;
-            const targetY = (p.skillTargetY + 0.52) * ts + Math.sin(now / 190) * 2.2;
-            const dirSign = targetX < handX ? -1 : 1;
-            const rodTipX = handX + dirSign * ts * 0.58;
-            const rodTipY = handY - ts * 0.46 + Math.sin(now / 260) * 1.6;
+          // Live 7-Stage Fishing Choreography: Draw Rod -> Bait Hook -> Cast Arc & Splash -> Variable Wait -> Bite & Varying-Speed Reel -> Fish Leap -> Put in Bag!
+          if ((activeFishingVis || isRemoteFishing) && typeof fishTargetTileX === 'number' && typeof fishTargetTileY === 'number') {
+            const fv = activeFishingVis;
+            const phase = fv?.phase ?? 'wait';
+            const phaseP = fv?.phaseProgress ?? 0;
+            const fishSpriteX = Math.round(px - (spriteDrawSize - ts) / 2);
+            const anchor = getFishingHandAnchor(pose);
+            const mapBodyPt = (bx: number, by: number): { x: number; y: number } => ({
+              x: fishSpriteX + ((facingLeft ? 48 - bx : bx) / 48) * spriteDrawSize,
+              y: heroSpriteTopY + (by / 48) * spriteDrawSize
+            });
+
+            const rodHand = mapBodyPt(anchor.rodHx, anchor.rodHy);
+            const offHand = mapBodyPt(anchor.offHx, anchor.offHy);
+            const bagPt = mapBodyPt(anchor.bagX, anchor.bagY);
+            const dirSign = facingLeft ? -1 : 1;
+
+            // Match the player's actual equipped Fishing Tool style, tier & target fish personality!
+            const rodId = fv?.toolTemplateId ?? equippedLook?.weapon ?? '';
+            const toolStyle = fv?.toolStyle ?? getFishingToolStyle(rodId);
+            const fishProf = fv?.fishProfile ?? getFishSpeciesProfile(fv?.fishTemplateId);
+            const rodTier = fv?.poleTier ?? 1;
+            const rodPal =
+              rodId === 'obsidian_rod' || rodTier >= 5
+                ? { shaft: '#262330', hi: '#fb923c', reel: '#fde047', line: '#fef08a', bobber: '#ea580c' }
+                : rodId === 'starlight_fishing_rod' || rodTier === 4
+                  ? { shaft: '#2e1065', hi: '#f0abfc', reel: '#fef08a', line: '#e0f2fe', bobber: '#fbbf24' }
+                  : rodId === 'willow_fly_rod'
+                    ? { shaft: '#4d7c0f', hi: '#bef264', reel: '#eab308', line: '#fef08a', bobber: '#fb7185' }
+                    : rodId === 'starlight_rod' || rodTier === 3
+                      ? { shaft: '#4b3b75', hi: '#c084fc', reel: '#fde047', line: '#bae6fd', bobber: '#38bdf8' }
+                      : rodId === 'riverwood_rod' || rodTier === 2
+                        ? { shaft: '#6e4526', hi: '#c48a47', reel: '#e2e8f0', line: '#e0f2fe', bobber: '#fb7185' }
+                        : { shaft: '#7c4f28', hi: '#b8824a', reel: '#d9a441', line: '#e2e8f0', bobber: '#ef4444' };
+
+            const pondX = (fishTargetTileX + 0.5) * ts;
+            const pondY = (fishTargetTileY + 0.52) * ts;
+            const pxU = Math.max(2, Math.round(ts / 24));
+            const isVolcanic = fishProf.fightStyle === 'volcanic_thrasher';
+
+            // Helper: pixel-art adventurer's leather hip satchel/bag (visible while baiting & stowing caught fish!)
+            const drawHipSatchel = (openFrac: number, bouncePx = 0): void => {
+              const bx = Math.round(bagPt.x - pxU * 2.5);
+              const by = Math.round(bagPt.y - pxU * 2 + bouncePx);
+              const bw = pxU * 5;
+              const bh = pxU * 4.5;
+              ctx.fillStyle = '#1c140f';
+              ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+              ctx.fillStyle = '#7c4a21';
+              ctx.fillRect(bx, by, bw, bh);
+              ctx.fillStyle = '#a46530';
+              ctx.fillRect(bx + 1, by + 1, bw - 2, Math.round(bh * 0.45));
+              if (openFrac > 0.1) {
+                const openH = Math.max(2, Math.round(pxU * 1.4 * openFrac));
+                ctx.fillStyle = '#24160b';
+                ctx.fillRect(bx + 1, by, bw - 2, openH);
+                ctx.fillStyle = '#1c140f';
+                ctx.fillRect(bx - 1, by - openH - 2, bw + 2, pxU + 2);
+                ctx.fillStyle = '#b4743c';
+                ctx.fillRect(bx, by - openH - 1, bw, pxU);
+              } else {
+                ctx.fillStyle = '#5c3416';
+                ctx.fillRect(bx, by + Math.round(bh * 0.42), bw, 2);
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(Math.round(bx + bw / 2 - 1), Math.round(by + bh * 0.42), 3, 3);
+              }
+            };
+
+            // Helper: crisp curved fishing rod / whippy fly rod + live spinning reel drum at the hero's grip
+            const drawFlexingRod = (
+              gripX: number,
+              gripY: number,
+              tipX: number,
+              tipY: number,
+              bendDownPx: number,
+              crankRad: number,
+              showReel = true,
+              slender = false
+            ): void => {
+              const ctrlX = (gripX + tipX) * 0.52 + dirSign * (bendDownPx * 0.16);
+              const ctrlY = Math.min(gripY, tipY) - ts * (slender ? 0.22 : 0.16) + bendDownPx * 0.34;
+              ctx.lineCap = 'round';
+              ctx.strokeStyle = '#1c140f';
+              ctx.lineWidth = slender ? 3.8 : 4.6;
+              ctx.beginPath();
+              ctx.moveTo(gripX, gripY);
+              ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+              ctx.stroke();
+              ctx.strokeStyle = rodPal.shaft;
+              ctx.lineWidth = slender ? 2.0 : 2.6;
+              ctx.beginPath();
+              ctx.moveTo(gripX, gripY);
+              ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+              ctx.stroke();
+              ctx.strokeStyle = rodPal.hi;
+              ctx.lineWidth = 1.0;
+              ctx.beginPath();
+              ctx.moveTo(gripX, gripY - 1);
+              ctx.quadraticCurveTo(ctrlX, ctrlY - 1, tipX, tipY - 1);
+              ctx.stroke();
+
+              if (showReel) {
+                const reelX = gripX + dirSign * 4;
+                const reelY = gripY + 2;
+                ctx.fillStyle = '#1c140f';
+                ctx.fillRect(Math.round(reelX - 4), Math.round(reelY - 4), 8, 8);
+                ctx.fillStyle = rodPal.reel;
+                ctx.fillRect(Math.round(reelX - 3), Math.round(reelY - 3), 6, 6);
+                const crankX = Math.round(reelX + Math.cos(crankRad) * 4.5);
+                const crankY = Math.round(reelY + Math.sin(crankRad) * 4.5);
+                ctx.strokeStyle = '#1c140f';
+                ctx.lineWidth = 2.4;
+                ctx.beginPath();
+                ctx.moveTo(reelX, reelY);
+                ctx.lineTo(crankX, crankY);
+                ctx.stroke();
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(crankX - 1, crankY - 1, 3, 3);
+              }
+            };
+
+            // Helper: wooden 3-pronged fishing spear OR heavy iron/obsidian barbed harpoon!
+            const drawSpearOrHarpoon = (
+              tailX: number,
+              tailY: number,
+              headX: number,
+              headY: number,
+              isHarpoon: boolean
+            ): void => {
+              const ang = Math.atan2(headY - tailY, headX - tailX);
+              const isObs = rodId === 'obsidian_rod';
+              ctx.lineCap = 'round';
+              ctx.strokeStyle = '#1c140f';
+              ctx.lineWidth = isHarpoon ? 5.6 : 4.8;
+              ctx.beginPath();
+              ctx.moveTo(tailX, tailY);
+              ctx.lineTo(headX, headY);
+              ctx.stroke();
+              ctx.strokeStyle = isHarpoon ? (isObs ? '#312e45' : '#475569') : '#784824';
+              ctx.lineWidth = isHarpoon ? 3.2 : 2.6;
+              ctx.beginPath();
+              ctx.moveTo(tailX, tailY);
+              ctx.lineTo(headX, headY);
+              ctx.stroke();
+
+              ctx.save();
+              ctx.translate(headX, headY);
+              ctx.rotate(ang);
+              if (isHarpoon) {
+                // Wicked heavy forged iron/obsidian harpoon head with backward barbs
+                ctx.fillStyle = '#1c140f';
+                ctx.beginPath();
+                ctx.moveTo(10, 0);
+                ctx.lineTo(-4, -6);
+                ctx.lineTo(-1, 0);
+                ctx.lineTo(-4, 6);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = isObs ? '#f97316' : '#cbd5e1';
+                ctx.beginPath();
+                ctx.moveTo(8, 0);
+                ctx.lineTo(-2, -4.5);
+                ctx.lineTo(0, 0);
+                ctx.lineTo(-2, 4.5);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = isObs ? '#fef08a' : '#ffffff';
+                ctx.fillRect(1, -1, 5, 2);
+              } else {
+                // Three-pronged barbed steel fishing trident!
+                ctx.strokeStyle = '#1c140f';
+                ctx.lineWidth = 3.2;
+                ctx.beginPath();
+                ctx.moveTo(-2, 0);
+                ctx.lineTo(9, 0);
+                ctx.moveTo(0, -4);
+                ctx.lineTo(7, -4);
+                ctx.moveTo(0, 4);
+                ctx.lineTo(7, 4);
+                ctx.moveTo(0, -4);
+                ctx.lineTo(0, 4);
+                ctx.stroke();
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(-1, 0);
+                ctx.lineTo(9, 0);
+                ctx.moveTo(1, -4);
+                ctx.lineTo(7, -4);
+                ctx.moveTo(1, 4);
+                ctx.lineTo(7, 4);
+                ctx.moveTo(1, -4);
+                ctx.lineTo(1, 4);
+                ctx.stroke();
+              }
+              ctx.restore();
+            };
+
+            // Helper: woven cast net dome/bundle with pixel lattice & lead sinker weights!
+            const drawCastNetMesh = (cxN: number, cyN: number, radiusX: number, radiusY: number, alpha = 0.92): void => {
+              ctx.save();
+              ctx.globalAlpha = alpha;
+              // Outer rope rim
+              ctx.strokeStyle = '#1c140f';
+              ctx.lineWidth = 3.4;
+              ctx.beginPath();
+              ctx.ellipse(cxN, cyN, radiusX, radiusY, 0, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.fillStyle = 'rgba(215, 180, 124, 0.28)';
+              ctx.fill();
+              ctx.strokeStyle = '#d7b47c';
+              ctx.lineWidth = 1.8;
+              ctx.stroke();
+              // Crisp diamond criss-cross woven mesh lines inside net
+              ctx.save();
+              ctx.beginPath();
+              ctx.ellipse(cxN, cyN, Math.max(1, radiusX - 1), Math.max(1, radiusY - 1), 0, 0, Math.PI * 2);
+              ctx.clip();
+              ctx.strokeStyle = 'rgba(236, 206, 152, 0.72)';
+              ctx.lineWidth = 1;
+              const step = Math.max(5, Math.round(radiusX * 0.34));
+              for (let x = -radiusX - radiusY; x <= radiusX + radiusY; x += step) {
+                ctx.beginPath();
+                ctx.moveTo(cxN + x, cyN - radiusY);
+                ctx.lineTo(cxN + x + radiusY * 1.4, cyN + radiusY);
+                ctx.moveTo(cxN + x, cyN + radiusY);
+                ctx.lineTo(cxN + x + radiusY * 1.4, cyN - radiusY);
+                ctx.stroke();
+              }
+              ctx.restore();
+              // Lead sinker weights spaced evenly around net rim
+              const weights = 8;
+              for (let w = 0; w < weights; w++) {
+                const a = (w / weights) * Math.PI * 2;
+                const wx = Math.round(cxN + Math.cos(a) * radiusX);
+                const wy = Math.round(cyN + Math.sin(a) * radiusY);
+                ctx.fillStyle = '#334155';
+                ctx.fillRect(wx - 2, wy - 1, 4, 3);
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(wx - 1, wy - 1, 2, 1);
+              }
+              ctx.restore();
+            };
+
+            const drawBobber = (bx: number, by: number, submerged = false, isDryFly = false): void => {
+              const rx = Math.round(bx);
+              const ry = Math.round(by);
+              if (isDryFly) {
+                // Feathered bright dry-fly sitting lightly on the water!
+                ctx.fillStyle = '#18120e';
+                ctx.fillRect(rx - 4, ry - 3, 8, 5);
+                ctx.fillStyle = rodPal.bobber;
+                ctx.fillRect(rx - 3, ry - 2, 6, 3);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(rx - 2, ry - 4, 2, 2);
+                ctx.fillRect(rx + 1, ry - 4, 2, 2);
+                return;
+              }
+              if (submerged) {
+                ctx.fillStyle = 'rgba(224, 242, 254, 0.9)';
+                ctx.fillRect(rx - 4, ry - 2, 8, 4);
+                ctx.fillStyle = rodPal.bobber;
+                ctx.fillRect(rx - 2, ry, 4, 2);
+                return;
+              }
+              ctx.fillStyle = '#18120e';
+              ctx.fillRect(rx - 4, ry - 4, 8, 8);
+              ctx.fillStyle = rodPal.bobber;
+              ctx.fillRect(rx - 3, ry - 3, 6, 3);
+              ctx.fillStyle = '#f8fafc';
+              ctx.fillRect(rx - 3, ry, 6, 3);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(rx - 2, ry - 2, 2, 1);
+            };
+
+            const drawWaterSpray = (
+              sx: number,
+              sy: number,
+              intensity: number,
+              seed: number,
+              tintColor = fishProf.splashColor
+            ): void => {
+              const dropCount = intensity > 0.7 ? 7 : 4;
+              for (let d = 0; d < dropCount; d++) {
+                const ph = ((now / (intensity > 0.7 ? 240 : 420) + d * 0.23 + seed) % 1);
+                const spread = ((d % 2 === 0 ? 1 : -1) * (0.28 + (d / dropCount) * 0.85));
+                const dx = sx + spread * ts * (0.14 + ph * 0.34 * intensity);
+                const dy = sy - Math.sin(ph * Math.PI) * ts * (0.18 + intensity * 0.28);
+                ctx.fillStyle = isVolcanic && d % 2 === 1 ? '#fb923c' : d % 2 === 0 ? '#ffffff' : tintColor;
+                ctx.globalAlpha = Math.max(0.15, (1 - ph) * 0.92);
+                ctx.fillRect(Math.round(dx), Math.round(dy), pxU, pxU);
+              }
+              ctx.globalAlpha = 1;
+            };
+
+            // Helper: draw the hero's idle held tool during catch_leap / bag_stow
+            const drawStowToolHold = (): void => {
+              if (toolStyle === 'net') {
+                drawCastNetMesh(rodHand.x + dirSign * 4, rodHand.y + 4, 7, 5, 0.92);
+              } else if (toolStyle === 'spear' || toolStyle === 'harpoon') {
+                drawSpearOrHarpoon(
+                  rodHand.x - dirSign * ts * 0.14,
+                  rodHand.y + ts * 0.28,
+                  rodHand.x + dirSign * ts * 0.18,
+                  rodHand.y - ts * 0.56,
+                  toolStyle === 'harpoon'
+                );
+              } else {
+                const tipX = rodHand.x + dirSign * ts * (phase === 'catch_leap' ? -0.22 : 0.32);
+                const tipY = rodHand.y - ts * (phase === 'catch_leap' ? 0.56 : 0.44);
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, phase === 'catch_leap' ? 3 : 0, 0, true, toolStyle === 'fly_rod');
+              }
+            };
 
             ctx.save();
-            // Wooden fishing pole shaft
-            ctx.strokeStyle = '#1d140c';
-            ctx.lineWidth = 4.5;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(handX, handY);
-            ctx.lineTo(rodTipX, rodTipY);
-            ctx.stroke();
-            ctx.strokeStyle = '#b88246';
-            ctx.lineWidth = 2.4;
-            ctx.beginPath();
-            ctx.moveTo(handX, handY);
-            ctx.lineTo(rodTipX, rodTipY);
-            ctx.stroke();
 
-            // Shimmering cast fishing line curving down into the water
-            ctx.strokeStyle = 'rgba(220, 245, 255, 0.85)';
-            ctx.lineWidth = 1.25;
-            ctx.beginPath();
-            ctx.moveTo(rodTipX, rodTipY);
-            ctx.quadraticCurveTo((rodTipX + targetX) / 2, Math.max(rodTipY, targetY) - ts * 0.14, targetX, targetY);
-            ctx.stroke();
+            if (phase === 'draw_rod') {
+              // Stage 1: Draw the equipped tool (Cast Net, Fly Rod, Spear, Harpoon, or Classic Rod!)
+              const ease = 1 - Math.pow(1 - phaseP, 2);
+              if (toolStyle === 'net') {
+                const netX = rodHand.x + dirSign * ts * (-0.12 + ease * 0.24);
+                const netY = rodHand.y + ts * (0.14 - ease * 0.14);
+                drawCastNetMesh(netX, netY, 5 + ease * 4, 4 + ease * 3, 0.95);
+              } else if (toolStyle === 'spear' || toolStyle === 'harpoon') {
+                const headX = rodHand.x + dirSign * ts * (-0.2 + ease * 0.58);
+                const headY = rodHand.y - ts * (0.12 + ease * 0.48);
+                const tailX = rodHand.x - dirSign * ts * 0.22;
+                const tailY = rodHand.y + ts * 0.22;
+                drawSpearOrHarpoon(tailX, tailY, headX, headY, toolStyle === 'harpoon');
+              } else {
+                const tipX = rodHand.x + dirSign * ts * (-0.28 + ease * 0.56);
+                const tipY = rodHand.y - ts * (0.24 + ease * 0.42);
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, 0, 0, ease > 0.35, toolStyle === 'fly_rod');
+                if (phaseP > 0.35 && phaseP < 0.92) {
+                  ctx.fillStyle = '#fef08a';
+                  ctx.fillRect(Math.round(tipX - 3), Math.round(tipY), 7, 2);
+                  ctx.fillRect(Math.round(tipX), Math.round(tipY - 3), 2, 7);
+                }
+              }
+            } else if (phase === 'bait') {
+              // Stage 2: Tool-specific prep! (Gather net folds / tie bright dry-fly / stalk with spear / coil harpoon rope / bait worm!)
+              if (toolStyle === 'net') {
+                const gatherPulse = Math.sin(phaseP * Math.PI * 2) * 3;
+                ctx.strokeStyle = '#c89b63';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(rodHand.x, rodHand.y);
+                ctx.quadraticCurveTo((rodHand.x + offHand.x) * 0.5, rodHand.y + 8 + gatherPulse, offHand.x, offHand.y);
+                ctx.stroke();
+                drawCastNetMesh(
+                  (rodHand.x + offHand.x) * 0.5 + dirSign * 4,
+                  rodHand.y + 7 + gatherPulse * 0.5,
+                  9 + Math.sin(phaseP * Math.PI) * 3,
+                  6,
+                  0.95
+                );
+              } else if (toolStyle === 'spear') {
+                // Stalking low poise aimed over the pond with faint prey glint below!
+                const aimX = rodHand.x + dirSign * ts * 0.62;
+                const aimY = rodHand.y - ts * 0.14 + Math.sin(now / 220) * 1.5;
+                drawSpearOrHarpoon(rodHand.x - dirSign * ts * 0.25, rodHand.y - ts * 0.08, aimX, aimY, false);
+                ctx.fillStyle = `rgba(125, 211, 252, ${0.28 + 0.22 * Math.sin(now / 160)})`;
+                ctx.beginPath();
+                ctx.ellipse(pondX + Math.sin(now / 240) * 6, pondY + 2, 9, 4, 0, 0, Math.PI * 2);
+                ctx.fill();
+              } else if (toolStyle === 'harpoon') {
+                // Coiling thick hemp tether rope beside braced iron harpoon!
+                const headX = rodHand.x + dirSign * ts * 0.44;
+                const headY = rodHand.y - ts * 0.48;
+                drawSpearOrHarpoon(rodHand.x - dirSign * ts * 0.18, rodHand.y + ts * 0.22, headX, headY, true);
+                const coils = 2 + Math.floor(phaseP * 2);
+                ctx.strokeStyle = '#c89b63';
+                ctx.lineWidth = 2.2;
+                for (let c = 0; c < coils; c++) {
+                  ctx.beginPath();
+                  ctx.ellipse(offHand.x, offHand.y + 4, 4 + c * 2.2, 3 + c * 1.4, 0, 0, Math.PI * 2);
+                  ctx.stroke();
+                }
+              } else if (toolStyle === 'fly_rod') {
+                // Tying bright feathered dry-fly onto slender tippet!
+                drawHipSatchel(phaseP < 0.4 ? 0.8 : 0.15, 0);
+                const tipX = rodHand.x + dirSign * ts * 0.46;
+                const tipY = rodHand.y - ts * 0.42;
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, 3, 0, true, true);
+                const flyX = offHand.x + dirSign * 4;
+                const flyY = offHand.y + 2 + Math.sin(now / 120) * 1.5;
+                ctx.strokeStyle = rodPal.line;
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.moveTo(tipX, tipY);
+                ctx.quadraticCurveTo((tipX + flyX) * 0.5, flyY - 8, flyX, flyY);
+                ctx.stroke();
+                drawBobber(flyX, flyY, false, true);
+                if (phaseP >= 0.58) {
+                  const spAlpha = Math.sin(((phaseP - 0.58) / 0.42) * Math.PI);
+                  ctx.globalAlpha = Math.max(0, spAlpha);
+                  ctx.fillStyle = '#fef08a';
+                  ctx.fillRect(Math.round(flyX - 4), Math.round(flyY), 9, 2);
+                  ctx.fillRect(Math.round(flyX), Math.round(flyY - 4), 2, 9);
+                  ctx.globalAlpha = 1;
+                }
+              } else {
+                // Classic Fishing Rod: pouch open + wiggling pink worm snapping onto silver hook!
+                drawHipSatchel(phaseP < 0.45 ? 0.85 : 0.2, 0);
+                const tipX = rodHand.x + dirSign * ts * 0.42;
+                const tipY = rodHand.y - ts * 0.36;
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, 2, 0, true);
+                const hookX = offHand.x + dirSign * 4;
+                const hookY = offHand.y + 4 + Math.sin(now / 150) * 1.2;
+                ctx.strokeStyle = rodPal.line;
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.moveTo(tipX, tipY);
+                ctx.lineTo(hookX, hookY);
+                ctx.stroke();
+                ctx.fillStyle = '#e2e8f0';
+                ctx.fillRect(Math.round(hookX - 1), Math.round(hookY), 3, 4);
+                ctx.fillRect(Math.round(hookX + dirSign * 1), Math.round(hookY + 3), 2, 2);
+                const moveT = Math.min(1, phaseP / 0.58);
+                const baitX = moveT < 1 ? bagPt.x + (hookX - bagPt.x) * moveT : hookX + Math.sin(now / 70) * 1.4;
+                const baitY = moveT < 1 ? bagPt.y + (hookY - bagPt.y) * moveT - Math.sin(moveT * Math.PI) * ts * 0.24 : hookY + 2;
+                ctx.fillStyle = '#1c140f';
+                ctx.fillRect(Math.round(baitX - 4), Math.round(baitY - 2), 8, 5);
+                ctx.fillStyle = '#fb7185';
+                ctx.fillRect(Math.round(baitX - 3), Math.round(baitY - 1), 6, 3);
+                ctx.fillStyle = '#fecdd3';
+                ctx.fillRect(Math.round(baitX - 2), Math.round(baitY - 1), 3, 1);
+                if (phaseP >= 0.6) {
+                  const spAlpha = Math.sin(((phaseP - 0.6) / 0.4) * Math.PI);
+                  ctx.globalAlpha = Math.max(0, spAlpha);
+                  ctx.fillStyle = '#fde047';
+                  ctx.fillRect(Math.round(hookX - 5), Math.round(hookY + 1), 11, 2);
+                  ctx.fillRect(Math.round(hookX), Math.round(hookY - 4), 2, 11);
+                  ctx.fillStyle = '#ffffff';
+                  ctx.fillRect(Math.round(hookX - 1), Math.round(hookY), 3, 3);
+                  ctx.globalAlpha = 1;
+                }
+              }
+            } else if (phase === 'cast_back') {
+              // Stage 3A: Tool-specific windup! (Net shoulder spin / Fly Rod figure-8 overhead loops / Spear raise / Harpoon heave!)
+              const swing = Math.sin(phaseP * Math.PI * 0.5);
+              if (toolStyle === 'net') {
+                const netX = rodHand.x - dirSign * ts * (0.24 + swing * 0.26);
+                const netY = rodHand.y - ts * (0.14 + swing * 0.22);
+                ctx.strokeStyle = '#c89b63';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(offHand.x, offHand.y);
+                ctx.lineTo(netX, netY);
+                ctx.stroke();
+                drawCastNetMesh(netX, netY, 9, 6, 0.96);
+              } else if (toolStyle === 'fly_rod') {
+                // Iconic figure-8 false-cast silk loops whistling back & forth above hero's head!
+                const osc = Math.sin(phaseP * Math.PI * 2.5);
+                const tipX = rodHand.x + dirSign * ts * (-0.1 + osc * 0.52);
+                const tipY = rodHand.y - ts * (0.64 + Math.abs(osc) * 0.14);
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, -osc * 8, 0, true, true);
+                const loopEndX = tipX - dirSign * ts * (0.38 * Math.sign(osc || 1));
+                const loopEndY = tipY - ts * 0.14 + Math.cos(phaseP * Math.PI * 3) * ts * 0.18;
+                ctx.strokeStyle = rodPal.line;
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(tipX, tipY);
+                ctx.bezierCurveTo(
+                  tipX + dirSign * ts * 0.35,
+                  tipY - ts * 0.42,
+                  loopEndX - dirSign * ts * 0.25,
+                  loopEndY + ts * 0.32,
+                  loopEndX,
+                  loopEndY
+                );
+                ctx.stroke();
+                drawBobber(loopEndX, loopEndY, false, true);
+              } else if (toolStyle === 'spear' || toolStyle === 'harpoon') {
+                const isHarp = toolStyle === 'harpoon';
+                const backShift = isHarp ? 0.52 : 0.34;
+                const headX = rodHand.x + dirSign * ts * (0.42 - swing * 0.25);
+                const headY = rodHand.y - ts * (0.58 + swing * 0.22);
+                const tailX = rodHand.x - dirSign * ts * (0.28 + swing * backShift);
+                const tailY = rodHand.y - ts * (0.3 + swing * 0.24);
+                drawSpearOrHarpoon(tailX, tailY, headX, headY, isHarp);
+                if (isHarp) {
+                  ctx.strokeStyle = '#c89b63';
+                  ctx.lineWidth = 2;
+                  ctx.beginPath();
+                  ctx.moveTo(offHand.x, offHand.y);
+                  ctx.quadraticCurveTo(rodHand.x, rodHand.y + 8, tailX, tailY);
+                  ctx.stroke();
+                }
+              } else {
+                const tipX = rodHand.x - dirSign * ts * (0.28 + swing * 0.48);
+                const tipY = rodHand.y - ts * (0.48 + swing * 0.2);
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, -6, 0, true);
+                const trailX = tipX - dirSign * ts * 0.16;
+                const trailY = tipY + ts * 0.28;
+                ctx.strokeStyle = rodPal.line;
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.moveTo(tipX, tipY);
+                ctx.lineTo(trailX, trailY);
+                ctx.stroke();
+                drawBobber(trailX, trailY);
+              }
+            } else if (phase === 'cast_fwd') {
+              // Stage 3B: Tool-specific deployment into the pond + splash!
+              const flyT = Math.min(1, Math.max(0, (phaseP - 0.1) / 0.8));
+              if (toolStyle === 'net') {
+                // Circular woven cast net spinning outward & blooming wide over the water!
+                const netX = rodHand.x + (pondX - rodHand.x) * flyT;
+                const netY = rodHand.y + (pondY - rodHand.y) * flyT - Math.sin(flyT * Math.PI) * ts * 0.78;
+                const openR = 7 + Math.pow(flyT, 0.7) * (ts * 0.44);
+                ctx.strokeStyle = '#c89b63';
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.moveTo(rodHand.x, rodHand.y);
+                ctx.quadraticCurveTo((rodHand.x + netX) * 0.5, Math.min(rodHand.y, netY) - ts * 0.12, netX, netY);
+                ctx.stroke();
+                drawCastNetMesh(netX, netY, openR, openR * 0.54, 0.94);
+                if (phaseP >= 0.8) {
+                  const sp = (phaseP - 0.8) / 0.2;
+                  ctx.strokeStyle = `rgba(186, 230, 253, ${(1 - sp) * 0.95})`;
+                  ctx.lineWidth = 2.4;
+                  ctx.beginPath();
+                  ctx.ellipse(pondX, pondY + 2, openR * (0.9 + sp * 0.45), openR * 0.52 * (0.9 + sp * 0.45), 0, 0, Math.PI * 2);
+                  ctx.stroke();
+                  drawWaterSpray(pondX, pondY, 1.0, 0.25);
+                }
+              } else if (toolStyle === 'spear') {
+                // Lightning downward spear jab plunging straight into the water!
+                const jabT = Math.min(1, phaseP * 1.55);
+                const easeJab = 1 - Math.pow(1 - jabT, 3);
+                const headX = rodHand.x + (pondX - rodHand.x) * easeJab;
+                const headY = rodHand.y - ts * 0.52 * (1 - easeJab) + (pondY + 4 - rodHand.y) * easeJab;
+                const tailX = headX - dirSign * ts * 0.65;
+                const tailY = headY - ts * 0.65;
+                drawSpearOrHarpoon(tailX, tailY, headX, headY, false);
+                if (phaseP >= 0.58) {
+                  const sp = (phaseP - 0.58) / 0.42;
+                  ctx.strokeStyle = `rgba(224, 242, 254, ${(1 - sp) * 0.95})`;
+                  ctx.lineWidth = 2.4;
+                  ctx.beginPath();
+                  ctx.ellipse(pondX, pondY + 3, 5 + sp * 20, 2.5 + sp * 10, 0, 0, Math.PI * 2);
+                  ctx.stroke();
+                  drawWaterSpray(pondX, pondY, 1.15, 0.4);
+                }
+              } else if (toolStyle === 'harpoon') {
+                // Heavy iron harpoon hurled across the lake trailing a curling thick hemp rope + huge geyser!
+                const harpX = rodHand.x + (pondX - rodHand.x) * flyT;
+                const harpY = rodHand.y + (pondY - rodHand.y) * flyT - Math.sin(flyT * Math.PI) * ts * 0.85;
+                const dx = pondX - rodHand.x;
+                const dy = pondY - rodHand.y;
+                const norm = Math.max(1, Math.hypot(dx, dy));
+                const tailX = harpX - (dx / norm) * ts * 0.52;
+                const tailY = harpY - (dy / norm) * ts * 0.52 - (1 - flyT) * ts * 0.22;
+                // Thick hemp rope whipping behind harpoon
+                ctx.strokeStyle = '#c89b63';
+                ctx.lineWidth = 2.4;
+                ctx.beginPath();
+                ctx.moveTo(offHand.x, offHand.y);
+                ctx.quadraticCurveTo((offHand.x + tailX) * 0.5, Math.min(offHand.y, tailY) - ts * 0.24, tailX, tailY);
+                ctx.stroke();
+                drawSpearOrHarpoon(tailX, tailY, harpX, harpY, true);
+                if (phaseP >= 0.78) {
+                  const sp = (phaseP - 0.78) / 0.22;
+                  ctx.strokeStyle = `rgba(254, 240, 138, ${(1 - sp) * 0.9})`;
+                  ctx.lineWidth = 2.8;
+                  ctx.beginPath();
+                  ctx.ellipse(pondX, pondY + 3, 8 + sp * 26, 4 + sp * 13, 0, 0, Math.PI * 2);
+                  ctx.stroke();
+                  drawWaterSpray(pondX, pondY, 1.3, 0.7);
+                }
+              } else if (toolStyle === 'fly_rod') {
+                // Sweeping S-ribbon roll-cast unrolling gracefully to land the dry-fly lightly!
+                const rodWhip = Math.min(1, phaseP * 2.0);
+                const easeWhip = 1 - Math.pow(1 - rodWhip, 3);
+                const tipX = rodHand.x + dirSign * ts * (-0.35 + easeWhip * 1.1);
+                const tipY = rodHand.y - ts * (0.68 - easeWhip * 0.16);
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, easeWhip * 12, 0, true, true);
+                const flyX = tipX + (pondX - tipX) * flyT;
+                const flyY = tipY + (pondY - tipY) * flyT - Math.sin(flyT * Math.PI) * ts * 0.72;
+                ctx.strokeStyle = rodPal.line;
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(tipX, tipY);
+                ctx.bezierCurveTo(
+                  tipX + (flyX - tipX) * 0.35,
+                  Math.min(tipY, flyY) - ts * 0.45,
+                  tipX + (flyX - tipX) * 0.72,
+                  Math.max(tipY, flyY) - ts * 0.18,
+                  flyX,
+                  flyY
+                );
+                ctx.stroke();
+                drawBobber(flyX, flyY, false, true);
+                if (phaseP >= 0.84) {
+                  const sp = (phaseP - 0.84) / 0.16;
+                  ctx.strokeStyle = `rgba(254, 240, 138, ${(1 - sp) * 0.85})`;
+                  ctx.lineWidth = 1.5;
+                  ctx.beginPath();
+                  ctx.ellipse(pondX, pondY + 2, 4 + sp * 14, 2 + sp * 7, 0, 0, Math.PI * 2);
+                  ctx.stroke();
+                }
+              } else {
+                const rodWhip = Math.min(1, phaseP * 2.1);
+                const easeWhip = 1 - Math.pow(1 - rodWhip, 3);
+                const tipX = rodHand.x + dirSign * ts * (-0.42 + easeWhip * 1.14);
+                const tipY = rodHand.y - ts * (0.64 - easeWhip * 0.14);
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, easeWhip * 10, 0, true);
+                const bobX = tipX + (pondX - tipX) * flyT;
+                const bobY = tipY + (pondY - tipY) * flyT - Math.sin(flyT * Math.PI) * ts * 0.95;
+                ctx.strokeStyle = rodPal.line;
+                ctx.lineWidth = 1.25;
+                ctx.beginPath();
+                ctx.moveTo(tipX, tipY);
+                ctx.quadraticCurveTo((tipX + bobX) * 0.5, Math.min(tipY, bobY) - ts * 0.18, bobX, bobY);
+                ctx.stroke();
+                drawBobber(bobX, bobY);
+                if (phaseP >= 0.82) {
+                  const sp = (phaseP - 0.82) / 0.18;
+                  ctx.strokeStyle = `rgba(186, 230, 253, ${(1 - sp) * 0.9})`;
+                  ctx.lineWidth = 2;
+                  ctx.beginPath();
+                  ctx.ellipse(pondX, pondY + 3, 6 + sp * 18, 3 + sp * 9, 0, 0, Math.PI * 2);
+                  ctx.stroke();
+                  drawWaterSpray(pondX, pondY, 0.85, 0.2);
+                }
+              }
+            } else if (phase === 'wait' || phase === 'escaped') {
+              // Stage 4: Variable wait — tailored to each tool + species tease nibbles!
+              const nibble = fv?.teaseNibble ?? 0;
+              if (toolStyle === 'net') {
+                const driftX = pondX + Math.sin(now / 420) * 2;
+                const driftY = pondY + Math.cos(now / 360) * 1.5;
+                ctx.strokeStyle = '#c89b63';
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.moveTo(rodHand.x, rodHand.y);
+                ctx.quadraticCurveTo((rodHand.x + driftX) * 0.5, Math.max(rodHand.y, driftY) - 6, driftX, driftY);
+                ctx.stroke();
+                drawCastNetMesh(driftX, driftY, ts * (0.42 - nibble * 0.04), ts * 0.23, phase === 'escaped' ? 0.5 : 0.72);
+                if (nibble > 0.08 && phase !== 'escaped') {
+                  ctx.fillStyle = fishProf.bodyColor;
+                  ctx.globalAlpha = nibble * 0.75;
+                  ctx.beginPath();
+                  ctx.ellipse(driftX + Math.sin(now / 80) * 6, driftY, 7, 3, 0, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.globalAlpha = 1;
+                }
+              } else if (toolStyle === 'spear') {
+                // Poised trident aimed directly down over the ripples watching prey glide closer
+                const headX = rodHand.x + dirSign * ts * 0.68;
+                const headY = rodHand.y - ts * 0.05 + nibble * 5;
+                drawSpearOrHarpoon(rodHand.x - dirSign * ts * 0.24, rodHand.y - ts * 0.44, headX, headY, false);
+                if (nibble > 0.08 && phase !== 'escaped') {
+                  ctx.fillStyle = fishProf.bodyColor;
+                  ctx.globalAlpha = nibble * 0.68;
+                  ctx.beginPath();
+                  ctx.ellipse(pondX + Math.sin(now / 110) * 7, pondY + 3, 9, 3.5, 0, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.globalAlpha = 1;
+                }
+              } else if (toolStyle === 'harpoon') {
+                // Thick hemp harpoon tether running into the deep dropoff + ominous dark swirl
+                ctx.strokeStyle = '#c89b63';
+                ctx.lineWidth = 2.4;
+                ctx.beginPath();
+                ctx.moveTo(rodHand.x, rodHand.y);
+                ctx.quadraticCurveTo((rodHand.x + pondX) * 0.5, Math.max(rodHand.y, pondY) - ts * 0.08, pondX, pondY + nibble * 4);
+                ctx.stroke();
+                const ring = (now / 950) % 1;
+                ctx.strokeStyle = `rgba(186, 230, 253, ${(1 - ring) * 0.75})`;
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.ellipse(pondX, pondY + 3, 6 + ring * 18, 3 + ring * 9, 0, 0, Math.PI * 2);
+                ctx.stroke();
+                if (nibble > 0.08 && phase !== 'escaped') {
+                  ctx.fillStyle = fishProf.bodyColor;
+                  ctx.globalAlpha = nibble * 0.65;
+                  ctx.beginPath();
+                  ctx.ellipse(pondX + Math.sin(now / 120) * 5, pondY + 5, 11, 4.5, 0, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.globalAlpha = 1;
+                }
+              } else {
+                const isFly = toolStyle === 'fly_rod';
+                const bobY = pondY + Math.sin(now / (isFly ? 170 : 210)) * (isFly ? 1.5 : 2.0) + nibble * (isFly ? 3.5 : 5.5);
+                const bobX = isFly ? pondX + Math.sin(now / 520) * 5 : pondX;
+                const tipX = rodHand.x + dirSign * ts * (isFly ? 0.68 : 0.64);
+                const tipY = rodHand.y - ts * (isFly ? 0.54 : 0.48) + Math.sin(now / 280) * 1.4 + nibble * 4;
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, 4 + nibble * 10 * fishProf.bendMult, 0, true, isFly);
 
-            // Bobbing red-and-white float + ripple ring
-            const bobRing = ((now / 900) % 1);
-            ctx.strokeStyle = `rgba(140, 232, 255, ${(1 - bobRing) * 0.75})`;
-            ctx.lineWidth = 1.4;
-            ctx.beginPath();
-            ctx.ellipse(targetX, targetY + 3, 5 + bobRing * 12, 3 + bobRing * 6, 0, 0, Math.PI * 2);
-            ctx.stroke();
+                if (phase === 'escaped') {
+                  const snapT = 1 - phaseP;
+                  const snapX = tipX + (bobX - tipX) * snapT;
+                  const snapY = tipY + (bobY - tipY) * snapT - Math.sin(phaseP * Math.PI) * ts * 0.35;
+                  ctx.strokeStyle = rodPal.line;
+                  ctx.lineWidth = 1.2;
+                  ctx.beginPath();
+                  ctx.moveTo(tipX, tipY);
+                  ctx.lineTo(snapX, snapY);
+                  ctx.stroke();
+                  drawBobber(snapX, snapY, false, isFly);
+                } else {
+                  if (nibble > 0.08) {
+                    ctx.fillStyle = fishProf.bodyColor;
+                    ctx.globalAlpha = nibble * 0.58;
+                    ctx.beginPath();
+                    ctx.ellipse(bobX + Math.sin(now / 95) * 6, bobY + 6, Math.max(6, fishProf.lengthPx * 0.5), 3.5, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.globalAlpha = 1;
+                  }
+                  ctx.strokeStyle = rodPal.line;
+                  ctx.lineWidth = 1.25;
+                  ctx.beginPath();
+                  ctx.moveTo(tipX, tipY);
+                  ctx.quadraticCurveTo((tipX + bobX) * 0.5, Math.max(tipY, bobY) - ts * 0.12, bobX, bobY);
+                  ctx.stroke();
 
-            ctx.fillStyle = '#18120e';
-            ctx.fillRect(Math.round(targetX - 4), Math.round(targetY - 4), 8, 8);
-            ctx.fillStyle = '#e53935';
-            ctx.fillRect(Math.round(targetX - 3), Math.round(targetY - 3), 6, 3);
-            ctx.fillStyle = '#f8fafc';
-            ctx.fillRect(Math.round(targetX - 3), Math.round(targetY), 6, 3);
+                  const bobRing = ((now / (nibble > 0.1 ? 420 : 1050)) % 1);
+                  ctx.strokeStyle = `rgba(140, 232, 255, ${(1 - bobRing) * (nibble > 0.1 ? 0.9 : 0.72)})`;
+                  ctx.lineWidth = nibble > 0.1 ? 1.8 : 1.3;
+                  ctx.beginPath();
+                  ctx.ellipse(bobX, bobY + 3, 5 + bobRing * 14, 2.5 + bobRing * 7, 0, 0, Math.PI * 2);
+                  ctx.stroke();
+                  drawBobber(bobX, bobY, false, isFly);
+                }
+              }
+            } else if (phase === 'bite' || phase === 'reeling') {
+              // Stage 5: Fish on! Tool-specific haul + SPECIES-SPECIFIC fight choreography!
+              const isBite = phase === 'bite';
+              const tension = fv?.tension ?? 0.7;
+              const reelSpeed = fv?.reelSpeed ?? 0.6;
+              const crankRad = fv?.reelCrankRad ?? now / 120;
+              const catchProg = fv?.catchProgress ?? 0.34;
+              const fishLat = fv?.fishLateral ?? 0;
+              const surging = fv?.fishSurging ?? false;
+              const breachArc = fv?.breachArc ?? 0;
+              const breachFlip = fv?.breachFlip ?? 1;
+
+              // Pull hooked fish smoothly closer to shore as catchProgress rises (shaped by species fightStyle!)
+              const pullFrac = isBite ? 0 : Math.min(0.64, catchProg * 0.64);
+              const shoreTargetX = pondX + (rodHand.x + dirSign * ts * 0.55 - pondX) * pullFrac;
+              const shoreTargetY = pondY + (py + ts * 0.75 - pondY) * pullFrac * 0.55;
+
+              const freq = fishProf.thrashFreq;
+              let motionOffX = fishLat * ts * 0.22 * fishProf.lateralSpan;
+              let motionOffY = 0;
+              if (fishProf.fightStyle === 'headshaker') {
+                // River Bass: fierce high-speed left-right head-shake rattle!
+                motionOffX += Math.sin(now / 36) * (surging ? 7.5 : 4.2);
+                motionOffY += Math.cos(now / 52) * 2.2;
+              } else if (fishProf.fightStyle === 'sweeper') {
+                // Golden Carp: wide graceful circular sweeping arcs!
+                motionOffX += Math.sin(now / 170) * ts * 0.24;
+                motionOffY += Math.cos(now / 170) * ts * 0.12;
+              } else if (fishProf.fightStyle === 'spiral_dancer') {
+                // Oasis Koi: spiraling swirling dance loops!
+                motionOffX += Math.cos(now / 95) * ts * 0.18;
+                motionOffY += Math.sin(now / 95) * ts * 0.14;
+              } else if (fishProf.fightStyle === 'lunger' || fishProf.fightStyle === 'volcanic_thrasher') {
+                // Moonfin Pike / Cinderfish: sudden violent directional jerks!
+                const lungeKick = surging ? Math.sin(now / 30) * 6.5 : Math.sin(now / 85) * 2.5;
+                motionOffX += lungeKick;
+                motionOffY += Math.cos(now / (surging ? 42 : 95)) * (surging ? 4.2 : 1.8);
+              } else {
+                // Perch / Trout / Salmon nimble darts!
+                motionOffX += Math.sin(now / (78 / freq)) * (surging ? 4.8 : 2.4);
+                motionOffY += Math.cos(now / (95 / freq)) * (surging ? 3.0 : 1.6);
+              }
+
+              const thrashX = shoreTargetX + motionOffX;
+              const thrashY = shoreTargetY + motionOffY;
+              const breachLiftPx = breachArc * ts * 0.62 * fishProf.breachHeight;
+
+              // Render the active tool hauling the fighting fish!
+              if (toolStyle === 'net') {
+                // Hauling bulging weighted cast net across the pond hand-over-hand!
+                const handPull = Math.sin(crankRad * 0.65) * 4;
+                ctx.strokeStyle = '#c89b63';
+                ctx.lineWidth = surging ? 2.6 : 2.1;
+                ctx.beginPath();
+                ctx.moveTo(rodHand.x + handPull, rodHand.y);
+                ctx.lineTo(thrashX, thrashY);
+                ctx.stroke();
+                const netRadX = Math.max(10, ts * (0.38 - pullFrac * 0.16) + Math.sin(now / 65) * 2);
+                const netRadY = netRadX * 0.56;
+                drawCastNetMesh(thrashX, thrashY, netRadX, netRadY, 0.92);
+              } else if (toolStyle === 'spear') {
+                // Bracing & wrenching the barbed fishing spear as the impaled fish thrashes!
+                const shake = Math.sin(now / (surging ? 28 : 55)) * (surging ? 3.2 : 1.6) * fishProf.bendMult;
+                drawSpearOrHarpoon(
+                  rodHand.x - dirSign * ts * 0.2 + shake * 0.5,
+                  rodHand.y - ts * 0.28 + Math.sin(crankRad * 0.5) * 3,
+                  thrashX + shake,
+                  thrashY - breachLiftPx * 0.35,
+                  false
+                );
+              } else if (toolStyle === 'harpoon') {
+                // Heavy two-hand tug-of-war on taut humming hemp harpoon rope!
+                const heave = Math.sin(crankRad * 0.6) * 4;
+                const ropeTremor = surging ? Math.sin(now / 24) * 3.5 : Math.sin(now / 65) * 1.4;
+                ctx.strokeStyle = '#1c140f';
+                ctx.lineWidth = 4.4;
+                ctx.beginPath();
+                ctx.moveTo(rodHand.x + heave, rodHand.y);
+                ctx.quadraticCurveTo((rodHand.x + thrashX) * 0.5, (rodHand.y + thrashY) * 0.5 + ropeTremor, thrashX, thrashY - breachLiftPx * 0.6);
+                ctx.stroke();
+                ctx.strokeStyle = surging ? '#fde047' : '#d6b174';
+                ctx.lineWidth = 2.4;
+                ctx.stroke();
+                // Embedded harpoon tail bobbing in the churning wake!
+                drawSpearOrHarpoon(
+                  thrashX - dirSign * ts * 0.24,
+                  thrashY - ts * 0.24 - breachLiftPx * 0.5,
+                  thrashX + dirSign * 4,
+                  thrashY + 2 - breachLiftPx * 0.5,
+                  true
+                );
+              } else {
+                // Classic Rod & Fly Rod: species-scaled bendMult flex + spinning reel + humming line!
+                const isFly = toolStyle === 'fly_rod';
+                const jitter =
+                  (surging || isBite)
+                    ? Math.sin(now / (26 / Math.max(0.8, freq * 0.85))) * 2.5 * fishProf.bendMult
+                    : Math.sin(now / 70) * reelSpeed * 1.1;
+                const bendPx = (10 + tension * 22 + (isBite ? 10 : 0)) * fishProf.bendMult * (isFly ? 1.24 : 1);
+                const tipX = rodHand.x + dirSign * ts * (0.56 + tension * 0.14) + jitter;
+                const tipY = rodHand.y - ts * (0.56 - tension * 0.26 * Math.min(1.25, fishProf.bendMult)) + Math.abs(jitter) * 0.8;
+
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, bendPx, crankRad, true, isFly);
+
+                ctx.strokeStyle = surging ? '#fde047' : isFly ? rodPal.line : '#e0f2fe';
+                ctx.lineWidth = surging ? 1.8 : 1.4;
+                ctx.beginPath();
+                ctx.moveTo(tipX, tipY);
+                ctx.lineTo(thrashX, thrashY - breachLiftPx);
+                ctx.stroke();
+                if (breachArc < 0.12) {
+                  drawBobber(thrashX, thrashY, true, isFly);
+                }
+              }
+
+              // Species-colored underwater thrashing silhouette + dynamic wake ring!
+              ctx.fillStyle = fishProf.bodyColor;
+              ctx.globalAlpha = breachArc > 0.15 ? 0.28 : 0.72;
+              ctx.beginPath();
+              ctx.ellipse(
+                thrashX,
+                thrashY + 3,
+                Math.max(7, fishProf.lengthPx * 0.62) + (surging ? 3 : 0),
+                Math.max(3.5, fishProf.widthPx * 0.65),
+                fishLat * 0.35,
+                0,
+                Math.PI * 2
+              );
+              ctx.fill();
+              ctx.globalAlpha = 1;
+
+              const wakeRing = ((now / Math.max(200, 500 - reelSpeed * 170)) % 1);
+              ctx.strokeStyle = surging
+                ? `rgba(253, 224, 71, ${(1 - wakeRing) * 0.92})`
+                : fishProf.splashColor;
+              ctx.globalAlpha = Math.max(0.1, (1 - wakeRing) * 0.92);
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.ellipse(thrashX, thrashY + 3, 6 + wakeRing * (18 * fishProf.catchWeight), 3 + wakeRing * (9 * fishProf.catchWeight), 0, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.globalAlpha = 1;
+
+              // Acrobatic LIVE MID-REEL FISH BREACH LEAP (Brook Trout, Starlight Salmon, Oasis Koi, Cinderfish!)
+              if (breachArc > 0.08) {
+                const fishCanvas = getItemSpriteCanvas(fv?.fishTemplateId ?? 'raw_trout');
+                const fSz = Math.round(ts * (0.48 * fishProf.catchWeight));
+                ctx.save();
+                ctx.imageSmoothingEnabled = false;
+                ctx.translate(Math.round(thrashX), Math.round(thrashY - breachLiftPx));
+                ctx.scale(breachFlip, 1);
+                ctx.rotate(-0.45 + (1 - breachArc) * 0.75);
+                ctx.drawImage(fishCanvas, Math.round(-fSz / 2), Math.round(-fSz / 2), fSz, fSz);
+                ctx.restore();
+                // Extra sparkling droplets on jump!
+                drawWaterSpray(thrashX, thrashY, 1.15, 0.88, fishProf.accentColor);
+              } else {
+                drawWaterSpray(
+                  thrashX,
+                  thrashY,
+                  isBite ? 1.05 : Math.max(0.45, Math.min(1.15, reelSpeed * 0.75 + (surging ? 0.35 : 0))),
+                  0.6
+                );
+              }
+
+              // Species accent sparkles for Golden Carp / Starlight Salmon / Cinderfish!
+              if (
+                fishProf.fightStyle === 'sweeper' ||
+                fishProf.fightStyle === 'radiant_breacher' ||
+                fishProf.fightStyle === 'volcanic_thrasher'
+              ) {
+                const sparkAng = now / 180;
+                ctx.fillStyle = fishProf.accentColor;
+                ctx.fillRect(Math.round(thrashX + Math.cos(sparkAng) * 12), Math.round(thrashY - 6 + Math.sin(sparkAng) * 5), 3, 3);
+                ctx.fillRect(Math.round(thrashX - Math.cos(sparkAng * 1.3) * 10), Math.round(thrashY - 10), 2, 2);
+              }
+
+              // Bold golden pixel-art "!" strike alert bouncing right above the splash on initial bite!
+              if (isBite) {
+                const popY = Math.round(thrashY - ts * 0.58 - Math.sin(phaseP * Math.PI) * 8);
+                const popX = Math.round(thrashX);
+                ctx.fillStyle = '#1c140f';
+                ctx.fillRect(popX - 4, popY - 12, 8, 11);
+                ctx.fillRect(popX - 4, popY + 1, 8, 6);
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(popX - 3, popY - 11, 6, 9);
+                ctx.fillRect(popX - 3, popY + 2, 6, 4);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(popX - 2, popY - 10, 2, 7);
+              }
+            } else if (phase === 'catch_leap') {
+              // Stage 6A: Triumphant lift + actual caught fish sprite leaping out of water into hero's hand!
+              drawStowToolHold();
+
+              const leapT = Math.min(1, phaseP / 0.68);
+              const easeLeap = 1 - Math.pow(1 - leapT, 2);
+              const startX = pondX + (rodHand.x - pondX) * 0.55;
+              const startY = pondY;
+              const arcHeight = ts * (0.92 + fishProf.breachHeight * 0.24);
+              const fishX = startX + (offHand.x - startX) * easeLeap;
+              const fishY = startY + (offHand.y - startY) * easeLeap - Math.sin(leapT * Math.PI) * arcHeight;
+
+              if (leapT < 0.95) {
+                if (toolStyle === 'rod' || toolStyle === 'fly_rod') {
+                  const tipX = rodHand.x - dirSign * ts * 0.22;
+                  const tipY = rodHand.y - ts * 0.56;
+                  ctx.strokeStyle = rodPal.line;
+                  ctx.lineWidth = 1.1;
+                  ctx.beginPath();
+                  ctx.moveTo(tipX, tipY);
+                  ctx.lineTo(fishX, fishY);
+                  ctx.stroke();
+                }
+                drawWaterSpray(startX, startY, 1 - leapT * 0.7, 0.35);
+              }
+
+              const fishCanvas = getItemSpriteCanvas(fv?.fishTemplateId ?? 'raw_perch');
+              const fishSz = Math.round(ts * (0.52 * fishProf.catchWeight + Math.sin(leapT * Math.PI) * 0.16));
+              ctx.save();
+              ctx.imageSmoothingEnabled = false;
+              ctx.translate(Math.round(fishX), Math.round(fishY));
+              ctx.rotate((1 - easeLeap) * dirSign * -0.75 + Math.sin(now / 80) * 0.12);
+              ctx.drawImage(fishCanvas, Math.round(-fishSz / 2), Math.round(-fishSz / 2), fishSz, fishSz);
+              ctx.restore();
+
+              if (phaseP >= 0.62) {
+                const gl = Math.sin(((phaseP - 0.62) / 0.38) * Math.PI);
+                ctx.globalAlpha = Math.max(0, gl);
+                ctx.fillStyle = '#fef08a';
+                for (let s = 0; s < 4; s++) {
+                  const ang = (s * Math.PI) / 2 + now / 220;
+                  const sx = Math.round(offHand.x + Math.cos(ang) * ts * 0.28);
+                  const sy = Math.round(offHand.y + Math.sin(ang) * ts * 0.24);
+                  ctx.fillRect(sx - 2, sy, 5, 2);
+                  ctx.fillRect(sx, sy - 2, 2, 5);
+                }
+                ctx.globalAlpha = 1;
+              }
+            } else if (phase === 'bag_stow') {
+              // Stage 6B: Hero opens leather hip satchel, drops caught fish smoothly inside, and snaps bag shut!
+              drawStowToolHold();
+
+              const dropT = Math.min(1, phaseP / 0.7);
+              const bagOpen = dropT < 1 ? 1 - Math.max(0, (dropT - 0.75) * 4) : 0;
+              const bagBounce = phaseP >= 0.7 ? -Math.sin(((phaseP - 0.7) / 0.3) * Math.PI) * (3.5 + fishProf.catchWeight) : 0;
+              drawHipSatchel(bagOpen, bagBounce);
+
+              if (dropT < 1) {
+                const startPt = mapBodyPt(getFishingHandAnchor('fish_catch_hold').offHx, getFishingHandAnchor('fish_catch_hold').offHy);
+                const easeDrop = dropT * dropT * (3 - 2 * dropT);
+                const fx = startPt.x + (bagPt.x - startPt.x) * easeDrop;
+                const fy = startPt.y + (bagPt.y - 2 - startPt.y) * easeDrop - Math.sin(dropT * Math.PI) * ts * 0.26;
+                const fishCanvas = getItemSpriteCanvas(fv?.fishTemplateId ?? 'raw_perch');
+                const fishSz = Math.max(8, Math.round(ts * (0.52 * fishProf.catchWeight * (1 - easeDrop * 0.52))));
+                ctx.save();
+                ctx.imageSmoothingEnabled = false;
+                ctx.drawImage(fishCanvas, Math.round(fx - fishSz / 2), Math.round(fy - fishSz / 2), fishSz, fishSz);
+                ctx.restore();
+              } else {
+                const puff = (phaseP - 0.7) / 0.3;
+                ctx.globalAlpha = Math.max(0, 1 - puff);
+                ctx.fillStyle = '#fde047';
+                ctx.fillRect(Math.round(bagPt.x - 6 - puff * 6), Math.round(bagPt.y - 6 - puff * 5), 3, 3);
+                ctx.fillRect(Math.round(bagPt.x + 5 + puff * 6), Math.round(bagPt.y - 5 - puff * 6), 3, 3);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(Math.round(bagPt.x - 1), Math.round(bagPt.y - 8 - puff * 7), 3, 3);
+                ctx.globalAlpha = 1;
+              }
+            }
+
             ctx.restore();
           }
 
@@ -4766,10 +8043,10 @@ export class WorldRenderer {
             const swingPhase = Math.sin(now / 130);
             const dirSign = p.skillTargetX < vp.x ? -1 : 1;
             ctx.save();
-            ctx.translate(px + ts * (dirSign < 0 ? 0.25 : 0.75), drawY + ts * 0.48);
+            ctx.translate(px + ts * (dirSign < 0 ? 0.18 : 0.82), heroCenterY + ts * 0.06);
             ctx.scale(dirSign, 1);
             ctx.rotate(-0.55 + swingPhase * 0.55);
-            const axeSz = Math.round(ts * 0.58);
+            const axeSz = Math.round(ts * 0.66);
             ctx.drawImage(axeSprite, -axeSz * 0.25, -axeSz * 0.75, axeSz, axeSz);
             ctx.restore();
           }
@@ -4813,10 +8090,30 @@ export class WorldRenderer {
 
       const mountSeatRow = activeMount ? getMountSeatLayout(activeMount.id).seatRowFrac : 0.47;
       const barY = activeMount
-        ? Math.round(py - (mountSeatRow < 0.35 ? 24 : 18))
+        ? Math.round(py - (mountSeatRow < 0.35 ? 30 : 24))
         : isWizard
-          ? py - 14
-          : py - 6;
+          ? Math.round(py - ts * 0.54)
+          : Math.round(py - ts * 0.45);
+      const bowDrawFill = actionVisual?.bowDrawFill;
+      const bowReleaseFlash = actionVisual?.bowReleaseFlash ?? 0;
+      const hasFocusBuff = Boolean(
+        isSelf && this.self.buffs.some((b) => b.id === 'ranger_shadowstep' && b.expiresAt > serverNow)
+      );
+      const blockRemMs = isBlocking ? Math.max(0, p.blockUntil - serverNow) : 0;
+      const blockRank = isSelf && this.self ? getSkillRank(this.self, 'kn_block_mastery') : 0;
+      const blockTotalMs = Math.max(
+        blockRemMs,
+        (SPELLS.knight_shield_block.blockDurationMs ?? 1800) + blockRank * 180
+      );
+      const blockFill = isBlocking ? Math.min(1, blockRemMs / Math.max(1, blockTotalMs)) : 0;
+      const blockMutatorForBar =
+        activeCombatAction?.spellId === 'knight_shield_block'
+          ? activeCombatAction.mutatorId
+          : isSelf && this.self
+            ? getActiveSpellMutatorId(this.self, 'knight_shield_block')
+            : undefined;
+      const reserveDrawSlot = (p.classId === 'ranger' && isWeightyMode && !activeMount) || isBlocking;
+      const nameLabelY = reserveDrawSlot ? barY - 11 : barY - 5;
       labelDraws.push(() => {
         const barW = Math.round(ts * 0.84);
         const barX = px + (ts - barW) / 2;
@@ -4825,6 +8122,85 @@ export class WorldRenderer {
         ctx.fillStyle = isSelf ? '#58c472' : isPartyMate ? '#5ec8f2' : '#d6a24c';
         ctx.fillRect(barX, barY, Math.max(0, barW * (p.hp / Math.max(1, p.maxHp))), 4);
 
+        // Live Shield Block Guard Timer bar + crisp tenths countdown (e.g. 1.6s) right above the HP bar!
+        if (isBlocking && blockRemMs > 0) {
+          const guardBarW = Math.round(barW * 0.94);
+          const guardBarX = Math.round(px + (ts - guardBarW) / 2);
+          const guardBarY = barY - 7;
+          const fillW = Math.max(1, Math.round(guardBarW * blockFill));
+          const isRiposte = blockMutatorForBar === 'kn_mut_block_riposte';
+          const isWard = blockMutatorForBar === 'kn_mut_block_ward';
+          const lowFlash = blockRemMs <= 450 && Math.floor(now / 70) % 2 === 0;
+          const barCol = lowFlash
+            ? '#ffffff'
+            : isRiposte
+              ? '#facc15'
+              : isWard
+                ? '#6ee7b7'
+                : '#6bb8ff';
+          const hiCol = isRiposte ? '#fef9c3' : isWard ? '#d1fae5' : '#e0f2fe';
+
+          ctx.save();
+          ctx.fillStyle = '#141a24';
+          ctx.fillRect(guardBarX - 1, guardBarY - 1, guardBarW + 2, 6);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          ctx.fillRect(guardBarX, guardBarY, guardBarW, 4);
+          ctx.fillStyle = barCol;
+          ctx.fillRect(guardBarX, guardBarY, fillW, 4);
+          ctx.fillStyle = hiCol;
+          ctx.fillRect(guardBarX, guardBarY, fillW, 1);
+
+          // Crisp live tenths countdown beside the guard bar (e.g. "1.6s")
+          const timerText = `${Math.max(0.1, blockRemMs / 1000).toFixed(1)}s`;
+          ctx.font = 'bold 10px monospace';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          const tx = guardBarX + guardBarW + 4;
+          const ty = guardBarY + 2;
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(10, 14, 22, 0.92)';
+          ctx.strokeText(timerText, tx, ty);
+          ctx.fillStyle = lowFlash ? '#ffffff' : hiCol;
+          ctx.fillText(timerText, tx, ty);
+          ctx.restore();
+        } else if (bowDrawFill !== undefined) {
+          // Sleek minimal Bowman draw-tension bar right above the HP bar (zero overlap with raised North bow!)
+          const drawBarW = Math.round(barW * 0.9);
+          const drawBarX = Math.round(px + (ts - drawBarW) / 2);
+          const drawBarY = barY - 6;
+          const fillW = Math.max(1, Math.round(drawBarW * Math.min(1, Math.max(0, bowDrawFill))));
+          ctx.save();
+          if (bowReleaseFlash > 0) {
+            ctx.globalAlpha = Math.max(0.15, bowReleaseFlash);
+          }
+          // Warm dark ink frame matching world pixel style
+          ctx.fillStyle = '#1c140f';
+          ctx.fillRect(drawBarX - 1, drawBarY - 1, drawBarW + 2, 5);
+          ctx.fillStyle = 'rgba(28, 20, 15, 0.78)';
+          ctx.fillRect(drawBarX, drawBarY, drawBarW, 3);
+          // Tension ramp: warm amber -> sunlit gold (or emerald-teal under Focus) -> crisp white-gold release flash!
+          const fillColor =
+            bowReleaseFlash > 0
+              ? '#ffffff'
+              : hasFocusBuff
+                ? bowDrawFill >= 0.75
+                  ? '#5eead4'
+                  : '#2dd4bf'
+                : bowDrawFill >= 0.78
+                  ? '#fde047'
+                  : '#e5a93c';
+          ctx.fillStyle = fillColor;
+          ctx.fillRect(drawBarX, drawBarY, fillW, 3);
+          // Crisp gleaming top specular pixel + bright leading tension tip
+          ctx.fillStyle = bowReleaseFlash > 0 ? '#fef08a' : '#fffbeb';
+          ctx.fillRect(drawBarX, drawBarY, fillW, 1);
+          if (bowReleaseFlash === 0 && fillW >= 2) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(drawBarX + fillW - 1, drawBarY, 1, 3);
+          }
+          ctx.restore();
+        }
+
         const nameColor = isSelf ? '#f7e1a0' : isPartyMate ? '#82d7ff' : '#e8dfd0';
         const upgradeSuffix = p.weaponUpgrade > 0 ? ` +${p.weaponUpgrade}` : '';
         const isDuelOpp = Boolean(this.self?.activeDuelOpponentId && p.id === this.self.activeDuelOpponentId);
@@ -4832,11 +8208,11 @@ export class WorldRenderer {
           ctx,
           `${p.name} [${p.level}]${upgradeSuffix}`,
           px + ts / 2,
-          barY - 5,
+          nameLabelY,
           isDuelOpp ? '#fb923c' : nameColor,
           isDuelOpp ? getPixelIconCanvas('sword_cross') : null
         );
-        let topLabelY = barY - 19;
+        let topLabelY = nameLabelY - 14;
         if (p.guildTag) {
           this.drawWorldLabel(ctx, `<${p.guildTag}>`, px + ts / 2, topLabelY, p.guildColor ?? '#f59e0b');
           topLabelY -= 13;
@@ -4921,7 +8297,8 @@ export class WorldRenderer {
     // 5. Combat FX (Sword Slashes, Blink Portals, Block Sparks, Dodge Bursts, AoEs & Floating Damage)
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const fx = this.effects[i];
-      const elapsed = now - fx.createdAt;
+      const elapsed = now - fx.createdAt - (fx.delayMs ?? 0);
+      if (elapsed < 0) continue;
       if (elapsed >= fx.durationMs) {
         this.effects.splice(i, 1);
         continue;
@@ -4929,25 +8306,399 @@ export class WorldRenderer {
       const t = elapsed / fx.durationMs;
 
       if (fx.kind === 'slash') {
-        const cx = (fx.fromX + 0.5) * ts;
-        const cy = (fx.fromY + 0.5) * ts;
         const baseAng = fx.angle ?? Math.atan2(fx.toY - fx.fromY, fx.toX - fx.fromX);
-        const arcR = (fx.radius ?? 1.6) * ts * 0.62;
-        const sweepStart = baseAng - 1.05 + t * 0.5;
-        const sweepEnd = baseAng + 0.85 + t * 0.25;
+        // Anchor right on the 1.5x hero's shoulder/blade pivot so the smear feels painted directly onto the sword!
+        const cx = (fx.fromX + 0.5) * ts + Math.cos(baseAng) * ts * 0.14;
+        const cy = (fx.fromY + 0.36) * ts + Math.sin(baseAng) * ts * 0.1;
+        const arcR = (fx.radius ?? 1.6) * ts * 0.56;
+        const pxUnit = Math.max(2, Math.round(ts / 24));
+        const useClassicFx =
+          this.self?.combatFeel?.mode === 'classic' && fx.sourcePlayerId === this.self?.id;
+        const ak = useClassicFx ? undefined : fx.actionKind;
+        // Ensure forehand ALWAYS cuts top->bottom and backhand ALWAYS cuts bottom->top whether facing left or right!
+        const handDir = Math.cos(baseAng) < 0 ? -1 : 1;
+
         ctx.save();
-        ctx.globalAlpha = (1 - t) * 0.95;
-        ctx.strokeStyle = fx.color;
-        ctx.lineWidth = Math.max(3, 8 * (1 - t));
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(cx, cy, arcR, sweepStart, sweepEnd);
-        ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = Math.max(1.5, 3.2 * (1 - t));
-        ctx.beginPath();
-        ctx.arc(cx, cy, arcR * 0.96, sweepStart + 0.12, sweepEnd - 0.08);
-        ctx.stroke();
+        if (ak === 'paladin_cut') {
+          // Paladin Hit 1: Noble radiant golden blade sweep with sun-bright edge!
+          const whip = 1 - Math.pow(1 - Math.min(1, t * 1.95), 2.2);
+          const headAng = baseAng + handDir * (-0.42 + whip * 1.66);
+          const tailAng = baseAng - handDir * (1.2 - t * 1.24);
+          const thick = Math.max(pxUnit * 2, ts * 0.34 * (1 - t * 0.65));
+          ctx.globalAlpha = (1 - t * 0.88) * 0.98;
+          drawPixelSlashArc(ctx, cx, cy, arcR * 1.1, thick, tailAng, headAng, '#facc15', '#ffffff', pxUnit, 'rgba(92,58,10,0.42)');
+          drawPixelSlashArc(ctx, cx, cy, arcR * 0.82, Math.max(pxUnit, thick * 0.5), tailAng, headAng, '#fef08a', '#ffffff', pxUnit);
+          if (t < 0.55) {
+            const sx = Math.round(cx + Math.cos(headAng) * arcR * 1.1);
+            const sy = Math.round(cy + Math.sin(headAng) * arcR * 1.1);
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(sx - pxUnit * 3, sy, pxUnit * 7, pxUnit);
+            ctx.fillRect(sx, sy - pxUnit * 3, pxUnit, pxUnit * 7);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(sx - pxUnit, sy - pxUnit, pxUnit * 3, pxUnit * 3);
+          }
+        } else if (ak === 'paladin_shield_bash') {
+          // Paladin Hit 2: Armored forward Shield Bash! Expanding golden tower-shield chevron wall + iron impact flash!
+          const dist = ts * (0.36 + Math.min(1, t * 2.1) * 0.72);
+          const halfSpan = ts * (0.48 + t * 0.28);
+          ctx.globalAlpha = (1 - t * 0.86) * 0.98;
+          ctx.translate(cx, cy);
+          ctx.rotate(baseAng);
+          // Bold outer tower-shield impact chevron wall
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = Math.max(3, 6 * (1 - t * 0.55));
+          ctx.beginPath();
+          ctx.moveTo(dist - ts * 0.26, -halfSpan);
+          ctx.lineTo(dist + ts * 0.08, -halfSpan * 0.38);
+          ctx.lineTo(dist + ts * 0.08, halfSpan * 0.38);
+          ctx.lineTo(dist - ts * 0.26, halfSpan);
+          ctx.stroke();
+          // Blazing white-gold inner shield crest
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(dist - ts * 0.14, -halfSpan * 0.72);
+          ctx.lineTo(dist + ts * 0.14, 0);
+          ctx.lineTo(dist - ts * 0.14, halfSpan * 0.72);
+          ctx.stroke();
+          // Metallic pushback spark streaks shooting forward off the shield boss!
+          for (let s = -1; s <= 1; s++) {
+            const sx = dist + ts * (0.14 + t * 0.42);
+            const sy = s * ts * 0.22;
+            ctx.fillStyle = s === 0 ? '#ffffff' : '#fef08a';
+            ctx.fillRect(Math.round(sx), Math.round(sy - pxUnit * 0.5), pxUnit * 4, pxUnit);
+          }
+        } else if (ak === 'paladin_sun_chop') {
+          // Paladin Hit 3: Radiant overhead Sun-Chop + mini vertical sky-light beam crashing onto target!
+          const tx0 = (fx.toX + 0.5) * ts;
+          const ty0 = (fx.toY + 0.52) * ts;
+          const snap = (v: number) => Math.round(v / pxUnit) * pxUnit;
+          // Mini golden cathedral sun-shaft dropping right onto the struck target!
+          const beamW = snap(ts * 0.78 * (1 - t * 0.52));
+          ctx.globalAlpha = (1 - t * 0.88) * 0.65;
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(snap(tx0 - beamW / 2), snap(ty0 - ts * 2.8), beamW, snap(ts * 2.95));
+          ctx.fillStyle = '#ffffff';
+          const coreW = Math.max(pxUnit * 2, snap(beamW * 0.36));
+          ctx.fillRect(snap(tx0 - coreW / 2), snap(ty0 - ts * 2.8), coreW, snap(ts * 2.95));
+          // Overhead golden blade-chop arc!
+          const chopHead = baseAng + handDir * (0.34 + t * 0.46);
+          const chopTail = baseAng - handDir * (1.68 - t * 0.96);
+          ctx.globalAlpha = (1 - t * 0.86) * 0.98;
+          drawPixelSlashArc(ctx, cx, cy - ts * 0.1, arcR * 1.18, Math.max(pxUnit * 3, ts * 0.38 * (1 - t * 0.52)), chopTail, chopHead, '#fde047', '#ffffff', pxUnit, 'rgba(92,58,10,0.45)');
+          // Ground cross-glint right where the sun-chop hits!
+          const crossR = Math.round(ts * (0.28 + t * 0.32));
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(snap(tx0 - crossR), snap(ty0 - pxUnit), crossR * 2, pxUnit * 2);
+          ctx.fillRect(snap(tx0 - pxUnit), snap(ty0 - crossR * 0.65), pxUnit * 2, Math.round(crossR * 1.3));
+        } else if (ak === 'zerk_wide_rip') {
+          // Berserker Hit 1: Heavy 120° wide crimson-obsidian Greataxe cleave rip!
+          const whip = 1 - Math.pow(1 - Math.min(1, t * 1.8), 2.2);
+          const headAng = baseAng + handDir * (-0.52 + whip * 2.05);
+          const tailAng = baseAng - handDir * (1.38 - t * 1.32);
+          const thick = Math.max(pxUnit * 3, ts * 0.42 * (1 - t * 0.52));
+          ctx.globalAlpha = (1 - t * 0.85) * 0.98;
+          drawPixelSlashArc(ctx, cx, cy, arcR * 1.24, thick, tailAng, headAng, '#1c0a0e', '#dc2626', pxUnit);
+          drawPixelSlashArc(ctx, cx, cy, arcR * 1.18, Math.max(pxUnit * 2, thick * 0.72), tailAng, headAng, '#dc2626', '#fb923c', pxUnit);
+          drawPixelSlashArc(ctx, cx, cy, arcR * 0.86, Math.max(pxUnit, thick * 0.38), tailAng, headAng, '#fb923c', '#ffffff', pxUnit);
+        } else if (ak === 'zerk_heavy_chop') {
+          // Berserker Hit 2: Brutal overhead Greataxe execution chop cracking earth + flying crimson magma clods!
+          const tx0 = (fx.toX + 0.5) * ts;
+          const ty0 = (fx.toY + 0.56) * ts;
+          const snap = (v: number) => Math.round(v / pxUnit) * pxUnit;
+          ctx.globalAlpha = (1 - t * 0.84) * 0.98;
+          // Heavy vertical axe cleave crashing straight down onto the target!
+          const slamH = Math.round(ts * (1.28 - t * 0.52));
+          ctx.fillStyle = '#1c0a0e';
+          ctx.fillRect(snap(tx0 - pxUnit * 2.5), snap(ty0 - slamH), pxUnit * 5, slamH + pxUnit * 2);
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(snap(tx0 - pxUnit * 1.5), snap(ty0 - slamH + pxUnit), pxUnit * 3, slamH);
+          ctx.fillStyle = '#fb923c';
+          ctx.fillRect(snap(tx0 - pxUnit * 0.5), snap(ty0 - slamH * 0.82), pxUnit, Math.round(slamH * 0.78));
+          // Jagged dark ground fissure + flying embers!
+          ctx.fillStyle = '#1c0a0e';
+          for (let c = 0; c < 4; c++) {
+            const ang = baseAng + (c - 1.5) * 0.55;
+            const cr = ts * (0.28 + t * 0.42);
+            ctx.fillRect(snap(tx0 + Math.cos(ang) * cr), snap(ty0 + Math.sin(ang) * cr * 0.58), pxUnit * 2, pxUnit * 2);
+          }
+          for (let k = 0; k < 5; k++) {
+            const ang = baseAng + (k - 2) * 0.42;
+            const d = ts * (0.18 + t * 0.72);
+            const lift = Math.sin(t * Math.PI) * ts * 0.42;
+            ctx.fillStyle = k % 2 === 0 ? '#fb923c' : '#dc2626';
+            ctx.fillRect(snap(tx0 + Math.cos(ang) * d), snap(ty0 + Math.sin(ang) * d - lift), pxUnit * 2, pxUnit * 2);
+          }
+        } else if (ak === 'lance_flurry') {
+          // Spammable Skill (0 MP): Rapid twin razor-bright sky-steel spear-jab muzzle streaks!
+          const mx = Math.round(cx + Math.cos(baseAng) * ts * 0.38);
+          const my = Math.round(cy + Math.sin(baseAng) * ts * 0.38);
+          ctx.globalAlpha = (1 - t * 0.88) * 0.98;
+          ctx.fillStyle = '#93c5fd';
+          ctx.fillRect(mx - pxUnit * 3, my - pxUnit, pxUnit * 6, pxUnit * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(mx - pxUnit, my - pxUnit * 2, pxUnit * 2, pxUnit * 4);
+        } else if (ak === 'crushing_breaker') {
+          // Spammable Skill (4 MP): Blazing orange-gold overhead ground-shattering slam arc!
+          const breakHead = baseAng + handDir * (0.36 + t * 0.48);
+          const breakTail = baseAng - handDir * (1.72 - t * 0.98);
+          ctx.globalAlpha = (1 - t * 0.86) * 0.98;
+          drawPixelSlashArc(ctx, cx, cy - ts * 0.12, arcR * 1.18, Math.max(pxUnit * 3, ts * 0.4 * (1 - t * 0.5)), breakTail, breakHead, '#fb923c', '#ffffff', pxUnit, 'rgba(60,24,8,0.48)');
+        } else if (ak === 'poke') {
+          // Stepped pixel-art piercing lance burst shooting straight off the extended sword tip!
+          const easeOut = 1 - Math.pow(1 - Math.min(1, t * 2.1), 2);
+          const reach = (fx.radius ?? 1.7) * ts * (0.4 + easeOut * 0.65);
+          const startD = ts * (0.14 + t * 0.3);
+          const cos = Math.cos(baseAng);
+          const sin = Math.sin(baseAng);
+          const perpX = -sin;
+          const perpY = cos;
+          const snap = (v: number) => Math.round(v / pxUnit) * pxUnit;
+          ctx.globalAlpha = (1 - t * 0.9) * 0.96;
+          const segs = Math.max(6, Math.ceil((reach - startD) / pxUnit));
+          for (let s = 0; s <= segs; s++) {
+            const u = s / segs;
+            const d = startD + (reach - startD) * u;
+            const widthPx = Math.max(1, Math.round(Math.sin(Math.pow(u, 0.65) * Math.PI) * 3.5 * (1 - t * 0.7)));
+            const bx = cx + cos * d;
+            const by = cy + sin * d;
+            ctx.fillStyle = fx.color;
+            for (let w = -widthPx; w <= widthPx; w++) {
+              ctx.fillRect(snap(bx + perpX * w * pxUnit), snap(by + perpY * w * pxUnit), pxUnit, pxUnit);
+            }
+            // Razor-bright white core needle
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(snap(bx), snap(by), pxUnit, pxUnit);
+          }
+          // Blazing pixel cross-star popping right at impact tip!
+          const tipX = snap(cx + cos * reach);
+          const tipY = snap(cy + sin * reach);
+          const sparkS = Math.max(pxUnit * 2, Math.round(ts * (0.16 + (1 - t) * 0.18)));
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(tipX - sparkS, tipY, sparkS * 2 + pxUnit, pxUnit);
+          ctx.fillRect(tipX, tipY - sparkS, pxUnit, sparkS * 2 + pxUnit);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(tipX - pxUnit, tipY - pxUnit, pxUnit * 3, pxUnit * 3);
+        } else if (ak === 'cleave' || ak === 'bash_spin') {
+          // Knight Lv.14 Radiant Cleave: TRUE 135° frontal crescent sweep (Whirl mutator unlocks 360° spin; Bloodletter draws frontal X-cross slashes!)
+          const isWhirlMut = fx.mutatorId === 'kn_mut_cleave_whirl' || fx.hitShape === 'circle' || ak === 'bash_spin';
+          const isBloodMut = fx.mutatorId === 'kn_mut_cleave_leech';
+          const bodyCol = isBloodMut ? '#dc2626' : fx.color;
+          const innerCol = isBloodMut ? '#facc15' : '#fef08a';
+          if (isWhirlMut) {
+            const spinR = (fx.radius ?? 2.9) * ts * 0.62;
+            const headAng = baseAng + handDir * (t * Math.PI * 3.2);
+            const tailAng = headAng - handDir * Math.PI * 1.45 * (1 - t * 0.35);
+            const thick = Math.max(pxUnit * 2, ts * 0.32 * (1 - t * 0.55));
+            ctx.globalAlpha = (1 - t * 0.85) * 0.96;
+            drawPixelSlashArc(ctx, cx, cy, spinR, thick, tailAng, headAng, bodyCol, '#ffffff', pxUnit, 'rgba(28,20,15,0.45)');
+            ctx.globalAlpha = (1 - t * 0.88) * 0.78;
+            drawPixelSlashArc(ctx, cx, cy, spinR * 0.72, Math.max(pxUnit, thick * 0.52), tailAng + handDir * 0.4, headAng - handDir * 0.16, innerCol, '#ffffff', pxUnit);
+            drawPixelSlashArc(ctx, cx, cy, spinR * 1.12, Math.max(pxUnit, thick * 0.4), headAng - handDir * Math.PI * 0.95, headAng + handDir * 0.3, '#fde68a', '#ffffff', pxUnit);
+            const sx = Math.round(cx + Math.cos(headAng) * spinR);
+            const sy = Math.round(cy + Math.sin(headAng) * spinR);
+            ctx.globalAlpha = 1 - t * 0.8;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(sx - pxUnit * 2, sy, pxUnit * 5, pxUnit);
+            ctx.fillRect(sx, sy - pxUnit * 2, pxUnit, pxUnit * 5);
+          } else {
+            // Strictly directional 135° frontal cone sweep (never wraps behind the Knight!)
+            const coneHalf = (((fx.coneAngleDeg ?? 135) * 0.5) * Math.PI) / 180;
+            const reachR = (fx.radius ?? 2.9) * ts * (0.76 + Math.min(1, t * 2.2) * 0.18);
+            const whip = 1 - Math.pow(1 - Math.min(1, t * 1.85), 2.3);
+            const startA = baseAng - handDir * coneHalf;
+            const headAng = startA + handDir * (coneHalf * 2 * whip);
+            const tailAng = startA + handDir * (coneHalf * 2 * Math.max(0, t * 1.15 - 0.32));
+            const thick = Math.max(pxUnit * 2, ts * 0.38 * (1 - t * 0.52));
+            ctx.globalAlpha = (1 - t * 0.86) * 0.98;
+            drawPixelSlashArc(ctx, cx, cy, reachR, thick, tailAng, headAng, bodyCol, '#ffffff', pxUnit, 'rgba(28,20,15,0.48)');
+            ctx.globalAlpha = (1 - t * 0.88) * 0.84;
+            drawPixelSlashArc(ctx, cx, cy, reachR * 0.72, Math.max(pxUnit, thick * 0.52), tailAng, headAng, innerCol, '#ffffff', pxUnit);
+            if (isBloodMut) {
+              // Counter-sweeping crimson blade forming a crisp frontal X-slash inside the cone!
+              const revStart = baseAng + handDir * coneHalf;
+              const revHead = revStart - handDir * (coneHalf * 2 * whip);
+              const revTail = revStart - handDir * (coneHalf * 2 * Math.max(0, t * 1.15 - 0.35));
+              drawPixelSlashArc(ctx, cx, cy, reachR * 0.88, Math.max(pxUnit * 2, thick * 0.65), revTail, revHead, '#f43f5e', '#fecdd3', pxUnit);
+            }
+            const sx = Math.round(cx + Math.cos(headAng) * reachR);
+            const sy = Math.round(cy + Math.sin(headAng) * reachR);
+            ctx.globalAlpha = 1 - t * 0.8;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(sx - pxUnit * 2, sy, pxUnit * 5, pxUnit);
+            ctx.fillRect(sx, sy - pxUnit * 2, pxUnit, pxUnit * 5);
+          }
+        } else if (ak === 'aegis_strike') {
+          // Knight Lv.10 Aegis Strike: crisp shield-muzzle golden spear flash (launches the straight corridor beam!)
+          const isCleaver = fx.mutatorId === 'kn_mut_wave_pierce';
+          const isSolar = fx.mutatorId === 'kn_mut_wave_nova';
+          const flashCol = isSolar ? '#fb923c' : isCleaver ? '#e0f2fe' : '#fde047';
+          const mx = Math.round(cx + Math.cos(baseAng) * ts * 0.44);
+          const my = Math.round(cy + Math.sin(baseAng) * ts * 0.44);
+          const flashR = Math.round(ts * (0.28 + (1 - t) * 0.28));
+          ctx.globalAlpha = (1 - t * 0.88) * 0.98;
+          ctx.fillStyle = flashCol;
+          ctx.fillRect(mx - flashR, my - pxUnit, flashR * 2, pxUnit * 2);
+          ctx.fillRect(mx - pxUnit, my - flashR, pxUnit * 2, flashR * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(mx - pxUnit * 2, my - pxUnit * 2, pxUnit * 4, pxUnit * 4);
+        } else if (ak === 'crimson_rend') {
+          // Berserker Lv.34 Crimson Rend: brutal overhead two-handed axe-slam impact burst at wedge root (ZERO wave arc!)
+          const isArtery = fx.mutatorId === 'bsk_mut_rend_artery';
+          const isReave = fx.mutatorId === 'bsk_mut_rend_siphon';
+          const rootX = Math.round(cx + Math.cos(baseAng) * ts * 0.65);
+          const rootY = Math.round(cy + Math.sin(baseAng) * ts * 0.65);
+          const colA = isReave ? '#e11d74' : isArtery ? '#ff2442' : '#dc2626';
+          ctx.globalAlpha = (1 - t * 0.85) * 0.98;
+          // Heavy vertical axe chop line slamming into the ground!
+          const slamH = Math.round(ts * (1.15 - t * 0.55));
+          ctx.fillStyle = '#1c0a0e';
+          ctx.fillRect(rootX - pxUnit * 2, rootY - slamH, pxUnit * 5, slamH + pxUnit * 2);
+          ctx.fillStyle = colA;
+          ctx.fillRect(rootX - pxUnit, rootY - slamH + pxUnit, pxUnit * 3, slamH);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(rootX, rootY - Math.round(slamH * 0.8), pxUnit, Math.round(slamH * 0.72));
+          // Flying dirt & magma slag clods erupting upward!
+          for (let k = 0; k < 6; k++) {
+            const spread = (k - 2.5) * 0.32;
+            const ang = baseAng + spread;
+            const d = ts * (0.2 + t * 0.85);
+            const lift = Math.sin(t * Math.PI) * ts * 0.45;
+            const gx = Math.round(rootX + Math.cos(ang) * d);
+            const gy = Math.round(rootY + Math.sin(ang) * d - lift);
+            ctx.fillStyle = k % 2 === 0 ? '#1c0a0e' : colA;
+            ctx.fillRect(gx - pxUnit, gy - pxUnit, pxUnit * 2, pxUnit * 2);
+          }
+        } else if (ak === 'berserker_whirl') {
+          // Berserker Lv.30 Whirlwind: MASSIVE counter-rotating jagged crimson & molten-orange sawblade hurricane!
+          const isVortex = fx.mutatorId === 'bsk_mut_whirl_vortex';
+          const isReaver = fx.mutatorId === 'bsk_mut_whirl_reave';
+          const outerCol = isReaver ? '#be185d' : isVortex ? '#7f1d1d' : '#dc2626';
+          const innerCol = isReaver ? '#f472b6' : '#fb923c';
+          const spinR = (fx.radius ?? 2.6) * ts * (isVortex ? 0.64 : 0.58);
+          const a1 = baseAng + handDir * (t * Math.PI * 3.6);
+          const a2 = -a1 + Math.PI * 0.6;
+          ctx.globalAlpha = (1 - t * 0.82) * 0.98;
+          drawPixelSlashArc(ctx, cx, cy, spinR, Math.max(pxUnit * 3, ts * 0.42 * (1 - t * 0.48)), a1 - handDir * Math.PI * 1.5, a1, '#1c0a0e', outerCol, pxUnit);
+          drawPixelSlashArc(ctx, cx, cy, spinR * 0.94, Math.max(pxUnit * 2, ts * 0.32 * (1 - t * 0.52)), a1 - handDir * Math.PI * 1.35, a1, outerCol, innerCol, pxUnit);
+          drawPixelSlashArc(ctx, cx, cy, spinR * 0.68, Math.max(pxUnit * 2, ts * 0.24 * (1 - t * 0.55)), a2, a2 + Math.PI * 1.25, innerCol, '#ffffff', pxUnit);
+          // Sawblade ember teeth spinning around the cyclone edge!
+          for (let b = 0; b < 8; b++) {
+            const ba = a1 + (b * Math.PI * 2) / 8;
+            const bx = Math.round(cx + Math.cos(ba) * spinR);
+            const by = Math.round(cy + Math.sin(ba) * spinR);
+            ctx.fillStyle = b % 2 === 0 ? '#fde047' : outerCol;
+            ctx.fillRect(bx - pxUnit, by - pxUnit, pxUnit * 2, pxUnit * 2);
+          }
+        } else if (ak === 'holy_smite') {
+          // Paladin Lv.30 Holy Smite: downward cathedral judgment blade-arc!
+          const isGrace = fx.mutatorId === 'pld_mut_smite_grace';
+          const smiteHead = baseAng + handDir * (0.35 + t * 0.52);
+          const smiteTail = baseAng - handDir * (1.75 - t * 0.95);
+          ctx.globalAlpha = (1 - t * 0.86) * 0.98;
+          drawPixelSlashArc(ctx, cx, cy - ts * 0.14, arcR * 1.22, Math.max(pxUnit * 3, ts * 0.42 * (1 - t * 0.5)), smiteTail, smiteHead, isGrace ? '#86efac' : '#facc15', '#ffffff', pxUnit, 'rgba(60,40,10,0.45)');
+        } else if (ak === 'bonk') {
+          // Heavy stepped pixel overhead smash crescent + chunky pixel cracks + 3 orbiting pixel stun-stars!
+          const tx0 = (fx.toX + 0.5) * ts;
+          const ty0 = (fx.toY + 0.58) * ts;
+          const snap = (v: number) => Math.round(v / pxUnit) * pxUnit;
+          ctx.globalAlpha = (1 - t * 0.92) * 0.96;
+          const bonkHead = baseAng + handDir * (0.28 + t * 0.44);
+          const bonkTail = baseAng - handDir * (1.6 - t * 0.95);
+          drawPixelSlashArc(
+            ctx,
+            cx,
+            cy - ts * 0.08,
+            arcR * 1.08,
+            Math.max(pxUnit * 2, ts * 0.36 * (1 - t * 0.55)),
+            bonkTail,
+            bonkHead,
+            '#fde047',
+            '#ffffff',
+            pxUnit,
+            'rgba(45,28,15,0.5)'
+          );
+          // Chunky stepped pixel ground cracks radiating from impact center
+          ctx.fillStyle = '#3b2616';
+          for (let c = 0; c < 6; c++) {
+            const ang = (c / 6) * Math.PI * 2 + 0.25;
+            const cr = ts * (0.26 + t * 0.36);
+            const steps = Math.max(3, Math.ceil(cr / pxUnit));
+            for (let s = 1; s <= steps; s++) {
+              const d = (cr * s) / steps;
+              ctx.fillRect(snap(tx0 + Math.cos(ang) * d), snap(ty0 + Math.sin(ang) * d * 0.52), pxUnit, pxUnit);
+            }
+          }
+          // 3 orbiting golden pixel stun-stars above the bonked enemy!
+          for (let s = 0; s < 3; s++) {
+            const sang = t * Math.PI * 4 + (s * Math.PI * 2) / 3;
+            const sx = snap(tx0 + Math.cos(sang) * ts * 0.4);
+            const sy = snap(ty0 - ts * 0.48 + Math.sin(sang) * ts * 0.14 - t * 10);
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(sx - pxUnit, sy, pxUnit * 3, pxUnit);
+            ctx.fillRect(sx, sy - pxUnit, pxUnit, pxUnit * 3);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(sx, sy, pxUnit, pxUnit);
+          }
+        } else if (ak === 'swipe_r') {
+          // Hit 2: Crisp stepped pixel rising backhand smear (bottom -> top, bright steel-sky tint!)
+          const whip = 1 - Math.pow(1 - Math.min(1, t * 1.9), 2.2);
+          const headAng = baseAng - handDir * (-0.38 + whip * 1.54);
+          const tailAng = baseAng + handDir * (1.08 - t * 1.18);
+          const thick = Math.max(pxUnit, ts * 0.28 * (1 - t * 0.72));
+          ctx.globalAlpha = (1 - t * 0.9) * 0.95;
+          drawPixelSlashArc(ctx, cx, cy, arcR * 1.02, thick, tailAng, headAng, '#93c5fd', '#ffffff', pxUnit, 'rgba(28,20,15,0.35)');
+          if (t < 0.5) {
+            const sx = Math.round(cx + Math.cos(headAng) * arcR);
+            const sy = Math.round(cy + Math.sin(headAng) * arcR);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(sx - pxUnit * 2, sy, pxUnit * 5, pxUnit);
+            ctx.fillRect(sx, sy - pxUnit * 2, pxUnit, pxUnit * 5);
+          }
+        } else if (ak === 'swipe_l' || ak === 'bash') {
+          // Hit 1: Crisp stepped pixel downward forehand smear (top -> bottom, warm steel-gold edge!)
+          const whip = 1 - Math.pow(1 - Math.min(1, t * 1.9), 2.2);
+          const headAng = baseAng + handDir * (-0.38 + whip * 1.54);
+          const tailAng = baseAng - handDir * (1.12 - t * 1.2);
+          const thick = Math.max(pxUnit, ts * (ak === 'bash' ? 0.34 : 0.28) * (1 - t * 0.72));
+          ctx.globalAlpha = (1 - t * 0.9) * 0.96;
+          drawPixelSlashArc(
+            ctx,
+            cx,
+            cy,
+            arcR * (ak === 'bash' ? 1.08 : 1.0),
+            thick,
+            tailAng,
+            headAng,
+            fx.color,
+            '#ffffff',
+            pxUnit,
+            'rgba(28,20,15,0.35)'
+          );
+          if (t < 0.5) {
+            const sx = Math.round(cx + Math.cos(headAng) * arcR);
+            const sy = Math.round(cy + Math.sin(headAng) * arcR);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(sx - pxUnit * 2, sy, pxUnit * 5, pxUnit);
+            ctx.fillRect(sx, sy - pxUnit * 2, pxUnit, pxUnit * 5);
+          }
+        } else {
+          // Classic Lutik fallback slash
+          const sweepStart = baseAng - 1.05 + t * 0.5;
+          const sweepEnd = baseAng + 0.85 + t * 0.25;
+          ctx.globalAlpha = (1 - t) * 0.95;
+          ctx.strokeStyle = fx.color;
+          ctx.lineWidth = Math.max(3, 8 * (1 - t));
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(cx, cy, arcR, sweepStart, sweepEnd);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = Math.max(1.5, 3.2 * (1 - t));
+          ctx.beginPath();
+          ctx.arc(cx, cy, arcR * 0.96, sweepStart + 0.12, sweepEnd - 0.08);
+          ctx.stroke();
+        }
         ctx.restore();
       } else if (fx.kind === 'blink') {
         const fx0 = (fx.fromX + 0.5) * ts;
@@ -4975,16 +8726,93 @@ export class WorldRenderer {
       } else if (fx.kind === 'block' || fx.kind === 'dodge') {
         const cx = (fx.toX + 0.5) * ts;
         const cy = (fx.toY + 0.5) * ts;
+        const isParry = fx.kind === 'block' && fx.text === 'PARRY!';
+        const isGuardCast = fx.kind === 'block' && fx.spellId === 'knight_shield_block';
+        const isTauntChain = fx.kind === 'block' && fx.spellId === 'knight_mystic_taunt';
         ctx.save();
-        ctx.globalAlpha = (1 - t) * 0.85;
-        ctx.strokeStyle = fx.color;
-        ctx.lineWidth = 3 * (1 - t) + 1;
-        ctx.beginPath();
-        ctx.arc(cx, cy, ts * (0.28 + t * 0.42), 0, Math.PI * 2);
-        ctx.stroke();
+        if (isTauntChain) {
+          // Knight Mystic Taunt: glowing amber provoke tether chain snapping from Knight's shield to provoked enemy!
+          const sx = (fx.fromX + 0.5) * ts;
+          const sy = (fx.fromY + 0.45) * ts;
+          const isShock = fx.mutatorId === 'kn_mut_taunt_shock';
+          const isBulwark = fx.mutatorId === 'kn_mut_taunt_bulwark';
+          const chainCol = isShock ? '#ef4444' : isBulwark ? '#60a5fa' : '#f59e0b';
+          const linkCount = Math.max(4, Math.min(12, Math.ceil(Math.hypot(cx - sx, cy - sy) / (ts * 0.4))));
+          ctx.globalAlpha = (1 - t * 0.85) * 0.96;
+          ctx.strokeStyle = chainCol;
+          ctx.lineWidth = 2.6 * (1 - t * 0.45);
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(cx, cy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          for (let l = 1; l < linkCount; l++) {
+            const u = l / linkCount;
+            const lx = Math.round(sx + (cx - sx) * u);
+            const ly = Math.round(sy + (cy - sy) * u);
+            ctx.fillStyle = l % 2 === 0 ? '#fef08a' : chainCol;
+            ctx.fillRect(lx - 3, ly - 3, 6, 6);
+          }
+          // Angry diamond taunt clamp over the provoked monster!
+          const cr = 7 * (1 - t * 0.35);
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - cr);
+          ctx.lineTo(cx + cr, cy);
+          ctx.lineTo(cx, cy + cr);
+          ctx.lineTo(cx - cr, cy);
+          ctx.closePath();
+          ctx.fill();
+        } else if (isParry) {
+          const pxUnit = Math.max(2, Math.round(ts / 16));
+          ctx.globalAlpha = (1 - t) * 0.96;
+          drawPixelRing(ctx, cx, cy, ts * (0.28 + t * 0.62), '#facc15', pxUnit, 0.78, 2);
+          drawPixelRing(ctx, cx, cy, ts * (0.18 + t * 0.4), '#ffffff', pxUnit, 0.78, 1);
+        } else if (isGuardCast) {
+          // Directional forward shield-brace chevron wave (matches 3-panel tower-shield wall — NO bubble!)
+          const isRiposte = fx.mutatorId === 'kn_mut_block_riposte';
+          const isWard = fx.mutatorId === 'kn_mut_block_ward';
+          const braceAng = fx.angle ?? 0;
+          const dist = ts * (0.45 + t * 0.55);
+          const halfSpan = ts * (0.5 + t * 0.32);
+          ctx.globalAlpha = (1 - t) * 0.96;
+          ctx.translate(cx, cy);
+          ctx.rotate(braceAng);
+          ctx.strokeStyle = isWard ? '#86efac' : isRiposte ? '#facc15' : '#6bb8ff';
+          ctx.lineWidth = 3.5 * (1 - t * 0.5) + 1.2;
+          ctx.beginPath();
+          ctx.moveTo(dist - ts * 0.24, -halfSpan);
+          ctx.lineTo(dist + 4, -halfSpan * 0.45);
+          ctx.lineTo(dist + 4, halfSpan * 0.45);
+          ctx.lineTo(dist - ts * 0.24, halfSpan);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(dist - ts * 0.14, -halfSpan * 0.75);
+          ctx.lineTo(dist + 7, 0);
+          ctx.lineTo(dist - ts * 0.14, halfSpan * 0.75);
+          ctx.stroke();
+        } else {
+          ctx.globalAlpha = (1 - t) * 0.85;
+          ctx.strokeStyle = fx.color;
+          ctx.lineWidth = 3 * (1 - t) + 1;
+          ctx.beginPath();
+          ctx.arc(cx, cy, ts * (0.28 + t * 0.42), 0, Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.restore();
         if (fx.text) {
-          this.drawFloatingText(ctx, fx.text, cx, cy - 14 - t * 28, fx.color, 1 - t * 0.85, 14);
+          this.drawFloatingText(
+            ctx,
+            fx.text,
+            cx,
+            cy - (isParry ? 18 : 14) - t * 28,
+            fx.color,
+            1 - t * 0.85,
+            isParry ? 16 : 14
+          );
         }
       } else if (fx.kind === 'projectile') {
         const x = (fx.fromX + (fx.toX - fx.fromX) * t + 0.5) * ts;
@@ -4998,18 +8826,799 @@ export class WorldRenderer {
         ctx.arc(x, y, 2.3, 0, Math.PI * 2);
         ctx.fill();
       } else if (fx.kind === 'aoe') {
+        const sx0 = (fx.fromX + 0.5) * ts;
+        const sy0 = (fx.fromY + 0.5) * ts;
         const cx = (fx.toX + 0.5) * ts;
         const cy = (fx.toY + 0.5) * ts;
-        const maxR = ((fx.radius ?? 2) + 0.5) * ts;
-        ctx.strokeStyle = fx.color;
-        ctx.globalAlpha = 1 - t;
-        ctx.lineWidth = 4 * (1 - t) + 1;
-        ctx.beginPath();
-        ctx.arc(cx, cy, maxR * (0.25 + 0.75 * t), 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.globalAlpha = 1;
+        const maxR = ((fx.radius ?? 2) + 0.35) * ts;
+        const pxUnit = Math.max(2, Math.round(ts / 24));
+        const snap = (v: number) => Math.round(v / pxUnit) * pxUnit;
+        const useClassicFx =
+          this.self?.combatFeel?.mode === 'classic' && fx.sourcePlayerId === this.self?.id;
+        const ak = useClassicFx ? undefined : fx.actionKind;
+        const spId = fx.spellId;
+        const mutId = fx.mutatorId;
+        const angBase = fx.angle ?? Math.atan2(fx.toY - fx.fromY, fx.toX - fx.fromX);
+
+        ctx.save();
+        if (spId === 'knight_lance_flurry' || ak === 'lance_flurry') {
+          // SPAMMABLE SKILL (0 MP): FLURRY — rapid razor-bright sky-steel triple spear-jab darts in a straight line!
+          const beamLen = (fx.lineLength ?? fx.radius ?? 2.9) * ts;
+          const beamHalfW = ((fx.lineWidth ?? 0.95) * 0.5) * ts;
+          const extend = Math.min(1, t * 4.8);
+          const curLen = beamLen * extend;
+          ctx.translate(sx0, sy0);
+          ctx.rotate(angBase);
+          ctx.globalAlpha = (1 - t * 0.88) * 0.98;
+          // 3 staggered piercing steel needle darts flashing forward!
+          const offsets = [
+            { y: 0, start: 0.16, len: 1.0, w: 3.4, col: '#ffffff', rim: '#60a5fa' },
+            { y: -beamHalfW * 0.52, start: 0.24, len: 0.84, w: 2.2, col: '#e0f2fe', rim: '#38bdf8' },
+            { y: beamHalfW * 0.52, start: 0.28, len: 0.78, w: 2.2, col: '#e0f2fe', rim: '#38bdf8' }
+          ];
+          for (const d of offsets) {
+            const x0 = ts * d.start + curLen * 0.12 * t;
+            const x1 = Math.max(x0 + 8, curLen * d.len);
+            ctx.strokeStyle = d.rim;
+            ctx.lineWidth = d.w + 2.2;
+            ctx.beginPath();
+            ctx.moveTo(x0, d.y);
+            ctx.lineTo(x1, d.y);
+            ctx.stroke();
+            ctx.strokeStyle = d.col;
+            ctx.lineWidth = d.w * 0.65;
+            ctx.beginPath();
+            ctx.moveTo(x0 + 3, d.y);
+            ctx.lineTo(x1, d.y);
+            ctx.stroke();
+            // Sharp pixel arrowhead tip!
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(x1 + 8, d.y);
+            ctx.lineTo(x1 - 3, d.y - 4.5);
+            ctx.lineTo(x1 - 3, d.y + 4.5);
+            ctx.closePath();
+            ctx.fill();
+          }
+        } else if (spId === 'knight_crushing_breaker' || ak === 'crushing_breaker') {
+          // SPAMMABLE SKILL (4 MP): BREAKER — heavy blazing 105° frontal earth-shattering cone + 3 jagged obsidian floor cracks!
+          const reachPx = (fx.radius ?? 2.7) * ts * (0.45 + 0.55 * Math.min(1, t * 2.5));
+          const halfSpread = (((fx.coneAngleDeg ?? 105) * 0.5) * Math.PI) / 180;
+          ctx.translate(sx0, sy0);
+          ctx.rotate(angBase);
+          ctx.globalAlpha = (1 - t * 0.85) * 0.98;
+          // Fiery molten 105° frontal shock cone wash
+          ctx.beginPath();
+          ctx.moveTo(ts * 0.12, 0);
+          ctx.arc(0, 0, reachPx, -halfSpread, halfSpread);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(251, 146, 60, 0.3)';
+          ctx.fill();
+          ctx.strokeStyle = '#fb923c';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.arc(0, 0, reachPx, -halfSpread, halfSpread);
+          ctx.stroke();
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, reachPx * 0.78, -halfSpread * 0.88, halfSpread * 0.88);
+          ctx.stroke();
+          // 3 heavy dark-obsidian earth-shatter cracks splitting straight through the cone!
+          for (const mult of [-0.62, 0, 0.62]) {
+            const ca = mult * halfSpread;
+            const cLen = reachPx * (mult === 0 ? 1.02 : 0.9);
+            ctx.strokeStyle = '#29150b';
+            ctx.lineWidth = 5.2 * (1 - t * 0.45);
+            ctx.beginPath();
+            ctx.moveTo(ts * 0.22, 0);
+            ctx.lineTo(Math.cos(ca) * cLen * 0.52 - Math.sin(ca) * 5, Math.sin(ca) * cLen * 0.52 + Math.cos(ca) * 5);
+            ctx.lineTo(Math.cos(ca) * cLen, Math.sin(ca) * cLen);
+            ctx.stroke();
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 2.0 * (1 - t * 0.45);
+            ctx.stroke();
+          }
+        } else if (spId === 'knight_aegis_strike' && fx.hitShape === 'line') {
+          // 1. KNIGHT AEGIS STRIKE: INSTANT PIERCING STRAIGHT GOLDEN SPEAR-BEAM CORRIDOR (ZERO wave, ZERO circle!)
+          const isCleaver = mutId === 'kn_mut_wave_pierce';
+          const isSolar = mutId === 'kn_mut_wave_nova';
+          const beamLen = (fx.lineLength ?? fx.radius ?? 5.8) * ts;
+          const beamHalfW = ((fx.lineWidth ?? 1.15) * 0.5) * ts;
+          const extend = Math.min(1, t * 4.2);
+          const curLen = beamLen * extend;
+          const shrink = Math.max(0.18, 1 - t * 0.72);
+          const hw = beamHalfW * shrink;
+          const tipHead = Math.min(ts * 0.55, hw * 1.35);
+          const outerCol = isSolar ? '#f97316' : isCleaver ? '#bae6fd' : '#d97706';
+          const midCol = isSolar ? '#fde047' : isCleaver ? '#fef08a' : '#facc15';
+
+          ctx.translate(sx0, sy0);
+          ctx.rotate(angBase);
+          ctx.globalAlpha = (1 - t * 0.85) * 0.98;
+
+          // Glowing spear-corridor silhouette with sharp arrowhead tip!
+          ctx.beginPath();
+          ctx.moveTo(ts * 0.18, -hw);
+          ctx.lineTo(Math.max(ts * 0.25, curLen - tipHead), -hw);
+          ctx.lineTo(curLen, 0);
+          ctx.lineTo(Math.max(ts * 0.25, curLen - tipHead), hw);
+          ctx.lineTo(ts * 0.18, hw);
+          ctx.closePath();
+          ctx.fillStyle = `${outerCol}55`;
+          ctx.fill();
+          ctx.strokeStyle = midCol;
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+
+          if (isCleaver) {
+            // Cleaver mutator: twin parallel platinum-gold lance rails + diamond cross-braces!
+            for (const railY of [-hw * 0.48, hw * 0.48]) {
+              ctx.fillStyle = '#e0f2fe';
+              ctx.fillRect(ts * 0.2, railY - pxUnit * 1.4, Math.max(4, curLen - tipHead * 0.65), pxUnit * 2.8);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(ts * 0.22, railY - pxUnit * 0.5, Math.max(4, curLen - tipHead * 0.65), pxUnit);
+            }
+          } else {
+            // Blazing golden core lance + razor-white piercing spine!
+            ctx.fillStyle = midCol;
+            ctx.fillRect(ts * 0.2, -hw * 0.42, Math.max(4, curLen - tipHead * 0.75), hw * 0.84);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(ts * 0.22, -Math.max(2, hw * 0.18), Math.max(4, curLen - tipHead * 0.35), Math.max(4, hw * 0.36));
+          }
+
+          // Speeding golden light motes zipping down the spear corridor!
+          for (let k = 0; k < 6; k++) {
+            const u = ((k / 6) + t * 1.4) % 1;
+            const lx = ts * 0.3 + u * Math.max(8, curLen - ts * 0.4);
+            const ly = ((k % 3) - 1) * hw * 0.58;
+            ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#fef08a';
+            ctx.fillRect(Math.round(lx - pxUnit * 2), Math.round(ly - pxUnit * 0.5), pxUnit * 5, pxUnit);
+          }
+        } else if (spId === 'knight_aegis_strike' && mutId === 'kn_mut_wave_nova') {
+          // Aegis Strike Solar far-tip detonation: SHARP 8-POINT SOLAR DIAMOND STARBURST (NOT a plain circle!)
+          const curR = (fx.radius ?? 2.1) * ts * (0.28 + 0.72 * Math.min(1, t * 2.2));
+          ctx.globalAlpha = (1 - t) * 0.98;
+          ctx.translate(cx, cy);
+          ctx.rotate(t * 0.6);
+          ctx.beginPath();
+          for (let i = 0; i < 16; i++) {
+            const a = (i * Math.PI) / 8;
+            const rr = i % 2 === 0 ? curR : curR * 0.38;
+            const vx = Math.cos(a) * rr;
+            const vy = Math.sin(a) * rr;
+            if (i === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(251, 146, 60, 0.38)';
+          ctx.fill();
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+          // White hot inner 4-point diamond star
+          ctx.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            const rr = i % 2 === 0 ? curR * 0.62 : curR * 0.2;
+            const vx = Math.cos(a) * rr;
+            const vy = Math.sin(a) * rr;
+            if (i === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+        } else if (spId === 'berserker_crimson_rend' || ak === 'crimson_rend') {
+          // 2. BERSERKER CRIMSON REND: EARTH-SPLITTING JAGGED V-WEDGE FISSURE + ERUPTING SPIKES (ZERO projectile, ZERO circle!)
+          const isArtery = mutId === 'bsk_mut_rend_artery';
+          const isReave = mutId === 'bsk_mut_rend_siphon';
+          const reachPx = (fx.radius ?? 4.5) * ts;
+          const halfSpread = (((fx.coneAngleDeg ?? 76) * 0.5) * Math.PI) / 180;
+          const burst = Math.min(1, t * 3.2);
+          const colOuter = isReave ? '#be185d' : isArtery ? '#ff1e3c' : '#b91c1c';
+          const colHot = isReave ? '#f472b6' : '#fb923c';
+
+          ctx.translate(sx0, sy0);
+          ctx.rotate(angBase);
+          ctx.globalAlpha = (1 - t * 0.85) * 0.98;
+
+          // Scorched jagged earth-wedge floor wash (sawtooth far edge!)
+          ctx.beginPath();
+          ctx.moveTo(ts * 0.15, 0);
+          const teeth = 9;
+          for (let i = 0; i <= teeth; i++) {
+            const a = -halfSpread + (i / teeth) * halfSpread * 2;
+            const jag = i % 2 === 0 ? 1 : 0.84;
+            ctx.lineTo(Math.cos(a) * reachPx * burst * jag, Math.sin(a) * reachPx * burst * jag);
+          }
+          ctx.closePath();
+          ctx.fillStyle = isReave ? 'rgba(190, 24, 93, 0.24)' : 'rgba(153, 27, 27, 0.26)';
+          ctx.fill();
+
+          // 3 (or 5 for Artery!) jagged obsidian-and-lava floor cracks zigzagging radially forward!
+          const crackAngles = isArtery ? [-0.88, -0.45, 0, 0.45, 0.88] : [-0.66, 0, 0.66];
+          for (let ci = 0; ci < crackAngles.length; ci++) {
+            const fa = crackAngles[ci] * halfSpread;
+            const cLen = reachPx * burst * (ci === Math.floor(crackAngles.length / 2) ? 1.02 : 0.92);
+            const pts: Array<{ x: number; y: number }> = [{ x: Math.cos(fa) * ts * 0.2, y: Math.sin(fa) * ts * 0.2 }];
+            const segs = 5;
+            for (let s = 1; s <= segs; s++) {
+              const dist = ts * 0.25 + (cLen - ts * 0.25) * (s / segs);
+              const zig = (s % 2 === 0 ? -1 : 1) * (6 + (ci % 2) * 3);
+              pts.push({
+                x: Math.cos(fa) * dist - Math.sin(fa) * zig,
+                y: Math.sin(fa) * dist + Math.cos(fa) * zig
+              });
+            }
+            // Dark obsidian crater crack
+            ctx.strokeStyle = '#1c0a0e';
+            ctx.lineWidth = 6.5 * (1 - t * 0.45);
+            ctx.lineJoin = 'miter';
+            ctx.beginPath();
+            pts.forEach((p0, idx) => (idx === 0 ? ctx.moveTo(p0.x, p0.y) : ctx.lineTo(p0.x, p0.y)));
+            ctx.stroke();
+            // Glowing magma-blood fissure core
+            ctx.strokeStyle = colOuter;
+            ctx.lineWidth = 3.6 * (1 - t * 0.45);
+            ctx.stroke();
+            ctx.strokeStyle = colHot;
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+
+            // Erupting jagged crimson-obsidian rock spikes bursting straight out along each fissure!
+            for (let s = 1; s <= segs; s++) {
+              const p0 = pts[s];
+              const spH = Math.max(4, ts * (0.28 + (s % 2) * 0.18) * Math.sin(Math.min(1, t * 1.35) * Math.PI));
+              ctx.fillStyle = '#1c0a0e';
+              ctx.beginPath();
+              ctx.moveTo(p0.x - 5, p0.y + 2);
+              ctx.lineTo(p0.x, p0.y - spH);
+              ctx.lineTo(p0.x + 5, p0.y + 2);
+              ctx.closePath();
+              ctx.fill();
+              ctx.fillStyle = s % 2 === 0 ? colHot : colOuter;
+              ctx.beginPath();
+              ctx.moveTo(p0.x - 2.5, p0.y + 1);
+              ctx.lineTo(p0.x, p0.y - spH * 0.78);
+              ctx.lineTo(p0.x + 2.5, p0.y + 1);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+
+          if (isReave) {
+            // Reave mutator: giant glowing crimson-violet X-scythe cross across the wedge + inward siphon blood orbs!
+            const xDist = reachPx * 0.56;
+            const xSpan = reachPx * 0.34;
+            ctx.strokeStyle = '#f472b6';
+            ctx.lineWidth = 4.2 * (1 - t * 0.5);
+            ctx.beginPath();
+            ctx.moveTo(xDist - xSpan, -xSpan);
+            ctx.lineTo(xDist + xSpan, xSpan);
+            ctx.moveTo(xDist - xSpan, xSpan);
+            ctx.lineTo(xDist + xSpan, -xSpan);
+            ctx.stroke();
+            for (let b = 0; b < 6; b++) {
+              const ba = ((b / 5) - 0.5) * halfSpread * 1.7;
+              const bd = reachPx * (0.95 - t * 0.85);
+              ctx.fillStyle = b % 2 === 0 ? '#f472b6' : '#ffffff';
+              ctx.fillRect(Math.round(Math.cos(ba) * bd - 3), Math.round(Math.sin(ba) * bd - 3), 6, 6);
+            }
+          }
+        } else if (spId === 'paladin_holy_smite' || ak === 'holy_smite') {
+          // 5. PALADIN HOLY SMITE: SKY-PIERCING PILLAR CRASHING INTO A GIANT BURNING CATHEDRAL CROSS (+) — ZERO CIRCLE!
+          const isPillar = mutId === 'pld_mut_smite_pillar';
+          const isGrace = mutId === 'pld_mut_smite_grace';
+          const armLen = (fx.radius ?? 3.1) * ts * (0.35 + 0.65 * Math.min(1, t * 2.4));
+          const halfArmW = ((fx.crossArmWidth ?? 1.35) * 0.5) * ts * (1 - t * 0.32);
+
+          // Towering cathedral sky beam dropping straight from the heavens onto the cross center!
+          const beamW = snap(ts * (isPillar ? 1.85 : 1.15) * (1 - t * 0.42));
+          ctx.globalAlpha = (1 - t) * 0.62;
+          ctx.fillStyle = isGrace ? '#86efac' : '#facc15';
+          ctx.fillRect(snap(cx - beamW / 2), snap(cy - ts * 6.5), beamW, snap(ts * 6.75));
+          ctx.globalAlpha = (1 - t) * 0.85;
+          const midW = Math.max(pxUnit * 3, snap(beamW * 0.56));
+          ctx.fillStyle = '#fef9c3';
+          ctx.fillRect(snap(cx - midW / 2), snap(cy - ts * 6.5), midW, snap(ts * 6.75));
+          const coreW = Math.max(pxUnit * 2, snap(beamW * 0.28));
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(snap(cx - coreW / 2), snap(cy - ts * 6.5), coreW, snap(ts * 6.75));
+          if (isPillar) {
+            for (const side of [-1, 1]) {
+              const sx = snap(cx + side * ts * 1.05);
+              ctx.globalAlpha = (1 - t) * 0.5;
+              ctx.fillStyle = '#fde047';
+              ctx.fillRect(sx - pxUnit * 3, snap(cy - ts * 5.2), pxUnit * 6, snap(ts * 5.4));
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(sx - pxUnit, snap(cy - ts * 5.2), pxUnit * 2, snap(ts * 5.4));
+            }
+          }
+
+          // Giant burning world-aligned Cathedral Cross (+) stamped onto the floor matching exact hitbox!
+          ctx.globalAlpha = (1 - t * 0.86) * 0.98;
+          ctx.beginPath();
+          ctx.moveTo(cx - halfArmW, cy - armLen);
+          ctx.lineTo(cx + halfArmW, cy - armLen);
+          ctx.lineTo(cx + halfArmW, cy - halfArmW);
+          ctx.lineTo(cx + armLen, cy - halfArmW);
+          ctx.lineTo(cx + armLen, cy + halfArmW);
+          ctx.lineTo(cx + halfArmW, cy + halfArmW);
+          ctx.lineTo(cx + halfArmW, cy + armLen);
+          ctx.lineTo(cx - halfArmW, cy + armLen);
+          ctx.lineTo(cx - halfArmW, cy + halfArmW);
+          ctx.lineTo(cx - armLen, cy + halfArmW);
+          ctx.lineTo(cx - armLen, cy - halfArmW);
+          ctx.lineTo(cx - halfArmW, cy - halfArmW);
+          ctx.closePath();
+          ctx.fillStyle = isGrace ? 'rgba(134, 239, 172, 0.36)' : 'rgba(250, 204, 21, 0.38)';
+          ctx.fill();
+          ctx.strokeStyle = isGrace ? '#4ade80' : '#facc15';
+          ctx.lineWidth = 3.2;
+          ctx.stroke();
+
+          // Blazing white-gold inner cross spine along N/S and E/W arms!
+          const spineW = Math.max(4, halfArmW * 0.42);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(snap(cx - spineW / 2), snap(cy - armLen * 0.94), snap(spineW), snap(armLen * 1.88));
+          ctx.fillRect(snap(cx - armLen * 0.94), snap(cy - spineW / 2), snap(armLen * 1.88), snap(spineW));
+
+          if (isGrace) {
+            // Grace mutator: soaring emerald-gold cross-motes rising along all 4 arms!
+            for (let o = 0; o < 8; o++) {
+              const armAng = (o % 4) * (Math.PI / 2);
+              const d = armLen * (0.42 + (Math.floor(o / 4) * 0.42));
+              const ox = snap(cx + Math.cos(armAng) * d);
+              const oy = snap(cy + Math.sin(armAng) * d - t * ts * 1.1);
+              ctx.fillStyle = o % 2 === 0 ? '#4ade80' : '#fef08a';
+              ctx.fillRect(ox - pxUnit * 2, oy, pxUnit * 4, pxUnit);
+              ctx.fillRect(ox, oy - pxUnit * 2, pxUnit, pxUnit * 4);
+            }
+          }
+        } else if (spId === 'paladin_divine_aegis' || ak === 'divine_sanctuary') {
+          // 11. PALADIN DIVINE SANCTUARY: SHARP 8-SIDED CATHEDRAL OCTAGON FORTRESS + 8 CORNER SPIRES (ZERO CIRCLE!)
+          const isBastion = mutId === 'pld_mut_aegis_bastion';
+          const isWrath = mutId === 'pld_mut_aegis_wrath';
+          const curR = (fx.radius ?? 3.4) * ts * (0.28 + 0.72 * Math.min(1, t * 1.65));
+          const pillarCol = isWrath ? '#fb923c' : '#fef08a';
+
+          ctx.globalAlpha = (1 - t) * 0.48;
+          const beamW = snap(ts * 1.3 * (1 - t * 0.4));
+          ctx.fillStyle = pillarCol;
+          ctx.fillRect(snap(cx - beamW / 2), snap(cy - ts * 4.5), beamW, snap(ts * 4.8));
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(snap(cx - beamW * 0.22), snap(cy - ts * 4.5), snap(beamW * 0.44), snap(ts * 4.8));
+
+          ctx.globalAlpha = (1 - t) * 0.98;
+          const drawOct = (rad: number, strokeCol: string, lw: number) => {
+            ctx.strokeStyle = strokeCol;
+            ctx.lineWidth = lw;
+            ctx.beginPath();
+            for (let s = 0; s < 8; s++) {
+              const a = (s * Math.PI) / 4 + Math.PI / 8;
+              const ox = cx + Math.cos(a) * rad;
+              const oy = cy + Math.sin(a) * rad;
+              if (s === 0) ctx.moveTo(ox, oy);
+              else ctx.lineTo(ox, oy);
+            }
+            ctx.closePath();
+            ctx.stroke();
+          };
+          drawOct(curR, pillarCol, 4.2);
+          drawOct(curR * 0.88, '#ffffff', 1.8);
+
+          // 8 corner alabaster spires erupting straight up at each octagon corner!
+          const spireH = Math.max(pxUnit * 3, snap(ts * 0.85 * Math.sin(Math.min(1, t * 1.25) * Math.PI)));
+          for (let r = 0; r < 8; r++) {
+            const ang = (r * Math.PI) / 4 + Math.PI / 8;
+            const rx = snap(cx + Math.cos(ang) * curR);
+            const ry = snap(cy + Math.sin(ang) * curR);
+            ctx.fillStyle = isBastion ? '#facc15' : pillarCol;
+            ctx.fillRect(rx - pxUnit * 2, ry - spireH, pxUnit * 4, spireH);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(rx - pxUnit, ry - spireH, pxUnit * 2, pxUnit * 2);
+          }
+          if (isWrath) {
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.4;
+            for (let z = 0; z < 8; z++) {
+              const a0 = (z * Math.PI) / 4 + Math.PI / 8;
+              const a1 = ((z + 1) * Math.PI) / 4 + Math.PI / 8;
+              const x0 = cx + Math.cos(a0) * curR;
+              const y0 = cy + Math.sin(a0) * curR;
+              const x1 = cx + Math.cos(a1) * curR;
+              const y1 = cy + Math.sin(a1) * curR;
+              ctx.beginPath();
+              ctx.moveTo(x0, y0);
+              ctx.lineTo((x0 + x1) * 0.5 + (z % 2 === 0 ? 7 : -7), (y0 + y1) * 0.5);
+              ctx.lineTo(x1, y1);
+              ctx.stroke();
+            }
+          }
+        } else if (spId === 'paladin_aegis_consecration' || ak === 'paladin_purify') {
+          // 12. PALADIN PURIFY: SHARP 8-POINTED PRISM DIAMOND STARBURST EXPLODING OUTWARD (ZERO CIRCLE/ELLIPSE!)
+          const isRadiance = mutId === 'pld_mut_purify_radiance';
+          const isRebuke = mutId === 'pld_mut_purify_rebuke';
+          const curR = maxR * (0.22 + 0.78 * Math.min(1, t * 1.55));
+          ctx.globalAlpha = (1 - t) * 0.96;
+          ctx.translate(cx, cy);
+          ctx.rotate(t * (isRebuke ? 0.15 : 0.45));
+
+          // Crisp 8-pointed prism diamond polygon!
+          ctx.beginPath();
+          for (let i = 0; i < 16; i++) {
+            const a = (i * Math.PI) / 8;
+            const rr = i % 2 === 0 ? curR : curR * 0.34;
+            const vx = Math.cos(a) * rr;
+            const vy = Math.sin(a) * rr * 0.82;
+            if (i === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.fillStyle = isRadiance ? 'rgba(125, 211, 252, 0.25)' : isRebuke ? 'rgba(250, 204, 21, 0.28)' : 'rgba(254, 249, 195, 0.28)';
+          ctx.fill();
+          ctx.strokeStyle = isRadiance ? '#7dd3fc' : isRebuke ? '#facc15' : '#ffffff';
+          ctx.lineWidth = 2.8;
+          ctx.stroke();
+
+          // Sharp white inner 4-point prism diamond!
+          ctx.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            const rr = i % 2 === 0 ? curR * 0.74 : curR * 0.18;
+            const vx = Math.cos(a) * rr;
+            const vy = Math.sin(a) * rr * 0.82;
+            if (i === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.0;
+          ctx.stroke();
+        } else if (spId === 'berserker_bloodlust' || ak === 'berserker_frenzy') {
+          // 13. BERSERKER FRENZY: 6 JAGGED VOLCANIC FLOOR FISSURES + ERUPTING CRIMSON FLAME SPIKES (ZERO CIRCLE!)
+          const isFury = mutId === 'bsk_mut_bloodlust_fury';
+          const isSurge = mutId === 'bsk_mut_bloodlust_siphon';
+          const reachPx = ts * (1.85 + Math.min(1, t * 2.2) * 1.15);
+
+          // Erupting crimson flame column behind hero
+          const beamW = snap(ts * 1.05 * (1 - t * 0.48));
+          ctx.globalAlpha = (1 - t) * 0.56;
+          ctx.fillStyle = isSurge ? '#9d174d' : '#991b1b';
+          ctx.fillRect(snap(cx - beamW / 2), snap(cy - ts * 3.4), beamW, snap(ts * 3.7));
+          ctx.fillStyle = isFury ? '#fde047' : '#ef4444';
+          ctx.fillRect(snap(cx - beamW * 0.25), snap(cy - ts * 3.4), snap(beamW * 0.5), snap(ts * 3.7));
+
+          // 6 jagged volcanic cracks splitting straight out across the ground!
+          ctx.globalAlpha = (1 - t * 0.85) * 0.98;
+          for (let k = 0; k < 6; k++) {
+            const ang = (k / 6) * Math.PI * 2 + 0.3;
+            const p1x = cx + Math.cos(ang) * reachPx * 0.38 - Math.sin(ang) * 7;
+            const p1y = cy + Math.sin(ang) * reachPx * 0.28 + Math.cos(ang) * 7;
+            const p2x = cx + Math.cos(ang) * reachPx * 0.72 + Math.sin(ang) * 8;
+            const p2y = cy + Math.sin(ang) * reachPx * 0.54 - Math.cos(ang) * 8;
+            const p3x = cx + Math.cos(ang) * reachPx;
+            const p3y = cy + Math.sin(ang) * reachPx * 0.72;
+
+            ctx.strokeStyle = '#1c0a0e';
+            ctx.lineWidth = 6 * (1 - t * 0.45);
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(p1x, p1y);
+            ctx.lineTo(p2x, p2y);
+            ctx.lineTo(p3x, p3y);
+            ctx.stroke();
+
+            ctx.strokeStyle = isSurge ? '#e11d74' : '#ef4444';
+            ctx.lineWidth = 2.8 * (1 - t * 0.45);
+            ctx.stroke();
+
+            // Erupting flame spike at each fissure midpoint!
+            const spikeH = snap(ts * (0.45 + (k % 2) * 0.25) * (1 - t * 0.55));
+            ctx.fillStyle = isFury && k % 2 === 0 ? '#fde047' : isSurge ? '#f472b6' : '#dc2626';
+            ctx.beginPath();
+            ctx.moveTo(p2x - 5, p2y + 2);
+            ctx.lineTo(p2x, p2y - spikeH);
+            ctx.lineTo(p2x + 5, p2y + 2);
+            ctx.closePath();
+            ctx.fill();
+
+            if (isFury && k % 2 === 0) {
+              // Fury mutator: jagged yellow-white lightning fork shooting skyward!
+              ctx.strokeStyle = '#fde047';
+              ctx.lineWidth = 2.0;
+              ctx.beginPath();
+              ctx.moveTo(p2x, p2y);
+              ctx.lineTo(p2x + 6, p2y - ts * 0.8);
+              ctx.lineTo(p2x - 5, p2y - ts * 1.5);
+              ctx.stroke();
+            }
+          }
+        } else if (spId === 'berserker_whirlwind' || ak === 'berserker_whirl') {
+          // 4. BERSERKER WHIRLWIND: TRUE CENTERED 360° SAWBLADE CYCLONE (centered squarely ON the Berserker!)
+          const isVortex = mutId === 'bsk_mut_whirl_vortex';
+          const isReaver = mutId === 'bsk_mut_whirl_reave';
+          const curR = (fx.radius ?? 2.9) * ts * (0.38 + 0.62 * Math.min(1, t * 1.8));
+          ctx.globalAlpha = (1 - t) * 0.96;
+          drawPixelRing(ctx, cx, cy, curR, '#1c0a0e', pxUnit, 0.78, 3);
+          drawPixelRing(ctx, cx, cy, curR * 0.94, isReaver ? '#e11d74' : '#dc2626', pxUnit, 0.78, 2);
+          drawPixelRing(ctx, cx, cy, curR * 0.64, isReaver ? '#f9a8d4' : '#fb923c', pxUnit, 0.78, 2);
+          // Spiral wind streaks spinning around the cyclone (pulling inward for Vortex!)
+          for (let s = 0; s < (isVortex ? 12 : 8); s++) {
+            const ang = (s / (isVortex ? 12 : 8)) * Math.PI * 2 + t * Math.PI * 4.5;
+            const dist = isVortex ? curR * (1.18 - t * 0.82) : curR * (0.45 + t * 0.62);
+            const sx = snap(cx + Math.cos(ang) * dist);
+            const sy = snap(cy + Math.sin(ang) * dist * 0.78);
+            ctx.fillStyle = s % 2 === 0 ? (isReaver ? '#f472b6' : '#fb923c') : '#ef4444';
+            ctx.fillRect(sx - pxUnit, sy - pxUnit, pxUnit * 2, pxUnit * 2);
+          }
+        } else if (spId === 'knight_circle_of_protection' || ak === 'circle') {
+          // 10. KNIGHT CIRCLE OF PROTECTION: signature smooth sacred circle!
+          const isSanctify = mutId === 'kn_mut_circle_wide';
+          const isPulse = mutId === 'kn_mut_circle_pulse';
+          const curR = maxR * (0.22 + 0.78 * Math.min(1, t * 1.4));
+          ctx.globalAlpha = (1 - t) * 0.44;
+          const beamW = snap(ts * (isSanctify ? 1.05 : 0.78) * (1 - t * 0.45));
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(snap(cx - beamW / 2), snap(cy - ts * 2.5), beamW, snap(ts * 2.7));
+          ctx.fillStyle = '#ffffff';
+          const coreW = Math.max(pxUnit * 2, snap(beamW * 0.38));
+          ctx.fillRect(snap(cx - coreW / 2), snap(cy - ts * 2.5), coreW, snap(ts * 2.7));
+
+          ctx.globalAlpha = (1 - t) * 0.96;
+          drawPixelRing(ctx, cx, cy, curR, fx.color, pxUnit, 0.76, isSanctify ? 3 : 2);
+          drawPixelRing(ctx, cx, cy, curR * 0.82, '#fef08a', pxUnit, 0.76, 1);
+
+          const pillarCount = isSanctify ? 12 : 8;
+          const pillarH = Math.max(pxUnit * 2, snap(ts * (isSanctify ? 0.56 : 0.45) * Math.sin(Math.min(1, t * 1.2) * Math.PI)));
+          for (let r = 0; r < pillarCount; r++) {
+            const ang = (r / pillarCount) * Math.PI * 2 + t * 0.45;
+            const rx = snap(cx + Math.cos(ang) * curR);
+            const ry = snap(cy + Math.sin(ang) * curR * 0.76);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(rx - pxUnit, ry - pillarH, pxUnit * 2, pillarH);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(rx - pxUnit, ry - pillarH, pxUnit * 2, pxUnit);
+          }
+          if (isPulse) {
+            drawPixelRing(ctx, cx, cy, curR * (0.35 + t * 0.75), '#ffffff', pxUnit, 0.76, 2);
+          }
+        } else if (spId === 'knight_sanctuary_mend' || ak === 'mend_kneel') {
+          // 7. KNIGHT SANCTUARY MEND: 3 SPIRALING VERTICAL EMERALD HEALING RIBBONS + FLOATING CROSS (ZERO GROUND CIRCLE!)
+          const isAegis = mutId === 'kn_mut_mend_aegis';
+          const isBeacon = mutId === 'kn_mut_mend_beacon';
+          ctx.globalAlpha = (1 - t) * 0.98;
+          // 3 vertical twisting light ribbons rising straight from hero's boots up into the sky!
+          for (let r = 0; r < 3; r++) {
+            const phase = (r * Math.PI * 2) / 3 + t * 6;
+            ctx.strokeStyle = r === 0 ? '#ffffff' : isAegis ? '#facc15' : '#4ade80';
+            ctx.lineWidth = r === 0 ? 2.2 : 3.0;
+            ctx.beginPath();
+            for (let s = 0; s <= 10; s++) {
+              const u = s / 10;
+              const rx = cx + Math.sin(phase + u * Math.PI * 2) * ts * (0.36 - u * 0.14);
+              const ry = cy + ts * 0.42 - (u * ts * 1.45 + t * ts * 0.85);
+              if (s === 0) ctx.moveTo(rx, ry);
+              else ctx.lineTo(rx, ry);
+            }
+            ctx.stroke();
+          }
+          // Glowing floating pixel Cross rising directly above the Knight!
+          const crossY = snap(cy - ts * (0.68 + t * 0.72));
+          ctx.fillStyle = isAegis ? '#fde047' : '#4ade80';
+          ctx.fillRect(snap(cx - pxUnit * 4), crossY - pxUnit, pxUnit * 8, pxUnit * 2);
+          ctx.fillRect(snap(cx - pxUnit), crossY - pxUnit * 4, pxUnit * 2, pxUnit * 8);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(snap(cx - pxUnit), crossY - pxUnit, pxUnit * 2, pxUnit * 2);
+
+          if (isAegis) {
+            // Aegis mutator: tall crystalline golden DIAMOND ward framing the Knight (NOT a circle!)
+            const dr = ts * (0.65 + t * 0.25);
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - dr * 1.15);
+            ctx.lineTo(cx + dr * 0.78, cy);
+            ctx.lineTo(cx, cy + dr * 0.75);
+            ctx.lineTo(cx - dr * 0.78, cy);
+            ctx.closePath();
+            ctx.stroke();
+          } else if (isBeacon) {
+            // Beacon mutator: 4 straight light beams linking outward in N/S/E/W!
+            const bLen = ts * (0.6 + t * 1.6);
+            ctx.strokeStyle = '#86efac';
+            ctx.lineWidth = 2.4;
+            for (let k = 0; k < 4; k++) {
+              const ba = (k * Math.PI) / 2;
+              ctx.beginPath();
+              ctx.moveTo(cx, cy);
+              ctx.lineTo(cx + Math.cos(ba) * bLen, cy + Math.sin(ba) * bLen);
+              ctx.stroke();
+            }
+          }
+        } else if (spId === 'knight_mystic_taunt' || ak === 'taunt_bash') {
+          // 8. KNIGHT MYSTIC TAUNT: FORWARD SONIC CHEVRONS ))) + BULWARK SQUARE BASTION (ZERO GROUND CIRCLE!)
+          const isBulwark = mutId === 'kn_mut_taunt_bulwark';
+          const isShock = mutId === 'kn_mut_taunt_shock';
+          const colA = isShock ? '#ef4444' : isBulwark ? '#60a5fa' : '#f59e0b';
+          ctx.globalAlpha = (1 - t * 0.88) * 0.98;
+
+          // 3 expanding sonic shock chevrons ))) blasting straight out in the Knight's facing direction!
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(angBase);
+          for (let w = 0; w < 3; w++) {
+            const dist = ts * (0.55 + (t * 2.4 + w * 0.45));
+            const halfH = ts * (0.42 + w * 0.28 + t * 0.55);
+            ctx.strokeStyle = w === 0 ? '#fef08a' : colA;
+            ctx.lineWidth = (3.4 - w * 0.6) * (1 - t * 0.4);
+            ctx.beginPath();
+            ctx.moveTo(dist - ts * 0.34, -halfH);
+            ctx.lineTo(dist + (isShock ? ts * 0.18 : 0), 0);
+            ctx.lineTo(dist - ts * 0.34, halfH);
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          if (isBulwark) {
+            // Bulwark mutator: sharp SQUARE FORTRESS BASTION frame stamped around the Knight!
+            const halfSq = ts * (0.85 + t * 1.15);
+            ctx.strokeStyle = '#60a5fa';
+            ctx.lineWidth = 3.2;
+            ctx.strokeRect(cx - halfSq, cy - halfSq * 0.78, halfSq * 2, halfSq * 1.56);
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 1.6;
+            ctx.strokeRect(cx - halfSq * 0.86, cy - halfSq * 0.66, halfSq * 1.72, halfSq * 1.32);
+          }
+        } else if (spId === 'knight_war_cry' || ak === 'war_cry') {
+          // 9. KNIGHT WAR CRY: PLANTED PIXEL WAR-BANNER STANDARD + 3 RISING WINGED V-CHEVRONS (ZERO GROUND CIRCLE!)
+          const isValor = mutId === 'kn_mut_warcry_valor';
+          const isRally = mutId === 'kn_mut_warcry_rally';
+          const colA = isValor ? '#ef4444' : isRally ? '#4ade80' : '#f97316';
+          const colB = isRally ? '#38bdf8' : '#fde047';
+          ctx.globalAlpha = (1 - t * 0.85) * 0.98;
+
+          // 3 soaring winged V-chevrons shooting upward from the Knight!
+          for (let v = 0; v < 3; v++) {
+            const lift = ts * (0.25 + t * 1.65 + v * 0.38);
+            const span = ts * (0.58 + v * 0.24 + t * 0.32);
+            const vy = cy - lift;
+            ctx.strokeStyle = v === 0 ? '#ffffff' : v === 1 ? colB : colA;
+            ctx.lineWidth = 3.4 - v * 0.6;
+            ctx.beginPath();
+            ctx.moveTo(cx - span, vy + ts * 0.26);
+            ctx.lineTo(cx, vy - ts * 0.14);
+            ctx.lineTo(cx + span, vy + ts * 0.26);
+            ctx.stroke();
+          }
+
+          if (isValor) {
+            // Valor mutator: crimson crossed-swords crest flashing high overhead!
+            const vy = cy - ts * (1.25 + t * 0.5);
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 3.6;
+            ctx.beginPath();
+            ctx.moveTo(cx - 14, vy - 12);
+            ctx.lineTo(cx + 14, vy + 12);
+            ctx.moveTo(cx + 14, vy - 12);
+            ctx.lineTo(cx - 14, vy + 12);
+            ctx.stroke();
+          } else if (isRally) {
+            // Rally mutator: twin spiraling emerald/azure wind ribbons shooting upward!
+            for (const dir of [-1, 1]) {
+              ctx.strokeStyle = dir > 0 ? '#4ade80' : '#38bdf8';
+              ctx.lineWidth = 2.4;
+              ctx.beginPath();
+              for (let s = 0; s <= 8; s++) {
+                const u = s / 8;
+                const rx = cx + dir * Math.cos(u * Math.PI * 2 + t * 7) * ts * 0.55;
+                const ry = cy + ts * 0.2 - u * ts * 1.8 - t * ts * 0.5;
+                if (s === 0) ctx.moveTo(rx, ry);
+                else ctx.lineTo(rx, ry);
+              }
+              ctx.stroke();
+            }
+          }
+        } else if (spId === 'knight_radiant_cleave' || ak === 'cleave' || ak === 'bash_spin') {
+          // 3. KNIGHT RADIANT CLEAVE: TRUE 135° FRONTAL CONE SHOCKWAVE (ONLY 360° circle if Whirl mutator / Bash Spin!)
+          const isBlood = mutId === 'kn_mut_cleave_leech';
+          const isWhirl = mutId === 'kn_mut_cleave_whirl' || fx.hitShape === 'circle' || ak === 'bash_spin';
+          ctx.globalAlpha = (1 - t) * 0.95;
+          if (isWhirl) {
+            const curR = (fx.radius ?? 3.3) * ts * (0.3 + 0.7 * t);
+            drawPixelRing(ctx, cx, cy, curR, '#facc15', pxUnit, 0.72, 2);
+            drawPixelRing(ctx, cx, cy, curR * 0.72, '#ffffff', pxUnit, 0.72, 1);
+          } else {
+            // Strictly directional 135° frontal golden fan wedge (matches exact server cone hitbox — NO circle!)
+            const reachPx = (fx.radius ?? 2.9) * ts * (0.42 + 0.58 * Math.min(1, t * 2.2));
+            const halfSpread = (((fx.coneAngleDeg ?? 135) * 0.5) * Math.PI) / 180;
+            ctx.translate(sx0, sy0);
+            ctx.rotate(angBase);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, reachPx, -halfSpread, halfSpread);
+            ctx.closePath();
+            ctx.fillStyle = isBlood ? 'rgba(220, 38, 38, 0.28)' : 'rgba(250, 204, 21, 0.28)';
+            ctx.fill();
+            ctx.strokeStyle = isBlood ? '#f43f5e' : '#fef08a';
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.arc(0, 0, reachPx, -halfSpread, halfSpread);
+            ctx.stroke();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(0, 0, reachPx * 0.82, -halfSpread * 0.9, halfSpread * 0.9);
+            ctx.stroke();
+          }
+        } else if (spId === 'beginner_wild_swing' && fx.hitShape === 'cone') {
+          // 14. BEGINNER BASH (base): crisp 105° frontal wooden shock cone (NO circle!)
+          const reachPx = (fx.radius ?? 2.4) * ts * (0.4 + 0.6 * Math.min(1, t * 2.2));
+          const halfSpread = (((fx.coneAngleDeg ?? 105) * 0.5) * Math.PI) / 180;
+          ctx.globalAlpha = (1 - t) * 0.92;
+          ctx.translate(sx0, sy0);
+          ctx.rotate(angBase);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, reachPx, -halfSpread, halfSpread);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(245, 208, 138, 0.24)';
+          ctx.fill();
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, reachPx, -halfSpread, halfSpread);
+          ctx.stroke();
+        } else if (ak === 'focus') {
+          // Contracting stepped pixel archer lock-on ring + snapping emerald crosshair ticks!
+          const curR = Math.max(ts * 0.28, maxR * (0.85 - 0.58 * t));
+          ctx.globalAlpha = Math.sin(t * Math.PI) * 0.96;
+          drawPixelRing(ctx, cx, cy, curR, fx.color, pxUnit, 0.78, 1);
+          const tickLen = pxUnit * 4;
+          for (let k = 0; k < 4; k++) {
+            const ang = (k * Math.PI) / 2;
+            const cos = Math.cos(ang);
+            const sin = Math.sin(ang);
+            ctx.fillStyle = '#ffffff';
+            for (let s = 0; s < 4; s++) {
+              const d = curR + pxUnit * 2 - s * pxUnit;
+              ctx.fillRect(snap(cx + cos * d), snap(cy + sin * d * 0.78), pxUnit, pxUnit);
+            }
+            ctx.fillStyle = '#4de3c1';
+            ctx.fillRect(snap(cx + cos * (curR + tickLen * 0.6)), snap(cy + sin * (curR + tickLen * 0.6) * 0.78), pxUnit, pxUnit);
+          }
+        } else if (ak === 'bonk') {
+          // Heavy Crushing BONK: chunky SQUARE ground crater stamp + corner debris (NO circle!)
+          const halfSq = (fx.radius ?? 1.9) * ts * (0.28 + 0.58 * Math.min(1, t * 2.2));
+          ctx.globalAlpha = (1 - t) * 0.96;
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
+          ctx.fillRect(snap(cx - halfSq), snap(cy - halfSq * 0.65), snap(halfSq * 2), snap(halfSq * 1.3));
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 3.2;
+          ctx.strokeRect(snap(cx - halfSq), snap(cy - halfSq * 0.65), snap(halfSq * 2), snap(halfSq * 1.3));
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.6;
+          ctx.strokeRect(snap(cx - halfSq * 0.72), snap(cy - halfSq * 0.46), snap(halfSq * 1.44), snap(halfSq * 0.92));
+        } else {
+          ctx.strokeStyle = fx.color;
+          ctx.globalAlpha = 1 - t;
+          ctx.lineWidth = 4 * (1 - t) + 1;
+          ctx.beginPath();
+          ctx.arc(cx, cy, maxR * (0.25 + 0.75 * t), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
         if (fx.text) {
-          this.drawFloatingText(ctx, fx.text, cx, cy - 16 - t * 28, fx.color, 1 - t, 15);
+          this.drawFloatingText(
+            ctx,
+            fx.text,
+            cx,
+            cy - 16 - t * 28,
+            fx.color,
+            1 - t,
+            ak === 'bonk' ? 18 : 15
+          );
         }
       } else if (fx.kind === 'chop' || fx.kind === 'splash' || fx.kind === 'cook') {
         const cx = (fx.toX + 0.5) * ts;
@@ -5153,6 +9762,16 @@ export class WorldRenderer {
             skin.fontFamily
           );
         } else {
+          if (fx.kind === 'warning' && rawText === 'STUNNED!') {
+            const cx = (fx.toX + 0.5) * ts;
+            const cy = (fx.toY + 0.95) * ts;
+            const pxUnit = Math.max(2, Math.round(ts / 16));
+            ctx.save();
+            ctx.globalAlpha = (1 - t) * 0.95;
+            drawPixelRing(ctx, cx, cy, ts * (0.25 + t * 0.68), '#fde047', pxUnit, 0.72, 2);
+            drawPixelRing(ctx, cx, cy, ts * (0.16 + t * 0.44), '#ffffff', pxUnit, 0.72, 1);
+            ctx.restore();
+          }
           const sizeMult =
             this.damageTextScale === 'compact' ? 0.86 : this.damageTextScale === 'large' ? 1.18 : 1;
           const fontSize = Math.round(
@@ -5454,7 +10073,9 @@ export class WorldRenderer {
     now: number
   ): void {
     const px = (proj.x + proj.vx * extraSec + 0.5) * ts;
-    const py = (proj.y + proj.vy * extraSec + 0.5) * ts;
+    // Match 1.5x hero torso/bow/staff height (+0.36t, same as Knight slash pivot) so arrows & spells exit right off the weapon!
+    const yOffset = proj.ownerKind === 'player' ? 0.36 : 0.48;
+    const py = (proj.y + proj.vy * extraSec + yOffset) * ts;
     const ang = Math.atan2(proj.vy, proj.vx);
     const scale = ts / 48;
 
@@ -5605,23 +10226,128 @@ export class WorldRenderer {
       ctx.fill();
     } else if (proj.style === 'wave') {
       ctx.rotate(ang);
-      // Knight's sweeping golden sword shockwave crescent!
+      const isCleaver = proj.mutatorId === 'kn_mut_wave_pierce';
+      const isSolar = proj.mutatorId === 'kn_mut_wave_nova';
+      const arcR = (isCleaver ? 16.5 : isSolar ? 14.5 : 13) * scale;
+      const span = isCleaver ? 0.98 : 0.85;
+      if (isCleaver) {
+        // Cleaver mutator: trailing platinum wind-slice streaks behind a razor twin-edged lance crescent!
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.72)';
+        ctx.lineWidth = 1.8 * scale;
+        for (const wy of [-7, 0, 7]) {
+          ctx.beginPath();
+          ctx.moveTo(-4 * scale, wy * scale);
+          ctx.lineTo(-16 * scale, wy * 0.85 * scale);
+          ctx.stroke();
+        }
+      } else if (isSolar) {
+        // Solar mutator: blazing fiery amber corona + orbiting solar flare sparks!
+        const flick = Math.sin(now / 45 + px) * 2.2 * scale;
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.34)';
+        ctx.beginPath();
+        ctx.arc(3 * scale, 0, 12.5 * scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(-10 * scale, (-7 + flick * 0.4) * scale, 3 * scale, 3 * scale);
+        ctx.fillRect(-12 * scale, (5 - flick * 0.4) * scale, 2.5 * scale, 2.5 * scale);
+      }
+      // Knight's sweeping noble golden sword shockwave crescent!
       ctx.strokeStyle = '#1f150c';
-      ctx.lineWidth = 7 * scale;
+      ctx.lineWidth = (isCleaver ? 8.2 : 7) * scale;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(-4 * scale, 0, 13 * scale, -0.85, 0.85);
+      ctx.arc(-4 * scale, 0, arcR, -span, span);
       ctx.stroke();
-      ctx.strokeStyle = proj.color;
-      ctx.lineWidth = 4.5 * scale;
+      ctx.strokeStyle = isSolar ? '#fb923c' : proj.color;
+      ctx.lineWidth = (isCleaver ? 5.2 : 4.5) * scale;
       ctx.beginPath();
-      ctx.arc(-4 * scale, 0, 13 * scale, -0.85, 0.85);
+      ctx.arc(-4 * scale, 0, arcR, -span, span);
       ctx.stroke();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.8 * scale;
+      if (isCleaver) {
+        ctx.strokeStyle = '#bae6fd';
+        ctx.lineWidth = 2.6 * scale;
+        ctx.beginPath();
+        ctx.arc(-2 * scale, 0, arcR * 0.84, -0.78, 0.78);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = isSolar ? '#fef08a' : '#ffffff';
+      ctx.lineWidth = 2.0 * scale;
       ctx.beginPath();
-      ctx.arc(-3 * scale, 0, 13 * scale, -0.65, 0.65);
+      ctx.arc(-3 * scale, 0, arcR, -0.68, 0.68);
       ctx.stroke();
+    } else if (proj.style === 'rend_rift') {
+      // Berserker Lv.34 Crimson Rend: WICKED JAGGED V-SHAPED CRIMSON & OBSIDIAN EARTH-TEARING RIFT WAVE!
+      // Completely unmistakable from Knight's noble golden crescent wave!
+      ctx.rotate(ang);
+      const isArtery = proj.mutatorId === 'bsk_mut_rend_artery';
+      const isReave = proj.mutatorId === 'bsk_mut_rend_siphon';
+      const mainCol = isReave ? '#be185d' : isArtery ? '#ff1e3c' : '#dc2626';
+      const hiCol = isReave ? '#f472b6' : isArtery ? '#ff8fa3' : '#fb923c';
+      const wob = Math.sin(now / 42 + px) * 1.4 * scale;
+
+      // Dripping crimson/violet trailing blood-slag beads behind the rift!
+      ctx.fillStyle = '#19080c';
+      ctx.fillRect(-17 * scale, (-5 + wob * 0.4) * scale, 4.5 * scale, 4 * scale);
+      ctx.fillRect(-15 * scale, (3 - wob * 0.4) * scale, 4 * scale, 3.5 * scale);
+      ctx.fillStyle = mainCol;
+      ctx.fillRect(-16 * scale, (-4 + wob * 0.4) * scale, 3 * scale, 2.5 * scale);
+      ctx.fillRect(-14 * scale, (3.8 - wob * 0.4) * scale, 2.6 * scale, 2.2 * scale);
+
+      // Heavy jagged obsidian-black triple-fang outer silhouette
+      ctx.fillStyle = '#18070b';
+      ctx.beginPath();
+      ctx.moveTo(15 * scale, 0);
+      ctx.lineTo(4 * scale, -14 * scale);
+      ctx.lineTo(1 * scale, -7 * scale);
+      ctx.lineTo(-10 * scale, -13 * scale);
+      ctx.lineTo(-6 * scale, -3.5 * scale);
+      ctx.lineTo(-13 * scale, 0);
+      ctx.lineTo(-6 * scale, 3.5 * scale);
+      ctx.lineTo(-10 * scale, 13 * scale);
+      ctx.lineTo(1 * scale, 7 * scale);
+      ctx.lineTo(4 * scale, 14 * scale);
+      ctx.closePath();
+      ctx.fill();
+
+      // Blazing jagged blood-crimson / magenta-scythe inner fangs
+      ctx.fillStyle = mainCol;
+      ctx.beginPath();
+      ctx.moveTo(12.5 * scale, 0);
+      ctx.lineTo(3.5 * scale, -11.5 * scale);
+      ctx.lineTo(0.8 * scale, -5.2 * scale);
+      ctx.lineTo(-7.5 * scale, -9.8 * scale);
+      ctx.lineTo(-3.8 * scale, -2.5 * scale);
+      ctx.lineTo(-9.5 * scale, 0);
+      ctx.lineTo(-3.8 * scale, 2.5 * scale);
+      ctx.lineTo(-7.5 * scale, 9.8 * scale);
+      ctx.lineTo(0.8 * scale, 5.2 * scale);
+      ctx.lineTo(3.5 * scale, 11.5 * scale);
+      ctx.closePath();
+      ctx.fill();
+
+      // Hot razor tearing core streak
+      ctx.fillStyle = hiCol;
+      ctx.beginPath();
+      ctx.moveTo(10.5 * scale, 0);
+      ctx.lineTo(2.5 * scale, -6.5 * scale);
+      ctx.lineTo(-2 * scale, 0);
+      ctx.lineTo(2.5 * scale, 6.5 * scale);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-1 * scale, -1.3 * scale, 9.5 * scale, 2.6 * scale);
+
+      if (isArtery) {
+        // Artery mutator: extra serrated arterial barb spikes flaring off the jaws!
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(4 * scale, -13 * scale, 2.5 * scale, 2.5 * scale);
+        ctx.fillRect(4 * scale, 10.5 * scale, 2.5 * scale, 2.5 * scale);
+      } else if (isReave) {
+        // Reave mutator: hooked violet soul-harvest sparks swirling behind!
+        ctx.fillStyle = '#f9a8d4';
+        ctx.fillRect(-11 * scale, -12 * scale, 3 * scale, 3 * scale);
+        ctx.fillRect(-11 * scale, 9 * scale, 3 * scale, 3 * scale);
+      }
     } else if (proj.style === 'bolt') {
       ctx.rotate(ang);
       // Glowing starlight lance / Archlich frost lance
@@ -5769,10 +10495,43 @@ export class WorldRenderer {
   }
 
   private drawShadow(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number): void {
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    // 2-layer 2D RPG contact shadow: soft ambient ground occlusion + tight dark contact core right under soles/base!
+    ctx.fillStyle = 'rgba(12, 16, 10, 0.28)';
     ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, rx * 0.42, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, rx * 1.12, rx * 0.44, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.fillStyle = 'rgba(10, 14, 8, 0.46)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - 0.5, rx * 0.78, rx * 0.29, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /**
+   * Draws 3 tiny foreground pixel grass blades brushing the very bottom edge of boots or a crawling slime's base
+   * when standing on meadow grass, visually embedding entities IN the terrain instead of pasted on top of it!
+   */
+  private drawGrassFootTufts(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    groundY: number,
+    seed: number,
+    widthScale = 1
+  ): void {
+    const pxU = Math.max(1.5, Math.round(this.tileSize / 24));
+    const spread = Math.round(this.tileSize * 0.24 * widthScale);
+    const offsets = [-spread, Math.round(((Math.sin(seed * 2.1) * 0.5) * spread)), spread];
+    ctx.save();
+    for (let i = 0; i < offsets.length; i++) {
+      const bx = Math.round(cx + offsets[i]);
+      const by = Math.round(groundY - pxU * 0.5 + (i === 1 ? pxU * 0.5 : 0));
+      const h = i === 1 ? pxU * 2.5 : pxU * 2;
+      ctx.fillStyle = '#255c24';
+      ctx.fillRect(bx, by - h, pxU, h);
+      ctx.fillStyle = '#4e9e42';
+      ctx.fillRect(bx + (i === 0 ? -pxU * 0.5 : pxU * 0.5), by - h - pxU * 0.5, pxU, pxU * 1.4);
+    }
+    ctx.restore();
   }
 
   /**
@@ -7802,7 +12561,9 @@ export class WorldRenderer {
       if (!this.map || gy < 0 || gy >= this.map.height || gx < 0 || gx >= this.map.width) return null;
       return this.map.tiles[gy][gx];
     };
-    const isGrassGround = (t: TileType | null): boolean => t === 'grass' || t === 'tree';
+    const isGrassGround = (t: TileType | null): boolean =>
+      t === 'grass' || t === 'tree' || (isValenhold && t === 'wall');
+    const isDirtGround = (t: TileType | null): boolean => t === 'path';
 
     const drawAutoEdge = (
       x: number,
@@ -7855,6 +12616,7 @@ export class WorldRenderer {
         if (groundTile === 'path') {
           drawAutoEdge(x, y, tileAtlas.grassOverDirt, isGrassGround);
         } else if (groundTile === 'stone') {
+          drawAutoEdge(x, y, tileAtlas.dirtOverStone, isDirtGround);
           drawAutoEdge(x, y, tileAtlas.grassOverStone, isGrassGround);
         }
 

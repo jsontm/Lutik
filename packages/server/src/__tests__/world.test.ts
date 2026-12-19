@@ -482,8 +482,9 @@ describe('Lutik MMORPG Core Systems', () => {
     // Step east past Knight's 1.9 melee range -> stops attacking cleanly (no further swings out of range)
     const lastSwingAt = knight.lastAttackAt;
     world.handleMessage(knight.id, { type: 'move_stick', vx: 1, vy: 0 }, 1100);
-    world.tick(1300); // moves > 0.9 tiles east -> dist > 2.4 > 1.9
-    world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 1300);
+    world.tick(1300);
+    world.tick(1500); // moves > 0.7 tiles east -> dist > 2.2 > 1.9
+    world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 1500);
     world.tick(2400);
     expect(knight.isAttacking).toBe(false);
     expect(knight.lastAttackAt).toBe(lastSwingAt);
@@ -762,20 +763,11 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 0, vy: 0 }, firedAt + 1400);
     expect(ranger.hp).toBe(hpStart); // Completely dodged!
 
-    // Now return to Whispering Meadows, stand still in front of an Emerald Slime (inside its tightened 2.6 aggroRange), and verify un-dodged enemy projectiles DO deal damage!
-    ranger.x = 1;
-    ranger.y = 9;
-    world.handleMessage(ranger.id, { type: 'use_portal', portalId: 'portal_briarwood_meadows' }, 3950);
-    world.tick(4000);
-    const slime = getSnap()!.monsters.find((m) => m.templateId === 'emerald_slime')!;
-    expect(slime).toBeTruthy();
-    const meadowsZone = (world as unknown as { zones: Map<string, { monsters: Map<string, { id: string }> }> }).zones.get('meadows')!;
-    for (const m of Array.from(meadowsZone.monsters.values())) {
-      if (m.id !== slime.id) meadowsZone.monsters.delete(m.id);
-    }
-    ranger.x = slime.x - 2.3;
-    ranger.y = slime.y;
-    for (let t = 4050; t <= 8200; t += 50) {
+    // Now stand still in front of the Briar Spider without sidestepping and verify un-dodged enemy projectiles DO deal damage!
+    const liveSpider = getSnap()!.monsters.find((m) => m.id === spider.id)!;
+    ranger.x = liveSpider.x - 2.0;
+    ranger.y = liveSpider.y;
+    for (let t = firedAt + 1450; t <= firedAt + 6200; t += 50) {
       world.tick(t);
       if (ranger.hp < hpStart) break;
     }
@@ -889,7 +881,7 @@ describe('Lutik MMORPG Core Systems', () => {
   });
 
   it('uses paced player/enemy movement speeds, boosted monster HP, and slower overworld enemy respawn durations', async () => {
-    expect(PLAYER_SPEED_TILES_PER_SEC).toBeCloseTo(2.24, 5);
+    expect(PLAYER_SPEED_TILES_PER_SEC).toBeCloseTo(1.78, 5);
     expect(MONSTER_TEMPLATES.training_dummy.respawnMs).toBe(6000);
     expect(MONSTER_TEMPLATES.emerald_slime.maxHp).toBe(210);
     expect(MONSTER_TEMPLATES.wild_boar.maxHp).toBe(280);
@@ -936,7 +928,7 @@ describe('Lutik MMORPG Core Systems', () => {
       world.tick(t);
     }
     world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 1500);
-    expect(knight.x - 18).toBeCloseTo(1.12, 1);
+    expect(knight.x - 18).toBeCloseTo(PLAYER_SPEED_TILES_PER_SEC * 0.5, 1);
 
     // 2. Enemy respawn takes 2x as long (Training Golem = 6000ms instead of 3000ms)
     const dummy = getSnap()!.monsters[0];
@@ -1242,7 +1234,12 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(MONSTER_TEMPLATES.iron_golem.projectile).toBeUndefined();
     expect(MONSTER_TEMPLATES.iron_golem.slam?.label).toBe('Seismic Slam');
     expect(MONSTER_TEMPLATES.briar_spider.projectile?.style).toBe('web');
-    expect(MONSTER_TEMPLATES.emerald_slime.projectile?.style).toBe('slime');
+    expect(MONSTER_TEMPLATES.emerald_slime.projectile).toBeUndefined();
+    expect(MONSTER_TEMPLATES.emerald_slime.charge).toBeUndefined();
+    expect(MONSTER_TEMPLATES.emerald_slime.meleeWindupMs).toBeGreaterThan(0);
+    expect(MONSTER_TEMPLATES.emerald_slime.stancePauseMs).toBeGreaterThan(0);
+    expect(MONSTER_TEMPLATES.emerald_slime.attackRecoverMs).toBeGreaterThan(0);
+    expect(MONSTER_TEMPLATES.tutorial_slime.projectile?.style).toBe('slime');
     expect(MONSTER_TEMPLATES.bone_archer.projectile?.style).toBe('bone');
 
     const store = new MemoryCharacterStore();
@@ -1790,7 +1787,7 @@ describe('Lutik MMORPG Core Systems', () => {
       world.tick(t);
     }
     world.handleMessage(knight.id, { type: 'move_stick', vx: 0, vy: 0 }, 2500);
-    expect(knight.x - 18).toBeCloseTo(1.12 * 1.18, 1);
+    expect(knight.x - 18).toBeCloseTo(PLAYER_SPEED_TILES_PER_SEC * 0.5 * 1.18, 1);
 
     // 4. Golden Carp Feast applies Hearty Vigor (+10 HP/2s Regen) that actively heals EVEN during combat outside safe zones!
     const tBase = Date.now() + 5000;
@@ -4929,7 +4926,7 @@ describe('Lutik MMORPG Core Systems', () => {
     world.tick(3050);
 
     const sawStaggerFx = msgs.some(
-      (m) => m.type === 'effects' && m.events.some((ef) => ef.text === 'STAGGER!')
+      (m) => m.type === 'effects' && m.events.some((ef) => ef.text === 'STAGGER!' || ef.text === 'STUNNED!')
     );
     expect(sawStaggerFx).toBe(true);
     const latestSnap2 = [...msgs].reverse().find((m) => m.type === 'state');
@@ -5646,8 +5643,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(totalMovedIn1s).toBeLessThanOrEqual(PLAYER_SPEED_TILES_PER_SEC * 1.15);
   });
 
-  it('keeps charge attacks exclusively on hogs (Wild Boar), walks calmly until seeing a player, and charges less frequently', async () => {
-    // 1. Only Wild Boar (hog) retains a charge attack — non-hog melee monsters just walk normally!
+  it('keeps directional charge attacks on hogs (Wild Boar), walks calmly until seeing a player, and paces boar charges', async () => {
+    // 1. Wild Boar introduces directional charges as a Lv.2+ tactical step up from simple Lv.1 Emerald Slimes!
     const chargingTemplates = Object.values(MONSTER_TEMPLATES)
       .filter((t) => Boolean(t.charge))
       .map((t) => t.id);
@@ -5777,8 +5774,8 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(skel.x).toBeLessThan(skelXBefore - 0.5);
   });
 
-  it('lets ranged enemies decide not to approach (slimes always hold ground, other ranged foes can hold or stop at range)', async () => {
-    expect(MONSTER_TEMPLATES.emerald_slime.rangedHoldChance).toBe(1.0);
+  it('lets ranged enemies decide not to approach (rangedHoldChance 1.0 slimes always hold ground, other ranged foes can hold or stop at range)', async () => {
+    expect(MONSTER_TEMPLATES.tutorial_slime.rangedHoldChance).toBe(1.0);
     expect(MONSTER_TEMPLATES.briar_spider.rangedHoldChance).toBeGreaterThan(0);
 
     type MobDebug = {
@@ -5791,32 +5788,33 @@ describe('Lutik MMORPG Core Systems', () => {
       rangedHoldGround: boolean | null;
     };
 
-    // 1. Emerald Slime ALWAYS holds its ground when aggroed — spits acid from range without walking up to you!
+    // 1. Practice Moss Slime (rangedHoldChance: 1.0) ALWAYS holds its ground when aggroed — spits from range without walking up!
     const slimeWorld = new GameWorld(new MemoryCharacterStore(), () => 0.99);
     const slimeMsgs: ServerMessage[] = [];
-    const wizard = await slimeWorld.addPlayer('SlimeTester', 'wizard', (m) => slimeMsgs.push(m));
+    const wizard = await slimeWorld.addPlayer('SlimeTester', 'wizard', (m) => slimeMsgs.push(m), {
+      startOnTutorial: true
+    });
     wizard.hp = 500;
     wizard.maxHp = 500;
-    wizard.x = 42;
-    wizard.y = 15;
-    slimeWorld.handleMessage(wizard.id, { type: 'use_portal', portalId: 'portal_to_meadows' }, 1000);
     slimeWorld.tick(1050);
 
-    const sZone = (slimeWorld as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get('meadows')!;
-    const slime = Array.from(sZone.monsters.values()).find((m) => m.templateId === 'emerald_slime')!;
+    const sZone = (slimeWorld as unknown as { zones: Map<string, { monsters: Map<string, MobDebug> }> }).zones.get(
+      TUTORIAL_ISLAND_ZONE_ID
+    )!;
+    const slime = Array.from(sZone.monsters.values()).find((m) => m.templateId === 'tutorial_slime')!;
     for (const m of Array.from(sZone.monsters.values())) {
       if (m.id !== slime.id) sZone.monsters.delete(m.id);
     }
-    slime.x = 14;
-    slime.y = 9;
+    slime.x = 15;
+    slime.y = 7;
     slime.targetPlayerId = wizard.id;
     slime.threatTable.set(wizard.id, 25);
     slime.rangedHoldGround = null;
-    wizard.x = 9.6; // 4.4 tiles west (inside slime's 5.2 shooting range!)
-    wizard.y = 9;
+    wizard.x = 11.4; // 3.6 tiles west (inside tutorial_slime's 4.5 shooting range!)
+    wizard.y = 7;
 
     let sawSlimeShot = false;
-    for (let t = 1100; t <= 3400; t += 100) {
+    for (let t = 1100; t <= 3800; t += 100) {
       slimeWorld.tick(t);
       const st = [...slimeMsgs].reverse().find((m) => m.type === 'state');
       if (st && st.type === 'state' && st.snapshot.projectiles.some((p) => p.ownerId === slime.id)) {
@@ -5825,8 +5823,8 @@ describe('Lutik MMORPG Core Systems', () => {
     }
     expect(slime.rangedHoldGround).toBe(true);
     expect(sawSlimeShot).toBe(true);
-    // Slime held its exact spot and did NOT walk closer!
-    expect(Math.hypot(slime.x - 14, slime.y - 9)).toBeLessThan(0.01);
+    // Practice Slime held its exact spot and did NOT walk closer!
+    expect(Math.hypot(slime.x - 15, slime.y - 7)).toBeLessThan(0.01);
 
     // 2. Briar Spider with rng < rangedHoldChance decides NOT to approach; with rng >= rangedHoldChance stops at preferredRange (4.6)
     const holdSpiderWorld = new GameWorld(new MemoryCharacterStore(), () => 0.1);
@@ -5978,13 +5976,17 @@ describe('Lutik MMORPG Core Systems', () => {
 
     const rods = fishing.entries.filter((e) => e.category === 'rods');
     expect(rods.map((r) => r.iconTemplateId)).toEqual([
+      'small_cast_net',
       'wooden_fishing_pole',
       'riverwood_rod',
+      'willow_fly_rod',
+      'barbed_fishing_spear',
       'starlight_rod',
+      'iron_harpoon',
       'starlight_fishing_rod',
       'obsidian_rod'
     ]);
-    expect(rods.map((r) => r.level)).toEqual([1, 3, 6, 8, 10]);
+    expect(rods.map((r) => r.level)).toEqual([1, 1, 3, 3, 5, 6, 7, 8, 10]);
 
     const areas = fishing.entries.filter((e) => e.category === 'areas');
     expect(areas.length).toBeGreaterThanOrEqual(5);

@@ -187,7 +187,13 @@ import {
   type UpgradeResult,
   type WorldBossStatus
 } from '@lutik/shared';
-import { equipmentMapToAppearance, getCharacterSprite } from '../characterSprites';
+import {
+  CHARACTER_SPRITE_BODY_SIZE,
+  CHARACTER_SPRITE_PAD,
+  equipmentMapToAppearance,
+  getFullCharacterSprite,
+  type CharacterPose
+} from '../characterSprites';
 import { getItemSpriteDataUrl } from '../itemSprites';
 import { getEmoteSpriteDataUrl, getMountSpriteDataUrl } from '../mountSprites';
 import { getPetSpriteDataUrl } from '../petSprites';
@@ -436,6 +442,7 @@ export interface ModalContext {
   selectedForgeItemId: string | null;
   selectedActionBarIdx: number;
   selectedActionSlotIdx: number;
+  selectedMovementSlotIdx?: number | null;
   selectedQuestId: string | null;
   questsTab: 'quests' | 'bounties';
   questFilter: QuestFilterMode;
@@ -483,6 +490,7 @@ export interface ModalContext {
   send: (msg: ClientMessage) => void;
   onSelectForgeItem: (itemId: string) => void;
   onSelectActionSlot: (barIdx: number, slotIdx: number) => void;
+  onSelectMovementSlot?: (slotIdx: number | null) => void;
   onRenameActionBar: (barIdx: number, name: string) => void;
   onSelectQuest: (questId: string | null) => void;
   onSetQuestsTab: (tab: 'quests' | 'bounties') => void;
@@ -1017,8 +1025,10 @@ export function drawPaperDoll(canvas: HTMLCanvasElement, player: PlayerState): v
   ctx.stroke();
 
   const equipped = equipmentMapToAppearance(player.equipment);
-  const sprite = getCharacterSprite(player.classId, paperDollState.pose, equipped, player.cosmetics);
+  const sprite = getFullCharacterSprite(player.classId, paperDollState.pose, equipped, player.cosmetics);
   const drawSize = Math.round(w * 0.78);
+  const padPx = Math.round(drawSize * (CHARACTER_SPRITE_PAD / CHARACTER_SPRITE_BODY_SIZE));
+  const fullDrawSize = drawSize + padPx * 2;
   const dx = Math.round((w - drawSize) / 2);
   const dy = Math.round(h * 0.86 - drawSize + 4);
 
@@ -1028,14 +1038,59 @@ export function drawPaperDoll(canvas: HTMLCanvasElement, player: PlayerState): v
     ctx.translate(w, 0);
     ctx.scale(-1, 1);
   }
-  ctx.drawImage(sprite, dx, dy, drawSize, drawSize);
+  ctx.drawImage(sprite, dx - padPx, dy - padPx, fullDrawSize, fullDrawSize);
   ctx.restore();
 }
 
-export const paperDollState: { pose: 'idle' | 'attack'; flip: boolean } = {
+export const paperDollState: { pose: CharacterPose; flip: boolean } = {
   pose: 'idle',
   flip: false
 };
+
+export function getPaperDollPoseCycle(classId: ClassId): CharacterPose[] {
+  if (classId === 'ranger') {
+    return ['idle', 'bow_draw', 'bow_release', 'focus_stance'];
+  }
+  if (classId === 'wizard') {
+    return ['idle', 'mage_cast_l', 'mage_cast_r', 'mage_burst_cast', 'mage_channel'];
+  }
+  return ['idle', 'slash_fore', 'slash_back', 'poke_thrust', 'bonk_slam', 'circle_plunge'];
+}
+
+export function getPaperDollPoseLabel(pose: CharacterPose): string {
+  switch (pose) {
+    case 'slash_fore':
+      return 'Forehand';
+    case 'slash_back':
+      return 'Backhand';
+    case 'poke_thrust':
+      return 'Poke';
+    case 'bonk_slam':
+      return 'Bonk';
+    case 'circle_plunge':
+      return 'Circle';
+    case 'bow_draw':
+      return 'Draw';
+    case 'bow_release':
+      return 'Release';
+    case 'focus_stance':
+      return 'Focus';
+    case 'mage_gather':
+      return 'Gather';
+    case 'mage_cast_l':
+      return 'Cast';
+    case 'mage_cast_r':
+      return 'Weave';
+    case 'mage_burst_cast':
+      return 'Burst';
+    case 'mage_channel':
+      return 'Channel';
+    case 'attack':
+      return 'Attack';
+    default:
+      return 'Idle';
+  }
+}
 
 export const modalUiState = {
   activeEquipTooltipOwner: null as ModalId | null,
@@ -1048,6 +1103,7 @@ export const modalUiState = {
   inspectedSkillKey: null as SkillGuideKey | null,
   inspectedSkillGuideCategory: 'all' as string,
   inspectedSpellEntryId: null as string | null,
+  selectingMainAttackSlot: false as boolean,
   inspectedForgeScrollId: null as string | null,
   inspectedTreeNodeId: null as string | null,
   selectedBestiaryId: null as string | null,

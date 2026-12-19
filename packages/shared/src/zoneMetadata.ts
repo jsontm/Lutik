@@ -16,7 +16,7 @@ export interface ZoneMetadataEntry {
 }
 
 export const TUTORIAL_ISLAND_ZONE_ID = 'tutorial_island';
-export const PLAYER_SPEED_TILES_PER_SEC = 2.24;
+export const PLAYER_SPEED_TILES_PER_SEC = 1.78;
 export const VALENHOLD_HARBOR_SPAWN = { x: 7, y: 28 } as const;
 
 export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {

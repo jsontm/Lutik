@@ -617,12 +617,12 @@ function buildMeadows(): ZoneBlueprint {
       ]
     },
     spawns: [
-      // Relaxed starter meadow density: 2 species (Wild Boars & Emerald Slimes — zero skeletons!)
+      // Relaxed starter meadow density: 6 total spawns (3 Wild Boars & 3 Bouncing Melee Emerald Slimes!)
       { templateId: 'wild_boar', x: 12, y: 6 },
-      { templateId: 'wild_boar', x: 11, y: 13 },
       { templateId: 'wild_boar', x: 21, y: 6 },
       { templateId: 'wild_boar', x: 22, y: 13 },
-      { templateId: 'emerald_slime', x: 6, y: 13 },
+      { templateId: 'emerald_slime', x: 6, y: 12 },
+      { templateId: 'emerald_slime', x: 9, y: 10 },
       { templateId: 'emerald_slime', x: 23, y: 9 }
     ]
   };

@@ -13,6 +13,16 @@ import {
   rollPlayerDamage
 } from './combat.js';
 import {
+  buildActiveCombatAction,
+  COMBAT_COMBO_RESET_MS,
+  getBasicAttackFeelProfile,
+  getEffectiveAttackCooldownMs,
+  getEffectiveCombatFeel,
+  getSpellFeelProfile,
+  normalizeCombatFeelTuning,
+  type CombatActionProfile
+} from './combatFeel.js';
+import {
   evaluateDiaryProgress,
   getCollectionLogBonus,
   hasDiaryPerk,
@@ -95,8 +105,10 @@ import { findPath, type GridPoint } from './pathfinding.js';
 import {
   createNewPlayer,
   generateId,
+  getDefaultMovementSlots,
   isSpellBoundOnAnyBar,
   isValidActionBarSlot,
+  isValidMovementSlot,
   MAX_ACTION_BARS,
   normalizeActionBars,
   sanitizeName,
@@ -138,6 +150,7 @@ import {
   getBestToolInInventory,
   getCookingBurnChance,
   getEquippedTool,
+  getFishingToolStyle,
   getQuickConsumableSlots,
   HERB_PATCH_TIERS,
   HERBLORE_RECIPES,
@@ -159,6 +172,7 @@ import {
   DEFAULT_CORE_STATS,
   FIRST_JOB_BONUS_SP,
   FIRST_JOB_UNLOCK_LEVEL,
+  getActiveSpellMutatorId,
   getPlayerCoreStats,
   getPlayerJobDisplayName,
   getPlayerJobTier,
@@ -200,14 +214,20 @@ import {
 } from './slayer.js';
 import {
   BASIC_ATTACKS,
+  clampMovementDistanceRatio,
   getDefaultBasicAttackId,
   getEquippedBasicAttack,
+  getEquippedMainSpell,
   getFirstJobSpellsForClass,
   getSpellJobTier,
   getSubClassSpells,
   isBasicAttackUnlockedForPlayer,
+  isPointInSpellHitbox,
+  isSpellBindableToMainAttack,
   isSpellUnlockedForPlayer,
-  SPELLS
+  resolveEffectiveSpellGeometry,
+  SPELLS,
+  type EffectiveSpellGeometry
 } from './spells.js';
 import {
   HOME_TELEPORT_COOLDOWN_MS,
@@ -272,11 +292,13 @@ import {
 import {
   MAX_GEAR_LOADOUTS,
   type ActiveBuff,
+  type ActiveCombatAction,
   type ActiveSkillKind,
   type ChatMessage,
   type ClassId,
   type ClientMessage,
   type CombatEffectEvent,
+  type CombatFeelTuning,
   type CoreStatKey,
   type DailyBountyMetric,
   type DamageSkinId,
@@ -382,6 +404,8 @@ interface ServerMonster extends MonsterState {
   lastMortarAt: number;
   bossPatternIdx: number;
   lastStaggerAt: number;
+  lastStunAt: number;
+  stanceEnteredAt?: number;
   threatTable: Map<string, number>;
   atkScale: number;
   chargeVx: number;
@@ -435,6 +459,7 @@ const INTERRUPT_SPELLS = new Set<string>([
   'beginner_wild_swing',
   'knight_mystic_taunt',
   'knight_aegis_strike',
+  'knight_crushing_breaker',
   'wizard_frost_nova',
   'ranger_piercing_shot',
   'paladin_holy_smite'
@@ -600,6 +625,26 @@ interface ServerWoodcutSession {
   sweetSpotHits: number;
 }
 
+interface PendingBowShot {
+  zoneId: string;
+  fireAt: number;
+  tx: number;
+  ty: number;
+  speed: number;
+  style: ProjectileState['style'];
+  radius: number;
+  maxRange: number;
+  shotCount: number;
+  color: string;
+  powerMultiplier: number;
+  extraCrit: number;
+  pierce: boolean;
+  explodeAoeRadius?: number;
+  explodeColor?: string;
+  onHitShield?: number;
+  targetId: string | null;
+}
+
 interface ServerPlayer {
   state: PlayerState;
   send: SendCallback;
@@ -626,9 +671,12 @@ interface ServerPlayer {
   pendingAttack: boolean;
   pendingAttackExpiresAt: number;
   attackPressedAt: number;
+  pendingBowShot: PendingBowShot | null;
   manualAimActive: boolean;
   manualAimX: number;
   manualAimY: number;
+  comboStep: number;
+  comboExpiresAt: number;
   lastInventoryFullNoticeAt: number;
   lastLockedPortalNoticeAt: number;
   lastMountWarnAt: number;
@@ -650,6 +698,7 @@ interface ServerPlayer {
   lastTickSkillsSig?: string;
   lastTickProgressSig?: string;
   recentDamageHits: DeathRecapHit[];
+  lastContactDamageAt: number;
 }
 
 export const MAX_INVENTORY_SIZE = 32;
@@ -939,7 +988,9 @@ export class GameWorld {
       hitDirX: 0,
       hitDirY: 0,
       hitHeavy: false,
+      hitStutterUntil: 0,
       staggeredUntil: 0,
+      stunnedUntil: 0,
       tauntedById: null,
       tauntUntil: 0,
       lastMoveAt: 0,
@@ -949,6 +1000,7 @@ export class GameWorld {
       lastMortarAt: 0,
       bossPatternIdx: 0,
       lastStaggerAt: 0,
+      lastStunAt: 0,
       threatTable: new Map<string, number>(),
       atkScale,
       chargeVx: 0,
@@ -1223,15 +1275,19 @@ export class GameWorld {
       pendingAttack: false,
       pendingAttackExpiresAt: 0,
       attackPressedAt: 0,
+      pendingBowShot: null,
       manualAimActive: false,
       manualAimX: 0,
       manualAimY: 0,
+      comboStep: 0,
+      comboExpiresAt: 0,
       lastInventoryFullNoticeAt: 0,
       lastLockedPortalNoticeAt: 0,
       lastMountWarnAt: 0,
       lastEmoteAt: 0,
       dirtySave: false,
-      recentDamageHits: []
+      recentDamageHits: [],
+      lastContactDamageAt: 0
     };
     this.players.set(state.id, sp);
 
@@ -1429,7 +1485,7 @@ export class GameWorld {
         this.handleAttackRelease(sp, nowMs);
         return;
       case 'cast_spell':
-        this.handleCastSpell(sp, msg.spellId, nowMs, msg.aimX, msg.aimY);
+        this.handleCastSpell(sp, msg.spellId, nowMs, msg.aimX, msg.aimY, msg.distanceRatio);
         return;
       case 'use_item':
         this.handleUseItem(sp, msg.itemId, nowMs);
@@ -1466,6 +1522,9 @@ export class GameWorld {
         return;
       case 'set_damage_skin':
         this.handleSetDamageSkin(sp, msg.skinId);
+        return;
+      case 'set_combat_feel':
+        this.handleSetCombatFeel(sp, msg.tuning, nowMs);
         return;
       case 'slayer_assign_task':
         this.handleSlayerAssignTask(sp, nowMs);
@@ -1592,6 +1651,9 @@ export class GameWorld {
         return;
       case 'set_active_action_bar':
         this.handleSetActiveActionBar(sp, msg.index);
+        return;
+      case 'set_movement_slots':
+        this.handleSetMovementSlots(sp, msg.movementSlots);
         return;
       case 'set_quick_consumables':
         this.handleSetQuickConsumables(sp, msg.slots, nowMs);
@@ -2253,7 +2315,8 @@ export class GameWorld {
     spellId: string,
     nowMs: number,
     explicitAimX?: number,
-    explicitAimY?: number
+    explicitAimY?: number,
+    rawDistanceRatio?: number
   ): void {
     if (this.blockAttackIfMounted(sp, nowMs)) {
       return;
@@ -2307,7 +2370,8 @@ export class GameWorld {
     const stats = computePlayerStats(sp.state, nowMs);
     const computeSpellCd = (baseMs: number, masteryRank: number, perRankCdr = 0.04): number => {
       const factor = Math.max(0.45, stats.cooldownMultiplier * (1 - masteryRank * perRankCdr));
-      return Math.max(600, Math.round(baseMs * factor));
+      const minCd = spell.isSpammable ? 280 : 600;
+      return Math.max(minCd, Math.round(baseMs * factor));
     };
 
     // Optional fresh 360-degree aim direction from client (e.g. ability drag-and-release aim stick)
@@ -2333,11 +2397,22 @@ export class GameWorld {
       aimY = aimMag >= 0.05 ? sp.state.aimY / aimMag : 0;
     }
 
+    const activeMutatorId = getActiveSpellMutatorId(sp.state, spell.id);
+
     // 1. Knight Shield Block
     if (spell.kind === 'block') {
       const blockRank = getSkillRank(sp.state, 'kn_block_mastery');
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, blockRank, 0.05);
+      this.startCombatAction(
+        sp,
+        zone,
+        getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+        aimX,
+        aimY,
+        nowMs,
+        { spellId: spell.id, mutatorId: activeMutatorId }
+      );
       const duration = (spell.blockDurationMs ?? 1800) + blockRank * 180;
       sp.state.blockUntil = Math.max(sp.state.blockUntil, nowMs + duration);
       const wardBonus = hasMutator(sp.state, 'kn_mut_block_ward') ? 40 : 0;
@@ -2367,8 +2442,13 @@ export class GameWorld {
         fromY: sp.state.y,
         toX: sp.state.x,
         toY: sp.state.y,
+        angle: Math.atan2(aimY, aimX),
         text: hasMutator(sp.state, 'kn_mut_block_riposte') ? 'RIPOSTE GUARD!' : 'GUARD!',
         color: spell.color,
+        sourcePlayerId: sp.state.id,
+        actionKind: 'block',
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
         timestamp: nowMs
       });
       return;
@@ -2379,7 +2459,9 @@ export class GameWorld {
       const blinkRank = getSkillRank(sp.state, 'wz_blink_mastery');
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, blinkRank, 0.06);
-      const maxDist = (spell.dashDistance ?? 3.8) + blinkRank * 0.3;
+      this.cancelCombatActionForMobility(sp);
+      const moveDistanceRatio = clampMovementDistanceRatio(rawDistanceRatio);
+      const maxDist = ((spell.dashDistance ?? 3.8) + blinkRank * 0.3) * moveDistanceRatio;
       const startX = sp.state.x;
       const startY = sp.state.y;
       let bestX = startX;
@@ -2470,10 +2552,14 @@ export class GameWorld {
           : 0;
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, rollRank, isRangerRoll ? 0.07 : 0.08);
+      this.cancelCombatActionForMobility(sp);
       const startX = sp.state.x;
       const startY = sp.state.y;
-      const dist = (spell.dashDistance ?? 3.2) + rollRank * (isRangerRoll ? 0.3 : 0.25);
-      const dashDurationMs = isRangerRoll ? 240 : 210;
+      const moveDistanceRatio = clampMovementDistanceRatio(rawDistanceRatio);
+      const fullDist = (spell.dashDistance ?? 3.2) + rollRank * (isRangerRoll ? 0.3 : 0.25);
+      const dist = fullDist * moveDistanceRatio;
+      const baseDashDurationMs = isRangerRoll ? 240 : 210;
+      const dashDurationMs = Math.round(baseDashDurationMs * (0.55 + 0.45 * moveDistanceRatio));
       sp.dashVx = aimX;
       sp.dashVy = aimY;
       sp.dashSpeed = dist / (dashDurationMs / 1000);
@@ -2489,8 +2575,8 @@ export class GameWorld {
         kind: 'dodge',
         fromX: startX,
         fromY: startY,
-        toX: startX + aimX * 1.4,
-        toY: startY + aimY * 1.4,
+        toX: startX + aimX * Math.min(1.4, dist),
+        toY: startY + aimY * Math.min(1.4, dist),
         text: isRangerRoll ? 'ROLL!' : 'STEP!',
         color: spell.color,
         timestamp: nowMs
@@ -2574,6 +2660,32 @@ export class GameWorld {
 
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, uRank, um?.cdPerRank ?? 0.05);
+      const utilAction = this.startCombatAction(
+        sp,
+        zone,
+        getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+        aimX,
+        aimY,
+        nowMs,
+        { spellId: spell.id, mutatorId: activeMutatorId }
+      );
+      if (spell.id === 'ranger_shadowstep') {
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          radius: 1.4,
+          text: 'FOCUS!',
+          color: spell.color,
+          sourcePlayerId: sp.state.id,
+          actionKind: utilAction?.kind ?? 'focus',
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
+          timestamp: nowMs
+        });
+      }
 
       if (spell.cleansesDebuffs) {
         const beforeCount = sp.state.buffs.length;
@@ -2606,6 +2718,10 @@ export class GameWorld {
           value: heal,
           text: `+${heal} HP`,
           color: spell.color,
+          sourcePlayerId: sp.state.id,
+          actionKind: utilAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
         // Knight Sanctuary Mend (Beacon) & Paladin Purify heal nearby party allies
@@ -2654,15 +2770,27 @@ export class GameWorld {
           (baseWard + stats.defense * 1.1 + stats.magicPower * 0.5) * (1 + stats.shieldPowerPct)
         );
         sp.state.shieldHp = Math.max(sp.state.shieldHp, shield);
+        const wardEffectRadius =
+          spell.id === 'paladin_aegis_consecration'
+            ? hasMutator(sp.state, 'pld_mut_purify_radiance')
+              ? 2.65
+              : 2.15
+            : spell.id === 'knight_sanctuary_mend'
+              ? 1.75
+              : 1.15;
         this.emitEffect(zone.id, {
           kind: 'aoe',
           fromX: sp.state.x,
           fromY: sp.state.y,
           toX: sp.state.x,
           toY: sp.state.y,
-          radius: 1,
+          radius: wardEffectRadius,
           text: `Ward +${shield}`,
           color: spell.color,
+          sourcePlayerId: sp.state.id,
+          actionKind: utilAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
         if (spell.id === 'paladin_aegis_consecration' && hasMutator(sp.state, 'pld_mut_purify_radiance')) {
@@ -2686,6 +2814,21 @@ export class GameWorld {
             }
           }
         }
+      } else if (spell.id === 'knight_sanctuary_mend') {
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: sp.state.x,
+          toY: sp.state.y,
+          radius: hasMutator(sp.state, 'kn_mut_mend_beacon') ? 3.25 : 1.55,
+          color: spell.color,
+          sourcePlayerId: sp.state.id,
+          actionKind: utilAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
+          timestamp: nowMs
+        });
       }
 
       // Legendary Aspect: Sanctuary Aegis (Healing or shielding abilities restore 10% extra Max HP to nearby party allies)
@@ -2725,6 +2868,10 @@ export class GameWorld {
           radius: rebukeRadius,
           text: 'HOLY REBUKE!',
           color: '#fef08a',
+          sourcePlayerId: sp.state.id,
+          actionKind: utilAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
         for (const mon of zone.monsters.values()) {
@@ -2765,6 +2912,10 @@ export class GameWorld {
           radius: burstRadius,
           text: 'RUNIC PULSE!',
           color: '#73b3ff',
+          sourcePlayerId: sp.state.id,
+          actionKind: utilAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
         for (const mon of zone.monsters.values()) {
@@ -2818,6 +2969,15 @@ export class GameWorld {
 
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, sRank, 0.06);
+      const selfAction = this.startCombatAction(
+        sp,
+        zone,
+        getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+        aimX,
+        aimY,
+        nowMs,
+        { spellId: spell.id, mutatorId: activeMutatorId }
+      );
 
       let extraShield = 0;
       let extraHeal = 0;
@@ -2884,9 +3044,13 @@ export class GameWorld {
         fromY: sp.state.y,
         toX: sp.state.x,
         toY: sp.state.y,
-        radius: 1.4,
+        radius: spell.id === 'berserker_bloodlust' ? 2.15 : 1.5,
         text: `${spell.name.toUpperCase()}!`,
         color: spell.color,
+        sourcePlayerId: sp.state.id,
+        actionKind: selfAction?.kind,
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
         timestamp: nowMs
       });
 
@@ -2922,6 +3086,15 @@ export class GameWorld {
 
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, pRank, pm?.cdPerRank ?? 0.06);
+      const partyAction = this.startCombatAction(
+        sp,
+        zone,
+        getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+        aimX,
+        aimY,
+        nowMs,
+        { spellId: spell.id, mutatorId: activeMutatorId }
+      );
 
       const spec = { ...spell.buffSpec };
       if (spell.id === 'knight_war_cry' && hasMutator(sp.state, 'kn_mut_warcry_valor')) {
@@ -2979,9 +3152,13 @@ export class GameWorld {
           fromY: ally.state.y,
           toX: ally.state.x,
           toY: ally.state.y,
-          radius: 1.35,
+          radius: ally.state.id === sp.state.id && spell.id === 'knight_war_cry' ? 2.35 : 1.4,
           text: `${spell.name.toUpperCase()}!`,
           color: spell.color,
+          sourcePlayerId: ally.state.id === sp.state.id ? sp.state.id : undefined,
+          actionKind: ally.state.id === sp.state.id ? partyAction?.kind : undefined,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
         if (ally.state.id !== sp.state.id) {
@@ -3016,6 +3193,15 @@ export class GameWorld {
 
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, aRank, am?.cdPerRank ?? 0.06);
+      const auraAction = this.startCombatAction(
+        sp,
+        zone,
+        getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+        aimX,
+        aimY,
+        nowMs,
+        { spellId: spell.id, mutatorId: activeMutatorId }
+      );
 
       let extraRadius = 0;
       let extraShield = 0;
@@ -3063,6 +3249,7 @@ export class GameWorld {
         y: sp.state.y,
         radius: auraRadius,
         color: spell.color,
+        mutatorId: activeMutatorId,
         createdAt: nowMs,
         expiresAt: nowMs + auraDurationMs,
         buffSpec: spell.buffSpec
@@ -3076,6 +3263,10 @@ export class GameWorld {
         radius: auraRadius,
         text: `${spell.name.toUpperCase()}!`,
         color: spell.color,
+        sourcePlayerId: sp.state.id,
+        actionKind: auraAction?.kind,
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
         timestamp: nowMs
       });
       if (pulseDmgMult > 0) {
@@ -3101,6 +3292,15 @@ export class GameWorld {
       const hasVengeful = hasMutator(sp.state, 'kn_mut_taunt_shock');
       sp.state.mp -= spell.mpCost;
       sp.state.spellCooldowns[spellId] = nowMs + computeSpellCd(spell.cooldownMs, tauntRank, 0.08);
+      const tauntAction = this.startCombatAction(
+        sp,
+        zone,
+        getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+        aimX,
+        aimY,
+        nowMs,
+        { spellId: spell.id, mutatorId: activeMutatorId }
+      );
       if (spell.shieldAmount) {
         const tauntShield = Math.round(
           (spell.shieldAmount * (1 + tauntRank * 0.18) + (hasBulwark ? 40 : 0) + sp.state.level * 6) *
@@ -3119,9 +3319,14 @@ export class GameWorld {
         fromY: sp.state.y,
         toX: sp.state.x,
         toY: sp.state.y,
+        angle: Math.atan2(aimY, aimX),
         radius: tauntRadius,
         text: 'PROVOKE!',
         color: spell.color,
+        sourcePlayerId: sp.state.id,
+        actionKind: tauntAction?.kind,
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
         timestamp: nowMs
       });
       let pulledCount = 0;
@@ -3139,6 +3344,9 @@ export class GameWorld {
             toY: mon.y - 0.35,
             text: 'TAUNTED!',
             color: '#fbbf24',
+            sourcePlayerId: sp.state.id,
+            spellId: spell.id,
+            mutatorId: activeMutatorId,
             timestamp: nowMs
           });
           this.applyDamageToMonster(sp, zone, mon, tauntDmgMult, spell.critBonus ?? 0, spell.color, nowMs, false, true, false, spell.id);
@@ -3205,6 +3413,15 @@ export class GameWorld {
     sp.state.attackAnimUntil = nowMs + 280;
     sp.state.attackDirX = aimX;
     sp.state.attackDirY = aimY;
+    const spellAction = this.startCombatAction(
+      sp,
+      zone,
+      getSpellFeelProfile(spell.id, sp.state, getEffectiveCombatFeel(sp.state)),
+      aimX,
+      aimY,
+      nowMs,
+      { spellId: spell.id, mutatorId: activeMutatorId }
+    );
     if (spell.shieldAmount) {
       const baseShield = spell.shieldAmount * (1 + masteryRank * 0.14);
       sp.state.shieldHp = Math.max(sp.state.shieldHp, Math.round(baseShield * (1 + stats.shieldPowerPct)));
@@ -3212,7 +3429,8 @@ export class GameWorld {
     this.grantPrimarySkillXp(sp, zone, 2, nowMs);
 
     if (spell.kind === 'skillshot' || spell.kind === 'damage') {
-      let speed = spell.projectileSpeed ?? 13.5;
+      const weightyProjMult = getEffectiveCombatFeel(sp.state).mode === 'weighty' ? 0.82 : 1;
+      let speed = (spell.projectileSpeed ?? 13.5) * weightyProjMult;
       let maxRange = Math.max(2.5, spell.range);
       let pierce = Boolean(spell.pierce);
       let explodeAoeRadius =
@@ -3224,6 +3442,7 @@ export class GameWorld {
       let burstOnHitColor: string | undefined;
       let burstOnHitMultiplier: number | undefined;
       let color = spell.color;
+      let projRadius = spell.projectileRadius ?? 0.5;
 
       if (spell.id === 'beginner_pebble_toss') {
         if (hasMutator(sp.state, 'bg_mut_pebble_skip')) {
@@ -3239,10 +3458,22 @@ export class GameWorld {
         if (hasMutator(sp.state, 'kn_mut_wave_pierce')) {
           pierce = true;
           maxRange += 1.6;
+          projRadius = Math.max(projRadius, 0.72);
+          color = '#fde68a';
         }
         if (hasMutator(sp.state, 'kn_mut_wave_nova')) {
           explodeAoeRadius = 2.0 + stats.aoeRadiusBonus;
           explodeColor = '#ffcf66';
+          color = '#fb923c';
+        }
+      } else if (spell.id === 'berserker_crimson_rend') {
+        if (hasMutator(sp.state, 'bsk_mut_rend_artery')) {
+          projRadius = Math.max(projRadius, 0.78);
+          color = '#ff2442';
+        }
+        if (hasMutator(sp.state, 'bsk_mut_rend_siphon')) {
+          projRadius = Math.max(projRadius, 0.74);
+          color = '#e11d74';
         }
       } else if (spell.id === 'wizard_arcane_bolt') {
         if (hasMutator(sp.state, 'wz_mut_bolt_inferno')) {
@@ -3261,9 +3492,11 @@ export class GameWorld {
               y: sp.state.y + aimY * 0.35 + perpY * offset,
               vx: aimX * speed,
               vy: aimY * speed,
-              radius: spell.projectileRadius ?? 0.5,
+              radius: projRadius,
               style: spell.projectileStyle ?? 'bolt',
               color,
+              spellId: spell.id,
+              mutatorId: activeMutatorId,
               maxRange,
               powerMultiplier: effectivePower * 0.72,
               extraCrit: effectiveExtraCrit,
@@ -3323,9 +3556,11 @@ export class GameWorld {
         y: sp.state.y + aimY * 0.35,
         vx: aimX * speed,
         vy: aimY * speed,
-        radius: spell.projectileRadius ?? 0.5,
+        radius: projRadius,
         style: spell.projectileStyle ?? 'bolt',
         color,
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
         maxRange,
         powerMultiplier: effectivePower,
         extraCrit: effectiveExtraCrit,
@@ -3338,16 +3573,20 @@ export class GameWorld {
         burstOnHitColor,
         burstOnHitMultiplier
       });
-      if (spell.projectileStyle === 'wave') {
+      if (spell.projectileStyle === 'wave' || spell.projectileStyle === 'rend_rift') {
         this.emitEffect(zone.id, {
           kind: 'slash',
           fromX: sp.state.x,
           fromY: sp.state.y,
-          toX: sp.state.x + aimX * 1.4,
-          toY: sp.state.y + aimY * 1.4,
+          toX: sp.state.x + aimX * (spell.projectileStyle === 'rend_rift' ? 1.85 : 1.45),
+          toY: sp.state.y + aimY * (spell.projectileStyle === 'rend_rift' ? 1.85 : 1.45),
           angle: Math.atan2(aimY, aimX),
-          radius: 1.5,
+          radius: spell.projectileStyle === 'rend_rift' ? 2.05 : 1.55,
           color,
+          sourcePlayerId: sp.state.id,
+          actionKind: spellAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           timestamp: nowMs
         });
       }
@@ -3381,7 +3620,8 @@ export class GameWorld {
       }
       const spreadRad = (spreadDeg * Math.PI) / 180;
       const baseAngle = Math.atan2(aimY, aimX);
-      const speed = spell.projectileSpeed ?? 14;
+      const weightyProjMult = getEffectiveCombatFeel(sp.state).mode === 'weighty' ? 0.82 : 1;
+      const speed = (spell.projectileSpeed ?? 14) * weightyProjMult;
       for (let i = 0; i < count; i++) {
         const frac = count === 1 ? 0 : i / (count - 1) - 0.5;
         const ang = baseAngle + frac * spreadRad;
@@ -3397,6 +3637,8 @@ export class GameWorld {
           radius: spell.projectileRadius ?? 0.42,
           style: spell.projectileStyle ?? 'arrow',
           color: spell.color,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
           maxRange: Math.max(3, spell.range),
           powerMultiplier: effectivePower,
           extraCrit: effectiveExtraCrit,
@@ -3409,19 +3651,20 @@ export class GameWorld {
     }
 
     if (spell.kind === 'aimed_aoe' || spell.kind === 'aoe') {
-      const isWhirl =
-        (spell.id === 'knight_radiant_cleave' && hasMutator(sp.state, 'kn_mut_cleave_whirl')) ||
-        (spell.id === 'beginner_wild_swing' && hasMutator(sp.state, 'bg_mut_bash_wide'));
       const isBloodletter = spell.id === 'knight_radiant_cleave' && hasMutator(sp.state, 'kn_mut_cleave_leech');
       const isBloodReaver = spell.id === 'berserker_whirlwind' && hasMutator(sp.state, 'bsk_mut_whirl_reave');
-      let extraRadius = isWhirl ? 0.7 : 0;
+      const isVortex = spell.id === 'berserker_whirlwind' && hasMutator(sp.state, 'bsk_mut_whirl_vortex');
+      const geom = resolveEffectiveSpellGeometry(spell, sp.state, stats.aoeRadiusBonus);
 
       if (spell.id === 'beginner_wild_swing' && hasMutator(sp.state, 'bg_mut_bash_crushing')) {
         effectiveExtraCrit += 25;
         effectivePower *= 1.22;
+      } else if (spell.id === 'knight_aegis_strike') {
+        if (hasMutator(sp.state, 'kn_mut_wave_pierce')) {
+          effectiveExtraCrit += 12;
+        }
       } else if (spell.id === 'wizard_starfall') {
         if (hasMutator(sp.state, 'wz_mut_starfall_shower')) {
-          extraRadius += 0.7;
           effectiveExtraCrit += 18;
         }
         if (hasMutator(sp.state, 'wz_mut_starfall_nova')) {
@@ -3430,19 +3673,16 @@ export class GameWorld {
         }
       } else if (spell.id === 'paladin_holy_smite') {
         if (hasMutator(sp.state, 'pld_mut_smite_pillar')) {
-          extraRadius += 0.8;
           effectiveExtraCrit += 18;
         }
         if (hasMutator(sp.state, 'pld_mut_smite_grace')) {
           const graceWard = Math.round(60 * (1 + stats.shieldPowerPct));
           sp.state.shieldHp = Math.max(sp.state.shieldHp, graceWard);
         }
-      } else if (spell.id === 'berserker_whirlwind' && hasMutator(sp.state, 'bsk_mut_whirl_vortex')) {
-        extraRadius += 0.9;
+      } else if (isVortex) {
         effectiveExtraCrit += 20;
       } else if (spell.id === 'pyro_inferno_meteor') {
         if (hasMutator(sp.state, 'pyro_mut_meteor_cataclysm')) {
-          extraRadius += 0.9;
           effectiveExtraCrit += 15;
         }
         if (hasMutator(sp.state, 'pyro_mut_meteor_refund')) {
@@ -3451,7 +3691,6 @@ export class GameWorld {
         }
       } else if (spell.id === 'pyro_cinder_nova') {
         if (hasMutator(sp.state, 'pyro_mut_nova_sunburst')) {
-          extraRadius += 1.0;
           effectiveExtraCrit += 20;
         }
         if (hasMutator(sp.state, 'pyro_mut_nova_wildfire')) {
@@ -3465,7 +3704,6 @@ export class GameWorld {
         }
       } else if (spell.id === 'cryo_glacial_blizzard') {
         if (hasMutator(sp.state, 'cryo_mut_blizzard_whiteout')) {
-          extraRadius += 0.9;
           effectiveExtraCrit += 18;
         }
         if (hasMutator(sp.state, 'cryo_mut_blizzard_chill')) {
@@ -3475,7 +3713,6 @@ export class GameWorld {
         }
       } else if (spell.id === 'warden_eclipse_snare') {
         if (hasMutator(sp.state, 'wrd_mut_snare_bloom')) {
-          extraRadius += 1.0;
           const bloomHeal = Math.round(40 * (1 + stats.healPowerPct));
           sp.state.hp = Math.min(sp.state.maxHp, sp.state.hp + bloomHeal);
         }
@@ -3487,23 +3724,42 @@ export class GameWorld {
         }
       }
 
-      const castDist = isWhirl ? 0 : spell.range <= 2.6 ? 1.1 : Math.min(3.5, spell.range);
-      const centerX = sp.state.x + aimX * castDist;
-      const centerY = sp.state.y + aimY * castDist;
-      const aoeRadius = spell.aoeRadius + extraRadius + stats.aoeRadiusBonus;
+      const aimAngle = Math.atan2(aimY, aimX);
+      const centerX = sp.state.x + aimX * geom.castDist;
+      const centerY = sp.state.y + aimY * geom.castDist;
+      const endX = geom.shape === 'line' ? sp.state.x + aimX * geom.reach : centerX;
+      const endY = geom.shape === 'line' ? sp.state.y + aimY * geom.reach : centerY;
+      const aoeRadius = geom.reach;
       if (isBloodletter) {
         effectiveExtraCrit += 20;
       }
-      if (spell.range <= 2.6) {
+
+      const emitsSlash =
+        geom.shape === 'cone' ||
+        geom.shape === 'wedge' ||
+        geom.shape === 'line' ||
+        spell.id === 'berserker_whirlwind' ||
+        spell.id === 'knight_radiant_cleave' ||
+        spell.id === 'beginner_wild_swing';
+      if (emitsSlash) {
         this.emitEffect(zone.id, {
           kind: 'slash',
           fromX: sp.state.x,
           fromY: sp.state.y,
-          toX: centerX,
-          toY: centerY,
-          angle: Math.atan2(aimY, aimX),
+          toX: endX,
+          toY: endY,
+          angle: aimAngle,
           radius: aoeRadius,
-          color: spell.color,
+          color: geom.color,
+          sourcePlayerId: sp.state.id,
+          actionKind: spellAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
+          hitShape: geom.shape,
+          coneAngleDeg: geom.shape === 'cone' || geom.shape === 'wedge' ? geom.coneAngleDeg : undefined,
+          lineLength: geom.shape === 'line' ? geom.reach : undefined,
+          lineWidth: geom.shape === 'line' ? geom.lineWidth : undefined,
+          crossArmWidth: geom.shape === 'cross' ? geom.crossArmWidth : undefined,
           timestamp: nowMs
         });
       }
@@ -3511,37 +3767,123 @@ export class GameWorld {
         kind: 'aoe',
         fromX: sp.state.x,
         fromY: sp.state.y,
-        toX: centerX,
-        toY: centerY,
+        toX: endX,
+        toY: endY,
+        angle: aimAngle,
         radius: aoeRadius,
-        color: spell.color,
+        color: geom.color,
+        sourcePlayerId: sp.state.id,
+        actionKind: spellAction?.kind,
+        spellId: spell.id,
+        mutatorId: activeMutatorId,
+        hitShape: geom.shape,
+        coneAngleDeg: geom.shape === 'cone' || geom.shape === 'wedge' ? geom.coneAngleDeg : undefined,
+        lineLength: geom.shape === 'line' ? geom.reach : undefined,
+        lineWidth: geom.shape === 'line' ? geom.lineWidth : undefined,
+        crossArmWidth: geom.shape === 'cross' ? geom.crossArmWidth : undefined,
+        text: spellAction?.kind === 'bonk' && spell.id === 'beginner_wild_swing' ? 'BONK!' : undefined,
         timestamp: nowMs
       });
+
       let totalLeechDmg = 0;
+      let furthestBeamAlong = -1;
+      let solarTipX = endX;
+      let solarTipY = endY;
+
       for (const mon of zone.monsters.values()) {
         if (mon.hp <= 0) continue;
-        if (Math.hypot(mon.x - centerX, mon.y - centerY) <= aoeRadius + (mon.isBoss ? 0.5 : 0.25)) {
+        const targetPad = mon.isBoss ? 0.5 : 0.25;
+        if (isPointInSpellHitbox(mon.x, mon.y, sp.state.x, sp.state.y, aimX, aimY, geom, targetPad)) {
+          if (geom.shape === 'line') {
+            const along = (mon.x - sp.state.x) * aimX + (mon.y - sp.state.y) * aimY;
+            if (along > furthestBeamAlong) {
+              furthestBeamAlong = along;
+              solarTipX = mon.x;
+              solarTipY = mon.y;
+            }
+          }
           totalLeechDmg += this.applyDamageToMonster(
             sp,
             zone,
             mon,
             effectivePower,
             effectiveExtraCrit,
-            spell.color,
+            geom.color,
             nowMs,
             false,
             true,
             false,
             spell.id
           );
+          // Berserker Whirlwind Vortex mutator: physically pulls nearby non-boss foes inward!
+          if (
+            isVortex &&
+            mon.hp > 0 &&
+            !mon.isBoss &&
+            !mon.isWorldBoss &&
+            !mon.isTrainingDummy
+          ) {
+            const dxIn = sp.state.x - mon.x;
+            const dyIn = sp.state.y - mon.y;
+            const dIn = Math.hypot(dxIn, dyIn);
+            if (dIn > 1.05) {
+              const pullStep = Math.min(0.85, dIn - 0.85);
+              const pulled = moveContinuous(zone.map, mon.x, mon.y, dxIn / dIn, dyIn / dIn, 1, pullStep);
+              mon.x = pulled.x;
+              mon.y = pulled.y;
+              mon.movePath.length = 0;
+            }
+          }
         }
       }
+
+      // Aegis Strike Solar mutator: detonates a golden diamond starburst at the furthest hit (or beam tip)!
+      if (spell.id === 'knight_aegis_strike' && geom.tipExplosionRadius) {
+        const tipR = geom.tipExplosionRadius;
+        this.emitEffect(zone.id, {
+          kind: 'aoe',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: solarTipX,
+          toY: solarTipY,
+          angle: aimAngle,
+          radius: tipR,
+          color: '#ffcf66',
+          sourcePlayerId: sp.state.id,
+          actionKind: spellAction?.kind,
+          spellId: spell.id,
+          mutatorId: activeMutatorId,
+          hitShape: 'circle',
+          timestamp: nowMs
+        });
+        for (const mon of zone.monsters.values()) {
+          if (mon.hp <= 0) continue;
+          if (Math.hypot(mon.x - solarTipX, mon.y - solarTipY) <= tipR + (mon.isBoss ? 0.5 : 0.25)) {
+            this.applyDamageToMonster(
+              sp,
+              zone,
+              mon,
+              effectivePower * 0.55,
+              effectiveExtraCrit,
+              '#ffcf66',
+              nowMs,
+              false,
+              true,
+              false,
+              spell.id
+            );
+          }
+        }
+      }
+
       totalLeechDmg += this.tryApplyDuelAoeHit(
         sp,
         zone,
-        centerX,
-        centerY,
-        aoeRadius,
+        sp.state.x,
+        sp.state.y,
+        aimX,
+        aimY,
+        geom,
         effectivePower,
         effectiveExtraCrit,
         nowMs
@@ -4152,24 +4494,155 @@ export class GameWorld {
       }
     }
 
-    // Big-Crit Stagger: heavy critical hits visibly stagger the enemy and delay its next attack!
+    // Knight Melee Hit-Check: sword & melee strikes briefly stop and push regular enemies back slightly
+    // so skilled Knights who nail timing & spacing can keep foes at bay at blade's edge!
+    const spellKind = sourceSpellId ? SPELLS[sourceSpellId]?.kind : undefined;
+    const isKnightMeleeHit =
+      sp.state.classId === 'knight' &&
+      !isFallbackRanged &&
+      (sourceSpellId
+        ? sourceSpellId === 'knight_lance_flurry' ||
+          sourceSpellId === 'knight_crushing_breaker' ||
+          (spellKind !== 'skillshot' && spellKind !== 'fan_shot' && spellKind !== 'aimed_aoe' && spellKind !== 'aoe')
+        : getEquippedBasicAttack(sp.state).mode === 'melee');
+    let appliedPushDist = 0;
+    if (
+      isKnightMeleeHit &&
+      roll.damage > 0 &&
+      mon.hp > 0 &&
+      !mon.isTrainingDummy &&
+      !mon.isBoss &&
+      !mon.isWorldBoss &&
+      mon.chargeState !== 'charging'
+    ) {
+      const actionKind = sp.state.combatAction?.kind;
+      const isBonk = actionKind === 'bonk' || actionKind === 'crushing_breaker';
+      const isHeavyMelee =
+        isBonk ||
+        actionKind === 'poke' ||
+        actionKind === 'paladin_shield_bash' ||
+        actionKind === 'paladin_sun_chop' ||
+        actionKind === 'zerk_heavy_chop' ||
+        actionKind === 'cleave' ||
+        actionKind === 'bash' ||
+        sourceSpellId === 'knight_crushing_breaker' ||
+        sourceSpellId === 'knight_radiant_cleave' ||
+        sourceSpellId === 'knight_aegis_strike' ||
+        sourceSpellId === 'beginner_wild_swing';
+      const resist = mon.isSuperior ? 0.58 : mon.isElite ? 0.68 : 1;
+      const pushDist = (isBonk ? 0.56 : isHeavyMelee ? 0.46 : 0.30) * resist;
+      const stutterMs = Math.round((isBonk ? 420 : isHeavyMelee ? 360 : 280) * resist);
+      const pushed = moveContinuous(
+        zone.map,
+        mon.x,
+        mon.y,
+        mon.hitDirX ?? 0,
+        mon.hitDirY ?? 0,
+        1,
+        pushDist
+      );
+      mon.x = pushed.x;
+      mon.y = pushed.y;
+      mon.movePath.length = 0;
+      mon.hitStutterUntil = Math.max(mon.hitStutterUntil ?? 0, nowMs + stutterMs);
+      appliedPushDist = pushDist;
+    }
+
+    // High-Damage Crit STUN! & Big-Crit Stagger:
+    // - High-damage crits attach a full STUN! (halts movement & attacks, shoves back, interrupts windups & non-boss charges!)
+    // - Standard big crits trigger STAGGER! (halts movement briefly & delays next attack)
     if (roll.isCrit && mon.hp > 0 && !mon.isTrainingDummy) {
-      const tpl = MONSTER_TEMPLATES[mon.templateId];
       const staggerIcd = mon.isBoss ? 3500 : 1400;
+      const stunIcd = mon.isBoss ? 5500 : 2400;
       const bigCritThreshold = mon.isBoss
         ? Math.max(24, Math.round(mon.maxHp * 0.05))
         : Math.max(12, Math.min(26, Math.round(mon.maxHp * 0.08)));
-      if (roll.damage >= bigCritThreshold && nowMs - mon.lastStaggerAt >= staggerIcd) {
+      const heavyCritStunThreshold = mon.isBoss
+        ? Math.max(100, Math.round(mon.maxHp * 0.09))
+        : Math.max(30, Math.round(mon.maxHp * 0.15));
+      const hasteFactor = mon.affixes?.includes('haste') ? 0.68 : 1;
+      const effAtkCooldown = Math.max(450, Math.round((tpl?.attackCooldownMs ?? 1500) * hasteFactor));
+
+      if (!mon.isWorldBoss && roll.damage >= heavyCritStunThreshold && nowMs - mon.lastStunAt >= stunIcd) {
+        const stunMs = mon.isBoss ? 650 : mon.isSuperior || mon.isElite ? 950 : 1250;
+        mon.lastStunAt = nowMs;
+        mon.lastStaggerAt = nowMs;
+        mon.stunnedUntil = Math.max(mon.stunnedUntil ?? 0, nowMs + stunMs);
+        mon.staggeredUntil = Math.max(mon.staggeredUntil ?? 0, nowMs + stunMs);
+        mon.hitStutterUntil = Math.max(mon.hitStutterUntil ?? 0, nowMs + stunMs);
+        mon.hitHeavy = true;
+        mon.hitAnimUntil = nowMs + 420;
+        mon.lastAttackAt = Math.max(mon.lastAttackAt, nowMs - Math.max(0, effAtkCooldown - stunMs));
+        mon.movePath.length = 0;
+
+        // Top up knockback shove on non-boss enemies so heavy crit stuns send them reeling back!
+        if (!mon.isBoss) {
+          const resist = mon.isSuperior ? 0.58 : mon.isElite ? 0.68 : 1;
+          const targetPush = 0.55 * resist;
+          const extraPush = Math.max(0, targetPush - appliedPushDist);
+          if (extraPush > 0.02) {
+            const pushed = moveContinuous(
+              zone.map,
+              mon.x,
+              mon.y,
+              mon.hitDirX ?? 0,
+              mon.hitDirY ?? 0,
+              1,
+              extraPush
+            );
+            mon.x = pushed.x;
+            mon.y = pushed.y;
+          }
+        }
+
+        // Interrupt melee windups & charges cleanly when stunned!
+        if (mon.meleeWindupUntil) {
+          mon.meleeWindupStartedAt = undefined;
+          mon.meleeWindupUntil = undefined;
+          mon.meleeTargetX = undefined;
+          mon.meleeTargetY = undefined;
+        }
+        if (mon.chargeState === 'windup' || (!mon.isBoss && mon.chargeState === 'charging')) {
+          mon.chargeState = null;
+          mon.chargeStartX = undefined;
+          mon.chargeStartY = undefined;
+          mon.chargeEndX = undefined;
+          mon.chargeEndY = undefined;
+          mon.chargeStartedAt = undefined;
+          mon.chargeWindupUntil = undefined;
+          mon.chargeVx = 0;
+          mon.chargeVy = 0;
+          mon.chargeHitIds.clear();
+        }
+        if (mon.telegraph) {
+          mon.telegraph.triggersAt += 450;
+        }
+        this.emitEffect(zone.id, {
+          kind: 'warning',
+          fromX: sp.state.x,
+          fromY: sp.state.y,
+          toX: mon.x,
+          toY: mon.y - 0.5,
+          text: 'STUNNED!',
+          color: '#fde047',
+          timestamp: nowMs
+        });
+      } else if (roll.damage >= bigCritThreshold && nowMs - mon.lastStaggerAt >= staggerIcd) {
         const delayMs = mon.isBoss ? 500 : 850;
         mon.lastStaggerAt = nowMs;
-        mon.staggeredUntil = nowMs + delayMs;
+        mon.staggeredUntil = Math.max(mon.staggeredUntil ?? 0, nowMs + delayMs);
+        mon.hitStutterUntil = Math.max(mon.hitStutterUntil ?? 0, nowMs + Math.round(delayMs * 0.65));
         mon.hitHeavy = true;
         mon.hitAnimUntil = nowMs + 380;
-        const hasteFactor = mon.affixes?.includes('haste') ? 0.68 : 1;
-        const effAtkCooldown = Math.max(450, Math.round((tpl?.attackCooldownMs ?? 1500) * hasteFactor));
         mon.lastAttackAt = Math.max(mon.lastAttackAt, nowMs - Math.max(0, effAtkCooldown - delayMs));
         if (mon.chargeState === 'windup' && mon.chargeWindupUntil && !mon.isWorldBoss) {
           mon.chargeWindupUntil += 380;
+        }
+        if (mon.meleeWindupUntil && !mon.isWorldBoss) {
+          mon.meleeWindupStartedAt = undefined;
+          mon.meleeWindupUntil = undefined;
+          mon.meleeTargetX = undefined;
+          mon.meleeTargetY = undefined;
         }
         if (mon.telegraph && !mon.isWorldBoss) {
           mon.telegraph.triggersAt += 350;
@@ -4340,13 +4813,22 @@ export class GameWorld {
     mon.chargeEndY = undefined;
     mon.chargeStartedAt = undefined;
     mon.chargeWindupUntil = undefined;
+    mon.meleeWindupStartedAt = undefined;
+    mon.meleeWindupUntil = undefined;
+    mon.meleeTargetX = undefined;
+    mon.meleeTargetY = undefined;
+    mon.recoverUntil = undefined;
+    mon.combatStance = 'idle';
+    mon.stanceEnteredAt = undefined;
     mon.chargeVx = 0;
     mon.chargeVy = 0;
     mon.chargeEndAt = 0;
     mon.chargeHitIds.clear();
     mon.hitAnimUntil = 0;
     mon.hitHeavy = false;
+    mon.hitStutterUntil = 0;
     mon.staggeredUntil = 0;
+    mon.stunnedUntil = 0;
     mon.tauntedById = null;
     mon.tauntUntil = 0;
     mon.threatTable.clear();
@@ -4480,6 +4962,15 @@ export class GameWorld {
     mon.chargeEndY = undefined;
     mon.chargeStartedAt = undefined;
     mon.chargeWindupUntil = undefined;
+    mon.meleeWindupStartedAt = undefined;
+    mon.meleeWindupUntil = undefined;
+    mon.meleeTargetX = undefined;
+    mon.meleeTargetY = undefined;
+    mon.recoverUntil = undefined;
+    mon.combatStance = 'idle';
+    mon.stanceEnteredAt = undefined;
+    mon.hitStutterUntil = 0;
+    mon.stunnedUntil = 0;
     mon.chargeVx = 0;
     mon.chargeVy = 0;
     mon.chargeEndAt = 0;
@@ -5624,6 +6115,10 @@ export class GameWorld {
     bars[1] = [bar2Candidates[0] ?? '', bar2Candidates[1] ?? '', bar2Candidates[2] ?? ''];
     sp.state.actionBars = bars;
     sp.state.activeActionBar = 0;
+    const prevMove = sp.state.movementSlots;
+    if (!prevMove || (!prevMove[1] && (!prevMove[0] || prevMove[0] === 'beginner_nimble_step'))) {
+      sp.state.movementSlots = getDefaultMovementSlots(cls.id, sp.state.level, sp.state.subClass, 1);
+    }
     syncEquippedFromActiveBar(sp.state);
 
     this.recomputeVitals(sp.state, nowMs);
@@ -6417,6 +6912,67 @@ export class GameWorld {
       text: `Damage Skin set to ${skin.name}!`,
       tone: 'success'
     });
+  }
+
+  private handleSetCombatFeel(
+    sp: ServerPlayer,
+    tuning: Partial<CombatFeelTuning>,
+    nowMs: number
+  ): void {
+    const current = getEffectiveCombatFeel(sp.state);
+    const next = normalizeCombatFeelTuning(tuning, current);
+    sp.state.combatFeel = next;
+    if (next.mode === 'classic') {
+      sp.state.combatAction = null;
+      sp.pendingBowShot = null;
+    }
+    this.sendZoneSnapshotToPlayer(sp, nowMs);
+  }
+
+  private startCombatAction(
+    sp: ServerPlayer,
+    zone: ZoneRuntime,
+    profile: CombatActionProfile | null,
+    dirX: number,
+    dirY: number,
+    nowMs: number,
+    extra?: { comboStep?: number; spellId?: string; mutatorId?: string }
+  ): ActiveCombatAction | null {
+    if (!profile) return null;
+    const resolvedExtra =
+      extra?.spellId && extra.mutatorId === undefined
+        ? { ...extra, mutatorId: getActiveSpellMutatorId(sp.state, extra.spellId) }
+        : extra;
+    const action = buildActiveCombatAction(profile, dirX, dirY, nowMs, resolvedExtra);
+    sp.state.combatAction = action;
+    sp.state.attackAnimUntil = Math.max(sp.state.attackAnimUntil, action.endsAt);
+    sp.state.attackDirX = action.dirX;
+    sp.state.attackDirY = action.dirY;
+
+    const tuning = getEffectiveCombatFeel(sp.state);
+    if (tuning.mode === 'weighty' && profile.stepImpulse > 0 && !sp.state.activeMountId) {
+      const stepped = moveContinuous(
+        zone.map,
+        sp.state.x,
+        sp.state.y,
+        action.dirX,
+        action.dirY,
+        1,
+        profile.stepImpulse
+      );
+      sp.state.x = stepped.x;
+      sp.state.y = stepped.y;
+    }
+    return action;
+  }
+
+  private cancelCombatActionForMobility(sp: ServerPlayer): void {
+    const tuning = getEffectiveCombatFeel(sp.state);
+    if (!tuning.dodgeCancelsAction) return;
+    if (sp.state.combatAction && sp.state.combatAction.dodgeCancelable !== false) {
+      sp.state.combatAction = null;
+      sp.pendingBowShot = null;
+    }
   }
 
   private handleSlayerAssignTask(sp: ServerPlayer, nowMs: number): void {
@@ -8092,25 +8648,52 @@ export class GameWorld {
 
   private handleSetBasicAttack(sp: ServerPlayer, attackId: string, nowMs: number): void {
     const atk = BASIC_ATTACKS[attackId];
-    if (!atk) {
+    if (atk) {
+      if (!isBasicAttackUnlockedForPlayer(sp.state, atk)) {
+        const reqLabel =
+          atk.jobTier === 2
+            ? `2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL})`
+            : atk.jobTier === 1
+              ? `1st Job (Lv.${FIRST_JOB_UNLOCK_LEVEL})`
+              : `Level ${atk.unlockLevel}`;
+        sp.send({ type: 'toast', text: `${atk.name} requires ${reqLabel}.`, tone: 'warning' });
+        return;
+      }
+      if (sp.state.basicAttackId === atk.id) return;
+      sp.state.basicAttackId = atk.id;
+      this.recomputeVitals(sp.state, nowMs);
+      sp.dirtySave = true;
+      sp.send({ type: 'toast', text: `Main Attack set to ${atk.name}!`, tone: 'success' });
+      this.sendZoneSnapshotToPlayer(sp, nowMs);
+      return;
+    }
+
+    const spDef = SPELLS[attackId];
+    if (!spDef) {
       sp.send({ type: 'toast', text: 'Unknown main attack ability.', tone: 'warning' });
       return;
     }
-    if (!isBasicAttackUnlockedForPlayer(sp.state, atk)) {
-      const reqLabel =
-        atk.jobTier === 2
-          ? `2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL})`
-          : atk.jobTier === 1
-            ? `1st Job (Lv.${FIRST_JOB_UNLOCK_LEVEL})`
-            : `Level ${atk.unlockLevel}`;
-      sp.send({ type: 'toast', text: `${atk.name} requires ${reqLabel}.`, tone: 'warning' });
+    if (!isSpellBindableToMainAttack(spDef)) {
+      sp.send({ type: 'toast', text: `${spDef.name} is a utility/buff skill and stays on your Action Bar.`, tone: 'warning' });
       return;
     }
-    if (sp.state.basicAttackId === atk.id) return;
-    sp.state.basicAttackId = atk.id;
+    if (!isSpellUnlockedForPlayer(sp.state, spDef)) {
+      const reqTier = getSpellJobTier(spDef);
+      const reqLabel =
+        reqTier === 2
+          ? `2nd Job (Lv.${SUBCLASS_UNLOCK_LEVEL})`
+          : reqTier === 1
+            ? `1st Job (Lv.${FIRST_JOB_UNLOCK_LEVEL})`
+            : `Level ${spDef.unlockLevel}`;
+      sp.send({ type: 'toast', text: `${spDef.name} requires ${reqLabel}.`, tone: 'warning' });
+      return;
+    }
+    if (sp.state.basicAttackId === spDef.id) return;
+    sp.state.basicAttackId = spDef.id;
     this.recomputeVitals(sp.state, nowMs);
     sp.dirtySave = true;
-    sp.send({ type: 'toast', text: `Main Attack set to ${atk.name}!`, tone: 'success' });
+    const autoNote = spDef.cooldownMs > 900 || spDef.mpCost > 0 ? ' (auto-weaves weapon swing on CD/OOM!)' : '!';
+    sp.send({ type: 'toast', text: `Main Attack set to ${spDef.name}${autoNote}`, tone: 'success' });
     this.sendZoneSnapshotToPlayer(sp, nowMs);
   }
 
@@ -8143,6 +8726,20 @@ export class GameWorld {
     const nextIdx = ((Math.floor(index) % bars.length) + bars.length) % bars.length;
     sp.state.activeActionBar = nextIdx;
     syncEquippedFromActiveBar(sp.state);
+    sp.dirtySave = true;
+    this.sendZoneSnapshotToPlayer(sp, Date.now());
+  }
+
+  private handleSetMovementSlots(sp: ServerPlayer, rawSlots: [string, string]): void {
+    if (!Array.isArray(rawSlots)) return;
+    const jobTier = getPlayerJobTier(sp.state);
+    const s0 = isValidMovementSlot(rawSlots[0], sp.state.classId, sp.state.level, sp.state.subClass, jobTier)
+      ? rawSlots[0]
+      : '';
+    const s1 = isValidMovementSlot(rawSlots[1], sp.state.classId, sp.state.level, sp.state.subClass, jobTier)
+      ? rawSlots[1]
+      : '';
+    sp.state.movementSlots = [s0, s1];
     sp.dirtySave = true;
     this.sendZoneSnapshotToPlayer(sp, Date.now());
   }
@@ -9074,13 +9671,26 @@ export class GameWorld {
         return;
       }
       const spotDef = FISHING_SPOT_TIERS[node.tierId] ?? FISHING_SPOT_TIERS.shallow_fish;
+      const toolStyle = getFishingToolStyle(pole.item.templateId);
       const diaryFishLuck = hasDiaryPerk(sp.state, 'mirrorlake_fish_and_hearth') ? 0.15 : 0;
-      const rolled = rollFishForSpot(node.tierId, fishingLvl, pole.tier, this.rng, diaryFishLuck);
+      const rolled = rollFishForSpot(node.tierId, fishingLvl, pole.tier, this.rng, diaryFishLuck, toolStyle);
       const fishTpl = ITEM_TEMPLATES[rolled.templateId];
       if (!fishTpl) return;
+      const toolMatched = Boolean(rolled.preferredTools?.includes(toolStyle));
 
       const sessionId = `fish_${generateId().slice(0, 8)}`;
-      const biteDelayMs = Math.round(850 + this.rng() * 750);
+      // Tool-paced intro + genuine variable wait (shortest for shallow cast nets, longest for deep harpoons)
+      const [minWaitMs, spreadWaitMs] =
+        toolStyle === 'net'
+          ? [2500, 2400]
+          : toolStyle === 'spear'
+            ? [2600, 2600]
+            : toolStyle === 'fly_rod'
+              ? [2750, 2900]
+              : toolStyle === 'harpoon'
+                ? [3000, 3400]
+                : [2800, 3400];
+      const biteDelayMs = Math.round(minWaitMs + this.rng() * spreadWaitMs);
       sp.fishingSession = {
         sessionId,
         nodeId: node.id,
@@ -9094,17 +9704,6 @@ export class GameWorld {
       sp.state.skillTargetX = node.x;
       sp.state.skillTargetY = node.y;
 
-      this.emitEffect(zone.id, {
-        kind: 'splash',
-        fromX: sp.state.x,
-        fromY: sp.state.y,
-        toX: node.x,
-        toY: node.y,
-        text: 'CAST!',
-        color: '#73d8ff',
-        timestamp: nowMs
-      });
-
       sp.send({
         type: 'fishing_start',
         session: {
@@ -9117,7 +9716,11 @@ export class GameWorld {
           difficulty: rolled.difficulty,
           poleTier: pole.tier,
           fishingLevel: fishingLvl,
-          biteDelayMs
+          biteDelayMs,
+          toolStyle,
+          toolTemplateId: pole.item.templateId,
+          toolName: pole.item.name,
+          toolMatched
         }
       });
       return;
@@ -13022,16 +13625,18 @@ export class GameWorld {
   private tryApplyDuelAoeHit(
     attacker: ServerPlayer,
     zone: ZoneRuntime,
-    centerX: number,
-    centerY: number,
-    aoeRadius: number,
+    originX: number,
+    originY: number,
+    aimX: number,
+    aimY: number,
+    geom: EffectiveSpellGeometry,
     powerMultiplier: number,
     extraCrit: number,
     nowMs: number
   ): number {
     const defender = this.getActiveFightingDuelOpponent(attacker, nowMs);
     if (!defender) return 0;
-    if (Math.hypot(defender.state.x - centerX, defender.state.y - centerY) > aoeRadius + 0.45) {
+    if (!isPointInSpellHitbox(defender.state.x, defender.state.y, originX, originY, aimX, aimY, geom, 0.45)) {
       return 0;
     }
     return this.applyDuelDamage(attacker, defender, zone, powerMultiplier, extraCrit, nowMs);
@@ -14344,6 +14949,10 @@ export class GameWorld {
     if (sp.state.buffs.length > 0) {
       sp.state.buffs = sp.state.buffs.filter((b) => b.expiresAt > nowMs);
     }
+    if (sp.state.combatAction && nowMs >= sp.state.combatAction.endsAt) {
+      sp.state.combatAction = null;
+    }
+    this.tickPendingBowShot(sp, zone, nowMs);
     this.tickAutoGoldPickup(sp, zone, nowMs);
     this.tickCompanionPet(sp, zone, nowMs);
 
@@ -14374,7 +14983,7 @@ export class GameWorld {
         sp.pendingFrostWake = false;
         this.triggerFrostWake(sp, zone, sp.state.x, sp.state.y, nowMs);
       }
-      if (stickActive) {
+      if (stickActive && effectiveMoveSpeed > 0.001) {
         const moved = moveContinuous(
           zone.map,
           sp.state.x,
@@ -14534,7 +15143,16 @@ export class GameWorld {
       sp.state.isAttacking = true;
       this.setPlayerAim(sp, sp.manualAimX, sp.manualAimY);
 
-      if (!isDashing && nowMs - sp.state.lastAttackAt >= stats.attackCooldownMs) {
+      const mainSpellManual = !stats.isHoldingSkillingTool ? getEquippedMainSpell(sp.state) : null;
+      const mainSpellManualReady = Boolean(
+        mainSpellManual &&
+          nowMs >= (sp.state.spellCooldowns[mainSpellManual.id] ?? 0) &&
+          sp.state.mp >= mainSpellManual.mpCost
+      );
+      const effAtkCdMs = mainSpellManualReady
+        ? Math.min(getEffectiveAttackCooldownMs(sp.state, stats.attackCooldownMs, sp.comboStep), 220)
+        : getEffectiveAttackCooldownMs(sp.state, stats.attackCooldownMs, sp.comboStep);
+      if (!isDashing && nowMs - sp.state.lastAttackAt >= effAtkCdMs) {
         this.executeBasicAttack(sp, zone, sp.manualAimX, sp.manualAimY, null, stickActive, nowMs);
       }
     } else if (sp.state.targetId) {
@@ -14543,11 +15161,23 @@ export class GameWorld {
         this.clearTarget(sp);
       } else {
         const stats = computePlayerStats(sp.state, nowMs);
+        const mainSpellTarget = !stats.isHoldingSkillingTool ? getEquippedMainSpell(sp.state) : null;
+        const mainSpellTargetReady = Boolean(
+          mainSpellTarget &&
+            nowMs >= (sp.state.spellCooldowns[mainSpellTarget.id] ?? 0) &&
+            sp.state.mp >= mainSpellTarget.mpCost
+        );
+        const effectiveRange = mainSpellTargetReady && mainSpellTarget
+          ? Math.max(
+              stats.attackRange,
+              mainSpellTarget.range > 0 ? mainSpellTarget.range : mainSpellTarget.aoeRadius
+            )
+          : stats.attackRange;
         const dx = mon.x - sp.state.x;
         const dy = mon.y - sp.state.y;
         const dist = Math.hypot(dx, dy);
-        const inRange = dist <= stats.attackRange;
-        const maxKeepTargetDist = Math.max(stats.attackRange + 6, 12);
+        const inRange = dist <= effectiveRange;
+        const maxKeepTargetDist = Math.max(effectiveRange + 6, 12);
 
         // Expire stale single-tap input buffer if player isn't walking an approach path
         if (sp.pendingAttack && !sp.attackHeld && sp.path.length === 0 && nowMs > sp.pendingAttackExpiresAt) {
@@ -14573,7 +15203,10 @@ export class GameWorld {
           } else {
             sp.state.isAttacking = sp.attackHeld;
 
-            if (!isDashing && nowMs - sp.state.lastAttackAt >= stats.attackCooldownMs) {
+            const effAtkCdMs = mainSpellTargetReady
+              ? Math.min(getEffectiveAttackCooldownMs(sp.state, stats.attackCooldownMs, sp.comboStep), 220)
+              : getEffectiveAttackCooldownMs(sp.state, stats.attackCooldownMs, sp.comboStep);
+            if (!isDashing && nowMs - sp.state.lastAttackAt >= effAtkCdMs) {
               const dirLen = Math.max(0.001, dist);
               this.executeBasicAttack(sp, zone, dx / dirLen, dy / dirLen, mon, stickActive, nowMs);
             }
@@ -14666,6 +15299,21 @@ export class GameWorld {
     nowMs: number
   ): void {
     const stats = computePlayerStats(sp.state, nowMs);
+    // Flexible Main Attack Button + Smart Auto-Fallback:
+    // If an offensive/spammable spell is slotted on the Big Red Main Button and is off cooldown with enough MP,
+    // fire it directly along your aim vector; otherwise seamlessly weave your free 0-MP weapon swing!
+    const mainSpell = !stats.isHoldingSkillingTool ? getEquippedMainSpell(sp.state) : null;
+    if (mainSpell) {
+      const readyAt = sp.state.spellCooldowns[mainSpell.id] ?? 0;
+      if (nowMs >= readyAt && sp.state.mp >= mainSpell.mpCost) {
+        sp.state.lastAttackAt = nowMs;
+        sp.pendingAttack = false;
+        sp.pendingAttackExpiresAt = 0;
+        this.handleCastSpell(sp, mainSpell.id, nowMs, tx, ty);
+        return;
+      }
+    }
+
     const basicAtk = getEquippedBasicAttack(sp.state);
     sp.state.lastAttackAt = nowMs;
     sp.pendingAttack = false;
@@ -14676,6 +15324,32 @@ export class GameWorld {
     if (sp.manualAimActive || !stickActive) {
       this.setPlayerAim(sp, tx, ty);
     }
+
+    const comboCycleLen = basicAtk.id === 'basic_berserker_cleave' ? 2 : 3;
+    const nextComboIdx = nowMs <= sp.comboExpiresAt ? (sp.comboStep + 1) % comboCycleLen : 0;
+    sp.comboStep = nextComboIdx;
+    sp.comboExpiresAt = nowMs + COMBAT_COMBO_RESET_MS;
+    const basicProfile = getBasicAttackFeelProfile(
+      sp.state,
+      basicAtk.mode === 'melee' ? 'melee' : 'projectile',
+      stats.isHoldingSkillingTool,
+      nextComboIdx,
+      getEffectiveCombatFeel(sp.state),
+      basicAtk.id
+    );
+    const adjustedProfile =
+      basicProfile && basicProfile.kind === 'bow_draw'
+        ? (() => {
+            const maxWindup = Math.max(140, stats.attackCooldownMs - 110);
+            const windupMs = Math.min(basicProfile.windupMs, maxWindup);
+            const durationMs = Math.max(windupMs + 140, Math.min(basicProfile.durationMs, stats.attackCooldownMs - 20));
+            return { ...basicProfile, windupMs, durationMs };
+          })()
+        : basicProfile;
+    const combatAction = this.startCombatAction(sp, zone, adjustedProfile, tx, ty, nowMs, {
+      comboStep: nextComboIdx + 1,
+      spellId: basicAtk.id
+    });
 
     if (basicAtk.mode === 'melee' || stats.isHoldingSkillingTool) {
       // Short-range melee swing arc (Knight Main Attack or any class swinging an equipped skilling tool!)
@@ -14697,7 +15371,7 @@ export class GameWorld {
           const reach = stats.attackRange + (mon.isBoss ? 0.45 : 0.35);
           if (dist > reach) continue;
           const dot = dist <= 0.001 ? 1 : (mdx / dist) * tx + (mdy / dist) * ty;
-          if (dist > 0.85 && dot < 0.35) continue;
+          if (dist > 0.85 && dot < (basicAtk.id === 'basic_berserker_cleave' ? 0.12 : 0.35)) continue;
           candidates.push({ mon, dist });
         }
         candidates.sort((a, b) => a.dist - b.dist);
@@ -14718,6 +15392,10 @@ export class GameWorld {
         angle: Math.atan2(ty, tx),
         radius: stats.attackRange,
         color: slashColor,
+        sourcePlayerId: sp.state.id,
+        actionKind: combatAction?.kind,
+        spellId: basicAtk.id,
+        comboStep: nextComboIdx + 1,
         timestamp: nowMs
       });
 
@@ -14765,33 +15443,136 @@ export class GameWorld {
 
     // Projectile Main Attack (Wizard Toy Wand Spark / Arcane Firebolt / Solar Flare / Glacier Shard,
     // or Bowman Slingshot Shot / Swift Arrow / Deadeye Arrow / Sylvan Twin-Shot!)
-    const speed = basicAtk.projectileSpeed ?? 12.2;
+    const isWeightyFeel = getEffectiveCombatFeel(sp.state).mode === 'weighty';
+    const weightyProjMult = isWeightyFeel ? 0.82 : 1;
+    const speed = (basicAtk.projectileSpeed ?? 12.2) * weightyProjMult;
     const style = basicAtk.projectileStyle ?? 'bolt';
     const radius = basicAtk.projectileRadius ?? 0.4;
     const maxRange = stats.attackRange + (sp.state.classId === 'wizard' ? 1.2 : 1.4);
     const shotCount = Math.max(1, basicAtk.multiShotCount ?? 1);
-    const perpX = -ty;
-    const perpY = tx;
-    for (let i = 0; i < shotCount; i++) {
-      const lateral = shotCount === 1 ? 0 : (i / (shotCount - 1) - 0.5) * 0.46;
-      const proj = this.spawnProjectile(zone, {
-        ownerKind: 'player',
-        ownerId: sp.state.id,
-        x: sp.state.x + tx * 0.35 + perpX * lateral,
-        y: sp.state.y + ty * 0.35 + perpY * lateral,
-        vx: tx * speed,
-        vy: ty * speed,
-        radius,
+
+    // In New Combat Feel mode, Bowman visibly draws the bowstring (filling the draw bar) and releases
+    // straight from the bow tip on full draw (100%), while live-tracking aim and remaining dodge-cancelable!
+    if (isWeightyFeel && combatAction?.kind === 'bow_draw' && combatAction.windupMs > 0) {
+      sp.pendingBowShot = {
+        zoneId: zone.id,
+        fireAt: nowMs + combatAction.windupMs,
+        tx,
+        ty,
+        speed,
         style,
-        color: basicAtk.color,
+        radius,
         maxRange,
+        shotCount,
+        color: basicAtk.color,
         powerMultiplier: basicAtk.powerMultiplier,
         extraCrit: basicAtk.extraCrit ?? 0,
-        attackPower: 0,
         pierce: Boolean(basicAtk.pierce),
         explodeAoeRadius: basicAtk.splashRadius ? basicAtk.splashRadius + stats.aoeRadiusBonus * 0.4 : undefined,
         explodeColor: basicAtk.splashRadius ? basicAtk.color : undefined,
-        onHitShield: basicAtk.onHitShield
+        onHitShield: basicAtk.onHitShield,
+        targetId: explicitMon?.id ?? sp.state.targetId ?? null
+      };
+      return;
+    }
+
+    this.firePlayerBasicProjectiles(
+      sp,
+      zone,
+      {
+        zoneId: zone.id,
+        fireAt: nowMs,
+        tx,
+        ty,
+        speed,
+        style,
+        radius,
+        maxRange,
+        shotCount,
+        color: basicAtk.color,
+        powerMultiplier: basicAtk.powerMultiplier,
+        extraCrit: basicAtk.extraCrit ?? 0,
+        pierce: Boolean(basicAtk.pierce),
+        explodeAoeRadius: basicAtk.splashRadius ? basicAtk.splashRadius + stats.aoeRadiusBonus * 0.4 : undefined,
+        explodeColor: basicAtk.splashRadius ? basicAtk.color : undefined,
+        onHitShield: basicAtk.onHitShield,
+        targetId: null
+      },
+      nowMs
+    );
+  }
+
+  private tickPendingBowShot(sp: ServerPlayer, zone: ZoneRuntime, nowMs: number): void {
+    const pending = sp.pendingBowShot;
+    if (!pending) return;
+    if (sp.state.hp <= 0 || sp.state.zoneId !== pending.zoneId) {
+      sp.pendingBowShot = null;
+      return;
+    }
+
+    // Smoothly track live manual aim (or moving locked target) while the Bowman draws back!
+    if (sp.manualAimActive) {
+      const mLen = Math.hypot(sp.manualAimX, sp.manualAimY);
+      if (mLen > 0.1) {
+        pending.tx = sp.manualAimX / mLen;
+        pending.ty = sp.manualAimY / mLen;
+      }
+    } else if (pending.targetId) {
+      const targetMon = zone.monsters.get(pending.targetId);
+      if (targetMon && targetMon.hp > 0) {
+        const dx = targetMon.x - sp.state.x;
+        const dy = targetMon.y - sp.state.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0.05 && dist <= pending.maxRange + 1.5) {
+          pending.tx = dx / dist;
+          pending.ty = dy / dist;
+        }
+      }
+    }
+
+    sp.state.attackDirX = pending.tx;
+    sp.state.attackDirY = pending.ty;
+    if (sp.state.combatAction && sp.state.combatAction.kind === 'bow_draw') {
+      sp.state.combatAction.dirX = pending.tx;
+      sp.state.combatAction.dirY = pending.ty;
+    }
+    this.setPlayerAim(sp, pending.tx, pending.ty);
+
+    if (nowMs >= pending.fireAt) {
+      sp.pendingBowShot = null;
+      this.firePlayerBasicProjectiles(sp, zone, pending, nowMs);
+    }
+  }
+
+  private firePlayerBasicProjectiles(
+    sp: ServerPlayer,
+    zone: ZoneRuntime,
+    shot: PendingBowShot,
+    nowMs: number
+  ): void {
+    const perpX = -shot.ty;
+    const perpY = shot.tx;
+    const muzzleDist = shot.style === 'arrow' ? 0.44 : 0.4;
+    for (let i = 0; i < shot.shotCount; i++) {
+      const lateral = shot.shotCount === 1 ? 0 : (i / (shot.shotCount - 1) - 0.5) * 0.46;
+      const proj = this.spawnProjectile(zone, {
+        ownerKind: 'player',
+        ownerId: sp.state.id,
+        x: sp.state.x + shot.tx * muzzleDist + perpX * lateral,
+        y: sp.state.y + shot.ty * muzzleDist + perpY * lateral,
+        vx: shot.tx * shot.speed,
+        vy: shot.ty * shot.speed,
+        radius: shot.radius,
+        style: shot.style,
+        color: shot.color,
+        maxRange: shot.maxRange,
+        powerMultiplier: shot.powerMultiplier,
+        extraCrit: shot.extraCrit,
+        attackPower: 0,
+        pierce: shot.pierce,
+        explodeAoeRadius: shot.explodeAoeRadius,
+        explodeColor: shot.explodeColor,
+        onHitShield: shot.onHitShield
       });
       this.stepSingleProjectile(zone, proj, 0.02, nowMs);
     }
@@ -14845,6 +15626,9 @@ export class GameWorld {
               toY: mon.y,
               radius: bRadius,
               color: bColor,
+              sourcePlayerId: proj.ownerId,
+              spellId: proj.spellId ?? proj.sourceSpellId,
+              mutatorId: proj.mutatorId,
               timestamp: nowMs
             });
             for (const other of zone.monsters.values()) {
@@ -14956,6 +15740,8 @@ export class GameWorld {
               radius: 0.6,
               style: 'wave',
               color: '#ffcf66',
+              spellId: 'knight_shield_block',
+              mutatorId: 'kn_mut_block_riposte',
               maxRange: 6.5,
               powerMultiplier: 1.6,
               extraCrit: 15,
@@ -14996,6 +15782,7 @@ export class GameWorld {
             lastMortarAt: 0,
             bossPatternIdx: 0,
             lastStaggerAt: 0,
+            lastStunAt: 0,
             threatTable: new Map<string, number>(),
             atkScale: 1,
             chargeVx: 0,
@@ -15041,6 +15828,9 @@ export class GameWorld {
       toY: proj.y,
       radius,
       color,
+      sourcePlayerId: proj.ownerId,
+      spellId: proj.spellId ?? proj.sourceSpellId,
+      mutatorId: proj.mutatorId,
       timestamp: nowMs
     });
     for (const mon of zone.monsters.values()) {
@@ -15799,14 +16589,19 @@ export class GameWorld {
                   false,
                   'slam'
                 );
+                if (mon.chargeState !== 'charging') {
+                  hitWall = true;
+                  break;
+                }
               }
             }
+            if (mon.chargeState !== 'charging') break;
           }
 
           const remDot =
             ((mon.chargeEndX ?? mon.x) - mon.x) * mon.chargeVx +
             ((mon.chargeEndY ?? mon.y) - mon.y) * mon.chargeVy;
-          if (hitWall || remDot <= 0.05 || nowMs >= mon.chargeEndAt) {
+          if (mon.chargeState !== 'charging' || hitWall || remDot <= 0.05 || nowMs >= mon.chargeEndAt) {
             mon.chargeState = null;
             mon.chargeStartX = undefined;
             mon.chargeStartY = undefined;
@@ -15817,8 +16612,152 @@ export class GameWorld {
             mon.chargeHitIds.clear();
             mon.lastMoveAt = nowMs;
             mon.lastAttackAt = nowMs - Math.floor(effAtkCooldown * 0.4);
+            if (tpl.chargeRecoverMs && tpl.chargeRecoverMs > 0) {
+              mon.recoverUntil = nowMs + tpl.chargeRecoverMs;
+            }
           }
           continue;
+        }
+      }
+
+      // Full hard stun (e.g. high-damage Crit STUN!): halts all movement and attacks until expiry!
+      if (mon.stunnedUntil && nowMs < mon.stunnedUntil) {
+        mon.movePath.length = 0;
+        if (mon.meleeWindupUntil) {
+          mon.meleeWindupStartedAt = undefined;
+          mon.meleeWindupUntil = undefined;
+          mon.meleeTargetX = undefined;
+          mon.meleeTargetY = undefined;
+        }
+        continue;
+      }
+      if (mon.stunnedUntil && nowMs >= mon.stunnedUntil) {
+        mon.stunnedUntil = 0;
+      }
+
+      // Committed recovery beat after a lunge/pounce lands (gives melee heroes a clean trading turn!)
+      if (mon.recoverUntil && nowMs < mon.recoverUntil) {
+        mon.combatStance = 'recover';
+        continue;
+      }
+      if (mon.recoverUntil && nowMs >= mon.recoverUntil) {
+        mon.recoverUntil = undefined;
+        mon.combatStance = 'ready';
+      }
+
+      // Reusable telegraphed close-range melee windup (e.g. Emerald Slime Goo Lunge):
+      // Monster plants & coils visibly; player can sidestep out of the strike zone to make it whiff or Shield Block to parry!
+      if (mon.meleeWindupUntil) {
+        if (nowMs < (mon.staggeredUntil ?? 0)) {
+          mon.meleeWindupStartedAt = undefined;
+          mon.meleeWindupUntil = undefined;
+          mon.meleeTargetX = undefined;
+          mon.meleeTargetY = undefined;
+          continue;
+        }
+        if (nowMs < mon.meleeWindupUntil) {
+          continue;
+        }
+
+        const lockX = mon.meleeTargetX ?? mon.x + (mon.attackDirX ?? 1);
+        const lockY = mon.meleeTargetY ?? mon.y + (mon.attackDirY ?? 0);
+        const dx = lockX - mon.x;
+        const dy = lockY - mon.y;
+        const len = Math.max(0.001, Math.hypot(dx, dy));
+        mon.meleeWindupStartedAt = undefined;
+        mon.meleeWindupUntil = undefined;
+        mon.meleeTargetX = undefined;
+        mon.meleeTargetY = undefined;
+        mon.lastAttackAt = nowMs;
+        mon.attackDirX = dx / len;
+        mon.attackDirY = dy / len;
+        mon.attackStyle = 'melee';
+        mon.attackAnimUntil = nowMs + 300;
+
+        this.emitEffect(zone.id, {
+          kind: 'slash',
+          fromX: mon.x,
+          fromY: mon.y,
+          toX: lockX,
+          toY: lockY,
+          angle: Math.atan2(dy, dx),
+          radius: Math.max(1.2, tpl.attackRange * 0.88),
+          color: tpl.meleeColor ?? '#f2e8d5',
+          timestamp: nowMs
+        });
+
+        const strikeRadius = tpl.meleeStrikeRadius ?? tpl.attackRange + 0.35;
+        let struckPlayer = false;
+        for (const sp of aliveZonePlayers) {
+          const distFromMon = Math.hypot(sp.state.x - mon.x, sp.state.y - mon.y);
+          const distFromLock = Math.hypot(sp.state.x - lockX, sp.state.y - lockY);
+          if (distFromMon <= strikeRadius && distFromLock <= 1.15) {
+            struckPlayer = true;
+            this.applyMonsterHitToPlayer(mon, scaledBaseAtk, sp, zone, nowMs, false, 'melee');
+          }
+        }
+        if (!struckPlayer && mon.targetPlayerId) {
+          const targetSp = validPlayerById.get(mon.targetPlayerId);
+          if (targetSp && Math.hypot(targetSp.state.x - mon.x, targetSp.state.y - mon.y) <= 4.5) {
+            this.emitEffect(zone.id, {
+              kind: 'dodge',
+              fromX: mon.x,
+              fromY: mon.y,
+              toX: targetSp.state.x,
+              toY: targetSp.state.y,
+              text: 'DODGED!',
+              color: '#6ee7b7',
+              timestamp: nowMs
+            });
+          }
+        }
+        // Committed post-attack recovery beat hands the trading turn cleanly to the hero!
+        if (tpl.attackRecoverMs && tpl.attackRecoverMs > 0) {
+          mon.recoverUntil = nowMs + tpl.attackRecoverMs;
+          mon.combatStance = 'recover';
+        }
+        continue;
+      }
+
+      // Monster Body-Touch Contact Damage: physically bumping into or letting a live combat monster touch you deals contact damage
+      // (rewards spacing & Knight knockback; respects invulnerability, Shield Block/Parry, and skips stunned/staggered/stuttered/recovering/winding-up mobs!)
+      if (
+        !zone.map.isSafeZone &&
+        zone.id !== TUTORIAL_ISLAND_ZONE_ID &&
+        !mon.isTrainingDummy &&
+        !mon.isTreasureGoblin &&
+        mon.hp > 0 &&
+        !mon.meleeWindupUntil &&
+        nowMs >= (mon.staggeredUntil ?? 0) &&
+        nowMs >= (mon.hitStutterUntil ?? 0) &&
+        nowMs >= (mon.recoverUntil ?? 0) &&
+        nowMs - mon.lastAttackAt >= 650
+      ) {
+        const contactAtk = Math.max(1, Math.round(scaledBaseAtk * (tpl.contactDamageMult ?? 0.62)));
+        for (const sp of aliveZonePlayers) {
+          if (nowMs - sp.lastContactDamageAt < 1150) continue;
+          const cdx = sp.state.x - mon.x;
+          const cdy = sp.state.y - mon.y;
+          const cDist = Math.hypot(cdx, cdy);
+          if (cDist <= 0.58) {
+            sp.lastContactDamageAt = nowMs;
+            if (!mon.targetPlayerId) {
+              this.addMonsterThreat(mon, sp, 1, nowMs, zone);
+            }
+            this.applyMonsterHitToPlayer(mon, contactAtk, sp, zone, nowMs, false, 'melee');
+            // Solid physical contact: non-boss monsters gently rebound off the hero's boots so sprites don't stack
+            // and Knights stay planted & solid instead of getting bulldozed across the room!
+            if (!mon.isBoss && !mon.isWorldBoss && mon.hp > 0) {
+              const bumpLen = Math.max(0.001, cDist);
+              const mx = cDist > 0.001 ? -cdx / bumpLen : sp.state.dir === 'left' ? -1 : 1;
+              const my = cDist > 0.001 ? -cdy / bumpLen : 0;
+              const bounced = moveContinuous(zone.map, mon.x, mon.y, mx, my, 1, 0.22);
+              mon.x = bounced.x;
+              mon.y = bounced.y;
+              mon.movePath.length = 0;
+              mon.hitStutterUntil = Math.max(mon.hitStutterUntil ?? 0, nowMs + 260);
+            }
+          }
         }
       }
 
@@ -15981,6 +16920,7 @@ export class GameWorld {
 
       const dist = Math.hypot(mon.x - targetSp.state.x, mon.y - targetSp.state.y);
       const isStaggered = nowMs < (mon.staggeredUntil ?? 0);
+      const isHitStuttered = nowMs < (mon.hitStutterUntil ?? 0);
 
       // Elite Affix: Mortar — lobs fiery telegraphed bombardment at ranged players
       if (
@@ -16137,12 +17077,37 @@ export class GameWorld {
       const holdsPosition = Boolean(tpl.projectile && !mon.isBoss && mon.rangedHoldGround);
       const approachLimit =
         tpl.preferredRange ??
-        (!tpl.projectile ? Math.min(tpl.attackRange * 0.78, 1.25) : Math.max(2.6, tpl.attackRange - 0.5));
+        (!tpl.projectile ? 0.45 : Math.max(2.6, tpl.attackRange - 0.5));
+
+      // Track first-entry Battle Stance cleanly without resetting on micro-steps or Knight knockback!
+      if (tpl.stancePauseMs) {
+        if (dist > tpl.attackRange + 0.75) {
+          mon.stanceEnteredAt = undefined;
+        } else if (dist <= tpl.attackRange && mon.stanceEnteredAt === undefined) {
+          mon.stanceEnteredAt = nowMs;
+        }
+      }
+      const inOpeningStancePause = Boolean(
+        tpl.stancePauseMs &&
+          mon.stanceEnteredAt !== undefined &&
+          nowMs - mon.stanceEnteredAt < tpl.stancePauseMs
+      );
+
       if (holdsPosition) {
         // Ranged monster decided not to approach — holds its spot and faces the target to fire!
         mon.dir = this.directionToward(mon.x, mon.y, targetSp.state.x, targetSp.state.y);
         mon.movePath.length = 0;
+        mon.combatStance = 'ready';
+      } else if (isStaggered || isHitStuttered) {
+        // Checked / staggered by a solid Knight blow or crit — stops forward advance briefly!
+        mon.movePath.length = 0;
+      } else if (inOpeningStancePause) {
+        // Brief first-contact Battle Stance beat facing the hero before lunging!
+        mon.dir = this.directionToward(mon.x, mon.y, targetSp.state.x, targetSp.state.y);
+        mon.movePath.length = 0;
+        mon.combatStance = 'ready';
       } else if (dist > approachLimit) {
+        mon.combatStance = dist <= tpl.attackRange ? 'ready' : 'approach';
         // Gentle pack separation so groups of melee monsters fan out around you instead of stacking on 1 pixel
         let repulseX = 0;
         let repulseY = 0;
@@ -16157,15 +17122,51 @@ export class GameWorld {
             repulseY += (ody / odist) * weight;
           }
         }
-        this.moveMonsterSmoothToward(zone, mon, targetSp.state.x, targetSp.state.y, walkSpeed, dtSec, nowMs, {
-          stopDist: approachLimit,
-          repulseX,
-          repulseY
-        });
+        // Gooey crawling monsters pulse smoothly along their stretch-and-gather wave instead of gliding linearly!
+        const crawlWave = tpl.crawlPulse
+          ? 0.56 +
+            0.88 *
+              (0.5 -
+                0.5 *
+                  Math.cos(
+                    (((nowMs + mon.id.charCodeAt(mon.id.length - 1) * 170) % 1050) / 1050) * Math.PI * 2
+                  ))
+          : 1;
+        this.moveMonsterSmoothToward(
+          zone,
+          mon,
+          targetSp.state.x,
+          targetSp.state.y,
+          walkSpeed * crawlWave,
+          dtSec,
+          nowMs,
+          {
+            stopDist: approachLimit,
+            repulseX,
+            repulseY
+          }
+        );
+      } else {
+        // Right against hero — squared up in Battle Stance!
+        mon.dir = this.directionToward(mon.x, mon.y, targetSp.state.x, targetSp.state.y);
+        mon.movePath.length = 0;
+        mon.combatStance = 'ready';
       }
 
       const postMoveDist = Math.hypot(mon.x - targetSp.state.x, mon.y - targetSp.state.y);
-      if (!isStaggered && postMoveDist <= tpl.attackRange && nowMs - mon.lastAttackAt >= effAtkCooldown) {
+      if (tpl.stancePauseMs && postMoveDist <= tpl.attackRange && mon.stanceEnteredAt === undefined) {
+        mon.stanceEnteredAt = nowMs;
+        mon.combatStance = 'ready';
+      }
+      const stanceReady =
+        !tpl.stancePauseMs ||
+        (mon.stanceEnteredAt !== undefined && nowMs - mon.stanceEnteredAt >= tpl.stancePauseMs);
+      if (
+        !isStaggered &&
+        stanceReady &&
+        postMoveDist <= tpl.attackRange &&
+        nowMs - mon.lastAttackAt >= effAtkCooldown
+      ) {
         mon.lastAttackAt = nowMs;
         const dx = targetSp.state.x - mon.x;
         const dy = targetSp.state.y - mon.y;
@@ -16178,6 +17179,14 @@ export class GameWorld {
           mon.attackStyle = 'ranged';
           mon.attackAnimUntil = nowMs + 280;
           this.fireMonsterProjectileVolley(zone, mon, targetSp, nowMs);
+        } else if (tpl.meleeWindupMs && tpl.meleeWindupMs > 0) {
+          // Reusable telegraphed melee coil: monster plants & locks the strike zone so player can dodge or Parry!
+          mon.attackStyle = 'melee';
+          mon.meleeWindupStartedAt = nowMs;
+          mon.meleeWindupUntil = nowMs + tpl.meleeWindupMs;
+          mon.meleeTargetX = targetSp.state.x;
+          mon.meleeTargetY = targetSp.state.y;
+          mon.movePath.length = 0;
         } else {
           // Pure melee strike with lunge animation & directional slash arc!
           mon.attackStyle = 'melee';
@@ -16502,9 +17511,33 @@ export class GameWorld {
     }
 
     const isBlocking = nowMs < sp.state.blockUntil;
+    const isParryCounter =
+      isBlocking &&
+      !fromProjectile &&
+      sp.state.classId === 'knight' &&
+      !mon.isBoss &&
+      !mon.isWorldBoss &&
+      !mon.isTrainingDummy &&
+      mon.hp > 0;
     const hadShield = sp.state.shieldHp > 0;
-    if (isBlocking && !fromProjectile) {
-      // Knight Shield Block mitigates 75% of melee & AoE slam hits
+    if (isParryCounter) {
+      // Knight Shield Parry: blocks 85% of melee/pounce damage & staggers the attacker open for a full combo punish!
+      dmg = Math.max(0, Math.round(dmg * 0.15));
+      mon.staggeredUntil = Math.max(mon.staggeredUntil ?? 0, nowMs + 950);
+      mon.chargeState = null;
+      mon.meleeWindupStartedAt = undefined;
+      mon.meleeWindupUntil = undefined;
+      mon.meleeTargetX = undefined;
+      mon.meleeTargetY = undefined;
+      const pushDx = mon.x - sp.state.x;
+      const pushDy = mon.y - sp.state.y;
+      const pushLen = Math.max(0.001, Math.hypot(pushDx, pushDy));
+      mon.hitDirX = pushDx / pushLen;
+      mon.hitDirY = pushDy / pushLen;
+      mon.hitHeavy = true;
+      mon.hitAnimUntil = nowMs + 380;
+    } else if (isBlocking && !fromProjectile) {
+      // Knight Shield Block mitigates 75% of boss/dummy melee & AoE slam hits
       dmg = Math.max(0, Math.round(dmg * 0.25));
     }
 
@@ -16552,10 +17585,30 @@ export class GameWorld {
       toX: sp.state.x,
       toY: sp.state.y,
       value: dmg,
-      text: isBlocking ? (dmg > 0 ? `BLOCK -${dmg}` : 'BLOCKED!') : dmg > 0 ? `-${dmg}` : 'WARDED',
-      color: isBlocking ? '#6bb8ff' : dmg > 0 ? '#ff7066' : '#73b3ff',
+      text: isParryCounter
+        ? 'PARRY!'
+        : isBlocking
+          ? dmg > 0
+            ? `BLOCK -${dmg}`
+            : 'BLOCKED!'
+          : dmg > 0
+            ? `-${dmg}`
+            : 'WARDED',
+      color: isParryCounter ? '#fde047' : isBlocking ? '#6bb8ff' : dmg > 0 ? '#ff7066' : '#73b3ff',
       timestamp: nowMs
     });
+    if (isParryCounter) {
+      this.emitEffect(zone.id, {
+        kind: 'warning',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: mon.x,
+        toY: mon.y - 0.45,
+        text: 'STAGGER!',
+        color: '#fde047',
+        timestamp: nowMs
+      });
+    }
 
     if (isBlocking || hadShield) {
       this.tryTriggerCounterWave(sp, zone, nowMs);
@@ -16638,7 +17691,10 @@ export class GameWorld {
         invulnUntil: sp.state.invulnUntil,
         activeSkill: sp.state.activeSkill ?? null,
         skillTargetX: sp.state.skillTargetX,
-        skillTargetY: sp.state.skillTargetY
+        skillTargetY: sp.state.skillTargetY,
+        combatFeelMode: sp.state.combatFeel?.mode,
+        combatAction:
+          sp.state.combatAction && nowMs < sp.state.combatAction.endsAt ? sp.state.combatAction : null
       });
     }
 
@@ -16678,11 +17734,19 @@ export class GameWorld {
         chargeEndY: mon.chargeEndY,
         chargeStartedAt: mon.chargeStartedAt,
         chargeWindupUntil: mon.chargeWindupUntil,
+        meleeWindupStartedAt: mon.meleeWindupStartedAt,
+        meleeWindupUntil: mon.meleeWindupUntil,
+        meleeTargetX: mon.meleeTargetX,
+        meleeTargetY: mon.meleeTargetY,
+        recoverUntil: mon.recoverUntil,
+        combatStance: mon.combatStance,
         hitAnimUntil: mon.hitAnimUntil,
         hitDirX: mon.hitDirX,
         hitDirY: mon.hitDirY,
         hitHeavy: mon.hitHeavy,
+        hitStutterUntil: mon.hitStutterUntil,
         staggeredUntil: mon.staggeredUntil,
+        stunnedUntil: mon.stunnedUntil,
         tauntedById: mon.tauntedById,
         tauntUntil: mon.tauntUntil,
         bossPhase: mon.bossPhase,
@@ -16707,7 +17771,9 @@ export class GameWorld {
         vy: prj.vy,
         radius: prj.radius,
         style: prj.style,
-        color: prj.color
+        color: prj.color,
+        spellId: prj.spellId ?? prj.sourceSpellId,
+        mutatorId: prj.mutatorId
       });
     }
 
@@ -16801,6 +17867,7 @@ export class GameWorld {
         y: a.y,
         radius: a.radius,
         color: a.color,
+        mutatorId: a.mutatorId,
         createdAt: a.createdAt,
         expiresAt: a.expiresAt
       }));
@@ -16888,7 +17955,7 @@ export class GameWorld {
     const ranks = Object.entries(s.skillRanks ?? {})
       .map(([k, v]) => `${k}=${v}`)
       .join(',');
-    const bars = (s.actionBars ?? []).map((b) => b.join(',')).join(';');
+    const bars = `${(s.actionBars ?? []).map((b) => b.join(',')).join(';')}|${(s.movementSlots ?? []).join(',')}`;
     const slayer = `${s.slayerPoints ?? 0}:${s.slayerStreak ?? 0}:${s.slayerTask?.monsterTemplateId ?? ''}:${s.slayerTask?.killed ?? 0}/${s.slayerTask?.required ?? 0}:${(s.slayerBlockedMonsters ?? []).join(',')}:${(s.slayerUnlocks ?? []).join(',')}`;
     const unlocks = [
       (s.discoveredZones ?? []).join(','),
@@ -17059,6 +18126,7 @@ export class GameWorld {
       if (sameProgress) {
         delete partial.skillRanks;
         delete partial.actionBars;
+        delete partial.movementSlots;
         delete partial.discoveredZones;
         delete partial.slayerTask;
         delete partial.slayerBlockedMonsters;
