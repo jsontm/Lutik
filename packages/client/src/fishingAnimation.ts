@@ -579,41 +579,41 @@ export function getFishingIntroStatusText(
   if (toolStyle === 'net') {
     switch (phase) {
       case 'draw_rod':
-        return 'Grabbing woven cast net...';
+        return 'Pulling out cast net...';
       case 'bait':
-        return 'Gathering weighted mesh...';
+        return 'Gathering net folds...';
       case 'cast_back':
-        return 'Swinging net over shoulder...';
+        return 'Swinging net back...';
       case 'cast_fwd':
-        return 'Whipping cast net wide!';
+        return 'Tossing cast net wide!';
       case 'wait':
-        return 'Waiting for school to enter net...';
+        return 'Waiting for a school...';
     }
   }
   if (toolStyle === 'fly_rod') {
     switch (phase) {
       case 'draw_rod':
-        return 'Drawing willow fly rod...';
+        return 'Pulling out fly rod...';
       case 'bait':
-        return 'Tying feathered dry fly...';
+        return 'Tying dry fly...';
       case 'cast_back':
-        return 'False-casting fly loops...';
+        return 'False-casting fly...';
       case 'cast_fwd':
-        return 'Floating dry fly onto water...';
+        return 'Floating fly on water!';
       case 'wait':
-        return 'Drifting fly on the surface...';
+        return 'Drifting dry fly...';
     }
   }
   if (toolStyle === 'spear') {
     switch (phase) {
       case 'draw_rod':
-        return 'Readying barbed fishing spear...';
+        return 'Drawing fishing spear...';
       case 'bait':
-        return 'Stalking shadows in the water...';
+        return 'Aiming over the water...';
       case 'cast_back':
-        return 'Raising spear overhead...';
+        return 'Raising spear...';
       case 'cast_fwd':
-        return 'Plunging spear into the water!';
+        return 'Poking spear down!';
       case 'wait':
         return 'Holding still for prey...';
     }
@@ -621,26 +621,26 @@ export function getFishingIntroStatusText(
   if (toolStyle === 'harpoon') {
     switch (phase) {
       case 'draw_rod':
-        return 'Unslinging iron harpoon...';
+        return 'Pulling out harpoon...';
       case 'bait':
-        return 'Coiling heavy tether rope...';
+        return 'Coiling tether rope...';
       case 'cast_back':
-        return 'Bracing for harpoon heave...';
+        return 'Bracing to throw...';
       case 'cast_fwd':
         return 'Hurling iron harpoon!';
       case 'wait':
-        return 'Tracking deep water wake...';
+        return 'Watching deep wake...';
     }
   }
   switch (phase) {
     case 'draw_rod':
-      return 'Taking out fishing rod...';
+      return 'Drawing fishing rod...';
     case 'bait':
-      return 'Adding bait to the hook...';
+      return 'Hooking bait...';
     case 'cast_back':
       return 'Winding up cast...';
     case 'cast_fwd':
-      return 'Casting into the water...';
+      return 'Casting into water...';
     case 'wait':
       return 'Waiting for a bite...';
   }

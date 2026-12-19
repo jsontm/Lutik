@@ -316,6 +316,31 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     expect(isFishingPose('idle')).toBe(false);
     expect(getFishingHandAnchor('fish_reel_a').offHy).toBeLessThan(getFishingHandAnchor('fish_reel_b').offHy);
 
+    // Round 35 Clean Animation Invariants:
+    // 1. draw_rod reaches directly to the hip bag to pull the tool out cleanly
+    const drawA = getFishingHandAnchor('fish_draw_rod');
+    expect(Math.hypot(drawA.rodHx - drawA.bagX, drawA.rodHy - drawA.bagY)).toBeLessThanOrEqual(4);
+    // 2. cast_back coils cleanly behind the rear shoulder (never slicing across face)
+    const backA = getFishingHandAnchor('fish_cast_back');
+    expect(backA.rodHx).toBeLessThan(18);
+    // 3. catch_hold lowers the tool hand down to waist/hip while offhand holds fish cleanly forward (zero face clipping!)
+    const catchA = getFishingHandAnchor('fish_catch_hold');
+    expect(catchA.rodHy).toBeGreaterThan(catchA.offHy + 4);
+    // 4. All intro status strings fit comfortably in the slim 844x390 landscape pill without ellipsis clipping
+    const styles: FishingToolStyle[] = ['net', 'rod', 'fly_rod', 'spear', 'harpoon'];
+    const phases: Array<'draw_rod' | 'bait' | 'cast_back' | 'cast_fwd' | 'wait'> = [
+      'draw_rod',
+      'bait',
+      'cast_back',
+      'cast_fwd',
+      'wait'
+    ];
+    for (const s of styles) {
+      for (const ph of phases) {
+        expect(getFishingIntroStatusText(ph, s).length, `${s}/${ph} text too long for slim pill`).toBeLessThanOrEqual(26);
+      }
+    }
+
     const session = getLocalPlaytestSession();
     expect(session.characters.length).toBe(12);
     const angler = session.characters.find((c) => c.name === 'LakeAngler');

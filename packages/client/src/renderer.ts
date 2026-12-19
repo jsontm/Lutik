@@ -7038,13 +7038,17 @@ export class WorldRenderer {
             ctx.restore();
           }
 
-          // Live 7-Stage Fishing Choreography: Draw Rod -> Bait Hook -> Cast Arc & Splash -> Variable Wait -> Bite & Varying-Speed Reel -> Fish Leap -> Put in Bag!
+          // Live 7-Stage Pixel-Locked Fishing Choreography:
+          // Pull Tool From Bag -> Hook Bait / Prep -> Cast / Poke Down -> Variable Wait -> Bite & Reel -> Hold Fish -> Stow In Bag!
+          // Rendered strictly on the hero's 1:1 pixel grid (ZERO smooth vector shapes, ZERO floating tools, ZERO face clipping!).
           if ((activeFishingVis || isRemoteFishing) && typeof fishTargetTileX === 'number' && typeof fishTargetTileY === 'number') {
             const fv = activeFishingVis;
             const phase = fv?.phase ?? 'wait';
             const phaseP = fv?.phaseProgress ?? 0;
             const fishSpriteX = Math.round(px - (spriteDrawSize - ts) / 2);
             const anchor = getFishingHandAnchor(pose);
+            const cell = spriteDrawSize / 48; // Exact 1:1 body-pixel size matching hero sprite!
+            const pxW = Math.max(2, Math.ceil(cell));
             const mapBodyPt = (bx: number, by: number): { x: number; y: number } => ({
               x: fishSpriteX + ((facingLeft ? 48 - bx : bx) / 48) * spriteDrawSize,
               y: heroSpriteTopY + (by / 48) * spriteDrawSize
@@ -7055,7 +7059,6 @@ export class WorldRenderer {
             const bagPt = mapBodyPt(anchor.bagX, anchor.bagY);
             const dirSign = facingLeft ? -1 : 1;
 
-            // Match the player's actual equipped Fishing Tool style, tier & target fish personality!
             const rodId = fv?.toolTemplateId ?? equippedLook?.weapon ?? '';
             const toolStyle = fv?.toolStyle ?? getFishingToolStyle(rodId);
             const fishProf = fv?.fishProfile ?? getFishSpeciesProfile(fv?.fishTemplateId);
@@ -7075,38 +7078,175 @@ export class WorldRenderer {
 
             const pondX = (fishTargetTileX + 0.5) * ts;
             const pondY = (fishTargetTileY + 0.52) * ts;
-            const pxU = Math.max(2, Math.round(ts / 24));
             const isVolcanic = fishProf.fightStyle === 'volcanic_thrasher';
+            const outlineCol = '#1c140f';
 
-            // Helper: pixel-art adventurer's leather hip satchel/bag (visible while baiting & stowing caught fish!)
+            // === 1:1 PIXEL-ART PRIMITIVES (matching hero & world tiles seamlessly!) ===
+            const drawPxCell = (x: number, y: number, col: string, sizeMul = 1): void => {
+              const s = Math.max(1, Math.round(cell * sizeMul));
+              ctx.fillStyle = col;
+              ctx.fillRect(Math.round(x - s * 0.5), Math.round(y - s * 0.5), s, s);
+            };
+
+            const drawPxRect = (x: number, y: number, wCells: number, hCells: number, col: string): void => {
+              ctx.fillStyle = col;
+              ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(wCells * cell)), Math.max(1, Math.round(hCells * cell)));
+            };
+
+            const drawPxLine = (
+              x0: number,
+              y0: number,
+              x1: number,
+              y1: number,
+              col: string,
+              sizeCells = 1,
+              outline = false
+            ): void => {
+              const dist = Math.hypot(x1 - x0, y1 - y0);
+              const steps = Math.max(1, Math.ceil(dist / Math.max(1, cell * 0.85)));
+              const coreSz = Math.max(1, Math.round(cell * sizeCells));
+              const outSz = coreSz + 2;
+              if (outline) {
+                ctx.fillStyle = outlineCol;
+                for (let i = 0; i <= steps; i++) {
+                  const t = i / steps;
+                  const sx = Math.round(x0 + (x1 - x0) * t);
+                  const sy = Math.round(y0 + (y1 - y0) * t);
+                  ctx.fillRect(Math.round(sx - outSz * 0.5), Math.round(sy - outSz * 0.5), outSz, outSz);
+                }
+              }
+              ctx.fillStyle = col;
+              for (let i = 0; i <= steps; i++) {
+                const t = i / steps;
+                const sx = Math.round(x0 + (x1 - x0) * t);
+                const sy = Math.round(y0 + (y1 - y0) * t);
+                ctx.fillRect(Math.round(sx - coreSz * 0.5), Math.round(sy - coreSz * 0.5), coreSz, coreSz);
+              }
+            };
+
+            const drawPxQuad = (
+              x0: number,
+              y0: number,
+              cx0: number,
+              cy0: number,
+              x1: number,
+              y1: number,
+              col: string,
+              sizeCells = 1,
+              outline = false,
+              hiCol?: string
+            ): void => {
+              const approxLen = Math.hypot(cx0 - x0, cy0 - y0) + Math.hypot(x1 - cx0, y1 - cy0);
+              const steps = Math.max(4, Math.ceil(approxLen / Math.max(1, cell * 0.85)));
+              const coreSz = Math.max(1, Math.round(cell * sizeCells));
+              const outSz = coreSz + 2;
+              const sample = (t: number) => {
+                const u = 1 - t;
+                return {
+                  x: u * u * x0 + 2 * u * t * cx0 + t * t * x1,
+                  y: u * u * y0 + 2 * u * t * cy0 + t * t * y1
+                };
+              };
+              if (outline) {
+                ctx.fillStyle = outlineCol;
+                for (let i = 0; i <= steps; i++) {
+                  const pt = sample(i / steps);
+                  ctx.fillRect(Math.round(pt.x - outSz * 0.5), Math.round(pt.y - outSz * 0.5), outSz, outSz);
+                }
+              }
+              ctx.fillStyle = col;
+              for (let i = 0; i <= steps; i++) {
+                const pt = sample(i / steps);
+                ctx.fillRect(Math.round(pt.x - coreSz * 0.5), Math.round(pt.y - coreSz * 0.5), coreSz, coreSz);
+              }
+              if (hiCol) {
+                const hiSz = Math.max(1, Math.round(cell * 0.65));
+                ctx.fillStyle = hiCol;
+                for (let i = 1; i < steps; i += 2) {
+                  const pt = sample(i / steps);
+                  ctx.fillRect(Math.round(pt.x - hiSz * 0.5), Math.round(pt.y - coreSz * 0.5), hiSz, hiSz);
+                }
+              }
+            };
+
+            const drawPxRing = (
+              cxR: number,
+              cyR: number,
+              rxPx: number,
+              ryPx: number,
+              col: string,
+              alpha = 0.85
+            ): void => {
+              const perim = Math.PI * (rxPx + ryPx);
+              const steps = Math.max(12, Math.min(48, Math.round(perim / Math.max(1.5, cell * 1.1))));
+              ctx.save();
+              ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+              ctx.fillStyle = col;
+              for (let i = 0; i < steps; i++) {
+                const a = (i / steps) * Math.PI * 2;
+                const rx = Math.round(cxR + Math.cos(a) * rxPx);
+                const ry = Math.round(cyR + Math.sin(a) * ryPx);
+                ctx.fillRect(rx, ry, pxW, Math.max(1, Math.round(cell * 0.85)));
+              }
+              ctx.restore();
+            };
+
+            const drawPxFishShadow = (sx: number, sy: number, lenPx: number, widPx: number, col: string, alpha: number): void => {
+              ctx.save();
+              ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+              const halfL = Math.max(4, Math.round(lenPx * 0.5));
+              const halfW = Math.max(2, Math.round(widPx * 0.5));
+              ctx.fillStyle = col;
+              ctx.fillRect(Math.round(sx - halfL), Math.round(sy - halfW * 0.6), halfL * 2, Math.max(2, Math.round(halfW * 1.3)));
+              ctx.fillRect(Math.round(sx - halfL * 0.7), Math.round(sy - halfW), Math.round(halfL * 1.4), halfW * 2);
+              // Tiny forked tail pixels
+              ctx.fillRect(Math.round(sx - halfL - pxW), Math.round(sy - halfW * 0.9), pxW, pxW);
+              ctx.fillRect(Math.round(sx - halfL - pxW), Math.round(sy + halfW * 0.2), pxW, pxW);
+              ctx.restore();
+            };
+
+            // Crisp pixel-art finger clasp painted OVER the exact tool grip point so hands visibly wrap AROUND the shaft!
+            const drawPxHandClasp = (hx: number, hy: number): void => {
+              const s = Math.max(2, Math.round(cell * 2.2));
+              const rx = Math.round(hx - s * 0.5);
+              const ry = Math.round(hy - s * 0.5);
+              ctx.fillStyle = outlineCol;
+              ctx.fillRect(rx - 1, ry - 1, s + 2, s + 2);
+              ctx.fillStyle = '#c8b498';
+              ctx.fillRect(rx, ry, s, s);
+              ctx.fillStyle = '#efe2cd';
+              ctx.fillRect(rx, ry, s, Math.max(1, Math.round(s * 0.45)));
+            };
+
+            // Crisp pixel-art leather hip satchel sitting flush at hero's waist (opens when pulling tool, grabbing bait, or stowing fish!)
             const drawHipSatchel = (openFrac: number, bouncePx = 0): void => {
-              const bx = Math.round(bagPt.x - pxU * 2.5);
-              const by = Math.round(bagPt.y - pxU * 2 + bouncePx);
-              const bw = pxU * 5;
-              const bh = pxU * 4.5;
-              ctx.fillStyle = '#1c140f';
+              const bw = Math.round(cell * 5);
+              const bh = Math.round(cell * 4.5);
+              const bx = Math.round(bagPt.x - bw * 0.5);
+              const by = Math.round(bagPt.y - bh * 0.5 + bouncePx);
+              ctx.fillStyle = outlineCol;
               ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
               ctx.fillStyle = '#7c4a21';
               ctx.fillRect(bx, by, bw, bh);
               ctx.fillStyle = '#a46530';
-              ctx.fillRect(bx + 1, by + 1, bw - 2, Math.round(bh * 0.45));
+              ctx.fillRect(bx + 1, by + 1, bw - 2, Math.max(2, Math.round(bh * 0.45)));
               if (openFrac > 0.1) {
-                const openH = Math.max(2, Math.round(pxU * 1.4 * openFrac));
+                const openH = Math.max(2, Math.round(cell * 1.6 * openFrac));
                 ctx.fillStyle = '#24160b';
                 ctx.fillRect(bx + 1, by, bw - 2, openH);
-                ctx.fillStyle = '#1c140f';
-                ctx.fillRect(bx - 1, by - openH - 2, bw + 2, pxU + 2);
+                ctx.fillStyle = outlineCol;
+                ctx.fillRect(bx - 1, by - openH - 1, bw + 2, Math.round(cell * 1.4) + 1);
                 ctx.fillStyle = '#b4743c';
-                ctx.fillRect(bx, by - openH - 1, bw, pxU);
+                ctx.fillRect(bx, by - openH, bw, Math.max(2, Math.round(cell * 1.2)));
               } else {
                 ctx.fillStyle = '#5c3416';
-                ctx.fillRect(bx, by + Math.round(bh * 0.42), bw, 2);
+                ctx.fillRect(bx, by + Math.round(bh * 0.44), bw, Math.max(1, Math.round(cell)));
                 ctx.fillStyle = '#facc15';
-                ctx.fillRect(Math.round(bx + bw / 2 - 1), Math.round(by + bh * 0.42), 3, 3);
+                ctx.fillRect(Math.round(bx + bw * 0.5 - 1), Math.round(by + bh * 0.42), pxW, pxW);
               }
             };
 
-            // Helper: crisp curved fishing rod / whippy fly rod + live spinning reel drum at the hero's grip
+            // Proportional pixel-art flexing fishing rod / slender fly rod, ALWAYS gripped dead-center in rodHand!
             const drawFlexingRod = (
               gripX: number,
               gripY: number,
@@ -7115,169 +7255,186 @@ export class WorldRenderer {
               bendDownPx: number,
               crankRad: number,
               showReel = true,
-              slender = false
+              slender = false,
+              claspHand = true
             ): void => {
-              const ctrlX = (gripX + tipX) * 0.52 + dirSign * (bendDownPx * 0.16);
-              const ctrlY = Math.min(gripY, tipY) - ts * (slender ? 0.22 : 0.16) + bendDownPx * 0.34;
-              ctx.lineCap = 'round';
-              ctx.strokeStyle = '#1c140f';
-              ctx.lineWidth = slender ? 3.8 : 4.6;
-              ctx.beginPath();
-              ctx.moveTo(gripX, gripY);
-              ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
-              ctx.stroke();
-              ctx.strokeStyle = rodPal.shaft;
-              ctx.lineWidth = slender ? 2.0 : 2.6;
-              ctx.beginPath();
-              ctx.moveTo(gripX, gripY);
-              ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
-              ctx.stroke();
-              ctx.strokeStyle = rodPal.hi;
-              ctx.lineWidth = 1.0;
-              ctx.beginPath();
-              ctx.moveTo(gripX, gripY - 1);
-              ctx.quadraticCurveTo(ctrlX, ctrlY - 1, tipX, tipY - 1);
-              ctx.stroke();
+              const dx = tipX - gripX;
+              const dy = tipY - gripY;
+              const len = Math.max(1, Math.hypot(dx, dy));
+              const ux = dx / len;
+              const uy = dy / len;
+              // Short grip butt extends 2.2 body-px behind hand so shaft runs cleanly through palm
+              const buttX = gripX - ux * (cell * 2.2);
+              const buttY = gripY - uy * (cell * 2.2);
+              const ctrlX = (gripX + tipX) * 0.54 + dirSign * (bendDownPx * 0.12);
+              const ctrlY = Math.min(gripY, tipY) - cell * (slender ? 2.6 : 1.8) + bendDownPx * 0.42;
+
+              drawPxQuad(buttX, buttY, ctrlX, ctrlY, tipX, tipY, rodPal.shaft, slender ? 0.95 : 1.15, true, rodPal.hi);
 
               if (showReel) {
-                const reelX = gripX + dirSign * 4;
-                const reelY = gripY + 2;
-                ctx.fillStyle = '#1c140f';
-                ctx.fillRect(Math.round(reelX - 4), Math.round(reelY - 4), 8, 8);
+                const reelX = Math.round(gripX + ux * cell * 2.6);
+                const reelY = Math.round(gripY + uy * cell * 2.6 + cell * 1.5);
+                const rSz = Math.max(4, Math.round(cell * 3));
+                ctx.fillStyle = outlineCol;
+                ctx.fillRect(Math.round(reelX - rSz * 0.5 - 1), Math.round(reelY - rSz * 0.5 - 1), rSz + 2, rSz + 2);
                 ctx.fillStyle = rodPal.reel;
-                ctx.fillRect(Math.round(reelX - 3), Math.round(reelY - 3), 6, 6);
-                const crankX = Math.round(reelX + Math.cos(crankRad) * 4.5);
-                const crankY = Math.round(reelY + Math.sin(crankRad) * 4.5);
-                ctx.strokeStyle = '#1c140f';
-                ctx.lineWidth = 2.4;
-                ctx.beginPath();
-                ctx.moveTo(reelX, reelY);
-                ctx.lineTo(crankX, crankY);
-                ctx.stroke();
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(crankX - 1, crankY - 1, 3, 3);
+                ctx.fillRect(Math.round(reelX - rSz * 0.5), Math.round(reelY - rSz * 0.5), rSz, rSz);
+                const crankX = Math.round(reelX + Math.cos(crankRad) * cell * 2.1);
+                const crankY = Math.round(reelY + Math.sin(crankRad) * cell * 2.1);
+                drawPxLine(reelX, reelY, crankX, crankY, outlineCol, 0.8, false);
+                drawPxCell(crankX, crankY, '#ffffff', 0.9);
+              }
+              if (claspHand) {
+                drawPxHandClasp(gripX, gripY);
               }
             };
 
-            // Helper: wooden 3-pronged fishing spear OR heavy iron/obsidian barbed harpoon!
-            const drawSpearOrHarpoon = (
-              tailX: number,
-              tailY: number,
-              headX: number,
-              headY: number,
-              isHarpoon: boolean
-            ): void => {
-              const ang = Math.atan2(headY - tailY, headX - tailX);
+            // Proportional pixel-art 3-pronged fishing trident OR barbed iron harpoon!
+            // Mathematically locked through (gripX, gripY) along unit vector toward (aimX, aimY) so it NEVER floats out of hands!
+            const drawPixelPoleTool = (
+              gripX: number,
+              gripY: number,
+              aimX: number,
+              aimY: number,
+              backCells: number,
+              frontCells: number,
+              isHarpoon: boolean,
+              claspGrip = true,
+              secondHand?: { x: number; y: number }
+            ): { tailX: number; tailY: number; headX: number; headY: number } => {
+              const dx = aimX - gripX;
+              const dy = aimY - gripY;
+              const norm = Math.max(0.001, Math.hypot(dx, dy));
+              const ux = dx / norm;
+              const uy = dy / norm;
+              const pxPerpX = -uy;
+              const pxPerpY = ux;
+
+              const tailX = gripX - ux * (backCells * cell);
+              const tailY = gripY - uy * (backCells * cell);
+              const headX = gripX + ux * (frontCells * cell);
+              const headY = gripY + uy * (frontCells * cell);
+
               const isObs = rodId === 'obsidian_rod';
-              ctx.lineCap = 'round';
-              ctx.strokeStyle = '#1c140f';
-              ctx.lineWidth = isHarpoon ? 5.6 : 4.8;
-              ctx.beginPath();
-              ctx.moveTo(tailX, tailY);
-              ctx.lineTo(headX, headY);
-              ctx.stroke();
-              ctx.strokeStyle = isHarpoon ? (isObs ? '#312e45' : '#475569') : '#784824';
-              ctx.lineWidth = isHarpoon ? 3.2 : 2.6;
-              ctx.beginPath();
-              ctx.moveTo(tailX, tailY);
-              ctx.lineTo(headX, headY);
-              ctx.stroke();
+              const shaftCol = isHarpoon ? (isObs ? '#312e45' : '#475569') : '#784824';
+              const shaftHi = isHarpoon ? (isObs ? '#fb923c' : '#94a3b8') : '#b8824a';
 
-              ctx.save();
-              ctx.translate(headX, headY);
-              ctx.rotate(ang);
+              drawPxLine(tailX, tailY, headX, headY, shaftCol, isHarpoon ? 1.2 : 1.05, true);
+              drawPxLine(tailX, tailY - 1, headX, headY - 1, shaftHi, 0.65, false);
+
               if (isHarpoon) {
-                // Wicked heavy forged iron/obsidian harpoon head with backward barbs
-                ctx.fillStyle = '#1c140f';
-                ctx.beginPath();
-                ctx.moveTo(10, 0);
-                ctx.lineTo(-4, -6);
-                ctx.lineTo(-1, 0);
-                ctx.lineTo(-4, 6);
-                ctx.closePath();
-                ctx.fill();
-                ctx.fillStyle = isObs ? '#f97316' : '#cbd5e1';
-                ctx.beginPath();
-                ctx.moveTo(8, 0);
-                ctx.lineTo(-2, -4.5);
-                ctx.lineTo(0, 0);
-                ctx.lineTo(-2, 4.5);
-                ctx.closePath();
-                ctx.fill();
-                ctx.fillStyle = isObs ? '#fef08a' : '#ffffff';
-                ctx.fillRect(1, -1, 5, 2);
+                // Compact crisp pixel barbed harpoon head (proportional — ~5 body-px long!)
+                const tipX = headX + ux * (cell * 4.5);
+                const tipY = headY + uy * (cell * 4.5);
+                const barbLX = headX - ux * (cell * 1.4) + pxPerpX * (cell * 2.4);
+                const barbLY = headY - uy * (cell * 1.4) + pxPerpY * (cell * 2.4);
+                const barbRX = headX - ux * (cell * 1.4) - pxPerpX * (cell * 2.4);
+                const barbRY = headY - uy * (cell * 1.4) - pxPerpY * (cell * 2.4);
+                const headCol = isObs ? '#f97316' : '#cbd5e1';
+                drawPxLine(headX, headY, tipX, tipY, headCol, 1.35, true);
+                drawPxLine(tipX - ux * cell, tipY - uy * cell, barbLX, barbLY, headCol, 1.0, true);
+                drawPxLine(tipX - ux * cell, tipY - uy * cell, barbRX, barbRY, headCol, 1.0, true);
+                drawPxCell(tipX, tipY, isObs ? '#fef08a' : '#ffffff', 0.9);
               } else {
-                // Three-pronged barbed steel fishing trident!
-                ctx.strokeStyle = '#1c140f';
-                ctx.lineWidth = 3.2;
-                ctx.beginPath();
-                ctx.moveTo(-2, 0);
-                ctx.lineTo(9, 0);
-                ctx.moveTo(0, -4);
-                ctx.lineTo(7, -4);
-                ctx.moveTo(0, 4);
-                ctx.lineTo(7, 4);
-                ctx.moveTo(0, -4);
-                ctx.lineTo(0, 4);
-                ctx.stroke();
-                ctx.strokeStyle = '#e2e8f0';
-                ctx.lineWidth = 1.6;
-                ctx.beginPath();
-                ctx.moveTo(-1, 0);
-                ctx.lineTo(9, 0);
-                ctx.moveTo(1, -4);
-                ctx.lineTo(7, -4);
-                ctx.moveTo(1, 4);
-                ctx.lineTo(7, 4);
-                ctx.moveTo(1, -4);
-                ctx.lineTo(1, 4);
-                ctx.stroke();
+                // Compact crisp 3-pronged pixel steel fishing trident (~4.5 body-px prongs!)
+                const crossLX = headX + pxPerpX * (cell * 2.4);
+                const crossLY = headY + pxPerpY * (cell * 2.4);
+                const crossRX = headX - pxPerpX * (cell * 2.4);
+                const crossRY = headY - pxPerpY * (cell * 2.4);
+                const midTipX = headX + ux * (cell * 4.8);
+                const midTipY = headY + uy * (cell * 4.8);
+                const leftTipX = crossLX + ux * (cell * 3.8);
+                const leftTipY = crossLY + uy * (cell * 3.8);
+                const rightTipX = crossRX + ux * (cell * 3.8);
+                const rightTipY = crossRY + uy * (cell * 3.8);
+                drawPxLine(crossLX, crossLY, crossRX, crossRY, '#cbd5e1', 1.0, true);
+                drawPxLine(headX, headY, midTipX, midTipY, '#e2e8f0', 1.0, true);
+                drawPxLine(crossLX, crossLY, leftTipX, leftTipY, '#cbd5e1', 0.9, true);
+                drawPxLine(crossRX, crossRY, rightTipX, rightTipY, '#cbd5e1', 0.9, true);
+                drawPxCell(midTipX, midTipY, '#ffffff', 0.85);
               }
-              ctx.restore();
+
+              if (claspGrip) {
+                drawPxHandClasp(gripX, gripY);
+                if (secondHand) {
+                  const sdx = secondHand.x - gripX;
+                  const sdy = secondHand.y - gripY;
+                  const perp = Math.abs(sdx * pxPerpX + sdy * pxPerpY);
+                  const along = sdx * ux + sdy * uy;
+                  if (perp <= cell * 1.8 && along >= -backCells * cell && along <= frontCells * cell) {
+                    drawPxHandClasp(secondHand.x, secondHand.y);
+                  }
+                }
+              }
+              return { tailX, tailY, headX, headY };
             };
 
-            // Helper: woven cast net dome/bundle with pixel lattice & lead sinker weights!
-            const drawCastNetMesh = (cxN: number, cyN: number, radiusX: number, radiusY: number, alpha = 0.92): void => {
+            // Crisp pixel-art woven cast net (folded bundle in hand OR pixel lattice net on water — ZERO smooth vector ellipses!)
+            const drawCastNetPixel = (
+              cxN: number,
+              cyN: number,
+              rxPx: number,
+              ryPx: number,
+              alpha = 0.92,
+              isFolded = false
+            ): void => {
               ctx.save();
               ctx.globalAlpha = alpha;
-              // Outer rope rim
-              ctx.strokeStyle = '#1c140f';
-              ctx.lineWidth = 3.4;
-              ctx.beginPath();
-              ctx.ellipse(cxN, cyN, radiusX, radiusY, 0, 0, Math.PI * 2);
-              ctx.stroke();
-              ctx.fillStyle = 'rgba(215, 180, 124, 0.28)';
-              ctx.fill();
-              ctx.strokeStyle = '#d7b47c';
-              ctx.lineWidth = 1.8;
-              ctx.stroke();
-              // Crisp diamond criss-cross woven mesh lines inside net
-              ctx.save();
-              ctx.beginPath();
-              ctx.ellipse(cxN, cyN, Math.max(1, radiusX - 1), Math.max(1, radiusY - 1), 0, 0, Math.PI * 2);
-              ctx.clip();
-              ctx.strokeStyle = 'rgba(236, 206, 152, 0.72)';
-              ctx.lineWidth = 1;
-              const step = Math.max(5, Math.round(radiusX * 0.34));
-              for (let x = -radiusX - radiusY; x <= radiusX + radiusY; x += step) {
-                ctx.beginPath();
-                ctx.moveTo(cxN + x, cyN - radiusY);
-                ctx.lineTo(cxN + x + radiusY * 1.4, cyN + radiusY);
-                ctx.moveTo(cxN + x, cyN + radiusY);
-                ctx.lineTo(cxN + x + radiusY * 1.4, cyN - radiusY);
-                ctx.stroke();
-              }
-              ctx.restore();
-              // Lead sinker weights spaced evenly around net rim
-              const weights = 8;
-              for (let w = 0; w < weights; w++) {
-                const a = (w / weights) * Math.PI * 2;
-                const wx = Math.round(cxN + Math.cos(a) * radiusX);
-                const wy = Math.round(cyN + Math.sin(a) * radiusY);
+              if (isFolded) {
+                const bw = Math.max(7, Math.round(rxPx * 2));
+                const bh = Math.max(6, Math.round(ryPx * 2));
+                const bx = Math.round(cxN - bw * 0.5);
+                const by = Math.round(cyN - bh * 0.5);
+                ctx.fillStyle = outlineCol;
+                ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+                ctx.fillStyle = '#b88a52';
+                ctx.fillRect(bx, by, bw, bh);
+                // Crisp checkered pixel mesh pattern inside folded bundle
+                ctx.fillStyle = '#e8ca8e';
+                for (let gx = 1; gx < bw - 1; gx += pxW * 2) {
+                  for (let gy = 1; gy < bh - 1; gy += pxW * 2) {
+                    ctx.fillRect(bx + gx, by + gy, Math.max(1, pxW - 1), Math.max(1, pxW - 1));
+                  }
+                }
+                // Tiny bottom lead weights
                 ctx.fillStyle = '#334155';
-                ctx.fillRect(wx - 2, wy - 1, 4, 3);
+                ctx.fillRect(bx + 1, by + bh - 1, pxW, pxW);
+                ctx.fillRect(bx + bw - pxW - 1, by + bh - 1, pxW, pxW);
+                ctx.restore();
+                return;
+              }
+
+              // Floating open woven pixel net over water!
+              const step = Math.max(3, Math.round(cell * 2.4));
+              ctx.fillStyle = 'rgba(215, 180, 124, 0.34)';
+              for (let dy = -ryPx; dy <= ryPx; dy += pxW) {
+                const spanX = rxPx * Math.sqrt(Math.max(0, 1 - (dy * dy) / Math.max(1, ryPx * ryPx)));
+                if (spanX >= 1) {
+                  ctx.fillRect(Math.round(cxN - spanX), Math.round(cyN + dy), Math.round(spanX * 2), pxW);
+                }
+              }
+              // Pixel lattice dots inside net ellipse
+              ctx.fillStyle = 'rgba(245, 222, 173, 0.85)';
+              for (let dy = -ryPx + step * 0.5; dy < ryPx; dy += step) {
+                for (let dx = -rxPx + step * 0.5; dx < rxPx; dx += step) {
+                  if ((dx * dx) / Math.max(1, rxPx * rxPx) + (dy * dy) / Math.max(1, ryPx * ryPx) < 0.82) {
+                    ctx.fillRect(Math.round(cxN + dx), Math.round(cyN + dy), Math.max(1, Math.round(cell * 0.9)), Math.max(1, Math.round(cell * 0.9)));
+                  }
+                }
+              }
+              drawPxRing(cxN, cyN, rxPx + 1, ryPx + 1, outlineCol, 0.9);
+              drawPxRing(cxN, cyN, rxPx, ryPx, '#d7b47c', 0.95);
+              // 6 crisp lead sinker weights spaced evenly around net rim
+              for (let w = 0; w < 6; w++) {
+                const a = (w / 6) * Math.PI * 2;
+                const wx = Math.round(cxN + Math.cos(a) * rxPx);
+                const wy = Math.round(cyN + Math.sin(a) * ryPx);
+                ctx.fillStyle = outlineCol;
+                ctx.fillRect(wx - 2, wy - 1, pxW + 2, pxW + 1);
+                ctx.fillStyle = '#475569';
+                ctx.fillRect(wx - 1, wy, pxW, Math.max(1, pxW - 1));
                 ctx.fillStyle = '#cbd5e1';
-                ctx.fillRect(wx - 1, wy - 1, 2, 1);
+                ctx.fillRect(wx - 1, wy, 1, 1);
               }
               ctx.restore();
             };
@@ -7286,31 +7443,30 @@ export class WorldRenderer {
               const rx = Math.round(bx);
               const ry = Math.round(by);
               if (isDryFly) {
-                // Feathered bright dry-fly sitting lightly on the water!
-                ctx.fillStyle = '#18120e';
-                ctx.fillRect(rx - 4, ry - 3, 8, 5);
+                ctx.fillStyle = outlineCol;
+                ctx.fillRect(rx - 3, ry - 2, 6, 4);
                 ctx.fillStyle = rodPal.bobber;
-                ctx.fillRect(rx - 3, ry - 2, 6, 3);
+                ctx.fillRect(rx - 2, ry - 1, 4, 2);
                 ctx.fillStyle = '#ffffff';
-                ctx.fillRect(rx - 2, ry - 4, 2, 2);
-                ctx.fillRect(rx + 1, ry - 4, 2, 2);
+                ctx.fillRect(rx - 2, ry - 3, 2, 1);
+                ctx.fillRect(rx + 1, ry - 3, 2, 1);
                 return;
               }
               if (submerged) {
                 ctx.fillStyle = 'rgba(224, 242, 254, 0.9)';
-                ctx.fillRect(rx - 4, ry - 2, 8, 4);
+                ctx.fillRect(rx - 3, ry - 1, 6, 3);
                 ctx.fillStyle = rodPal.bobber;
-                ctx.fillRect(rx - 2, ry, 4, 2);
+                ctx.fillRect(rx - 1, ry, 3, 2);
                 return;
               }
-              ctx.fillStyle = '#18120e';
-              ctx.fillRect(rx - 4, ry - 4, 8, 8);
+              ctx.fillStyle = outlineCol;
+              ctx.fillRect(rx - 3, ry - 3, 6, 6);
               ctx.fillStyle = rodPal.bobber;
-              ctx.fillRect(rx - 3, ry - 3, 6, 3);
+              ctx.fillRect(rx - 2, ry - 2, 4, 2);
               ctx.fillStyle = '#f8fafc';
-              ctx.fillRect(rx - 3, ry, 6, 3);
+              ctx.fillRect(rx - 2, ry, 4, 2);
               ctx.fillStyle = '#ffffff';
-              ctx.fillRect(rx - 2, ry - 2, 2, 1);
+              ctx.fillRect(rx - 1, ry - 2, 1, 1);
             };
 
             const drawWaterSpray = (
@@ -7320,453 +7476,332 @@ export class WorldRenderer {
               seed: number,
               tintColor = fishProf.splashColor
             ): void => {
-              const dropCount = intensity > 0.7 ? 7 : 4;
+              const dropCount = intensity > 0.7 ? 6 : 4;
               for (let d = 0; d < dropCount; d++) {
                 const ph = ((now / (intensity > 0.7 ? 240 : 420) + d * 0.23 + seed) % 1);
-                const spread = ((d % 2 === 0 ? 1 : -1) * (0.28 + (d / dropCount) * 0.85));
-                const dx = sx + spread * ts * (0.14 + ph * 0.34 * intensity);
-                const dy = sy - Math.sin(ph * Math.PI) * ts * (0.18 + intensity * 0.28);
+                const spread = ((d % 2 === 0 ? 1 : -1) * (0.26 + (d / dropCount) * 0.75));
+                const dx = sx + spread * ts * (0.12 + ph * 0.28 * intensity);
+                const dy = sy - Math.sin(ph * Math.PI) * ts * (0.14 + intensity * 0.22);
                 ctx.fillStyle = isVolcanic && d % 2 === 1 ? '#fb923c' : d % 2 === 0 ? '#ffffff' : tintColor;
-                ctx.globalAlpha = Math.max(0.15, (1 - ph) * 0.92);
-                ctx.fillRect(Math.round(dx), Math.round(dy), pxU, pxU);
+                ctx.globalAlpha = Math.max(0.15, (1 - ph) * 0.9);
+                ctx.fillRect(Math.round(dx), Math.round(dy), pxW, pxW);
               }
               ctx.globalAlpha = 1;
             };
 
-            // Helper: draw the hero's idle held tool during catch_leap / bag_stow
+            // Resting low hip-level tool hold during catch_leap & bag_stow — 100% below face & below held fish (ZERO clipping!)
             const drawStowToolHold = (): void => {
               if (toolStyle === 'net') {
-                drawCastNetMesh(rodHand.x + dirSign * 4, rodHand.y + 4, 7, 5, 0.92);
+                drawCastNetPixel(rodHand.x + dirSign * cell * 2, rodHand.y + cell * 2, cell * 2.8, cell * 2.2, 0.95, true);
+                drawPxHandClasp(rodHand.x, rodHand.y);
               } else if (toolStyle === 'spear' || toolStyle === 'harpoon') {
-                drawSpearOrHarpoon(
-                  rodHand.x - dirSign * ts * 0.14,
-                  rodHand.y + ts * 0.28,
-                  rodHand.x + dirSign * ts * 0.18,
-                  rodHand.y - ts * 0.56,
-                  toolStyle === 'harpoon'
+                drawPixelPoleTool(
+                  rodHand.x,
+                  rodHand.y,
+                  rodHand.x + dirSign * cell * 14,
+                  rodHand.y + cell * 4,
+                  4,
+                  13,
+                  toolStyle === 'harpoon',
+                  true
                 );
               } else {
-                const tipX = rodHand.x + dirSign * ts * (phase === 'catch_leap' ? -0.22 : 0.32);
-                const tipY = rodHand.y - ts * (phase === 'catch_leap' ? 0.56 : 0.44);
-                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, phase === 'catch_leap' ? 3 : 0, 0, true, toolStyle === 'fly_rod');
+                const tipX = rodHand.x + dirSign * cell * 13;
+                const tipY = rodHand.y - cell * 2;
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, 0, 0, true, toolStyle === 'fly_rod', true);
               }
             };
 
             ctx.save();
 
             if (phase === 'draw_rod') {
-              // Stage 1: Draw the equipped tool (Cast Net, Fly Rod, Spear, Harpoon, or Classic Rod!)
+              // Stage 1: Open leather hip satchel & pull equipped fishing tool cleanly OUT of the bag into hand!
               const ease = 1 - Math.pow(1 - phaseP, 2);
+              drawHipSatchel(1 - ease * 0.25, 0);
               if (toolStyle === 'net') {
-                const netX = rodHand.x + dirSign * ts * (-0.12 + ease * 0.24);
-                const netY = rodHand.y + ts * (0.14 - ease * 0.14);
-                drawCastNetMesh(netX, netY, 5 + ease * 4, 4 + ease * 3, 0.95);
+                const netX = bagPt.x + (rodHand.x + dirSign * cell * 2 - bagPt.x) * ease;
+                const netY = bagPt.y - cell * 1.5 + (rodHand.y - bagPt.y) * ease;
+                drawCastNetPixel(netX, netY, cell * (1.8 + ease * 1.3), cell * (1.5 + ease * 1.0), 0.96, true);
+                drawPxHandClasp(rodHand.x, rodHand.y);
               } else if (toolStyle === 'spear' || toolStyle === 'harpoon') {
-                const headX = rodHand.x + dirSign * ts * (-0.2 + ease * 0.58);
-                const headY = rodHand.y - ts * (0.12 + ease * 0.48);
-                const tailX = rodHand.x - dirSign * ts * 0.22;
-                const tailY = rodHand.y + ts * 0.22;
-                drawSpearOrHarpoon(tailX, tailY, headX, headY, toolStyle === 'harpoon');
+                // Shaft slides smoothly up & forward out of hip pack right through rodHand!
+                const reach = 5 + ease * 10;
+                drawPixelPoleTool(
+                  rodHand.x,
+                  rodHand.y,
+                  rodHand.x + dirSign * cell * 11,
+                  rodHand.y - cell * 9,
+                  2 + ease * 2,
+                  reach,
+                  toolStyle === 'harpoon',
+                  true
+                );
               } else {
-                const tipX = rodHand.x + dirSign * ts * (-0.28 + ease * 0.56);
-                const tipY = rodHand.y - ts * (0.24 + ease * 0.42);
-                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, 0, 0, ease > 0.35, toolStyle === 'fly_rod');
-                if (phaseP > 0.35 && phaseP < 0.92) {
-                  ctx.fillStyle = '#fef08a';
-                  ctx.fillRect(Math.round(tipX - 3), Math.round(tipY), 7, 2);
-                  ctx.fillRect(Math.round(tipX), Math.round(tipY - 3), 2, 7);
+                // Rod emerges smoothly from open hip bag, expanding to full proportional rod length!
+                const tipX = rodHand.x + dirSign * cell * (4 + ease * 10);
+                const tipY = rodHand.y - cell * (4 + ease * 8);
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, 0, 0, ease > 0.45, toolStyle === 'fly_rod', true);
+                if (phaseP > 0.6 && phaseP < 0.94) {
+                  drawPxRect(tipX - cell * 1.5, tipY, 3, 1, '#fef08a');
+                  drawPxRect(tipX, tipY - cell * 1.5, 1, 3, '#fef08a');
                 }
               }
             } else if (phase === 'bait') {
-              // Stage 2: Tool-specific prep! (Gather net folds / tie bright dry-fly / stalk with spear / coil harpoon rope / bait worm!)
+              // Stage 2: Clean tool-specific prep! (Pull worm from bag onto hook / tie dry-fly / fold net / aim spear / coil rope)
               if (toolStyle === 'net') {
-                const gatherPulse = Math.sin(phaseP * Math.PI * 2) * 3;
-                ctx.strokeStyle = '#c89b63';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(rodHand.x, rodHand.y);
-                ctx.quadraticCurveTo((rodHand.x + offHand.x) * 0.5, rodHand.y + 8 + gatherPulse, offHand.x, offHand.y);
-                ctx.stroke();
-                drawCastNetMesh(
-                  (rodHand.x + offHand.x) * 0.5 + dirSign * 4,
-                  rodHand.y + 7 + gatherPulse * 0.5,
-                  9 + Math.sin(phaseP * Math.PI) * 3,
-                  6,
-                  0.95
-                );
+                const midX = (rodHand.x + offHand.x) * 0.5 + dirSign * cell * 2;
+                const midY = (rodHand.y + offHand.y) * 0.5 + cell * 2 + Math.sin(phaseP * Math.PI * 2) * cell;
+                drawCastNetPixel(midX, midY, cell * 3.4, cell * 2.5, 0.96, true);
+                drawPxHandClasp(rodHand.x, rodHand.y);
+                drawPxHandClasp(offHand.x, offHand.y);
               } else if (toolStyle === 'spear') {
-                // Stalking low poise aimed over the pond with faint prey glint below!
-                const aimX = rodHand.x + dirSign * ts * 0.62;
-                const aimY = rodHand.y - ts * 0.14 + Math.sin(now / 220) * 1.5;
-                drawSpearOrHarpoon(rodHand.x - dirSign * ts * 0.25, rodHand.y - ts * 0.08, aimX, aimY, false);
-                ctx.fillStyle = `rgba(125, 211, 252, ${0.28 + 0.22 * Math.sin(now / 160)})`;
-                ctx.beginPath();
-                ctx.ellipse(pondX + Math.sin(now / 240) * 6, pondY + 2, 9, 4, 0, 0, Math.PI * 2);
-                ctx.fill();
+                // Two-handed stalking poise aimed cleanly downward toward the water spot (shaft passes through BOTH hands!)
+                drawPixelPoleTool(
+                  rodHand.x,
+                  rodHand.y,
+                  pondX,
+                  pondY + Math.sin(now / 220) * 1.5,
+                  5.5,
+                  14.5,
+                  false,
+                  true,
+                  offHand
+                );
+                drawPxFishShadow(pondX + Math.sin(now / 240) * 4, pondY + 2, 10, 4, '#7dd3fc', 0.35 + 0.15 * Math.sin(now / 160));
               } else if (toolStyle === 'harpoon') {
-                // Coiling thick hemp tether rope beside braced iron harpoon!
-                const headX = rodHand.x + dirSign * ts * 0.44;
-                const headY = rodHand.y - ts * 0.48;
-                drawSpearOrHarpoon(rodHand.x - dirSign * ts * 0.18, rodHand.y + ts * 0.22, headX, headY, true);
-                const coils = 2 + Math.floor(phaseP * 2);
-                ctx.strokeStyle = '#c89b63';
-                ctx.lineWidth = 2.2;
-                for (let c = 0; c < coils; c++) {
-                  ctx.beginPath();
-                  ctx.ellipse(offHand.x, offHand.y + 4, 4 + c * 2.2, 3 + c * 1.4, 0, 0, Math.PI * 2);
-                  ctx.stroke();
+                // Braced harpoon held firmly in rodHand while offHand neatly coils pixel hemp rope!
+                drawPixelPoleTool(
+                  rodHand.x,
+                  rodHand.y,
+                  rodHand.x + dirSign * cell * 11,
+                  rodHand.y - cell * 10,
+                  5,
+                  14,
+                  true,
+                  true
+                );
+                drawPxRing(offHand.x, offHand.y + cell * 2.5, cell * 2.6, cell * 1.8, '#c89b63', 0.95);
+                if (phaseP > 0.45) {
+                  drawPxRing(offHand.x, offHand.y + cell * 2.5, cell * 3.8, cell * 2.5, '#d7b47c', 0.9);
                 }
+                drawPxHandClasp(offHand.x, offHand.y);
               } else if (toolStyle === 'fly_rod') {
-                // Tying bright feathered dry-fly onto slender tippet!
-                drawHipSatchel(phaseP < 0.4 ? 0.8 : 0.15, 0);
-                const tipX = rodHand.x + dirSign * ts * 0.46;
-                const tipY = rodHand.y - ts * 0.42;
-                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, 3, 0, true, true);
-                const flyX = offHand.x + dirSign * 4;
-                const flyY = offHand.y + 2 + Math.sin(now / 120) * 1.5;
-                ctx.strokeStyle = rodPal.line;
-                ctx.lineWidth = 1.2;
-                ctx.beginPath();
-                ctx.moveTo(tipX, tipY);
-                ctx.quadraticCurveTo((tipX + flyX) * 0.5, flyY - 8, flyX, flyY);
-                ctx.stroke();
+                drawHipSatchel(phaseP < 0.42 ? 0.85 : 0.12, 0);
+                const tipX = rodHand.x + dirSign * cell * 12;
+                const tipY = rodHand.y - cell * 11;
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, 1.5, 0, true, true, true);
+                const hookX = rodHand.x + dirSign * cell * 6.5;
+                const hookY = offHand.y + cell * 1.5;
+                drawPxQuad(tipX, tipY, (tipX + hookX) * 0.5 + dirSign * cell, (tipY + hookY) * 0.5, hookX, hookY, rodPal.line, 0.75);
+                const moveT = Math.min(1, phaseP / 0.55);
+                const flyX = moveT < 1 ? bagPt.x + (hookX - bagPt.x) * moveT : hookX;
+                const flyY = moveT < 1 ? bagPt.y + (hookY - bagPt.y) * moveT - Math.sin(moveT * Math.PI) * cell * 5 : hookY;
                 drawBobber(flyX, flyY, false, true);
                 if (phaseP >= 0.58) {
                   const spAlpha = Math.sin(((phaseP - 0.58) / 0.42) * Math.PI);
                   ctx.globalAlpha = Math.max(0, spAlpha);
-                  ctx.fillStyle = '#fef08a';
-                  ctx.fillRect(Math.round(flyX - 4), Math.round(flyY), 9, 2);
-                  ctx.fillRect(Math.round(flyX), Math.round(flyY - 4), 2, 9);
+                  drawPxRect(hookX - cell * 2, hookY, 4, 1, '#fef08a');
+                  drawPxRect(hookX, hookY - cell * 2, 1, 4, '#fef08a');
                   ctx.globalAlpha = 1;
                 }
               } else {
-                // Classic Fishing Rod: pouch open + wiggling pink worm snapping onto silver hook!
-                drawHipSatchel(phaseP < 0.45 ? 0.85 : 0.2, 0);
-                const tipX = rodHand.x + dirSign * ts * 0.42;
-                const tipY = rodHand.y - ts * 0.36;
-                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, 2, 0, true);
-                const hookX = offHand.x + dirSign * 4;
-                const hookY = offHand.y + 4 + Math.sin(now / 150) * 1.2;
-                ctx.strokeStyle = rodPal.line;
-                ctx.lineWidth = 1.2;
-                ctx.beginPath();
-                ctx.moveTo(tipX, tipY);
-                ctx.lineTo(hookX, hookY);
-                ctx.stroke();
+                // Classic Fishing Rod: open hip pouch -> pink bait worm lifted cleanly onto hanging silver hook!
+                drawHipSatchel(phaseP < 0.45 ? 0.9 : 0.15, 0);
+                const tipX = rodHand.x + dirSign * cell * 11.5;
+                const tipY = rodHand.y - cell * 10.5;
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, 1.5, 0, true, false, true);
+                const hookX = rodHand.x + dirSign * cell * 6;
+                const hookY = offHand.y + cell * 2;
+                drawPxLine(tipX, tipY, hookX, hookY, rodPal.line, 0.75);
+                // Crisp tiny silver pixel hook
                 ctx.fillStyle = '#e2e8f0';
-                ctx.fillRect(Math.round(hookX - 1), Math.round(hookY), 3, 4);
-                ctx.fillRect(Math.round(hookX + dirSign * 1), Math.round(hookY + 3), 2, 2);
+                ctx.fillRect(Math.round(hookX), Math.round(hookY), pxW, pxW * 2);
+                ctx.fillRect(Math.round(hookX + dirSign * pxW), Math.round(hookY + pxW), pxW, pxW);
+                // Pink bait worm pulled smoothly from hip satchel directly onto hook!
                 const moveT = Math.min(1, phaseP / 0.58);
-                const baitX = moveT < 1 ? bagPt.x + (hookX - bagPt.x) * moveT : hookX + Math.sin(now / 70) * 1.4;
-                const baitY = moveT < 1 ? bagPt.y + (hookY - bagPt.y) * moveT - Math.sin(moveT * Math.PI) * ts * 0.24 : hookY + 2;
-                ctx.fillStyle = '#1c140f';
-                ctx.fillRect(Math.round(baitX - 4), Math.round(baitY - 2), 8, 5);
+                const baitX = moveT < 1 ? bagPt.x + (hookX - bagPt.x) * moveT : hookX + Math.sin(now / 75) * 1.1;
+                const baitY = moveT < 1 ? bagPt.y + (hookY - bagPt.y) * moveT - Math.sin(moveT * Math.PI) * cell * 5 : hookY + pxW;
+                ctx.fillStyle = outlineCol;
+                ctx.fillRect(Math.round(baitX - 3), Math.round(baitY - 1), 7, 4);
                 ctx.fillStyle = '#fb7185';
-                ctx.fillRect(Math.round(baitX - 3), Math.round(baitY - 1), 6, 3);
+                ctx.fillRect(Math.round(baitX - 2), Math.round(baitY), 5, 2);
                 ctx.fillStyle = '#fecdd3';
-                ctx.fillRect(Math.round(baitX - 2), Math.round(baitY - 1), 3, 1);
+                ctx.fillRect(Math.round(baitX - 1), Math.round(baitY), 2, 1);
                 if (phaseP >= 0.6) {
                   const spAlpha = Math.sin(((phaseP - 0.6) / 0.4) * Math.PI);
                   ctx.globalAlpha = Math.max(0, spAlpha);
-                  ctx.fillStyle = '#fde047';
-                  ctx.fillRect(Math.round(hookX - 5), Math.round(hookY + 1), 11, 2);
-                  ctx.fillRect(Math.round(hookX), Math.round(hookY - 4), 2, 11);
-                  ctx.fillStyle = '#ffffff';
-                  ctx.fillRect(Math.round(hookX - 1), Math.round(hookY), 3, 3);
+                  drawPxRect(hookX - cell * 2, hookY + cell, 4, 1, '#fde047');
+                  drawPxRect(hookX, hookY - cell, 1, 4, '#fde047');
                   ctx.globalAlpha = 1;
                 }
               }
             } else if (phase === 'cast_back') {
-              // Stage 3A: Tool-specific windup! (Net shoulder spin / Fly Rod figure-8 overhead loops / Spear raise / Harpoon heave!)
+              // Stage 3A: Clean coil behind back shoulder — 100% clear of head/helmet!
               const swing = Math.sin(phaseP * Math.PI * 0.5);
               if (toolStyle === 'net') {
-                const netX = rodHand.x - dirSign * ts * (0.24 + swing * 0.26);
-                const netY = rodHand.y - ts * (0.14 + swing * 0.22);
-                ctx.strokeStyle = '#c89b63';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(offHand.x, offHand.y);
-                ctx.lineTo(netX, netY);
-                ctx.stroke();
-                drawCastNetMesh(netX, netY, 9, 6, 0.96);
+                drawPxLine(offHand.x, offHand.y, rodHand.x, rodHand.y, '#c89b63', 0.9);
+                drawCastNetPixel(rodHand.x - dirSign * cell * (1 + swing * 1.5), rodHand.y - cell * 1.5, cell * 3.2, cell * 2.4, 0.96, true);
+                drawPxHandClasp(rodHand.x, rodHand.y);
               } else if (toolStyle === 'fly_rod') {
-                // Iconic figure-8 false-cast silk loops whistling back & forth above hero's head!
-                const osc = Math.sin(phaseP * Math.PI * 2.5);
-                const tipX = rodHand.x + dirSign * ts * (-0.1 + osc * 0.52);
-                const tipY = rodHand.y - ts * (0.64 + Math.abs(osc) * 0.14);
-                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, -osc * 8, 0, true, true);
-                const loopEndX = tipX - dirSign * ts * (0.38 * Math.sign(osc || 1));
-                const loopEndY = tipY - ts * 0.14 + Math.cos(phaseP * Math.PI * 3) * ts * 0.18;
-                ctx.strokeStyle = rodPal.line;
-                ctx.lineWidth = 1.6;
-                ctx.beginPath();
-                ctx.moveTo(tipX, tipY);
-                ctx.bezierCurveTo(
-                  tipX + dirSign * ts * 0.35,
-                  tipY - ts * 0.42,
-                  loopEndX - dirSign * ts * 0.25,
-                  loopEndY + ts * 0.32,
-                  loopEndX,
-                  loopEndY
-                );
-                ctx.stroke();
-                drawBobber(loopEndX, loopEndY, false, true);
+                const osc = Math.sin(phaseP * Math.PI * 2.2);
+                const tipX = rodHand.x - dirSign * cell * (6 - osc * 4.5);
+                const tipY = rodHand.y - cell * (13 + Math.abs(osc) * 2);
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, -osc * 3.5, 0, true, true, true);
+                const flyX = tipX - dirSign * cell * (6 * Math.sign(osc || 1));
+                const flyY = tipY - cell * 1.5 + Math.cos(phaseP * Math.PI * 2.6) * cell * 2.5;
+                drawPxQuad(tipX, tipY, (tipX + flyX) * 0.5, tipY - cell * 5, flyX, flyY, rodPal.line, 0.8);
+                drawBobber(flyX, flyY, false, true);
               } else if (toolStyle === 'spear' || toolStyle === 'harpoon') {
                 const isHarp = toolStyle === 'harpoon';
-                const backShift = isHarp ? 0.52 : 0.34;
-                const headX = rodHand.x + dirSign * ts * (0.42 - swing * 0.25);
-                const headY = rodHand.y - ts * (0.58 + swing * 0.22);
-                const tailX = rodHand.x - dirSign * ts * (0.28 + swing * backShift);
-                const tailY = rodHand.y - ts * (0.3 + swing * 0.24);
-                drawSpearOrHarpoon(tailX, tailY, headX, headY, isHarp);
+                // Raised cleanly behind shoulder aimed diagonally forward-down toward the pond!
+                const aimX = rodHand.x + dirSign * cell * 14;
+                const aimY = rodHand.y - cell * (isHarp ? 5 : 2) + (pondY > rodHand.y ? cell * 3 : -cell * 2);
+                const { tailX, tailY } = drawPixelPoleTool(
+                  rodHand.x,
+                  rodHand.y,
+                  aimX,
+                  aimY,
+                  6 + swing * 2,
+                  13,
+                  isHarp,
+                  true
+                );
                 if (isHarp) {
-                  ctx.strokeStyle = '#c89b63';
-                  ctx.lineWidth = 2;
-                  ctx.beginPath();
-                  ctx.moveTo(offHand.x, offHand.y);
-                  ctx.quadraticCurveTo(rodHand.x, rodHand.y + 8, tailX, tailY);
-                  ctx.stroke();
+                  drawPxQuad(offHand.x, offHand.y, rodHand.x, rodHand.y + cell * 4, tailX, tailY, '#c89b63', 0.95);
+                  drawPxHandClasp(offHand.x, offHand.y);
                 }
               } else {
-                const tipX = rodHand.x - dirSign * ts * (0.28 + swing * 0.48);
-                const tipY = rodHand.y - ts * (0.48 + swing * 0.2);
-                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, -6, 0, true);
-                const trailX = tipX - dirSign * ts * 0.16;
-                const trailY = tipY + ts * 0.28;
-                ctx.strokeStyle = rodPal.line;
-                ctx.lineWidth = 1.2;
-                ctx.beginPath();
-                ctx.moveTo(tipX, tipY);
-                ctx.lineTo(trailX, trailY);
-                ctx.stroke();
+                const tipX = rodHand.x - dirSign * cell * (7 + swing * 4.5);
+                const tipY = rodHand.y - cell * (11 + swing * 3.5);
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, -3, 0, true, false, true);
+                const trailX = tipX - dirSign * cell * 3;
+                const trailY = tipY + cell * 5;
+                drawPxLine(tipX, tipY, trailX, trailY, rodPal.line, 0.75);
                 drawBobber(trailX, trailY);
               }
             } else if (phase === 'cast_fwd') {
-              // Stage 3B: Tool-specific deployment into the pond + splash!
+              // Stage 3B: Crisp forward flick / clean downward spear poke / net throw / harpoon hurl!
               const flyT = Math.min(1, Math.max(0, (phaseP - 0.1) / 0.8));
               if (toolStyle === 'net') {
-                // Circular woven cast net spinning outward & blooming wide over the water!
                 const netX = rodHand.x + (pondX - rodHand.x) * flyT;
-                const netY = rodHand.y + (pondY - rodHand.y) * flyT - Math.sin(flyT * Math.PI) * ts * 0.78;
-                const openR = 7 + Math.pow(flyT, 0.7) * (ts * 0.44);
-                ctx.strokeStyle = '#c89b63';
-                ctx.lineWidth = 1.8;
-                ctx.beginPath();
-                ctx.moveTo(rodHand.x, rodHand.y);
-                ctx.quadraticCurveTo((rodHand.x + netX) * 0.5, Math.min(rodHand.y, netY) - ts * 0.12, netX, netY);
-                ctx.stroke();
-                drawCastNetMesh(netX, netY, openR, openR * 0.54, 0.94);
+                const netY = rodHand.y + (pondY - rodHand.y) * flyT - Math.sin(flyT * Math.PI) * ts * 0.56;
+                const openR = cell * (3.2 + Math.pow(flyT, 0.75) * 9.5);
+                drawPxQuad(rodHand.x, rodHand.y, (rodHand.x + netX) * 0.5, Math.min(rodHand.y, netY) - cell * 4, netX, netY, '#c89b63', 0.9);
+                drawPxHandClasp(rodHand.x, rodHand.y);
+                drawCastNetPixel(netX, netY, openR, openR * 0.54, 0.94, flyT < 0.22);
                 if (phaseP >= 0.8) {
                   const sp = (phaseP - 0.8) / 0.2;
-                  ctx.strokeStyle = `rgba(186, 230, 253, ${(1 - sp) * 0.95})`;
-                  ctx.lineWidth = 2.4;
-                  ctx.beginPath();
-                  ctx.ellipse(pondX, pondY + 2, openR * (0.9 + sp * 0.45), openR * 0.52 * (0.9 + sp * 0.45), 0, 0, Math.PI * 2);
-                  ctx.stroke();
-                  drawWaterSpray(pondX, pondY, 1.0, 0.25);
+                  drawPxRing(pondX, pondY + 2, openR * (0.9 + sp * 0.35), openR * 0.52 * (0.9 + sp * 0.35), '#bae6fd', (1 - sp) * 0.9);
+                  drawWaterSpray(pondX, pondY, 0.95, 0.25);
                 }
               } else if (toolStyle === 'spear') {
-                // Lightning downward spear jab plunging straight into the water!
+                // Clean downward spear poke aimed directly into the water — ALWAYS gripped firmly in rodHand!
                 const jabT = Math.min(1, phaseP * 1.55);
                 const easeJab = 1 - Math.pow(1 - jabT, 3);
-                const headX = rodHand.x + (pondX - rodHand.x) * easeJab;
-                const headY = rodHand.y - ts * 0.52 * (1 - easeJab) + (pondY + 4 - rodHand.y) * easeJab;
-                const tailX = headX - dirSign * ts * 0.65;
-                const tailY = headY - ts * 0.65;
-                drawSpearOrHarpoon(tailX, tailY, headX, headY, false);
+                const aimX = rodHand.x + (pondX - rodHand.x) * (0.45 + easeJab * 0.55);
+                const aimY = rodHand.y + (pondY + 3 - rodHand.y) * (0.3 + easeJab * 0.7);
+                // Shaft slides forward cleanly through the grip (total length stays natural ~21 body-px!)
+                const backC = 6.5 - easeJab * 3.2;
+                const frontC = 14.5 + easeJab * 4.5;
+                drawPixelPoleTool(rodHand.x, rodHand.y, aimX, aimY, backC, frontC, false, true);
                 if (phaseP >= 0.58) {
                   const sp = (phaseP - 0.58) / 0.42;
-                  ctx.strokeStyle = `rgba(224, 242, 254, ${(1 - sp) * 0.95})`;
-                  ctx.lineWidth = 2.4;
-                  ctx.beginPath();
-                  ctx.ellipse(pondX, pondY + 3, 5 + sp * 20, 2.5 + sp * 10, 0, 0, Math.PI * 2);
-                  ctx.stroke();
-                  drawWaterSpray(pondX, pondY, 1.15, 0.4);
+                  drawPxRing(pondX, pondY + 3, 4 + sp * 14, 2 + sp * 7, '#e0f2fe', (1 - sp) * 0.92);
+                  drawWaterSpray(pondX, pondY, 1.0, 0.4);
                 }
               } else if (toolStyle === 'harpoon') {
-                // Heavy iron harpoon hurled across the lake trailing a curling thick hemp rope + huge geyser!
+                // Crisp harpoon throw with pixel hemp tether anchored straight in offHand!
                 const harpX = rodHand.x + (pondX - rodHand.x) * flyT;
-                const harpY = rodHand.y + (pondY - rodHand.y) * flyT - Math.sin(flyT * Math.PI) * ts * 0.85;
-                const dx = pondX - rodHand.x;
-                const dy = pondY - rodHand.y;
-                const norm = Math.max(1, Math.hypot(dx, dy));
-                const tailX = harpX - (dx / norm) * ts * 0.52;
-                const tailY = harpY - (dy / norm) * ts * 0.52 - (1 - flyT) * ts * 0.22;
-                // Thick hemp rope whipping behind harpoon
-                ctx.strokeStyle = '#c89b63';
-                ctx.lineWidth = 2.4;
-                ctx.beginPath();
-                ctx.moveTo(offHand.x, offHand.y);
-                ctx.quadraticCurveTo((offHand.x + tailX) * 0.5, Math.min(offHand.y, tailY) - ts * 0.24, tailX, tailY);
-                ctx.stroke();
-                drawSpearOrHarpoon(tailX, tailY, harpX, harpY, true);
+                const harpY = rodHand.y + (pondY - rodHand.y) * flyT - Math.sin(flyT * Math.PI) * ts * 0.6;
+                const aimX = pondX;
+                const aimY = pondY + (1 - flyT) * ts * 0.1;
+                const { tailX, tailY } = drawPixelPoleTool(harpX, harpY, aimX, aimY, 8, 8, true, false);
+                drawPxQuad(offHand.x, offHand.y, (offHand.x + tailX) * 0.5, Math.min(offHand.y, tailY) - cell * 5, tailX, tailY, '#c89b63', 1.0, true);
+                drawPxHandClasp(offHand.x, offHand.y);
                 if (phaseP >= 0.78) {
                   const sp = (phaseP - 0.78) / 0.22;
-                  ctx.strokeStyle = `rgba(254, 240, 138, ${(1 - sp) * 0.9})`;
-                  ctx.lineWidth = 2.8;
-                  ctx.beginPath();
-                  ctx.ellipse(pondX, pondY + 3, 8 + sp * 26, 4 + sp * 13, 0, 0, Math.PI * 2);
-                  ctx.stroke();
-                  drawWaterSpray(pondX, pondY, 1.3, 0.7);
-                }
-              } else if (toolStyle === 'fly_rod') {
-                // Sweeping S-ribbon roll-cast unrolling gracefully to land the dry-fly lightly!
-                const rodWhip = Math.min(1, phaseP * 2.0);
-                const easeWhip = 1 - Math.pow(1 - rodWhip, 3);
-                const tipX = rodHand.x + dirSign * ts * (-0.35 + easeWhip * 1.1);
-                const tipY = rodHand.y - ts * (0.68 - easeWhip * 0.16);
-                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, easeWhip * 12, 0, true, true);
-                const flyX = tipX + (pondX - tipX) * flyT;
-                const flyY = tipY + (pondY - tipY) * flyT - Math.sin(flyT * Math.PI) * ts * 0.72;
-                ctx.strokeStyle = rodPal.line;
-                ctx.lineWidth = 1.5;
-                ctx.beginPath();
-                ctx.moveTo(tipX, tipY);
-                ctx.bezierCurveTo(
-                  tipX + (flyX - tipX) * 0.35,
-                  Math.min(tipY, flyY) - ts * 0.45,
-                  tipX + (flyX - tipX) * 0.72,
-                  Math.max(tipY, flyY) - ts * 0.18,
-                  flyX,
-                  flyY
-                );
-                ctx.stroke();
-                drawBobber(flyX, flyY, false, true);
-                if (phaseP >= 0.84) {
-                  const sp = (phaseP - 0.84) / 0.16;
-                  ctx.strokeStyle = `rgba(254, 240, 138, ${(1 - sp) * 0.85})`;
-                  ctx.lineWidth = 1.5;
-                  ctx.beginPath();
-                  ctx.ellipse(pondX, pondY + 2, 4 + sp * 14, 2 + sp * 7, 0, 0, Math.PI * 2);
-                  ctx.stroke();
-                }
-              } else {
-                const rodWhip = Math.min(1, phaseP * 2.1);
-                const easeWhip = 1 - Math.pow(1 - rodWhip, 3);
-                const tipX = rodHand.x + dirSign * ts * (-0.42 + easeWhip * 1.14);
-                const tipY = rodHand.y - ts * (0.64 - easeWhip * 0.14);
-                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, easeWhip * 10, 0, true);
-                const bobX = tipX + (pondX - tipX) * flyT;
-                const bobY = tipY + (pondY - tipY) * flyT - Math.sin(flyT * Math.PI) * ts * 0.95;
-                ctx.strokeStyle = rodPal.line;
-                ctx.lineWidth = 1.25;
-                ctx.beginPath();
-                ctx.moveTo(tipX, tipY);
-                ctx.quadraticCurveTo((tipX + bobX) * 0.5, Math.min(tipY, bobY) - ts * 0.18, bobX, bobY);
-                ctx.stroke();
-                drawBobber(bobX, bobY);
-                if (phaseP >= 0.82) {
-                  const sp = (phaseP - 0.82) / 0.18;
-                  ctx.strokeStyle = `rgba(186, 230, 253, ${(1 - sp) * 0.9})`;
-                  ctx.lineWidth = 2;
-                  ctx.beginPath();
-                  ctx.ellipse(pondX, pondY + 3, 6 + sp * 18, 3 + sp * 9, 0, 0, Math.PI * 2);
-                  ctx.stroke();
-                  drawWaterSpray(pondX, pondY, 0.85, 0.2);
-                }
-              }
-            } else if (phase === 'wait' || phase === 'escaped') {
-              // Stage 4: Variable wait — tailored to each tool + species tease nibbles!
-              const nibble = fv?.teaseNibble ?? 0;
-              if (toolStyle === 'net') {
-                const driftX = pondX + Math.sin(now / 420) * 2;
-                const driftY = pondY + Math.cos(now / 360) * 1.5;
-                ctx.strokeStyle = '#c89b63';
-                ctx.lineWidth = 1.8;
-                ctx.beginPath();
-                ctx.moveTo(rodHand.x, rodHand.y);
-                ctx.quadraticCurveTo((rodHand.x + driftX) * 0.5, Math.max(rodHand.y, driftY) - 6, driftX, driftY);
-                ctx.stroke();
-                drawCastNetMesh(driftX, driftY, ts * (0.42 - nibble * 0.04), ts * 0.23, phase === 'escaped' ? 0.5 : 0.72);
-                if (nibble > 0.08 && phase !== 'escaped') {
-                  ctx.fillStyle = fishProf.bodyColor;
-                  ctx.globalAlpha = nibble * 0.75;
-                  ctx.beginPath();
-                  ctx.ellipse(driftX + Math.sin(now / 80) * 6, driftY, 7, 3, 0, 0, Math.PI * 2);
-                  ctx.fill();
-                  ctx.globalAlpha = 1;
-                }
-              } else if (toolStyle === 'spear') {
-                // Poised trident aimed directly down over the ripples watching prey glide closer
-                const headX = rodHand.x + dirSign * ts * 0.68;
-                const headY = rodHand.y - ts * 0.05 + nibble * 5;
-                drawSpearOrHarpoon(rodHand.x - dirSign * ts * 0.24, rodHand.y - ts * 0.44, headX, headY, false);
-                if (nibble > 0.08 && phase !== 'escaped') {
-                  ctx.fillStyle = fishProf.bodyColor;
-                  ctx.globalAlpha = nibble * 0.68;
-                  ctx.beginPath();
-                  ctx.ellipse(pondX + Math.sin(now / 110) * 7, pondY + 3, 9, 3.5, 0, 0, Math.PI * 2);
-                  ctx.fill();
-                  ctx.globalAlpha = 1;
-                }
-              } else if (toolStyle === 'harpoon') {
-                // Thick hemp harpoon tether running into the deep dropoff + ominous dark swirl
-                ctx.strokeStyle = '#c89b63';
-                ctx.lineWidth = 2.4;
-                ctx.beginPath();
-                ctx.moveTo(rodHand.x, rodHand.y);
-                ctx.quadraticCurveTo((rodHand.x + pondX) * 0.5, Math.max(rodHand.y, pondY) - ts * 0.08, pondX, pondY + nibble * 4);
-                ctx.stroke();
-                const ring = (now / 950) % 1;
-                ctx.strokeStyle = `rgba(186, 230, 253, ${(1 - ring) * 0.75})`;
-                ctx.lineWidth = 1.6;
-                ctx.beginPath();
-                ctx.ellipse(pondX, pondY + 3, 6 + ring * 18, 3 + ring * 9, 0, 0, Math.PI * 2);
-                ctx.stroke();
-                if (nibble > 0.08 && phase !== 'escaped') {
-                  ctx.fillStyle = fishProf.bodyColor;
-                  ctx.globalAlpha = nibble * 0.65;
-                  ctx.beginPath();
-                  ctx.ellipse(pondX + Math.sin(now / 120) * 5, pondY + 5, 11, 4.5, 0, 0, Math.PI * 2);
-                  ctx.fill();
-                  ctx.globalAlpha = 1;
+                  drawPxRing(pondX, pondY + 3, 6 + sp * 18, 3 + sp * 9, '#fef08a', (1 - sp) * 0.9);
+                  drawWaterSpray(pondX, pondY, 1.1, 0.7);
                 }
               } else {
                 const isFly = toolStyle === 'fly_rod';
-                const bobY = pondY + Math.sin(now / (isFly ? 170 : 210)) * (isFly ? 1.5 : 2.0) + nibble * (isFly ? 3.5 : 5.5);
-                const bobX = isFly ? pondX + Math.sin(now / 520) * 5 : pondX;
-                const tipX = rodHand.x + dirSign * ts * (isFly ? 0.68 : 0.64);
-                const tipY = rodHand.y - ts * (isFly ? 0.54 : 0.48) + Math.sin(now / 280) * 1.4 + nibble * 4;
-                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, 4 + nibble * 10 * fishProf.bendMult, 0, true, isFly);
+                const rodWhip = Math.min(1, phaseP * 2.0);
+                const easeWhip = 1 - Math.pow(1 - rodWhip, 3);
+                const tipX = rodHand.x + dirSign * cell * (-6 + easeWhip * 20.5);
+                const tipY = rodHand.y - cell * (13 - easeWhip * 3);
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, easeWhip * 4.5, 0, true, isFly, true);
+                const bobX = tipX + (pondX - tipX) * flyT;
+                const bobY = tipY + (pondY - tipY) * flyT - Math.sin(flyT * Math.PI) * ts * (isFly ? 0.56 : 0.72);
+                drawPxQuad(tipX, tipY, (tipX + bobX) * 0.5, Math.min(tipY, bobY) - cell * 5, bobX, bobY, rodPal.line, 0.75);
+                drawBobber(bobX, bobY, false, isFly);
+                if (phaseP >= 0.82) {
+                  const sp = (phaseP - 0.82) / 0.18;
+                  drawPxRing(pondX, pondY + 3, 4 + sp * 13, 2 + sp * 6.5, isFly ? '#fef08a' : '#bae6fd', (1 - sp) * 0.88);
+                  if (!isFly) drawWaterSpray(pondX, pondY, 0.75, 0.2);
+                }
+              }
+            } else if (phase === 'wait' || phase === 'escaped') {
+              // Stage 4: Calm grounded wait stance tailored to each tool + crisp pixel ripples!
+              const nibble = fv?.teaseNibble ?? 0;
+              if (toolStyle === 'net') {
+                const driftX = pondX + Math.sin(now / 420) * 1.5;
+                const driftY = pondY + Math.cos(now / 360) * 1.2;
+                drawPxQuad(rodHand.x, rodHand.y, (rodHand.x + driftX) * 0.5, Math.max(rodHand.y, driftY) - cell * 2, driftX, driftY, '#c89b63', 0.9);
+                drawPxHandClasp(rodHand.x, rodHand.y);
+                drawCastNetPixel(driftX, driftY, cell * (12.5 - nibble * 1.2), cell * 6.8, phase === 'escaped' ? 0.5 : 0.78, false);
+                if (nibble > 0.08 && phase !== 'escaped') {
+                  drawPxFishShadow(driftX + Math.sin(now / 80) * 4, driftY, 10, 4, fishProf.bodyColor, nibble * 0.72);
+                }
+              } else if (toolStyle === 'spear') {
+                // Steady two-hand poised spear aimed down over the water spot!
+                drawPixelPoleTool(
+                  rodHand.x,
+                  rodHand.y,
+                  pondX,
+                  pondY + nibble * 3,
+                  6,
+                  15,
+                  false,
+                  true,
+                  offHand
+                );
+                if (nibble > 0.08 && phase !== 'escaped') {
+                  drawPxFishShadow(pondX + Math.sin(now / 110) * 5, pondY + 3, 11, 4, fishProf.bodyColor, nibble * 0.68);
+                }
+              } else if (toolStyle === 'harpoon') {
+                drawPxQuad(rodHand.x, rodHand.y, (rodHand.x + pondX) * 0.5, Math.max(rodHand.y, pondY) - cell * 3, pondX, pondY + nibble * 3, '#c89b63', 1.0, true);
+                drawPxHandClasp(rodHand.x, rodHand.y);
+                const ring = (now / 950) % 1;
+                drawPxRing(pondX, pondY + 3, 4 + ring * 13, 2 + ring * 6.5, '#bae6fd', (1 - ring) * 0.75);
+                if (nibble > 0.08 && phase !== 'escaped') {
+                  drawPxFishShadow(pondX + Math.sin(now / 120) * 4, pondY + 4, 13, 5, fishProf.bodyColor, nibble * 0.65);
+                }
+              } else {
+                const isFly = toolStyle === 'fly_rod';
+                const bobY = pondY + Math.sin(now / (isFly ? 170 : 210)) * 1.4 + nibble * (isFly ? 3 : 4.5);
+                const bobX = isFly ? pondX + Math.sin(now / 520) * 4 : pondX;
+                const tipX = rodHand.x + dirSign * cell * (isFly ? 15.5 : 14.5);
+                const tipY = rodHand.y - cell * (isFly ? 11.5 : 10.5) + Math.sin(now / 280) * 1.0 + nibble * 2.5;
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, 1.5 + nibble * 4 * fishProf.bendMult, 0, true, isFly, true);
 
                 if (phase === 'escaped') {
                   const snapT = 1 - phaseP;
                   const snapX = tipX + (bobX - tipX) * snapT;
-                  const snapY = tipY + (bobY - tipY) * snapT - Math.sin(phaseP * Math.PI) * ts * 0.35;
-                  ctx.strokeStyle = rodPal.line;
-                  ctx.lineWidth = 1.2;
-                  ctx.beginPath();
-                  ctx.moveTo(tipX, tipY);
-                  ctx.lineTo(snapX, snapY);
-                  ctx.stroke();
+                  const snapY = tipY + (bobY - tipY) * snapT - Math.sin(phaseP * Math.PI) * ts * 0.28;
+                  drawPxLine(tipX, tipY, snapX, snapY, rodPal.line, 0.75);
                   drawBobber(snapX, snapY, false, isFly);
                 } else {
                   if (nibble > 0.08) {
-                    ctx.fillStyle = fishProf.bodyColor;
-                    ctx.globalAlpha = nibble * 0.58;
-                    ctx.beginPath();
-                    ctx.ellipse(bobX + Math.sin(now / 95) * 6, bobY + 6, Math.max(6, fishProf.lengthPx * 0.5), 3.5, 0, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.globalAlpha = 1;
+                    drawPxFishShadow(bobX + Math.sin(now / 95) * 4, bobY + 5, Math.max(8, fishProf.lengthPx * 0.75), 4, fishProf.bodyColor, nibble * 0.58);
                   }
-                  ctx.strokeStyle = rodPal.line;
-                  ctx.lineWidth = 1.25;
-                  ctx.beginPath();
-                  ctx.moveTo(tipX, tipY);
-                  ctx.quadraticCurveTo((tipX + bobX) * 0.5, Math.max(tipY, bobY) - ts * 0.12, bobX, bobY);
-                  ctx.stroke();
-
+                  drawPxQuad(tipX, tipY, (tipX + bobX) * 0.5, Math.max(tipY, bobY) - cell * 3, bobX, bobY, rodPal.line, 0.75);
                   const bobRing = ((now / (nibble > 0.1 ? 420 : 1050)) % 1);
-                  ctx.strokeStyle = `rgba(140, 232, 255, ${(1 - bobRing) * (nibble > 0.1 ? 0.9 : 0.72)})`;
-                  ctx.lineWidth = nibble > 0.1 ? 1.8 : 1.3;
-                  ctx.beginPath();
-                  ctx.ellipse(bobX, bobY + 3, 5 + bobRing * 14, 2.5 + bobRing * 7, 0, 0, Math.PI * 2);
-                  ctx.stroke();
+                  drawPxRing(bobX, bobY + 3, 4 + bobRing * 11, 2 + bobRing * 5.5, '#8ce8ff', (1 - bobRing) * (nibble > 0.1 ? 0.88 : 0.68));
                   drawBobber(bobX, bobY, false, isFly);
                 }
               }
             } else if (phase === 'bite' || phase === 'reeling') {
-              // Stage 5: Fish on! Tool-specific haul + SPECIES-SPECIFIC fight choreography!
+              // Stage 5: Fish on! Clean proportional tool flex + species-specific water fight & breach leaps!
               const isBite = phase === 'bite';
               const tension = fv?.tension ?? 0.7;
               const reelSpeed = fv?.reelSpeed ?? 0.6;
@@ -7777,159 +7812,136 @@ export class WorldRenderer {
               const breachArc = fv?.breachArc ?? 0;
               const breachFlip = fv?.breachFlip ?? 1;
 
-              // Pull hooked fish smoothly closer to shore as catchProgress rises (shaped by species fightStyle!)
-              const pullFrac = isBite ? 0 : Math.min(0.64, catchProg * 0.64);
+              const pullFrac = isBite ? 0 : Math.min(0.62, catchProg * 0.62);
               const shoreTargetX = pondX + (rodHand.x + dirSign * ts * 0.55 - pondX) * pullFrac;
-              const shoreTargetY = pondY + (py + ts * 0.75 - pondY) * pullFrac * 0.55;
+              const shoreTargetY = pondY + (py + ts * 0.75 - pondY) * pullFrac * 0.52;
 
               const freq = fishProf.thrashFreq;
-              let motionOffX = fishLat * ts * 0.22 * fishProf.lateralSpan;
+              let motionOffX = fishLat * ts * 0.18 * fishProf.lateralSpan;
               let motionOffY = 0;
               if (fishProf.fightStyle === 'headshaker') {
-                // River Bass: fierce high-speed left-right head-shake rattle!
-                motionOffX += Math.sin(now / 36) * (surging ? 7.5 : 4.2);
-                motionOffY += Math.cos(now / 52) * 2.2;
+                motionOffX += Math.sin(now / 36) * (surging ? 6.2 : 3.5);
+                motionOffY += Math.cos(now / 52) * 1.8;
               } else if (fishProf.fightStyle === 'sweeper') {
-                // Golden Carp: wide graceful circular sweeping arcs!
-                motionOffX += Math.sin(now / 170) * ts * 0.24;
-                motionOffY += Math.cos(now / 170) * ts * 0.12;
+                motionOffX += Math.sin(now / 170) * ts * 0.2;
+                motionOffY += Math.cos(now / 170) * ts * 0.1;
               } else if (fishProf.fightStyle === 'spiral_dancer') {
-                // Oasis Koi: spiraling swirling dance loops!
-                motionOffX += Math.cos(now / 95) * ts * 0.18;
-                motionOffY += Math.sin(now / 95) * ts * 0.14;
+                motionOffX += Math.cos(now / 95) * ts * 0.15;
+                motionOffY += Math.sin(now / 95) * ts * 0.11;
               } else if (fishProf.fightStyle === 'lunger' || fishProf.fightStyle === 'volcanic_thrasher') {
-                // Moonfin Pike / Cinderfish: sudden violent directional jerks!
-                const lungeKick = surging ? Math.sin(now / 30) * 6.5 : Math.sin(now / 85) * 2.5;
+                const lungeKick = surging ? Math.sin(now / 30) * 5.2 : Math.sin(now / 85) * 2.2;
                 motionOffX += lungeKick;
-                motionOffY += Math.cos(now / (surging ? 42 : 95)) * (surging ? 4.2 : 1.8);
+                motionOffY += Math.cos(now / (surging ? 42 : 95)) * (surging ? 3.5 : 1.5);
               } else {
-                // Perch / Trout / Salmon nimble darts!
-                motionOffX += Math.sin(now / (78 / freq)) * (surging ? 4.8 : 2.4);
-                motionOffY += Math.cos(now / (95 / freq)) * (surging ? 3.0 : 1.6);
+                motionOffX += Math.sin(now / (78 / freq)) * (surging ? 4.0 : 2.0);
+                motionOffY += Math.cos(now / (95 / freq)) * (surging ? 2.4 : 1.3);
               }
 
               const thrashX = shoreTargetX + motionOffX;
               const thrashY = shoreTargetY + motionOffY;
-              const breachLiftPx = breachArc * ts * 0.62 * fishProf.breachHeight;
+              const breachLiftPx = breachArc * ts * 0.54 * fishProf.breachHeight;
 
-              // Render the active tool hauling the fighting fish!
               if (toolStyle === 'net') {
-                // Hauling bulging weighted cast net across the pond hand-over-hand!
-                const handPull = Math.sin(crankRad * 0.65) * 4;
-                ctx.strokeStyle = '#c89b63';
-                ctx.lineWidth = surging ? 2.6 : 2.1;
-                ctx.beginPath();
-                ctx.moveTo(rodHand.x + handPull, rodHand.y);
-                ctx.lineTo(thrashX, thrashY);
-                ctx.stroke();
-                const netRadX = Math.max(10, ts * (0.38 - pullFrac * 0.16) + Math.sin(now / 65) * 2);
-                const netRadY = netRadX * 0.56;
-                drawCastNetMesh(thrashX, thrashY, netRadX, netRadY, 0.92);
+                const handPull = Math.sin(crankRad * 0.65) * cell * 1.5;
+                drawPxLine(rodHand.x + handPull, rodHand.y, thrashX, thrashY, '#c89b63', surging ? 1.15 : 0.95, true);
+                drawPxHandClasp(rodHand.x, rodHand.y);
+                const netRadX = Math.max(8, cell * (11.5 - pullFrac * 4.2) + Math.sin(now / 65) * 1.2);
+                drawCastNetPixel(thrashX, thrashY, netRadX, netRadX * 0.56, 0.92, false);
               } else if (toolStyle === 'spear') {
-                // Bracing & wrenching the barbed fishing spear as the impaled fish thrashes!
-                const shake = Math.sin(now / (surging ? 28 : 55)) * (surging ? 3.2 : 1.6) * fishProf.bendMult;
-                drawSpearOrHarpoon(
-                  rodHand.x - dirSign * ts * 0.2 + shake * 0.5,
-                  rodHand.y - ts * 0.28 + Math.sin(crankRad * 0.5) * 3,
+                // Two-hand bracing & lifting the barbed trident aimed straight at the thrashing fish — ALWAYS gripped in hands!
+                const shake = Math.sin(now / (surging ? 32 : 60)) * (surging ? 2.2 : 1.1) * Math.min(1.2, fishProf.bendMult);
+                drawPixelPoleTool(
+                  rodHand.x,
+                  rodHand.y,
                   thrashX + shake,
-                  thrashY - breachLiftPx * 0.35,
-                  false
+                  thrashY - breachLiftPx * 0.3,
+                  5.5,
+                  16.5,
+                  false,
+                  true,
+                  offHand
                 );
               } else if (toolStyle === 'harpoon') {
-                // Heavy two-hand tug-of-war on taut humming hemp harpoon rope!
-                const heave = Math.sin(crankRad * 0.6) * 4;
-                const ropeTremor = surging ? Math.sin(now / 24) * 3.5 : Math.sin(now / 65) * 1.4;
-                ctx.strokeStyle = '#1c140f';
-                ctx.lineWidth = 4.4;
-                ctx.beginPath();
-                ctx.moveTo(rodHand.x + heave, rodHand.y);
-                ctx.quadraticCurveTo((rodHand.x + thrashX) * 0.5, (rodHand.y + thrashY) * 0.5 + ropeTremor, thrashX, thrashY - breachLiftPx * 0.6);
-                ctx.stroke();
-                ctx.strokeStyle = surging ? '#fde047' : '#d6b174';
-                ctx.lineWidth = 2.4;
-                ctx.stroke();
-                // Embedded harpoon tail bobbing in the churning wake!
-                drawSpearOrHarpoon(
-                  thrashX - dirSign * ts * 0.24,
-                  thrashY - ts * 0.24 - breachLiftPx * 0.5,
-                  thrashX + dirSign * 4,
-                  thrashY + 2 - breachLiftPx * 0.5,
+                const heave = Math.sin(crankRad * 0.6) * cell * 1.5;
+                const ropeTremor = surging ? Math.sin(now / 26) * 2.5 : Math.sin(now / 65) * 1.0;
+                drawPxQuad(
+                  rodHand.x + heave,
+                  rodHand.y,
+                  (rodHand.x + thrashX) * 0.5,
+                  (rodHand.y + thrashY) * 0.5 + ropeTremor,
+                  thrashX,
+                  thrashY - breachLiftPx * 0.5,
+                  surging ? '#fde047' : '#d6b174',
+                  1.05,
                   true
                 );
+                drawPxHandClasp(rodHand.x, rodHand.y);
+                drawPixelPoleTool(
+                  thrashX - dirSign * cell * 4,
+                  thrashY - cell * 4 - breachLiftPx * 0.45,
+                  thrashX + dirSign * cell * 3,
+                  thrashY + cell * 2 - breachLiftPx * 0.45,
+                  3,
+                  5,
+                  true,
+                  false
+                );
               } else {
-                // Classic Rod & Fly Rod: species-scaled bendMult flex + spinning reel + humming line!
                 const isFly = toolStyle === 'fly_rod';
                 const jitter =
                   (surging || isBite)
-                    ? Math.sin(now / (26 / Math.max(0.8, freq * 0.85))) * 2.5 * fishProf.bendMult
-                    : Math.sin(now / 70) * reelSpeed * 1.1;
-                const bendPx = (10 + tension * 22 + (isBite ? 10 : 0)) * fishProf.bendMult * (isFly ? 1.24 : 1);
-                const tipX = rodHand.x + dirSign * ts * (0.56 + tension * 0.14) + jitter;
-                const tipY = rodHand.y - ts * (0.56 - tension * 0.26 * Math.min(1.25, fishProf.bendMult)) + Math.abs(jitter) * 0.8;
+                    ? Math.sin(now / (28 / Math.max(0.8, freq * 0.85))) * 1.8 * Math.min(1.25, fishProf.bendMult)
+                    : Math.sin(now / 75) * reelSpeed * 0.8;
+                const bendPx = (4 + tension * 8.5 + (isBite ? 3.5 : 0)) * Math.min(1.25, fishProf.bendMult) * (isFly ? 1.15 : 1);
+                const tipX = rodHand.x + dirSign * cell * (13.5 + tension * 2.5) + jitter;
+                const tipY = rodHand.y - cell * (12.5 - tension * 4.5 * Math.min(1.2, fishProf.bendMult)) + Math.abs(jitter) * 0.6;
 
-                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, bendPx, crankRad, true, isFly);
-
-                ctx.strokeStyle = surging ? '#fde047' : isFly ? rodPal.line : '#e0f2fe';
-                ctx.lineWidth = surging ? 1.8 : 1.4;
-                ctx.beginPath();
-                ctx.moveTo(tipX, tipY);
-                ctx.lineTo(thrashX, thrashY - breachLiftPx);
-                ctx.stroke();
+                drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, bendPx, crankRad, true, isFly, true);
+                drawPxLine(tipX, tipY, thrashX, thrashY - breachLiftPx, surging ? '#fde047' : isFly ? rodPal.line : '#e0f2fe', 0.8);
                 if (breachArc < 0.12) {
                   drawBobber(thrashX, thrashY, true, isFly);
                 }
               }
 
-              // Species-colored underwater thrashing silhouette + dynamic wake ring!
-              ctx.fillStyle = fishProf.bodyColor;
-              ctx.globalAlpha = breachArc > 0.15 ? 0.28 : 0.72;
-              ctx.beginPath();
-              ctx.ellipse(
+              // Crisp pixel underwater fish shadow + expanding pixel wake ring!
+              drawPxFishShadow(
                 thrashX,
                 thrashY + 3,
-                Math.max(7, fishProf.lengthPx * 0.62) + (surging ? 3 : 0),
-                Math.max(3.5, fishProf.widthPx * 0.65),
-                fishLat * 0.35,
-                0,
-                Math.PI * 2
+                Math.max(10, fishProf.lengthPx * 0.9) + (surging ? 3 : 0),
+                Math.max(4, fishProf.widthPx * 0.95),
+                fishProf.bodyColor,
+                breachArc > 0.15 ? 0.25 : 0.72
               );
-              ctx.fill();
-              ctx.globalAlpha = 1;
+              const wakeRing = ((now / Math.max(220, 500 - reelSpeed * 160)) % 1);
+              drawPxRing(
+                thrashX,
+                thrashY + 3,
+                5 + wakeRing * (13 * Math.min(1.25, fishProf.catchWeight)),
+                2.5 + wakeRing * (6.5 * Math.min(1.25, fishProf.catchWeight)),
+                surging ? '#fde047' : fishProf.splashColor,
+                (1 - wakeRing) * 0.9
+              );
 
-              const wakeRing = ((now / Math.max(200, 500 - reelSpeed * 170)) % 1);
-              ctx.strokeStyle = surging
-                ? `rgba(253, 224, 71, ${(1 - wakeRing) * 0.92})`
-                : fishProf.splashColor;
-              ctx.globalAlpha = Math.max(0.1, (1 - wakeRing) * 0.92);
-              ctx.lineWidth = 2;
-              ctx.beginPath();
-              ctx.ellipse(thrashX, thrashY + 3, 6 + wakeRing * (18 * fishProf.catchWeight), 3 + wakeRing * (9 * fishProf.catchWeight), 0, 0, Math.PI * 2);
-              ctx.stroke();
-              ctx.globalAlpha = 1;
-
-              // Acrobatic LIVE MID-REEL FISH BREACH LEAP (Brook Trout, Starlight Salmon, Oasis Koi, Cinderfish!)
               if (breachArc > 0.08) {
                 const fishCanvas = getItemSpriteCanvas(fv?.fishTemplateId ?? 'raw_trout');
-                const fSz = Math.round(ts * (0.48 * fishProf.catchWeight));
+                const fSz = Math.round(ts * 0.42 * Math.max(0.85, Math.min(1.18, fishProf.catchWeight)));
                 ctx.save();
                 ctx.imageSmoothingEnabled = false;
                 ctx.translate(Math.round(thrashX), Math.round(thrashY - breachLiftPx));
                 ctx.scale(breachFlip, 1);
-                ctx.rotate(-0.45 + (1 - breachArc) * 0.75);
+                ctx.rotate(-0.4 + (1 - breachArc) * 0.68);
                 ctx.drawImage(fishCanvas, Math.round(-fSz / 2), Math.round(-fSz / 2), fSz, fSz);
                 ctx.restore();
-                // Extra sparkling droplets on jump!
-                drawWaterSpray(thrashX, thrashY, 1.15, 0.88, fishProf.accentColor);
+                drawWaterSpray(thrashX, thrashY, 1.0, 0.88, fishProf.accentColor);
               } else {
                 drawWaterSpray(
                   thrashX,
                   thrashY,
-                  isBite ? 1.05 : Math.max(0.45, Math.min(1.15, reelSpeed * 0.75 + (surging ? 0.35 : 0))),
+                  isBite ? 0.95 : Math.max(0.45, Math.min(1.05, reelSpeed * 0.7 + (surging ? 0.3 : 0))),
                   0.6
                 );
               }
 
-              // Species accent sparkles for Golden Carp / Starlight Salmon / Cinderfish!
               if (
                 fishProf.fightStyle === 'sweeper' ||
                 fishProf.fightStyle === 'radiant_breacher' ||
@@ -7937,55 +7949,51 @@ export class WorldRenderer {
               ) {
                 const sparkAng = now / 180;
                 ctx.fillStyle = fishProf.accentColor;
-                ctx.fillRect(Math.round(thrashX + Math.cos(sparkAng) * 12), Math.round(thrashY - 6 + Math.sin(sparkAng) * 5), 3, 3);
-                ctx.fillRect(Math.round(thrashX - Math.cos(sparkAng * 1.3) * 10), Math.round(thrashY - 10), 2, 2);
+                ctx.fillRect(Math.round(thrashX + Math.cos(sparkAng) * 10), Math.round(thrashY - 5 + Math.sin(sparkAng) * 4), pxW, pxW);
+                ctx.fillRect(Math.round(thrashX - Math.cos(sparkAng * 1.3) * 8), Math.round(thrashY - 8), pxW, pxW);
               }
 
-              // Bold golden pixel-art "!" strike alert bouncing right above the splash on initial bite!
+              // Crisp golden pixel-art "!" strike alert bouncing right above the splash on initial bite!
               if (isBite) {
-                const popY = Math.round(thrashY - ts * 0.58 - Math.sin(phaseP * Math.PI) * 8);
+                const popY = Math.round(thrashY - ts * 0.52 - Math.sin(phaseP * Math.PI) * 6);
                 const popX = Math.round(thrashX);
-                ctx.fillStyle = '#1c140f';
-                ctx.fillRect(popX - 4, popY - 12, 8, 11);
-                ctx.fillRect(popX - 4, popY + 1, 8, 6);
+                ctx.fillStyle = outlineCol;
+                ctx.fillRect(popX - 3, popY - 10, 6, 9);
+                ctx.fillRect(popX - 3, popY + 1, 6, 5);
                 ctx.fillStyle = '#facc15';
-                ctx.fillRect(popX - 3, popY - 11, 6, 9);
-                ctx.fillRect(popX - 3, popY + 2, 6, 4);
+                ctx.fillRect(popX - 2, popY - 9, 4, 7);
+                ctx.fillRect(popX - 2, popY + 2, 4, 3);
                 ctx.fillStyle = '#ffffff';
-                ctx.fillRect(popX - 2, popY - 10, 2, 7);
+                ctx.fillRect(popX - 1, popY - 8, 2, 5);
               }
             } else if (phase === 'catch_leap') {
-              // Stage 6A: Triumphant lift + actual caught fish sprite leaping out of water into hero's hand!
+              // Stage 6A: Tool rests cleanly LOW at hip (ZERO face clipping!) while caught fish arcs smoothly into outstretched offHand!
               drawStowToolHold();
 
-              const leapT = Math.min(1, phaseP / 0.68);
+              const leapT = Math.min(1, phaseP / 0.65);
               const easeLeap = 1 - Math.pow(1 - leapT, 2);
               const startX = pondX + (rodHand.x - pondX) * 0.55;
               const startY = pondY;
-              const arcHeight = ts * (0.92 + fishProf.breachHeight * 0.24);
+              const arcHeight = ts * (0.76 + fishProf.breachHeight * 0.16);
               const fishX = startX + (offHand.x - startX) * easeLeap;
               const fishY = startY + (offHand.y - startY) * easeLeap - Math.sin(leapT * Math.PI) * arcHeight;
 
-              if (leapT < 0.95) {
+              if (leapT < 0.92) {
                 if (toolStyle === 'rod' || toolStyle === 'fly_rod') {
-                  const tipX = rodHand.x - dirSign * ts * 0.22;
-                  const tipY = rodHand.y - ts * 0.56;
-                  ctx.strokeStyle = rodPal.line;
-                  ctx.lineWidth = 1.1;
-                  ctx.beginPath();
-                  ctx.moveTo(tipX, tipY);
-                  ctx.lineTo(fishX, fishY);
-                  ctx.stroke();
+                  const tipX = rodHand.x + dirSign * cell * 13;
+                  const tipY = rodHand.y - cell * 2;
+                  drawPxLine(tipX, tipY, fishX, fishY, rodPal.line, 0.7);
                 }
                 drawWaterSpray(startX, startY, 1 - leapT * 0.7, 0.35);
               }
 
               const fishCanvas = getItemSpriteCanvas(fv?.fishTemplateId ?? 'raw_perch');
-              const fishSz = Math.round(ts * (0.52 * fishProf.catchWeight + Math.sin(leapT * Math.PI) * 0.16));
+              const weightClamp = Math.max(0.85, Math.min(1.16, fishProf.catchWeight));
+              const fishSz = Math.round(ts * (0.42 * weightClamp + Math.sin(leapT * Math.PI) * 0.1));
               ctx.save();
               ctx.imageSmoothingEnabled = false;
               ctx.translate(Math.round(fishX), Math.round(fishY));
-              ctx.rotate((1 - easeLeap) * dirSign * -0.75 + Math.sin(now / 80) * 0.12);
+              ctx.rotate((1 - easeLeap) * dirSign * -0.55 + Math.sin(now / 90) * 0.08);
               ctx.drawImage(fishCanvas, Math.round(-fishSz / 2), Math.round(-fishSz / 2), fishSz, fishSz);
               ctx.restore();
 
@@ -7995,29 +8003,30 @@ export class WorldRenderer {
                 ctx.fillStyle = '#fef08a';
                 for (let s = 0; s < 4; s++) {
                   const ang = (s * Math.PI) / 2 + now / 220;
-                  const sx = Math.round(offHand.x + Math.cos(ang) * ts * 0.28);
-                  const sy = Math.round(offHand.y + Math.sin(ang) * ts * 0.24);
-                  ctx.fillRect(sx - 2, sy, 5, 2);
-                  ctx.fillRect(sx, sy - 2, 2, 5);
+                  const sx = Math.round(offHand.x + Math.cos(ang) * ts * 0.24);
+                  const sy = Math.round(offHand.y + Math.sin(ang) * ts * 0.2);
+                  ctx.fillRect(sx - 2, sy, 4, 2);
+                  ctx.fillRect(sx, sy - 2, 2, 4);
                 }
                 ctx.globalAlpha = 1;
               }
             } else if (phase === 'bag_stow') {
-              // Stage 6B: Hero opens leather hip satchel, drops caught fish smoothly inside, and snaps bag shut!
+              // Stage 6B: Leather hip satchel pops open, offhand tucks caught fish cleanly inside, bag snaps shut with sparkle!
               drawStowToolHold();
 
               const dropT = Math.min(1, phaseP / 0.7);
               const bagOpen = dropT < 1 ? 1 - Math.max(0, (dropT - 0.75) * 4) : 0;
-              const bagBounce = phaseP >= 0.7 ? -Math.sin(((phaseP - 0.7) / 0.3) * Math.PI) * (3.5 + fishProf.catchWeight) : 0;
+              const bagBounce = phaseP >= 0.7 ? -Math.sin(((phaseP - 0.7) / 0.3) * Math.PI) * 3.5 : 0;
               drawHipSatchel(bagOpen, bagBounce);
 
               if (dropT < 1) {
                 const startPt = mapBodyPt(getFishingHandAnchor('fish_catch_hold').offHx, getFishingHandAnchor('fish_catch_hold').offHy);
                 const easeDrop = dropT * dropT * (3 - 2 * dropT);
                 const fx = startPt.x + (bagPt.x - startPt.x) * easeDrop;
-                const fy = startPt.y + (bagPt.y - 2 - startPt.y) * easeDrop - Math.sin(dropT * Math.PI) * ts * 0.26;
+                const fy = startPt.y + (bagPt.y - 2 - startPt.y) * easeDrop - Math.sin(dropT * Math.PI) * ts * 0.2;
                 const fishCanvas = getItemSpriteCanvas(fv?.fishTemplateId ?? 'raw_perch');
-                const fishSz = Math.max(8, Math.round(ts * (0.52 * fishProf.catchWeight * (1 - easeDrop * 0.52))));
+                const weightClamp = Math.max(0.85, Math.min(1.16, fishProf.catchWeight));
+                const fishSz = Math.max(8, Math.round(ts * 0.42 * weightClamp * (1 - easeDrop * 0.56)));
                 ctx.save();
                 ctx.imageSmoothingEnabled = false;
                 ctx.drawImage(fishCanvas, Math.round(fx - fishSz / 2), Math.round(fy - fishSz / 2), fishSz, fishSz);
@@ -8026,10 +8035,10 @@ export class WorldRenderer {
                 const puff = (phaseP - 0.7) / 0.3;
                 ctx.globalAlpha = Math.max(0, 1 - puff);
                 ctx.fillStyle = '#fde047';
-                ctx.fillRect(Math.round(bagPt.x - 6 - puff * 6), Math.round(bagPt.y - 6 - puff * 5), 3, 3);
-                ctx.fillRect(Math.round(bagPt.x + 5 + puff * 6), Math.round(bagPt.y - 5 - puff * 6), 3, 3);
+                ctx.fillRect(Math.round(bagPt.x - 5 - puff * 5), Math.round(bagPt.y - 5 - puff * 4), pxW, pxW);
+                ctx.fillRect(Math.round(bagPt.x + 4 + puff * 5), Math.round(bagPt.y - 4 - puff * 5), pxW, pxW);
                 ctx.fillStyle = '#ffffff';
-                ctx.fillRect(Math.round(bagPt.x - 1), Math.round(bagPt.y - 8 - puff * 7), 3, 3);
+                ctx.fillRect(Math.round(bagPt.x - 1), Math.round(bagPt.y - 7 - puff * 6), pxW, pxW);
                 ctx.globalAlpha = 1;
               }
             }
