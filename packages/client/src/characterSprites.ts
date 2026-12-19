@@ -4375,16 +4375,7 @@ function drawWeapon(
     weapon === 'starlight_axe' ||
     weapon === 'obsidian_axe'
   ) {
-    const pal =
-      weapon === 'obsidian_axe'
-        ? { haft: '#262330', haftHi: '#524963', blade: '#474357', edge: '#fde047', dark: '#17151f', trim: '#fb923c' }
-        : weapon === 'starlight_axe'
-          ? { haft: '#2e1065', haftHi: '#6d28d9', blade: '#c084fc', edge: '#fae8ff', dark: '#581c87', trim: '#fde047' }
-          : weapon === 'runic_lumberaxe'
-            ? { haft: '#4b2d5e', haftHi: '#7c5396', blade: '#93c5fd', edge: '#f0f9ff', dark: '#1d4ed8', trim: '#fde047' }
-            : weapon === 'steel_woodaxe'
-              ? { haft: '#6b4222', haftHi: '#a46a3b', blade: '#cbd5e1', edge: '#ffffff', dark: '#475569', trim: '#e5b94c' }
-              : { haft: '#7a4f2b', haftHi: '#b8824a', blade: '#9ca3af', edge: '#f3f4f6', dark: '#4b5563', trim: '#92400e' };
+    const pal = getWoodaxePalette(weapon);
     const rad = ((pm.isAttackPose ? pm.weaponAngleDeg : -84) * Math.PI) / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
@@ -4426,16 +4417,7 @@ function drawWeapon(
     weapon === 'starlight_pickaxe' ||
     weapon === 'obsidian_pickaxe'
   ) {
-    const pal =
-      weapon === 'obsidian_pickaxe'
-        ? { haft: '#262330', haftHi: '#524963', head: '#fb923c', hi: '#fef08a', dark: '#7c2d12' }
-        : weapon === 'starlight_pickaxe'
-          ? { haft: '#3b2454', haftHi: '#7e52b0', head: '#a855f7', hi: '#f5d0fe', dark: '#581c87' }
-          : weapon === 'mithril_pickaxe'
-            ? { haft: '#5a3a22', haftHi: '#8f603a', head: '#38bdf8', hi: '#e0f2fe', dark: '#0369a1' }
-            : weapon === 'iron_pickaxe'
-              ? { haft: '#6b4222', haftHi: '#a46a3b', head: '#cbd5e1', hi: '#ffffff', dark: '#475569' }
-              : { haft: '#7a4f2b', haftHi: '#b8824a', head: '#d97706', hi: '#fde68a', dark: '#92400e' };
+    const pal = getPickaxePalette(weapon);
     const rad = ((pm.isAttackPose ? pm.weaponAngleDeg : -84) * Math.PI) / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
@@ -4458,6 +4440,51 @@ function drawWeapon(
     px(ctx, Math.round(pxTip - cos * 1.5 + perpX * 6), Math.round(pyTip - sin * 1.5 + perpY * 6), pal.hi, 2, 2);
     px(ctx, Math.round(pxTip + cos), Math.round(pyTip + sin), pal.hi, 2, 2);
   }
+}
+
+export function getWoodaxePalette(weapon: string): {
+  haft: string;
+  haftHi: string;
+  blade: string;
+  edge: string;
+  dark: string;
+  trim: string;
+} {
+  if (weapon === 'obsidian_axe') {
+    return { haft: '#262330', haftHi: '#524963', blade: '#474357', edge: '#fde047', dark: '#17151f', trim: '#fb923c' };
+  }
+  if (weapon === 'starlight_axe') {
+    return { haft: '#2e1065', haftHi: '#6d28d9', blade: '#c084fc', edge: '#fae8ff', dark: '#581c87', trim: '#fde047' };
+  }
+  if (weapon === 'runic_lumberaxe') {
+    return { haft: '#4b2d5e', haftHi: '#7c5396', blade: '#93c5fd', edge: '#f0f9ff', dark: '#1d4ed8', trim: '#fde047' };
+  }
+  if (weapon === 'steel_woodaxe') {
+    return { haft: '#6b4222', haftHi: '#a46a3b', blade: '#cbd5e1', edge: '#ffffff', dark: '#475569', trim: '#e5b94c' };
+  }
+  return { haft: '#7a4f2b', haftHi: '#b8824a', blade: '#9ca3af', edge: '#f3f4f6', dark: '#4b5563', trim: '#92400e' };
+}
+
+export function getPickaxePalette(weapon: string): {
+  haft: string;
+  haftHi: string;
+  head: string;
+  hi: string;
+  dark: string;
+} {
+  if (weapon === 'obsidian_pickaxe') {
+    return { haft: '#262330', haftHi: '#524963', head: '#fb923c', hi: '#fef08a', dark: '#7c2d12' };
+  }
+  if (weapon === 'starlight_pickaxe') {
+    return { haft: '#3b2454', haftHi: '#7e52b0', head: '#a855f7', hi: '#f5d0fe', dark: '#581c87' };
+  }
+  if (weapon === 'mithril_pickaxe') {
+    return { haft: '#5a3a22', haftHi: '#8f603a', head: '#38bdf8', hi: '#e0f2fe', dark: '#0369a1' };
+  }
+  if (weapon === 'iron_pickaxe') {
+    return { haft: '#6b4222', haftHi: '#a46a3b', head: '#cbd5e1', hi: '#ffffff', dark: '#475569' };
+  }
+  return { haft: '#7a4f2b', haftHi: '#b8824a', head: '#d97706', hi: '#fde68a', dark: '#92400e' };
 }
 
 /**
@@ -4829,40 +4856,63 @@ function drawSheathedBackWeapon(
     return;
   }
 
-  // === FISHING TOOLS (1:1 matched to equipped icon palette!) ===
+  // === FISHING TOOLS (realistic compact proportions, 1:1 matched to equipped icon palette!) ===
   if (weapon === 'small_cast_net') {
     const pal = getFishingToolPalette(weapon);
-    const nx = Math.round(midX) - 2;
-    const ny = Math.round(midY) + 1;
-    box(ctx, nx - 2, ny - 2, 7, 7, pal.meshLight, pal.hi, pal.meshDark, outline);
-    px(ctx, nx - 1, ny, pal.meshDark, 1, 1);
-    px(ctx, nx + 1, ny, pal.meshDark, 1, 1);
-    px(ctx, nx, ny + 1, pal.meshDark, 1, 1);
-    px(ctx, nx + 2, ny + 1, pal.meshDark, 1, 1);
-    px(ctx, nx - 1, ny + 4, pal.sinker, 2, 1);
-    px(ctx, nx + 2, ny + 4, pal.sinker, 2, 1);
+    const nx = pm.isBackView || pm.isFrontView ? cx + 1 : cx - 6;
+    const ny = cy + 2;
+    if (pm.isBackView) {
+      // Diagonal rope shoulder sling across hero's back holding the folded net pouch!
+      pxLine(ctx, cx - 5, cy - 1, nx - 1, ny + 1, outline);
+      pxLine(ctx, cx - 5, cy - 2, nx - 1, ny, '#8b6844');
+    }
+    box(ctx, nx - 3, ny - 3, 7, 7, pal.meshLight, pal.hi, pal.meshDark, outline);
+    px(ctx, nx - 2, ny - 1, pal.meshDark, 1, 1);
+    px(ctx, nx, ny - 1, pal.meshDark, 1, 1);
+    px(ctx, nx - 1, ny + 1, pal.meshDark, 1, 1);
+    px(ctx, nx + 1, ny + 1, pal.meshDark, 1, 1);
+    px(ctx, nx - 2, ny + 4, pal.sinker, 2, 1);
+    px(ctx, nx + 1, ny + 4, pal.sinker, 2, 1);
     drawHiltGlint(nx, ny);
     return;
   }
   if (weapon === 'barbed_fishing_spear' || weapon === 'iron_harpoon' || weapon === 'obsidian_rod') {
     const pal = getFishingToolPalette(weapon);
     const isSpear = weapon === 'barbed_fishing_spear';
+    const sTopX = pm.isBackView ? cx + 6 : pm.isFrontView ? cx + 7 : cx - 9;
+    const sTopY = pm.isBackView || pm.isFrontView ? cy - 6 : cy - 7;
+    const sBotX = pm.isBackView || pm.isFrontView ? cx - 5 : cx - 3;
+    const sBotY = cy + 10;
+    const sDx = sBotX - sTopX;
+    const sDy = sBotY - sTopY;
+    const sLen = Math.max(1, Math.hypot(sDx, sDy));
+    const sPerpX = -sDy / sLen;
+    const sPerpY = sDx / sLen;
+
     for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
-      pxLine(ctx, topX + ox, topY + oy, botX + ox, botY + oy, outline);
+      pxLine(ctx, sTopX + ox, sTopY + oy, sBotX + ox, sBotY + oy, outline);
     }
-    pxLine(ctx, topX, topY, botX, botY, pal.shaft);
-    pxLine(ctx, topX - perpX, topY - perpY, botX - perpX, botY - perpY, pal.hi);
+    pxLine(ctx, sTopX, sTopY, sBotX, sBotY, pal.shaft);
+    pxLine(ctx, sTopX - sPerpX, sTopY - sPerpY, sBotX - sPerpX, sBotY - sPerpY, pal.hi);
+    const tx = Math.round(sTopX);
+    const ty = Math.round(sTopY);
     if (isSpear) {
-      px(ctx, Math.round(topX) - 1, Math.round(topY) + 1, pal.lash, 3, 2);
-      px(ctx, Math.round(topX) - 2, Math.round(topY) - 2, pal.accent, 5, 1);
-      px(ctx, Math.round(topX) - 2, Math.round(topY) - 4, pal.accent, 1, 2);
-      px(ctx, Math.round(topX), Math.round(topY) - 5, pal.edge, 1, 3);
-      px(ctx, Math.round(topX) + 2, Math.round(topY) - 4, pal.accent, 1, 2);
+      // Outlined 3-prong barbed fishing spear head
+      px(ctx, tx - 3, ty - 5, outline, 7, 5);
+      px(ctx, tx - 1, ty - 6, outline, 3, 2);
+      px(ctx, tx - 1, ty, pal.lash, 3, 2);
+      px(ctx, tx - 2, ty - 2, pal.accent, 5, 1);
+      px(ctx, tx - 2, ty - 4, pal.accent, 1, 2);
+      px(ctx, tx, ty - 5, pal.edge, 1, 3);
+      px(ctx, tx + 2, ty - 4, pal.accent, 1, 2);
     } else {
-      px(ctx, Math.round(topX) - 2, Math.round(topY) - 3, pal.accent, 4, 4);
-      px(ctx, Math.round(topX), Math.round(topY) - 4, pal.edge, 2, 2);
+      // Outlined hooked steel / obsidian harpoon fluke head
+      px(ctx, tx - 3, ty - 5, outline, 6, 6);
+      px(ctx, tx - 2, ty - 3, pal.accent, 4, 4);
+      px(ctx, tx, ty - 4, pal.edge, 2, 2);
+      px(ctx, tx - 2, ty, pal.lash, 2, 1);
     }
-    drawHiltGlint(topX, topY);
+    drawHiltGlint(tx, ty);
     return;
   }
   if (
@@ -4873,28 +4923,201 @@ function drawSheathedBackWeapon(
     weapon === 'starlight_fishing_rod'
   ) {
     const pal = getFishingToolPalette(weapon);
-    // Sleek straight tapered fishing rod slung across back (cork butt at bottom, slim tip peeking over shoulder!)
-    pxLine(ctx, Math.round(topX), Math.round(topY + 1), Math.round(botX), Math.round(botY + 1), outline);
-    pxLine(ctx, topX, topY, botX, botY, pal.shaft);
-    pxLine(ctx, midX, midY, botX, botY, pal.dark);
-    px(ctx, Math.round(botX) - 1, Math.round(botY) - 2, pal.cork, 2, 3);
-    px(ctx, Math.round(midX) - 1, Math.round(midY) + 2, pal.reel, 2, 2);
-    px(ctx, Math.round(topX), Math.round(topY), pal.hi, 1, 1);
-    drawHiltGlint(topX, topY);
+    // Clean, compact tapered fishing rod slung across back (cork grip at hip, slim tip rising over shoulder)
+    const rTopX = pm.isBackView ? cx + 6 : pm.isFrontView ? cx + 7 : cx - 9;
+    const rTopY = pm.isBackView || pm.isFrontView ? cy - 6 : cy - 7;
+    const rBotX = pm.isBackView || pm.isFrontView ? cx - 5 : cx - 3;
+    const rBotY = cy + 10;
+    const rMidX = Math.round((rTopX + rBotX) * 0.5);
+    const rMidY = Math.round((rTopY + rBotY) * 0.5);
+    for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      pxLine(ctx, rTopX + ox, rTopY + oy, rBotX + ox, rBotY + oy, outline);
+    }
+    pxLine(ctx, rTopX, rTopY, rBotX, rBotY, pal.shaft);
+    pxLine(ctx, rMidX, rMidY, rBotX, rBotY, pal.dark);
+    px(ctx, Math.round(rBotX) - 1, Math.round(rBotY) - 2, pal.cork, 2, 3);
+    px(ctx, rMidX - 1, rMidY + 2, outline, 4, 4);
+    px(ctx, rMidX, rMidY + 3, pal.reel, 2, 2);
+    px(ctx, Math.round(rTopX), Math.round(rTopY), pal.hi, 1, 1);
+    drawHiltGlint(rTopX, rTopY);
     return;
   }
 
-  // === SLINGSHOTS, AXES, PICKAXES ===
-  for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
-    pxLine(ctx, topX + ox, topY + oy, botX + ox, botY + oy, outline);
-  }
-  pxLine(ctx, topX, topY, botX, botY, '#7a4f2b');
+  // === MINING PICKAXES (compact ~15px sturdy wood haft + bold arched twin-pointed forged head!) ===
   if (weapon.includes('pickaxe')) {
-    pxLine(ctx, topX - perpX * 4, topY - perpY * 4, topX + perpX * 4, topY + perpY * 4, weapon.includes('mithril') ? '#38bdf8' : '#cbd5e1');
-  } else if (weapon.includes('axe') || weapon.includes('hatchet')) {
-    box(ctx, Math.round(topX) - 2, Math.round(topY) - 2, 5, 5, '#cbd5e1', '#ffffff', '#475569', outline);
+    const pal = getPickaxePalette(weapon);
+    const geom = getBackToolGeometry(pm.isBackView, pm.isFrontView, cx, cy);
+    const { tTopX, tTopY, tBotX, tBotY, tx, ty, nx, ny } = geom;
+    // Center eye collar sits slightly below tip so a 1.3px wooden wedge peeks cleanly through the top!
+    const colX = tTopX - tx * 1.3;
+    const colY = tTopY - ty * 1.3;
+
+    const drawArchedPickHead = (ox: number, oy: number, darkCol: string, bodyCol: string, hiCol: string) => {
+      // Inner curved lower bevel tapering to twin sharp points (~12px tip-to-tip span!)
+      pxLine(ctx, colX - nx * 6.0 - tx * 2.8 + ox, colY - ny * 6.0 - ty * 2.8 + oy, colX - nx * 2.4 - tx * 0.5 + ox, colY - ny * 2.4 - ty * 0.5 + oy, darkCol);
+      pxLine(ctx, colX - nx * 2.4 - tx * 0.5 + ox, colY - ny * 2.4 - ty * 0.5 + oy, colX + nx * 2.4 - tx * 0.5 + ox, colY + ny * 2.4 - ty * 0.5 + oy, darkCol);
+      pxLine(ctx, colX + nx * 2.4 - tx * 0.5 + ox, colY + ny * 2.4 - ty * 0.5 + oy, colX + nx * 6.0 - tx * 2.8 + ox, colY + ny * 6.0 - ty * 2.8 + oy, darkCol);
+      // Thick central forged metal body & eye socket
+      pxLine(ctx, colX - nx * 5.6 - tx * 2.0 + ox, colY - ny * 5.6 - ty * 2.0 + oy, colX - nx * 2.0 + tx * 0.4 + ox, colY - ny * 2.0 + ty * 0.4 + oy, bodyCol);
+      pxLine(ctx, colX - nx * 2.0 + tx * 0.4 + ox, colY - ny * 2.0 + ty * 0.4 + oy, colX + nx * 2.0 + tx * 0.4 + ox, colY + ny * 2.0 + ty * 0.4 + oy, bodyCol);
+      pxLine(ctx, colX + nx * 2.0 + tx * 0.4 + ox, colY + ny * 2.0 + ty * 0.4 + oy, colX + nx * 5.6 - tx * 2.0 + ox, colY + ny * 5.6 - ty * 2.0 + oy, bodyCol);
+      px(ctx, Math.round(colX - 1 + ox), Math.round(colY - 1 + oy), bodyCol, 3, 3);
+      // Gleaming top spine ridge & sharp outer points
+      pxLine(ctx, colX - nx * 4.4 - tx * 1.1 + ox, colY - ny * 4.4 - ty * 1.1 + oy, colX - nx * 1.4 + tx * 1.2 + ox, colY - ny * 1.4 + ty * 1.2 + oy, hiCol);
+      pxLine(ctx, colX - nx * 1.4 + tx * 1.2 + ox, colY - ny * 1.4 + ty * 1.2 + oy, colX + nx * 1.4 + tx * 1.2 + ox, colY + ny * 1.4 + ty * 1.2 + oy, hiCol);
+      pxLine(ctx, colX + nx * 1.4 + tx * 1.2 + ox, colY + ny * 1.4 + ty * 1.2 + oy, colX + nx * 4.4 - tx * 1.1 + ox, colY + ny * 4.4 - ty * 1.1 + oy, hiCol);
+    };
+
+    // 1. Full crisp 1px dark outline around BOTH the wooden haft AND the arched forged pickaxe head
+    for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      pxLine(ctx, tBotX + ox, tBotY + oy, tTopX + ox, tTopY + oy, outline);
+      pxLine(ctx, tBotX + nx * 0.8 + ox, tBotY + ny * 0.8 + oy, tTopX + nx * 0.8 + ox, tTopY + ny * 0.8 + oy, outline);
+      drawArchedPickHead(ox, oy, outline, outline, outline);
+    }
+
+    // 2. Sturdy 2px wood haft with highlight grain + wrapped leather butt grip
+    pxLine(ctx, tBotX, tBotY, tTopX, tTopY, pal.haft);
+    pxLine(ctx, tBotX + nx * 0.8, tBotY + ny * 0.8, tTopX + nx * 0.8, tTopY + ny * 0.8, pal.haftHi);
+    pxLine(ctx, tBotX, tBotY, tBotX + tx * 3, tBotY + ty * 3, '#4a301e');
+
+    // 3. Subtle leather strap & brass buckle loop across mid-back on North view
+    if (pm.isBackView) {
+      const strapX = Math.round((tBotX + tTopX) * 0.5);
+      const strapY = Math.round((tBotY + tTopY) * 0.5);
+      px(ctx, strapX - 2, strapY - 1, outline, 5, 3);
+      px(ctx, strapX - 1, strapY, '#6b4222', 3, 1);
+      px(ctx, strapX, strapY, '#eab844', 1, 1);
+    }
+
+    // 4. Sculpted arched metal pickaxe head + tiny protruding wood wedge at top of collar
+    drawArchedPickHead(0, 0, pal.dark, pal.head, pal.hi);
+    px(ctx, Math.round(tTopX), Math.round(tTopY), pal.haftHi, 1, 1);
+    px(ctx, Math.round(colX - nx * 5.8 - tx * 2.4), Math.round(colY - ny * 5.8 - ty * 2.4), pal.hi, 1, 1);
+    px(ctx, Math.round(colX + nx * 5.8 - tx * 2.4), Math.round(colY + ny * 5.8 - ty * 2.4), pal.hi, 1, 1);
+    drawHiltGlint(colX, colY);
+    return;
   }
-  drawHiltGlint(topX, topY);
+
+  // === WOODCUTTING AXES & HATCHETS (compact ~15px wood haft + sweeping curved bearded axe blade!) ===
+  if (weapon.includes('axe') || weapon.includes('hatchet')) {
+    const pal = getWoodaxePalette(weapon);
+    const geom = getBackToolGeometry(pm.isBackView, pm.isFrontView, cx, cy);
+    const { tTopX, tTopY, tBotX, tBotY, tx, ty, nx, ny } = geom;
+    const colX = tTopX - tx * 1.8;
+    const colY = tTopY - ty * 1.8;
+    // Blade flares cleanly outward away from the hero's neck/head
+    const bladeSide = pm.isBackView || pm.isFrontView ? 1 : -1;
+
+    const drawBeardedAxeHead = (ox: number, oy: number, darkCol: string, bladeCol: string, edgeCol: string) => {
+      // Squared forged iron poll butt behind collar
+      pxLine(
+        ctx,
+        colX - nx * bladeSide * 1.6 - tx * 1.4 + ox,
+        colY - ny * bladeSide * 1.6 - ty * 1.4 + oy,
+        colX - nx * bladeSide * 1.6 + tx * 1.4 + ox,
+        colY - ny * bladeSide * 1.6 + ty * 1.4 + oy,
+        darkCol
+      );
+      // Sweeping bearded axe bit flaring outward from collar into curved cutting bit
+      for (let d = 0; d <= 5; d++) {
+        const halfSpread = d <= 1 ? 1.8 : d === 2 ? 2.4 : d === 3 ? 3.1 : 3.6;
+        const c = d >= 4 ? edgeCol : d === 0 ? darkCol : bladeCol;
+        pxLine(
+          ctx,
+          colX + nx * bladeSide * d - tx * (halfSpread + (d >= 3 ? 0.8 : 0)) + ox,
+          colY + ny * bladeSide * d - ty * (halfSpread + (d >= 3 ? 0.8 : 0)) + oy,
+          colX + nx * bladeSide * d + tx * halfSpread + ox,
+          colY + ny * bladeSide * d + ty * halfSpread + oy,
+          c
+        );
+      }
+    };
+
+    // 1. Full crisp 1px dark outline around haft & bearded axe blade
+    for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      pxLine(ctx, tBotX + ox, tBotY + oy, tTopX + ox, tTopY + oy, outline);
+      pxLine(ctx, tBotX + nx * 0.8 + ox, tBotY + ny * 0.8 + oy, tTopX + nx * 0.8 + ox, tTopY + ny * 0.8 + oy, outline);
+      drawBeardedAxeHead(ox, oy, outline, outline, outline);
+    }
+
+    // 2. Sturdy 2px wooden haft + leather grip wrap
+    pxLine(ctx, tBotX, tBotY, tTopX, tTopY, pal.haft);
+    pxLine(ctx, tBotX + nx * 0.8, tBotY + ny * 0.8, tTopX + nx * 0.8, tTopY + ny * 0.8, pal.haftHi);
+    pxLine(ctx, tBotX, tBotY, tBotX + tx * 3, tBotY + ty * 3, '#4a301e');
+
+    if (pm.isBackView) {
+      const strapX = Math.round((tBotX + tTopX) * 0.5);
+      const strapY = Math.round((tBotY + tTopY) * 0.5);
+      px(ctx, strapX - 2, strapY - 1, outline, 5, 3);
+      px(ctx, strapX - 1, strapY, '#6b4222', 3, 1);
+      px(ctx, strapX, strapY, '#eab844', 1, 1);
+    }
+
+    // 3. Sculpted bearded axe blade + collar trim band
+    drawBeardedAxeHead(0, 0, pal.dark, pal.blade, pal.edge);
+    px(ctx, Math.round(colX - 1), Math.round(colY - 1), pal.trim, 2, 2);
+    drawHiltGlint(colX + nx * bladeSide * 3, colY + ny * bladeSide * 3);
+    return;
+  }
+
+  // === SLINGSHOTS (compact Y-fork tucked cleanly at belt/back!) ===
+  if (weapon.includes('slingshot')) {
+    const sx = pm.isBackView || pm.isFrontView ? cx + 3 : cx - 6;
+    const sy = cy + 6;
+    for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      pxLine(ctx, sx + ox, sy + 4 + oy, sx + ox, sy + oy, outline);
+      pxLine(ctx, sx + ox, sy + oy, sx - 3 + ox, sy - 4 + oy, outline);
+      pxLine(ctx, sx + ox, sy + oy, sx + 3 + ox, sy - 4 + oy, outline);
+    }
+    pxLine(ctx, sx, sy + 4, sx, sy, '#7a4f2b');
+    pxLine(ctx, sx, sy, sx - 3, sy - 4, '#9a683a');
+    pxLine(ctx, sx, sy, sx + 3, sy - 4, '#9a683a');
+    pxLine(ctx, sx - 3, sy - 3, sx + 3, sy - 3, '#d97706');
+    drawHiltGlint(sx, sy - 2);
+    return;
+  }
+
+  // === FALLBACK COMPACT TOOL ===
+  const fb = getBackToolGeometry(pm.isBackView, pm.isFrontView, cx, cy);
+  for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+    pxLine(ctx, fb.tBotX + ox, fb.tBotY + oy, fb.tTopX + ox, fb.tTopY + oy, outline);
+  }
+  pxLine(ctx, fb.tBotX, fb.tBotY, fb.tTopX, fb.tTopY, '#7a4f2b');
+  drawHiltGlint(fb.tTopX, fb.tTopY);
+}
+
+/**
+ * Compact, realistic torso-proportioned diagonal geometry for back-strapped hand tools
+ * (Mining Pickaxes & Woodcutting Axes): ~14-16px haft from belt hip to shoulder blade.
+ */
+export function getBackToolGeometry(
+  isBackView: boolean,
+  isFrontView: boolean | undefined,
+  cx: number,
+  cy: number
+): {
+  tTopX: number;
+  tTopY: number;
+  tBotX: number;
+  tBotY: number;
+  haftLen: number;
+  tx: number;
+  ty: number;
+  nx: number;
+  ny: number;
+} {
+  const tTopX = isBackView ? cx + 6 : isFrontView ? cx + 7 : cx - 7;
+  const tTopY = isBackView ? cy - 2 : cy - 3;
+  const tBotX = isBackView ? cx - 4 : isFrontView ? cx - 5 : cx - 2;
+  const tBotY = cy + 9;
+  const dx = tTopX - tBotX;
+  const dy = tTopY - tBotY;
+  const haftLen = Math.max(1, Math.hypot(dx, dy));
+  const tx = dx / haftLen;
+  const ty = dy / haftLen;
+  const nx = -ty;
+  const ny = tx;
+  return { tTopX, tTopY, tBotX, tBotY, haftLen, tx, ty, nx, ny };
 }
 
 const characterSpriteCache = new Map<string, HTMLCanvasElement>();
@@ -4925,7 +5148,7 @@ export function getFullCharacterSprite(
     pose === 'sheath_reach' ||
     isPropSkilling ||
     (!isFishing && !isSkilling && weaponsSheathed && !pm.isAttackPose && pose !== 'block' && !effAiming);
-  const key = `v20|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v21|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 
@@ -5130,7 +5353,7 @@ export function getCharacterSprite(
   const eq = equipped ?? getShowcaseAppearance(classId);
   const effAimDeg: number | null = aimDeg !== null && !isNonDirectionalSpecialPose(pose) ? aimDeg : null;
   const effAiming = effAimDeg !== null ? isAimingWeapon : false;
-  const key = `v14c|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${weaponsSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v15c|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${weaponsSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterPortraitCache.get(key);
   if (cached) return cached;
 

@@ -9,8 +9,11 @@ import {
 } from '@lutik/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  getBackToolGeometry,
   getFishingHandAnchor,
+  getPickaxePalette,
   getSkillingHandAnchor,
+  getWoodaxePalette,
   isFishingPose,
   isPropSkillingPose,
   isSkillingPose,
@@ -478,5 +481,34 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     ]) {
       expect(isFloatingMonsterSprite(grounded), `${grounded} must stay planted on ground`).toBe(false);
     }
+  });
+
+  it('keeps back-strapped pickaxes and woodcutting axes realistically proportioned and matched to every tool tier palette', () => {
+    const back = getBackToolGeometry(true, false, 23, 21);
+    const front = getBackToolGeometry(false, true, 23, 21);
+    const side = getBackToolGeometry(false, false, 23, 21);
+
+    // Compact sturdy 12..18px wood haft (never a 26px broomstick dangling by the hero's knees!)
+    for (const g of [back, front, side]) {
+      expect(g.haftLen).toBeGreaterThanOrEqual(12);
+      expect(g.haftLen).toBeLessThanOrEqual(18);
+      expect(g.tBotY).toBeLessThanOrEqual(30); // Rests cleanly at belt/hip
+      expect(g.tTopY).toBeGreaterThanOrEqual(17); // Sits naturally at shoulder height
+    }
+
+    // Distinct forged metal palettes for every Pickaxe and Woodcutting Axe tier
+    const pickHeads = new Set(
+      ['bronze_pickaxe', 'iron_pickaxe', 'mithril_pickaxe', 'starlight_pickaxe', 'obsidian_pickaxe'].map(
+        (id) => getPickaxePalette(id).head
+      )
+    );
+    expect(pickHeads.size).toBe(5);
+
+    const axeBlades = new Set(
+      ['iron_hatchet', 'steel_woodaxe', 'runic_lumberaxe', 'starlight_axe', 'obsidian_axe'].map(
+        (id) => getWoodaxePalette(id).blade
+      )
+    );
+    expect(axeBlades.size).toBe(5);
   });
 });
