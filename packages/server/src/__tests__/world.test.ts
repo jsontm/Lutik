@@ -435,7 +435,8 @@ describe('Lutik MMORPG Core Systems', () => {
     world.handleMessage(ranger.id, { type: 'move_stick', vx: 0.7, vy: -0.7 }, 1300);
     world.tick(1550);
     expect(ranger.x).toBeGreaterThan(7.3);
-    expect(ranger.y).toBeGreaterThanOrEqual(0.75); // Never clips into solid y=0 tree row
+    expect(ranger.y).toBeGreaterThanOrEqual(0.28); // Boots stay cleanly in front of solid y=0 tree trunks!
+    expect(isBoxWalkable(getZoneBlueprintById('valenhold')!.map, ranger.x, ranger.y)).toBe(true);
 
     // Walking smoothly right up to the East edge portal transitions to Whispering Meadows!
     ranger.x = 42.2;
@@ -633,7 +634,8 @@ describe('Lutik MMORPG Core Systems', () => {
     wizard.spellCooldowns['wizard_blink'] = 0;
     wizard.mp = wizard.maxMp;
     world.handleMessage(wizard.id, { type: 'cast_spell', spellId: 'wizard_blink', aimX: 0, aimY: -1 }, 1200);
-    expect(wizard.y).toBeGreaterThanOrEqual(0.75);
+    expect(wizard.y).toBeGreaterThanOrEqual(0.28);
+    expect(isBoxWalkable(getZoneBlueprintById('meadows')!.map, wizard.x, wizard.y)).toBe(true);
 
     // 2. Ranger Dodge Roll: dashes smoothly ~3 tiles continuously with i-frames and phases through enemy projectile!
     ranger.x = 5;

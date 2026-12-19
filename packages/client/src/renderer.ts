@@ -1953,9 +1953,7 @@ export class WorldRenderer {
       for (const entry of this.terrainAnimatedTiles) {
         const { x, y, tile } = entry;
         if (x < minTileX || x > maxTileX || y < minTileY || y > maxTileY) continue;
-        if (tile === 'fountain') {
-          ctx.drawImage(tileAtlas.fountainFrames[fountainFrame], x * ts, y * ts, ts + 0.5, ts + 0.5);
-        } else if (tile === 'water' && isCaldera) {
+        if (tile === 'water' && isCaldera) {
           const dx = x * ts;
           const dy = y * ts;
           const pulse = 0.5 + 0.5 * Math.sin(now / 520 + (x * 1.1 + y * 0.9));
@@ -3117,23 +3115,33 @@ export class WorldRenderer {
       }
     }
 
-    // Tall 44x56 sculpted trees (exact 32px/tile 1:1 pixel density matching Heroes & Cottages)
+    // Tall 44x56 sculpted trees & 2.5D Y-sorted carved fountains (matching foot-anchored colliders!)
     for (let y = minTileY; y <= maxTileY; y++) {
       const row = this.map.tiles[y];
       for (let x = minTileX; x <= maxTileX; x++) {
-        if (row[x] !== 'tree') continue;
-        const treeImg = tileAtlas.treeCanopies[hash2d(x, y, 313) % tileAtlas.treeCanopies.length];
-        yItems.push({
-          sortY: (y + 0.96) * ts,
-          draw: () => {
-            const drawW = Math.round(ts * (treeImg.width / 32));
-            const drawH = Math.round(ts * (treeImg.height / 32));
-            const drawX = Math.round((x + 0.5) * ts - drawW / 2);
-            const drawY = Math.round((y + 1.0) * ts - drawH);
-            this.drawShadow(ctx, (x + 0.5) * ts, (y + 0.94) * ts, ts * 0.44);
-            ctx.drawImage(treeImg, drawX, drawY, drawW, drawH);
-          }
-        });
+        const tile = row[x];
+        if (tile === 'tree') {
+          const treeImg = tileAtlas.treeCanopies[hash2d(x, y, 313) % tileAtlas.treeCanopies.length];
+          yItems.push({
+            sortY: (y + 0.96) * ts,
+            draw: () => {
+              const drawW = Math.round(ts * (treeImg.width / 32));
+              const drawH = Math.round(ts * (treeImg.height / 32));
+              const drawX = Math.round((x + 0.5) * ts - drawW / 2);
+              const drawY = Math.round((y + 1.0) * ts - drawH);
+              this.drawShadow(ctx, (x + 0.5) * ts, (y + 0.94) * ts, ts * 0.44);
+              ctx.drawImage(treeImg, drawX, drawY, drawW, drawH);
+            }
+          });
+        } else if (tile === 'fountain') {
+          const fountainImg = tileAtlas.fountainFrames[fountainFrame];
+          yItems.push({
+            sortY: (y + 0.72) * ts,
+            draw: () => {
+              ctx.drawImage(fountainImg, x * ts, y * ts, ts + 0.5, ts + 0.5);
+            }
+          });
+        }
       }
     }
 
@@ -12849,7 +12857,6 @@ export class WorldRenderer {
           if (stoneVars && stoneVars.length > 0) {
             cctx.drawImage(stoneVars[hash2d(x, y, 17) % stoneVars.length], x * ts, y * ts, ts + 0.5, ts + 0.5);
           }
-          this.terrainAnimatedTiles.push({ x, y, tile: 'fountain' });
         } else if (groundTile === 'water') {
           this.terrainAnimatedTiles.push({ x, y, tile: 'water' });
         } else {

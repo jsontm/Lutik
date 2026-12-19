@@ -3,8 +3,10 @@ import { TUTORIAL_ISLAND_ZONE_ID, VALENHOLD_HARBOR_SPAWN } from './zoneMetadata.
 
 export {
   distanceToPortal,
+  getPlayerFootBox,
   getPortalRect,
   getPortalSignpostPos,
+  getSolidTileCollider,
   getZoneSignpostTheme,
   isBoxWalkable,
   isPointInPortal,
@@ -14,7 +16,8 @@ export {
   TUTORIAL_ISLAND_ZONE_ID,
   VALENHOLD_HARBOR_SPAWN,
   type PortalSignpostPos,
-  type SignpostTheme
+  type SignpostTheme,
+  type SolidTileRect
 } from './zoneMetadata.js';
 
 export interface MonsterSpawnPoint {
