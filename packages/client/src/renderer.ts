@@ -56,10 +56,12 @@ import {
   CHARACTER_SPRITE_PAD,
   equipmentMapToAppearance,
   getCharacterSprite,
+  getFishingHandAnchor,
   getFullCharacterSprite,
   quantizeAimDeg,
   type CharacterPose
 } from './characterSprites';
+import type { FishingVisualSnapshot } from './fishingAnimation';
 import { getItemSpriteCanvas } from './itemSprites';
 import { computeMinimapScale, computeOffscreenCompassPointer } from './layoutMode';
 import { getEmoteSpriteCanvas, getMountSeatLayout, getMountSpriteCanvas } from './mountSprites';
@@ -773,6 +775,11 @@ export class WorldRenderer {
   private lastOffsetY = 0;
   private hasRenderTransform = false;
   private onFrameRendered: (() => void) | null = null;
+  private selfFishingVisual: FishingVisualSnapshot | null = null;
+
+  public setFishingVisualState(snapshot: FishingVisualSnapshot | null): void {
+    this.selfFishingVisual = snapshot;
+  }
 
   public map: ZoneMapData | null = null;
   public self: PlayerState | null = null;
@@ -5464,8 +5471,24 @@ export class WorldRenderer {
         facingLeft = normActDirX < 0;
       }
 
+      const activeFishingVis = !activeMount && isSelf ? this.selfFishingVisual : null;
+      const isRemoteFishing =
+        !activeMount &&
+        !activeFishingVis &&
+        p.activeSkill === 'fishing' &&
+        typeof p.skillTargetX === 'number' &&
+        typeof p.skillTargetY === 'number';
+      const fishTargetTileX = activeFishingVis?.targetX ?? p.skillTargetX;
+      const fishTargetTileY = activeFishingVis?.targetY ?? p.skillTargetY;
+
+      if ((activeFishingVis || isRemoteFishing) && typeof fishTargetTileX === 'number') {
+        if (Math.abs(fishTargetTileX - vp.x) > 0.14) {
+          facingLeft = fishTargetTileX < vp.x;
+        }
+      }
+
       const actionVisual =
-        !activeMount && isWeightyMode && hasLiveAction && activeCombatAction
+        !activeMount && !activeFishingVis && isWeightyMode && hasLiveAction && activeCombatAction
           ? resolveCombatActionVisual(activeCombatAction, actionNow, normActDirX, normActDirY)
           : null;
 
@@ -5473,6 +5496,43 @@ export class WorldRenderer {
       let pose: CharacterPose = 'idle';
       if (activeMount) {
         pose = 'idle';
+      } else if (activeFishingVis) {
+        switch (activeFishingVis.phase) {
+          case 'draw_rod':
+            pose = 'fish_draw_rod';
+            break;
+          case 'bait':
+            pose = 'fish_bait';
+            break;
+          case 'cast_back':
+            pose = 'fish_cast_back';
+            break;
+          case 'cast_fwd':
+            pose = 'fish_cast_fwd';
+            break;
+          case 'wait':
+          case 'escaped':
+            pose = 'fish_wait';
+            break;
+          case 'bite':
+            pose = 'fish_reel_brace';
+            break;
+          case 'reeling':
+            if (activeFishingVis.fishSurging && !activeFishingVis.inZone) {
+              pose = 'fish_reel_brace';
+            } else {
+              pose = Math.floor(activeFishingVis.reelCrankRad / Math.PI) % 2 === 0 ? 'fish_reel_a' : 'fish_reel_b';
+            }
+            break;
+          case 'catch_leap':
+            pose = 'fish_catch_hold';
+            break;
+          case 'bag_stow':
+            pose = 'fish_bag_stow';
+            break;
+        }
+      } else if (isRemoteFishing) {
+        pose = 'fish_wait';
       } else if (actionVisual) {
         pose = actionVisual.pose;
       } else if (isAttackAnim) {
@@ -5486,7 +5546,7 @@ export class WorldRenderer {
       }
 
       const isAimingWeapon =
-        !activeMount && (actionVisual !== null || isAttackAnim || isManualAiming || isSpellAiming);
+        !activeMount && !activeFishingVis && !isRemoteFishing && (actionVisual !== null || isAttackAnim || isManualAiming || isSpellAiming);
       let actionAimDeg: number | null = !activeMount ? quantizeAimDeg(normActDirX, normActDirY) : null;
       if (!isAimingWeapon && actionAimDeg !== null) {
         // Snap relaxed North/South strolling cleanly to symmetrical -90/+90 so weapon & shield never swap hands
@@ -5513,6 +5573,8 @@ export class WorldRenderer {
         isSelf && this.self.lastAttackAt > 0 && serverNow - this.self.lastAttackAt < WEAPON_SHEATH_DELAY_MS;
       const inActiveCombat =
         !activeMount &&
+        !activeFishingVis &&
+        !isRemoteFishing &&
         (hasLiveAction || isAttackAnim || isBlocking || isManualAiming || isSpellAiming || tookDamageNow);
       if (inActiveCombat) {
         stance.lastCombatAt = now;
@@ -5521,6 +5583,8 @@ export class WorldRenderer {
       }
       const weaponsDrawn =
         !activeMount &&
+        !activeFishingVis &&
+        !isRemoteFishing &&
         (inActiveCombat || (stance.lastCombatAt > 0 && now - stance.lastCombatAt < WEAPON_SHEATH_DELAY_MS));
       if (weaponsDrawn && !stance.wasDrawn) {
         stance.wasDrawn = true;
@@ -5530,14 +5594,14 @@ export class WorldRenderer {
         }
       } else if (!weaponsDrawn && stance.wasDrawn) {
         stance.wasDrawn = false;
-        if (!activeMount && equippedLook?.weapon) {
+        if (!activeMount && !activeFishingVis && !isRemoteFishing && equippedLook?.weapon) {
           stance.sheathAnimUntil = now + WEAPON_SHEATH_ANIM_MS;
           if (isSelf) {
             audio.playWeaponSheath(true);
           }
         }
       }
-      const isSheathingNow = !activeMount && !weaponsDrawn && now < stance.sheathAnimUntil;
+      const isSheathingNow = !activeMount && !activeFishingVis && !isRemoteFishing && !weaponsDrawn && now < stance.sheathAnimUntil;
       if (isSheathingNow && !actionVisual && !isAttackAnim && !isBlocking) {
         pose = 'sheath_reach';
       }
@@ -6933,54 +6997,465 @@ export class WorldRenderer {
             ctx.restore();
           }
 
-          // Live Fishing Pole + Taut Fishing Line + Bobbing Float!
-          if (p.activeSkill === 'fishing' && typeof p.skillTargetX === 'number' && typeof p.skillTargetY === 'number') {
-            const handX = px + ts * (facingLeft ? 0.18 : 0.82);
-            const handY = heroCenterY + ts * 0.08;
-            const targetX = (p.skillTargetX + 0.5) * ts;
-            const targetY = (p.skillTargetY + 0.52) * ts + Math.sin(now / 190) * 2.2;
-            const dirSign = targetX < handX ? -1 : 1;
-            const rodTipX = handX + dirSign * ts * 0.58;
-            const rodTipY = handY - ts * 0.46 + Math.sin(now / 260) * 1.6;
+          // Live 7-Stage Fishing Choreography: Draw Rod -> Bait Hook -> Cast Arc & Splash -> Variable Wait -> Bite & Varying-Speed Reel -> Fish Leap -> Put in Bag!
+          if ((activeFishingVis || isRemoteFishing) && typeof fishTargetTileX === 'number' && typeof fishTargetTileY === 'number') {
+            const fv = activeFishingVis;
+            const phase = fv?.phase ?? 'wait';
+            const phaseP = fv?.phaseProgress ?? 0;
+            const fishSpriteX = Math.round(px - (spriteDrawSize - ts) / 2);
+            const anchor = getFishingHandAnchor(pose);
+            const mapBodyPt = (bx: number, by: number): { x: number; y: number } => ({
+              x: fishSpriteX + ((facingLeft ? 48 - bx : bx) / 48) * spriteDrawSize,
+              y: heroSpriteTopY + (by / 48) * spriteDrawSize
+            });
+
+            const rodHand = mapBodyPt(anchor.rodHx, anchor.rodHy);
+            const offHand = mapBodyPt(anchor.offHx, anchor.offHy);
+            const bagPt = mapBodyPt(anchor.bagX, anchor.bagY);
+            const dirSign = facingLeft ? -1 : 1;
+
+            // Match the player's actual equipped Fishing Pole tier!
+            const rodId = equippedLook?.weapon ?? '';
+            const rodTier = fv?.poleTier ?? 1;
+            const rodPal =
+              rodId === 'obsidian_rod' || rodTier >= 5
+                ? { shaft: '#262330', hi: '#fb923c', reel: '#fde047', line: '#fef08a', bobber: '#ea580c' }
+                : rodId === 'starlight_fishing_rod' || rodTier === 4
+                  ? { shaft: '#2e1065', hi: '#f0abfc', reel: '#fef08a', line: '#e0f2fe', bobber: '#fbbf24' }
+                  : rodId === 'starlight_rod' || rodTier === 3
+                    ? { shaft: '#4b3b75', hi: '#c084fc', reel: '#fde047', line: '#bae6fd', bobber: '#38bdf8' }
+                    : rodId === 'riverwood_rod' || rodTier === 2
+                      ? { shaft: '#6e4526', hi: '#c48a47', reel: '#e2e8f0', line: '#e0f2fe', bobber: '#fb7185' }
+                      : { shaft: '#7c4f28', hi: '#b8824a', reel: '#d9a441', line: '#e2e8f0', bobber: '#ef4444' };
+
+            const pondX = (fishTargetTileX + 0.5) * ts;
+            const pondY = (fishTargetTileY + 0.52) * ts;
+            const pxU = Math.max(2, Math.round(ts / 24));
+
+            // Helper: pixel-art adventurer's leather hip satchel/bag (visible while baiting & stowing caught fish!)
+            const drawHipSatchel = (openFrac: number, bouncePx = 0): void => {
+              const bx = Math.round(bagPt.x - pxU * 2.5);
+              const by = Math.round(bagPt.y - pxU * 2 + bouncePx);
+              const bw = pxU * 5;
+              const bh = pxU * 4.5;
+              // Dark pixel outline
+              ctx.fillStyle = '#1c140f';
+              ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+              // Leather body
+              ctx.fillStyle = '#7c4a21';
+              ctx.fillRect(bx, by, bw, bh);
+              ctx.fillStyle = '#a46530';
+              ctx.fillRect(bx + 1, by + 1, bw - 2, Math.round(bh * 0.45));
+              // Dark inner pouch opening when open!
+              if (openFrac > 0.1) {
+                const openH = Math.max(2, Math.round(pxU * 1.4 * openFrac));
+                ctx.fillStyle = '#24160b';
+                ctx.fillRect(bx + 1, by, bw - 2, openH);
+                // Lifted top leather flap
+                ctx.fillStyle = '#1c140f';
+                ctx.fillRect(bx - 1, by - openH - 2, bw + 2, pxU + 2);
+                ctx.fillStyle = '#b4743c';
+                ctx.fillRect(bx, by - openH - 1, bw, pxU);
+              } else {
+                // Closed leather flap + brass clasp buckle
+                ctx.fillStyle = '#5c3416';
+                ctx.fillRect(bx, by + Math.round(bh * 0.42), bw, 2);
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(Math.round(bx + bw / 2 - 1), Math.round(by + bh * 0.42), 3, 3);
+              }
+            };
+
+            // Helper: crisp curved fishing rod + live spinning reel drum at the hero's grip
+            const drawFlexingRod = (
+              gripX: number,
+              gripY: number,
+              tipX: number,
+              tipY: number,
+              bendDownPx: number,
+              crankRad: number,
+              showReel = true
+            ): void => {
+              const ctrlX = (gripX + tipX) * 0.52 + dirSign * (bendDownPx * 0.16);
+              const ctrlY = Math.min(gripY, tipY) - ts * 0.16 + bendDownPx * 0.32;
+              ctx.lineCap = 'round';
+              // Outer dark outline
+              ctx.strokeStyle = '#1c140f';
+              ctx.lineWidth = 4.6;
+              ctx.beginPath();
+              ctx.moveTo(gripX, gripY);
+              ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+              ctx.stroke();
+              // Wood/obsidian rod shaft
+              ctx.strokeStyle = rodPal.shaft;
+              ctx.lineWidth = 2.6;
+              ctx.beginPath();
+              ctx.moveTo(gripX, gripY);
+              ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+              ctx.stroke();
+              // Upper highlight edge
+              ctx.strokeStyle = rodPal.hi;
+              ctx.lineWidth = 1.1;
+              ctx.beginPath();
+              ctx.moveTo(gripX, gripY - 1);
+              ctx.quadraticCurveTo(ctrlX, ctrlY - 1, tipX, tipY - 1);
+              ctx.stroke();
+
+              // Metallic reel drum + spinning crank handle right by the hero's grip!
+              if (showReel) {
+                const reelX = gripX + dirSign * 4;
+                const reelY = gripY + 2;
+                ctx.fillStyle = '#1c140f';
+                ctx.fillRect(Math.round(reelX - 4), Math.round(reelY - 4), 8, 8);
+                ctx.fillStyle = rodPal.reel;
+                ctx.fillRect(Math.round(reelX - 3), Math.round(reelY - 3), 6, 6);
+                // Spinning crank peg rotating visibly at live crankRad speed!
+                const crankX = Math.round(reelX + Math.cos(crankRad) * 4.5);
+                const crankY = Math.round(reelY + Math.sin(crankRad) * 4.5);
+                ctx.strokeStyle = '#1c140f';
+                ctx.lineWidth = 2.4;
+                ctx.beginPath();
+                ctx.moveTo(reelX, reelY);
+                ctx.lineTo(crankX, crankY);
+                ctx.stroke();
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(crankX - 1, crankY - 1, 3, 3);
+              }
+            };
+
+            const drawBobber = (bx: number, by: number, submerged = false): void => {
+              const rx = Math.round(bx);
+              const ry = Math.round(by);
+              if (submerged) {
+                // Bobber yanked underwater with bright white foam ring!
+                ctx.fillStyle = 'rgba(224, 242, 254, 0.9)';
+                ctx.fillRect(rx - 4, ry - 2, 8, 4);
+                ctx.fillStyle = rodPal.bobber;
+                ctx.fillRect(rx - 2, ry, 4, 2);
+                return;
+              }
+              ctx.fillStyle = '#18120e';
+              ctx.fillRect(rx - 4, ry - 4, 8, 8);
+              ctx.fillStyle = rodPal.bobber;
+              ctx.fillRect(rx - 3, ry - 3, 6, 3);
+              ctx.fillStyle = '#f8fafc';
+              ctx.fillRect(rx - 3, ry, 6, 3);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(rx - 2, ry - 2, 2, 1);
+            };
+
+            const drawWaterSpray = (sx: number, sy: number, intensity: number, seed: number): void => {
+              const dropCount = intensity > 0.7 ? 7 : 4;
+              for (let d = 0; d < dropCount; d++) {
+                const ph = ((now / (intensity > 0.7 ? 240 : 420) + d * 0.23 + seed) % 1);
+                const spread = ((d % 2 === 0 ? 1 : -1) * (0.28 + (d / dropCount) * 0.85));
+                const dx = sx + spread * ts * (0.14 + ph * 0.34 * intensity);
+                const dy = sy - Math.sin(ph * Math.PI) * ts * (0.18 + intensity * 0.26);
+                ctx.fillStyle = d % 2 === 0 ? '#ffffff' : '#7dd3fc';
+                ctx.globalAlpha = Math.max(0.15, (1 - ph) * 0.92);
+                ctx.fillRect(Math.round(dx), Math.round(dy), pxU, pxU);
+              }
+              ctx.globalAlpha = 1;
+            };
 
             ctx.save();
-            // Wooden fishing pole shaft
-            ctx.strokeStyle = '#1d140c';
-            ctx.lineWidth = 4.5;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(handX, handY);
-            ctx.lineTo(rodTipX, rodTipY);
-            ctx.stroke();
-            ctx.strokeStyle = '#b88246';
-            ctx.lineWidth = 2.4;
-            ctx.beginPath();
-            ctx.moveTo(handX, handY);
-            ctx.lineTo(rodTipX, rodTipY);
-            ctx.stroke();
 
-            // Shimmering cast fishing line curving down into the water
-            ctx.strokeStyle = 'rgba(220, 245, 255, 0.85)';
-            ctx.lineWidth = 1.25;
-            ctx.beginPath();
-            ctx.moveTo(rodTipX, rodTipY);
-            ctx.quadraticCurveTo((rodTipX + targetX) / 2, Math.max(rodTipY, targetY) - ts * 0.14, targetX, targetY);
-            ctx.stroke();
+            if (phase === 'draw_rod') {
+              // Stage 1: Taking the fishing rod out from behind shoulder into ready grip!
+              const ease = 1 - Math.pow(1 - phaseP, 2);
+              const tipX = rodHand.x + dirSign * ts * (-0.28 + ease * 0.56);
+              const tipY = rodHand.y - ts * (0.24 + ease * 0.42);
+              drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, 0, 0, ease > 0.35);
+              // Subtle draw glint star at rod tip
+              if (phaseP > 0.35 && phaseP < 0.92) {
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(Math.round(tipX - 3), Math.round(tipY), 7, 2);
+                ctx.fillRect(Math.round(tipX), Math.round(tipY - 3), 2, 7);
+              }
+            } else if (phase === 'bait') {
+              // Stage 2: Adding bait to the line — pouch open, coral worm moves from offhand onto dangling hook!
+              drawHipSatchel(phaseP < 0.45 ? 0.85 : 0.2, 0);
+              const tipX = rodHand.x + dirSign * ts * 0.42;
+              const tipY = rodHand.y - ts * 0.36;
+              drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, 2, 0, true);
 
-            // Bobbing red-and-white float + ripple ring
-            const bobRing = ((now / 900) % 1);
-            ctx.strokeStyle = `rgba(140, 232, 255, ${(1 - bobRing) * 0.75})`;
-            ctx.lineWidth = 1.4;
-            ctx.beginPath();
-            ctx.ellipse(targetX, targetY + 3, 5 + bobRing * 12, 3 + bobRing * 6, 0, 0, Math.PI * 2);
-            ctx.stroke();
+              // Dangling short line + silver hook hanging right beside the hero's hands
+              const hookX = offHand.x + dirSign * 4;
+              const hookY = offHand.y + 4 + Math.sin(now / 150) * 1.2;
+              ctx.strokeStyle = rodPal.line;
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(tipX, tipY);
+              ctx.lineTo(hookX, hookY);
+              ctx.stroke();
+              // Silver J-hook pixel glint
+              ctx.fillStyle = '#e2e8f0';
+              ctx.fillRect(Math.round(hookX - 1), Math.round(hookY), 3, 4);
+              ctx.fillRect(Math.round(hookX + dirSign * 1), Math.round(hookY + 3), 2, 2);
 
-            ctx.fillStyle = '#18120e';
-            ctx.fillRect(Math.round(targetX - 4), Math.round(targetY - 4), 8, 8);
-            ctx.fillStyle = '#e53935';
-            ctx.fillRect(Math.round(targetX - 3), Math.round(targetY - 3), 6, 3);
-            ctx.fillStyle = '#f8fafc';
-            ctx.fillRect(Math.round(targetX - 3), Math.round(targetY), 6, 3);
+              // Bright wiggly pink bait worm moving from hip pouch -> offhand -> locking onto hook!
+              const moveT = Math.min(1, phaseP / 0.58);
+              const baitX =
+                moveT < 1
+                  ? bagPt.x + (hookX - bagPt.x) * moveT
+                  : hookX + Math.sin(now / 70) * 1.4;
+              const baitY =
+                moveT < 1
+                  ? bagPt.y + (hookY - bagPt.y) * moveT - Math.sin(moveT * Math.PI) * ts * 0.24
+                  : hookY + 2;
+              ctx.fillStyle = '#1c140f';
+              ctx.fillRect(Math.round(baitX - 4), Math.round(baitY - 2), 8, 5);
+              ctx.fillStyle = '#fb7185';
+              ctx.fillRect(Math.round(baitX - 3), Math.round(baitY - 1), 6, 3);
+              ctx.fillStyle = '#fecdd3';
+              ctx.fillRect(Math.round(baitX - 2), Math.round(baitY - 1), 3, 1);
+
+              // Crisp sparkle pop once bait snaps onto the hook!
+              if (phaseP >= 0.6) {
+                const spAlpha = Math.sin(((phaseP - 0.6) / 0.4) * Math.PI);
+                ctx.globalAlpha = Math.max(0, spAlpha);
+                ctx.fillStyle = '#fde047';
+                ctx.fillRect(Math.round(hookX - 5), Math.round(hookY + 1), 11, 2);
+                ctx.fillRect(Math.round(hookX), Math.round(hookY - 4), 2, 11);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(Math.round(hookX - 1), Math.round(hookY), 3, 3);
+                ctx.globalAlpha = 1;
+              }
+            } else if (phase === 'cast_back') {
+              // Stage 3A: Coiling back overhead with baited bobber trailing behind shoulder!
+              const swing = Math.sin(phaseP * Math.PI * 0.5);
+              const tipX = rodHand.x - dirSign * ts * (0.28 + swing * 0.48);
+              const tipY = rodHand.y - ts * (0.48 + swing * 0.2);
+              drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, -6, 0, true);
+              const trailX = tipX - dirSign * ts * 0.16;
+              const trailY = tipY + ts * 0.28;
+              ctx.strokeStyle = rodPal.line;
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(tipX, tipY);
+              ctx.lineTo(trailX, trailY);
+              ctx.stroke();
+              drawBobber(trailX, trailY);
+            } else if (phase === 'cast_fwd') {
+              // Stage 3B: Snapping rod forward + baited bobber arcing through the air into the pond + landing splash!
+              const rodWhip = Math.min(1, phaseP * 2.1);
+              const easeWhip = 1 - Math.pow(1 - rodWhip, 3);
+              const tipX = rodHand.x + dirSign * ts * (-0.42 + easeWhip * 1.14);
+              const tipY = rodHand.y - ts * (0.64 - easeWhip * 0.14);
+              drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, easeWhip * 10, 0, true);
+
+              const flyT = Math.min(1, Math.max(0, (phaseP - 0.12) / 0.78));
+              const bobX = tipX + (pondX - tipX) * flyT;
+              const bobY = tipY + (pondY - tipY) * flyT - Math.sin(flyT * Math.PI) * ts * 0.95;
+              ctx.strokeStyle = rodPal.line;
+              ctx.lineWidth = 1.25;
+              ctx.beginPath();
+              ctx.moveTo(tipX, tipY);
+              ctx.quadraticCurveTo((tipX + bobX) * 0.5, Math.min(tipY, bobY) - ts * 0.18, bobX, bobY);
+              ctx.stroke();
+              drawBobber(bobX, bobY);
+
+              // Splash droplets & expanding ring the instant the bobber touches down!
+              if (phaseP >= 0.82) {
+                const sp = (phaseP - 0.82) / 0.18;
+                ctx.strokeStyle = `rgba(186, 230, 253, ${(1 - sp) * 0.9})`;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.ellipse(pondX, pondY + 3, 6 + sp * 18, 3 + sp * 9, 0, 0, Math.PI * 2);
+                ctx.stroke();
+                drawWaterSpray(pondX, pondY, 0.85, 0.2);
+              }
+            } else if (phase === 'wait' || phase === 'escaped') {
+              // Stage 4: Variable wait — calm rod, gentle bobbing float, ripples + subtle underwater tease nibble shadow!
+              const nibble = fv?.teaseNibble ?? 0;
+              const bobY = pondY + Math.sin(now / 210) * 2.0 + nibble * 5.5;
+              const tipX = rodHand.x + dirSign * ts * 0.64;
+              const tipY = rodHand.y - ts * 0.48 + Math.sin(now / 280) * 1.4 + nibble * 4;
+              drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, 4 + nibble * 10, 0, true);
+
+              if (phase === 'escaped') {
+                // Slack line snapping cleanly back toward the rod tip
+                const snapT = 1 - phaseP;
+                const snapX = tipX + (pondX - tipX) * snapT;
+                const snapY = tipY + (pondY - tipY) * snapT - Math.sin(phaseP * Math.PI) * ts * 0.35;
+                ctx.strokeStyle = rodPal.line;
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.moveTo(tipX, tipY);
+                ctx.lineTo(snapX, snapY);
+                ctx.stroke();
+                drawBobber(snapX, snapY);
+              } else {
+                // Dark fish shadow gliding underneath during a tease nibble
+                if (nibble > 0.08) {
+                  ctx.fillStyle = `rgba(12, 42, 68, ${nibble * 0.58})`;
+                  ctx.beginPath();
+                  ctx.ellipse(pondX + Math.sin(now / 95) * 6, pondY + 6, 8, 3.5, 0, 0, Math.PI * 2);
+                  ctx.fill();
+                }
+
+                // Relaxed slightly-slack curved line down to the bobber
+                ctx.strokeStyle = rodPal.line;
+                ctx.lineWidth = 1.25;
+                ctx.beginPath();
+                ctx.moveTo(tipX, tipY);
+                ctx.quadraticCurveTo((tipX + pondX) * 0.5, Math.max(tipY, bobY) - ts * 0.12, pondX, bobY);
+                ctx.stroke();
+
+                // Calm concentric pond ripple ring
+                const bobRing = ((now / (nibble > 0.1 ? 450 : 1050)) % 1);
+                ctx.strokeStyle = `rgba(140, 232, 255, ${(1 - bobRing) * (nibble > 0.1 ? 0.9 : 0.72)})`;
+                ctx.lineWidth = nibble > 0.1 ? 1.8 : 1.3;
+                ctx.beginPath();
+                ctx.ellipse(pondX, bobY + 3, 5 + bobRing * 14, 2.5 + bobRing * 7, 0, 0, Math.PI * 2);
+                ctx.stroke();
+                drawBobber(pondX, bobY);
+              }
+            } else if (phase === 'bite' || phase === 'reeling') {
+              // Stage 5: Fish on the line! Flexing rod + varying-speed spinning reel + fish hauling closer across the pond!
+              const isBite = phase === 'bite';
+              const tension = fv?.tension ?? 0.7;
+              const reelSpeed = fv?.reelSpeed ?? 0.6;
+              const crankRad = fv?.reelCrankRad ?? now / 120;
+              const catchProg = fv?.catchProgress ?? 0.34;
+              const fishLat = fv?.fishLateral ?? 0;
+              const surging = fv?.fishSurging ?? false;
+
+              // Pull the hooked fish & splash smoothly closer from pond center toward the hero as catchProgress -> 1!
+              const pullFrac = isBite ? 0 : Math.min(0.62, catchProg * 0.62);
+              const shoreTargetX = pondX + (rodHand.x + dirSign * ts * 0.55 - pondX) * pullFrac;
+              const shoreTargetY = pondY + (py + ts * 0.75 - pondY) * pullFrac * 0.55;
+              const thrashX = shoreTargetX + fishLat * ts * 0.24 + Math.sin(now / (surging ? 45 : 90)) * (surging ? 4.5 : 2.2);
+              const thrashY = shoreTargetY + Math.cos(now / (surging ? 55 : 110)) * (surging ? 3.2 : 1.8);
+
+              // Deeply flexed rod tip pulling toward the water with live tension tremor
+              const jitter = (surging || isBite) ? Math.sin(now / 26) * 2.4 : Math.sin(now / 70) * reelSpeed * 1.1;
+              const bendPx = 12 + tension * 24 + (isBite ? 10 : 0);
+              const tipX = rodHand.x + dirSign * ts * (0.58 + tension * 0.14) + jitter;
+              const tipY = rodHand.y - ts * (0.54 - tension * 0.24) + Math.abs(jitter) * 0.8;
+
+              drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, bendPx, crankRad, true);
+
+              // Taut humming fishing line straight from bent rod tip to the thrashing fish!
+              ctx.strokeStyle = surging ? '#fde047' : '#e0f2fe';
+              ctx.lineWidth = surging ? 1.8 : 1.4;
+              ctx.beginPath();
+              ctx.moveTo(tipX, tipY);
+              ctx.lineTo(thrashX, thrashY);
+              ctx.stroke();
+
+              // Churning fish silhouette & splashing foam rings at the water surface
+              ctx.fillStyle = 'rgba(15, 48, 76, 0.72)';
+              ctx.beginPath();
+              ctx.ellipse(thrashX, thrashY + 3, 9 + (surging ? 3 : 0), 4, fishLat * 0.35, 0, Math.PI * 2);
+              ctx.fill();
+
+              const wakeRing = ((now / Math.max(220, 520 - reelSpeed * 180)) % 1);
+              ctx.strokeStyle = surging
+                ? `rgba(253, 224, 71, ${(1 - wakeRing) * 0.92})`
+                : `rgba(186, 230, 253, ${(1 - wakeRing) * 0.92})`;
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.ellipse(thrashX, thrashY + 3, 6 + wakeRing * 18, 3 + wakeRing * 9, 0, 0, Math.PI * 2);
+              ctx.stroke();
+
+              drawBobber(thrashX, thrashY, true);
+              drawWaterSpray(thrashX, thrashY, isBite ? 1.0 : Math.max(0.45, Math.min(1, reelSpeed * 0.75 + (surging ? 0.35 : 0))), 0.6);
+
+              // Bold golden pixel-art "!" strike alert bouncing right above the splash on initial bite!
+              if (isBite) {
+                const popY = Math.round(thrashY - ts * 0.58 - Math.sin(phaseP * Math.PI) * 8);
+                const popX = Math.round(thrashX);
+                ctx.fillStyle = '#1c140f';
+                ctx.fillRect(popX - 4, popY - 12, 8, 11);
+                ctx.fillRect(popX - 4, popY + 1, 8, 6);
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(popX - 3, popY - 11, 6, 9);
+                ctx.fillRect(popX - 3, popY + 2, 6, 4);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(popX - 2, popY - 10, 2, 7);
+              }
+            } else if (phase === 'catch_leap') {
+              // Stage 6A: Triumphant rod lift + actual caught fish sprite leaping out of the water straight into the hero's hand!
+              const tipX = rodHand.x - dirSign * ts * 0.22;
+              const tipY = rodHand.y - ts * 0.56;
+              drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, 3, 0, true);
+
+              const leapT = Math.min(1, phaseP / 0.68);
+              const easeLeap = 1 - Math.pow(1 - leapT, 2);
+              const startX = pondX + (rodHand.x - pondX) * 0.55;
+              const startY = pondY;
+              const fishX = startX + (offHand.x - startX) * easeLeap;
+              const fishY = startY + (offHand.y - startY) * easeLeap - Math.sin(leapT * Math.PI) * ts * 1.05;
+
+              // Trailing line & water droplets while fish flies up out of the pond
+              if (leapT < 0.95) {
+                ctx.strokeStyle = rodPal.line;
+                ctx.lineWidth = 1.1;
+                ctx.beginPath();
+                ctx.moveTo(tipX, tipY);
+                ctx.lineTo(fishX, fishY);
+                ctx.stroke();
+                drawWaterSpray(startX, startY, 1 - leapT * 0.7, 0.35);
+              }
+
+              const fishCanvas = getItemSpriteCanvas(fv?.fishTemplateId ?? 'raw_perch');
+              const fishSz = Math.round(ts * (0.58 + Math.sin(leapT * Math.PI) * 0.16));
+              ctx.save();
+              ctx.imageSmoothingEnabled = false;
+              ctx.translate(Math.round(fishX), Math.round(fishY));
+              ctx.rotate((1 - easeLeap) * dirSign * -0.75 + Math.sin(now / 80) * 0.12);
+              ctx.drawImage(fishCanvas, Math.round(-fishSz / 2), Math.round(-fishSz / 2), fishSz, fishSz);
+              ctx.restore();
+
+              // Proud golden catch sparkle stars once fish lands in hand!
+              if (phaseP >= 0.62) {
+                const gl = Math.sin(((phaseP - 0.62) / 0.38) * Math.PI);
+                ctx.globalAlpha = Math.max(0, gl);
+                ctx.fillStyle = '#fef08a';
+                for (let s = 0; s < 4; s++) {
+                  const ang = (s * Math.PI) / 2 + now / 220;
+                  const sx = Math.round(offHand.x + Math.cos(ang) * ts * 0.28);
+                  const sy = Math.round(offHand.y + Math.sin(ang) * ts * 0.24);
+                  ctx.fillRect(sx - 2, sy, 5, 2);
+                  ctx.fillRect(sx, sy - 2, 2, 5);
+                }
+                ctx.globalAlpha = 1;
+              }
+            } else if (phase === 'bag_stow') {
+              // Stage 6B: Hero opens leather hip satchel, drops caught fish smoothly inside, and snaps bag shut with a happy bounce!
+              const rodTipX = rodHand.x + dirSign * ts * 0.32;
+              const rodTipY = rodHand.y - ts * 0.44;
+              drawFlexingRod(rodHand.x, rodHand.y, rodTipX, rodTipY, 0, 0, true);
+
+              const dropT = Math.min(1, phaseP / 0.7);
+              const bagOpen = dropT < 1 ? 1 - Math.max(0, (dropT - 0.75) * 4) : 0;
+              const bagBounce = phaseP >= 0.7 ? -Math.sin(((phaseP - 0.7) / 0.3) * Math.PI) * 4 : 0;
+              drawHipSatchel(bagOpen, bagBounce);
+
+              if (dropT < 1) {
+                const startPt = mapBodyPt(getFishingHandAnchor('fish_catch_hold').offHx, getFishingHandAnchor('fish_catch_hold').offHy);
+                const easeDrop = dropT * dropT * (3 - 2 * dropT);
+                const fx = startPt.x + (bagPt.x - startPt.x) * easeDrop;
+                const fy = startPt.y + (bagPt.y - 2 - startPt.y) * easeDrop - Math.sin(dropT * Math.PI) * ts * 0.26;
+                const fishCanvas = getItemSpriteCanvas(fv?.fishTemplateId ?? 'raw_perch');
+                const fishSz = Math.max(8, Math.round(ts * (0.56 * (1 - easeDrop * 0.52))));
+                ctx.save();
+                ctx.imageSmoothingEnabled = false;
+                ctx.drawImage(fishCanvas, Math.round(fx - fishSz / 2), Math.round(fy - fishSz / 2), fishSz, fishSz);
+                ctx.restore();
+              } else {
+                // Cozy gold sparkle puff as the satchel closes on the fresh catch!
+                const puff = (phaseP - 0.7) / 0.3;
+                ctx.globalAlpha = Math.max(0, 1 - puff);
+                ctx.fillStyle = '#fde047';
+                ctx.fillRect(Math.round(bagPt.x - 6 - puff * 6), Math.round(bagPt.y - 6 - puff * 5), 3, 3);
+                ctx.fillRect(Math.round(bagPt.x + 5 + puff * 6), Math.round(bagPt.y - 5 - puff * 6), 3, 3);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(Math.round(bagPt.x - 1), Math.round(bagPt.y - 8 - puff * 7), 3, 3);
+                ctx.globalAlpha = 1;
+              }
+            }
+
             ctx.restore();
           }
 

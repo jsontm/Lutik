@@ -49,7 +49,68 @@ export type CharacterPose =
   | 'whirl_spin_b'
   | 'rend_heave'
   | 'rend_rip'
-  | 'sheath_reach';
+  | 'sheath_reach'
+  | 'fish_draw_rod'
+  | 'fish_bait'
+  | 'fish_cast_back'
+  | 'fish_cast_fwd'
+  | 'fish_wait'
+  | 'fish_reel_a'
+  | 'fish_reel_b'
+  | 'fish_reel_brace'
+  | 'fish_catch_hold'
+  | 'fish_bag_stow';
+
+export function isFishingPose(pose: CharacterPose): boolean {
+  return pose.startsWith('fish_');
+}
+
+export interface FishingHandAnchor {
+  /** Main rod-holding hand in 48x48 hero body coordinates (facing right; mirrored cleanly when facing left). */
+  rodHx: number;
+  rodHy: number;
+  /** Offhand coordinate (baiting hook, cranking reel, catching fish, or stowing in satchel). */
+  offHx: number;
+  offHy: number;
+  /** Leather satchel/bag position at the hero's hip in 48x48 body coordinates. */
+  bagX: number;
+  bagY: number;
+}
+
+/** Exact 48x48 pixel anchors matching characterSprites.ts arm poses so live rods, bait, fish, and bags align 1:1 with hands! */
+export function getFishingHandAnchor(pose: CharacterPose): FishingHandAnchor {
+  const pm = getBasePoseMetrics(pose);
+  const cx = 23 + pm.shiftX;
+  const cy = 21 + pm.dip;
+  const shFX = cx + 5 + (pm.twist > 0 ? 1 : 0);
+  const shY = cy + 1;
+  const bagX = cx - 4;
+  const bagY = cy + 9;
+  switch (pose) {
+    case 'fish_draw_rod':
+      return { rodHx: shFX - 5, rodHy: shY - 7, offHx: cx + 2, offHy: shY + 5, bagX, bagY };
+    case 'fish_bait':
+      return { rodHx: shFX + 7, rodHy: shY + 1, offHx: shFX + 10, offHy: shY + 2, bagX, bagY };
+    case 'fish_cast_back':
+      return { rodHx: shFX - 7, rodHy: shY - 9, offHx: shFX - 9, offHy: shY - 7, bagX, bagY };
+    case 'fish_cast_fwd':
+      return { rodHx: shFX + 10, rodHy: shY - 3, offHx: cx - 7, offHy: shY + 4, bagX, bagY };
+    case 'fish_wait':
+      return { rodHx: shFX + 8, rodHy: shY + 2, offHx: shFX + 6, offHy: shY + 4, bagX, bagY };
+    case 'fish_reel_a':
+      return { rodHx: shFX + 7, rodHy: shY - 1, offHx: shFX + 6, offHy: shY + 1, bagX, bagY };
+    case 'fish_reel_b':
+      return { rodHx: shFX + 7, rodHy: shY, offHx: shFX + 5, offHy: shY + 6, bagX, bagY };
+    case 'fish_reel_brace':
+      return { rodHx: shFX + 6, rodHy: shY - 2, offHx: shFX + 4, offHy: shY + 1, bagX, bagY };
+    case 'fish_catch_hold':
+      return { rodHx: shFX - 2, rodHy: shY - 7, offHx: shFX + 9, offHy: shY - 2, bagX, bagY };
+    case 'fish_bag_stow':
+      return { rodHx: shFX + 5, rodHy: shY + 5, offHx: bagX + 1, offHy: bagY - 1, bagX, bagY };
+    default:
+      return { rodHx: shFX + 8, rodHy: shY + 2, offHx: shFX + 5, offHy: shY + 4, bagX, bagY };
+  }
+}
 
 const AIM_ANGLE_STEPS = [-90, -68, -45, -22, 0, 22, 45, 68, 90] as const;
 
@@ -115,6 +176,7 @@ interface PoseMetrics {
 
 function isNonDirectionalSpecialPose(pose: CharacterPose): boolean {
   return (
+    isFishingPose(pose) ||
     pose === 'spin_back' ||
     pose === 'circle_salute' ||
     pose === 'circle_plunge' ||
@@ -857,6 +919,196 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         shieldPos: 'back',
         weaponAngleDeg: -135,
         weaponGlint: true
+      };
+    case 'fish_draw_rod':
+      return {
+        dip: 0,
+        shiftX: 0,
+        twist: -1,
+        capeFlare: 0,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -135,
+        weaponGlint: false
+      };
+    case 'fish_bait':
+      return {
+        dip: 1,
+        shiftX: 1,
+        twist: 1,
+        capeFlare: 0,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -40,
+        weaponGlint: false
+      };
+    case 'fish_cast_back':
+      return {
+        dip: 0,
+        shiftX: -2,
+        twist: -2,
+        capeFlare: 2,
+        isAttackPose: true,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -145,
+        weaponGlint: false
+      };
+    case 'fish_cast_fwd':
+      return {
+        dip: 1,
+        shiftX: 2,
+        twist: 2,
+        capeFlare: 2,
+        isAttackPose: true,
+        isWideLunge: true,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -22,
+        weaponGlint: false
+      };
+    case 'fish_wait':
+      return {
+        dip: 0,
+        shiftX: 0,
+        twist: 0,
+        capeFlare: 0,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -35,
+        weaponGlint: false
+      };
+    case 'fish_reel_a':
+      return {
+        dip: 1,
+        shiftX: -1,
+        twist: -1,
+        capeFlare: 1,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -50,
+        weaponGlint: false
+      };
+    case 'fish_reel_b':
+      return {
+        dip: 1,
+        shiftX: -1,
+        twist: 0,
+        capeFlare: 1,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -42,
+        weaponGlint: false
+      };
+    case 'fish_reel_brace':
+      return {
+        dip: 2,
+        shiftX: -2,
+        twist: -2,
+        capeFlare: 2,
+        isAttackPose: true,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: true,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: true,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -65,
+        weaponGlint: false
+      };
+    case 'fish_catch_hold':
+      return {
+        dip: -1,
+        shiftX: 1,
+        twist: 1,
+        capeFlare: 1,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -110,
+        weaponGlint: false
+      };
+    case 'fish_bag_stow':
+      return {
+        dip: 1,
+        shiftX: 0,
+        twist: -1,
+        capeFlare: 0,
+        isAttackPose: false,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -20,
+        weaponGlint: false
       };
     case 'attack':
       return {
@@ -1674,6 +1926,78 @@ function drawBackArm(
   }
   const isFrontSouth = aimDeg !== null && aimDeg >= 60;
   const isCardinalFB = aimDeg !== null && Math.abs(aimDeg) >= 60;
+
+  // Expressive two-hand Fishing Choreography (baiting hook, cranking reel, catching fish, stowing in bag!)
+  if (pose === 'fish_draw_rod') {
+    // Offhand settles forward at waist ready to bait
+    box(ctx, shBX + 1, shY + 2, 4, 5, style.armBack, style.armH, style.armD, o);
+    box(ctx, shBX + 4, shY + 4, 5, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shBX + 8, shY + 4, 4, 4, style.handM, style.handH, style.handD, o);
+    return;
+  }
+  if (pose === 'fish_bait') {
+    // Offhand reaches smoothly across chest up to the hanging hook to pinch bait onto the line!
+    box(ctx, shBX + 2, shY + 1, 6, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shBX + 7, shY + 1, 7, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shBX + 13, shY, 4, 4, style.handM, style.handH, style.handD, o);
+    return;
+  }
+  if (pose === 'fish_cast_back') {
+    // Both hands lifted high & back behind shoulder coiling for the whip cast!
+    box(ctx, shBX - 2, shY - 5, 4, 6, style.armBack, style.armH, style.armD, o);
+    box(ctx, shBX - 3, shY - 9, 5, 5, style.armBack, style.armH, style.armD, o);
+    box(ctx, shBX - 2, shY - 10, 4, 4, style.handM, style.handH, style.handD, o);
+    return;
+  }
+  if (pose === 'fish_cast_fwd') {
+    // Back arm counter-balances cleanly behind torso during forward whip cast
+    box(ctx, shBX - 4, shY + 2, 5, 4, style.armBack, null, style.armD, o);
+    box(ctx, shBX - 7, shY + 4, 5, 4, style.armBack, null, style.armD, o);
+    box(ctx, shBX - 8, shY + 4, 4, 4, style.handM, style.handH, style.handD, o);
+    return;
+  }
+  if (pose === 'fish_wait') {
+    // Relaxed offhand resting lightly on the reel handle
+    box(ctx, shBX + 2, shY + 2, 6, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shBX + 7, shY + 3, 6, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shBX + 12, shY + 2, 4, 4, style.handM, style.handH, style.handD, o);
+    return;
+  }
+  if (pose === 'fish_reel_a') {
+    // Active reel crank UP stroke!
+    box(ctx, shBX + 2, shY + 1, 6, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shBX + 7, shY, 6, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shBX + 12, shY - 1, 4, 4, style.handM, style.handH, style.handD, o);
+    return;
+  }
+  if (pose === 'fish_reel_b') {
+    // Active reel crank DOWN stroke!
+    box(ctx, shBX + 2, shY + 3, 6, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shBX + 6, shY + 5, 6, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shBX + 11, shY + 4, 4, 4, style.handM, style.handH, style.handD, o);
+    return;
+  }
+  if (pose === 'fish_reel_brace') {
+    // Bracing hard against a surging fish — offhand gripping upper rod shaft tightly!
+    box(ctx, shBX + 2, shY, 6, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shBX + 7, shY - 1, 6, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shBX + 11, shY - 1, 4, 4, style.handM, style.handH, style.handD, o);
+    return;
+  }
+  if (pose === 'fish_catch_hold') {
+    // Proud outstretched hand catching & holding up the fresh fish!
+    box(ctx, shBX + 2, shY, 6, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shBX + 7, shY - 2, 7, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shBX + 14, shY - 3, 4, 4, style.handM, style.handH, style.handD, o);
+    return;
+  }
+  if (pose === 'fish_bag_stow') {
+    // Offhand sweeps straight down to the hip satchel opening to tuck the caught fish inside!
+    box(ctx, shBX - 1, shY + 2, 4, 6, style.armM, style.armH, style.armD, o);
+    box(ctx, shBX - 1, shY + 6, 5, 5, style.armM, style.armH, style.armD, o);
+    box(ctx, shBX, shY + 7, 4, 4, style.handM, style.handH, style.handD, o);
+    return;
+  }
   if (pose === 'bonk_leap') {
     box(ctx, shBX, shY - 6, 4, 7, style.armBack, style.armH, style.armD, o);
     box(ctx, shBX + 1, shY - 10, 5, 5, style.armBack, style.armH, style.armD, o);
@@ -1932,6 +2256,63 @@ function drawFrontWeaponArm(
     box(ctx, shFX - 5, shY - 7, 5, 5, style.armM, style.armH, style.armD, o);
     box(ctx, shFX - 7, shY - 9, 4, 4, style.handM, style.handH, style.handD, o);
     return { hx: shFX - 5, hy: shY - 7 };
+  }
+
+  // Expressive main rod-hand arm choreography for Fishing (draw -> bait -> cast -> wait -> reel -> catch -> stow in bag!)
+  if (pose === 'fish_draw_rod') {
+    box(ctx, shFX - 2, shY - 3, 5, 5, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX - 5, shY - 7, 5, 5, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX - 7, shY - 9, 4, 4, style.handM, style.handH, style.handD, o);
+    return { hx: shFX - 5, hy: shY - 7 };
+  }
+  if (pose === 'fish_bait') {
+    box(ctx, shFX - 1, shY, 5, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX + 3, shY, 5, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX + 6, shY - 1, 4, 4, style.handM, style.handH, style.handD, o);
+    return { hx: shFX + 7, hy: shY + 1 };
+  }
+  if (pose === 'fish_cast_back') {
+    box(ctx, shFX - 3, shY - 4, 5, 5, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX - 6, shY - 8, 5, 5, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX - 9, shY - 11, 4, 4, style.handM, style.handH, style.handD, o);
+    return { hx: shFX - 7, hy: shY - 9 };
+  }
+  if (pose === 'fish_cast_fwd') {
+    box(ctx, shFX, shY - 2, 6, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX + 5, shY - 4, 6, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX + 9, shY - 5, 4, 4, style.handM, style.handH, style.handD, o);
+    return { hx: shFX + 10, hy: shY - 3 };
+  }
+  if (pose === 'fish_wait') {
+    box(ctx, shFX - 1, shY + 1, 6, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX + 4, shY + 1, 5, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX + 7, shY, 4, 4, style.handM, style.handH, style.handD, o);
+    return { hx: shFX + 8, hy: shY + 2 };
+  }
+  if (pose === 'fish_reel_a' || pose === 'fish_reel_b') {
+    const pullLift = pose === 'fish_reel_a' ? -1 : 0;
+    box(ctx, shFX - 1, shY + pullLift, 5, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX + 3, shY - 1 + pullLift, 5, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX + 6, shY - 2 + pullLift, 4, 4, style.handM, style.handH, style.handD, o);
+    return { hx: shFX + 7, hy: shY + pullLift };
+  }
+  if (pose === 'fish_reel_brace') {
+    box(ctx, shFX - 1, shY - 2, 5, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX + 2, shY - 3, 5, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX + 5, shY - 4, 4, 4, style.handM, style.handH, style.handD, o);
+    return { hx: shFX + 6, hy: shY - 2 };
+  }
+  if (pose === 'fish_catch_hold') {
+    box(ctx, shFX - 2, shY - 3, 4, 5, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX - 3, shY - 7, 4, 5, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX - 4, shY - 9, 4, 4, style.handM, style.handH, style.handD, o);
+    return { hx: shFX - 2, hy: shY - 7 };
+  }
+  if (pose === 'fish_bag_stow') {
+    box(ctx, shFX - 1, shY + 1, 5, 5, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX + 2, shY + 3, 5, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX + 4, shY + 4, 4, 4, style.handM, style.handH, style.handD, o);
+    return { hx: shFX + 5, hy: shY + 5 };
   }
 
   // High-contrast 16-way 360-degree archery bow-arm connecting shoulder directly to bow grip!
@@ -4010,9 +4391,10 @@ export function getFullCharacterSprite(
   const effAimDeg: number | null = aimDeg !== null && !isNonDirectionalSpecialPose(pose) ? aimDeg : null;
   const effAiming = effAimDeg !== null ? isAimingWeapon : false;
   const pm = getPoseMetrics(pose, effAimDeg, effAiming);
+  const isFishing = isFishingPose(pose);
   const isBackGearSheathed =
-    pose === 'sheath_reach' || (weaponsSheathed && !pm.isAttackPose && pose !== 'block' && !effAiming);
-  const key = `v14|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+    pose === 'sheath_reach' || (!isFishing && weaponsSheathed && !pm.isAttackPose && pose !== 'block' && !effAiming);
+  const key = `v15|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 
@@ -4020,8 +4402,9 @@ export function getFullCharacterSprite(
   const outlineColor = '#1c140f';
   const isMageRobe = isFloatingMageRobe(classId, eq.armor);
   const isBowHero = Boolean(
-    (eq.weapon && (eq.weapon.includes('bow') || eq.weapon.includes('recurve'))) ||
-      (classId === 'ranger' && (!eq.weapon || eq.weapon.includes('slingshot')))
+    !isFishing &&
+      ((eq.weapon && (eq.weapon.includes('bow') || eq.weapon.includes('recurve'))) ||
+        (classId === 'ranger' && (!eq.weapon || eq.weapon.includes('slingshot'))))
   );
   const style = getArmorStyle(classId, eq.armor, eq.gloves, outlineColor);
   const magicColor =
@@ -4031,7 +4414,17 @@ export function getFullCharacterSprite(
         ? '#c084fc'
         : '#7dd3fc';
   const isForegroundMageCastArm =
-    !pm.isBackView && (pose === 'mage_gather' || pose === 'mage_cast_l' || pose === 'mage_burst_cast');
+    !pm.isBackView &&
+    (pose === 'mage_gather' ||
+      pose === 'mage_cast_l' ||
+      pose === 'mage_burst_cast' ||
+      pose === 'fish_bait' ||
+      pose === 'fish_wait' ||
+      pose === 'fish_reel_a' ||
+      pose === 'fish_reel_b' ||
+      pose === 'fish_reel_brace' ||
+      pose === 'fish_catch_hold' ||
+      pose === 'fish_bag_stow');
 
   const canvas = makeCanvas(CHARACTER_SPRITE_SIZE, CHARACTER_SPRITE_SIZE, (ctx) => {
     ctx.save();
@@ -4094,7 +4487,9 @@ export function getFullCharacterSprite(
     let hand = { hx: shFX + 7, hy: shY + 5 };
     if (pm.armBehind && !isBackGearSheathed) {
       hand = drawFrontWeaponArm(ctx, pose, shFX, shY, style, isBowHero, swordBob, effAimDeg, cx, cy, effAiming, false);
-      drawWeapon(ctx, pose, hand.hx, hand.hy, cx, cy, eq.weapon, eq.ring, outlineColor, effAimDeg, effAiming);
+      if (!isFishing) {
+        drawWeapon(ctx, pose, hand.hx, hand.hy, cx, cy, eq.weapon, eq.ring, outlineColor, effAimDeg, effAiming);
+      }
     }
 
     // 5. Defined Articulated Legs & Boots (or floating Mage Robe hem)
@@ -4134,15 +4529,15 @@ export function getFullCharacterSprite(
       px(ctx, ox, oy - 6, '#ffffff', 1, 3);
     }
 
-    // 10b. Foreground spell-weaving free arm (drawn over chest/shoulder so spell orbs & hand gestures pop!)
+    // 10b. Foreground spell-weaving or two-hand fishing offhand arm (drawn over chest/shoulder!)
     if (isForegroundMageCastArm) {
       drawBackArm(ctx, pose, shBX, shY, style, isBowHero, magicColor, effAimDeg, effAiming, isBackGearSheathed);
     }
 
-    // 11. Front Weapon Arm + Weapon (swings freely with empty hand when sheathed on back!)
+    // 11. Front Weapon Arm + Weapon (swings freely with empty hand when sheathed on back; live flexing rod drawn in renderer during fishing!)
     if (!pm.armBehind || isBackGearSheathed) {
       hand = drawFrontWeaponArm(ctx, pose, shFX, shY, style, isBowHero, swordBob, effAimDeg, cx, cy, effAiming, isBackGearSheathed);
-      if (!isBackGearSheathed) {
+      if (!isBackGearSheathed && !isFishing) {
         drawWeapon(ctx, pose, hand.hx, hand.hy, cx, cy, eq.weapon, eq.ring, outlineColor, effAimDeg, effAiming);
       }
     }

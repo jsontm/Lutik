@@ -9676,7 +9676,8 @@ export class GameWorld {
       if (!fishTpl) return;
 
       const sessionId = `fish_${generateId().slice(0, 8)}`;
-      const biteDelayMs = Math.round(850 + this.rng() * 750);
+      // ~1.76s for draw rod + bait hook + cast splash, followed by a genuine variable 1.0s–4.4s bobber wait!
+      const biteDelayMs = Math.round(2800 + this.rng() * 3400);
       sp.fishingSession = {
         sessionId,
         nodeId: node.id,
@@ -9689,17 +9690,6 @@ export class GameWorld {
       sp.state.skillNodeId = node.id;
       sp.state.skillTargetX = node.x;
       sp.state.skillTargetY = node.y;
-
-      this.emitEffect(zone.id, {
-        kind: 'splash',
-        fromX: sp.state.x,
-        fromY: sp.state.y,
-        toX: node.x,
-        toY: node.y,
-        text: 'CAST!',
-        color: '#73d8ff',
-        timestamp: nowMs
-      });
 
       sp.send({
         type: 'fishing_start',

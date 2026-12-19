@@ -615,14 +615,68 @@ class RetroAudio {
     this.beepAt(this.jitter(480), 0.07, 'sine', 0.045, 290, 0, spatial);
   }
 
-  playReelTick(pitch = 0): void {
-    this.beepAt(520 + Math.min(340, pitch * 260), 0.032, 'triangle', 0.03);
+  playRodDraw(): void {
+    if (!this.canPlay('rod_draw', 120)) return;
+    // Soft wooden rod unclip + brisk upwards slide
+    this.beepAt(this.jitter(230), 0.065, 'triangle', 0.04, 390, 0);
+    this.beepAt(this.jitter(520), 0.04, 'sine', 0.028, 660, 0.055);
+  }
+
+  playBaitHook(): void {
+    if (!this.canPlay('bait_hook', 120)) return;
+    // Tactile pouch rustle + delicate metal hook click
+    this.beepAt(this.jitter(310), 0.04, 'triangle', 0.032, 240, 0);
+    this.beepAt(this.jitter(920), 0.032, 'sine', 0.03, 1180, 0.06);
+  }
+
+  playRodCast(): void {
+    if (!this.canPlay('rod_cast', 120)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(650, now);
+    filter.frequency.exponentialRampToValueAtTime(2100, now + 0.11);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.048, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.getOutputNode(ctx, 0));
+    noise.start(now);
+    noise.stop(now + 0.15);
+    this.beepAt(380, 0.09, 'sine', 0.036, 760, 0);
+  }
+
+  playFishBite(): void {
+    if (!this.canPlay('fish_bite', 120)) return;
+    this.playSplash();
+    // Sharp alert double-plink when fish strikes the bobber!
+    this.beepAt(660, 0.065, 'triangle', 0.065, 880, 0.02);
+    this.beepAt(988, 0.09, 'triangle', 0.06, 1175, 0.085);
+  }
+
+  playReelTick(pitch = 0, speed = 0.8): void {
+    const clampedSpeed = Math.max(0.25, Math.min(1.6, speed));
+    const freq = 460 + Math.min(340, pitch * 240) + (clampedSpeed - 0.5) * 140;
+    const dur = Math.max(0.022, 0.042 - clampedSpeed * 0.011);
+    this.beepAt(this.jitter(freq, 0.03), dur, 'triangle', 0.028 + clampedSpeed * 0.01);
   }
 
   playCatch(): void {
     this.beepAt(523, 0.08, 'triangle', 0.065, undefined, 0);
     this.beepAt(659, 0.09, 'triangle', 0.065, undefined, 0.07);
     this.beepAt(784, 0.15, 'triangle', 0.075, undefined, 0.145);
+  }
+
+  playBagStow(): void {
+    if (!this.canPlay('bag_stow', 150)) return;
+    // Soft leather satchel tuck thump + warm cozy stow chime
+    this.beepAt(this.jitter(195), 0.07, 'triangle', 0.055, 130, 0);
+    this.beepAt(this.jitter(440), 0.06, 'sine', 0.04, 587, 0.075);
   }
 
   playChop(isCrit = false, spatial?: SpatialCoords): void {

@@ -4938,6 +4938,53 @@ button {
   #game-screen:has(#pinned-quest-hud:not([hidden])) .toast-stack {
     top: calc(116px + var(--safe-top));
   }
+
+  /* Compact Fishing / Skilling Overlay on Landscape Phones (keeps hero & pond 100% visible!) */
+  .skilling-overlay {
+    bottom: max(6px, var(--safe-bottom));
+    width: min(304px, calc(100vw - 260px));
+    padding: 7px 10px;
+    gap: 5px;
+    border-radius: 12px;
+  }
+
+  .skilling-overlay-icon {
+    width: 26px;
+    height: 26px;
+    padding: 2px;
+  }
+
+  .skilling-overlay-title-col strong {
+    font-size: 0.78rem;
+  }
+
+  .skilling-overlay-title-col span {
+    font-size: 0.6rem;
+  }
+
+  .skilling-close-btn {
+    width: 24px;
+    height: 24px;
+  }
+
+  .fish-mg-status {
+    font-size: 0.68rem;
+  }
+
+  .fish-mg-track {
+    height: 26px;
+  }
+
+  .fish-mg-progress-wrap {
+    height: 7px;
+  }
+
+  .btn-fish-reel,
+  .btn-fish-recast,
+  .btn-wc-strike {
+    height: 32px;
+    font-size: 0.76rem;
+  }
 }
 
 /* ==================== ACCOUNT LOGIN, 5-SLOT ROSTER & RESET SETTINGS ==================== */
@@ -5921,6 +5968,14 @@ button {
 
 .fish-mg-status.reeling {
   color: #ffd54f;
+}
+
+.fish-mg-status.fast-reel {
+  color: #4ade80;
+}
+
+.fish-mg-status.surging {
+  color: #fb923c;
 }
 
 .fish-mg-status.caught {

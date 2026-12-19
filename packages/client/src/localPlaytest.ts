@@ -33,7 +33,7 @@ import type { ActiveAccountSession } from './accountClient';
 import type { LocalNetworkTransport } from './network';
 
 const PLAYTEST_ACCOUNT_ID = 'playtest_slice1_account';
-const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v7';
+const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v8';
 const PLAYTEST_MAX_CHARACTER_SLOTS = 12;
 
 interface PlaytestRosterEntry {
@@ -80,6 +80,7 @@ function buildShowcaseHero(config: {
   extraInventory?: Array<{ templateId: string; quantity?: number }>;
   actionBars: string[][];
   skillRanks?: Record<string, number>;
+  lifeSkillLevels?: Partial<Record<SkillKey, number>>;
   zoneId?: string;
   x?: number;
   y?: number;
@@ -228,15 +229,33 @@ function buildShowcaseHero(config: {
       makeItem('town_return_scroll', 5),
       makeItem('sp_reset_scroll', 2),
       makeItem('ap_reset_scroll', 2),
+      makeItem('riverwood_rod', 1),
       ...(config.extraInventory ?? []).map((entry) => makeItem(entry.templateId, entry.quantity ?? 1))
     ];
   } else {
-    // Stock plenty of potions so testers can experiment freely in Valenhold or Whispering Meadows
+    // Stock plenty of potions + a starter fishing pole so testers can experiment freely in Valenhold, Meadows, or Mirrorlake
     player.inventory = [
       makeItem('health_potion', 20),
       makeItem('mana_potion', 20),
+      makeItem('wooden_fishing_pole', 1),
       ...(config.extraInventory ?? []).map((entry) => makeItem(entry.templateId, entry.quantity ?? 1))
     ];
+  }
+
+  if (config.lifeSkillLevels) {
+    for (const [k, lvl] of Object.entries(config.lifeSkillLevels) as Array<[SkillKey, number | undefined]>) {
+      if (typeof lvl === 'number' && lvl > 0) {
+        player.skills[k] = {
+          level: lvl,
+          xp: 0,
+          xpToNext: skillXpForNext(lvl)
+        };
+      }
+    }
+    const discovered = (player.discoveredZones ??= []);
+    if (!discovered.includes('mirrorlake')) {
+      discovered.push('mirrorlake');
+    }
   }
 
   const stats = computePlayerStats(player);
@@ -550,6 +569,44 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         ['pyro_inferno_meteor', 'wizard_starfall', 'pyro_cinder_nova'],
         ['pyro_flame_aura', 'wizard_frost_nova', 'wizard_arcane_bolt'],
         ['wizard_mana_barrier', 'wizard_arcane_brilliance', 'wizard_mana_well']
+      ]
+    }),
+
+    // === SKILLING TESTER (Lv.8 • Mirrorlake Shores Pier — 1-Tap Fishing Test!) ===
+    buildShowcaseHero({
+      id: 'pt_lake_angler',
+      slotIndex: 11,
+      name: 'LakeAngler',
+      classId: 'knight',
+      level: 8,
+      jobTier: 0,
+      basicAttackId: 'basic_knight_blade',
+      zoneId: 'mirrorlake',
+      x: 16,
+      y: 8,
+      dir: 'left',
+      equipment: {
+        weapon: 'riverwood_rod',
+        armor: 'squire_hauberk',
+        boots: 'traveler_boots',
+        cape: 'traveler_cloak'
+      },
+      extraInventory: [
+        { templateId: 'wooden_fishing_pole' },
+        { templateId: 'starlight_rod' },
+        { templateId: 'iron_hatchet' },
+        { templateId: 'bronze_pickaxe' },
+        { templateId: 'squire_blade' }
+      ],
+      lifeSkillLevels: {
+        fishing: 6,
+        woodcutting: 4,
+        mining: 4,
+        cooking: 4
+      },
+      actionBars: [
+        ['beginner_wild_swing', 'beginner_quick_patch', 'beginner_pebble_toss'],
+        ['', '', '']
       ]
     })
   ];

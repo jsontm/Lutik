@@ -233,6 +233,7 @@ const lobbyMinimapPresetBtns = Array.from(
 const gameScreen = document.getElementById('game-screen')!;
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const renderer = new WorldRenderer(canvas, atlas);
+skillingUi.setFishingVisualListener((snap) => renderer.setFishingVisualState(snap));
 
 const SHOW_MINIMAP_STORAGE_KEY = 'lutik.settings.showMinimap';
 const MINIMAP_SCALE_STORAGE_KEY = 'lutik.settings.minimapScale';
@@ -4329,13 +4330,20 @@ network.subscribe((msg: ServerMessage) => {
       openGameModal('quest_complete');
       break;
 
-    case 'fishing_start':
+    case 'fishing_start': {
       if (openWindows.size > 0) closeGameModal();
       activeToolSwapPrompt = null;
       updateToolSwapPill();
-      skillingUi.startFishing(msg.session);
+      const fishNode = renderer.map?.resourceNodes?.find((n) => n.id === msg.session.nodeId);
+      const targetPos = fishNode
+        ? { x: fishNode.x, y: fishNode.y }
+        : typeof selfPlayer?.skillTargetX === 'number' && typeof selfPlayer?.skillTargetY === 'number'
+          ? { x: selfPlayer.skillTargetX, y: selfPlayer.skillTargetY }
+          : undefined;
+      skillingUi.startFishing(msg.session, targetPos);
       showActiveSkillingBar('fishing');
       break;
+    }
 
     case 'fishing_end':
       skillingUi.endFishing(msg.reason, msg.fishName, msg.xp);
