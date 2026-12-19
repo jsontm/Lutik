@@ -32,6 +32,7 @@ import {
   resolveFishingOutroPhase
 } from '../fishingAnimation';
 import { getLocalPlaytestSession } from '../localPlaytest';
+import { isFloatingMonsterSprite } from '../renderer';
 import {
   buildZoneWaterFishEcosystem,
   stepWaterFishEcosystem
@@ -444,5 +445,29 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     expect(getSkillingHandAnchor('skill_mine_strike').mainHy).toBeGreaterThan(
       getSkillingHandAnchor('skill_mine_raise').mainHy
     );
+  });
+
+  it('classifies only genuinely flying or levitating monsters as floating while keeping all other monsters grounded', () => {
+    for (const flyer of ['imp', 'djinn', 'wyrm', 'boss_lich', 'wb_glacier_leviathan', 'wb_caldera_wyrm', 'imp_attack']) {
+      expect(isFloatingMonsterSprite(flyer), `${flyer} should float`).toBe(true);
+    }
+    for (const grounded of [
+      'slime',
+      'slime_crawl_1',
+      'wolf',
+      'boar',
+      'boar_charge',
+      'spider',
+      'goblin',
+      'skeleton',
+      'golem',
+      'golem_slam',
+      'stalker',
+      'yeti',
+      'rime_knight',
+      'boss_warden'
+    ]) {
+      expect(isFloatingMonsterSprite(grounded), `${grounded} must stay planted on ground`).toBe(false);
+    }
   });
 });

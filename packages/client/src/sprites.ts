@@ -3182,25 +3182,26 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
         px(ctx, 9, 20, '#4d2c15', 14, 9);
-        px(ctx, 6, 25, '#4a2912', 5, 4);
-        px(ctx, 21, 25, '#422410', 5, 4);
-        px(ctx, 10, 21, '#734522', 12, 7);
-        px(ctx, 11, 21, '#996034', 4, 6);
-        px(ctx, 15, 22, '#3d220e', 1, 5);
+        px(ctx, 5, 25, '#4a2912', 6, 5);
+        px(ctx, 21, 25, '#422410', 6, 5);
+        px(ctx, 8, 28, '#3b200e', 16, 2);
+        px(ctx, 10, 21, '#734522', 12, 8);
+        px(ctx, 11, 21, '#996034', 4, 7);
+        px(ctx, 15, 22, '#3d220e', 1, 6);
         // Fresh pale cut heartwood rings with dark bark collar
         fillPixelEllipse(ctx, 16, 19, 7, 3, '#4a2912');
         fillPixelEllipse(ctx, 16, 19, 6, 2, '#d4a36a');
         px(ctx, 12, 19, '#ebd09b', 8, 1);
         px(ctx, 14, 19, '#9e6b3b', 4, 1);
-        // Tiny grounding meadow grass wisps
-        px(ctx, 8, 28, '#3b6621', 2, 1);
-        px(ctx, 22, 28, '#4a7a28', 2, 1);
+        // Grounded moss & grass root wisps hugging the flat bottom seam
+        px(ctx, 5, 29, '#3b6621', 3, 1);
+        px(ctx, 24, 29, '#4a7a28', 3, 1);
       }),
       '#1c140f'
     )
   );
 
-  // === SCULPTED 16-BIT ORE VEIN BOULDERS (36x36 — matches Valenhold & Lutik 32px/tile 1:1!) ===
+  // === SCULPTED 16-BIT ORE VEIN BOULDERS (36x36 — heavy flat-seated bedrock rising OUT of the quarry floor!) ===
   const makeOreVein = (
     tier: 'copper' | 'iron' | 'mithril' | 'starlight' | 'obsidian',
     veinDark: string,
@@ -3211,29 +3212,41 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
       makeCanvas(36, 36, (ctx) => {
         const isObs = tier === 'obsidian';
         const isStar = tier === 'starlight';
-        const rDeep = isObs ? '#1a1721' : isStar ? '#2c263b' : '#332e2b';
-        const rDark = isObs ? '#272230' : isStar ? '#3f3752' : '#4a443e';
-        const rMid = isObs ? '#3a3347' : isStar ? '#5a5070' : '#696159';
-        const rHi = isObs ? '#524963' : isStar ? '#7d7296' : '#8c8379';
-        // Chunky sculpted multi-faceted granite/basalt dome
-        fillPixelEllipse(ctx, 18, 26, 14, 7, rDeep);
-        fillPixelEllipse(ctx, 18, 21, 13, 10, rDark);
-        fillPixelEllipse(ctx, 16, 17, 10, 8, rMid);
-        fillPixelEllipse(ctx, 14, 13, 6, 4, rHi);
-        // Sculpted rocky flank shoulder on right
-        fillPixelEllipse(ctx, 25, 23, 7, 6, rDark);
-        fillPixelEllipse(ctx, 24, 21, 5, 4, rMid);
+        const rBase = isObs ? '#14111a' : isStar ? '#221d30' : '#26221f';
+        const rDeep = isObs ? '#1d1926' : isStar ? '#302942' : '#38332e';
+        const rDark = isObs ? '#2b2536' : isStar ? '#433a59' : '#4f4842';
+        const rMid = isObs ? '#3f384f' : isStar ? '#5e5378' : '#6e665d';
+        const rHi = isObs ? '#59506b' : isStar ? '#82769e' : '#948b80';
+
+        // Broad, flat-seated bedrock foundation planted directly into the ground (row 33 -> outline row 34, zero hover gap!)
+        px(ctx, 4, 29, rBase, 28, 5);
+        px(ctx, 6, 25, rDeep, 24, 9);
+        px(ctx, 3, 31, rBase, 30, 3); // grounded flared rubble skirt flush on floor!
+
+        // Main angular faceted granite/basalt boulder rising solidly out of the base
+        fillPixelEllipse(ctx, 17, 22, 12, 10, rDark);
+        fillPixelEllipse(ctx, 15, 18, 9, 8, rMid);
+        fillPixelEllipse(ctx, 13, 14, 5, 4, rHi);
+        // Heavy connected right rocky buttress anchored straight down to the floor
+        px(ctx, 22, 20, rDark, 9, 13);
+        px(ctx, 23, 19, rMid, 6, 7);
+        px(ctx, 29, 25, rDeep, 3, 9);
+        // Connected left shoulder buttress anchored straight down to the floor
+        px(ctx, 5, 23, rDeep, 6, 11);
+        px(ctx, 6, 22, rDark, 5, 7);
+        // Ground-contact dark ambient bevel right along the flat underside
+        px(ctx, 4, 32, rBase, 28, 2);
         // Chiseled 1px dark rock fissures
-        px(ctx, 15, 19, '#1c140f', 1, 8);
-        px(ctx, 16, 23, '#1c140f', 4, 1);
-        px(ctx, 23, 17, '#1c140f', 1, 6);
-        px(ctx, 10, 24, '#1c140f', 3, 1);
+        px(ctx, 15, 19, '#1c140f', 1, 9);
+        px(ctx, 16, 24, '#1c140f', 5, 1);
+        px(ctx, 23, 18, '#1c140f', 1, 8);
+        px(ctx, 9, 26, '#1c140f', 4, 1);
         // Protruding gleaming mineral seams & crystal nuggets!
         const seams: Array<[number, number, number, number]> = [
-          [9, 17, 5, 4],
-          [19, 12, 6, 5],
-          [24, 21, 5, 4],
-          [14, 25, 6, 3]
+          [9, 18, 5, 4],
+          [18, 13, 6, 5],
+          [24, 22, 5, 4],
+          [13, 27, 6, 3]
         ];
         for (const [sx, sy, sw, sh] of seams) {
           px(ctx, sx, sy, veinDark, sw, sh);
@@ -3245,13 +3258,11 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
           }
         }
         // Bright specular mineral glints
-        px(ctx, 20, 12, '#ffffff', 1, 1);
-        px(ctx, 10, 17, '#ffffff', 1, 1);
-        // Grounding loose pebbles at boulder base
-        px(ctx, 6, 30, rDark, 3, 2);
-        px(ctx, 7, 30, rMid, 1, 1);
-        px(ctx, 27, 30, rDark, 3, 2);
-        px(ctx, 28, 30, rMid, 1, 1);
+        px(ctx, 19, 13, '#ffffff', 1, 1);
+        px(ctx, 10, 18, '#ffffff', 1, 1);
+        // Connected grounded side pebbles nestled into the base seam
+        px(ctx, 2, 32, rDark, 3, 2);
+        px(ctx, 31, 32, rDark, 3, 2);
       }),
       '#1c140f'
     );
@@ -3265,45 +3276,48 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
     'ore_depleted',
     applyPixelOutline(
       makeCanvas(36, 36, (ctx) => {
-        fillPixelEllipse(ctx, 18, 28, 12, 5, '#332e2b');
-        fillPixelEllipse(ctx, 16, 26, 9, 4, '#4a443e');
-        fillPixelEllipse(ctx, 22, 27, 6, 3, '#5c554e');
-        px(ctx, 12, 25, '#6b635b', 5, 2);
-        px(ctx, 19, 24, '#7a7268', 4, 2);
-        px(ctx, 15, 27, '#1c140f', 4, 1);
-        px(ctx, 8, 30, '#4a443e', 3, 2);
-        px(ctx, 25, 30, '#4a443e', 3, 2);
+        px(ctx, 5, 30, '#26221f', 26, 4);
+        px(ctx, 7, 27, '#38332e', 22, 7);
+        px(ctx, 9, 25, '#4f4842', 16, 6);
+        px(ctx, 12, 24, '#6e665d', 9, 4);
+        px(ctx, 20, 26, '#5c554e', 7, 5);
+        px(ctx, 15, 28, '#1c140f', 5, 1);
+        px(ctx, 5, 32, '#26221f', 26, 2);
+        px(ctx, 3, 32, '#4a443e', 3, 2);
+        px(ctx, 30, 32, '#4a443e', 3, 2);
       }),
       '#1c140f'
     )
   );
 
-  // === SCULPTED 16-BIT RUNE ESSENCE MONOLITH SPIRES (36x44) ===
+  // === SCULPTED 16-BIT RUNE ESSENCE MONOLITH SPIRES (36x44 — planted bedrock plinth!) ===
   const makeRuneSpire = (pure: boolean) =>
     applyPixelOutline(
       makeCanvas(36, 44, (ctx) => {
         const glowDark = pure ? '#0284c7' : '#7e22ce';
         const glowMid = pure ? '#38bdf8' : '#c084fc';
         const glowHi = pure ? '#e0f2fe' : '#fae8ff';
-        // Mossy stepped stone base plinth
-        fillPixelEllipse(ctx, 18, 38, 12, 4, '#36323d');
-        px(ctx, 9, 34, '#4a4654', 18, 5);
-        px(ctx, 10, 34, '#645f70', 16, 2);
-        // Tall faceted standing megalith spire
-        px(ctx, 12, 14, '#4a4654', 12, 22);
-        px(ctx, 13, 10, '#5d5869', 10, 25);
-        px(ctx, 15, 6, '#757085', 6, 28);
+        // Heavy flat-seated stone foundation plinth planted flush into the earth (bottom row 41 -> outline 42!)
+        px(ctx, 5, 38, '#28252e', 26, 4);
+        px(ctx, 7, 35, '#3b3745', 22, 7);
+        px(ctx, 9, 34, '#544f61', 18, 4);
+        px(ctx, 10, 34, '#6d677d', 16, 2);
+        px(ctx, 5, 40, '#232029', 26, 2);
+        // Tall faceted standing megalith spire rising out of plinth
+        px(ctx, 12, 14, '#4a4654', 12, 23);
+        px(ctx, 13, 10, '#5d5869', 10, 26);
+        px(ctx, 15, 6, '#757085', 6, 29);
         px(ctx, 17, 3, '#9791ab', 2, 7);
         // Sunlit left bevel + shaded right bevel
-        px(ctx, 13, 12, '#8b859e', 2, 22);
-        px(ctx, 21, 14, '#36323d', 3, 21);
-        // Flanking smaller angled crystal outcrops
-        px(ctx, 7, 25, '#4a4654', 5, 11);
-        px(ctx, 8, 22, glowMid, 3, 6);
-        px(ctx, 8, 22, glowHi, 1, 4);
-        px(ctx, 24, 24, '#3d3947', 5, 12);
-        px(ctx, 25, 21, glowDark, 3, 7);
-        px(ctx, 25, 21, glowMid, 2, 4);
+        px(ctx, 13, 12, '#8b859e', 2, 23);
+        px(ctx, 21, 14, '#36323d', 3, 22);
+        // Flanking smaller angled crystal outcrops rooted into the plinth
+        px(ctx, 6, 26, '#433f4d', 6, 13);
+        px(ctx, 7, 23, glowMid, 3, 6);
+        px(ctx, 7, 23, glowHi, 1, 4);
+        px(ctx, 24, 25, '#3a3645', 6, 14);
+        px(ctx, 26, 22, glowDark, 3, 7);
+        px(ctx, 26, 22, glowMid, 2, 4);
         // Carved glowing arcane rune sigil etched vertically down the monolith center
         px(ctx, 17, 11, glowDark, 2, 20);
         px(ctx, 17, 12, glowMid, 2, 17);
@@ -3311,7 +3325,7 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
         px(ctx, 15, 23, glowMid, 6, 2);
         px(ctx, 17, 13, glowHi, 1, 14);
         px(ctx, 17, 16, '#ffffff', 2, 2);
-        // Tiny levitating runic crystal fleck near apex
+        // Tiny levitating runic crystal fleck near apex (intentionally floating magic!)
         px(ctx, 11, 8, glowMid, 2, 2);
         px(ctx, 24, 10, glowHi, 2, 2);
       }),
@@ -3324,32 +3338,35 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
     'rune_essence_depleted',
     applyPixelOutline(
       makeCanvas(36, 44, (ctx) => {
-        fillPixelEllipse(ctx, 18, 38, 12, 4, '#2d2a33');
-        px(ctx, 9, 34, '#3d3945', 18, 5);
-        px(ctx, 12, 26, '#4a4654', 12, 10);
-        px(ctx, 14, 24, '#5d5869', 8, 5);
-        px(ctx, 17, 27, '#64748b', 2, 7);
+        px(ctx, 5, 38, '#232029', 26, 4);
+        px(ctx, 8, 35, '#36333f', 20, 6);
+        px(ctx, 12, 27, '#4a4654', 12, 11);
+        px(ctx, 14, 25, '#5d5869', 8, 5);
+        px(ctx, 17, 28, '#64748b', 2, 7);
+        px(ctx, 5, 40, '#1e1b24', 26, 2);
       }),
       '#1c140f'
     )
   );
 
-  // === SCULPTED 16-BIT ANCIENT RUNIC ALTAR (44x44, 2 animated frames) ===
+  // === SCULPTED 16-BIT ANCIENT RUNIC ALTAR (44x44, 2 animated frames — heavy grounded temple dais!) ===
   const makeRuneAltar = (frame: 0 | 1) =>
     applyPixelOutline(
       makeCanvas(44, 44, (ctx) => {
         const bob = frame === 1 ? -1 : 0;
-        // Grand 2-tier carved temple dais
-        px(ctx, 4, 33, '#33303d', 36, 8);
-        px(ctx, 5, 33, '#524e61', 34, 3);
-        px(ctx, 8, 25, '#3e3a4a', 28, 10);
-        px(ctx, 9, 25, '#645f75', 26, 3);
+        // Grand 2-tier carved temple dais seated flush down to row 41 (outline 42!)
+        px(ctx, 3, 35, '#292633', 38, 7);
+        px(ctx, 4, 34, '#3a3647', 36, 7);
+        px(ctx, 5, 34, '#565169', 34, 3);
+        px(ctx, 3, 40, '#221f2b', 38, 2);
+        px(ctx, 8, 26, '#3e3a4a', 28, 10);
+        px(ctx, 9, 26, '#645f75', 26, 3);
         // Engraved glowing arcane band around altar table
-        px(ctx, 11, 29, '#7e22ce', 22, 2);
-        px(ctx, 14, 29, '#c084fc', 16, 1);
-        px(ctx, 19, 29, '#e0f2fe', 6, 1);
+        px(ctx, 11, 30, '#7e22ce', 22, 2);
+        px(ctx, 14, 30, '#c084fc', 16, 1);
+        px(ctx, 19, 30, '#e0f2fe', 6, 1);
         // 4 corner carved runestone pillars with glowing tips
-        for (const [px0, py0] of [[6, 22], [33, 22], [8, 30], [31, 30]]) {
+        for (const [px0, py0] of [[6, 23], [33, 23], [8, 31], [31, 31]]) {
           px(ctx, px0, py0, '#474354', 5, 10);
           px(ctx, px0 + 1, py0, '#6e6880', 2, 8);
           px(ctx, px0 + 1, py0 - 2, frame === 0 ? '#a855f7' : '#38bdf8', 3, 2);
@@ -3371,41 +3388,46 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
   obj.set('rune_altar_0', makeRuneAltar(0));
   obj.set('rune_altar_1', makeRuneAltar(1));
 
-  // === SCULPTED 16-BIT BLACKSMITH SMELTER KILN & HORNED ANVIL (46x42, 2 frames) ===
+  // === SCULPTED 16-BIT BLACKSMITH SMELTER KILN & HORNED ANVIL (46x42, 2 frames — heavy grounded hearth slab!) ===
   const makeAnvilForge = (frame: 0 | 1) =>
     applyPixelOutline(
       makeCanvas(46, 42, (ctx) => {
+        // Shared grounded stone hearth plinth flush down to row 39 (outline 40 — zero hover gap!)
+        px(ctx, 3, 37, '#292522', 21, 3);
+        px(ctx, 25, 37, '#332012', 17, 3);
         // Left: Stone-brick smelter furnace + chimney stack
-        px(ctx, 4, 14, '#47423e', 18, 24);
-        px(ctx, 5, 14, '#66605a', 16, 4);
+        px(ctx, 4, 15, '#47423e', 18, 25);
+        px(ctx, 5, 15, '#66605a', 16, 4);
+        px(ctx, 4, 38, '#2b2724', 18, 2);
         // Tapered stone chimney on top
-        px(ctx, 8, 4, '#4f4a45', 10, 11);
-        px(ctx, 9, 4, '#706a63', 4, 10);
-        px(ctx, 7, 3, '#3b3632', 12, 2);
-        px(ctx, 7, 10, '#2e2b29', 12, 2); // iron chimney band
+        px(ctx, 8, 5, '#4f4a45', 10, 11);
+        px(ctx, 9, 5, '#706a63', 4, 10);
+        px(ctx, 7, 4, '#3b3632', 12, 2);
+        px(ctx, 7, 11, '#2e2b29', 12, 2); // iron chimney band
         // Masonry mortar detail
-        px(ctx, 5, 19, '#332e2b', 16, 1);
-        px(ctx, 12, 15, '#332e2b', 1, 4);
+        px(ctx, 5, 20, '#332e2b', 16, 1);
+        px(ctx, 12, 16, '#332e2b', 1, 4);
         // Arched roaring molten firebox!
-        px(ctx, 7, 23, '#1c140f', 12, 13);
-        px(ctx, 8, 25, '#dc2626', 10, 10);
-        px(ctx, 9, 26 - frame, '#f97316', 8, 9 + frame);
-        px(ctx, 10, 29 - frame, '#facc15', 6, 6 + frame);
-        px(ctx, 11, 32, '#fef9c3', 4, 3);
-        // Right: Oak timber anvil block + heavy horned dark-iron blacksmith anvil!
-        px(ctx, 26, 28, '#543218', 15, 10);
-        px(ctx, 27, 28, '#7a4b26', 11, 9);
-        px(ctx, 26, 33, '#333740', 15, 2); // iron barrel hoop around stump
+        px(ctx, 7, 24, '#1c140f', 12, 14);
+        px(ctx, 8, 26, '#dc2626', 10, 11);
+        px(ctx, 9, 27 - frame, '#f97316', 8, 10 + frame);
+        px(ctx, 10, 30 - frame, '#facc15', 6, 7 + frame);
+        px(ctx, 11, 33, '#fef9c3', 4, 4);
+        // Right: Oak timber anvil block + heavy horned dark-iron blacksmith anvil seated flush at row 39!
+        px(ctx, 26, 29, '#543218', 15, 11);
+        px(ctx, 27, 29, '#7a4b26', 11, 10);
+        px(ctx, 26, 38, '#331d0d', 15, 2);
+        px(ctx, 26, 34, '#333740', 15, 2); // iron barrel hoop around stump
         // Anvil base, waist & horned steel striking top
-        px(ctx, 25, 25, '#2b303a', 17, 4);
-        px(ctx, 28, 21, '#3b4250', 11, 5);
-        px(ctx, 23, 16, '#4b5563', 20, 6);
-        px(ctx, 21, 17, '#64748b', 4, 3); // tapered anvil horn left
-        px(ctx, 24, 16, '#94a3b8', 18, 2); // gleaming steel face
-        px(ctx, 25, 16, '#e2e8f0', 14, 1);
+        px(ctx, 25, 26, '#2b303a', 17, 4);
+        px(ctx, 28, 22, '#3b4250', 11, 5);
+        px(ctx, 23, 17, '#4b5563', 20, 6);
+        px(ctx, 21, 18, '#64748b', 4, 3); // tapered anvil horn left
+        px(ctx, 24, 17, '#94a3b8', 18, 2); // gleaming steel face
+        px(ctx, 25, 17, '#e2e8f0', 14, 1);
         // Glowing heated orange iron ingot resting on the anvil!
-        px(ctx, 29, 14, '#ea580c', 8, 2);
-        px(ctx, 30, 14, frame === 0 ? '#fde047' : '#fb923c', 5, 1);
+        px(ctx, 29, 15, '#ea580c', 8, 2);
+        px(ctx, 30, 15, frame === 0 ? '#fde047' : '#fb923c', 5, 1);
       }),
       '#1c140f'
     );
@@ -3413,18 +3435,20 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
   obj.set('anvil_0', makeAnvilForge(0));
   obj.set('anvil_1', makeAnvilForge(1));
 
-  // === SCULPTED 16-BIT ALCHEMIST CAULDRON OVER HEARTH EMBERS (36x36, 2 frames) ===
+  // === SCULPTED 16-BIT ALCHEMIST CAULDRON OVER HEARTH EMBERS (36x36, 2 frames — flush stone fire-ring!) ===
   const makeCauldron = (frame: 0 | 1) =>
     applyPixelOutline(
       makeCanvas(36, 36, (ctx) => {
-        // Hearth ring stones & glowing crackling coals underneath
-        fillPixelEllipse(ctx, 18, 31, 11, 3, '#4a443e');
+        // Flat grounded stone hearth ring & crackling embers down to row 33 (outline 34!)
+        px(ctx, 7, 30, '#36312d', 22, 4);
+        px(ctx, 9, 29, '#524b44', 18, 4);
+        px(ctx, 7, 32, '#24201d', 22, 2);
         px(ctx, 11, 29, '#dc2626', 14, 3);
         px(ctx, 13, 29, frame === 0 ? '#f97316' : '#facc15', 10, 2);
         px(ctx, 15, 30, '#fef08a', 6, 1);
-        // Wrought-iron cauldron legs
-        px(ctx, 10, 27, '#1e222b', 3, 5);
-        px(ctx, 23, 27, '#1e222b', 3, 5);
+        // Wrought-iron cauldron legs planted directly into hearth stones
+        px(ctx, 10, 27, '#1e222b', 3, 6);
+        px(ctx, 23, 27, '#1e222b', 3, 6);
         // Rounded cast-iron cauldron belly + iron handles
         fillPixelEllipse(ctx, 18, 21, 10, 8, '#1e2430');
         fillPixelEllipse(ctx, 17, 20, 8, 6, '#334155');
@@ -3442,12 +3466,12 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
         // Wooden stirring ladle angled out of the cauldron!
         px(ctx, 21, 6, '#7a4b26', 2, 7);
         px(ctx, 22, 4, '#a66b38', 2, 4);
-        // Tiny corked ruby & sapphire potion vials tucked beside hearth
-        px(ctx, 5, 26, '#ef4444', 3, 5);
-        px(ctx, 6, 25, '#b8864d', 1, 1);
-        px(ctx, 6, 27, '#fca5a5', 1, 2);
-        px(ctx, 28, 27, '#38bdf8', 3, 4);
-        px(ctx, 29, 26, '#b8864d', 1, 1);
+        // Tiny corked ruby & sapphire potion vials resting flush on ground beside hearth
+        px(ctx, 4, 28, '#ef4444', 3, 6);
+        px(ctx, 5, 27, '#b8864d', 1, 1);
+        px(ctx, 5, 29, '#fca5a5', 1, 2);
+        px(ctx, 29, 29, '#38bdf8', 3, 5);
+        px(ctx, 30, 28, '#b8864d', 1, 1);
       }),
       '#1c140f'
     );
@@ -3455,7 +3479,7 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
   obj.set('cauldron_0', makeCauldron(0));
   obj.set('cauldron_1', makeCauldron(1));
 
-  // === SCULPTED 16-BIT BOTANICAL HERB BUSHES (32x32) ===
+  // === SCULPTED 16-BIT BOTANICAL HERB BUSHES (32x32 — rooted soil bed flush at row 29!) ===
   const makeHerbBush = (
     blossomDark: string,
     blossomMid: string,
@@ -3466,8 +3490,9 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
   ) =>
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Warm soil & woody stem base
-        fillPixelEllipse(ctx, 16, 27, 10, 3, '#5c3c24');
+        // Warm grounded soil & woody stem base flush to row 29 (outline 30!)
+        px(ctx, 6, 27, '#4a301c', 20, 3);
+        px(ctx, 8, 25, '#5c3c24', 16, 4);
         px(ctx, 14, 22, '#6b4423', 4, 5);
         // Layered sculpted leafy herb bush clusters
         fillPixelEllipse(ctx, 11, 22, 6, 5, leafDark);
@@ -3499,8 +3524,8 @@ function buildObjects32(): Map<string, HTMLCanvasElement> {
     'herb_depleted',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        fillPixelEllipse(ctx, 16, 27, 9, 3, '#54351e');
-        fillPixelEllipse(ctx, 16, 26, 7, 2, '#734a2b');
+        px(ctx, 7, 27, '#4a301c', 18, 3);
+        px(ctx, 9, 26, '#734a2b', 14, 2);
         // Fresh tiny 2-leaf regrowing green shoot
         px(ctx, 15, 22, '#166534', 2, 5);
         px(ctx, 12, 20, '#22c55e', 3, 2);

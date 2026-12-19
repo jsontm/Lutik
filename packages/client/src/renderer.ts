@@ -84,6 +84,83 @@ import type { SpriteAtlas } from './sprites';
 import type { EdgeOverlaySet } from './tiles';
 import { getNpcRoleIconKey, getPixelIconCanvas, type PixelIconKey } from './ui/pixelIcons';
 
+/**
+ * Only monsters with wings or magical levitation should hover above the terrain.
+ * Every other creature, rock, and skilling structure sits flush on the ground plane!
+ */
+export const FLOATING_MONSTER_SPRITES = new Set<string>([
+  'imp',
+  'djinn',
+  'wyrm',
+  'boss_lich',
+  'wb_glacier_leviathan',
+  'wb_caldera_wyrm'
+]);
+
+export function isFloatingMonsterSprite(spriteKey: string): boolean {
+  const base = spriteKey.replace(/_(attack|charge|slam|crawl_\d+|windup|stance)$/, '');
+  return FLOATING_MONSTER_SPRITES.has(base);
+}
+
+export interface SpriteGroundMetrics {
+  /** (lowestOpaqueRow + 1) / height — aligns exact bottom solid pixel flush onto groundY */
+  bottomFrac: number;
+  /** Half-width of the grounded base footprint as a fraction of sprite width (0.15..0.5) */
+  baseHalfWFrac: number;
+}
+
+const spriteGroundMetricsCache = new WeakMap<HTMLCanvasElement, SpriteGroundMetrics>();
+
+export function getSpriteGroundMetrics(img: HTMLCanvasElement): SpriteGroundMetrics {
+  const cached = spriteGroundMetricsCache.get(img);
+  if (cached) return cached;
+
+  const fallback: SpriteGroundMetrics = { bottomFrac: 0.96, baseHalfWFrac: 0.36 };
+  const w = img.width;
+  const h = img.height;
+  if (w <= 0 || h <= 0) return fallback;
+
+  try {
+    const ctx = img.getContext('2d');
+    if (!ctx) return fallback;
+    const data = ctx.getImageData(0, 0, w, h).data;
+    let bottomRow = -1;
+    for (let y = h - 1; y >= 0; y--) {
+      const rowOff = y * w * 4;
+      for (let x = 0; x < w; x++) {
+        if (data[rowOff + x * 4 + 3] >= 24) {
+          bottomRow = y;
+          break;
+        }
+      }
+      if (bottomRow >= 0) break;
+    }
+    if (bottomRow < 0) return fallback;
+
+    let minX = w;
+    let maxX = -1;
+    const scanTop = Math.max(0, bottomRow - 2);
+    for (let y = scanTop; y <= bottomRow; y++) {
+      const rowOff = y * w * 4;
+      for (let x = 0; x < w; x++) {
+        if (data[rowOff + x * 4 + 3] >= 24) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+        }
+      }
+    }
+    const spanPx = maxX >= minX ? maxX - minX + 1 : w * 0.68;
+    const metrics: SpriteGroundMetrics = {
+      bottomFrac: (bottomRow + 1) / h,
+      baseHalfWFrac: Math.max(0.18, Math.min(0.49, (spanPx * 0.5) / w))
+    };
+    spriteGroundMetricsCache.set(img, metrics);
+    return metrics;
+  } catch {
+    return fallback;
+  }
+}
+
 interface CombatActionVisual {
   pose: CharacterPose;
   offX: number;
@@ -3182,10 +3259,14 @@ export class WorldRenderer {
             draw: () => {
               const drawW = Math.round(ts * (treeImg.width / 32));
               const drawH = Math.round(ts * (treeImg.height / 32));
+              const metrics = getSpriteGroundMetrics(treeImg);
+              const groundY = Math.round((y + 0.96) * ts);
               const drawX = Math.round((x + 0.5) * ts - drawW / 2);
-              const drawY = Math.round((y + 1.0) * ts - drawH);
-              this.drawShadow(ctx, (x + 0.5) * ts, (y + 0.94) * ts, ts * 0.44);
+              const drawY = Math.round(groundY - metrics.bottomFrac * drawH);
+              const baseHalfW = Math.max(ts * 0.22, Math.round(drawW * metrics.baseHalfWFrac));
+              this.drawGroundedContactShadow(ctx, (x + 0.5) * ts, groundY, baseHalfW);
               ctx.drawImage(treeImg, drawX, drawY, drawW, drawH);
+              this.drawGroundEmbeddingDetail(ctx, (x + 0.5) * ts, groundY, baseHalfW, 'grass', x * 11 + y * 7);
             }
           });
         } else if (tile === 'fountain') {
@@ -3310,7 +3391,7 @@ export class WorldRenderer {
             const guardSize = Math.round(ts * 1.5);
             const guardX = Math.round(px - (guardSize - ts) / 2);
             const guardTopY = Math.round(py + ts * 0.975 - guardSize * (43.5 / 48));
-            this.drawShadow(ctx, px + ts * 0.5, py + ts * 0.96, ts * 0.32);
+            this.drawGroundedContactShadow(ctx, px + ts * 0.5, Math.round(py + ts * 0.96), ts * 0.28);
             ctx.save();
             ctx.imageSmoothingEnabled = false;
             if (facingLeft) {
@@ -3369,25 +3450,22 @@ export class WorldRenderer {
         if (!img) continue;
         const isVault = prop.kind === 'vault_door';
         const isCounter = prop.kind === 'bank_counter';
+        const isGroundedProp =
+          prop.kind === 'brazier' ||
+          prop.kind === 'stump' ||
+          prop.kind === 'rock' ||
+          prop.kind === 'coin_chest' ||
+          prop.kind === 'supply_crates' ||
+          prop.kind === 'banquet_table' ||
+          prop.kind === 'arcane_crystal' ||
+          prop.kind === 'spell_pedestal' ||
+          prop.kind === 'knight_armor_stand' ||
+          prop.kind === 'war_table' ||
+          prop.kind === 'archery_target' ||
+          prop.kind === 'bow_rack';
         yItems.push({
           sortY: (prop.y + (isVault ? 0.65 : isCounter ? 0.94 : 0.92)) * ts,
           draw: () => {
-            if (
-              prop.kind === 'brazier' ||
-              prop.kind === 'stump' ||
-              prop.kind === 'rock' ||
-              prop.kind === 'coin_chest' ||
-              prop.kind === 'supply_crates' ||
-              prop.kind === 'banquet_table' ||
-              prop.kind === 'arcane_crystal' ||
-              prop.kind === 'spell_pedestal' ||
-              prop.kind === 'knight_armor_stand' ||
-              prop.kind === 'war_table' ||
-              prop.kind === 'archery_target' ||
-              prop.kind === 'bow_rack'
-            ) {
-              this.drawShadow(ctx, (prop.x + 0.5) * ts, (prop.y + 0.93) * ts, ts * 0.28);
-            }
             if (isVault) {
               const scale = 1.24;
               const drawW = ts * scale;
@@ -3395,6 +3473,17 @@ export class WorldRenderer {
               const drawX = (prop.x + 0.5) * ts - drawW / 2;
               const drawY = (prop.y + 0.5) * ts - drawH * 0.55;
               ctx.drawImage(img, drawX, drawY, drawW, drawH);
+            } else if (isGroundedProp) {
+              const metrics = getSpriteGroundMetrics(img);
+              const groundY = Math.round((prop.y + 0.94) * ts);
+              const drawY = Math.round(groundY - metrics.bottomFrac * ts);
+              const baseHalfW = Math.round(ts * metrics.baseHalfWFrac);
+              this.drawGroundedContactShadow(ctx, (prop.x + 0.5) * ts, groundY, baseHalfW);
+              ctx.drawImage(img, Math.round(prop.x * ts), drawY, ts, ts);
+              if (prop.kind === 'rock' || prop.kind === 'stump' || prop.kind === 'brazier') {
+                const underTile = this.getTileAt(prop.x + 0.5, prop.y + 0.9);
+                this.drawGroundEmbeddingDetail(ctx, (prop.x + 0.5) * ts, groundY, baseHalfW, underTile, prop.x * 9 + prop.y * 17);
+              }
             } else {
               ctx.drawImage(img, prop.x * ts, prop.y * ts, ts, ts);
             }
@@ -3542,9 +3631,13 @@ export class WorldRenderer {
       yItems.push({
         sortY: (ob.y + 0.95) * ts,
         draw: () => {
-          this.drawShadow(ctx, (ob.x + 0.5) * ts, (ob.y + 0.94) * ts, ts * 0.32);
+          const groundY = Math.round((ob.y + 0.94) * ts);
+          const metrics = img ? getSpriteGroundMetrics(img) : { bottomFrac: 0.94, baseHalfWFrac: 0.34 };
+          const baseHalfW = Math.round(ts * metrics.baseHalfWFrac);
+          this.drawGroundedContactShadow(ctx, (ob.x + 0.5) * ts, groundY, baseHalfW);
           if (img) {
-            ctx.drawImage(img, ob.x * ts, ob.y * ts - ts * 0.1, ts, ts);
+            const drawY = Math.round(groundY - metrics.bottomFrac * ts);
+            ctx.drawImage(img, Math.round(ob.x * ts), drawY, ts, ts);
           }
           if (!ob.activated) {
             const pulse = 0.4 + 0.4 * Math.sin(now / 280);
@@ -3585,20 +3678,21 @@ export class WorldRenderer {
         sortY: (chest.y + 0.94) * ts,
         draw: () => {
           ctx.save();
-          this.drawShadow(ctx, cx, (chest.y + 0.92) * ts, ts * 0.34);
+          const bw = ts * 0.58;
+          const bh = ts * 0.36;
+          const bx = cx - bw / 2;
+          const by = cy - bh * 0.1;
+          const groundY = Math.round(by + bh);
+          this.drawGroundedContactShadow(ctx, cx, groundY, bw * 0.52);
           if (!chest.opened) {
             const pulse = 0.45 + 0.35 * Math.sin(now / 220 + chest.x);
             ctx.strokeStyle = `rgba(250, 204, 21, ${pulse})`;
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.ellipse(cx, (chest.y + 0.85) * ts, ts * 0.44, ts * 0.22, 0, 0, Math.PI * 2);
+            ctx.ellipse(cx, groundY - 1, ts * 0.44, ts * 0.2, 0, 0, Math.PI * 2);
             ctx.stroke();
           }
           // Oak & gold-banded treasure chest body
-          const bw = ts * 0.58;
-          const bh = ts * 0.36;
-          const bx = cx - bw / 2;
-          const by = cy - bh * 0.1;
           ctx.fillStyle = chest.opened ? '#4b3624' : '#7c4a1d';
           ctx.fillRect(bx, by, bw, bh);
           // Lid
@@ -3651,7 +3745,8 @@ export class WorldRenderer {
         sortY: (shrine.y + 0.94) * ts,
         draw: () => {
           ctx.save();
-          this.drawShadow(ctx, cx, (shrine.y + 0.92) * ts, ts * 0.34);
+          const groundY = Math.round(cy + ts * 0.38);
+          this.drawGroundedContactShadow(ctx, cx, groundY, ts * 0.26);
 
           if (!shrine.used) {
             const pulse = 0.45 + 0.35 * Math.sin(now / 260 + shrine.x);
@@ -3798,6 +3893,11 @@ export class WorldRenderer {
           [0.55, 'rgba(255, 110, 32, 0.12)'],
           [1, 'rgba(0, 0, 0, 0)']
         ]);
+        const groundY = Math.round((node.y + 0.94) * ts);
+        const fireMetrics = fireImg ? getSpriteGroundMetrics(fireImg) : { bottomFrac: 0.94, baseHalfWFrac: 0.36 };
+        const fireDrawY = Math.round(groundY - fireMetrics.bottomFrac * ts);
+        const fireBaseHalfW = Math.round(ts * fireMetrics.baseHalfWFrac);
+        const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
         yItems.push({
           sortY: (node.y + 0.94) * ts,
           draw: () => {
@@ -3806,10 +3906,11 @@ export class WorldRenderer {
             const glowR = ts * 1.15 * flicker;
             ctx.drawImage(campfireGlow, cx - glowR, cy + ts * 0.1 - glowR, glowR * 2, glowR * 2);
 
-            this.drawShadow(ctx, cx, (node.y + 0.92) * ts, ts * 0.34);
+            this.drawGroundedContactShadow(ctx, cx, groundY, fireBaseHalfW);
             if (fireImg) {
-              ctx.drawImage(fireImg, node.x * ts, node.y * ts, ts, ts);
+              ctx.drawImage(fireImg, Math.round(node.x * ts), fireDrawY, ts, ts);
             }
+            this.drawGroundEmbeddingDetail(ctx, cx, groundY, fireBaseHalfW, underTile, node.x * 5 + node.y * 11);
             // Rising cozy campfire smoke & ember motes
             for (let s = 0; s < 2; s++) {
               const ph = ((now / 1500 + s * 0.5) % 1);
@@ -3859,10 +3960,19 @@ export class WorldRenderer {
                 ? '#bef264'
                 : '#4ade80';
 
+        const groundY = Math.round((node.y + 0.96) * ts);
         const treeDrawW = fullTreeImg ? Math.round(ts * (fullTreeImg.width / 32)) : ts;
         const treeDrawH = fullTreeImg ? Math.round(ts * (fullTreeImg.height / 32)) : ts;
-        const canopyTopY = isDepleted ? node.y * ts : Math.round((node.y + 1.0) * ts - treeDrawH);
-        const pivotY = Math.round((node.y + 0.94) * ts);
+        const treeMetrics = fullTreeImg ? getSpriteGroundMetrics(fullTreeImg) : { bottomFrac: 0.96, baseHalfWFrac: 0.24 };
+        const stumpMetrics = stumpImg ? getSpriteGroundMetrics(stumpImg) : { bottomFrac: 0.94, baseHalfWFrac: 0.34 };
+        const canopyTopY = isDepleted
+          ? Math.round(groundY - stumpMetrics.bottomFrac * ts)
+          : Math.round(groundY - treeMetrics.bottomFrac * treeDrawH);
+        const pivotY = groundY;
+        const baseHalfW = isDepleted
+          ? Math.round(ts * stumpMetrics.baseHalfWFrac)
+          : Math.max(Math.round(ts * 0.24), Math.round(treeDrawW * treeMetrics.baseHalfWFrac));
+        const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
 
         const activeHit = this.nodeHitShake.get(node.id);
         const hitElapsed = activeHit ? now - activeHit.at : 9999;
@@ -3880,15 +3990,18 @@ export class WorldRenderer {
           draw: () => {
             ctx.save();
             ctx.imageSmoothingEnabled = false;
-            this.drawShadow(ctx, cx, (node.y + 0.94) * ts, isDepleted ? ts * 0.28 : ts * 0.44);
+            this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
             if (isDepleted) {
               if (stumpImg) {
-                ctx.drawImage(stumpImg, Math.round(node.x * ts), Math.round(node.y * ts), ts, ts);
+                ctx.drawImage(stumpImg, Math.round(node.x * ts), Math.round(groundY - stumpMetrics.bottomFrac * ts), ts, ts);
               }
+              this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 7 + node.y * 13);
               // Gravity-accelerated 90-degree timber felling fall into the stump!
               if (activeFell && fellElapsed < 780) {
                 const fellSprite = this.atlas.objects.get(activeFell.speciesKey) ?? fullTreeImg;
                 if (fellSprite) {
+                  const fellMetrics = getSpriteGroundMetrics(fellSprite);
+                  const fellTopY = Math.round(groundY - fellMetrics.bottomFrac * treeDrawH);
                   const t = fellElapsed / 780;
                   const fallFrac = Math.min(1, t / 0.68);
                   const easedFall = fallFrac * fallFrac;
@@ -3900,7 +4013,7 @@ export class WorldRenderer {
                   ctx.globalAlpha = fadeAlpha;
                   ctx.translate(cx, pivotY);
                   ctx.rotate(angle);
-                  ctx.drawImage(fellSprite, Math.round(-treeDrawW / 2), Math.round(canopyTopY - pivotY), treeDrawW, treeDrawH);
+                  ctx.drawImage(fellSprite, Math.round(-treeDrawW / 2), Math.round(fellTopY - pivotY), treeDrawW, treeDrawH);
                   ctx.restore();
 
                   // Leaf & dust impact burst where the felled canopy hits the turf
@@ -3946,6 +4059,7 @@ export class WorldRenderer {
                 ctx.fillRect(nx + (notchSide < 0 ? 1 : 0), ny + 1, Math.max(1, notchW - 1), Math.max(1, notchH - 2));
               }
               ctx.restore();
+              this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 7 + node.y * 13);
 
               // Crisp woodchips & fluttering canopy leaves bursting on each axe strike!
               if (isShaking) {
@@ -4007,7 +4121,11 @@ export class WorldRenderer {
         const oreImg = this.atlas.objects.get(oreKey);
         const drawW = oreImg ? Math.round(ts * (oreImg.width / 32)) : ts;
         const drawH = oreImg ? Math.round(ts * (oreImg.height / 32)) : ts;
-        const topY = Math.round((node.y + 1.0) * ts - drawH);
+        const groundY = Math.round((node.y + 0.95) * ts);
+        const oreMetrics = oreImg ? getSpriteGroundMetrics(oreImg) : { bottomFrac: 0.95, baseHalfWFrac: 0.42 };
+        const topY = Math.round(groundY - oreMetrics.bottomFrac * drawH);
+        const baseHalfW = Math.round(drawW * oreMetrics.baseHalfWFrac);
+        const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
 
         const activeHit = this.nodeHitShake.get(node.id);
         const hitElapsed = activeHit ? now - activeHit.at : 9999;
@@ -4020,12 +4138,13 @@ export class WorldRenderer {
           draw: () => {
             ctx.save();
             ctx.imageSmoothingEnabled = false;
-            this.drawShadow(ctx, cx, (node.y + 0.93) * ts, isDepleted ? ts * 0.3 : ts * 0.42);
+            this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
             const isShaking = !isDepleted && activeHit && hitElapsed >= 0 && hitElapsed < 240;
             const shakeX = isShaking ? Math.round(Math.sin(hitElapsed / 17) * Math.exp(-hitElapsed / 90) * 3.2 * activeHit.dir) : 0;
             if (oreImg) {
               ctx.drawImage(oreImg, Math.round(cx - drawW / 2) + shakeX, topY, drawW, drawH);
             }
+            this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 13 + node.y * 7);
             if (!isDepleted) {
               // Subtle animated mineral glint pixel across crystal seams
               const glintPhase = (now / 420 + node.x * 1.3 + node.y) % 4;
@@ -4077,7 +4196,11 @@ export class WorldRenderer {
         const anvilImg = this.atlas.objects.get(`anvil_${anvilFrame}`) ?? this.atlas.objects.get('anvil_0');
         const drawW = anvilImg ? Math.round(ts * (anvilImg.width / 32)) : ts;
         const drawH = anvilImg ? Math.round(ts * (anvilImg.height / 32)) : ts;
-        const topY = Math.round((node.y + 1.0) * ts - drawH);
+        const groundY = Math.round((node.y + 0.96) * ts);
+        const anvilMetrics = anvilImg ? getSpriteGroundMetrics(anvilImg) : { bottomFrac: 0.96, baseHalfWFrac: 0.44 };
+        const topY = Math.round(groundY - anvilMetrics.bottomFrac * drawH);
+        const baseHalfW = Math.round(drawW * anvilMetrics.baseHalfWFrac);
+        const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
 
         yItems.push({
           sortY: (node.y + 0.96) * ts,
@@ -4088,10 +4211,11 @@ export class WorldRenderer {
             const glowR = ts * 1.15 * flicker;
             ctx.drawImage(anvilGlow, cx - glowR, cy + ts * 0.04 - glowR, glowR * 2, glowR * 2);
 
-            this.drawShadow(ctx, cx, (node.y + 0.93) * ts, ts * 0.46);
+            this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
             if (anvilImg) {
               ctx.drawImage(anvilImg, Math.round(cx - drawW / 2), topY, drawW, drawH);
             }
+            this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 17 + node.y * 5);
 
             // Crisp rising pixel chimney embers
             for (let s = 0; s < 3; s++) {
@@ -4138,18 +4262,23 @@ export class WorldRenderer {
         const herbImg = this.atlas.objects.get(herbKey);
         const drawW = herbImg ? Math.round(ts * (herbImg.width / 32)) : ts;
         const drawH = herbImg ? Math.round(ts * (herbImg.height / 32)) : ts;
-        const topY = Math.round((node.y + 1.0) * ts - drawH);
+        const groundY = Math.round((node.y + 0.92) * ts);
+        const herbMetrics = herbImg ? getSpriteGroundMetrics(herbImg) : { bottomFrac: 0.94, baseHalfWFrac: 0.34 };
+        const topY = Math.round(groundY - herbMetrics.bottomFrac * drawH);
+        const baseHalfW = Math.round(drawW * herbMetrics.baseHalfWFrac);
+        const underTile = this.getTileAt(node.x + 0.5, node.y + 0.9);
 
         yItems.push({
           sortY: (node.y + 0.9) * ts,
           draw: () => {
             ctx.save();
             ctx.imageSmoothingEnabled = false;
-            this.drawShadow(ctx, cx, (node.y + 0.9) * ts, isDepleted ? ts * 0.24 : ts * 0.34);
+            this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW, 0.85);
             const sway = isDepleted ? 0 : Math.round(Math.sin(now / 520 + node.x * 1.4 + node.y) * 1.0);
             if (herbImg) {
               ctx.drawImage(herbImg, Math.round(cx - drawW / 2) + sway, topY, drawW, drawH);
             }
+            this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 3 + node.y * 19);
             if (!isDepleted) {
               const dewPh = (now / 1400 + node.x * 0.4) % 1;
               if (dewPh < 0.7) {
@@ -4179,7 +4308,11 @@ export class WorldRenderer {
         const cauldronImg = this.atlas.objects.get(`cauldron_${cauldronFrame}`) ?? this.atlas.objects.get('cauldron_0');
         const drawW = cauldronImg ? Math.round(ts * (cauldronImg.width / 32)) : ts;
         const drawH = cauldronImg ? Math.round(ts * (cauldronImg.height / 32)) : ts;
-        const topY = Math.round((node.y + 1.0) * ts - drawH);
+        const groundY = Math.round((node.y + 0.95) * ts);
+        const cauldronMetrics = cauldronImg ? getSpriteGroundMetrics(cauldronImg) : { bottomFrac: 0.95, baseHalfWFrac: 0.38 };
+        const topY = Math.round(groundY - cauldronMetrics.bottomFrac * drawH);
+        const baseHalfW = Math.round(drawW * cauldronMetrics.baseHalfWFrac);
+        const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
 
         yItems.push({
           sortY: (node.y + 0.95) * ts,
@@ -4190,10 +4323,11 @@ export class WorldRenderer {
             const r = ts * 1.02 * pulse;
             ctx.drawImage(cauldronGlow, cx - r, cy - r, r * 2, r * 2);
 
-            this.drawShadow(ctx, cx, (node.y + 0.93) * ts, ts * 0.38);
+            this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
             if (cauldronImg) {
               ctx.drawImage(cauldronImg, Math.round(cx - drawW / 2), topY, drawW, drawH);
             }
+            this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 23 + node.y * 5);
             // Rising crisp pixel alchemy bubbles
             for (let b = 0; b < 3; b++) {
               const ph = (now / 1150 + b * 0.33) % 1;
@@ -4220,17 +4354,22 @@ export class WorldRenderer {
         const spireImg = this.atlas.objects.get(spireKey);
         const drawW = spireImg ? Math.round(ts * (spireImg.width / 32)) : ts;
         const drawH = spireImg ? Math.round(ts * (spireImg.height / 32)) : ts;
-        const topY = Math.round((node.y + 1.0) * ts - drawH);
+        const groundY = Math.round((node.y + 0.95) * ts);
+        const spireMetrics = spireImg ? getSpriteGroundMetrics(spireImg) : { bottomFrac: 0.96, baseHalfWFrac: 0.38 };
+        const topY = Math.round(groundY - spireMetrics.bottomFrac * drawH);
+        const baseHalfW = Math.round(drawW * spireMetrics.baseHalfWFrac);
+        const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
 
         yItems.push({
           sortY: (node.y + 0.95) * ts,
           draw: () => {
             ctx.save();
             ctx.imageSmoothingEnabled = false;
-            this.drawShadow(ctx, cx, (node.y + 0.93) * ts, isDepleted ? ts * 0.26 : ts * 0.38);
+            this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
             if (spireImg) {
               ctx.drawImage(spireImg, Math.round(cx - drawW / 2), topY, drawW, drawH);
             }
+            this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 19 + node.y * 7);
             if (!isDepleted) {
               // Floating pixel arcane sparks drifting up the essence monolith
               for (let m = 0; m < 2; m++) {
@@ -4263,7 +4402,11 @@ export class WorldRenderer {
         const altarImg = this.atlas.objects.get(`rune_altar_${altarFrame}`) ?? this.atlas.objects.get('rune_altar_0');
         const drawW = altarImg ? Math.round(ts * (altarImg.width / 32)) : ts;
         const drawH = altarImg ? Math.round(ts * (altarImg.height / 32)) : ts;
-        const topY = Math.round((node.y + 1.0) * ts - drawH);
+        const groundY = Math.round((node.y + 0.96) * ts);
+        const altarMetrics = altarImg ? getSpriteGroundMetrics(altarImg) : { bottomFrac: 0.96, baseHalfWFrac: 0.44 };
+        const topY = Math.round(groundY - altarMetrics.bottomFrac * drawH);
+        const baseHalfW = Math.round(drawW * altarMetrics.baseHalfWFrac);
+        const underTile = this.getTileAt(node.x + 0.5, node.y + 0.92);
 
         yItems.push({
           sortY: (node.y + 0.96) * ts,
@@ -4274,10 +4417,11 @@ export class WorldRenderer {
             const r = ts * 1.15 * pulse;
             ctx.drawImage(altarGlow, cx - r, cy - r, r * 2, r * 2);
 
-            this.drawShadow(ctx, cx, (node.y + 0.93) * ts, ts * 0.46);
+            this.drawGroundedContactShadow(ctx, cx, groundY, baseHalfW);
             if (altarImg) {
               ctx.drawImage(altarImg, Math.round(cx - drawW / 2), topY, drawW, drawH);
             }
+            this.drawGroundEmbeddingDetail(ctx, cx, groundY, baseHalfW, underTile, node.x * 29 + node.y * 3);
             // Orbiting sanctuary rune sparks around the levitating crystal
             for (let rIdx = 0; rIdx < 2; rIdx++) {
               const ang = now / 520 + rIdx * Math.PI;
@@ -4310,7 +4454,7 @@ export class WorldRenderer {
       yItems.push({
         sortY: (npc.y + 0.98) * ts,
         draw: () => {
-          this.drawShadow(ctx, x + ts / 2, y + ts * 0.96, ts * 0.32);
+          this.drawGroundedContactShadow(ctx, x + ts / 2, Math.round(y + ts * 0.96), ts * 0.28);
           if (img) {
             ctx.save();
             ctx.imageSmoothingEnabled = false;
@@ -4520,6 +4664,8 @@ export class WorldRenderer {
       let skewX = 0;
       let muzzleAlpha = 0;
 
+      const isFloatingMonster = !mon.isTrainingDummy && isFloatingMonsterSprite(mon.sprite);
+
       if (!mon.isTrainingDummy) {
         if (mon.sprite === 'slime') {
           if (smoothSpeed >= 0.12) {
@@ -4565,19 +4711,32 @@ export class WorldRenderer {
             scaleY = 0.98 - breath * 0.045;
             shadowScale = 1.02 + breath * 0.035;
           }
+        } else if (isFloatingMonster) {
+          // Winged & levitating monsters (Imps, Djinns, Wyrms, Archlich) hover smoothly above their ground shadow
+          const hoverWave = Math.sin(now / (smoothSpeed >= 0.4 ? 210 : 340) + monSeed);
+          offsetY = -4.5 + hoverWave * 2.5;
+          shadowScale = 0.86 - hoverWave * 0.08;
+          tiltRad = smoothSpeed >= 0.4 ? (faceLeft ? -0.05 : 0.05) + hoverWave * 0.03 : hoverWave * 0.02;
         } else if (smoothSpeed >= 1.35) {
-          // Active aggro walking stride
-          const stride = Math.sin(now / 115 + monSeed);
-          offsetY = -Math.abs(stride) * 2.8;
-          tiltRad = stride * 0.06;
+          // Active aggro grounded stride (feet stay planted on ground with weighty stride lean & step compression!)
+          const stride = Math.sin(now / 120 + monSeed);
+          offsetY = 0;
+          tiltRad = stride * 0.045;
+          scaleX = 1 + Math.abs(stride) * 0.035;
+          scaleY = 1 - Math.abs(stride) * 0.045;
         } else if (smoothSpeed >= 0.22) {
-          // Relaxed idle strolling step
-          const stroll = Math.sin(now / 195 + monSeed);
-          offsetY = -Math.abs(stroll) * 1.65;
-          tiltRad = stroll * 0.032;
+          // Relaxed grounded strolling step (no airborne hop!)
+          const stroll = Math.sin(now / 200 + monSeed);
+          offsetY = 0;
+          tiltRad = stroll * 0.028;
+          scaleX = 1 + Math.abs(stroll) * 0.022;
+          scaleY = 1 - Math.abs(stroll) * 0.03;
         } else {
-          // Calm standing still breathing
-          offsetY = Math.sin(now / 520 + monSeed) * 0.55;
+          // Grounded calm standing breathing anchored flush at the feet!
+          const breath = Math.sin(now / 540 + monSeed);
+          offsetY = 0;
+          scaleX = 1 + breath * 0.022;
+          scaleY = 1 - breath * 0.022;
         }
       }
 
@@ -4946,8 +5105,15 @@ export class WorldRenderer {
             ctx.stroke();
             ctx.restore();
           }
+          const monMetrics = getSpriteGroundMetrics(img);
+          const groundY = Math.round(py + ts * 0.96);
           const anchorX = drawX + drawW / 2 + offsetX;
-          const anchorY = drawY + drawH + offsetY + (mon.sprite === 'slime' ? 1 : 0);
+          const anchorY = groundY + offsetY;
+          const spriteBottomOffsetPx = -monMetrics.bottomFrac * drawH;
+          const groundedHalfW = Math.max(
+            ts * 0.2,
+            Math.round(drawW * monMetrics.baseHalfWFrac * scaleX * shadowScale)
+          );
 
           if (mon.sprite === 'slime') {
             // Sync slime ground contact directly to its actual pixel belly center per frame & facing!
@@ -4964,38 +5130,40 @@ export class WorldRenderer {
             const bellyShiftPx = (faceLeft ? -rawFrameShiftPx : rawFrameShiftPx) * (drawW / 32);
             const isAirbornePounce = isCharging && offsetY < -2.5;
             const baseX = anchorX + bellyShiftPx;
-            const baseY = isAirbornePounce ? py + ts - 2 : anchorY - 2.5;
-            const baseRx = (drawW * 0.44) * scaleX * shadowScale * (isAirbornePounce ? 0.78 : 1);
-            const baseRy = baseRx * (isAirbornePounce ? 0.28 : 0.23);
+            const baseY = isAirbornePounce ? groundY : anchorY;
+            const baseRx = (drawW * 0.42) * scaleX * shadowScale * (isAirbornePounce ? 0.78 : 1);
+            const baseRy = Math.max(1.8, baseRx * (isAirbornePounce ? 0.24 : 0.16));
 
             ctx.save();
-            // 1. Soft flat ambient ground occlusion tucked cleanly underneath the belly (never hanging far below!)
-            ctx.fillStyle = 'rgba(10, 22, 12, 0.34)';
+            // 1. Tight flat ambient ground occlusion tucked flush underneath the belly (never hanging far below!)
+            ctx.fillStyle = 'rgba(10, 22, 12, 0.30)';
             ctx.beginPath();
-            ctx.ellipse(baseX, baseY + 1.2, baseRx * 1.06, baseRy * 1.12, 0, 0, Math.PI * 2);
+            ctx.ellipse(baseX, baseY + 0.6, baseRx * 1.04, baseRy * 1.12, 0, 0, Math.PI * 2);
             ctx.fill();
 
             // 2. Translucent wet-emerald suction meniscus pool spreading flush across the earth when grounded!
             if (!isAirbornePounce) {
-              ctx.fillStyle = 'rgba(34, 146, 68, 0.38)';
+              ctx.fillStyle = 'rgba(34, 146, 68, 0.36)';
               ctx.beginPath();
-              ctx.ellipse(baseX, baseY + 0.6, baseRx * 1.02, baseRy * 0.96, 0, 0, Math.PI * 2);
+              ctx.ellipse(baseX, baseY + 0.3, baseRx * 1.0, baseRy * 0.92, 0, 0, Math.PI * 2);
               ctx.fill();
 
               // Tight dark-emerald contact crease directly where jelly presses onto dirt/grass!
               ctx.fillStyle = 'rgba(10, 32, 16, 0.56)';
-              ctx.beginPath();
-              ctx.ellipse(baseX, baseY, baseRx * 0.88, baseRy * 0.68, 0, 0, Math.PI * 2);
-              ctx.fill();
+              ctx.fillRect(Math.round(baseX - baseRx * 0.86), Math.round(baseY - 1), Math.round(baseRx * 1.72), 2);
             }
             ctx.restore();
-          } else {
+          } else if (isFloatingMonster) {
+            // Detached soft drop-shadow directly on the ground underneath genuinely flying/levitating monsters!
             this.drawShadow(
               ctx,
               px + ts / 2 + offsetX * 0.65,
-              py + ts - 1,
-              (mon.isWorldBoss ? ts * 0.58 : mon.isBoss ? ts * 0.48 : ts * 0.33) * shadowScale
+              groundY,
+              (mon.isWorldBoss ? ts * 0.56 : mon.isBoss ? ts * 0.46 : ts * 0.32) * shadowScale
             );
+          } else {
+            // Razor-tight sole/paw contact crease directly beneath grounded beasts & humanoids!
+            this.drawGroundedContactShadow(ctx, anchorX, groundY, groundedHalfW);
           }
 
           // Speed lines trailing behind a charging boar or leaping slime!
@@ -5020,26 +5188,24 @@ export class WorldRenderer {
             ctx.restore();
           }
 
-          // Draw monster sprite anchored at bottom-center with flip, bottom-pinned rolling shear, squash-stretch, flinch & white impact flash!
+          // Draw monster sprite anchored at exact lowest solid pixel with flip, rolling shear, squash-stretch, flinch & white impact flash!
           ctx.save();
           ctx.translate(anchorX, anchorY);
           if (tiltRad !== 0) ctx.rotate(tiltRad);
           if (faceLeft) ctx.scale(-1, 1);
           if (skewX !== 0) ctx.transform(1, 0, skewX, 1, 0, 0);
           ctx.scale(scaleX, scaleY);
-          ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+          ctx.drawImage(img, -drawW / 2, spriteBottomOffsetPx, drawW, drawH);
           if (hitFlashAlpha > 0.03 && hitFlashImg) {
             ctx.globalAlpha = hitFlashAlpha;
-            ctx.drawImage(hitFlashImg, -drawW / 2, -drawH, drawW, drawH);
+            ctx.drawImage(hitFlashImg, -drawW / 2, spriteBottomOffsetPx, drawW, drawH);
           }
           ctx.restore();
 
-          // Foreground ground integration: grass blades tuck gently OVER the bottom rim on grass; wet ooze beads cling on dirt/stone!
-          if (!mon.isTrainingDummy && offsetY >= -1.5) {
+          // Foreground ground integration: grass blades tuck gently OVER the bottom rim on grass; terrain grit/ooze beads cling on dirt/stone!
+          if (!mon.isTrainingDummy && !isFloatingMonster && offsetY >= -1.5) {
             const underTile = this.getTileAt(vp.x + 0.5, vp.y + 0.92);
-            if (underTile === 'grass') {
-              this.drawGrassFootTufts(ctx, anchorX, anchorY - 1.5, monSeed, mon.sprite === 'slime' ? 1.28 * scaleX : 0.9);
-            } else if (mon.sprite === 'slime') {
+            if (mon.sprite === 'slime' && underTile !== 'grass') {
               const pxU = Math.max(1.5, Math.round(ts / 24));
               ctx.save();
               ctx.fillStyle = 'rgba(46, 168, 82, 0.55)';
@@ -5048,6 +5214,15 @@ export class WorldRenderer {
               ctx.fillStyle = 'rgba(217, 255, 224, 0.55)';
               ctx.fillRect(Math.round(anchorX - drawW * 0.12), Math.round(anchorY - pxU * 1.5), pxU, pxU * 0.8);
               ctx.restore();
+            } else {
+              this.drawGroundEmbeddingDetail(
+                ctx,
+                anchorX,
+                anchorY,
+                mon.sprite === 'slime' ? Math.round(drawW * 0.42 * scaleX) : groundedHalfW,
+                underTile,
+                monSeed * 19
+              );
             }
           }
 
@@ -6745,9 +6920,10 @@ export class WorldRenderer {
             ctx.beginPath();
             ctx.ellipse(px + ts / 2, py + ts - 2, shadowRx + 4, (shadowRx + 4) * 0.4, 0, 0, Math.PI * 2);
             ctx.stroke();
+          } else if (actionVisual?.pose === 'bonk_leap') {
+            this.drawShadow(ctx, px + ts / 2, py + ts - 1, ts * 0.22);
           } else {
-            const leapShadowScale = actionVisual?.pose === 'bonk_leap' ? 0.22 : 0.36;
-            this.drawShadow(ctx, px + ts / 2, py + ts - 1, ts * leapShadowScale);
+            this.drawGroundedContactShadow(ctx, px + ts / 2, Math.round(py + ts * 0.96), ts * 0.3);
           }
 
           // Sleek directional aim chevron around self's ground ring (stays clear of the 1.5x hero's boots & blade)
@@ -11037,16 +11213,90 @@ export class WorldRenderer {
   }
 
   private drawShadow(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number): void {
-    // 2-layer 2D RPG contact shadow: soft ambient ground occlusion + tight dark contact core right under soles/base!
-    ctx.fillStyle = 'rgba(12, 16, 10, 0.28)';
+    // Soft airborne/hover drop shadow (used for flying monsters, floating robes, mounts & jumping entities)
+    ctx.fillStyle = 'rgba(12, 16, 10, 0.24)';
     ctx.beginPath();
-    ctx.ellipse(cx, cy, rx * 1.12, rx * 0.44, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, rx * 1.08, rx * 0.36, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = 'rgba(10, 14, 8, 0.46)';
+    ctx.fillStyle = 'rgba(10, 14, 8, 0.40)';
     ctx.beginPath();
-    ctx.ellipse(cx, cy - 0.5, rx * 0.78, rx * 0.29, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy - 0.5, rx * 0.74, rx * 0.24, 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  /**
+   * Razor-tight flat ground-contact ambient occlusion for solid structures (rocks, monoliths, furnaces,
+   * trees, props) and grounded monsters. Hugs the EXACT bottom rim instead of creating a puffy hover-oval!
+   */
+  private drawGroundedContactShadow(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    groundY: number,
+    halfW: number,
+    softSpread = 1
+  ): void {
+    const rx = Math.max(5, halfW);
+    const ry = Math.max(1.6, Math.min(4.2, rx * 0.14 * softSpread));
+    ctx.save();
+    // Subtle flat ambient ground darkening tucked flush under the base (only ~1.5-2px visible below rim!)
+    ctx.fillStyle = 'rgba(14, 10, 7, 0.30)';
+    ctx.beginPath();
+    ctx.ellipse(cx, groundY + 0.4, rx * 1.05, ry * 1.15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Crisp dark contact crease directly where rock/masonry/feet meet the floor
+    ctx.fillStyle = 'rgba(10, 8, 5, 0.52)';
+    ctx.fillRect(Math.round(cx - rx * 0.92), Math.round(groundY - 1), Math.round(rx * 1.84), 2);
+    ctx.restore();
+  }
+
+  /**
+   * Subtle foreground terrain pixels (grass tufts on grass, dirt/stone/sand/snow grit on bare ground)
+   * overlapping the bottom-left and bottom-right corners of grounded objects so they look embedded IN the earth!
+   */
+  private drawGroundEmbeddingDetail(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    groundY: number,
+    halfW: number,
+    tile: TileType,
+    seed: number
+  ): void {
+    if (tile === 'water' || tile === 'bridge' || tile === 'fountain') return;
+    if (tile === 'grass') {
+      this.drawGrassFootTufts(ctx, cx, groundY - 0.5, seed, Math.max(0.65, halfW / (this.tileSize * 0.34)));
+      return;
+    }
+    const pxU = Math.max(2, Math.round(this.tileSize / 22));
+    const spread = Math.max(4, Math.round(halfW * 0.86));
+    const pal =
+      tile === 'path'
+        ? { dark: '#4d3622', hi: '#785738' }
+        : tile === 'sand'
+          ? { dark: '#9c7c42', hi: '#d9bc7a' }
+          : tile === 'snow' || tile === 'ice'
+            ? { dark: '#94a3b8', hi: '#e2e8f0' }
+            : tile === 'floor_crypt' || tile === 'floor_sanctum'
+              ? { dark: '#272530', hi: '#454154' }
+              : { dark: '#3f3a36', hi: '#6e6862' }; // stone / quarry flagstones
+    ctx.save();
+    // Left & right embedded earth/gravel rim flecks overlapping the bottom corner pixels
+    const lx = Math.round(cx - spread);
+    const rx0 = Math.round(cx + spread - pxU);
+    const by = Math.round(groundY - pxU * 0.7);
+    ctx.fillStyle = pal.dark;
+    ctx.fillRect(lx, by, pxU * 2, pxU);
+    ctx.fillRect(rx0 - pxU, by + 0.5, pxU * 2, pxU);
+    ctx.fillStyle = pal.hi;
+    ctx.fillRect(lx + 1, by - 1, pxU, Math.max(1, pxU - 1));
+    ctx.fillRect(rx0, by - 0.5, pxU, Math.max(1, pxU - 1));
+    // Optional tiny center grit fleck seeded deterministically per tile
+    if (Math.abs(Math.sin(seed * 3.7)) > 0.35) {
+      const mx = Math.round(cx + Math.sin(seed * 1.9) * spread * 0.45);
+      ctx.fillStyle = pal.hi;
+      ctx.fillRect(mx, Math.round(groundY - pxU * 0.4), pxU, Math.max(1, pxU - 1));
+    }
+    ctx.restore();
   }
 
   /**

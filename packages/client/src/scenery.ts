@@ -1434,35 +1434,36 @@ function buildProps(): Map<PropKind, HTMLCanvasElement> {
     )
   );
 
-  // Sculpted multi-faceted mossy meadow boulder matching Valenhold sandstone-slate
+  // Sculpted multi-faceted mossy meadow boulder seated firmly into Valenhold ground
   props.set(
     'rock',
     applyPixelOutline(
       makeCanvas(32, 32, (ctx) => {
-        // Deep shaded lower boulder mass
-        fillPixelEllipse(ctx, 16, 22, 10, 6, '#4f4840');
-        px(ctx, 7, 20, '#4f4840', 18, 6);
+        // Broad flat-seated shaded lower boulder base planted into ground
+        px(ctx, 5, 25, '#3b352f', 22, 4);
+        px(ctx, 6, 21, '#4f4840', 20, 7);
+        px(ctx, 5, 27, '#2d2823', 22, 2);
         // Main weathered sandstone-slate stone face
-        fillPixelEllipse(ctx, 15, 19, 9, 6, '#70695f');
-        px(ctx, 8, 17, '#70695f', 15, 6);
+        fillPixelEllipse(ctx, 15, 20, 9, 6, '#70695f');
+        px(ctx, 8, 18, '#70695f', 15, 6);
         // Sculpted angular sunlit upper-left facet plane
-        fillPixelEllipse(ctx, 13, 16, 6, 4, '#8f877b');
-        px(ctx, 9, 14, '#b0a89b', 5, 2);
-        px(ctx, 10, 13, '#c4bcb0', 3, 1);
+        fillPixelEllipse(ctx, 13, 17, 6, 4, '#8f877b');
+        px(ctx, 9, 15, '#b0a89b', 5, 2);
+        px(ctx, 10, 14, '#c4bcb0', 3, 1);
         // Crisp 1px rock facet fracture line
-        px(ctx, 16, 18, '#3b352f', 2, 1);
-        px(ctx, 17, 19, '#3b352f', 1, 4);
-        px(ctx, 15, 22, '#3b352f', 2, 1);
+        px(ctx, 16, 19, '#3b352f', 2, 1);
+        px(ctx, 17, 20, '#3b352f', 1, 5);
+        px(ctx, 15, 23, '#3b352f', 2, 1);
         // Lush layered emerald moss cap draping over right shoulder
-        px(ctx, 17, 15, '#345c1e', 6, 4);
-        px(ctx, 18, 14, '#4e852c', 5, 3);
-        px(ctx, 19, 14, '#73ad40', 3, 1);
-        px(ctx, 21, 18, '#345c1e', 2, 2);
-        // Grounding meadow grass blades at boulder foot
-        px(ctx, 7, 25, '#3b6621', 2, 2);
-        px(ctx, 8, 24, '#679c3a', 1, 2);
-        px(ctx, 23, 25, '#3b6621', 2, 2);
-        px(ctx, 23, 24, '#5a8f32', 1, 2);
+        px(ctx, 17, 16, '#345c1e', 6, 4);
+        px(ctx, 18, 15, '#4e852c', 5, 3);
+        px(ctx, 19, 15, '#73ad40', 3, 1);
+        px(ctx, 21, 19, '#345c1e', 2, 2);
+        // Grounding meadow grass blades hugging boulder base
+        px(ctx, 5, 27, '#3b6621', 3, 2);
+        px(ctx, 6, 26, '#679c3a', 1, 2);
+        px(ctx, 24, 27, '#3b6621', 3, 2);
+        px(ctx, 25, 26, '#5a8f32', 1, 2);
       }),
       O
     )
