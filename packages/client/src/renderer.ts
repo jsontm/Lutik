@@ -7247,12 +7247,13 @@ export class WorldRenderer {
             };
 
             // Proportional pixel-art flexing fishing rod / slender fly rod, ALWAYS gripped dead-center in rodHand!
+            // Uses a true convex upward arch (rises out of hands, crests above midpoint, tip bends cleanly toward the fish!).
             const drawFlexingRod = (
               gripX: number,
               gripY: number,
               tipX: number,
               tipY: number,
-              bendDownPx: number,
+              bendAmountPx: number,
               crankRad: number,
               showReel = true,
               slender = false,
@@ -7266,8 +7267,11 @@ export class WorldRenderer {
               // Short grip butt extends 2.2 body-px behind hand so shaft runs cleanly through palm
               const buttX = gripX - ux * (cell * 2.2);
               const buttY = gripY - uy * (cell * 2.2);
-              const ctrlX = (gripX + tipX) * 0.54 + dirSign * (bendDownPx * 0.12);
-              const ctrlY = Math.min(gripY, tipY) - cell * (slender ? 2.6 : 1.8) + bendDownPx * 0.42;
+              // True fishing-rod arch: control point stays ABOVE the chord so the rod rises cleanly then curves over toward the line!
+              const flexLift = Math.max(0, bendAmountPx) * 0.42;
+              const archHeight = cell * (slender ? 3.2 : 2.5) + flexLift;
+              const ctrlX = gripX + (tipX - gripX) * 0.46;
+              const ctrlY = Math.min(gripY, tipY) - (bendAmountPx < 0 ? cell * 1.2 : archHeight);
 
               drawPxQuad(buttX, buttY, ctrlX, ctrlY, tipX, tipY, rodPal.shaft, slender ? 0.95 : 1.15, true, rodPal.hi);
 
@@ -7778,10 +7782,14 @@ export class WorldRenderer {
                 }
               } else {
                 const isFly = toolStyle === 'fly_rod';
+                const isNorthSpot = pondY < rodHand.y - ts * 0.45 && Math.abs(pondX - rodHand.x) < ts * 0.9;
+                const isSouthSpot = pondY > rodHand.y + ts * 0.45 && Math.abs(pondX - rodHand.x) < ts * 0.9;
                 const bobY = pondY + Math.sin(now / (isFly ? 170 : 210)) * 1.4 + nibble * (isFly ? 3 : 4.5);
                 const bobX = isFly ? pondX + Math.sin(now / 520) * 4 : pondX;
-                const tipX = rodHand.x + dirSign * cell * (isFly ? 15.5 : 14.5);
-                const tipY = rodHand.y - cell * (isFly ? 11.5 : 10.5) + Math.sin(now / 280) * 1.0 + nibble * 2.5;
+                const reachXCells = isNorthSpot ? 8.5 : isSouthSpot ? 10.5 : isFly ? 15.5 : 14.5;
+                const reachYCells = isNorthSpot ? 14.5 : isSouthSpot ? 6.5 : isFly ? 11.5 : 10.5;
+                const tipX = rodHand.x + dirSign * cell * reachXCells;
+                const tipY = rodHand.y - cell * reachYCells + Math.sin(now / 280) * 1.0 + nibble * 2.5;
                 drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, 1.5 + nibble * 4 * fishProf.bendMult, 0, true, isFly, true);
 
                 if (phase === 'escaped') {
@@ -7888,13 +7896,17 @@ export class WorldRenderer {
                 );
               } else {
                 const isFly = toolStyle === 'fly_rod';
+                const isNorthSpot = pondY < rodHand.y - ts * 0.45 && Math.abs(pondX - rodHand.x) < ts * 0.9;
+                const isSouthSpot = pondY > rodHand.y + ts * 0.45 && Math.abs(pondX - rodHand.x) < ts * 0.9;
                 const jitter =
                   (surging || isBite)
                     ? Math.sin(now / (28 / Math.max(0.8, freq * 0.85))) * 1.8 * Math.min(1.25, fishProf.bendMult)
                     : Math.sin(now / 75) * reelSpeed * 0.8;
                 const bendPx = (4 + tension * 8.5 + (isBite ? 3.5 : 0)) * Math.min(1.25, fishProf.bendMult) * (isFly ? 1.15 : 1);
-                const tipX = rodHand.x + dirSign * cell * (13.5 + tension * 2.5) + jitter;
-                const tipY = rodHand.y - cell * (12.5 - tension * 4.5 * Math.min(1.2, fishProf.bendMult)) + Math.abs(jitter) * 0.6;
+                const reachXCells = isNorthSpot ? 8.5 + tension * 1.5 : isSouthSpot ? 10.5 + tension * 2 : 13.5 + tension * 2.5;
+                const reachYCells = isNorthSpot ? 14.5 - tension * 3.5 : isSouthSpot ? 6.5 - tension * 3.5 : 12.5 - tension * 5.2 * Math.min(1.2, fishProf.bendMult);
+                const tipX = rodHand.x + dirSign * cell * reachXCells + jitter;
+                const tipY = rodHand.y - cell * reachYCells + Math.abs(jitter) * 0.6;
 
                 drawFlexingRod(rodHand.x, rodHand.y, tipX, tipY, bendPx, crankRad, true, isFly, true);
                 drawPxLine(tipX, tipY, thrashX, thrashY - breachLiftPx, surging ? '#fde047' : isFly ? rodPal.line : '#e0f2fe', 0.8);

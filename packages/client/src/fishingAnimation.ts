@@ -615,7 +615,7 @@ export function getFishingIntroStatusText(
       case 'cast_fwd':
         return 'Poking spear down!';
       case 'wait':
-        return 'Holding still for prey...';
+        return 'Waiting for prey...';
     }
   }
   if (toolStyle === 'harpoon') {
