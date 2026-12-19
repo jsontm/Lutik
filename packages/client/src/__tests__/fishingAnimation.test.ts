@@ -22,6 +22,7 @@ import {
   FISH_SPECIES_PROFILES,
   getFishingActionButtonLabel,
   getFishingIntroStatusText,
+  getFishingToolPalette,
   getFishSpeciesProfile,
   normalizeFishingBiteDelayMs,
   resolveFishingIntroPhase,
@@ -350,5 +351,52 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     expect(angler?.slotIndex).toBe(11);
     expect(angler?.zoneId).toBe('mirrorlake');
     expect(angler?.equipped?.weapon).toBe('riverwood_rod');
+  });
+
+  it('matches every equipped fishing tool 1:1 to its canonical itemSprites.ts color palette', () => {
+    const ash = getFishingToolPalette('wooden_fishing_pole');
+    expect(ash.shaft).toBe('#966237');
+    expect(ash.reel).toBe('#8c8378');
+    expect(ash.accent).toBe('#e03c31');
+
+    const riverwood = getFishingToolPalette('riverwood_rod');
+    expect(riverwood.shaft).toBe('#7a4926');
+    expect(riverwood.reel).toBe('#d9a441');
+    expect(riverwood.accent).toBe('#e03c31');
+
+    // Starlight Rod & Starlight Fly Rod must be sapphire/cyan blue matching itemSprites.ts (never random purple!)
+    const starlightRod = getFishingToolPalette('starlight_rod');
+    expect(starlightRod.shaft).toBe('#3d8fd6');
+    expect(starlightRod.dark).toBe('#1f4d78');
+    expect(starlightRod.accent).toBe('#6fe6ff');
+
+    const willowFly = getFishingToolPalette('willow_fly_rod');
+    expect(willowFly.shaft).toBe('#65a30d');
+    expect(willowFly.accent).toBe('#fb7185');
+
+    const starlightFly = getFishingToolPalette('starlight_fishing_rod');
+    expect(starlightFly.shaft).toBe('#38bdf8');
+    expect(starlightFly.line).toBe('#f0abfc');
+    expect(starlightFly.accent).toBe('#fde047');
+
+    // Cast Net, Spear, and Harpoons match their woven/lash/magma icon palettes 1:1
+    const net = getFishingToolPalette('small_cast_net');
+    expect(net.meshLight).toBe('#d7b47c');
+    expect(net.meshDark).toBe('#7a5a33');
+    expect(net.sinker).toBe('#64748b');
+
+    const spear = getFishingToolPalette('barbed_fishing_spear');
+    expect(spear.shaft).toBe('#6b4222');
+    expect(spear.lash).toBe('#d6b174');
+    expect(spear.accent).toBe('#cbd5e1');
+
+    const ironHarp = getFishingToolPalette('iron_harpoon');
+    expect(ironHarp.shaft).toBe('#475569');
+    expect(ironHarp.line).toBe('#c89b63');
+
+    const obsHarp = getFishingToolPalette('obsidian_rod');
+    expect(obsHarp.shaft).toBe('#312e45');
+    expect(obsHarp.accent).toBe('#f97316');
+    expect(obsHarp.line).toBe('#fb923c');
   });
 });

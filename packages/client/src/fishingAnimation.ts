@@ -540,6 +540,197 @@ export function normalizeFishingBiteDelayMs(session: Pick<FishingSessionInfo, 'b
   return Math.max(minTotal, session.biteDelayMs || minTotal);
 }
 
+export interface FishingToolPalette {
+  /** Primary pole / shaft color matching itemSprites.ts 1:1 */
+  shaft: string;
+  /** Darker underside / lower butt color */
+  dark: string;
+  /** Sunlit highlight accent */
+  hi: string;
+  /** Cork handle wrap color */
+  cork: string;
+  /** Under-mounted reel / hardware metal color */
+  reel: string;
+  /** Line / silk / hemp rope color */
+  line: string;
+  /** Bobber top / dry-fly accent / harpoon blade color */
+  accent: string;
+  /** Secondary sparkle / blade edge color */
+  edge: string;
+  /** Cast net weave dark & light tones */
+  meshLight: string;
+  meshDark: string;
+  sinker: string;
+  /** Spear rope lash collar */
+  lash: string;
+}
+
+/**
+ * Single canonical color palette per fishing tool matching packages/client/src/itemSprites.ts 1:1
+ * so your character always fishes with the exact tool look you have equipped (never a random color!).
+ */
+export function getFishingToolPalette(toolTemplateId?: string | null): FishingToolPalette {
+  switch (toolTemplateId) {
+    case 'wooden_fishing_pole':
+      return {
+        shaft: '#966237',
+        dark: '#633c1e',
+        hi: '#c9935d',
+        cork: '#b8864d',
+        reel: '#8c8378',
+        line: '#dce8f0',
+        accent: '#e03c31',
+        edge: '#ffffff',
+        meshLight: '#d7b47c',
+        meshDark: '#7a5a33',
+        sinker: '#64748b',
+        lash: '#d6b174'
+      };
+    case 'riverwood_rod':
+      return {
+        shaft: '#7a4926',
+        dark: '#4a2b17',
+        hi: '#b37644',
+        cork: '#b8864d',
+        reel: '#d9a441',
+        line: '#dce8f0',
+        accent: '#e03c31',
+        edge: '#fff2b2',
+        meshLight: '#d7b47c',
+        meshDark: '#7a5a33',
+        sinker: '#64748b',
+        lash: '#d6b174'
+      };
+    case 'starlight_rod':
+      // Sapphire/Sky-blue matching drawFishingPole24('starlight') 1:1!
+      return {
+        shaft: '#3d8fd6',
+        dark: '#1f4d78',
+        hi: '#a6e6ff',
+        cork: '#b8864d',
+        reel: '#ffd54f',
+        line: '#b8f4ff',
+        accent: '#6fe6ff',
+        edge: '#fff6b0',
+        meshLight: '#d7b47c',
+        meshDark: '#7a5a33',
+        sinker: '#64748b',
+        lash: '#d6b174'
+      };
+    case 'willow_fly_rod':
+      // Olive willow green matching drawFlyRod24('willow') 1:1!
+      return {
+        shaft: '#65a30d',
+        dark: '#3f6212',
+        hi: '#bef264',
+        cork: '#c69358',
+        reel: '#eab308',
+        line: '#fef08a',
+        accent: '#fb7185',
+        edge: '#ffffff',
+        meshLight: '#d7b47c',
+        meshDark: '#7a5a33',
+        sinker: '#64748b',
+        lash: '#d6b174'
+      };
+    case 'starlight_fishing_rod':
+      // Radiant sky-cyan fly rod matching drawFlyRod24('starlight') 1:1!
+      return {
+        shaft: '#38bdf8',
+        dark: '#0369a1',
+        hi: '#e0f2fe',
+        cork: '#c69358',
+        reel: '#eab308',
+        line: '#f0abfc',
+        accent: '#fde047',
+        edge: '#ffffff',
+        meshLight: '#d7b47c',
+        meshDark: '#7a5a33',
+        sinker: '#64748b',
+        lash: '#d6b174'
+      };
+    case 'small_cast_net':
+      // Woven tan rope & mesh matching drawCastNet24() 1:1!
+      return {
+        shaft: '#a67b4b',
+        dark: '#7a5a33',
+        hi: '#e2be8a',
+        cork: '#a67b4b',
+        reel: '#cbd5e1',
+        line: '#a67b4b',
+        accent: '#d7b47c',
+        edge: '#cbd5e1',
+        meshLight: '#d7b47c',
+        meshDark: '#7a5a33',
+        sinker: '#64748b',
+        lash: '#e2be8a'
+      };
+    case 'barbed_fishing_spear':
+      // Wood pole, tan rope lash collar & steel trident matching drawFishingSpear24() 1:1!
+      return {
+        shaft: '#6b4222',
+        dark: '#4a2b17',
+        hi: '#a46a3b',
+        cork: '#6b4222',
+        reel: '#94a3b8',
+        line: '#d6b174',
+        accent: '#cbd5e1',
+        edge: '#ffffff',
+        meshLight: '#d7b47c',
+        meshDark: '#7a5a33',
+        sinker: '#64748b',
+        lash: '#d6b174'
+      };
+    case 'iron_harpoon':
+      // Forged iron shaft, steel barbed head & hemp tether matching drawHarpoon24('iron') 1:1!
+      return {
+        shaft: '#475569',
+        dark: '#334155',
+        hi: '#94a3b8',
+        cork: '#475569',
+        reel: '#cbd5e1',
+        line: '#c89b63',
+        accent: '#cbd5e1',
+        edge: '#ffffff',
+        meshLight: '#d7b47c',
+        meshDark: '#7a5a33',
+        sinker: '#64748b',
+        lash: '#c89b63'
+      };
+    case 'obsidian_rod':
+      // Obsidian shaft, glowing magma-orange barbs & ember tether matching drawHarpoon24('obsidian') 1:1!
+      return {
+        shaft: '#312e45',
+        dark: '#1c192b',
+        hi: '#645c8a',
+        cork: '#312e45',
+        reel: '#fb923c',
+        line: '#fb923c',
+        accent: '#f97316',
+        edge: '#fef08a',
+        meshLight: '#d7b47c',
+        meshDark: '#7a5a33',
+        sinker: '#64748b',
+        lash: '#fb923c'
+      };
+    default:
+      return {
+        shaft: '#7a4926',
+        dark: '#4a2b17',
+        hi: '#b37644',
+        cork: '#b8864d',
+        reel: '#d9a441',
+        line: '#dce8f0',
+        accent: '#e03c31',
+        edge: '#fff2b2',
+        meshLight: '#d7b47c',
+        meshDark: '#7a5a33',
+        sinker: '#64748b',
+        lash: '#d6b174'
+      };
+  }
+}
+
 export function getFishingToolStyleLabel(toolStyle: FishingToolStyle = 'rod'): string {
   switch (toolStyle) {
     case 'net':

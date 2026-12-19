@@ -1,4 +1,5 @@
 import type { CharacterCosmetics, ClassId, EquipmentMap, EquippedAppearance } from '@lutik/shared';
+import { getFishingToolPalette } from './fishingAnimation';
 import { applyPixelOutline, makeCanvas, px } from './pixelArt';
 
 export type CharacterPose =
@@ -3906,119 +3907,77 @@ function drawWeapon(
     return;
   }
 
-  // === FISHING TOOLS (Cast Net, Fly Rod, Spear, Harpoon, Classic Rods) ===
-  if (weapon === 'small_cast_net') {
-    // Coiled woven rope cast net carried ready at hand with lead sinkers
-    px(ctx, hx, hy - 2, outline, 7, 8);
-    px(ctx, hx + 1, hy - 1, '#c8a36a', 5, 6);
-    px(ctx, hx + 2, hy, '#7c5c34', 1, 4);
-    px(ctx, hx + 4, hy, '#7c5c34', 1, 4);
-    px(ctx, hx + 1, hy + 2, '#e2be8a', 5, 1);
-    px(ctx, hx + 1, hy + 5, '#94a3b8', 2, 2);
-    px(ctx, hx + 4, hy + 5, '#cbd5e1', 2, 2);
-    return;
-  }
-
-  if (weapon === 'barbed_fishing_spear') {
-    const tipX = pm.isAttackPose ? hx + 15 : hx + 6;
-    const tipY = pm.isAttackPose ? hy - 1 : hy - 18;
-    pxLine(ctx, hx - 1, hy + 2, tipX - 1, tipY + 1, outline);
-    pxLine(ctx, hx, hy + 1, tipX, tipY, '#6b4222');
-    pxLine(ctx, hx, hy, tipX, tipY - 1, '#a46a3b');
-    // 3-pronged barbed steel fishing trident tip
-    px(ctx, tipX - 2, tipY - 4, outline, 6, 6);
-    px(ctx, tipX - 1, tipY - 3, '#cbd5e1', 4, 4);
-    px(ctx, tipX, tipY - 4, '#ffffff', 1, 3);
-    px(ctx, tipX - 2, tipY - 2, '#e2e8f0', 1, 2);
-    px(ctx, tipX + 2, tipY - 2, '#e2e8f0', 1, 2);
-    return;
-  }
-
-  if (weapon === 'iron_harpoon' || weapon === 'obsidian_rod') {
-    const isObs = weapon === 'obsidian_rod';
-    const tipX = pm.isAttackPose ? hx + 15 : hx + 7;
-    const tipY = pm.isAttackPose ? hy - 1 : hy - 18;
-    pxLine(ctx, hx - 1, hy + 2, tipX - 1, tipY + 1, outline);
-    pxLine(ctx, hx, hy + 1, tipX, tipY, isObs ? '#312e45' : '#475569');
-    // Wicked barbed iron/obsidian harpoon head + coiled rope ring
-    px(ctx, tipX - 2, tipY - 4, outline, 6, 6);
-    px(ctx, tipX - 1, tipY - 3, isObs ? '#fb923c' : '#cbd5e1', 4, 4);
-    px(ctx, tipX, tipY - 4, isObs ? '#fef08a' : '#ffffff', 2, 2);
-    px(ctx, hx - 2, hy + 1, isObs ? '#fb923c' : '#c89b63', 4, 3);
-    return;
-  }
-
+  // === FISHING TOOLS (1:1 matched to itemSprites.ts via getFishingToolPalette!) ===
   if (
     weapon === 'wooden_fishing_pole' ||
     weapon === 'riverwood_rod' ||
     weapon === 'willow_fly_rod' ||
     weapon === 'starlight_rod' ||
-    weapon === 'starlight_fishing_rod' ||
-    weapon === 'obsidian_rod'
+    weapon === 'starlight_fishing_rod'
   ) {
-    const pal =
-      weapon === 'obsidian_rod'
-        ? { shaft: '#262330', hi: '#fb923c', reel: '#fde047', line: '#fef08a', bobber: '#ea580c' }
-        : weapon === 'starlight_fishing_rod'
-          ? { shaft: '#2e1065', hi: '#f0abfc', reel: '#fef08a', line: '#e0f2fe', bobber: '#fbbf24' }
-          : weapon === 'willow_fly_rod'
-            ? { shaft: '#4d7c0f', hi: '#bef264', reel: '#eab308', line: '#fef08a', bobber: '#fb7185' }
-            : weapon === 'starlight_rod'
-              ? { shaft: '#4b3b75', hi: '#c084fc', reel: '#fde047', line: '#bae6fd', bobber: '#38bdf8' }
-              : weapon === 'riverwood_rod'
-                ? { shaft: '#6e4526', hi: '#c48a47', reel: '#e2e8f0', line: '#e0f2fe', bobber: '#fb7185' }
-                : { shaft: '#7c4f28', hi: '#b8824a', reel: '#d9a441', line: '#e2e8f0', bobber: '#ef4444' };
-    const tipX = pm.isAttackPose ? hx + 12 : hx + 6;
-    const tipY = pm.isAttackPose ? hy - 2 : hy - 16;
-    pxLine(ctx, hx - 1, hy + 1, tipX - 1, tipY + 1, outline);
-    pxLine(ctx, hx, hy, tipX, tipY, pal.shaft);
-    pxLine(ctx, hx, hy - 1, tipX, tipY - 1, pal.hi);
-    px(ctx, hx + 1, hy, pal.reel, 3, 3);
-    pxLine(ctx, tipX, tipY, tipX, tipY + 10, pal.line);
-    px(ctx, tipX - 1, tipY + 9, pal.bobber, 3, 3);
-    px(ctx, tipX - 1, tipY + 8, '#ffffff', 2, 1);
+    const pal = getFishingToolPalette(weapon);
+    const tipX = pm.isAttackPose ? hx + 13 : hx + 7;
+    const tipY = pm.isAttackPose ? hy - 3 : hy - 18;
+    const midX = Math.round((hx + tipX) * 0.5);
+    const midY = Math.round((hy + tipY) * 0.5);
+    // Sleek tapered straight pole: cork butt -> darker lower blank -> razor-thin upper tip!
+    pxLine(ctx, hx - 1, hy + 2, midX, midY + 1, outline);
+    pxLine(ctx, hx - 1, hy + 1, hx + 1, hy - 1, pal.cork);
+    pxLine(ctx, hx, hy, midX, midY, pal.dark);
+    pxLine(ctx, midX, midY, tipX, tipY, pal.shaft);
+    px(ctx, midX, midY - 1, pal.hi, 1, 1);
+    px(ctx, hx + 1, hy + 1, pal.reel, 2, 2);
+    pxLine(ctx, tipX, tipY, tipX, tipY + 9, pal.line);
+    px(ctx, tipX - 1, tipY + 8, pal.accent, 2, 2);
+    px(ctx, tipX - 1, tipY + 10, '#f4f7fa', 2, 1);
     return;
   }
 
   if (weapon === 'small_cast_net') {
-    // Compact woven pixel cast net folded cleanly in hand with lead rim weights
+    const pal = getFishingToolPalette(weapon);
+    // Compact woven pixel cast net matching drawCastNet24() 1:1!
     px(ctx, hx - 2, hy - 2, outline, 7, 7);
-    px(ctx, hx - 1, hy - 1, '#b88a52', 5, 5);
-    px(ctx, hx, hy, '#e6c58a', 1, 1);
-    px(ctx, hx + 2, hy, '#e6c58a', 1, 1);
-    px(ctx, hx + 1, hy + 1, '#e6c58a', 1, 1);
-    px(ctx, hx, hy + 2, '#e6c58a', 1, 1);
-    px(ctx, hx + 2, hy + 2, '#e6c58a', 1, 1);
-    px(ctx, hx - 1, hy + 3, '#475569', 2, 2);
-    px(ctx, hx + 3, hy + 3, '#475569', 2, 2);
+    px(ctx, hx - 1, hy - 1, pal.meshDark, 5, 5);
+    px(ctx, hx - 1, hy - 1, pal.meshLight, 1, 1);
+    px(ctx, hx + 1, hy - 1, pal.meshLight, 1, 1);
+    px(ctx, hx + 3, hy - 1, pal.meshLight, 1, 1);
+    px(ctx, hx, hy, pal.meshLight, 1, 1);
+    px(ctx, hx + 2, hy, pal.meshLight, 1, 1);
+    px(ctx, hx - 1, hy + 1, pal.meshLight, 1, 1);
+    px(ctx, hx + 1, hy + 1, pal.meshLight, 1, 1);
+    px(ctx, hx + 3, hy + 1, pal.meshLight, 1, 1);
+    px(ctx, hx - 1, hy + 3, pal.sinker, 2, 2);
+    px(ctx, hx + 2, hy + 3, pal.sinker, 2, 2);
+    px(ctx, hx - 1, hy + 3, pal.edge, 1, 1);
+    px(ctx, hx + 2, hy + 3, pal.edge, 1, 1);
     return;
   }
 
-  if (weapon === 'barbed_fishing_spear' || weapon === 'iron_harpoon') {
-    const isHarp = weapon === 'iron_harpoon';
-    const shaftCol = isHarp ? '#475569' : '#784824';
-    const hiCol = isHarp ? '#94a3b8' : '#b8824a';
+  if (weapon === 'barbed_fishing_spear' || weapon === 'iron_harpoon' || weapon === 'obsidian_rod') {
+    const pal = getFishingToolPalette(weapon);
+    const isHarp = weapon === 'iron_harpoon' || weapon === 'obsidian_rod';
     const buttX = hx - 2;
     const buttY = hy + 6;
     const headX = pm.isAttackPose ? hx + 12 : hx + 4;
     const headY = pm.isAttackPose ? hy - 3 : hy - 15;
     pxLine(ctx, buttX - 1, buttY + 1, headX - 1, headY + 1, outline);
-    pxLine(ctx, buttX, buttY, headX, headY, shaftCol);
-    pxLine(ctx, buttX, buttY - 1, headX, headY - 1, hiCol);
+    pxLine(ctx, buttX, buttY, headX, headY, pal.shaft);
+    pxLine(ctx, buttX, buttY - 1, headX, headY - 1, pal.hi);
     if (isHarp) {
-      // Barbed forged iron harpoon tip
+      // Barbed forged iron / obsidian harpoon tip matching itemSprites.ts 1:1
       px(ctx, headX - 2, headY - 4, outline, 5, 6);
-      px(ctx, headX - 1, headY - 3, '#cbd5e1', 3, 4);
-      px(ctx, headX, headY - 5, '#ffffff', 1, 3);
-      px(ctx, headX - 2, headY, '#94a3b8', 1, 2);
-      px(ctx, headX + 2, headY, '#94a3b8', 1, 2);
+      px(ctx, headX - 1, headY - 3, pal.accent, 3, 4);
+      px(ctx, headX, headY - 5, pal.edge, 1, 3);
+      px(ctx, headX - 2, headY, pal.accent, 1, 2);
+      px(ctx, headX + 2, headY, pal.accent, 1, 2);
     } else {
-      // Crisp 3-prong pixel fishing trident head
-      px(ctx, headX - 3, headY - 1, outline, 7, 3);
-      px(ctx, headX - 2, headY, '#cbd5e1', 5, 1);
-      px(ctx, headX - 2, headY - 4, '#e2e8f0', 1, 4);
-      px(ctx, headX, headY - 5, '#ffffff', 1, 5);
-      px(ctx, headX + 2, headY - 4, '#e2e8f0', 1, 4);
+      // Rope lash collar + crisp 3-prong steel trident matching drawFishingSpear24() 1:1
+      px(ctx, headX - 1, headY, pal.lash, 3, 2);
+      px(ctx, headX - 3, headY - 2, outline, 7, 3);
+      px(ctx, headX - 2, headY - 1, pal.accent, 5, 1);
+      px(ctx, headX - 2, headY - 5, '#e2e8f0', 1, 4);
+      px(ctx, headX, headY - 6, pal.edge, 1, 5);
+      px(ctx, headX + 2, headY - 5, '#e2e8f0', 1, 4);
     }
     return;
   }
@@ -4351,7 +4310,62 @@ function drawSheathedBackWeapon(
     return;
   }
 
-  // === SLINGSHOTS, AXES, PICKAXES, FISHING POLES ===
+  // === FISHING TOOLS (1:1 matched to equipped icon palette!) ===
+  if (weapon === 'small_cast_net') {
+    const pal = getFishingToolPalette(weapon);
+    const nx = Math.round(midX) - 2;
+    const ny = Math.round(midY) + 1;
+    box(ctx, nx - 2, ny - 2, 7, 7, pal.meshLight, pal.hi, pal.meshDark, outline);
+    px(ctx, nx - 1, ny, pal.meshDark, 1, 1);
+    px(ctx, nx + 1, ny, pal.meshDark, 1, 1);
+    px(ctx, nx, ny + 1, pal.meshDark, 1, 1);
+    px(ctx, nx + 2, ny + 1, pal.meshDark, 1, 1);
+    px(ctx, nx - 1, ny + 4, pal.sinker, 2, 1);
+    px(ctx, nx + 2, ny + 4, pal.sinker, 2, 1);
+    drawHiltGlint(nx, ny);
+    return;
+  }
+  if (weapon === 'barbed_fishing_spear' || weapon === 'iron_harpoon' || weapon === 'obsidian_rod') {
+    const pal = getFishingToolPalette(weapon);
+    const isSpear = weapon === 'barbed_fishing_spear';
+    for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      pxLine(ctx, topX + ox, topY + oy, botX + ox, botY + oy, outline);
+    }
+    pxLine(ctx, topX, topY, botX, botY, pal.shaft);
+    pxLine(ctx, topX - perpX, topY - perpY, botX - perpX, botY - perpY, pal.hi);
+    if (isSpear) {
+      px(ctx, Math.round(topX) - 1, Math.round(topY) + 1, pal.lash, 3, 2);
+      px(ctx, Math.round(topX) - 2, Math.round(topY) - 2, pal.accent, 5, 1);
+      px(ctx, Math.round(topX) - 2, Math.round(topY) - 4, pal.accent, 1, 2);
+      px(ctx, Math.round(topX), Math.round(topY) - 5, pal.edge, 1, 3);
+      px(ctx, Math.round(topX) + 2, Math.round(topY) - 4, pal.accent, 1, 2);
+    } else {
+      px(ctx, Math.round(topX) - 2, Math.round(topY) - 3, pal.accent, 4, 4);
+      px(ctx, Math.round(topX), Math.round(topY) - 4, pal.edge, 2, 2);
+    }
+    drawHiltGlint(topX, topY);
+    return;
+  }
+  if (
+    weapon === 'wooden_fishing_pole' ||
+    weapon === 'riverwood_rod' ||
+    weapon === 'willow_fly_rod' ||
+    weapon === 'starlight_rod' ||
+    weapon === 'starlight_fishing_rod'
+  ) {
+    const pal = getFishingToolPalette(weapon);
+    // Sleek straight tapered fishing rod slung across back (cork butt at bottom, slim tip peeking over shoulder!)
+    pxLine(ctx, Math.round(topX), Math.round(topY + 1), Math.round(botX), Math.round(botY + 1), outline);
+    pxLine(ctx, topX, topY, botX, botY, pal.shaft);
+    pxLine(ctx, midX, midY, botX, botY, pal.dark);
+    px(ctx, Math.round(botX) - 1, Math.round(botY) - 2, pal.cork, 2, 3);
+    px(ctx, Math.round(midX) - 1, Math.round(midY) + 2, pal.reel, 2, 2);
+    px(ctx, Math.round(topX), Math.round(topY), pal.hi, 1, 1);
+    drawHiltGlint(topX, topY);
+    return;
+  }
+
+  // === SLINGSHOTS, AXES, PICKAXES ===
   for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
     pxLine(ctx, topX + ox, topY + oy, botX + ox, botY + oy, outline);
   }
@@ -4360,8 +4374,6 @@ function drawSheathedBackWeapon(
     pxLine(ctx, topX - perpX * 4, topY - perpY * 4, topX + perpX * 4, topY + perpY * 4, weapon.includes('mithril') ? '#38bdf8' : '#cbd5e1');
   } else if (weapon.includes('axe') || weapon.includes('hatchet')) {
     box(ctx, Math.round(topX) - 2, Math.round(topY) - 2, 5, 5, '#cbd5e1', '#ffffff', '#475569', outline);
-  } else if (weapon.includes('rod') || weapon.includes('pole')) {
-    px(ctx, Math.round(topX) - 1, Math.round(topY) - 1, '#ef4444', 3, 3);
   }
   drawHiltGlint(topX, topY);
 }
@@ -4390,7 +4402,7 @@ export function getFullCharacterSprite(
   const isFishing = isFishingPose(pose);
   const isBackGearSheathed =
     pose === 'sheath_reach' || (!isFishing && weaponsSheathed && !pm.isAttackPose && pose !== 'block' && !effAiming);
-  const key = `v17|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v18|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 
