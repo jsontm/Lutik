@@ -588,15 +588,15 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       equipment: {
         weapon: 'riverwood_rod',
         armor: 'squire_hauberk',
-        boots: 'traveler_boots',
-        cape: 'traveler_cloak'
+        boots: 'strider_boots',
+        cape: 'angler_cape'
       },
       extraInventory: [
         { templateId: 'wooden_fishing_pole' },
         { templateId: 'starlight_rod' },
         { templateId: 'iron_hatchet' },
         { templateId: 'bronze_pickaxe' },
-        { templateId: 'squire_blade' }
+        { templateId: 'iron_runeblade' }
       ],
       lifeSkillLevels: {
         fishing: 6,

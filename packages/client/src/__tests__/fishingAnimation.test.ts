@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   getFishingHandAnchor,
@@ -16,8 +14,7 @@ import {
   resolveFishingIntroPhase,
   resolveFishingOutroPhase
 } from '../fishingAnimation';
-
-const clientRoot = resolve(__dirname, '../..');
+import { getLocalPlaytestSession } from '../localPlaytest';
 
 describe('7-Stage Fishing Choreography (Draw Rod -> Bait -> Cast -> Variable Wait -> Varying-Speed Reel -> Catch & Bag)', () => {
   it('progresses deterministically through draw_rod, bait, cast_back, cast_fwd, and variable wait with tease nibble', () => {
@@ -106,7 +103,7 @@ describe('7-Stage Fishing Choreography (Draw Rod -> Bait -> Cast -> Variable Wai
     expect(resolveFishingOutroPhase(FISHING_TIMING.escapedMs + 5, 'escaped').done).toBe(true);
   });
 
-  it('defines pixel-aligned hand & satchel anchors for every fishing character pose and provides LakeAngler showcase on Mirrorlake pier', () => {
+  it('defines pixel-aligned hand & satchel anchors for every fishing character pose and hydrates LakeAngler on Mirrorlake pier', () => {
     const fishingPoses: CharacterPose[] = [
       'fish_draw_rod',
       'fish_bait',
@@ -129,8 +126,13 @@ describe('7-Stage Fishing Choreography (Draw Rod -> Bait -> Cast -> Variable Wai
     expect(isFishingPose('idle')).toBe(false);
     expect(getFishingHandAnchor('fish_reel_a').offHy).toBeLessThan(getFishingHandAnchor('fish_reel_b').offHy);
 
-    const playtestSrc = readFileSync(resolve(clientRoot, 'src/localPlaytest.ts'), 'utf8');
-    expect(playtestSrc).toContain("name: 'LakeAngler'");
-    expect(playtestSrc).toContain("zoneId: 'mirrorlake'");
+    // Hydrate the entire playtest showcase roster at runtime so invalid item templates fail fast!
+    const session = getLocalPlaytestSession();
+    expect(session.characters.length).toBe(12);
+    const angler = session.characters.find((c) => c.name === 'LakeAngler');
+    expect(angler).toBeDefined();
+    expect(angler?.slotIndex).toBe(11);
+    expect(angler?.zoneId).toBe('mirrorlake');
+    expect(angler?.equipped?.weapon).toBe('riverwood_rod');
   });
 });
