@@ -2897,7 +2897,9 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
                       ? `<button type="button" class="${selectingMove ? 'btn-primary' : 'btn-secondary'} btn-xs" data-tt-bind-move="${moveSlotTarget}:${sp.id}">
                            ${isOnTargetMove ? `On Move ${moveSlotTarget + 1} ✓` : `Bind Move ${moveSlotTarget + 1}`}
                          </button>`
-                      : ''
+                      : selectingMove
+                        ? '<span class="item-rarity-pill" style="color:#99f6e4;">Movement abilities only for M1/M2</span>'
+                        : ''
                   }${
                     canSetMain
                       ? isOnMain
@@ -3002,7 +3004,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
             return `
               <button
                 type="button"
-                class="compact-orb-tile is-basic-attack${isSel ? ' is-selected' : ''}${isEquipped ? ' is-bound' : ''}${unlocked ? '' : ' is-dimmed'}"
+                class="compact-orb-tile is-basic-attack${isSel ? ' is-selected' : ''}${isEquipped ? ' is-bound' : ''}${!unlocked || selectingMove ? ' is-dimmed' : ''}"
                 data-inspect-spell="${entryKey}"
                 data-tt-anchor="1"
                 data-tt-owner="spells"
@@ -3072,7 +3074,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
         return `
           <button
             type="button"
-            class="compact-orb-tile${isSel ? ' is-selected' : ''}${isBoundHere ? ' is-bound' : ''}${qty === 0 ? ' is-dimmed' : ''}"
+            class="compact-orb-tile${isSel ? ' is-selected' : ''}${isBoundHere ? ' is-bound' : ''}${qty === 0 || selectingMove ? ' is-dimmed' : ''}"
             data-inspect-spell="${pot.id}"
             data-tt-anchor="1"
             data-tt-owner="spells"
@@ -3091,7 +3093,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       <div class="compact-inspector-hint">
         ${
           selectingMove
-            ? `Editing <strong>MOVE SLOT ${selMoveSlot + 1}</strong> (always right of Main!) — tap any teal <strong>MOVE</strong> ability below to bind.`
+            ? `Editing <strong>MOVE SLOT ${selMoveSlot + 1}</strong> (movement abilities only) — tap a teal <strong>MOVE</strong> ability below to bind.`
             : selectingMain
               ? `Editing <strong>MAIN BUTTON</strong> (${esc(activeMainName)}) — tap any Main Attack or offensive ability below to swap.`
               : `Editing <strong>Bar ${selBar + 1} · Slot ${selSlot + 1}</strong> — tap any orb to inspect, set as Main, or bind.`
@@ -3146,9 +3148,9 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
             return `
               <button
                 type="button"
-                class="ab-palette-card ab-basic-attack-card${isEquipped ? ' bound-here' : ''}${unlocked ? '' : ' locked'}"
+                class="ab-palette-card ab-basic-attack-card${isEquipped ? ' bound-here' : ''}${!unlocked || selectingMove ? ' locked' : ''}"
                 data-set-basic-attack="${atk.id}"
-                ${unlocked && !isEquipped ? '' : 'disabled'}
+                ${unlocked && !isEquipped && !selectingMove ? '' : 'disabled'}
               >
                 <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${vis.bg2}, ${vis.bg} 82%); border-color:${vis.rim}; color:${vis.fg};">${vis.iconSvg}</span>
                 <span class="ab-palette-body">
@@ -3243,8 +3245,9 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
         return `
           <button
             type="button"
-            class="ab-palette-card ab-palette-compact${isBoundHere ? ' bound-here' : ''}"
+            class="ab-palette-card ab-palette-compact${isBoundHere ? ' bound-here' : ''}${selectingMove ? ' locked' : ''}"
             data-bind-entry="${pot.id}"
+            ${selectingMove ? 'disabled' : ''}
           >
             <span class="ab-editor-orb" style="background:radial-gradient(circle at 30% 25%, ${pot.bg2}, ${pot.bg} 82%); border-color:${pot.rim}; color:${pot.fg};">${pot.iconSvg}</span>
             <span class="ab-palette-body">
@@ -3267,7 +3270,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
           <h3 class="section-heading">
             ${
               selectingMove
-                ? `Bind Dedicated Right-Side Movement Slot M${selMoveSlot + 1} (Always Active Across Bars)`
+                ? `Bind Movement Slot M${selMoveSlot + 1} (Movement Abilities Only)`
                 : selectingMain
                   ? `Set Main Attack Button (Active: ${esc(activeMainName)} • ${getBasicTierLabel(equippedBasic.jobTier)})`
                   : `Bind to Bar ${selBar + 1} · Slot ${selSlot + 1}`

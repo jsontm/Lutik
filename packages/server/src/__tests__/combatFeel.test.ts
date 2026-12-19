@@ -924,11 +924,18 @@ describe('Combat Feel Slice 1 (Weighty Movement, 3-Hit Combos, Ability Choreogra
     wiz.equippedSpells = ['wizard_arcane_bolt', 'wizard_frost_nova'];
     wiz.movementSlots = ['wizard_blink', 'beginner_nimble_step'];
 
-    // set_movement_slots accepts valid movement/evasion skills and filters out non-movement attack skills
+    // set_movement_slots accepts strictly movement abilities and filters out offensive AND defensive non-movement spells
     world.handleMessage(
       wiz.id,
       { type: 'set_movement_slots', movementSlots: ['wizard_blink', 'wizard_arcane_bolt'] },
       1000
+    );
+    expect(wiz.movementSlots).toEqual(['wizard_blink', '']);
+
+    world.handleMessage(
+      wiz.id,
+      { type: 'set_movement_slots', movementSlots: ['wizard_blink', 'wizard_mana_barrier'] },
+      1050
     );
     expect(wiz.movementSlots).toEqual(['wizard_blink', '']);
 

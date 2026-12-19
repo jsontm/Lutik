@@ -109,11 +109,11 @@ export function getDefaultMovementSlots(
   if (tier < 1) {
     raw = ['beginner_nimble_step', ''];
   } else if (classId === 'ranger') {
-    raw = ['ranger_dodge_roll', level >= 20 ? 'ranger_shadowstep' : 'beginner_nimble_step'];
+    raw = ['ranger_dodge_roll', 'beginner_nimble_step'];
   } else if (classId === 'wizard') {
     raw = ['wizard_blink', 'beginner_nimble_step'];
   } else {
-    raw = ['beginner_nimble_step', 'knight_shield_block'];
+    raw = ['beginner_nimble_step', ''];
   }
   return [
     isValidMovementSlot(raw[0], classId, level, subClass, tier) ? raw[0] : '',

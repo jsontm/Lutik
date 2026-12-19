@@ -9666,7 +9666,7 @@ function updateHud(): void {
     }
   }
 
-  // Dedicated Right-Side Movement & Quick-Evasion Slots (stay rock-steady across Action Bar swaps!)
+  // Dedicated Right-Side Movement Slots (movement abilities only, rock-steady across Action Bar swaps!)
   const movementSlots = getPlayerMovementSlots(activeSelf);
   const movementSig = movementSlots.join(',');
   if (movementSig !== lastMovementSlotsSig) {
@@ -9685,7 +9685,7 @@ function updateHud(): void {
         className: `radial-ability-btn movement-slot-btn movement-slot-${mIdx}`,
         keyHint: mIdx === 0 ? 'SHF' : '5',
         slotDataAttr: ['data-movement-slot', String(mIdx)],
-        emptyTitle: `Movement Slot ${mIdx + 1} — Always available across bar swaps (Tap to Bind)`,
+        emptyTitle: `Movement Slot ${mIdx + 1} — Movement abilities only (Tap to Bind)`,
         emptyLabel: 'Move',
         onEmptyTap: () => {
           hapticTap(false);

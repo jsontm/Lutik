@@ -1050,20 +1050,12 @@ export function isAimableMovementSpell(spell: SpellDef | undefined | null): bool
 }
 
 /**
- * Returns true for dedicated mobility & quick-evasion abilities eligible for the
- * permanent right-side Movement Slots (never swapped when cycling Action Bars).
+ * Returns true strictly for movement abilities (Step, Roll, Arcane Blink)
+ * eligible for the dedicated right-side Movement Slots (never swapped on bar cycle).
  */
 export function isMovementSlotSpell(spell: SpellDef | undefined | null): boolean {
   if (!spell) return false;
-  return (
-    spell.kind === 'dodge_roll' ||
-    spell.kind === 'blink' ||
-    spell.kind === 'dash_buff' ||
-    spell.kind === 'block' ||
-    spell.id === 'ranger_wind_haste' ||
-    spell.id === 'warden_shadow_veil' ||
-    spell.id === 'wizard_mana_barrier'
-  );
+  return spell.kind === 'dodge_roll' || spell.kind === 'blink';
 }
 
 /** Minimum pull-to-aim distance ratio for movement abilities (32% = crisp micro-hop). */

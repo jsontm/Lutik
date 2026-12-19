@@ -370,9 +370,9 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         amulet: 'desert_nomad_amulet'
       },
       actionBars: [
-        ['knight_radiant_cleave', 'knight_aegis_strike', 'knight_mystic_taunt'],
-        ['knight_sanctuary_mend', 'knight_lance_flurry', 'knight_crushing_breaker'],
-        ['beginner_wild_swing', 'beginner_quick_patch', '']
+        ['knight_radiant_cleave', 'knight_aegis_strike', 'knight_shield_block'],
+        ['knight_sanctuary_mend', 'knight_mystic_taunt', 'knight_lance_flurry'],
+        ['knight_crushing_breaker', 'beginner_wild_swing', 'beginner_quick_patch']
       ]
     }),
     buildShowcaseHero({
@@ -456,9 +456,10 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         { templateId: 'bloodreaver_greataxe' }
       ],
       actionBars: [
-        ['knight_radiant_cleave', 'paladin_holy_smite', 'knight_aegis_strike'],
+        ['knight_radiant_cleave', 'paladin_holy_smite', 'knight_shield_block'],
         ['paladin_divine_aegis', 'paladin_aegis_consecration', 'knight_circle_of_protection'],
-        ['knight_war_cry', 'knight_mystic_taunt', 'knight_sanctuary_mend']
+        ['knight_aegis_strike', 'knight_war_cry', 'knight_mystic_taunt'],
+        ['knight_sanctuary_mend', 'beginner_wild_swing', '']
       ]
     }),
     buildShowcaseHero({
@@ -487,7 +488,8 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       actionBars: [
         ['berserker_crimson_rend', 'berserker_whirlwind', 'berserker_bloodlust'],
         ['knight_aegis_strike', 'knight_radiant_cleave', 'knight_war_cry'],
-        ['knight_mystic_taunt', 'knight_sanctuary_mend', 'knight_circle_of_protection']
+        ['knight_mystic_taunt', 'knight_shield_block', 'knight_sanctuary_mend'],
+        ['knight_circle_of_protection', 'beginner_wild_swing', '']
       ]
     }),
     buildShowcaseHero({
@@ -516,8 +518,8 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       ],
       actionBars: [
         ['sniper_deadeye_shot', 'ranger_volley', 'sniper_marked_barrage'],
-        ['sniper_eagle_eye', 'ranger_piercing_shot', 'ranger_natures_mend'],
-        ['ranger_wind_haste', 'beginner_quick_patch', '']
+        ['sniper_eagle_eye', 'ranger_shadowstep', 'ranger_piercing_shot'],
+        ['ranger_natures_mend', 'ranger_wind_haste', '']
       ]
     }),
     buildShowcaseHero({
