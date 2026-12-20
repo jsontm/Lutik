@@ -765,12 +765,13 @@ export function getFishingActionButtonLabel(toolStyle: FishingToolStyle = 'rod')
 
 export function getFishingIntroStatusText(
   phase: 'draw_rod' | 'bait' | 'cast_back' | 'cast_fwd' | 'wait',
-  toolStyle: FishingToolStyle = 'rod'
+  toolStyle: FishingToolStyle = 'rod',
+  fromBag = false
 ): string {
   if (toolStyle === 'net') {
     switch (phase) {
       case 'draw_rod':
-        return 'Pulling out cast net...';
+        return fromBag ? 'Taking net from bag...' : 'Pulling out cast net...';
       case 'bait':
         return 'Gathering net folds...';
       case 'cast_back':
@@ -784,7 +785,7 @@ export function getFishingIntroStatusText(
   if (toolStyle === 'fly_rod') {
     switch (phase) {
       case 'draw_rod':
-        return 'Pulling out fly rod...';
+        return fromBag ? 'Taking fly rod from bag...' : 'Pulling out fly rod...';
       case 'bait':
         return 'Tying dry fly...';
       case 'cast_back':
@@ -798,7 +799,7 @@ export function getFishingIntroStatusText(
   if (toolStyle === 'spear') {
     switch (phase) {
       case 'draw_rod':
-        return 'Drawing fishing spear...';
+        return fromBag ? 'Taking spear from bag...' : 'Drawing fishing spear...';
       case 'bait':
         return 'Aiming over the water...';
       case 'cast_back':
@@ -812,7 +813,7 @@ export function getFishingIntroStatusText(
   if (toolStyle === 'harpoon') {
     switch (phase) {
       case 'draw_rod':
-        return 'Pulling out harpoon...';
+        return fromBag ? 'Taking harpoon from bag...' : 'Pulling out harpoon...';
       case 'bait':
         return 'Coiling tether rope...';
       case 'cast_back':
@@ -825,7 +826,7 @@ export function getFishingIntroStatusText(
   }
   switch (phase) {
     case 'draw_rod':
-      return 'Drawing fishing rod...';
+      return fromBag ? 'Taking rod from bag...' : 'Drawing fishing rod...';
     case 'bait':
       return 'Hooking bait...';
     case 'cast_back':

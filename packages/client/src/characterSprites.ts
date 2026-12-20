@@ -6288,11 +6288,20 @@ export function getFullCharacterSprite(
   const isFishing = isFishingPose(pose);
   const isSkilling = isSkillingPose(pose);
   const isPropSkilling = isPropSkillingPose(pose);
+  const isHoldingFishingPoleInSlot = Boolean(
+    eq.weapon &&
+      (eq.weapon.includes('rod') ||
+        eq.weapon.includes('pole') ||
+        eq.weapon.includes('net') ||
+        eq.weapon.includes('spear') ||
+        eq.weapon.includes('harpoon'))
+  );
   const isBackGearSheathed =
     pose === 'sheath_reach' ||
     isPropSkilling ||
+    (isFishing && !isHoldingFishingPoleInSlot) ||
     (!isFishing && !isSkilling && weaponsSheathed && !pm.isAttackPose && pose !== 'block' && !effAiming);
-  const key = `v27|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v28|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 

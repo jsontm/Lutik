@@ -362,6 +362,7 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     for (const s of styles) {
       for (const ph of phases) {
         expect(getFishingIntroStatusText(ph, s).length, `${s}/${ph} text too long for slim pill`).toBeLessThanOrEqual(26);
+        expect(getFishingIntroStatusText(ph, s, true).length, `${s}/${ph} fromBag text too long for slim pill`).toBeLessThanOrEqual(26);
       }
     }
 
@@ -373,7 +374,7 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     expect(angler).toBeDefined();
     expect(angler?.slotIndex).toBe(11);
     expect(angler?.zoneId).toBe('mirrorlake');
-    expect(angler?.equipped?.weapon).toBe('riverwood_rod');
+    expect(angler?.equipped?.weapon).toBe('iron_runeblade');
   });
 
   it('matches every equipped fishing tool 1:1 to its canonical itemSprites.ts color palette', () => {

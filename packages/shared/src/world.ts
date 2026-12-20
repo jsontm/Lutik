@@ -150,12 +150,10 @@ import {
   COOKING_RECIPES,
   COOKING_STATION_TIERS,
   FISHING_SPOT_TIERS,
-  getBestFishingToolForStyle,
-  getBestToolInInventory,
+  getBestAvailableFishingToolForStyle,
+  getBestAvailableTool,
   getCookingBurnChance,
   getCookingStationTier,
-  getEquippedFishingToolForStyle,
-  getEquippedTool,
   getFishingToolStyle,
   getQuickConsumableSlots,
   getRequiredToolHintForStyle,
@@ -2107,6 +2105,8 @@ export class GameWorld {
     sp.state.skillAnimVariant = null;
     sp.state.skillActivityLabel = null;
     sp.state.skillActivityIcon = null;
+    sp.state.skillToolTemplateId = null;
+    sp.state.skillToolDrawUntil = undefined;
     if (notifyClient) {
       if (hadFishing) {
         sp.send({ type: 'fishing_end', reason: 'canceled' });
@@ -9806,52 +9806,19 @@ export class GameWorld {
       const requiredStyle = spotDef.requiredToolStyle;
       const toolHint = getRequiredToolHintForStyle(requiredStyle);
 
-      let pole = getEquippedFishingToolForStyle(sp.state, requiredStyle, fishingLvl);
+      // OSRS-style Bag Auto-Use: draw the best matching fishing tool straight from your bag (or equipped slot)
+      // WITHOUT unequipping your Sword / Bow / Staff!
+      const pole = getBestAvailableFishingToolForStyle(sp.state, requiredStyle, fishingLvl);
       if (!pole) {
-        const bagMatch = getBestFishingToolForStyle(sp.state.inventory, requiredStyle, fishingLvl);
-        const currentlyHoldingFishingTool = Boolean(getEquippedTool(sp.state, 'fishing_pole', fishingLvl));
-
-        if (bagMatch && currentlyHoldingFishingTool) {
-          // Seamlessly switch between fishing tools (e.g. Rod -> Net -> Fly -> Spear -> Harpoon) with zero menu friction!
-          const bagIdx = sp.state.inventory.findIndex((i) => i.id === bagMatch.item.id);
-          if (bagIdx !== -1) {
-            const prevWeapon = sp.state.equipment.weapon;
-            sp.state.inventory.splice(bagIdx, 1);
-            if (prevWeapon) {
-              sp.state.inventory.push(prevWeapon);
-            }
-            sp.state.equipment.weapon = bagMatch.item;
-            this.recomputeVitals(sp.state, nowMs);
-            sp.dirtySave = true;
-            pole = bagMatch;
-          }
-        }
-
-        if (!pole) {
-          const unlocked = hasQuestUnlock(sp.state, 'fishing_poles');
-          sp.send({
-            type: 'toast',
-            text: bagMatch
-              ? `Equip your ${bagMatch.item.name} in your Weapon slot to fish!`
-              : unlocked
-                ? `${spotDef.name} requires a ${toolHint.label} (Fishing Lv.${toolHint.minLevel}+)! Buy a ${toolHint.exampleTool} from Old Barnaby.`
-                : `You need a ${toolHint.label}! Speak to Old Barnaby at Mirrorlake Shores to start "Line & Lure".`,
-            tone: 'warning'
-          });
-          if (bagMatch) {
-            sp.send({
-              type: 'tool_swap_prompt',
-              nodeId: node.id,
-              nodeName: node.name,
-              skillLabel: 'Fishing',
-              actionLabel: 'Fish',
-              toolItemId: bagMatch.item.id,
-              toolTemplateId: bagMatch.item.templateId,
-              toolName: bagMatch.item.name
-            });
-          }
-          return;
-        }
+        const unlocked = hasQuestUnlock(sp.state, 'fishing_poles');
+        sp.send({
+          type: 'toast',
+          text: unlocked
+            ? `${spotDef.name} requires a ${toolHint.label} (Fishing Lv.${toolHint.minLevel}+) in your bag! Buy a ${toolHint.exampleTool} from Old Barnaby.`
+            : `Carry a ${toolHint.label} in your bag to fish here! Speak to Old Barnaby at Mirrorlake Shores to start "Line & Lure".`,
+          tone: 'warning'
+        });
+        return;
       }
 
       const toolStyle = pole.style;
@@ -9886,6 +9853,8 @@ export class GameWorld {
       sp.state.skillNodeId = node.id;
       sp.state.skillTargetX = node.x;
       sp.state.skillTargetY = node.y;
+      sp.state.skillToolTemplateId = pole.item.templateId;
+      sp.state.skillToolDrawUntil = pole.fromBag ? nowMs + 520 : undefined;
 
       sp.send({
         type: 'fishing_start',
@@ -9903,7 +9872,8 @@ export class GameWorld {
           toolStyle,
           toolTemplateId: pole.item.templateId,
           toolName: pole.item.name,
-          toolMatched
+          toolMatched,
+          fromBag: pole.fromBag
         }
       });
       return;
@@ -9924,56 +9894,30 @@ export class GameWorld {
         sp.send({ type: 'toast', text: `${node.name} is regrowing (${secs}s)...`, tone: 'info' });
         return;
       }
-      let axe = getEquippedTool(sp.state, 'axe', wcLvl);
+      // OSRS-style Bag Auto-Use: draw best qualifying Axe straight from your bag (or equipped slot)
+      // while leaving your combat weapon equipped!
+      const axe = getBestAvailableTool(sp.state, 'axe', wcLvl);
       if (!axe) {
-        const bagAxe = getBestToolInInventory(sp.state.inventory, 'axe', wcLvl);
-        if (bagAxe && sp.state.equipment.weapon?.kind === 'tool') {
-          const bagIdx = sp.state.inventory.findIndex((i) => i.id === bagAxe.item.id);
-          if (bagIdx !== -1) {
-            const prevWeapon = sp.state.equipment.weapon;
-            sp.state.inventory.splice(bagIdx, 1);
-            if (prevWeapon) sp.state.inventory.push(prevWeapon);
-            sp.state.equipment.weapon = bagAxe.item;
-            this.recomputeVitals(sp.state, nowMs);
-            sp.dirtySave = true;
-            axe = bagAxe;
-          }
-        }
-        if (!axe) {
-          const unlocked = hasQuestUnlock(sp.state, 'woodcutting_axes');
-          sp.send({
-            type: 'toast',
-            text: bagAxe
-              ? `Equip your ${bagAxe.item.name} in your Weapon slot to chop trees!`
-              : unlocked
-                ? 'You must equip a Woodcutting Axe to chop trees! Buy an Iron Hatchet from Forester Rowan or Bram (30g).'
-                : 'You need an equipped Woodcutting Axe! Speak to Forester Rowan in Whisperwood Grove to start "The Woodsman\'s Edge".',
-            tone: 'warning'
-          });
-          if (bagAxe) {
-            sp.send({
-              type: 'tool_swap_prompt',
-              nodeId: node.id,
-              nodeName: node.name,
-              skillLabel: 'Woodcutting',
-              actionLabel: 'Chop',
-              toolItemId: bagAxe.item.id,
-              toolTemplateId: bagAxe.item.templateId,
-              toolName: bagAxe.item.name
-            });
-          }
-          return;
-        }
+        const unlocked = hasQuestUnlock(sp.state, 'woodcutting_axes');
+        sp.send({
+          type: 'toast',
+          text: unlocked
+            ? 'Carry a Woodcutting Axe in your bag to chop trees! Buy an Iron Hatchet from Forester Rowan or Bram (30g).'
+            : 'Carry a Woodcutting Axe in your bag! Speak to Forester Rowan in Whisperwood Grove to start "The Woodsman\'s Edge".',
+          tone: 'warning'
+        });
+        return;
       }
       const treeDef = WOODCUTTING_TREE_TIERS[node.tierId] ?? WOODCUTTING_TREE_TIERS.oak_tree;
       const speedMult = Math.max(0.45, 1 - (axe.tier - 1) * 0.22 - Math.min(0.25, (wcLvl - 1) * 0.025));
       const chopIntervalMs = Math.max(520, Math.round(treeDef.baseChopMs * speedMult));
+      const toolDrawMs = axe.fromBag ? 560 : 0;
 
       sp.woodcutSession = {
         nodeId: node.id,
         mode: 'woodcutting',
         toolTemplateId: axe.item.templateId,
-        nextChopAt: nowMs + 420,
+        nextChopAt: nowMs + (toolDrawMs > 0 ? toolDrawMs + 220 : 420),
         chopIntervalMs,
         axeTier: axe.tier,
         reqLevel: node.reqLevel,
@@ -9989,6 +9933,8 @@ export class GameWorld {
       sp.state.skillAnimUntil = undefined;
       sp.state.skillActivityLabel = null;
       sp.state.skillActivityIcon = null;
+      sp.state.skillToolTemplateId = axe.item.templateId;
+      sp.state.skillToolDrawUntil = toolDrawMs > 0 ? nowMs + toolDrawMs : undefined;
 
       sp.send({
         type: 'woodcut_state',
@@ -9998,6 +9944,9 @@ export class GameWorld {
           treeName: treeDef.name,
           logTemplateId: treeDef.logTemplateId,
           toolTemplateId: axe.item.templateId,
+          toolName: axe.item.name,
+          fromBag: axe.fromBag,
+          toolDrawMs,
           hp: node.hp,
           maxHp: node.maxHp,
           axeTier: axe.tier,
@@ -10023,56 +9972,30 @@ export class GameWorld {
         sp.send({ type: 'toast', text: `${node.name} is replenishing (${secs}s)...`, tone: 'info' });
         return;
       }
-      let pick = getEquippedTool(sp.state, 'pickaxe', miningLvl);
+      // OSRS-style Bag Auto-Use: draw best qualifying Pickaxe straight from your bag (or equipped slot)
+      // while leaving your combat weapon equipped!
+      const pick = getBestAvailableTool(sp.state, 'pickaxe', miningLvl);
       if (!pick) {
-        const bagPick = getBestToolInInventory(sp.state.inventory, 'pickaxe', miningLvl);
-        if (bagPick && sp.state.equipment.weapon?.kind === 'tool') {
-          const bagIdx = sp.state.inventory.findIndex((i) => i.id === bagPick.item.id);
-          if (bagIdx !== -1) {
-            const prevWeapon = sp.state.equipment.weapon;
-            sp.state.inventory.splice(bagIdx, 1);
-            if (prevWeapon) sp.state.inventory.push(prevWeapon);
-            sp.state.equipment.weapon = bagPick.item;
-            this.recomputeVitals(sp.state, nowMs);
-            sp.dirtySave = true;
-            pick = bagPick;
-          }
-        }
-        if (!pick) {
-          const unlocked = hasQuestUnlock(sp.state, 'mining_picks');
-          sp.send({
-            type: 'toast',
-            text: bagPick
-              ? `Equip your ${bagPick.item.name} in your Weapon slot to mine ore!`
-              : unlocked
-                ? 'You must equip a Pickaxe to mine ore! Buy a Bronze Pickaxe from Master Miner Torin or Bram (30g).'
-                : 'You need an equipped Pickaxe! Speak to Master Miner Torin in Ironpeak Quarry to start "Pick & Spark".',
-            tone: 'warning'
-          });
-          if (bagPick) {
-            sp.send({
-              type: 'tool_swap_prompt',
-              nodeId: node.id,
-              nodeName: node.name,
-              skillLabel: 'Mining',
-              actionLabel: 'Mine',
-              toolItemId: bagPick.item.id,
-              toolTemplateId: bagPick.item.templateId,
-              toolName: bagPick.item.name
-            });
-          }
-          return;
-        }
+        const unlocked = hasQuestUnlock(sp.state, 'mining_picks');
+        sp.send({
+          type: 'toast',
+          text: unlocked
+            ? 'Carry a Pickaxe in your bag to mine ore! Buy a Bronze Pickaxe from Master Miner Torin or Bram (30g).'
+            : 'Carry a Pickaxe in your bag! Speak to Master Miner Torin in Ironpeak Quarry to start "Pick & Spark".',
+          tone: 'warning'
+        });
+        return;
       }
       const oreDef = MINING_ORE_TIERS[node.tierId] ?? MINING_ORE_TIERS.copper_vein;
       const speedMult = Math.max(0.45, 1 - (pick.tier - 1) * 0.2 - Math.min(0.25, (miningLvl - 1) * 0.025));
       const mineIntervalMs = Math.max(520, Math.round(oreDef.baseMineMs * speedMult));
+      const toolDrawMs = pick.fromBag ? 560 : 0;
 
       sp.woodcutSession = {
         nodeId: node.id,
         mode: 'mining',
         toolTemplateId: pick.item.templateId,
-        nextChopAt: nowMs + 420,
+        nextChopAt: nowMs + (toolDrawMs > 0 ? toolDrawMs + 220 : 420),
         chopIntervalMs: mineIntervalMs,
         axeTier: pick.tier,
         reqLevel: node.reqLevel,
@@ -10088,6 +10011,8 @@ export class GameWorld {
       sp.state.skillAnimUntil = undefined;
       sp.state.skillActivityLabel = null;
       sp.state.skillActivityIcon = null;
+      sp.state.skillToolTemplateId = pick.item.templateId;
+      sp.state.skillToolDrawUntil = toolDrawMs > 0 ? nowMs + toolDrawMs : undefined;
 
       sp.send({
         type: 'woodcut_state',
@@ -10097,6 +10022,9 @@ export class GameWorld {
           treeName: oreDef.name,
           logTemplateId: oreDef.oreTemplateId,
           toolTemplateId: pick.item.templateId,
+          toolName: pick.item.name,
+          fromBag: pick.fromBag,
+          toolDrawMs,
           hp: node.hp,
           maxHp: node.maxHp,
           axeTier: pick.tier,
@@ -15647,6 +15575,8 @@ export class GameWorld {
       sp.state.skillAnimVariant = null;
       sp.state.skillActivityLabel = null;
       sp.state.skillActivityIcon = null;
+      sp.state.skillToolTemplateId = null;
+      sp.state.skillToolDrawUntil = undefined;
     }
 
     // Basic Attack System:
@@ -18228,6 +18158,8 @@ export class GameWorld {
         skillAnimUntil: sp.state.skillAnimUntil,
         skillAnimVariant: sp.state.skillAnimVariant ?? null,
         skillActivityIcon: sp.state.skillActivityIcon ?? null,
+        skillToolTemplateId: sp.state.skillToolTemplateId ?? null,
+        skillToolDrawUntil: sp.state.skillToolDrawUntil,
         combatFeelMode: sp.state.combatFeel?.mode,
         combatAction:
           sp.state.combatAction && nowMs < sp.state.combatAction.endsAt ? sp.state.combatAction : null

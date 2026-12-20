@@ -68,6 +68,7 @@ export class SkillingMiniGameController {
   private woodcut: WoodcuttingSessionInfo | null = null;
   private stationCraftActive = false;
   private lastFishingNodeId: string | null = null;
+  private woodcutDrawTimer: ReturnType<typeof setTimeout> | null = null;
   private rafId: number | null = null;
   private lastFrameMs = 0;
   private onFishingVisualChange: ((snapshot: FishingVisualSnapshot | null) => void) | null = null;
@@ -231,7 +232,7 @@ export class SkillingMiniGameController {
       this.fishPillTool.textContent = getFishingToolStyleLabel(toolStyle);
     }
     this.setPillText(
-      getFishingIntroStatusText(repeatCast ? 'bait' : 'draw_rod', toolStyle),
+      getFishingIntroStatusText(repeatCast ? 'bait' : 'draw_rod', toolStyle, Boolean(session.fromBag)),
       'waiting'
     );
     this.updatePillBag(this.fishing.bagUsed, this.fishing.bagMax);
@@ -322,12 +323,17 @@ export class SkillingMiniGameController {
   }
 
   setWoodcutState(session: WoodcuttingSessionInfo | null): void {
+    if (this.woodcutDrawTimer) {
+      clearTimeout(this.woodcutDrawTimer);
+      this.woodcutDrawTimer = null;
+    }
     if (!session) {
       this.woodcut = null;
       if (!this.stationCraftActive && this.wcRoot) this.wcRoot.hidden = true;
       this.stopLoopIfIdle();
       return;
     }
+    const isFreshNode = !this.woodcut || this.woodcut.nodeId !== session.nodeId;
     this.stationCraftActive = false;
     this.hideFishing();
     this.woodcut = session;
@@ -350,20 +356,35 @@ export class SkillingMiniGameController {
             ? 'Runecraft'
             : 'Axe';
     }
+    const baseTitle = isMining
+      ? `Mining ${session.treeName}`
+      : isHerblore
+        ? `Foraging ${session.treeName}`
+        : isRunecrafting
+          ? `Siphoning ${session.treeName}`
+          : `Chopping ${session.treeName}`;
+    const drawBeatMs = isFreshNode && session.fromBag && (session.toolDrawMs ?? 0) > 0 ? session.toolDrawMs! : 0;
     if (this.wcTitle) {
-      const baseTitle = isMining
-        ? `Mining ${session.treeName}`
-        : isHerblore
-          ? `Foraging ${session.treeName}`
-          : isRunecrafting
-            ? `Siphoning ${session.treeName}`
-            : `Chopping ${session.treeName}`;
       const showActionHint =
         (session.lastHitOutcome === 'glance' || session.lastHitOutcome === 'heavy') &&
         Boolean(session.lastActionText);
-      this.wcTitle.textContent = showActionHint ? session.lastActionText! : baseTitle;
-      this.wcTitle.classList.toggle('is-glance', session.lastHitOutcome === 'glance');
-      this.wcTitle.classList.toggle('is-heavy', session.lastHitOutcome === 'heavy');
+      if (drawBeatMs > 0) {
+        const shortTool = session.toolName ?? (isMining ? 'Pickaxe' : 'Axe');
+        this.wcTitle.textContent = `Taking ${shortTool} from bag...`;
+        this.wcTitle.classList.remove('is-glance', 'is-heavy');
+        audio.playRodDraw();
+        const capturedNodeId = session.nodeId;
+        this.woodcutDrawTimer = setTimeout(() => {
+          this.woodcutDrawTimer = null;
+          if (this.woodcut && this.woodcut.nodeId === capturedNodeId && this.wcTitle) {
+            this.wcTitle.textContent = baseTitle;
+          }
+        }, drawBeatMs);
+      } else {
+        this.wcTitle.textContent = showActionHint ? session.lastActionText! : baseTitle;
+        this.wcTitle.classList.toggle('is-glance', session.lastHitOutcome === 'glance');
+        this.wcTitle.classList.toggle('is-heavy', session.lastHitOutcome === 'heavy');
+      }
     }
     if (this.wcHpText) {
       this.wcHpText.textContent = `${session.hp}/${session.maxHp}`;
@@ -582,7 +603,7 @@ export class SkillingMiniGameController {
           );
           if (intro.phase !== f.lastIntroStage) {
             f.lastIntroStage = intro.phase;
-            this.setPillText(getFishingIntroStatusText(intro.phase, f.toolStyle), 'waiting');
+            this.setPillText(getFishingIntroStatusText(intro.phase, f.toolStyle, Boolean(f.session.fromBag)), 'waiting');
             if (intro.phase === 'bait') {
               audio.playBaitHook();
             } else if (intro.phase === 'cast_back' && f.toolStyle === 'fly_rod') {

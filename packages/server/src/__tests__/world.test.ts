@@ -6294,7 +6294,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(skel.threatTable.size).toBe(0);
   });
 
-  it('sends tool_swap_prompt when tapping a skilling node with a tool in Bag and equips+starts via equip_tool_and_interact', async () => {
+  it('auto-uses skilling tools directly from Bag on interact_node without unequipping your combat weapon', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.35);
     const msgs: ServerMessage[] = [];
@@ -6310,22 +6310,15 @@ describe('Lutik MMORPG Core Systems', () => {
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_valenhold_pond' }, 1000);
 
-    const prompt = msgs.find((m): m is Extract<ServerMessage, { type: 'tool_swap_prompt' }> => m.type === 'tool_swap_prompt');
-    expect(prompt).toBeTruthy();
-    expect(prompt!.toolItemId).toBe('bag_pole_1');
-    expect(prompt!.nodeId).toBe('fish_valenhold_pond');
-    expect(prompt!.skillLabel).toBe('Fishing');
-
-    // 1-tap equip_tool_and_interact equips the pole, moves combat weapon into Bag, and starts fishing immediately!
-    msgs.length = 0;
-    world.handleMessage(
-      hero.id,
-      { type: 'equip_tool_and_interact', toolItemId: 'bag_pole_1', nodeId: 'fish_valenhold_pond' },
-      1200
-    );
-    expect(hero.equipment.weapon?.id).toBe('bag_pole_1');
-    expect(hero.inventory.some((i) => i.id === origWeaponId)).toBe(true);
-    expect(msgs.some((m) => m.type === 'fishing_start')).toBe(true);
+    // Starts fishing immediately using the bag pole with a brief satchel draw beat, while keeping combat weapon equipped!
+    const fishMsg = msgs.find((m): m is Extract<ServerMessage, { type: 'fishing_start' }> => m.type === 'fishing_start');
+    expect(fishMsg).toBeTruthy();
+    expect(fishMsg!.session.toolTemplateId).toBe('wooden_fishing_pole');
+    expect(fishMsg!.session.fromBag).toBe(true);
+    expect(hero.equipment.weapon?.id).toBe(origWeaponId);
+    expect(hero.skillToolTemplateId).toBe('wooden_fishing_pole');
+    expect(hero.skillToolDrawUntil).toBeGreaterThan(1000);
+    expect(msgs.some((m) => m.type === 'tool_swap_prompt')).toBe(false);
   });
 
   it('houses Class Masters inside Arcane Tower, Knight Fortress & Archery Tower with class-matched Lv.10 & Lv.30 Job Trial Quests', async () => {

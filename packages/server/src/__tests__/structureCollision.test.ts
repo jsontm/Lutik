@@ -199,7 +199,7 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     expect(hero.skillActivityLabel).toContain('Attuning');
     expect(hero.skillActivityIcon).toBe('waystone_rune');
 
-    // Fast-travel to Whisperwood Grove and chop an Oak Tree -> auto-swaps from riverwood_rod to iron_hatchet!
+    // Fast-travel to Whisperwood Grove and chop an Oak Tree -> auto-uses iron_hatchet straight from bag without overwriting Weapon slot!
     const ww = getZoneBlueprintById('whisperwood')!.map;
     const oak = (ww.resourceNodes ?? []).find((n) => n.kind === 'tree')!;
     world.handleMessage(hero.id, { type: 'fast_travel', targetZoneId: 'whisperwood' }, 4000);
@@ -208,11 +208,14 @@ describe('Foot-Anchored Structure Collision Boxes (Trees, Fountains, Cottages & 
     hero.y = oak.y;
     messages.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: oak.id }, 4500);
-    expect(hero.equipment.weapon?.templateId).toBe('iron_hatchet');
+    expect(hero.equipment.weapon?.templateId).toBe('riverwood_rod');
+    expect(hero.skillToolTemplateId).toBe('iron_hatchet');
+    expect(hero.skillToolDrawUntil).toBeGreaterThan(4500);
     expect(hero.activeSkill).toBe('woodcutting');
     expect(hero.skillAnimVariant).toBe('chop');
     const wcMsg = messages.find((m) => m.type === 'woodcut_state');
     expect(wcMsg && wcMsg.type === 'woodcut_state' && wcMsg.session?.toolTemplateId).toBe('iron_hatchet');
+    expect(wcMsg && wcMsg.type === 'woodcut_state' && wcMsg.session?.fromBag).toBe(true);
   });
 
   it('varies gathering strike outcomes (glancing 0-dmg blows, solid hits, 2x breakthroughs), swing tempo, and node toughness organically', async () => {

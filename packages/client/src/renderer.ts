@@ -6890,6 +6890,9 @@ export class WorldRenderer {
           ? resolveCombatActionVisual(activeCombatAction, actionNow, normActDirX, normActDirY)
           : null;
 
+      const isDrawingBagTool =
+        isToolSwingSkill && typeof p.skillToolDrawUntil === 'number' && serverNow < p.skillToolDrawUntil;
+
       const walkPoses: CharacterPose[] = ['strideL', 'passL', 'strideR', 'passR'];
       let pose: CharacterPose = 'idle';
       if (activeMount) {
@@ -6930,7 +6933,12 @@ export class WorldRenderer {
             break;
         }
       } else if (isRemoteFishing) {
-        pose = 'fish_wait';
+        pose =
+          typeof p.skillToolDrawUntil === 'number' && serverNow < p.skillToolDrawUntil
+            ? 'fish_draw_rod'
+            : 'fish_wait';
+      } else if (isDrawingBagTool) {
+        pose = 'fish_draw_rod';
       } else if (activeNonFishSkill === 'woodcutting') {
         pose = isAttackAnim ? 'skill_chop_hit' : 'skill_chop_windup';
       } else if (activeNonFishSkill === 'mining') {
@@ -6986,15 +6994,21 @@ export class WorldRenderer {
       const equippedLook = isSelf ? equipmentMapToAppearance(this.self.equipment) : p.equipped;
       const cosmeticLook = isSelf ? (this.self.cosmetics ?? p.cosmetics) : p.cosmetics;
 
-      // Show the hero's actual equipped or backpack Axe / Pickaxe during Woodcutting / Mining swings!
+      // Show the hero's exact active Axe / Pickaxe (whether equipped or pulled straight from bag!) during swings
       let renderEquippedLook = equippedLook;
-      if (isToolSwingSkill) {
+      if (isToolSwingSkill && !isDrawingBagTool) {
         const wantPick = activeNonFishSkill === 'mining';
+        const activeSkillToolId = p.skillToolTemplateId ?? undefined;
         const curWep = equippedLook?.weapon ?? '';
         const hasMatchingTool = wantPick
           ? curWep.includes('pickaxe')
           : curWep.includes('axe') || curWep.includes('hatchet');
-        if (!hasMatchingTool) {
+        if (activeSkillToolId) {
+          renderEquippedLook = {
+            ...(equippedLook ?? {}),
+            weapon: activeSkillToolId
+          };
+        } else if (!hasMatchingTool) {
           let bestBagTool: string | undefined;
           if (isSelf && this.self) {
             let bestTier = -1;
@@ -8492,7 +8506,7 @@ export class WorldRenderer {
             const bagPt = mapBodyPt(anchor.bagX, anchor.bagY);
             const dirSign = facingLeft ? -1 : 1;
 
-            const rodId = fv?.toolTemplateId ?? equippedLook?.weapon ?? '';
+            const rodId = fv?.toolTemplateId ?? p.skillToolTemplateId ?? equippedLook?.weapon ?? '';
             const toolStyle = fv?.toolStyle ?? getFishingToolStyle(rodId);
             const fishProf = fv?.fishProfile ?? getFishSpeciesProfile(fv?.fishTemplateId);
             const rodPal = getFishingToolPalette(rodId);

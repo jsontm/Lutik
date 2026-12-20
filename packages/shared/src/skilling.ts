@@ -1630,6 +1630,46 @@ export function getBestFishingToolForStyle(
   return best;
 }
 
+/**
+ * Resolves the highest-tier qualifying gathering tool from EITHER the player's equipped weapon slot
+ * OR their inventory bag — letting heroes keep their combat weapon equipped while skilling!
+ */
+export function getBestAvailableTool(
+  player: Pick<PlayerState, 'equipment' | 'inventory'>,
+  toolKind: ToolKind,
+  skillLevel: number
+): { item: ItemInstance; tier: number; fromBag: boolean } | null {
+  const eq = getEquippedTool(player, toolKind, skillLevel);
+  const bag = getBestToolInInventory(player.inventory, toolKind, skillLevel);
+  if (eq && (!bag || eq.tier >= bag.tier)) {
+    return { item: eq.item, tier: eq.tier, fromBag: false };
+  }
+  if (bag) {
+    return { item: bag.item, tier: bag.tier, fromBag: true };
+  }
+  return null;
+}
+
+/**
+ * Resolves the highest-tier matching-style fishing tool (Net, Rod, Fly Rod, Spear, or Harpoon)
+ * from EITHER the equipped weapon slot OR the player's inventory bag!
+ */
+export function getBestAvailableFishingToolForStyle(
+  player: Pick<PlayerState, 'equipment' | 'inventory'>,
+  requiredStyle: FishingToolStyle,
+  fishingLevel: number
+): { item: ItemInstance; tier: number; style: FishingToolStyle; fromBag: boolean } | null {
+  const eq = getEquippedFishingToolForStyle(player, requiredStyle, fishingLevel);
+  const bag = getBestFishingToolForStyle(player.inventory, requiredStyle, fishingLevel);
+  if (eq && (!bag || eq.tier >= bag.tier)) {
+    return { item: eq.item, tier: eq.tier, style: eq.style, fromBag: false };
+  }
+  if (bag) {
+    return { item: bag.item, tier: bag.tier, style: bag.style, fromBag: true };
+  }
+  return null;
+}
+
 export function getRequiredToolHintForStyle(style: FishingToolStyle): {
   label: string;
   exampleTool: string;

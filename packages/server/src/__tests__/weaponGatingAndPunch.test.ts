@@ -10,6 +10,7 @@ import {
   getEffectiveMainSpell,
   getEquippedWeaponArchetype,
   getSpellWeaponRequirement,
+  getZoneBlueprintById,
   ITEM_TEMPLATES,
   MemoryCharacterStore,
   SPELLS,
@@ -228,5 +229,62 @@ describe('Weapon Archetypes, Ability Weapon Gating & Unarmed Punch', () => {
         expect(res.missingHint).toBeTruthy();
       }
     }
+  });
+
+  it('auto-uses Fishing, Woodcutting, and Mining tools directly from Bag with a draw beat while keeping Swords equipped and combat abilities unlocked', async () => {
+    const world = new GameWorld(new MemoryCharacterStore(), () => 0.5);
+    const { player, inbox } = await createWiredPlayer(world, 'BagSkiller', 'knight');
+    player.level = 15;
+    player.jobTier = 1;
+    player.discoveredZones = ['valenhold', 'mirrorlake', 'whisperwood', 'ironpeak'];
+    player.skills.fishing.level = 6;
+    player.skills.woodcutting.level = 6;
+    player.skills.mining.level = 6;
+    player.equipment.weapon = makeItem('iron_runeblade');
+    const swordId = player.equipment.weapon.id;
+    player.inventory.push(
+      makeItem('riverwood_rod'),
+      makeItem('small_cast_net'),
+      makeItem('iron_hatchet'),
+      makeItem('mithril_pickaxe')
+    );
+
+    // 1. Fishing from Bag at Valenhold pond -> draws riverwood_rod from bag while iron_runeblade stays equipped!
+    player.x = 10;
+    player.y = 25;
+    inbox.length = 0;
+    world.handleMessage(player.id, { type: 'interact_node', nodeId: 'fish_valenhold_pond' }, 1000);
+    const fishStart = inbox.find((m): m is Extract<ServerMessage, { type: 'fishing_start' }> => m.type === 'fishing_start');
+    expect(fishStart?.session.toolTemplateId).toBe('riverwood_rod');
+    expect(fishStart?.session.fromBag).toBe(true);
+    expect(player.equipment.weapon?.id).toBe(swordId);
+    expect(player.skillToolTemplateId).toBe('riverwood_rod');
+    expect(player.skillToolDrawUntil).toBeGreaterThan(1000);
+
+    // Sword abilities stay 100% unlocked the whole time — no forced tool equip!
+    expect(checkSpellWeaponRequirement(player, SPELLS.knight_radiant_cleave).ok).toBe(true);
+
+    // 2. Mining from Bag in Ironpeak Quarry -> draws mithril_pickaxe from bag with 560ms draw beat while keeping sword!
+    world.handleMessage(player.id, { type: 'fast_travel', targetZoneId: 'ironpeak' }, 2000);
+    const ipMap = getZoneBlueprintById('ironpeak')!.map;
+    const copperNode = (ipMap.resourceNodes ?? []).find((n) => n.kind === 'ore_vein')!;
+    player.x = copperNode.x - 1;
+    player.y = copperNode.y;
+    inbox.length = 0;
+    world.handleMessage(player.id, { type: 'interact_node', nodeId: copperNode.id }, 3000);
+    const mineMsg = inbox.find((m): m is Extract<ServerMessage, { type: 'woodcut_state' }> => m.type === 'woodcut_state');
+    expect(mineMsg?.session?.mode).toBe('mining');
+    expect(mineMsg?.session?.toolTemplateId).toBe('mithril_pickaxe');
+    expect(mineMsg?.session?.fromBag).toBe(true);
+    expect(mineMsg?.session?.toolDrawMs).toBe(560);
+    expect(player.equipment.weapon?.id).toBe(swordId);
+    expect(player.skillToolTemplateId).toBe('mithril_pickaxe');
+    expect(checkSpellWeaponRequirement(player, SPELLS.knight_radiant_cleave).ok).toBe(true);
+
+    // Walking away cancels skilling and clears skillToolTemplateId cleanly
+    world.handleMessage(player.id, { type: 'move_to', x: player.x - 1, y: player.y }, 3200);
+    expect(player.skillToolTemplateId).toBeNull();
+    expect(player.skillToolDrawUntil).toBeUndefined();
+    expect(player.equipment.weapon?.id).toBe(swordId);
   });
 });

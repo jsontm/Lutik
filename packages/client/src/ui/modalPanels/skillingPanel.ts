@@ -727,8 +727,8 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         subtitle: eqPole
           ? `Equipped: ${eqPole.item.name} (T${eqPole.tier}) ✓`
           : bagPole
-            ? `In Bag: ${bagPole.item.name} — Equip in Weapon slot to fish!`
-            : 'No Fishing Pole — Equip one to fish',
+            ? `In Bag: ${bagPole.item.name} (T${bagPole.tier}) ✓ Auto-used`
+            : 'No Fishing Tool — Carry one in your bag to fish',
         unlockNote: Object.values(FISHING_SPOT_TIERS)
           .map((s) => `${s.name} (Lv.${s.reqLevel})`)
           .join(' • ')
@@ -742,8 +742,8 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         subtitle: eqAxe
           ? `Equipped: ${eqAxe.item.name} (T${eqAxe.tier}) ✓`
           : bagAxe
-            ? `In Bag: ${bagAxe.item.name} — Equip in Weapon slot to chop!`
-            : 'No Axe — Equip one to chop timber',
+            ? `In Bag: ${bagAxe.item.name} (T${bagAxe.tier}) ✓ Auto-used`
+            : 'No Axe — Carry one in your bag to chop timber',
         unlockNote: Object.values(WOODCUTTING_TREE_TIERS)
           .map((t) => `${t.name} (Lv.${t.reqLevel})`)
           .join(' • ')
@@ -766,8 +766,8 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         subtitle: eqPick
           ? `Equipped: ${eqPick.item.name} (T${eqPick.tier}) ✓`
           : bagPick
-            ? `In Bag: ${bagPick.item.name} — Equip in Weapon slot to mine!`
-            : 'No Pickaxe — Equip one to mine in Ironpeak Quarry',
+            ? `In Bag: ${bagPick.item.name} (T${bagPick.tier}) ✓ Auto-used`
+            : 'No Pickaxe — Carry one in your bag to mine in Ironpeak Quarry',
         unlockNote: Object.values(MINING_ORE_TIERS)
           .map((o) => `${o.name} (Lv.${o.reqLevel})`)
           .join(' • ')

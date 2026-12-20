@@ -735,6 +735,10 @@ export interface PlayerState {
   skillActivityLabel?: string | null;
   /** Item template icon shown on the slim bottom crafting pill */
   skillActivityIcon?: string | null;
+  /** Active skilling tool template visually drawn from bag (or equipped) while gathering — leaves combat weapon equipped! */
+  skillToolTemplateId?: string | null;
+  /** Timestamp until which the hero visibly pulls their gathering tool out of their bag before the first swing/cast */
+  skillToolDrawUntil?: number;
   /** Per-player Combat Feel mode & tuning preferences (Classic vs. Weighty Slice 1) */
   combatFeel?: CombatFeelTuning;
   /** Currently active choreographed combat action (drives synced movement lock & multi-frame animations) */
@@ -932,6 +936,8 @@ export interface PublicPlayer {
   skillAnimUntil?: number;
   skillAnimVariant?: SkillAnimVariant | null;
   skillActivityIcon?: string | null;
+  skillToolTemplateId?: string | null;
+  skillToolDrawUntil?: number;
   combatFeelMode?: CombatFeelMode;
   combatAction?: ActiveCombatAction | null;
 }
@@ -1087,6 +1093,8 @@ export interface FishingSessionInfo {
   toolTemplateId?: string;
   toolName?: string;
   toolMatched?: boolean;
+  /** True when the fishing tool was auto-drawn straight from the hero's inventory bag (leaving combat weapon equipped!) */
+  fromBag?: boolean;
 }
 
 export interface WoodcuttingSessionInfo {
@@ -1095,6 +1103,11 @@ export interface WoodcuttingSessionInfo {
   treeName: string;
   logTemplateId: string;
   toolTemplateId?: string;
+  toolName?: string;
+  /** True when the axe/pickaxe was auto-drawn straight from the hero's inventory bag (leaving combat weapon equipped!) */
+  fromBag?: boolean;
+  /** Duration in ms of the initial "taking tool from bag" draw animation before the first strike */
+  toolDrawMs?: number;
   hp: number;
   maxHp: number;
   axeTier: number;

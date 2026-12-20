@@ -33,7 +33,7 @@ import type { ActiveAccountSession } from './accountClient';
 import type { LocalNetworkTransport } from './network';
 
 const PLAYTEST_ACCOUNT_ID = 'playtest_slice1_account';
-const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v11';
+const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v12';
 const PLAYTEST_MAX_CHARACTER_SLOTS = 15;
 export const PLAYTEST_CHAR_XP_MULT = 10;
 export const PLAYTEST_SKILL_XP_MULT = 4;
@@ -602,12 +602,13 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       y: 8,
       dir: 'left',
       equipment: {
-        weapon: 'riverwood_rod',
+        weapon: 'iron_runeblade',
         armor: 'squire_hauberk',
         boots: 'strider_boots',
         cape: 'angler_cape'
       },
       extraInventory: [
+        { templateId: 'riverwood_rod' },
         { templateId: 'small_cast_net' },
         { templateId: 'willow_fly_rod' },
         { templateId: 'barbed_fishing_spear' },
@@ -615,7 +616,6 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         { templateId: 'starlight_rod' },
         { templateId: 'iron_hatchet' },
         { templateId: 'bronze_pickaxe' },
-        { templateId: 'iron_runeblade' },
         { templateId: 'raw_perch', quantity: 2 },
         { templateId: 'raw_trout', quantity: 1 },
         { templateId: 'raw_bass', quantity: 1 },
@@ -662,14 +662,14 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       y: 11,
       dir: 'right',
       equipment: {
-        weapon: 'mithril_pickaxe',
+        weapon: 'iron_runeblade',
         armor: 'squire_hauberk',
         boots: 'strider_boots',
         cape: 'ironpeak_diary_cape'
       },
       extraInventory: [
+        { templateId: 'mithril_pickaxe' },
         { templateId: 'bronze_pickaxe' },
-        { templateId: 'iron_runeblade' },
         { templateId: 'copper_ore', quantity: 8 },
         { templateId: 'iron_ore', quantity: 8 },
         { templateId: 'mithril_ore', quantity: 6 },
