@@ -13446,31 +13446,47 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 9px;
+  padding: 4px 10px;
   border-radius: 999px;
   font-size: 0.7rem;
   font-weight: 700;
-  background: rgba(24, 20, 16, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  color: var(--ink-muted);
+  background: rgba(18, 15, 12, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: rgba(214, 203, 181, 0.65);
   cursor: pointer;
-  transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
 }
 
-.skill-guide-cat-btn:hover {
-  color: var(--ink-ivory);
-  border-color: rgba(201, 157, 75, 0.65);
+.skill-guide-cat-btn:focus {
+  outline: none;
+}
+
+.skill-guide-cat-btn:focus-visible {
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.7);
+}
+
+@media (hover: hover) {
+  .skill-guide-cat-btn:not(.active):hover {
+    color: var(--ink-ivory);
+    border-color: rgba(201, 157, 75, 0.45);
+  }
 }
 
 .skill-guide-cat-btn.active {
-  background: rgba(66, 50, 24, 0.65);
   font-weight: 800;
+  color: #ffffff;
 }
 
 .skill-guide-cat-count {
   font-family: var(--font-mono);
   font-size: 0.64rem;
-  opacity: 0.8;
+  opacity: 0.75;
+}
+
+.skill-guide-cat-btn.active .skill-guide-cat-count {
+  opacity: 1;
 }
 
 .skill-guide-list {
@@ -17259,18 +17275,22 @@ button {
   gap: 6px;
   padding: 6px 10px;
   border-radius: 7px;
-  border: 1px solid rgba(191, 174, 146, 0.28);
+  border: 1px solid rgba(191, 174, 146, 0.24);
   background: rgba(20, 17, 13, 0.78);
-  color: var(--ink-muted);
+  color: rgba(214, 203, 181, 0.68);
   font-size: 0.74rem;
   font-weight: 800;
   cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
   transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
 }
 
-.bag-inv-tab-btn:hover {
-  border-color: rgba(242, 193, 90, 0.55);
-  color: var(--ink-ivory);
+@media (hover: hover) {
+  .bag-inv-tab-btn:not(.active):hover {
+    border-color: rgba(242, 193, 90, 0.45);
+    color: var(--ink-ivory);
+  }
 }
 
 .bag-inv-tab-btn.active {

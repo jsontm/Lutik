@@ -251,8 +251,6 @@ import {
   type SkillsTabMode
 } from '../modalShared';
 
-let inspectedSkillGuideCategory = 'all';
-
 export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
   const { player, skillsTab } = ctx;
   const clogSummary = getCollectionLogSummary(player);
@@ -852,7 +850,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       const curLv = skillMeta.skill.level;
       const pct = Math.min(100, Math.round((skillMeta.skill.xp / Math.max(1, skillMeta.skill.xpToNext)) * 100));
       const validCat = guide.categories.some((c) => c.id === modalUiState.inspectedSkillGuideCategory)
-        ? inspectedSkillGuideCategory
+        ? modalUiState.inspectedSkillGuideCategory
         : 'all';
       modalUiState.inspectedSkillGuideCategory = validCat;
 
@@ -868,11 +866,13 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
           return `
             <button
               type="button"
+              role="tab"
+              aria-selected="${isActive ? 'true' : 'false'}"
               class="skill-guide-cat-btn${isActive ? ' active' : ''}"
               data-skill-guide-cat="${esc(c.id)}"
-              style="${isActive ? `border-color:${guide.color}; color:${guide.color};` : ''}"
+              style="${isActive ? `border-color:${guide.color}; background:${guide.color}2b; color:#ffffff; box-shadow:0 0 0 1px ${guide.color}66, 0 2px 8px ${guide.color}30;` : ''}"
             >
-              ${esc(c.label)} <span class="skill-guide-cat-count">${count}</span>
+              ${esc(c.label)} <span class="skill-guide-cat-count" style="${isActive ? `color:${guide.color};` : ''}">${count}</span>
             </button>`;
         })
         .join('');
