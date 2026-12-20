@@ -738,7 +738,7 @@ function syncKeybindHudHints(): void {
     if (el) el.title = title;
   };
   setTitle('dock-character', `Character & Worn Equipment (${formatKeyHint(k.character)})`);
-  setTitle('dock-inventory', `Backpack & Quick Slots (${formatKeyHint(k.inventory)})`);
+  setTitle('dock-inventory', `Backpack (${formatKeyHint(k.inventory)})`);
   setTitle('dock-talents', `Character Stats (${formatKeyHint(k.talents)})`);
   setTitle('dock-spells', `Abilities (${formatKeyHint(k.abilities)})`);
   setTitle('dock-skills', `Skills, Collection Log & Diaries (${formatKeyHint(k.skills)})`);
@@ -2172,7 +2172,7 @@ function updateTutorialTracker(): void {
   refreshAllTutorialWindowGuides();
   syncTutorialMenuDockUi();
 }
-let characterSubTab: 'gear' | 'style' = 'gear';
+let characterSubTab: 'gear' | 'belt' | 'style' = 'gear';
 let currentPlayerMail: PlayerMailEntry[] = [];
 let pendingDuelInvite: {
   requesterId: string;
@@ -7554,7 +7554,7 @@ function buildModalContext(winId: ModalId): ModalContext {
       }
       renderGameWindow('skills');
     },
-    onSetCharacterSubTab: (tab: 'gear' | 'style') => {
+    onSetCharacterSubTab: (tab: 'gear' | 'belt' | 'style') => {
       characterSubTab = tab;
       renderGameWindow('character');
     },

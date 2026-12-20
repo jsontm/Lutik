@@ -442,7 +442,7 @@ export function getModalTitle(modal: ModalId): string {
     case 'character':
       return 'Character & Worn Equipment';
     case 'inventory':
-      return 'Backpack & Quick Slots';
+      return 'Backpack';
     case 'bank':
       return 'Valenhold Royal Bank';
     case 'market':
@@ -713,13 +713,70 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
   const baseStats = getPlayerCoreStats(player);
   const unlockedTitleCount = getUnlockedTitleIds(player).length;
   const activeTitle = getEquippedTitleDef(player);
+  const beltedToolsCount = getToolBeltItems(player.toolBelt).length;
 
   const charTabsHtml = `
-    <div class="talents-tabs" role="tablist" style="margin-bottom:8px;">
-      <button type="button" class="talents-tab-btn${characterSubTab === 'gear' ? ' active' : ''}" data-char-subtab="gear">${pixelIconHtml('sword_cross', 'px-icon-xs')} Gear &amp; Stats</button>
-      <button type="button" class="talents-tab-btn${characterSubTab === 'style' ? ' active' : ''}" data-char-subtab="style">${pixelIconHtml('sparkle', 'px-icon-xs')} Style &amp; Titles (${unlockedTitleCount}/${PLAYER_TITLES.length})</button>
+    <div class="talents-tabs char-tabs-3" role="tablist">
+      <button type="button" role="tab" aria-selected="${characterSubTab === 'gear' ? 'true' : 'false'}" class="talents-tab-btn${characterSubTab === 'gear' ? ' active' : ''}" data-char-subtab="gear">${pixelIconHtml('sword_cross', 'px-icon-xs')} Gear</button>
+      <button type="button" role="tab" aria-selected="${characterSubTab === 'belt' ? 'true' : 'false'}" class="talents-tab-btn${characterSubTab === 'belt' ? ' active' : ''}" data-char-subtab="belt">${pixelIconHtml('node_anvil', 'px-icon-xs')} Belt (${beltedToolsCount}/7)</button>
+      <button type="button" role="tab" aria-selected="${characterSubTab === 'style' ? 'true' : 'false'}" class="talents-tab-btn${characterSubTab === 'style' ? ' active' : ''}" data-char-subtab="style">${pixelIconHtml('sparkle', 'px-icon-xs')} Style (${unlockedTitleCount}/${PLAYER_TITLES.length})</button>
     </div>
   `;
+
+  if (characterSubTab === 'belt') {
+    if (modalUiState.activeEquipTooltipOwner === 'character') dismissEquipTooltip('character');
+    const beltSlotsHtml = TOOL_BELT_SLOTS.map((slot) => {
+      const meta = TOOL_BELT_SLOT_META[slot];
+      const tool = player.toolBelt?.[slot];
+      const r = tool ? RARITY_TABLE[tool.rarity] : null;
+      const tier = tool ? (ITEM_TEMPLATES[tool.templateId]?.toolTier ?? 1) : 0;
+      return `
+        <div class="belt-slot-card" style="border-color:${tool ? `${r!.color}66` : 'rgba(255,255,255,0.1)'}; background:${tool ? 'rgba(28,22,16,0.9)' : 'rgba(18,14,12,0.52)'};">
+          <div class="belt-slot-top">
+            <div class="item-icon-tile item-icon-tile-sm" style="border-color:${tool ? r!.color : '#475569'}; opacity:${tool ? 1 : 0.42}; flex-shrink:0;">
+              <img src="${getItemSpriteDataUrl(tool ? tool.templateId : meta.placeholderIcon)}" alt="" class="item-sprite-img" draggable="false" />
+            </div>
+            <div class="belt-slot-meta">
+              <div class="belt-slot-name" style="color:${tool ? r!.color : 'var(--ink-muted)'};" title="${tool ? esc(tool.name) : esc(meta.shortLabel)}">
+                ${tool ? esc(tool.name) : esc(meta.shortLabel)}
+              </div>
+              <div class="belt-slot-sub">
+                ${tool ? `${meta.skillName} · Tier ${tier}` : `Empty ${meta.shortLabel} slot`}
+              </div>
+            </div>
+          </div>
+          ${
+            tool
+              ? `<div class="belt-slot-foot">
+                   <span style="font-size:0.6rem; color:#86efac; font-weight:700;">Auto-drawn ✓</span>
+                   <button type="button" class="btn-secondary btn-xs" data-belt-remove="${slot}" title="Move back to Backpack">To Bag</button>
+                 </div>`
+              : ''
+          }
+        </div>`;
+    }).join('');
+
+    container.innerHTML = `
+      ${charTabsHtml}
+      <div style="font-size:0.68rem; color:var(--ink-muted); margin-bottom:6px; line-height:1.3;">
+        Equipped gathering tools auto-draw while skilling — your combat weapon stays equipped. Tap any tool in <strong>Bag</strong> → <strong>To Tool Belt</strong>.
+      </div>
+      <div class="belt-slot-grid">${beltSlotsHtml}</div>
+    `;
+
+    container.querySelectorAll<HTMLButtonElement>('[data-char-subtab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ctx.onSetCharacterSubTab(btn.dataset.charSubtab as 'gear' | 'belt' | 'style');
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-belt-remove]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const slot = btn.dataset.beltRemove as ToolBeltSlot | undefined;
+        if (slot) ctx.send({ type: 'tool_belt_remove', slot });
+      });
+    });
+    return;
+  }
 
   if (characterSubTab === 'style') {
     if (modalUiState.activeEquipTooltipOwner === 'character') dismissEquipTooltip('character');
@@ -796,7 +853,7 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
 
     container.querySelectorAll<HTMLButtonElement>('[data-char-subtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        ctx.onSetCharacterSubTab(btn.dataset.charSubtab as 'gear' | 'style');
+        ctx.onSetCharacterSubTab(btn.dataset.charSubtab as 'gear' | 'belt' | 'style');
       });
     });
     container.querySelectorAll<HTMLButtonElement>('[data-cosmetic-hair-style]').forEach((btn) => {
@@ -1033,7 +1090,7 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
 
   container.querySelectorAll<HTMLButtonElement>('[data-char-subtab]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      ctx.onSetCharacterSubTab(btn.dataset.charSubtab as 'gear' | 'style');
+      ctx.onSetCharacterSubTab(btn.dataset.charSubtab as 'gear' | 'belt' | 'style');
     });
   });
 
@@ -1143,15 +1200,11 @@ function renderCharacter(container: HTMLElement, ctx: ModalContext): void {
 function renderBag(container: HTMLElement, ctx: ModalContext): void {
   const { player, compactPhone, isBankOpen } = ctx;
   const [slotQ, slotE] = getQuickConsumableSlots(player);
-  const tplQ = ITEM_TEMPLATES[slotQ];
-  const tplE = ITEM_TEMPLATES[slotE];
-  const qtyQ = getConsumableQuantity(player, slotQ);
-  const qtyE = getConsumableQuantity(player, slotE);
   const questPouch = player.questItems ?? [];
   const bagQuery = modalUiState.bagSearchQuery.trim().toLowerCase();
   const activeBagSubTab = modalUiState.bagSubTab;
-  const beltedToolsCount = getToolBeltItems(player.toolBelt).length;
   const pouchItemsCount = getResourcePouchTotalUsed(player.resourcePouches);
+  const isBagFull = player.inventory.length >= MAX_INVENTORY_SIZE;
 
   const bagInventoryTabsHtml = `
     <div class="bag-inventory-tabs" role="tablist" aria-label="Inventory Sections">
@@ -1162,18 +1215,18 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         class="bag-inv-tab-btn${activeBagSubTab === 'backpack' ? ' active' : ''}"
         data-bag-subtab="backpack"
       >
-        <span>Backpack</span>
-        <span class="bag-inv-tab-pill">${player.inventory.length}/${MAX_INVENTORY_SIZE}</span>
+        <span>Bag</span>
+        <span class="bag-inv-tab-pill" style="${isBagFull ? 'color:#fca5a5; border-color:rgba(248,113,113,0.6);' : ''}">${player.inventory.length}/${MAX_INVENTORY_SIZE}</span>
       </button>
       <button
         type="button"
         role="tab"
-        aria-selected="${activeBagSubTab === 'skilling' ? 'true' : 'false'}"
-        class="bag-inv-tab-btn${activeBagSubTab === 'skilling' ? ' active' : ''}"
-        data-bag-subtab="skilling"
+        aria-selected="${activeBagSubTab === 'pouches' ? 'true' : 'false'}"
+        class="bag-inv-tab-btn${activeBagSubTab === 'pouches' ? ' active' : ''}"
+        data-bag-subtab="pouches"
       >
-        <span>${pixelIconHtml('node_anvil', 'px-icon-xs')} Tools &amp; Pouches</span>
-        <span class="bag-inv-tab-pill">${beltedToolsCount}/7${pouchItemsCount > 0 ? ` · ${pouchItemsCount}` : ''}</span>
+        <span>Pouches</span>
+        <span class="bag-inv-tab-pill">${pouchItemsCount}</span>
       </button>
       <button
         type="button"
@@ -1191,7 +1244,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
   const bindBagSubTabButtons = (): void => {
     container.querySelectorAll<HTMLButtonElement>('[data-bag-subtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const next = btn.dataset.bagSubtab as 'backpack' | 'skilling' | 'quest' | undefined;
+        const next = btn.dataset.bagSubtab as 'backpack' | 'pouches' | 'quest' | undefined;
         if (!next || next === modalUiState.bagSubTab) return;
         modalUiState.bagSubTab = next;
         dismissEquipTooltip('inventory');
@@ -1200,31 +1253,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
     });
   };
 
-  if (activeBagSubTab === 'skilling') {
-    const beltSlotsHtml = TOOL_BELT_SLOTS.map((slot) => {
-      const meta = TOOL_BELT_SLOT_META[slot];
-      const tool = player.toolBelt?.[slot];
-      const r = tool ? RARITY_TABLE[tool.rarity] : null;
-      const tier = tool ? (ITEM_TEMPLATES[tool.templateId]?.toolTier ?? 1) : 0;
-      return `
-        <div class="panel-card" style="padding:6px 7px; display:flex; align-items:center; gap:7px; border-color:${tool ? `${r!.color}66` : 'rgba(255,255,255,0.12)'}; background:${tool ? 'rgba(26,20,16,0.88)' : 'rgba(18,14,12,0.52)'};">
-          <div class="item-icon-tile item-icon-tile-sm" style="border-color:${tool ? r!.color : '#475569'}; opacity:${tool ? 1 : 0.42}; flex-shrink:0;">
-            <img src="${getItemSpriteDataUrl(tool ? tool.templateId : meta.placeholderIcon)}" alt="" class="item-sprite-img" draggable="false" />
-          </div>
-          <div style="min-width:0; flex:1;">
-            <div style="font-size:0.7rem; font-weight:700; color:${tool ? r!.color : 'var(--ink-muted)'}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-              ${tool ? `${esc(tool.name)} <span style="color:#fde68a; font-size:0.62rem;">T${tier}</span>` : esc(meta.shortLabel)}
-            </div>
-            <div style="font-size:0.62rem; color:var(--ink-muted);">${tool ? `${meta.skillName} • Auto-drawn ✓` : `Empty ${meta.shortLabel} slot`}</div>
-          </div>
-          ${
-            tool
-              ? `<button type="button" class="btn-secondary btn-xs" data-belt-remove="${slot}" title="Move back to Backpack">To Bag</button>`
-              : ''
-          }
-        </div>`;
-    }).join('');
-
+  if (activeBagSubTab === 'pouches') {
     const pouchCardsHtml = RESOURCE_POUCH_KINDS.map((kind) => {
       const meta = RESOURCE_POUCH_META[kind];
       const skillLvl = player.skills?.[meta.skillKey]?.level ?? 1;
@@ -1270,35 +1299,20 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
 
     container.innerHTML = `
       ${bagInventoryTabsHtml}
-      <div style="display:flex; flex-direction:column; gap:8px;">
-        <div>
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:5px;">
-            <h3 class="section-heading" style="margin:0;">Tool Belt (${beltedToolsCount}/7)</h3>
-            <span style="font-size:0.64rem; color:var(--ink-muted);">Tap any tool in Backpack → Belt</span>
-          </div>
-          <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(156px, 1fr)); gap:5px;">${beltSlotsHtml}</div>
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+          <span style="font-size:0.66rem; color:var(--ink-muted);">Auto-fills on gather • Feeds Cooking &amp; Smithing • Tools live in <strong>Character → Belt</strong></span>
+          ${
+            isBankOpen
+              ? `<button type="button" class="btn-primary btn-xs bank-btn-emerald" id="btn-skilling-deposit-raw">Deposit All Raw</button>`
+              : ''
+          }
         </div>
-        <div>
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:5px;">
-            <h3 class="section-heading" style="margin:0;">Skill Resource Pouches</h3>
-            ${
-              isBankOpen
-                ? `<button type="button" class="btn-primary btn-xs bank-btn-emerald" id="btn-skilling-deposit-raw">Deposit All Raw</button>`
-                : `<span style="font-size:0.64rem; color:var(--ink-muted);">Feeds Cooking &amp; Smithing automatically</span>`
-            }
-          </div>
-          <div style="display:flex; flex-direction:column; gap:6px;">${pouchCardsHtml}</div>
-        </div>
+        ${pouchCardsHtml}
       </div>
     `;
 
     bindBagSubTabButtons();
-    container.querySelectorAll<HTMLButtonElement>('[data-belt-remove]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const slot = btn.dataset.beltRemove as ToolBeltSlot | undefined;
-        if (slot) ctx.send({ type: 'tool_belt_remove', slot });
-      });
-    });
     container.querySelectorAll<HTMLButtonElement>('[data-pouch-empty]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const pouch = btn.dataset.pouchEmpty as ResourcePouchKind | undefined;
@@ -1318,14 +1332,6 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
   }
 
   if (activeBagSubTab === 'quest') {
-    const visibleQuestItems = questPouch.filter((qi) => {
-      if (!bagQuery) return true;
-      return (
-        qi.name.toLowerCase().includes(bagQuery) ||
-        qi.description.toLowerCase().includes(bagQuery)
-      );
-    });
-
     const openQuestItemTooltip = (qi: (typeof questPouch)[number], anchorEl: HTMLElement): void => {
       const qtySuffix = qi.quantity > 1 ? ` ×${qi.quantity}` : '';
       const html = `
@@ -1370,48 +1376,46 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
              No quest items yet.<br />
              Items collected during quests and completed quest seals are kept safely here without taking up Backpack space.
            </div>`
-        : visibleQuestItems.length === 0
-          ? `<div class="quest-inv-empty">No quest items match "${esc(modalUiState.bagSearchQuery)}".</div>`
-          : compactPhone || isBankOpen
-            ? `<div class="compact-icon-grid">${visibleQuestItems
-                .map((qi) => {
-                  const isSel =
-                    modalUiState.inspectedQuestPouchId === qi.id &&
-                    modalUiState.activeEquipTooltipOwner === 'inventory';
-                  return `
-                    <button
-                      type="button"
-                      class="compact-icon-tile${isSel ? ' is-selected' : ''}"
-                      data-inspect-qp="${qi.id}"
-                      data-tt-anchor="1"
-                      data-tt-owner="inventory"
-                      data-base-border-color="#d6a84c"
-                      style="border-color:${isSel ? '#ffe07d' : '#d6a84c'};"
-                      title="${esc(qi.name)} • Quest Item (Cannot be banked)"
-                      aria-label="${esc(qi.name)} (Quest Item)"
-                    >
+        : compactPhone || isBankOpen
+          ? `<div class="compact-icon-grid">${questPouch
+              .map((qi) => {
+                const isSel =
+                  modalUiState.inspectedQuestPouchId === qi.id &&
+                  modalUiState.activeEquipTooltipOwner === 'inventory';
+                return `
+                  <button
+                    type="button"
+                    class="compact-icon-tile${isSel ? ' is-selected' : ''}"
+                    data-inspect-qp="${qi.id}"
+                    data-tt-anchor="1"
+                    data-tt-owner="inventory"
+                    data-base-border-color="#d6a84c"
+                    style="border-color:${isSel ? '#ffe07d' : '#d6a84c'};"
+                    title="${esc(qi.name)} • Quest Item (Cannot be banked)"
+                    aria-label="${esc(qi.name)} (Quest Item)"
+                  >
+                    <img src="${getItemSpriteDataUrl(qi.icon)}" alt="" class="item-sprite-img" draggable="false" />
+                    ${qi.quantity > 1 ? `<span class="compact-tile-qty">×${qi.quantity}</span>` : ''}
+                  </button>`;
+              })
+              .join('')}</div>`
+          : `<div class="quest-inv-list">${questPouch
+              .map(
+                (qi) => `
+                  <div class="quest-inv-card" title="${esc(qi.description)}">
+                    <div class="item-icon-tile item-icon-tile-sm" style="border-color:#d6a84c;">
                       <img src="${getItemSpriteDataUrl(qi.icon)}" alt="" class="item-sprite-img" draggable="false" />
-                      ${qi.quantity > 1 ? `<span class="compact-tile-qty">×${qi.quantity}</span>` : ''}
-                    </button>`;
-                })
-                .join('')}</div>`
-            : `<div class="quest-inv-list">${visibleQuestItems
-                .map(
-                  (qi) => `
-                    <div class="quest-inv-card" title="${esc(qi.description)}">
-                      <div class="item-icon-tile item-icon-tile-sm" style="border-color:#d6a84c;">
-                        <img src="${getItemSpriteDataUrl(qi.icon)}" alt="" class="item-sprite-img" draggable="false" />
+                    </div>
+                    <div class="quest-inv-card-body">
+                      <div class="quest-inv-card-head">
+                        <strong>${esc(qi.name)}${qi.quantity > 1 ? ` ×${qi.quantity}` : ''}</strong>
+                        <span class="item-rarity-pill" style="color:#fde68a;">Quest Item</span>
                       </div>
-                      <div class="quest-inv-card-body">
-                        <div class="quest-inv-card-head">
-                          <strong>${esc(qi.name)}${qi.quantity > 1 ? ` ×${qi.quantity}` : ''}</strong>
-                          <span class="item-rarity-pill" style="color:#fde68a;">Quest Item</span>
-                        </div>
-                        <div class="quest-inv-card-desc">${esc(qi.description)}</div>
-                      </div>
-                    </div>`
-                )
-                .join('')}</div>`;
+                      <div class="quest-inv-card-desc">${esc(qi.description)}</div>
+                    </div>
+                  </div>`
+              )
+              .join('')}</div>`;
 
     container.innerHTML = `
       ${bagInventoryTabsHtml}
@@ -1419,47 +1423,18 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         isBankOpen
           ? `<div class="quest-inv-nonbank-banner" role="status">
                ${pixelIconHtml('lock', 'px-icon-xs')}
-               <span>Quest items stay in your dedicated Quest Inventory and cannot be banked.</span>
+               <span>Quest items stay in your Quest tab and cannot be banked.</span>
              </div>`
           : `<div class="quest-inv-header">
                <h3 class="section-heading" style="margin:0;">Quest Items</h3>
-               <span class="quest-inv-note">Separate from Backpack • Cannot be banked, sold, or traded</span>
+               <span class="quest-inv-note">Separate from Bag • Cannot be banked, sold, or traded</span>
              </div>`
       }
-      <div class="bag-search-bar" style="margin-bottom:8px;">
-        <input
-          id="bag-search-input"
-          class="bag-search-input"
-          type="text"
-          placeholder="Search quest items..."
-          value="${esc(modalUiState.bagSearchQuery)}"
-          aria-label="Search Quest Items"
-        />
-        ${modalUiState.bagSearchQuery ? '<button type="button" class="btn-secondary btn-xs" id="btn-bag-search-clear" aria-label="Clear search">✕</button>' : ''}
-      </div>
       ${questItemsBodyHtml}
     `;
 
     bindBagSubTabButtons();
     bindEquipTooltipScrollDismiss(container, 'inventory');
-
-    const questSearchEl = container.querySelector<HTMLInputElement>('#bag-search-input');
-    questSearchEl?.addEventListener('input', () => {
-      const start = questSearchEl.selectionStart ?? questSearchEl.value.length;
-      modalUiState.bagSearchQuery = questSearchEl.value;
-      dismissEquipTooltip('inventory');
-      renderBag(container, ctx);
-      const nextInput = container.querySelector<HTMLInputElement>('#bag-search-input');
-      if (nextInput) {
-        nextInput.focus();
-        nextInput.setSelectionRange(start, start);
-      }
-    });
-    container.querySelector<HTMLButtonElement>('#btn-bag-search-clear')?.addEventListener('click', () => {
-      modalUiState.bagSearchQuery = '';
-      dismissEquipTooltip('inventory');
-      renderBag(container, ctx);
-    });
 
     container.querySelectorAll<HTMLButtonElement>('[data-inspect-qp]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1668,24 +1643,35 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
 
     const selCount = selectedBagDepositIds.size;
     const unlockedCount = unlockedBagIdSet.size;
+    const bankSearchHasQuery = Boolean(bagQuery);
+    const bankShowSearch = modalUiState.bagSearchOpen || bankSearchHasQuery;
+    const searchIconSvg =
+      '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>';
 
     container.innerHTML = `
       ${bagInventoryTabsHtml}
       <div class="bank-mode-strip">
-        <span class="bank-mode-pill">${isSharedMode ? 'Shared Vault Transfer' : 'Banking Mode'}</span>
-        <span class="bank-mode-meta">${player.inventory.length}/${MAX_INVENTORY_SIZE} • ${isSharedMode ? `${pixelIconHtml('coin', 'px-icon-xs')} ${player.gold}g (Fee per item)` : `${pixelIconHtml('lock', 'px-icon-xs')} Locked kept safe`}</span>
+        <span class="bank-mode-pill">${isSharedMode ? 'Shared Vault' : 'Banking'}</span>
+        <span class="bank-mode-meta">${isSharedMode ? `${pixelIconHtml('coin', 'px-icon-xs')} ${player.gold}g` : `${pixelIconHtml('lock', 'px-icon-xs')} Locked safe`}</span>
+        <button type="button" id="btn-bag-search-toggle" class="bag-search-toggle-btn${bankShowSearch ? ' is-active' : ''}" title="${bankShowSearch ? 'Hide search' : 'Search bag'}" aria-label="Search Backpack" aria-expanded="${bankShowSearch ? 'true' : 'false'}">
+          ${searchIconSvg}${bankSearchHasQuery ? '<span class="bag-search-toggle-dot" aria-hidden="true"></span>' : ''}
+        </button>
       </div>
-      <div class="bag-search-bar">
-        <input
-          id="bag-search-input"
-          class="bag-search-input"
-          type="text"
-          placeholder="Search backpack..."
-          value="${esc(modalUiState.bagSearchQuery)}"
-          aria-label="Search Backpack"
-        />
-        ${modalUiState.bagSearchQuery ? '<button type="button" class="btn-secondary btn-xs" id="btn-bag-search-clear" aria-label="Clear search">✕</button>' : ''}
-      </div>
+      ${
+        bankShowSearch
+          ? `<div class="bag-search-bar">
+               <input
+                 id="bag-search-input"
+                 class="bag-search-input"
+                 type="text"
+                 placeholder="Search bag..."
+                 value="${esc(modalUiState.bagSearchQuery)}"
+                 aria-label="Search Backpack"
+               />
+               ${modalUiState.bagSearchQuery ? '<button type="button" class="btn-secondary btn-xs" id="btn-bag-search-clear" aria-label="Clear search">✕</button>' : ''}
+             </div>`
+          : ''
+      }
       ${bagTilesHtml}
       ${
         isSharedMode
@@ -1710,6 +1696,19 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
     bindBagSubTabButtons();
     bindEquipTooltipScrollDismiss(container, 'inventory');
 
+    container.querySelector<HTMLButtonElement>('#btn-bag-search-toggle')?.addEventListener('click', () => {
+      if (bankShowSearch) {
+        modalUiState.bagSearchOpen = false;
+        modalUiState.bagSearchQuery = '';
+      } else {
+        modalUiState.bagSearchOpen = true;
+      }
+      dismissEquipTooltip('inventory');
+      renderBag(container, ctx);
+      if (modalUiState.bagSearchOpen) {
+        container.querySelector<HTMLInputElement>('#bag-search-input')?.focus();
+      }
+    });
     const bagSearchEl = container.querySelector<HTMLInputElement>('#bag-search-input');
     bagSearchEl?.addEventListener('input', () => {
       const start = bagSearchEl.selectionStart ?? bagSearchEl.value.length;
@@ -1926,14 +1925,20 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       });
     };
 
-    const bagFilterBarHtml = `
+    const hasBagFilter = Boolean(bagQuery || modalUiState.bagRarityFilter !== 'all');
+    const showSearchDrawer = modalUiState.bagSearchOpen || hasBagFilter;
+    const searchIconSvg =
+      '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>';
+
+    const bagFilterBarHtml = showSearchDrawer
+      ? `
       <div class="bag-filter-controls">
         <div class="bag-search-bar">
           <input
             id="bag-search-input"
             class="bag-search-input"
             type="text"
-            placeholder="Search backpack..."
+            placeholder="Search bag..."
             value="${esc(modalUiState.bagSearchQuery)}"
             aria-label="Search Backpack"
           />
@@ -1948,7 +1953,8 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
             .join('')}
         </div>
       </div>
-    `;
+    `
+      : '';
 
     const visibleBagItems = player.inventory.filter((it) => matchesBagItem(it, true));
 
@@ -1956,7 +1962,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       player.inventory.length === 0
         ? '<p style="color:var(--ink-muted); font-size:0.78rem; margin:4px 0;">Your bag is empty.</p>'
         : visibleBagItems.length === 0
-          ? '<p style="color:var(--ink-muted); font-size:0.78rem; margin:4px 0;">No backpack items match the current search or rarity filter.</p>'
+          ? '<p style="color:var(--ink-muted); font-size:0.78rem; margin:4px 0;">No items match the current search or rarity filter.</p>'
           : `<div class="compact-icon-grid">${visibleBagItems
               .map((item) => {
                 const r = RARITY_TABLE[item.rarity];
@@ -1996,30 +2002,25 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
 
     container.innerHTML = `
       ${bagInventoryTabsHtml}
-      <div class="compact-quick-bar">
-        <div class="compact-quick-pill" title="${esc(tplQ?.name ?? slotQ)}">
-          <span class="quick-slot-key">Q</span>
-          <img src="${getItemSpriteDataUrl(slotQ)}" alt="" class="item-sprite-img quick-slot-img" draggable="false" />
-          <strong>×${qtyQ}</strong>
+      <div class="bag-toolbar-row">
+        ${renderSellJunkBtnHtml(player, true)}
+        <div class="bag-toolbar-right">
+          <span class="gold-pill">${player.gold}g</span>
+          <button
+            type="button"
+            id="btn-bag-search-toggle"
+            class="bag-search-toggle-btn${showSearchDrawer ? ' is-active' : ''}"
+            title="${showSearchDrawer ? 'Hide search & filter' : 'Search or filter bag'}"
+            aria-label="Search Backpack"
+            aria-expanded="${showSearchDrawer ? 'true' : 'false'}"
+          >
+            ${searchIconSvg}${hasBagFilter ? '<span class="bag-search-toggle-dot" aria-hidden="true"></span>' : ''}
+          </button>
         </div>
-        <div class="compact-quick-pill" title="${esc(tplE?.name ?? slotE)}">
-          <span class="quick-slot-key">E</span>
-          <img src="${getItemSpriteDataUrl(slotE)}" alt="" class="item-sprite-img quick-slot-img" draggable="false" />
-          <strong>×${qtyE}</strong>
-        </div>
-        <span class="gold-pill" style="margin-left:auto;">${player.gold}g</span>
       </div>
-      <div>
-        <div class="bag-section-bar">
-          <h3 class="section-heading" style="margin:0;">
-            Backpack (${player.inventory.length}/${MAX_INVENTORY_SIZE})${player.inventory.length >= MAX_INVENTORY_SIZE ? ' <span style="color:var(--warning)">— FULL</span>' : ''}
-          </h3>
-          ${renderSellJunkBtnHtml(player, true)}
-        </div>
-        ${bagFilterBarHtml}
-        ${renderSellAllSafetyBannerHtml(player)}
-        ${bagTilesHtml}
-      </div>
+      ${bagFilterBarHtml}
+      ${renderSellAllSafetyBannerHtml(player)}
+      ${bagTilesHtml}
     `;
 
     bindEquipTooltipScrollDismiss(container, 'inventory');
@@ -2044,14 +2045,20 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       else dismissEquipTooltip('inventory');
     }
   } else {
-    const bagFilterBarHtml = `
+    const hasBagFilter = Boolean(bagQuery || modalUiState.bagRarityFilter !== 'all');
+    const showSearchDrawer = modalUiState.bagSearchOpen || hasBagFilter;
+    const searchIconSvg =
+      '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>';
+
+    const bagFilterBarHtml = showSearchDrawer
+      ? `
       <div class="bag-filter-controls">
         <div class="bag-search-bar">
           <input
             id="bag-search-input"
             class="bag-search-input"
             type="text"
-            placeholder="Search backpack..."
+            placeholder="Search bag..."
             value="${esc(modalUiState.bagSearchQuery)}"
             aria-label="Search Backpack"
           />
@@ -2066,7 +2073,8 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
             .join('')}
         </div>
       </div>
-    `;
+    `
+      : '';
 
     const visibleBagItems = player.inventory.filter((it) => matchesBagItem(it, true));
     const bagCards =
@@ -2081,7 +2089,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                 const statLine = item.kind === 'equipment' ? formatStats(eff) : esc(item.description);
                 const qtySuffix = item.quantity > 1 ? ` ×${item.quantity}` : '';
                 const upgSuffix = item.upgradeLevel > 0 ? ` +${item.upgradeLevel}` : '';
-                const tagLabel = item.kind === 'tool' ? 'Tool • Weapon' : r.label;
+                const tagLabel = item.kind === 'tool' ? 'Tool • Belt' : r.label;
                 const tpl = ITEM_TEMPLATES[item.templateId];
                 const isQuickBindable =
                   item.kind === 'consumable' && Boolean(tpl?.healHp || tpl?.healMp || tpl?.foodBuff);
@@ -2144,46 +2152,45 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
 
     container.innerHTML = `
       ${bagInventoryTabsHtml}
-      <div class="quick-slots-card">
-        <div class="quick-slots-head">
-          <span class="section-heading" style="margin:0;">Quick Consumable Slots (HUD Q / E)</span>
-          <span class="quick-slots-hint">Gold: <strong style="color:var(--gold-bright)">${player.gold}g</strong></span>
-        </div>
-        <div class="quick-slots-grid">
-          <div class="quick-slot-chip">
-            <span class="quick-slot-key">Q</span>
-            <img src="${getItemSpriteDataUrl(slotQ)}" alt="" class="item-sprite-img quick-slot-img" draggable="false" />
-            <div class="quick-slot-meta">
-              <strong>${esc(tplQ?.name ?? slotQ)}</strong>
-              <span>Owned: ×${qtyQ}</span>
-            </div>
-          </div>
-          <div class="quick-slot-chip">
-            <span class="quick-slot-key">E</span>
-            <img src="${getItemSpriteDataUrl(slotE)}" alt="" class="item-sprite-img quick-slot-img" draggable="false" />
-            <div class="quick-slot-meta">
-              <strong>${esc(tplE?.name ?? slotE)}</strong>
-              <span>Owned: ×${qtyE}</span>
-            </div>
-          </div>
+      <div class="bag-toolbar-row">
+        ${renderSellJunkBtnHtml(player, false)}
+        <div class="bag-toolbar-right">
+          <span class="gold-pill">${player.gold}g</span>
+          <button
+            type="button"
+            id="btn-bag-search-toggle"
+            class="bag-search-toggle-btn${showSearchDrawer ? ' is-active' : ''}"
+            title="${showSearchDrawer ? 'Hide search & filter' : 'Search or filter bag'}"
+            aria-label="Search Backpack"
+            aria-expanded="${showSearchDrawer ? 'true' : 'false'}"
+          >
+            ${searchIconSvg}${hasBagFilter ? '<span class="bag-search-toggle-dot" aria-hidden="true"></span>' : ''}
+          </button>
         </div>
       </div>
-      <div>
-        <div class="bag-section-bar">
-          <h3 class="section-heading" style="margin:0;">
-            Backpack (${player.inventory.length} / ${MAX_INVENTORY_SIZE})${player.inventory.length >= MAX_INVENTORY_SIZE ? ' <span style="color:var(--warning)">— FULL</span>' : ''}
-          </h3>
-          ${renderSellJunkBtnHtml(player, false)}
-        </div>
-        ${bagFilterBarHtml}
-        ${renderSellAllSafetyBannerHtml(player)}
-        <div style="display:flex; flex-direction:column; gap:7px;">${bagCards}</div>
-      </div>
+      ${bagFilterBarHtml}
+      ${renderSellAllSafetyBannerHtml(player)}
+      <div style="display:flex; flex-direction:column; gap:7px;">${bagCards}</div>
     `;
   }
 
   bindBagSubTabButtons();
 
+  container.querySelector<HTMLButtonElement>('#btn-bag-search-toggle')?.addEventListener('click', () => {
+    const currentlyOpen = modalUiState.bagSearchOpen || Boolean(modalUiState.bagSearchQuery.trim() || modalUiState.bagRarityFilter !== 'all');
+    if (currentlyOpen) {
+      modalUiState.bagSearchOpen = false;
+      modalUiState.bagSearchQuery = '';
+      modalUiState.bagRarityFilter = 'all';
+    } else {
+      modalUiState.bagSearchOpen = true;
+    }
+    dismissEquipTooltip('inventory');
+    renderBag(container, ctx);
+    if (modalUiState.bagSearchOpen) {
+      container.querySelector<HTMLInputElement>('#bag-search-input')?.focus();
+    }
+  });
   const bagSearchEl = container.querySelector<HTMLInputElement>('#bag-search-input');
   bagSearchEl?.addEventListener('input', () => {
     const start = bagSearchEl.selectionStart ?? bagSearchEl.value.length;

@@ -487,7 +487,7 @@ export interface ModalContext {
   showCombatMeter: boolean;
   tapGroundToWalk: boolean;
   actionBarNames: string[];
-  characterSubTab: 'gear' | 'style';
+  characterSubTab: 'gear' | 'belt' | 'style';
   canAssignSlayerTask: boolean;
   getNpcSpriteUrl: (spriteKey: string) => string | null;
   getMonsterIconUrl: (spriteKey: string) => string;
@@ -502,7 +502,7 @@ export interface ModalContext {
   onSetQuestSearch: (query: string) => void;
   onSetAbilitiesTab: (tab: AbilitiesTabMode) => void;
   onSetSkillsTab: (tab: SkillsTabMode) => void;
-  onSetCharacterSubTab: (tab: 'gear' | 'style') => void;
+  onSetCharacterSubTab: (tab: 'gear' | 'belt' | 'style') => void;
   onSelectHiscoresCategory: (category: HiscoreCategory) => void;
   onSetPetsTab: (tab: PetsTabMode) => void;
   onSetBankFilter: (filter: BankFilterMode) => void;
@@ -651,25 +651,26 @@ export function renderSellJunkBtnHtml(player: PlayerState, compact = false): str
   const allSummary = getBagSellAllSummary(player);
   const isConfirmingAll = allSummary.count > 0 && Date.now() < sellAllBagConfirmUntil;
   const junkLabel = compact
-    ? summary.count > 0
-      ? `Sell Junk (${summary.totalGold}g)`
-      : 'No Junk'
+    ? `Junk (${summary.totalGold}g)`
     : summary.count > 0
       ? `Sell Junk (${summary.count} • ${summary.totalGold}g)`
       : 'No Junk';
   const allLabel = isConfirmingAll
-    ? `Confirm Sell All? (${allSummary.totalGold}g)`
+    ? `Confirm? (${allSummary.totalGold}g)`
     : compact
-      ? allSummary.count > 0
-        ? `Sell All (${allSummary.totalGold}g)`
-        : 'Sell All'
+      ? 'Sell All'
       : allSummary.count > 0
         ? `Sell All (${allSummary.count} • ${allSummary.totalGold}g)`
         : 'Sell All';
+  const showJunkBtn = !compact || summary.count > 0;
   return `
     <div class="bag-sell-btns">
-      <button type="button" id="btn-sort-bag" class="btn-secondary btn-xs sort-bag-btn" ${player.inventory.length <= 1 ? 'disabled' : ''} title="Sort Bag by category & class (your class gear first, then off-class gear grouped by class) and compact stacks">⇅ Sort</button>
-      <button type="button" id="btn-sell-all-junk" class="btn-secondary btn-xs sell-junk-btn${summary.count > 0 ? ' has-junk' : ''}" ${summary.count === 0 ? 'disabled' : ''} title="Sells unlocked Common (+0, un-scrolled) gear only. Never touches Rare+, upgraded, or locked items.">${junkLabel}</button>
+      <button type="button" id="btn-sort-bag" class="btn-secondary btn-xs sort-bag-btn" ${player.inventory.length <= 1 ? 'disabled' : ''} title="Sort Bag by category & class and compact stacks">⇅ Sort</button>
+      ${
+        showJunkBtn
+          ? `<button type="button" id="btn-sell-all-junk" class="btn-secondary btn-xs sell-junk-btn${summary.count > 0 ? ' has-junk' : ''}" ${summary.count === 0 ? 'disabled' : ''} title="Sells unlocked Common (+0, un-scrolled) gear only. Never touches Rare+, upgraded, or locked items.">${junkLabel}</button>`
+          : ''
+      }
       <button type="button" id="btn-sell-all-bag" class="btn-secondary btn-xs sell-all-bag-btn${allSummary.count > 0 ? ' has-items' : ''}${isConfirmingAll ? ' is-confirming' : ''}" ${allSummary.count === 0 ? 'disabled' : ''} title="Sells ALL unlocked items in your Bag (gear, materials, potions, tools). Locked items are always kept safe.">${allLabel}</button>
     </div>`;
 }
@@ -1131,7 +1132,8 @@ export const modalUiState = {
   duelRuleEqualized: false,
   duelRuleWager: '',
   bankSearchQuery: '',
-  bagSubTab: 'backpack' as 'backpack' | 'skilling' | 'quest',
+  bagSubTab: 'backpack' as 'backpack' | 'pouches' | 'quest',
+  bagSearchOpen: false as boolean,
   bagSearchQuery: '',
   bagRarityFilter: 'all' as 'all' | 'uncommon' | 'rare' | 'epic',
   chatModalTab: 'chat' as 'chat' | 'combat',
