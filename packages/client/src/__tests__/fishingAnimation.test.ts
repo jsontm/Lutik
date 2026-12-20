@@ -617,16 +617,23 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     const indoorPrep = getKitchenWorkstationOffset('prep', 'kitchen_valenhold_tavern');
     const indoorRange = getKitchenWorkstationOffset('range', 'kitchen_valenhold_tavern');
     const indoorPlate = getKitchenWorkstationOffset('plate', 'kitchen_valenhold_tavern');
-    expect(indoorPrep.x).toBeLessThanOrEqual(-1.4);
-    expect(indoorRange.x).toBeGreaterThanOrEqual(1.4);
-    expect(indoorPlate.y).toBeGreaterThanOrEqual(1.5);
+    expect(indoorPrep.x).toBeLessThanOrEqual(-1.8);
+    expect(indoorRange.x).toBeGreaterThanOrEqual(1.0);
+    expect(indoorPrep.y).toBeGreaterThanOrEqual(0.05);
+    expect(indoorPrep.y).toBeLessThanOrEqual(0.2);
+    expect(indoorPlate.y).toBeGreaterThanOrEqual(0.05);
+    expect(indoorPlate.y).toBeLessThanOrEqual(0.25);
 
     const outdoorPrep = getKitchenWorkstationOffset('prep', 'campfire_mirrorlake');
     const outdoorHearth = getKitchenWorkstationOffset('hearth', 'campfire_mirrorlake');
-    expect(outdoorPrep.x).toBeLessThan(0);
-    expect(outdoorHearth.x).toBeGreaterThan(0);
-    expect(outdoorPrep.y).toBeGreaterThan(1.0);
-    expect(outdoorHearth.y).toBeGreaterThan(1.0);
+    const outdoorPlate = getKitchenWorkstationOffset('plate', 'campfire_mirrorlake');
+    expect(outdoorPrep.x).toBeLessThan(-0.7);
+    expect(outdoorHearth.x).toBeGreaterThan(outdoorPrep.x);
+    expect(outdoorPlate.x).toBeGreaterThan(outdoorHearth.x);
+    expect(outdoorPrep.y).toBeGreaterThanOrEqual(0.05);
+    expect(outdoorPrep.y).toBeLessThanOrEqual(0.2);
+    expect(outdoorHearth.y).toBeGreaterThanOrEqual(0.05);
+    expect(outdoorHearth.y).toBeLessThanOrEqual(0.2);
 
     // 4. Future-proof category inference for farm animals, stews, smoked meats, and bakery dishes!
     expect(getDishSpectacleProfile('roast_chicken', 'Roast Chicken').styleId).toBe('butcher_roast');
@@ -754,9 +761,14 @@ describe('7-Stage Fishing Choreography, 5 Tool Styles, Fish-Specific Motion & Li
     const indoorFurnace = getFoundryWorkstationOffset('furnace', 'anvil_valenhold_forge');
     const indoorArmor = getFoundryWorkstationOffset('armor_bench', 'anvil_valenhold_forge');
     const indoorGrind = getFoundryWorkstationOffset('grindstone', 'anvil_valenhold_forge');
+    const outdoorAnvil = getFoundryWorkstationOffset('anvil', 'anvil_ironpeak');
     expect(indoorFurnace.x).toBeLessThanOrEqual(-2.0);
-    expect(indoorArmor.x).toBeGreaterThanOrEqual(1.2);
-    expect(indoorGrind.x).toBeGreaterThanOrEqual(2.0);
+    expect(indoorArmor.x).toBeGreaterThanOrEqual(0.5);
+    expect(indoorGrind.x).toBeGreaterThanOrEqual(1.6);
+    expect(indoorFurnace.y).toBeGreaterThanOrEqual(0.08);
+    expect(indoorFurnace.y).toBeLessThanOrEqual(0.2);
+    expect(outdoorAnvil.y).toBeGreaterThanOrEqual(0.08);
+    expect(outdoorAnvil.y).toBeLessThanOrEqual(0.2);
 
     // 6. ForgeSmith showcase hero hydrates cleanly in Ironpeak Quarry with ores, bars & pickaxes
     const session = getLocalPlaytestSession();

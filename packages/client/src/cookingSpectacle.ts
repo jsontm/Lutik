@@ -105,60 +105,90 @@ export function getKitchenWorkstationOffset(
   const indoor = isIndoorCookingStation(nodeId, tierId);
 
   if (indoor) {
-    // Expansive indoor walk-around Tavern / Guild Master Kitchen!
-    // Hero genuinely walks between West Butcher Island, Central Brick Hearth, East Spice/Cauldron Range, and Front Banquet Pass!
+    // Indoor Grand Tavern / Guild Master Kitchen:
+    // Hero stands TOE-TO-TOE against each counter skirt (y=+0.08..+0.14 -> sortY > 0.94, boots ~3-5px south of base,
+    // outstretched right-facing hands (+0.44t) land dead-center on every physical station without hiding the counter!):
+    // West Butcher Island board (-1.72t) -> Central Brick Firebox (+0.41t) -> East Copper Cauldron (+1.54t) -> Plating Ledge (+0.91t)!
     switch (station) {
       case 'prep':
-        return { x: -1.55, y: 1.24 };
+        return { x: -2.14, y: 0.08 };
       case 'hearth':
-        return { x: 0.36, y: 1.18 };
+        return { x: -0.06, y: 0.1 };
       case 'range':
-        return { x: 1.55, y: 1.24 };
+        return { x: 1.08, y: 0.08 };
       case 'plate':
-        return { x: 0.12, y: 1.62 };
+        return { x: 0.46, y: 0.14 };
     }
   }
 
   if (tier === 1) {
-    // Tier 1 Wilderness Campfire Pit: cozy side-to-side camp cook positions
+    // Tier 1 Wilderness Campfire Pit: standing flush beside the glowing stone hearth ring (center at 0.0)
     switch (station) {
       case 'prep':
-        return { x: -0.34, y: 1.08 };
+        return { x: -0.58, y: 0.08 };
       case 'hearth':
-        return { x: 0.22, y: 1.06 };
+        return { x: -0.46, y: 0.08 };
       case 'range':
-        return { x: 0.14, y: 1.12 };
+        return { x: -0.44, y: 0.1 };
       case 'plate':
-        return { x: 0.0, y: 1.14 };
+        return { x: -0.34, y: 0.14 };
     }
   }
 
   if (tier === 4) {
-    // Tier 4 Starlight Master Kitchen: generous master culinary terrace!
+    // Tier 4 Starlight Master Kitchen (72x48): flush against Left Maple Cutting Board (-0.53t), Brick Firebox (+0.41t), and Plating Ledge (+0.91t)
     switch (station) {
       case 'prep':
-        return { x: -0.74, y: 1.18 };
+        return { x: -0.96, y: 0.08 };
       case 'hearth':
-        return { x: 0.44, y: 1.16 };
+        return { x: -0.06, y: 0.1 };
       case 'range':
-        return { x: 0.88, y: 1.22 };
+        return { x: -0.02, y: 0.14 };
       case 'plate':
-        return { x: 0.16, y: 1.42 };
+        return { x: 0.46, y: 0.14 };
     }
   }
 
-  // Tier 2 Outdoor Brick Hearth Kitchen (72x48 Grand or 54x44 Field):
-  // Left oak butcher counter (-0.56) -> Right brick oven firebox (+0.44) -> Plating ledge (+0.82), cleanly south at y=+1.16!
+  // Tier 2 Outdoor Brick Hearth Kitchen (72x48 Grand or 54x44 Compact Field):
+  // Left Maple Cutting Board -> Brick Oven Firebox -> Hearth Sill Range -> Plating Ledge, standing flush at y=+0.08..0.16!
   const compact = Boolean(nodeId && !isGrandKitchenNode(nodeId));
   switch (station) {
     case 'prep':
-      return { x: compact ? -0.38 : -0.56, y: 1.16 };
+      return { x: compact ? -0.88 : -0.96, y: 0.08 };
     case 'hearth':
-      return { x: compact ? 0.32 : 0.44, y: 1.16 };
+      return { x: compact ? -0.1 : -0.06, y: 0.1 };
     case 'range':
-      return { x: compact ? 0.26 : 0.34, y: 1.2 };
+      return { x: compact ? -0.06 : -0.02, y: 0.14 };
     case 'plate':
-      return { x: compact ? 0.16 : 0.8, y: 1.18 };
+      return { x: compact ? 0.2 : 0.46, y: compact ? 0.16 : 0.14 };
+  }
+}
+
+/**
+ * Maps a cooked dish template ID back to its raw catch/ingredient sprite so the cutting board displays
+ * the real raw fish during prep/chopping before transforming into the cooked platter at plating!
+ */
+export function getRawPrepSpriteId(dishId?: string | null): string | null {
+  if (!dishId) return null;
+  switch (dishId) {
+    case 'grilled_perch':
+      return 'raw_perch';
+    case 'seared_trout':
+      return 'raw_trout';
+    case 'smoked_bass':
+      return 'raw_bass';
+    case 'golden_carp_feast':
+      return 'raw_golden_carp';
+    case 'moonfin_fillet':
+      return 'raw_moonfin';
+    case 'spiced_oasis_koi':
+      return 'raw_oasis_koi';
+    case 'glacial_stew':
+      return 'raw_glacial_eel';
+    case 'cinderfish_feast':
+      return 'raw_cinderfish';
+    default:
+      return dishId;
   }
 }
 

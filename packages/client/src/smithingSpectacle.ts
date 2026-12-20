@@ -102,63 +102,66 @@ export function getFoundryWorkstationOffset(
   const meta = getSmithingStationMeta(nodeId, tierId);
 
   if (meta.isIndoor) {
-    // Spacious Indoor Grand Master Foundry (Orin's Grand Smithy & Guild Master Foundry)!
-    // Hero genuinely walks across 5 distinct stations: Blast Furnace -> Mold Bench -> Horned Anvil -> Armor Mandrel -> Grindstone/Quench!
+    // Indoor Grand Master Foundry (Orin's Grand Smithy & Guild Master Foundry):
+    // Toe-to-toe flush against every physical station (y=+0.10..+0.14 -> boots ~4-5px south of station plinth,
+    // outstretched right-facing hands (+0.44t) land dead-center on each forge/anvil/bench without hiding it!):
+    // West Blast Furnace (-1.77t) -> Mold Table (-1.09t) -> Horned Anvil (+0.31t) -> Armor Bench (+1.12t) -> Grindstone (+2.26t) -> Quench Barrel (+2.32t, y=1.24)!
     switch (station) {
       case 'furnace':
-        return { x: -2.05, y: 1.24 };
+        return { x: -2.22, y: 0.14 };
       case 'mold':
-        return { x: -1.05, y: 1.22 };
+        return { x: -1.54, y: 0.1 };
       case 'anvil':
-        return { x: 0.05, y: 1.18 };
+        return { x: -0.14, y: 0.1 };
       case 'armor_bench':
-        return { x: 1.25, y: 1.22 };
+        return { x: 0.68, y: 0.1 };
       case 'grindstone':
-        return { x: 2.12, y: 1.24 };
+        return { x: 1.82, y: 0.12 };
       case 'quench':
-        return { x: 1.65, y: 1.54 };
+        return { x: 1.88, y: 0.42 };
       case 'bench':
-        return { x: 0.12, y: 1.64 };
+        return { x: 0.02, y: 0.22 };
     }
   }
 
   if (meta.role === 'smelter') {
-    // Outdoor Ironpeak Blast Smelter Courtyard: Ore Hopper / Furnace Mouth -> Cast-Iron Mold Table -> Oak Quench Barrel -> Reveal!
+    // Outdoor Ironpeak Blast Smelter Courtyard (64x48 smelter + East Quench Barrel):
+    // Blast Furnace Mouth (-0.09t) -> Cast-Iron Mold Table (+0.59t) -> East Oak Quench Barrel (+1.44t)
     switch (station) {
       case 'furnace':
-        return { x: -0.44, y: 1.18 };
+        return { x: -0.54, y: 0.14 };
       case 'mold':
-        return { x: 0.56, y: 1.2 };
+        return { x: 0.14, y: 0.1 };
       case 'quench':
-        return { x: 1.26, y: 1.26 };
+        return { x: 1.0, y: 0.14 };
       case 'bench':
-        return { x: 0.18, y: 1.44 };
+        return { x: 0.12, y: 0.2 };
       case 'anvil':
-        return { x: 0.36, y: 1.2 };
+        return { x: -0.02, y: 0.12 };
       case 'armor_bench':
-        return { x: 0.6, y: 1.24 };
+        return { x: 0.14, y: 0.14 };
       case 'grindstone':
-        return { x: 1.05, y: 1.24 };
+        return { x: 0.84, y: 0.14 };
     }
   }
 
-  // Tier 2 Outdoor Quarry Forge & Anvil (Ironpeak Quarry Forge):
-  // Left Furnace (-0.54) -> Center-Right Horned Anvil (+0.38) -> Right Grindstone/Armor Bench (+1.08) -> Left-Front Quench Trough (-0.88)!
+  // Tier 2 Outdoor Quarry Forge & Anvil (46x42 forge/anvil + West Quench Barrel + East Grindstone):
+  // Left Furnace (-0.31t) -> Center-Right Horned Anvil (+0.31t) -> East Grindstone (+1.26t) -> West Quench Barrel (-1.24t)!
   switch (station) {
     case 'furnace':
-      return { x: -0.54, y: 1.18 };
+      return { x: -0.76, y: 0.12 };
     case 'mold':
-      return { x: -0.14, y: 1.26 };
+      return { x: -0.46, y: 0.14 };
     case 'anvil':
-      return { x: 0.38, y: 1.18 };
+      return { x: -0.14, y: 0.1 };
     case 'armor_bench':
-      return { x: 0.86, y: 1.22 };
+      return { x: -0.02, y: 0.14 };
     case 'grindstone':
-      return { x: 1.14, y: 1.24 };
+      return { x: 0.82, y: 0.12 };
     case 'quench':
-      return { x: -0.88, y: 1.32 };
+      return { x: -1.68, y: 0.14 };
     case 'bench':
-      return { x: 0.14, y: 1.44 };
+      return { x: 0.08, y: 0.2 };
   }
 }
 
