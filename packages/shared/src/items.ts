@@ -1365,7 +1365,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     defaultRarity: 'epic'
   },
 
-  // Timber Logs
+  // Timber Logs (1-per-slot in Backpack, auto-stored in Timber Harness & stacked infinitely in Bank!)
   oak_log: {
     id: 'oak_log',
     name: 'Oak Log',
@@ -1375,7 +1375,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'log',
     description: 'Warm-burning oak firewood used for campfire cooking.',
     sellValue: 8,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'common'
   },
   birch_log: {
@@ -1387,7 +1387,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'log',
     description: 'Aromatic pale birch timber ideal for smoking hearty river fish.',
     sellValue: 16,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'common'
   },
   willow_log: {
@@ -1399,7 +1399,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'log',
     description: 'Fragrant riverside willow wood that infuses gourmet fillets with keen focus.',
     sellValue: 28,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'uncommon'
   },
   elderwood_log: {
@@ -1411,7 +1411,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'log',
     description: 'Ancient ember-hearted timber used to brew legendary Starlight Salmon Stew.',
     sellValue: 52,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'rare'
   },
 
@@ -1595,7 +1595,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     defaultRarity: 'epic'
   },
 
-  // === Raw Ores & Smelted Bars ===
+  // === Raw Ores (1-per-slot in Backpack, auto-stored in Ore Sack & stacked infinitely in Bank!) & Smelted Bars ===
   copper_ore: {
     id: 'copper_ore',
     name: 'Copper Ore',
@@ -1605,7 +1605,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'ore',
     description: 'Warm reddish copper ore mined in Ironpeak Quarry. Smelt into Bronze Bars.',
     sellValue: 11,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'common'
   },
   iron_ore: {
@@ -1617,7 +1617,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'ore',
     description: 'Dense grey iron ore. Smelt into Iron Bars or forge Starlight Stones.',
     sellValue: 22,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'uncommon'
   },
   mithril_ore: {
@@ -1629,7 +1629,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'ore',
     description: 'Azure-veined mithril ore prized by master smiths for endgame arms & plate.',
     sellValue: 46,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'rare'
   },
   starlight_ore: {
@@ -1641,7 +1641,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'ore',
     description: 'Celestial crystalline ore from deep Ironpeak. Smelts into radiant Starlight Bars.',
     sellValue: 88,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'epic'
   },
   bronze_bar: {
@@ -3055,7 +3055,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'ore',
     description: 'Glowing volcanic ore mined in Obsidian Caldera (Mining Lv.9). Smelts into Magma Bars.',
     sellValue: 135,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'epic'
   },
   obsidian_ore: {
@@ -3067,7 +3067,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'ore',
     description: 'Apex volcanic crystal mined in Caldera Core (Mining Lv.11). Smelts into Obsidian Bars.',
     sellValue: 210,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'mythic'
   },
   magma_bar: {
@@ -3115,7 +3115,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     icon: 'log',
     description: 'Charred iron-hard volcanic timber felled in Obsidian Caldera (Woodcutting Lv.9).',
     sellValue: 115,
-    stackable: true,
+    stackable: false,
     defaultRarity: 'epic'
   },
   emberbloom_herb: {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addToResourcePouch,
   AP_PER_LEVEL,
   BASIC_ATTACKS,
   BESTIARY_MILESTONES,
@@ -34,6 +35,7 @@ import {
   getBestiarySummary,
   getCollectionLogBonus,
   getCollectionLogSummary,
+  getConsumableQuantity,
   getCookingBurnChance,
   getEffectiveItemStats,
   getEquipmentSalvageYield,
@@ -58,6 +60,8 @@ import {
   getPortalSignpostPos,
   getPriorTierPointGate,
   getQuestStatus,
+  getResourcePouchCapacity,
+  getResourcePouchUsed,
   getQuickConsumableSlots,
   getSecondJobSpellsForClass,
   getSharedVaultTransferFee,
@@ -1628,7 +1632,7 @@ describe('Lutik MMORPG Core Systems', () => {
       3200
     );
     expect(hero.activeSkill).toBeNull();
-    expect(hero.inventory.some((i) => i.templateId === 'raw_perch')).toBe(true);
+    expect(getConsumableQuantity(hero, 'raw_perch')).toBeGreaterThanOrEqual(1);
     expect(hero.skills.fishing.xp).toBeGreaterThan(fishXpBefore);
     const fishEnd = msgs.find((m) => m.type === 'fishing_end');
     expect(fishEnd && fishEnd.type === 'fishing_end' && fishEnd.reason === 'caught').toBe(true);
@@ -1683,7 +1687,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(felledOak.hp).toBe(0);
     expect(felledOak.depletedUntil).toBeGreaterThan(5300);
     expect(hero.activeSkill).toBeNull();
-    expect(hero.inventory.some((i) => i.templateId === 'oak_log')).toBe(true);
+    expect(getConsumableQuantity(hero, 'oak_log')).toBeGreaterThanOrEqual(1);
     expect(hero.skills.woodcutting.xp).toBeGreaterThan(wcXpBefore);
 
     // Advance past Oak Tree's 16s respawn timer -> regrows cleanly to full durability!
@@ -1702,7 +1706,7 @@ describe('Lutik MMORPG Core Systems', () => {
     const cookXpBefore = hero.skills.cooking.xp;
     world.handleMessage(hero.id, { type: 'cook_recipe', recipeId: 'cook_grilled_perch', count: 1 }, 22_200);
     expect(hero.inventory.some((i) => i.templateId === 'grilled_perch')).toBe(true);
-    expect(hero.inventory.some((i) => i.templateId === 'raw_perch')).toBe(false);
+    expect(getConsumableQuantity(hero, 'raw_perch')).toBe(0);
     expect(hero.skills.cooking.xp).toBeGreaterThan(cookXpBefore);
   });
 
@@ -2731,7 +2735,7 @@ describe('Lutik MMORPG Core Systems', () => {
     // Sweet-spot deals 2 dmg, then another sweet-spot deals 2 dmg to finish the 3-HP Copper Seam
     world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: copperNode.id }, 6100);
     world.handleMessage(hero.id, { type: 'woodcut_sweetspot', nodeId: copperNode.id }, 6800);
-    expect(hero.inventory.some((i) => i.templateId === 'copper_ore')).toBe(true);
+    expect(getConsumableQuantity(hero, 'copper_ore')).toBeGreaterThanOrEqual(1);
     expect(hero.skills.mining.xp > 0 || hero.skills.mining.level > 1).toBe(true);
     expect(hero.diaryStats?.oresMined ?? 0).toBeGreaterThanOrEqual(1);
     expect(hero.collectionLog?.copper_ore ?? 0).toBeGreaterThanOrEqual(1);
@@ -5384,7 +5388,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(msgs.some((m) => m.type === 'toast' && m.text.includes('No unlocked items'))).toBe(true);
   });
 
-  it('requires skilling tools to be equipped in the weapon slot, enforces skill level, cancels gathering on swap, and supports loadouts & legacy saves', async () => {
+  it('auto-uses skilling tools from Bag or Tool Belt while keeping weapons equipped, blocks missing/under-leveled tools, cancels gathering on swap, and supports loadouts & legacy saves', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.4);
     const msgs: ServerMessage[] = [];
@@ -5396,7 +5400,35 @@ describe('Lutik MMORPG Core Systems', () => {
     };
     const starterSwordId = hero.equipment.weapon!.id;
 
-    // 1. Legacy save migration: tool saved without slot gets slot: 'weapon' hydrated
+    // 1. Having NO skilling tool in weapon, Tool Belt, or Bag blocks fishing, woodcutting, and mining!
+    hero.zoneId = 'mirrorlake';
+    hero.x = 17;
+    hero.y = 8;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 800);
+    expect(hero.activeSkill).toBeNull();
+    expect(msgs.some((m) => m.type === 'toast' && m.text.toLowerCase().includes('rod'))).toBe(true);
+
+    hero.zoneId = 'whisperwood';
+    hero.x = 7;
+    hero.y = 7;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, 850);
+    expect(hero.activeSkill).toBeNull();
+    expect(msgs.some((m) => m.type === 'toast' && m.text.toLowerCase().includes('axe'))).toBe(true);
+
+    const copperNode = (OVERWORLD_BLUEPRINTS.ironpeak.map.resourceNodes ?? []).find(
+      (n) => n.kind === 'ore_vein' && n.tierId === 'copper_vein'
+    )!;
+    hero.zoneId = 'ironpeak';
+    hero.x = copperNode.x;
+    hero.y = copperNode.y + 1;
+    msgs.length = 0;
+    world.handleMessage(hero.id, { type: 'interact_node', nodeId: copperNode.id }, 900);
+    expect(hero.activeSkill).toBeNull();
+    expect(msgs.some((m) => m.type === 'toast' && m.text.toLowerCase().includes('pickaxe'))).toBe(true);
+
+    // 2. Legacy save migration: tool saved without slot gets slot: 'weapon' hydrated
     const legacyTool = createItemInstance('wooden_fishing_pole', { id: 'legacy_pole' });
     delete (legacyTool as any).slot;
     hero.inventory.push(legacyTool);
@@ -5409,33 +5441,33 @@ describe('Lutik MMORPG Core Systems', () => {
       createItemInstance('bronze_pickaxe', { id: 'bag_pick' })
     );
 
-    // 2. Having tools ONLY in Bag (sword still equipped) blocks fishing, woodcutting, and mining with clear equip prompt!
+    // 2b. Carrying tools in Bag (sword still equipped) auto-uses the right tool without swapping out the sword!
     hero.zoneId = 'mirrorlake';
     hero.x = 17;
     hero.y = 8;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_1' }, 1000);
-    expect(hero.activeSkill).toBeNull();
-    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Equip your Ash Fishing Pole in your Weapon slot'))).toBe(true);
+    expect(hero.activeSkill).toBe('fishing');
+    expect(hero.equipment.weapon?.id).toBe(starterSwordId);
+    world.handleMessage(hero.id, { type: 'fishing_cancel' }, 1050);
 
     hero.zoneId = 'whisperwood';
     hero.x = 7;
     hero.y = 7;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'tree_oak_1' }, 1100);
-    expect(hero.activeSkill).toBeNull();
-    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Equip your Iron Hatchet in your Weapon slot'))).toBe(true);
+    expect(hero.activeSkill).toBe('woodcutting');
+    expect(hero.equipment.weapon?.id).toBe(starterSwordId);
+    hero.activeSkill = null;
 
-    const copperNode = (OVERWORLD_BLUEPRINTS.ironpeak.map.resourceNodes ?? []).find(
-      (n) => n.kind === 'ore_vein' && n.tierId === 'copper_vein'
-    )!;
     hero.zoneId = 'ironpeak';
     hero.x = copperNode.x;
     hero.y = copperNode.y + 1;
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: copperNode.id }, 1200);
-    expect(hero.activeSkill).toBeNull();
-    expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Equip your Bronze Pickaxe in your Weapon slot'))).toBe(true);
+    expect(hero.activeSkill).toBe('mining');
+    expect(hero.equipment.weapon?.id).toBe(starterSwordId);
+    hero.activeSkill = null;
 
     // 3. Equipping Tier 2 Riverwood Rod (Req Fishing Lv.3) at Fishing Lv.1 is blocked
     msgs.length = 0;
@@ -6446,10 +6478,10 @@ describe('Lutik MMORPG Core Systems', () => {
     const world = new GameWorld(store, () => 0.5);
     const hero = await world.addPlayer('TidyPacker', 'knight', () => {});
     hero.inventory = [
-      createItemInstance('oak_log', { id: 'log_1', quantity: 2 }),
+      createItemInstance('bronze_bar', { id: 'bar_1', quantity: 2 }),
       createItemInstance('health_potion', { id: 'pot_1', quantity: 3 }),
       createItemInstance('valen_greatsword', { id: 'rare_sw', rarity: 'rare' }),
-      createItemInstance('oak_log', { id: 'log_2', quantity: 4 }),
+      createItemInstance('bronze_bar', { id: 'bar_2', quantity: 4 }),
       createItemInstance('iron_hatchet', { id: 'axe_1', rarity: 'common' }),
       createItemInstance('squire_hauberk', { id: 'common_arm', rarity: 'common' })
     ];
@@ -6460,14 +6492,14 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(beforeLock.rareOrHigherCount).toBe(1);
     expect(beforeLock.notableNames.length).toBeGreaterThanOrEqual(2);
 
-    // 2. 1-tap Sort Bag compacts the split oak_log stacks (2 + 4 = 6) and orders Tools -> Equipment -> Consumables -> Materials
+    // 2. 1-tap Sort Bag compacts the split bronze_bar stacks (2 + 4 = 6) and orders Tools -> Equipment -> Consumables -> Materials
     world.handleMessage(hero.id, { type: 'sort_inventory' }, 1000);
     expect(hero.inventory.length).toBe(5);
     expect(hero.inventory[0].kind).toBe('tool');
     expect(hero.inventory[1].id).toBe('rare_sw');
     expect(hero.inventory[2].id).toBe('common_arm');
     expect(hero.inventory[3].kind).toBe('consumable');
-    expect(hero.inventory[4].templateId).toBe('oak_log');
+    expect(hero.inventory[4].templateId).toBe('bronze_bar');
     expect(hero.inventory[4].quantity).toBe(6);
 
     // 3. lock_valuables locks tools & Rare+ gear while leaving common gear/materials unlocked for Sell All
@@ -9857,7 +9889,7 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(fullBonus.highestMilestone?.pct).toBe(100);
   });
 
-  it('enforces spot-specific fishing tools with seamless bag auto-swap, fills backpack with OSRS unstacked raw fish, cooks across slots, and stacks raw fish in Bank Vault', async () => {
+  it('enforces spot-specific fishing tools with seamless bag auto-use, fills Angler Creel then OSRS unstacked backpack slots, cooks across slots, and stacks raw fish in Bank Vault', async () => {
     const store = new MemoryCharacterStore();
     const world = new GameWorld(store, () => 0.5);
     const msgs: ServerMessage[] = [];
@@ -9882,29 +9914,33 @@ describe('Lutik MMORPG Core Systems', () => {
     expect(msgs.some((m) => m.type === 'fishing_start')).toBe(false);
     expect(msgs.some((m) => m.type === 'toast' && m.text.includes('Cast Net'))).toBe(true);
 
-    // 2. Put Small Cast Net in bag while holding a Fishing Rod -> seamlessly auto-swaps to Cast Net & starts fishing!
+    // 2. Put Small Cast Net in bag while holding a Fishing Rod -> seamlessly auto-uses Cast Net from Bag without unequipping weapon!
     hero.inventory.push(createItemInstance('small_cast_net', { id: 'net_in_bag', quantity: 1 }));
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_2' }, 1200);
     expect(hero.activeSkill).toBe('fishing');
-    expect(hero.equipment.weapon?.templateId).toBe('small_cast_net');
-    expect(hero.inventory.some((i) => i.templateId === 'riverwood_rod')).toBe(true);
+    expect(hero.equipment.weapon?.templateId).toBe('riverwood_rod');
     const start1 = msgs.find((m) => m.type === 'fishing_start');
     expect(start1 && start1.type === 'fishing_start' && start1.session.toolStyle === 'net').toBe(true);
+    expect(start1 && start1.type === 'fishing_start' && start1.session.toolTemplateId === 'small_cast_net').toBe(true);
 
-    // 3. Catching raw fish adds individual OSRS unstacked slots (quantity 1 each)!
+    // 3. Catching raw fish fills Angler's Creel first, then overflows into individual OSRS unstacked backpack slots (quantity 1 each)!
     const invCountBefore = hero.inventory.length;
     world.handleMessage(
       hero.id,
       { type: 'fishing_resolve', sessionId: (start1 as Extract<ServerMessage, { type: 'fishing_start' }>).session.sessionId, success: true, perfect: false },
       3500
     );
-    expect(hero.inventory.length).toBe(invCountBefore + 1);
-    const firstFish = hero.inventory[hero.inventory.length - 1];
-    expect(firstFish.quantity).toBe(1);
-    expect(firstFish.templateId === 'raw_perch' || firstFish.templateId === 'raw_trout').toBe(true);
+    expect(getResourcePouchUsed(hero.resourcePouches, 'fish')).toBe(1);
+    expect(hero.inventory.length).toBe(invCountBefore);
+    expect(getConsumableQuantity(hero, 'raw_perch') + getConsumableQuantity(hero, 'raw_trout')).toBe(1);
 
-    // 4. Fill backpack to MAX_INVENTORY_SIZE - 1, catch one more fish -> fishing_end reports bagFull: true & blocks next cast!
+    // Fill remaining Angler's Creel capacity so the next catch overflows 1-per-slot into Backpack!
+    const { capacity: creelCap } = getResourcePouchCapacity(hero.skills.fishing.level);
+    addToResourcePouch(hero, 'raw_perch', creelCap - 1);
+    expect(getResourcePouchUsed(hero.resourcePouches, 'fish')).toBe(creelCap);
+
+    // 4. Fill backpack to MAX_INVENTORY_SIZE - 1, catch one more fish -> overflows into last Backpack slot, reports bagFull: true & blocks next cast!
     while (hero.inventory.length < MAX_INVENTORY_SIZE - 1) {
       hero.inventory.push(createItemInstance('raw_perch', { id: `filler_perch_${hero.inventory.length}`, quantity: 1 }));
     }
@@ -9919,23 +9955,29 @@ describe('Lutik MMORPG Core Systems', () => {
       6200
     );
     expect(hero.inventory.length).toBe(MAX_INVENTORY_SIZE);
+    const overflowFish = hero.inventory[hero.inventory.length - 1];
+    expect(overflowFish.quantity).toBe(1);
+    expect(overflowFish.templateId === 'raw_perch' || overflowFish.templateId === 'raw_trout').toBe(true);
     const fullEnd = msgs.find((m) => m.type === 'fishing_end') as Extract<ServerMessage, { type: 'fishing_end' }>;
     expect(fullEnd?.reason).toBe('caught');
     expect(fullEnd?.bagFull).toBe(true);
     expect(fullEnd?.bagUsed).toBe(MAX_INVENTORY_SIZE);
 
-    // Trying to recast with a full backpack is blocked cleanly!
+    // Trying to recast with both Angler's Creel and Backpack full is blocked cleanly!
     msgs.length = 0;
     world.handleMessage(hero.id, { type: 'interact_node', nodeId: 'fish_mirror_shallow_2' }, 6600);
     expect(hero.activeSkill).toBeNull();
     expect(msgs.some((m) => m.type === 'toast' && m.text.toLowerCase().includes('full'))).toBe(true);
 
     // 5. Multi-slot cooking consumes unstacked raw_perch across slots cleanly!
+    hero.resourcePouches = {};
     hero.inventory = [
       createItemInstance('raw_perch', { id: 'cook_p1', quantity: 1 }),
       createItemInstance('raw_perch', { id: 'cook_p2', quantity: 1 }),
       createItemInstance('raw_perch', { id: 'cook_p3', quantity: 1 }),
-      createItemInstance('oak_log', { id: 'cook_oak', quantity: 3 })
+      createItemInstance('oak_log', { id: 'cook_oak1', quantity: 1 }),
+      createItemInstance('oak_log', { id: 'cook_oak2', quantity: 1 }),
+      createItemInstance('oak_log', { id: 'cook_oak3', quantity: 1 })
     ];
     hero.x = 20;
     hero.y = 10; // Next to Mirrorlake campfire (20, 11)

@@ -311,6 +311,21 @@ export interface PlayerSkills {
   runecrafting: SkillProgress;
 }
 
+export type ToolBeltSlot =
+  | 'axe'
+  | 'pickaxe'
+  | 'fish_rod'
+  | 'fish_net'
+  | 'fish_fly_rod'
+  | 'fish_spear'
+  | 'fish_harpoon';
+
+export type ToolBeltMap = Partial<Record<ToolBeltSlot, ItemInstance>>;
+
+export type ResourcePouchKind = 'fish' | 'ore' | 'log';
+
+export type ResourcePouchState = Partial<Record<ResourcePouchKind, Record<string, number>>>;
+
 export type SlayerUnlockId =
   | 'slayer_helm'
   | 'superior_foes'
@@ -665,6 +680,8 @@ export interface PlayerState {
   skills: PlayerSkills;
   equipment: EquipmentMap;
   inventory: ItemInstance[];
+  toolBelt?: ToolBeltMap; // Dedicated 7-slot Skilling Tool Belt (keeps rods, nets, axes & picks out of Backpack!)
+  resourcePouches?: ResourcePouchState; // Skill-scaled raw resource pouches (Angler's Creel, Ore Sack, Timber Harness)
   bank?: ItemInstance[]; // 60-slot Valenhold Bank Vault
   sharedBank?: ItemInstance[]; // 30-slot Account-Wide Shared Vault (transfers incur Royal Transfer Fee)
   buybackItems?: ShopBuybackEntry[]; // Session buyback history (last 10 items sold at shop)
@@ -1778,6 +1795,10 @@ export type ClientMessage =
   | { type: 'bank_withdraw_batch'; itemIds: string[] }
   | { type: 'bank_deposit_all' }
   | { type: 'bank_deposit_resources' }
+  | { type: 'tool_belt_stow'; itemId: string }
+  | { type: 'tool_belt_remove'; slot: ToolBeltSlot }
+  | { type: 'pouch_empty_to_bag'; pouch: ResourcePouchKind }
+  | { type: 'pouch_deposit_bank'; pouch: ResourcePouchKind }
   | { type: 'market_query' }
   | { type: 'market_list_item'; itemId: string; priceGold: number; quantity?: number }
   | { type: 'market_buy'; listingId: string }

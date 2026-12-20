@@ -417,6 +417,12 @@ export function normalizeLoadedPlayer(parsed: PlayerState): PlayerState {
   if (!Array.isArray(parsed.bank)) {
     parsed.bank = [];
   }
+  if (!parsed.toolBelt || typeof parsed.toolBelt !== 'object') {
+    parsed.toolBelt = {};
+  }
+  if (!parsed.resourcePouches || typeof parsed.resourcePouches !== 'object') {
+    parsed.resourcePouches = {};
+  }
   if (!Array.isArray(parsed.questItems)) {
     parsed.questItems = [];
   }

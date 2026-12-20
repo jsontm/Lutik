@@ -1,9 +1,11 @@
 import {
+  addToResourcePouch,
   computePlayerStats,
   createItemInstance,
   createNewPlayer,
   GameWorld,
   generateId,
+  getToolBeltSlotForTemplate,
   getTotalEarnedAp,
   getTotalEarnedSp,
   getTotalSpentAp,
@@ -33,7 +35,7 @@ import type { ActiveAccountSession } from './accountClient';
 import type { LocalNetworkTransport } from './network';
 
 const PLAYTEST_ACCOUNT_ID = 'playtest_slice1_account';
-const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v12';
+const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v13';
 const PLAYTEST_MAX_CHARACTER_SLOTS = 15;
 export const PLAYTEST_CHAR_XP_MULT = 10;
 export const PLAYTEST_SKILL_XP_MULT = 4;
@@ -47,6 +49,23 @@ interface PlaytestRosterEntry {
 function makeItem(templateId: string, quantity = 1, rarity?: Rarity): ItemInstance {
   const resolvedRarity = rarity ?? ITEM_TEMPLATES[templateId]?.defaultRarity ?? 'common';
   return createItemInstance(templateId, { id: generateId(), rarity: resolvedRarity, quantity });
+}
+
+function expandPresetItems(entries: Array<{ templateId: string; quantity?: number }> | undefined): ItemInstance[] {
+  if (!entries) return [];
+  const out: ItemInstance[] = [];
+  for (const entry of entries) {
+    const qty = Math.max(1, entry.quantity ?? 1);
+    const tpl = ITEM_TEMPLATES[entry.templateId];
+    if (tpl && !tpl.stackable && qty > 1) {
+      for (let i = 0; i < qty; i++) {
+        out.push(makeItem(entry.templateId, 1));
+      }
+    } else {
+      out.push(makeItem(entry.templateId, qty));
+    }
+  }
+  return out;
 }
 
 const ENDGAME_UNLOCK_QUEST_IDS = [
@@ -79,6 +98,8 @@ function buildShowcaseHero(config: {
   subClass?: SubClassId | null;
   basicAttackId: string;
   equipment: Partial<Record<EquipSlot, string>>;
+  toolBelt?: string[];
+  pouches?: Array<{ templateId: string; quantity: number }>;
   extraInventory?: Array<{ templateId: string; quantity?: number }>;
   actionBars: string[][];
   skillRanks?: Record<string, number>;
@@ -162,6 +183,14 @@ function buildShowcaseHero(config: {
     }
   }
 
+  player.toolBelt = {};
+  const stowOnBelt = (templateId: string) => {
+    const slot = getToolBeltSlotForTemplate(templateId);
+    if (slot) {
+      player.toolBelt![slot] = makeItem(templateId, 1);
+    }
+  };
+
   player.skillRanks = { ...(config.skillRanks ?? {}) };
   player.unspentAp = Math.max(0, getTotalEarnedAp(player.level) - getTotalSpentAp(player));
   player.unspentSp = Math.max(0, getTotalEarnedSp(player.level, player.jobTier) - getTotalSpentSp(player));
@@ -192,7 +221,10 @@ function buildShowcaseHero(config: {
       };
     }
 
-    // Stock full endgame sandbox kit: Supreme potions, subclass/AP/SP respec scrolls, upgrade mats & obsidian tools
+    // Belt endgame tools cleanly so Backpack stays spacious!
+    stowOnBelt('obsidian_rod');
+    stowOnBelt('obsidian_axe');
+    stowOnBelt('obsidian_pickaxe');
     player.inventory = [
       makeItem('supreme_health_potion', 30),
       makeItem('supreme_mana_potion', 30),
@@ -203,10 +235,7 @@ function buildShowcaseHero(config: {
       makeItem('starlight_stone', 20),
       makeItem('safe_charm', 10),
       makeItem('scroll_10_legend', 3),
-      makeItem('obsidian_rod', 1),
-      makeItem('obsidian_axe', 1),
-      makeItem('obsidian_pickaxe', 1),
-      ...(config.extraInventory ?? []).map((entry) => makeItem(entry.templateId, entry.quantity ?? 1))
+      ...expandPresetItems(config.extraInventory)
     ];
   } else if (config.level >= 15) {
     // Authentic Lv.15 1st-Job progression kit: unlocked mid-game zones, matching combat skills, & starter mount available
@@ -225,26 +254,29 @@ function buildShowcaseHero(config: {
         xpToNext: skillXpForNext(targetLevel)
       };
     }
+    stowOnBelt('riverwood_rod');
     player.inventory = [
       makeItem('health_potion', 25),
       makeItem('mana_potion', 25),
       makeItem('town_return_scroll', 5),
       makeItem('sp_reset_scroll', 2),
       makeItem('ap_reset_scroll', 2),
-      makeItem('riverwood_rod', 1),
-      ...(config.extraInventory ?? []).map((entry) => makeItem(entry.templateId, entry.quantity ?? 1))
+      ...expandPresetItems(config.extraInventory)
     ];
   } else {
-    // Stock plenty of potions + a starter fishing pole + skilling hub discovery so testers can try every skill freely
+    // Stock plenty of potions + starter fishing pole on Tool Belt + skilling hub discovery so testers can try every skill freely
     player.discoveredZones = ['valenhold', 'meadows', 'mirrorlake', 'whisperwood', 'ironpeak'];
+    stowOnBelt('wooden_fishing_pole');
     player.inventory = [
       makeItem('health_potion', 20),
       makeItem('mana_potion', 20),
-      makeItem('wooden_fishing_pole', 1),
-      ...(config.extraInventory ?? []).map((entry) => makeItem(entry.templateId, entry.quantity ?? 1))
+      ...expandPresetItems(config.extraInventory)
     ];
   }
 
+  for (const toolId of config.toolBelt ?? []) {
+    stowOnBelt(toolId);
+  }
   if (config.lifeSkillLevels) {
     for (const [k, lvl] of Object.entries(config.lifeSkillLevels) as Array<[SkillKey, number | undefined]>) {
       if (typeof lvl === 'number' && lvl > 0) {
@@ -272,6 +304,10 @@ function buildShowcaseHero(config: {
       stage: 3,
       completedAt: Date.now()
     };
+  }
+  player.resourcePouches = {};
+  for (const pEntry of config.pouches ?? []) {
+    addToResourcePouch(player, pEntry.templateId, pEntry.quantity);
   }
 
   const stats = computePlayerStats(player);
@@ -607,29 +643,34 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         boots: 'strider_boots',
         cape: 'angler_cape'
       },
-      extraInventory: [
-        { templateId: 'riverwood_rod' },
-        { templateId: 'small_cast_net' },
-        { templateId: 'willow_fly_rod' },
-        { templateId: 'barbed_fishing_spear' },
-        { templateId: 'iron_harpoon' },
-        { templateId: 'starlight_rod' },
-        { templateId: 'iron_hatchet' },
-        { templateId: 'bronze_pickaxe' },
+      toolBelt: [
+        'starlight_rod',
+        'small_cast_net',
+        'willow_fly_rod',
+        'barbed_fishing_spear',
+        'iron_harpoon',
+        'iron_hatchet',
+        'bronze_pickaxe'
+      ],
+      pouches: [
         { templateId: 'raw_perch', quantity: 2 },
         { templateId: 'raw_trout', quantity: 1 },
         { templateId: 'raw_bass', quantity: 1 },
         { templateId: 'raw_golden_carp', quantity: 1 },
         { templateId: 'raw_moonfin', quantity: 1 },
         { templateId: 'raw_oasis_koi', quantity: 1 },
-        { templateId: 'raw_starlight_salmon', quantity: 1 },
         { templateId: 'raw_cinderfish', quantity: 1 },
-        { templateId: 'oak_log', quantity: 4 },
-        { templateId: 'birch_log', quantity: 4 },
-        { templateId: 'willow_log', quantity: 4 },
-        { templateId: 'elderwood_log', quantity: 4 },
-        { templateId: 'ashen_log', quantity: 4 },
-        { templateId: 'copper_ore', quantity: 4 },
+        { templateId: 'oak_log', quantity: 2 },
+        { templateId: 'birch_log', quantity: 2 },
+        { templateId: 'willow_log', quantity: 2 },
+        { templateId: 'ashen_log', quantity: 2 },
+        { templateId: 'copper_ore', quantity: 4 }
+      ],
+      extraInventory: [
+        { templateId: 'raw_starlight_salmon', quantity: 1 },
+        { templateId: 'raw_perch', quantity: 1 },
+        { templateId: 'elderwood_log', quantity: 2 },
+        { templateId: 'oak_log', quantity: 1 },
         { templateId: 'sunleaf_herb', quantity: 4 },
         { templateId: 'rune_essence', quantity: 6 }
       ],
@@ -667,24 +708,28 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
         boots: 'strider_boots',
         cape: 'ironpeak_diary_cape'
       },
+      toolBelt: ['mithril_pickaxe', 'iron_hatchet', 'riverwood_rod'],
+      pouches: [
+        { templateId: 'copper_ore', quantity: 2 },
+        { templateId: 'iron_ore', quantity: 2 },
+        { templateId: 'mithril_ore', quantity: 2 },
+        { templateId: 'starlight_ore', quantity: 2 },
+        { templateId: 'oak_log', quantity: 3 },
+        { templateId: 'birch_log', quantity: 3 },
+        { templateId: 'ashen_log', quantity: 2 }
+      ],
       extraInventory: [
-        { templateId: 'mithril_pickaxe' },
-        { templateId: 'bronze_pickaxe' },
-        { templateId: 'copper_ore', quantity: 8 },
-        { templateId: 'iron_ore', quantity: 8 },
-        { templateId: 'mithril_ore', quantity: 6 },
-        { templateId: 'starlight_ore', quantity: 6 },
-        { templateId: 'magma_ore', quantity: 6 },
-        { templateId: 'obsidian_ore', quantity: 6 },
+        { templateId: 'copper_ore', quantity: 2 },
+        { templateId: 'iron_ore', quantity: 2 },
+        { templateId: 'mithril_ore', quantity: 2 },
+        { templateId: 'magma_ore', quantity: 2 },
+        { templateId: 'obsidian_ore', quantity: 2 },
         { templateId: 'bronze_bar', quantity: 6 },
         { templateId: 'iron_bar', quantity: 6 },
         { templateId: 'mithril_bar', quantity: 10 },
         { templateId: 'starlight_bar', quantity: 8 },
         { templateId: 'magma_bar', quantity: 10 },
         { templateId: 'obsidian_bar', quantity: 10 },
-        { templateId: 'oak_log', quantity: 6 },
-        { templateId: 'birch_log', quantity: 6 },
-        { templateId: 'ashen_log', quantity: 6 },
         { templateId: 'rune_essence', quantity: 6 }
       ],
       lifeSkillLevels: {

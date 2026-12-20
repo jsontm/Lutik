@@ -1,4 +1,14 @@
-import type { FishingToolStyle, ItemInstance, PlayerState, Rarity, ToolKind } from './types.js';
+import type {
+  FishingToolStyle,
+  ItemInstance,
+  PlayerState,
+  Rarity,
+  ResourcePouchKind,
+  ResourcePouchState,
+  ToolBeltMap,
+  ToolBeltSlot,
+  ToolKind
+} from './types.js';
 import { ITEM_TEMPLATES } from './items.js';
 
 export interface FishCatchDef {
@@ -1630,44 +1640,354 @@ export function getBestFishingToolForStyle(
   return best;
 }
 
-/**
- * Resolves the highest-tier qualifying gathering tool from EITHER the player's equipped weapon slot
- * OR their inventory bag — letting heroes keep their combat weapon equipped while skilling!
- */
-export function getBestAvailableTool(
-  player: Pick<PlayerState, 'equipment' | 'inventory'>,
-  toolKind: ToolKind,
-  skillLevel: number
-): { item: ItemInstance; tier: number; fromBag: boolean } | null {
-  const eq = getEquippedTool(player, toolKind, skillLevel);
-  const bag = getBestToolInInventory(player.inventory, toolKind, skillLevel);
-  if (eq && (!bag || eq.tier >= bag.tier)) {
-    return { item: eq.item, tier: eq.tier, fromBag: false };
+export interface SkillProgressionEraDef {
+  era: number;
+  name: string;
+  minLevel: number;
+  maxLevel: number;
+  regionName: string;
+  color: string;
+}
+
+export const SKILL_PROGRESSION_ERAS: readonly SkillProgressionEraDef[] = [
+  { era: 1, name: 'Novice', minLevel: 1, maxLevel: 20, regionName: 'Heartland Valleys', color: '#86efac' },
+  { era: 2, name: 'Apprentice', minLevel: 21, maxLevel: 40, regionName: 'Whisperwood & Ironpeak', color: '#7dd3fc' },
+  { era: 3, name: 'Journeyman', minLevel: 41, maxLevel: 60, regionName: 'Sunscorched Desert', color: '#fcd34d' },
+  { era: 4, name: 'Veteran', minLevel: 61, maxLevel: 80, regionName: 'Frostpeak Reaches', color: '#93c5fd' },
+  { era: 5, name: 'Expert', minLevel: 81, maxLevel: 100, regionName: 'Ashen Warfront', color: '#fb923c' },
+  { era: 6, name: 'Artisan', minLevel: 101, maxLevel: 120, regionName: 'Starlight Archipelago', color: '#c084fc' },
+  { era: 7, name: 'Master', minLevel: 121, maxLevel: 140, regionName: 'Obsidian Caldera', color: '#f87171' },
+  { era: 8, name: 'Grandmaster', minLevel: 141, maxLevel: 160, regionName: 'Sunken Abyssal Rift', color: '#2dd4bf' },
+  { era: 9, name: 'Legend', minLevel: 161, maxLevel: 180, regionName: 'Celestial Highlands', color: '#fde047' },
+  { era: 10, name: 'Mythic', minLevel: 181, maxLevel: 200, regionName: 'Eternium Sanctum', color: '#f472b6' }
+];
+
+export function getSkillEra(level: number): SkillProgressionEraDef {
+  const clamped = Math.max(1, Math.min(200, Math.floor(level) || 1));
+  return (
+    SKILL_PROGRESSION_ERAS.find((e) => clamped >= e.minLevel && clamped <= e.maxLevel) ??
+    SKILL_PROGRESSION_ERAS[SKILL_PROGRESSION_ERAS.length - 1]
+  );
+}
+
+export const TOOL_BELT_SLOTS: readonly ToolBeltSlot[] = [
+  'pickaxe',
+  'axe',
+  'fish_rod',
+  'fish_net',
+  'fish_fly_rod',
+  'fish_spear',
+  'fish_harpoon'
+];
+
+export interface ToolBeltSlotMeta {
+  slot: ToolBeltSlot;
+  label: string;
+  shortLabel: string;
+  skillName: string;
+  placeholderIcon: string;
+  color: string;
+}
+
+export const TOOL_BELT_SLOT_META: Record<ToolBeltSlot, ToolBeltSlotMeta> = {
+  pickaxe: {
+    slot: 'pickaxe',
+    label: 'Mining Pickaxe',
+    shortLabel: 'Pickaxe',
+    skillName: 'Mining',
+    placeholderIcon: 'bronze_pickaxe',
+    color: '#fb923c'
+  },
+  axe: {
+    slot: 'axe',
+    label: 'Woodcutting Axe',
+    shortLabel: 'Axe',
+    skillName: 'Woodcutting',
+    placeholderIcon: 'iron_hatchet',
+    color: '#86efac'
+  },
+  fish_rod: {
+    slot: 'fish_rod',
+    label: 'Fishing Rod',
+    shortLabel: 'Rod',
+    skillName: 'Fishing',
+    placeholderIcon: 'riverwood_rod',
+    color: '#63d2ff'
+  },
+  fish_net: {
+    slot: 'fish_net',
+    label: 'Cast Net',
+    shortLabel: 'Net',
+    skillName: 'Fishing',
+    placeholderIcon: 'small_cast_net',
+    color: '#63d2ff'
+  },
+  fish_fly_rod: {
+    slot: 'fish_fly_rod',
+    label: 'Fly Fishing Rod',
+    shortLabel: 'Fly Rod',
+    skillName: 'Fishing',
+    placeholderIcon: 'willow_fly_rod',
+    color: '#63d2ff'
+  },
+  fish_spear: {
+    slot: 'fish_spear',
+    label: 'Fishing Spear',
+    shortLabel: 'Spear',
+    skillName: 'Fishing',
+    placeholderIcon: 'barbed_fishing_spear',
+    color: '#63d2ff'
+  },
+  fish_harpoon: {
+    slot: 'fish_harpoon',
+    label: 'Whaler Harpoon',
+    shortLabel: 'Harpoon',
+    skillName: 'Fishing',
+    placeholderIcon: 'iron_harpoon',
+    color: '#63d2ff'
   }
-  if (bag) {
-    return { item: bag.item, tier: bag.tier, fromBag: true };
+};
+
+export function getToolBeltSlotForTemplate(templateId: string): ToolBeltSlot | null {
+  const tpl = ITEM_TEMPLATES[templateId];
+  if (!tpl || tpl.kind !== 'tool' || !tpl.toolKind) return null;
+  if (tpl.toolKind === 'pickaxe') return 'pickaxe';
+  if (tpl.toolKind === 'axe') return 'axe';
+  if (tpl.toolKind === 'fishing_pole') {
+    const style = getFishingToolStyle(templateId);
+    switch (style) {
+      case 'net':
+        return 'fish_net';
+      case 'fly_rod':
+        return 'fish_fly_rod';
+      case 'spear':
+        return 'fish_spear';
+      case 'harpoon':
+        return 'fish_harpoon';
+      case 'rod':
+      default:
+        return 'fish_rod';
+    }
   }
   return null;
 }
 
+export function getToolBeltItems(toolBelt?: ToolBeltMap | null): ItemInstance[] {
+  if (!toolBelt) return [];
+  const items: ItemInstance[] = [];
+  for (const slot of TOOL_BELT_SLOTS) {
+    const item = toolBelt[slot];
+    if (item) items.push(item);
+  }
+  return items;
+}
+
+/**
+ * Resolves the highest-tier qualifying gathering tool from Equipped Weapon, Tool Belt, OR Backpack —
+ * letting heroes keep their combat weapon equipped and their Backpack completely free of tool clutter!
+ */
+export function getBestAvailableTool(
+  player: Pick<PlayerState, 'equipment' | 'inventory' | 'toolBelt'>,
+  toolKind: ToolKind,
+  skillLevel: number
+): { item: ItemInstance; tier: number; fromBag: boolean; fromBelt: boolean } | null {
+  const eq = getEquippedTool(player, toolKind, skillLevel);
+  const belt = getBestToolInInventory(getToolBeltItems(player.toolBelt), toolKind, skillLevel);
+  const bag = getBestToolInInventory(player.inventory, toolKind, skillLevel);
+
+  let best: { item: ItemInstance; tier: number; fromBag: boolean; fromBelt: boolean } | null = null;
+  if (eq) {
+    best = { item: eq.item, tier: eq.tier, fromBag: false, fromBelt: false };
+  }
+  if (belt && (!best || belt.tier > best.tier)) {
+    best = { item: belt.item, tier: belt.tier, fromBag: true, fromBelt: true };
+  }
+  if (bag && (!best || bag.tier > best.tier)) {
+    best = { item: bag.item, tier: bag.tier, fromBag: true, fromBelt: false };
+  }
+  return best;
+}
+
 /**
  * Resolves the highest-tier matching-style fishing tool (Net, Rod, Fly Rod, Spear, or Harpoon)
- * from EITHER the equipped weapon slot OR the player's inventory bag!
+ * from Equipped Weapon, Tool Belt, OR Backpack!
  */
 export function getBestAvailableFishingToolForStyle(
-  player: Pick<PlayerState, 'equipment' | 'inventory'>,
+  player: Pick<PlayerState, 'equipment' | 'inventory' | 'toolBelt'>,
   requiredStyle: FishingToolStyle,
   fishingLevel: number
-): { item: ItemInstance; tier: number; style: FishingToolStyle; fromBag: boolean } | null {
+): { item: ItemInstance; tier: number; style: FishingToolStyle; fromBag: boolean; fromBelt: boolean } | null {
   const eq = getEquippedFishingToolForStyle(player, requiredStyle, fishingLevel);
+  const belt = getBestFishingToolForStyle(getToolBeltItems(player.toolBelt), requiredStyle, fishingLevel);
   const bag = getBestFishingToolForStyle(player.inventory, requiredStyle, fishingLevel);
-  if (eq && (!bag || eq.tier >= bag.tier)) {
-    return { item: eq.item, tier: eq.tier, style: eq.style, fromBag: false };
+
+  let best: { item: ItemInstance; tier: number; style: FishingToolStyle; fromBag: boolean; fromBelt: boolean } | null =
+    null;
+  if (eq) {
+    best = { item: eq.item, tier: eq.tier, style: eq.style, fromBag: false, fromBelt: false };
   }
-  if (bag) {
-    return { item: bag.item, tier: bag.tier, style: bag.style, fromBag: true };
+  if (belt && (!best || belt.tier > best.tier)) {
+    best = { item: belt.item, tier: belt.tier, style: belt.style, fromBag: true, fromBelt: true };
   }
+  if (bag && (!best || bag.tier > best.tier)) {
+    best = { item: bag.item, tier: bag.tier, style: bag.style, fromBag: true, fromBelt: false };
+  }
+  return best;
+}
+
+export const RESOURCE_POUCH_KINDS: readonly ResourcePouchKind[] = ['fish', 'ore', 'log'];
+
+export interface ResourcePouchMeta {
+  kind: ResourcePouchKind;
+  name: string;
+  skillKey: 'fishing' | 'mining' | 'woodcutting';
+  skillLabel: string;
+  iconTemplateId: string;
+  color: string;
+  description: string;
+}
+
+export const RESOURCE_POUCH_META: Record<ResourcePouchKind, ResourcePouchMeta> = {
+  fish: {
+    kind: 'fish',
+    name: "Angler's Creel",
+    skillKey: 'fishing',
+    skillLabel: 'Fishing',
+    iconTemplateId: 'raw_perch',
+    color: '#63d2ff',
+    description: 'Auto-stores freshly caught raw fish and feeds Cooking stations directly.'
+  },
+  ore: {
+    kind: 'ore',
+    name: "Miner's Ore Sack",
+    skillKey: 'mining',
+    skillLabel: 'Mining',
+    iconTemplateId: 'copper_ore',
+    color: '#fb923c',
+    description: 'Auto-stores freshly mined raw ores and feeds Smelters & Forges directly.'
+  },
+  log: {
+    kind: 'log',
+    name: 'Timber Harness',
+    skillKey: 'woodcutting',
+    skillLabel: 'Woodcutting',
+    iconTemplateId: 'oak_log',
+    color: '#86efac',
+    description: 'Auto-stores freshly chopped raw logs and feeds Cooking hearths directly.'
+  }
+};
+
+const RESOURCE_POUCH_TIERS: readonly { minLevel: number; capacity: number }[] = [
+  { minLevel: 1, capacity: 8 },
+  { minLevel: 20, capacity: 12 },
+  { minLevel: 40, capacity: 18 },
+  { minLevel: 80, capacity: 24 },
+  { minLevel: 120, capacity: 32 },
+  { minLevel: 160, capacity: 44 }
+];
+
+export function getResourcePouchCapacity(skillLevel: number): {
+  capacity: number;
+  nextTierLevel: number | null;
+  nextCapacity: number | null;
+} {
+  const lvl = Math.max(1, Math.floor(skillLevel) || 1);
+  let idx = 0;
+  for (let i = 0; i < RESOURCE_POUCH_TIERS.length; i++) {
+    if (lvl >= RESOURCE_POUCH_TIERS[i].minLevel) idx = i;
+  }
+  const cur = RESOURCE_POUCH_TIERS[idx];
+  const next = RESOURCE_POUCH_TIERS[idx + 1] ?? null;
+  return {
+    capacity: cur.capacity,
+    nextTierLevel: next ? next.minLevel : null,
+    nextCapacity: next ? next.capacity : null
+  };
+}
+
+export function getResourcePouchKindForTemplate(templateId: string): ResourcePouchKind | null {
+  const tpl = ITEM_TEMPLATES[templateId];
+  if (!tpl || tpl.kind !== 'material' || tpl.stackable) return null;
+  if (tpl.icon === 'fish' || templateId.startsWith('raw_')) return 'fish';
+  if (tpl.icon === 'ore' || templateId.endsWith('_ore')) return 'ore';
+  if (tpl.icon === 'log' || templateId.endsWith('_log')) return 'log';
   return null;
+}
+
+export function isRawGatherableTemplate(templateId: string): boolean {
+  return getResourcePouchKindForTemplate(templateId) !== null;
+}
+
+export function getResourcePouchUsed(
+  pouches: ResourcePouchState | undefined,
+  kind: ResourcePouchKind
+): number {
+  const bucket = pouches?.[kind];
+  if (!bucket) return 0;
+  let total = 0;
+  for (const qty of Object.values(bucket)) {
+    if (typeof qty === 'number' && qty > 0) total += qty;
+  }
+  return total;
+}
+
+export function getResourcePouchTotalUsed(pouches: ResourcePouchState | undefined): number {
+  return (
+    getResourcePouchUsed(pouches, 'fish') +
+    getResourcePouchUsed(pouches, 'ore') +
+    getResourcePouchUsed(pouches, 'log')
+  );
+}
+
+export function getResourcePouchItemQty(
+  pouches: ResourcePouchState | undefined,
+  templateId: string
+): number {
+  const kind = getResourcePouchKindForTemplate(templateId);
+  if (!kind) return 0;
+  const qty = pouches?.[kind]?.[templateId];
+  return typeof qty === 'number' && qty > 0 ? qty : 0;
+}
+
+export function addToResourcePouch(
+  player: Pick<PlayerState, 'skills' | 'resourcePouches'>,
+  templateId: string,
+  amount: number
+): number {
+  const kind = getResourcePouchKindForTemplate(templateId);
+  if (!kind || amount <= 0) return 0;
+  const meta = RESOURCE_POUCH_META[kind];
+  const skillLvl = player.skills?.[meta.skillKey]?.level ?? 1;
+  const { capacity } = getResourcePouchCapacity(skillLvl);
+  const used = getResourcePouchUsed(player.resourcePouches, kind);
+  const free = Math.max(0, capacity - used);
+  const toStore = Math.min(free, amount);
+  if (toStore <= 0) return 0;
+  if (!player.resourcePouches) player.resourcePouches = {};
+  if (!player.resourcePouches[kind]) player.resourcePouches[kind] = {};
+  player.resourcePouches[kind]![templateId] = (player.resourcePouches[kind]![templateId] ?? 0) + toStore;
+  return toStore;
+}
+
+export function removeFromResourcePouch(
+  player: Pick<PlayerState, 'resourcePouches'>,
+  templateId: string,
+  amount: number
+): number {
+  const kind = getResourcePouchKindForTemplate(templateId);
+  if (!kind || amount <= 0) return 0;
+  const bucket = player.resourcePouches?.[kind];
+  if (!bucket) return 0;
+  const have = bucket[templateId] ?? 0;
+  if (have <= 0) return 0;
+  const take = Math.min(have, amount);
+  const left = have - take;
+  if (left <= 0) {
+    delete bucket[templateId];
+  } else {
+    bucket[templateId] = left;
+  }
+  return take;
 }
 
 export function getRequiredToolHintForStyle(style: FishingToolStyle): {
@@ -1728,8 +2048,11 @@ export function getQuickConsumableSlots(player: Pick<PlayerState, 'quickConsumab
   return [q, e];
 }
 
-export function getConsumableQuantity(player: Pick<PlayerState, 'inventory'>, templateId: string): number {
-  let total = 0;
+export function getConsumableQuantity(
+  player: Pick<PlayerState, 'inventory' | 'resourcePouches'>,
+  templateId: string
+): number {
+  let total = getResourcePouchItemQty(player.resourcePouches, templateId);
   for (const item of player.inventory) {
     if (item.templateId === templateId) {
       total += item.quantity;

@@ -29,6 +29,7 @@ import {
   getBagSellAllSummary,
   getBasicAttacksForClass,
   getBeginnerSpells,
+  getBestAvailableTool,
   getBestiaryEntries,
   getBestiarySummary,
   getBestToolInInventory,
@@ -40,6 +41,8 @@ import {
   getConsumableQuantity,
   getCookingBurnChance,
   getDefaultScrollSlots,
+  getSkillEra,
+  MAX_SKILL_LEVEL,
   FORGE_IMBUE_GOLD_COST,
   FORGE_REFORGE_GOLD_COST,
   getEffectiveItemStats,
@@ -702,12 +705,18 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       ${bodyHtml}
     `;
   } else {
-    const eqPole = getEquippedTool(player, 'fishing_pole', player.skills.fishing.level);
-    const eqAxe = getEquippedTool(player, 'axe', player.skills.woodcutting.level);
-    const eqPick = getEquippedTool(player, 'pickaxe', player.skills.mining.level);
-    const bagPole = getBestToolInInventory(player.inventory, 'fishing_pole', player.skills.fishing.level);
-    const bagAxe = getBestToolInInventory(player.inventory, 'axe', player.skills.woodcutting.level);
-    const bagPick = getBestToolInInventory(player.inventory, 'pickaxe', player.skills.mining.level);
+    const bestPole = getBestAvailableTool(player, 'fishing_pole', player.skills.fishing.level);
+    const bestAxe = getBestAvailableTool(player, 'axe', player.skills.woodcutting.level);
+    const bestPick = getBestAvailableTool(player, 'pickaxe', player.skills.mining.level);
+    const formatToolStatus = (
+      res: ReturnType<typeof getBestAvailableTool>,
+      missingHint: string
+    ): string => {
+      if (!res) return missingHint;
+      if (res.fromBelt) return `Tool Belt: ${res.item.name} (T${res.tier}) ✓ Auto-drawn`;
+      if (res.fromBag) return `In Bag: ${res.item.name} (T${res.tier}) ✓ Auto-drawn`;
+      return `Equipped: ${res.item.name} (T${res.tier}) ✓`;
+    };
 
     const lifeCards: Array<{
       key: SkillGuideKey;
@@ -721,14 +730,10 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       {
         key: 'fishing',
         name: 'Fishing',
-        icon: eqPole?.item.templateId ?? bagPole?.item.templateId ?? 'wooden_fishing_pole',
+        icon: bestPole?.item.templateId ?? 'wooden_fishing_pole',
         color: '#63d2ff',
         skill: player.skills.fishing,
-        subtitle: eqPole
-          ? `Equipped: ${eqPole.item.name} (T${eqPole.tier}) ✓`
-          : bagPole
-            ? `In Bag: ${bagPole.item.name} (T${bagPole.tier}) ✓ Auto-used`
-            : 'No Fishing Tool — Carry one in your bag to fish',
+        subtitle: formatToolStatus(bestPole, 'No Fishing Tool — Belt or carry one in your bag to fish'),
         unlockNote: Object.values(FISHING_SPOT_TIERS)
           .map((s) => `${s.name} (Lv.${s.reqLevel})`)
           .join(' • ')
@@ -736,14 +741,10 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
       {
         key: 'woodcutting',
         name: 'Woodcutting',
-        icon: eqAxe?.item.templateId ?? bagAxe?.item.templateId ?? 'iron_hatchet',
+        icon: bestAxe?.item.templateId ?? 'iron_hatchet',
         color: '#9ae66e',
         skill: player.skills.woodcutting,
-        subtitle: eqAxe
-          ? `Equipped: ${eqAxe.item.name} (T${eqAxe.tier}) ✓`
-          : bagAxe
-            ? `In Bag: ${bagAxe.item.name} (T${bagAxe.tier}) ✓ Auto-used`
-            : 'No Axe — Carry one in your bag to chop timber',
+        subtitle: formatToolStatus(bestAxe, 'No Axe — Belt or carry one in your bag to chop timber'),
         unlockNote: Object.values(WOODCUTTING_TREE_TIERS)
           .map((t) => `${t.name} (Lv.${t.reqLevel})`)
           .join(' • ')
@@ -754,20 +755,16 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         icon: 'starlight_salmon_stew',
         color: '#ffb84d',
         skill: player.skills.cooking,
-        subtitle: 'Cook raw fish + timber logs at any Campfire Hearth (0% burn at Starlight Cove!)',
+        subtitle: 'Cook raw fish + timber logs at any Campfire Hearth (draws directly from Pouches + Bag!)',
         unlockNote: `${COOKING_RECIPES.filter((r) => player.skills.cooking.level >= r.reqLevel).length} / ${COOKING_RECIPES.length} recipes unlocked`
       },
       {
         key: 'mining',
         name: 'Mining',
-        icon: eqPick?.item.templateId ?? bagPick?.item.templateId ?? 'bronze_pickaxe',
+        icon: bestPick?.item.templateId ?? 'bronze_pickaxe',
         color: '#fb923c',
         skill: player.skills.mining,
-        subtitle: eqPick
-          ? `Equipped: ${eqPick.item.name} (T${eqPick.tier}) ✓`
-          : bagPick
-            ? `In Bag: ${bagPick.item.name} (T${bagPick.tier}) ✓ Auto-used`
-            : 'No Pickaxe — Carry one in your bag to mine in Ironpeak Quarry',
+        subtitle: formatToolStatus(bestPick, 'No Pickaxe — Belt or carry one in your bag to mine in Ironpeak Quarry'),
         unlockNote: Object.values(MINING_ORE_TIERS)
           .map((o) => `${o.name} (Lv.${o.reqLevel})`)
           .join(' • ')
@@ -919,12 +916,13 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
                 <button type="button" class="equip-tooltip-close" data-close-tt="1" aria-label="Close Skill Guide">✕</button>
               </div>
               <div class="equip-tooltip-badges">
-                <span class="skill-lvl-pill">Lv.${curLv} • ${skillMeta.skill.xp}/${skillMeta.skill.xpToNext} XP (${pct}%)</span>
+                <span class="skill-lvl-pill">Lv.${curLv} / ${MAX_SKILL_LEVEL} • ${curLv >= MAX_SKILL_LEVEL ? 'MAX' : `${skillMeta.skill.xp}/${skillMeta.skill.xpToNext} XP (${pct}%)`}</span>
+                <span class="skill-lvl-pill" style="border-color:${getSkillEra(curLv).color}66; color:${getSkillEra(curLv).color};">Era ${getSkillEra(curLv).era} · ${getSkillEra(curLv).name}</span>
               </div>
             </div>
           </div>
           <div class="skill-xp-track" style="margin:2px 0 4px;">
-            <div class="skill-xp-fill" style="width:${pct}%; background:${guide.color};"></div>
+            <div class="skill-xp-fill" style="width:${curLv >= MAX_SKILL_LEVEL ? 100 : pct}%; background:${guide.color};"></div>
           </div>
           <div class="skill-guide-summary">${esc(guide.summary)}</div>
           ${skillMeta.subtitle ? `<div class="skill-guide-status-line">${esc(skillMeta.subtitle)}</div>` : ''}
@@ -936,7 +934,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
           </div>
           <div class="skill-guide-footer">
             <span>Unlocked <strong>${unlockedCount} / ${filtered.length}</strong> in ${esc(catLabelById.get(validCat) ?? 'All')}</span>
-            <span>Level Unlock Table</span>
+            <span>Cap Lv.${MAX_SKILL_LEVEL} • ${esc(getSkillEra(curLv).regionName)}</span>
           </div>
         </div>`;
 
@@ -968,9 +966,10 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
     if (ctx.compactPhone) {
       const tilesHtml = allSkills
         .map((s) => {
-          const pct = Math.min(100, Math.round((s.skill.xp / Math.max(1, s.skill.xpToNext)) * 100));
+          const pct = s.skill.level >= MAX_SKILL_LEVEL ? 100 : Math.min(100, Math.round((s.skill.xp / Math.max(1, s.skill.xpToNext)) * 100));
           const isSel = modalUiState.activeEquipTooltipOwner === 'skills' && modalUiState.inspectedSkillKey === s.key;
           const baseBorder = `${s.color}66`;
+          const era = getSkillEra(s.skill.level);
           return `
             <button
               type="button"
@@ -980,11 +979,11 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
               data-tt-owner="skills"
               data-base-border-color="${baseBorder}"
               style="border-color:${isSel ? '#ffe07d' : baseBorder};"
-              title="${esc(s.name)} Lv.${s.skill.level} — Tap for level unlocks"
+              title="${esc(s.name)} Lv.${s.skill.level}/${MAX_SKILL_LEVEL} (Era ${era.era} ${era.name}) — Tap for unlocks"
             >
               <div class="compact-skill-top">
                 <img src="${getItemSpriteDataUrl(s.icon)}" alt="" class="compact-skill-img" draggable="false" />
-                <strong class="compact-skill-lvl" style="color:${s.color}">${s.skill.level}</strong>
+                <strong class="compact-skill-lvl" style="color:${s.color}">${s.skill.level}<span style="font-size:0.56rem; opacity:0.65;">/${MAX_SKILL_LEVEL}</span></strong>
               </div>
               <span class="compact-skill-name">${esc(s.shortName)}</span>
               <div class="compact-skill-bar">
@@ -996,7 +995,7 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
 
       container.innerHTML = `
         ${tabBarHtml}
-        <div class="compact-inspector-hint">Tap any skill tile below (like <strong>Fishing</strong>) to open its level unlock guide!</div>
+        <div class="compact-inspector-hint">Tap any skill tile (cap <strong>Lv.${MAX_SKILL_LEVEL}</strong> across 10 Regions) to open its unlock guide!</div>
         <div class="compact-skill-grid">${tilesHtml}</div>
       `;
     } else {
@@ -1009,8 +1008,9 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
         sub?: string,
         unlock?: string
       ) => {
-        const pct = Math.min(100, Math.round((sk.xp / Math.max(1, sk.xpToNext)) * 100));
+        const pct = sk.level >= MAX_SKILL_LEVEL ? 100 : Math.min(100, Math.round((sk.xp / Math.max(1, sk.xpToNext)) * 100));
         const isSelected = modalUiState.activeEquipTooltipOwner === 'skills' && modalUiState.inspectedSkillKey === key;
+        const era = getSkillEra(sk.level);
         return `
           <button
             type="button"
@@ -1025,9 +1025,9 @@ export function renderSkills(container: HTMLElement, ctx: ModalContext): void {
             </div>
             <div class="skill-card-body">
               <div class="skill-card-head">
-                <strong style="color:${color}">${esc(name)}</strong>
+                <strong style="color:${color}">${esc(name)} <span style="font-size:0.68rem; color:${era.color}; font-weight:600;">· Era ${era.era}</span></strong>
                 <div class="skill-card-head-right">
-                  <span class="skill-lvl-pill">Lv.${sk.level} • ${sk.xp}/${sk.xpToNext} XP (${pct}%)</span>
+                  <span class="skill-lvl-pill">Lv.${sk.level}/${MAX_SKILL_LEVEL} • ${sk.level >= MAX_SKILL_LEVEL ? 'MAX' : `${sk.xp}/${sk.xpToNext} XP (${pct}%)`}</span>
                   <span class="skill-guide-open-pill">Unlocks ▸</span>
                 </div>
               </div>

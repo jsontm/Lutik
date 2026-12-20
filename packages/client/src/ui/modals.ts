@@ -23,6 +23,7 @@ import {
   getBagSellAllSummary,
   getBasicAttacksForClass,
   getBeginnerSpells,
+  getBestAvailableTool,
   getBestiaryEntries,
   getBestiarySummary,
   getBestToolInInventory,
@@ -34,6 +35,15 @@ import {
   getCookingBurnChance,
   getDefaultMovementSlots,
   getDefaultScrollSlots,
+  getResourcePouchCapacity,
+  getResourcePouchTotalUsed,
+  getResourcePouchUsed,
+  getToolBeltItems,
+  getToolBeltSlotForTemplate,
+  RESOURCE_POUCH_KINDS,
+  RESOURCE_POUCH_META,
+  TOOL_BELT_SLOT_META,
+  TOOL_BELT_SLOTS,
   FORGE_IMBUE_GOLD_COST,
   FORGE_REFORGE_GOLD_COST,
   getEffectiveBasicAttack,
@@ -184,12 +194,14 @@ import {
   type QuestCompleteEvent,
   type QuestStatus,
   type Rarity,
+  type ResourcePouchKind,
   type ScrollResult,
   type SkillGuideKey,
   type SlayerUnlockId,
   type SpellDef,
   type StatBlock,
   type SubClassId,
+  type ToolBeltSlot,
   type TradeSessionState,
   type UpgradeResult,
   type WorldBossStatus
@@ -1138,6 +1150,8 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
   const questPouch = player.questItems ?? [];
   const bagQuery = modalUiState.bagSearchQuery.trim().toLowerCase();
   const activeBagSubTab = modalUiState.bagSubTab;
+  const beltedToolsCount = getToolBeltItems(player.toolBelt).length;
+  const pouchItemsCount = getResourcePouchTotalUsed(player.resourcePouches);
 
   const bagInventoryTabsHtml = `
     <div class="bag-inventory-tabs" role="tablist" aria-label="Inventory Sections">
@@ -1154,11 +1168,21 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       <button
         type="button"
         role="tab"
+        aria-selected="${activeBagSubTab === 'skilling' ? 'true' : 'false'}"
+        class="bag-inv-tab-btn${activeBagSubTab === 'skilling' ? ' active' : ''}"
+        data-bag-subtab="skilling"
+      >
+        <span>${pixelIconHtml('node_anvil', 'px-icon-xs')} Tools &amp; Pouches</span>
+        <span class="bag-inv-tab-pill">${beltedToolsCount}/7${pouchItemsCount > 0 ? ` · ${pouchItemsCount}` : ''}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
         aria-selected="${activeBagSubTab === 'quest' ? 'true' : 'false'}"
         class="bag-inv-tab-btn${activeBagSubTab === 'quest' ? ' active' : ''}"
         data-bag-subtab="quest"
       >
-        <span>${pixelIconHtml('scroll', 'px-icon-xs')} Quest Items</span>
+        <span>${pixelIconHtml('scroll', 'px-icon-xs')} Quest</span>
         ${questPouch.length > 0 ? `<span class="bag-inv-tab-pill">${questPouch.length}</span>` : ''}
       </button>
     </div>
@@ -1167,7 +1191,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
   const bindBagSubTabButtons = (): void => {
     container.querySelectorAll<HTMLButtonElement>('[data-bag-subtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const next = btn.dataset.bagSubtab as 'backpack' | 'quest' | undefined;
+        const next = btn.dataset.bagSubtab as 'backpack' | 'skilling' | 'quest' | undefined;
         if (!next || next === modalUiState.bagSubTab) return;
         modalUiState.bagSubTab = next;
         dismissEquipTooltip('inventory');
@@ -1175,6 +1199,123 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
       });
     });
   };
+
+  if (activeBagSubTab === 'skilling') {
+    const beltSlotsHtml = TOOL_BELT_SLOTS.map((slot) => {
+      const meta = TOOL_BELT_SLOT_META[slot];
+      const tool = player.toolBelt?.[slot];
+      const r = tool ? RARITY_TABLE[tool.rarity] : null;
+      const tier = tool ? (ITEM_TEMPLATES[tool.templateId]?.toolTier ?? 1) : 0;
+      return `
+        <div class="panel-card" style="padding:6px 7px; display:flex; align-items:center; gap:7px; border-color:${tool ? `${r!.color}66` : 'rgba(255,255,255,0.12)'}; background:${tool ? 'rgba(26,20,16,0.88)' : 'rgba(18,14,12,0.52)'};">
+          <div class="item-icon-tile item-icon-tile-sm" style="border-color:${tool ? r!.color : '#475569'}; opacity:${tool ? 1 : 0.42}; flex-shrink:0;">
+            <img src="${getItemSpriteDataUrl(tool ? tool.templateId : meta.placeholderIcon)}" alt="" class="item-sprite-img" draggable="false" />
+          </div>
+          <div style="min-width:0; flex:1;">
+            <div style="font-size:0.7rem; font-weight:700; color:${tool ? r!.color : 'var(--ink-muted)'}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+              ${tool ? `${esc(tool.name)} <span style="color:#fde68a; font-size:0.62rem;">T${tier}</span>` : esc(meta.shortLabel)}
+            </div>
+            <div style="font-size:0.62rem; color:var(--ink-muted);">${tool ? `${meta.skillName} • Auto-drawn ✓` : `Empty ${meta.shortLabel} slot`}</div>
+          </div>
+          ${
+            tool
+              ? `<button type="button" class="btn-secondary btn-xs" data-belt-remove="${slot}" title="Move back to Backpack">To Bag</button>`
+              : ''
+          }
+        </div>`;
+    }).join('');
+
+    const pouchCardsHtml = RESOURCE_POUCH_KINDS.map((kind) => {
+      const meta = RESOURCE_POUCH_META[kind];
+      const skillLvl = player.skills?.[meta.skillKey]?.level ?? 1;
+      const { capacity, nextTierLevel, nextCapacity } = getResourcePouchCapacity(skillLvl);
+      const used = getResourcePouchUsed(player.resourcePouches, kind);
+      const pct = Math.min(100, Math.round((used / Math.max(1, capacity)) * 100));
+      const entries = Object.entries(player.resourcePouches?.[kind] ?? {}).filter(([, qty]) => qty > 0);
+      const chipsHtml =
+        entries.length > 0
+          ? entries
+              .map(([tplId, qty]) => {
+                const tpl = ITEM_TEMPLATES[tplId];
+                const col = tpl ? RARITY_TABLE[tpl.defaultRarity ?? 'common'].color : '#e2e8f0';
+                return `
+                  <span class="cook-ing-chip ok" style="border-color:${col}66; color:${col};">
+                    <img src="${getItemSpriteDataUrl(tplId)}" alt="" class="cook-ing-icon" draggable="false" />
+                    ${esc(tpl?.name ?? tplId)} ×${qty}
+                  </span>`;
+              })
+              .join('')
+          : `<span style="font-size:0.66rem; color:var(--ink-muted);">Empty — auto-fills when ${meta.skillLabel.toLowerCase()}!</span>`;
+
+      return `
+        <div class="panel-card" style="padding:7px 9px; border-color:${meta.color}55; display:flex; flex-direction:column; gap:5px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+            <strong style="color:${meta.color}; font-size:0.78rem;">${esc(meta.name)} <span style="color:#f8fafc;">(${used}/${capacity})</span></strong>
+            <span style="font-size:0.64rem; color:var(--ink-muted);">${meta.skillLabel} Lv.${skillLvl}${nextTierLevel ? ` · Lv.${nextTierLevel} → ${nextCapacity} cap` : ' · MAX cap'}</span>
+          </div>
+          <div class="skill-xp-track" style="height:5px;">
+            <div class="skill-xp-fill" style="width:${pct}%; background:${meta.color};"></div>
+          </div>
+          <div class="cook-ing-row" style="margin:0;">${chipsHtml}</div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:2px;">
+            ${
+              isBankOpen
+                ? `<button type="button" class="btn-primary btn-xs bank-btn-emerald" data-pouch-bank="${kind}" ${used === 0 ? 'disabled' : ''}>Deposit to Bank (${used})</button>`
+                : ''
+            }
+            <button type="button" class="btn-secondary btn-xs" data-pouch-empty="${kind}" ${used === 0 ? 'disabled' : ''}>Empty to Bag</button>
+          </div>
+        </div>`;
+    }).join('');
+
+    container.innerHTML = `
+      ${bagInventoryTabsHtml}
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:5px;">
+            <h3 class="section-heading" style="margin:0;">Tool Belt (${beltedToolsCount}/7)</h3>
+            <span style="font-size:0.64rem; color:var(--ink-muted);">Tap any tool in Backpack → Belt</span>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(156px, 1fr)); gap:5px;">${beltSlotsHtml}</div>
+        </div>
+        <div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:5px;">
+            <h3 class="section-heading" style="margin:0;">Skill Resource Pouches</h3>
+            ${
+              isBankOpen
+                ? `<button type="button" class="btn-primary btn-xs bank-btn-emerald" id="btn-skilling-deposit-raw">Deposit All Raw</button>`
+                : `<span style="font-size:0.64rem; color:var(--ink-muted);">Feeds Cooking &amp; Smithing automatically</span>`
+            }
+          </div>
+          <div style="display:flex; flex-direction:column; gap:6px;">${pouchCardsHtml}</div>
+        </div>
+      </div>
+    `;
+
+    bindBagSubTabButtons();
+    container.querySelectorAll<HTMLButtonElement>('[data-belt-remove]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const slot = btn.dataset.beltRemove as ToolBeltSlot | undefined;
+        if (slot) ctx.send({ type: 'tool_belt_remove', slot });
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-pouch-empty]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pouch = btn.dataset.pouchEmpty as ResourcePouchKind | undefined;
+        if (pouch) ctx.send({ type: 'pouch_empty_to_bag', pouch });
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-pouch-bank]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pouch = btn.dataset.pouchBank as ResourcePouchKind | undefined;
+        if (pouch) ctx.send({ type: 'pouch_deposit_bank', pouch });
+      });
+    });
+    container.querySelector<HTMLButtonElement>('#btn-skilling-deposit-raw')?.addEventListener('click', () => {
+      ctx.send({ type: 'bank_deposit_resources' });
+    });
+    return;
+  }
 
   if (activeBagSubTab === 'quest') {
     const visibleQuestItems = questPouch.filter((qi) => {
@@ -1715,6 +1856,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         ${reqLine}
         ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
         <div class="equip-tooltip-actions">
+          ${getToolBeltSlotForTemplate(item.templateId) ? `<button type="button" class="btn-primary btn-xs bank-btn-emerald" data-stow-tool="${item.id}">To Tool Belt</button>` : ''}
           ${isEquippable ? `<button type="button" class="btn-primary btn-xs${equipCheck.ok ? '' : ' is-equip-blocked'}" data-equip="${item.id}">Equip</button>` : ''}
           ${item.kind === 'consumable' ? `<button type="button" class="btn-primary btn-xs" data-use="${item.id}">Use</button>` : ''}
           ${
@@ -1745,6 +1887,10 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
         bindEvents: (tooltipEl) => {
           tooltipEl.querySelector<HTMLButtonElement>('[data-close-bag-inspect]')?.addEventListener('click', () => {
             dismissEquipTooltip('inventory');
+          });
+          tooltipEl.querySelector<HTMLButtonElement>('[data-stow-tool]')?.addEventListener('click', () => {
+            dismissEquipTooltip('inventory');
+            ctx.send({ type: 'tool_belt_stow', itemId: item.id });
           });
           tooltipEl.querySelector<HTMLButtonElement>('[data-equip]')?.addEventListener('click', () => {
             const check = checkItemEquipRequirements(player, item);
@@ -1975,6 +2121,7 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
                       ${reqLine}
                       ${scrollBadge || setBadge ? `<div class="item-meta-pills">${scrollBadge}${setBadge}</div>` : ''}
                       <div class="item-actions">
+                        ${getToolBeltSlotForTemplate(item.templateId) ? `<button type="button" class="btn-primary bank-btn-emerald" data-stow-tool="${item.id}">To Tool Belt</button>` : ''}
                         ${isEquippable ? `<button type="button" class="btn-secondary${equipCheck.ok ? '' : ' is-equip-blocked'}" data-equip="${item.id}">Equip</button>` : ''}
                         ${item.kind === 'consumable' ? `<button type="button" class="btn-secondary" data-use="${item.id}">Use</button>` : ''}
                         ${
@@ -2065,6 +2212,9 @@ function renderBag(container: HTMLElement, ctx: ModalContext): void {
   });
 
   bindBagSellButtons(container, ctx, () => renderBag(container, ctx));
+  container.querySelectorAll<HTMLButtonElement>('[data-stow-tool]').forEach((btn) => {
+    btn.addEventListener('click', () => ctx.send({ type: 'tool_belt_stow', itemId: btn.dataset.stowTool! }));
+  });
   container.querySelectorAll<HTMLButtonElement>('[data-toggle-lock]').forEach((btn) => {
     btn.addEventListener('click', () => ctx.send({ type: 'toggle_lock_item', itemId: btn.dataset.toggleLock! }));
   });
@@ -5722,6 +5872,9 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
 
   const selCount = selectedVaultWithdrawIds.size;
   const fees = SHARED_VAULT_TRANSFER_FEE_BY_RARITY;
+  const rawBagMats = player.inventory.reduce((sum, i) => (i.kind === 'material' && !i.locked ? sum + i.quantity : sum), 0);
+  const rawPouchMats = getResourcePouchTotalUsed(player.resourcePouches);
+  const totalDepositRawCount = rawBagMats + rawPouchMats;
 
   container.innerHTML = `
     ${vaultModeTabsHtml}
@@ -5736,7 +5889,7 @@ function renderBank(container: HTMLElement, ctx: ModalContext): void {
              <div style="margin-left:auto; display:flex; gap:4px; flex-wrap:wrap;">
                <button type="button" class="btn-secondary btn-xs" id="btn-bank-sort" title="Merge stacks &amp; sort Vault by category and class">⇅ Sort</button>
                <button type="button" class="btn-secondary btn-xs" id="btn-bank-quick-stack" title="Deposit unlocked Bag items matching existing Bank stacks">${pixelIconHtml('crate', 'px-icon-xs')} Quick-Stack</button>
-               <button type="button" class="btn-secondary btn-xs" id="btn-bank-deposit-resources" title="Deposit all unlocked gathering materials">Deposit Mats</button>
+               <button type="button" class="${totalDepositRawCount > 0 ? 'btn-primary bank-btn-emerald' : 'btn-secondary'} btn-xs" id="btn-bank-deposit-resources" ${totalDepositRawCount === 0 ? 'disabled' : ''} title="Deposit all raw resources from Skill Pouches &amp; Backpack into Bank Vault">Deposit Raw${totalDepositRawCount > 0 ? ` (${totalDepositRawCount})` : ''}</button>
              </div>
            </div>`
     }

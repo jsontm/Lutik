@@ -71,7 +71,11 @@ export interface DerivedCombatStats {
   defenseSkillLevel: number;
 }
 
+export const MAX_CHARACTER_LEVEL = 200;
+export const MAX_SKILL_LEVEL = 200;
+
 export function xpForNextLevel(level: number): number {
+  if (level >= MAX_CHARACTER_LEVEL) return 0;
   if (level <= 10) {
     return Math.round(220 * Math.pow(level, 1.62) + 80 * level);
   }
@@ -81,7 +85,13 @@ export function xpForNextLevel(level: number): number {
 }
 
 export function skillXpForNext(skillLevel: number): number {
-  return Math.round(35 * Math.pow(skillLevel, 1.38) + 20);
+  if (skillLevel >= MAX_SKILL_LEVEL) return 0;
+  if (skillLevel <= 20) {
+    return Math.round(35 * Math.pow(skillLevel, 1.38) + 20);
+  }
+  const lv20Base = Math.round(35 * Math.pow(20, 1.38) + 20);
+  const over = skillLevel - 20;
+  return Math.round(lv20Base + over * 260 + Math.pow(over, 1.52) * 32);
 }
 
 export function createInitialSkill(): SkillProgress {
@@ -408,27 +418,49 @@ export function rollMonsterDamage(
 }
 
 export function grantSkillXp(skill: SkillProgress, amount: number): boolean {
+  if (skill.level >= MAX_SKILL_LEVEL) {
+    skill.level = MAX_SKILL_LEVEL;
+    skill.xp = 0;
+    skill.xpToNext = 0;
+    return false;
+  }
   let leveledUp = false;
   skill.xp += amount;
-  while (skill.xp >= skill.xpToNext) {
+  while (skill.level < MAX_SKILL_LEVEL && skill.xp >= skill.xpToNext && skill.xpToNext > 0) {
     skill.xp -= skill.xpToNext;
     skill.level += 1;
     skill.xpToNext = skillXpForNext(skill.level);
     leveledUp = true;
   }
+  if (skill.level >= MAX_SKILL_LEVEL) {
+    skill.level = MAX_SKILL_LEVEL;
+    skill.xp = 0;
+    skill.xpToNext = 0;
+  }
   return leveledUp;
 }
 
 export function grantCharacterXp(player: PlayerState, amount: number): { leveledUp: boolean; levelsGained: number } {
+  if (player.level >= MAX_CHARACTER_LEVEL) {
+    player.level = MAX_CHARACTER_LEVEL;
+    player.xp = 0;
+    player.xpToNext = 0;
+    return { leveledUp: false, levelsGained: 0 };
+  }
   let levelsGained = 0;
   player.xp += amount;
-  while (player.xp >= player.xpToNext) {
+  while (player.level < MAX_CHARACTER_LEVEL && player.xp >= player.xpToNext && player.xpToNext > 0) {
     player.xp -= player.xpToNext;
     player.level += 1;
     player.xpToNext = xpForNextLevel(player.level);
     player.unspentAp = (player.unspentAp ?? 0) + AP_PER_LEVEL;
     player.unspentSp = (player.unspentSp ?? 0) + SP_PER_LEVEL;
     levelsGained += 1;
+  }
+  if (player.level >= MAX_CHARACTER_LEVEL) {
+    player.level = MAX_CHARACTER_LEVEL;
+    player.xp = 0;
+    player.xpToNext = 0;
   }
   if (levelsGained > 0) {
     const derived = computePlayerStats(player);

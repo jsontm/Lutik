@@ -146,22 +146,31 @@ import {
   type QuestWorldEvent
 } from './quests.js';
 import {
+  addToResourcePouch,
   canStationCraftSmithingRecipe,
   COOKING_RECIPES,
   COOKING_STATION_TIERS,
   FISHING_SPOT_TIERS,
   getBestAvailableFishingToolForStyle,
   getBestAvailableTool,
+  getConsumableQuantity,
   getCookingBurnChance,
   getCookingStationTier,
   getFishingToolStyle,
   getQuickConsumableSlots,
   getRequiredToolHintForStyle,
+  getResourcePouchCapacity,
+  getResourcePouchKindForTemplate,
+  getResourcePouchUsed,
   getSmithingRecipeDurationMs,
   getSmithingStationMeta,
+  getToolBeltSlotForTemplate,
   HERB_PATCH_TIERS,
   HERBLORE_RECIPES,
   MINING_ORE_TIERS,
+  removeFromResourcePouch,
+  RESOURCE_POUCH_KINDS,
+  RESOURCE_POUCH_META,
   rollFishForSpot,
   rollGatherIntervalJitter,
   rollGatherStrikeOutcome,
@@ -170,6 +179,7 @@ import {
   RUNECRAFTING_RECIPES,
   SKILLING_VENDOR_STOCK,
   SMITHING_RECIPES,
+  TOOL_BELT_SLOT_META,
   TOOL_SKILL_MAP,
   WOODCUTTING_TREE_TIERS,
   type GatherStrikeOutcome
@@ -366,6 +376,7 @@ import {
   type QuestPouchItem,
   type Rarity,
   type ResourceNodeState,
+  type ResourcePouchKind,
   type RiftInstanceInfo,
   type ScrollResult,
   type ServerMessage,
@@ -374,6 +385,7 @@ import {
   type SpellBuffSpec,
   type StatBlock,
   type SubClassId,
+  type ToolBeltSlot,
   type TradeSessionState,
   type TradeSideState,
   type TrialArenaInfo,
@@ -1674,6 +1686,18 @@ export class GameWorld {
         return;
       case 'bank_deposit_resources':
         this.handleBankDepositResources(sp, nowMs);
+        return;
+      case 'tool_belt_stow':
+        this.handleToolBeltStow(sp, msg.itemId, nowMs);
+        return;
+      case 'tool_belt_remove':
+        this.handleToolBeltRemove(sp, msg.slot, nowMs);
+        return;
+      case 'pouch_empty_to_bag':
+        this.handlePouchEmptyToBag(sp, msg.pouch, nowMs);
+        return;
+      case 'pouch_deposit_bank':
+        this.handlePouchDepositBank(sp, msg.pouch, nowMs);
         return;
       case 'shared_bank_deposit':
         this.handleSharedBankDeposit(sp, msg.itemId, msg.quantity, nowMs);
@@ -6021,13 +6045,81 @@ export class GameWorld {
     return true;
   }
 
+  /**
+   * Stores freshly gathered raw resources (fish, ore, logs) into the matching Skill Resource Pouch first,
+   * then overflows cleanly 1-per-slot into the 32-slot Backpack (or stacked if the template is stackable).
+   */
+  private addRawGatheredItem(
+    player: PlayerState,
+    templateId: string,
+    desiredQty: number
+  ): {
+    storedInPouch: number;
+    storedInBag: number;
+    totalStored: number;
+    overflowQty: number;
+    firstItem: ItemInstance | null;
+    pouchName: string | null;
+  } {
+    const qty = Math.max(1, Math.floor(desiredQty));
+    const tpl = ITEM_TEMPLATES[templateId];
+    if (!tpl) {
+      return { storedInPouch: 0, storedInBag: 0, totalStored: 0, overflowQty: qty, firstItem: null, pouchName: null };
+    }
+
+    const pouchKind = getResourcePouchKindForTemplate(templateId);
+    const pouchName = pouchKind ? RESOURCE_POUCH_META[pouchKind].name : null;
+    let storedInPouch = 0;
+    let remaining = qty;
+    if (pouchKind) {
+      storedInPouch = addToResourcePouch(player, templateId, remaining);
+      if (storedInPouch > 0) {
+        recordCollectionLogItem(player, templateId, storedInPouch);
+        remaining -= storedInPouch;
+      }
+    }
+
+    let storedInBag = 0;
+    let firstItem: ItemInstance | null = null;
+    if (remaining > 0) {
+      if (tpl.stackable) {
+        const stack = createItemInstance(templateId, { id: generateId(), quantity: remaining, rng: this.rng });
+        firstItem = stack;
+        if (this.addItemToInventory(player, stack)) {
+          storedInBag = remaining;
+          remaining = 0;
+        }
+      } else {
+        for (let i = 0; i < remaining; i++) {
+          const single = createItemInstance(templateId, { id: generateId(), quantity: 1, rng: this.rng });
+          if (!firstItem) firstItem = single;
+          if (this.addItemToInventory(player, single)) {
+            storedInBag += 1;
+          } else {
+            break;
+          }
+        }
+        remaining -= storedInBag;
+      }
+    } else {
+      firstItem = createItemInstance(templateId, { id: generateId(), quantity: 1, rng: this.rng });
+    }
+
+    return {
+      storedInPouch,
+      storedInBag,
+      totalStored: storedInPouch + storedInBag,
+      overflowQty: Math.max(0, remaining),
+      firstItem,
+      pouchName
+    };
+  }
+
   private consumeMaterial(player: PlayerState, templateId: string, amount: number): boolean {
-    const totalOwned = player.inventory.reduce(
-      (sum, i) => (i.templateId === templateId ? sum + i.quantity : sum),
-      0
-    );
+    const totalOwned = getConsumableQuantity(player, templateId);
     if (totalOwned >= amount) {
       let remaining = amount;
+      // Consume from Backpack first so on-site Cooking/Smithing frees physical bag slots immediately!
       const nextInv: ItemInstance[] = [];
       for (const item of player.inventory) {
         if (remaining > 0 && item.templateId === templateId) {
@@ -6041,6 +6133,9 @@ export class GameWorld {
         nextInv.push(item);
       }
       player.inventory = nextInv;
+      if (remaining > 0) {
+        removeFromResourcePouch(player, templateId, remaining);
+      }
       return true;
     }
     return this.removeQuestItem(player, templateId, amount);
@@ -8677,27 +8772,164 @@ export class GameWorld {
 
   private handleBankDepositResources(sp: ServerPlayer, nowMs: number): void {
     if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
-    let movedStacks = 0;
+    let movedItems = 0;
+    let movedFromPouches = 0;
+
+    // 1. Empty all 3 Skill Resource Pouches (Angler's Creel, Miner's Ore Sack, Timber Harness) straight into infinite-stack Bank Vault!
+    if (sp.state.resourcePouches) {
+      for (const pouchKind of RESOURCE_POUCH_KINDS) {
+        const bucket = sp.state.resourcePouches[pouchKind];
+        if (!bucket) continue;
+        for (const [tplId, qty] of Object.entries(bucket)) {
+          if (!qty || qty <= 0) continue;
+          const bankItem = createItemInstance(tplId, { id: generateId(), quantity: qty, rng: this.rng });
+          if (this.addItemToBank(sp.state, bankItem)) {
+            delete bucket[tplId];
+            movedItems += qty;
+            movedFromPouches += qty;
+          }
+        }
+      }
+    }
+
+    // 2. Deposit all unlocked materials from Backpack into infinite-stack Bank Vault!
     const remaining: ItemInstance[] = [];
     for (const item of sp.state.inventory) {
       if (item.kind === 'material' && !item.locked) {
         if (this.addItemToBank(sp.state, item)) {
-          movedStacks += 1;
+          movedItems += item.quantity;
           continue;
         }
       }
       remaining.push(item);
     }
     sp.state.inventory = remaining;
-    if (movedStacks === 0) {
-      sp.send({ type: 'toast', text: 'No unlocked materials to deposit (or Vault is full).', tone: 'info' });
+
+    if (movedItems === 0) {
+      sp.send({ type: 'toast', text: 'No unlocked materials or pouch resources to deposit (or Vault is full).', tone: 'info' });
+      return;
+    }
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    const pouchNote = movedFromPouches > 0 ? ` (${movedFromPouches} from Pouches)` : '';
+    sp.send({
+      type: 'toast',
+      text: `Deposited ${movedItems} raw resource${movedItems === 1 ? '' : 's'}${pouchNote} into Bank Vault!`,
+      tone: 'success'
+    });
+  }
+
+  private handleToolBeltStow(sp: ServerPlayer, itemId: string, nowMs: number): void {
+    const idx = sp.state.inventory.findIndex((i) => i.id === itemId);
+    if (idx < 0) return;
+    const item = sp.state.inventory[idx];
+    const slot = getToolBeltSlotForTemplate(item.templateId);
+    if (!slot) {
+      sp.send({ type: 'toast', text: 'Only gathering tools (Axes, Pickaxes, Fishing Tools) fit on your Tool Belt.', tone: 'warning' });
+      return;
+    }
+    if (!sp.state.toolBelt) sp.state.toolBelt = {};
+    const previous = sp.state.toolBelt[slot];
+    sp.state.inventory.splice(idx, 1);
+    if (previous) {
+      sp.state.inventory.push(previous);
+    }
+    sp.state.toolBelt[slot] = item;
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    const meta = TOOL_BELT_SLOT_META[slot];
+    sp.send({
+      type: 'toast',
+      text: previous
+        ? `Belted ${item.name} (${meta.shortLabel}) — ${previous.name} returned to Backpack.`
+        : `Belted ${item.name} to your Tool Belt (${meta.shortLabel}) — auto-drawn when skilling!`,
+      tone: 'success'
+    });
+  }
+
+  private handleToolBeltRemove(sp: ServerPlayer, slot: ToolBeltSlot, nowMs: number): void {
+    const tool = sp.state.toolBelt?.[slot];
+    if (!tool) return;
+    if (sp.state.inventory.length >= MAX_INVENTORY_SIZE) {
+      sp.send({ type: 'toast', text: `Backpack is full (${MAX_INVENTORY_SIZE}/${MAX_INVENTORY_SIZE}) — free 1 slot first.`, tone: 'warning' });
+      return;
+    }
+    delete sp.state.toolBelt![slot];
+    sp.state.inventory.push(tool);
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    sp.send({
+      type: 'toast',
+      text: `Moved ${tool.name} from Tool Belt to Backpack.`,
+      tone: 'info'
+    });
+  }
+
+  private handlePouchEmptyToBag(sp: ServerPlayer, pouch: ResourcePouchKind, nowMs: number): void {
+    const meta = RESOURCE_POUCH_META[pouch];
+    if (!meta) return;
+    const bucket = sp.state.resourcePouches?.[pouch];
+    if (!bucket || Object.keys(bucket).length === 0) {
+      sp.send({ type: 'toast', text: `${meta.name} is already empty.`, tone: 'info' });
+      return;
+    }
+    let moved = 0;
+    for (const [tplId, qty] of Object.entries(bucket)) {
+      if (!qty || qty <= 0) continue;
+      let rem = qty;
+      while (rem > 0 && sp.state.inventory.length < MAX_INVENTORY_SIZE) {
+        const single = createItemInstance(tplId, { id: generateId(), quantity: 1, rng: this.rng });
+        sp.state.inventory.push(single);
+        rem -= 1;
+        moved += 1;
+      }
+      if (rem <= 0) {
+        delete bucket[tplId];
+      } else {
+        bucket[tplId] = rem;
+        break;
+      }
+    }
+    if (moved === 0) {
+      sp.send({ type: 'toast', text: `Backpack is full (${MAX_INVENTORY_SIZE}/${MAX_INVENTORY_SIZE})!`, tone: 'warning' });
       return;
     }
     sp.dirtySave = true;
     this.recomputeVitals(sp.state, nowMs);
     sp.send({
       type: 'toast',
-      text: `Deposited ${movedStacks} resource stack${movedStacks === 1 ? '' : 's'} into Bank Vault!`,
+      text: `Moved ${moved} raw item${moved === 1 ? '' : 's'} from ${meta.name} to Backpack.`,
+      tone: 'success'
+    });
+  }
+
+  private handlePouchDepositBank(sp: ServerPlayer, pouch: ResourcePouchKind, nowMs: number): void {
+    if (!this.requireNearNpcRole(sp, 'banker', 'Vaultkeeper Cedric inside Valenhold Royal Bank')) return;
+    const meta = RESOURCE_POUCH_META[pouch];
+    if (!meta) return;
+    const bucket = sp.state.resourcePouches?.[pouch];
+    if (!bucket || Object.keys(bucket).length === 0) {
+      sp.send({ type: 'toast', text: `${meta.name} is already empty.`, tone: 'info' });
+      return;
+    }
+    let moved = 0;
+    for (const [tplId, qty] of Object.entries(bucket)) {
+      if (!qty || qty <= 0) continue;
+      const bankItem = createItemInstance(tplId, { id: generateId(), quantity: qty, rng: this.rng });
+      if (this.addItemToBank(sp.state, bankItem)) {
+        delete bucket[tplId];
+        moved += qty;
+      }
+    }
+    if (moved === 0) {
+      sp.send({ type: 'toast', text: 'Bank Vault is full!', tone: 'warning' });
+      return;
+    }
+    sp.dirtySave = true;
+    this.recomputeVitals(sp.state, nowMs);
+    sp.send({
+      type: 'toast',
+      text: `Deposited ${moved} raw item${moved === 1 ? '' : 's'} from ${meta.name} into Bank Vault!`,
       tone: 'success'
     });
   }
@@ -9793,10 +10025,12 @@ export class GameWorld {
         });
         return;
       }
-      if (sp.state.inventory.length >= MAX_INVENTORY_SIZE) {
+      const fishPouchCap = getResourcePouchCapacity(fishingLvl).capacity;
+      const fishPouchUsed = getResourcePouchUsed(sp.state.resourcePouches, 'fish');
+      if (fishPouchUsed >= fishPouchCap && sp.state.inventory.length >= MAX_INVENTORY_SIZE) {
         sp.send({
           type: 'toast',
-          text: `Your bag is full (${sp.state.inventory.length}/${MAX_INVENTORY_SIZE})! Cook your catch at a campfire or visit the Bank.`,
+          text: `Your Angler's Creel (${fishPouchUsed}/${fishPouchCap}) and Bag (${sp.state.inventory.length}/${MAX_INVENTORY_SIZE}) are full! Cook your catch or visit the Bank.`,
           tone: 'warning'
         });
         return;
@@ -10077,33 +10311,11 @@ export class GameWorld {
     const gatherStats = computePlayerStats(sp.state, nowMs);
     const desiredQty =
       gatherStats.doubleGatherChance > 0 && this.rng() < gatherStats.doubleGatherChance ? 2 : 1;
-    let firstItem: ItemInstance | null = null;
-    let caughtQty = 0;
-
-    if (fishTpl.stackable) {
-      const item = createItemInstance(session.fishTemplateId, { id: generateId(), quantity: desiredQty, rng: this.rng });
-      firstItem = item;
-      const added = this.addItemToInventory(sp.state, item);
-      if (added) {
-        caughtQty = desiredQty;
-      } else {
-        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item, rarity: item.rarity, label: item.name }, nowMs);
-        this.notifyInventoryFull(sp, item.name, nowMs, true);
-      }
-    } else {
-      // OSRS-style non-stackable raw fish: each fish takes 1 backpack slot!
-      for (let c = 0; c < desiredQty; c++) {
-        const single = createItemInstance(session.fishTemplateId, { id: generateId(), quantity: 1, rng: this.rng });
-        if (!firstItem) firstItem = single;
-        if (this.addItemToInventory(sp.state, single)) {
-          caughtQty += 1;
-        } else {
-          break;
-        }
-      }
-      if (caughtQty === 0 && firstItem) {
-        this.notifyInventoryFull(sp, firstItem.name, nowMs, true);
-      }
+    const stored = this.addRawGatheredItem(sp.state, session.fishTemplateId, desiredQty);
+    const firstItem = stored.firstItem;
+    const caughtQty = stored.totalStored;
+    if (caughtQty === 0 && firstItem) {
+      this.notifyInventoryFull(sp, firstItem.name, nowMs, true);
     }
 
     const fishQty = Math.max(1, caughtQty);
@@ -10116,9 +10328,11 @@ export class GameWorld {
     this.tryRollMountDrop(sp, zone, 'reef_turtle', MOUNT_DROP_CHANCES.fishing, 'Fishing', nowMs);
     sp.dirtySave = true;
 
+    const creelCap = getResourcePouchCapacity(sp.state.skills.fishing.level).capacity;
+    const creelUsed = getResourcePouchUsed(sp.state.resourcePouches, 'fish');
     const bagUsed = sp.state.inventory.length;
     const bagMax = MAX_INVENTORY_SIZE;
-    const bagFull = bagUsed >= bagMax;
+    const bagFull = creelUsed >= creelCap && bagUsed >= bagMax;
 
     this.emitEffect(zone.id, {
       kind: 'splash',
@@ -10140,11 +10354,15 @@ export class GameWorld {
       bagUsed,
       bagMax
     });
+    const destHint =
+      stored.storedInPouch > 0 && stored.storedInBag === 0
+        ? ` → Creel ${creelUsed}/${creelCap}`
+        : '';
     sp.send({
       type: 'toast',
       text: bagFull
-        ? `Caught ${fishQty > 1 ? `${fishQty}× ` : ''}${fishTpl.name} (+${xpGain} XP) — Bag full (${bagUsed}/${bagMax})!`
-        : `Caught ${fishQty > 1 ? `${fishQty}× ` : ''}${fishTpl.name}! (+${xpGain} Fishing XP${perfect ? ' • Perfect!' : ''})`,
+        ? `Caught ${fishQty > 1 ? `${fishQty}× ` : ''}${fishTpl.name} (+${xpGain} XP) — Creel & Bag full!`
+        : `Caught ${fishQty > 1 ? `${fishQty}× ` : ''}${fishTpl.name}${destHint}! (+${xpGain} Fishing XP${perfect ? ' • Perfect!' : ''})`,
       tone: bagFull ? 'warning' : 'success'
     });
     this.dispatchQuestEvent(
@@ -10286,192 +10504,232 @@ export class GameWorld {
       return;
     }
 
-    // Node depleted!
-    const fallbackRespawn = isHerblore ? herbDef.respawnMs : isRunecrafting ? essDef.respawnMs : 16_000;
-    node.depletedUntil = nowMs + (node.respawnMs || fallbackRespawn);
-    const gatherStats = computePlayerStats(sp.state, nowMs);
-
-    // End active session for anyone working this node
+    // Node depleted — Co-Op Friendly! Every player actively working this rock/tree/herb/essence node receives
+    // their own full harvest + XP (plus a +15% Co-Op Social XP bonus & faster respawn when 2+ heroes gather together!)
+    const participants: Array<{ sp: ServerPlayer; axeTier: number; sweetSpotHits: number }> = [];
     for (const other of this.players.values()) {
       if (other.woodcutSession?.nodeId === node.id) {
-        this.cancelActiveSkilling(other, true);
+        participants.push({
+          sp: other,
+          axeTier: other.woodcutSession.axeTier,
+          sweetSpotHits: other.woodcutSession.sweetSpotHits
+        });
       }
     }
+    if (!participants.some((entry) => entry.sp.state.id === sp.state.id)) {
+      participants.push({ sp, axeTier: sess.axeTier, sweetSpotHits: sess.sweetSpotHits });
+    }
+    const isCoOp = participants.length >= 2;
+    const coopXpMult = isCoOp ? 1.15 : 1;
+    const coopSuffix = isCoOp ? ' • Co-op +15% XP!' : '';
 
-    if (isHerblore) {
-      const herbLvl = sp.state.skills.herblore.level;
-      const bonusChance = Math.min(0.4, (herbLvl - 1) * 0.03) + gatherStats.doubleGatherChance;
-      const qty = this.rng() < bonusChance ? 2 : 1;
-      const xpGain = Math.round(herbDef.xp * gatherStats.gatherXpMultiplier);
+    const fallbackRespawn = isHerblore ? herbDef.respawnMs : isRunecrafting ? essDef.respawnMs : 16_000;
+    const rawRespawn = node.respawnMs || fallbackRespawn;
+    node.depletedUntil = nowMs + Math.round(rawRespawn * (isCoOp ? 0.85 : 1));
 
-      const herbItem = createItemInstance(herbDef.herbTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
-      const added = this.addItemToInventory(sp.state, herbItem);
-      if (!added) {
-        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: herbItem, rarity: herbItem.rarity, label: herbItem.name }, nowMs);
-        this.notifyInventoryFull(sp, herbItem.name, nowMs, true);
+    for (const entry of participants) {
+      this.cancelActiveSkilling(entry.sp, true);
+    }
+
+    for (const entry of participants) {
+      const gSp = entry.sp;
+      const gStats = computePlayerStats(gSp.state, nowMs);
+
+      if (isHerblore) {
+        const herbLvl = gSp.state.skills.herblore.level;
+        const bonusChance = Math.min(0.4, (herbLvl - 1) * 0.03) + gStats.doubleGatherChance;
+        const qty = this.rng() < bonusChance ? 2 : 1;
+        const xpGain = Math.round(herbDef.xp * gStats.gatherXpMultiplier * coopXpMult);
+
+        const herbItem = createItemInstance(herbDef.herbTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
+        const added = this.addItemToInventory(gSp.state, herbItem);
+        if (!added) {
+          this.spawnGroundLoot(zone, gSp.state.x, gSp.state.y, { item: herbItem, rarity: herbItem.rarity, label: herbItem.name }, nowMs);
+          this.notifyInventoryFull(gSp, herbItem.name, nowMs, true);
+        }
+
+        this.grantLifeSkillXp(gSp, zone, 'herblore', xpGain, nowMs);
+        this.incrementDiaryStat(gSp.state, 'herbsGathered', qty);
+        gSp.dirtySave = true;
+
+        this.emitEffect(zone.id, {
+          kind: 'loot',
+          fromX: node.x,
+          fromY: node.y,
+          toX: gSp.state.x,
+          toY: gSp.state.y,
+          text: `+${qty} ${herbItem.name}`,
+          color: herbDef.accentColor,
+          timestamp: nowMs
+        });
+        gSp.send({
+          type: 'toast',
+          text: `Foraged ${qty}× ${herbItem.name}! (+${xpGain} Herblore XP${coopSuffix})`,
+          tone: 'success'
+        });
+        for (let i = 0; i < qty; i++) {
+          this.dispatchQuestEvent(
+            gSp,
+            zone,
+            { kind: 'herb_gathered', herbTemplateId: herbDef.herbTemplateId, zoneId: zone.id },
+            nowMs
+          );
+        }
+        this.advanceTutorialProgress(gSp, zone, { kind: 'skills' }, nowMs);
+        this.sendZoneSnapshotToPlayer(gSp, nowMs);
+        continue;
       }
 
-      this.grantLifeSkillXp(sp, zone, 'herblore', xpGain, nowMs);
-      this.incrementDiaryStat(sp.state, 'herbsGathered', qty);
-      sp.dirtySave = true;
+      if (isRunecrafting) {
+        const rcLvl = gSp.state.skills.runecrafting.level;
+        const span = Math.max(1, essDef.yieldMax - essDef.yieldMin + 1);
+        let qty = essDef.yieldMin + Math.floor(this.rng() * span);
+        if (this.rng() < Math.min(0.35, (rcLvl - 1) * 0.03) + gStats.doubleGatherChance) {
+          qty += 1;
+        }
+        const xpGain = Math.round(essDef.xp * gStats.gatherXpMultiplier * coopXpMult);
 
-      this.emitEffect(zone.id, {
-        kind: 'loot',
-        fromX: node.x,
-        fromY: node.y,
-        toX: sp.state.x,
-        toY: sp.state.y,
-        text: `+${qty} ${herbItem.name}`,
-        color: herbDef.accentColor,
-        timestamp: nowMs
-      });
-      sp.send({
-        type: 'toast',
-        text: `Foraged ${qty}× ${herbItem.name}! (+${xpGain} Herblore XP)`,
-        tone: 'success'
-      });
-      for (let i = 0; i < qty; i++) {
+        const essItem = createItemInstance(essDef.essenceTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
+        const added = this.addItemToInventory(gSp.state, essItem);
+        if (!added) {
+          this.spawnGroundLoot(zone, gSp.state.x, gSp.state.y, { item: essItem, rarity: essItem.rarity, label: essItem.name }, nowMs);
+          this.notifyInventoryFull(gSp, essItem.name, nowMs, true);
+        }
+
+        this.grantLifeSkillXp(gSp, zone, 'runecrafting', xpGain, nowMs);
+        gSp.dirtySave = true;
+
+        this.emitEffect(zone.id, {
+          kind: 'loot',
+          fromX: node.x,
+          fromY: node.y,
+          toX: gSp.state.x,
+          toY: gSp.state.y,
+          text: `+${qty} ${essItem.name}`,
+          color: essDef.accentColor,
+          timestamp: nowMs
+        });
+        gSp.send({
+          type: 'toast',
+          text: `Harvested ${qty}× ${essItem.name}! (+${xpGain} Runecrafting XP${coopSuffix})`,
+          tone: 'success'
+        });
+        this.advanceTutorialProgress(gSp, zone, { kind: 'skills' }, nowMs);
+        this.sendZoneSnapshotToPlayer(gSp, nowMs);
+        continue;
+      }
+
+      if (isMining) {
+        const miningLvl = gSp.state.skills.mining.level;
+        const bonusOreChance =
+          (entry.axeTier - 1) * 0.2 + Math.min(0.35, (miningLvl - 1) * 0.035) + gStats.doubleGatherChance;
+        const qty = this.rng() < bonusOreChance ? 2 : 1;
+        const baseXpGain = entry.sweetSpotHits > 0 ? Math.round(oreDef.xp * 1.2) : oreDef.xp;
+        const xpGain = Math.round(baseXpGain * gStats.gatherXpMultiplier * coopXpMult);
+
+        const stored = this.addRawGatheredItem(gSp.state, oreDef.oreTemplateId, qty);
+        const oreName = stored.firstItem?.name ?? ITEM_TEMPLATES[oreDef.oreTemplateId]?.name ?? oreDef.oreTemplateId;
+        if (stored.overflowQty > 0) {
+          for (let o = 0; o < stored.overflowQty; o++) {
+            const drop = createItemInstance(oreDef.oreTemplateId, { id: generateId(), quantity: 1, rng: this.rng });
+            this.spawnGroundLoot(zone, gSp.state.x, gSp.state.y, { item: drop, rarity: drop.rarity, label: drop.name }, nowMs);
+          }
+          this.notifyInventoryFull(gSp, oreName, nowMs, true);
+        }
+
+        this.grantLifeSkillXp(gSp, zone, 'mining', xpGain, nowMs);
+        this.incrementDiaryStat(gSp.state, 'oresMined', qty);
+        this.tryRollPetDrop(gSp, zone, 'quarry_golem', PET_DROP_CHANCES.mining, nowMs);
+        this.tryRollMountDrop(gSp, zone, 'iron_ram', MOUNT_DROP_CHANCES.mining, 'Mining', nowMs);
+        gSp.dirtySave = true;
+
+        const sackCap = getResourcePouchCapacity(gSp.state.skills.mining.level).capacity;
+        const sackUsed = getResourcePouchUsed(gSp.state.resourcePouches, 'ore');
+        const destHint =
+          stored.storedInPouch > 0 && stored.storedInBag === 0
+            ? ` → Ore Sack ${sackUsed}/${sackCap}`
+            : '';
+
+        this.emitEffect(zone.id, {
+          kind: 'loot',
+          fromX: node.x,
+          fromY: node.y,
+          toX: gSp.state.x,
+          toY: gSp.state.y,
+          text: `+${qty} ${oreName}`,
+          color: oreDef.veinColor,
+          timestamp: nowMs
+        });
+        gSp.send({
+          type: 'toast',
+          text: `Mined ${oreDef.name}: +${qty} ${oreName}${destHint} (+${xpGain} Mining XP${coopSuffix})!`,
+          tone: 'success'
+        });
         this.dispatchQuestEvent(
-          sp,
+          gSp,
           zone,
-          { kind: 'herb_gathered', herbTemplateId: herbDef.herbTemplateId, zoneId: zone.id },
+          { kind: 'ore_mined', oreTemplateId: oreDef.oreTemplateId, zoneId: zone.id },
           nowMs
         );
-      }
-      this.advanceTutorialProgress(sp, zone, { kind: 'skills' }, nowMs);
-      this.sendZoneSnapshotToPlayer(sp, nowMs);
-      return;
-    }
-
-    if (isRunecrafting) {
-      const rcLvl = sp.state.skills.runecrafting.level;
-      const span = Math.max(1, essDef.yieldMax - essDef.yieldMin + 1);
-      let qty = essDef.yieldMin + Math.floor(this.rng() * span);
-      if (this.rng() < Math.min(0.35, (rcLvl - 1) * 0.03) + gatherStats.doubleGatherChance) {
-        qty += 1;
-      }
-      const xpGain = Math.round(essDef.xp * gatherStats.gatherXpMultiplier);
-
-      const essItem = createItemInstance(essDef.essenceTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
-      const added = this.addItemToInventory(sp.state, essItem);
-      if (!added) {
-        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: essItem, rarity: essItem.rarity, label: essItem.name }, nowMs);
-        this.notifyInventoryFull(sp, essItem.name, nowMs, true);
+        continue;
       }
 
-      this.grantLifeSkillXp(sp, zone, 'runecrafting', xpGain, nowMs);
-      sp.dirtySave = true;
+      // Tree felled!
+      const wcLvl = gSp.state.skills.woodcutting.level;
+      const diaryDoubleLogs = hasDiaryPerk(gSp.state, 'whisperwood_double_logs') ? 0.15 : 0;
+      const bonusLogChance =
+        (entry.axeTier - 1) * 0.22 +
+        Math.min(0.35, (wcLvl - 1) * 0.035) +
+        gStats.doubleGatherChance +
+        diaryDoubleLogs;
+      const qty = this.rng() < bonusLogChance ? 2 : 1;
+      const baseXpGain = entry.sweetSpotHits > 0 ? Math.round(treeDef.xp * 1.2) : treeDef.xp;
+      const xpGain = Math.round(baseXpGain * gStats.gatherXpMultiplier * coopXpMult);
+
+      const stored = this.addRawGatheredItem(gSp.state, treeDef.logTemplateId, qty);
+      const logName = stored.firstItem?.name ?? ITEM_TEMPLATES[treeDef.logTemplateId]?.name ?? treeDef.logTemplateId;
+      if (stored.overflowQty > 0) {
+        for (let o = 0; o < stored.overflowQty; o++) {
+          const drop = createItemInstance(treeDef.logTemplateId, { id: generateId(), quantity: 1, rng: this.rng });
+          this.spawnGroundLoot(zone, gSp.state.x, gSp.state.y, { item: drop, rarity: drop.rarity, label: drop.name }, nowMs);
+        }
+        this.notifyInventoryFull(gSp, logName, nowMs, true);
+      }
+
+      this.grantLifeSkillXp(gSp, zone, 'woodcutting', xpGain, nowMs);
+      this.incrementDiaryStat(gSp.state, 'logsChopped', qty);
+      this.tryRollPetDrop(gSp, zone, 'timber_beaver', PET_DROP_CHANCES.woodcutting, nowMs);
+      gSp.dirtySave = true;
+
+      const harnessCap = getResourcePouchCapacity(gSp.state.skills.woodcutting.level).capacity;
+      const harnessUsed = getResourcePouchUsed(gSp.state.resourcePouches, 'log');
+      const destHint =
+        stored.storedInPouch > 0 && stored.storedInBag === 0
+          ? ` → Timber Harness ${harnessUsed}/${harnessCap}`
+          : '';
 
       this.emitEffect(zone.id, {
         kind: 'loot',
         fromX: node.x,
         fromY: node.y,
-        toX: sp.state.x,
-        toY: sp.state.y,
-        text: `+${qty} ${essItem.name}`,
-        color: essDef.accentColor,
+        toX: gSp.state.x,
+        toY: gSp.state.y,
+        text: `+${qty} ${logName}`,
+        color: '#a3e670',
         timestamp: nowMs
       });
-      sp.send({
+      gSp.send({
         type: 'toast',
-        text: `Harvested ${qty}× ${essItem.name}! (+${xpGain} Runecrafting XP)`,
-        tone: 'success'
-      });
-      this.advanceTutorialProgress(sp, zone, { kind: 'skills' }, nowMs);
-      this.sendZoneSnapshotToPlayer(sp, nowMs);
-      return;
-    }
-
-    if (isMining) {
-      const miningLvl = sp.state.skills.mining.level;
-      const bonusOreChance =
-        (sess.axeTier - 1) * 0.2 + Math.min(0.35, (miningLvl - 1) * 0.035) + gatherStats.doubleGatherChance;
-      const qty = this.rng() < bonusOreChance ? 2 : 1;
-      const baseXpGain = sess.sweetSpotHits > 0 ? Math.round(oreDef.xp * 1.2) : oreDef.xp;
-      const xpGain = Math.round(baseXpGain * gatherStats.gatherXpMultiplier);
-
-      const oreItem = createItemInstance(oreDef.oreTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
-      const added = this.addItemToInventory(sp.state, oreItem);
-      if (!added) {
-        this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: oreItem, rarity: oreItem.rarity, label: oreItem.name }, nowMs);
-        this.notifyInventoryFull(sp, oreItem.name, nowMs, true);
-      }
-
-      this.grantLifeSkillXp(sp, zone, 'mining', xpGain, nowMs);
-      this.incrementDiaryStat(sp.state, 'oresMined', qty);
-      this.tryRollPetDrop(sp, zone, 'quarry_golem', PET_DROP_CHANCES.mining, nowMs);
-      this.tryRollMountDrop(sp, zone, 'iron_ram', MOUNT_DROP_CHANCES.mining, 'Mining', nowMs);
-      sp.dirtySave = true;
-
-      this.emitEffect(zone.id, {
-        kind: 'loot',
-        fromX: node.x,
-        fromY: node.y,
-        toX: sp.state.x,
-        toY: sp.state.y,
-        text: `+${qty} ${oreItem.name}`,
-        color: oreDef.veinColor,
-        timestamp: nowMs
-      });
-      sp.send({
-        type: 'toast',
-        text: `Mined ${oreDef.name}: +${qty} ${oreItem.name} (+${xpGain} Mining XP)!`,
+        text: `Chopped ${treeDef.name}: +${qty} ${logName}${destHint} (+${xpGain} Woodcutting XP${coopSuffix})!`,
         tone: 'success'
       });
       this.dispatchQuestEvent(
-        sp,
+        gSp,
         zone,
-        { kind: 'ore_mined', oreTemplateId: oreDef.oreTemplateId, zoneId: zone.id },
+        { kind: 'tree_chopped', logTemplateId: treeDef.logTemplateId, zoneId: zone.id },
         nowMs
       );
-      return;
     }
-
-    // Tree felled!
-    const wcLvl = sp.state.skills.woodcutting.level;
-    const diaryDoubleLogs = hasDiaryPerk(sp.state, 'whisperwood_double_logs') ? 0.15 : 0;
-    const bonusLogChance =
-      (sess.axeTier - 1) * 0.22 +
-      Math.min(0.35, (wcLvl - 1) * 0.035) +
-      gatherStats.doubleGatherChance +
-      diaryDoubleLogs;
-    const qty = this.rng() < bonusLogChance ? 2 : 1;
-    const baseXpGain = sess.sweetSpotHits > 0 ? Math.round(treeDef.xp * 1.2) : treeDef.xp;
-    const xpGain = Math.round(baseXpGain * gatherStats.gatherXpMultiplier);
-
-    const logItem = createItemInstance(treeDef.logTemplateId, { id: generateId(), quantity: qty, rng: this.rng });
-    const added = this.addItemToInventory(sp.state, logItem);
-    if (!added) {
-      this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: logItem, rarity: logItem.rarity, label: logItem.name }, nowMs);
-      this.notifyInventoryFull(sp, logItem.name, nowMs, true);
-    }
-
-    this.grantLifeSkillXp(sp, zone, 'woodcutting', xpGain, nowMs);
-    this.incrementDiaryStat(sp.state, 'logsChopped', qty);
-    this.tryRollPetDrop(sp, zone, 'timber_beaver', PET_DROP_CHANCES.woodcutting, nowMs);
-    sp.dirtySave = true;
-
-    this.emitEffect(zone.id, {
-      kind: 'loot',
-      fromX: node.x,
-      fromY: node.y,
-      toX: sp.state.x,
-      toY: sp.state.y,
-      text: `+${qty} ${logItem.name}`,
-      color: '#a3e670',
-      timestamp: nowMs
-    });
-    sp.send({
-      type: 'toast',
-      text: `Chopped ${treeDef.name}: +${qty} ${logItem.name} (+${xpGain} Woodcutting XP)!`,
-      tone: 'success'
-    });
-    this.dispatchQuestEvent(
-      sp,
-      zone,
-      { kind: 'tree_chopped', logTemplateId: treeDef.logTemplateId, zoneId: zone.id },
-      nowMs
-    );
   }
 
   private handleCookRecipe(sp: ServerPlayer, recipeId: string, rawCount: number, nowMs: number): void {
@@ -10512,10 +10770,7 @@ export class GameWorld {
     const desired = Math.max(1, Math.min(20, Math.floor(Number(rawCount) || 1)));
     let maxCraftable = desired;
     for (const ing of recipe.ingredients) {
-      const owned = sp.state.inventory.reduce(
-        (sum, item) => (item.templateId === ing.templateId ? sum + item.quantity : sum),
-        0
-      );
+      const owned = getConsumableQuantity(sp.state, ing.templateId);
       maxCraftable = Math.min(maxCraftable, Math.floor(owned / ing.quantity));
     }
 
@@ -10531,10 +10786,11 @@ export class GameWorld {
     if (!outTpl) return;
 
     if (!canFitItemInInventory(sp.state, { templateId: recipe.outputTemplateId })) {
-      // Check if consuming ingredients will free at least one slot (including unstacked raw fish!)
+      // Check if consuming ingredients from Backpack will free at least one slot (including 1-per-slot raw fish & logs!)
       const willFreeSlot = recipe.ingredients.some((ing) => {
+        const need = ing.quantity * maxCraftable;
         const match = sp.state.inventory.find((i) => i.templateId === ing.templateId);
-        return Boolean(match && match.quantity <= ing.quantity * maxCraftable);
+        return Boolean(match && match.quantity <= need);
       });
       if (!willFreeSlot) {
         this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
@@ -10692,10 +10948,7 @@ export class GameWorld {
     const desired = Math.max(1, Math.min(outTpl.stackable ? 20 : 5, Math.floor(Number(rawCount) || 1)));
     let maxCraftable = desired;
     for (const ing of recipe.ingredients) {
-      const owned = sp.state.inventory.reduce(
-        (sum, item) => (item.templateId === ing.templateId ? sum + item.quantity : sum),
-        0
-      );
+      const owned = getConsumableQuantity(sp.state, ing.templateId);
       maxCraftable = Math.min(maxCraftable, Math.floor(owned / ing.quantity));
     }
 
@@ -10707,23 +10960,33 @@ export class GameWorld {
       return;
     }
 
+    const computeFreedBagSlots = (): number => {
+      let freed = 0;
+      for (const ing of recipe.ingredients) {
+        let need = ing.quantity * maxCraftable;
+        for (const item of sp.state.inventory) {
+          if (need <= 0) break;
+          if (item.templateId !== ing.templateId) continue;
+          if (item.quantity <= need) {
+            need -= item.quantity;
+            freed += 1;
+          } else {
+            need = 0;
+          }
+        }
+      }
+      return freed;
+    };
+
     if (outTpl.stackable) {
       if (!canFitItemInInventory(sp.state, { templateId: recipe.outputTemplateId })) {
-        const willFreeSlot = recipe.ingredients.some((ing) => {
-          const match = sp.state.inventory.find((i) => i.templateId === ing.templateId);
-          return Boolean(match && match.quantity === ing.quantity * maxCraftable);
-        });
-        if (!willFreeSlot) {
+        if (computeFreedBagSlots() <= 0) {
           this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
           return;
         }
       }
     } else {
-      const freedSlots = recipe.ingredients.filter((ing) => {
-        const match = sp.state.inventory.find((i) => i.templateId === ing.templateId);
-        return Boolean(match && match.quantity === ing.quantity * maxCraftable);
-      }).length;
-      const availableSlots = MAX_INVENTORY_SIZE - sp.state.inventory.length + freedSlots;
+      const availableSlots = MAX_INVENTORY_SIZE - sp.state.inventory.length + computeFreedBagSlots();
       if (availableSlots < maxCraftable) {
         this.notifyInventoryFull(sp, outTpl.name, nowMs, true);
         return;
