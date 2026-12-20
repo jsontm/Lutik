@@ -1108,6 +1108,7 @@ export const modalUiState = {
   inspectedSkillGuideCategory: 'all' as string,
   inspectedSpellEntryId: null as string | null,
   selectingMainAttackSlot: false as boolean,
+  confirmDeleteBarIdx: null as number | null,
   inspectedForgeScrollId: null as string | null,
   inspectedTreeNodeId: null as string | null,
   selectedBestiaryId: null as string | null,
