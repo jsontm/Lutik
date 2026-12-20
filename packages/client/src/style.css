@@ -1834,20 +1834,20 @@ button {
   filter: saturate(0.55) brightness(0.84);
 }
 
-/* Tighter Fan quarter-circle: 3 abilities hugging upper-left & left of Main ATK */
+/* Tighter Fan quarter-circle (clockwise): Slot 1 Left, Slot 2 North-West, Slot 3 North */
 .radial-slot-0 {
+  right: 214px;
+  bottom: 29px;
+}
+
+.radial-slot-1 {
   right: 193px;
   bottom: 102px;
 }
 
-.radial-slot-1 {
+.radial-slot-2 {
   right: 125px;
   bottom: 138px;
-}
-
-.radial-slot-2 {
-  right: 214px;
-  bottom: 29px;
 }
 
 /* Dedicated Right-Side Movement Slots (movement abilities only) */
@@ -4415,18 +4415,18 @@ button {
   }
 
   .radial-slot-0 {
+    right: 154px;
+    bottom: 21px;
+  }
+
+  .radial-slot-1 {
     right: 144px;
     bottom: 81px;
   }
 
-  .radial-slot-1 {
+  .radial-slot-2 {
     right: 86px;
     bottom: 109px;
-  }
-
-  .radial-slot-2 {
-    right: 154px;
-    bottom: 21px;
   }
 
   .movement-slot-btn {
@@ -4818,18 +4818,18 @@ button {
   }
 
   .radial-slot-0 {
+    right: 156px;
+    bottom: 15px;
+  }
+
+  .radial-slot-1 {
     right: 146px;
     bottom: 77px;
   }
 
-  .radial-slot-1 {
+  .radial-slot-2 {
     right: 86px;
     bottom: 103px;
-  }
-
-  .radial-slot-2 {
-    right: 156px;
-    bottom: 15px;
   }
 
   .movement-slot-btn {
@@ -12633,18 +12633,18 @@ button {
 }
 
 #game-screen.is-tablet-touch .radial-slot-0 {
+  right: 190px;
+  bottom: 23px;
+}
+
+#game-screen.is-tablet-touch .radial-slot-1 {
   right: 172px;
   bottom: 91px;
 }
 
-#game-screen.is-tablet-touch .radial-slot-1 {
+#game-screen.is-tablet-touch .radial-slot-2 {
   right: 110px;
   bottom: 121px;
-}
-
-#game-screen.is-tablet-touch .radial-slot-2 {
-  right: 190px;
-  bottom: 23px;
 }
 
 #game-screen.is-tablet-touch .movement-slot-btn {

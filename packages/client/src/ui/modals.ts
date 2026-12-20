@@ -2885,6 +2885,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
     </button>
   `;
 
+  const slotDirArrows = ['←', '↖', '↑'] as const;
   const dockBarSlotsHtml = [0, 1, 2]
     .map((sIdx) => {
       const entryId = selBarEntries[sIdx] ?? '';
@@ -2901,13 +2902,14 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
         >
           ${orbHtml}
           <span class="ab-dock-slot-meta">
-            <span class="ab-dock-slot-tag">Slot ${sIdx + 1}</span>
+            <span class="ab-dock-slot-tag">Slot ${sIdx + 1} ${slotDirArrows[sIdx]}</span>
             <strong class="ab-dock-slot-name">${vis ? esc(vis.short) : 'Empty'}</strong>
           </span>
         </button>`;
     })
     .join('');
 
+  const moveDirArrows = ['↓', '↑'] as const;
   const dockMoveSlotsHtml = [0, 1]
     .map((mIdx) => {
       const entryId = movementSlots[mIdx] ?? '';
@@ -2925,7 +2927,7 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
         >
           ${orbHtml}
           <span class="ab-dock-slot-meta">
-            <span class="ab-dock-slot-tag">Move ${mIdx + 1}</span>
+            <span class="ab-dock-slot-tag">Move ${mIdx + 1} ${moveDirArrows[mIdx]}</span>
             <strong class="ab-dock-slot-name">${vis ? esc(vis.short) : 'Empty'}</strong>
           </span>
         </button>`;

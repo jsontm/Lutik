@@ -81,7 +81,12 @@ describe('Dedicated Right-Side Movement Slots & Pull-Distance Aiming', () => {
     const move0Bottom = parseProp('movement-slot-0', 'bottom');
     const move1Right = parseProp('movement-slot-1', 'right');
     const move1Bottom = parseProp('movement-slot-1', 'bottom');
+    const slot0Right = parseProp('radial-slot-0', 'right');
+    const slot0Bottom = parseProp('radial-slot-0', 'bottom');
+    const slot1Right = parseProp('radial-slot-1', 'right');
+    const slot1Bottom = parseProp('radial-slot-1', 'bottom');
     const slot2Right = parseProp('radial-slot-2', 'right');
+    const slot2Bottom = parseProp('radial-slot-2', 'bottom');
     const hpFlaskBottom = parseProp('side-flask-btn\\.flask-hp', 'bottom');
 
     // Exact locked-in user coordinates (Main right:68 bottom:15 | Move1 right:5 bottom:19 | Move2 right:5 bottom:73 | MoveSize 50px)
@@ -93,10 +98,16 @@ describe('Dedicated Right-Side Movement Slots & Pull-Distance Aiming', () => {
     expect(move1Right).toBe(5);
     expect(move1Bottom).toBe(73);
 
+    // Clockwise ability arc: Slot 1 (Left) -> Slot 2 (NW) -> Slot 3 (North)
+    expect(slot0Right).toBeGreaterThan(mainRight + 68);
+    expect(slot0Bottom).toBeLessThan(slot1Bottom);
+    expect(slot1Bottom).toBeLessThan(slot2Bottom);
+    expect(slot0Right).toBeGreaterThan(slot1Right);
+    expect(slot1Right).toBeGreaterThan(slot2Right);
+
     // Zero overlap with Main Attack, regular Action Bar slots, each other, and HP Flask
     expect(move0Right + moveSize).toBeLessThanOrEqual(mainRight - 10);
     expect(move1Right + moveSize).toBeLessThanOrEqual(mainRight - 10);
-    expect(slot2Right).toBeGreaterThan(mainRight + 68);
     expect(move1Bottom).toBeGreaterThan(move0Bottom + moveSize);
     expect(move1Bottom + moveSize).toBeLessThanOrEqual(hpFlaskBottom - 20);
   });
