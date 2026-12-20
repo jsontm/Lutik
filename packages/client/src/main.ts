@@ -4632,6 +4632,13 @@ const joystick = new DynamicJoystick({
     if (hit.kind !== 'player') hidePlayerActionPopover();
     if (hit.kind !== 'signpost') hideSignpostPopover();
     switch (hit.kind) {
+      case 'minimap':
+        if (openWindows.has('world_map')) {
+          closeGameWindow('world_map');
+        } else {
+          openGameModal('world_map');
+        }
+        break;
       case 'monster':
         cancelAutoApproach(true);
         renderer.facePoint(hit.monster.x, hit.monster.y);

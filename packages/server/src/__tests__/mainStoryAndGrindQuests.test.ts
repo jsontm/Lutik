@@ -6,6 +6,7 @@ import {
   GameWorld,
   generateId,
   getNextMainStoryQuest,
+  getNpcQuestMarkerDetail,
   getOwnedQuestOrBagItemCount,
   getQuestProgress,
   getQuestStatus,
@@ -221,5 +222,43 @@ describe('Era 1 Main Story Campaign & High-Kill Grinding Side Quests', () => {
     );
     expect(getQuestStatus(hero, 'quest_side_meadow_slime_cull')).toBe('completed');
     expect(hero.gold).toBe(goldBefore + 220);
+  });
+
+  it('prioritizes Main Story markers over Hunt Bounties and Side Quests in getNpcQuestMarkerDetail', async () => {
+    const store = new MemoryCharacterStore();
+    const world = new GameWorld(store, () => 0.1);
+    const hero = await world.addPlayer('MarkerHero', 'knight', () => {}, {
+      startOnTutorial: true,
+      skipTutorial: true
+    });
+
+    // Bram has BOTH Ch. 1 Main Story turnin (stage 0 talk) AND Hunt: Slime Tide Cleanup available -> Main Story turnin wins!
+    expect(getNpcQuestMarkerDetail(hero, 'npc_merchant')).toEqual({
+      kind: 'turnin',
+      storyLine: 'main',
+      questId: 'quest_msq_01_valenhold_call'
+    });
+
+    // Once Ch. 1 advances past Bram to slimes, Bram's top marker becomes the available Hunt Bounty!
+    const bram = OVERWORLD_BLUEPRINTS.valenhold.map.npcs.find((n) => n.id === 'npc_merchant')!;
+    hero.x = bram.x;
+    hero.y = bram.y + 1;
+    world.handleMessage(
+      hero.id,
+      { type: 'quest_dialogue_action', npcId: 'npc_merchant', action: 'advance_quest', questId: 'quest_msq_01_valenhold_call' },
+      1000
+    );
+    expect(getNpcQuestMarkerDetail(hero, 'npc_merchant')).toEqual({
+      kind: 'available',
+      storyLine: 'hunt',
+      questId: 'quest_side_meadow_slime_cull'
+    });
+
+    // Old Barnaby offers standard side skilling quest Line & Lure -> 'side' available!
+    expect(getNpcQuestMarkerDetail(hero, 'npc_angler')).toEqual({
+      kind: 'available',
+      storyLine: 'side',
+      questId: 'quest_line_and_lure'
+    });
   });
 });

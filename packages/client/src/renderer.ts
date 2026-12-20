@@ -11,7 +11,7 @@ import {
   getCookingStationTier,
   getEquippedSkillingTool,
   getFishingToolStyle,
-  getNpcQuestMarker,
+  getNpcQuestMarkerDetail,
   getPlayerJobTier,
   getPlayerMoveSpeedMultiplier,
   getPortalRect,
@@ -40,6 +40,7 @@ import {
   type EmoteId,
   type GroundLoot,
   type MonsterState,
+  type NpcQuestMarkerDetail,
   type NpcState,
   type ObeliskState,
   type PetId,
@@ -790,6 +791,7 @@ export type TapPickResult =
   | { kind: 'signpost'; portal: PortalState; worldX: number; worldY: number }
   | { kind: 'portal'; portal: PortalState }
   | { kind: 'loot'; loot: GroundLoot }
+  | { kind: 'minimap' }
   | { kind: 'tile'; x: number; y: number };
 
 const ZOOM_STEPS = [1.0, 1.25, 0.82];
@@ -961,6 +963,7 @@ export class WorldRenderer {
   private hudSafeTop = 0;
   private minimapCacheCanvas: HTMLCanvasElement | null = null;
   private minimapCacheKey = '';
+  private lastMinimapBounds: { x: number; y: number; w: number; h: number } | null = null;
   private glowSpriteCache = new Map<string, HTMLCanvasElement>();
   private labelWidthCache = new Map<string, number>();
   private backdropCacheCanvas: HTMLCanvasElement | null = null;
@@ -1916,6 +1919,11 @@ export class WorldRenderer {
     const sy = clientY - rect.top;
     const viewW = rect.width;
     const viewH = rect.height;
+
+    const mm = this.lastMinimapBounds;
+    if (this.showMinimap && mm && sx >= mm.x && sx <= mm.x + mm.w && sy >= mm.y && sy <= mm.y + mm.h) {
+      return { kind: 'minimap' };
+    }
 
     const worldPxX = sx + (this.camX - viewW / 2);
     const worldPxY = sy + (this.camY - viewH / 2);
@@ -3652,39 +3660,34 @@ export class WorldRenderer {
           });
           continue;
         }
-        // Outdoor building doorway: NO floating text! Only a bobbing !/? icon when an indoor NPC has a quest,
+        // Outdoor building doorway: NO floating text! Only a bobbing quest badge when an indoor NPC has a quest,
         // plus a tiny tappable building-themed signpost planted beside the doorway.
-        let indoorQuestBadge: 'turnin' | 'available' | null = null;
+        let indoorQuestDetail: NpcQuestMarkerDetail | null = null;
         if (this.self) {
           const interiorMeta = ZONE_METADATA[portal.targetZoneId];
           if (interiorMeta) {
             for (const indoorNpc of interiorMeta.npcs) {
-              const marker = getNpcQuestMarker(this.self, indoorNpc.id);
-              if (marker === 'turnin') {
-                indoorQuestBadge = 'turnin';
-                break;
-              }
-              if (marker === 'available') {
-                indoorQuestBadge = 'available';
+              const detail = getNpcQuestMarkerDetail(this.self, indoorNpc.id);
+              if (!detail || detail.kind === 'progress') continue;
+              if (
+                !indoorQuestDetail ||
+                (detail.storyLine === 'main' && indoorQuestDetail.storyLine !== 'main') ||
+                (detail.storyLine === indoorQuestDetail.storyLine &&
+                  detail.kind === 'turnin' &&
+                  indoorQuestDetail.kind !== 'turnin')
+              ) {
+                indoorQuestDetail = detail;
               }
             }
           }
         }
-        if (indoorQuestBadge) {
+        if (indoorQuestDetail) {
           const cx = ((r.minX + r.maxX) / 2) * ts;
           const qBaseY = r.minY * ts - ts * 0.45;
+          const badgeDetail = indoorQuestDetail;
           labelDraws.push(() => {
-            ctx.save();
             const bob = Math.sin(now / 260) * 3;
-            const qy = qBaseY + bob;
-            ctx.font = 'bold 14px var(--font-pixel, monospace)';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillStyle = '#18110b';
-            ctx.fillText(indoorQuestBadge === 'turnin' ? '?' : '!', cx + 1, qy + 1);
-            ctx.fillStyle = indoorQuestBadge === 'turnin' ? '#4ade80' : '#facc15';
-            ctx.fillText(indoorQuestBadge === 'turnin' ? '?' : '!', cx, qy);
-            ctx.restore();
+            this.drawQuestMarkerBadge(ctx, cx, qBaseY + bob, badgeDetail, now, false);
           });
         }
         const sp = getPortalSignpostPos(this.map, portal);
@@ -5347,41 +5350,15 @@ export class WorldRenderer {
           }
         }
       });
-      const questMarker = getNpcQuestMarker(this.self, npc.id);
+      const questDetail = getNpcQuestMarkerDetail(this.self, npc.id);
       const labelY = Math.round(y - ts * 0.24);
       labelDraws.push(() => {
         this.drawWorldLabel(ctx, npc.name, x + ts / 2, labelY, '#f5de98', roleIcon);
-        if (questMarker) {
+        if (questDetail) {
           const bob = Math.sin(now / 280 + npc.x) * 3;
           const mx = x + ts / 2;
-          const my = labelY - 19 + bob;
-          const symbol = questMarker === 'available' ? '!' : '?';
-          const bg =
-            questMarker === 'turnin'
-              ? '#4ade80'
-              : questMarker === 'available'
-                ? '#facc15'
-                : '#cbd5e1';
-          const border =
-            questMarker === 'turnin'
-              ? '#14532d'
-              : questMarker === 'available'
-                ? '#78350f'
-                : '#334155';
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(mx, my, 8.5, 0, Math.PI * 2);
-          ctx.fillStyle = bg;
-          ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = border;
-          ctx.stroke();
-          ctx.font = 'bold 13px system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = '#14110d';
-          ctx.fillText(symbol, mx, my + 0.5);
-          ctx.restore();
+          const my = labelY - (questDetail.storyLine === 'main' ? 21 : 19) + bob;
+          this.drawQuestMarkerBadge(ctx, mx, my, questDetail, now, false);
         }
       });
     }
@@ -12211,6 +12188,8 @@ export class WorldRenderer {
 
     if (this.showMinimap) {
       this.renderMinimap(ctx, viewW, viewH);
+    } else {
+      this.lastMinimapBounds = null;
     }
   }
 
@@ -14376,8 +14355,101 @@ export class WorldRenderer {
     ctx.restore();
   }
 
+  private drawQuestMarkerBadge(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    detail: NpcQuestMarkerDetail,
+    now: number,
+    compact: boolean
+  ): void {
+    const isMain = detail.storyLine === 'main';
+    const isTurnin = detail.kind === 'turnin';
+    const isHunt = detail.storyLine === 'hunt';
+    const symbol = detail.kind === 'available' ? '!' : '?';
+
+    ctx.save();
+    if (isMain) {
+      const r = compact ? 5.3 : 10.5;
+      const pulse = 0.5 + 0.5 * Math.sin(now / 260);
+      // Radiant golden aura around Main Story crest
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + (compact ? 1.8 + pulse * 1.4 : 3.2 + pulse * 2.4), 0, Math.PI * 2);
+      ctx.fillStyle = isTurnin
+        ? `rgba(74, 222, 128, ${compact ? 0.28 : 0.24})`
+        : `rgba(250, 204, 21, ${compact ? 0.34 : 0.28})`;
+      ctx.fill();
+
+      // 4-point regal diamond crest
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r);
+      ctx.lineTo(cx + r, cy);
+      ctx.lineTo(cx, cy + r);
+      ctx.lineTo(cx - r, cy);
+      ctx.closePath();
+      ctx.fillStyle = isTurnin ? '#4ade80' : '#fde047';
+      ctx.fill();
+      ctx.lineWidth = compact ? 1.4 : 2.2;
+      ctx.strokeStyle = isTurnin ? '#fde047' : '#78350f';
+      ctx.stroke();
+
+      if (!compact) {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - (r + 1.5));
+        ctx.lineTo(cx + (r + 1.5), cy);
+        ctx.lineTo(cx, cy + (r + 1.5));
+        ctx.lineTo(cx - (r + 1.5), cy);
+        ctx.closePath();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(20, 14, 6, 0.88)';
+        ctx.stroke();
+      }
+
+      ctx.font = compact ? '900 8px system-ui, sans-serif' : '900 13.5px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#181008';
+      ctx.fillText(symbol, cx, cy + 0.5);
+    } else {
+      const r = compact ? 4.4 : 8.5;
+      const bg = isTurnin
+        ? '#4ade80'
+        : detail.kind === 'available'
+          ? isHunt
+            ? '#fb923c'
+            : '#facc15'
+          : '#cbd5e1';
+      const border = isTurnin
+        ? '#14532d'
+        : detail.kind === 'available'
+          ? isHunt
+            ? '#7c2d12'
+            : '#78350f'
+          : '#334155';
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = bg;
+      ctx.fill();
+      ctx.lineWidth = compact ? 1.2 : 2;
+      ctx.strokeStyle = border;
+      ctx.stroke();
+
+      ctx.font = compact ? '900 7.5px system-ui, sans-serif' : 'bold 13px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#14110d';
+      ctx.fillText(symbol, cx, cy + 0.5);
+    }
+    ctx.restore();
+  }
+
   private renderMinimap(ctx: CanvasRenderingContext2D, viewW: number, viewH: number): void {
-    if (!this.map || !this.snapshot || !this.self) return;
+    if (!this.map || !this.snapshot || !this.self) {
+      this.lastMinimapBounds = null;
+      return;
+    }
+    const now = performance.now();
     const isProceduralRift = Boolean(this.map.isProceduralRift);
     const hasTopBanner = Boolean(this.snapshot.pq || this.snapshot.rift);
 
@@ -14423,6 +14495,7 @@ export class WorldRenderer {
     const scale = computeMinimapScale(viewW, viewH, this.map.width, this.map.height, this.minimapScale);
     const w = this.map.width * scale;
     const h = this.map.height * scale;
+    const headerH = isCompactLandscape ? 13 : 15;
     const pad = isTablet ? 14 : 8;
 
     let x0: number;
@@ -14443,14 +14516,56 @@ export class WorldRenderer {
       }
     }
 
-    ctx.save();
-    ctx.fillStyle = 'rgba(15, 12, 10, 0.86)';
-    ctx.strokeStyle = isProceduralRift ? 'rgba(245, 158, 11, 0.72)' : 'rgba(184, 140, 62, 0.55)';
-    ctx.lineWidth = 1;
-    ctx.fillRect(x0 - 3, y0 - 3, w + 6, h + 6);
-    ctx.strokeRect(x0 - 3, y0 - 3, w + 6, h + 6);
+    const mapY0 = y0 + headerH;
+    const frameX = x0 - 3;
+    const frameY = y0 - 3;
+    const frameW = w + 6;
+    const frameH = headerH + h + 6;
+    this.lastMinimapBounds = { x: frameX, y: frameY, w: frameW, h: frameH };
 
-    const mmKey = `${this.map.id}:${this.map.width}x${this.map.height}:${scale.toFixed(3)}:${isProceduralRift ? this.exploredRiftCount : 'full'}`;
+    ctx.save();
+    // Outer beveled medieval panel frame
+    ctx.fillStyle = 'rgba(13, 10, 8, 0.9)';
+    ctx.fillRect(frameX, frameY, frameW, frameH);
+    ctx.strokeStyle = isProceduralRift ? 'rgba(245, 158, 11, 0.8)' : 'rgba(212, 169, 82, 0.72)';
+    ctx.lineWidth = 1.25;
+    ctx.strokeRect(frameX + 0.5, frameY + 0.5, frameW - 1, frameH - 1);
+
+    // Header strip: Zone Name + tappable MAP badge
+    ctx.fillStyle = 'rgba(28, 21, 14, 0.94)';
+    ctx.fillRect(x0 - 2, y0 - 2, w + 4, headerH + 1);
+    ctx.fillStyle = 'rgba(212, 169, 82, 0.35)';
+    ctx.fillRect(x0 - 2, mapY0 - 1, w + 4, 1);
+
+    const mapBadgeW = 24;
+    const mapBadgeH = headerH - 3;
+    const mapBadgeX = x0 + w - mapBadgeW;
+    const mapBadgeY = y0;
+    ctx.fillStyle = 'rgba(234, 179, 8, 0.2)';
+    ctx.fillRect(mapBadgeX, mapBadgeY, mapBadgeW, mapBadgeH);
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.65)';
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(mapBadgeX + 0.4, mapBadgeY + 0.4, mapBadgeW - 0.8, mapBadgeH - 0.8);
+    ctx.font = '800 7px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fde047';
+    ctx.fillText('MAP', mapBadgeX + mapBadgeW / 2, mapBadgeY + mapBadgeH / 2 + 0.4);
+
+    // Clipped zone title on the left of header
+    const maxTitleW = Math.max(24, w - mapBadgeW - 5);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0, y0 - 1, maxTitleW, headerH);
+    ctx.clip();
+    ctx.font = `700 ${isCompactLandscape ? 8 : 8.5}px system-ui, sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f5e7c4';
+    ctx.fillText(this.map.name, x0 + 1, y0 + headerH * 0.45);
+    ctx.restore();
+
+    const mmKey = `${this.map.id}:${this.map.width}x${this.map.height}:${scale.toFixed(3)}:${isProceduralRift ? this.exploredRiftCount : 'full'}:v2`;
     if (!this.minimapCacheCanvas || this.minimapCacheKey !== mmKey) {
       const mc = this.minimapCacheCanvas ?? document.createElement('canvas');
       mc.width = Math.max(1, Math.ceil(w + 1));
@@ -14460,6 +14575,7 @@ export class WorldRenderer {
         mctx.clearRect(0, 0, mc.width, mc.height);
         const mask = this.exploredRiftMask;
         const mapW = this.map.width;
+        const isTown = Boolean(this.map.isSafeZone && !this.map.isInterior);
         for (let y = 0; y < this.map.height; y++) {
           const rowOff = y * mapW;
           for (let x = 0; x < mapW; x++) {
@@ -14470,29 +14586,35 @@ export class WorldRenderer {
             }
             const t = this.map.tiles[y][x];
             mctx.fillStyle =
-              t === 'wall' || t === 'tree'
+              t === 'wall'
                 ? isProceduralRift
                   ? '#1e1924'
-                  : '#241e1a'
-                : t === 'water'
-                  ? this.map.id === 'obsidian_caldera' || this.map.id === 'caldera_core'
-                    ? '#ea580c'
-                    : '#24527a'
-                  : t === 'lava_crack'
-                    ? '#c2410c'
-                    : t === 'sand'
-                      ? '#cfa25d'
-                      : t === 'snow'
-                        ? '#d2e4f2'
-                        : t === 'ice'
-                          ? '#6db6db'
-                          : t === 'floor_crypt'
-                            ? '#5c4e48'
-                            : t === 'floor_sanctum'
-                              ? '#4d415c'
-                              : t === 'path' || t === 'stone' || t === 'bridge'
-                                ? '#6c5c48'
-                                : '#355436';
+                  : isTown
+                    ? '#433830'
+                    : '#241e1a'
+                : t === 'tree'
+                  ? '#213621'
+                  : t === 'water'
+                    ? this.map.id === 'obsidian_caldera' || this.map.id === 'caldera_core'
+                      ? '#ea580c'
+                      : '#25638f'
+                    : t === 'fountain'
+                      ? '#38bdf8'
+                      : t === 'lava_crack'
+                        ? '#c2410c'
+                        : t === 'sand'
+                          ? '#cfa25d'
+                          : t === 'snow'
+                            ? '#d2e4f2'
+                            : t === 'ice'
+                              ? '#6db6db'
+                              : t === 'floor_crypt'
+                                ? '#5c4e48'
+                                : t === 'floor_sanctum'
+                                  ? '#4d415c'
+                                  : t === 'path' || t === 'stone' || t === 'bridge'
+                                    ? '#786650'
+                                    : '#375938';
             mctx.fillRect(x * scale, y * scale, scale + 0.25, scale + 0.25);
           }
         }
@@ -14501,7 +14623,7 @@ export class WorldRenderer {
       this.minimapCacheKey = mmKey;
     }
     if (this.minimapCacheCanvas) {
-      ctx.drawImage(this.minimapCacheCanvas, x0, y0);
+      ctx.drawImage(this.minimapCacheCanvas, x0, mapY0);
     }
 
     const maskForDots = this.exploredRiftMask;
@@ -14515,20 +14637,52 @@ export class WorldRenderer {
       return maskForDots[ry * mapWForDots + rx] === 1;
     };
 
-    ctx.fillStyle = '#fde68a';
+    // Portals: Sky-Cyan for overworld zone exits, warm Amber for building doorways!
+    const minimapQuestIcons: Array<{ x: number; y: number; detail: NpcQuestMarkerDetail }> = [];
     for (const p of this.snapshot.portals) {
       if (!isExplored(p.x, p.y)) continue;
       const r = getPortalRect(p);
-      const pw = Math.max(2.5, (r.maxX - r.minX) * scale);
-      const ph = Math.max(2.5, (r.maxY - r.minY) * scale);
-      ctx.fillRect(x0 + r.minX * scale, y0 + r.minY * scale, pw, ph);
+      const pw = Math.max(2.6, (r.maxX - r.minX) * scale);
+      const ph = Math.max(2.6, (r.maxY - r.minY) * scale);
+      const isBuildingDoor = Boolean(p.targetZoneId.startsWith('valenhold_') && !this.map.isInterior);
+      ctx.fillStyle = isBuildingDoor ? '#fbbf24' : '#38bdf8';
+      ctx.fillRect(x0 + r.minX * scale, mapY0 + r.minY * scale, pw, ph);
+      ctx.strokeStyle = 'rgba(10, 12, 16, 0.85)';
+      ctx.lineWidth = 0.7;
+      ctx.strokeRect(x0 + r.minX * scale, mapY0 + r.minY * scale, pw, ph);
+
+      // Surface indoor NPC quest badges right on the building doorway on the minimap!
+      if (isBuildingDoor) {
+        const interiorMeta = ZONE_METADATA[p.targetZoneId];
+        if (interiorMeta) {
+          let bestDoorDetail: NpcQuestMarkerDetail | null = null;
+          for (const indoorNpc of interiorMeta.npcs) {
+            const det = getNpcQuestMarkerDetail(this.self, indoorNpc.id);
+            if (!det || det.kind === 'progress') continue;
+            if (
+              !bestDoorDetail ||
+              (det.storyLine === 'main' && bestDoorDetail.storyLine !== 'main') ||
+              (det.storyLine === bestDoorDetail.storyLine && det.kind === 'turnin' && bestDoorDetail.kind !== 'turnin')
+            ) {
+              bestDoorDetail = det;
+            }
+          }
+          if (bestDoorDetail) {
+            minimapQuestIcons.push({
+              x: x0 + ((r.minX + r.maxX) * 0.5) * scale,
+              y: mapY0 + ((r.minY + r.maxY) * 0.5) * scale,
+              detail: bestDoorDetail
+            });
+          }
+        }
+      }
     }
 
     const shrineDot = Math.max(2.6, scale + 0.8);
     for (const s of this.snapshot.shrines ?? []) {
       if (s.used || !isExplored(s.x, s.y)) continue;
       ctx.fillStyle = s.kind === 'shrine_frenzy' ? '#f97316' : s.kind === 'shrine_fortune' ? '#facc15' : '#38bdf8';
-      ctx.fillRect(x0 + s.x * scale, y0 + s.y * scale, shrineDot, shrineDot);
+      ctx.fillRect(x0 + s.x * scale, mapY0 + s.y * scale, shrineDot, shrineDot);
     }
 
     const nodeDot = Math.max(2.2, scale);
@@ -14549,13 +14703,13 @@ export class WorldRenderer {
                     : n.kind === 'rune_altar' || n.kind === 'rune_essence_rock'
                       ? '#c084fc'
                       : '#7ae362';
-      ctx.fillRect(x0 + n.x * scale, y0 + n.y * scale, nodeDot, nodeDot);
+      ctx.fillRect(x0 + n.x * scale, mapY0 + n.y * scale, nodeDot, nodeDot);
     }
 
     for (const ch of this.snapshot.pqBonusChests ?? []) {
       if (ch.opened) continue;
       ctx.fillStyle = '#fde047';
-      ctx.fillRect(x0 + ch.x * scale, y0 + ch.y * scale, shrineDot, shrineDot);
+      ctx.fillRect(x0 + ch.x * scale, mapY0 + ch.y * scale, shrineDot, shrineDot);
     }
 
     const mobDot = Math.max(2.2, scale);
@@ -14571,45 +14725,98 @@ export class WorldRenderer {
               ? '#c084fc'
               : '#e05a4f';
       const sz = m.isBoss || m.isSuperior || m.isElite ? mobDot + 0.8 : mobDot;
-      ctx.fillRect(x0 + m.x * scale, y0 + m.y * scale, sz, sz);
+      ctx.fillRect(x0 + m.x * scale, mapY0 + m.y * scale, sz, sz);
     }
 
+    // Live Zone NPCs: warm gold-cream dots + collect actionable ! / ? quest badges!
+    const npcR = Math.max(1.8, scale * 0.56);
+    for (const npc of this.snapshot.npcs) {
+      if (!isExplored(npc.x, npc.y)) continue;
+      const nx = x0 + (npc.x + 0.5) * scale;
+      const ny = mapY0 + (npc.y + 0.5) * scale;
+      ctx.beginPath();
+      ctx.arc(nx, ny, npcR, 0, Math.PI * 2);
+      ctx.fillStyle = '#f5de98';
+      ctx.fill();
+      ctx.lineWidth = 0.9;
+      ctx.strokeStyle = 'rgba(12, 10, 8, 0.9)';
+      ctx.stroke();
+
+      const det = getNpcQuestMarkerDetail(this.self, npc.id);
+      if (det && det.kind !== 'progress') {
+        minimapQuestIcons.push({ x: nx, y: ny, detail: det });
+      }
+    }
+
+    // Other players (party cyan, guild gold, adventurers emerald) + directional self chevron!
     const playerDot = Math.max(2.8, scale + 1);
     for (const pl of this.snapshot.players) {
       const isSelf = pl.id === this.self.id;
-      const isPartyMate = !isSelf && Boolean(pl.partyId && this.self.partyId && pl.partyId === this.self.partyId);
-      const isGuildMate = !isSelf && !isPartyMate && Boolean(pl.guildId && this.self.guildId && pl.guildId === this.self.guildId);
-      const sz = isSelf || isPartyMate ? playerDot + 0.6 : playerDot;
+      if (isSelf) continue;
+      const isPartyMate = Boolean(pl.partyId && this.self.partyId && pl.partyId === this.self.partyId);
+      const isGuildMate = !isPartyMate && Boolean(pl.guildId && this.self.guildId && pl.guildId === this.self.guildId);
+      const sz = isPartyMate ? playerDot + 0.6 : playerDot;
       const pxPos = x0 + pl.x * scale - sz * 0.5 + scale * 0.5;
-      const pyPos = y0 + pl.y * scale - sz * 0.5 + scale * 0.5;
-      if (isSelf || isPartyMate || isGuildMate) {
+      const pyPos = mapY0 + pl.y * scale - sz * 0.5 + scale * 0.5;
+      if (isPartyMate || isGuildMate) {
         ctx.fillStyle = 'rgba(10, 10, 12, 0.85)';
         ctx.fillRect(pxPos - 0.8, pyPos - 0.8, sz + 1.6, sz + 1.6);
       }
-      ctx.fillStyle = isSelf
-        ? '#ffffff'
-        : isPartyMate
-          ? '#38bdf8'
-          : isGuildMate
-            ? '#facc15'
-            : '#63d988';
+      ctx.fillStyle = isPartyMate ? '#38bdf8' : isGuildMate ? '#facc15' : '#63d988';
       ctx.fillRect(pxPos, pyPos, sz, sz);
+    }
+
+    // Draw actionable minimap quest ! / ? icons (Main Story sorted last so it always sits on top!)
+    minimapQuestIcons.sort((a, b) => {
+      const rank = (d: NpcQuestMarkerDetail) =>
+        (d.storyLine === 'main' ? 10 : d.storyLine === 'hunt' ? 2 : 0) + (d.kind === 'turnin' ? 4 : 1);
+      return rank(a.detail) - rank(b.detail);
+    });
+    for (const qi of minimapQuestIcons) {
+      const clampedX = Math.max(x0 + 5, Math.min(x0 + w - 5, qi.x));
+      const clampedY = Math.max(mapY0 + 5, Math.min(mapY0 + h - 5, qi.y));
+      this.drawQuestMarkerBadge(ctx, clampedX, clampedY, qi.detail, now, true);
     }
 
     // Active universal navigation beacon marker on the minimap (Tutorial > Waypoint > Quest > Slayer)
     const tourBeacon = this.getActiveNavigationBeacon();
     if (tourBeacon) {
-      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 240);
+      const pulse = 0.5 + 0.5 * Math.sin(now / 240);
       const bx = x0 + (tourBeacon.x + 0.5) * scale;
-      const by = y0 + (tourBeacon.y + 0.5) * scale;
+      const by = mapY0 + (tourBeacon.y + 0.5) * scale;
       ctx.strokeStyle = tourBeacon.color;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(bx, by, 3.2 + pulse * 2.4, 0, Math.PI * 2);
+      ctx.arc(bx, by, 3.6 + pulse * 2.4, 0, Math.PI * 2);
       ctx.stroke();
       ctx.fillStyle = '#fef9c3';
       ctx.fillRect(bx - 1.5, by - 1.5, 3, 3);
     }
+
+    // Self Player Directional Facing Arrow (drawn last so you NEVER lose yourself!)
+    {
+      const selfVisual = this.smoothPos.get(this.self.id) ?? { x: this.self.x, y: this.self.y };
+      const sx = x0 + (selfVisual.x + 0.5) * scale;
+      const sy = mapY0 + (selfVisual.y + 0.5) * scale;
+      const aim = this.getAimVector();
+      const angle = Math.atan2(aim.aimY, aim.aimX);
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(4.6, 0);
+      ctx.lineTo(-3.2, -3.1);
+      ctx.lineTo(-1.5, 0);
+      ctx.lineTo(-3.2, 3.1);
+      ctx.closePath();
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = '#0f0c09';
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.restore();
   }
 

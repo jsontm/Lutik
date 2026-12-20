@@ -45,8 +45,10 @@ import {
   RUNE_IMBUE_DEFS,
   SHARED_VAULT_TRANSFER_FEE_BY_RARITY,
   getItemRequiredJobTier,
+  getJobInstructorNpcId,
   getJunkSellSummary,
-  getNpcQuestMarker,
+  getNextMainStoryQuest,
+  getNpcQuestMarkerDetail,
   getPartyXpBonusPct,
   getPartyXpPoolMultiplier,
   getPlayerCoreStats,
@@ -1543,6 +1545,42 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
   const wbZoneId = worldBoss && (worldBoss.state === 'active' || worldBoss.state === 'upcoming') ? worldBoss.zoneId : null;
   const miniEventZoneId = miniEvent && miniEvent.state === 'active' ? miniEvent.zoneId : null;
 
+  // Determine the active/next Main Story destination zone so the World Map spotlights it with a golden ★ badge!
+  const findOverworldZoneForNpc = (rawNpcId: string): string | null => {
+    const npcId = rawNpcId === 'npc_job_instructor' ? getJobInstructorNpcId(player.classId) : rawNpcId;
+    for (const [zId, meta] of Object.entries(ZONE_METADATA)) {
+      if (meta.npcs.some((n) => n.id === npcId)) {
+        return zId.startsWith('valenhold_') ? 'valenhold' : zId;
+      }
+    }
+    return null;
+  };
+  const nextMainStory = getNextMainStoryQuest(player);
+  let mainStoryZoneId: string | null = null;
+  let mainStoryHint = '';
+  if (nextMainStory) {
+    const mRec = getQuestProgress(player, nextMainStory.id);
+    if (mRec.status === 'not_started') {
+      mainStoryZoneId =
+        findOverworldZoneForNpc(nextMainStory.startNpcId) ??
+        (nextMainStory.startZoneId.startsWith('valenhold_') ? 'valenhold' : nextMainStory.startZoneId);
+      mainStoryHint = `${nextMainStory.name} — Speak to ${nextMainStory.startNpcName}`;
+    } else if (mRec.status === 'in_progress') {
+      const st = nextMainStory.stages[mRec.stage];
+      const obj = st?.objective;
+      if (obj) {
+        mainStoryHint = `${nextMainStory.name} — ${st.objectiveLabel}`;
+        if (obj.kind === 'talk_npc' || obj.kind === 'deliver_item') {
+          mainStoryZoneId = findOverworldZoneForNpc(obj.npcId) ?? 'valenhold';
+        } else if (obj.kind === 'upgrade_item' || obj.kind === 'complete_pq') {
+          mainStoryZoneId = 'valenhold';
+        } else if ('zoneId' in obj && obj.zoneId) {
+          mainStoryZoneId = obj.zoneId.startsWith('valenhold_') ? 'valenhold' : obj.zoneId;
+        }
+      }
+    }
+  }
+
   const homeCdSec = Math.max(0, Math.ceil(((player.homeTeleportReadyAt ?? 0) - serverNow) / 1000));
   const fastCdSec = Math.max(0, Math.ceil(((player.fastTravelReadyAt ?? 0) - serverNow) / 1000));
   const returnScrolls = player.inventory.find((i) => i.templateId === 'town_return_scroll');
@@ -1618,6 +1656,11 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
       <div class="worldmap-activities" style="margin:2px 0;">
         ${zone.activities.map((a) => `<span class="worldmap-act-chip">${esc(a)}</span>`).join('')}
       </div>
+      ${
+        mainStoryZoneId === zone.id && mainStoryHint
+          ? `<div style="font-size:0.68rem; color:#fde047;">★ <strong>Main Story:</strong> ${esc(mainStoryHint)}</div>`
+          : ''
+      }
       ${wbCalloutHtml}
       ${eventCalloutHtml}
       ${
@@ -1680,19 +1723,47 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     const isWorldBossZone = wbZoneId === z.id;
     const isMiniEventZone = miniEventZoneId === z.id;
     const isWaypoint = ctx.activeWaypointZoneId === z.id;
+    const isMainStoryZone = mainStoryZoneId === z.id;
 
     let questBadge = '';
     const zoneMeta = ZONE_METADATA[z.id];
-    if (zoneMeta) {
-      let hasTurnin = false;
-      let hasAvail = false;
-      for (const npc of zoneMeta.npcs) {
-        const mk = getNpcQuestMarker(player, npc.id);
-        if (mk === 'turnin') hasTurnin = true;
-        else if (mk === 'available') hasAvail = true;
+    const npcsToCheck = [...(zoneMeta?.npcs ?? [])];
+    if (z.id === 'valenhold') {
+      for (const [mId, meta] of Object.entries(ZONE_METADATA)) {
+        if (mId.startsWith('valenhold_')) {
+          npcsToCheck.push(...meta.npcs);
+        }
       }
-      if (hasTurnin) questBadge = `<span class="wm-badge wm-badge-turnin" title="Quest Turn-In Ready">?</span>`;
-      else if (hasAvail) questBadge = `<span class="wm-badge wm-badge-quest" title="Quest Available">!</span>`;
+    }
+    if (npcsToCheck.length > 0) {
+      let hasMainTurnin = false;
+      let hasMainAvail = false;
+      let hasTurnin = false;
+      let hasHunt = false;
+      let hasAvail = false;
+      for (const npc of npcsToCheck) {
+        const mk = getNpcQuestMarkerDetail(player, npc.id);
+        if (!mk) continue;
+        if (mk.storyLine === 'main' && mk.kind === 'turnin') hasMainTurnin = true;
+        else if (mk.storyLine === 'main' && mk.kind === 'available') hasMainAvail = true;
+        else if (mk.kind === 'turnin') hasTurnin = true;
+        else if (mk.kind === 'available' && mk.storyLine === 'hunt') hasHunt = true;
+        else if (mk.kind === 'available') hasAvail = true;
+      }
+      if (hasMainTurnin) {
+        questBadge = `<span class="wm-badge wm-badge-main" title="Main Story Turn-In Ready">★?</span>`;
+      } else if (hasMainAvail) {
+        questBadge = `<span class="wm-badge wm-badge-main" title="Main Story Available">★!</span>`;
+      } else if (hasTurnin) {
+        questBadge = `<span class="wm-badge wm-badge-turnin" title="Quest Turn-In Ready">?</span>`;
+      } else if (hasHunt) {
+        questBadge = `<span class="wm-badge wm-badge-hunt" title="Hunting Bounty Available">!</span>`;
+      } else if (hasAvail) {
+        questBadge = `<span class="wm-badge wm-badge-quest" title="Quest Available">!</span>`;
+      }
+    }
+    if (!questBadge && isMainStoryZone) {
+      questBadge = `<span class="wm-badge wm-badge-main" title="${esc(mainStoryHint || 'Main Story Objective')}">★</span>`;
     }
 
     const badges = [
@@ -1714,7 +1785,7 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
     return `
       <button
         type="button"
-        class="worldmap-node${isSel ? ' is-selected' : ''}${isCurrent ? ' is-current' : ''}${isWaypoint ? ' is-waypoint' : ''}${isWorldBossZone ? ' is-wb-zone' : ''}${isMiniEventZone ? ' is-event-zone' : ''}${!isDiscovered || isQuestLocked ? ' is-undiscovered' : ''}"
+        class="worldmap-node${isSel ? ' is-selected' : ''}${isCurrent ? ' is-current' : ''}${isMainStoryZone ? ' is-main-story' : ''}${isWaypoint ? ' is-waypoint' : ''}${isWorldBossZone ? ' is-wb-zone' : ''}${isMiniEventZone ? ' is-event-zone' : ''}${!isDiscovered || isQuestLocked ? ' is-undiscovered' : ''}"
         data-map-zone="${z.id}"
         data-tt-anchor="1"
         data-tt-owner="world_map"
@@ -1750,6 +1821,14 @@ export function renderWorldMap(container: HTMLElement, ctx: ModalContext): void 
         <svg class="worldmap-edges-svg" aria-hidden="true">${edgesSvg}</svg>
         ${nodesHtml}
       </div>
+    </div>
+
+    <div class="worldmap-legend" aria-label="Map Legend">
+      <span class="worldmap-legend-item"><span class="wm-badge wm-badge-main">★</span> Main Story</span>
+      <span class="worldmap-legend-item"><span class="wm-badge wm-badge-turnin">?</span> Turn-In</span>
+      <span class="worldmap-legend-item"><span class="wm-badge wm-badge-quest">!</span> Quest</span>
+      <span class="worldmap-legend-item"><span class="wm-badge wm-badge-hunt">!</span> Hunt Bounty</span>
+      <span class="worldmap-legend-item"><span class="wm-badge wm-badge-waypoint">✦</span> Waypoint</span>
     </div>
   `;
 

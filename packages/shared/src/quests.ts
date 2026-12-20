@@ -2704,40 +2704,61 @@ export function getStageProgressCounts(
 
 export type NpcQuestMarker = 'turnin' | 'available' | 'progress' | null;
 
-export function getNpcQuestMarker(
+export interface NpcQuestMarkerDetail {
+  kind: Exclude<NpcQuestMarker, null>;
+  storyLine: 'main' | 'hunt' | 'side';
+  questId: string;
+}
+
+export function getNpcQuestMarkerDetail(
   player: Pick<PlayerState, 'classId' | 'level' | 'skills' | 'quests' | 'inventory' | 'questItems'>,
   npcId: string
-): NpcQuestMarker {
-  let hasAvailable = false;
-  let hasProgress = false;
+): NpcQuestMarkerDetail | null {
+  let best: { detail: NpcQuestMarkerDetail; priority: number } | null = null;
+  const consider = (kind: Exclude<NpcQuestMarker, null>, quest: QuestDefinition, priority: number): void => {
+    if (!best || priority > best.priority) {
+      const storyLine: 'main' | 'hunt' | 'side' =
+        quest.storyLine === 'main' ? 'main' : quest.isGrindHunt ? 'hunt' : 'side';
+      best = { detail: { kind, storyLine, questId: quest.id }, priority };
+    }
+  };
 
   for (const quest of QUEST_LIST) {
     const rec = getQuestProgress(player, quest.id);
+    const isMain = quest.storyLine === 'main';
+    const isHunt = Boolean(quest.isGrindHunt);
 
     if (rec.status === 'in_progress') {
       const stage = quest.stages[rec.stage];
       if (!stage) continue;
       const obj = stage.objective;
       if (obj.kind === 'talk_npc' && doesQuestNpcMatch(player, obj.npcId, npcId)) {
-        return 'turnin';
-      }
-      if (obj.kind === 'deliver_item' && doesQuestNpcMatch(player, obj.npcId, npcId)) {
+        consider('turnin', quest, isMain ? 100 : isHunt ? 85 : 80);
+      } else if (obj.kind === 'deliver_item' && doesQuestNpcMatch(player, obj.npcId, npcId)) {
         const owned = getOwnedQuestOrBagItemCount(player, obj.itemTemplateId);
-        if (owned >= obj.count) return 'turnin';
-        hasProgress = true;
+        if (owned >= obj.count) {
+          consider('turnin', quest, isMain ? 100 : isHunt ? 85 : 80);
+        } else {
+          consider('progress', quest, isMain ? 35 : 20);
+        }
       } else if (doesQuestNpcMatch(player, quest.startNpcId, npcId)) {
-        hasProgress = true;
+        consider('progress', quest, isMain ? 30 : 15);
       }
     } else if (rec.status === 'not_started' && doesQuestNpcMatch(player, quest.startNpcId, npcId)) {
       if (checkQuestRequirements(player, quest).met) {
-        hasAvailable = true;
+        consider('available', quest, isMain ? 95 : isHunt ? 65 : 60);
       }
     }
   }
 
-  if (hasAvailable) return 'available';
-  if (hasProgress) return 'progress';
-  return null;
+  return best ? (best as { detail: NpcQuestMarkerDetail; priority: number }).detail : null;
+}
+
+export function getNpcQuestMarker(
+  player: Pick<PlayerState, 'classId' | 'level' | 'skills' | 'quests' | 'inventory' | 'questItems'>,
+  npcId: string
+): NpcQuestMarker {
+  return getNpcQuestMarkerDetail(player, npcId)?.kind ?? null;
 }
 
 function getNpcServiceButtonLabel(npc: NpcState): string {
