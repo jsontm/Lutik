@@ -421,11 +421,32 @@ export interface SpellBuffSpec {
 
 export type SpellHitShape = 'circle' | 'cone' | 'line' | 'wedge' | 'cross';
 
+export type WeaponArchetype =
+  | 'unarmed'
+  | 'melee_blade'
+  | 'melee_hammer'
+  | 'melee_axe'
+  | 'melee_stick'
+  | 'bow'
+  | 'slingshot'
+  | 'staff'
+  | 'wand'
+  | 'skilling_tool';
+
+export type SpellWeaponRequirement =
+  | 'none'
+  | 'melee_weapon'
+  | 'ranged_weapon'
+  | 'magic_weapon'
+  | 'any_combat_weapon'
+  | 'shield_or_melee';
+
 export interface SpellDef {
   id: string;
   classId: ClassId | 'beginner';
   jobTier?: JobTier; // 0 = Starter (Beginner), 1 = 1st Job (Lv.10+), 2 = 2nd Job (Lv.30+)
   requiredSubClass?: SubClassId; // MapleStory-style 2nd Job exclusive ability!
+  requiredWeapon?: SpellWeaponRequirement; // Explicit weapon category needed to cast (defaults via getSpellWeaponRequirement)
   name: string;
   unlockLevel: number;
   mpCost: number;
@@ -478,7 +499,7 @@ export interface SpellDef {
 
 export interface BasicAttackDef {
   id: string;
-  classId: ClassId;
+  classId: ClassId | 'any';
   jobTier: JobTier; // 0 = Beginner (Lv.1–9), 1 = 1st Job (Lv.10–29), 2 = 2nd Job (Lv.30+)
   requiredSubClass?: SubClassId;
   unlockLevel: number;
@@ -744,6 +765,9 @@ export interface CombatFeelTuning {
 }
 
 export type CombatActionKind =
+  | 'punch_jab'
+  | 'punch_cross'
+  | 'punch_uppercut'
   | 'swipe_l'
   | 'swipe_r'
   | 'poke'

@@ -23,7 +23,7 @@ import {
   SUBCLASS_DEFS,
   SUBCLASS_UNLOCK_LEVEL
 } from './skillTree.js';
-import { getEquippedBasicAttack } from './spells.js';
+import { getEffectiveBasicAttack, getEquippedWeaponArchetype } from './spells.js';
 import type {
   ClassId,
   CoreStatAllocation,
@@ -32,7 +32,8 @@ import type {
   ItemTemplate,
   PlayerState,
   SkillProgress,
-  SubClassId
+  SubClassId,
+  WeaponArchetype
 } from './types.js';
 
 export interface DerivedCombatStats {
@@ -53,6 +54,8 @@ export interface DerivedCombatStats {
   attackCooldownMs: number;
   attackRange: number;
   isHoldingSkillingTool: boolean;
+  isUnarmed: boolean;
+  weaponArchetype: WeaponArchetype;
   cooldownMultiplier: number; // e.g. 0.85 = 15% CDR
   shieldPowerPct: number;
   healPowerPct: number;
@@ -180,14 +183,21 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
   const critChance = Math.min(65, Math.max(2, Math.round(effectiveCrit)));
   const totalSpeedBonus = bonusSpeed + apSpeed + talents.speedFlat;
   const speedFactor = Math.max(0.55, 1 - totalSpeedBonus * 0.008) * (isBeginner ? 1.08 : 1);
-  const attackCooldownMs = Math.round(cls.attackCooldownMs * speedFactor);
   const heldTool = getEquippedSkillingTool(player);
   const isHoldingSkillingTool = Boolean(heldTool);
-  const equippedBasic = getEquippedBasicAttack(player);
-  const baseRange = equippedBasic.range;
+  const weaponArchetype = getEquippedWeaponArchetype(player);
+  const isUnarmed = weaponArchetype === 'unarmed';
+  const baseAttackCooldownMs = Math.round(cls.attackCooldownMs * speedFactor);
+  const attackCooldownMs = isUnarmed
+    ? Math.max(360, Math.round(baseAttackCooldownMs * 0.84))
+    : baseAttackCooldownMs;
+  const effectiveBasic = getEffectiveBasicAttack(player);
+  const baseRange = effectiveBasic.range;
   const attackRange = isHoldingSkillingTool
     ? 1.55
-    : Number((baseRange + talents.attackRangeBonus).toFixed(2));
+    : isUnarmed
+      ? 1.45
+      : Number((baseRange + talents.attackRangeBonus).toFixed(2));
   const rawCritDmg = 1.5 + (talents.critDamageBonus + setBonus.critDamageBonus) * 0.7 + (hasFrostpeakDiary ? 0.08 : 0);
   const critDamageMultiplier = Number(Math.min(2.15, rawCritDmg).toFixed(2));
   const totalCdr = Math.min(0.45, talents.cooldownReduction + setBonus.cooldownReduction);
@@ -217,6 +227,8 @@ export function computePlayerStats(player: PlayerState, nowMs = Date.now()): Der
     attackCooldownMs,
     attackRange,
     isHoldingSkillingTool,
+    isUnarmed,
+    weaponArchetype,
     cooldownMultiplier,
     shieldPowerPct: talents.shieldPowerPct + setBonus.shieldPowerPct,
     healPowerPct: talents.healPowerPct,

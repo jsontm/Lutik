@@ -67,9 +67,9 @@ describe('Ability Tree visual emblems, Main Attacks, short-name parity & exact L
     }
   });
 
-  it('provides a dedicated visual emblem and exact unified short name for all 12 replaceable Main Attacks', () => {
+  it('provides a dedicated visual emblem and exact unified short name for all 13 basic attacks (12 class + Unarmed Punch)', () => {
     const allBasics = Object.values(BASIC_ATTACKS);
-    expect(allBasics.length).toBe(12);
+    expect(allBasics.length).toBe(13);
     for (const atk of allBasics) {
       const vis = getBasicAttackVisual(atk.id);
       expect(vis.id).toBe(atk.id);

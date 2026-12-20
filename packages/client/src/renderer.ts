@@ -221,6 +221,40 @@ function resolveCombatActionVisual(
   });
 
   switch (action.kind) {
+    case 'punch_jab': {
+      // Unarmed Hit 1: Snappy lead-hand left jab from high boxer guard!
+      if (inWindup) {
+        return { pose: 'punch_windup', ...lunge(-2, 1), progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.65) {
+        return { pose: 'punch_jab', ...lunge(postT < 0.35 ? 6 : 4), progress };
+      }
+      return { pose: 'punch_windup', ...lunge(1), progress };
+    }
+    case 'punch_cross': {
+      // Unarmed Hit 2: Torso-twisting straight rear-hand power cross!
+      if (inWindup) {
+        return { pose: 'punch_windup', ...lunge(-3, 1), progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.7) {
+        return { pose: 'punch_cross', ...lunge(postT < 0.38 ? 8 : 5), progress };
+      }
+      return { pose: 'punch_windup', ...lunge(2), progress };
+    }
+    case 'punch_uppercut': {
+      // Unarmed Hit 3: Dip low -> explosive rising chin-level uppercut finisher!
+      if (inWindup) {
+        return { pose: 'punch_windup', ...lunge(-3, 2), progress };
+      }
+      const postT = (elapsed - action.windupMs) / Math.max(1, totalDur - action.windupMs);
+      if (postT < 0.74) {
+        const liftY = postT < 0.45 ? -4 : -2;
+        return { pose: 'punch_uppercut', ...lunge(postT < 0.42 ? 9 : 6, liftY), progress };
+      }
+      return { pose: 'punch_windup', ...lunge(2), progress };
+    }
     case 'swipe_l': {
       // 4-beat forehand cut: high rear-shoulder coil -> snappy horizontal mid-arc -> low follow-through!
       if (inWindup) {
@@ -10481,7 +10515,74 @@ export class WorldRenderer {
         const handDir = Math.cos(baseAng) < 0 ? -1 : 1;
 
         ctx.save();
-        if (ak === 'paladin_cut') {
+        if (
+          ak === 'punch_jab' ||
+          ak === 'punch_cross' ||
+          ak === 'punch_uppercut' ||
+          fx.spellId === 'basic_unarmed_punch'
+        ) {
+          // Bare-Knuckle Fist Impact VFX: crisp punch speed-lines + knuckle shockwave ring (NO sword smear!)
+          const isUppercut = ak === 'punch_uppercut' || fx.comboStep === 3;
+          const isCross = ak === 'punch_cross' || fx.comboStep === 2;
+          const reachDist = ts * (isUppercut ? 0.62 : isCross ? 0.58 : 0.5) * (0.45 + Math.min(1, t * 2.2) * 0.65);
+          const impactX = cx + Math.cos(baseAng) * reachDist;
+          const impactY = cy + Math.sin(baseAng) * reachDist + (isUppercut ? -ts * (0.1 + t * 0.22) : 0);
+          const coreCol = isUppercut ? '#fb923c' : isCross ? '#fde68a' : '#fff7ed';
+          const rimCol = isUppercut ? '#fef08a' : '#f5d0a9';
+          ctx.globalAlpha = (1 - t * 0.88) * 0.96;
+
+          // Forward pixel punch motion speed-lines
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(baseAng);
+          const lineCount = isUppercut ? 4 : isCross ? 3 : 2;
+          for (let li = 0; li < lineCount; li++) {
+            const lat = (li - (lineCount - 1) * 0.5) * (pxUnit * 3);
+            const startX = ts * (0.14 + t * 0.16);
+            const len = ts * (isUppercut ? 0.44 : 0.36) * (1 - t * 0.45);
+            ctx.fillStyle = li === Math.floor(lineCount / 2) ? '#ffffff' : rimCol;
+            ctx.fillRect(Math.round(startX), Math.round(lat - pxUnit * 0.5), Math.max(pxUnit * 2, Math.round(len)), pxUnit);
+          }
+          ctx.restore();
+
+          // Expanding knuckle air-shockwave ring right at impact point
+          const ringR = ts * ((isUppercut ? 0.16 : 0.12) + t * (isUppercut ? 0.42 : 0.28));
+          ctx.strokeStyle = coreCol;
+          ctx.lineWidth = Math.max(2, (isUppercut ? 4 : 3) * (1 - t * 0.65));
+          ctx.beginPath();
+          ctx.arc(impactX, impactY, ringR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Crisp 4-point knuckle burst flash during first half of punch
+          if (t < 0.62) {
+            const starR = Math.round(ts * (isUppercut ? 0.26 : 0.18) * (1 - t * 0.45));
+            const ix = Math.round(impactX);
+            const iy = Math.round(impactY);
+            ctx.fillStyle = coreCol;
+            ctx.fillRect(ix - starR, iy - pxUnit, starR * 2, pxUnit * 2);
+            ctx.fillRect(ix - pxUnit, iy - starR, pxUnit * 2, starR * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(ix - pxUnit * 2, iy - pxUnit * 2, pxUnit * 4, pxUnit * 4);
+          }
+
+          // Rising uppercut wind-crescent for combo finisher!
+          if (isUppercut) {
+            const upHead = baseAng - handDir * (1.2 - t * 0.5);
+            const upTail = baseAng + handDir * (0.55 - t * 0.4);
+            drawPixelSlashArc(
+              ctx,
+              cx + Math.cos(baseAng) * ts * 0.18,
+              cy - ts * 0.08,
+              arcR * 0.72,
+              Math.max(pxUnit * 2, ts * 0.22 * (1 - t * 0.6)),
+              upTail,
+              upHead,
+              '#fb923c',
+              '#ffffff',
+              pxUnit
+            );
+          }
+        } else if (ak === 'paladin_cut') {
           // Paladin Hit 1: Noble radiant golden blade sweep with sun-bright edge!
           const whip = 1 - Math.pow(1 - Math.min(1, t * 1.95), 2.2);
           const headAng = baseAng + handDir * (-0.42 + whip * 1.66);

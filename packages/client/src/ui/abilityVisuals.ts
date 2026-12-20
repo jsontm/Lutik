@@ -92,7 +92,9 @@ export const SVG_ICONS = {
   wand:
     '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5L14 10"/><path d="M15.5 4l1.1 2.7 2.9.3-2.2 1.9.7 2.8-2.5-1.5-2.5 1.5.7-2.8-2.2-1.9 2.9-.3L15.5 4z" fill="currentColor"/></svg>',
   slingshot:
-    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-7"/><path d="M12 13L6.5 5.5"/><path d="M12 13l5.5-7.5"/><path d="M7.5 6.5c2 2.4 7 2.4 9 0" stroke-width="1.8"/><circle cx="12" cy="8.2" r="2.2" fill="currentColor" stroke="none"/></svg>'
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-7"/><path d="M12 13L6.5 5.5"/><path d="M12 13l5.5-7.5"/><path d="M7.5 6.5c2 2.4 7 2.4 9 0" stroke-width="1.8"/><circle cx="12" cy="8.2" r="2.2" fill="currentColor" stroke="none"/></svg>',
+  fist:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6.2 7.5a2 2 0 0 1 2-2h1.1v4.2h1.2V4.8a2 2 0 0 1 2-2h.3a2 2 0 0 1 2 2v4.9h1.2V5.6a2 2 0 0 1 2-2h.2a2 2 0 0 1 2 2v6.6c0 4.2-2.6 7.3-6.7 7.3h-2.1c-3.8 0-6.2-2.5-6.2-6.4v-1.4c0-1.1.8-1.9 1.9-1.9h1.1v-2.3H6.2z"/><path d="M9.4 13.8h5.2" stroke="#451a03" stroke-width="1.6" stroke-linecap="round"/></svg>'
 };
 
 const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
@@ -1051,6 +1053,7 @@ const SKILL_NODE_VISUALS: Record<string, SkillNodeVisual> = {
 export function getBasicAttackVisual(attackId: string): AbilityVisual {
   const atk = BASIC_ATTACKS[attackId];
   const iconMap: Record<string, string> = {
+    fist: SVG_ICONS.fist,
     stick: SVG_ICONS.stick,
     wand: SVG_ICONS.wand,
     slingshot: SVG_ICONS.slingshot,
@@ -1064,6 +1067,7 @@ export function getBasicAttackVisual(attackId: string): AbilityVisual {
     volley: SVG_ICONS.volley
   };
   const paletteById: Record<string, { bg: string; bg2: string; rim: string; fg: string }> = {
+    basic_unarmed_punch: { bg: '#7c2d12', bg2: '#d97706', rim: '#fde68a', fg: '#fffbeb' },
     basic_knight_stick: { bg: '#543318', bg2: '#9a6738', rim: '#e7d5b8', fg: '#fffbeb' },
     basic_wizard_wand: { bg: '#713f12', bg2: '#eab308', rim: '#fef08a', fg: '#fefce8' },
     basic_ranger_slingshot: { bg: '#44403c', bg2: '#8c6b48', rim: '#e7e5e4', fg: '#fafaf9' },

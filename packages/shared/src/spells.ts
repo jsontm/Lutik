@@ -1,5 +1,16 @@
+import { ITEM_TEMPLATES } from './items.js';
 import { getPlayerJobTier, hasMutator } from './skillTree.js';
-import type { BasicAttackDef, ClassId, JobTier, PlayerState, SpellDef, SpellHitShape, SubClassId } from './types.js';
+import type {
+  BasicAttackDef,
+  ClassId,
+  JobTier,
+  PlayerState,
+  SpellDef,
+  SpellHitShape,
+  SpellWeaponRequirement,
+  SubClassId,
+  WeaponArchetype
+} from './types.js';
 
 export const SPELLS: Record<string, SpellDef> = {
   // ==================== STARTER (BEGINNER • Lv.1+) ====================
@@ -1291,6 +1302,24 @@ export function isPointInSpellHitbox(
 
 // ==================== REPLACEABLE MAIN ATTACKS (BEGINNER -> 1ST JOB -> 2ND JOB) ====================
 export const BASIC_ATTACKS: Record<string, BasicAttackDef> = {
+  // --- Universal Unarmed Fighting (Bare Hands — foundation for future Brawler / Pugilist class!) ---
+  basic_unarmed_punch: {
+    id: 'basic_unarmed_punch',
+    classId: 'any',
+    jobTier: 0,
+    unlockLevel: 1,
+    name: 'Punch',
+    shortName: 'Punch',
+    description:
+      'Unarmed Fighting: Fast 3-hit bare-knuckle combo (Left Jab → Right Cross → Rising Uppercut) for 78% ATK in close quarters when fighting without a weapon.',
+    mode: 'melee',
+    range: 1.45,
+    powerMultiplier: 0.78,
+    extraCrit: 3,
+    color: '#f5d0a9',
+    icon: 'fist'
+  },
+
   // --- Beginner (Lv.1–9) ---
   basic_knight_stick: {
     id: 'basic_knight_stick',
@@ -1510,6 +1539,214 @@ export const BASIC_ATTACKS: Record<string, BasicAttackDef> = {
   }
 };
 
+// ==================== WEAPON ARCHETYPES & ABILITY WEAPON RULES ====================
+// Every weapon item maps cleanly to an archetype so combat skills require matching weapons
+// (never firing invisible swords/axes/bows/staves bare-handed or with skilling tools!),
+// while unarmed heroes automatically throw crisp 3-hit bare-knuckle punches.
+
+export function getEquippedWeaponArchetype(
+  player: Pick<PlayerState, 'equipment'>
+): WeaponArchetype {
+  const weapon = player.equipment?.weapon;
+  if (!weapon) return 'unarmed';
+  const tpl = ITEM_TEMPLATES[weapon.templateId];
+  if (!tpl) return 'unarmed';
+  if (tpl.kind === 'tool' || Boolean(tpl.toolKind)) return 'skilling_tool';
+
+  const id = tpl.id.toLowerCase();
+  if (tpl.classRestriction === 'knight') {
+    if (id.includes('hammer')) return 'melee_hammer';
+    if (id.includes('axe')) return 'melee_axe';
+    if (id.includes('stick') || id.includes('branch')) return 'melee_stick';
+    return 'melee_blade';
+  }
+  if (tpl.classRestriction === 'ranger') {
+    if (id.includes('slingshot')) return 'slingshot';
+    return 'bow';
+  }
+  if (tpl.classRestriction === 'wizard') {
+    if (id.includes('wand')) return 'wand';
+    return 'staff';
+  }
+  // Future class / neutral fallback by template id
+  if (id.includes('hammer')) return 'melee_hammer';
+  if (id.includes('axe')) return 'melee_axe';
+  if (id.includes('bow') || id.includes('recurve')) return 'bow';
+  if (id.includes('slingshot')) return 'slingshot';
+  if (id.includes('wand')) return 'wand';
+  if (id.includes('staff') || id.includes('scepter') || id.includes('spire') || id.includes('rod')) return 'staff';
+  if (id.includes('stick') || id.includes('branch')) return 'melee_stick';
+  return 'melee_blade';
+}
+
+export function isPlayerUnarmed(player: Pick<PlayerState, 'equipment'>): boolean {
+  return getEquippedWeaponArchetype(player) === 'unarmed';
+}
+
+export function isMeleeCombatArchetype(arch: WeaponArchetype): boolean {
+  return arch === 'melee_blade' || arch === 'melee_hammer' || arch === 'melee_axe' || arch === 'melee_stick';
+}
+
+export function isRangedCombatArchetype(arch: WeaponArchetype): boolean {
+  return arch === 'bow' || arch === 'slingshot';
+}
+
+export function isMagicCombatArchetype(arch: WeaponArchetype): boolean {
+  return arch === 'staff' || arch === 'wand';
+}
+
+export function isAnyCombatWeaponArchetype(arch: WeaponArchetype): boolean {
+  return isMeleeCombatArchetype(arch) || isRangedCombatArchetype(arch) || isMagicCombatArchetype(arch);
+}
+
+const SPELL_WEAPON_REQUIREMENTS: Record<string, SpellWeaponRequirement> = {
+  // Starter (Beginner)
+  beginner_pebble_toss: 'none', // Tosses a pebble by hand
+  beginner_nimble_step: 'none', // Footwork dodge hop
+  beginner_quick_patch: 'none', // Bandage wrap
+  beginner_wild_swing: 'any_combat_weapon', // Wide weapon swing
+
+  // Knight / Paladin / Berserker
+  knight_shield_block: 'shield_or_melee', // Kite shield or melee weapon parry
+  knight_aegis_strike: 'melee_weapon',
+  knight_sanctuary_mend: 'none',
+  knight_mystic_taunt: 'none',
+  knight_radiant_cleave: 'melee_weapon',
+  knight_circle_of_protection: 'none',
+  knight_war_cry: 'none',
+  knight_lance_flurry: 'melee_weapon',
+  knight_crushing_breaker: 'melee_weapon',
+  paladin_holy_smite: 'melee_weapon',
+  paladin_divine_aegis: 'none',
+  paladin_aegis_consecration: 'none',
+  berserker_bloodlust: 'none',
+  berserker_whirlwind: 'melee_weapon',
+  berserker_crimson_rend: 'melee_weapon',
+
+  // Wizard / Pyromancer / Cryomancer
+  wizard_arcane_bolt: 'magic_weapon',
+  wizard_blink: 'none',
+  wizard_frost_nova: 'magic_weapon',
+  wizard_mana_barrier: 'none',
+  wizard_arcane_brilliance: 'none',
+  wizard_starfall: 'magic_weapon',
+  wizard_mana_well: 'none',
+  pyro_inferno_meteor: 'magic_weapon',
+  pyro_flame_aura: 'none',
+  pyro_cinder_nova: 'magic_weapon',
+  cryo_glacial_blizzard: 'magic_weapon',
+  cryo_frost_armor: 'none',
+  cryo_shatter_lance: 'magic_weapon',
+
+  // Bowman / Marksman / Shadow Warden
+  ranger_piercing_shot: 'ranged_weapon',
+  ranger_dodge_roll: 'none',
+  ranger_volley: 'ranged_weapon',
+  ranger_natures_mend: 'none',
+  ranger_wind_haste: 'none',
+  ranger_shadowstep: 'none',
+  sniper_deadeye_shot: 'ranged_weapon',
+  sniper_eagle_eye: 'none',
+  sniper_marked_barrage: 'ranged_weapon',
+  warden_venom_barrage: 'ranged_weapon',
+  warden_shadow_veil: 'none',
+  warden_eclipse_snare: 'ranged_weapon'
+};
+
+export function getSpellWeaponRequirement(spell: Pick<SpellDef, 'id' | 'requiredWeapon'>): SpellWeaponRequirement {
+  return spell.requiredWeapon ?? SPELL_WEAPON_REQUIREMENTS[spell.id] ?? 'none';
+}
+
+export interface SpellWeaponCheckResult {
+  ok: boolean;
+  requirement: SpellWeaponRequirement;
+  shortBadge: string;
+  missingHint?: string;
+}
+
+export function checkSpellWeaponRequirement(
+  player: Pick<PlayerState, 'equipment'>,
+  spell: Pick<SpellDef, 'id' | 'name' | 'requiredWeapon'>
+): SpellWeaponCheckResult {
+  const requirement = getSpellWeaponRequirement(spell);
+  const arch = getEquippedWeaponArchetype(player);
+  const holdingTool = arch === 'skilling_tool';
+
+  if (requirement === 'none') {
+    return { ok: true, requirement, shortBadge: 'Unarmed OK' };
+  }
+
+  if (requirement === 'melee_weapon') {
+    const ok = isMeleeCombatArchetype(arch);
+    return {
+      ok,
+      requirement,
+      shortBadge: 'Melee Weapon',
+      missingHint: ok
+        ? undefined
+        : holdingTool
+          ? `${spell.name} requires a Sword, Axe, Hammer, or Stick — swap off your skilling tool!`
+          : `${spell.name} requires a Sword, Axe, Hammer, or Stick equipped!`
+    };
+  }
+
+  if (requirement === 'shield_or_melee') {
+    const hasOffhandShield = Boolean(player.equipment?.offhand);
+    const ok = hasOffhandShield || isMeleeCombatArchetype(arch);
+    return {
+      ok,
+      requirement,
+      shortBadge: 'Shield / Melee',
+      missingHint: ok
+        ? undefined
+        : holdingTool
+          ? `${spell.name} requires a Shield or Melee Weapon — swap off your skilling tool!`
+          : `${spell.name} requires a Shield or Melee Weapon equipped!`
+    };
+  }
+
+  if (requirement === 'ranged_weapon') {
+    const ok = isRangedCombatArchetype(arch);
+    return {
+      ok,
+      requirement,
+      shortBadge: 'Bow / Slingshot',
+      missingHint: ok
+        ? undefined
+        : holdingTool
+          ? `${spell.name} requires a Bow or Slingshot — swap off your skilling tool!`
+          : `${spell.name} requires a Bow or Slingshot equipped!`
+    };
+  }
+
+  if (requirement === 'magic_weapon') {
+    const ok = isMagicCombatArchetype(arch);
+    return {
+      ok,
+      requirement,
+      shortBadge: 'Staff / Wand',
+      missingHint: ok
+        ? undefined
+        : holdingTool
+          ? `${spell.name} requires a Staff or Wand — swap off your skilling tool!`
+          : `${spell.name} requires a Staff or Wand equipped!`
+    };
+  }
+
+  // 'any_combat_weapon'
+  const ok = isAnyCombatWeaponArchetype(arch);
+  return {
+    ok,
+    requirement,
+    shortBadge: 'Combat Weapon',
+    missingHint: ok
+      ? undefined
+      : holdingTool
+        ? `${spell.name} requires a Combat Weapon — swap off your skilling tool!`
+        : `${spell.name} requires a Combat Weapon equipped!`
+  };
+}
+
 export function getDefaultBasicAttackId(
   classId: ClassId,
   jobTier: JobTier = 0,
@@ -1539,7 +1776,7 @@ export function isBasicAttackUnlockedForPlayer(
   player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass'>,
   atk: BasicAttackDef
 ): boolean {
-  if (atk.classId !== player.classId) return false;
+  if (atk.classId !== 'any' && atk.classId !== player.classId) return false;
   const playerTier = getPlayerJobTier(player);
   if (playerTier < atk.jobTier) return false;
   if (atk.requiredSubClass && player.subClass !== atk.requiredSubClass) return false;
@@ -1558,6 +1795,20 @@ export function getEquippedBasicAttack(
   const tier = getPlayerJobTier(player);
   const fallbackId = getDefaultBasicAttackId(player.classId, tier, player.subClass);
   return BASIC_ATTACKS[fallbackId] ?? BASIC_ATTACKS.basic_knight_stick;
+}
+
+/**
+ * Returns the live basic attack used in combat:
+ * - Bare-handed (`!equipment.weapon`) -> Unarmed `basic_unarmed_punch` (3-hit Jab/Cross/Uppercut!)
+ * - Armed with class weapon (or skilling tool) -> class basic attack
+ */
+export function getEffectiveBasicAttack(
+  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'basicAttackId' | 'equipment'>
+): BasicAttackDef {
+  if (isPlayerUnarmed(player)) {
+    return BASIC_ATTACKS.basic_unarmed_punch;
+  }
+  return getEquippedBasicAttack(player);
 }
 
 /**
@@ -1587,5 +1838,17 @@ export function getEquippedMainSpell(
   if (!sp || !isSpellBindableToMainAttack(sp)) return null;
   if (!isSpellUnlockedForPlayer(player, sp)) return null;
   return sp;
+}
+
+/**
+ * Returns the slotted Main Attack spell ONLY if the player's currently equipped weapon satisfies
+ * its weapon requirement (e.g., an unarmed Knight with Flurry slotted falls back to Punch!).
+ */
+export function getEffectiveMainSpell(
+  player: Pick<PlayerState, 'classId' | 'level' | 'jobTier' | 'subClass' | 'basicAttackId' | 'equipment'>
+): SpellDef | null {
+  const sp = getEquippedMainSpell(player);
+  if (!sp) return null;
+  return checkSpellWeaponRequirement(player, sp).ok ? sp : null;
 }
 

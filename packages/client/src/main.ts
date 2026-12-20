@@ -1,6 +1,7 @@
 import './style.css';
 import {
   canFitItemInInventory,
+  checkSpellWeaponRequirement,
   chebyshevDistance,
   CLASS_DEFS,
   CLASS_LIST,
@@ -13,8 +14,8 @@ import {
   getClaimableDailyBountyCount,
   getConsumableQuantity,
   getDefaultMovementSlots,
-  getEquippedBasicAttack,
-  getEquippedMainSpell,
+  getEffectiveBasicAttack,
+  getEffectiveMainSpell,
   getMonsterAggroBadge,
   getNpcQuestMarker,
   getPartyXpBonusPct,
@@ -29,6 +30,7 @@ import {
   hasQuestUnlock,
   isAimableMovementSpell,
   isAimableSpell,
+  isPlayerUnarmed,
   isTileWalkable,
   isTutorialStepReadyToAck,
   isValenholdTutorialStep,
@@ -4221,6 +4223,8 @@ network.subscribe((msg: ServerMessage) => {
           if (!(e.spellId && e.sourcePlayerId === selfPlayer?.id)) {
             audio.playHeal(spatial);
           }
+        } else if (e.kind === 'slash' && e.spellId === 'basic_unarmed_punch') {
+          audio.playPunch(e.comboStep ?? 1, spatial);
         } else if (
           (e.kind === 'aoe' || e.kind === 'slash') &&
           e.spellId &&
@@ -5872,7 +5876,7 @@ const handleAttackBtnMove = (ev: PointerEvent) => {
     const nx = dx / dist;
     const ny = dy / dist;
     renderer.setAttackAim(nx, ny);
-    const mainSpell = getEquippedMainSpell(selfPlayer);
+    const mainSpell = getEffectiveMainSpell(selfPlayer);
     if (mainSpell && isAimableSpell(mainSpell)) {
       const snapNow = currentSnapshot?.serverTime ?? Date.now();
       const cdLeft = Math.max(0, (selfPlayer.spellCooldowns[mainSpell.id] ?? 0) - snapNow);
@@ -5940,11 +5944,12 @@ function syncHeldButtonTarget(candidate = renderer.getFacingCandidate()): void {
     lastAutoHoldTargetId = null;
     return;
   }
-  const clsRange =
-    getPlayerJobTier(selfPlayer) === 0
+  const clsRange = isPlayerUnarmed(selfPlayer)
+    ? 1.45
+    : getPlayerJobTier(selfPlayer) === 0
       ? CLASS_DEFS[selfPlayer.classId].beginnerAttackRange
       : CLASS_DEFS[selfPlayer.classId].attackRange;
-  const mainSpell = getEquippedMainSpell(selfPlayer);
+  const mainSpell = getEffectiveMainSpell(selfPlayer);
   const effRange = mainSpell && mainSpell.range > 0 ? Math.max(clsRange, mainSpell.range) : clsRange;
   const candidateInRange = Math.hypot(candidate.x - selfPlayer.x, candidate.y - selfPlayer.y) <= effRange;
   const needsNewLock =
@@ -6064,6 +6069,13 @@ function startAbilityAim(ev: PointerEvent, spellId: string, btn: HTMLButtonEleme
   if (selfPlayer.mp < sp.mpCost) {
     hapticTap(false);
     showToast('Not enough Mana! Use a Sapphire Potion.', 'warning');
+    return;
+  }
+  const wpnCheck = checkSpellWeaponRequirement(selfPlayer, sp);
+  if (!wpnCheck.ok) {
+    hapticTap(false);
+    audio.playWarning();
+    showToast(wpnCheck.missingHint ?? `${sp.name} requires a matching weapon equipped!`, 'warning');
     return;
   }
 
@@ -6192,6 +6204,13 @@ function triggerActionEntry(entryId: string): void {
   if (SPELLS[entryId]) {
     const sp = SPELLS[entryId];
     if (selfPlayer) {
+      const wpnCheck = checkSpellWeaponRequirement(selfPlayer, sp);
+      if (!wpnCheck.ok) {
+        hapticTap(false);
+        audio.playWarning();
+        showToast(wpnCheck.missingHint ?? `${sp.name} requires a matching weapon equipped!`, 'warning');
+        return;
+      }
       const serverNow = currentSnapshot?.serverTime ?? Date.now();
       const readyAt = selfPlayer.spellCooldowns[entryId] ?? 0;
       if (serverNow < readyAt) {
@@ -9013,8 +9032,8 @@ function updateHud(): void {
     }
   }
 
-  const equippedBasic = getEquippedBasicAttack(selfPlayer);
-  const equippedMainSpell = getEquippedMainSpell(selfPlayer);
+  const equippedBasic = getEffectiveBasicAttack(selfPlayer);
+  const equippedMainSpell = getEffectiveMainSpell(selfPlayer);
   const mainSlotKey = equippedMainSpell ? `spell:${equippedMainSpell.id}` : `basic:${equippedBasic.id}`;
   if (autoAttackIcon.dataset.attackId !== mainSlotKey) {
     autoAttackIcon.dataset.attackId = mainSlotKey;
@@ -9807,7 +9826,7 @@ function updateHud(): void {
         const qty = getConsumableQuantity(activeSelf, itemId);
         if (ref.costBadge) ref.costBadge.textContent = `×${qty}`;
         ref.btn.classList.toggle('on-cooldown', qty <= 0);
-        ref.btn.classList.remove('is-oom', 'is-interrupt-ready');
+        ref.btn.classList.remove('is-oom', 'is-interrupt-ready', 'needs-weapon');
         ref.cd.hidden = true;
         continue;
       }
@@ -9815,12 +9834,15 @@ function updateHud(): void {
       const readyAt = activeSelf.spellCooldowns[ref.entryId] ?? 0;
       const remMs = Math.max(0, readyAt - now);
       const onCd = remMs > 0;
-      const isOom = !onCd && Boolean(sp && activeSelf.mp < sp.mpCost);
+      const wpnOk = sp ? checkSpellWeaponRequirement(activeSelf, sp).ok : true;
+      const needsWeapon = !wpnOk;
+      const isOom = !onCd && !needsWeapon && Boolean(sp && activeSelf.mp < sp.mpCost);
       ref.btn.classList.toggle('on-cooldown', onCd);
+      ref.btn.classList.toggle('needs-weapon', needsWeapon);
       ref.btn.classList.toggle('is-oom', isOom);
       ref.btn.classList.toggle(
         'is-interrupt-ready',
-        targetedInterruptible && !onCd && !isOom && INTERRUPT_SPELL_IDS.has(ref.entryId)
+        targetedInterruptible && !onCd && !needsWeapon && !isOom && INTERRUPT_SPELL_IDS.has(ref.entryId)
       );
       if (onCd) {
         ref.cd.hidden = false;

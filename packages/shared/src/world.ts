@@ -227,14 +227,16 @@ import {
 } from './slayer.js';
 import {
   BASIC_ATTACKS,
+  checkSpellWeaponRequirement,
   clampMovementDistanceRatio,
   getDefaultBasicAttackId,
-  getEquippedBasicAttack,
-  getEquippedMainSpell,
+  getEffectiveBasicAttack,
+  getEffectiveMainSpell,
   getFirstJobSpellsForClass,
   getSpellJobTier,
   getSubClassSpells,
   isBasicAttackUnlockedForPlayer,
+  isPlayerUnarmed,
   isPointInSpellHitbox,
   isSpellBindableToMainAttack,
   isSpellUnlockedForPlayer,
@@ -2428,6 +2430,15 @@ export class GameWorld {
       sp.send({ type: 'toast', text: 'Bind this ability to an Action Bar first.', tone: 'warning' });
       return;
     }
+    const weaponCheck = checkSpellWeaponRequirement(sp.state, spell);
+    if (!weaponCheck.ok) {
+      sp.send({
+        type: 'toast',
+        text: weaponCheck.missingHint ?? `${spell.name} requires a matching weapon equipped.`,
+        tone: 'warning'
+      });
+      return;
+    }
 
     const readyAt = sp.state.spellCooldowns[spellId] ?? 0;
     if (nowMs < readyAt) return;
@@ -4071,7 +4082,7 @@ export class GameWorld {
     const slayerHelm = getSlayerHelmBonus(sp.state, mon.templateId);
     const vulnMult = mon.vulnerableUntil && mon.vulnerableUntil > nowMs ? 1.25 : 1;
     const exposedMult = mon.exposedUntil && mon.exposedUntil > nowMs ? 1.18 : 1;
-    const actionKeyForBonus = sourceSpellId ?? getEquippedBasicAttack(sp.state).id;
+    const actionKeyForBonus = sourceSpellId ?? getEffectiveBasicAttack(sp.state).id;
     let aspectDmgMult = 1;
     let bonusCritFromSynergy = 0;
 
@@ -4319,7 +4330,7 @@ export class GameWorld {
 
     // Elemental & Class Party Combos (Thermal Shatter, Venom Rupture, Radiant Retribution, Hemorrhage Burst, Ice Shatter)
     if (!suppressAspects && roll.damage > 0 && mon.hp > 0) {
-      const actionKey = sourceSpellId ?? getEquippedBasicAttack(sp.state).id;
+      const actionKey = sourceSpellId ?? getEffectiveBasicAttack(sp.state).id;
       const isFire = FIRE_COMBO_SPELLS.has(actionKey);
       const isFrost = FROST_COMBO_SPELLS.has(actionKey);
       const isPoison = POISON_COMBO_SPELLS.has(actionKey);
@@ -4564,17 +4575,19 @@ export class GameWorld {
       }
     }
 
-    // Knight Melee Hit-Check: sword & melee strikes briefly stop and push regular enemies back slightly
-    // so skilled Knights who nail timing & spacing can keep foes at bay at blade's edge!
+    // Melee Hit-Check: Knight weapon strikes & bare-knuckle punches briefly stop and push regular enemies back slightly
+    // so skilled melee fighters (and future Brawlers!) can keep foes at bay with crisp timing & spacing!
     const spellKind = sourceSpellId ? SPELLS[sourceSpellId]?.kind : undefined;
+    const isUnarmedPunchHit = !sourceSpellId && !isFallbackRanged && isPlayerUnarmed(sp.state);
     const isKnightMeleeHit =
-      sp.state.classId === 'knight' &&
-      !isFallbackRanged &&
-      (sourceSpellId
-        ? sourceSpellId === 'knight_lance_flurry' ||
-          sourceSpellId === 'knight_crushing_breaker' ||
-          (spellKind !== 'skillshot' && spellKind !== 'fan_shot' && spellKind !== 'aimed_aoe' && spellKind !== 'aoe')
-        : getEquippedBasicAttack(sp.state).mode === 'melee');
+      isUnarmedPunchHit ||
+      (sp.state.classId === 'knight' &&
+        !isFallbackRanged &&
+        (sourceSpellId
+          ? sourceSpellId === 'knight_lance_flurry' ||
+            sourceSpellId === 'knight_crushing_breaker' ||
+            (spellKind !== 'skillshot' && spellKind !== 'fan_shot' && spellKind !== 'aimed_aoe' && spellKind !== 'aoe')
+          : getEffectiveBasicAttack(sp.state).mode === 'melee'));
     let appliedPushDist = 0;
     if (
       isKnightMeleeHit &&
@@ -4590,6 +4603,7 @@ export class GameWorld {
       const isHeavyMelee =
         isBonk ||
         actionKind === 'poke' ||
+        actionKind === 'punch_uppercut' ||
         actionKind === 'paladin_shield_bash' ||
         actionKind === 'paladin_sun_chop' ||
         actionKind === 'zerk_heavy_chop' ||
@@ -4750,7 +4764,7 @@ export class GameWorld {
             : color;
     const hitSourceLabel = sourceSpellId
       ? (SPELLS[sourceSpellId]?.name ?? sourceSpellId)
-      : getEquippedBasicAttack(sp.state).name;
+      : getEffectiveBasicAttack(sp.state).name;
 
     this.emitEffect(zone.id, {
       kind: roll.isCrit ? 'crit' : 'damage',
@@ -15659,7 +15673,7 @@ export class GameWorld {
       sp.state.isAttacking = true;
       this.setPlayerAim(sp, sp.manualAimX, sp.manualAimY);
 
-      const mainSpellManual = !stats.isHoldingSkillingTool ? getEquippedMainSpell(sp.state) : null;
+      const mainSpellManual = !stats.isHoldingSkillingTool ? getEffectiveMainSpell(sp.state) : null;
       const mainSpellManualReady = Boolean(
         mainSpellManual &&
           nowMs >= (sp.state.spellCooldowns[mainSpellManual.id] ?? 0) &&
@@ -15677,7 +15691,7 @@ export class GameWorld {
         this.clearTarget(sp);
       } else {
         const stats = computePlayerStats(sp.state, nowMs);
-        const mainSpellTarget = !stats.isHoldingSkillingTool ? getEquippedMainSpell(sp.state) : null;
+        const mainSpellTarget = !stats.isHoldingSkillingTool ? getEffectiveMainSpell(sp.state) : null;
         const mainSpellTargetReady = Boolean(
           mainSpellTarget &&
             nowMs >= (sp.state.spellCooldowns[mainSpellTarget.id] ?? 0) &&
@@ -15818,7 +15832,7 @@ export class GameWorld {
     // Flexible Main Attack Button + Smart Auto-Fallback:
     // If an offensive/spammable spell is slotted on the Big Red Main Button and is off cooldown with enough MP,
     // fire it directly along your aim vector; otherwise seamlessly weave your free 0-MP weapon swing!
-    const mainSpell = !stats.isHoldingSkillingTool ? getEquippedMainSpell(sp.state) : null;
+    const mainSpell = !stats.isHoldingSkillingTool ? getEffectiveMainSpell(sp.state) : null;
     if (mainSpell) {
       const readyAt = sp.state.spellCooldowns[mainSpell.id] ?? 0;
       if (nowMs >= readyAt && sp.state.mp >= mainSpell.mpCost) {
@@ -15830,11 +15844,11 @@ export class GameWorld {
       }
     }
 
-    const basicAtk = getEquippedBasicAttack(sp.state);
+    const basicAtk = getEffectiveBasicAttack(sp.state);
     sp.state.lastAttackAt = nowMs;
     sp.pendingAttack = false;
     sp.pendingAttackExpiresAt = 0;
-    sp.state.attackAnimUntil = nowMs + 280;
+    sp.state.attackAnimUntil = nowMs + (stats.isUnarmed ? 250 : 280);
     sp.state.attackDirX = tx;
     sp.state.attackDirY = ty;
     if (sp.manualAimActive || !stickActive) {

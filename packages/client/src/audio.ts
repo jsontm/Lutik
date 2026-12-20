@@ -534,6 +534,44 @@ class RetroAudio {
     }
   }
 
+  /** Snappy bare-knuckle punch whoosh + muffled leather thud (heavier crack on 3rd-hit uppercut!) */
+  playPunch(comboStep = 1, spatial?: SpatialCoords): void {
+    if (!this.canPlay('punch', 55)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const { pan, atten } = computeSpatialMix(spatial);
+    const now = ctx.currentTime;
+    const isUppercut = comboStep >= 3;
+    const isCross = comboStep === 2;
+
+    // Quick air-cut fist whoosh
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.setValueAtTime(1.6, now);
+    filter.frequency.setValueAtTime(this.jitter(isUppercut ? 620 : isCross ? 740 : 880), now);
+    filter.frequency.exponentialRampToValueAtTime(isUppercut ? 1280 : 280, now + (isUppercut ? 0.095 : 0.065));
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(Math.max(0.002, (isUppercut ? 0.09 : 0.065) * atten), now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + (isUppercut ? 0.105 : 0.075));
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(this.getOutputNode(ctx, pan));
+    noise.start(now);
+    noise.stop(now + (isUppercut ? 0.11 : 0.08));
+
+    // Snappy low-mid knuckle pop / meaty thud
+    if (isUppercut) {
+      this.beepAt(this.jitter(175), 0.08, 'triangle', 0.085, 92, 0.012, spatial);
+      this.beepAt(this.jitter(340), 0.065, 'sine', 0.055, 520, 0.025, spatial);
+    } else if (isCross) {
+      this.beepAt(this.jitter(195), 0.065, 'triangle', 0.075, 96, 0.01, spatial);
+    } else {
+      this.beepAt(this.jitter(235), 0.05, 'triangle', 0.065, 118, 0.008, spatial);
+    }
+  }
+
   playSpell(spatial?: SpatialCoords): void {
     if (!this.canPlay('spell', 50)) return;
     this.beepAt(this.jitter(420), 0.14, 'sine', 0.07, 860, 0, spatial);

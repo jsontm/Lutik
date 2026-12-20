@@ -21,6 +21,10 @@ export type CharacterPose =
   | 'slash_back'
   | 'poke_coil'
   | 'poke_thrust'
+  | 'punch_windup'
+  | 'punch_jab'
+  | 'punch_cross'
+  | 'punch_uppercut'
   | 'bonk_leap'
   | 'bonk_slam'
   | 'spin_back'
@@ -575,6 +579,82 @@ function getBasePoseMetrics(pose: CharacterPose): PoseMetrics {
         shieldPos: 'side',
         weaponAngleDeg: 0,
         weaponGlint: true
+      };
+    case 'punch_windup':
+      return {
+        dip: 2,
+        shiftX: -2,
+        twist: -1,
+        capeFlare: 1,
+        isAttackPose: true,
+        isWideLunge: false,
+        isDeepPoke: false,
+        isCrouch: true,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 0,
+        weaponGlint: false
+      };
+    case 'punch_jab':
+      return {
+        dip: 1,
+        shiftX: 3,
+        twist: -1,
+        capeFlare: 3,
+        isAttackPose: true,
+        isWideLunge: true,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 0,
+        weaponGlint: false
+      };
+    case 'punch_cross':
+      return {
+        dip: 2,
+        shiftX: 5,
+        twist: 2,
+        capeFlare: 4,
+        isAttackPose: true,
+        isWideLunge: false,
+        isDeepPoke: true,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: false,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: 0,
+        weaponGlint: false
+      };
+    case 'punch_uppercut':
+      return {
+        dip: -2,
+        shiftX: 4,
+        twist: 2,
+        capeFlare: 5,
+        isAttackPose: true,
+        isWideLunge: true,
+        isDeepPoke: false,
+        isCrouch: false,
+        isKneel: false,
+        isLeap: true,
+        isBackView: false,
+        isTwoHand: false,
+        armBehind: false,
+        shieldPos: 'back',
+        weaponAngleDeg: -65,
+        weaponGlint: false
       };
     case 'bonk_leap':
       return {
@@ -3055,6 +3135,35 @@ function drawBackArm(
     box(ctx, shBX - 10, shY, 4, 4, style.handM, style.handH, style.handD, o);
     return;
   }
+  if (pose === 'punch_windup') {
+    // Boxer's coiled guard: lead fist raised up in front of chin!
+    box(ctx, shBX + 1, shY, 5, 4, style.armBack, style.armH, style.armD, o);
+    box(ctx, shBX + 4, shY - 3, 4, 5, style.armM, style.armH, style.armD, o);
+    box(ctx, shBX + 5, shY - 5, 4, 4, style.handM, style.handH, style.handD, o);
+    return;
+  }
+  if (pose === 'punch_jab') {
+    // Crisp snapping lead-hand left jab shooting straight forward!
+    if (isFrontSouth) {
+      box(ctx, shBX - 1, shY + 2, 4, 6, style.armM, style.armH, style.armD, o);
+      box(ctx, shBX - 1, shY + 7, 4, 5, style.armM, style.armH, style.armD, o);
+      box(ctx, shBX - 1, shY + 10, 4, 4, style.handM, style.handH, style.handD, o);
+      px(ctx, shBX, shY + 11, '#fff7ed', 2, 1);
+      return;
+    }
+    box(ctx, shBX + 1, shY - 1, 6, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shBX + 7, shY - 1, 6, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shBX + 12, shY - 2, 5, 5, style.handM, style.handH, style.handD, o);
+    px(ctx, shBX + 15, shY - 1, '#fff7ed', 1, 3);
+    return;
+  }
+  if (pose === 'punch_cross' || pose === 'punch_uppercut') {
+    // Lead hand snapped back tight to cheek for boxer guard/torque while rear arm throws power shot!
+    box(ctx, shBX - 2, shY + 1, 5, 4, style.armBack, null, style.armD, o);
+    box(ctx, shBX - 4, shY - 2, 4, 4, style.armBack, style.armH, style.armD, o);
+    box(ctx, shBX - 3, shY - 4, 4, 4, style.handM, style.handH, style.handD, o);
+    return;
+  }
   if (pose === 'windup_fore' || pose === 'windup_back' || pose === 'poke_coil' || pose === 'block') {
     // Offhand/shield arm braced forward across chest for coil or guard!
     box(ctx, shBX - 1, shY + 1, 5, 5, style.armBack, style.armH, style.armD, o);
@@ -3383,8 +3492,8 @@ function drawFrontWeaponArm(
       box(ctx, shFX, shY - 3, 4, 4, style.handM, style.handH, style.handD, o);
       return { hx: shFX + 2, hy: shY - 1 };
     }
-    if (pose === 'poke_thrust') {
-      // Explosive deep north piercing lunge!
+    if (pose === 'poke_thrust' || pose === 'punch_cross' || pose === 'punch_uppercut') {
+      // Explosive deep north piercing lunge or bare-knuckle punch!
       const nx = aimDeg === -68 ? cx + 6 : cx + 2;
       box(ctx, shFX - 1, shY - 6, 4, 7, style.armM, style.armH, style.armD, o);
       box(ctx, Math.round((shFX + nx) * 0.5) - 2, shY - 11, 4, 6, style.armM, style.armH, style.armD, o);
@@ -3423,8 +3532,8 @@ function drawFrontWeaponArm(
       box(ctx, cx - 1, shY - 11, 4, 4, style.handM, style.handH, style.handD, o);
       return { hx: cx + 1, hy: shY - 9 };
     }
-    if (pose === 'poke_coil') {
-      // High coiled chest tuck ready to explode straight South!
+    if (pose === 'poke_coil' || pose === 'punch_windup' || pose === 'punch_jab') {
+      // High coiled chest tuck / boxer guard ready to explode South!
       box(ctx, shFX - 2, shY - 1, 5, 5, style.armM, style.armH, style.armD, o);
       box(ctx, cx + 1, shY, 4, 4, style.handM, style.handH, style.handD, o);
       return { hx: cx + 2, hy: shY + 1 };
@@ -3434,8 +3543,8 @@ function drawFrontWeaponArm(
       box(ctx, cx + 1, shY + 2, 4, 4, style.handM, style.handH, style.handD, o);
       return { hx: cx + 3, hy: shY + 4 };
     }
-    if (pose === 'poke_thrust') {
-      // Explosive deep south piercing lunge!
+    if (pose === 'poke_thrust' || pose === 'punch_cross' || pose === 'punch_uppercut') {
+      // Explosive deep south piercing lunge or power punch!
       const sx = aimDeg === 68 ? cx + 5 : cx + 1;
       box(ctx, shFX - 1, shY + 2, 4, 6, style.armM, style.armH, style.armD, o);
       box(ctx, Math.round((shFX + sx) * 0.5) - 2, shY + 7, 4, 6, style.armM, style.armH, style.armD, o);
@@ -3452,6 +3561,39 @@ function drawFrontWeaponArm(
 
   // Smooth vertical reach shift across -45, -22, 0, +22, +45 melee & magic attacks!
   const diagDy = aimDeg !== null ? Math.round(Math.sin((aimDeg * Math.PI) / 180) * 6) : 0;
+
+  if (pose === 'punch_windup') {
+    // Coiled rear fist chambered tight near cheek/ribs ready to explode forward!
+    box(ctx, shFX - 3, shY + 1, 5, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX - 4, shY - 1, 5, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX - 2, shY - 3, 4, 4, style.handM, style.handH, style.handD, o);
+    return { hx: shFX, hy: shY - 1 };
+  }
+  if (pose === 'punch_jab') {
+    // Rear fist held tight guarding chin while back/lead arm snaps the fast jab!
+    box(ctx, shFX - 2, shY + 1, 5, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX - 1, shY - 2, 4, 5, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX, shY - 4, 4, 4, style.handM, style.handH, style.handD, o);
+    return { hx: shFX + 2, hy: shY - 2 };
+  }
+  if (pose === 'punch_cross') {
+    // Full torso-twisting straight rear-hand power cross punched out to maximum reach!
+    box(ctx, shFX, shY + Math.round(diagDy * 0.4), 6, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX + 6, shY + diagDy, 7, 4, style.armM, style.armH, style.armD, o);
+    px(ctx, shFX + 10, shY + 1 + diagDy, style.cuff, 1, 2);
+    box(ctx, shFX + 12, shY - 1 + diagDy, 5, 5, style.handM, style.handH, style.handD, o);
+    px(ctx, shFX + 16, shY + diagDy, '#fff7ed', 1, 3);
+    return { hx: shFX + 14, hy: shY + 1 + diagDy };
+  }
+  if (pose === 'punch_uppercut') {
+    // Explosive rising uppercut hook driving forward & upward past chin height!
+    box(ctx, shFX + 1, shY + 1 + Math.round(diagDy * 0.3), 5, 4, style.armM, style.armH, style.armD, o);
+    box(ctx, shFX + 5, shY - 4 + Math.round(diagDy * 0.5), 5, 6, style.armM, style.armH, style.armD, o);
+    px(ctx, shFX + 6, shY - 3 + Math.round(diagDy * 0.5), style.cuff, 2, 1);
+    box(ctx, shFX + 7, shY - 9 + Math.round(diagDy * 0.6), 5, 5, style.handM, style.handH, style.handD, o);
+    px(ctx, shFX + 8, shY - 9 + Math.round(diagDy * 0.6), '#fef08a', 3, 1);
+    return { hx: shFX + 9, hy: shY - 7 + Math.round(diagDy * 0.6) };
+  }
 
   if (pose === 'windup_fore') {
     // High behind-head coil with crisp bent elbow!
@@ -6150,7 +6292,7 @@ export function getFullCharacterSprite(
     pose === 'sheath_reach' ||
     isPropSkilling ||
     (!isFishing && !isSkilling && weaponsSheathed && !pm.isAttackPose && pose !== 'block' && !effAiming);
-  const key = `v26|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
+  const key = `v27|${classId}|${pose}|${effAimDeg ?? 'none'}|${effAiming ? 1 : 0}|${isBackGearSheathed ? 1 : 0}|${eq.weapon ?? ''}|${eq.offhand ?? ''}|${eq.armor ?? ''}|${eq.helm ?? ''}|${eq.boots ?? ''}|${eq.ring ?? ''}|${eq.cape ?? ''}|${eq.gloves ?? ''}|${eq.amulet ?? ''}|${cosmetics?.hairStyle ?? ''}|${cosmetics?.hairColor ?? ''}|${cosmetics?.cloakTint ?? ''}`;
   const cached = characterSpriteCache.get(key);
   if (cached) return cached;
 

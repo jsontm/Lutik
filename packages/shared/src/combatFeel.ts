@@ -89,6 +89,40 @@ export function getBasicAttackFeelProfile(
     };
   }
 
+  // Unarmed Bare-Knuckle 3-Hit Combo (foundation for future Brawler / Pugilist punching class!)
+  // Left Jab (snappy) -> Right Cross (torso twist) -> Rising Uppercut (crisp step-in finisher!)
+  if (atkId === 'basic_unarmed_punch') {
+    const uIdx = ((comboStep % 3) + 3) % 3;
+    if (uIdx === 0) {
+      return {
+        kind: 'punch_jab',
+        durationMs: 265,
+        windupMs: 62,
+        moveSpeedMult: Math.min(0.95, tuning.knightMoveMult + 0.1),
+        stepImpulse: tuning.knightStepIn ? 0.18 : 0,
+        dodgeCancelable: true
+      };
+    }
+    if (uIdx === 1) {
+      return {
+        kind: 'punch_cross',
+        durationMs: 295,
+        windupMs: 74,
+        moveSpeedMult: Math.min(0.92, tuning.knightMoveMult + 0.08),
+        stepImpulse: tuning.knightStepIn ? 0.24 : 0,
+        dodgeCancelable: true
+      };
+    }
+    return {
+      kind: 'punch_uppercut',
+      durationMs: 365,
+      windupMs: 96,
+      moveSpeedMult: tuning.knightMoveMult,
+      stepImpulse: tuning.knightStepIn ? 0.34 : 0,
+      dodgeCancelable: true
+    };
+  }
+
   if (attackMode === 'melee') {
     // 2nd Job Paladin "Radiant": Golden Cut -> Shield Bash (shove!) -> Overhead Sun-Chop finisher!
     if (atkId === 'basic_paladin_smite') {

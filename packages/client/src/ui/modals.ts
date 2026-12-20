@@ -3,6 +3,7 @@ import {
   canAllocateSkillNode,
   checkItemEquipRequirements,
   checkQuestRequirements,
+  checkSpellWeaponRequirement,
   CLASS_DEFS,
   CLOAK_DYE_OPTIONS,
   COLLECTION_LOG_CATEGORIES,
@@ -35,7 +36,9 @@ import {
   getDefaultScrollSlots,
   FORGE_IMBUE_GOLD_COST,
   FORGE_REFORGE_GOLD_COST,
+  getEffectiveBasicAttack,
   getEffectiveItemStats,
+  getEffectiveMainSpell,
   getEquipmentSalvageYield,
   getEquippedBasicAttack,
   getEquippedMainSpell,
@@ -2571,11 +2574,13 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
   const allVisibleSpells: SpellDef[] = [...beginnerSpells, ...firstJobSpells, ...secondJobSpells];
   const equippedBasic = getEquippedBasicAttack(player);
   const equippedMainSpell = getEquippedMainSpell(player);
+  const effectiveBasic = getEffectiveBasicAttack(player);
+  const effectiveMainSpell = getEffectiveMainSpell(player);
   const activeMainId = equippedMainSpell ? equippedMainSpell.id : equippedBasic.id;
-  const activeMainVis = equippedMainSpell
-    ? getAbilityVisual(equippedMainSpell.id) ?? getBasicAttackVisual(equippedBasic.id)
-    : getBasicAttackVisual(equippedBasic.id);
-  const activeMainName = equippedMainSpell ? equippedMainSpell.name : equippedBasic.name;
+  const activeMainVis = effectiveMainSpell
+    ? getAbilityVisual(effectiveMainSpell.id) ?? getBasicAttackVisual(effectiveBasic.id)
+    : getBasicAttackVisual(effectiveBasic.id);
+  const activeMainName = effectiveMainSpell ? effectiveMainSpell.name : effectiveBasic.name;
   const classBasicAttacks = getBasicAttacksForClass(player.classId, player.subClass);
 
   const bars = getPlayerActionBars(player);
@@ -2865,6 +2870,11 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
       } else if (sp) {
         const unlocked = isSpellUnlockedForPlayer(player, sp);
         const vis = getAbilityVisual(sp.id)!;
+        const wpnCheck = checkSpellWeaponRequirement(player, sp);
+        const wpnTagHtml =
+          wpnCheck.requirement === 'none'
+            ? `<span class="spell-role-tag tag-unarmed-ok">${esc(wpnCheck.shortBadge)}</span>`
+            : `<span class="spell-role-tag ${wpnCheck.ok ? 'tag-weapon' : 'tag-weapon-missing'}">${wpnCheck.ok ? esc(wpnCheck.shortBadge) : `Needs ${esc(wpnCheck.shortBadge)}`}</span>`;
         const isBoundHere = !selectingMain && !selectingMove && currentEntry === sp.id;
         const canSetMain = isSpellBindableToMainAttack(sp);
         const canSetMove = isMovementSlotSpell(sp);
@@ -2884,11 +2894,11 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
               </div>
               <div class="equip-tooltip-badges">
                 <span class="item-rarity-pill">${sp.mpCost} MP • ${cdText}</span>
-                ${getSpellSubTag(sp)}${getSpellKindTag(sp)}
+                ${wpnTagHtml}${getSpellSubTag(sp)}${getSpellKindTag(sp)}
               </div>
             </div>
           </div>
-          <div class="equip-tooltip-stats">${esc(sp.description)}</div>
+          <div class="equip-tooltip-stats">${esc(sp.description)}${!wpnCheck.ok && wpnCheck.missingHint ? `<div style="margin-top:4px; color:#fca5a5; font-weight:700;">${esc(wpnCheck.missingHint)}</div>` : ''}</div>
           <div class="equip-tooltip-actions" style="display:flex; gap:6px; flex-wrap:wrap;">
             ${
               unlocked
