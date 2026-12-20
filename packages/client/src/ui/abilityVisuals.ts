@@ -94,7 +94,7 @@ export const SVG_ICONS = {
   slingshot:
     '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-7"/><path d="M12 13L6.5 5.5"/><path d="M12 13l5.5-7.5"/><path d="M7.5 6.5c2 2.4 7 2.4 9 0" stroke-width="1.8"/><circle cx="12" cy="8.2" r="2.2" fill="currentColor" stroke="none"/></svg>',
   fist:
-    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6.2 7.5a2 2 0 0 1 2-2h1.1v4.2h1.2V4.8a2 2 0 0 1 2-2h.3a2 2 0 0 1 2 2v4.9h1.2V5.6a2 2 0 0 1 2-2h.2a2 2 0 0 1 2 2v6.6c0 4.2-2.6 7.3-6.7 7.3h-2.1c-3.8 0-6.2-2.5-6.2-6.4v-1.4c0-1.1.8-1.9 1.9-1.9h1.1v-2.3H6.2z"/><path d="M9.4 13.8h5.2" stroke="#451a03" stroke-width="1.6" stroke-linecap="round"/></svg>'
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="4" y="6" width="3.4" height="6.2" rx="1.5"/><rect x="7.8" y="4.8" width="3.6" height="7.4" rx="1.6"/><rect x="11.8" y="5.1" width="3.6" height="7.1" rx="1.6"/><rect x="15.8" y="6.2" width="3.4" height="6.0" rx="1.5"/><path d="M4.2 11.4h14.8v4.1c0 2.7-2.2 4.7-5 4.7H9.6c-2.6 0-4.6-1.7-5.1-4.1l-.3-4.7z"/><path d="M5.4 13.6h8.2a1.7 1.7 0 0 1 0 3.4H8.6" fill="none" stroke="#451a03" stroke-width="1.8" stroke-linecap="round"/><path d="M7.6 6.2v5.4M11.6 5.4v6.2M15.6 6.2v5.4" stroke="#451a03" stroke-width="1.25" stroke-linecap="round"/></svg>'
 };
 
 const SPELL_PALETTES: Record<string, Omit<AbilityVisual, 'id' | 'name'>> = {
