@@ -19,6 +19,7 @@ import {
   PET_LIST,
   QUEST_DEFINITIONS,
   skillXpForNext,
+  STARTER_MAIN_STORY_QUEST_ID,
   xpForNextLevel,
   type CharacterSlotSummary,
   type CharacterStore,
@@ -35,7 +36,7 @@ import type { ActiveAccountSession } from './accountClient';
 import type { LocalNetworkTransport } from './network';
 
 const PLAYTEST_ACCOUNT_ID = 'playtest_slice1_account';
-const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v13';
+const PLAYTEST_STORAGE_KEY = 'lutik_combat_feel_slice1_roster_v14';
 const PLAYTEST_MAX_CHARACTER_SLOTS = 15;
 export const PLAYTEST_CHAR_XP_MULT = 10;
 export const PLAYTEST_SKILL_XP_MULT = 4;
@@ -108,6 +109,7 @@ function buildShowcaseHero(config: {
   x?: number;
   y?: number;
   dir?: 'up' | 'down' | 'left' | 'right';
+  starterMainStory?: boolean;
 }): PlaytestRosterEntry {
   const player = createNewPlayer(config.name, config.classId, { skipTutorial: true });
   player.id = config.id;
@@ -310,6 +312,19 @@ function buildShowcaseHero(config: {
     addToResourcePouch(player, pEntry.templateId, pEntry.quantity);
   }
 
+  if (config.starterMainStory) {
+    player.quests = {
+      ...(player.quests ?? {}),
+      [STARTER_MAIN_STORY_QUEST_ID]: {
+        status: 'in_progress',
+        stage: 0,
+        counters: {},
+        startedAt: Date.now()
+      }
+    };
+    player.pinnedQuestId = STARTER_MAIN_STORY_QUEST_ID;
+  }
+
   const stats = computePlayerStats(player);
   player.maxHp = stats.maxHp;
   player.hp = stats.maxHp;
@@ -325,7 +340,7 @@ function buildShowcaseHero(config: {
 
 function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
   return [
-    // === TIER 1: EARLY MEADOW STARTERS (Lv.2–4 • Whispering Meadows) ===
+    // === TIER 1: EARLY VALENHOLD & MEADOW STARTERS (Lv.2–4 • Post-Tutorial Main Story + Meadows) ===
     buildShowcaseHero({
       id: 'pt_meadow_rookie',
       slotIndex: 0,
@@ -334,14 +349,16 @@ function createDefaultShowcaseRoster(): PlaytestRosterEntry[] {
       level: 2,
       jobTier: 0,
       basicAttackId: 'basic_knight_stick',
-      zoneId: 'meadows',
-      x: 3,
-      y: 9,
+      zoneId: 'valenhold',
+      x: 27,
+      y: 22,
       dir: 'right',
+      starterMainStory: true,
       equipment: {
         weapon: 'wooden_stick',
         armor: 'squire_hauberk'
       },
+      extraInventory: [{ templateId: 'starlight_stone', quantity: 3 }],
       actionBars: [
         ['beginner_quick_patch', 'beginner_pebble_toss', ''],
         ['', '', '']

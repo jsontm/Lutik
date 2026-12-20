@@ -1,6 +1,7 @@
 import './style.css';
 import {
   canFitItemInInventory,
+  checkQuestRequirements,
   checkSpellWeaponRequirement,
   chebyshevDistance,
   CLASS_DEFS,
@@ -8853,21 +8854,49 @@ function updateHud(): void {
   const pinnedId = selfPlayer.pinnedQuestId ?? null;
   const pinnedDef = pinnedId ? QUEST_DEFINITIONS[pinnedId] : undefined;
   const pinnedRec = pinnedDef ? getQuestProgress(selfPlayer, pinnedDef.id) : null;
-  if (pinnedDef && pinnedRec && pinnedRec.status === 'in_progress') {
-    const activeStage = pinnedDef.stages[pinnedRec.stage];
-    const counts = activeStage ? getStageProgressCounts(selfPlayer, pinnedDef, pinnedRec.stage) : null;
-    const objText = activeStage
-      ? `${activeStage.objectiveLabel}${counts ? ` (${counts.current}/${counts.target})` : ''}`
-      : pinnedDef.shortSummary;
-    const pinSig = `${pinnedDef.id}|${pinnedRec.stage}|${objText}`;
+  const showPinnedInProgress = Boolean(pinnedDef && pinnedRec && pinnedRec.status === 'in_progress');
+  const showPinnedNextStory = Boolean(
+    pinnedDef && pinnedRec && pinnedRec.status === 'not_started' && pinnedDef.storyLine === 'main'
+  );
+  if (pinnedDef && pinnedRec && (showPinnedInProgress || showPinnedNextStory)) {
+    const isMainStory = pinnedDef.storyLine === 'main';
+    let titleText = pinnedDef.name;
+    let objText = pinnedDef.shortSummary;
+    if (showPinnedInProgress) {
+      const activeStage = pinnedDef.stages[pinnedRec.stage];
+      const counts = activeStage ? getStageProgressCounts(selfPlayer, pinnedDef, pinnedRec.stage) : null;
+      if (isMainStory && pinnedDef.chapterLabel) {
+        const cleanName = pinnedDef.name.replace(/^Ch\.\s*\d+:\s*/i, '');
+        titleText = `MAIN ${pinnedDef.chapterLabel} · ${cleanName}`;
+      }
+      objText = activeStage
+        ? `${activeStage.objectiveLabel}${counts ? ` (${counts.current}/${counts.target})` : ''}`
+        : pinnedDef.shortSummary;
+    } else {
+      const reqCheck = checkQuestRequirements(selfPlayer, pinnedDef);
+      const cleanName = pinnedDef.name.replace(/^Ch\.\s*\d+:\s*/i, '');
+      titleText = `NEXT ${pinnedDef.chapterLabel ?? 'STORY'} · ${cleanName}`;
+      if (reqCheck.met) {
+        objText = `Speak to ${pinnedDef.startNpcName} (${pinnedDef.startLocationHint.split('—')[0].trim()})`;
+      } else {
+        const unmet = reqCheck.checks
+          .filter((c) => !c.met)
+          .map((c) => c.label)
+          .join(', ');
+        objText = `Requires ${unmet} → ${pinnedDef.startNpcName}`;
+      }
+    }
+    const pinSig = `${pinnedDef.id}|${pinnedRec.status}|${pinnedRec.stage}|${titleText}|${objText}`;
     if (pinSig !== lastPinnedQuestSig || pinnedQuestHud.hidden) {
       lastPinnedQuestSig = pinSig;
-      pinnedQuestTitle.textContent = pinnedDef.name;
+      pinnedQuestTitle.textContent = titleText;
       pinnedQuestObj.textContent = objText;
+      pinnedQuestHud.classList.toggle('is-main-story', isMainStory);
       pinnedQuestHud.hidden = false;
     }
   } else if (!pinnedQuestHud.hidden) {
     lastPinnedQuestSig = '';
+    pinnedQuestHud.classList.remove('is-main-story');
     pinnedQuestHud.hidden = true;
   }
 

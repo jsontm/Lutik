@@ -1814,8 +1814,8 @@ describe('Lutik MMORPG Core Systems', () => {
   });
 
   it('supports OSRS-style red/yellow/green quests unlocking first Fishing Pole, first Woodcutting Axe, tool shops, and the sealed Starlight Cove zone', async () => {
-    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(14);
-    expect(TOTAL_QUEST_POINTS).toBe(40);
+    expect(QUEST_LIST.length).toBeGreaterThanOrEqual(30);
+    expect(TOTAL_QUEST_POINTS).toBe(57);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.map.isSafeZone).toBe(true);
     expect(OVERWORLD_BLUEPRINTS.starlight_cove.spawns.length).toBe(0);
 
@@ -1827,8 +1827,8 @@ describe('Lutik MMORPG Core Systems', () => {
     hero.skills.melee.level = 30;
     hero.gold = 500;
 
-    // 1. All quests start red ('not_started'), 0/40 QP, and Fishing Poles / Axes are locked from purchase!
-    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 0, total: 40, completedCount: 0, inProgressCount: 0 });
+    // 1. All quests start red ('not_started'), 0/57 QP, and Fishing Poles / Axes are locked from purchase!
+    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 0, total: TOTAL_QUEST_POINTS, completedCount: 0, inProgressCount: 0 });
     expect(getQuestStatus(hero, 'quest_line_and_lure')).toBe('not_started');
     expect(getQuestStatus(hero, 'quest_woodsmans_edge')).toBe('not_started');
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('not_started');
@@ -2111,7 +2111,12 @@ describe('Lutik MMORPG Core Systems', () => {
     );
     expect(getQuestStatus(hero, 'quest_starlight_cove')).toBe('completed');
     expect(hasQuestUnlock(hero, 'zone_starlight_cove')).toBe(true);
-    expect(getPlayerQuestPoints(hero)).toMatchObject({ earned: 4, total: 40, completedCount: 3, totalCount: 20 });
+    expect(getPlayerQuestPoints(hero)).toMatchObject({
+      earned: 4,
+      total: TOTAL_QUEST_POINTS,
+      completedCount: 3,
+      totalCount: QUEST_LIST.length
+    });
 
     // Enter Mirrorlake Shores and step through the newly unlocked Starlight Cove portal!
     hero.x = 1;

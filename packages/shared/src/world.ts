@@ -142,6 +142,7 @@ import {
   QUEST_DEFINITIONS,
   QUEST_ITEM_DROP_RULES,
   QUEST_UNLOCK_METADATA,
+  STARTER_MAIN_STORY_QUEST_ID,
   type QuestDefinition,
   type QuestWorldEvent
 } from './quests.js';
@@ -7070,7 +7071,8 @@ export class GameWorld {
     const quest = QUEST_DEFINITIONS[questId];
     if (!quest) return;
     const status = getQuestStatus(sp.state, quest.id);
-    if (status !== 'in_progress') {
+    const canPinNextStory = status === 'not_started' && quest.storyLine === 'main';
+    if (status !== 'in_progress' && !canPinNextStory) {
       sp.send({
         type: 'toast',
         text: status === 'completed' ? 'Completed quests cannot be pinned.' : 'Start this quest first to pin it to your HUD.',
@@ -7953,6 +7955,15 @@ export class GameWorld {
 
     if (success) {
       item.upgradeLevel += 1;
+      const upgradeZone = this.zones.get(sp.state.zoneId);
+      if (upgradeZone) {
+        this.dispatchQuestEvent(
+          sp,
+          upgradeZone,
+          { kind: 'item_upgraded', itemTemplateId: item.templateId, newLevel: item.upgradeLevel },
+          nowMs
+        );
+      }
     } else if (tier.downgradeOnFail && !charmUsed && item.upgradeLevel > 0) {
       item.upgradeLevel -= 1;
       downgraded = true;
@@ -9203,13 +9214,20 @@ export class GameWorld {
         return;
       }
 
+      const firstStageObj = quest.stages[0]?.objective;
+      const startStage =
+        quest.stages.length > 1 &&
+        firstStageObj?.kind === 'talk_npc' &&
+        doesQuestNpcMatch(sp.state, firstStageObj.npcId, npc.id)
+          ? 1
+          : 0;
       sp.state.quests[quest.id] = {
         status: 'in_progress',
-        stage: 0,
+        stage: startStage,
         counters: {},
         startedAt: nowMs
       };
-      if (!sp.state.pinnedQuestId) {
+      if (!sp.state.pinnedQuestId || quest.storyLine === 'main') {
         sp.state.pinnedQuestId = quest.id;
       }
       sp.dirtySave = true;
@@ -9220,13 +9238,13 @@ export class GameWorld {
         fromY: sp.state.y,
         toX: sp.state.x,
         toY: sp.state.y,
-        text: 'QUEST STARTED!',
+        text: quest.storyLine === 'main' ? 'MAIN STORY STARTED!' : 'QUEST STARTED!',
         color: '#f6d365',
         timestamp: nowMs
       });
       sp.send({
         type: 'toast',
-        text: `Quest Started: ${quest.name} — ${quest.stages[0]?.objectiveLabel ?? quest.acceptDialogue.acceptedReply}`,
+        text: `Quest Started: ${quest.name} — ${quest.stages[startStage]?.objectiveLabel ?? quest.acceptDialogue.acceptedReply}`,
         tone: 'info'
       });
       this.sendZoneSnapshotToPlayer(sp, nowMs);
@@ -9250,7 +9268,9 @@ export class GameWorld {
               ? 'quest_hatchet_head'
               : quest.id === 'quest_pick_and_spark' && stage.id === 'orin_pickhead'
                 ? 'quest_pick_head'
-                : null;
+                : quest.id === 'quest_msq_02_tools_of_trade' && stage.id === 'meet_torin'
+                  ? 'quest_quarry_sample'
+                  : null;
         if (stageQuestItemId && ITEM_TEMPLATES[stageQuestItemId]) {
           const qt = ITEM_TEMPLATES[stageQuestItemId];
           this.addQuestItem(sp.state, {
@@ -9322,6 +9342,11 @@ export class GameWorld {
     };
     if (sp.state.pinnedQuestId === quest.id) {
       sp.state.pinnedQuestId = null;
+    }
+    if (quest.nextQuestId && QUEST_DEFINITIONS[quest.nextQuestId] && getQuestStatus(sp.state, quest.nextQuestId) === 'not_started') {
+      if (!sp.state.pinnedQuestId || quest.storyLine === 'main') {
+        sp.state.pinnedQuestId = quest.nextQuestId;
+      }
     }
 
     const rw = quest.rewards;
@@ -11500,6 +11525,7 @@ export class GameWorld {
         const leveledUp = grantCharacterXp(sp.state, this.scaleCharXp(100));
         sp.state.hp = sp.state.maxHp;
         sp.state.mp = sp.state.maxMp;
+        const storyStarted = this.ensureStarterMainStoryStarted(sp, zone, nowMs);
         sp.dirtySave = true;
         this.emitEffect(zone.id, {
           kind: 'levelup',
@@ -11513,7 +11539,9 @@ export class GameWorld {
         });
         sp.send({
           type: 'toast',
-          text: '★ Valenhold Town Tour complete! Earned +100g & +100 XP — you know every corner of Valenhold Haven. Good luck on your adventure!',
+          text: storyStarted
+            ? '★ Valenhold Town Tour complete (+100g & +100 XP)! Main Story Ch. 1 started — follow the golden beacon to Bram the Quartermaster in Market Square!'
+            : '★ Valenhold Town Tour complete! Earned +100g & +100 XP — you know every corner of Valenhold Haven. Good luck on your adventure!',
           tone: 'success'
         });
         if (leveledUp) {
@@ -11739,6 +11767,36 @@ export class GameWorld {
     }
   }
 
+  private ensureStarterMainStoryStarted(sp: ServerPlayer, zone: ZoneRuntime | undefined, nowMs: number): boolean {
+    const starter = QUEST_DEFINITIONS[STARTER_MAIN_STORY_QUEST_ID];
+    if (!starter) return false;
+    if (!sp.state.quests) sp.state.quests = {};
+    if (getQuestStatus(sp.state, starter.id) !== 'not_started') {
+      return false;
+    }
+    sp.state.quests[starter.id] = {
+      status: 'in_progress',
+      stage: 0,
+      counters: {},
+      startedAt: nowMs
+    };
+    sp.state.pinnedQuestId = starter.id;
+    sp.dirtySave = true;
+    if (zone) {
+      this.emitEffect(zone.id, {
+        kind: 'skillup',
+        fromX: sp.state.x,
+        fromY: sp.state.y,
+        toX: sp.state.x,
+        toY: sp.state.y,
+        text: 'MAIN STORY: CH. 1!',
+        color: '#fde047',
+        timestamp: nowMs
+      });
+    }
+    return true;
+  }
+
   private graduateFromTutorial(sp: ServerPlayer, skipped: boolean, nowMs: number): void {
     if (sp.state.tutorial?.completed) return;
     if (skipped && sp.state.zoneId !== TUTORIAL_ISLAND_ZONE_ID && isValenholdTutorialStep(sp.state.tutorial?.step)) {
@@ -11747,8 +11805,16 @@ export class GameWorld {
         completed: true,
         skipped: true
       };
+      const curZone = this.zones.get(sp.state.zoneId);
+      const storyStarted = this.ensureStarterMainStoryStarted(sp, curZone, nowMs);
       sp.dirtySave = true;
-      sp.send({ type: 'toast', text: 'Valenhold Town Tour skipped — explore freely!', tone: 'info' });
+      sp.send({
+        type: 'toast',
+        text: storyStarted
+          ? 'Valenhold Town Tour skipped! Main Story Ch. 1 started — follow the golden beacon to Bram the Quartermaster!'
+          : 'Valenhold Town Tour skipped — explore freely!',
+        tone: 'info'
+      });
       this.sendZoneSnapshotToPlayer(sp, nowMs);
       void this.store.save(sp.state);
       return;
@@ -11788,6 +11854,9 @@ export class GameWorld {
 
     const dockX = VALENHOLD_HARBOR_SPAWN.x;
     const dockY = VALENHOLD_HARBOR_SPAWN.y;
+    if (skipped) {
+      this.ensureStarterMainStoryStarted(sp, this.zones.get('valenhold'), nowMs);
+    }
     this.teleportPlayer(sp, 'valenhold', dockX, dockY, nowMs);
     this.emitEffect('valenhold', {
       kind: 'levelup',
@@ -11802,7 +11871,7 @@ export class GameWorld {
     sp.send({
       type: 'toast',
       text: skipped
-        ? 'Skipped Tutorial Island — welcome to Valenhold Haven! (Starfall Isle is now permanently closed.)'
+        ? 'Skipped Tutorial Island — welcome to Valenhold Haven! Main Story Ch. 1 is pinned: follow the golden beacon to Bram the Quartermaster!'
         : 'Welcome to Valenhold Haven! (+60g & +100 XP) Follow the golden beacon north to tour the Pet Sanctuary, Royal Bank, Forge & Grand Library!',
       tone: 'success'
     });
@@ -12647,6 +12716,7 @@ export class GameWorld {
         this.spawnGroundLoot(zone, sp.state.x, sp.state.y, { item: relic, rarity: relic.rarity, label: relic.name }, nowMs);
       }
       this.incrementDiaryStat(sp.state, 'pqClears', 1);
+      this.dispatchQuestEvent(sp, zone, { kind: 'pq_completed', pqId: zone.pq.def.id }, nowMs);
       this.awardGuildContribution(sp, 60, nowMs);
       sp.dirtySave = true;
 

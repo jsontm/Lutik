@@ -61,6 +61,7 @@ import {
   SHARED_VAULT_TRANSFER_FEE_BY_RARITY,
   getItemRequiredJobTier,
   getJunkSellSummary,
+  getNextMainStoryQuest,
   getNpcQuestMarker,
   getPartyXpBonusPct,
   getPartyXpPoolMultiplier,
@@ -5030,10 +5031,17 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
       .join('');
 
     const isPinned = player.pinnedQuestId === q.id;
-    const pinBtnHtml =
-      status === 'in_progress'
-        ? `<button type="button" class="btn-secondary btn-xs btn-quest-pin${isPinned ? ' is-pinned' : ''}" data-pin-quest="${q.id}">${isPinned ? `${pixelIconHtml('pin', 'px-icon-xs')} Pinned ✓` : `${pixelIconHtml('pin', 'px-icon-xs')} Pin to HUD`}</button>`
-        : '';
+    const canPin = status === 'in_progress' || (status === 'not_started' && q.storyLine === 'main');
+    const pinBtnHtml = canPin
+      ? `<button type="button" class="btn-secondary btn-xs btn-quest-pin${isPinned ? ' is-pinned' : ''}" data-pin-quest="${q.id}">${isPinned ? `${pixelIconHtml('pin', 'px-icon-xs')} Pinned ✓` : `${pixelIconHtml('pin', 'px-icon-xs')} Track on HUD`}</button>`
+      : '';
+
+    const detailKindTag =
+      q.storyLine === 'main'
+        ? `<span class="quest-story-tag">MAIN · ${esc(q.chapterLabel ?? 'STORY')}</span>`
+        : q.isGrindHunt
+          ? `<span class="quest-hunt-tag">HUNT BOUNTY</span>`
+          : '';
 
     container.innerHTML = `
       <div class="quest-detail-nav">
@@ -5046,7 +5054,10 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
 
       <div class="quest-detail-header status-${status}">
         <div class="quest-detail-title-row">
-          <h3 class="quest-title-${status}">${esc(q.name)}</h3>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            ${detailKindTag}
+            <h3 class="quest-title-${status}">${esc(q.name)}</h3>
+          </div>
           <span class="quest-status-badge status-${status}">${statusLabel}</span>
         </div>
         <div class="quest-meta-line">
@@ -5087,11 +5098,21 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
     return;
   }
 
-  // Quest List View (OSRS Red = Unstarted, Yellow = In Progress, Green = Completed)
+  // Quest List View (Main Story Pathway Banner + OSRS Red/Yellow/Green Status Colors)
   const searchLower = ctx.questSearch.trim().toLowerCase();
+  const mainStoryQuests = QUEST_LIST.filter((q) => q.storyLine === 'main');
+  const mainCompleted = mainStoryQuests.filter((q) => getQuestStatus(player, q.id) === 'completed').length;
+  const sideQuestCount = QUEST_LIST.length - mainStoryQuests.length;
+
   const filtered = QUEST_LIST.filter((q) => {
     const st = getQuestStatus(player, q.id);
-    if (ctx.questFilter !== 'all' && st !== ctx.questFilter) return false;
+    if (ctx.questFilter === 'main') {
+      if (q.storyLine !== 'main') return false;
+    } else if (ctx.questFilter === 'side') {
+      if (q.storyLine === 'main') return false;
+    } else if (ctx.questFilter !== 'all' && st !== ctx.questFilter) {
+      return false;
+    }
     if (!searchLower) return true;
     return (
       q.name.toLowerCase().includes(searchLower) ||
@@ -5105,10 +5126,52 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
   const unstartedCount = QUEST_LIST.length - qp.completedCount - qp.inProgressCount;
   const filters: Array<{ id: QuestFilterMode; label: string; dotClass?: string }> = [
     { id: 'all', label: `All (${QUEST_LIST.length})` },
-    { id: 'not_started', label: `Unstarted (${unstartedCount})`, dotClass: 'dot-red' },
-    { id: 'in_progress', label: `In Progress (${qp.inProgressCount})`, dotClass: 'dot-yellow' },
-    { id: 'completed', label: `Completed (${qp.completedCount})`, dotClass: 'dot-green' }
+    { id: 'main', label: `Main Story (${mainCompleted}/${mainStoryQuests.length})`, dotClass: 'dot-gold' },
+    { id: 'side', label: `Side & Hunts (${sideQuestCount})`, dotClass: 'dot-hunt' },
+    { id: 'in_progress', label: `Active (${qp.inProgressCount})`, dotClass: 'dot-yellow' },
+    { id: 'not_started', label: `Open (${unstartedCount})`, dotClass: 'dot-red' },
+    { id: 'completed', label: `Done (${qp.completedCount})`, dotClass: 'dot-green' }
   ];
+
+  // Next Main Story Pathway Banner Card
+  const nextStory = getNextMainStoryQuest(player);
+  let mainStoryBannerHtml = '';
+  if (nextStory) {
+    const mRec = getQuestProgress(player, nextStory.id);
+    const mStage = mRec.status === 'in_progress' ? nextStory.stages[mRec.stage] : null;
+    const mCounts = mStage ? getStageProgressCounts(player, nextStory, mRec.stage) : null;
+    const mReq = checkQuestRequirements(player, nextStory);
+    const mPinned = player.pinnedQuestId === nextStory.id;
+
+    let mStepLine = '';
+    if (mRec.status === 'in_progress' && mStage) {
+      mStepLine = `➤ ${mStage.objectiveLabel}${mCounts ? ` (${mCounts.current}/${mCounts.target})` : ''}`;
+    } else if (mReq.met) {
+      mStepLine = `Speak to ${nextStory.startNpcName} • ${nextStory.startLocationHint}`;
+    } else {
+      const unmet = mReq.checks
+        .filter((c) => !c.met)
+        .map((c) => c.label)
+        .join(', ');
+      mStepLine = `Unlock at ${unmet} • Starts at ${nextStory.startNpcName}`;
+    }
+
+    mainStoryBannerHtml = `
+      <div class="quest-msq-banner${mRec.status === 'in_progress' ? ' is-active' : ''}">
+        <div class="quest-msq-head">
+          <span class="quest-story-tag">MAIN STORY · ${esc(nextStory.chapterLabel ?? 'CAMPAIGN')}</span>
+          <span class="quest-msq-prog">${mainCompleted}/${mainStoryQuests.length} Chapters</span>
+        </div>
+        <div class="quest-msq-title">${esc(nextStory.name)}</div>
+        <div class="quest-msq-step">${esc(mStepLine)}</div>
+        <div class="quest-msq-actions">
+          <button type="button" class="btn-primary btn-xs" data-quest-id="${nextStory.id}">Open Journal</button>
+          <button type="button" class="btn-secondary btn-xs btn-quest-pin${mPinned ? ' is-pinned' : ''}" data-pin-quest="${nextStory.id}">
+            ${mPinned ? `${pixelIconHtml('pin', 'px-icon-xs')} Tracked ✓` : `${pixelIconHtml('pin', 'px-icon-xs')} Track`}
+          </button>
+        </div>
+      </div>`;
+  }
 
   const rowsHtml =
     filtered.length > 0
@@ -5119,7 +5182,8 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
             const reqCheck = checkQuestRequirements(player, q);
             const activeStage = st === 'in_progress' ? q.stages[rec.stage] : null;
             const counts = activeStage ? getStageProgressCounts(player, q, rec.stage) : null;
-            const isPinned = st === 'in_progress' && player.pinnedQuestId === q.id;
+            const canRowPin = st === 'in_progress' || (st === 'not_started' && q.storyLine === 'main');
+            const isPinned = canRowPin && player.pinnedQuestId === q.id;
 
             let subLineHtml = '';
             if (st === 'in_progress' && activeStage) {
@@ -5138,19 +5202,26 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
               subLineHtml = `Speak to ${esc(q.startNpcName)} • ${esc(q.startLocationHint)}`;
             }
 
-            const rowPinBtn =
-              st === 'in_progress'
-                ? `<button type="button" class="quest-row-pin-btn${isPinned ? ' is-pinned' : ''}" data-pin-quest="${q.id}" title="${isPinned ? 'Unpin from HUD' : 'Pin to HUD'}">${pixelIconHtml('pin', 'px-icon-xs')}</button>`
-                : '';
+            const rowPinBtn = canRowPin
+              ? `<button type="button" class="quest-row-pin-btn${isPinned ? ' is-pinned' : ''}" data-pin-quest="${q.id}" title="${isPinned ? 'Unpin from HUD' : 'Track on HUD'}">${pixelIconHtml('pin', 'px-icon-xs')}</button>`
+              : '';
+
+            const kindBadge =
+              q.storyLine === 'main'
+                ? `<span class="quest-story-tag">MAIN · ${esc(q.chapterLabel ?? 'MSQ')}</span>`
+                : q.isGrindHunt
+                  ? `<span class="quest-hunt-tag">HUNT</span>`
+                  : '';
 
             return `
               <div class="quest-row-wrap">
-                <button type="button" class="quest-row status-${st}" data-quest-id="${q.id}">
+                <button type="button" class="quest-row status-${st}${q.storyLine === 'main' ? ' is-main-story' : ''}" data-quest-id="${q.id}">
                   <span class="quest-status-dot status-${st}" aria-hidden="true"></span>
                   <div class="quest-row-body">
                     <div class="quest-row-top">
                       <span class="quest-row-name quest-title-${st}">${esc(q.name)}</span>
                       <span class="quest-row-badges">
+                        ${kindBadge}
                         <span class="quest-diff-tag">${QUEST_DIFF_LABEL[q.difficulty] ?? q.difficulty}</span>
                         <span class="quest-qp-tag">${q.questPoints} QP</span>
                       </span>
@@ -5167,11 +5238,12 @@ function renderQuests(container: HTMLElement, ctx: ModalContext): void {
 
   container.innerHTML = `
     ${questsTabBarHtml}
+    ${mainStoryBannerHtml}
     <div class="quest-overview-card">
       <div class="quest-overview-top">
         <div>
           <strong class="quest-overview-title">Quest Points: <span>${qp.earned} / ${qp.total}</span></strong>
-          <div class="quest-overview-sub">Completed ${qp.completedCount} of ${qp.totalCount} Quests (${pct}%) • Red = Unstarted • Yellow = In Progress • Green = Complete</div>
+          <div class="quest-overview-sub">Completed ${qp.completedCount} of ${qp.totalCount} Quests (${pct}%) • Red = Open • Yellow = Active • Green = Done</div>
         </div>
       </div>
       <div class="skill-xp-track">

@@ -3315,6 +3315,50 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     sellValue: 0,
     stackable: true
   },
+  quest_meadow_slime_gel: {
+    id: 'quest_meadow_slime_gel',
+    name: 'Meadow Slime Core',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'slime_gel',
+    description: 'Concentrated emerald gel recovered from Whispering Meadows slimes for Sister Elara. Stored in your Quest Items inventory (cannot be banked).',
+    sellValue: 0,
+    stackable: true
+  },
+  quest_quarry_sample: {
+    id: 'quest_quarry_sample',
+    name: 'Ironpeak Ore Sample',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'ore',
+    description: "Master Miner Torin's high-grade ore sample bound for Orin's Grand Smithy. Stored in your Quest Items inventory (cannot be banked).",
+    sellValue: 0,
+    stackable: true
+  },
+  quest_stolen_supply_crate: {
+    id: 'quest_stolen_supply_crate',
+    name: 'Valenhold Supply Crate',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'log',
+    description: "Stolen Valenhold caravan crate reclaimed from Goblin Outpost raiders for Bram. Stored in your Quest Items inventory (cannot be banked).",
+    sellValue: 0,
+    stackable: true
+  },
+  quest_boar_tusk: {
+    id: 'quest_boar_tusk',
+    name: 'Cracked Boar Tusk',
+    kind: 'quest',
+    minLevel: 1,
+    baseStats: {},
+    icon: 'whetstone',
+    description: 'Heavy ivory tusk collected from Wild Boars in Whispering Meadows for Bram’s hunting bounty. Stored in your Quest Items inventory (cannot be banked).',
+    sellValue: 0,
+    stackable: true
+  },
 
   // ==================== WAVE 4: GEAR DEAD-ZONE FILLERS, SETS & OFFHANDS ====================
   // Lv.5 Early Wizard & Bowman Offhands

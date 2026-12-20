@@ -321,7 +321,7 @@ export type ModalId =
   | 'merchant'
   | 'settings';
 
-export type QuestFilterMode = 'all' | QuestStatus;
+export type QuestFilterMode = 'all' | 'main' | 'side' | QuestStatus;
 export type AbilitiesTabMode = 'bars' | 'tree';
 export type SkillsTabMode = 'skills' | 'collection' | 'diaries' | 'hiscores';
 export type PetsTabMode = 'pets' | 'mounts';

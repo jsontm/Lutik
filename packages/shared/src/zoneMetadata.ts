@@ -173,8 +173,8 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   },
   valenhold_forge: {
     id: 'valenhold_forge',
-    name: "Orin's Smithy (Forge)",
-    subtitle: 'Master Forge Interior • Speak with Orin to Enhance Gear (+10) & Apply Scrolls',
+    name: "Orin's Grand Smithy & Foundry",
+    subtitle: 'Indoor Master Foundry (Tier 3) • Walk-Around Smelter, Horned Anvil, Armor Bench & Gear Enhancing',
     isSafeZone: true,
     isInterior: true,
     npcs: [{ id: 'npc_blacksmith', name: 'Orin the Forgemaster', role: 'blacksmith' }]
@@ -197,8 +197,8 @@ export const ZONE_METADATA: Record<string, ZoneMetadataEntry> = {
   },
   valenhold_hall: {
     id: 'valenhold_hall',
-    name: "Valenhold Adventurers' Hall",
-    subtitle: 'Guild Hall & Heroes Tavern • Strategy, Stories & Hearth',
+    name: "Valenhold Adventurers' Hall & Tavern Kitchen",
+    subtitle: 'Indoor Grand Tavern Kitchen (Tier 3) • Multi-Station Culinary Wing & Banquet Hall',
     isSafeZone: true,
     isInterior: true,
     npcs: []

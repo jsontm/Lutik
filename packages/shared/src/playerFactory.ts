@@ -722,7 +722,18 @@ export function createNewPlayer(
     activeActionBar: 0,
     movementSlots: getDefaultMovementSlots(cls.id, 1, null, 0),
     quickConsumables: ['health_potion', 'mana_potion'],
-    quests: {},
+    quests:
+      options?.startOnTutorial && options?.skipTutorial
+        ? {
+            quest_msq_01_valenhold_call: {
+              status: 'in_progress',
+              stage: 0,
+              counters: {},
+              startedAt: Date.now()
+            }
+          }
+        : {},
+    pinnedQuestId: options?.startOnTutorial && options?.skipTutorial ? 'quest_msq_01_valenhold_call' : null,
     spellCooldowns: {},
     targetId: null,
     partyId: null,
