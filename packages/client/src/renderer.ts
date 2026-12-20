@@ -10373,10 +10373,10 @@ export class WorldRenderer {
 
       const mountSeatRow = activeMount ? getMountSeatLayout(activeMount.id).seatRowFrac : 0.47;
       const barY = activeMount
-        ? Math.round(py - (mountSeatRow < 0.35 ? 30 : 24))
+        ? Math.round(heroBaseY - (mountSeatRow < 0.35 ? 30 : 24))
         : isWizard
-          ? Math.round(py - ts * 0.54)
-          : Math.round(py - ts * 0.45);
+          ? Math.round(heroBaseY - ts * 0.54)
+          : Math.round(heroBaseY - ts * 0.45);
       const bowDrawFill = actionVisual?.bowDrawFill;
       const bowReleaseFlash = actionVisual?.bowReleaseFlash ?? 0;
       const hasFocusBuff = Boolean(
@@ -10514,7 +10514,7 @@ export class WorldRenderer {
         if (elapsed >= bubble.durationMs) {
           this.chatBubbles.delete(bubbleKey);
         } else {
-          const anchorX = px + ts / 2;
+          const anchorX = heroBaseX + ts / 2;
           const anchorY = bubbleAnchorY;
           bubbleAnchorY -= 38;
           bubbleDraws.push(() => {
@@ -10528,7 +10528,7 @@ export class WorldRenderer {
         if (now - activeEmote.createdAt >= activeEmote.durationMs) {
           this.emotes.delete(p.id);
         } else {
-          const anchorX = px + ts / 2;
+          const anchorX = heroBaseX + ts / 2;
           const anchorY = bubbleAnchorY;
           bubbleDraws.push(() => {
             this.drawEmoteBubble(ctx, activeEmote, anchorX, anchorY, now);
