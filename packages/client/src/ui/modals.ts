@@ -3585,7 +3585,8 @@ function renderSpells(container: HTMLElement, ctx: ModalContext): void {
   });
 
   container.querySelector<HTMLButtonElement>('#btn-scroll-bars-top')?.addEventListener('click', () => {
-    container.scrollTo({ top: 0, behavior: 'smooth' });
+    const scroller = container.closest<HTMLElement>('.rpg-window-scroll') ?? container;
+    scroller.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
   container.querySelectorAll<HTMLButtonElement>('[data-remove-bar]').forEach((btn) => {
